@@ -88,7 +88,7 @@ The stop hook (`~/.claude/stop-hook-git-check.sh`) enforces that every session e
 - 기존 다른 행의 내용은 수정 금지 (정리 스크립트에 의한 서식 정규화는 예외).
 
 ### 웹사이트 영문 항목 (Website Entry)
-공개 웹사이트(<https://pipetcpt.github.io/qsp/>, `site/`)는 main에 푸시될 때마다
+공개 웹사이트(<https://qsp.pipetmps.com/>, `site/`)는 main에 푸시될 때마다
 GitHub Actions가 자동으로 다시 빌드합니다. 새 모델을 추가할 때는 `site/models_en.json`에
 디렉토리 이름을 키로 하는 항목 하나만 추가합니다 (알파벳 순서 유지):
 

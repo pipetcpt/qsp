@@ -41,7 +41,7 @@ SITE_SRC = ROOT / "site"
 REPO = "pipetcpt/qsp"
 REPO_URL = f"https://github.com/{REPO}"
 RAW_URL = f"https://raw.githubusercontent.com/{REPO}/main"
-SITE_URL = os.environ.get("SITE_URL", "https://pipetcpt.github.io/qsp").rstrip("/")
+SITE_URL = os.environ.get("SITE_URL", "https://qsp.pipetmps.com").rstrip("/")
 PIPETMPS_URL = "https://pipetmps.com/"
 
 NOT_MODELS = {"site", "docs", "scripts", "talks", "presentation", "_site", "node_modules"}
@@ -1409,6 +1409,9 @@ def main() -> None:
     (out / "sitemap.xml").write_text(sitemap(models, areas), encoding="utf-8")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n", encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
+    host = SITE_URL.split("://", 1)[-1].split("/", 1)[0]
+    if not host.endswith(".github.io"):
+        (out / "CNAME").write_text(host + "\n", encoding="utf-8")  # custom domain for GitHub Pages
 
     print(f"site written to {out}", file=sys.stderr)
 

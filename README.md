@@ -4,7 +4,7 @@
 
 ![models](https://img.shields.io/badge/models-416-blue) ![framework](https://img.shields.io/badge/QSP-mrgsolve%20%C2%B7%20Shiny%20%C2%B7%20Graphviz-success) ![automation](https://img.shields.io/badge/built%20by-Claude%20Code%20Routine-orange)
 
-🌐 **웹사이트 (English)**: <https://pipetcpt.github.io/qsp/> — PIPET MPS가 공개하는 영문 모델 갤러리. 모든 모델을 검색하고 기계론적 지도를 확대해 볼 수 있습니다.
+🌐 **웹사이트 (English)**: <https://qsp.pipetmps.com/> — PIPET MPS가 공개하는 영문 모델 갤러리. 모든 모델을 검색하고 기계론적 지도를 확대해 볼 수 있습니다.
 
 현재 **416개 질환**에 대한 완성된 QSP 모델이 수록되어 있으며, 각 모델은 ①기계론적 지도, ②mrgsolve ODE 모델, ③Shiny 대시보드, ④참고문헌의 네 가지 산출물로 구성됩니다. 아래 [모델 갤러리](#-모델-갤러리-model-gallery)에서 전체 목록을 확인할 수 있습니다.
 ---

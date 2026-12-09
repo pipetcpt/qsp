@@ -1,6 +1,6 @@
 # Website
 
-Source of the library's public website, https://pipetcpt.github.io/qsp/ — English,
+Source of the library's public website, https://qsp.pipetmps.com/ — English,
 branded for PIPET MPS (https://pipetmps.com/).
 
 GitHub Actions (`.github/workflows/pages.yml`) runs `site/build.py` on every push to
