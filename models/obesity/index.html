@@ -14,12 +14,13 @@
 <meta property="og:image" content="https://pipetcpt.github.io/qsp/models/obesity/thumb.webp">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#223F79">
+<script>document.documentElement.classList.add("js")</script>
 <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=668ed496cd">
-<script src="../../assets/map.js?v=668ed496cd" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
+<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -33,9 +34,10 @@
       <span class="brand-lib">QSP Disease Model Library</span>
     </a>
     <nav class="top-nav" aria-label="Site">
-      <a href="../../#library">Models</a>
+      <a href="../../models/" aria-current="page">Browse</a>
+      <a href="../../areas/">Areas</a>
+      <a href="../../a-z/">A–Z</a>
       <a href="../../#method">How it is built</a>
-      <a href="../../#run">Run a model</a>
       <a href="../../#pipetmps">PIPET MPS</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
@@ -46,13 +48,15 @@
 <article class="model">
   <div class="wrap">
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href="../../#library">All models</a>
+      <a href="../">All models</a>
       <span aria-hidden="true">/</span>
-      <a href="../../?cat=endocrine-metabolic#library">Endocrine &amp; metabolic</a>
+      <a href="../../areas/endo/">Endocrine &amp; metabolic</a>
+      <span aria-hidden="true">/</span><a href="../../areas/endo/#obesity">Obesity, lipodystrophy &amp; metabolic syndrome</a>
     </nav>
     <header class="model-head">
       <h1>Obesity <span class="abbr">OB</span></h1>
       <p class="model-sum">Dysregulated energy homeostasis and appetite control (leptin, GLP-1, melanocortin), with weight loss from GLP-1/GIP agonists.</p>
+      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=metabolic">Metabolic &amp; hormonal</a></li></ul>
       <dl class="figures"><div><dt>Map nodes</dt><dd>196</dd></div><div><dt>Map edges</dt><dd>271</dd></div><div><dt>Clusters</dt><dd>11</dd></div><div><dt>ODE states</dt><dd>20</dd></div><div><dt>References</dt><dd>45</dd></div></dl>
       <p class="dates">Added 20 June 2026.</p>
       <div class="cta">
@@ -78,6 +82,15 @@
     </div>
   </section>
   </div>
+  <div class="wrap">
+    <section class="drugs" aria-labelledby="drugs-h">
+      <h2 id="drugs-h">Targeted drugs named in the model</h2>
+      <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
+      (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
+      every model that mentions it.</p>
+      <dl class="drug-list"><div><dt>Peptides &amp; insulins</dt><dd><a href="../?q=semaglutide">semaglutide</a>, <a href="../?q=tirzepatide">tirzepatide</a></dd></div></dl>
+    </section>
+  </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
@@ -101,9 +114,18 @@ shiny::runApp(&quot;ob_shiny_app.R&quot;)</code></pre>
     </section>
   </div>
   <div class="wrap">
-    <nav class="pager" aria-label="Other models">
-      <a href="../nontuberculous-mycobacterial-lung-disease/" rel="prev"><span>Previous</span>Nontuberculous Mycobacterial Lung Disease</a>
-      <a href="../obsessive-compulsive-disorder/" rel="next"><span>Next</span>Obsessive-Compulsive Disorder</a>
+    <section class="related" aria-labelledby="related-h">
+      <div class="related-head">
+        <h2 id="related-h">More in Endocrine &amp; metabolic</h2>
+        <a href="../../areas/endo/">All 28 models in this area</a>
+      </div>
+      <ul class="minis"><li class="mini"><a href="../lipodystrophy-syndromes/"><span class="mini-map"><img src="../lipodystrophy-syndromes/thumb.webp" width="640" height="293" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Lipodystrophy Syndromes <span class="abbr">LIPO</span></span><span class="mini-cat">Obesity, lipodystrophy &amp; metabolic syndrome</span></a></li><li class="mini"><a href="../metabolic-syndrome/"><span class="mini-map"><img src="../metabolic-syndrome/thumb.webp" width="218" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Metabolic Syndrome <span class="abbr">MetS</span></span><span class="mini-cat">Obesity, lipodystrophy &amp; metabolic syndrome</span></a></li><li class="mini"><a href="../prader-willi-syndrome/"><span class="mini-map"><img src="../prader-willi-syndrome/thumb.webp" width="640" height="117" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Prader-Willi Syndrome <span class="abbr">PWS</span></span><span class="mini-cat">Obesity, lipodystrophy &amp; metabolic syndrome</span></a></li><li class="mini"><a href="../diabetic-ketoacidosis/"><span class="mini-map"><img src="../diabetic-ketoacidosis/thumb.webp" width="640" height="73" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Diabetic Ketoacidosis and Hyperglycemic Hyperosmolar State <span class="abbr">DKA/HHS</span></span><span class="mini-cat">Diabetes</span></a></li><li class="mini"><a href="../type1-diabetes/"><span class="mini-map"><img src="../type1-diabetes/thumb.webp" width="640" height="188" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Type 1 Diabetes <span class="abbr">T1D</span></span><span class="mini-cat">Diabetes</span></a></li><li class="mini"><a href="../type2-diabetes/"><span class="mini-map"><img src="../type2-diabetes/thumb.webp" width="640" height="395" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Type 2 Diabetes <span class="abbr">T2D</span></span><span class="mini-cat">Diabetes</span></a></li><li class="mini"><a href="../dyslipidemia/"><span class="mini-map"><img src="../dyslipidemia/thumb.webp" width="315" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Dyslipidemia <span class="abbr">DYSLIP</span></span><span class="mini-cat">Lipid disorders</span></a></li><li class="mini"><a href="../elevated-lipoprotein-a/"><span class="mini-map"><img src="../elevated-lipoprotein-a/thumb.webp" width="640" height="278" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Elevated Lipoprotein(a) <span class="abbr">Lp(a)</span></span><span class="mini-cat">Lipid disorders</span></a></li></ul>
+    </section>
+  </div>
+  <div class="wrap">
+    <nav class="pager" aria-label="Other models in Endocrine &amp; metabolic">
+      <a href="../metabolic-syndrome/" rel="prev"><span>Previous in Endocrine &amp; metabolic</span>Metabolic Syndrome</a>
+      <a href="../prader-willi-syndrome/" rel="next"><span>Next in Endocrine &amp; metabolic</span>Prader-Willi Syndrome</a>
     </nav>
   </div>
 </article>
@@ -129,6 +151,9 @@ shiny::runApp(&quot;ob_shiny_app.R&quot;)</code></pre>
       clinical decisions, prescribing or regulatory submissions.</p>
     </div>
     <ul class="foot-links">
+      <li><a href="../../models/">All models</a></li>
+      <li><a href="../../areas/">Therapeutic areas</a></li>
+      <li><a href="../../a-z/">A–Z index</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

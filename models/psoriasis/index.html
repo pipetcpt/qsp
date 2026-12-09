@@ -14,12 +14,13 @@
 <meta property="og:image" content="https://pipetcpt.github.io/qsp/models/psoriasis/thumb.webp">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#223F79">
+<script>document.documentElement.classList.add("js")</script>
 <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=668ed496cd">
-<script src="../../assets/map.js?v=668ed496cd" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
+<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -33,9 +34,10 @@
       <span class="brand-lib">QSP Disease Model Library</span>
     </a>
     <nav class="top-nav" aria-label="Site">
-      <a href="../../#library">Models</a>
+      <a href="../../models/" aria-current="page">Browse</a>
+      <a href="../../areas/">Areas</a>
+      <a href="../../a-z/">A–Z</a>
       <a href="../../#method">How it is built</a>
-      <a href="../../#run">Run a model</a>
       <a href="../../#pipetmps">PIPET MPS</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
@@ -46,13 +48,15 @@
 <article class="model">
   <div class="wrap">
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href="../../#library">All models</a>
+      <a href="../">All models</a>
       <span aria-hidden="true">/</span>
-      <a href="../../?cat=dermatology#library">Dermatology</a>
+      <a href="../../areas/derm/">Dermatology</a>
+      <span aria-hidden="true">/</span><a href="../../areas/derm/#inflammatory">Inflammatory skin disease</a>
     </nav>
     <header class="model-head">
       <h1>Psoriasis <span class="abbr">PSO</span></h1>
       <p class="model-sum">IL-23/IL-17 axis-driven keratinocyte hyperproliferation, treated with anti-IL-17 and anti-IL-23 biologics and anti-TNF agents.</p>
+      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=inflammatory">Immune-mediated &amp; allergic</a></li></ul>
       <dl class="figures"><div><dt>Map nodes</dt><dd>127</dd></div><div><dt>Map edges</dt><dd>166</dd></div><div><dt>Clusters</dt><dd>11</dd></div><div><dt>ODE states</dt><dd>30</dd></div><div><dt>References</dt><dd>42</dd></div></dl>
       <p class="dates">Added 20 June 2026.</p>
       <div class="cta">
@@ -78,6 +82,15 @@
     </div>
   </section>
   </div>
+  <div class="wrap">
+    <section class="drugs" aria-labelledby="drugs-h">
+      <h2 id="drugs-h">Targeted drugs named in the model</h2>
+      <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
+      (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
+      every model that mentions it.</p>
+      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=adalimumab">adalimumab</a>, <a href="../?q=risankizumab">risankizumab</a>, <a href="../?q=secukinumab">secukinumab</a>, <a href="../?q=ustekinumab">ustekinumab</a></dd></div><div><dt>Small-molecule inhibitors (-ib)</dt><dd><a href="../?q=tofacitinib">tofacitinib</a></dd></div></dl>
+    </section>
+  </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
@@ -101,9 +114,18 @@ shiny::runApp(&quot;pso_shiny_app.R&quot;)</code></pre>
     </section>
   </div>
   <div class="wrap">
-    <nav class="pager" aria-label="Other models">
-      <a href="../pseudogout/" rel="prev"><span>Previous</span>Pseudogout</a>
-      <a href="../psoriatic-arthritis/" rel="next"><span>Next</span>Psoriatic Arthritis</a>
+    <section class="related" aria-labelledby="related-h">
+      <div class="related-head">
+        <h2 id="related-h">More in Dermatology</h2>
+        <a href="../../areas/derm/">All 15 models in this area</a>
+      </div>
+      <ul class="minis"><li class="mini"><a href="../acne-vulgaris/"><span class="mini-map"><img src="../acne-vulgaris/thumb.webp" width="640" height="239" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Acne Vulgaris <span class="abbr">ACN</span></span><span class="mini-cat">Inflammatory skin disease</span></a></li><li class="mini"><a href="../atopic-dermatitis/"><span class="mini-map"><img src="../atopic-dermatitis/thumb.webp" width="640" height="146" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Atopic Dermatitis <span class="abbr">AD</span></span><span class="mini-cat">Inflammatory skin disease</span></a></li><li class="mini"><a href="../chronic-urticaria/"><span class="mini-map"><img src="../chronic-urticaria/thumb.webp" width="554" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Spontaneous Urticaria <span class="abbr">CSU</span></span><span class="mini-cat">Inflammatory skin disease</span></a></li><li class="mini"><a href="../hidradenitis-suppurativa/"><span class="mini-map"><img src="../hidradenitis-suppurativa/thumb.webp" width="640" height="134" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Hidradenitis Suppurativa <span class="abbr">HS</span></span><span class="mini-cat">Inflammatory skin disease</span></a></li><li class="mini"><a href="../prurigo-nodularis/"><span class="mini-map"><img src="../prurigo-nodularis/thumb.webp" width="294" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Prurigo Nodularis <span class="abbr">PN</span></span><span class="mini-cat">Inflammatory skin disease</span></a></li><li class="mini"><a href="../pyoderma-gangrenosum/"><span class="mini-map"><img src="../pyoderma-gangrenosum/thumb.webp" width="640" height="115" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Pyoderma Gangrenosum <span class="abbr">PG</span></span><span class="mini-cat">Inflammatory skin disease</span></a></li><li class="mini"><a href="../rosacea/"><span class="mini-map"><img src="../rosacea/thumb.webp" width="640" height="123" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Rosacea <span class="abbr">ROS</span></span><span class="mini-cat">Inflammatory skin disease</span></a></li><li class="mini"><a href="../alopecia-areata/"><span class="mini-map"><img src="../alopecia-areata/thumb.webp" width="527" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Alopecia Areata <span class="abbr">AA</span></span><span class="mini-cat">Blistering, pigment &amp; hair disorders</span></a></li></ul>
+    </section>
+  </div>
+  <div class="wrap">
+    <nav class="pager" aria-label="Other models in Dermatology">
+      <a href="../prurigo-nodularis/" rel="prev"><span>Previous in Dermatology</span>Prurigo Nodularis</a>
+      <a href="../pyoderma-gangrenosum/" rel="next"><span>Next in Dermatology</span>Pyoderma Gangrenosum</a>
     </nav>
   </div>
 </article>
@@ -129,6 +151,9 @@ shiny::runApp(&quot;pso_shiny_app.R&quot;)</code></pre>
       clinical decisions, prescribing or regulatory submissions.</p>
     </div>
     <ul class="foot-links">
+      <li><a href="../../models/">All models</a></li>
+      <li><a href="../../areas/">Therapeutic areas</a></li>
+      <li><a href="../../a-z/">A–Z index</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

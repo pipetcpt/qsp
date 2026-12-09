@@ -14,12 +14,13 @@
 <meta property="og:image" content="https://pipetcpt.github.io/qsp/models/non-small-cell-lung-cancer/thumb.webp">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#223F79">
+<script>document.documentElement.classList.add("js")</script>
 <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=668ed496cd">
-<script src="../../assets/map.js?v=668ed496cd" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
+<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -33,9 +34,10 @@
       <span class="brand-lib">QSP Disease Model Library</span>
     </a>
     <nav class="top-nav" aria-label="Site">
-      <a href="../../#library">Models</a>
+      <a href="../../models/" aria-current="page">Browse</a>
+      <a href="../../areas/">Areas</a>
+      <a href="../../a-z/">A–Z</a>
       <a href="../../#method">How it is built</a>
-      <a href="../../#run">Run a model</a>
       <a href="../../#pipetmps">PIPET MPS</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
@@ -46,13 +48,15 @@
 <article class="model">
   <div class="wrap">
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href="../../#library">All models</a>
+      <a href="../">All models</a>
       <span aria-hidden="true">/</span>
-      <a href="../../?cat=oncology#library">Oncology</a>
+      <a href="../../areas/onc/">Oncology</a>
+      <span aria-hidden="true">/</span><a href="../../areas/onc/#thoracic">Lung &amp; thoracic cancers</a>
     </nav>
     <header class="model-head">
       <h1>Non-Small Cell Lung Cancer <span class="abbr">NSCLC</span></h1>
       <p class="model-sum">EGFR, KRAS and ALK driver mutations activate oncogenic signaling, with PK/PD for TKIs (osimertinib, alectinib, sotorasib), pembrolizumab and chemotherapy calibrated to FLAURA, ALEX and KEYNOTE-189.</p>
+      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=cancer">Cancer &amp; neoplasia</a></li></ul>
       <dl class="figures"><div><dt>Map nodes</dt><dd>219</dd></div><div><dt>Map edges</dt><dd>301</dd></div><div><dt>Clusters</dt><dd>10</dd></div><div><dt>ODE states</dt><dd>19</dd></div><div><dt>References</dt><dd>77</dd></div></dl>
       <p class="dates">Added 23 June 2026.</p>
       <div class="cta">
@@ -78,6 +82,15 @@
     </div>
   </section>
   </div>
+  <div class="wrap">
+    <section class="drugs" aria-labelledby="drugs-h">
+      <h2 id="drugs-h">Targeted drugs named in the model</h2>
+      <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
+      (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
+      every model that mentions it.</p>
+      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=pembrolizumab">pembrolizumab</a></dd></div><div><dt>Small-molecule inhibitors (-ib)</dt><dd><a href="../?q=alectinib">alectinib</a>, <a href="../?q=crizotinib">crizotinib</a>, <a href="../?q=erlotinib">erlotinib</a>, <a href="../?q=gefitinib">gefitinib</a>, <a href="../?q=osimertinib">osimertinib</a>, <a href="../?q=sotorasib">sotorasib</a></dd></div></dl>
+    </section>
+  </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
@@ -101,9 +114,18 @@ shiny::runApp(&quot;nsclc_shiny_app.R&quot;)</code></pre>
     </section>
   </div>
   <div class="wrap">
-    <nav class="pager" aria-label="Other models">
-      <a href="../uveitis/" rel="prev"><span>Previous</span>Non-Infectious Uveitis</a>
-      <a href="../nafld-nash/" rel="next"><span>Next</span>Nonalcoholic Fatty Liver Disease / Steatohepatitis</a>
+    <section class="related" aria-labelledby="related-h">
+      <div class="related-head">
+        <h2 id="related-h">More in Oncology</h2>
+        <a href="../../areas/onc/">All 53 models in this area</a>
+      </div>
+      <ul class="minis"><li class="mini"><a href="../malignant-pleural-mesothelioma/"><span class="mini-map"><img src="../malignant-pleural-mesothelioma/thumb.webp" width="640" height="170" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Malignant Pleural Mesothelioma <span class="abbr">MPM</span></span><span class="mini-cat">Lung &amp; thoracic cancers</span></a></li><li class="mini"><a href="../small-cell-lung-cancer/"><span class="mini-map"><img src="../small-cell-lung-cancer/thumb.webp" width="358" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Small Cell Lung Cancer <span class="abbr">SCLC</span></span><span class="mini-cat">Lung &amp; thoracic cancers</span></a></li><li class="mini"><a href="../acute-lymphoblastic-leukemia/"><span class="mini-map"><img src="../acute-lymphoblastic-leukemia/thumb.webp" width="507" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Acute Lymphoblastic Leukemia <span class="abbr">ALL</span></span><span class="mini-cat">Leukemia</span></a></li><li class="mini"><a href="../acute-myeloid-leukemia/"><span class="mini-map"><img src="../acute-myeloid-leukemia/thumb.webp" width="640" height="104" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Acute Myeloid Leukemia <span class="abbr">AML</span></span><span class="mini-cat">Leukemia</span></a></li><li class="mini"><a href="../chronic-lymphocytic-leukemia/"><span class="mini-map"><img src="../chronic-lymphocytic-leukemia/thumb.webp" width="640" height="239" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Lymphocytic Leukemia <span class="abbr">CLL</span></span><span class="mini-cat">Leukemia</span></a></li><li class="mini"><a href="../chronic-myeloid-leukemia/"><span class="mini-map"><img src="../chronic-myeloid-leukemia/thumb.webp" width="286" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Myeloid Leukemia <span class="abbr">CML</span></span><span class="mini-cat">Leukemia</span></a></li><li class="mini"><a href="../al-amyloidosis/"><span class="mini-map"><img src="../al-amyloidosis/thumb.webp" width="292" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">AL Amyloidosis <span class="abbr">AL</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li><li class="mini"><a href="../cutaneous-t-cell-lymphoma/"><span class="mini-map"><img src="../cutaneous-t-cell-lymphoma/thumb.webp" width="640" height="354" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Cutaneous T-Cell Lymphoma <span class="abbr">CTCL</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li></ul>
+    </section>
+  </div>
+  <div class="wrap">
+    <nav class="pager" aria-label="Other models in Oncology">
+      <a href="../malignant-pleural-mesothelioma/" rel="prev"><span>Previous in Oncology</span>Malignant Pleural Mesothelioma</a>
+      <a href="../small-cell-lung-cancer/" rel="next"><span>Next in Oncology</span>Small Cell Lung Cancer</a>
     </nav>
   </div>
 </article>
@@ -129,6 +151,9 @@ shiny::runApp(&quot;nsclc_shiny_app.R&quot;)</code></pre>
       clinical decisions, prescribing or regulatory submissions.</p>
     </div>
     <ul class="foot-links">
+      <li><a href="../../models/">All models</a></li>
+      <li><a href="../../areas/">Therapeutic areas</a></li>
+      <li><a href="../../a-z/">A–Z index</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

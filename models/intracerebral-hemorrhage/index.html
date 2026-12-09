@@ -14,12 +14,13 @@
 <meta property="og:image" content="https://pipetcpt.github.io/qsp/models/intracerebral-hemorrhage/thumb.webp">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#223F79">
+<script>document.documentElement.classList.add("js")</script>
 <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=668ed496cd">
-<script src="../../assets/map.js?v=668ed496cd" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
+<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -33,9 +34,10 @@
       <span class="brand-lib">QSP Disease Model Library</span>
     </a>
     <nav class="top-nav" aria-label="Site">
-      <a href="../../#library">Models</a>
+      <a href="../../models/" aria-current="page">Browse</a>
+      <a href="../../areas/">Areas</a>
+      <a href="../../a-z/">A–Z</a>
       <a href="../../#method">How it is built</a>
-      <a href="../../#run">Run a model</a>
       <a href="../../#pipetmps">PIPET MPS</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
@@ -46,13 +48,15 @@
 <article class="model">
   <div class="wrap">
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href="../../#library">All models</a>
+      <a href="../">All models</a>
       <span aria-hidden="true">/</span>
-      <a href="../../?cat=neurology#library">Neurology</a>
+      <a href="../../areas/neuro/">Neurology</a>
+      <span aria-hidden="true">/</span><a href="../../areas/neuro/#cerebrovascular">Stroke &amp; cerebrovascular disease</a>
     </nav>
     <header class="model-head">
       <h1>Spontaneous Intracerebral Hemorrhage <span class="abbr">ICH</span></h1>
       <p class="model-sum">A 60-ODE model with bleeding flux as driving pressure times hemostatic failure times open bleeding points, so hematoma volume is an integral; separate mass-effect and heme-iron channels make MAP act twice with opposite signs, giving a U-shaped optimum.</p>
+      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=vascular">Vascular &amp; hemodynamic</a></li></ul>
       <dl class="figures"><div><dt>Map nodes</dt><dd>219</dd></div><div><dt>Map edges</dt><dd>361</dd></div><div><dt>Clusters</dt><dd>20</dd></div><div><dt>ODE states</dt><dd>60</dd></div><div><dt>References</dt><dd>112</dd></div></dl>
       <p class="dates">Added 30 July 2026.</p>
       <div class="cta">
@@ -78,6 +82,15 @@
     </div>
   </section>
   </div>
+  <div class="wrap">
+    <section class="drugs" aria-labelledby="drugs-h">
+      <h2 id="drugs-h">Targeted drugs named in the model</h2>
+      <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
+      (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
+      every model that mentions it.</p>
+      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=idarucizumab">idarucizumab</a></dd></div><div><dt>Peptides &amp; insulins</dt><dd><a href="../?q=desmopressin">desmopressin</a></dd></div><div><dt>Enzyme therapies</dt><dd><a href="../?q=alteplase">alteplase</a></dd></div></dl>
+    </section>
+  </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
@@ -101,9 +114,18 @@ shiny::runApp(&quot;ich_shiny_app.R&quot;)</code></pre>
     </section>
   </div>
   <div class="wrap">
-    <nav class="pager" aria-label="Other models">
-      <a href="../spinal-muscular-atrophy/" rel="prev"><span>Previous</span>Spinal Muscular Atrophy</a>
-      <a href="../preterm-labor/" rel="next"><span>Next</span>Spontaneous Preterm Birth</a>
+    <section class="related" aria-labelledby="related-h">
+      <div class="related-head">
+        <h2 id="related-h">More in Neurology</h2>
+        <a href="../../areas/neuro/">All 50 models in this area</a>
+      </div>
+      <ul class="minis"><li class="mini"><a href="../aneurysmal-subarachnoid-hemorrhage/"><span class="mini-map"><img src="../aneurysmal-subarachnoid-hemorrhage/thumb.webp" width="640" height="147" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Aneurysmal Subarachnoid Hemorrhage (DCI) <span class="abbr">aSAH-DCI</span></span><span class="mini-cat">Stroke &amp; cerebrovascular disease</span></a></li><li class="mini"><a href="../chronic-subdural-hematoma/"><span class="mini-map"><img src="../chronic-subdural-hematoma/thumb.webp" width="640" height="303" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Subdural Hematoma <span class="abbr">cSDH</span></span><span class="mini-cat">Stroke &amp; cerebrovascular disease</span></a></li><li class="mini"><a href="../ischemic-stroke/"><span class="mini-map"><img src="../ischemic-stroke/thumb.webp" width="499" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Ischemic Stroke <span class="abbr">IS</span></span><span class="mini-cat">Stroke &amp; cerebrovascular disease</span></a></li><li class="mini"><a href="../moyamoya-disease/"><span class="mini-map"><img src="../moyamoya-disease/thumb.webp" width="640" height="252" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Moyamoya Disease <span class="abbr">MMD</span></span><span class="mini-cat">Stroke &amp; cerebrovascular disease</span></a></li><li class="mini"><a href="../vascular-dementia/"><span class="mini-map"><img src="../vascular-dementia/thumb.webp" width="465" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Vascular Dementia <span class="abbr">VaD</span></span><span class="mini-cat">Stroke &amp; cerebrovascular disease</span></a></li><li class="mini"><a href="../alzheimers-disease/"><span class="mini-map"><img src="../alzheimers-disease/thumb.webp" width="463" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Alzheimer&#x27;s Disease <span class="abbr">AD</span></span><span class="mini-cat">Neurodegenerative disease</span></a></li><li class="mini"><a href="../amyotrophic-lateral-sclerosis/"><span class="mini-map"><img src="../amyotrophic-lateral-sclerosis/thumb.webp" width="640" height="86" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Amyotrophic Lateral Sclerosis <span class="abbr">ALS</span></span><span class="mini-cat">Neurodegenerative disease</span></a></li><li class="mini"><a href="../dementia-with-lewy-bodies/"><span class="mini-map"><img src="../dementia-with-lewy-bodies/thumb.webp" width="640" height="225" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Dementia with Lewy Bodies <span class="abbr">DLB</span></span><span class="mini-cat">Neurodegenerative disease</span></a></li></ul>
+    </section>
+  </div>
+  <div class="wrap">
+    <nav class="pager" aria-label="Other models in Neurology">
+      <a href="../moyamoya-disease/" rel="prev"><span>Previous in Neurology</span>Moyamoya Disease</a>
+      <a href="../vascular-dementia/" rel="next"><span>Next in Neurology</span>Vascular Dementia</a>
     </nav>
   </div>
 </article>
@@ -129,6 +151,9 @@ shiny::runApp(&quot;ich_shiny_app.R&quot;)</code></pre>
       clinical decisions, prescribing or regulatory submissions.</p>
     </div>
     <ul class="foot-links">
+      <li><a href="../../models/">All models</a></li>
+      <li><a href="../../areas/">Therapeutic areas</a></li>
+      <li><a href="../../a-z/">A–Z index</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>
