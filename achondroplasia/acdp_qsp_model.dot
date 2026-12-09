@@ -8,12 +8,16 @@ digraph ACH_QSP {
   //   Craniofacial · Spinal · Neurologic · ENT/Respiratory · Orthopedic
   //   sequelae; Drugs: Vosoritide (CNP analog) · TransCon CNP
   //   (navepegritide) · Infigratinib (FGFR1-3 TKI) · Growth hormone
-  //   Clusters : 15  |  Nodes : ~160  |  Edges : ~230
-  //   For QSP simulation with mrgsolve · Author: Claude Code Routine (2026-07-01)
+  //   Clusters : 16  |  v1 Claude Code Routine (2026-07-01)
+  //   v2 validated 2026-12-09: inhibition edges drawn as tees (red), wrong
+  //   directions fixed, PK/PD labels updated to calibrated values, cluster 16
+  //   links each mrgsolve ODE state to the biology it represents.
+  //   Legend: black arrow = activation/causes, red tee = inhibition,
+  //   dashed = weak/indirect or monitoring, grey dotted = ODE state mapping.
   // ==========================================================
   rankdir=LR;
   graph [fontname="Helvetica", fontsize=11, splines=true, overlap=false, nodesep=0.28, ranksep=0.55, compound=true, bgcolor="white"];
-  node  [fontname="Helvetica", fontsize=10, style="filled,rounded", shape=box, color="#37474F", penwidth=1.1];
+  node  [fontname="Helvetica", fontsize=10, style="filled,rounded", shape=box, color="#37474F", fillcolor="#FFFFFF", penwidth=1.1];
   edge  [fontname="Helvetica", fontsize=9, color="#455A64", arrowsize=0.7];
 
   // ==============================================================
@@ -35,7 +39,7 @@ digraph ACH_QSP {
   FGFR3_Gene -> G380R; FGFR3_Gene -> OtherFGFR3; FGFR3_Gene -> GenoSpectrum;
   PaternalAge -> DeNovo -> G380R; G380R -> AD_Inherit;
   G380R -> Homozygous [label="both parents ACH"];
-  G380R -> PrenatalDx; Incidence -> G380R;
+  G380R -> PrenatalDx; G380R -> Incidence [style=dashed, label="occurrence"];
 
   // ==============================================================
   // Cluster 2 — FGFR3 Receptor Signaling
@@ -61,7 +65,7 @@ digraph ACH_QSP {
   FGFR3_Dimer -> Autophos -> FRS2;
   FRS2 -> RAS -> RAF1 -> MEK -> ERK;
   Autophos -> STAT1; Autophos -> PI3K; Autophos -> PLCg;
-  ERK -> SOCS3 [style=dashed, label="feedback\n(blunted)"];
+  ERK -> SOCS3 [style=dashed, label="feedback\n(blunted)"]; SOCS3 -> Autophos [style=dashed, arrowhead=tee, color="#C62828"];
   FGFR3_Turnover -> Autophos [label="↓ clearance\nsustains signal"];
 
   // ==============================================================
@@ -87,8 +91,8 @@ digraph ACH_QSP {
     GrowthPlateHeight [label="Growth plate\nheight ↓"; fillcolor="#A5D6A7"];
   }
   RestingZone -> ProlifZone -> PrehypertZone -> HypertZone;
-  ERK -> ChondroProlif [label="inhibits"]; STAT1 -> p21_CDKN1A -> CellCycleArrest -> ChondroProlif;
-  ERK -> SOX9; SOX9 -> RUNX2 [label="represses"]; RUNX2 -> Col10a1;
+  ERK -> ChondroProlif [label="inhibits", arrowhead=tee, color="#C62828"]; STAT1 -> p21_CDKN1A -> CellCycleArrest -> ChondroProlif;
+  ERK -> SOX9; SOX9 -> RUNX2 [label="represses", arrowhead=tee, color="#C62828"]; RUNX2 -> Col10a1;
   ProlifZone -> Col2a1; HypertZone -> Col10a1; PTHrP -> Ihh -> ProlifZone;
   ERK -> PTHrP [style=dashed];
   ChondroProlif -> ColumnDisorg; RUNX2 -> ChondroApopt [label="↓ orderly\napoptosis"];
@@ -110,8 +114,9 @@ digraph ACH_QSP {
     MAPK_Counter [label="MAPK pathway\ncounter-inhibition"];
     Vosoritide_Target [label="Vosoritide binds\nNPR-B"; shape=ellipse, fillcolor="#4FC3F7"];
   }
-  CNP_Endog -> NPR2_NPRB -> GC_Activity -> cGMP -> PKGII -> RAF1_Inhib -> RAF1 [label="inhibits"];
-  RAF1_Inhib -> MAPK_Counter -> ERK [label="dampens"];
+  CNP_Endog -> NPR2_NPRB -> GC_Activity -> cGMP -> PKGII -> RAF1_Inhib;
+  RAF1_Inhib -> RAF1 [label="inhibits", arrowhead=tee, color="#C62828"];
+  RAF1_Inhib -> MAPK_Counter; MAPK_Counter -> ERK [label="dampens", arrowhead=tee, color="#C62828"];
   CNP_Endog -> NPR3_Clear [label="cleared\n(no signal)"]; CNP_Endog -> NEP_Degrad [label="degraded"];
   Vosoritide_Target -> NPR2_NPRB;
 
@@ -156,7 +161,7 @@ digraph ACH_QSP {
     GaitDisturb     [label="Gait\ndisturbance"];
   }
   GrowthPlateHeight -> ShortPedicles -> SpinalCanal;
-  ThoracolumbarKyphosis -> Gibbus; SpinalCanal -> ThoracolumbarKyphosis;
+  ThoracolumbarKyphosis -> Gibbus; Hypotonia -> ThoracolumbarKyphosis [label="unsupported sitting"];
   ThoracolumbarKyphosis -> LumbarLordosis [label="compensatory"];
   SpinalCanal -> SpinalStenosis; DiscDegen -> SpinalStenosis;
   SpinalStenosis -> Claudication -> GaitDisturb;
@@ -254,20 +259,24 @@ digraph ACH_QSP {
     VosAbsorption   [label="SC absorption\n(ka)"];
     VosCentral      [label="Central\ncompartment Cp"];
     VosDegrad       [label="NPR-C / NEP-mediated\ndegradation"];
-    VosCmax         [label="Cmax\n(t½ ~15-20 min)"];
+    VosCmax         [label="Cmax 4.7-5.8 ng/mL, Tmax 15 min\nt½ 24-28 min (15 µg/kg)"];
     TransCon_CNP    [label="TransCon CNP\n(navepegritide) SC QW"; shape=ellipse, fillcolor="#F48FB1"];
-    TransConRelease [label="Sustained prodrug\nrelease"];
+    TransConRelease [label="PEG-prodrug in plasma\n(release t½ ~100 h, assumed)"];
+    CNP38_Free      [label="Released CNP-38\n(continuous low level)"];
     Infigratinib_PO [label="Infigratinib\n(FGFR1-3i) PO QD"; shape=ellipse, fillcolor="#F06292"];
     InfigAbsorption [label="Oral absorption"];
-    InfigCentral    [label="Central Cp\n(t½ ~20 h)"];
+    InfigCentral    [label="Central Cp (adult t½ 33 h;\nCss ~14 ng/mL at 0.25 mg/kg)"];
     InfigCYP3A4     [label="CYP3A4\nmetabolism"];
-    GH_Therapy      [label="Growth hormone\n(off-label, limited effect)"];
+    GH_Therapy      [label="Somatropin 0.05 mg/kg/d\n(Japan; transient effect)"; shape=ellipse, fillcolor="#F8BBD0"];
+    IGF1_Axis       [label="IGF-1 ↑\n(desensitises after year 1)"];
     DrugAdherence   [label="Adherence /\ninjection burden"];
     Immunogenicity  [label="Anti-drug\nantibodies"];
   }
   Vosoritide_SC -> VosAbsorption -> VosCentral -> VosDegrad;
   VosCentral -> VosCmax; VosCentral -> Vosoritide_Target;
-  TransCon_CNP -> TransConRelease -> VosCentral [label="slow-release\nCNP moiety"];
+  TransCon_CNP -> TransConRelease -> CNP38_Free [label="slow release"];
+  CNP38_Free -> NPRB_Occupancy;
+  GH_Therapy -> IGF1_Axis -> ProlifZone [label="FGFR3-independent"];
   Infigratinib_PO -> InfigAbsorption -> InfigCentral -> InfigCYP3A4;
   DrugAdherence -> Vosoritide_SC [style=dashed]; Vosoritide_SC -> Immunogenicity [style=dashed];
 
@@ -282,17 +291,18 @@ digraph ACH_QSP {
     GrowthPlateRescue [label="Growth plate\nheight rescue"; fillcolor="#B39DDB"];
     FGFR3i_Inhibition [label="Direct FGFR3\nkinase inhibition\n(infigratinib)"];
     OffTargetFGFR1  [label="Off-target FGFR1\ninhibition\n(growth plate/endocrine)"];
-    Hyperphos_Risk  [label="Hyperphosphatemia\n(FGFRi class effect)"];
+    Hyperphos_Risk  [label="Hyperphosphatemia\n(mild, ~4 % in PROPEL 3)"];
     Vasodilation_PD [label="Transient BP ↓\n(CNP vasodilatory effect)"];
     ReflexTachy     [label="Reflex\ntachycardia"];
-    cGMP_Systemic   [label="Systemic cGMP\nexposure"];
+    cGMP_Systemic   [label="Plasma / urinary cGMP\n(target engagement)"];
   }
-  VosCmax -> NPRB_Occupancy -> cGMP_Systemic; cGMP_Systemic -> cGMP;
+  VosCentral -> NPRB_Occupancy -> NPR2_NPRB; cGMP -> cGMP_Systemic [label="urinary cGMP\n(biomarker)"];
   cGMP -> pERK_Inhibition [label="via PKGII-RAF1"]; ERK -> pERK_Inhibition [style=dashed, label="baseline"];
   pERK_Inhibition -> ChondroRescue -> GrowthPlateRescue;
-  GrowthPlateRescue -> GrowthPlateHeight [label="partial\nreversal", color="#1B5E20"];
-  InfigCentral -> FGFR3i_Inhibition -> Autophos [label="blocks", color="#1B5E20"];
-  FGFR3i_Inhibition -> OffTargetFGFR1 -> Hyperphos_Risk;
+  GrowthPlateRescue -> GrowthPlateHeight [label="counteracts\n(~70-95 % rescue)", arrowhead=tee, color="#1B5E20"];
+  InfigCentral -> FGFR3i_Inhibition; FGFR3i_Inhibition -> Autophos [label="blocks", arrowhead=tee, color="#C62828"];
+  FGFR3i_Inhibition -> pERK_Inhibition;
+  InfigCentral -> OffTargetFGFR1 [style=dashed, label="higher conc."]; OffTargetFGFR1 -> Hyperphos_Risk;
   NPRB_Occupancy -> Vasodilation_PD -> ReflexTachy;
 
   // ==============================================================
@@ -301,7 +311,7 @@ digraph ACH_QSP {
   subgraph cluster_endpoints {
     label="⑬ Clinical Endpoints"; style="rounded,filled"; fillcolor="#E8EAF6"; color="#283593";
     AGV             [label="Annualized growth\nvelocity (cm/yr)"; fillcolor="#C5CAE9"];
-    HeightZscore    [label="Height Z-score\n(ACH-specific curve)"];
+    HeightZscore    [label="Height z-score\n(average-stature or ACH reference)"];
     UL_Ratio        [label="Upper/lower body\nsegment ratio"];
     SittingHeight   [label="Sitting height"];
     ArmSpan         [label="Arm span"];
@@ -359,4 +369,38 @@ digraph ACH_QSP {
   InfigCentral -> CornealAE; InfigCentral -> NailAE;
   GrowthPlateRescue -> GrowthPlateSafety [style=dashed];
   GrowthPlateSafety -> LongTermSafety; Hyperphos_Risk -> LongTermSafety;
+
+  // ==============================================================
+  // Cluster 16 — mrgsolve v2 ODE states (acdp_mrgsolve_model.R)
+  // ==============================================================
+  subgraph cluster_ode {
+    label="⑯ mrgsolve v2 ODE states (21) → biology"; style="rounded,filled"; fillcolor="#ECEFF1"; color="#455A64";
+    node [shape=box, style="filled", fillcolor="#CFD8DC", fontname="Courier", fontsize=9];
+    S_VOS   [label="VOS_SC · VOS_C\nka 8.4/h, CL/F 3.26 L/h/kg"];
+    S_TC    [label="TC_SC · TC_P · CNP_F\nprodrug → CNP-38"];
+    S_INF   [label="INF_GUT · INF_C\nCL/F 33 L/h·(WT/70)^0.75"];
+    S_GH    [label="GH_SC · GH_C"];
+    S_IGF   [label="IGF1 · GHDES"];
+    S_PKG   [label="PKG\nNPR-B → cGMP/PKGII"];
+    S_PERK  [label="PERK\n1 = ACH, 0.40 = normal"];
+    S_GP    [label="DPROL → DHYP\ngrowth-plate deficits"];
+    S_HT    [label="HT · SH\nAGV = AGV_ACH(age) + GAIN(age)·(1−DHYP) + GH"];
+    S_FM    [label="FMD (illustrative)"];
+    S_BIO   [label="UCGMP · MAP · PHOS"];
+  }
+  edge [style=dotted, color="#78909C", arrowhead=none];
+  S_VOS -> VosCentral; S_TC -> CNP38_Free; S_INF -> InfigCentral; S_GH -> GH_Therapy; S_IGF -> IGF1_Axis;
+  S_PKG -> PKGII; S_PERK -> ERK; S_GP -> GrowthPlateHeight; S_HT -> AGV; S_HT -> UL_Ratio;
+  S_FM -> ForamenMagnum; S_BIO -> cGMP_Systemic; S_BIO -> HypotensionAE; S_BIO -> Hyperphos_Risk;
+
+  // Legend
+  subgraph cluster_legend {
+    label="Legend"; style="rounded"; color="#90A4AE";
+    node [shape=plaintext, style="", fontsize=9, fontname="Helvetica"];
+    L1 [label="activation / causes"]; L2 [label="inhibition"]; L3 [label="ODE state ↔ biology"];
+    L1a [label=""]; L2a [label=""]; L3a [label=""];
+  }
+  L1a -> L1 [style=solid, color="#455A64", arrowhead=normal];
+  L2a -> L2 [style=solid, color="#C62828", arrowhead=tee];
+  L3a -> L3 [style=dotted, color="#78909C", arrowhead=none];
 }

@@ -27,10 +27,13 @@ instead blocks the FGFR3 kinase domain directly.
 
 | File | Purpose |
 |------|---------|
-| `acdp_qsp_model.dot` / `.svg` / `.png` | Graphviz mechanistic map — **15 clusters, 160 nodes** |
-| `acdp_mrgsolve_model.R` | **20-ODE** mrgsolve model (6 PK + 14 disease/clinical) with 10 scenarios |
-| `acdp_shiny_app.R` | Interactive **8-tab** Shiny dashboard |
-| `acdp_references.md` | **50** PubMed citations grouped by section |
+| `acdp_qsp_model.dot` / `.svg` / `.png` | Graphviz mechanistic map — 16 clusters + legend, 169 biology/state nodes |
+| `acdp_mrgsolve_model.R` | **v2** 21-ODE mrgsolve model (hours), 10 scenarios, virtual-trial replay, calibration printout |
+| `acdp_shiny_app.R` | 8-tab Shiny dashboard that sources the model file |
+| `acdp_references.md` | 62 PubMed citations, all verified (2026-12-09) |
+| `acdp_validation_report.md` | Validation report: v1 defects, v2 changes, calibration results, limits |
+
+> **Validated 2026-12-09** (v1 → v2). See [acdp_validation_report.md](acdp_validation_report.md).
 
 ---
 
@@ -51,70 +54,53 @@ instead blocks the FGFR3 kinase domain directly.
 13. **Clinical endpoints** — annualized growth velocity (AGV), height Z-score, upper/lower ratio, foramen magnum area, spinal canal Z, BMI-Z, motor milestones, sleep AHI, otitis frequency, PROMs
 14. **Surgical / interventional** — foramen magnum decompression, spinal decompression/fusion, adenotonsillectomy, ear tubes, limb osteotomy/lengthening, AAP-guideline age-specific monitoring
 15. **Safety / adverse events** — injection-site reactions, transient hypotension, vomiting, ear pain, corneal deposits/nail toxicity (FGFR-TKI class), growth-plate & long-term safety surveillance
+16. **mrgsolve v2 ODE states** — each of the 21 compartments linked (dotted) to the biology it represents; legend for activation / inhibition (red tee) / state mapping
 
 ---
 
-## mrgsolve Model
+## mrgsolve Model (v2)
 
-### ODE Compartments (20)
-**PK (6):** VOS_DEPOT, VOS_CP (vosoritide), TCNP_DEPOT, TCNP_CP (TransCon CNP), INFIG_GUT, INFIG_CP (infigratinib)
+Time unit is **hours**; age = AGE0 + time/8766. All states start at their untreated steady state.
 
-**Disease / PD / clinical (14):** PERK, CGMP_SIG, CHONDRO, HEIGHT_CM, HEIGHTZ,
-FMAREA, SPCANALZ, AHI, OTITIS, BMIZ, MAP_BP, HR, PHOS (+ derived AGV_CALC)
+**PK (9):** VOS_SC, VOS_C (vosoritide; CL/F 3.26 L/h/kg, V/F 2.19 L/kg, ka 8.4/h) · TC_SC, TC_P, CNP_F (navepegritide prodrug → released CNP-38) · INF_GUT, INF_C (infigratinib; adult CL/F 33 L/h, V/F 1600 L, allometric) · GH_SC, GH_C (somatropin)
 
-### Treatment Scenarios (10)
-1. **Untreated** — natural history reference (AGV ≈ 3.9 cm/yr)
-2. **Vosoritide 15 µg/kg SC QD** — approved dose (Savarirayan 2020 Lancet, ΔAGV +1.57 cm/yr)
-3. **Vosoritide 2.5 µg/kg SC QD** — phase 2 low dose
-4. **Vosoritide 7.5 µg/kg SC QD** — phase 2 intermediate dose
-5. **Vosoritide 30 µg/kg SC QD** — supratherapeutic, efficacy plateau vs 15 µg/kg
-6. **TransCon CNP (navepegritide) SC QW** — sustained-release prodrug; pivotal ApproaCH phase 3, FDA-approved Feb-2026 as YUVIWEL (age ≥2 yr)
-7. **Infigratinib PO QD** — FGFR1-3 TKI, direct kinase blockade (PROPEL 2/3 phase 2/3, positive; NDA planned Q3-2026, not yet approved)
-8. **Growth hormone (off-label)** — historical, small/limited effect
-9. **Vosoritide + FMD surgery** — combined pharmacologic + surgical decompression subgroup
-10. **Vosoritide, 60% adherence** — real-world injection-adherence sensitivity
+**PD / clinical (12):** IGF1, GHDES · PKG (NPR-B → cGMP/PKGII) · PERK · DPROL → DHYP (growth-plate deficits) · UCGMP · MAP · PHOS · HT, SH (standing and sitting height) · FMD (foramen magnum, illustrative)
 
-### Calibration Anchors
-| Trial / source | Endpoint | Modeled target |
+Growth: `AGV = AGV_ACH(age) + GAIN(age) × (1 − DHYP) + GH term`. AGV_ACH was fitted to ACH growth references (adult ≈ 127.5 cm, sex-averaged) and placebo-arm AGVs; GAIN rises with age so that one CNP mechanism reproduces the infant (+0.92), ApproaCH (+1.49) and phase 3 (+1.57 cm/y) results.
+
+### Treatment scenarios (10, age 8 y, 1 y)
+| # | Scenario | Model AGV (cm/y) |
 |---|---|---|
-| Savarirayan 2020 Lancet (PMID 32891212, phase 3) | ΔAGV vosoritide 15 µg/kg vs placebo | +1.57 cm/yr |
-| Savarirayan 2019 NEJM (PMID 31269546, phase 2) | Dose-response 2.5/7.5/15/30 µg/kg | plateau at 15 µg/kg |
-| Horton 1978 J Pediatr (PMID 690757) | Untreated ACH growth velocity | ~3.9 cm/yr (age 5-14) |
-| Ascendis ApproaCH phase 3 (topline Sep-2024) | ΔAGV TransCon CNP vs placebo | +1.49 cm/yr |
-| BridgeBio PROPEL 3 (NEJM 2026) | Infigratinib off-target FGFR1 signal | mild/transient hyperphosphatemia ~4%, no discontinuations |
-| Hunter 1998 J Med Genet (PMID 9733026) | Foramen magnum / cervicomedullary natural history | slow structural remodeling |
+| 1 | Untreated | 3.95 |
+| 2 | Vosoritide 15 µg/kg SC QD | 5.51 |
+| 3–5 | Vosoritide 2.5 / 7.5 / 30 µg/kg | 4.54 / 5.28 / 5.59 |
+| 6 | Navepegritide 100 µg/kg SC QW | 5.52 |
+| 7–8 | Infigratinib 0.25 / 0.128 mg/kg PO QD | 5.56 / 5.29 |
+| 9 | Somatropin 0.05 mg/kg SC QD (waning after year 1) | 6.95 |
+| 10 | Vosoritide 15 µg/kg, 60 % adherence | 4.95 |
 
----
-
-## Shiny App — 8 Tabs
-
-1. **Patient & Overview** — covariate sidebar + mechanistic-map schematic
-2. **Drug PK** — vosoritide/TransCon CNP and infigratinib concentration-time
-3. **Pathway PD** — pERK activity vs. cGMP counter-signal; chondrocyte rescue index
-4. **Growth endpoints** — AGV, height Z-score, cumulative height trajectories
-5. **Structural & biomarker endpoints** — foramen magnum area, spinal canal Z, OSA-AHI, otitis, BMI-Z
-6. **Scenario comparison** — all 10 regimens overlaid + endpoint table
-7. **Safety** — hemodynamics (MAP/HR) and serum phosphate (FGFR1 off-target)
-8. **References** — key trial citations
-
----
+### Calibration (virtual-trial replays, n = 60 per arm)
+| Source | Observed | Model |
+|---|---|---|
+| Vosoritide phase 3 (Savarirayan 2020) | ΔAGV +1.57 [1.22, 1.93]; Δz +0.28 | +1.63; +0.27 |
+| Vosoritide infants (Savarirayan 2024) | ΔAGV +0.92 [0.24, 1.59]; Δz +0.25–0.30 | +0.92; +0.23 |
+| Navepegritide ApproaCH (Savarirayan 2026) | ΔAGV +1.49 [1.05, 1.93] | +1.49 |
+| Infigratinib PROPEL 3 (Savarirayan 2026) | ΔAHV +1.74 [1.31, 2.17]; Δz +0.32; ΔU/L −0.02 | +1.61; +0.28; −0.02 |
+| Vosoritide PK (Chan 2022) | Cmax 4.75–5.8 ng/mL, Tmax 15 min, AUC 4.6 ng·h/mL | 4.7, 15 min, 4.6 |
+| Somatropin (Miccoli 2016) | +1.0 SDS over 2 y, then flat | +0.78 over 2 y, waning |
 
 ## Usage
 
 ```bash
-# Render the mechanistic map
+Rscript acdp_mrgsolve_model.R          # compiles, runs all checks and prints calibration
 dot -Tsvg acdp_qsp_model.dot -o acdp_qsp_model.svg
 dot -Tpng -Gdpi=150 acdp_qsp_model.dot -o acdp_qsp_model.png
 ```
 
 ```r
-# Run a scenario in R
-library(mrgsolve); library(dplyr); library(ggplot2)
-source("acdp_mrgsolve_model.R")           # builds `acdp_mod` + `scenarios`
-res <- run_scenario("2_Vosoritide_15ugkg_QD", scenarios[["2_Vosoritide_15ugkg_QD"]])
-plot(res$time/24, res$HEIGHTZ, type = "l")
-
-# Launch the dashboard
+ACDP_NO_RUN <- TRUE; source("acdp_mrgsolve_model.R")
+o <- acdp_sim("vos", 15, age0 = 6, years = 2)      # drug: none/vos/tcnp/inf/gh
+agv_between(o, 0, 1)
 shiny::runApp("acdp_shiny_app.R")
 ```
 
@@ -137,5 +123,5 @@ shiny::runApp("acdp_shiny_app.R")
 
 ---
 
-*Built by Claude Code Routine on 2026-07-01 as part of the QSP Disease Model
+*Built by Claude Code Routine on 2026-07-01; validated and rewritten (v2) on 2026-12-09. Part of the QSP Disease Model
 Library. See root [README.md](../README.md) for the full model gallery.*

@@ -1,6 +1,6 @@
 # Achondroplasia (ACH) — References
 
-> Curated references supporting the QSP model. Grouped by mechanistic and clinical domains. 50 entries, all independently verified against live PubMed records.
+> Curated references supporting the QSP model, grouped by domain. 62 entries. Re-verified on 2026-12-09 during validation: every PMID was fetched from PubMed E-utilities and its title matched (`python3 scripts/validate_refs.py achondroplasia/acdp_references.md`). Section 9 lists the sources added in v2 and the parameter or target each one supports.
 
 ## 1. Genetics & Molecular Biology of FGFR3
 1. Shiang R, Thompson LM, Zhu YZ, et al. Mutations in the transmembrane domain of FGFR3 cause the most common genetic form of dwarfism, achondroplasia. Cell. 1994;78(2):335-342. https://pubmed.ncbi.nlm.nih.gov/7913883/
@@ -52,9 +52,9 @@
 37. Duggan S. Vosoritide: first approval. Drugs. 2021;81(17):2057-2062. https://pubmed.ncbi.nlm.nih.gov/34694597/
 
 ## 7. Other Investigational Therapies (TransCon CNP, Infigratinib, Statins, Recifercept)
-38. Savarirayan R, Hoernschemeyer DG, Ljungberg M, et al. Once-weekly TransCon CNP (navepegritide) in children with achondroplasia (ACcomplisH): a phase 2, multicentre, randomised, double-blind, placebo-controlled, dose-escalation trial. eClinicalMedicine. 2023;65:102258. https://pubmed.ncbi.nlm.nih.gov/37823031/ — dose-finding predecessor of the pivotal phase 3 ApproaCH trial (FDA-approved Feb-2026 as YUVIWEL)
+38. Savarirayan R, Hoernschemeyer DG, Ljungberg M, et al. Once-weekly TransCon CNP (navepegritide) in children with achondroplasia (ACcomplisH): a phase 2, multicentre, randomised, double-blind, placebo-controlled, dose-escalation trial. eClinicalMedicine. 2023;65:102258. https://pubmed.ncbi.nlm.nih.gov/37823031/ — dose-finding predecessor of the pivotal ApproaCH trial (ref 54)
 39. Savarirayan R, De Bergua JM, Arundel P, et al. Infigratinib in children with achondroplasia: the PROPEL and PROPEL 2 studies. Ther Adv Musculoskelet Dis. 2022;14:1759720X221084848. https://pubmed.ncbi.nlm.nih.gov/35342457/
-40. Savarirayan R, De Bergua JM, Arundel P, et al. Oral infigratinib therapy in children with achondroplasia. N Engl J Med. 2025;392(9):865-874. https://pubmed.ncbi.nlm.nih.gov/39555818/ — PROPEL 2 phase 2; PROPEL 3 phase 3 (NEJM 2026) reported positive topline AGV/proportionality data with NDA planned Q3-2026
+40. Savarirayan R, De Bergua JM, Arundel P, et al. Oral infigratinib therapy in children with achondroplasia. N Engl J Med. 2025;392(9):865-874. https://pubmed.ncbi.nlm.nih.gov/39555818/ — PROPEL 2: cohort 5 (0.25 mg/kg) +2.50 cm/y from baseline at 18 months; earlier cohorts used for the dose-response shape
 41. Yamashita A, Morioka M, Kishi H, et al. Statin treatment rescues FGFR3 skeletal dysplasia phenotypes. Nature. 2014;513(7519):507-511. https://pubmed.ncbi.nlm.nih.gov/25231866/
 42. Legeai-Mallet L, Savarirayan R. Novel therapeutic approaches for the treatment of achondroplasia. Bone. 2020;141:115579. https://pubmed.ncbi.nlm.nih.gov/32795681/
 43. Kumble S, Savarirayan R. Emerging therapies for achondroplasia: changing the rules of the game. Expert Opin Emerg Drugs. 2021;26(4):425-431. https://pubmed.ncbi.nlm.nih.gov/34758681/
@@ -68,6 +68,20 @@
 49. Irving M, AlSayed M, Arundel P, et al. European Achondroplasia Forum guiding principles for the detection and management of foramen magnum stenosis. Orphanet J Rare Dis. 2023;18:219. https://pubmed.ncbi.nlm.nih.gov/37501185/
 50. Cheung MS, Irving M, Cocca A, et al. Achondroplasia Foramen Magnum Score: screening infants for stenosis. Arch Dis Child. 2021;106(2):180-184. https://pubmed.ncbi.nlm.nih.gov/32883660/
 
+## 9. Calibration, PK and regulatory sources (added in v2 validation, 2026-12-09)
+51. Chan ML, Qi Y, Larimore K, et al. Pharmacokinetics and exposure-response of vosoritide in children with achondroplasia. Clin Pharmacokinet. 2022;61(2):263-280. https://pubmed.ncbi.nlm.nih.gov/34431071/ — vosoritide CL/F, V/F, Tmax 15 min, t1/2 24-28 min, Cmax 4.75-5.8 ng/mL; Cmax-AGV EC50 1.5 ng/mL (NPRB_EC50); urinary cGMP Emax 18,160 pmol/mg, EC50 5.0 ng/mL; plateau 15-30 µg/kg
+52. Savarirayan R, Irving M, Wilcox WR, et al. Persistent growth-promoting effects of vosoritide in children with achondroplasia are accompanied by improvements in physical and social aspects of health. Genet Med. 2024;26(12):101274. https://pubmed.ncbi.nlm.nih.gov/39305160/ — durability of the AGV gain
+53. Savarirayan R, Irving M, Wilcox WR, et al. Sustained growth-promoting effects of vosoritide in children with achondroplasia from an ongoing phase 3 extension study. Med. 2025;6(5):100566. https://pubmed.ncbi.nlm.nih.gov/39740666/ — +5.75 cm extra height over 3 years (comparison target)
+54. Savarirayan R, McDonnell C, Bacino CA, et al. Once-weekly navepegritide in children with achondroplasia: the APPROACH randomized clinical trial. JAMA Pediatr. 2026;180(1):18-25. https://pubmed.ncbi.nlm.nih.gov/41247754/ — ΔAGV +1.49 cm/y (95% CI 1.05-1.93) vs placebo, mean age 5.6-6.0 y, placebo 4.41 cm/y (TC_FREL calibration)
+55. Breinholt VM, Mygind PH, Christoffersen ED, et al. Phase 1 safety, tolerability, pharmacokinetics and pharmacodynamics results of a long-acting C-type natriuretic peptide prodrug, TransCon CNP. Br J Clin Pharmacol. 2022;88(11):4763-4772. https://pubmed.ncbi.nlm.nih.gov/35481707/ — continuous CNP exposure ≥7 days after one dose
+56. Kang C. Navepegritide: first approval. Drugs. 2026;86(8):1385-1391. https://pubmed.ncbi.nlm.nih.gov/42234372/ — FDA accelerated approval (Feb 2026), children ≥2 y with open epiphyses
+57. Savarirayan R, Hoover-Fong J, Irving M, et al. Phase 3 trial of oral infigratinib in children with achondroplasia. N Engl J Med. 2026;395(9):859-869. https://pubmed.ncbi.nlm.nih.gov/42370681/ — PROPEL 3: ΔAHV +1.74 cm/y (1.31-2.17), height z +0.32, U/L −0.02 (ns)
+58. Miccoli M, Bertelloni S, Massart F. Height outcome of recombinant human growth hormone treatment in achondroplasia children: a meta-analysis. Horm Res Paediatr. 2016;86(1):27-34. https://pubmed.ncbi.nlm.nih.gov/27355624/ — height SDS −5.07 → −4.33 (12 mo) → −4.07 (24 mo), then flat (GH waning calibration)
+59. Harada D, Namba N, Hanioka Y, et al. Final adult height in long-term growth hormone-treated achondroplasia patients. Eur J Pediatr. 2017;176(7):873-879. https://pubmed.ncbi.nlm.nih.gov/28501952/ — final height gain +3.5 cm (males), +2.8 cm (females) with GH 0.05 mg/kg/d
+60. Prickett TCR, Espiner EA, Irving M, et al. Evidence of feedback regulation of C-type natriuretic peptide during vosoritide therapy in achondroplasia. Sci Rep. 2021;11:24278. https://pubmed.ncbi.nlm.nih.gov/34930956/ — endogenous CNP feedback (not modelled)
+61. Nakagawa M, Adachi N, Umekawa M, et al. Retrospective study of foramen magnum development in patients with achondroplasia starting vosoritide before age 3. Genet Med. 2026;28:102666. https://pubmed.ncbi.nlm.nih.gov/42495828/ — qualitative support for the illustrative FMD state
+62. Savarirayan R, Hecht JT, Jayaram K, et al. Evaluating the impact of vosoritide on complications of achondroplasia. Genet Med. 2026;28(7):102584. https://pubmed.ncbi.nlm.nih.gov/42001280/
+
 ---
 
-**Note on infigratinib/PROPEL history:** an earlier draft of this model referenced a "2021 discontinuation" of the pediatric achondroplasia infigratinib program. This claim was investigated and found unsubstantiated — the PROPEL → PROPEL 2 → PROPEL 3 program instead ran continuously through a positive phase 3 readout (NEJM 2026), with an NDA planned for Q3 2026. All model files have been corrected accordingly.
+**Regulatory status (checked 2026-12-09):** vosoritide is approved (ref 37). Navepegritide (Yuviwel) received FDA accelerated approval on 27 Feb 2026 (ref 56). Infigratinib PROPEL 3 was published in NEJM (ref 57); NDA/MAA submissions were planned for the second half of 2026, and it was not approved at the time of validation.
