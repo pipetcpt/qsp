@@ -90,15 +90,28 @@ The stop hook (`~/.claude/stop-hook-git-check.sh`) enforces that every session e
 ### 웹사이트 영문 항목 (Website Entry)
 공개 웹사이트(<https://pipetcpt.github.io/qsp/>, `site/`)는 main에 푸시될 때마다
 GitHub Actions가 자동으로 다시 빌드합니다. 새 모델을 추가할 때는 `site/models_en.json`에
-디렉토리 이름을 키로 하는 영문 항목 하나만 추가합니다 (알파벳 순서 유지):
+디렉토리 이름을 키로 하는 항목 하나만 추가합니다 (알파벳 순서 유지):
 
 ```json
-"heat-stroke": {"name": "Heat Stroke", "abbr": "HS", "summary": "One plain-text English sentence, ~120-240 chars, no citations or markdown."}
+"heat-stroke": {
+  "name": "Heat Stroke",
+  "abbr": "HS",
+  "summary": "One plain-text English sentence, ~120-240 chars, no citations or markdown.",
+  "area": "critical",
+  "group": "environment",
+  "types": ["injury"]
+}
 ```
 
 - `name`: 표준 영문 질환명 (Title Case), `abbr`: 임상 약어, `summary`: README 표 요약 셀을 영어 한 문장으로.
-- 확인: `python3 -c "import json;json.load(open('site/models_en.json'))"` 가 오류 없이 끝나야 합니다.
-- 그 외 `site/` 파일과 `.github/workflows/pages.yml`은 수정하지 않습니다.
+- `area` / `group`: `site/taxonomy.json`의 치료 영역 slug와 그 영역 안의 그룹 slug. 질환을 주로 다루는
+  장기·진료과 기준으로 하나만 고릅니다. 예외: 암 치료의 합병증·독성 → `onc`/`support`, 임신·산후에만 생기는
+  질환 → `women`/`pregnancy`, 신생아 질환 → `neo`, 효소 결함형 유전 대사질환 → `inborn`.
+- `types`: `taxonomy.json`의 `types` slug 1~2개 (예: `autoimmune`, `inherited`, `fibrosis`).
+- `rare`: 희귀질환(유병률 2,000명당 1명 미만, 암은 발생률 10만 명당 연 6명 미만)이면 `"rare": true`, 아니면 생략.
+- 확인: `python3 site/build.py --check` 가 `PASS`를 출력해야 합니다 (Pillow 불필요).
+- 기존 그룹에 맞지 않는 질환이면 가장 가까운 그룹을 씁니다. `taxonomy.json`을 포함한 그 외 `site/` 파일과
+  `.github/workflows/pages.yml`은 수정하지 않습니다.
 
 ### 커밋 & 푸시 (Commit & Push)
 ```bash

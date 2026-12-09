@@ -9,12 +9,14 @@ GitHub Actions (.github/workflows/pages.yml) runs this on every push to main
 and deploys the result to GitHub Pages, so a model added to the repository
 shows up on the site with no manual step.
 
-Everything is read from the repository itself: the model folders, the gallery
-table in README.md (category), git history (dates) and the rendered maps
-(statistics and thumbnails). The one hand-written input is site/models_en.json,
-which holds the English name, abbreviation and one-sentence summary of each
-model. A model missing from that file is still published, with a fallback
-name and no summary, and the build prints a warning.
+Everything is read from the repository itself: the model folders, git history
+(dates), the rendered maps (statistics and thumbnails) and the model code
+(drug classes). Two inputs are hand-written: site/taxonomy.json, the therapeutic
+areas, groups and disease types, and site/models_en.json, which gives each
+model its English name, abbreviation, one-sentence summary and place in that
+taxonomy. A model missing from models_en.json is still published, with a
+fallback name, no summary and an area taken from the README gallery table;
+the build prints a warning.
 
 Needs Python 3.9+ and Pillow (pip install pillow).
 """
@@ -44,40 +46,57 @@ PIPETMPS_URL = "https://pipetmps.com/"
 
 NOT_MODELS = {"site", "docs", "scripts", "talks", "presentation", "_site", "node_modules"}
 
-# Gallery categories in README.md -> English label shown on the site.
-CATEGORIES = {
-    "감염": "Infectious disease",
-    "근골격·신경근육": "Musculoskeletal & neuromuscular",
-    "기타": "Other",
-    "내분비·대사": "Endocrine & metabolic",
-    "면역결핍": "Immunodeficiency",
-    "부인·생식": "Women's health & reproduction",
-    "소화기·간담도": "Gastroenterology & hepatology",
-    "신경": "Neurology",
-    "신생아·소아": "Neonatal & pediatric",
-    "신장·비뇨": "Nephrology & urology",
-    "심혈관": "Cardiovascular",
-    "안과": "Ophthalmology",
-    "알레르기": "Allergy",
-    "자가면역·류마티스": "Autoimmune & rheumatic",
-    "정신·신경": "Psychiatry",
-    "종양": "Oncology",
-    "중독·환경": "Toxicology & environment",
-    "피부": "Dermatology",
-    "혈관염": "Vasculitis",
-    "혈액": "Hematology",
-    "호흡기": "Respiratory",
-    "희귀·유전": "Rare & genetic",
+# Classification: therapeutic areas and their groups, disease types and drug
+# classes. Each model's area, group, types and rare flag are set in models_en.json.
+TAXONOMY = json.loads((SITE_SRC / "taxonomy.json").read_text(encoding="utf-8"))
+AREAS = {a["slug"]: a for a in TAXONOMY["areas"]}
+AREA_ORDER = list(AREAS)
+GROUPS = {(a["slug"], g["slug"]): g for a in TAXONOMY["areas"] for g in a["groups"]}
+GROUP_ORDER = {key: i for i, key in enumerate(GROUPS)}
+TYPES = {t["slug"]: t for t in TAXONOMY["types"]}
+THERAPIES = {t["slug"]: t for t in TAXONOMY["therapies"]}
+RARE = TAXONOMY["rare"]
+
+# Used only when a model has no area in models_en.json: README gallery category -> area.
+FALLBACK_AREA = {
+    "감염": "infect", "근골격·신경근육": "msk", "기타": "critical", "내분비·대사": "endo",
+    "면역결핍": "immuno", "부인·생식": "women", "소화기·간담도": "gi", "신경": "neuro",
+    "신생아·소아": "neo", "신장·비뇨": "kidney", "심혈관": "cardio", "안과": "eye",
+    "알레르기": "immuno", "자가면역·류마티스": "immuno", "정신·신경": "psych", "종양": "onc",
+    "중독·환경": "critical", "피부": "derm", "혈관염": "immuno", "혈액": "heme",
+    "호흡기": "resp", "희귀·유전": "inborn",
 }
 
-TALKS = [
-    ("kbcs2026", "Advancing drug discovery and development through clinical pharmacological approaches on organs-on-chips",
-     "Invited lecture, Korean BioChip Society annual conference 2026"),
-    ("ksmb2026", "An LLM-augmented R/Shiny platform for quantitative systems pharmacology",
-     "Korean Society for Mathematical Biology annual conference 2026"),
-]
+# Drug classes recognised in the model code by their INN stem.
+THERAPY_RX = {k: re.compile(v) for k, v in {
+    "mab": r"\b[a-z]{3,}mab\b",
+    "fusion": r"\b[a-z]{3,}cept\b",
+    "inhibitor": r"\b[a-z]{3,}(?:nib|zomib|parib|ciclib|lisib|sertib|coxib|rasib|resib|glusib|spladib|trapib|degib|tegib)\b",
+    "peptide": (r"\b[a-z]{3,}(?:tide|relin|relix|tocin|pressin)\b"
+                r"|\binsulin (?:glargine|degludec|lispro|aspart|detemir|icodec|glulisine|efsitora)\b"),
+    "oligo": r"\b[a-z]{3,}(?:siran|rsen)\b",
+    "enzyme": (r"\b[a-z]{4,}ase (?:alfa|beta)\b|\b(?:rasburicase|pegloticase|asparaginase|pegaspargase|alteplase|"
+               r"tenecteplase|reteplase|urokinase|imiglucerase|velaglucerase|taliglucerase|laronidase|idursulfase|"
+               r"elosulfase|galsulfase|vestronidase|olipudase|pegvaliase|imlifidase|glucarpidase|pegargiminase|"
+               r"sebelipase|cerliponase|avalglucosidase|alglucosidase|cipaglucosidase|agalsidase|pegunigalsidase|"
+               r"asfotase|dornase)\b"),
+    "genecell": (r"\b[a-z]{4,}gene [a-z]{4,}(?:vec|cel)\b|\b[a-z]{4,}(?:leucel|temcel|parvovec|repvec|denovec)\b"
+                 r"|\b[a-z]{5,}gene\b"),
+}.items()}
+NOT_DRUGS = {
+    "concept", "intercept", "yintercept", "xintercept", "accept", "except", "percept", "precept", "recept",
+    "oxytocin", "vasopressin", "streptozotocin", "petersen", "pedersen", "andersen", "jespersen", "iversen",
+    "halvorsen", "gundersen", "pettersen", "sandersen", "transgene", "oncogene", "protooncogene", "atrogene",
+    "glucogene", "benegene", "antigene", "pathogene",
+}
 
 e = html.escape
+WARNINGS: list[str] = []
+
+
+def warn(msg: str) -> None:
+    WARNINGS.append(msg)
+    print(f"WARN {msg}", file=sys.stderr)
 
 
 # --------------------------------------------------------------------------
@@ -226,6 +245,44 @@ def iso_date(ts: int | None) -> str:
     return dt.datetime.fromtimestamp(ts, dt.timezone.utc).strftime("%Y-%m-%d") if ts else ""
 
 
+def therapies(code: str) -> dict[str, list[str]]:
+    """Targeted drugs named in a model's code, by class (INN stem: -mab, -cept, -ib, -tide, -siran ...)."""
+    text = re.sub(r"\\[ntr]", " ", code.lower())  # "\nrituximab" inside an R string
+    out = {}
+    for cls, rx in THERAPY_RX.items():
+        names = {m.group(0) for m in rx.finditer(text)}
+        names = {n for n in names if n not in NOT_DRUGS and not n.endswith(("peptide", "nucleotide", "ghrelin"))}
+        multi = [n for n in names if " " in n]  # "voretigene neparvovec" covers "voretigene"
+        names = {n for n in names if " " in n or not any(n in x.split() for x in multi)}
+        if names:
+            out[cls] = sorted(names)
+    return out
+
+
+def classify(slug: str, en: dict, cat_ko: str) -> dict:
+    """Area, group, types and rare flag from models_en.json, checked against taxonomy.json."""
+    area = en.get("area", "")
+    if area not in AREAS:
+        fallback = FALLBACK_AREA.get(cat_ko, AREA_ORDER[0])
+        warn(f"{slug}: area '{area}' is not in site/taxonomy.json; using '{fallback}'")
+        area = fallback
+    group = en.get("group", "")
+    if (area, group) not in GROUPS:
+        warn(f"{slug}: group '{group}' is not a group of area '{area}'; listed as not yet grouped")
+        group = ""
+    types = []
+    for t in en.get("types", []):
+        if t in TYPES:
+            types.append(t)
+        else:
+            warn(f"{slug}: disease type '{t}' is not in site/taxonomy.json; ignored")
+    return {
+        "area": area, "area_name": AREAS[area]["name"],
+        "group": group, "group_name": GROUPS[(area, group)]["name"] if group else "Not yet grouped",
+        "types": types, "rare": bool(en.get("rare")),
+    }
+
+
 def collect() -> list[dict]:
     english = json.loads((SITE_SRC / "models_en.json").read_text(encoding="utf-8"))
     table = readme_rows()
@@ -238,21 +295,18 @@ def collect() -> list[dict]:
         row = table.get(slug, {})
         en = english.get(slug)
         if not en:
-            print(f"WARN {slug}: no entry in site/models_en.json; using a fallback name and no summary", file=sys.stderr)
+            warn(f"{slug}: no entry in site/models_en.json; using a fallback name and no summary")
             sub = row.get("subtitle", "").split(" · ")[0].strip()
             en = {"name": sub or slug.replace("-", " ").title(), "abbr": row.get("abbr", "").upper(), "summary": ""}
-        cat_ko = row.get("category_ko", "")
-        category = CATEGORIES.get(cat_ko, "Other")
-        if cat_ko and cat_ko not in CATEGORIES:
-            print(f"WARN {slug}: README category '{cat_ko}' has no English label; shown as Other", file=sys.stderr)
+        rx = therapies(read(files["model"]))
         models.append({
             "slug": slug,
             "name": en["name"],
             "abbr": en.get("abbr", ""),
             "summary": en.get("summary", ""),
             "name_ko": row.get("name_ko", ""),
-            "category": category,
-            "category_slug": slug_of(category),
+            **classify(slug, en, row.get("category_ko", "")),
+            "rx": rx,
             "files": {k: (v.relative_to(ROOT).as_posix() if v else None) for k, v in files.items()},
             "stats": model_stats(files),
             "added": added.get(slug, now),
@@ -260,6 +314,11 @@ def collect() -> list[dict]:
         })
     models.sort(key=lambda m: m["name"].lower())
     return models
+
+
+def by_area(m: dict) -> tuple:
+    """Sort key: area, then group, in taxonomy order, then name."""
+    return (AREA_ORDER.index(m["area"]), GROUP_ORDER.get((m["area"], m["group"]), 10_000), m["name"].lower())
 
 
 # --------------------------------------------------------------------------
@@ -395,12 +454,21 @@ def mark(cls: str = "mark") -> str:
 
 
 def page(*, title: str, description: str, body: str, depth: int, path: str, version: str,
-         scripts: tuple[str, ...] = (), og_image: str | None = None) -> str:
+         scripts: tuple[str, ...] = (), og_image: str | None = None, section: str = "",
+         head_extra: str = "") -> str:
     p = "../" * depth
     home = p or "./"
     canonical = f"{SITE_URL}/{path}"
     og = og_image or f"{SITE_URL}/assets/og.png"
     script_tags = "".join(f'\n<script src="{p}assets/{s}?v={version}" defer></script>' for s in scripts)
+    nav = []
+    for key, label in (("models/", "Browse"), ("areas/", "Areas"), ("a-z/", "A–Z")):
+        current = ' aria-current="page"' if section == key else ""
+        nav.append(f'<a href="{p}{key}"{current}>{label}</a>')
+    nav.append(f'<a href="{home}#method">How it is built</a>')
+    nav.append(f'<a href="{home}#pipetmps">PIPET MPS</a>')
+    nav.append(f'<a href="{REPO_URL}">GitHub</a>')
+    nav_html = "\n      ".join(nav)
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -417,6 +485,7 @@ def page(*, title: str, description: str, body: str, depth: int, path: str, vers
 <meta property="og:image" content="{e(og)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#223F79">
+<script>document.documentElement.classList.add("js")</script>{head_extra}
 <link rel="icon" href="{p}assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -435,11 +504,7 @@ def page(*, title: str, description: str, body: str, depth: int, path: str, vers
       <span class="brand-lib">QSP Disease Model Library</span>
     </a>
     <nav class="top-nav" aria-label="Site">
-      <a href="{home}#library">Models</a>
-      <a href="{home}#method">How it is built</a>
-      <a href="{home}#run">Run a model</a>
-      <a href="{home}#pipetmps">PIPET MPS</a>
-      <a href="{REPO_URL}">GitHub</a>
+      {nav_html}
     </nav>
   </div>
 </header>
@@ -466,6 +531,9 @@ def page(*, title: str, description: str, body: str, depth: int, path: str, vers
       clinical decisions, prescribing or regulatory submissions.</p>
     </div>
     <ul class="foot-links">
+      <li><a href="{p}models/">All models</a></li>
+      <li><a href="{p}areas/">Therapeutic areas</a></li>
+      <li><a href="{p}a-z/">A–Z index</a></li>
       <li><a href="{PIPETMPS_URL}">pipetmps.com</a></li>
       <li><a href="{REPO_URL}">Source on GitHub</a></li>
       <li><a href="{p}models.json">Catalogue as JSON</a></li>
@@ -485,23 +553,95 @@ def abbr_html(m: dict) -> str:
     return f' <span class="abbr">{e(a)}</span>'
 
 
-def card(m: dict) -> str:
-    s = m["stats"]
+def n_models(k: int) -> str:
+    return f"{k} model" if k == 1 else f"{k} models"
+
+
+def thumb(m: dict, base: str, cls: str = "card-map") -> str:
     if m.get("thumb"):
         w, h = m["thumb"]
-        img = (f'<span class="card-map"><img src="models/{m["slug"]}/thumb.webp" width="{w}" height="{h}" '
-               f'loading="lazy" decoding="async" alt=""></span>')
-    else:
-        img = '<span class="card-map card-map-none"></span>'
-    key = search_key(m["name"], m["abbr"], m["summary"], m["category"], m["name_ko"], m["slug"])
+        return (f'<span class="{cls}"><img src="{base}{m["slug"]}/thumb.webp" width="{w}" height="{h}" '
+                f'loading="lazy" decoding="async" alt=""></span>')
+    return f'<span class="{cls} {cls}-none"></span>'
+
+
+def drug_names(m: dict) -> list[str]:
+    return [n for names in m["rx"].values() for n in names]
+
+
+def card(m: dict, base: str) -> str:
+    """A model card. base is the path from the page to the models/ folder."""
+    s = m["stats"]
+    rare = '<span class="rare">Rare</span>' if m["rare"] else ""
+    key = search_key(m["name"], m["abbr"], m["summary"], m["area_name"], m["group_name"],
+                     " ".join(TYPES[t]["name"] for t in m["types"]), "rare disease" if m["rare"] else "",
+                     m["name_ko"], m["slug"], " ".join(drug_names(m)))
     return (
-        f'<li class="card" data-cat="{m["category_slug"]}" data-name="{e(m["name"].lower())}" '
+        f'<li class="card" data-area="{m["area"]}" data-group="{m["group"]}" data-types="{" ".join(m["types"])}" '
+        f'data-rare="{int(m["rare"])}" data-rx="{" ".join(m["rx"])}" data-name="{e(m["name"].lower())}" '
         f'data-added="{m["added"]}" data-nodes="{s["nodes"]}" data-states="{s["states"]}" data-search="{e(key)}">'
-        f'<a href="models/{m["slug"]}/">{img}'
-        f'<span class="card-text"><span class="card-cat">{e(m["category"])}</span>'
+        f'<a href="{base}{m["slug"]}/">{thumb(m, base)}'
+        f'<span class="card-text"><span class="card-cat">{e(m["group_name"])}{rare}</span>'
         f'<span class="card-name">{e(m["name"])}{abbr_html(m)}</span>'
         f'<span class="card-sum">{e(m["summary"])}</span></span></a></li>'
     )
+
+
+def mini_card(m: dict, base: str) -> str:
+    return (f'<li class="mini"><a href="{base}{m["slug"]}/">{thumb(m, base, "mini-map")}'
+            f'<span class="mini-name">{e(m["name"])}{abbr_html(m)}</span>'
+            f'<span class="mini-cat">{e(m["group_name"])}</span></a></li>')
+
+
+def area_index(models: list[dict]) -> dict[str, dict[str, list[dict]]]:
+    """area -> group -> models, all in taxonomy order; groups with no model are left out."""
+    out: dict[str, dict[str, list[dict]]] = {a: {} for a in AREA_ORDER}
+    for m in sorted(models, key=by_area):
+        out[m["area"]].setdefault(m["group"], []).append(m)
+    return out
+
+
+def group_anchor(g: str) -> str:
+    return g or "ungrouped"
+
+
+def group_label(a: str, g: str) -> str:
+    return GROUPS[(a, g)]["name"] if g else "Not yet grouped"
+
+
+def count_html(k: int, cls: str = "n") -> str:
+    return f'<span class="{cls}">{k}<span class="sr"> {"model" if k == 1 else "models"}</span></span>'
+
+
+def waffle(ms: list[dict]) -> str:
+    return "".join('<i class="r"></i>' if m["rare"] else "<i></i>" for m in ms)
+
+
+def area_directory(models: list[dict], base: str, h: str = "h3", descriptions: bool = False) -> str:
+    """Every area with its groups: one square per model, cyan for a rare disease."""
+    blocks = []
+    for a, groups in area_index(models).items():
+        if not groups:
+            continue
+        ms = [m for gm in groups.values() for m in gm]
+        items = "".join(
+            f'<li><a href="{base}areas/{a}/#{group_anchor(g)}">{e(group_label(a, g))}</a>{count_html(len(gm), "gn")}</li>'
+            for g, gm in groups.items())
+        desc = f'<p class="area-desc">{e(AREAS[a]["description"])}</p>' if descriptions else ""
+        blocks.append(
+            f'<section class="area"><{h} class="area-h"><a href="{base}areas/{a}/">{e(AREAS[a]["name"])}</a>'
+            f'{count_html(len(ms))}</{h}>{desc}'
+            f'<span class="waffle" aria-hidden="true">{waffle(ms)}</span>'
+            f'<ul class="area-groups">{items}</ul></section>')
+    return f'<div class="areas">{"".join(blocks)}</div>'
+
+
+def type_counts(models: list[dict]) -> dict[str, int]:
+    return {t: sum(t in m["types"] for m in models) for t in TYPES}
+
+
+def rx_counts(models: list[dict]) -> dict[str, int]:
+    return {c: sum(c in m["rx"] for m in models) for c in THERAPIES}
 
 
 MOSAIC = [  # 6 x 5 cells; m = map tile, n/c/t = brand colour, o = empty
@@ -541,6 +681,18 @@ def median(xs: list[int]) -> int:
     return xs[n // 2] if n % 2 else round((xs[n // 2 - 1] + xs[n // 2]) / 2)
 
 
+# Old addresses of the gallery (/?q=…, /?cat=…, /#library) now open the browser.
+LEGACY_REDIRECT = """
+<script>(function () {
+  var s = location.search;
+  if (!/[?&](q|cat|sort)=/.test(s) && location.hash !== "#library") return;
+  var p = new URLSearchParams(s), o = new URLSearchParams();
+  if (p.get("q")) o.set("q", p.get("q"));
+  if (p.get("sort")) o.set("sort", p.get("sort"));
+  location.replace("models/" + (o.toString() ? "?" + o : ""));
+})();</script>"""
+
+
 def index_page(models: list[dict], version: str) -> str:
     n = len(models)
     latest = sorted(models, key=lambda m: (-m["added"], m["name"]))
@@ -548,13 +700,21 @@ def index_page(models: list[dict], version: str) -> str:
     tiles = sum(ch == "m" for row in MOSAIC for ch in row)
     shown = [m for m in latest if m.get("thumb")][:tiles]
     med = {k: median([m["stats"][k] for m in models]) for k in ("nodes", "clusters", "states", "refs")}
-    cats: dict[str, list] = {}
-    for m in models:
-        cats.setdefault(m["category_slug"], [m["category"], 0])[1] += 1
-    chips = [f'<button type="button" class="chip" data-filter="all" aria-pressed="true">All <span>{n}</span></button>']
-    for cslug, (label, cnt) in sorted(cats.items(), key=lambda kv: (-kv[1][1], kv[1][0])):
-        chips.append(f'<button type="button" class="chip" data-filter="{cslug}" aria-pressed="false">'
-                     f'{e(label)} <span>{cnt}</span></button>')
+    n_areas = sum(1 for gs in area_index(models).values() if gs)
+    n_groups = sum(len(gs) for gs in area_index(models).values())
+    tc, rc = type_counts(models), rx_counts(models)
+    n_rare = sum(m["rare"] for m in models)
+    type_links = "".join(
+        f'<li><a class="chip" href="models/?type={t}">{e(TYPES[t]["name"])} <span>{tc[t]}</span></a></li>'
+        for t in TYPES if tc[t])
+    type_links += (f'<li><a class="chip chip-rare" href="models/?rare=1">{e(RARE["name"])} '
+                   f'<span>{n_rare}</span></a></li>')
+    rx_links = "".join(
+        f'<li><a class="chip" href="models/?rx={c}">{e(THERAPIES[c]["name"])} <span>{rc[c]}</span></a></li>'
+        for c in THERAPIES if rc[c])
+    recent = "".join(
+        f'<li><a href="models/{m["slug"]}/">{e(m["name"])}</a><span>{fmt_date(m["added"])}</span></li>'
+        for m in latest[:6])
     example = next((m for m in models if m["slug"] == "heat-stroke"), newest)
     ex_files = example["files"]
     ex_model = ex_files["model"] or f"{example['slug']}/…_mrgsolve_model.R"
@@ -569,7 +729,7 @@ def index_page(models: list[dict], version: str) -> str:
       and comes as four parts: a mechanistic map, an mrgsolve ODE model, a Shiny dashboard and the
       literature behind every assumption.</p>
       <div class="cta">
-        <a class="btn" href="#library">Browse the models</a>
+        <a class="btn" href="models/">Browse all {n} models</a>
         <a class="btn btn-quiet" href="{REPO_URL}">Get the code on GitHub</a>
       </div>
       <a class="hero-by" href="{PIPETMPS_URL}">
@@ -620,35 +780,37 @@ def index_page(models: list[dict], version: str) -> str:
   </div>
 </section>
 
-<section class="library" id="library" aria-labelledby="library-h">
+<section class="browse" id="browse" aria-labelledby="browse-h">
   <div class="wrap">
-    <div class="sec-head">
-      <h2 id="library-h">Browse the library</h2>
-      <p class="sec-lead">Search by disease, abbreviation, mechanism or drug, or narrow the list to one
-      therapeutic area. Each model opens with its full map.</p>
-    </div>
-    <div class="tools">
-      <div class="search">
-        <label for="q">Search models</label>
-        <input id="q" type="search" placeholder="Try “IL-6”, “SGLT2” or “fibrosis”" autocomplete="off" spellcheck="false">
+    <div class="browse-head">
+      <div class="sec-head">
+        <h2 id="browse-h">Find a model</h2>
+        <p class="sec-lead">The library is sorted into {n_areas} therapeutic areas and {n_groups} groups.
+        Each square is one model; cyan squares are rare diseases.</p>
       </div>
-      <div class="sort">
-        <label for="sort">Sort</label>
-        <select id="sort">
-          <option value="name">Name, A to Z</option>
-          <option value="added">Recently added</option>
-          <option value="nodes">Largest map</option>
-          <option value="states">Most ODE states</option>
-        </select>
-      </div>
+      <form class="quick" action="models/" method="get" role="search">
+        <label for="hq">Search all {n} models</label>
+        <div class="quick-row">
+          <input id="hq" name="q" type="search" placeholder="Disease, drug or pathway" autocomplete="off" spellcheck="false">
+          <button class="btn" type="submit">Search</button>
+        </div>
+      </form>
     </div>
-    <div class="chips" role="group" aria-label="Therapeutic area">{''.join(chips)}</div>
-    <p class="count" id="count" aria-live="polite">{n} models</p>
-    <ul class="grid" id="grid">{''.join(card(m) for m in models)}</ul>
-    <div class="empty" id="empty" hidden>
-      <p>No model matches this search. Check the spelling, search for a drug or pathway instead,
-      or clear the filters to see all {n} models.</p>
-      <button type="button" class="btn btn-quiet" id="clear">Clear filters</button>
+    {area_directory(models, "")}
+    <div class="more-ways">
+      <div>
+        <h3>By disease type</h3>
+        <ul class="chiplist">{type_links}</ul>
+      </div>
+      <div>
+        <h3>By drug class in the model</h3>
+        <ul class="chiplist">{rx_links}</ul>
+      </div>
+      <div>
+        <h3>Latest additions</h3>
+        <ol class="recent">{recent}</ol>
+        <p class="recent-all"><a href="models/?sort=added">All models, newest first</a></p>
+      </div>
     </div>
   </div>
 </section>
@@ -727,8 +889,6 @@ shiny::runApp("{e(Path(ex_shiny).name) if ex_shiny.endswith('.R') else '.'}")</c
       <div><dt>Period</dt><dd>April 2024 to December 2028</dd></div>
       <div><dt>Host</dt><dd>Pharmacometrics Institute for Practical Education and Training (PIPET),
       College of Medicine, The Catholic University of Korea, Seoul</dd></div>
-      <div><dt>Talks</dt><dd><ul class="talks">{''.join(
-          f'<li><a href="{slug}/">{e(title)}</a><span>{e(where)}</span></li>' for slug, title, where in TALKS)}</ul></dd></div>
     </dl>
   </div>
 </section>
@@ -744,7 +904,209 @@ shiny::runApp("{e(Path(ex_shiny).name) if ex_shiny.endswith('.R') else '.'}")</c
     desc = (f"Open quantitative systems pharmacology (QSP) models of {n} diseases from PIPET MPS: "
             "mechanistic maps, mrgsolve ODE models, Shiny dashboards and references.")
     return page(title=f"QSP Disease Model Library — {n} open disease models | PIPET MPS",
-                description=desc, body=body, depth=0, path="", version=version, scripts=("library.js",))
+                description=desc, body=body, depth=0, path="", version=version, head_extra=LEGACY_REDIRECT)
+
+
+def opt(name: str, value: str, label: str, count: int, *, kind: str = "radio", checked: bool = False,
+        facet: str = "") -> str:
+    return (f'<label class="opt"><input type="{kind}" name="{name}" value="{e(value)}" data-facet="{facet or name}"'
+            f'{" checked" if checked else ""}><span class="opt-l">{e(label)}</span>'
+            f'<span class="n" data-n>{count}</span></label>')
+
+
+def browse_page(models: list[dict], version: str) -> str:
+    n = len(models)
+    idx = area_index(models)
+    tc, rc = type_counts(models), rx_counts(models)
+    n_rare = sum(m["rare"] for m in models)
+
+    area_opts = [opt("area", "", "All areas", n, checked=True)]
+    sections = []
+    for a, groups in idx.items():
+        if not groups:
+            continue
+        ms = [m for gm in groups.values() for m in gm]
+        sub = [opt(f"group-{a}", "", f"All of {AREAS[a]['name']}", len(ms), checked=True, facet="group")]
+        sub += [opt(f"group-{a}", g, group_label(a, g), len(gm), facet="group") for g, gm in groups.items()]
+        area_opts.append(opt("area", a, AREAS[a]["name"], len(ms))
+                         + f'<div class="subopts" data-area="{a}" hidden>{"".join(sub)}</div>')
+        sections.append(
+            f'<section class="res-sec" data-area="{a}" aria-labelledby="s-{a}">'
+            f'<h2 id="s-{a}"><a href="../areas/{a}/">{e(AREAS[a]["name"])}</a>'
+            f'<span class="n" data-sec-n>{len(ms)}</span></h2>'
+            f'<ul class="grid">{"".join(card(m, "") for m in ms)}</ul></section>')
+    type_opts = "".join(opt("type", t, TYPES[t]["name"], tc[t], kind="checkbox") for t in TYPES if tc[t])
+    rx_opts = "".join(opt("rx", c, THERAPIES[c]["name"], rc[c], kind="checkbox") for c in THERAPIES if rc[c])
+    rare_opt = opt("rare", "1", "Rare diseases only", n_rare, kind="checkbox")
+
+    body = f"""
+<section class="browser" id="browser">
+  <div class="wrap">
+    <header class="page-head">
+      <h1>All {n} models</h1>
+      <p class="sec-lead">Narrow the library by therapeutic area, disease type or the drug classes a model
+      simulates. Different filters combine; several ticks in one list widen the results.</p>
+    </header>
+    <div class="browser-in">
+      <aside class="rail" aria-label="Filters">
+        <details class="rail-box" id="rail" open>
+          <summary>Filters <span id="rail-n"></span></summary>
+          <div class="facet">
+            <label class="facet-h" for="q">Search</label>
+            <input id="q" type="search" placeholder="Disease, drug or pathway" autocomplete="off" spellcheck="false">
+          </div>
+          <fieldset class="facet facet-area">
+            <legend class="facet-h">Therapeutic area</legend>
+            {"".join(area_opts)}
+          </fieldset>
+          <fieldset class="facet">
+            <legend class="facet-h">Disease type</legend>
+            {type_opts}
+          </fieldset>
+          <fieldset class="facet">
+            <legend class="facet-h">{e(RARE["name"])}</legend>
+            {rare_opt}
+            <p class="facet-note">{e(RARE["description"])}</p>
+          </fieldset>
+          <fieldset class="facet">
+            <legend class="facet-h">Drug class in the model</legend>
+            {rx_opts}
+            <p class="facet-note">Found in each model’s code by drug-name stem, such as -mab or -tinib.
+            Other drugs in a model are not counted.</p>
+          </fieldset>
+        </details>
+      </aside>
+      <div class="results">
+        <div class="results-bar">
+          <p class="count" id="count" aria-live="polite">{n} models</p>
+          <div class="results-tools">
+            <label for="sort">Sort</label>
+            <select id="sort">
+              <option value="area">By therapeutic area</option>
+              <option value="name">Name, A to Z</option>
+              <option value="added">Recently added</option>
+              <option value="nodes">Largest map</option>
+              <option value="states">Most ODE states</option>
+            </select>
+            <div class="seg" role="group" aria-label="Layout">
+              <button type="button" data-view="cards" aria-pressed="true">Cards</button>
+              <button type="button" data-view="list" aria-pressed="false">List</button>
+            </div>
+          </div>
+        </div>
+        <div class="active" id="active" hidden></div>
+        <div id="sections">{"".join(sections)}</div>
+        <ul class="grid" id="flat" hidden></ul>
+        <div class="empty" id="empty" hidden>
+          <p>No model matches these filters. Remove one of them, or search for a drug or pathway instead.</p>
+          <button type="button" class="btn btn-quiet" id="clear">Clear all filters</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+"""
+    return page(title=f"Browse all {n} models | QSP Disease Model Library", body=body, depth=1,
+                description=f"Browse {n} open QSP disease models by therapeutic area, disease type and drug class.",
+                path="models/", version=version, scripts=("browse.js",), section="models/")
+
+
+def areas_page(models: list[dict], version: str) -> str:
+    idx = area_index(models)
+    n_areas = sum(1 for gs in idx.values() if gs)
+    body = f"""
+<section class="areas-page">
+  <div class="wrap">
+    <header class="page-head">
+      <h1>Therapeutic areas</h1>
+      <p class="sec-lead">{len(models)} models in {n_areas} areas. Each model sits in one area, by the organ or
+      specialty that manages the disease; complications of cancer treatment sit under oncology, and conditions
+      of pregnancy and the newborn have areas of their own. Each square is one model; cyan squares are rare
+      diseases.</p>
+    </header>
+    {area_directory(models, "../", h="h2", descriptions=True)}
+  </div>
+</section>
+"""
+    return page(title="Therapeutic areas | QSP Disease Model Library", body=body, depth=1, path="areas/",
+                description=f"The {n_areas} therapeutic areas of the QSP Disease Model Library and their groups.",
+                version=version, section="areas/")
+
+
+def area_page(a: str, groups: dict[str, list[dict]], prev: str, nxt: str, version: str) -> str:
+    area = AREAS[a]
+    ms = [m for gm in groups.values() for m in gm]
+    n_rare = sum(m["rare"] for m in ms)
+    jump = "".join(f'<li><a href="#{group_anchor(g)}">{e(group_label(a, g))}</a>{count_html(len(gm), "gn")}</li>'
+                   for g, gm in groups.items())
+    secs = "".join(
+        f'<section class="area-group" id="{group_anchor(g)}" aria-labelledby="g-{group_anchor(g)}">'
+        f'<h2 id="g-{group_anchor(g)}">{e(group_label(a, g))}{count_html(len(gm))}</h2>'
+        f'<ul class="grid">{"".join(card(m, "../../models/") for m in gm)}</ul></section>'
+        for g, gm in groups.items())
+    rare_txt = f", {n_rare} of them rare diseases" if n_rare else ""
+    body = f"""
+<article class="area-page">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="../../models/">All models</a><span aria-hidden="true">/</span><a href="../">Therapeutic areas</a>
+    </nav>
+    <header class="area-head">
+      <h1>{e(area['name'])}</h1>
+      <p class="sec-lead">{e(area['description'])}</p>
+      <p class="area-count">{n_models(len(ms))} in {len(groups)} {"group" if len(groups) == 1 else "groups"}{rare_txt}.</p>
+      <a class="btn btn-quiet" href="../../models/?area={a}">Filter and sort these models</a>
+    </header>
+    <nav class="jump" aria-label="Groups in {e(area['name'])}"><ul>{jump}</ul></nav>
+    {secs}
+    <nav class="pager" aria-label="Other areas">
+      <a href="../{prev}/" rel="prev"><span>Previous area</span>{e(AREAS[prev]['name'])}</a>
+      <a href="../{nxt}/" rel="next"><span>Next area</span>{e(AREAS[nxt]['name'])}</a>
+    </nav>
+  </div>
+</article>
+"""
+    return page(title=f"{area['name']} — {n_models(len(ms))} | QSP Disease Model Library", body=body, depth=2,
+                description=f"{n_models(len(ms))} of {area['name'].lower()} disease: {area['description']}",
+                path=f"areas/{a}/", version=version, section="areas/")
+
+
+def first_letter(name: str) -> str:
+    ch = search_key(name)[:1].upper()
+    return ch if ch.isalpha() else "#"
+
+
+def az_page(models: list[dict], version: str) -> str:
+    letters: dict[str, list[dict]] = {}
+    for m in sorted(models, key=lambda m: search_key(m["name"])):
+        letters.setdefault(first_letter(m["name"]), []).append(m)
+    bar = []
+    for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        bar.append(f'<a href="#l-{ch.lower()}">{ch}</a>' if ch in letters else f'<span aria-hidden="true">{ch}</span>')
+    secs = []
+    for ch, ms in letters.items():
+        items = "".join(
+            f'<li><a href="../models/{m["slug"]}/">{e(m["name"])}</a>{abbr_html(m)}'
+            f'<span class="az-area">{e(m["area_name"])}</span></li>' for m in ms)
+        secs.append(f'<section class="az-letter" id="l-{ch.lower()}" aria-labelledby="h-{ch.lower()}">'
+                    f'<h2 id="h-{ch.lower()}">{ch}</h2><ul class="az-list">{items}</ul></section>')
+    body = f"""
+<section class="az">
+  <div class="wrap">
+    <header class="page-head">
+      <h1>A–Z index</h1>
+      <p class="sec-lead">All {len(models)} models by disease name, with the common abbreviation and the
+      therapeutic area. To find a model by drug or pathway, use the search on the
+      <a href="../models/">browse page</a>.</p>
+    </header>
+    <nav class="letters" aria-label="Jump to letter">{"".join(bar)}</nav>
+    {"".join(secs)}
+  </div>
+</section>
+"""
+    return page(title="A–Z index | QSP Disease Model Library", body=body, depth=1, path="a-z/",
+                description=f"Alphabetical index of the {len(models)} models in the QSP Disease Model Library.",
+                version=version, section="a-z/")
 
 
 def files_table(m: dict) -> str:
@@ -769,7 +1131,33 @@ def files_table(m: dict) -> str:
     return "".join(out)
 
 
-def model_page(m: dict, prev: dict, nxt: dict, version: str) -> str:
+def drugs_section(m: dict) -> str:
+    if not m["rx"]:
+        return ""
+    rows = []
+    for c in THERAPIES:
+        names = m["rx"].get(c)
+        if not names:
+            continue
+        links = ", ".join(f'<a href="../?q={e(n.replace(" ", "+"))}">{e(n)}</a>' for n in names)
+        rows.append(f'<div><dt>{e(THERAPIES[c]["name"])}</dt><dd>{links}</dd></div>')
+    return f"""
+    <section class="drugs" aria-labelledby="drugs-h">
+      <h2 id="drugs-h">Targeted drugs named in the model</h2>
+      <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
+      (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
+      every model that mentions it.</p>
+      <dl class="drug-list">{"".join(rows)}</dl>
+    </section>"""
+
+
+def related_models(m: dict, in_area: list[dict], k: int = 8) -> list[dict]:
+    same = [x for x in in_area if x["group"] == m["group"] and x is not m]
+    rest = [x for x in in_area if x["group"] != m["group"]]
+    return (same + rest)[:k]
+
+
+def model_page(m: dict, prev: dict, nxt: dict, in_area: list[dict], version: str) -> str:
     s, f, slug = m["stats"], m["files"], m["slug"]
     figures = []
     if s["nodes"]:
@@ -786,6 +1174,10 @@ def model_page(m: dict, prev: dict, nxt: dict, version: str) -> str:
     dates = f"Added {fmt_date(m['added'])}."
     if iso_date(m["updated"]) != iso_date(m["added"]):
         dates += f" Last changed {fmt_date(m['updated'])}."
+    tags = [f'<li><a class="tag" href="../?type={t}">{e(TYPES[t]["name"])}</a></li>' for t in m["types"]]
+    if m["rare"]:
+        tags.append(f'<li><a class="tag tag-rare" href="../?rare=1">{e(RARE["name"])}</a></li>')
+    tags_html = f'<ul class="tags" aria-label="Disease type">{"".join(tags)}</ul>' if tags else ""
     model_file = Path(f["model"]).name if f["model"] else None
     shiny = f["shiny"]
     shiny_arg = (shiny.split("/", 1)[1] if shiny else "")
@@ -817,17 +1209,35 @@ def model_page(m: dict, prev: dict, nxt: dict, version: str) -> str:
       <img src="map.svg" alt="{e(alt)}" draggable="false">
     </div>
   </section>"""
+    area_url = f"../../areas/{m['area']}/"
+    group_crumb = (f'<span aria-hidden="true">/</span><a href="{area_url}#{group_anchor(m["group"])}">'
+                   f'{e(m["group_name"])}</a>')
+    related = related_models(m, in_area)
+    related_html = ""
+    if related:
+        related_html = f"""
+  <div class="wrap">
+    <section class="related" aria-labelledby="related-h">
+      <div class="related-head">
+        <h2 id="related-h">More in {e(m['area_name'])}</h2>
+        <a href="{area_url}">All {n_models(len(in_area))} in this area</a>
+      </div>
+      <ul class="minis">{"".join(mini_card(x, "../") for x in related)}</ul>
+    </section>
+  </div>"""
     body = f"""
 <article class="model">
   <div class="wrap">
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href="../../#library">All models</a>
+      <a href="../">All models</a>
       <span aria-hidden="true">/</span>
-      <a href="../../?cat={m['category_slug']}#library">{e(m['category'])}</a>
+      <a href="{area_url}">{e(m['area_name'])}</a>
+      {group_crumb}
     </nav>
     <header class="model-head">
       <h1>{e(m['name'])}{abbr_html(m)}</h1>
       <p class="model-sum">{e(m['summary'])}</p>
+      {tags_html}
       <dl class="figures">{figs}</dl>
       <p class="dates">{dates}</p>
       <div class="cta">
@@ -837,6 +1247,8 @@ def model_page(m: dict, prev: dict, nxt: dict, version: str) -> str:
     </header>
   </div>
   <div class="wrap wrap-wide">{viewer}
+  </div>
+  <div class="wrap">{drugs_section(m)}
   </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
@@ -856,11 +1268,11 @@ git sparse-checkout set {slug}</code></pre>
 <pre><code>{e(chr(10).join(run_lines))}</code></pre>
       </figure>
     </section>
-  </div>
+  </div>{related_html}
   <div class="wrap">
-    <nav class="pager" aria-label="Other models">
-      <a href="../{prev['slug']}/" rel="prev"><span>Previous</span>{e(prev['name'])}</a>
-      <a href="../{nxt['slug']}/" rel="next"><span>Next</span>{e(nxt['name'])}</a>
+    <nav class="pager" aria-label="Other models in {e(m['area_name'])}">
+      <a href="../{prev['slug']}/" rel="prev"><span>Previous in {e(m['area_name'])}</span>{e(prev['name'])}</a>
+      <a href="../{nxt['slug']}/" rel="next"><span>Next in {e(m['area_name'])}</span>{e(nxt['name'])}</a>
     </nav>
   </div>
 </article>
@@ -868,7 +1280,7 @@ git sparse-checkout set {slug}</code></pre>
     summary = m["summary"] or f"Quantitative systems pharmacology model of {m['name']}."
     return page(title=f"{m['name']} QSP model | PIPET MPS QSP Disease Model Library",
                 description=summary, body=body, depth=2, path=f"models/{slug}/", version=version,
-                scripts=("map.js",),
+                scripts=("map.js",), section="models/",
                 og_image=f"{SITE_URL}/models/{slug}/thumb.webp" if m.get("thumb") else None)
 
 
@@ -879,7 +1291,10 @@ def not_found_page(version: str) -> str:
 <section class="lost"><div class="wrap">
   <h1>This page does not exist</h1>
   <p>The address may be mistyped, or the model folder may have been renamed.</p>
-  <a class="btn" href="./#library">Browse all models</a>
+  <div class="cta">
+    <a class="btn" href="models/">Browse all models</a>
+    <a class="btn btn-quiet" href="a-z/">Open the A–Z index</a>
+  </div>
 </div></section>"""
     html_ = page(title="Page not found | QSP Disease Model Library", description="Page not found.",
                  body=body, depth=0, path="404.html", version=version)
@@ -888,9 +1303,12 @@ def not_found_page(version: str) -> str:
 
 def catalogue(models: list[dict]) -> str:
     items = []
-    for m in models:
+    for m in sorted(models, key=by_area):
         items.append({
-            "slug": m["slug"], "name": m["name"], "abbreviation": m["abbr"], "category": m["category"],
+            "slug": m["slug"], "name": m["name"], "abbreviation": m["abbr"],
+            "area": m["area_name"], "group": m["group_name"],
+            "types": [TYPES[t]["name"] for t in m["types"]], "rare": m["rare"],
+            "drugs": {THERAPIES[c]["name"]: names for c, names in m["rx"].items()},
             "summary": m["summary"], "page": f"{SITE_URL}/models/{m['slug']}/",
             "added": iso_date(m["added"]), "updated": iso_date(m["updated"]),
             "statistics": {"map_nodes": m["stats"]["nodes"], "map_edges": m["stats"]["edges"],
@@ -905,8 +1323,9 @@ def catalogue(models: list[dict]) -> str:
     return json.dumps(doc, ensure_ascii=False, indent=1)
 
 
-def sitemap(models: list[dict]) -> str:
-    urls = [f"<url><loc>{SITE_URL}/</loc></url>"]
+def sitemap(models: list[dict], areas: list[str]) -> str:
+    urls = [f"<url><loc>{SITE_URL}/{p}</loc></url>" for p in ("", "models/", "areas/", "a-z/")]
+    urls += [f"<url><loc>{SITE_URL}/areas/{a}/</loc></url>" for a in areas]
     urls += [f"<url><loc>{SITE_URL}/models/{m['slug']}/</loc><lastmod>{iso_date(m['updated'])}</lastmod></url>"
              for m in models]
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -921,11 +1340,21 @@ def main() -> None:
     ap.add_argument("--cache", default=os.environ.get("SITE_CACHE", str(ROOT / ".site-cache")))
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--skip-images", action="store_true", help="reuse images already in --out")
+    ap.add_argument("--check", action="store_true",
+                    help="only check that every model has a complete, valid entry in models_en.json")
     args = ap.parse_args()
 
-    out = Path(args.out).resolve()
     models = collect()
+    for m in models:
+        if not m["summary"]:
+            warn(f"{m['slug']}: no English summary")
+        if not m["types"]:
+            warn(f"{m['slug']}: no disease type")
+    if args.check:
+        print(f"{len(models)} models: " + ("PASS" if not WARNINGS else f"FAIL ({len(WARNINGS)} warnings above)"))
+        sys.exit(1 if WARNINGS else 0)
     print(f"{len(models)} models", file=sys.stderr)
+    out = Path(args.out).resolve()
 
     keep_images = args.skip_images and (out / "models").exists()
     if out.exists() and not keep_images:
@@ -949,31 +1378,38 @@ def main() -> None:
     version = hashlib.sha1(b"".join(p.read_bytes() for p in sorted((SITE_SRC / "static").iterdir())
                                     if p.is_file())).hexdigest()[:10]
 
-    # Talks and anything else already published from docs/ keep their addresses.
-    docs = ROOT / "docs"
-    if docs.is_dir():
-        for sub in docs.iterdir():
-            if sub.is_dir() and not (out / sub.name).exists():
-                shutil.copytree(sub, out / sub.name)
-
-    for i, m in enumerate(models):
-        d = out / "models" / m["slug"]
+    idx = area_index(models)
+    areas = [a for a, groups in idx.items() if groups]
+    for a in ("areas",):
+        if (out / a).exists():
+            shutil.rmtree(out / a)
+    for i, a in enumerate(areas):
+        d = out / "areas" / a
         d.mkdir(parents=True, exist_ok=True)
-        if m["files"]["svg"]:
-            shutil.copyfile(ROOT / m["files"]["svg"], d / "map.svg")
-        prev, nxt = models[i - 1], models[(i + 1) % len(models)]
-        (d / "index.html").write_text(model_page(m, prev, nxt, version), encoding="utf-8")
+        prev, nxt = areas[i - 1], areas[(i + 1) % len(areas)]
+        (d / "index.html").write_text(area_page(a, idx[a], prev, nxt, version), encoding="utf-8")
+
+    for a in areas:
+        in_area = [m for gm in idx[a].values() for m in gm]
+        for i, m in enumerate(in_area):
+            d = out / "models" / m["slug"]
+            d.mkdir(parents=True, exist_ok=True)
+            if m["files"]["svg"]:
+                shutil.copyfile(ROOT / m["files"]["svg"], d / "map.svg")
+            prev, nxt = in_area[i - 1], in_area[(i + 1) % len(in_area)]
+            (d / "index.html").write_text(model_page(m, prev, nxt, in_area, version), encoding="utf-8")
 
     (out / "index.html").write_text(index_page(models, version), encoding="utf-8")
+    (out / "models" / "index.html").write_text(browse_page(models, version), encoding="utf-8")
+    (out / "areas" / "index.html").write_text(areas_page(models, version), encoding="utf-8")
+    (out / "a-z").mkdir(exist_ok=True)
+    (out / "a-z" / "index.html").write_text(az_page(models, version), encoding="utf-8")
     (out / "404.html").write_text(not_found_page(version), encoding="utf-8")
     (out / "models.json").write_text(catalogue(models), encoding="utf-8")
-    (out / "sitemap.xml").write_text(sitemap(models), encoding="utf-8")
+    (out / "sitemap.xml").write_text(sitemap(models, areas), encoding="utf-8")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n", encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
 
-    missing = [m["slug"] for m in models if not m["summary"]]
-    if missing:
-        print(f"WARN {len(missing)} model(s) without an English summary: {', '.join(missing)}", file=sys.stderr)
     print(f"site written to {out}", file=sys.stderr)
 
 
