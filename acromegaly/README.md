@@ -33,41 +33,38 @@
 
 | 파일 | 설명 |
 |------|------|
-| [acro_qsp_model.dot](acro_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 147 노드 / 10 클러스터) |
-| [acro_qsp_model.svg](acro_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
+| [acro_qsp_model.dot](acro_qsp_model.dot) | Graphviz 기계론적 지도 소스 (156 노드 / 11 클러스터, ODE 상태 클러스터 포함) |
+| [acro_qsp_model.svg](acro_qsp_model.svg) | SVG 벡터 이미지 |
 | [acro_qsp_model.png](acro_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [acro_mrgsolve_model.R](acro_mrgsolve_model.R) | mrgsolve ODE 모델 (약 17 구획 / 다수 치료 시나리오) |
-| [acro_shiny_app.R](acro_shiny_app.R) | Shiny 대시보드 |
-| [acro_references.md](acro_references.md) | 참고문헌 (약 39편, PubMed 링크) |
+| [acro_mrgsolve_model.R](acro_mrgsolve_model.R) | mrgsolve ODE 모델 v2 (24 구획, 시간 단위, 14 시나리오, 가상환자 집단 보정) |
+| [acro_calibration.csv](acro_calibration.csv) | 임상시험 대비 보정 결과 (모델 파일 실행 시 생성) |
+| [acro_shiny_app.R](acro_shiny_app.R) | Shiny 대시보드 (9 탭, 모델 파일을 source) |
+| [acro_references.md](acro_references.md) | 참고문헌 56편 (모든 PMID 검증) |
+| [acro_validation_report.md](acro_validation_report.md) | 2026-12-09 검증 보고서 |
 
-## mrgsolve 모델 (ODE Model)
+## mrgsolve 모델 v2 (ODE Model)
 
-- **구획 구조**: SSA(Octreotide) 2구획 PK + 페그비소만트 2구획 PK + SSTR 결합·GHR 차단 PD 구획 + GH 선종 분비·GH 혈장·STAT5b 활성·IGF-1 간·IGF-1 혈장·종양 부피·좌심실비대·혈당·관절 점수 등 PD 구획
-- **주요 치료 시나리오**: ① 무치료, ② Octreotide LAR 단독, ③ 페그비소만트 단독, ④ SSA + 페그비소만트 병용, ⑤ 수술 후 잔존 선종 SSA, ⑥ 도파민 작용제 추가 병용
-- **보정/근거**: ACROSTUDY 레지스트리(페그비소만트), PRIMARYS 임상시험(Lanreotide), Colao et al. 메타분석 파라미터 참조
+- **구획 (24)**: 옥트레오티드 LAR·란레오티드 AG·파시레오티드 LAR·페그비소만트·카베르골린 PK(12) + 선종 세포/방사선 손상 세포/세포 크기, GH, 간 GHR-STAT5 신호, IGF-1, IGFBP-3, 인슐린 감수성, 공복혈당, HbA1c, 좌심실 질량지수, 누적 IGF-1 과잉(12)
+- **핵심 기전**: SSTR2/SSTR5 경쟁적 점유 × 종양별 최대 반응(S2, S5; 조밀/희소 과립형 표현형), D2, IGF-1 → 선종 되먹임, 페그비소만트-GH 경쟁, 문맥 인슐린 → 간 GH 감수성(파시레오티드의 IGF-1 우위 설명)
+- **보정**: C2305(Colao 2014), PAOLA, PRIMARYS, Trainer 2000, van der Lely 2001, Sandret 2011, Starnoni 2016(수술), Jenkins 2006(방사선), Henry 2013 — 결과와 미달 항목은 [검증 보고서](acro_validation_report.md) 참조
+- 모든 개인은 `$MAIN`에서 계산한 자신의 무치료 정상상태에서 시작
 
 ## Shiny 대시보드 (Dashboard)
 
-환자 프로파일(성별·나이·종양 크기) 탭, GH/IGF-1 PK-PD 동태 탭, 선종 부피 변화 탭, 심혈관·대사 합병증 지표 탭, 치료 시나리오 비교 탭, 바이오마커(SSTR 점유율·IGF-1 정상화율) 탭으로 구성된다.
+환자 프로파일 · PK · PD(GH/IGF-1) · 임상 엔드포인트 · 시나리오 비교 · 바이오마커/안전성 · 가상환자 집단 · 임상시험 검증 · 설명의 9개 탭.
 
 ## 실행 방법 (Usage)
 
-```r
-library(mrgsolve)
-mod <- mread("acro_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
-shiny::runApp("acro_shiny_app.R")
-```
 ```bash
-# 기계론적 지도 렌더링
+Rscript acro_mrgsolve_model.R            # 시나리오 + 임상시험 보정표 (약 1분)
+R -e 'shiny::runApp("acro_shiny_app.R")'
 dot -Tsvg acro_qsp_model.dot -o acro_qsp_model.svg
+dot -Tpng -Gdpi=150 acro_qsp_model.dot -o acro_qsp_model.png
 ```
 
 ## 참고문헌 (References)
 
-자세한 인용은 [acro_references.md](acro_references.md) 참조 (약 39편).
+자세한 인용은 [acro_references.md](acro_references.md) 참조 (56편, 2026-12-09 PubMed 검증).
 
 ---
 *본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*

@@ -2,7 +2,7 @@ digraph AcromegalyQSP {
   graph [
     label="Acromegaly QSP Model\nGH-Secreting Pituitary Adenoma: Pathophysiology, Pharmacology & Clinical Outcomes"
     labelloc=t labeljust=c fontsize=20 fontname="Helvetica-Bold"
-    bgcolor="#1a1a2e" rankdir=TB splines=ortho nodesep=0.35 ranksep=0.6
+    bgcolor="white" rankdir=TB splines=spline newrank=true nodesep=0.3 ranksep=0.55 fontcolor="#111111"
     pad=0.6
   ]
   node [shape=box style="filled,rounded" fontname="Helvetica" fontsize=10 width=1.8 height=0.45]
@@ -12,8 +12,8 @@ digraph AcromegalyQSP {
   // CLUSTER 1: HYPOTHALAMUS
   // ============================================================
   subgraph cluster_hypothalamus {
-    label="Hypothalamus" fontsize=13 fontcolor="white"
-    style=filled color="#16213e" fillcolor="#16213e"
+    label="Hypothalamus" fontsize=14 fontcolor="#111111"
+    style=filled color="#73798b" fillcolor="#dcdde2"
 
     GHRH [label="GHRH\n(Growth Hormone-\nReleasing Hormone)" fillcolor="#4a90d9" fontcolor=white]
     Somatostatin_hypo [label="Somatostatin\n(SRIF)" fillcolor="#2ecc71" fontcolor=white]
@@ -33,8 +33,8 @@ digraph AcromegalyQSP {
   // CLUSTER 2: PITUITARY ADENOMA
   // ============================================================
   subgraph cluster_adenoma {
-    label="GH-Secreting Pituitary Adenoma (Somatotropinoma)" fontsize=13 fontcolor="white"
-    style=filled color="#0f3460" fillcolor="#0f3460"
+    label="GH-Secreting Pituitary Adenoma (Somatotropinoma)" fontsize=14 fontcolor="#111111"
+    style=filled color="#6f859f" fillcolor="#dbe0e7"
 
     Adenoma [label="Somatotroph\nAdenoma" fillcolor="#e74c3c" fontcolor=white shape=doubleoctagon]
     GNAS_mut [label="GNAS Mutation\n(Gsα R201H/C)\n~40% sporadic" fillcolor="#c0392b" fontcolor=white]
@@ -60,8 +60,8 @@ digraph AcromegalyQSP {
   // CLUSTER 3: GH SIGNALING — JAK-STAT
   // ============================================================
   subgraph cluster_gh_signal {
-    label="GH Secretion & JAK2-STAT5b Signaling" fontsize=13 fontcolor="white"
-    style=filled color="#1a3a5c" fillcolor="#1a3a5c"
+    label="GH Secretion & JAK2-STAT5b Signaling" fontsize=14 fontcolor="#111111"
+    style=filled color="#75889d" fillcolor="#dce1e6"
 
     GH_secretion [label="GH Secretion\n(pulsatile, adenoma)" fillcolor="#e74c3c" fontcolor=white]
     GH_plasma [label="GH Plasma\n(ng/mL)" fillcolor="#e74c3c" fontcolor=white]
@@ -84,8 +84,8 @@ digraph AcromegalyQSP {
   // CLUSTER 4: IGF-1 SYSTEM
   // ============================================================
   subgraph cluster_igf1 {
-    label="IGF-1 System & Downstream Signaling" fontsize=13 fontcolor="white"
-    style=filled color="#1a3a4c" fillcolor="#1a3a4c"
+    label="IGF-1 System & Downstream Signaling" fontsize=14 fontcolor="#111111"
+    style=filled color="#758893" fillcolor="#dce1e4"
 
     IGF1_liver [label="IGF-1 (liver)\nproduction ng/mL/h" fillcolor="#27ae60" fontcolor=white]
     IGF1_plasma [label="IGF-1 (plasma)\nng/mL" fillcolor="#27ae60" fontcolor=white]
@@ -109,8 +109,8 @@ digraph AcromegalyQSP {
   // CLUSTER 5: SOMATOSTATIN RECEPTOR SIGNALING
   // ============================================================
   subgraph cluster_sstr {
-    label="Somatostatin Receptor Pharmacology" fontsize=13 fontcolor="white"
-    style=filled color="#1c3340" fillcolor="#1c3340"
+    label="Somatostatin Receptor Pharmacology" fontsize=14 fontcolor="#111111"
+    style=filled color="#76848c" fillcolor="#dce0e2"
 
     SSTR1 [label="SSTR1\n(weak GH control)" fillcolor="#2ecc71" fontcolor=white shape=oval]
     SSTR2 [label="SSTR2\n(★ octreotide/\nlanreotide target)" fillcolor="#27ae60" fontcolor=white shape=oval]
@@ -131,16 +131,16 @@ digraph AcromegalyQSP {
   // CLUSTER 6: DRUG PK/PD
   // ============================================================
   subgraph cluster_drugs {
-    label="Pharmacotherapy — PK/PD Mechanisms" fontsize=13 fontcolor="white"
-    style=filled color="#2c1654" fillcolor="#2c1654"
+    label="Pharmacotherapy — PK/PD Mechanisms" fontsize=14 fontcolor="#111111"
+    style=filled color="#807398" fillcolor="#dfdce5"
 
     Oct_LAR [label="Octreotide LAR\n10/20/30 mg IM q28d\nSSA 1st gen" fillcolor="#8e44ad" fontcolor=white]
     Lan_AG [label="Lanreotide\nAutogel\n60/90/120 mg SC q28d" fillcolor="#9b59b6" fontcolor=white]
     Pas_LAR [label="Pasireotide LAR\n40/60 mg IM q28d\nSSA (multireceptor)" fillcolor="#6c3483" fontcolor=white]
     Peg_drug [label="Pegvisomant\n(PEGylated GH\nanalog)\n10-30 mg SC/d" fillcolor="#1a5276" fontcolor=white]
-    Cab_drug [label="Cabergoline\n(D2 agonist)\n0.5-3.5 mg/wk\n~30% IGF-1 norm" fillcolor="#154360" fontcolor=white]
+    Cab_drug [label="Cabergoline\n(D2 agonist)\n1-3.5 mg/wk\nIGF-1 normal 34 % alone,\n52 % added to SSA" fillcolor="#154360" fontcolor=white]
     Surgery_tx [label="Transsphenoidal\nSurgery\n(1st line, curative\nintent)" fillcolor="#7b241c" fontcolor=white]
-    Radiotherapy_tx [label="Stereotactic\nRadiosurgery (SRS)\n(adjunct/salvage)" fillcolor="#7b241c" fontcolor=white]
+    Radiotherapy_tx [label="Radiotherapy\n(fractionated or SRS;\nadjunct/salvage)" fillcolor="#7b241c" fontcolor=white]
     Depot_SSA [label="SSA Depot\n(injection site\nabsorption)" fillcolor="#8e44ad" fontcolor=white shape=trapezium]
     Central_SSA [label="SSA Central\nCompartment\n(plasma)" fillcolor="#9b59b6" fontcolor=white shape=trapezium]
     Periph_SSA [label="SSA Peripheral\nCompartment\n(tissue)" fillcolor="#9b59b6" fontcolor=white shape=trapezium]
@@ -154,8 +154,8 @@ digraph AcromegalyQSP {
   // CLUSTER 7: TARGET ORGANS & COMPLICATIONS
   // ============================================================
   subgraph cluster_organs {
-    label="Target Organs & Systemic Complications" fontsize=13 fontcolor="white"
-    style=filled color="#0d2b1e" fillcolor="#0d2b1e"
+    label="Target Organs & Systemic Complications" fontsize=14 fontcolor="#111111"
+    style=filled color="#6d7f78" fillcolor="#dadfdd"
 
     Bone [label="Bone\n(periosteum)" fillcolor="#784212" fontcolor=white]
     Periosteal [label="Periosteal\nExpansion\n(hands/feet/skull)" fillcolor="#784212" fontcolor=white]
@@ -181,8 +181,8 @@ digraph AcromegalyQSP {
   // CLUSTER 8: METABOLIC EFFECTS
   // ============================================================
   subgraph cluster_metab {
-    label="Metabolic & Endocrine Effects" fontsize=13 fontcolor="white"
-    style=filled color="#1a2518" fillcolor="#1a2518"
+    label="Metabolic & Endocrine Effects" fontsize=14 fontcolor="#111111"
+    style=filled color="#757c74" fillcolor="#dcdedc"
 
     Insulin_res [label="Insulin\nResistance\n(direct GH effect)" fillcolor="#e67e22" fontcolor=white]
     Glucose_fast [label="Fasting\nGlucose↑" fillcolor="#e67e22" fontcolor=white]
@@ -203,8 +203,8 @@ digraph AcromegalyQSP {
   // CLUSTER 9: CLINICAL ENDPOINTS
   // ============================================================
   subgraph cluster_endpoints {
-    label="Clinical Endpoints & Disease Activity" fontsize=13 fontcolor="white"
-    style=filled color="#1a1a2e" fillcolor="#1a1a2e"
+    label="Clinical Endpoints & Disease Activity" fontsize=14 fontcolor="#111111"
+    style=filled color="#757581" fillcolor="#dcdcdf"
 
     GH_nadir [label="GH Nadir (OGTT)\n<1 ng/mL\n= biochemical cure" fillcolor="#27ae60" fontcolor=white]
     IGF1_norm [label="IGF-1\nNormalization\n(age/sex SDS ≤2)" fillcolor="#27ae60" fontcolor=white]
@@ -224,13 +224,13 @@ digraph AcromegalyQSP {
   // CLUSTER 10: BIOMARKERS & MONITORING
   // ============================================================
   subgraph cluster_biomarkers {
-    label="Biomarkers & Clinical Monitoring" fontsize=13 fontcolor="white"
-    style=filled color="#1a1530" fillcolor="#1a1530"
+    label="Biomarkers & Clinical Monitoring" fontsize=14 fontcolor="#111111"
+    style=filled color="#757282" fillcolor="#dcdbdf"
 
     Ser_GH [label="Serum GH\n(random, ng/mL)" fillcolor="#e74c3c" fontcolor=white]
     OGTT_GH [label="OGTT GH\n(75 g glucose\nsuppression)" fillcolor="#e74c3c" fontcolor=white]
     Ser_IGF1 [label="Serum IGF-1\n(ng/mL, SDS)" fillcolor="#27ae60" fontcolor=white]
-    Ser_IGFBP3 [label="Serum IGFBP-3\n(ng/mL)" fillcolor="#1abc9c" fontcolor=white]
+    Ser_IGFBP3 [label="Serum IGFBP-3\n(mg/L)" fillcolor="#1abc9c" fontcolor=white]
     MRI_pit [label="Pituitary MRI\n(tumor size/\ninvasion grade)" fillcolor="#8e44ad" fontcolor=white]
     Echo_bm [label="Echocardiogram\n(LV mass,\nEF, diastolic)" fillcolor="#c0392b" fontcolor=white]
     HbA1c_bm [label="HbA1c (%)\n(metabolic)" fillcolor="#e67e22" fontcolor=white]
@@ -251,9 +251,9 @@ digraph AcromegalyQSP {
   Ghrelin -> Ghrelin_R [label="binds" color="#e67e22" fontcolor="#e67e22"]
   Ghrelin_R -> GH_secretion [label="↑ GH release" color="#e67e22" fontcolor="#e67e22"]
   Dopamine_hypo -> D2R_pit [label="binds" color="#9b59b6" fontcolor="#9b59b6"]
-  Serotonin_inp -> GH_secretion [label="stimulates" color="#e8d44d" fontcolor="#e8d44d"]
-  Alpha_adren -> GH_secretion [label="stimulates" color="#e8d44d" fontcolor="#e8d44d"]
-  Beta_adren -> GH_secretion [label="may inhibit" color="#e8d44d" fontcolor="#e8d44d" style=dashed]
+  Serotonin_inp -> GH_secretion [label="stimulates" color="#e8d44d" fontcolor="#8a7a10"]
+  Alpha_adren -> GH_secretion [label="stimulates" color="#e8d44d" fontcolor="#8a7a10"]
+  Beta_adren -> GH_secretion [label="inhibits" color="#e8d44d" fontcolor="#8a7a10" style=dashed arrowhead=tee]
 
   // ============================================================
   // EDGES — Adenoma genetics & signaling
@@ -263,14 +263,13 @@ digraph AcromegalyQSP {
   PKA_pit -> CREB_pit [label="phosphorylates" color="#f39c12" fontcolor="#f39c12"]
   CREB_pit -> GH_gene [label="→ transcription" color="#e74c3c" fontcolor="#e74c3c"]
   Pit1_TF -> GH_gene [label="activates" color="#8e44ad" fontcolor="#8e44ad"]
-  AIP_gene -> Adenoma [label="loss-of-function\n→ tumor formation" color="#c0392b" fontcolor="#c0392b" style=dashed]
-  MEN1_gene -> Adenoma [label="loss-of-function\n→ tumor formation" color="#c0392b" fontcolor="#c0392b" style=dashed]
+  AIP_gene -> Adenoma [label="tumour suppressor\n(germline loss → FIPA)" color="#c0392b" fontcolor="#c0392b" style=dashed arrowhead=tee]
+  MEN1_gene -> Adenoma [label="tumour suppressor\n(menin loss → MEN1)" color="#c0392b" fontcolor="#c0392b" style=dashed arrowhead=tee]
   PRKACA_mut -> cAMP_pit [label="direct PKA\nactivation" color="#c0392b" fontcolor="#c0392b" style=dashed]
   GH_gene -> GH_secretion [label="→ GH protein\nsynthesis" color="#e74c3c" fontcolor="#e74c3c"]
-  GHRH_R -> cAMP_pit [label="normally Gsα" color="#4a90d9" fontcolor="#4a90d9"]
   Adenoma -> Adenoma_vol [label="defines size" color="#e74c3c" fontcolor="#e74c3c"]
   VEGF_tumor -> Adenoma [label="angiogenesis\nsupport" color="#e74c3c" fontcolor="#e74c3c"]
-  Ki67_idx -> Adenoma_vol [label="reflects\nproliferation rate" color="#c0392b" fontcolor="#c0392b"]
+  Adenoma -> Ki67_idx [label="proliferation\nmarker" color="#c0392b" fontcolor="#c0392b" style=dashed]
   Cyclin_D1 -> Adenoma [label="drives G1→S\ncell cycle" color="#c0392b" fontcolor="#c0392b"]
   p27_Kip1 -> Cyclin_D1 [label="inhibits" color="#27ae60" fontcolor="#27ae60" style=dashed]
   Adenoma_vol -> Cavernous_inv [label="macroadenoma\n→ invasion" color="#922b21" fontcolor="#922b21"]
@@ -290,7 +289,7 @@ digraph AcromegalyQSP {
   STAT5b_dim -> SOCS2 [label="induces" color="#2ecc71" fontcolor="#2ecc71"]
   STAT5b_dim -> CIS_protein [label="induces\n(neg. FB)" color="#2ecc71" fontcolor="#2ecc71"]
   SOCS2 -> JAK2 [label="inhibits\n(neg. FB)" color="#2ecc71" fontcolor="#2ecc71" style=dashed arrowhead=tee]
-  CIS_protein -> STAT5b_p [label="dephosphorylates\n(neg. FB)" color="#2ecc71" fontcolor="#2ecc71" style=dashed arrowhead=tee]
+  CIS_protein -> STAT5b_p [label="competes for GHR\ndocking (neg. FB)" color="#2ecc71" fontcolor="#2ecc71" style=dashed arrowhead=tee]
   JAK2 -> ERK_gh [label="→ MAPK\npath" color="#f39c12" fontcolor="#f39c12"]
   JAK2 -> IRS1_gh [label="→ IRS1" color="#f39c12" fontcolor="#f39c12"]
   IRS1_gh -> PI3K_gh [label="→" color="#f39c12" fontcolor="#f39c12"]
@@ -321,7 +320,7 @@ digraph AcromegalyQSP {
   // ============================================================
   // EDGES — SSTR signaling
   // ============================================================
-  SRIF_R_hypo -> SSTR2 [label="same receptor\nfamily" color="#2ecc71" fontcolor="#2ecc71" style=dashed]
+  SRIF_R_hypo -> GH_secretion [label="inhibits GH\nrelease" color="#2ecc71" fontcolor="#2ecc71" style=dashed arrowhead=tee]
   SSTR2 -> Gi_prot [label="couples\n(Gᵢ)" color="#27ae60" fontcolor="#27ae60"]
   SSTR5 -> Gi_prot [label="couples\n(Gᵢ/Gz)" color="#16a085" fontcolor="#16a085"]
   Gi_prot -> AC_inhib [label="inhibits\nadenylyl cyclase" color="#7f8c8d" fontcolor="#7f8c8d"]
@@ -334,7 +333,7 @@ digraph AcromegalyQSP {
   SSTR2 -> PTP_act [label="→ SHP-1/SHP-2" color="#27ae60" fontcolor="#27ae60"]
   PTP_act -> GH_exo_block [label="→" color="#e74c3c" fontcolor="#e74c3c"]
   GH_exo_block -> GH_secretion [label="inhibits\n(–) 50-70%" color="#2ecc71" fontcolor="#2ecc71" style=dashed arrowhead=tee penwidth=2]
-  GH_exo_block -> SSTR_desensit [label="chronic exposure\n→ receptor\ndownregulation" color="#95a5a6" fontcolor="#95a5a6" style=dashed]
+  Central_SSA -> SSTR_desensit [label="chronic exposure\n(little clinical\ntachyphylaxis with LAR)" color="#95a5a6" fontcolor="#95a5a6" style=dashed]
 
   // ============================================================
   // EDGES — Drug PK/PD
@@ -342,17 +341,17 @@ digraph AcromegalyQSP {
   Oct_LAR -> Depot_SSA [label="IM microspheres\n(PLGA matrix)" color="#8e44ad" fontcolor="#8e44ad"]
   Lan_AG -> Depot_SSA [label="SC nanotube\nself-assembly" color="#9b59b6" fontcolor="#9b59b6"]
   Pas_LAR -> Depot_SSA [label="IM microspheres\n(PLGA)" color="#6c3483" fontcolor="#6c3483"]
-  Depot_SSA -> Central_SSA [label="ka (slow\nzero-order\nrelease ~2 wk)" color="#9b59b6" fontcolor="#9b59b6"]
+  Depot_SSA -> Central_SSA [label="release: oct/pas 2-transit\n(peaks ~d18-36);\nlan first-order t½ 23 d" color="#9b59b6" fontcolor="#9b59b6"]
   Central_SSA -> Periph_SSA [label="distribution\nQ/Vp" color="#9b59b6" fontcolor="#9b59b6"]
   Periph_SSA -> Central_SSA [label="redistribution" color="#9b59b6" fontcolor="#9b59b6"]
-  Central_SSA -> SSA_efflux [label="CL ~9 L/h\n(hepatic/biliary)" color="#7f8c8d" fontcolor="#7f8c8d"]
-  Central_SSA -> SSTR2 [label="binds\n(IC₅₀ oct:0.2 nM\n lan:0.5 nM)" color="#8e44ad" fontcolor="#8e44ad" penwidth=2]
-  Central_SSA -> SSTR5 [label="binds\n(IC₅₀ pas:0.16 nM\n oct:7 nM)" color="#6c3483" fontcolor="#6c3483" penwidth=2]
-  Peg_drug -> Peg_central [label="SC injection\n(60-80% bioav.)" color="#1a5276" fontcolor="#1a5276"]
-  Peg_central -> Peg_tissue [label="distribution\nVd ~1 L/kg" color="#1a5276" fontcolor="#1a5276"]
+  Central_SSA -> SSA_efflux [label="CL oct 10, lan 23,\npas 7.6 L/h" color="#7f8c8d" fontcolor="#7f8c8d"]
+  Central_SSA -> SSTR2 [label="binds SSTR2\n(Ki oct 0.38, lan 0.75,\npas 1.0 nM)" color="#8e44ad" fontcolor="#8e44ad" penwidth=2]
+  Central_SSA -> SSTR5 [label="binds SSTR5\n(Ki pas 0.16, oct 6.3,\nlan ~12 nM)" color="#6c3483" fontcolor="#6c3483" penwidth=2]
+  Peg_drug -> Peg_central [label="SC injection\n(F 57 %, Tmax 1.5-3 d)" color="#1a5276" fontcolor="#1a5276"]
+  Peg_central -> Peg_tissue [label="distribution\n(V ~7 L, t½ 3-7 d)" color="#1a5276" fontcolor="#1a5276"]
   Peg_tissue -> Peg_central [label="redistribution" color="#1a5276" fontcolor="#1a5276"]
   Peg_central -> GHR [label="competitive\nantagonist\n(blocks GH binding)" color="#1a5276" fontcolor="#1a5276" style=bold penwidth=2 arrowhead=tee]
-  D2R_pit -> cAMP_pit [label="Gᵢ → cAMP↓\n(GH↓ ~20%)" color="#154360" fontcolor="#154360"]
+  D2R_pit -> cAMP_pit [label="Gᵢ → cAMP↓\n(tumour-specific GH↓)" color="#154360" fontcolor="#154360" arrowhead=tee]
   Cab_drug -> D2R_pit [label="D2 agonist" color="#154360" fontcolor="#154360"]
   Surgery_tx -> Adenoma [label="removes\n(curative intent)" color="#7b241c" fontcolor="#7b241c" style=bold penwidth=2]
   Radiotherapy_tx -> Adenoma [label="kills cells\n(slow, years)" color="#7b241c" fontcolor="#7b241c"]
@@ -389,8 +388,8 @@ digraph AcromegalyQSP {
   Insulin_res -> Glucose_fast [label="→↑ fasting\nglucose" color="#e67e22" fontcolor="#e67e22"]
   Glucose_fast -> HbA1c_met [label="chronic\nhyperglycemia" color="#e67e22" fontcolor="#e67e22"]
   HbA1c_met -> T2DM_risk [label="→ T2DM\ndiagnosis" color="#e67e22" fontcolor="#e67e22"]
-  Pas_LAR -> Pas_hyper [label="inhibits GLP-1\nand GIP secretion" color="#c0392b" fontcolor="#c0392b"]
-  Pas_hyper -> T2DM_risk [label="worsens\nglycemia 58%\nof patients" color="#c0392b" fontcolor="#c0392b"]
+  Pas_LAR -> Pas_hyper [label="β-cell SSTR5/2: insulin ↓62-78 %,\nGLP-1 ↓, GIP ↓ (Henry 2013)" color="#c0392b" fontcolor="#c0392b"]
+  Pas_hyper -> T2DM_risk [label="hyperglycaemia AEs\n57 % vs 22 % (C2305)" color="#c0392b" fontcolor="#c0392b"]
   IGF1_plasma -> IGF1_ins_xt [label="→ partial\ninsulin sensitiz." color="#27ae60" fontcolor="#27ae60"]
   IGF1_ins_xt -> Insulin_res [label="partially\ncounteracts" color="#27ae60" fontcolor="#27ae60" style=dashed arrowhead=tee]
   GH_plasma -> Phos_renal [label="→ Na-Pi\ncotransporter↑" color="#3498db" fontcolor="#3498db"]
@@ -424,19 +423,62 @@ digraph AcromegalyQSP {
   Ser_IGF1 -> IGF1_norm [label="normalize to\nage/sex SDS ≤2" color="#27ae60" fontcolor="#27ae60"]
   GH_nadir -> Remission [label="criterion 1" color="#27ae60" fontcolor="#27ae60"]
   IGF1_norm -> Remission [label="criterion 2\n(both required)" color="#27ae60" fontcolor="#27ae60"]
-  Active_dis -> GH_nadir [label="not achieved" color="#e74c3c" fontcolor="#e74c3c" style=dashed]
+  Active_dis -> Remission [label="not achieved" color="#e74c3c" fontcolor="#e74c3c" style=dashed arrowhead=tee]
   Adenoma_vol -> Tumor_ctrl [label="→ size\nmonitored" color="#8e44ad" fontcolor="#8e44ad"]
-  Oct_LAR -> Tumor_ctrl [label="tumor shrinkage\n20-30%" color="#8e44ad" fontcolor="#8e44ad" style=dashed]
-  Lan_AG -> Tumor_ctrl [label="tumor shrinkage\n20-30%" color="#8e44ad" fontcolor="#8e44ad" style=dashed]
+  Oct_LAR -> Tumor_ctrl [label="shrinkage ≥20 %\nin ~50-65 %" color="#8e44ad" fontcolor="#8e44ad" style=dashed]
+  Lan_AG -> Tumor_ctrl [label="≥20 % shrinkage\n63 % (PRIMARYS)" color="#8e44ad" fontcolor="#8e44ad" style=dashed]
   Adenoma_vol -> Headache_s [label="mass effect\n→ headache" color="#7f8c8d" fontcolor="#7f8c8d"]
   Adenoma_vol -> Visual_fld [label="optic chiasm\ncompression" color="#7f8c8d" fontcolor="#7f8c8d"]
   Periosteal -> Acral_score [label="→ ring/shoe\nsize ↑" color="#d35400" fontcolor="#d35400"]
   Cardiomyop -> CV_mort [label="major cause\n(cardiac failure)" color="#c0392b" fontcolor="#c0392b"]
   T2DM_risk -> CV_mort [label="additive\nrisk" color="#e67e22" fontcolor="#e67e22"]
   Remission -> QoL [label="improves\nAcroQoL" color="#27ae60" fontcolor="#27ae60"]
-  Surgery_tx -> Remission [label="60-85% cure\n(micro 85%\nmacro 50-65%)" color="#27ae60" fontcolor="#27ae60"]
-  Radiotherapy_tx -> Recurrence [label="prevents\n(latency 3-10 yr)" color="#7b241c" fontcolor="#7b241c"]
+  Surgery_tx -> Remission [label="remission (2010 criteria):\nmicro 78 %, macro 53 %" color="#27ae60" fontcolor="#27ae60"]
+  Radiotherapy_tx -> Recurrence [label="prevents\n(GH halves by ~2 y)" color="#7b241c" fontcolor="#7b241c" arrowhead=tee]
   GH_exo_block -> Ser_GH [label="→ GH\nnormalization" color="#2ecc71" fontcolor="#2ecc71"]
-  Peg_central -> IGF1_liver [label="blocks GHR\n→ ↓IGF-1\n(90-95% normalize)" color="#1a5276" fontcolor="#1a5276" style=bold penwidth=2 arrowhead=tee]
+  Peg_central -> IGF1_liver [label="blocks GHR → IGF-1↓\n(normal 81-89 % at 15-20 mg;\n97 % titrated)" color="#1a5276" fontcolor="#1a5276" style=bold penwidth=2 arrowhead=tee]
   Remission -> Remission_rate [label="→ tracked\nacross therapies" color="#27ae60" fontcolor="#27ae60"]
+
+  // ============================================================
+  // ADDED IN v2 VALIDATION: insulin -> hepatic GHR, IGFBP-3/ALS synthesis
+  // ============================================================
+  Portal_ins [label="Portal insulin\n(β-cell secretion)" fillcolor="#e67e22" fontcolor=white]
+  Central_SSA -> Portal_ins [label="SSTR5 > SSTR2 on β-cells\n(pasireotide ≫ octreotide)" color="#e67e22" fontcolor="#e67e22" arrowhead=tee]
+  Insulin_res -> Portal_ins [label="compensatory\nhyperinsulinaemia" color="#e67e22" fontcolor="#e67e22"]
+  Portal_ins -> GHR [label="up-regulates hepatic\nGHR (Leung 2000)" color="#e67e22" fontcolor="#e67e22"]
+  STAT5b_dim -> IGFBP3 [label="IGFBP3\ntranscription" color="#1abc9c" fontcolor="#1abc9c"]
+  STAT5b_dim -> ALS [label="ALS\ntranscription" color="#1abc9c" fontcolor="#1abc9c"]
+  Peg_central -> Insulin_res [label="blocks peripheral\nGHR → sensitivity↑" color="#1a5276" fontcolor="#1a5276" arrowhead=tee]
+
+  // ============================================================
+  // CLUSTER 11: ODE MODEL STATES (acro_mrgsolve_model.R v2, 24 compartments)
+  // ============================================================
+  subgraph cluster_ode {
+    label="ODE model states (mrgsolve v2, hours; 24 compartments)" fontsize=14 fontcolor="#111111"
+    style=filled color="#828282" fillcolor="#dfdfdf"
+    node [fillcolor="white" fontcolor="#111111" shape=box]
+    O_OCT [label="OCT_DEP → OCT_TR → OCT_C\n(octreotide LAR)"]
+    O_LAN [label="LAN_DEP → LAN_C\n(lanreotide AG)"]
+    O_PAS [label="PAS_DEP → PAS_TR → PAS_C\n(pasireotide LAR)"]
+    O_PEG [label="PEG_SC → PEG_C\n(pegvisomant)"]
+    O_CAB [label="CAB_GUT → CAB_C\n(cabergoline)"]
+    O_TUM [label="TUMN · TUMD · CSZ\n(viable, irradiated cells;\ncell volume)"]
+    O_GH  [label="GH\n(24-h mean)"]
+    O_SIG [label="SIG\n(hepatic GHR-STAT5)"]
+    O_IGF [label="IGF1 · IGFBP3"]
+    O_GLU [label="SI · FPG · HBA1C"]
+    O_END [label="LVMI · IGFEXP"]
+  }
+  O_OCT -> O_TUM [label="SSTR2/5 occupancy\n× S2, S5" color="#555555" fontcolor="#444444"]
+  O_LAN -> O_TUM [color="#555555"]
+  O_PAS -> O_TUM [color="#555555"]
+  O_CAB -> O_GH [label="D2 × SD2" color="#555555" fontcolor="#444444" arrowhead=tee]
+  O_TUM -> O_GH [label="secretion ∝ cells" color="#555555" fontcolor="#444444"]
+  O_GH -> O_SIG [color="#555555"]
+  O_PEG -> O_SIG [label="competitive\nGHR block" color="#555555" fontcolor="#444444" arrowhead=tee]
+  O_SIG -> O_IGF [color="#555555"]
+  O_IGF -> O_GH [label="feedback\n(IGF1B/IGF1)^0.6" color="#555555" fontcolor="#444444" arrowhead=tee]
+  O_GH -> O_GLU [label="insulin resistance" color="#555555" fontcolor="#444444"]
+  O_GLU -> O_SIG [label="portal insulin\n→ hepatic sensitivity" color="#555555" fontcolor="#444444"]
+  O_IGF -> O_END [color="#555555"]
 }
