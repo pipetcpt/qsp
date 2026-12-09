@@ -114,18 +114,18 @@ digraph achalasia_qsp_model {
   subgraph cluster_drug_pk {
     label="⑦ Drug pharmacokinetics (oral / sublingual / topical)";
     style="rounded,filled"; fillcolor="#FFE6F2"; color="#D9479C"; fontcolor="#6E1F4D";
-    ISDN_PO    [label="Isosorbide dinitrate\n5 mg SL / 10–40 mg PO\nF=0.22 PO · F=1 SL · t½ 1h", fillcolor="#FFB7DD"];
-    ISDN_ABS   [label="ISDN absorption\nka 1.4 /h", fillcolor="#FFB7DD"];
-    ISDN_GST   [label="Gut/liver GST\n→ ISMN (active)\nt½ 5h", fillcolor="#FFB7DD"];
-    NIFED_PO   [label="Nifedipine IR 10–20 mg SL\nF=0.5 · CL 30 L/h · t½ 2h\nCYP3A4", fillcolor="#FFB7DD"];
-    SILD_PO    [label="Sildenafil 25–50 mg PO\nF=0.41 · CL 41 L/h · t½ 4h\nCYP3A4/2C9", fillcolor="#FFB7DD"];
+    ISDN_PO    [label="Isosorbide dinitrate\n5 mg SL before meals\nF 0.45 SL · CL 140 L/h · t½ 0.7 h", fillcolor="#FFB7DD"];
+    ISDN_ABS   [label="ISDN SL absorption\nka 15 /h (tmax ~10 min)", fillcolor="#FFB7DD"];
+    ISDN_GST   [label="Hepatic denitration\n→ ISMN (t½ 5 h)\nnot modelled", fillcolor="#FFB7DD"];
+    NIFED_PO   [label="Nifedipine 10–20 mg SL\nF 0.5 · CL 30 L/h · V 75 L\nt½ 1.7 h · CYP3A4", fillcolor="#FFB7DD"];
+    SILD_PO    [label="Sildenafil 50 mg PO\nF 0.41 · CL 41 L/h · V 105 L\nCYP3A4/2C9", fillcolor="#FFB7DD"];
     BOTOX_INJ  [label="Botulinum toxin A\n100 U intra-LES\n(4 × 25 U quadrant)\nlocal action", fillcolor="#FFB7DD"];
     BOTOX_DIFF [label="Botox diffusion\n(~3 mm)·local Kd", fillcolor="#FFB7DD"];
     PNEUMA_DIL [label="Pneumatic dilation\n30/35/40 mm balloon\n(graded protocol)", fillcolor="#FFB7DD"];
     LHM_PROC   [label="Laparoscopic Heller\nmyotomy + Dor/Toupet", fillcolor="#FFB7DD"];
     POEM_PROC  [label="POEM\nperoral endoscopic\nmyotomy", fillcolor="#FFB7DD"];
-    TADAL_PO   [label="Tadalafil 20 mg\n(off-label, t½ 17h)", fillcolor="#FFD0E5"];
-    THEO_PO    [label="Theophylline\n(weak PDE inh)\nadjunct", fillcolor="#FFD0E5"];
+    TADAL_PO   [label="Tadalafil 20 mg (no achalasia trial)\nCL/F 2.48 L/h · V/F 62.6 L · t½ 17.5 h", fillcolor="#FFD0E5"];
+    THEO_PO    [label="Theophylline\n(weak PDE inhibitor)\nnot modelled", fillcolor="#FFD0E5"];
   }
 
   /* ============================== 8. DRUG PD ============================== */
@@ -138,8 +138,8 @@ digraph achalasia_qsp_model {
     PDE5_INH   [label="Sildenafil → PDE5⁻¹\n→ cGMP preserved", fillcolor="#B7E4FF"];
     CCB_BLK    [label="Nifedipine → Cav1.2⁻¹\n→ Ca²⁺ influx ↓", fillcolor="#B7E4FF"];
     SNAP25_CLV [label="Botox SNAP-25 cleavage\n→ ACh exocytosis ↓\nin excitatory nerves", fillcolor="#B7E4FF"];
-    BOTOX_DUR  [label="Botox duration\nmean 6 mo · re-dose 12 mo", fillcolor="#B7E4FF"];
-    LES_PRESS_D[label="ΔLES pressure\n(ISDN −30%; Nifed −25%;\nSild −30%; Botox −50%)", fillcolor="#B7E4FF"];
+    BOTOX_DUR  [label="BoNT duration\nremission 32 % at 1 y\n(Vaezi 1999)", fillcolor="#B7E4FF"];
+    LES_PRESS_D[label="ΔLES pressure (observed max)\nISDN −63.5 % · nifedipine −46.7 %\nsildenafil ~−50 % · BoNT −33 %", fillcolor="#B7E4FF"];
     IRP_DROP   [label="ΔIRP after Tx", fillcolor="#B7E4FF"];
     HEADACHE   [label="Nitrate/PDE5 vasodilation\n→ headache · flushing\n(50–80%)", fillcolor="#D0EEFF"];
     POSTURAL   [label="Postural hypotension\nnifedipine·ISDN", fillcolor="#D0EEFF"];
@@ -151,13 +151,13 @@ digraph achalasia_qsp_model {
     label="⑨ Mechanical / surgical disruption of LES";
     style="rounded,filled"; fillcolor="#FFEFE6"; color="#D97C3F"; fontcolor="#7A3D1A";
     PD_TEAR    [label="PD: balloon tear\nof LES muscle\n(graded 30→35→40)", fillcolor="#FFC9A8"];
-    PD_PERF    [label="Perforation risk\n1–3%", fillcolor="#FFC9A8"];
+    PD_PERF    [label="Perforation\n4–5 % (EAT)", fillcolor="#FFC9A8"];
     LHM_CUT    [label="Heller myotomy\n6 cm esophagus +\n2 cm gastric", fillcolor="#FFC9A8"];
     LHM_DOR    [label="+ Dor (180° anterior)\nor Toupet (270° post)\nfundoplication", fillcolor="#FFC9A8"];
     POEM_TUNNEL[label="POEM submucosal\ntunnel + myotomy\n(typically 8–12 cm)", fillcolor="#FFC9A8"];
     POEM_LEN   [label="Longer myotomy\nadvantage in Type III\n(spastic)", fillcolor="#FFC9A8"];
-    POST_PROC_GERD[label="Post-Tx GERD\n(POEM 30–50%, LHM 10–20%)", fillcolor="#FFC9A8"];
-    PROC_DUR   [label="Durable remission\nLHM/POEM ~90% @ 2 y\nPD 60–80% @ 2 y", fillcolor="#FFC9A8"];
+    POST_PROC_GERD[label="Post-Tx reflux: abnormal pH-metry\nPOEM 39 % · LHM 17 % · PD 15 %", fillcolor="#FFC9A8"];
+    PROC_DUR   [label="2-y success (Eckardt ≤3)\nLHM 82–90 % · POEM 83–92 %\nPD 54–86 % (re-dilation)", fillcolor="#FFC9A8"];
     PPI_AFTER  [label="PPI prophylaxis\nafter POEM (often\nlife-long)", fillcolor="#FFD9C0"];
     ESOPHAGECT [label="End-stage sigmoid\nesophagus → esophagectomy\nlast resort", fillcolor="#FFD9C0"];
   }
@@ -249,8 +249,8 @@ digraph achalasia_qsp_model {
   GAD65_AB -> PSEUDOACH;  TRYPANO -> NEURON_LOSS;  AAGS -> NEURON_LOSS;
   DOWN_SYN -> NEURON_LOSS;  FAMILIAL -> NEURON_LOSS;
 
-  NEURON_LOSS -> NNOS    [label="↓nNOS expression", color="#1F5BB8"];
-  NEURON_LOSS -> VIP_NEURO [label="↓VIP",            color="#1F5BB8"];
+  NEURON_LOSS -> NNOS    [label="↓nNOS expression", color="#D9534F", arrowhead=tee];
+  NEURON_LOSS -> VIP_NEURO [label="↓VIP",            color="#D9534F", arrowhead=tee];
   NEURON_LOSS -> ICC_LOSS;
   NNOS -> NO_TONE -> SGC -> CGMP;
   CGMP -> MLCP [label="PKG act"];
@@ -258,7 +258,7 @@ digraph achalasia_qsp_model {
   VIP_NEURO -> CAMP_LES;  CAMP_LES -> MLCP;
   ACH_EX -> CA_CYTO [label="M2/M3"];
   SP_EX -> CA_CYTO;
-  GABA_INH -> NEURON_LOSS [arrowhead=tee];
+  GABA_INH -> DEGLUTITIVE;
 
   CAV12 -> CA_CYTO;  CA_CYTO -> MLCK -> MLC -> LES_TONE;
   MLCP -> MLC [arrowhead=tee];
@@ -272,16 +272,18 @@ digraph achalasia_qsp_model {
   SWALLOW -> PROP_PER;
   PROP_PER -> ESO_BODY_P [arrowhead=tee];
   APER_T1 -> ESO_BODY_P;  APER_T2 -> ESO_BODY_P;  APER_T3 -> ESO_BODY_P;
-  ESO_BODY_P -> DILATE -> FOOD_STASIS -> BARRETT_RISK;
-  DCI -> APER_T3;
+  EGJ_NR -> FOOD_STASIS [label="retention"];  FOOD_STASIS -> DILATE;  ESO_BODY_P -> DILATE;
+  FOOD_STASIS -> BARRETT_RISK;
+  DCI -> APER_T3 [style=dashed];
 
   HRM -> IRP_PARAM;  HRM -> PRES_LES;  HRM -> DCI;
-  IRP_PARAM -> EGJ_NR;  EGJ_NR -> EGJ_OUTFL;  FLIP_PANEL -> EGJ_NR;
-  TBE -> DILATE;  EGD_FIND -> PSEUDOACH;  PROVOCATIVE -> IRP_PARAM;
+  EGJ_NR -> IRP_PARAM [style=dashed, label="measured as"];  EGJ_NR -> EGJ_OUTFL;
+  EGJ_NR -> FLIP_PANEL [style=dashed];
+  FOOD_STASIS -> TBE [style=dashed, label="measured as"];  DILATE -> TBE [style=dashed];  EGD_FIND -> PSEUDOACH;  PROVOCATIVE -> IRP_PARAM;
 
   /* ===================== DRUG PK → PD → BIOLOGY ============================== */
-  ISDN_PO -> ISDN_ABS -> ISDN_GST -> NO_DONOR -> SGC_ACT -> CGMP_ELEV -> LES_PRESS_D;
-  NIFED_PO -> CCB_BLK -> CA_CYTO [arrowhead=tee];
+  ISDN_PO -> ISDN_ABS -> NO_DONOR -> SGC_ACT -> CGMP_ELEV -> LES_PRESS_D;  ISDN_ABS -> ISDN_GST;
+  NIFED_PO -> CCB_BLK;  CCB_BLK -> CAV12 [arrowhead=tee];
   CCB_BLK -> LES_PRESS_D;
   SILD_PO -> PDE5_INH;  PDE5_INH -> CGMP_ELEV;
   TADAL_PO -> PDE5_INH;  THEO_PO -> PDE5_INH;
@@ -338,6 +340,42 @@ digraph achalasia_qsp_model {
   ECKARDT [penwidth=2, color="#A85BD9"];
   NEURON_LOSS [penwidth=2, color="#D9534F"];
 
+
+  /* ============================== 15. ODE MODEL STATES (v2) ================ */
+  subgraph cluster_model {
+    label="⑮ mrgsolve v2 state variables (what the ODEs actually compute)";
+    style="rounded,filled"; fillcolor="#EEF6EE"; color="#2E7D32"; fontcolor="#1B4D1F";
+    node [fillcolor="#C8E6C9", shape=box];
+    M_INFL  [label="INFL\nganglionitis activity\nt½ 5 y"];
+    M_INH   [label="INH\ninhibitory neuron fraction"];
+    M_TONE  [label="TONE\nactive LES tone (mmHg)"];
+    M_SNAP  [label="SNAP\nBoNT-blocked terminals"];
+    M_DIL   [label="DIL\ndilation disruption\n(heals, t½ ~6 y)"];
+    M_MYO   [label="MYO\nmyotomy disruption\n(durable)"];
+    M_SPCUT [label="SPCUT\nmyotomy over spastic body"];
+    M_FUNDO [label="FUNDO\nDor fundoplication"];
+    M_IRP   [label="IRP (algebraic)\n(LESP−3)(1−relax)+3"];
+    M_GEGJ  [label="EGJ conductance\n1/(1+(IRP/15)^5)"];
+    M_RET   [label="RET\nretained volume (mL)"];
+    M_DIAM  [label="DREV + DIRR\noesophageal diameter"];
+    M_AET   [label="AET\nacid exposure (%)"];
+    M_SYM   [label="SYM\ndysphagia + regurg.\n+ chest pain"];
+    M_BW    [label="BW\nbody weight"];
+    M_ECK   [label="Eckardt = SYM + weight item\nsuccess ≤ 3", penwidth=2];
+  }
+  M_INFL -> M_INH [arrowhead=tee];  M_INH -> M_TONE [arrowhead=tee];  M_INH -> M_IRP [arrowhead=tee, label="relaxation"];
+  M_TONE -> M_IRP;  M_SNAP -> M_TONE [arrowhead=tee];  M_DIL -> M_IRP [arrowhead=tee];  M_MYO -> M_IRP [arrowhead=tee];
+  M_IRP -> M_GEGJ [arrowhead=tee];  M_GEGJ -> M_RET [arrowhead=tee];  M_SPCUT -> M_RET [arrowhead=tee];
+  M_RET -> M_DIAM;  M_RET -> M_SYM;  M_RET -> M_BW [arrowhead=tee];  M_BW -> M_ECK [arrowhead=tee];
+  M_SYM -> M_ECK;  M_TONE -> M_AET [arrowhead=tee, label="low LESP"];  M_DIL -> M_AET;  M_MYO -> M_AET;
+  M_FUNDO -> M_AET [arrowhead=tee];  M_AET -> M_SYM [label="chest pain"];  M_SPCUT -> M_SYM [arrowhead=tee];
+  /* biology → model state (dashed = represented by) */
+  edge [style=dashed, color="#2E7D32"];
+  CD8_T -> M_INFL;  NEURON_LOSS -> M_INH;  LES_TONE -> M_TONE;  SNAP25_CLV -> M_SNAP;  PD_TEAR -> M_DIL;
+  LHM_CUT -> M_MYO;  POEM_TUNNEL -> M_MYO;  POEM_LEN -> M_SPCUT;  LHM_DOR -> M_FUNDO;  IRP_PARAM -> M_IRP;
+  FOOD_STASIS -> M_RET;  DILATE -> M_DIAM;  POST_PROC_GERD -> M_AET;  WEIGHT_LOSS -> M_BW;  ECKARDT -> M_ECK;
+  CGMP_ELEV -> M_TONE [arrowhead=tee];  CCB_BLK -> M_TONE [arrowhead=tee];
+  edge [style=solid, color="#444444"];
   /* Legend */
   subgraph cluster_legend {
     label="Legend"; style="rounded,filled"; fillcolor="#FAFAFA"; color="#666666";
@@ -355,7 +393,9 @@ digraph achalasia_qsp_model {
     L_CV[label="Covariate", fillcolor="#D9D9D9"];
     L_TR[label="Trials/Guidelines", fillcolor="#B7E8C9"];
     L_AE[label="Safety/AE", fillcolor="#FFCFCF"];
-    L_E -> L_I -> L_N -> L_M -> L_B -> L_C -> L_PK -> L_PD -> L_P -> L_CE -> L_CO -> L_CV -> L_TR -> L_AE
+    L_MS[label="ODE state (v2)", fillcolor="#C8E6C9"];
+    L_ED[label="→ activates · ⊣ inhibits\n- - → measured as / represented by", shape=plaintext, style=""];
+    L_E -> L_I -> L_N -> L_M -> L_B -> L_C -> L_PK -> L_PD -> L_P -> L_CE -> L_CO -> L_CV -> L_TR -> L_AE -> L_MS -> L_ED
        [style=invis];
   }
 }

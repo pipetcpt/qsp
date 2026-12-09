@@ -1,406 +1,529 @@
-# =============================================================================
-# Achalasia (식도이완불능증) — QSP Model
-# Disease: Primary idiopathic achalasia — Chicago Classification v4.0
-# Phenotype: Impaired LES relaxation (IRP > 15 mmHg) + esophageal aperistalsis
-# Pathobiology: Autoimmune (HSV-1/HLA-DQA1*0103/DQB1*0603) loss of
-#               inhibitory NO/VIP myenteric neurons → LES non-relaxation +
-#               body aperistalsis → dysphagia, regurgitation, weight loss
-# Drugs modeled (PK + PD): ISDN (NO donor), Nifedipine (Cav1.2 blocker),
-#                          Sildenafil (PDE5 inhibitor), Tadalafil (PDE5),
-#                          Botulinum toxin A (SNAP-25 cleavage, intra-LES)
-# Procedures: PD (pneumatic dilation), LHM (Heller myotomy), POEM (peroral
-#             endoscopic myotomy) modeled as instantaneous LES_PRESS step changes
-# Scenarios (10): no Tx, ISDN, Nifedipine, Sildenafil, Tadalafil, Botox,
-#                 PD, LHM, POEM, Combo (ISDN + Sild)
-# Endpoints: Eckardt 0-12, IRP, LES residual pressure, esophageal diameter,
-#            TBE 5-min column, QoL, AE flags
-# Calibration anchors:
-#   - Boeckxstaens 2011 NEJM (European Achalasia Trial PD vs LHM 86 vs 90% at 2y)
-#   - Werner 2019 NEJM (POEM vs LHM 83% vs 81% at 2y, Hannover)
-#   - Ponds 2019 JAMA (POEM vs PD 92% vs 54% at 2y)
-#   - Pasricha 1995 NEJM, 1996 GE (Botox pilot/RCT)
-#   - Triadafilopoulos 1991 Dig Dis Sci (Nifedipine SL crossover)
-#   - Bortolotti 2000 Gastroenterology (Sildenafil 50 mg)
-#   - Eckardt 1992 Gastroenterology (score validation)
-#   - Yadlapati 2021 Neurogastroenterol Motil (Chicago v4.0)
-#   - Vaezi 2020 ACG guideline; Zaninotto 2018 ISDE
-# =============================================================================
+## ============================================================================
+## Achalasia (식도이완불능증) QSP Model — mrgsolve
+## ============================================================================
+## Version 2.0 (validated rewrite, 2026-12-09). See ../validation.md and
+## ach_validation_report.md for what was changed and why.
+##
+## Model structure (24 ODE compartments, time unit = HOURS throughout)
+##   PK (10): isosorbide dinitrate SL (IDEP ICEN), nifedipine SL/PO (NDEP NCEN),
+##            sildenafil PO (SDEP SCEN), tadalafil PO (TDEP TCEN),
+##            intra-LES botulinum toxin A: free local toxin BONT (U) and the
+##            fraction of LES cholinergic terminals with cleaved SNAP-25 (SNAP)
+##   Disease (14): myenteric ganglionitis activity INFL, inhibitory (nNOS/VIP)
+##            neuron fraction INH, active LES tone TONE (mmHg), procedural
+##            disruption of the sphincter by dilation DIL (heals) and by
+##            myotomy MYO (near-permanent), length of myotomy across the
+##            spastic distal body SPCUT, fundoplication flag FUNDO,
+##            retained oesophageal volume RET (mL), reversible and fixed
+##            oesophageal dilatation DREV/DIRR (cm), smoothed symptom index
+##            SYM (dysphagia + regurgitation + chest pain, 0-9), body weight
+##            BW (kg), oesophageal acid-exposure time AET (%), vasodilator
+##            adverse-effect index VASO (0-1)
+##
+## Core idea
+##   Loss of inhibitory myenteric neurons (INH) removes the tonic NO/VIP brake
+##   on the LES and the deglutitive relaxation.  Resting tone and IRP rise;
+##   outflow conductance through the EGJ falls steeply once IRP exceeds ~15
+##   mmHg (the Chicago v4.0 cut-off is 15 mmHg); food and saliva are retained
+##   (RET), and the Eckardt items are functions of retention, EGJ obstruction,
+##   distal spasm (type III) and the weight deficit.  Every therapy acts on
+##   one of three terms:
+##     tone      : nitrate / PDE5 inhibitor (cGMP, shared Emax), nifedipine
+##                 (L-type Ca2+), botulinum toxin (cholinergic share of tone)
+##     structure : disruption = 1 - exp(-EFF*(DIL + MYO)); pneumatic dilation
+##                 adds DIL that heals (individual half-life), LHM/POEM add MYO
+##     body      : myotomy length across the spastic segment (SPCUT);
+##                 POEM cuts longer than LHM, PD cuts none
+##   Post-myotomy reflux comes from the low LES pressure; a Dor fundoplication
+##   (LHM) halves the acid-exposure drive.
+##
+## Calibration targets (verified against the PubMed abstracts; numbers are
+## reproduced by the virtual-population block at the end of this file)
+##   - Untreated type II: LESP ~40, IRP ~28 mmHg, Eckardt ~8, TBE5 ~10 cm
+##   - ISDN 5 mg SL: max LESP fall 63.5 % at 10 min; nifedipine 20 mg SL:
+##     46.7 % at 30 min (Gelfond 1982, PMID 6288509)
+##   - Sildenafil 50 mg: max ~-50 %, lasting < 1 h (Bortolotti 2000,
+##     PMID 10648452)
+##   - Botulinum toxin 80 U: LESP -33 % at 1 wk (Pasricha 1995, PMID 7862180);
+##     12-mo remission 32 % vs PD 70 % (Vaezi 1999, PMID 9895383);
+##     2-y symptom-free 34 % vs LHM 87.5 % (Zaninotto 2004, PMID 15075653)
+##   - European Achalasia Trial (Boeckxstaens 2011, PMID 21561346):
+##     2-y success PD 86 % (re-dilation allowed) vs LHM 90 %; LESP at 2 y
+##     12 vs 10 mmHg; abnormal acid exposure 15 % vs 23 %.
+##     5-y: PD 82 % vs LHM 84 %, 25 % of PD re-dilated (Moonen 2016,
+##     PMID 26614104)
+##   - Ponds 2019 (PMID 31287522): 2-y success POEM 92 % vs PD 54 % (single
+##     series, re-treatment = failure); IRP 9.9 vs 12.6 mmHg; reflux
+##     oesophagitis 41 % vs 7 %
+##   - Werner 2019 (PMID 31800987): 2-y success POEM 83.0 % vs LHM+Dor 81.7 %;
+##     oesophagitis at 24 mo 44 % vs 29 %
+##   - Subtype (Rohof 2013, PMID 23277105): 2-y success II 96 %, I 81 %,
+##     III 66 %; type III PD 40 % vs LHM 86 %
+##   - Abnormal pH-metry after POEM 39 % vs LHM 16.8 % (Repici 2018,
+##     PMID 29102729)
+##   - Oesophageal diameter -19 % after LHM vs -5 % after BoNT at 6 mo
+##     (Zaninotto 2004)
+## ============================================================================
 
-library(mrgsolve)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+  library(tidyr)
+})
 
-code <- '
+ach_code <- '
+$PROB Achalasia QSP v2.0 (time unit: hours)
+
 $PARAM @annotated
-// ---------- Patient covariates -----------------------------------------------
-BWT       :  70   : Body weight (kg)
-AGE       :  50   : Age (years)
-SEX       :  0    : Sex (0=F, 1=M)
-SUBTYPE   :  2    : Chicago subtype (1=I, 2=II, 3=III)
-DURATION  :  3    : Disease duration (years)
-SURG_OK   :  1    : Surgical candidate (1=yes, 0=no)
-CYP3A4    :  1    : CYP3A4 phenotype (0.5 PM, 1 EM, 2 UM)
+// ---------- patient / disease ------------------------------------------------
+SUBTYPE  : 2      : Chicago v4.0 subtype (1, 2, 3)
+INH0     : 0.15   : Residual inhibitory neuron fraction at t = 0 (type II)
+DUR      : 3      : Symptom duration before t = 0 (years)
+BW0      : 70     : Premorbid body weight (kg)
+EFF      : 1.0    : Individual procedural disruption efficacy (-)
+THPD     : 6.0    : Half-life of dilation-induced disruption (years)
+THMY     : 20     : Half-life of myotomy-induced disruption (years)
+SYMG     : 1.0    : Individual symptom-perception gain (-)
+AETSUS   : 1.0    : Individual reflux susceptibility (-)
+WACH     : 0.55   : Cholinergic share of LES tone (botulinum target)
+THBR     : 365    : Recovery half-life of BoNT-blocked terminals (days)
 
-// ---------- Isosorbide dinitrate (ISDN) — sublingual / PO --------------------
-ISDN_F        : 1.00  : SL bioavail (F=1 SL; F=0.22 PO)
-ISDN_KA       : 1.40  : SL absorption rate (1/h)
-ISDN_CL       : 90    : Clearance L/h (high first-pass mononitrate conversion)
-ISDN_V        : 90    : Volume of distribution (L) — SL
-ISDN_ISMN_CL  : 10    : ISMN clearance (active mononitrate proxy, L/h)
-ISDN_EMAX     : 0.40  : Max ΔLES tone reduction (fraction)
-ISDN_EC50     : 5.0   : EC50 in plasma (mg/L) effective in LES
-ISDN_HEAD_E   : 0.50  : Headache potency (per mg/L)
+// ---------- LES physiology ---------------------------------------------------
+P0       : 40.5   : LES tone with no inhibitory neurons (mmHg, type II/III)
+ANO      : 0.58   : Fraction of tone removed by a full inhibitory network
+RMAX     : 0.976  : Maximal deglutitive relaxation fraction
+R50      : 0.302  : INH giving half-maximal deglutitive relaxation
+PCRUS    : 3.0    : Crural / passive EGJ pressure (mmHg)
+KTONE    : 10     : Tone equilibration rate (1/h)
+TINFL    : 5      : Half-life of myenteric ganglionitis activity (years)
+KLOSS    : 0.05   : Inhibitory neuron loss per unit inflammation (1/year)
 
-// ---------- Nifedipine -------------------------------------------------------
-NIF_F      : 0.50  : SL/PO bioavailability
-NIF_KA     : 1.20  : Absorption rate (1/h)
-NIF_CL     : 30    : Clearance L/h
-NIF_V      : 100   : Volume of distribution (L)
-NIF_EMAX   : 0.35  : Max ΔLES tone reduction (fraction)
-NIF_EC50   : 30    : EC50 (ng/mL)
-NIF_HYPO_E : 0.40  : Postural hypotension potency
+// ---------- bolus transit / retention ----------------------------------------
+QIN      : 50     : Time-averaged food + saliva entry (mL/h)
+KE0      : 4.0    : Maximal oesophageal emptying rate (1/h)
+KEMIN    : 0.08   : Gravity drainage with closed EGJ (1/h)
+IRP50    : 15     : IRP at half-maximal EGJ conductance (mmHg)
+NG       : 5      : Steepness of EGJ conductance vs IRP
+KBAR     : 70     : Barium/meal emptying-rate ratio (timed barium swallow)
 
-// ---------- Sildenafil -------------------------------------------------------
-SIL_F      : 0.41  : Oral bioavailability
-SIL_KA     : 1.50  : Absorption rate (1/h)
-SIL_CL     : 41    : Clearance L/h
-SIL_V      : 105   : Volume of distribution (L)
-SIL_EMAX   : 0.40  : Max ΔLES tone reduction
-SIL_EC50   : 100   : EC50 (ng/mL)
-SIL_HEAD_E : 0.30  : Headache potency
-SIL_HYPO_E : 0.20  : Hypotension potency
+// ---------- symptoms / weight / diameter ------------------------------------
+RD50     : 60     : Retention giving dysphagia item 1.5 (mL)
+RR50     : 120    : Retention giving regurgitation item 1.5 (mL)
+CPOBS    : 1.0    : Chest-pain item from EGJ obstruction (max)
+CPSP     : 2.0    : Chest-pain item from distal spasm (type III, max)
+CPGERD   : 0.8    : Chest-pain item from acid exposure (max)
+KSYM     : 0.00595: Symptom smoothing rate (1/h; tau 7 d)
+WLOSS    : 0.12   : Fractional weight loss at maximal dysphagia
+KBW      : 0.000926: Weight equilibration rate (1/h; tau 45 d)
+DN       : 2.0    : Normal oesophageal diameter (cm)
+DREVMAX  : 1.0    : Max reversible dilatation from retention (cm)
+KDREV    : 0.000694: Reversible dilatation rate (1/h; tau 60 d)
+KDIRR    : 0.10   : Fixed dilatation growth at saturating retention (cm/year)
 
-// ---------- Tadalafil --------------------------------------------------------
-TAD_F      : 0.36  : Oral bioavailability
-TAD_KA     : 0.80  : Absorption rate (1/h)
-TAD_CL     : 2.5   : Clearance L/h (slow → 17 h t½)
-TAD_V      : 60    : Volume of distribution (L)
-TAD_EMAX   : 0.40  : Max ΔLES tone reduction
-TAD_EC50   : 80    : EC50 (ng/mL)
+// ---------- reflux -----------------------------------------------------------
+AETN     : 1.5    : Normal acid-exposure time (%)
+AETMAX   : 9.0    : Additional AET with an incompetent LES (%)
+LESPAET  : 11     : LESP at half-maximal reflux drive (mmHg)
+FUNDOF   : 0.50   : Fraction of reflux drive left after Dor fundoplication
+PDREF    : 0.40   : Reflux drive of dilation-type vs myotomy-type disruption
+KAET     : 0.00139: AET equilibration (1/h; tau 30 d)
 
-// ---------- Botulinum toxin A (Botox) intra-LES injection --------------------
-BOT_DOSE   : 100   : Total Botox dose (U) per session
-BOT_KE     : 0.0040 : Effective LES decay rate (1/d) → ~6 mo duration
-BOT_EMAX   : 0.55  : Maximal ΔLES tone reduction (fraction)
-BOT_EC50   : 25    : Local U equivalent giving half-max (units)
+// ---------- PK ---------------------------------------------------------------
+IF       : 0.45   : ISDN sublingual bioavailability
+IKA      : 15     : ISDN SL absorption (1/h)
+ICL      : 140    : ISDN clearance (L/h)
+IV       : 140    : ISDN volume (L)
+NF       : 0.50   : Nifedipine bioavailability (bite/SL capsule)
+NKA      : 2.0    : Nifedipine absorption (1/h)
+NCL      : 30     : Nifedipine clearance (L/h)
+NV       : 75     : Nifedipine volume (L)
+SF       : 0.41   : Sildenafil bioavailability
+SKA      : 3.0    : Sildenafil absorption (1/h)
+SCL      : 41     : Sildenafil clearance (L/h)
+SV       : 105    : Sildenafil volume (L)
+TF       : 1.0    : Tadalafil F (apparent CL/F, V/F used)
+TKA      : 1.0    : Tadalafil absorption (1/h)
+TCL      : 2.48   : Tadalafil CL/F (L/h)
+TV       : 62.6   : Tadalafil V/F (L)
+CYP3A    : 1.0    : CYP3A activity multiplier (nifedipine, PDE5 inhibitors)
+BKEL     : 0.115  : Local BoNT loss from LES (1/h; t1/2 6 h)
+BKSN     : 0.30   : SNAP-25 cleavage rate at saturating toxin (1/h)
+BEC50    : 10     : Local toxin giving half-maximal cleavage (U)
 
-// ---------- Pneumatic dilation / LHM / POEM (procedural steps) ---------------
-PROC_PD    : 0     : Pneumatic dilation flag (one-shot at t=0+)
-PROC_LHM   : 0     : Laparoscopic Heller myotomy flag
-PROC_POEM  : 0     : POEM flag
-POEM_SUB3  : 1     : POEM advantage in Type III (longer myotomy)
-
-// Procedural ΔLES (fraction reduction, immediate but slow re-creep)
-PD_DELTA   : 0.45  : LES pressure reduction after PD
-LHM_DELTA  : 0.65  : LES pressure reduction after LHM
-POEM_DELTA : 0.70  : LES pressure reduction after POEM (Type I/II)
-POEM_T3_BONUS : 0.10 : Extra ΔLES with long POEM in Type III
-
-// LES recurrence (creep back) rates (per year)
-RECREEP_PD   : 0.06 : Per-year LES recovery fraction after PD (high)
-RECREEP_LHM  : 0.015 : Per-year recovery after LHM (low)
-RECREEP_POEM : 0.012 : Per-year recovery after POEM (low)
-
-// ---------- Disease physiology baseline (untreated achalasia steady-state) ----
-nNOS_BASE  : 0.20  : Residual nNOS activity (fraction of normal)
-VIP_BASE   : 0.25  : Residual VIP tone
-LES_REST   : 40    : Untreated resting LES pressure (mmHg) — supranormal
-IRP_BASE   : 25    : Baseline IRP (mmHg)
-ESO_BASE   : 3.0   : Baseline esophageal diameter (cm), normal 2 cm
-PERIST_BASE: 0.05  : Residual peristaltic integrity (frac of normal)
-
-// Symptom progression (per year)
-NEURON_DECAY : 0.05 : Annual fractional further inhibitory neuron loss
-DIL_PROG   : 0.20  : Annual diameter growth (cm) if untreated
-STASIS_PROD: 200   : Daily food/saliva input (mL/d)
-STASIS_KE  : 0.05  : Stasis clearance (1/d) when functional emptying
-
-// Symptom mapping (sigmoid sensitivity)
-DYS_K      : 0.10  : LES Δ→dysphagia mapping
-REG_K      : 0.40  : Dilatation→regurgitation mapping
-CP_K       : 0.15  : LES pressurization→chest pain (Type III heavy)
-WT_K       : 0.020 : Dysphagia→weight loss (kg/wk)
-
-// AE thresholds
-HA_EC50    : 0.25  : Headache severity threshold from cGMP elevation
-HYPO_EC50  : 0.30  : Hypotension threshold from drug effect
-
-// Misc
-SCALE_T    : 1.0   : Time scaling
+// ---------- PD ---------------------------------------------------------------
+EMAXNO   : 0.75   : Max tone reduction through cGMP (nitrate, PDE5i)
+ECISDN   : 1.5    : ISDN EC50 (ng/mL)
+ECSIL    : 70     : Sildenafil EC50 (ng/mL, total)
+ECTAD    : 55     : Tadalafil EC50 (ng/mL, total; unbound-potency scaled)
+EMAXCA   : 0.60   : Max tone reduction through L-type Ca2+ blockade
+ECNIF    : 25     : Nifedipine EC50 (ng/mL)
+VISDN    : 4      : ISDN conc. giving half-max vasodilator AE (ng/mL)
+VNIF     : 80     : Nifedipine conc. giving half-max vasodilator AE (ng/mL)
+VSIL     : 250    : Sildenafil conc. giving half-max vasodilator AE (ng/mL)
+VTAD     : 300    : Tadalafil conc. giving half-max vasodilator AE (ng/mL)
 
 $CMT @annotated
-ISDN_GUT  : ISDN sublingual absorption depot (mg)
-ISDN_CEN  : ISDN central plasma (mg)
-ISMN_CEN  : ISMN active metabolite (mg)
-NIF_GUT   : Nifedipine gut depot (mg)
-NIF_CEN   : Nifedipine plasma (mg)
-SIL_GUT   : Sildenafil gut depot (mg)
-SIL_CEN   : Sildenafil plasma (mg)
-TAD_GUT   : Tadalafil gut depot (mg)
-TAD_CEN   : Tadalafil plasma (mg)
-BOTOX_LES : Botox local LES depot (U)
-LES_PRESS : LES resting pressure (mmHg)
-IRP_C     : Integrated relaxation pressure (mmHg)
-ESO_DIL   : Esophageal diameter (cm)
-ESO_STAS  : Food/saliva stasis volume (mL)
-PERIST    : Peristaltic integrity (fraction)
-DYS_S     : Dysphagia (0-3, Eckardt component)
-REG_S     : Regurgitation (0-3)
-CP_S      : Chest pain (0-3)
-WT_S      : Weight-loss component (0-3)
-TBE5      : 5-min TBE column height (cm)
-QOL       : Achalasia HRQoL (0-100; 100 best)
-AE_HA     : Drug headache severity (0-3)
-AE_HYPO   : Drug-induced postural hypotension (0-3)
+IDEP  : ISDN sublingual depot (mg)
+ICEN  : ISDN central (mg)
+NDEP  : Nifedipine depot (mg)
+NCEN  : Nifedipine central (mg)
+SDEP  : Sildenafil gut (mg)
+SCEN  : Sildenafil central (mg)
+TDEP  : Tadalafil gut (mg)
+TCEN  : Tadalafil central (mg)
+BONT  : Free botulinum toxin in LES (U)
+SNAP  : Fraction of LES cholinergic terminals blocked (-)
+INFL  : Myenteric ganglionitis activity (-)
+INH   : Inhibitory neuron fraction of normal (-)
+TONE  : Active LES tone (mmHg)
+DIL   : Dilation disruption units (-)
+MYO   : Myotomy disruption units (-)
+SPCUT : Myotomy across spastic distal body (units)
+FUNDO : Fundoplication present (0/1)
+RET   : Retained oesophageal volume (mL)
+DREV  : Reversible dilatation (cm)
+DIRR  : Fixed dilatation (cm)
+SYM   : Smoothed dysphagia+regurgitation+chest pain (0-9)
+BW    : Body weight (kg)
+AET   : Acid-exposure time (%)
+VASO  : Vasodilator adverse-effect index (0-1)
 
 $MAIN
-double F_ISDN  = ISDN_F;
-double F_NIF   = NIF_F;
-double F_SIL   = SIL_F;
-double F_TAD   = TAD_F;
+double YR = 8766.0;
+double PSUB  = (SUBTYPE < 1.5 ? 0.75 : 1.0) * P0;           // type I: atrophic LES muscle
+double PERI0 = (SUBTYPE < 1.5 ? 0.35 : 1.0);                // type I: no pressurisation
+double SPAS0 = (SUBTYPE > 2.5 ? 1.0 : 0.0);                  // type III: spastic body
 
-// CYP3A4 adjustment for nifedipine/sildenafil/tadalafil
-double CL_NIF  = NIF_CL * CYP3A4;
-double CL_SIL  = SIL_CL * CYP3A4;
-double CL_TAD  = TAD_CL * CYP3A4;
+double tone0 = PSUB * (1.0 - ANO * INH0);
+double relax0 = RMAX * INH0 / (INH0 + R50);
+double irp0 = tone0 * (1.0 - relax0) + PCRUS;
+double g0 = 1.0 / (1.0 + pow(irp0 / IRP50, NG));
+double peri0 = PERI0 * (1.0 - 0.5 * SPAS0);
+double ret0 = QIN / (KE0 * peri0 * g0 + KEMIN);
+double dys0 = 3.0 * ret0 * ret0 / (ret0 * ret0 + RD50 * RD50);
+double reg0 = 3.0 * ret0 * ret0 / (ret0 * ret0 + RR50 * RR50);
+double cp0  = CPOBS * (1.0 - g0) + CPSP * SPAS0;
+double lesp0 = tone0 + PCRUS;
+double aet0 = AETN + AETMAX * AETSUS / (1.0 + exp((lesp0 - LESPAET) / 2.0));
 
-// Initial conditions reflect untreated achalasia steady-state
-LES_PRESS_0 = LES_REST;
-IRP_C_0     = IRP_BASE;
-ESO_DIL_0   = ESO_BASE + DIL_PROG * DURATION;
-PERIST_0    = PERIST_BASE * (SUBTYPE == 3 ? 4 : 1); // some preserved in Type III
-DYS_S_0     = 2.0;
-REG_S_0     = (SUBTYPE == 1 || SUBTYPE == 2 ? 1.5 : 1.0);
-CP_S_0      = (SUBTYPE == 3 ? 2.0 : 0.5);
-WT_S_0      = 1.5;
-TBE5_0      = 8.0;
-QOL_0       = 45;
+INFL_0  = 1.0;
+INH_0   = INH0;
+TONE_0  = tone0;
+RET_0   = ret0;
+DREV_0  = DREVMAX * ret0 / (ret0 + 100.0);
+DIRR_0  = KDIRR * DUR * ret0 / (ret0 + 100.0) + (SUBTYPE < 1.5 ? 1.0 : 0.0);
+SYM_0   = SYMG * (dys0 + reg0 + cp0);
+BW_0    = BW0 * (1.0 - WLOSS * dys0 / 3.0);
+AET_0   = aet0;
 
 $ODE
-// --------- Drug PK -----------------------------------------------------------
-dxdt_ISDN_GUT = -ISDN_KA * ISDN_GUT;
-dxdt_ISDN_CEN =  ISDN_KA * ISDN_GUT * F_ISDN - (ISDN_CL/ISDN_V) * ISDN_CEN;
-dxdt_ISMN_CEN =  0.5 * (ISDN_CL/ISDN_V) * ISDN_CEN - ISDN_ISMN_CL/ISDN_V * ISMN_CEN;
+// ---------- PK (mg, h) ------------------------------------------------------
+dxdt_IDEP = -IKA * IDEP;
+dxdt_ICEN =  IKA * IF * IDEP - ICL / IV * ICEN;
+dxdt_NDEP = -NKA * NDEP;
+dxdt_NCEN =  NKA * NF * NDEP - NCL * CYP3A / NV * NCEN;
+dxdt_SDEP = -SKA * SDEP;
+dxdt_SCEN =  SKA * SF * SDEP - SCL * CYP3A / SV * SCEN;
+dxdt_TDEP = -TKA * TDEP;
+dxdt_TCEN =  TKA * TF * TDEP - TCL * CYP3A / TV * TCEN;
+double CISDN = ICEN / IV * 1000.0;   // ng/mL
+double CNIF  = NCEN / NV * 1000.0;
+double CSIL  = SCEN / SV * 1000.0;
+double CTAD  = TCEN / TV * 1000.0;
 
-dxdt_NIF_GUT  = -NIF_KA * NIF_GUT;
-dxdt_NIF_CEN  =  NIF_KA * NIF_GUT * F_NIF - (CL_NIF/NIF_V) * NIF_CEN;
+// botulinum toxin: local loss + saturable SNAP-25 cleavage, slow recovery
+double KBR = log(2.0) / (THBR * 24.0);
+dxdt_BONT = -BKEL * BONT;
+dxdt_SNAP = BKSN * BONT / (BONT + BEC50) * (1.0 - SNAP) - KBR * SNAP;
 
-dxdt_SIL_GUT  = -SIL_KA * SIL_GUT;
-dxdt_SIL_CEN  =  SIL_KA * SIL_GUT * F_SIL - (CL_SIL/SIL_V) * SIL_CEN;
+// ---------- disease process -------------------------------------------------
+double YRS = 1.0 / YR;
+dxdt_INFL = -log(2.0) / (TINFL * YR) * INFL;
+dxdt_INH  = -KLOSS * YRS * INFL * INH;
 
-dxdt_TAD_GUT  = -TAD_KA * TAD_GUT;
-dxdt_TAD_CEN  =  TAD_KA * TAD_GUT * F_TAD - (CL_TAD/TAD_V) * TAD_CEN;
+// ---------- LES tone and pharmacology ---------------------------------------
+double SNO = CISDN / ECISDN + CSIL / ECSIL + CTAD / ECTAD;     // shared cGMP axis
+double ENO = EMAXNO * SNO / (1.0 + SNO);
+double ECA = EMAXCA * CNIF / (CNIF + ECNIF);
+double EACH = WACH * SNAP;
+double ERELAX = 1.0 - (1.0 - ENO) * (1.0 - ECA) * (1.0 - EACH);
+double TSTAR = PSUB * (1.0 - ANO * INH) * (1.0 - ERELAX);
+dxdt_TONE = KTONE * (TSTAR - TONE);
 
-// Botox local LES depot, slow first-order decay
-dxdt_BOTOX_LES = -BOT_KE * BOTOX_LES;
+// ---------- procedures (bolus doses into DIL / MYO / SPCUT / FUNDO) ---------
+dxdt_DIL   = -log(2.0) / (THPD * YR) * DIL;
+dxdt_MYO   = -log(2.0) / (THMY * YR) * MYO;
+dxdt_SPCUT = 0.0;
+dxdt_FUNDO = 0.0;
+double DISR  = 1.0 - exp(-EFF * (DIL + MYO));
+double LESP  = TONE * (1.0 - DISR) + PCRUS;
+double RELAX = RMAX * INH / (INH + R50);
+double IRP   = (LESP - PCRUS) * (1.0 - RELAX) + PCRUS;
 
-// --------- Plasma concentrations ---------------------------------------------
-double Cp_ISDN = ISDN_CEN / ISDN_V * 1000.0;   // mg/L (multiplied → ng/mL effectively)
-double Cp_ISMN = ISMN_CEN / 200 * 1000.0;
-double Cp_NIF  = NIF_CEN / NIF_V * 1000.0;     // ng/mL approx
-double Cp_SIL  = SIL_CEN / SIL_V * 1000.0;
-double Cp_TAD  = TAD_CEN / TAD_V * 1000.0;
+// ---------- bolus transit and retention -------------------------------------
+double SPREM = SPAS0 * exp(-SPCUT);
+double PERI  = PERI0 * (1.0 - 0.5 * SPREM);
+double GEGJ  = 1.0 / (1.0 + pow(IRP / IRP50, NG));
+double KEMP  = KE0 * PERI * GEGJ + KEMIN;
+dxdt_RET = QIN - KEMP * RET;
 
-// --------- Drug PD on LES tone (fractional reduction) ------------------------
-double E_ISDN = ISDN_EMAX * (Cp_ISDN + 0.6 * Cp_ISMN) / (ISDN_EC50 + Cp_ISDN + 0.6 * Cp_ISMN);
-double E_NIF  = NIF_EMAX * Cp_NIF / (NIF_EC50 + Cp_NIF);
-double E_SIL  = SIL_EMAX * Cp_SIL / (SIL_EC50 + Cp_SIL);
-double E_TAD  = TAD_EMAX * Cp_TAD / (TAD_EC50 + Cp_TAD);
-double E_BOT  = BOT_EMAX * BOTOX_LES / (BOT_EC50 + BOTOX_LES);
+// ---------- oesophageal diameter -------------------------------------------
+double RETF = RET / (RET + 100.0);
+dxdt_DREV = KDREV * (DREVMAX * RETF - DREV);
+dxdt_DIRR = KDIRR * YRS * RETF;
 
-// Combined Bliss-independent reduction in LES tone (drugs only; procedural step
-// applied separately as initial LES_PRESS adjustment via $MAIN dosing logic).
-double drug_red = 1.0 - (1.0-E_ISDN) * (1.0-E_NIF) * (1.0-E_SIL) * (1.0-E_TAD) * (1.0-E_BOT);
+// ---------- reflux ----------------------------------------------------------
+double FF = (FUNDO > 0.5 ? FUNDOF : 1.0);
+double WPD = (DIL + MYO > 1e-9 ? DIL / (DIL + MYO) : 0.0);  // dilation keeps the
+FF = FF * (1.0 - WPD * (1.0 - PDREF));                          // His angle / crura intact
+double AETT = AETN + AETMAX * AETSUS * FF / (1.0 + exp((LESP - LESPAET) / 2.0));
+dxdt_AET = KAET * (AETT - AET);
 
-// --------- LES pressure dynamics ---------------------------------------------
-// Untreated LES tone slowly climbs as more inhibitory neurons are lost
-double les_baseline = LES_REST + 5.0 * NEURON_DECAY * DURATION;
-// Procedural adjustment encoded by EVID-2 events in regimen; here we capture
-// slow recurrence/creep back to baseline after a procedure dropped LES_PRESS.
-double recreep = 0.0;
-if (PROC_PD   > 0.5) recreep = RECREEP_PD;
-if (PROC_LHM  > 0.5) recreep = RECREEP_LHM;
-if (PROC_POEM > 0.5) recreep = RECREEP_POEM;
+// ---------- symptoms and weight --------------------------------------------
+double DYS = 3.0 * RET * RET / (RET * RET + RD50 * RD50);
+double REG = 3.0 * RET * RET / (RET * RET + RR50 * RR50);
+double CP  = CPOBS * (1.0 - GEGJ) + CPSP * SPREM + CPGERD * (AET - AETN) / (AET - AETN + 6.0);
+if (CP > 3.0) CP = 3.0;
+dxdt_SYM = KSYM * (SYMG * (DYS + REG + CP) - SYM);
+dxdt_BW  = KBW * (BW0 * (1.0 - WLOSS * DYS / 3.0) - BW);
 
-double les_target = les_baseline * (1.0 - drug_red);
-dxdt_LES_PRESS = 2.0 * (les_target - LES_PRESS)        // pharmacologic shift
-               + recreep * (les_baseline - LES_PRESS); // post-proc creep back
-
-// IRP tracks LES tone (slightly damped, target 0.65× LES_PRESS - 1)
-double irp_target = 0.65 * LES_PRESS - 1.0;
-dxdt_IRP_C = 1.5 * (irp_target - IRP_C);
-
-// --------- Esophageal diameter and stasis ------------------------------------
-double dil_rate = (LES_PRESS > 25.0 ? 0.0008 * (LES_PRESS - 25.0) : -0.001);
-dxdt_ESO_DIL = dil_rate;                          // cm/day (slow)
-
-double emptying_eff = 1.0 / (1.0 + exp(0.4 * (LES_PRESS - 18.0)));  // sigmoid
-dxdt_ESO_STAS = STASIS_PROD - STASIS_KE * (1.0 + 3.0 * emptying_eff) * ESO_STAS;
-
-// --------- Peristaltic integrity (mostly fixed, minimal recovery) -------------
-double per_target = PERIST_BASE * (SUBTYPE == 3 ? 4.0 : 1.0);
-dxdt_PERIST = 0.001 * (per_target - PERIST);     // essentially fixed
-
-// --------- Symptom dynamics (Eckardt components) ------------------------------
-double dys_target = 3.0 / (1.0 + exp(-DYS_K * (LES_PRESS - 15.0)));
-double reg_target = 3.0 / (1.0 + exp(-REG_K * (ESO_DIL - 3.5))) +
-                    0.5 * (ESO_STAS > 200 ? 1 : 0);
-double cp_target  = (SUBTYPE == 3 ? 3.0 : 1.5) /
-                    (1.0 + exp(-CP_K * (LES_PRESS - 15.0)));
-double wt_target  = 3.0 / (1.0 + exp(-(dys_target - 1.5) * 1.5));
-
-// Cap at 3 (Eckardt scale)
-if (reg_target > 3.0) reg_target = 3.0;
-if (cp_target  > 3.0) cp_target  = 3.0;
-
-dxdt_DYS_S = 0.5 * (dys_target - DYS_S);
-dxdt_REG_S = 0.5 * (reg_target - REG_S);
-dxdt_CP_S  = 0.5 * (cp_target  - CP_S);
-dxdt_WT_S  = 0.3 * (wt_target  - WT_S);
-
-// TBE 5-min column tracks dilation and emptying
-double tbe_target = 0.7 * ESO_DIL * (1.0 + 0.4 * emptying_eff) + 0.005 * ESO_STAS;
-dxdt_TBE5 = 0.7 * (tbe_target - TBE5);
-
-// QoL inversely linked to total Eckardt and proc-related GERD penalty
-double eck_inst = DYS_S + REG_S + CP_S + WT_S;
-double qol_target = 100.0 - 6.0 * eck_inst - 5.0 * (AE_HA + AE_HYPO);
-if (qol_target < 0.0) qol_target = 0.0;
-dxdt_QOL = 0.4 * (qol_target - QOL);
-
-// AE dynamics — drugs cause AE proportional to plasma exposure
-double ha_drive = ISDN_HEAD_E * (Cp_ISDN/100.0) + SIL_HEAD_E * (Cp_SIL/100.0);
-double hypo_drive = NIF_HYPO_E * (Cp_NIF/100.0) + SIL_HYPO_E * (Cp_SIL/100.0)
-                  + ISDN_HEAD_E * 0.3 * (Cp_ISDN/100.0);
-dxdt_AE_HA   = 1.0 * (3.0 * ha_drive   / (HA_EC50   + ha_drive)   - AE_HA);
-dxdt_AE_HYPO = 1.0 * (3.0 * hypo_drive / (HYPO_EC50 + hypo_drive) - AE_HYPO);
+// ---------- vasodilator adverse effects -------------------------------------
+double SV2 = CISDN / VISDN + CNIF / VNIF + CSIL / VSIL + CTAD / VTAD;
+dxdt_VASO = 2.0 * (SV2 / (1.0 + SV2) - VASO);
 
 $TABLE
-double ECKARDT = DYS_S + REG_S + CP_S + WT_S;
-double CLIN_RESP  = (ECKARDT <= 3.0 ? 1 : 0);     // clinical remission flag
-double IRP_OK     = (IRP_C   < 15.0 ? 1 : 0);     // manometric success
-double TBE_OK     = (TBE5    < 5.0  ? 1 : 0);     // adequate emptying
+double WL = BW0 - BW; if (WL < 0) WL = 0;
+double WITEM = 3.0 * WL * WL / (WL * WL + 49.0);
+double ECK = SYM + WITEM; if (ECK > 12) ECK = 12;
+double DIAM = DN + DREV + DIRR;
+double KB = KBAR * KEMP / 12.0;                 // per 5 min
+double TBE5 = 200.0 * exp(-KB) / (3.14159 * DIAM * DIAM / 4.0);
+double SUCCESS = (ECK <= 3.0 ? 1 : 0);
+double GERDAB = (AET > 6.0 ? 1 : 0);
 
-$CAPTURE Cp_ISDN Cp_NIF Cp_SIL Cp_TAD ECKARDT CLIN_RESP IRP_OK TBE_OK drug_red emptying_eff
+$CAPTURE CISDN CNIF CSIL CTAD LESP IRP DISR GEGJ DYS REG CP WITEM ECK DIAM TBE5
+         SUCCESS GERDAB ERELAX ENO ECA EACH SUBTYPE
 '
 
-mod_ach <- mcode("achalasia_qsp", code)
+ach_mod <- mcode("achalasia_qsp_v2", ach_code, quiet = TRUE)
 
-# =============================================================================
-# Procedural step helper — adjusts LES_PRESS instantaneously
-# =============================================================================
-apply_procedure <- function(mod, proc = c("none","PD","LHM","POEM"), subtype = 2) {
-  proc <- match.arg(proc)
-  if (proc == "none") return(mod)
-  les_now <- as.numeric(init(mod)$LES_PRESS)
-  if (is.na(les_now) || les_now == 0) les_now <- mod$LES_REST
-  delta <- switch(proc,
-                  PD   = mod$PD_DELTA,
-                  LHM  = mod$LHM_DELTA,
-                  POEM = mod$POEM_DELTA + ifelse(subtype == 3, mod$POEM_T3_BONUS, 0))
-  new_les <- les_now * (1 - delta)
-  mod %>% init(LES_PRESS = new_les, IRP_C = 0.65 * new_les - 1.0) %>%
-    param(setNames(list(1),
-                   switch(proc, PD = "PROC_PD",
-                                LHM = "PROC_LHM",
-                                POEM = "PROC_POEM")))
+## ---------------------------------------------------------------------------
+## Subtype defaults and helpers
+## ---------------------------------------------------------------------------
+ach_subtype_param <- function(subtype) {
+  list(SUBTYPE = subtype,
+       INH0 = c(0.06, 0.15, 0.30)[subtype],
+       DUR  = c(6, 3, 2)[subtype])
 }
 
-# =============================================================================
-# Scenario list (10 treatment arms)
-# =============================================================================
-scenarios <- list(
-  list(name = "S01_NoTx",   regimen = ev(amt = 0, cmt = 1, time = 0)),
-  list(name = "S02_ISDN",   regimen = ev(amt = 10, cmt = "ISDN_GUT", ii = 8, addl = 90 * 3, time = 0)),
-  list(name = "S03_Nifedipine",
-       regimen = ev(amt = 20, cmt = "NIF_GUT",  ii = 8, addl = 90 * 3, time = 0)),
-  list(name = "S04_Sildenafil",
-       regimen = ev(amt = 50, cmt = "SIL_GUT",  ii = 8, addl = 90 * 3, time = 0)),
-  list(name = "S05_Tadalafil",
-       regimen = ev(amt = 20, cmt = "TAD_GUT",  ii = 24, addl = 360, time = 0)),
-  list(name = "S06_Botox",
-       regimen = ev(amt = 100, cmt = "BOTOX_LES",
-                    ii = 24 * 180, addl = 3, time = 0)),
-  list(name = "S07_PneumaticDilation", proc = "PD"),
-  list(name = "S08_HellerMyotomy",     proc = "LHM"),
-  list(name = "S09_POEM",              proc = "POEM"),
-  list(name = "S10_ISDN_plus_Sildenafil",
-       regimen = c(ev(amt = 10, cmt = "ISDN_GUT", ii = 8, addl = 90 * 3),
-                   ev(amt = 25, cmt = "SIL_GUT",  ii = 8, addl = 90 * 3)))
+H_DAY <- 24; H_YR <- 8766
+MEALS <- c(7, 12, 18)        # meal clock times; drugs are taken 15 min before
+
+## procedure "doses": disruption units into DIL/MYO, myotomy length into SPCUT
+ach_proc <- function(proc, time = 0) {
+  switch(proc,
+    PD30  = ev(time = time, cmt = "DIL", amt = 0.9),
+    PD35  = ev(time = time, cmt = "DIL", amt = 0.7),
+    PDRE  = ev(time = time, cmt = "DIL", amt = 1.2),
+    PD    = c(ev(time = time, cmt = "DIL", amt = 0.9),
+              ev(time = time + 21 * H_DAY, cmt = "DIL", amt = 0.7)),
+    LHM   = c(ev(time = time, cmt = "MYO", amt = 1.6),
+              ev(time = time, cmt = "SPCUT", amt = 0.7),
+              ev(time = time, cmt = "FUNDO", amt = 1)),
+    POEM  = c(ev(time = time, cmt = "MYO", amt = 1.6),
+              ev(time = time, cmt = "SPCUT", amt = 2.0)),
+    BOTOX = ev(time = time, cmt = "BONT", amt = 100),
+    stop("unknown procedure ", proc))
+}
+
+## drug regimens taken 15 min before each meal (or once daily for tadalafil)
+ach_drug <- function(drug, days = 28, dose = NULL) {
+  pre <- MEALS - 0.25
+  mk <- function(cmt, amt, times) {
+    Reduce(c, lapply(times, function(t) ev(time = t, cmt = cmt, amt = amt,
+                                           ii = H_DAY, addl = days - 1)))
+  }
+  switch(drug,
+    ISDN = mk("IDEP", ifelse(is.null(dose), 5, dose), pre),
+    NIF  = mk("NDEP", ifelse(is.null(dose), 20, dose), pre),
+    SIL  = mk("SDEP", ifelse(is.null(dose), 50, dose), pre),
+    TAD  = mk("TDEP", ifelse(is.null(dose), 20, dose), 7),
+    stop("unknown drug ", drug))
+}
+
+## named scenarios (>= 5 required; 11 provided)
+ach_scenarios <- list(
+  "No treatment"                 = list(),
+  "ISDN 5 mg SL before meals"    = list(drug = "ISDN"),
+  "Nifedipine 20 mg SL before meals" = list(drug = "NIF"),
+  "Sildenafil 50 mg before meals"    = list(drug = "SIL"),
+  "Tadalafil 20 mg daily (exploratory)" = list(drug = "TAD"),
+  "Botulinum toxin 100 U"        = list(proc = "BOTOX"),
+  "Botulinum toxin 100 U x2 (day 0, 30)" = list(proc = c("BOTOX", "BOTOX"), at = c(0, 30)),
+  "Pneumatic dilation 30 + 35 mm" = list(proc = "PD"),
+  "Laparoscopic Heller myotomy + Dor" = list(proc = "LHM"),
+  "POEM"                         = list(proc = "POEM"),
+  "Botulinum toxin then POEM at 6 mo" = list(proc = c("BOTOX", "POEM"), at = c(0, 182))
 )
 
-# =============================================================================
-# Simulation runner
-# =============================================================================
-run_scenario <- function(scn, mod = mod_ach, end_days = 720, subtype = 2) {
-  m <- mod %>% param(SUBTYPE = subtype)
+ach_events <- function(scn, days = 730) {
+  evs <- list()
+  if (!is.null(scn$drug)) evs <- c(evs, list(ach_drug(scn$drug, days = min(days, 3650))))
   if (!is.null(scn$proc)) {
-    m <- apply_procedure(m, scn$proc, subtype)
-    out <- mrgsim(m, end = end_days, delta = 1)
-  } else {
-    out <- mrgsim(m, events = scn$regimen, end = end_days, delta = 1)
+    at <- if (is.null(scn$at)) rep(0, length(scn$proc)) else scn$at
+    for (i in seq_along(scn$proc)) evs <- c(evs, list(ach_proc(scn$proc[i], at[i] * H_DAY)))
   }
-  as.data.frame(out) %>% transform(scenario = scn$name, subtype = subtype)
+  if (!length(evs)) return(NULL)
+  as.data.frame(Reduce(c, evs))
 }
 
-if (FALSE) {
-  # ------- Example: simulate all 10 scenarios for Type II achalasia ----------
-  library(dplyr); library(ggplot2)
-  res_all <- do.call(rbind, lapply(scenarios, run_scenario, subtype = 2))
-
-  ggplot(res_all, aes(time / 7, ECKARDT, colour = scenario)) +
-    geom_line(linewidth = 0.9) +
-    geom_hline(yintercept = 3, lty = 2) +
-    labs(x = "Weeks", y = "Eckardt symptom score",
-         title = "Achalasia QSP — Eckardt score trajectories (10 scenarios)") +
-    theme_minimal()
-
-  ggplot(res_all, aes(time / 30, LES_PRESS, colour = scenario)) +
-    geom_line(linewidth = 0.9) +
-    geom_hline(yintercept = c(15, 35), lty = 3) +
-    labs(x = "Months", y = "LES resting pressure (mmHg)") +
-    theme_minimal()
+## single-patient simulation (time output in days)
+ach_simulate <- function(scn = list(), days = 730, subtype = 2, par = list(),
+                         delta_h = NULL, mod = ach_mod) {
+  p <- modifyList(ach_subtype_param(subtype), par)
+  m <- param(mod, p)
+  if (is.null(delta_h)) delta_h <- if (!is.null(scn$drug) && days <= 60) 0.25 else 24
+  e <- ach_events(scn, days)
+  out <- if (is.null(e)) mrgsim_df(m, end = days * H_DAY, delta = delta_h)
+         else mrgsim_df(m, data = transform(e, ID = 1), end = days * H_DAY,
+                        delta = delta_h, recsort = 3)
+  out$day <- out$time / H_DAY
+  out
 }
 
-# =============================================================================
-# Calibration notes (anchors with literature targets)
-# =============================================================================
-# 1. Resting LES pressure target ranges:
-#    - Healthy 10–35 mmHg; achalasia typically 35–60 mmHg
-#    - Post-LHM ~12 mmHg; post-POEM ~10–14 mmHg; post-PD ~15–18 mmHg
-#    [Eckardt 1992 GE; Boeckxstaens 2011 NEJM; Werner 2019 NEJM]
-#
-# 2. IRP target: <15 mmHg success threshold (Chicago v4.0)
-#    [Yadlapati 2021 NGM]
-#
-# 3. Clinical success (Eckardt ≤3) at 2 years (Boeckxstaens 2011 NEJM):
-#    - PD: 86% (recurrence rises after 5 y)
-#    - LHM: 90%
-#    - POEM (Werner 2019): 83% non-inferior to LHM
-#    - POEM > PD (Ponds 2019): 92% vs 54% @ 2 y
-#
-# 4. Botox single session: ~70% clinical response at 1 mo, dropping to
-#    32% at 6 mo, 17% at 1 y (Pasricha 1996; Annese 2000)
-#    Re-dose mean every 6–9 months.
-#
-# 5. Nifedipine 10–20 mg SL: ↓LES pressure by 30–40% lasting 30–60 min
-#    (Triadafilopoulos 1991 DDS; Bortolotti 1981 GE)
-#
-# 6. Sildenafil 50 mg PO: ↓LES pressure by 35% lasting ~2 h
-#    (Bortolotti 2000 GE; Eherer 2002 Gut)
-#
-# 7. AE rates:
-#    - Nitrate headache 30–60%, hypotension 5–10%
-#    - Nifedipine pedal edema/flushing 15–25%
-#    - PDE5 headache 15–25%
-#    - PD perforation 1–3%
-#    - POEM post-procedural reflux 30–50% (PPI required)
-#
-# 8. Disease progression untreated:
-#    - Eckardt slow rise 0.3–0.6 pts/y; esophageal diameter +0.2 cm/y
-#    - End-stage sigmoid Ø > 6 cm typically after 15–20 y
-#    - SCC risk 16-fold (Sandler 1995)
-#
-# 9. Subtype response (Pandolfino 2008 GE; Rohof 2013 GE):
-#    - Type II: best response across all therapies (~96% LHM/POEM)
-#    - Type I: ~80% LHM/POEM
-#    - Type III: spastic — POEM with long myotomy preferred (~92% vs LHM 70%)
-# =============================================================================
+## ---------------------------------------------------------------------------
+## Virtual population (inter-individual variability) and trial replays
+## ---------------------------------------------------------------------------
+## inter-individual variability (log-normal SDs); medians/SDs were tuned so that
+## the trial replays below land on EAT, Moonen, Werner and Vaezi (see report)
+ach_iiv <- list(EFF_sd = 0.45, THPD_med = 6.0, THPD_sd = 1.6, THMY_med = 20,
+                THMY_sd = 1.3, SYMG_sd = 0.35, AETSUS_sd = 0.6, WACH_med = 0.55,
+                WACH_sd = 0.35, THBR_med = 365, THBR_sd = 0.8)
+ach_vpop <- function(n = 400, subtype_mix = c(0.25, 0.65, 0.10), seed = 1,
+                     iiv = ach_iiv) {
+  set.seed(seed)
+  st <- sample(1:3, n, TRUE, subtype_mix)
+  inh_med <- c(0.06, 0.15, 0.30)[st]
+  data.frame(
+    ID = seq_len(n), SUBTYPE = st,
+    INH0 = pmin(0.6, inh_med * exp(rnorm(n, 0, 0.3))),
+    DUR = c(6, 3, 2)[st] * exp(rnorm(n, 0, 0.5)),
+    EFF = exp(rnorm(n, 0, iiv$EFF_sd)),
+    THPD = iiv$THPD_med * exp(rnorm(n, 0, iiv$THPD_sd)),
+    THMY = iiv$THMY_med * exp(rnorm(n, 0, iiv$THMY_sd)),
+    SYMG = exp(rnorm(n, 0, iiv$SYMG_sd)),
+    AETSUS = exp(rnorm(n, 0, iiv$AETSUS_sd)),
+    WACH = pmin(0.8, iiv$WACH_med * exp(rnorm(n, 0, iiv$WACH_sd))),
+    THBR = iiv$THBR_med * exp(rnorm(n, 0, iiv$THBR_sd)),
+    BW0 = 70 * exp(rnorm(n, 0, 0.15)))
+}
+
+## population trial: success = Eckardt <= 3 at the assessment time(s);
+## optional on-demand re-dilation (EAT protocol) checked every 3 months
+ach_trial <- function(vp, proc, years = 2, redilate = 0, mod = ach_mod) {
+  ids <- vp$ID
+  base <- lapply(ids, function(i) transform(as.data.frame(ach_proc(proc)), ID = i))
+  ev_df <- do.call(rbind, base)
+  nre <- setNames(rep(0, length(ids)), ids)
+  checks <- seq(0.25, years, by = 0.25) * H_YR
+  run <- function(evd) mrgsim_df(mod, data = evd[order(evd$ID, evd$time), ],
+                                 idata = vp, end = years * H_YR, delta = H_YR / 4,
+                                 recsort = 3, obsonly = TRUE)
+  out <- run(ev_df)
+  if (redilate > 0) {
+    for (tc in checks[-length(checks)]) {
+      at <- out[abs(out$time - tc) < 1, ]
+      need <- at$ID[at$ECK > 3 & nre[as.character(at$ID)] < redilate]
+      if (!length(need)) next
+      ev_df <- rbind(ev_df, do.call(rbind, lapply(need, function(i)
+        transform(as.data.frame(ach_proc("PDRE", tc + 24)), ID = i))))
+      nre[as.character(need)] <- nre[as.character(need)] + 1
+      out <- run(ev_df)
+    }
+  }
+  attr(out, "redilated") <- mean(nre > 0)
+  out
+}
+
+ach_success <- function(out, year) {
+  mean(out$ECK[abs(out$time - year * H_YR) < 1] <= 3)
+}
+
+## ===========================================================================
+## Verification block (runs when the file is executed directly)
+## ===========================================================================
+if (!exists("ACH_SOURCE_ONLY") || !isTRUE(ACH_SOURCE_ONLY)) {
+  cat("\n== 1. Untreated baseline (quasi-steady initialisation) ==\n")
+  for (s in 1:3) {
+    o <- ach_simulate(list(), days = 365, subtype = s)
+    f <- o[c(1, which.min(abs(o$day - 7)), nrow(o)), c("day", "LESP", "IRP", "RET", "ECK", "TBE5", "DIAM")]
+    cat("Type", s, "\n"); print(round(f, 2))
+  }
+  ## fast states must not move in the first week (no start-up transient)
+  m0 <- param(ach_mod, KLOSS = 0, TINFL = 1e6, KDIRR = 0)
+  o0 <- mrgsim_df(m0, end = 2 * H_YR, delta = 24)
+  drift <- sapply(c("TONE", "RET", "SYM", "BW", "AET", "DREV"), function(v)
+    max(abs(o0[[v]] - o0[[v]][1])) / abs(o0[[v]][1]))
+  cat("\nMax relative drift over 2 y with progression frozen:\n"); print(signif(drift, 2))
+
+  cat("\n== 2. Single-dose LES pharmacology (type II) ==\n")
+  pk <- function(cmt, amt, h = 6) {
+    o <- mrgsim_df(ach_mod, events = ev(cmt = cmt, amt = amt), end = h, delta = 1 / 60)
+    i <- which.min(o$LESP)
+    c(nadir_pct = round(100 * (1 - o$LESP[i] / o$LESP[1]), 1),
+      t_nadir_min = round(60 * o$time[i]), dur_gt25pct_min =
+        round(60 * sum(o$LESP < 0.75 * o$LESP[1]) / 60),
+      Cmax = round(max(o$CISDN + o$CNIF + o$CSIL + o$CTAD), 1))
+  }
+  print(rbind(ISDN_5mg_SL = pk("IDEP", 5), Nifedipine_20mg = pk("NDEP", 20),
+              Sildenafil_50mg = pk("SDEP", 50), Tadalafil_20mg = pk("TDEP", 20, 48)))
+  ob <- mrgsim_df(ach_mod, events = ev(cmt = "BONT", amt = 80), end = 7 * 24, delta = 24)
+  cat(sprintf("BoNT 80 U: LESP change at 1 wk = %.1f %% (Pasricha 1995: -33 %%)\n",
+              100 * (ob$LESP[8] / ob$LESP[1] - 1)))
+
+  cat("\n== 3. Virtual-population trial replays (n = 400, Eckardt <= 3) ==\n")
+  vp <- ach_vpop(400)
+  r_pd1  <- ach_trial(vp, "PD", 2)
+  r_pdre <- ach_trial(vp, "PD", 5, redilate = 2)
+  r_lhm  <- ach_trial(vp, "LHM", 5)
+  r_poem <- ach_trial(vp, "POEM", 2)
+  r_bot  <- ach_trial(vp, "BOTOX", 2)
+  at2 <- function(o, y = 2) o[abs(o$time - y * H_YR) < 1, ]
+  cal <- data.frame(
+    endpoint = c("PD single series, 2 y (Ponds)", "POEM, 2 y (Ponds / Werner)",
+                 "PD + re-dilation, 2 y (EAT)", "PD + re-dilation, 5 y (Moonen)",
+                 "LHM + Dor, 2 y (EAT / Werner)", "LHM + Dor, 5 y (Moonen)",
+                 "BoNT 100 U, 1 y (Vaezi)", "BoNT 100 U single, 2 y (Zaninotto: 2 inj.)",
+                 "PD patients re-dilated by 5 y (Moonen)"),
+    model = round(100 * c(ach_success(r_pd1, 2), ach_success(r_poem, 2),
+                          ach_success(r_pdre, 2), ach_success(r_pdre, 5),
+                          ach_success(r_lhm, 2), ach_success(r_lhm, 5),
+                          ach_success(r_bot, 1), ach_success(r_bot, 2),
+                          attr(r_pdre, "redilated")), 1),
+    observed = c("54", "92 / 83", "86", "82", "90 / 81.7", "84", "32", "34", "25"))
+  print(cal, row.names = FALSE)
+
+  sub <- function(o) tapply(at2(o)$ECK <= 3, at2(o)$SUBTYPE, mean)
+  cat("\nSuccess by subtype at 2 y (I, II, III):\n")
+  print(round(100 * rbind(PD_redil = sub(r_pdre), LHM = sub(r_lhm), POEM = sub(r_poem)), 0))
+  cat("Rohof 2013: II 96 %, I 81 %, III 66 %; type III PD 40 % vs LHM 86 %\n")
+
+  cat("\nPhysiology at 2 y (median):\n")
+  phys <- sapply(list(PD = r_pdre, LHM = r_lhm, POEM = r_poem), function(o) {
+    a <- at2(o); c(LESP = median(a$LESP), IRP = median(a$IRP), TBE5 = median(a$TBE5),
+                   AET_abnormal_pct = 100 * mean(a$AET > 6))})
+  print(round(phys, 1))
+  cat("EAT: LESP LHM 10, PD 12 mmHg; abnormal acid 23 % vs 15 %.  Ponds: IRP POEM 9.9, PD 12.6.\n")
+  cat("Repici 2018: abnormal pH-metry POEM 39 %, LHM 16.8 %.\n")
+
+  cat("\n== 4. Scenario summary (type II, 2 y) ==\n")
+  summ <- do.call(rbind, lapply(names(ach_scenarios), function(nm) {
+    d <- if (!is.null(ach_scenarios[[nm]]$drug)) 28 else 730
+    o <- ach_simulate(ach_scenarios[[nm]], days = d)
+    e <- o[nrow(o), ]
+    data.frame(scenario = nm, horizon_d = d, LESP_min = round(min(o$LESP), 1),
+               IRP_end = round(e$IRP, 1), Eckardt_end = round(e$ECK, 2),
+               TBE5_end = round(e$TBE5, 1), AET_end = round(e$AET, 1))
+  }))
+  print(summ, row.names = FALSE)
+}

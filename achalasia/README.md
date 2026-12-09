@@ -20,12 +20,17 @@ dilation / Heller myotomy / POEM**.
 
 ## Deliverables
 
+> **Validated 2026-12-09 (v2).** The original model did not reproduce any trial (procedures had no
+> effect, oesophageal diameter grew 9 cm in 30 days, 47 of 82 references had a wrong or missing PMID). It was rewritten;
+> see [`ach_validation_report.md`](ach_validation_report.md) and [`../validation.md`](../validation.md).
+
 | File | Purpose |
 |------|---------|
-| `ach_qsp_model.dot` / `.svg` / `.png` | Graphviz mechanistic map — **14 clusters, 110+ nodes** |
-| `ach_mrgsolve_model.R` | **23-ODE** mrgsolve model (10 PK + 12 disease/clinical + 2 AE) with 10 scenarios |
-| `ach_shiny_app.R` | Interactive **8-tab** Shiny dashboard |
-| `ach_references.md` | **82** PubMed citations grouped by section |
+| `ach_qsp_model.dot` / `.svg` / `.png` | Graphviz mechanistic map — **16 clusters, 158 nodes** (incl. a cluster mapping the ODE states) |
+| `ach_mrgsolve_model.R` | **24-ODE** mrgsolve model (hours), 11 scenarios, virtual-population trial replays |
+| `ach_shiny_app.R` | **8-tab** Shiny dashboard (sources the model file) |
+| `ach_references.md` | **87** PubMed citations, all PMIDs verified |
+| `ach_validation_report.md` | Validation findings and calibration results |
 
 ---
 
@@ -45,76 +50,63 @@ dilation / Heller myotomy / POEM**.
 12. **Patient covariates** — age, sex, BMI, CYP3A4 phenotype, cardiac history, disease duration, Chicago subtype, surgical candidacy
 13. **Pivotal trials & guidelines** — Boeckxstaens 2011 NEJM, Werner 2019 NEJM, Ponds 2019 JAMA, Pasricha 1995, Triadafilopoulos 1991, Bortolotti 2000, ACG 2020, ISDE 2018
 14. **Safety / AE** — nitrate headache/hypotension/tolerance, CCB edema, PDE5 NAION, botox heartburn, PD perforation 1–3%, POEM reflux 30–50%
+15. **mrgsolve v2 state variables** — INFL, INH, TONE, SNAP, DIL, MYO, SPCUT, FUNDO, IRP, EGJ conductance, RET, diameter, AET, SYM, BW, Eckardt; dashed edges link each to the biology it represents
 
 ---
 
-## mrgsolve Model
+## mrgsolve Model (v2)
 
-### ODE Compartments (23)
-**PK (10):** ISDN_GUT, ISDN_CEN, ISMN_CEN (active metabolite), NIF_GUT, NIF_CEN, SIL_GUT, SIL_CEN, TAD_GUT, TAD_CEN, BOTOX_LES (local depot)
+### ODE compartments (24, time unit = hours)
+**PK (10):** IDEP/ICEN (isosorbide dinitrate SL), NDEP/NCEN (nifedipine), SDEP/SCEN (sildenafil),
+TDEP/TCEN (tadalafil), BONT (free intra-LES toxin), SNAP (fraction of cholinergic terminals blocked)
 
-**Disease physiology (11):** LES_PRESS, IRP_C, ESO_DIL, ESO_STAS, PERIST,
-DYS_S, REG_S, CP_S, WT_S, TBE5, QOL
+**Disease (14):** INFL (ganglionitis), INH (inhibitory neurons), TONE (LES tone), DIL (dilation
+disruption, heals), MYO (myotomy disruption), SPCUT (myotomy over spastic body), FUNDO (Dor),
+RET (retained volume), DREV/DIRR (reversible / fixed dilatation), SYM (symptom items),
+BW (weight), AET (acid exposure), VASO (vasodilator AE index)
 
-**Adverse events (2):** AE_HA (headache), AE_HYPO (postural hypotension)
+Core chain: INH ↓ → tone ↑ and deglutitive relaxation ↓ → IRP ↑ → EGJ conductance
+`1/(1+(IRP/15)^5)` ↓ → retention ↑ → Eckardt items. Drugs lower tone (cGMP axis shared by
+nitrate and PDE5 inhibitors; Ca²⁺; cholinergic share for BoNT); procedures add disruption
+`1 − exp(−EFF·(DIL+MYO))`; POEM cuts further across the spastic body than LHM; Dor halves reflux drive.
 
-### Treatment Scenarios (10)
-1. **S01_NoTx** — natural history reference
-2. **S02_ISDN** — Isosorbide dinitrate 10 mg SL TID
-3. **S03_Nifedipine** — 20 mg SL before meals
-4. **S04_Sildenafil** — 50 mg TID
-5. **S05_Tadalafil** — 20 mg QD (long t½ off-label)
-6. **S06_Botox** — Botulinum toxin A 100 U intra-LES q6 mo
-7. **S07_PneumaticDilation** — 35 mm balloon (graded)
-8. **S08_HellerMyotomy** — Laparoscopic + Dor fundoplication
-9. **S09_POEM** — Peroral endoscopic myotomy (Type III: long myotomy)
-10. **S10_Combo** — ISDN 10 mg + Sildenafil 25 mg SL TID
+### Scenarios (11)
+No treatment · ISDN 5 mg SL before meals · nifedipine 20 mg SL · sildenafil 50 mg · tadalafil 20 mg
+daily (exploratory) · BoNT 100 U · BoNT 100 U ×2 · pneumatic dilation 30 + 35 mm · LHM + Dor · POEM ·
+BoNT then POEM at 6 months.
 
-### Calibration Anchors
-| Trial / source | Endpoint | Modeled target |
+### Calibration (virtual population n = 400, success = Eckardt ≤ 3)
+| Endpoint | Model | Observed |
 |---|---|---|
-| Boeckxstaens 2011 NEJM | PD vs LHM 2 y success | 86% vs 90% |
-| Werner 2019 NEJM | POEM vs LHM 2 y success | 83% vs 81% |
-| Ponds 2019 JAMA | POEM vs PD 2 y success | 92% vs 54% |
-| Pasricha 1995 NEJM | Botox response 1 mo | ~70%, falls to ~32% at 6 mo |
-| Triadafilopoulos 1991 DDS | Nifedipine SL | ΔLES −30–40% |
-| Bortolotti 2000 GE | Sildenafil 50 mg | ΔLES −35% × 2 h |
-| Eckardt 1992 GE | Success ≤ 3 | Calibration threshold |
-| Yadlapati 2021 NGM | Chicago v4.0 | IRP > 15 = abnormal |
+| PD + re-dilation, 2 y / 5 y | 86.8 % / 78.2 % | 86 % (EAT) / 82 % (Moonen) |
+| LHM + Dor, 2 y / 5 y | 93.5 % / 83.0 % | 90 % (EAT), 81.7 % (Werner) / 84 % |
+| POEM, 2 y | 93.0 % | 92 % (Ponds), 83 % (Werner) |
+| PD single series, 2 y | 73.2 % | 54 % (Ponds) — not reproduced |
+| BoNT 100 U, 1 y | 26.8 % | 32 % (Vaezi) |
+| Abnormal acid exposure, 2 y: PD / LHM / POEM | 11 / 18 / 41 % | 15 / 23 % (EAT); 17 / 39 % (Repici) |
+| ISDN 5 mg / nifedipine 20 mg / sildenafil 50 mg max LESP fall | 61 / 43 / 47 % | 63.5 / 46.7 / ~50 % |
 
 ---
 
 ## Shiny App — 8 Tabs
 
-1. **Patient profile** — covariate-driven baseline trajectory plot + summary
-2. **Drug PK** — log-scale Cp tracks for ISDN, NIF, SIL, TAD + Botox local depot
-3. **LES / IRP** — manometric endpoint trajectories + subtype comparison
-4. **Clinical endpoints** — Eckardt components + total, TBE column, QoL
-5. **Scenario comparison** — multi-arm Eckardt + LES pressure
-6. **Procedure outcomes** — PD vs LHM vs POEM 2-y / 5-y / GERD bar plot + table
-7. **Safety** — headache + postural hypotension severity over time
-8. **Calibration** — searchable table of trial anchors and how they're used
+Patient profile · PK · PD (LES / manometry) · Clinical endpoints · Scenario comparison ·
+Biomarkers (TBE, diameter, retention, AET) · Trial validation (virtual-population replays) · About
 
 ---
 
 ## Usage
 
 ```bash
-# Render the mechanistic map
 dot -Tsvg ach_qsp_model.dot -o ach_qsp_model.svg
-dot -Tpng -Gdpi=110 ach_qsp_model.dot -o ach_qsp_model.png
+dot -Tpng -Gdpi=150 ach_qsp_model.dot -o ach_qsp_model.png
+Rscript ach_mrgsolve_model.R          # runs all verification checks
 ```
 
 ```r
-# Run a scenario in R
-library(mrgsolve); library(dplyr); library(ggplot2)
-source("ach_mrgsolve_model.R")           # builds `mod_ach` + `scenarios`
-res <- run_scenario(scenarios[[9]],      # S09_POEM
-                    subtype = 3,         # Type III spastic
-                    end_days = 720)
-plot(res$time, res$ECKARDT, type = "l")
-
-# Launch the dashboard
+ACH_SOURCE_ONLY <- TRUE; source("ach_mrgsolve_model.R")
+o <- ach_simulate(ach_scenarios[["POEM"]], days = 730, subtype = 3)
+plot(o$day, o$ECK, type = "l")
 shiny::runApp("ach_shiny_app.R")
 ```
 
@@ -137,5 +129,5 @@ shiny::runApp("ach_shiny_app.R")
 
 ---
 
-*Built by Claude Code Routine on 2026-06-30 as part of the QSP Disease Model
-Library. See repository root for full gallery.*
+*Built by Claude Code Routine on 2026-06-30; validated and rewritten (v2) on 2026-12-09.
+See repository root for full gallery.*
