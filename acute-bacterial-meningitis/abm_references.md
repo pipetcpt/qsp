@@ -2,36 +2,70 @@
 
 **Acute Bacterial Meningitis (*Streptococcus pneumoniae*) — References**
 
-총 **650편**.  모든 항목은 NCBI E-utilities (`esearch` + `esummary`) 로 PubMed 에 직접 질의해 **반환된 레코드만** 옮긴 것이다 — PMID·저자·저널·연도는 모두 API 응답값이며 임의로 작성한 인용은 없다.  생성 스크립트는 이 디렉토리의 `fetch_refs.py`.
+총 **586개 항목 (고유 PMID 576개; §0 의 일부는 본문 섹션에도 나온다)**. v1 의 650편은 `fetch_refs.py` (v2 에서 삭제) 가 키워드 검색으로 PubMed 에서 자동 수집한 목록이었다. 2026-12-09 검증 (Claude Code · claude-opus-5-5) 에서 650개 PMID 를 모두 E-utilities 로 다시 조회해 제목 일치를 확인했고 (650/650), 주제와 무관한 92편 (매독 종설, 결핵·크립토코쿠스 수막염, 질병부담 통계, 다른 약물의 PK 등) 을 제거했으며, 모델 보정에 실제로 쓴 28편을 §0 에 추가했다.
 
 | 섹션 | 편수 |
 |------|------|
-| 1. 역학 · 임상 양상 · 예후 | 23 |
-| 2. 폐렴균 병독인자 — 방출될 화물 | 27 |
-| 3. 침습 경로와 혈액-CSF 장벽 통과 | 30 |
-| 4. 선천면역 인식 — TLR · NOD · 인플라마좀 | 37 |
-| 5. CSF 사이토카인 네트워크 | 32 |
-| 6. 호중구 유입과 기질단백분해효소 | 24 |
-| 7. 장벽 투과성과 알부민 지수 | 24 |
-| 8. CSF 역학 · 두개내압 · 순응도 | 37 |
-| 9. 뇌관류 · 자동조절 · 허혈 | 32 |
-| 10. CSF 대사 — 포도당과 락테이트 | 29 |
-| 11. 항생제 유도 용해와 염증 폭발 | 19 |
-| 12. 항생제 CSF 침투와 PK | 46 |
-| 13. 항생제 PD — 실험적 수막염 모델 | 29 |
+| 0. 모델 보정·검증 근거 (v2) | 28 |
+| 1. 역학 · 임상 양상 · 예후 | 21 |
+| 2. 폐렴균 병독인자 — 방출될 화물 | 25 |
+| 3. 침습 경로와 혈액-CSF 장벽 통과 | 27 |
+| 4. 선천면역 인식 — TLR · NOD · 인플라마좀 | 31 |
+| 5. CSF 사이토카인 네트워크 | 31 |
+| 6. 호중구 유입과 기질단백분해효소 | 22 |
+| 7. 장벽 투과성과 알부민 지수 | 21 |
+| 8. CSF 역학 · 두개내압 · 순응도 | 31 |
+| 9. 뇌관류 · 자동조절 · 허혈 | 25 |
+| 10. CSF 대사 — 포도당과 락테이트 | 26 |
+| 11. 항생제 유도 용해와 염증 폭발 | 16 |
+| 12. 항생제 CSF 침투와 PK | 36 |
+| 13. 항생제 PD — 실험적 수막염 모델 | 25 |
 | 14. 내성 폐렴균과 병용요법 | 16 |
-| 15. 덱사메타손 — 임상시험과 메타분석 | 25 |
-| 16. 덱사메타손 — 기전과 투여 시점 | 18 |
+| 15. 덱사메타손 — 임상시험과 메타분석 | 21 |
+| 16. 덱사메타손 — 기전과 투여 시점 | 12 |
 | 17. 삼투요법 · 두개내압 관리 | 26 |
-| 18. 청력 손실과 와우 손상 | 31 |
-| 19. 인지 후유증과 해마 치상핵 | 25 |
+| 18. 청력 손실과 와우 손상 | 30 |
+| 19. 인지 후유증과 해마 치상핵 | 22 |
 | 20. 항생제 투여 지연과 예후 | 18 |
 | 21. 예방접종과 혈청형 변화 | 20 |
-| 22. 진단 — CSF 검사와 분자진단 | 23 |
-| 23. 가이드라인과 종설 | 15 |
-| 24. 정량 모델링 — QSP · PK/PD · 시스템생물학 | 44 |
+| 22. 진단 — CSF 검사와 분자진단 | 19 |
+| 23. 가이드라인과 종설 | 14 |
+| 24. 정량 모델링 — QSP · PK/PD · 시스템생물학 | 23 |
 
 ---
+
+## 0. 모델 보정·검증 근거 (v2)
+
+*Calibration and validation sources used in abm_calibration.csv*
+
+- de Gans J et al. **Dexamethasone in adults with bacterial meningitis.** *N Engl J Med* 2002. [PMID 12432041](https://pubmed.ncbi.nlm.nih.gov/12432041/)
+- Brouwer MC et al. **Nationwide implementation of adjunctive dexamethasone therapy for pneumococcal meningitis.** *Neurology* 2010. [PMID 20881273](https://pubmed.ncbi.nlm.nih.gov/20881273/)
+- Weisfelt M et al. **Clinical features, complications, and outcome in adults with pneumococcal meningitis: a prospective case series.** *Lancet Neurol* 2006. [PMID 16426988](https://pubmed.ncbi.nlm.nih.gov/16426988/)
+- Koelman DLH et al. **Pneumococcal Meningitis in Adults: A Prospective Nationwide Cohort Study Over a 20-year Period.** *Clin Infect Dis* 2022. [PMID 34036322](https://pubmed.ncbi.nlm.nih.gov/34036322/)
+- Ricard JD et al. **Levels of vancomycin in cerebrospinal fluid of adult patients receiving adjunctive corticosteroids to treat pneumococcal meningitis: a prospective multicenter observational study.** *Clin Infect Dis* 2007. [PMID 17173226](https://pubmed.ncbi.nlm.nih.gov/17173226/)
+- Viladrich PF et al. **Evaluation of vancomycin for therapy of adult pneumococcal meningitis.** *Antimicrob Agents Chemother* 1991. [PMID 1810180](https://pubmed.ncbi.nlm.nih.gov/1810180/)
+- París MM et al. **Effect of dexamethasone on therapy of experimental penicillin- and cephalosporin-resistant pneumococcal meningitis.** *Antimicrob Agents Chemother* 1994. [PMID 8092832](https://pubmed.ncbi.nlm.nih.gov/8092832/)
+- Cabellos C et al. **Influence of dexamethasone on efficacy of ceftriaxone and vancomycin therapy in experimental pneumococcal meningitis.** *Antimicrob Agents Chemother* 1995. [PMID 8540738](https://pubmed.ncbi.nlm.nih.gov/8540738/)
+- Martínez-Lacasa J et al. **Experimental study of the efficacy of vancomycin, rifampicin and dexamethasone in the therapy of pneumococcal meningitis.** *J Antimicrob Chemother* 2002. [PMID 11864951](https://pubmed.ncbi.nlm.nih.gov/11864951/)
+- Proulx N et al. **Delays in the administration of antibiotics are associated with mortality from adult acute bacterial meningitis.** *QJM* 2005. [PMID 15760921](https://pubmed.ncbi.nlm.nih.gov/15760921/)
+- Køster-Rasmussen R et al. **Antibiotic treatment delay and outcome in acute bacterial meningitis.** *J Infect* 2008. [PMID 19000639](https://pubmed.ncbi.nlm.nih.gov/19000639/)
+- Kanegaye JT et al. **Lumbar puncture in pediatric bacterial meningitis: defining the time interval for recovery of cerebrospinal fluid pathogens after parenteral antibiotic pretreatment.** *Pediatrics* 2001. [PMID 11694698](https://pubmed.ncbi.nlm.nih.gov/11694698/)
+- Lutsar I et al. **Antibiotic pharmacodynamics in cerebrospinal fluid.** *Clin Infect Dis* 1998. [PMID 9827256](https://pubmed.ncbi.nlm.nih.gov/9827256/)
+- Nau R et al. **Penetration of drugs through the blood-cerebrospinal fluid/blood-brain barrier for treatment of central nervous system infections.** *Clin Microbiol Rev* 2010. [PMID 20930076](https://pubmed.ncbi.nlm.nih.gov/20930076/)
+- Glimåker M et al. **Neuro-intensive treatment targeting intracranial hypertension improves outcome in severe bacterial meningitis: an intervention-control study.** *PLoS One* 2014. [PMID 24667767](https://pubmed.ncbi.nlm.nih.gov/24667767/)
+- Ajdukiewicz KM et al. **Glycerol adjuvant therapy in adults with bacterial meningitis in a high HIV seroprevalence setting in Malawi: a double-blind, randomised controlled trial.** *Lancet Infect Dis* 2011. [PMID 21334262](https://pubmed.ncbi.nlm.nih.gov/21334262/)
+- Marmarou A et al. **A nonlinear analysis of the cerebrospinal fluid system and intracranial pressure dynamics.** *J Neurosurg* 1978. [PMID 632857](https://pubmed.ncbi.nlm.nih.gov/632857/)
+- Gerber J et al. **Rifampin followed by ceftriaxone for experimental meningitis decreases lipoteichoic acid concentrations in cerebrospinal fluid and reduces neuronal damage in comparison to ceftriaxone alone.** *Antimicrob Agents Chemother* 2003. [PMID 12654664](https://pubmed.ncbi.nlm.nih.gov/12654664/)
+- Nau R et al. **Rifampin for therapy of experimental pneumococcal meningitis in rabbits.** *Antimicrob Agents Chemother* 1994. [PMID 8067762](https://pubmed.ncbi.nlm.nih.gov/8067762/)
+- Brouwer MC et al. **Corticosteroids for acute bacterial meningitis.** *Cochrane Database Syst Rev* 2015. [PMID 26362566](https://pubmed.ncbi.nlm.nih.gov/26362566/)
+- van de Beek D et al. **ESCMID guideline: diagnosis and treatment of acute bacterial meningitis.** *Clin Microbiol Infect* 2016. [PMID 27062097](https://pubmed.ncbi.nlm.nih.gov/27062097/)
+- Tunkel AR et al. **Practice guidelines for the management of bacterial meningitis.** *Clin Infect Dis* 2004. [PMID 15494903](https://pubmed.ncbi.nlm.nih.gov/15494903/)
+- Yuk JH et al. **Clinical pharmacokinetics of ceftriaxone.** *Clin Pharmacokinet* 1989. [PMID 2686882](https://pubmed.ncbi.nlm.nih.gov/2686882/)
+- Matzke GR et al. **Clinical pharmacokinetics of vancomycin.** *Clin Pharmacokinet* 1986. [PMID 3530582](https://pubmed.ncbi.nlm.nih.gov/3530582/)
+- Spoorenberg SM et al. **Pharmacokinetics of oral vs. intravenous dexamethasone in patients hospitalized with community-acquired pneumonia.** *Br J Clin Pharmacol* 2014. [PMID 24400953](https://pubmed.ncbi.nlm.nih.gov/24400953/)
+- Worsøe L et al. **Factors associated with the occurrence of hearing loss after pneumococcal meningitis.** *Clin Infect Dis* 2010. [PMID 20815735](https://pubmed.ncbi.nlm.nih.gov/20815735/)
+- Lebel MH et al. **Dexamethasone therapy for bacterial meningitis. Results of two double-blind, placebo-controlled trials.** *N Engl J Med* 1988. [PMID 3047581](https://pubmed.ncbi.nlm.nih.gov/3047581/)
+- Mook-Kanamori BB et al. **Pathogenesis and pathophysiology of pneumococcal meningitis.** *Clin Microbiol Rev* 2011. [PMID 21734248](https://pubmed.ncbi.nlm.nih.gov/21734248/)
 
 ## 1. 역학 · 임상 양상 · 예후
 
@@ -42,12 +76,10 @@
 - GBD 2023 Meningitis & Antimicrobial Resistance Collaborators **Global, regional, and national burden of meningitis, its risk factors, and aetiologies, 1990-2023: a systematic analysis for the Global Burden of Disease Study 2023.** *Lancet Neurol* 2026. [PMID 41911930](https://pubmed.ncbi.nlm.nih.gov/41911930/)
 - Ozisik L **The New Era of Pneumococcal Vaccination in Adults: What Is Next?.** *Vaccines (Basel)* 2025. [PMID 40432110](https://pubmed.ncbi.nlm.nih.gov/40432110/)
 - Guerra-Assunção JA et al. **The CSF transcriptome in adults with pneumococcal meningitis reveals compartmentalised host inflammatory responses associated with mortality.** *Immunol Lett* 2025. [PMID 40633592](https://pubmed.ncbi.nlm.nih.gov/40633592/)
-- Chevalier FJ et al. **Syphilis: A Review.** *JAMA* 2025. [PMID 41100079](https://pubmed.ncbi.nlm.nih.gov/41100079/)
 - Ranzenigo M et al. **Otitis in Patients With Community-Acquired Bacterial Meningitis: A Nationwide Prospective Cohort Study.** *Clin Infect Dis* 2024. [PMID 38655694](https://pubmed.ncbi.nlm.nih.gov/38655694/)
 - van Ettekoven CN et al. **Global Case Fatality of Bacterial Meningitis During an 80-Year Period: A Systematic Review and Meta-Analysis.** *JAMA Netw Open* 2024. [PMID 39093565](https://pubmed.ncbi.nlm.nih.gov/39093565/)
 - van Soest TM et al. **Community-acquired Staphylococcus aureus meningitis in adults.** *J Infect* 2023. [PMID 36682629](https://pubmed.ncbi.nlm.nih.gov/36682629/)
 - Koelman DLH et al. **Pneumococcal Meningitis in Adults: A Prospective Nationwide Cohort Study Over a 20-year Period.** *Clin Infect Dis* 2022. [PMID 34036322](https://pubmed.ncbi.nlm.nih.gov/34036322/)
-- Navarro-Flores A et al. **Global morbidity and mortality of central nervous system tuberculosis: a systematic review and meta-analysis.** *J Neurol* 2022. [PMID 35288778](https://pubmed.ncbi.nlm.nih.gov/35288778/)
 - Park JJ et al. **Estimating the global and regional burden of meningitis in children caused by Haemophilus influenzae type b: A systematic review and meta-analysis.** *J Glob Health* 2022. [PMID 35265327](https://pubmed.ncbi.nlm.nih.gov/35265327/)
 - Ter Horst L et al. **Recurrent Community-Acquired Bacterial Meningitis in Adults.** *Clin Infect Dis* 2021. [PMID 33751028](https://pubmed.ncbi.nlm.nih.gov/33751028/)
 - Chekrouni N et al. **Community-acquired Haemophilus influenzae meningitis in adults.** *J Infect* 2021. [PMID 33774020](https://pubmed.ncbi.nlm.nih.gov/33774020/)
@@ -75,7 +107,6 @@
 - Luck JN et al. **Sugar-Coated Killer: Serotype 3 Pneumococcal Disease.** *Front Cell Infect Microbiol* 2020. [PMID 33425786](https://pubmed.ncbi.nlm.nih.gov/33425786/)
 - Müller A et al. **Pneumococcal serotype determines growth and capsule size in human cerebrospinal fluid.** *BMC Microbiol* 2020. [PMID 31959125](https://pubmed.ncbi.nlm.nih.gov/31959125/)
 - Lessa FC et al. **Streptococcus mitis Expressing Pneumococcal Serotype 1 Capsule.** *Sci Rep* 2018. [PMID 30568178](https://pubmed.ncbi.nlm.nih.gov/30568178/)
-- Maurer J et al. **Distinct Neurotoxicity Profile of Listeriolysin O from Listeria monocytogenes.** *Toxins (Basel)* 2017. [PMID 28098781](https://pubmed.ncbi.nlm.nih.gov/28098781/)
 - Izadpanah K et al. **Brain parenchymal TNF-α and IL-1β induction in experimental pneumococcal meningitis.** *J Neuroimmunol* 2014. [PMID 25218213](https://pubmed.ncbi.nlm.nih.gov/25218213/)
 - Mellroth P et al. **Structural and functional insights into peptidoglycan access for the lytic amidase LytA of Streptococcus pneumoniae.** *mBio* 2014. [PMID 24520066](https://pubmed.ncbi.nlm.nih.gov/24520066/)
 - Song JY et al. **Clinical implications of pneumococcal serotypes: invasive disease potential, clinical presentations, and antibiotic resistance.** *J Korean Med Sci* 2013. [PMID 23341706](https://pubmed.ncbi.nlm.nih.gov/23341706/)
@@ -84,7 +115,6 @@
 - Frias MJ et al. **The autolysin LytA contributes to efficient bacteriophage progeny release in Streptococcus pneumoniae.** *J Bacteriol* 2009. [PMID 19581370](https://pubmed.ncbi.nlm.nih.gov/19581370/)
 - Ebert S et al. **Limited protection of TAT-Bcl-X(L) against pneumolysin-induced neuronal cell death.** *Neurosci Lett* 2005. [PMID 15961228](https://pubmed.ncbi.nlm.nih.gov/15961228/)
 - Stringaris AK et al. **Neurotoxicity of pneumolysin, a major pneumococcal virulence factor, involves calcium influx and depends on activation of p38 mitogen-activated protein kinase.** *Neurobiol Dis* 2002. [PMID 12586546](https://pubmed.ncbi.nlm.nih.gov/12586546/)
-- Lewis K **Programmed death in bacteria.** *Microbiol Mol Biol Rev* 2000. [PMID 10974124](https://pubmed.ncbi.nlm.nih.gov/10974124/)
 - Rubin LG **Pneumococcal vaccine.** *Pediatr Clin North Am* 2000. [PMID 10761504](https://pubmed.ncbi.nlm.nih.gov/10761504/)
 - Nau R et al. **Rifampin reduces early mortality in experimental Streptococcus pneumoniae meningitis.** *J Infect Dis* 1999. [PMID 10228082](https://pubmed.ncbi.nlm.nih.gov/10228082/)
 - López R et al. **The pneumococcal cell wall degrading enzymes: a modular design to create new lysins?.** *Microb Drug Resist* 1997. [PMID 9185148](https://pubmed.ncbi.nlm.nih.gov/9185148/)
@@ -116,29 +146,22 @@
 - Brown AO et al. **Cardiotoxicity during invasive pneumococcal disease.** *Am J Respir Crit Care Med* 2015. [PMID 25629643](https://pubmed.ncbi.nlm.nih.gov/25629643/)
 - Iovino F et al. **Platelet endothelial cell adhesion molecule-1, a putative receptor for the adhesion of Streptococcus pneumoniae to the vascular endothelium of the blood-brain barrier.** *Infect Immun* 2014. [PMID 24914219](https://pubmed.ncbi.nlm.nih.gov/24914219/)
 - Wolter N et al. **High nasopharyngeal pneumococcal density, increased by viral coinfection, is associated with invasive pneumococcal pneumonia.** *J Infect Dis* 2014. [PMID 24907383](https://pubmed.ncbi.nlm.nih.gov/24907383/)
-- Shukla SD et al. **Airway epithelial platelet-activating factor receptor expression is markedly upregulated in chronic obstructive pulmonary disease.** *Int J Chron Obstruct Pulmon Dis* 2014. [PMID 25143722](https://pubmed.ncbi.nlm.nih.gov/25143722/)
 - Gründler T et al. **The surface proteins InlA and InlB are interdependently required for polar basolateral invasion by Listeria monocytogenes in a human model of the blood-cerebrospinal fluid barrier.** *Microbes Infect* 2013. [PMID 23376167](https://pubmed.ncbi.nlm.nih.gov/23376167/)
 - Schwerk C et al. **Polar invasion and translocation of Neisseria meningitidis and Streptococcus suis in a novel human model of the blood-cerebrospinal fluid barrier.** *PLoS One* 2012. [PMID 22253884](https://pubmed.ncbi.nlm.nih.gov/22253884/)
 - Charalambous BM et al. **Pneumococcal sepsis and nasopharyngeal carriage.** *Curr Opin Pulm Med* 2012. [PMID 22343427](https://pubmed.ncbi.nlm.nih.gov/22343427/)
 - Feldman C et al. **Bacteraemic pneumococcal pneumonia: current therapeutic options.** *Drugs* 2011. [PMID 21275443](https://pubmed.ncbi.nlm.nih.gov/21275443/)
 - Pletz MW et al. **Pneumococcal vaccines: mechanism of action, impact on epidemiology and adaption of the species.** *Int J Antimicrob Agents* 2008. [PMID 18378430](https://pubmed.ncbi.nlm.nih.gov/18378430/)
-- McCullers JA et al. **The platelet activating factor receptor is not required for exacerbation of bacterial pneumonia following influenza.** *Scand J Infect Dis* 2008. [PMID 17852951](https://pubmed.ncbi.nlm.nih.gov/17852951/)
 - McCullers JA et al. **Lethal synergism between influenza virus and Streptococcus pneumoniae: characterization of a mouse model and the role of platelet-activating factor receptor.** *J Infect Dis* 2002. [PMID 12134230](https://pubmed.ncbi.nlm.nih.gov/12134230/)
 - Ishizuka S et al. **Acid exposure stimulates the adherence of Streptococcus pneumoniae to cultured human airway epithelial cells: effects on platelet-activating factor receptor expression.** *Am J Respir Cell Mol Biol* 2001. [PMID 11306440](https://pubmed.ncbi.nlm.nih.gov/11306440/)
 - Kim KS **E. coli invasion of brain microvascular endothelial cells as a pathogenetic basis of meningitis.** *Subcell Biochem* 2000. [PMID 10804851](https://pubmed.ncbi.nlm.nih.gov/10804851/)
-- Lalonde M et al. **Interactions between Streptococcus suis serotype 2 and different epithelial cell lines.** *Microbiology (Reading)* 2000. [PMID 10931895](https://pubmed.ncbi.nlm.nih.gov/10931895/)
 
 ## 4. 선천면역 인식 — TLR · NOD · 인플라마좀
 
 *Innate recognition*
 
 - Teräsjärvi J et al. **Gene Polymorphisms of TLR2 Subfamily and Bacterial Meningitis in Angolan Children.** *Genes (Basel)* 2026. [PMID 41898794](https://pubmed.ncbi.nlm.nih.gov/41898794/)
-- Martínez Sánchez I et al. **Maternal peptidoglycan overexposure during late pregnancy alters neurodevelopment and behavior in juvenile offspring.** *Brain Behav Immun* 2025. [PMID 40058669](https://pubmed.ncbi.nlm.nih.gov/40058669/)
 - Dyckhoff-Shen S et al. **Combining antibiotic with anti-TLR2/TLR13 therapy prevents brain pathology in pneumococcal meningitis.** *JCI Insight* 2024. [PMID 38358825](https://pubmed.ncbi.nlm.nih.gov/38358825/)
-- Xu Y et al. **Ripks and Neuroinflammation.** *Mol Neurobiol* 2024. [PMID 38349514](https://pubmed.ncbi.nlm.nih.gov/38349514/)
 - Chekrouni N et al. **Bacterial load in cerebrospinal fluid predicts unfavourable outcome in pneumococcal meningitis: a prospective nationwide cohort study.** *Clin Microbiol Infect* 2024. [PMID 38479702](https://pubmed.ncbi.nlm.nih.gov/38479702/)
-- Mo S et al. **Single-cell transcriptome reveals highly complement activated microglia cells in association with pediatric tuberculous meningitis.** *Front Immunol* 2024. [PMID 38745656](https://pubmed.ncbi.nlm.nih.gov/38745656/)
-- Lu HJ et al. **Potential of Neuroinflammation-Modulating Strategies in Tuberculous Meningitis: Targeting Microglia.** *Aging Dis* 2024. [PMID 37196131](https://pubmed.ncbi.nlm.nih.gov/37196131/)
 - Wang X et al. **ALK-JNK signaling promotes NLRP3 inflammasome activation and pyroptosis via NEK7 during Streptococcus pneumoniae infection.** *Mol Immunol* 2023. [PMID 37001294](https://pubmed.ncbi.nlm.nih.gov/37001294/)
 - Su Y et al. **Neonatal Meningitis-Causing Escherichia coli Induces Microglia Activation which Acts as a Double-Edged Sword in Bacterial Meningitis.** *Int J Mol Sci* 2023. [PMID 37373064](https://pubmed.ncbi.nlm.nih.gov/37373064/)
 - Pramitasuri TI et al. **Cholesterol dependent cytolysins and the brain: Revealing a potential therapeutic avenue for bacterial meningitis.** *AIMS Microbiol* 2023. [PMID 38173970](https://pubmed.ncbi.nlm.nih.gov/38173970/)
@@ -148,9 +171,7 @@
 - Koelman DLH et al. **Targeting the complement system in bacterial meningitis.** *Brain* 2019. [PMID 31373605](https://pubmed.ncbi.nlm.nih.gov/31373605/)
 - Thorsdottir S et al. **The Role of Microglia in Bacterial Meningitis: Inflammatory Response, Experimental Models and New Neuroprotective Therapeutic Strategies.** *Front Microbiol* 2019. [PMID 30967852](https://pubmed.ncbi.nlm.nih.gov/30967852/)
 - Feng S et al. **Syk and JNK signaling pathways are involved in inflammasome activation in macrophages infected with Streptococcus pneumoniae.** *Biochem Biophys Res Commun* 2018. [PMID 30446225](https://pubmed.ncbi.nlm.nih.gov/30446225/)
-- Navarro R et al. **Role of nucleotide-binding oligomerization domain 1 (NOD1) in pericyte-mediated vascular inflammation.** *J Cell Mol Med* 2016. [PMID 26915562](https://pubmed.ncbi.nlm.nih.gov/26915562/)
 - Barichello T et al. **Role of Microglial Activation in the Pathophysiology of Bacterial Meningitis.** *Mol Neurobiol* 2016. [PMID 25744564](https://pubmed.ncbi.nlm.nih.gov/25744564/)
-- Tucker EW et al. **Microglia activation in a pediatric rabbit model of tuberculous meningitis.** *Dis Model Mech* 2016. [PMID 27935825](https://pubmed.ncbi.nlm.nih.gov/27935825/)
 - Kim JY et al. **Streptococcus pneumoniae induces pyroptosis through the regulation of autophagy in murine microglia.** *Oncotarget* 2015. [PMID 26683708](https://pubmed.ncbi.nlm.nih.gov/26683708/)
 - Fatykhova D et al. **Serotype 1 and 8 Pneumococci Evade Sensing by Inflammasomes in Human Lung Tissue.** *PLoS One* 2015. [PMID 26317436](https://pubmed.ncbi.nlm.nih.gov/26317436/)
 - Harvey RM et al. **The impact of pneumolysin on the macrophage response to Streptococcus pneumoniae is strain-dependent.** *PLoS One* 2014. [PMID 25105894](https://pubmed.ncbi.nlm.nih.gov/25105894/)
@@ -179,7 +200,6 @@
 - Goktas SY et al. **Diagnostic value of cerebrospinal fluid levels of D-lactate, tumour necrosis factor-alpha and interleukin-6, -8, and -17 in suspected nosocomial meningitis.** *Singapore Med J* 2024. [PMID 34600447](https://pubmed.ncbi.nlm.nih.gov/34600447/)
 - Groeneveld NS et al. **Cerebrospinal fluid inflammatory markers to differentiate between neonatal bacterial meningitis and sepsis: A prospective study of diagnostic accuracy.** *Int J Infect Dis* 2024. [PMID 38395221](https://pubmed.ncbi.nlm.nih.gov/38395221/)
 - Kalchev Y et al. **Cytokine profile in patients with acute bacterial meningitis.** *Cytokine* 2023. [PMID 37544134](https://pubmed.ncbi.nlm.nih.gov/37544134/)
-- Saghazadeh A et al. **Central Inflammatory Cytokines in Tuberculous Meningitis: A Systematic Review and Meta-analysis.** *J Interferon Cytokine Res* 2022. [PMID 35298290](https://pubmed.ncbi.nlm.nih.gov/35298290/)
 - Zhang G et al. **The combination of cerebrospinal fluid procalcitonin, lactate, interleukin-8 and interleukin-10 concentrations for the diagnosis of postneurosurgical bacterial meningitis: A prospective study.** *Ann Clin Biochem* 2019. [PMID 30056757](https://pubmed.ncbi.nlm.nih.gov/30056757/)
 - Srinivasan L et al. **Cerebrospinal fluid cytokines in the diagnosis of bacterial meningitis in infants.** *Pediatr Res* 2016. [PMID 27486702](https://pubmed.ncbi.nlm.nih.gov/27486702/)
 - Basu S et al. **Elevated plasma and cerebrospinal fluid interleukin-1 beta and tumor necrosis factor-alpha concentration and combined outcome of death or abnormal neuroimaging in preterm neonates with early-onset clinical sepsis.** *J Perinatol* 2015. [PMID 26226245](https://pubmed.ncbi.nlm.nih.gov/26226245/)
@@ -220,13 +240,11 @@
 - Mohanty T et al. **Neutrophil extracellular traps in the central nervous system hinder bacterial clearance during pneumococcal meningitis.** *Nat Commun* 2019. [PMID 30971685](https://pubmed.ncbi.nlm.nih.gov/30971685/)
 - Manda-Handzlik A et al. **The Brain Entangled: The Contribution of Neutrophil Extracellular Traps to the Diseases of the Central Nervous System.** *Cells* 2019. [PMID 31766346](https://pubmed.ncbi.nlm.nih.gov/31766346/)
 - Muri L et al. **Combined effect of non-bacteriolytic antibiotic and inhibition of matrix metalloproteinases prevents brain injury and preserves learning, memory and hearing function in experimental paediatric pneumococcal meningitis.** *J Neuroinflammation* 2018. [PMID 30131074](https://pubmed.ncbi.nlm.nih.gov/30131074/)
-- Mailankody S et al. **Cerebrospinal fluid matrix metalloproteinase 9 levels, blood-brain barrier permeability, and treatment outcome in tuberculous meningitis.** *PLoS One* 2017. [PMID 28704492](https://pubmed.ncbi.nlm.nih.gov/28704492/)
 - de Buhr N et al. **Neutrophil extracellular trap formation in the Streptococcus suis-infected cerebrospinal fluid compartment.** *Cell Microbiol* 2017. [PMID 27450700](https://pubmed.ncbi.nlm.nih.gov/27450700/)
 - Liechti FD et al. **The antidepressant fluoxetine protects the hippocampus from brain damage in experimental pneumococcal meningitis.** *Neuroscience* 2015. [PMID 25839149](https://pubmed.ncbi.nlm.nih.gov/25839149/)
 - Roine I et al. **Predictive value of cerebrospinal fluid matrix metalloproteinase-9 and tissue inhibitor of metalloproteinase-1 concentrations in childhood bacterial meningitis.** *Pediatr Infect Dis J* 2014. [PMID 24445831](https://pubmed.ncbi.nlm.nih.gov/24445831/)
 - Liu X et al. **Efficacy of GM6001 as an adjuvant to ceftriaxone in a neonatal rat model of Streptococcus pneumoniae meningitis.** *Acta Neurobiol Exp (Wars)* 2014. [PMID 25576979](https://pubmed.ncbi.nlm.nih.gov/25576979/)
 - Mook-Kanamori BB et al. **Pathogenesis and pathophysiology of pneumococcal meningitis.** *Clin Microbiol Rev* 2011. [PMID 21734248](https://pubmed.ncbi.nlm.nih.gov/21734248/)
-- Green JA et al. **Dexamethasone, cerebrospinal fluid matrix metalloproteinase concentrations and clinical outcomes in tuberculous meningitis.** *PLoS One* 2009. [PMID 19789647](https://pubmed.ncbi.nlm.nih.gov/19789647/)
 - Tsai HC et al. **Dynamic changes of matrix metalloproteinase-9 in patients with Klebsiella pneumoniae meningitis.** *Inflammation* 2008. [PMID 18553165](https://pubmed.ncbi.nlm.nih.gov/18553165/)
 - Lindberg RL et al. **Gelatinase B [matrix metalloproteinase (MMP)-9] and collagenases (MMP-8/-13) are upregulated in cerebrospinal fluid during aseptic and bacterial meningitis in children.** *Neuropathol Appl Neurobiol* 2006. [PMID 16640649](https://pubmed.ncbi.nlm.nih.gov/16640649/)
 - Sellner J et al. **In bacterial meningitis cortical brain damage is associated with changes in parenchymal MMP-9/TIMP-1 ratio and increased collagen type IV degradation.** *Neurobiol Dis* 2006. [PMID 16257222](https://pubmed.ncbi.nlm.nih.gov/16257222/)
@@ -242,8 +260,6 @@
 
 - Al-Obaidi MMJ et al. **Tight Junction Proteins and Bacterial Pathogens Impacting the Brain.** *Eur J Neurosci* 2025. [PMID 41318968](https://pubmed.ncbi.nlm.nih.gov/41318968/)
 - Yang R et al. **Interleukin-22 Contributes to Blood-Brain Barrier Disruption via STAT3/VEGFA Activation in Escherichia coli Meningitis.** *ACS Infect Dis* 2024. [PMID 38317607](https://pubmed.ncbi.nlm.nih.gov/38317607/)
-- Zou P et al. **Lipopolysaccharide downregulates the expression of ZO-1 protein through the Akt pathway.** *BMC Infect Dis* 2022. [PMID 36199030](https://pubmed.ncbi.nlm.nih.gov/36199030/)
-- Ling N et al. **Bacteroides fragilis ameliorates Cronobacter malonaticus lipopolysaccharide-induced pathological injury through modulation of the intestinal microbiota.** *Front Immunol* 2022. [PMID 36211338](https://pubmed.ncbi.nlm.nih.gov/36211338/)
 - Wang P et al. **ClbG in Avian Pathogenic Escherichia coli Contributes to Meningitis Development in a Mouse Model.** *Toxins (Basel)* 2021. [PMID 34437417](https://pubmed.ncbi.nlm.nih.gov/34437417/)
 - Weber V et al. **Analyzing the Permeability of the Blood-Brain Barrier by Microbial Traversal through Microvascular Endothelial Cells.** *J Vis Exp* 2020. [PMID 32116297](https://pubmed.ncbi.nlm.nih.gov/32116297/)
 - Devraj G et al. **HIF-1α is involved in blood-brain barrier dysfunction and paracellular migration of bacteria in pneumococcal meningitis.** *Acta Neuropathol* 2020. [PMID 32529267](https://pubmed.ncbi.nlm.nih.gov/32529267/)
@@ -256,7 +272,6 @@
 - Tenenbaum T et al. **Dexamethasone prevents alteration of tight junction-associated proteins and barrier function in porcine choroid plexus epithelial cells after infection with Streptococcus suis in vitro.** *Brain Res* 2008. [PMID 18644352](https://pubmed.ncbi.nlm.nih.gov/18644352/)
 - Paul R et al. **Differential regulation of blood-brain barrier permeability in brain trauma and pneumococcal meningitis-role of Src kinases.** *Exp Neurol* 2007. [PMID 17010340](https://pubmed.ncbi.nlm.nih.gov/17010340/)
 - van der Flier M et al. **Antibody neutralization of vascular endothelial growth factor (VEGF) fails to attenuate vascular permeability and brain edema in experimental pneumococcal meningitis.** *J Neuroimmunol* 2005. [PMID 15710470](https://pubmed.ncbi.nlm.nih.gov/15710470/)
-- van der Flier M et al. **Vascular endothelial growth factor and blood-brain barrier disruption in tuberculous meningitis.** *Pediatr Infect Dis J* 2004. [PMID 15247597](https://pubmed.ncbi.nlm.nih.gov/15247597/)
 - Reiber H **Dynamics of brain-derived proteins in cerebrospinal fluid.** *Clin Chim Acta* 2001. [PMID 11498083](https://pubmed.ncbi.nlm.nih.gov/11498083/)
 - van der Flier M et al. **Vascular endothelial growth factor in bacterial meningitis: detection in cerebrospinal fluid and localization in postmortem brain.** *J Infect Dis* 2001. [PMID 11106541](https://pubmed.ncbi.nlm.nih.gov/11106541/)
 - Dorta-Contreras AJ **[Reibergrams: essential element in cerebrospinal fluid immunological analysis].** *Rev Neurol* 1999. [PMID 10416239](https://pubmed.ncbi.nlm.nih.gov/10416239/)
@@ -274,23 +289,18 @@
 - Shi Y et al. **Molecular mechanisms of streptococcal disruption of the blood-brain barrier and their pathogenic role in bacterial meningitis.** *Front Immunol* 2025. [PMID 41573555](https://pubmed.ncbi.nlm.nih.gov/41573555/)
 - Tianrui Y et al. **Establishment of a risk prediction model for hydrocephalus complicated by neonatal bacterial meningitis.** *BMC Infect Dis* 2025. [PMID 41013354](https://pubmed.ncbi.nlm.nih.gov/41013354/)
 - Tetens MM et al. **Use of intensive care, intracranial pressure monitoring, and external ventricular drainage devises in patients with bacterial meningitis, a cohort study.** *Acta Neurochir (Wien)* 2024. [PMID 38980542](https://pubmed.ncbi.nlm.nih.gov/38980542/)
-- Lussier G et al. **Compact Arterial Monitoring Device Use in Resuscitative Endovascular Balloon Occlusion of the Aorta (REBOA): A Simple Validation Study in Swine.** *Cureus* 2024. [PMID 39493181](https://pubmed.ncbi.nlm.nih.gov/39493181/)
 - Kurazumi T et al. **Short-Term Volume Loading Effects on Estimated Intracranial Pressure in Human Volunteers.** *Aerosp Med Hum Perform* 2022. [PMID 35354513](https://pubmed.ncbi.nlm.nih.gov/35354513/)
 - Meng L et al. **A Nomogram to Predict Bacterial Meningitis-associated Hydrocephalus: A Single-Center Retrospective Study.** *Pediatr Infect Dis J* 2022. [PMID 35622426](https://pubmed.ncbi.nlm.nih.gov/35622426/)
-- Donovan J et al. **Optic Nerve Sheath Ultrasound for the Detection and Monitoring of Raised Intracranial Pressure in Tuberculous Meningitis.** *Clin Infect Dis* 2021. [PMID 33283229](https://pubmed.ncbi.nlm.nih.gov/33283229/)
 - Vallet A et al. **Assessment of Pressure-Volume Index During Lumbar Infusion Study: What Is the Optimal Method?.** *Acta Neurochir Suppl* 2021. [PMID 33839870](https://pubmed.ncbi.nlm.nih.gov/33839870/)
-- Paliwal VK et al. **Hydrocephalus in Tuberculous Meningitis - Pearls and Nuances.** *Neurol India* 2021. [PMID 35102984](https://pubmed.ncbi.nlm.nih.gov/35102984/)
 - Svedung Wettervik T et al. **Intracranial pressure variability: relation to clinical outcome, intracranial pressure-volume index, cerebrovascular reactivity and blood pressure variability.** *J Clin Monit Comput* 2020. [PMID 31538266](https://pubmed.ncbi.nlm.nih.gov/31538266/)
 - Huo L et al. **Clinical Features of and Risk Factors for Hydrocephalus in Childhood Bacterial Meningitis.** *J Child Neurol* 2019. [PMID 30373442](https://pubmed.ncbi.nlm.nih.gov/30373442/)
 - Larsen L et al. **Use of intracranial pressure monitoring in bacterial meningitis: a 10-year follow up on outcome and intracranial pressure versus head CT scans.** *Infect Dis (Lond)* 2017. [PMID 28049382](https://pubmed.ncbi.nlm.nih.gov/28049382/)
 - Bodilsen J et al. **Hydrocephalus is a rare outcome in community-acquired bacterial meningitis in adults: a retrospective analysis.** *BMC Infect Dis* 2013. [PMID 23855442](https://pubmed.ncbi.nlm.nih.gov/23855442/)
 - Odetola FO et al. **Intracranial pressure monitoring in childhood meningitis with coma: a national survey of neurosurgeons in the United States.** *Pediatr Crit Care Med* 2011. [PMID 21263366](https://pubmed.ncbi.nlm.nih.gov/21263366/)
 - Kasanmoentalib ES et al. **Hydrocephalus in adults with community-acquired bacterial meningitis.** *Neurology* 2010. [PMID 20820003](https://pubmed.ncbi.nlm.nih.gov/20820003/)
-- Kumar G et al. **Raised intracranial pressure in acute viral encephalitis.** *Clin Neurol Neurosurg* 2009. [PMID 19372001](https://pubmed.ncbi.nlm.nih.gov/19372001/)
 - Zweckberger K et al. **[Intracranial pressure-volume relationship. Physiology and pathophysiology].** *Anaesthesist* 2009. [PMID 19384533](https://pubmed.ncbi.nlm.nih.gov/19384533/)
 - Baussart B et al. **Multimodal cerebral monitoring and decompressive surgery for the treatment of severe bacterial meningitis with increased intracranial pressure.** *Acta Anaesthesiol Scand* 2006. [PMID 16987375](https://pubmed.ncbi.nlm.nih.gov/16987375/)
 - Wang KW et al. **Clinical relevance of hydrocephalus in bacterial meningitis in adults.** *Surg Neurol* 2005. [PMID 15993186](https://pubmed.ncbi.nlm.nih.gov/15993186/)
-- Goel A **Tuberculous meningitis and hydrocephalus.** *Neurol India* 2004. [PMID 15269460](https://pubmed.ncbi.nlm.nih.gov/15269460/)
 - Silver I et al. **Cerebrospinal fluid outflow resistance in sheep: impact of blocking cerebrospinal fluid transport through the cribriform plate.** *Neuropathol Appl Neurobiol* 2002. [PMID 11849565](https://pubmed.ncbi.nlm.nih.gov/11849565/)
 - Daley ML et al. **An estimated compliance index derived from intracranial pressure recording.** *Acta Neurochir Suppl* 2002. [PMID 12168299](https://pubmed.ncbi.nlm.nih.gov/12168299/)
 - Koedel U et al. **Pathogenesis and pathophysiology of pneumococcal meningitis.** *Lancet Infect Dis* 2002. [PMID 12467688](https://pubmed.ncbi.nlm.nih.gov/12467688/)
@@ -300,7 +310,6 @@
 - Pfister HW et al. **Mechanisms of brain injury in bacterial meningitis: workshop summary.** *Clin Infect Dis* 1994. [PMID 7811866](https://pubmed.ncbi.nlm.nih.gov/7811866/)
 - Tunkel AR et al. **Pathogenesis and pathophysiology of bacterial meningitis.** *Annu Rev Med* 1993. [PMID 8476234](https://pubmed.ncbi.nlm.nih.gov/8476234/)
 - Tunkel AR et al. **Pathogenesis and pathophysiology of bacterial meningitis.** *Clin Microbiol Rev* 1993. [PMID 8472245](https://pubmed.ncbi.nlm.nih.gov/8472245/)
-- Denning DW et al. **Elevated cerebrospinal fluid pressures in patients with cryptococcal meningitis and acquired immunodeficiency syndrome.** *Am J Med* 1991. [PMID 1892147](https://pubmed.ncbi.nlm.nih.gov/1892147/)
 - Jones HC et al. **Developmental changes in cerebrospinal fluid pressure and resistance to absorption in rats.** *Brain Res* 1987. [PMID 3594270](https://pubmed.ncbi.nlm.nih.gov/3594270/)
 - Jones HC et al. **Changes in cerebrospinal fluid pressure and outflow from the lateral ventricles during development of congenital hydrocephalus in the H-Tx rat.** *Exp Neurol* 1987. [PMID 3500071](https://pubmed.ncbi.nlm.nih.gov/3500071/)
 - Maset AL et al. **Pressure-volume index in head injury.** *J Neurosurg* 1987. [PMID 3681422](https://pubmed.ncbi.nlm.nih.gov/3681422/)
@@ -311,12 +320,10 @@
 
 *Cerebral perfusion, autoregulation, ischaemia*
 
-- Abassi M et al. **Cerebral Perfusion Pressures and Implications on Clinical Outcomes and Medical Management in Cryptococcal Meningitis.** *Open Forum Infect Dis* 2025. [PMID 40832594](https://pubmed.ncbi.nlm.nih.gov/40832594/)
 - Lai C et al. **Delayed cerebral infarction in pneumococcal meningitis due to postinfectious vasculitis: A case report.** *Medicine (Baltimore)* 2025. [PMID 40419891](https://pubmed.ncbi.nlm.nih.gov/40419891/)
 - Fu P et al. **Vagal innervation limits brain injury by inhibiting gut-selective integrin-mediated intestinal immunocyte migration in intracerebral hemorrhage.** *Theranostics* 2024. [PMID 39659582](https://pubmed.ncbi.nlm.nih.gov/39659582/)
 - Batino LKJ et al. **Transcranial Doppler ultrasonography in bacterial meningitis: A systematic review.** *J Clin Ultrasound* 2024. [PMID 37915120](https://pubmed.ncbi.nlm.nih.gov/37915120/)
 - Nomura T et al. **Reversible Centripetal Cerebral Vasculitis in Pneumococcal Meningitis.** *Intern Med* 2023. [PMID 35945004](https://pubmed.ncbi.nlm.nih.gov/35945004/)
-- Badillo SPJ et al. **Transcranial Doppler ultrasonography in tuberculous meningitis: A systematic review.** *J Neuroimaging* 2023. [PMID 36991548](https://pubmed.ncbi.nlm.nih.gov/36991548/)
 - Svedung Wettervik T et al. **Cerebral Pressure Autoregulation in Brain Injury and Disorders-A Review on Monitoring, Management, and Future Directions.** *World Neurosurg* 2022. [PMID 34775084](https://pubmed.ncbi.nlm.nih.gov/34775084/)
 - Idris MI et al. **Streptococcus pneumoniae Meningitis and Intracranial Vasculopathy: Clinical Correlation with Improving Transcranial Doppler Hemodynamics.** *Case Rep Neurol* 2020. [PMID 33505281](https://pubmed.ncbi.nlm.nih.gov/33505281/)
 - Engelen-Lee JY et al. **Delayed cerebral thrombosis complicating pneumococcal meningitis: an autopsy study.** *Ann Intensive Care* 2018. [PMID 29427117](https://pubmed.ncbi.nlm.nih.gov/29427117/)
@@ -324,22 +331,17 @@
 - Tariq A et al. **The role of ICP monitoring in meningitis.** *Neurosurg Focus* 2017. [PMID 29088943](https://pubmed.ncbi.nlm.nih.gov/29088943/)
 - Depreitere B et al. **Monitoring of Intracranial Pressure in Meningitis.** *Acta Neurochir Suppl* 2016. [PMID 27165886](https://pubmed.ncbi.nlm.nih.gov/27165886/)
 - Engelen-Lee JY et al. **Pneumococcal meningitis: clinical-pathological correlations (MeninGene-Path).** *Acta Neuropathol Commun* 2016. [PMID 27001057](https://pubmed.ncbi.nlm.nih.gov/27001057/)
-- Tai MS et al. **Role of Transcranial Doppler in the Evaluation of Vasculopathy in Tuberculous Meningitis.** *PLoS One* 2016. [PMID 27723828](https://pubmed.ncbi.nlm.nih.gov/27723828/)
 - Helbok R et al. **Intracranial pressure and cerebral perfusion pressure monitoring in non-TBI patients: special considerations.** *Neurocrit Care* 2014. [PMID 25208677](https://pubmed.ncbi.nlm.nih.gov/25208677/)
-- van Toorn R et al. **The value of transcranial Doppler imaging in children with tuberculous meningitis.** *Childs Nerv Syst* 2014. [PMID 24828794](https://pubmed.ncbi.nlm.nih.gov/24828794/)
 - Schut ES et al. **Cerebral infarction in adults with bacterial meningitis.** *Neurocrit Care* 2012. [PMID 21989842](https://pubmed.ncbi.nlm.nih.gov/21989842/)
 - Vergouwen MD et al. **Diffuse cerebral intravascular coagulation and cerebral infarction in pneumococcal meningitis.** *Neurocrit Care* 2010. [PMID 20526697](https://pubmed.ncbi.nlm.nih.gov/20526697/)
 - Shetty R et al. **Cerebral perfusion pressure--targeted approach in children with central nervous system infections and raised intracranial pressure: is it feasible?.** *J Child Neurol* 2008. [PMID 18263756](https://pubmed.ncbi.nlm.nih.gov/18263756/)
 - Pedersen M et al. **Cerebral blood flow autoregulation in early experimental S. pneumoniae meningitis.** *J Appl Physiol (1985)* 2007. [PMID 17008439](https://pubmed.ncbi.nlm.nih.gov/17008439/)
 - Møller K et al. **Cerebral blood flow and metabolism during infusion of norepinephrine and propofol in patients with bacterial meningitis.** *Stroke* 2004. [PMID 15118175](https://pubmed.ncbi.nlm.nih.gov/15118175/)
-- Nourse P et al. **Does cerebral perfusion pressure influence outcome in children with tuberculous meningitis?.** *Dev Med Child Neurol* 2004. [PMID 15132269](https://pubmed.ncbi.nlm.nih.gov/15132269/)
 - Chang CJ et al. **Cerebral infarction in perinatal and childhood bacterial meningitis.** *QJM* 2003. [PMID 14500862](https://pubmed.ncbi.nlm.nih.gov/14500862/)
-- Kiliç T et al. **Utility of transcranial Doppler ultrasonography in the diagnosis and follow-up of tuberculous meningitis-related vasculopathy.** *Childs Nerv Syst* 2002. [PMID 11981621](https://pubmed.ncbi.nlm.nih.gov/11981621/)
 - Møller K et al. **Dependency of cerebral blood flow on mean arterial pressure in patients with acute bacterial meningitis.** *Crit Care Med* 2000. [PMID 10809277](https://pubmed.ncbi.nlm.nih.gov/10809277/)
 - Møller K et al. **Effect of short-term hyperventilation on cerebral blood flow autoregulation in patients with acute bacterial meningitis.** *Stroke* 2000. [PMID 10797174](https://pubmed.ncbi.nlm.nih.gov/10797174/)
 - Mertineit C et al. **Nitric oxide, prostaglandins, and impaired cerebral blood flow autoregulation in group B streptococcal neonatal meningitis.** *Can J Physiol Pharmacol* 2000. [PMID 10721813](https://pubmed.ncbi.nlm.nih.gov/10721813/)
 - Slater AJ et al. **Role of leukocytes in cerebral autoregulation and hyperemia in bacterial meningitis in rabbits.** *Am J Physiol* 1997. [PMID 9249513](https://pubmed.ncbi.nlm.nih.gov/9249513/)
-- Nadvi SS et al. **Transcranial Doppler ultrasonography in hydrocephalic children with tuberculous meningitis.** *Br J Neurosurg* 1995. [PMID 7576279](https://pubmed.ncbi.nlm.nih.gov/7576279/)
 - Goh D et al. **Cerebral blood flow velocity monitoring in pyogenic meningitis.** *Arch Dis Child* 1993. [PMID 8434994](https://pubmed.ncbi.nlm.nih.gov/8434994/)
 - Ashwal S et al. **Cerebral blood flow and carbon dioxide reactivity in children with bacterial meningitis.** *J Pediatr* 1990. [PMID 2120412](https://pubmed.ncbi.nlm.nih.gov/2120412/)
 - Snyder RD et al. **Cerebral infarction in childhood bacterial meningitis.** *J Neurol Neurosurg Psychiatry* 1981. [PMID 7026737](https://pubmed.ncbi.nlm.nih.gov/7026737/)
@@ -349,12 +351,9 @@
 *CSF metabolism: glucose and lactate*
 
 - Klepe A et al. **Permeation of small extracellular vesicles across a human blood-brain barrier transwell model remains below particle detection limits, even under oxygen/glucose deprived conditions.** *Tissue Barriers* 2026. [PMID 41508868](https://pubmed.ncbi.nlm.nih.gov/41508868/)
-- Daniel KB et al. **Cerebrospinal Fluid Composition of Infants with Ischemic Stroke.** *Am J Perinatol* 2025. [PMID 39788536](https://pubmed.ncbi.nlm.nih.gov/39788536/)
 - Singh N **Inside the Brain: Cerebrospinal Fluid Insights in Meningitis.** *Cureus* 2024. [PMID 39280394](https://pubmed.ncbi.nlm.nih.gov/39280394/)
 - Arafa ZAA et al. **Cerebrospinal Fluid Lactate as a Differential Biomarker for Bacterial and Viral Meningitis.** *Egypt J Immunol* 2023. [PMID 37440535](https://pubmed.ncbi.nlm.nih.gov/37440535/)
 - Wang Q et al. **The value of elevated cerebrospinal fluid lactate concentrations in post-neurosurgical bacterial meningitis.** *BMC Neurol* 2023. [PMID 37864165](https://pubmed.ncbi.nlm.nih.gov/37864165/)
-- Berek K et al. **Chasing shadows: Cytologically detected shadow cells in the cerebrospinal fluid of patients with multiple sclerosis.** *Mult Scler Relat Disord* 2023. [PMID 36434911](https://pubmed.ncbi.nlm.nih.gov/36434911/)
-- Hou J et al. **Cerebrospinal fluid findings of infant tuberculous meningitis: a scoping review.** *Ann Med* 2022. [PMID 36120927](https://pubmed.ncbi.nlm.nih.gov/36120927/)
 - Shahan B et al. **Cerebrospinal Fluid Analysis.** *Am Fam Physician* 2021. [PMID 33788511](https://pubmed.ncbi.nlm.nih.gov/33788511/)
 - Lotfi R et al. **Cerebrospinal Fluid Lactate as an Indicator for Post-neurosurgical Bacterial Meningitis.** *Indian J Crit Care Med* 2019. [PMID 31097888](https://pubmed.ncbi.nlm.nih.gov/31097888/)
 - Mount HR et al. **Aseptic and Bacterial Meningitis: Evaluation, Treatment, and Prevention.** *Am Fam Physician* 2017. [PMID 28925647](https://pubmed.ncbi.nlm.nih.gov/28925647/)
@@ -385,15 +384,12 @@
 - Chavanet P et al. **Penetration of daptomycin in cerebrospinal fluid during pneumococcal meningitis.** *J Antimicrob Chemother* 2026. [PMID 41556125](https://pubmed.ncbi.nlm.nih.gov/41556125/)
 - Chavanet P et al. **Addition of daptomycin for the treatment of pneumococcal meningitis: protocol for the AddaMAP study.** *BMJ Open* 2023. [PMID 37491088](https://pubmed.ncbi.nlm.nih.gov/37491088/)
 - Salaria M et al. **Deciphering the TLR transcriptome and downstream signaling pathway in cerebrospinal fluid in pediatric meningitis.** *Inflamm Res* 2022. [PMID 35301550](https://pubmed.ncbi.nlm.nih.gov/35301550/)
-- Thuong NTT et al. **Pretreatment Cerebrospinal Fluid Bacterial Load Correlates With Inflammatory Response and Predicts Neurological Events During Tuberculous Meningitis Treatment.** *J Infect Dis* 2019. [PMID 30299487](https://pubmed.ncbi.nlm.nih.gov/30299487/)
 - Klein M et al. **Adjuvant non-bacteriolytic and anti-inflammatory combination therapy in pneumococcal meningitis: an investigation in a mouse model.** *Clin Microbiol Infect* 2019. [PMID 29649601](https://pubmed.ncbi.nlm.nih.gov/29649601/)
 - Bewersdorf JP et al. **Novel and preclinical treatment strategies in pneumococcal meningitis.** *Curr Opin Infect Dis* 2018. [PMID 29095719](https://pubmed.ncbi.nlm.nih.gov/29095719/)
 - Vivas M et al. **Experimental study of cerebrospinal fluid tumor necrosis factor-alpha release in penicillin- and cephalosporin-resistant pneumococcal meningitis treated with different antibiotic schedules.** *J Microbiol Immunol Infect* 2017. [PMID 26452467](https://pubmed.ncbi.nlm.nih.gov/26452467/)
-- Park KH et al. **Kinetics of T-cell-based assays on cerebrospinal fluid and peripheral blood mononuclear cells in patients with tuberculous meningitis.** *Korean J Intern Med* 2014. [PMID 25378978](https://pubmed.ncbi.nlm.nih.gov/25378978/)
 - Barichello T et al. **Attenuation of cognitive impairment by the nonbacteriolytic antibiotic daptomycin in Wistar rats submitted to pneumococcal meningitis.** *BMC Neurosci* 2013. [PMID 23548182](https://pubmed.ncbi.nlm.nih.gov/23548182/)
 - Grandgirard D et al. **Attenuation of cerebrospinal fluid inflammation by the nonbacteriolytic antibiotic daptomycin versus that by ceftriaxone in experimental pneumococcal meningitis.** *Antimicrob Agents Chemother* 2010. [PMID 20065062](https://pubmed.ncbi.nlm.nih.gov/20065062/)
 - Koedel U et al. **New understandings on the pathophysiology of bacterial meningitis.** *Curr Opin Infect Dis* 2010. [PMID 20216309](https://pubmed.ncbi.nlm.nih.gov/20216309/)
-- Kashyap RS et al. **Changes in cerebrospinal fluid cytokine expression in tuberculous meningitis patients with treatment.** *Neuroimmunomodulation* 2010. [PMID 20407285](https://pubmed.ncbi.nlm.nih.gov/20407285/)
 - Grandgirard D et al. **Prevention of brain injury by the nonbacteriolytic antibiotic daptomycin in experimental pneumococcal meningitis.** *Antimicrob Agents Chemother* 2007. [PMID 17371820](https://pubmed.ncbi.nlm.nih.gov/17371820/)
 - Spreer A et al. **Reduced release of pneumolysin by Streptococcus pneumoniae in vitro and in vivo after treatment with nonbacteriolytic antibiotics in comparison to ceftriaxone.** *Antimicrob Agents Chemother* 2003. [PMID 12878534](https://pubmed.ncbi.nlm.nih.gov/12878534/)
 - Tuomanen EI **Pathogenesis of pneumococcal inflammation: otitis media.** *Vaccine* 2000. [PMID 11163461](https://pubmed.ncbi.nlm.nih.gov/11163461/)
@@ -407,15 +403,11 @@
 *Antibiotic CSF penetration and pharmacokinetics*
 
 - Polášková L et al. **Population pharmacokinetics of vancomycin in serum and cerebrospinal fluid: variability in cerebrospinal fluid concentrations despite targeted serum exposure.** *Antimicrob Agents Chemother* 2026. [PMID 42294654](https://pubmed.ncbi.nlm.nih.gov/42294654/)
-- Abdelgawad N et al. **Population Pharmacokinetics of Rifampicin in Plasma and Cerebrospinal Fluid in Adults With Tuberculosis Meningitis.** *J Infect Dis* 2025. [PMID 40295169](https://pubmed.ncbi.nlm.nih.gov/40295169/)
-- Calderin JM et al. **Population pharmacokinetics of pyrazinamide and isoniazid in plasma and cerebrospinal fluid from South African adults with tuberculous meningitis.** *Antimicrob Agents Chemother* 2025. [PMID 40590723](https://pubmed.ncbi.nlm.nih.gov/40590723/)
 - Boast A et al. **Population pharmacokinetic modeling of ceftriaxone in cerebrospinal fluid in children: should we be using once- or twice-daily dosing for meningitis?.** *Antimicrob Agents Chemother* 2024. [PMID 39377581](https://pubmed.ncbi.nlm.nih.gov/39377581/)
-- Abdelgawad N et al. **Population Pharmacokinetic Analysis of Rifampicin in Plasma, Cerebrospinal Fluid, and Brain Extracellular Fluid in South African Children with Tuberculous Meningitis.** *Antimicrob Agents Chemother* 2023. [PMID 36815838](https://pubmed.ncbi.nlm.nih.gov/36815838/)
 - Ewoldt TMJ et al. **Plasma protein binding of ceftriaxone in critically ill patients: can we predict unbound fractions?.** *J Antimicrob Chemother* 2023. [PMID 36849582](https://pubmed.ncbi.nlm.nih.gov/36849582/)
 - Sanz-Codina M et al. **Comparison of ultrafiltration and microdialysis for ceftriaxone protein-binding determination.** *J Antimicrob Chemother* 2023. [PMID 36433819](https://pubmed.ncbi.nlm.nih.gov/36433819/)
 - Karvouniaris M et al. **Current Perspectives on the Diagnosis and Management of Healthcare-Associated Ventriculitis and Meningitis.** *Infect Drug Resist* 2022. [PMID 35250284](https://pubmed.ncbi.nlm.nih.gov/35250284/)
 - Ishikawa M et al. **Evaluation of association between parameters related to penetration into cerebrospinal fluid and the microbiological efficacy of vancomycin in patients with bacterial meningitis.** *J Chemother* 2022. [PMID 34913849](https://pubmed.ncbi.nlm.nih.gov/34913849/)
-- Maranchick NF et al. **Cerebrospinal fluid concentrations of fluoroquinolones and carbapenems in tuberculosis meningitis.** *Front Pharmacol* 2022. [PMID 36578553](https://pubmed.ncbi.nlm.nih.gov/36578553/)
 - Leegwater E et al. **Population pharmacokinetics of ceftriaxone administered as continuous or intermittent infusion in critically ill patients.** *J Antimicrob Chemother* 2020. [PMID 32129853](https://pubmed.ncbi.nlm.nih.gov/32129853/)
 - Cai Y et al. **Comparation of vancomycin penetration into cerebrospinal fluid in postoperative intracranial infection and community-acquired meningitis patients.** *J Clin Pharm Ther* 2019. [PMID 30367822](https://pubmed.ncbi.nlm.nih.gov/30367822/)
 - Ishikawa M et al. **Correlation between vancomycin penetration into cerebrospinal fluid and protein concentration in cerebrospinal fluid/serum albumin ratio.** *J Infect Chemother* 2019. [PMID 30424949](https://pubmed.ncbi.nlm.nih.gov/30424949/)
@@ -423,7 +415,6 @@
 - Beach JE et al. **Penetration of Vancomycin into the Cerebrospinal Fluid: A Systematic Review.** *Clin Pharmacokinet* 2017. [PMID 28528396](https://pubmed.ncbi.nlm.nih.gov/28528396/)
 - Li J et al. **Pharmacokinetics and cerebrospinal fluid penetration of norvancomycin in Chinese adult patients.** *Int J Antimicrob Agents* 2017. [PMID 28366660](https://pubmed.ncbi.nlm.nih.gov/28366660/)
 - Prásil P et al. **[Penetration of ceftriaxone into the cerebrospinal fluid and its relationship to inflammatory markers during bacterial meningitis].** *Klin Mikrobiol Infekc Lek* 2010. [PMID 20503158](https://pubmed.ncbi.nlm.nih.gov/20503158/)
-- Donald PR **Cerebrospinal fluid concentrations of antituberculosis agents in adults and children.** *Tuberculosis (Edinb)* 2010. [PMID 20709598](https://pubmed.ncbi.nlm.nih.gov/20709598/)
 - Buke AC et al. **Does dexamethasone affect ceftriaxone [corrected] penetration into cerebrospinal fluid in adult bacterial meningitis.** *Int J Antimicrob Agents* 2003. [PMID 12727079](https://pubmed.ncbi.nlm.nih.gov/12727079/)
 - Cabellos C et al. **Experimental study of LY333328 (oritavancin), alone and in combination, in therapy of cephalosporin-resistant pneumococcal meningitis.** *Antimicrob Agents Chemother* 2003. [PMID 12760866](https://pubmed.ncbi.nlm.nih.gov/12760866/)
 - Martínez-Lacasa J et al. **Experimental study of the efficacy of vancomycin, rifampicin and dexamethasone in the therapy of pneumococcal meningitis.** *J Antimicrob Chemother* 2002. [PMID 11864951](https://pubmed.ncbi.nlm.nih.gov/11864951/)
@@ -437,14 +428,9 @@
 - Klein NC et al. **Third-generation cephalosporins.** *Med Clin North Am* 1995. [PMID 7791418](https://pubmed.ncbi.nlm.nih.gov/7791418/)
 - Klugman KP et al. **Bactericidal activity against cephalosporin-resistant Streptococcus pneumoniae in cerebrospinal fluid of children with acute bacterial meningitis.** *Antimicrob Agents Chemother* 1995. [PMID 8540704](https://pubmed.ncbi.nlm.nih.gov/8540704/)
 - París MM et al. **Evaluation of CP-99,219, a new fluoroquinolone, for treatment of experimental penicillin- and cephalosporin-resistant pneumococcal meningitis.** *Antimicrob Agents Chemother* 1995. [PMID 7574509](https://pubmed.ncbi.nlm.nih.gov/7574509/)
-- Bressolle F et al. **Pefloxacin clinical pharmacokinetics.** *Clin Pharmacokinet* 1994. [PMID 7882634](https://pubmed.ncbi.nlm.nih.gov/7882634/)
 - Fauvelle F et al. **Pharmacokinetics of ceftriaxone during plasma exchange in polyarteritis nodosa patients.** *Antimicrob Agents Chemother* 1994. [PMID 7979282](https://pubmed.ncbi.nlm.nih.gov/7979282/)
 - París MM et al. **Effect of dexamethasone on therapy of experimental penicillin- and cephalosporin-resistant pneumococcal meningitis.** *Antimicrob Agents Chemother* 1994. [PMID 8092832](https://pubmed.ncbi.nlm.nih.gov/8092832/)
-- Strenkoski LC et al. **Cefpirome clinical pharmacokinetics.** *Clin Pharmacokinet* 1993. [PMID 8261711](https://pubmed.ncbi.nlm.nih.gov/8261711/)
 - Nau R et al. **Penetration of rifampicin into the cerebrospinal fluid of adults with uninflamed meninges.** *J Antimicrob Chemother* 1992. [PMID 1506352](https://pubmed.ncbi.nlm.nih.gov/1506352/)
-- Kaojarern S et al. **Effect of steroids on cerebrospinal fluid penetration of antituberculous drugs in tuberculous meningitis.** *Clin Pharmacol Ther* 1991. [PMID 1988241](https://pubmed.ncbi.nlm.nih.gov/1988241/)
-- Kowalsky SF et al. **Fluconazole: a new antifungal agent.** *Clin Pharm* 1991. [PMID 2040125](https://pubmed.ncbi.nlm.nih.gov/2040125/)
-- Walker RC et al. **The fluoroquinolones.** *Mayo Clin Proc* 1991. [PMID 1749294](https://pubmed.ncbi.nlm.nih.gov/1749294/)
 - Blumer J **Pharmacokinetics of ceftriaxone.** *Hosp Pract (Off Ed)* 1991. [PMID 1918224](https://pubmed.ncbi.nlm.nih.gov/1918224/)
 - Cherubin CE et al. **Penetration of newer cephalosporins into cerebrospinal fluid.** *Rev Infect Dis* 1989. [PMID 2672238](https://pubmed.ncbi.nlm.nih.gov/2672238/)
 - Yuk JH et al. **Clinical pharmacokinetics of ceftriaxone.** *Clin Pharmacokinet* 1989. [PMID 2686882](https://pubmed.ncbi.nlm.nih.gov/2686882/)
@@ -459,9 +445,7 @@
 
 - Ohata Y et al. **Cerebrospinal pharmacokinetic and pharmacodynamic analysis of efficacy of meropenem in paediatric patients with bacterial meningitis.** *Int J Antimicrob Agents* 2019. [PMID 31279154](https://pubmed.ncbi.nlm.nih.gov/31279154/)
 - Fujimoto K et al. **Therapeutic effect of meropenem on an experimental guinea pig model of meningitis with type b β-lactamase-nonproducing ampicillin-resistant Haemophilus influenzae.** *J Infect Chemother* 2013. [PMID 23203217](https://pubmed.ncbi.nlm.nih.gov/23203217/)
-- Heemskerk D et al. **Intensified treatment with high dose rifampicin and levofloxacin compared to standard treatment for adult patients with tuberculous meningitis (TBM-IT): protocol for a randomized controlled trial.** *Trials* 2011. [PMID 21288325](https://pubmed.ncbi.nlm.nih.gov/21288325/)
 - Ostergaard C et al. **High cerebrospinal fluid (CSF) penetration and potent bactericidal activity in CSF of NZ2114, a novel plectasin variant, during experimental pneumococcal meningitis.** *Antimicrob Agents Chemother* 2009. [PMID 19188395](https://pubmed.ncbi.nlm.nih.gov/19188395/)
-- Ikawa K **[Personalized optimization of beta-lactam regimens based on studies of the pharmacokinetics-pharmacodynamics at the target sites].** *Yakugaku Zasshi* 2009. [PMID 19571517](https://pubmed.ncbi.nlm.nih.gov/19571517/)
 - Morikawa Y et al. **Clinical significance of cerebrospinal fluid inhibitory titers of antibiotics, based on pharmacokinetic/pharmacodynamic parameters, in the treatment of bacterial meningitis.** *J Infect Chemother* 2009. [PMID 19688242](https://pubmed.ncbi.nlm.nih.gov/19688242/)
 - Chavanet P **[Presumptive bacterial meningitis in adults: initial antimicrobial therapy].** *Med Mal Infect* 2009. [PMID 19428207](https://pubmed.ncbi.nlm.nih.gov/19428207/)
 - Tsumura R et al. **The pharmacokinetics and pharmacodynamics of meropenem in the cerebrospinal fluid of neurosurgical patients.** *J Chemother* 2008. [PMID 19028626](https://pubmed.ncbi.nlm.nih.gov/19028626/)
@@ -469,7 +453,6 @@
 - Stucki A et al. **Daptomycin produces an enhanced bactericidal activity compared to ceftriaxone, measured by [3H]choline release in the cerebrospinal fluid, in experimental meningitis due to a penicillin-resistant pneumococcal strain without lysing its cell wall.** *Antimicrob Agents Chemother* 2007. [PMID 17371817](https://pubmed.ncbi.nlm.nih.gov/17371817/)
 - Ellis JM et al. **Pharmacodynamic evaluation of meropenem and cefotaxime for pediatric meningitis: a report from the OPTAMA program.** *Paediatr Drugs* 2006. [PMID 16608373](https://pubmed.ncbi.nlm.nih.gov/16608373/)
 - Cottagnoud P et al. **Fluoroquinolones in the Treatment of Meningitis.** *Curr Infect Dis Rep* 2003. [PMID 12866985](https://pubmed.ncbi.nlm.nih.gov/12866985/)
-- Martínez-Rodríguez JE et al. **Nonconvulsive status epilepticus associated with cephalosporins in patients with renal failure.** *Am J Med* 2001. [PMID 11498064](https://pubmed.ncbi.nlm.nih.gov/11498064/)
 - Andes DR et al. **Pharmacokinetics and pharmacodynamics of antibiotics in meningitis.** *Infect Dis Clin North Am* 1999. [PMID 10470557](https://pubmed.ncbi.nlm.nih.gov/10470557/)
 - Trostdorf F et al. **Quinupristin/dalfopristin attenuates the inflammatory response and reduces the concentration of neuron-specific enolase in the cerebrospinal fluid of rabbits with experimental Streptococcus pneumoniae meningitis.** *J Antimicrob Chemother* 1999. [PMID 10381105](https://pubmed.ncbi.nlm.nih.gov/10381105/)
 - Lutsar I et al. **Pharmacodynamics of gatifloxacin in cerebrospinal fluid in experimental cephalosporin-resistant pneumococcal meningitis.** *Antimicrob Agents Chemother* 1998. [PMID 9756771](https://pubmed.ncbi.nlm.nih.gov/9756771/)
@@ -477,7 +460,6 @@
 - Tarasi A et al. **Activity of quinupristin/dalfopristin against Streptococcus pneumoniae in vitro and in vivo in the rabbit model of experimental meningitis.** *J Antimicrob Chemother* 1997. [PMID 9511076](https://pubmed.ncbi.nlm.nih.gov/9511076/)
 - Schmidt H et al. **Rifabutin for experimental pneumococcal meningitis.** *Chemotherapy* 1997. [PMID 9209783](https://pubmed.ncbi.nlm.nih.gov/9209783/)
 - Lutsar I et al. **Pharmacodynamics and bactericidal activity of ceftriaxone therapy in experimental cephalosporin-resistant pneumococcal meningitis.** *Antimicrob Agents Chemother* 1997. [PMID 9371342](https://pubmed.ncbi.nlm.nih.gov/9371342/)
-- Bergogne-Bérézin E **[Therapeutic applications of tissue pharmacokinetics of antibiotics].** *Presse Med* 1996. [PMID 8685189](https://pubmed.ncbi.nlm.nih.gov/8685189/)
 - Nau R et al. **Activity of fosfomycin in a rabbit model of experimental pneumococcal meningitis.** *J Antimicrob Chemother* 1995. [PMID 8821598](https://pubmed.ncbi.nlm.nih.gov/8821598/)
 - Aujard Y et al. **[Treatment of bacterial meningitis in newborn infants and children].** *Rev Prat* 1994. [PMID 7984914](https://pubmed.ncbi.nlm.nih.gov/7984914/)
 - Bryan JP et al. **Therapy of experimental meningitis due to Salmonella enteritidis.** *Antimicrob Agents Chemother* 1992. [PMID 1510418](https://pubmed.ncbi.nlm.nih.gov/1510418/)
@@ -512,13 +494,10 @@
 
 *Dexamethasone: trials and meta-analyses*
 
-- Donovan J et al. **Genotype-stratified adjunctive dexamethasone for tuberculous meningitis in HIV-negative adults: a randomized controlled phase 3 trial.** *Nat Med* 2026. [PMID 41540106](https://pubmed.ncbi.nlm.nih.gov/41540106/)
-- Donovan J et al. **Adjunctive Dexamethasone for Tuberculous Meningitis in HIV-Positive Adults.** *N Engl J Med* 2023. [PMID 37819954](https://pubmed.ncbi.nlm.nih.gov/37819954/)
 - Fisher J et al. **Non-corticosteroid adjuvant therapies for acute bacterial meningitis.** *Cochrane Database Syst Rev* 2021. [PMID 34813078](https://pubmed.ncbi.nlm.nih.gov/34813078/)
 - Zainel A et al. **Bacterial Meningitis in Children: Neurological Complications, Associated Risk Factors, and Prevention.** *Microorganisms* 2021. [PMID 33807653](https://pubmed.ncbi.nlm.nih.gov/33807653/)
 - Rayanakorn A et al. **Comparative efficacy of antibiotic(s) alone or in combination of corticosteroids in adults with acute bacterial meningitis: A systematic review and network meta-analysis.** *PLoS One* 2020. [PMID 32469959](https://pubmed.ncbi.nlm.nih.gov/32469959/)
 - Davis LE **Acute Bacterial Meningitis.** *Continuum (Minneap Minn)* 2018. [PMID 30273239](https://pubmed.ncbi.nlm.nih.gov/30273239/)
-- Prasad K et al. **Corticosteroids for managing tuberculous meningitis.** *Cochrane Database Syst Rev* 2016. [PMID 27121755](https://pubmed.ncbi.nlm.nih.gov/27121755/)
 - Brouwer MC et al. **Corticosteroids for acute bacterial meningitis.** *Cochrane Database Syst Rev* 2015. [PMID 26362566](https://pubmed.ncbi.nlm.nih.gov/26362566/)
 - Ogunlesi TA et al. **Adjuvant corticosteroids for reducing death in neonatal bacterial meningitis.** *Cochrane Database Syst Rev* 2015. [PMID 26560739](https://pubmed.ncbi.nlm.nih.gov/26560739/)
 - Brouwer MC et al. **Corticosteroids for acute bacterial meningitis.** *Cochrane Database Syst Rev* 2013. [PMID 23733364](https://pubmed.ncbi.nlm.nih.gov/23733364/)
@@ -530,7 +509,6 @@
 - Vardakas KZ et al. **Adjunctive dexamethasone therapy for bacterial meningitis in adults: a meta-analysis of randomized controlled trials.** *Eur J Neurol* 2009. [PMID 19475753](https://pubmed.ncbi.nlm.nih.gov/19475753/)
 - van de Beek D et al. **Corticosteroids for acute bacterial meningitis.** *Cochrane Database Syst Rev* 2007. [PMID 17253505](https://pubmed.ncbi.nlm.nih.gov/17253505/)
 - McIntyre P **Should dexamethasone be part of routine therapy of bacterial meningitis in industrialised countries?.** *Adv Exp Med Biol* 2005. [PMID 16107073](https://pubmed.ncbi.nlm.nih.gov/16107073/)
-- Thwaites GE et al. **Dexamethasone for the treatment of tuberculous meningitis in adolescents and adults.** *N Engl J Med* 2004. [PMID 15496623](https://pubmed.ncbi.nlm.nih.gov/15496623/)
 - van de Beek D et al. **Corticosteroids in acute bacterial meningitis.** *Cochrane Database Syst Rev* 2003. [PMID 12918010](https://pubmed.ncbi.nlm.nih.gov/12918010/)
 - Qazi SA et al. **Dexamethasone and bacterial meningitis in Pakistan.** *Arch Dis Child* 1996. [PMID 9014599](https://pubmed.ncbi.nlm.nih.gov/9014599/)
 - Macaluso A et al. **Dexamethasone adjunctive therapy for bacterial meningitis in children: a retrospective study in Brazil.** *Ann Trop Paediatr* 1996. [PMID 8893947](https://pubmed.ncbi.nlm.nih.gov/8893947/)
@@ -542,16 +520,10 @@
 
 *Dexamethasone: mechanism and timing*
 
-- Peng Y et al. **Glucocorticoids Disrupt Skeletal Angiogenesis Through Transrepression of NF-κB-Mediated Preosteoclast Pdgfb Transcription in Young Mice.** *J Bone Miner Res* 2020. [PMID 32078184](https://pubmed.ncbi.nlm.nih.gov/32078184/)
 - Bally L et al. **Inhibition of Hippocampal Regeneration by Adjuvant Dexamethasone in Experimental Infant Rat Pneumococcal Meningitis.** *Antimicrob Agents Chemother* 2016. [PMID 26824948](https://pubmed.ncbi.nlm.nih.gov/26824948/)
 - Liechti FD et al. **Bacterial meningitis: insights into pathogenesis and evaluation of new treatment options: a perspective from experimental studies.** *Future Microbiol* 2015. [PMID 26119836](https://pubmed.ncbi.nlm.nih.gov/26119836/)
-- De Bosscher K et al. **Selective modulation of the glucocorticoid receptor can distinguish between transrepression of NF-κB and AP-1.** *Cell Mol Life Sci* 2014. [PMID 23784308](https://pubmed.ncbi.nlm.nih.gov/23784308/)
-- Bougarne N et al. **PPARalpha blocks glucocorticoid receptor alpha-mediated transactivation but cooperates with the activated glucocorticoid receptor alpha for transrepression on NF-kappaB.** *Proc Natl Acad Sci U S A* 2009. [PMID 19376972](https://pubmed.ncbi.nlm.nih.gov/19376972/)
-- Catley M **Dissociated steroids.** *ScientificWorldJournal* 2007. [PMID 17450306](https://pubmed.ncbi.nlm.nih.gov/17450306/)
 - Weisfelt M et al. **Dexamethasone treatment in adults with pneumococcal meningitis: risk factors for death.** *Eur J Clin Microbiol Infect Dis* 2006. [PMID 16470361](https://pubmed.ncbi.nlm.nih.gov/16470361/)
 - Lutsar I et al. **Factors influencing the anti-inflammatory effect of dexamethasone therapy in experimental pneumococcal meningitis.** *J Antimicrob Chemother* 2003. [PMID 12951330](https://pubmed.ncbi.nlm.nih.gov/12951330/)
-- Adcock IM **Glucocorticoid-regulated transcription factors.** *Pulm Pharmacol Ther* 2001. [PMID 11448148](https://pubmed.ncbi.nlm.nih.gov/11448148/)
-- Werbajh S et al. **RAC-3 is a NF-kappa B coactivator.** *FEBS Lett* 2000. [PMID 11094166](https://pubmed.ncbi.nlm.nih.gov/11094166/)
 - Barnes PJ **Anti-inflammatory actions of glucocorticoids: molecular mechanisms.** *Clin Sci (Lond)* 1998. [PMID 9854452](https://pubmed.ncbi.nlm.nih.gov/9854452/)
 - Lauritsen A et al. **Adjunctive corticosteroid therapy in bacterial meningitis.** *Scand J Infect Dis* 1995. [PMID 8588129](https://pubmed.ncbi.nlm.nih.gov/8588129/)
 - Scheinman RI et al. **Characterization of mechanisms involved in transrepression of NF-kappa B by activated glucocorticoid receptors.** *Mol Cell Biol* 1995. [PMID 7823959](https://pubmed.ncbi.nlm.nih.gov/7823959/)
@@ -609,7 +581,6 @@
 - Emiroglu M et al. **Recurrent meningitis by Streptococcus pneumoniae in a girl with cochlear implant and head trauma despite 13-valent conjugated pneumococcal vaccine.** *Arch Argent Pediatr* 2019. [PMID 31339278](https://pubmed.ncbi.nlm.nih.gov/31339278/)
 - Lucas MJ et al. **Neurological sequelae of bacterial meningitis.** *J Infect* 2016. [PMID 27105658](https://pubmed.ncbi.nlm.nih.gov/27105658/)
 - Wasson JD et al. **Contemporary surgical issues in paediatric cochlear implantation.** *Int J Audiol* 2016. [PMID 27266370](https://pubmed.ncbi.nlm.nih.gov/27266370/)
-- Neo WL et al. **Reversible hearing loss following cryptococcal meningitis: case study.** *J Laryngol Otol* 2016. [PMID 27210482](https://pubmed.ncbi.nlm.nih.gov/27210482/)
 - Liu CC et al. **The Impact of Postmeningitic Labyrinthitis Ossificans on Speech Performance After Pediatric Cochlear Implantation.** *Otol Neurotol* 2015. [PMID 26536413](https://pubmed.ncbi.nlm.nih.gov/26536413/)
 - Wei BP et al. **Pneumococcal meningitis post-cochlear implantation: preventative measures.** *Otolaryngol Head Neck Surg* 2010. [PMID 20970694](https://pubmed.ncbi.nlm.nih.gov/20970694/)
 - Wei BP et al. **Pneumococcal meningitis post-cochlear implantation: potential routes of infection and pathophysiology.** *Otolaryngol Head Neck Surg* 2010. [PMID 20970686](https://pubmed.ncbi.nlm.nih.gov/20970686/)
@@ -632,13 +603,11 @@
 
 *Cognitive sequelae and the dentate gyrus*
 
-- Ashwin JV et al. **Cognitive impairment in tuberculous meningitis: Systematic review & meta-analysis.** *Indian J Tuberc* 2026. [PMID 41831920](https://pubmed.ncbi.nlm.nih.gov/41831920/)
 - Fortova A et al. **Serum and cerebrospinal fluid phosphorylated neurofilament heavy subunit as a marker of neuroaxonal damage in tick-borne encephalitis.** *J Gen Virol* 2022. [PMID 35506983](https://pubmed.ncbi.nlm.nih.gov/35506983/)
 - Kloek AT et al. **Individual responsiveness of macrophage migration inhibitory factor predicts long-term cognitive impairment after bacterial meningitis.** *Acta Neuropathol Commun* 2021. [PMID 33407905](https://pubmed.ncbi.nlm.nih.gov/33407905/)
 - Giridharan VV et al. **Receptor for Advanced Glycation End Products (RAGE) Mediates Cognitive Impairment Triggered by Pneumococcal Meningitis.** *Neurotherapeutics* 2021. [PMID 32886341](https://pubmed.ncbi.nlm.nih.gov/32886341/)
 - de Queiroz KB et al. **Vitamin B(12) is neuroprotective in experimental pneumococcal meningitis through modulation of hippocampal DNA methylation.** *J Neuroinflammation* 2020. [PMID 32238192](https://pubmed.ncbi.nlm.nih.gov/32238192/)
 - Xu D et al. **Brain-derived neurotrophic factor reduces inflammation and hippocampal apoptosis in experimental Streptococcus pneumoniae meningitis.** *J Neuroinflammation* 2017. [PMID 28778220](https://pubmed.ncbi.nlm.nih.gov/28778220/)
-- Rohlwink UK et al. **Biomarkers of Cerebral Injury and Inflammation in Pediatric Tuberculous Meningitis.** *Clin Infect Dis* 2017. [PMID 28605426](https://pubmed.ncbi.nlm.nih.gov/28605426/)
 - Liechti FD et al. **The mood-stabilizer lithium prevents hippocampal apoptosis and improves spatial memory in experimental meningitis.** *PLoS One* 2014. [PMID 25409333](https://pubmed.ncbi.nlm.nih.gov/25409333/)
 - Barichello T et al. **Vitamin B6 prevents cognitive impairment in experimental pneumococcal meningitis.** *Exp Biol Med (Maywood)* 2014. [PMID 24903161](https://pubmed.ncbi.nlm.nih.gov/24903161/)
 - Barichello T et al. **Pathophysiology of neonatal acute bacterial meningitis.** *J Med Microbiol* 2013. [PMID 23946474](https://pubmed.ncbi.nlm.nih.gov/23946474/)
@@ -650,7 +619,6 @@
 - Hoogman M et al. **Cognitive outcome in adults after bacterial meningitis.** *J Neurol Neurosurg Psychiatry* 2007. [PMID 17353256](https://pubmed.ncbi.nlm.nih.gov/17353256/)
 - Gianinazzi C et al. **Caspase-3 mediates hippocampal apoptosis in pneumococcal meningitis.** *Acta Neuropathol* 2003. [PMID 12677451](https://pubmed.ncbi.nlm.nih.gov/12677451/)
 - Leib SL et al. **Dexamethasone aggravates hippocampal apoptosis and learning deficiency in pneumococcal meningitis in infant rats.** *Pediatr Res* 2003. [PMID 12788989](https://pubmed.ncbi.nlm.nih.gov/12788989/)
-- Berger RP et al. **Neuron-specific enolase and S100B in cerebrospinal fluid after severe traumatic brain injury in infants and children.** *Pediatrics* 2002. [PMID 11826241](https://pubmed.ncbi.nlm.nih.gov/11826241/)
 - Loeffler JM et al. **The free radical scavenger alpha-phenyl-tert-butyl nitrone aggravates hippocampal apoptosis and learning deficits in experimental pneumococcal meningitis.** *J Infect Dis* 2001. [PMID 11110643](https://pubmed.ncbi.nlm.nih.gov/11110643/)
 - Irazuzta JE et al. **Serum cleaved Tau protein and neurobehavioral battery of tests as markers of brain injury in experimental bacterial meningitis.** *Brain Res* 2001. [PMID 11532253](https://pubmed.ncbi.nlm.nih.gov/11532253/)
 - Tumani H et al. **Inhibition of glutamine synthetase in rabbit pneumococcal meningitis is associated with neuronal apoptosis in the dentate gyrus.** *Glia* 2000. [PMID 10696140](https://pubmed.ncbi.nlm.nih.gov/10696140/)
@@ -712,22 +680,18 @@
 
 - Burstein B et al. **Prediction of Bacteremia and Bacterial Meningitis Among Febrile Infants Aged 28 Days or Younger.** *JAMA* 2026. [PMID 41359314](https://pubmed.ncbi.nlm.nih.gov/41359314/)
 - Allos H et al. **Aseptic meningitis: a foundation review.** *Curr Opin Infect Dis* 2025. [PMID 40152185](https://pubmed.ncbi.nlm.nih.gov/40152185/)
-- Parri N et al. **Procalcitonin in Pediatric Emergency Medicine.** *Adv Pediatr* 2025. [PMID 40582754](https://pubmed.ncbi.nlm.nih.gov/40582754/)
 - Cuesta G et al. **An Assessment of a New Rapid Multiplex PCR Assay for the Diagnosis of Meningoencephalitis.** *Diagnostics (Basel)* 2024. [PMID 38667448](https://pubmed.ncbi.nlm.nih.gov/38667448/)
 - Ivaska L et al. **Distinguishing community-acquired bacterial and viral meningitis: Microbes and biomarkers.** *J Infect* 2024. [PMID 38307149](https://pubmed.ncbi.nlm.nih.gov/38307149/)
 - de Souza MB et al. **Multiplex PCR to Streptococcus pneumoniae serotype identification directly in cerebrospinal fluid samples.** *Eur J Clin Microbiol Infect Dis* 2023. [PMID 36662376](https://pubmed.ncbi.nlm.nih.gov/36662376/)
 - Obaro S et al. **Comparison of bacterial culture with BioFire® FilmArray® multiplex PCR screening of archived cerebrospinal fluid specimens from children with suspected bacterial meningitis in Nigeria.** *BMC Infect Dis* 2023. [PMID 37784010](https://pubmed.ncbi.nlm.nih.gov/37784010/)
 - Doria-Medina R et al. **[Spontaneous intracranial hypotension].** *Lakartidningen* 2023. [PMID 37782313](https://pubmed.ncbi.nlm.nih.gov/37782313/)
 - Park N et al. **Comparison of Four International Guidelines on the Utility of Cranial Imaging Before Lumbar Puncture in Adults with Bacterial Meningitis.** *Clin Neuroradiol* 2022. [PMID 35181803](https://pubmed.ncbi.nlm.nih.gov/35181803/)
-- Rose E **Pediatric Fever.** *Emerg Med Clin North Am* 2021. [PMID 34215406](https://pubmed.ncbi.nlm.nih.gov/34215406/)
-- Setianingrum F et al. **Pulmonary cryptococcosis: A review of pathobiology and clinical aspects.** *Med Mycol* 2019. [PMID 30329097](https://pubmed.ncbi.nlm.nih.gov/30329097/)
 - Albuquerque RC et al. **Multiplex-PCR for diagnosis of bacterial meningitis.** *Braz J Microbiol* 2019. [PMID 30796713](https://pubmed.ncbi.nlm.nih.gov/30796713/)
 - Costerus JM et al. **Cranial Computed Tomography, Lumbar Puncture, and Clinical Deterioration in Bacterial Meningitis: A Nationwide Cohort Study.** *Clin Infect Dis* 2018. [PMID 29522090](https://pubmed.ncbi.nlm.nih.gov/29522090/)
 - Velissaris D et al. **The Role of Procalcitonin in the Diagnosis of Meningitis: A Literature Review.** *J Clin Med* 2018. [PMID 29891780](https://pubmed.ncbi.nlm.nih.gov/29891780/)
 - Sulaiman T et al. **Acute versus subacute community-acquired meningitis: Analysis of 611 patients.** *Medicine (Baltimore)* 2017. [PMID 28885354](https://pubmed.ncbi.nlm.nih.gov/28885354/)
 - Salazar L et al. **Cranial Imaging Before Lumbar Puncture in Adults With Community-Acquired Meningitis: Clinical Utility and Adherence to the Infectious Diseases Society of America Guidelines.** *Clin Infect Dis* 2017. [PMID 28369295](https://pubmed.ncbi.nlm.nih.gov/28369295/)
 - Vikse J et al. **The role of serum procalcitonin in the diagnosis of bacterial meningitis in adults: a systematic review and meta-analysis.** *Int J Infect Dis* 2015. [PMID 26188130](https://pubmed.ncbi.nlm.nih.gov/26188130/)
-- Schoeman JF et al. **Tuberculous meningitis.** *Handb Clin Neurol* 2013. [PMID 23622321](https://pubmed.ncbi.nlm.nih.gov/23622321/)
 - Roos KL et al. **Bacterial meningitis.** *Handb Clin Neurol* 2010. [PMID 20109674](https://pubmed.ncbi.nlm.nih.gov/20109674/)
 - Kastenbauer S et al. **Cranial CT before lumbar puncture in suspected meningitis.** *N Engl J Med* 2002. [PMID 11961158](https://pubmed.ncbi.nlm.nih.gov/11961158/)
 - Tattevin P et al. **Cranial CT before lumbar puncture in suspected meningitis.** *N Engl J Med* 2002. [PMID 11963945](https://pubmed.ncbi.nlm.nih.gov/11963945/)
@@ -742,7 +706,6 @@
 - Glimåker M et al. **Lumbar Puncture Performed Promptly or After Neuroimaging in Acute Bacterial Meningitis in Adults: A Prospective National Cohort Study Evaluating Different Guidelines.** *Clin Infect Dis* 2018. [PMID 29020334](https://pubmed.ncbi.nlm.nih.gov/29020334/)
 - van Ettekoven CN et al. **Update on community-acquired bacterial meningitis: guidance and challenges.** *Clin Microbiol Infect* 2017. [PMID 28478238](https://pubmed.ncbi.nlm.nih.gov/28478238/)
 - van de Beek D et al. **ESCMID guideline: diagnosis and treatment of acute bacterial meningitis.** *Clin Microbiol Infect* 2016. [PMID 27062097](https://pubmed.ncbi.nlm.nih.gov/27062097/)
-- Sotgiu G et al. **The ERS-endorsed official ATS/CDC/IDSA clinical practice guidelines on treatment of drug-susceptible tuberculosis.** *Eur Respir J* 2016. [PMID 27587550](https://pubmed.ncbi.nlm.nih.gov/27587550/)
 - Chia D et al. **Adherence to standard of care in the diagnosis and treatment of suspected bacterial meningitis.** *Am J Med Qual* 2015. [PMID 25085865](https://pubmed.ncbi.nlm.nih.gov/25085865/)
 - Brouwer MC et al. **Dilemmas in the diagnosis of acute community-acquired bacterial meningitis.** *Lancet* 2012. [PMID 23141617](https://pubmed.ncbi.nlm.nih.gov/23141617/)
 - Kim KS **Acute bacterial meningitis in infants and children.** *Lancet Infect Dis* 2010. [PMID 20129147](https://pubmed.ncbi.nlm.nih.gov/20129147/)
@@ -760,35 +723,17 @@
 
 - Goraya SA et al. **Current modeling approaches for drug delivery to the central nervous system.** *Ther Deliv* 2026. [PMID 42248803](https://pubmed.ncbi.nlm.nih.gov/42248803/)
 - Jiang W et al. **Biguanide-functionalized peptide mimics effectively combat drug-resistant ESKAPE pathogens and meningitis.** *Nat Commun* 2025. [PMID 41365877](https://pubmed.ncbi.nlm.nih.gov/41365877/)
-- GBD 2021 Global Sepsis Collaborators **Global, regional, and national sepsis incidence and mortality, 1990-2021: a systematic analysis.** *Lancet Glob Health* 2025. [PMID 41135560](https://pubmed.ncbi.nlm.nih.gov/41135560/)
-- GBD 2023 Disease and Injury and Risk Factor Collaborators **Burden of 375 diseases and injuries, risk-attributable burden of 88 risk factors, and healthy life expectancy in 204 countries and territories, including 660 subnational locations, 1990-2023: a systematic analysis for the Global Burden of Disease Study 2023.** *Lancet* 2025. [PMID 41092926](https://pubmed.ncbi.nlm.nih.gov/41092926/)
-- GBD 2023 Chronic Kidney Disease Collaborators **Global, regional, and national burden of chronic kidney disease in adults, 1990-2023, and its attributable risk factors: a systematic analysis for the Global Burden of Disease Study 2023.** *Lancet* 2025. [PMID 41213283](https://pubmed.ncbi.nlm.nih.gov/41213283/)
 - Moreno R et al. **Rationale and Methodological Approach Underlying the Development of the Sequential Organ Failure Assessment (SOFA)-2 Score: A Consensus Statement.** *JAMA Netw Open* 2025. [PMID 41159829](https://pubmed.ncbi.nlm.nih.gov/41159829/)
-- GBD 2021 Stroke Risk Factor Collaborators **Global, regional, and national burden of stroke and its risk factors, 1990-2021: a systematic analysis for the Global Burden of Disease Study 2021.** *Lancet Neurol* 2024. [PMID 39304265](https://pubmed.ncbi.nlm.nih.gov/39304265/)
-- van Os W et al. **Pharmacokinetic/pharmacodynamic model-based optimization of temocillin dosing strategies for the treatment of systemic infections.** *J Antimicrob Chemother* 2024. [PMID 39030832](https://pubmed.ncbi.nlm.nih.gov/39030832/)
 - Lu T et al. **gPKPDviz: A flexible R shiny tool for pharmacokinetic/pharmacodynamic simulations using mrgsolve.** *CPT Pharmacometrics Syst Pharmacol* 2024. [PMID 38082557](https://pubmed.ncbi.nlm.nih.gov/38082557/)
-- Ponthier L et al. **Application of machine-learning models to predict the ganciclovir and valganciclovir exposure in children using a limited sampling strategy.** *Antimicrob Agents Chemother* 2024. [PMID 39194260](https://pubmed.ncbi.nlm.nih.gov/39194260/)
-- Gronich N **Central Nervous System Medications: Pharmacokinetic and Pharmacodynamic Considerations for Older Adults.** *Drugs Aging* 2024. [PMID 38814377](https://pubmed.ncbi.nlm.nih.gov/38814377/)
-- Mensah GA et al. **Global Burden of Cardiovascular Diseases and Risks, 1990-2022.** *J Am Coll Cardiol* 2023. [PMID 38092509](https://pubmed.ncbi.nlm.nih.gov/38092509/)
-- Hooijmaijers R et al. **Building an adaptive dose simulation framework to aid dose and schedule selection.** *CPT Pharmacometrics Syst Pharmacol* 2023. [PMID 37574587](https://pubmed.ncbi.nlm.nih.gov/37574587/)
 - Xu J et al. **Establishment and application of population pharmacokinetics model of vancomycin in infants with meningitis.** *Pediatr Neonatol* 2022. [PMID 34544677](https://pubmed.ncbi.nlm.nih.gov/34544677/)
 - Chauzy A et al. **A Minimal Physiologically Based Pharmacokinetic Model to Characterize CNS Distribution of Metronidazole in Neuro Care ICU Patients.** *Antibiotics (Basel)* 2022. [PMID 36289950](https://pubmed.ncbi.nlm.nih.gov/36289950/)
-- Heitman AM et al. **A Physiologically-Based Pharmacokinetic Model of the Brain Considering Regional Lipid Variance.** *J Pharmacol Exp Ther* 2022. [PMID 36167416](https://pubmed.ncbi.nlm.nih.gov/36167416/)
 - Papaioannou V et al. **Hydrocephalus and the neuro-intensivist: CSF hydrodynamics at the bedside.** *Intensive Care Med Exp* 2022. [PMID 35618965](https://pubmed.ncbi.nlm.nih.gov/35618965/)
-- Le Louedec F et al. **Easy and reliable maximum a posteriori Bayesian estimation of pharmacokinetic parameters with the open-source R package mapbayr.** *CPT Pharmacometrics Syst Pharmacol* 2021. [PMID 34342170](https://pubmed.ncbi.nlm.nih.gov/34342170/)
 - Mazamay S et al. **The environmental drivers of bacterial meningitis epidemics in the Democratic Republic of Congo, central Africa.** *PLoS Negl Trop Dis* 2020. [PMID 33027266](https://pubmed.ncbi.nlm.nih.gov/33027266/)
-- Eckhardt M et al. **A systems approach to infectious disease.** *Nat Rev Genet* 2020. [PMID 32060427](https://pubmed.ncbi.nlm.nih.gov/32060427/)
-- Luo W et al. **The dose regimen formulation of tilmicosin against Lawsonia intracellularis in pigs by pharmacokinetic-pharmacodynamic (PK-PD) model.** *Microb Pathog* 2020. [PMID 32707311](https://pubmed.ncbi.nlm.nih.gov/32707311/)
-- Cossarizza A et al. **Guidelines for the use of flow cytometry and cell sorting in immunological studies (second edition).** *Eur J Immunol* 2019. [PMID 31633216](https://pubmed.ncbi.nlm.nih.gov/31633216/)
-- Sy SKB et al. **A model-based analysis of pharmacokinetic-pharmacodynamic (PK/PD) indices of avibactam against Pseudomonas aeruginosa.** *Clin Microbiol Infect* 2019. [PMID 30394361](https://pubmed.ncbi.nlm.nih.gov/30394361/)
 - Elmokadem A et al. **Quantitative Systems Pharmacology and Physiologically-Based Pharmacokinetic Modeling With mrgsolve: A Hands-On Tutorial.** *CPT Pharmacometrics Syst Pharmacol* 2019. [PMID 31652028](https://pubmed.ncbi.nlm.nih.gov/31652028/)
-- Smits A et al. **Physiologically based pharmacokinetic (PBPK) modeling and simulation in neonatal drug development: how clinicians can contribute.** *Expert Opin Drug Metab Toxicol* 2019. [PMID 30554542](https://pubmed.ncbi.nlm.nih.gov/30554542/)
 - Donatelli D et al. **A comparison of two mathematical models of the cerebrospinal fluid dynamics.** *Math Biosci Eng* 2019. [PMID 31137239](https://pubmed.ncbi.nlm.nih.gov/31137239/)
 - Asamoah JKK et al. **Mathematical Modelling of Bacterial Meningitis Transmission Dynamics with Control Measures.** *Comput Math Methods Med* 2018. [PMID 29780431](https://pubmed.ncbi.nlm.nih.gov/29780431/)
 - Mirkhani A et al. **Using Predictive Model for Screening Bacterial Meningitis in National Surveillance System in Iran.** *Stud Health Technol Inform* 2018. [PMID 29968622](https://pubmed.ncbi.nlm.nih.gov/29968622/)
 - Koutangni T et al. **Compartmental models for seasonal hyperendemic bacterial meningitis in the African meningitis belt.** *Epidemiol Infect* 2018. [PMID 30264686](https://pubmed.ncbi.nlm.nih.gov/30264686/)
-- Pasquini L et al. **Gadolinium-Based Contrast Agent-Related Toxicities.** *CNS Drugs* 2018. [PMID 29508245](https://pubmed.ncbi.nlm.nih.gov/29508245/)
-- Vodovotz Y et al. **Solving Immunology?.** *Trends Immunol* 2017. [PMID 27986392](https://pubmed.ncbi.nlm.nih.gov/27986392/)
 - Yamamoto Y et al. **Microdialysis: the Key to Physiologically Based Model Prediction of Human CNS Target Site Concentrations.** *AAPS J* 2017. [PMID 28281195](https://pubmed.ncbi.nlm.nih.gov/28281195/)
 - Wilson MH **Monro-Kellie 2.0: The dynamic vascular and venous pathophysiological components of intracranial pressure.** *J Cereb Blood Flow Metab* 2016. [PMID 27174995](https://pubmed.ncbi.nlm.nih.gov/27174995/)
 - Nielsen EI et al. **Pharmacokinetic-pharmacodynamic modeling of antibacterial drugs.** *Pharmacol Rev* 2013. [PMID 23803529](https://pubmed.ncbi.nlm.nih.gov/23803529/)
@@ -796,47 +741,6 @@
 - Linninger AA et al. **A mathematical model of blood, cerebrospinal fluid and brain dynamics.** *J Math Biol* 2009. [PMID 19219605](https://pubmed.ncbi.nlm.nih.gov/19219605/)
 - Nielsen EI et al. **Semimechanistic pharmacokinetic/pharmacodynamic model for assessment of activity of antibacterial agents from time-kill curve experiments.** *Antimicrob Agents Chemother* 2007. [PMID 17060524](https://pubmed.ncbi.nlm.nih.gov/17060524/)
 - Lakin WD et al. **A whole-body mathematical model for intracranial pressure dynamics.** *J Math Biol* 2003. [PMID 12673511](https://pubmed.ncbi.nlm.nih.gov/12673511/)
-- Odenholt I **Ertapenem: a new carbapenem.** *Expert Opin Investig Drugs* 2001. [PMID 11772242](https://pubmed.ncbi.nlm.nih.gov/11772242/)
 - Ambrose PG Jr et al. **Antimicrobial pharmacodynamics.** *Med Clin North Am* 2000. [PMID 11155851](https://pubmed.ncbi.nlm.nih.gov/11155851/)
-- Rundell A et al. **The humoral immune response to Haemophilus influenzae type b: a mathematical model based on T-zone and germinal center B-cell dynamics.** *J Theor Biol* 1998. [PMID 9778443](https://pubmed.ncbi.nlm.nih.gov/9778443/)
 - Ursino M et al. **A simple mathematical model of the interaction between intracranial pressure and cerebral hemodynamics.** *J Appl Physiol (1985)* 1997. [PMID 9104864](https://pubmed.ncbi.nlm.nih.gov/9104864/)
-- Renard L et al. **Pharmacokinetic-pharmacodynamic model for spiramycin in staphylococcal mastitis.** *J Vet Pharmacol Ther* 1996. [PMID 8735415](https://pubmed.ncbi.nlm.nih.gov/8735415/)
 - Johnson RN et al. **Intracranial pressure regulation: a comparative model of cerebrospinal fluid systems.** *TIT J Life Sci* 1978. [PMID 754343](https://pubmed.ncbi.nlm.nih.gov/754343/)
-
----
-
-## 모델 파라미터가 어느 문헌에 걸려 있는가
-
-| 모델 요소 | 값 | 근거가 있는 섹션 |
-|-----------|-----|------------------|
-| CSF 균 밀도 (발현 시) | 10⁵–10⁸ CFU/mL | 1, 13 |
-| 폐렴균 CSF 증식률 μ_max | 0.85 /h (배가 49 분) | 13 |
-| 세프트리악손 CSF 침투율 | 총농도 2–10 % | 12 |
-| 세프트리악손 단백결합 포화 | f_u 0.076 → 0.167 | 12 |
-| 반코마이신 CSF 침투율 | 총농도 2–13 % | 12 |
-| 리팜핀 CSF 침투율 | 10–20 %, 염증 비의존 | 12 |
-| β-락탐 살균속도 | −0.5 ~ −0.7 log₁₀ CFU/mL/h | 13 |
-| 반코마이신 살균속도 | −0.3 ~ −0.4 log₁₀ CFU/mL/h | 13 |
-| 용해성 대 비용해성 수확량 | Y_rif ≈ 0.15 × Y_βlactam | 11 |
-| CSF TNF-α | 100–1,000 pg/mL | 5 |
-| CSF IL-6 | 10⁴–10⁶ pg/mL | 5 |
-| CSF MMP-9 | 100–1,000 ng/mL | 6 |
-| CSF 백혈구 (폐렴균) | 1,000–5,000 /µL | 1, 22 |
-| CSF 단백 | 100–500 mg/dL | 1, 22 |
-| CSF 포도당 비 | <0.4 (약 70 %) | 10, 22 |
-| CSF 락테이트 | >3.5 mmol/L (흔히 6–12) | 10 |
-| 알부민 지수 Q_alb | 정상 <8 → 수막염 30–100+ | 7 |
-| CSF 생성률 Q_f | 0.35 mL/min (500 mL/일) | 8 |
-| CSF 유출저항 R_out | 정상 6–10 mmHg/(mL/min) | 8 |
-| 압력-용적 지수 PVI | ≈25 mL | 8 |
-| 두개내압 | 정상 7–15 → 25–40 mmHg | 8 |
-| 허혈 임계 CBF | <25 mL/100 g/min | 9 |
-| 덱사메타손 용법 | 0.15 mg/kg q6h × 4 일 | 15 |
-| 덱사메타손 사망률 효과 (폐렴균) | 34 % → 14 % | 15 |
-| 덱사메타손 불량결과 | 52 % → 26 % | 15 |
-| 중증 난청 (소아 Hib) | ~15 % → ~5 % | 15, 18 |
-| 난청 (폐렴균 성인) | 어떤 난청 20–30 % | 18 |
-| 뇌경색 (폐렴균) | 15–25 % | 9 |
-| 항생제 지연 | 6 h 초과 시 예후 악화 | 20 |
-| 세팔로스포린 내성 MIC | 최대 4 mg/L | 14 |
-

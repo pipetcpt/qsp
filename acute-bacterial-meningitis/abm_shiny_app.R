@@ -23,6 +23,7 @@ library(mrgsolve)
 library(dplyr)
 library(ggplot2)
 library(tidyr)
+library(gridExtra)   # v2: used by grid.arrange in tabs 2, 5, 6, 7, 8, 9
 
 source("abm_mrgsolve_model.R")
 
@@ -52,7 +53,8 @@ ui <- fluidPage(
   tags$p(style = "color:#444;",
          HTML("손상 flux = <b>k_kill(t) · N(t) · Y_lysis · (1 − E_dex(t))</b> — ",
               "이 곱은 <b>첫 항생제 투여 직후</b>에 최대가 된다. ",
-              "그래서 스테로이드는 그 봉우리보다 <b>먼저</b> 켜져 있어야 한다.")),
+              "그래서 스테로이드는 그 봉우리보다 <b>먼저</b> 켜져 있는 것이 이론상 유리하다 ",
+              "(v2 검증: 0–4 h 시점 차이의 사망 영향은 0.5 %p 미만).")),
 
   sidebarLayout(
     sidebarPanel(
@@ -77,6 +79,7 @@ ui <- fluidPage(
       hr(), h4("덱사메타손 — 이 앱의 중심 조작기"),
       checkboxInput("use_dex", "덱사메타손 0.15 mg/kg q6h", TRUE),
       sliderInput("dex_time", "투여 시점 (항생제 기준, h)", -2, 24, -0.33, step = 0.33),
+      helpText("음수이면 덱사메타손을 발현 시점(0 h)에 주고 항생제를 그만큼 늦춘다 (zero_shift)."),
       sliderInput("dex_days", "투여 기간 (일)", 1, 4, 4, step = 1),
 
       hr(), h4("보조요법"),
@@ -222,7 +225,10 @@ ui <- fluidPage(
                  h4("이 모델이 어떻게 검증되었는가"),
                  verbatimTextOutput("txt_checks"),
                  hr(),
-                 h4("수치검증이 잡아낸 결함"),
+                 h4("문헌 보정 비교 (abm_calibration.csv)"),
+                 tableOutput("cal"),
+                 hr(),
+                 h4("검증 기록"),
                  htmlOutput("txt_bugs"))
       )
     )
@@ -294,12 +300,12 @@ server <- function(input, output, session) {
   ## ---------------------------------------------------------------- tab 1
   output$tbl_profile <- renderTable({
     d <- D()[1, ]
-    data.frame(
-      항목 = c("CSF 균 밀도 (CFU/mL)", "균혈증 (CFU/mL)", "CSF 백혈구 (/µL)",
+    data.frame(check.names = FALSE,
+      "항목" = c("CSF 균 밀도 (CFU/mL)", "균혈증 (CFU/mL)", "CSF 백혈구 (/µL)",
                "CSF 단백 (mg/dL)", "CSF 포도당 (mg/dL)", "CSF 포도당비",
                "CSF 락테이트 (mmol/L)", "알부민 지수 Q_alb", "장벽 투과성 Pb",
                "ICP (mmHg)", "CPP (mmHg)", "체온 (°C)", "SOFA"),
-      발현시 = c(sprintf("%.1e", 10^input$logN0), sprintf("%.1e", 10^input$logNb0),
+      "발현시" = c(sprintf("%.1e", 10^input$logN0), sprintf("%.1e", 10^input$logNb0),
                  sprintf("%.0f", d$PMN), sprintf("%.0f", d$PROT_CSF),
                  sprintf("%.1f", d$GLC_CSF), sprintf("%.2f", d$GLCR),
                  sprintf("%.1f", d$LAC_CSF), sprintf("%.0f", d$QALB),
@@ -310,11 +316,11 @@ server <- function(input, output, session) {
 
   output$tbl_endpoints <- renderTable({
     e <- E()
-    data.frame(
-      엔드포인트 = c("CSF 멸균 (h)", "부착 아집단 제거 (h)", "최고 ICP (mmHg)",
+    data.frame(check.names = FALSE,
+      "엔드포인트" = c("CSF 멸균 (h)", "부착 아집단 제거 (h)", "최고 ICP (mmHg)",
                      "최저 CPP (mmHg)", "청력역치 이동 (dB)", "인지 z",
                      "사망확률 (%)", "급성 위험 적분"),
-      값 = c(ifelse(is.na(e$sterile_h), "미달성", sprintf("%.1f", e$sterile_h)),
+      "값" = c(ifelse(is.na(e$sterile_h), "미달성", sprintf("%.1f", e$sterile_h)),
              ifelse(is.na(e$adh_clear_h), "미달성", sprintf("%.1f", e$adh_clear_h)),
              sprintf("%.1f", e$peak_ICP), sprintf("%.1f", e$min_CPP),
              sprintf("%.1f", e$hear_dB), sprintf("%.2f", e$cog_z),
@@ -368,11 +374,11 @@ server <- function(input, output, session) {
   output$tbl_pk <- renderTable({
     e <- E()
     mic <- as.numeric(input$mic_cef)
-    data.frame(
-      지표 = c("CEF CSF AUC (mg·h/L)", "VAN CSF AUC (mg·h/L)",
+    data.frame(check.names = FALSE,
+      "지표" = c("CEF CSF AUC (mg·h/L)", "VAN CSF AUC (mg·h/L)",
                sprintf("CEF T>4×MIC (h)  [4×MIC = %.2f]", 4 * mic),
                "VAN T>4×MIC (h)  [4 mg/L]", "최고 Pb"),
-      값 = c(sprintf("%.0f", D()$AUC_CEF[nrow(D())]),
+      "값" = c(sprintf("%.0f", D()$AUC_CEF[nrow(D())]),
              sprintf("%.0f", e$AUC_van), sprintf("%.1f", e$T_cef_4MIC),
              sprintf("%.1f", e$T_van_4MIC), sprintf("%.1f", e$peak_Pb)))
   }, striped = TRUE)
@@ -401,9 +407,9 @@ server <- function(input, output, session) {
 
   output$tbl_ster <- renderTable({
     e <- E()
-    data.frame(
-      항목 = c("CSF 유리균 멸균", "부착 아집단 제거", "간극"),
-      시간_h = c(ifelse(is.na(e$sterile_h), "미달성", sprintf("%.1f", e$sterile_h)),
+    data.frame(check.names = FALSE,
+      "항목" = c("CSF 유리균 멸균", "부착 아집단 제거", "간극"),
+      "시간_h" = c(ifelse(is.na(e$sterile_h), "미달성", sprintf("%.1f", e$sterile_h)),
                  ifelse(is.na(e$adh_clear_h), "미달성", sprintf("%.1f", e$adh_clear_h)),
                  ifelse(is.na(e$adh_clear_h) | is.na(e$sterile_h), "—",
                         sprintf("%.1f", e$adh_clear_h - e$sterile_h))))
@@ -496,13 +502,13 @@ server <- function(input, output, session) {
   output$tbl_signflip <- renderTable({
     withProgress(message = "네 팔 비교 중...", {
       as.data.frame(claim3_signflip()) %>%
-        transmute(팔 = arm,
-                  멸균_h = round(sterile_h, 1),
+        transmute("팔" = arm,
+                  "멸균_h" = round(sterile_h, 1),
                   VAN_CSF_AUC = round(AUC_van, 0),
-                  최고_Pb = round(peak_Pb, 1),
-                  최고_ICP = round(peak_ICP, 1),
-                  청력_dB = round(hear_dB, 1),
-                  사망_pct = round(100 * p_death, 1))
+                  "최고_Pb" = round(peak_Pb, 1),
+                  "최고_ICP" = round(peak_ICP, 1),
+                  "청력_dB" = round(hear_dB, 1),
+                  "사망_pct" = round(100 * p_death, 1))
     })
   }, striped = TRUE)
 
@@ -531,13 +537,13 @@ server <- function(input, output, session) {
 
   output$tbl_panel <- renderTable({
     e <- E()
-    data.frame(
-      지표 = c("최고 백혈구 (/µL)", "최고 단백 (mg/dL)", "최저 포도당 (mg/dL)",
+    data.frame(check.names = FALSE,
+      "지표" = c("최고 백혈구 (/µL)", "최고 단백 (mg/dL)", "최저 포도당 (mg/dL)",
                "최고 락테이트 (mmol/L)", "최고 Q_alb"),
-      모델 = c(sprintf("%.0f", e$peak_PMN), sprintf("%.0f", e$peak_Prot),
+      "모델" = c(sprintf("%.0f", e$peak_PMN), sprintf("%.0f", e$peak_Prot),
                sprintf("%.1f", e$min_Glc), sprintf("%.1f", e$peak_Lac),
                sprintf("%.0f", e$peak_Qalb)),
-      문헌범위 = c("1,000–5,000", "100–500", "<40 (비 <0.4)", ">3.5 (흔히 6–12)",
+      "문헌범위" = c("1,000–5,000", "100–500", "<40 (비 <0.4)", ">3.5 (흔히 6–12)",
                    "30–100+"))
   }, striped = TRUE)
 
@@ -581,12 +587,12 @@ server <- function(input, output, session) {
   output$tbl_out <- renderTable({
     e <- E()
     d <- D()[nrow(D()), ]
-    data.frame(
-      엔드포인트 = c("사망확률 (%)", "청력역치 이동 (dB)", "어떤 난청 (>25 dB)",
+    data.frame(check.names = FALSE,
+      "엔드포인트" = c("사망확률 (%)", "청력역치 이동 (dB)", "어떤 난청 (>25 dB)",
                      "중증 난청 (>60 dB)", "인지 z", "국소결손 확률",
                      "피질 생존분율", "치상핵 생존분율", "유모세포 생존분율",
                      "미로 골화"),
-      값 = c(sprintf("%.1f", 100 * e$p_death), sprintf("%.1f", e$hear_dB),
+      "값" = c(sprintf("%.1f", 100 * e$p_death), sprintf("%.1f", e$hear_dB),
              ifelse(e$hear_dB > 25, "예", "아니오"),
              ifelse(e$hear_dB > 60, "예", "아니오"),
              sprintf("%.2f", e$cog_z), sprintf("%.2f", d$FOCAL),
@@ -597,12 +603,12 @@ server <- function(input, output, session) {
   output$p_hazard <- renderPlot({
     d <- D()[nrow(D()), ]
     p <- as.list(param(mod))
-    df <- data.frame(
-      성분 = c("ICP", "CPP", "SOFA", "허혈", "균혈증", "CSF 감염", "기저", "구조손상"),
-      기여 = c(p$h_icp * d$I_ICP, p$h_cpp * d$I_CPP, p$h_sofa * d$I_SOFA,
+    df <- data.frame(check.names = FALSE,
+      "성분" = c("ICP", "CPP", "SOFA", "허혈", "균혈증", "CSF 감염", "기저", "구조손상"),
+      "기여" = c(p$h_icp * d$I_ICP, p$h_cpp * d$I_CPP, p$h_sofa * d$I_SOFA,
                p$h_isch * d$I_ISCH, p$h_bact * d$I_BACT, p$h_ncsf * d$I_NCSF,
                p$h0 * d$time, p$h_cort_final * (1 - d$NCORT)))
-    ggplot(df, aes(reorder(성분, 기여), 기여)) +
+    ggplot(df, aes(reorder(.data[["성분"]], .data[["기여"]]), .data[["기여"]])) +
       geom_col(fill = "firebrick", alpha = 0.8) + coord_flip() +
       labs(x = NULL, y = "누적 위험 기여", title = "무엇이 실제로 죽이는가") +
       theme_abm
@@ -636,16 +642,16 @@ server <- function(input, output, session) {
 
   ## ---------------------------------------------------------------- tab 11
   allsc <- eventReactive(input$run_all, {
-    withProgress(message = "26 시나리오...", run_all_scenarios())
+    withProgress(message = "28 시나리오...", run_all_scenarios())
   })
   output$tbl_all <- renderTable({
     allsc() %>%
-      transmute(id, 시나리오 = label,
-                멸균_h = round(sterile_h, 1), 부착제거_h = round(adh_clear_h, 1),
-                최고ICP = round(peak_ICP, 1), 최저CPP = round(min_CPP, 1),
-                최저포도당 = round(min_Glc, 1), 최고Lac = round(peak_Lac, 1),
-                청력dB = round(hear_dB, 1), 인지z = round(cog_z, 2),
-                사망pct = round(100 * p_death, 1))
+      transmute(id, "시나리오" = label,
+                "멸균_h" = round(sterile_h, 1), "부착제거_h" = round(adh_clear_h, 1),
+                "최고ICP" = round(peak_ICP, 1), "최저CPP" = round(min_CPP, 1),
+                "최저포도당" = round(min_Glc, 1), "최고Lac" = round(peak_Lac, 1),
+                "청력dB" = round(hear_dB, 1), "인지z" = round(cog_z, 2),
+                "사망pct" = round(100 * p_death, 1))
   }, striped = TRUE)
 
   coh <- eventReactive(input$run_coh, {
@@ -653,51 +659,48 @@ server <- function(input, output, session) {
   })
   output$tbl_coh <- renderTable({
     c0 <- coh()
-    rbind(
-      c0 %>% transmute(환자 = as.character(id), 균량 = round(logN0, 1),
-                       지연h = delay_h, 숙주방어 = host_def,
-                       사망_DEX무 = round(100 * death_no_dex, 1),
-                       사망_DEX유 = round(100 * death_dex, 1),
-                       청력_DEX무 = round(dB_no_dex, 1),
-                       청력_DEX유 = round(dB_dex, 1)),
-      data.frame(환자 = "평균", 균량 = NA, 지연h = NA, 숙주방어 = NA,
-                 사망_DEX무 = round(100 * mean(c0$death_no_dex), 1),
-                 사망_DEX유 = round(100 * mean(c0$death_dex), 1),
-                 청력_DEX무 = round(mean(c0$dB_no_dex), 1),
-                 청력_DEX유 = round(mean(c0$dB_dex), 1)))
+    t1 <- c0 %>% transmute("환자" = as.character(id), "균량" = round(logN0, 1),
+                       "지연h" = delay_h, "숙주방어" = host_def,
+                       "사망_DEX무" = round(100 * death_no_dex, 1),
+                       "사망_DEX유" = round(100 * death_dex, 1),
+                       "청력_DEX무" = round(dB_no_dex, 1),
+                       "청력_DEX유" = round(dB_dex, 1))
+    avg <- t1[1, ]
+    avg[1, ] <- list("평균", NA, NA, NA,
+                     round(100 * mean(c0$death_no_dex), 1),
+                     round(100 * mean(c0$death_dex), 1),
+                     round(mean(c0$dB_no_dex), 1), round(mean(c0$dB_dex), 1))
+    rbind(t1, avg)
   }, striped = TRUE)
 
   ## ---------------------------------------------------------------- tab 12
   output$txt_checks <- renderPrint(structural_checks())
 
+  output$cal <- renderTable({
+    x <- tryCatch(read.csv("abm_calibration.csv", check.names = FALSE),
+                  error = function(e) abm_validate(write_csv = FALSE))
+    x
+  }, striped = TRUE)
+
   output$txt_bugs <- renderUI({
     HTML(paste0(
-      "<p>이 모델의 방정식은 R 런타임이 없는 환경에서 작성되었기 때문에, ",
-      "먼저 의존성 없는 Python RK4 (<code>abm_reference_python.py</code>) 로 ",
-      "독립 구현하고 실제로 적분해서 검증했다. 그 과정에서 <b>32개의 실제 결함</b>",
-      "이 드러났다. 전체 목록은 그 파일의 머리말 [F1]–[F32] 에 있고, ",
-      "실행 로그 전문은 <code>abm_reference_output.txt</code> 다. 구조를 바꾼 ",
-      "것들만 옮기면:</p><ul>",
-      "<li><b>F1</b> 포도당 소비항에 기질 의존성이 없어 CSF 포도당이 0 이 된 뒤에도 ",
-      "소비가 계속되었다 → 락테이트 243 mmol/L (실측 6–12). 락테이트는 포도당에서만 ",
-      "나온다.</li>",
-      "<li><b>F14</b> 혈중 세균에 수용력이 없어 N_b 가 2×10¹⁰ CFU/mL 로 발산하고 ",
-      "그것이 CSF 를 역오염시켰다.</li>",
-      "<li><b>F15</b> 삼투압 환산에 분자량 182 대신 18.2 를 써서 만니톨 0.5 g/kg 이 ",
-      "혈장 삼투압을 113 mOsm/kg 올렸다 (실제 11.3). 10배 단위오류.</li>",
-      "<li><b>F16</b> 위험함수가 영구손상을 14일 내내 적분해서 회복한 환자도 ",
-      "사망확률 99 % 가 되었고, 26개 시나리오 중 22개가 구분되지 않았다.</li>",
-      "<li><b>F17</b> 자동조절 공식이 자동조절을 <i>해로운</i> 것으로 만들었다 — ",
-      "CPP 38 에서 자동조절이 남은 환자가 압력수동 환자보다 더 허혈했다.</li>",
-      "<li><b>F28</b> ICP·CPP 위험항이 선형이면 'CPP 45 를 100 h' 와 'CPP 5 를 10 h' ",
-      "가 같은 위험이 된다. 경증의 지속적 이탈이 위험함수를 지배했다.</li>",
-      "<li><b>F29</b> 세균 소멸 하한을 도함수 블록 안에 쓰면 불연속 스위치가 되어 ",
-      "적분기를 멈춘다. mrgsolve 판은 상태를 건드리지 않고 보고 임계값으로만 ",
-      "멸균을 판정한다.</li>",
-      "<li><b>F30</b> 위험함수 계수를 눈으로 맞추는 대신 성분별 적분을 상태변수로 ",
-      "추가해, 임상시험 목표치(폐렴균 사망 34 %/14 %)에 대해 <i>산술로</i> 풀었다. ",
-      "해는 모든 계수에 대한 단일 배율 0.30 이었다.</li>",
-      "</ul>"))
+      "<p><b>v2 검증 (2026-12-09, Claude Code · claude-opus-5-5)</b>: v1 은 R 런타임 없이 ",
+      "Python RK4 재구현으로만 점검되었다. R/mrgsolve 2.0.1 에서 실제로 실행해 보니 ",
+      "모델 파일이 파싱되지 않았고 (모델 문자열 안의 아포스트로피), 다음 결함이 있었다:</p><ul>",
+      "<li><b>V1</b> CSF 유출저항이 CSF 단백의 <i>절대값</i>으로 구동되어, 감염이 ",
+      "사라진 정상 CSF 에서도 ICP 가 17.5 mmHg 에 머물렀다 → 정상 상한 (45 mg/dL) 초과분으로 구동, ",
+      "회복 후 ICP 9.5 mmHg.</li>",
+      "<li><b>V2</b> 삼투요법에 하한이 없어 글리세롤이 뇌수분을 −170 mL 까지 빼냈고, ",
+      "그 뒤 회복항이 ICP 를 오히려 올렸다 → 제거 가능한 수분 풀과 양방향 삼투 기울기.</li>",
+      "<li><b>V3</b> 혈중 세균을 CSF 농도로 죽였다 → 유리 혈장 농도로.</li>",
+      "<li><b>보정</b> 반코마이신 CSF 침투 (CSF/혈청 0.11 → 0.18–0.30, Ricard 2007) 와 ",
+      "MIC 0.5 mg/L. 그 결과 '반코마이신 + 덱사메타손 = 멸균 2배 지연·순손해' 는 ",
+      "'멸균 +28 % 지연, 순이득' 으로 바뀌었다.</li>",
+      "<li><b>Shiny</b> gridExtra 의존성 미선언, 한글 인자명 때문에 UTF-8 이 아닌 로캘에서 앱이 ",
+      "파싱되지 않던 문제를 고쳤다.</li></ul>",
+      "<p>v1 이 Python 점검으로 찾은 F1–F33 (포도당 기질 의존성, 혈중 수용력, 만니톨 분자량, ",
+      "위험함수 구조 등)은 모델 파일의 'BUG FOUND' 주석에 남아 있다. ",
+      "전체 내용은 <code>abm_validation_report.md</code>.</p>"))
   })
 }
 

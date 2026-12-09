@@ -1,0 +1,82 @@
+
+Attaching package: ‘mrgsolve’
+
+The following object is masked from ‘package:stats’:
+
+    filter
+
+
+Attaching package: ‘dplyr’
+
+The following objects are masked from ‘package:stats’:
+
+    filter, lag
+
+The following objects are masked from ‘package:base’:
+
+    intersect, setdiff, setequal, union
+
+Building abm ... done.
+    id                       label sterile_h peak_ICP min_CPP peak_PMN min_Glc  hear_dB p_death
+1  S01             무치료 자연경과        NA     26.8    31.7     3608   0.325 115.8636  0.8095
+2  S02              CEF 단독 (t=0)      28.5     26.7    32.3     3364  26.077   0.2839  0.2645
+3  S03        DEX 0 h, CEF +0.33 h      31.8     25.3    39.0     1846  34.000   0.1392  0.1128
+4  S04        CEF + DEX 동시 (0 h)      30.5     25.3    39.0     1848  34.000   0.1285  0.1076
+5  S05              CEF + DEX +2 h      30.2     25.4    38.8     2089  34.000   0.1285  0.1094
+6  S06              CEF + DEX +4 h      30.2     25.5    38.5     2326  34.000   0.1286  0.1115
+7  S07             CEF + DEX +12 h      29.5     25.9    36.0     2960  29.420   0.1294  0.1241
+8  S08             CEF + DEX 1일만      30.5     25.9    37.1     1876  34.000   0.2127  0.1609
+9  S09             항생제 3 h 지연      40.2     25.5    38.4     2195  27.464   0.2371  0.1576
+10 S10             항생제 6 h 지연      47.8     25.7    37.8     2523   7.752   8.8999  0.1961
+11 S11            항생제 12 h 지연      58.2     26.0    35.8     2970   3.117  19.1848  0.2412
+12 S12      내성균(MIC 4) CEF 단독        NA     26.8    31.7     3607   4.190 116.4202  0.7826
+13 S13      내성균 + VAN, DEX 없음      39.0     26.8    32.0     3443  25.493   7.6385  0.3167
+14 S14          내성균 + VAN + DEX      49.8     25.4    38.8     1845  34.000   0.1999  0.1460
+15 S15    내성균 + VAN + RIF + DEX      22.0     25.3    39.2     1840  34.000   0.1115  0.0976
+16 S16           RIF 0 h, CEF +2 h      17.5     26.7    32.4     3342  26.239   0.2664  0.2509
+17 S17          CEF + DEX + 만니톨      30.5     26.6    38.2     1848  34.000   0.1285  0.1108
+18 S18        CEF + DEX + 글리세롤      30.5     29.5    38.8     1848  34.000   0.1285  0.1161
+19 S19            고균량 1e8 + DEX      39.0     25.4    38.7     1860  26.546   0.2663  0.1627
+20 S20       조기 저균량 1e5 + DEX      14.0     24.7    43.4     1681  34.000   0.0179  0.0340
+21 S21         고령/면역저하 + DEX      34.2     25.3    38.9     1850  34.000   0.1484  0.1188
+22 S22          CEF 지속주입 + DEX      30.5     25.3    39.0     1848  34.000   0.1285  0.1076
+23 S23      해열제만 (항생제 없음)        NA     26.8    31.7     3608   0.325 115.8676  0.8095
+24 S24        표준치료 CEF+VAN+DEX      13.8     25.3    39.0     1844  34.000   0.1282  0.0997
+25 S25  내성균 CEF지속주입+VAN+DEX      48.8     25.4    38.8     1844  34.000   0.2014  0.1458
+26 S26         표준치료 + EVD 배액      13.8     18.0    49.7     1844  34.000   0.1280  0.0517
+27 S27 CEF +0.33 h 단독 (S03 대조)      29.8     26.7    32.2     3382  25.943   0.2996  0.2740
+28 S28    CEF +2 h 단독 (S16 대조)      34.8     26.8    32.0     3450  25.442   8.0778  0.3185
+   target                                                         observed                               source                                                     model              
+1  Mortality, pneumococcal, placebo (cohort, no DEX)              34 %                                   de Gans 2002 (PMID 12432041)                               33 %               
+2  Mortality, pneumococcal, dexamethasone (cohort, DEX)           14 %                                   de Gans 2002 (PMID 12432041)                               15.8 %             
+3  Relative risk of death with DEX                                0.41                                   de Gans 2002 (PMID 12432041)                               0.48               
+4  Mortality, standard care CEF+VAN+DEX (S24)                     17-20 %                                Brouwer 2010 (PMID 20881273); Koelman 2022 (PMID 34036322) 10 %               
+5  Hearing loss >25 dB, no DEX (cohort fraction)                  22 %                                   Weisfelt 2006 (PMID 16426988)                              30 %               
+6  Vancomycin CSF/serum ratio with DEX (24-72 h)                  0.30 (CI 60 mg/kg/d)                   Ricard 2007 (PMID 17173226)                                0.18 (15 mg/kg q6h)
+7  Vancomycin CSF concentration with DEX (mg/L)                   7.9 (3.1-22.3)                         Ricard 2007 (PMID 17173226)                                7.2                
+8  Ceftriaxone CSF/serum ratio (24-72 h)                          0.015-0.10                             Nau 2010 (PMID 20930076)                                   0.056              
+9  CSF sterile, susceptible strain, CEF (h)                       <= 24-36 h                             Kanegaye 2001 (PMID 11694698)                              28.5               
+10 VAN + DEX vs VAN alone: sterilisation time (h)                 delayed by DEX (rabbit)                Paris 1994 (PMID 8092832); Cabellos 1995 (PMID 8540738)    49.8 vs 39.0       
+11 Rifampin added to VAN + DEX (S15 vs S14): mortality            maintained/improved efficacy (rabbit)  Martinez-Lacasa 2002 (PMID 11864951)                       9.8 vs 14.6 %      
+12 Antibiotic delay 6 h vs 0 h (S10 vs S04): odds ratio for death 8.4 for >6 h (unadjusted for severity) Proulx 2005 (PMID 15760921)                                2.02               
+13 ICP-targeted EVD (S26) vs standard (S24): mortality            10 vs 30 % (severe cases)              Glimaker 2014 (PMID 24667767)                              5.2 vs 10.0 %      
+14 Glycerol (S18) vs CEF+DEX (S04): mortality                     harm: 63 vs 49 % (Malawi)              Ajdukiewicz 2011 (PMID 21334262)                           11.6 vs 10.8 %     
+15 Mannitol 0.5 g/kg: ICP change at 1 h after dose (%)            -10 to -30 % (TBI)                     Marmarou 1978 (PMID 632857) / TBI literature               -13 %              
+16 Healthy steady state after clearance: ICP (mmHg)               7-15                                   Marmarou 1978 (PMID 632857)                                9.5                
+   verdict                                      
+1  match                                        
+2  near (2 points high)                         
+3  near                                         
+4  low (one typical patient, antibiotics at 0 h)
+5  high                                         
+6  low (intermittent dosing)                    
+7  match                                        
+8  match                                        
+9  match                                        
+10 match (direction)                            
+11 match (direction)                            
+12 miss (model OR ~2; observed OR confounded)   
+13 match (direction, smaller absolute effect)   
+14 miss (harm only +0.8 points)                 
+15 match (low end)                              
+16 match                                        

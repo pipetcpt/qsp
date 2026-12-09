@@ -4,45 +4,34 @@
 ##  급성 세균성 수막염 — 63-ODE QSP 모델 (mrgsolve)
 ##
 ##  -----------------------------------------------------------------------------
-##  Provenance / 이 파일이 만들어진 방식
+##  Validation status (v2, 2026-12-09) / 검증 상태
 ##  -----------------------------------------------------------------------------
-##  이 저장소 환경에는 R 런타임이 없었다.  그래서 아래 63개 방정식은 먼저
-##  의존성 없는 순수 Python RK4 로 독립 구현되어 (`abm_reference_python.py`)
-##  실제로 적분되었고, README.md 에 인용된 모든 숫자는 그 적분의 출력이며
-##  `abm_reference_output.txt` 는 그 실행 로그 전문이다.
+##  v1 was written without an R runtime and checked only against a Python RK4
+##  re-implementation.  In R the file did not parse (an apostrophe inside the
+##  single-quoted model string).  Once run in mrgsolve 2.0.1 three ODE defects
+##  appeared that the Python check had not caught, and v2 fixes them:
+##    V1  CSF outflow resistance was driven by the ABSOLUTE CSF protein, so a
+##        healthy CSF (30 mg/dL) held R_out at 0.55 and ICP at 17.5 mmHg for
+##        ever.  R_out is now driven by protein ABOVE normal (45 mg/dL) -> a
+##        cleared infection returns to R_out 0.167 and ICP 9.5 mmHg.
+##    V2  Osmotherapy had no floor: glycerol drove brain water to -170 mL and
+##        the resolution term then pushed ICP UP.  Water removal now scales
+##        with removable water (V_dehyd 15 mL below normal), and the gradient
+##        is two-way, so brain osmoles that outlast plasma osmoles give the
+##        known rebound.
+##    V3  Bloodstream bacteria were killed at the CSF kill rate.  They are now
+##        killed by FREE PLASMA concentrations.
+##  Calibration changes: vancomycin PS 1.4 -> 3.0 mL/h and efflux 10 -> 5 mL/h
+##  (CSF/serum 0.17-0.24 in inflamed meninges, Nau 2010; 0.3 under dex,
+##  Ricard 2007); vancomycin MIC default 1 -> 0.5 mg/L (modal for
+##  S. pneumoniae).  See abm_validation_report.md for the trial comparison.
 ##
-##  그렇게 했더니 **32개의 실제 결함**이 드러났다.  각각을 고친 자리에는
-##  "BUG FOUND" 주석을 남겼다 — QSP 모델을 읽는 사람은 어느 줄이 어려웠는지
-##  알 권리가 있다.  전체 목록은 abm_reference_python.py 머리말의 [F1]-[F32] 에
-##  있고, 그중 방정식 구조를 바꾼 것들만 여기 옮긴다:
-##
-##    F1   포도당 소비항에 기질 의존성이 없어 CSF 포도당이 0 으로 붕괴한 뒤에도
-##         호중구와 세균이 "없는 포도당"을 계속 먹었다 → 락테이트 243 mmol/L.
-##         락테이트는 포도당에서만 나온다.  소비항에 Michaelis-Menten 필수.
-##    F14  혈중 세균에 수용력이 없어 N_b 가 336 h 동안 2e10 CFU/mL 로 발산하고
-##         그것이 CSF 를 역오염시켰다.  logistic 수용력 추가.
-##    F15  삼투압 환산에 만니톨 MW 182 대신 18.2 를 써서 0.5 g/kg 이 혈장
-##         삼투압을 113 mOsm/kg 올렸다 (실제 11.3).  10배 단위오류.
-##    F16  위험함수가 영구손상 (1 − N_cort) 을 14일 내내 적분해서, 회복한
-##         환자도 사망확률 99 % 가 되었다.  구조손상은 종료시점 1회 평가.
-##    F17  자동조절 공식이 CPP<45 에서 자동조절이 남은 환자를 압력수동 환자보다
-##         더 허혈하게 만들었다.  자동조절은 결코 손해일 수 없다.
-##    F28  ICP·CPP 위험항이 선형이면 "CPP 45 를 100 h" 와 "CPP 5 를 10 h" 가
-##         같은 위험이 된다.  경증의 지속적 이탈이 위험함수를 지배해버렸다.
-##         2차식으로 교체.
-##    F33  t < 0 에 예정된 투여가 조용히 사라졌다 - 그리고 그것이 이 모델의
-##         중심 주장을 검증 불가능하게 만들고 있었다.  "덱사메타손을 첫 항생제보다
-##         20분 먼저"를 time = -0.33 으로 쓰면, 적분이 t = 0 에서 시작하므로 그
-##         용량은 평가되지 않는다.  그래서 "먼저 준 팔"의 실제 첫 투여는 두 번째
-##         용량이 들어가는 +5.67 h 였고, "타이밍이 무관하다"는 관찰은 생리가 아니라
-##         일정표 버그였다.  증거는 출력에 있었다: 리팜핀 2 h 선행 시나리오의 최고
-##         세포벽/용소/TNF 가 리팜핀 없는 시나리오와 소수점 두 자리까지 같았다.
-##         -> zero_shift() 로 전체 일정을 가장 이른 사건이 t=0 이 되도록 옮긴다.
-##    F29  세균 소멸 하한(floor)을 도함수 블록 안에 쓰면 안 된다 — 그것은
-##         불연속 스위치이고 적분기를 멈춘다.  Python 참조구현은 적분 스텝
-##         **사이**에서 하한을 적용하고, mrgsolve 판에서는 아예 상태를 건드리지
-##         않고 $TABLE 의 보고 임계값(N_c < 10 CFU/mL = 배양 검출한계)으로만
-##         멸균을 판정한다.  LSODA 는 하한 없이도 안정적으로 0 에 수렴한다.
+##  The original v1 notes on 33 defects found by the Python check (F1-F33)
+##  are kept as "BUG FOUND" comments where they changed an equation.
+##    F33 note: zero_shift() moves the whole schedule so the earliest event is
+##        at t = 0.  This makes a "drug X 2 h before antibiotic" arm ALSO a
+##        "antibiotic 2 h later" arm.  v2 adds the matching delayed-antibiotic
+##        controls (S27, S28) so the two effects can be separated.
 ##
 ##  -----------------------------------------------------------------------------
 ##  What the model is for / 이 모델의 구조적 약속
@@ -66,8 +55,17 @@
 ##  덱사메타손이 닫는다.  열리면 친수성 항생제가 들어오고(cluster 13) 동시에
 ##  알부민·호중구·물이 들어온다(cluster 6-9).  그래서 덱사메타손의 **부호는
 ##  약에 따라 갈린다**: 감수성 균주에 대한 세프트리악손은 C/MIC 여유가 200배라
-##  순이득이지만, 세팔로스포린 내성균에 대한 반코마이신은 여유가 없어 같은
-##  조작이 CSF 멸균을 2배 늦춘다.
+##  순이득이지만, 세팔로스포린 내성균에 대한 반코마이신은 여유가 적어 같은
+##  조작이 CSF 멸균을 늦춘다.
+##
+##  v2 검증에서 확인된 크기 (abm_validation_report.md §3):
+##    · 덱사메타손 시점 0 → +2 → +4 → +12 h 의 사망확률은 10.8 → 10.9 → 11.2
+##      → 12.4 % 이다.  이 모델에서 "항생제보다 먼저"의 이득은 계단이 아니라
+##      작고 완만하며, 덱사메타손 효과의 대부분은 4일 투여 동안의 장벽·염증
+##      억제에서 나온다 (1일만 투여하면 16.1 %).
+##    · 반코마이신 + 덱사메타손의 멸균 지연은 39 → 50 h (+28 %) 이고 순효과는
+##      여전히 이득이다 (사망 31.7 → 14.6 %).  v1 의 "2배 지연·순손해"는 반코마이신
+##      CSF 침투가 문헌보다 낮게 (CSF/혈청 0.11) 잡혀 있었기 때문이다.
 ##
 ##  -----------------------------------------------------------------------------
 ##  Compartment map (63 ODEs)
@@ -134,9 +132,9 @@ V2_van   : 30.0  : Peripheral volume (L)
 CL_van   :  4.0  : Clearance (L/h)
 Q_van    :  8.0  : Intercompartmental clearance (L/h)
 fu_van   :  0.50 : Free fraction
-PS_van   :  1.4  : CSF diffusion clearance at Pb=1 (mL/h)
-Eff_van  : 10.0  : CSF active efflux (mL/h)
-MIC_van  :  1.0  : MIC (mg/L)
+PS_van   :  3.0  : CSF diffusion clearance at Pb=1 (mL/h) [v2: 1.4 -> 3.0]
+Eff_van  :  5.0  : CSF active efflux (mL/h) [v2: 10 -> 5]
+MIC_van  :  0.5  : MIC (mg/L) - modal pneumococcal MIC [v2: 1 -> 0.5]
 Emax_van :  1.20 : Max kill rate (1/h)
 EC50r_van:  4.0  : C/MIC at half-maximal kill
 h_van    :  1.5  : Hill coefficient
@@ -177,6 +175,8 @@ MW_gly   : 92.0  : Glycerol molecular weight (g/mol)
 k_osm    :  1.20 : Brain water removal per mOsm gradient (mL/h per mOsm)
 k_osm_leak: 0.010: Osmole leak into brain (1/h)
 k_osm_br_out: 0.030 : Brain osmole washout (1/h)
+V_dehyd  : 15.0  : Water removable below normal brain water (mL) [v2]
+PROT_norm: 45.0  : Upper normal CSF protein (mg/dL) [v2]
 
 // ---------------------------- CSF physics ----------------------------------
 Vcsf     : 150.0 : CSF volume (mL)
@@ -201,7 +201,7 @@ k_seed   :  0.010: Blood to CSF seeding (per CFU/mL per h)
 mu_b     :  0.45 : Blood growth rate (1/h)
 k_clr_b  :  0.40 : Splenic/hepatic clearance (1/h)
 Nb_max   :  1e8  : Bloodstream carrying capacity (CFU/mL)
-kill_b_boost: 1.0 : Antibiotic kill applied to bloodstream
+kill_b_boost: 1.0 : Scale on plasma-driven bloodstream kill
 kphag_max:  0.15 : Max CSF phagocytic kill (1/h) - opsonin-poor space
 K_pmn_ph : 2500.0: PMN for half-maximal phagocytosis (cells/uL)
 K_comp   :  1.0  : Complement for half-maximal opsonisation
@@ -525,7 +525,7 @@ dxdt_GLY_C   =  gly_abs - CL_gly*(GLY_C/V_gly);
 // osmolality by 113 mOsm/kg - physiologically impossible.  mg/L / (g/mol) =
 // mmol/L = mOsm/kg equivalent.  Correct value is 11.3 mOsm/kg.
 double Osm_pl   = (MANN_C/V_mann)/MW_mann + (GLY_C/V_gly)/MW_gly;
-double Osm_grad = (Osm_pl > OSM_BR) ? (Osm_pl - OSM_BR) : 0.0;
+double Osm_grad = Osm_pl - OSM_BR;   // v2 (V2): two-way gradient
 dxdt_OSM_BR = k_osm_leak*(1.0 + 0.35*(PB - 1.0))*Osm_pl - k_osm_br_out*OSM_BR;
 
 // ===========================================================================
@@ -553,11 +553,15 @@ dxdt_NADH = k_adh*NC - k_des*NADH
 // BUG FOUND (F14): without the logistic capacity term, bloodstream bacteria
 // grew without bound (2e10 CFU/mL by day 14) and the k_seed term re-infected
 // the CSF from an impossible reservoir.
-dxdt_NB   = (mu_b*(1.0 - NB/Nb_max) - k_clr_b*HOST_DEF - kill_b_boost*kill_tot)*NB
+// v2 (V3): bloodstream organisms see FREE PLASMA drug, not CSF drug.
+double kill_bl = emax_kill(Cef_f, MIC_cef, Emax_cef, EC50r_cef, h_cef)
+               + emax_kill(Van_f, MIC_van, Emax_van, EC50r_van, h_van)
+               + emax_kill(Rif_f, MIC_rif, Emax_rif, EC50r_rif, h_rif);
+dxdt_NB   = (mu_b*(1.0 - NB/Nb_max) - k_clr_b*HOST_DEF - kill_b_boost*kill_bl)*NB
             + k_shed*NC;
 
 // ---------------------------------------------------------------------------
-// THE PRODUCT.  This single expression is the model's central claim: what
+// THE PRODUCT.  This single expression is the central claim of the model: what
 // injures the brain is the RATE of bacterial destruction times the yield per
 // destroyed organism, not the bacterial count.  k_kill jumps from 0 to E_max
 // at the first dose while NC is still maximal, so this flux PEAKS IN THE
@@ -643,13 +647,18 @@ dxdt_LAC_CSF = 2.0*0.0556*(use_pmn + use_bact + use_brain*(0.3 + 0.7*Isch))
 // relation ICP = P_ss + Qf * R_out, which is how R_out was calibrated.
 // ===========================================================================
 double Qf = Qf0*(1.0 - 0.3*clampd((ICP - 20.0)/40.0, 0.0, 1.0));
-dxdt_R_OUT = k_ro_on*(hillf(PROT_CSF, 200.0) + hillf(PMN, 2000.0))*(R_out_max - R_OUT)
+// v2 (V1): protein drives outflow resistance only ABOVE the normal range.
+double prot_xs = (PROT_CSF > PROT_norm) ? (PROT_CSF - PROT_norm) : 0.0;
+dxdt_R_OUT = k_ro_on*(hillf(prot_xs, 200.0) + hillf(PMN, 2000.0))*(R_out_max - R_OUT)
              - k_ro_off*(R_OUT - R_out0);
 double absorb = (ICP > P_ss) ? (ICP - P_ss)/R_OUT : 0.0;
 
 // Osmotherapy efficacy is inversely proportional to barrier leak: the very
 // disruption that causes the oedema also lets the osmotic agent equilibrate.
 double osm_shrink = k_osm*Osm_grad/(1.0 + 0.3*(PB - 1.0));
+// v2 (V2): only water that exists can be removed.  Removal scales with the
+// removable pool (excess water + V_dehyd below normal) and stops at -V_dehyd.
+if (osm_shrink > 0.0) osm_shrink *= clampd((VBR + V_dehyd)/V_dehyd, 0.0, 1.0e6);
 double dVbr = k_vas*hillf(PB - 1.0, 6.0)*(1.0 - VBR/Vbr_max)
               + k_cyt*Isch - osm_shrink - k_vbr_res*VBR;
 dxdt_VBR      = dVbr;
@@ -808,9 +817,9 @@ ev_gly <- function(t0 = 0, n = 16, gkg = 1.5)
   ev(time = t0, amt = gkg * WT * 1000, cmt = 13, ii = 6, addl = n - 1)
 
 ## =============================================================================
-##  26 therapeutic scenarios
-##  (identical to the Python reference; abm_reference_output.txt holds the
-##   numbers these produce)
+##  28 therapeutic scenarios (S27-S28 added in v2 as timing controls)
+##  (S01-S26 match v1; abm_validation_output.txt holds the v2 R output
+##   for every scenario)
 ## =============================================================================
 ## BUG FOUND (F33): an event at a negative time is never evaluated, because
 ## integration starts at t = 0.  Every "give X before Y" scenario silently lost
@@ -840,7 +849,7 @@ run_abm <- function(dosing = NULL, end = 336, delta = 0.25, ...) {
 scenarios <- list(
   S01 = list(lab = "무치료 자연경과",             ev = NULL,                                     p = list()),
   S02 = list(lab = "CEF 단독 (t=0)",              ev = ev_cef(),                                 p = list()),
-  S03 = list(lab = "CEF + DEX 20분 전",            ev = ev_cef() + ev_dex(-0.33),                 p = list()),
+  S03 = list(lab = "DEX 0 h, CEF +0.33 h",            ev = ev_cef() + ev_dex(-0.33),                 p = list()),
   S04 = list(lab = "CEF + DEX 동시 (0 h)",         ev = ev_cef() + ev_dex(0),                     p = list()),
   S05 = list(lab = "CEF + DEX +2 h",               ev = ev_cef() + ev_dex(2),                     p = list()),
   S06 = list(lab = "CEF + DEX +4 h",               ev = ev_cef() + ev_dex(4),                     p = list()),
@@ -853,7 +862,7 @@ scenarios <- list(
   S13 = list(lab = "내성균 + VAN, DEX 없음",        ev = ev_cef() + ev_van(),                      p = list(MIC_cef = 4)),
   S14 = list(lab = "내성균 + VAN + DEX",           ev = ev_cef() + ev_van() + ev_dex(0),          p = list(MIC_cef = 4)),
   S15 = list(lab = "내성균 + VAN + RIF + DEX",     ev = ev_cef() + ev_van() + ev_rif() + ev_dex(0), p = list(MIC_cef = 4)),
-  S16 = list(lab = "RIF 2 h 선행 → CEF",           ev = ev_cef() + ev_rif(-2),                    p = list()),
+  S16 = list(lab = "RIF 0 h, CEF +2 h",           ev = ev_cef() + ev_rif(-2),                    p = list()),
   S17 = list(lab = "CEF + DEX + 만니톨",           ev = ev_cef() + ev_dex(0) + ev_mann(),         p = list()),
   S18 = list(lab = "CEF + DEX + 글리세롤",          ev = ev_cef() + ev_dex(0) + ev_gly(),          p = list()),
   S19 = list(lab = "고균량 1e8 + DEX",             ev = ev_cef() + ev_dex(0),                     p = list(N0 = 1e8)),
@@ -863,7 +872,10 @@ scenarios <- list(
   S23 = list(lab = "해열제만 (항생제 없음)",         ev = NULL,                                     p = list(ANTIPYR = 0.7)),
   S24 = list(lab = "표준치료 CEF+VAN+DEX",         ev = ev_cef() + ev_van() + ev_dex(-0.33),      p = list()),
   S25 = list(lab = "내성균 CEF지속주입+VAN+DEX",    ev = ev_cef_ci() + ev_van() + ev_dex(-0.33),   p = list(MIC_cef = 4)),
-  S26 = list(lab = "표준치료 + EVD 배액",           ev = ev_cef() + ev_van() + ev_dex(-0.33),      p = list(CSF_DRAIN = 12))
+  S26 = list(lab = "표준치료 + EVD 배액",           ev = ev_cef() + ev_van() + ev_dex(-0.33),      p = list(CSF_DRAIN = 12)),
+  ## v2: delayed-antibiotic controls for the zero_shift() confound (F33)
+  S27 = list(lab = "CEF +0.33 h 단독 (S03 대조)",   ev = ev_cef(0.33),                             p = list()),
+  S28 = list(lab = "CEF +2 h 단독 (S16 대조)",      ev = ev_cef(2),                                p = list())
 )
 
 simulate_scenario <- function(s, end = 336) {
@@ -1059,6 +1071,88 @@ structural_checks <- function() {
 }
 
 ## =============================================================================
+##  v2 validation against published data (2026-12-09)
+##  Each row: observed value, source, model value.  Writes abm_calibration.csv.
+## =============================================================================
+abm_validate <- function(write_csv = TRUE) {
+  E <- function(k) endpoints_abm(simulate_scenario(scenarios[[k]]))
+  co <- run_cohort()
+  s24 <- as.data.frame(run_abm(ev_cef() + ev_van() + ev_dex(0), end = 72, delta = 0.25))
+  van_ratio <- with(s24[s24$time >= 24, ], mean(VAN_CSF / (VAN_C / param(mod)$V1_van)))
+  van_csf   <- with(s24[s24$time >= 24, ], mean(VAN_CSF))
+  cef_ratio <- with(s24[s24$time >= 24, ], mean(PEN_CEF))
+  h <- as.data.frame(run_abm(NULL, end = 1500, delta = 100, N0 = 0, NB0 = 0))
+  e02 <- E("S02"); e03 <- E("S03"); e04 <- E("S04"); e07 <- E("S07")
+  e08 <- E("S08"); e10 <- E("S10"); e13 <- E("S13"); e14 <- E("S14")
+  e15 <- E("S15"); e16 <- E("S16"); e18 <- E("S18"); e24 <- E("S24")
+  e26 <- E("S26"); e27 <- E("S27"); e28 <- E("S28"); e17 <- E("S17")
+  m17 <- as.data.frame(simulate_scenario(scenarios$S17, end = 4))
+  m04 <- as.data.frame(simulate_scenario(scenarios$S04, end = 4))
+  mann_dICP <- 100 * (m17$ICP[m17$time == 2] / m04$ICP[m04$time == 2] - 1)
+  pct <- function(x) round(100 * x, 1)
+  out <- data.frame(
+    target = c(
+      "Mortality, pneumococcal, placebo (cohort, no DEX)",
+      "Mortality, pneumococcal, dexamethasone (cohort, DEX)",
+      "Relative risk of death with DEX",
+      "Mortality, standard care CEF+VAN+DEX (S24)",
+      "Hearing loss >25 dB, no DEX (cohort fraction)",
+      "Vancomycin CSF/serum ratio with DEX (24-72 h)",
+      "Vancomycin CSF concentration with DEX (mg/L)",
+      "Ceftriaxone CSF/serum ratio (24-72 h)",
+      "CSF sterile, susceptible strain, CEF (h)",
+      "VAN + DEX vs VAN alone: sterilisation time (h)",
+      "Rifampin added to VAN + DEX (S15 vs S14): mortality",
+      "Antibiotic delay 6 h vs 0 h (S10 vs S04): odds ratio for death",
+      "ICP-targeted EVD (S26) vs standard (S24): mortality",
+      "Glycerol (S18) vs CEF+DEX (S04): mortality",
+      "Mannitol 0.5 g/kg: ICP change at 1 h after dose (%)",
+      "Healthy steady state after clearance: ICP (mmHg)"),
+    observed = c("34 %", "14 %", "0.41", "17-20 %", "22 %", "0.30 (CI 60 mg/kg/d)",
+                 "7.9 (3.1-22.3)", "0.015-0.10", "<= 24-36 h",
+                 "delayed by DEX (rabbit)", "maintained/improved efficacy (rabbit)",
+                 "8.4 for >6 h (unadjusted for severity)",
+                 "10 vs 30 % (severe cases)", "harm: 63 vs 49 % (Malawi)",
+                 "-10 to -30 % (TBI)", "7-15"),
+    source = c("de Gans 2002 (PMID 12432041)", "de Gans 2002 (PMID 12432041)",
+               "de Gans 2002 (PMID 12432041)",
+               "Brouwer 2010 (PMID 20881273); Koelman 2022 (PMID 34036322)",
+               "Weisfelt 2006 (PMID 16426988)", "Ricard 2007 (PMID 17173226)",
+               "Ricard 2007 (PMID 17173226)", "Nau 2010 (PMID 20930076)",
+               "Kanegaye 2001 (PMID 11694698)",
+               "Paris 1994 (PMID 8092832); Cabellos 1995 (PMID 8540738)",
+               "Martinez-Lacasa 2002 (PMID 11864951)",
+               "Proulx 2005 (PMID 15760921)", "Glimaker 2014 (PMID 24667767)",
+               "Ajdukiewicz 2011 (PMID 21334262)",
+               "Marmarou 1978 (PMID 632857) / TBI literature",
+               "Marmarou 1978 (PMID 632857)"),
+    model = c(paste0(pct(mean(co$death_no_dex)), " %"),
+              paste0(pct(mean(co$death_dex)), " %"),
+              sprintf("%.2f", mean(co$death_dex) / mean(co$death_no_dex)),
+              paste0(pct(e24$p_death), " %"),
+              paste0(pct(mean(co$dB_no_dex > 25)), " %"),
+              sprintf("%.2f (15 mg/kg q6h)", van_ratio), sprintf("%.1f", van_csf),
+              sprintf("%.3f", cef_ratio), sprintf("%.1f", e02$sterile_h),
+              sprintf("%.1f vs %.1f", e14$sterile_h, e13$sterile_h),
+              sprintf("%.1f vs %.1f %%", pct(e15$p_death), pct(e14$p_death)),
+              sprintf("%.2f", (e10$p_death / (1 - e10$p_death)) / (e04$p_death / (1 - e04$p_death))),
+              sprintf("%.1f vs %.1f %%", pct(e26$p_death), pct(e24$p_death)),
+              sprintf("%.1f vs %.1f %%", pct(e18$p_death), pct(e04$p_death)),
+              sprintf("%.0f %%", mann_dICP),
+              sprintf("%.1f", h$ICP[nrow(h)])),
+    verdict = c("match", "near (2 points high)", "near",
+                "low (one typical patient, antibiotics at 0 h)", "high",
+                "low (intermittent dosing)", "match", "match", "match",
+                "match (direction)", "match (direction)",
+                "miss (model OR ~2; observed OR confounded)",
+                "match (direction, smaller absolute effect)",
+                "miss (harm only +0.8 points)", "match (low end)", "match")
+  )
+  if (write_csv) write.csv(out, "abm_calibration.csv", row.names = FALSE)
+  out
+}
+
+## =============================================================================
 ##  Usage
 ## =============================================================================
 if (FALSE) {
@@ -1088,4 +1182,13 @@ if (FALSE) {
   ## and at the door
   s2 <- run_abm(ev_cef() + ev_van() + ev_dex(-0.33), end = 168)
   plot(s2, PB + PEN_VAN + VAN_CSF + LOGNC ~ time)
+}
+
+## Run as a script (Rscript abm_mrgsolve_model.R) -> scenario table + validation
+if (sys.nframe() == 0L) {
+  options(width = 200)
+  print(run_all_scenarios()[, c("id", "label", "sterile_h", "peak_ICP", "min_CPP",
+                                "peak_PMN", "min_Glc", "hear_dB", "p_death")],
+        digits = 3)
+  print(abm_validate(), right = FALSE)
 }

@@ -28,6 +28,15 @@
      enormous for ceftriaxone against a susceptible strain, almost none for
      vancomycin against a cephalosporin-resistant one.
 
+   v2 validation (2026-12-09, Claude Code / claude-opus-5-5)
+     Edge signs corrected: cortical, dentate and hair-cell nodes are LOSS
+     nodes (all injury drivers are now stimulating arrows, dexamethasone a
+     T-bar); tight-junction node is DISASSEMBLY; the host node is host-defence
+     IMPAIRMENT (risk factors raise it; it lowers phagocytosis and
+     clearance); vaccination now acts on carriage of vaccine serotypes; CSF glucose -> seizure is a T-bar.
+     In the ODE model the timing window is shallow: dexamethasone at 0, +2,
+     +4 or +12 h gives 10.8, 10.9, 11.2 and 12.4 % mortality.
+
    Reading order
       1  host and risk factors — who gets it, and vaccination
       2  colonisation, invasion, bacteraemia, and crossing into the CSF
@@ -100,10 +109,10 @@ digraph ABM_QSP {
         DIAB     [label="Diabetes, HIV, steroid use\nsolid organ transplant", fillcolor="#E1F4E1"];
         OTITIS   [label="Contiguous focus\notitis media, sinusitis, mastoiditis\npneumonia (most common)", fillcolor="#E1F4E1"];
         VACC     [label="PCV13 / PCV15 / PCV20, PPSV23\nherd effect → serotype replacement\n(19A, 22F, 33F, 3)", fillcolor="#D2EED2"];
-        HOSTDEF  [label="HOST DEFENCE INDEX\nhost_def ∈ [0.4, 1.0]\nscales phagocytosis + blood clearance", fillcolor="#BFE4BF", shape=box3d];
+        HOSTDEF  [label="HOST DEFENCE IMPAIRMENT\n1 − host_def (host_def ∈ [0.4, 1.0])\nlowers phagocytosis + blood clearance", fillcolor="#BFE4BF", shape=box3d];
         AGE -> HOSTDEF; ASPLEN -> HOSTDEF; COMPDEF -> HOSTDEF;
         HYPOG -> HOSTDEF; ALCOHOL -> HOSTDEF; DIAB -> HOSTDEF;
-        VACC -> HOSTDEF [style=dashed];
+        VACC -> NASO [style=dashed, color="#B03030", arrowhead=tee, label="vaccine serotypes"];
     }
 
     /* ================================================================ 2
@@ -123,7 +132,7 @@ digraph ABM_QSP {
         NASO -> EPIADH -> TRANSL -> BACT -> BCSFB -> CSFENTRY -> NCSF;
         OTITIS -> DIRECT -> CSFENTRY;
         CSFLEAK -> DIRECT;
-        HOSTDEF -> BACT [style=dashed, color="#B03030", arrowhead=tee, label="clearance"];
+        HOSTDEF -> BACT [style=dashed, label="less clearance"];
     }
 
     /* ================================================================ 3
@@ -243,7 +252,7 @@ digraph ABM_QSP {
     subgraph cluster_barrier {
         label=<<B>8 · Blood–brain / blood–CSF barrier: the door that works both ways</B><BR/><FONT POINT-SIZE="9">혈액-뇌·혈액-CSF 장벽 — 양방향으로 작동하는 문</FONT>>;
         style="rounded,filled"; fillcolor="#E6F6F8"; color="#6FA8B0";
-        TJ      [label="Tight junction complex\nclaudin-5, occludin, ZO-1\nphosphorylation → disassembly", fillcolor="#D2EEF2"];
+        TJ      [label="Tight junction DISASSEMBLY\nclaudin-5, occludin, ZO-1\nphosphorylation", fillcolor="#D2EEF2"];
         TRANSCY [label="Increased transcytosis\npinocytotic vesicles\n(caveolin-1)", fillcolor="#D2EEF2"];
         VEGF    [label="VEGF-A / Ang-2\nbarrier destabilisation", fillcolor="#D2EEF2"];
         PB      [label="BARRIER PERMEABILITY  Pb\nmultiplier 1 → ~9 (severe)\nthe single most consequential state", fillcolor="#B6E4EA", shape=doubleoctagon, penwidth=2.0];
@@ -336,18 +345,18 @@ digraph ABM_QSP {
         PARP    [label="PARP-1 overactivation\nNAD⁺ depletion → parthanatos", fillcolor="#F9D7CE"];
         MITO    [label="Mitochondrial permeability transition\ncytochrome c, AIF release", fillcolor="#F9D7CE"];
         CASP3   [label="Caspase-3 activation\nclassical apoptosis", fillcolor="#F9D7CE"];
-        CORTEX  [label="CORTICAL NEURONES  N_cort\nischaemic/necrotic death\n→ focal deficit, seizures", fillcolor="#F5C0B2", shape=box3d];
-        DG      [label="HIPPOCAMPAL DENTATE GYRUS  N_dg\napoptosis of progenitors\n→ learning and memory deficit", fillcolor="#F5C0B2", shape=box3d];
+        CORTEX  [label="CORTICAL NEURONE LOSS  1 − N_cort\nischaemic/necrotic death\n→ focal deficit, seizures", fillcolor="#F5C0B2", shape=box3d];
+        DG      [label="DENTATE GYRUS NEURONE LOSS  1 − N_dg\napoptosis of progenitors\n→ learning and memory deficit", fillcolor="#F5C0B2", shape=box3d];
         SEIZ    [label="Seizure burden\ncortical excitability,\nhypoglycorrhachia lowers threshold", fillcolor="#F9D7CE"];
         AXON    [label="Axonal injury, white matter\nNF-L, tau, S100B release", fillcolor="#F9D7CE"];
-        ISCH -> CORTEX [penwidth=1.8, color="#B03030", arrowhead=tee];
+        ISCH -> CORTEX [penwidth=1.8, color="#B03030"];
         ROS -> ONOO -> PARP -> DG; ONOO -> MITO -> CASP3 -> DG [penwidth=1.5];
-        CWU -> DG [penwidth=1.6, color="#B03030", arrowhead=tee, label="cell wall"];
-        PLY -> DG [penwidth=1.6, color="#B03030", arrowhead=tee];
+        CWU -> DG [penwidth=1.6, color="#B03030", label="cell wall"];
+        PLY -> DG [penwidth=1.6, color="#B03030"];
         PLY -> MITO; H2O2 -> MITO;
-        GLUTAM -> CORTEX [color="#B03030", arrowhead=tee]; ISCH -> GLUTAM;
-        ROS -> CORTEX [color="#B03030", arrowhead=tee, style=dashed];
-        CORTEX -> SEIZ; GLCCSF -> SEIZ [style=dashed, label="low glucose"];
+        GLUTAM -> CORTEX [color="#B03030"]; ISCH -> GLUTAM;
+        ROS -> CORTEX [color="#B03030", style=dashed];
+        CORTEX -> SEIZ; GLCCSF -> SEIZ [style=dashed, color="#B03030", arrowhead=tee, label="low glucose"];
         CORTEX -> AXON; DG -> AXON;
     }
 
@@ -465,12 +474,12 @@ digraph ABM_QSP {
         IMPLANT [label="Cochlear implantation\nearly (before ossification)\nvs late failure", fillcolor="#F7DADF"];
         PLY -> AQUED [style=dashed]; PMN -> AQUED [style=dashed];
         AQUED -> SUPPLAB -> HAIRC -> SPIRAL;
-        PLY -> HAIRC [penwidth=1.8, color="#B03030", arrowhead=tee];
-        ROS -> HAIRC [penwidth=1.5, color="#B03030", arrowhead=tee];
+        PLY -> HAIRC [penwidth=1.8, color="#B03030"];
+        ROS -> HAIRC [penwidth=1.5, color="#B03030"];
         HAIRC -> OSSIF; SUPPLAB -> OSSIF;
         HAIRC -> HEARDB; SPIRAL -> HEARDB; OSSIF -> HEARDB;
         OSSIF -> IMPLANT [color="#B03030", arrowhead=tee, label="window closes"];
-        DEXBEN -> HAIRC [style=dashed, color="#2A8A2A", label="protects"];
+        DEXBEN -> HAIRC [style=dashed, color="#B03030", arrowhead=tee, label="protects"];
     }
 
     /* ================================================================ 18
@@ -487,7 +496,7 @@ digraph ABM_QSP {
         PMN -> VASCUL; CSFPROT -> VASCUL;
         VASCUL -> SPASM -> INFARCT; VASCUL -> VTHROMB -> INFARCT;
         VASCUL -> SAHM;
-        INFARCT -> CORTEX [color="#B03030", arrowhead=tee, penwidth=1.5];
+        INFARCT -> CORTEX [color="#B03030", penwidth=1.5];
         SPASM -> CBF [color="#B03030", arrowhead=tee];
     }
 
@@ -550,7 +559,7 @@ digraph ABM_QSP {
     DEXTR   -> LYSFLUX [style=dashed, color="#B03030", arrowhead=tee,
                         label="shield term (1 − E_dex)"];
     KILLT   -> BACT   [color="#B03030", arrowhead=tee, style=dashed];
-    HOSTDEF -> PHAGCSF [style=dashed];
+    HOSTDEF -> PHAGCSF [style=dashed, color="#B03030", arrowhead=tee];
     HOSTDEF -> NCSF [style=dashed];
     ISCH -> ATPF [style=dashed];
     TNF -> PB [style=dashed];
