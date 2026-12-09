@@ -271,6 +271,23 @@
 110. Lu T, Poon V, Brooks L, et al. gPKPDviz: A flexible R shiny tool for pharmacokinetic/pharmacodynamic simulations using mrgsolve. *CPT Pharmacometrics Syst Pharmacol*. 2024;13:341-358. [PMID 38082557](https://pubmed.ncbi.nlm.nih.gov/38082557/)  
    <sub>gPKPDviz — mrgsolve 기반 PK/PD 시뮬레이션 Shiny 도구.</sub>
 
+## P. 보정·검증 근거 (Calibration and validation sources, added 2026-12-09)
+
+111. Stein Gold L, Weiss J, Rueda MJ, et al. Moderate and Severe Inflammatory Acne Vulgaris Effectively Treated with Single-Agent Therapy by a New Fixed-Dose Combination Adapalene 0.3 %/Benzoyl Peroxide 2.5 % Gel: A Randomized, Double-Blind, Parallel-Group, Controlled Study. *Am J Clin Dermatol*. 2016;17:293-303. [PMID 26945741](https://pubmed.ncbi.nlm.nih.gov/26945741/)  
+   <sub>시나리오 5 보정: IL −68.7 % / NIL −68.3 % vs vehicle −39.2 % / −37.4 %, IGA 성공 33.7 % vs 11.0 %. `PBOMAX` 와 IGA 성공 산포(0.55)를 이 시험의 두 군에 맞춤.</sub>
+112. Hebert A, Thiboutot D, Stein Gold L, et al. Efficacy and Safety of Topical Clascoterone Cream, 1%, for Treatment in Patients With Facial Acne: Two Phase 3 Randomized Clinical Trials. *JAMA Dermatol*. 2020;156:621-630. [PMID 32320027](https://pubmed.ncbi.nlm.nih.gov/32320027/)  
+   <sub>시나리오 11 보정 (`KICLAS`): IL −19.3/−20.0 vs vehicle −15.5/−12.6, IGA 성공 18.4/20.3 % vs 9.0/6.5 %.</sub>
+113. Moore A, Green LJ, Bruce S, et al. Once-Daily Oral Sarecycline 1.5 mg/kg/day Is Effective for Moderate to Severe Acne Vulgaris: Results from Two Identically Designed, Phase 3, Randomized, Double-Blind Clinical Trials. *J Drugs Dermatol*. 2018;17:987-996. [PMID 30235387](https://pubmed.ncbi.nlm.nih.gov/30235387/)  
+   <sub>시나리오 10 (단독요법으로 변경) 검증: IL −51.8/−49.9 % vs placebo −35.1/−35.4 %, IGA 성공 21.9/22.6 % vs 10.5/15.3 %.</sub>
+114. Santer M, Lawrence M, Renz S, et al. Effectiveness of spironolactone for women with acne vulgaris (SAFA) in England and Wales: pragmatic, multicentre, phase 3, double blind, randomised controlled trial. *BMJ*. 2023;381:e074349. [PMID 37192767](https://pubmed.ncbi.nlm.nih.gov/37192767/)  
+   <sub>시나리오 13 검증: 12주 IGA 성공 19 % vs 6 %.</sub>
+115. Del Rosso JQ, Stein Gold L, Johnson SM, et al. Efficacy and Safety of Adapalene 0.3%/Benzoyl Peroxide 2.5% Gel Plus Oral Doxycycline in Subjects With Severe Inflammatory Acne Who Are Candidates for Oral Isotretinoin. *J Drugs Dermatol*. 2018;17:264-273. [PMID 29537444](https://pubmed.ncbi.nlm.nih.gov/29537444/)  
+   <sub>시나리오 8 (중증 염증성 표현형) 검증: IL −66.2 %, IGA 성공 37.1 % — 모델은 IL 과대(78 %), IGA 성공 과소(27 %) 예측.</sub>
+116. Nulman I, Berkovitch M, Klein J, et al. Steady-state pharmacokinetics of isotretinoin and its 4-oxo metabolite: implications for fetal safety. *J Clin Pharmacol*. 1998;38:926-30. [PMID 9807973](https://pubmed.ncbi.nlm.nih.gov/9807973/)  
+   <sub>이소트레티노인 2구획 선형 PK, 반감기(모약 29 h, 4-옥소 22 h) — `VISO`/`VISOP`/`CLOXO` 범위 확인.</sub>
+117. Brazzell RK, Vane FM, Ehmann CW, Colburn WA. Pharmacokinetics of isotretinoin during repetitive dosing to patients. *Eur J Clin Pharmacol*. 1983;24:695-702. [PMID 6575917](https://pubmed.ncbi.nlm.nih.gov/6575917/)  
+   <sub>반복투여 시 PK 불변(선형) — 단회 PK 파라미터로 정상상태 예측 가능함을 뒷받침.</sub>
+
 ---
 
 ## 문헌이 모델 구조로 들어간 지점 (mapping)
@@ -294,10 +311,11 @@
 | 이소트레티노인 PK(식이효과·4-옥소), 피지선 자멸, 누적용량–재발 | L |
 | 안전성(TG·ALT·K⁺·점막피부·최기형성·IIH) | K · L |
 | 시나리오 설계와 엔드포인트 정의 | I · J · K · M |
+| 임상시험 재현 보정·검증 (2026-12-09) | P |
 | QSP 방법론·mrgsolve 구현 | O |
 
 ---
 
-**총 110건.** 모든 링크는 PubMed로 연결됩니다.
+**총 117건** (2026-12-09 검증에서 117/117 PMID를 PubMed E-utilities로 확인). 모든 링크는 PubMed로 연결됩니다.
 교육·연구 목적의 모델 문서이며, 임상 진료 지침을 대체하지 않습니다.
 

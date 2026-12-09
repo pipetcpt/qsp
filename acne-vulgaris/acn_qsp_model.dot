@@ -4,7 +4,9 @@
  * 심상성 여드름 (Acne vulgaris, ACN)
  * Quantitative Systems Pharmacology mechanistic map
  *
- * 18 clusters · ~230 nodes · ~400 edges
+ * 18 clusters · ~230 nodes · ~380 edges
+ * Validated 2026-12-09 (claude-opus-5-5): 3 edge-semantics fixes, state map
+ * labels aligned with the mrgsolve compartments (acn_validation_report.md).
  *
  * Render:
  *   dot -Tsvg acn_qsp_model.dot -o acn_qsp_model.svg
@@ -485,14 +487,14 @@ digraph ACN_QSP {
     style="rounded,filled"; fillcolor="#F2F4F4"; color="#566573"; fontcolor="#34495E";
     node [shape=box, style="filled", fillcolor="#D5DBDB", fontsize=9];
 
-    q_horm  [label="호르몬: TT · SHBG · FT · DHT · ARSIG"];
+    q_horm  [label="호르몬: TT · SHBG · ARS · CRH\n(FAI · ADRV 유도변수)"];
     q_metab [label="대사: INS · IGF1 · LIP(mTORC1/SREBP)"];
     q_seb   [label="피지선: SGM · SER · SQOX · LA · DURAB"];
     q_ker   [label="각질화: KER · IL1A"];
-    q_micro [label="미생물: CAP · CAB · RESF · FFA · PORPH"];
+    q_micro [label="미생물: CAP · CAB · RESF · FFA · PORP"];
     q_infl  [label="염증: TLR · IL1B · IL8 · TNF · IL17 · NEU · MMP"];
     q_les   [label="병변: MC · CC · OC · PAP · PUS · NOD · PIH · SCAR"];
-    q_pk    [label="PK: BPO · RET · CLI · AZE · CLAS ·\nTET(중앙) · ISO/4-OXO · SPIRO · EE"];
+    q_pk    [label="PK 국소: BPOS · RETS · CLIS · AZES · CLAS · DAPS\n전신: TETD/TETC · ISOD/ISOC/ISOP/OXOC\nSPID/SPIC(칸레논) · EED/EEC"];
     q_saf   [label="안전성: TG · ALT · KSER · MUCO · CUMISO"];
   }
 
@@ -560,7 +562,7 @@ digraph ACN_QSP {
 
   /* 대사 축 */
   m_gl     -> m_ins   [color="#2E86C1", penwidth=2];
-  m_ins    -> m_igfbp3 [color="#C0392B", arrowhead=tee];
+  m_ins    -> m_igfbp3 [color="#2E86C1", label="IGFBP-3 억제"];
   m_igfbp3 -> m_igf1  [color="#2E86C1"];
   m_ins    -> m_igf1  [color="#2E86C1"];
   m_igf1   -> m_igf1r [color="#2E86C1", penwidth=2];
@@ -612,7 +614,7 @@ digraph ACN_QSP {
   n_crh    -> n_crhr1  [color="#2E86C1"];
   n_crhr1  -> s_crhr   [color="#2E86C1", penwidth=2];
   n_stress -> n_cort   [color="#2E86C1"];
-  n_cort   -> y_il1b   [color="#2E86C1", style=dotted];
+  n_cort   -> s_fasn  [color="#2E86C1", label="국소 11β-HSD1\n지질생성↑"];
   n_stress -> n_subp   [color="#2E86C1"];
   n_subp   -> s_sp     [color="#2E86C1", penwidth=2];
   n_subp   -> n_mast   [color="#2E86C1"];
@@ -808,7 +810,7 @@ digraph ACN_QSP {
   d_clinda  -> c_plank   [style=dashed, color="#1E8449", arrowhead=tee, penwidth=2];
   d_clinda  -> c_resfrac [style=dashed, color="#E67E22", penwidth=2, label="선택압"];
   d_eryth   -> c_resfrac [style=dashed, color="#E67E22", penwidth=2];
-  d_azelaic -> k_retrar  [style=dashed, color="#1E8449"];
+  d_azelaic -> k_prolif  [style=dashed, color="#1E8449", arrowhead=tee, label="항각화 (RAR 비의존)"];
   d_azelaic -> c_plank   [style=dashed, color="#1E8449", arrowhead=tee];
   d_azelaic -> L_pih     [style=dashed, color="#1E8449", arrowhead=tee, label="티로시나아제 억제"];
   d_dapsone -> y_neu     [style=dashed, color="#1E8449", arrowhead=tee, penwidth=2];

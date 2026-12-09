@@ -44,9 +44,13 @@
 ##             action at all). It shrinks the gland, the niche disappears, and
 ##             C. acnes falls as a CONSEQUENCE. Whether the patient relapses is
 ##             then set by how much of the gland shrinkage is DURABLE, which the
-##             model makes an explicit cumulative-exposure state (DURAB). That
-##             reproduces the 120-150 mg/kg cumulative-dose rule as an emergent
-##             property rather than as an if-statement.
+##             model makes an explicit cumulative-exposure state (DURAB). The
+##             120-150 mg/kg cumulative-dose rule is ENCODED in that state (a
+##             Hill function of cumulative mg/kg, CD50 85 mg/kg), not derived:
+##             it is an assumption taken from Layton 1993, and the evidence for
+##             it is contested (Rademaker 2016 found no effect of cumulative dose
+##             when treatment continued 2 months past clearance; Blasiak 2013
+##             found less relapse above 220 mg/kg). See validation report.
 ##
 ##             A third: benzoyl peroxide has no resistance mechanism (it is a
 ##             non-specific oxidant) and actively PURGES resistant C. acnes.
@@ -97,50 +101,48 @@
 ##                 (a) hepatic SHBG induction and (b) LH suppression, i.e. the
 ##                 two arms by which a COC lowers the free androgen index.
 ##
-##  Model size : 55 ODE compartments, 17 simulation scenarios.
+##  Model size : 55 ODE compartments, 17 simulation scenarios, 8 phenotypes.
 ##
-##  Calibration targets and what the model actually produces
-##  ---------------------------------------------------------------------------
-##  Targets are the pooled / representative values from the registration
-##  programmes and guideline evidence tables cited in acn_references.md. They
-##  are NOT a formal fit; parameters were adjusted by hand until the scenario
-##  library landed inside the ranges below. "achieved" is the value returned by
-##  ACN_summary() on the shipped parameter set (moderate phenotype unless the
-##  scenario says otherwise), so it can be re-checked at any time.
+##  Calibration (re-done in the 2026-12-09 validation; see
+##  acn_validation_report.md). Observed values are from the trial abstracts
+##  verified on PubMed; "model" is what ACN_simulate()/ACN_summary() return on
+##  the shipped parameters. IGA success = P(end-of-treatment IGA rounds to 0-1),
+##  i.e. plogis((1.5 - IGA_end)/0.55), the 0.55 spread fitted to the vehicle and
+##  A0.3/BPO arms of Stein Gold 2016 and then applied unchanged to the rest.
 ##
-##    12-week inflammatory-lesion reduction        target        achieved
-##      vehicle / placebo ......................... 30-35%          27%
-##      adapalene 0.1% QD ......................... 40-50%          43%
-##      BPO 2.5% QD ............................... 40-50%          51%
-##      adapalene 0.3% / BPO 2.5% FDC ............. 60-70%          63%
-##      clindamycin 1% BID monotherapy ............ 45-50%          47%
-##      clindamycin 1% / BPO FDC .................. 60-68%          75%  (high)
-##      doxycycline 100 mg + adapalene/BPO ........ 65-75%          83%  (high)
-##      sub-antimicrobial doxycycline 40 mg MR .... 45-55%          50%
-##      sarecycline 1.5 mg/kg + adapalene ......... 60-70%          67%
-##      clascoterone 1% BID ....................... 45-52%          56%
-##      COC EE 30 ug (12 wk / 24 wk) .............. 45-55%       54% / 62%  (high)
-##      spironolactone 100 mg (12 wk / 24 wk) ..... 50-60%       56% / 64%  (high)
+##    12-week result (moderate unless stated)    observed            model
+##      vehicle / placebo, IL % reduction ....... 35-39 %             37 %
+##        IGA success ............................ 6-15 %              12 %
+##      A0.3/BPO2.5 FDC (Stein Gold 2016) ....... IL 68.7 %, NIL 68.3 % 68 %, 74 %
+##        IGA success ............................ 33.7 % (veh 11.0)   33 %
+##      clascoterone 1% BID (Hebert 2020) ....... IL ~46 % (-19.3/-20.0) 47 %
+##        IGA success ............................ 18.4 / 20.3 %       15 %  (low)
+##      sarecycline 1.5 mg/kg (Moore 2018) ...... IL 51.8 / 49.9 %    54 %
+##        IGA success ............................ 21.9 / 22.6 %       16 %  (low)
+##      doxycycline MR 40 vs 100 mg, 16 wk ...... "comparable"         50 vs 56 %
+##      doxy + A0.3/BPO, SEVERE (Del Rosso 2018) IL 66.2 %            78 %  (high)
+##        IGA success ............................ 37.1 %              27 %  (low)
+##      spironolactone 50->100 mg (SAFA 2023) ... IGA success 19 % v 6 % 25 %  (high)
 ##    other
-##      clindamycin monotherapy, 24 wk ............ plateau/rebound  47% -> 40%
-##        with resistant fraction .................. rises           0.05 -> 0.74
-##      the same regimen with BPO added ........... no rebound       0.05 -> 0.00
-##      sebum excretion on isotretinoin 0.5 mg/kg . -85 to -90%     -85% (wk 12)
-##      isotretinoin ~120 mg/kg cumulative,
-##        inflammatory count at 12 months post ..... 20-30% of base  25%
-##      isotretinoin ~35 mg/kg cumulative,
-##        inflammatory count at 12 months post ..... 55-70% of base  58%
-##      triglycerides on 1.0 mg/kg ................ +30 to +45%     +38%
-##      serum potassium on spironolactone 100 mg .. +0.2-0.3 mEq/L  +0.25
+##      clindamycin monotherapy 12 -> 24 wk ...... loss of effect       54 % -> 51 %
+##        resistant fraction ..................... rises               0.05 -> 0.74
+##      clindamycin + BPO ........................ no resistance       0.05 -> 0.00
+##      isotretinoin PK 0.75-1 mg/kg (Almond-Roesler 1998)
+##        parent ............................... 404 +/- 142 ng/mL    350 ng/mL
+##        4-oxo / parent ......................... 1-2 x               1.24 x
+##        food effect on AUC (Colburn 1983) ...... 1.5-2 x             1.8 x
+##      sebum on isotretinoin 0.5 mg/kg, wk 12 .... about -80 to -90 %   -82 %
+##      TG on 1.0 mg/kg ......................... +30 to +45 %         +36 %
+##      canrenone, spironolactone 100 mg ......... Cmax ~0.2 mg/L      0.22 mg/L
+##      serum K+ on spironolactone 100 mg ......... +0.2-0.3 mEq/L     +0.26
+##      isotretinoin ~120 vs ~35 mg/kg, inflammatory count 12 mo after the
+##        course (% of baseline) ................. not measured as a   24 % vs 82 %
+##        mean count; relapse ~30-47 % at 12 mo (Blasiak 2013)
 ##
-##  The four combinations flagged "(high)" over-predict by roughly 8-12
-##  percentage points. They are all regimens in which several mechanisms act
-##  multiplicatively on the same deterministic patient; a real trial arm
-##  averages over responders and non-responders, which compresses the mean.
-##  ACN_summary() therefore also reports P_success, a logistic transform of the
-##  simulated IGA change with a between-subject SD (SIGIGA), which is the number
-##  to compare against published IGA-success RATES rather than the single
-##  deterministic IGA_success flag.
+##  Combinations of several mechanisms in one deterministic patient over-predict
+##  lesion reduction in the severe trial (78 vs 66 %); IGA success is under-
+##  predicted for single agents with modest lesion effects (clascoterone,
+##  sarecycline). Neither is hidden by re-tuning per trial.
 ##
 ##  Units      : time = HOURS throughout. Lesion states are COUNTS on a full
 ##               face. Concentrations are mg/L unless stated. Signalling states
@@ -151,6 +153,8 @@
 ##
 ##  Author     : QSP disease-model library (educational / research use only).
 ##  Disclaimer : Not fitted to patient-level data. Not for clinical use.
+##  Validated  : 2026-12-09 by Claude Code (claude-opus-5-5), v2 - see
+##               acn_validation_report.md for defects fixed and remaining misses.
 ## ============================================================================
 
 suppressWarnings(suppressMessages({
@@ -169,7 +173,7 @@ $PARAM @annotated
 WT      :  62   : Body weight (kg)
 SEXM    :   0   : 1 = male 0 = female (flag)
 SEVX    : 1.55  : Constitutional sebaceous drive multiplier (genetic set-point)
-LESX    : 1.00  : Constitutional lesion-formation multiplier
+LESX    : 1.45  : Constitutional lesion-formation multiplier
 NODPROP : 1.00  : Nodular propensity (0.2 comedonal .. 3 nodulocystic)
 SKINPIG : 1.00  : Pigment factor for PIH (Fitzpatrick I-II 0.4 .. V-VI 2.2)
 TT0     :  45   : Set-point total testosterone (ng/dL)
@@ -194,11 +198,11 @@ HINSSH  : 0.35  : Insulin exponent suppressing SHBG
 EMXLH   : 0.42  : Emax EE on LH-driven gonadal androgen output
 EC5LH   : 1.8e-5: EC50 EE on LH suppression (mg/L)
 ELYASE  : 0.40  : Emax spironolactone 17,20-lyase inhibition
-KILYA   : 1.50  : Spironolactone conc for half-max lyase inhibition (mg/L)
+KILYA   : 0.333 : Canrenone conc for half-max 17,20-lyase inhibition (mg/L)
 KDAR    : 3.00  : Apparent androgen-receptor dissociation constant (drive units)
 KARSH   : 2.00  : Half-saturation of the AR signal at its effectors
-KICLAS  : 1.10  : Clascoterone Ki at the sebocyte AR (skin units)
-KISPI   : 0.95  : Canrenone Ki at the AR (mg/L)
+KICLAS  : 3.50  : Clascoterone Ki at the sebocyte AR (skin units)
+KISPI   : 0.211 : Canrenone Ki at the AR (mg/L)
 E5ARI   : 0.00  : 5-alpha-reductase inhibition (0-1 fraction)
 KARS    : 0.04  : AR-signal equilibration rate (1/h)
 
@@ -229,7 +233,7 @@ EISOAP  : 2.60   : Emax isotretinoin on sebocyte apoptosis
 KDURT   : 1.5e-3 : Rate at which durable gland downsizing tracks its target (1/h)
 CD50    : 85.0   : Cumulative isotretinoin dose giving half-maximal durable downsizing (mg/kg)
 HDUR    : 2.20   : Hill coefficient of the cumulative-dose / durability relationship
-DURMAX  : 0.62   : Maximum durable downsizing fraction
+DURMAX  : 0.80   : Maximum durable downsizing fraction
 KDURREV : 2.0e-5 : Slow reversal of durable downsizing (1/h)
 KSEROUT : 0.020  : Sebum-rate turnover (1/h)
 SERREF  : 0.90   : Reference sebum excretion rate (ug/cm2/min)
@@ -294,7 +298,7 @@ A2      : 0.30   : IL-8 weight in composite inflammation
 A3      : 0.20   : TNF weight in composite inflammation
 A4      : 0.15   : IL-17 weight in composite inflammation
 EMXAI   : 0.22   : Emax tetracycline NON-antimicrobial anti-inflammatory effect
-EC5AI   : 0.35   : EC50 tetracycline anti-inflammatory (mg/L)
+EC5AI   : 0.12   : EC50 tetracycline anti-inflammatory (mg/L)
 KCRH    : 0.020  : Cutaneous CRH turnover (1/h)
 STRREF  : 0.30   : Reference stress index
 
@@ -328,7 +332,7 @@ KSCAR   : 2.5e-4 : Atrophic-scar accrual per nodule-hour x MMP
 KSCARR  : 1.0e-5 : Scar remodelling (1/h)
 
 // ---- vehicle / placebo / adherence -------------------------------------
-PBOMAX  : 0.33   : Maximum vehicle+regression effect on lesion formation
+PBOMAX  : 0.45   : Maximum vehicle+regression effect on lesion formation
 PBOT50  : 500    : Half-time of the vehicle effect (h)
 TSTART  : 0      : Time treatment starts (h) - anchors the vehicle effect
 ADHERE  : 1.00   : Adherence multiplier applied to topical effect
@@ -354,7 +358,7 @@ KATET   : 0.90   : Tetracycline absorption rate (1/h)
 FTET    : 0.90   : Tetracycline bioavailability
 VTET    : 52.0   : Tetracycline volume (L)
 CLTET   : 2.20   : Tetracycline clearance (L/h)
-EMXTET  : 0.050  : Emax tetracycline bactericidal rate (1/h)
+EMXTET  : 0.020  : Emax tetracycline bactericidal rate (1/h)
 EC5TET  : 2.50   : EC50 tetracycline antimicrobial (mg/L)
 SUBANTI : 0      : 1 = sub-antimicrobial regimen (no antimicrobial arm no selection)
 NARROW  : 0      : 1 = narrow-spectrum (sarecycline) - reduces off-target selection
@@ -362,7 +366,7 @@ NARROW  : 0      : 1 = narrow-spectrum (sarecycline) - reduces off-target select
 // ---- systemic PK: isotretinoin ------------------------------------------
 KAISO   : 0.45   : Isotretinoin absorption rate (1/h)
 FISOF   : 0.25   : Isotretinoin bioavailability fasted
-FOODEF  : 1.20   : Fractional increase in F with a high-fat meal
+FOODEF  : 0.80   : Fractional increase in F with food (AUC x1.5-2, Colburn 1983)
 FOOD    : 1      : 1 = taken with food 0 = fasted
 LIDOSE  : 0      : 1 = lidose/micronised formulation (food effect abolished)
 VISO    : 75.0   : Isotretinoin central volume (L)
@@ -379,8 +383,8 @@ EMXISO  : 1.00   : Emax isotretinoin effect scaling
 // ---- systemic PK: spironolactone and EE ---------------------------------
 KASPI   : 1.00   : Spironolactone absorption (1/h)
 FSPI    : 0.70   : Spironolactone bioavailability (canrenone equivalents)
-VSPI    : 60.0   : Spironolactone volume (L)
-CLSPI   : 2.60   : Spironolactone clearance (L/h)
+VSPI    : 278    : Canrenone apparent volume (L)
+CLSPI   : 11.7   : Canrenone apparent clearance (L/h; t1/2 16.5 h)
 KAEE    : 1.20   : Ethinylestradiol absorption (1/h)
 FEE     : 0.43   : Ethinylestradiol bioavailability
 VEE     : 260    : Ethinylestradiol volume (L)
@@ -396,74 +400,77 @@ EALT    : 0.45   : Emax isotretinoin on ALT
 KKAL    : 0.020  : Potassium turnover (1/h)
 KALB    : 4.10   : Baseline serum potassium (mEq/L)
 EKAL    : 0.13   : Emax spironolactone on serum potassium
-KIKAL   : 1.20   : Spironolactone conc for half-max potassium effect (mg/L)
+KIKAL   : 0.266  : Canrenone conc for half-max potassium effect (mg/L)
 KMUC    : 0.015  : Mucocutaneous-toxicity turnover (1/h)
 MUCSENS : 1.00   : Individual mucocutaneous sensitivity
 EMUCT   : 3.00   : Topical-retinoid contribution to mucocutaneous score
 
 // ---- IGA mapping --------------------------------------------------------
 IGW1    : 0.060  : IGA weight per papule/pustule
-IGW2    : 0.350  : IGA weight per nodule
+IGW2    : 0.180  : IGA weight per nodule
 IGW3    : 0.012  : IGA weight per comedone
 KIGA    : 0.860  : IGA half-saturation constant
-SIGIGA  : 0.55   : Between-subject SD of IGA response (for success probability)
+SIGIGA  : 0.55   : Logistic scale of between-subject spread in end-of-treatment IGA
 
 $INIT @annotated
-TT     :  45   : Total testosterone (ng/dL)
-SHBG   :  55   : Sex hormone binding globulin (nmol/L)
-ARS    : 1.00  : Sebocyte androgen-receptor signal (relative)
-IGF1   : 260   : IGF-1 (ng/mL)
-INS    : 8.0   : Fasting insulin (uU/mL)
-LIP    : 1.00  : Lipogenic drive mTORC1/SREBP-1 (relative)
-SGM    : 1.00  : Sebaceous gland mass (relative)
-DURAB  : 0.00  : Durable isotretinoin-induced gland downsizing (fraction)
-SER    : 0.90  : Sebum excretion rate (ug/cm2/min)
-LA     : 1.00  : Follicular linoleic acid (relative)
-SQOX   : 1.00  : Squalene peroxide (relative)
-KER    : 1.00  : Infundibular cornification index (relative)
-IL1A   : 1.00  : Follicular IL-1alpha (relative)
-CAP    : 1.00  : C. acnes planktonic burden (relative)
-CAB    : 0.50  : C. acnes biofilm burden (relative)
-RESF   : 0.05  : Resistant fraction of C. acnes (0-1)
-FFA    : 1.00  : Follicular free fatty acids (relative)
-PORP   : 1.00  : Porphyrin (relative)
-TLR    : 1.00  : Innate (TLR2/NOD2) activation signal (relative)
-IL1B   : 1.00  : IL-1beta (relative)
-IL8    : 1.00  : IL-8 / CXCL8 (relative)
-TNF    : 1.00  : TNF-alpha (relative)
-IL17   : 1.00  : IL-17A (relative)
-NEU    : 1.00  : Perifollicular neutrophil infiltrate (relative)
-MMP    : 1.00  : MMP-1/9 activity (relative)
-CRH    : 1.00  : Cutaneous CRH tone (relative)
-MC     :  30   : Microcomedones (count)
-CC     :   8   : Closed comedones (count)
-OC     :   4   : Open comedones (count)
-PAP    :   4   : Inflammatory papules (count)
-PUS    :   1   : Pustules (count)
-NOD    :   0   : Nodules (count)
-PIH    :   0   : Post-inflammatory hyperpigmentation (index)
-SCAR   :   0   : Atrophic scar burden (index)
-BPOS   :   0   : Benzoyl peroxide follicular depot (skin units)
-RETS   :   0   : Topical retinoid follicular depot (potency-scaled units)
-CLIS   :   0   : Topical clindamycin follicular depot (skin units)
-AZES   :   0   : Azelaic acid depot (skin units)
-CLAS   :   0   : Clascoterone depot (skin units)
-DAPS   :   0   : Topical dapsone depot (skin units)
-TETD   :   0   : Tetracycline gut depot (mg)
-TETC   :   0   : Tetracycline central (mg)
-ISOD   :   0   : Isotretinoin gut depot (mg)
-ISOC   :   0   : Isotretinoin central (mg)
-ISOP   :   0   : Isotretinoin peripheral (mg)
-OXOC   :   0   : 4-oxo-isotretinoin central (mg)
-SPID   :   0   : Spironolactone gut depot (mg)
-SPIC   :   0   : Canrenone central (mg)
-EED    :   0   : Ethinylestradiol gut depot (mg)
-EEC    :   0   : Ethinylestradiol central (mg)
-CUMISO :   0   : Cumulative isotretinoin dose (mg/kg)
-TG     : 105   : Triglycerides (mg/dL)
-ALT    :  22   : ALT (U/L)
-KSER   : 4.10  : Serum potassium (mEq/L)
-MUCO   :   0   : Mucocutaneous toxicity index (0-10)
+// Initial values = untreated steady state of the "moderate" phenotype (4-year
+// burn-in; SCAR is a slow accumulator and is the 4-year value). Scenarios
+// re-derive the baseline for each phenotype with acn_baseline().
+TT     : 45       : Total testosterone (ng/dL)
+SHBG   : 49.07    : Sex hormone binding globulin (nmol/L)
+ARS    : 1.192   : Sebocyte androgen-receptor signal (relative)
+IGF1   : 336.2    : IGF-1 (ng/mL)
+INS    : 11.08    : Fasting insulin (uU/mL)
+LIP    : 1.157   : Lipogenic drive mTORC1/SREBP-1 (relative)
+SGM    : 1.168   : Sebaceous gland mass (relative)
+DURAB  : 0       : Durable isotretinoin-induced gland downsizing (fraction)
+SER    : 1.884   : Sebum excretion rate (ug/cm2/min)
+LA     : 0.4776  : Follicular linoleic acid (relative)
+SQOX   : 2.345   : Squalene peroxide (relative)
+KER    : 2.251   : Infundibular cornification index (relative)
+IL1A   : 3.35    : Follicular IL-1alpha (relative)
+CAP    : 2.029   : C. acnes planktonic burden (relative)
+CAB    : 0.9757  : C. acnes biofilm burden (relative)
+RESF   : 0.04461  : Resistant fraction of C. acnes (0-1)
+FFA    : 4.248   : Follicular free fatty acids (relative)
+PORP   : 2.034   : Porphyrin (relative)
+TLR    : 2.164   : Innate (TLR2/NOD2) activation signal (relative)
+IL1B   : 3.474   : IL-1beta (relative)
+IL8    : 2.819   : IL-8 / CXCL8 (relative)
+TNF    : 2.164   : TNF-alpha (relative)
+IL17   : 2.819   : IL-17A (relative)
+NEU    : 2.819   : Perifollicular neutrophil infiltrate (relative)
+MMP    : 2.492   : MMP-1/9 activity (relative)
+CRH    : 1       : Cutaneous CRH tone (relative)
+MC     : 153.5    : Microcomedones (count)
+CC     : 26.65    : Closed comedones (count)
+OC     : 16.33    : Open comedones (count)
+PAP    : 20.22    : Inflammatory papules (count)
+PUS    : 7.045    : Pustules (count)
+NOD    : 2.344    : Nodules (count)
+PIH    : 17.79    : Post-inflammatory hyperpigmentation (index)
+SCAR   : 57.09    : Atrophic scar burden (index)
+BPOS   : 0        : Benzoyl peroxide follicular depot (skin units)
+RETS   : 0        : Topical retinoid follicular depot (potency-scaled units)
+CLIS   : 0        : Topical clindamycin follicular depot (skin units)
+AZES   : 0        : Azelaic acid depot (skin units)
+CLAS   : 0        : Clascoterone depot (skin units)
+DAPS   : 0        : Topical dapsone depot (skin units)
+TETD   : 0        : Tetracycline gut depot (mg)
+TETC   : 0        : Tetracycline central (mg)
+ISOD   : 0        : Isotretinoin gut depot (mg)
+ISOC   : 0        : Isotretinoin central (mg)
+ISOP   : 0        : Isotretinoin peripheral (mg)
+OXOC   : 0        : 4-oxo-isotretinoin central (mg)
+SPID   : 0        : Spironolactone gut depot (mg)
+SPIC   : 0        : Canrenone central (mg)
+EED    : 0        : Ethinylestradiol gut depot (mg)
+EEC    : 0        : Ethinylestradiol central (mg)
+CUMISO : 0        : Cumulative isotretinoin dose (mg/kg)
+TG     : 105      : Triglycerides (mg/dL)
+ALT    : 22       : ALT (U/L)
+KSER   : 4.1     : Serum potassium (mEq/L)
+MUCO   : 0        : Mucocutaneous toxicity index (0-10)
 
 $GLOBAL
 #define POS(x) ((x) > 0.0 ? (x) : 0.0)
@@ -563,11 +570,10 @@ dxdt_SGM = KPROL * ARSG * SGM * (1.0 - SGM / SGMcap)
            - KAPO * SGM * (1.0 + EISOAP * ISOEFF);
 
 // Durable (post-course) gland downsizing is a function of CUMULATIVE exposure,
-// not of instantaneous concentration. Making it a saturating Hill function of
-// CUMISO is what turns the empirical 120-150 mg/kg rule into an emergent
-// property of the model: below ~50 mg/kg almost nothing durable is laid down,
-// between 80 and 150 mg/kg the curve is steep, and above ~180 mg/kg there is
-// little further gain (only more toxicity).
+// not of instantaneous concentration. The saturating Hill function of CUMISO
+// ENCODES the empirical 120-150 mg/kg rule (Layton 1993); it is an assumption,
+// not a result: below ~50 mg/kg little durable change is laid down, between
+// 80 and 150 mg/kg the curve is steep, and above ~180 mg/kg it flattens.
 double CUMn   = FLOOR(CUMISO, 0.0);
 double CPOW   = pow(CUMn, HDUR);
 double DURTGT = DURMAX * CPOW / (pow(CD50, HDUR) + CPOW);
@@ -820,7 +826,7 @@ ACN_phenotypes <- list(
     SEVX = 1.20, LESX = 0.85, NODPROP = 0.25, TT0 = 40, SHBGB = 62,
     GLYLOAD = 0.35, DAIRY = 0.20, STRESS = 0.20, SKINPIG = 1.0),
   moderate       = list(
-    SEVX = 1.55, LESX = 1.00, NODPROP = 1.00, TT0 = 45, SHBGB = 55,
+    SEVX = 1.55, LESX = 1.45, NODPROP = 1.00, TT0 = 45, SHBGB = 55,
     GLYLOAD = 0.50, DAIRY = 0.30, STRESS = 0.30, SKINPIG = 1.0),
   moderate_male  = list(
     SEVX = 1.75, LESX = 1.10, NODPROP = 1.40, SEXM = 1, TT0 = 560, SHBGB = 32,
@@ -829,14 +835,19 @@ ACN_phenotypes <- list(
     SEVX = 1.95, LESX = 1.30, NODPROP = 2.20, SEXM = 1, TT0 = 610, SHBGB = 28,
     FAIREF = 60, WT = 72, GLYLOAD = 0.60, DAIRY = 0.45, STRESS = 0.40,
     PHYLIA = 0.90),
+  ## IGA-4 inflammatory acne with few nodules (Del Rosso 2018 population:
+  ## mean 44.8 inflammatory lesions) - used for scenario 8.
+  severe_inflammatory = list(
+    SEVX = 1.70, LESX = 2.00, NODPROP = 0.30, SEXM = 1, TT0 = 560, SHBGB = 32,
+    FAIREF = 60, WT = 72, GLYLOAD = 0.60, DAIRY = 0.40, STRESS = 0.35),
   adult_female   = list(
-    SEVX = 1.40, LESX = 0.95, NODPROP = 0.90, TT0 = 48, SHBGB = 42,
+    SEVX = 1.40, LESX = 0.75, NODPROP = 0.90, TT0 = 48, SHBGB = 42,
     PCOSF = 0.20, IRIDX = 0.30, GLYLOAD = 0.55, DAIRY = 0.35, STRESS = 0.55),
   pcos           = list(
     SEVX = 1.45, LESX = 1.05, NODPROP = 1.10, TT0 = 46, SHBGB = 30,
     PCOSF = 0.60, IRIDX = 0.50, GLYLOAD = 0.60, DAIRY = 0.35, STRESS = 0.45),
   skin_of_colour = list(
-    SEVX = 1.55, LESX = 1.00, NODPROP = 1.00, SKINPIG = 2.10)
+    SEVX = 1.55, LESX = 1.45, NODPROP = 1.00, SKINPIG = 2.10)
 )
 
 ## ---------------------------------------------------------------------------
@@ -950,22 +961,29 @@ ACN_scenarios <- function(wt = 62) list(
        pheno = "moderate", days = 168, param = list(),
        ev = c(acn_clindamycin(1.0, days = 168), acn_bpo(2.5, days = 168))),
 
-  list(id = 8, label = "8. Doxycycline 100 mg + adapalene 0.3%/BPO (12 wk)",
-       pheno = "moderate", days = 84, param = list(),
+  ## Del Rosso 2018 (J Drugs Dermatol, PMID 29537444): single-arm, SEVERE
+  ## inflammatory acne (IGA 4), doxycycline 200 mg/d + A0.3/BPO2.5 for 12 weeks:
+  ## IL -66.2 %, IGA success 37.1 %. The model uses 100 mg/d (the dose used in
+  ## practice; the AI arm is near-saturated at both doses).
+  list(id = 8, label = "8. Doxycycline 100 mg + adapalene 0.3%/BPO, severe (12 wk)",
+       pheno = "severe_inflammatory", days = 84, param = list(),
        ev = c(acn_tetracycline(100, days = 84),
               acn_retinoid("adapalene_0.3", days = 84),
               acn_bpo(2.5, days = 84))),
 
-  list(id = 9, label = "9. Sub-antimicrobial doxycycline 40 mg MR + adapalene (12 wk)",
-       pheno = "moderate", days = 84, param = list(SUBANTI = 1),
-       ev = c(acn_tetracycline(40, days = 84),
-              acn_retinoid("adapalene_0.1", days = 84))),
+  ## Moore 2015 (PMID 26091383): MR doxycycline 40 mg vs 100 mg vs placebo,
+  ## 16 weeks, monotherapy; 40 mg "comparable" to 100 mg on inflammatory lesions.
+  list(id = 9, label = "9. Sub-antimicrobial doxycycline 40 mg MR monotherapy (16 wk)",
+       pheno = "moderate", days = 112, param = list(SUBANTI = 1),
+       ev = acn_tetracycline(40, days = 112)),
 
-  list(id = 10, label = "10. Sarecycline 1.5 mg/kg + adapalene 0.1% (12 wk)",
+  ## Moore 2018 (PMID 30235387): sarecycline 1.5 mg/kg/d MONOTHERAPY vs placebo,
+  ## 12 weeks: IL -51.8/-49.9 % vs -35.1/-35.4 %; IGA success 21.9/22.6 % vs
+  ## 10.5/15.3 %.
+  list(id = 10, label = "10. Sarecycline 1.5 mg/kg monotherapy (12 wk)",
        pheno = "moderate", days = 84,
        param = list(NARROW = 1, CLTET = 1.75, VTET = 55),
-       ev = c(acn_tetracycline(round(1.5 * wt), days = 84),
-              acn_retinoid("adapalene_0.1", days = 84))),
+       ev = acn_tetracycline(round(1.5 * wt), days = 84)),
 
   list(id = 11, label = "11. Clascoterone 1% BID (12 wk)",
        pheno = "moderate", days = 84, param = list(),
@@ -981,16 +999,16 @@ ACN_scenarios <- function(wt = 62) list(
 
   ## Standard course: 0.5 mg/kg/day for 34 weeks reaches ~119 mg/kg cumulative.
   list(id = 14, label = "14. Isotretinoin 0.5 mg/kg x 34 wk (~120 mg/kg), 12 mo follow-up",
-       pheno = "severe_nodular", days = 602, param = list(),
+       pheno = "severe_nodular", days = 602, param = list(PBOMAX = 0),
        ev = acn_isotretinoin(0.5, wt = 72, days = 238)),
 
   ## Low cumulative dose: the commonest reason for relapse in practice.
   list(id = 15, label = "15. Isotretinoin 0.25 mg/kg x 20 wk (~35 mg/kg), 12 mo follow-up",
-       pheno = "severe_nodular", days = 504, param = list(),
+       pheno = "severe_nodular", days = 504, param = list(PBOMAX = 0),
        ev = acn_isotretinoin(0.25, wt = 72, days = 140)),
 
   list(id = 16, label = "16. Isotretinoin 1.0 mg/kg x 20 wk (~140 mg/kg) + safety",
-       pheno = "severe_nodular", days = 504, param = list(),
+       pheno = "severe_nodular", days = 504, param = list(PBOMAX = 0),
        ev = acn_isotretinoin(1.0, wt = 72, days = 140)),
 
   list(id = 17, label = "17. Topical retinoid maintenance after doxycycline induction",
@@ -1031,7 +1049,7 @@ ACN_simulate <- function(mod = ACN_build(), which = 1:17, wt = 62,
 ## ---------------------------------------------------------------------------
 ##  Endpoint summary at an arbitrary week
 ## ---------------------------------------------------------------------------
-ACN_summary <- function(sim, at_week = 12) {
+ACN_summary <- function(sim, at_week = 12, sig = 0.55) {
   sp <- split(sim, sim$sid)
   res <- do.call(rbind, lapply(sp, function(d) {
     b <- d[1, ]
@@ -1052,7 +1070,7 @@ ACN_summary <- function(sim, at_week = 12) {
       IGA_base    = round(b$IGA, 2),
       IGA_end     = round(e$IGA, 2),
       IGA_success = e$IGA <= 1.0 && dIGA >= 2.0,
-      P_success   = round(1 / (1 + exp(-(dIGA - 2) / 0.55)), 3),
+      P_success   = round(stats::plogis((1.5 - e$IGA) / sig), 3),
       SER_pct     = round(100 * (e$SERO - b$SERO) / b$SERO, 1),
       Cacnes_pct  = round(100 * (e$CACNT - b$CACNT) / b$CACNT, 1),
       resist_end  = round(e$RESF, 3),
@@ -1118,7 +1136,7 @@ ACN_resistance <- function(sim) {
 
 ## ---------------------------------------------------------------------------
 ##  Dose-finding helper: cumulative isotretinoin dose vs 12-month relapse.
-##  Reproduces the 120-150 mg/kg rule as an emergent property.
+##  Shows the consequence of the encoded cumulative-dose assumption (CD50, HDUR).
 ## ---------------------------------------------------------------------------
 ACN_cumdose_curve <- function(mod = ACN_build(),
                               mgkg = c(0.15, 0.25, 0.35, 0.5, 0.65, 0.8, 1.0),

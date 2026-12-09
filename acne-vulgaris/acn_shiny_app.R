@@ -8,7 +8,7 @@
 ##  or from this directory:
 ##      R -e 'shiny::runApp(".", launch.browser = TRUE)'
 ##
-##  Ten tabs:
+##  Twelve tabs:
 ##      1. 환자 프로파일     — phenotype, androgen/metabolic set-point, exposome
 ##      2. 치료 설계         — build a regimen (topical / systemic / hormonal)
 ##      3. PK                — every drug concentration on one time axis
@@ -20,6 +20,8 @@
 ##      8. 시나리오 비교     — the 17 prebuilt scenarios side by side
 ##      9. 안전성            — TG, ALT, K+, mucocutaneous, cumulative mg/kg
 ##     10. 흉터·색소침착     — PIH and atrophic scarring, and what prevents them
+##     11. 검증             — model vs the trial results it was calibrated to
+##     12. 문헌·도움말      — model structure
 ##
 ##  DISCLAIMER: educational / research tool. Not for clinical use.
 ## ============================================================================
@@ -30,12 +32,15 @@ suppressPackageStartupMessages({
   library(ggplot2)
   library(dplyr)
   library(tidyr)
-  library(DT)
 })
 
 source("acn_mrgsolve_model.R", local = TRUE, chdir = TRUE)
 
 MOD <- ACN_build()
+
+## c(NULL, <ev>) drops the ev class, so the first event of a regimen must not
+## be combined with NULL (v1 failed with "invalid 'events' argument").
+add_ev <- function(a, b) if (is.null(a)) b else c(a, b)
 
 ## ---------------------------------------------------------------------------
 ##  Plot furniture
@@ -88,6 +93,7 @@ ui <- fluidPage(
                               "중등증 (moderate)"                 = "moderate",
                               "중등증 남성 (moderate male)"       = "moderate_male",
                               "중증 결절성 (severe nodular)"      = "severe_nodular",
+                              "중증 염증성 (severe inflammatory)" = "severe_inflammatory",
                               "성인 여성 (adult female)"          = "adult_female",
                               "PCOS 동반"                         = "pcos",
                               "짙은 피부색 (skin of colour)"      = "skin_of_colour"),
@@ -113,6 +119,7 @@ ui <- fluidPage(
       checkboxInput("clasco","클라스코테론 1% BID",      FALSE),
       checkboxInput("dap",   "답손 7.5% QD",             FALSE),
       sliderInput("ADHERE",  "순응도 (adherence)", 0.2, 1.0, 1.0, 0.05),
+      checkboxInput("vehicle", "위약·평균회귀 효과 포함 (임상시험 비교 시)", TRUE),
 
       h4("4. 전신 치료"),
       selectInput("tet", "테트라사이클린계",
@@ -145,7 +152,7 @@ ui <- fluidPage(
           p("모든 시뮬레이션은 이 환자의 자체 정상상태에서 출발합니다. ",
             "병변 수는 입력값이 아니라 안드로겐·대사·노출 설정에서 ",
             "창발(emergent)하는 값입니다."),
-          DT::dataTableOutput("tbl_base"),
+          tableOutput("tbl_base"),
           hr(),
           h4("네 개의 병인 기둥 (four pathogenic pillars)"),
           plotOutput("p_pillars", height = "320px"),
@@ -186,7 +193,7 @@ ui <- fluidPage(
           plotOutput("p_iga",  height = "260px"),
           hr(),
           h4("엔드포인트 요약"),
-          DT::dataTableOutput("tbl_end")),
+          tableOutput("tbl_end")),
 
         tabPanel("8. 시나리오 비교",
           checkboxGroupInput("scn", "시나리오 선택", inline = TRUE,
@@ -195,7 +202,7 @@ ui <- fluidPage(
           numericInput("scn_wk", "평가 시점 (주)", 12, 1, 80, 1),
           actionButton("go_scn", "시나리오 실행", class = "btn-primary"),
           hr(),
-          DT::dataTableOutput("tbl_scn"),
+          tableOutput("tbl_scn"),
           plotOutput("p_scn", height = "360px")),
 
         tabPanel("9. 안전성",
@@ -210,9 +217,18 @@ ui <- fluidPage(
           p("위축성 흉터는 결절 부하 x MMP 활성의 시간적분으로 누적되며 ",
             "모델 안에서 되돌릴 수 없습니다. 흉터를 줄이는 유일한 방법은 ",
             "결절이 존재하는 시간을 줄이는 것 — 즉 조기의 충분한 치료입니다."),
-          DT::dataTableOutput("tbl_scar")),
+          tableOutput("tbl_scar")),
 
-        tabPanel("11. 문헌·도움말",
+        tabPanel("11. 검증 (validation)",
+          p("2026-12-09 검증에서 보정에 사용한 임상시험 결과와 모델 출력의 비교입니다. ",
+            "버튼을 누르면 해당 시나리오를 다시 시뮬레이션합니다 (약 2초)."),
+          actionButton("go_val", "검증 표 계산", class = "btn-primary"),
+          hr(),
+          tableOutput("tbl_val"),
+          p(em("IGA 성공 = 치료 종료 IGA가 0-1로 반올림될 확률 ",
+               "plogis((1.5 - IGA_end)/0.55). 자세한 내용: acn_validation_report.md"))),
+
+        tabPanel("12. 문헌·도움말",
           h4("모델 구조"),
           verbatimTextOutput("txt_help"))
       )
@@ -225,6 +241,23 @@ ui <- fluidPage(
 ## ---------------------------------------------------------------------------
 server <- function(input, output, session) {
 
+  ## body weight of the selected phenotype (drives mg/kg dosing and CUMISO)
+  pwt <- reactive({
+    w <- ACN_phenotypes[[input$pheno]]$WT
+    if (is.null(w)) as.numeric(mrgsolve::param(MOD)$WT) else w
+  })
+
+  ## the phenotype sliders start from the phenotype's own values; without this
+  ## the slider defaults (moderate) silently overrode every other phenotype
+  observeEvent(input$pheno, {
+    ph <- ACN_phenotypes[[input$pheno]]
+    dflt <- as.list(mrgsolve::param(MOD))
+    val <- function(k) if (!is.null(ph[[k]])) ph[[k]] else dflt[[k]]
+    for (k in c("SEVX", "NODPROP", "SKINPIG", "GLYLOAD", "DAIRY", "STRESS",
+                "UVX", "PHYLIA"))
+      updateSliderInput(session, k, value = val(k))
+  }, ignoreInit = TRUE)
+
   ## ---- assemble the parameter overrides and the event table ---------------
   regimen <- reactive({
     ev  <- NULL
@@ -233,49 +266,49 @@ server <- function(input, output, session) {
     wk  <- input$weeks
 
     if (input$ret != "none") {
-      ev <- c(ev, acn_retinoid(input$ret, days = wk * 7))
+      ev <- add_ev(ev, acn_retinoid(input$ret, days = wk * 7))
       lab <- c(lab, paste("국소 레티노이드:", input$ret))
     }
     if (isTRUE(input$bpo)) {
-      ev <- c(ev, acn_bpo(2.5, days = wk * 7)); lab <- c(lab, "BPO 2.5% QD")
+      ev <- add_ev(ev, acn_bpo(2.5, days = wk * 7)); lab <- c(lab, "BPO 2.5% QD")
     }
     if (isTRUE(input$cli)) {
-      ev <- c(ev, acn_clindamycin(1.0, days = wk * 7)); lab <- c(lab, "클린다마이신 1% BID")
+      ev <- add_ev(ev, acn_clindamycin(1.0, days = wk * 7)); lab <- c(lab, "클린다마이신 1% BID")
     }
     if (isTRUE(input$aze)) {
-      ev <- c(ev, acn_azelaic(15, days = wk * 7)); lab <- c(lab, "아젤라산 15% BID")
+      ev <- add_ev(ev, acn_azelaic(15, days = wk * 7)); lab <- c(lab, "아젤라산 15% BID")
     }
     if (isTRUE(input$clasco)) {
-      ev <- c(ev, acn_clascoterone(1.0, days = wk * 7)); lab <- c(lab, "클라스코테론 1% BID")
+      ev <- add_ev(ev, acn_clascoterone(1.0, days = wk * 7)); lab <- c(lab, "클라스코테론 1% BID")
     }
     if (isTRUE(input$dap)) {
-      ev <- c(ev, acn_dapsone(7.5, days = wk * 7)); lab <- c(lab, "답손 7.5% QD")
+      ev <- add_ev(ev, acn_dapsone(7.5, days = wk * 7)); lab <- c(lab, "답손 7.5% QD")
     }
 
     if (input$tet != "none" && input$tet_wk > 0) {
       spec <- switch(input$tet,
         doxy100 = list(dose = 100, p = list()),
         sub40   = list(dose = 40,  p = list(SUBANTI = 1)),
-        mino100 = list(dose = 100, p = list(CLTET = 1.6, VTET = 80)),
-        sare    = list(dose = round(1.5 * 62), p = list(NARROW = 1, CLTET = 1.75, VTET = 55)))
-      ev  <- c(ev, acn_tetracycline(spec$dose, days = input$tet_wk * 7))
+        mino100 = list(dose = 100, p = list(CLTET = 3.5, VTET = 80)),
+        sare    = list(dose = round(1.5 * pwt()), p = list(NARROW = 1, CLTET = 1.75, VTET = 55)))
+      ev  <- add_ev(ev, acn_tetracycline(spec$dose, days = input$tet_wk * 7))
       prm <- utils::modifyList(prm, spec$p)
       lab <- c(lab, sprintf("%s x %d주", input$tet, input$tet_wk))
     }
 
     if (input$iso > 0 && input$iso_wk > 0) {
-      ev  <- c(ev, acn_isotretinoin(input$iso, wt = 62, days = input$iso_wk * 7))
+      ev  <- add_ev(ev, acn_isotretinoin(input$iso, wt = pwt(), days = input$iso_wk * 7))
       prm <- utils::modifyList(prm, list(FOOD = as.numeric(isTRUE(input$food)),
                                          LIDOSE = as.numeric(isTRUE(input$lidose))))
       lab <- c(lab, sprintf("이소트레티노인 %.2f mg/kg/일 x %d주 (누적 %.0f mg/kg)",
                             input$iso, input$iso_wk, input$iso * input$iso_wk * 7))
     }
     if (input$spiro > 0) {
-      ev <- c(ev, acn_spironolactone(input$spiro, days = wk * 7))
+      ev <- add_ev(ev, acn_spironolactone(input$spiro, days = wk * 7))
       lab <- c(lab, sprintf("스피로놀락톤 %d mg/일", input$spiro))
     }
     if (input$coc > 0) {
-      ev <- c(ev, acn_coc(input$coc, cycles = ceiling(wk / 4)))
+      ev <- add_ev(ev, acn_coc(input$coc, cycles = ceiling(wk / 4)))
       lab <- c(lab, sprintf("COC EE %d µg", input$coc))
     }
     if (!length(lab)) lab <- "치료 없음 (자연경과)"
@@ -293,8 +326,8 @@ server <- function(input, output, session) {
   sim <- eventReactive(input$go, {
     b <- base()
     r <- regimen()
-    p <- utils::modifyList(b$param,
-                           list(PBOMAX = as.numeric(mrgsolve::param(MOD)$PBOMAX)))
+    pbo <- if (isTRUE(input$vehicle)) as.numeric(mrgsolve::param(MOD)$PBOMAX) else 0
+    p <- utils::modifyList(b$param, list(PBOMAX = pbo))
     p <- utils::modifyList(p, r$param)
     m <- mrgsolve::update(MOD, param = p, init = b$init)
     d <- if (is.null(r$ev)) {
@@ -308,7 +341,7 @@ server <- function(input, output, session) {
   }, ignoreNULL = FALSE)
 
   ## ---- 1. patient profile -------------------------------------------------
-  output$tbl_base <- DT::renderDataTable({
+  output$tbl_base <- renderTable({
     s <- base()$summary
     data.frame(
       지표 = c("염증성 병변 수", "비염증성 병변 수", "총 병변 수", "IGA (0-4)",
@@ -319,7 +352,7 @@ server <- function(input, output, session) {
       값 = round(c(s$INFLAM, s$NONINF, s$TOTLES, s$IGA, s$MC, s$SERO,
                    s$CACNT, s$RESF, s$KER, s$ARS, s$FAIO, s$IGF1,
                    s$PIH, s$SCAR), 2))
-  }, options = list(dom = "t", pageLength = 20), rownames = FALSE)
+  }, digits = 2)
 
   output$p_pillars <- renderPlot({
     s <- base()$summary
@@ -421,12 +454,12 @@ server <- function(input, output, session) {
   })
   output$p_res <- renderPlot({
     d <- sim()
+    d$CAn <- d$CACNT  / max(1e-6, max(d$CACNT))
+    d$ILn <- d$INFLAM / max(1e-6, max(d$INFLAM))
     ggplot(d, aes(week)) +
       geom_line(aes(y = RESF, colour = "내성 분획 RESF"), linewidth = 1.1) +
-      geom_line(aes(y = CACNT / max(1e-6, max(d$CACNT)),
-                    colour = "총 균 부하 (정규화)"), linewidth = 0.9) +
-      geom_line(aes(y = INFLAM / max(1e-6, max(d$INFLAM)),
-                    colour = "염증성 병변 (정규화)"), linewidth = 0.9) +
+      geom_line(aes(y = CAn, colour = "총 균 부하 (정규화)"), linewidth = 0.9) +
+      geom_line(aes(y = ILn, colour = "염증성 병변 (정규화)"), linewidth = 0.9) +
       scale_colour_manual(values = PAL[c(1, 3, 2)]) +
       labs(x = "주 (weeks)", y = "0–1", title = "내성 선택압과 병변 반등") +
       theme_acn()
@@ -458,7 +491,7 @@ server <- function(input, output, session) {
               c("염증성 병변 수", "비염증성 병변 수", "IGA (0-4)"),
               "", "임상 엔드포인트")
   })
-  output$tbl_end <- DT::renderDataTable({
+  output$tbl_end <- renderTable({
     d <- sim(); b <- d[1, ]; e <- d[nrow(d), ]
     data.frame(
       지표 = c("염증성 병변", "비염증성 병변", "총 병변", "IGA",
@@ -474,7 +507,7 @@ server <- function(input, output, session) {
                                   b$CACNT, b$RESF, b$PIH, b$SCAR)) /
                         pmax(1e-6, c(b$INFLAM, b$NONINF, b$TOTLES, b$IGA, b$SERO,
                                      b$CACNT, b$RESF, b$PIH, b$SCAR)), 1))
-  }, options = list(dom = "t", pageLength = 12), rownames = FALSE)
+  }, digits = 2)
 
   ## ---- 8. scenarios -------------------------------------------------------
   scn_sim <- eventReactive(input$go_scn, {
@@ -482,10 +515,10 @@ server <- function(input, output, session) {
     if (!length(ids)) return(NULL)
     ACN_simulate(MOD, which = ids, delta = 24)
   })
-  output$tbl_scn <- DT::renderDataTable({
+  output$tbl_scn <- renderTable({
     s <- scn_sim(); if (is.null(s)) return(NULL)
     ACN_summary(s, at_week = input$scn_wk)
-  }, options = list(scrollX = TRUE, pageLength = 20), rownames = FALSE)
+  }, digits = 3)
   output$p_scn <- renderPlot({
     s <- scn_sim(); if (is.null(s)) return(NULL)
     ggplot(s, aes(week, INFLAM, colour = factor(sid))) +
@@ -534,19 +567,47 @@ server <- function(input, output, session) {
                 "PIH 지수"),
               "", "흉터와 색소침착의 축적")
   })
-  output$tbl_scar <- DT::renderDataTable({
+  output$tbl_scar <- renderTable({
     d <- sim(); b <- d[1, ]; e <- d[nrow(d), ]
     data.frame(
       지표 = c("누적 결절-시간 (nodule-weeks)", "최종 흉터 지수",
                "최종 PIH 지수", "PIH 반감기 추정 (주)"),
       값 = round(c(sum(d$NOD) * (d$week[2] - d$week[1]),
                    e$SCAR, e$PIH, log(2) / (1.2e-3 * 168)), 2))
-  }, options = list(dom = "t"), rownames = FALSE)
+  }, digits = 2)
 
-  ## ---- 11. help -----------------------------------------------------------
+  ## ---- 11. validation ----------------------------------------------------
+  val_tbl <- eventReactive(input$go_val, {
+    sim <- ACN_simulate(MOD, which = c(2, 5, 8, 10, 11, 13), delta = 24)
+    a <- ACN_summary(sim, 12)
+    g <- function(id, col) a[a$sid == id, col]
+    data.frame(
+      시험 = c("Vehicle (pooled)", "Vehicle (pooled)",
+               "A0.3/BPO2.5 (Stein Gold 2016)", "A0.3/BPO2.5 (Stein Gold 2016)",
+               "Clascoterone 1% (Hebert 2020)", "Clascoterone 1% (Hebert 2020)",
+               "Sarecycline (Moore 2018)", "Sarecycline (Moore 2018)",
+               "Doxy + A0.3/BPO, severe (Del Rosso 2018)",
+               "Doxy + A0.3/BPO, severe (Del Rosso 2018)",
+               "Spironolactone (SAFA 2023)"),
+      지표 = c("IL % reduction", "IGA success %", "IL % reduction", "IGA success %",
+               "IL % reduction", "IGA success %", "IL % reduction", "IGA success %",
+               "IL % reduction", "IGA success %", "IGA success %"),
+      관찰 = c("35-39", "6-15", "68.7", "33.7", "~46", "18.4 / 20.3",
+               "51.8 / 49.9", "21.9 / 22.6", "66.2", "37.1", "19 (placebo 6)"),
+      모델 = round(c(g(2, "infl_pct"), 100 * g(2, "P_success"),
+                     g(5, "infl_pct"), 100 * g(5, "P_success"),
+                     g(11, "infl_pct"), 100 * g(11, "P_success"),
+                     g(10, "infl_pct"), 100 * g(10, "P_success"),
+                     g(8, "infl_pct"), 100 * g(8, "P_success"),
+                     100 * g(13, "P_success")), 1))
+  })
+  output$tbl_val <- renderTable(val_tbl(), digits = 1)
+
+  ## ---- 12. help -----------------------------------------------------------
   output$txt_help <- renderPrint({
     cat("Acne vulgaris QSP model\n")
-    cat("  - 55 ODE compartments, 213 parameters, 17 scenarios\n")
+    cat(sprintf("  - %d ODE compartments, %d parameters, 17 scenarios\n",
+                length(mrgsolve::init(MOD)), length(mrgsolve::param(MOD))))
     cat("  - mechanistic map : acn_qsp_model.dot / .svg / .png\n")
     cat("  - model code      : acn_mrgsolve_model.R\n")
     cat("  - references      : acn_references.md\n\n")
