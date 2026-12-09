@@ -1,541 +1,396 @@
 ## ============================================================================
 ## Abdominal Aortic Aneurysm (AAA) QSP Model — mrgsolve
 ## ============================================================================
-## Description:
-##   Quantitative Systems Pharmacology model for AAA, integrating:
-##   1. Three-drug PK: Doxycycline (MMP inhibitor), Statin (anti-inflammatory,
-##      antioxidant), and Propranolol (β-blocker, hemodynamic control)
-##   2. Disease PD: macrophage polarization, MMP-2/9 activity, VSMC apoptosis,
-##      elastin degradation, collagen remodeling, intraluminal thrombus (ILT),
-##      and aortic diameter progression
+## Version 2.0 (validated rewrite, 2026-12-09). See ../validation.md and
+## aaa_validation_report.md for what was changed and why.
 ##
-## Key References for Parameter Calibration:
-##   - Mosorin M et al. (2001) Doxycycline treatment reduces AAA expansion
-##     (Annals of Surgery; pilot trial, n=36)
-##   - PHAST trial: Lindeman JH et al. (2009) doxycycline 100mg/day
-##     significantly reduced aortic elastin degradation (Circulation)
-##   - UK Small Aneurysm Trial (1998) propranolol arm; Walker et al. (2012)
-##     retrospective analysis showing beta-blockers reduce AAA growth
-##   - Brady AR et al. (2004) and Meijer CA et al. (2012) statin use and
-##     AAA growth/rupture risk reduction
-##   - Sakalihasan N et al. (2005) MMP-9 as biomarker of AAA activity
-##     (Nat Rev Cardiol)
-##   - Sweeting MJ et al. (2012) meta-analysis of AAA growth rates (BJS)
+## Model structure (21 ODE compartments, time unit = HOURS throughout)
+##   PK  (11): doxycycline 2-cmt + aortic wall (DGUT DCENT DPER DWALL)
+##             simvastatin acid 1-cmt (SGUT SCENT)
+##             propranolol 1-cmt     (BGUT BCENT)
+##             telmisartan 2-cmt     (TGUT TCENT TPER)
+##   PD  (10): wall macrophage index MAC, ROS, active MMP-9, active MMP-2,
+##             VSMC density, elastin (fraction of normal aorta), load-bearing
+##             collagen, intraluminal thrombus thickness ILT (mm),
+##             maximal diameter DIAM (mm), cumulative rupture hazard CUMH
+##
+## Core idea
+##   The wall dilates when the haemodynamic LOAD it carries exceeds its
+##   load-bearing CAPACITY.  LOAD follows Laplace (SBP x radius) with a small
+##   pulsatile (heart-rate / dP/dt) term; CAPACITY is dominated by collagen,
+##   because in an established human AAA most medial elastin is already gone
+##   (ELAST0 = 0.30 of normal).  Inflammation (MAC, ROS, MMPs) acts on
+##   CAPACITY through collagen turnover and residual elastolysis.
+##   Growth law:  dD/dt = G40 * (D/40)^PD * (LOAD/CAP)^NL  [+ covariates]
+##   (G40 = 2.27 mm/y and NL = 0.84 were fitted by least squares to the RESCAN
+##   growth rates at 30 and 50 mm with PD = 0.)
+##
+##   Disease states are normalised so that a reference AAA (D = 40 mm,
+##   SBP = 140 mmHg, ILT 7.5 mm, no drug) sits at MAC = ROS = MMP9 = MMP2 =
+##   VSMC = COLL = 1.  Fast states are initialised at their quasi-steady
+##   values for the patient's own D0/SBP0, so there is no start-up transient.
+##
+## Calibration targets (all checked by running this file; see report)
+##   - Natural history growth vs diameter  (RESCAN; Bown 2013 JAMA,
+##     PMID 23443444): ~1.3 mm/y at 30 mm, ~3.6 mm/y at 50 mm,
+##     +0.59 mm/y per 0.5 cm; mean 2.21 mm/y (Sweeting 2012, PMID 22389113)
+##   - Smoking +0.35 mm/y, diabetes -0.51 mm/y growth; rupture ~4x in women,
+##     ~2x in current smokers (Sweeting 2012)
+##   - Rupture hazard x1.91 per +0.5 cm (RESCAN); ~0.6 %/y at 50 mm (men)
+##   - Doxycycline 100 mg BID x 2 y, D0 43 mm: no effect on growth
+##     (N-TA3CT; Baxter 2020 JAMA, PMID 32453369: 3.6 vs 3.6 mm / 2 y)
+##   - Doxycycline 100 mg QD x 18 mo: no reduction (PHAST; Meijer 2013,
+##     PMID 24490266: 4.1 vs 3.3 mm)
+##   - Propranolol: 2.2 vs 2.6 mm/y, NS (PAT 2002, PMID 11802135)
+##   - Telmisartan 40 mg: SBP -8.9 mmHg, growth 1.68 vs 1.78 mm/y, NS
+##     (TEDY; Golledge 2020 JAMA Cardiol, PMID 32845283)
+##   - Statins: no significant growth effect in meta-analysis
+##     (Twine 2011 Br J Surg, PMID 21254006: SMD -0.14 mm/y, P = 0.16)
+##   - Doxycycline aortic-wall anti-inflammatory effect: wall neutrophils
+##     -72 % (Lindeman 2009 Circulation, PMID 19364980)
 ## ============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(patchwork)
-
-## ============================================================================
-## MODEL DEFINITION
-## ============================================================================
-code <- '
-$PLUGIN Rcpp
-
-$PARAM @annotated
-// ── Doxycycline PK Parameters ────────────────────────────────────────────────
-ka_d   :  0.50  : Doxycycline absorption rate constant (h-1)
-F_d    :  0.93  : Doxycycline oral bioavailability (fraction)
-CL_d   :  3.90  : Doxycycline clearance (L/h); Agwuh & MacGowan 2006 JAC
-Vd_d   :  110.0 : Doxycycline central volume (L); ~ 1.58 L/kg * 70 kg
-Q_d    :  15.0  : Doxycycline inter-compartment clearance (L/h)
-Vp_d   :  300.0 : Doxycycline peripheral volume (L)
-kta_d  :  0.05  : Doxycycline aortic tissue distribution rate (h-1)
-kte_d  :  0.04  : Doxycycline aortic tissue elimination rate (h-1)
-
-// ── Statin (Simvastatin) PK Parameters ──────────────────────────────────────
-ka_s   :  0.50  : Statin absorption rate constant (h-1)
-F_s    :  0.05  : Statin oral bioavailability (first-pass ~95%); Pharmacokin.
-CL_s   :  36.0  : Statin clearance (L/h) via CYP3A4
-Vd_s   :  245.0 : Statin central volume (L); ~ 3.5 L/kg
-Q_s    :  8.0   : Statin inter-compartment clearance (L/h)
-Vp_s   :  120.0 : Statin peripheral volume (L)
-
-// ── Propranolol (β-blocker) PK Parameters ───────────────────────────────────
-ka_bb  :  0.90  : Propranolol absorption rate constant (h-1)
-F_bb   :  0.30  : Propranolol oral bioavailability (~25-35%)
-CL_bb  :  50.0  : Propranolol clearance (L/h) via hepatic metabolism
-Vd_bb  :  300.0 : Propranolol central volume (L); ~ 4.3 L/kg
-Q_bb   :  10.0  : Propranolol inter-compartment clearance (L/h)
-Vp_bb  :  200.0 : Propranolol peripheral volume (L)
-
-// ── Disease PD — Macrophage/Inflammatory Parameters ─────────────────────────
-MAC0       : 100.0  : Baseline macrophage activity (arbitrary units)
-k_MAC_in   :  0.10  : Macrophage recruitment/activation rate (day-1)
-k_MAC_out  :  0.05  : Macrophage elimination rate (day-1)
-TNF0       :  10.0  : Baseline TNF-alpha (pg/mL)
-k_TNF_syn  :  1.00  : TNF synthesis rate (pg/mL/day)
-k_TNF_deg  :  0.50  : TNF degradation rate (day-1)
-ROS0       :  1.00  : Baseline ROS level (nmol/mg protein)
-k_ROS_syn  :  0.20  : ROS production rate by macrophages
-k_ROS_deg  :  0.15  : ROS elimination rate (day-1)
-
-// ── Disease PD — MMP Axis Parameters ────────────────────────────────────────
-MMP9_0     :  1.00  : Baseline active MMP-9 (ng/mL; normal ~1 ng/mL)
-k_MMP9_syn :  0.50  : MMP-9 synthesis rate by macrophages/neutrophils (day-1)
-k_MMP9_deg :  0.30  : MMP-9 degradation/inhibition by TIMP-1 (day-1)
-Imax_d9    :  0.85  : Doxycycline max inhibition of MMP-9 (Emax)
-IC50_d9    :  0.20  : Doxy tissue conc. for half-max MMP-9 inhibition (mg/L)
-Imax_s9    :  0.40  : Statin max inhibition of MMP-9 via pleiotropic
-IC50_s9    :  0.05  : Statin plasma conc. for half-max MMP-9 inhibition (mg/L)
-MMP2_0     :  1.00  : Baseline active MMP-2 (ng/mL)
-k_MMP2_syn :  0.30  : MMP-2 synthesis rate (day-1)
-k_MMP2_deg :  0.25  : MMP-2 elimination rate (day-1)
-Imax_d2    :  0.70  : Doxycycline max inhibition of MMP-2
-IC50_d2    :  0.25  : Doxy tissue conc. for half-max MMP-2 inhibition (mg/L)
-
-// ── Disease PD — ECM / Structural Parameters ────────────────────────────────
-ELAST0     : 100.0  : Baseline elastin content (% of normal)
-k_ELAST_deg:  0.02  : Baseline elastin degradation rate (day-1)
-k_ELAST_syn:  0.001 : Elastin synthesis rate (very slow in adults; day-1)
-COL0       : 100.0  : Baseline total collagen content (% of normal)
-k_COL_deg  :  0.015 : Baseline collagen degradation rate (day-1)
-k_COL_syn  :  0.025 : Collagen synthesis rate (day-1)
-VSMC0      : 100.0  : Baseline VSMC density (% of normal)
-k_VSMC_apop:  0.008 : VSMC apoptosis rate (day-1; driven by MMP/TNF/ROS)
-k_VSMC_prol:  0.005 : VSMC proliferation rate (day-1)
-
-// ── Disease PD — ILT and Diameter Parameters ────────────────────────────────
-ILT0       :  0.0   : Initial ILT volume (mL; 0 = no initial thrombus)
-k_ILT_grow :  0.002 : ILT growth rate per unit flow turbulence (mL/day)
-k_ILT_lyse :  0.001 : ILT fibrinolysis rate (day-1)
-DIAM0      : 30.0   : Initial aortic diameter (mm; normal ~20mm but AAA ~30+)
-k_diam_grow:  0.005 : Baseline aortic expansion rate (mm/day; ~ 2 mm/yr)
-ECM_weight :  0.60  : ECM degradation contribution to diameter expansion
-VSMC_weight:  0.20  : VSMC loss contribution to diameter expansion
-ILT_weight :  0.10  : ILT contribution to diameter expansion (luminal)
-
-// ── Hemodynamic PD — Beta-blocker Effect on Wall Stress ──────────────────────
-SBP0       : 145.0  : Baseline systolic BP (mmHg; typical AAA patient)
-Imax_bb    :  0.20  : Max BP reduction by beta-blocker (fraction)
-IC50_bb    :  0.02  : Propranolol plasma conc. for half-max BP effect (mg/L)
-HR0        :  75.0  : Baseline heart rate (bpm)
-Imax_bb_hr :  0.30  : Max HR reduction by beta-blocker
-IC50_bb_hr :  0.015 : Propranolol conc. for half-max HR reduction (mg/L)
-
-// ── ACE Inhibitor (Perindopril) PK/PD ─────────────────────────────────────
-//    (simplified: ACEi modeled as additive BP reduction effect)
-ACEi_dose  :  0.0   : ACE inhibitor active plasma level (mg/L; 0 = no ACEi)
-Imax_acei  :  0.18  : Max BP reduction by ACEi
-IC50_acei  :  0.005 : ACEi conc. for half-max effect
-
-// ── Dosing Flags ─────────────────────────────────────────────────────────────
-DOXY_ON    :  0.0   : Doxycycline dosing switch (0=off, 1=on)
-STAT_ON    :  0.0   : Statin dosing switch
-PROP_ON    :  0.0   : Propranolol dosing switch
-
-$CMT @annotated
-// ── Doxycycline PK ─────────────────────────────────────────────────────────
-DGUT   : Doxycycline gut compartment (mg)
-DCENT  : Doxycycline central (plasma, mg)
-DPERIPH: Doxycycline peripheral tissue (mg)
-DAORTA : Doxycycline aortic tissue (mg/L equivalent)
-
-// ── Statin PK ─────────────────────────────────────────────────────────────
-SGUT   : Statin gut compartment (mg)
-SCENT  : Statin central plasma (mg)
-SPERIPH: Statin peripheral (mg)
-
-// ── Propranolol PK ─────────────────────────────────────────────────────────
-BGUT   : Propranolol gut compartment (mg)
-BCENT  : Propranolol central plasma (mg)
-BPERIPH: Propranolol peripheral (mg)
-
-// ── Disease PD ─────────────────────────────────────────────────────────────
-MAC    : Macrophage activity index (AU)
-TNF    : TNF-alpha plasma level (pg/mL)
-ROSO   : Reactive oxygen species (nmol/mg protein)
-MMP9   : Active MMP-9 (ng/mL)
-MMP2   : Active MMP-2 (ng/mL)
-ELAST  : Aortic wall elastin content (% baseline)
-COLLAG : Aortic wall collagen content (% baseline)
-VSMC   : VSMC density (% baseline)
-ILT    : Intraluminal thrombus volume (mL)
-DIAM   : Maximal aortic diameter (mm)
-
-$MAIN
-// Initial conditions
-DGUT_0    = 0;
-DCENT_0   = 0;
-DPERIPH_0 = 0;
-DAORTA_0  = 0;
-SGUT_0    = 0;
-SCENT_0   = 0;
-SPERIPH_0 = 0;
-BGUT_0    = 0;
-BCENT_0   = 0;
-BPERIPH_0 = 0;
-MAC_0     = MAC0;
-TNF_0     = TNF0;
-ROSO_0    = ROS0;
-MMP9_0    = MMP9_0;
-MMP2_0    = MMP2_0;
-ELAST_0   = ELAST0;
-COLLAG_0  = COL0;
-VSMC_0    = VSMC0;
-ILT_0     = ILT0;
-DIAM_0    = DIAM0;
-
-$ODE
-// ============================================================================
-// SECTION 1: DOXYCYCLINE PK (2-compartment + tissue)
-// ============================================================================
-double ke_d  = CL_d / Vd_d;
-double k12_d = Q_d  / Vd_d;
-double k21_d = Q_d  / Vp_d;
-
-dxdt_DGUT    = -ka_d * DGUT;
-dxdt_DCENT   =  ka_d * F_d * DGUT - (ke_d + k12_d) * DCENT + k21_d * DPERIPH;
-dxdt_DPERIPH =  k12_d * DCENT - k21_d * DPERIPH;
-dxdt_DAORTA  =  kta_d * (DCENT / Vd_d) - kte_d * DAORTA;  // aortic tissue conc.
-
-double Cp_doxy  = DCENT  / Vd_d;      // plasma doxy  (mg/L)
-double Ct_doxy  = DAORTA;             // aortic tissue doxy (mg/L)
-
-// ============================================================================
-// SECTION 2: STATIN PK (2-compartment with first-pass)
-// ============================================================================
-double ke_s  = CL_s / Vd_s;
-double k12_s = Q_s  / Vd_s;
-double k21_s = Q_s  / Vp_s;
-
-dxdt_SGUT    = -ka_s * SGUT;
-dxdt_SCENT   =  ka_s * F_s * SGUT - (ke_s + k12_s) * SCENT + k21_s * SPERIPH;
-dxdt_SPERIPH =  k12_s * SCENT - k21_s * SPERIPH;
-
-double Cp_stat  = SCENT / Vd_s;       // plasma statin (mg/L)
-
-// ============================================================================
-// SECTION 3: PROPRANOLOL PK (2-compartment)
-// ============================================================================
-double ke_bb  = CL_bb / Vd_bb;
-double k12_bb = Q_bb  / Vd_bb;
-double k21_bb = Q_bb  / Vp_bb;
-
-dxdt_BGUT    = -ka_bb * BGUT;
-dxdt_BCENT   =  ka_bb * F_bb * BGUT - (ke_bb + k12_bb) * BCENT + k21_bb * BPERIPH;
-dxdt_BPERIPH =  k12_bb * BCENT - k21_bb * BPERIPH;
-
-double Cp_prop  = BCENT / Vd_bb;      // plasma propranolol (mg/L)
-
-// ============================================================================
-// SECTION 4: HEMODYNAMIC PD
-// ============================================================================
-// Propranolol reduces SBP (β1-blockade → ↓CO → ↓BP)
-double SBP_red_bb   = Imax_bb    * Cp_prop / (IC50_bb    + Cp_prop);
-double SBP_red_acei = Imax_acei  * ACEi_dose / (IC50_acei + ACEi_dose);
-double SBP_curr     = SBP0 * (1.0 - SBP_red_bb - SBP_red_acei);
-if (SBP_curr < 90.0) SBP_curr = 90.0;  // floor
-
-// Wall stress ∝ P*r / (2*h)  — simplified as proportional to SBP and DIAM
-double WALL_STR = SBP_curr * DIAM / (DIAM0 * 145.0);  // normalized
-
-// ============================================================================
-// SECTION 5: MACROPHAGE & INFLAMMATORY DYNAMICS
-// ============================================================================
-// Macrophage activation driven by wall stress and ROS
-double MAC_stim = WALL_STR * ROSO / ROS0;
-dxdt_MAC = k_MAC_in * MAC0 * MAC_stim - k_MAC_out * MAC;
-
-// TNF-alpha driven by macrophages; statin pleiotropic suppression
-double statin_NF_inh = 0.30 * Cp_stat / (0.05 + Cp_stat);  // statin NF-kB inhib
-dxdt_TNF = k_TNF_syn * (MAC / MAC0) * (1.0 - statin_NF_inh) - k_TNF_deg * TNF;
-
-// ROS driven by macrophage NADPH oxidase; statin antioxidant
-double statin_ROS_inh = 0.35 * Cp_stat / (0.08 + Cp_stat);
-dxdt_ROSO = k_ROS_syn * (MAC / MAC0) - k_ROS_deg * ROSO * (1.0 + statin_ROS_inh);
-
-// ============================================================================
-// SECTION 6: MMP DYNAMICS (key targets for doxycycline)
-// ============================================================================
-// MMP-9 driven by macrophages/neutrophils, inhibited by doxycycline and statin
-double InhMMP9_doxy  = Imax_d9 * Ct_doxy / (IC50_d9 + Ct_doxy);
-double InhMMP9_stat  = Imax_s9 * Cp_stat / (IC50_s9 + Cp_stat);
-double InhMMP9_total = 1.0 - (1.0 - InhMMP9_doxy) * (1.0 - InhMMP9_stat);
-dxdt_MMP9 = k_MMP9_syn * (MAC / MAC0) * (1.0 - InhMMP9_total) - k_MMP9_deg * MMP9;
-
-// MMP-2 driven by VSMCs and fibroblasts, partially inhibited by doxycycline
-double InhMMP2_doxy = Imax_d2 * Ct_doxy / (IC50_d2 + Ct_doxy);
-dxdt_MMP2 = k_MMP2_syn * (1.0 - InhMMP2_doxy) - k_MMP2_deg * MMP2;
-
-// ============================================================================
-// SECTION 7: VSMC DYNAMICS
-// ============================================================================
-// VSMC apoptosis driven by MMP-9 (anoikis), TNF-alpha, and ROS
-double VSMC_apop_rate = k_VSMC_apop * (MMP9/MMP9_0) * (TNF/TNF0) * (ROSO/ROS0);
-double VSMC_prol_rate = k_VSMC_prol * (VSMC / VSMC0);
-dxdt_VSMC = VSMC_prol_rate - VSMC_apop_rate * VSMC;
-if (VSMC < 0.1 * VSMC0) dxdt_VSMC = 0;  // floor at 10% of baseline
-
-// ============================================================================
-// SECTION 8: ECM REMODELING
-// ============================================================================
-// Elastin degradation by MMP-9, MMP-12 (macrophage elastase); very slow synthesis
-double elast_deg_rate = k_ELAST_deg * (MMP9/MMP9_0) * (MMP2/MMP2_0);
-dxdt_ELAST = k_ELAST_syn * ELAST0 - elast_deg_rate * ELAST;
-if (ELAST < 0) dxdt_ELAST = 0;
-
-// Collagen degradation by MMP-1/8/13, synthesis by VSMCs and TGF-β
-double col_deg_rate = k_COL_deg * (MMP9/MMP9_0);
-double col_syn_rate = k_COL_syn * (VSMC / VSMC0);
-dxdt_COLLAG = col_syn_rate * COL0 - col_deg_rate * COLLAG;
-if (COLLAG < 5.0) dxdt_COLLAG = 0;
-
-// ============================================================================
-// SECTION 9: INTRALUMINAL THROMBUS (ILT)
-// ============================================================================
-// ILT grows with turbulence (∝ DIAM) and platelet activation
-double turbulence_factor = pow(DIAM / DIAM0, 2.0);  // turbulence ↑ with diam^2
-dxdt_ILT = k_ILT_grow * turbulence_factor - k_ILT_lyse * ILT;
-if (ILT < 0) dxdt_ILT = 0;
-
-// ============================================================================
-// SECTION 10: AORTIC DIAMETER DYNAMICS (primary endpoint)
-// ============================================================================
-// Expansion rate driven by ECM degradation, VSMC loss, and ILT contribution
-double ECM_loss_idx  = (1.0 - ELAST/ELAST0) * ECM_weight;
-double VSMC_loss_idx = (1.0 - VSMC/VSMC0)   * VSMC_weight;
-double ILT_contrib   = (ILT / 50.0)          * ILT_weight;  // normalize to 50mL
-double expansion_driver = 1.0 + ECM_loss_idx + VSMC_loss_idx + ILT_contrib;
-
-// Wall stress accelerates expansion beyond a threshold
-double stress_accel = (WALL_STR > 1.2) ? (WALL_STR - 1.2) * 0.5 : 0.0;
-
-dxdt_DIAM = k_diam_grow * expansion_driver * (1.0 + stress_accel);
-if (DIAM > 120.0) dxdt_DIAM = 0;  // biological ceiling
-
-$TABLE
-double AUC_MMP9  = MMP9;
-double AUC_ELAST = ELAST;
-double AUC_DIAM  = DIAM;
-double Rupture_P = 1.0 / (1.0 + exp(-(0.12 * (DIAM - 55.0))));  // logistic risk
-double MMP9_reduction = (MMP9_0 - MMP9) / MMP9_0 * 100.0;
-double ELAST_preserved = ELAST;
-double DIAM_mm   = DIAM;
-double SBP_mmHg  = SBP_curr;
-double Wall_Stress_idx = WALL_STR;
-
-$CAPTURE Cp_doxy Ct_doxy Cp_stat Cp_prop MMP9 MMP2 ELAST COLLAG VSMC ILT DIAM
-         TNF ROSO MAC SBP_mmHg Wall_Stress_idx Rupture_P MMP9_reduction
-'
-
-## ============================================================================
-## COMPILE MODEL
-## ============================================================================
-mod <- mcode("AAA_QSP", code)
-
-## ============================================================================
-## DOSING EVENTS
-## ============================================================================
-# Standard dosing regimens (convert to mg administered at gut compartment)
-# Doxycycline 100 mg BID → as 100mg doses every 12h
-# Statin (Simvastatin 40mg) → once daily (every 24h)
-# Propranolol 40mg → three times daily (every 8h)
-
-make_doxycycline_dose <- function(dose_mg = 100, interval_h = 12, duration_days = 365) {
-  ev(cmt = "DGUT", amt = dose_mg, ii = interval_h,
-     addl = (duration_days * 24 / interval_h) - 1, time = 0)
-}
-
-make_statin_dose <- function(dose_mg = 40, interval_h = 24, duration_days = 365) {
-  ev(cmt = "SGUT", amt = dose_mg, ii = interval_h,
-     addl = (duration_days * 24 / interval_h) - 1, time = 0)
-}
-
-make_propranolol_dose <- function(dose_mg = 40, interval_h = 8, duration_days = 365) {
-  ev(cmt = "BGUT", amt = dose_mg, ii = interval_h,
-     addl = (duration_days * 24 / interval_h) - 1, time = 0)
-}
-
-## ============================================================================
-## SIMULATION SETTINGS
-## ============================================================================
-sim_time <- seq(0, 8760, by = 24)   # 1 year (365 days), 24h steps
-
-## ============================================================================
-## TREATMENT SCENARIOS
-## ============================================================================
-# Scenario 1: No treatment (natural history)
-scenario1 <- mod %>%
-  param(DOXY_ON = 0, STAT_ON = 0, PROP_ON = 0) %>%
-  mrgsim(end = 8760, delta = 24) %>%
-  as_tibble() %>%
-  mutate(Scenario = "1: No Treatment")
-
-# Scenario 2: Doxycycline monotherapy (100mg BID)
-ev_doxy <- make_doxycycline_dose(100, 12, 365)
-scenario2 <- mod %>%
-  param(DOXY_ON = 1, STAT_ON = 0, PROP_ON = 0) %>%
-  mrgsim(events = ev_doxy, end = 8760, delta = 24) %>%
-  as_tibble() %>%
-  mutate(Scenario = "2: Doxycycline 100mg BID")
-
-# Scenario 3: Statin monotherapy (Simvastatin 40mg QD)
-ev_stat <- make_statin_dose(40, 24, 365)
-scenario3 <- mod %>%
-  param(DOXY_ON = 0, STAT_ON = 1, PROP_ON = 0) %>%
-  mrgsim(events = ev_stat, end = 8760, delta = 24) %>%
-  as_tibble() %>%
-  mutate(Scenario = "3: Simvastatin 40mg QD")
-
-# Scenario 4: Propranolol monotherapy (40mg TID)
-ev_prop <- make_propranolol_dose(40, 8, 365)
-scenario4 <- mod %>%
-  param(DOXY_ON = 0, STAT_ON = 0, PROP_ON = 1) %>%
-  mrgsim(events = ev_prop, end = 8760, delta = 24) %>%
-  as_tibble() %>%
-  mutate(Scenario = "4: Propranolol 40mg TID")
-
-# Scenario 5: Dual therapy — Doxycycline + Statin
-ev_doxy_stat <- ev_doxy + ev_stat
-scenario5 <- mod %>%
-  param(DOXY_ON = 1, STAT_ON = 1, PROP_ON = 0) %>%
-  mrgsim(events = ev_doxy_stat, end = 8760, delta = 24) %>%
-  as_tibble() %>%
-  mutate(Scenario = "5: Doxycycline + Statin")
-
-# Scenario 6: Triple therapy — Doxycycline + Statin + Propranolol
-ev_triple <- ev_doxy + ev_stat + ev_prop
-scenario6 <- mod %>%
-  param(DOXY_ON = 1, STAT_ON = 1, PROP_ON = 1) %>%
-  mrgsim(events = ev_triple, end = 8760, delta = 24) %>%
-  as_tibble() %>%
-  mutate(Scenario = "6: Triple Therapy")
-
-## ============================================================================
-## COMBINE RESULTS
-## ============================================================================
-all_scenarios <- bind_rows(
-  scenario1, scenario2, scenario3, scenario4, scenario5, scenario6
-) %>%
-  mutate(Day = time / 24)
-
-## ============================================================================
-## PLOTTING
-## ============================================================================
-cols_scen <- c(
-  "1: No Treatment"          = "#E41A1C",
-  "2: Doxycycline 100mg BID" = "#377EB8",
-  "3: Simvastatin 40mg QD"   = "#4DAF4A",
-  "4: Propranolol 40mg TID"  = "#FF7F00",
-  "5: Doxycycline + Statin"  = "#984EA3",
-  "6: Triple Therapy"        = "#A65628"
-)
-
-p_diam <- ggplot(all_scenarios, aes(Day, DIAM, color = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  geom_hline(yintercept = 55, linetype = "dashed", color = "red", linewidth = 0.8) +
-  annotate("text", x = 10, y = 56.5, label = "Surgical threshold (55 mm)",
-           size = 3, hjust = 0, color = "red") +
-  scale_color_manual(values = cols_scen) +
-  labs(title = "A. Aortic Diameter Over Time",
-       x = "Day", y = "Max Aortic Diameter (mm)", color = "") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "bottom", legend.text = element_text(size = 8))
-
-p_mmp9 <- ggplot(all_scenarios, aes(Day, MMP9, color = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_manual(values = cols_scen) +
-  labs(title = "B. Active MMP-9 Plasma Level",
-       x = "Day", y = "Active MMP-9 (ng/mL)", color = "") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-p_elast <- ggplot(all_scenarios, aes(Day, ELAST, color = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_manual(values = cols_scen) +
-  labs(title = "C. Aortic Elastin Content",
-       x = "Day", y = "Elastin (% Baseline)", color = "") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-p_rupture <- ggplot(all_scenarios, aes(Day, Rupture_P * 100, color = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_manual(values = cols_scen) +
-  labs(title = "D. Estimated Rupture Risk",
-       x = "Day", y = "Rupture Probability (%)", color = "") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-p_combined <- (p_diam / (p_mmp9 | p_elast | p_rupture)) +
-  plot_layout(heights = c(2, 1)) +
-  plot_annotation(
-    title    = "AAA QSP Model — Six Treatment Scenarios (1-Year Simulation)",
-    subtitle = paste("Initial diameter:", mod@param@data$DIAM0, "mm |",
-                     "Baseline SBP:", mod@param@data$SBP0, "mmHg"),
-    theme    = theme(plot.title = element_text(size = 14, face = "bold"))
-  )
-
-print(p_combined)
-
-## ============================================================================
-## SUMMARY TABLE AT 1 YEAR (Day 365)
-## ============================================================================
-summary_1yr <- all_scenarios %>%
-  filter(abs(Day - 365) < 0.5) %>%
-  group_by(Scenario) %>%
-  summarise(
-    Diameter_mm      = round(mean(DIAM), 2),
-    MMP9_ngmL        = round(mean(MMP9), 3),
-    Elastin_pct      = round(mean(ELAST), 1),
-    VSMC_pct         = round(mean(VSMC), 1),
-    ILT_mL           = round(mean(ILT), 2),
-    Rupture_Risk_pct = round(mean(Rupture_P) * 100, 2),
-    SBP_mmHg         = round(mean(SBP_mmHg), 1),
-    .groups = "drop"
-  )
-
-cat("\n=== 1-Year Simulation Summary ===\n")
-print(summary_1yr, n = 10, width = 120)
-
-## ============================================================================
-## PK PROFILES (Single-dose illustration, first 48h)
-## ============================================================================
-ev_pk_test <- make_doxycycline_dose(100, 12, 3)
-pk_test <- mod %>%
-  mrgsim(events = ev_pk_test, end = 48, delta = 0.5) %>%
-  as_tibble()
-
-p_pk <- ggplot(pk_test, aes(time)) +
-  geom_line(aes(y = Cp_doxy, color = "Plasma (Cp)"), linewidth = 1) +
-  geom_line(aes(y = Ct_doxy, color = "Aortic Tissue (Ct)"), linewidth = 1) +
-  scale_color_manual(values = c("Plasma (Cp)" = "#2C7BB6", "Aortic Tissue (Ct)" = "#D7191C")) +
-  labs(title = "Doxycycline PK — 100mg BID (First 48 Hours)",
-       x = "Time (h)", y = "Concentration (mg/L)", color = "") +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "bottom")
-
-print(p_pk)
-
-## ============================================================================
-## SENSITIVITY ANALYSIS: Initial Diameter Effect
-## ============================================================================
-diam_scenarios <- lapply(c(30, 35, 40, 45, 50), function(d) {
-  mod %>%
-    param(DIAM0 = d) %>%
-    mrgsim(events = ev_triple, end = 8760, delta = 24) %>%
-    as_tibble() %>%
-    mutate(Initial_DIAM = paste0(d, "mm"), Day = time / 24)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+  library(ggplot2)
+  library(tidyr)
 })
 
-diam_df <- bind_rows(diam_scenarios)
+aaa_code <- '
+$PARAM @annotated
+// ── Doxycycline PK (Agwuh 2006 JAC; t1/2 ~ 18-22 h, Vss ~ 0.75-1.6 L/kg) ──
+KA_D   : 1.00  : Doxycycline absorption rate (1/h; Tmax ~ 2-3 h)
+F_D    : 0.93  : Oral bioavailability
+CL_D   : 3.30  : Clearance (L/h)
+VC_D   : 50.0  : Central volume (L)
+Q_D    : 20.0  : Inter-compartmental clearance (L/h)
+VP_D   : 50.0  : Peripheral volume (L)   (Vss 100 L -> t1/2 ~ 21 h)
+KW_D   : 0.10  : Plasma-to-aortic-wall equilibration rate (1/h)
+KPW_D  : 1.00  : Aortic wall : plasma partition (Prall 2002 J Vasc Surg)
 
-p_sens <- ggplot(diam_df, aes(Day, DIAM, color = Initial_DIAM)) +
-  geom_line(linewidth = 1.0) +
-  geom_hline(yintercept = 55, linetype = "dashed", color = "red") +
-  scale_color_brewer(palette = "RdYlGn", direction = -1) +
-  labs(title = "Sensitivity Analysis: Initial Diameter Effect on Progression (Triple Therapy)",
-       x = "Day", y = "Aortic Diameter (mm)", color = "Initial\nDiameter") +
-  theme_bw(base_size = 12)
+// ── Simvastatin acid PK (active species; Cmax ~ 2-5 ng/mL after 40 mg) ──
+KA_S   : 0.80  : Absorption rate (1/h)
+F_S    : 0.025 : Systemic availability of simvastatin acid
+CL_S   : 60.0  : Clearance (L/h)
+V_S    : 150.0 : Volume (L)
 
-print(p_sens)
+// ── Propranolol PK (F ~ 0.26, t1/2 ~ 4 h, V ~ 4 L/kg) ──
+KA_B   : 1.00  : Absorption rate (1/h)
+F_B    : 0.26  : Bioavailability (high first-pass)
+CL_B   : 48.0  : Clearance (L/h)
+V_B    : 280.0 : Volume (L)
 
-cat("\nAAA QSP Model simulation complete.\n")
-cat("Key findings:\n")
-cat("  - Natural history: ~", round(mod@param@data$k_diam_grow * 365, 1), "mm/year expansion\n")
-cat("  - Doxycycline targets MMP-9 (Imax=", mod@param@data$Imax_d9,
-    ", IC50=", mod@param@data$IC50_d9, "mg/L tissue)\n")
-cat("  - Triple therapy (doxy+statin+BB) provides maximal diameter growth reduction\n")
+// ── Telmisartan PK (F ~ 0.42, CL > 800 mL/min, Vss ~ 500 L, t1/2 ~ 24 h) ──
+KA_T   : 1.50  : Absorption rate (1/h)
+F_T    : 0.42  : Bioavailability (40 mg)
+CL_T   : 48.0  : Clearance (L/h)
+VC_T   : 200.0 : Central volume (L)
+Q_T    : 30.0  : Inter-compartmental clearance (L/h)
+VP_T   : 300.0 : Peripheral volume (L)
+
+// ── Drug pharmacodynamics (concentrations in ng/mL) ──
+IMAX_D9 : 0.80  : Doxycycline max inhibition of MMP activity
+IC50_D9 : 10000 : Doxycycline IC50 for MMP-9/-2 activity (ng/mL; ~20 uM)
+IMAX_DN : 0.72  : Doxycycline max suppression of ILT/neutrophil protease source (Lindeman 2009: -72 %)
+IC50_DN : 1000  : Doxycycline IC50 for neutrophil suppression (ng/mL)
+IMAX_SI : 0.15  : Statin max suppression of macrophage (NF-kB) activation
+IC50_SI : 1.0   : Statin IC50 (ng/mL simvastatin acid)
+IMAX_SR : 0.25  : Statin max suppression of NADPH-oxidase ROS
+IMAX_BS : 0.07  : Propranolol max fractional SBP reduction
+IMAX_BH : 0.25  : Propranolol max fractional heart-rate reduction
+IC50_B  : 10.0  : Propranolol IC50 for beta-blockade (ng/mL)
+IMAX_TS : 0.075 : Telmisartan max fractional SBP reduction
+IC50_TS : 2.0   : Telmisartan IC50 for BP (ng/mL)
+IMAX_TI : 0.05  : Telmisartan max suppression of AT1-driven wall inflammation
+
+// ── Patient ──
+D0      : 40.0  : Baseline maximal diameter (mm)
+SBP0    : 140.0 : Baseline systolic BP (mmHg)
+HR0     : 72.0  : Baseline heart rate (bpm)
+ELAST0  : 0.30  : Residual medial elastin (fraction of normal aorta)
+SMOKER  : 0     : Current smoker (0/1)
+DIABETES: 0     : Diabetes mellitus (0/1)
+FEMALE  : 0     : Female sex (0/1)
+
+// ── Disease dynamics (rates per DAY; converted to per hour in $ODE) ──
+K_MAC   : 0.10  : Macrophage index turnover (1/d)
+K_ROS   : 0.50  : ROS turnover (1/d)
+K_MMP9  : 1.00  : Active MMP-9 turnover (1/d)
+K_MMP2  : 0.50  : Active MMP-2 turnover (1/d)
+K_VSMC  : 0.01  : VSMC density relaxation (1/d)
+K_COLL  : 0.01  : Collagen turnover (1/d; t1/2 ~ 70 d in remodelling wall)
+K_EL    : 0.0001: Elastolysis rate at reference inflammation (1/d; ~3.6 %/y)
+K_ILT   : 0.01  : ILT thickness relaxation (1/d)
+ILT_REF : 7.5   : Reference ILT thickness at 40 mm (mm)
+W_ELAST : 0.15  : Elastin share of load-bearing capacity
+HR_EXP  : 0.30  : Exponent of pulsatile (HR, dP/dt) load term
+
+// ── Growth law (calibrated to RESCAN; see header) ──
+G40     : 2.27  : Growth at reference AAA (mm/y)
+PD      : 0.00  : Extra diameter exponent of growth law (D-dependence enters via LOAD/CAP)
+NL      : 0.84  : Exponent on LOAD/CAPACITY ratio
+G_SMK   : 0.35  : Added growth in current smokers (mm/y; Sweeting 2012)
+G_DM    : -0.51 : Added growth in diabetes (mm/y; Sweeting 2012)
+
+// ── Rupture hazard ──
+H50     : 0.006 : Annual rupture hazard at 50 mm, men, non-smoker (1/y)
+HR_05   : 1.91  : Hazard ratio per +5 mm (RESCAN)
+HR_FEM  : 4.0   : Hazard ratio, women (Sweeting 2012: almost fourfold)
+HR_SMK  : 2.0   : Hazard ratio, current smokers (Sweeting 2012: doubled)
+
+$CMT @annotated
+DGUT  : Doxycycline gut (mg)
+DCENT : Doxycycline central (mg)
+DPER  : Doxycycline peripheral (mg)
+DWALL : Doxycycline aortic wall concentration (mg/L)
+SGUT  : Simvastatin gut (mg)
+SCENT : Simvastatin acid central (mg)
+BGUT  : Propranolol gut (mg)
+BCENT : Propranolol central (mg)
+TGUT  : Telmisartan gut (mg)
+TCENT : Telmisartan central (mg)
+TPER  : Telmisartan peripheral (mg)
+MAC   : Wall macrophage activation index (ref = 1)
+ROS   : Wall ROS index (ref = 1)
+MMP9  : Active MMP-9 index (ref = 1)
+MMP2  : Active MMP-2 index (ref = 1)
+VSMC  : Medial VSMC density index (ref = 1)
+ELAST : Medial elastin (fraction of normal aorta)
+COLL  : Load-bearing collagen index (ref = 1)
+ILT   : Intraluminal thrombus thickness (mm)
+DIAM  : Maximal aortic diameter (mm)
+CUMH  : Cumulative rupture hazard (dimensionless)
+
+$MAIN
+// Quasi-steady initial conditions for the patient (no drug on board)
+double ilt_ss0 = 0.5 * (D0 - 25.0);
+if (ilt_ss0 < 0.0) ilt_ss0 = 0.0;
+double load0  = (SBP0 / 140.0) * (D0 / 40.0);
+double mac0   = sqrt(load0) * (0.7 + 0.3 * ilt_ss0 / ILT_REF);
+double ros0   = mac0;
+double vsmc0  = 1.5 / (1.0 + 0.5 * mac0 * ros0);
+double mmp9i  = (0.7 * mac0 + 0.3 * ilt_ss0 / ILT_REF) * (0.8 + 0.2 * ros0);
+double mmp2i  = 0.6 * vsmc0 + 0.4 * mac0;
+double deg0   = 0.15 * mmp9i + 0.10 * mmp2i + 0.75 * mac0;
+double coll0  = (0.5 * vsmc0 + 0.5) / deg0;
+
+MAC_0   = mac0;
+ROS_0   = ros0;
+MMP9_0  = mmp9i;
+MMP2_0  = mmp2i;
+VSMC_0  = vsmc0;
+ELAST_0 = ELAST0;
+COLL_0  = coll0;
+ILT_0   = ilt_ss0;
+DIAM_0  = D0;
+CUMH_0  = 0.0;
+
+$ODE
+double PER_DAY = 1.0 / 24.0;     // day-1 -> h-1
+double PER_YR  = 1.0 / 8760.0;   // y-1   -> h-1
+
+// ---------- PK ----------
+dxdt_DGUT  = -KA_D * DGUT;
+dxdt_DCENT =  KA_D * F_D * DGUT - (CL_D + Q_D) / VC_D * DCENT + Q_D / VP_D * DPER;
+dxdt_DPER  =  Q_D / VC_D * DCENT - Q_D / VP_D * DPER;
+double CP_D = DCENT / VC_D * 1000.0;               // ng/mL
+dxdt_DWALL =  KW_D * (KPW_D * DCENT / VC_D - DWALL);
+double CW_D = DWALL * 1000.0;                       // ng/mL (wall)
+
+dxdt_SGUT  = -KA_S * SGUT;
+dxdt_SCENT =  KA_S * F_S * SGUT - CL_S / V_S * SCENT;
+double CP_S = SCENT / V_S * 1000.0;
+
+dxdt_BGUT  = -KA_B * BGUT;
+dxdt_BCENT =  KA_B * F_B * BGUT - CL_B / V_B * BCENT;
+double CP_B = BCENT / V_B * 1000.0;
+
+dxdt_TGUT  = -KA_T * TGUT;
+dxdt_TCENT =  KA_T * F_T * TGUT - (CL_T + Q_T) / VC_T * TCENT + Q_T / VP_T * TPER;
+dxdt_TPER  =  Q_T / VC_T * TCENT - Q_T / VP_T * TPER;
+double CP_T = TCENT / VC_T * 1000.0;
+
+// ---------- Drug effects ----------
+double I_D9 = IMAX_D9 * CW_D / (IC50_D9 + CW_D);
+double I_DN = IMAX_DN * CW_D / (IC50_DN + CW_D);
+double I_SI = IMAX_SI * CP_S / (IC50_SI + CP_S);
+double I_SR = IMAX_SR * CP_S / (IC50_SI + CP_S);
+double E_BS = IMAX_BS * CP_B / (IC50_B + CP_B);
+double E_BH = IMAX_BH * CP_B / (IC50_B + CP_B);
+double E_TS = IMAX_TS * CP_T / (IC50_TS + CP_T);
+double I_TI = IMAX_TI * CP_T / (IC50_TS + CP_T);
+
+// ---------- Haemodynamics ----------
+double SBP  = SBP0 * (1.0 - E_BS - E_TS);
+double HR   = HR0  * (1.0 - E_BH);
+double LOAD = (SBP / 140.0) * (DIAM / 40.0) * pow(HR / HR0, HR_EXP);
+
+// ---------- Inflammation ----------
+double ILTn  = ILT / ILT_REF;
+double SMAC  = sqrt(LOAD) * (0.7 + 0.3 * ILTn) * (1.0 - I_SI) * (1.0 - I_TI);
+dxdt_MAC  = K_MAC * PER_DAY * (SMAC - MAC);
+dxdt_ROS  = K_ROS * PER_DAY * (MAC * (1.0 - I_SR) - ROS);
+
+// MMP-9: macrophage source + ILT/neutrophil source; doxycycline lowers the
+// neutrophil source (Lindeman 2009) and directly inhibits activity
+double P9 = (0.7 * MAC + 0.3 * ILTn * (1.0 - I_DN)) * (0.8 + 0.2 * ROS);
+dxdt_MMP9 = K_MMP9 * PER_DAY * (P9 * (1.0 - I_D9) - MMP9);
+dxdt_MMP2 = K_MMP2 * PER_DAY * ((0.6 * VSMC + 0.4 * MAC) * (1.0 - I_D9) - MMP2);
+
+// ---------- Wall structure ----------
+dxdt_VSMC = K_VSMC * PER_DAY * (1.5 / (1.0 + 0.5 * MAC * ROS) - VSMC);
+// collagenolysis: MMP-9 and MMP-2 carry only a minority share; most of the
+// collagenolytic burden is macrophage-derived MMP-1/-8/-12/-13 and cathepsins
+// (Sukhova 2006) that doxycycline at clinical exposure barely touches
+double DEG  = 0.15 * MMP9 + 0.10 * MMP2 + 0.75 * MAC;
+dxdt_COLL = K_COLL * PER_DAY * ((0.5 * VSMC + 0.5) - DEG * COLL);
+// elastolysis (MMP-12 from macrophages, MMP-9, MMP-2); adult elastin is not replaced
+double EDEG = 0.35 * MMP9 + 0.15 * MMP2 + 0.5 * MAC;
+dxdt_ELAST = -K_EL * PER_DAY * EDEG * ELAST;
+
+double CAP = (1.0 - W_ELAST) * COLL + W_ELAST * ELAST / 0.30;
+
+// ---------- Thrombus ----------
+double ILT_SS = 0.5 * (DIAM - 25.0);
+if (ILT_SS < 0.0) ILT_SS = 0.0;
+dxdt_ILT = K_ILT * PER_DAY * (ILT_SS - ILT);
+
+// ---------- Diameter (mm/y) ----------
+double GROW = G40 * pow(DIAM / 40.0, PD) * pow(LOAD / CAP, NL)
+              + G_SMK * SMOKER + G_DM * DIABETES;
+if (GROW < 0.0) GROW = 0.0;
+dxdt_DIAM = GROW * PER_YR;
+
+// ---------- Rupture hazard (1/y) ----------
+double HAZ = H50 * pow(HR_05, (DIAM - 50.0) / 5.0) *
+             (FEMALE > 0.5 ? HR_FEM : 1.0) * (SMOKER > 0.5 ? HR_SMK : 1.0);
+dxdt_CUMH = HAZ * PER_YR;
+
+$TABLE
+double P_RUPT = 1.0 - exp(-CUMH);
+double GROWTH_MMY = GROW;
+double HAZ_PCT_Y  = HAZ * 100.0;
+
+$CAPTURE CP_D CW_D CP_S CP_B CP_T SBP HR LOAD CAP DEG GROWTH_MMY HAZ_PCT_Y P_RUPT
+'
+
+## Compile once; the Shiny app sources this file with AAA_SOURCE_ONLY = TRUE
+aaa_mod <- mcode("aaa_qsp_v2", aaa_code, quiet = TRUE)
+
+## ── Dosing helpers (time in hours) ──────────────────────────────────────────
+aaa_regimen <- function(drug = c("doxy", "statin", "propranolol", "telmisartan"),
+                        dose, ii, years) {
+  drug <- match.arg(drug)
+  cmt  <- c(doxy = "DGUT", statin = "SGUT", propranolol = "BGUT", telmisartan = "TGUT")[[drug]]
+  n    <- floor(years * 8760 / ii)
+  ev(cmt = cmt, amt = dose, ii = ii, addl = n - 1, time = 0)
+}
+
+## Scenario table used by both this script and the Shiny app
+aaa_scenarios <- list(
+  "1 Natural history"                 = list(),
+  "2 Doxycycline 100 mg BID (N-TA3CT)" = list(c("doxy", 100, 12)),
+  "3 Doxycycline 100 mg QD (PHAST)"   = list(c("doxy", 100, 24)),
+  "4 Propranolol 40 mg TID (PAT)"     = list(c("propranolol", 40, 8)),
+  "5 Simvastatin 40 mg QD"            = list(c("statin", 40, 24)),
+  "6 Telmisartan 40 mg QD (TEDY)"     = list(c("telmisartan", 40, 24)),
+  "7 Statin + telmisartan"            = list(c("statin", 40, 24), c("telmisartan", 40, 24)),
+  "8 Doxy + statin + propranolol"     = list(c("doxy", 100, 12), c("statin", 40, 24),
+                                             c("propranolol", 40, 8))
+)
+
+aaa_simulate <- function(mod = aaa_mod, regimens = list(), years = 2,
+                         delta = 24, ...) {
+  m <- if (length(list(...))) param(mod, ...) else mod   # param(mod) alone returns the parameter list
+  end <- years * 8760
+  if (length(regimens) == 0) {
+    out <- mrgsim(m, end = end, delta = delta)
+  } else {
+    evs <- lapply(regimens, function(r)
+      aaa_regimen(r[[1]], as.numeric(r[[2]]), as.numeric(r[[3]]), years))
+    out <- mrgsim(m, events = do.call(c, evs), end = end, delta = delta)
+  }
+  as.data.frame(out) %>% mutate(year = time / 8760)
+}
+
+## ============================================================================
+## Run scenarios, calibration checks and plots (skipped when sourced by Shiny)
+## ============================================================================
+if (!exists("AAA_SOURCE_ONLY") || !isTRUE(AAA_SOURCE_ONLY)) {
+
+  ## -- 0. Baseline steady state: freeze diameter growth (G40 = 0, no
+  ##       covariates) and confirm every fast state stays at its initial value
+  ss <- aaa_simulate(years = 1, D0 = 45, G40 = 0)
+  st <- c("MAC", "ROS", "MMP9", "MMP2", "VSMC", "COLL", "ILT", "DIAM")
+  drift <- sapply(st, function(v) max(abs(ss[[v]] - ss[[v]][1])) / ss[[v]][1])
+  cat("\n== Baseline steady-state check (max relative drift over 1 y, G40 = 0) ==\n")
+  print(signif(drift, 3))
+  cat("Elastin 1-y loss at reference inflammation (%):",
+      round(100 * (1 - tail(ss$ELAST, 1) / ss$ELAST[1]), 2), "\n")
+
+  ## -- 1. Calibration: natural-history growth vs diameter (RESCAN) ----------
+  cal <- do.call(rbind, lapply(c(30, 35, 40, 45, 50), function(d) {
+    s <- aaa_simulate(years = 0.25, D0 = d)
+    data.frame(D0 = d, growth_mm_y = round(s$GROWTH_MMY[1], 2),
+               rupture_pct_y = round(s$HAZ_PCT_Y[1], 3))
+  }))
+  cal$RESCAN_mm_y <- c(1.28, NA, NA, NA, 3.61)
+  cat("\n== Natural-history growth and rupture hazard vs diameter ==\n"); print(cal)
+
+  ## -- 2. Trial replays ------------------------------------------------------
+  trial <- function(label, regimens, years, D0, obs) {
+    pl <- aaa_simulate(years = years, D0 = D0)
+    tr <- aaa_simulate(regimens = regimens, years = years, D0 = D0)
+    data.frame(trial = label, D0 = D0, years = years,
+               placebo_mm = round(tail(pl$DIAM, 1) - D0, 2),
+               drug_mm    = round(tail(tr$DIAM, 1) - D0, 2),
+               observed   = obs)
+  }
+  trials <- rbind(
+    trial("N-TA3CT doxy 100 BID", list(c("doxy", 100, 12)), 2, 43,
+          "3.6 vs 3.6 mm (P=0.93)"),
+    trial("PHAST doxy 100 QD", list(c("doxy", 100, 24)), 1.5, 43,
+          "placebo 3.3 vs doxy 4.1 mm"),
+    trial("PAT propranolol", list(c("propranolol", 40, 8)), 2.5, 38,
+          "2.6 vs 2.2 mm/y (NS)"),
+    trial("TEDY telmisartan 40", list(c("telmisartan", 40, 24)), 2, 40,
+          "1.78 vs 1.68 mm/y (NS)"),
+    trial("Simvastatin 40 (obs.)", list(c("statin", 40, 24)), 2, 40,
+          "SMD -0.14 mm/y, P=0.16")
+  )
+  cat("\n== Trial replays (diameter change, mm) ==\n"); print(trials)
+
+  ## -- 3. Eight scenarios, 3 years from 45 mm --------------------------------
+  sims <- bind_rows(lapply(names(aaa_scenarios), function(nm)
+    aaa_simulate(regimens = aaa_scenarios[[nm]], years = 3, D0 = 45) %>%
+      mutate(scenario = nm)))
+  summ <- sims %>% group_by(scenario) %>%
+    summarise(D_3y = round(last(DIAM), 1),
+              t55_y = if (any(DIAM >= 55)) round(min(year[DIAM >= 55]), 2) else NA_real_,
+              SBP_end = round(last(SBP), 1),
+              MMP9_end = round(last(MMP9), 2),
+              Prupt_3y_pct = round(100 * last(P_RUPT), 2), .groups = "drop")
+  cat("\n== Scenario summary (D0 = 45 mm, 3 years) ==\n"); print(summ)
+
+  ## -- 4. PK sanity checks ----------------------------------------------------
+  pk <- aaa_simulate(regimens = list(c("doxy", 100, 12), c("statin", 40, 24),
+                                     c("propranolol", 40, 8), c("telmisartan", 40, 24)),
+                     years = 14 / 365, delta = 0.25)
+  last_day <- subset(pk, time >= 13 * 24)
+  cat("\n== Steady-state PK (day 14) ==\n")
+  print(data.frame(
+    drug = c("doxycycline (ng/mL)", "simvastatin acid (ng/mL)",
+             "propranolol (ng/mL)", "telmisartan (ng/mL)"),
+    Cmax = round(c(max(last_day$CP_D), max(last_day$CP_S), max(last_day$CP_B), max(last_day$CP_T)), 1),
+    Cmin = round(c(min(last_day$CP_D), min(last_day$CP_S), min(last_day$CP_B), min(last_day$CP_T)), 1)))
+
+  ## -- 5. Plots ----------------------------------------------------------------
+  p1 <- ggplot(sims, aes(year, DIAM, colour = scenario)) + geom_line(linewidth = 0.9) +
+    geom_hline(yintercept = 55, linetype = 2, colour = "red") +
+    labs(x = "Years", y = "Maximal diameter (mm)",
+         title = "AAA growth under eight scenarios (D0 = 45 mm)") + theme_bw()
+  p2 <- ggplot(sims, aes(year, 100 * P_RUPT, colour = scenario)) + geom_line(linewidth = 0.9) +
+    labs(x = "Years", y = "Cumulative rupture probability (%)") + theme_bw()
+  print(p1); print(p2)
+}
