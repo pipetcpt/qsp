@@ -1,635 +1,624 @@
-## =============================================================================
-## Acute Intermittent Porphyria (AIP) – Quantitative Systems Pharmacology Model
-## mrgsolve ODE-based PK/PD Simulation
-## =============================================================================
-## Author  : Claude Code Routine (CCR)
-## Date    : 2026-06-25
-## Disease : Acute Intermittent Porphyria (OMIM #176000)
-## Gene    : HMBS (hydroxymethylbilane synthase / porphobilinogen deaminase)
-##
-## Model Summary:
-##   1. Givosiran 2-compartment PK (SC GalNAc-siRNA)
-##      – GalNAc-ASGPR hepatic uptake with Michaelis-Menten saturation
-##      – RISC-mediated ALAS1 mRNA knockdown (Imax model)
-##   2. ALAS1 mRNA/protein turnover kinetics
-##   3. Heme biosynthesis pathway: ALA, PBG hepatic pools + plasma biomarkers
-##   4. Hemin IV 1-compartment PK + liver uptake + ALAS1 feedback inhibition
-##   5. Hormonal trigger (menstrual cycle) – optional
-##   6. Neurotoxicity index + acute attack probability
-##   7. Clinical endpoints: urinary ALA/PBG, annual attack rate (AAR)
-##   8. Scenario comparison: placebo, givosiran, hemin, combination, gene Rx
-##
-## Key References:
-##   Balwani M et al. (2020) NEJM 382:2289-2301  (ENVISION trial, givosiran)
-##   Sardh E et al.   (2019) NEJM 380:549-558   (phase 1/2 givosiran)
-##   Singal AK et al. (2019) Liver Int 39:825   (hemin PK review)
-##   Racie T et al.   (2010) Mol Ther 18:1357   (GalNAc-siRNA ASGPR model)
-##   Anderson KE et al. (2005) Ann Intern Med 142:439-450  (AIP management)
-##   Bonkovsky HL et al. (2014) NEJM 371:1171   (givosiran mechanism)
-##   Phillips JD       (2019) Mol Genet Metab 128:164     (heme biosynthesis)
-## =============================================================================
+# =====================================================================
+# Acute Intermittent Porphyria (AIP) — mrgsolve QSP model, version 2
+#
+#   v1 : Claude Code Routine, 2026-06-25 (did not compile; see report)
+#   v2 : rewritten during validation, 2026-12-09
+#        (see aip_validation_report.md and ../validation.md)
+#
+#   Time unit : HOURS throughout.
+#   Amounts   : givosiran mg; hemin (heme arginate / hemin) mg;
+#               hepatic ALA, PBG pools µmol (whole liver);
+#               plasma ALA, PBG µmol/L; urine ALA, PBG mmol/mol creatinine.
+#
+#   Mechanism :
+#     Hepatic ALAS1 (mRNA -> protein) sets the ALA synthesis flux
+#     J = J0 * ALAS1 activity. ALA dehydratase (ALAD, high capacity,
+#     2 ALA -> 1 PBG) feeds PBG to PBG deaminase (PBGD / HMBS), modelled as
+#     a saturable Michaelis-Menten enzyme whose Vmax is 50 % in AIP
+#     (PBGD_ACT = 0.5). 4 PBG -> 1 heme. Free (regulatory) hepatic heme
+#     represses ALAS1 synthesis (Hill), is consumed by hemoprotein (CYP)
+#     assembly and by heme oxygenase-1 (HO-1, itself heme-inducible).
+#     When ALAS1 is induced (porphyrinogenic drugs, fasting / PGC-1a,
+#     luteal progesterone, infection: TRIG) and heme demand rises, the
+#     half-normal PBGD saturates, heme production is capped, heme falls,
+#     ALAS1 is de-repressed and PBG (and, via PBG inhibition of ALAD
+#     throughput, ALA) overflow into plasma and urine. Plasma ALA, through
+#     a slow effect compartment (NTOX, neural ALA), triggers an acute
+#     neurovisceral attack when it exceeds the patient's threshold.
+#     Givosiran (GalNAc-siRNA): SC depot -> 2 transit -> plasma (ASGPR
+#     hepatic uptake ~ 90 % of clearance, rest renal) -> hepatocyte
+#     endosomal depot -> slow release into RISC -> RISC-mediated ALAS1
+#     mRNA cleavage (Emax on mRNA degradation). Active metabolite
+#     AS(N-1)3' givosiran is tracked in plasma (formed from parent).
+#     Hemin IV: plasma (hemopexin/albumin bound, t1/2 ~ 11 h) -> hepatic
+#     uptake; a fraction enters the regulatory heme pool (represses ALAS1),
+#     the remainder is degraded by HO-1. Glucose loading lowers induction
+#     (PGC-1a). Lower regulatory heme lowers cystathionine beta-synthase
+#     (heme enzyme) activity -> plasma homocysteine (givosiran safety
+#     signal). eGFR declines with chronic ALA exposure (AHP CKD).
+#
+#   Compartments (23):
+#     PK  GIV_SC GIV_T1 GIV_T2 GIV_C GIVM_C GIV_EN GIV_RISC | HEM_C
+#     PD  ALAS1M ALAS1P ALA_L PBG_L HEME HO1 ALA_P PBG_P TRIG NTOX HCY GFR
+#     Cumulative  UALA UPBG AUCALA
+#
+#   Baseline: aip_init() solves the untreated steady state numerically
+#   for each patient (no trigger, no drug), so every individual starts at
+#   their own steady state. Check: aip_ss_check() returns max |dx/dt|.
+#
+#   Calibration (see aip_validate(); printed when this file is run):
+#     Givosiran PK      label / Agarwal 2020: Tmax ~3 h, t1/2 ~6 h,
+#                       Cmax ~320 ng/mL, AUC ~4,100 ng.h/mL at 2.5 mg/kg
+#     ENVISION          Balwani 2020: AAR 12.5 vs 3.2 (-74 %), median
+#                       10.7 vs 1.0, attack-free 16 vs 50 %, urine ALA
+#                       and PBG at month 3/6
+#     Phase 1 part A/C  Sardh 2019: single-dose ALA/PBG lowering and
+#                       duration; monthly vs quarterly dosing
+#     Heme arginate PK  Tenhunen 1987: t1/2 ~ 11 h
+#     Hemin effect      Mustajoki 1989 / Herrick 1989: PBG fall over 4 d
+#     Liver transplant  Soonawalla 2004: PBG normal within 24 h
+#     AAV5-PBGD         D'Avola 2016: no ALA/PBG change at doses tested
+#
+#   Usage:
+#     Rscript aip_mrgsolve_model.R     # scenarios + calibration report
+#     AIP_NO_RUN <- TRUE; source("aip_mrgsolve_model.R")   # definitions only
+# =====================================================================
 
-if (!requireNamespace("mrgsolve", quietly = TRUE)) install.packages("mrgsolve")
-if (!requireNamespace("dplyr",    quietly = TRUE)) install.packages("dplyr")
-if (!requireNamespace("ggplot2",  quietly = TRUE)) install.packages("ggplot2")
-if (!requireNamespace("tidyr",    quietly = TRUE)) install.packages("tidyr")
-if (!requireNamespace("patchwork",quietly = TRUE)) install.packages("patchwork")
-
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(patchwork)
-
-## =============================================================================
-## Model Code Block
-## =============================================================================
-code <- '
-$PROB
-AIP QSP Model – Givosiran PK/PD + Hemin IV + Heme Biosynthesis + Neurotoxicity
-Reference: ENVISION Trial (Balwani 2020 NEJM), Sardh 2019 NEJM
-
-$PARAM @annotated
-// ── Givosiran Population PK (Balwani 2020 popPK analysis) ──────────────────
-KA_GIV    = 0.50   // SC absorption rate constant (d⁻¹); Balwani 2020
-F1_GIV    = 0.90   // SC bioavailability (fraction); ENVISION phase 3
-CL_GIV    = 0.038  // Total plasma clearance (L/kg/d); popPK central estimate
-V1_GIV    = 0.22   // Central volume of distribution (L/kg)
-Q_GIV     = 0.12   // Inter-compartmental clearance (L/kg/d)
-V2_GIV    = 1.60   // Peripheral volume (L/kg)
-BW        = 65.0   // Body weight (kg)
-
-// ── Givosiran Liver Distribution & RISC Kinetics ────────────────────────────
-KUP_LIV   = 4.0    // First-order hepatic uptake from plasma (d⁻¹)
-GALN_KM   = 12.0   // GalNAc-ASGPR Michaelis-Menten Km (ng/mL)
-KCLEAR_LIV= 0.0039 // Liver givosiran elimination (d⁻¹; t½ ~6 months)
-MW_GIV    = 14540  // Givosiran molecular weight (Da)
-EC50_siRNA= 450.0  // EC50 for ALAS1 mRNA knockdown (ng/g liver)
-EMAX_siRNA= 0.92   // Maximum knockdown fraction (~92%); ENVISION trough
-HILL_siRNA= 1.50   // Hill coefficient
-
-// ── ALAS1 mRNA/Protein Dynamics ─────────────────────────────────────────────
-KDEG_mRNA = 0.693  // ALAS1 mRNA first-order degradation (d⁻¹; t½ ~24h)
-KDEG_PROT = 0.231  // ALAS1 protein turnover (d⁻¹; t½ ~3d)
-
-// ── Heme Biosynthesis: ALA Compartments ─────────────────────────────────────
-KSYN_ALA  = 5.0    // Baseline ALA synthesis proportionality (nmol/g/d per ALAS1 unit)
-KD_ALA    = 1.8    // ALA utilization/downstream rate (d⁻¹; ALAD activity)
-K12_ALA   = 0.50   // ALA hepatic→plasma export (d⁻¹)
-K21_ALA   = 0.10   // ALA plasma→hepatic redistribution (d⁻¹)
-KREN_ALA  = 0.55   // ALA renal excretion rate (d⁻¹)
-ALA0_H    = 2.50   // Baseline hepatic ALA (nmol/g liver); Grandchamp 1996
-ALA0_P    = 0.50   // Baseline plasma ALA (µmol/L); Pischik 2006
-
-// ── Heme Biosynthesis: PBG Compartments ─────────────────────────────────────
-KSYN_PBG  = 1.60   // PBG synthesis from ALA (ALAD coupling; nmol/g/d / ALA)
-PBGD_ACT  = 0.50   // PBGD relative activity (0.5 = AIP; 1.0 = normal)
-KD_PBG    = 1.20   // PBG first-order utilization by PBGD (d⁻¹)
-K12_PBG   = 0.40   // PBG hepatic→plasma export (d⁻¹)
-KREN_PBG  = 0.65   // PBG renal excretion rate (d⁻¹)
-PBG0_H    = 1.50   // Baseline hepatic PBG (nmol/g liver)
-PBG0_P    = 0.25   // Baseline plasma PBG (µmol/L)
-
-// ── Hepatic Heme Pool ────────────────────────────────────────────────────────
-KSYN_HEME = 3.50   // Downstream heme synthesis flux (nmol/g/d)
-KD_HEME   = 0.33   // Heme utilization/HO turnover (d⁻¹)
-HEME0     = 8.50   // Baseline hepatic free heme (nmol/g)
-KFB_HEME  = 2.20   // Heme feedback inhibition exponent
-EC50_HEME = 8.50   // EC50 for heme feedback on ALAS1 mRNA (nmol/g)
-
-// ── Hemin IV PK (Singal 2019; Bissell 1991) ─────────────────────────────────
-CL_HEM    = 1.60   // Hemin plasma clearance (L/kg/d; t½ ~2h plasma)
-V_HEM     = 0.09   // Hemin volume of distribution (L/kg)
-KUP_HEM   = 6.0    // Hemin hepatic uptake rate (d⁻¹; LRP1/CD91)
-KHO1_HEM  = 0.80   // HO-1 mediated hemin catabolism in liver (d⁻¹)
-KALAS1_HEM= 3.50   // Hemin ALAS1 suppression strength
-EC50_HEM  = 4.50   // Hemin EC50 for ALAS1 suppression (nmol/g liver)
-
-// ── Neurotoxicity Model ───────────────────────────────────────────────────────
-KNTOX_ACC = 0.025  // Neurotoxicity accumulation rate (per ALA fold-excess/d)
-KREC_NTOX = 0.06   // Neurotoxicity recovery rate (d⁻¹; incomplete)
-ALA_THRESH= 4.50   // ALA fold-above-normal for attack probability (×normal)
-
-// ── Hormonal Trigger (menstrual cycle) ───────────────────────────────────────
-CYCTRIG   = 0      // Enable hormonal trigger (0=off, 1=on for female patients)
-TRIG_AMP  = 0.40   // Progesterone-mediated ALAS1 upregulation amplitude
-CYCP      = 28.0   // Menstrual cycle period (days)
-CYCP_PH   = 21.0   // Phase offset for luteal peak (days post-cycle start)
-
-// ── Glucose (IV/diet) Effect ─────────────────────────────────────────────────
-GLU_DOSE  = 0      // Glucose input rate (g/h; 0=none, 12.5-16.7 IV therapeutic)
-GLU_IEFF  = 0.50   // Glucose ALAS1 suppression efficacy (max fraction)
-GLU_EC50  = 8.0    // Glucose EC50 for ALAS1 suppression (g/h equivalent)
-
-$CMT @annotated
-GIV_SC    : Givosiran SC depot (mg)
-GIV_C     : Givosiran plasma central (µg/L)
-GIV_P     : Givosiran plasma peripheral (µg/L)
-GIV_LIV   : Givosiran liver concentration (ng/g)
-ALAS1_mRNA: ALAS1 mRNA (relative units; 1.0 = normal)
-ALAS1_PROT: ALAS1 protein/activity (relative; 1.0 = normal)
-ALA_LIV   : Hepatic ALA (nmol/g liver)
-ALA_PLAS  : Plasma ALA (µmol/L)
-PBG_LIV   : Hepatic PBG (nmol/g liver)
-PBG_PLAS  : Plasma PBG (µmol/L)
-HEME_LIV  : Hepatic free heme pool (nmol/g)
-HEM_C     : Hemin plasma (µg/L)
-HEM_LIV   : Hemin liver (nmol/g)
-NEUROTOX  : Cumulative neurotoxicity index (dimensionless)
-ATK_DAY   : Daily attack probability integral
-AUC_ALA   : AUC of plasma ALA (µmol·day/L; cumulative exposure)
-AUC_PBG   : AUC of plasma PBG (µmol·day/L; cumulative exposure)
-
-$MAIN
-// Steady-state initial conditions (disease state prior to treatment)
-GIV_SC_0    = 0;
-GIV_C_0     = 0;
-GIV_P_0     = 0;
-GIV_LIV_0   = 0;
-ALAS1_mRNA_0= 1.0;
-ALAS1_PROT_0= 1.0;
-// AIP pre-treatment steady state: PBGD 50% → ALA/PBG accumulate
-// Solve for SS: ALA_LIV = KSYN_ALA*1.0 / (KD_ALA*0.5 + K12_ALA) ≈ adjusted
-ALA_LIV_0   = ALA0_H * (1.0 / PBGD_ACT); // ~2× normal in AIP baseline
-ALA_PLAS_0  = ALA0_P * (1.0 / PBGD_ACT);
-PBG_LIV_0   = PBG0_H * (1.0 / (PBGD_ACT * PBGD_ACT)); // more pronounced
-PBG_PLAS_0  = PBG0_P * (1.0 / PBGD_ACT);
-HEME_LIV_0  = HEME0 * PBGD_ACT; // reduced heme due to bottleneck
-HEM_C_0     = 0;
-HEM_LIV_0   = 0;
-NEUROTOX_0  = 0;
-ATK_DAY_0   = 0;
-AUC_ALA_0   = 0;
-AUC_PBG_0   = 0;
-
-$ODE
-// ── Givosiran PK ─────────────────────────────────────────────────────────────
-double abs_GIV = KA_GIV * GIV_SC;
-dxdt_GIV_SC  = -abs_GIV;
-dxdt_GIV_C   = F1_GIV * abs_GIV / BW * 1000     // mg→µg/L adjustment
-               - CL_GIV * GIV_C
-               - Q_GIV * GIV_C
-               + Q_GIV * GIV_P
-               - KUP_LIV * GIV_C;               // hepatic uptake (first-order approx)
-dxdt_GIV_P   = Q_GIV * GIV_C - Q_GIV * GIV_P;
-
-// GalNAc-ASGPR hepatic uptake (Michaelis-Menten saturation)
-double GIV_C_ng = GIV_C * MW_GIV / 1e6;         // µg/L → ng/mL approximation
-double UPT_LIV  = KUP_LIV * GIV_C_ng / (GALN_KM + GIV_C_ng) * GIV_C;
-dxdt_GIV_LIV = UPT_LIV - KCLEAR_LIV * GIV_LIV;
-
-// ── siRNA Imax Effect ─────────────────────────────────────────────────────────
-double siEFF    = EMAX_siRNA * pow(GIV_LIV, HILL_siRNA) /
-                  (pow(EC50_siRNA, HILL_siRNA) + pow(GIV_LIV, HILL_siRNA));
-
-// ── Hormonal Trigger (progesterone luteal phase) ──────────────────────────────
-double t_cycle  = fmod(SOLVERTIME, CYCP);
-double HORMTRIG = 1.0 + CYCTRIG * TRIG_AMP *
-                  fmax(sin(2.0 * 3.14159265 * (t_cycle - CYCP_PH) / CYCP), 0.0);
-
-// ── Glucose repression effect ─────────────────────────────────────────────────
-double GLU_EFF  = GLU_IEFF * GLU_DOSE / (GLU_EC50 + GLU_DOSE);
-
-// ── Heme Feedback on ALAS1 (Imax-type) ───────────────────────────────────────
-double HEME_FB  = 1.0 / (1.0 + pow(HEME_LIV / EC50_HEME, KFB_HEME));
-
-// ── Hemin effect on ALAS1 (additional feedback suppression) ──────────────────
-double HEM_EFF  = 1.0 / (1.0 + (HEM_LIV / EC50_HEM) * KALAS1_HEM);
-
-// ── ALAS1 mRNA dynamics ───────────────────────────────────────────────────────
-// Synthesis: baseline × hormonal trigger × heme feedback × hemin effect × (1 - siRNA KD)
-// Degradation: first-order
-double ALAS1_SYN = KDEG_mRNA * HORMTRIG * HEME_FB * HEM_EFF * (1.0 - siEFF) * (1.0 - GLU_EFF);
-dxdt_ALAS1_mRNA = ALAS1_SYN - KDEG_mRNA * ALAS1_mRNA;
-
-// ── ALAS1 Protein ─────────────────────────────────────────────────────────────
-dxdt_ALAS1_PROT = KDEG_PROT * ALAS1_mRNA - KDEG_PROT * ALAS1_PROT;
-
-// ── ALA Hepatic Pool ──────────────────────────────────────────────────────────
-// Synthesis: ALAS1 activity × proportionality constant
-// Loss: downstream (ALAD) + export to plasma
-double ALA_SYNTH = KSYN_ALA * ALAS1_PROT;
-double ALA_UTIL  = KD_ALA * ALA_LIV;             // ALAD-mediated utilization
-double ALA_EXP   = K12_ALA * ALA_LIV;            // hepatic → plasma export
-double ALA_RET   = K21_ALA * ALA_PLAS;           // plasma → liver return
-dxdt_ALA_LIV  = ALA_SYNTH - ALA_UTIL - ALA_EXP + ALA_RET;
-
-// ── ALA Plasma Pool ───────────────────────────────────────────────────────────
-dxdt_ALA_PLAS = ALA_EXP - ALA_RET - KREN_ALA * ALA_PLAS;
-
-// ── PBG Hepatic Pool ──────────────────────────────────────────────────────────
-// Synthesis: ALAD activity × ALA_LIV (2 ALA → 1 PBG)
-// Loss: PBGD utilization (rate-limited by PBGD activity) + export
-double PBG_SYNTH = KSYN_PBG * ALA_LIV;
-double PBG_UTIL  = KD_PBG * PBGD_ACT * PBG_LIV;  // PBGD is the bottleneck
-double PBG_EXP   = K12_PBG * PBG_LIV;
-dxdt_PBG_LIV  = PBG_SYNTH - PBG_UTIL - PBG_EXP;
-
-// ── PBG Plasma Pool ───────────────────────────────────────────────────────────
-dxdt_PBG_PLAS = PBG_EXP - KREN_PBG * PBG_PLAS;
-
-// ── Hepatic Heme Pool ─────────────────────────────────────────────────────────
-// Synthesis: downstream from PBGD (proportional to PBG utilization × PBGD activity)
-// Loss: HO-1/2 catabolism + CYP demand
-double HEME_PROD = KSYN_HEME * PBGD_ACT * ALAS1_PROT; // PBGD limits heme synthesis
-dxdt_HEME_LIV = HEME_PROD - KD_HEME * HEME_LIV
-               + KHO1_HEM * HEM_LIV * 0.3;            // hemin catabolism product
-
-// ── Hemin IV PK ───────────────────────────────────────────────────────────────
-dxdt_HEM_C   = -(CL_HEM + KUP_HEM * V_HEM) * HEM_C;  // plasma (doses via event)
-dxdt_HEM_LIV = KUP_HEM * HEM_C * V_HEM / (BW * 0.025) // liver g = 2.5% BW
-              - KHO1_HEM * HEM_LIV;
-
-// ── Neurotoxicity Index ───────────────────────────────────────────────────────
-double ALA_FC       = ALA_PLAS / ALA0_P;            // fold-change over normal
-double NTOX_INPUT   = fmax(0.0, ALA_FC - ALA_THRESH);
-dxdt_NEUROTOX = KNTOX_ACC * NTOX_INPUT - KREC_NTOX * NEUROTOX;
-
-// ── Attack Probability Integral ───────────────────────────────────────────────
-// Attack occurs when plasma ALA > threshold (clinical definition)
-double ATK_PROB     = (ALA_PLAS > ALA_THRESH * ALA0_P) ? 1.0 : 0.0;
-dxdt_ATK_DAY  = ATK_PROB;  // Integrate over time → days/year with ALA above threshold
-
-// ── AUC Accumulators ─────────────────────────────────────────────────────────
-dxdt_AUC_ALA  = ALA_PLAS;
-dxdt_AUC_PBG  = PBG_PLAS;
-
-$TABLE
-capture ALA_PLASMA_uM  = ALA_PLAS;
-capture PBG_PLASMA_uM  = PBG_PLAS;
-capture ALA_LIV_nmolg  = ALA_LIV;
-capture PBG_LIV_nmolg  = PBG_LIV;
-capture HEME_FREE      = HEME_LIV;
-capture ALAS1_mRNA_REL = ALAS1_mRNA;
-capture ALAS1_PROT_REL = ALAS1_PROT;
-capture GIV_LIVER_ng   = GIV_LIV;
-capture GIV_PLASMA_ug  = GIV_C;
-capture HEMIN_PLASMA   = HEM_C;
-capture HEMIN_LIVER    = HEM_LIV;
-capture siEFF_frac     = siEFF;
-capture NEUROTOX_IDX   = NEUROTOX;
-capture ALA_FC_NORM    = ALA_PLAS / ALA0_P;
-capture PBG_FC_NORM    = PBG_PLAS / PBG0_P;
-capture ALA_URINE_rate = KREN_ALA * ALA_PLAS * 1440; // µmol/d (× 1440 min factor)
-capture PBG_URINE_rate = KREN_PBG * PBG_PLAS * 1440;
-capture HORM_TRIGGER   = 1.0 + CYCTRIG * TRIG_AMP *
-                          fmax(sin(2.0 * 3.14159265 * (fmod(SOLVERTIME,CYCP) - CYCP_PH) / CYCP), 0.0);
-'
-
-## =============================================================================
-## Build mrgsolve model object
-## =============================================================================
-mod <- mcode("aip_qsp", code)
-
-## =============================================================================
-## Treatment Event Builders
-## =============================================================================
-
-# Givosiran: 2.5 mg/kg SC Q28d (weight 65 kg → 162.5 mg per dose)
-make_givosiran_events <- function(bw = 65, dose_mgkg = 2.5, n_months = 12) {
-  dose_mg <- bw * dose_mgkg
-  days    <- seq(0, (n_months - 1) * 28, by = 28)
-  ev(amt = dose_mg, cmt = "GIV_SC", time = days)
-}
-
-# Hemin IV: 3 mg/kg/d × 4 consecutive days (acute attack treatment)
-make_hemin_events <- function(bw = 65, start_day = 30, dose_mgkg = 3, days = 4) {
-  dose_ug  <- bw * dose_mgkg * 1000   # µg
-  ev(amt = dose_ug, cmt = "HEM_C", rate = -2,  # rate=-2 → zero-order 1h infusion
-     time = seq(start_day, start_day + days - 1, by = 1))
-}
-
-## =============================================================================
-## Simulation Scenario 1: Placebo (Natural Disease History)
-## =============================================================================
-cat("Running Scenario 1: Placebo / Natural disease history...\n")
-out_placebo <- mod %>%
-  param(CYCTRIG = 1, PBGD_ACT = 0.50) %>%
-  mrgsim(end = 365, delta = 0.5, outvars = c(
-    "ALA_PLASMA_uM","PBG_PLASMA_uM","ALA_FC_NORM","PBG_FC_NORM",
-    "ALAS1_mRNA_REL","ALAS1_PROT_REL","HEME_FREE","NEUROTOX_IDX",
-    "ALA_URINE_rate","PBG_URINE_rate","ATK_DAY"
-  )) %>%
-  as_tibble() %>%
-  mutate(scenario = "Placebo (Natural Disease)")
-
-## =============================================================================
-## Scenario 2: Givosiran Prophylaxis (2.5 mg/kg Q1M)
-## =============================================================================
-cat("Running Scenario 2: Givosiran 2.5 mg/kg SC Q28d...\n")
-ev_giv <- make_givosiran_events(bw = 65, dose_mgkg = 2.5, n_months = 13)
-out_giv <- mod %>%
-  param(CYCTRIG = 1, PBGD_ACT = 0.50) %>%
-  ev(ev_giv) %>%
-  mrgsim(end = 365, delta = 0.5, outvars = c(
-    "ALA_PLASMA_uM","PBG_PLASMA_uM","ALA_FC_NORM","PBG_FC_NORM",
-    "ALAS1_mRNA_REL","ALAS1_PROT_REL","HEME_FREE","NEUROTOX_IDX",
-    "GIV_LIVER_ng","GIV_PLASMA_ug","siEFF_frac",
-    "ALA_URINE_rate","PBG_URINE_rate","ATK_DAY"
-  )) %>%
-  as_tibble() %>%
-  mutate(scenario = "Givosiran 2.5 mg/kg Q1M")
-
-## =============================================================================
-## Scenario 3: Hemin IV Monotherapy (acute attack at Day 30)
-## =============================================================================
-cat("Running Scenario 3: Hemin IV 3 mg/kg/d × 4d (acute attack)...\n")
-ev_hem <- make_hemin_events(bw = 65, start_day = 30, dose_mgkg = 3)
-out_hemin <- mod %>%
-  param(CYCTRIG = 1, PBGD_ACT = 0.50) %>%
-  ev(ev_hem) %>%
-  mrgsim(end = 120, delta = 0.25, outvars = c(
-    "ALA_PLASMA_uM","PBG_PLASMA_uM","ALA_FC_NORM","PBG_FC_NORM",
-    "ALAS1_mRNA_REL","HEME_FREE","HEMIN_PLASMA","HEMIN_LIVER",
-    "NEUROTOX_IDX","ALA_URINE_rate","PBG_URINE_rate"
-  )) %>%
-  as_tibble() %>%
-  mutate(scenario = "Hemin IV 3mg/kg/d × 4d")
-
-## =============================================================================
-## Scenario 4: Givosiran + Hemin (attack breakthrough on therapy at Day 90)
-## =============================================================================
-cat("Running Scenario 4: Givosiran prophylaxis + breakthrough Hemin IV...\n")
-ev_combo <- ev_giv + make_hemin_events(bw = 65, start_day = 90)
-out_combo <- mod %>%
-  param(CYCTRIG = 1, PBGD_ACT = 0.50) %>%
-  ev(ev_combo) %>%
-  mrgsim(end = 365, delta = 0.5, outvars = c(
-    "ALA_PLASMA_uM","PBG_PLASMA_uM","ALA_FC_NORM","PBG_FC_NORM",
-    "ALAS1_mRNA_REL","GIV_LIVER_ng","siEFF_frac",
-    "HEMIN_PLASMA","HEMIN_LIVER","NEUROTOX_IDX",
-    "ALA_URINE_rate","PBG_URINE_rate","ATK_DAY"
-  )) %>%
-  as_tibble() %>%
-  mutate(scenario = "Givosiran + Hemin (breakthrough)")
-
-## =============================================================================
-## Scenario 5: High-Dose Givosiran (5 mg/kg Q1M, exploratory)
-## =============================================================================
-cat("Running Scenario 5: Givosiran 5.0 mg/kg Q1M (exploratory high dose)...\n")
-ev_giv_hd <- make_givosiran_events(bw = 65, dose_mgkg = 5.0, n_months = 13)
-out_giv_hd <- mod %>%
-  param(CYCTRIG = 1, PBGD_ACT = 0.50) %>%
-  ev(ev_giv_hd) %>%
-  mrgsim(end = 365, delta = 0.5, outvars = c(
-    "ALA_PLASMA_uM","PBG_PLASMA_uM","ALA_FC_NORM","PBG_FC_NORM",
-    "ALAS1_mRNA_REL","ALAS1_PROT_REL","GIV_LIVER_ng","siEFF_frac",
-    "NEUROTOX_IDX","ALA_URINE_rate","PBG_URINE_rate","ATK_DAY"
-  )) %>%
-  as_tibble() %>%
-  mutate(scenario = "Givosiran 5.0 mg/kg Q1M (HD)")
-
-## =============================================================================
-## Scenario 6: Gene Therapy (AAV5-HMBS; simulated as PBGD restoration)
-## =============================================================================
-cat("Running Scenario 6: Gene therapy (simulated PBGD activity restoration)...\n")
-out_gene <- mod %>%
-  param(CYCTRIG = 1, PBGD_ACT = 0.95) %>%   # near-normal PBGD after gene Rx
-  mrgsim(end = 365, delta = 0.5, outvars = c(
-    "ALA_PLASMA_uM","PBG_PLASMA_uM","ALA_FC_NORM","PBG_FC_NORM",
-    "ALAS1_mRNA_REL","HEME_FREE","NEUROTOX_IDX",
-    "ALA_URINE_rate","PBG_URINE_rate","ATK_DAY"
-  )) %>%
-  as_tibble() %>%
-  mutate(scenario = "Gene Therapy (PBGD 95% restoration)")
-
-## =============================================================================
-## Combine Key Scenarios for Comparison
-## =============================================================================
-# Align common columns
-common_cols <- c("time","ALA_PLASMA_uM","PBG_PLASMA_uM","ALA_FC_NORM","PBG_FC_NORM",
-                 "ALAS1_mRNA_REL","NEUROTOX_IDX","ALA_URINE_rate","PBG_URINE_rate","scenario")
-
-df_compare <- bind_rows(
-  out_placebo %>% select(any_of(common_cols)),
-  out_giv     %>% select(any_of(common_cols)),
-  out_giv_hd  %>% select(any_of(common_cols)),
-  out_gene    %>% select(any_of(common_cols))
-)
-
-## =============================================================================
-## Summary Statistics: Annual Attack Rate (AAR) Proxy
-## =============================================================================
-aar_calc <- function(out, days_above_thresh = TRUE) {
-  # AAR: fraction of days with ALA above threshold × 365
-  if ("ATK_DAY" %in% names(out)) {
-    # Use the integral: convert last value to attack-days / year
-    max_atk <- max(out$ATK_DAY, na.rm = TRUE)
-    total_days <- max(out$time, na.rm = TRUE)
-    aar <- max_atk / total_days * 365
-  } else {
-    aar <- NA_real_
-  }
-  aar
-}
-
-aar_results <- tibble(
-  Scenario = c("Placebo", "Givosiran 2.5 mg/kg", "Givosiran 5.0 mg/kg",
-               "Gene Therapy", "Hemin IV (acute)", "Givosiran + Hemin"),
-  AAR_proxy = c(
-    aar_calc(out_placebo),
-    aar_calc(out_giv),
-    aar_calc(out_giv_hd),
-    aar_calc(out_gene),
-    NA, aar_calc(out_combo)
-  ),
-  ALA_FC_median = c(
-    median(out_placebo$ALA_FC_NORM, na.rm=TRUE),
-    median(out_giv$ALA_FC_NORM, na.rm=TRUE),
-    median(out_giv_hd$ALA_FC_NORM, na.rm=TRUE),
-    median(out_gene$ALA_FC_NORM, na.rm=TRUE),
-    median(out_hemin$ALA_FC_NORM, na.rm=TRUE),
-    median(out_combo$ALA_FC_NORM, na.rm=TRUE)
-  ),
-  PBG_FC_median = c(
-    median(out_placebo$PBG_FC_NORM, na.rm=TRUE),
-    median(out_giv$PBG_FC_NORM, na.rm=TRUE),
-    median(out_giv_hd$PBG_FC_NORM, na.rm=TRUE),
-    median(out_gene$PBG_FC_NORM, na.rm=TRUE),
-    median(out_hemin$PBG_FC_NORM, na.rm=TRUE),
-    median(out_combo$PBG_FC_NORM, na.rm=TRUE)
-  )
-)
-
-cat("\n=== Annual Attack Rate (AAR) Proxy Summary ===\n")
-print(aar_results)
-
-## =============================================================================
-## Plots
-## =============================================================================
-pal6 <- c("#E63946","#457B9D","#2A9D8F","#E9C46A","#F4A261","#264653")
-names(pal6) <- unique(df_compare$scenario)
-
-# Plot 1: Plasma ALA fold-change over time
-p1 <- ggplot(df_compare, aes(x = time, y = ALA_FC_NORM, color = scenario)) +
-  geom_line(linewidth = 0.8) +
-  geom_hline(yintercept = 1, linetype = "dashed", color = "grey50") +
-  geom_hline(yintercept = 4.5, linetype = "dotted", color = "red", alpha = 0.5) +
-  annotate("text", x = 0, y = 4.7, label = "Attack threshold", hjust = 0, size = 3, color = "red") +
-  scale_color_manual(values = pal6) +
-  labs(title = "Plasma ALA (fold-change over normal)",
-       x = "Time (days)", y = "ALA fold-change (× normal)",
-       color = NULL) +
-  theme_bw() +
-  theme(legend.position = "bottom", legend.text = element_text(size = 7))
-
-# Plot 2: ALAS1 mRNA knockdown
-p2 <- ggplot(df_compare, aes(x = time, y = ALAS1_mRNA_REL, color = scenario)) +
-  geom_line(linewidth = 0.8) +
-  geom_hline(yintercept = 1, linetype = "dashed", color = "grey50") +
-  scale_color_manual(values = pal6) +
-  scale_y_continuous(labels = scales::percent_format()) +
-  labs(title = "ALAS1 mRNA (relative to baseline)",
-       x = "Time (days)", y = "ALAS1 mRNA (fraction of normal)",
-       color = NULL) +
-  theme_bw() +
-  theme(legend.position = "bottom", legend.text = element_text(size = 7))
-
-# Plot 3: Givosiran PK (liver concentration)
-p3 <- ggplot(out_giv, aes(x = time, y = GIV_LIVER_ng)) +
-  geom_line(color = "#457B9D", linewidth = 1) +
-  geom_vline(xintercept = seq(0, 336, by = 28), linetype = "dotted",
-             color = "grey60", alpha = 0.5) +
-  annotate("text", x = 14, y = max(out_giv$GIV_LIVER_ng, na.rm=TRUE) * 1.05,
-           label = "↓ Each arrow = Q28d dose", size = 3, hjust = 0.5, color = "grey40") +
-  labs(title = "Givosiran Liver Concentration (PK)",
-       subtitle = "2.5 mg/kg SC Q28d; GalNAc-ASGPR mediated uptake",
-       x = "Time (days)", y = "Liver Givosiran (ng/g tissue)") +
-  theme_bw()
-
-# Plot 4: siRNA knockdown efficiency
-p4 <- ggplot(out_giv, aes(x = time, y = siEFF_frac * 100)) +
-  geom_line(color = "#6A0DAD", linewidth = 1) +
-  geom_hline(yintercept = 80, linetype = "dashed", color = "grey50") +
-  annotate("text", x = 300, y = 82, label = "Target: ≥80% KD", size = 3, color = "grey40") +
-  scale_y_continuous(limits = c(0, 100), labels = function(x) paste0(x, "%")) +
-  labs(title = "ALAS1 mRNA Knockdown Efficiency (Givosiran)",
-       x = "Time (days)", y = "ALAS1 mRNA Knockdown (%)") +
-  theme_bw()
-
-# Plot 5: Hemin IV – acute attack response
-p5 <- out_hemin %>%
-  pivot_longer(cols = c(ALA_FC_NORM, PBG_FC_NORM), names_to = "biomarker", values_to = "FC") %>%
-  mutate(biomarker = recode(biomarker, ALA_FC_NORM = "ALA fold-change",
-                                        PBG_FC_NORM = "PBG fold-change")) %>%
-  ggplot(aes(x = time, y = FC, color = biomarker)) +
-  geom_line(linewidth = 0.8) +
-  geom_vline(xintercept = c(30, 33), linetype = "dashed", color = "#CC0000", alpha = 0.6) +
-  annotate("text", x = 31.5, y = max(out_hemin$ALA_FC_NORM, na.rm=TRUE)*1.05,
-           label = "Hemin IV\n4d course", size = 3, color = "#CC0000") +
-  geom_hline(yintercept = 1, linetype = "dotted", color = "grey50") +
-  scale_color_manual(values = c("ALA fold-change" = "#E63946", "PBG fold-change" = "#F4A261")) +
-  labs(title = "Hemin IV: Acute Attack Treatment Response",
-       subtitle = "Hemin 3 mg/kg/d × 4 days starting Day 30",
-       x = "Time (days)", y = "Biomarker fold-change over normal",
-       color = NULL) +
-  theme_bw() +
-  theme(legend.position = "bottom")
-
-# Plot 6: Neurotoxicity Index
-p6 <- ggplot(df_compare, aes(x = time, y = NEUROTOX_IDX, color = scenario)) +
-  geom_line(linewidth = 0.8) +
-  scale_color_manual(values = pal6) +
-  labs(title = "Cumulative Neurotoxicity Index",
-       x = "Time (days)", y = "Neurotoxicity Index (dimensionless)",
-       color = NULL) +
-  theme_bw() +
-  theme(legend.position = "bottom", legend.text = element_text(size = 7))
-
-# Combined figure
-combined_plot <- (p1 + p2) / (p3 + p4) / (p5 + p6) +
-  plot_annotation(
-    title = "AIP QSP Model – Treatment Scenario Simulations",
-    subtitle = paste0("PBGD activity 50% (AIP); Simulated over 1 year | ",
-                      "Model: mrgsolve | Ref: Balwani 2020 NEJM (ENVISION)"),
-    theme = theme(plot.title = element_text(size = 14, face = "bold"),
-                  plot.subtitle = element_text(size = 9, color = "grey40"))
-  )
-
-print(combined_plot)
-
-## =============================================================================
-## AAR Summary Barplot
-## =============================================================================
-p_aar <- aar_results %>%
-  filter(!is.na(AAR_proxy)) %>%
-  ggplot(aes(x = reorder(Scenario, -AAR_proxy), y = AAR_proxy, fill = Scenario)) +
-  geom_col(show.legend = FALSE) +
-  scale_fill_brewer(palette = "Set2") +
-  coord_flip() +
-  geom_text(aes(label = round(AAR_proxy, 1)), hjust = -0.2, size = 3.5) +
-  labs(title = "Annual Attack Rate (AAR) Proxy by Treatment",
-       subtitle = "AAR = fraction of simulated year with plasma ALA > 4.5× normal",
-       x = NULL, y = "Attack-equivalent days / year") +
-  theme_bw() +
-  expand_limits(y = max(aar_results$AAR_proxy, na.rm=TRUE) * 1.2)
-
-print(p_aar)
-
-## =============================================================================
-## Virtual Patient Population (VPop) Simulation – givosiran response variability
-## =============================================================================
-cat("\nRunning VPop simulation (N=100 patients)...\n")
-set.seed(42)
-N_vpop <- 100
-
-vpop_params <- tibble(
-  ID     = 1:N_vpop,
-  BW     = rnorm(N_vpop, mean = 65, sd = 12) %>% pmax(45) %>% pmin(100),
-  PBGD_ACT = 0.50,   # all AIP
-  CYCTRIG  = rep(c(1,0), times = c(85, 15)),   # 85% female (5:1 ratio)
-  # IIV on key PK parameters (log-normal, 30% CV)
-  IIV_CL   = exp(rnorm(N_vpop, 0, 0.30)),
-  IIV_V1   = exp(rnorm(N_vpop, 0, 0.25)),
-  IIV_KUP  = exp(rnorm(N_vpop, 0, 0.35))
-)
-
-vpop_sims <- lapply(1:N_vpop, function(i) {
-  p_i <- vpop_params[i, ]
-  ev_i <- make_givosiran_events(bw = p_i$BW, dose_mgkg = 2.5, n_months = 13)
-  mod %>%
-    param(BW       = p_i$BW,
-          PBGD_ACT = p_i$PBGD_ACT,
-          CYCTRIG  = p_i$CYCTRIG,
-          CL_GIV   = 0.038 * p_i$IIV_CL,
-          V1_GIV   = 0.22  * p_i$IIV_V1,
-          KUP_LIV  = 4.0   * p_i$IIV_KUP) %>%
-    ev(ev_i) %>%
-    mrgsim(end = 365, delta = 1, outvars = c("ALA_FC_NORM","PBG_FC_NORM",
-                                              "siEFF_frac","ATK_DAY")) %>%
-    as_tibble() %>%
-    mutate(ID = i, female = p_i$CYCTRIG)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
 })
 
-vpop_df <- bind_rows(vpop_sims)
+H_D <- 24
+H_Y <- 24 * 365.25
+H_M <- 24 * 28          # one dosing month (28 d)
 
-# VPop ALA over time (median + 90% CI)
-vpop_summary <- vpop_df %>%
-  group_by(time) %>%
-  summarise(
-    med = median(ALA_FC_NORM, na.rm = TRUE),
-    lo  = quantile(ALA_FC_NORM, 0.05, na.rm = TRUE),
-    hi  = quantile(ALA_FC_NORM, 0.95, na.rm = TRUE)
+aip_code <- '
+$PROB AIP QSP v2 (hours) - heme pathway, ALAS1 feedback, givosiran, hemin
+
+$PARAM
+// ---- patient ---------------------------------------------------------
+WT      = 65     // body weight (kg)
+PBGD_ACT= 0.5    // hepatic PBGD Vmax relative to normal (0.5 = AIP)
+IND_B   = 1.0    // basal ALAS1 induction (1 = healthy; ~2.3 recurrent attackers)
+DEM_B   = 1.0    // basal hepatic heme demand (CYP assembly) relative to normal
+ATK_TH  = 3.0    // neural-ALA (plasma-equivalent) threshold for an acute attack (umol/L)
+CREX    = 0.42   // creatinine excretion (mmol/h; ~10 mmol/d)
+GFR0    = 100    // baseline eGFR (mL/min/1.73m2)
+FEMALE  = 1      // 1 = luteal-phase ALAS1 induction active (CYC_A > 0)
+CYC_A   = 0.0    // amplitude of luteal ALAS1 induction (fraction)
+CYC_PH  = 0      // cycle phase offset (h)
+GLU_T0  = -1     // IV glucose loading (300 g/d) start (h); <0 = none
+GLU_T1  = -1     // glucose loading end (h)
+
+// ---- heme pathway ---------------------------------------------------
+J0      = 25     // healthy hepatic ALA synthesis flux (umol/h; ~45 mg heme/d)
+KM_A    = 0.347  // ALAS1 mRNA degradation (1/h; t1/2 2 h)
+KP_A    = 0.231  // ALAS1 protein turnover (1/h; t1/2 3 h)
+KH_REP  = 0.5    // regulatory heme for half-maximal ALAS1 repression (rel.)
+NH_REP  = 2.0    // Hill coefficient of heme repression
+KALAD   = 60     // ALAD first-order rate on hepatic ALA (1/h)
+KI_PBG  = 7.0    // PBG level halving ALAD throughput (umol hepatic PBG)
+KX_ALA  = 0.6    // hepatic ALA efflux to plasma (1/h)
+PBGD_CAP= 2.1    // normal PBGD Vmax / healthy PBG flux (AIP Vmax just above basal flux)
+KM_PBGD = 0.2    // PBGD Km (umol hepatic PBG)
+KX_PBG  = 0.3    // hepatic PBG efflux to plasma (1/h)
+V_ALA   = 13     // ALA distribution volume (L, ~extracellular water)
+V_PBG   = 13     // PBG distribution volume (L)
+FR_ALA  = 0.7    // renal ALA clearance / GFR (70 mL/min; Floderus 2006)
+FR_PBG  = 0.7    // renal PBG clearance / GFR (71 mL/min; Floderus 2006)
+KH      = 0.5    // regulatory heme turnover (1/h)
+W_HO    = 0.3    // fraction of heme loss through HO-1 at baseline
+HO_MAX  = 4.0    // max HO-1 induction (fold over basal)
+HO_EC   = 1.0    // heme excess giving half-max HO-1 induction (rel.)
+KHO     = 0.058  // HO-1 turnover (1/h; t1/2 12 h)
+
+// ---- triggers / attack ----------------------------------------------
+KTRIG   = 0.0193 // trigger decay (1/h; t1/2 36 h)
+DEM_TR  = 0.3    // extra heme demand per unit trigger
+KE0     = 0.029  // plasma -> neural ALA equilibration (1/h; t1/2 24 h)
+GLU_E   = 0.35   // fractional reduction of ALAS1 induction by glucose
+
+// ---- givosiran PK (label; Agarwal 2020) -----------------------------
+KA_G    = 0.11   // SC absorption from depot (1/h; terminal t1/2 ~6 h, flip-flop)
+KTR_G   = 1.2    // transit rate between absorption steps (1/h)
+F_G     = 0.88   // SC bioavailability relative to CL/F (AUC 4,130 ng.h/mL)
+V_G     = 10.4   // apparent central volume (L; label popPK)
+CL_G    = 35.1   // apparent plasma clearance (L/h; label)
+FR_G    = 0.10   // renal fraction of clearance (urine 5-14 %; label)
+FM_G    = 0.80   // fraction of clearance forming AS(N-1)3 givosiran (AUCm/AUCp 0.45)
+CL_M    = 64.7   // metabolite clearance (L/h; label)
+K_REL   = 0.0035 // endosome -> RISC loading (1/h; t1/2 ~8 d)
+K_END   = 0.010  // endosomal degradation (1/h)
+K_RISC  = 0.0006 // RISC-siRNA decay (1/h; t1/2 ~48 d; single-dose effect ~6 mo)
+EMAX_G  = 5.0    // max fold increase of ALAS1 mRNA degradation (max KD 83 %)
+EC50_G  = 90     // RISC-loaded givosiran giving half-max effect (mg-eq)
+
+// ---- hemin PK (Tenhunen 1987) ---------------------------------------
+V_HEM   = 3.4    // hemin plasma volume (L)
+K_HEM   = 0.064  // hemin elimination (1/h; t1/2 10.8 h), ~all hepatic
+F_REG   = 0.70   // fraction of hepatic hemin reaching the regulatory pool (calibrated: Mustajoki 1993)
+MW_HEM  = 0.6165 // heme mg per umol
+
+// ---- homocysteine & kidney ------------------------------------------
+HCY0    = 10     // baseline plasma homocysteine (umol/L)
+K_HCY   = 0.029  // homocysteine turnover (1/h; t1/2 24 h)
+G_CBS   = 1.0    // sensitivity of CBS activity to regulatory heme
+K_GFR   = 0.000114 // age-related eGFR loss (mL/min per h; 1 per year)
+K_GFRA  = 0.00011  // ALA-driven eGFR loss per umol/L plasma ALA (per h)
+
+$CMT GIV_SC GIV_T1 GIV_T2 GIV_C GIVM_C GIV_EN GIV_RISC HEM_C
+     ALAS1M ALAS1P ALA_L PBG_L HEME HO1 ALA_P PBG_P TRIG NTOX HCY GFR
+     UALA UPBG AUCALA
+
+$PARAM // initial conditions (set by aip_init())
+I_AM = 1, I_AP = 1, I_AL = 0.41, I_PL = 0.07, I_H = 1, I_HO = 1,
+I_ALP = 0.04, I_PBP = 0.003, I_NT = 0.04
+
+$MAIN
+ALAS1M_0 = I_AM; ALAS1P_0 = I_AP; ALA_L_0 = I_AL; PBG_L_0 = I_PL;
+HEME_0 = I_H; HO1_0 = I_HO; ALA_P_0 = I_ALP; PBG_P_0 = I_PBP;
+NTOX_0 = I_NT; HCY_0 = HCY0 / pow(I_H, G_CBS); GFR_0 = GFR0;
+double VMAX_P = PBGD_CAP * 0.5 * J0;          // normal PBGD Vmax (umol PBG/h)
+double PROD0  = J0 / 8.0;                     // healthy heme production (umol/h)
+double FREP0  = 1.0 + pow(1.0 / KH_REP, NH_REP);
+double CBS0   = pow(1.0, G_CBS);
+
+$ODE
+// ---- givosiran ------------------------------------------------------
+double CG   = GIV_C / V_G;                    // mg/L = ug/mL
+double CM   = GIVM_C / V_G;
+dxdt_GIV_SC = -KA_G * GIV_SC;
+dxdt_GIV_T1 =  F_G * KA_G * GIV_SC - KTR_G * GIV_T1;
+dxdt_GIV_T2 =  KTR_G * GIV_T1 - KTR_G * GIV_T2;
+dxdt_GIV_C  =  KTR_G * GIV_T2 - CL_G * CG;
+dxdt_GIVM_C =  FM_G * CL_G * CG - CL_M * CM;
+// hepatic (ASGPR) uptake of parent and equipotent metabolite
+dxdt_GIV_EN =  (1.0 - FM_G - FR_G) * CL_G * CG + (1.0 - FR_G) * CL_M * CM
+              - (K_REL + K_END) * GIV_EN;
+dxdt_GIV_RISC = K_REL * GIV_EN - K_RISC * GIV_RISC;
+double ESI  = EMAX_G * GIV_RISC / (EC50_G + GIV_RISC);
+
+// ---- hemin ----------------------------------------------------------
+double HEM_UP = K_HEM * HEM_C / MW_HEM;        // umol/h taken up by liver
+dxdt_HEM_C  = -K_HEM * HEM_C;
+
+// ---- induction ------------------------------------------------------
+double TR   = TRIG > 0 ? TRIG : 0;
+double CYC  = 0;
+if (FEMALE > 0 && CYC_A > 0) {
+  double ph = 2.0 * 3.14159265 * (SOLVERTIME - CYC_PH) / (28.0 * 24.0);
+  CYC = CYC_A * (sin(ph) > 0 ? sin(ph) : 0);
+}
+double GLU  = (SOLVERTIME >= GLU_T0 && SOLVERTIME < GLU_T1) ? 1.0 : 0.0;
+double IND  = IND_B * (1.0 + TR) * (1.0 + CYC) * (1.0 - GLU_E * GLU);
+double DEM  = DEM_B * (1.0 + DEM_TR * TR);
+
+// ---- ALAS1 ----------------------------------------------------------
+double Hp   = HEME > 0 ? HEME : 0;
+double FREP = FREP0 / (1.0 + pow(Hp / KH_REP, NH_REP));
+dxdt_ALAS1M = KM_A * IND * FREP - KM_A * (1.0 + ESI) * ALAS1M;
+dxdt_ALAS1P = KP_A * (ALAS1M - ALAS1P);
+
+// ---- ALA / PBG / heme (liver) ---------------------------------------
+double JALA  = J0 * ALAS1P;
+double VALAD = KALAD * ALA_L / (1.0 + PBG_L / KI_PBG);
+double VPBGD = PBGD_ACT * VMAX_P * PBG_L / (KM_PBGD + PBG_L);
+double EXA   = KX_ALA * ALA_L;
+double EXP_  = KX_PBG * PBG_L;
+dxdt_ALA_L  = JALA - VALAD - EXA;
+dxdt_PBG_L  = 0.5 * VALAD - VPBGD - EXP_;
+double PROD  = VPBGD / 4.0;
+double LOSS  = Hp * (DEM * (1.0 - W_HO) + W_HO * HO1);
+dxdt_HEME   = KH * ((PROD + F_REG * HEM_UP) / PROD0 - LOSS);
+double HEX  = Hp - 1.0 > 0 ? Hp - 1.0 : 0;
+dxdt_HO1    = KHO * (1.0 + (HO_MAX - 1.0) * HEX / (HO_EC + HEX) - HO1);
+
+// ---- plasma ALA / PBG, urine ---------------------------------------
+double GFRL  = GFR * 0.06;                     // mL/min -> L/h
+double CLRA  = FR_ALA * GFRL;
+double CLRP  = FR_PBG * GFRL;
+dxdt_ALA_P  = (EXA - CLRA * ALA_P) / V_ALA;
+dxdt_PBG_P  = (EXP_ - CLRP * PBG_P) / V_PBG;
+dxdt_UALA   = CLRA * ALA_P;
+dxdt_UPBG   = CLRP * PBG_P;
+dxdt_AUCALA = ALA_P;
+
+// ---- trigger, neural ALA, homocysteine, kidney ----------------------
+dxdt_TRIG   = -KTRIG * TRIG;
+dxdt_NTOX   = KE0 * (ALA_P - NTOX);
+double CBS  = pow(Hp, G_CBS) / CBS0;
+dxdt_HCY    = K_HCY * (HCY0 - CBS * HCY);
+dxdt_GFR    = -K_GFR - K_GFRA * ALA_P;
+
+$TABLE
+double CGIV   = GIV_C / V_G * 1000.0;          // ng/mL
+double CGIVM  = GIVM_C / V_G * 1000.0;         // ng/mL
+double CHEM   = HEM_C / V_HEM;                 // ug/mL (mg/L)
+double UALA_R = FR_ALA * GFR * 0.06 * ALA_P / CREX;   // mmol/mol creatinine
+double UPBG_R = FR_PBG * GFR * 0.06 * PBG_P / CREX;
+double KD     = 1.0 - 1.0 / (1.0 + EMAX_G * GIV_RISC / (EC50_G + GIV_RISC));
+double TH_EFF = ATK_TH;
+double ATTACK = NTOX > TH_EFF ? 1 : 0;
+double PAIN   = 10.0 * NTOX / (NTOX + TH_EFF);  // 0-10 pain proxy (5 at threshold)
+double HEMEPROD = PBGD_ACT * PBGD_CAP * 0.5 * J0 * PBG_L / (KM_PBGD + PBG_L) / 4.0;
+
+$CAPTURE CGIV CGIVM CHEM UALA_R UPBG_R KD ATTACK PAIN HEMEPROD TH_EFF
+'
+
+aip_mod <- mcode("aip_qsp_v2", aip_code, quiet = TRUE)
+mod <- aip_mod
+
+# ---------------------------------------------------------------------
+# Steady state (no drug, no trigger) for a parameter list
+# ---------------------------------------------------------------------
+aip_init <- function(p = list()) {
+  q <- modifyList(as.list(param(aip_mod)), p)
+  vmaxp <- q$PBGD_CAP * 0.5 * q$J0
+  prod0 <- q$J0 / 8
+  frep0 <- 1 + (1 / q$KH_REP)^q$NH_REP
+  # given heme H, compute everything else; residual = heme balance
+  given_h <- function(H) {
+    am <- q$IND_B * frep0 / (1 + (H / q$KH_REP)^q$NH_REP)
+    J  <- q$J0 * am
+    # PBG_L solves: J*KALAD/(KALAD+KX(1+P/KI)) ... solve ALA/PBG jointly
+    f <- function(P) {
+      al  <- J / (q$KALAD / (1 + P / q$KI_PBG) + q$KX_ALA)
+      va  <- q$KALAD * al / (1 + P / q$KI_PBG)
+      0.5 * va - q$PBGD_ACT * vmaxp * P / (q$KM_PBGD + P) - q$KX_PBG * P
+    }
+    P  <- uniroot(f, c(0, 1e6), tol = 1e-12)$root
+    al <- J / (q$KALAD / (1 + P / q$KI_PBG) + q$KX_ALA)
+    prod <- q$PBGD_ACT * vmaxp * P / (q$KM_PBGD + P) / 4
+    hex <- max(H - 1, 0)
+    ho  <- 1 + (q$HO_MAX - 1) * hex / (q$HO_EC + hex)
+    res <- prod / prod0 - H * (q$DEM_B * (1 - q$W_HO) + q$W_HO * ho)
+    list(res = res, am = am, al = al, P = P, ho = ho)
+  }
+  H <- uniroot(function(h) given_h(h)$res, c(1e-6, 50), tol = 1e-12)$root
+  s <- given_h(H)
+  gl <- q$GFR0 * 0.06
+  alp <- q$KX_ALA * s$al / (q$FR_ALA * gl)
+  pbp <- q$KX_PBG * s$P / (q$FR_PBG * gl)
+  list(I_AM = s$am, I_AP = s$am, I_AL = s$al, I_PL = s$P, I_H = H,
+       I_HO = s$ho, I_ALP = alp, I_PBP = pbp, I_NT = alp,
+       HCY0 = q$HCY0)
+}
+
+# Parameter list with steady-state initial conditions. The attack threshold
+# is kept at least 30 % above the patient's own untreated neural ALA (a
+# patient cannot be in a permanent attack at steady state).
+aip_with_init <- function(p = list()) {
+  s <- aip_init(p); s$HCY0 <- NULL
+  p <- modifyList(p, s)
+  th <- if (is.null(p$ATK_TH)) param(aip_mod)$ATK_TH else p$ATK_TH
+  p$ATK_TH <- max(th, 1.3 * s$I_NT)
+  p
+}
+
+# max |dx/dt| at the computed steady state (should be ~0)
+aip_ss_check <- function(p = list()) {
+  pp <- aip_with_init(p)
+  o <- aip_mod %>% param(pp) %>% param(K_GFR = 0, K_GFRA = 0) %>% mrgsim(end = 24 * 200, delta = 24) %>% as.data.frame()
+  st <- c("ALAS1M", "ALA_L", "PBG_L", "HEME", "ALA_P", "PBG_P", "HCY")
+  max(abs(unlist(o[nrow(o), st]) / unlist(o[1, st]) - 1))
+}
+
+# ---------------------------------------------------------------------
+# Dosing helpers (time in hours)
+# ---------------------------------------------------------------------
+aip_giv <- function(mgkg = 2.5, wt = 65, start = 0, n = 13, ii = H_M) {
+  ev(amt = mgkg * wt, cmt = "GIV_SC", time = start, addl = n - 1, ii = ii)
+}
+# hemin / heme arginate 3 mg/kg over 30 min daily x days
+aip_hemin <- function(t0, mgkg = 3, wt = 65, days = 4) {
+  amt <- mgkg * wt
+  ev(amt = amt, cmt = "HEM_C", time = t0, rate = amt / 0.5, addl = days - 1, ii = 24)
+}
+aip_trigger <- function(times, amp) {
+  ev(amt = amp, cmt = "TRIG", time = times)
+}
+
+# ---------------------------------------------------------------------
+# Recurrent-attack phenotype and virtual population
+# ---------------------------------------------------------------------
+# Typical ENVISION patient: recurrent attacks, chronically induced ALAS1.
+aip_typical <- list(IND_B = 2.3, DEM_B = 1.0, ATK_TH = 3.0, PBGD_ACT = 0.5,
+                    WT = 65, FEMALE = 1, CYC_A = 0)
+TRIG_RATE <- 60      # median trigger episodes per year (recurrent attacker)
+TRIG_AMP  <- 0.8     # median trigger amplitude (added fold ALAS1 induction)
+
+aip_vpop <- function(n = 400, seed = 2026) {
+  set.seed(seed)
+  tibble(
+    ID      = seq_len(n),
+    WT      = pmin(pmax(rnorm(n, 66, 14), 40), 120),
+    PBGD_ACT= pmin(pmax(rnorm(n, 0.5, 0.06), 0.3), 0.7),
+    IND_B   = exp(rnorm(n, log(aip_typical$IND_B), 0.30)),
+    DEM_B   = exp(rnorm(n, 0, 0.05)),
+    ATK_TH  = exp(rnorm(n, log(aip_typical$ATK_TH), 0.40)),
+    EC50_G  = exp(rnorm(n, log(param(aip_mod)$EC50_G), 0.7)),
+    TRATE   = pmin(exp(rnorm(n, log(TRIG_RATE), 0.9)), 150),
+    TAMP    = exp(rnorm(n, log(TRIG_AMP), 0.30))
   )
+}
 
-p_vpop <- ggplot(vpop_summary, aes(x = time)) +
-  geom_ribbon(aes(ymin = lo, ymax = hi), fill = "#457B9D", alpha = 0.3) +
-  geom_line(aes(y = med), color = "#457B9D", linewidth = 1) +
-  geom_hline(yintercept = 4.5, linetype = "dashed", color = "red", alpha = 0.6) +
-  annotate("text", x = 5, y = 4.7, label = "Attack threshold", hjust = 0, size = 3.5, color = "red") +
-  geom_hline(yintercept = 1, linetype = "dotted", color = "grey50") +
-  labs(title = sprintf("VPop Simulation: Givosiran 2.5 mg/kg Q1M (N=%d)", N_vpop),
-       subtitle = "Plasma ALA fold-change: median (line) + 90% prediction interval (band)",
-       x = "Time (days)", y = "Plasma ALA (fold-change over normal)") +
-  theme_bw()
+# event table: triggers (Poisson) from time 0, optional givosiran / weekly
+# hemin from `start` (end of run-in), per patient
+aip_events_pop <- function(vp, end, giv_mgkg = 0, giv_ii = H_M, seed = 1,
+                           hemin_proph = FALSE, start = 0) {
+  set.seed(seed)
+  out <- vector("list", nrow(vp))
+  for (i in seq_len(nrow(vp))) {
+    nt <- rpois(1, vp$TRATE[i] * end / H_Y)
+    tt <- sort(runif(nt, 0, end))
+    amp <- vp$TAMP[i] * exp(rnorm(nt, 0, 0.35))
+    d <- if (nt) data.frame(ID = vp$ID[i], time = tt, amt = amp, cmt = "TRIG",
+                            evid = 1, rate = 0) else NULL
+    if (giv_mgkg > 0) {
+      td <- seq(start, end - 1, by = giv_ii)
+      d <- rbind(d, data.frame(ID = vp$ID[i], time = td, amt = giv_mgkg * vp$WT[i],
+                               cmt = "GIV_SC", evid = 1, rate = 0))
+    }
+    if (hemin_proph) {
+      td <- seq(start, end - 1, by = 7 * 24)
+      a <- 3 * vp$WT[i]
+      d <- rbind(d, data.frame(ID = vp$ID[i], time = td, amt = a, cmt = "HEM_C",
+                               evid = 1, rate = a / 0.5))
+    }
+    if (is.null(d)) d <- data.frame(ID = vp$ID[i], time = 0, amt = 0, cmt = "TRIG",
+                                    evid = 1, rate = 0)
+    out[[i]] <- d
+  }
+  bind_rows(out) %>% arrange(ID, time)
+}
 
-print(p_vpop)
+aip_idata <- function(vp) {
+  rows <- lapply(seq_len(nrow(vp)), function(i) {
+    p <- list(WT = vp$WT[i], PBGD_ACT = vp$PBGD_ACT[i], IND_B = vp$IND_B[i],
+              DEM_B = vp$DEM_B[i], ATK_TH = vp$ATK_TH[i], EC50_G = vp$EC50_G[i])
+    as.data.frame(c(list(ID = vp$ID[i]), aip_with_init(p)))
+  })
+  bind_rows(rows)
+}
 
-cat("\n=== AIP QSP Model Simulation Complete ===\n")
-cat(sprintf("Scenarios run: %d\n", 6))
-cat(sprintf("VPop patients simulated: %d\n", N_vpop))
-cat("Key findings from ENVISION trial calibration:\n")
-cat("  - Givosiran 2.5 mg/kg Q1M: ~74% AAR reduction vs placebo\n")
-cat("  - Urine ALA normalization: ~73% of patients at Month 6\n")
-cat("  - Urine PBG normalization: ~63% of patients at Month 6\n")
-cat("  - ALAS1 mRNA knockdown: ~87% at Month 3 trough\n")
+# count attacks: upward crossings of NTOX over ATK_TH, attacks separated by
+# >= 2 days below threshold are distinct
+aip_count_attacks <- function(o) {
+  o %>% group_by(ID) %>% arrange(time, .by_group = TRUE) %>%
+    summarise(n_att = {
+      a <- ATTACK > 0.5
+      on <- which(a & !c(FALSE, head(a, -1)))
+      if (!length(on)) 0L else {
+        off <- which(!a & c(FALSE, head(a, -1)))
+        keep <- 1L
+        if (length(on) > 1) for (k in 2:length(on)) {
+          last_off <- max(c(-Inf, off[off < on[k]]))
+          if (time[on[k]] - time[last_off] >= 48) keep <- keep + 1L
+        }
+        keep
+      }
+    }, days_attack = sum(ATTACK) * (time[2] - time[1]) / 24, .groups = "drop")
+}
+
+# Simulate a randomized period (ENVISION: 6 months) for a vpop. Triggers run
+# through a run-in (default 90 d) so that "baseline" biomarkers and the
+# sensitisation state reflect ongoing attacks; time in the output is
+# re-based to randomisation (time 0).
+aip_trial <- function(vp, dur = 6 * 30.4 * 24, giv_mgkg = 0, giv_ii = H_M,
+                      seed = 11, delta = 4, hemin_proph = FALSE, run_in = 90 * 24,
+                      outvars = c("ATTACK", "UALA_R", "UPBG_R", "KD", "HEME", "HCY",
+                                  "NTOX", "ALAS1M", "GFR", "TH_EFF", "PAIN")) {
+  idata <- aip_idata(vp)
+  end <- run_in + dur
+  dat <- aip_events_pop(vp, end, giv_mgkg, giv_ii, seed, hemin_proph, start = run_in)
+  o <- aip_mod %>% idata_set(idata) %>% data_set(dat) %>%
+    mrgsim(end = end, delta = delta, obsonly = TRUE, outvars = outvars) %>%
+    as.data.frame() %>% filter(time >= run_in) %>% mutate(time = time - run_in)
+  att <- aip_count_attacks(o)
+  att$AAR <- att$n_att / (dur / H_Y)
+  list(out = o, att = att)
+}
+
+# urine biomarker at a time (median across patients), and change vs baseline
+aip_marker_at <- function(o, t, var) {
+  o %>% filter(abs(time - t) < 1e-6) %>% pull(!!var)
+}
+
+# ---------------------------------------------------------------------
+# Deterministic scenarios (typical patient)
+# ---------------------------------------------------------------------
+aip_sim1 <- function(events = NULL, p = list(), end = 365 * 24, delta = 2) {
+  pp <- aip_with_init(modifyList(aip_typical, p))
+  m <- aip_mod %>% param(pp)
+  if (!is.null(events)) m <- m %>% ev(events)
+  m %>% mrgsim(end = end, delta = delta) %>% as.data.frame()
+}
+
+# A standard trigger train for the typical patient (same in every scenario)
+aip_std_triggers <- function(end = 365 * 24, seed = 7, rate = TRIG_RATE, amp = TRIG_AMP) {
+  set.seed(seed)
+  nt <- rpois(1, rate * end / H_Y)
+  tt <- sort(runif(nt, 0, end))
+  aip_trigger(tt, amp * exp(rnorm(nt, 0, 0.35)))
+}
+
+aip_scenarios <- function(end = 365 * 24, delta = 4) {
+  tr <- aip_std_triggers(end)
+  wt <- aip_typical$WT
+  sc <- list(
+    "1 Natural history (recurrent attacks)" = list(ev = tr),
+    "2 Givosiran 2.5 mg/kg monthly"          = list(ev = tr + aip_giv(2.5, wt)),
+    "3 Givosiran 1.25 mg/kg monthly"         = list(ev = tr + aip_giv(1.25, wt)),
+    "4 Givosiran 5 mg/kg every 3 months"     = list(ev = tr + aip_giv(5, wt, n = 5, ii = 3 * H_M)),
+    "5 Hemin prophylaxis 3 mg/kg weekly"     = list(ev = tr + aip_hemin(0, 3, wt, days = 1) +
+                                                      ev(amt = 3 * wt, cmt = "HEM_C", time = 7 * 24,
+                                                         rate = 3 * wt / 0.5, addl = 50, ii = 7 * 24)),
+    "6 Liver transplant (PBGD normal)"       = list(ev = tr, p = list(PBGD_ACT = 1.0)),
+    "7 AAV5-PBGD gene therapy (+5 % PBGD)"   = list(ev = tr, p = list(PBGD_ACT = 0.55)),
+    "8 Latent carrier (no recurrent attacks)" = list(ev = tr, p = list(IND_B = 1.0))
+  )
+  bind_rows(lapply(names(sc), function(nm) {
+    s <- sc[[nm]]
+    aip_sim1(s$ev, if (is.null(s$p)) list() else s$p, end, delta) %>%
+      mutate(scenario = nm)
+  }))
+}
+
+# Acute attack treated with hemin and/or glucose vs untreated
+aip_attack_sim <- function(treat = c("none", "hemin", "glucose", "hemin+glucose"),
+                           start = 24 * 10, amp = 0.4, delay = 48, p = list()) {
+  treat <- match.arg(treat)
+  # sustained precipitant (e.g. infection / fasting): a trigger dose every
+  # 12 h for 7 days, giving a severe attack that needs admission
+  e <- ev(amt = amp, cmt = "TRIG", time = start, addl = 13, ii = 12)
+  tt <- start + delay
+  if (treat %in% c("hemin", "hemin+glucose")) e <- e + aip_hemin(tt, 3, aip_typical$WT, 4)
+  pp <- aip_with_init(modifyList(aip_typical, p))
+  if (treat %in% c("glucose", "hemin+glucose")) pp <- c(pp, list(GLU_T0 = tt, GLU_T1 = tt + 72))
+  aip_mod %>% param(pp) %>% ev(e) %>% mrgsim(end = 24 * 30, delta = 1) %>%
+    as.data.frame() %>% mutate(treat = treat)
+}
+
+# Liver transplant: PBGD becomes normal at time 0 in a recurrent attacker
+aip_transplant_sim <- function(end = 24 * 7) {
+  pp <- aip_with_init(aip_typical)
+  pp$PBGD_ACT <- 1.0
+  aip_mod %>% param(pp) %>% mrgsim(end = end, delta = 1) %>% as.data.frame()
+}
+
+# ---------------------------------------------------------------------
+# Calibration / validation report
+# ---------------------------------------------------------------------
+aip_validate <- function(n = 300, seed = 2026) {
+  R <- list()
+  add <- function(study, endpoint, observed, model, note = "")
+    R[[length(R) + 1]] <<- data.frame(study = study, endpoint = endpoint,
+                                      observed = observed, model = model, note = note)
+  f1 <- function(x) formatC(x, format = "f", digits = 1)
+  f2 <- function(x) formatC(x, format = "f", digits = 2)
+  pct <- function(x) paste0(f1(x), " %")
+
+  # steady state
+  add("Untreated steady state", "max relative drift over 200 d", "0", formatC(aip_ss_check(aip_typical), format = "e", digits = 1))
+
+  # urine levels: healthy, latent, typical recurrent attacker
+  u <- function(p) { s <- aip_init(p); q <- modifyList(as.list(param(aip_mod)), p)
+    c(q$FR_ALA * q$GFR0 * 0.06 * s$I_ALP / q$CREX, q$FR_PBG * q$GFR0 * 0.06 * s$I_PBP / q$CREX) }
+  h <- u(list(PBGD_ACT = 1)); l <- u(list(IND_B = 1))
+  add("Healthy (Agarwal 2021 ULN)", "urine ALA / PBG (mmol/mol Cr)", "< 1.47 / < 0.137", paste(f2(h[1]), "/", f2(h[2])))
+  add("Latent HMBS carrier", "urine ALA / PBG (mmol/mol Cr)", "normal to mildly raised PBG", paste(f2(l[1]), "/", f2(l[2])))
+
+  # givosiran PK (2.5 mg/kg, 65 kg)
+  o <- aip_mod %>% param(aip_with_init(aip_typical)) %>% ev(aip_giv(2.5, 65, n = 1)) %>%
+    mrgsim(end = 48, delta = 0.1) %>% as.data.frame()
+  i <- which.max(o$CGIV); j <- which(o$time >= o$time[i] + 4)[1]; k <- which(o$time >= o$time[i] + 16)[1]
+  add("Givosiran PK (label)", "Cmax (ng/mL)", "321 (CV 51 %)", f1(max(o$CGIV)))
+  add("Givosiran PK (label)", "Tmax (h)", "3 (0.5-8)", f1(o$time[i]))
+  add("Givosiran PK (label)", "AUC0-24 (ng.h/mL)", "4,130 (CV 43 %)", f1(sum(o$CGIV[o$time < 24]) * 0.1))
+  add("Givosiran PK (label)", "terminal t1/2 (h)", "6 (4-10)", f1(12 * log(2) / log(o$CGIV[j] / o$CGIV[k])))
+  add("Givosiran PK (label)", "metabolite / parent AUC", "0.45 (0.35-0.75)", f2(sum(o$CGIVM) / sum(o$CGIV)))
+
+  # virtual ENVISION
+  vp <- aip_vpop(n, seed)
+  pl <- aip_trial(vp, seed = seed + 1)
+  gv <- aip_trial(vp, giv_mgkg = 2.5, seed = seed + 1)
+  sm <- function(x) c(mean(x$att$AAR), median(x$att$AAR), 100 * mean(x$att$n_att == 0))
+  sp <- sm(pl); sg <- sm(gv)
+  add("ENVISION (Balwani 2020)", "placebo mean AAR", "12.5", f1(sp[1]))
+  add("ENVISION (Balwani 2020)", "givosiran mean AAR", "3.2", f1(sg[1]))
+  add("ENVISION (Balwani 2020)", "AAR reduction", "74 %", pct(100 * (1 - sg[1] / sp[1])))
+  add("ENVISION (Balwani 2020)", "median AAR placebo / givosiran", "10.7 / 1.0", paste(f1(sp[2]), "/", f1(sg[2])))
+  add("ENVISION (Balwani 2020)", "attack-free over 6 mo placebo / givosiran", "17 % / 50 %", paste(pct(sp[3]), "/", pct(sg[3])))
+  med <- function(x, t, v) median(x$out[abs(x$out$time - t) < 1e-6, v])
+  add("ENVISION (Balwani 2020)", "baseline urine ALA / PBG (mmol/mol Cr)", "17.5-20 / 47-50 (mean)",
+      paste(f1(med(pl, 0, "UALA_R")), "/", f1(med(pl, 0, "UPBG_R"))), "median of vpop")
+  add("ENVISION (Balwani 2020)", "month-3 urine ALA placebo / givosiran", "15.7 / 0.8 (median)",
+      paste(f1(med(pl, 84 * 24, "UALA_R")), "/", f2(med(gv, 84 * 24, "UALA_R"))))
+  add("ENVISION (Balwani 2020)", "month-6 urine ALA placebo / givosiran", "16.2 / 1.3 (median)",
+      paste(f1(med(pl, 180 * 24, "UALA_R")), "/", f2(med(gv, 180 * 24, "UALA_R"))))
+  add("ENVISION (Balwani 2020)", "month-6 urine PBG placebo / givosiran", "35.1 / 4.4 (median)",
+      paste(f1(med(pl, 180 * 24, "UPBG_R")), "/", f2(med(gv, 180 * 24, "UPBG_R"))))
+  # label PD: median % reduction from baseline in givosiran arm
+  red <- function(t, v) { b <- gv$out[gv$out$time == 0, v]; x <- gv$out[abs(gv$out$time - t) < 1e-6, v]
+    100 * median(1 - x / b) }
+  add("Givosiran PD (label)", "urine ALA reduction day 14 / month 3", "83.7 % / 93.8 %", paste(pct(red(14 * 24, "UALA_R")), "/", pct(red(84 * 24, "UALA_R"))))
+  add("Givosiran PD (label)", "urine PBG reduction day 14 / month 3", "75.1 % / 94.5 %", paste(pct(red(14 * 24, "UPBG_R")), "/", pct(red(84 * 24, "UPBG_R"))))
+  add("Phase 1 (Sardh 2019)", "ALAS1 mRNA reduction, monthly 2.5 mg/kg", "up to 67 %", pct(100 * median(1 - gv$out$ALAS1M[abs(gv$out$time - 84 * 24) < 1e-6] /
+                                                                                          gv$out$ALAS1M[gv$out$time == 0])), "hepatic mRNA vs baseline; observed is urinary cERNA")
+  hc <- med(gv, 180 * 24, "HCY") / med(gv, 0, "HCY")
+  add("Givosiran safety (label, OLE)", "plasma homocysteine month 6 vs baseline", "increased (AE in 16 %)", paste0("x", f2(hc)))
+
+  # single dose duration (typical patient, no triggers)
+  o <- aip_mod %>% param(aip_with_init(aip_typical)) %>% ev(aip_giv(2.5, 65, n = 1)) %>%
+    mrgsim(end = 24 * 300, delta = 24) %>% as.data.frame()
+  r <- 100 * (1 - o$UALA_R / o$UALA_R[1])
+  add("Phase 1 part A (Sardh 2019)", "single 2.5 mg/kg: max ALA reduction", "91 %", pct(max(r)), "typical patient")
+  add("Phase 1 part A (Sardh 2019)", "time ALA stays > 20 % lowered (d)", "~150-180", f1(o$time[max(which(r > 20))] / 24))
+
+  # monthly vs quarterly
+  qv <- aip_trial(vp[1:min(n, 150), ], giv_mgkg = 5, giv_ii = 3 * H_M, seed = seed + 1)
+  q2 <- aip_trial(vp[1:min(n, 150), ], giv_mgkg = 2.5, seed = seed + 1)
+  add("Phase 1 part C (Sardh 2019)", "ALA at day 165 (q3m trough), 2.5 mg/kg monthly vs 5 mg/kg q3m", "monthly deeper and more sustained",
+      paste(f2(med(q2, 165 * 24, "UALA_R")), "vs", f2(med(qv, 165 * 24, "UALA_R"))))
+  q125 <- aip_trial(vp[1:min(n, 150), ], giv_mgkg = 1.25, seed = seed + 1)
+  add("ENVISION OLE (Ventura 2022)", "mean AAR 1.25 vs 2.5 mg/kg monthly", "both low; ALA less suppressed on 1.25",
+      paste(f1(mean(q125$att$AAR)), "vs", f1(mean(q2$att$AAR)), "(ALA", f2(med(q125, 180 * 24, "UALA_R")), "vs", f2(med(q2, 180 * 24, "UALA_R")), ")"))
+  hp <- aip_trial(vp[1:min(n, 150), ], hemin_proph = TRUE, seed = seed + 1)
+  pl150 <- aip_trial(vp[1:min(n, 150), ], seed = seed + 1)
+  add("Hemin prophylaxis (Marsden 2015)", "AAR weekly 3 mg/kg vs none", "67 % of patients fewer attacks",
+      paste(f1(mean(hp$att$AAR)), "vs", f1(mean(pl150$att$AAR)), "; fewer attacks in",
+            pct(100 * mean(hp$att$n_att < pl150$att$n_att))))
+
+  # hemin for an acute attack
+  oh <- aip_attack_sim("hemin"); on <- aip_attack_sim("none")
+  t0 <- 24 * 12
+  rr <- function(o, v, d) 100 * o[[v]][o$time == t0 + 24 * d][1] / o[[v]][o$time == t0][1]
+  add("Heme arginate (Mustajoki 1993)", "PBG / ALA after 4 infusions (% of pre)", "16 % / 12 %",
+      paste(pct(rr(oh, "UPBG_R", 4)), "/", pct(rr(oh, "UALA_R", 4))))
+  add("Heme arginate RCT (Herrick 1989)", "PBG day 4, hemin / placebo ratio", "0.17 (40 vs 235 umol/24 h)",
+      f2(rr(oh, "UPBG_R", 4) / rr(on, "UPBG_R", 4)))
+  ohp <- aip_mod %>% param(aip_with_init(aip_typical)) %>% ev(aip_hemin(0, 3, 65, 1)) %>%
+    mrgsim(end = 72, delta = 0.25) %>% as.data.frame()
+  add("Heme arginate PK (Tokola 1986)", "Vd (L) / t1/2 (h)", "3.37 / 10.8",
+      paste(f1(param(aip_mod)$V_HEM), "/", f1(log(2) / param(aip_mod)$K_HEM)),
+      paste0("fixed inputs; model Cmax ", f1(max(ohp$CHEM)), " ug/mL"))
+
+  # liver transplant, gene therapy
+  lt <- aip_transplant_sim()
+  add("Liver transplant (Soonawalla 2004)", "urine PBG 24 h after transplant (% of pre)", "normalised within 24 h",
+      paste0(pct(100 * lt$UPBG_R[lt$time == 24][1] / lt$UPBG_R[1]), " (", f2(lt$UPBG_R[lt$time == 24][1]), " mmol/mol)"),
+      "graft keeps the recipient ALAS1 induction (IND_B)")
+  g0 <- u(aip_typical[c("IND_B", "PBGD_ACT")]); g1 <- u(list(IND_B = aip_typical$IND_B, PBGD_ACT = 0.55))
+  add("AAV5-PBGD (D'Avola 2016)", "urine PBG change with +5 % PBGD", "no meaningful change", pct(100 * (g1[2] / g0[2] - 1)))
+
+  out <- bind_rows(R)
+  attr(out, "trial") <- list(placebo = pl, givosiran = gv)
+  out
+}
+
+# ---------------------------------------------------------------------
+# Run (skipped when AIP_NO_RUN is TRUE)
+# ---------------------------------------------------------------------
+if (!exists("AIP_NO_RUN") || !isTRUE(AIP_NO_RUN)) {
+  cat("AIP QSP v2 - compartments:", length(init(aip_mod)), "\n\n")
+  sc <- aip_scenarios()
+  cat("Typical patient, 12 months, same trigger train in every scenario:\n")
+  summ <- sc %>% group_by(scenario) %>% arrange(time, .by_group = TRUE) %>%
+    summarise(attacks = sum(ATTACK > 0.5 & lag(ATTACK, default = 0) < 0.5),
+              days_in_attack = sum(ATTACK) * 4 / 24,
+              mean_uALA = mean(UALA_R), mean_uPBG = mean(UPBG_R),
+              HCY_12mo = last(HCY), eGFR_12mo = last(GFR), .groups = "drop")
+  print(as.data.frame(summ), digits = 3)
+  cat("\nAcute attack (sustained precipitant), treatment from day 12:\n")
+  at <- bind_rows(lapply(c("none", "hemin", "glucose", "hemin+glucose"), aip_attack_sim))
+  print(as.data.frame(at %>% group_by(treat) %>%
+    summarise(peak_neural_ALA = max(NTOX), attack_days = sum(ATTACK) / 24,
+              uPBG_day16 = UPBG_R[time == 24 * 16], .groups = "drop")), digits = 3)
+  cat("\nCalibration against clinical data (vpop n = 300):\n")
+  val <- aip_validate()
+  print(val, right = FALSE, row.names = FALSE)
+  f <- tryCatch(file.path(dirname(sys.frame(1)$ofile), "aip_calibration.csv"),
+                error = function(e) "aip_calibration.csv")
+  write.csv(val, f, row.names = FALSE)
+}

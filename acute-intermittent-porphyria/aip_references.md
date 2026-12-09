@@ -1,165 +1,138 @@
-# References – Acute Intermittent Porphyria (AIP) QSP Model
-
-## 1. Landmark Clinical Trials
-
-1. Balwani M, Sardh E, Ventura P, et al. **Phase 3 Trial of RNAi Therapeutic Givosiran for Acute Intermittent Porphyria (ENVISION).** *N Engl J Med.* 2020;382(24):2289-2301. https://pubmed.ncbi.nlm.nih.gov/32521132/
-
-2. Sardh E, Harper P, Balwani M, et al. **Phase 1 Trial of an RNA Interference Therapy for Acute Intermittent Porphyria.** *N Engl J Med.* 2019;380(6):549-558. https://pubmed.ncbi.nlm.nih.gov/30726693/
-
-3. Gouya L, Ventura P, Balwani M, et al. **EXPLORE: A Prospective, Multinational, Natural History Study of Patients with Acute Hepatic Porphyria with Recurrent Attacks.** *Hepatology.* 2020;71(5):1546-1558. https://pubmed.ncbi.nlm.nih.gov/31693203/
-
-4. Bonkovsky HL, Dixon N, Rudnick S. **Pathogenesis and Clinical Features of the Acute Hepatic Porphyrias (AHPs).** *Mol Genet Metab.* 2019;128(3):213-218. https://pubmed.ncbi.nlm.nih.gov/31072839/
-
-5. Anderson KE, Bloomer JR, Bonkovsky HL, et al. **Recommendations for the Diagnosis and Treatment of the Acute Porphyrias.** *Ann Intern Med.* 2005;142(6):439-450. https://pubmed.ncbi.nlm.nih.gov/15767622/
-
-6. Naik H, Stoecker M, Sanderson SC, et al. **Experiences and Concerns of Patients with Recurrent Attacks of Acute Hepatic Porphyria: A Qualitative Study.** *Mol Genet Metab.* 2016;119(3):278-283. https://pubmed.ncbi.nlm.nih.gov/27553133/
-
-7. Pischik E, Kauppinen R. **An Update of Clinical Management of Acute Intermittent Porphyria.** *Appl Clin Genet.* 2015;8:201-214. https://pubmed.ncbi.nlm.nih.gov/26366103/
-
----
-
-## 2. Heme Biosynthesis Pathway & ALAS1 Biology
-
-8. Phillips JD. **Heme Biosynthesis and the Porphyrias.** *Mol Genet Metab.* 2019;128(3):164-177. https://pubmed.ncbi.nlm.nih.gov/31326182/
-
-9. Manceau H, Gouya L, Puy H. **Acute Hepatic and Erythropoietic Porphyrias: From ALA Synthase 1 and 2 to New Molecular Bases and Treatments.** *Curr Opin Hematol.* 2017;24(3):198-207. https://pubmed.ncbi.nlm.nih.gov/28234701/
-
-10. Handschin C, Lin J, Rhee J, et al. **Nutritional Regulation of Hepatic Heme Biosynthesis and Porphyria through PGC-1α.** *Cell.* 2005;122(4):505-515. https://pubmed.ncbi.nlm.nih.gov/16122419/
-
-11. Hift RJ, Meissner PN. **An Analysis of 112 Clinical Episodes of Porphyric Crisis in the Western Cape, South Africa: Evidence that Acute Intermittent Porphyria and Variegate Porphyria Display Synchronous Excerbatory Patterns.** *Medicine.* 2005;84(1):48-60. https://pubmed.ncbi.nlm.nih.gov/15643303/
-
-12. Puy H, Gouya L, Deybach JC. **Porphyrias.** *Lancet.* 2010;375(9718):924-937. https://pubmed.ncbi.nlm.nih.gov/20226990/
-
-13. Besur S, Hou W, Schmeltzer P, et al. **Clinically Important Features of Porphyrin and Heme Metabolism and the Porphyrias.** *Metabolites.* 2014;4(4):977-1006. https://pubmed.ncbi.nlm.nih.gov/25371682/
-
-14. Grandchamp B, Bissell DM, Licko V, et al. **Formation and Disposition of Newly Synthesized Heme in Adult Rat Hepatocytes in Primary Culture.** *J Biol Chem.* 1981;256(22):11677-11683. https://pubmed.ncbi.nlm.nih.gov/7298660/
-
----
-
-## 3. ALAS1 Regulation – Transcriptional & Feedback Control
-
-15. Ponka P. **Tissue-Specific Regulation of Iron Metabolism and Heme Synthesis: Distinct Control Mechanisms in Erythroid Cells.** *Blood.* 1997;89(1):1-25. https://pubmed.ncbi.nlm.nih.gov/8978272/
-
-16. Scassa ME, Guberman AS, Varone CL, Cánepa ET. **Phosphatidylinositol 3-Kinase and Ras/Mitogen-Activated Protein Kinase Signaling Pathways Are Required for the Regulation of 5-Aminolevulinate Synthase Gene Expression by Insulin and Epidermal Growth Factor.** *Exp Cell Res.* 2004;297(1):54-67. https://pubmed.ncbi.nlm.nih.gov/15194426/
-
-17. Zheng J, Shan Y, Lambrecht RW, et al. **Differential Regulation of Human ALAS1 mRNA and Protein Levels by Heme and Cobalt Metalloporphyrins.** *Mol Cell Biol.* 2008;28(12):3951-3961. https://pubmed.ncbi.nlm.nih.gov/18390660/
-
-18. Kaasik K, Lee CC. **Reciprocal Regulation of Haem Biosynthesis and the Circadian Clock in Mammals.** *Nature.* 2004;430(6998):467-471. https://pubmed.ncbi.nlm.nih.gov/15269349/
-
-19. Fratz EJ, Stojanovski BM, Ferreira GC. **Toward Heme: 5-Aminolevulinate Synthase and Initiation of Porphyrin Synthesis.** In: *Handbook of Porphyrin Science.* 2013;26:1-78. https://pubmed.ncbi.nlm.nih.gov/21721945/
-
----
-
-## 4. Givosiran Pharmacology & Mechanism
-
-20. Scott LJ. **Givosiran: First Approval.** *Drugs.* 2020;80(3):335-339. https://pubmed.ncbi.nlm.nih.gov/32036543/
-
-21. Racie T, Van Bever S, Pollock J, et al. **Assessment of GalNAc-SiRNA Conjugate Activity in Pre-Clinical Animal Models with Liver Fibrosis.** *Nucleic Acid Ther.* 2010;20(5):267-276. https://pubmed.ncbi.nlm.nih.gov/21186376/
-
-22. Nair JK, Willoughby JL, Chan A, et al. **Multivalent N-Acetylgalactosamine-Conjugated siRNA Localizes in Hepatocytes and Elicits Robust RNAi-Mediated Gene Silencing.** *J Am Chem Soc.* 2014;136(49):16958-16961. https://pubmed.ncbi.nlm.nih.gov/25434600/
-
-23. Sardh E, Harper P, Balwani M, et al. **Givosiran, an Investigational RNA Interference Therapy for Acute Intermittent Porphyria: A Phase 1 Study of Safety, Pharmacokinetics, Pharmacodynamics, and Exploration of Clinical Activity.** *Clin Pharmacol Ther.* 2019;106(6):1223-1233. https://pubmed.ncbi.nlm.nih.gov/31298402/
-
-24. Alnylam Pharmaceuticals. **Givosiran (Givlaari) FDA Prescribing Information.** 2019. https://www.alnylam.com/product/givlaari/
-
-25. Willoughby JL, Chan A, Sehgal A, et al. **Evaluation of GalNAc-siRNA Conjugate Activity in Pre-Clinical Animal Models with Liver Fibrosis.** *Mol Ther.* 2018;26(1):105-114. https://pubmed.ncbi.nlm.nih.gov/29162495/
-
-26. Young C, Bhatt DL. **RNAi Therapeutics for Cardiovascular Disease.** *Nat Rev Cardiol.* 2022;19(5):307-319. https://pubmed.ncbi.nlm.nih.gov/34773066/
-
----
-
-## 5. Hemin PK/PD & Mechanism
-
-27. Singal AK, Parker C, Bowden C, et al. **Liver Transplantation in the Management of Porphyria.** *Hepatology.* 2014;60(3):1082-1089. https://pubmed.ncbi.nlm.nih.gov/25041646/
-
-28. Bissell DM, Wang B. **Acute Hepatic Porphyria.** *J Clin Transl Hepatol.* 2015;3(1):17-26. https://pubmed.ncbi.nlm.nih.gov/26357631/
-
-29. Bonkovsky HL, Healey JF, Sinclair PR, et al. **Pharmacokinetics of Haem Arginate in Healthy Volunteers.** *Eur J Clin Pharmacol.* 1992;43(5):491-495. https://pubmed.ncbi.nlm.nih.gov/1480484/
-
-30. Bonkovsky HL, Schady W. **Neurologic Manifestations of Acute Porphyria.** *Semin Liver Dis.* 1982;2(2):108-124. https://pubmed.ncbi.nlm.nih.gov/6183371/
-
-31. Ajioka RS, Phillips JD, Kushner JP. **Biosynthesis of Heme in Mammals.** *Biochim Biophys Acta.* 2006;1763(7):723-736. https://pubmed.ncbi.nlm.nih.gov/16839620/
-
----
-
-## 6. Neurotoxicity Mechanisms (ALA/PBG)
-
-32. Brennan MJ, Cantrill RC. **δ-Aminolaevulinic Acid is a Potent Agonist for GABA Autoreceptors.** *Nature.* 1979;280(5719):514-515. https://pubmed.ncbi.nlm.nih.gov/459401/
-
-33. Meyer UA, Schuurmans MM, Lindberg RL. **Acute Porphyrias: Pathogenesis of Neurological Manifestations.** *Semin Liver Dis.* 1998;18(1):43-52. https://pubmed.ncbi.nlm.nih.gov/9516677/
-
-34. Herrick AL, McColl KE. **Acute Intermittent Porphyria.** *Best Pract Res Clin Gastroenterol.* 2005;19(2):235-249. https://pubmed.ncbi.nlm.nih.gov/15833688/
-
-35. Bissel DM. **The Porphyrias: A Review and Selected Discussion of Pathophysiology.** *Semin Liver Dis.* 1982;2(2):81-98. https://pubmed.ncbi.nlm.nih.gov/6183369/
-
-36. Sassa S. **Modern Diagnosis and Management of the Porphyrias.** *Br J Haematol.* 2006;135(3):281-292. https://pubmed.ncbi.nlm.nih.gov/17010156/
-
-37. Crimlisk HL. **The Little Imitator – Porphyria: A Neuropsychiatric Disorder.** *J Neurol Neurosurg Psychiatry.* 1997;62(4):319-328. https://pubmed.ncbi.nlm.nih.gov/9120445/
-
----
-
-## 7. Epidemiology & Genetics
-
-38. Elder G, Harper P, Badminton M, et al. **The Incidence of Inherited Porphyrias in Europe.** *J Inherit Metab Dis.* 2013;36(5):849-857. https://pubmed.ncbi.nlm.nih.gov/23179040/
-
-39. Bergendal LT, Nightingale AL, Olesen LW, et al. **Demographics and Disease Characteristics of Patients with Recurrent Acute Hepatic Porphyria Attacks.** *JIMD Rep.* 2022;63(4):369-377. https://pubmed.ncbi.nlm.nih.gov/35959129/
-
-40. Lenglet H, Schmitt C, Grange T, et al. **From a Dominant Negative Towards a Loss of Function Mechanism: HMBS Mutations in Acute Intermittent Porphyria.** *Hum Mol Genet.* 2018;27(21):3676-3684. https://pubmed.ncbi.nlm.nih.gov/30020437/
-
-41. Chen B, Solis-Villa C, Hakenberg J, et al. **Acute Intermittent Porphyria: Predicted Pathogenicity of HMBS Variants Indicates Extensive Softness of the Variant Spectrum.** *Hum Mutat.* 2016;37(11):1228-1234. https://pubmed.ncbi.nlm.nih.gov/27549087/
-
----
-
-## 8. QSP/PK-PD Modeling
-
-42. Podvinec M, Handschin C, Looser R, et al. **Identification of the Xenosensors Regulating Human 5-Aminolevulinate Synthase.** *Proc Natl Acad Sci.* 2004;101(26):9764-9769. https://pubmed.ncbi.nlm.nih.gov/15210984/
-
-43. Bloomer JR, Bown SM. **Pharmacological Strategies for Treatment of Acute Porphyric Episodes.** *Arch Dermatol.* 1987;123(11):1503-1508. https://pubmed.ncbi.nlm.nih.gov/3314782/
-
-44. Hari J, Heydari B. **Quantitative Systems Pharmacology in the Drug Development of siRNA Therapeutics.** *CPT Pharmacometrics Syst Pharmacol.* 2021;10(7):709-729. https://pubmed.ncbi.nlm.nih.gov/34042244/
-
-45. Polhamus D, Corrigan B, Budha NR, et al. **Population Pharmacokinetics of GalNAc-siRNA Conjugates in Clinical Studies.** *CPT Pharmacometrics Syst Pharmacol.* 2022;11(8):1055-1069. https://pubmed.ncbi.nlm.nih.gov/35388626/
-
----
-
-## 9. Long-term Complications & Monitoring
-
-46. Kauppinen R, Mustajoki P. **Prognosis of Acute Porphyria: Occurrence of Acute Attacks, Precipitating Factors, and Associated Diseases.** *Medicine.* 1992;71(1):1-13. https://pubmed.ncbi.nlm.nih.gov/1549062/
-
-47. Pischik E, Kauppinen R. **Neurological Manifestations of Acute Intermittent Porphyria.** *Cell Mol Biol.* 2009;55(1):72-83. https://pubmed.ncbi.nlm.nih.gov/19268001/
-
-48. Innala E, Andersson C. **Screening for Hepatocellular Carcinoma in Acute Intermittent Porphyria: A 15-Year Follow-up in Northern Sweden.** *J Intern Med.* 2011;269(5):538-545. https://pubmed.ncbi.nlm.nih.gov/21226763/
-
-49. Stewart MF. **Review of Hepatocellular Cancer, Hypertension and Renal Impairment as Late Complications of Acute Porphyria and Recommendations for Patient Follow-up.** *J Clin Pathol.* 2012;65(11):976-980. https://pubmed.ncbi.nlm.nih.gov/22888274/
-
-50. Baravelli CM, Sandberg S, Aarsand AK, et al. **Acute Hepatic Porphyria and Risk of End-Stage Renal Disease.** *J Intern Med.* 2020;288(4):443-454. https://pubmed.ncbi.nlm.nih.gov/32473085/
-
----
-
-## 10. Hormonal Triggers & Menstrual Cycle
-
-51. Andersson C, Innala E, Bäckström T. **Acute Intermittent Porphyria in Women: Clinical Expression, Use and Experience of Exogenous Sex Hormones, a Population-Based Study in Northern Sweden.** *J Intern Med.* 2003;254(2):176-183. https://pubmed.ncbi.nlm.nih.gov/12859697/
-
-52. Solheim O, Schrumpf E, Dahl E. **Gonadotropin-Releasing Hormone Agonist Treatment of Recurrent Acute Intermittent Porphyria.** *Scand J Gastroenterol.* 1999;34(8):832-835. https://pubmed.ncbi.nlm.nih.gov/10499487/
-
----
-
-## 11. Gene Therapy & Emerging Therapies
-
-53. Yasuda M, Gan L, Chen B, et al. **RNAi-Mediated Silencing of Hepatic Alas1 Effectively Prevents and Treats the Induced Acute Attacks in Acute Intermittent Porphyria Mice.** *Proc Natl Acad Sci.* 2014;111(21):7777-7782. https://pubmed.ncbi.nlm.nih.gov/24821790/
-
-54. Johansson A, Harper P, Widmark C, et al. **Recombinant Human Porphobilinogen Deaminase in Therapy of Acute Intermittent Porphyria.** *Mol Ther.* 2018;26(9):2256-2265. https://pubmed.ncbi.nlm.nih.gov/30017900/
-
-55. European Porphyria Network (EPNET). **Guidelines and Standards for Porphyria Diagnosis and Management.** https://www.porphyria.eu
-
----
-
-## 12. Drug Safety Databases
-
-56. Hift RJ, Corrigall AV, Hancock V, et al. **Porphyria: Variegate and Other South African Cases.** *QJM.* 2004;97(7):431-437. https://pubmed.ncbi.nlm.nih.gov/15208429/
-
-57. The Drug Database for Acute Porphyrias (NAPOS/Porphyria guru). **Safe and Unsafe Drug List.** https://www.porphyria.guru
-
----
-
-*Document prepared 2026-06-25 | CCR automated generation | Model: AIP QSP v1.0*
+# Acute Intermittent Porphyria (AIP) QSP model — references
+
+All PMIDs below were retrieved from PubMed E-utilities on 2026-12-09 and the citation text was generated from the PubMed record; links were checked with `python3 scripts/validate_refs.py acute-intermittent-porphyria/aip_references.md`.
+The note after a reference says which model parameter or calibration target it supports.
+
+## A. Epidemiology, natural history, reviews and guidelines
+
+1. Anderson KE, Bloomer JR, Bonkovsky HL, et al. Recommendations for the diagnosis and treatment of the acute porphyrias. *Ann Intern Med*. 2005;142:439-50. [PMID 15767622](https://pubmed.ncbi.nlm.nih.gov/15767622/) — consensus: hemin 3-4 mg/kg/d x4 d, carbohydrate loading -> treatment scenario definitions
+2. Wang B, Bonkovsky HL, Lim JK, et al. AGA Clinical Practice Update on Diagnosis and Management of Acute Hepatic Porphyrias: Expert Review. *Gastroenterology*. 2023;164:484-491. [PMID 36642627](https://pubmed.ncbi.nlm.nih.gov/36642627/) — AGA 2023 practice update: givosiran prophylaxis for >=4 attacks/yr; hemin and glucose dosing
+3. Edel Y, Stein PE, Kawtharany H, et al. Guidelines for the management of acute porphyria: recommendations from the International Porphyria Network. *Lancet Haematol*. 2026;13:e338-e350. [PMID 42069412](https://pubmed.ncbi.nlm.nih.gov/42069412/) — International Porphyria Network 2026 management guideline
+4. Bissell DM, Anderson KE, Bonkovsky HL. Porphyria. *N Engl J Med*. 2017;377:862-872. [PMID 28854095](https://pubmed.ncbi.nlm.nih.gov/28854095/) — review of heme pathway, ALAS1 induction and acute attack physiology (model structure)
+5. Stein PE, Badminton MN, Rees DC. Update review of the acute porphyrias. *Br J Haematol*. 2017;176:527-538. [PMID 27982422](https://pubmed.ncbi.nlm.nih.gov/27982422/) — diagnosis by raised urinary PBG; triggers (drugs, alcohol, hormones, fasting); late complications
+6. Balwani M, Desnick RJ. The porphyrias: advances in diagnosis and treatment. *Blood*. 2012;120:4496-504. [PMID 22791288](https://pubmed.ncbi.nlm.nih.gov/22791288/)
+7. Kauppinen R. Porphyrias. *Lancet*. 2005;365:241-52. [PMID 15652607](https://pubmed.ncbi.nlm.nih.gov/15652607/)
+8. Puy H, Gouya L, Deybach JC. Porphyrias. *Lancet*. 2010;375:924-37. [PMID 20226990](https://pubmed.ncbi.nlm.nih.gov/20226990/)
+9. Pischik E, Kauppinen R. An update of clinical management of acute intermittent porphyria. *Appl Clin Genet*. 2015;8:201-14. [PMID 26366103](https://pubmed.ncbi.nlm.nih.gov/26366103/)
+10. Bonkovsky HL, Dixon N, Rudnick S. Pathogenesis and clinical features of the acute hepatic porphyrias (AHPs). *Mol Genet Metab*. 2019;128:213-218. [PMID 30987916](https://pubmed.ncbi.nlm.nih.gov/30987916/) — pathogenesis of AHP: ALAS1 induction with partial HMBS deficiency (core model hypothesis)
+11. Elder G, Harper P, Badminton M, et al. The incidence of inherited porphyrias in Europe. *J Inherit Metab Dis*. 2013;36:849-57. [PMID 23114748](https://pubmed.ncbi.nlm.nih.gov/23114748/) — incidence 0.13/million/yr, prevalence 5.4/million; 3-5% of symptomatic AIP develop recurrent attacks
+12. Gouya L, Ventura P, Balwani M, et al. EXPLORE: A Prospective, Multinational, Natural History Study of Patients with Acute Hepatic Porphyria with Recurrent Attacks. *Hepatology*. 2020;71:1546-1558. [PMID 31512765](https://pubmed.ncbi.nlm.nih.gov/31512765/) — EXPLORE: median 6 attacks/yr before entry, median AAR 2.0 on study; ALAS1 mRNA/ALA/PBG above ULN -> recurrent-attacker baseline
+13. Bonkovsky HL, Maddukuri VC, Yazici C, et al. Acute porphyrias in the USA: features of 108 subjects from porphyrias consortium. *Am J Med*. 2014;127:1233-41. [PMID 25016127](https://pubmed.ncbi.nlm.nih.gov/25016127/) — US cohort: 81% female, 15-y diagnostic delay, increased hypertension and CKD
+14. Kauppinen R, Mustajoki P. Prognosis of acute porphyria: occurrence of acute attacks, precipitating factors, and associated diseases. *Medicine (Baltimore)*. 1992;71:1-13. [PMID 1549056](https://pubmed.ncbi.nlm.nih.gov/1549056/) — attack frequency and precipitating factors (fasting, drugs, hormones) -> trigger inputs
+15. Naik H, Stoecker M, Sanderson SC, et al. Experiences and concerns of patients with recurrent attacks of acute hepatic porphyria: A qualitative study. *Mol Genet Metab*. 2016;119:278-283. [PMID 27595545](https://pubmed.ncbi.nlm.nih.gov/27595545/) — patient-reported burden of recurrent attacks
+
+## B. Heme biosynthesis, ALAS1 regulation and heme feedback
+
+16. Phillips JD. Heme biosynthesis and the porphyrias. *Mol Genet Metab*. 2019;128:164-177. [PMID 31326287](https://pubmed.ncbi.nlm.nih.gov/31326287/) — eight-step heme pathway stoichiometry -> enzyme compartments
+17. Ajioka RS, Phillips JD, Kushner JP. Biosynthesis of heme in mammals. *Biochim Biophys Acta*. 2006;1763:723-36. [PMID 16839620](https://pubmed.ncbi.nlm.nih.gov/16839620/)
+18. Ponka P. Tissue-specific regulation of iron metabolism and heme synthesis: distinct control mechanisms in erythroid cells. *Blood*. 1997;89:1-25. [PMID 8978272](https://pubmed.ncbi.nlm.nih.gov/8978272/) — hepatic vs erythroid control of heme synthesis (ALAS1 vs ALAS2)
+19. Manceau H, Gouya L, Puy H. Acute hepatic and erythropoietic porphyrias: from ALA synthases 1 and 2 to new molecular bases and treatments. *Curr Opin Hematol*. 2017;24:198-207. [PMID 28118224](https://pubmed.ncbi.nlm.nih.gov/28118224/)
+20. Besur S, Hou W, Schmeltzer P, et al. Clinically important features of porphyrin and heme metabolism and the porphyrias. *Metabolites*. 2014;4:977-1006. [PMID 25372274](https://pubmed.ncbi.nlm.nih.gov/25372274/)
+21. Handschin C, Lin J, Rhee J, et al. Nutritional regulation of hepatic heme biosynthesis and porphyria through PGC-1alpha. *Cell*. 2005;122:505-15. [PMID 16122419](https://pubmed.ncbi.nlm.nih.gov/16122419/) — PGC-1alpha mediates fasting induction of ALAS1 and glucose suppression -> glucose-loading effect
+22. Podvinec M, Handschin C, Looser R, et al. Identification of the xenosensors regulating human 5-aminolevulinate synthase. *Proc Natl Acad Sci U S A*. 2004;101:9127-32. [PMID 15178759](https://pubmed.ncbi.nlm.nih.gov/15178759/) — CAR/PXR xenosensors inducing ALAS1 -> drug-trigger term
+23. Kaasik K, Lee CC. Reciprocal regulation of haem biosynthesis and the circadian clock in mammals. *Nature*. 2004;430:467-71. [PMID 15269772](https://pubmed.ncbi.nlm.nih.gov/15269772/) — NPAS2/BMAL1 circadian control of ALAS1 and heme feedback
+24. Zheng J, Shan Y, Lambrecht RW, et al. Differential regulation of human ALAS1 mRNA and protein levels by heme and cobalt protoporphyrin. *Mol Cell Biochem*. 2008;319:153-61. [PMID 18719978](https://pubmed.ncbi.nlm.nih.gov/18719978/) — heme represses ALAS1 mRNA and protein (heme-feedback IC50 term)
+25. Scassa ME, Guberman AS, Varone CL, et al. Phosphatidylinositol 3-kinase and Ras/mitogen-activated protein kinase signaling pathways are required for the regulation of 5-aminolevulinate synthase gene expression by insulin. *Exp Cell Res*. 2001;271:201-13. [PMID 11716532](https://pubmed.ncbi.nlm.nih.gov/11716532/) — insulin represses ALAS1 transcription
+26. Grandchamp B, Bissell DM, Licko V, et al. Formation and disposition of newly synthesized heme in adult rat hepatocytes in primary culture. *J Biol Chem*. 1981;256:11677-83. [PMID 7298624](https://pubmed.ncbi.nlm.nih.gov/7298624/) — kinetics of newly synthesized heme in hepatocytes (free heme pool turnover)
+27. Hvidberg V, Maniecki MB, Jacobsen C, et al. Identification of the receptor scavenging hemopexin-heme complexes. *Blood*. 2005;106:2572-9. [PMID 15947085](https://pubmed.ncbi.nlm.nih.gov/15947085/) — CD91/LRP1 uptake of heme-hemopexin -> hepatic delivery of infused heme
+28. Sinclair PR, Bement WJ, Healey JF, et al. Effects of hemopexin on heme-mediated repression of 5-aminolevulinate synthase and induction of heme oxygenase in cultured hepatocytes. *Hepatology*. 1994;20:741-6. [PMID 8076930](https://pubmed.ncbi.nlm.nih.gov/8076930/) — hemopexin modulates heme repression of ALAS1 and HO-1 induction
+
+## C. HMBS genetics and penetrance
+
+29. Chen B, Solis-Villa C, Hakenberg J, et al. Acute Intermittent Porphyria: Predicted Pathogenicity of HMBS Variants Indicates Extremely Low Penetrance of the Autosomal Dominant Disease. *Hum Mutat*. 2016;37:1215-1222. [PMID 27539938](https://pubmed.ncbi.nlm.nih.gov/27539938/) — likely-pathogenic HMBS allele frequency 0.00056; penetrance ~1% -> population-carrier scenario
+30. Lenglet H, Schmitt C, Grange T, et al. From a dominant to an oligogenic model of inheritance with environmental modifiers in acute intermittent porphyria. *Hum Mol Genet*. 2018;27:1164-1173. [PMID 29360981](https://pubmed.ncbi.nlm.nih.gov/29360981/) — penetrance 22.9% in families vs 0.5-1% in general population; prevalence 1/1299
+31. Nordmann Y, Puy H, Da Silva V, et al. Acute intermittent porphyria: prevalence of mutations in the porphobilinogen deaminase gene in blood donors in France. *J Intern Med*. 1997;242:213-7. [PMID 9350165](https://pubmed.ncbi.nlm.nih.gov/9350165/) — minimal HMBS mutation prevalence 1:1675 in French blood donors
+32. Yasuda M, Chen B, Desnick RJ. Recent advances on porphyria genetics: Inheritance, penetrance & molecular heterogeneity, including new modifying/causative genes. *Mol Genet Metab*. 2019;128:320-331. [PMID 30594473](https://pubmed.ncbi.nlm.nih.gov/30594473/)
+33. Chen B, Whatley S, Badminton M, et al. International Porphyria Molecular Diagnostic Collaborative: an evidence-based database of verified pathogenic and benign variants for the porphyrias. *Genet Med*. 2019;21:2605-2613. [PMID 31073229](https://pubmed.ncbi.nlm.nih.gov/31073229/)
+
+## D. ALA/PBG biomarkers, kinetics and neurotoxicity
+
+34. Floderus Y, Sardh E, Möller C, et al. Variations in porphobilinogen and 5-aminolevulinic acid concentrations in plasma and urine from asymptomatic carriers of the acute intermittent porphyria gene with increased porphyrin precursor excretion. *Clin Chem*. 2006;52:701-7. [PMID 16497943](https://pubmed.ncbi.nlm.nih.gov/16497943/) — plasma PBG 3.1 and ALA 1.7 umol/L in carriers; renal clearance PBG 71, ALA 70 mL/min -> plasma-urine compartment link
+35. Sardh E, Harper P, Andersson DE, et al. Plasma porphobilinogen as a sensitive biomarker to monitor the clinical and therapeutic course of acute intermittent porphyria attacks. *Eur J Intern Med*. 2009;20:201-7. [PMID 19327613](https://pubmed.ncbi.nlm.nih.gov/19327613/) — plasma PBG tracks attack course; glucose insufficient for severe attacks
+36. Agarwal S, Habtemarium B, Xu Y, et al. Normal reference ranges for urinary δ-aminolevulinic acid and porphobilinogen levels. *JIMD Rep*. 2021;57:85-93. [PMID 33473344](https://pubmed.ncbi.nlm.nih.gov/33473344/) — ULN urinary ALA 1.47 and PBG 0.137 mmol/mol Cr; AHP baseline 9-12x and 238-336x ULN -> normal reference values
+37. Brennan MJ, Cantrill RC. Delta-aminolaevulinic acid is a potent agonist for GABA autoreceptors. *Nature*. 1979;280:514-5. [PMID 223065](https://pubmed.ncbi.nlm.nih.gov/223065/) — ALA as GABA autoreceptor agonist -> neurotoxicity term
+38. Meyer UA, Schuurmans MM, Lindberg RL. Acute porphyrias: pathogenesis of neurological manifestations. *Semin Liver Dis*. 1998;18:43-52. [PMID 9516677](https://pubmed.ncbi.nlm.nih.gov/9516677/)
+39. Bonkowsky HL, Schady W. Neurologic manifestations of acute porphyria. *Semin Liver Dis*. 1982;2:108-24. [PMID 6753161](https://pubmed.ncbi.nlm.nih.gov/6753161/)
+40. Crimlisk HL. The little imitator--porphyria: a neuropsychiatric disorder. *J Neurol Neurosurg Psychiatry*. 1997;62:319-28. [PMID 9120442](https://pubmed.ncbi.nlm.nih.gov/9120442/)
+41. Lindberg RL, Martini R, Baumgartner M, et al. Motor neuropathy in porphobilinogen deaminase-deficient mice imitates the peripheral neuropathy of human acute porphyria. *J Clin Invest*. 1999;103:1127-34. [PMID 10207164](https://pubmed.ncbi.nlm.nih.gov/10207164/) — motor neuropathy in Hmbs-deficient mice -> neuropathy damage state
+
+## E. Givosiran: clinical trials, pharmacology and PK/PD
+
+42. Sardh E, Harper P, Balwani M, et al. Phase 1 Trial of an RNA Interference Therapy for Acute Intermittent Porphyria. *N Engl J Med*. 2019;380:549-558. [PMID 30726693](https://pubmed.ncbi.nlm.nih.gov/30726693/) — Phase 1: single 2.5 mg/kg -> urinary ALAS1 mRNA -86%, ALA -91%, PBG -96%; monthly 79% lower AAR -> PD calibration
+43. Balwani M, Sardh E, Ventura P, et al. Phase 3 Trial of RNAi Therapeutic Givosiran for Acute Intermittent Porphyria. *N Engl J Med*. 2020;382:2289-2301. [PMID 32521132](https://pubmed.ncbi.nlm.nih.gov/32521132/) — ENVISION: mean AAR 3.2 vs 12.5 (74% lower); median ALA 0.8 vs 15.7 mmol/mol Cr at month 3 -> primary efficacy calibration
+44. Ventura P, Bonkovsky HL, Gouya L, et al. Efficacy and safety of givosiran for acute hepatic porphyria: 24-month interim analysis of the randomized phase 3 ENVISION study. *Liver Int*. 2022;42:161-172. [PMID 34717041](https://pubmed.ncbi.nlm.nih.gov/34717041/) — ENVISION 24-month OLE: placebo-crossover median AAR 10.7 -> 1.4
+45. Kuter DJ, Bonkovsky HL, Monroy S, et al. Efficacy and safety of givosiran for acute hepatic porphyria: Final results of the randomized phase III ENVISION trial. *J Hepatol*. 2023;79:1150-1158. [PMID 37479139](https://pubmed.ncbi.nlm.nih.gov/37479139/) — ENVISION 36-month final: median AAR 0.4 on givosiran, 86-92% attack-free at end of OLE
+46. Lee MJ, Kuo HC, Chou LN, et al. A randomized, placebo-controlled study of givosiran in patients with acute hepatic porphyrias (ENVISION): Final (36-month) analysis of the Taiwan Cohort. *J Formos Med Assoc*. 2024;123:679-686. [PMID 38044204](https://pubmed.ncbi.nlm.nih.gov/38044204/)
+47. Sardh E, Balwani M, Rees DC, et al. Long-term follow-up of givosiran treatment in patients with acute intermittent porphyria from a phase 1/2, 48-month open-label extension study. *Orphanet J Rare Dis*. 2024;19:365. [PMID 39363243](https://pubmed.ncbi.nlm.nih.gov/39363243/) — 48-month phase 1/2 OLE: AAR -97%, urinary ALA -95%, PBG -98%
+48. Sardh E, Harper P. RNAi therapy with givosiran significantly reduces attack rates in acute intermittent porphyria. *J Intern Med*. 2022;291:593-610. [PMID 35067977](https://pubmed.ncbi.nlm.nih.gov/35067977/)
+49. Agarwal S, Simon AR, Goel V, et al. Pharmacokinetics and Pharmacodynamics of the Small Interfering Ribonucleic Acid, Givosiran, in Patients With Acute Hepatic Porphyria. *Clin Pharmacol Ther*. 2020;108:63-72. [PMID 31994716](https://pubmed.ncbi.nlm.nih.gov/31994716/) — givosiran PK: Tmax 0.5-5 h, t1/2 4-10 h, metabolite 35-75% of exposure; trough ALA ~95% reduced -> PK compartments
+50. Melch M, Lee J, Jomphe C, et al. Population Pharmacokinetic Analysis of the RNAi Therapeutic Givosiran in Patients with Acute Hepatic Porphyria. *Clin Pharmacokinet*. 2023;62:89-99. [PMID 36633811](https://pubmed.ncbi.nlm.nih.gov/36633811/) — popPK: 2-compartment, first-order absorption and metabolite formation, renal CL <20% -> KA, CL, V parameters
+51. Lee J, Melch M, Robbie GJ. Pharmacokinetic-pharmacodynamic model of urinary δ-aminolevulinic acid reduction after givosiran treatment in patients with acute hepatic porphyria. *CPT Pharmacometrics Syst Pharmacol*. 2023;12:842-852. [PMID 36883675](https://pubmed.ncbi.nlm.nih.gov/36883675/) — semimechanistic PK/PD of liver/RISC givosiran and ALA synthesis -> RISC compartment structure
+52. Li J, Liu J, Zhang X, et al. Nonclinical Pharmacokinetics and Absorption, Distribution, Metabolism, and Excretion of Givosiran, the First Approved N-Acetylgalactosamine-Conjugated RNA Interference Therapeutic. *Drug Metab Dispos*. 2021;49:572-580. [PMID 33941543](https://pubmed.ncbi.nlm.nih.gov/33941543/) — nonclinical ADME: liver t1/2 ~1 week, ~90% protein binding, ASGPR uptake, nuclease metabolism
+53. McDougall R, Ramsden D, Agarwal S, et al. The Nonclinical Disposition and Pharmacokinetic/Pharmacodynamic Properties of N-Acetylgalactosamine-Conjugated Small Interfering RNA Are Highly Predictable and Build Confidence in Translation to Human. *Drug Metab Dispos*. 2022;50:781-797. [PMID 34154993](https://pubmed.ncbi.nlm.nih.gov/34154993/) — GalNAc-siRNA nonclinical disposition and PK/PD
+54. Vassiliou D, Sardh E, Harper P, et al. A Drug-Drug Interaction Study Evaluating the Effect of Givosiran, a Small Interfering Ribonucleic Acid, on Cytochrome P450 Activity in the Liver. *Clin Pharmacol Ther*. 2021;110:1250-1260. [PMID 34510420](https://pubmed.ncbi.nlm.nih.gov/34510420/) — CYP cocktail DDI: moderate CYP1A2/2D6 reduction -> hepatic heme-dependent CYP read-out
+55. Chan A, Liebow A, Yasuda M, et al. Preclinical Development of a Subcutaneous ALAS1 RNAi Therapeutic for Treatment of Hepatic Porphyrias Using Circulating RNA Quantification. *Mol Ther Nucleic Acids*. 2015;4:e263. [PMID 26528940](https://pubmed.ncbi.nlm.nih.gov/26528940/) — urinary/serum circulating ALAS1 mRNA assay (cERNA) as liver ALAS1 surrogate
+56. Nair JK, Willoughby JL, Chan A, et al. Multivalent N-acetylgalactosamine-conjugated siRNA localizes in hepatocytes and elicits robust RNAi-mediated gene silencing. *J Am Chem Soc*. 2014;136:16958-61. [PMID 25434769](https://pubmed.ncbi.nlm.nih.gov/25434769/) — trivalent GalNAc-siRNA hepatocyte uptake via ASGPR
+57. Scott LJ. Givosiran: First Approval. *Drugs*. 2020;80:335-339. [PMID 32034693](https://pubmed.ncbi.nlm.nih.gov/32034693/)
+58. Syed YY. Givosiran: A Review in Acute Hepatic Porphyria. *Drugs*. 2021;81:841-848. [PMID 33871817](https://pubmed.ncbi.nlm.nih.gov/33871817/)
+
+## F. Heme therapy, glucose and hormonal suppression
+
+59. Tokola O, Tenhunen R, Volin L, et al. Pharmacokinetics of intravenously administered haem arginate. *Br J Clin Pharmacol*. 1986;22:331-5. [PMID 3768244](https://pubmed.ncbi.nlm.nih.gov/3768244/) — haem arginate 3 mg/kg: t1/2 10.8 h, CL 3.7 mL/min, Vd 3.37 L; t1/2 rises to 18 h over 4 doses -> heme PK
+60. Herrick AL, McColl KE, Moore MR, et al. Controlled trial of haem arginate in acute hepatic porphyria. *Lancet*. 1989;1:1295-7. [PMID 2566827](https://pubmed.ncbi.nlm.nih.gov/2566827/) — RCT: urinary PBG 332 -> 40 umol/24 h with haem arginate vs 382 -> 235 placebo -> heme PD calibration
+61. Mustajoki P, Nordmann Y. Early administration of heme arginate for acute porphyric attacks. *Arch Intern Med*. 1993;153:2004-8. [PMID 8357285](https://pubmed.ncbi.nlm.nih.gov/8357285/) — early heme: urinary PBG to 16% and ALA to 12% of pretreatment after 4 infusions
+62. Tenhunen R, Mustajoki P. Acute porphyria: treatment with heme. *Semin Liver Dis*. 1998;18:53-5. [PMID 9516678](https://pubmed.ncbi.nlm.nih.gov/9516678/)
+63. Bonkovsky HL, Healey JF, Lourie AN, et al. Intravenous heme-albumin in acute intermittent porphyria: evidence for repletion of hepatic hemoproteins and regulatory heme pools. *Am J Gastroenterol*. 1991;86:1050-6. [PMID 1713408](https://pubmed.ncbi.nlm.nih.gov/1713408/) — heme-albumin 4 mg/kg/d x4 d repletes regulatory heme pool and P450 activity
+64. Anderson KE, Collins S. Open-label study of hemin for acute porphyria: clinical practice implications. *Am J Med*. 2006;119:801.e19-24. [PMID 16945618](https://pubmed.ncbi.nlm.nih.gov/16945618/) — hemin open-label: 3-4 mg/kg/d; 68% of prophylaxis patients needed no further acute hemin
+65. Marsden JT, Guppy S, Stein P, et al. Audit of the Use of Regular Haem Arginate Infusions in Patients with Acute Porphyria to Prevent Recurrent Symptoms. *JIMD Rep*. 2015;22:57-65. [PMID 25762493](https://pubmed.ncbi.nlm.nih.gov/25762493/) — prophylactic haem arginate 1-8 infusions/month -> prophylaxis scenario
+66. Schmitt C, Lenglet H, Yu A, et al. Recurrent attacks of acute hepatic porphyria: major role of the chronic inflammatory response in the liver. *J Intern Med*. 2018;284:78-91. [PMID 29498764](https://pubmed.ncbi.nlm.nih.gov/29498764/) — chronic hemin -> hepatic inflammation, HO-1 and sustained ALAS1 (recurrence loop)
+67. Goetsch CA, Bissell DM. Instability of hematin used in the treatment of acute hepatic porphyria. *N Engl J Med*. 1986;315:235-8. [PMID 3724815](https://pubmed.ncbi.nlm.nih.gov/3724815/) — hematin instability in solution
+68. Anderson KE, Spitz IM, Sassa S, et al. Prevention of cyclical attacks of acute intermittent porphyria with a long-acting agonist of luteinizing hormone-releasing hormone. *N Engl J Med*. 1984;311:643-5. [PMID 6433194](https://pubmed.ncbi.nlm.nih.gov/6433194/) — LHRH agonist prevents cyclical attacks -> GnRH-analogue scenario
+69. Innala E, Bäckström T, Bixo M, et al. Evaluation of gonadotropin-releasing hormone agonist treatment for prevention of menstrual-related attacks in acute porphyria. *Acta Obstet Gynecol Scand*. 2010;89:95-100. [PMID 20021268](https://pubmed.ncbi.nlm.nih.gov/20021268/)
+70. Andersson C, Innala E, Bäckström T. Acute intermittent porphyria in women: clinical expression, use and experience of exogenous sex hormones. A population-based study in northern Sweden. *J Intern Med*. 2003;254:176-83. [PMID 12859699](https://pubmed.ncbi.nlm.nih.gov/12859699/) — menstrual-cycle attacks and sex-hormone triggers
+
+## G. Animal models and mechanism
+
+71. Lindberg RL, Porcher C, Grandchamp B, et al. Porphobilinogen deaminase deficiency in mice causes a neuropathy resembling that of human hepatic porphyria. *Nat Genet*. 1996;12:195-9. [PMID 8563760](https://pubmed.ncbi.nlm.nih.gov/8563760/) — Hmbs-deficient mouse: phenobarbital-induced ALA excretion and neuropathy
+72. Yasuda M, Gan L, Chen B, et al. RNAi-mediated silencing of hepatic Alas1 effectively prevents and treats the induced acute attacks in acute intermittent porphyria mice. *Proc Natl Acad Sci U S A*. 2014;111:7777-82. [PMID 24821812](https://pubmed.ncbi.nlm.nih.gov/24821812/) — Alas1-siRNA in AIP mice: protection ~2 wk, plasma ALA/PBG fall within 8 h
+73. Yasuda M, Desnick RJ. Murine models of the human porphyrias: Contributions toward understanding disease pathogenesis and the development of new therapies. *Mol Genet Metab*. 2019;128:332-341. [PMID 30737139](https://pubmed.ncbi.nlm.nih.gov/30737139/)
+74. Homedan C, Schmitt C, Laafi J, et al. Mitochondrial energetic defects in muscle and brain of a Hmbs-/- mouse model of acute intermittent porphyria. *Hum Mol Genet*. 2015;24:5015-23. [PMID 26071363](https://pubmed.ncbi.nlm.nih.gov/26071363/)
+
+## H. Liver transplantation, gene and mRNA therapy
+
+75. Soonawalla ZF, Orug T, Badminton MN, et al. Liver transplantation as a cure for acute intermittent porphyria. *Lancet*. 2004;363:705-6. [PMID 15001330](https://pubmed.ncbi.nlm.nih.gov/15001330/) — liver transplant returns urinary heme precursors to normal -> transplant (HMBS restoration) scenario
+76. Singal AK, Parker C, Bowden C, et al. Liver transplantation in the management of porphyria. *Hepatology*. 2014;60:1082-9. [PMID 24700519](https://pubmed.ncbi.nlm.nih.gov/24700519/)
+77. Dowman JK, Gunson BK, Mirza DF, et al. Liver transplantation for acute intermittent porphyria is complicated by a high rate of hepatic artery thrombosis. *Liver Transpl*. 2012;18:195-200. [PMID 21618697](https://pubmed.ncbi.nlm.nih.gov/21618697/)
+78. Yasuda M, Erwin AL, Liu LU, et al. Liver Transplantation for Acute Intermittent Porphyria: Biochemical and Pathologic Studies of the Explanted Liver. *Mol Med*. 2015;21:487-95. [PMID 26062020](https://pubmed.ncbi.nlm.nih.gov/26062020/) — explanted AIP liver: hepatic ALAS1 and enzyme activities
+79. D'Avola D, López-Franco E, Sangro B, et al. Phase I open label liver-directed gene therapy clinical trial for acute intermittent porphyria. *J Hepatol*. 2016;65:776-783. [PMID 27212246](https://pubmed.ncbi.nlm.nih.gov/27212246/) — AAV5-PBGD phase 1: safe, ALA/PBG unchanged at tested doses
+80. Jiang L, Berraondo P, Jericó D, et al. Systemic messenger RNA as an etiological treatment for acute intermittent porphyria. *Nat Med*. 2018;24:1899-1909. [PMID 30297912](https://pubmed.ncbi.nlm.nih.gov/30297912/) — hPBGD mRNA-LNP normalises precursor excretion in AIP mice
+81. Parra-Guillen ZP, Fontanellas A, Jiang L, et al. Disease pharmacokinetic-pharmacodynamic modelling in acute intermittent porphyria to support the development of mRNA-based therapies. *Br J Pharmacol*. 2020;177:3168-3182. [PMID 32133631](https://pubmed.ncbi.nlm.nih.gov/32133631/) — mechanistic PK/PD model of PBGD mRNA therapy across species
+
+## I. Long-term complications
+
+82. Andant C, Puy H, Bogard C, et al. Hepatocellular carcinoma in patients with acute hepatic porphyria: frequency of occurrence and related factors. *J Hepatol*. 2000;32:933-9. [PMID 10898313](https://pubmed.ncbi.nlm.nih.gov/10898313/) — HCC standardized rate ratio 36
+83. Innala E, Andersson C. Screening for hepatocellular carcinoma in acute intermittent porphyria: a 15-year follow-up in northern Sweden. *J Intern Med*. 2011;269:538-45. [PMID 21198994](https://pubmed.ncbi.nlm.nih.gov/21198994/)
+84. Baravelli CM, Sandberg S, Aarsand AK, et al. Acute hepatic porphyria and cancer risk: a nationwide cohort study. *J Intern Med*. 2017;282:229-240. [PMID 28730628](https://pubmed.ncbi.nlm.nih.gov/28730628/) — annual primary liver cancer incidence 0.35%; aHR 108
+85. Lissing M, Vassiliou D, Floderus Y, et al. Risk of primary liver cancer in acute hepatic porphyria patients: A matched cohort study of 1244 individuals. *J Intern Med*. 2022;291:824-836. [PMID 35112415](https://pubmed.ncbi.nlm.nih.gov/35112415/) — PLC aHR 38; annual incidence 1.8% in >50 y with elevated U-PBG -> HCC hazard
+86. Pallet N, Mami I, Schmitt C, et al. High prevalence of and potential mechanisms for chronic kidney disease in patients with acute intermittent porphyria. *Kidney Int*. 2015;88:386-95. [PMID 25830761](https://pubmed.ncbi.nlm.nih.gov/25830761/) — CKD in up to 59% of symptomatic AIP, eGFR decline ~1 mL/min/1.73 m2/yr -> renal damage state
+87. Andersson C, Lithner F. Hypertension and renal disease in patients with acute intermittent porphyria. *J Intern Med*. 1994;236:169-75. [PMID 8046316](https://pubmed.ncbi.nlm.nih.gov/8046316/) — hypertension and renal disease in AIP
+88. Stewart MF. Review of hepatocellular cancer, hypertension and renal impairment as late complications of acute porphyria and recommendations for patient follow-up. *J Clin Pathol*. 2012;65:976-80. [PMID 22851509](https://pubmed.ncbi.nlm.nih.gov/22851509/)
+89. Pischik E, Lissing M, Pallet N, et al. Long-term complications in acute porphyria. *Liver Int*. 2024;44:2197-2207. [PMID 38819621](https://pubmed.ncbi.nlm.nih.gov/38819621/)
+
+## J. Givosiran safety
+
+90. Lazareth H, Poli A, Bignon Y, et al. Renal Function Decline With Small Interfering RNA Silencing Aminolevulinic Acid Synthase 1 (ALAS1). *Kidney Int Rep*. 2021;6:1904-1911. [PMID 34307985](https://pubmed.ncbi.nlm.nih.gov/34307985/) — transient eGFR fall in 90% within 3 months of givosiran -> renal safety read-out
+91. To-Figueras J, Wijngaard R, García-Villoria J, et al. Dysregulation of homocysteine homeostasis in acute intermittent porphyria patients receiving heme arginate or givosiran. *J Inherit Metab Dis*. 2021;44:961-971. [PMID 33861472](https://pubmed.ncbi.nlm.nih.gov/33861472/) — givosiran raises tHcy (median 105 umol/L) and methionine -> homocysteine read-out
+92. Vassiliou D, Sardh E. Homocysteine elevation in givosiran treatment: Suggested ALAS1 siRNA effect on cystathionine beta-synthase. *J Intern Med*. 2021;290:928-930. [PMID 34184789](https://pubmed.ncbi.nlm.nih.gov/34184789/)
+93. Fontanellas A, Ávila MA, Arranz E, et al. Acute intermittent porphyria, givosiran, and homocysteine. *J Inherit Metab Dis*. 2021;44:790-791. [PMID 34145602](https://pubmed.ncbi.nlm.nih.gov/34145602/)
+94. Ventura P, Sardh E, Longo N, et al. Hyperhomocysteinemia in acute hepatic porphyria (AHP) and implications for treatment with givosiran. *Expert Rev Gastroenterol Hepatol*. 2022;16:879-894. [PMID 35929959](https://pubmed.ncbi.nlm.nih.gov/35929959/)
+95. Ma CD, Faust D, Bonkovsky HL. Idiosyncratic drug-induced liver injury caused by givosiran in a patient with acute intermittent porphyria. *Mol Genet Metab Rep*. 2023;34:100946. [PMID 36578356](https://pubmed.ncbi.nlm.nih.gov/36578356/)
+96. Li F, Xu Y, Huang L, et al. Pancreatitis Associated With Givosiran: A Real-World Pharmacovigilance Study Based on the FAERS and EudraVigilance Databases. *Clin Ther*. 2026;48:1151-1159. [PMID 42532760](https://pubmed.ncbi.nlm.nih.gov/42532760/) — pancreatitis pharmacovigilance signal
+
+## K. Non-PubMed resources (not numbered)
+
+- GIVLAARI (givosiran) injection, US prescribing information, Alnylam Pharmaceuticals (rev. 04/2024): Cmax, AUC, Tmax, t1/2, CL/F, Vz/F, protein binding, urinary excretion, CYP DDI and ENVISION safety used for the givosiran PK block.
+- European Porphyria Network (EPNET), https://porphyria.eu — clinical guidance and drug safety database.
+- Drug database for acute porphyria (NAPOS), https://www.drugs-porphyria.org — porphyrinogenic drug classification used for trigger inputs.
+- Baron KT. mrgsolve: Simulate from ODE-Based Models. R package, https://CRAN.R-project.org/package=mrgsolve
+- Chang W, et al. shiny: Web Application Framework for R. https://CRAN.R-project.org/package=shiny

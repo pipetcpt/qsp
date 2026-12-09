@@ -6,7 +6,7 @@ digraph AIP_QSP {
         fontname="Helvetica-Bold",
         fontsize=13,
         bgcolor="#F8F8FF",
-        splines=ortho,
+        splines=true,
         nodesep=0.35,
         ranksep=0.55,
         pad=0.6
@@ -37,8 +37,8 @@ digraph AIP_QSP {
         Fe2_pool      [label="Fe²⁺ Pool\n(labile iron)", fillcolor="#A0522D", fontcolor="white"];
         Heme_mito     [label="Free Heme\n(hepatic pool)", fillcolor="#8B0000", fontcolor="white"];
 
-        Glycine -> ALAS1_prot [label="substrate"];
-        SucCoA -> ALAS1_prot [label="substrate"];
+        Glycine -> ALA_mito [label="substrate\n(ALAS1)"];
+        SucCoA -> ALA_mito [label="substrate\n(ALAS1)"];
         ALAS1_mRNA -> ALAS1_prot [label="translation"];
         ALAS1_prot -> ALA_mito [label="synthesis\n(rate-limiting)", color="#FF6600", penwidth=2];
         PPIXm -> Ferrochelatase [label="substrate"];
@@ -200,18 +200,18 @@ digraph AIP_QSP {
         GIV_PK_param  [label="PK: CL~1.6 mL/h/kg\nt½ plasma~5d\nt½ liver~6mo", fillcolor="#9370DB"];
 
         GIV_dose -> GIV_SC_depot [label="SC injection"];
-        GIV_SC_depot -> GIV_plasma [label="ka~0.5/d\nF1~90%"];
-        GIV_plasma -> GIV_periph [label="distribution\nQ=0.15 L/kg/d"];
+        GIV_SC_depot -> GIV_plasma [label="ka 0.11/h + 2 transits\nTmax ~3 h, t1/2 ~6 h"];
+        GIV_plasma -> GIV_periph [label="distribution\n(popPK 2-cmt)"];
         GIV_periph -> GIV_plasma [label="redistribution"];
         GIV_plasma -> GalNAc_lig [label="GalNAc\ntargeting moiety"];
         GalNAc_lig -> ASGPR [label="binding\nKd ~1 nM"];
         ASGPR -> Endosome [label="receptor-mediated\nendocytosis"];
         Endosome -> RISC_loading [label="endosomal\nescape (~1%)"];
         RISC_loading -> RISC_active [label="antisense strand\nloads Ago2"];
-        RISC_active -> ALAS1_cleavage [label="multiple catalytic\nturnovers (×1000s)"];
-        ALAS1_cleavage -> ALAS1_mRNA [label="~90% knockdown\nat trough", color="#6A0DAD", arrowhead=tee, penwidth=2];
+        RISC_active -> ALAS1_cleavage [label="catalytic\nturnover"];
+        ALAS1_cleavage -> ALAS1_mRNA [label="mRNA cleavage\n(Emax 83 %; ~57 % at month 3)", color="#6A0DAD", arrowhead=tee, penwidth=2];
         GIV_plasma -> GIV_liver [label="liver distributes\n(nM concentrations)"];
-        GIV_plasma -> GIV_urine_ex [label="renal\nexcretion (~25%)"];
+        GIV_plasma -> GIV_urine_ex [label="renal\n(5-14 % of dose)"];
         GIV_plasma -> GIV_metabol [label="nuclease\ndegradation"];
         GIV_liver -> GIV_PK_param [label="tissue PK"];
     }
@@ -242,7 +242,7 @@ digraph AIP_QSP {
         Hemin_SE      [label="Side Effects\n(coagulopathy, phlebitis,\nrenal impairment)", fillcolor="#FF8C69"];
         Hematin_form  [label="Hematin Arginate\n(stabilized formulation)", fillcolor="#FFB347"];
 
-        Hemin_dose -> Hemin_plasma [label="IV infusion\nt½~2h plasma"];
+        Hemin_dose -> Hemin_plasma [label="IV 3 mg/kg/d x 4 d\nt1/2 10.8 h, V 3.4 L"];
         Hemin_dose -> Hematin_form [label="arginate\nstabilization"];
         Hematin_form -> Hemin_plasma [label="more stable\nformulation"];
         Hemin_plasma -> Albumin_bind [label="~50% binds\nalbumin"];
@@ -355,15 +355,15 @@ digraph AIP_QSP {
         Visceral_pain -> Abd_pain [label="periumbilical\ncolicky pain"];
         ALA_neurotox -> Nausea_vom [label="CNS/ANS\nstimulation"];
         PBG_urine_c -> Dark_urine [label="porphyrin\nchromogen\noxidation"];
-        ALA_urine_c -> AAR [label="ALA >20× N\n→ attack"];
-        PBG_urine_c -> AAR [label="PBG >5× N\n→ attack def."];
+        ALA_urine_c -> AAR [label="raised ALA\n(attack biomarker)"];
+        PBG_urine_c -> AAR [label="PBG > 4x ULN\nsupports diagnosis"];
         Abd_pain -> AAR [label="clinical\ncriterion"];
         AAR -> Attack_sev [label="characterizes"];
         AAR -> Hosp_rate [label="severe attacks\n→ hospitalize"];
         Hosp_rate -> QoL_score [label="negative\nimpact"];
         Attack_sev -> QoL_score [label="impairs\nfunction"];
         ALA_plasma_c -> CKD_prog [label="chronic\nnephrotoxicity\n(tubular damage)"];
-        CKD_prog -> HCC_risk [label="comorbidity\nassociation"];
+        ALA_accum -> HCC_risk [label="chronic hepatic\nALA exposure", style=dashed];
         PBGD_fxn -> PBG_accum [label="defines genetic\nbottleneck"];
         ALA_norm -> QoL_score [label="biochemical\nresponse"];
         PBG_norm -> QoL_score [label="biochemical\nresponse"];
@@ -405,7 +405,7 @@ digraph AIP_QSP {
         Na_correct -> Hyponatremia [label="corrects\nhyponatremia", color="#2E8B57", arrowhead=tee];
         Seizure_rx -> Seizures_clin [label="anticonvulsant\n(safe drugs)", color="#2E8B57", arrowhead=tee];
         Gene_therapy -> PBGD_fxn [label="↑ PBGD\nexpression\n(AAV5-HMBS)", color="#0000FF", penwidth=2];
-        Liver_transpl -> ALAS1_mRNA [label="removes porphyric\nliver source", color="#0000FF", penwidth=2];
+        Liver_transpl -> PBGD_fxn [label="normal-PBGD graft\n(PBG normal < 24 h)", color="#0000FF", penwidth=2];
         Cimetidine_rx -> CYP_enzymes [label="CYP inhibition\n→ ↓heme demand", color="#2E8B57", arrowhead=tee];
     }
 
@@ -442,7 +442,7 @@ digraph AIP_QSP {
         Quant_urine -> ALA_norm [label="confirms\ntreatment response"];
         Quant_urine -> PBG_norm [label="confirms\ntreatment response"];
         GIV_plasma -> GIV_TDM [label="blood sample\nfor TDM"];
-        GIV_TDM -> AAR [label="exposure-response\nrelationship"];
+        GIV_TDM -> AAR [label="exposure-response\n(no routine TDM)", style=dashed];
         LFT_monitor -> HCC_risk [label="HCC surveillance\n(ultrasound + AFP)"];
         Renal_monitor -> CKD_prog [label="monitors\nALA nephrotoxicity"];
         Porphyrin_feces -> PBGD_fxn [label="differential\ndiagnosis VP/HCP"];
@@ -493,4 +493,66 @@ digraph AIP_QSP {
     HEME_feedback -> ALAS1_mRNA [label="coordinates\nfeedback"];
     PBGD -> PBGD_fxn [label="50% activity\n(heterozygous)"];
     GIV_liver -> ALAS1_cleavage [label="liver conc.\ndrives RISC"];
+    // -----------------------------------------------------------------
+    // CLUSTER 12: v2 ODE model states (aip_mrgsolve_model.R, 23 compartments)
+    // -----------------------------------------------------------------
+    subgraph cluster_ode {
+        label="mrgsolve v2 ODE states (hours) - links to mechanisms above";
+        style="filled"; color="#444444"; fillcolor="#F2F2F2";
+        fontname="Helvetica-Bold"; fontsize=10;
+        node [fillcolor="#FFFFFF", shape=box, style="filled,rounded"];
+        O_GIVSC  [label="GIV_SC -> GIV_T1 -> GIV_T2\n(SC depot + 2 transits)"];
+        O_GIVC   [label="GIV_C (parent)\nCL/F 35.1 L/h, V 10.4 L"];
+        O_GIVM   [label="GIVM_C\nAS(N-1)3' givosiran"];
+        O_GIVEN  [label="GIV_EN\nhepatocyte endosome"];
+        O_RISC   [label="GIV_RISC\nt1/2 ~48 d"];
+        O_HEMC   [label="HEM_C\nhemin plasma"];
+        O_AM     [label="ALAS1M\nmRNA (t1/2 2 h)"];
+        O_AP     [label="ALAS1P\nenzyme (t1/2 3 h)"];
+        O_ALAL   [label="ALA_L\nhepatic ALA"];
+        O_PBGL   [label="PBG_L\nhepatic PBG"];
+        O_HEME   [label="HEME\nregulatory heme"];
+        O_HO1    [label="HO1\nheme oxygenase-1"];
+        O_ALAP   [label="ALA_P\nplasma ALA"];
+        O_PBGP   [label="PBG_P\nplasma PBG"];
+        O_UR     [label="UALA / UPBG\nurine (mmol/mol Cr)"];
+        O_TRIG   [label="TRIG\nprecipitant load"];
+        O_NTOX   [label="NTOX\nneural ALA (t1/2 24 h)"];
+        O_ATT    [label="ATTACK\nNTOX > threshold", fillcolor="#FFD6D6"];
+        O_HCY    [label="HCY\nhomocysteine (CBS)"];
+        O_GFR    [label="GFR\neGFR"];
+        O_GIVSC -> O_GIVC [label="absorption"];
+        O_GIVC -> O_GIVM [label="FM 0.8"];
+        O_GIVC -> O_GIVEN [label="ASGPR"];
+        O_GIVM -> O_GIVEN [label="ASGPR"];
+        O_GIVEN -> O_RISC [label="loading"];
+        O_RISC -> O_AM [label="mRNA degradation\n(Emax)", arrowhead=tee, color="#6A0DAD"];
+        O_AM -> O_AP [label="translation"];
+        O_AP -> O_ALAL [label="J0 x ALAS1"];
+        O_ALAL -> O_PBGL [label="ALAD (2:1)"];
+        O_PBGL -> O_ALAL [label="slows ALAD\nthroughput", arrowhead=tee, style=dashed];
+        O_PBGL -> O_HEME [label="PBGD Vmax 50 %\n(Michaelis-Menten, 4:1)", color="#DC143C"];
+        O_HEME -> O_AM [label="Hill repression", arrowhead=tee, color="#8B0000"];
+        O_HEME -> O_HO1 [label="induces"];
+        O_HO1 -> O_HEME [label="degrades", arrowhead=tee];
+        O_HEMC -> O_HEME [label="F_REG 0.7"];
+        O_TRIG -> O_AM [label="induction"];
+        O_TRIG -> O_HEME [label="CYP heme\ndemand", arrowhead=tee];
+        O_ALAL -> O_ALAP [label="efflux"];
+        O_PBGL -> O_PBGP [label="efflux"];
+        O_ALAP -> O_UR [label="renal 0.7 x GFR"];
+        O_PBGP -> O_UR [label="renal 0.7 x GFR"];
+        O_ALAP -> O_NTOX [label="ke0"];
+        O_NTOX -> O_ATT [label="threshold"];
+        O_HEME -> O_HCY [label="CBS activity\n(lowers Hcy)", arrowhead=tee];
+        O_ALAP -> O_GFR [label="nephrotoxic", arrowhead=tee];
+        O_GFR -> O_UR [label="clearance"];
+    }
+    GIV_SC_depot -> O_GIVSC [style=dotted, arrowhead=none, color="#888888"];
+    RISC_active -> O_RISC [style=dotted, arrowhead=none, color="#888888"];
+    PBGD -> O_PBGL [style=dotted, arrowhead=none, color="#888888"];
+    HEME_feedback -> O_HEME [style=dotted, arrowhead=none, color="#888888"];
+    ALA_neurotox -> O_NTOX [style=dotted, arrowhead=none, color="#888888"];
+    O_ATT -> AAR [label="attack count\n(ENVISION AAR)", color="#B22222"];
+    Hemin_plasma -> O_HEMC [style=dotted, arrowhead=none, color="#888888"];
 }
