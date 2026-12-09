@@ -87,6 +87,19 @@ The stop hook (`~/.claude/stop-hook-git-check.sh`) enforces that every session e
   원인을 고친 뒤 다시 확인합니다.
 - 기존 다른 행의 내용은 수정 금지 (정리 스크립트에 의한 서식 정규화는 예외).
 
+### 웹사이트 영문 항목 (Website Entry)
+공개 웹사이트(<https://pipetcpt.github.io/qsp/>, `site/`)는 main에 푸시될 때마다
+GitHub Actions가 자동으로 다시 빌드합니다. 새 모델을 추가할 때는 `site/models_en.json`에
+디렉토리 이름을 키로 하는 영문 항목 하나만 추가합니다 (알파벳 순서 유지):
+
+```json
+"heat-stroke": {"name": "Heat Stroke", "abbr": "HS", "summary": "One plain-text English sentence, ~120-240 chars, no citations or markdown."}
+```
+
+- `name`: 표준 영문 질환명 (Title Case), `abbr`: 임상 약어, `summary`: README 표 요약 셀을 영어 한 문장으로.
+- 확인: `python3 -c "import json;json.load(open('site/models_en.json'))"` 가 오류 없이 끝나야 합니다.
+- 그 외 `site/` 파일과 `.github/workflows/pages.yml`은 수정하지 않습니다.
+
 ### 커밋 & 푸시 (Commit & Push)
 ```bash
 git add -A

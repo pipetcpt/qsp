@@ -1,0 +1,60 @@
+# Builds the public website (site/build.py) and deploys it to GitHub Pages.
+# Runs on every push to main, so a model added by the daily routine appears
+# on https://pipetcpt.github.io/qsp/ without any manual step.
+name: Website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # Full history (for "added" dates) without old file contents, which keeps
+      # the clone close to the size of the current tree.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install pillow
+
+      # Thumbnails are keyed by each PNG's git blob id, so only new or changed
+      # maps are rendered after the first run.
+      - uses: actions/cache@v4
+        with:
+          path: .site-cache
+          key: site-images-${{ github.sha }}
+          restore-keys: site-images-
+
+      - run: python3 site/build.py --out _site --cache .site-cache
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
