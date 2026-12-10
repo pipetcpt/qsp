@@ -33,7 +33,16 @@
    over in minutes, and guideline therapy works on a bifurcation rather
    than on necrosis.
 
-   Layout: 16 subgraph clusters, >230 nodes, >350 edges.
+   v2 (validation 2026-12-10): edges were checked against the rewritten ODE
+   model. Changes: thrombus -> patency is a steep Hill function; MVO no longer
+   starves viable myocytes (it throttles tissue wash-out and leukocyte entry);
+   dead capillary bed (ENDO) is revealed as MVO at reflow; plaque passivation
+   and stenting set reocclusion; beta-blockade suppresses renin and stuns
+   neutrophils; stroke volume (not cardiac output) is the neurohormonal
+   sensor. In v2 remodelling is graded by infarct size (loop gain < 1 for
+   moderate infarcts) and turns progressive only with a large infarct plus
+   strong neurohormonal amplification. Cluster 17 lists the 91 ODE states.
+   Layout: 17 subgraph clusters, >250 nodes, >260 edges.
    Render:  dot -Tsvg ami_qsp_model.dot -o ami_qsp_model.svg
             dot -Tpng -Gdpi=150 ami_qsp_model.dot -o ami_qsp_model.png
    =========================================================================== */
@@ -111,6 +120,9 @@ subgraph cluster_plaque {
     TIMI     [label = "심외막 관류 등급\nEpicardial patency  PAT\nTIMI 0/1 → 2/3", fillcolor = "#DCE9F7", penwidth = 2.2];
     REOCC    [label = "재폐색\nReocclusion (용해 후 5–15%)\n혈소판 재활성화가 원동력", fillcolor = "#F8D7DA"];
     SPASM    [label = "관동맥 경련·미세혈전\nVasospasm · microthrombi", fillcolor = "#F8D7DA"];
+    PASSIV   [label = "판 안정화 (수일)\nPlaque passivation\n혈전원성 τ ≈ 72 h → 30 %", fillcolor = "#D8F0DC"];
+    STENTN   [label = "스텐트\nStent: 혈전원성 ×0.15", fillcolor = "#FFE7B3"];
+    ENDOLYS  [label = "내인성 섬유소용해 (포화형)\nEndogenous lysis ∝ THR/(K+THR)\n작은 잔류 혈전만 제거 → 쌍안정", fillcolor = "#D8F0DC"];
 
     PLAQUE -> MMPPL [style = dashed];
     MMPPL -> RUPTURE [label = "섬유모 약화"];
@@ -129,7 +141,9 @@ subgraph cluster_plaque {
     THROMBIN -> FIBRIN;
     GP2B3A -> THROMBUS [label = "응집"];
     FIBRIN -> THROMBUS [label = "안정화"];
-    THROMBUS -> TIMI [label = "PAT = 1 − THR", arrowhead = tee, color = "#7B241C"];
+    THROMBUS -> TIMI [label = "PAT = 1 − Hill(THR; 0.5, 6)", arrowhead = tee, color = "#7B241C"];
+    PASSIV -> REOCC [arrowhead = tee, color = "#1E8449"]; STENTN -> REOCC [arrowhead = tee, color = "#1E8449"];
+    ENDOLYS -> THROMBUS [arrowhead = tee, color = "#1E8449", label = "잔류 혈전 제거"];
     PLTACT -> REOCC [style = dashed]; REOCC -> THROMBUS [color = "#B03A2E"];
     SPASM -> TIMI [arrowhead = tee, style = dashed];
 }
@@ -387,7 +401,8 @@ subgraph cluster_mvo {
     IMH      [label = "심근내 출혈\nIntramyocardial haemorrhage\n(적혈구 유출 · 철 침착)", fillcolor = "#F8D7DA"];
     EDEMA    [label = "간질 부종\nInterstitial oedema → 외부 압박", fillcolor = "#F8D7DA"];
     MVO      [label = "미세혈관 폐색\nMVO / no-reflow  MVO (%LV)\n느린 해소(수주)", fillcolor = "#F8D7DA", penwidth = 3, shape = box3d];
-    NOREFLOW [label = "정귀환 고리\nNo-reflow perpetuates ischemia\nMVO → 혈류↓ → MVO↑", fillcolor = "#F8D7DA", penwidth = 3];
+    NOREFLOW [label = "조직 수준 무재류\nTissue-level no-reflow\n세척·백혈구 유입 감소 (괴사 핵 내부)", fillcolor = "#F8D7DA", penwidth = 3];
+    ENDODEAD [label = "괴사 핵의 모세혈관 사멸\nDead capillary bed  ENDO\n허혈 중 축적, 재관류 시 MVO로 드러남", fillcolor = "#F8D7DA", penwidth = 2.4, shape = box3d];
     IMRN     [label = "미세혈관 저항 지수\nIndex of microcirculatory resistance\nIMR > 40 U", fillcolor = "#CFE7E4"];
     TMPG     [label = "심근 관류 등급\nTIMI myocardial perfusion grade\nMBG 0–1 = 불량 재관류", fillcolor = "#CFE7E4"];
     STRES    [label = "ST 분절 해소\nST-segment resolution < 50%\n= 조직 수준 재관류 실패", fillcolor = "#CFE7E4", penwidth = 2.2];
@@ -399,9 +414,9 @@ subgraph cluster_mvo {
     ROS -> EDEMA [style = dashed];
     ENDOSW -> MVO [penwidth = 2.4]; PMNPLUG -> MVO; PLTMICRO -> MVO;
     EMBOL -> MVO [penwidth = 2]; EDEMA -> MVO; IMH -> MVO [style = dashed];
-    MVO -> NOREFLOW; NOREFLOW -> QEPI [label = "유효 혈류 감소", arrowhead = tee, color = "#B03A2E", penwidth = 2.4];
+    MVO -> NOREFLOW; NOREFLOW -> WASHPHEN [label = "표지자 세척 감소", arrowhead = tee, color = "#B03A2E", penwidth = 2];
     MVO -> IMRN [style = dashed]; MVO -> TMPG [style = dashed]; MVO -> STRES [style = dashed];
-    MVO -> NECISCH [label = "허혈 지속", style = dashed, color = "#B03A2E"];
+    ENDOSW -> ENDODEAD [penwidth = 2]; ENDODEAD -> MVO [label = "재관류 시 전환", penwidth = 2.4, color = "#B03A2E"];
 }
 
 /* ==========================================================================
@@ -554,7 +569,7 @@ subgraph cluster_neuro {
 
     ESV -> CO [arrowhead = tee, style = dashed]; EDV -> CO [style = dashed];
     HRN -> CO;
-    CO -> BARO [arrowhead = tee, penwidth = 2.2]; BARO -> NE [penwidth = 2.4];
+    CO -> BARO [arrowhead = tee, penwidth = 2.2, label = "v2 감지량: 일회박출량"]; BARO -> NE [penwidth = 2.4];
     NE -> HRN [penwidth = 2.2]; NE -> AFTERL; NE -> RENIN;
     NE -> B1DOWN [style = dashed]; B1DOWN -> EMAX [arrowhead = tee, style = dashed];
     CO -> RENIN [arrowhead = tee, penwidth = 2];
@@ -651,9 +666,11 @@ subgraph cluster_tx {
     GPI -> EMBOL [arrowhead = tee, style = dashed, color = "#B8860B"];
     IVBB -> HRN [arrowhead = tee, color = "#B8860B", penwidth = 2.4];
     IVBB -> DEMAND [arrowhead = tee, color = "#B8860B", penwidth = 2.4];
+IVBB -> NEUINF [label = "호중구 기절 (재관류 시점 노출)", arrowhead = tee, color = "#B8860B", penwidth = 2];
+POBB -> RENIN [label = "β1 레닌 억제", arrowhead = tee, color = "#B8860B", penwidth = 2];
     POBB -> NE [label = "효과 차단(농도 아님)", arrowhead = tee, color = "#B8860B", penwidth = 2.2];
     ACEI -> ACE [arrowhead = tee, color = "#B8860B", penwidth = 2.4];
-    ARNI -> NEPRI [arrowhead = tee, color = "#B8860B"];
+    ARNI -> NEPRI [arrowhead = tee, color = "#B8860B", style = dashed, label = "ODE v2에서 제거 (PARADISE-MI 중립)"];
     ARNI -> ANGII [arrowhead = tee, style = dashed, color = "#B8860B"];
     MRA -> ALDO [label = "수용체 차단", arrowhead = tee, color = "#B8860B", penwidth = 2.2];
     SGLT2 -> VOLST [arrowhead = tee, color = "#B8860B"];
@@ -707,6 +724,23 @@ subgraph cluster_clin {
     HFHOSP -> MORT1Y [penwidth = 2.2]; EDVI -> MORT1Y [penwidth = 2.2];
     VTVF -> MORT1Y [style = dashed]; MVOEP -> MORT1Y [penwidth = 2];
     SEPARATRX -> MORT1Y [label = "분기의 임상적 얼굴", penwidth = 2.2, color = "#B03A2E"];
+}
+
+/* ==========================================================================
+   CLUSTER 17 — the 91 ODE states of ami_mrgsolve_model.R (v2)
+   ========================================================================== */
+subgraph cluster_ode {
+    label = "17 · mrgsolve v2 상태변수 (91 ODE, 시간 단위 h)";
+    fontsize = 18; fontcolor = "#1B2631"; style = "rounded,filled";
+    fillcolor = "#F4F6F7"; color = "#1B2631"; penwidth = 2;
+    ODE_LAYER [shape = box3d, fillcolor = "#FFFFFF", label = "관통벽 5층 × 8 = 40\nE 에너지 · G 글리코겐 · H 산 · C Ca²⁺ · P mPTP\nNI 허혈성 괴사 · NR 재관류성 괴사 · SU 숙신산"];
+    ODE_COR   [shape = box3d, fillcolor = "#FFFFFF", label = "관상동맥 8\nTHR · PLN · PLG · FIB · PAI · ENDO · MVO · ROS"];
+    ODE_INF   [shape = box3d, fillcolor = "#FFFFFF", label = "염증·치유 11\nDAMP · NEU · NST · M1 · M2 · IL1 · IL6 · CRP\nTGF · MYOF · COL · MMP"];
+    ODE_MECH  [shape = box3d, fillcolor = "#FFFFFF", label = "역학·신경호르몬 10\nEDVS · EDVB · MASS · THIN · STUN\nNE · ANG · ALD · BNP · VOL"];
+    ODE_BIO   [shape = box3d, fillcolor = "#FFFFFF", label = "표지자 4\nTNIt → TNI · CKt → CKMB (혈류 의존 세척)"];
+    ODE_PK    [shape = box3d, fillcolor = "#FFFFFF", label = "약동학 17\nTNK×2 · 티카그렐러 · 메토프롤롤 · 라미프릴랏 · 에플레레논\n엠파글리플로진 · 콜히친 · 아나킨라 (각 depot+central) · CsA"];
+    ODE_LAYER -> ODE_COR [style = invis]; ODE_COR -> ODE_INF [style = invis];
+    ODE_INF -> ODE_MECH [style = invis]; ODE_MECH -> ODE_BIO [style = invis]; ODE_BIO -> ODE_PK [style = invis];
 }
 
 /* ==========================================================================
