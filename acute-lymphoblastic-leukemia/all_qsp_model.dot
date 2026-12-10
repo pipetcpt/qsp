@@ -9,7 +9,11 @@
             6-MP/TKI/blinatumomab/inotuzumab/CD19 CAR-T) PK/PD ->
             myelosuppression, CRS/ICANS/VOD toxicity, and clinical
             endpoints (MRD, CR, relapse, EFS/OS).
-   Nodes:   >140 ; Clusters: 15 ; PK/PD edges encoded for 10 agents.
+   Nodes:   >150 ; Clusters: 17 ; PK/PD edges encoded for 10 agents.
+   v2 (2026-12-10): inhibition redrawn with tee arrowheads; asparagine,
+   xanthine oxidase, TPMT/NUDT15, T315I, CAR-T antigen drive and the
+   response cascade corrected; clusters 16 and 17 added for the two-clone
+   burden, the marrow-space term and the 31 ODE states of the model.
    ===================================================================== */
 
 digraph AcuteLymphoblasticLeukemiaQSP {
@@ -42,7 +46,7 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     TLX1TLX3   [label="TLX1/TLX3/TAL1\noverexpression", fillcolor="#FFCCBC"];
     Leukemogen [label="Clonal transformation\n→ leukemic lymphoblast", fillcolor="#E57373"];
 
-    HSC -> CLP -> ProB; CLP -> ProT;
+    HSC -> CLP; CLP -> ProB; CLP -> ProT;
     IKZF1 -> Leukemogen; PAX5 -> Leukemogen;
     BCRABL1 -> Leukemogen; ETV6RUNX1 -> Leukemogen;
     KMT2Ar -> Leukemogen; TCF3PBX1 -> Leukemogen;
@@ -89,7 +93,7 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     BCRABL1 -> JAK1_2 [lhead=cluster_Signaling]; PhLike -> JAK1_2 [lhead=cluster_Signaling];
     JAK1_2 -> STAT5 -> Prolif;
     PI3K -> AKT -> mTOR -> Prolif;
-    PTEN -> PI3K [style=dashed, label="−", color=red, fontcolor=red];
+    PTEN -> PI3K [style=dashed, arrowhead=tee, color=red, fontcolor=red];
     RAS -> Prolif; FLT3sig -> RAS; NFkB -> Prolif;
     CXCR4 -> PI3K [ltail=cluster_Niche, lhead=cluster_Signaling, style=dotted];
     NOTCH1 -> mTOR [style=dotted];
@@ -108,11 +112,11 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     Apoptosis [label="Lymphoblast\napoptosis", fillcolor="#A5D6A7"];
     GR_resist [label="NR3C1 mutation /\nGR downregulation\n(steroid resistance)", fillcolor="#FFAB91"];
 
-    BCL2 -> BAX_BAK [style=dashed, label="−", color=red, fontcolor=red];
-    MCL1 -> BAX_BAK [style=dashed, label="−", color=red, fontcolor=red];
-    BAX_BAK -> Caspase -> Apoptosis;
-    GR -> GR_target -> BAX_BAK;
-    GR_resist -> GR [style=dashed, label="−", color=red, fontcolor=red];
+    BCL2 -> BAX_BAK [style=dashed, arrowhead=tee, color=red, fontcolor=red];
+    MCL1 -> BAX_BAK [style=dashed, arrowhead=tee, color=red, fontcolor=red];
+    BAX_BAK -> Caspase; Caspase -> Apoptosis;
+    GR -> GR_target; GR_target -> BAX_BAK;
+    GR_resist -> GR [style=dashed, arrowhead=tee, color=red, fontcolor=red];
     Prolif -> BCL2 [ltail=cluster_Signaling, lhead=cluster_Apoptosis, style=dotted, label="survival dependency"];
   }
 
@@ -127,7 +131,7 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     CD19_loss [label="CD19 antigen loss /\nlineage switch\n(immune escape)", fillcolor="#FFAB91"];
 
     Leukemogen -> CD19; Leukemogen -> CD20; Leukemogen -> CD22;
-    CD19 -> CD19_loss [style=dashed, label="selection\npressure"];
+    CD19 -> CD19_loss [style=dashed, label="outgrowth of a\npre-existing clone"];
   }
 
   /* ===================== 6. Vincristine PK/PD ========================== */
@@ -142,8 +146,9 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     PeriphNeur[label="Peripheral sensory/\nautonomic neuropathy", fillcolor="#FFCC80"];
 
     VCR_dose -> VCR_C; VCR_C -> VCR_P [dir=both];
-    VCR_C -> Tubulin [label="−", color=red, fontcolor=red];
-    Tubulin -> MitArrest -> Apoptosis [lhead=cluster_Apoptosis];
+    VCR_C -> Tubulin [arrowhead=tee, color=red, fontcolor=red];
+    Tubulin -> MitArrest;
+    MitArrest -> Apoptosis [lhead=cluster_Apoptosis];
     VCR_P -> PeriphNeur;
   }
 
@@ -159,7 +164,7 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     Osteonecr [label="Avascular\nosteonecrosis", fillcolor="#FFCC80"];
     Myopathy  [label="Steroid myopathy /\nmood effects", fillcolor="#FFCC80"];
 
-    DEX_dose -> DEX_gut -> DEX_C;
+    DEX_dose -> DEX_gut; DEX_gut -> DEX_C;
     DEX_C -> GR [lhead=cluster_Apoptosis, label="binds"];
     DEX_C -> CYP3A4ind; DEX_C -> Hyperglyc; DEX_C -> Osteonecr; DEX_C -> Myopathy;
   }
@@ -179,11 +184,12 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     Thrombosis[label="Hypercoagulable state\n(AT-III↓) / thrombosis", fillcolor="#FFCC80"];
     Hepatotox [label="Hepatotoxicity /\nhypofibrinogenemia", fillcolor="#FFCC80"];
 
-    ASP_dose -> ASP_C; ASP_C -> Asn_plasma [label="−", color=red, fontcolor=red];
+    ASP_dose -> ASP_C; ASP_C -> Asn_plasma [arrowhead=tee, color=red, fontcolor=red];
     ASP_C -> Gln_dep;
-    Asn_plasma -> ProteinSyn -> Apoptosis [lhead=cluster_Apoptosis];
+    Asn_plasma -> ProteinSyn [arrowhead=tee, color=red, fontcolor=red, label="depletion blocks\nprotein synthesis"];
+    ProteinSyn -> Apoptosis [lhead=cluster_Apoptosis];
     ASNS -> Asn_plasma [style=dashed, label="replenish\n(resistance)"];
-    ASP_Ab -> ASP_C [style=dashed, label="−", color=red, fontcolor=red];
+    ASP_Ab -> ASP_C [style=dashed, arrowhead=tee, color=red, fontcolor=red];
     ASP_C -> Pancreatit; ASP_C -> Thrombosis; ASP_C -> Hepatotox;
   }
 
@@ -203,12 +209,14 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     CNSblast  [label="Leptomeningeal /\nCNS blast sanctuary", fillcolor="#EF9A9A"];
 
     MTX_dose -> MTX_C; MTX_C -> MTX_P [dir=both]; MTX_C -> MTX_CSF [label="BBB\npenetration"];
-    MTX_C -> DHFR [label="−", color=red, fontcolor=red];
-    DHFR -> FolateDep -> ProteinSyn [lhead=cluster_ASP];
-    MTX_C -> MTXPG -> Apoptosis [lhead=cluster_Apoptosis];
-    Leucovor -> FolateDep [style=dashed, label="rescue\nnormal cells", color=blue, fontcolor=blue];
+    MTX_C -> DHFR [arrowhead=tee, color=red, fontcolor=red];
+    DHFR -> FolateDep;
+    FolateDep -> ProteinSyn [lhead=cluster_ASP];
+    MTX_C -> MTXPG;
+    MTXPG -> Apoptosis [lhead=cluster_Apoptosis];
+    Leucovor -> FolateDep [arrowhead=tee, color=blue, fontcolor=blue, label="rescue of\nnormal cells"];
     MTX_C -> Mucositis;
-    MTX_CSF -> CNSblast [label="−", color=red, fontcolor=red];
+    MTX_CSF -> CNSblast [arrowhead=tee, color=red, fontcolor=red];
   }
 
   /* ===================== 10. Thiopurine PK/PD =========================== */
@@ -226,9 +234,11 @@ digraph AcuteLymphoblasticLeukemiaQSP {
 
     MP_dose -> MP_C;
     MP_C -> TGN [label="TPMT/NUDT15-\ndependent"];
-    TPMT -> TGN [style=dashed]; NUDT15 -> TGN [style=dashed];
-    MP_C -> XO [style=dashed, label="−", color=red, fontcolor=red];
-    TGN -> DNAincorp -> Apoptosis [lhead=cluster_Apoptosis];
+    TPMT   -> TGN [arrowhead=tee, color=red, fontcolor=red, label="methylation shunt;\nlow activity → high TGN"];
+    NUDT15 -> TGN [arrowhead=tee, color=red, fontcolor=red, label="hydrolysis of TGTP;\nlow activity → toxicity"];
+    XO -> MP_C [arrowhead=tee, color=red, fontcolor=red, label="first-pass\ninactivation"];
+    TGN -> DNAincorp;
+    DNAincorp -> Apoptosis [lhead=cluster_Apoptosis];
     TGN -> MyelosupThio;
   }
 
@@ -244,9 +254,11 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     PleuralEff[label="Pleural effusion\n(dasatinib)", fillcolor="#FFCC80"];
     VascEvent [label="Arterial occlusive\nevents (ponatinib)", fillcolor="#FFCC80"];
 
-    TKI_dose -> TKI_C; TKI_C -> ABL_kinase [label="−", color=red, fontcolor=red];
+    TKI_dose -> TKI_C; TKI_C -> ABL_kinase [arrowhead=tee, color=red, fontcolor=red];
     ABL_kinase -> JAK1_2 [lhead=cluster_Signaling, style=dashed];
-    T315I -> ABL_kinase [style=dashed, label="confers\nresistance"];
+    T315I -> TKI_C [arrowhead=tee, color=red, fontcolor=red, label="abolishes dasatinib/\nimatinib binding"];
+    Ponatinib_act [label="Ponatinib\n(active vs T315I)", shape=note, fillcolor="#B2DFDB"];
+    Ponatinib_act -> ABL_kinase [arrowhead=tee, color=red, fontcolor=red, label="retains inhibition"];
     TKI_C -> QTc; TKI_C -> PleuralEff; TKI_C -> VascEvent;
   }
 
@@ -264,10 +276,10 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     BLIN_inf -> BLIN_C;
     BLIN_C -> CD19 [lhead=cluster_Immunophenotype]; BLIN_C -> CD3 [lhead=cluster_Immunophenotype];
     CD19 -> Synapse [ltail=cluster_Immunophenotype]; CD3 -> Synapse [ltail=cluster_Immunophenotype];
-    Synapse -> Tcell_act -> Perforin -> Apoptosis [lhead=cluster_Apoptosis];
-    Tcell_act -> IL6 [lhead=cluster_Toxicity];
-    ADA_blin -> BLIN_C [style=dashed, label="−", color=red, fontcolor=red];
-    CD19_loss -> Synapse [ltail=cluster_Immunophenotype, style=dashed, label="−", color=red, fontcolor=red];
+    Synapse -> Tcell_act; Tcell_act -> Perforin;
+    Perforin -> Apoptosis [lhead=cluster_Apoptosis];
+    ADA_blin -> BLIN_C [style=dashed, arrowhead=tee, color=red, fontcolor=red];
+    CD19_loss -> Synapse [ltail=cluster_Immunophenotype, style=dashed, arrowhead=tee, color=red, fontcolor=red];
   }
 
   /* ===================== 13. Inotuzumab & CD19 CAR-T ===================== */
@@ -284,14 +296,15 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     CART_tissue[label="CAR-T cells\n(marrow/tissue)"];
     CART_persist[label="CAR-T persistence /\nB-cell aplasia"];
 
-    INO_dose -> INO_C -> CD22 [lhead=cluster_Immunophenotype];
-    CD22 -> Calichea [ltail=cluster_Immunophenotype]; Calichea -> DoubleSB -> Apoptosis [lhead=cluster_Apoptosis];
+    INO_dose -> INO_C; INO_C -> CD22 [lhead=cluster_Immunophenotype];
+    CD22 -> Calichea [ltail=cluster_Immunophenotype]; Calichea -> DoubleSB;
+    DoubleSB -> Apoptosis [lhead=cluster_Apoptosis];
     INO_C -> VOD_SOS;
     CART_inf -> CART_blood; CART_blood -> CART_tissue [dir=both];
-    CART_tissue -> CD19 [lhead=cluster_Immunophenotype, label="antigen-driven\nexpansion"];
+    CD19 -> CART_tissue [ltail=cluster_Immunophenotype, label="antigen drives\nexpansion"];
     CART_blood -> CART_persist;
     CART_tissue -> Perforin [lhead=cluster_Blina, style=dotted];
-    CD19_loss -> CART_tissue [ltail=cluster_Immunophenotype, style=dashed, label="−", color=red, fontcolor=red];
+    CD19_loss -> CART_tissue [ltail=cluster_Immunophenotype, style=dashed, arrowhead=tee, color=red, fontcolor=red];
   }
 
   /* ===================== 14. Cytokine release / neurotoxicity =========== */
@@ -307,11 +320,11 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     ICANS     [label="ICANS (neurotoxicity,\nICE score)", fillcolor="#FFAB91"];
     Steroid_rescue[label="Dexamethasone\nrescue (ICANS)", shape=note, fillcolor="#C8E6C9"];
 
-    IL6 -> IL6R -> CRS_grade; IFNg -> CRS_grade;
-    Toci -> IL6R [style=dashed, label="−", color=red, fontcolor=red];
-    CRS_grade -> BBB_perm -> ICANS;
-    Steroid_rescue -> ICANS [style=dashed, label="−", color=red, fontcolor=red];
-    Steroid_rescue -> CART_persist [ltail=cluster_Toxicity, lhead=cluster_CART, style=dashed, label="−", color=red, fontcolor=red];
+    IL6 -> IL6R; IL6R -> CRS_grade; IFNg -> CRS_grade;
+    Toci -> IL6R [arrowhead=tee, color=red, fontcolor=red, label="blocks signalling"];
+    Toci -> IL6 [style=dashed, color=blue, fontcolor=blue, label="raises measured IL-6\n(receptor-mediated clearance lost)"];
+    CRS_grade -> BBB_perm; BBB_perm -> ICANS;
+    Steroid_rescue -> ICANS [style=dashed, arrowhead=tee, color=red, fontcolor=red];
   }
 
   /* ===================== 15. Myelosuppression & clinical endpoints ====== */
@@ -331,21 +344,68 @@ digraph AcuteLymphoblasticLeukemiaQSP {
     EFS_OS       [label="Event-free / overall\nsurvival", fillcolor="#64B5F6"];
 
     Apoptosis -> BM_blast [ltail=cluster_Apoptosis, style=dashed, label="log-kill"];
-    BM_blast -> MRD -> CR -> MRDneg -> EFS_OS;
-    MRD -> Relapse [style=dashed]; Relapse -> EFS_OS [style=dashed, label="−", color=red, fontcolor=red];
-    Friberg_prol -> Friberg_trans -> ANC; Friberg_trans -> PLT;
-    ANC -> FebrileNeut [style=dashed, label="−", color=red, fontcolor=red];
+    BM_blast -> CR [label="<5 % blasts"]; BM_blast -> MRD;
+    MRD -> MRDneg [label="<0.01 %"]; CR -> EFS_OS; MRDneg -> EFS_OS;
+    MRD -> Relapse [style=dashed, label="residual clone\nregrows"];
+    Relapse -> EFS_OS [arrowhead=tee, color=red, fontcolor=red];
+    Friberg_prol -> Friberg_trans; Friberg_trans -> ANC;
+    Mega_prol [label="Megakaryocyte\nproliferative pool"];
+    Mega_prol -> PLT [label="2 transit steps"];
+    Friberg_prol -> Mega_prol [style=dotted];
+    ANC -> FebrileNeut [style=dashed, arrowhead=tee, color=red, fontcolor=red];
     VCR_C -> Friberg_prol [ltail=cluster_VCR, style=dotted];
     ASP_C -> Friberg_prol [ltail=cluster_ASP, style=dotted];
     MTX_C -> Friberg_prol [ltail=cluster_MTX, style=dotted];
     TGN -> Friberg_prol [ltail=cluster_Thiopurine, style=dotted];
   }
 
+
+  /* ===================== 16. Clonal structure & marrow space =========== */
+  subgraph cluster_Clones {
+    label="⑯ Two-clone burden, marrow space and extinction (what the ODEs integrate)";
+    style=filled; color="#ECEFF1";
+    BL_S     [label="Drug-sensitive clone\nBL_S (% of marrow)", fillcolor="#EF9A9A"];
+    BL_R     [label="Resistant / antigen-low clone\nBL_R (% of marrow)", fillcolor="#C62828", fontcolor=white];
+    Logistic [label="Shared marrow niche\n(logistic capacity BM_max)"];
+    Extinct  [label="Extinction floor\n(one leukaemic cell)", fillcolor="#B0BEC5"];
+    Niche    [label="Marrow space free for\nnormal haematopoiesis\n1 − f_crowd·blast", fillcolor="#90A4AE"];
+
+    BL_S -> Logistic [dir=both]; BL_R -> Logistic [dir=both];
+    BL_S -> BL_R [style=dashed, label="mutation flux mu_res\n(0 by default)"];
+    BL_S -> Extinct [style=dashed, label="below one cell\n→ no regrowth"];
+    BL_R -> Extinct [style=dashed];
+    BL_S -> Niche [arrowhead=tee, color=red, fontcolor=red, label="crowding"];
+    BL_R -> Niche [arrowhead=tee, color=red, fontcolor=red];
+    Niche -> Friberg_prol [lhead=cluster_Endpoints, label="sets the ANC and\nplatelet set points"];
+    BL_R -> Relapse [lhead=cluster_Endpoints, style=dotted, label="source of relapse"];
+    BL_S -> BM_blast [lhead=cluster_Endpoints, style=dotted];
+    BL_R -> BM_blast [lhead=cluster_Endpoints, style=dotted];
+  }
+
+  /* ===================== 17. ODE states of all_mrgsolve_model.R ======== */
+  subgraph cluster_States {
+    label="⑰ The 31 ODE states of all_mrgsolve_model.R (v2)";
+    style=filled; color="#F5F5F5";
+    node [shape=ellipse, fillcolor="#FFFFFF", fontsize=9];
+    st_pk   [label="PK: VCR_c, VCR_p1, VCR_p2 · DEX_g, DEX_c · ASP_c · MTX_c,\nMTX_p1, MTX_p2, MTX_csf · MP_g, MP_c · TKI_g, TKI_c · INO_c · BLIN_c"];
+    st_pd   [label="Mediators: ASN (plasma asparagine) · TGN (thioguanine nucleotides)"];
+    st_imm  [label="Immune: CART_b, CART_t (CAR-T blood and marrow) · IL6"];
+    st_dis  [label="Disease: BL_S, BL_R (two clones) · CNS (sanctuary)"];
+    st_host [label="Host: ANC_p, ANC_t1, ANC_t2, ANC_c · PLT_p, PLT_t1, PLT_c"];
+    st_pk -> st_pd; st_pd -> st_dis; st_imm -> st_dis; st_dis -> st_host [arrowhead=tee, label="crowding"];
+  }
+
   /* ===================== Cross-cluster efficacy summation ============== */
+  Tcell_act -> IL6 [style=dotted, label="BiTE-driven\ncytokine release"];
+  CART_tissue -> IL6 [style=dotted, label="CAR-T-driven\ncytokine release"];
+  Steroid_rescue -> CART_persist [style=dashed, arrowhead=tee, color=red, fontcolor=red, label="steroids impair\nCAR-T persistence"];
   MitArrest -> BM_blast [ltail=cluster_VCR, lhead=cluster_Endpoints, style=dotted];
   GR_target -> BM_blast [ltail=cluster_Apoptosis, lhead=cluster_Endpoints, style=dotted];
   ProteinSyn -> BM_blast [ltail=cluster_ASP, lhead=cluster_Endpoints, style=dotted];
   CNSblast -> Relapse [ltail=cluster_MTX, lhead=cluster_Endpoints, style=dotted, label="CNS relapse"];
+  BM_blast -> CNSblast [ltail=cluster_Endpoints, lhead=cluster_MTX, style=dotted, label="sanctuary seeding\n(k_sanctuary)"];
+  BLIN_C -> CD19_loss [ltail=cluster_Blina, lhead=cluster_Immunophenotype, style=dotted, label="selection pressure"];
+  CART_tissue -> CD19_loss [ltail=cluster_CART, lhead=cluster_Immunophenotype, style=dotted, label="selection pressure"];
   T315I -> Relapse [ltail=cluster_TKI, lhead=cluster_Endpoints, style=dotted];
   ASNS -> Relapse [ltail=cluster_ASP, lhead=cluster_Endpoints, style=dotted];
 }

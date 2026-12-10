@@ -9,18 +9,29 @@ tyrosine-kinase inhibition (Ph+ ALL), CD19×CD3 bispecific T-cell engagement
 (blinatumomab), anti-CD22 antibody-drug conjugate (inotuzumab ozogamicin),
 and CD19 CAR-T cell therapy (tisagenlecleucel).
 
+## Version
+
+**v2.0 (2026-12-10).** Re-validated and largely rewritten: the haematopoietic
+model now has an exact steady state, asparaginase activity and intrathecal
+methotrexate are in the right units, the burden is split into a drug-sensitive
+and a resistant clone with an extinction floor (so MRD, cure and relapse are
+emergent), and the model is calibrated against 54 published targets. See
+[`all_validation_report.md`](all_validation_report.md).
+
 ## Files
 
 | File | Purpose |
 | ---- | ------- |
-| [`all_qsp_model.dot`](all_qsp_model.dot) | Mechanistic map source (137 nodes, 15 clusters) |
+| [`all_qsp_model.dot`](all_qsp_model.dot) | Mechanistic map source (129 nodes, 17 clusters) |
 | [`all_qsp_model.svg`](all_qsp_model.svg) | Vector render |
 | [`all_qsp_model.png`](all_qsp_model.png) | 150-dpi PNG render |
-| [`all_mrgsolve_model.R`](all_mrgsolve_model.R) | 27-compartment mrgsolve ODE model + 10 scenarios |
+| [`all_mrgsolve_model.R`](all_mrgsolve_model.R) | 31-state mrgsolve ODE model, 15 scenarios, virtual population, `all_validate()` |
 | [`all_shiny_app.R`](all_shiny_app.R) | 8-tab Shiny dashboard |
-| [`all_references.md`](all_references.md) | 40+ PubMed-linked references |
+| [`all_references.md`](all_references.md) | 82 PubMed-linked references, all verified |
+| [`all_calibration.csv`](all_calibration.csv) | 54 calibration targets with the model value for each |
+| [`all_validation_report.md`](all_validation_report.md) | What the 2026-12-10 re-validation found and changed |
 
-## Mechanistic map (15 clusters)
+## Mechanistic map (17 clusters)
 
 1. Lymphoid progenitor biology & leukemogenic drivers — BCR-ABL1,
    ETV6-RUNX1, KMT2A-r, hyperdiploidy/hypodiploidy, Ph-like, TCF3-PBX1,

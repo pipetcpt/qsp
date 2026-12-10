@@ -1,377 +1,259 @@
-## ============================================================================
-## Acute Lymphoblastic Leukemia (ALL) QSP — Shiny Dashboard
-## ----------------------------------------------------------------------------
-## 8 tabs: Patient profile · Drug PK · Disease biology (blast/MRD) ·
-##         Hematologic toxicity · Immunotherapy & CRS · Clinical endpoints ·
-##         Scenario comparison · Biomarkers/Safety
-## Dependencies: shiny, shinydashboard, mrgsolve, dplyr, tidyr, ggplot2, DT
-## ----------------------------------------------------------------------------
+# =============================================================================
+# Acute Lymphoblastic Leukemia (ALL) QSP — Shiny dashboard
+# =============================================================================
+# Version 2.0 (2026-12-10). The app sources all_mrgsolve_model.R, so there is
+# exactly one model in this directory. Packages: shiny, mrgsolve, ggplot2,
+# dplyr, tidyr only.
+#
+#   Run with:  Rscript -e 'shiny::runApp("acute-lymphoblastic-leukemia")'
+#
+# Tabs: patient profile | drug PK | leukaemic burden & MRD | haematologic
+#       toxicity | immunotherapy & CRS | clinical endpoints | virtual
+#       population | calibration
+# =============================================================================
+
 suppressPackageStartupMessages({
   library(shiny)
-  library(shinydashboard)
   library(mrgsolve)
+  library(ggplot2)
   library(dplyr)
   library(tidyr)
-  library(ggplot2)
-  library(DT)
 })
 
-## ---------- Lazy model load ----------
-## Builds the mrgsolve model by sourcing all_mrgsolve_model.R (which defines
-## `mod` via mcode()) and caches the compiled object for the session.
-get_model <- function() {
-  if (!exists(".ALL_MOD", envir = .GlobalEnv) || is.null(.GlobalEnv$.ALL_MOD)) {
-    model_env <- new.env()
-    source("all_mrgsolve_model.R", local = model_env)
-    assign(".ALL_MOD", model_env$mod, envir = .GlobalEnv)
-  }
-  .GlobalEnv$.ALL_MOD
+.all_dir <- if (file.exists("all_mrgsolve_model.R")) "." else
+  file.path("acute-lymphoblastic-leukemia")
+source(file.path(.all_dir, "all_mrgsolve_model.R"), local = FALSE)
+
+SCEN <- all_scenario_defs()
+SCEN_NAMES <- names(SCEN)
+
+theme_all <- function() {
+  theme_bw(base_size = 12) +
+    theme(plot.title = element_text(face = "bold", size = 12),
+          legend.position = "bottom", legend.title = element_blank())
 }
 
-## ---------- Scenario event builders ----------
-build_induction_events <- function(bsa) {
-  e_vcr <- ev(time = c(0, 7, 14, 21), amt = min(1.5 * bsa, 2.0), cmt = "VCR_cent")
-  e_dex <- ev(time = seq(0, 27, by = 1), amt = 6 * bsa, cmt = "DEX_gut")
-  e_asp <- ev(time = c(3, 17), amt = 2500 * bsa, cmt = "ASP_cent")
-  e_it  <- ev(time = c(1, 8, 29), amt = 12, cmt = "MTX_CSF")
-  e_vcr + e_dex + e_asp + e_it
+line_plot <- function(d, y, title, ylab, logy = FALSE, hline = NULL) {
+  p <- ggplot(d, aes(x = time, y = .data[[y]])) +
+    geom_line(linewidth = 0.9, colour = "#1f4e79") +
+    labs(title = title, x = "Time (days)", y = ylab) + theme_all()
+  if (!is.null(hline)) p <- p + geom_hline(yintercept = hline, linetype = "dashed", colour = "grey40")
+  if (logy) p <- p + scale_y_log10()
+  p
 }
 
-build_events <- function(scenario, bsa) {
-  if (scenario == "Untreated (natural history)") {
-    ev(time = 0, amt = 0, cmt = "VCR_cent")
-  } else if (scenario == "Pediatric SR B-ALL induction") {
-    build_induction_events(bsa)
-  } else if (scenario == "Pediatric HR B-ALL + HD-MTX") {
-    build_induction_events(bsa) + ev(time = c(28, 42, 56, 70), amt = 5000 * bsa, cmt = "MTX_cent")
-  } else if (scenario == "Adult Ph-neg B-ALL (hyper-CVAD-like)") {
-    ev(time = c(0, 3), amt = 2.0, cmt = "VCR_cent") +
-      ev(time = c(0,1,2,3,10,11,12,13), amt = 40, cmt = "DEX_gut") +
-      ev(time = 15, amt = 1000 * bsa, cmt = "MTX_cent")
-  } else if (scenario == "Ph+ ALL + Dasatinib") {
-    ev(time = seq(0, 41, by = 1), amt = 40, cmt = "DEX_gut") +
-      ev(time = seq(0, 83, by = 1), amt = 140, cmt = "TKI_gut")
-  } else if (scenario == "Ph+ ALL (T315I) + Ponatinib") {
-    ev(time = seq(0, 41, by = 1), amt = 40, cmt = "DEX_gut") +
-      ev(time = seq(0, 83, by = 1), amt = 45, cmt = "TKI_gut")
-  } else if (scenario == "R/R B-ALL + Blinatumomab (TOWER)") {
-    ev(time = seq(0, 6.75, by = 0.25), amt = 9/4, cmt = "BLIN_cent") +
-      ev(time = seq(7, 27.75, by = 0.25), amt = 28/4, cmt = "BLIN_cent")
-  } else if (scenario == "R/R B-ALL + Inotuzumab (INO-VATE)") {
-    ev(time = c(0, 7, 14), amt = c(0.8, 0.5, 0.5) * bsa, cmt = "INO_cent")
-  } else if (scenario == "R/R B-ALL + CD19 CAR-T (ELIANA)") {
-    ev(time = 0, amt = 5.0, cmt = "CART_blood")
-  } else if (scenario == "Maintenance 6-MP (TPMT poor-metabolizer)") {
-    ev(time = seq(0, 83, by = 1), amt = 50 * bsa, cmt = "MP_gut")
-  } else {
-    ev(time = 0, amt = 0, cmt = "VCR_cent")
-  }
-}
-
-SWITCHES <- list(
-  "Untreated (natural history)"              = list(),
-  "Pediatric SR B-ALL induction"              = list(use_VCR=1, use_DEX=1, use_ASP=1, use_MTX=1),
-  "Pediatric HR B-ALL + HD-MTX"               = list(use_VCR=1, use_DEX=1, use_ASP=1, use_MTX=1, k_grow=0.11),
-  "Adult Ph-neg B-ALL (hyper-CVAD-like)"       = list(use_VCR=1, use_DEX=1, use_MTX=1, k_grow=0.10),
-  "Ph+ ALL + Dasatinib"                        = list(use_DEX=1, use_TKI=1, T315I=0, k_grow=0.12),
-  "Ph+ ALL (T315I) + Ponatinib"                = list(use_DEX=1, use_TKI=1, T315I=1, Ponatinib_active=1, k_grow=0.12),
-  "R/R B-ALL + Blinatumomab (TOWER)"           = list(use_BLIN=1, k_grow=0.09),
-  "R/R B-ALL + Inotuzumab (INO-VATE)"          = list(use_INO=1, k_grow=0.09),
-  "R/R B-ALL + CD19 CAR-T (ELIANA)"            = list(use_CART=1, k_grow=0.09),
-  "Maintenance 6-MP (TPMT poor-metabolizer)"   = list(use_MP=1, TPMT_mult=0.05, k_grow=0.03, BM_blast_init=2.0)
-)
-
-SCENARIO_LIST <- names(SWITCHES)
-
-run_sim <- function(scenario, horizon, params) {
-  mod <- get_model()
-  ev_set <- build_events(scenario, params$bsa)
-  sw <- SWITCHES[[scenario]]
-  par <- c(
-    list(
-      BM_blast_init = params$bm_blast_init,
-      k_grow        = params$k_grow,
-      GR_resist     = params$gr_resist,
-      TPMT_mult     = params$tpmt_mult,
-      NUDT15_mult   = params$nudt15_mult,
-      CD19_intact   = ifelse(params$cd19_intact, 1, 0),
-      CD22_intact   = ifelse(params$cd22_intact, 1, 0),
-      ASP_immunog   = params$asp_immunog
+ui <- fluidPage(
+  titlePanel("Acute Lymphoblastic Leukaemia — QSP model (v2)"),
+  sidebarLayout(
+    sidebarPanel(
+      width = 3,
+      selectInput("scenario", "Treatment scenario", choices = SCEN_NAMES,
+                  selected = SCEN_NAMES[2]),
+      sliderInput("blast0", "Marrow blasts at the start (%)", 1, 99, 85, step = 1),
+      sliderInput("kgrow", "Blast proliferation rate (1/day)", 0.02, 0.20, 0.085, step = 0.005),
+      sliderInput("fR", "log10 resistant fraction at the start", -9, -0.3, -4, step = 0.1),
+      sliderInput("tfit", "T-cell fitness (BiTE / CAR-T)", 0.1, 1.5, 1.0, step = 0.05),
+      selectInput("tpmt", "TPMT / NUDT15 status",
+                  c("normal" = "1", "intermediate" = "0.3", "poor metaboliser" = "0.05")),
+      checkboxInput("toci", "Tocilizumab for CRS", FALSE),
+      sliderInput("horizon", "Simulation horizon (days)", 30, 540, 180, step = 30),
+      hr(),
+      sliderInput("npop", "Virtual population size", 20, 400, 150, step = 10),
+      helpText("The scenario sets the regimen and its trial-matched population;",
+               "the sliders override the individual patient shown in the other tabs.")
     ),
-    sw
-  )
-  par <- par[!duplicated(names(par), fromLast = TRUE)]
-  mod %>% param(par) %>% mrgsim(events = ev_set, end = horizon, delta = 0.25, obsonly = TRUE) %>%
-    as_tibble() %>% mutate(scenario = scenario)
-}
-
-## ---------- UI ----------
-ui <- dashboardPage(
-  dashboardHeader(title = "ALL (Acute Lymphoblastic Leukemia) QSP"),
-  dashboardSidebar(
-    sidebarMenu(
-      menuItem("1. Patient profile",       tabName = "patient", icon = icon("user")),
-      menuItem("2. Drug PK",                tabName = "pk",      icon = icon("syringe")),
-      menuItem("3. Disease biology",        tabName = "bio",     icon = icon("dna")),
-      menuItem("4. Hematologic toxicity",   tabName = "heme",    icon = icon("tint")),
-      menuItem("5. Immunotherapy & CRS",    tabName = "immuno",  icon = icon("shield-virus")),
-      menuItem("6. Clinical endpoints",     tabName = "clin",    icon = icon("clipboard-check")),
-      menuItem("7. Scenario comparison",    tabName = "compare", icon = icon("chart-line")),
-      menuItem("8. Biomarkers / Safety",    tabName = "safety",  icon = icon("flask"))
-    ),
-    hr(),
-    selectInput("scenario", "Treatment scenario:", SCENARIO_LIST,
-                selected = "Pediatric SR B-ALL induction"),
-    sliderInput("horizon", "Simulation horizon (days):", 14, 180, 84, step = 7),
-    sliderInput("bsa", "Body surface area (m^2):", 0.5, 2.2, 0.9, step = 0.05),
-    sliderInput("bm_blast_init", "Baseline BM blast (%):", 0, 95, 80),
-    sliderInput("k_grow", "Net blast growth rate (1/day):", 0.02, 0.20, 0.08, step = 0.01),
-    sliderInput("gr_resist", "Steroid-resistant fraction (NR3C1):", 0, 1, 0, step = 0.05),
-    selectInput("tpmt_geno", "TPMT/NUDT15 genotype:",
-                choices = c("Normal metabolizer" = "normal",
-                            "Intermediate metabolizer" = "intermediate",
-                            "Poor metabolizer" = "poor"), selected = "normal"),
-    checkboxInput("cd19_intact", "CD19 antigen intact", TRUE),
-    checkboxInput("cd22_intact", "CD22 antigen intact", TRUE),
-    sliderInput("asp_immunog", "Anti-asparaginase Ab (silent inactivation):", 0, 1, 0, step = 0.05),
-    actionButton("run", "Run simulation", icon = icon("play"),
-                 style = "color:#fff;background:#1f6feb")
-  ),
-  dashboardBody(
-    tabItems(
-      tabItem("patient",
-        fluidRow(
-          box(width = 12, title = "Patient / disease profile summary", status = "primary",
-              solidHeader = TRUE, DTOutput("patient_table"), br(),
-              p(strong("Model scope:"), "Precursor B-/T-ALL leukemogenesis (BCR-ABL1,",
-                "ETV6-RUNX1, KMT2A-r, hyperdiploidy, Ph-like, NOTCH1), bone-marrow niche,",
-                "survival signaling, glucocorticoid apoptosis pathway, and 9 therapeutic",
-                "agents spanning conventional chemotherapy, TKI, BiTE, ADC, and CD19 CAR-T."))
-        ),
-        fluidRow(
-          box(width = 12, title = "About this dashboard", status = "info",
-              p("Choose a treatment scenario and adjust patient/disease parameters in the",
-                "left panel, then press", strong("Run simulation"), "to update all plots.",
-                "Each tab isolates one layer of the QSP model: drug PK, leukemic blast/MRD",
-                "dynamics, myelosuppression, immunotherapy toxicity (CRS), clinical",
-                "response endpoints, cross-regimen comparison, and pharmacogenomic/safety",
-                "biomarkers."))
-        )
-      ),
-
-      tabItem("pk",
-        fluidRow(
-          box(width = 6, title = "Cytotoxic/targeted agent plasma concentration",
-              status = "primary", solidHeader = TRUE, plotOutput("pk_plot1", height = 380)),
-          box(width = 6, title = "Immunotherapy plasma / cellular exposure",
-              status = "primary", solidHeader = TRUE, plotOutput("pk_plot2", height = 380))
-        )
-      ),
-
-      tabItem("bio",
-        fluidRow(
-          box(width = 6, title = "BM blast % (logistic growth vs multi-agent kill)",
-              plotOutput("blast_plot", 360)),
-          box(width = 6, title = "MRD (log10 scale) & CNS sanctuary burden",
-              plotOutput("mrd_plot", 360))
-        )
-      ),
-
-      tabItem("heme",
-        fluidRow(
-          box(width = 6, title = "ANC — Friberg transit model",
-              plotOutput("anc_plot", 360)),
-          box(width = 6, title = "Platelets",
-              plotOutput("plt_plot", 360))
-        )
-      ),
-
-      tabItem("immuno",
-        fluidRow(
-          box(width = 6, title = "IL-6 (CRS marker)",
-              plotOutput("il6_plot", 360)),
-          box(width = 6, title = "CD19 CAR-T cell kinetics (blood vs marrow)",
-              plotOutput("cart_plot", 360))
-        )
-      ),
-
-      tabItem("clin",
-        fluidRow(
-          box(width = 12, title = "CR / MRD-negativity / relapse-risk summary",
-              status = "success", solidHeader = TRUE, DTOutput("endpoint_table"))
-        )
-      ),
-
-      tabItem("compare",
-        fluidRow(
-          box(width = 12, title = "Scenario comparison panel", status = "warning",
-              solidHeader = TRUE,
-              p("Runs all 10 built-in regimens with the current patient/disease profile."),
-              actionButton("run_all", "Run all scenarios", icon = icon("rocket"),
-                           style = "color:#fff;background:#0f5132"),
-              br(), br(), plotOutput("compare_plot", height = 640))
-        )
-      ),
-
-      tabItem("safety",
-        fluidRow(
-          box(width = 6, title = "Plasma asparagine (asparaginase PD)",
-              plotOutput("asn_plot", 360)),
-          box(width = 6, title = "TGN (thiopurine active metabolite, TPMT/NUDT15)",
-              plotOutput("tgn_plot", 360))
-        )
+    mainPanel(
+      width = 9,
+      tabsetPanel(
+        tabPanel("Patient profile", br(), verbatimTextOutput("profile"),
+                 plotOutput("profile_plot", height = 380)),
+        tabPanel("Drug PK", br(), plotOutput("pk1", height = 330), plotOutput("pk2", height = 330)),
+        tabPanel("Leukaemic burden & MRD", br(), plotOutput("burden", height = 330),
+                 plotOutput("mrd", height = 330)),
+        tabPanel("Haematologic toxicity", br(), plotOutput("anc", height = 330),
+                 plotOutput("plt", height = 330)),
+        tabPanel("Immunotherapy & CRS", br(), plotOutput("cart", height = 330),
+                 plotOutput("il6", height = 330)),
+        tabPanel("Clinical endpoints", br(), tableOutput("endpoint_tbl"),
+                 plotOutput("cns", height = 330)),
+        tabPanel("Virtual population", br(), tableOutput("pop_tbl"),
+                 plotOutput("pop_plot", height = 380)),
+        tabPanel("Calibration", br(),
+                 helpText("Model output against the published targets",
+                          "(all_calibration.csv, rebuilt by all_validate())."),
+                 tableOutput("calib"))
       )
     )
   )
 )
 
-## ---------- Server ----------
 server <- function(input, output, session) {
 
-  results <- reactiveVal(NULL)
-  all_results <- reactiveVal(NULL)
+  scen <- reactive(SCEN[[input$scenario]])
 
-  geno_mult <- function(g) switch(g, normal = 1.0, intermediate = 0.30, poor = 0.05)
-
-  gather_params <- function() {
-    list(
-      bsa           = input$bsa,
-      bm_blast_init = input$bm_blast_init,
-      k_grow        = input$k_grow,
-      gr_resist     = input$gr_resist,
-      tpmt_mult     = geno_mult(input$tpmt_geno),
-      nudt15_mult   = geno_mult(input$tpmt_geno),
-      cd19_intact   = input$cd19_intact,
-      cd22_intact   = input$cd22_intact,
-      asp_immunog   = input$asp_immunog
-    )
-  }
-
-  observeEvent(input$run, {
-    showNotification("Running mrgsolve simulation...", type = "message", duration = 1)
-    results(run_sim(input$scenario, input$horizon, gather_params()))
-  }, ignoreNULL = FALSE)
-
-  observeEvent(input$run_all, {
-    showNotification("Running 10 scenarios...", type = "message", duration = 1)
-    p <- gather_params()
-    out <- lapply(SCENARIO_LIST, function(sc) run_sim(sc, input$horizon, p))
-    all_results(bind_rows(out))
+  overrides <- reactive({
+    p <- scen()$par
+    p$blast_init <- input$blast0
+    p$k_grow     <- input$kgrow
+    p$f_R_init   <- 10^input$fR
+    p$Tcell_fit  <- (p$Tcell_fit %||% 1) * input$tfit
+    p$TPMT_mult  <- as.numeric(input$tpmt)
+    p$Toci_on    <- as.integer(input$toci)
+    p
   })
 
-  output$patient_table <- renderDT({
-    tibble(
-      Field = c("BSA (m^2)", "Baseline BM blast (%)", "Growth rate (1/day)",
-                "Steroid-resistant fraction", "TPMT/NUDT15 genotype",
-                "CD19 intact", "CD22 intact", "Anti-ASP antibody",
-                "Scenario", "Horizon (d)"),
-      Value = c(input$bsa, input$bm_blast_init, input$k_grow, input$gr_resist,
-                input$tpmt_geno, input$cd19_intact, input$cd22_intact,
-                input$asp_immunog, input$scenario, input$horizon)
-    ) %>% datatable(rownames = FALSE, options = list(dom = "t"))
+  sim <- reactive({
+    all_sim(events = scen()$ev, par = overrides(), end = input$horizon, delta = 0.5)
   })
 
-  output$pk_plot1 <- renderPlot({
-    df <- results(); if (is.null(df)) return(NULL)
-    long <- pivot_longer(df, c(VCR_C1, DEX_C1, MTX_C1, TKI_C1, MP_C1),
-                          names_to = "analyte", values_to = "conc")
-    ggplot(long, aes(time, conc, color = analyte)) + geom_line(linewidth = 1) +
-      facet_wrap(~analyte, scales = "free_y") +
-      labs(x = "Time (days)", y = "Concentration") + theme_bw()
+  pop <- reactive({
+    s <- scen()
+    idata <- all_vpop(input$npop, p_res = s$p_res %||% 0.05,
+                      fR_med = s$fR_med %||% 0.01, fR_sd = s$fR_sd %||% 2.5)
+    par <- s$par; par$f_R_init <- NULL
+    par$blast_init <- input$blast0
+    d <- all_sim(events = s$ev, par = par, end = min(input$horizon, s$end),
+                 delta = 1, nid = input$npop, idata = idata)
+    list(sim = d, ep = endpoints(d, min(s$t_resp, input$horizon)))
   })
 
-  output$pk_plot2 <- renderPlot({
-    df <- results(); if (is.null(df)) return(NULL)
-    long <- pivot_longer(df, c(INO_C1, BLIN_C1, ASP_C1), names_to = "analyte", values_to = "conc")
-    ggplot(long, aes(time, conc, color = analyte)) + geom_line(linewidth = 1) +
-      facet_wrap(~analyte, scales = "free_y") +
-      labs(x = "Time (days)", y = "Concentration") + theme_bw()
+  output$profile <- renderPrint({
+    d <- sim(); s <- scen()
+    e <- endpoints(d, min(s$t_resp, input$horizon))
+    cat("Scenario              :", input$scenario, "\n")
+    cat("Response assessed on  : day", s$t_resp, "\n")
+    cat("Blasts at day 0 / end : ", sprintf("%.1f %% / %.3g %%", d$BLAST[1], tail(d$BLAST, 1)), "\n")
+    cat("Blasts on day", s$t_resp, "      :", sprintf("%.4g %%", e$blast_resp),
+        if (e$CR == 1) " (morphological CR)" else " (no CR)", "\n")
+    cat("MRD negative (<0.01 %):", ifelse(e$MRDneg == 1, "yes", "no"), "\n")
+    cat("Relapse in the window :", ifelse(e$relapse == 1, "yes", "no"), "\n")
+    cat("ANC nadir             :", sprintf("%.2f x10^9/L", e$ANC_nadir), "\n")
+    cat("Platelet nadir        :", sprintf("%.0f x10^9/L", e$PLT_nadir), "\n")
+    cat("Peak CRS grade        :", e$CRSmax, " (peak IL-6 ",
+        sprintf("%.0f pg/mL)", e$IL6max), "\n")
+    cat("Marrow space free for haematopoiesis at the start:",
+        sprintf("%.0f %%", 100 * d$niche_out[1]), "\n")
   })
 
-  output$blast_plot <- renderPlot({
-    df <- results(); if (is.null(df)) return(NULL)
-    ggplot(df, aes(time, BM_blast_pct)) + geom_line(color = "#E41A1C", linewidth = 1.1) +
-      geom_hline(yintercept = 5, linetype = "dashed", color = "darkgreen") +
-      labs(x = "Time (days)", y = "BM Blast (%)") + theme_bw()
+  output$profile_plot <- renderPlot({
+    d <- sim() %>%
+      select(time, `Blasts (%)` = BLAST, `ANC (10^9/L)` = ANC_out,
+             `Platelets (10^9/L)` = PLT_out, `Marrow space free` = niche_out) %>%
+      pivot_longer(-time)
+    ggplot(d, aes(time, value)) + geom_line(linewidth = 0.9, colour = "#1f4e79") +
+      facet_wrap(~name, scales = "free_y") +
+      labs(title = "Patient profile", x = "Time (days)", y = NULL) + theme_all()
   })
 
-  output$mrd_plot <- renderPlot({
-    df <- results(); if (is.null(df)) return(NULL)
-    long <- pivot_longer(df, c(MRD_log, CNS_blast_idx), names_to = "metric", values_to = "value")
-    ggplot(long, aes(time, value, color = metric)) + geom_line(linewidth = 1) +
-      facet_wrap(~metric, scales = "free_y") +
-      labs(x = "Time (days)", y = "Value") + theme_bw()
+  output$pk1 <- renderPlot({
+    d <- sim() %>%
+      select(time, `Vincristine (ng/mL)` = VCR_ngmL, `Dexamethasone (ng/mL)` = DEX_ngmL,
+             `Asparaginase (IU/mL)` = ASP_IUmL, `Asparagine (uM)` = ASN_out) %>%
+      pivot_longer(-time)
+    ggplot(d, aes(time, value)) + geom_line(linewidth = 0.9, colour = "#9c2f2f") +
+      facet_wrap(~name, scales = "free_y") +
+      labs(title = "Backbone chemotherapy", x = "Time (days)", y = NULL) + theme_all()
   })
 
-  output$anc_plot <- renderPlot({
-    df <- results(); if (is.null(df)) return(NULL)
-    ggplot(df, aes(time, ANC_out)) + geom_line(color = "#377EB8", linewidth = 1) +
-      geom_hline(yintercept = 0.5, linetype = "dashed", color = "orange") +
-      labs(x = "Time (days)", y = "ANC (x10^9/L)") + theme_bw()
+  output$pk2 <- renderPlot({
+    d <- sim() %>%
+      select(time, `Methotrexate plasma (uM)` = MTX_uM, `Methotrexate CSF (uM)` = MTX_CSF_uM,
+             `TGN (pmol/8e8 RBC)` = TGN_out, `TKI (ng/mL)` = TKI_ngmL,
+             `Inotuzumab (ng/mL)` = INO_ngmL, `Blinatumomab (pg/mL)` = BLIN_pgmL) %>%
+      pivot_longer(-time)
+    ggplot(d, aes(time, value)) + geom_line(linewidth = 0.9, colour = "#9c2f2f") +
+      facet_wrap(~name, scales = "free_y") +
+      labs(title = "Methotrexate, thiopurine and targeted agents", x = "Time (days)", y = NULL) +
+      theme_all()
   })
 
-  output$plt_plot <- renderPlot({
-    df <- results(); if (is.null(df)) return(NULL)
-    ggplot(df, aes(time, PLT_out)) + geom_line(color = "#4DAF4A", linewidth = 1) +
-      geom_hline(yintercept = 50, linetype = "dashed", color = "red") +
-      labs(x = "Time (days)", y = "PLT (x10^9/L)") + theme_bw()
+  output$burden <- renderPlot({
+    d <- sim()
+    ggplot(d, aes(time, pmax(BLAST, 1e-10))) +
+      geom_line(linewidth = 1, colour = "#1f4e79") +
+      geom_hline(yintercept = 5, linetype = "dashed", colour = "grey40") +
+      annotate("text", x = max(d$time) * 0.02, y = 6, label = "CR threshold (5 %)",
+               hjust = 0, size = 3.2, colour = "grey30") +
+      scale_y_log10() +
+      labs(title = "Marrow blast burden", x = "Time (days)", y = "Blasts (%, log scale)") +
+      theme_all()
   })
 
-  output$il6_plot <- renderPlot({
-    df <- results(); if (is.null(df)) return(NULL)
-    ggplot(df, aes(time, IL6_out)) + geom_line(color = "#FF7F00", linewidth = 1) +
-      geom_hline(yintercept = c(20,100,500,1000), linetype = "dotted", color = "grey40") +
-      labs(x = "Time (days)", y = "IL-6 (pg/mL)") + theme_bw()
+  output$mrd <- renderPlot({
+    d <- sim() %>% select(time, `log10 blast fraction` = MRD_log10,
+                          `Resistant fraction of the burden` = res_frac) %>%
+      pivot_longer(-time)
+    ggplot(d, aes(time, value)) + geom_line(linewidth = 0.9, colour = "#1f4e79") +
+      facet_wrap(~name, scales = "free_y") +
+      labs(title = "MRD and clonal composition", x = "Time (days)", y = NULL) + theme_all()
   })
 
-  output$cart_plot <- renderPlot({
-    df <- results(); if (is.null(df)) return(NULL)
-    long <- pivot_longer(df, c(CART_blood_out, CART_tissue_out), names_to = "compartment", values_to = "cells")
-    ggplot(long, aes(time, cells, color = compartment)) + geom_line(linewidth = 1) +
-      labs(x = "Time (days)", y = "CAR-T cells/uL") + theme_bw()
+  output$anc <- renderPlot(line_plot(sim(), "ANC_out", "Absolute neutrophil count",
+                                     "ANC (10^9/L)", hline = 0.5))
+  output$plt <- renderPlot(line_plot(sim(), "PLT_out", "Platelets", "Platelets (10^9/L)",
+                                     hline = 25))
+
+  output$cart <- renderPlot({
+    d <- sim() %>% select(time, `CAR-T blood (cells/uL)` = CART_b_out,
+                          `CAR-T marrow (cells/uL)` = CART_t_out) %>% pivot_longer(-time)
+    ggplot(d, aes(time, value, colour = name)) + geom_line(linewidth = 0.9) +
+      labs(title = "CD19 CAR-T cellular kinetics", x = "Time (days)", y = "cells/uL") +
+      theme_all()
   })
 
-  output$endpoint_table <- renderDT({
-    df <- results(); if (is.null(df)) return(NULL)
-    last_row <- df %>% slice_tail(n = 1)
-    tibble(
-      Endpoint = c("BM blast % (end)", "MRD log10 (end)", "CR achieved",
-                   "MRD-negative", "ANC nadir", "PLT nadir", "Peak CRS grade"),
-      Value = c(round(last_row$BM_blast_pct, 2), round(last_row$MRD_log, 2),
-                ifelse(last_row$CR_flag == 1, "Yes", "No"),
-                ifelse(last_row$MRDneg_flag == 1, "Yes", "No"),
-                round(min(df$ANC_out), 2), round(min(df$PLT_out), 1),
-                max(df$CRS_grade))
-    ) %>% datatable(rownames = FALSE, options = list(dom = "t"))
+  output$il6 <- renderPlot({
+    d <- sim() %>% select(time, `IL-6 (pg/mL)` = IL6_out, `CRS grade` = CRS_grade) %>%
+      pivot_longer(-time)
+    ggplot(d, aes(time, value)) + geom_line(linewidth = 0.9, colour = "#b35900") +
+      facet_wrap(~name, scales = "free_y") +
+      labs(title = "Cytokine release syndrome", x = "Time (days)", y = NULL) + theme_all()
   })
 
-  output$compare_plot <- renderPlot({
-    df <- all_results(); if (is.null(df)) return(NULL)
-    p1 <- ggplot(df, aes(time, BM_blast_pct, color = scenario)) + geom_line(linewidth = 0.9) +
-      labs(title = "BM Blast %", x = "Days", y = "%") + theme_bw() + theme(legend.position = "none")
-    p2 <- ggplot(df, aes(time, MRD_log, color = scenario)) + geom_line(linewidth = 0.9) +
-      labs(title = "MRD (log10)", x = "Days", y = "log10") + theme_bw() + theme(legend.position = "none")
-    p3 <- ggplot(df, aes(time, ANC_out, color = scenario)) + geom_line(linewidth = 0.9) +
-      labs(title = "ANC", x = "Days", y = "x10^9/L") + theme_bw() + theme(legend.position = "bottom", legend.title = element_blank())
-    gridExtra_ok <- requireNamespace("patchwork", quietly = TRUE)
-    if (gridExtra_ok) {
-      library(patchwork)
-      (p1 / p2 / p3)
-    } else {
-      p1
-    }
+  output$endpoint_tbl <- renderTable({
+    s <- scen(); e <- endpoints(sim(), min(s$t_resp, input$horizon))
+    data.frame(
+      Endpoint = c("Blasts on the response day (%)", "Morphological CR", "MRD negative (<0.01 %)",
+                   "Relapse within the horizon", "ANC nadir (10^9/L)", "Platelet nadir (10^9/L)",
+                   "Any febrile neutropenia", "Peak CRS grade", "Peak IL-6 (pg/mL)",
+                   "Peak CAR-T in blood (cells/uL)"),
+      Value = c(signif(e$blast_resp, 4), ifelse(e$CR == 1, "yes", "no"),
+                ifelse(e$MRDneg == 1, "yes", "no"), ifelse(e$relapse == 1, "yes", "no"),
+                round(e$ANC_nadir, 2), round(e$PLT_nadir, 0),
+                ifelse(e$FN == 1, "yes", "no"), e$CRSmax, round(e$IL6max, 0),
+                round(e$CARTpeak, 1)))
   })
 
-  output$asn_plot <- renderPlot({
-    df <- results(); if (is.null(df)) return(NULL)
-    ggplot(df, aes(time, ASP_C1)) + geom_line(color = "#984EA3", linewidth = 1) +
-      labs(x = "Time (days)", y = "Asparaginase activity (IU/mL)") + theme_bw()
+  output$cns <- renderPlot(line_plot(sim(), "CNS_out", "CNS sanctuary burden",
+                                     "CNS burden index"))
+
+  output$pop_tbl <- renderTable({
+    p <- pop(); e <- p$ep
+    data.frame(
+      Endpoint = c("Patients simulated", "Morphological CR (%)",
+                   "MRD negative among responders (%)", "Relapse within the horizon (%)",
+                   "Any-grade CRS (%)", "Grade >=3 CRS (%)",
+                   "Febrile neutropenia (%)", "Median ANC nadir (10^9/L)"),
+      Value = c(nrow(e), round(100 * mean(e$CR), 1),
+                round(100 * ifelse(sum(e$CR) > 0, mean(e$MRDneg[e$CR == 1]), 0), 1),
+                round(100 * mean(e$relapse), 1), round(100 * mean(e$CRSmax >= 1), 1),
+                round(100 * mean(e$CRSmax >= 3), 1), round(100 * mean(e$FN), 1),
+                round(median(e$ANC_nadir), 2)))
   })
 
-  output$tgn_plot <- renderPlot({
-    df <- results(); if (is.null(df)) return(NULL)
-    ggplot(df, aes(time, TGN)) + geom_line(color = "#A65628", linewidth = 1) +
-      labs(x = "Time (days)", y = "TGN (arbitrary units)") + theme_bw()
+  output$pop_plot <- renderPlot({
+    d <- pop()$sim
+    ggplot(d, aes(time, pmax(BLAST, 1e-10), group = ID)) +
+      geom_line(alpha = 0.25, colour = "#1f4e79") +
+      geom_hline(yintercept = 5, linetype = "dashed", colour = "grey40") +
+      scale_y_log10() +
+      labs(title = "Virtual population: marrow blast trajectories",
+           x = "Time (days)", y = "Blasts (%, log scale)") + theme_all()
+  })
+
+  output$calib <- renderTable({
+    f <- file.path(.all_dir, "all_calibration.csv")
+    if (file.exists(f)) utils::read.csv(f, check.names = FALSE) else
+      data.frame(Note = "Run all_validate() to build all_calibration.csv")
   })
 }
 
