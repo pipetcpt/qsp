@@ -21,7 +21,11 @@
 ##    8  가상 집단        Virtual population (result B)
 ##    9  면역 · IGF       Immune / checkpoint and the IGF escape route
 ##   10  안전성           Safety: CNS threshold, liver, marrow, heart, kidney
-##   11  문헌 대조        Calibration targets vs model output
+##   11  문헌 대조        Calibration targets (acc_calibration.csv) + virtual trials
+##
+##  v2 (2026-12-10 validation): clearance taken from the model ($PARAM, not a
+##  hard-coded 48 L/day), Kerkhofs 2013 regimens, patient sensitivity sliders
+##  (mitotane / cytotoxic / immunogenicity), virtual-trial runner in tab 11.
 ## ===========================================================================
 
 ## mrgsolve is loaded first, then shiny: mrgsolve exports req() and filter(),
@@ -34,6 +38,8 @@ library(tidyr)
 library(gridExtra)
 
 source("acc_mrgsolve_model.R")
+PM  <- as.list(param(mod))
+CL0 <- PM$CLMIT0        # uninduced apparent clearance (L/day)
 
 THEME <- theme_minimal(base_size = 12) +
   theme(panel.grid.minor = element_blank(),
@@ -72,8 +78,8 @@ ui <- navbarPage(
         hr(),
         h4("미토테인 투여 (Mitotane regimen)"),
         selectInput("regimen", "시작 전략 Starting strategy",
-                    c("High-dose start (6→4→3 g/d)" = "high",
-                      "Low-dose ramp (1→2→3 g/d)"   = "low",
+                    c("High-dose start (1.5→6 g, 4.5, 3.5 g/d)" = "high",
+                      "Low-dose start (1→2→3, 3.5 g/d)"         = "low",
                       "Flat 3 g/d"                  = "flat3",
                       "Flat 4 g/d"                  = "flat4",
                       "None"                        = "none")),
@@ -150,7 +156,13 @@ ui <- navbarPage(
             "린시티닙"                = "lin"),
           selected = "edp"),
         sliderInput("cycles", "화학요법 주기 수", 2, 12, 8, 1),
-        sliderInput("tum0", "초기 종양 부피 (mL)", 20, 800, 120, 20)),
+        sliderInput("tum0", "초기 종양 부피 (mL)", 20, 800, 120, 20),
+        h5("환자 민감도 (patient sensitivity, 1 = typical)"),
+        sliderInput("slpmitx", "미토테인 민감도 ×", 0.1, 8, 1, 0.1),
+        sliderInput("chems", "세포독성 민감도 ×", 0.1, 5, 1, 0.1),
+        sliderInput("tmb", "면역원성 TMBFAC ×", 0.1, 20, 1, 0.1),
+        div(class = "note", HTML("전형적 환자(모두 1)는 어떤 요법에서도 대개 SD/PD 입니다.
+          반응률은 tab 11 의 가상 임상시험(환자 간 변동 포함)으로 봅니다."))),
       mainPanel(width = 9,
         fluidRow(
           column(6, h5("종양 부피 (민감 · 내성 클론)"), plotOutput("p_tum", height = 290)),
@@ -178,9 +190,9 @@ ui <- navbarPage(
 
   ## ---------------- 7. body composition experiment -----------------------
   tabPanel("7 체성분 실험",
-    div(class = "note", HTML("<b>결과 A.</b> 동일한 6/4/3 g 요법을 지방량만 바꿔
-      투여합니다. 도착점(Css)은 같고 도달 시간(τ)만 달라집니다 — 그리고 20 mg/L
-      를 넘겨 신경독성 위험에 놓이는 쪽은 <b>마른</b> 환자입니다.")),
+    div(class = "note", HTML("<b>결과 A.</b> 동일한 고용량 시작 요법을 지방량만 바꿔
+      투여합니다. 도착점(Css)은 같고 도달 시간(τ)만 달라집니다 — 부하기 최고 농도가
+      가장 높은 쪽은 <b>마른</b> 환자입니다.")),
     fluidRow(column(8, plotOutput("p_fatexp", height = 380)),
              column(4, tableOutput("t_fatexp"))),
     h5("도달 시간 vs 지방량 (연속)"), plotOutput("p_fatcurve", height = 300)),
@@ -206,9 +218,10 @@ ui <- navbarPage(
     fluidRow(
       column(6, h5("IGF/AKT 신호 · 인슐린 구제"), plotOutput("p_igf", height = 290)),
       column(6, h5("혈당 · 인슐린 (린시티닙)"), plotOutput("p_glu", height = 290))),
-    div(class = "warn", HTML("<b>결과 F.</b> 분비형 ACC 는 면역관문 억제제를 만나기
-      전에 이미 <i>스스로 스테로이드 전처치</i>를 해 둔 상태입니다. 표적 점유율은
-      99% 이상이지만 풀어줄 효과세포가 남아 있지 않습니다."))),
+    div(class = "warn", HTML("<b>결과 F (v2 수정).</b> 분비형 ACC 의 코르티솔은 효과 T세포를
+      줄여 PD-1 차단의 반응 <i>확률</i>을 낮추지만(Landwehr 2020), 반응을 없애지는
+      않습니다 — Habra 2019 에서 코르티솔 분비 ACC 1명이 PR. 가상 임상시험:
+      분비형 ORR ~6%, 비분비형 ~25% (tab 11)."))),
 
   ## ---------------- 10. safety -------------------------------------------
   tabPanel("10 안전성",
@@ -223,6 +236,18 @@ ui <- navbarPage(
   ## ---------------- 11. calibration --------------------------------------
   tabPanel("11 문헌 대조",
     h4("보정 목표 대비 모델 출력 (Calibration targets vs model)"),
+    p("acc_calibration.csv — acc_validate() 결과 (n = 300 가상 환자/군). 재생성: Rscript acc_reference_run.R"),
+    tableOutput("t_calcsv"),
+    h4("가상 임상시험 실행 (Virtual trial)"),
+    fluidRow(
+      column(3, selectInput("vt_arm", "Arm", c("Mitotane (Megerle cohort)" = "mitotane|megerle",
+        "EDP-M (FIRM-ACT)" = "edpm|firmact", "Sz-M (FIRM-ACT)" = "szm|firmact",
+        "EDP alone (FIRM-ACT pop.)" = "edp|firmact", "Pembrolizumab" = "pembro|pembro",
+        "Linsitinib (GALACTIC)" = "linsitinib|galactic", "Placebo (GALACTIC)" = "placebo|galactic"))),
+      column(3, sliderInput("vt_n", "환자 수", 20, 200, 60, 20)),
+      column(3, br(), actionButton("vt_run", "실행 (run)", class = "btn-primary"))),
+    tableOutput("t_vt"), plotOutput("p_vt", height = 300),
+    h4("빠른 점검 (quick model readouts)"),
     tableOutput("t_calib"),
     div(class = "note", HTML("모든 인용은 <code>acc_references.md</code> 참조.
       에토포시드 유도 계수는 미토테인–에토포시드 상호작용 연구가 아니라
@@ -233,7 +258,8 @@ ui <- navbarPage(
   tabPanel("ℹ",
     div(style = "max-width:820px",
       h4("모델 개요"),
-      HTML("<p>52개 ODE 구획, 18개 치료 시나리오, 가상 집단 레이어.
+      HTML("<p>52개 ODE 구획, 18개 치료 시나리오, 가상 집단 · 가상 임상시험 레이어
+        (v2, 2026-12-10 검증: 35/35 보정 목표 통과).
         하나의 상태변수(지방 내 미토테인)를 세 가지로 읽습니다:
         <b>① 부신파괴/효소차단(이익)</b>, <b>② CYP3A4 유도(해악)</b>,
         <b>③ 20 mg/L 초과 신경독성(해악)</b>.</p>
@@ -256,7 +282,7 @@ server <- function(input, output, session) {
     FATKG0 = input$fat, BSA = input$bsa,
     SECRETOR = as.numeric(input$secretor),
     MEALFAT = as.numeric(input$meal),
-    CLMIT0 = 48 * input$clmult))
+    CLMIT0 = CL0 * input$clmult))
 
   ## core simulation used by tabs 1, 2, 4, 10
   sim <- reactive({
@@ -280,8 +306,10 @@ server <- function(input, output, session) {
     if ("sz"  %in% input$addrug) parts <- c(parts, list(ev_sz(input$cycles)))
     if ("pem" %in% input$addrug) parts <- c(parts, list(ev_pem(16)))
     if ("lin" %in% input$addrug) parts <- c(parts, list(ev_lin(min(input$tend, 300))))
-    parts <- c(parts, list(ev_hc(50, input$tend)))
-    p <- c(base_par(), list(TUM0 = input$tum0))
+    if (input$regimen != "none") parts <- c(parts, list(ev_hc(50, input$tend, start = 21)))
+    p <- c(base_par(), list(TUM0 = input$tum0, TUMR0 = input$tum0 * 2 / 120,
+                            SLPMIT = PM$SLPMIT * input$slpmitx,
+                            CHEMS = input$chems, TMBFAC = input$tmb))
     do.call(run, c(list(events = do.call(comb, parts),
                         end = input$tend, delta = 0.25), p))
   })
@@ -300,11 +328,11 @@ server <- function(input, output, session) {
   })
 
   output$t_depot <- renderTable({
-    a <- analytic_depot(3, input$fat, F_ = if (input$meal) 0.55 else 0.35,
-                        CL = 48 * input$clmult * 2.05)
+    a <- analytic_depot(3.5, input$fat, F_ = if (input$meal) 0.55 else 0.35,
+                        CL = CL0 * input$clmult * 2.03)
     data.frame(
       Quantity = c("Vss (L)", "Css = D·F/CL (mg/L)", "tau = Vss/CL (days)",
-                   "terminal t½ (days)", "time to 14 mg/L on 3 g/d (days)"),
+                   "terminal t½ (days)", "time to 14 mg/L on 3.5 g/d (days)"),
       Value = c(sprintf("%.0f", a$Vss), sprintf("%.1f", a$Css),
                 sprintf("%.1f", a$tau_days), sprintf("%.1f", a$t_half_days),
                 ifelse(is.na(a$time_to_14), "never reaches 14",
@@ -340,7 +368,7 @@ server <- function(input, output, session) {
   })
   output$p_clmit <- renderPlot({
     s <- sim()
-    ggplot(s, aes(time, 48 * input$clmult * (1 + 0.35 * (ENZ - 1)))) +
+    ggplot(s, aes(time, CL0 * input$clmult * (1 + PM$FMIND * (ENZ - 1)))) +
       geom_line(linewidth = 1, colour = "#5e35b1") +
       labs(x = "Day", y = "Mitotane CL (L/day)") +
       ggtitle("Autoinduction: Css drifts DOWN on a fixed dose") + THEME
@@ -441,8 +469,13 @@ server <- function(input, output, session) {
   })
   output$t_end <- renderTable({
     s <- sim_tum(); b <- s$SLDo[1]
-    nad <- min(s$SLDo); tnad <- s$time[which.min(s$SLDo)]
-    prog <- which(s$SLDo >= nad * 1.2 & s$SLDo >= nad + 5 & s$time > tnad)
+    ## v2: progression is judged against the RUNNING nadir (RECIST 1.1), as
+    ## in RECIST_score(); v1 used the global minimum, which can hide an early
+    ## progression behind a later, deeper nadir.
+    rn <- cummin(s$SLDo)
+    prog <- which(s$SLDo >= rn * 1.2 & s$SLDo - rn >= 5)
+    upto <- if (length(prog)) seq_len(prog[1]) else seq_along(s$SLDo)
+    nad <- min(s$SLDo[upto]); tnad <- s$time[upto][which.min(s$SLDo[upto])]
     back <- which(s$SLDo >= b & s$time > tnad)
     data.frame(
       Endpoint = c("baseline SLD (mm)", "nadir SLD (mm)", "best change (%)",
@@ -451,7 +484,7 @@ server <- function(input, output, session) {
       Value = c(sprintf("%.1f", b), sprintf("%.1f", nad),
                 sprintf("%+.1f", 100 * (nad - b) / b),
                 if (100 * (nad - b) / b <= -30) "PR" else
-                  if (max(s$SLDo) >= b * 1.2 + 5) "PD" else "SD",
+                  if (length(prog)) "PD" else "SD",
                 if (length(prog)) sprintf("%.0f", s$time[prog[1]]) else "not reached",
                 if (length(back)) sprintf("%.0f", s$time[back[1]]) else "not reached",
                 sprintf("%.1f", 100 * s$TUMR[nrow(s)] / s$TUMTOTo[nrow(s)])))
@@ -651,6 +684,33 @@ server <- function(input, output, session) {
   }, striped = TRUE)
 
   ## ---- tab 11 ------------------------------------------------------------
+  output$t_calcsv <- renderTable({
+    f <- "acc_calibration.csv"
+    if (!file.exists(f)) return(data.frame(note = "acc_calibration.csv not found"))
+    d <- read.csv(f)
+    d$pass <- ifelse(d$pass, "✓", "✗")
+    d[, c("group", "target", "model", "observed", "pass", "use", "source")]
+  }, striped = TRUE)
+  vt <- eventReactive(input$vt_run, {
+    a <- strsplit(input$vt_arm, "|", fixed = TRUE)[[1]]
+    withProgress(message = "Virtual trial...", vtrial(a[1], a[2], n = input$vt_n, seed = 1))
+  })
+  output$t_vt <- renderTable({
+    v <- vt(); s <- summarise_trial(v)
+    data.frame(Arm = s$arm, Population = s$pop, N = s$n,
+               `ORR %` = round(s$ORR, 1), `ORR secreting %` = round(s$ORR_sec, 1),
+               `ORR non-secreting %` = round(s$ORR_nonsec, 1),
+               `median PFS (mo)` = round(s$PFS_med_mo, 2), check.names = FALSE)
+  }, striped = TRUE)
+  output$p_vt <- renderPlot({
+    v <- vt()
+    ggplot(v[order(v$best), ], aes(seq_along(best), best, fill = factor(resp))) +
+      geom_col() + geom_hline(yintercept = c(-30, 20), linetype = "dashed") +
+      scale_fill_manual(values = c(`0` = "#9dc3e6", `1` = "#1f4e79"),
+                        labels = c("no response", "PR/CR")) +
+      labs(x = "patients (ordered)", y = "best change in sum of diameters (%)",
+           fill = NULL) + THEME
+  })
   output$t_calib <- renderTable({
     s <- run(ev_mit_sched(sched_highdose), end = 480, delta = 1, SECRETOR = 0)
     e <- run(comb(ev_mit_sched(sched_highdose), ev_edp(1.85, 10), ev_hc(50, 480)),
@@ -662,11 +722,11 @@ server <- function(input, output, session) {
                  "Hydrocortisone requirement", "Free cortisol fraction (normal)",
                  "Adrenal cortex loss on therapy"),
       Literature = c("~6,086 (CV 81.5%)", "18–160 (median ~50–60)", "14–20",
-                     "~2 (inferred)", "~2", "~2", "roughly doubles",
+                     "~2 (inferred)", "above normal", "above normal", ">50% inactivated",
                      "~4–5%", "near-complete"),
       Model = c(sprintf("%.0f", s$VSSo[1]),
-                sprintf("%.0f–%.0f", log(2) * s$VSSo[1] / (48 * 2.05),
-                        log(2) * s$VSSo[1] / 48),
+                sprintf("%.0f–%.0f", log(2) * s$VSSo[1] / (CL0 * 2.03),
+                        log(2) * s$VSSo[1] / CL0),
                 "14–20 (hard-coded readout)",
                 sprintf("%.2f", max(e$INDFOLD)),
                 sprintf("%.2f", max(s$CBG)), sprintf("%.2f", max(s$SHBG)),

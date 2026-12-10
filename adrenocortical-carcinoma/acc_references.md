@@ -1,7 +1,10 @@
 # 부신피질암 (ACC) QSP 모델 — 참고문헌
 # Adrenocortical Carcinoma QSP Model — References
 
-모든 PMID 는 작성 시점(2026-08)에 PubMed 에서 직접 조회하여 확인했습니다.
+모든 PMID 는 PubMed E-utilities 로 자동 대조했습니다
+(`python3 scripts/validate_refs.py adrenocortical-carcinoma/acc_references.md`).
+**2026-12-10 검증 기준 50/50 일치** (v1 은 46개 중 44개 일치: 16번은 제목이
+논문의 결론과 반대로 적혀 있었고 29번은 PMID 가 무관한 논문을 가리켰습니다).
 링크는 `https://pubmed.ncbi.nlm.nih.gov/<PMID>/` 형식입니다.
 
 > **모델 파라미터의 근거 표기 규칙.** 아래 각 항목의 *"모델에서의 역할"* 은 그
@@ -141,13 +144,16 @@
     <https://pubmed.ncbi.nlm.nih.gov/32245135/>
     *모델에서의 역할:* 진행성 질환에서도 농도–결과 관계가 성립.
 
-16. **Puglisi S, Perotti P, Cosentini D, Fiorentini C, Basile V, et al.**
-    Decreased Plasma Mitotane Levels Are Associated with Improved
-    Recurrence-Free Survival in Adrenocortical Carcinoma Patients Treated
-    Adjuvantly — target attainment analysis.
+16. **Puglisi S, Calabrese A, Basile V, Ceccato F, Scaroni C, Simeoli C, et al.**
+    Mitotane Concentrations Influence the Risk of Recurrence in Adrenocortical
+    Carcinoma Patients on Adjuvant Treatment.
     *J Clin Med.* 2019;8(11):1850. PMID: **31684071**
     <https://pubmed.ncbi.nlm.nih.gov/31684071/>
     *모델에서의 역할:* 보조요법에서 목표 농도 도달 여부와 재발 위험의 관계.
+    **2026-12-10 검증:** v1 은 이 PMID 에 "Decreased Plasma Mitotane Levels Are
+    Associated with **Improved** Recurrence-Free Survival" 라는 제목을 붙여
+    실제 논문의 결론과 **반대**로 인용하고 있었습니다. 제목을 PubMed 레코드로
+    교체했습니다.
 
 17. **Corso CR, Acco A, Bach C, Bonatto SJR, de Figueiredo BC, de Souza LM.**
     Pharmacological profile and effects of mitotane in adrenocortical carcinoma.
@@ -252,14 +258,20 @@
     in vitro.
     *Endocrine.* 2015;49(3):842-53. PMID: **25542188**
     <https://pubmed.ncbi.nlm.nih.gov/25542188/>
-    *모델에서의 역할:* CYP3A4 외 CYP2B6·UGT·SULT·P-gp 동반 유도 →
-    `ENZ2B6`, `PGP`/`FPGPIND`, `DDI_LEVO` 노드.
+    *모델에서의 역할:* CYP3A4 외 CYP2B6·UGT·SULT 동반 유도, 그리고 PXR 활성화를
+    통한 **ABCB1 mRNA 3.4배 유도**(단백 수준 확인). 다만 같은 연구는 o,p'-DDD 가
+    P-gp 의 **기능을 억제하지는 않는다**고 보고하므로, 47번(Bates 1991)의
+    "미토테인이 mdr-1 유출을 역전시킨다"와 방향이 충돌합니다. v2 는 이 때문에
+    종양 P-gp 조절을 부호 있는 파라미터 `PGPMIT`(기본값 0, 중립)로 두고 두 방향을
+    모두 시나리오로 돌려 봅니다. v1 은 유도 방향만 하드코딩했습니다
+    (`FPGPIND` = 0.25).
 
 29. **Kroiss M, Quinkler M, Johanssen S, van Erp NP, Lankheet N, Pöllinger A, et al.**
     Sunitinib in refractory adrenocortical carcinoma: a phase II, single-arm,
-    open-label trial (SIRAC).
-    *J Clin Endocrinol Metab.* 2012;97(10):3495-503. PMID: **22851488**
-    <https://pubmed.ncbi.nlm.nih.gov/22851488/>
+    open-label trial (SIRAC). PMID 는 v1 에서 22851488 (여성 건강 코호트 논문)
+    로 잘못 기재되어 있었고, 2026-12-10 검증에서 교정했습니다.
+    *J Clin Endocrinol Metab.* 2012;97(10):3495-503. PMID: **22837187**
+    <https://pubmed.ncbi.nlm.nih.gov/22837187/>
     *모델에서의 역할:* 미토테인 유도가 병용 TKI 노출을 크게 낮춘다는
     임상 증거(지도의 `DDI_SUNI`). 결과 D 의 일반화 사례.
 
@@ -418,6 +430,48 @@
 
 ---
 
+## 8-b. 2026-12-10 검증에서 추가한 보정 근거 (Calibration sources added in validation)
+
+47. **Bates SE, Shieh CY, Mickley LA, Dichek HL, Gazdar A, Loriaux DL, Fojo AT.**
+    Mitotane enhances cytotoxicity of chemotherapy in cell lines expressing a
+    multidrug resistance gene (mdr-1/P-glycoprotein) which is also expressed by
+    adrenocortical carcinomas.
+    *J Clin Endocrinol Metab.* 1991;73(1):18-29. PMID: **1675220**
+    <https://pubmed.ncbi.nlm.nih.gov/1675220/>
+    *모델에서의 역할:* 임상적으로 도달 가능한 농도의 미토테인이 mdr-1 매개
+    약물 유출을 **역전**시켜 천연물계 항암제의 세포 내 축적과 세포독성을
+    높인다는 근거 — `PGPMIT < 0` 방향. 28번과 정반대 방향이므로 v2 는 기본값을
+    중립(0)으로 두고 두 방향을 모두 제시합니다.
+
+48. **Mauclère-Denost S, Leboulleux S, Borget I, Paci A, Young J, Al Ghuzlan A, et al.**
+    High-dose mitotane strategy in adrenocortical carcinoma: prospective
+    analysis of plasma mitotane measurement during the first 3 months of
+    follow-up.
+    *Eur J Endocrinol.* 2012;166(2):261-8. PMID: **22048971**
+    <https://pubmed.ncbi.nlm.nih.gov/22048971/>
+    *모델에서의 역할:* 고용량 전략에서 **1개월 내 14 mg/L 도달 27% (6/22)**,
+    3개월 내 32% — 가상 집단의 목표 도달률 예측 검증(`acc_calibration.csv`).
+
+49. **Yin A, Ettaieb MHT, Swen JJ, van Deun L, Kerkhofs TMA, van der Straaten RJHM, et al.**
+    Population Pharmacokinetic and Pharmacogenetic Analysis of Mitotane in
+    Patients with Adrenocortical Carcinoma: Towards Individualized Dosing.
+    *Clin Pharmacokinet.* 2021;60(1):89-102. PMID: **32607875**
+    <https://pubmed.ncbi.nlm.nih.gov/32607875/>
+    *모델에서의 역할:* **지방량(체중 − 제지방량)이 중심 분포용적의 유의한
+    공변량**이라는 독립적 확인 — `KPFAT` 로 지방량을 저장고 용적의 결정 변수로
+    둔 구조의 근거. CYP2C19·SLCO1B1/1B3 유전형이 청소율 변동의 일부를 설명.
+
+50. **Kerkhofs TM, Derijks LJ, Ettaieb H, den Hartigh J, Neef K, Gelderblom H, et al.**
+    Development of a pharmacokinetic model of mitotane: toward personalized
+    dosing in adrenocortical carcinoma.
+    *Ther Drug Monit.* 2015;37(1):58-65. PMID: **24887633**
+    <https://pubmed.ncbi.nlm.nih.gov/24887633/>
+    *모델에서의 역할:* 청소율 0.94 ± 0.37 L/h (≈ 23 L/day) 와 제지방량당
+    정상상태 분포용적 161 ± 68 L/kg — v2 의 겉보기 청소율 60 L/day(생체이용률
+    포함 CL/F)와 Vss ~6,000 L 를 문헌 범위 안에 두는 교차 확인.
+
+---
+
 ## 9. 모델에서 명시적으로 **추정(ASSUMED)** 한 결합
 
 투명성을 위해, 문헌에서 직접 측정되지 않은 결합을 모두 여기에 모았습니다.
@@ -428,9 +482,14 @@
 | `KPFAT` (지방 1 kg 당 분배용적 203 L/kg) | 203 | **부분 추정.** 11번의 겉보기 Vss ~6,086 L 와 BMI 공변량 효과를 재현하도록 역산. 조직 분배계수 실측치가 아닙니다. |
 | `AFAT` (코르티솔 과다 → 지방 증가) | 0.35 | **ASSUMED.** 쿠싱증후군의 체성분 변화 크기에서 대략 설정. 결과 C 의 크기를 정합니다(모델은 이 되먹임이 치료 중에는 거의 작동하지 않고 진단 전 기간에 집중된다고 예측). |
 | `IC50RB` < `IC50RA` (대사 IR-B 가 종양 IR-A 보다 린시티닙에 더 민감) | 0.35 vs 1.50 | **ASSUMED, 기전적으로 동기부여됨.** 5번의 용량제한 고혈당이 항종양 효과보다 먼저 나타난다는 관찰을 "대사 수용체가 먼저 차단된다"로 해석. 결과 G 의 인슐린 구제 크기를 정합니다. |
-| `SLPIMM`, `EMAXPD1` | 0.010, 2.2 | **보정값.** 6·7번의 ORR ~14–23% 를 재현하도록 설정. |
+| `SLPIMM`, `EMAXPD1` | 0.010, 0.2 | **보정값 (2026-12-10 재보정).** 6·7번의 ORR 14–23% 를 **가상 임상시험**(환자 간 변동 포함, n = 300)에서 재현하도록 설정. v1 의 2.2 는 전형적 환자 한 명의 곡선에만 맞춘 값이었습니다. |
+| `GCIC50` (코르티솔의 T세포 억제 IC50) | 1.0 | **보정값 (2026-12-10 재보정).** v1 의 0.55 는 분비형 환자의 반응을 **전부** 없애, Habra 2019 에서 관찰된 코르티솔 분비 ACC 의 PR 과 모순됐습니다. v2 는 분비형 ORR ~6% vs 비분비형 ~25% 로, 억제하되 폐지하지는 않습니다. |
+| `PGPMIT` (종양 P-gp 조절 방향) | 0 (중립) | **해결되지 않은 충돌.** 28번(유도)과 47번(역전)이 반대 방향입니다. v1 은 유도만 하드코딩했습니다(`FPGPIND` = 0.25). v2 는 부호 있는 파라미터로 두고 ±방향을 모두 돌려 EDP-M 대 EDP 비교가 이 부호에 좌우된다는 점을 명시합니다. |
+| 세포독성 기울기 `SLPETO`/`SLPDOX`/`SLPCIS`/`SLPSZ`/`SLPMIT` | 0.042 / 0.066 / 0.053 / 0.004 / 0.011 | **보정값 (2026-12-10 재보정).** FIRM-ACT(1번) 의 ORR·PFS 와 Megerle 2018(10번) 의 단독요법 성적을 가상 임상시험에서 재현하도록 설정. v1 값(예: `SLPETO` 0.35)은 가상 ORR 88% 를 주어 관찰치의 약 4배였습니다. |
+| 환자 간 변동 폭 (`IIV` 리스트) | 성장률 0.45, 미토테인 민감도 1.4, 세포독성 1.4(로그 SD) 등 | **ASSUMED.** 반응률의 분포를 만들기 위한 값이며, 개별 공변량에서 추정된 것이 아닙니다. 중앙값 PFS 는 이 폭에 민감합니다. |
 | `CNSTHR` = 24 mg/L (Hill EC50) | 24 | **구조적 선택.** 임상 경보 수준 20 mg/L 를 Hill 곡선의 EC50 이 아니라 **상승 구간**에 놓기 위해 EC50 을 위로 옮겼습니다. 20 mg/L 에서 최대 손상의 약 17%. |
-| 종양 성장 `KGROW`, `TVMAX` | 0.0047, 20,000 mL | **보정값.** 미치료 시 부피 배가시간 약 50–60일이 되도록 설정. ACC 의 실제 성장률은 매우 이질적입니다. |
+| 종양 성장 `KGROW`, `TVMAX` | 0.0036, 20,000 mL | **보정값 (2026-12-10 재보정).** GALACTIC(5번) 위약군의 짧은 PFS 와 Sz-M(1번) 의 2.1개월을 함께 재현하도록 설정. ACC 의 실제 성장률은 매우 이질적이어서 `IIV$kgrow` 로 분산을 둡니다. |
+| 미토테인 겉보기 청소율 `CLMIT0` | 60 L/day | **보정값 (2026-12-10 재보정).** 13번의 12주 최고 농도(고용량 14.3, 저용량 11.3 mg/L)와 노출(AUC 1013 ± 494 / 555 ± 168 mg/L·d)에 맞췄습니다. v1 의 48 L/day 는 노출을 약 20% 과대평가했습니다. 50번의 CL 0.94 L/h 와는 생체이용률(F)의 포함 여부가 다릅니다. |
 
 ---
 
@@ -441,11 +500,12 @@
 | Vss ~6,000 L, 대부분 지방 | 11, 17, 18 | 직접 지지 |
 | 치료창 14–20 mg/L | 12, 15, 16 | 직접 지지 |
 | A. 지방이 τ 만 바꾸고 Css 는 안 바꾼다 | 11 (BMI 공변량) | 문헌 + 모델 연역 |
-| B. 용량 RCT vs 층화되지 않은 체성분 | 11 (CV 81.5%), 13 (RCT 무의차) | **모델의 새로운 설명** |
+| B. 용량 RCT vs 층화되지 않은 체성분 | 11 (CV 81.5%), 13 (RCT 무의차), 48, 49 | **모델의 새로운 설명** |
 | C. 진단 전 쿠싱이 저장고를 미리 키운다 | 46 (기능성 60%), 32 | **모델의 새로운 예측** |
 | D. EDP-M 은 자기 파트너를 대사시킨다 | 26, 27, 28, 29 + ASSUMED 계수 | 기전은 확립, 크기는 추정 |
+| D'. 종양 P-gp 방향 (미토테인 유도 vs 역전) | 28 vs 47 | **문헌 충돌 — 모델은 중립이 기본** |
 | E. 총 코르티솔이 거짓말한다 | 30 (유도), 31 (CBG) | 직접 지지, 정량화는 모델 |
-| F. 종양이 스스로 스테로이드 전처치를 한다 | 33, 34, 35, 37 | 직접 지지 |
+| F. 종양이 스스로 스테로이드 전처치를 한다 | 33, 34, 35, 37 | 방향은 직접 지지; **크기는 v2 에서 하향 조정**(6·7번의 반응 사례와 양립해야 함) |
 | G. 표적은 있는데 약은 실패했다 | 4, 5 | 문헌 + 모델의 기전적 설명 |
 | H. washout 이 없다 | 27, 17 | 직접 지지 |
 
