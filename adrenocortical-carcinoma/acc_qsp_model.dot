@@ -46,19 +46,16 @@
 
        A. FAT SETS *WHEN*, NOT *WHERE*.  Doubling adipose mass doubles Vss,
           which does not change Css (= D*F/CL) at all but roughly doubles the
-          time constant.  A lean patient crosses 14 mg/L in ~3 weeks and then
-          overshoots 20; an obese patient on the SAME regimen crosses it at
-          ~10 weeks and then keeps a therapeutic tail for half a year after
-          stopping.  Same dose, same endpoint, different disease.
+          time constant.  On the same high-dose start (v2) a lean patient
+          (10 kg fat) crosses 14 mg/L at ~3.5 weeks and peaks highest; an
+          obese patient (45 kg) needs ~6 months.  Same dose, same plateau.
 
        B. THE RCT RANDOMISED THE SMALLER VARIABLE.  Arshad 2018 puts the
-          inter-individual CV of V at 81.5%.  Doubling the starting dose
-          moves time-to-target by ~40%; one SD of body composition moves it
-          by more.  A trial that randomises DOSE but does not stratify on
-          BODY COMPOSITION is underpowered by construction — which is
-          exactly what the two-starting-dose RCT reported (no significant
-          difference), while the popPK model of the same drug recommends the
-          high-dose start.  Both are right.
+          inter-individual CV of V at 81.5%.  In the v2 virtual population,
+          clearance and adipose mass together explain more of the day-90
+          level than the starting regimen, so a 32-patient comparison
+          (Kerkhofs 2013: 10/20 vs 4/12 at target) could not resolve a dose
+          effect that the popPK model predicts.
 
        C. HYPERCORTISOLISM DIGS THE HOLE IT SITS IN.  Cortisol excess adds
           visceral fat.  Fat is the depot.  So the hormone the drug is meant
@@ -66,11 +63,12 @@
           positive feedback on time-to-control that no dose adjustment can
           see, because the dose is right and the clock is wrong.
 
-       D. EDP-M IS WEAKEST WHERE MITOTANE IS STRONGEST.  Induction tracks
-          the depot, not the dose.  So etoposide exposure is at its LOWEST
-          precisely in the patients who have finally reached therapeutic
-          mitotane levels.  The combination's two halves are anticorrelated
-          THROUGH THE SHARED STATE VARIABLE.
+       D. EDP-M: INDUCTION OFFSETS MITOTANE'S OWN BENEFIT.  Induction
+          tracks the depot, so etoposide exposure is lowest in patients who
+          reached therapeutic mitotane levels.  In v2 virtual trials EDP-M
+          and EDP alone give similar PFS; the sign depends on whether
+          mitotane inhibits (Bates 1991) or induces (Theile 2015) tumour
+          P-gp, which is unresolved (PGPMIT, default 0).
 
        E. TOTAL CORTISOL LIES.  Mitotane has an oestrogenic action on the
           liver and roughly DOUBLES CBG.  Free cortisol = f(total, CBG), so a
@@ -83,10 +81,11 @@
        F. CORTISOL IS AN IMMUNOSUPPRESSANT THE TUMOUR MAKES ITSELF.
           Glucocorticoid excess depletes tumour-infiltrating lymphocytes.
           So a cortisol-secreting ACC arrives at the checkpoint inhibitor
-          having already administered its own steroid pre-medication — which
-          is why PD-1 blockade in ACC returns ~15% ORR overall and does
-          worse in the secreting subset, and why controlling the steroid is
-          a prerequisite for, not an alternative to, immunotherapy.
+          having already administered its own steroid pre-medication.  v2:
+          this LOWERS the response probability (virtual trial ORR ~6 %
+          secreting vs ~25 % non-secreting, ~17 % overall vs 14-23 %
+          observed) but does not abolish it (Habra 2019: a PR in a
+          cortisol-producing ACC).
 
      Everything drawn below is one of those three reads, or a feedback that
      changes the CLOCK rather than the SET-POINT.
@@ -228,9 +227,9 @@ subgraph cluster_steroid {
     style = "filled"; fillcolor = "#fff9e8"; color = "#b39338"; fontsize = 14;
 
     LDLR    [label="LDL-R / SR-B1\ncholesterol uptake", shape=ellipse, fillcolor="#ffe6a8"];
-    CE_STORE[label="Cholesteryl ester\ndroplet store\n(conceptual - not an ODE state)", shape=cylinder, fillcolor="#ffe6a8", penwidth=2.0];
+    CE_STORE[label="Cholesteryl ester\ndroplet store\n[not an ODE state; lumped in adrenolysis]", shape=cylinder, fillcolor="#ffe6a8", penwidth=2.0];
     SOAT1   [label="SOAT1 / ACAT1\nesterifies free cholesterol", shape=ellipse, fillcolor="#ffe6a8", penwidth=2.4, color="#8a6d1f"];
-    FREECHOL[label="Free cholesterol +\noxysterols (toxic pool)\n(conceptual - lumped into k_lysis)", shape=cylinder, fillcolor="#ffd98a", penwidth=2.4, color="#8a6d1f"];
+    FREECHOL[label="Free cholesterol +\noxysterols (toxic pool)\n[not an ODE state; lumped in adrenolysis]", shape=cylinder, fillcolor="#ffd98a", penwidth=2.4, color="#8a6d1f"];
     STAR    [label="StAR\nmitochondrial import", shape=ellipse, fillcolor="#ffe6a8"];
     CYP11A1 [label="CYP11A1 (SCC)\nchol → pregnenolone", shape=ellipse, fillcolor="#ffe6a8", penwidth=2.0];
     PREG    [label="Pregnenolone", shape=box, fillcolor="#fff3cf"];
@@ -292,7 +291,7 @@ subgraph cluster_hpa {
     CORT_SYN -> CORT; CORT -> FCORT [penwidth=2.0];
     CORT -> ACTH [arrowhead=tee, style=dashed, label="negative feedback"];
     CORT -> CRH  [arrowhead=tee, style=dashed];
-    ACTH -> CONTRAT [arrowhead=tee, style=dashed, label="suppressed → atrophy"];
+    ACTH -> CONTRAT [style=dashed, label="trophic: suppressed\nACTH → atrophy"];
     FCORT -> GR [penwidth=2.0];
     GR -> CUSHING; GR -> HYPERGLY; GR -> HTN; GR -> HYPOKAL;
     GR -> MYOPATH [arrowhead=tee]; GR -> BMD [arrowhead=tee];
@@ -409,7 +408,7 @@ subgraph cluster_induction {
     PXR      [label="PXR / CAR\nnuclear receptor activation", shape=ellipse, fillcolor="#e2d2f0", penwidth=2.0];
     ENZ3A4   [label="CYP3A4 activity\n[ODE: ENZ] (1 → ~4x)\nturnover t½ ≈ 4–5 d", shape=cylinder, fillcolor="#c9aede", penwidth=3.0, color="#5e35b1"];
     ENZ2B6   [label="CYP2B6 · UGT · SULT\nco-induction", shape=ellipse, fillcolor="#e2d2f0"];
-    PGP      [label="P-gp / ABCB1\ninduction", shape=ellipse, fillcolor="#e2d2f0"];
+    PGP      [label="P-gp / ABCB1 induction\n(PXR, in vitro: Theile 2015)", shape=ellipse, fillcolor="#e2d2f0"];
     INDINT   [label="INDUCTION INTEGRAL\n∫ENZ dt — tracks the DEPOT,\nnot the dose", shape=diamond, fillcolor="#d1c4e9", penwidth=2.6, color="#5e35b1"];
     DDI_ETO  [label="Etoposide CL ↑ ~2x", shape=octagon, fillcolor="#f2b8b8", penwidth=2.0];
     DDI_HC   [label="Hydrocortisone CL ↑ ~2x\n→ 20 mg/day under-replaces", shape=octagon, fillcolor="#f2b8b8", penwidth=2.4];
@@ -465,9 +464,9 @@ subgraph cluster_edp {
     DNADAM -> KILLEDP [penwidth=2.2]; KILLEDP -> APOP [penwidth=2.2, color="#2e7d32"];
     MDR1 -> ETOAUC [arrowhead=tee, style=dashed, label="intratumoural"];
     MDR1 -> DOXC [arrowhead=tee, style=dashed];
-    PGP -> MDR1 [style=dashed, color="#c62828", label="induced further"];
+    PGP -> MDR1 [style=dashed, color="#7f7f7f", label="direction uncertain:\nPGPMIT, default 0"];
     DDI_ETO -> ETOC [arrowhead=tee, penwidth=2.6, color="#c62828", label="  HARM #1 lands here  "];
-    MITADR -> MDR1 [arrowhead=tee, style=dotted, label="reversal\n(claimed, weak)"];
+    MITADR -> MDR1 [arrowhead=tee, style=dotted, color="#7f7f7f", label="reversal (Bates 1991)\nPGPMIT < 0"];
     TUMR -> KILLEDP [arrowhead=tee, style=dashed, label="resistant clone\nnot killed"];
 }
 
@@ -571,7 +570,7 @@ subgraph cluster_replace {
 
     HCDOSE [label="Hydrocortisone\n20 → 50 mg/day\n(must be doubled)", shape=hexagon, fillcolor="#9dc3e6", penwidth=2.4];
     HCGUT  [label="HC gut depot\n[ODE: HCG]", shape=box3d, fillcolor="#cfe0f5"];
-    HCC    [label="HC oral depot -> CORT\n[ODE: HCG]", shape=cylinder, fillcolor="#cfe0f5", penwidth=2.0];
+    HCC    [label="HC plasma (as cortisol)\n[enters ODE: CORT]", shape=cylinder, fillcolor="#cfe0f5", penwidth=2.0];
     FLUDRO [label="Fludrocortisone\n(if MC deficient)", shape=hexagon, fillcolor="#9dc3e6"];
     LT4    [label="Levothyroxine\n(central FT4 fall)", shape=hexagon, fillcolor="#9dc3e6"];
     TESTOR [label="Testosterone\n(5α-reductase block + SHBG↑)", shape=hexagon, fillcolor="#9dc3e6"];
@@ -655,7 +654,7 @@ subgraph cluster_othertox {
     HYPCHOL [label="Hypercholesterolaemia\n(mitotane class effect)", shape=octagon, fillcolor="#f2b8b8"];
     FT4     [label="Free T4 ↓ without TSH rise\n[ODE: FT4] (central effect)", shape=cylinder, fillcolor="#f2b8b8", penwidth=2.0];
     TSHn    [label="TSH (inappropriately\nnormal)", shape=octagon, fillcolor="#dfe3e8"];
-    NEUT    [label="Neutrophils\n[ODE: CIRCN] (Friberg, EDP)", shape=cylinder, fillcolor="#f2b8b8", penwidth=2.0];
+    NEUT    [label="Neutrophils\n[ODE: CIRCN, Friberg] (EDP)", shape=cylinder, fillcolor="#f2b8b8", penwidth=2.0];
     MUCOS   [label="Mucositis, alopecia", shape=octagon, fillcolor="#f2b8b8"];
     LVEF    [label="LVEF ↓ (anthracycline)\n[ODE: LVEF]", shape=cylinder, fillcolor="#f2b8b8", penwidth=2.0];
     GFR     [label="eGFR ↓ (cisplatin)\n[ODE: GFR]", shape=cylinder, fillcolor="#f2b8b8", penwidth=2.0];
