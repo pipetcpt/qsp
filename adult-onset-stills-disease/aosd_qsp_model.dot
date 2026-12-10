@@ -7,6 +7,7 @@ digraph AOSD_QSP {
     nodesep=0.4;
     ranksep=0.6;
     compound=true;
+    newrank=true;
     bgcolor="white";
 
     // Default node style
@@ -170,18 +171,25 @@ digraph AOSD_QSP {
         MIF [label="MIF\n(Migration Inhib.\nFactor)", fillcolor="#BBDEFB", color="#1565C0", shape=ellipse];
 
         // Cytokine interactions
+
+        IL18BP [label="IL-18BP\n(decoy; IFN-γ-inducible\nKD 30-50 pM)", fillcolor="#FFF59D", color="#F57F17"];
+        FREE_IL18 [label="Free IL-18\n(bioactive; 8.9 pg/mL\nmedian in AOSD)", fillcolor="#FFE082", color="#F57F17"];
+        IL18 -> FREE_IL18 [label="unbound\nfraction"];
+        IL18BP -> FREE_IL18 [label="binds", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        IFNG -> IL18BP [label="induces\n(feedback)"];
+        FREE_IL18 -> IFNG [label="drives\n(NK, CD8)"];
+        IL18 -> HEPTO [label="hepatic IL-18\n(Priori 2011)", ltail=cluster_cytokines];
         IL1B -> IL6 [label="induces"];
         IL1B -> TNF [label="synergizes"];
-        IL6 -> IL1B [label="amplifies"];
         IL18 -> IFNG [label="induces (with IL-12)"];
         IL12 -> IFNG [label="induces"];
         IL15 -> IFNG [label="induces"];
         IFNG -> TNF [label="synergizes"];
         TNF -> NF_KB [label="activates", lhead=cluster_macrophage];
-        IL10 -> IL1B [label="inhibits"];
-        IL10 -> TNF [label="inhibits"];
-        IL4 -> IL6 [label="inhibits"];
-        IL1RA -> IL1B [label="competes/blocks"];
+        IL10 -> IL1B [label="inhibits", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        IL10 -> TNF [label="inhibits", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        IL4 -> IL6 [label="inhibits", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        IL1RA -> IL1R [label="competes\n(receptor antagonist)", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         IL33 -> IL1B [label="amplifies\n(via ST2)"];
         MIF -> NF_KB [label="activates", lhead=cluster_macrophage];
         IL23 -> IL17 [label="maintains"];
@@ -191,7 +199,7 @@ digraph AOSD_QSP {
     // CLUSTER 5: JAK-STAT Signaling
     // =========================================================
     subgraph cluster_jak_stat {
-        label="JAK-STAT Signaling";
+        label="Cytokine Receptors and JAK-STAT Signaling";
         style=filled;
         fillcolor="#EDE7F6";
         color="#4527A0";
@@ -231,9 +239,9 @@ digraph AOSD_QSP {
         STAT4 -> IFNG [label="induces", lhead=cluster_cytokines];
         STAT3 -> SOCS3 [label="induces\n(feedback)"];
         STAT1 -> SOCS1 [label="induces\n(feedback)"];
-        SOCS3 -> JAK1 [label="inhibits"];
-        SOCS1 -> JAK2 [label="inhibits"];
-        PIAS -> STAT1 [label="inhibits"];
+        SOCS3 -> JAK1 [label="inhibits", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        SOCS1 -> JAK2 [label="inhibits", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        PIAS -> STAT1 [label="inhibits", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         IL1R -> IRAK4 [label="recruits", lhead=cluster_triggers];
     }
 
@@ -272,8 +280,8 @@ digraph AOSD_QSP {
         TH1 -> TNF [label="secretes", lhead=cluster_cytokines];
         TH17 -> IL17 [label="secretes", lhead=cluster_cytokines];
         TREG -> IL10 [label="secretes", lhead=cluster_cytokines];
-        TREG -> TH1 [label="suppresses"];
-        TREG -> TH17 [label="suppresses"];
+        TREG -> TH1 [label="suppresses", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        TREG -> TH17 [label="suppresses", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         NK -> PERFORIN [label="releases"];
         NK -> IFNG [label="secretes", lhead=cluster_cytokines];
         NKT -> IFNG [label="secretes", lhead=cluster_cytokines];
@@ -317,7 +325,7 @@ digraph AOSD_QSP {
         IL1B -> FERRITIN [label="induces", ltail=cluster_cytokines];
         TNF -> FERRITIN [label="induces", ltail=cluster_cytokines];
         FERRITIN -> GLYCO_FERRITIN [label="glycosylation\n(AOSD: decreased)"];
-        IL6 -> ALBUMIN_LOW [label="suppresses", ltail=cluster_cytokines];
+        IL6 -> ALBUMIN_LOW [label="causes\n(negative APP)", ltail=cluster_cytokines];
         CRP -> COMPLEMENT [label="activates"];
         CRP -> ESR [label="elevates"];
         IL1B -> WBC [label="promotes", ltail=cluster_cytokines];
@@ -362,8 +370,6 @@ digraph AOSD_QSP {
         TNF -> JOINT_DEST [label="causes\ncartilage/bone\nerosion", ltail=cluster_cytokines];
         IL17 -> JOINT_DEST [label="osteoclast\nactivation", ltail=cluster_cytokines];
         SAA -> AMYLOID [label="deposits as\nAA amyloid", ltail=cluster_acute_phase];
-        FERRITIN -> HEPTO [label="iron\noverload", ltail=cluster_acute_phase];
-        WBC -> PHARYNGITIS [label="associates", ltail=cluster_acute_phase];
         IL6 -> MYALGIA [label="contributes", ltail=cluster_cytokines];
     }
 
@@ -380,7 +386,7 @@ digraph AOSD_QSP {
 
         MAS_TRIGGER [label="MAS Trigger\n(infection/drug/\ndisease flare)", fillcolor="#FFCDD2", color="#B71C1C"];
         CYTOKINE_STORM [label="Cytokine Storm\n(IL-1β/IL-6/IL-18/\nIFN-γ surge)", fillcolor="#EF9A9A", color="#B71C1C"];
-        NK_FAIL [label="NK/CTL\nCytotoxicity\nFailure\n(PRF1/HAVC2\ndefects)", fillcolor="#EF9A9A", color="#B71C1C"];
+        NK_FAIL [label="NK/CTL\nCytotoxicity\nFailure\n(PRF1/UNC13D\nvariants)", fillcolor="#EF9A9A", color="#B71C1C"];
         HYPER_FERRIT [label="Extreme\nHyperferritinemia\n(>10,000 ng/mL)", fillcolor="#E57373", color="#B71C1C", fontcolor="white"];
         PANCYTO [label="Pancytopenia\n(BM hemophagocytosis)", fillcolor="#E53935", color="#B71C1C", fontcolor="white"];
         HLAB_OVEREXP [label="HLA-DR+CD163+\nMacrophage\nExpansion", fillcolor="#EF9A9A", color="#B71C1C"];
@@ -403,7 +409,6 @@ digraph AOSD_QSP {
         IL18 -> IL18_HIGH [label="extreme\nelevation", ltail=cluster_cytokines];
         IFNG -> CXCL9 [label="induces", ltail=cluster_cytokines];
         IL18_HIGH -> CYTOKINE_STORM [label="amplifies"];
-        CXCL9 -> NK_FAIL [label="marker\nof failed\nsuppression"];
     }
 
     // =========================================================
@@ -431,22 +436,22 @@ digraph AOSD_QSP {
         GC_SE [label="GC Side Effects\n(hyperglycemia\nosteoporosis\ninfection)", fillcolor="#4DB6AC", color="#00695C"];
         HPA_AXIS [label="HPA Axis\nSuppression", fillcolor="#80CBC4", color="#00695C"];
 
-        NSAID -> COX1 [label="inhibits"];
-        NSAID -> COX2 [label="inhibits"];
+        NSAID -> COX1 [label="inhibits", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        NSAID -> COX2 [label="inhibits", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         COX1 -> PGE2 [label="produces"];
         COX2 -> PGE2 [label="produces"];
         PGE2 -> FEVER [label="mediates\nhypothalamic\nfever", lhead=cluster_clinical];
-        NSAID -> PGE2 [label="reduces\n(via COX inhibition)"];
+        NSAID -> PGE2 [label="reduces\n(via COX inhibition)", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         NSAID -> NSAID_GI [label="causes"];
         PRED -> GR [label="binds/activates"];
         DEXA -> GR [label="binds/activates"];
         GR -> GRE [label="translocates/binds"];
         GRE -> GC_EFFECT [label="drives"];
-        GC_EFFECT -> NF_KB [label="inhibits", lhead=cluster_macrophage];
-        GC_EFFECT -> IL1B [label="inhibits", lhead=cluster_cytokines];
-        GC_EFFECT -> IL6 [label="inhibits", lhead=cluster_cytokines];
-        GC_EFFECT -> TNF [label="inhibits", lhead=cluster_cytokines];
-        GR -> HPA_AXIS [label="suppresses"];
+        GC_EFFECT -> NF_KB [label="inhibits", lhead=cluster_macrophage, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        GC_EFFECT -> IL1B [label="inhibits", lhead=cluster_cytokines, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        GC_EFFECT -> IL6 [label="inhibits", lhead=cluster_cytokines, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        GC_EFFECT -> TNF [label="inhibits", lhead=cluster_cytokines, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        GR -> HPA_AXIS [label="suppresses", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         PRED -> GC_SE [label="causes\n(chronic)"];
     }
 
@@ -476,19 +481,19 @@ digraph AOSD_QSP {
         CSA_TOX [label="CsA Toxicity\n(nephrotoxicity\nhypertension)", fillcolor="#FFE082", color="#F57F17"];
 
         MTX -> MTX_PLY [label="converted to\n(liver)"];
-        MTX_PLY -> DHFR [label="inhibits"];
+        MTX_PLY -> DHFR [label="inhibits", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         MTX_PLY -> AICAR [label="accumulates"];
         AICAR -> ADENOSINE [label="increases"];
-        ADENOSINE -> IL1B [label="inhibits", lhead=cluster_cytokines];
-        ADENOSINE -> TNF [label="inhibits", lhead=cluster_cytokines];
+        ADENOSINE -> IL1B [label="inhibits", lhead=cluster_cytokines, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        ADENOSINE -> TNF [label="inhibits", lhead=cluster_cytokines, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         DHFR -> MTX_TOX [label="folate\ndepletion\ncauses"];
-        MTX -> MACRO_M1 [label="suppresses\nactivation", lhead=cluster_macrophage];
+        MTX -> MACRO_M1 [label="suppresses\nactivation", lhead=cluster_macrophage, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         CSA -> CYCLOPHILIN [label="binds"];
-        CYCLOPHILIN -> CALCINEURIN [label="inhibits"];
-        CALCINEURIN -> NFAT [label="cannot\ndephosphorylate"];
-        NFAT -> IL2_INHIB [label="transcription\nblocked"];
-        IL2_INHIB -> TH1 [label="suppresses", lhead=cluster_adaptive];
-        IL2_INHIB -> TH17 [label="suppresses", lhead=cluster_adaptive];
+        CYCLOPHILIN -> CALCINEURIN [label="CsA-cyclophilin\ninhibits", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        CALCINEURIN -> NFAT [label="dephosphorylates\n(activates)"];
+        NFAT -> IL2_INHIB [label="IL-2\ntranscription"];
+        IL2_INHIB -> TH1 [label="supports", lhead=cluster_adaptive];
+        IL2_INHIB -> TH17 [label="supports", lhead=cluster_adaptive];
         CSA -> NK [label="partially\nrestores\ncytotoxicity\n(MAS)", lhead=cluster_adaptive];
         CSA -> CSA_TOX [label="causes"];
     }
@@ -505,28 +510,33 @@ digraph AOSD_QSP {
         fontname="Helvetica-Bold";
 
         ANAKINRA [label="Anakinra\n(IL-1Ra, recombinant\nsc daily, t1/2=4-6h)", fillcolor="#7986CB", color="#1A237E", fontcolor="white", shape=parallelogram];
-        CANAKIN [label="Canakinumab\n(anti-IL-1β mAb\nsc q8w, t1/2=26d)", fillcolor="#5C6BC0", color="#1A237E", fontcolor="white", shape=parallelogram];
+        CANAKIN [label="Canakinumab\n(anti-IL-1β mAb\nsc 4 mg/kg q4w, t1/2=26d)", fillcolor="#5C6BC0", color="#1A237E", fontcolor="white", shape=parallelogram];
         RILONACEPT [label="Rilonacept\n(IL-1 Trap\nsc weekly)", fillcolor="#7986CB", color="#1A237E", fontcolor="white", shape=parallelogram];
         TCZ [label="Tocilizumab\n(anti-IL-6R mAb\niv/sc, t1/2=13d)", fillcolor="#3949AB", color="#1A237E", fontcolor="white", shape=parallelogram];
         SARIL [label="Sarilumab\n(anti-IL-6R mAb)", fillcolor="#3949AB", color="#1A237E", fontcolor="white", shape=parallelogram];
         SILI [label="Siltuximab\n(anti-IL-6 mAb)", fillcolor="#3F51B5", color="#1A237E", fontcolor="white", shape=parallelogram];
 
+
+        EMAPALUMAB [label="Emapalumab\n(anti-IFN-γ mAb\niv 6 then 3 mg/kg, t1/2~24d)", fillcolor="#5C6BC0", color="#1A237E", fontcolor="white", shape=parallelogram];
+        TADEKINIG [label="Tadekinig alfa\n(rhIL-18BP, sc 3x/wk;\nnot simulated)", fillcolor="#9FA8DA", color="#1A237E", shape=parallelogram];
+        EMAPALUMAB -> IFNG [label="neutralizes", lhead=cluster_cytokines, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        TADEKINIG -> FREE_IL18 [label="binds", arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         ANA_PK [label="Anakinra PK\nCmax: rapid\nt1/2: 4-6h\nrenal clearance", fillcolor="#9FA8DA", color="#1A237E"];
         CAN_PK [label="Canakinumab PK\nt1/2: ~26 days\nlinear PK\nlow clearance", fillcolor="#9FA8DA", color="#1A237E"];
         TCZ_PK [label="Tocilizumab PK\nt1/2: 8-14 days\nnon-linear PK\nIL-6R mediated", fillcolor="#9FA8DA", color="#1A237E"];
 
-        ANAKINRA -> IL1R [label="competes with\nIL-1β (blocks)", lhead=cluster_jak_stat];
-        CANAKIN -> IL1B [label="neutralizes\n(high affinity)", lhead=cluster_cytokines];
-        RILONACEPT -> IL1B [label="sequesters", lhead=cluster_cytokines];
-        TCZ -> IL6R [label="blocks\n(soluble+membrane)", lhead=cluster_jak_stat];
-        SARIL -> IL6R [label="blocks", lhead=cluster_jak_stat];
-        SILI -> IL6 [label="neutralizes", lhead=cluster_cytokines];
+        ANAKINRA -> IL1R [label="blocks IL-1R1\n(IL-1α and IL-1β)", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        CANAKIN -> IL1B [label="neutralizes\n(high affinity)", lhead=cluster_cytokines, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        RILONACEPT -> IL1B [label="sequesters", lhead=cluster_cytokines, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        TCZ -> IL6R [label="blocks\n(soluble+membrane)", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        SARIL -> IL6R [label="blocks", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        SILI -> IL6 [label="neutralizes", lhead=cluster_cytokines, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         ANAKINRA -> ANA_PK [label="describes"];
         CANAKIN -> CAN_PK [label="describes"];
         TCZ -> TCZ_PK [label="describes"];
         ANA_PK -> FEVER [label="rapid\nonset\ncontrol", lhead=cluster_clinical];
         CAN_PK -> FEVER [label="sustained\ncontrol", lhead=cluster_clinical];
-        TCZ_PK -> ACUTE_PHASE_GENES [label="blocks\n(CRP/SAA\nnormalize)", lhead=cluster_jak_stat];
+        TCZ_PK -> ACUTE_PHASE_GENES [label="blocks\n(CRP/SAA\nnormalize)", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
     }
 
     // =========================================================
@@ -550,20 +560,20 @@ digraph AOSD_QSP {
         JAKI_SE [label="JAKi Side Effects\n(infections, VTE\nlipid changes)", fillcolor="#DCEDC8", color="#33691E"];
 
         TOFACITINIB -> TOFA_PK [label="describes"];
-        TOFACITINIB -> JAK1 [label="inhibits", lhead=cluster_jak_stat];
-        BARICITINIB -> JAK1 [label="inhibits", lhead=cluster_jak_stat];
-        BARICITINIB -> JAK2 [label="inhibits", lhead=cluster_jak_stat];
-        RUXOLITINIB -> JAK1 [label="inhibits\n(MAS)", lhead=cluster_jak_stat];
-        RUXOLITINIB -> JAK2 [label="inhibits\n(MAS)", lhead=cluster_jak_stat];
-        UPADACITINIB -> JAK1 [label="selectively\ninhibits", lhead=cluster_jak_stat];
+        TOFACITINIB -> JAK1 [label="inhibits", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        BARICITINIB -> JAK1 [label="inhibits", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        BARICITINIB -> JAK2 [label="inhibits", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        RUXOLITINIB -> JAK1 [label="inhibits\n(MAS)", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        RUXOLITINIB -> JAK2 [label="inhibits\n(MAS)", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        UPADACITINIB -> JAK1 [label="selectively\ninhibits", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         TOFACITINIB -> JAKI_EFFECT [label="exerts"];
         BARICITINIB -> JAKI_EFFECT [label="exerts"];
-        JAKI_EFFECT -> STAT1 [label="reduces\nphosphorylation", lhead=cluster_jak_stat];
-        JAKI_EFFECT -> STAT3 [label="reduces\nphosphorylation", lhead=cluster_jak_stat];
-        JAKI_EFFECT -> IFNG [label="reduces\nproduction", lhead=cluster_cytokines];
-        JAKI_EFFECT -> IL6 [label="reduces\ndownstream", lhead=cluster_cytokines];
+        JAKI_EFFECT -> STAT1 [label="reduces\nphosphorylation", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        JAKI_EFFECT -> STAT3 [label="reduces\nphosphorylation", lhead=cluster_jak_stat, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        JAKI_EFFECT -> IFNG [label="reduces\nproduction", lhead=cluster_cytokines, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
+        JAKI_EFFECT -> IL6 [label="reduces\ndownstream", lhead=cluster_cytokines, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
         JAKI_EFFECT -> JAKI_SE [label="associated\nrisks"];
-        RUXOLITINIB -> CYTOKINE_STORM [label="controls\n(MAS rescue)", lhead=cluster_mas];
+        RUXOLITINIB -> CYTOKINE_STORM [label="controls\n(MAS rescue)", lhead=cluster_mas, arrowhead=tee, color="#C62828", fontcolor="#C62828"];
     }
 
     // =========================================================
@@ -613,10 +623,42 @@ digraph AOSD_QSP {
     IL18 -> MAS_TRIGGER [label="extreme\nelevation\nprecedes", ltail=cluster_cytokines, lhead=cluster_mas];
 
     // Acute phase → Clinical
-    FERRITIN -> FEVER [label="marker\n(not causal)", ltail=cluster_acute_phase, lhead=cluster_clinical];
     COAG -> DIC [label="progresses to", ltail=cluster_acute_phase, lhead=cluster_mas];
 
     // Drug effects on inflammasome
-    ANAKINRA -> CASP1 [label="downstream\nblockade", ltail=cluster_drugs_biologic, lhead=cluster_inflammasome];
-    CANAKIN -> CASP1 [label="downstream\nblockade", ltail=cluster_drugs_biologic, lhead=cluster_inflammasome];
+
+    // =========================================================
+    // CLUSTER: QSP model v2 — ODE states (aosd_mrgsolve_model.R)
+    // =========================================================
+    subgraph cluster_ode {
+        label="QSP model v2 — ODE states (31) and their links";
+        style="filled,dashed"; fillcolor="#FAFAFA"; color="#424242"; fontsize=12; fontname="Helvetica-Bold";
+        node [fillcolor="#ECEFF1", color="#455A64", shape=box, style="filled,rounded"];
+        S_DRV [label="Disease drive DRV\n(constant, self-limiting,\nfluctuating or MAS trigger)", fillcolor="#CFD8DC"];
+        S_MAC [label="MAC\ninnate activation"];
+        S_IL1 [label="IL1 total IL-1β\n(free = IL1 x fu)"];
+        S_S1 [label="S1 IL-1R signalling"];
+        S_IL18 [label="IL18 total IL-18"];
+        S_BP [label="BP IL-18BP"];
+        S_IFNG [label="IFNG production"];
+        S_CX9 [label="CX9 CXCL9"];
+        S_H [label="H haemophagocytic\nswitch (MAS)", fillcolor="#FFCDD2"];
+        S_IL6 [label="IL6 serum IL-6"];
+        S_S6 [label="S6 IL-6R/STAT3"];
+        S_LAB [label="CRP · FER · WBC\nPLT · FIB · AST", fillcolor="#FFF9C4"];
+        S_CLIN [label="SYN synovitis · RASH\n→ TJC/SJC, Tmax,\nsystemic score, MAS-2016", fillcolor="#C8E6C9"];
+        S_PK [label="PK: prednisolone (+GC effect),\nanakinra, canakinumab, tocilizumab,\ntofacitinib, emapalumab (13 states)", fillcolor="#C5CAE9"];
+        S_DRV -> S_MAC; S_DRV -> S_IL18;
+        S_MAC -> S_IL1; S_IL1 -> S_S1; S_S1 -> S_MAC [label="C1 loop"];
+        S_MAC -> S_IL18; S_IL18 -> S_IFNG [label="free IL-18"]; S_BP -> S_IFNG [arrowhead=tee, color="#C62828"];
+        S_IFNG -> S_BP; S_IFNG -> S_CX9; S_IFNG -> S_MAC [label="CG"]; S_IFNG -> S_H [label="Hill (KH, NH)"];
+        S_H -> S_IFNG [label="GHG"]; S_H -> S_MAC; S_H -> S_LAB [label="consumption"];
+        S_S1 -> S_IL6 [label="A6"]; S_MAC -> S_IL6; S_IL6 -> S_S6;
+        S_S6 -> S_LAB; S_MAC -> S_LAB; S_S1 -> S_CLIN; S_S6 -> S_CLIN; S_MAC -> S_CLIN;
+        S_PK -> S_IL1 [label="canakinumab fu", arrowhead=tee, color="#C62828"];
+        S_PK -> S_S1 [label="anakinra", arrowhead=tee, color="#C62828"];
+        S_PK -> S_S6 [label="tocilizumab, JAKi", arrowhead=tee, color="#C62828"];
+        S_PK -> S_IFNG [label="emapalumab, JAKi", arrowhead=tee, color="#C62828"];
+        S_PK -> S_MAC [label="glucocorticoid", arrowhead=tee, color="#C62828"];
+    }
 }
