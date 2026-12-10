@@ -1,6 +1,6 @@
 digraph ADPKD_QSP {
     graph [
-        label = "ADPKD Quantitative Systems Pharmacology Model\nAutosomal Dominant Polycystic Kidney Disease\nDrug Targets: Tolvaptan · Everolimus · Octreotide LAR · ACEi/ARB"
+        label = "ADPKD Quantitative Systems Pharmacology Model\nAutosomal Dominant Polycystic Kidney Disease\nDrug targets: tolvaptan (V2R) · everolimus (mTORC1) · somatostatin analogues (SSTR2) · lisinopril (ACE)\nv2 (validated 2026-12-10): arrows = activation / flow, flat heads = inhibition; yellow cluster lists the 21 ODE states"
         fontname = "Helvetica"
         fontsize = 22
         rankdir = TB
@@ -36,28 +36,28 @@ digraph ADPKD_QSP {
         EVER_CENT   [label="Everolimus\nBlood (Ce)" fillcolor="#AB47BC"]
         EVER_PERI   [label="Everolimus\nPeripheral (V2)" fillcolor="#9C27B0" fontcolor=white]
 
-        ACEI_DOSE   [label="ACEi/ARB\nOral Dose\n(mg)" shape=box fillcolor="#004D40" fontcolor=white]
+        ACEI_DOSE   [label="Lisinopril (ACEi)\nOral Dose\n(mg)" shape=box fillcolor="#004D40" fontcolor=white]
         ACEI_CENT   [label="ACEi/ARB\nPlasma (Cp)" fillcolor="#80CBC4"]
 
-        OCTR_DOSE   [label="Octreotide LAR\nDepot Injection\n(30 mg/28 days)" shape=box fillcolor="#E65100" fontcolor=white]
-        OCTR_DEPOT  [label="Octreotide\nDepot\n(slow release)" fillcolor="#FFAB40"]
-        OCTR_CENT   [label="Octreotide\nPlasma (Cp)" fillcolor="#FF9800"]
+        OCTR_DOSE   [label="Octreotide LAR 40 mg /\nLanreotide 120 mg\nevery 28 days" shape=box fillcolor="#E65100" fontcolor=white]
+        OCTR_DEPOT  [label="SSA\nDepot\n(slow release)" fillcolor="#FFAB40"]
+        OCTR_CENT   [label="SSA\nPlasma (Cp)" fillcolor="#FF9800"]
 
         TOLV_DOSE  -> TOLV_GUT  [label="oral F=0.56"]
-        TOLV_GUT   -> TOLV_CENT [label="ka=1.0/h"]
+        TOLV_GUT   -> TOLV_CENT [label="saturable\nabsorption"]
         TOLV_CENT  -> TOLV_PERI [label="Q/V1"]
         TOLV_PERI  -> TOLV_CENT [label="Q/V2"]
-        TOLV_CENT  -> TOLV_CYP3A4 [label="CL=4 L/h"]
+        TOLV_CENT  -> TOLV_CYP3A4 [label="CL/F 15 L/h"]
         TOLV_CYP3A4 -> TOLV_HEPATO [label="reactive\nmetabolite?" style=dashed]
 
         EVER_DOSE  -> EVER_GUT  [label="oral F=0.16"]
-        EVER_GUT   -> EVER_CENT [label="ka=0.4/h"]
+        EVER_GUT   -> EVER_CENT [label="ka 1.5/h"]
         EVER_CENT  -> EVER_PERI [label="Q/V1"]
         EVER_PERI  -> EVER_CENT [label="Q/V2"]
 
-        ACEI_DOSE  -> ACEI_CENT [label="oral F=0.6"]
-        OCTR_DOSE  -> OCTR_DEPOT [label="IM/SC depot"]
-        OCTR_DEPOT -> OCTR_CENT  [label="krel=0.002/h"]
+        ACEI_DOSE  -> ACEI_CENT [label="lisinopril\nF 0.25"]
+        OCTR_DOSE  -> OCTR_DEPOT [label="IM / deep SC"]
+        OCTR_DEPOT -> OCTR_CENT  [label="release t1/2\n12-25 d"]
     }
 
     // ============================
@@ -142,7 +142,7 @@ digraph ADPKD_QSP {
         IP3R -> ER_CA2_RELEASE
         RYR  -> ER_CA2_RELEASE
         ER_CA2_RELEASE -> CA2_IC [label="↑[Ca²⁺]i"]
-        SERCA_PUMP -> ER_CA2_RELEASE [dir=back label="re-uptake"]
+        SERCA_PUMP -> CA2_IC [label="ER re-uptake" arrowhead=tee color="#C62828"]
         STIM1  -> ORAI1  [label="ER depletion\nactivates STIM1"]
         ORAI1  -> SOCE
         SOCE   -> CA2_IC [label="Ca²⁺ entry"]
@@ -187,7 +187,7 @@ digraph ADPKD_QSP {
         AVPR2        -> GS_PROTEIN  [label="GPCR\ncoupling"]
         GS_PROTEIN   -> ADENYLYL_CYCASE [label="Gαs activates\nAC"]
         ADENYLYL_CYCASE -> CAMP_LEVEL [label="cAMP synthesis\n↑↑ in ADPKD"]
-        PDE4_ENZYME  -> CAMP_LEVEL  [label="degradation" color=red dir=back]
+        PDE4_ENZYME  -> CAMP_LEVEL  [label="degradation" arrowhead=tee color="#C62828"]
         CAMP_LEVEL   -> PKA_REG     [label="4 cAMP bind\nregulatory"]
         PKA_REG      -> PKA_ACTIVE  [label="R dissociates\nfrees C-subunit"]
         PKA_CAT      -> PKA_ACTIVE
@@ -196,12 +196,12 @@ digraph ADPKD_QSP {
         CRE_TRANSCRIP -> AQP2_EXPR  [label="V2R-driven\nAQP2 gene"]
         CAMP_LEVEL   -> EPAC1       [label="Epac1\nactivation"]
         EPAC1        -> RAP1_GTP
-        CAMP_LEVEL   -> PKA_BRAF    [label="PKA→B-Raf"]
-        PKA_BRAF     -> PKA_ACTIVE  [label="feeds ERK\nvia Raf-MEK-ERK"]
+        CAMP_LEVEL   -> EPAC1       [style=invis]
+        PKA_ACTIVE   -> PKA_BRAF    [label="PKA activates\nB-Raf (ADPKD cells)"]
         SOMATOSTATIN -> SSTR2_5     [label="binding"]
         SSTR2_5      -> GI_PROTEIN  [label="Gi coupling"]
-        GI_PROTEIN   -> ADENYLYL_CYCASE [label="inhibits AC" color=red]
-        OCTR_CENT    -> SSTR2_5     [label="octreotide\nbinds SSTR"]
+        GI_PROTEIN   -> ADENYLYL_CYCASE [label="inhibits AC" arrowhead=tee color="#C62828"]
+        OCTR_CENT    -> SSTR2_5     [label="SSA agonist\nat SSTR2"]
     }
 
     // ============================
@@ -242,25 +242,25 @@ digraph ADPKD_QSP {
         GRB2_SOS     -> PI3K_CAT     [label="Ras→PI3K"]
         PI3K_CAT     -> PIP2
         PIP2         -> PIP3         [label="PI3K\nphosphorylates"]
-        PTEN_PHOSPH  -> PIP3         [label="dephosphorylates" color=red dir=back]
+        PTEN_PHOSPH  -> PIP3         [label="dephosphorylates" arrowhead=tee color="#C62828"]
         PIP3         -> PDK1_KINASE  [label="recruits"]
         PDK1_KINASE  -> AKT_PROTEIN  [label="pThr308"]
         MTORC2       -> AKT_PROTEIN  [label="pSer473\nfull activation"]
-        AKT_PROTEIN  -> TSC1_TSC2    [label="phospho-TSC2\n→ inhibit" color=red]
+        AKT_PROTEIN  -> TSC1_TSC2    [label="phospho-TSC2" arrowhead=tee color="#C62828"]
         AKT_PROTEIN  -> TSC2_INHIB
-        TSC1_TSC2    -> RHEB_GTP     [label="GAP activity\n(inhibits Rheb)" color=red]
+        TSC1_TSC2    -> RHEB_GTP     [label="GAP activity" arrowhead=tee color="#C62828"]
         TSC2_INHIB   -> RHEB_GTP     [label="allows Rheb-GTP\naccumulation"]
         RHEB_GTP     -> MTORC1       [label="activates"]
         MTORC1       -> S6K1_KINASE  [label="Thr389\nphospho"]
         S6K1_KINASE  -> RIBOSOMEBIOG
         MTORC1       -> EBP1_PHOSPHO [label="cap-dep\ntranslation↑"]
-        PRAS40       -> MTORC1       [label="Akt relieves\nPRAS40" color=red]
-        DEPTOR       -> MTORC1       [label="inhibitory" color=red]
-        DEPTOR       -> MTORC2       [label="inhibitory" color=red]
+        PRAS40       -> MTORC1       [label="inhibitory\n(relieved by Akt)" arrowhead=tee color="#C62828"]
+        DEPTOR       -> MTORC1       [label="inhibitory" arrowhead=tee color="#C62828"]
+        DEPTOR       -> MTORC2       [label="inhibitory" arrowhead=tee color="#C62828"]
         AMPK_LKB1    -> TSC1_TSC2    [label="activates TSC\n(energy stress)"]
         FKBP12       -> RAPA_COMPLEX [label="drug binding"]
         EVER_CENT    -> RAPA_COMPLEX [label="everolimus\nbinds FKBP12"]
-        RAPA_COMPLEX -> MTORC1       [label="allosteric\ninhibition" color=red]
+        RAPA_COMPLEX -> MTORC1       [label="allosteric\ninhibition" arrowhead=tee color="#C62828"]
     }
 
     // ============================
@@ -303,7 +303,7 @@ digraph ADPKD_QSP {
         RB_PHOSPHO   -> E2F_TRANSCRIP [label="releases E2F"]
         E2F_TRANSCRIP -> CELL_PROLIF
         ERK1_ERK2    -> BCL2_MCL1    [label="upregulates"]
-        BCL2_MCL1    -> APOPTOSIS_RES [label="inhibits\napoptosis"]
+        BCL2_MCL1    -> APOPTOSIS_RES [label="apoptosis\nresistance"]
         JAK2_STAT3   -> CELL_PROLIF
         JAK2_STAT3   -> BCL2_MCL1
         HIF1A        -> VEGF_SECR
@@ -345,7 +345,7 @@ digraph ADPKD_QSP {
         NEPHRON_LOSS    [label="Functional Nephron\nLoss\n(compression / ischemia)" fillcolor="#002171" fontcolor=white]
         COLLECTING_DUCT [label="Collecting Duct\n(site of V2R\nexpression)" fillcolor="#039BE5" fontcolor=white]
 
-        PC1_PC2_COMPLEX -> TUB_EPITHELIUM [label="loss →" style=dashed color=red]
+        PC1_PC2_COMPLEX -> TUB_EPITHELIUM [label="maintains\ndifferentiation" style=dashed]
         TUB_EPITHELIUM  -> EPITH_DEDIFF   [label="PKD defect\ntriggers"]
         EPITH_DEDIFF    -> POLARITY_REV
         POLARITY_REV    -> NA_K_ATPASE_MIS
@@ -370,7 +370,7 @@ digraph ADPKD_QSP {
         ROS_OXIDATIVE   -> IL6_MCP1       [label="NF-κB\nactivation"]
         CAMP_LEVEL      -> COLLECTING_DUCT [label="predominant\nsite of effect"]
         COLLECTING_DUCT -> CFTR_CHANNEL
-        AQP2_EXPR       -> FLUID_SECRETION [label="AQP2\n(V2R target)"]
+        AQP2_EXPR       -> URINE_OSMOL [label="water\nreabsorption"]
     }
 
     // ============================
@@ -423,8 +423,7 @@ digraph ADPKD_QSP {
         ETA_RECEPTOR    -> SYS_BP         [label="potent\nvasoconstriction"]
         EFFERENT_VASO   -> GLOM_HYPERTEN
         GLOM_HYPERTEN   -> NEPHRON_LOSS   [label="hyperfiltration\ndamage"]
-        ACEI_CENT       -> ACE_ENZYME     [label="ACEi inhibits" color=red]
-        ACEI_CENT       -> AT1R_RECEP     [label="ARB blocks\nAT1R" color=red]
+        ACEI_CENT       -> ACE_ENZYME     [label="lisinopril" arrowhead=tee color="#C62828"]
         IL6_MCP1        -> OXYSTRESS_VASO [label="endothelial\nactivation"]
         OXYSTRESS_VASO  -> SYS_BP         [label="↓NO\nuncoupling"]
     }
@@ -443,26 +442,27 @@ digraph ADPKD_QSP {
         V2R_BLOCKADE    [label="V2R Blockade\nFunctional Effect\n(↓ cAMP in CD)" fillcolor="#6A1B9A" fontcolor=white]
         URINE_OSMOL     [label="Urine Osmolality ↓\n(PD biomarker)\n<300 mOsm/kg" fillcolor="#7B1FA2" fontcolor=white]
         AQP2_DOWN       [label="AQP2\nDownregulation\n(urinary AQP2)" fillcolor="#AB47BC"]
-        URINE_FLOW_RATE [label="Urine Flow ↑\n(aquaresis ~3-4\nL/day on tolvaptan)" fillcolor="#CE93D8"]
+        URINE_FLOW_RATE [label="Urine Flow ↑\n(aquaresis: 2-4-fold,\n~4-6 L/day on 90/30)" fillcolor="#CE93D8"]
         CAMP_REDUC_TOLV [label="cAMP Reduction\n(collecting duct)\n↓ CFTR/PKA" fillcolor="#6A1B9A" fontcolor=white]
-        TKV_INH_TOLV    [label="TKV Growth\nInhibition\n(Tolvaptan: -4.4%/yr)" fillcolor="#4A148C" fontcolor=white]
+        TKV_INH_TOLV    [label="TKV Growth\nInhibition\n(TEMPO 3:4: 2.8 vs\n5.5 %/yr)" fillcolor="#4A148C" fontcolor=white]
         MTOR_INHIBIT    [label="mTOR\nInhibition\n(Everolimus)" fillcolor="#1A237E" fontcolor=white]
         PHOSPHO_S6K1_R  [label="↓Phospho-S6K1\n(PD biomarker\nfor mTOR inhibition)" fillcolor="#3949AB" fontcolor=white]
-        TKV_INH_EVER    [label="TKV Growth\nInhibition\n(Everolimus: -4.9%)" fillcolor="#283593" fontcolor=white]
-        RAAS_INHIBIT    [label="RAAS Inhibition\n(ACEi/ARB)" fillcolor="#006064" fontcolor=white]
-        BP_REDUCTION    [label="Blood Pressure\nReduction\n(-5 to -10 mmHg)" fillcolor="#00838F" fontcolor=white]
+        TKV_INH_SSA     [label="TKV Growth\nInhibition\n(SSA, ~-25 %)" fillcolor="#BF360C" fontcolor=white]
+        TKV_INH_EVER    [label="TKV Growth\nInhibition\n(everolimus: 1-y +102\nvs +157 mL, no eGFR benefit)" fillcolor="#283593" fontcolor=white]
+        RAAS_INHIBIT    [label="RAAS Inhibition\n(ACE inhibitor)" fillcolor="#006064" fontcolor=white]
+        BP_REDUCTION    [label="Blood Pressure\nReduction\n(lisinopril ~ -12 mmHg;\nHALT-PKD A low target\nTKV 5.6 vs 6.6 %/y)" fillcolor="#00838F" fontcolor=white]
         RENAL_PROTECT   [label="Renoprotective\nEffect\n(eGFR preservation)" fillcolor="#00897B" fontcolor=white]
-        OCTR_SSTR_ACT   [label="SSTR2/5\nActivation\n(Octreotide)" fillcolor="#BF360C" fontcolor=white]
+        OCTR_SSTR_ACT   [label="SSTR2/5\nActivation\n(octreotide / lanreotide)" fillcolor="#BF360C" fontcolor=white]
         CAMP_REDUC_OCT  [label="cAMP Reduction\n(Gi-mediated)\nvía SSTR" fillcolor="#D84315" fontcolor=white]
-        LIVER_CYST_R    [label="Liver Cyst\nVolume Reduction\n(octreotide benefit)" fillcolor="#FF7043"]
+        LIVER_CYST_R    [label="Liver Cyst\nVolume Reduction\n(LOCKCYST: -2.9 % vs\n+1.6 % in 24 wk)" fillcolor="#FF7043"]
         SERUM_UREA_N    [label="Serum BUN / Cr\nMonitoring\n(renal function)" fillcolor="#CE93D8"]
         LIVER_ENZYMES   [label="Liver Enzymes\n(ALT/AST)\nMonitoring" fillcolor="#EF9A9A"]
 
         TOLV_CENT       -> V2R_OCCUPANCY  [label="Cp → PD\n(Hill Emax)"]
         V2R_OCCUPANCY   -> V2R_BLOCKADE
-        V2R_BLOCKADE    -> AVPR2          [label="competitive\nantagonist" color=red]
-        V2R_BLOCKADE    -> URINE_OSMOL    [label="↓AQP2/\nwater perm"]
-        V2R_BLOCKADE    -> AQP2_DOWN
+        V2R_BLOCKADE    -> CAMP_LEVEL     [label="↓ V2R-driven\ncAMP" arrowhead=tee color="#C62828"]
+        V2R_BLOCKADE    -> URINE_OSMOL    [label="↓AQP2" arrowhead=tee color="#C62828"]
+        V2R_BLOCKADE    -> AQP2_DOWN    [label="causes"]
         AQP2_DOWN       -> URINE_FLOW_RATE [label="aquaresis"]
         V2R_BLOCKADE    -> CAMP_REDUC_TOLV [label="↓V2R→\n↓AC→↓cAMP"]
         CAMP_REDUC_TOLV -> TKV_INH_TOLV   [label="↓CFTR fluid\n↓proliferation"]
@@ -477,8 +477,9 @@ digraph ADPKD_QSP {
 
         OCTR_CENT       -> OCTR_SSTR_ACT  [label="Kd~nM\nSSTR2/5"]
         OCTR_SSTR_ACT   -> CAMP_REDUC_OCT
-        CAMP_REDUC_OCT  -> TKV_INH_TOLV   [label="additive\neffect"]
-        OCTR_SSTR_ACT   -> LIVER_CYST_R
+        CAMP_REDUC_OCT  -> TKV_INH_SSA    [label="DIPAK 1:\n4.15 vs 5.56 %/y"]
+        TKV_INH_SSA     -> ANNUAL_TKV_CHG [label="treatment\neffect" color=blue]
+        OCTR_SSTR_ACT   -> LIVER_CYST_R [label="cholangiocyte\ncAMP ↓"]
         TOLV_HEPATO     -> LIVER_ENZYMES  [label="hepatic\ntoxicity"]
         NEPHRON_LOSS    -> SERUM_UREA_N   [label="GFR↓ →\nBUN/Cr↑"]
     }
@@ -504,7 +505,7 @@ digraph ADPKD_QSP {
         BP_OUTCOME      [label="Blood Pressure\nControl\n(target <130/80)" fillcolor="#5C6BC0"]
         MAYO_CLASS      [label="Mayo Imaging\nClassification\n1A → 1B → 1C → 1D → 1E" fillcolor="#283593" fontcolor=white]
         PROPKD_SCORE    [label="PROPKD Score\n(0-9 points)\nGenotype + phenotype" fillcolor="#3949AB" fontcolor=white]
-        ESRD_PRED_TIME  [label="Predicted Time\nto ESRD (years)\nMedian: PKD1=54, PKD2=74" fillcolor="#0D1B80" fontcolor=white]
+        ESRD_PRED_TIME  [label="Predicted Time\nto ESRD (years)\nmedian: PKD1 58 (truncating 55),\nPKD2 79" fillcolor="#0D1B80" fontcolor=white]
         PAIN_HEMATURIA  [label="Flank Pain\nHematuria\nUTI Episodes" fillcolor="#7986CB"]
         QOL_SCORE       [label="Quality of Life\n(SF-36 / ADPKD-IS)\nPatient-reported" fillcolor="#9FA8DA"]
         LIVER_BURDEN    [label="Liver Cyst\nBurden (PCLD)\n(co-involvement)" fillcolor="#7986CB"]
@@ -528,7 +529,7 @@ digraph ADPKD_QSP {
         SYS_BP          -> BP_OUTCOME
         BP_REDUCTION    -> BP_OUTCOME     [label="treatment\neffect" color=blue]
         CYST_EXPANSION  -> PAIN_HEMATURIA [label="pressure\non organs"]
-        TKV_MEASURED    -> LIVER_BURDEN
+        LIVER_CYST_R    -> LIVER_BURDEN [label="reduces" arrowhead=tee color="#C62828"]
         RENAL_PROTECT   -> EGFR_DECLINE   [label="slows\ndecline" color=blue]
         TKV_MEASURED    -> MAYO_CALC
         TKV_MEASURED    -> CRISP_IMAGING
@@ -541,7 +542,7 @@ digraph ADPKD_QSP {
     // ============================
 
     // Ca2+ inverse regulation of cAMP (key ADPKD mechanism)
-    CA2_IC -> CAMP_LEVEL [label="↓Ca²⁺ → ↑cAMP\n(inverse coupling)" color="#C62828" style=dashed penwidth=2]
+    CA2_IC -> ADENYLYL_CYCASE [label="Ca²⁺ inhibits AC6\n(lost in ADPKD → ↑cAMP)" arrowhead=tee color="#C62828" style=dashed penwidth=2]
 
     // cAMP drives CFTR
     CAMP_LEVEL -> CFTR_CHANNEL [label="PKA-mediated\nCFTR activation" color="#01579B" penwidth=2]
@@ -562,7 +563,7 @@ digraph ADPKD_QSP {
     TKV_STATE -> JGA_CELLS [label="kidney\nenlargement\n→ RAAS" style=dashed]
 
     // BP feeds RAAS
-    SYS_BP -> JGA_CELLS [label="baroreceptor\n→renin\n(feedback)" style=dashed]
+    SYS_BP -> JGA_CELLS [label="pressure\nnatriuresis /\nbaroreceptor" arrowhead=tee color="#C62828" style=dashed]
 
     // Nephron to eGFR
     NEPHRON_LOSS -> EGFR_VALUE [label="GFR ∝\nnephron mass"]
@@ -571,12 +572,80 @@ digraph ADPKD_QSP {
     ROS_OXIDATIVE -> TGFB1 [label="ROS→TGFβ\nfibrosis" style=dashed]
 
     // PC1 CTF regulates mTOR
-    PC1_NUCLEAR -> MTORC1 [label="PC1-CTF\ninhibits mTOR\n(when normal)" color=green style=dashed]
+    PC1_NUCLEAR -> MTORC1 [label="PC1 tail-tuberin\nrestrains mTOR\n(when normal)" arrowhead=tee color="#C62828" style=dashed]
 
     // AQP2 from V2R
     AVP_HORMONE -> AQP2_EXPR [label="V2R→AQP2\n(water channel)" style=dashed]
 
     // Tolvaptan inhibits V2R
-    TOLV_CENT -> AVPR2 [label="blocks V2R\n(competitive)" color=red penwidth=2]
+    TOLV_CENT -> AVPR2 [label="blocks V2R\n(competitive)" arrowhead=tee color="#C62828" penwidth=2]
 
+
+    // ============================
+    // Cluster 10: ODE states of the v2 mrgsolve model (adpkd_mrgsolve_model.R)
+    // ============================
+    subgraph cluster_ode {
+        label = "mrgsolve v2 — 21 ODE states (hours)"
+        style = filled
+        fillcolor = "#FFFDE7"
+        color = "#F57F17"
+        fontsize = 11
+        node [shape=box style="filled,rounded" fillcolor="#FFF59D" fontsize=8]
+        S_GUT_T [label="GUT_T\ntolvaptan gut"]
+        S_CEN_T [label="CEN_T\ntolvaptan central"]
+        S_PER_T [label="PER_T\ntolvaptan peripheral"]
+        S_GUT_E [label="GUT_E\neverolimus gut"]
+        S_CEN_E [label="CEN_E\neverolimus blood"]
+        S_DEP_S [label="DEP_S\nSSA depot"]
+        S_CEN_S [label="CEN_S\nSSA plasma"]
+        S_GUT_A [label="GUT_A\nlisinopril gut"]
+        S_CEN_A [label="CEN_A\nlisinopril plasma"]
+        S_AVP   [label="AVP\nvasopressin / copeptin"]
+        S_CAMP  [label="CAMP\ncyst epithelial cAMP"]
+        S_MTOR  [label="MTOR\nmTORC1 activity"]
+        S_UOSM  [label="UOSM\nurine concentration"]
+        S_ANG2  [label="ANG2\nintrarenal Ang II"]
+        S_SBP   [label="SBP\nsystolic BP"]
+        S_HEMO  [label="HEMO\nreversible GFR factor"]
+        S_CYST  [label="CYST\ntotal cyst volume"]
+        S_INJ   [label="INJ\ninjury / MCP-1 index"]
+        S_NEPH  [label="NEPH\nfunctional nephron mass"]
+        S_LCYST [label="LCYST\nhepatic cyst volume"]
+        S_GUT_T -> S_CEN_T [label="saturable"]
+        S_CEN_T -> S_PER_T
+        S_PER_T -> S_CEN_T
+        S_GUT_E -> S_CEN_E
+        S_DEP_S -> S_CEN_S
+        S_GUT_A -> S_CEN_A
+        S_CEN_T -> S_AVP   [label="feedback rise"]
+        S_AVP   -> S_CAMP  [label="V2R (75 %)"]
+        S_CEN_T -> S_CAMP  [label="V2R block" arrowhead=tee color="#C62828"]
+        S_CEN_S -> S_CAMP  [label="SSTR2/Gi" arrowhead=tee color="#C62828"]
+        S_AVP   -> S_UOSM
+        S_CEN_T -> S_UOSM  [arrowhead=tee color="#C62828"]
+        S_CAMP  -> S_MTOR  [label="PKA-B-Raf-ERK (30 %)"]
+        S_CEN_E -> S_MTOR  [arrowhead=tee color="#C62828"]
+        S_CAMP  -> S_CYST  [label="G: 0.60"]
+        S_MTOR  -> S_CYST  [label="G: 0.35"]
+        S_SBP   -> S_CYST  [label="+13 %/10 mmHg"]
+        S_CYST  -> S_ANG2  [label="TKV^0.3"]
+        S_CEN_A -> S_ANG2  [arrowhead=tee color="#C62828"]
+        S_ANG2  -> S_SBP
+        S_CYST  -> S_INJ   [label="growth x TKV^2"]
+        S_INJ   -> S_NEPH  [label="loss" arrowhead=tee color="#C62828"]
+        S_SBP   -> S_NEPH  [label="SBP > 120" arrowhead=tee color="#C62828"]
+        S_CEN_T -> S_HEMO  [arrowhead=tee color="#C62828"]
+        S_CEN_A -> S_HEMO  [arrowhead=tee color="#C62828"]
+        S_CEN_E -> S_HEMO  [arrowhead=tee color="#C62828"]
+        S_CEN_S -> S_LCYST [label="x3.8 shrink" arrowhead=tee color="#C62828"]
+    }
+    TOLV_CENT -> S_CEN_T [style=dotted color="#F57F17" arrowhead=none]
+    EVER_CENT -> S_CEN_E [style=dotted color="#F57F17" arrowhead=none]
+    OCTR_CENT -> S_CEN_S [style=dotted color="#F57F17" arrowhead=none]
+    ACEI_CENT -> S_CEN_A [style=dotted color="#F57F17" arrowhead=none]
+    S_NEPH -> EGFR_VALUE [label="eGFR = GN(age)\nx NEPH x HEMO"]
+    S_HEMO -> EGFR_VALUE
+    S_CYST -> TKV_MEASURED [label="TKV = parenchyma\n+ CYST"]
+    S_LCYST -> LIVER_BURDEN
+    IL6_MCP1 -> NEPHRON_LOSS [label="tubulo-interstitial\ninjury"]
 }
