@@ -1,9 +1,9 @@
 digraph ADHD_QSP_Model {
     graph [
-        label="ADHD (Attention Deficit Hyperactivity Disorder)\nQuantitative Systems Pharmacology Model\nDopamine · Norepinephrine · PFC Executive Function · Drug PK/PD"
+        label="ADHD (Attention Deficit Hyperactivity Disorder)\nQuantitative Systems Pharmacology Model v2 (validated 2026-12-10)\nDopamine · Norepinephrine · PFC Executive Function · Drug PK/PD\n(red tee = inhibition / blockade; dashed = cross-module or measurement)"
         labelloc=t fontsize=22 fontname="Helvetica-Bold"
         bgcolor="#F8F9FA" rankdir=TB
-        splines=ortho nodesep=0.4 ranksep=0.6
+        splines=true nodesep=0.35 ranksep=0.6
     ]
     node [fontname="Helvetica" fontsize=10 style="filled,rounded" shape=box]
     edge [fontname="Helvetica" fontsize=8]
@@ -34,7 +34,7 @@ digraph ADHD_QSP_Model {
         Cerebellum_dev [label="Cerebellum\nVolume↓\nTiming/motor coordination" fillcolor="#FFCC80"]
         FC_network     [label="Functional Connectivity\nDefault Mode Network↑\nTask-positive Network↓" fillcolor="#FFCC80"]
 
-        DAT1 -> PFC_maturation
+        DAT1 -> Striatum_dev [label="striatal DAT\nexpression"]
         DRD4 -> PFC_maturation
         COMT -> PFC_maturation
         SNAP25 -> Striatum_dev
@@ -43,7 +43,7 @@ digraph ADHD_QSP_Model {
         CNTNAP2 -> FC_network
         PFC_maturation -> CC_thickness
         PFC_maturation -> Striatum_dev
-        CC_thickness -> Cerebellum_dev
+        PFC_maturation -> Cerebellum_dev [style=dashed label="fronto-cerebellar\ndelay"]
     }
 
     // ─────────────────────────────────────────────────
@@ -108,15 +108,15 @@ digraph ADHD_QSP_Model {
         SNc -> Nigrostriatal -> Striatum_DA
         DA_pool -> DA_rel
         DA_rel -> DA_syn
-        DA_syn -> DAT [label="reuptake" style=dashed color=red]
+        DA_syn -> DAT [label="reuptake\n(clears DA)" style=dashed color=red]
         DA_syn -> D1R
         DA_syn -> D2R
         DA_syn -> D4R
         DA_syn -> DA_auto [label="autoreceptor\nfeedback" color=orange]
         DA_auto -> DA_rel [label="inhibit" color=red arrowhead=tee]
         D1R -> cAMP_DA -> DARPP32 -> ERK_DA
-        D2R -> cAMP_DA [label="inhibit" color=red]
-        D4R -> cAMP_DA
+        D2R -> cAMP_DA [label="Gi: inhibit" color=red arrowhead=tee]
+        D4R -> cAMP_DA [label="Gi" color=red arrowhead=tee]
     }
 
     // ─────────────────────────────────────────────────
@@ -134,9 +134,9 @@ digraph ADHD_QSP_Model {
         A2AR  [label="α2A-Adrenoceptor\nGi-coupled\nPFC pyramidal: cognition" fillcolor="#7B1FA2" fontcolor=white]
         A2B_auto[label="α2-Autoreceptor\nPresynaptic LC\nNE release inhibition" fillcolor="#AB47BC"]
         B1R   [label="β1-Adrenoceptor\nGs-coupled\nHeart rate, attention" fillcolor="#7B1FA2" fontcolor=white]
-        B2R   [label="β2-Adrenoceptor\nGli-coupled\nBronchodilation" fillcolor="#7B1FA2" fontcolor=white]
+        B2R   [label="β2-Adrenoceptor\nGs-coupled\nBronchodilation" fillcolor="#7B1FA2" fontcolor=white]
         NE_PFC[label="NE in PFC\nOptimal tone window\nInverted-U function" fillcolor="#CE93D8"]
-        Hcn_ch[label="HCN Channel\nα2A→Gi→cAMP↓\nIh current reduction\nPFC network stability" fillcolor="#CE93D8"]
+        Hcn_ch[label="HCN Channel (open)\nIh leak weakens\npersistent firing\n(Wang 2007)" fillcolor="#CE93D8"]
         NE_LC_PFC[label="LC→PFC Projection\nTop-down arousal\nAttentional gating" fillcolor="#E1BEE7"]
         NE_LC_Hip[label="LC→Hippocampus\nMemory consolidation\nContextual learning" fillcolor="#E1BEE7"]
         NE_LC_Cer[label="LC→Cerebellum\nMotor timing\nCoordination" fillcolor="#E1BEE7"]
@@ -148,8 +148,10 @@ digraph ADHD_QSP_Model {
         NE_rel -> NE_syn
         NE_syn -> NET [label="reuptake" style=dashed color=red]
         NE_syn -> A1R
-        NE_syn -> A2AR -> Hcn_ch
-        NE_syn -> A2B_auto -> NE_rel [label="inhibit" color=red arrowhead=tee]
+        NE_syn -> A2AR
+        A2AR -> Hcn_ch [label="Gi→cAMP↓:\ncloses HCN" color=red arrowhead=tee]
+        NE_syn -> A2B_auto [label="activates" color=orange]
+        A2B_auto -> NE_rel [label="inhibit" color=red arrowhead=tee]
         NE_syn -> B1R
         NE_syn -> B2R
         A2AR -> NE_PFC [label="optimal\ntone" color=blue]
@@ -185,7 +187,8 @@ digraph ADHD_QSP_Model {
         vmPFC -> CogFlex
         Pyr5 -> NMDAR -> WM
         AMPAR -> WM
-        PV_int -> GABA_PFC -> Pyr5 [label="inhibit"]
+        PV_int -> GABA_PFC
+        GABA_PFC -> Pyr5 [label="inhibit" color=red arrowhead=tee]
         D1R -> AMPAR [label="strengthen"]
         D1R -> PFC_DA_tone
         A2AR -> PFC_NE_tone
@@ -202,38 +205,39 @@ digraph ADHD_QSP_Model {
         style=filled fillcolor="#E8EAF6" color="#1A237E" fontsize=13 fontname="Helvetica-Bold"
 
         // Methylphenidate
-        MPH_gut[label="Methylphenidate\nGI Absorption\nka=1.2 h⁻¹ IR\nka=0.4 h⁻¹ ER" fillcolor="#9FA8DA"]
-        MPH_cen[label="MPH Central\nVc=6.4 L/kg\nCl=0.45 L/h/kg\nt½=2.5 h (IR), ~8h (ER)" fillcolor="#7986CB"]
-        MPH_per[label="MPH Peripheral\nVp=8.0 L/kg\nkcp=0.36 h⁻¹" fillcolor="#9FA8DA"]
+        MPH_gut[label="Methylphenidate (d,l)\nGI absorption ka 0.9 h⁻¹\nOROS: 22 % overcoat +\n78 % zero-order over 6 h" fillcolor="#9FA8DA"]
+        MPH_cen[label="MPH plasma\nCL/F 550 L/h, V/F 2000 L (70 kg)\nt½ 2.5 h · OROS 18 mg AUC 33\n(Modi 2000; Kimko 1999)" fillcolor="#7986CB"]
+        MPH_per[label="MPH brain effect site\nke0 2 h⁻¹ (brain peak ~60 min,\nVolkow 1998)" fillcolor="#9FA8DA"]
         MPH_met[label="MPH Metabolism\nCES1 hydrolysis\nRitalinic acid (inactive)" fillcolor="#9FA8DA"]
 
         // Amphetamine (mixed salts)
-        AMP_gut[label="Amphetamine\nGI Absorption\nka=1.0 h⁻¹\nFa=75%" fillcolor="#9FA8DA"]
-        AMP_cen[label="AMP Central\nVc=3.5 L/kg\nCl=0.56 L/h/kg\nt½=9–14 h" fillcolor="#7986CB"]
-        AMP_per[label="AMP Peripheral\npH-dependent renal\nexcretion (pKa=9.9)" fillcolor="#9FA8DA"]
+        AMP_gut[label="Lisdexamfetamine (prodrug)\nPEPT1 absorption ka 1.5 h⁻¹\n→ RBC peptidase hydrolysis\n1.1 h⁻¹ (Pennick 2010)" fillcolor="#9FA8DA"]
+        AMP_cen[label="d-Amphetamine plasma\n0.2948 mg per mg LDX\nCL/F 15.5 L/h, V/F 3 L/kg\nCmax 53/93/134 ng/mL (Boellner 2010)" fillcolor="#7986CB"]
+        AMP_per[label="d-Amph renal excretion\nurine-pH dependent" fillcolor="#9FA8DA"]
         AMP_met[label="AMP Metabolism\nCYP2D6 hydroxylation\nMAO oxidation" fillcolor="#9FA8DA"]
 
         // Atomoxetine
-        ATX_gut[label="Atomoxetine\nGI Absorption\nka=2.0 h⁻¹\nF=63% EM" fillcolor="#9FA8DA"]
-        ATX_cen[label="ATX Central\nVc=0.85 L/kg\nCl=0.35 L/h/kg\nt½=5h(EM)/22h(PM)" fillcolor="#7986CB"]
-        ATX_per[label="ATX Peripheral\nVp=2.4 L/kg\nProtein binding 98%" fillcolor="#9FA8DA"]
+        ATX_gut[label="Atomoxetine\nGI absorption ka 1.5 h⁻¹\nTmax 1-2 h · F 63 % EM / 94 % PM" fillcolor="#9FA8DA"]
+        ATX_cen[label="ATX plasma\nCL/F 0.35 (EM) / 0.03 (PM) L/h/kg\nt½ 5.2 / 21.6 h (Sauer 2005)" fillcolor="#7986CB"]
+        ATX_per[label="ATX distribution\nalbumin binding 98 %" fillcolor="#9FA8DA"]
         ATX_met[label="ATX Metabolism\nCYP2D6 major\nEM vs PM phenotype" fillcolor="#9FA8DA"]
 
         // Guanfacine ER
-        GFN_gut[label="Guanfacine ER\nGI Absorption\nka=0.6 h⁻¹ (slow)\nF=80%" fillcolor="#9FA8DA"]
-        GFN_cen[label="GFN Central\nVc=2.8 L/kg\nCl=0.05 L/h/kg\nt½=17 h" fillcolor="#7986CB"]
-        GFN_per[label="GFN Peripheral\nVp=16 L/kg\nExtensive distribution" fillcolor="#9FA8DA"]
+        GFN_gut[label="Guanfacine ER\nslow absorption ka 0.42 h⁻¹\nTmax ~5-6 h" fillcolor="#9FA8DA"]
+        GFN_cen[label="GXR plasma\nCL/F 50 L/h (70 kg), V/F 18 L/kg\nt½ 14.4 h child / 17.9 h teen\n(Boellner 2007)" fillcolor="#7986CB"]
+        GFN_per[label="GXR tissue distribution\nextensive (V/F 18 L/kg)" fillcolor="#9FA8DA"]
 
         // Viloxazine ER
-        VLX_gut[label="Viloxazine ER\nGI Absorption\nka=0.5 h⁻¹\nF=88%" fillcolor="#9FA8DA"]
-        VLX_cen[label="VLX Central\nVc=1.5 L/kg\nCl=0.28 L/h/kg\nt½=7 h" fillcolor="#7986CB"]
+        VLX_gut[label="Viloxazine ER\nabsorption ka 0.45 h⁻¹\nTmax ~5 h" fillcolor="#9FA8DA"]
+        VLX_cen[label="VLX plasma\nCL/F 10.5 L/h (70 kg), V/F 1.6 L/kg\nCmax,ss 1.6/2.8/5.6 µg/mL\n(Nasser 2021 popPK)" fillcolor="#7986CB"]
 
         MPH_gut -> MPH_cen -> MPH_per
         MPH_cen -> MPH_met
-        AMP_gut -> AMP_cen -> AMP_per
+        AMP_gut -> AMP_cen [label="hydrolysis"]
+        AMP_cen -> AMP_per
         AMP_cen -> AMP_met
         ATX_gut -> ATX_cen -> ATX_per
-        ATX_cen -> ATX_met
+        ATX_met -> ATX_cen [label="CYP2D6 clearance\n(PM: ~10× exposure)" color=red arrowhead=tee]
         GFN_gut -> GFN_cen -> GFN_per
         VLX_gut -> VLX_cen
     }
@@ -246,37 +250,37 @@ digraph ADHD_QSP_Model {
         style=filled fillcolor="#FCE4EC" color="#880E4F" fontsize=13 fontname="Helvetica-Bold"
 
         // MPH mechanisms
-        MPH_DAT [label="MPH: DAT Inhibition\nKi(DAT)=34 nM\nIC50=50–100 nM\n[MPH] × (1/Ki+[MPH]) → DAT_occ" fillcolor="#F48FB1"]
-        MPH_NET [label="MPH: NET Inhibition\nKi(NET)=340 nM\n[MPH] × (1/Ki+[MPH])" fillcolor="#F48FB1"]
+        MPH_DAT [label="MPH: DAT blockade\n50 % at 0.25 mg/kg, plateau 72-74 %\n(Volkow 1998)" fillcolor="#F48FB1"]
+        MPH_NET [label="MPH: NET blockade\nED50 0.14 mg/kg\n(Hannestad 2010)" fillcolor="#F48FB1"]
         MPH_DA_up[label="DA Synaptic ↑\nDAT occupied→\nDA clearance↓" fillcolor="#F06292"]
         MPH_NE_up[label="NE Synaptic ↑\nNET occupied→\nNE clearance↓" fillcolor="#F06292"]
 
         // AMP mechanisms
-        AMP_DAT2[label="AMP: DAT Reverse\nTransport\nSubstrate → DA efflux\nKi(DAT)=100 nM" fillcolor="#F48FB1"]
+        AMP_DAT2[label="d-AMP: DAT substrate\ncompetes for uptake +\nreverse transport (efflux)" fillcolor="#F48FB1"]
         AMP_NET2[label="AMP: NET Reverse\nTransport\nNE efflux from vesicles" fillcolor="#F48FB1"]
         AMP_VMAT[label="AMP: VMAT2\nDisruption\nVesicular leak→cytoplasm" fillcolor="#F48FB1"]
         AMP_MAO_inh[label="AMP: MAO\nInhibition (weak)\nDA/NE metabolism↓" fillcolor="#F48FB1"]
         AMP_DA_up2[label="DA Synaptic ↑↑\nBoth reuptake block\n+ active efflux" fillcolor="#E91E63" fontcolor=white]
 
         // ATX mechanisms
-        ATX_NET2[label="ATX: NET Inhibition\nKi(NET)=2 nM\nHighly selective\nDAT-sparing" fillcolor="#F48FB1"]
-        ATX_NE_up[label="NE Synaptic ↑↑\nPFC NET-mediated\nDA ↑ via NE→DA cross-talk" fillcolor="#F06292"]
-        ATX_5HT[label="ATX: 5-HT modulation\nWeak 5-HT2 activity\nMood/anxiety benefit" fillcolor="#F48FB1"]
+        ATX_NET2[label="ATX: NET blockade\nIC50 31 ng/mL; >90 % at\n1.2 mg/kg (Ding 2014)\nDAT-sparing" fillcolor="#F48FB1"]
+        ATX_NE_up[label="PFC NE ↑ and PFC DA ↑\n(PFC DA cleared by NET;\nstriatal DA unchanged)\n(Bymaster 2002)" fillcolor="#F06292"]
+        ATX_5HT[label="ATX: SERT occupancy\nIC50 99 ng/mL\n(Ding 2014; not in ODEs)" fillcolor="#F48FB1"]
 
         // GFN mechanisms
-        GFN_A2A[label="Guanfacine: α2A\nAgonist\nKi=1.0 nM\nPostsynaptic PFC" fillcolor="#F48FB1"]
-        GFN_Hcn[label="GFN→Gi→cAMP↓\nHCN channel closure\nIh current↓\nPFC network↑" fillcolor="#F06292"]
+        GFN_A2A[label="Guanfacine: selective\nα2A agonist\npostsynaptic PFC spines" fillcolor="#F48FB1"]
+        GFN_Hcn[label="Gi→cAMP↓ closes HCN\nPFC network firing ↑\n(Wang 2007)" fillcolor="#F06292"]
         GFN_imp[label="Reduced Impulsivity\nvia OFC/ACC\nNE optimization" fillcolor="#F06292"]
 
         // VLX mechanisms
-        VLX_NET3[label="Viloxazine: NET\nInhibition\nKi(NET)=42 nM" fillcolor="#F48FB1"]
-        VLX_5HT2B[label="VLX: 5-HT2B agonist\n5-HT2C antagonist\n5-HT7 agonist" fillcolor="#F48FB1"]
+        VLX_NET3[label="Viloxazine: NET\nblockade (moderate;\nmodel EC50 2.2 µg/mL total)" fillcolor="#F48FB1"]
+        VLX_5HT2B[label="VLX: 5-HT2B agonist\n5-HT2C antagonist\n(not in ODEs)" fillcolor="#F48FB1"]
         VLX_NE_up[label="NE ↑ + 5-HT\nmodulation\nComorbid anxiety benefit" fillcolor="#F06292"]
 
         // Clonidine
         CLN_A2[label="Clonidine: α2\nAgonist\nLess selective than GFN\nSedation risk" fillcolor="#F48FB1"]
 
-        MPH_cen -> MPH_DAT -> MPH_DA_up
+        MPH_cen -> MPH_per -> MPH_DAT -> MPH_DA_up
         MPH_cen -> MPH_NET -> MPH_NE_up
         AMP_cen -> AMP_DAT2 -> AMP_DA_up2
         AMP_cen -> AMP_NET2 -> AMP_DA_up2
@@ -286,7 +290,7 @@ digraph ADHD_QSP_Model {
         ATX_cen -> ATX_5HT
         GFN_cen -> GFN_A2A -> GFN_Hcn -> GFN_imp
         VLX_cen -> VLX_NET3 -> VLX_NE_up
-        VLX_cen -> VLX_5HT2B -> VLX_NE_up
+        VLX_cen -> VLX_5HT2B
 
         // Effects on synapse
         MPH_DA_up -> DA_syn [style=dashed color=blue]
@@ -327,12 +331,10 @@ digraph ADHD_QSP_Model {
         Comorbid  [label="Comorbidities\nAnxiety 50%\nDepression 30%\nODD 40% · CD 14%" fillcolor="#E0F7FA"]
         Substance [label="Substance Use Risk\n2–8× higher\nSelf-medication\nhypothesis" fillcolor="#FFB3B3"]
 
-        ADHD_RS -> Inattention
-        ADHD_RS -> Hyperactivity
-        ADHD_RS -> Impulsivity
-        CGI_I -> EF_deficit
-        BRIEF -> EF_deficit
-        BRIEF -> WM_deficit
+        EF_deficit -> BRIEF [label="rated by"]
+        WM_deficit -> BRIEF
+        Inattention -> SNAP [label="classroom\n(SKAMP)"]
+        Hyperactivity -> Conners
         Inattention -> Academic
         Inattention -> Occupational
         Hyperactivity -> Social
@@ -367,8 +369,8 @@ digraph ADHD_QSP_Model {
         CSF_HVA[label="CSF HVA\nDA turnover\nresearch only" fillcolor="#DCEDC8"]
         GFAP   [label="Serum GFAP\nAstrocyte marker\nNeuroinflammation?" fillcolor="#DCEDC8"]
 
-        DA_syn -> DAT_PET [style=dashed]
-        DA_syn -> D2_PET [style=dashed]
+        DAT -> DAT_PET [style=dashed label="occupancy"]
+        DA_syn -> D2_PET [style=dashed label="raclopride\ndisplacement"]
         dlPFC -> fMRI [style=dashed]
         FC_network -> rs_fMRI [style=dashed]
         Attention -> EEG [style=dashed]
@@ -385,13 +387,13 @@ digraph ADHD_QSP_Model {
     SNAP25 -> DA_rel [style=dashed color=gray label="reduces"]
 
     // Biosynthesis → Neurotransmission
-    DA_pool -> VTA [style=dashed color=darkgreen]
-    NE_synth -> LC [style=dashed color=darkgreen]
+    VTA -> DA_rel [style=dashed color=darkgreen label="firing drives\nrelease"]
+    LC -> NE_rel [style=dashed color=darkgreen label="firing drives\nrelease"]
 
     // Neurotransmission → PFC
-    DA_syn -> PFC_DA_tone [label="modulate" style=dashed color=blue]
-    NE_syn -> PFC_NE_tone [label="modulate" style=dashed color=blue]
-    Hcn_ch -> dlPFC [label="stabilize" style=dashed color=purple]
+    DA_syn -> PFC_DA_tone [label="D1 stimulation\n(inverted U)" style=dashed color=blue]
+    NE_syn -> PFC_NE_tone [label="α2A (high affinity) vs\nα1 (low affinity): inverted U" style=dashed color=blue]
+    Hcn_ch -> dlPFC [label="weakens network\nfiring" style=dashed color=red arrowhead=tee]
 
     // PFC → Endpoints
     WM -> WM_deficit [style=dashed]
@@ -408,4 +410,71 @@ digraph ADHD_QSP_Model {
     // Biomarker connections
     EEG -> ADHD_RS [style=dashed color=gray label="correlate"]
     CPT -> ADHD_RS [style=dashed color=gray label="correlate"]
+
+    // ─────────────────────────────────────────────────
+    // v2 additions: drug → transporter blockade (tee), PFC DA clearance
+    // ─────────────────────────────────────────────────
+    MPH_DAT -> DAT [label="blocks" color=red arrowhead=tee]
+    MPH_NET -> NET [label="blocks" color=red arrowhead=tee]
+    ATX_NET2 -> NET [label="blocks" color=red arrowhead=tee]
+    VLX_NET3 -> NET [label="blocks" color=red arrowhead=tee]
+    AMP_DAT2 -> DAT [label="reverses" color=red arrowhead=tee]
+    AMP_NET2 -> NET [label="reverses" color=red arrowhead=tee]
+    NET -> PFC_DA_tone [label="clears ~60 % of\nPFC DA (Morón 2002)" color=red arrowhead=tee style=dashed]
+    COMT_enz -> PFC_DA_tone [label="Val/Val clears\nPFC DA faster" color=red arrowhead=tee style=dashed]
+    GFN_A2A -> A2B_auto [label="presynaptic /\nbrain-stem" style=dashed color=blue]
+    CLN_A2 -> A2AR [style=dashed color=blue label="less selective"]
+
+    // ─────────────────────────────────────────────────
+    // 10. Adaptation, placebo and cardiovascular safety (v2)
+    // ─────────────────────────────────────────────────
+    subgraph cluster_adapt {
+        label="⑩ Adaptation, Placebo & Cardiovascular Safety (v2)"
+        style=filled fillcolor="#FFF0F5" color="#AD1457" fontsize=13 fontname="Helvetica-Bold"
+        TOLnode  [label="Acute tolerance (TOL)\nbuilds within the day\nflat MPH loses effect\n(Swanson 1999)" fillcolor="#F8BBD0"]
+        CONS     [label="PFC network consolidation (ADP)\nuse-dependent, t½ ~10 d\nATX onset over weeks" fillcolor="#F8BBD0"]
+        PBOnode  [label="Placebo / expectation (PBO)\n~21 % fall in ADHD-RS\n(Biederman 2008; Adler 2008)" fillcolor="#F8BBD0"]
+        SymNode  [label="Peripheral sympathetic tone\nplasma NET block + d-AMP efflux" fillcolor="#F48FB1"]
+        HRnode   [label="Heart rate\nATX/AMP +4, MPH +3 bpm;\nGXR -5 bpm (Hennissen 2017)" fillcolor="#F48FB1"]
+        SBPnode  [label="Systolic BP\n+1-2 mmHg; GXR -3 mmHg" fillcolor="#F48FB1"]
+        Appetite [label="Appetite ↓ / weight\n(stimulant AE; not in ODEs)" fillcolor="#FCE4EC"]
+        Sleep2   [label="Insomnia\n(evening exposure; not in ODEs)" fillcolor="#FCE4EC"]
+        SymNode -> HRnode
+        SymNode -> SBPnode
+    }
+    DA_syn -> TOLnode [style=dashed label="striatal DA rise"]
+    TOLnode -> PFC_DA_tone [color=red arrowhead=tee style=dashed label="attenuates"]
+    PFC_DA_tone -> CONS [style=dashed]
+    PFC_NE_tone -> CONS [style=dashed]
+    CONS -> dlPFC [style=dashed label="expresses\nPFC gain"]
+    PBOnode -> ADHD_RS [style=dashed color=gray]
+    MPH_NET -> SymNode [style=dashed color=red]
+    ATX_NET2 -> SymNode [style=dashed color=red]
+    AMP_NET2 -> SymNode [style=dashed color=red]
+    VLX_NET3 -> SymNode [style=dashed color=red]
+    GFN_A2A -> HRnode [color=red arrowhead=tee style=dashed label="sympatholysis"]
+    GFN_A2A -> SBPnode [color=red arrowhead=tee style=dashed]
+    AMP_DA_up2 -> Appetite [style=dashed]
+    MPH_DA_up -> Sleep2 [style=dashed]
+
+    // ─────────────────────────────────────────────────
+    // 11. ODE states of the v2 mrgsolve model (25)
+    // ─────────────────────────────────────────────────
+    subgraph cluster_ode {
+        label="⑪ mrgsolve v2 ODE states (25, hours)"
+        style=filled fillcolor="#ECEFF1" color="#37474F" fontsize=13 fontname="Helvetica-Bold"
+        node [fillcolor="#CFD8DC" fontsize=9]
+        O_PK  [label="PK (11): GUT_MPH C_MPH · GUT_LDX C_LDX C_AMP ·\nGUT_ATX C_ATX · GUT_GXR C_GXR · GUT_VLX C_VLX"]
+        O_CE  [label="Effect sites (5):\nCE_MPH CE_AMP CE_ATX CE_GXR CE_VLX"]
+        O_NT  [label="Synapse (3): DA_S striatal DA ·\nDA_P PFC DA · NE_P PFC NE"]
+        O_AD  [label="Adaptation (2): TOL acute tolerance ·\nADP PFC consolidation"]
+        O_CL  [label="Clinical (2): PBO placebo ·\nRS rated ADHD-RS (waking hours)"]
+        O_CV  [label="Cardiovascular (2): HR · SBP"]
+        O_PK -> O_CE -> O_NT -> O_AD -> O_CL
+        O_NT -> O_CV
+    }
+    O_PK -> MPH_cen [style=dotted color=gray]
+    O_NT -> DA_syn [style=dotted color=gray]
+    O_CL -> ADHD_RS [style=dotted color=gray]
+    O_CV -> HRnode [style=dotted color=gray]
 }

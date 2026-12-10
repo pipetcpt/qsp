@@ -1,187 +1,103 @@
-# ADHD QSP Model
-## Attention Deficit Hyperactivity Disorder (ADHD)
-### Quantitative Systems Pharmacology Model
+# ADHD QSP Model (v2)
+## Attention-Deficit/Hyperactivity Disorder · 주의력결핍과잉행동장애
 
-> **Directory:** `adhd/` | **Abbreviation:** ADHD | **Date:** 2026-06-26  
-> **Category:** Neuropsychiatric | **ICD-10:** F90 | **DSM-5:** 314.0x  
-> **Prevalence:** ~5–7% children · ~2.5% adults worldwide
+> **Directory:** `adhd/` · **Abbreviation:** ADHD · **v1:** 2026-06-26 · **v2 (validated):** 2026-12-10
+> **ICD-10:** F90 · **Prevalence:** ~5 % of children, ~2.5-4 % of adults
 
-[![ADHD QSP Mechanistic Map](adhd_qsp_model.png)](adhd_qsp_model.svg)
+[![ADHD QSP mechanistic map](adhd_qsp_model.png)](adhd_qsp_model.svg)
 
----
-
-## Disease Overview
-
-Attention Deficit Hyperactivity Disorder (ADHD) is a neurodevelopmental disorder characterized by persistent patterns of inattention, hyperactivity, and impulsivity that interfere with functioning and development. It affects approximately 5–7% of school-age children and 2.5% of adults globally, making it one of the most prevalent psychiatric conditions across the lifespan.
-
-The core pathophysiology involves dysregulation of catecholaminergic neurotransmission — primarily dopamine (DA) and norepinephrine (NE) — in prefrontal cortical circuits governing executive function, working memory, and inhibitory control. Genetic studies implicate multiple risk variants (DAT1, DRD4, DRD5, SNAP25, COMT) that collectively reduce dopaminergic tone in frontostriatal pathways, leading to the clinical syndrome.
+v2 replaces the v1 model after the 2026-12-10 validation ([adhd_validation_report.md](adhd_validation_report.md)).
+74 of 75 calibration and prediction targets fall within range ([adhd_calibration.csv](adhd_calibration.csv)).
+Educational / research use only — not for clinical decision-making.
 
 ---
 
-## Core Pathophysiology
+## Disease overview
 
-```
-Genetic Risk Factors (DAT1, DRD4, COMT, SNAP25, BDNF Val66Met)
-  │
-  ├─► Reduced DA synthesis/release in VTA→PFC (mesocortical pathway)
-  ├─► Reduced NE tone from LC→PFC projections
-  └─► Delayed PFC cortical maturation (~3 year lag vs. neurotypical controls)
-        │
-        ▼
-PFC Dopamine↓ + NE↓ → Suboptimal catecholamine tone
-  │
-  ├─► D1R understimulation → Weakened AMPAR synapses → Working Memory↓
-  ├─► α2A-AR understimulation → HCN channel open → Ih current↑ → Network instability
-  └─► Prefrontal inhibitory control ↓, Default Mode Network overactive
-        │
-        ▼
-Clinical ADHD Syndrome:
-  ├─► Inattention (ADHD-RS Inattention subscale ≥6/9 symptoms)
-  ├─► Hyperactivity / Impulsivity (Hyperactivity subscale ≥6/9)
-  ├─► Working memory deficits (BRIEF-2, digit span)
-  └─► Executive function impairment (WCST, Stop-Signal Task)
+ADHD is a neurodevelopmental disorder of persistent inattention and/or hyperactivity-impulsivity. Its pharmacology
+centres on catecholamine signalling: dopamine (DA) and norepinephrine (NE) acting on the prefrontal cortex (PFC) and striatum.
+PFC function follows an inverted U in D1 and α2A-adrenoceptor stimulation (Arnsten 2011). Too little catecholamine tone,
+the untreated state, weakens working memory and inhibitory control. Too much, via α1/β receptors, impairs it again.
 
-Drug Treatment:
-  Stimulants: MPH/AMP → DAT/NET inhibition + DA efflux → Synaptic DA/NE ↑
-  Non-stimulants: ATX → NET selective inhibition → NE PFC ↑
-                  GFN → α2A-AR agonist → HCN closure → PFC network ↑
-                  VLX → NET inhibition + 5-HT modulation
-```
+All licensed medicines raise catecholamine signalling, but by different routes:
 
----
+| Drug | Mechanism in the model | Key consequence |
+|------|------------------------|-----------------|
+| Methylphenidate (IR, OROS) | Blocks DAT (max ~80 % on PET) and NET (more potent) | Raises striatal and PFC DA and PFC NE |
+| Lisdexamfetamine → d-amphetamine | DAT/NET substrate: competes for uptake and causes efflux | Largest striatal DA rise; long day-time cover |
+| Atomoxetine | Selective NET blocker (CYP2D6 metabolism) | Raises PFC NE **and** PFC DA (PFC DA is cleared by NET), not striatal DA; slower onset |
+| Viloxazine ER | Moderate NET blocker | Smaller version of atomoxetine |
+| Guanfacine ER | Selective postsynaptic α2A agonist; central sympatholytic | Strengthens PFC networks without α1 activation; lowers HR and BP |
 
-## QSP Model Architecture
+## Model architecture (mrgsolve, 25 ODEs, hours)
 
-### Mechanistic Map
-- **~140 nodes** · **9 subgraph clusters**
-- Clusters: ① Genetic & Neurodevelopmental · ② Catecholamine Biosynthesis · ③ Dopamine System · ④ Norepinephrine System · ⑤ PFC Circuits & Cognition · ⑥ Pharmacokinetics · ⑦ Pharmacodynamics · ⑧ Clinical Endpoints · ⑨ Biomarkers
+| Block | States | Notes |
+|-------|--------|-------|
+| PK (11) | GUT_MPH C_MPH · GUT_LDX C_LDX C_AMP · GUT_ATX C_ATX · GUT_GXR C_GXR · GUT_VLX C_VLX | Apparent CL/F, V/F with allometric weight scaling. OROS = 22 % overcoat + 78 % zero-order over 6 h. LDX is hydrolysed in red cells (0.2948 mg d-amphetamine per mg). Atomoxetine CL/F and V/F depend on CYP2D6 activity |
+| Effect sites (5) | CE_MPH CE_AMP CE_ATX CE_GXR CE_VLX | Brain equilibration |
+| Synapse (3) | DA_S, DA_P, NE_P | Release over clearance by transporters. D2/α2 autoreceptor feedback. COMT genotype sets untreated PFC DA |
+| Adaptation (2) | TOL, ADP | TOL: acute within-day tolerance (Swanson 1999). ADP: use-dependent PFC network consolidation, which gives NET drugs and guanfacine a weeks-long onset |
+| Clinical (2) | PBO, RS | PBO: placebo/expectation. RS: rated ADHD-RS, updated only in waking hours (08-22 h) |
+| CV (2) | HR, SBP | Peripheral sympathetic index (plasma NET block, amphetamine efflux) and guanfacine sympatholysis |
 
-### mrgsolve ODE Model — 25 Compartments
+The untreated state is an exact steady state: drift is 0 over 60 days. CGI-S is derived as 1.5 + 0.09 × ADHD-RS.
 
-| Module | Compartments | Description |
-|--------|-------------|-------------|
-| MPH PK | GUT1, CENT1, PER1 | 2-compartment oral PK |
-| AMP PK | GUT2, CENT2, PER2 | 2-compartment oral PK |
-| ATX PK | GUT3, CENT3, PER3 | CYP2D6-dependent clearance |
-| GFN PK | GUT4, CENT4, PER4 | Extensive distribution (Vd=16 L/kg) |
-| VLX PK | GUT5, CENT5 | 1-compartment |
-| Neurotransmission | DA_syn, NE_syn | Synaptic catecholamines |
-| Transporter Occupancy | DAT_occ, NET_occ | Competitive inhibition |
-| PFC Tone | PFC_DA, PFC_NE | Inverted-U function |
-| Cognitive | WM_idx, ExecFun | Working memory & executive function |
-| Clinical | ADHD_RS, CGI_S, QoL_idx | Rating scale outcomes |
+## Calibration and validation (summary)
 
-### Treatment Scenarios (7)
+| Area | Result |
+|------|--------|
+| PK | MPH Tmax 1.9 h, t½ 2.5 h; OROS 18 mg AUC 32.7 (32.9) ng·h/mL; LDX d-amph Cmax 64/106/149 (53/93/134) ng/mL; ATX t½ 5.2/21.6 h, PM/EM exposure 11.7×; GXR Cmax 2.5 (2.55) ng/mL, t½ 14.6 (14.4) h; VLX Cmax,ss 1.4/2.8/5.7 (1.6/2.8/5.6) µg/mL |
+| PET | DAT occupancy 22/35/49/61/66 % at MPH 5-60 mg (12/40/54/72/74 %); NET ED50 0.10 (0.14) mg/kg; ATX NET 90 % at 1.2 mg/kg |
+| Lab school | Flat MPH profile loses 16 % of effect by 8 h; ascending = BID; LDX effective 1.5-13 h; OROS QD = IR TID |
+| Trials (400 virtual patients/arm) | Biederman 2008 GXR −14.7/−16.1/−17.1 vs placebo −8.8 (−16.2/−16.4/−18.9 vs −8.5); Newcorn 2008 responders OROS 53 %, ATX 44 %, placebo 23 % (56/45/24 %); Cortese 2018 SMD LDX 0.88, OROS 0.72, ATX 0.56 (1.02/0.78/0.56); Adler 2008 adult LDX −15.4/−16.3/−16.8 vs −8.1 (−16.2/−17.4/−18.6 vs −8.2); Nasser 2022 adult VLX −2.9 (−3.8) |
+| Onset | ATX week-1 effect = 43 % of week 8; LDX 82 % |
+| CV | HR: ATX +4.0, LDX +4.0, OROS +2.8, GXR −4.8 bpm. SBP: +1.0 to +1.4 mmHg; GXR −3.3 mmHg |
+| Miss | CYP2D6 PM vs EM efficacy: right direction (−0.4 points) but smaller than reported |
 
-| # | Scenario | Drug | Dose | Mechanism |
-|---|---------|------|------|-----------|
-| 1 | Untreated | — | — | Natural history |
-| 2 | MPH IR TID | Methylphenidate IR | 10 mg TID | DAT/NET inhibitor |
-| 3 | MPH ER QD | Methylphenidate ER | 36 mg QD | DAT/NET (slow-release) |
-| 4 | AMP XR QD | Amphetamine XR | 20 mg QD | DAT reverse transport |
-| 5 | ATX QD | Atomoxetine | 80 mg QD | Selective NET inhibitor |
-| 6 | GFN ER QD | Guanfacine ER | 4 mg QD | α2A-AR agonist |
-| 7 | VLX ER QD | Viloxazine ER | 400 mg QD | NET + 5-HT modulator |
+## Treatment scenarios (`adhd_scenarios`, 8 weeks, child 32 kg)
 
-### Shiny Dashboard — 7 Tabs
+| Scenario | Wk 8 ADHD-RS (from 40) | Peak DAT / NET | ΔHR |
+|----------|------------------------|----------------|-----|
+| Untreated (no expectation) | 40.0 | — | 0 |
+| Placebo | 31.6 | — | 0 |
+| MPH IR 10 mg TID | 24.7 | 58 / 82 % | +2.7 |
+| OROS-MPH 18→36→54 mg | 23.5 | 66 / 90 % | +3.3 |
+| Lisdexamfetamine 30→50→70 mg | 21.6 | 66 / 66 % | +4.4 |
+| Atomoxetine 0.5→1.2 mg/kg (EM / PM) | 25.8 / 25.0 | — / 90-99 % | +4.1 / +7.5 |
+| Guanfacine ER 1→4 mg | 21.8 | — | −5.5 |
+| Viloxazine ER 100→200→400 mg | 27.9 | — / 69 % | +2.3 |
+| OROS-MPH 36 mg + guanfacine ER 2 mg | 18.3 | 61 / 85 % | −1.5 |
+| LDX stopped after 6 weeks | back to 31.6 | — | 0 |
+| OROS-MPH 36 mg, COMT Met/Met | 23.4 | 61 / 85 % | +2.8 |
 
-| Tab | Content |
-|-----|---------|
-| ① Patient Profile | Demographics, ADHD subtype, comorbidities, genetic risk |
-| ② Drug PK | Concentration–time profile, DAT/NET occupancy, PK parameters |
-| ③ DA/NE Dynamics | Synaptic neurotransmitter levels, Inverted-U visualization |
-| ④ PFC & Cognition | PFC tone indices, working memory gauge, executive function |
-| ⑤ Clinical Endpoints | ADHD-RS-5 trajectory, CGI-S, response/remission rates |
-| ⑥ Scenario Comparison | All 7 treatment arms, summary table (DataTable) |
-| ⑦ Biomarker Panel | Multi-biomarker facet plot, DAT/NET vs. DA/NE correlations |
+## Shiny dashboard (9 tabs)
 
----
+1 Patient profile · 2 PK · 3 PD key indicators (occupancy, synaptic DA/NE) · 4 Clinical endpoints (ADHD-RS, CGI-S, response) ·
+5 Day profile (within-day effect and tolerance) · 6 Scenario comparison · 7 Biomarkers & safety (HR, SBP, PFC function) ·
+8 Virtual trial (drug vs placebo) · 9 Validation table.
 
-## Key Pharmacological Parameters
+## Running
 
-### PK Parameters (Reference Adults, 70 kg)
-
-| Drug | t½ | Tmax | F% | CL (L/h) | Vc (L) |
-|------|----|------|-----|----------|--------|
-| MPH IR | 2.5 h | 1.5 h | 22% | 31.5 | 448 |
-| MPH ER | ~8 h | 6–8 h | 22% | 31.5 | 448 |
-| AMP XR | 9–14 h | 7 h | 75% | 39.2 | 245 |
-| ATX | 5 h (EM) | 1–2 h | 63% | 24.5 | 59.5 |
-| GFN ER | 17 h | 5 h | 80% | 3.5 | 196 |
-| VLX ER | 7 h | 5 h | 88% | 19.6 | 105 |
-
-### PD Parameters (Transporter Affinity)
-
-| Drug | Ki(DAT) | Ki(NET) | Primary Target |
-|------|---------|---------|---------------|
-| MPH | 34 nM | 340 nM | DAT (primary) |
-| AMP | ~100 nM | 40 nM | DAT reverse transport |
-| ATX | — | 2 nM | NET (selective) |
-| GFN | — | — | α2A-AR (1 nM) |
-| VLX | — | 42 nM | NET + 5-HT2B |
-
----
-
-## Clinical Trial Calibration
-
-| Clinical Trial | Drug | Key Result | Reference |
-|---------------|------|-----------|-----------|
-| MTA Study (n=579) | MPH | ADHD-RS reduction ~10 pts vs. placebo | Arch Gen Psychiatry 1999 |
-| Biederman 2002 (n=584) | AMP XR 20mg | ADHD-RS reduction ~12 pts | JAACAP 2002 |
-| Michelson 2001 (n=297) | ATX 80mg | ADHD-RS reduction ~8 pts (EM) | Pediatrics 2001 |
-| Sallee 2009 (n=345) | GFN ER 4mg | ADHD-RS reduction ~7 pts | JAACAP 2009 |
-| Nasser 2021 (n=460) | VLX ER 400mg | ADHD-RS reduction ~8 pts | Neuropsychiatr 2021 |
-| Volkow 1998 (PET) | MPH | DAT occupancy 72% at therapeutic dose | Am J Psychiatry 1998 |
-
----
-
-## Running the Model
-
-### Prerequisites
 ```r
-install.packages(c("mrgsolve", "dplyr", "ggplot2", "tidyr",
-                   "shiny", "shinydashboard", "plotly", "DT"))
+# validation (writes adhd_calibration.csv; ~2.5 min) and scenario summary
+Rscript adhd/adhd_mrgsolve_model.R
+
+# dashboard (packages: shiny, mrgsolve, ggplot2)
+shiny::runApp("adhd/adhd_shiny_app.R")
 ```
 
-### Run mrgsolve simulation
 ```r
-source("adhd_mrgsolve_model.R")
+source("adhd/adhd_mrgsolve_model.R"); mod <- adhd_load()
+o <- adhd_run(mod, adhd_patients$child$par, list(ldx = list(mg = c(30, 50))), days = 28)
 ```
 
-### Launch Shiny app
-```r
-shiny::runApp("adhd_shiny_app.R")
-```
+## Files
 
-### Render mechanistic map
-```bash
-dot -Tsvg adhd_qsp_model.dot -o adhd_qsp_model.svg
-dot -Tpng -Gdpi=150 adhd_qsp_model.dot -o adhd_qsp_model.png
-```
-
----
-
-## File List
-
-| File | Description |
-|------|-------------|
-| [`adhd_qsp_model.dot`](adhd_qsp_model.dot) | Graphviz mechanistic map source (~140 nodes, 9 clusters) |
-| [`adhd_qsp_model.svg`](adhd_qsp_model.svg) | Vector mechanistic map (high resolution) |
-| [`adhd_qsp_model.png`](adhd_qsp_model.png) | Raster map (150 dpi) |
-| [`adhd_mrgsolve_model.R`](adhd_mrgsolve_model.R) | mrgsolve ODE QSP model (25 compartments, 7 scenarios) |
-| [`adhd_shiny_app.R`](adhd_shiny_app.R) | Shiny interactive dashboard (7 tabs) |
-| [`adhd_references.md`](adhd_references.md) | References: 53 PubMed citations (12 sections) |
-
----
-
-## Key Concepts Modeled
-
-1. **Inverted-U function**: PFC function is optimal at intermediate DA/NE tone — both too little (ADHD) and too much (excess stimulant) impair cognition
-2. **CYP2D6 pharmacogenomics**: ATX clearance varies 4× between extensive (EM) and poor metabolizers (PM), affecting efficacy and side-effect profiles  
-3. **Allometric scaling**: PK parameters scaled by body weight (WT^0.75 for clearance), enabling pediatric vs. adult comparisons
-4. **DAT/NET occupancy**: Competitive inhibition modeled explicitly; therapeutic DAT occupancy for MPH is 50–80% (Volkow 1998)
-5. **Comorbidity weighting**: Coexisting anxiety, depression, ODD are tracked as modulators of functional outcomes
-
----
-
-*Model built by Claude Code Routine — 2026-06-26*
+| File | Content |
+|------|---------|
+| `adhd_qsp_model.dot/.svg/.png` | Mechanistic map (154 nodes, 11 clusters, 194 edges; red tee = inhibition) |
+| `adhd_mrgsolve_model.R` | v2 ODE model, dosing, scenarios, virtual population, `adhd_validate()` |
+| `adhd_calibration.csv` | 75 targets with model value, range, source, pass/fail |
+| `adhd_shiny_app.R` | Dashboard that sources the model |
+| `adhd_references.md` | 56 PubMed-verified references |
+| `adhd_validation_report.md` | 2026-12-10 validation report |

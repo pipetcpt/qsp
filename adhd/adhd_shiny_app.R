@@ -1,752 +1,354 @@
-## ============================================================
-## ADHD QSP Shiny Dashboard
-## Tabs: Patient Profile · PK · DA/NE · Executive Function
-##       Clinical Endpoints · Scenario Comparison · Biomarkers
-## ============================================================
+## =============================================================================
+## ADHD — QSP dashboard (v2)
+## -----------------------------------------------------------------------------
+## Sources adhd_mrgsolve_model.R (v2, 25 ODE states, hours), so the app and the
+## validation script run exactly the same model.
+##
+## Tabs
+##   1 Patient profile      archetype / phenotype, genotypes, end-of-run summary
+##   2 PK                   plasma concentrations over the run and on the last day
+##   3 PD key indicators    DAT/NET occupancy, alpha2A activation, striatal / PFC DA and NE
+##   4 Clinical endpoints   rated ADHD-RS, CGI-S, % improvement, responder status
+##   5 Day profile          within-day drug effect, acute tolerance, waking hours
+##   6 Scenario comparison  the prebuilt scenarios side by side
+##   7 Biomarkers & safety  HR, SBP, PFC function index, consolidation state
+##   8 Virtual trial        drug vs placebo in a small virtual population
+##   9 Validation           adhd_calibration.csv written by adhd_validate()
+##
+## Run:  shiny::runApp("adhd/adhd_shiny_app.R")
+## Educational / research use only — not for clinical decision-making.
+## =============================================================================
 
 library(shiny)
-library(shinydashboard)
 library(mrgsolve)
 library(ggplot2)
-library(dplyr)
-library(tidyr)
-library(DT)
-library(plotly)
 
-## ---- Embed mrgsolve model ---------------------------------------------------
-adhd_code <- '
-$PARAM
-ka1=1.2, CL1=31.5, V2c=448.0, Q1=75.6, V2p=560.0, F1=0.22
-ka2=1.0, CL2=39.2, V3c=245.0, Q2=42.0, V3p=350.0, F2=0.75
-ka3=2.0, CL3=24.5, V4c=59.5,  Q3=28.0, V4p=168.0, F3=0.63
-ka4=0.6, CL4=3.5,  V5c=196.0, Q4=5.6,  V5p=1120.0,F4=0.80
-ka5=0.5, CL5=19.6, V6c=105.0, F5=0.88
-DA_base=1.0, krel_DA=0.5, kel_DA=2.0
-NE_base=0.8, krel_NE=0.4, kel_NE=1.8
-Ki_MPH_DAT=0.05, Ki_MPH_NET=0.34
-Ki_AMP_DAT=0.10, Ki_AMP_NET=0.04
-Ki_ATX_NET=0.002, Ki_GFN_A2A=0.001, Ki_VLX_NET=0.042
-Emax_DA_WM=0.8, EC50_DA_WM=1.5, Emax_NE_WM=0.9, EC50_NE_WM=1.2, hill=1.5
-DA_opt=2.0, DA_bw=1.5, NE_opt=1.5, NE_bw=1.2
-ADHD_RS_base=32.0, k_symp=0.1, k_WM_effect=0.6
-WT=70, AGE=10, CYP2D6=1
+.adhd_dir <- if (file.exists("adhd_mrgsolve_model.R")) "." else "adhd"
+source(file.path(.adhd_dir, "adhd_mrgsolve_model.R"), local = FALSE)
+mod <- adhd_load()
+CAL_FILE <- file.path(.adhd_dir, "adhd_calibration.csv")
 
-$CMT GUT1 CENT1 PER1 GUT2 CENT2 PER2 GUT3 CENT3 PER3
-     GUT4 CENT4 PER4 GUT5 CENT5
-     DA_syn NE_syn DAT_occ NET_occ PFC_DA PFC_NE WM_idx ExecFun
-     ADHD_RS CGI_S QoL_idx
+THEME <- theme_bw(base_size = 12) +
+  theme(panel.grid.minor = element_blank(), legend.position = "bottom",
+        strip.background = element_rect(fill = "grey92", colour = NA))
+PAL <- c("#2c6fbb", "#c0392b", "#27884a", "#8e44ad", "#d98a00", "#16a085", "#7f8c8d", "#c2185b")
 
-$INIT GUT1=0,CENT1=0,PER1=0, GUT2=0,CENT2=0,PER2=0,
-      GUT3=0,CENT3=0,PER3=0, GUT4=0,CENT4=0,PER4=0,
-      GUT5=0,CENT5=0,
-      DA_syn=1.0, NE_syn=0.8, DAT_occ=0, NET_occ=0,
-      PFC_DA=0.5, PFC_NE=0.5, WM_idx=0.35, ExecFun=0.30,
-      ADHD_RS=32.0, CGI_S=4.0, QoL_idx=0.40
+long <- function(d, vars, labels = vars, x = d$time / 168) {
+  do.call(rbind, lapply(seq_along(vars), function(i)
+    data.frame(x = x, value = d[[vars[i]]], var = labels[i])))
+}
+lineplot <- function(d, vars, labels, ylab, hl = NULL, title = NULL, xlab = "Week", x = d$time / 168) {
+  dd <- long(d, vars, labels, x); dd$var <- factor(dd$var, levels = labels)
+  p <- ggplot(dd, aes(x, value, colour = var)) + geom_line(linewidth = 0.7) +
+    scale_colour_manual(values = PAL, name = NULL) + labs(x = xlab, y = ylab, title = title) + THEME
+  for (h in hl) p <- p + geom_hline(yintercept = h, linetype = 2, colour = "grey45", linewidth = 0.4)
+  p
+}
 
-$ODE
-double C1=CENT1/(V2c*WT/70.0), C2=CENT2/(V3c*WT/70.0);
-double C3=CENT3/(V4c*WT/70.0), C4=CENT4/(V5c*WT/70.0);
-double C5=CENT5/(V6c*WT/70.0);
-double CL1a=CL1*pow(WT/70.0,0.75), CL2a=CL2*pow(WT/70.0,0.75);
-double CL3a=CL3*CYP2D6*pow(WT/70.0,0.75), CL4a=CL4*pow(WT/70.0,0.75);
-double CL5a=CL5*pow(WT/70.0,0.75);
-dxdt_GUT1=-ka1*GUT1;
-dxdt_CENT1=ka1*GUT1-(CL1a/V2c)*CENT1-(Q1/V2c)*CENT1+(Q1/V2p)*PER1;
-dxdt_PER1=(Q1/V2c)*CENT1-(Q1/V2p)*PER1;
-dxdt_GUT2=-ka2*GUT2;
-dxdt_CENT2=ka2*GUT2-(CL2a/V3c)*CENT2-(Q2/V3c)*CENT2+(Q2/V3p)*PER2;
-dxdt_PER2=(Q2/V3c)*CENT2-(Q2/V3p)*PER2;
-dxdt_GUT3=-ka3*GUT3;
-dxdt_CENT3=ka3*GUT3-(CL3a/V4c)*CENT3-(Q3/V4c)*CENT3+(Q3/V4p)*PER3;
-dxdt_PER3=(Q3/V4c)*CENT3-(Q3/V4p)*PER3;
-dxdt_GUT4=-ka4*GUT4;
-dxdt_CENT4=ka4*GUT4-(CL4a/V5c)*CENT4-(Q4/V5c)*CENT4+(Q4/V5p)*PER4;
-dxdt_PER4=(Q4/V5c)*CENT4-(Q4/V5p)*PER4;
-dxdt_GUT5=-ka5*GUT5;
-dxdt_CENT5=ka5*GUT5-(CL5a/V6c)*CENT5;
-double MPH_uM=C1*1000.0/233.7, AMP_uM=C2*1000.0/135.2;
-double ATX_uM=C3*1000.0/291.8, GFN_uM=C4*1000.0/246.7, VLX_uM=C5*1000.0/237.3;
-double DAT_ss=(MPH_uM/Ki_MPH_DAT+AMP_uM/Ki_AMP_DAT)/
-              (1.0+MPH_uM/Ki_MPH_DAT+AMP_uM/Ki_AMP_DAT);
-double NET_ss=(MPH_uM/Ki_MPH_NET+AMP_uM/Ki_AMP_NET+ATX_uM/Ki_ATX_NET+VLX_uM/Ki_VLX_NET)/
-              (1.0+MPH_uM/Ki_MPH_NET+AMP_uM/Ki_AMP_NET+ATX_uM/Ki_ATX_NET+VLX_uM/Ki_VLX_NET);
-dxdt_DAT_occ=2.0*(DAT_ss-DAT_occ);
-dxdt_NET_occ=2.0*(NET_ss-NET_occ);
-double AEF=1.0+2.0*AMP_uM/(AMP_uM+Ki_AMP_DAT);
-double GFN_occ=GFN_uM/(GFN_uM+Ki_GFN_A2A);
-dxdt_DA_syn=krel_DA*AEF*DA_base-kel_DA*(1.0-0.85*DAT_occ)*DA_syn;
-dxdt_NE_syn=krel_NE*(1.0-0.6*GFN_occ)*NE_base-kel_NE*(1.0-0.85*NET_occ)*NE_syn;
-double PDA=exp(-pow(DA_syn-DA_opt,2.0)/(2.0*DA_bw*DA_bw));
-double PNE=fmin(exp(-pow(NE_syn-NE_opt,2.0)/(2.0*NE_bw*NE_bw))*(1.0+0.5*GFN_occ),1.0);
-dxdt_PFC_DA=0.5*(PDA-PFC_DA);
-dxdt_PFC_NE=0.5*(PNE-PFC_NE);
-double WMss=0.35+0.35*PFC_DA+0.30*PFC_NE;
-double EFss=0.30+0.30*PFC_DA+0.40*PFC_NE;
-dxdt_WM_idx=0.3*(WMss-WM_idx);
-dxdt_ExecFun=0.3*(EFss-ExecFun);
-double sr=(WM_idx-0.35)/0.65*k_WM_effect+(ExecFun-0.30)/0.70*(1.0-k_WM_effect);
-dxdt_ADHD_RS=k_symp*(ADHD_RS_base*(1.0-sr)-ADHD_RS);
-double cgi_ss=4.0-2.5*sr; if(cgi_ss<1.0) cgi_ss=1.0;
-dxdt_CGI_S=0.05*(cgi_ss-CGI_S);
-double qol_ss=0.40+0.55*sr; if(qol_ss>1.0) qol_ss=1.0;
-dxdt_QoL_idx=0.05*(qol_ss-QoL_idx);
+DRUGS <- c("None", "Methylphenidate IR (TID)", "OROS methylphenidate", "Lisdexamfetamine",
+           "Atomoxetine", "Guanfacine ER", "Viloxazine ER")
+DOSE_RANGE <- list(
+  "Methylphenidate IR (TID)" = c(2.5, 20, 10, 2.5), "OROS methylphenidate" = c(18, 72, 36, 9),
+  "Lisdexamfetamine" = c(10, 70, 50, 10), "Atomoxetine" = c(0.3, 1.8, 1.2, 0.1),
+  "Guanfacine ER" = c(1, 7, 4, 1), "Viloxazine ER" = c(100, 600, 400, 100))
+DOSE_UNIT <- c("Methylphenidate IR (TID)" = "mg per dose", "OROS methylphenidate" = "mg/day",
+               "Lisdexamfetamine" = "mg/day", "Atomoxetine" = "mg/kg/day", "Guanfacine ER" = "mg/day",
+               "Viloxazine ER" = "mg/day")
 
-$TABLE
-double Cp_MPH=CENT1/(V2c*WT/70.0), Cp_AMP=CENT2/(V3c*WT/70.0);
-double Cp_ATX=CENT3/(V4c*WT/70.0), Cp_GFN=CENT4/(V5c*WT/70.0);
-double Cp_VLX=CENT5/(V6c*WT/70.0);
-double Cp_MPH_nM=Cp_MPH*1000.0/233.7, Cp_AMP_nM=Cp_AMP*1000.0/135.2;
-double Cp_ATX_nM=Cp_ATX*1000.0/291.8, Cp_GFN_nM=Cp_GFN*1000.0/246.7;
-double Cp_VLX_nM=Cp_VLX*1000.0/237.3;
-double response_pct=100.0*(1.0-ADHD_RS/ADHD_RS_base);
+drug_reg <- function(drug, dose, start = 0, titrate = FALSE) {
+  if (drug == "None" || is.null(dose)) return(list())
+  mg <- dose
+  if (titrate) mg <- switch(drug,
+    "OROS methylphenidate" = unique(pmin(dose, c(18, 36, 54, 72))),
+    "Lisdexamfetamine" = unique(pmin(dose, c(30, 50, 70))),
+    "Atomoxetine" = unique(c(min(0.5, dose), dose)),
+    "Guanfacine ER" = seq_len(max(1, round(dose))),
+    "Viloxazine ER" = unique(pmin(dose, c(100, 200, 400, 600))),
+    dose)
+  switch(drug,
+    "Methylphenidate IR (TID)" = list(mph_ir = list(mg = mg, start = start)),
+    "OROS methylphenidate" = list(oros = list(mg = mg, start = start)),
+    "Lisdexamfetamine" = list(ldx = list(mg = mg, start = start)),
+    "Atomoxetine" = list(atx = list(mgkg = mg, start = start)),
+    "Guanfacine ER" = list(gxr = list(mg = mg, start = start)),
+    "Viloxazine ER" = list(vlx = list(mg = mg, start = start)))
+}
 
-$CAPTURE Cp_MPH Cp_AMP Cp_ATX Cp_GFN Cp_VLX
-         Cp_MPH_nM Cp_AMP_nM Cp_ATX_nM Cp_GFN_nM Cp_VLX_nM
-         DA_syn NE_syn DAT_occ NET_occ PFC_DA PFC_NE WM_idx ExecFun
-         ADHD_RS CGI_S QoL_idx response_pct
-'
+build_par <- function(input) {
+  list(WT = input$wt, BASE = input$base, SENS = input$sens, PBOMAX = input$pbo,
+       PBO_ON = as.numeric(input$pbo_on), AS2D6 = as.numeric(input$cyp), COMT = as.numeric(input$comt),
+       HR0 = input$hr0, SBP0 = input$sbp0)
+}
 
-mod <- mcode("adhd_shiny", adhd_code, quiet = TRUE)
+run_user <- function(input) {
+  par <- build_par(input)
+  reg <- drug_reg(input$drug, input$dose, 0, input$titrate)
+  if (input$drug2 != "None") reg <- c(reg, drug_reg(input$drug2, input$dose2, input$start2, FALSE))
+  days <- input$weeks * 7
+  out <- adhd_run(mod, par, reg, days, delta = 1)
+  last <- adhd_run(mod, par, reg, days, delta = 0.1, tgrid = c(0, seq(24 * (days - 1), 24 * days, 0.1)), end = 24 * days)
+  last <- last[last$time >= 24 * (days - 1), ]
+  last$h <- last$time - 24 * (days - 1)
+  list(out = out, last = last, par = par, reg = reg, days = days)
+}
 
-## ---- UI ---------------------------------------------------------------------
-ui <- dashboardPage(
-  skin = "blue",
-  dashboardHeader(title = "ADHD QSP Dashboard", titleWidth = 280),
-  dashboardSidebar(
-    width = 280,
-    sidebarMenu(
-      menuItem("① Patient Profile",    tabName = "patient",   icon = icon("user")),
-      menuItem("② Drug PK",            tabName = "pk",        icon = icon("pills")),
-      menuItem("③ DA/NE Dynamics",     tabName = "dane",      icon = icon("brain")),
-      menuItem("④ PFC & Cognition",    tabName = "pfc",       icon = icon("sitemap")),
-      menuItem("⑤ Clinical Endpoints", tabName = "endpoints", icon = icon("chart-line")),
-      menuItem("⑥ Scenario Compare",   tabName = "scenarios", icon = icon("layer-group")),
-      menuItem("⑦ Biomarker Panel",    tabName = "biomarker", icon = icon("microscope"))
+archetype_defaults <- function(key) {
+  p <- adhd_patients[[key]]$par
+  list(wt = p$WT, base = p$BASE, hr0 = p$HR0, sbp0 = p$SBP0,
+       cyp = if (is.null(p$AS2D6)) 1 else p$AS2D6, comt = if (is.null(p$COMT)) 1 else p$COMT)
+}
+
+# ---------------------------------------------------------------------------
+# UI
+# ---------------------------------------------------------------------------
+ui <- fluidPage(
+  titlePanel("ADHD — QSP model v2 (catecholamine transporter PK/PD)"),
+  sidebarLayout(
+    sidebarPanel(width = 3,
+      actionButton("go", "Run simulation", class = "btn-primary", width = "100%"), hr(),
+      h4("Patient"),
+      selectInput("arch", "Archetype", setNames(names(adhd_patients), sapply(adhd_patients, `[[`, "label"))),
+      sliderInput("wt", "Body weight (kg)", 18, 120, 32),
+      sliderInput("base", "Untreated ADHD-RS total (0-54)", 20, 54, 40),
+      sliderInput("sens", "Drug-response multiplier", 0.2, 2.5, 1, step = 0.05),
+      sliderInput("pbo", "Placebo/expectation response (fraction)", -0.2, 0.6, 0.21, step = 0.01),
+      checkboxInput("pbo_on", "Expectation context (trial / new prescription)", TRUE),
+      selectInput("cyp", "CYP2D6 phenotype", c("Extensive (EM)" = 1, "Intermediate (IM)" = 0.5, "Poor (PM)" = 0)),
+      selectInput("comt", "COMT Val158Met", c("Val/Val" = 1, "Val/Met" = 0.75, "Met/Met" = 0.5)),
+      sliderInput("hr0", "Resting HR (bpm)", 55, 110, 88),
+      sliderInput("sbp0", "SBP (mmHg)", 90, 140, 105),
+      h4("Treatment"),
+      selectInput("drug", "Drug", DRUGS, selected = "OROS methylphenidate"),
+      uiOutput("dose_ui"),
+      checkboxInput("titrate", "Weekly forced titration up to the dose", TRUE),
+      selectInput("drug2", "Add-on drug", DRUGS, selected = "None"),
+      conditionalPanel("input.drug2 != 'None'", uiOutput("dose2_ui"),
+                       sliderInput("start2", "Add-on starts on day", 0, 56, 0)),
+      sliderInput("weeks", "Simulated weeks", 1, 16, 8)
     ),
-    hr(),
-    h4("  Patient Parameters", style = "color:#ccc; margin-left:10px"),
-    sliderInput("wt",   "Body Weight (kg)", 20, 100, 70, step = 5),
-    sliderInput("age",  "Age (years)",       6, 65,  10, step = 1),
-    selectInput("cyp",  "CYP2D6 Phenotype",
-                choices = c("EM (normal)"=1, "IM (intermediate)"=0.5, "PM (poor)"=0.1),
-                selected = 1),
-    selectInput("subtype", "ADHD Subtype",
-                choices = c("Combined"="combined","Inattentive"="inattentive",
-                            "Hyperactive/Impulsive"="hyperactive")),
-    sliderInput("baseline_rs", "Baseline ADHD-RS (0–54)", 20, 54, 32, step = 1),
-    hr(),
-    h4("  Simulation Duration", style = "color:#ccc; margin-left:10px"),
-    sliderInput("weeks", "Weeks to simulate", 4, 26, 12, step = 2)
-  ),
-  dashboardBody(
-    tabItems(
-
-      ## ── Tab 1: Patient Profile ────────────────────────────────────────────
-      tabItem(tabName = "patient",
-        fluidRow(
-          box(title = "Patient Demographics & Diagnosis", width = 6, solidHeader = TRUE, status = "primary",
-            fluidRow(
-              column(6,
-                h4("Patient Summary"),
-                tableOutput("pt_summary")
-              ),
-              column(6,
-                h4("ADHD Diagnosis Criteria"),
-                tableOutput("dx_criteria")
-              )
-            )
-          ),
-          box(title = "Comorbidities & Risk Factors", width = 6, solidHeader = TRUE, status = "warning",
-            checkboxGroupInput("comorbid", "Select Comorbidities:",
-              choices = c("Anxiety Disorder"="anxiety",
-                          "Major Depression"="mdd",
-                          "Oppositional Defiant Disorder (ODD)"="odd",
-                          "Conduct Disorder"="cd",
-                          "Learning Disability"="ld",
-                          "Sleep Disturbance"="sleep",
-                          "Tic Disorder / Tourette"="tic",
-                          "Autism Spectrum"="asd"),
-              selected = c("anxiety")),
-            hr(),
-            h5("Genetic Risk Profile:"),
-            checkboxGroupInput("genetics", NULL,
-              choices = c("DAT1 10-repeat"="dat1",
-                          "DRD4 7-repeat"="drd4",
-                          "COMT Val/Val"="comt",
-                          "SNAP25 variant"="snap25"),
-              selected = c("drd4"))
-          )
-        ),
-        fluidRow(
-          box(title = "ADHD-RS Symptom Profile", width = 12, solidHeader = TRUE, status = "info",
-            plotOutput("pt_radar", height = "350px")
-          )
-        )
-      ),
-
-      ## ── Tab 2: Drug PK ───────────────────────────────────────────────────
-      tabItem(tabName = "pk",
-        fluidRow(
-          box(title = "Drug Selection & Dose", width = 4, solidHeader = TRUE, status = "primary",
-            radioButtons("drug_sel", "Select Drug:",
-              choices = c(
-                "Methylphenidate IR" = "mph_ir",
-                "Methylphenidate ER" = "mph_er",
-                "Amphetamine XR"     = "amp_xr",
-                "Atomoxetine"        = "atx",
-                "Guanfacine ER"      = "gfn",
-                "Viloxazine ER"      = "vlx"
-              ), selected = "mph_ir"),
-            uiOutput("dose_slider"),
-            hr(),
-            h5("PK Parameters (estimated):"),
-            tableOutput("pk_params_tbl")
-          ),
-          box(title = "Plasma Concentration-Time Profile (24 h)", width = 8, solidHeader = TRUE, status = "info",
-            plotlyOutput("pk_plot_24h", height = "350px")
-          )
-        ),
-        fluidRow(
-          box(title = "DAT / NET Occupancy vs Time", width = 6, solidHeader = TRUE, status = "warning",
-            plotlyOutput("occ_plot", height = "300px")
-          ),
-          box(title = "Steady-State PK Summary", width = 6, solidHeader = TRUE, status = "success",
-            tableOutput("pk_ss_tbl")
-          )
-        )
-      ),
-
-      ## ── Tab 3: DA/NE Dynamics ────────────────────────────────────────────
-      tabItem(tabName = "dane",
-        fluidRow(
-          box(title = "Drug & Dose", width = 3, solidHeader = TRUE, status = "primary",
-            selectInput("dane_drug", "Drug:",
-              choices = c("Untreated","MPH IR","MPH ER","AMP XR","ATX","GFN ER","VLX ER"),
-              selected = "MPH IR"),
-            uiOutput("dane_dose_ui"),
-            sliderInput("dane_days", "Days to simulate:", 1, 28, 7)
-          ),
-          box(title = "Synaptic DA & NE Levels", width = 9, solidHeader = TRUE, status = "info",
-            plotlyOutput("da_ne_plot", height = "400px")
-          )
-        ),
-        fluidRow(
-          box(title = "Inverted-U: DA Tone vs PFC Function", width = 6, solidHeader = TRUE, status = "warning",
-            plotlyOutput("invU_plot", height = "300px")
-          ),
-          box(title = "DA / NE Neurotransmitter Panel", width = 6, solidHeader = TRUE, status = "success",
-            plotlyOutput("nt_panel", height = "300px")
-          )
-        )
-      ),
-
-      ## ── Tab 4: PFC & Cognition ────────────────────────────────────────────
-      tabItem(tabName = "pfc",
-        fluidRow(
-          box(title = "Drug Selection", width = 3, solidHeader = TRUE, status = "primary",
-            selectInput("pfc_drug", "Drug:",
-              choices = c("Untreated","MPH IR","MPH ER","AMP XR","ATX","GFN ER","VLX ER"),
-              selected = "MPH IR"),
-            uiOutput("pfc_dose_ui")
-          ),
-          box(title = "PFC Tone & Cognitive Index Over Time", width = 9, solidHeader = TRUE, status = "info",
-            plotlyOutput("pfc_plot", height = "380px")
-          )
-        ),
-        fluidRow(
-          box(title = "Working Memory Index", width = 4, solidHeader = TRUE, status = "success",
-            plotlyOutput("wm_gauge", height = "220px")
-          ),
-          box(title = "Executive Function Index", width = 4, solidHeader = TRUE, status = "success",
-            plotlyOutput("ef_gauge", height = "220px")
-          ),
-          box(title = "Quality of Life Index", width = 4, solidHeader = TRUE, status = "success",
-            plotlyOutput("qol_gauge", height = "220px")
-          )
-        )
-      ),
-
-      ## ── Tab 5: Clinical Endpoints ─────────────────────────────────────────
-      tabItem(tabName = "endpoints",
-        fluidRow(
-          box(title = "Drug & Dose", width = 3, solidHeader = TRUE, status = "primary",
-            selectInput("ep_drug", "Drug:",
-              choices = c("Untreated","MPH IR","MPH ER","AMP XR","ATX","GFN ER","VLX ER"),
-              selected = "MPH IR"),
-            uiOutput("ep_dose_ui"),
-            hr(),
-            h5("Clinical Trial Benchmarks:"),
-            tableOutput("ep_bench_tbl")
-          ),
-          box(title = "ADHD-RS-5 Score Over Time", width = 9, solidHeader = TRUE, status = "info",
-            plotlyOutput("adhd_rs_plot", height = "380px")
-          )
-        ),
-        fluidRow(
-          box(title = "CGI-Severity", width = 6, solidHeader = TRUE, status = "warning",
-            plotlyOutput("cgi_plot", height = "280px")
-          ),
-          box(title = "Response & Remission Rates", width = 6, solidHeader = TRUE, status = "success",
-            h4("At Week 12:"),
-            tableOutput("resp_tbl")
-          )
-        )
-      ),
-
-      ## ── Tab 6: Scenario Comparison ────────────────────────────────────────
-      tabItem(tabName = "scenarios",
-        fluidRow(
-          box(title = "Scenario Setup", width = 3, solidHeader = TRUE, status = "primary",
-            checkboxGroupInput("sc_drugs", "Include in comparison:",
-              choices = c("Untreated","MPH IR 10mg TID","MPH ER 36mg QD",
-                          "AMP XR 20mg QD","ATX 80mg QD",
-                          "GFN ER 4mg QD","VLX ER 400mg QD"),
-              selected = c("Untreated","MPH IR 10mg TID","AMP XR 20mg QD","ATX 80mg QD"))
-          ),
-          box(title = "ADHD-RS-5 Trajectory — All Scenarios", width = 9, solidHeader = TRUE, status = "info",
-            plotlyOutput("sc_adhd_rs", height = "380px")
-          )
-        ),
-        fluidRow(
-          box(title = "12-Week Summary Table", width = 12, solidHeader = TRUE, status = "success",
-            DTOutput("sc_summary_dt")
-          )
-        )
-      ),
-
-      ## ── Tab 7: Biomarker Panel ────────────────────────────────────────────
-      tabItem(tabName = "biomarker",
-        fluidRow(
-          box(title = "Drug Selection", width = 3, solidHeader = TRUE, status = "primary",
-            selectInput("bm_drug", "Drug:",
-              choices = c("Untreated","MPH IR","MPH ER","AMP XR","ATX","GFN ER","VLX ER"),
-              selected = "AMP XR"),
-            uiOutput("bm_dose_ui"),
-            hr(),
-            h5("Biomarker Reference Ranges:"),
-            tableOutput("bm_ref_tbl")
-          ),
-          box(title = "Multi-Biomarker Panel", width = 9, solidHeader = TRUE, status = "info",
-            plotlyOutput("bm_panel_plot", height = "450px")
-          )
-        ),
-        fluidRow(
-          box(title = "DAT Occupancy & DA Levels", width = 6, solidHeader = TRUE, status = "warning",
-            plotlyOutput("bm_dat_plot", height = "280px")
-          ),
-          box(title = "NET Occupancy & NE Levels", width = 6, solidHeader = TRUE, status = "warning",
-            plotlyOutput("bm_net_plot", height = "280px")
-          )
-        )
+    mainPanel(width = 9,
+      tabsetPanel(id = "tabs",
+        tabPanel("1 Patient profile", br(),
+                 fluidRow(column(6, h4("Patient and genotype"), tableOutput("t_present")),
+                          column(6, h4("End-of-run summary"), tableOutput("t_summary"))),
+                 plotOutput("p_overview", height = 280)),
+        tabPanel("2 PK", br(), plotOutput("p_pk", height = 330), plotOutput("p_pk_day", height = 300)),
+        tabPanel("3 PD key indicators", br(), plotOutput("p_occ", height = 300), plotOutput("p_nt", height = 300)),
+        tabPanel("4 Clinical endpoints", br(), plotOutput("p_rs", height = 320), plotOutput("p_cgi", height = 250),
+                 tableOutput("t_resp")),
+        tabPanel("5 Day profile", br(), plotOutput("p_day", height = 330), plotOutput("p_comp", height = 300)),
+        tabPanel("6 Scenario comparison", br(),
+                 fluidRow(column(8, checkboxGroupInput("scen", NULL, inline = FALSE,
+                                    choiceNames = unname(sapply(adhd_scenarios, `[[`, "label")),
+                                    choiceValues = names(adhd_scenarios),
+                                    selected = c("placebo", "oros", "ldx", "atx", "gxr", "vlx"))),
+                          column(4, selectInput("scen_pt", "Patient", setNames(names(adhd_patients), sapply(adhd_patients, `[[`, "label"))),
+                                 actionButton("go_cmp", "Compare (8 weeks each)"))),
+                 plotOutput("p_cmp", height = 380), tableOutput("t_cmp")),
+        tabPanel("7 Biomarkers & safety", br(), tableOutput("t_bio"), plotOutput("p_cv", height = 300),
+                 plotOutput("p_pfc", height = 260)),
+        tabPanel("8 Virtual trial", br(),
+                 p("Runs the selected drug (with the titration setting) against placebo in a virtual population with the drug-response, placebo,",
+                   "CYP2D6, COMT and baseline variability used for validation. Endpoint ADHD-RS includes rating noise (SD 7)."),
+                 fluidRow(column(4, selectInput("vt_pop", "Population", c("child", "adult"))),
+                          column(4, sliderInput("vt_n", "Patients per arm", 20, 150, 60, step = 10)),
+                          column(4, br(), actionButton("go_vt", "Run virtual trial"))),
+                 plotOutput("p_vt", height = 320), tableOutput("t_vt")),
+        tabPanel("9 Validation", br(), uiOutput("cal_head"), tableOutput("t_cal"))
       )
     )
   )
 )
 
-## ---- Server -----------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Server
+# ---------------------------------------------------------------------------
 server <- function(input, output, session) {
-
-  ## ─── Helper: build event table ────────────────────────────────────────────
-  build_ev <- function(drug, dose_mg, weeks) {
-    n_days <- weeks * 7
-    switch(drug,
-      "Untreated"     = ev(amt=0, cmt="GUT1", time=0),
-      "MPH IR"        = ev(amt=dose_mg, cmt="GUT1", ii=8,  addl=n_days*3-1, time=0),
-      "MPH ER"        = ev(amt=dose_mg, cmt="GUT1", ii=24, addl=n_days-1,   time=0),
-      "MPH IR 10mg TID" = ev(amt=10, cmt="GUT1", ii=8,  addl=n_days*3-1, time=0),
-      "MPH ER 36mg QD"  = ev(amt=36, cmt="GUT1", ii=24, addl=n_days-1,   time=0),
-      "AMP XR"        = ev(amt=dose_mg, cmt="GUT2", ii=24, addl=n_days-1, time=0),
-      "AMP XR 20mg QD"= ev(amt=20, cmt="GUT2", ii=24, addl=n_days-1, time=0),
-      "ATX"           = ev(amt=dose_mg, cmt="GUT3", ii=24, addl=n_days-1, time=0),
-      "ATX 80mg QD"   = ev(amt=80, cmt="GUT3", ii=24, addl=n_days-1, time=0),
-      "GFN ER"        = ev(amt=dose_mg, cmt="GUT4", ii=24, addl=n_days-1, time=0),
-      "GFN ER 4mg QD" = ev(amt=4,  cmt="GUT4", ii=24, addl=n_days-1, time=0),
-      "VLX ER"        = ev(amt=dose_mg, cmt="GUT5", ii=24, addl=n_days-1, time=0),
-      "VLX ER 400mg QD"=ev(amt=400,cmt="GUT5", ii=24, addl=n_days-1, time=0)
-    )
+  observeEvent(input$arch, {
+    a <- archetype_defaults(input$arch)
+    updateSliderInput(session, "wt", value = a$wt); updateSliderInput(session, "base", value = a$base)
+    updateSliderInput(session, "hr0", value = a$hr0); updateSliderInput(session, "sbp0", value = a$sbp0)
+    updateSelectInput(session, "cyp", selected = a$cyp); updateSelectInput(session, "comt", selected = a$comt)
+  }, ignoreInit = TRUE)
+  dose_slider <- function(id, drug) {
+    r <- DOSE_RANGE[[drug]]
+    if (is.null(r)) return(NULL)
+    sliderInput(id, paste0("Dose (", DOSE_UNIT[[drug]], ")"), r[1], r[2], r[3], step = r[4])
   }
+  output$dose_ui  <- renderUI(dose_slider("dose", input$drug))
+  output$dose2_ui <- renderUI(dose_slider("dose2", input$drug2))
 
-  run_sim <- function(drug, dose, weeks, ka1_val = 1.2) {
-    ev_obj <- build_ev(drug, dose, weeks)
-    mrgsim(
-      mod %>% param(WT = input$wt, AGE = input$age,
-                    CYP2D6 = as.numeric(input$cyp),
-                    ADHD_RS_base = input$baseline_rs,
-                    ka1 = ka1_val),
-      ev = ev_obj, delta = 0.5, end = weeks * 168
-    ) %>% as_tibble()
-  }
+  sim <- eventReactive(input$go, {
+    inp <- reactiveValuesToList(input)
+    if (is.null(inp$dose) && input$drug != "None") inp$dose <- DOSE_RANGE[[input$drug]][3]
+    if (is.null(inp$dose2) && input$drug2 != "None") inp$dose2 <- DOSE_RANGE[[input$drug2]][3]
+    run_user(inp)
+  }, ignoreNULL = FALSE)
 
-  ## ─── Tab 1: Patient profile ───────────────────────────────────────────────
-  output$pt_summary <- renderTable({
-    data.frame(
-      Parameter = c("Age","Weight","CYP2D6","ADHD Subtype","Baseline ADHD-RS"),
-      Value = c(paste(input$age, "yr"), paste(input$wt, "kg"),
-                c("1"="EM","0.5"="IM","0.1"="PM")[input$cyp],
-                input$subtype, input$baseline_rs)
-    )
+  output$t_present <- renderTable({
+    s <- sim(); p <- s$par
+    data.frame(Item = c("Body weight", "Untreated ADHD-RS", "CGI-S (derived)", "CYP2D6 activity", "COMT activity",
+                        "Untreated PFC DA (x Val/Val)", "Drug-response multiplier", "Placebo response (max)"),
+               Value = c(sprintf("%.0f kg", p$WT), sprintf("%.0f", p$BASE), sprintf("%.1f", 1.5 + 0.09 * p$BASE),
+                         p$AS2D6, p$COMT, sprintf("%.2f", s$out$PFC_DA[1]), p$SENS,
+                         if (p$PBO_ON > 0) sprintf("%.0f %%", 100 * p$PBOMAX) else "off"))
+  })
+  output$t_summary <- renderTable({
+    s <- sim(); o <- s$out; f <- o[nrow(o), ]; l <- s$last
+    data.frame(Item = c("ADHD-RS at end", "Change from baseline", "% improvement", "CGI-S", "Peak DAT occupancy (last day)",
+                        "Peak NET occupancy (last day)", "Mean HR change", "Mean SBP change"),
+               Value = c(sprintf("%.1f", f$ADHDRS), sprintf("%+.1f", f$ADHDRS - o$ADHDRS[1]),
+                         sprintf("%.0f %%", 100 * (1 - f$ADHDRS / o$ADHDRS[1])), sprintf("%.1f", f$CGIS),
+                         sprintf("%.0f %%", 100 * max(l$DAT_occ)), sprintf("%.0f %%", 100 * max(l$NET_occ)),
+                         sprintf("%+.1f bpm", mean(l$HR_bpm) - o$HR_bpm[1]), sprintf("%+.1f mmHg", mean(l$SBP_mmHg) - o$SBP_mmHg[1])))
+  })
+  output$p_overview <- renderPlot(lineplot(sim()$out, c("ADHDRS", "SYMPT"), c("Rated ADHD-RS", "Momentary symptom level"),
+                                           "ADHD-RS (0-54)", title = "Symptoms over the run"))
+
+  output$p_pk <- renderPlot({
+    o <- sim()$out
+    dd <- rbind(data.frame(x = o$time / 168, v = o$MPH_ngmL, d = "Methylphenidate (ng/mL)"),
+                data.frame(x = o$time / 168, v = o$DAMP_ngmL, d = "d-Amphetamine (ng/mL)"),
+                data.frame(x = o$time / 168, v = o$ATX_ngmL, d = "Atomoxetine (ng/mL)"),
+                data.frame(x = o$time / 168, v = o$GXR_ngmL, d = "Guanfacine (ng/mL)"),
+                data.frame(x = o$time / 168, v = o$VLX_ugmL, d = "Viloxazine (ug/mL)"))
+    dd <- dd[dd$d %in% unique(dd$d[dd$v > 1e-6]), ]
+    if (!nrow(dd)) return(ggplot() + annotate("text", 0, 0, label = "No drug selected") + theme_void())
+    ggplot(dd, aes(x, v)) + geom_line(colour = PAL[1]) + facet_wrap(~d, scales = "free_y") +
+      labs(x = "Week", y = "Plasma concentration (sampled daily at 08:00 = trough)", title = "Daily trough concentrations") + THEME
+  })
+  output$p_pk_day <- renderPlot({
+    l <- sim()$last
+    dd <- rbind(data.frame(h = l$h, v = l$MPH_ngmL, d = "Methylphenidate (ng/mL)"),
+                data.frame(h = l$h, v = l$DAMP_ngmL, d = "d-Amphetamine (ng/mL)"),
+                data.frame(h = l$h, v = l$ATX_ngmL, d = "Atomoxetine (ng/mL)"),
+                data.frame(h = l$h, v = l$GXR_ngmL, d = "Guanfacine (ng/mL)"),
+                data.frame(h = l$h, v = l$VLX_ugmL, d = "Viloxazine (ug/mL)"))
+    dd <- dd[dd$d %in% unique(dd$d[dd$v > 1e-6]), ]
+    if (!nrow(dd)) return(ggplot() + annotate("text", 0, 0, label = "No drug selected") + theme_void())
+    ggplot(dd, aes(h, v)) + geom_line(colour = PAL[2], linewidth = 0.8) + facet_wrap(~d, scales = "free_y") +
+      scale_x_continuous(breaks = seq(0, 24, 4), labels = sprintf("%02d:00", (8 + seq(0, 24, 4)) %% 24)) +
+      labs(x = "Clock time (last simulated day)", y = "Concentration", title = "Steady-state profile on the last day") + THEME
   })
 
-  output$dx_criteria <- renderTable({
-    data.frame(
-      Criterion = c("Symptoms ≥6 inattentive", "Symptoms ≥6 hyperactive",
-                    "Duration ≥6 months", "Present before age 12",
-                    "≥2 settings", "DSM-5 diagnosis"),
-      Met = c("Yes","Yes","Yes","Yes","Yes","Yes")
-    )
+  output$p_occ <- renderPlot({
+    l <- sim()$last
+    lineplot(l, c("DAT_occ", "NET_occ", "A2A_occ"), c("DAT occupancy", "NET occupancy", "alpha2A activation by guanfacine"),
+             "fraction", xlab = "Hours after 08:00 dose (last day)", x = l$h, title = "Transporter and receptor engagement") + ylim(0, 1)
+  })
+  output$p_nt <- renderPlot({
+    l <- sim()$last
+    lineplot(l, c("STR_DA", "PFC_DA", "PFC_NE"), c("Striatal DA", "PFC DA", "PFC NE"), "x untreated reference",
+             xlab = "Hours after 08:00 dose (last day)", x = l$h, hl = 1, title = "Synaptic catecholamines")
   })
 
-  output$pt_radar <- renderPlot({
-    df <- data.frame(
-      Domain = c("Inattention","Hyperactivity","Impulsivity",
-                 "Working Memory","Executive Function","Emotional Regulation"),
-      Severity = c(8, 6, 7, 4, 4, 6)
-    )
-    ggplot(df, aes(x = Domain, y = Severity)) +
-      geom_col(fill = "#1565C0", alpha = 0.7) +
-      coord_polar() +
-      ylim(0, 9) +
-      labs(title = "ADHD Symptom Severity Profile") +
-      theme_minimal()
+  output$p_rs <- renderPlot({
+    o <- sim()$out; b <- o$ADHDRS[1]
+    lineplot(o, c("ADHDRS"), c("Rated ADHD-RS"), "ADHD-RS total (0-54)", hl = c(b, 0.6 * b, 18),
+             title = "ADHD-RS (dashed: baseline, 40 % reduction, symptomatic remission <= 18)")
+  })
+  output$p_cgi <- renderPlot(lineplot(sim()$out, "CGIS", "CGI-S (derived from ADHD-RS)", "CGI-S (1-7)", hl = c(3, 4)))
+  output$t_resp <- renderTable({
+    o <- sim()$out; b <- o$ADHDRS[1]
+    wk <- seq(1, floor(max(o$time) / 168))
+    rs <- sapply(wk, function(w) o$ADHDRS[which.min(abs(o$time - 168 * w))])
+    data.frame(Week = wk, ADHD_RS = round(rs, 1), Change = sprintf("%+.1f", rs - b),
+               Reduction = sprintf("%.0f %%", 100 * (1 - rs / b)),
+               Response_30 = ifelse(rs <= 0.7 * b, "yes", "no"), Response_40 = ifelse(rs <= 0.6 * b, "yes", "no"),
+               Remission_18 = ifelse(rs <= 18, "yes", "no"))
   })
 
-  ## ─── Tab 2: Drug PK ──────────────────────────────────────────────────────
-  output$dose_slider <- renderUI({
-    limits <- list(
-      mph_ir = c(5, 60, 10), mph_er = c(18, 72, 36),
-      amp_xr = c(5, 40, 20), atx = c(10, 100, 80),
-      gfn = c(1, 7, 4), vlx = c(100, 600, 400)
-    )
-    lims <- limits[[input$drug_sel]]
-    sliderInput("pk_dose", "Dose (mg):", lims[1], lims[2], lims[3])
+  output$p_day <- renderPlot({
+    l <- sim()$last
+    ggplot(l, aes(h)) +
+      annotate("rect", xmin = 14, xmax = 24, ymin = -Inf, ymax = Inf, alpha = 0.12, fill = "grey30") +
+      geom_line(aes(y = E_drug, colour = "Instantaneous drug effect (fraction)"), linewidth = 0.9) +
+      geom_line(aes(y = TOLER, colour = "Acute tolerance state"), linewidth = 0.7) +
+      scale_colour_manual(values = PAL[c(2, 4)], name = NULL) +
+      scale_x_continuous(breaks = seq(0, 24, 2), labels = sprintf("%02d:00", (8 + seq(0, 24, 2)) %% 24)) +
+      labs(x = "Clock time (shaded: asleep)", y = NULL, title = "Within-day effect on the last day") + THEME
+  })
+  output$p_comp <- renderPlot({
+    l <- sim()$last
+    lineplot(l, c("G_D1", "G_A2", "G_ST", "ADAPT"), c("PFC D1 gain", "PFC alpha2A gain (net of alpha1)", "Striatal DA gain", "PFC consolidation"),
+             "gain", xlab = "Hours after 08:00", x = l$h, hl = 0, title = "Effect components")
   })
 
-  pk_data <- reactive({
-    req(input$pk_dose)
-    drug_map <- c(mph_ir="MPH IR", mph_er="MPH ER", amp_xr="AMP XR",
-                  atx="ATX", gfn="GFN ER", vlx="VLX ER")
-    ka1v <- ifelse(input$drug_sel == "mph_er", 0.4, 1.2)
-    run_sim(drug_map[[input$drug_sel]], input$pk_dose, 1, ka1v) %>%
-      filter(time <= 30)
+  cmp <- eventReactive(input$go_cmp, {
+    shiny::req(length(input$scen) > 0)
+    do.call(rbind, lapply(input$scen, function(k) adhd_scenario(mod, k, days = 56, patient = input$scen_pt, delta = 6)))
   })
-
-  cp_col <- reactive({
-    c(mph_ir="Cp_MPH_nM", mph_er="Cp_MPH_nM", amp_xr="Cp_AMP_nM",
-      atx="Cp_ATX_nM", gfn="Cp_GFN_nM", vlx="Cp_VLX_nM")[input$drug_sel]
+  output$p_cmp <- renderPlot({
+    d <- cmp(); d <- d[abs(d$time / 24 - round(d$time / 24)) < 1e-6, ]
+    dd <- rbind(data.frame(week = d$time / 168, value = d$ADHDRS, label = d$label, what = "ADHD-RS (08:00)"),
+                data.frame(week = d$time / 168, value = d$HR_bpm, label = d$label, what = "Heart rate (bpm, 08:00)"))
+    ggplot(dd, aes(week, value, colour = label)) + geom_line(linewidth = 0.8) + facet_wrap(~what, scales = "free_y") +
+      scale_colour_manual(values = rep(PAL, 3), name = NULL) + labs(x = "Week", y = NULL) +
+      THEME + guides(colour = guide_legend(ncol = 2))
   })
-
-  output$pk_plot_24h <- renderPlotly({
-    df <- pk_data(); col <- cp_col()
-    p <- ggplot(df, aes(x = time, y = .data[[col]])) +
-      geom_line(color = "#1565C0", linewidth = 1.2) +
-      labs(x = "Time (h)", y = "Plasma Concentration (nM)",
-           title = paste(input$drug_sel, "PK")) +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$occ_plot <- renderPlotly({
-    df <- pk_data()
-    p <- df %>%
-      select(time, DAT_occ, NET_occ) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(x = time, y = value*100, color = name)) +
-      geom_line(linewidth = 1) +
-      labs(x = "Time (h)", y = "Occupancy (%)", color = "Target") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$pk_params_tbl <- renderTable({
-    drug_params <- list(
-      mph_ir = data.frame(Param=c("t½","Tmax","F%","ki_DAT"),
-                          Value=c("2.5h","1.5h","22%","34nM")),
-      mph_er = data.frame(Param=c("t½","Tmax","F%","ki_DAT"),
-                          Value=c("8h","6–8h","22%","34nM")),
-      amp_xr = data.frame(Param=c("t½","Tmax","F%","ki_DAT"),
-                          Value=c("9–14h","7h","75%","100nM")),
-      atx    = data.frame(Param=c("t½","Tmax","F%","ki_NET"),
-                          Value=c("5h(EM)","1–2h","63%","2nM")),
-      gfn    = data.frame(Param=c("t½","Tmax","F%","ki_α2A"),
-                          Value=c("17h","5h","80%","1nM")),
-      vlx    = data.frame(Param=c("t½","Tmax","F%","ki_NET"),
-                          Value=c("7h","5h","88%","42nM"))
-    )
-    drug_params[[input$drug_sel]]
-  })
-
-  output$pk_ss_tbl <- renderTable({
-    data.frame(
-      Metric = c("Cmax (nM)", "AUC24 (nM·h)", "DAT_occ_max (%)", "NET_occ_max (%)"),
-      Value  = c("—", "—", "—", "—")
-    )
-  })
-
-  ## ─── Tab 3: DA/NE Dynamics ───────────────────────────────────────────────
-  output$dane_dose_ui <- renderUI({
-    req(input$dane_drug)
-    drug_defaults <- c("Untreated"=0,"MPH IR"=10,"MPH ER"=36,
-                       "AMP XR"=20,"ATX"=80,"GFN ER"=4,"VLX ER"=400)
-    sliderInput("dane_dose", "Dose (mg):", 0, 600,
-                value = drug_defaults[[input$dane_drug]])
-  })
-
-  dane_sim <- reactive({
-    req(input$dane_dose)
-    run_sim(input$dane_drug, input$dane_dose, max(1, input$dane_days/7)) %>%
-      filter(time <= input$dane_days * 24)
-  })
-
-  output$da_ne_plot <- renderPlotly({
-    df <- dane_sim()
-    p <- df %>%
-      select(time, DA_syn, NE_syn) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(x = time/24, y = value, color = name)) +
-      geom_line(linewidth = 1.2) +
-      geom_hline(yintercept = c(1.0, 0.8), linetype = "dashed", alpha = 0.5) +
-      labs(x = "Day", y = "Concentration (nM)", color = "Transmitter") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$invU_plot <- renderPlotly({
-    da_seq <- seq(0, 5, by = 0.05)
-    inv_u  <- data.frame(DA = da_seq,
-                          PFC = exp(-(da_seq - 2.0)^2 / (2 * 1.5^2)))
-    current_da <- if (nrow(dane_sim()) > 0) tail(dane_sim()$DA_syn, 1) else 1.0
-    p <- ggplot(inv_u, aes(x = DA, y = PFC)) +
-      geom_line(color = "steelblue", linewidth = 1.5) +
-      geom_vline(xintercept = 1.0, color = "red", linetype = "dashed") +
-      geom_vline(xintercept = current_da, color = "green", linewidth = 1) +
-      annotate("text", x = 1.0, y = 0.9, label = "ADHD\nbaseline", color="red", size=3) +
-      annotate("text", x = current_da + 0.1, y = 0.85,
-               label = paste0("Drug\n[", round(current_da,2)," nM]"),
-               color="green", size=3) +
-      labs(x = "[DA] PFC (nM)", y = "PFC Function Index",
-           title = "Inverted-U (Arnsten)") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$nt_panel <- renderPlotly({
-    df <- dane_sim()
-    p <- df %>%
-      select(time, DAT_occ, NET_occ) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(x = time/24, y = value*100, color = name)) +
-      geom_line(linewidth = 1) +
-      labs(x = "Day", y = "Occupancy (%)", color = "Transporter") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  ## ─── Tab 4: PFC & Cognition ──────────────────────────────────────────────
-  output$pfc_dose_ui <- renderUI({
-    defaults <- c("Untreated"=0,"MPH IR"=10,"MPH ER"=36,
-                  "AMP XR"=20,"ATX"=80,"GFN ER"=4,"VLX ER"=400)
-    sliderInput("pfc_dose", "Dose (mg):", 0, 600, defaults[[input$pfc_drug]])
-  })
-
-  pfc_sim <- reactive({
-    req(input$pfc_dose)
-    run_sim(input$pfc_drug, input$pfc_dose, input$weeks)
-  })
-
-  output$pfc_plot <- renderPlotly({
-    df <- pfc_sim()
-    p <- df %>%
-      select(time, PFC_DA, PFC_NE, WM_idx, ExecFun) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(x = time/168, y = value, color = name)) +
-      geom_line(linewidth = 1.1) +
-      labs(x = "Week", y = "Index (0–1)", color = "Variable") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  make_gauge <- function(val, title) {
-    plot_ly(type = "indicator", mode = "gauge+number",
-      value = round(val * 100),
-      title = list(text = title),
-      gauge = list(
-        axis = list(range = list(0, 100)),
-        bar  = list(color = "#1565C0"),
-        steps = list(
-          list(range = c(0,40),  color = "#EF9A9A"),
-          list(range = c(40,65), color = "#FFF9C4"),
-          list(range = c(65,100),color = "#C8E6C9")
-        )
-      )
-    ) %>% layout(margin = list(t=50))
-  }
-
-  output$wm_gauge  <- renderPlotly({ make_gauge(tail(pfc_sim()$WM_idx,1), "Working Memory (%)") })
-  output$ef_gauge  <- renderPlotly({ make_gauge(tail(pfc_sim()$ExecFun,1), "Exec. Function (%)") })
-  output$qol_gauge <- renderPlotly({ make_gauge(tail(pfc_sim()$QoL_idx,1), "Quality of Life (%)") })
-
-  ## ─── Tab 5: Clinical Endpoints ───────────────────────────────────────────
-  output$ep_dose_ui <- renderUI({
-    defaults <- c("Untreated"=0,"MPH IR"=10,"MPH ER"=36,
-                  "AMP XR"=20,"ATX"=80,"GFN ER"=4,"VLX ER"=400)
-    sliderInput("ep_dose","Dose (mg):",0,600,defaults[[input$ep_drug]])
-  })
-
-  ep_sim <- reactive({
-    req(input$ep_dose)
-    run_sim(input$ep_drug, input$ep_dose, input$weeks)
-  })
-
-  output$adhd_rs_plot <- renderPlotly({
-    df <- ep_sim()
-    p <- ggplot(df, aes(x = time/168, y = ADHD_RS)) +
-      geom_line(color="#1565C0", linewidth=1.3) +
-      geom_hline(yintercept = input$baseline_rs * 0.5,
-                 linetype = "dashed", color = "green") +
-      annotate("text", x = 2, y = input$baseline_rs * 0.5 + 0.5,
-               label = "50% reduction threshold", color = "green", size = 3) +
-      labs(x = "Week", y = "ADHD-RS-5 Total Score",
-           title = paste("ADHD-RS-5:", input$ep_drug)) +
-      scale_y_reverse(limits = c(input$baseline_rs + 2, 5)) +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$cgi_plot <- renderPlotly({
-    df <- ep_sim()
-    p <- ggplot(df, aes(x = time/168, y = CGI_S)) +
-      geom_line(color="#E65100", linewidth=1.3) +
-      labs(x = "Week", y = "CGI-Severity (1–7)", title = "CGI-S") +
-      scale_y_reverse(limits = c(5.5, 1)) +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$ep_bench_tbl <- renderTable({
-    data.frame(
-      Drug = c("MPH IR","AMP XR","ATX","GFN ER","VLX ER"),
-      RS_reduction = c("-10","-12","-8","-7","-8"),
-      Response_pct = c("60%","65%","50%","45%","47%"),
-      Source = c("MTA","Biederman02","Michelson01","Sallee09","Nasser21")
-    )
-  })
-
-  output$resp_tbl <- renderTable({
-    df <- ep_sim() %>% filter(time == max(time))
-    data.frame(
-      Metric = c("ADHD-RS reduction","% Response (≥25%)","CGI-S final","QoL final"),
-      Value  = c(round(input$baseline_rs - df$ADHD_RS, 1),
-                 ifelse((input$baseline_rs - df$ADHD_RS) / input$baseline_rs >= 0.25, "Yes","No"),
-                 round(df$CGI_S, 1),
-                 round(df$QoL_idx, 2))
-    )
-  })
-
-  ## ─── Tab 6: Scenario Comparison ──────────────────────────────────────────
-  sc_sim_all <- reactive({
-    weeks <- input$weeks
-    scenarios <- list(
-      "Untreated"       = list(ev=ev(amt=0,cmt="GUT1",time=0)),
-      "MPH IR 10mg TID" = list(ev=ev(amt=10,cmt="GUT1",ii=8, addl=weeks*7*3-1,time=0)),
-      "MPH ER 36mg QD"  = list(ev=ev(amt=36,cmt="GUT1",ii=24,addl=weeks*7-1,time=0)),
-      "AMP XR 20mg QD"  = list(ev=ev(amt=20,cmt="GUT2",ii=24,addl=weeks*7-1,time=0)),
-      "ATX 80mg QD"     = list(ev=ev(amt=80,cmt="GUT3",ii=24,addl=weeks*7-1,time=0)),
-      "GFN ER 4mg QD"   = list(ev=ev(amt=4, cmt="GUT4",ii=24,addl=weeks*7-1,time=0)),
-      "VLX ER 400mg QD" = list(ev=ev(amt=400,cmt="GUT5",ii=24,addl=weeks*7-1,time=0))
-    )
-    sel <- input$sc_drugs
-    bind_rows(lapply(sel, function(s) {
-      if (!s %in% names(scenarios)) return(NULL)
-      mrgsim(mod %>% param(WT=input$wt, AGE=input$age, CYP2D6=as.numeric(input$cyp),
-                            ADHD_RS_base=input$baseline_rs),
-             ev = scenarios[[s]]$ev, delta=24, end=weeks*168) %>%
-        as_tibble() %>% mutate(scenario=s, week=time/168)
+  output$t_cmp <- renderTable({
+    d <- cmp()
+    do.call(rbind, lapply(split(d, d$scenario), function(o) {
+      b <- o$ADHDRS[1]; e <- adhd_at_day(o, 56)
+      last <- o[o$time >= 24 * 55, ]
+      data.frame(Scenario = o$label[1], Week1 = round(adhd_at_day(o, 7), 1), Week4 = round(adhd_at_day(o, 28), 1),
+                 Week8 = round(e, 1), Reduction = sprintf("%.0f %%", 100 * (1 - e / b)),
+                 HR_change = sprintf("%+.1f", mean(last$HR_bpm) - o$HR_bpm[1]),
+                 SBP_change = sprintf("%+.1f", mean(last$SBP_mmHg) - o$SBP_mmHg[1]))
     }))
   })
 
-  output$sc_adhd_rs <- renderPlotly({
-    df <- sc_sim_all()
-    req(nrow(df) > 0)
-    p <- ggplot(df, aes(x=week, y=ADHD_RS, color=scenario)) +
-      geom_line(linewidth=1.2) +
-      scale_y_reverse() +
-      labs(x="Week", y="ADHD-RS-5", color="Treatment") +
-      theme_bw()
-    ggplotly(p)
+  output$t_bio <- renderTable({
+    s <- sim(); l <- s$last; o <- s$out
+    data.frame(Marker = c("Peak DAT occupancy (PET)", "Peak NET occupancy (PET)", "Peak striatal DA (x ref)",
+                          "Peak PFC DA (x ref)", "Peak PFC NE (x ref)", "PFC function index (mean, 0-1)",
+                          "Resting HR, day mean", "SBP, day mean"),
+               Value = c(sprintf("%.0f %%", 100 * max(l$DAT_occ)), sprintf("%.0f %%", 100 * max(l$NET_occ)),
+                         sprintf("%.2f", max(l$STR_DA)), sprintf("%.2f", max(l$PFC_DA)), sprintf("%.2f", max(l$PFC_NE)),
+                         sprintf("%.2f", mean(l$PFC_fun)), sprintf("%.0f bpm (%+.1f)", mean(l$HR_bpm), mean(l$HR_bpm) - o$HR_bpm[1]),
+                         sprintf("%.0f mmHg (%+.1f)", mean(l$SBP_mmHg), mean(l$SBP_mmHg) - o$SBP_mmHg[1])),
+               Reference = c("~50 % at 0.25 mg/kg MPH (Volkow 1998)", "ED50 0.14 mg/kg MPH (Hannestad 2010); >90 % ATX (Ding 2014)",
+                             "", "", "", "", "stimulants/ATX +2-5 bpm; GXR -5 bpm", "+1-3 mmHg; GXR -3 mmHg"))
+  })
+  output$p_cv <- renderPlot({
+    o <- sim()$out
+    dd <- rbind(data.frame(x = o$time / 168, v = o$HR_bpm - o$HR_bpm[1], m = "Heart rate change (bpm)"),
+                data.frame(x = o$time / 168, v = o$SBP_mmHg - o$SBP_mmHg[1], m = "SBP change (mmHg)"))
+    ggplot(dd, aes(x, v)) + geom_line(colour = PAL[2]) + facet_wrap(~m, scales = "free_y") +
+      geom_hline(yintercept = 0, linetype = 2, colour = "grey45") + labs(x = "Week", y = NULL, title = "Cardiovascular (hourly)") + THEME
+  })
+  output$p_pfc <- renderPlot(lineplot(sim()$out, c("PFC_fun", "ADAPT"), c("PFC function index", "PFC consolidation state"), "",
+                                      title = "Prefrontal function"))
+
+  vt <- eventReactive(input$go_vt, {
+    vp <- adhd_vpop(input$vt_n, input$vt_pop, seed = 99)
+    reg <- drug_reg(input$drug, if (is.null(input$dose)) DOSE_RANGE[[input$drug]][3] else input$dose, 0, input$titrate)
+    days <- input$weeks * 7
+    rbind(cbind(adhd_trial(mod, vp, list(), days), arm = "Placebo"),
+          cbind(adhd_trial(mod, vp, reg, days), arm = input$drug))
+  })
+  output$p_vt <- renderPlot({
+    d <- vt()
+    ggplot(d, aes(arm, chg, fill = arm)) + geom_boxplot(alpha = 0.5, outlier.shape = NA) +
+      geom_jitter(width = 0.15, size = 1, alpha = 0.5) + scale_fill_manual(values = PAL[c(1, 2)], guide = "none") +
+      labs(x = NULL, y = "Change in ADHD-RS at endpoint", title = "Virtual trial") + THEME
+  })
+  output$t_vt <- renderTable({
+    d <- vt()
+    s <- do.call(rbind, lapply(split(d, d$arm), function(x) data.frame(Arm = x$arm[1], N = nrow(x),
+      Mean_change = round(mean(x$chg), 1), SD = round(sd(x$chg), 1), Responders_40 = sprintf("%.0f %%", 100 * mean(x$pct >= 40)),
+      dHR = round(mean(x$dHR), 1), dSBP = round(mean(x$dSBP), 1))))
+    pl <- d$chg[d$arm == "Placebo"]; ac <- d$chg[d$arm != "Placebo"]
+    smd <- round((mean(pl) - mean(ac)) / sqrt((var(pl) + var(ac)) / 2), 2)
+    s$SMD_vs_placebo <- ifelse(s$Arm == "Placebo", "", format(smd))
+    s
   })
 
-  output$sc_summary_dt <- renderDT({
-    df <- sc_sim_all()
-    req(nrow(df) > 0)
-    df %>%
-      filter(near(week, input$weeks, tol=0.5)) %>%
-      group_by(scenario) %>%
-      summarise(
-        `ADHD-RS Final`    = round(mean(ADHD_RS), 1),
-        `Reduction`        = round(mean(input$baseline_rs - ADHD_RS), 1),
-        `Response (%)`     = round(mean(response_pct), 1),
-        `CGI-S Final`      = round(mean(CGI_S), 1),
-        `WM Index`         = round(mean(WM_idx), 2),
-        `Exec Fun Index`   = round(mean(ExecFun), 2),
-        `QoL Index`        = round(mean(QoL_idx), 2)
-      ) %>%
-      arrange(`ADHD-RS Final`) %>%
-      datatable(options = list(pageLength = 10), rownames = FALSE)
+  output$cal_head <- renderUI({
+    if (!file.exists(CAL_FILE)) return(p("Run Rscript adhd_mrgsolve_model.R to create adhd_calibration.csv."))
+    t <- read.csv(CAL_FILE); p(sprintf("%d of %d targets within range (use = calibration / prediction / structural).", sum(t$pass), nrow(t)))
   })
-
-  ## ─── Tab 7: Biomarker Panel ──────────────────────────────────────────────
-  output$bm_dose_ui <- renderUI({
-    defaults <- c("Untreated"=0,"MPH IR"=10,"MPH ER"=36,
-                  "AMP XR"=20,"ATX"=80,"GFN ER"=4,"VLX ER"=400)
-    sliderInput("bm_dose","Dose (mg):",0,600,defaults[[input$bm_drug]])
-  })
-
-  bm_sim <- reactive({
-    req(input$bm_dose)
-    run_sim(input$bm_drug, input$bm_dose, input$weeks)
-  })
-
-  output$bm_panel_plot <- renderPlotly({
-    df <- bm_sim()
-    p <- df %>%
-      select(time, DAT_occ, NET_occ, DA_syn, NE_syn, PFC_DA, PFC_NE, WM_idx, ExecFun) %>%
-      pivot_longer(-time, names_to = "biomarker", values_to = "value") %>%
-      ggplot(aes(x = time/168, y = value, color = biomarker)) +
-      geom_line(linewidth = 0.9) +
-      facet_wrap(~biomarker, scales = "free_y", ncol = 3) +
-      labs(x = "Week", y = "Value") +
-      theme_bw() + theme(legend.position = "none")
-    ggplotly(p)
-  })
-
-  output$bm_dat_plot <- renderPlotly({
-    df <- bm_sim()
-    p <- df %>% select(time, DAT_occ, DA_syn) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(x=time/168, y=value, color=name)) +
-      geom_line(linewidth=1) +
-      labs(x="Week", y="Value", color="Biomarker") + theme_bw()
-    ggplotly(p)
-  })
-
-  output$bm_net_plot <- renderPlotly({
-    df <- bm_sim()
-    p <- df %>% select(time, NET_occ, NE_syn) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(x=time/168, y=value, color=name)) +
-      geom_line(linewidth=1) +
-      labs(x="Week", y="Value", color="Biomarker") + theme_bw()
-    ggplotly(p)
-  })
-
-  output$bm_ref_tbl <- renderTable({
-    data.frame(
-      Biomarker = c("DAT occupancy","NET occupancy","Synaptic DA","Synaptic NE"),
-      ADHD = c("~0%","~0%","1.0 nM","0.8 nM"),
-      Therapeutic = c("50–80%","70–90%","1.5–2.5 nM","1.2–2.0 nM")
-    )
-  })
+  output$t_cal <- renderTable({ if (file.exists(CAL_FILE)) read.csv(CAL_FILE) })
 }
 
-## ---- Launch -----------------------------------------------------------------
 shinyApp(ui, server)
