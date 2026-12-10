@@ -160,6 +160,7 @@ ABMD     : 0.25  : Max fractional BMD loss from GC excess
 KGROW    : 0.0036 : Gompertz growth rate constant (1/day) - CAL jointly with the kill slopes: Sz-M PFS 2.1 mo, GALACTIC linsitinib = placebo; v1 0.0047
 TVMAX    : 20000 : Carrying capacity (mL)
 TUM0     : 120   : Initial sensitive tumour volume (mL)
+TUMREF   : 122   : Reference tumour volume for secretory output and IGF2 release (mL) - the typical presenting burden; TFRAC = 1 here
 TUMR0    : 2.0   : Initial resistant clone volume (mL)
 KRES     : 2e-4  : Selection flux into the resistant clone (1/day)
 FRESK    : 0.12  : Residual chemo sensitivity of the resistant clone
@@ -433,10 +434,14 @@ dxdt_STCAP = KSTCAP * (1.0 - STCAP)  - KLYS * LYSD * STCAP;
 //  CORTISOL: two inputs (adrenal + tumour + oral HC), one INDUCED clearance
 // =======================================================================
 double TUMTOT  = TUMS + TUMR;
-// Saturating burden term, = 1 at the baseline tumour volume and -> 2 as the
-// burden grows. Secretory output and IGF2 release per unit volume FALL as the
-// tumour enlarges (dedifferentiation, necrosis), so neither may scale linearly.
-double TFRAC   = 2.0 * TUMTOT / (TUMTOT + TUM0 + 1e-9);
+// Saturating burden term, = 1 at the REFERENCE tumour volume (TUMREF) and -> 2
+// as the burden grows. Secretory output and IGF2 release per unit volume FALL
+// as the tumour enlarges (dedifferentiation, necrosis), so neither may scale
+// linearly. v2: normalised to a FIXED reference volume, not to each patient
+// own TUM0 - with TUM0 in the denominator a 50 mL and a 1,500 mL tumour
+// secreted identically at baseline, and in a virtual population with variable
+// baseline burden that is wrong.
+double TFRAC   = 2.0 * TUMTOT / (TUMTOT + TUMREF);
 double SYNADR  = SYNNORM * ADRN * ACTH * ENZBLK;
 double SYNTUMf = SYNTUM * SECRETOR * STCAP * TFRAC * ENZBLK;
 double ENZV    = 1.0 + INDVIC * (ENZ - 1.0);
@@ -1119,6 +1124,17 @@ acc_validate <- function(n = 300, file = "acc_calibration.csv") {
   add("Steady state", "Secretor presents Cushingoid: free cortisol day 0 vs day 30 (ratio)",
       sp$CFREEo[31] / sp$CFREEo[1], "1", 0.95, 1.05, "struct",
       "v1 started secretors at normal cortisol")
+
+  ## Secretory output must scale with tumour burden, not with the patient own
+  ## baseline: v1 normalised TFRAC to TUM0, so a 50 mL and a 1,500 mL secretor
+  ## produced the same cortisol on day 0.
+  sm <- run(ev(amt = 0, cmt = "MITG"), end = 1, delta = 1, SECRETOR = 1,
+            TUM0 = 50, KGROW = 0)
+  sb <- run(ev(amt = 0, cmt = "MITG"), end = 1, delta = 1, SECRETOR = 1,
+            TUM0 = 1500, KGROW = 0)
+  add("Steady state", "Presenting free cortisol, 1500 mL vs 50 mL secreting tumour (ratio)",
+      sb$CFREEo[1] / sm$CFREEo[1], "> 1 (larger tumour secretes more)", 1.2, 10,
+      "struct", "v1 normalised secretion to the patient own baseline volume")
 
   ## ---- mitotane PK -------------------------------------------------------
   hd <- run(ev_mit_sched(sched_highdose), end = 600, delta = 1, SECRETOR = 0)

@@ -288,6 +288,13 @@ for (lbl in c("both", "CBG rise only", "induction only", "neither")) {
               100 * mean_over(x, "CFREEo", 300, 360) / cfn))
 }
 
+hp <- run(ev(amt = 0, cmt = "MITG"), end = 60, delta = 0.05, SECRETOR = 0)
+cfh <- mean_over(hp, "CFREEo", 30, 60)
+cat(sprintf("\nNOTE on the denominator: HC 20 mg/day is itself %.1fx healthy daily\n", cfn / cfh))
+cat(sprintf("cortisol production (free cortisol %.3f vs %.3f ug/dL untreated, no tumour),\n", cfn, cfh))
+cat("so '100%' above is an OVER-replaced control. Against the healthy axis:\n")
+for (r in rows)
+  cat(sprintf("  %-42s %5.0f%% of healthy\n", r[1], 100 * Erow[[r[2]]]["cf"] / cfh))
 cat(sprintf("\n-> Induction is the deficit in the PATIENT: free cortisol on HC 20 mg falls\n"))
 cat(sprintf("   to %.0f%% of control. The CBG rise is the error in the ASSAY: total/free\n",
             100 * Erow[["11"]]["cf"] / cfn))
