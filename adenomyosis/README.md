@@ -1,140 +1,106 @@
-# Adenomyosis (자궁선근증) — QSP Model
+# 자궁선근증 (Adenomyosis, ADENO) — QSP 모델 v2
 
-> Integrated Quantitative Systems Pharmacology model of uterine adenomyosis
-> covering junctional-zone biology, local estrogen excess / progesterone
-> resistance, neuroangiogenic pain, heavy menstrual bleeding (HMB), and the
-> full modern pharmacology stack (GnRH antagonists with add-back, GnRH agonists,
-> dienogest, LNG-IUS, aromatase inhibitors, SPRMs, NSAIDs, tranexamic acid,
-> and surgical/interventional options).
+> **QSP 질환 모델 라이브러리** · 상위 라이브러리 → [../README.md](../README.md) · 분류: 부인·생식
+> **검증 완료 2026-12-10** (Claude Code · `claude-opus-5-5`): 75개 목표 중 70개 통과 → [검증 보고서](adeno_validation_report.md) · [보정표](adeno_calibration.csv)
 
-| Deliverable | File |
-|---|---|
-| 🗺️ Mechanistic map (DOT) | [`adeno_qsp_model.dot`](adeno_qsp_model.dot) |
-| 🖼️ Map (SVG)             | [`adeno_qsp_model.svg`](adeno_qsp_model.svg) |
-| 🖼️ Map (PNG, 150 dpi)    | [`adeno_qsp_model.png`](adeno_qsp_model.png) |
-| ⚙️ mrgsolve ODE model     | [`adeno_mrgsolve_model.R`](adeno_mrgsolve_model.R) |
-| 📊 Shiny dashboard        | [`adeno_shiny_app.R`](adeno_shiny_app.R) |
-| 📚 References             | [`adeno_references.md`](adeno_references.md) |
+[![ADENO QSP Model](adeno_qsp_model.png)](adeno_qsp_model.svg)
 
----
+## 개요 (Overview)
 
-## 1. Disease in one paragraph
+자궁선근증은 자궁내막의 선(gland)과 간질이 자궁근층 안에 자리 잡고, 그 주위 평활근이 비대해지는 질환입니다. 주요 증상은 다음과 같습니다.
 
-Adenomyosis is the presence of **endometrial glands and stroma within the
-myometrium**, surrounded by hyperplastic/hypertrophic smooth-muscle.
-Clinically it presents as **heavy menstrual bleeding (HMB)**, severe
-**dysmenorrhea**, chronic pelvic pain, dyspareunia, and **subfertility / poor
-obstetric outcome**. It is now best understood as a **junctional-zone disease**:
-repeated peri-menstrual micro-trauma of the inner-myometrial *archi-myometrium*
-plus disordered stem-cell biology drive basalis invagination, EMT, local
-estrogen excess (aromatase induction by PGE2), progesterone resistance,
-neuroangiogenesis, and periglandular fibrosis. Modern oral GnRH antagonists
-with hormonal add-back, dienogest, and the LNG-IUS now provide
-**uterus-sparing** alternatives to hysterectomy.
+- **월경과다(HMB)**: 월경혈 80 mL/주기 이상. 철결핍성 빈혈로 이어집니다.
+- **월경통과 만성 골반통**: 병변의 PGE2, 신경섬유 증식, 중추 감작이 원인입니다.
+- **자궁 비대**: 자궁 부피가 커지고 접합부(junctional zone, JZ)가 12 mm 이상으로 두꺼워집니다.
 
-## 2. Mechanistic clusters (≥15 in the DOT map)
+병변은 에스트로겐에 의존합니다. 혈중 E2에 더해 병변 안의 아로마타제(PGE2가 유도)가 국소 E2를 만들고, 프로게스테론 저항성 때문에 프로게스틴 효과가 약해집니다. 폐경이 오면 병변은 퇴축합니다.
 
-1. Etiogenesis (TIAR, basalis invagination, stem-cell, Müllerian remnant, EMT)
-2. Junctional-zone hyperperistalsis & MUSA/MRI features
-3. Local estrogen excess (StAR · CYP11A1 · CYP19A1 / aromatase · STS · 17βHSDs · ERα/β)
-4. Progesterone resistance (PR-A↓ / PR-B imbalance · NF-κB co-repression · HOXA10)
-5. Inflammation & prostaglandins (macrophages · IL-1β/6/8/TNF · NF-κB · COX-2 · PGE2/F2α)
-6. Oxidative stress · free iron · Fenton · lipid peroxidation · NRF2
-7. Fibrosis & EMT (TGF-β · SMAD2/3 · CTGF · collagen I/III · MMP/TIMP · myofibroblast)
-8. Neuroangiogenesis & pain (HIF-1α · VEGF · NGF · TrkA · PIEZO2 · DRG/spinal · CNS sensitization)
-9. HMB · fibrinolysis (PA/plasmin · PAI-1) · iron-deficiency anemia · QoL
-10. Smooth-muscle hyperplasia/hypertrophy (OXTR · Ca²⁺ · MLCK · uterine enlargement)
-11. Subfertility / implantation / obstetric outcome (HOXA10/LIF)
-12. HPO axis (kisspeptin → GnRH → FSH/LH → ovary → systemic E2/P4)
-13. Drug pharmacology (GnRH antagonists/agonists, progestins, AIs, SPRMs, NSAIDs, TXA, surgery)
-14. Hypoestrogenic safety (BMD · hot flushes · lipids · LFTs · add-back)
-15. Clinical endpoints & biomarkers (PBAC · VAS · NPRS · DPP-Q · PGIC · EHP-30 · JZ-MRI · CA-125 · Hb · ferritin)
-16. Patient/population modifiers (age, parity, prior surgery, BMI, GWAS loci)
+v2 모델은 다음을 하나의 ODE 시스템(일 단위, t = 0은 월경 첫날)으로 묶습니다.
 
-## 3. mrgsolve model (23 ODE compartments)
+- 약물 PK: GnRH 길항제 3종, GnRH 작용제 데포, 디에노게스트, LNG-IUS, 레트로졸, 미페프리스톤, 이부프로펜, 트라넥삼산, 경구 에스트로겐/프로게스틴(add-back·COC)
+- 시상하부–뇌하수체–난소 축: GnRH 수용체 탈감작, E2 음성 되먹임, 배란 분율
+- 자궁: 정상 내막, 정상 자궁체, 선근증 병변(선·간질), 병변 주위 근층 비대
+- 병변 생물학: 아로마타제, COX-2/PGE2, 신경섬유 밀도, 중추 감작
+- 월경혈 손실, 체내 철, 혈색소
+- 요추 골밀도(에스트로겐 역치)
 
-* **Drug PK (8 drugs, 16 compartments)** — relugolix-CT, elagolix, leuprolide
-  depot, dienogest, LNG-IUS reservoir + systemic, letrozole, ibuprofen,
-  tranexamic acid (literature PK anchors in `adeno_references.md`).
-* **HPO axis (4 compartments)** — FSH, LH, systemic E2, P4 with kinetic
-  feedback that captures GnRH antagonist suppression, GnRH-agonist flare→
-  desensitization, and progestin-induced ovulation block.
-* **Local lesion biology (7 compartments)** — aromatase, COX-2/PGE2,
-  intralesional E2, TGF-β tone, fibrosis index, VEGF, NGF — with the canonical
-  **PGE2 → cAMP → aromatase → local E2** positive feedback loop.
-* **Clinical readouts (6 compartments)** — JZ thickness, PBAC HMB score,
-  dysmenorrhea VAS, EHP-30 QoL, hemoglobin, lumbar BMD.
+## 모델 구성 파일 (Model Files)
 
-### 10 prebuilt scenarios
+| 파일 | 설명 |
+|------|------|
+| [adeno_mrgsolve_model.R](adeno_mrgsolve_model.R) | mrgsolve ODE 모델(40개 상태), 투약 도우미, 20개 시나리오, 가상 환자군, `adeno_validate()`. `Rscript adeno_mrgsolve_model.R`로 약 15초에 실행됩니다. |
+| [adeno_calibration.csv](adeno_calibration.csv) | 75개 보정·검증 목표: 모델값, 문헌값, 허용범위, 통과 여부, 출처 |
+| [adeno_shiny_app.R](adeno_shiny_app.R) | 8개 탭의 Shiny 대시보드. 모델 파일을 그대로 `source`합니다. |
+| [adeno_qsp_model.dot](adeno_qsp_model.dot) / [.svg](adeno_qsp_model.svg) / [.png](adeno_qsp_model.png) | 기계론적 지도: 138개 노드, 17개 클러스터(ODE 상태 클러스터 포함). 억제는 T자 화살표로 표시했습니다. |
+| [adeno_references.md](adeno_references.md) | 참고문헌 75편, 9개 섹션. PubMed로 모두 검증했고, 항목마다 모델에서 어떻게 쓰였는지 적었습니다. |
+| [adeno_validation_report.md](adeno_validation_report.md) | 2026-12-10 검증 보고서: v1 결함, v2 구조, 보정 결과, 실패 항목 |
 
-| # | Scenario | Calibration anchor |
-|---|---|---|
-| 1 | Untreated natural history | Vannuccini 2017 |
-| 2 | NSAID + TXA symptomatic   | Lukes 2010 / NICE NG88 |
-| 3 | Continuous COC            | Vannuccini 2018 |
-| 4 | Dienogest 2 mg PO QD      | Osuga 2017 KIM-ADENO |
-| 5 | LNG-IUS 52 mg             | Sheng 2009 / Cho 2008 |
-| 6 | Leuprolide depot (no add-back) | Hornstein 1998 |
-| 7 | Leuprolide + add-back     | Pierce 1999 / Surrey 2002 |
-| 8 | Relugolix-CT 40 mg QD     | Giudice 2022 SPIRIT-1/2 |
-| 9 | Elagolix 200 mg PO BID    | Taylor 2017 ELARIS-EM |
-| 10 | Letrozole 2.5 mg QD       | Kim 2013 / Badawy 2012 |
+## mrgsolve 모델 (40 ODE states)
 
-## 4. Shiny dashboard (8 tabs)
+| 블록 | 상태 | 핵심 |
+|------|------|------|
+| A 약물 PK (23) | GUT/C_REL, GUT/C_ELA, GUT/C_LNZ, LEU_B, LEU_S, C_LEU, GUT/C_DNG, IUS, C_LNG, GUT/C_LET, GUT/C_MIF, GUT/C_IBU, GUT/C_TXA, ABE, PGN | 경구 1구획(겉보기 CL/F, V/F). 류프롤라이드 데포는 초기 방출과 지속 방출로 나눕니다. LNG-IUS는 52 mg 저장소에서 20 µg/일(5년 후 10 µg/일)로 방출됩니다. |
+| B HPO 축 (5) | RGN, LH, FSH, E2, OVU | 길항제는 GnRH 신호를 Hill 함수로 차단합니다. 작용제는 초기 flare 뒤 수용체를 소실시킵니다. E2는 FSH의 Hill 함수이며 음성 되먹임을 받습니다. 배란 분율은 LH와 프로게스틴/미페프리스톤 점유율로 정해집니다. |
+| C 자궁 (4) | ENDO, UTN, LES, HYP | 병변은 로지스틱 성장을 합니다. 증식은 병변 내 E2(혈중 + 국소 아로마타제)의 가파른 Hill 함수이고, 프로게스틴(프로게스테론 저항 반영)이 억제합니다. 미페프리스톤은 세포자멸사를 늘립니다. 자궁 부피 = UTN + LES + HYP. |
+| D 병변 생물학 (4) | AROM, PG, NFD, CS | PGE2 → 아로마타제 → 국소 E2 → COX-2의 양성 되먹임(Bulun 고리), 신경섬유(τ ≈ 80일), 중추 감작(τ ≈ 170일) |
+| E 출혈·철 (3) | BLC, FE, HB | 월경 창(0–5일)에만 출혈합니다. 출혈량은 내막 상태, 배란, 병변 크기, PGE2에 비례하고 트라넥삼산·NSAID가 줄입니다. 철 흡수는 저장철에 따라 조절되고, 철·혈색소는 질량 보존을 따릅니다. |
+| F 골 (1) | BMD | E2 역치(EB50 34 pg/mL, Hill 6.9) 이하에서 골소실이 일어납니다. NETA는 E2 등가 보호 효과를 냅니다. |
 
-1. **Patient profile** — adjustable age/BMI/parity/severity & baseline biomarkers.
-2. **Drug PK** — log-scale plasma concentrations for the eight tracked drugs.
-3. **HPO axis PD** — FSH/LH and systemic E2/P4 trajectories.
-4. **Lesion biology** — aromatase, COX-2/PGE2, TGF-β, local E2, VEGF, NGF, fibrosis.
-5. **Pain endpoint** — VAS and EHP-30 QoL.
-6. **HMB/bleeding** — PBAC score and hemoglobin trajectory.
-7. **Scenario comparison** — runs all 10 scenarios with the chosen profile.
-8. **Biomarkers / safety** — BMD, JZ thickness, endpoint summary table.
+**미치료 상태는 정확한 정상상태입니다.** 모든 목표값을 발현 상태로 정규화했고, Hb와 철은 `$MAIN`에서 이분법으로 풉니다. 2년 동안 출력의 변화(drift)는 0입니다. Hb만 월경 주기에 따라 0.25 g/dL 주기 진동합니다.
 
-## 5. How to run
+**20개 시나리오**:
 
-```bash
-# 1) Render the mechanistic map
-dot -Tsvg adeno_qsp_model.dot -o adeno_qsp_model.svg
-dot -Tpng -Gdpi=150 adeno_qsp_model.dot -o adeno_qsp_model.png
-```
+- 무치료
+- 대증: NSAID + 트라넥삼산(월경일)
+- 호르몬: 주기형 COC, 디에노게스트 2 mg, LNG-IUS
+- GnRH 작용제: 류프롤라이드 데포 단독, NETA 5 mg add-back 병용
+- GnRH 길항제: 렐루골릭스 단독, 렐루골릭스-CT, 엘라골릭스 150 mg QD / 200 mg BID, 린자골릭스 200→100 mg
+- 기타 약물: 레트로졸, 미페프리스톤 10 mg
+- 시술: 자궁동맥색전술(UAE), HIFU, HIFU + LNG-IUS, 자궁적출술
+- 린자골릭스 중단 후 재성장, 자연 폐경
+
+## 주요 검증 결과 (70 / 75)
+
+- **E2 약력학**:
+  - 렐루골릭스 6.3 pg/mL(목표 6.2), 렐루골릭스-CT 27(31.5)
+  - 엘라골릭스 150 QD 49(42), 200 BID 11(12)
+  - 린자골릭스 200 mg 18(< 20), 100 mg 38(< 60)
+  - 류프롤라이드 flare 1.45배 후 억제
+- **골밀도**:
+  - 류프롤라이드 52주 −5.8 %(−6.3), NETA 5 mg add-back 병용 시 보존
+  - 렐루골릭스-CT −1.1 %(−0.74), 지연 CT −2.0 %(−1.95)
+  - 엘라골릭스 −0.3 / −3.3 %(−0.32 / −2.49), 린자골릭스 −2.0 %(−2.4)
+- **부피**:
+  - GnRH 작용제 12주 −43 %(−49), 레트로졸 −42 %(−41)
+  - 린자골릭스 12주 −41 %(−55), 24주 −29 %(−32), 중단 후 재성장
+  - LNG-IUS 6/12개월 −14/−18 %(−17/−23)
+  - 미페프리스톤 −30 mL(−29), UAE 6개월 −32 %(−18)
+- **증상**:
+  - 미페프리스톤 가상 RCT: VAS 변화 −6.6(−6.63), 완전관해 89 %(88.5 %), 위약 −0.7(−0.95)
+  - LNG-IUS 36개월 VAS −84 %(−85 %)
+  - COC 6개월 3.0(3.9), 트라넥삼산 MBL −41 %(−40.4 %)
+  - 렐루골릭스-CT 무월경 63 %(64.9 %)
+- **미달 5개**:
+  - LNG-IUS 12→36개월 부피 반등 없음
+  - 디에노게스트 부피 −20.5 %(Refaat −7.3 %, 범위 −20 %)
+  - 빈혈 환자에서 미페프리스톤 Hb +0.9(+2.13)
+  - 렐루골릭스-CT 반응률 100 %(83.8 %)
+  - 위약 반응률 0 %(27.6 %)
+
+자세한 내용은 [검증 보고서](adeno_validation_report.md)에 있습니다.
+
+## 실행 (Run)
 
 ```r
-# 2) Simulate scenarios in R
-install.packages(c("mrgsolve","dplyr","tidyr","ggplot2","shiny",
-                   "shinydashboard","DT"))
-library(mrgsolve)
-mod <- mread_cache("adeno_mrgsolve_model.R")
-out <- mrgsim(mod, ev(amt=2, cmt="GUT_DNG", ii=1, addl=365), end=365)
-plot(out, c("VAS_pain","PBAC_score","JZ_mm","E2_pgmL"))
+# 모델 검증 + 시나리오 요약 (약 15초)
+Rscript adenomyosis/adeno_mrgsolve_model.R
 
-# 3) Launch the dashboard
-shiny::runApp("adeno_shiny_app.R")
+# Shiny 대시보드
+shiny::runApp("adenomyosis/adeno_shiny_app.R")
 ```
 
-## 6. Key clinical anchors used during calibration
+필요 패키지: `mrgsolve`, `shiny`, `ggplot2`.
 
-| Endpoint | Comparator | Expected effect |
-|---|---|---|
-| Dysmenorrhea VAS | Dienogest 2 mg vs placebo | −5.5 → −1.5 by 24 wk (Osuga 2017) |
-| Dysmenorrhea VAS | Relugolix-CT vs placebo  | ≥ 30 % responder by 24 wk (SPIRIT) |
-| Dysmenorrhea VAS | Elagolix 200 BID vs placebo | ≥ 50 % responder ~75 % (ELARIS) |
-| PBAC             | LNG-IUS at 6 mo          | 270 → 55 (Sheng 2009) |
-| Hb               | LNG-IUS at 12 mo         | +1.8 g/dL |
-| JZ thickness     | Dienogest at 24 wk       | 11 → 8 mm |
-| E2 systemic      | Leuprolide @ wk 4        | < 20 pg/mL |
-| BMD loss         | Leuprolide 6 mo vs +add-back | −3.5 % → −0.5 to −1 % |
-| Uterine vol      | Letrozole 12 wk          | −60 mL (Kim 2013) |
+## 면책 (Disclaimer)
 
-## 7. Caveats
-
-* Designed for **research, education, and hypothesis generation** — not
-  clinical decision support.
-* All PK/PD parameters are population means; inter-individual variability
-  needs to be added with `omega()` blocks for population simulations.
-* The bidirectional PGE2 ↔ aromatase loop is intentionally tunable —
-  adenomyosis biology is still actively being characterized.
-
-## 8. License
-
-Inherits the repository [LICENSE](../LICENSE).
+연구·교육용 모델입니다. 임상 진료 결정에 사용하지 마십시오.
