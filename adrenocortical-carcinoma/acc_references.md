@@ -141,10 +141,9 @@
     <https://pubmed.ncbi.nlm.nih.gov/32245135/>
     *모델에서의 역할:* 진행성 질환에서도 농도–결과 관계가 성립.
 
-16. **Puglisi S, Perotti P, Cosentini D, Fiorentini C, Basile V, et al.**
-    Decreased Plasma Mitotane Levels Are Associated with Improved
-    Recurrence-Free Survival in Adrenocortical Carcinoma Patients Treated
-    Adjuvantly — target attainment analysis.
+16. **Puglisi S, Calabrese A, Basile V, Ceccato F, Scaroni C, Simeoli C, et al.**
+    Mitotane Concentrations Influence the Risk of Recurrence in
+    Adrenocortical Carcinoma Patients on Adjuvant Treatment.
     *J Clin Med.* 2019;8(11):1850. PMID: **31684071**
     <https://pubmed.ncbi.nlm.nih.gov/31684071/>
     *모델에서의 역할:* 보조요법에서 목표 농도 도달 여부와 재발 위험의 관계.
@@ -258,8 +257,8 @@
 29. **Kroiss M, Quinkler M, Johanssen S, van Erp NP, Lankheet N, Pöllinger A, et al.**
     Sunitinib in refractory adrenocortical carcinoma: a phase II, single-arm,
     open-label trial (SIRAC).
-    *J Clin Endocrinol Metab.* 2012;97(10):3495-503. PMID: **22851488**
-    <https://pubmed.ncbi.nlm.nih.gov/22851488/>
+    *J Clin Endocrinol Metab.* 2012;97(10):3495-503. PMID: **22837187**
+    <https://pubmed.ncbi.nlm.nih.gov/22837187/>
     *모델에서의 역할:* 미토테인 유도가 병용 TKI 노출을 크게 낮춘다는
     임상 증거(지도의 `DDI_SUNI`). 결과 D 의 일반화 사례.
 

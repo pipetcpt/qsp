@@ -1,9 +1,10 @@
 
+
 ==========================================================================
  MODEL STRUCTURE
 ==========================================================================
 ODE compartments : 52 
-Parameters       : 148 
+Parameters       : 149 
 Scenarios        : 18 
 
 ==========================================================================
@@ -50,13 +51,13 @@ Virtual population (n = 240 per arm; adipose mass lognormal around
 22 kg, clearance lognormal, together reproducing the reported ~80% CV
 on apparent volume):
 
- high : ever reached target 195/240 (81%) | by day 90 76% | median t->14  35.0 d | Cp90  16.0 mg/L
- low  : ever reached target 150/240 (62%) | by day 90 15% | median t->14 121.0 d | Cp90  10.5 mg/L
+ high : ever reached target 196/240 (82%) | by day 90 76% | median t->14  35.0 d | Cp90  16.0 mg/L
+ low  : ever reached target 151/240 (63%) | by day 90 14% | median t->14 122.0 d | Cp90  10.5 mg/L
 
 HOW BIG IS EACH LEVER? Using Cp at day 90 -- a continuous outcome that
 every simulated patient has, so nothing is lost to censoring:
 
-  regimen      variance explained  37.7%
+  regimen      variance explained  37.6%
   fat          variance explained  24.7%
   clmult       variance explained  26.9%
   Residuals    variance explained  10.7%
@@ -95,12 +96,12 @@ First, the untreated secreting tumour. Cortisol excess adds adipose:
 
 day        freeCort   fat (kg)    Vss (L)  tumour mL
 0              0.23       22.0       5966        122
-90             2.28       25.2       6623        640
-180            2.55       26.5       6871       2047
-270            2.63       26.9       6959       4177
+90             2.34       25.3       6626        778
+180            2.59       26.5       6873       2656
+270            2.65       26.9       6961       5597
 
 So a patient who spent ~9 months Cushingoid before diagnosis arrives
-with 26.9 kg of fat instead of 22.0 -- a 993 L larger depot.
+with 26.9 kg of fat instead of 22.0 -- a 995 L larger depot.
 Now give both patients the SAME high-dose regimen:
 
                                          t->14 mg/L     Cp d90    Cp d480
@@ -108,7 +109,7 @@ no pre-treatment Cushing (22.0 kg)               35       17.6       15.8
 Cushingoid before diagnosis (26.9 kg)            41       16.6       15.8
 
 And the feedback DURING treatment, for completeness:
-  fat at day 180: 22.1 kg (feedback on) vs 22.0 kg (off) -- only 0.1 kg
+  fat at day 180: 22.2 kg (feedback on) vs 22.0 kg (off) -- only 0.2 kg
 
 -> The feedback is essentially SPENT by the time therapy begins: once
    mitotane controls the cortisol, the fat stops accumulating, so during
@@ -127,10 +128,10 @@ and the comparison isolates one mechanism.
 Etoposide AUC computed on a fine grid (delta 0.02 d) over one cycle.
 
                                etoCLfold    AUC/cyc   best %   d180 %   resp    regain
-EDP-M victim induction ON           2.07       4.58    -38.2    -18.9     PR       225
-EDP-M victim induction OFF          1.00       8.86    -51.2    -16.8     PR       213
-EDP alone (no mitotane)             1.00       8.86    -62.3    -34.6     PR       266
-Sz-M (FIRM-ACT arm B)                  -          -     -4.7    +52.4     PD        12
+EDP-M victim induction ON           2.07       4.58    -11.3    +53.6     PD        20
+EDP-M victim induction OFF          1.00       8.86    -12.8    +36.3     PD        22
+EDP alone (no mitotane)             1.00       8.86    -14.1    +31.8     PD        23
+Sz-M (FIRM-ACT arm B)                  -          -     -0.3    +94.7     PD         1
 
 -> Induction costs ~half the etoposide exposure and a chunk of the depth
    of response. EDP-M still beats Sz-M, reproducing FIRM-ACT's ordering,
@@ -143,25 +144,31 @@ Sz-M (FIRM-ACT arm B)                  -          -     -4.7    +52.4     PD    
  E. TOTAL CORTISOL LIES: two independent errors, same direction
 ==========================================================================
 Adrenalectomised / adrenolysed patient on replacement, day 300-360 mean:
+Two reference points are given: the HC 20 mg/d control arm, and the
+HEALTHY adrenal (endogenous production 10 mg/day of cortisol). Oral
+HC 20 mg/day is itself about twice the healthy production rate, so the
+two denominators differ by ~2.2-fold and the choice matters.
 
-                                               CBG   total     FREE  %normal total/free
-HC 20 mg/d, NO mitotane (control)             1.00    8.47    0.501      100%      16.9
-HC 20 mg/d + mitotane                         1.81    6.53    0.175       35%      37.2
-HC 50 mg/d + mitotane                         1.81   11.64    0.422       84%      27.6
+Healthy endogenous free cortisol (model reference): 0.225 ug/dL
+
+                                               CBG   total     FREE  %control  %healthy total/free
+HC 20 mg/d, NO mitotane (control)             1.00    8.47    0.501      100%      223%      16.9
+HC 20 mg/d + mitotane                         1.81    6.53    0.175       35%       78%      37.2
+HC 50 mg/d + mitotane                         1.81   11.64    0.422       84%      188%      27.6
 
 -> The two errors are of DIFFERENT KINDS, and the decomposition below
    separates them cleanly:
-     * INDUCTION is the error in the PATIENT. It doubles hydrocortisone
-       clearance and takes free cortisol to 35% of control. This is a
-       real deficit and it is the one that does the physiological harm.
+     * INDUCTION is the error in the PATIENT. It roughly doubles
+       hydrocortisone clearance and is what does the physiological harm.
      * The CBG RISE is the error in the ASSAY. At steady state it barely
-       moves the free level (83% of control on its own), but it inflates
-       the total/free ratio from 16.9 to 37.2 -- so the TOTAL cortisol a
-       clinician actually orders reads reassuringly while free cortisol
-       has halved.
+       moves the free level, but it inflates the total/free ratio, so the
+       TOTAL cortisol a clinician actually orders reads reassuringly
+       while free cortisol has fallen.
    One error hides the other, and both point the clinician the same wrong
-   way. Doubling the dose to 50 mg/day restores free cortisol to 84%.
-   Measure free or salivary cortisol, not total.
+   way. Read the %healthy column, not the %control one: standard 20 mg/day
+   replacement is already supra-physiological, so part of the apparent
+   fall 'to 35% of control' is the control being high. Measure free or
+   salivary cortisol, not total.
 
 Decomposition -- which of the two errors does the damage?
   both             free cortisol 0.175 ug/dL ( 35% of control)
@@ -173,10 +180,10 @@ Decomposition -- which of the two errors does the damage?
  F. CORTISOL IS AN IMMUNOSUPPRESSANT THE TUMOUR MAKES ITSELF
 ==========================================================================
                                              freeCort   TEFF   best %   d180 %   resp
-Pembrolizumab, NON-secreting ACC                 0.23   3.20    -43.8    -28.0     PR
-Pembrolizumab, cortisol-SECRETING ACC            2.45   1.28     +0.0    +93.6     PD
-Pembro + mitotane (steroid controlled)           0.15   2.58     -8.4     -0.3     SD
-No treatment, secreting (reference)              2.59   0.39     +0.0   +156.0     PD
+Pembrolizumab, NON-secreting ACC                 0.23   7.99    -23.6    -12.6     SD
+Pembrolizumab, cortisol-SECRETING ACC            2.49   3.17     +0.0   +106.3     PD
+Pembro + mitotane (steroid controlled)           0.16   6.38     +0.0     +6.6     SD
+No treatment, secreting (reference)              2.62   0.39     +0.0   +179.2     PD
 
 PD-1 receptor occupancy is >99% in ALL of these runs -- target engagement
 is never the problem. The effector cells the antibody would unleash have
@@ -193,15 +200,15 @@ metabolic IR-B left unblocked            0.29       1.00
 tumour IR-A left unblocked               0.64       1.00
 plasma glucose (mg/dL)                  108.5       92.0
 plasma insulin (rel)                     2.38       1.00
-IGF/AKT/mTOR signal (rel)                0.93       1.39
-tumour at day 300 (mL)                   1080       1460
-change at day 300 (%)                  +106.8     +128.7
+IGF/AKT/mTOR signal (rel)                0.95       1.45
+tumour at day 300 (mL)                   3139       4041
+change at day 300 (%)                  +195.2     +221.2
 
 -> The drug engages IGF1R, but blocking the insulin receptor raises
    glucose, which raises insulin, which re-drives the SAME PI3K-AKT node
    through the partially-spared IR-A. Target engaged, pathway restored,
    trial negative. Counterfactual with the escape route closed:
-   with IR-A blocked as potently as IGF1R: signal 0.44, tumour 695 mL
+   with IR-A blocked as potently as IGF1R: signal 0.46, tumour 2229 mL
 
 ==========================================================================
  H. WITHDRAWAL: THE LONG TAIL (why you cannot wash this drug out)
@@ -230,42 +237,87 @@ Etoposide clearance still elevated 48% at 120 d after stopping
 ==========================================================================
  I. TOXICITY AND SAFETY READOUTS (reference-fat, high-dose start, EDP-M)
 ==========================================================================
-  peak plasma mitotane        : 19.6 mg/L
+  peak plasma mitotane        : 19.5 mg/L
   days above 20 mg/L          : 0
   days in 14-20 mg/L window   : 370 (93% of 400)
-  peak CNS injury score       : 0.104
+  peak CNS injury score       : 0.100
   peak ALT                    : 56 U/L
   free T4 nadir               : 0.88 ng/dL (baseline 1.20)
   ANC nadir                   : 1.08 x10^9/L
   LVEF at day 400             : 60.3% (baseline 62)
   cumulative anthracycline    : 320 mg/m2
   eGFR at day 400             : 81 mL/min/1.73m2
-  adrenal cortex remaining    : 4.6%
-  BMD at day 400              : 0.953 (rel)
+  adrenal cortex remaining    : 4.3%
+  BMD at day 400              : 0.947 (rel)
   CBG / SHBG fold rise        : 1.81 / 1.75
+
+==========================================================================
+ J. VIRTUAL TRIALS: the model against the published response rates
+==========================================================================
+A response rate is a population statistic, so the deterministic runs
+above cannot be compared with one. Each arm below is a virtual trial of
+N patients drawn with variability in adipose mass, clearance, Gompertz
+growth, baseline burden, drug sensitivity, immune phenotype (~18% hot)
+and cortisol secretion. Arms within a trial share the same patients.
+
+N = 160 per arm.
+
+arm                                  ORR%     DCR%  medPFS d  medBest%   observed
+FIRM-ACT: EDP-M                      17.5     35.6       123       -15   ORR 23.2%, PFS 5.0 mo
+FIRM-ACT: Sz-M                        3.1     24.4        62        -0   ORR  9.2%, PFS 2.1 mo
+Untreated (reference)                 0.6      1.9        36         0   placebo PFS ~1.5 mo
+Megerle: mitotane monotherapy        13.8     40.0       168         0   ORR 20.5%, PFS 4.1 mo
+Raj/Habra: pembrolizumab             27.5     45.0       141         0   ORR 23% / 14%, PFS 2.1 mo
+GALACTIC: linsitinib                  0.6      5.6        45         0   ORR 3%, no PFS benefit
+
+Two emergent splits inside the pembrolizumab arm (same drug, same
+occupancy >99%), neither of them fitted to a response rate:
+  non-secreting ACC   ORR  42.3%   (n = 78)
+  cortisol-secreting  ORR  13.4%   (n = 82)
+  immune-hot subset   ORR  83.3%   (n = 36)
+  immune-cold subset  ORR  11.3%   (n = 124)
+
+Exposure-response inside the mitotane monotherapy arm:
+  ever reached 14 mg/L         n = 145   ORR  15.2%   median PFS   176 d
+  never reached 14 mg/L        n =  15   ORR   0.0%   median PFS   104 d
+-> Nothing in the model ties outcome to the 14 mg/L threshold directly;
+   the split follows from a Hill function on the effect-site concentration
+   with EC50 16 mg/L, which is why the threshold behaves like a threshold.
+
+==========================================================================
+ K. CALIBRATION TABLE (writes acc_calibration.csv)
+==========================================================================
+
+CALIBRATION: 37 / 38 targets within range
+         group                                         target model lo hi
+ Kerkhofs 2013 Reaching >= 14 mg/L by 12 weeks, high dose (%)    79 25 75
+    observed
+ 10/20 = 50%
+
+37 of 38 targets within range.
 
 ==========================================================================
  ALL 18 SCENARIOS (summary table)
 ==========================================================================
 scenario                                              Cp d180   tumour freeCort
-01 High-dose start · reference fat (22 kg)              16.2      395     0.13
-02 High-dose start · LEAN (10 kg fat)                   16.0      339     0.13
-03 High-dose start · OBESE (45 kg fat)                  15.0      556     0.17
-04 Low-dose ramp · reference fat                        15.1      759     0.18
-05 Secreting ACC · mitotane monotherapy                 16.1      572     0.15
-06 Secreting ACC · NO mitotane (natural history)         0.0     2047     2.55
-07 EDP-M (FIRM-ACT arm A) · induction ON                16.0       65     0.08
-08 EDP-M · victim-drug induction OFF (counterfactual)     15.8       70     0.26
-09 EDP alone (no mitotane)                                0.0       34     0.64
-10 Sz-M (FIRM-ACT arm B)                                 16.0      432     0.14
-11 Mitotane + hydrocortisone 20 mg/day (standard dose)     16.2      392     0.02
-12 Mitotane + hydrocortisone 50 mg/day (doubled)         16.0      601     0.03
-13 Hydrocortisone 20 mg/day, NO mitotane (control)        0.0     1298     0.18
-14 Pembrolizumab · cortisol-SECRETING ACC                0.0      885     2.38
-15 Pembrolizumab · NON-secreting ACC                     0.0       46     0.23
-16 Pembrolizumab + mitotane (steroid controlled)         16.0      121     0.10
-17 Linsitinib monotherapy (GALACTIC)                      0.0     1766     2.53
-18 Mitotane stopped at day 240 (washout)                 16.2      395     0.13
+01 High-dose start · reference fat (22 kg)              16.2      713     0.01
+02 High-dose start · LEAN (10 kg fat)                   16.0      644     0.01
+03 High-dose start · OBESE (45 kg fat)                  14.9      883     0.01
+04 Low-dose ramp · reference fat                        15.0     1003     0.02
+05 Secreting ACC · mitotane monotherapy                 16.1      930     0.16
+06 Secreting ACC · NO mitotane (natural history)         0.0     2656     2.59
+07 EDP-M (FIRM-ACT arm A) · induction ON                16.0      442     0.15
+08 EDP-M · victim-drug induction OFF (counterfactual)     15.8      309     0.38
+09 EDP alone (no mitotane)                                0.0      279     1.89
+10 Sz-M (FIRM-ACT arm B)                                 16.0      901     0.16
+11 Mitotane + hydrocortisone 20 mg/day (standard dose)     16.2      774     0.02
+12 Mitotane + hydrocortisone 50 mg/day (doubled)         16.0      944     0.03
+13 Hydrocortisone 20 mg/day, NO mitotane (control)        0.0     2181     0.18
+14 Pembrolizumab · cortisol-SECRETING ACC                0.0     1071     2.43
+15 Pembrolizumab · NON-secreting ACC                     0.0       81     0.23
+16 Pembrolizumab + mitotane (steroid controlled)         16.0      148     0.11
+17 Linsitinib monotherapy (GALACTIC)                      0.0     1391     0.23
+18 Mitotane stopped at day 240 (washout)                 16.2      713     0.01
 
 ==========================================================================
  DONE

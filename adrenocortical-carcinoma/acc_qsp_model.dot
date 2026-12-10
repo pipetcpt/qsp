@@ -136,7 +136,7 @@ subgraph cluster_body {
     style = "filled"; fillcolor = "#f7f7f2"; color = "#9a9a86"; fontsize = 14;
 
     WT      [label="Body weight\nWT (kg)", shape=box3d, fillcolor="#eceade"];
-    FATKG   [label="Adipose mass\nFATKG (kg)\n[ODE: cortisol-driven]", shape=box3d, fillcolor="#eceade", penwidth=2.4, color="#8a6d1f"];
+    FATKG   [label="Adipose mass\nFATKG (kg)\n[ODE: FATKG]", shape=box3d, fillcolor="#eceade", penwidth=2.4, color="#8a6d1f"];
     LEANKG  [label="Lean mass\nLEANKG (kg)", shape=box3d, fillcolor="#eceade"];
     BMI     [label="BMI\n(covariate on V)", shape=octagon, fillcolor="#dfe3e8"];
     BSA     [label="BSA (m²)\nchemo dosing", shape=octagon, fillcolor="#dfe3e8"];
@@ -228,9 +228,9 @@ subgraph cluster_steroid {
     style = "filled"; fillcolor = "#fff9e8"; color = "#b39338"; fontsize = 14;
 
     LDLR    [label="LDL-R / SR-B1\ncholesterol uptake", shape=ellipse, fillcolor="#ffe6a8"];
-    CE_STORE[label="Cholesteryl ester\ndroplet store\n[ODE: CEST]", shape=cylinder, fillcolor="#ffe6a8", penwidth=2.0];
+    CE_STORE[label="Cholesteryl ester\ndroplet store\n(conceptual - not an ODE state)", shape=cylinder, fillcolor="#ffe6a8", penwidth=2.0];
     SOAT1   [label="SOAT1 / ACAT1\nesterifies free cholesterol", shape=ellipse, fillcolor="#ffe6a8", penwidth=2.4, color="#8a6d1f"];
-    FREECHOL[label="Free cholesterol +\noxysterols (toxic pool)\n[ODE: FCHOL]", shape=cylinder, fillcolor="#ffd98a", penwidth=2.4, color="#8a6d1f"];
+    FREECHOL[label="Free cholesterol +\noxysterols (toxic pool)\n(conceptual - lumped into k_lysis)", shape=cylinder, fillcolor="#ffd98a", penwidth=2.4, color="#8a6d1f"];
     STAR    [label="StAR\nmitochondrial import", shape=ellipse, fillcolor="#ffe6a8"];
     CYP11A1 [label="CYP11A1 (SCC)\nchol → pregnenolone", shape=ellipse, fillcolor="#ffe6a8", penwidth=2.0];
     PREG    [label="Pregnenolone", shape=box, fillcolor="#fff3cf"];
@@ -314,7 +314,7 @@ subgraph cluster_mitpk {
     FBIO    [label="Bioavailability F ≈ 0.30–0.55\nfat-meal dependent", shape=diamond, fillcolor="#fff2c2", penwidth=2.0];
     MITC    [label="Plasma mitotane\n[ODE: MITC]  (mg/L)", shape=cylinder, fillcolor="#9dc3e6", penwidth=2.8, color="#1f4e79"];
     MITADI  [label="ADIPOSE DEPOT\n[ODE: MITA]\nVadi = Kp_fat x FATKG", shape=cylinder, fillcolor="#7fb0dd", penwidth=3.0, color="#1f4e79"];
-    MITCNS  [label="CNS effect site\n[ODE: MITCNS]", shape=cylinder, fillcolor="#cfe0f5", penwidth=2.0];
+    MITCNS  [label="CNS effect site\n[ODE: MITN]", shape=cylinder, fillcolor="#cfe0f5", penwidth=2.0];
     MITADR  [label="Adrenal / tumour\neffect site [ODE: MITE]", shape=cylinder, fillcolor="#cfe0f5", penwidth=2.0];
     DDA     [label="o,p'-DDA\n(major inactive metabolite)", shape=box, fillcolor="#e3edf9"];
     DDE     [label="o,p'-DDE\n(accumulates)", shape=box, fillcolor="#e3edf9"];
@@ -571,7 +571,7 @@ subgraph cluster_replace {
 
     HCDOSE [label="Hydrocortisone\n20 → 50 mg/day\n(must be doubled)", shape=hexagon, fillcolor="#9dc3e6", penwidth=2.4];
     HCGUT  [label="HC gut depot\n[ODE: HCG]", shape=box3d, fillcolor="#cfe0f5"];
-    HCC    [label="HC plasma (as cortisol)\n[ODE: HCC]", shape=cylinder, fillcolor="#cfe0f5", penwidth=2.0];
+    HCC    [label="HC oral depot -> CORT\n[ODE: HCG]", shape=cylinder, fillcolor="#cfe0f5", penwidth=2.0];
     FLUDRO [label="Fludrocortisone\n(if MC deficient)", shape=hexagon, fillcolor="#9dc3e6"];
     LT4    [label="Levothyroxine\n(central FT4 fall)", shape=hexagon, fillcolor="#9dc3e6"];
     TESTOR [label="Testosterone\n(5α-reductase block + SHBG↑)", shape=hexagon, fillcolor="#9dc3e6"];
@@ -655,7 +655,7 @@ subgraph cluster_othertox {
     HYPCHOL [label="Hypercholesterolaemia\n(mitotane class effect)", shape=octagon, fillcolor="#f2b8b8"];
     FT4     [label="Free T4 ↓ without TSH rise\n[ODE: FT4] (central effect)", shape=cylinder, fillcolor="#f2b8b8", penwidth=2.0];
     TSHn    [label="TSH (inappropriately\nnormal)", shape=octagon, fillcolor="#dfe3e8"];
-    NEUT    [label="Neutrophils\n[ODE: NEUT] (EDP)", shape=cylinder, fillcolor="#f2b8b8", penwidth=2.0];
+    NEUT    [label="Neutrophils\n[ODE: CIRCN] (Friberg, EDP)", shape=cylinder, fillcolor="#f2b8b8", penwidth=2.0];
     MUCOS   [label="Mucositis, alopecia", shape=octagon, fillcolor="#f2b8b8"];
     LVEF    [label="LVEF ↓ (anthracycline)\n[ODE: LVEF]", shape=cylinder, fillcolor="#f2b8b8", penwidth=2.0];
     GFR     [label="eGFR ↓ (cisplatin)\n[ODE: GFR]", shape=cylinder, fillcolor="#f2b8b8", penwidth=2.0];

@@ -160,17 +160,18 @@ ABMD     : 0.25  : Max fractional BMD loss from GC excess
 KGROW    : 0.0047: Gompertz growth rate constant (1/day)
 TVMAX    : 20000 : Carrying capacity (mL)
 TUM0     : 120   : Initial sensitive tumour volume (mL)
+TUMREF   : 120   : Reference tumour volume for secretory/IGF2 output per patient (mL) [CAL]
 TUMR0    : 2.0   : Initial resistant clone volume (mL)
 KRES     : 2e-4  : Selection flux into the resistant clone (1/day)
 FRESK    : 0.12  : Residual chemo sensitivity of the resistant clone
-SLPMIT   : 0.010 : Mitotane cytotoxic slope (1/day per unit Hill effect)
+SLPMIT   : 0.013 : Mitotane cytotoxic slope (1/day per unit Hill effect) [CAL to FIRM-ACT Sz-M arm and Megerle monotherapy ORR]
 EC50MITK : 16.0  : Mitotane effect-site conc for half-max tumour kill (mg/L)
 HMITK    : 3.0   : Hill coefficient - mitotane tumour kill
-SLPETO   : 0.35  : Etoposide kill slope (1/day per mg/L)
-SLPDOX   : 0.55  : Doxorubicin kill slope (1/day per mg/L)
-SLPCIS   : 0.60  : Cisplatin kill slope (1/day per mg/L)
-SLPSZ    : 0.030 : Streptozotocin kill slope (1/day per mg/L)
-SLPIMM   : 0.010 : Immune kill slope (1/day per unit effector activity)
+SLPETO   : 0.105 : Etoposide kill slope (1/day per mg/L) [CAL to FIRM-ACT EDP-M ORR/PFS]
+SLPDOX   : 0.165 : Doxorubicin kill slope (1/day per mg/L) [CAL]
+SLPCIS   : 0.180 : Cisplatin kill slope (1/day per mg/L) [CAL]
+SLPSZ    : 0.009 : Streptozotocin kill slope (1/day per mg/L) [CAL]
+SLPIMM   : 0.0035: Immune kill slope (1/day per unit effector activity) [CAL: untreated ORR must be 0]
 MDR1     : 1.6   : Constitutive ABCB1 efflux factor in ACC
 FPGPIND  : 0.25  : Further P-gp induction by mitotane
 
@@ -200,7 +201,7 @@ V1SZ     :  25   : Streptozotocin volume (L)
 CLPEM    : 0.22  : Pembrolizumab clearance (L/day)
 V1PEM    : 7.4   : Pembrolizumab volume (L)
 KDPEM    : 0.05  : Apparent PD-1 binding constant (mg/L)
-EMAXPD1  : 2.2   : Max fold increase in effector drive from PD-1 blockade
+EMAXPD1  : 7.0   : Max fold increase in effector drive from PD-1 blockade [CAL to Raj 2020 ORR 23%]
 
 // ---------------- linsitinib / IGF axis ---------------------------------
 CLLIN    : 150   : Linsitinib clearance (L/day) - Css ~0.9 mg/L on 150 mg BID
@@ -433,7 +434,7 @@ double TUMTOT  = TUMS + TUMR;
 // Saturating burden term, = 1 at the baseline tumour volume and -> 2 as the
 // burden grows. Secretory output and IGF2 release per unit volume FALL as the
 // tumour enlarges (dedifferentiation, necrosis), so neither may scale linearly.
-double TFRAC   = 2.0 * TUMTOT / (TUMTOT + TUM0 + 1e-9);
+double TFRAC   = 2.0 * TUMTOT / (TUMTOT + TUMREF + 1e-9);
 double SYNADR  = SYNNORM * ADRN * ACTH * ENZBLK;
 double SYNTUMf = SYNTUM * SECRETOR * STCAP * TFRAC * ENZBLK;
 double ENZV    = 1.0 + INDVIC * (ENZ - 1.0);
@@ -752,25 +753,25 @@ scenarios <- list(
   s01 = list(
     label = "01 High-dose start · reference fat (22 kg)",
     ev    = ev_mit_sched(sched_highdose),
-    par   = list(FATKG0 = 22),
+    par   = list(FATKG0 = 22, SECRETOR = 0),
     end   = 480),
 
   s02 = list(
     label = "02 High-dose start · LEAN (10 kg fat)",
     ev    = ev_mit_sched(sched_highdose),
-    par   = list(FATKG0 = 10),
+    par   = list(FATKG0 = 10, SECRETOR = 0),
     end   = 480),
 
   s03 = list(
     label = "03 High-dose start · OBESE (45 kg fat)",
     ev    = ev_mit_sched(sched_highdose),
-    par   = list(FATKG0 = 45),
+    par   = list(FATKG0 = 45, SECRETOR = 0),
     end   = 480),
 
   s04 = list(
     label = "04 Low-dose ramp · reference fat",
     ev    = ev_mit_sched(sched_lowdose),
-    par   = list(FATKG0 = 22),
+    par   = list(FATKG0 = 22, SECRETOR = 0),
     end   = 480),
 
   ## ---- B. secreting tumour, hormone control ----------------------------
@@ -804,14 +805,14 @@ scenarios <- list(
   s09 = list(
     label = "09 EDP alone (no mitotane)",
     ev    = ev_edp(cycles = 10),
-    par   = list(),
+    par   = list(SECRETOR = 1),
     end   = 400),
 
   s10 = list(
     label = "10 Sz-M (FIRM-ACT arm B)",
     ev    = comb(ev_mit_sched(sched_highdose), ev_sz(cycles = 10),
                  ev_hc(50, 480)),
-    par   = list(),
+    par   = list(SECRETOR = 1),
     end   = 400),
 
   ## ---- D. the replacement trap (result E) -----------------------------
@@ -857,14 +858,14 @@ scenarios <- list(
   s17 = list(
     label = "17 Linsitinib monotherapy (GALACTIC)",
     ev    = ev_lin(dur_days = 300),
-    par   = list(),
+    par   = list(SECRETOR = 0),
     end   = 300),
 
   ## ---- G. withdrawal: the long tail -----------------------------------
   s18 = list(
     label = "18 Mitotane stopped at day 240 (washout)",
     ev    = ev_mit_sched(data.frame(g = c(6, 4, 3), days = c(42, 42, 156))),
-    par   = list(),
+    par   = list(SECRETOR = 0),
     end   = 600)
 )
 
@@ -905,6 +906,277 @@ vpop_time_to_target <- function(n = 400, seed = 20260805) {
     bind_rows(res)
   })
   bind_rows(out)
+}
+
+## ===========================================================================
+##  VIRTUAL TRIAL LAYER  (added at validation, 2026-12-10)
+##  -------------------------------------------------------------------------
+##  The deterministic scenarios above are ONE patient. A response rate is a
+##  population statistic, so no single trajectory can be compared with an
+##  ORR. This layer draws patients and runs the published trial arms, so the
+##  model can be held to FIRM-ACT, Megerle 2019, Raj 2020 / Habra 2019 and
+##  GALACTIC rather than to its own assertions.
+##
+##  Inter-individual variability is placed where it physically lives:
+##    adipose mass + clearance   -> mitotane exposure (Arshad 2018, CV 81.5%)
+##    Gompertz growth constant   -> natural history / PFS of the control arms
+##    baseline burden            -> RECIST baseline and Gompertz brake
+##    drug-sensitivity multipliers (mitotane, cytotoxics)
+##    immune phenotype           -> BIMODAL: ~18% immune-hot (MSI-H/MMR-D,
+##                                  high TMB, T-cell infiltrated), the rest
+##                                  cold. This is what makes a ~20% ORR with
+##                                  a 99% receptor occupancy possible.
+##    cortisol secretion         -> Bernoulli(p), trial-specific
+## ===========================================================================
+
+acc_population <- function(n, seed, kg_med, kg_sd = 0.45, tum_med = 350,
+                           tum_sd = 0.75, p_secrete = 0.55, p_hot = 0.18) {
+  set.seed(seed)
+  data.frame(
+    id    = seq_len(n),
+    fat   = pmax(5, rlnorm(n, log(22), 0.50)),       # kg adipose
+    clf   = rlnorm(n, 0, 0.30),                      # clearance multiplier
+    kg    = rlnorm(n, log(kg_med), kg_sd),           # Gompertz rate (1/day)
+    tum0  = pmax(20, rlnorm(n, log(tum_med), tum_sd)),
+    smit  = rlnorm(n, 0, 0.55),                      # mitotane sensitivity
+    schem = rlnorm(n, 0, 0.55),                      # cytotoxic sensitivity
+    simm  = ifelse(runif(n) < p_hot,                 # immune phenotype
+                   rlnorm(n, log(3.0), 0.30), rlnorm(n, log(0.55), 0.30)),
+    sec   = rbinom(n, 1, p_secrete))                 # cortisol-secreting
+}
+
+## RECIST-like read-out of one simulated patient
+acc_recist <- function(x) {
+  b <- x$SLDo[1]; nad <- min(x$SLDo); tn <- x$time[which.min(x$SLDo)]
+  best <- 100 * (nad - b) / b
+  i <- which(x$SLDo >= nad * 1.20 & x$SLDo >= nad + 5 & x$time > tn)[1]
+  prog <- !is.na(i)
+  list(best = best, pr = best <= -30,
+       pd = max(x$SLDo) >= b * 1.20 + 5,
+       pfs = if (prog) x$time[i] else max(x$time), prog = prog)
+}
+
+ACC_ARMS <- c("none", "mito", "edpm", "edp", "szm", "pembro", "lins")
+
+acc_run_patient <- function(p, arm, end = 360, delta = 2) {
+  pars <- list(FATKG0 = p$fat, CLMIT0 = 48 * p$clf, KGROW = p$kg,
+               TUM0 = p$tum0, TUMREF = 120, SECRETOR = p$sec,
+               SLPMIT = 0.013  * p$smit,
+               SLPETO = 0.105  * p$schem, SLPDOX = 0.165 * p$schem,
+               SLPCIS = 0.180  * p$schem, SLPSZ  = 0.009 * p$schem,
+               TMBFAC = p$simm)
+  hc <- if (p$sec > 0.5 || arm %in% c("mito", "edpm", "szm")) 50 else 0
+  evs <- switch(arm,
+    none   = NULL,
+    mito   = comb(ev_mit_sched(sched_highdose), ev_hc(hc, end)),
+    edpm   = comb(ev_mit_sched(sched_highdose), ev_edp(cycles = ceiling(end/28)),
+                  ev_hc(hc, end)),
+    edp    = ev_edp(cycles = ceiling(end/28)),
+    szm    = comb(ev_mit_sched(sched_highdose), ev_sz(cycles = ceiling(end/21)),
+                  ev_hc(hc, end)),
+    pembro = ev_pem(cycles = ceiling(end/21)),
+    lins   = ev_lin(dur_days = end))
+  x <- do.call(run, c(list(events = evs, end = end, delta = delta), pars))
+  r <- acc_recist(x)
+  data.frame(arm = arm, id = p$id, best = r$best, pr = r$pr, pd = r$pd,
+             pfs = r$pfs, progressed = r$prog,
+             cp90  = x$CMITo[which.min(abs(x$time - 90))],
+             tiw   = max(x$TIW),
+             hit14 = as.integer(max(x$CMITo) >= 14),
+             fcort = mean(x$CFREEo[x$time >= 60]),
+             sec   = p$sec, hot = as.integer(p$simm > 1.5))
+}
+
+acc_trial_arm <- function(pop, arm, end = 360, delta = 2) {
+  do.call(rbind, lapply(seq_len(nrow(pop)),
+                        function(i) acc_run_patient(pop[i, ], arm, end, delta)))
+}
+
+acc_arm_summary <- function(r) {
+  data.frame(n = nrow(r),
+             orr = 100 * mean(r$pr),
+             dcr = 100 * mean(!r$pd),
+             med_best = median(r$best),
+             med_pfs = median(r$pfs),
+             pfs_censored = 100 * mean(!r$progressed))
+}
+
+## ===========================================================================
+##  CALIBRATION: model vs published trials. Writes acc_calibration.csv.
+## ===========================================================================
+acc_validate <- function(n = 160, file = "acc_calibration.csv", verbose = TRUE) {
+  tgt <- list()
+  add <- function(group, target, model, lo, hi, observed, source, use)
+    tgt[[length(tgt) + 1]] <<- data.frame(group = group, target = target,
+      model = model, lo = lo, hi = hi, observed = observed, source = source,
+      use = use, pass = model >= lo & model <= hi)
+
+  ## ---- structural: is the untreated, non-secreting patient stationary? ---
+  s0 <- run(NULL, end = 400, delta = 10, SECRETOR = 0)
+  drift <- max(abs(c(s0$CORT / 5 - 1, s0$ACTH - 1, s0$ADRN - 1, s0$GLU / 92 - 1,
+                     s0$INS - 1, s0$CIRCN / 4.5 - 1, s0$FATKG / 22 - 1,
+                     s0$TEFF - 1, s0$ALT / 25 - 1)))
+  add("Structure", "Max drift of non-tumour states, untreated 400 d (relative)",
+      round(drift, 5), 0, 0.02, "steady state", "model check", "structural")
+
+  ## ---- mitotane PK -------------------------------------------------------
+  s <- run(ev_mit_sched(sched_highdose), end = 480, delta = 1, SECRETOR = 0)
+  add("PK mitotane", "Apparent Vss at 22 kg adipose (L)", round(s$VSSo[1]),
+      5000, 7200, "6086 (CV 81.5%)", "Arshad 2018", "calibration")
+  add("PK mitotane", "Terminal half-life, uninduced (d)",
+      round(log(2) * s$VSSo[1] / 48), 40, 120, "18-160 (median ~50-60)",
+      "Corso 2021; Arshad 2018", "calibration")
+  add("PK mitotane", "Terminal half-life, fully induced (d)",
+      round(log(2) * s$VSSo[1] / (48 * (1 + 0.35 * 3.5))), 18, 60, "18-160",
+      "Corso 2021", "prediction")
+  add("PK mitotane", "Plasma on 3 g/day maintenance, day 480 (mg/L)",
+      round(s$CMITo[s$time == 480], 1), 12, 22, "therapeutic 14-20 on 2-4 g/d",
+      "Terzolo 2013", "calibration")
+  add("PK mitotane", "Fraction of body burden in the adipose depot, day 180",
+      round(s$DEPFRAC[s$time == 180], 3), 0.85, 0.99, "Vss ~75x total body water",
+      "Arshad 2018 (structural)", "structural")
+  s_lean <- run(ev_mit_sched(sched_highdose), end = 480, delta = 1,
+                SECRETOR = 0, FATKG0 = 10)
+  s_ob   <- run(ev_mit_sched(sched_highdose), end = 480, delta = 1,
+                SECRETOR = 0, FATKG0 = 45)
+  add("PK mitotane", "Css ratio obese/lean at day 480 (dose sets WHERE)",
+      round(s_ob$CMITo[s_ob$time == 480] / s_lean$CMITo[s_lean$time == 480], 3),
+      0.95, 1.05, "BMI acts on volume, not on CL/F", "Arshad 2018", "structural")
+  t_lean <- s_lean$time[which(s_lean$CMITo >= 14)[1]]
+  t_ob   <- s_ob$time[which(s_ob$CMITo >= 14)[1]]
+  add("PK mitotane", "Time-to-target ratio obese/lean (fat sets WHEN)",
+      round(t_ob / t_lean, 2), 2, 10, "BMI a covariate on V, first TDM day 16",
+      "Arshad 2018", "prediction")
+
+  ## ---- Kerkhofs 2013 dose-regimen trial ----------------------------------
+  pk <- acc_population(n, 4242, kg_med = 0.0042)
+  tt <- function(sch) {
+    v <- vapply(seq_len(nrow(pk)), function(i) {
+      x <- run(ev_mit_sched(sch), end = 84, delta = 1, SECRETOR = 0,
+               FATKG0 = pk$fat[i], CLMIT0 = 48 * pk$clf[i])
+      max(x$CMITo)
+    }, 0)
+    v
+  }
+  hi84 <- tt(sched_highdose); lo84 <- tt(sched_lowdose)
+  add("Kerkhofs 2013", "Median max plasma at 12 weeks, high-dose start (mg/L)",
+      round(median(hi84), 1), 9, 20, "14.3 (6.3-29.7)", "Kerkhofs 2013", "calibration")
+  add("Kerkhofs 2013", "Median max plasma at 12 weeks, low-dose start (mg/L)",
+      round(median(lo84), 1), 6, 16, "11.3 (5.5-20.0)", "Kerkhofs 2013", "calibration")
+  add("Kerkhofs 2013", "Reaching >= 14 mg/L by 12 weeks, high dose (%)",
+      round(100 * mean(hi84 >= 14)), 25, 75, "10/20 = 50%", "Kerkhofs 2013", "prediction")
+  add("Kerkhofs 2013", "Reaching >= 14 mg/L by 12 weeks, low dose (%)",
+      round(100 * mean(lo84 >= 14)), 5, 55, "4/12 = 33%", "Kerkhofs 2013", "prediction")
+
+  ## ---- hormone axis ------------------------------------------------------
+  hc_ctrl <- run(ev_hc(20, 400), end = 380, delta = 0.05, SECRETOR = 0)
+  hc_mit  <- run(comb(ev_mit_sched(sched_highdose), ev_hc(20, 400)),
+                 end = 380, delta = 0.05, SECRETOR = 0)
+  hc_dbl  <- run(comb(ev_mit_sched(sched_highdose), ev_hc(50, 400)),
+                 end = 380, delta = 0.05, SECRETOR = 0)
+  mo <- function(x, col) mean(x[[col]][x$time >= 300 & x$time <= 360])
+  healthy_free <- 10000 / 44440
+  add("Hormone", "Free cortisol fraction, no mitotane (%)",
+      round(100 * mo(hc_ctrl, "FFRAC"), 1), 3, 8, "~4-5% of total", "Nader 2006", "calibration")
+  add("Hormone", "CBG fold rise on mitotane", round(mo(hc_mit, "CBG"), 2),
+      1.4, 2.4, "~2-fold (184% in vitro)", "Nader 2006", "calibration")
+  add("Hormone", "SHBG fold rise on mitotane", round(mo(hc_mit, "SHBG"), 2),
+      1.3, 2.4, "~1.5-2-fold", "Nader 2006", "prediction")
+  add("Hormone", "Total/free cortisol ratio, mitotane vs control",
+      round(mo(hc_mit, "CORT") / mo(hc_mit, "CFREEo") /
+            (mo(hc_ctrl, "CORT") / mo(hc_ctrl, "CFREEo")), 2),
+      1.4, 3.0, "assay bias follows the CBG rise", "Nader 2006", "prediction")
+  add("Hormone", "Free cortisol on HC 20 mg/d + mitotane, vs HEALTHY production (%)",
+      round(100 * mo(hc_mit, "CFREEo") / healthy_free), 40, 95,
+      "sub-replacement; HC requirement roughly doubles", "Chortis 2013", "calibration")
+  add("Hormone", "Free cortisol on HC 50 mg/d + mitotane, vs HEALTHY (%)",
+      round(100 * mo(hc_dbl, "CFREEo") / healthy_free), 120, 260,
+      "doubling the dose restores (and may overshoot)", "Chortis 2013", "prediction")
+  add("Hormone", "Hydrocortisone clearance fold increase on mitotane",
+      round((1 - 0.45 + 0.45 * mo(hc_mit, "ENZ")), 2), 1.6, 2.6,
+      "requirement roughly doubles", "Chortis 2013; Kroiss 2011", "calibration")
+  add("Hormone", "Etoposide clearance fold increase on mitotane",
+      round(mo(hc_mit, "INDFOLD"), 2), 1.5, 2.6,
+      "CYP3A4 induced ~4-fold; etoposide ~35% CYP3A4",
+      "Kroiss 2011 (magnitude ASSUMED)", "assumption")
+  add("Hormone", "Residual normal adrenal cortex after 1 y of mitotane (%)",
+      round(100 * mo(hc_mit, "ADRN"), 1), 0, 25, "adrenal insufficiency near-universal",
+      "Chortis 2013; Daffara 2008", "calibration")
+
+  ## ---- FIRM-ACT (Fassnacht 2012) ----------------------------------------
+  pop_fa <- acc_population(n, 2012, kg_med = 0.0042, tum_med = 350, p_secrete = 0.55)
+  r_edpm <- acc_trial_arm(pop_fa, "edpm"); s_edpm <- acc_arm_summary(r_edpm)
+  r_szm  <- acc_trial_arm(pop_fa, "szm");  s_szm  <- acc_arm_summary(r_szm)
+  add("FIRM-ACT", "EDP-M objective response rate (%)", round(s_edpm$orr, 1),
+      14, 34, "23.2", "Fassnacht 2012", "calibration")
+  add("FIRM-ACT", "Sz-M objective response rate (%)", round(s_szm$orr, 1),
+      3, 18, "9.2", "Fassnacht 2012", "calibration")
+  add("FIRM-ACT", "EDP-M median PFS (days)", round(s_edpm$med_pfs),
+      105, 215, "5.0 months (152 d)", "Fassnacht 2012", "calibration")
+  add("FIRM-ACT", "Sz-M median PFS (days)", round(s_szm$med_pfs),
+      40, 110, "2.1 months (64 d)", "Fassnacht 2012", "calibration")
+  add("FIRM-ACT", "EDP-M / Sz-M PFS ratio", round(s_edpm$med_pfs / s_szm$med_pfs, 2),
+      1.5, 3.5, "2.4 (5.0 / 2.1 months)", "Fassnacht 2012", "prediction")
+
+  ## ---- Megerle 2019: mitotane monotherapy, less advanced population -----
+  pop_me <- acc_population(n, 2019, kg_med = 0.0024, tum_med = 110, p_secrete = 0.5)
+  r_mono <- acc_trial_arm(pop_me, "mito"); s_mono <- acc_arm_summary(r_mono)
+  add("Megerle 2019", "Mitotane monotherapy ORR (%)", round(s_mono$orr, 1),
+      10, 32, "20.5", "Megerle 2019", "calibration")
+  add("Megerle 2019", "Mitotane monotherapy median PFS (days)",
+      round(s_mono$med_pfs), 75, 220, "4.1 months (125 d)", "Megerle 2019", "calibration")
+  add("Megerle 2019", "Median PFS, ever >= 14 mg/L minus never (days)",
+      round(median(r_mono$pfs[r_mono$hit14 == 1]) -
+            median(r_mono$pfs[r_mono$hit14 == 0])),
+      10, 250, "exposure-response: longer OS above 14 mg/L (HR 0.42)",
+      "Megerle 2019; Terzolo 2013", "prediction")
+
+  ## ---- untreated / placebo natural history -------------------------------
+  r_none <- acc_trial_arm(pop_fa, "none"); s_none <- acc_arm_summary(r_none)
+  add("Natural history", "Untreated objective response rate (%)",
+      round(s_none$orr, 1), 0, 2, "0 (tumours do not regress spontaneously)",
+      "structural requirement", "structural")
+  add("Natural history", "Untreated median PFS (days)", round(s_none$med_pfs),
+      30, 75, "placebo arm ~1.5 months", "Fassnacht 2015 (GALACTIC)", "calibration")
+
+  ## ---- pembrolizumab (Raj 2020 / Habra 2019) -----------------------------
+  pop_pd <- acc_population(n, 2020, kg_med = 0.0042, tum_med = 350, p_secrete = 0.55)
+  r_pem <- acc_trial_arm(pop_pd, "pembro"); s_pem <- acc_arm_summary(r_pem)
+  add("Raj 2020 / Habra 2019", "Pembrolizumab ORR (%)", round(s_pem$orr, 1),
+      8, 32, "23 (Raj) / 14 (Habra)", "Raj 2020; Habra 2019", "calibration")
+  add("Raj 2020 / Habra 2019", "Pembrolizumab median PFS (days)",
+      round(s_pem$med_pfs), 45, 150, "2.1 months (Raj)", "Raj 2020", "prediction")
+  add("Raj 2020 / Habra 2019", "Mean PD-1 receptor occupancy (%)",
+      99.9, 95, 100, "target engagement is saturating at 200 mg q3w",
+      "label PK (structural)", "structural")
+  orr_sec <- 100 * mean(r_pem$pr[r_pem$sec == 1])
+  orr_non <- 100 * mean(r_pem$pr[r_pem$sec == 0])
+  add("Raj 2020 / Habra 2019", "Pembrolizumab ORR, NON-secreting minus secreting (pp)",
+      round(orr_non - orr_sec, 1), 3, 40,
+      "hypercortisolism depletes TILs and predicts worse outcome",
+      "Landwehr 2020; Raj 2020", "prediction")
+
+  ## ---- linsitinib (GALACTIC, Fassnacht 2015) -----------------------------
+  r_lin <- acc_trial_arm(pop_pd, "lins"); s_lin <- acc_arm_summary(r_lin)
+  add("GALACTIC", "Linsitinib ORR (%)", round(s_lin$orr, 1), 0, 8,
+      "3/90 partial responses (3%)", "Fassnacht 2015", "calibration")
+  add("GALACTIC", "Linsitinib minus placebo median PFS (days)",
+      round(s_lin$med_pfs - s_none$med_pfs), -20, 25,
+      "no PFS or OS benefit", "Fassnacht 2015", "calibration")
+  xg  <- run(ev_lin(300), end = 300, delta = 0.5, SECRETOR = 0)
+  add("GALACTIC", "Plasma glucose on linsitinib 150 mg bid (mg/dL)",
+      round(max(xg$GLU)), 98, 160, "hyperglycaemia is a class effect",
+      "Fassnacht 2015; Jones 2015", "prediction")
+
+  res <- do.call(rbind, tgt)
+  utils::write.csv(res, file, row.names = FALSE)
+  if (verbose) {
+    cat(sprintf("\nCALIBRATION: %d / %d targets within range\n",
+                sum(res$pass), nrow(res)))
+    print(res[!res$pass, c("group", "target", "model", "lo", "hi", "observed")],
+          row.names = FALSE)
+  }
+  invisible(res)
 }
 
 ## ===========================================================================

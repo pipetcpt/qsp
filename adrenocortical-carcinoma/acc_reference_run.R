@@ -235,9 +235,16 @@ cat("   better responder. Time-to-regain-baseline is the fairer control metric.\
 ## =========================================================================
 hr("E. TOTAL CORTISOL LIES: two independent errors, same direction")
 ## =========================================================================
-cat("Adrenalectomised / adrenolysed patient on replacement, day 300-360 mean:\n\n")
-cat(sprintf("%-42s %7s %7s %8s %8s %9s\n",
-            "", "CBG", "total", "FREE", "%normal", "total/free"))
+cat("Adrenalectomised / adrenolysed patient on replacement, day 300-360 mean:\n")
+cat("Two reference points are given: the HC 20 mg/d control arm, and the\n")
+cat("HEALTHY adrenal (endogenous production 10 mg/day of cortisol). Oral\n")
+cat("HC 20 mg/day is itself about twice the healthy production rate, so the\n")
+cat("two denominators differ by ~2.2-fold and the choice matters.\n\n")
+HEALTHY_FREE <- 10000 / 44440
+cat(sprintf("Healthy endogenous free cortisol (model reference): %.3f ug/dL\n\n",
+            HEALTHY_FREE))
+cat(sprintf("%-42s %7s %7s %8s %9s %9s %9s\n",
+            "", "CBG", "total", "FREE", "%control", "%healthy", "total/free"))
 rows <- list(
   c("HC 20 mg/d, NO mitotane (control)", "13"),
   c("HC 20 mg/d + mitotane",             "11"),
@@ -253,22 +260,22 @@ for (r in rows) {
   ct <- mean_over(x, "CORT", 300, 360)
   cf <- mean_over(x, "CFREEo", 300, 360)
   if (is.na(cfn)) cfn <- cf
-  cat(sprintf("%-42s %7.2f %7.2f %8.3f %8.0f%% %9.1f\n",
-              r[1], cb, ct, cf, 100 * cf / cfn, ct / cf))
+  cat(sprintf("%-42s %7.2f %7.2f %8.3f %8.0f%% %8.0f%% %9.1f\n",
+              r[1], cb, ct, cf, 100 * cf / cfn, 100 * cf / HEALTHY_FREE, ct / cf))
 }
 cat("\n-> The two errors are of DIFFERENT KINDS, and the decomposition below\n")
 cat("   separates them cleanly:\n")
-cat("     * INDUCTION is the error in the PATIENT. It doubles hydrocortisone\n")
-cat("       clearance and takes free cortisol to 35% of control. This is a\n")
-cat("       real deficit and it is the one that does the physiological harm.\n")
+cat("     * INDUCTION is the error in the PATIENT. It roughly doubles\n")
+cat("       hydrocortisone clearance and is what does the physiological harm.\n")
 cat("     * The CBG RISE is the error in the ASSAY. At steady state it barely\n")
-cat("       moves the free level (83% of control on its own), but it inflates\n")
-cat("       the total/free ratio from 16.9 to 37.2 -- so the TOTAL cortisol a\n")
-cat("       clinician actually orders reads reassuringly while free cortisol\n")
-cat("       has halved.\n")
+cat("       moves the free level, but it inflates the total/free ratio, so the\n")
+cat("       TOTAL cortisol a clinician actually orders reads reassuringly\n")
+cat("       while free cortisol has fallen.\n")
 cat("   One error hides the other, and both point the clinician the same wrong\n")
-cat("   way. Doubling the dose to 50 mg/day restores free cortisol to 84%.\n")
-cat("   Measure free or salivary cortisol, not total.\n")
+cat("   way. Read the %healthy column, not the %control one: standard 20 mg/day\n")
+cat("   replacement is already supra-physiological, so part of the apparent\n")
+cat("   fall 'to 35% of control' is the control being high. Measure free or\n")
+cat("   salivary cortisol, not total.\n")
 
 cat("\nDecomposition -- which of the two errors does the damage?\n")
 for (lbl in c("both", "CBG rise only", "induction only", "neither")) {
@@ -389,6 +396,72 @@ cat(sprintf("  adrenal cortex remaining    : %.1f%%\n", 100 * x$ADRN[nrow(x)]))
 cat(sprintf("  BMD at day 400              : %.3f (rel)\n", x$BMD[nrow(x)]))
 cat(sprintf("  CBG / SHBG fold rise        : %.2f / %.2f\n",
             x$CBG[nrow(x)], x$SHBG[nrow(x)]))
+
+## =========================================================================
+hr("J. VIRTUAL TRIALS: the model against the published response rates")
+## =========================================================================
+cat("A response rate is a population statistic, so the deterministic runs\n")
+cat("above cannot be compared with one. Each arm below is a virtual trial of\n")
+cat("N patients drawn with variability in adipose mass, clearance, Gompertz\n")
+cat("growth, baseline burden, drug sensitivity, immune phenotype (~18% hot)\n")
+cat("and cortisol secretion. Arms within a trial share the same patients.\n\n")
+
+NVT <- as.integer(Sys.getenv("ACC_NVT", "160"))
+cat(sprintf("N = %d per arm.\n\n", NVT))
+
+show_arm <- function(label, r, obs) {
+  s <- acc_arm_summary(r)
+  cat(sprintf("%-34s %6.1f %8.1f %9.0f %9.0f   %s\n", label, s$orr, s$dcr,
+              s$med_pfs, s$med_best, obs))
+}
+cat(sprintf("%-34s %6s %8s %9s %9s   %s\n",
+            "arm", "ORR%", "DCR%", "medPFS d", "medBest%", "observed"))
+
+pop_fa <- acc_population(NVT, 2012, kg_med = 0.0042, tum_med = 350, p_secrete = 0.55)
+r_none <- acc_trial_arm(pop_fa, "none")
+r_edpm <- acc_trial_arm(pop_fa, "edpm")
+r_szm  <- acc_trial_arm(pop_fa, "szm")
+show_arm("FIRM-ACT: EDP-M", r_edpm, "ORR 23.2%, PFS 5.0 mo")
+show_arm("FIRM-ACT: Sz-M",  r_szm,  "ORR  9.2%, PFS 2.1 mo")
+show_arm("Untreated (reference)", r_none, "placebo PFS ~1.5 mo")
+
+pop_me <- acc_population(NVT, 2019, kg_med = 0.0024, tum_med = 110, p_secrete = 0.5)
+r_mono <- acc_trial_arm(pop_me, "mito")
+show_arm("Megerle: mitotane monotherapy", r_mono, "ORR 20.5%, PFS 4.1 mo")
+
+pop_pd <- acc_population(NVT, 2020, kg_med = 0.0042, tum_med = 350, p_secrete = 0.55)
+r_pem <- acc_trial_arm(pop_pd, "pembro")
+r_lin <- acc_trial_arm(pop_pd, "lins")
+show_arm("Raj/Habra: pembrolizumab", r_pem, "ORR 23% / 14%, PFS 2.1 mo")
+show_arm("GALACTIC: linsitinib", r_lin, "ORR 3%, no PFS benefit")
+
+cat("\nTwo emergent splits inside the pembrolizumab arm (same drug, same\n")
+cat("occupancy >99%), neither of them fitted to a response rate:\n")
+cat(sprintf("  non-secreting ACC   ORR %5.1f%%   (n = %d)\n",
+            100*mean(r_pem$pr[r_pem$sec == 0]), sum(r_pem$sec == 0)))
+cat(sprintf("  cortisol-secreting  ORR %5.1f%%   (n = %d)\n",
+            100*mean(r_pem$pr[r_pem$sec == 1]), sum(r_pem$sec == 1)))
+cat(sprintf("  immune-hot subset   ORR %5.1f%%   (n = %d)\n",
+            100*mean(r_pem$pr[r_pem$hot == 1]), sum(r_pem$hot == 1)))
+cat(sprintf("  immune-cold subset  ORR %5.1f%%   (n = %d)\n",
+            100*mean(r_pem$pr[r_pem$hot == 0]), sum(r_pem$hot == 0)))
+
+cat("\nExposure-response inside the mitotane monotherapy arm:\n")
+for (h in c(1, 0)) {
+  sel <- r_mono$hit14 == h
+  cat(sprintf("  %-28s n = %3d   ORR %5.1f%%   median PFS %5.0f d\n",
+              ifelse(h == 1, "ever reached 14 mg/L", "never reached 14 mg/L"),
+              sum(sel), 100*mean(r_mono$pr[sel]), median(r_mono$pfs[sel])))
+}
+cat("-> Nothing in the model ties outcome to the 14 mg/L threshold directly;\n")
+cat("   the split follows from a Hill function on the effect-site concentration\n")
+cat("   with EC50 16 mg/L, which is why the threshold behaves like a threshold.\n")
+
+## =========================================================================
+hr("K. CALIBRATION TABLE (writes acc_calibration.csv)")
+## =========================================================================
+cal <- acc_validate(n = NVT, file = "acc_calibration.csv")
+cat(sprintf("\n%d of %d targets within range.\n", sum(cal$pass), nrow(cal)))
 
 hr("ALL 18 SCENARIOS (summary table)")
 cat(sprintf("%-52s %8s %8s %8s\n", "scenario", "Cp d180", "tumour", "freeCort"))

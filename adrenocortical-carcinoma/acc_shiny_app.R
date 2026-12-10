@@ -21,7 +21,8 @@
 ##    8  가상 집단        Virtual population (result B)
 ##    9  면역 · IGF       Immune / checkpoint and the IGF escape route
 ##   10  안전성           Safety: CNS threshold, liver, marrow, heart, kidney
-##   11  문헌 대조        Calibration targets vs model output
+##   11  문헌 대조        Calibration targets vs model output (acc_calibration.csv)
+##   12  가상 임상시험      Virtual trials: ORR / PFS vs FIRM-ACT, Megerle, Raj, GALACTIC
 ## ===========================================================================
 
 ## mrgsolve is loaded first, then shiny: mrgsolve exports req() and filter(),
@@ -72,8 +73,8 @@ ui <- navbarPage(
         hr(),
         h4("미토테인 투여 (Mitotane regimen)"),
         selectInput("regimen", "시작 전략 Starting strategy",
-                    c("High-dose start (6→4→3 g/d)" = "high",
-                      "Low-dose ramp (1→2→3 g/d)"   = "low",
+                    c("High-dose start (6-4-3 g/d)" = "high",
+                      "Low-dose ramp (1-2-3 g/d)"   = "low",
                       "Flat 3 g/d"                  = "flat3",
                       "Flat 4 g/d"                  = "flat4",
                       "None"                        = "none")),
@@ -228,6 +229,27 @@ ui <- navbarPage(
       에토포시드 유도 계수는 미토테인–에토포시드 상호작용 연구가 아니라
       CYP3A4 유도 크기와 에토포시드의 CYP3A4 대사 분율에서 <b>추정</b>한
       값입니다 (모델 파일에 ASSUMED 로 표시)."))),
+
+  ## ---------------- 12. virtual trials -----------------------------------
+  tabPanel("12 가상 임상시험",
+    sidebarLayout(
+      sidebarPanel(width = 3,
+        selectInput("vtrial", "시험 (trial population)",
+          c("FIRM-ACT (EDP-M vs Sz-M)" = "firmact",
+            "Megerle 2019 (미토테인 단독)" = "megerle",
+            "Raj / Habra (펨브롤리주맙)" = "pembro",
+            "GALACTIC (린시티닙)" = "galactic")),
+        sliderInput("vn", "환자 수 (per arm)", 20, 200, 60, 20),
+        actionButton("runtrial", "실행 (run)", class = "btn-primary"),
+        div(class = "note", HTML("반응률은 <b>집단</b> 통계입니다. 결정론적
+          한 명의 궤적으로는 ORR 을 비교할 수 없습니다. 이 탭은 공표된
+          시험의 선정기준에 맞춘 가상 집단을 생성해 모델을 실제 ORR·PFS 와
+          대조합니다."))),
+      mainPanel(width = 9,
+        h5("워터폴 (best % change in RECIST-like SLD)"),
+        plotOutput("p_waterfall", height = 320),
+        h5("요약 (model vs observed)"), tableOutput("t_trial"),
+        htmlOutput("trialnote")))),
 
   ## ---------------- about -------------------------------------------------
   tabPanel("ℹ",
@@ -650,32 +672,96 @@ server <- function(input, output, session) {
                 sprintf("%.3f", s$BMD[nrow(s)])))
   }, striped = TRUE)
 
+  ## ---- tab 12: virtual trials --------------------------------------------
+  TRIALS <- list(
+    firmact  = list(arms = c("edpm", "szm", "none"), seed = 2012,
+                    kg = 0.0042, tum = 350, psec = 0.55,
+                    obs = c("ORR 23.2%, PFS 5.0 mo (Fassnacht 2012)",
+                            "ORR 9.2%, PFS 2.1 mo (Fassnacht 2012)",
+                            "placebo PFS ~1.5 mo (GALACTIC)")),
+    megerle  = list(arms = c("mito", "none"), seed = 2019,
+                    kg = 0.0024, tum = 110, psec = 0.50,
+                    obs = c("ORR 20.5%, PFS 4.1 mo (Megerle 2019)",
+                            "no untreated control reported")),
+    pembro   = list(arms = c("pembro", "none"), seed = 2020,
+                    kg = 0.0042, tum = 350, psec = 0.55,
+                    obs = c("ORR 23% (Raj 2020) / 14% (Habra 2019)",
+                            "placebo PFS ~1.5 mo")),
+    galactic = list(arms = c("lins", "none"), seed = 2015,
+                    kg = 0.0042, tum = 350, psec = 0.55,
+                    obs = c("ORR 3%, no PFS/OS benefit (Fassnacht 2015)",
+                            "placebo PFS ~1.5 mo")))
+
+  trial <- eventReactive(input$runtrial, {
+    tr <- TRIALS[[input$vtrial]]
+    pop <- acc_population(input$vn, tr$seed, kg_med = tr$kg,
+                          tum_med = tr$tum, p_secrete = tr$psec)
+    withProgress(message = "Simulating virtual trial...", {
+      res <- lapply(tr$arms, function(a) acc_trial_arm(pop, a))
+    })
+    names(res) <- tr$arms
+    list(tr = tr, res = res)
+  })
+
+  output$p_waterfall <- renderPlot({
+    t <- trial()
+    d <- do.call(rbind, lapply(names(t$res), function(a) {
+      r <- t$res[[a]]; r <- r[order(-r$best), ]
+      data.frame(arm = a, rank = seq_len(nrow(r)), best = pmin(r$best, 100))
+    }))
+    ggplot(d, aes(rank, best, fill = arm)) +
+      geom_col(position = "identity", alpha = 0.75, width = 0.9) +
+      facet_wrap(~arm, nrow = 1) +
+      geom_hline(yintercept = -30, linetype = "dashed", colour = "#2e7d32") +
+      geom_hline(yintercept = 20, linetype = "dashed", colour = "#c62828") +
+      labs(x = "patients (ordered)", y = "best change in SLD (%)") +
+      THEME + theme(legend.position = "none")
+  })
+
+  output$t_trial <- renderTable({
+    t <- trial()
+    do.call(rbind, lapply(seq_along(t$tr$arms), function(i) {
+      a <- t$tr$arms[i]; s <- acc_arm_summary(t$res[[a]])
+      data.frame(Arm = a, `ORR (%)` = round(s$orr, 1),
+                 `DCR (%)` = round(s$dcr, 1),
+                 `median PFS (d)` = round(s$med_pfs),
+                 `median best (%)` = round(s$med_best, 1),
+                 Observed = t$tr$obs[i], check.names = FALSE)
+    }))
+  }, striped = TRUE)
+
+  output$trialnote <- renderUI({
+    t <- trial()
+    arm <- t$tr$arms[1]
+    a <- t$res[[arm]]
+    txt <- sprintf("<div class='note'><b>%s 군 내부의 분할</b> (모두 <i>결과</i>이며
+      반응률에 맞춰 적합시킨 것이 아닙니다): 분비형 ORR <b>%.1f%%</b> vs 비분비형
+      <b>%.1f%%</b> · 면역 hot <b>%.1f%%</b> vs cold <b>%.1f%%</b>", arm,
+      100*mean(a$pr[a$sec == 1]), 100*mean(a$pr[a$sec == 0]),
+      100*mean(a$pr[a$hot == 1]), 100*mean(a$pr[a$hot == 0]))
+    ## the 14 mg/L split only means something in an arm that contains mitotane
+    if (arm %in% c("mito", "edpm", "szm") && length(unique(a$hit14)) == 2)
+      txt <- paste0(txt, sprintf(" · 미토테인 14 mg/L 도달 ORR <b>%.1f%%</b>
+        vs 미도달 <b>%.1f%%</b>",
+        100*mean(a$pr[a$hit14 == 1]), 100*mean(a$pr[a$hit14 == 0])))
+    HTML(paste0(txt, "</div>"))
+  })
+
   ## ---- tab 11 ------------------------------------------------------------
+  ## Reads the calibration table written by acc_validate() so the app can
+  ## never drift away from the numbers the model actually produces.
   output$t_calib <- renderTable({
-    s <- run(ev_mit_sched(sched_highdose), end = 480, delta = 1, SECRETOR = 0)
-    e <- run(comb(ev_mit_sched(sched_highdose), ev_edp(1.85, 10), ev_hc(50, 480)),
-             end = 300, delta = 1)
-    data.frame(
-      Target = c("Apparent Vss (L)", "Terminal t½ (days)",
-                 "Therapeutic window (mg/L)", "Etoposide CL fold-increase",
-                 "CBG fold rise", "SHBG fold rise",
-                 "Hydrocortisone requirement", "Free cortisol fraction (normal)",
-                 "Adrenal cortex loss on therapy"),
-      Literature = c("~6,086 (CV 81.5%)", "18–160 (median ~50–60)", "14–20",
-                     "~2 (inferred)", "~2", "~2", "roughly doubles",
-                     "~4–5%", "near-complete"),
-      Model = c(sprintf("%.0f", s$VSSo[1]),
-                sprintf("%.0f–%.0f", log(2) * s$VSSo[1] / (48 * 2.05),
-                        log(2) * s$VSSo[1] / 48),
-                "14–20 (hard-coded readout)",
-                sprintf("%.2f", max(e$INDFOLD)),
-                sprintf("%.2f", max(s$CBG)), sprintf("%.2f", max(s$SHBG)),
-                "20 → 50 mg/day", sprintf("%.1f%%", 100 * s$FFRAC[1]),
-                sprintf("%.1f%% remaining", 100 * min(s$ADRN))),
-      Source = c("Arshad 2018", "Corso 2021", "Terzolo 2013", "Kroiss 2011 + f_m",
-                 "Nader 2006", "Nader 2006", "Chortis 2013", "textbook",
-                 "Daffara 2008"),
-      check.names = FALSE)
+    if (file.exists("acc_calibration.csv")) {
+      d <- utils::read.csv("acc_calibration.csv", stringsAsFactors = FALSE)
+      data.frame(Group = d$group, Target = d$target,
+                 Model = d$model, Range = paste(d$lo, "-", d$hi),
+                 Observed = d$observed, Source = d$source,
+                 Use = d$use, Pass = ifelse(d$pass, "PASS", "MISS"),
+                 check.names = FALSE)
+    } else {
+      data.frame(Note = paste("Run  Rscript -e 'source(\"acc_mrgsolve_model.R\");",
+                              "acc_validate()'  to regenerate acc_calibration.csv"))
+    }
   }, striped = TRUE)
 }
 
