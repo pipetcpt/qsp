@@ -1,10 +1,10 @@
 digraph AMD_QSP_Model {
     graph [
-        label="Age-related Macular Degeneration (AMD)\nQuantitative Systems Pharmacology Model\nDrug Targets: Anti-VEGF (Ranibizumab/Aflibercept/Bevacizumab/Faricimab), Complement Inhibitors, Neuroprotection"
+        label="Age-related Macular Degeneration (AMD)\nQuantitative Systems Pharmacology Model\nv2.0 (validated 2026-12-10): anti-VEGF / anti-Ang-2 PK-PD, nAMD exudation and vision, complement-GA, AREDS"
         fontsize=22 fontname="Helvetica-Bold" labelloc=t
-        rankdir=TB bgcolor="#F8F9FA" splines=ortho nodesep=0.5 ranksep=0.8
+        rankdir=TB bgcolor="#F8F9FA" splines=true nodesep=0.5 ranksep=0.8
         compound=true
-    ]
+]
     node [fontname="Helvetica" fontsize=10 style="filled,rounded" shape=box]
     edge [fontname="Helvetica" fontsize=9]
 
@@ -41,15 +41,21 @@ digraph AMD_QSP_Model {
         FAR_dose -> FAR_vit [label="IVT injection"]
         BRO_dose -> BRO_vit [label="IVT injection"]
 
-        RNB_vit -> RNB_ret [label="Diffusion\n(t1/2~3d)"]
-        AFL_vit -> AFL_ret [label="Diffusion\n(t1/2~7d)"]
-        BEV_vit -> BEV_ret [label="Diffusion\n(t1/2~9d)"]
-        FAR_vit -> FAR_ret [label="Diffusion\n(t1/2~7d)"]
-        BRO_vit -> BRO_ret [label="Diffusion\n(t1/2~4d)"]
+        RNB_vit -> RNB_ret [label="diffusion; vitreous\nt1/2 7.19 d"]
+        AFL_vit -> AFL_ret [label="diffusion; vitreous\nt1/2 11 d"]
+        BEV_vit -> BEV_ret [label="diffusion; vitreous\nt1/2 9.82 d"]
+        FAR_vit -> FAR_ret [label="diffusion; vitreous\nt1/2 7.5 d"]
+        BRO_vit -> BRO_ret [label="diffusion; vitreous\nt1/2 5.0 d (assumed)"]
 
         RNB_vit -> SYS_circ [label="AH drainage\nkaq", style=dashed]
         AFL_vit -> SYS_circ [label="AH drainage", style=dashed]
         BEV_vit -> SYS_circ [label="AH drainage", style=dashed]
+        FAR_vit -> SYS_circ [label="AH drainage", style=dashed]
+        BRO_vit -> SYS_circ [label="AH drainage", style=dashed]
+        AFL8_dose [label="Aflibercept\nIVT Dose\n(8mg, PULSAR)" fillcolor="#AED6F1" shape=cylinder]
+        AFL8_dose -> AFL_vit [label="IVT injection\n(4x molar dose)"]
+        PlasmaVEGF [label="Plasma free\nVEGF" fillcolor="#D6EAF8"]
+        SYS_circ -> PlasmaVEGF [label="binds; AFL, BEV\nlower plasma VEGF" color=red arrowhead=tee]
     }
 
     /* ============================================================
@@ -113,17 +119,19 @@ digraph AMD_QSP_Model {
         PLC_gamma -> VasoPerm
         mTOR -> EC_prolif
 
-        RNB_ret -> VEGF_RNB [label="binding\nKd~0.04nM" color="#2E86C1"]
-        AFL_ret -> VEGF_AFL [label="binding\nKd~0.5pM" color="#2E86C1"]
-        BEV_ret -> VEGF_BEV [label="binding\nKd~0.2nM" color="#2E86C1"]
-        FAR_ret -> VEGF_FAR [label="VEGF arm\nKd~0.3pM" color="#2E86C1"]
-        BRO_ret -> VEGF_BRO [label="binding\nKd~0.06nM" color="#2E86C1"]
+        RNB_ret -> VEGF_RNB [label="binding; KD 46 pM in vitro\n(model KDeff 0.14 nM)" color="#2E86C1"]
+        AFL_ret -> VEGF_AFL [label="binding; KD 0.49 pM in vitro\n(model KDeff 0.064 nM)" color="#2E86C1"]
+        BEV_ret -> VEGF_BEV [label="binding; KD 58 pM in vitro\n(model KDeff 0.17 nM)" color="#2E86C1"]
+        FAR_ret -> VEGF_FAR [label="VEGF arm\n(model KDeff 0.63 nM)" color="#2E86C1"]
+        AFL_ret -> PlGF [label="also traps\nPlGF" color=red arrowhead=tee]
+        AFL_ret -> VEGFB [label="also traps\nVEGF-B" color=red arrowhead=tee]
+        BRO_ret -> VEGF_BRO [label="binding\n(model KDeff fitted to HAWK)" color="#2E86C1"]
 
-        VEGF_RNB -> VEGFR2 [label="blocked" style=dashed color=red arrowhead=tee]
-        VEGF_AFL -> VEGFR2 [label="blocked" style=dashed color=red arrowhead=tee]
-        VEGF_BEV -> VEGFR2 [label="blocked" style=dashed color=red arrowhead=tee]
-        VEGF_FAR -> VEGFR2 [label="blocked" style=dashed color=red arrowhead=tee]
-        VEGF_BRO -> VEGFR2 [label="blocked" style=dashed color=red arrowhead=tee]
+        VEGF_RNB -> VEGFA165 [label="sequesters" style=dashed color=red arrowhead=tee]
+        VEGF_AFL -> VEGFA165 [label="sequesters" style=dashed color=red arrowhead=tee]
+        VEGF_BEV -> VEGFA165 [label="sequesters" style=dashed color=red arrowhead=tee]
+        VEGF_FAR -> VEGFA165 [label="sequesters" style=dashed color=red arrowhead=tee]
+        VEGF_BRO -> VEGFA165 [label="sequesters" style=dashed color=red arrowhead=tee]
     }
 
     /* ============================================================
@@ -146,17 +154,17 @@ digraph AMD_QSP_Model {
         ANG2_FAR [label="Ang-2:Faricimab\nComplex\n(Ang-2 arm)" fillcolor="#D5DBDB" style="dashed,filled"]
 
         ANG1 -> TIE2_rec [label="activating\nbinding"]
-        ANG2 -> TIE2_rec [label="competitive\ninhibition" color=red]
+        ANG2 -> TIE2_rec [label="context-dependent\nantagonist" color=red arrowhead=tee]
         TIE2_rec -> TIE2_act [label="ANG1-mediated"]
         TIE2_act -> Vessel_stab [label="PI3K/Akt"]
         TIE2_rec -> TIE2_inhib [label="ANG2-mediated"]
         TIE2_inhib -> FOXO1 [label="activation"]
         FOXO1 -> ANG2 [label="↑expression" style=dashed]
         TIE2_inhib -> Vessel_destab
-        Vessel_destab -> VasoPerm [lhead=cluster_vegf]
+        Vessel_destab -> VasoPerm
 
-        FAR_ret -> ANG2_FAR [label="Ang-2 arm\nKd~0.9pM" color="#7D3C98"]
-        ANG2_FAR -> TIE2_rec [label="blocked" style=dashed color=red arrowhead=tee]
+        FAR_ret -> ANG2_FAR [label="Ang-2 arm\n(model KDeff 3 nM)" color="#7D3C98"]
+        ANG2_FAR -> ANG2 [label="sequesters" style=dashed color=red arrowhead=tee]
     }
 
     /* ============================================================
@@ -189,8 +197,8 @@ digraph AMD_QSP_Model {
         Drusen_comp [label="Drusen Complement\nDeposition\n(iC3b, C3d, CFH)" fillcolor="#82E0AA"]
         RPE_stress_c [label="RPE Oxidative\nStress via\nComplement" fillcolor="#27AE60" fontcolor="white"]
 
-        pegcetacoplan [label="Pegcetacoplan\n(C3 inhibitor)" fillcolor="#FDFEFE" style="filled,rounded,dashed" shape=diamond]
-        avacoplantx [label="Avacopan\n(C5aR1 inhib)" fillcolor="#FDFEFE" style="filled,rounded,dashed" shape=diamond]
+        pegcetacoplan [label="Pegcetacoplan\n(C3 inhibitor, 15 mg\nIVT monthly / EOM)" fillcolor="#FDFEFE" style="filled,rounded,dashed" shape=diamond]
+        avacincaptad [label="Avacincaptad pegol\n(C5 inhibitor, 2 mg\nIVT monthly)" fillcolor="#FDFEFE" style="filled,rounded,dashed" shape=diamond]
 
         C3 -> C3a [label="cleavage\nby C3conv"]
         C3 -> C3b [label="cleavage"]
@@ -208,11 +216,11 @@ digraph AMD_QSP_Model {
         C3aR -> RPE_stress_c [label="activation"]
         C5aR1 -> RPE_stress_c [label="activation"]
         C3b -> Drusen_comp
-        CFH -> C3b [label="cleavage\n(inactivation)" style=dashed color=green]
-        CFI -> C3b [label="degrades" color=green]
+        CFH -> C3_conv_alt [label="decay acceleration;\ncofactor for CFI" color=red arrowhead=tee]
+        CFI -> C3b [label="cleaves to iC3b" color=red arrowhead=tee]
 
         pegcetacoplan -> C3 [label="inhibits" color=red arrowhead=tee]
-        avacoplantx -> C5aR1 [label="blocks" color=red arrowhead=tee]
+        avacincaptad -> C5 [label="blocks cleavage" color=red arrowhead=tee]
 
         C1q -> C3 [label="classical\npathway"]
     }
@@ -292,9 +300,9 @@ digraph AMD_QSP_Model {
         CNV_type1 -> CNV_area
         CNV_type2 -> CNV_area
         CNV_type3 -> CNV_area
-        EC_prolif -> CNV_init [lhead=cluster_vegf style=dashed]
-        EC_migr -> CNV_init [lhead=cluster_vegf style=dashed]
-        VasoPerm -> Fluid_SRF [lhead=cluster_vegf]
+        EC_prolif -> CNV_init [style=dashed]
+        EC_migr -> CNV_init [style=dashed]
+        VasoPerm -> Fluid_SRF
         VasoPerm -> Fluid_IRF
         VasoPerm -> Fluid_PED
         Fluid_SRF -> CST
@@ -330,23 +338,23 @@ digraph AMD_QSP_Model {
         NRF2 [label="NRF2\nAntioxidant\nResponse" fillcolor="#AED6F1"]
         SOD [label="SOD / Catalase\nGPx (antioxidants)" fillcolor="#AED6F1"]
 
-        C3aR -> Microglia_act [lhead=cluster_complement]
-        C5aR1 -> Microglia_act [lhead=cluster_complement]
-        IL1b_rpe -> Microglia_act [lhead=cluster_rpe]
+        C3aR -> Microglia_act
+        C5aR1 -> Microglia_act
+        IL1b_rpe -> Microglia_act
         Microglia_rest -> Microglia_act [label="activation\nstimuli"]
         Microglia_act -> IL6
         Microglia_act -> TNFa
         Microglia_act -> IL8
         Macrophage_inf -> MCP1 [label="secretion"]
         MCP1 -> Macrophage_inf [label="recruitment"]
-        IL6 -> VEGFA165 [lhead=cluster_vegf label="↑VEGF\n(IL-6→JAK/STAT)"]
-        TNFa -> VEGFA165 [lhead=cluster_vegf label="↑VEGF" style=dashed]
-        PEDF -> VEGFA165 [label="antagonizes\nangiogenesis" color=green arrowhead=tee]
-        TGFb -> Fibrous_scar [lhead=cluster_cnv label="fibrosis"]
-        Oxidative_stress -> mtDNA_damage [lhead=cluster_rpe]
-        Oxidative_stress -> HIF1a [lhead=cluster_vegf label="activates"]
+        IL6 -> VEGFA165 [label="↑VEGF\n(IL-6→JAK/STAT)"]
+        TNFa -> VEGFA165 [label="↑VEGF" style=dashed]
+        PEDF -> VEGFA165 [label="antagonizes\nangiogenesis" color=red arrowhead=tee]
+        TGFb -> Fibrous_scar [label="fibrosis"]
+        Oxidative_stress -> mtDNA_damage
+        Oxidative_stress -> HIF1a [label="activates"]
         NRF2 -> SOD [label="induces"]
-        SOD -> Oxidative_stress [label="scavenges" color=green arrowhead=tee]
+        SOD -> Oxidative_stress [label="scavenges" color=red arrowhead=tee]
     }
 
     /* ============================================================
@@ -372,15 +380,15 @@ digraph AMD_QSP_Model {
 
         AREDS [label="AREDS\nSupplements\n(Vit C/E, Zn, β-Car\nor Lutein/Zea)" fillcolor="#FDFEFE" shape=diamond style="filled,rounded,dashed"]
 
-        CFH_Y402H -> CFH [label="reduces\nfunction" color=red lhead=cluster_complement]
-        ARMS2_A69S -> mtDNA_damage [label="mitochondrial\ndysfunction" lhead=cluster_rpe]
-        C3_R102G -> C3 [label="altered\nactivity" lhead=cluster_complement]
-        Smoking -> Oxidative_stress [lhead=cluster_neuroinflamm label="↑ROS"]
-        UV_light -> Oxidative_stress [lhead=cluster_neuroinflamm]
-        Aging -> RPE_dysfx [lhead=cluster_rpe label="↓lysosomal\nfunction"]
-        Cardiovasc_RF -> BM_thick [lhead=cluster_rpe label="vascular\nchanges"]
-        Diet_ox -> Oxidative_stress [lhead=cluster_neuroinflamm]
-        AREDS -> Oxidative_stress [label="reduces\nROS" color=green arrowhead=tee]
+        CFH_Y402H -> CFH [label="reduces\nfunction" color=red arrowhead=tee]
+        ARMS2_A69S -> mtDNA_damage [label="mitochondrial\ndysfunction"]
+        C3_R102G -> C3 [label="altered\nactivity"]
+        Smoking -> Oxidative_stress [label="↑ROS"]
+        UV_light -> Oxidative_stress
+        Aging -> RPE_dysfx [label="↓lysosomal\nfunction"]
+        Cardiovasc_RF -> BM_thick [label="vascular\nchanges"]
+        Diet_ox -> Oxidative_stress
+        AREDS -> Oxidative_stress [label="reduces\nROS" color=red arrowhead=tee]
     }
 
     /* ============================================================
@@ -405,18 +413,18 @@ digraph AMD_QSP_Model {
         Inj_freq [label="Treatment Burden\nInjections/Year\n(PRN vs T&E)" fillcolor="#FADBD8" shape=ellipse]
         BCVA_stability [label="BCVA Stability\n(no loss\n≥15 letters)" fillcolor="#F1948A" shape=ellipse]
 
-        CNV_area -> BCVA [lhead=cluster_cnv label="vision loss\n(R²~0.6)"]
+        Fibrous_scar -> BCVA [label="permanent\nvision loss"]
         GA_area -> BCVA [label="vision loss\n(central GA)"]
-        CST -> BCVA [lhead=cluster_cnv label="fluid → distortion"]
-        PR_loss -> BCVA [lhead=cluster_rpe label="cell loss"]
+        CST -> BCVA [label="fluid → distortion"]
+        PR_loss -> BCVA [label="cell loss"]
         BCVA -> VA_gain [label="ΔfromBL >15"]
         BCVA -> BCVA_stability [label="change\nassessment"]
-        AMD_stage_early -> AMD_stage_inter [label="progression\n~12%/yr"]
-        AMD_stage_inter -> AMD_stage_late [label="progression\n~18%/yr"]
-        Drusen_large -> AMD_stage_inter [lhead=cluster_rpe]
-        RPE_death -> GA_area [lhead=cluster_rpe]
+        AMD_stage_early -> AMD_stage_inter [label="progression"]
+        AMD_stage_inter -> AMD_stage_late [label="~28 % in 5 y (AREDS\ncategories 3-4, placebo)"]
+        Drusen_large -> AMD_stage_inter
+        RPE_death -> GA_area
         GA_area -> AMD_stage_late
-        CNV_area -> AMD_stage_late [lhead=cluster_cnv]
+        CNV_area -> AMD_stage_late
         BCVA -> Reading_speed [label="correlates"]
         BCVA -> Contrast_sense [label="correlates"]
         GA_area -> Microperimetry [label="reduced\nsensitivity\nat GA boundary"]
@@ -443,7 +451,7 @@ digraph AMD_QSP_Model {
         CATT [label="CATT Trial\nBEV vs RNB\n(2011)" fillcolor="#D1F2EB"]
         VIEW12 [label="VIEW 1&2 Trials\nAFL vs RNB\n(2012)" fillcolor="#D1F2EB"]
         TENAYA [label="TENAYA/LUCERNE\nFAR vs AFL\n(2022)" fillcolor="#D1F2EB"]
-        HAWK [label="HAWK/HARRIER\nBRO vs AFL\n(2018)" fillcolor="#D1F2EB"]
+        HAWK [label="HAWK/HARRIER\nBRO vs AFL\n(2020)" fillcolor="#D1F2EB"]
 
         dosing_q4w -> dosing_q8w [label="→ after loading"]
         dosing_q8w -> dosing_q12w [label="→ if stable"]
@@ -454,16 +462,83 @@ digraph AMD_QSP_Model {
     /* ============================================================
        CROSS-CLUSTER CONNECTIONS
        ============================================================ */
-    VEGFA165 -> HIF1a [label="autocrine\nloop" style=dashed color=gray]
-    MAC -> RPE_dysfx [label="sublytic MAC\nRPE stress" lhead=cluster_rpe]
-    Drusen_comp -> C3_conv_alt [label="local complement\nactivation" lhead=cluster_complement]
-    RPE_dysfx -> VEGFA165 [label="↑secretion\nbasolateral" lhead=cluster_vegf]
-    RPE_death -> VEGFA165 [label="↑VEGF\nwound signal" lhead=cluster_vegf style=dashed]
-    IL1b_rpe -> C3 [label="↑C3 expression" lhead=cluster_complement style=dashed]
-    BM_thick -> CNV_init [label="barrier\nbreakdown" lhead=cluster_cnv]
-    Drusen_soft -> CNV_init [label="subretinal\nmilieu" lhead=cluster_cnv]
-    CFH_Y402H -> Drusen_comp [label="↑drusen\ncomplement" lhead=cluster_rpe style=dashed]
-    ARMS2_A69S -> RPE_dysfx [label="mitochondrial\nimpairment" lhead=cluster_rpe]
+    MAC -> RPE_dysfx [label="sublytic MAC\nRPE stress"]
+    Drusen_comp -> C3_conv_alt [label="local complement\nactivation"]
+    RPE_dysfx -> VEGFA165 [label="↑secretion\nbasolateral"]
+    RPE_death -> VEGFA165 [label="↑VEGF\nwound signal" style=dashed]
+    IL1b_rpe -> C3 [label="↑C3 expression" style=dashed]
+    BM_thick -> CNV_init [label="barrier\nbreakdown"]
+    Drusen_soft -> CNV_init [label="subretinal\nmilieu"]
+    CFH_Y402H -> Drusen_comp [label="↑drusen\ncomplement" style=dashed]
+    ARMS2_A69S -> RPE_dysfx [label="mitochondrial\nimpairment"]
+
+
+    /* ============================================================
+       CLUSTER 11: QSP MODEL v2 STATES (amd_mrgsolve_model.R, 19 ODEs, days)
+       ============================================================ */
+    subgraph cluster_ode {
+        label="QSP model v2 state variables (19 ODEs, time in days)" style="filled,rounded"
+        bgcolor="#FFFFFF" color="#34495E" penwidth=2 fontsize=14 fontcolor="#1B2631"
+        node [fillcolor="#EAECEE" shape=box style="filled"]
+        S_VIT [label="VIT\nvitreous drug (nmol)"]
+        S_CENT [label="CENT\nplasma drug (nmol)"]
+        S_VEGF [label="VEGF\ntotal VEGF (free + bound)"]
+        S_ANG2 [label="ANG2\ntotal Ang-2"]
+        S_ACT [label="ACT\nlesion activity\n(slow on / fast off)"]
+        S_FLUID [label="FLUID\nexcess CST (um)"]
+        S_CNV [label="CNV\nlesion area (mm2)"]
+        S_PR [label="PR\nouter-retina integrity"]
+        S_FIB [label="FIB\nfibrosis (scar)"]
+        S_MA [label="MA\nmacular atrophy (mm2)"]
+        S_VA [label="VA\nBCVA (letters)"]
+        S_CINH [label="CINH\ncomplement inhibitor"]
+        S_C3 [label="C3A\nC3 activation"]
+        S_C5 [label="C5A\nC5 / MAC activation"]
+        S_Z [label="ZSTR\nRPE border stress"]
+        S_GA [label="SQGA\nsqrt GA area (mm)"]
+        S_DRUS [label="DRUS\ndrusen load"]
+        S_HADV [label="HADV\nhazard of late AMD"]
+        S_REG [label="Regimen engine\n(4-weekly visits; fixed, PRN,\nHAWK, TENAYA, PULSAR, T&E)" fillcolor="#D1F2EB" shape=component]
+        S_VIT -> S_CENT [label="kv"]
+        S_VIT -> S_VEGF [label="fV = KD/(KD+C)\nfree VEGF falls" color=red arrowhead=tee]
+        S_VIT -> S_ANG2 [label="faricimab only" color=red arrowhead=tee]
+        S_VEGF -> S_ACT [label="leak (Hill, S50 0.25)"]
+        S_ANG2 -> S_ACT [label="Ang-2 weight 0.35"]
+        S_ACT -> S_FLUID
+        S_ANG2 -> S_FLUID [label="refractory share FR"]
+        S_ACT -> S_CNV
+        S_ACT -> S_PR [label="active exudation\ndamages" color=red arrowhead=tee]
+        S_ACT -> S_FIB
+        S_VEGF -> S_MA [label="deep suppression\n(WMA)" style=dashed]
+        S_FLUID -> S_VA [label="reversible\n(AF)" color=red arrowhead=tee]
+        S_PR -> S_VA
+        S_FIB -> S_VA [color=red arrowhead=tee]
+        S_MA -> S_VA [color=red arrowhead=tee]
+        S_CINH -> S_C3 [label="pegcetacoplan" color=red arrowhead=tee]
+        S_CINH -> S_C5 [label="avacincaptad" color=red arrowhead=tee]
+        S_C3 -> S_C5
+        S_C3 -> S_Z
+        S_C5 -> S_Z
+        S_Z -> S_GA [label="30 % of growth\ncomplement-dependent"]
+        S_C3 -> S_DRUS
+        S_DRUS -> S_HADV [label="hazard ~ DRUS^2"]
+        S_REG -> S_VIT [label="dose if rule met"]
+        S_FLUID -> S_REG [label="noisy OCT"]
+        S_VA -> S_REG [label="noisy BCVA"]
+    }
+
+    /* additional pathophysiology */
+    Choroid_hypoxia [label="Choriocapillaris\nflow loss / hypoxia" fillcolor="#FADBD8"]
+    Choroid_hypoxia -> HIF1a [label="stabilizes"]
+    Choroid -> Choroid_hypoxia [label="age-related\ndropout"]
+    MacAtrophy [label="Macular atrophy\nunder anti-VEGF\n(CATT 18 % at 2 y)" fillcolor="#EC7063"]
+    VEGF_AFL -> MacAtrophy [label="sustained VEGF\nsuppression (hypothesis)" style=dashed]
+    MacAtrophy -> BCVA [label="vision loss" color=red arrowhead=tee]
+    AREDS -> AMD_stage_late [label="OR 0.66-0.72" color=red arrowhead=tee]
+    pegcetacoplan -> GA_area [label="growth -12 to -22 %" color=red arrowhead=tee style=dashed]
+    avacincaptad -> GA_area [label="growth -14 to -27 %" color=red arrowhead=tee style=dashed]
+    Exudation_rx [label="New exudative AMD\non C3/C5 inhibition\n(OAKS/DERBY 6-13 %)" fillcolor="#F1948A"]
+    pegcetacoplan -> Exudation_rx [style=dashed]
 
     /* ============================================================
        LEGEND
@@ -477,6 +552,8 @@ digraph AMD_QSP_Model {
         L4 [label="Clinical\nEndpoint" fillcolor="#F1948A" shape=ellipse]
         L5 [label="Inhibitory\nedge" fillcolor="white" shape=plaintext]
 
+        L6 [label="Activation\nedge" fillcolor="white" shape=plaintext]
+        L5 -> L6 [label="inhibits" color=red arrowhead=tee]
         L1 -> L2 [style=invis]
         L2 -> L3 [style=invis]
         L3 -> L4 [style=invis]
