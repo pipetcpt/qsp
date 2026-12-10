@@ -1,7 +1,7 @@
 # 급성 호흡곤란 증후군 (ARDS) — 참고문헌
 ## Acute Respiratory Distress Syndrome — Annotated Reference List
 
-이 목록은 `ards_qsp_model.dot` 의 17개 클러스터와 `ards_mrgsolve_model.R` 의 38개 구획·파라미터가
+이 목록은 `ards_qsp_model.dot` 의 17개 클러스터와 `ards_mrgsolve_model.R` (v2.0) 의 38개 구획·파라미터가
 어떤 근거에서 나왔는지 추적할 수 있도록 섹션별로 정리했습니다. 각 항목은 PubMed 링크를 포함합니다.
 
 > **표기**: 🔑 = 모델의 특정 파라미터/구조를 직접 결정한 문헌.
@@ -14,7 +14,7 @@
 2. Matthay MA, et al. **A new global definition of acute respiratory distress syndrome.** *Am J Respir Crit Care Med* 2024;209:37-47. — Kigali/HFNC 확장 정의. <https://pubmed.ncbi.nlm.nih.gov/37487152/>
 3. 🔑 Bellani G, et al. **Epidemiology, patterns of care, and mortality for patients with ARDS in intensive care units in 50 countries (LUNG SAFE).** *JAMA* 2016;315:788-800. — 중등도-중증 병원사망률 40-46%; 모델 hazard 블록 보정의 기준 역학. <https://pubmed.ncbi.nlm.nih.gov/26903337/>
 4. Ashbaugh DG, et al. **Acute respiratory distress in adults.** *Lancet* 1967;2:319-23. — 최초 기술. <https://pubmed.ncbi.nlm.nih.gov/4143721/>
-5. Thille AW, et al. **Comparison of the Berlin definition for ARDS with autopsy: diffuse alveolar damage.** *Am J Respir Crit Care Med* 2013;187:761-7. — 임상 정의와 DAD 조직소견의 불일치. <https://pubmed.ncbi.nlm.nih.gov/23370917/>
+5. Thille AW, et al. **Comparison of the Berlin definition for acute respiratory distress syndrome with autopsy.** *Am J Respir Crit Care Med* 2013;187:761-7. — 임상 정의와 DAD 조직소견의 불일치. <https://pubmed.ncbi.nlm.nih.gov/23370917/>
 6. Matthay MA, Zemans RL, et al. **Acute respiratory distress syndrome.** *Nat Rev Dis Primers* 2019;5:18. — 기전 종설, 모델 전체 구조의 골격. <https://pubmed.ncbi.nlm.nih.gov/30872586/>
 7. Meyer NJ, Gattinoni L, Calfee CS. **Acute respiratory distress syndrome.** *Lancet* 2021;398:622-37. <https://pubmed.ncbi.nlm.nih.gov/34217425/>
 
@@ -28,7 +28,7 @@
 13. 🔑 Kobayashi Y, et al. **Persistence of a regeneration-associated, transitional alveolar epithelial cell state in pulmonary fibrosis.** *Nat Cell Biol* 2020;22:934-46. — KRT5+/basaloid 전이 상태에서의 정지, 모델 `KTGF_AT2` 항. <https://pubmed.ncbi.nlm.nih.gov/32661339/>
 14. Calfee CS, et al. **Plasma receptor for advanced glycation end-products and clinical outcomes in ARDS.** *Thorax* 2008;63:1083-9. — RAGE = 상피 손상 표지자. <https://pubmed.ncbi.nlm.nih.gov/18566109/>
 15. Determann RM, et al. **Plasma levels of surfactant protein D and KL-6 for evaluation of lung injury.** *BMC Pulm Med* 2010;10:6. <https://pubmed.ncbi.nlm.nih.gov/20158912/>
-16. Rokkam D, et al. **Claudin-4 levels are associated with intact alveolar fluid clearance in human lungs.** *Am J Pathol* 2011;179:1081-7. <https://pubmed.ncbi.nlm.nih.gov/21763677/>
+16. Rokkam D, et al. **Claudin-4 levels are associated with intact alveolar fluid clearance in human lungs.** *Am J Pathol* 2011;179:1081-7. <https://pubmed.ncbi.nlm.nih.gov/21741940/>
 
 ## 3. 계면활성제 (Surfactant)
 
@@ -53,7 +53,7 @@
 29. Grailer JJ, et al. **Critical role for the NLRP3 inflammasome during acute lung injury.** *J Immunol* 2014;192:5974-83. <https://pubmed.ncbi.nlm.nih.gov/24795455/>
 30. Lefrançais E, et al. **Maladaptive role of neutrophil extracellular traps in pathogen-induced lung injury.** *JCI Insight* 2018;3:e98178. — 모델 `NETS` 구획. <https://pubmed.ncbi.nlm.nih.gov/29415887/>
 31. Middleton EA, et al. **Neutrophil extracellular traps contribute to immunothrombosis in COVID-19 ARDS.** *Blood* 2020;136:1169-79. <https://pubmed.ncbi.nlm.nih.gov/32597954/>
-32. Abraham E, et al. **Efficacy and safety of LY315920Na/S-5920, a selective inhibitor of 14-kDa group IIA sPLA2, in severe sepsis.** *Crit Care Med* 2003;31:718-28. <https://pubmed.ncbi.nlm.nih.gov/12626977/>
+32. Abraham E, et al. **Efficacy and safety of LY315920Na/S-5920, a selective inhibitor of 14-kDa group IIA sPLA2, in severe sepsis.** *Crit Care Med* 2003;31:718-28. <https://pubmed.ncbi.nlm.nih.gov/12626975/>
 33. **Sivelestat (STRIVE) — Zeiher BG, et al. Neutrophil elastase inhibition in acute lung injury: results of the STRIVE study.** *Crit Care Med* 2004;32:1695-702. — 장기 사망률 악화로 중단. <https://pubmed.ncbi.nlm.nih.gov/15286546/>
 34. Aggarwal NR, King LS, D'Alessio FR. **Diverse macrophage populations mediate acute lung inflammation and resolution.** *Am J Physiol Lung Cell Mol Physiol* 2014;306:L709-25. — M1/M2 프로그램, 모델 `M1`/`M2`. <https://pubmed.ncbi.nlm.nih.gov/24508730/>
 
@@ -84,7 +84,7 @@
 48. 🔑 Gattinoni L, Pesenti A. **The concept of "baby lung".** *Intensive Care Med* 2005;31:776-84. — 모델 `Aerated_frac`·`CRS0` 구조의 출처. <https://pubmed.ncbi.nlm.nih.gov/15812622/>
 49. 🔑 Amato MB, et al. **Driving pressure and survival in the acute respiratory distress syndrome.** *N Engl J Med* 2015;372:747-55. — 3,562명 매개분석; ΔP가 가장 강한 인공호흡 변수. 모델 hazard `B_DP`. <https://pubmed.ncbi.nlm.nih.gov/25693014/>
 50. 🔑 Gattinoni L, et al. **Ventilator-related causes of lung injury: the mechanical power.** *Intensive Care Med* 2016;42:1567-75. — MP 공식과 ~12 J/min 임계, 모델 `MechPower_Jmin`·`B_MP`. <https://pubmed.ncbi.nlm.nih.gov/27620287/>
-51. Serpa Neto A, et al. **Mechanical power of ventilation is associated with mortality in critically ill patients.** *Intensive Care Med* 2018;44:1914-22. <https://pubmed.ncbi.nlm.nih.gov/30291376/>
+51. Serpa Neto A, et al. **Mechanical power of ventilation is associated with mortality in critically ill patients: an analysis of patients in two observational cohorts.** *Intensive Care Med* 2018;44:1914-22. — 모델 `B_MP`. <https://pubmed.ncbi.nlm.nih.gov/30291378/>
 52. Chiumello D, et al. **Lung stress and strain during mechanical ventilation for ARDS.** *Am J Respir Crit Care Med* 2008;178:346-55. — strain 임계 ~1.5-2.0. 모델 `STRAIN_TH`. <https://pubmed.ncbi.nlm.nih.gov/18451319/>
 53. Cressoni M, et al. **Lung inhomogeneity in patients with acute respiratory distress syndrome.** *Am J Respir Crit Care Med* 2014;189:149-58. — stress raiser ×2, 모델 `PRONE_HOM`의 기전. <https://pubmed.ncbi.nlm.nih.gov/24261322/>
 54. Gattinoni L, et al. **Lung recruitment in patients with the acute respiratory distress syndrome.** *N Engl J Med* 2006;354:1775-86. — 모델 `RECRUIT` 파라미터. <https://pubmed.ncbi.nlm.nih.gov/16641394/>
@@ -96,7 +96,7 @@
 57. Slutsky AS, Ranieri VM. **Ventilator-induced lung injury.** *N Engl J Med* 2013;369:2126-36. — biotrauma 종설, 모델 `KBIO`. <https://pubmed.ncbi.nlm.nih.gov/24283226/>
 58. 🔑 Brochard L, Slutsky A, Pesenti A. **Mechanical ventilation to minimize progression of lung injury in acute respiratory failure.** *Am J Respir Crit Care Med* 2017;195:438-42. — P-SILI 개념, 모델 `Effort_PSILI`·`EFF_GAIN`. <https://pubmed.ncbi.nlm.nih.gov/27626833/>
 59. Yoshida T, et al. **Spontaneous effort causes occult pendelluft during mechanical ventilation.** *Am J Respir Crit Care Med* 2013;188:1420-7. <https://pubmed.ncbi.nlm.nih.gov/24199628/>
-60. Barnes T, et al. **Mechanical ventilation for the acute respiratory distress syndrome: hyperoxia and absorption atelectasis.** *Respir Care* 2018;63:1442-51 (관련 종설). <https://pubmed.ncbi.nlm.nih.gov/30154129/>
+60. 🔑 Akoumianaki E, et al. **Mechanical ventilation-induced reverse-triggered breaths: a frequently unrecognized form of neuromechanical coupling.** *Chest* 2013;143:927-38. — 깊은 진정 하의 역방향 트리거링/호흡 중첩, v2 모델 `K_RT`(ACURASYS 기전). <https://pubmed.ncbi.nlm.nih.gov/23187649/>
 61. **ICU-ROX Investigators. Conservative oxygen therapy during mechanical ventilation in the ICU.** *N Engl J Med* 2020;382:989-98. <https://pubmed.ncbi.nlm.nih.gov/31613432/>
 
 ## 11. 가스교환·사강 (Gas Exchange & Dead Space)
@@ -109,7 +109,7 @@
 
 65. 🔑 Boissier F, et al. **Prevalence and prognosis of cor pulmonale during protective ventilation for ARDS.** *Intensive Care Med* 2013;39:1725-33. — 급성 폐성심 ~22%, 모델 `AcuteCorPulm`. <https://pubmed.ncbi.nlm.nih.gov/23673401/>
 66. Vieillard-Baron A, et al. **Acute cor pulmonale in ARDS submitted to protective ventilation: incidence, clinical implications and prognosis.** *Crit Care Med* 2001;29:1551-5. <https://pubmed.ncbi.nlm.nih.gov/11505125/>
-67. Repessé X, Vieillard-Baron A. **Right heart function during acute respiratory distress syndrome.** *Ann Transl Med* 2017;5:295. <https://pubmed.ncbi.nlm.nih.gov/28828367/>
+67. Repessé X, Vieillard-Baron A. **Right heart function during acute respiratory distress syndrome.** *Ann Transl Med* 2017;5:295. <https://pubmed.ncbi.nlm.nih.gov/28828370/>
 
 ## 13. 섬유증식기·해소 (Fibroproliferation vs Resolution)
 
@@ -153,7 +153,7 @@
 93. Meduri GU, et al. **Methylprednisolone infusion in early severe ARDS: results of a randomized controlled trial.** *Chest* 2007;131:954-63. <https://pubmed.ncbi.nlm.nih.gov/17426195/>
 94. 🔑 **RECOVERY Collaborative Group. Dexamethasone in hospitalized patients with Covid-19.** *N Engl J Med* 2021;384:693-704. <https://pubmed.ncbi.nlm.nih.gov/32678530/>
 95. Chaudhuri D, et al. **Corticosteroids in COVID-19 and non-COVID-19 ARDS: a systematic review and meta-analysis.** *Intensive Care Med* 2021;47:521-37. <https://pubmed.ncbi.nlm.nih.gov/33876268/>
-96. Guo RF, Ward PA. **Mediators and regulation of neutrophil accumulation in inflammatory responses in lung** (glucocorticoid transrepression 배경). *Immunol Res* 2002;24:275-86. <https://pubmed.ncbi.nlm.nih.gov/11817326/>
+96. Guo RF, Ward PA. **Mediators and regulation of neutrophil accumulation in inflammatory responses in lung: insights from the IgG immune complex model.** *Free Radic Biol Med* 2002;33:303-10. <https://pubmed.ncbi.nlm.nih.gov/12126752/>
 
 ## 18. 면역조절 약물 (Immunomodulators in COVID-ARDS and beyond)
 
@@ -171,7 +171,7 @@
 105. **National Heart, Lung, and Blood Institute ARDS Clinical Trials Network (SAILS). Rosuvastatin for sepsis-associated acute respiratory distress syndrome.** *N Engl J Med* 2014;370:2191-200. <https://pubmed.ncbi.nlm.nih.gov/24835849/>
 106. McAuley DF, et al. **Simvastatin in the acute respiratory distress syndrome (HARP-2).** *N Engl J Med* 2014;371:1695-703. <https://pubmed.ncbi.nlm.nih.gov/25268516/>
 107. Fowler AA 3rd, et al. **Effect of vitamin C infusion on organ failure and biomarkers of inflammation and vascular injury in patients with sepsis and severe acute respiratory failure (CITRIS-ALI).** *JAMA* 2019;322:1261-70. <https://pubmed.ncbi.nlm.nih.gov/31573637/>
-108. **ARDS Network. Ketoconazole for early treatment of acute lung injury and ARDS.** *JAMA* 2000;283:1995-2002. <https://pubmed.ncbi.nlm.nih.gov/10789667/>
+108. **ARDS Network. Ketoconazole for early treatment of acute lung injury and ARDS.** *JAMA* 2000;283:1995-2002. <https://pubmed.ncbi.nlm.nih.gov/10789668/>
 
 ## 20. 체외막산소공급 (ECMO)
 
@@ -191,8 +191,10 @@
 ## 22. 방법론 — 시험 종료점과 QSP (Methodology)
 
 118. Yehya N, Harhay MO, Curley MAQ, et al. **Reappraisal of ventilator-free days in critical care research.** *Am J Respir Crit Care Med* 2019;200:828-36. — VFD의 정의와 생존 가중, 모델 `VFD_expected`. <https://pubmed.ncbi.nlm.nih.gov/31034248/>
-119. Baron KT, Gastonguay MR. **Simulation from ODE-based population PK/PD and systems pharmacology models in R with mrgsolve.** *J Pharmacokinet Pharmacodyn* 2015;42:S84-5 (mrgsolve 방법론). <https://pubmed.ncbi.nlm.nih.gov/26373673/>
-120. Ramanan M, et al. **A systems pharmacology perspective on critical-care trial design** — 관련 종설: Vincent JL, et al. **Why have most trials of new treatments for sepsis and ARDS failed?** *Lancet Respir Med* 2022;10:e64-5. <https://pubmed.ncbi.nlm.nih.gov/35803300/>
+119. Forel JM, et al. **Neuromuscular blocking agents decrease inflammatory response in patients presenting with acute respiratory distress syndrome.** *Crit Care Med* 2006;34:2749-57. — 시사트라쿠리움의 biotrauma 감소. <https://pubmed.ncbi.nlm.nih.gov/16932229/>
+120. 🔑 Sinha P, et al. **Latent class analysis reveals COVID-19-related acute respiratory distress syndrome subgroups with differential responses to corticosteroids.** *Am J Respir Crit Care Med* 2021;204:1274-85. — 아형별 스테로이드 반응 이질성(검증 표 DEXA-ARDS HTE 행). <https://pubmed.ncbi.nlm.nih.gov/34543591/>
+121. 🔑 Czock D, et al. **Pharmacokinetics and pharmacodynamics of systemically administered glucocorticoids.** *Clin Pharmacokinet* 2005;44:61-98. — 덱사메타손·메틸프레드니솔론 PK(`CL_DEX`, `V_DEX`, `CL_MP`, `POT_MP`). <https://pubmed.ncbi.nlm.nih.gov/15634032/>
+122. 🔑 Munshi L, et al. **Prone position for acute respiratory distress syndrome. A systematic review and meta-analysis.** *Ann Am Thorac Soc* 2017;14:S280-S288. — ≥12 h/일 복와위, 중등도-중증 ARDS 사망률 RR 0.74 (0.56-0.99); v2 보정 표의 복와위 RR 행. <https://pubmed.ncbi.nlm.nih.gov/29068269/>
 
 ---
 
@@ -204,6 +206,9 @@
 | Vt 12 → 6 mL/kg VFD | 10 → 12일 | ARMA (#79) |
 | 복와위(중증) 28일 사망률 | 32.8% → 16.0% | PROSEVA (#85) |
 | 덱사메타손 28/60일 사망률 | 36% → 21%, VFD +4.8 | DEXA-ARDS (#91) |
+| 코르티코스테로이드 사망률 RR | 0.82 (0.72-0.95) | Chaudhuri 2021 (#95) |
+| 복와위 사망률 RR (≥12 h, 중등도-중증) | 0.74 (0.56-0.99) | Munshi 2017 (#122) |
+| 아형별 사망률 (hyper/hypo) | 44% / 23% | Calfee 2014 (#73) |
 | 보존적 수액 | VFD +2.5, 사망률 변화 없음 | FACTT (#46) |
 | VV-ECMO(중증) 60일 사망률 | 46% → 35% | EOLIA (#109) |
 | iNO | 산소화 개선, 사망률 불변 | Taylor 2004 (#102) |
@@ -212,3 +217,5 @@
 | Vd/Vt 사망 위험 | >0.6에서 독립적 상승 | Nuckton 2002 (#62) |
 | 기계적 파워 임계 | ~12 J/min | Gattinoni 2016 (#50) |
 | 구동압 임계 | ΔP > 15 cmH2O | Amato 2015 (#49) |
+
+> v2 검증(2026-12-10): 122개 PMID 전부 PubMed 제목과 대조 확인 (`scripts/validate_refs.py`). 보정 결과는 `ards_calibration.csv`, 상세는 `ards_validation_report.md`.

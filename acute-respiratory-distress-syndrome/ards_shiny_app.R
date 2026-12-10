@@ -1,6 +1,8 @@
 ##  Acute Respiratory Distress Syndrome (ARDS) — QSP Simulator (Shiny)
 ##  ============================================================================
-##  Front-end for ards_mrgsolve_model.R (38-ODE ARDS QSP model).
+##  Front-end for ards_mrgsolve_model.R (38-ODE ARDS QSP model, v2.0).
+##  The app sources the model file, so the dashboard and ards_validate() run
+##  exactly the same ODE system.
 ##
 ##  Run with:
 ##      shiny::runApp("ards_shiny_app.R")
@@ -8,7 +10,7 @@
 ##      shiny::runApp("acute-respiratory-distress-syndrome/ards_shiny_app.R")
 ##  from the repository root.
 ##
-##  Requires: shiny, mrgsolve, dplyr, tidyr, ggplot2, DT
+##  Requires: shiny, mrgsolve, dplyr, tidyr, ggplot2
 ##
 ##  Design intent
 ##  -------------
@@ -29,6 +31,7 @@
 ##    6  Drug PK / PD          — steroid effect, NMB depth, tocilizumab, diuretic
 ##    7  Clinical endpoints    — mortality, ventilator-free days, SOFA, weakness
 ##    8  Scenario comparison   — run several arms side by side with a summary
+##    9  Validation            — the calibration table written by ards_validate()
 ##  ============================================================================
 
 library(shiny)
@@ -36,18 +39,14 @@ library(mrgsolve)
 library(dplyr)
 library(tidyr)
 library(ggplot2)
-library(DT)
 
 # ---------------------------------------------------------------------------
 # Model
 # ---------------------------------------------------------------------------
-MODEL_FILE <- "ards_mrgsolve_model.R"
-if (!file.exists(MODEL_FILE)) {
-  alt <- file.path("acute-respiratory-distress-syndrome", MODEL_FILE)
-  if (file.exists(alt)) MODEL_FILE <- alt
-}
-mod <- mrgsolve::mread_cache("ards", project = dirname(normalizePath(MODEL_FILE)),
-                             file = basename(MODEL_FILE))
+.ards_dir <- if (file.exists("ards_mrgsolve_model.R")) "." else "acute-respiratory-distress-syndrome"
+source(file.path(.ards_dir, "ards_mrgsolve_model.R"), local = FALSE)
+mod <- ards_load()
+CAL_FILE <- file.path(.ards_dir, "ards_calibration.csv")
 
 THEME <- theme_bw(base_size = 12) +
   theme(panel.grid.minor = element_blank(),
@@ -82,10 +81,12 @@ build_events <- function(input) {
   }
   if (isTRUE(input$use_nmba)) {
     ev_list <- c(ev_list, list(
+      ev(amt = 15, cmt = "CIS", time = 0),
       ev(amt = 37.5 * input$nmba_h, rate = 37.5, cmt = "CIS", time = 0)))
   }
   if (isTRUE(input$use_tcz)) {
-    ev_list <- c(ev_list, list(ev(amt = input$tcz_dose, cmt = "TCZ", time = 0)))
+    # the TCZ state is a concentration (mg/L): dose in mg / V_TCZ (4 L)
+    ev_list <- c(ev_list, list(ev(amt = input$tcz_dose / 4, cmt = "TCZ", time = 0)))
   }
   if (isTRUE(input$use_fur)) {
     ev_list <- c(ev_list, list(
@@ -125,9 +126,18 @@ build_params <- function(input) {
 
 simulate_arm <- function(pars, events, end_h = 672) {
   m <- param(mod, pars)
-  out <- if (is.null(events)) mrgsim(m, end = end_h, delta = 2)
-         else mrgsim(m, events = events, end = end_h, delta = 2)
-  as.data.frame(out) %>% mutate(day = time / 24)
+  out <- if (is.null(events)) mrgsim(m, end = end_h, delta = 2, maxsteps = 1e6)
+         else mrgsim(m, events = events, end = end_h, delta = 2, maxsteps = 1e6)
+  as.data.frame(out) %>%
+    mutate(day = time / 24,
+           EVLW_mlkg = EVLW, Fluid_balance_L = FLUID, Epi_integrity = EPI,
+           Endo_integrity = ENDO, Surfactant = SURF, AT2_pool = AT2P,
+           VILI_burden = VILI, IL6_pgml = IL6, IL8_pgml = IL8, IL1b_pgml = IL1B,
+           TNFa_pgml = TNF, IL10_pgml = IL10, Ang2_ngml = ANG2, PAI1_ngml = PAI1,
+           Neutrophils_alv = NEUTA, NETs_burden = NETS, ROS_burden = ROS,
+           M1_programme = M1, M2_programme = M2, SOFA_nonpulm = SOFA,
+           Glucose_mgdl = GLU, Weakness = WEAK, GC_effect = GRE, NMB_depth = NMB,
+           TCZ_conc = TCZ, VFD_raw = VFD)
 }
 
 endpoint_row <- function(d, label) {
@@ -173,7 +183,7 @@ lineplot <- function(d, vars, labels, ylab, hlines = NULL) {
 ui <- fluidPage(
   titlePanel("ARDS — Quantitative Systems Pharmacology Simulator"),
   helpText(HTML(
-    "38-compartment QSP model of the acute respiratory distress syndrome. ",
+    "38-ODE QSP model (v2.0) of the acute respiratory distress syndrome. ",
     "Barrier failure sets the lung water; the lung water sets the aerated ",
     "<i>baby lung</i>; the baby lung sets the driving pressure, strain and ",
     "mechanical power that the ventilator delivers; and that mechanical ",
@@ -184,10 +194,10 @@ ui <- fluidPage(
     sidebarPanel(
       width = 3,
       h4("Presenting patient"),
-      sliderInput("pf0", "PaO2/FiO2 at enrolment (mmHg)", 60, 300, 130, step = 10),
-      sliderInput("pbw", "Predicted body weight (kg)", 40, 90, 60, step = 1),
+      sliderInput("pf0", "PaO2/FiO2 at enrolment (mmHg)", 50, 300, 135, step = 5),
+      sliderInput("pbw", "Predicted body weight (kg)", 40, 90, 62, step = 1),
       sliderInput("direct", "Injury pattern (0 = indirect / endothelial, 1 = direct / epithelial)",
-                  0, 1, 0.8, step = 0.05),
+                  0, 1, 0.7, step = 0.05),
       radioButtons("hyper", "Latent inflammatory class",
                    c("Hypoinflammatory", "Hyperinflammatory"), inline = TRUE),
       sliderInput("recruit", "Lung recruitability", 0.1, 0.95, 0.55, step = 0.05),
@@ -204,7 +214,7 @@ ui <- fluidPage(
         sliderInput("peep", "PEEP (cmH2O)", 0, 24, 12, step = 1),
         sliderInput("rr", "Respiratory rate (/min)", 8, 40, 28, step = 1)),
       sliderInput("fio2", "FiO2", 0.21, 1.0, 0.7, step = 0.05),
-      sliderInput("sedation", "Sedation depth (suppresses P-SILI)", 0, 1, 0.5, step = 0.05),
+      sliderInput("sedation", "Sedation depth (suppresses P-SILI; >0.5 adds reverse triggering)", 0, 1, 0.5, step = 0.05),
       checkboxInput("use_prone", "Prone positioning", FALSE),
       conditionalPanel("input.use_prone == true",
         sliderInput("prone_h", "Hours prone per day", 4, 20, 16, step = 1)),
@@ -232,7 +242,7 @@ ui <- fluidPage(
         sliderInput("ino_ppm", "Dose (ppm-equivalent)", 1, 40, 20, step = 1)),
       checkboxInput("use_tcz", "Tocilizumab (IL-6R blockade)", FALSE),
       conditionalPanel("input.use_tcz == true",
-        numericInput("tcz_dose", "Dose (mg)", 480, 80, 800, 40)),
+        numericInput("tcz_dose", "Dose (mg; 8 mg/kg, max 800)", 496, 80, 800, 40)),
       checkboxInput("use_bari", "Baricitinib 4 mg/day (JAK1/2)", FALSE),
       checkboxInput("use_fur", "Furosemide 20 mg q6h", FALSE),
       conditionalPanel("input.use_fur == true",
@@ -298,7 +308,7 @@ ui <- fluidPage(
                    column(6, plotOutput("fluid_plot", height = 280)))
         ),
 
-        tabPanel("5 · Inflammation",
+        tabPanel("5 · Inflammation & biomarkers",
           br(),
           plotOutput("cyto_plot", height = 300),
           fluidRow(column(6, plotOutput("neut_plot", height = 280)),
@@ -346,7 +356,16 @@ ui <- fluidPage(
           br(), br(),
           plotOutput("cmp_plot", height = 380),
           hr(),
-          DT::dataTableOutput("cmp_tbl")
+          tableOutput("cmp_tbl")
+        ),
+
+        tabPanel("9 · Validation",
+          br(),
+          p("Calibration and validation targets from ards_validate() (virtual ",
+            "populations of 300 patients per trial). 'cal' rows were used to set ",
+            "a parameter; all other rows are predictions. See ",
+            "ards_validation_report.md for the misses."),
+          tableOutput("cal_tbl")
         )
       )
     )
@@ -598,7 +617,8 @@ server <- function(input, output, session) {
       "LTVV + high PEEP"     = list(p = modifyList(ltvv, list(PEEP = 16)), e = NULL),
       "LTVV + prone 16 h"    = list(p = modifyList(ltvv, list(PRONE_H = 16)), e = NULL),
       "LTVV + NMBA 48 h"     = list(p = modifyList(ltvv, list(SEDATION = 0.9)),
-                                    e = ev(amt = 1800, rate = 37.5, cmt = "CIS", time = 0)),
+                                    e = c(ev(amt = 15, cmt = "CIS", time = 0),
+                                          ev(amt = 1800, rate = 37.5, cmt = "CIS", time = 0))),
       "LTVV + dexamethasone" = list(p = ltvv,
                                     e = c(ev(amt = 20, cmt = "DEX", ii = 24, addl = 4, time = 0),
                                           ev(amt = 10, cmt = "DEX", ii = 24, addl = 4, time = 120))),
@@ -645,12 +665,18 @@ server <- function(input, output, session) {
       labs(x = "Day", y = NULL) + THEME
   })
 
-  output$cmp_tbl <- DT::renderDataTable({
+  output$cmp_tbl <- renderTable({
     d <- cmp()
     rows <- lapply(split(d, d$arm), function(x) endpoint_row(x, x$arm[1]))
-    DT::datatable(bind_rows(rows), rownames = FALSE,
-                  options = list(dom = "t", pageLength = 20, scrollX = TRUE))
-  })
+    bind_rows(rows)
+  }, striped = TRUE, width = "100%")
+
+  output$cal_tbl <- renderTable({
+    validate(need(file.exists(CAL_FILE), "ards_calibration.csv not found: run ards_validate()."))
+    x <- read.csv(CAL_FILE, stringsAsFactors = FALSE)
+    x$pass <- ifelse(x$pass, "yes", "NO")
+    x[, c("group", "what", "model", "target", "lo", "hi", "pass", "use", "source")]
+  }, striped = TRUE, width = "100%")
 }
 
 shinyApp(ui, server)

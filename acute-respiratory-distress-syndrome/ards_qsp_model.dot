@@ -378,7 +378,7 @@ digraph ARDS_QSP {
   Insult_direct -> DAMP; Insult_indirect -> DAMP;
   Aspiration -> DAMP; Contusion -> DAMP; Pancreatitis -> DAMP;
   Genetic_risk -> Perm_K [style=dashed,label="modifier"];
-  Alcohol_risk -> Antiox [label="depletes",color="#b03030"];
+  Alcohol_risk -> Antiox [label="depletes",color="#b03030",arrowhead=tee];
   Insult_direct -> AT1_necrosis [color="#2f7a2f",penwidth=2];
   Insult_direct -> AT2_apoptosis;
   Insult_indirect -> Endo_cell [color="#33418f",penwidth=2];
@@ -407,13 +407,13 @@ digraph ARDS_QSP {
   NE_MPO -> VE_cadherin [label="cleaves",color="#b03030"];
   NETs -> Endo_cell [label="histone cytotoxicity",color="#b03030"];
   NETs -> Microthrombi; ROS_burst -> AT1_necrosis; ROS_burst -> Endo_apopt;
-  ROS_burst -> Surf_inactivation; Antiox -> ROS_burst [label="buffers",color="#2f7a2f"];
+  ROS_burst -> Surf_inactivation; Antiox -> ROS_burst [label="buffers",color="#2f7a2f",arrowhead=tee];
   Complement -> ROS_burst; PAMP -> Complement; DAMP -> Complement;
   IL17 -> IL8; IFNg -> MAC_M1; IL1b -> IL6; IL1b -> IL8; TNFa -> IL6; TNFa -> ICAM_VCAM;
   IL6 -> JAK_STAT; IFNg -> JAK_STAT; JAK_STAT -> Cytokine_storm;
   TNFa -> Cytokine_storm; IL1b -> Cytokine_storm; IL6 -> Cytokine_storm; IL8 -> Cytokine_storm;
-  IL10 -> Cytokine_storm [label="restrains",color="#2f7a2f"];
-  IL1RA -> IL1b [label="antagonises",color="#2f7a2f"];
+  IL10 -> Cytokine_storm [label="restrains",color="#2f7a2f",arrowhead=tee];
+  IL1RA -> IL1b [label="antagonises",color="#2f7a2f",arrowhead=tee];
   MAC_M2 -> IL10; GMCSF -> AlvMac_res; GMCSF -> MAC_M2;
 
   /* ---------- 2/3: barrier failure ---------- */
@@ -425,11 +425,11 @@ digraph ARDS_QSP {
   AT2 -> NaK_ATPase; ENaC -> AFC [color="#2f7a2f",penwidth=2];
   NaK_ATPase -> AFC [color="#2f7a2f"]; AQP5 -> AFC; cAMP_epi -> ENaC; cAMP_epi -> NaK_ATPase;
   Epi_barrier -> AFC [color="#2f7a2f"];
-  TNFa -> ENaC [label="downregulates",color="#b03030"];
-  IL1b -> ENaC [label="downregulates",color="#b03030"];
-  Hypoxaemia -> NaK_ATPase [label="impairs",color="#b03030"];
-  Surfactant_pool -> Surf_tension [label="lowers",color="#2f7a2f"];
-  Surf_inactivation -> Surfactant_pool [color="#b03030"];
+  TNFa -> ENaC [label="downregulates",color="#b03030",arrowhead=tee];
+  IL1b -> ENaC [label="downregulates",color="#b03030",arrowhead=tee];
+  Hypoxaemia -> NaK_ATPase [label="impairs",color="#b03030",arrowhead=tee];
+  Surfactant_pool -> Surf_tension [label="lowers",color="#2f7a2f",arrowhead=tee];
+  Surf_inactivation -> Surfactant_pool [color="#b03030",arrowhead=tee];
   BAL_protein -> Surf_inactivation; Alveolar_flood -> Surf_inactivation;
   Surf_tension -> Atelectasis [color="#b03030",penwidth=2];
   AT1_necrosis -> SPD_RAGE; AT2_apoptosis -> SPD_RAGE;
@@ -438,24 +438,24 @@ digraph ARDS_QSP {
   AT2_prolif -> Damaged_AT2_state [style=dashed,label="arrested"];
   Damaged_AT2_state -> Fibrosis;
   Endo_cell -> Glycocalyx; Endo_cell -> VE_cadherin; Endo_cell -> Endo_barrier;
-  Glyx_shedding -> Glycocalyx [color="#b03030"]; NE_MPO -> Glyx_shedding; ROS_burst -> Glyx_shedding;
+  Glyx_shedding -> Glycocalyx [color="#b03030",arrowhead=tee]; NE_MPO -> Glyx_shedding; ROS_burst -> Glyx_shedding;
   Glycocalyx -> Endo_barrier [color="#2f7a2f"];
-  VEcad_phos -> VE_cadherin [color="#b03030"]; VE_cadherin -> Endo_barrier [color="#2f7a2f"];
+  VEcad_phos -> VE_cadherin [color="#b03030",arrowhead=tee]; VE_cadherin -> Endo_barrier [color="#2f7a2f"];
   TNFa -> VEcad_phos; Thrombin -> VEcad_phos [label="PAR-1"]; VEGF_lung -> VEcad_phos;
-  RhoA_stress -> Endo_barrier [color="#b03030"]; Thrombin -> RhoA_stress; Ang2 -> RhoA_stress;
+  RhoA_stress -> Endo_barrier [color="#b03030",arrowhead=tee]; Thrombin -> RhoA_stress; Ang2 -> RhoA_stress;
   Rac1_S1P -> Endo_barrier [color="#2f7a2f"]; Ang1_Tie2 -> Endo_barrier [color="#2f7a2f"];
-  Ang2 -> Ang1_Tie2 [label="antagonises",color="#b03030",penwidth=2];
+  Ang2 -> Ang1_Tie2 [label="antagonises",color="#b03030",penwidth=2,arrowhead=tee];
   IL1b -> Ang2; TNFa -> Ang2; Endo_cell -> vWF_plasma; Endo_cell -> Ang2;
-  TNFa -> ICAM_VCAM; Endo_apopt -> Endo_barrier [color="#b03030"];
-  Endo_barrier -> Perm_K [label="inverse",color="#b03030",penwidth=2];
-  Epi_barrier -> Perm_K [label="inverse",color="#b03030",penwidth=2];
+  TNFa -> ICAM_VCAM; Endo_apopt -> Endo_barrier [color="#b03030",arrowhead=tee];
+  Endo_barrier -> Perm_K [label="inverse",color="#b03030",penwidth=2,arrowhead=tee];
+  Epi_barrier -> Perm_K [label="inverse",color="#b03030",penwidth=2,arrowhead=tee];
 
   /* ---------- 6: coagulation ---------- */
   MAC_M1 -> TF_alv; AT1_necrosis -> TF_alv; TF_alv -> Thrombin;
   Thrombin -> Fibrin_alv; IL1b -> PAI1; TNFa -> PAI1; Thrombin -> PAI1;
   PAI1 -> Fibrin_alv [label="blocks lysis",color="#b03030",penwidth=2];
-  Protein_C -> Thrombin [label="inhibits",color="#2f7a2f"];
-  IL6 -> Protein_C [label="reduces",color="#b03030"];
+  Protein_C -> Thrombin [label="inhibits",color="#2f7a2f",arrowhead=tee];
+  IL6 -> Protein_C [label="reduces",color="#b03030",arrowhead=tee];
   Fibrin_alv -> Hyaline_membrane; Thrombin -> Microthrombi;
   Microthrombi -> Dead_space_thromb [penwidth=2]; Microthrombi -> PVR;
   Fibrin_alv -> Surf_inactivation; Fibrin_alv -> Fibroblast [label="provisional matrix"];
@@ -463,32 +463,32 @@ digraph ARDS_QSP {
 
   /* ---------- 7: flooding ---------- */
   Perm_K -> Filtration [color="#b03030",penwidth=2];
-  Pcap -> Filtration; Oncotic -> Filtration [label="opposes",color="#2f7a2f"];
+  Pcap -> Filtration; Oncotic -> Filtration [label="opposes",color="#2f7a2f",arrowhead=tee];
   Fluid_balance -> Pcap [penwidth=2]; Fluid_resus -> Fluid_balance;
   Filtration -> Interstitial_edema; Interstitial_edema -> Alveolar_flood;
-  Lymph_drain -> Interstitial_edema [label="drains",color="#2f7a2f"];
-  AFC -> Alveolar_flood [label="clears",color="#2f7a2f",penwidth=2];
+  Lymph_drain -> Interstitial_edema [label="drains",color="#2f7a2f",arrowhead=tee];
+  AFC -> Alveolar_flood [label="clears",color="#2f7a2f",penwidth=2,arrowhead=tee];
   Alveolar_flood -> EVLW; Interstitial_edema -> EVLW;
   Perm_K -> BAL_protein; Alveolar_flood -> BAL_protein;
   EVLW -> Consolidation [penwidth=2]; Alveolar_flood -> Consolidation;
 
   /* ---------- 8: mechanics ---------- */
-  Consolidation -> Aerated_frac [label="reduces",color="#b03030",penwidth=2];
-  Atelectasis -> Aerated_frac [color="#b03030",penwidth=2];
-  Hyaline_membrane -> Aerated_frac [color="#b03030"];
+  Consolidation -> Aerated_frac [label="reduces",color="#b03030",penwidth=2,arrowhead=tee];
+  Atelectasis -> Aerated_frac [color="#b03030",penwidth=2,arrowhead=tee];
+  Hyaline_membrane -> Aerated_frac [color="#b03030",arrowhead=tee];
   Aerated_frac -> Cstat [color="#2f7a2f",penwidth=2];
-  Vt_set -> Driving_P; Cstat -> Driving_P [label="inverse",color="#b03030",penwidth=2];
-  Driving_P -> Pplat; PEEP_set -> Pplat; Vt_set -> Strain; Aerated_frac -> Strain [label="inverse"];
-  Strain -> Stress; PEEP_set -> Atelectasis [label="prevents",color="#2f7a2f",penwidth=2];
+  Vt_set -> Driving_P; Cstat -> Driving_P [label="inverse",color="#b03030",penwidth=2,arrowhead=tee];
+  Driving_P -> Pplat; PEEP_set -> Pplat; Vt_set -> Strain; Aerated_frac -> Strain [label="inverse",arrowhead=tee];
+  Strain -> Stress; PEEP_set -> Atelectasis [label="prevents",color="#2f7a2f",penwidth=2,arrowhead=tee];
   PEEP_set -> Recruitability [dir=none,style=dotted]; Recruitability -> Aerated_frac [color="#2f7a2f"];
   Vt_set -> Mech_power [penwidth=2]; RR_set -> Mech_power [penwidth=2];
-  Driving_P -> Mech_power; PEEP_set -> Mech_power; RR_set -> PaCO2 [label="lowers",color="#2f7a2f"];
+  Driving_P -> Mech_power; PEEP_set -> Mech_power; RR_set -> PaCO2 [label="lowers",color="#2f7a2f",arrowhead=tee];
   Pendelluft -> Stress; PSILI -> Pendelluft; PSILI -> Strain;
-  Sedation -> PSILI [label="suppresses",color="#2f7a2f"];
+  Sedation -> PSILI [label="suppresses",color="#2f7a2f",arrowhead=tee];
 
   /* ---------- 9: VILI ---------- */
   Strain -> Volutrauma [penwidth=2]; Stress -> Volutrauma; Pplat -> Barotrauma;
-  Atelectasis -> Atelectrauma [penwidth=2]; PEEP_set -> Atelectrauma [label="reduces",color="#2f7a2f"];
+  Atelectasis -> Atelectrauma [penwidth=2]; PEEP_set -> Atelectrauma [label="reduces",color="#2f7a2f",arrowhead=tee];
   Mech_power -> Ergotrauma [penwidth=2];
   Volutrauma -> VILI_burden [penwidth=2]; Atelectrauma -> VILI_burden [penwidth=2];
   Barotrauma -> VILI_burden; Ergotrauma -> VILI_burden;
@@ -500,18 +500,18 @@ digraph ARDS_QSP {
   Biotrauma -> Systemic_spill [penwidth=2];
   Hyperoxia -> ROS_burst [penwidth=2]; Hyperoxia -> Atelectasis [label="absorption"];
   SpO2_target -> Hyperoxia [label="liberal targets",color="#b03030"];
-  Hypercapnia -> PVR; Hypercapnia -> Biotrauma [label="attenuates",color="#2f7a2f",style=dashed];
+  Hypercapnia -> PVR; Hypercapnia -> Biotrauma [label="attenuates",color="#2f7a2f",style=dashed,arrowhead=tee];
 
   /* ---------- 10: gas exchange ---------- */
   Alveolar_flood -> Shunt [penwidth=2]; Consolidation -> Shunt [penwidth=2];
   Atelectasis -> Shunt [penwidth=2];
-  HPV -> Shunt [label="limits",color="#2f7a2f",penwidth=2];
-  Cytokine_storm -> HPV [label="blunts",color="#b03030"];
-  VQ_mismatch -> PaO2FiO2 [color="#b03030"]; Shunt -> PaO2FiO2 [label="inverse",color="#b03030",penwidth=2];
+  HPV -> Shunt [label="limits",color="#2f7a2f",penwidth=2,arrowhead=tee];
+  Cytokine_storm -> HPV [label="blunts",color="#b03030",arrowhead=tee];
+  VQ_mismatch -> PaO2FiO2 [color="#b03030",arrowhead=tee]; Shunt -> PaO2FiO2 [label="inverse",color="#b03030",penwidth=2,arrowhead=tee];
   Diff_limit -> PaO2FiO2; Interstitial_edema -> Diff_limit;
-  Shunt -> Hypoxaemia [penwidth=2]; PaO2FiO2 -> Hypoxaemia [label="inverse"];
+  Shunt -> Hypoxaemia [penwidth=2]; PaO2FiO2 -> Hypoxaemia [label="inverse",arrowhead=tee];
   PaO2FiO2 -> Berlin [penwidth=2]; PaO2FiO2 -> OI; PEEP_set -> OI;
-  Dead_space_thromb -> VdVt [penwidth=2]; Aerated_frac -> VdVt [label="inverse"];
+  Dead_space_thromb -> VdVt [penwidth=2]; Aerated_frac -> VdVt [label="inverse",arrowhead=tee];
   VdVt -> PaCO2 [penwidth=2]; VdVt -> Mortality28 [penwidth=2,color="#b03030"];
   PaCO2 -> Hypercapnia; PaCO2 -> PVR; Hypoxaemia -> PVR [label="HPV"];
   PaO2FiO2 -> Murray; Cstat -> Murray; PEEP_set -> Murray;
@@ -533,12 +533,12 @@ digraph ARDS_QSP {
   Collagen -> Fibrosis [penwidth=2]; EMT -> Myofibroblast; TGFb -> EMT;
   Fibrin_alv -> Fibroblast; MMP_TIMP -> Collagen [dir=none,style=dotted];
   Fibrosis -> Cstat [label="stiffens",color="#b03030",penwidth=2];
-  Fibrosis -> VdVt; Fibrosis -> Fibrotic_seq; Fibrosis -> Extubation [label="delays",color="#b03030"];
+  Fibrosis -> VdVt; Fibrosis -> Fibrotic_seq; Fibrosis -> Extubation [label="delays",color="#b03030",arrowhead=tee];
   Neut_alv -> Efferocytosis [dir=none,style=dotted];
   MAC_M2 -> Efferocytosis [color="#2f7a2f",penwidth=2];
-  Efferocytosis -> Neut_alv [label="clears",color="#2f7a2f",penwidth=2];
+  Efferocytosis -> Neut_alv [label="clears",color="#2f7a2f",penwidth=2,arrowhead=tee];
   MAC_M1 -> MAC_M2 [label="phenotype switch",style=dashed];
-  SPM -> MAC_M2 [color="#2f7a2f"]; SPM -> Neut_margin [label="stops influx",color="#2f7a2f"];
+  SPM -> MAC_M2 [color="#2f7a2f"]; SPM -> Neut_margin [label="stops influx",color="#2f7a2f",arrowhead=tee];
   Treg -> Resolution [color="#2f7a2f"]; Treg -> AT2_prolif [label="amphiregulin",color="#2f7a2f"];
   IL10 -> MAC_M2 [color="#2f7a2f"];
   Efferocytosis -> Resolution [color="#2f7a2f",penwidth=2];
@@ -570,58 +570,58 @@ digraph ARDS_QSP {
   /* ---------- 15: drug actions ---------- */
   Dexamethasone -> GR_binding [penwidth=2]; Methylpred -> GR_binding [penwidth=2];
   GR_binding -> GC_effects [penwidth=2]; GR_binding -> GC_adverse;
-  GC_effects -> NFkB [label="transrepression",color="#2f7a2f",penwidth=2];
-  GC_effects -> IL6 [color="#2f7a2f"]; GC_effects -> IL8 [color="#2f7a2f"];
-  GC_effects -> TNFa [color="#2f7a2f"]; GC_effects -> Neut_margin [color="#2f7a2f"];
+  GC_effects -> NFkB [label="transrepression",color="#2f7a2f",penwidth=2,arrowhead=tee];
+  GC_effects -> IL6 [color="#2f7a2f",arrowhead=tee]; GC_effects -> IL8 [color="#2f7a2f",arrowhead=tee];
+  GC_effects -> TNFa [color="#2f7a2f",arrowhead=tee]; GC_effects -> Neut_margin [color="#2f7a2f",arrowhead=tee];
   GC_effects -> ENaC [label="upregulates",color="#2f7a2f",penwidth=2];
   GC_effects -> NaK_ATPase [color="#2f7a2f"];
-  GC_effects -> TGFb [label="↓ late fibrosis",color="#2f7a2f"];
-  GC_effects -> Collagen [color="#2f7a2f"];
+  GC_effects -> TGFb [label="↓ late fibrosis",color="#2f7a2f",arrowhead=tee];
+  GC_effects -> Collagen [color="#2f7a2f",arrowhead=tee];
   Cisatracurium -> Hofmann [dir=none,style=dotted];
   Cisatracurium -> NMBA_effect [penwidth=2];
-  NMBA_effect -> PSILI [color="#2f7a2f",penwidth=2];
-  NMBA_effect -> Driving_P [label="lowers",color="#2f7a2f"];
-  NMBA_effect -> Biotrauma [color="#2f7a2f"];
+  NMBA_effect -> PSILI [color="#2f7a2f",penwidth=2,arrowhead=tee];
+  NMBA_effect -> Driving_P [label="lowers",color="#2f7a2f",arrowhead=tee];
+  NMBA_effect -> Biotrauma [color="#2f7a2f",arrowhead=tee];
   iNO -> iNO_effect [penwidth=2]; Epoprostenol -> iNO_effect;
   iNO_effect -> HPV [label="redistributes flow",color="#2f7a2f"];
-  iNO_effect -> Shunt [label="reduces",color="#2f7a2f",penwidth=2];
-  iNO_effect -> PVR [label="lowers",color="#2f7a2f",penwidth=2];
+  iNO_effect -> Shunt [label="reduces",color="#2f7a2f",penwidth=2,arrowhead=tee];
+  iNO_effect -> PVR [label="lowers",color="#2f7a2f",penwidth=2,arrowhead=tee];
   iNO -> iNO_risk; iNO_risk -> AKI;
-  Tocilizumab -> IL6 [label="IL-6R blockade",color="#2f7a2f",penwidth=2];
-  Tocilizumab -> JAK_STAT [color="#2f7a2f"];
-  Baricitinib -> JAK_STAT [color="#2f7a2f",penwidth=2];
-  Furosemide -> Fluid_balance [label="negative balance",color="#2f7a2f",penwidth=2];
+  Tocilizumab -> IL6 [label="serum IL-6 rises\n(IL-6R clearance blocked)",style=dashed];
+  Tocilizumab -> JAK_STAT [color="#2f7a2f",arrowhead=tee];
+  Baricitinib -> JAK_STAT [color="#2f7a2f",penwidth=2,arrowhead=tee];
+  Furosemide -> Fluid_balance [label="negative balance",color="#2f7a2f",penwidth=2,arrowhead=tee];
   Conservative_fluid -> Furosemide;
   Beta2 -> cAMP_epi [label="theoretical AFC↑"];
   Beta2 -> CO_drop [label="tachyarrhythmia",color="#b03030"];
   Surfactant_rx -> Surfactant_pool [style=dashed,label="negative trials"];
-  Statin -> NFkB [style=dashed,color="#2f7a2f"];
-  VitC -> ROS_burst [style=dashed,color="#2f7a2f"];
-  Sivelestat -> NE_MPO [style=dashed,color="#2f7a2f"];
+  Statin -> NFkB [style=dashed,color="#2f7a2f",arrowhead=tee];
+  VitC -> ROS_burst [style=dashed,color="#2f7a2f",arrowhead=tee];
+  Sivelestat -> NE_MPO [style=dashed,color="#2f7a2f",arrowhead=tee];
   MSC -> IL22_KGF [color="#2f7a2f"]; MSC -> Ang1_Tie2 [color="#2f7a2f"];
   MSC -> AFC [color="#2f7a2f"];
-  Anticoag -> Microthrombi [color="#2f7a2f",style=dashed];
+  Anticoag -> Microthrombi [color="#2f7a2f",style=dashed,arrowhead=tee];
 
   /* ---------- 16: non-pharmacological ---------- */
-  LTVV -> Vt_set [label="6 mL/kg PBW",penwidth=2,color="#2f7a2f"];
-  LTVV -> Driving_P [color="#2f7a2f",penwidth=2];
-  LTVV -> VILI_burden [label="the single largest\nmortality benefit",color="#2f7a2f",penwidth=3];
+  LTVV -> Vt_set [label="6 mL/kg PBW",penwidth=2,color="#2f7a2f",arrowhead=tee];
+  LTVV -> Driving_P [color="#2f7a2f",penwidth=2,arrowhead=tee];
+  LTVV -> VILI_burden [label="ARMA: 39.8 → 31.0 %",color="#2f7a2f",penwidth=3,arrowhead=tee];
   HighPEEP -> PEEP_set [penwidth=2]; RM -> Aerated_frac [style=dashed];
   RM -> CO_drop [label="haemodynamic harm",color="#b03030"];
   Prone -> Prone_mech [penwidth=2];
   Prone_mech -> Aerated_frac [label="dorsal recruitment",color="#2f7a2f",penwidth=2];
-  Prone_mech -> Strain [label="homogenises",color="#2f7a2f",penwidth=2];
-  Prone_mech -> Shunt [color="#2f7a2f",penwidth=2];
-  Prone_mech -> Acute_cor_pulm [label="RV unloading",color="#2f7a2f"];
-  Prone -> Mortality28 [label="PROSEVA ARR 16.8%",color="#2f7a2f",penwidth=3];
+  Prone_mech -> Strain [label="homogenises",color="#2f7a2f",penwidth=2,arrowhead=tee];
+  Prone_mech -> Shunt [color="#2f7a2f",penwidth=2,arrowhead=tee];
+  Prone_mech -> Acute_cor_pulm [label="RV unloading",color="#2f7a2f",arrowhead=tee];
+  Prone -> Mortality28 [label="PROSEVA ARR 16.8%",color="#2f7a2f",penwidth=3,arrowhead=tee];
   ECMO -> ECMO_effect [penwidth=2];
-  ECMO_effect -> Vt_set [label="ultraprotective",color="#2f7a2f"];
-  ECMO_effect -> Mech_power [color="#2f7a2f",penwidth=2];
-  ECMO_effect -> Hypoxaemia [label="rescue",color="#2f7a2f",penwidth=2];
-  Conservative_fluid -> Fluid_balance [color="#2f7a2f",penwidth=2];
+  ECMO_effect -> Vt_set [label="ultraprotective",color="#2f7a2f",arrowhead=tee];
+  ECMO_effect -> Mech_power [color="#2f7a2f",penwidth=2,arrowhead=tee];
+  ECMO_effect -> Hypoxaemia [label="rescue",color="#2f7a2f",penwidth=2,arrowhead=tee];
+  Conservative_fluid -> Fluid_balance [color="#2f7a2f",penwidth=2,arrowhead=tee];
   Conservative_fluid -> VFD [label="+2.5 days",color="#2f7a2f"];
   HFNC_NIV -> PSILI [label="risk if effort high",color="#b03030"];
-  Awake_prone -> Prone_mech; ABCDEF -> ICUAW [label="reduces",color="#2f7a2f"];
+  Awake_prone -> Prone_mech; ABCDEF -> ICUAW [label="reduces",color="#2f7a2f",arrowhead=tee];
   Sedation -> ABCDEF [dir=none,style=dotted];
 
   /* ---------- 17: endpoints ---------- */
@@ -635,5 +635,28 @@ digraph ARDS_QSP {
   Extubation -> ICU_LOS; ICU_LOS -> PICS; PICS -> QoL;
   Murray -> Berlin [dir=none,style=dotted];
   EVLW -> Mortality28 [color="#b03030"];
-  Resolution -> Mortality28 [label="survival",color="#2f7a2f",penwidth=2];
+  Resolution -> Mortality28 [label="survival",color="#2f7a2f",penwidth=2,arrowhead=tee];
+
+  /* ======================================================================
+     18. v2 ODE model (ards_mrgsolve_model.R) and legend — added at validation
+     ====================================================================== */
+  subgraph cluster_ode {
+    label="18. v2 mrgsolve model: 38 ODE states (hours) · legend";
+    style=filled; color="#9aa7b8"; fillcolor="#eef2f7"; fontsize=13;
+    ODE_PK [label="PK / effect (8)\nDEX · MPRED → GRE\nCIS → NMB · VDIL · TCZ · FUR", fillcolor="#dfe7f1"];
+    ODE_INF [label="Injury cascade (13)\nPATH · DAMP · NF-κB · TNF · IL-1β\nIL-6 · IL-8 · IL-10 · NEUTA · NETS\nROS · M1 · M2", fillcolor="#dfe7f1"];
+    ODE_BAR [label="Barrier (7)\nEPI · AT2P · SURF · ENDO\nANG2 · PAI1 · FIBA", fillcolor="#dfe7f1"];
+    ODE_PHY [label="Physiology (3)\nEVLW · FLUID · VILI\n(+ algebraic mechanics & gas exchange)", fillcolor="#dfe7f1"];
+    ODE_LATE [label="Late phase (2)\nTGFB · COLL", fillcolor="#dfe7f1"];
+    ODE_OUT [label="Outcome (5)\nSOFA · HAZ · WEAK · GLU · VFD", fillcolor="#dfe7f1"];
+    Legend_act [label="A → B : A increases / drives B", fillcolor="white"];
+    Legend_inh [label="A ⊣ B : A decreases / inhibits B", fillcolor="white"];
+  }
+  ODE_PK -> GR_binding [style=dotted,arrowhead=none,color="#6b7a8f",constraint=false];
+  ODE_INF -> NFkB [style=dotted,arrowhead=none,color="#6b7a8f",constraint=false];
+  ODE_BAR -> Epi_barrier [style=dotted,arrowhead=none,color="#6b7a8f",constraint=false];
+  ODE_PHY -> EVLW [style=dotted,arrowhead=none,color="#6b7a8f",constraint=false];
+  ODE_LATE -> Collagen [style=dotted,arrowhead=none,color="#6b7a8f",constraint=false];
+  ODE_OUT -> Mortality28 [style=dotted,arrowhead=none,color="#6b7a8f",constraint=false];
+  Legend_act -> Legend_inh [style=invis];
 }

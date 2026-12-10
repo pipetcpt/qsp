@@ -20,9 +20,11 @@
 | ⚙️ mrgsolve ODE model     | [`ards_mrgsolve_model.R`](ards_mrgsolve_model.R) |
 | 📊 Shiny dashboard        | [`ards_shiny_app.R`](ards_shiny_app.R) |
 | 📚 References             | [`ards_references.md`](ards_references.md) |
+| ✅ Validation report      | [`ards_validation_report.md`](ards_validation_report.md) · [`ards_calibration.csv`](ards_calibration.csv) |
 
-**Scale:** 221 nodes · 17 clusters · 428 edges in the map · 38 ODE compartments ·
-14 prebuilt scenarios (19 arms validated) · 8 dashboard tabs · 120 references.
+**Scale (v2.0, validated 2026-12-10):** 229 nodes · 18 clusters · 435 edges in the map ·
+38 ODE states · 16 prebuilt scenarios · 41 calibration/validation targets (35 within range) ·
+9 dashboard tabs · 122 references (all PMIDs verified).
 
 ---
 
@@ -60,7 +62,7 @@ biotrauma로 다시 염증 회로에 되먹임됩니다. 이 되먹임 고리를
 
 ---
 
-## 2. Mechanistic map — 17 clusters
+## 2. Mechanistic map — 18 clusters
 
 [![ARDS QSP map](ards_qsp_model.png)](ards_qsp_model.svg)
 
@@ -83,6 +85,9 @@ biotrauma로 다시 염증 회로에 되먹임됩니다. 이 되먹임 고리를
 | 15 | Pharmacotherapy | corticosteroids, NMBA, iNO, tocilizumab, baricitinib, diuretics, failed agents |
 | 16 | Non-pharmacological | LTVV, PEEP, recruitment, prone, conservative fluids, VV-ECMO, ABCDEF |
 | 17 | Clinical endpoints | Berlin class, Murray score, ventilator-free days, mortality, PICS |
+| 18 | v2 ODE model & legend | the 38 ODE states by block, linked to their map nodes; → increases, ⊣ inhibits |
+
+Inhibitory edges use tee arrowheads (⊣); 72 edges were converted at the v2 validation.
 
 Failed and harmful interventions are drawn in the map in red (sivelestat,
 salbutamol, adult surfactant, aggressive recruitment manoeuvres) because a model
@@ -91,103 +96,84 @@ did not.
 
 ---
 
-## 3. The mrgsolve model
+## 3. The mrgsolve model (v2.0)
 
-`ards_mrgsolve_model.R` — 38 ODE compartments, time in **hours**, default
-horizon **672 h (28 days)**. Developed and validated under mrgsolve 2.0.1.
+`ards_mrgsolve_model.R` — an R file holding the mrgsolve code (`ards_code`) and the
+helpers `ards_load()`, `ards_run()`, `ards_scenario()`, `ards_vpop()`,
+`ards_run_pop()` and `ards_validate()`. 38 ODE states, time in **hours**, default
+horizon **672 h (28 days)**; mrgsolve 2.0.1.
 
-| Block | Compartments |
+| Block | States |
 |---|---|
 | PK / effect (8) | `DEX`, `MPRED`, `GRE` (glucocorticoid genomic effect), `CIS`, `NMB`, `VDIL` (inhaled vasodilator effect site), `TCZ`, `FUR` |
-| Injury cascade (12) | `PATH`, `DAMP`, `NFKB`, `TNF`, `IL1B`, `IL6`, `IL8`, `IL10`, `NEUTA`, `NETS`, `ROS`, plus `M1`/`M2` |
+| Injury cascade (13) | `PATH`, `DAMP`, `NFKB`, `TNF`, `IL1B`, `IL6`, `IL8`, `IL10`, `NEUTA`, `NETS`, `ROS`, `M1`, `M2` |
 | Barrier (7) | `EPI`, `AT2P`, `SURF`, `ENDO`, `ANG2`, `PAI1`, `FIBA` |
 | Physiology (3) | `EVLW`, `FLUID`, `VILI` |
 | Late phase (2) | `TGFB`, `COLL` |
 | Systemic (5) | `SOFA`, `HAZ`, `WEAK`, `GLU`, `VFD` |
 
-The algebraic respiratory-physiology layer (`ARDS_PHYSIO()`) is expanded
-verbatim inside both `[ODE]` and `[TABLE]`, so the mechanics the solver
-integrates against and the mechanics that are reported are the same code by
-construction. It derives, in order: lung water + surfactant + PEEP → aerated
-fraction → compliance → driving pressure → spontaneous effort (P-SILI) →
-effective tidal volume → strain and mechanical power → shunt and dead space →
-PaO₂/FiO₂, PaCO₂, pH → PVR and cardiac output → alveolar fluid clearance and
-transvascular filtration.
+The algebraic respiratory-physiology layer `ARDS_PHYSIO(...)` is a macro with
+explicit arguments, expanded in `$MAIN` (at the presenting state), `$ODE` and
+`$TABLE`, so the mechanics used to solve the presenting patient, to integrate and
+to report are the same code. Order: lung water + surfactant + PEEP → aerated
+fraction → compliance (`CRS0 · aer^0.7`) → driving pressure → spontaneous effort
+(P-SILI) and reverse triggering under deep sedation → delivered tidal volume →
+strain and mechanical power → shunt and dead space → PaO₂/FiO₂, PaCO₂ → PVR, RV
+load → alveolar fluid clearance and Starling filtration.
 
-### Self-calibrating baseline
+### Presenting state solved, then held exactly stationary
 
-A clinician does not know a patient's endothelial integrity; they know the
-PaO₂/FiO₂. `[MAIN]` therefore **inverts the physiology**:
+`$MAIN` inverts the gas exchange so the presenting PaO₂/FiO₂ is reproduced exactly
+(checked at 60, 100, 150 and 250 mmHg), solves the barrier integrities that hold
+the implied lung water, and then back-calculates per-patient production
+constants and injury/repair scale factors so that **every** biological state is
+stationary at t = 0 for the presenting insult. With the insult frozen and no
+ventilator injury, the maximum relative drift of 21 disease states over 10 days
+is 6×10⁻¹⁰. Patients improve because the insult is cleared, and worsen because
+the ventilator adds injury to a shrunken lung.
 
-1. severity from the presenting PaO₂/FiO₂ → the latent-class cytokine profile;
-2. that profile sets how badly hypoxic pulmonary vasoconstriction is blunted;
-3. the shunt that reproduces PF₀ is solved by fixed-point iteration (the
-   diffusion penalty depends on lung water, which depends on the answer);
-4. the non-aerated lung is split into an atelectatic share — capped by what a
-   surfactant pool of zero can physically produce at that PEEP — and a flooded
-   remainder, which fixes EVLW;
-5. a second fixed point solves the Starling balance backwards for the
-   epithelial and endothelial integrities that hold that much lung water, split
-   between the two barriers by the direct/indirect injury pattern;
-6. cytokine production constants are back-calculated so the presenting profile
-   is stationary for the NF-κB activity the DAMP load supports.
+### Hazard
 
-Change `PF0` from 250 to 90 and every downstream state moves the way it moves in
-a real patient, with no initial condition set by hand. Verified across 120
-parameter combinations (PF₀ 80–280 × both latent classes × direct/indirect ×
-Vt 4–12 mL/kg): no non-finite states, and the realised t=0 PaO₂/FiO₂ tracks the
-requested value throughout.
+`dHAZ/dt = H0·AGE_RISK·[(B_0 + B_SOFA·SOFA/8) + (1 − wean)·(lung terms)]`. The
+systemic part (comorbidity, non-pulmonary organ failure) continues after
+extubation; the ventilated-lung part (hypoxaemia, driving pressure, mechanical
+power, dead space, VILI, collagen, secondary infection, being ventilated) stops
+when the ARDSNet weaning criteria are met. 28-day mortality is `1 − exp(−HAZ)`.
 
 ---
 
 ## 4. Validation against the trial literature
 
-All rows: reference patient PF₀ 130, PBW 60 kg, hypoinflammatory, pneumonia
-(DIRECT 0.8), 672 h, real mrgsolve runs.
+Each trial is reproduced with a 300-patient virtual population drawn to its
+inclusion criteria (PaO₂/FiO₂, 30 % hyperinflammatory, insult size and clearance,
+recruitability, baseline risk). Full table: [`ards_calibration.csv`](ards_calibration.csv);
+details and misses: [`ards_validation_report.md`](ards_validation_report.md).
 
-| Scenario | Model 28-d mortality | Model VFD | Trial comparator |
+| Trial / source | Target | Model | Published |
 |---|---|---|---|
-| 01 conventional Vt 12 mL/kg | **38.3%** | 10.9 | ARMA 39.8% / 10 d |
-| 02 LTVV Vt 6 mL/kg | **28.8%** | 13.6 | ARMA 31.0% / 12 d |
-| 03 LTVV + PEEP 16 (poorly recruitable) | 32.2% | 12.4 | ALVEOLI/ART — no benefit, harm when unrecruitable |
-| 04 LTVV + prone 16 h/day | 22.9% | 16.2 | PROSEVA direction |
-| 05 prone + cisatracurium, deep sedation | 23.2% | 15.9 | ACURASYS — small increment on top of prone |
-| 05b cisatracurium, light sedation | 28.4% | 13.7 | ROSE — neutral |
-| 06 dexamethasone 20→10 mg × 10 d | 23.9% | 16.0 | DEXA-ARDS 21% vs 36%, VFD +4.8 |
-| 07 conservative fluid + furosemide | 24.1% | 16.5 | FACTT — VFD +2.5, no mortality effect |
-| 08 inhaled NO 20 ppm | 26.8% | 14.4 | Taylor 2004 — oxygenation up, mortality unchanged |
-| 09 VV-ECMO | 22.1% | 16.2 | EOLIA direction |
-| 10 COVID-ARDS: dexamethasone + tocilizumab | 38.1% | 8.5 | RECOVERY / REMAP-CAP |
-| 11 hyperinflammatory + steroid | 41.2% | 7.7 | Calfee HTE — steroid ARR **9.5%** in hyper … |
-| 11b hyperinflammatory, no steroid | 50.7% | 5.2 | … |
-| 12 hypoinflammatory + steroid | 23.9% | 16.0 | … **vs 4.9%** in hypo |
-| 13 methylprednisolone started day 14 | 29.3% | 13.4 | LaSRS — no benefit; weakness 0.84 vs 0.38 |
-| 14 full bundle | 17.8% | 19.4 | — |
-| severe (PF₀ 90): supine / prone / ECMO | 31.9% / 24.7% / 23.6% | 12.5 / 15.4 / 15.6 | PROSEVA 32.8→16.0%; EOLIA 46→35% |
+| ARMA (cal) | Mortality 12 vs 6 mL/kg | 42.5 / 32.7 % | 39.8 / 31.0 % |
+| ARMA | VFD gain with 6 mL/kg | +2.6 d | +2 d |
+| ARMA mechanics (cal) | Plateau 6 / 12 mL/kg | 24.9 / 33.9 cmH₂O | 25 / 33 |
+| Calfee 2014 (cal) | Hyper / hypo class mortality | 42.3 / 28.6 % | 44 / 23 % |
+| Berlin (cal) | Mild / moderate / severe | 19.8 / 26.4 / 47.5 % | 27 / 32 / 45 % |
+| PROSEVA | Supine / prone | 35.8 / 27.7 % | 32.8 / **16.0 %** |
+| Munshi 2017 (cal) | Prone RR | 0.77 | 0.74 (0.56–0.99) |
+| ACURASYS | Cisatracurium − control | **−0.8 points** | −9.6 points |
+| ROSE | Cisatracurium + deep sedation − light sedation | −0.9 points | −0.3 points |
+| DEXA-ARDS | Dexamethasone − control | **−3.4 points**, VFD +2.2 | −15.3 points, VFD +4.8 |
+| Chaudhuri 2021 (cal) | Corticosteroid RR | 0.88 | 0.82 (0.72–0.95) |
+| FACTT | Conservative − liberal: VFD / mortality | +2.1 d / −2.1 points | +2.5 d / −2.9 points (NS) |
+| Taylor 2004 | iNO: PaO₂/FiO₂ rise / mortality | +13 % / −1.4 points | +20 % / +3 points (NS) |
+| EOLIA | Conventional / ECMO | 47.4 / 41.0 % | 46 / 35 % |
+| LaSRS | Methylprednisolone from day 14 | **−1.2 points** | harm |
 
-**Behaviour the model reproduces that it was not fitted to.** Inhaled NO raises
-PaO₂/FiO₂ by ~20% at 24 h (168→203) while moving mortality by 2 percentage
-points — the shunt term improves, the mechanical exposure does not, and the
-hazard is dominated by mechanics, dead space and organ failure. Higher PEEP
-*harms* the poorly recruitable patient and helps the recruitable one, because
-`RECRUIT` enters the atelectasis term while PEEP enters plateau pressure, RV
-afterload and mechanical power regardless. Cisatracurium is worth something
-under deep sedation and nothing under light sedation, because its only lung
-effect runs through the P-SILI term. Corticosteroid benefit is nowhere
-hard-coded: it emerges from NF-κB transrepression, reduced neutrophil
-recruitment, increased alveolar fluid clearance and reduced TGF-β — and the
-late-start harm emerges from secondary-infection seeding and weakness acting on
-a patient whose collagen is already deposited, not from a "late" rule.
-
-**Where the model misses, stated plainly.** The mortality effects of prone
-position (model ARR 7.2% vs PROSEVA 16.8%) and of dexamethasone (model ARR 4.9%
-vs DEXA-ARDS 15%) are roughly **half** the size reported in those two trials.
-Both are single trials with effect sizes at the large end of the ARDS
-literature, and reproducing them exactly would require attributing more of the
-mortality signal to regional stress homogenisation, and to NF-κB
-transrepression, than the physiological evidence supports. Direction, ordering
-and mechanism are reproduced; those two magnitudes are not tuned to match and
-should not be read as predictions of trial results.
+The model reproduces the ventilator results (ARMA, Berlin gradient, phenotype
+gap, the null iNO and conservative-fluid mortality effects, EOLIA, and ROSE). Its
+prone and corticosteroid effects match the meta-analyses but are about half of
+PROSEVA and DEXA-ARDS. It does **not** reproduce the ACURASYS benefit (the
+neuromuscular blocker only removes effort and reverse triggering, so it is neutral
+in both ACURASYS and ROSE) or the LaSRS late-steroid harm (ICU-acquired weakness
+does not gate weaning; making it do so removed the steroid benefit first).
 
 ---
 
@@ -203,8 +189,8 @@ should not be read as predictions of trial results.
   gate on the diuretic response. Without them a fixed intake or a standing
   furosemide order integrates for 28 days into a balance no patient ever has,
   and the capillary-pressure term then dominates the lung water. With them the
-  liberal arm sits at +4.5 L at day 7 (FACTT liberal: +6.9 L) and the
-  conservative arm at −1.8 L (FACTT: ≈ −0.1 L).
+  liberal arm sits at +4.8 L at day 7 (FACTT liberal: +7.0 L) and the
+  conservative arm at −1.5 L (FACTT: ≈ −0.1 L).
 - **Saturating injury.** Every injury intensity is Michaelis–Menten in its
   driver. Without saturation the epithelium→DAMP→NF-κB→IL-8→neutrophil→NET→
   epithelium loop has a gain above 1 and the model runs away — which is a real
@@ -225,54 +211,51 @@ should not be read as predictions of trial results.
 ## 6. Running it
 
 ```r
-# ODE model
-library(mrgsolve)
-mod <- mread("ards_mrgsolve_model.R")          # from this directory
+source("ards_mrgsolve_model.R")          # from this directory
+mod <- ards_load()
 
-# reference patient, lung-protective ventilation
-sim <- mrgsim(param(mod, PF0 = 130, VT_KG = 6, PEEP = 12, RR = 28),
-              end = 672, delta = 6)
+# reference patient (PF 135), lung-protective ventilation, DEXA-ARDS dexamethasone
+out <- ards_run(mod, ARDS_VENT$ltvv, reg = list(dexa = TRUE))
 
-# add the DEXA-ARDS dexamethasone schedule
-dexa <- c(ev(amt = 20, cmt = "DEX", ii = 24, addl = 4, time = 0),
-          ev(amt = 10, cmt = "DEX", ii = 24, addl = 4, time = 120))
-sim2 <- mrgsim(param(mod, PF0 = 130, VT_KG = 6, PEEP = 12, RR = 28),
-               events = dexa, end = 672, delta = 6)
+# one of the 16 prebuilt scenarios
+s05 <- ards_scenario(mod, "S05")         # PF 100, prone 16 h/day
+
+# full calibration / validation (writes ards_calibration.csv, ~10 s)
+ards_validate(mod)
 ```
+
+`Rscript ards_mrgsolve_model.R` runs `ards_validate()`. Parameters are merged
+with `modifyList()` (v1 used `c()`, which silently kept the first of two
+duplicate names and dropped every override).
+
+| Intervention | Parameters / regimen |
+|---|---|
+| Lung-protective ventilation | `ARDS_VENT$ltvv` (`VT_KG = 6, PEEP = 12, RR = 28`) |
+| Conventional 1990s | `ARDS_VENT$conv` (`VT_KG = 12, PEEP = 8, RR = 16`) |
+| Prone | `PRONE_H = 16` |
+| Deep / light sedation; deep sedation for 48 h | `SEDATION = 0.9` / `0.35`; `SED_DEEP_H = 48` |
+| Conservative fluids | `FLUID_IN = 60` + `reg = list(fur = TRUE)` |
+| VV-ECMO | `ECMO = 1` |
+| Inhaled NO / epoprostenol | `NO_PPM = 5` |
+| Drugs | `reg = list(dexa, dex6, mp = start_h, cis = hours, tcz, fur)` |
 
 ```r
-# interactive dashboard (8 tabs)
-shiny::runApp("ards_shiny_app.R")
+shiny::runApp("ards_shiny_app.R")        # 9 tabs; sources the model file
 ```
-
-Dose-unit conventions and all 14 prebuilt scenarios are documented at the bottom
-of `ards_mrgsolve_model.R`. Non-pharmacological interventions are *parameters*,
-not doses, because that is what they physically are — a change of ventilator
-setting or of body position:
-
-| Intervention | Parameters |
-|---|---|
-| Lung-protective ventilation | `VT_KG = 6, PEEP = 12, RR = 28` |
-| Conventional 1990s | `VT_KG = 12, PEEP = 8, RR = 16` |
-| Prone (PROSEVA) | `PRONE_H = 16` |
-| Deep vs light sedation | `SEDATION = 0.9` vs `0.35` |
-| Conservative fluids | `FLUID_IN = 60` + furosemide events |
-| VV-ECMO | `ECMO = 1` (forces `VT_ECMO`, `RR_ECMO`) |
-| Inhaled NO / epoprostenol | `NO_PPM = 20` |
-| Hyperinflammatory class | `HYPER = 1` |
 
 ---
 
-## 7. Shiny dashboard — 8 tabs
+## 7. Shiny dashboard — 9 tabs
 
 1. **Patient & phenotype** — the solved presenting state, Berlin class, barrier trajectories
 2. **Ventilator & mechanics** — compliance, driving pressure, plateau, strain, mechanical power, the VILI loop
 3. **Gas exchange** — PaO₂/FiO₂ (arterial and ventilator-only), shunt, dead space, PaCO₂, pH
 4. **Lung water & barrier** — EVLW, permeability, alveolar fluid clearance, fluid balance
-5. **Inflammation** — cytokines (log scale), neutrophils/NETs/ROS, M1↔M2, Ang-2, PAI-1
+5. **Inflammation & biomarkers** — cytokines (log scale), neutrophils/NETs/ROS, M1↔M2, Ang-2, PAI-1
 6. **Drug PK/PD** — glucocorticoid effect, NMB depth vs effort, tocilizumab, glucose and weakness
 7. **Clinical endpoints** — mortality, ventilator-free days, SOFA, Murray score, right heart
 8. **Scenario comparison** — up to ten arms in the *same* virtual patient, with an endpoint table
+9. **Validation** — the calibration table from `ards_validate()`
 
 ---
 
@@ -285,8 +268,12 @@ setting or of body position:
   full oxyhaemoglobin dissociation inversion. It is anchored to Riley shunt
   analyses and reproduces the Berlin thresholds, but it is not a blood-gas
   simulator and should not be used to predict an individual arterial gas.
-- Single virtual patient: no population variability, no inter-individual random
-  effects, no covariate model. The library's models are deterministic by design.
+- Trial validation uses simple virtual populations (uniform/normal draws of
+  presenting PaO₂/FiO₂, class, insult, recruitability and baseline risk), not
+  fitted inter-individual variability; the dashboard simulates one patient.
+- Six of 41 targets are missed (ACURASYS, LaSRS, the absolute PROSEVA and
+  DEXA-ARDS effects, DEXA-ARDS VFD, Berlin mild mortality by 0.2 points); see the
+  validation report.
 - The hazard model is a proportional accrual of risk factors calibrated to
   trial-level mortality, not a validated individual prediction score. It must
   not be used for prognostication.
