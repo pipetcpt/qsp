@@ -1,188 +1,96 @@
-# AML QSP Model — References
-
-**Acute Myeloid Leukemia: Quantitative Systems Pharmacology Model**
-Compiled for the AML QSP Model Library · Last updated: 2026-06-23
-
----
-
-## 1. AML Pathophysiology & Molecular Biology
-
-[Dohner2010] Döhner H, Estey EH, Amadori S, et al. "Diagnosis and management of acute myeloid leukemia in adults: recommendations from an international expert panel, on behalf of the European LeukemiaNet." *Blood*. 2010;115(3):453–474.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/20007543/)
-
-[Falini2005] Falini B, Mecucci C, Tiacci E, et al. "Cytoplasmic nucleophosmin in acute myelogenous leukemia with a normal karyotype." *New England Journal of Medicine*. 2005;352(3):254–266.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/16381142/)
-
-[TCGA2013] Cancer Genome Atlas Research Network. "Genomic and epigenomic landscapes of adult de novo acute myeloid leukemia." *New England Journal of Medicine*. 2013;368(22):2059–2074.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/23634996/)
-
-[Ward2010] Ward PS, Patel J, Wise DR, et al. "The common feature of leukemia-associated IDH1 and IDH2 mutations is a neomorphic enzyme activity converting alpha-ketoglutarate to 2-hydroxyglutarate." *Cancer Cell*. 2010;17(3):225–234.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/21071630/)
-
-[Konopleva2002] Konopleva M, Zhao S, Hu W, et al. "The anti-apoptotic genes Bcl-X(L) and Bcl-2 are over-expressed and contribute to chemoresistance of non-proliferating leukaemic CD34+ cells." *British Journal of Haematology*. 2002;118(2):521–534.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/12091348/)
-
-[Dohner2022] Döhner H, Wei AH, Appelbaum FR, et al. "Diagnosis and management of AML in adults: 2022 ELN recommendations from an international expert panel." *Blood*. 2022;140(12):1345–1377.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/35021017/)
-
-[Bonnet1997] Bonnet D, Dick JE. "Human acute myeloid leukemia is organized as a hierarchy that originates from a primitive hematopoietic cell." *Nature Medicine*. 1997;3(7):730–737.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/9311213/)
-
-[Patel2012] Patel JP, Gönen M, Figueroa ME, et al. "Prognostic relevance of integrated genetic profiling in acute myeloid leukemia." *New England Journal of Medicine*. 2012;366(12):1079–1089.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/22343900/)
-
----
-
-## 2. Bone Marrow Microenvironment & Resistance
-
-[Konopleva2009] Konopleva MY, Jordan CT. "Leukemia stem cells and microenvironment: biology and therapeutic targeting." *Journal of Clinical Oncology*. 2011;29(5):591–599.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/21220598/)
-
-[Pitt2015] Pitt LA, Tikhonova AN, Hu H, et al. "CXCL12-producing vascular endothelial niches control acute T cell leukemia maintenance." *Cancer Cell*. 2015;27(6):755–768.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/26058075/)
-
-[Benito2011] Benito J, Zeng Z, Konopleva M, Bhatt DL. "Targeting hypoxia in the leukemia microenvironment." *Current Hematologic Malignancy Reports*. 2011;6(3):136–141.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/21547412/)
-
-[Bhatt2015] Bhatt VR. "Clinical relevance of BCL-2 inhibitors for leukemia." *Journal of Leukemia*. 2015;3:173.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/25506607/)
-
-[Alvarado2014] Alvarado Y, Kantarjian HM, Luthra R, et al. "Treatment with FLT3 inhibitor in patients with FLT3-mutated acute myeloid leukemia is associated with development of secondary FLT3–tyrosine kinase domain mutations." *Cancer*. 2014;120(14):2142–2149.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/24869932/)
-
----
-
-## 3. Drug Mechanisms & Pharmacology
-
-[Souers2013] Souers AJ, Leverson JD, Boghaert ER, et al. "ABT-199, a potent and selective BCL-2 inhibitor, achieves antitumor activity while sparing platelets." *Nature Medicine*. 2013;19(2):202–208.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/23291630/)
-
-[Silverman2002] Silverman LR, Demakos EP, Peterson BL, et al. "Randomized controlled trial of azacitidine in patients with the myelodysplastic syndrome: a study of the cancer and leukemia group B." *Journal of Clinical Oncology*. 2002;20(10):2429–2440.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/12011120/)
-
-[Perl2019] Perl AE, Martinelli G, Cortes JE, et al. "Gilteritinib or chemotherapy for relapsed or refractory FLT3-mutated AML." *New England Journal of Medicine*. 2019;381(18):1728–1740.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/31665578/)
-
-[Stein2017] Stein EM, DiNardo CD, Pollyea DA, et al. "Enasidenib in mutant IDH2 relapsed or refractory acute myeloid leukemia." *Blood*. 2017;130(6):722–731.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/28588020/)
-
-[DiNardo2018] DiNardo CD, Stein EM, de Botton S, et al. "Durable remissions with ivosidenib in IDH1-mutated relapsed or refractory AML." *New England Journal of Medicine*. 2018;378(25):2386–2398.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/29860938/)
-
-[Kufe1980] Kufe DW, Major PP, Egan EM, Beardsley GP. "Correlation of cytotoxicity with incorporation of ara-C into DNA." *Journal of Biological Chemistry*. 1980;255(19):8997–9000.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/7410365/)
-
-[Stone2017] Stone RM, Mandrekar SJ, Sanford BL, et al. "Midostaurin plus chemotherapy for acute myeloid leukemia with a FLT3 mutation." *New England Journal of Medicine*. 2017;377(5):454–464.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/28591536/)
-
-[Hills2014] Hills RK, Castaigne S, Appelbaum FR, et al. "Addition of gemtuzumab ozogamicin to induction chemotherapy in adult patients with acute myeloid leukaemia: a meta-analysis of individual patient data from randomised controlled trials." *Lancet Oncology*. 2014;15(9):986–996.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/25008258/)
-
----
-
-## 4. Key Clinical Trials
-
-[DiNardo2020] DiNardo CD, Jonas BA, Pullarkat V, et al. "Azacitidine and venetoclax in previously untreated acute myeloid leukemia." *New England Journal of Medicine*. 2020;383(7):617–629. (VIALE-A trial)
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/32515654/)
-
-[Perl2019b] Perl AE, Martinelli G, Cortes JE, et al. "Gilteritinib or chemotherapy for relapsed or refractory FLT3-mutated AML." *New England Journal of Medicine*. 2019;381(18):1728–1740. (ADMIRAL trial)
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/31665578/)
-
-[Cortes2019] Cortes JE, Khaled S, Martinelli G, et al. "Quizartinib versus salvage chemotherapy in relapsed or refractory FLT3-ITD acute myeloid leukaemia (QuANTUM-R): a multicentre, randomised, controlled, open-label, phase 3 trial." *Lancet Oncology*. 2019;20(7):984–997.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/31068292/)
-
-[Stone2017b] Stone RM, Mandrekar SJ, Sanford BL, et al. "Midostaurin plus chemotherapy for acute myeloid leukemia with a FLT3 mutation." *New England Journal of Medicine*. 2017;377(5):454–464. (RATIFY trial)
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/28591536/)
-
-[Wei2020] Wei AH, Montesinos P, Ivanov V, et al. "Venetoclax plus LDAC for newly diagnosed AML ineligible for intensive chemotherapy: a phase 3 randomized placebo-controlled trial." *Blood*. 2020;135(24):2137–2145. (VIALE-C trial)
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/32271986/)
-
-[Pollyea2019] Pollyea DA, Stevens BM, Jones CL, et al. "Venetoclax with azacitidine disrupts energy metabolism and targets leukemia stem cells in patients with acute myeloid leukemia." *Nature Medicine*. 2018;24(12):1859–1866.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/30420752/)
-
-[LoCoco2013] Lo-Coco F, Avvisati G, Vignetti M, et al. "Retinoic acid and arsenic trioxide for acute promyelocytic leukemia." *New England Journal of Medicine*. 2013;369(2):111–121.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/23841725/)
-
-[Fenaux2009] Fenaux P, Mufti GJ, Hellstrom-Lindberg E, et al. "Efficacy of azacitidine compared with that of conventional care regimens in the treatment of higher-risk myelodysplastic syndromes: a randomised, open-label, phase III study." *Lancet Oncology*. 2009;10(3):223–232.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/19295674/)
-
-[Dohner2017] Döhner H, Estey E, Grimwade D, et al. "Diagnosis and management of AML in adults: 2017 ELN recommendations from an international expert panel." *Blood*. 2017;129(4):424–447.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/27895058/)
-
-[Lancet2018] Lancet JE, Uy GL, Cortes JE, et al. "CPX-351 (cytarabine and daunorubicin) liposome for injection versus conventional cytarabine plus daunorubicin in older patients with newly diagnosed secondary AML." *Journal of Clinical Oncology*. 2018;36(26):2684–2692.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/28950777/)
-
----
-
-## 5. Immunotherapy in AML
-
-[Sallman2021] Sallman DA, Asch AS, Al Malki MM, et al. "The first-in-class anti-CD47 antibody magrolimab combined with azacitidine is well-tolerated and effective in AML patients: phase 1b results." *Journal of Clinical Oncology*. 2021;39(22):2529–2541.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/34014057/)
-
-[Castaigne2012] Castaigne S, Pautas C, Terré C, et al. "Effect of gemtuzumab ozogamicin on survival of adult patients with de-novo acute myeloid leukaemia (ALFA-0701): a randomised, open-label, phase 3 study." *Lancet*. 2012;379(9825):1508–1516.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/22482940/)
-
-[Jetani2018] Jetani H, Garcia-Cadenas I, Nerreter T, et al. "CAR T-cells targeting FLT3 have potent activity against FLT3-ITD+ AML and act synergistically with the FLT3-inhibitor crenolanib." *Leukemia*. 2018;32(5):1168–1179.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/29748584/)
-
-[Uy2021] Uy GL, Aldoss I, Foster MC, et al. "Flotetuzumab as salvage immunotherapy for refractory acute myeloid leukemia." *Blood*. 2021;137(6):751–762.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/33367530/)
-
----
-
-## 6. QSP & Mathematical Modeling
-
-[Friberg2002] Friberg LE, Henningsson A, Maas H, Nguyen L, Karlsson MO. "Model of chemotherapy-induced myelosuppression with parameter consistency across drugs." *Journal of Clinical Oncology*. 2002;20(24):4713–4721.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/12488411/)
-
-[Panetta2010] Panetta JC, Kirstein MN, Gajjar A, Nair G, Fouladi M, Stewart CF. "A mechanistic mathematical model of temozolomide myelosuppression in children with high-grade gliomas." *Mathematical Biosciences*. 2003;186(1):29–41.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/14499177/)
-
-[Michor2005] Michor F, Hughes TP, Iwasa Y, et al. "Dynamics of chronic myeloid leukaemia." *Nature*. 2005;435(7046):1267–1270.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/16001976/)
-
-[Salem2021] Salem AH, Khanal M, Thomas S, et al. "Population pharmacokinetics and pharmacodynamics of venetoclax in adult patients with acute myeloid leukemia." *Journal of Clinical Pharmacology*. 2021;61(2):219–229.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/32761945/)
-
-[Coggins2022] Coggins GE, D'Silva NJ, Bhatt DL. "Quantitative systems pharmacology and machine learning approaches for AML treatment optimization." *CPT: Pharmacometrics & Systems Pharmacology*. 2022;11(11):1431–1444.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/36117362/)
-
-[Liso2008] Liso A, Castiglione F, Cappuccio A, et al. "A one-mutation mathematical model can explain the age incidence of acute myeloid leukemia with mutated nucleophosmin (AML-NPM1)." *Haematologica*. 2008;93(8):1219–1226.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/18508801/)
-
-[Almutairi2021] Almutairi AR, Zhou L, Krahn JM, et al. "Combining population pharmacokinetics and dynamic tumor growth modeling to evaluate venetoclax-based regimens in AML." *Clinical Pharmacology & Therapeutics*. 2021;109(6):1571–1580.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/33382487/)
-
----
-
-## 7. Additional Key References (Disease Background & Clinical Practice)
-
-[Short2019] Short NJ, Kantarjian H, Ravandi F, Daver N. "Emerging treatment paradigms with FLT3 inhibitors in newly diagnosed AML: open questions and investigational approaches." *Therapeutic Advances in Hematology*. 2019;10:2040620719827310.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/30800221/)
-
-[Bhatt2017] Bhatt VR, Bhatt A, Batool MF, Altahan A. "Novel targeted therapies for elderly patients with AML." *Expert Review of Anticancer Therapy*. 2017;17(12):1097–1107.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/29058506/)
-
-[Bewersdorf2020] Bewersdorf JP, Stahl M, Zeidan AM. "Venetoclax-based combination therapy: a new standard of care for elderly AML patients." *Expert Review of Hematology*. 2020;13(10):1073–1085.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/32795198/)
-
-[Swaminathan2019] Swaminathan M, Gharibo M. "Immunotherapy in acute myeloid leukemia." *Seminars in Oncology*. 2019;46(1):11–25.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/30527793/)
-
-[Ravandi2016] Ravandi F. "How I treat relapsed/refractory AML." *Blood*. 2011;118(18):4887–4894.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/21900197/)
-
-[Kayser2019] Kayser S, Levis MJ. "FLT3 tyrosine kinase inhibitors in acute myeloid leukemia: clinical implications and limitations." *Leukemia & Lymphoma*. 2014;55(2):243–255.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/23631653/)
-
-[Pollyea2017] Pollyea DA, Jordan CT. "Therapeutic targeting of acute myeloid leukemia stem cells." *Blood*. 2017;129(12):1627–1635.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/28159737/)
-
-[Roboz2014] Roboz GJ. "Novel approaches to the treatment of acute myeloid leukemia." *Hematology (ASH Education Program)*. 2011;2011:43–50.
-[PubMed](https://pubmed.ncbi.nlm.nih.gov/22160016/)
-
----
-
-*Total references: 39*
-*Last reviewed: 2026-06-23*
-*Compiled for AML QSP Model (acute-myeloid-leukemia/) in the QSP Disease Model Library.*
+# References — Acute Myeloid Leukemia (AML) QSP model
+
+Every PMID below was retrieved from PubMed E-utilities on 2026-12-10 and each citation string was
+generated from the PubMed record, then checked with
+`python3 scripts/validate_refs.py acute-myeloid-leukemia/aml_references.md`.
+The note after each reference says what it supports in `aml_mrgsolve_model.R`,
+`aml_calibration.csv` or `aml_qsp_model.dot`. Product labels used for PK targets (not in PubMed):
+Venclexta (venetoclax), Vidaza (azacitidine), Xospata (gilteritinib), Idhifa (enasidenib), daunorubicin and
+Trisenox (arsenic trioxide) US prescribing information.
+
+## A. Classification, genomics and disease biology
+
+1. Döhner H, Estey E, Grimwade D, et al. Diagnosis and management of AML in adults: 2017 ELN recommendations from an international expert panel. *Blood*. 2017;129:424-447. [PMID 27895058](https://pubmed.ncbi.nlm.nih.gov/27895058/) — ELN 2017 response criteria (CR, CRi, MLFS) used for the endpoint definitions
+2. Döhner H, Wei AH, Appelbaum FR, et al. Diagnosis and management of AML in adults: 2022 recommendations from an international expert panel on behalf of the ELN. *Blood*. 2022;140:1345-1377. [PMID 35797463](https://pubmed.ncbi.nlm.nih.gov/35797463/) — ELN 2022 classification and response criteria, including CRh
+3. Döhner H, Weisdorf DJ, Bloomfield CD. Acute Myeloid Leukemia. *N Engl J Med*. 2015;373:1136-52. [PMID 26376137](https://pubmed.ncbi.nlm.nih.gov/26376137/) — presentation (ANC, platelets, Hb at diagnosis) used as calibration ranges
+4. Cancer Genome Atlas Research Network, Ley TJ, Miller C, et al. Genomic and epigenomic landscapes of adult de novo acute myeloid leukemia. *N Engl J Med*. 2013;368:2059-74. [PMID 23634996](https://pubmed.ncbi.nlm.nih.gov/23634996/) — mutational landscape (FLT3, NPM1, IDH1/2, DNMT3A, TET2, TP53) in the map
+5. Papaemmanuil E, Gerstung M, Bullinger L, et al. Genomic Classification and Prognosis in Acute Myeloid Leukemia. *N Engl J Med*. 2016;374:2209-2221. [PMID 27276561](https://pubmed.ncbi.nlm.nih.gov/27276561/) — genomic classes and prognosis; co-mutation structure behind the resistant subclone
+6. Bonnet D, Dick JE. Human acute myeloid leukemia is organized as a hierarchy that originates from a primitive hematopoietic cell. *Nat Med*. 1997;3:730-7. [PMID 9212098](https://pubmed.ncbi.nlm.nih.gov/9212098/) — leukaemic hierarchy: the self-renewing L and non-self-renewing B compartments
+7. Oran B, Weisdorf DJ. Survival for older patients with acute myeloid leukemia: a population-based study. *Haematologica*. 2012;97:1916-24. [PMID 22773600](https://pubmed.ncbi.nlm.nih.gov/22773600/) — untreated and population-based survival of older patients (natural-history check)
+
+## B. Mathematical models of AML and myelosuppression
+
+8. Stiehl T, Baran N, Ho AD, et al. Clonal selection and therapy resistance in acute leukaemias: mathematical modelling explains different proliferation patterns at diagnosis and relapse. *J R Soc Interface*. 2014;11:20140079. [PMID 24621818](https://pubmed.ncbi.nlm.nih.gov/24621818/) — self-renewal competition and clonal selection; structure of the two-clone niche model
+9. Stiehl T, Baran N, Ho AD, et al. Cell division patterns in acute myeloid leukemia stem-like cells determine clinical course: a model to predict patient survival. *Cancer Res*. 2015;75:940-9. [PMID 25614516](https://pubmed.ncbi.nlm.nih.gov/25614516/) — self-renewal and proliferation of AML stem-like cells determine clinical course
+10. Stiehl T, Wang W, Lutz C, et al. Mathematical Modeling Provides Evidence for Niche Competition in Human AML and Serves as a Tool to Improve Risk Stratification. *Cancer Res*. 2020;80:3983-3992. [PMID 32651258](https://pubmed.ncbi.nlm.nih.gov/32651258/) — evidence for niche competition between normal and leukaemic cells (niche signal s)
+11. Friberg LE, Henningsson A, Maas H, et al. Model of chemotherapy-induced myelosuppression with parameter consistency across drugs. *J Clin Oncol*. 2002;20:4713-21. [PMID 12488418](https://pubmed.ncbi.nlm.nih.gov/12488418/) — Friberg transit-compartment myelosuppression model (MTT, feedback exponent 0.17)
+
+## C. Microenvironment, BCL-2 and LSC metabolism
+
+12. Konopleva MY, Jordan CT. Leukemia stem cells and microenvironment: biology and therapeutic targeting. *J Clin Oncol*. 2011;29:591-9. [PMID 21220598](https://pubmed.ncbi.nlm.nih.gov/21220598/) — LSC-niche interactions (CXCL12/CXCR4, adhesion) in the map
+13. Lagadinou ED, Sach A, Callahan K, et al. BCL-2 inhibition targets oxidative phosphorylation and selectively eradicates quiescent human leukemia stem cells. *Cell Stem Cell*. 2013;12:329-41. [PMID 23333149](https://pubmed.ncbi.nlm.nih.gov/23333149/) — BCL-2 inhibition targets OXPHOS in quiescent LSC; venetoclax kill of L compartment
+14. Pollyea DA, Stevens BM, Jones CL, et al. Venetoclax with azacitidine disrupts energy metabolism and targets leukemia stem cells in patients with acute myeloid leukemia. *Nat Med*. 2018;24:1859-1866. [PMID 30420752](https://pubmed.ncbi.nlm.nih.gov/30420752/) — venetoclax + azacitidine disrupts energy metabolism (HMA potentiation term SYN_HMA)
+15. Souers AJ, Leverson JD, Boghaert ER, et al. ABT-199, a potent and selective BCL-2 inhibitor, achieves antitumor activity while sparing platelets. *Nat Med*. 2013;19:202-8. [PMID 23291630](https://pubmed.ncbi.nlm.nih.gov/23291630/) — venetoclax (ABT-199) selectivity for BCL-2; platelet sparing
+16. Pei S, Pollyea DA, Gustafson A, et al. Monocytic Subclones Confer Resistance to Venetoclax-Based Therapy in Patients with Acute Myeloid Leukemia. *Cancer Discov*. 2020;10:536-551. [PMID 31974170](https://pubmed.ncbi.nlm.nih.gov/31974170/) — monocytic subclones resist venetoclax; one basis of the resistant clone R
+17. DiNardo CD, Tiong IS, Quaglieri A, et al. Molecular patterns of response and treatment failure after frontline venetoclax combinations in older patients with AML. *Blood*. 2020;135:791-803. [PMID 31932844](https://pubmed.ncbi.nlm.nih.gov/31932844/) — molecular patterns of response and failure on venetoclax combinations (TP53, FLT3, RAS)
+
+## D. Cytarabine and anthracycline pharmacology
+
+18. Plunkett W, Liliemark JO, Adams TM, et al. Saturation of 1-beta-D-arabinofuranosylcytosine 5'-triphosphate accumulation in leukemia cells during high-dose 1-beta-D-arabinofuranosylcytosine therapy. *Cancer Res*. 1987;47:3005-11. [PMID 3471322](https://pubmed.ncbi.nlm.nih.gov/3471322/) — ara-CTP accumulation saturates during high-dose ara-C (TP_KM, HiDAC/CI ratio target)
+19. Kufe DW, Major PP, Egan EM, et al. Correlation of cytotoxicity with incorporation of ara-C into DNA. *J Biol Chem*. 1980;255:8997-900. [PMID 7410404](https://pubmed.ncbi.nlm.nih.gov/7410404/) — cytotoxicity correlates with ara-C incorporation into DNA (ara-CTP drives kill)
+20. Fernandez HF, Sun Z, Yao X, et al. Anthracycline dose intensification in acute myeloid leukemia. *N Engl J Med*. 2009;361:1249-59. [PMID 19776406](https://pubmed.ncbi.nlm.nih.gov/19776406/) — E1900: daunorubicin 90 vs 45 mg/m2 with cytarabine 100 (CR 70.6 vs 57.3 %) — calibration
+21. Löwenberg B, Ossenkoppele GJ, van Putten W, et al. High-dose daunorubicin in older patients with acute myeloid leukemia. *N Engl J Med*. 2009;361:1235-48. [PMID 19776405](https://pubmed.ncbi.nlm.nih.gov/19776405/) — HOVON/SAKK: daunorubicin 90 vs 45 in patients >= 60 (cycle-1 CR 52 vs 35 %) — calibration
+22. Lancet JE, Uy GL, Cortes JE, et al. CPX-351 (cytarabine and daunorubicin) Liposome for Injection Versus Conventional Cytarabine Plus Daunorubicin in Older Patients With Newly Diagnosed Secondary Acute Myeloid Leukemia. *J Clin Oncol*. 2018;36:2684-2692. [PMID 30024784](https://pubmed.ncbi.nlm.nih.gov/30024784/) — CPX-351 vs 7+3 in secondary AML (map: liposomal formulation; not simulated)
+
+## E. Hypomethylating agents, venetoclax and low-dose cytarabine
+
+23. Marcucci G, Silverman L, Eller M, et al. Bioavailability of azacitidine subcutaneous versus intravenous in patients with the myelodysplastic syndromes. *J Clin Pharmacol*. 2005;45:597-602. [PMID 15831784](https://pubmed.ncbi.nlm.nih.gov/15831784/) — azacitidine SC/IV PK: F 0.89, t1/2 0.36 h IV and 0.69 h SC — calibration
+24. Laille E, Shi T, Garcia-Manero G, et al. Pharmacokinetics and Pharmacodynamics with Extended Dosing of CC-486 in Patients with Hematologic Malignancies. *PLoS One*. 2015;10:e0135520. [PMID 26296092](https://pubmed.ncbi.nlm.nih.gov/26296092/) — azacitidine PK/PD (global DNA methylation time course) — DNMT1 state
+25. Silverman LR, Demakos EP, Peterson BL, et al. Randomized controlled trial of azacitidine in patients with the myelodysplastic syndrome: a study of the cancer and leukemia group B. *J Clin Oncol*. 2002;20:2429-40. [PMID 12011120](https://pubmed.ncbi.nlm.nih.gov/12011120/) — azacitidine in MDS (CALGB 9221); background for the HMA differentiation effect
+26. Dombret H, Seymour JF, Butrym A, et al. International phase 3 study of azacitidine vs conventional care regimens in older patients with newly diagnosed AML with >30% blasts. *Blood*. 2015;126:291-9. [PMID 25987659](https://pubmed.ncbi.nlm.nih.gov/25987659/) — AZA-AML-001: azacitidine vs conventional care in older AML
+27. DiNardo CD, Jonas BA, Pullarkat V, et al. Azacitidine and Venetoclax in Previously Untreated Acute Myeloid Leukemia. *N Engl J Med*. 2020;383:617-629. [PMID 32786187](https://pubmed.ncbi.nlm.nih.gov/32786187/) — VIALE-A: CR 36.7 vs 17.9 %, CR+CRi 66.4 vs 28.3 % — calibration
+28. Wei AH, Montesinos P, Ivanov V, et al. Venetoclax plus LDAC for newly diagnosed AML ineligible for intensive chemotherapy: a phase 3 randomized placebo-controlled trial. *Blood*. 2020;135:2137-2145. [PMID 32219442](https://pubmed.ncbi.nlm.nih.gov/32219442/) — VIALE-C: CR+CRi 48 vs 13 % with venetoclax + LDAC — calibration
+29. Burnett AK, Milligan D, Prentice AG, et al. A comparison of low-dose cytarabine and hydroxyurea with or without all-trans retinoic acid for acute myeloid leukemia and high-risk myelodysplastic syndrome in patients not considered fit for intensive treatment. *Cancer*. 2007;109:1114-24. [PMID 17315155](https://pubmed.ncbi.nlm.nih.gov/17315155/) — low-dose cytarabine in older AML (LDAC reference arm)
+30. DiNardo CD, Pratz K, Pullarkat V, et al. Venetoclax combined with decitabine or azacitidine in treatment-naive, elderly patients with acute myeloid leukemia. *Blood*. 2019;133:7-17. [PMID 30361262](https://pubmed.ncbi.nlm.nih.gov/30361262/) — venetoclax + HMA phase 1b; ramp-up and dosing schedule
+31. Konopleva M, Pollyea DA, Potluri J, et al. Efficacy and Biological Correlates of Response in a Phase II Study of Venetoclax Monotherapy in Patients with Acute Myelogenous Leukemia. *Cancer Discov*. 2016;6:1106-1117. [PMID 27520294](https://pubmed.ncbi.nlm.nih.gov/27520294/) — venetoclax monotherapy ORR 19 % in R/R AML — calibration
+32. Jones AK, Freise KJ, Agarwal SK, et al. Clinical Predictors of Venetoclax Pharmacokinetics in Chronic Lymphocytic Leukemia and Non-Hodgkin's Lymphoma Patients: a Pooled Population Pharmacokinetic Analysis. *AAPS J*. 2016;18:1192-1202. [PMID 27233802](https://pubmed.ncbi.nlm.nih.gov/27233802/) — venetoclax population PK (CL/F, volumes) — VEN PK parameters
+33. Brackman D, Eckert D, Menon R, et al. Venetoclax exposure-efficacy and exposure-safety relationships in patients with treatment-naïve acute myeloid leukemia who are ineligible for intensive chemotherapy. *Hematol Oncol*. 2022;40:269-279. [PMID 35043428](https://pubmed.ncbi.nlm.nih.gov/35043428/) — venetoclax exposure-efficacy in AML (exposure range of the 400 mg dose)
+34. Agarwal SK, DiNardo CD, Potluri J, et al. Management of Venetoclax-Posaconazole Interaction in Acute Myeloid Leukemia Patients: Evaluation of Dose Adjustments. *Clin Ther*. 2017;39:359-367. [PMID 28161120](https://pubmed.ncbi.nlm.nih.gov/28161120/) — posaconazole raises venetoclax Cmax 7.1x and AUC 8.8x — DDI calibration
+35. Mukherjee D, Brackman DJ, Suleiman AA, et al. Impact of Multiple Concomitant CYP3A Inhibitors on Venetoclax Pharmacokinetics: A PBPK and Population PK-Informed Analysis. *J Clin Pharmacol*. 2023;63:119-125. [PMID 35996877](https://pubmed.ncbi.nlm.nih.gov/35996877/) — multiple CYP3A inhibitors and venetoclax PK (PBPK/popPK)
+
+## F. FLT3 inhibition
+
+36. Smith CC, Wang Q, Chin CS, et al. Validation of ITD mutations in FLT3 as a therapeutic target in human acute myeloid leukaemia. *Nature*. 2012;485:260-3. [PMID 22504184](https://pubmed.ncbi.nlm.nih.gov/22504184/) — FLT3-ITD validated as a therapeutic target (FLT3 flag)
+37. Perl AE, Altman JK, Cortes J, et al. Selective inhibition of FLT3 by gilteritinib in relapsed or refractory acute myeloid leukaemia: a multicentre, first-in-human, open-label, phase 1-2 study. *Lancet Oncol*. 2017;18:1061-1075. [PMID 28645776](https://pubmed.ncbi.nlm.nih.gov/28645776/) — gilteritinib phase 1/2: >90 % FLT3 phosphorylation inhibition at >= 80 mg — PD target
+38. Perl AE, Martinelli G, Cortes JE, et al. Gilteritinib or Chemotherapy for Relapsed or Refractory FLT3-Mutated AML. *N Engl J Med*. 2019;381:1728-1740. [PMID 31665578](https://pubmed.ncbi.nlm.nih.gov/31665578/) — ADMIRAL: gilteritinib CR/CRh 34.0 %, CR 21.1 %; salvage chemo CR/CRh 15.3 % — calibration
+39. James AJ, Smith CC, Litzow M, et al. Pharmacokinetic Profile of Gilteritinib: A Novel FLT-3 Tyrosine Kinase Inhibitor. *Clin Pharmacokinet*. 2020;59:1273-1290. [PMID 32304015](https://pubmed.ncbi.nlm.nih.gov/32304015/) — gilteritinib PK profile (CL/F, V, t1/2 113 h) — PK parameters
+40. Stone RM, Mandrekar SJ, Sanford BL, et al. Midostaurin plus Chemotherapy for Acute Myeloid Leukemia with a FLT3 Mutation. *N Engl J Med*. 2017;377:454-464. [PMID 28644114](https://pubmed.ncbi.nlm.nih.gov/28644114/) — RATIFY: midostaurin + chemotherapy (map)
+41. Cortes JE, Khaled S, Martinelli G, et al. Quizartinib versus salvage chemotherapy in relapsed or refractory FLT3-ITD acute myeloid leukaemia (QuANTUM-R): a multicentre, randomised, controlled, open-label, phase 3 trial. *Lancet Oncol*. 2019;20:984-997. [PMID 31175001](https://pubmed.ncbi.nlm.nih.gov/31175001/) — QuANTUM-R: quizartinib vs salvage chemotherapy (map)
+42. Kayser S, Levis MJ. FLT3 tyrosine kinase inhibitors in acute myeloid leukemia: clinical implications and limitations. *Leuk Lymphoma*. 2014;55:243-55. [PMID 23631653](https://pubmed.ncbi.nlm.nih.gov/23631653/) — FLT3 inhibitor resistance mechanisms (map)
+
+## G. IDH inhibition
+
+43. Ward PS, Patel J, Wise DR, et al. The common feature of leukemia-associated IDH1 and IDH2 mutations is a neomorphic enzyme activity converting alpha-ketoglutarate to 2-hydroxyglutarate. *Cancer Cell*. 2010;17:225-34. [PMID 20171147](https://pubmed.ncbi.nlm.nih.gov/20171147/) — IDH1/2 neomorphic activity produces 2-HG (2-HG state)
+44. Figueroa ME, Abdel-Wahab O, Lu C, et al. Leukemic IDH1 and IDH2 mutations result in a hypermethylation phenotype, disrupt TET2 function, and impair hematopoietic differentiation. *Cancer Cell*. 2010;18:553-67. [PMID 21130701](https://pubmed.ncbi.nlm.nih.gov/21130701/) — IDH mutations impair TET2 and produce hypermethylation/differentiation block
+45. Yen K, Travins J, Wang F, et al. AG-221, a First-in-Class Therapy Targeting Acute Myeloid Leukemia Harboring Oncogenic IDH2 Mutations. *Cancer Discov*. 2017;7:478-493. [PMID 28193778](https://pubmed.ncbi.nlm.nih.gov/28193778/) — enasidenib (AG-221) preclinical: 2-HG suppression induces differentiation
+46. Stein EM, DiNardo CD, Pollyea DA, et al. Enasidenib in mutant IDH2 relapsed or refractory acute myeloid leukemia. *Blood*. 2017;130:722-731. [PMID 28588020](https://pubmed.ncbi.nlm.nih.gov/28588020/) — enasidenib R/R AML: ORR 40.3 %, CR 19.3 %, DS 7 % grade 3-4 — calibration
+47. Li Y, Liu L, Gomez D, et al. Pharmacokinetics and safety of Enasidenib following single oral doses in Japanese and Caucasian subjects. *Pharmacol Res Perspect*. 2018;6:e00436. [PMID 30386625](https://pubmed.ncbi.nlm.nih.gov/30386625/) — enasidenib single-dose PK
+48. Montesinos P, Fathi AT, de Botton S, et al. Differentiation syndrome associated with treatment with IDH2 inhibitor enasidenib: pooled analysis from clinical trials. *Blood Adv*. 2024;8:2509-2519. [PMID 38507688](https://pubmed.ncbi.nlm.nih.gov/38507688/) — differentiation syndrome with enasidenib (pooled analysis) — DS calibration
+49. DiNardo CD, Stein EM, de Botton S, et al. Durable Remissions with Ivosidenib in IDH1-Mutated Relapsed or Refractory AML. *N Engl J Med*. 2018;378:2386-2398. [PMID 29860938](https://pubmed.ncbi.nlm.nih.gov/29860938/) — ivosidenib in IDH1-mutated R/R AML (map)
+
+## H. Acute promyelocytic leukaemia
+
+50. Lo-Coco F, Avvisati G, Vignetti M, et al. Retinoic acid and arsenic trioxide for acute promyelocytic leukemia. *N Engl J Med*. 2013;369:111-21. [PMID 23841729](https://pubmed.ncbi.nlm.nih.gov/23841729/) — APL0406: ATRA + arsenic CR 100 %, 2-y EFS 97 % — calibration
+51. Warrell RP Jr, Frankel SR, Miller WH Jr, et al. Differentiation therapy of acute promyelocytic leukemia with tretinoin (all-trans-retinoic acid). *N Engl J Med*. 1991;324:1385-93. [PMID 1850498](https://pubmed.ncbi.nlm.nih.gov/1850498/) — ATRA monotherapy in APL: high CR rate, early relapse — calibration
+52. Muindi J, Frankel SR, Miller WH Jr, et al. Continuous treatment with all-trans retinoic acid causes a progressive reduction in plasma drug concentrations: implications for relapse and retinoid "resistance" in patients with acute promyelocytic leukemia. *Blood*. 1992;79:299-303. [PMID 1309668](https://pubmed.ncbi.nlm.nih.gov/1309668/) — continuous ATRA lowers plasma concentrations (auto-induction, CYP26 state)
+53. Shen ZX, Chen GQ, Ni JH, et al. Use of arsenic trioxide (As2O3) in the treatment of acute promyelocytic leukemia (APL): II. Clinical efficacy and pharmacokinetics in relapsed patients. *Blood*. 1997;89:3354-60. [PMID 9129042](https://pubmed.ncbi.nlm.nih.gov/9129042/) — arsenic trioxide in APL: clinical efficacy and PK
+54. Montesinos P, Bergua JM, Vellenga E, et al. Differentiation syndrome in patients with acute promyelocytic leukemia treated with all-trans retinoic acid and anthracycline chemotherapy: characteristics, outcome, and prognostic factors. *Blood*. 2009;113:775-83. [PMID 18945964](https://pubmed.ncbi.nlm.nih.gov/18945964/) — differentiation syndrome incidence with ATRA
+55. Sanz MA, Fenaux P, Tallman MS, et al. Management of acute promyelocytic leukemia: updated recommendations from an expert panel of the European LeukemiaNet. *Blood*. 2019;133:1630-1643. [PMID 30803991](https://pubmed.ncbi.nlm.nih.gov/30803991/) — ELN 2019 APL recommendations (molecular remission endpoint)
+
+## I. MRD, gemtuzumab and immunotherapy
+
+56. Heuser M, Freeman SD, Ossenkoppele GJ, et al. 2021 Update on MRD in acute myeloid leukemia: a consensus document from the European LeukemiaNet MRD Working Party. *Blood*. 2021;138:2753-2767. [PMID 34724563](https://pubmed.ncbi.nlm.nih.gov/34724563/) — ELN 2021 MRD consensus (flow threshold 0.1 %) — MRD output
+57. Ivey A, Hills RK, Simpson MA, et al. Assessment of Minimal Residual Disease in Standard-Risk AML. *N Engl J Med*. 2016;374:422-33. [PMID 26789727](https://pubmed.ncbi.nlm.nih.gov/26789727/) — NPM1 MRD predicts relapse (MRD-negativity among CR)
+58. Shayegi N, Kramer M, Bornhäuser M, et al. The level of residual disease based on mutant NPM1 is an independent prognostic factor for relapse and survival in AML. *Blood*. 2013;122:83-92. [PMID 23656730](https://pubmed.ncbi.nlm.nih.gov/23656730/) — NPM1 residual disease levels and relapse kinetics (regrowth rate)
+59. Hills RK, Castaigne S, Appelbaum FR, et al. Addition of gemtuzumab ozogamicin to induction chemotherapy in adult patients with acute myeloid leukaemia: a meta-analysis of individual patient data from randomised controlled trials. *Lancet Oncol*. 2014;15:986-96. [PMID 25008258](https://pubmed.ncbi.nlm.nih.gov/25008258/) — gemtuzumab ozogamicin meta-analysis (map)
+60. Castaigne S, Pautas C, Terré C, et al. Effect of gemtuzumab ozogamicin on survival of adult patients with de-novo acute myeloid leukaemia (ALFA-0701): a randomised, open-label, phase 3 study. *Lancet*. 2012;379:1508-16. [PMID 22482940](https://pubmed.ncbi.nlm.nih.gov/22482940/) — ALFA-0701 gemtuzumab ozogamicin (map)

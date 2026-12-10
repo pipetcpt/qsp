@@ -1,1387 +1,806 @@
 # =============================================================================
-# Acute Myeloid Leukemia (AML) QSP mrgsolve Model
+# Acute Myeloid Leukemia (AML) — QSP model, version 2.0
 # =============================================================================
-# File   : aml_mrgsolve_model.R
-# Version: 2.0
-# Date   : 2026-06-23
-# Author : Claude Code Routine (CCR) — Auto-generated QSP model
+# File    : aml_mrgsolve_model.R
+# Version : 2.0 (validation rewrite, 2026-12-10; v1.0/“2.0” header of 2026-06-23
+#           did not compile — see aml_validation_report.md)
+# Time    : DAYS everywhere. PK constants are entered per hour (as published)
+#           and multiplied by 24 inside $MAIN.
+# Amounts : mg. Volumes: L. Plasma concentrations in the state equations are
+#           mg/L (= µg/mL); outputs are converted to the units the literature
+#           reports (ng/mL, µM, µg/mL).
+# Cells   : "marrow units" — 1 = the nucleated cell mass of a normal marrow
+#           (~1e12 cells). One leukaemic cell = 1e-12 marrow units.
 #
-# Description:
-#   A multi-drug, multi-compartment QSP model for AML capturing:
-#     - Leukemia stem cell (LSC) → progenitor (LPC) → blast (LBC) hierarchy
-#     - Drug PK: venetoclax (3-cmt), azacitidine (2-cmt SC), gilteritinib
-#       (3-cmt), enasidenib (2-cmt), cytarabine (1-cmt IV),
-#       ATRA (1-cmt, APL), ATO (1-cmt, APL)
-#     - Drug PD: BCL-2 occupancy, FLT3 inhibition, DNMT inhibition/
-#       differentiation induction, S-phase cytotoxicity,
-#       ATRA/ATO-driven APL differentiation and apoptosis
-#     - Myelosuppression (Friberg semi-mechanistic): ANC, platelets, Hgb
-#     - MRD (log10 scale), bone marrow blast %, CR/MRD-neg status flags
+# Structure (35 ODE states)
+#   PK (20): venetoclax (depot, central, peripheral), azacitidine (depot,
+#            central) + DNMT1 activity, cytarabine (central) + intracellular
+#            ara-CTP, daunorubicin (central, peripheral), gilteritinib (depot,
+#            central, peripheral), enasidenib (depot, central) + plasma 2-HG,
+#            ATRA (depot, central) + CYP26 auto-induction, arsenic trioxide.
+#   Disease (5): two competing leukaemic clones (S = drug-sensitive dominant
+#            clone, R = resistant subclone), each a self-renewing
+#            stem/progenitor pool L and a non-self-renewing blast pool B,
+#            sharing one marrow niche with normal haematopoiesis N
+#            (Stiehl & Marciniak-Czochra self-renewal competition), plus
+#            circulating leukaemia-derived differentiated cells (Dleuk).
+#   Host (11): normal stem/progenitor mass N; Friberg neutrophil chain
+#            (proliferating, 3 transits, blood); platelet chain (proliferating,
+#            2 transits — blood platelets are the last transit outflow pool);
+#            haemoglobin.
 #
-# Key Clinical Trials Parameterized Against:
-#   - VIALE-A (DiNardo 2020 NEJM): VEN + AZA, newly diagnosed unfit AML
-#   - ADMIRAL (Perl 2019 NEJM): gilteritinib vs salvage chemo FLT3+ R/R AML
-#   - IDHENTIFY (Stein 2019 Lancet Oncol): enasidenib IDH2+ R/R AML
-#   - 7+3 standard induction (Dohner 2017 NEJM guidelines)
-#   - VIALE-C (Wei 2020 JCO): VEN + LDAC elderly AML
-#   - APL (Lo-Coco 2013 NEJM): ATRA + ATO
+#   Niche signal  s = 1 / (1 + ks * X),  X = N + L_S + B_S + L_R + B_R
+#   Normal        dN/dt = pN N (2 aN s − 1) − kill_N N
+#   Clone j       dL/dt = pL L (2 a_j s − 1)·ext(L) − kill_L L
+#                 dB/dt = 2 pL (1 − a_j s) L − (lamB + kill_B + kdiff) B
+#   With ks = 2 aN − 1 the healthy state (N = 1, no leukaemia, no drug) is an
+#   exact steady state; a clone with a_j > aN invades and displaces N.
 #
-# References:
-#   - Friberg LE et al. J Clin Oncol 2002; 20(24):4713-4721
-#   - Gibiansky E et al. CPT Pharmacometrics Syst Pharmacol 2022
-#   - Hamed SS et al. CPT Pharmacometrics Syst Pharmacol 2020
-#   - Salem AH et al. Leukemia 2017; 31(9):2059-2066 (VEN PK)
-#   - Loke J et al. Br J Haematol 2021 (gilteritinib PK/PD)
-#   - Laille E et al. J Clin Pharmacol 2014 (AZA PK)
-#   - Yen K et al. Leukemia 2017 (enasidenib PK)
+# Calibration targets (aml_validate(), written to aml_calibration.csv):
+#   PK  — venetoclax label (Cmax 2.1 µg/mL, AUC24 32.8 µg·h/mL, t½ 26 h);
+#         posaconazole DDI (Agarwal 2017: Cmax ×7.1, AUC ×8.8);
+#         azacitidine SC (Marcucci 2005: F 0.89, t½ SC 0.69 h, IV 0.36 h);
+#         gilteritinib label (Css Cmax 374 ng/mL, t½ 113 h);
+#         enasidenib label (Css Cmax 13.1 µg/mL, AUC 299 µg·h/mL, t½ 137 h);
+#         ara-CTP saturation (Plunkett 1987); ATRA auto-induction (Muindi 1992).
+#   Trials — Löwenberg 2009 (cycle-1 CR 35 vs 52 % for daunorubicin 45 vs 90);
+#         Fernandez 2009 / E1900 (CR 57.3 vs 70.6 %); VIALE-A (CR 17.9/36.7 %,
+#         CR+CRi 28.3/66.4 %); VIALE-C (CR+CRi 13/48 %); Konopleva 2016
+#         (venetoclax monotherapy ORR 19 %); ADMIRAL (gilteritinib CR/CRh 34 %,
+#         CR 21 %); Stein 2017 (enasidenib ORR 40.3 %, CR 19.3 %, slow
+#         differentiation response); Lo-Coco 2013 (ATRA + ATO CR 100 %).
+# Parameters marked ASSUMED are not measured; they were tuned to the trial
+# endpoints above, not to individual patient data.
 # =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(patchwork)
-library(tidyr)
-
-# =============================================================================
-# MODEL CODE — passed to mcode()
-# =============================================================================
-
-AML_model_code <- '
-[PROB]
-// ==========================================================================
-// Acute Myeloid Leukemia (AML) QSP Model
-// ==========================================================================
-// Multi-drug QSP model for AML covering:
-//   * Leukemia cell hierarchy: LSC -> LPC -> LBC (blasts)
-//   * Drug PK: venetoclax (3-cmt), azacitidine (2-cmt SC),
-//              gilteritinib (3-cmt), enasidenib (2-cmt), cytarabine (1-cmt IV)
-//              ATRA (1-cmt oral), ATO (1-cmt IV/oral)
-//   * Drug PD: BCL-2 occupancy, FLT3 inhibition, DNMT inhibition,
-//              S-phase cytotoxicity, ATRA/ATO APL differentiation
-//   * Myelosuppression: Friberg semi-mechanistic ANC/PLT/Hgb
-//   * Efficacy outputs: BM blast %, CR status, MRD (log10)
-// ==========================================================================
-
-[PARAM]
-// --------------------------------------------------------------------------
-// VENETOCLAX PK (3-compartment, oral, food-effect)
-// Salem AH et al. Leukemia 2017; CPT:PSP 2019
-// --------------------------------------------------------------------------
-VEN_CL       = 15.6     // L/h  apparent clearance (fed state)
-VEN_V1       = 98.4     // L    central volume
-VEN_V2       = 289.0    // L    peripheral volume
-VEN_Q        = 11.2     // L/h  inter-compartmental CL
-VEN_ka       = 0.54     // 1/h  first-order absorption rate
-VEN_F        = 0.57     // --   bioavailability (fed, low-fat meal)
-VEN_F_fasted = 0.22     // --   bioavailability (fasted)
-
-// --------------------------------------------------------------------------
-// AZACITIDINE PK (2-compartment SC)
-// Laille E et al. J Clin Pharmacol 2014
-// --------------------------------------------------------------------------
-AZA_CL = 147.0   // L/h apparent clearance
-AZA_V1 = 76.0    // L   central volume
-AZA_V2 = 118.0   // L   peripheral volume
-AZA_Q  = 68.0    // L/h inter-compartmental CL
-AZA_ka = 2.1     // 1/h SC absorption rate constant
-AZA_F  = 0.89    // --  SC bioavailability
-
-// --------------------------------------------------------------------------
-// GILTERITINIB PK (3-compartment oral)
-// Loke J et al. Br J Haematol 2021; pop-PK analysis
-// --------------------------------------------------------------------------
-GILT_CL = 14.5    // L/h apparent clearance
-GILT_V1 = 1093.0  // L   central volume
-GILT_V2 = 814.0   // L   peripheral volume
-GILT_Q  = 7.2     // L/h
-GILT_ka = 0.32    // 1/h
-
-// --------------------------------------------------------------------------
-// ENASIDENIB PK (2-compartment oral)
-// Yen K et al. Leukemia 2017; pop-PK model
-// --------------------------------------------------------------------------
-ENASID_CL = 1.86  // L/h
-ENASID_V  = 55.8  // L
-ENASID_ka = 0.41  // 1/h
-
-// --------------------------------------------------------------------------
-// CYTARABINE PK (IV, 1-compartment)
-// Capizzi RL et al. Semin Hematol 1991
-// --------------------------------------------------------------------------
-CYTARAB_CL = 47.0  // L/h
-CYTARAB_V  = 32.0  // L
-
-// --------------------------------------------------------------------------
-// VENETOCLAX PD -- BCL-2 inhibition / apoptosis induction
-// Souers AJ et al. Nat Med 2013; DiNardo CD et al. NEJM 2020
-// --------------------------------------------------------------------------
-VEN_EC50 = 0.15   // ug/mL BCL-2 occupancy EC50
-VEN_Emax = 0.92   // --    max apoptosis induction fraction
-VEN_hill = 1.5    // --    Hill coefficient
-
-// --------------------------------------------------------------------------
-// GILTERITINIB PD -- FLT3 kinase inhibition
-// Lee LY et al. Nat Med 2017
-// --------------------------------------------------------------------------
-GILT_IC50 = 0.05  // ug/mL FLT3 inhibition IC50 (pFLT3)
-GILT_Imax = 0.88  // --    max FLT3 pathway inhibition
-
-// --------------------------------------------------------------------------
-// AZACITIDINE PD -- DNMT inhibition -> differentiation induction
-// Silverman LR et al. J Clin Oncol 2006
-// --------------------------------------------------------------------------
-AZA_IC50 = 0.8    // ug/mL differentiation induction EC50
-AZA_Imax = 0.75   // --    max differentiation induction
-
-// --------------------------------------------------------------------------
-// LEUKEMIC STEM CELL (LSC) DYNAMICS
-// Leder K et al. PLoS Comput Biol 2010; Craig M et al. J Pharmacokinet 2016
-// --------------------------------------------------------------------------
-k_LSC_prolif = 0.18   // 1/day net self-renewal rate constant
-K_LSC_carry  = 1e9    // cells carrying capacity
-k_LSC_diff   = 0.08   // 1/day differentiation rate to LPC
-k_LSC_apop   = 0.02   // 1/day baseline apoptosis rate
-
-// --------------------------------------------------------------------------
-// LEUKEMIC PROGENITOR CELL (LPC) DYNAMICS
-// --------------------------------------------------------------------------
-k_LPC_prolif = 0.35   // 1/day proliferation rate
-k_LPC_diff   = 0.12   // 1/day differentiation to blasts
-k_LPC_apop   = 0.05   // 1/day baseline apoptosis
-
-// --------------------------------------------------------------------------
-// LEUKEMIC BLAST (LBC) DYNAMICS -- peripheral/BM blasts
-// --------------------------------------------------------------------------
-k_LBC_clear  = 0.15   // 1/day clearance / senescent death
-k_LBC_apop   = 0.04   // 1/day baseline apoptosis
-
-// --------------------------------------------------------------------------
-// NORMAL HEMATOPOIESIS -- Friberg semi-mechanistic myelosuppression
-// Friberg LE et al. J Clin Oncol 2002; 20:4713-4721
-// --------------------------------------------------------------------------
-k_ANC_base  = 3.5     // x10^9/L baseline ANC
-k_PLT_base  = 200.0   // x10^9/L baseline platelets
-k_Hgb_base  = 13.5    // g/dL   baseline hemoglobin
-ANC_MTT     = 5.9     // days   ANC mean transit time
-PLT_MTT     = 7.1     // days   platelet mean transit time
-k_circ_0    = 5.3     // 1/day  baseline proliferating ANC
-
-// --------------------------------------------------------------------------
-// MRD PARAMETERS
-// --------------------------------------------------------------------------
-MRD_sensitivity = -4.5   // log10 PCR assay sensitivity floor
-
-// --------------------------------------------------------------------------
-// TUMOR LYSIS SYNDROME / TOXICITY THRESHOLDS
-// --------------------------------------------------------------------------
-TLS_threshold = 25.0    // % blast elevated TLS risk above this level
-
-// --------------------------------------------------------------------------
-// MUTATION STATUS FLAGS (1 = present)
-// --------------------------------------------------------------------------
-FLT3_status  = 1   // FLT3-ITD or TKD mutation
-IDH2_status  = 0   // IDH2 mutation
-NPM1_status  = 1   // NPM1 mutation
-APL_status   = 0   // PML-RARA (APL subtype)
-
-// --------------------------------------------------------------------------
-// TREATMENT REGIMEN FLAGS (1 = active)
-// --------------------------------------------------------------------------
-use_VEN     = 1
-use_AZA     = 1
-use_GILT    = 0
-use_ENASID  = 0
-use_CYTARAB = 0
-
-// ATRA/ATO parameters (APL)
-ATRA_Emax  = 0.90
-ATRA_EC50  = 0.12   // ug/mL
-ATO_Emax   = 0.88
-ATO_EC50   = 0.08   // ug/mL
-
-// Body surface area for dose normalization
-BSA = 1.8
-
-[CMT]
-// Drug PK compartments
-VEN_gut      // venetoclax GI depot (mg)
-VEN_cent     // venetoclax central (mg)
-VEN_peri     // venetoclax peripheral (mg)
-AZA_depot    // azacitidine SC depot (mg)
-AZA_cent     // azacitidine central (mg)
-AZA_peri     // azacitidine peripheral (mg)
-GILT_gut     // gilteritinib GI depot (mg)
-GILT_cent    // gilteritinib central (mg)
-GILT_peri    // gilteritinib peripheral (mg)
-ENASID_gut   // enasidenib GI depot (mg)
-ENASID_cent  // enasidenib central (mg)
-CYTARAB_cent // cytarabine central (mg)
-
-// ATRA / ATO (APL arms) -- simple 1-cmt
-ATRA_cent    // all-trans retinoic acid central (mg)
-ATO_cent     // arsenic trioxide central (mg)
-
-// Disease -- leukemia cell hierarchy (x10^6 cells)
-LSC          // leukemic stem cells
-LPC          // leukemic progenitor cells
-LBC          // leukemic blasts (circulating/BM)
-
-// PD intermediates
-BCL2_occ     // BCL-2 occupancy fraction (0-1)
-
-// Normal hematopoiesis -- Friberg ANC chain
-ANC_prol     // proliferating cells
-ANC_trans1   // transit compartment 1
-ANC_trans2   // transit compartment 2
-ANC_circ     // circulating ANC (x10^9/L)
-
-// Platelets and hemoglobin
-PLT_circ     // circulating platelets (x10^9/L)
-Hgb_circ     // hemoglobin (g/dL)
-
-// MRD and total tumor
-MRD_log      // log10(total tumor cells)
-tumor_vol    // total tumor burden (x10^6 cells)
-
-[GLOBAL]
-double VEN_C1, AZA_C1, GILT_C1, ENASID_C1, CYTARAB_C1, ATRA_C1, ATO_C1;
-double VEN_eff, FLT3_inh, AZA_diff_eff, CYTARAB_kill;
-double ATRA_eff, ATO_eff, APL_apop;
-double apop_drug, prolif_inh;
-double Edrug_ANC, FB_ANC, FB_PLT;
-
-[MAIN]
-// Initial conditions at diagnosis
-VEN_gut_0      = 0.0;
-VEN_cent_0     = 0.0;
-VEN_peri_0     = 0.0;
-AZA_depot_0    = 0.0;
-AZA_cent_0     = 0.0;
-AZA_peri_0     = 0.0;
-GILT_gut_0     = 0.0;
-GILT_cent_0    = 0.0;
-GILT_peri_0    = 0.0;
-ENASID_gut_0   = 0.0;
-ENASID_cent_0  = 0.0;
-CYTARAB_cent_0 = 0.0;
-ATRA_cent_0    = 0.0;
-ATO_cent_0     = 0.0;
-
-LSC_0          = 500.0;   // x10^6 cells (~60-70% BM blasts at dx)
-LPC_0          = 2000.0;
-LBC_0          = 5000.0;
-
-BCL2_occ_0     = 0.0;
-
-ANC_prol_0     = k_circ_0;
-ANC_trans1_0   = k_circ_0;
-ANC_trans2_0   = k_circ_0;
-ANC_circ_0     = k_ANC_base;
-PLT_circ_0     = k_PLT_base;
-Hgb_circ_0     = k_Hgb_base;
-
-MRD_log_0      = log10(LSC_0 + LPC_0 + LBC_0);
-tumor_vol_0    = LSC_0 + LPC_0 + LBC_0;
-
-[ODE]
-// ==========================================================================
-// DRUG PK
-// ==========================================================================
-
-// --- Venetoclax (3-cmt, oral) ---
-VEN_C1 = VEN_cent / VEN_V1;
-double VEN_C2 = VEN_peri / VEN_V2;
-dxdt_VEN_gut  = -VEN_ka * VEN_gut;
-dxdt_VEN_cent =  VEN_F * VEN_ka * VEN_gut
-                - (VEN_CL / VEN_V1) * VEN_cent
-                - (VEN_Q  / VEN_V1) * VEN_cent
-                + (VEN_Q  / VEN_V2) * VEN_peri;
-dxdt_VEN_peri =  (VEN_Q  / VEN_V1) * VEN_cent
-                - (VEN_Q  / VEN_V2) * VEN_peri;
-
-// --- Azacitidine (2-cmt SC) ---
-AZA_C1 = AZA_cent / AZA_V1;
-double AZA_C2 = AZA_peri / AZA_V2;
-dxdt_AZA_depot =  -AZA_ka * AZA_depot;
-dxdt_AZA_cent  =   AZA_F * AZA_ka * AZA_depot
-                  - (AZA_CL / AZA_V1) * AZA_cent
-                  - (AZA_Q  / AZA_V1) * AZA_cent
-                  + (AZA_Q  / AZA_V2) * AZA_peri;
-dxdt_AZA_peri  =   (AZA_Q  / AZA_V1) * AZA_cent
-                  - (AZA_Q  / AZA_V2) * AZA_peri;
-
-// --- Gilteritinib (3-cmt, oral) ---
-GILT_C1 = GILT_cent / GILT_V1;
-double GILT_C2 = GILT_peri / GILT_V2;
-dxdt_GILT_gut  = -GILT_ka * GILT_gut;
-dxdt_GILT_cent =  GILT_ka * GILT_gut
-                 - (GILT_CL / GILT_V1) * GILT_cent
-                 - (GILT_Q  / GILT_V1) * GILT_cent
-                 + (GILT_Q  / GILT_V2) * GILT_peri;
-dxdt_GILT_peri =  (GILT_Q  / GILT_V1) * GILT_cent
-                 - (GILT_Q  / GILT_V2) * GILT_peri;
-
-// --- Enasidenib (2-cmt, oral) ---
-ENASID_C1 = ENASID_cent / ENASID_V;
-dxdt_ENASID_gut  = -ENASID_ka * ENASID_gut;
-dxdt_ENASID_cent =  ENASID_ka * ENASID_gut
-                   - (ENASID_CL / ENASID_V) * ENASID_cent;
-
-// --- Cytarabine (IV, 1-cmt) ---
-CYTARAB_C1 = CYTARAB_cent / CYTARAB_V;
-dxdt_CYTARAB_cent = -(CYTARAB_CL / CYTARAB_V) * CYTARAB_cent;
-
-// --- ATRA (APL; simplified 1-cmt oral) ---
-// CL ~250 L/h, V ~700 L, ka ~0.85 1/h, F ~0.18 (auto-induction at day 14)
-ATRA_C1 = ATRA_cent / 700.0;
-dxdt_ATRA_cent = -(250.0 / 700.0) * ATRA_cent;
-
-// --- ATO (arsenic trioxide; simplified 1-cmt) ---
-// CL ~66 L/h, V ~400 L; plasma half-life ~10h
-ATO_C1 = ATO_cent / 400.0;
-dxdt_ATO_cent = -(66.0 / 400.0) * ATO_cent;
-
-// ==========================================================================
-// PD EFFECT CALCULATIONS
-// ==========================================================================
-
-// BCL-2 occupancy by venetoclax (E-max Hill, biophase equilibration tau~0.5h)
-double VEN_eff_inst = VEN_Emax * pow(VEN_C1, VEN_hill)
-                      / (pow(VEN_EC50, VEN_hill) + pow(VEN_C1, VEN_hill) + 1e-12);
-// tau = 0.5h = 0.021 day; biophase ODE
-dxdt_BCL2_occ = (VEN_eff_inst - BCL2_occ) / 0.021;
-VEN_eff = BCL2_occ;
-
-// FLT3 inhibition by gilteritinib
-FLT3_inh = GILT_Imax * GILT_C1 / (GILT_IC50 + GILT_C1 + 1e-12);
-FLT3_inh = FLT3_inh * FLT3_status * use_GILT;
-
-// AZA: DNMT inhibition -> differentiation induction
-AZA_diff_eff = AZA_Imax * AZA_C1 / (AZA_IC50 + AZA_C1 + 1e-12);
-AZA_diff_eff = AZA_diff_eff * use_AZA;
-
-// Cytarabine: S-phase-specific kill (Michaelis-Menten)
-CYTARAB_kill = 0.55 * CYTARAB_C1 / (0.8 + CYTARAB_C1 + 1e-12);
-CYTARAB_kill = CYTARAB_kill * use_CYTARAB;
-
-// ATRA: differentiation induction in APL (PML-RARa degradation)
-ATRA_eff = ATRA_Emax * ATRA_C1 / (ATRA_EC50 + ATRA_C1 + 1e-12);
-ATRA_eff = ATRA_eff * APL_status;
-
-// ATO: pro-apoptotic + PML-RARa degradation synergy with ATRA
-ATO_eff = ATO_Emax * ATO_C1 / (ATO_EC50 + ATO_C1 + 1e-12);
-ATO_eff = ATO_eff * APL_status;
-
-// Combined APL-specific effect (synergistic)
-APL_apop = 1.0 - (1.0 - ATRA_eff) * (1.0 - ATO_eff);
-if(APL_apop > 0.98) APL_apop = 0.98;
-
-// Total drug-induced apoptosis on leukemia cells
-apop_drug = VEN_eff * use_VEN + 0.4 * CYTARAB_kill + APL_apop;
-if(apop_drug > 0.97) apop_drug = 0.97;
-
-// FLT3 inhibition reduces proliferation (max 70% reduction)
-prolif_inh = 1.0 - 0.70 * FLT3_inh;
-
-// ==========================================================================
-// LEUKEMIA CELL HIERARCHY DYNAMICS (time in days)
-// ==========================================================================
-
-double LSC_net = (LSC > 0.0) ? LSC : 0.0;
-double LPC_net = (LPC > 0.0) ? LPC : 0.0;
-double LBC_net = (LBC > 0.0) ? LBC : 0.0;
-
-// Leukemic Stem Cells
-// BCL-2 inhibition targets LSC effectively (Salem 2019 Nat Med)
-dxdt_LSC = (k_LSC_prolif * prolif_inh
-            - k_LSC_diff
-            - k_LSC_apop
-            - apop_drug * 0.45
-            - AZA_diff_eff * 0.08
-            ) * LSC_net;
-
-// Leukemic Progenitor Cells
-dxdt_LPC = k_LSC_diff * LSC_net
-           + (k_LPC_prolif * prolif_inh
-              - k_LPC_diff
-              - k_LPC_apop
-              - apop_drug * 0.65
-              ) * LPC_net
-           - AZA_diff_eff * LPC_net * 0.20;
-
-// Leukemic Blasts (peripheral + BM)
-dxdt_LBC = k_LPC_diff * LPC_net
-           - (k_LBC_clear
-              + k_LBC_apop
-              + apop_drug * 0.90
-              + CYTARAB_kill * 0.9
-              ) * LBC_net
-           - AZA_diff_eff * LBC_net * 0.25;
-
-// MRD (log10 scale; tau = 0.2 day for equilibration)
-double total_tumor = LSC_net + LPC_net + LBC_net;
-double total_safe  = (total_tumor < 1e-3) ? 1e-3 : total_tumor;
-dxdt_MRD_log = (log10(total_safe) - MRD_log) / 0.2;
-
-// Total tumor burden
-dxdt_tumor_vol = dxdt_LSC + dxdt_LPC + dxdt_LBC;
-
-// ==========================================================================
-// NORMAL HEMATOPOIESIS -- Friberg semi-mechanistic myelosuppression
-// Friberg LE et al. J Clin Oncol 2002
-// ==========================================================================
-
-double ANC_circ_safe = (ANC_circ > 0.01) ? ANC_circ : 0.01;
-
-// Feedback factor (exponent 0.17 from Friberg 2002)
-FB_ANC = pow(k_ANC_base / ANC_circ_safe, 0.17);
-
-// Combined myelosuppressive drug effect
-Edrug_ANC = CYTARAB_kill * 0.50
-            + (AZA_C1 / (AZA_IC50 + AZA_C1 + 1e-12)) * 0.25 * use_AZA;
-if(Edrug_ANC > 0.90) Edrug_ANC = 0.90;
-
-double ktr_ANC = 4.0 / ANC_MTT;
-
-dxdt_ANC_prol   = k_circ_0 * FB_ANC * (1.0 - Edrug_ANC) - ktr_ANC * ANC_prol;
-dxdt_ANC_trans1 = ktr_ANC * (ANC_prol   - ANC_trans1);
-dxdt_ANC_trans2 = ktr_ANC * (ANC_trans1 - ANC_trans2);
-dxdt_ANC_circ   = ktr_ANC * ANC_trans2  - ktr_ANC * ANC_circ;
-
-// Platelets (simplified Friberg 2-transit)
-double PLT_safe = (PLT_circ > 1.0) ? PLT_circ : 1.0;
-FB_PLT = pow(k_PLT_base / PLT_safe, 0.19);
-double ktr_PLT = 4.0 / PLT_MTT;
-dxdt_PLT_circ = k_PLT_base * FB_PLT * (1.0 - Edrug_ANC * 0.75)
-                - ktr_PLT * PLT_circ;
-
-// Hemoglobin (slow dynamics, ~30-day kinetics)
-dxdt_Hgb_circ = (k_Hgb_base * (1.0 - Edrug_ANC * 0.30) - Hgb_circ) / 30.0;
-
-[TABLE]
-// Bone marrow blast percentage
-double LBC_safe     = (LBC > 0.0) ? LBC : 0.0;
-double BM_blast_pct = 100.0 * LBC_safe / (LBC_safe + 8000.0);
-if(BM_blast_pct > 100.0) BM_blast_pct = 100.0;
-if(BM_blast_pct <   0.0) BM_blast_pct = 0.0;
-
-// Complete Remission (CR): blasts < 5%, ANC >= 1.0, PLT >= 100
-double CR_status  = 0.0;
-if(BM_blast_pct < 5.0 && ANC_circ >= 1.0 && PLT_circ >= 100.0) CR_status = 1.0;
-
-// CRi (CR with incomplete count recovery)
-double CRi_status = 0.0;
-if(BM_blast_pct < 5.0 && (ANC_circ < 1.0 || PLT_circ < 100.0)) CRi_status = 1.0;
-
-// MRD negativity (<=10^-3 detection threshold)
-double MRD_neg = (MRD_log <= MRD_sensitivity) ? 1.0 : 0.0;
-
-// Drug concentrations (ug/mL)
-double VEN_conc     = VEN_cent  / VEN_V1;
-double AZA_conc     = AZA_cent  / AZA_V1;
-double GILT_conc    = GILT_cent / GILT_V1;
-double ENASID_conc  = ENASID_cent / ENASID_V;
-double CYTARAB_conc = CYTARAB_cent / CYTARAB_V;
-double ATRA_conc    = ATRA_cent / 700.0;
-double ATO_conc     = ATO_cent  / 400.0;
-
-// Clinical toxicity flags
-double neutropenia_g3   = (ANC_circ < 1.0)  ? 1.0 : 0.0;
-double neutropenia_g4   = (ANC_circ < 0.5)  ? 1.0 : 0.0;
-double thrombo_g3       = (PLT_circ < 50.0) ? 1.0 : 0.0;
-double anemia_transfuse = (Hgb_circ < 8.0)  ? 1.0 : 0.0;
-double TLS_risk         = (BM_blast_pct > TLS_threshold) ? 1.0 : 0.0;
-double diff_syndrome    = (APL_status > 0.5 && ANC_circ > 12.0) ? 1.0 : 0.0;
-
-[CAPTURE]
-BM_blast_pct CR_status CRi_status MRD_log MRD_neg
-ANC_circ PLT_circ Hgb_circ
-VEN_conc AZA_conc GILT_conc ENASID_conc CYTARAB_conc ATRA_conc ATO_conc
-LSC LPC LBC tumor_vol
-TLS_risk neutropenia_g3 neutropenia_g4 thrombo_g3 anemia_transfuse diff_syndrome
-BCL2_occ FLT3_inh AZA_diff_eff CYTARAB_kill
-ATRA_eff ATO_eff APL_apop
-'
-
-# =============================================================================
-# BUILD MODEL
-# =============================================================================
-
-mod <- mcode("AML_QSP", AML_model_code, compile = TRUE)
-
-cat("Model compiled successfully.\n")
-cat("Compartments:", length(mod@cmtL), "\n")
-cat("Parameters:", nrow(param(mod)), "\n")
-
-# =============================================================================
-# ============ R SIMULATION CODE ============
-# =============================================================================
-
-# Color palette for consistent plotting across scenarios
-drug_cols <- c(
-  "7+3 Induction"         = "#E41A1C",
-  "VEN + AZA (VIALE-A)"   = "#377EB8",
-  "Gilteritinib 120mg"    = "#4DAF4A",
-  "Enasidenib 100mg"      = "#984EA3",
-  "VEN+AZA+GILT (Triple)" = "#FF7F00",
-  "LDAC + VEN"            = "#A65628",
-  "ATRA + ATO (APL)"      = "#F781BF"
-)
-
-# Helper: pull a single row at time point closest to t
-get_time_point <- function(df, t) {
-  df %>%
-    filter(abs(time - t) == min(abs(time - t))) %>%
-    slice(1)
-}
-
-# Helper: summarise key endpoints
-summarise_response <- function(sim_df, scenario_name) {
-  d28  <- get_time_point(sim_df, 28)
-  d168 <- get_time_point(sim_df, 168)
-  tibble(
-    Scenario     = scenario_name,
-    CR_d28       = d28$CR_status,
-    CRi_d28      = if ("CRi_status" %in% names(d28)) d28$CRi_status else 0,
-    Blast_d28    = round(d28$BM_blast_pct, 1),
-    MRD_d168     = round(d168$MRD_log, 2),
-    MRD_neg_d168 = d168$MRD_neg,
-    ANC_nadir    = round(min(sim_df$ANC_circ), 2),
-    PLT_nadir    = round(min(sim_df$PLT_circ), 1)
-  )
-}
-
-# =============================================================================
-# SCENARIO 1: Standard 7+3 Induction
-#   Cytarabine 200 mg/m2 CI d1-7 + Idarubicin 12 mg/m2 d1-3
-#   Simulation: 28 days (1 induction cycle)
-#   Reference: Dohner H et al. NEJM 2017; Stone RM et al. NEJM 2017
-# =============================================================================
-cat("\n=== Scenario 1: Standard 7+3 Induction ===\n")
-
-# Cytarabine CI: 200 mg/m2 x 1.8 m2 = 360 mg/day as continuous infusion
-# Modelled as half-hourly micro-boluses into central compartment
-cytar_daily_mg  <- 200 * 1.8          # 360 mg/day
-cytar_times_h   <- seq(0, 7*24 - 0.5, by = 0.5)  # hours over 7 days
-cytar_times_d   <- cytar_times_h / 24              # convert to days
-cytar_per_bolus <- cytar_daily_mg * 7 / length(cytar_times_d)
-
-e1_cytar <- ev(
-  time = cytar_times_d,
-  amt  = cytar_per_bolus,
-  cmt  = "CYTARAB_cent"
-)
-
-# Idarubicin 12 mg/m2 d1-3: modelled as cytarabine-equivalent kill boost
-# IDR 12 mg/m2 x 1.8 m2 x potency multiplier ~1.5
-idar_equiv   <- 1.8 * 12 * 1.5
-idar_d13_d   <- c(0, 1, 2)
-
-e1_idar <- ev(
-  time = idar_d13_d,
-  amt  = idar_equiv,
-  cmt  = "CYTARAB_cent"
-)
-
-e1 <- e1_cytar + e1_idar
-
-p1 <- param(mod,
-  use_VEN     = 0,
-  use_AZA     = 0,
-  use_GILT    = 0,
-  use_ENASID  = 0,
-  use_CYTARAB = 1,
-  FLT3_status = 1,
-  IDH2_status = 0,
-  APL_status  = 0
-)
-
-sim1 <- mrgsim(p1, events = e1, end = 28, delta = 0.25, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "7+3 Induction", CRi_status = 0)
-
-cat("Day 28 BM blast%:", get_time_point(sim1, 28)$BM_blast_pct %>% round(1), "\n")
-cat("CR at day 28:", get_time_point(sim1, 28)$CR_status, "\n")
-cat("ANC nadir:", min(sim1$ANC_circ) %>% round(2), "x10^9/L\n")
-
-# --- Plot Scenario 1 ---
-p1_blast <- ggplot(sim1, aes(x = time)) +
-  geom_line(aes(y = BM_blast_pct), color = "#E41A1C", linewidth = 1.1) +
-  geom_hline(yintercept = 5, linetype = "dashed", color = "darkgreen") +
-  annotate("text", x = 18, y = 7.5, label = "CR threshold (5%)", size = 3.2, color = "darkgreen") +
-  labs(title = "BM Blast % — 7+3 Induction", x = "Time (days)", y = "BM Blast (%)") +
-  theme_bw(base_size = 12) +
-  coord_cartesian(ylim = c(0, 80))
-
-p1_anc <- ggplot(sim1, aes(x = time)) +
-  geom_line(aes(y = ANC_circ), color = "#E41A1C", linewidth = 1) +
-  geom_hline(yintercept = 0.5, linetype = "dashed", color = "orange") +
-  geom_hline(yintercept = 1.0, linetype = "dotted", color = "darkgreen") +
-  annotate("text", x = 20, y = 0.7, label = "G3 (<1.0)", size = 3, color = "darkgreen") +
-  annotate("text", x = 20, y = 0.3, label = "G4 (<0.5)", size = 3, color = "orange") +
-  labs(title = "ANC — Friberg Model", x = "Time (days)", y = "ANC (x10^9/L)") +
-  theme_bw(base_size = 12)
-
-p1_plt <- ggplot(sim1, aes(x = time)) +
-  geom_line(aes(y = PLT_circ), color = "#E41A1C", linewidth = 1) +
-  geom_hline(yintercept = 50, linetype = "dashed", color = "red") +
-  annotate("text", x = 20, y = 60, label = "G3 (<50)", size = 3, color = "red") +
-  labs(title = "Platelets", x = "Time (days)", y = "PLT (x10^9/L)") +
-  theme_bw(base_size = 12)
-
-fig1 <- (p1_blast | p1_anc | p1_plt) +
-  plot_annotation(
-    title    = "Scenario 1: Standard 7+3 Induction",
-    subtitle = "Cytarabine 200 mg/m2 CI d1-7 + Idarubicin 12 mg/m2 d1-3",
-    theme    = theme(plot.title = element_text(size = 14, face = "bold"))
-  )
-
-print(fig1)
-ggsave("aml_scenario1_73induction.png", fig1, width = 12, height = 4.5, dpi = 150)
-
-# =============================================================================
-# SCENARIO 2: VEN + AZA (VIALE-A Regimen)
-#   Venetoclax 400mg PO QD d1-28 each cycle (ramp-up in cycle 1)
-#   Azacitidine 75 mg/m2 SC d1-7 each cycle
-#   6 cycles (168 days)
-#   Reference: DiNardo CD et al. NEJM 2020 (VIALE-A)
-# =============================================================================
-cat("\n=== Scenario 2: VEN + AZA (VIALE-A) ===\n")
-
-n_cycles     <- 6
-cycle_length <- 28
-
-# Venetoclax: ramp-up cycle 1, then 400mg
-ven_times <- numeric(0)
-ven_amts  <- numeric(0)
-
-for (cyc in 0:(n_cycles - 1)) {
-  offset <- cyc * cycle_length
-  if (cyc == 0) {
-    ven_times <- c(ven_times, offset + 0, offset + 1, offset + 2:27)
-    ven_amts  <- c(ven_amts, 100, 200, rep(400, 26))
-  } else {
-    ven_times <- c(ven_times, offset + 0:27)
-    ven_amts  <- c(ven_amts, rep(400, 28))
-  }
-}
-
-e2_ven <- ev(time = ven_times, amt = ven_amts, cmt = "VEN_gut")
-
-# AZA: 75 mg/m2 x 1.8 m2 = 135 mg SC d1-7 per cycle
-aza_dose_per_inj <- 75 * 1.8  # 135 mg
-
-aza_times <- numeric(0)
-for (cyc in 0:(n_cycles - 1)) {
-  offset <- cyc * cycle_length
-  aza_times <- c(aza_times, offset + 0:6)
-}
-
-e2_aza <- ev(time = aza_times, amt = aza_dose_per_inj, cmt = "AZA_depot")
-
-e2 <- e2_ven + e2_aza
-
-p2 <- param(mod,
-  use_VEN     = 1,
-  use_AZA     = 1,
-  use_GILT    = 0,
-  use_ENASID  = 0,
-  use_CYTARAB = 0,
-  FLT3_status = 1,
-  IDH2_status = 0,
-  APL_status  = 0
-)
-
-sim2 <- mrgsim(p2, events = e2, end = 168, delta = 0.5, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "VEN + AZA (VIALE-A)")
-
-cat("Day 28 CR:", get_time_point(sim2, 28)$CR_status, "\n")
-cat("Day 168 MRD log10:", get_time_point(sim2, 168)$MRD_log %>% round(2), "\n")
-cat("Day 168 MRD negative:", get_time_point(sim2, 168)$MRD_neg, "\n")
-
-# --- Plot Scenario 2 ---
-p2_cr <- ggplot(sim2, aes(x = time)) +
-  geom_line(aes(y = BM_blast_pct), color = "#377EB8", linewidth = 1.1) +
-  geom_hline(yintercept = 5, linetype = "dashed", color = "darkgreen") +
-  geom_vline(xintercept = seq(28, 168, by = 28), linetype = "dotted", color = "gray60") +
-  labs(title = "BM Blast % — VEN+AZA", x = "Time (days)", y = "BM Blast (%)") +
-  theme_bw(base_size = 12)
-
-p2_mrd <- ggplot(sim2, aes(x = time)) +
-  geom_line(aes(y = MRD_log), color = "#377EB8", linewidth = 1.1) +
-  geom_hline(yintercept = -3,   linetype = "dashed", color = "purple") +
-  geom_hline(yintercept = MRD_sensitivity, linetype = "dotted", color = "gray50") +
-  annotate("text", x = 100, y = -2.6, label = "MRD- threshold", size = 3, color = "purple") +
-  labs(title = "MRD Trajectory", x = "Time (days)", y = "log10(Tumor Cells)") +
-  theme_bw(base_size = 12)
-
-p2_anc <- ggplot(sim2, aes(x = time)) +
-  geom_ribbon(aes(ymin = 0, ymax = ANC_circ), fill = "#377EB8", alpha = 0.25) +
-  geom_line(aes(y = ANC_circ), color = "#377EB8", linewidth = 0.9) +
-  geom_hline(yintercept = 1.0, linetype = "dashed", color = "darkgreen") +
-  geom_hline(yintercept = 0.5, linetype = "dashed", color = "orange") +
-  labs(title = "ANC over 6 Cycles", x = "Time (days)", y = "ANC (x10^9/L)") +
-  theme_bw(base_size = 12)
-
-fig2 <- (p2_cr | p2_mrd | p2_anc) +
-  plot_annotation(
-    title    = "Scenario 2: VEN + AZA (VIALE-A) — 6 Cycles",
-    subtitle = "Venetoclax 400mg QD (ramp-up) + Azacitidine 75 mg/m2 SC d1-7",
-    theme    = theme(plot.title = element_text(size = 14, face = "bold"))
-  )
-
-print(fig2)
-ggsave("aml_scenario2_venaza.png", fig2, width = 12, height = 4.5, dpi = 150)
-
-# =============================================================================
-# SCENARIO 3: Gilteritinib 120mg QD (FLT3+ Relapsed/Refractory)
-#   Continuous oral dosing for 6 months (180 days)
-#   R/R patient: higher baseline tumor burden
-#   Reference: Perl AE et al. NEJM 2019 (ADMIRAL trial)
-# =============================================================================
-cat("\n=== Scenario 3: Gilteritinib 120mg QD (FLT3+ R/R) ===\n")
-
-gilt_times <- seq(0, 179, by = 1)  # once daily for 180 days
-
-e3 <- ev(time = gilt_times, amt = 120, cmt = "GILT_gut")
-
-# R/R patient: more aggressive disease (higher LSC, slower intrinsic clearance)
-p3 <- param(mod,
-  use_VEN      = 0,
-  use_AZA      = 0,
-  use_GILT     = 1,
-  use_ENASID   = 0,
-  use_CYTARAB  = 0,
-  FLT3_status  = 1,
-  IDH2_status  = 0,
-  APL_status   = 0,
-  k_LSC_prolif = 0.22,  # more aggressive in R/R
-  k_LBC_clear  = 0.10   # slower clearance in R/R
-)
-
-mod3 <- mod %>%
-  param(p3) %>%
-  init(
-    LSC       = 800,
-    LPC       = 3500,
-    LBC       = 8000,
-    MRD_log   = log10(800 + 3500 + 8000),
-    tumor_vol = 800 + 3500 + 8000
-  )
-
-sim3 <- mrgsim(mod3, events = e3, end = 180, delta = 0.5, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "Gilteritinib 120mg", CRi_status = 0)
-
-cat("Day 56 BM blast%:", get_time_point(sim3, 56)$BM_blast_pct %>% round(1), "\n")
-cat("Day 180 CR:", get_time_point(sim3, 180)$CR_status, "\n")
-cat("GILT Css day 14:", get_time_point(sim3, 14)$GILT_conc %>% round(3), "ug/mL\n")
-
-# --- Plot Scenario 3 ---
-p3_blast <- ggplot(sim3, aes(x = time)) +
-  geom_line(aes(y = BM_blast_pct), color = "#4DAF4A", linewidth = 1.1) +
-  geom_hline(yintercept = 5, linetype = "dashed", color = "darkgreen") +
-  labs(title = "BM Blast % — Gilteritinib", x = "Time (days)", y = "BM Blast (%)") +
-  theme_bw(base_size = 12)
-
-p3_flt3 <- ggplot(sim3, aes(x = time)) +
-  geom_line(aes(y = FLT3_inh * 100), color = "#4DAF4A", linewidth = 1) +
-  geom_hline(yintercept = 85, linetype = "dashed", color = "navy", alpha = 0.7) +
-  annotate("text", x = 130, y = 87, label = "Target >85%", size = 3, color = "navy") +
-  labs(title = "FLT3 Pathway Inhibition (%)", x = "Time (days)", y = "FLT3 Inhibition (%)") +
-  theme_bw(base_size = 12)
-
-p3_conc <- ggplot(sim3, aes(x = time)) +
-  geom_line(aes(y = GILT_conc), color = "#4DAF4A", linewidth = 1) +
-  labs(title = "Gilteritinib Concentration", x = "Time (days)", y = "Gilteritinib (ug/mL)") +
-  theme_bw(base_size = 12)
-
-fig3 <- (p3_blast | p3_flt3 | p3_conc) +
-  plot_annotation(
-    title    = "Scenario 3: Gilteritinib 120mg QD — FLT3+ R/R AML (ADMIRAL)",
-    subtitle = "Continuous daily dosing, 6-month simulation, R/R patient",
-    theme    = theme(plot.title = element_text(size = 14, face = "bold"))
-  )
-
-print(fig3)
-ggsave("aml_scenario3_gilteritinib.png", fig3, width = 12, height = 4.5, dpi = 150)
-
-# =============================================================================
-# SCENARIO 4: Enasidenib 100mg QD (IDH2+ Relapsed/Refractory)
-#   Continuous oral dosing, 6 months
-#   IDH2 inhibition restores normal differentiation (2-HG pathway)
-#   Monitor for differentiation syndrome (early WBC-like rise)
-#   Reference: Stein EM et al. Blood 2017; IDHENTIFY (Stein 2019 Lancet Oncol)
-# =============================================================================
-cat("\n=== Scenario 4: Enasidenib 100mg QD (IDH2+ R/R) ===\n")
-
-enasid_times <- seq(0, 179, by = 1)
-
-# Enasidenib PK/PD: differentiation induction channelled through AZA_diff_eff
-# Override AZA channel with enasidenib PK parameters and adjusted IC50/Imax
-p4 <- param(mod,
-  use_VEN     = 0,
-  use_AZA     = 1,   # AZA channel used as enasidenib differentiation proxy
-  use_GILT    = 0,
-  use_ENASID  = 1,
-  use_CYTARAB = 0,
-  FLT3_status = 0,
-  IDH2_status = 1,
-  APL_status  = 0,
-  AZA_IC50    = 1.5,   # enasidenib: requires higher conc for full effect
-  AZA_Imax    = 0.68,  # enasidenib differentiation induction
-  AZA_CL      = 1.86,  # use enasidenib CL
-  AZA_V1      = 55.8,
-  AZA_V2      = 0.0,
-  AZA_Q       = 0.0,
-  AZA_ka      = 0.41,
-  AZA_F       = 1.0
-)
-
-# Dose into AZA_depot as enasidenib surrogate (absorbed dose)
-e4_enasid <- ev(time = enasid_times, amt = 100, cmt = "AZA_depot")
-
-mod4 <- mod %>%
-  param(p4) %>%
-  init(
-    LSC       = 700,
-    LPC       = 3000,
-    LBC       = 7000,
-    MRD_log   = log10(700 + 3000 + 7000),
-    tumor_vol = 700 + 3000 + 7000
-  )
-
-sim4 <- mrgsim(mod4, events = e4_enasid, end = 180, delta = 0.5, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(
-    Scenario   = "Enasidenib 100mg",
-    CRi_status = 0
-  )
-
-cat("Day 56 BM blast%:", get_time_point(sim4, 56)$BM_blast_pct %>% round(1), "\n")
-cat("Day 180 CR:", get_time_point(sim4, 180)$CR_status, "\n")
-cat("Peak ANC (diff syndrome proxy):", max(sim4$ANC_circ) %>% round(2), "x10^9/L\n")
-
-# --- Plot Scenario 4 ---
-p4_blast <- ggplot(sim4, aes(x = time)) +
-  geom_line(aes(y = BM_blast_pct), color = "#984EA3", linewidth = 1.1) +
-  geom_hline(yintercept = 5, linetype = "dashed", color = "darkgreen") +
-  labs(title = "BM Blast % — Enasidenib", x = "Time (days)", y = "BM Blast (%)") +
-  theme_bw(base_size = 12)
-
-p4_diff <- ggplot(sim4, aes(x = time)) +
-  geom_line(aes(y = AZA_diff_eff * 100), color = "#984EA3", linewidth = 1) +
-  geom_hline(yintercept = 50, linetype = "dashed", color = "gray50") +
-  labs(title = "Differentiation Induction\n(IDH2 pathway restoration)",
-       x = "Time (days)", y = "Differentiation Effect (%)") +
-  theme_bw(base_size = 12)
-
-p4_anc <- ggplot(sim4, aes(x = time)) +
-  geom_line(aes(y = ANC_circ), color = "#984EA3", linewidth = 1) +
-  geom_hline(yintercept = 10, linetype = "dashed", color = "darkorange") +
-  annotate("text", x = 90, y = 11, label = "Diff. syndrome threshold", size = 3, color = "darkorange") +
-  labs(title = "ANC — Differentiation Syndrome Monitor",
-       x = "Time (days)", y = "ANC (x10^9/L)") +
-  theme_bw(base_size = 12)
-
-fig4 <- (p4_blast | p4_diff | p4_anc) +
-  plot_annotation(
-    title    = "Scenario 4: Enasidenib 100mg QD — IDH2+ R/R AML (IDHENTIFY)",
-    subtitle = "IDH2 inhibition restores differentiation; differentiation syndrome monitoring",
-    theme    = theme(plot.title = element_text(size = 14, face = "bold"))
-  )
-
-print(fig4)
-ggsave("aml_scenario4_enasidenib.png", fig4, width = 12, height = 4.5, dpi = 150)
-
-# =============================================================================
-# SCENARIO 5: VEN + AZA + Gilteritinib Triple (Investigational)
-#   FLT3+ newly diagnosed AML, unfit for intensive chemotherapy
-#   VEN 400mg QD d1-28 + AZA 75mg/m2 SC d1-7 + GILT 120mg QD continuous
-#   Reference: Pratz KW et al. JCO 2022 (phase 1b/2 LACEWING-like)
-# =============================================================================
-cat("\n=== Scenario 5: VEN + AZA + Gilteritinib Triple (Investigational) ===\n")
-
-gilt_times_168 <- seq(0, 167, by = 1)
-e5_gilt <- ev(time = gilt_times_168, amt = 120, cmt = "GILT_gut")
-e5 <- e2_ven + e2_aza + e5_gilt  # reuse VEN+AZA from Scenario 2
-
-p5 <- param(mod,
-  use_VEN     = 1,
-  use_AZA     = 1,
-  use_GILT    = 1,
-  use_ENASID  = 0,
-  use_CYTARAB = 0,
-  FLT3_status = 1,
-  IDH2_status = 0,
-  APL_status  = 0
-)
-
-sim5 <- mrgsim(p5, events = e5, end = 168, delta = 0.5, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "VEN+AZA+GILT (Triple)")
-
-cat("Day 28 CR:", get_time_point(sim5, 28)$CR_status, "\n")
-cat("Day 168 MRD log10:", get_time_point(sim5, 168)$MRD_log %>% round(2), "\n")
-cat("ANC nadir:", min(sim5$ANC_circ) %>% round(2), "\n")
-
-# --- Plot Scenario 5 ---
-p5_blast <- ggplot(sim5, aes(x = time)) +
-  geom_line(aes(y = BM_blast_pct), color = "#FF7F00", linewidth = 1.1) +
-  geom_hline(yintercept = 5, linetype = "dashed", color = "darkgreen") +
-  geom_vline(xintercept = seq(28, 168, by = 28), linetype = "dotted", color = "gray60") +
-  labs(title = "BM Blast % — Triple Combo", x = "Time (days)", y = "BM Blast (%)") +
-  theme_bw(base_size = 12)
-
-p5_mrd <- ggplot(sim5, aes(x = time)) +
-  geom_line(aes(y = MRD_log), color = "#FF7F00", linewidth = 1.1) +
-  geom_hline(yintercept = -3, linetype = "dashed", color = "purple") +
-  geom_hline(yintercept = MRD_sensitivity, linetype = "dotted", color = "gray50") +
-  labs(title = "MRD Trajectory", x = "Time (days)", y = "log10(Tumor Cells)") +
-  theme_bw(base_size = 12)
-
-p5_tox <- ggplot(sim5, aes(x = time)) +
-  geom_line(aes(y = ANC_circ, color = "ANC"), linewidth = 1) +
-  geom_line(aes(y = PLT_circ / 50, color = "PLT/50"), linewidth = 1) +
-  scale_color_manual(values = c("ANC" = "#FF7F00", "PLT/50" = "#A65628")) +
-  geom_hline(yintercept = 1.0, linetype = "dashed", color = "darkgreen") +
-  labs(title = "Hematologic Toxicity", x = "Time (days)",
-       y = "ANC (x10^9/L) / PLT/50", color = "Parameter") +
-  theme_bw(base_size = 12)
-
-fig5 <- (p5_blast | p5_mrd | p5_tox) +
-  plot_annotation(
-    title    = "Scenario 5: VEN + AZA + Gilteritinib Triple — FLT3+ ND AML",
-    subtitle = "Investigational 3-drug combination, 6 cycles",
-    theme    = theme(plot.title = element_text(size = 14, face = "bold"))
-  )
-
-print(fig5)
-ggsave("aml_scenario5_triple.png", fig5, width = 12, height = 4.5, dpi = 150)
-
-# =============================================================================
-# SCENARIO 6: LDAC + VEN (Non-intensive, Elderly)
-#   Low-dose cytarabine 20mg SC BID d1-10 + Venetoclax 600mg QD d1-28
-#   (Pre-2020 dosing, VIALE-C trial)
-#   Reference: Wei AH et al. JCO 2020 (VIALE-C); Pollyea DA Nat Med 2018
-#   Target: elderly (>=75) unfit for intensive chemo
-# =============================================================================
-cat("\n=== Scenario 6: LDAC + VEN (Non-intensive, Elderly) ===\n")
-
-# LDAC 20mg SC BID d1-10 per cycle, 6 cycles
-ldac_times <- numeric(0)
-for (cyc in 0:(n_cycles - 1)) {
-  offset <- cyc * cycle_length
-  for (dd in 0:9) {
-    ldac_times <- c(ldac_times, offset + dd, offset + dd + 0.5)
-  }
-}
-e6_ldac <- ev(time = ldac_times, amt = 20, cmt = "CYTARAB_cent")
-
-# VEN 600mg QD d1-28 with ramp-up (100/200/400/600mg d1-4)
-ven_600_times <- numeric(0)
-ven_600_amts  <- numeric(0)
-for (cyc in 0:(n_cycles - 1)) {
-  offset <- cyc * cycle_length
-  if (cyc == 0) {
-    ven_600_times <- c(ven_600_times, offset + 0, offset + 1, offset + 2,
-                       offset + 3:27)
-    ven_600_amts  <- c(ven_600_amts, 100, 200, 400, rep(600, 25))
-  } else {
-    ven_600_times <- c(ven_600_times, offset + 0:27)
-    ven_600_amts  <- c(ven_600_amts, rep(600, 28))
-  }
-}
-e6_ven <- ev(time = ven_600_times, amt = ven_600_amts, cmt = "VEN_gut")
-
-e6 <- e6_ldac + e6_ven
-
-# Elderly patient: reduced CL (renal function decline)
-p6 <- param(mod,
-  use_VEN     = 1,
-  use_AZA     = 0,
-  use_GILT    = 0,
-  use_ENASID  = 0,
-  use_CYTARAB = 1,
-  FLT3_status = 0,
-  IDH2_status = 0,
-  NPM1_status = 1,
-  APL_status  = 0,
-  VEN_CL      = 12.0,   # reduced CL in elderly
-  CYTARAB_CL  = 35.0    # reduced renal function
-)
-
-sim6 <- mrgsim(p6, events = e6, end = 168, delta = 0.5, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "LDAC + VEN")
-
-cat("Day 28 CR+CRi:", {
-  d28 <- get_time_point(sim6, 28)
-  d28$CR_status + d28$CRi_status
-}, "\n")
-cat("Day 168 MRD log10:", get_time_point(sim6, 168)$MRD_log %>% round(2), "\n")
-
-# --- Plot Scenario 6 ---
-p6_blast <- ggplot(sim6, aes(x = time)) +
-  geom_line(aes(y = BM_blast_pct), color = "#A65628", linewidth = 1.1) +
-  geom_hline(yintercept = 5, linetype = "dashed", color = "darkgreen") +
-  geom_vline(xintercept = seq(28, 168, by = 28), linetype = "dotted", color = "gray60") +
-  labs(title = "BM Blast % — LDAC+VEN", x = "Time (days)", y = "BM Blast (%)") +
-  theme_bw(base_size = 12)
-
-p6_ven <- ggplot(sim6, aes(x = time)) +
-  geom_line(aes(y = VEN_conc), color = "#A65628", linewidth = 1) +
-  labs(title = "Venetoclax Concentration (600mg, Elderly PK)",
-       x = "Time (days)", y = "VEN (ug/mL)") +
-  theme_bw(base_size = 12)
-
-p6_anc <- ggplot(sim6, aes(x = time)) +
-  geom_line(aes(y = ANC_circ), color = "#A65628", linewidth = 1) +
-  geom_ribbon(aes(ymin = 0, ymax = pmin(ANC_circ, 1.0)),
-              fill = "#A65628", alpha = 0.20) +
-  geom_hline(yintercept = 1.0, linetype = "dashed", color = "darkgreen") +
-  labs(title = "ANC — Elderly Patient", x = "Time (days)", y = "ANC (x10^9/L)") +
-  theme_bw(base_size = 12)
-
-fig6 <- (p6_blast | p6_ven | p6_anc) +
-  plot_annotation(
-    title    = "Scenario 6: LDAC + Venetoclax 600mg QD — Elderly Non-intensive (VIALE-C)",
-    subtitle = "LDAC 20mg SC BID d1-10 + VEN 600mg QD with ramp-up, 6 cycles",
-    theme    = theme(plot.title = element_text(size = 14, face = "bold"))
-  )
-
-print(fig6)
-ggsave("aml_scenario6_ldacven.png", fig6, width = 12, height = 4.5, dpi = 150)
-
-# =============================================================================
-# SCENARIO 7: ATRA + ATO (APL — Acute Promyelocytic Leukemia)
-#   ATRA 45 mg/m2/day PO divided q12h + ATO 0.15 mg/kg IV d1-5 weekly
-#   Induction: 8 weeks; Consolidation: 4 x 28-day cycles
-#   Reference: Lo-Coco F et al. NEJM 2013; Platzbecker U et al. JCO 2017
-#   APL subtype: PML-RARa drives promyelocyte differentiation block
-# =============================================================================
-cat("\n=== Scenario 7: ATRA + ATO (APL) ===\n")
-
-# ATRA: 45 mg/m2 x 1.8 m2 = 81 mg/day divided BID
-# Pre-systemic bioavailability ~18%; absorbed dose per dose ~7.3 mg
-atra_abs_per_dose <- 81 * 0.18 / 2   # ~7.3 mg absorbed per BID dose
-
-# ATO: 0.15 mg/kg x 70 kg = 10.5 mg IV d1-5 weekly
-ato_dose_per_day <- 0.15 * 70   # 10.5 mg
-
-# Induction: 8 weeks (56 days)
-atra_ind_times <- seq(0, 55, by = 0.5)           # BID for 56 days
-ato_ind_weeks  <- 0:7                             # 8 weekly 5-day courses
-ato_ind_times  <- unlist(lapply(ato_ind_weeks, function(w) w * 7 + 0:4))
-
-e7_atra_ind <- ev(time = atra_ind_times, amt = atra_abs_per_dose, cmt = "ATRA_cent")
-e7_ato_ind  <- ev(time = ato_ind_times,  amt = ato_dose_per_day,  cmt = "ATO_cent")
-
-# Consolidation: 4 cycles x 28 days
-consol_start <- 56
-e7_atra_con_times <- numeric(0)
-e7_ato_con_times  <- numeric(0)
-
-for (cyc in 0:3) {
-  offset_con <- consol_start + cyc * 28
-  e7_atra_con_times <- c(e7_atra_con_times, seq(offset_con, offset_con + 13.5, by = 0.5))
-  for (wk in 0:3) {
-    e7_ato_con_times <- c(e7_ato_con_times, offset_con + wk * 7 + 0:4)
-  }
-}
-
-e7_atra_con <- ev(time = e7_atra_con_times, amt = atra_abs_per_dose, cmt = "ATRA_cent")
-e7_ato_con  <- ev(time = e7_ato_con_times,  amt = ato_dose_per_day,  cmt = "ATO_cent")
-
-e7 <- e7_atra_ind + e7_ato_ind + e7_atra_con + e7_ato_con
-
-# APL-specific parameterization
-p7 <- param(mod,
-  use_VEN     = 0,
-  use_AZA     = 0,
-  use_GILT    = 0,
-  use_ENASID  = 0,
-  use_CYTARAB = 0,
-  FLT3_status = 0,
-  IDH2_status = 0,
-  NPM1_status = 0,
-  APL_status  = 1,     # activate ATRA/ATO pathway
-  ATRA_Emax   = 0.92,
-  ATRA_EC50   = 0.12,
-  ATO_Emax    = 0.90,
-  ATO_EC50    = 0.06,
-  k_LBC_apop  = 0.08,  # APL promyelocytes more susceptible
-  k_LSC_apop  = 0.04
-)
-
-mod7 <- mod %>%
-  param(p7) %>%
-  init(
-    LSC       = 300,
-    LPC       = 1500,
-    LBC       = 3500,  # APL: ~45% BM promyelocytes/blasts
-    MRD_log   = log10(300 + 1500 + 3500),
-    tumor_vol = 300 + 1500 + 3500
-  )
-
-sim7 <- mrgsim(mod7, events = e7, end = 168, delta = 0.5, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "ATRA + ATO (APL)", CRi_status = 0)
-
-cat("Day 28 CR:", get_time_point(sim7, 28)$CR_status, "\n")
-cat("Day 56 MRD log10:", get_time_point(sim7, 56)$MRD_log %>% round(2), "\n")
-cat("Day 168 MRD negative:", get_time_point(sim7, 168)$MRD_neg, "\n")
-cat("Note: ATRA auto-induction reduces plasma levels ~50% by day 14 in vivo\n")
-
-# --- Plot Scenario 7 ---
-p7_blast <- ggplot(sim7, aes(x = time)) +
-  geom_line(aes(y = BM_blast_pct), color = "#F781BF", linewidth = 1.1) +
-  geom_hline(yintercept = 5, linetype = "dashed", color = "darkgreen") +
-  geom_vline(xintercept = 56, linetype = "dashed", color = "blue", alpha = 0.5) +
-  annotate("text", x = 62, y = 55, label = "Consol start", size = 3, color = "blue") +
-  labs(title = "BM Blast % — APL (ATRA+ATO)", x = "Time (days)", y = "BM Blast (%)") +
-  theme_bw(base_size = 12)
-
-p7_apop <- ggplot(sim7, aes(x = time)) +
-  geom_line(aes(y = APL_apop * 100), color = "#F781BF", linewidth = 1) +
-  labs(title = "ATRA+ATO Combined Apoptotic\nEffect (%)",
-       x = "Time (days)", y = "Apoptosis Induction (%)") +
-  theme_bw(base_size = 12)
-
-p7_mrd <- ggplot(sim7, aes(x = time)) +
-  geom_line(aes(y = MRD_log), color = "#F781BF", linewidth = 1.1) +
-  geom_hline(yintercept = -3,           linetype = "dashed", color = "purple") +
-  geom_hline(yintercept = MRD_sensitivity, linetype = "dotted", color = "gray50") +
-  annotate("text", x = 115, y = -2.6, label = "MRD- threshold", size = 3, color = "purple") +
-  labs(title = "MRD Trajectory (PML-RARa proxy)",
-       x = "Time (days)", y = "log10(Tumor Cells)") +
-  theme_bw(base_size = 12)
-
-fig7 <- (p7_blast | p7_apop | p7_mrd) +
-  plot_annotation(
-    title    = "Scenario 7: ATRA + ATO — APL (PML-RARa+ AML M3 Subtype)",
-    subtitle = "Induction 8 wk + Consolidation 4 cycles; ATRA 45mg/m2/d + ATO 0.15mg/kg d1-5/wk",
-    theme    = theme(plot.title = element_text(size = 14, face = "bold"))
-  )
-
-print(fig7)
-ggsave("aml_scenario7_aplatraato.png", fig7, width = 12, height = 4.5, dpi = 150)
-
-# =============================================================================
-# FINAL COMPARISON FIGURE — All 7 Scenarios
-# =============================================================================
-cat("\n=== Generating Final Comparison Figure ===\n")
-
-# Build summary table
-summary_table <- bind_rows(
-  summarise_response(sim1, "7+3 Induction"),
-  summarise_response(sim2, "VEN + AZA (VIALE-A)"),
-  summarise_response(sim3, "Gilteritinib 120mg"),
-  summarise_response(sim4, "Enasidenib 100mg"),
-  summarise_response(sim5, "VEN+AZA+GILT (Triple)"),
-  summarise_response(sim6, "LDAC + VEN"),
-  summarise_response(sim7, "ATRA + ATO (APL)")
-)
-
-cat("\n--- Summary Table ---\n")
-print(summary_table, n = Inf)
-
-# Combine all simulations to 168 days for cross-scenario plots
-all_sims <- bind_rows(
-  sim1 %>% select(time, BM_blast_pct, ANC_circ, PLT_circ, MRD_log, MRD_neg,
-                  CR_status, CRi_status, Scenario),
-  sim2 %>% select(time, BM_blast_pct, ANC_circ, PLT_circ, MRD_log, MRD_neg,
-                  CR_status, CRi_status, Scenario),
-  sim3 %>% select(time, BM_blast_pct, ANC_circ, PLT_circ, MRD_log, MRD_neg,
-                  CR_status, CRi_status, Scenario),
-  sim4 %>% select(time, BM_blast_pct, ANC_circ, PLT_circ, MRD_log, MRD_neg,
-                  CR_status, CRi_status, Scenario),
-  sim5 %>% select(time, BM_blast_pct, ANC_circ, PLT_circ, MRD_log, MRD_neg,
-                  CR_status, CRi_status, Scenario),
-  sim6 %>% select(time, BM_blast_pct, ANC_circ, PLT_circ, MRD_log, MRD_neg,
-                  CR_status, CRi_status, Scenario),
-  sim7 %>% select(time, BM_blast_pct, ANC_circ, PLT_circ, MRD_log, MRD_neg,
-                  CR_status, CRi_status, Scenario)
-) %>%
-  mutate(
-    Scenario_label = case_when(
-      grepl("7\\+3",      Scenario) ~ "7+3 Induction",
-      grepl("VIALE",      Scenario) ~ "VEN + AZA (VIALE-A)",
-      grepl("Gilter",     Scenario) ~ "Gilteritinib 120mg",
-      grepl("Enasidenib", Scenario) ~ "Enasidenib 100mg",
-      grepl("Triple",     Scenario) ~ "VEN+AZA+GILT (Triple)",
-      grepl("LDAC",       Scenario) ~ "LDAC + VEN",
-      grepl("APL|ATRA",   Scenario) ~ "ATRA + ATO (APL)",
-      TRUE ~ Scenario
-    )
-  ) %>%
-  filter(time <= 168)
-
-# ---- Panel A: BM Blast % trajectories ----
-pA <- ggplot(all_sims, aes(x = time, y = BM_blast_pct, color = Scenario_label)) +
-  geom_line(linewidth = 1.0, alpha = 0.85) +
-  geom_hline(yintercept = 5, linetype = "dashed", color = "gray30", linewidth = 0.6) +
-  scale_color_manual(values = drug_cols) +
-  labs(title = "A. Bone Marrow Blast % Over Time",
-       x = "Time (days)", y = "BM Blast (%)", color = "Regimen") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "right",
-        legend.key.size  = unit(0.5, "cm"),
-        legend.text      = element_text(size = 9))
-
-# ---- Panel B: MRD trajectories ----
-pB <- ggplot(all_sims, aes(x = time, y = MRD_log, color = Scenario_label)) +
-  geom_line(linewidth = 1.0, alpha = 0.85) +
-  geom_hline(yintercept = -3, linetype = "dashed", color = "purple", linewidth = 0.6) +
-  geom_hline(yintercept = MRD_sensitivity, linetype = "dotted", color = "gray50", linewidth = 0.5) +
-  scale_color_manual(values = drug_cols) +
-  annotate("text", x = 140, y = -2.55, label = "MRD- threshold", size = 3, color = "purple") +
-  labs(title = "B. MRD (log10 Tumor Cells) Over Time",
-       x = "Time (days)", y = "log10(Tumor Cells)", color = "Regimen") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# ---- Panel C: ANC nadir profiles ----
-pC <- ggplot(all_sims, aes(x = time, y = ANC_circ, color = Scenario_label)) +
-  geom_line(linewidth = 0.9, alpha = 0.75) +
-  geom_hline(yintercept = 0.5, linetype = "dashed", color = "orange", linewidth = 0.6) +
-  geom_hline(yintercept = 1.0, linetype = "dotted", color = "darkgreen", linewidth = 0.5) +
-  scale_color_manual(values = drug_cols) +
-  labs(title = "C. ANC Profiles (Myelosuppression)",
-       x = "Time (days)", y = "ANC (x10^9/L)", color = "Regimen") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# ---- Panel D: Platelet trajectories ----
-pD <- ggplot(all_sims, aes(x = time, y = PLT_circ, color = Scenario_label)) +
-  geom_line(linewidth = 0.9, alpha = 0.75) +
-  geom_hline(yintercept = 50,  linetype = "dashed", color = "red",       linewidth = 0.6) +
-  geom_hline(yintercept = 100, linetype = "dotted", color = "darkgreen", linewidth = 0.5) +
-  scale_color_manual(values = drug_cols) +
-  labs(title = "D. Platelet Profiles",
-       x = "Time (days)", y = "Platelets (x10^9/L)", color = "Regimen") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# ---- Panel E: MRD negativity step-function ----
-pE <- ggplot(all_sims, aes(x = time, y = MRD_neg, color = Scenario_label)) +
-  geom_step(linewidth = 1.0, alpha = 0.85) +
-  scale_color_manual(values = drug_cols) +
-  scale_y_continuous(breaks = c(0, 1), labels = c("MRD+", "MRD-")) +
-  labs(title = "E. MRD Negativity Over Time",
-       x = "Time (days)", y = "MRD Status", color = "Regimen") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# ---- Panel F: Summary bar chart at day 168 ----
-final_summary <- all_sims %>%
-  group_by(Scenario_label) %>%
-  filter(abs(time - 168) == min(abs(time - 168))) %>%
-  slice(1) %>%
-  ungroup() %>%
-  select(Scenario_label, CR_status, MRD_neg) %>%
-  pivot_longer(cols = c(CR_status, MRD_neg),
-               names_to = "Endpoint", values_to = "Value") %>%
-  mutate(
-    Endpoint = recode(Endpoint,
-                      "CR_status" = "CR at Day 168",
-                      "MRD_neg"   = "MRD- at Day 168")
-  )
-
-pF <- ggplot(final_summary, aes(x = Scenario_label, y = Value, fill = Scenario_label)) +
-  geom_col(alpha = 0.85) +
-  facet_wrap(~Endpoint, ncol = 2) +
-  scale_fill_manual(values = drug_cols) +
-  scale_y_continuous(breaks = c(0, 1), labels = c("No", "Yes")) +
-  labs(title = "F. CR and MRD Negativity at Day 168",
-       x = NULL, y = "Achieved (0/1)", fill = "Regimen") +
-  theme_bw(base_size = 10) +
-  theme(
-    legend.position = "none",
-    axis.text.x     = element_text(angle = 35, hjust = 1, size = 8)
-  )
-
-# ---- Assemble final comparison figure ----
-fig_compare <- (pA + pB) / (pC + pD) / (pE + pF) +
-  plot_annotation(
-    title    = "AML QSP Model — Cross-Scenario Comparison (7 Treatment Regimens)",
-    subtitle = paste0(
-      "Newly diagnosed: 7+3, VEN+AZA, VEN+AZA+GILT, LDAC+VEN, ATRA+ATO(APL)\n",
-      "Relapsed/Refractory: Gilteritinib (FLT3+), Enasidenib (IDH2+) | ",
-      "Simulation period: 168 days"
-    ),
-    theme = theme(
-      plot.title    = element_text(size = 15, face = "bold"),
-      plot.subtitle = element_text(size = 10, color = "gray30")
-    )
-  )
-
-print(fig_compare)
-ggsave("aml_all_scenarios_comparison.png", fig_compare,
-       width = 14, height = 16, dpi = 150)
-
-cat("\n=== Simulation Complete ===\n")
-cat("Output figures written:\n")
-cat("  aml_scenario1_73induction.png\n")
-cat("  aml_scenario2_venaza.png\n")
-cat("  aml_scenario3_gilteritinib.png\n")
-cat("  aml_scenario4_enasidenib.png\n")
-cat("  aml_scenario5_triple.png\n")
-cat("  aml_scenario6_ldacven.png\n")
-cat("  aml_scenario7_aplatraato.png\n")
-cat("  aml_all_scenarios_comparison.png\n")
-
-# =============================================================================
-# BONUS: BCL-2 EC50 Sensitivity Analysis
-#   Vary VEN_EC50 over 8-fold range; examine BM blast% and MRD at day 56
-#   for VEN+AZA regimen (Scenario 2 conditions)
-# =============================================================================
-cat("\n=== Bonus: BCL-2 EC50 Sensitivity (VEN+AZA) ===\n")
-
-ec50_vals <- c(0.05, 0.10, 0.15, 0.25, 0.40)  # ug/mL
-
-sens_results <- lapply(ec50_vals, function(ec50_val) {
-  p_sens <- param(mod,
-    use_VEN     = 1,
-    use_AZA     = 1,
-    use_GILT    = 0,
-    use_ENASID  = 0,
-    use_CYTARAB = 0,
-    FLT3_status = 1,
-    IDH2_status = 0,
-    APL_status  = 0,
-    VEN_EC50    = ec50_val
-  )
-  sim_s <- mrgsim(p_sens, events = e2, end = 56, delta = 0.5, obsonly = TRUE) %>%
-    as.data.frame()
-  d56 <- get_time_point(sim_s, 56)
-  tibble(
-    VEN_EC50    = ec50_val,
-    Blast_d56   = round(d56$BM_blast_pct, 2),
-    CR_d56      = d56$CR_status,
-    MRD_log_d56 = round(d56$MRD_log, 2)
-  )
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+  library(tidyr)
+  library(ggplot2)
 })
 
-sens_df <- bind_rows(sens_results)
-cat("\nBCL-2 EC50 Sensitivity Table (VEN+AZA at day 56):\n")
-print(sens_df)
+aml_code <- '
+[PROB]
+AML QSP model v2.0 — time in days, see header of aml_mrgsolve_model.R
 
-p_sens <- ggplot(sens_df, aes(x = VEN_EC50, y = Blast_d56)) +
-  geom_line(color = "#377EB8", linewidth = 1.2) +
-  geom_point(color = "#377EB8", size = 3) +
-  geom_hline(yintercept = 5, linetype = "dashed", color = "darkgreen") +
-  scale_x_log10(breaks = ec50_vals, labels = ec50_vals) +
-  labs(
-    title    = "BCL-2 EC50 Sensitivity — BM Blast % at Day 56 (VEN+AZA)",
-    subtitle = "Reference EC50 = 0.15 ug/mL (VIALE-A calibration)",
-    x        = "VEN_EC50 (ug/mL, log scale)",
-    y        = "BM Blast % at Day 56"
-  ) +
-  theme_bw(base_size = 12)
+[PARAM]
+// ---------------- patient ----------------
+BSA = 1.8          // m2
+WT  = 70           // kg
 
-print(p_sens)
-ggsave("aml_sensitivity_ec50.png", p_sens, width = 8, height = 5, dpi = 150)
+// ---------------- venetoclax (oral, 2-cmt; label/popPK) ----------------
+VEN_KA  = 0.13     // 1/h   absorption (Tmax ~6 h)
+VEN_CL  = 12.2     // L/h   CL/F (400 mg: AUC24 32.8 ug*h/mL, label)
+VEN_V2  = 150      // L     Vc/F
+VEN_Q   = 9.0      // L/h   Q/F
+VEN_V3  = 220      // L     Vp/F  (terminal t1/2 ~26 h)
+CYP3A_FOLD = 1     // fold reduction of CL/F by a strong CYP3A inhibitor (posaconazole 8.8)
+VEN_F_INH  = 1     // fold increase of F by the inhibitor (Cmax/AUC ratio from Agarwal 2017)
 
-cat("\nAll AML QSP simulations and sensitivity analysis completed successfully.\n")
+// ---------------- azacitidine (SC, 1-cmt; Marcucci 2005) ----------------
+AZA_KA  = 1.8      // 1/h   SC absorption (apparent SC t1/2 0.69 h)
+AZA_CL  = 147      // L/h
+AZA_V   = 76       // L     (IV t1/2 0.36 h)
+AZA_F   = 0.89
+DNMT_KREC = 0.1   // 1/day recovery of DNMT1 activity (cell turnover)      ASSUMED
+DNMT_KINC = 4    // L/mg/day incorporation-driven DNMT1 trapping         ASSUMED
+
+// ---------------- cytarabine + intracellular ara-CTP ----------------
+ARAC_CL = 170      // L/h   (CI 100-200 mg/m2/day -> Css 0.1-0.4 uM)
+ARAC_V  = 40       // L
+TP_VMAX = 115      // uM/h  ara-CTP formation capacity                       ASSUMED
+TP_KM   = 3.0      // uM    plasma ara-C for half-maximal ara-CTP formation (Plunkett 1987: saturation ~10 uM)
+TP_KEL  = 0.198    // 1/h   ara-CTP elimination (t1/2 3.5 h)
+
+// ---------------- daunorubicin (IV, 2-cmt) ----------------
+DNR_CL  = 84       // L/h
+DNR_V1  = 40       // L
+DNR_Q   = 120      // L/h
+DNR_V2  = 1700     // L     (terminal t1/2 ~18 h)
+
+// ---------------- gilteritinib (oral, 2-cmt; label) ----------------
+GIL_KA  = 0.30     // 1/h
+GIL_CL  = 15.6     // L/h   CL/F
+GIL_V2  = 700      // L
+GIL_Q   = 30       // L/h
+GIL_V3  = 1600     // L     (terminal t1/2 ~110 h)
+
+// ---------------- enasidenib (oral, 1-cmt; label exposure) ----------------
+ENA_KA  = 0.30     // 1/h
+ENA_CL  = 0.334    // L/h   CL/F = 100 mg / AUC24,ss 299 ug*h/mL
+ENA_V   = 55.8     // L     V/F (t1/2 ~116 h)
+
+// ---------------- ATRA (oral, 1-cmt + CYP26 auto-induction) ----------------
+ATRA_KA  = 1.0     // 1/h
+ATRA_CL  = 40      // L/h   day-1 CL/F
+ATRA_V   = 46      // L     (t1/2 0.8 h)
+IND_MAX  = 6     // max fold increase of CL above baseline (Muindi 1992)   ASSUMED
+IND_EC50 = 0.01    // mg/L ATRA for half-max induction                       ASSUMED
+IND_K    = 0.08    // 1/day induction turnover                               ASSUMED
+
+// ---------------- arsenic trioxide (IV, 1-cmt) ----------------
+ATO_CL  = 40       // L/h
+ATO_V   = 600      // L     (t1/2 ~10 h)
+
+// ---------------- haematopoiesis ----------------
+aN    = 0.70       // self-renewal probability, normal stem/progenitors      ASSUMED
+pN    = 0.45       // 1/day proliferation of normal stem/progenitors        ASSUMED
+ANC0  = 3.5        // 1e9/L
+PLT0  = 220        // 1e9/L
+HB0   = 14.0       // g/dL
+MTT_N = 5.6        // day  neutrophil mean transit time (Friberg 2002 ~125 h)
+MTT_P = 6        // day  platelet transit                                  ASSUMED (literature 7-10)
+GAM_N = 0.17       // Friberg feedback exponent
+GAM_P = 0.25
+K_RBC = 0.0083     // 1/day RBC loss (lifespan 120 day)
+RES   = 1.0        // marrow reserve: scales normal blood-cell output (older/MDS-background marrow < 1) ASSUMED
+
+// ---------------- leukaemia ----------------
+aL    = 0.87       // self-renewal probability of leukaemic stem/progenitors ASSUMED
+pL    = 0.1       // 1/day proliferation of leukaemic stem/progenitors     ASSUMED
+lamB  = 0.02       // 1/day net loss of non-self-renewing blasts             ASSUMED
+LMIN  = 1e-12      // one leukaemic cell (extinction scale)
+kDL   = 0.7        // 1/day clearance of leukaemia-derived mature cells
+yDL   = 60         // 1e9/L blood per marrow unit/day of differentiated output ASSUMED
+KSUP  = 3.0        // suppression of normal progenitor output per marrow unit of leukaemia (cytokine/exosome-mediated) ASSUMED
+DS_THR = 5        // 1e9/L leukaemia-derived mature cells flagged as differentiation-syndrome risk ASSUMED
+cWBC  = 20         // 1e9/L circulating blasts per marrow unit of blasts       ASSUMED
+
+// patient sensitivities (1 = typical); clone R multipliers
+sC = 1   // cytotoxic chemotherapy (cytarabine, anthracycline)
+sV = 1   // BCL-2 dependence (venetoclax)
+sH = 1   // epigenetic differentiation capacity (azacitidine, IDH2 inhibition)
+rC = 0.1  // R clone relative chemo sensitivity
+rV = 0.10  // R clone relative venetoclax sensitivity
+rH = 0.30  // R clone relative HMA sensitivity
+FLT3 = 0   // 1 = dominant clone FLT3-mutated (R clone FLT3 if FLT3_R = 1)
+FLT3_R = 0
+IDH2 = 0   // 1 = IDH2-mutated (both clones)
+APL  = 0   // 1 = PML-RARA (both clones)
+
+// ---------------- drug effects ----------------
+// cytarabine (ara-CTP)
+TP_EC50   = 40     // uM                                                       ASSUMED
+KARA_B    = 6   // 1/day max kill of blasts                                 ASSUMED
+FCYC_L    = 0.8   // relative cycling of leukaemic stem/progenitors vs blasts ASSUMED
+KARA_N    = 1.0   // 1/day max kill of normal stem/progenitors                ASSUMED
+KARA_P    = 10    // 1/day max kill of proliferating neutrophil/platelet precursors ASSUMED
+// daunorubicin
+DNR_EC50  = 0.5  // mg/L                                                     ASSUMED
+KDNR_B    = 60   // 1/day max kill                                           ASSUMED
+KDNR_N    = 1.1
+KDNR_P    = 11
+// venetoclax (total plasma)
+VEN_EC50  = 0.9    // ug/mL                                                    ASSUMED
+VEN_HILL  = 1.5
+KVEN      = 0.08   // 1/day max apoptosis rate                                 ASSUMED
+SYN_HMA   = 2.0    // potentiation of venetoclax by HMA (MCL-1/OXPHOS)          ASSUMED
+SYN_ARA   = 3    // potentiation by ara-CTP (LDAC)                            ASSUMED
+KVEN_P    = 0.3   // 1/day neutrophil-precursor apoptosis                     ASSUMED
+// HMA
+KHMA      = 0.035  // 1/day cytotoxicity at full DNMT1 depletion               ASSUMED
+THETA_HMA = 0.9  // fractional reduction of leukaemic self-renewal           ASSUMED
+KHMA_P    = 0.25   // 1/day precursor toxicity                                 ASSUMED
+// gilteritinib (FLT3-mutant cells only)
+GIL_IC50  = 0.025  // mg/L (25 ng/mL; >90 % pFLT3 inhibition at >=80 mg/day)   ASSUMED
+KGIL      = 0.045   // 1/day apoptosis at full inhibition                       ASSUMED
+THETA_GIL = 0.035  // reduction of self-renewal (FLT3 signalling)              ASSUMED
+// enasidenib / 2-HG (IDH2-mutant cells only)
+HG0       = 100    // ng/mL normal plasma 2-HG
+HG_L      = 2500   // ng/mL per marrow unit of IDH2-mutant leukaemia           ASSUMED
+K_HG      = 1.5    // 1/day 2-HG turnover                                       ASSUMED
+ENA_IC50  = 0.5    // mg/L enasidenib for half-max 2-HG suppression            ASSUMED
+ENA_IMAX  = 0.92
+THETA_IDH = 0.06  // fractional self-renewal reduction at full 2-HG removal    ASSUMED
+KDIFF_IDH = 0.1   // 1/day forced blast maturation at full 2-HG removal        ASSUMED
+// ATRA / ATO (PML-RARA cells only)
+ATRA_EC50 = 0.03   // mg/L                                                      ASSUMED
+THETA_ATRA= 0.6   // self-renewal reduction                                    ASSUMED
+KDIFF_ATRA= 0.25   // 1/day forced maturation of APL blasts                     ASSUMED
+FDIFF_L   = 0.3    // forced maturation of stem/progenitors relative to blasts   ASSUMED
+ATO_EC50  = 0.005  // mg/L                                                      ASSUMED
+KATO      = 0.12   // 1/day PML-RARA degradation-driven loss of APL stem cells  ASSUMED
+KATO_B    = 0.1   // 1/day apoptosis of APL blasts                             ASSUMED
+
+[INIT]
+// healthy steady state (numbers must match ANC0, PLT0, HB0, HG0 if those are changed)
+VEN_GUT = 0, VEN_C = 0, VEN_P = 0, AZA_SC = 0, AZA_C = 0, DNMT = 1
+ARAC_C = 0, ARACTP = 0, DNR_C = 0, DNR_P = 0, GIL_GUT = 0, GIL_C = 0, GIL_P = 0
+ENA_GUT = 0, ENA_C = 0, HG2 = 100, ATRA_GUT = 0, ATRA_C = 0, CYP26 = 0, ATO_C = 0
+L_S = 0, B_S = 0, L_R = 0, B_R = 0, DLEUK = 0
+N = 1, PRO_N = 3.5, T1_N = 3.5, T2_N = 3.5, T3_N = 3.5, ANC_N = 3.5
+PRO_P = 220, T1_P = 220, PLT = 220, HB = 14
+
+[GLOBAL]
+double ks, ktrN, ktrP, kaV, clV, qV, kaA, clA, clC, clD, qD, kaG, clG, qG, kaE, clE, kaR, clR, clO;
+
+[MAIN]
+ks   = 2.0*aN - 1.0;
+ktrN = 5.0/MTT_N;      // 5 compartments in series (PRO, T1-T3, ANC)
+ktrP = 3.0/MTT_P;      // PRO, T1, PLT
+// per-hour to per-day
+kaV = VEN_KA*24.0, clV = VEN_CL*24.0/CYP3A_FOLD, qV = VEN_Q*24.0;
+kaA = AZA_KA*24.0, clA = AZA_CL*24.0;
+clC = ARAC_CL*24.0;
+clD = DNR_CL*24.0, qD = DNR_Q*24.0;
+kaG = GIL_KA*24.0, clG = GIL_CL*24.0, qG = GIL_Q*24.0;
+kaE = ENA_KA*24.0, clE = ENA_CL*24.0;
+kaR = ATRA_KA*24.0, clR = ATRA_CL*24.0;
+clO = ATO_CL*24.0;
+F_VEN_GUT = VEN_F_INH;
+F_AZA_SC  = AZA_F;
+
+[ODE]
+// ===================== PK =====================
+double Cven = VEN_C/VEN_V2;                       // mg/L
+dxdt_VEN_GUT = -kaV*VEN_GUT;
+dxdt_VEN_C   =  kaV*VEN_GUT - clV*Cven - qV*Cven + qV*VEN_P/VEN_V3;
+dxdt_VEN_P   =  qV*Cven - qV*VEN_P/VEN_V3;
+
+double Caza = AZA_C/AZA_V;                         // mg/L
+dxdt_AZA_SC = -kaA*AZA_SC;
+dxdt_AZA_C  =  kaA*AZA_SC - clA*Caza;
+dxdt_DNMT   =  DNMT_KREC*(1.0 - DNMT) - DNMT_KINC*Caza*DNMT;
+
+double Carac  = ARAC_C/ARAC_V;                     // mg/L
+double CaracM = Carac/243.2*1000.0;                // uM
+dxdt_ARAC_C  = -clC*Carac;
+dxdt_ARACTP  = 24.0*(TP_VMAX*CaracM/(TP_KM + CaracM) - TP_KEL*ARACTP);
+
+double Cdnr = DNR_C/DNR_V1;
+dxdt_DNR_C = -clD*Cdnr - qD*Cdnr + qD*DNR_P/DNR_V2;
+dxdt_DNR_P =  qD*Cdnr - qD*DNR_P/DNR_V2;
+
+double Cgil = GIL_C/GIL_V2;
+dxdt_GIL_GUT = -kaG*GIL_GUT;
+dxdt_GIL_C   =  kaG*GIL_GUT - clG*Cgil - qG*Cgil + qG*GIL_P/GIL_V3;
+dxdt_GIL_P   =  qG*Cgil - qG*GIL_P/GIL_V3;
+
+double Cena = ENA_C/ENA_V;
+dxdt_ENA_GUT = -kaE*ENA_GUT;
+dxdt_ENA_C   =  kaE*ENA_GUT - clE*Cena;
+
+double Catra = ATRA_C/ATRA_V;
+dxdt_ATRA_GUT = -kaR*ATRA_GUT;
+dxdt_ATRA_C   =  kaR*ATRA_GUT - clR*(1.0 + CYP26)*Catra;
+dxdt_CYP26    =  IND_K*(IND_MAX*Catra/(IND_EC50 + Catra) - CYP26);
+
+double Cato = ATO_C/ATO_V;
+dxdt_ATO_C = -clO*Cato;
+
+// ===================== drug effects =====================
+double Eara = ARACTP/(TP_EC50 + ARACTP);
+double Ednr = Cdnr/(DNR_EC50 + Cdnr);
+double Ehma = 1.0 - DNMT;
+double Ev0  = pow(Cven, VEN_HILL)/(pow(VEN_EC50, VEN_HILL) + pow(Cven, VEN_HILL));
+double Ev   = Ev0*(1.0 + SYN_HMA*Ehma + SYN_ARA*Eara);
+double Egil = Cgil/(GIL_IC50 + Cgil);
+double Eena = ENA_IMAX*Cena/(ENA_IC50 + Cena);
+double Eatra= Catra/(ATRA_EC50 + Catra);
+double Eato = Cato/(ATO_EC50 + Cato);
+
+// 2-HG (IDH2-mutant leukaemic mass drives plasma 2-HG)
+double Lk_all = L_S + B_S + L_R + B_R;
+dxdt_HG2 = K_HG*(HG0 + IDH2*HG_L*Lk_all*(1.0 - Eena) - HG2);
+double relHG = 0.0;
+if(IDH2 > 0.5) relHG = 1.0 - Eena;               // fraction of mutant 2-HG output left
+double Didh = IDH2*(1.0 - relHG);                 // differentiation pressure from 2-HG removal
+
+// ===================== marrow niche =====================
+double X   = N + Lk_all;
+double s   = 1.0/(1.0 + ks*X);
+
+// self-renewal of each clone
+double redS = THETA_HMA*sH*Ehma + THETA_GIL*FLT3*Egil + THETA_IDH*sH*Didh + THETA_ATRA*sH*APL*Eatra;
+double redR = THETA_HMA*sH*rH*Ehma + THETA_GIL*FLT3_R*Egil + THETA_IDH*sH*rH*Didh + THETA_ATRA*sH*APL*Eatra;
+double aS = aL*(1.0 - redS);
+double aR = aL*(1.0 - redR);
+
+// kill rates (1/day)
+double chemoB  = KARA_B*Eara + KDNR_B*Ednr;
+double killB_S = sC*chemoB    + sV*KVEN*Ev    + sH*KHMA*Ehma    + KGIL*FLT3*Egil   + APL*KATO_B*Eato;
+double killB_R = sC*rC*chemoB + sV*rV*KVEN*Ev + sH*rH*KHMA*Ehma + KGIL*FLT3_R*Egil + APL*KATO_B*Eato;
+double killL_S = sC*FCYC_L*chemoB    + sV*KVEN*Ev    + sH*KHMA*Ehma    + KGIL*FLT3*Egil   + APL*KATO*Eato;
+double killL_R = sC*rC*FCYC_L*chemoB + sV*rV*KVEN*Ev + sH*rH*KHMA*Ehma + KGIL*FLT3_R*Egil + APL*KATO*Eato;
+double kdiff0  = KDIFF_IDH*Didh + KDIFF_ATRA*APL*Eatra;   // forced maturation pressure
+double kdiffS  = sH*kdiff0;
+double kdiffR  = sH*rH*kdiff0;
+
+double extS = L_S/(L_S + LMIN);
+double extR = L_R/(L_R + LMIN);
+double grS  = pL*(2.0*aS*s - 1.0);
+double grR  = pL*(2.0*aR*s - 1.0);
+if(grS > 0.0) grS = grS*extS;                    // a clone below ~1 cell cannot regrow
+if(grR > 0.0) grR = grR*extR;
+
+dxdt_L_S = grS*L_S - (killL_S + FDIFF_L*kdiffS)*L_S;
+dxdt_B_S = 2.0*pL*(1.0 - aS*s)*L_S - (lamB + killB_S + kdiffS)*B_S;
+dxdt_L_R = grR*L_R - (killL_R + FDIFF_L*kdiffR)*L_R;
+dxdt_B_R = 2.0*pL*(1.0 - aR*s)*L_R - (lamB + killB_R + kdiffR)*B_R;
+dxdt_DLEUK = yDL*(kdiffS*B_S + kdiffR*B_R) - kDL*DLEUK;
+
+// normal haematopoiesis
+double killN = KARA_N*Eara + KDNR_N*Ednr;
+dxdt_N = pN*N*(2.0*aN*s - 1.0) - killN*N;
+
+double sup   = 1.0/(1.0 + KSUP*Lk_all);         // leukaemia-mediated suppression of normal output
+double killP = KARA_P*Eara + KDNR_P*Ednr + KHMA_P*Ehma + KVEN_P*Ev0;
+double ANCs  = ANC_N > 0.01 ? ANC_N : 0.01;
+double FBN   = pow(ANC0/ANCs, GAM_N);
+dxdt_PRO_N = ktrN*ANC0*RES*N*sup*FBN - (ktrN + killP)*PRO_N;
+dxdt_T1_N  = ktrN*(PRO_N - T1_N);
+dxdt_T2_N  = ktrN*(T1_N - T2_N);
+dxdt_T3_N  = ktrN*(T2_N - T3_N);
+dxdt_ANC_N = ktrN*(T3_N - ANC_N);
+
+double PLTs = PLT > 1.0 ? PLT : 1.0;
+double FBP  = pow(PLT0/PLTs, GAM_P);
+dxdt_PRO_P = ktrP*PLT0*RES*N*sup*FBP - (ktrP + killP)*PRO_P;
+dxdt_T1_P  = ktrP*(PRO_P - T1_P);
+dxdt_PLT   = ktrP*(T1_P - PLT);
+
+double HBs = HB > 3.0 ? HB : 3.0;
+dxdt_HB = K_RBC*HB0*sqrt(RES)*N*sup*pow(HB0/HBs, 0.5) - K_RBC*HB;
+
+[TABLE]
+double Lk   = L_S + B_S + L_R + B_R;
+double BLAST = 100.0*Lk/(N + Lk);                     // marrow blast % (leukaemic share of nucleated marrow)
+double MRD  = Lk/(N + Lk);                            // leukaemic fraction (flow MRD scale)
+double logMRD = log10(MRD + 1e-12);
+double ANC  = ANC_N + DLEUK;                          // differentiated leukaemic cells are counted as neutrophils
+double WBC  = ANC + 1.5 + cWBC*(B_S + B_R);
+double FRAC_R = Lk > 0 ? (L_R + B_R)/Lk : 0.0;
+double VEN_ugmL = VEN_C/VEN_V2;
+double AZA_ngmL = 1000.0*AZA_C/AZA_V;
+double ARAC_uM  = ARAC_C/ARAC_V/243.2*1000.0;
+double DNR_ngmL = 1000.0*DNR_C/DNR_V1;
+double GIL_ngmL = 1000.0*GIL_C/GIL_V2;
+double ENA_ugmL = ENA_C/ENA_V;
+double ATRA_ngmL= 1000.0*ATRA_C/ATRA_V;
+double ATO_ngmL = 1000.0*ATO_C/ATO_V;
+double FLT3_INH = 100.0*(GIL_C/GIL_V2)/(GIL_IC50 + GIL_C/GIL_V2);
+double HMA_EFF  = 100.0*(1.0 - DNMT);
+double CR   = (BLAST < 5.0 && ANC >= 1.0 && PLT >= 100.0) ? 1.0 : 0.0;
+double CRh  = (BLAST < 5.0 && ANC >= 0.5 && PLT >= 50.0) ? 1.0 : 0.0;
+double CRc  = (BLAST < 5.0) ? 1.0 : 0.0;          // CR + CRi (+ MLFS): marrow criterion
+double DS   = (DLEUK > DS_THR) ? 1.0 : 0.0;   // differentiation-syndrome risk flag: leukocytosis of leukaemia-derived mature cells
+
+[CAPTURE]
+BLAST MRD logMRD ANC WBC FRAC_R
+VEN_ugmL AZA_ngmL ARAC_uM DNR_ngmL GIL_ngmL ENA_ugmL ATRA_ngmL ATO_ngmL
+FLT3_INH HMA_EFF CR CRh CRc DS
+'
+
+aml_dir <- local({
+  f <- tryCatch(normalizePath(sys.frame(1)$ofile), error = function(e) NULL)
+  if (is.null(f)) getwd() else dirname(f)
+})
+
+aml_load <- function(cache = file.path(tempdir(), "aml_mrg")) {
+  dir.create(cache, showWarnings = FALSE, recursive = TRUE)
+  mcode_cache("aml_qsp_v2", aml_code, project = cache, quiet = TRUE)
+}
+
+# -----------------------------------------------------------------------------
+# Dosing helpers (time in days; doses in mg)
+# -----------------------------------------------------------------------------
+ev_days <- function(days, amt, cmt, dur = 0, ii = NULL) {
+  days <- as.numeric(days)
+  if (!length(days) || all(amt == 0)) return(NULL)
+  if (dur > 0) ev(time = days, amt = amt, cmt = cmt, rate = amt / dur)
+  else ev(time = days, amt = amt, cmt = cmt)
+}
+ev_bind <- function(...) {
+  l <- Filter(Negate(is.null), list(...))
+  if (!length(l)) return(NULL)
+  Reduce(`+`, l)
+}
+
+# venetoclax: ramp-up in cycle 1 (100/200/400 mg; LDAC regimen ramps to 600),
+# 28 days in cycle 1, `ven_days` per later cycle (label allows shortening for count recovery)
+dose_ven <- function(ncyc, target = 400, ven_days = 28, cyc_len = 28, ven_days_c1 = 28,
+                     start = 0) {
+  out <- list()
+  for (c in seq_len(ncyc)) {
+    t0 <- start + (c - 1) * cyc_len
+    nd <- if (c == 1) ven_days_c1 else ven_days
+    d  <- t0 + 0:(nd - 1)
+    a  <- rep(target, nd)
+    if (c == 1) {
+      ramp <- if (target >= 600) c(100, 200, 400) else if (target >= 400) c(100, 200) else numeric(0)
+      if (length(ramp)) a[seq_along(ramp)] <- ramp
+    }
+    out[[c]] <- data.frame(time = d, amt = a)
+  }
+  df <- bind_rows(out)
+  ev(time = df$time, amt = df$amt, cmt = "VEN_GUT")
+}
+dose_aza <- function(ncyc, bsa = 1.8, cyc_len = 28, start = 0)
+  ev_days(as.vector(outer(0:6, start + (seq_len(ncyc) - 1) * cyc_len, `+`)), 75 * bsa, "AZA_SC")
+dose_ldac <- function(ncyc, cyc_len = 28, start = 0)             # 20 mg SC BID d1-10
+  ev_days(as.vector(outer(seq(0, 9.5, 0.5), start + (seq_len(ncyc) - 1) * cyc_len, `+`)), 20, "ARAC_C")
+dose_73 <- function(ara_mgm2 = 100, dnr_mgm2 = 60, bsa = 1.8, start = 0) {
+  ev_bind(ev_days(start, ara_mgm2 * bsa * 7, "ARAC_C", dur = 7),          # 7-day continuous infusion
+          ev_days(start + 0:2, dnr_mgm2 * bsa, "DNR_C", dur = 0.5 / 24))  # 30-min infusions d1-3
+}
+dose_hidac <- function(g_m2 = 3, bsa = 1.8, start = 0)                  # q12h d1,3,5, 3-h infusions
+  ev_days(start + c(0, 0.5, 2, 2.5, 4, 4.5), g_m2 * 1000 * bsa, "ARAC_C", dur = 3 / 24)
+dose_daily <- function(cmt, amt, ndays, start = 0, every = 1)
+  ev_days(start + seq(0, ndays - 1, by = every), amt, cmt)
+dose_apl <- function(bsa = 1.8, wt = 70) {
+  # APL0406 (Lo-Coco 2013): ATRA 45 mg/m2/day (two doses) until CR (max 60 d),
+  # ATO 0.15 mg/kg/day until CR; consolidation ATO 5 d/wk 4 wk on 4 off x4,
+  # ATRA 2 wk on 2 off x7. Here induction 60 days + consolidation to day 238.
+  atra_ind <- seq(0, 59.5, 0.5)
+  ato_ind  <- 0:59
+  cons0 <- 60 + 14
+  ato_con  <- unlist(lapply(0:3, function(k) cons0 + k * 56 + as.vector(outer(0:4, 7 * 0:3, `+`))))
+  atra_con <- unlist(lapply(0:6, function(k) cons0 + k * 28 + seq(0, 13.5, 0.5)))
+  ev_bind(ev_days(c(atra_ind, atra_con), 22.5 * bsa, "ATRA_GUT"),
+          ev_days(c(ato_ind, ato_con), 0.15 * wt, "ATO_C", dur = 2 / 24))
+}
+
+# -----------------------------------------------------------------------------
+# Regimens. Each returns list(ev, end, assess = days at which response is read)
+# -----------------------------------------------------------------------------
+aml_regimens <- c(
+  none          = "No treatment (natural history)",
+  ia_45         = "7+3: cytarabine 200 CI + daunorubicin 45 (Löwenberg 2009)",
+  ia_90         = "7+3: cytarabine 200 CI + daunorubicin 90 (Löwenberg 2009)",
+  ia_e1900_45   = "7+3: cytarabine 100 CI + daunorubicin 45, ±re-induction (E1900)",
+  ia_e1900_90   = "7+3: cytarabine 100 CI + daunorubicin 90, ±re-induction (E1900)",
+  aza           = "Azacitidine 75 mg/m2 d1-7 q28d (VIALE-A control)",
+  ven_aza       = "Venetoclax 400 + azacitidine (VIALE-A)",
+  ldac          = "Low-dose cytarabine 20 mg BID d1-10 (VIALE-C control)",
+  ven_ldac      = "Venetoclax 600 + LDAC (VIALE-C)",
+  ven_mono      = "Venetoclax 800 mg monotherapy (Konopleva 2016)",
+  ven_aza_posa  = "Venetoclax 70 mg + posaconazole + azacitidine (label DDI)",
+  ven_aza_posa_full = "Venetoclax 400 mg + posaconazole, no dose cut (DDI error)",
+  gilt          = "Gilteritinib 120 mg/day (ADMIRAL)",
+  hidac         = "High-dose cytarabine 3 g/m2 salvage (ADMIRAL chemo-like)",
+  enasidenib    = "Enasidenib 100 mg/day (IDH2, Stein 2017)",
+  atra_ato      = "ATRA + arsenic trioxide (APL0406)",
+  atra_mono     = "ATRA monotherapy (APL, historical)"
+)
+
+aml_regimen <- function(reg, ncyc = 6, bsa = 1.8, wt = 70) {
+  cy <- 28
+  switch(reg,
+    none        = list(ev = NULL, end = 120, assess = c(28, 56)),
+    ia_45       = list(ev = dose_73(200, 45, bsa), end = 60, assess = seq(21, 49, 1)),
+    ia_90       = list(ev = dose_73(200, 90, bsa), end = 60, assess = seq(21, 49, 1)),
+    ia_e1900_45 = list(ev = dose_73(100, 45, bsa), end = 100, assess = seq(21, 90, 1), reinduce = TRUE),
+    ia_e1900_90 = list(ev = dose_73(100, 90, bsa), end = 100, assess = seq(21, 90, 1), reinduce = TRUE),
+    aza         = list(ev = dose_aza(ncyc, bsa), end = ncyc * cy, assess = cy * seq_len(ncyc)),
+    ven_aza     = list(ev = ev_bind(dose_ven(ncyc, 400, ven_days = 21), dose_aza(ncyc, bsa)),
+                       end = ncyc * cy, assess = cy * seq_len(ncyc)),
+    ldac        = list(ev = dose_ldac(ncyc), end = ncyc * cy, assess = cy * seq_len(ncyc)),
+    ven_ldac    = list(ev = ev_bind(dose_ven(ncyc, 600, ven_days = 21), dose_ldac(ncyc)),
+                       end = ncyc * cy, assess = cy * seq_len(ncyc)),
+    ven_mono    = list(ev = dose_ven(ncyc, 800, ven_days = 28), end = ncyc * cy, assess = cy * seq_len(ncyc)),
+    ven_aza_posa= list(ev = ev_bind(dose_ven(ncyc, 70, ven_days = 21), dose_aza(ncyc, bsa)),
+                       end = ncyc * cy, assess = cy * seq_len(ncyc), posa = TRUE),
+    ven_aza_posa_full = list(ev = ev_bind(dose_ven(ncyc, 400, ven_days = 21), dose_aza(ncyc, bsa)),
+                       end = ncyc * cy, assess = cy * seq_len(ncyc), posa = TRUE),
+    gilt        = list(ev = dose_daily("GIL_GUT", 120, ncyc * cy), end = ncyc * cy, assess = cy * seq_len(ncyc)),
+    hidac       = list(ev = dose_hidac(3, bsa), end = 56, assess = seq(21, 56, 1)),
+    enasidenib  = list(ev = dose_daily("ENA_GUT", 100, 12 * cy), end = 12 * cy, assess = cy * seq_len(12)),
+    atra_ato    = list(ev = dose_apl(bsa, wt), end = 240, assess = seq(14, 60, 1)),
+    atra_mono   = list(ev = dose_daily("ATRA_GUT", 22.5 * bsa, 240, every = 0.5), end = 240, assess = seq(14, 90, 1)),
+    stop("unknown regimen ", reg))
+}
+
+# strong CYP3A inhibitor (posaconazole 300 mg): Agarwal 2017 — AUC x8.8, Cmax x7.1
+POSA <- list(CYP3A_FOLD = 5.0, VEN_F_INH = 1.76)
+
+# -----------------------------------------------------------------------------
+# Patient at diagnosis: grow the leukaemia from a few cells in an otherwise
+# healthy (steady-state) host until the marrow blast % reaches `blast0`.
+# -----------------------------------------------------------------------------
+aml_diagnosis <- function(mod, blast0 = 60, fR = 0.02, pars = list(), tmax = 2000) {
+  m <- param(mod, pars)
+  seed <- 1e-8
+  m <- init(m, L_S = seed * (1 - fR), L_R = seed * fR)
+  out <- mrgsim_df(m, end = tmax, delta = 1, obsonly = TRUE)
+  i <- which(out$BLAST >= blast0)[1]
+  if (is.na(i)) i <- nrow(out)
+  st <- out[i, names(init(mod))]
+  as.list(st)
+}
+
+# -----------------------------------------------------------------------------
+# Population presets — sensitivity distributions and subclone prevalence
+# (ASSUMED; tuned so that the population response rates match the trials)
+# -----------------------------------------------------------------------------
+aml_pop_presets <- list(
+  # fit adults, newly diagnosed (E1900 17-60 y; Löwenberg 60-83 y uses 'fit_older')
+  fit_young = list(blast = c(30, 90), sC = c(-1.8, 0.45), sV = c(0, 0.5), sH = c(0, 0.5),
+                   pR = 0.35, fR = c(-1.5, 1.0), aL = c(0.87, 0.015), RES = c(0, 0.15)),
+  fit_older = list(blast = c(30, 90), sC = c(-1.85, 0.45), sV = c(0, 0.5), sH = c(0, 0.5),
+                   pR = 0.40, fR = c(-1.5, 1.0), aL = c(0.87, 0.015), RES = c(-0.1, 0.2)),
+  # unfit / >= 75 y newly diagnosed (VIALE-A, VIALE-C)
+  unfit = list(blast = c(30, 90), sC = c(-1.8, 0.6), sV = c(-0.2, 0.9), sH = c(0.2, 0.6),
+               pR = 0.65, fR = c(-1.25, 1.0), aL = c(0.87, 0.015), RES = c(-0.6, 0.5)),
+  # relapsed / refractory (Konopleva 2016, ADMIRAL, Stein 2017)
+  rr = list(blast = c(30, 90), sC = c(-1.8, 0.6), sV = c(-1.0, 0.9), sH = c(0.0, 0.6),
+            pR = 0.65, fR = c(-1.25, 1.0), aL = c(0.87, 0.015), RES = c(-0.6, 0.5)),
+  apl = list(blast = c(50, 90), sC = c(0.2, 0.4), sV = c(0, 0.5), sH = c(0.3, 0.35),
+             pR = 0.0, fR = c(-6, 0.5), aL = c(0.87, 0.01), RES = c(0, 0.15))
+)
+
+aml_vpop <- function(n, preset = "unfit", seed = 1, flags = list()) {
+  p <- aml_pop_presets[[preset]]
+  set.seed(seed)
+  hasR <- runif(n) < p$pR
+  data.frame(
+    ID = seq_len(n),
+    blast0 = runif(n, p$blast[1], p$blast[2]),
+    sC = exp(rnorm(n, p$sC[1], p$sC[2])),
+    sV = exp(rnorm(n, p$sV[1], p$sV[2])),
+    sH = exp(rnorm(n, p$sH[1], p$sH[2])),
+    aL = pmin(0.95, pmax(0.80, rnorm(n, p$aL[1], p$aL[2]))),
+    RES = exp(rnorm(n, p$RES[1], p$RES[2])),
+    fR = ifelse(hasR, pmin(0.9, 10^rnorm(n, p$fR[1], p$fR[2])), 1e-9)
+  ) %>% mutate(!!!flags)
+}
+
+# initial state for every virtual patient (diagnosis), cheap closed loop:
+aml_vpop_init <- function(mod, vp) {
+  # growth shape depends only on aL (sensitivities do not act without drug);
+  # simulate once per patient on a coarse grid
+  rows <- lapply(seq_len(nrow(vp)), function(i) {
+    st <- aml_diagnosis(mod, blast0 = vp$blast0[i], fR = vp$fR[i],
+                        pars = list(aL = vp$aL[i], RES = vp$RES[i]))
+    as.data.frame(st)
+  })
+  ini <- bind_rows(rows)
+  names(ini) <- paste0(names(ini), "_0")
+  bind_cols(vp, ini)
+}
+
+# -----------------------------------------------------------------------------
+# Simulate one regimen in a virtual population and classify response
+# -----------------------------------------------------------------------------
+aml_run_pop <- function(mod, vpi, reg, ncyc = 6, delta = 1, keep_profiles = FALSE) {
+  R <- aml_regimen(reg, ncyc)
+  m <- mod
+  if (isTRUE(R$posa)) m <- param(m, POSA)
+  pcols <- intersect(names(vpi), c(names(param(mod)), paste0(names(init(mod)), "_0")))
+  idat  <- vpi[, c("ID", pcols)]
+  tg <- tgrid(0, R$end, delta)
+  out <- if (is.null(R$ev)) mrgsim_df(m, idata = idat, tgrid = tg, obsonly = TRUE)
+         else mrgsim_df(m, idata = idat, events = R$ev, tgrid = tg, obsonly = TRUE)
+  if (isTRUE(R$reinduce)) {
+    # E1900 / standard practice: a second identical course for patients with
+    # residual leukaemia (blasts >= 5 %) on the day-14 marrow
+    res <- out %>% filter(time == 14, BLAST >= 5) %>% pull(ID)
+    if (length(res)) {
+      ev2 <- aml_regimen(sub("ia_e1900_", "ia_e1900_", reg))$ev
+      ev2 <- ev_bind(dose_73(100, ifelse(grepl("90", reg), 90, 45), start = 21))
+      o2 <- mrgsim_df(m, idata = idat[idat$ID %in% res, ], events = ev_bind(R$ev, ev2),
+                      tgrid = tg, obsonly = TRUE)
+      out <- bind_rows(out %>% filter(!ID %in% res), o2) %>% arrange(ID, time)
+    }
+  }
+  a <- out %>% filter(time %in% R$assess)
+  resp <- a %>% group_by(ID) %>% summarise(
+    t_CR   = suppressWarnings(min(time[CR > 0.5])),
+    t_CRc  = suppressWarnings(min(time[CRc > 0.5])),
+    MRDneg = any(CRc > 0.5 & MRD < 1e-3),
+    CRh = any(CRh > 0.5), CRc = any(CRc > 0.5), CR = any(CR > 0.5), .groups = "drop")
+  tox <- out %>% group_by(ID) %>% summarise(
+    ANC_nadir = min(ANC), PLT_nadir = min(PLT), DS = any(DS > 0.5),
+    t_ANC05 = { k <- which(time > 7 & ANC >= 0.5 & cummax(ANC < 0.5)); if (length(k)) time[k[1]] else NA },
+    .groups = "drop")
+  r <- left_join(resp, tox, by = "ID")
+  if (keep_profiles) attr(r, "profiles") <- out
+  r
+}
+
+aml_summarise <- function(r) {
+  with(r, c(n = length(CR), CR = mean(CR), CRh = mean(CRh), CRc = mean(CRc),
+            MRDneg = mean(MRDneg), DS = mean(DS),
+            t_CR_med = suppressWarnings(median(t_CR[is.finite(t_CR)])),
+            t_CRc_med = suppressWarnings(median(t_CRc[is.finite(t_CRc)]))))
+}
+
+# -----------------------------------------------------------------------------
+# Single typical-patient scenario (used by the Shiny app and the figures)
+# -----------------------------------------------------------------------------
+aml_patient_presets <- list(
+  # medians of the virtual-population presets (sC etc. are multipliers of the
+  # population-level kill constants, so a "typical" fit patient has sC ~ exp(-1.8))
+  fit        = list(sC = 0.20, sV = 1.0, sH = 1.0, fR = 0.005, blast0 = 60, RES = 0.95),
+  unfit      = list(sC = 0.17, sV = 0.8, sH = 1.2, fR = 0.02,  blast0 = 60, RES = 0.55),
+  refractory = list(sC = 0.15, sV = 0.4, sH = 1.0, fR = 0.06,  blast0 = 60, RES = 0.55),
+  apl        = list(sC = 1.20, sV = 1.0, sH = 1.35, fR = 1e-9, blast0 = 70, RES = 1.0)
+)
+
+aml_scenario <- function(mod, reg, sC = 1, sV = 1, sH = 1, fR = 0.002, blast0 = 60,
+                         aL = 0.87, RES = 1, flags = list(), ncyc = 6, delta = 0.25, end = NULL) {
+  ini <- aml_diagnosis(mod, blast0 = blast0, fR = fR, pars = list(aL = aL, RES = RES))
+  R <- aml_regimen(reg, ncyc)
+  m <- param(mod, c(list(sC = sC, sV = sV, sH = sH, aL = aL, RES = RES), flags))
+  if (isTRUE(R$posa)) m <- param(m, POSA)
+  m <- init(m, ini)
+  e <- if (is.null(end)) R$end else end
+  out <- if (is.null(R$ev)) mrgsim_df(m, end = e, delta = delta)
+         else mrgsim_df(m, events = R$ev, end = e, delta = delta)
+  out$regimen <- reg
+  out
+}
+
+# -----------------------------------------------------------------------------
+# Calibration suite — writes aml_calibration.csv
+# -----------------------------------------------------------------------------
+aml_validate <- function(mod = aml_load(), n = 300, write = TRUE, verbose = TRUE) {
+  rows <- list()
+  add <- function(group, target, observed, model, unit = "", lo = NA, hi = NA, source = "") {
+    pass <- if (!is.na(lo) && !is.na(hi)) model >= lo && model <= hi else NA
+    rows[[length(rows) + 1]] <<- data.frame(group, target, observed, model = signif(model, 3),
+                                            unit, lo, hi, pass, source)
+  }
+  # --- 0. self-consistency: healthy host is an exact steady state ---
+  h <- mrgsim_df(mod, end = 365, delta = 365)
+  drift <- max(abs(h$ANC[2] / 3.5 - 1), abs(h$PLT[2] / 220 - 1), abs(h$HB[2] / 14 - 1), abs(h$N[2] - 1))
+  add("steady state", "max relative drift of N, ANC, PLT, Hb over 365 d (no disease, no drug)",
+      "0", drift, "", 0, 1e-6, "self-consistency")
+
+  # --- 1. PK ---
+  v <- mrgsim_df(mod, events = ev(amt = 400, cmt = "VEN_GUT", ii = 1, addl = 20), end = 21, delta = 1 / 48)
+  ss <- v %>% filter(time >= 20, time <= 21)
+  add("PK venetoclax", "400 mg QD steady-state Cmax", "2.1 (SD 1.1)", max(ss$VEN_ugmL), "ug/mL", 1.6, 2.6, "Venclexta label")
+  add("PK venetoclax", "400 mg QD steady-state AUC24", "32.8 (SD 16.9)", 24 * mean(ss$VEN_ugmL), "ug*h/mL", 26, 40, "Venclexta label")
+  add("PK venetoclax", "Tmax", "5-8", 24 * (ss$time[which.max(ss$VEN_ugmL)] - 20), "h", 4, 9, "Venclexta label")
+  vt <- v %>% filter(time >= 20.5)
+  k  <- -coef(lm(log(VEN_ugmL) ~ time, data = vt))[2]
+  add("PK venetoclax", "apparent terminal half-life (post-dose decline 12-24 h)", "26", 24 * log(2) / k, "h", 14, 30, "Venclexta label")
+  vp <- mrgsim_df(param(mod, POSA), events = ev(amt = 400, cmt = "VEN_GUT", ii = 1, addl = 20), end = 21, delta = 1 / 48) %>%
+    filter(time >= 20, time <= 21)
+  add("PK venetoclax", "posaconazole: Cmax ratio (dose-normalised)", "7.1", max(vp$VEN_ugmL) / max(ss$VEN_ugmL), "x", 5.5, 8.5, "Agarwal 2017")
+  add("PK venetoclax", "posaconazole: AUC24 ratio (dose-normalised)", "8.8", mean(vp$VEN_ugmL) / mean(ss$VEN_ugmL), "x", 7.0, 10.5, "Agarwal 2017")
+  vp70 <- mrgsim_df(param(mod, POSA), events = ev(amt = 70, cmt = "VEN_GUT", ii = 1, addl = 20), end = 21, delta = 1 / 48) %>%
+    filter(time >= 20, time <= 21)
+  add("PK venetoclax", "70 mg + posaconazole AUC vs 400 mg alone", "~1 (label dose cut)", mean(vp70$VEN_ugmL) / mean(ss$VEN_ugmL), "x", 0.8, 1.8, "Venclexta label; Agarwal 2017")
+
+  a <- mrgsim_df(mod, events = ev(amt = 135, cmt = "AZA_SC"), end = 0.5, delta = 1 / 480)
+  add("PK azacitidine", "75 mg/m2 SC Cmax", "750 (SD 403)", max(a$AZA_ngmL), "ng/mL", 500, 1000, "Marcucci 2005")
+  add("PK azacitidine", "SC Tmax", "0.5", 24 * a$time[which.max(a$AZA_ngmL)], "h", 0.25, 0.75, "Marcucci 2005")
+  at <- a %>% filter(time > 2 / 24, time < 6 / 24)
+  add("PK azacitidine", "SC apparent half-life", "0.69", 24 * log(2) / -coef(lm(log(AZA_ngmL) ~ time, at))[2], "h", 0.5, 0.9, "Marcucci 2005")
+  aiv <- mrgsim_df(param(mod, AZA_KA = 1e4), events = ev(amt = 135 / 0.89, cmt = "AZA_C"), end = 0.2, delta = 1 / 480) %>%
+    filter(time > 0.02, time < 0.1)
+  add("PK azacitidine", "IV half-life", "0.36", 24 * log(2) / -coef(lm(log(AZA_ngmL) ~ time, aiv))[2], "h", 0.3, 0.42, "Marcucci 2005")
+  az <- mrgsim_df(mod, events = dose_aza(1), end = 28, delta = 0.25)
+  add("PD azacitidine", "DNMT1 depletion at end of 7-day course", "~50-70 % (global hypomethylation peaks d8-15)",
+      max(az$HMA_EFF), "%", 40, 80, "Laille 2015 (PD); ASSUMED target")
+
+  c1 <- mrgsim_df(mod, events = dose_73(100, 60), end = 8, delta = 0.25) %>% filter(time > 2, time < 6.5)
+  add("PK cytarabine", "100 mg/m2/day CI steady-state plasma ara-C", "0.1-0.4", mean(c1$ARAC_uM), "uM", 0.1, 0.4, "Plunkett 1987")
+  add("PK cytarabine", "ara-CTP during CI 100 mg/m2/day", "~10-50 (non-saturating)", mean(c1$ARACTP), "uM", 8, 60, "Plunkett 1987")
+  hd <- mrgsim_df(mod, events = dose_hidac(3), end = 1, delta = 1 / 96)
+  add("PK cytarabine", "HiDAC 3 g/m2 end-of-infusion plasma ara-C", "50-150", max(hd$ARAC_uM), "uM", 40, 200, "Plunkett 1987")
+  add("PK cytarabine", "ara-CTP saturation: HiDAC peak / CI mean", ">3 but << plasma ratio (~300)", max(hd$ARACTP) / mean(c1$ARACTP), "x", 3, 30, "Plunkett 1987")
+  dn <- mrgsim_df(mod, events = ev_days(0, 108, "DNR_C", dur = 0.5 / 24), end = 4, delta = 1 / 96)
+  dt <- dn %>% filter(time > 1.5)
+  add("PK daunorubicin", "terminal half-life", "18.5 (15-27)", 24 * log(2) / -coef(lm(log(DNR_ngmL) ~ time, dt))[2], "h", 14, 30, "daunorubicin label")
+
+  g <- mrgsim_df(mod, events = ev(amt = 120, cmt = "GIL_GUT", ii = 1, addl = 59), end = 60, delta = 1 / 24) %>%
+    filter(time >= 59)
+  add("PK gilteritinib", "120 mg QD steady-state Cmax", "374", max(g$GIL_ngmL), "ng/mL", 300, 450, "Xospata label")
+  add("PK gilteritinib", "120 mg QD steady-state AUC24", "6943", 24 * mean(g$GIL_ngmL), "ng*h/mL", 5800, 8500, "Xospata label")
+  gw <- mrgsim_df(mod, events = ev(amt = 120, cmt = "GIL_GUT", ii = 1, addl = 59), end = 80, delta = 0.5) %>% filter(time > 63)
+  add("PK gilteritinib", "terminal half-life after stopping", "113", 24 * log(2) / -coef(lm(log(GIL_ngmL) ~ time, gw))[2], "h", 90, 140, "Xospata label")
+  add("PD gilteritinib", "FLT3 phosphorylation inhibition at trough", ">90 % at >= 80 mg", min(g$FLT3_INH), "%", 90, 100, "Perl 2017")
+  en <- mrgsim_df(mod, events = ev(amt = 100, cmt = "ENA_GUT", ii = 1, addl = 39), end = 40, delta = 1 / 24) %>% filter(time >= 39)
+  add("PK enasidenib", "100 mg QD steady-state Cmax", "13.1", max(en$ENA_ugmL), "ug/mL", 10, 16, "Idhifa label")
+  add("PK enasidenib", "100 mg QD steady-state AUC24", "299", 24 * mean(en$ENA_ugmL), "ug*h/mL", 250, 350, "Idhifa label")
+  ra <- mrgsim_df(mod, events = dose_daily("ATRA_GUT", 40.5, 30, every = 0.5), end = 30, delta = 1 / 48)
+  c_d1 <- max(ra$ATRA_ngmL[ra$time < 0.5])
+  auc1 <- mean(ra$ATRA_ngmL[ra$time < 1]); auc28 <- mean(ra$ATRA_ngmL[ra$time >= 28 & ra$time < 29])
+  add("PK ATRA", "day-1 Cmax, 45 mg/m2/day", "~350", c_d1, "ng/mL", 200, 500, "Muindi 1992")
+  add("PK ATRA", "AUC on day 28 / day 1 (CYP26 auto-induction)", "progressive decline", auc28 / auc1, "x", 0.2, 0.6, "Muindi 1992")
+
+  # --- 2. disease presentation and natural history ---
+  dx <- aml_scenario(mod, "none", blast0 = 60, fR = 0.01)
+  d0 <- dx[1, ]
+  add("presentation", "ANC at diagnosis (60 % blasts)", "median ~1 (0.1-5)", d0$ANC, "1e9/L", 0.4, 2.0, "Döhner 2015")
+  add("presentation", "platelets at diagnosis", "median ~50-60", d0$PLT, "1e9/L", 30, 90, "Döhner 2015")
+  add("presentation", "haemoglobin at diagnosis", "~8-10", d0$HB, "g/dL", 7.5, 10.5, "Döhner 2015")
+  add("natural history", "untreated marrow blasts 8 weeks after diagnosis", "progression (death median ~2-3 months)",
+      dx$BLAST[dx$time == 56][1], "%", 70, 100, "Oran & Weisdorf 2012")
+  add("natural history", "untreated ANC 8 weeks after diagnosis", "falling",
+      dx$ANC[dx$time == 56][1], "1e9/L", 0, d0$ANC, "Oran & Weisdorf 2012")
+
+  # --- 3. count recovery after 7+3 in a responding patient ---
+  ia <- aml_scenario(mod, "ia_90", sC = 1, fR = 1e-6)
+  t05 <- ia$time[which(ia$time > 10 & ia$ANC >= 0.5)[1]]
+  t100 <- ia$time[which(ia$time > 10 & ia$PLT >= 100)[1]]
+  add("7+3 toxicity", "days to ANC >= 0.5 from start (responder)", "~24-30", t05, "day", 20, 32, "Fernandez 2009; Löwenberg 2009")
+  add("7+3 toxicity", "days to platelets >= 100 from start", "~24-32", t100, "day", 20, 34, "Löwenberg 2009")
+  add("7+3 toxicity", "ANC nadir", "<0.1", min(ia$ANC), "1e9/L", 0, 0.1, "Löwenberg 2009")
+
+  # --- 4. trials (virtual populations) ---
+  trial <- function(preset, regs, seed, flags = list()) {
+    vp <- aml_vpop_init(mod, aml_vpop(n, preset, seed, flags))
+    lapply(setNames(regs, regs), function(r) aml_summarise(aml_run_pop(mod, vp, r)))
+  }
+  if (verbose) message("trial: Löwenberg 2009")
+  t1 <- trial("fit_older", c("ia_45", "ia_90"), 13)
+  add("Löwenberg 2009", "cycle-1 CR, daunorubicin 45", "35 %", 100 * t1$ia_45["CR"], "%", 28, 42, "Löwenberg 2009")
+  add("Löwenberg 2009", "cycle-1 CR, daunorubicin 90", "52 %", 100 * t1$ia_90["CR"], "%", 45, 59, "Löwenberg 2009")
+  if (verbose) message("trial: E1900")
+  t2 <- trial("fit_young", c("ia_e1900_45", "ia_e1900_90"), 12)
+  add("E1900", "CR, daunorubicin 45 (+re-induction)", "57.3 %", 100 * t2$ia_e1900_45["CR"], "%", 50, 65, "Fernandez 2009")
+  add("E1900", "CR, daunorubicin 90 (+re-induction)", "70.6 %", 100 * t2$ia_e1900_90["CR"], "%", 63, 78, "Fernandez 2009")
+  add("ELN MRD", "flow MRD-negative among CR (E1900-like, dauno 90)", "~60-70 % (ELN 2021 MRD; Ivey 2016 NPM1)",
+      100 * t2$ia_e1900_90["MRDneg"] / max(t2$ia_e1900_90["CRc"], 1e-9), "%", 50, 85, "Heuser 2021; Ivey 2016")
+  if (verbose) message("trial: VIALE-A")
+  t3 <- trial("unfit", c("aza", "ven_aza"), 13)
+  add("VIALE-A", "CR, azacitidine + placebo", "17.9 %", 100 * t3$aza["CR"], "%", 12, 24, "DiNardo 2020")
+  add("VIALE-A", "CR + CRi, azacitidine + placebo", "28.3 %", 100 * t3$aza["CRc"], "%", 21, 36, "DiNardo 2020")
+  add("VIALE-A", "CR, venetoclax + azacitidine", "36.7 %", 100 * t3$ven_aza["CR"], "%", 30, 44, "DiNardo 2020")
+  add("VIALE-A", "CR + CRi, venetoclax + azacitidine", "66.4 %", 100 * t3$ven_aza["CRc"], "%", 59, 74, "DiNardo 2020")
+  add("VIALE-A", "median time to first CR/CRi response (ven+aza)", "1.3 months (~cycle 1-2)",
+      t3$ven_aza["t_CR_med"] / 30.4, "months", 0.9, 3.5, "DiNardo 2020")
+  if (verbose) message("trial: VIALE-C")
+  t4 <- trial("unfit", c("ldac", "ven_ldac"), 14)
+  add("VIALE-C", "CR + CRi, LDAC + placebo", "13 %", 100 * t4$ldac["CRc"], "%", 7, 20, "Wei 2020")
+  add("VIALE-C", "CR + CRi, venetoclax + LDAC", "48 %", 100 * t4$ven_ldac["CRc"], "%", 40, 56, "Wei 2020")
+  if (verbose) message("trial: posaconazole DDI")
+  t5 <- trial("unfit", c("ven_aza_posa", "ven_aza_posa_full"), 13)
+  add("DDI", "CR + CRi, venetoclax 70 mg + posaconazole (label dose cut)", "~ven+aza 400 (66 %)",
+      100 * t5$ven_aza_posa["CRc"], "%", 55, 77, "label; Agarwal 2017")
+  if (verbose) message("trial: R/R")
+  t6 <- trial("rr", c("ven_mono"), 15)
+  add("Konopleva 2016", "ORR (CR+CRi), venetoclax 800 mg monotherapy, R/R", "19 %", 100 * t6$ven_mono["CRc"], "%", 11, 27, "Konopleva 2016")
+  t7 <- trial("rr", c("gilt", "hidac"), 16, list(FLT3 = 1))
+  add("ADMIRAL", "CR/CRh, gilteritinib (FLT3-mutated R/R)", "34.0 %", 100 * t7$gilt["CRh"], "%", 27, 41, "Perl 2019")
+  add("ADMIRAL", "CR, gilteritinib", "21.1 %", 100 * t7$gilt["CR"], "%", 15, 28, "Perl 2019")
+  add("ADMIRAL", "CR/CRh, salvage chemotherapy (HiDAC-type)", "15.3 %", 100 * t7$hidac["CRh"], "%", 9, 22, "Perl 2019")
+  t8 <- trial("rr", c("enasidenib"), 17, list(IDH2 = 1))
+  add("Stein 2017", "CR, enasidenib (IDH2 R/R)", "19.3 %", 100 * t8$enasidenib["CR"], "%", 13, 26, "Stein 2017")
+  add("Stein 2017", "ORR (CR + CRi/MLFS), enasidenib", "40.3 %", 100 * t8$enasidenib["CRc"], "%", 33, 48, "Stein 2017")
+  add("Stein 2017", "median time to CR, enasidenib", "3.7 months", t8$enasidenib["t_CR_med"] / 30.4, "months", 2.0, 5.5, "Stein 2017")
+  add("Stein 2017", "differentiation-syndrome flag, enasidenib", "7 % grade 3-4; ~12 % any grade", 100 * t8$enasidenib["DS"], "%", 3, 20, "Stein 2017; Montesinos 2024")
+  t9 <- trial("rr", c("gilt"), 18, list(FLT3 = 0))
+  add("mechanism", "CR/CRh, gilteritinib in FLT3-wild-type R/R", "~0 (no target)", 100 * t9$gilt["CRh"], "%", 0, 8, "mechanism check")
+  vpa <- aml_vpop_init(mod, aml_vpop(n, "apl", 19, list(APL = 1)))
+  ra1 <- aml_run_pop(mod, vpa, "atra_ato", keep_profiles = TRUE)
+  ra2 <- aml_run_pop(mod, vpa, "atra_mono", keep_profiles = TRUE)
+  s1 <- aml_summarise(ra1); s2 <- aml_summarise(ra2)
+  endmrd <- attr(ra1, "profiles") %>% filter(time == 238) %>% pull(MRD)
+  add("APL0406", "CR, ATRA + arsenic trioxide", "100 %", 100 * s1["CR"], "%", 95, 100, "Lo-Coco 2013")
+  add("APL0406", "median time to CR, ATRA + ATO", "~32 days", s1["t_CR_med"], "day", 25, 45, "Lo-Coco 2013")
+  add("APL0406", "molecular remission (MRD < 1e-4) at end of consolidation", "100 %", 100 * mean(endmrd < 1e-4), "%", 95, 100, "Lo-Coco 2013")
+  add("APL0406", "differentiation-syndrome flag, ATRA + ATO", "19 %", 100 * s1["DS"], "%", 8, 35, "Lo-Coco 2013")
+  mono_rel <- attr(ra2, "profiles") %>% group_by(ID) %>%
+    summarise(rel = any(CR[time <= 90] > 0.5) & BLAST[time == 240] >= 5, cr = any(CR[time <= 90] > 0.5), .groups = "drop")
+  add("ATRA alone", "CR with continuous ATRA monotherapy (historical)", "~85-90 %", 100 * s2["CR"], "%", 75, 95, "Warrell 1991; Muindi 1992")
+  add("ATRA alone", "relapse by day 240 among ATRA-alone responders", "most relapse within months (auto-induction)",
+      100 * sum(mono_rel$rel) / max(1, sum(mono_rel$cr)), "%", 30, 100, "Muindi 1992")
+
+  cal <- bind_rows(rows)
+  if (write) write.csv(cal, file.path(aml_dir, "aml_calibration.csv"), row.names = FALSE)
+  if (verbose) print(cal[, c("group", "target", "observed", "model", "unit", "pass")], right = FALSE)
+  invisible(cal)
+}
+
+# -----------------------------------------------------------------------------
+# Script entry point
+# -----------------------------------------------------------------------------
+if (sys.nframe() == 0L) {
+  mod <- aml_load()
+  cat("Model compiled:", length(names(init(mod))), "ODE states,", length(param(mod)), "parameters\n")
+  runs <- list(none = "unfit", ia_90 = "fit", aza = "unfit", ven_aza = "unfit", ven_ldac = "unfit",
+               gilt = "refractory", enasidenib = "refractory", atra_ato = "apl")
+  for (r in names(runs)) {
+    fl <- switch(r, gilt = list(FLT3 = 1), enasidenib = list(IDH2 = 1), atra_ato = list(APL = 1), list())
+    s  <- do.call(aml_scenario, c(list(mod, r, flags = fl), aml_patient_presets[[runs[[r]]]]))
+    cat(sprintf("%-11s (%-10s) min blasts %7.3f %% | ANC nadir %5.2f | first CR day %s\n", r, runs[[r]],
+                min(s$BLAST[s$time >= 14]), min(s$ANC), s$time[which(s$CR > 0.5 & s$time >= 14)[1]]))
+  }
+  cal <- aml_validate(mod)
+  cat(sprintf("\nCalibration: %d/%d targets within range\n", sum(cal$pass, na.rm = TRUE), sum(!is.na(cal$pass))))
+}

@@ -1,6 +1,6 @@
 digraph AML_QSP {
     rankdir=TB;
-    graph [fontname="Helvetica", fontsize=11, bgcolor="#f8f9fa", compound=true, nodesep=0.4, ranksep=0.6, label="Acute Myeloid Leukemia (AML)\nQuantitative Systems Pharmacology Model", labelloc=t, labeljust=c, fontsize=16];
+    graph [fontname="Helvetica", fontsize=11, bgcolor="#f8f9fa", compound=true, newrank=true, nodesep=0.4, ranksep=0.6, label="Acute Myeloid Leukemia (AML)\nQuantitative Systems Pharmacology Model — v2 (validated 2026-12-10)", labelloc=t, labeljust=c, fontsize=16];
     node [fontname="Helvetica", fontsize=9, style="filled,rounded", shape=box];
     edge [fontname="Helvetica", fontsize=8, arrowsize=0.7];
 
@@ -279,6 +279,40 @@ digraph AML_QSP {
         Differentiation_Syndrome [label="Differentiation\nSyndrome (APL)", fillcolor="#ff8844", fontcolor="white"];
     }
 
+
+    // ---- nodes added in v2 validation ----
+    subgraph cluster_ara {
+        label="Cytarabine activation & HMA / azole pharmacology (v2)"; style=filled; color="#fde9d9"; fontsize=12; fontname="Helvetica-Bold";
+        dCK [label="dCK\ndeoxycytidine kinase", fillcolor="#fdd0a2"];
+        AraCTP [label="ara-CTP\n(intracellular; t1/2 ~3.5 h)", fillcolor="#fdd0a2"];
+        CDA [label="Cytidine deaminase\n(ara-C -> ara-U)", fillcolor="#fdd0a2"];
+        DNA_polymerase [label="DNA polymerase α/δ", fillcolor="#fdd0a2"];
+        Replication_stress [label="Replication stress /\nDNA damage", fillcolor="#fdd0a2"];
+        Posaconazole [label="Posaconazole\n(antifungal prophylaxis)", fillcolor="#fdd0a2"];
+        CYP3A4 [label="CYP3A4", fillcolor="#fdd0a2"];
+        CYP26 [label="CYP26A1\n(ATRA auto-induction)", fillcolor="#fdd0a2"];
+        OXPHOS [label="Oxidative phosphorylation\n(LSC metabolism)", fillcolor="#fdd0a2"];
+        Diff_block [label="Differentiation block\n(myeloid maturation arrest)", fillcolor="#fdd0a2"];
+        Marrow_failure [label="Marrow failure\n(normal haematopoiesis displaced)", fillcolor="#fdd0a2"];
+    }
+
+    subgraph cluster_ode {
+        label="ODE model v2 (aml_mrgsolve_model.R): 35 states, time in days"; style=filled; color="#e5f5e0"; fontsize=12; fontname="Helvetica-Bold";
+        node [fillcolor="#c7e9c0", fontcolor="black"];
+        ode_pk [label="PK (20 states)\nvenetoclax 3 · azacitidine 2 + DNMT1\ncytarabine + ara-CTP · daunorubicin 2\ngilteritinib 3 · enasidenib 2 + 2-HG\nATRA 2 + CYP26 · arsenic 1"];
+        ode_niche [label="Niche signal s = 1/(1 + ks·X)\nX = N + L_S + B_S + L_R + B_R"];
+        ode_LS [label="L_S: sensitive leukaemic\nstem/progenitors (self-renewal aL)"];
+        ode_BS [label="B_S: sensitive blasts"];
+        ode_LR [label="L_R: resistant subclone\nstem/progenitors"];
+        ode_BR [label="B_R: resistant blasts"];
+        ode_N [label="N: normal stem/progenitor mass\n(self-renewal aN < aL)"];
+        ode_D [label="DLEUK: leukaemia-derived\nmature cells (differentiation)"];
+        ode_ANC [label="Friberg chain: PRO -> T1 -> T2 -> T3 -> ANC"];
+        ode_PLT [label="PRO_P -> T1_P -> PLT"];
+        ode_HB [label="Haemoglobin (RBC lifespan 120 d)"];
+        ode_out [label="Outputs: marrow blast %, MRD, CR / CRh / CRi,\nDS flag, ANC / PLT / Hb nadirs"];
+    }
+
     // =====================================================================
     // EDGES: Normal Hematopoiesis
     // =====================================================================
@@ -333,7 +367,8 @@ digraph AML_QSP {
     SF3B1_mut -> NFkB [label="mis-splicing", color="#ff4444", style=dashed];
     U2AF1_mut -> NFkB [label="mis-splicing", color="#ff4444", style=dashed];
     RUNX1_RUNX1T1 -> HDAC [label="corepressor\nrecruitment", color="#ff4444"];
-    PML_RARA -> RARA_receptor [label="fusion\nprotein", color="#ff4444"];
+    PML_RARA -> RARA_receptor [label="dominant-negative\nrepression", color="#ff4444", arrowhead=tee];
+    PML_RARA -> Diff_block [label="promyelocyte\narrest", color="#ff4444"];
     CBFB_MYH11 -> HDAC [label="corepressor", color="#ff4444"];
 
     // =====================================================================
@@ -372,7 +407,8 @@ digraph AML_QSP {
     BCLxL -> BAX [arrowhead=tee, color="#ff4444"];
     MCL1 -> BAK [arrowhead=tee, color="#ff4444"];
     MCL1 -> NOXA [arrowhead=tee, color="#ff4444"];
-    BIM -> BCL2 [color="#44bb44"];
+    BIM -> BAX [label="direct\nactivation", color="#44bb44"];
+    BIM -> BAK [color="#44bb44"];
     NOXA -> MCL1 [color="#44bb44", arrowhead=tee];
     BAD -> BCL2 [color="#44bb44", arrowhead=tee];
     BAD -> BCLxL [color="#44bb44", arrowhead=tee];
@@ -394,7 +430,8 @@ digraph AML_QSP {
     // EDGES: Epigenetics
     // =====================================================================
     TwoHG -> TET2_enzyme [label="inhibition", color="#ff4444", arrowhead=tee];
-    TwoHG -> EZH2 [label="activation", color="#ff4444"];
+    TwoHG -> H3K27me3 [label="KDM histone-\ndemethylase inhibition", color="#ff4444"];
+    TwoHG -> Diff_block [label="differentiation\nblock", color="#ff4444", penwidth=2];
     TET2_enzyme -> DNA_methylation [label="demethylation", color="#44bb44", arrowhead=tee];
     TET2_mut -> DNA_methylation [label="hypermethylation", color="#ff4444"];
     EZH2 -> PRC2 [color="#ff4444"];
@@ -417,7 +454,7 @@ digraph AML_QSP {
     VEGF -> VEGFR [label="autocrine\nparacrine", color="#ff4444"];
     VEGFR -> Endothelial_cell [label="angiogenesis", color="#9966cc"];
     Endothelial_cell -> VEGF [label="feedback", color="#9966cc", style=dashed];
-    ROS -> DNA_methylation [label="oxidative\ndamage", color="#ff8844"];
+    ROS -> TP53_mut [label="oxidative DNA damage\n(clonal evolution)", color="#ff8844", style=dashed];
     M2_Macrophage -> TGFb [color="#ff8844"];
     M2_Macrophage -> IL10 [color="#ff8844"];
     TGFb -> Treg [label="induction", color="#ff8844"];
@@ -431,29 +468,45 @@ digraph AML_QSP {
     // EDGES: Drug Mechanisms
     // =====================================================================
     Venetoclax -> BCL2 [label="BH3-mimetic\nIC50~10nM", color="#ff6b35", arrowhead=tee, penwidth=2.5, style=bold];
-    Venetoclax -> BCL2_D103V [label="resistance", color="#ff4444", style=dashed];
+    Venetoclax -> BCL2_D103V [label="selects", color="#ff4444", style=dashed];
+    Posaconazole -> CYP3A4 [label="strong\ninhibition", color="#ff4444", arrowhead=tee, penwidth=2];
+    CYP3A4 -> Venetoclax [label="metabolic\nclearance", color="#ff4444", arrowhead=tee];
+    CYP3A4 -> Gilteritinib [label="metabolic\nclearance", color="#ff4444", arrowhead=tee];
     Azacitidine -> DNMT_trapped [label="DNMT trapping\ndemethylation", color="#ff6b35", penwidth=2];
     Decitabine -> DNMT_trapped [label="DNMT trapping", color="#ff6b35", penwidth=2];
     DNMT_trapped -> DNA_methylation [arrowhead=tee, color="#44bb44", penwidth=2];
-    DNA_methylation -> PUMA_protein [label="reactivation\nof TSGs", color="#44bb44"];
-    Cytarabine -> TopoisomeraseII [label="DNA synthesis\ninhibition", color="#ff6b35", penwidth=2];
+    DNA_methylation -> PUMA_protein [label="silences TSGs /\npro-apoptotic genes", color="#ff4444", arrowhead=tee];
+    DNA_methylation -> Diff_block [label="silences\ndifferentiation genes", color="#ff4444"];
+    Cytarabine -> dCK [label="phosphorylation", color="#ff6b35", penwidth=2];
+    dCK -> AraCTP [label="ara-CMP -> ara-CTP\n(saturable)", color="#ff6b35", penwidth=2];
+    CDA -> Cytarabine [label="deamination\n(ara-U)", color="#ff4444", arrowhead=tee];
+    AraCTP -> DNA_polymerase [label="chain termination\nS-phase", color="#ff6b35", arrowhead=tee, penwidth=2];
+    DNA_polymerase -> Replication_stress [label="stalled forks", color="#ff4444", arrowhead=tee];
+    Replication_stress -> Caspase3 [label="DNA damage\napoptosis", color="#44bb44"];
     Daunorubicin -> TopoisomeraseII [label="intercalation\nTopoII poison", color="#ff6b35", penwidth=2];
     Idarubicin -> TopoisomeraseII [label="intercalation", color="#ff6b35", penwidth=2];
     TopoisomeraseII -> Caspase3 [label="DSB→apoptosis", color="#44bb44"];
     Midostaurin -> FLT3_receptor [label="Type I\ninhibitor", color="#ff6b35", arrowhead=tee, penwidth=2];
     Quizartinib -> FLT3_receptor [label="Type II\ninhibitor", color="#ff6b35", arrowhead=tee, penwidth=2];
     Gilteritinib -> FLT3_receptor [label="Type I/II\ninhibitor", color="#ff6b35", arrowhead=tee, penwidth=2.5];
-    FLT3_receptor -> FLT3_ITD [label="constitutive\nactivation", color="#ff4444"];
-    FLT3_receptor -> FLT3_TKD [color="#ff4444"];
+    FLT3_ITD -> FLT3_receptor [label="ligand-independent\nactivation", color="#ff4444"];
+    FLT3_TKD -> FLT3_receptor [label="activation-loop\nmutation", color="#ff4444"];
+    FLT3_receptor -> JAK_STAT5 [color="#ff4444"];
     Gilteritinib -> FLT3_F691L [label="gatekeeper\nresistance", color="#ff4444", style=dashed];
     Enasidenib -> IDH2_mut [label="inhibits\n2-HG production", color="#ff6b35", arrowhead=tee, penwidth=2.5];
+    Enasidenib -> Differentiation_Syndrome [label="leukaemic\nmaturation", color="#ff8844", style=dashed];
+    Diff_block -> LSC [label="sustains\nself-renewal", color="#ff4444", penwidth=2];
     Ivosidenib -> IDH1_mut [label="inhibits\n2-HG production", color="#ff6b35", arrowhead=tee, penwidth=2.5];
     Gemtuzumab_Ozo -> CD33 [label="ADC binding", color="#ff6b35", penwidth=2];
     CD33 -> CD33_ADC_complex [label="internalization", color="#ff4444"];
     CD33_ADC_complex -> TopoisomeraseII [label="calicheamicin\nrelease", color="#ff6b35"];
-    ATRA -> RARA_receptor [label="degradation of\nPML-RARα", color="#ff6b35", penwidth=2.5];
-    RARA_receptor -> Promyelocyte [label="differentiation", color="#44bb44", penwidth=2];
-    Arsenic_Trioxide -> PML_RARA [label="PML-RARα\ndegradation", color="#ff6b35", penwidth=2.5];
+    ATRA -> PML_RARA [label="RARα-moiety\ndegradation", color="#ff6b35", arrowhead=tee, penwidth=2.5];
+    ATRA -> RARA_receptor [label="ligand: releases\ncorepressors", color="#ff6b35", penwidth=2];
+    RARA_receptor -> Myelocyte [label="promyelocyte\nmaturation", color="#44bb44", penwidth=2];
+    Arsenic_Trioxide -> PML_RARA [label="PML-moiety\nSUMO/ubiquitin degradation", color="#ff6b35", arrowhead=tee, penwidth=2.5];
+    PML_RARA -> LSC [label="APL stem-cell\nself-renewal", color="#ff4444"];
+    ATRA -> CYP26 [label="auto-induction", color="#ff8844"];
+    CYP26 -> ATRA [label="oxidative\nclearance", color="#ff4444", arrowhead=tee];
     Arsenic_Trioxide -> Apoptosis [label="direct\napoptosis", color="#ff6b35"];
 
     // =====================================================================
@@ -495,14 +548,19 @@ digraph AML_QSP {
     // =====================================================================
     LSC -> BM_blast_node [label="blast\nexpansion", color="#ff4444", penwidth=2];
     BM_blast_node [label="BM Blast\nExpansion >20%", fillcolor="#ff4444", fontcolor="white", shape=diamond];
-    BM_blast_node -> Complete_Remission [label="treatment\nresponse", color="#44bb44", style=dashed, penwidth=2];
-    BM_blast_node -> Relapse [label="resistance/\nprogression", color="#ff4444", penwidth=2];
-    Complete_Remission -> MLFS [color="#44bb44"];
-    MLFS -> MRD_status [color="#44bb44"];
+    BM_blast_node -> Marrow_failure [label="niche displacement\n(cytopenias)", color="#ff4444", penwidth=2];
+    Marrow_failure -> ANC_nadir [color="#ff4444"];
+    Marrow_failure -> Thrombocytopenia [color="#ff4444"];
+    Marrow_failure -> Anemia [color="#ff4444"];
+    MLFS -> Complete_Remission [label="+ count recovery\n(ANC>=1, PLT>=100)", color="#44bb44"];
+    Complete_Remission -> MRD_status [label="assessed by\nflow/qPCR", color="#44bb44"];
+    MRD_status -> Relapse [label="MRD-positive ->\nhigher relapse risk", color="#ff4444"];
+    Relapse -> BM_blast_node [label="regrowth of\nresistant clone", color="#ff4444", style=dashed];
     MRD_status -> OS [label="MRD-neg →\nbetter OS", color="#44bb44", penwidth=2];
     MRD_status -> EFS [color="#44bb44"];
     Relapse -> OS [label="reduced", color="#ff4444", arrowhead=tee];
-    Apoptosis -> Complete_Remission [label="therapeutic\nresponse", color="#44bb44", penwidth=2];
+    Apoptosis -> MLFS [label="blasts < 5 %", color="#44bb44", penwidth=2];
+    Apoptosis -> BM_blast_node [label="cell kill", color="#44bb44", arrowhead=tee, penwidth=2];
     Granulocyte -> ANC_nadir [label="myelosuppression", color="#ff8844", style=dashed];
     Platelet -> Thrombocytopenia [label="myelosuppression", color="#ff8844", style=dashed];
     Erythrocyte -> Anemia [label="myelosuppression", color="#ff8844", style=dashed];
@@ -526,7 +584,9 @@ digraph AML_QSP {
     TGFb -> FOXO [label="activation", color="#ff8844"];
     Venetoclax -> BCLxL [label="weak\naffinity", color="#ff6b35", arrowhead=tee, style=dashed];
     MCL1_upregulation -> Venetoclax [label="resistance", color="#ff4444", arrowhead=tee];
-    Azacitidine -> BCL2 [label="downregulates\n(indirect)", color="#ff6b35", arrowhead=tee, style=dashed];
+    Azacitidine -> MCL1 [label="NOXA induction,\nMCL-1 reduction", color="#ff6b35", arrowhead=tee, style=dashed];
+    Azacitidine -> OXPHOS [label="with venetoclax:\namino-acid/OXPHOS loss", color="#ff6b35", arrowhead=tee, style=dashed];
+    OXPHOS -> LSC [label="LSC energy\ndependence", color="#ff8844"];
     Azacitidine -> MCL1_upregulation [label="prevents\nresistance", color="#44bb44", arrowhead=tee, style=dashed];
     ERK -> MCL1 [label="stabilization", color="#ff4444"];
     AKT -> MCL1 [label="phospho-\nstabilization", color="#ff4444"];
@@ -534,4 +594,29 @@ digraph AML_QSP {
     TP53_mut -> Relapse [label="poor prognosis", color="#ff4444", penwidth=2];
     MDR1_Pgp -> Daunorubicin [arrowhead=tee, color="#ff4444"];
     MDR1_Pgp -> Idarubicin [arrowhead=tee, color="#ff4444"];
+
+    // =====================================================================
+    // EDGES: ODE model v2 structure
+    // =====================================================================
+    ode_pk -> ode_LS [label="kill (ara-CTP, DNR, VEN x HMA)\nself-renewal reduction (HMA, FLT3i, IDH2i, ATRA)", color="#238b45"];
+    ode_pk -> ode_LR [label="same, x resistance factors", color="#238b45", style=dashed];
+    ode_LS -> ode_BS [label="2 pL (1 - a s) L", color="#238b45"];
+    ode_LR -> ode_BR [color="#238b45"];
+    ode_BS -> ode_D [label="forced maturation\n(IDH2i, ATRA)", color="#238b45"];
+    ode_LS -> ode_niche [color="#238b45"];
+    ode_BS -> ode_niche [color="#238b45"];
+    ode_LR -> ode_niche [color="#238b45"];
+    ode_BR -> ode_niche [color="#238b45"];
+    ode_N -> ode_niche [color="#238b45"];
+    ode_niche -> ode_N [label="self-renewal 2 aN s - 1", color="#238b45", arrowhead=tee];
+    ode_niche -> ode_LS [label="self-renewal 2 aL s - 1", color="#238b45", arrowhead=tee];
+    ode_N -> ode_ANC [label="output x reserve x suppression", color="#238b45"];
+    ode_N -> ode_PLT [color="#238b45"];
+    ode_N -> ode_HB [color="#238b45"];
+    ode_ANC -> ode_out [color="#238b45"];
+    ode_PLT -> ode_out [color="#238b45"];
+    ode_D -> ode_out [color="#238b45"];
+    ode_BS -> ode_out [color="#238b45"];
+    BM_blast_node -> ode_niche [label="represented by", color="#238b45", style=dotted];
+    LSC -> ode_LS [label="represented by", color="#238b45", style=dotted];
 }
