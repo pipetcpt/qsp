@@ -1,5 +1,5 @@
 digraph AcutePancreatitis_QSP {
-  graph [rankdir=LR, splines=true, overlap=false, fontname="Helvetica", fontsize=11, nodesep=0.35, ranksep=0.55, bgcolor="white", label="Acute Pancreatitis (AP) QSP Model — Trypsin Activation → Acinar Necrosis → SIRS → MODS\nAtlanta 2012 / Revised severity · Fluid resuscitation · NSAID·Octreotide·Nafamostat·Ulinastatin · Antibiotics", labelloc=t, fontsize=14];
+  graph [rankdir=LR, splines=true, overlap=false, fontname="Helvetica", fontsize=11, nodesep=0.35, ranksep=0.55, bgcolor="white", label="Acute Pancreatitis (AP) QSP Model v2 — Trypsin Activation → Acinar Injury/Necrosis → SIRS → Organ Failure → Infected Necrosis\nRevised Atlanta 2012 severity · Fluid resuscitation · PEP prophylaxis · Protease inhibitors · Nutrition · Antibiotics · Step-up drainage\nArrow = activates/produces · Tee (blue) = inhibits/removes · Red = harmful drug effect · Dotted = no proven clinical effect", labelloc=t, fontsize=14];
   node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, color="#333333"];
   edge  [color="#555555", arrowsize=0.7, fontname="Helvetica", fontsize=9];
 
@@ -132,6 +132,8 @@ digraph AcutePancreatitis_QSP {
     va_ischemia       [label="Pancreatic\nischemia-reperfusion", fillcolor="#F5B7B1"];
     va_no             [label="NO · iNOS\nvasodilation", fillcolor="#F5B7B1"];
     va_et1            [label="Endothelin-1\nvasoconstriction", fillcolor="#F5B7B1"];
+    va_hct            [label="Haemoconcentration\nHct ≥44 %", fillcolor="#F5CBA7"];
+    va_overload       [label="Fluid overload\n(interstitial excess)", fillcolor="#F5CBA7"];
     va_glycocalyx     [label="Glycocalyx\nshedding (syndecan-1)", fillcolor="#F5B7B1"];
   }
 
@@ -207,25 +209,26 @@ digraph AcutePancreatitis_QSP {
   subgraph cluster_drugs {
     label="⑫ Therapeutics — PK/PD";
     style="rounded,filled"; fillcolor="#D5F5E3"; color="#196F3D";
-    dr_fluid_LR       [label="Lactated Ringer's\n5–10 mL/kg/h goal\nWATERFALL · ICU-style", fillcolor="#A9DFBF"];
-    dr_fluid_NS       [label="Normal saline\n(less favored)\nhyperchloremic acidosis", fillcolor="#A9DFBF"];
+    dr_fluid_LR       [label="Lactated Ringer's\nmoderate 1.5 mL/kg/h\n(WATERFALL: aggressive 3 mL/kg/h\n+20 mL/kg bolus → overload)", fillcolor="#A9DFBF"];
+    dr_fluid_NS       [label="0.9% saline\nhyperchloraemic acidosis\n(↑ CRP vs LR, Wu 2011)", fillcolor="#A9DFBF"];
     dr_nsaid_indo     [label="Indomethacin 100 mg PR\nrectal · pre-ERCP\nPEP prophylaxis", fillcolor="#A9DFBF"];
     dr_nsaid_diclo    [label="Diclofenac 100 mg PR\nalternative", fillcolor="#A9DFBF"];
-    dr_octreotide     [label="Octreotide 100 µg SC q8h\nor 50 µg/h IV\nSSTR2 agonist", fillcolor="#A9DFBF"];
-    dr_gabexate       [label="Gabexate mesilate\n2400 mg/d IV\nserine protease inhibitor", fillcolor="#A9DFBF"];
-    dr_nafamostat     [label="Nafamostat mesilate\n20–40 mg/d IV\nbroad protease inhib", fillcolor="#A9DFBF"];
-    dr_ulinastatin    [label="Ulinastatin\n200 000 U IV q8h\nurinary trypsin inhibitor", fillcolor="#A9DFBF"];
-    dr_atb_meropenem  [label="Meropenem 1 g IV q8h\ninfected necrosis only", fillcolor="#A9DFBF"];
+    dr_octreotide     [label="Octreotide 100 µg SC q8h\nSSTR2 agonist\n(no benefit, Uhl 1999)", fillcolor="#A9DFBF"];
+    dr_gabexate       [label="Gabexate mesilate\n1 g pre-ERCP / 4 g/d in AP\n(PEP ↓; null in established AP)", fillcolor="#A9DFBF"];
+    dr_nafamostat     [label="Nafamostat mesilate\n20 mg/24 h peri-ERCP\nserine protease inhibitor", fillcolor="#A9DFBF"];
+    dr_ulinastatin    [label="Ulinastatin 150,000 U\npre-ERCP\nurinary trypsin inhibitor", fillcolor="#A9DFBF"];
+    dr_atb_meropenem  [label="Meropenem 1 g IV q8h\ntreats infected necrosis;\nprophylaxis null (Dellinger 2007)", fillcolor="#A9DFBF"];
     dr_atb_cipro      [label="Ciprofloxacin + metro\nalt regimen", fillcolor="#A9DFBF"];
     dr_opioid_fent    [label="Fentanyl PCA\nμ-OR analgesia", fillcolor="#A9DFBF"];
     dr_opioid_morph   [label="Morphine\n(may ↑ Oddi)", fillcolor="#A9DFBF"];
     dr_ppi            [label="PPI (esomeprazole)\nstress ulcer prophylaxis", fillcolor="#A9DFBF"];
-    dr_apheresis      [label="Plasmapheresis / insulin\nfor severe HTG-AP", fillcolor="#A9DFBF"];
-    dr_ercp_emergent  [label="Emergent ERCP\ncholangitis · CBD stone", fillcolor="#A9DFBF"];
+    dr_apheresis      [label="Plasmapheresis / insulin\nHTG-AP (TG t½ ~31 h\nwith fasting alone)", fillcolor="#A9DFBF"];
+    dr_ercp_emergent  [label="Urgent ERCP\nonly for cholangitis\n(APEC: no benefit otherwise)", fillcolor="#A9DFBF"];
     dr_drainage       [label="Step-up drainage\nPCD → endoscopic\n(PANTER · TENSION)", fillcolor="#A9DFBF"];
-    dr_nutrition      [label="Early enteral nutrition\nNJ tube · gut-protect", fillcolor="#A9DFBF"];
-    dr_pirfenidone    [label="Investigational\nanti-fibrotic", fillcolor="#A9DFBF"];
-    dr_anakinra       [label="Anakinra (IL-1Ra)\nEXP RCT", fillcolor="#A9DFBF"];
+    dr_nutrition      [label="Enteral nutrition\n(oral at 72 h = early NJ, PYTHON;\nbetter than TPN)", fillcolor="#A9DFBF"];
+    dr_necrosectomy   [label="Primary open necrosectomy\n(PANTER: new MOF 40 % vs 12 %)", fillcolor="#A9DFBF"];
+    dr_tpn            [label="Parenteral nutrition only\n(no enteral feeding)", fillcolor="#A9DFBF"];
+    dr_anakinra       [label="Anakinra (IL-1Ra)\nexploratory — no AP RCT", fillcolor="#A9DFBF"];
   }
 
   // ============================================================
@@ -300,8 +303,8 @@ digraph AcutePancreatitis_QSP {
   ac_zymogen -> tr_cathb;
   tr_cathb   -> tr_trypsin [label="activates"];
   tr_trypsinogen -> tr_trypsin;
-  tr_spink1  -> tr_trypsin [label="inhibits", color="blue", style=dashed];
-  tr_ctrc    -> tr_trypsin [label="degrades", color="blue", style=dashed];
+  tr_spink1  -> tr_trypsin [label="inhibits", color="blue", style=dashed, arrowhead=tee];
+  tr_ctrc    -> tr_trypsin [label="degrades", color="blue", style=dashed, arrowhead=tee];
   tr_trypsin -> tr_chymo;
   tr_trypsin -> tr_elastase;
   tr_trypsin -> tr_pla2;
@@ -359,8 +362,8 @@ digraph AcutePancreatitis_QSP {
   im_macro  -> in_il6;
   im_complement -> im_neutro;
   im_kallikrein -> va_perm;
-  im_resolvins  -> im_m2 [color="blue"];
-  im_m2        -> re_regeneration [color="blue"];
+  im_resolvins  -> im_m2 [color="blue", arrowhead=tee];
+  im_m2        -> re_regeneration [color="blue", arrowhead=tee];
 
   // VASCULAR
   in_tnf -> va_icam;
@@ -368,6 +371,11 @@ digraph AcutePancreatitis_QSP {
   va_endo -> va_perm;
   va_endo -> va_thrombin;
   va_thrombin -> va_dic;
+  va_perm -> va_hct [label="plasma loss"];
+  va_hct  -> va_ischemia [label="viscosity"];
+  va_perm -> va_overload;
+  va_overload -> mo_ards [label="lung water"];
+  va_overload -> gu_iah;
   va_perm -> va_ischemia;
   va_ischemia -> de_necrosis;
   va_no -> mo_shock;
@@ -430,19 +438,21 @@ digraph AcutePancreatitis_QSP {
   pa_substanceP -> pa_spinal;
   pa_pge2 -> pa_spinal;
   pa_spinal -> pa_vas;
-  pa_opioid_R -> pa_spinal [label="inhibits", color="blue", style=dashed];
+  pa_opioid_R -> pa_spinal [label="inhibits", color="blue", style=dashed, arrowhead=tee];
 
   // CLINICAL ENDPOINTS
-  tr_trypsin -> cl_lipase [label="↑"];
-  tr_trypsin -> cl_amylase;
+  ac_acinar -> cl_lipase [label="leak from injured acini"];
+  ac_acinar -> cl_amylase;
   cl_lipase -> cl_atlanta_mild [label="diagnosis"];
   cl_crp -> cl_apache;
   mo_sofa -> cl_apache;
   mo_sofa -> cl_bisap;
   mo_sofa -> cl_ranson;
   de_necrosis -> cl_ctsi;
-  cl_apache -> cl_atlanta_mod;
-  cl_apache -> cl_atlanta_sev;
+  cl_apache -> cl_atlanta_sev [style=dotted, label="predicts"];
+  cl_bisap  -> cl_atlanta_sev [style=dotted];
+  mo_sofa   -> cl_atlanta_mod [label="transient OF <48 h"];
+  lo_anc    -> cl_atlanta_mod [label="local complication"];
   cl_atlanta_sev -> cl_mortality;
   cl_atlanta_sev -> cl_los;
   cl_atlanta_mod -> cl_los;
@@ -450,7 +460,8 @@ digraph AcutePancreatitis_QSP {
   cl_atlanta_sev -> cl_diabetes;
 
   // LATE / RECOVERY
-  in_il10  -> re_cars;
+  in_il6   -> re_il10;
+  re_il10  -> re_cars;
   re_treg  -> re_cars;
   re_tgfb  -> re_cars;
   re_cars  -> re_immunosuppress;
@@ -458,36 +469,65 @@ digraph AcutePancreatitis_QSP {
   de_necrosis -> re_exocrine;
   de_necrosis -> re_endocrine;
   re_endocrine -> cl_diabetes;
-  re_regeneration -> re_exocrine [label="restores", color="blue", style=dashed];
+  re_regeneration -> re_exocrine [label="restores", color="blue", style=dashed, arrowhead=tee];
 
   // DRUG INTERVENTIONS (blue dashed = inhibits, green dashed = supports)
-  dr_fluid_LR   -> va_perm        [label="↓ hypovolemia", color="blue", style=dashed];
-  dr_fluid_LR   -> va_ischemia    [label="↑ perfusion", color="blue", style=dashed];
-  dr_fluid_LR   -> mo_aki         [label="prevents", color="blue", style=dashed];
-  dr_fluid_NS   -> va_perm        [color="blue", style=dashed];
-  dr_nsaid_indo -> in_nfkb        [label="↓ NF-κB", color="blue", style=dashed];
-  dr_nsaid_indo -> pa_pge2        [label="COX-2 ↓", color="blue", style=dashed];
-  dr_nsaid_indo -> cl_atlanta_mild [label="PEP prevention", color="blue", style=dashed];
-  dr_nsaid_diclo-> pa_pge2        [color="blue", style=dashed];
-  dr_octreotide -> tr_trypsin     [label="↓ secretion", color="blue", style=dashed];
-  dr_octreotide -> in_tnf         [color="blue", style=dashed];
-  dr_gabexate   -> tr_trypsin     [label="inhibits", color="blue", style=dashed];
-  dr_gabexate   -> tr_chymo       [color="blue", style=dashed];
-  dr_gabexate   -> tr_elastase    [color="blue", style=dashed];
-  dr_nafamostat -> tr_trypsin     [color="blue", style=dashed];
-  dr_nafamostat -> in_nfkb        [color="blue", style=dashed];
-  dr_ulinastatin -> tr_trypsin    [color="blue", style=dashed];
-  dr_ulinastatin -> im_neutro     [label="↓ elastase", color="blue", style=dashed];
-  dr_atb_meropenem -> lo_infected [label="↓ infection", color="blue", style=dashed];
-  dr_atb_cipro  -> lo_infected    [color="blue", style=dashed];
-  dr_opioid_fent-> pa_opioid_R    [color="blue", style=dashed];
-  dr_opioid_morph-> pa_opioid_R   [color="blue", style=dashed];
+  dr_fluid_LR   -> va_hct         [label="restores plasma volume", color="blue", style=dashed, arrowhead=tee];
+  dr_fluid_LR   -> va_ischemia    [label="↑ perfusion", color="blue", style=dashed, arrowhead=tee];
+  dr_fluid_LR   -> mo_aki         [label="prevents prerenal AKI", color="blue", style=dashed, arrowhead=tee];
+  dr_fluid_LR   -> va_overload    [label="excess rate", color="red"];
+  dr_fluid_NS   -> in_nfkb        [label="acidosis ↑", color="red"];
+  dr_nsaid_indo -> tr_pla2        [label="PLA2 / COX ↓", color="blue", style=dashed, arrowhead=tee];
+  dr_nsaid_indo -> in_nfkb        [label="↓ NF-κB", color="blue", style=dashed, arrowhead=tee];
+  dr_nsaid_indo -> pa_pge2        [label="COX-2 ↓", color="blue", style=dashed, arrowhead=tee];
+  dr_nsaid_diclo-> pa_pge2        [color="blue", style=dashed, arrowhead=tee];
+  dr_octreotide -> ac_zymogen     [label="↓ secretion", color="blue", style=dotted, arrowhead=tee];
+  dr_gabexate   -> tr_trypsin     [label="inhibits", color="blue", style=dashed, arrowhead=tee];
+  dr_gabexate   -> tr_chymo       [color="blue", style=dashed, arrowhead=tee];
+  dr_gabexate   -> tr_elastase    [color="blue", style=dashed, arrowhead=tee];
+  dr_nafamostat -> tr_trypsin     [color="blue", style=dashed, arrowhead=tee];
+  dr_nafamostat -> in_nfkb        [color="blue", style=dashed, arrowhead=tee];
+  dr_ulinastatin -> tr_trypsin    [color="blue", style=dashed, arrowhead=tee];
+  dr_ulinastatin -> im_neutro     [label="↓ elastase", color="blue", style=dashed, arrowhead=tee];
+  dr_atb_meropenem -> lo_infected [label="kills; poor penetration\ninto walled-off necrosis", color="blue", style=dashed, arrowhead=tee];
+  dr_atb_cipro  -> lo_infected    [label="prophylaxis null\n(Isenmann 2004)", color="blue", style=dotted, arrowhead=tee];
+  dr_opioid_fent-> pa_opioid_R    [color="blue", style=dashed, arrowhead=tee];
+  dr_opioid_morph-> pa_opioid_R   [color="blue", style=dashed, arrowhead=tee];
   dr_ppi        -> ac_acinar      [style=dotted];
-  dr_apheresis  -> eti_htg        [label="↓ TG", color="blue", style=dashed];
-  dr_ercp_emergent -> eti_gallstones [label="extract stone", color="blue", style=dashed];
-  dr_drainage   -> lo_won         [color="blue", style=dashed];
-  dr_drainage   -> lo_infected    [color="blue", style=dashed];
-  dr_nutrition  -> gu_barrier     [label="EN protects", color="darkgreen", style=dashed];
-  dr_nutrition  -> gu_translocation [color="darkgreen", style=dashed];
-  dr_anakinra   -> in_il1b        [label="IL-1Ra", color="blue", style=dashed];
+  dr_apheresis  -> eti_htg        [label="↓ TG", color="blue", style=dashed, arrowhead=tee];
+  dr_ercp_emergent -> eti_gallstones [label="clears duct", color="blue", style=dashed, arrowhead=tee];
+  dr_drainage   -> lo_won         [label="drain / VARD", color="blue", style=dashed, arrowhead=tee];
+  dr_necrosectomy -> lo_won       [label="removes", color="blue", style=dashed, arrowhead=tee];
+  dr_necrosectomy -> im_damps     [label="surgical 2nd hit", color="red"];
+  dr_drainage   -> lo_infected    [color="blue", style=dashed, arrowhead=tee];
+  dr_nutrition  -> gu_barrier     [label="EN protects", color="blue", style=dashed, arrowhead=tee];
+  dr_nutrition  -> gu_translocation [color="blue", style=dashed, arrowhead=tee];
+  dr_tpn        -> gu_barrier     [label="mucosal atrophy", color="red"];
+  dr_anakinra   -> in_il1b        [label="IL-1R blockade", color="blue", style=dashed, arrowhead=tee];
+
+  // ============================================================
+  // CLUSTER 15 — v2 ODE STATES (ap_mrgsolve_model.R, 42 states)
+  // ============================================================
+  subgraph cluster_ode {
+    label="⑮ v2 ODE model states (42) — dotted links show where each block sits on the map";
+    style="rounded,filled"; fillcolor="#F2F3F4"; color="#5D6D7E";
+    node [fillcolor="#FFFFFF", fontsize=9];
+    ode_insult  [label="Insult & acinar (6)\nINS · TG · TRYP · INJ · NEC · HEP"];
+    ode_enz     [label="Enzymes (2)\nLIP · AMY"];
+    ode_infl    [label="Inflammation (9)\nDAMP · MAC · NEUT · TNF · IL1 · IL6\nIL10 · HLA · CRP"];
+    ode_circ    [label="Circulation & organs (8)\nPERM · VP · VI · LUNG · AKI\nCREA · BUN · GUT"];
+    ode_inf     [label="Infection & outcome (6)\nBAC · MAT · INFT · SCT · CUMFL · HAZ"];
+    ode_pk      [label="PK (11)\nindomethacin ×2 · octreotide ×2 · gabexate\nnafamostat · ulinastatin · meropenem\nanakinra ×2 · fentanyl"];
+    ode_out     [label="Derived outputs\nHct · MAP · PaO2/FiO2 · modified Marshall\nrevised Atlanta · survival · pain"];
+  }
+  ode_insult -> tr_trypsin   [style=dotted, color="#5D6D7E", arrowhead=none];
+  ode_insult -> de_necrosis  [style=dotted, color="#5D6D7E", arrowhead=none];
+  ode_enz    -> cl_lipase    [style=dotted, color="#5D6D7E", arrowhead=none];
+  ode_infl   -> in_il6       [style=dotted, color="#5D6D7E", arrowhead=none];
+  ode_infl   -> re_immunosuppress [style=dotted, color="#5D6D7E", arrowhead=none];
+  ode_circ   -> va_perm      [style=dotted, color="#5D6D7E", arrowhead=none];
+  ode_circ   -> mo_ards      [style=dotted, color="#5D6D7E", arrowhead=none];
+  ode_inf    -> lo_infected  [style=dotted, color="#5D6D7E", arrowhead=none];
+  ode_pk     -> dr_gabexate  [style=dotted, color="#5D6D7E", arrowhead=none];
+  ode_out    -> cl_atlanta_sev [style=dotted, color="#5D6D7E", arrowhead=none];
 }
