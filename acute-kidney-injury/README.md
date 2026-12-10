@@ -46,37 +46,51 @@
 
 | 파일 | 설명 |
 |------|------|
-| `aki_qsp_model.dot` | Graphviz 기계론적 지도 (12 클러스터, 100+ 노드) |
+| `aki_qsp_model.dot` | Graphviz 기계론적 지도 (13 클러스터, 269 노드, 199 엣지) |
 | `aki_qsp_model.svg` | 벡터 그래픽 (인터랙티브 뷰) |
 | `aki_qsp_model.png` | 래스터 이미지 (150 dpi) |
-| `aki_mrgsolve_model.R` | mrgsolve ODE 모델 (20 구획, 7 시나리오) |
-| `aki_shiny_app.R` | Shiny 인터랙티브 대시보드 (6 탭) |
-| `aki_references.md` | 참고문헌 55개 (섹션별 분류) |
+| `aki_mrgsolve_model.R` | mrgsolve ODE 모델 (27 구획, 12 시나리오, 보정 스크립트 포함) |
+| `aki_shiny_app.R` | Shiny 인터랙티브 대시보드 (8 탭, 모델 파일을 source) |
+| `aki_references.md` | 참고문헌 88개 (PubMed 검증 완료, 14개 섹션) |
+| `aki_calibration.csv` | 문헌 대비 보정 결과 37개 항목 |
+| `aki_validation_report.md` | 2026-12-10 검증 보고서 (v1 결함·v2 변경·남은 한계) |
 
 ---
 
 ## 모델 사양 (Model Specifications)
 
 ### 기계론적 지도
-- **12 서브그래프 클러스터**: ①유발 인자·위험 요인, ②신장 미세혈관 기능부전, ③세뇨관 세포 손상 (아폽토시스/괴사/페롭토시스), ④산화스트레스 (ROS·GSH·Nrf2), ⑤선천 면역·염증 (NF-κB·NLRP3·IL-6·TNF-α), ⑥사구체 여과 및 소변 역학, ⑦AKI 바이오마커, ⑧Furosemide PK (OAT1/3·NKCC2), ⑨Vasopressors·NAC·CRRT PK/PD, ⑩세뇨관 수복·재생, ⑪부적응적 수복 → AKI-to-CKD, ⑫임상 결과
-- **100+ 노드** 포함
+- **13 서브그래프 클러스터**: ①유발 인자·위험 요인, ②신장 미세혈관 기능부전, ③세뇨관 세포 손상 (아폽토시스/괴사/페롭토시스), ④산화스트레스 (ROS·GSH·Nrf2), ⑤선천 면역·염증 (NF-κB·NLRP3·IL-6·TNF-α), ⑥사구체 여과 및 소변 역학, ⑦AKI 바이오마커, ⑧Furosemide PK (OAT1/3·NKCC2), ⑨Vasopressors·NAC·CRRT PK/PD, ⑩세뇨관 수복·재생, ⑪부적응적 수복 → AKI-to-CKD, ⑫임상 결과, ⑬mrgsolve ODE 상태 대응표
+- **269 노드 · 199 엣지** (억제 관계는 tee 화살표, `[state X]` 표기는 ODE 구획과 대응)
 
-### mrgsolve ODE 모델 (20 구획)
+### mrgsolve ODE 모델 (27 구획, 시간 단위 = 시간)
 | 모듈 | 구획 |
 |------|------|
-| **Drug PK** | Furosemide central/peripheral/gut · Norepinephrine central · NAC central |
-| **AKI 병태생리** | ATP · ROS · GSH · 세뇨관 세포 활력(TCV) · GFR · IL-6 · TNF-α |
-| **바이오마커** | NGAL · KIM-1 · 혈청 크레아티닌 · Cystatin C |
-| **수복·섬유화** | Repair Capacity · TGF-β1 · Myofibroblast · Fibrosis Index |
+| **Drug PK (8)** | Furosemide gut/central/peripheral · Norepinephrine · NAC · 유리 백금 central/peripheral/신조직 |
+| **에너지·산화환원 (4)** | ATP · Hypoxanthine(XO 기질) · ROS · GSH |
+| **세뇨관 질량 (3)** | 생존(TUB) · 손상(INJ) · 소실(DEAD) — 합이 1로 보존 |
+| **염증 (2)** | TNF-α · IL-6 |
+| **기능·바이오마커 (5)** | NGAL · KIM-1 · 혈청 크레아티닌 · Cystatin C · 누적 소변량 |
+| **수복·섬유화 (4)** | Repair capacity · TGF-β1 · Myofibroblast · Fibrosis |
+| **독성 전달 (1)** | CISEFF (백금 손상 신호, 지연 전달) |
 
-### 치료 시나리오 (7개)
-1. **IRI — 무치료**: 자연 경과 대조군
-2. **IRI + Furosemide 40mg IV q12h**: 이뇨제 전략 (NKCC2 억제)
-3. **IRI + Norepinephrine**: 혈압 지지 → RBF 자동조절 회복
-4. **IRI + NAC 예방투여**: GSH 보충 → ROS 제거 → 산화손상↓
-5. **SA-AKI — 무치료**: 패혈증 자연경과
-6. **SA-AKI + NE + Furosemide + CRRT**: 복합 중재 전략
-7. **신독성 AKI (시스플라틴)**: 장기 AKI-to-CKD 전환 모니터링
+GFR은 상태가 아니라 신혈류 × 여과 가능 세뇨관 질량 × 세뇨관사구체 되먹임 항으로 계산되고,
+크레아티닌은 생성(≈1.3 g/일)과 GFR·CRRT 청소율의 질량 균형으로 움직입니다.
+무자극 기저 상태는 180일 동안 변화가 없는 진짜 정상상태입니다.
+
+### 치료 시나리오 (12개)
+1. **무자극 대조군** — 정상상태 확인
+2. **중등도 IRI (심장수술형)** — KDIGO 1단계, 7일 내 회복
+3. **중증 IRI** — KDIGO 2–3단계
+4. **IRI + Furosemide 40 mg IV q12h** — 소변량↑, 회복은 변화 없음
+5. **IRI + NAC 정주 프로토콜** — GSH 보충, 신기능 이득 없음
+6. **중등도 패혈증 연관 AKI**
+7. **패혈성 쇼크 (승압제 없음)**
+8. **패혈성 쇼크 + Norepinephrine**
+9. **패혈성 쇼크 + NE + CRRT**
+10. **시스플라틴 75 mg/m² 1주기** — 7–10일째 크레아티닌 최고
+11. **시스플라틴 3주기 (q3w)**
+12. **중증 IRI 90일 추적** — AKI-to-CKD 전환 (eGFR 58, 섬유화 17 %)
 
 ### 임상시험 보정 파라미터
 | 참고 임상시험 | 보정 데이터 |
@@ -89,15 +103,17 @@
 | Meersch et al. ICM 2017 | TIMP-2·IGFBP7 prediction cutoff |
 | Felker et al. NEJM 2011 | Furosemide dose-response in decongestion |
 
-### Shiny 대시보드 (6 탭)
+### Shiny 대시보드 (8 탭)
 | 탭 | 내용 |
 |----|------|
-| ① 환자 프로파일 | AKI 아형 선택, 위험인자, KDIGO 병기 기준표, 개요 그래프 |
-| ② Drug PK | Furosemide 혈중농도, NKCC2 억제율, NE/NAC 농도, 이뇨반응 |
-| ③ 신장 바이오마커 | NGAL, KIM-1, Cystatin C vs Cr, 세뇨관 세포 활력, ROS/GSH |
-| ④ 임상 엔드포인트 | eGFR 궤적, AKI Stage 시계열, 소변량, IL-6/TNF-α |
-| ⑤ 시나리오 비교 | 전체 7개 시나리오 GFR·sCr·NGAL 비교 + 임상요약표 |
-| ⑥ AKI-to-CKD | TGF-β1, 근섬유모세포, 섬유화 지수, 장기(30일) GFR, CKD 위험도 |
+| ① 환자 프로파일 | 아형·중증도·치료 선택, KDIGO 병기 요약, 개요 그래프 |
+| ② Drug PK | Furosemide · NAC · Norepinephrine · 백금(혈장/신조직) 농도 |
+| ③ 세뇨관 생물학 | ATP · ROS · GSH · 복합 스트레스, 세뇨관 질량 3분획 |
+| ④ 임상 엔드포인트 | eGFR · sCr · MAP, 6시간 소변량과 KDIGO 역치 |
+| ⑤ 바이오마커 | NGAL · KIM-1 · Cystatin C · TNF-α · IL-6 |
+| ⑥ 시나리오 비교 | 내장 12개 시나리오의 sCr 곡선과 요약표 |
+| ⑦ AKI-to-CKD | TGF-β1 · 근섬유모세포 · 섬유화 · 수복능, 90일 결과 |
+| ⑧ 보정 | `aki_calibration.csv` 문헌 대비 비교표 |
 
 ---
 
@@ -109,14 +125,14 @@ install.packages(c("mrgsolve", "dplyr", "ggplot2", "tidyr"))
 source("aki_mrgsolve_model.R")
 
 # 2) Shiny 앱 실행
-install.packages(c("shiny", "shinydashboard", "mrgsolve", "DT"))
+install.packages(c("shiny", "mrgsolve", "ggplot2", "dplyr", "tidyr"))
 shiny::runApp("aki_shiny_app.R")
 ```
 
 ```bash
 # 3) 기계론적 지도 재렌더링
-sfdp -Tsvg -Goverlap=prism aki_qsp_model.dot -o aki_qsp_model.svg
-sfdp -Tpng -Goverlap=prism -Gdpi=150 aki_qsp_model.dot -o aki_qsp_model.png
+dot -Tsvg aki_qsp_model.dot -o aki_qsp_model.svg
+dot -Tpng -Gdpi=150 aki_qsp_model.dot -o aki_qsp_model.png
 ```
 
 ---
@@ -125,22 +141,31 @@ sfdp -Tpng -Goverlap=prism -Gdpi=150 aki_qsp_model.dot -o aki_qsp_model.png
 
 | 약물 | 모델 특성 |
 |------|---------|
-| **Furosemide** | 2구획 PK · OAT1/3 활성분비 → 세뇨관내 농도 결정 · NKCC2 IC50=0.5 mg/L · AKI 시 OAT 발현↓ → 이뇨 저항 |
-| **Norepinephrine** | 1구획 PK (t½ ~2.5분) · α1-수용체 → MAP↑ → 구심성 세동맥 자동조절 → RBF 회복 |
-| **N-Acetylcysteine** | 1구획 PK · Cysteine 전구체 → GSH 보충 · thiol-NO 교환 → eNOS↑ |
-| **CRRT** | 3 L/h (~50 mL/min) 크레아티닌 제거 · IL-6 흡착(0.5 L/h) · 체액 균형 조절 |
+| **Furosemide** | 2구획 PK (CL 8.4 L/h, t½ 2 h) · OAT1/3 분비로 결정되는 관내 전달 · 소변량은 늘지만 GFR·회복은 변화 없음 (Cantarovich 2004, Ho 2010) |
+| **Norepinephrine** | 1구획 PK (t½ ~2.5분) · Emax로 MAP↑ → 자동조절 회복 (SEPSISPAM 목표 65–75 mmHg) |
+| **N-Acetylcysteine** | 1구획 PK (150 mg/kg 후 최고 ~310 mg/L) · GSH 합성 촉진 · 신기능 이득 없음 (ACT, PRESERVE) |
+| **Cisplatin** | 유리 백금 2구획 + OCT2 매개 신조직 축적 + 지연 손상 신호(CISEFF) → 7–10일째 크레아티닌 최고 |
+| **CRRT** | 유출량(mL/kg/h) × 체중으로 계산한 크레아티닌 청소 · IL-6 제거 · 25 vs 40 mL/kg/h 차이 없음 (RENAL, ATN) |
 
 ---
 
 ## 참고문헌 요약 (References Summary)
 
-55개 PubMed 문헌, 16개 섹션으로 분류:
+88개 PubMed 문헌(전부 검증 완료), 14개 섹션으로 분류:
 - 역학·부담(4), KDIGO 기준(2), IRI 병태생리(5), 신독성(3), 패혈증-AKI(3),
   산화스트레스·미토콘드리아(4), 염증(3), 바이오마커(5), Furosemide(3),
   Vasopressors(2), NAC(2), CRRT(3), AKI-to-CKD(5), QSP 모델링(4),
   임상시험·가이드라인(4), 바이오마커-유도 예방(3)
 
 전체 목록: [`aki_references.md`](aki_references.md)
+
+---
+
+## 검증 상태 (Validation status)
+
+2026-12-10에 `claude-opus-5-5` 모델로 재검증했습니다. v1은 **FAIL**(모델 객체 생성 불가, 정상상태 부재,
+무자극에서도 신장이 완전히 소실, 문헌 링크 0/55)이었고, 이 디렉토리의 v2가 그 결과물입니다.
+자세한 결함 목록·변경 내역·남은 한계는 [`aki_validation_report.md`](aki_validation_report.md)를 참고하세요.
 
 ---
 

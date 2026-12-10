@@ -1,8 +1,8 @@
 digraph AKI_QSP {
     graph [rankdir=LR, fontname="Helvetica", fontsize=11,
-           label="Acute Kidney Injury (AKI): Comprehensive QSP Mechanistic Map\nIschemia-Reperfusion · Nephrotoxic · Sepsis-Associated · Drug PK/PD · Recovery",
+           label="Acute Kidney Injury (AKI): QSP mechanistic map (v2, 2026-12-10)\nIschaemia-reperfusion · nephrotoxic · sepsis-associated · drug PK/PD · repair and AKI-to-CKD\nNodes marked [state X] are compartments of aki_mrgsolve_model.R; tee arrows denote inhibition",
            labelloc=t, labeljust=c, nodesep=0.3, ranksep=0.7,
-           splines=curved, bgcolor="#F8F9FA"];
+           splines=true, bgcolor="#F8F9FA"];
     node [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=9];
     edge [fontname="Helvetica", fontsize=8, arrowsize=0.7];
 
@@ -47,6 +47,7 @@ digraph AKI_QSP {
         microthromb  [label="Microvascular\nThrombosis / Fibrin", fillcolor="#EF9A9A"];
         peritubcap   [label="Peritubular Capillary\nRarefaction", fillcolor="#90CAF9"];
         outer_med    [label="Outer Medullary\nHypoxia (pO2 < 20 mmHg)", fillcolor="#64B5F6"];
+        shunting     [label="Microvascular shunting /\nheterogeneous perfusion", fillcolor="#64B5F6"];
     }
 
     /* =========================================================
@@ -57,7 +58,7 @@ digraph AKI_QSP {
         style=filled; fillcolor="#FCE4EC"; color="#880E4F";
         fontsize=10; fontcolor="#880E4F";
 
-        atp_depletion [label="ATP Depletion\n(↓ OXPHOS)", fillcolor="#F48FB1"];
+        atp_depletion [label="ATP depletion\n(↓ OXPHOS) [state ATP]", fillcolor="#F48FB1"];
         mito_dysfunc  [label="Mitochondrial\nDysfunction\n(ΔΨm collapse)", fillcolor="#F48FB1"];
         mpt_pore      [label="mPTP Opening\n(Ca²⁺ overload)", fillcolor="#F06292"];
         ros_mito      [label="Mitochondrial ROS\n(O₂•⁻, H₂O₂)", fillcolor="#F06292"];
@@ -73,7 +74,10 @@ digraph AKI_QSP {
         tubular_cast  [label="Intratubular\nCast Formation", fillcolor="#F48FB1"];
         backleak      [label="Tubular Backleak\n(filtrate → blood)", fillcolor="#F48FB1"];
         obstruct_tube [label="Tubular\nObstruction", fillcolor="#F48FB1"];
-        viability     [label="Tubular Cell\nViability (TCV)", fillcolor="#F8BBD0"];
+        viability     [label="Viable tubular mass\n[state TUB]", fillcolor="#F8BBD0"];
+        injured       [label="Injured / dedifferentiated\ntubular mass [state INJ]", fillcolor="#F48FB1"];
+        lost          [label="Lost tubular mass\n(denuded tubule) [state DEAD]", fillcolor="#AD1457", fontcolor=white];
+        xo_sub        [label="Hypoxanthine pool →\nxanthine oxidase burst [state HX]", fillcolor="#F8BBD0"];
     }
 
     /* =========================================================
@@ -84,11 +88,11 @@ digraph AKI_QSP {
         style=filled; fillcolor="#F3E5F5"; color="#4A148C";
         fontsize=10; fontcolor="#4A148C";
 
-        ros_total   [label="Total ROS ↑\n(Superoxide, OH•)", fillcolor="#CE93D8"];
+        ros_total   [label="Total ROS\n(superoxide, OH•) [state ROS]", fillcolor="#CE93D8"];
         nrf2        [label="Nrf2\n(Antioxidant TF)", fillcolor="#AB47BC"];
         ho1         [label="HO-1 / NQO1\n(Cytoprotective)", fillcolor="#9C27B0"];
-        catalase    [label="Catalase /\nSOD ↓", fillcolor="#CE93D8"];
-        glutathione [label="Glutathione (GSH)\nDepletion", fillcolor="#CE93D8"];
+        catalase    [label="SOD / catalase / Prx\n(GSH-independent scavenging)", fillcolor="#CE93D8"];
+        glutathione [label="Glutathione (GSH)\npool [state GSH]", fillcolor="#CE93D8"];
         gpx4        [label="GPx4 ↓\n(Ferroptosis gate)", fillcolor="#AB47BC"];
         lipid_perox [label="Lipid Peroxidation\n(4-HNE, MDA)", fillcolor="#CE93D8"];
         iron_free   [label="Labile Iron Pool ↑\n(Free Fe²⁺)", fillcolor="#AB47BC"];
@@ -268,7 +272,10 @@ digraph AKI_QSP {
     sepsis       -> lps_systemic [label="gram-neg LPS"];
     sepsis       -> damps        [label="DAMPs"];
     sepsis       -> no_synth     [label="iNOS↑ / eNOS↓"];
-    sepsis       -> rbf          [label="vasodilation →\nhypoperfusion", color=red];
+    sepsis       -> shunting     [label="microvascular\nheterogeneity", color=red];
+    sepsis       -> rbf          [label="only when hypotensive;\nRBF often preserved", color=gray, style=dashed];
+    shunting     -> outer_med    [label="O2 delivery↓ without\nglobal RBF fall", color=red];
+    shunting     -> atp_depletion[label="SHUNT term", color=red];
     ischemia     -> rbf          [label="perfusion↓", color=red];
     ischemia     -> atp_depletion[color=red];
     ischemia     -> ros_mito     [color=red];
@@ -293,7 +300,7 @@ digraph AKI_QSP {
     pgs          -> afferent     [label="vasodilat.↓→constrict", color=red, style=dashed];
     adenosine    -> afferent     [label="TGF constrict", color=red];
     gcp          -> gfr          [label="driving pressure↓", color=red];
-    rbf          -> peritubcap   [label="post-injury rarefaction", color=orange];
+    lost         -> peritubcap   [label="post-injury capillary\nrarefaction", color=orange];
     peritubcap   -> outer_med    [color=red];
     outer_med    -> atp_depletion[color=red];
     microthromb  -> peritubcap   [color=red];
@@ -308,8 +315,10 @@ digraph AKI_QSP {
     casp9         -> casp3       [color=red];
     casp3         -> apoptosis   [color=darkred];
     atp_depletion -> necrosis    [label="severe ATP depletion", color=darkred];
+    atp_depletion -> xo_sub      [label="AMP → hypoxanthine", color=orange];
+    xo_sub        -> ros_total   [label="reperfusion burst\n(O2 restored)", color=red];
     ros_mito      -> necrosis    [color=red];
-    gpx4          -> ferroptosis [label="GPx4↓ → lipid perox", color=red, style=dashed];
+    gpx4          -> ferroptosis [label="GPx4 restrains\nlipid peroxidation", color=blue, arrowhead=tee];
     iron_free     -> ferroptosis [color=red];
     lipid_perox   -> ferroptosis [color=red];
     atp_depletion -> loss_polarity [color=red];
@@ -318,17 +327,29 @@ digraph AKI_QSP {
     tight_junc    -> backleak    [label="paracellular leak", color=red];
     tubular_cast  -> obstruct_tube[color=red];
     obstruct_tube -> backleak    [color=orange];
-    apoptosis     -> viability   [color=red];
-    necrosis      -> viability   [color=red];
-    ferroptosis   -> viability   [color=red];
-    viability     -> gfr         [label="effective\nfiltering↓", color=red];
+    atp_depletion -> injured     [label="necrotic arm KINJ_A", color=darkred];
+    ros_total     -> injured     [label="oxidative arm KINJ_S", color=red];
+    tnfa          -> injured     [label="inflammatory arm", color=red];
+    viability     -> injured     [label="hazard hz", color=red];
+    apoptosis     -> lost        [color=darkred];
+    necrosis      -> lost        [color=darkred];
+    ferroptosis   -> lost        [color=darkred];
+    injured       -> apoptosis   [label="death term KDEATH", color=red];
+    injured       -> viability   [label="redifferentiation\nKREDIF x REPAIR", color=green];
+    lost          -> viability   [label="regeneration KREGEN\n(blocked by scar)", color=green];
+    viability     -> gfr         [label="filtering mass\n(TUB + 0.2 INJ)", color=blue];
+    injured       -> gfr         [label="partial filtration", color=blue, style=dashed];
+    lost          -> gfr         [label="nephron loss", color=red, arrowhead=tee];
+    injured       -> backleak    [label="backleak and TGF\n(K_TGF)", color=red];
 
     /* OXIDATIVE STRESS internal */
     ros_mito -> ros_total  [color=purple];
     nox_enzymes -> ros_total[color=purple];
-    ros_total -> catalase   [label="deplete", color=red];
-    ros_total -> glutathione[label="oxidize", color=red];
-    glutathione -> gpx4     [label="GSH substrate", color=blue];
+    ros_total -> catalase   [label="consumption at high flux", color=red, arrowhead=tee];
+    ros_total -> glutathione[label="oxidation (KGOX)", color=red, arrowhead=tee];
+    glutathione -> gpx4     [label="GSH is the GPx4 substrate", color=blue];
+    catalase    -> ros_total[label="GSH-independent removal\n(KROS0)", color=blue, arrowhead=tee];
+    glutathione -> ros_total[label="GSH-dependent removal\n(KROSG)", color=blue, arrowhead=tee];
     ros_total -> lipid_perox[color=red];
     ros_total -> nrf2       [label="stress activate", color=blue];
     nrf2      -> ho1        [label="transcription", color=blue];
@@ -358,7 +379,7 @@ digraph AKI_QSP {
     mcp1         -> macrophage  [label="recruit M1", color=orange];
     macrophage   -> tnfa   [label="M1 cytokines", color=red];
     complement   -> microthromb [label="C5b-9", color=red];
-    il10         -> nfkb   [label="inhibit", color=blue, style=dashed];
+    il10         -> nfkb   [label="inhibit", color=blue, style=dashed, arrowhead=tee];
     il6          -> il10   [label="feedback", color=blue];
     tnfa         -> apoptosis [label="extrinsic path\n(Casp8)", color=red];
     tnfa         -> no_synth  [label="iNOS induction\n(high dose→NO toxicity)", color=orange];
@@ -372,14 +393,15 @@ digraph AKI_QSP {
     urine_out    -> aki_stage  [label="KDIGO Cr-indep", color=red];
     aki_stage    -> kfre       [color=red];
     aki_stage    -> mortality  [color=red];
-    backleak     -> scr        [label="falsely elev.", color=orange];
+    backleak     -> gfr        [label="effective clearance↓", color=red, arrowhead=tee];
     fluid_bal    -> volume_over[color=orange];
-    viability    -> ngal       [label="tubular injury\nexpression↑", color=orange];
-    viability    -> kim1       [label="tubular shedding↑", color=orange];
+    injured      -> ngal       [label="NGAL induction in\ninjured cells (2-6 h)", color=orange];
+    injured      -> kim1       [label="KIM-1 shedding (24-48 h)", color=orange];
+    lost         -> kim1       [color=orange, style=dashed];
     il1b         -> il18_urine [color=orange];
     gfr          -> cystatin_c [label="inverse filter", color=red];
-    viability    -> timp2_igfbp7 [label="G2/M arrest marker", color=orange];
-    viability    -> l_fabp     [color=orange];
+    injured      -> timp2_igfbp7 [label="G2/M arrest marker", color=orange];
+    injured      -> l_fabp     [color=orange];
 
     /* FUROSEMIDE */
     fur_oral  -> fur_central [color=navy];
@@ -387,30 +409,31 @@ digraph AKI_QSP {
     fur_central -> fur_tubule [label="OAT1/3 secretion\n(active)", color=navy];
     fur_tubule  -> fur_nkcc2  [label="NKCC2 block", color=navy];
     fur_nkcc2   -> fur_naexcr [color=navy];
-    fur_naexcr  -> urine_out  [label="diuresis↑", color=navy];
+    fur_naexcr  -> urine_out  [label="diuresis↑ (model 1.6x)", color=navy];
+    fur_naexcr  -> gfr        [label="no effect on GFR or recovery\n(Cantarovich 2004; Ho 2010)", color=gray, style=dotted];
     fur_naexcr  -> fluid_bal  [label="volume reduction", color=navy];
-    viability   -> fur_resist  [label="tubular atrophy↓\nOAT expression↓", color=gray];
+    injured     -> fur_resist  [label="OAT secretion falls →\ndiuretic resistance", color=gray];
     fur_resist  -> fur_tubule  [label="↓secretion efficacy", color=gray, style=dashed];
 
     /* VASOPRESSORS */
     norepi_dose -> norepi_pk  [color=brown];
     norepi_pk   -> alpha1_rec [label="α1 agonism", color=brown];
-    alpha1_rec  -> rbf        [label="MAP↑→\nafferent autoregulation", color=blue];
+    alpha1_rec  -> rbf        [label="MAP↑ → autoregulation\n(SEPSISPAM 65-75 mmHg)", color=blue];
     fluidIV     -> rbf        [label="preload restoration", color=blue];
     fluidIV     -> fluid_bal  [color=blue];
     nac_dose    -> nac_pk     [color=teal];
     nac_pk      -> nac_gsh    [label="cysteine precursor", color=teal];
     nac_pk      -> nac_no     [label="thiol-NO exchange", color=teal];
     nac_gsh     -> glutathione [label="GSH↑", color=blue];
-    nac_no      -> no_synth   [label="eNOS↑→vasodilat.", color=blue];
-    sodium_bic  -> ros_total  [label="pH↑→ Fenton↓", color=blue, style=dashed];
+    nac_no      -> no_synth   [label="proposed thiol-NO effect; not\nmodelled (ACT, PRESERVE null)", color=gray, style=dotted];
+    sodium_bic  -> ros_total  [label="experimental; not modelled", color=gray, style=dotted, arrowhead=tee];
     crrt        -> scr        [label="creatinine clearance↑", color=blue];
     crrt        -> fluid_bal  [label="volume removal", color=blue];
     crrt        -> il6        [label="cytokine adsorption", color=blue, style=dashed];
     crrt        -> hyperkalemia [label="K+ clearance", color=blue];
     ihd         -> scr        [label="intermittent clearance", color=blue];
     deferoxam   -> iron_free  [label="chelate Fe²⁺", color=blue];
-    deferoxam   -> ferroptosis [label="inhibit", color=blue, style=dashed];
+    deferoxam   -> ferroptosis [label="experimental; not modelled", color=gray, style=dotted, arrowhead=tee];
 
     /* REPAIR */
     recovery_gfr -> renal_recov  [label="complete", color=green];
@@ -426,6 +449,7 @@ digraph AKI_QSP {
     redifferen  -> recovery_gfr  [color=green];
     il10        -> egf_axis      [label="repair cytokine", color=green, style=dashed];
     viability   -> dedifferen    [label="surviving cells", color=blue];
+    dedifferen  -> injured       [color=gray, style=dashed];
 
     /* MALADAPTIVE REPAIR → CKD */
     maladaptive -> tgfb        [color=red];
@@ -465,5 +489,39 @@ digraph AKI_QSP {
     /* CROSS-LINKS */
     il6         -> cystatin_c  [label="inflammation\nbias (minor)", color=gray, style=dashed];
     acidosis    -> mito_dysfunc[label="pH↓→ mtDNA\ndamage", color=orange, style=dashed];
-    crrt        -> maladaptive [label="early CRRT may\nlimit", color=blue, style=dashed];
+    crrt        -> maladaptive [label="no effect on recovery in RCTs\n(AKIKI, ELAIN, STARRT-AKI)", color=gray, style=dotted];
+
+    /* =========================================================
+       CLUSTER 13: ODE STATES OF aki_mrgsolve_model.R (v2)
+       ========================================================= */
+    subgraph cluster_states {
+        label="⑬ ODE states of the mrgsolve model (27 compartments)";
+        style=filled; fillcolor="#ECEFF1"; color="#263238";
+        fontsize=10; fontcolor="#263238";
+        node [shape=note, fillcolor="#CFD8DC", fontsize=8];
+
+        st_pk    [label="Drug PK (8)\nFUR_GUT · FUR_CEN · FUR_PER\nNE_CEN · NAC_CEN\nCIS_CEN · CIS_PER · CIS_KID"];
+        st_energy[label="Energy and redox (4)\nATP · HX · ROS · GSH"];
+        st_mass  [label="Tubular mass (3)\nTUB · INJ · DEAD\n(sum conserved at 1)"];
+        st_inf   [label="Inflammation (2)\nTNF · IL6"];
+        st_bm    [label="Biomarkers and function (5)\nNGAL · KIM1 · CRE · CYSC · UO"];
+        st_rep   [label="Repair and fibrosis (4)\nREPAIR · TGFB · MYO · FIB"];
+        st_cis   [label="Toxicity transduction (1)\nCISEFF (platinum injury signal)"];
+
+        st_pk -> st_energy [style=invis];
+        st_energy -> st_mass [style=invis];
+        st_mass -> st_inf [style=invis];
+        st_inf -> st_bm [style=invis];
+        st_bm -> st_rep [style=invis];
+        st_rep -> st_cis [style=invis];
+    }
+
+    /* map the state groups onto the mechanism nodes */
+    st_energy -> atp_depletion [color="#607D8B", style=dashed, arrowhead=none];
+    st_mass   -> viability     [color="#607D8B", style=dashed, arrowhead=none];
+    st_inf    -> il6           [color="#607D8B", style=dashed, arrowhead=none];
+    st_bm     -> ngal          [color="#607D8B", style=dashed, arrowhead=none];
+    st_rep    -> tgfb          [color="#607D8B", style=dashed, arrowhead=none];
+    st_pk     -> fur_central   [color="#607D8B", style=dashed, arrowhead=none];
+    st_cis    -> nephrotoxins  [color="#607D8B", style=dashed, arrowhead=none];
 }
