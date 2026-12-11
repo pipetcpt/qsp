@@ -1,488 +1,612 @@
-## ============================================================
-## Alpha-1 Antitrypsin Deficiency (AATD) — QSP mrgsolve Model
-## ============================================================
-## Disease:  Alpha-1 Antitrypsin Deficiency (PIZZZ genotype)
-## Author:   Claude Code Routine (CCR)
-## Date:     2026-06-24
-## Version:  1.0
+## ============================================================================
+## Alpha-1 Antitrypsin Deficiency (AATD, PI*ZZ) — QSP model
+## ============================================================================
+## Version : 2.0 (2026-12-11) — rebuilt during scheduled validation.
+##           v1.0 (2026-06-24) did not compile and is described in
+##           aatd_validation_report.md.
+## Units   : time in days; AAT amounts in micromol, AAT concentrations in uM
+##           (1 uM AAT = 52 mg/L = 5.2 mg/dL); ELF neutrophil elastase in nM;
+##           CT lung density (PD15, TLC) in g/L; FEV1 in L and % predicted;
+##           ALT in U/L; hepatic globule burden on the 0-9 PAS-D score.
 ##
-## Pathways modelled:
-##  1. Hepatic Z-AAT protein synthesis, misfolding, polymer accumulation
-##  2. Serum AAT distribution (plasma, ELF) — 2-compartment PK
-##  3. Pulmonary protease–antiprotease balance (NE, MMP-12)
-##  4. Elastin degradation → emphysema progression → FEV1 decline
-##  5. Hepatic fibrosis cascade (ER stress → HSC → collagen)
-##  6. Drug PK/PD: augmentation, siRNA, NE inhibitor, gene therapy
+## Structure (23 ODE states)
+##   PK      AAT_C, AAT_P                serum AAT (central/peripheral)
+##           ELF_A                       epithelial lining fluid AAT
+##           SIR_D, SIR_E                fazirsiran depot / RISC effect
+##           NEI_D, NEI_C                alvelestat depot / central
+##           AAV_E                       investigational AAV expression
+##   Lung    PMN, IL8, NE, MMP12         protease-antiprotease balance
+##           VAL360, DESM                NE activity biomarkers
+##           DENS, FEV1                  CT lung density, spirometry
+##   Liver   Z_ER, Z_POL, ERS            Z-AAT monomer, polymer, ER stress
+##           ALT, HSC, COLL, FIB         injury, stellate cells, fibrosis
+##   Book    CUMEL                       cumulative elastin loss (mass-balance)
 ##
-## Calibration references:
-##  - Dirksen A et al. (2009) AJRCCM 179:1025-1032 [EXACTLE trial]
-##  - Chapman KR et al. (2015) Lancet Resp Med [RAPID trial]
-##  - Stoller JK & Aboussouan LS (2005) Lancet 365:2225-2236
-##  - Lomas DA et al. (2016) Eur Respir J 48:1526-1537
-##  - Strnad P et al. (2020) Gut 69:1563-1572 [Fazirsiran Phase 2]
-##  - McElvaney NG et al. (2020) NEJM 382:1317-1327 [Alvelestat]
-## ============================================================
+## Calibration anchors (all PMIDs verified against PubMed, see
+## aatd_references.md):
+##   Wewers 1987 NEJM 3494198      ZZ serum AAT 30 mg/dL (5.8 uM) -> trough
+##                                 126 mg/dL on 60 mg/kg/wk; anti-NE capacity
+##                                 5.4 -> 13.3 uM; ELF AAT 0.46 -> 1.89 uM (d6)
+##   Chapman 2015 Lancet 26026936  RAPID: lung density (PD15, TLC) -2.19 g/L/yr
+##                                 placebo vs -1.45 g/L/yr A1PI (diff 0.74,
+##                                 95% CI 0.06-1.42)
+##   McElvaney 2017 LRM 27916480   RAPID-OLE: delayed start -2.26 -> -1.26 g/L/yr
+##   Dirksen 1999 AJRCCM 10556107  Danish-Dutch, 250 mg/kg q4wk: 2.6 vs 1.5 g/L/yr
+##   NHLBI Registry 1998 9655706   FEV1 decline 54 mL/yr; 5-yr mortality 19 %
+##   Strnad 2022 NEJM 35748699     fazirsiran: liver Z-AAT -83 %, serum nadir
+##                                 -90 %, globule score 7.4 -> 2.3, ALT normalised
+##   Wells 2025 ERJ 40967767       alvelestat 240 mg bid: >90 % blood NE
+##                                 suppression and lower Aa-Val360/desmosine;
+##                                 120 mg bid: NE suppressed, biomarkers unchanged
+## ============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(patchwork)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-## ── Model Code ───────────────────────────────────────────────
+AATD_MW_KDA <- 52      # alpha-1 antitrypsin monomer, kDa
+AATD_WT     <- 70      # reference body weight, kg
+
+## mg/kg of A1PI -> micromol for a WT-kg patient
+aatd_amt <- function(mg_per_kg, wt = AATD_WT) mg_per_kg * wt / AATD_MW_KDA
+
 code <- '
-$PROB Alpha-1 Antitrypsin Deficiency QSP Model v1.0
+$PROB Alpha-1 antitrypsin deficiency (PI*ZZ) QSP model v2.0
 
-$PARAM
-// ── HEPATIC Z-AAT PROTEIN DYNAMICS ──────────────────────────
-k_ZAAT_synth   = 0.070   // Z-AAT synthesis rate in ER (fraction of M-AAT), ZZ genotype
-k_MAAT_synth   = 1.000   // Basal M-AAT synthesis rate (relative units, used for aug therapy)
-k_poly         = 0.45    // Polymerization rate constant (per day)
-k_ERAD         = 0.15    // ERAD clearance of monomeric Z-AAT (per day)
-k_auto         = 0.08    // Autophagic clearance of polymer (per day)
-k_liver_inj    = 0.012   // Polymer → hepatocyte injury rate
-k_ERstress     = 0.18    // ER stress from polymer accumulation (per day)
+$PARAM @annotated
+// ---- serum AAT disposition (fitted to Wewers 1987 augmentation PK) --------
+CL      : 0.44  : Serum AAT clearance (L/d)
+VC      : 3.50  : Central volume (L)
+Q       : 1.00  : Intercompartmental clearance (L/d)
+VP      : 3.00  : Peripheral volume (L)
+SYN_Z   : 2.55  : Endogenous Z-AAT secretion (umol/d, PI*ZZ)
+FF_Z    : 0.93  : Anti-NE active fraction of endogenous Z-AAT (-)
+FF_AUG  : 0.43  : Anti-NE active fraction of infused plasma-derived A1PI (-)
+KELF    : 3.00  : ELF AAT equilibration rate (1/d)
+RELF    : 0.080 : Steady-state ELF:serum AAT ratio (-)
 
-// ── SERUM AAT PK (2-compartment, from Prolastin PK studies) ──
-k10_aug        = 0.052   // Elimination rate from central compartment (per day)
-k12_aug        = 0.032   // Central → peripheral transfer (per day)
-k21_aug        = 0.022   // Peripheral → central transfer (per day)
-V1_aug         = 3.76    // Central Vd (L/kg)
-// Natural Z-AAT secretion from ZZ hepatocytes
-ZAAT_sec_rate  = 0.35    // Z-AAT secretion rate (mg/dL/day); normal M-AAT ~5 mg/dL/day
-k_AAT_elim     = 0.154   // AAT elimination from serum (per day, t1/2 ~4.5d)
-r_ELF_plasma   = 0.10    // ELF/plasma ratio (lung epithelial lining fluid)
+// ---- lung protease-antiprotease balance ----------------------------------
+KIN_PMN : 0.50  : Lung neutrophil influx (1/d, normalised pool)
+KOUT_PMN: 0.50  : Lung neutrophil egress (1/d)
+CHEMO   : 0.35  : IL-8 driven neutrophil recruitment (-)
+KIN_IL8 : 1.00  : IL-8 production (1/d, normalised)
+KOUT_IL8: 1.00  : IL-8 elimination (1/d)
+AMP_IL8 : 0.004 : NE-driven IL-8 amplification (1/nM)
+KREL_NE : 672   : NE release per unit neutrophil (nM/d)
+KASS_NE : 18.0  : AAT-NE association (1/uM/d, ELF)
+KCL_NE  : 2.0   : AAT-independent NE clearance (1/d)
+KIN_M12 : 1.00  : MMP-12 release from macrophages (1/d, normalised)
+KOUT_M12: 1.00  : MMP-12 elimination (1/d)
+AMP_M12 : 0.003 : NE-driven MMP-12 induction (1/nM)
+SMOKE   : 1.00  : Smoking multiplier on neutrophil influx and MMP-12 (1 = ex-smoker)
 
-// ── NEUTROPHIL-MEDIATED PROTEOLYSIS (LUNG) ───────────────────
-k_PMN_base     = 0.10    // Basal neutrophil influx rate (cells/uL/day normalized)
-k_IL8_recruit  = 0.08    // IL-8-driven PMN recruitment amplification
-k_PMN_egress   = 0.35    // PMN removal rate from lung (per day)
-k_NE_release   = 0.55    // NE release per PMN unit (per day)
-k_NE_elim      = 0.40    // NE elimination (complex formation + degradation, per day)
-k_NE_AAT_inhib = 0.60    // Rate of AAT-NE complex formation (inhibition efficiency)
-k_MMP12_base   = 0.05    // MMP-12 basal secretion rate (macrophage)
-k_MMP12_NE     = 0.03    // NE → MMP-12 activation
-k_MMP12_elim   = 0.25    // MMP-12 elimination rate
+// ---- biomarkers of NE activity -------------------------------------------
+KVAL    : 0.60  : Aa-Val360 formation per nM free NE (nM/d)
+KOUT_VAL: 0.60  : Aa-Val360 elimination (1/d)
+KDESM   : 1.00  : Desmosine release per unit elastin loss (-)
+KOUT_DES: 1.00  : Desmosine elimination (1/d)
 
-// ── ELASTIN & EMPHYSEMA ──────────────────────────────────────
-Elastin0       = 100.0   // Normal elastin content (normalized to 100%)
-k_elastin_deg  = 0.012   // NE + MMP12-driven elastin degradation (per unit enzyme)
-k_elastin_syn  = 0.002   // Elastin repair synthesis rate
-FEV1_0         = 95.0    // Baseline FEV1 % predicted (ZZ adult, pre-symptom)
-k_FEV1_Edecay  = 0.22    // FEV1 sensitivity to elastin loss
-annual_decline_base = 0.25 // Annual FEV1 decline with no therapy (fraction/yr)
-k_FEV1_exacer  = 4.5     // FEV1 loss per hospitalized exacerbation (%)
+// ---- lung structure and function -----------------------------------------
+DMAX_NE : 3.46   : Maximum NE-driven density loss (g/L/yr)
+KM_NE   : 100    : Free NE giving half-maximal destruction (nM)
+KD_M12  : 0.435  : Density loss per unit MMP-12 (g/L/yr)
+DENS_MIN: 8.0    : Lower bound of CT lung density (g/L)
+FEV1_PR : 3.60   : Predicted FEV1 (L)
+KF_DENS : 0.0180 : FEV1 loss per g/L of density loss (L per g/L)
+KF_BASE : 0.0146 : Density-independent FEV1 decline (L/yr)
 
-// ── HEPATIC FIBROSIS CASCADE ─────────────────────────────────
-k_HSC_activ    = 0.025   // HSC activation rate (per unit injury)
-k_HSC_deactiv  = 0.08    // HSC spontaneous deactivation
-k_coll_synth   = 0.035   // Collagen synthesis per activated HSC
-k_coll_deg     = 0.018   // MMP-mediated collagen degradation
-k_fibrosis_p   = 0.010   // Liver fibrosis progression rate
-k_fibrosis_r   = 0.005   // Liver fibrosis regression (slow)
-TGFb_max       = 2.5     // Max TGF-β1 from activated HSC
-EC50_TGFb      = 0.5     // EC50 for TGF-β1 effect
+// ---- hepatic Z-AAT handling ----------------------------------------------
+SYN_ER  : 10.0  : Z-AAT entry into the ER (relative units/d)
+KPOLY   : 0.0045: Polymerisation of ER Z-AAT (1/d)
+KERAD   : 0.45  : ERAD of monomeric Z-AAT (1/d)
+KAUTO   : 0.0045: Autophagic clearance of Z polymer (1/d, t1/2 ~154 d)
+KERS    : 0.10  : ER stress generation per unit polymer (1/d)
+KOUT_ERS: 0.10  : ER stress resolution (1/d)
+KALT    : 6.0   : ALT release per unit ER stress (U/L/d)
+KOUT_ALT: 0.10  : ALT elimination (1/d)
+KHSC    : 0.030 : Stellate cell activation per unit ER stress (1/d)
+KOUT_HSC: 0.030 : Stellate cell deactivation (1/d)
+HSC_MAX : 3.00  : Maximum activated stellate cell pool (-)
+KCOL    : 0.020 : Collagen synthesis per unit activated HSC (1/d)
+KOUT_COL: 0.020 : Collagen degradation (1/d)
+COL_HOM : 0.7470: Collagen set point at which fibrosis is stable (-)
+KFIB    : 0.0720: METAVIR stage change per unit collagen excess (1/d)
+IRR_FRAC: 0.40  : Fraction of established fibrosis that cannot regress (-)
 
-// ── DRUG PK PARAMETERS ───────────────────────────────────────
-// AAT Augmentation (IV, 60 mg/kg/week; MW ~52000 Da)
-F_aug          = 1.00    // IV bioavailability
-ka_aug         = 9999    // IV bolus (rate → infinity)
+// ---- fazirsiran (GalNAc-siRNA, Strnad 2022) ------------------------------
+KA_SIR  : 0.50  : Fazirsiran absorption from SC depot (1/d)
+KOUT_SIR: 0.0115: RISC-loaded siRNA loss (1/d, t1/2 ~60 d)
+EMAX_SIR: 0.93  : Maximum SERPINA1 knockdown (-)
+EC50_SIR: 18.0  : Fazirsiran effect-site EC50 (effect units)
 
-// siRNA (Fazirsiran GalNAc-siRNA, SQ 200 mg q12wk)
-k_siRNA_on     = 0.003   // siRNA onset effect rate (per day)
-k_siRNA_off    = 0.007   // siRNA wane rate (per day)
-Emax_siRNA     = 0.88    // Max SERPINA1 mRNA suppression (88%)
-EC50_siRNA     = 0.35    // EC50 for siRNA effect compartment
+// ---- alvelestat (oral NE inhibitor, Wells 2025) --------------------------
+KA_NEI  : 12.0  : Alvelestat absorption (1/d)
+CL_NEI  : 600   : Alvelestat CL/F (L/d)
+V_NEI   : 126   : Alvelestat V/F (L, terminal t1/2 ~3.5 h)
+EMAX_NEI: 0.97  : Maximum NE inhibition (-)
+IC50_NEI: 0.170 : Alvelestat IC50 (mg/L)
+HILL_NEI: 2.0   : Hill coefficient of NE inhibition (-)
 
-// NE Inhibitor (Alvelestat 60 mg BID oral)
-ka_NEi         = 1.20    // NE inhibitor absorption rate (per day)
-k_NEi_elim     = 2.40    // NE inhibitor elimination (t1/2 ~7h; CL/F)
-Emax_NEi       = 0.75    // Max NE suppression
-EC50_NEi       = 0.18    // EC50 (µg/mL normalized)
+// ---- investigational AAV gene transfer -----------------------------------
+KON_AAV : 0.10  : Rise of AAV-driven M-AAT expression (1/d)
+KOFF_AAV: 0.00040: Loss of AAV-driven expression (1/d)
+AAV_SYN : 0.0   : Steady-state M-AAT expression from AAV (umol/d)
 
-// Gene therapy (sustained AAT; single administration)
-k_gene_onset   = 0.005   // Gene expression rise rate (per day)
-k_gene_wane    = 0.00050 // Gene therapy wane (very slow; years)
-Emax_gene      = 0.90    // Fraction of normal M-AAT restored
+// ---- patient descriptors --------------------------------------------------
+DENS0   : 45.0  : Baseline CT lung density PD15 at TLC (g/L)
+FEV10   : 1.70  : Baseline FEV1 (L)
+FIB0    : 2.00  : Baseline METAVIR fibrosis stage (0-4)
+GLOB0   : 7.40  : Baseline hepatic globule score (0-9) at reference polymer
+AUG_ON  : 0     : Flag, augmentation given as events (bookkeeping only)
 
-$INIT
-// Hepatic compartments
-ZAAT_ER      = 5.0    // Z-AAT in ER (relative polymer units)
-ZAAT_Poly    = 2.0    // Z-AAT polymer accumulation
-HSC_act      = 0.10   // Activated hepatic stellate cells (relative)
-Liver_coll   = 0.50   // Hepatic collagen (relative, F1 baseline)
-Liver_fib    = 0.10   // Fibrosis index (0-4 Metavir scale approximation)
+$CMT @annotated
+AAT_C  : Endogenous Z-AAT, central (umol)
+AAT_P  : Endogenous Z-AAT, peripheral (umol)
+AUG_C  : Infused A1PI, central (umol)
+AUG_P  : Infused A1PI, peripheral (umol)
+ELF_A  : ELF endogenous Z-AAT (uM)
+ELF_G  : ELF infused A1PI (uM)
+PMN    : Lung neutrophils (normalised, 1 = PI*ZZ baseline)
+IL8    : Lung IL-8 (normalised)
+NE     : Free neutrophil elastase in ELF (nM)
+MMP12  : Lung MMP-12 (normalised)
+VAL360 : Plasma Aa-Val360 (nM)
+DESM   : Desmosine/isodesmosine (normalised)
+DENS   : CT lung density PD15 at TLC (g/L)
+FEV1   : FEV1 (L)
+Z_ER   : Hepatocyte ER Z-AAT monomer (relative)
+Z_POL  : Hepatocyte Z-AAT polymer / globule burden (relative)
+ERS    : ER stress (normalised, 1 = PI*ZZ baseline)
+ALT    : Serum ALT (U/L)
+HSC    : Activated hepatic stellate cells (relative)
+COLL   : Hepatic collagen (relative)
+FIB    : METAVIR fibrosis stage (0-4)
+SIR_D  : Fazirsiran SC depot (effect units)
+SIR_E  : Fazirsiran RISC effect site (effect units)
+NEI_D  : Alvelestat gut depot (mg)
+NEI_C  : Alvelestat central (mg)
+AAV_E  : AAV expression effect site (-)
+CUMEL  : Cumulative lung density lost (g/L, bookkeeping)
 
-// Serum AAT (2-compartment)
-AAT_C1       = 5.50   // Serum AAT central (mg/dL, ZZ baseline ~6-8 mg/dL)
-AAT_C2       = 2.50   // Serum AAT peripheral compartment
+$MAIN
+// analytic baselines so that the untreated PI*ZZ patient starts at steady state
+double ss_aat_c = SYN_Z * VC / CL;                     // umol
+AAT_C_0 = ss_aat_c;
+AAT_P_0 = (ss_aat_c / VC) * VP;        // peripheral at the same concentration
+AUG_C_0 = 0.0;
+AUG_P_0 = 0.0;
+ELF_A_0 = RELF * ss_aat_c / VC;
+ELF_G_0 = 0.0;
 
-// Lung compartments
-PMN_lung     = 1.00   // Lung PMN (normalized to 1 = normal)
-IL8_lung     = 0.80   // Lung IL-8 (normalized; mildly elevated in ZZ)
-NE_free      = 0.60   // Free neutrophil elastase (normalized; elevated in ZZ)
-MMP12_lung   = 0.30   // MMP-12 macrophage elastase (normalized)
-Elastin      = 92.0   // Elastin content (% of normal; ZZ starts slightly reduced)
-FEV1_pct     = 90.0   // FEV1 % predicted at model start (adult ZZ)
+// fixed point of the IL-8 / neutrophil / NE loop at baseline
+double elf0 = ELF_A_0 * FF_Z;
+double ne_i = 0.0;
+double il8_i = 1.0;
+double pmn_i = 0.0;
+for (int i = 0; i < 200; i++) {
+  pmn_i = SMOKE * KIN_PMN * (1.0 + CHEMO * il8_i) / KOUT_PMN;
+  ne_i  = KREL_NE * pmn_i / (KASS_NE * elf0 + KCL_NE);
+  il8_i = KIN_IL8 * (1.0 + AMP_IL8 * ne_i) / KOUT_IL8;
+}
+IL8_0   = il8_i;
+PMN_0   = pmn_i;
+NE_0    = ne_i;
+MMP12_0 = SMOKE * KIN_M12 * (1.0 + AMP_M12 * NE_0) / KOUT_M12;
+VAL360_0= KVAL * NE_0 / KOUT_VAL;
 
-// Drug PK compartments
-AUG_C1       = 0.0    // Augmentation drug central
-AUG_C2       = 0.0    // Augmentation drug peripheral
-NEi_A        = 0.0    // NE inhibitor absorption compartment
-NEi_C        = 0.0    // NE inhibitor central
-siRNA_Eff    = 0.0    // siRNA effect compartment
-Gene_Eff     = 0.0    // Gene therapy effect compartment
+Z_ER_0  = SYN_ER / (KPOLY + KERAD);
+Z_POL_0 = KPOLY * Z_ER_0 / KAUTO;
+ERS_0   = 1.0;                                          // normalised to baseline
+ALT_0   = KALT * ERS_0 / KOUT_ALT;
+HSC_0   = KHSC * ERS_0 / (KOUT_HSC + KHSC * ERS_0 / HSC_MAX);
+COLL_0  = KCOL * HSC_0 / KOUT_COL;
+FIB_0   = FIB0;
+DENS_0  = DENS0;
+FEV1_0  = FEV10;
+DESM_0  = 1.0;
 
-// Biomarkers (derived)
-Serum_AAT_uM = 0.0    // Serum AAT µM (calculated; 1 mg/dL ≈ 0.19 µM)
-ELF_AAT_uM   = 0.0    // ELF AAT µM
+// reference polymer burden used to normalise ER stress and the globule score
+double ZPOL_REF = (SYN_ER / (KPOLY + KERAD)) * KPOLY / KAUTO;
 
 $ODE
+// ---------- drug exposure --------------------------------------------------
+dxdt_SIR_D = -KA_SIR * SIR_D;
+dxdt_SIR_E =  KA_SIR * SIR_D - KOUT_SIR * SIR_E;
+double kd_sir = EMAX_SIR * SIR_E / (EC50_SIR + SIR_E);          // SERPINA1 knockdown
 
-// ── 1. AUGMENTATION DRUG PK (2-compartment) ─────────────────
-double dose_aug = self.mtime(0) ; // Handled via event table
-dxdt_AUG_C1 = -k10_aug*AUG_C1 - k12_aug*AUG_C1 + k21_aug*AUG_C2 ;
-dxdt_AUG_C2 =  k12_aug*AUG_C1 - k21_aug*AUG_C2 ;
+dxdt_NEI_D = -KA_NEI * NEI_D;
+dxdt_NEI_C =  KA_NEI * NEI_D - (CL_NEI / V_NEI) * NEI_C;
+double cp_nei = NEI_C / V_NEI;                                   // mg/L
+double cph    = pow(cp_nei, HILL_NEI);
+double inh_ne = EMAX_NEI * cph / (pow(IC50_NEI, HILL_NEI) + cph); // NE inhibition
 
-// ── 2. NE INHIBITOR PK (1-compartment with absorption) ───────
-dxdt_NEi_A = -ka_NEi * NEi_A ;
-dxdt_NEi_C = ka_NEi * NEi_A - k_NEi_elim * NEi_C ;
-double NEi_effect = Emax_NEi * NEi_C / (EC50_NEi + NEi_C) ;
+dxdt_AAV_E = -KOFF_AAV * AAV_E;   // dosed as an effect-site bolus
 
-// ── 3. siRNA EFFECT COMPARTMENT ──────────────────────────────
-// siRNA_dose triggers handled via event table
-dxdt_siRNA_Eff = -k_siRNA_off * siRNA_Eff ;
-double siRNA_inhib = Emax_siRNA * siRNA_Eff / (EC50_siRNA + siRNA_Eff) ;
+// ---------- serum and ELF AAT ---------------------------------------------
+double cc = AAT_C / VC;                                          // uM, endogenous
+double cp = AAT_P / VP;
+double gc = AUG_C / VC;                                          // uM, infused
+double gp = AUG_P / VP;
+dxdt_AAT_C = SYN_Z * (1.0 - kd_sir) + AAV_SYN * AAV_E / (1.0 + AAV_E)
+             - CL * cc - Q * cc + Q * cp;
+dxdt_AAT_P = Q * cc - Q * cp;
+dxdt_AUG_C = -CL * gc - Q * gc + Q * gp;
+dxdt_AUG_P =  Q * gc - Q * gp;
+dxdt_ELF_A = KELF * (RELF * cc - ELF_A);
+dxdt_ELF_G = KELF * (RELF * gc - ELF_G);
+double elf_act = ELF_A * FF_Z + ELF_G * FF_AUG;                  // anti-NE active
 
-// ── 4. GENE THERAPY EFFECT ───────────────────────────────────
-dxdt_Gene_Eff = -k_gene_wane * Gene_Eff ;
-double gene_AAT_frac = Emax_gene * Gene_Eff / (1.0 + Gene_Eff) ;
+// ---------- lung protease-antiprotease balance ----------------------------
+dxdt_PMN   = SMOKE * KIN_PMN * (1.0 + CHEMO * IL8) - KOUT_PMN * PMN;
+dxdt_IL8   = KIN_IL8 * (1.0 + AMP_IL8 * NE) - KOUT_IL8 * IL8;
+dxdt_NE    = KREL_NE * PMN * (1.0 - inh_ne) - KASS_NE * elf_act * NE - KCL_NE * NE;
+dxdt_MMP12 = SMOKE * KIN_M12 * (1.0 + AMP_M12 * NE) - KOUT_M12 * MMP12;
 
-// ── 5. TOTAL SERUM AAT (endogenous + augmentation + gene) ────
-// Z-AAT endogenous secretion from ZZ liver
-double ZAAT_endogenous = ZAAT_sec_rate * (1.0 - siRNA_inhib) ;
-// M-AAT from gene therapy
-double Gene_MAAT = k_MAAT_synth * gene_AAT_frac * 50.0 ; // mg/dL equivalent
-// Augmentation adds external M-AAT (already in AUG_C1 mg/dL)
-double AAT_total_input = ZAAT_endogenous + Gene_MAAT + AUG_C1 ;
+// ---------- lung structure -------------------------------------------------
+double destructible = (DENS - DENS_MIN) / (DENS0 - DENS_MIN);
+if (destructible < 0.0) destructible = 0.0;
+if (destructible > 1.0) destructible = 1.0;
+double dens_loss = destructible *
+                   (DMAX_NE * NE / (KM_NE + NE) + KD_M12 * MMP12) / 365.0;
+dxdt_DENS  = -dens_loss;
+dxdt_CUMEL =  dens_loss;
+dxdt_FEV1  = -(KF_DENS * dens_loss * 365.0 + KF_BASE) / 365.0;
 
-dxdt_AAT_C1 = ZAAT_endogenous + Gene_MAAT - k_AAT_elim * AAT_C1
-              - k12_aug * AAT_C1 + k21_aug * AAT_C2 ;
-dxdt_AAT_C2 =  k12_aug * AAT_C1 - k21_aug * AAT_C2 - k_AAT_elim * AAT_C2 * 0.5;
+dxdt_VAL360 = KVAL * NE - KOUT_VAL * VAL360;
+dxdt_DESM   = KDESM * (dens_loss * 365.0 / 2.19) - KOUT_DES * DESM;
 
-// Clamp AAT_C1 ≥ 0
-double AAT_serum = (AAT_C1 > 0) ? AAT_C1 : 0.01 ;
-
-// ── 6. HEPATIC Z-AAT POLYMER DYNAMICS ────────────────────────
-// ER Z-AAT: produced → polymerizes or degraded by ERAD
-double ZAAT_prod = 8.0 * k_ZAAT_synth * (1.0 - siRNA_inhib) ;
-dxdt_ZAAT_ER = ZAAT_prod - k_poly * ZAAT_ER - k_ERAD * ZAAT_ER ;
-
-// Polymer: formed from ER pool, cleared by autophagy
-dxdt_ZAAT_Poly = k_poly * ZAAT_ER - k_auto * ZAAT_Poly ;
-
-// ── 7. HEPATIC FIBROSIS CASCADE ──────────────────────────────
-double liver_injury_rate = k_liver_inj * ZAAT_Poly ;
-// TGF-β drives HSC activation
-double TGFb1_eff = TGFb_max * HSC_act / (EC50_TGFb + HSC_act) ;
-dxdt_HSC_act = k_HSC_activ * liver_injury_rate
-               + TGFb1_eff * 0.15 * (1.0 - HSC_act / 3.0)
-               - k_HSC_deactiv * HSC_act ;
-// Collagen dynamics
-dxdt_Liver_coll = k_coll_synth * HSC_act - k_coll_deg * Liver_coll ;
-// Metavir-like fibrosis index (0 = none, 4 = cirrhosis)
-double fib_rate = k_fibrosis_p * Liver_coll - k_fibrosis_r * (4.0 - Liver_fib) ;
-dxdt_Liver_fib = (Liver_fib < 4.0) ? fib_rate : 0.0 ;
-
-// ── 8. PULMONARY NEUTROPHIL & CYTOKINE DYNAMICS ──────────────
-// IL-8 feedback loop (NE promotes IL-8 from epithelium)
-double IL8_prod = k_PMN_base + k_NE_AAT_inhib * NE_free * 0.3 ;
-double IL8_elim_rate = 0.30 ;
-dxdt_IL8_lung = IL8_prod - IL8_elim_rate * IL8_lung ;
-
-// PMN: recruited by IL-8, emigrate
-dxdt_PMN_lung = k_PMN_base + k_IL8_recruit * IL8_lung - k_PMN_egress * PMN_lung ;
-
-// ── 9. NEUTROPHIL ELASTASE (FREE) ────────────────────────────
-// AAT anti-NE efficiency based on serum/ELF levels
-double ELF_AAT = AAT_serum * r_ELF_plasma ; // mg/dL in ELF
-double ELF_uM  = ELF_AAT * 0.19 ;           // convert to µM
-// AAT inhibitory efficiency: saturates at adequate AAT
-// Protective threshold: >11 µM → near complete inhibition
-double AAT_inhib_eff = ELF_uM / (11.0 + ELF_uM) ;
-// Total NE release from PMN
-double NE_release_rate = k_NE_release * PMN_lung ;
-// NE inhibition: by AAT + NE inhibitor drug
-double NE_inhib_total = AAT_inhib_eff + (1.0 - AAT_inhib_eff) * NEi_effect ;
-dxdt_NE_free = NE_release_rate * (1.0 - NE_inhib_total) - k_NE_elim * NE_free ;
-
-// ── 10. MMP-12 (MACROPHAGE ELASTASE) ─────────────────────────
-dxdt_MMP12_lung = k_MMP12_base + k_MMP12_NE * NE_free - k_MMP12_elim * MMP12_lung ;
-
-// ── 11. ELASTIN CONTENT & EMPHYSEMA ──────────────────────────
-double elastin_deg_rate = (k_elastin_deg * NE_free + k_elastin_deg * 0.5 * MMP12_lung)
-                          * (Elastin / Elastin0) ;
-double elastin_repair   = k_elastin_syn * (Elastin0 - Elastin) ;
-dxdt_Elastin = -elastin_deg_rate + elastin_repair ;
-
-// ── 12. FEV1 (% PREDICTED) ───────────────────────────────────
-// FEV1 driven by elastin loss (structural) and airway inflammation (NE)
-double FEV1_loss = k_FEV1_Edecay * (Elastin0 - Elastin) / Elastin0 ;
-double FEV1_min  = 10.0 ; // floor
-double FEV1_nat  = FEV1_0 * (1.0 - FEV1_loss) - annual_decline_base * TIME / 365.0 ;
-dxdt_FEV1_pct = -k_FEV1_Edecay * elastin_deg_rate * 0.8
-                - annual_decline_base / 365.0 ;
-
-// ── DERIVED OUTPUTS ──────────────────────────────────────────
-dxdt_Serum_AAT_uM = 0 ; // calculated in $TABLE
-dxdt_ELF_AAT_uM   = 0 ; // calculated in $TABLE
+// ---------- hepatic Z-AAT --------------------------------------------------
+dxdt_Z_ER  = SYN_ER * (1.0 - kd_sir) - (KPOLY + KERAD) * Z_ER;
+dxdt_Z_POL = KPOLY * Z_ER - KAUTO * Z_POL;
+double zpol_rel = Z_POL / ZPOL_REF;
+dxdt_ERS   = KERS * zpol_rel - KOUT_ERS * ERS;
+dxdt_ALT   = KALT * ERS - KOUT_ALT * ALT;
+dxdt_HSC   = KHSC * ERS * (1.0 - HSC / HSC_MAX) - KOUT_HSC * HSC;
+dxdt_COLL  = KCOL * HSC - KOUT_COL * COLL;
+// fibrosis drive, smoothly bounded to the 0-4 METAVIR range
+double fib_drive = KFIB * (COLL - COL_HOM);
+double fib_irr = IRR_FRAC * FIB0;              // scar that does not regress
+double fib_reg = (FIB > fib_irr) ? (FIB - fib_irr) / 4.0 : 0.0;
+double fib_rate = (fib_drive >= 0.0) ? fib_drive * (4.0 - FIB) / 4.0
+                                     : fib_drive * fib_reg;
+dxdt_FIB   = fib_rate;
 
 $TABLE
-// Serum AAT conversions (1 mg/dL ≈ 0.19 µM for 52 kDa protein)
-double AAT_mg_dL = AAT_C1 > 0 ? AAT_C1 : 0.01 ;
-double AAT_uM    = AAT_mg_dL * 0.19 ;
-double ELF_AAT_tab = AAT_uM * 0.10 ;  // ELF/plasma = 0.10
+double SERUM_UM   = (AAT_C + AUG_C) / VC;       // antigenic serum AAT (uM)
+double SERUM_MGDL = SERUM_UM * 5.2;             // mg/dL
+double ANTINE_UM  = (AAT_C / VC) * FF_Z + (AUG_C / VC) * FF_AUG;
+double ELF_UM     = ELF_A + ELF_G;              // total ELF AAT (uM)
+double ELF_ACT    = ELF_A * FF_Z + ELF_G * FF_AUG;
+double ZSERUM_UM  = AAT_C / VC;                 // endogenous Z-AAT only (uM)
+double FEV1_PCT   = 100.0 * FEV1 / FEV1_PR;
+double EMPH       = 100.0 * (1.0 - DENS / 55.0);         // vs normal PD15 55 g/L
+double GLOBULE    = GLOB0 * (Z_POL / ((SYN_ER/(KPOLY+KERAD))*KPOLY/KAUTO));
+double LIVER_Z    = 100.0 * (Z_POL + Z_ER) /
+                    (((SYN_ER/(KPOLY+KERAD))*KPOLY/KAUTO) + SYN_ER/(KPOLY+KERAD));
+int GOLD = 1;
+if (FEV1_PCT < 80.0) GOLD = 2;
+if (FEV1_PCT < 50.0) GOLD = 3;
+if (FEV1_PCT < 30.0) GOLD = 4;
+double EXAC = 0.55 * exp(-0.028 * (FEV1_PCT - 50.0));    // exacerbations/yr
+double PROTECT = (ANTINE_UM >= 11.0) ? 1.0 : 0.0;
 
-// Emphysema index (% alveolar tissue destroyed)
-double Emph_index = 100.0 * (1.0 - Elastin / Elastin0) ;
-
-// FEV1 floored
-double FEV1_out = FEV1_pct > 10.0 ? FEV1_pct : 10.0 ;
-
-// Exacerbation risk (annual; increases steeply as FEV1 falls)
-double Exacer_risk = 0.5 * exp(-0.04 * (FEV1_out - 30)) ;
-
-// GOLD stage (COPD classification by FEV1)
-int GOLD = 1 ;
-if (FEV1_out < 80) GOLD = 1 ;
-if (FEV1_out < 50) GOLD = 2 ;
-if (FEV1_out < 30) GOLD = 3 ;
-if (FEV1_out < 30) GOLD = 4 ;
-
-// SGRQ approximation (0-100, higher = worse)
-double SGRQ = 100.0 - FEV1_out * 0.65 - (100.0 - Emph_index) * 0.20 ;
-
-// Liver fibrosis stage (Metavir)
-double Metavir = Liver_fib ;
-
-// NE inhibition in ELF (%)
-double AAT_uM_ELF = AAT_uM * 0.10 ;
-double NE_inhib_pct = 100.0 * AAT_uM_ELF / (11.0 + AAT_uM_ELF) ;
-
-capture AAT_mgdL    = AAT_mg_dL ;
-capture AAT_uMol    = AAT_uM ;
-capture ELF_uMol    = ELF_AAT_tab ;
-capture EmphIndex   = Emph_index ;
-capture FEV1        = FEV1_out ;
-capture SGRQ_score  = SGRQ ;
-capture Exacer_yr   = Exacer_risk ;
-capture GOLD_stage  = GOLD ;
-capture Metavir_fib = Metavir ;
-capture ZPolymer    = ZAAT_Poly ;
-capture NEfree      = NE_free ;
-capture NE_inhib    = NE_inhib_pct ;
-capture HSC         = HSC_act ;
-capture LiverFib    = Liver_fib ;
-
-$CAPTURE
-AAT_mgdL AAT_uMol ELF_uMol EmphIndex FEV1 SGRQ_score Exacer_yr
-GOLD_stage Metavir_fib ZPolymer NEfree NE_inhib HSC LiverFib
+$CAPTURE @annotated
+SERUM_UM   : Serum AAT, antigenic (uM)
+SERUM_MGDL : Serum AAT (mg/dL)
+ANTINE_UM  : Serum anti-NE capacity (uM)
+ELF_UM     : ELF AAT (uM)
+FEV1_PCT   : FEV1 (% predicted)
+EMPH       : Emphysema index (%)
+GLOBULE    : Hepatic globule score (0-9)
+LIVER_Z    : Liver Z-AAT (% of untreated)
+GOLD       : GOLD grade
+EXAC       : Exacerbation rate (per year)
+PROTECT    : Anti-NE capacity above the 11 uM threshold (0/1)
+ELF_ACT    : Active (anti-NE) ELF AAT (uM)
+ZSERUM_UM  : Endogenous Z-AAT in serum (uM)
 '
 
-## ── Compile Model ────────────────────────────────────────────
-mod <- mcode("AATD_QSP", code)
+mod_aatd <- mcode_cache("AATD_QSP_v2", code)
+mod_aatd <- update(mod_aatd, maxsteps = 500000)
 
-## ─────────────────────────────────────────────────────────────
-## TREATMENT SCENARIOS
-## ─────────────────────────────────────────────────────────────
+## ---------------------------------------------------------------------------
+## Dosing helpers
+## ---------------------------------------------------------------------------
 
-## Duration: 5 years (1825 days)
-sim_end <- 1825
-
-## Helper: build augmentation dosing (60 mg/kg IV weekly)
-## Assume 70 kg patient; dose in model units ~60 mg/dL per dose (simplified)
-aug_dose <- function(start = 0, end = sim_end, interval = 7, amt = 55) {
-  times <- seq(start, end, by = interval)
-  ev(time = times, amt = amt, cmt = "AUG_C1", rate = -2)
+## IV A1PI augmentation; `mgkg` mg/kg every `interval` days
+aatd_augment <- function(mgkg = 60, interval = 7, start = 0, end = 730,
+                         wt = AATD_WT) {
+  ev(time = seq(start, end, by = interval), amt = aatd_amt(mgkg, wt),
+     cmt = "AUG_C")
 }
 
-## Helper: siRNA dosing (200 mg SQ q12 weeks; effect compartment bolus)
-sirna_dose <- function(start = 0, end = sim_end) {
-  times <- seq(start, end, by = 84)
-  ev(time = times, amt = 1.0, cmt = "siRNA_Eff")
+## Fazirsiran 200 mg SC on day 1, week 4, then every 12 weeks (Strnad 2022)
+aatd_fazirsiran <- function(dose = 200, end = 730, start = 0) {
+  tms <- c(start, start + 28, seq(start + 112, end, by = 84))
+  ev(time = tms[tms <= end], amt = dose, cmt = "SIR_D")
 }
 
-## Helper: NE inhibitor (60 mg BID oral; continuous)
-nei_dose <- function(start = 0, end = sim_end, interval = 0.5, amt = 0.30) {
-  times <- seq(start, end, by = interval)
-  ev(time = times, amt = amt, cmt = "NEi_A")
+## Alvelestat oral bid
+aatd_alvelestat <- function(mg = 240, end = 730, start = 0) {
+  ev(time = seq(start, end, by = 0.5), amt = mg, cmt = "NEI_D")
 }
 
-## Helper: Gene therapy (single administration)
-gene_dose <- function(start = 30) {
-  ev(time = start, amt = 2.0, cmt = "Gene_Eff")
+## Single AAV administration (investigational; expression set by AAV_SYN)
+aatd_aav <- function(day = 0) ev(time = day, amt = 0.01, cmt = "AAV_E")
+
+## ---------------------------------------------------------------------------
+## Simulation drivers
+## ---------------------------------------------------------------------------
+
+aatd_run <- function(events = NULL, end = 730, delta = 7, param = list(),
+                     init = list(), ...) {
+  m <- mod_aatd
+  if (length(param)) m <- param(m, param)
+  if (length(init))  m <- init(m, init)
+  if (is.null(events)) {
+    out <- mrgsim(m, end = end, delta = delta, ...)
+  } else {
+    out <- mrgsim(m, events = events, end = end, delta = delta, ...)
+  }
+  as.data.frame(out)
 }
 
-## ── S1: Natural History (No Treatment) ───────────────────────
-S1_out <- mrgsim(mod, end = sim_end, delta = 7) %>%
-  mutate(Scenario = "S1: Untreated (Natural History)")
+## annual slope (per year) of a column, by least squares over the whole run
+aatd_slope <- function(df, col, from = 0, to = Inf) {
+  d <- df[df$time >= from & df$time <= to, ]
+  unname(coef(lm(d[[col]] ~ I(d$time / 365)))[2])
+}
 
-## ── S2: AAT Augmentation Therapy (Prolastin-C 60 mg/kg/wk) ──
-S2_ev <- aug_dose()
-S2_out <- mrgsim(mod, events = S2_ev, end = sim_end, delta = 7) %>%
-  mutate(Scenario = "S2: AAT Augmentation (60 mg/kg/wk IV)")
-
-## ── S3: Fazirsiran (siRNA) ────────────────────────────────────
-S3_ev <- sirna_dose()
-S3_out <- mrgsim(mod, events = S3_ev, end = sim_end, delta = 7) %>%
-  mutate(Scenario = "S3: Fazirsiran siRNA (200 mg q12wk SQ)")
-
-## ── S4: NE Inhibitor (Alvelestat 60 mg BID) ──────────────────
-S4_ev <- nei_dose()
-S4_out <- mrgsim(mod, events = S4_ev, end = sim_end, delta = 7) %>%
-  mutate(Scenario = "S4: NE Inhibitor (Alvelestat 60 mg BID)")
-
-## ── S5: Gene Therapy (rAAV-SERPINA1; sustained) ──────────────
-S5_ev <- gene_dose(start = 30)
-S5_out <- mrgsim(mod, events = S5_ev, end = sim_end, delta = 7) %>%
-  mutate(Scenario = "S5: Gene Therapy (rAAV-SERPINA1)")
-
-## ── S6: Augmentation + NE Inhibitor (Combination) ────────────
-S6_ev <- aug_dose() + nei_dose()
-S6_out <- mrgsim(mod, events = S6_ev, end = sim_end, delta = 7) %>%
-  mutate(Scenario = "S6: Augmentation + NE Inhibitor (Combo)")
-
-## ── Combine All Scenarios ─────────────────────────────────────
-all_out <- bind_rows(
-  as_tibble(S1_out),
-  as_tibble(S2_out),
-  as_tibble(S3_out),
-  as_tibble(S4_out),
-  as_tibble(S5_out),
-  as_tibble(S6_out)
-) %>%
-  mutate(
-    Year = time / 365,
-    Scenario = factor(Scenario, levels = c(
-      "S1: Untreated (Natural History)",
-      "S2: AAT Augmentation (60 mg/kg/wk IV)",
-      "S3: Fazirsiran siRNA (200 mg q12wk SQ)",
-      "S4: NE Inhibitor (Alvelestat 60 mg BID)",
-      "S5: Gene Therapy (rAAV-SERPINA1)",
-      "S6: Augmentation + NE Inhibitor (Combo)"
-    ))
+## Virtual PI*ZZ population (RAPID-like: never/ex-smokers, FEV1 35-70 % pred)
+aatd_pop <- function(n = 200, seed = 20261211, smoker_frac = 0) {
+  set.seed(seed)
+  data.frame(
+    ID      = seq_len(n),
+    CL      = 0.44 * exp(rnorm(n, 0, 0.22)),
+    SYN_Z   = 2.55 * exp(rnorm(n, 0, 0.25)),
+    KIN_PMN = 0.50 * exp(rnorm(n, 0, 0.30)),
+    DMAX_NE = 3.46 * exp(rnorm(n, 0, 0.30)),
+    KD_M12  = 0.435 * exp(rnorm(n, 0, 0.35)),
+    SMOKE   = ifelse(runif(n) < smoker_frac, 2.5, 1.0),
+    DENS0   = pmax(20, rnorm(n, 45, 12)),
+    FEV10   = pmax(0.8, rnorm(n, 1.70, 0.45)),
+    FIB0    = pmin(4, pmax(0, round(rnorm(n, 2.0, 0.9)))),
+    SYN_ER  = 10.0 * exp(rnorm(n, 0, 0.25))
   )
+}
 
-## ── Colour Palette ────────────────────────────────────────────
-scen_colors <- c(
-  "S1: Untreated (Natural History)"           = "#E53935",
-  "S2: AAT Augmentation (60 mg/kg/wk IV)"    = "#1976D2",
-  "S3: Fazirsiran siRNA (200 mg q12wk SQ)"   = "#00897B",
-  "S4: NE Inhibitor (Alvelestat 60 mg BID)"  = "#F57F17",
-  "S5: Gene Therapy (rAAV-SERPINA1)"         = "#6A1B9A",
-  "S6: Augmentation + NE Inhibitor (Combo)"  = "#2E7D32"
-)
+## Simulate a population, optionally with an event table applied to everyone
+aatd_trial <- function(pop, events = NULL, end = 730, delta = 28) {
+  idata <- pop
+  if (is.null(events)) {
+    out <- mrgsim(mod_aatd, idata = idata, end = end, delta = delta)
+  } else {
+    out <- mrgsim(mod_aatd, idata = idata, events = events, end = end,
+                  delta = delta)
+  }
+  as.data.frame(out)
+}
 
-theme_qsp <- theme_bw(base_size = 11) +
-  theme(
-    legend.position = "bottom",
-    legend.text = element_text(size = 8),
-    strip.background = element_rect(fill = "#E3F2FD"),
-    panel.grid.minor = element_blank()
+## per-subject annual slope of a column
+aatd_slopes <- function(df, col) {
+  sapply(split(df, df$ID), function(d) aatd_slope(d, col))
+}
+
+## ---------------------------------------------------------------------------
+## Treatment scenarios
+## ---------------------------------------------------------------------------
+
+aatd_scenarios <- function(end = 730) {
+  list(
+    "S1 Untreated (PI*ZZ ex-smoker)"      = list(ev = NULL, p = list()),
+    "S2 A1PI 60 mg/kg weekly"             = list(ev = aatd_augment(60, 7, end = end), p = list()),
+    "S3 A1PI 120 mg/kg weekly"            = list(ev = aatd_augment(120, 7, end = end), p = list()),
+    "S4 A1PI 250 mg/kg q4wk"              = list(ev = aatd_augment(250, 28, end = end), p = list()),
+    "S5 Fazirsiran 200 mg SC"             = list(ev = aatd_fazirsiran(200, end = end), p = list()),
+    "S6 Alvelestat 240 mg bid"            = list(ev = aatd_alvelestat(240, end = end), p = list()),
+    "S7 A1PI 60 mg/kg + alvelestat"       = list(ev = aatd_augment(60, 7, end = end) +
+                                                      aatd_alvelestat(240, end = end), p = list()),
+    "S8 Fazirsiran + A1PI 60 mg/kg"       = list(ev = aatd_fazirsiran(200, end = end) +
+                                                      aatd_augment(60, 7, end = end), p = list()),
+    "S9 Continued smoking, untreated"     = list(ev = NULL, p = list(SMOKE = 2.5))
   )
+}
 
-## ── Plot 1: Serum AAT Levels ──────────────────────────────────
-p1 <- ggplot(all_out, aes(Year, AAT_uMol, colour = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = 11, linetype = "dashed", colour = "black", linewidth = 0.7) +
-  annotate("text", x = 4.8, y = 12.5, label = "Protective threshold\n(11 µM)", size = 3) +
-  scale_colour_manual(values = scen_colors) +
-  labs(title = "Serum AAT Levels", x = "Year", y = "Serum AAT (µM)",
-       colour = NULL) +
-  theme_qsp
+aatd_run_scenarios <- function(end = 730, delta = 7) {
+  sc <- aatd_scenarios(end)
+  do.call(rbind, lapply(names(sc), function(nm) {
+    d <- aatd_run(events = sc[[nm]]$ev, end = end, delta = delta,
+                  param = sc[[nm]]$p)
+    d$Scenario <- nm
+    d
+  }))
+}
 
-## ── Plot 2: FEV1 % Predicted Over Time ───────────────────────
-p2 <- ggplot(all_out, aes(Year, FEV1, colour = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = c(80, 50, 30), linetype = "dotted",
-             colour = "grey50", linewidth = 0.5) +
-  annotate("text", x = 0.1, y = c(82, 52, 32), size = 2.8, hjust = 0,
-           label = c("GOLD I/II boundary", "GOLD II/III boundary", "GOLD III/IV boundary")) +
-  scale_colour_manual(values = scen_colors) +
-  labs(title = "FEV1 (% Predicted)", x = "Year", y = "FEV1 % Predicted",
-       colour = NULL) +
-  ylim(0, 100) +
-  theme_qsp
+## ---------------------------------------------------------------------------
+## Validation / calibration suite
+## ---------------------------------------------------------------------------
 
-## ── Plot 3: Emphysema Index (CT lung density) ─────────────────
-p3 <- ggplot(all_out, aes(Year, EmphIndex, colour = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_colour_manual(values = scen_colors) +
-  labs(title = "Emphysema Index", x = "Year", y = "Emphysema Index (%)",
-       colour = NULL) +
-  theme_qsp
+aatd_validate <- function(verbose = TRUE) {
+  chk <- list()
+  add <- function(name, observed, model, tol, source, kind) {
+    ok <- if (is.na(tol)) isTRUE(all.equal(as.numeric(model), 1)) else
+      (abs(model - observed) <= tol)
+    chk[[length(chk) + 1]] <<- data.frame(
+      check = name, observed = observed, model = model, tolerance = tol,
+      pass = ok, kind = kind, source = source, stringsAsFactors = FALSE)
+  }
 
-## ── Plot 4: Liver Z-AAT Polymer (siRNA / gene benefit) ───────
-p4 <- ggplot(all_out, aes(Year, ZPolymer, colour = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_colour_manual(values = scen_colors) +
-  labs(title = "Hepatic Z-AAT Polymer Burden", x = "Year",
-       y = "Z-AAT Polymer (rel. units)", colour = NULL) +
-  theme_qsp
+  ## -- 1. untreated steady state (PK/immune states must not drift) ----------
+  u5 <- aatd_run(end = 1825, delta = 7)
+  add("Untreated serum AAT steady (uM, 5 y drift)", 0,
+      max(abs(u5$SERUM_UM - u5$SERUM_UM[1])), 0.01,
+      "structural", "structural")
+  add("Untreated free NE steady (nM, 5 y drift)", 0,
+      max(abs(u5$NE - u5$NE[1])), 0.5, "structural", "structural")
+  add("States non-negative over 5 y", 0,
+      as.numeric(min(u5$DENS, u5$NE, u5$ELF_A, u5$Z_POL, u5$FIB) >= 0), NA,
+      "structural", "structural")
 
-## ── Plot 5: Hepatic Fibrosis Index ───────────────────────────
-p5 <- ggplot(all_out, aes(Year, LiverFib, colour = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_y_continuous(breaks = 0:4, limits = c(0, 4)) +
-  scale_colour_manual(values = scen_colors) +
-  labs(title = "Hepatic Fibrosis (Metavir Stage)", x = "Year",
-       y = "Metavir Stage (0-4)", colour = NULL) +
-  theme_qsp
+  ## -- 2. PI*ZZ baseline biochemistry (Wewers 1987) -------------------------
+  add("PI*ZZ serum AAT (mg/dL)", 30, u5$SERUM_MGDL[1], 3,
+      "Wewers 1987 NEJM 3494198", "fitted")
+  add("PI*ZZ serum anti-NE capacity (uM)", 5.4, u5$ANTINE_UM[1], 0.6,
+      "Wewers 1987 NEJM 3494198", "fitted")
+  add("PI*ZZ ELF AAT (uM)", 0.46, u5$ELF_UM[1], 0.08,
+      "Wewers 1987 NEJM 3494198", "fitted")
 
-## ── Plot 6: Free NE in Lung ───────────────────────────────────
-p6 <- ggplot(all_out, aes(Year, NEfree, colour = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_colour_manual(values = scen_colors) +
-  labs(title = "Free Neutrophil Elastase (Lung)", x = "Year",
-       y = "NE Activity (norm. units)", colour = NULL) +
-  theme_qsp
+  ## -- 3. augmentation PK (60 mg/kg weekly, steady state) -------------------
+  aug <- aatd_run(aatd_augment(60, 7, end = 182), end = 182, delta = 0.25)
+  ss  <- aug[aug$time >= 126, ]
+  troughs <- ss[abs(ss$time %% 7) < 1e-6 & ss$time > 126, ]
+  add("Trough serum AAT on 60 mg/kg/wk (mg/dL)", 126,
+      min(tail(troughs$SERUM_MGDL, 4)), 12,
+      "Wewers 1987 NEJM 3494198", "fitted")
+  add("Trough anti-NE capacity on 60 mg/kg/wk (uM)", 13.3,
+      min(tail(troughs$ANTINE_UM, 4)), 1.5,
+      "Wewers 1987 NEJM 3494198", "fitted")
+  d6 <- aug[abs(aug$time - 174) < 1e-6, ]       # 6 days after the day-168 dose
+  add("ELF AAT 6 d after infusion (uM)", 1.89, d6$ELF_UM[1], 0.35,
+      "Wewers 1987 NEJM 3494198", "fitted")
 
-## ── Combined Dashboard ────────────────────────────────────────
-(p1 | p2 | p3) / (p4 | p5 | p6) +
-  plot_annotation(
-    title = "AATD QSP Model — 5-Year Treatment Simulation",
-    subtitle = "ZZ Genotype Patient | Scenarios: Untreated vs 5 Treatment Strategies",
-    theme = theme(plot.title = element_text(face = "bold", size = 14))
-  )
+  ## -- 4. RAPID lung density slopes (2 y) -----------------------------------
+  pl <- aatd_run(end = 730, delta = 7)
+  tr <- aatd_run(aatd_augment(60, 7, end = 730), end = 730, delta = 7)
+  s_pl <- aatd_slope(pl, "DENS"); s_tr <- aatd_slope(tr, "DENS")
+  add("RAPID placebo lung density slope (g/L/yr)", -2.19, s_pl, 0.20,
+      "Chapman 2015 Lancet 26026936", "fitted")
+  add("RAPID A1PI lung density slope (g/L/yr)", -1.45, s_tr, 0.22,
+      "Chapman 2015 Lancet 26026936", "fitted")
+  add("RAPID treatment difference (g/L/yr)", 0.74, s_tr - s_pl, 0.34,
+      "Chapman 2015 Lancet 26026936 (95% CI 0.06-1.42)", "fitted")
 
-## ── Summary Table ────────────────────────────────────────────
-final_yr5 <- all_out %>%
-  filter(time == max(time)) %>%
-  select(Scenario, AAT_uMol, FEV1, EmphIndex, ZPolymer, LiverFib, Exacer_yr) %>%
-  mutate(
-    `AAT (µM)` = round(AAT_uMol, 1),
-    `FEV1 (%)` = round(FEV1, 1),
-    `Emph Index (%)` = round(EmphIndex, 1),
-    `Z-Polymer (rel)` = round(ZPolymer, 2),
-    `Metavir Fib` = round(LiverFib, 2),
-    `Exacer/yr` = round(Exacer_yr, 2)
-  ) %>%
-  select(Scenario, `AAT (µM)`, `FEV1 (%)`, `Emph Index (%)`,
-         `Z-Polymer (rel)`, `Metavir Fib`, `Exacer/yr`)
+  ## -- 5. Danish-Dutch trial, 250 mg/kg q4wk (held out) ---------------------
+  dd <- aatd_run(aatd_augment(250, 28, end = 1095), end = 1095, delta = 7)
+  add("Danish-Dutch 250 mg/kg q4wk slope (g/L/yr)", -1.5,
+      aatd_slope(dd, "DENS"), 0.45, "Dirksen 1999 AJRCCM 10556107", "held out")
+  add("Danish-Dutch placebo slope (g/L/yr)", -2.6,
+      aatd_slope(aatd_run(end = 1095, delta = 7), "DENS"), 0.5,
+      "Dirksen 1999 AJRCCM 10556107", "held out")
 
-cat("\n====================================================\n")
-cat("AATD QSP Model: 5-Year Outcome Summary (Year 5)\n")
-cat("====================================================\n")
-print(knitr::kable(final_yr5, digits = 2))
+  ## -- 6. RAPID-OLE delayed start (held out) --------------------------------
+  ole <- aatd_run(aatd_augment(60, 7, start = 730, end = 1460), end = 1460,
+                  delta = 7)
+  add("RAPID-OLE delayed start, months 0-24 (g/L/yr)", -2.26,
+      aatd_slope(ole, "DENS", 0, 730), 0.30,
+      "McElvaney 2017 Lancet Respir Med 27916480", "held out")
+  add("RAPID-OLE delayed start, months 24-48 (g/L/yr)", -1.26,
+      aatd_slope(ole, "DENS", 760, 1460), 0.40,
+      "McElvaney 2017 Lancet Respir Med 27916480", "held out")
 
-## ── Model Parameters Summary ─────────────────────────────────
-cat("\n\nKey Model Parameters (ZZ Genotype):\n")
-cat("  Z-AAT synthesis fraction:    ", 7.0, "% of M-AAT\n")
-cat("  Basal serum AAT (ZZ):        ~6-7 µM (insufficient vs 11 µM threshold)\n")
-cat("  Elastin degradation rate:    ", 0.012, "per unit NE/day\n")
-cat("  FEV1 baseline (adult ZZ):    ~90% predicted\n")
-cat("  FEV1 annual decline (no Rx): ~70-80 mL/yr (model: 25%/yr × Elastin loss)\n")
-cat("  Augmentation dose:           60 mg/kg/wk IV (Prolastin-C standard)\n")
-cat("  Augmentation target:         >11 µM trough (RAPID trial)\n")
-cat("  siRNA mRNA suppression:      ~88% (Fazirsiran ARO-AAT Phase 2)\n")
-cat("  NE inhibition (Alvelestat):  ~75% peak (Phase 2 BAL data)\n")
+  ## -- 7. FEV1 decline (NHLBI Registry) -------------------------------------
+  f5 <- aatd_run(end = 1825, delta = 28)
+  add("Untreated FEV1 decline (mL/yr)", 54,
+      -1000 * aatd_slope(f5, "FEV1"), 12,
+      "NHLBI Registry 1998 AJRCCM 9655706", "fitted")
+  f5t <- aatd_run(aatd_augment(60, 7, end = 1825), end = 1825, delta = 28)
+  add("A1PI FEV1 decline slower than untreated (mL/yr)", 1,
+      as.numeric(-1000 * aatd_slope(f5t, "FEV1") <
+                 -1000 * aatd_slope(f5, "FEV1")), NA,
+      "NHLBI Registry 1998 AJRCCM 9655706 (27 mL/yr in FEV1 35-49 % subgroup)",
+      "held out")
+
+  ## -- 8. smoking (held out, directional) -----------------------------------
+  sm <- aatd_run(end = 730, delta = 7, param = list(SMOKE = 2.5))
+  add("Current smoking accelerates density loss (ratio)", 2.0,
+      aatd_slope(sm, "DENS") / s_pl, 0.9,
+      "Piitulainen 1999 / Dawkins 2009 (natural history)", "held out")
+
+  ## -- 9. fazirsiran (Strnad 2022) ------------------------------------------
+  fz <- aatd_run(aatd_fazirsiran(200, end = 730), end = 730, delta = 7)
+  nadir <- 100 * (1 - min(fz$ZSERUM_UM) / fz$ZSERUM_UM[1])
+  add("Fazirsiran serum Z-AAT nadir (% reduction)", 90, nadir, 6,
+      "Strnad 2022 NEJM 35748699", "fitted")
+  w48 <- fz[fz$time == 336, ]
+  add("Fazirsiran liver Z-AAT at wk 48 (% reduction)", 83,
+      100 - w48$LIVER_Z[1], 8, "Strnad 2022 NEJM 35748699", "fitted")
+  add("Fazirsiran globule score at wk 48 (0-9)", 2.3, w48$GLOBULE[1], 0.8,
+      "Strnad 2022 NEJM 35748699", "fitted")
+  add("Fazirsiran ALT at wk 48 (U/L, normalised)", 30, w48$ALT[1], 12,
+      "Strnad 2022 NEJM 35748699", "held out")
+  add("Untreated ALT (U/L, PI*ZZ with fibrosis)", 60, u5$ALT[1], 15,
+      "Strnad 2022 NEJM 35748699 (baseline ALT ~60 U/L)", "fitted")
+
+  ## fibrosis regression in a virtual cohort (Strnad: 7/15 improved >=1 stage)
+  pop <- aatd_pop(n = 60, seed = 7)
+  fzp <- aatd_trial(pop, aatd_fazirsiran(200, end = 336), end = 336, delta = 28)
+  d0  <- fzp[fzp$time == 0, c("ID", "FIB")]; names(d0)[2] <- "FIB0"
+  d1  <- fzp[fzp$time == 336, c("ID", "FIB")]
+  mg  <- merge(d0, d1)
+  frac <- mean((mg$FIB0 - mg$FIB) >= 1.0 & mg$FIB0 >= 1)
+  add("Fazirsiran fibrosis improvement at wk 48 (fraction)", 0.47, frac, 0.25,
+      "Strnad 2022 NEJM 35748699 (7/15)", "held out")
+
+  ## -- 10. alvelestat (Wells 2025) ------------------------------------------
+  a240 <- aatd_run(aatd_alvelestat(240, end = 84), end = 84, delta = 0.25)
+  a120 <- aatd_run(aatd_alvelestat(120, end = 84), end = 84, delta = 0.25)
+  base_ne <- u5$NE[1]
+  sup240 <- 100 * (1 - mean(a240$NE[a240$time >= 70]) / base_ne)
+  sup120 <- 100 * (1 - mean(a120$NE[a120$time >= 70]) / base_ne)
+  add("Alvelestat 240 mg bid NE suppression (%)", 92, sup240, 7,
+      "Wells 2025 ERJ 40967767 (>90 %)", "fitted")
+  add("Alvelestat 120 mg bid NE suppression less than 240 mg (%)", 1,
+      as.numeric(sup120 < sup240 - 5), NA,
+      "Wells 2025 ERJ 40967767", "held out")
+  v240 <- 100 * (1 - mean(a240$VAL360[a240$time >= 70]) / u5$VAL360[1])
+  v120 <- 100 * (1 - mean(a120$VAL360[a120$time >= 70]) / u5$VAL360[1])
+  add("Aa-Val360 falls more on 240 than on 120 mg bid (pp)", 1,
+      as.numeric(v240 - v120 >= 10), NA,
+      "Wells 2025 ERJ 40967767", "held out")
+
+  ## -- 11. fazirsiran lung trade-off (directional, untested) ----------------
+  add("Fazirsiran lowers ELF AAT and raises free NE", 1,
+      as.numeric(min(fz$ELF_UM) < u5$ELF_UM[1] &&
+                 max(fz$NE) > u5$NE[1]), NA,
+      "model prediction; not measured in Strnad 2022", "prediction")
+
+  ## -- 12. combination ordering ---------------------------------------------
+  cmb <- aatd_run(aatd_augment(60, 7, end = 730) + aatd_alvelestat(240, end = 730),
+                  end = 730, delta = 7)
+  add("A1PI + alvelestat slower density loss than A1PI alone", 1,
+      as.numeric(aatd_slope(cmb, "DENS") > s_tr), NA,
+      "model prediction; ATALANTa measured biomarkers only", "prediction")
+
+  res <- do.call(rbind, chk)
+  if (verbose) {
+    cat(sprintf("%-62s %9s %9s  %s\n", "check", "observed", "model", "pass"))
+    for (i in seq_len(nrow(res)))
+      cat(sprintf("%-62s %9.3f %9.3f  %s\n", substr(res$check[i], 1, 62),
+                  res$observed[i], res$model[i],
+                  ifelse(res$pass[i], "PASS", "FAIL")))
+    cat(sprintf("\n%d/%d checks pass\n", sum(res$pass), nrow(res)))
+  }
+  invisible(res)
+}
+
+## ---------------------------------------------------------------------------
+## Entry point: run the suite and write the artefacts
+## ---------------------------------------------------------------------------
+
+main_aatd <- function(dir = ".") {
+  con <- file(file.path(dir, "aatd_validation_output.txt"), open = "wt")
+  sink(con, split = TRUE)
+  on.exit({sink(); close(con)}, add = TRUE)
+  cat("AATD QSP model v2.0 - validation run\n")
+  cat(format(Sys.time(), "%Y-%m-%d %H:%M %Z"), "|",
+      R.version.string, "| mrgsolve",
+      as.character(utils::packageVersion("mrgsolve")), "\n\n")
+  res <- aatd_validate(verbose = TRUE)
+  write.csv(res, file.path(dir, "aatd_calibration.csv"), row.names = FALSE)
+
+  sc <- aatd_run_scenarios(end = 1825, delta = 28)
+  y5 <- sc[sc$time == 1820, c("Scenario", "SERUM_UM", "ELF_UM", "NE", "DENS",
+                              "FEV1", "FEV1_PCT", "GLOBULE", "ALT", "FIB")]
+  y5 <- y5[!duplicated(y5$Scenario), ]
+  cat("\n5-year scenario outcomes\n")
+  print(format(y5, digits = 3), row.names = FALSE)
+  invisible(list(checks = res, scenarios = sc))
+}
+
+## Run with:  Rscript -e 'source("aatd_mrgsolve_model.R"); main_aatd(".")'
+if (identical(Sys.getenv("AATD_MAIN"), "1")) main_aatd(".")

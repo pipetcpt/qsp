@@ -1,666 +1,351 @@
-## ============================================================
-## AATD QSP Shiny Dashboard — Alpha-1 Antitrypsin Deficiency
-## ============================================================
-## Tabs:
-##  1. Patient Profile & Genotype
-##  2. Drug PK — Serum AAT Levels
-##  3. Pulmonary PD — NE, Elastin, FEV1
-##  4. Clinical Endpoints — FEV1, SGRQ, CT, Exacerbations
-##  5. Scenario Comparison — All 6 treatment arms
-##  6. Biomarkers — NE, Desmosine, Liver (ALT, FIB-4, polymer)
-## ============================================================
+## ============================================================================
+## Alpha-1 Antitrypsin Deficiency (PI*ZZ) — QSP Shiny dashboard
+## ============================================================================
+## Rebuilt 2026-12-11 during scheduled validation. The app sources
+## aatd_mrgsolve_model.R, so the dashboard and the ODE model can never drift
+## apart (v1 embedded a second, different copy of the model).
+##
+## Run with:  shiny::runApp("aatd_shiny_app.R")
+##
+## Tabs
+##   1 Patient profile      baseline genotype, lung and liver status
+##   2 Serum / ELF AAT      augmentation PK, anti-NE capacity, 11 uM threshold
+##   3 Lung proteases       neutrophils, IL-8, free NE, MMP-12, Aa-Val360
+##   4 Lung structure       CT lung density (PD15), FEV1, GOLD, exacerbations
+##   5 Liver                Z-AAT polymer, globule score, ER stress, ALT, METAVIR
+##   6 Scenario comparison  the nine treatment scenarios side by side
+##   7 Virtual trial        RAPID-style two-arm trial in a virtual population
+##   8 Calibration          the 30 calibration / held-out checks
+## ============================================================================
 
 library(shiny)
-library(shinydashboard)
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(plotly)
-library(DT)
-library(shinycssloaders)
 
-## ── Embedded mrgsolve Model ──────────────────────────────────
-aatd_code <- '
-$PROB AATD QSP Shiny Model
+## shiny::runApp() sets the working directory to the app folder
+source("aatd_mrgsolve_model.R", chdir = TRUE, local = FALSE)
 
-$PARAM
-k_ZAAT_synth=0.070 k_poly=0.45 k_ERAD=0.15 k_auto=0.08
-k_liver_inj=0.012 k_ERstress=0.18
-k10_aug=0.052 k12_aug=0.032 k21_aug=0.022
-ZAAT_sec_rate=0.35 k_AAT_elim=0.154 r_ELF_plasma=0.10
-k_PMN_base=0.10 k_IL8_recruit=0.08 k_PMN_egress=0.35
-k_NE_release=0.55 k_NE_elim=0.40 k_MMP12_base=0.05
-k_MMP12_NE=0.03 k_MMP12_elim=0.25
-Elastin0=100 k_elastin_deg=0.012 k_elastin_syn=0.002
-FEV1_0=95 k_FEV1_Edecay=0.22 annual_decline_base=0.25
-k_HSC_activ=0.025 k_HSC_deactiv=0.08
-k_coll_synth=0.035 k_coll_deg=0.018
-k_fibrosis_p=0.010 k_fibrosis_r=0.005
-TGFb_max=2.5 EC50_TGFb=0.5
-Emax_siRNA=0.88 EC50_siRNA=0.35 k_siRNA_off=0.007
-Emax_NEi=0.75 EC50_NEi=0.18 ka_NEi=1.20 k_NEi_elim=2.40
-k_gene_onset=0.005 k_gene_wane=0.00050 Emax_gene=0.90
+PAL <- c(untreated = "#C62828", treated = "#1565C0", second = "#2E7D32",
+         grey = "#757575")
 
-$INIT
-ZAAT_ER=5 ZAAT_Poly=2 HSC_act=0.10 Liver_coll=0.50 Liver_fib=0.10
-AAT_C1=5.50 AAT_C2=2.50
-PMN_lung=1.0 IL8_lung=0.80 NE_free=0.60 MMP12_lung=0.30
-Elastin=92 FEV1_pct=90
-AUG_C1=0 AUG_C2=0 NEi_A=0 NEi_C=0 siRNA_Eff=0 Gene_Eff=0
+## ---------------------------------------------------------------------------
+## UI
+## ---------------------------------------------------------------------------
 
-$ODE
-dxdt_AUG_C1 = -k10_aug*AUG_C1 - k12_aug*AUG_C1 + k21_aug*AUG_C2;
-dxdt_AUG_C2 = k12_aug*AUG_C1 - k21_aug*AUG_C2;
-dxdt_NEi_A = -ka_NEi*NEi_A;
-dxdt_NEi_C = ka_NEi*NEi_A - k_NEi_elim*NEi_C;
-double NEi_eff = Emax_NEi*NEi_C/(EC50_NEi+NEi_C);
-dxdt_siRNA_Eff = -k_siRNA_off*siRNA_Eff;
-double siRNA_i = Emax_siRNA*siRNA_Eff/(EC50_siRNA+siRNA_Eff);
-dxdt_Gene_Eff = -k_gene_wane*Gene_Eff;
-double gene_f = Emax_gene*Gene_Eff/(1.0+Gene_Eff);
-double ZAAT_end = ZAAT_sec_rate*(1.0-siRNA_i);
-double Gene_M = gene_f*50.0;
-dxdt_AAT_C1 = ZAAT_end+Gene_M-k_AAT_elim*AAT_C1-k12_aug*AAT_C1+k21_aug*AAT_C2;
-dxdt_AAT_C2 = k12_aug*AAT_C1-k21_aug*AAT_C2-k_AAT_elim*AAT_C2*0.5;
-double AAT_s = (AAT_C1>0)?AAT_C1:0.01;
-dxdt_ZAAT_ER = 8.0*k_ZAAT_synth*(1.0-siRNA_i)-k_poly*ZAAT_ER-k_ERAD*ZAAT_ER;
-dxdt_ZAAT_Poly = k_poly*ZAAT_ER-k_auto*ZAAT_Poly;
-double li_rate = k_liver_inj*ZAAT_Poly;
-double TGFb = TGFb_max*HSC_act/(EC50_TGFb+HSC_act);
-dxdt_HSC_act = k_HSC_activ*li_rate+TGFb*0.15*(1.0-HSC_act/3.0)-k_HSC_deactiv*HSC_act;
-dxdt_Liver_coll = k_coll_synth*HSC_act-k_coll_deg*Liver_coll;
-double fib_r = k_fibrosis_p*Liver_coll-k_fibrosis_r*(4.0-Liver_fib);
-dxdt_Liver_fib = (Liver_fib<4.0)?fib_r:0.0;
-double IL8_p = k_PMN_base+0.3*NE_free;
-dxdt_IL8_lung = IL8_p-0.30*IL8_lung;
-dxdt_PMN_lung = k_PMN_base+k_IL8_recruit*IL8_lung-k_PMN_egress*PMN_lung;
-double ELF_uM = AAT_s*r_ELF_plasma*0.19;
-double AAT_inhib = ELF_uM/(11.0+ELF_uM);
-double NE_inhib_t = AAT_inhib+(1.0-AAT_inhib)*NEi_eff;
-dxdt_NE_free = k_NE_release*PMN_lung*(1.0-NE_inhib_t)-k_NE_elim*NE_free;
-dxdt_MMP12_lung = k_MMP12_base+k_MMP12_NE*NE_free-k_MMP12_elim*MMP12_lung;
-double ed_r = (k_elastin_deg*NE_free+k_elastin_deg*0.5*MMP12_lung)*(Elastin/Elastin0);
-double ep_r = k_elastin_syn*(Elastin0-Elastin);
-dxdt_Elastin = -ed_r+ep_r;
-dxdt_FEV1_pct = -k_FEV1_Edecay*ed_r*0.8-annual_decline_base/365.0;
-
-$TABLE
-double AAT_uM = ((AAT_C1>0)?AAT_C1:0.01)*0.19;
-double ELF_tab = AAT_uM*0.10;
-double EmphIdx = 100.0*(1.0-Elastin/Elastin0);
-double FEV1_o = FEV1_pct>10?FEV1_pct:10;
-double Exacer = 0.5*exp(-0.04*(FEV1_o-30));
-double NE_inhib_pct = 100.0*ELF_tab/(11.0+ELF_tab);
-double SGRQ = 100.0-FEV1_o*0.65-(100.0-EmphIdx)*0.20;
-capture AAT_uMol=AAT_uM; capture ELF_uMol=ELF_tab;
-capture EmphIndex=EmphIdx; capture FEV1=FEV1_o;
-capture Exacer_yr=Exacer; capture NE_inhib=NE_inhib_pct;
-capture SGRQ_score=SGRQ; capture ZPolymer=ZAAT_Poly;
-capture NEfree=NE_free; capture LiverFib=Liver_fib;
-capture HSC=HSC_act; capture MMP12=MMP12_lung;
-
-$CAPTURE AAT_uMol ELF_uMol EmphIndex FEV1 Exacer_yr NE_inhib
-         SGRQ_score ZPolymer NEfree LiverFib HSC MMP12
-'
-
-mod_global <- mcode("AATD_shiny", aatd_code)
-
-## ── Colour Palette ────────────────────────────────────────────
-scen_pal <- c(
-  "Untreated" = "#E53935",
-  "Augmentation" = "#1976D2",
-  "siRNA (Fazirsiran)" = "#00897B",
-  "NE Inhibitor" = "#F57F17",
-  "Gene Therapy" = "#6A1B9A",
-  "Aug + NE Inh" = "#2E7D32"
-)
-
-## ── Helper: run simulation given input parameters ─────────────
-run_sim <- function(mod, sim_yrs, use_aug, aug_dose_amt, use_sirna, use_nei, nei_dose_amt, use_gene) {
-  sim_days <- sim_yrs * 365
-  events   <- NULL
-
-  if (use_aug) {
-    t_aug <- seq(0, sim_days, by = 7)
-    e_aug <- ev(time = t_aug, amt = aug_dose_amt, cmt = "AUG_C1", rate = -2)
-    events <- if (is.null(events)) e_aug else events + e_aug
-  }
-  if (use_sirna) {
-    t_si <- seq(0, sim_days, by = 84)
-    e_si <- ev(time = t_si, amt = 1.0, cmt = "siRNA_Eff")
-    events <- if (is.null(events)) e_si else events + e_si
-  }
-  if (use_nei) {
-    t_ni <- seq(0, sim_days, by = 0.5)
-    e_ni <- ev(time = t_ni, amt = nei_dose_amt, cmt = "NEi_A")
-    events <- if (is.null(events)) e_ni else events + e_ni
-  }
-  if (use_gene) {
-    e_ge <- ev(time = 30, amt = 2.0, cmt = "Gene_Eff")
-    events <- if (is.null(events)) e_ge else events + e_ge
-  }
-
-  if (is.null(events)) {
-    out <- mrgsim(mod, end = sim_days, delta = 7)
-  } else {
-    out <- mrgsim(mod, events = events, end = sim_days, delta = 7)
-  }
-  as_tibble(out) %>% mutate(Year = time / 365)
-}
-
-## ── UI ────────────────────────────────────────────────────────
-ui <- dashboardPage(
-  skin = "blue",
-  dashboardHeader(
-    title = tags$div(
-      style = "font-size:15px; font-weight:bold;",
-      "AATD QSP Dashboard"
-    ), titleWidth = 250
-  ),
-  dashboardSidebar(
-    width = 240,
-    sidebarMenu(
-      id = "tabs",
-      menuItem("1. Patient Profile", tabName = "profile", icon = icon("user")),
-      menuItem("2. Drug PK / AAT Levels", tabName = "pk", icon = icon("syringe")),
-      menuItem("3. Pulmonary PD", tabName = "pd_lung", icon = icon("lungs")),
-      menuItem("4. Clinical Endpoints", tabName = "endpoints", icon = icon("chart-line")),
-      menuItem("5. Scenario Comparison", tabName = "scenarios", icon = icon("layer-group")),
-      menuItem("6. Biomarkers", tabName = "biomarkers", icon = icon("flask"))
+ui <- fluidPage(
+  titlePanel("Alpha-1 antitrypsin deficiency (PI*ZZ) — QSP model v2.0"),
+  sidebarLayout(
+    sidebarPanel(
+      width = 3,
+      h4("Patient"),
+      sliderInput("dens0", "Baseline CT lung density PD15 (g/L)",
+                  20, 60, 45, step = 1),
+      sliderInput("fev10", "Baseline FEV1 (L)", 0.8, 3.2, 1.70, step = 0.05),
+      sliderInput("fib0", "Baseline METAVIR fibrosis stage", 0, 4, 2, step = 1),
+      selectInput("smoke", "Smoking status",
+                  c("Never / ex-smoker" = 1, "Current smoker" = 2.5)),
+      sliderInput("synz", "Endogenous Z-AAT secretion (umol/d)",
+                  1.0, 5.0, 2.55, step = 0.05),
+      hr(),
+      h4("Treatment"),
+      checkboxInput("aug_on", "A1PI augmentation (IV)", TRUE),
+      sliderInput("aug_dose", "A1PI dose (mg/kg)", 30, 250, 60, step = 10),
+      selectInput("aug_int", "A1PI interval",
+                  c("weekly" = 7, "every 2 weeks" = 14, "every 4 weeks" = 28)),
+      checkboxInput("sir_on", "Fazirsiran 200 mg SC (siRNA)", FALSE),
+      checkboxInput("nei_on", "Alvelestat (oral NE inhibitor)", FALSE),
+      sliderInput("nei_dose", "Alvelestat dose (mg bid)", 60, 240, 240,
+                  step = 60),
+      hr(),
+      sliderInput("years", "Simulation horizon (years)", 1, 10, 5, step = 1),
+      helpText("The treated arm uses the options above; the untreated arm is",
+               "the same patient with no therapy.")
     ),
-    hr(),
-    h5("Patient Parameters", style = "padding-left:15px; color:#aaa;"),
-    sliderInput("FEV1_base", "Baseline FEV1 (% pred)", 40, 95, 75, step = 5),
-    sliderInput("sim_yrs",  "Simulation (years)", 1, 10, 5, step = 1),
-    hr(),
-    h5("Treatment", style = "padding-left:15px; color:#aaa;"),
-    checkboxInput("use_aug",  "AAT Augmentation (IV)", value = FALSE),
-    conditionalPanel("input.use_aug",
-      sliderInput("aug_dose", "Dose (mg/dL eq.)", 30, 80, 55, step = 5)
-    ),
-    checkboxInput("use_sirna", "siRNA (Fazirsiran)", value = FALSE),
-    checkboxInput("use_nei",   "NE Inhibitor",       value = FALSE),
-    conditionalPanel("input.use_nei",
-      sliderInput("nei_dose", "NE Inh Dose (rel.)", 0.1, 0.5, 0.30, step = 0.05)
-    ),
-    checkboxInput("use_gene", "Gene Therapy",       value = FALSE),
-    hr(),
-    actionButton("run_btn", "Run Simulation", class = "btn-primary", width = "90%")
-  ),
-
-  dashboardBody(
-    tags$head(tags$style(HTML(
-      ".content-wrapper { background-color: #f8f9fa; }
-       .box { border-radius: 8px; }
-       .ggplot-box { background: white; border-radius: 8px; padding: 10px; margin-bottom: 10px; }"
-    ))),
-    tabItems(
-
-      ## ── Tab 1: Patient Profile ─────────────────────────────
-      tabItem(tabName = "profile",
-        fluidRow(
-          box(width = 4, title = "Genotype & Disease Profile", status = "primary", solidHeader = TRUE,
-            selectInput("genotype", "Genotype", c("ZZ (Severe)", "SZ (Moderate)", "MZ (Carrier)", "MM (Normal)")),
-            selectInput("smoking",  "Smoking Status", c("Never", "Ex-Smoker", "Current Smoker")),
-            numericInput("age",    "Age (years)",   45, 20, 80),
-            numericInput("weight", "Weight (kg)",   70, 40, 120),
-            selectInput("phenotype", "Disease Phenotype", c("Lung Dominant", "Liver Dominant", "Combined"))
-          ),
-          box(width = 4, title = "Clinical Measurements", status = "warning", solidHeader = TRUE,
-            numericInput("AAT_init",  "Baseline AAT (mg/dL)", 10, 2, 200),
-            numericInput("FEV1_meas", "Measured FEV1 (% pred)", 75, 20, 100),
-            numericInput("CT_emph",   "CT Emphysema Index (%)", 15, 0, 60),
-            numericInput("Metavir_in","Liver Fibrosis (Metavir)", 1, 0, 4)
-          ),
-          box(width = 4, title = "Risk Summary", status = "danger", solidHeader = TRUE,
-            h4("Estimated Annual FEV1 Decline"),
-            textOutput("fev1_decline_est"),
-            h4("Exacerbation Risk (Annual)"),
-            textOutput("exacer_risk_est"),
-            h4("10-yr HCC Risk (ZZ Genotype)"),
-            textOutput("hcc_risk_est"),
-            h4("Recommendation"),
-            textOutput("reco_txt")
-          )
-        ),
-        fluidRow(
-          box(width = 12, title = "AATD Disease Overview", status = "info", solidHeader = TRUE,
-            fluidRow(
-              column(6,
-                h4("Disease Mechanism"),
-                p("Alpha-1 Antitrypsin Deficiency (AATD) is caused by mutations in the SERPINA1 gene.
-                  The most severe form (ZZ genotype, Glu342Lys) leads to misfolding of the AAT protein,
-                  causing 85-90% retention in hepatocyte ER as pathological loop-sheet polymers."),
-                p("DUAL PATHOLOGY:"),
-                tags$ul(
-                  tags$li("LIVER: Gain-of-function toxicity — Z-AAT polymer accumulation → ER stress →
-                    hepatocyte apoptosis → fibrosis → cirrhosis → HCC risk 10-40× ↑"),
-                  tags$li("LUNG: Loss-of-function — Insufficient serum AAT (<11 µM) → unopposed neutrophil
-                    elastase → panacinar emphysema → severe COPD (FEV1 decline 2-3× normal rate)")
-                )
-              ),
-              column(6,
-                h4("Key Pharmacological Targets"),
-                tableOutput("pharm_table")
-              )
-            )
-          )
-        )
-      ),
-
-      ## ── Tab 2: Drug PK / AAT Levels ───────────────────────
-      tabItem(tabName = "pk",
-        fluidRow(
-          box(width = 12, title = "Serum AAT Time Course", status = "primary", solidHeader = TRUE,
-              withSpinner(plotlyOutput("pk_plot_serum", height = 380))
-          )
-        ),
-        fluidRow(
-          box(width = 6, title = "ELF AAT Level (Lung Compartment)", status = "success", solidHeader = TRUE,
-              withSpinner(plotlyOutput("pk_plot_elf", height = 280))
-          ),
-          box(width = 6, title = "NE Inhibition in ELF (%)", status = "warning", solidHeader = TRUE,
-              withSpinner(plotlyOutput("pk_plot_inhib", height = 280))
-          )
-        ),
-        fluidRow(
-          box(width = 12, title = "PK Model Summary", status = "info", solidHeader = TRUE,
-            tableOutput("pk_params_table")
-          )
-        )
-      ),
-
-      ## ── Tab 3: Pulmonary PD ───────────────────────────────
-      tabItem(tabName = "pd_lung",
-        fluidRow(
-          box(width = 6, title = "Free Neutrophil Elastase (Lung)", status = "danger", solidHeader = TRUE,
-              withSpinner(plotlyOutput("pd_NE", height = 300))
-          ),
-          box(width = 6, title = "Lung Elastin Content (%)", status = "warning", solidHeader = TRUE,
-              withSpinner(plotlyOutput("pd_Elastin", height = 300))
-          )
-        ),
-        fluidRow(
-          box(width = 6, title = "MMP-12 (Macrophage Elastase)", status = "warning", solidHeader = TRUE,
-              withSpinner(plotlyOutput("pd_MMP12", height = 280))
-          ),
-          box(width = 6, title = "Lung PMN Burden", status = "primary", solidHeader = TRUE,
-              withSpinner(plotlyOutput("pd_PMN", height = 280))
-          )
-        )
-      ),
-
-      ## ── Tab 4: Clinical Endpoints ─────────────────────────
-      tabItem(tabName = "endpoints",
-        fluidRow(
-          box(width = 6, title = "FEV1 (% Predicted)", status = "danger", solidHeader = TRUE,
-              withSpinner(plotlyOutput("ep_FEV1", height = 320))
-          ),
-          box(width = 6, title = "CT Emphysema Index (%)", status = "warning", solidHeader = TRUE,
-              withSpinner(plotlyOutput("ep_CT", height = 320))
-          )
-        ),
-        fluidRow(
-          box(width = 6, title = "SGRQ Score (Quality of Life)", status = "info", solidHeader = TRUE,
-              withSpinner(plotlyOutput("ep_SGRQ", height = 280))
-          ),
-          box(width = 6, title = "Annual Exacerbation Risk", status = "danger", solidHeader = TRUE,
-              withSpinner(plotlyOutput("ep_Exacer", height = 280))
-          )
-        )
-      ),
-
-      ## ── Tab 5: Scenario Comparison ────────────────────────
-      tabItem(tabName = "scenarios",
-        fluidRow(
-          box(width = 12, title = "All 6 Treatment Scenarios — Comparative Simulation", status = "primary", solidHeader = TRUE,
-            p("Comparative simulation of all 6 treatment strategies vs untreated natural history."),
-            withSpinner(plotlyOutput("sc_FEV1", height = 350))
-          )
-        ),
-        fluidRow(
-          box(width = 6, title = "Serum AAT by Scenario", status = "success", solidHeader = TRUE,
-              withSpinner(plotlyOutput("sc_AAT", height = 280))
-          ),
-          box(width = 6, title = "Liver Z-Polymer by Scenario", status = "warning", solidHeader = TRUE,
-              withSpinner(plotlyOutput("sc_Poly", height = 280))
-          )
-        ),
-        fluidRow(
-          box(width = 12, title = "5-Year Outcome Summary Table", status = "info", solidHeader = TRUE,
-              withSpinner(DTOutput("sc_table"))
-          )
-        )
-      ),
-
-      ## ── Tab 6: Biomarkers ─────────────────────────────────
-      tabItem(tabName = "biomarkers",
-        fluidRow(
-          box(width = 6, title = "Hepatic Z-AAT Polymer (siRNA Biomarker)", status = "danger", solidHeader = TRUE,
-              withSpinner(plotlyOutput("bm_poly", height = 280))
-          ),
-          box(width = 6, title = "Hepatic Fibrosis Stage (Metavir)", status = "warning", solidHeader = TRUE,
-              withSpinner(plotlyOutput("bm_fib", height = 280))
-          )
-        ),
-        fluidRow(
-          box(width = 6, title = "Liver Stellate Cell Activation (HSC)", status = "primary", solidHeader = TRUE,
-              withSpinner(plotlyOutput("bm_HSC", height = 280))
-          ),
-          box(width = 6, title = "Desmosine (Elastin Degradation) — Derived", status = "success", solidHeader = TRUE,
-              withSpinner(plotlyOutput("bm_Desmo", height = 280))
-          )
-        ),
-        fluidRow(
-          box(width = 12, title = "Biomarker Reference Ranges", status = "info", solidHeader = TRUE,
-              tableOutput("bm_ref_table")
-          )
-        )
+    mainPanel(
+      width = 9,
+      tabsetPanel(
+        id = "tabs",
+        tabPanel("1 Patient profile",
+                 br(), verbatimTextOutput("profile"),
+                 plotOutput("profile_plot", height = "330px")),
+        tabPanel("2 Serum / ELF AAT",
+                 br(), plotOutput("pk_plot", height = "560px"),
+                 verbatimTextOutput("pk_txt")),
+        tabPanel("3 Lung proteases",
+                 br(), plotOutput("prot_plot", height = "560px"),
+                 verbatimTextOutput("prot_txt")),
+        tabPanel("4 Lung structure",
+                 br(), plotOutput("lung_plot", height = "560px"),
+                 verbatimTextOutput("lung_txt")),
+        tabPanel("5 Liver",
+                 br(), plotOutput("liver_plot", height = "560px"),
+                 verbatimTextOutput("liver_txt")),
+        tabPanel("6 Scenario comparison",
+                 br(), plotOutput("scen_plot", height = "520px"),
+                 tableOutput("scen_tab")),
+        tabPanel("7 Virtual trial",
+                 br(),
+                 fluidRow(
+                   column(4, sliderInput("n_pop", "Patients per arm", 20, 200,
+                                         60, step = 20)),
+                   column(4, sliderInput("trial_yr", "Trial duration (years)",
+                                         1, 4, 2, step = 1)),
+                   column(4, actionButton("run_trial", "Run virtual trial",
+                                          class = "btn-primary"))),
+                 plotOutput("trial_plot", height = "420px"),
+                 verbatimTextOutput("trial_txt")),
+        tabPanel("8 Calibration",
+                 br(), tableOutput("calib"))
       )
     )
   )
 )
 
-## ── Server ───────────────────────────────────────────────────
+## ---------------------------------------------------------------------------
+## Server
+## ---------------------------------------------------------------------------
+
 server <- function(input, output, session) {
 
-  ## ── Reactive simulation ───────────────────────────────────
-  sim_data <- eventReactive(input$run_btn, {
-    run_sim(mod_global,
-            sim_yrs    = input$sim_yrs,
-            use_aug    = input$use_aug,
-            aug_dose_amt = input$aug_dose,
-            use_sirna  = input$use_sirna,
-            use_nei    = input$use_nei,
-            nei_dose_amt = input$nei_dose,
-            use_gene   = input$use_gene)
+  pars <- reactive(list(
+    DENS0 = input$dens0, FEV10 = input$fev10, FIB0 = input$fib0,
+    SMOKE = as.numeric(input$smoke), SYN_Z = input$synz))
+
+  horizon <- reactive(365 * input$years)
+
+  tx_events <- reactive({
+    e <- NULL
+    add <- function(x) if (is.null(e)) x else e + x
+    if (isTRUE(input$aug_on))
+      e <- add(aatd_augment(input$aug_dose, as.numeric(input$aug_int),
+                            end = horizon()))
+    if (isTRUE(input$sir_on)) e <- add(aatd_fazirsiran(200, end = horizon()))
+    if (isTRUE(input$nei_on))
+      e <- add(aatd_alvelestat(input$nei_dose, end = horizon()))
+    e
+  })
+
+  untreated <- reactive(aatd_run(end = horizon(), delta = 7, param = pars()))
+  treated   <- reactive({
+    ev <- tx_events()
+    d  <- aatd_run(events = ev, end = horizon(), delta = 7, param = pars())
+    d[!duplicated(d$time), ]
+  })
+  has_tx <- reactive(!is.null(tx_events()))
+
+  two <- function(col, ylab, main, hline = NULL, logy = FALSE) {
+    u <- untreated(); t <- treated()
+    yr_u <- u$time / 365; yr_t <- t$time / 365
+    rng <- range(c(u[[col]], t[[col]], hline), na.rm = TRUE)
+    plot(yr_u, u[[col]], type = "l", lwd = 2, col = PAL["untreated"],
+         ylim = rng, xlab = "Years", ylab = ylab, main = main,
+         log = if (logy) "y" else "")
+    if (has_tx()) lines(yr_t, t[[col]], lwd = 2, col = PAL["treated"])
+    if (!is.null(hline))
+      abline(h = hline, lty = 2, col = PAL["grey"])
+    legend("topright", bty = "n", lwd = 2,
+           col = c(PAL["untreated"], PAL["treated"]),
+           legend = c("untreated", "treated"))
+  }
+
+  ## -- 1 patient profile ----------------------------------------------------
+  output$profile <- renderPrint({
+    u <- untreated()[1, ]
+    cat("PI*ZZ patient at baseline\n")
+    cat(sprintf("  serum AAT            %6.1f mg/dL (%.2f uM antigenic)\n",
+                u$SERUM_MGDL, u$SERUM_UM))
+    cat(sprintf("  anti-NE capacity     %6.2f uM   (protective threshold 11 uM)\n",
+                u$ANTINE_UM))
+    cat(sprintf("  ELF AAT              %6.2f uM   free NE %6.1f nM\n",
+                u$ELF_UM, u$NE))
+    cat(sprintf("  CT density PD15      %6.1f g/L  emphysema index %.0f %%\n",
+                u$DENS, u$EMPH))
+    cat(sprintf("  FEV1                 %6.2f L    (%.0f %% predicted, GOLD %d)\n",
+                u$FEV1, u$FEV1_PCT, u$GOLD))
+    cat(sprintf("  liver globule score  %6.2f /9   ALT %.0f U/L  METAVIR F%.1f\n",
+                u$GLOBULE, u$ALT, u$FIB))
+    cat(sprintf("\nTreatment arm: %s\n",
+                if (has_tx()) paste(c(
+                  if (input$aug_on) sprintf("A1PI %g mg/kg q%sd", input$aug_dose,
+                                            input$aug_int),
+                  if (input$sir_on) "fazirsiran 200 mg SC",
+                  if (input$nei_on) sprintf("alvelestat %g mg bid",
+                                            input$nei_dose)),
+                  collapse = " + ") else "none"))
+  })
+
+  output$profile_plot <- renderPlot({
+    par(mfrow = c(1, 3), mar = c(4, 4, 3, 1))
+    two("SERUM_MGDL", "mg/dL", "Serum AAT", hline = 57)
+    two("DENS", "g/L", "CT lung density (PD15)")
+    two("FIB", "stage", "METAVIR fibrosis")
+  })
+
+  ## -- 2 PK -----------------------------------------------------------------
+  output$pk_plot <- renderPlot({
+    par(mfrow = c(2, 2), mar = c(4, 4, 3, 1))
+    two("SERUM_UM", "uM", "Serum AAT (antigenic)")
+    two("ANTINE_UM", "uM", "Serum anti-NE capacity", hline = 11)
+    two("ELF_UM", "uM", "ELF AAT (total)")
+    two("ELF_ACT", "uM", "ELF AAT (anti-NE active)")
+  })
+  output$pk_txt <- renderPrint({
+    t <- treated(); u <- untreated()
+    cat(sprintf("Treated arm, final year: serum AAT %.1f-%.1f uM, ",
+                min(tail(t$SERUM_UM, 52)), max(tail(t$SERUM_UM, 52))))
+    cat(sprintf("anti-NE trough %.1f uM (threshold 11 uM: %s)\n",
+                min(tail(t$ANTINE_UM, 52)),
+                ifelse(min(tail(t$ANTINE_UM, 52)) >= 11, "met", "not met")))
+    cat(sprintf("Untreated: serum AAT %.1f uM, anti-NE %.1f uM, ELF %.2f uM\n",
+                u$SERUM_UM[1], u$ANTINE_UM[1], u$ELF_UM[1]))
+    cat("Calibration: Wewers 1987 NEJM — PI*ZZ 30 mg/dL and 5.4 uM anti-NE;",
+        "on 60 mg/kg weekly, trough 126 mg/dL and 13.3 uM.\n")
+  })
+
+  ## -- 3 proteases ----------------------------------------------------------
+  output$prot_plot <- renderPlot({
+    par(mfrow = c(2, 2), mar = c(4, 4, 3, 1))
+    two("NE", "nM", "Free neutrophil elastase (ELF)")
+    two("PMN", "relative", "Lung neutrophils")
+    two("MMP12", "relative", "MMP-12")
+    two("VAL360", "nM", "Plasma Aa-Val360 (NE activity)")
+  })
+  output$prot_txt <- renderPrint({
+    u <- untreated(); t <- treated()
+    cat(sprintf("Free NE: untreated %.0f nM; treated %.0f nM (%.0f %% lower)\n",
+                u$NE[1], tail(t$NE, 1),
+                100 * (1 - tail(t$NE, 1) / u$NE[1])))
+    cat(sprintf("Aa-Val360: untreated %.0f nM; treated %.0f nM\n",
+                u$VAL360[1], tail(t$VAL360, 1)))
+    cat("Note: fazirsiran lowers endogenous Z-AAT, so ELF anti-NE capacity",
+        "falls and free NE rises unless A1PI is co-administered.\n")
+  })
+
+  ## -- 4 lung structure ------------------------------------------------------
+  output$lung_plot <- renderPlot({
+    par(mfrow = c(2, 2), mar = c(4, 4, 3, 1))
+    two("DENS", "g/L", "CT lung density PD15 (TLC)")
+    two("FEV1", "L", "FEV1")
+    two("FEV1_PCT", "% predicted", "FEV1 % predicted", hline = c(80, 50, 30))
+    two("EXAC", "per year", "Exacerbation rate")
+  })
+  output$lung_txt <- renderPrint({
+    u <- untreated(); t <- treated()
+    su <- aatd_slope(u, "DENS"); st <- aatd_slope(t, "DENS")
+    fu <- -1000 * aatd_slope(u, "FEV1"); ft <- -1000 * aatd_slope(t, "FEV1")
+    cat(sprintf("Lung density slope: untreated %+.2f g/L/yr, treated %+.2f g/L/yr (difference %.2f)\n",
+                su, st, st - su))
+    cat(sprintf("FEV1 decline: untreated %.0f mL/yr, treated %.0f mL/yr\n",
+                fu, ft))
+    cat("Calibration: RAPID (Chapman 2015) -2.19 vs -1.45 g/L/yr;",
+        "NHLBI Registry FEV1 decline 54 mL/yr.\n")
+  })
+
+  ## -- 5 liver ---------------------------------------------------------------
+  output$liver_plot <- renderPlot({
+    par(mfrow = c(2, 2), mar = c(4, 4, 3, 1))
+    two("GLOBULE", "score 0-9", "Hepatic globule burden (PAS-D)")
+    two("LIVER_Z", "% of untreated", "Liver Z-AAT")
+    two("ALT", "U/L", "Serum ALT", hline = 40)
+    two("FIB", "stage", "METAVIR fibrosis stage")
+  })
+  output$liver_txt <- renderPrint({
+    u <- untreated(); t <- treated()
+    cat(sprintf("Globule score: %.2f -> %.2f (untreated %.2f)\n",
+                t$GLOBULE[1], tail(t$GLOBULE, 1), tail(u$GLOBULE, 1)))
+    cat(sprintf("ALT: %.0f -> %.0f U/L; METAVIR %.2f -> %.2f (untreated %.2f)\n",
+                t$ALT[1], tail(t$ALT, 1), t$FIB[1], tail(t$FIB, 1),
+                tail(u$FIB, 1)))
+    cat("Calibration: fazirsiran (Strnad 2022 NEJM) — liver Z-AAT -83 %,",
+        "globule score 7.4 -> 2.3, ALT normalised.\n")
+    cat("A fraction IRR_FRAC of established fibrosis is treated as scar that",
+        "does not regress.\n")
+  })
+
+  ## -- 6 scenarios -----------------------------------------------------------
+  scen <- reactive({
+    d <- aatd_run_scenarios(end = horizon(), delta = 28)
+    d[!duplicated(d[, c("Scenario", "time")]), ]
+  })
+  output$scen_plot <- renderPlot({
+    d <- scen(); sc <- unique(d$Scenario)
+    cols <- hcl.colors(length(sc), "Dark 3")
+    par(mfrow = c(2, 2), mar = c(4, 4, 3, 1))
+    for (v in c("DENS", "FEV1", "NE", "FIB")) {
+      plot(NA, xlim = c(0, input$years), ylim = range(d[[v]]),
+           xlab = "Years", ylab = v,
+           main = c(DENS = "CT lung density (g/L)", FEV1 = "FEV1 (L)",
+                    NE = "Free NE (nM)", FIB = "METAVIR stage")[v])
+      for (i in seq_along(sc)) {
+        s <- d[d$Scenario == sc[i], ]
+        lines(s$time / 365, s[[v]], col = cols[i], lwd = 2)
+      }
+      if (v == "DENS")
+        legend("bottomleft", legend = sc, col = cols, lwd = 2, bty = "n",
+               cex = 0.65)
+    }
+  })
+  output$scen_tab <- renderTable({
+    d <- scen()
+    e <- d[d$time == max(d$time), ]
+    e <- e[!duplicated(e$Scenario), ]
+    data.frame(Scenario = e$Scenario,
+               `Serum AAT (uM)` = round(e$SERUM_UM, 1),
+               `ELF AAT (uM)` = round(e$ELF_UM, 2),
+               `Free NE (nM)` = round(e$NE, 0),
+               `PD15 (g/L)` = round(e$DENS, 1),
+               `FEV1 (L)` = round(e$FEV1, 2),
+               `Globule (0-9)` = round(e$GLOBULE, 2),
+               `ALT (U/L)` = round(e$ALT, 0),
+               METAVIR = round(e$FIB, 2), check.names = FALSE)
+  })
+
+  ## -- 7 virtual trial -------------------------------------------------------
+  trial <- eventReactive(input$run_trial, {
+    end <- 365 * input$trial_yr
+    pop <- aatd_pop(n = input$n_pop)
+    pl  <- aatd_trial(pop, NULL, end = end, delta = 28)
+    tr  <- aatd_trial(pop, aatd_augment(60, 7, end = end), end = end,
+                      delta = 28)
+    list(pl = aatd_slopes(pl, "DENS"), tr = aatd_slopes(tr, "DENS"),
+         pl_raw = pl, tr_raw = tr)
   }, ignoreNULL = FALSE)
 
-  ## ── All-scenarios reactive ────────────────────────────────
-  scen_data <- reactive({
-    sim_days <- input$sim_yrs * 365
-    run_scenario <- function(use_aug, use_sirna, use_nei, use_gene, label) {
-      run_sim(mod_global, input$sim_yrs, use_aug, 55, use_sirna, use_nei, 0.30, use_gene) %>%
-        mutate(Scenario = label)
-    }
-    bind_rows(
-      run_scenario(FALSE, FALSE, FALSE, FALSE, "Untreated"),
-      run_scenario(TRUE,  FALSE, FALSE, FALSE, "Augmentation"),
-      run_scenario(FALSE, TRUE,  FALSE, FALSE, "siRNA (Fazirsiran)"),
-      run_scenario(FALSE, FALSE, TRUE,  FALSE, "NE Inhibitor"),
-      run_scenario(FALSE, FALSE, FALSE, TRUE,  "Gene Therapy"),
-      run_scenario(TRUE,  FALSE, TRUE,  FALSE, "Aug + NE Inh")
-    )
+  output$trial_plot <- renderPlot({
+    tt <- trial()
+    par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+    boxplot(list(placebo = tt$pl, `A1PI 60 mg/kg/wk` = tt$tr),
+            ylab = "CT density slope (g/L/yr)",
+            main = "Virtual RAPID-style trial", col = c("#EF9A9A", "#90CAF9"))
+    abline(h = c(-2.19, -1.45), lty = 2, col = c(PAL["untreated"],
+                                                 PAL["treated"]))
+    legend("bottomright", legend = c("RAPID placebo -2.19",
+                                     "RAPID A1PI -1.45"),
+           lty = 2, col = c(PAL["untreated"], PAL["treated"]), bty = "n",
+           cex = 0.8)
+    plot(density(tt$tr - tt$pl), main = "Per-patient treatment difference",
+         xlab = "g/L/yr", lwd = 2, col = PAL["second"])
+    abline(v = 0.74, lty = 2)
+  })
+  output$trial_txt <- renderPrint({
+    tt <- trial()
+    cat(sprintf("n = %d per arm, %d years\n", length(tt$pl), input$trial_yr))
+    cat(sprintf("placebo  %+.2f g/L/yr (SD %.2f)   [RAPID -2.19]\n",
+                mean(tt$pl), sd(tt$pl)))
+    cat(sprintf("A1PI     %+.2f g/L/yr (SD %.2f)   [RAPID -1.45]\n",
+                mean(tt$tr), sd(tt$tr)))
+    d <- tt$tr - tt$pl
+    cat(sprintf("difference %.2f g/L/yr (95 %% CI %.2f to %.2f)   [RAPID 0.74, 0.06-1.42]\n",
+                mean(d), mean(d) - 1.96 * sd(d) / sqrt(length(d)),
+                mean(d) + 1.96 * sd(d) / sqrt(length(d))))
   })
 
-  ## ── Tab 1: Patient profile outputs ───────────────────────
-  output$fev1_decline_est <- renderText({
-    rate <- switch(input$smoking,
-      "Never"          = "50-80 mL/year",
-      "Ex-Smoker"      = "80-120 mL/year",
-      "Current Smoker" = "120-200 mL/year"
-    )
-    paste0(rate, " (ZZ genotype, ", input$smoking, ")")
-  })
-  output$exacer_risk_est <- renderText({
-    risk <- round(0.5 * exp(-0.04 * (input$FEV1_base - 30)), 2)
-    paste0(risk, " exacerbations/year")
-  })
-  output$hcc_risk_est <- renderText({
-    if (input$genotype == "ZZ (Severe)") "~28% lifetime risk (ZZ, male)" else "<1% (non-ZZ)"
-  })
-  output$reco_txt <- renderText({
-    if (input$genotype == "ZZ (Severe)" && input$FEV1_base < 80)
-      "Strongly consider AAT augmentation therapy per ERS/ATS guidelines"
-    else if (input$genotype == "ZZ (Severe)")
-      "Monitor FEV1 annually; consider augmentation if FEV1 decline ≥100 mL/yr"
-    else
-      "Carrier state; optimize modifiable risk factors"
-  })
-  output$pharm_table <- renderTable({
-    data.frame(
-      Target = c("NE (Neutrophil Elastase)", "Liver Z-AAT Polymer", "SERPINA1 mRNA",
-                 "SERPINA1 Gene", "Airway Smooth Muscle", "Airway Inflammation"),
-      Drug   = c("Alvelestat, Lonodelestat, Brensocatib", "VX-864, GSK3117391 (Correctors)",
-                 "Fazirsiran, Belcesiran (siRNA/ASO)", "rAAV-SERPINA1, CRISPR/Cas9 (Gene Therapy)",
-                 "LABA/LAMA (Bronchodilators)", "ICS, Roflumilast"),
-      Status = c("Phase 2", "Phase 1-2", "Phase 2-3", "Phase 1-2", "Approved (COPD)", "Approved (COPD)")
-    )
-  })
-
-  ## ── Tab 2: PK Plots ───────────────────────────────────────
-  output$pk_plot_serum <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, AAT_uMol)) +
-      geom_line(colour = "#1976D2", linewidth = 1.2) +
-      geom_hline(yintercept = 11, linetype = "dashed", colour = "red", linewidth = 0.8) +
-      annotate("text", x = max(df$Year) * 0.7, y = 12.5,
-               label = "Protective threshold (11 µM)", colour = "red", size = 3.5) +
-      labs(title = "Serum AAT (µM)", x = "Year", y = "AAT (µM)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p, tooltip = c("x", "y"))
-  })
-
-  output$pk_plot_elf <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, ELF_uMol)) +
-      geom_line(colour = "#2E7D32", linewidth = 1.1) +
-      geom_hline(yintercept = 1.1, linetype = "dashed", colour = "red") +
-      labs(title = "ELF AAT (µM)", x = "Year", y = "ELF AAT (µM)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$pk_plot_inhib <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, NE_inhib)) +
-      geom_line(colour = "#FF8F00", linewidth = 1.1) +
-      ylim(0, 100) +
-      labs(title = "NE Inhibition in ELF (%)", x = "Year", y = "Inhibition (%)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$pk_params_table <- renderTable({
-    data.frame(
-      Parameter = c("Elimination rate (k10)", "V1 (Central)", "k12 (Distrib.)", "k21 (Redistrib.)",
-                    "ELF/Plasma ratio", "Half-life (t½)", "Protective threshold"),
-      Value     = c("0.052 /day", "3.76 L/kg", "0.032 /day", "0.022 /day",
-                    "0.10", "~4.5 days", ">11 µM (57 mg/dL)"),
-      Source    = c("Prolastin-C label", "McElvaney 1997", "RAPID trial PK",
-                    "RAPID trial PK", "Hubbard 1991", "Crystal 1990", "RAPID trial 2015")
-    )
-  })
-
-  ## ── Tab 3: Pulmonary PD Plots ─────────────────────────────
-  output$pd_NE <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, NEfree)) +
-      geom_line(colour = "#C62828", linewidth = 1.1) +
-      geom_hline(yintercept = 0.15, linetype = "dashed", colour = "grey50") +
-      annotate("text", x = 0.5, y = 0.17, label = "Normal NE (~0.15)", size = 3, colour = "grey50") +
-      labs(title = "Free NE (Lung, normalized)", x = "Year", y = "NE Activity (rel. units)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$pd_Elastin <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, Elastin)) +
-      geom_line(colour = "#4CAF50", linewidth = 1.1) +
-      geom_hline(yintercept = 100, linetype = "dashed", colour = "grey50") +
-      ylim(0, 105) +
-      labs(title = "Lung Elastin Content (%)", x = "Year", y = "Elastin (% of normal)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$pd_MMP12 <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, MMP12)) +
-      geom_line(colour = "#FF8F00", linewidth = 1) +
-      labs(title = "MMP-12 Macrophage Elastase", x = "Year", y = "MMP-12 (normalized)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$pd_PMN <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, PMN_lung)) +
-      geom_line(colour = "#7B1FA2", linewidth = 1) +
-      labs(title = "Lung PMN Burden", x = "Year", y = "PMN (normalized)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  ## ── Tab 4: Clinical Endpoint Plots ───────────────────────
-  output$ep_FEV1 <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, FEV1)) +
-      geom_line(colour = "#1565C0", linewidth = 1.2) +
-      geom_hline(yintercept = c(80, 50, 30), linetype = "dotted", colour = "grey60") +
-      ylim(0, 100) +
-      labs(title = "FEV1 (% Predicted)", x = "Year", y = "FEV1 %") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$ep_CT <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, EmphIndex)) +
-      geom_line(colour = "#BF360C", linewidth = 1.2) +
-      labs(title = "CT Emphysema Index (%)", x = "Year", y = "Emphysema (%)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$ep_SGRQ <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, SGRQ_score)) +
-      geom_line(colour = "#00695C", linewidth = 1.1) +
-      ylim(0, 100) +
-      labs(title = "SGRQ Score (QoL)", x = "Year", y = "SGRQ (0-100; ↑ = worse)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$ep_Exacer <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, Exacer_yr)) +
-      geom_line(colour = "#AD1457", linewidth = 1.1) +
-      labs(title = "Annual Exacerbation Risk", x = "Year", y = "Exacerbations/year") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  ## ── Tab 5: Scenario Comparison Plots ─────────────────────
-  output$sc_FEV1 <- renderPlotly({
-    df <- scen_data()
-    p <- ggplot(df, aes(Year, FEV1, colour = Scenario)) +
-      geom_line(linewidth = 1.1) +
-      scale_colour_manual(values = scen_pal) +
-      geom_hline(yintercept = c(80, 50, 30), linetype = "dotted", colour = "grey60") +
-      ylim(0, 100) +
-      labs(title = "FEV1 (%) — All Scenarios", x = "Year", y = "FEV1 %") +
-      theme_minimal(base_size = 12) +
-      theme(legend.position = "bottom")
-    ggplotly(p) %>% layout(legend = list(orientation = "h", y = -0.25))
-  })
-
-  output$sc_AAT <- renderPlotly({
-    df <- scen_data()
-    p <- ggplot(df, aes(Year, AAT_uMol, colour = Scenario)) +
-      geom_line(linewidth = 1) +
-      scale_colour_manual(values = scen_pal) +
-      geom_hline(yintercept = 11, linetype = "dashed") +
-      labs(title = "Serum AAT (µM)", x = "Year", y = "AAT µM") +
-      theme_minimal(base_size = 12) + theme(legend.position = "none")
-    ggplotly(p)
-  })
-
-  output$sc_Poly <- renderPlotly({
-    df <- scen_data()
-    p <- ggplot(df, aes(Year, ZPolymer, colour = Scenario)) +
-      geom_line(linewidth = 1) +
-      scale_colour_manual(values = scen_pal) +
-      labs(title = "Hepatic Z-Polymer", x = "Year", y = "Z-Polymer (rel.)") +
-      theme_minimal(base_size = 12) + theme(legend.position = "none")
-    ggplotly(p)
-  })
-
-  output$sc_table <- renderDT({
-    df <- scen_data()
-    tbl <- df %>%
-      filter(time == max(time)) %>%
-      mutate(
-        `AAT (µM)` = round(AAT_uMol, 1),
-        `FEV1 (%)` = round(FEV1, 1),
-        `Emph. Index (%)` = round(EmphIndex, 1),
-        `Z-Polymer` = round(ZPolymer, 2),
-        `Metavir` = round(LiverFib, 2),
-        `Exacer/yr` = round(Exacer_yr, 2),
-        `SGRQ` = round(SGRQ_score, 1)
-      ) %>%
-      select(Scenario, `AAT (µM)`, `FEV1 (%)`, `Emph. Index (%)`,
-             `Z-Polymer`, Metavir, `Exacer/yr`, SGRQ)
-    datatable(tbl, options = list(dom = "t", paging = FALSE), rownames = FALSE) %>%
-      formatStyle("FEV1 (%)", background = styleColorBar(c(0, 100), "#AED6F1"))
-  })
-
-  ## ── Tab 6: Biomarker Plots ────────────────────────────────
-  output$bm_poly <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, ZPolymer)) +
-      geom_line(colour = "#E53935", linewidth = 1.1) +
-      labs(title = "Hepatic Z-AAT Polymer", x = "Year", y = "Polymer (rel. units)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$bm_fib <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, LiverFib)) +
-      geom_line(colour = "#795548", linewidth = 1.1) +
-      scale_y_continuous(breaks = 0:4, limits = c(0, 4)) +
-      labs(title = "Metavir Fibrosis Stage", x = "Year", y = "Metavir (0-4)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$bm_HSC <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(Year, HSC)) +
-      geom_line(colour = "#1976D2", linewidth = 1.1) +
-      labs(title = "Activated HSC (Relative)", x = "Year", y = "HSC Activation") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$bm_Desmo <- renderPlotly({
-    df <- sim_data()
-    desmosine <- df %>%
-      mutate(Desmosine = (100 - Elastin) * 2.5 + rnorm(nrow(df), 0, 0.5))
-    p <- ggplot(desmosine, aes(Year, Desmosine)) +
-      geom_line(colour = "#2E7D32", linewidth = 1.1) +
-      labs(title = "Plasma Desmosine (Derived, nmol/L)", x = "Year", y = "Desmosine (nmol/L)") +
-      theme_minimal(base_size = 12)
-    ggplotly(p)
-  })
-
-  output$bm_ref_table <- renderTable({
-    data.frame(
-      Biomarker = c("Serum AAT (ZZ)", "Serum AAT (MM)", "ELF AAT (ZZ)", "ELF AAT (MM)",
-                    "BAL NE Activity", "Plasma Desmosine", "FIB-4 Score",
-                    "Liver Stiffness (kPa)"),
-      `Reference Range` = c("6-8 mg/dL (2-7 µM)", "150-300 mg/dL (20-53 µM)",
-                             "0.2-0.7 µM (ZZ)", "2-5 µM (MM)", "↑↑ in AATD (>400 µg/mL/hr)",
-                             "4-7 nmol/L (normal)", "<1.45 (No significant fibrosis)",
-                             "<7 kPa (normal liver)"),
-      Significance = c("Key deficiency marker", "Normal range", "Lung antiprotease",
-                       "Lung antiprotease reserve", "Proteolytic burden",
-                       "Elastin degradation product", "Liver fibrosis screening",
-                       "F3-F4 fibrosis if >12.5 kPa")
-    )
+  ## -- 8 calibration ---------------------------------------------------------
+  output$calib <- renderTable({
+    f <- "aatd_calibration.csv"
+    if (!file.exists(f)) return(data.frame(
+      note = "Run main_aatd('.') to generate aatd_calibration.csv"))
+    d <- read.csv(f, stringsAsFactors = FALSE)
+    d$pass <- ifelse(d$pass == "TRUE" | d$pass == TRUE, "PASS", "FAIL")
+    d[, c("check", "observed", "model", "tolerance", "pass", "kind", "source")]
   })
 }
 

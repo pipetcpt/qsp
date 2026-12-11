@@ -6,7 +6,6 @@ digraph AATD_QSP_Model {
         fontname = "Helvetica-Bold"
         rankdir = LR
         compound = true
-        splines = ortho
         nodesep = 0.45
         ranksep = 1.1
         bgcolor = "#FAFAFA"
@@ -31,10 +30,10 @@ digraph AATD_QSP_Model {
         S_allele  [label="S Allele\n(Glu264Val)" fillcolor="#FFA07A" shape=diamond]
         Null_allele [label="Null Alleles\n(Truncation/Deletion)\nNo protein" fillcolor="#B0BEC5" shape=diamond]
 
-        MM_geno [label="MM Genotype\n(Normal)\nAAT: 150-300 mg/dL" fillcolor="#C8E6C9" shape=ellipse]
+        MM_geno [label="MM Genotype\n(Normal)\nSerum AAT 100-200 mg/dL\n(19-39 µM)" fillcolor="#C8E6C9" shape=ellipse]
         MZ_geno [label="MZ Genotype\n(Carrier)\nAAT: 90-130 mg/dL" fillcolor="#FFE0B2" shape=ellipse]
         SZ_geno [label="SZ Genotype\n(Moderate deficiency)\nAAT: 75-120 mg/dL" fillcolor="#FFCC80" shape=ellipse]
-        ZZ_geno [label="ZZ Genotype\n(Severe deficiency)\nAAT: 20-50 mg/dL\n(~6-7 µM vs normal 20-53 µM)" fillcolor="#EF5350" fontcolor=white shape=ellipse]
+        ZZ_geno [label="ZZ Genotype\n(Severe deficiency)\nSerum AAT 20-50 mg/dL (3.8-9.6 µM)\nModel baseline 30 mg/dL = 5.8 µM" fillcolor="#EF5350" fontcolor=white shape=ellipse]
         SS_geno [label="SS Genotype\n(Moderate)\nAAT ~100 mg/dL" fillcolor="#FFB74D" shape=ellipse]
         Prevalence [label="Global Prevalence\nZZ: ~1 in 3000-5000\nAutosomal Codominant" fillcolor="#AB47BC" fontcolor=white shape=note]
 
@@ -113,7 +112,7 @@ digraph AATD_QSP_Model {
         NF_kB_liver     [label="NF-κB (Liver)\nTranscription Factor" fillcolor="#FF5722"]
         TNFa_liver      [label="TNF-α (Liver)\nPro-inflammatory" fillcolor="#FF7043"]
         IL6_liver       [label="IL-6 (Liver)\nAcute Phase" fillcolor="#FF8A65"]
-        ROS_liver       [label="ROS (Mitochondrial)\nOxidative Stress" fillcolor="#FF8F00" shape=star]
+        ROS_liver       [label="ROS (Mitochondrial)\nOxidative Stress" fillcolor="#FF8F00" shape=hexagon peripheries=2]
         HSC_quiescent   [label="Hepatic Stellate Cell\n(Quiescent / Fat-Storing)" fillcolor="#A5D6A7"]
         HSC_activated   [label="Hepatic Stellate Cell\n(Activated / Myofibroblast)" fillcolor="#EF5350" fontcolor=white]
         TGFb1_liver     [label="TGF-β1 (Liver)\nMaster Fibrogenic\nCytokine" fillcolor="#D84315"]
@@ -131,7 +130,6 @@ digraph AATD_QSP_Model {
         FIB4_score      [label="FIB-4 Score\n(Non-invasive Fibrosis)" fillcolor="#E91E63" shape=note]
         Liver_stiffness [label="Liver Stiffness\n(FibroScan, kPa)" fillcolor="#880E4F" fontcolor=white shape=note]
 
-        ER_retention -> Hepatocyte_inj
         Hepatocyte_inj -> ER_stress_chron
         ER_stress_chron -> NF_kB_liver
         ER_stress_chron -> ROS_liver
@@ -170,9 +168,9 @@ digraph AATD_QSP_Model {
         fontcolor = "#1B5E20"
         fontsize = 13
 
-        MAAT_sec    [label="M-AAT Secretion\nNormal: 150-300 mg/dL\n(~18-53 µM)" fillcolor="#A5D6A7"]
-        ZAAT_sec    [label="Z-AAT Secretion\nZZ: only 10-15% of M-AAT\n(~2-7 µM)" fillcolor="#EF5350" fontcolor=white]
-        Plasma_AAT  [label="Plasma AAT\nProtective Threshold: >11 µM\nHalf-life: 4-5 days\nVd: 3.76 L/kg" fillcolor="#43A047" fontcolor=white shape=cylinder]
+        MAAT_sec    [label="M-AAT Secretion\nNormal serum 100-200 mg/dL\n(19-39 µM)" fillcolor="#A5D6A7"]
+        ZAAT_sec    [label="Z-AAT Secretion\nZZ: 10-15% of M-AAT secretion\nModel 2.55 µmol/d → 5.8 µM" fillcolor="#EF5350" fontcolor=white]
+        Plasma_AAT  [label="Plasma AAT\nProtective threshold >11 µM (57 mg/dL)\nModel: CL 0.44 L/d, Vss 6.5 L\nterminal t½ ~6 d" fillcolor="#43A047" fontcolor=white shape=cylinder]
         ELF_AAT     [label="Epithelial Lining Fluid AAT\n(ELF/Plasma ratio ~0.1)\n→ Key Lung Compartment" fillcolor="#388E3C" fontcolor=white shape=cylinder]
         BAL_AAT     [label="BAL Fluid AAT\nAlveolar Compartment" fillcolor="#2E7D32" fontcolor=white]
         Interstitial_AAT [label="Lung Interstitial AAT\nMatrix-Bound Fraction" fillcolor="#1B5E20" fontcolor=white]
@@ -182,8 +180,6 @@ digraph AATD_QSP_Model {
         Fn_ePC       [label="Ceramide-1-Phosphate / ePC\n(Cell Survival Signal)" fillcolor="#00897B" fontcolor=white shape=diamond]
         Acute_phase  [label="Acute Phase Response\n(IL-6/TNF-α → Liver AAT ↑2-4×\nInflammation → AAT ↑)" fillcolor="#C8E6C9"]
 
-        MAAT_synth -> MAAT_sec [ltail=cluster_er label="Golgi Export\n→ Secretion"]
-        ZAAT_synth -> ZAAT_sec [ltail=cluster_er label="~10% of M-AAT\nsecretion rate"]
         MAAT_sec -> Plasma_AAT
         ZAAT_sec -> Plasma_AAT
         Plasma_AAT -> ELF_AAT [label="ELF/Plasma = 0.09\nto 0.12"]
@@ -194,8 +190,6 @@ digraph AATD_QSP_Model {
         Plasma_AAT -> Fn_PR3_inhib
         Plasma_AAT -> Fn_anti_inflam
         Plasma_AAT -> Fn_ePC
-        IL6_liver -> Acute_phase
-        TNFa_liver -> Acute_phase
         Acute_phase -> MAAT_sec [label="↑ synthesis 2-4×\n(Insufficient in ZZ)"]
     }
 
@@ -224,8 +218,8 @@ digraph AATD_QSP_Model {
         SLPI           [label="SLPI\n(Secretory Leukocyte\nProtease Inhibitor)" fillcolor="#81C784"]
         Elafin_SKALP   [label="Elafin / SKALP\n(Elastase Specific Inhibitor)" fillcolor="#66BB6A"]
         TIMP3_lung     [label="TIMP-3 / TIMP-1\n(MMP Inhibitors in Lung)" fillcolor="#43A047" fontcolor=white]
-        ROS_lung       [label="ROS\n(H2O2, HOCl, O2·-)\nfrom MPO/NOX" fillcolor="#FF8F00" shape=star]
-        Met_oxidized   [label="Oxidized AAT\n(Met358-SO)\n→ 2000× ↓ NE inhibition" fillcolor="#FF6F00" shape=star]
+        ROS_lung       [label="ROS\n(H2O2, HOCl, O2·-)\nfrom MPO/NOX" fillcolor="#FF8F00" shape=hexagon peripheries=2]
+        Met_oxidized   [label="Oxidized AAT\n(Met358-SO)\n→ 2000× ↓ NE inhibition" fillcolor="#FF6F00" shape=hexagon peripheries=2]
         NE_bound_ECM   [label="ECM-Bound NE\n(Protected from inhibitors)" fillcolor="#E65100" fontcolor=white shape=diamond]
 
         Neutro_recruit -> PMN_lung
@@ -235,7 +229,6 @@ digraph AATD_QSP_Model {
         PMN_lung -> CathG
         NE_total -> NE_active [label="Released upon\nactivation"]
         NE_active -> AAT_NE_cplx [label="Inhibited by AAT\n(k_assoc ~6×10⁷ M⁻¹s⁻¹)"]
-        Fn_NE_inhib -> AAT_NE_cplx [ltail=cluster_aat label="AAT inhibits NE"]
         SLPI -> NE_active [label="Secondary inhibition" style=dashed arrowhead=tee]
         Elafin_SKALP -> NE_active [label="Inhibits" style=dashed arrowhead=tee]
         MPO_ox -> ROS_lung
@@ -248,7 +241,6 @@ digraph AATD_QSP_Model {
         AirMac -> MMP2_lung
         TIMP3_lung -> MMP12 [label="Inhibits" style=dashed arrowhead=tee]
         TIMP3_lung -> MMP9_lung [label="Inhibits" style=dashed arrowhead=tee]
-        Fn_PR3_inhib -> PR3_active [ltail=cluster_aat label="AAT inhibits PR3" style=dashed arrowhead=tee]
     }
 
     /* ─────────────────────────────────────────────
@@ -281,11 +273,6 @@ digraph AATD_QSP_Model {
         Exacerbation   [label="COPD Exacerbations\n(AECOPDs)\nHospitalization Risk ↑" fillcolor="#E91E63" fontcolor=white shape=note]
         Transplant     [label="Lung Transplant\nFEV1 <20% predicted\nMedian age ~55-60 yrs (PIZZZ)" fillcolor="#7B1FA2" fontcolor=white shape=octagon]
 
-        NE_active -> Elastin_deg [ltail=cluster_protease label="Unchecked NE\n→ Elastolysis"]
-        MMP12 -> Elastin_deg [ltail=cluster_protease]
-        NE_active -> Fibronectin_deg [ltail=cluster_protease]
-        MMP9_lung -> Coll_lung_deg [ltail=cluster_protease]
-        NE_active -> Laminin_deg [ltail=cluster_protease]
         Elastin_deg -> ECM_dest
         Fibronectin_deg -> ECM_dest
         Coll_lung_deg -> ECM_dest
@@ -302,7 +289,6 @@ digraph AATD_QSP_Model {
         FEV1 -> FVC_lung
         Airway_inflam -> FEV1 [label="Airflow\nLimitation"]
         Airway_inflam -> Bronchiec_AATD
-        NE_active -> Airway_inflam [ltail=cluster_protease]
         FEV1 -> Exacerbation [label="FEV1 <50%\n→ High Risk"]
         Exacerbation -> FEV1 [label="Each exacerbation\n→ FEV1 step decline"]
         Pulm_HTN -> FVC_lung [style=dashed]
@@ -335,26 +321,16 @@ digraph AATD_QSP_Model {
         Desmosine  [label="Desmosine / Isodesmosine\n(Elastin Degradation Marker)\nUrine & Plasma Biomarker" fillcolor="#CE93D8" shape=note]
         NE_act_IL8 [label="NE Cleaves Epithelial\nSurface → IL-8 Release" fillcolor="#F48FB1"]
 
-        IL8_lung -> Neutro_recruit [lhead=cluster_protease]
-        LTB4_lung -> Neutro_recruit [lhead=cluster_protease]
-        Complement_C5a -> Neutro_recruit [lhead=cluster_protease]
         NF_kB_lung -> IL8_lung
         NF_kB_lung -> IL1b_lung
         NF_kB_lung -> TNFa_lung
         NF_kB_lung -> LTB4_lung
         TNFa_lung -> NF_kB_lung [label="Autoamplification"]
         IL1b_lung -> IL17_lung [label="Th17\nPolarization"]
-        ROS_lung -> NF_kB_lung [ltail=cluster_protease]
-        ROS_lung -> AP1_lung [ltail=cluster_protease]
         CD8_T -> TNFa_lung
         Th17_T -> IL17_lung
         NK_cells -> IFNg_lung
-        Fn_anti_inflam -> NF_kB_lung [ltail=cluster_aat label="AAT inhibits" style=dashed arrowhead=tee color=green]
-        Fn_anti_inflam -> IL8_lung [ltail=cluster_aat label="AAT ↓ IL-8" style=dashed arrowhead=tee color=green]
-        Fn_anti_inflam -> IL10_anti [ltail=cluster_aat label="AAT ↑ IL-10" color=green]
-        NE_active -> NE_act_IL8 [ltail=cluster_protease]
         NE_act_IL8 -> IL8_lung
-        Elastin_deg -> Desmosine [ltail=cluster_lung label="Elastin fragment\n→ systemic marker"]
     }
 
     /* ─────────────────────────────────────────────
@@ -372,14 +348,14 @@ digraph AATD_QSP_Model {
         Zemaira      [label="Zemaira\n(α1-Proteinase Inhibitor)\n60 mg/kg IV weekly" fillcolor="#1976D2" fontcolor=white shape=component]
         Aralast_NP   [label="Aralast NP\n(Baxter α1PI)\n60 mg/kg IV weekly" fillcolor="#1E88E5" fontcolor=white shape=component]
         Glassia      [label="Glassia\n(Liquid IV α1PI)\n60 mg/kg IV weekly" fillcolor="#2196F3" fontcolor=white shape=component]
-        Aug_Central  [label="Augmentation Drug\nCentral Compartment (V1)\nCL: 0.22 L/h, Vd: 3.76 L/kg" fillcolor="#42A5F5" shape=cylinder]
-        Aug_Periph   [label="Augmentation Drug\nPeripheral Compartment (V2)\nQ: 0.15 L/h" fillcolor="#64B5F6" shape=cylinder]
-        AAT_trough   [label="Trough Serum AAT\n(Week-end Level)\nTarget: >11 µM (57 mg/dL)\nRAPID Trial threshold" fillcolor="#90CAF9" shape=note]
+        Aug_Central  [label="Infused A1PI\nCentral compartment\nCL 0.44 L/d, Vc 3.5 L\n(anti-NE active fraction 0.43)" fillcolor="#42A5F5" shape=cylinder]
+        Aug_Periph   [label="Infused A1PI\nPeripheral compartment\nQ 1.0 L/d, Vp 3.0 L" fillcolor="#64B5F6" shape=cylinder]
+        AAT_trough   [label="Trough serum AAT (day 7)\nTarget >11 µM anti-NE capacity\nWewers 1987: 126 mg/dL, 13.3 µM\nModel: 129 mg/dL, 13.5 µM" fillcolor="#90CAF9" shape=note]
 
         // siRNA / ASO
         Fazirsiran   [label="Fazirsiran (ARO-AAT)\nGalNAc-siRNA → Hepatocytes\n200 mg SQ q12 weeks" fillcolor="#0097A7" fontcolor=white shape=component]
         Belcesiran   [label="Belcesiran (DCR-A1AT)\nsiRNA SERPINA1 mRNA\n→ Z-AAT ↓↓" fillcolor="#00ACC1" fontcolor=white shape=component]
-        siRNA_liver  [label="siRNA Hepatic Effect\n→ SERPINA1 mRNA ↓70-90%\n→ Z-AAT Polymer ↓\n→ Liver ALT normalize" fillcolor="#00BCD4" shape=cylinder]
+        siRNA_liver  [label="siRNA hepatic effect\nSERPINA1 knockdown ≤93%\nLiver Z-AAT −83%, globule 7.4→2.3\nALT normalises (Strnad 2022)" fillcolor="#00BCD4" shape=cylinder]
 
         // Small-Molecule Correctors
         VX864        [label="VX-864\n(CFTR Corrector Analog)\n→ Z-AAT Folding\n(Phase 2, Discontinued)" fillcolor="#7986CB" shape=component]
@@ -388,10 +364,10 @@ digraph AATD_QSP_Model {
         Corr_effect  [label="Corrector PD Effect\n→ Polymer Formation ↓\n→ Secretion of Z-AAT ↑\n→ Serum AAT partial ↑" fillcolor="#7986CB" shape=cylinder]
 
         // NE Inhibitors
-        Alvelestat   [label="Alvelestat (AZD9668)\nOral NE Inhibitor\n(60 mg BID, Phase 2)" fillcolor="#26A69A" fontcolor=white shape=component]
+        Alvelestat   [label="Alvelestat (MPH-966)\nOral NE inhibitor\n120 or 240 mg BID\n(ATALANTa / ASTRAEUS, phase 2)" fillcolor="#26A69A" fontcolor=white shape=component]
         Lonodelestat [label="Lonodelestat (POL6014)\nInhaled NE Inhibitor\n(Phase 2, AATD)" fillcolor="#2E7D32" fontcolor=white shape=component]
         Brensocatib  [label="Brensocatib\n(DPP1 Inhibitor → ↓NE/PR3\nMaturation, Insmed)" fillcolor="#388E3C" fontcolor=white shape=component]
-        NE_inhib_eff [label="NE Inhibitor PD Effect\n→ Active NE ↓ 60-80%\n→ Elastin Protection\n→ FEV1 Decline ↓" fillcolor="#43A047" fontcolor=white shape=cylinder]
+        NE_inhib_eff [label="NE inhibitor PD effect\nBlood NE ↓ >90% at 240 mg BID\nAα-Val360 and desmosine ↓\n(120 mg BID: NE ↓, biomarkers unchanged)" fillcolor="#43A047" fontcolor=white shape=cylinder]
 
         // Antioxidants
         NAC_aatd     [label="N-Acetylcysteine (NAC)\nGSH Precursor\n→ Oxidized AAT ↓" fillcolor="#8D6E63" shape=component]
@@ -455,20 +431,13 @@ digraph AATD_QSP_Model {
         Liver_norm   [label="Liver Enzyme\nNormalization\nALT/AST → Normal" fillcolor="#F57F17"]
         QoL_improve  [label="QoL Improvement\nSGRQ ↓ 4+ units\n(Clinically significant)" fillcolor="#FF8F00"]
 
-        Aug_Central -> Serum_raise [ltail=cluster_drugs label="Augmentation\ntherapy"]
-        Gene_eff -> Serum_raise [ltail=cluster_drugs]
-        Corr_effect -> Serum_raise [ltail=cluster_drugs label="Partial ↑"]
         Serum_raise -> ELF_raise [label="ELF/Plasma\n~0.1 ratio"]
         ELF_raise -> NE_reduce [label="AAT inhibits\nNE in ELF"]
-        NE_inhib_eff -> NE_reduce [ltail=cluster_drugs label="Direct NE\ninhibition"]
-        Antioxid_eff -> NE_reduce [ltail=cluster_drugs label="Prevent\nAAT oxidation"]
         NE_reduce -> FEV1_stab
         NE_reduce -> CT_dens_pres
-        siRNA_liver -> Polymer_red [ltail=cluster_drugs]
         Polymer_red -> Liver_norm
         FEV1_stab -> Exacer_red
         FEV1_stab -> QoL_improve
-        BRONDILAT_eff -> QoL_improve [ltail=cluster_drugs]
     }
 
     /* ─────────────────────────────────────────────
@@ -491,44 +460,104 @@ digraph AATD_QSP_Model {
         ELF_bio      [label="ELF AAT / NE·AAT Ratio\n(Bronchoscopic Sampling)\nResearch Biomarker" fillcolor="#78909C" fontcolor=white shape=note]
         CT_emph_bio  [label="CT Emphysema Index\nLung Density (g/L)\n15th Percentile Density" fillcolor="#90A4AE" shape=note]
         Liver_bio    [label="Liver Biomarkers\nALT · AST · GGT · Bilirubin\nFIB-4 · Liver Stiffness" fillcolor="#B0BEC5" shape=note]
-        Mortality    [label="AATD Mortality\n• Respiratory (Primary)\n• Hepatic\nMedian survival ~55 yrs (ZZ)" fillcolor="#263238" fontcolor=white shape=octagon]
+        Mortality    [label="AATD mortality\n• Respiratory (primary) • Hepatic\nIndex cases: HR 3.2 vs population\nScreened never-smokers: near normal" fillcolor="#263238" fontcolor=white shape=octagon]
         Lung_dom     [label="Lung-Dominant Phenotype\n~80% of PIZZZ adults\n(Emphysema >> Liver)" fillcolor="#4FC3F7"]
         Liver_dom    [label="Liver-Dominant Phenotype\nNeonatal cholestasis\n+ genotype modifiers" fillcolor="#F06292"]
         Combined_ph  [label="Combined Phenotype\nLung + Liver disease\n(More severe)" fillcolor="#AB47BC" fontcolor=white]
 
-        FEV1 -> Disease_sev [ltail=cluster_lung]
-        Panlobular_emph -> Disease_sev [ltail=cluster_lung]
-        DLCO -> Disease_sev [ltail=cluster_lung]
-        Liver_fibrosis -> Disease_sev [ltail=cluster_liver]
         Disease_sev -> SGRQ
         Disease_sev -> CAT_outcome
         Disease_sev -> mMRC
         Disease_sev -> SixMWT
         Disease_sev -> VO2max
-        Plasma_AAT -> Serum_AAT_bio [ltail=cluster_aat]
-        ELF_AAT -> ELF_bio [ltail=cluster_aat]
-        Panlobular_emph -> CT_emph_bio [ltail=cluster_lung]
-        ALT_AST -> Liver_bio [ltail=cluster_liver]
-        Liver_stiffness -> Liver_bio [ltail=cluster_liver]
         Disease_sev -> Mortality
-        Transplant -> Mortality [ltail=cluster_lung]
-        Cirrhosis -> Mortality [ltail=cluster_liver]
         Lung_dom -> Disease_sev
         Liver_dom -> Disease_sev
         Combined_ph -> Disease_sev
-        FEV1_stab -> Disease_sev [ltail=cluster_pd_outputs style=dashed color=green label="Treatment\nImprovement"]
-        Liver_norm -> Disease_sev [ltail=cluster_pd_outputs style=dashed color=green]
+    }
+
+
+    /* ─────────────────────────────────────────────
+       Cluster 11: ODE states of aatd_mrgsolve_model.R v2.0
+    ───────────────────────────────────────────── */
+    subgraph cluster_ode {
+        label = "⑪ ODE states implemented in aatd_mrgsolve_model.R (v2.0, 26 states)"
+        style = filled
+        color = "#FFF8E1"
+        fontcolor = "#5D4037"
+        fontsize = 13
+
+        ODE_pk   [label="PK\nAAT_C, AAT_P (endogenous Z-AAT)\nAUG_C, AUG_P (infused A1PI)\nELF_A, ELF_G (ELF pools)" fillcolor="#FFE082" shape=note]
+        ODE_drug [label="Drug\nSIR_D, SIR_E (fazirsiran)\nNEI_D, NEI_C (alvelestat)\nAAV_E (gene transfer)" fillcolor="#FFD54F" shape=note]
+        ODE_lung [label="Lung\nPMN, IL8, NE, MMP12\nVAL360, DESM\nDENS (PD15), FEV1, CUMEL" fillcolor="#FFCA28" shape=note]
+        ODE_liv  [label="Liver\nZ_ER, Z_POL, ERS\nALT, HSC, COLL, FIB" fillcolor="#FFC107" shape=note]
+        ODE_cal  [label="Calibration targets\nWewers 1987 (PK, ELF)\nRAPID / RAPID-OLE / Danish-Dutch (PD15)\nNHLBI Registry (FEV1)\nStrnad 2022 (liver)\nWells 2025 (NE inhibition)" fillcolor="#FFECB3" shape=note]
+
+        ODE_drug -> ODE_pk [label="knockdown /\ninfusion"]
+        ODE_pk -> ODE_lung [label="ELF anti-NE capacity"]
+        ODE_drug -> ODE_lung [label="NE inhibition"]
+        ODE_drug -> ODE_liv [label="SERPINA1 knockdown"]
+        ODE_lung -> ODE_cal [style=dashed]
+        ODE_liv -> ODE_cal [style=dashed]
+        ODE_pk -> ODE_cal [style=dashed]
     }
 
     /* Cross-cluster edges */
+    ER_retention -> Hepatocyte_inj
+    MAAT_synth -> MAAT_sec [ltail=cluster_er label="Golgi Export\n→ Secretion"]
+    ZAAT_synth -> ZAAT_sec [ltail=cluster_er label="~10% of M-AAT\nsecretion rate"]
+    IL6_liver -> Acute_phase
+    TNFa_liver -> Acute_phase
+    Fn_NE_inhib -> AAT_NE_cplx [ltail=cluster_aat label="AAT inhibits NE"]
+    Fn_PR3_inhib -> PR3_active [ltail=cluster_aat label="AAT inhibits PR3" style=dashed arrowhead=tee]
+    NE_active -> Elastin_deg [ltail=cluster_protease label="Unchecked NE\n→ Elastolysis"]
+    MMP12 -> Elastin_deg [ltail=cluster_protease]
+    NE_active -> Fibronectin_deg [ltail=cluster_protease]
+    MMP9_lung -> Coll_lung_deg [ltail=cluster_protease]
+    NE_active -> Laminin_deg [ltail=cluster_protease]
+    NE_active -> Airway_inflam [ltail=cluster_protease]
+    IL8_lung -> Neutro_recruit [lhead=cluster_protease]
+    LTB4_lung -> Neutro_recruit [lhead=cluster_protease]
+    Complement_C5a -> Neutro_recruit [lhead=cluster_protease]
+    ROS_lung -> NF_kB_lung [ltail=cluster_protease]
+    ROS_lung -> AP1_lung [ltail=cluster_protease]
+    Fn_anti_inflam -> NF_kB_lung [ltail=cluster_aat label="AAT inhibits" style=dashed arrowhead=tee color=green]
+    Fn_anti_inflam -> IL8_lung [ltail=cluster_aat label="AAT ↓ IL-8" style=dashed arrowhead=tee color=green]
+    Fn_anti_inflam -> IL10_anti [ltail=cluster_aat label="AAT ↑ IL-10" color=green]
+    NE_active -> NE_act_IL8 [ltail=cluster_protease]
+    Elastin_deg -> Desmosine [ltail=cluster_lung label="Elastin fragment\n→ systemic marker"]
+    Aug_Central -> Serum_raise [ltail=cluster_drugs label="Augmentation\ntherapy"]
+    Gene_eff -> Serum_raise [ltail=cluster_drugs]
+    Corr_effect -> Serum_raise [ltail=cluster_drugs label="Partial ↑"]
+    NE_inhib_eff -> NE_reduce [ltail=cluster_drugs label="Direct NE\ninhibition"]
+    Antioxid_eff -> NE_reduce [ltail=cluster_drugs label="Prevent\nAAT oxidation"]
+    siRNA_liver -> Polymer_red [ltail=cluster_drugs]
+    BRONDILAT_eff -> QoL_improve [ltail=cluster_drugs]
+    FEV1 -> Disease_sev [ltail=cluster_lung]
+    Panlobular_emph -> Disease_sev [ltail=cluster_lung]
+    DLCO -> Disease_sev [ltail=cluster_lung]
+    Liver_fibrosis -> Disease_sev [ltail=cluster_liver]
+    Plasma_AAT -> Serum_AAT_bio [ltail=cluster_aat]
+    ELF_AAT -> ELF_bio [ltail=cluster_aat]
+    Panlobular_emph -> CT_emph_bio [ltail=cluster_lung]
+    ALT_AST -> Liver_bio [ltail=cluster_liver]
+    Liver_stiffness -> Liver_bio [ltail=cluster_liver]
+    Transplant -> Mortality [ltail=cluster_lung]
+    Cirrhosis -> Mortality [ltail=cluster_liver]
+    FEV1_stab -> Disease_sev [ltail=cluster_pd_outputs style=dashed color=green label="Treatment\nImprovement"]
+    Liver_norm -> Disease_sev [ltail=cluster_pd_outputs style=dashed color=green]
     ZZ_geno -> ZAAT_synth [ltail=cluster_genetics lhead=cluster_er label="Translation →\nMisfolded Z protein"]
     MM_geno -> MAAT_synth [ltail=cluster_genetics lhead=cluster_er label="Translation →\nNormal M protein"]
     ER_retention -> Hepatocyte_inj [lhead=cluster_liver label="Z-AAT polymer\ngain-of-toxicity"]
-    MAAT_sec -> Plasma_AAT [ltail=cluster_aat label="Normal AAT\nPool"]
-    ELF_AAT -> Fn_NE_inhib [ltail=cluster_aat label="ELF-AAT\nInhibits NE"]
+    MAAT_sec -> Plasma_AAT [label="Normal AAT pool"]
+    ELF_AAT -> Fn_NE_inhib [label="ELF AAT inhibits NE"]
     Fn_NE_inhib -> AAT_NE_cplx [ltail=cluster_aat lhead=cluster_protease label="Inhibitory\nActivity"]
     NE_active -> Elastin_deg [ltail=cluster_protease lhead=cluster_lung label="Unchecked\nproteolysis"]
     NE_active -> Airway_inflam [ltail=cluster_protease lhead=cluster_lung]
     IL8_lung -> Neutro_recruit [ltail=cluster_inflammation lhead=cluster_protease label="Recruits PMN"]
     LTB4_lung -> Neutro_recruit [ltail=cluster_inflammation lhead=cluster_protease]
+
+    Plasma_AAT -> ODE_pk [ltail=cluster_aat lhead=cluster_ode style=dotted color="#8D6E63" label="implemented as"]
+    NE_active -> ODE_lung [ltail=cluster_protease lhead=cluster_ode style=dotted color="#8D6E63"]
+    Liver_fibrosis -> ODE_liv [ltail=cluster_liver lhead=cluster_ode style=dotted color="#8D6E63"]
 }
