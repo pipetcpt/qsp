@@ -143,8 +143,8 @@ digraph ALD_QSP {
     OH_radical -> lipid_perox [label="initiates"]
     lipid_perox -> HNE_4
     lipid_perox -> MDA
-    GPX1 -> H2O2 [style=dashed label="neutralizes" dir=back]
-    GPX4 -> lipid_perox [style=dashed label="inhibits" dir=back]
+    GPX1 -> H2O2 [style=dashed label="neutralizes" arrowhead=tee color="#C62828"]
+    GPX4 -> lipid_perox [style=dashed label="inhibits" arrowhead=tee color="#C62828"]
     GSH -> GPX1 [label="cofactor"]
     GSH -> GPX4 [label="cofactor"]
     GPX1 -> GSSG
@@ -160,7 +160,7 @@ digraph ALD_QSP {
     ARE -> HMOX1
     ARE -> thioredoxin
     GCLC -> GSH [label="rate-limiting\nstep"]
-    GPX4 -> ferroptosis [style=dashed label="prevents" dir=back]
+    GPX4 -> ferroptosis [style=dashed label="prevents" arrowhead=tee color="#C62828"]
     fer_iron -> ferroptosis [label="catalyst"]
     lipid_perox -> ferroptosis [label="when GPX4↓"]
   }
@@ -282,7 +282,7 @@ digraph ALD_QSP {
 
     MyD88 -> IKK_complex [label="TAK1\nactivates"]
     IKK_complex -> IkBa [label="phosphorylation\n→ degradation"]
-    IkBa -> NFkB [label="inhibits" style=dashed dir=back]
+    IkBa -> NFkB [label="inhibits" style=dashed arrowhead=tee color="#C62828"]
     IKK_complex -> NFkB [label="releases\nNF-κB"]
     TRIF -> IRF3 [label="TBK1/IKKε"]
     TRIF -> NFkB [label="RIP1"]
@@ -458,7 +458,7 @@ digraph ALD_QSP {
     cytochrome_c -> apoptosome
     apoptosome -> casp3
     BAX_BAK -> cytochrome_c [label="mito pore"]
-    BCL2_family -> BAX_BAK [style=dashed label="inhibits" dir=back]
+    BCL2_family -> BAX_BAK [style=dashed label="inhibits" arrowhead=tee color="#C62828"]
     CHOP -> BAX_BAK [label="upregulates"]
     casp3 -> apoptosis_hep
     apoptosis_hep -> apoptotic_bodies
@@ -468,9 +468,9 @@ digraph ALD_QSP {
     CHOP -> apoptosis_hep [label="transcription"]
     NADH_cytosol -> SREBP1c [label="activates\nlipogenesis"]
     SREBP1c -> lipid_droplets
-    NADH_cytosol -> PPAR_alpha [style=dashed label="inhibits" dir=back]
+    NADH_cytosol -> PPAR_alpha [style=dashed label="inhibits" arrowhead=tee color="#C62828"]
     AMPK -> PPAR_alpha [label="activates"]
-    AMPK -> SREBP1c [style=dashed label="inhibits" dir=back]
+    AMPK -> SREBP1c [style=dashed label="inhibits" arrowhead=tee color="#C62828"]
     FA_oxid_inhib -> lipid_droplets
     triglyceride_accum -> lipid_droplets
     lipid_droplets -> steatosis_hep
@@ -478,7 +478,7 @@ digraph ALD_QSP {
     IL6_KC -> IL6_STAT3 -> hep_proliferation [label="JAK/STAT3"]
     EGF_EGFR -> cyclin_D1 -> hep_proliferation
     hep_proliferation -> hepatocyte_healthy [label="new\nhepatocytes"]
-    p21_cell -> hep_proliferation [style=dashed label="inhibits" dir=back]
+    p21_cell -> hep_proliferation [style=dashed label="inhibits" arrowhead=tee color="#C62828"]
     TNF_KC -> p21_cell [label="senescence"]
     apoptosis_hep -> ALT_release
     necroptosis_hep -> ALT_release
@@ -533,7 +533,7 @@ digraph ALD_QSP {
     TGFb1_hsc -> SMAD23
     SMAD23 -> SMAD4 -> collagen_I [label="transcription"]
     SMAD23 -> SMAD4 -> collagen_III
-    SMAD7 -> SMAD23 [style=dashed label="inhibits" dir=back]
+    SMAD7 -> SMAD23 [style=dashed label="inhibits" arrowhead=tee color="#C62828"]
     TGFb1_hsc -> non_canon_TGF [label="p38/ERK"]
     non_canon_TGF -> CTGF
     CTGF -> collagen_I [label="amplifies"]
@@ -541,8 +541,8 @@ digraph ALD_QSP {
     HSC_activated -> TIMP2
     HSC_activated -> MMP2 [label="proenzyme"]
     HSC_activated -> MMP9 [label="proenzyme"]
-    TIMP1 -> MMP2 [style=dashed label="inhibits" dir=back]
-    TIMP1 -> MMP9 [style=dashed label="inhibits" dir=back]
+    TIMP1 -> MMP2 [style=dashed label="inhibits" arrowhead=tee color="#C62828"]
+    TIMP1 -> MMP9 [style=dashed label="inhibits" arrowhead=tee color="#C62828"]
     collagen_I -> ECM_accum
     collagen_III -> ECM_accum
     fibronectin_hsc -> ECM_accum
@@ -595,7 +595,7 @@ digraph ALD_QSP {
     // Anakinra
     anakinra_dose     [label="Anakinra (IL-1Ra)\n100mg SC/day"      fillcolor="#9FA8DA"]
     anakinra_SC_depot [label="Anakinra SC Depot"                    fillcolor="#C5CAE9"]
-    anakinra_plasma   [label="Anakinra Plasma\n(t½~4-6h)"          fillcolor="#7986CB" color="#1A237E"]
+    anakinra_plasma   [label="Anakinra Plasma\n(CL 7.6 L/h, t½ 3.3 h)"          fillcolor="#7986CB" color="#1A237E"]
 
     pred_dose -> pred_gut_cmpt [label="oral\nabsorption\n(F≈0.82)"]
     pred_gut_cmpt -> pred_plasma [label="ka=1.5/h"]
@@ -608,7 +608,7 @@ digraph ALD_QSP {
     NAC_plasma -> NAC_liver_cmpt [label="hepatic\ndistribution"]
     NAC_liver_cmpt -> cysteine_NAC [label="hydrolysis\n→ cysteine"]
     GCSF_dose -> GCSF_SC_depot [label="SC injection"]
-    GCSF_SC_depot -> GCSF_plasma [label="ka (SC)\n~0.5/h"]
+    GCSF_SC_depot -> GCSF_plasma [label="ka (SC)\n0.22/h"]
     GCSF_plasma -> GCSF_receptor [label="receptor\nbinding"]
     pento_dose -> pento_gut -> pento_plasma [label="ka≈2/h\nF≈0.25"]
     anakinra_dose -> anakinra_SC_depot -> anakinra_plasma [label="ka≈0.8/h\nF≈0.95"]
@@ -653,14 +653,14 @@ digraph ALD_QSP {
     pred_plasma -> GR_alpha [label="binds\n(Kd~5nM)"]
     GR_alpha -> GRE [label="nuclear\ntranslocation"]
     GRE -> pred_IkBa_up [label="transcription"]
-    pred_IkBa_up -> NFkB [style=dashed label="inhibits" dir=back]
+    pred_IkBa_up -> NFkB [style=dashed label="inhibits" arrowhead=tee color="#C62828"]
     pred_IkBa_up -> pred_NFkB_inhib
-    pred_NFkB_inhib -> TNF_KC [style=dashed label="↓" dir=back]
-    pred_NFkB_inhib -> IL1B_KC [style=dashed label="↓" dir=back]
-    pred_NFkB_inhib -> IL6_KC [style=dashed label="↓" dir=back]
+    pred_NFkB_inhib -> TNF_KC [style=dashed label="↓" arrowhead=tee color="#C62828"]
+    pred_NFkB_inhib -> IL1B_KC [style=dashed label="↓" arrowhead=tee color="#C62828"]
+    pred_NFkB_inhib -> IL6_KC [style=dashed label="↓" arrowhead=tee color="#C62828"]
     GRE -> pred_apop_lymph [label="pro-apoptotic\ngenes"]
     GR_alpha -> pred_cytokine_inh [label="transrepression"]
-    pred_cytokine_inh -> CXCL1_KC [style=dashed label="↓" dir=back]
+    pred_cytokine_inh -> CXCL1_KC [style=dashed label="↓" arrowhead=tee color="#C62828"]
 
     NAC_plasma -> NAC_GSH_restor
     cysteine_NAC -> NAC_GSH_restor [label="substrate\nfor GCLC"]
@@ -679,11 +679,11 @@ digraph ALD_QSP {
     pento_plasma -> pento_PDE [label="non-selective\nPDE inhibit"]
     pento_PDE -> pento_cAMP
     pento_cAMP -> pento_TNF_inh [label="↓TNF mRNA\nstability"]
-    pento_TNF_inh -> TNF_KC [style=dashed label="↓" dir=back]
+    pento_TNF_inh -> TNF_KC [style=dashed label="↓" arrowhead=tee color="#C62828"]
     pento_cAMP -> pento_hemorrheol
 
     anakinra_plasma -> anakinra_IL1R [label="competitive\nantagonism"]
-    anakinra_IL1R -> IL1B_KC [style=dashed label="blocks\nsignaling" dir=back]
+    anakinra_IL1R -> IL1B_KC [style=dashed label="blocks\nsignaling" arrowhead=tee color="#C62828"]
     anakinra_IL1R -> anakinra_NLRP3_ds [label="downstream"]
     Lille_response -> pred_NFkB_inhib [label="predicts\nsteroid\nresponse"]
   }
@@ -723,7 +723,7 @@ digraph ALD_QSP {
     infection_risk    [label="Infection Risk\n(steroid complication)" fillcolor="#FFCCBC"]
     histology         [label="Liver Biopsy\nHistology (Laennec)"  fillcolor="#FFE0B2"]
     MELD_Na           [label="MELD-Na\n(transplant listing)"      fillcolor="#FFCCBC"]
-    PREVAIL_rule      [label="PREVAIL Rule\n(MELD<25 + CXCL10)"  fillcolor="#E1BEE7"]
+    PREVAIL_rule      [label="PREVAIL Rule\n(MELD <25 + CXCL10)"  fillcolor="#E1BEE7"]
 
     ALT_release -> ALT_serum
     ALT_release -> AST_serum
@@ -802,10 +802,54 @@ digraph ALD_QSP {
   portal_hypert -> HRS [label="RAAS/SNS\nactivation"]
   pred_cytokine_inh -> steatohepatitis [label="inflammation↓"]
   NAC_GSH_restor -> GSH
-  NAC_ROS_scavenge -> superoxide [style=dashed label="quenches" dir=back]
+  NAC_ROS_scavenge -> superoxide [style=dashed label="quenches" arrowhead=tee color="#C62828"]
   GCSF_hepatoregen -> HGF [label="induces"]
   pento_TNF_inh -> steatohepatitis [label="TNF-α↓"]
-  anakinra_NLRP3_ds -> IL1B_KC [style=dashed label="blocks" dir=back]
+  anakinra_NLRP3_ds -> IL1B_KC [style=dashed label="blocks" arrowhead=tee color="#C62828"]
   anakinra_NLRP3_ds -> steatohepatitis [label="IL-1β↓"]
   Lille_score_clnd -> day90_mortality [label="≥0.45 →\nhigh risk"]
+
+  //=========================================================
+  // CLUSTER 11: THE mrgsolve MODEL (v2.0) - 35 ODE STATES
+  //=========================================================
+  subgraph cluster_ode {
+    label="⑪ mrgsolve v2.0 — the 35 ODE states and the three loops that drive the flare"
+    style=filled
+    fillcolor="#ECEFF1"
+    color="#37474F"
+    fontcolor="#37474F"
+    fontsize=11
+
+    ode_pk    [label="ETOH_G · ETOH · AA · CYP\n(ethanol MM elimination,\nCYP2E1 induction)" fillcolor="#CFD8DC"]
+    ode_gut   [label="PERM · LPS\n(gut barrier, portal endotoxin)" fillcolor="#CFD8DC"]
+    ode_ox    [label="ROS · GSH\n(Nrf2-supported synthesis)" fillcolor="#CFD8DC"]
+    ode_inn   [label="KC · TNF · IL1B · CXCL8\n· ANC · PMN" fillcolor="#CFD8DC"]
+    ode_par   [label="STEAT · HEP · HSC · COL" fillcolor="#CFD8DC"]
+    ode_lab   [label="ALT · AST · BILI · CF · ALB" fillcolor="#CFD8DC"]
+    ode_drug  [label="PRED_G/C · PTX_G/C · NAC_C\n· GCSF_S/C · ANK_S/C" fillcolor="#CFD8DC"]
+    ode_out   [label="IMM · SURV · INFEC\n(immune paresis, survival,\ninfection)" fillcolor="#CFD8DC"]
+
+    loop_damp [label="LOOP 1 — flare switch\nDAMP = DEAD⁴/(0.30⁴+DEAD⁴)\nhepatocyte death → Kupffer cell\n→ TNF → more death" fillcolor="#FFCDD2" color="#B71C1C" style="filled,bold"]
+    loop_chol [label="LOOP 2 — cytokine cholestasis\nbilirubin excretion ÷ (1+CHOL),\nCHOL from TNF (Hill 2)\n→ jaundice without total hepatocyte loss" fillcolor="#FFE0B2" color="#E65100" style="filled,bold"]
+    loop_imm  [label="LOOP 3 — competing hazards\nliver failure hazard = exp(a+b·MELD)\ninfection hazard rises with IMM\n(builds on steroids, t½ 24 d)" fillcolor="#D1C4E9" color="#311B92" style="filled,bold"]
+
+    ode_pk -> ode_ox   [label="MEOS flux"]
+    ode_pk -> ode_gut  [label="ethanol →\npermeability"]
+    ode_pk -> ode_par  [label="NADH →\nsteatosis"]
+    ode_gut -> ode_inn [label="endotoxin"]
+    ode_ox  -> ode_par [label="oxidant\ninjury"]
+    ode_inn -> ode_par [label="TNF, PMN"]
+    ode_par -> ode_lab [label="death flux,\nsynthetic function"]
+    ode_par -> loop_damp
+    loop_damp -> ode_inn [label="amplifies"]
+    ode_inn -> loop_chol
+    loop_chol -> ode_lab [label="bilirubin"]
+    ode_lab -> loop_imm [label="MELD"]
+    ode_drug -> ode_inn [label="prednisolone,\npentoxifylline,\nanakinra"]
+    ode_drug -> ode_ox  [label="NAC"]
+    ode_drug -> loop_imm [label="steroid immune\nparesis"]
+    ode_drug -> ode_inn [label="G-CSF → ANC"]
+    loop_imm -> ode_out
+  }
+
 }
