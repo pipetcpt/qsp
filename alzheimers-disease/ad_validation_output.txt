@@ -1,0 +1,95 @@
+Alzheimer's disease QSP model v2.0 - validation run
+2026-12-11 16:29 UTC | R version 4.3.3 (2024-02-29) | mrgsolve 2.0.1 
+
+check                                                                                         observed     model  pass
+Healthy (no ageing): disease states stay at steady state for 100 y (max drift)                   0.000     0.000  PASS
+All disease states non-negative and bounded (30-100 y)                                           1.000     1.000  PASS
+Donepezil mass balance AUC(tau,ss)*CL/dose                                                       1.000     0.999  PASS
+Donepezil terminal t1/2 (h)                                                                     79.500    79.500  PASS
+Donepezil 10 mg/d: cortical AChE inhibition at steady state (%)                                 19.100    18.999  PASS
+Memantine 10 mg bid: steady-state Cmax (ng/mL)                                                  82.000    83.661  PASS
+Donanemab terminal t1/2 (days)                                                                  12.100    12.468  PASS
+Donanemab 1400 mg q4w: mean concentration above 15 ug/mL threshold                              15.000   116.912  PASS
+Lecanemab terminal t1/2 (days)                                                                   6.000     6.675  PASS
+Amyloid PiB SUVR 1.2 -> 1.5 (18 -> 46 CL): duration (y)                                         12.000    11.292  PASS
+Amyloid SUVR 1.5 -> AD level (46 -> 118 CL): duration (y)                                       19.200    19.375  PASS
+Amyloid positivity (46 CL) precedes dementia (CDR-SB 4.5) by (y)                                17.000    18.292  PASS
+Memory impairment (CDR-SB 1) precedes dementia by (y)                                            3.300     4.458  PASS
+Amyloid accumulation rate is an inverted U of amyloid level (10 < 60 > 140 CL)                   1.000     1.000  PASS
+Plaque re-accumulation after clearance at 78 y (CL/y, first 2 y from 5 CL)                       2.800     2.808  PASS
+PSEN1/APP carrier: amyloid PET positive -> dementia (y)                                         18.000    18.917  PASS
+Age at 15 % amyloid positivity, APOE e3/e3 (y)                                                  65.000    64.000  PASS
+Age at 15 % amyloid positivity, APOE e3/e4 (y)                                                  55.000    52.000  PASS
+Age at 15 % amyloid positivity, APOE e4/e4 (y)                                                  40.000    37.000  PASS
+Amyloid positivity in cognitively normal at 50 y (%)                                            10.000     9.410  PASS
+Amyloid positivity in cognitively normal at 90 y (%)                                            44.000    38.435  PASS
+CLARITY AD baseline CDR-SB                                                                       3.200     3.432  PASS
+CLARITY AD placebo CDR-SB change at 18 mo                                                        1.660     1.680  PASS
+CLARITY AD lecanemab - placebo CDR-SB at 18 mo                                                  -0.450    -0.449  PASS
+CLARITY AD lecanemab - placebo amyloid at 18 mo (CL)                                           -59.100   -58.221  PASS
+CLARITY AD lecanemab - placebo ADAS-cog14 at 18 mo                                              -1.440    -1.795  PASS
+Lecanemab phase 2 (10 mg/kg q2w) amyloid change at 18 mo (CL; -0.306 florbetapir SUVr x 183)   -56.000   -52.125  PASS
+CLARITY AD ARIA-E incidence, lecanemab (%)                                                      12.600    12.013  PASS
+Lecanemab ARIA-E in APOE e4 carriers (%)                                                        16.800    15.005  PASS
+Lecanemab ARIA-E in APOE e4 homozygotes (%)                                                     34.500    33.148  PASS
+Lecanemab: share of 18-month ARIA-E occurring by 6 months                                        0.800     0.847  PASS
+TRAILBLAZER-ALZ 2: low/medium-tau share of tau-positive cohort                                   0.680     0.740  PASS
+TRAILBLAZER-ALZ 2 placebo CDR-SB change, low/medium tau (76 wk)                                  1.880     1.416  MISS
+TRAILBLAZER-ALZ 2 placebo CDR-SB change, combined (76 wk)                                        2.420     1.655  MISS
+TRAILBLAZER-ALZ 2 donanemab - placebo CDR-SB, low/medium tau                                    -0.670    -0.834  PASS
+TRAILBLAZER-ALZ 2 donanemab - placebo CDR-SB, combined                                          -0.700    -0.814  PASS
+TRAILBLAZER-ALZ donanemab - placebo amyloid at 76 wk (CL)                                      -85.060  -115.083  MISS
+TRAILBLAZER-ALZ donanemab - placebo tau PET at 76 wk (|SUVR difference| small)                   0.010     0.025  PASS
+Donanemab: share with amyloid < 24.1 CL by 52 weeks                                              0.600     0.683  PASS
+Donanemab: plasma p-tau217 below placebo at 12 weeks (difference, fold)                         -0.100    -0.040  PASS
+TRAILBLAZER-ALZ 2 ARIA-E, donanemab (%)                                                         24.000    22.343  PASS
+TRAILBLAZER-ALZ 6 ARIA-E at 24 wk, standard titration (%)                                       23.700    22.327  PASS
+TRAILBLAZER-ALZ 6 ARIA-E at 24 wk, modified titration (%)                                       13.700    13.113  PASS
+Donepezil 10 mg vs placebo, MMSE at 26 wk (mild-moderate)                                        1.050     1.034  PASS
+Donepezil 10 mg vs placebo, ADAS-cog at 26 wk (mild-moderate)                                   -2.670    -2.282  PASS
+Donepezil effect remaining after 6-week placebo washout (fraction)                               0.000     0.024  PASS
+DOMINO: donepezil continued vs stopped, SMMSE at 52 wk (moderate-severe)                         1.900     2.109  PASS
+DOMINO: memantine vs placebo, SMMSE at 52 wk                                                     1.200     1.222  PASS
+
+45/48 checks pass (25 fitted, 20 held-out, 3 structural)
+
+Scenario summary (APOE e3/e4 patient from CDR-SB 3.2, 4 years)
+           key                                                   scenario
+     untreated                             1. Untreated (natural history)
+     donepezil                                     2. Donepezil 10 mg/day
+     memantine                                     3. Memantine 10 mg bid
+       don_mem                                   4. Donepezil + memantine
+     lecanemab                                  5. Lecanemab 10 mg/kg q2w
+     lec_maint                  6. Lecanemab q2w 18 mo -> q4w maintenance
+     donanemab    7. Donanemab (700 x3 -> 1400 mg q4w, stop when cleared)
+ donanemab_mod                            8. Donanemab modified titration
+       lec_don                                   9. Lecanemab + donepezil
+      lec_e4e4                                  10. Lecanemab, APOE e4/e4
+      lec_late           11. Lecanemab started at moderate AD (CDR-SB ~9)
+           fad 12. PSEN1/APP carrier (Abeta42 production x2.2), untreated
+ start_age CDRSB_0 dCDRSB_18m dCDRSB_4y MMSE_4y  CL_0 CL_18m CL_4y tau_4y
+      70.6    3.21       1.57      4.77    18.4 116.7  122.8 131.6  1.662
+      70.6    3.21       1.13      4.03    19.5 116.7  122.8 131.6  1.662
+      70.6    3.21       1.31      4.34    19.0 116.7  122.8 131.6  1.662
+      70.6    3.21       0.89      3.64    20.1 116.7  122.8 131.6  1.662
+      70.6    3.21       1.06      2.59    21.6 116.7   66.2  26.5  1.586
+      70.6    3.21       1.06      2.59    21.6 116.7   66.2  36.3  1.586
+      70.6    3.21       0.66      2.16    22.2 116.7    9.9   1.8  1.572
+      70.6    3.21       0.67      2.16    22.2 116.7   10.0   1.8  1.572
+      70.6    3.21       0.67      2.05    22.4 116.7   66.2  26.5  1.586
+      47.5    3.21       1.39      2.89    21.2 151.2   87.8  38.5  1.567
+      75.3    9.01       1.78      3.81    11.4 134.0   75.6  30.0  1.944
+      42.6    3.21       1.70      4.99    18.1 165.8  169.4 171.6  1.637
+ P_ARIA
+    0.0
+    0.0
+    0.0
+    0.0
+    9.6
+    9.6
+   17.5
+    9.7
+    9.6
+   42.9
+   12.9
+    0.0
