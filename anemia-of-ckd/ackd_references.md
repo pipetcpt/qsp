@@ -16,14 +16,14 @@ was available — the convention used throughout this library.
 3. Mercadal L, Metzger M, Casadevall N, et al. Timing and determinants of erythropoietin deficiency in chronic kidney disease. *Clin J Am Soc Nephrol*. 2012;7(1):35-42. [PMID 22096037](https://pubmed.ncbi.nlm.nih.gov/22096037/)
 4. Babitt JL, Lin HY. Mechanisms of anemia in CKD. *J Am Soc Nephrol*. 2012;23(10):1631-1634. [PMID 22935483](https://pubmed.ncbi.nlm.nih.gov/22935483/)
 5. Nangaku M, Eckardt KU. Pathogenesis of renal anemia. *Semin Nephrol*. 2006;26(4):261-268. [PMID 16949463](https://pubmed.ncbi.nlm.nih.gov/16949463/)
-6. Fishbane S, Spinowitz B. Update on anemia in ESRD and earlier stages of CKD: core curriculum 2018. *Am J Kidney Dis*. 2018;71(3):423-435. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=Fishbane+Spinowitz+Update+on+Anemia+in+ESRD+Core+Curriculum+2018)
-7. Hanna RM, Streja E, Kalantar-Zadeh K. Burden of anemia in chronic kidney disease: beyond erythropoietin. *Adv Ther*. 2021;38(1):52-75. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=Hanna+Streja+Kalantar-Zadeh+Burden+of+Anemia+in+Chronic+Kidney+Disease+Beyond+Erythropoietin)
+6. Fishbane S, Spinowitz B. Update on anemia in ESRD and earlier stages of CKD: core curriculum 2018. *Am J Kidney Dis*. 2018;71(3):423-435. [PMID 29336855](https://pubmed.ncbi.nlm.nih.gov/29336855/)
+7. Hanna RM, Streja E, Kalantar-Zadeh K. Burden of anemia in chronic kidney disease: beyond erythropoietin. *Adv Ther*. 2021;38(1):52-75. [PMID 33123967](https://pubmed.ncbi.nlm.nih.gov/33123967/)
 
 ## 2. Guidelines & Target Setting
 
-8. KDIGO Anemia Work Group. KDIGO clinical practice guideline for anemia in chronic kidney disease. *Kidney Int Suppl*. 2012;2(4):279-335. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=KDIGO+Clinical+Practice+Guideline+for+Anemia+in+Chronic+Kidney+Disease+2012)
+8. KDIGO Anemia Work Group. KDIGO clinical practice guideline for anemia in chronic kidney disease. *Kidney Int Suppl*. 2012;2(4):279-335 (the 10-11.5 g/dL band and the iron thresholds encoded in this model); superseded in part by the KDIGO 2026 guideline, executive summary [PMID 41485807](https://pubmed.ncbi.nlm.nih.gov/41485807/). 
 9. Ku E, Del Vecchio L, Eckardt KU, et al. Novel anemia therapies in chronic kidney disease: conclusions from a Kidney Disease: Improving Global Outcomes (KDIGO) Controversies Conference. *Kidney Int*. 2023;104(4):655-680. [PMID 37236424](https://pubmed.ncbi.nlm.nih.gov/37236424/)
-10. Drüeke TB, Parfrey PS. Summary of the KDIGO guideline on anemia and comment: reading between the (guide)line(s). *Kidney Int*. 2012;82(9):952-960. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=Drueke+Parfrey+Summary+of+the+KDIGO+guideline+on+anemia+reading+between+the+guidelines)
+10. Drüeke TB, Parfrey PS. Summary of the KDIGO guideline on anemia and comment: reading between the (guide)line(s). *Kidney Int*. 2012;82(9):952-960. [PMID 22854645](https://pubmed.ncbi.nlm.nih.gov/22854645/)
 11. Yap DYH, McMahon LP, Hao CM, et al. Recommendations by the Asian Pacific Society of Nephrology (APSN) on the appropriate use of HIF-PH inhibitors. *Nephrology (Carlton)*. 2021;26(2):105-118. [PMID 33222343](https://pubmed.ncbi.nlm.nih.gov/33222343/)
 
 ## 3. Oxygen Sensing: the PHD–VHL–HIF Axis (the HIF-PHI drug target)
@@ -54,10 +54,10 @@ was available — the convention used throughout this library.
 
 ## 6. Red Cell Lifespan, Eryptosis & Blood Loss in CKD
 
-29. Ly J, Marticorena R, Donnelly S. Red blood cell survival in chronic renal failure. *Am J Kidney Dis*. 2004;44(4):715-719. [PMID 15384025](https://pubmed.ncbi.nlm.nih.gov/15384025/)
+29. Ly J, Marticorena R, Donnelly S. Red blood cell survival in chronic renal failure. *Am J Kidney Dis*. 2004;44(4):715-719. [PMID 15384023](https://pubmed.ncbi.nlm.nih.gov/15384023/)
 30. Vos FE, Schollum JB, Coulter CV, et al. Red blood cell survival in long-term dialysis patients. *Am J Kidney Dis*. 2011;58(4):591-598. [PMID 21715072](https://pubmed.ncbi.nlm.nih.gov/21715072/)
 31. Lang F, Lang E, Föller M. Physiology and pathophysiology of eryptosis. *Transfus Med Hemother*. 2012;39(5):308-314. [PMID 23801921](https://pubmed.ncbi.nlm.nih.gov/23801921/)
-32. Ahmed MS, Langer H, Abed M, et al. The uremic toxin acrolein promotes suicidal erythrocyte death. *Kidney Blood Press Res*. 2013;37(2-3):158-167. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=Ahmed+uremic+toxin+acrolein+promotes+suicidal+erythrocyte+death)
+32. Ahmed MS, Langer H, Abed M, et al. The uremic toxin acrolein promotes suicidal erythrocyte death. *Kidney Blood Press Res*. 2013;37(2-3):158-167. [PMID 23712027](https://pubmed.ncbi.nlm.nih.gov/23712027/)
 33. Vanholder R, De Smet R, Glorieux G, et al. Review on uremic toxins: classification, concentration, and interindividual variability. *Kidney Int*. 2003;63(5):1934-1943. [PMID 12675874](https://pubmed.ncbi.nlm.nih.gov/12675874/)
 
 ## 7. Hepcidin, Ferroportin & Systemic Iron Regulation
@@ -72,7 +72,7 @@ was available — the convention used throughout this library.
 41. Ashby DR, Gale DP, Busbridge M, et al. Plasma hepcidin levels are elevated but responsive to erythropoietin therapy in renal disease. *Kidney Int*. 2009;75(9):976-981. [PMID 19212416](https://pubmed.ncbi.nlm.nih.gov/19212416/)
 42. Kautz L, Jung G, Valore EV, et al. Identification of erythroferrone as an erythroid regulator of iron metabolism. *Nat Genet*. 2014;46(7):678-684. [PMID 24880340](https://pubmed.ncbi.nlm.nih.gov/24880340/)
 43. Arezes J, Foy N, McHugh K, et al. Erythroferrone inhibits the induction of hepcidin by BMP6. *Blood*. 2018;132(14):1473-1477. [PMID 30097509](https://pubmed.ncbi.nlm.nih.gov/30097509/)
-44. Sheetz M, Barrington P, Callies S, et al. Targeting the hepcidin-ferroportin pathway in anaemia of chronic kidney disease. *Br J Clin Pharmacol*. 2019;85(5):935-948. [PMID 30677141](https://pubmed.ncbi.nlm.nih.gov/30677141/)
+44. Sheetz M, Barrington P, Callies S, et al. Targeting the hepcidin-ferroportin pathway in anaemia of chronic kidney disease. *Br J Clin Pharmacol*. 2019;85(5):935-948. [PMID 30677788](https://pubmed.ncbi.nlm.nih.gov/30677788/)
 
 ## 8. Functional Iron Deficiency & Iron Therapy
 
@@ -83,7 +83,7 @@ was available — the convention used throughout this library.
 49. Rozen-Zvi B, Gafter-Gvili A, Paul M, et al. Intravenous versus oral iron supplementation for the treatment of anemia in CKD: systematic review and meta-analysis. *Am J Kidney Dis*. 2008;52(5):897-906. [PMID 18845368](https://pubmed.ncbi.nlm.nih.gov/18845368/)
 50. Moretti D, Goede JS, Zeder C, et al. Oral iron supplements increase hepcidin and decrease iron absorption from daily or twice-daily doses in iron-depleted young women. *Blood*. 2015;126(17):1981-1989. [PMID 26289639](https://pubmed.ncbi.nlm.nih.gov/26289639/)
 51. Wolf M, Rubin J, Achebe M, et al. Effects of iron isomaltoside vs ferric carboxymaltose on hypophosphatemia in iron-deficiency anemia (PHOSPHARE-IDA). *JAMA*. 2020;323(5):432-443. [PMID 32016310](https://pubmed.ncbi.nlm.nih.gov/32016310/)
-52. Schaefer B, Tobiasch M, Viveiros A, et al. Hypophosphataemia after treatment of iron deficiency with intravenous ferric carboxymaltose or iron isomaltoside — a systematic review and meta-analysis. *Br J Clin Pharmacol*. 2021;87(5):2256-2273. [PMID 33188561](https://pubmed.ncbi.nlm.nih.gov/33188561/)
+52. Schaefer B, Tobiasch M, Viveiros A, et al. Hypophosphataemia after treatment of iron deficiency with intravenous ferric carboxymaltose or iron isomaltoside — a systematic review and meta-analysis. *Br J Clin Pharmacol*. 2021;87(5):2256-2273. [PMID 33188534](https://pubmed.ncbi.nlm.nih.gov/33188534/)
 53. David V, Martin A, Isakova T, et al. Inflammation and functional iron deficiency regulate fibroblast growth factor 23 production. *Kidney Int*. 2016;89(1):135-146. [PMID 26535997](https://pubmed.ncbi.nlm.nih.gov/26535997/)
 
 ## 9. ESA Pharmacology, PK/PD Models & Landmark Trials
@@ -97,19 +97,19 @@ was available — the convention used throughout this library.
 60. Solomon SD, Uno H, Lewis EF, et al. Erythropoietic response and outcomes in kidney disease and type 2 diabetes. *N Engl J Med*. 2010;363(12):1146-1155. [PMID 20843249](https://pubmed.ncbi.nlm.nih.gov/20843249/)
 61. Uehlinger DE, Gotch FA, Sheiner LB. A pharmacodynamic model of erythropoietin therapy for uremic anemia. *Clin Pharmacol Ther*. 1992;51(1):76-89. [PMID 1732079](https://pubmed.ncbi.nlm.nih.gov/1732079/)
 62. Ramakrishnan R, Cheung WK, Wacholtz MC, et al. Pharmacokinetic and pharmacodynamic modeling of recombinant human erythropoietin after single and multiple doses in healthy volunteers. *J Clin Pharmacol*. 2004;44(9):991-1002. [PMID 15317827](https://pubmed.ncbi.nlm.nih.gov/15317827/)
-63. Krzyzanski W, Perez-Ruixo JJ. An assessment of recombinant human erythropoietin effect on reticulocyte production rate and lifespan distribution in healthy subjects. *Pharm Res*. 2007;24(4):758-772. [PMID 17372686](https://pubmed.ncbi.nlm.nih.gov/17372686/)
+63. Krzyzanski W, Perez-Ruixo JJ. An assessment of recombinant human erythropoietin effect on reticulocyte production rate and lifespan distribution in healthy subjects. *Pharm Res*. 2007;24(4):758-772. [PMID 17318417](https://pubmed.ncbi.nlm.nih.gov/17318417/)
 64. Woo S, Krzyzanski W, Jusko WJ. Target-mediated pharmacokinetic and pharmacodynamic model of recombinant human erythropoietin (rHuEPO). *J Pharmacokinet Pharmacodyn*. 2007;34(6):849-868. [PMID 17943422](https://pubmed.ncbi.nlm.nih.gov/17943422/)
-65. Perez-Ruixo JJ, Kimko HC, Chow AT, et al. Population cell life span models for effects of drugs following indirect mechanisms of action. *J Pharmacokinet Pharmacodyn*. 2005;32(5-6):767-793. [PMID 16341473](https://pubmed.ncbi.nlm.nih.gov/16341473/)
+65. Perez-Ruixo JJ, Kimko HC, Chow AT, et al. Population cell life span models for effects of drugs following indirect mechanisms of action. *J Pharmacokinet Pharmacodyn*. 2005;32(5-6):767-793. [PMID 16328102](https://pubmed.ncbi.nlm.nih.gov/16328102/)
 66. Macdougall IC, Gray SJ, Elston O, et al. Pharmacokinetics of novel erythropoiesis stimulating protein compared with epoetin alfa in dialysis patients. *J Am Soc Nephrol*. 1999;10(11):2392-2395. [PMID 10541299](https://pubmed.ncbi.nlm.nih.gov/10541299/)
-67. Fuertinger DH, Kappel F, Thijssen S, et al. A model of erythropoiesis in adults with sufficient iron availability. *J Math Biol*. 2013;66(6):1209-1240. [PMID 22526836](https://pubmed.ncbi.nlm.nih.gov/22526836/)
+67. Fuertinger DH, Kappel F, Thijssen S, et al. A model of erythropoiesis in adults with sufficient iron availability. *J Math Biol*. 2013;66(6):1209-1240. [PMID 22526838](https://pubmed.ncbi.nlm.nih.gov/22526838/)
 68. Fishbane S, Berns JS. Hemoglobin cycling in hemodialysis patients treated with recombinant human erythropoietin. *Kidney Int*. 2005;68(3):1337-1343. [PMID 16105069](https://pubmed.ncbi.nlm.nih.gov/16105069/)
 
 ## 10. ESA Hyporesponsiveness & Inflammation
 
-69. Macdougall IC, Cooper AC. Erythropoietin resistance: the role of inflammation and pro-inflammatory cytokines. *Nephrol Dial Transplant*. 2002;17 Suppl 11:39-43. [PMID 12386258](https://pubmed.ncbi.nlm.nih.gov/12386258/)
+69. Macdougall IC, Cooper AC. Erythropoietin resistance: the role of inflammation and pro-inflammatory cytokines. *Nephrol Dial Transplant*. 2002;17 Suppl 11:39-43. [PMID 12386257](https://pubmed.ncbi.nlm.nih.gov/12386257/)
 70. Bamgbola OF. Pattern of resistance to erythropoietin-stimulating agents in chronic kidney disease. *Kidney Int*. 2011;80(5):464-474. [PMID 21697809](https://pubmed.ncbi.nlm.nih.gov/21697809/)
 71. Johnson DW, Pollock CA, Macdougall IC. Erythropoiesis-stimulating agent hyporesponsiveness. *Nephrology (Carlton)*. 2007;12(4):321-330. [PMID 17635745](https://pubmed.ncbi.nlm.nih.gov/17635745/)
-72. Allen DA, Breen C, Yaqoob MM, Macdougall IC. Inhibition of CFU-E colony formation in uremic patients with inflammatory disease: role of IFN-gamma and TNF-alpha. *J Investig Med*. 1999;47(5):204-211. [PMID 10360198](https://pubmed.ncbi.nlm.nih.gov/10360198/)
+72. Allen DA, Breen C, Yaqoob MM, Macdougall IC. Inhibition of CFU-E colony formation in uremic patients with inflammatory disease: role of IFN-gamma and TNF-alpha. *J Investig Med*. 1999;47(5):204-211. [PMID 10361379](https://pubmed.ncbi.nlm.nih.gov/10361379/)
 73. Kalantar-Zadeh K, Lee GH, Miller JE, et al. Predictors of hyporesponsiveness to erythropoiesis-stimulating agents in hemodialysis patients. *Am J Kidney Dis*. 2009;53(5):823-834. [PMID 19339087](https://pubmed.ncbi.nlm.nih.gov/19339087/)
 74. Rossert J, Casadevall N, Eckardt KU. Anti-erythropoietin antibodies and pure red cell aplasia. *J Am Soc Nephrol*. 2004;15(2):398-406. [PMID 14747386](https://pubmed.ncbi.nlm.nih.gov/14747386/)
 
@@ -122,43 +122,51 @@ was available — the convention used throughout this library.
 79. Chertow GM, Pergola PE, Farag YMK, et al. Vadadustat in patients with anemia and non-dialysis-dependent CKD (PRO2TECT). *N Engl J Med*. 2021;384(17):1589-1600. [PMID 33913637](https://pubmed.ncbi.nlm.nih.gov/33913637/)
 80. Eckardt KU, Agarwal R, Aswad A, et al. Safety and efficacy of vadadustat for anemia in patients undergoing dialysis (INNO2VATE). *N Engl J Med*. 2021;384(17):1601-1612. [PMID 33913638](https://pubmed.ncbi.nlm.nih.gov/33913638/)
 81. Provenzano R, Shutov E, Eremeeva L, et al. Roxadustat for anemia in patients with end-stage renal disease incident to dialysis. *Nephrol Dial Transplant*. 2021;36(9):1717-1730. [PMID 33629100](https://pubmed.ncbi.nlm.nih.gov/33629100/)
-82. Barratt J, Andric B, Tataradze A, et al. Roxadustat for the treatment of anaemia in chronic kidney disease patients not on dialysis (DOLOMITES). *Nephrol Dial Transplant*. 2021;36(9):1616-1628. [PMID 34077949](https://pubmed.ncbi.nlm.nih.gov/34077949/)
-83. Akizawa T, Nangaku M, Yamaguchi T, et al. A phase 3 study of enarodustat in anemic patients with CKD not requiring dialysis. *Kidney Int Rep*. 2021;6(7):1840-1849. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=Akizawa+enarodustat+phase+3+anemic+patients+CKD+not+requiring+dialysis)
+82. Barratt J, Andric B, Tataradze A, et al. Roxadustat for the treatment of anaemia in chronic kidney disease patients not on dialysis (DOLOMITES). *Nephrol Dial Transplant*. 2021;36(9):1616-1628. [PMID 34077510](https://pubmed.ncbi.nlm.nih.gov/34077510/)
+83. Akizawa T, Nangaku M, Yamaguchi T, et al. A phase 3 study of enarodustat in anemic patients with CKD not requiring dialysis. *Kidney Int Rep*. 2021;6(7):1840-1849. [PMID 34307978](https://pubmed.ncbi.nlm.nih.gov/34307978/)
 84. Haase VH. Hypoxia-inducible factor-prolyl hydroxylase inhibitors in the treatment of anemia of chronic kidney disease. *Kidney Int Suppl*. 2021;11(1):8-25. [PMID 33777492](https://pubmed.ncbi.nlm.nih.gov/33777492/)
 85. Sanghani NS, Haase VH. Hypoxia-inducible factor activators in renal anemia: current clinical experience. *Adv Chronic Kidney Dis*. 2019;26(4):253-266. [PMID 31477256](https://pubmed.ncbi.nlm.nih.gov/31477256/)
 86. Gupta N, Wish JB. Hypoxia-inducible factor prolyl hydroxylase inhibitors: a potential new treatment for anemia in patients with CKD. *Am J Kidney Dis*. 2017;69(6):815-826. [PMID 28242135](https://pubmed.ncbi.nlm.nih.gov/28242135/)
-87. Chen H, Cheng Q, Wang J, et al. Long-term efficacy and safety of hypoxia-inducible factor prolyl hydroxylase inhibitors in anaemia of chronic kidney disease: a meta-analysis including 13,146 patients. *J Clin Pharm Ther*. 2021;46(4):999-1009. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=meta-analysis+hypoxia-inducible+factor+prolyl+hydroxylase+inhibitors+anaemia+chronic+kidney+disease+13146)
-88. Zheng Q, Yang H, Sun L, et al. Efficacy and safety of HIF prolyl-hydroxylase inhibitor vs epoetin and darbepoetin for anemia in chronic kidney disease patients not undergoing dialysis: a network meta-analysis. *Pharmacol Res*. 2020;159:105020. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=network+meta-analysis+HIF+prolyl+hydroxylase+inhibitor+epoetin+darbepoetin+anemia+CKD+Pharmacol+Res+2020)
+87. Chen H, Cheng Q, Wang J, et al. Long-term efficacy and safety of hypoxia-inducible factor prolyl hydroxylase inhibitors in anaemia of chronic kidney disease: a meta-analysis including 13,146 patients. *J Clin Pharm Ther*. 2021;46(4):999-1009. [PMID 33615523](https://pubmed.ncbi.nlm.nih.gov/33615523/)
+88. Zheng Q, Yang H, Sun L, et al. Efficacy and safety of HIF prolyl-hydroxylase inhibitor vs epoetin and darbepoetin for anemia in chronic kidney disease patients not undergoing dialysis: a network meta-analysis. *Pharmacol Res*. 2020;159:105020. [PMID 32561478](https://pubmed.ncbi.nlm.nih.gov/32561478/)
 
 ## 12. HIF-PHI Off-Target & Metabolic Effects (LDL-C, VEGF, Safety Signals)
 
 89. Provenzano R, Besarab A, Wright S, et al. Roxadustat (FG-4592) versus epoetin alfa for anemia in patients receiving maintenance hemodialysis: a phase 2, randomized, 6- to 19-week, open-label, active-comparator, dose-ranging, safety and exploratory efficacy study. *Am J Kidney Dis*. 2016;67(6):912-924. [PMID 26846333](https://pubmed.ncbi.nlm.nih.gov/26846333/)
 90. Besarab A, Provenzano R, Hertel J, et al. Randomized placebo-controlled dose-ranging and pharmacodynamics study of roxadustat (FG-4592) to treat anemia in nondialysis-dependent CKD patients. *Nephrol Dial Transplant*. 2015;30(10):1665-1673. [PMID 26238121](https://pubmed.ncbi.nlm.nih.gov/26238121/)
-91. Wang B, Yin Q, Han YC, et al. Effect of hypoxia-inducible factor-prolyl hydroxylase inhibitors on anemia in patients with CKD: a meta-analysis of randomized controlled trials including 2804 patients. *Ren Fail*. 2020;42(1):912-925. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=Wang+Yin+Han+hypoxia-inducible+factor+prolyl+hydroxylase+inhibitors+anemia+CKD+meta-analysis+2804)
-92. Del Vecchio L, Locatelli F. Hypoxia response and acute lung and kidney injury: possible implications for therapy of COVID-19. *Clin Kidney J*. 2020;13(4):494-499. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=Del+Vecchio+Locatelli+Hypoxia+response+acute+lung+kidney+injury+Clin+Kidney+J+2020)
-93. Kaplan JM, Sharma N, Dikdan S. Hypoxia-inducible factor and its role in the management of anemia in chronic kidney disease. *Int J Mol Sci*. 2018;19(2):389. [PMID 29382133](https://pubmed.ncbi.nlm.nih.gov/29382133/)
+91. Wang B, Yin Q, Han YC, et al. Effect of hypoxia-inducible factor-prolyl hydroxylase inhibitors on anemia in patients with CKD: a meta-analysis of randomized controlled trials including 2804 patients. *Ren Fail*. 2020;42(1):912-925. [PMID 32869703](https://pubmed.ncbi.nlm.nih.gov/32869703/)
+92. Del Vecchio L, Locatelli F. Hypoxia response and acute lung and kidney injury: possible implications for therapy of COVID-19. *Clin Kidney J*. 2020;13(4):494-499. [PMID 32905208](https://pubmed.ncbi.nlm.nih.gov/32905208/)
+93. Kaplan JM, Sharma N, Dikdan S. Hypoxia-inducible factor and its role in the management of anemia in chronic kidney disease. *Int J Mol Sci*. 2018;19(2):389. [PMID 29382128](https://pubmed.ncbi.nlm.nih.gov/29382128/)
 
 ## 13. Cardiorenal Consequences, Quality of Life & Transfusion
 
 94. Foley RN, Parfrey PS, Harnett JD, et al. The impact of anemia on cardiomyopathy, morbidity, and mortality in end-stage renal disease. *Am J Kidney Dis*. 1996;28(1):53-61. [PMID 8712222](https://pubmed.ncbi.nlm.nih.gov/8712222/)
 95. Levin A, Thompson CR, Ethier J, et al. Left ventricular mass index increase in early renal disease: impact of decline in hemoglobin. *Am J Kidney Dis*. 1999;34(1):125-134. [PMID 10401026](https://pubmed.ncbi.nlm.nih.gov/10401026/)
-96. Finkelstein FO, Story K, Firanek C, et al. Health-related quality of life and hemoglobin levels in chronic kidney disease patients. *Clin J Am Soc Nephrol*. 2009;4(1):33-38. [PMID 18987298](https://pubmed.ncbi.nlm.nih.gov/18987298/)
+96. Finkelstein FO, Story K, Firanek C, et al. Health-related quality of life and hemoglobin levels in chronic kidney disease patients. *Clin J Am Soc Nephrol*. 2009;4(1):33-38. [PMID 18987300](https://pubmed.ncbi.nlm.nih.gov/18987300/)
 97. Silverberg DS, Wexler D, Iaina A, Schwartz D. The interaction between heart failure and other heart diseases, renal failure, and anemia. *Semin Nephrol*. 2006;26(4):296-306. [PMID 16949468](https://pubmed.ncbi.nlm.nih.gov/16949468/)
-98. Lawler EV, Bradbury BD, Fonda JR, et al. Transfusion burden among patients with chronic kidney disease and anemia. *Clin J Am Soc Nephrol*. 2010;5(4):667-672. [PMID 20338963](https://pubmed.ncbi.nlm.nih.gov/20338963/)
+98. Lawler EV, Bradbury BD, Fonda JR, et al. Transfusion burden among patients with chronic kidney disease and anemia. *Clin J Am Soc Nephrol*. 2010;5(4):667-672. [PMID 20299366](https://pubmed.ncbi.nlm.nih.gov/20299366/)
+
+## 15. Sources added for the 2026-12-11 validation (quantitative calibration)
+
+107. Cheung W, Minton N, Gunawardena K. Pharmacokinetics and pharmacodynamics of epoetin alfa once weekly and three times weekly. *Eur J Clin Pharmacol*. 2001;57(5):411-418. [PMID 11599659](https://pubmed.ncbi.nlm.nih.gov/11599659/) — the Cmax and AUC ratios used to fit the saturable ESA clearance (`VM_ESA`, `KM_ESA`).
+108. Artunc F, Risler T. Serum erythropoietin concentrations and responses to anaemia in patients with or without chronic kidney disease. *Nephrol Dial Transplant*. 2007;22(10):2900-2908. [PMID 17556407](https://pubmed.ncbi.nlm.nih.gov/17556407/) — the "inappropriately normal" EPO check (NH1).
+109. Kassianides X, Bhandari S. The differential effect of modern intravenous iron on fibroblast growth factor 23 and phosphate in non-dialysis dependent CKD (ExplorIRON-CKD). *BMC Nephrol*. 2024;25(1):54. [PMID 38347520](https://pubmed.ncbi.nlm.nih.gov/38347520/) — FCM vs ferric derisomaltose FGF23 split (FE8, FE9).
+110. Macdougall IC, Bock AH, Carrera F, et al. FIND-CKD: a randomized trial of intravenous ferric carboxymaltose versus oral iron in patients with chronic kidney disease and iron deficiency anaemia. *Nephrol Dial Transplant*. 2014;29(11):2075-2084. [PMID 24891437](https://pubmed.ncbi.nlm.nih.gov/24891437/) — the oral-iron futility check (FE1).
+
 
 ## 14. Secondary Hyperparathyroidism, Nutrition & Other Contributors
 
 99. Rao DS, Shih MS, Mohini R. Effect of serum parathyroid hormone and bone marrow fibrosis on the response to erythropoietin in uremia. *N Engl J Med*. 1993;328(3):171-175. [PMID 8417383](https://pubmed.ncbi.nlm.nih.gov/8417383/)
-100. Drüeke TB, Eckardt KU. Role of secondary hyperparathyroidism in erythropoietin resistance of chronic renal failure patients. *Nephrol Dial Transplant*. 2002;17 Suppl 5:28-31. [PMID 12091603](https://pubmed.ncbi.nlm.nih.gov/12091603/)
+100. Drüeke TB, Eckardt KU. Role of secondary hyperparathyroidism in erythropoietin resistance of chronic renal failure patients. *Nephrol Dial Transplant*. 2002;17 Suppl 5:28-31. [PMID 12091604](https://pubmed.ncbi.nlm.nih.gov/12091604/)
 101. Kalantar-Zadeh K, Ikizler TA, Block G, et al. Malnutrition-inflammation complex syndrome in dialysis patients: causes and consequences. *Am J Kidney Dis*. 2003;42(5):864-881. [PMID 14582032](https://pubmed.ncbi.nlm.nih.gov/14582032/)
 
 ## 15. QSP / Systems-Pharmacology Modelling of Erythropoiesis and Iron
 
-102. Fuertinger DH, Topping A, Kappel F, et al. The virtual anemia trial: an assessment of model-based in silico clinical trials of anemia treatment algorithms. *CPT Pharmacometrics Syst Pharmacol*. 2018;7(4):219-227. [PMID 29380934](https://pubmed.ncbi.nlm.nih.gov/29380934/)
+102. Fuertinger DH, Topping A, Kappel F, et al. The virtual anemia trial: an assessment of model-based in silico clinical trials of anemia treatment algorithms. *CPT Pharmacometrics Syst Pharmacol*. 2018;7(4):219-227. [PMID 29368434](https://pubmed.ncbi.nlm.nih.gov/29368434/)
 103. Sarkar CA, Lauffenburger DA. Cell-level pharmacokinetic model of granulocyte colony-stimulating factor: implications for ligand lifetime and potency in vivo. *Mol Pharmacol*. 2003;63(1):147-158. [PMID 12488547](https://pubmed.ncbi.nlm.nih.gov/12488547/)
-104. Parichatikanond W, et al. / Sarkis M, et al. Model-based analysis of iron homeostasis and the hepcidin axis. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=mathematical+model+hepcidin+iron+homeostasis+systems+pharmacology)
-105. Baron J, Doss RC, et al. Population PK/PD of roxadustat and hemoglobin response modelling. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=population+pharmacokinetic+pharmacodynamic+model+roxadustat+hemoglobin)
-106. Ait-Oudhia S, Scherrmann JM, Krzyzanski W. Simultaneous pharmacokinetics/pharmacodynamics modeling of recombinant human erythropoietin upon multiple intravenous dosing in rats. *J Pharmacol Exp Ther*. 2010;334(3):897-910. [PMID 20530128](https://pubmed.ncbi.nlm.nih.gov/20530128/)
+104. Parmar JH, Mendes P. A computational model to understand mouse iron physiology and disease. *PLoS Comput Biol*. 2019;15(1):e1006680. [PMID 30608934](https://pubmed.ncbi.nlm.nih.gov/30608934/)
+105. Groenendaal-van de Meent D, Kerbusch V, Kaspera R, et al. Effect of kidney function and dialysis on the pharmacokinetics and pharmacodynamics of roxadustat. *Eur J Drug Metab Pharmacokinet*. 2021;46(1):141-153. [PMID 33165773](https://pubmed.ncbi.nlm.nih.gov/33165773/)
+106. Ait-Oudhia S, Scherrmann JM, Krzyzanski W. Simultaneous pharmacokinetics/pharmacodynamics modeling of recombinant human erythropoietin upon multiple intravenous dosing in rats. *J Pharmacol Exp Ther*. 2010;334(3):897-910. [PMID 20501635](https://pubmed.ncbi.nlm.nih.gov/20501635/)
 
 ---
 

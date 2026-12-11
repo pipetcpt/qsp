@@ -28,6 +28,12 @@ suppressPackageStartupMessages({
   library(DT)
 })
 
+## mrgsolve exports its own req() generic, which masks shiny::req() because it
+## is attached later. Every output guarded by req() on the scenario-comparison
+## and safety tabs died with "no applicable method for 'req'", so bind the
+## Shiny one explicitly.
+req <- shiny::req
+
 ## ---------------------------------------------------------------- model load
 ## The model spec lives in ackd_mrgsolve_model.R (this library's naming
 ## convention). mrgsolve's mread() resolves <model>.cpp / .mod, so load it by
@@ -56,9 +62,9 @@ get_model <- function() {
 
 ## ------------------------------------------------------------- agent presets
 ESA_AGENTS <- list(
-  "Epoetin alfa (SC)"            = list(KA_ESA = 0.35, F_ESA = 0.30, KEL_ESA = 1.80),
-  "Darbepoetin alfa (SC)"        = list(KA_ESA = 0.25, F_ESA = 0.45, KEL_ESA = 0.65),
-  "Methoxy-PEG-epoetin beta (SC)"= list(KA_ESA = 0.08, F_ESA = 0.55, KEL_ESA = 0.13)
+  "Epoetin alfa (SC)"            = list(KA_ESA = 0.90, F_ESA = 0.30, KEL_ESA = 1.800, VM_ESA = 0.30),
+  "Darbepoetin alfa (SC)"        = list(KA_ESA = 0.40, F_ESA = 0.45, KEL_ESA = 0.650, VM_ESA = 0.05),
+  "Methoxy-PEG-epoetin beta (SC)"= list(KA_ESA = 0.40, F_ESA = 0.55, KEL_ESA = 0.124, VM_ESA = 0.03)
 )
 PHI_AGENTS <- list(
   "Roxadustat"  = list(KA_PHI = 3.0, F_PHI = 0.85, KEL_PHI = 0.55),
@@ -77,43 +83,43 @@ SCENARIOS <- list(
   "1. Untreated natural history (CKD G4)" = list(
     p = list(EGFR0 = 20, DIALYSIS = 0),
     e = function(d) ev(amt = 0, cmt = "ESA_SC")),
-  "2. Epoetin alfa 75 U/kg SC TIW (maintenance)" = list(
-    p = c(list(EGFR0 = 20, ESA_WK_UKG = 225), ESA_AGENTS[[1]]),
-    e = function(d) ev(amt = 0.5, cmt = "ESA_SC", ii = TIW, addl = floor(d / TIW))),
+  "2. Epoetin alfa 45 U/kg SC TIW (maintenance)" = list(
+    p = c(list(EGFR0 = 20, ESA_WK_UKG = 135), ESA_AGENTS[[1]]),
+    e = function(d) ev(amt = 0.30, cmt = "ESA_SC", ii = TIW, addl = floor(d / TIW))),
   "3. Epoetin alfa 150 U/kg SC TIW (correction, overshoots)" = list(
     p = c(list(EGFR0 = 20, ESA_WK_UKG = 450), ESA_AGENTS[[1]]),
     e = function(d) ev(amt = 1.0, cmt = "ESA_SC", ii = TIW, addl = floor(d / TIW))),
-  "4. Darbepoetin alfa Q2W" = list(
-    p = c(list(EGFR0 = 20, ESA_WK_UKG = 450), ESA_AGENTS[[2]]),
-    e = function(d) ev(amt = 4.0, cmt = "ESA_SC", ii = 14, addl = floor(d / 14))),
-  "5. Methoxy-PEG-epoetin beta Q4W" = list(
-    p = c(list(EGFR0 = 20, ESA_WK_UKG = 450), ESA_AGENTS[[3]]),
-    e = function(d) ev(amt = 7.0, cmt = "ESA_SC", ii = 28, addl = floor(d / 28))),
+  "4. Darbepoetin alfa Q2W (maintenance)" = list(
+    p = c(list(EGFR0 = 20, ESA_WK_UKG = 225), ESA_AGENTS[[2]]),
+    e = function(d) ev(amt = 0.5, cmt = "ESA_SC", ii = 14, addl = floor(d / 14))),
+  "5. Methoxy-PEG-epoetin beta Q4W (maintenance)" = list(
+    p = c(list(EGFR0 = 20, ESA_WK_UKG = 180), ESA_AGENTS[[3]]),
+    e = function(d) ev(amt = 0.4, cmt = "ESA_SC", ii = 28, addl = floor(d / 28))),
   "6. Epoetin + proactive IV iron (HD, PIVOTAL)" = list(
-    p = c(list(EGFR0 = 8, DIALYSIS = 1, ESA_WK_UKG = 300, FCM_FLAG = 0), ESA_AGENTS[[1]]),
-    e = function(d) ev(amt = 1.0, cmt = "ESA_SC", ii = TIW, addl = floor(d / TIW)) +
+    p = c(list(EGFR0 = 8, DIALYSIS = 1, ESA_WK_UKG = 225, FCM_FLAG = 0), ESA_AGENTS[[1]]),
+    e = function(d) ev(amt = 0.5, cmt = "ESA_SC", ii = TIW, addl = floor(d / TIW)) +
                     ev(amt = 400, cmt = "FE_IV", ii = 28, addl = floor(d / 28))),
-  "7. Roxadustat TIW (dialysis)" = list(
+  "7. Roxadustat 100 mg TIW (dialysis)" = list(
     p = c(list(EGFR0 = 8, DIALYSIS = 1), PHI_AGENTS[[1]]),
-    e = function(d) ev(amt = 2.0, cmt = "PHI_GUT", ii = TIW, addl = floor(d / TIW))),
-  "8. Daprodustat daily (non-dialysis)" = list(
+    e = function(d) ev(amt = 1.0, cmt = "PHI_GUT", ii = TIW, addl = floor(d / TIW))),
+  "8. Daprodustat 4 mg daily (non-dialysis)" = list(
     p = c(list(EGFR0 = 20), PHI_AGENTS[[2]]),
-    e = function(d) ev(amt = 4.0, cmt = "PHI_GUT", ii = 1, addl = max(d - 1, 0))),
+    e = function(d) ev(amt = 3.0, cmt = "PHI_GUT", ii = 1, addl = max(d - 1, 0))),
   "9. Oral iron alone (hepcidin-capped)" = list(
     p = list(EGFR0 = 20),
     e = function(d) ev(amt = 65, cmt = "FE_GUT", ii = 1, addl = max(d - 1, 0))),
   "10. Inflammatory hyporesponder, matched ESA dose" = list(
-    p = c(list(EGFR0 = 20, IL6_DRIVE = 4, ESA_WK_UKG = 450), ESA_AGENTS[[1]]),
-    e = function(d) ev(amt = 1.0, cmt = "ESA_SC", ii = TIW, addl = floor(d / TIW))),
-  "11. Inflammatory hyporesponder, ESA escalated 3x" = list(
-    p = c(list(EGFR0 = 20, IL6_DRIVE = 4, ESA_WK_UKG = 1350), ESA_AGENTS[[1]]),
-    e = function(d) ev(amt = 3.0, cmt = "ESA_SC", ii = TIW, addl = floor(d / TIW))),
-  "12. Inflammatory hyporesponder, roxadustat" = list(
+    p = c(list(EGFR0 = 20, IL6_DRIVE = 4, ESA_WK_UKG = 338), ESA_AGENTS[[1]]),
+    e = function(d) ev(amt = 0.75, cmt = "ESA_SC", ii = TIW, addl = floor(d / TIW))),
+  "11. Inflammatory hyporesponder, ESA escalated 2x" = list(
+    p = c(list(EGFR0 = 20, IL6_DRIVE = 4, ESA_WK_UKG = 675), ESA_AGENTS[[1]]),
+    e = function(d) ev(amt = 1.5, cmt = "ESA_SC", ii = TIW, addl = floor(d / TIW))),
+  "12. Inflammatory hyporesponder, roxadustat 75 mg TIW" = list(
     p = c(list(EGFR0 = 20, IL6_DRIVE = 4), PHI_AGENTS[[1]]),
-    e = function(d) ev(amt = 1.5, cmt = "PHI_GUT", ii = TIW, addl = floor(d / TIW))),
+    e = function(d) ev(amt = 0.75, cmt = "PHI_GUT", ii = TIW, addl = floor(d / TIW))),
   "13. Hb normalisation overshoot (safety)" = list(
-    p = c(list(EGFR0 = 20, ESA_WK_UKG = 2250), ESA_AGENTS[[1]]),
-    e = function(d) ev(amt = 5.0, cmt = "ESA_SC", ii = TIW, addl = floor(d / TIW)) +
+    p = c(list(EGFR0 = 20, ESA_WK_UKG = 450), ESA_AGENTS[[1]]),
+    e = function(d) ev(amt = 1.0, cmt = "ESA_SC", ii = TIW, addl = floor(d / TIW)) +
                     ev(amt = 300, cmt = "FE_IV", ii = 28, addl = floor(d / 28))),
   "14. High-dose FCM -> FGF23 -> hypophosphatemia" = list(
     p = list(EGFR0 = 20, FCM_FLAG = 1),
@@ -237,7 +243,7 @@ ui <- dashboardPage(
                 column(4, numericInput("esa_ii", "ESA interval (days)", 2.333, 1, 28, 0.333))),
               fluidRow(
                 column(4, selectInput("phi_agent", "HIF-PHI molecule", names(PHI_AGENTS))),
-                column(4, numericInput("phi_dose", "HIF-PHI dose (au; 1.0 = 100 mg roxadustat)",
+                column(4, numericInput("phi_dose", "HIF-PHI dose (au; 1.0 = roxadustat 100 mg = daprodustat 1.3 mg = vadadustat 750 mg)",
                                        0, 0, 10, 0.5)),
                 column(4, numericInput("phi_ii", "HIF-PHI interval (days)", 2.333, 1, 7, 0.333))))),
         fluidRow(
@@ -528,7 +534,7 @@ server <- function(input, output, session) {
   output$vb_epo   <- renderValueBox(vb(sprintf("%.1f mIU/mL", natural()$EPO_endogenous[1]),
                                        "Endogenous EPO", "bolt", "purple"))
   output$vb_rep   <- renderValueBox(vb(sprintf("%.0f%%", 100 * natural()$REP_pool[1]),
-                                       "REP pool vs healthy", "kidneys", "orange"))
+                                       "REP pool vs healthy", "notes-medical", "orange"))
   output$vb_hepc  <- renderValueBox(vb(sprintf("%.0f ng/mL", natural()$Hepcidin[1]),
                                        "Hepcidin-25", "lock", "teal"))
   output$vb_tsat  <- renderValueBox(vb(sprintf("%.0f%%", natural()$TSAT_pct[1]),

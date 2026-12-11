@@ -19,7 +19,7 @@
 | 📚 References             | [`ackd_references.md`](ackd_references.md) |
 
 **Scale:** 219 nodes · 15 clusters · 333 edges in the map · 30 ODE compartments ·
-15 prebuilt scenarios · 106 references.
+15 prebuilt scenarios · 110 references · 53-check validation suite.
 
 ---
 
@@ -188,7 +188,7 @@ because each was a genuine modelling error rather than a typo:
 | `capture LVMI = LVMI` collided with the compartment name | Renamed captures to `LVMI_g_m2` / `eGFR_ml_min` (caught only by real mrgsolve) |
 | `init()` was silently overridden by `[MAIN]` | Added `INIT_FROM_PARAM`; with it set to 0 a resumed run now reproduces a continuous run **exactly** — which is what makes the closed-loop titrator valid |
 
-### All 15 scenarios at day 365 (real mrgsolve output)
+### All 15 scenarios at day 365 (real mrgsolve output, model v2.0)
 
 `band` = days with Hb in 10–11.5 g/dL · `>13` = days above 13 g/dL ·
 `Haz` = cumulative thrombotic hazard (a **ranking index**, not an event rate) ·
@@ -196,38 +196,56 @@ because each was a genuine modelling error rather than a typo:
 
 | Scenario | Hb | ΔHb | band | >13 | TSAT | Ferr | Hepc | EPOmax | LDL | MAP | P min | Haz | ΔFACIT | ΔLVMI |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1. Untreated natural history (CKD G4) | 9.41 | -0.09 | 0 | 0 | 23.6 | 148 | 61.7 | 9 | 100 | 95.0 | 4.50 | 1.00 | -0.3 | +0.5 |
-| 2. Epoetin alfa 75 U/kg SC TIW (maintenance) | 11.70 | +2.20 | 170 | 0 | 25.0 | 106 | 50.3 | 49 | 104 | 98.9 | 4.50 | 1.28 | +6.1 | -14.2 |
-| 3. Epoetin alfa 150 U/kg SC TIW (correction) | 13.18 | +3.68 | 60 | 108 | 26.1 | 91 | 37.3 | 89 | 104 | 102.3 | 4.50 | 1.70 | +9.3 | -13.0 |
-| 4. Darbepoetin alfa Q2W | 13.94 | +4.44 | 47 | 213 | 26.3 | 83 | 32.2 | 404 | 104 | 103.9 | 4.50 | 2.43 | +10.6 | -11.8 |
-| 5. Methoxy-PEG-epoetin beta Q4W | 14.78 | +5.28 | 37 | 252 | 26.4 | 75 | 26.8 | 1403 | 104 | 107.1 | 4.50 | 3.68 | +11.8 | -10.0 |
-| 6. Epoetin + proactive IV iron (HD, PIVOTAL) | 13.44 | +3.94 | 34 | 225 | 52.3 | 801 | 97.3 | 85 | 104 | 102.4 | 4.50 | 2.11 | +9.5 | -12.9 |
-| 7. Roxadustat TIW (dialysis) | 10.95 | +1.45 | 339 | 0 | 24.6 | 145 | 26.2 | 65 | 90 | 95.0 | 4.50 | 1.20 | +4.2 | -13.3 |
-| 8. Daprodustat daily (non-dialysis) | 10.42 | +0.92 | 332 | 0 | 25.2 | 173 | 48.6 | 33 | 96 | 95.0 | 4.50 | 1.14 | +2.8 | -8.6 |
-| 9. Oral iron alone (hepcidin-capped) | 9.79 | +0.29 | 88 | 0 | 24.4 | 429 | 121.5 | 9 | 101 | 95.0 | 4.50 | 1.00 | +1.1 | -4.4 |
-| 10. Inflammatory hyporesponder, matched ESA dose | 12.74 | +3.24 | 71 | 0 | 25.7 | 96 | 40.1 | 85 | 104 | 101.6 | 4.50 | 1.51 | +8.5 | -13.2 |
-| 11. Inflammatory hyporesponder, ESA escalated 3× | 14.53 | +5.03 | 38 | 245 | 26.1 | 78 | 27.4 | 246 | 104 | 105.9 | 4.50 | 3.25 | +11.5 | -10.9 |
-| 12. Inflammatory hyporesponder, roxadustat | 10.35 | +0.85 | 323 | 0 | 26.8 | 202 | 38.4 | 40 | 92 | 95.0 | 4.50 | 1.17 | +2.5 | -7.7 |
-| 13. Hb normalisation overshoot (safety) | 15.66 | +6.16 | 32 | 278 | 53.6 | 654 | 78.8 | 409 | 104 | 107.9 | 3.09 | 5.54 | +12.8 | -9.6 |
-| 14. High-dose FCM → FGF23 → hypophosphatemia | 9.20 | -0.30 | 0 | 0 | 21.7 | 368 | 92.4 | 11 | 99 | 95.0 | **1.49** | 1.02 | -0.9 | +2.0 |
-| 15. ESA interruption at day 120 (Hb cycling) | 9.49 | -0.01 | 145 | 0 | 23.7 | 140 | 61.1 | 89 | 100 | 95.0 | 4.50 | 1.14 | +0.1 | -6.3 |
+| 1. Untreated natural history (CKD G4) |  9.44 | -0.06 |   0 |   0 | 23.9 | 148 |  60.9 |   9 |  99 |  95.0 | 4.50 | 1.00 | -0.2 |   0.3 |
+| 2. Epoetin alfa 45 U/kg SC TIW (maintenance) | 10.05 |  0.55 | 297 |   0 | 20.7 | 126 |  70.7 |  53 | 105 |  95.5 | 4.50 | 1.04 |  1.7 |  -4.7 |
+| 3. Epoetin alfa 150 U/kg SC TIW (correction, overshoots) | 14.14 |  4.64 |  44 | 228 | 20.1 |  68 |  43.2 | 211 | 110 | 101.5 | 4.50 | 2.37 | 10.9 | -14.1 |
+| 4. Darbepoetin alfa Q2W (maintenance) | 11.00 |  1.50 | 342 |   0 | 16.6 | 101 |  92.9 | 231 | 110 |  95.7 | 4.50 | 1.09 |  4.4 | -12.3 |
+| 5. Methoxy-PEG-epoetin beta Q4W (maintenance) | 11.16 |  1.66 | 349 |   0 | 16.1 | 100 | 130.8 | 464 | 110 |  95.9 | 4.50 | 1.10 |  5.0 | -13.7 |
+| 6. Epoetin + proactive IV iron (HD, PIVOTAL) | 10.52 |  1.02 | 337 |   0 | 36.8 | 836 | 202.7 |  86 | 107 |  95.8 | 4.50 | 1.15 |  2.1 |  -6.4 |
+| 7. Roxadustat 100 mg TIW (dialysis) | 10.81 |  1.31 | 344 |   0 | 28.8 | 141 |  22.3 |  49 |  83 |  95.0 | 4.50 | 1.18 |  3.8 | -12.2 |
+| 8. Daprodustat 4 mg daily (non-dialysis) | 11.07 |  1.57 | 344 |   0 | 29.5 | 188 |  38.1 |  41 |  88 |  95.1 | 4.50 | 1.16 |  4.6 | -13.7 |
+| 9. Oral iron alone (hepcidin-capped) |  9.68 |  0.18 |   0 |   0 | 23.1 | 421 | 126.5 |   9 | 102 |  95.0 | 4.50 | 1.00 |  0.7 |  -3.0 |
+| 10. Inflammatory hyporesponder, matched ESA dose | 10.65 |  1.15 | 336 |   0 | 16.8 | 106 |  83.6 | 142 | 110 |  96.2 | 4.50 | 1.12 |  3.4 |  -9.6 |
+| 11. Inflammatory hyporesponder, ESA escalated 2x | 15.09 |  5.59 |  33 | 266 | 19.5 |  60 |  32.8 | 358 | 110 | 103.7 | 4.50 | 3.98 | 12.2 | -12.7 |
+| 12. Inflammatory hyporesponder, roxadustat 75 mg TIW | 10.43 |  0.93 | 329 |   0 | 31.0 | 197 |  33.1 |  31 |  87 |  95.0 | 4.50 | 1.16 |  2.7 |  -8.2 |
+| 13. Hb normalisation overshoot (safety) | 14.52 |  5.02 |  38 | 253 | 38.4 | 659 | 132.6 | 210 | 110 | 101.6 | 3.09 | 2.87 | 11.1 | -14.0 |
+| 14. High-dose FCM→FGF23→hypophosphatemia |  9.28 | -0.22 |   0 |   0 | 22.6 | 367 |  89.2 |  10 |  98 |  95.0 | 1.49 | 1.02 | -0.7 |   1.5 |
+| 15. ESA interruption at day 120 (Hb cycling) |  9.45 | -0.05 |  98 |   0 | 23.7 | 137 |  58.9 | 211 | 100 |  95.0 | 4.50 | 1.09 | -0.1 |  -5.7 |
 
-**How to read this table.** The three arms that keep a patient inside the KDIGO
-band for most of the year are the two HIF-PHI arms (339 and 332 days) and the
-ESA *maintenance* dose (170 days). Every arm that pushes harder buys ΔHb and
-ΔFACIT at the cost of days above 13 g/dL and a rising hazard index — scenario 13
-is the model's rendering of the Normal-Hematocrit/CHOIR/TREAT result, and
-scenario 11 shows the same trade-off arriving through dose escalation in a
-hyporesponder. Scenario 14 is the only arm with a phosphate signal (nadir 1.49
-mg/dL), and setting `FCM_FLAG = 0` abolishes it.
+**How to read this table.** Every arm that is dosed the way the trials dosed it
+— the ESA maintenance arms, both HIF-PHI arms, the PIVOTAL iron arm and the
+hyporesponder at a matched dose — keeps the patient inside the KDIGO band for
+297-349 days of the year. The arms that push harder (3, 11, 13) buy ΔHb and
+ΔFACIT at the cost of 228-266 days above 13 g/dL and a hazard index 2.4-4.0×
+the untreated arm: scenario 13 is the model's rendering of the
+Normal-Hematocrit/CHOIR/TREAT result, and scenario 11 shows the same trade-off
+arriving through dose escalation in a hyporesponder, who gains only 1.15 g/dL at
+the matched dose that the roxadustat arm (12) matches without escalation.
+Scenario 14 is the only arm with a phosphate signal (nadir 1.49 mg/dL), and
+setting `FCM_FLAG = 0` abolishes it.
 
 ### Closed-loop titration
 
 With the `INIT_FROM_PARAM` fix the Shiny app's KDIGO-style titrator (±25% steps
-every 28 days, hold above the ceiling) behaves the way a clinic does: Hb climbs
-to 11.77 g/dL by block 6, the dose is stepped down 0.625 → 0.198 au, and Hb
-settles at **10.40 g/dL — inside the band, with zero days above 13**. The
-open-loop scenarios overshoot precisely because they lack this feedback.
+every 28 days, hold above the ceiling) behaves the way a clinic does: starting
+from 0.30 au three times weekly it steps the dose to 0.375 au and settles at
+**Hb 10.25 g/dL — inside the band, with zero days above 13 g/dL** (169 U/kg/week,
+which is the real-world maintenance range). The dialysis and inflamed patients
+land in the band too, at 211 U/kg/week. The open-loop scenarios overshoot
+precisely because they lack this feedback.
+
+### Validation (2026-12-11)
+
+This model was re-validated on 2026-12-11 with `claude-opus-5-5`: the ODEs, the
+references, the R code, the Shiny app and the map were all checked, and the
+defects found (a `NaN` after eGFR crossed zero, ESA and HIF-PHI potencies that
+reproduced well under half of the published effect sizes, wrong ESA absorption
+constants, a HIF-PHI dose-unit error, scenario doses that were not the trial
+doses, a `req()` masking bug that crashed two Shiny tabs, and 29 reference
+problems) were fixed. The model now passes **53/53** checks in
+[`ackd_validation.R`](ackd_validation.R) — results in
+[`ackd_calibration.csv`](ackd_calibration.csv), full write-up in
+[`ackd_validation_report.md`](ackd_validation_report.md).
 
 ## 5. Using the model
 
@@ -237,22 +255,26 @@ library(mrgsolve); library(dplyr)
 # The spec is named *_mrgsolve_model.R, so load it by filename:
 mod <- mread_file("ackd_mrgsolve_model.R", project = ".")
 
-# Epoetin alfa 75 U/kg SC three times weekly for a year
+# Epoetin alfa 45 U/kg SC three times weekly (~135 U/kg/week) for a year
 tiw <- 7 / 3
 out <- mod |>
-  param(ESA_WK_UKG = 225) |>
-  mrgsim(events = ev(amt = 0.5, cmt = "ESA_SC", ii = tiw,
+  param(ESA_WK_UKG = 135) |>
+  mrgsim(events = ev(amt = 0.30, cmt = "ESA_SC", ii = tiw,
                      addl = floor(365 / tiw)), end = 365) |>
   as_tibble()
 
 # Switch molecules / classes by parameter, not by editing the model:
-#   darbepoetin  : KA_ESA=0.25, F_ESA=0.45, KEL_ESA=0.65
+#   epoetin alfa : KA_ESA=0.90, F_ESA=0.30, KEL_ESA=1.800, VM_ESA=0.30
+#   darbepoetin  : KA_ESA=0.40, F_ESA=0.45, KEL_ESA=0.650, VM_ESA=0.05
+#   MPG-epoetin  : KA_ESA=0.40, F_ESA=0.55, KEL_ESA=0.124, VM_ESA=0.03
 #   roxadustat   : KA_PHI=3.0,  F_PHI=0.85, KEL_PHI=0.55  (dose into PHI_GUT)
 #   iron sucrose : FCM_FLAG=0                              (no FGF23 signal)
 ```
 
 Dose units: `ESA_SC` 1.0 au ≈ epoetin alfa 150 U/kg · `PHI_GUT` 1.0 au ≈
-roxadustat 100 mg · `FE_GUT`/`FE_IV` in real mg elemental iron · `RBC` 0.33 ≈
+roxadustat 100 mg (daprodustat 4 mg/day = 3.0 au/day, vadadustat 300 mg/day =
+0.40 au/day — the HIF-PHI au is a dose-amount unit, so each molecule has its own
+calibrated factor) · `FE_GUT`/`FE_IV` in real mg elemental iron · `RBC` 0.33 ≈
 one unit of packed cells.
 
 Then launch the dashboard (8 tabs: patient profile · drug PK · erythropoiesis PD

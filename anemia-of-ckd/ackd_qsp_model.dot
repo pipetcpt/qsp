@@ -198,8 +198,8 @@ digraph ACKD_QSP {
     ESA_SC_depot [label="SC depot\n(flip-flop absorption)"];
     ESA_central [label="ESA central\ncompartment"];
     ESA_bioavailability [label="SC bioavailability\n(~20-40% epoetin)"];
-    ESA_TMDD [label="Target-mediated\ndisposition (EPOR)"];
-    ESA_halflife [label="t1/2: epoetin ~8h IV /\ndarbepoetin ~25h /\nMPG-epoetin ~130h"];
+    ESA_TMDD [label="Saturable (EPOR-mediated)\nclearance: VM_ESA / KM_ESA\n→ exposure rises faster\nthan dose (Cheung 2001)"];
+    ESA_halflife [label="SC apparent t1/2 (model):\nepoetin ~18h · darbepoetin ~57h /\nMPG-epoetin ~119h"];
     ESA_EPOR_occupancy [label="EPOR occupancy →\nprogenitor survival ↑", fillcolor="#cfe0f5"];
     ESA_dose_escalation [label="Protocolised\ndose escalation"];
     ESA_ERFE_induction [label="ERFE induction →\nhepcidin ↓ → iron mobilisation"];
@@ -224,7 +224,7 @@ digraph ACKD_QSP {
     PHI_HIF_stabilization [label="HIF-1α / HIF-2α\nstabilisation", fillcolor="#b3e6cf"];
     PHI_coordinated_program [label="Coordinated program:\nEPO ↑ + DMT1/DCYTB ↑ +\nTF ↑ + TFRC ↑ + hepcidin ↓", fillcolor="#b3e6cf"];
     PHI_hepatic_EPO [label="Hepatic EPO\nre-activation"];
-    PHI_physiological_EPO [label="Near-physiological\nEPO peaks (vs ESA bolus)"];
+    PHI_physiological_EPO [label="Near-physiological EPO peaks\n(model: ~7x baseline vs ~20x\nfor a correction-dose ESA)"];
     PHI_iron_mobilisation [label="Enhanced iron\nabsorption & mobilisation"];
     PHI_cholesterol [label="LDL-C / total-C ↓\n(HMGCR · IDOL · PCSK9 effects)"];
     PHI_off_target [label="Off-target HIF program\n(VEGF · glycolysis · EMT)"];
@@ -302,7 +302,7 @@ digraph ACKD_QSP {
     Exercise_capacity [label="6-min walk /\nexercise tolerance", shape=hexagon, fillcolor="#cdeccd"];
     Hospitalisation [label="All-cause\nhospitalisation", shape=hexagon, fillcolor="#cdeccd"];
     MACE_endpoint [label="MACE / MACE+\n(death · MI · stroke · HF)", shape=hexagon, fillcolor="#cdeccd"];
-    CKD_progression_endpoint [label="eGFR slope /\nESKD onset", shape=hexagon, fillcolor="#cdeccd"];
+    CKD_progression_endpoint [label="eGFR slope / ESKD onset\n(trajectory stops at\nEGFR_FLOOR = 5)", shape=hexagon, fillcolor="#cdeccd"];
     Mortality [label="All-cause mortality", shape=hexagon, fillcolor="#cdeccd"];
     ESA_dose_endpoint [label="Monthly ESA dose /\nERI (U/kg per g/dL)", shape=hexagon, fillcolor="#cdeccd"];
   }
@@ -360,16 +360,16 @@ digraph ACKD_QSP {
   Tubulointerstitial_fibrosis -> REP_transdifferentiation;
   Peritubular_capillary_loss -> REP_cells [label="niche loss"];
   REP_cells -> REP_pool_functional;
-  REP_transdifferentiation -> REP_pool_functional [label="−", color="#b03030"];
+  REP_transdifferentiation -> REP_pool_functional [label="−", color="#b03030", arrowhead=tee];
   Nephron_loss -> Renal_O2_paradox;
   Renal_O2_paradox -> Tissue_pO2 [label="relative\nnormoxia"];
   Nephron_loss -> Uremic_milieu;
   Uremic_milieu -> Uremic_toxins;
   Nephron_loss -> Dialysis_status;
-  Dialysis_status -> Residual_renal_function [label="−", color="#b03030"];
+  Dialysis_status -> Residual_renal_function [label="−", color="#b03030", arrowhead=tee];
   Dialysis_status -> Blood_loss;
   Dialysis_status -> Dialysis_bioincompat;
-  Nephron_loss -> Renal_hepcidin_clearance [label="−", color="#b03030"];
+  Nephron_loss -> Renal_hepcidin_clearance [label="−", color="#b03030", arrowhead=tee];
   Nephron_loss -> CKD_progression_endpoint;
 
   /* EDGES — oxygen sensing */
@@ -379,17 +379,17 @@ digraph ACKD_QSP {
   O2_cosubstrate -> PHD3;
   TwoOG -> PHD2 [label="co-substrate"];
   Fe2_cofactor -> PHD2;
-  Succinate_fumarate -> PHD2 [label="−", color="#b03030"];
+  Succinate_fumarate -> PHD2 [label="−", color="#b03030", arrowhead=tee];
   PHD2 -> Pro_hydroxylation;
   PHD1 -> Pro_hydroxylation;
   PHD3 -> Pro_hydroxylation;
-  Pro_hydroxylation -> HIF1A [label="−", color="#b03030"];
-  Pro_hydroxylation -> HIF2A [label="−", color="#b03030"];
+  Pro_hydroxylation -> HIF1A [label="−", color="#b03030", arrowhead=tee];
+  Pro_hydroxylation -> HIF2A [label="−", color="#b03030", arrowhead=tee];
   Pro_hydroxylation -> VHL_complex [label="recognition"];
   VHL_complex -> Proteasome;
-  Proteasome -> HIF2A [label="−", color="#b03030"];
-  Proteasome -> HIF1A [label="−", color="#b03030"];
-  FIH1 -> HIF_dimer [label="− C-TAD\ncoactivation", color="#b03030"];
+  Proteasome -> HIF2A [label="−", color="#b03030", arrowhead=tee];
+  Proteasome -> HIF1A [label="−", color="#b03030", arrowhead=tee];
+  FIH1 -> HIF_dimer [label="− C-TAD\ncoactivation", color="#b03030", arrowhead=tee];
   HIF2A -> HIF_dimer;
   HIF1A -> HIF_dimer;
   HIFB_ARNT -> HIF_dimer;
@@ -407,14 +407,14 @@ digraph ACKD_QSP {
   /* EDGES — EPO */
   EPO_gene -> Renal_EPO_synthesis;
   EPO_gene -> Hepatic_EPO_synthesis;
-  GATA2_repression -> EPO_gene [label="−", color="#b03030"];
+  GATA2_repression -> EPO_gene [label="−", color="#b03030", arrowhead=tee];
   NFkB -> GATA2_repression [label="+"];
   REP_pool_functional -> Renal_EPO_synthesis;
   Renal_EPO_synthesis -> Plasma_EPO;
   Hepatic_EPO_synthesis -> Plasma_EPO;
   EPO_glycosylation -> Plasma_EPO [label="t1/2"];
   Plasma_EPO -> EPO_deficiency [label="inadequate\nfor Hb", style=dashed];
-  REP_pool_functional -> EPO_deficiency [label="−", color="#b03030"];
+  REP_pool_functional -> EPO_deficiency [label="−", color="#b03030", arrowhead=tee];
   Plasma_EPO -> EPOR;
   EPOR_density -> EPOR;
   EPOR -> JAK2;
@@ -425,9 +425,9 @@ digraph ACKD_QSP {
   STAT5 -> GATA1_program;
   PI3K_AKT -> BCLXL;
   STAT5 -> SOCS3;
-  SOCS3 -> JAK2 [label="−", color="#b03030"];
+  SOCS3 -> JAK2 [label="−", color="#b03030", arrowhead=tee];
   EPOR -> EPO_receptor_clearance;
-  EPO_receptor_clearance -> Plasma_EPO [label="−", color="#b03030"];
+  EPO_receptor_clearance -> Plasma_EPO [label="−", color="#b03030", arrowhead=tee];
   BCLXL -> CFUE [label="survival +"];
   GATA1_program -> Proerythroblast;
   EPO_deficiency -> Marrow_apoptosis [label="+"];
@@ -444,18 +444,18 @@ digraph ACKD_QSP {
   Enucleation -> Marrow_reticulocyte;
   Marrow_reticulocyte -> Blood_reticulocyte;
   Blood_reticulocyte -> Mature_RBC;
-  Marrow_apoptosis -> Poly_EB [label="−", color="#b03030"];
-  Marrow_fibrosis -> BFUE [label="−", color="#b03030"];
+  Marrow_apoptosis -> Poly_EB [label="−", color="#b03030", arrowhead=tee];
+  Marrow_fibrosis -> BFUE [label="−", color="#b03030", arrowhead=tee];
   PTH_excess -> Marrow_fibrosis;
   Hb_synthesis -> Ortho_EB;
   Mitochondrial_Fe -> Hb_synthesis;
   Mature_RBC -> Haemoglobin;
   RBC_lifespan -> Mature_RBC;
-  Eryptosis -> RBC_lifespan [label="−", color="#b03030"];
+  Eryptosis -> RBC_lifespan [label="−", color="#b03030", arrowhead=tee];
   Uremic_toxins -> Eryptosis [label="+"];
   Oxidative_stress -> Eryptosis [label="+"];
-  Blood_loss -> Mature_RBC [label="−", color="#b03030"];
-  Splenic_clearance -> Mature_RBC [label="−", color="#b03030"];
+  Blood_loss -> Mature_RBC [label="−", color="#b03030", arrowhead=tee];
+  Splenic_clearance -> Mature_RBC [label="−", color="#b03030", arrowhead=tee];
   Blood_reticulocyte -> ERFE [label="erythroblast\nsecretion"];
   Proerythroblast -> ERFE;
 
@@ -479,8 +479,8 @@ digraph ACKD_QSP {
   Fe_Tf -> Functional_ID [label="TSAT <20%", style=dashed];
   Iron_sequestration -> Functional_ID [label="+"];
   Serum_ferritin -> Absolute_ID [label="<100 ng/mL", style=dashed];
-  Functional_ID -> Hb_synthesis [label="−", color="#b03030"];
-  Absolute_ID -> Hb_synthesis [label="−", color="#b03030"];
+  Functional_ID -> Hb_synthesis [label="−", color="#b03030", arrowhead=tee];
+  Absolute_ID -> Hb_synthesis [label="−", color="#b03030", arrowhead=tee];
   Fe_Tf -> NTBI [label="when Tf saturated"];
   NTBI -> Oxidative_iron_injury;
   Hepatocyte_store -> Iron_overload;
@@ -494,18 +494,18 @@ digraph ACKD_QSP {
   BMP_RE -> HAMP_gene;
   HFE_TFR2 -> SMAD158 [label="+ iron-sensing"];
   Fe_Tf -> HFE_TFR2 [label="+"];
-  TMPRSS6 -> HJV [label="−", color="#b03030"];
+  TMPRSS6 -> HJV [label="−", color="#b03030", arrowhead=tee];
   IL6 -> IL6_STAT3;
   IL6_STAT3 -> HAMP_gene [label="+ STAT3-BS"];
   HAMP_gene -> Serum_hepcidin;
   Renal_hepcidin_clearance -> Serum_hepcidin [label="+ accumulation"];
   ERFE -> ERFE_BMP_trap;
-  ERFE_BMP_trap -> BMP6 [label="−", color="#b03030"];
-  ERFE_BMP_trap -> HAMP_gene [label="−", color="#b03030"];
+  ERFE_BMP_trap -> BMP6 [label="−", color="#b03030", arrowhead=tee];
+  ERFE_BMP_trap -> HAMP_gene [label="−", color="#b03030", arrowhead=tee];
   Serum_hepcidin -> Ferroportin_degradation;
-  Ferroportin_degradation -> Ferroportin_gut [label="−", color="#b03030"];
+  Ferroportin_degradation -> Ferroportin_gut [label="−", color="#b03030", arrowhead=tee];
   Ferroportin_degradation -> Iron_sequestration;
-  Iron_sequestration -> Macrophage_recycling [label="−", color="#b03030"];
+  Iron_sequestration -> Macrophage_recycling [label="−", color="#b03030", arrowhead=tee];
   Iron_sequestration -> Hepatocyte_store [label="+ trapped"];
   Serum_hepcidin -> Oral_absorption_ceiling;
 
@@ -522,8 +522,8 @@ digraph ACKD_QSP {
   IFNg -> Progenitor_suppression;
   TNFa -> Progenitor_suppression;
   IL1b -> Progenitor_suppression;
-  Progenitor_suppression -> BFUE [label="−", color="#b03030"];
-  EPOR_signaling_block -> JAK2 [label="−", color="#b03030"];
+  Progenitor_suppression -> BFUE [label="−", color="#b03030", arrowhead=tee];
+  EPOR_signaling_block -> JAK2 [label="−", color="#b03030", arrowhead=tee];
   EPOR_signaling_block -> ESA_resistance;
   Functional_ID -> ESA_resistance;
   Progenitor_suppression -> ESA_resistance;
@@ -547,7 +547,7 @@ digraph ACKD_QSP {
   ESA_SC_depot -> ESA_central;
   ESA_central -> ESA_TMDD;
   ESA_halflife -> ESA_central;
-  ESA_TMDD -> ESA_central [label="−", color="#b03030"];
+  ESA_TMDD -> ESA_central [label="−", color="#b03030", arrowhead=tee];
   ESA_central -> ESA_EPOR_occupancy;
   ESA_EPOR_occupancy -> EPOR [label="agonist"];
   ESA_EPOR_occupancy -> BCLXL [label="+"];
@@ -560,7 +560,7 @@ digraph ACKD_QSP {
   ESA_central -> Hypertension_ae;
   ESA_central -> Platelet_activation;
   ESA_central -> PRCA [label="rare, SC epoetin", style=dashed];
-  ESA_resistance -> ESA_EPOR_occupancy [label="−", color="#b03030"];
+  ESA_resistance -> ESA_EPOR_occupancy [label="−", color="#b03030", arrowhead=tee];
 
   /* EDGES — HIF-PHI pharmacology */
   Roxadustat -> PHI_absorption;
@@ -569,11 +569,11 @@ digraph ACKD_QSP {
   Molidustat -> PHI_absorption;
   PHI_absorption -> PHI_central;
   PHI_protein_binding -> PHI_central;
-  PHI_metabolism -> PHI_central [label="−", color="#b03030"];
+  PHI_metabolism -> PHI_central [label="−", color="#b03030", arrowhead=tee];
   PHI_central -> PHI_PHD_inhibition;
-  PHI_PHD_inhibition -> PHD2 [label="−", color="#b03030"];
-  PHI_PHD_inhibition -> PHD1 [label="−", color="#b03030"];
-  PHI_PHD_inhibition -> PHD3 [label="−", color="#b03030"];
+  PHI_PHD_inhibition -> PHD2 [label="−", color="#b03030", arrowhead=tee];
+  PHI_PHD_inhibition -> PHD1 [label="−", color="#b03030", arrowhead=tee];
+  PHI_PHD_inhibition -> PHD3 [label="−", color="#b03030", arrowhead=tee];
   PHI_PHD_inhibition -> PHI_HIF_stabilization;
   PHI_HIF_stabilization -> HIF2A [label="+"];
   PHI_HIF_stabilization -> HIF1A [label="+"];
@@ -586,7 +586,7 @@ digraph ACKD_QSP {
   PHI_coordinated_program -> PHI_iron_mobilisation;
   PHI_iron_mobilisation -> DMT1 [label="+"];
   PHI_iron_mobilisation -> Ferroportin_gut [label="+"];
-  PHI_coordinated_program -> HAMP_gene [label="−", color="#b03030"];
+  PHI_coordinated_program -> HAMP_gene [label="−", color="#b03030", arrowhead=tee];
   PHI_coordinated_program -> Transferrin [label="+ TIBC ↑"];
   PHI_coordinated_program -> PHI_cholesterol;
   PHI_coordinated_program -> PHI_off_target;
@@ -594,15 +594,15 @@ digraph ACKD_QSP {
   PHI_off_target -> PHI_cyst_growth;
   PHI_off_target -> PHI_pulm_HTN;
   PHI_central -> PHI_thrombosis_signal;
-  PHI_coordinated_program -> ESA_resistance [label="− partly bypasses\ninflammation", color="#2f7f4f"];
+  PHI_coordinated_program -> ESA_resistance [label="− partly bypasses\ninflammation", color="#2f7f4f", arrowhead=tee];
 
   /* EDGES — iron therapy */
   Oral_ferrous -> Dietary_iron;
   Ferric_citrate -> Dietary_iron;
   Sucrosomial_iron -> Dietary_iron;
-  Oral_absorption_ceiling -> Dietary_iron [label="−", color="#b03030"];
+  Oral_absorption_ceiling -> Dietary_iron [label="−", color="#b03030", arrowhead=tee];
   Oral_ferrous -> Oral_GI_intolerance;
-  Oral_GI_intolerance -> Oral_ferrous [label="− adherence", color="#b03030"];
+  Oral_GI_intolerance -> Oral_ferrous [label="− adherence", color="#b03030", arrowhead=tee];
   IV_ferric_carboxymaltose -> IV_macrophage_processing;
   IV_iron_sucrose -> IV_macrophage_processing;
   IV_ferumoxytol -> IV_macrophage_processing;
@@ -612,7 +612,7 @@ digraph ACKD_QSP {
   IV_macrophage_processing -> Serum_ferritin;
   Proactive_high_dose -> IV_ferric_carboxymaltose;
   Proactive_high_dose -> IV_iron_sucrose;
-  Proactive_high_dose -> ESA_dose_endpoint [label="− ESA sparing", color="#2f7f4f"];
+  Proactive_high_dose -> ESA_dose_endpoint [label="− ESA sparing", color="#2f7f4f", arrowhead=tee];
   Iron_dosing_targets -> Proactive_high_dose;
   IV_ferric_carboxymaltose -> IV_iron_hypophosphataemia;
   IV_ferumoxytol -> IV_iron_hypersensitivity;
@@ -621,19 +621,19 @@ digraph ACKD_QSP {
   NTBI -> Iron_infection_risk;
 
   /* EDGES — adjuncts */
-  Anti_hepcidin -> Serum_hepcidin [label="−", color="#b03030"];
-  Ferroportin_stabiliser -> Ferroportin_degradation [label="−", color="#b03030"];
-  Anti_BMP6 -> BMP6 [label="−", color="#b03030"];
-  Anti_IL6 -> IL6 [label="−", color="#b03030"];
-  Anti_IL6 -> ESA_resistance [label="−", color="#b03030"];
+  Anti_hepcidin -> Serum_hepcidin [label="−", color="#b03030", arrowhead=tee];
+  Ferroportin_stabiliser -> Ferroportin_degradation [label="−", color="#b03030", arrowhead=tee];
+  Anti_BMP6 -> BMP6 [label="−", color="#b03030", arrowhead=tee];
+  Anti_IL6 -> IL6 [label="−", color="#b03030", arrowhead=tee];
+  Anti_IL6 -> ESA_resistance [label="−", color="#b03030", arrowhead=tee];
   Vitamin_C_adjunct -> Fe2_cofactor;
-  Vitamin_C_adjunct -> Functional_ID [label="− mobilises\nstored Fe", color="#b03030"];
+  Vitamin_C_adjunct -> Functional_ID [label="− mobilises\nstored Fe", color="#b03030", arrowhead=tee];
   Transfusion -> Mature_RBC [label="+ immediate"];
   Transfusion -> Alloimmunisation;
   Transfusion -> Transfusion_iron_load;
   Transfusion_iron_load -> Hepatocyte_store;
-  Nutrient_repletion -> Nutritional_deficit [label="−", color="#b03030"];
-  Calcimimetic -> PTH_excess [label="−", color="#b03030"];
+  Nutrient_repletion -> Nutritional_deficit [label="−", color="#b03030", arrowhead=tee];
+  Calcimimetic -> PTH_excess [label="−", color="#b03030", arrowhead=tee];
 
   /* EDGES — Hb / cardiac */
   Haemoglobin -> Haematocrit;
@@ -641,16 +641,16 @@ digraph ACKD_QSP {
   Haemoglobin -> O2_carrying_capacity;
   O2_carrying_capacity -> Tissue_O2_delivery;
   Tissue_O2_delivery -> Tissue_pO2 [label="+ feedback", color="#2f7f4f"];
-  Haemoglobin -> Cardiac_output_comp [label="− when Hb ↑", color="#b03030"];
+  Haemoglobin -> Cardiac_output_comp [label="− when Hb ↑", color="#b03030", arrowhead=tee];
   Cardiac_output_comp -> LV_hypertrophy;
   LV_hypertrophy -> Diastolic_dysfunction;
   Cardiac_output_comp -> Myocardial_ischaemia;
-  Tissue_O2_delivery -> Myocardial_ischaemia [label="−", color="#b03030"];
+  Tissue_O2_delivery -> Myocardial_ischaemia [label="−", color="#b03030", arrowhead=tee];
   Cardiac_output_comp -> Sympathetic_activation;
   Sympathetic_activation -> Nephron_loss [label="+ progression"];
   LV_hypertrophy -> Anaemia_CKD_cardiac_triad;
   Nephron_loss -> Anaemia_CKD_cardiac_triad;
-  Haemoglobin -> Anaemia_CKD_cardiac_triad [label="− when corrected", color="#2f7f4f"];
+  Haemoglobin -> Anaemia_CKD_cardiac_triad [label="− when corrected", color="#2f7f4f", arrowhead=tee];
   Titration_algorithm -> Hb_variability;
   Hb_variability -> MACE_endpoint [label="risk", style=dashed];
 
@@ -662,11 +662,11 @@ digraph ACKD_QSP {
   Haemoglobin -> SF36_vitality [label="+"];
   Haemoglobin -> Exercise_capacity [label="+"];
   Tissue_O2_delivery -> Exercise_capacity;
-  Hb_target_range -> Hospitalisation [label="−", color="#2f7f4f"];
+  Hb_target_range -> Hospitalisation [label="−", color="#2f7f4f", arrowhead=tee];
   Anaemia_CKD_cardiac_triad -> MACE_endpoint;
   Anaemia_CKD_cardiac_triad -> Mortality;
   Diastolic_dysfunction -> MACE_endpoint;
-  Transfusion -> Transfusion_avoidance [label="−", color="#b03030"];
+  Transfusion -> Transfusion_avoidance [label="−", color="#b03030", arrowhead=tee];
   Blood_reticulocyte -> Hb_response_rate [label="early predictor", style=dashed];
 
   /* EDGES — safety */
@@ -683,7 +683,7 @@ digraph ACKD_QSP {
   Oxidative_stress -> Endothelial_dysfunction;
   ESA_central -> Tumour_progression [label="EPOR+ tumours", style=dashed];
   PHI_HIF_stabilization -> Tumour_progression [label="theoretical", style=dashed];
-  PRCA -> Mature_RBC [label="−−", color="#b03030"];
+  PRCA -> Mature_RBC [label="−−", color="#b03030", arrowhead=tee];
   IV_iron_hypophosphataemia -> Mortality [label="osteomalacia risk", style=dashed];
   Oxidative_iron_injury -> Endothelial_dysfunction;
   Iron_infection_risk -> Hospitalisation;

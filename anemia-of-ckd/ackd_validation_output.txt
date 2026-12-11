@@ -1,0 +1,110 @@
+           id    check                                                       
+...1       S1    baseline stationary over 10 y \342\200\224 CKD G4           
+...2       S1    baseline stationary over 10 y \342\200\224 inflamed (IL6x4) 
+...3       S1    baseline stationary over 10 y \342\200\224 iron-poor        
+...4       S1    baseline stationary over 10 y \342\200\224 ESKD on HD       
+...5       S2    20-year run finite (eGFR floor)                             
+...6       S3    eGFR stops at EGFR_FLOOR                                    
+...7       S4    closed iron balance, untreated non-dialysis (1 y)           
+...8       S5    untreated HD drains stores (1.5 mg/day circuit loss)        
+tmax...9   PK1   epoetin alfa SC tmax                                        
+thalf...10 PK2   epoetin alfa SC apparent t1/2                               
+tmax...11  PK3   darbepoetin SC tmax                                         
+thalf...12 PK4   darbepoetin SC apparent t1/2                                
+tmax...13  PK5   MPG-epoetin beta SC tmax                                    
+thalf...14 PK6   MPG-epoetin beta SC apparent t1/2                           
+...15      PK7   Cmax ratio, 40 000 IU q.w. / 150 U/kg t.i.w.                
+...16      PK8   AUC(0-168) ratio, same comparison                           
+...17      NH1   endogenous EPO inappropriately normal at Hb < 10            
+...18      NH2   untreated Hb falls as eGFR declines (5 y)                   
+...19      NH3   hepcidin rises as renal clearance is lost                   
+...20      ESA1  epoetin 150 U/kg TIW, dHb at 12 weeks                       
+...21      ESA2  reticulocyte peak after starting an ESA                     
+...22      ESA3  reticulocyte peak timing                                    
+...23      ESA4  epoetin ~135 U/kg/week (usual maintenance) Hb at 1 y        
+...24      ESA5  ESA drains stores (ferritin falls)                          
+...25      ESA6  ESA suppresses hepcidin via erythroferrone (nadir, 6 months)
+...26      ESA7  Hb-normalisation dose overshoots the band                   
+...27      ESA8  thrombotic hazard, normalisation vs maintenance             
+...28      ESA9  ESA raises mean arterial pressure                           
+...29      ESA10 Hb returns to baseline ~9 months after stopping             
+...30      ESA11 hepcidin rebounds above baseline after ESA withdrawal       
+...31      PHI1  roxadustat 100 mg TIW, dHb at 8 weeks                       
+...32      PHI2  roxadustat suppresses hepcidin                              
+...33      PHI3  roxadustat lowers LDL-C                                     
+...34      PHI4  roxadustat raises transferrin/TIBC                          
+...35      PHI5  HIF-PHI EPO peak is a small multiple of baseline            
+...36      PHI6  ESA EPO peak far exceeds the HIF-PHI peak                   
+...37      PHI7  daprodustat 4 mg/day (= 3 au/day), dHb at 6 months          
+...38      FE1   oral iron alone barely moves Hb in advanced CKD             
+...39      FE2   oral iron still loads stores (hepcidin-capped absorption)   
+...40      FE3   proactive IV iron raises Hb at the same ESA dose (HD)       
+...41      FE4   proactive IV iron arm runs a high ferritin                  
+...42      FE5   FCM 750 mg x2 causes hypophosphatemia                       
+...43      FE6   phosphate nadir timing                                      
+...44      FE7   phosphate recovers by 8-12 weeks                            
+...45      FE8   ferric derisomaltose (FCM_FLAG = 0) does not cause it       
+...46      FE9   FGF23 rises after FCM but not after FDI                     
+...47      HR1   inflamed patient gains less Hb at a MATCHED ESA dose        
+...48      HR2   escalating the ESA 3x does raise Hb                         
+...49      HR3   ...at a higher thrombotic hazard                            
+...50      HR4   HIF-PHI keeps working in the inflamed patient               
+...51      HR5   anti-IL-6 adjunct improves the inflamed ESA response        
+...52      EP1   anemia correction improves FACIT-Fatigue                    
+...53      EP2   anemia correction lowers LV mass index                      
+           target                    value     verdict
+...1       < 0.02                    4.796e-14 PASS   
+...2       < 0.02                    5.862e-14 PASS   
+...3       < 0.02                    1.776e-15 PASS   
+...4       < 0.02                    1.421e-14 PASS   
+...5       no NaN                    finite    PASS   
+...6       >= 5                      5         PASS   
+...7       |d store| < 5             1.023e-12 PASS   
+...8       -300 to -700              -409.2    PASS   
+tmax...9   8-24                      8.64      PASS   
+thalf...10 16-27                     17.76     PASS   
+tmax...11  34-72                     36.96     PASS   
+thalf...12 35-60                     57.12     PASS   
+tmax...13  48-120                    80.16     PASS   
+thalf...14 >= 100                    118.6     PASS   
+...15      6 (>=4)                   5.599     PASS   
+...16      3 (>=2)                   2.357     PASS   
+...17      5-25                      9.34      PASS   
+...18      -0.2 to -1.5              -0.4603   PASS   
+...19      > baseline                66.74     PASS   
+...20      +1.5 to +4                2.515     PASS   
+...21      2-6 %                     3.412     PASS   
+...22      10-35 d                   19        PASS   
+...23      10.0-11.5                 10.05     PASS   
+...24      < -20                     -79.45    PASS   
+...25      -25 to -75 %              -51.74    PASS   
+...26      13-17                     14.56     PASS   
+...27      > 2                       2.744     PASS   
+...28      +3 to +25 %               7.162     PASS   
+...29      |d| < 0.5                 -0.0452   PASS   
+...30      > 60                      150.5     PASS   
+...31      +1.3 to +2.4 (trial +1.9) 1.374     PASS   
+...32      <= -40 %                  -62.15    PASS   
+...33      -10 to -30 %              -16.73    PASS   
+...34      +8 to +30 %               14.3      PASS   
+...35      < 15x                     7.393     PASS   
+...36      > 2x                      3.05      PASS   
+...37      +1 to +3                  1.488     PASS   
+...38      |dHb| < 0.6               0.1756    PASS   
+...39      ferritin +100 to +500     274.4     PASS   
+...40      > +0.5                    2.242     PASS   
+...41      400-1000                  790.8     PASS   
+...42      < 2.0                     1.49      PASS   
+...43      7-21 d                    11        PASS   
+...44      > 3.5                     4.498     PASS   
+...45      > 4.0                     4.5       PASS   
+...46      FCM > FDI                 2.525     PASS   
+...47      < correction arm          12.72     PASS   
+...48      > matched arm             4.968     PASS   
+...49      > 1.5x                    9.064     PASS   
+...50      dHb > +1                  1.298     PASS   
+...51      > matched arm             14.14     PASS   
+...52      +3 to +15                 10.94     PASS   
+...53      < baseline                115.3     PASS   
+
+53/53 checks PASS
