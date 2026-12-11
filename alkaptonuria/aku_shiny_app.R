@@ -7,19 +7,23 @@
 ##               size, so DOSE sets HGA and DIET sets tyrosine
 ##    Balance 2  the toxic branch is ~1.5e-5 of the flux and is one-way, so
 ##               benefit is bounded by the integral not yet accrued
-##    Balance 3  HGA clearance sits at the renal-plasma-flow ceiling; serum HGA
-##               (causal) falls slightly less than urinary HGA (endpoint)
-##               -- v2 recalibrated to matched 12-month data
+##    Balance 3  HGA clearance sits at the renal-plasma-flow ceiling, so the
+##               trial endpoint (urinary HGA) and the causal quantity (serum
+##               HGA) diverge on treatment
 ##
 ##  Run with:  shiny::runApp("aku_shiny_app.R")
-##  Requires:  shiny, mrgsolve, dplyr, tidyr, ggplot2, DT
+##  Requires:  shiny, mrgsolve, dplyr, tidyr, ggplot2
 ##  The model file must sit alongside this one.
 ## ============================================================================
 
 suppressPackageStartupMessages({
   library(shiny); library(mrgsolve); library(dplyr); library(tidyr)
-  library(ggplot2); library(DT)
+  library(ggplot2)
 })
+
+## v2: the DT package is outside the library stack; tables render with base
+## shiny::renderTable. datatable() is kept as a thin shim so table code is unchanged.
+datatable <- function(d, ...) as.data.frame(d)
 
 source("aku_mrgsolve_model.R", local = TRUE)
 
@@ -93,36 +97,35 @@ ui <- fluidPage(
         tabPanel("① 환자 프로파일",
           br(), fluidRow(column(12, uiOutput("kpis"))),
           br(), plotOutput("p_overview", height = "420px"),
-          br(), h5("현재 설정 요약"), DTOutput("t_profile")),
+          br(), h5("현재 설정 요약"), tableOutput("t_profile")),
 
         tabPanel("② 니티시논 PK",
           br(), plotOutput("p_pk", height = "300px"),
           plotOutput("p_pkss", height = "260px"),
           helpText(HTML("반감기가 약 54시간이므로 <b>하루 1회 투여와 2회 분할 투여는 ",
                         "거의 구분되지 않는다</b>. 반감기가 투여 간격보다 훨씬 길기 때문이다.")),
-          br(), DTOutput("t_pk")),
+          br(), tableOutput("t_pk")),
 
         tabPanel("③ 경로 플럭스 (Balance 1)",
           br(), h5("들어온 것은 반드시 나간다 — 출구 구성의 변화"),
           plotOutput("p_flux", height = "330px"),
           plotOutput("p_exit", height = "300px"),
-          br(), DTOutput("t_mass")),
+          br(), tableOutput("t_mass")),
 
         tabPanel("④ HGA: 요 vs 혈청 (Balance 3)",
           br(), h5("시험 평가변수와 인과량의 괴리"),
           plotOutput("p_hga", height = "330px"),
           plotOutput("p_gap", height = "300px"),
           helpText(HTML("연골을 물들이는 것은 요중 HGA가 아니라 <b>혈장 HGA</b>다. ",
-                        "치료 중 HPPA·HPLA 상승이 유기음이온 분비를 일부 경쟁하고, 니티시논에 ",
-                        "반응하지 않는 작은 HGA 공급원이 있어 혈청 HGA는 요중 HGA보다 ",
-                        "<b>조금 덜</b> 내려간다 (12개월 실측: 10 mg 요 −99.5% / 혈청 −97.5%, ",
-                        "2 mg 요 −94% / 혈청 −83%; v2 검증에서 보정)."))),
+                        "치료 중 HPPA와 HPLA가 14배 이상 올라가 같은 유기음이온 분비 경로를 ",
+                        "경쟁적으로 점유하므로 HGA 클리어런스가 오히려 감소하고, 그 결과 ",
+                        "혈장 농도는 소변 배설량보다 훨씬 덜 내려간다."))),
 
         tabPanel("⑤ 티로시네미아 (용량 vs 식이)",
           br(), h5("2x2: 용량은 HGA를, 식이가 티로신을 정한다"),
           plotOutput("p_tyr", height = "320px"),
           plotOutput("p_2x2", height = "330px"),
-          br(), DTOutput("t_tyr")),
+          br(), tableOutput("t_tyr")),
 
         tabPanel("⑥ 색소 적분 (Balance 2)",
           br(), plotOutput("p_pig", height = "330px"),
@@ -135,7 +138,7 @@ ui <- fluidPage(
         tabPanel("⑦ 관절·척추",
           br(), plotOutput("p_joint", height = "330px"),
           plotOutput("p_spine", height = "300px"),
-          br(), DTOutput("t_struct")),
+          br(), tableOutput("t_struct")),
 
         tabPanel("⑧ 심장·신장·기타 장기",
           br(), plotOutput("p_valve", height = "300px"),
@@ -144,7 +147,7 @@ ui <- fluidPage(
         tabPanel("⑨ 임상 엔드포인트·AKUSSI",
           br(), plotOutput("p_akussi", height = "340px"),
           plotOutput("p_hazard", height = "300px"),
-          br(), DTOutput("t_end")),
+          br(), tableOutput("t_end")),
 
         tabPanel("⑩ 안전성: 각막병증",
           br(), plotOutput("p_kerato", height = "330px"),
@@ -158,7 +161,7 @@ ui <- fluidPage(
                        class = "btn-warning"),
           br(), br(), plotOutput("p_headroom", height = "340px"),
           plotOutput("p_headroom2", height = "300px"),
-          br(), DTOutput("t_headroom")),
+          br(), tableOutput("t_headroom")),
 
         tabPanel("⑫ 시나리오 비교·검증",
           br(), h5("사전 정의된 24개 시나리오와 held-out 검증"),
@@ -166,8 +169,8 @@ ui <- fluidPage(
           actionButton("go_val", "held-out 검증 실행", class = "btn-info"),
           br(), br(), plotOutput("p_scn", height = "340px"),
           br(), h5("held-out 검증 (보정에 쓰이지 않은 값)"),
-          DTOutput("t_val"),
-          br(), h5("시나리오 종료 시점 요약"), DTOutput("t_scn"))
+          tableOutput("t_val"),
+          br(), h5("시나리오 종료 시점 요약"), tableOutput("t_scn"))
       )
     )
   )
@@ -242,7 +245,7 @@ server <- function(input, output, session) {
            x = "연령 (years)", y = NULL, colour = NULL) + THEME
   })
 
-  output$t_profile <- renderDT({
+  output$t_profile <- renderTable({
     p <- pars()
     datatable(data.frame(parameter = names(p), value = unlist(p)),
               options = list(dom = "t", pageLength = 20), rownames = FALSE)
@@ -256,7 +259,7 @@ server <- function(input, output, session) {
     o  <- mo %>% ev(e) %>%
       mrgsim(start = st, end = st + 62, delta = 0.05,
              atol = 1e-12, rtol = 1e-10, maxsteps = 2e6) %>% as_tibble()
-    ggplot(o, aes((time - st), CNTo)) + geom_line(colour = PAL[2], linewidth = 0.8) +
+    ggplot(o, aes((time-st), CNTo)) + geom_line(colour = PAL[2], linewidth = 0.8) +
       labs(title = "니티시논 혈장 농도 — 60일 축적",
            subtitle = "t1/2 약 54시간이므로 정상상태 도달에 1-2주가 걸린다",
            x = "치료 개시 후 일수", y = "니티시논 (umol/L)") + THEME
@@ -274,7 +277,7 @@ server <- function(input, output, session) {
            x = "니티시논 (mg/day)", y = "정상상태 니티시논 (umol/L)") + THEME
   })
 
-  output$t_pk <- renderDT({
+  output$t_pk <- renderTable({
     d <- bind_rows(lapply(c(0, 1, 2, 4, 8, 10, 20), function(dd) {
       b <- probe_biochem(AKU_MOD, dd, 1, input$start, pars())
       tibble(`용량 mg/day` = dd, `니티시논 umol/L` = round(b$CNTo, 2),
@@ -313,7 +316,7 @@ server <- function(input, output, session) {
            x = "연령 (years)", y = "mmol/day", fill = NULL) + THEME
   })
 
-  output$t_mass <- renderDT({
+  output$t_mass <- renderTable({
     f <- fin(); c0 <- finc()
     d <- tibble(
       `항목` = c("식이 Phe+Tyr 유입", "요중 HGA", "요중 티로신", "요중 HPPA",
@@ -322,11 +325,11 @@ server <- function(input, output, session) {
                f$EXITSUM, f$EXITSUM/f$FLUXIN),
       `무치료` = c(c0$FLUXIN, c0$UHGA24, c0$UTYR24, c0$UHPP24, c0$UHPL24,
                  c0$UCON24, c0$EXITSUM, c0$EXITSUM/c0$FLUXIN))
-    ## index by position: name-based `$` lookup of non-ASCII column names fails
-    ## outside a UTF-8 locale (found in the 2026-12-11 validation)
-    ratio_row <- seq_len(nrow(d)) == nrow(d)
-    d[[2]] <- ifelse(ratio_row, round(d[[2]], 3), round(d[[2]]))
-    d[[3]] <- ifelse(ratio_row, round(d[[3]], 3), round(d[[3]]))
+    ## v2: index by position (the ratio is row 8); column access by a Korean
+    ## name failed under a non-UTF-8 locale and blanked this table in v1.
+    r8 <- seq_len(nrow(d)) == 8
+    d[[2]] <- ifelse(r8, round(d[[2]], 3), round(d[[2]]))
+    d[[3]] <- ifelse(r8, round(d[[3]], 3), round(d[[3]]))
     datatable(d, options = list(dom = "t"), rownames = FALSE)
   })
 
@@ -384,7 +387,7 @@ server <- function(input, output, session) {
            x = "니티시논 (mg/day)", y = "혈장 티로신 (umol/L)") + THEME
   })
 
-  output$t_tyr <- renderDT({
+  output$t_tyr <- renderTable({
     d <- analysis_dose_vs_diet(AKU_MOD, pars()) %>%
       mutate(across(c(sHGA, sTYR, uHGA24, pigment_rate), ~round(.x, 3)))
     datatable(d, options = list(pageLength = 12), rownames = FALSE)
@@ -449,7 +452,7 @@ server <- function(input, output, session) {
            x = "연령 (years)", y = NULL, colour = NULL) + THEME
   })
 
-  output$t_struct <- renderDT({
+  output$t_struct <- renderTable({
     f <- fin(); c0 <- finc()
     datatable(tibble(
       `지표` = c("온전한 연골", "활막염", "디스크 높이", "디스크 석회화",
@@ -516,7 +519,7 @@ server <- function(input, output, session) {
            x = "연령 (years)", y = "누적 확률", colour = NULL, linetype = NULL) + THEME
   })
 
-  output$t_end <- renderDT({
+  output$t_end <- renderTable({
     f <- fin(); c0 <- finc()
     datatable(tibble(
       `엔드포인트` = c("cAKUSSI", "통증 VAS", "관절치환 확률", "판막치환 확률",
@@ -588,7 +591,7 @@ server <- function(input, output, session) {
            x = "치료 개시 연령 (years)", y = "70세 cAKUSSI") + THEME
   })
 
-  output$t_headroom <- renderDT({
+  output$t_headroom <- renderTable({
     datatable(HR() %>% mutate(across(where(is.numeric), ~round(.x, 3))),
               options = list(pageLength = 13), rownames = FALSE)
   })
@@ -612,12 +615,12 @@ server <- function(input, output, session) {
            x = "연령 (years)", y = "cAKUSSI", colour = NULL) + THEME
   })
 
-  output$t_val <- renderDT({
+  output$t_val <- renderTable({
     datatable(VAL() %>% mutate(across(where(is.numeric), ~signif(.x, 3))),
-              options = list(pageLength = 25, scrollX = TRUE), rownames = FALSE)
+              options = list(pageLength = 21), rownames = FALSE)
   })
 
-  output$t_scn <- renderDT({
+  output$t_scn <- renderTable({
     d <- SC() %>% group_by(id, scenario) %>% slice_tail(n = 1) %>% ungroup() %>%
       select(id, scenario, AGEYo, CTYRo, CHGAo, UHGA24, CAKUSSI, PIGTOT, PJR, PKER) %>%
       mutate(across(where(is.numeric), ~signif(.x, 3)))

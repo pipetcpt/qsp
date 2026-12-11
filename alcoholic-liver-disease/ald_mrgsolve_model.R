@@ -960,8 +960,10 @@ CAL <- bind_rows(
 )
 
 CAL$model <- round(CAL$model, 4)
-write.csv(CAL, file.path("alcoholic-liver-disease", "ald_calibration.csv"),
-          row.names = FALSE)
+## Write the outputs next to this file, so the script works whether it is run
+## from the repository root or from inside the model directory.
+OUTDIR <- if (dir.exists("alcoholic-liver-disease")) "alcoholic-liver-disease" else "."
+write.csv(CAL, file.path(OUTDIR, "ald_calibration.csv"), row.names = FALSE)
 
 cat("\n=== 7. Calibration ===\n")
 print(CAL %>% mutate(across(where(is.numeric), ~round(., 3))) %>%
@@ -980,7 +982,7 @@ if (any(!CAL$pass)) {
 ## 8. Figures
 ## =====================================================================
 if (HAVE_GG) {
-  outdir <- "alcoholic-liver-disease"
+  outdir <- OUTDIR
   pal <- c(S01 = "#B3261E", S02 = "#1A73E8", S03 = "#7B1FA2", S04 = "#2E7D32",
            S05 = "#EF6C00", S06 = "#00796B", S07 = "#5D4037", S08 = "#AD1457",
            S09 = "#455A64", S10 = "#9E9D24", S11 = "#6A1B9A")
@@ -1005,7 +1007,7 @@ if (HAVE_GG) {
     theme_bw(base_size = 10) +
     theme(legend.position = "bottom", legend.text = element_text(size = 7))
   ggsave(file.path(outdir, "ald_scenarios.png"), p, width = 11, height = 12, dpi = 150)
-  cat("\n  figure: alcoholic-liver-disease/ald_scenarios.png\n")
+  cat("\n  figure:", file.path(outdir, "ald_scenarios.png"), "\n")
 
   nat_long <- nat %>%
     select(year, STEATP, FIBSTG, ALT, AST, BILI, MELD, CYP, LPS) %>%
@@ -1022,7 +1024,7 @@ if (HAVE_GG) {
     theme_bw(base_size = 10)
   ggsave(file.path(outdir, "ald_natural_history.png"), pn,
          width = 10, height = 9, dpi = 150)
-  cat("  figure: alcoholic-liver-disease/ald_natural_history.png\n")
+  cat("  figure:", file.path(outdir, "ald_natural_history.png"), "\n")
 
   pc <- CAL %>% filter(is.finite(low), is.finite(high)) %>%
     mutate(rel = (model - low) / pmax(high - low, 1e-9),
@@ -1036,7 +1038,7 @@ if (HAVE_GG) {
     theme_bw(base_size = 8)
   ggsave(file.path(outdir, "ald_calibration.png"), pc,
          width = 10, height = 11, dpi = 150)
-  cat("  figure: alcoholic-liver-disease/ald_calibration.png\n")
+  cat("  figure:", file.path(outdir, "ald_calibration.png"), "\n")
 }
 
 cat("\n=== done ===\n")

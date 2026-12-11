@@ -75,6 +75,72 @@ The full table, with the source and range for every target, is written to `ald_c
 
 Two further limits are worth stating. The model is deterministic: every "mortality" number is an expected value from the survival ODE, not a count of simulated deaths, and the virtual trial averages those expectations rather than sampling them. And the index patient's corticosteroid benefit depends on severity — at MELD 21 the model gives no 28-day benefit, and the benefit only appears across the trial population. That is a property of the competing-hazard structure, and it is the mechanism by which the model reproduces STOPAH's neutral 90-day result.
 
+## 5b. Independent second validation on the same day
+
+A second scheduled session validated this model independently on 2026-12-11, without
+seeing this report, and built its own v2 (41 ODE states in days, 60 calibration targets,
+88 verified references). Both sessions were merged; **this version is the one that is
+kept**, and the reasons are recorded here together with what the other session found.
+
+**The two sessions agreed on v1 completely.** Working from the same file they reached the
+same diagnosis in the same order: the build failure from assigning to compartment
+references inside `$ODE`; the absence of any steady state; `build_events()` written and
+never called, using functions that are not part of mrgsolve; abstinence implemented as a
+change in the ethanol *elimination* rate constant, which does nothing when blood ethanol
+is zero; the unsourced mortality logit; ABIC computed with the patient's age replaced by
+a constant; creatinine missing as a state so that MELD carried no renal term; the Lille
+score named in the documentation and never implemented; the Shiny app carrying a second,
+different copy of the model; and 19 of 61 PMIDs resolving to the cited paper. Two
+independent runs converging on that list is the strongest statement this log can make
+about v1.
+
+**What the second session verified on this version.** The model was run end to end from a
+clean checkout (exit 0, 47/50 targets, the same three misses listed in §5), the reference
+list was re-checked with `scripts/validate_refs.py` (102/102), and the Shiny app was
+re-tested in `testServer` across three input sets (48/48 renders, no errors). The
+STOPAH figures quoted in §4 reproduced exactly: 28-day mortality 16.6 % on prednisolone
+against 18.9 % on placebo, 90-day 31.2 % against 31.0 %, serious infection 23.3 % against
+7.7 %, 38.9 % Lille non-responders, and six-month survival 74.0 % against 49.4 % by
+responder status.
+
+**One defect was found and fixed.** The output paths were hard-coded as
+`alcoholic-liver-disease/...`, so running `Rscript ald_mrgsolve_model.R` from inside the
+model's own directory aborted with a file-connection error after the full run had
+completed — twenty-five minutes of computation, and the calibration table never written.
+The paths now resolve relative to wherever the script is run from, and the run was
+repeated from both locations.
+
+**Why this version was kept.** The other session's v2 missed, by its own calibration, the
+three results this one reproduces: 90-day mortality (23.5 % against about 29 %), the
+proportion of Lille non-responders (13 % against about 40 %), and their six-month
+survival (77 % against 25 %). Its patients recovered too completely once they stopped
+drinking, so deaths concentrated in the first four weeks. The flare switch and the
+competing-hazard structure in this version are what carry those results, and they are the
+reason it stays.
+
+**What the other session had that this one does not, for the next pass.** Four
+mechanisms are worth importing, and one of them bears directly on the first miss in §5:
+
+- *Regenerative capacity as a slow state gated by the fibrosis stage*, so a scarred liver
+  has no reserve and suppressing inflammation for four weeks does not restore it
+  (Dubuquoy 2015). This is what makes hepatitis on established cirrhosis the lethal
+  phenotype rather than a more severe version of the same thing.
+- *Hepatocellular function separate from hepatocyte mass* — the TGF-β1-driven HNF4α P2
+  switch (Argemi 2019) — driving bilirubin excretion, clotting factor and albumin
+  synthesis, and the hepatocyte ALT content, so the rising AST/ALT ratio emerges instead
+  of being a target to hit.
+- *The albumin-bound delta bilirubin fraction* (Weiss 1983), which sets the slow tail of
+  jaundice resolution and therefore the shape of the day-7 Lille signal.
+- *An established renal injury state* giving an explicit hepatorenal mode of death. This
+  is the obvious place for N-acetylcysteine to act — Nguyen-Khac 2011 reported fewer
+  hepatorenal deaths (9 % against 22 %) alongside the one-month survival difference — and
+  the absence of any renal mechanism is why NAC does nothing in this model (§5, miss 1).
+
+A note on cost: the other session's day-scale model with a separate hour-scale ethanol
+sub-model runs a twenty-year natural history in seconds, where this one takes about
+twenty-five minutes for its full script. If the mechanisms above are imported, that
+separation is worth importing with them.
+
 ## 6. Map changes
 
 - All 20 inhibition edges were drawn with `dir=back`, which reverses the arrow so that the map showed the target acting on the inhibitor. They now use `arrowhead=tee` in the correct direction, in red.

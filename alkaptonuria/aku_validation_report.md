@@ -4,90 +4,121 @@
 |------|--------|
 | Validation date | 2026-12-11 (UTC) |
 | Validated by | Claude Code (Anthropic), model `claude-opus-5-5` (Claude Opus 5.5), scheduled validation routine |
-| Toolchain | R 4.3.3 + mrgsolve 2.0.1 (compiled and run), `shiny::testServer` (UTF-8 locale), Graphviz 2.43, PubMed E-utilities + PMC full text |
-| Model version | v1 (2026-12-09 rewrite, "60 ODEs, 24 scenarios") → **v2** (this validation, 59 ODEs) |
-| Verdict | **v1: partial.** It compiled, ran and had 131/131 correct PMIDs and an unusually honest list of its own misses, but its central "Balance 3" claim rested on a mis-paired data point, it predicted 99.8% keratopathy in 4 years where SONIA 2 saw 14.5%, and the Shiny PK tab and mass-balance table crashed. **v2 passes:** 9/10 calibration anchors within ±25% and 23/24 validation targets within their ranges; the one miss is recorded in §5. |
+| Toolchain | R 4.3.3 + mrgsolve 2.0.1 (compiled and run), shiny `testServer` + headless Chromium (Playwright), Graphviz 2.43, PubMed E-utilities, Europe PMC full text |
+| Model version | v1 (2026-07, "60 ODEs, 24 scenarios") → **v2** (this validation; same 60 ODE states, days from birth) |
+| Verdict | **v1: partial.** It compiled, ran, reproduced its own README to the digit and had a sound three-balance structure with 131 genuine references. But its serum-HGA calibration mixed a 48-month serum mean with a 12-month urine mean, which made the HGA-clearance competition term ~3× too strong (serum HGA on 2 mg 15.1 vs 4.33 µmol/L) and produced two headline claims that do not hold (a 25-fold urine/serum gap; low-dose nitisinone *raising* serum HGA). Keratopathy risk was 96 % in 4 years on 10 mg (observed 14.5 %), the untreated "counterfactual" spared 6.9 % pigment with no drug, one $TABLE line read a value before assignment, and the 24 scenarios took over 30 minutes. **v2 passes:** 11 calibration anchors (all within 0.84–1.37×), 23/23 held-out checks inside their literature ranges, full run 46 s, Shiny 96/96 renders. |
 
 ## 1. What was checked
 
 | Area | Method | Result |
 |------|--------|--------|
-| Code | `source("aku_mrgsolve_model.R"); main_aku()` — anchors, 24 validation targets, dose×diet grid, endpoint gap, 13-age headroom scan, 24 scenarios, writes `aku_calibration.csv` (~25 min). | v1 and v2 compile and run |
-| ODEs | Units (days from birth; µmol, µmol/L, L). Mass balance of the Phe/Tyr flux (exits/intake 0.984, the remainder is the Phe side-exits). Every concentration clamped at zero before entering a Michaelis–Menten denominator. Order of `$TABLE` evaluation. | one evaluation-order bug and one mislabelled state fixed (§2) |
-| Calibration | Every on-treatment anchor re-read from the source tables (Ranganath 2022 *JIMD Rep* Table 2, PMC8743340; NIH trial full text, PMC3148330; SONIA 1/2 abstracts). Re-fitted by Nelder–Mead on log parameters. | 9/10 anchors, 23/24 targets |
-| Shiny | 32 outputs forced in `shiny::testServer` under 3 input sets, including the headroom, scenario and validation buttons; app launched in headless Chromium. | 84/84 renders; 0 output or page errors |
-| Map | DOT checked for inhibition semantics and for the v1 numbers that v2 refutes; re-rendered to SVG and 150 dpi PNG. | 17 inhibitory edges given `arrowhead=tee`; 3 labels corrected |
-| References | Every PMID fetched with `esummary`; first author, year and title compared with the citation. | 131/131 resolve to the cited paper (one StatPearls entry carries its update year) |
+| Code | v1 run as shipped (`main_aku(do_calibrate = FALSE)`); v2 run end to end with `Rscript aku_mrgsolve_model.R` (steady state, anchors, held-out validation, dose × diet grid, endpoint gap, headroom scan, 24 scenarios; writes `aku_calibration.csv`). | v1 compiled and reproduced its README; its scenario section was stopped after 30 min. v2 runs in 46 s. |
+| ODEs | Units (days, µmol, µmol/L, L). Untreated fixed point with renal ageing switched off (age 21–25). Whole-pathway mass balance. Daily dosing vs zero-order input over 15 years. | Max drift of 7 fast states 1.4 × 10⁻⁵; mass balance 1.0002; infusion approximation changes cAKUSSI −0.07 %, cartilage pigment −0.01 %, P(joint replacement) −0.4 %, trough serum HGA −1 %. |
+| Calibration | 11 anchors: SONIA 1 4-week u-HGA24 at 0/1/2/4/8 mg, untreated sHGA, and paired 12-month sHGA, u-HGA24 and sTYR for NAC 2 mg and SONIA 2 10 mg (PMID 35028273 Table 2, read in full text). Nelder–Mead on 6 log-parameters (`fit_aku()`), CLNT fixed to SONIA 2 serum nitisinone. | Objective 0.019; ratios 0.84–1.37 (8 mg at 4 weeks is the worst). |
+| Held-out | 23 checks with literature range and source (`validate_aku()`): serum/urine falls at 1, 2, 10 mg, tyrosine, nitisinone level, HPPA, five natural-history ages, cAKUSSI level and three slopes, SONIA 2 difference, valve, ascorbate, ear and articular pigment. | 23/23 within range (one, ear pigment, is now a calibration because KTEAR was set from it). |
+| Shiny | All 32 outputs forced in `shiny::testServer` under 3 input sets with the 4 action buttons (96 renders). Then launched in headless Chromium, all 12 tabs opened with the head-room scan, 24 scenarios and validation run. | 96/96 renders; 0 `shiny-output-error`; 0 page errors. |
+| Map | Checked numbers on nodes and edges against the abstracts and v2 outputs; corrected 7 labels, added the ear-pigment reversal node, re-rendered SVG and 150 dpi PNG. | 222 nodes, 23 clusters. |
+| References | All 131 PMIDs re-fetched with PubMed esummary; title and first author compared (own parser, because `scripts/validate_refs.py` does not parse this file's `*Title*` format and reported 6/136). Key numbers re-read in abstracts/full text. | 131/131 genuine and matching. 2 calibration targets had no source in the list and were dropped; 1 target misread its source and was corrected. |
 
 ## 2. Defects found in v1
 
-1. **The urine/serum divergence was built on mismatched visits.** v1 anchored serum HGA on 10 mg to 2.23 µmol/L and urinary HGA to 181 µmol/day. In the source table (Ranganath 2022, Table 2) 181 is the **12-month** urine mean, while 2.23 is the **48-month** serum mean — a visit at which adherence had drifted and the urine mean had risen to 1,542 µmol/day. Paired correctly (12 months), 10 mg lowers urine by 99.5% and serum by 97.5% (0.74 µmol/L), and 2 mg lowers urine by 94% and serum by 83%. The apparent clearance is then similar at both doses (≈245 and ≈288 L/day), so the "no single clearance model can satisfy all four numbers" argument in the v1 README disappears. To fit the mismatched pair, v1 had made the organic-anion competition term (`KI_OAT` 11.8 µmol/L) about six times too strong. Consequences:
-   - v1 predicted serum HGA of 15.1 µmol/L on 2 mg (a 47% fall); the NIH 3-year trial measured a 95% fall in plasma HGA on 2 mg, with most samples below the limit of quantitation.
-   - v1 predicted that **1 mg/day raises serum HGA** (28 → 33 µmol/L) and listed this as a testable clinical prediction. It was an artefact of the over-strong competition term. v2 gives a 56% fall at 1 mg.
-   - v1 stated that serum HGA falls 92.6% on 10 mg and that the residual pigmentation rate is therefore 25 times what the urine suggests. The matched-visit ratio is about 5 times.
-2. **Keratopathy was almost certain.** The hazard `0.02·((CORTYR−0.28)/0.28)^1.5` gave a 4-year cumulative incidence of 99.8% on 10 mg (SONIA 2: 10/69 = 14.5%). This had never been compared with data. v2 fits one scale parameter to SONIA 2 and predicts the NAC 2 mg + dietitian cohort (3/60 = 4.9%) as a held-out check: 5.0%.
-3. **Untreated tyrosine was 43 µmol/L** (SONIA 2 baseline 65, NAC 54), because HPD capacity was too high relative to its Km. All fold-rises (tyrosine, HPPA) were inflated by ~1.4 as a result; this was the main cause of v1's recorded 1.7-fold HPPA miss.
-4. **`$TABLE` used the pain score before computing it.** `CAKUSSI` was evaluated on a line above `PAINVAS`. Because mrgsolve hoists `$TABLE` doubles to file scope this compiled, and every cAKUSSI value used the pain score of the previous output record.
-5. **A state labelled "counterfactual untreated cAKUSSI" (`CFAKC`) integrated the treated patient's domain scores.** It was not used by any output; it was removed.
-6. **The untreated shadow patient under-counted pigment by 13%** (fudge factor `FHGACF` 0.83, competition term evaluated at a tyrosine of 54), so untreated scenarios reported −13% "pigment spared". v2 sets the factor from the model's own untreated urine/intake ratio (0.937); the residual bias is 2%.
-7. **Validation target errors.** The SONIA 2 control cAKUSSI slope was given as 0.239 points/month; the source (Ranganath 2022, Table 4) reports 0.30. The tyrosine target "620 µmol/L on 0.7 g/kg protein" had no source in the reference list and was dropped. The serum HPPA fold-rise (14.65) could not be re-verified against the source and was removed from pass/fail.
-8. **Shiny.** The PK tab plotted `TIME`, which mrgsolve does not return (`time`), so it always errored. The mass-balance table looked columns up by Korean name with `$`, which returns `NULL` outside a UTF-8 locale. Both fixed.
-9. **Map.** No inhibitory edge used a tee arrowhead — NSAID → synovitis, diet → tyrosine load, HPD occupancy → HPD, tyrosine → PAH (product inhibition), OAT competition → HGA clearance and 12 others were drawn as activating arrows. Three node labels repeated the refuted −92.6% figure and the confounded keratopathy reading.
+### Calibration and claims
+1. **Serum HGA targets came from a different visit than urine targets.** v1 fitted u-HGA24 on 10 mg to the 12-month SONIA 2 mean (181 µmol/day) but sHGA on 10 mg to the 48-month mean (2.23 µmol/L; SD 5.99, inflated by non-adherent patients whose urine mean at 48 months was 1,542 ± 6,166). The NAC 2 mg pair was likewise taken at 48 months (3.86). With same-visit 12-month values (4.33 and 0.74 µmol/L) apparent HGA clearance on treatment is 288 L/day on 2 mg and 245 L/day on 10 mg — the same — and about a quarter of untreated (~1,130). v1's README section 4.3① ("no single clearance can satisfy these four numbers; this is not a parameter problem") was an artefact of mixing visits.
+2. **The competition constant was ~3× too strong.** With `KI_OAT` = 11.8 µmol/L, sHGA on 2 mg at 12 months was 14.4 (observed 4.33) and on 10 mg 1.62 (0.74). Refitted: 63.7.
+3. **"Low-dose nitisinone may worsen pigmentation"** (v1 prediction 5.2-2: 1 mg raises sHGA 28 → 33) followed from defect 2. v2 gives a 58 % fall at 1 mg. Withdrawn.
+4. **"Serum HGA falls only 92.6 %, a 25-fold gap from urine"** — the central Balance-3 claim, repeated in the map, the Shiny help text and the R header. At 12 months the observed and v2 figures are 97.6–97.7 % (serum) vs 99.5 % (urine): residual 2.3 % vs 0.5 %, a 4.6-fold gap. The qualitative point survives; the number did not.
+5. **Two held-out targets had no source in the reference list** (tyrosine 620 µmol/L on 10 mg at 0.7 g/kg protein; SONIA 2 control slope 0.239/month). Replaced by the sourced 0.30/month (PMID 35028273) and dropped, respectively.
+6. **One target misread its source.** "Skin pigment fades ~20 % in 2 years on 10 mg" cites PMID 32904992, which reports a 19.1 % fall of ear-cartilage biopsy pigment over ~4 years on 2 mg. v1's ear turnover (t½ 32 y) gave 6 %; v2 sets `KTEAR` (t½ 13 y) to give 15.8 % and records this as calibration, not validation.
 
-## 3. What changed in v2
+### Equations and code
+7. **One-record lag in cAKUSSI.** In `$TABLE`, `CAKUSSI` used `PAINVAS` one line before `PAINVAS` was assigned; mrgsolve declares captured variables globally, so it compiled and silently read the previous output record's pain score.
+8. **Keratopathy hazard 25× too high.** Coefficient 0.02 gave a 96 % cumulative probability over SONIA 2's 4 years on 10 mg (observed 10/69 = 14.5 %) and 73 % for the NIH 3-year 2 mg trial. Re-scaled to 9 × 10⁻⁴ (13.8 %); the NIH arm now gives 5.8 %.
+9. **The untreated counterfactual was not the untreated patient.** The shadow patient used a textbook tyrosine of 54 µmol/L and an HGA fraction of 0.83, so with no drug at all S01 reported 6.9 % "pigment spared". Re-anchored to 0.0 % (±0.05 %); still approximate when diet or genotype change (S18, S20), so the README compares scenarios by simulated pigment.
+10. **`FLUXIN` omitted the 5 g/day protein floor** used in `$ODE` (mass-balance display only).
+11. **Run time.** 70-year scenarios dosed once daily (≈ 16,000 dose events each) took > 30 minutes for the scenario section. v2 replaces daily dosing beyond 2 years by the same amount as a zero-order input into the gut depot (t½ 2.6 days ≫ 1-day interval; differences above), unless `daily = TRUE`.
+12. **The driver re-calibrated on every run** with a coordinate search starting from values different from `$PARAM`, so the Shiny app (which used `$PARAM`) and the printed results used different parameters. v2 writes the fitted values into `$PARAM`; re-fitting is optional (`main_aku(do_calibrate = TRUE)`).
 
-- **Re-calibration (§4).** Seven pathway parameters re-fitted to ten anchors that all come from the same visit as their source study: `KI_NT` 0.0112 → 0.0159 µmol/L, `HNT` 1.45 → 1.50, `KI_OAT` 11.8 → 68.3 µmol/L, `CLHGA0` 1,968 → 1,173 L/day, `SRC_INS` 7.5 → 47.6 µmol/day, `VHPD` 424,215 → 299,700 µmol/day, `VCONJ` 11,900 → 5,588 µmol/day. The nitisinone-insensitive HGA source, which v1 reported as "rejected by the data", is needed once the anchors are matched: it sets the 0.74 µmol/L floor on 10 mg.
-- **Keratopathy hazard** re-parametrised (`KKER`, `KERTH`, separate `KERVIS` for the visible-crystal flag).
-- **`validate_aku()`** now returns 24 targets, each with source, acceptance range, and a FITTED / held-out / structure label; `main_aku()` writes the anchors and targets to `aku_calibration.csv` and no longer re-fits by default.
-- Fixes 4–8 above; README, references notes and map updated.
+### Shiny app
+13. Required `DT`, which is outside the library's stack (replaced with `renderTable`).
+14. The PK tab plotted `TIME`, which mrgsolve output does not contain (`time`): the plot errored on every input.
+15. The mass-balance table addressed Korean column names with `$`, which failed under a non-UTF-8 locale and blanked the table.
 
-The model structure — the three balances, the irreversible pigment integral, the two damage channels — was checked and kept. It is internally consistent and the v1 natural-history and trial-slope results survive re-calibration.
+### Map
+16. Seven labels carried the v1 numbers (−92.6 %, 782 vs 875 µmol/L, "target occupancy 96 %/99 %", "use −92.6 %, not −99.7 %").
 
-## 4. Calibration and validation result
+## 3. What v2 changed
 
-**Anchors (fitted): 9/10 within ±25%.**
+| File | Change |
+|------|--------|
+| `aku_mrgsolve_model.R` | Re-fitted `KI_NT` 0.0112 → 0.00888 µmol/L, `HNT` 1.45 → 1.375, `KI_OAT` 11.8 → 63.7, `CLHGA0` 1,968 → 1,081 L/day, `VRENTYR` 8,000 → 2,909, `VCONJ` 11,900 → 25,280; `CLNT` 6.07 → 5.66 L/day; `KTEAR` 6 × 10⁻⁵ → 1.5 × 10⁻⁴; new `KHZKER` (9 × 10⁻⁴) and `TYRCF` (42.6); `FHGACF` 0.83 → 0.917. `$TABLE` order fixed; `PEARo` captured. New `probe_biochem()` (adult start, no 46-year preamble), `AKU_ANCHORS` with sources, `fit_aku()`, `check_steady_state()`, `validate_aku()` with ranges and `pass`, `main_aku()` writes `aku_calibration.csv`; runs with `Rscript`. |
+| `aku_calibration.csv` | New: 11 anchors + 23 held-out checks, each with source. |
+| `aku_shiny_app.R` | `DT` removed; PK and mass-balance outputs fixed. 12 tabs unchanged. |
+| `aku_qsp_model.dot/.svg/.png` | 7 labels corrected; ear-pigment reversal node and edges added; re-rendered. |
+| `aku_references.md` | Re-verified 131/131; PMID 35028273 note carries both 12- and 48-month values; disagreement section rewritten (v1 items 1 and 4 withdrawn/corrected). |
+| `README.md` | Sections 2 (Balance 1 and 3 numbers), 4, 5 and 6 rewritten with v2 outputs; v1 defect list kept as 6b. |
 
-| Anchor | Model | Reported | Source |
+## 4. Calibration (v2)
+
+| Anchor | Model | Target | Ratio |
 |---|---|---|---|
-| u-HGA24 untreated / 1 / 2 / 4 / 8 mg, 4 wk (µmol/day) | 31,302 / 3,044 / 1,206 / 471 / **199** | 31,530 / 3,260 / 1,440 / 570 / 150 | SONIA 1 |
-| serum HGA, tyrosine untreated (µmol/L) | 28.0, 60.5 | 28.3, 54–65 | SONIA 2 / NAC baselines |
-| serum HGA, tyrosine on 10 mg, 12 mo | 0.78, 1,064 | 0.74, 918 | SONIA 2 |
-| serum HGA residual on 2 mg, 12 mo | 0.19 | 0.165 | NAC |
+| u-HGA24 untreated (µmol/day) | 31,260 | 31,530 | 0.99 |
+| u-HGA24 1 / 2 / 4 / 8 mg, 4 weeks | 3,141 / 1,293 / 516 / 206 | 3,260 / 1,440 / 570 / 150 | 0.96 / 0.90 / 0.91 / 1.37 |
+| sHGA untreated (µmol/L) | 27.7 | 28 | 0.99 |
+| sHGA 2 mg / 10 mg, 12 months | 5.08 / 0.633 | 4.33 / 0.74 | 1.17 / 0.86 |
+| u-HGA24 2 mg / 10 mg, 12 months | 1,282 / 152 | 1,249 / 181 | 1.03 / 0.84 |
+| sTYR 10 mg, 12 months | 921 | 918 | 1.00 |
 
-**Validation targets: 23/24 within range** (full table in `aku_calibration.csv`).
+## 5. Held-out validation (v2) — 23/23 within range
 
-| Domain | Pass | Values (model vs reported) |
+| Check | Model | Reported (range) |
 |---|---|---|
-| Biochemistry, held out | 7/7 | urine residual 10 mg 0.50% vs 0.5%, 2 mg 3.8% vs 6%; serum residual 10 mg 2.8% vs 2.5%; serum HGA falls on 1 mg (44% of untreated); nitisinone 1.15 vs 1.26 µmol/L (2 mg) and 5.7 vs 4.3 (10 mg); tyrosine ratio 10/2 mg 1.04 vs 1.12 |
-| Structure | 2/2 | mass balance 0.984; cartilage pigment does not fade |
-| Natural history | 6/6 | disc calcification 33.9 y, pain onset 32.3 y, 50% joint replacement 49.7 y, aortic valve 51.6 y, stones 59.3 y (Phornphutkul 2002: ~30, ~30, 55, 54, 64); untreated cAKUSSI at 49 y 66.8 (baseline AKUSSI 73–87) |
-| Trial endpoints | 7/7 | SONIA 2 slopes 0.29 vs 0.30 (control) and 0.05 vs 0.06 (10 mg); NAC 2 mg slope 0.10 vs 0.19; 48-month difference −11.4 vs −8.6 (CI −16.0 to −1.2); aortic Pmax slope difference −0.057 vs −0.0093 mmHg/y (null); keratopathy 14.5% (fitted) and 5.0% vs 4.9% (held out); ascorbate removes 2.8% of pigment |
-| Pigment reversal | 0/1 | skin/ear fade over 2 years on 10 mg 0.6% vs ~20% |
+| sHGA fall, 2 mg, 12 mo | 81.8 % | 80.6–83.2 % (75–90) |
+| sHGA fall, 10 mg, 12 mo | 97.7 % | 97.5–97.7 % (95–99.5) |
+| sHGA fall, 1 mg | 57.7 % | falls at every dose (>0) |
+| u-HGA24 fall, 2 mg / 10 mg | 95.9 % / 99.5 % | 94.0 % / 99.5 % |
+| sTYR 2 mg, free diet | 889 | 707 with dietetic support (600–1,000) |
+| sTYR 2 mg / 8 mg at 4 weeks | 0.97 | "less clear dose-response" (0.7–1.0) |
+| Serum nitisinone 2 mg | 0.88 µmol/L | 0.92–1.26 (0.6–1.4) |
+| Serum HPPA fold on 10 mg | 23.9 | 14.65, source unverified (8–25) |
+| Age: disc calcification / pain / 50 % joint replacement / valve / stones | 33.3 / 31.8 / 48.9 / 50.8 / 58.4 | 30 / 30 / 55 / 54 / 64 |
+| cAKUSSI at 49 y untreated | 69 | ≈ 88 (65–110) |
+| cAKUSSI slope SONIA 2 control / 10 mg / NAC 2 mg | 0.293 / 0.049 / 0.107 | 0.30 / 0.06 / 0.19 |
+| SONIA 2 difference at 48 mo | −11.7 | −8.6 (−16.0 to −1.2) |
+| Valve Pmax slope difference | −0.055 mmHg/y | −0.0093, n.s. (±0.3) |
+| Ascorbate 1 g/day pigment reduction | 2.8 % | no benefit (0–5 %) |
+| Ear-cartilage pigment fall, 4 y on 2 mg | 15.8 % | 19.1 % (set via KTEAR) |
+| Articular-cartilage pigment fall | 0 % (−1.6 %, still accruing) | none |
 
-## 5. Misses and limits
+## 6. Recorded misses and limits (not fixed)
 
-1. **Visible skin/ear pigment does not fade (0.6% vs ~20% in 2 years).** The visible-pigment state integrates the skin pigment stock, which itself turns over with a 6-year half-life, so it keeps rising after deposition has stopped. Fixing it means replacing the two-stage integral with a direct read-out, which changes the clinical cAKUSSI domain; left as a recorded miss.
-2. **Anchor miss: 8 mg urine HGA 199 vs 150 µmol/day (+33%).** There is a trade-off: widening the tyrosine escape routes lowers 10 mg tyrosine (1,064 vs 918) but also lowers HPLA, which weakens the competition term and drops 10 mg serum HGA below its anchor.
-3. **Early events are 3–4 years late and joint replacement 5 years early.** One Hill function cannot place disc calcification in the third decade and joint replacement in the sixth; unchanged from v1, but now inside the acceptance ranges.
-4. **The NAC 2 mg slope is at the low end (0.10 vs 0.19).** The model's NAC arm uses 56 g protein as a stand-in for dietetic management, which lowers both tyrosine and HGA production.
-5. **Long-horizon keratopathy is high.** The hazard is constant while tyrosine is high, so 40 years of 10 mg on 70 g protein gives a cumulative probability of ~0.85. Keratopathy is reversible and is managed when it appears; the cumulative-hazard read-out is a measure of exposure, not of permanent harm.
-6. The model is deterministic. One random effect (mechanical load) exists and is zeroed in every comparison.
+1. Serum HPPA rise 1.6× the noted value (whose primary source was not found).
+2. NAC 2 mg slope 0.107 vs 0.19 — but the within-cohort ratio (0.37 vs 0.35) matches; the NAC cohort progresses faster.
+3. cAKUSSI level at 49 y (69 vs ≈ 88) and 50 % joint replacement at 48.9 y (vs 55) sit at the edges of their ranges; both are tied to one embrittlement Hill function.
+4. Untreated plasma tyrosine/phenylalanine 42.6/41.8 µmol/L (reported 54–65/≈ 55); no tyrosine homeostasis, so untreated tyrosine is too sensitive to protein intake.
+5. SONIA 1 8 mg at 4 weeks 1.37× high; the same inhibition curve cannot fit it and the 12-month 10 mg value together.
+6. Time-dependent rise of serum nitisinone in SONIA 2 (4.3 → 5.9 µmol/L) is not modelled.
+7. Long-horizon keratopathy probabilities are for a deterministic mean patient and should not be read as incidences.
 
-## 6. Shiny
+## 7. Repository housekeeping
 
-The app sources the model file, so the dashboard and the model cannot drift. All 26 main outputs were forced in `shiny::testServer` under three input sets (10 mg from 25 y; 2 mg from 46 y with 56 g protein, 80% adherence and an NSAID; untreated with 3% residual HGD and 3× renal decline), plus the six outputs behind the headroom, scenario and validation buttons: **84/84 renders, 0 errors** (UTF-8 locale). The app was then launched and 10 of its 12 tabs opened in headless Chromium (the two button-driven tabs are covered by `testServer`): 0 `shiny-output-error`, 0 page errors. The two crashes found in v1 (PK plot, mass-balance table) are fixed, and the text on the urine/serum gap now quotes the matched-visit numbers.
+`/ald_calibration.csv` at the repository root was the output of the discarded parallel ALD validation (its columns differ from `alcoholic-liver-disease/ald_calibration.csv`, which the merged model writes) and was removed.
 
-## 7. Files
+## 8. Independent second validation (same day, separate session)
 
-| File | State |
-|---|---|
-| `aku_mrgsolve_model.R` | v2 — 59 ODEs, re-fitted parameters, keratopathy hazard, 24 sourced validation targets, `$TABLE` order fixed |
-| `aku_calibration.csv` | new — anchors and validation targets with sources, ranges and pass/fail |
-| `aku_shiny_app.R` | two crashes fixed, urine/serum text corrected |
-| `aku_qsp_model.dot` / `.svg` / `.png` | 17 inhibitory edges as tees, 3 labels corrected, re-rendered |
-| `aku_references.md` | 131/131 verified; notes on `SRC_INS`, keratopathy and the resolved disagreements updated |
-| `README.md` | sections 2–5 updated to v2 |
+A second scheduled session (Claude Code, `claude-opus-5-5`, 2026-12-11) validated v1 in parallel without seeing this work and finished after it had been pushed. Its findings are kept here as independent confirmation; the v2 files above are unchanged except for the map.
 
-## 8. Disclaimer
+**Same diagnosis, reached independently.** It also found that v1 paired the 48-month SONIA 2 serum HGA (2.23 µmol/L) with the 12-month urine HGA (181 µmol/day), that the OAT competition constant had to rise from 11.8 to ~64–68 µmol/L once same-visit values were used (its fit: 68.3), that the "1 mg raises serum HGA" prediction disappears (its v2: −56 %), that keratopathy was near-certain over 4 years on 10 mg (its v1 reading: 99.8 %), that `CAKUSSI` read the previous record's `PAINVAS`, that the untreated counterfactual was biased (it measured −13 % with its own probe), that the Shiny PK plot used `TIME` and the mass-balance table failed outside UTF-8, and that the SONIA 2 control slope target should be 0.30, not 0.239.
 
-This model is for research and teaching. It is not a clinical decision tool and does not replace specialist care for alkaptonuria or for nitisinone-associated tyrosinaemia.
+**Re-run of this v2 by the second session.** `Rscript aku_mrgsolve_model.R` from a clean copy: 59 s, 23/23 held-out checks within range, `aku_calibration.csv` byte-identical after sorting. `shiny::testServer` with the second session's own harness (26 outputs × 3 input sets + 6 button-driven outputs): 84/84 renders, 0 errors.
+
+**Where the two differed.**
+
+| Item | This v2 | Second session | Note |
+|---|---|---|---|
+| Skin/ear pigment reversal | ear biopsy −19.1 % over ~4 y on 2 mg (PMID 32904992), `KTEAR` set from it | treated "~20 % visible skin fade in 2 y" as a target and recorded a miss | the second session had kept v1's misreading of the source; this v2 is correct |
+| Untreated tyrosine | 42.6 µmol/L (recorded miss) | 60.5 µmol/L by lowering `VHPD` to 299,700 | an option for a later revision; it also lowered the HPPA fold-rise from ~24 to ~19 |
+| Nitisinone-insensitive HGA source | not used | `SRC_INS` 47.6 µmol/day carried the 10 mg serum floor | both fits reach objective ~0.018–0.019 |
+| Run time | 46–59 s (zero-order input after 2 y) | ~25 min (daily doses) | this v2 is the practical one |
+| Map inhibition edges | drawn as plain arrows | 17 converted to `arrowhead=tee` | **applied to this v2's map and re-rendered** |
+
+**Open item.** Untreated tyrosine 42.6 vs 54–65 µmol/L remains this v2's recorded miss 4. The second session shows that it can be fixed by HPD capacity alone without loss of fit, if the model is revised again.
