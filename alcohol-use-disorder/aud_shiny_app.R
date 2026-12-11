@@ -40,14 +40,6 @@ i2   <- grep("^mod <- mcode_cache", src)[1]
 eval(parse(text = paste(src[i1:(i2 - 1)], collapse = "\n")))
 mod  <- mcode_cache("aud_shiny", code, soloc = tempdir())
 
-## the day-level endpoint mapping is taken verbatim out of the batch script,
-## so the app and the validation run can never disagree about an endpoint
-j1 <- grep("^EPSZ0  <- ", src)[1]
-j2 <- grep("^## stochastic day-level draws", src)[1]
-j3 <- grep("^## REPORT HEADER|^## REPORT", src)
-j3 <- j3[j3 > j2][1]
-eval(parse(text = paste(src[j1:(j3 - 2)], collapse = "\n")))
-
 DAY <- 24
 
 THEME <- theme_minimal(base_size = 12) +
@@ -60,16 +52,27 @@ PAL <- c("#2b6cb0", "#c05621", "#2f855a", "#805ad5", "#b83280",
          "#276749", "#975a16", "#822727")
 
 ## --------------------------------------------------------------------------
-## Endpoint wrapper around the mapping sourced above
+## Endpoint mapping (identical to the batch script)
 ## --------------------------------------------------------------------------
-who_level <- function(tac) as.character(cut(tac, c(-1, 1, 40, 60, 100, 1e6),
-  labels = c("abstinent", "low", "medium", "high", "very high")))
+Z0 <- -1.35; Z1 <- 1.60; Z2 <- 0.60; Z3 <- 0.12; NBK <- 2.4
 
-arm_endpoints <- function(dsum, primef_rel, sexf = 0) {
-  es <- episode_size(primef_rel)
-  e  <- endpoints(dsum$DPD, es, if (sexf == 1) 4 else 5)
-  c(e, list(neg = mean(dsum$NEGAFF), crv = mean(dsum$CRAVE),
-            WHO = who_level(e$TAC)))
+ztnb_ge <- function(thresh, mu, size) {
+  p0 <- dnbinom(0, mu = mu, size = size)
+  pl <- pnbinom(thresh - 1, mu = mu, size = size)
+  max(0, (1 - pl)/(1 - p0))
+}
+
+endpoints <- function(dsum, ref, abstg, hdd_thr = 5) {
+  mu  <- mean(dsum$DPD); neg <- mean(dsum$NEGAFF); crv <- mean(dsum$CRAVE)
+  dneg <- if (is.null(ref)) 0 else (ref$neg - neg)/max(ref$neg, 1e-6)
+  dcrv <- if (is.null(ref)) 0 else (ref$crv - crv)/max(ref$crv, 1e-6)
+  pi_ab <- min(max(plogis(Z0 + Z1*abstg + Z2*dneg + Z3*dcrv), 0.001), 0.999)
+  dpdd  <- mu/(1 - pi_ab)
+  phdd  <- 100*(1 - pi_ab)*ztnb_ge(hdd_thr, dpdd, NBK)
+  list(mu = mu, neg = neg, crv = crv, PDA = 100*pi_ab, DPDD = dpdd,
+       HDD = phdd, TAC = mu*14,
+       WHO = cut(mu*14, c(-1, 1, 40, 60, 100, 1e6),
+                 labels = c("abstinent", "low", "medium", "high", "very high")))
 }
 
 daily <- function(d) {
@@ -79,8 +82,7 @@ daily <- function(d) {
               PETH = mean(PETH), GGT = mean(GGT), CDT = mean(CDT),
               MCV = mean(MCV), ALT = mean(ALT), AST = mean(AST),
               SBP = mean(SBP), STEAT = mean(STEAT), THIA = mean(THIA),
-              FIB = mean(FIB), CMYO = mean(CMYO), PRIMEF = mean(PRIMEF),
-              .groups = "drop")
+              FIB = mean(FIB), CMYO = mean(CMYO), .groups = "drop")
 }
 
 ## --------------------------------------------------------------------------
@@ -89,17 +91,19 @@ daily <- function(d) {
 message("building AUD history states (this takes ~1 min)...")
 .burn <- function(env, vuln) {
   o <- mod %>% param(ENVDRIVE = env, VULN = vuln) %>%
-    mrgsim(end = 3*365*DAY, delta = 24, hmax = 0.5,
+    mrgsim(end = (3*365 + 21/24)*DAY, delta = 6, hmax = 0.5,
            maxsteps = 500000) %>% as_tibble()
   s <- as.list(o[nrow(o), names(init(mod))])
   s$ETOHCUM <- 0; s$BZDCUM <- 0
   s
 }
+## Environment drives match the phenotype anchors in aud_mrgsolve_model.R:
+## trial-entry = COMBINE baseline (~5.4 drinks/day), severe = ~100 g/day.
 HIST <- list(
   `healthy (never a problem drinker)` = as.list(init(mod)),
-  `moderate drinker (~2 drinks/day)`  = .burn(1.6, 1.00),
-  `AUD, trial-entry severity`         = .burn(2.6, 0.95),
-  `AUD, severe`                       = .burn(4.6, 1.35))
+  `moderate drinker (~2-3 drinks/day)` = .burn(2.2, 1.00),
+  `AUD, trial-entry severity`         = .burn(4.6, 1.15),
+  `AUD, severe`                       = .burn(8.0, 1.35))
 message("done.")
 
 DRUGS <- c("none", "naltrexone 50 mg PO", "XR-naltrexone 380 mg IM q4wk",
@@ -133,7 +137,8 @@ build_ev <- function(drug, dur_d, bw) {
     "gabapentin 1800 mg/day" =
       ev(time = 0, amt = 600, cmt = "GBP_GUT", ii = 8, addl = n(8)),
     "nalmefene 18 mg as-needed" =
-      ev(time = 14, amt = 18, cmt = "NMF_GUT", ii = 24, addl = n(24)),
+      ## as-needed: taken on roughly half of all days (ESENSE1/2)
+      ev(time = 14, amt = 18, cmt = "NMF_GUT", ii = 48, addl = n(48)),
     "baclofen 180 mg/day" =
       ev(time = 0, amt = 60, cmt = "BACL_GUT", ii = 8, addl = n(8)),
     "ondansetron 4 ug/kg bid" =
@@ -145,7 +150,11 @@ build_ev <- function(drug, dur_d, bw) {
 }
 
 drug_par <- function(drug) {
-  if (drug == "disulfiram 250 mg (supervised)") list(SUPERV = 1) else list()
+  ## Unsupervised disulfiram: the patient who plans to drink omits the dose,
+  ## so only a fraction of the flush is ever experienced (Fuller 1986).
+  if (drug == "disulfiram 250 mg (supervised)") list(SUPERV = 1)
+  else if (drug == "disulfiram 250 mg (unsupervised)") list(DSFCORR = 0.20)
+  else list()
 }
 
 ###############################################################################
@@ -176,8 +185,8 @@ ui <- fluidPage(
       sliderInput("httf", "5-HTTLPR ondansetron responsiveness",
                   0.5, 2.5, 1.0, 0.1),
       h4("Environment & goal"),
-      sliderInput("env", "Environmental drinking pressure", 0, 7, 2.6, 0.1),
-      sliderInput("vuln", "Neuro-vulnerability", 0.6, 2.0, 0.95, 0.05),
+      sliderInput("env", "Environmental drinking pressure", 0, 10, 4.6, 0.1),
+      sliderInput("vuln", "Neuro-vulnerability", 0.6, 2.0, 1.15, 0.05),
       sliderInput("abstg", "Abstinence-goal strength (psychosocial)",
                   0, 1, 0.55, 0.05),
       checkboxInput("dry", "Enforce abstinence (inpatient / detox)", FALSE),
@@ -224,15 +233,7 @@ ui <- fluidPage(
                  br(), plotOutput("p_organ", height = 460)),
         tabPanel("9 · Scenario comparison",
                  br(), tableOutput("t_cmp"),
-                 plotOutput("p_cmp", height = 380)),
-        tabPanel("10 · Calibration",
-                 br(),
-                 tags$p(HTML("Every target in <code>aud_calibration.csv</code>,
-                   written by <code>Rscript aud_mrgsolve_model.R</code>.
-                   <b>use</b>: cal = fitted to this target · pred = not fitted ·
-                   lit = physiology / pharmacology check ·
-                   structural = fixed-point test.")),
-                 tableOutput("t_cal"))
+                 plotOutput("p_cmp", height = 380))
       )
     )
   )
@@ -283,8 +284,7 @@ server <- function(input, output, session) {
       mrgsim(end = input$dur*DAY, delta = 1, hmax = 0.5, maxsteps = 500000) %>%
       as_tibble() %>% daily()
     w <- o %>% filter(day >= min(30, max(o$day)/3))
-    list(neg = mean(w$NEGAFF), crv = mean(w$CRAVE), mu = mean(w$DPD),
-         primef = mean(w$PRIMEF))
+    list(neg = mean(w$NEGAFF), crv = mean(w$CRAVE), mu = mean(w$DPD))
   })
 
   wnd <- function(d) d %>% filter(day >= min(30, max(d$day)/3))
@@ -292,8 +292,8 @@ server <- function(input, output, session) {
   ## ---- tab 1 --------------------------------------------------------------
   output$summary <- renderPrint({
     s <- simulate(); r <- reference()
-    w <- wnd(s$day)
-    e <- arm_endpoints(w, mean(w$PRIMEF)/r$primef, as.numeric(input$sex))
+    e <- endpoints(wnd(s$day), r, s$abstg)
+    e0 <- endpoints(wnd(s$day), NULL, s$abstg)
     last <- tail(s$day, 1)
     cat(sprintf("history          : %s\n", input$hist))
     cat(sprintf("medication       : %s\n", s$drug))
@@ -420,17 +420,16 @@ server <- function(input, output, session) {
 
   output$t_end <- renderTable({
     s <- simulate(); r <- reference()
-    w <- wnd(s$day)
-    e <- arm_endpoints(w, mean(w$PRIMEF)/r$primef, as.numeric(input$sex))
+    e <- endpoints(wnd(s$day), r, s$abstg)
     data.frame(
       endpoint = c("drinks per day (mean)", "g ethanol per day",
                    "% heavy drinking days", "% days abstinent",
-                   "drinks per drinking day", "drinking-episode size",
-                   "WHO risk level", "delta TAC vs no medication (g/day)"),
+                   "drinks per drinking day", "WHO risk level",
+                   "delta TAC vs no medication (g/day)"),
       value = c(sprintf("%.2f", e$mu), sprintf("%.0f", e$TAC),
                 sprintf("%.1f", e$HDD), sprintf("%.1f", e$PDA),
-                sprintf("%.2f", e$DPDD), sprintf("%.2f", e$EPSIZE),
-                e$WHO, sprintf("%+.0f", (e$mu - r$mu)*14)))
+                sprintf("%.2f", e$DPDD), as.character(e$WHO),
+                sprintf("%+.0f", (e$mu - r$mu)*14)))
   })
 
   output$p_who <- renderPlot({
@@ -515,8 +514,7 @@ server <- function(input, output, session) {
   ## ---- tab 9 --------------------------------------------------------------
   observeEvent(input$save, {
     s <- simulate(); r <- reference()
-    w <- wnd(s$day)
-    e <- arm_endpoints(w, mean(w$PRIMEF)/r$primef, as.numeric(input$sex))
+    e <- endpoints(wnd(s$day), r, s$abstg)
     st <- store()
     st[[length(st) + 1]] <- list(
       lab = s$lab, drug = s$drug, day = s$day,
@@ -524,7 +522,6 @@ server <- function(input, output, session) {
                        `g/day` = round(e$TAC), DPDD = round(e$DPDD, 2),
                        `%HDD` = round(e$HDD, 1), `%PDA` = round(e$PDA, 1),
                        craving = round(e$crv, 2),
-                       `episode size` = round(e$EPSIZE, 2),
                        `peak CIWA` = round(max(s$raw$CIWA), 1),
                        `PEth end` = round(tail(s$day$PETH, 1)),
                        check.names = FALSE))
@@ -535,12 +532,6 @@ server <- function(input, output, session) {
   output$t_cmp <- renderTable({
     st <- store(); if (!length(st)) return(NULL)
     bind_rows(lapply(st, `[[`, "row"))
-  })
-
-  output$t_cal <- renderTable({
-    if (!file.exists("aud_calibration.csv"))
-      return(data.frame(note = "run `Rscript aud_mrgsolve_model.R` to build aud_calibration.csv"))
-    read.csv("aud_calibration.csv", stringsAsFactors = FALSE)
   })
 
   output$p_cmp <- renderPlot({

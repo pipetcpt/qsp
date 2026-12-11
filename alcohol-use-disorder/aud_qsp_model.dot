@@ -57,7 +57,7 @@ digraph AUD_QSP {
     labelloc = "t";
     label = <<b>Alcohol Use Disorder — Quantitative Systems Pharmacology Map</b><br/>
              <font point-size="13">drinking &#8594; ethanol PK &#8594; opioid/dopamine reinforcement &#8594; allostatic neuroadaptation &#8594; withdrawal &amp; craving &#8594; drinking (closed loop)</font><br/>
-             <font point-size="11">21 mechanistic modules · 253 nodes · 397 edges · states carried as ODEs in aud_mrgsolve_model.R are drawn with a double border · v2 validated 2026-12-11</font>>;
+             <font point-size="11">21 mechanistic modules · 248 nodes · 403 edges · states carried as ODEs in aud_mrgsolve_model.R are drawn with a double border</font>>;
     fontsize = 22;
     bgcolor = "white";
 
@@ -115,6 +115,7 @@ digraph AUD_QSP {
         B_DECIDE  [label = "Decision to drink today", shape = diamond, fillcolor = "#f2c98c"];
         B_DPD     [label = "Drinks per day\n(1 standard drink = 14 g ethanol US / 10 g WHO)", peripheries = 2, fillcolor = "#f7d6a8"];
         B_WINDOW  [label = "Within-day drinking window\ntypically 17:00-23:00 · sets absorption rate", shape = parallelogram, fillcolor = "#f2c98c"];
+        B_RELIEF  [label = "Relief drinking spreads the window\nFREL rises with physical dependence:\nintake moves from the evening to the whole\nwaking day to hold BAC above withdrawal", shape = parallelogram, fillcolor = "#f2c98c"];
         B_PACE    [label = "Drinking pace (g/h)\nascending-limb steepness"];
         B_FED     [label = "Fed vs fasted state\nfood delays gastric emptying, cuts peak BAC ~ 40%"];
         B_ABSTG   [label = "Abstinence goal / treatment contract", shape = diamond, fillcolor = "#f2c98c"];
@@ -403,9 +404,9 @@ digraph AUD_QSP {
         node [fillcolor = "#f3d5d5", color = "#bc7272"];
 
         WD_UNMASK [label = "Ethanol removed -> adaptation unmasked\nGABA deficit + NMDA excess", shape = diamond, fillcolor = "#f0cccc"];
-        WD_SUBST  [label = "Ethanol on board substitutes\nGABA-A potentiation + NMDA antagonism\nso a tolerant drinker scores CIWA ~ 0\nuntil the BAC falls", shape = diamond, fillcolor = "#f0cccc"];
-        WD_REVERS [label = "Fast arm reverses in 5-7 d once exposure stops\n(GABA-A subunits, NR2B)\nslow arm - dynorphin, CRF, allostasis - takes weeks", shape = parallelogram, fillcolor = "#f0cccc"];
-        WD_EXC    [label = "Net CNS excitation index\n(the quantity benzodiazepines titrate)", shape = parallelogram, fillcolor = "#f0cccc"];
+        WD_EXC    [label = "Net CNS excitation index\n(the quantity benzodiazepines titrate)\nNMDA term masked while ethanol is present", shape = parallelogram, fillcolor = "#f0cccc"];
+        WD_ACC    [label = "WDACC\nwithdrawal build-up: accrues over hours\nwithout ethanol, cut short by the next drink", peripheries = 2, fillcolor = "#eec2c2"];
+        WD_RES    [label = "WDRES\nhomeostatic re-equilibration (t1/2 ~ 1.3 d)\nmakes acute withdrawal self-limiting", peripheries = 2, fillcolor = "#eec2c2"];
         WD_CIWA   [label = "CIWA\nCIWA-Ar autonomic withdrawal score", peripheries = 2, fillcolor = "#eec2c2"];
         WD_TREM   [label = "Tremor, diaphoresis, tachycardia\n6-24 h"];
         WD_SEIZ   [label = "Generalised tonic-clonic seizure\npeak 12-48 h", shape = hexagon, fillcolor = "#e9b1b1"];
@@ -430,7 +431,7 @@ digraph AUD_QSP {
         D_NTXOL   [label = "6-beta-naltrexol (active metabolite)\nt1/2 ~ 13 h · 10-30x plasma of parent", shape = box, style = "rounded,filled", peripheries = 2, fillcolor = "#c6dbec"];
         D_XRNTX   [label = "XR-naltrexone 380 mg IM q4wk\nPLGA depot · plateau d3-d28\nbypasses first pass and adherence"];
         D_ACP     [label = "Acamprosate 666 mg tid\nF ~ 11% · Tmax 3-8 h · t1/2 ~ 20-33 h\nrenally cleared, no hepatic metabolism"];
-        D_DSF     [label = "Disulfiram 250 mg qd\nprodrug -> DDC -> DDC-Me-SO\nirreversible ALDH2 inhibition"];
+        D_DSF     [label = "Disulfiram 250 mg qd\nprodrug -> DDC -> DDC-Me-SO\nirreversible ALDH2 inhibition\nSUPERVISION is the active ingredient:\nunsupervised, the dose is omitted on\ndays the patient plans to drink"];
         D_TPM     [label = "Topiramate 25 -> 300 mg/d\nF ~ 80% · t1/2 ~ 21 h · renal"];
         D_GBP     [label = "Gabapentin 600 mg tid\nsaturable LAT1 absorption\nrenal, t1/2 ~ 6 h"];
         D_BAC     [label = "Baclofen 30 -> 300 mg/d\nt1/2 ~ 4 h · renal"];
@@ -545,8 +546,6 @@ digraph AUD_QSP {
         fontsize = 13; fontcolor = "#14603f";
         node [shape = hexagon, fillcolor = "#cfe9dd", color = "#5fa382"];
 
-        E_EPFREQ  [label = "Episode FREQUENCY\nP(a drinking day) = mu / episode size\nraised by the treatment goal and by the\nrelief arm (acamprosate, gabapentin)", shape = parallelogram, fillcolor = "#bfe0d1"];
-        E_EPSIZE  [label = "Episode SIZE\ndrinks once an episode starts\nset by opioid priming; cut by the\nreward arm (naltrexone, nalmefene)", shape = parallelogram, fillcolor = "#bfe0d1"];
         E_HDD     [label = "%HDD\npercent heavy drinking days\n(>= 5 M / >= 4 F drinks per day)"];
         E_DPDD    [label = "DPDD\ndrinks per drinking day\n(the naltrexone-sensitive endpoint)"];
         E_PDA     [label = "PDA\npercent days abstinent\n(the acamprosate-sensitive endpoint)"];
@@ -572,7 +571,7 @@ digraph AUD_QSP {
     R_SEX    -> PK_VD;
     R_BW     -> PK_VD;
     R_SEX    -> PK_GASTADH [label = "lower in women"];
-    G_ADH1B  -> MB_ADH    [color = "#2f7a3f", label = "~40x Vmax in vitro,\nmodest in vivo"];
+    G_ADH1B  -> MB_ADH    [color = "#2f7a3f", label = "40x Vmax"];
     G_ALDH2  -> MB_ALDH2  [color = "#b04a4a", arrowhead = tee, label = "15-25% activity (het)"];
     G_OPRM1  -> OP_MOR    [label = "binding affinity"];
     G_OPRM1  -> P_MORBLK  [style = dashed, label = "moderates NTX effect"];
@@ -597,6 +596,8 @@ digraph AUD_QSP {
     B_DPD    -> B_TAC;
     B_DPD    -> B_WINDOW;
     B_WINDOW -> B_PACE;
+    B_RELIEF -> B_WINDOW  [label = "spreads"];
+    B_RELIEF -> B_PACE;
     B_PACE   -> PK_ST     [color = "#d2802a", penwidth = 1.6, label = "g/h into stomach"];
     B_FED    -> PK_EMPTY  [color = "#b04a4a", arrowhead = tee, label = "delays"];
     B_CUEEXP -> DA_CUE    [color = "#c06a2b"];
@@ -832,6 +833,11 @@ digraph AUD_QSP {
 
     /* --- 15. withdrawal ------------------------------------------- */
     PK_BAC   -> WD_UNMASK [color = "#b04a4a", arrowhead = tee, label = "falling BAC triggers"];
+    WD_ACC   -> WD_EXC    [penwidth = 1.3];
+    WD_RES   -> WD_EXC    [arrowhead = tee, color = "#4a6fb0"];
+    WD_ACC   -> WD_RES    [style = dashed, label = "follows, slowly"];
+    WD_ACC   -> B_RELIEF  [color = "#d2802a", label = "relief drinking"];
+    WD_UNMASK-> WD_ACC;
     WD_UNMASK-> WD_EXC    [penwidth = 1.5];
     GL_HYPER -> WD_EXC    [penwidth = 1.3];
     GA_WDGAP -> WD_EXC    [penwidth = 1.3];
@@ -952,17 +958,9 @@ digraph AUD_QSP {
     CV_BPREV -> CV_SBP    [color = "#2f7a3f", arrowhead = tee];
 
     /* --- 21. endpoints --------------------------------------------- */
-    B_DPD    -> E_EPFREQ  [penwidth = 1.4, label = "mean consumption"];
-    B_PRIMING-> E_EPSIZE  [penwidth = 1.4, label = "within-episode priming"];
-    B_ABSTG  -> E_EPFREQ  [color = "#2f7a3f", label = "fewer episodes"];
-    E_EPSIZE -> E_EPFREQ  [style = dashed, label = "mu / size"];
-    E_EPSIZE -> E_DPDD    [penwidth = 1.4];
-    E_EPSIZE -> E_HDD     [penwidth = 1.4];
-    E_EPFREQ -> E_HDD     [penwidth = 1.4];
-    E_EPFREQ -> E_PDA     [penwidth = 1.4];
-    P_MORBLK -> E_EPSIZE  [color = "#b04a4a", arrowhead = tee, label = "smaller lapse"];
-    P_NMDAMOD-> E_EPFREQ  [color = "#2f7a3f", label = "more dry days"];
-    P_A2D    -> E_EPFREQ  [color = "#2f7a3f"];
+    B_DPD    -> E_HDD     [penwidth = 1.4];
+    B_DPD    -> E_DPDD    [penwidth = 1.4];
+    B_DECIDE -> E_PDA     [penwidth = 1.4];
     E_HDD    -> E_PSNHD;
     E_HDD    -> E_TTR;
     E_PDA    -> E_ABST;
@@ -978,13 +976,6 @@ digraph AUD_QSP {
     B_DPD    -> PK_ST     [color = "#e07b1f", penwidth = 2.0, style = bold, label = "dose = output"];
     WD_PAWS  -> CR_RELIEF [color = "#e07b1f", penwidth = 2.0, style = bold, label = "negative reinforcement"];
     DA_CUE   -> CR_INCEN  [color = "#e07b1f", penwidth = 2.0, style = bold];
-
-    /* --- v2: acute ethanol substitution and the two withdrawal time scales */
-    PK_BRAIN -> WD_SUBST  [color = "#2f7a3f", label = "suppresses signs"];
-    WD_SUBST -> WD_CIWA   [color = "#b04a4a", arrowhead = tee];
-    WD_UNMASK-> WD_REVERS;
-    WD_REVERS-> WD_CIWA   [color = "#2f7a3f", arrowhead = tee, label = "resolution 5-7 d"];
-    WD_REVERS-> WD_PAWS   [style = dashed, label = "slow arm persists"];
 
     /* --- legend ---------------------------------------------------- */
     subgraph cluster_legend {
