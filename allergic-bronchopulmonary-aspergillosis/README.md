@@ -9,9 +9,12 @@
 10-탭 Shiny 대시보드 · PubMed API로 전수 검증한 97개 참고문헌 · 의존성 없는 순수 Python
 재현 구현 (A0–A13)**
 
-이 README에 등장하는 모든 숫자는 `abpa_reference_implementation.py`를 실행해 산출한
-것이며, 그 전체 출력은 `abpa_numerical_report.txt`로 함께 커밋되어 있습니다. 주장과
-숫자가 어긋나는 경우는 숨기지 않고 그대로 기록했습니다.
+> **2026-12-11 검증 (v2).** 아래 본문의 숫자는 v1(Python 쌍둥이 구현) 결과이며 일부는 v2에서
+> 바뀌었습니다. 현재 모델은 `abpa_mrgsolve_model.R` 하나이고(`Rscript abpa_mrgsolve_model.R`),
+> 최신 수치는 [`abpa_validation_output.txt`](abpa_validation_output.txt)와
+> [`abpa_calibration.csv`](abpa_calibration.csv), 변경 내역과 v1 결함은
+> [`abpa_validation_report.md`](abpa_validation_report.md)를 보십시오. 특히 ⑤(CYP3A4 상호작용)
+> 와 ⑨(골밀도)의 숫자는 v2에서 수정되었습니다. Python 파일은 폐기되었습니다.
 
 ---
 

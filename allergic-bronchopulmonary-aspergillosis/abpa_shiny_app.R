@@ -17,8 +17,16 @@
 ##      carries cortisol, BMD, HbA1c and cumulative prednisolone-equivalent on
 ##      the same screen as the efficacy curves.
 ##
-##  Requires: shiny, mrgsolve, dplyr, tidyr, ggplot2, DT
-##  Run:      shiny::runApp("abpa_shiny_app.R")
+##  Requires: shiny, mrgsolve, dplyr, tidyr, ggplot2
+##  Run:      shiny::runApp("abpa_shiny_app.R")   (from this directory)
+##
+##  v2 (2026-12-11 validation): the app sources abpa_mrgsolve_model.R, so it runs
+##  exactly the validated model.  v1 called mread("abpa_mrgsolve_model"), which
+##  looked for a .cpp file that did not exist, so the app had never started.
+##  Every arm now starts from the untreated fixed point re-derived for the
+##  structural sliders (f_pen, g_p, complex t1/2, bronchiectasis score); lavage
+##  and severity are applied as initial conditions, which v1's $MAIN silently
+##  overrode.  DT was replaced by base tables.
 ## ===========================================================================
 
 library(shiny)
@@ -26,9 +34,8 @@ library(mrgsolve)
 library(dplyr)
 library(tidyr)
 library(ggplot2)
-library(DT)
-
-MOD <- mread_cache("abpa_mrgsolve_model", ".")
+source("abpa_mrgsolve_model.R", local = TRUE)
+MOD <- abpa_model()
 
 THEME <- theme_bw(base_size = 12) +
   theme(panel.grid.minor = element_blank(),
@@ -44,60 +51,61 @@ PAL <- c(untreated = "#7f7f7f", prednisolone = "#2e7d32", itraconazole = "#c6282
 ## ---------------------------------------------------------------------------
 ##  dosing helpers (mirror abpa_reference_implementation.py exactly)
 ## ---------------------------------------------------------------------------
-isham_taper <- function(days, wt) {
-  d0 <- 0.5 * wt; out <- NULL
-  for (day in 0:(days - 1)) {
-    dose <- if (day < 14) d0
-            else if (day < 70) { if ((day - 14) %% 2 == 0) d0 else 0 }
-            else if (day < 154) max(d0 - 5 * ((day - 70) %/% 14 + 1), 0)
-            else 0
-    if (dose > 0) out <- c(out, ev(time = day, amt = dose, cmt = "APRD"))
-  }
-  out
-}
+## isham_taper() comes from abpa_mrgsolve_model.R
 
 build_events <- function(inp) {
-  d <- inp$days; e <- NULL
-  if (inp$itra > 0)  e <- c(e, ev(time = 0, amt = inp$itra * 2, cmt = "AITR",
-                                  ii = 1, addl = d - 1))
-  if (inp$vori > 0)  e <- c(e, ev(time = 0, amt = inp$vori * 2, cmt = "AVOR",
-                                  ii = 1, addl = d - 1))
-  if (inp$amb > 0)   e <- c(e, ev(time = 0, amt = inp$amb, cmt = "AMB",
+  d <- inp$days; e <- list()
+  add <- function(e, ...) c(e, list(...))   # v1 used c(NULL, ev), which returns a plain list
+  if (inp$itra > 0)  e <- add(e, ev(time = 0, amt = inp$itra, cmt = "AITR",
+                                  ii = 0.5, addl = 2 * d - 1))
+  if (inp$vori > 0)  e <- add(e, ev(time = 0, amt = inp$vori, cmt = "AVOR",
+                                  ii = 0.5, addl = 2 * d - 1))
+  if (inp$amb > 0)   e <- add(e, ev(time = 0, amt = inp$amb, cmt = "AMB",
                                   ii = 2, addl = floor(d / 2) - 1))
-  if (inp$oma > 0)   e <- c(e, ev(time = 0, amt = inp$oma, cmt = "OMAD",
+  if (inp$oma > 0)   e <- add(e, ev(time = 0, amt = inp$oma, cmt = "OMAD",
                                   ii = inp$oma_ii, addl = floor(d / inp$oma_ii) - 1))
-  if (inp$mepo > 0)  e <- c(e, ev(time = 0, amt = inp$mepo, cmt = "MEPD",
+  if (inp$mepo > 0)  e <- add(e, ev(time = 0, amt = inp$mepo, cmt = "MEPD",
                                   ii = 28, addl = floor(d / 28) - 1))
-  if (inp$benra > 0) e <- c(e, ev(time = 0, amt = inp$benra, cmt = "BEND",
+  if (inp$benra > 0) e <- add(e, ev(time = 0, amt = inp$benra, cmt = "BEND",
                                   ii = 28, addl = 2),
                               ev(time = 84, amt = inp$benra, cmt = "BEND",
                                  ii = 56, addl = max(floor((d - 84) / 56) - 1, 0)))
-  if (inp$dupi > 0)  e <- c(e, ev(time = 0, amt = inp$dupi, cmt = "DUPD",
-                                  ii = 14, addl = floor(d / 14) - 1))
-  if (inp$teze > 0)  e <- c(e, ev(time = 0, amt = inp$teze, cmt = "TEZD",
+  if (inp$dupi > 0)  e <- add(e, ev(time = 0, amt = 2 * inp$dupi, cmt = "DUPD"),
+                              ev(time = 14, amt = inp$dupi, cmt = "DUPD",
+                                 ii = 14, addl = max(floor((d - 14) / 14) - 1, 0)))
+  if (inp$teze > 0)  e <- add(e, ev(time = 0, amt = inp$teze, cmt = "TEZD",
                                   ii = 28, addl = floor(d / 28) - 1))
-  if (inp$bud > 0)   e <- c(e, ev(time = 0, amt = inp$bud, cmt = "ABUD",
+  if (inp$bud > 0)   e <- add(e, ev(time = 0, amt = inp$bud, cmt = "ABUD",
                                   ii = 1, addl = d - 1))
-  if (inp$steroid == "ISHAM taper")  e <- c(e, isham_taper(d, inp$wt))
-  if (inp$steroid == "maintenance")  e <- c(e, ev(time = 0, amt = inp$pred_mg,
+  if (inp$steroid == "ISHAM taper")  e <- add(e, isham_taper(d, inp$wt))
+  if (inp$steroid == "maintenance")  e <- add(e, ev(time = 0, amt = inp$pred_mg,
                                                   cmt = "APRD", ii = 1, addl = d - 1))
-  if (inp$steroid == "methylpred")   e <- c(e, ev(time = 0, amt = inp$pred_mg * 0.8,
+  if (inp$steroid == "methylpred")   e <- add(e, ev(time = 0, amt = inp$pred_mg * 0.8,
                                                   cmt = "AMPD", ii = 1, addl = d - 1))
-  if (is.null(e)) e <- ev(time = 0, amt = 0, cmt = "AITR")
-  e
+  do.call(bind_ev, e)   # bind_ev() from the model file; no-dose arm if empty
+}
+
+## untreated fixed point for a given set of structural parameters (memoised)
+BASE_CACHE <- new.env()
+base_model <- function(f_pen, gp, cplx_t12, bron0) {
+  key <- paste(f_pen, gp, cplx_t12, bron0)
+  if (is.null(BASE_CACHE[[key]]))
+    BASE_CACHE[[key]] <- abpa_baseline(param(MOD, f_pen = f_pen, gp = gp,
+                                             kelCX = log(2) / cplx_t12), bron0 = bron0)
+  BASE_CACHE[[key]]
 }
 
 run_arm <- function(inp, overrides = list()) {
-  m <- MOD
+  m <- base_model(inp$f_pen, inp$gp, inp$cplx_t12,
+                  if (inp$severity > 0) inp$severity else 3)
+  m <- param(m, cyp2c19 = inp$cyp2c19)
   if (length(overrides)) m <- do.call(param, c(list(m), overrides))
-  m <- param(m, f_pen = inp$f_pen, gp = inp$gp, cyp2c19 = inp$cyp2c19,
-             kelCX = log(2) / inp$cplx_t12)
-  init0 <- list()
-  if (inp$severity > 0) init0 <- list(BRON = inp$severity, PLUG = 1 + 0.06 * inp$severity)
-  if (length(init0)) m <- do.call(init, c(list(m), init0))
-  if (inp$lavage) m <- init(m, FPLG = 0.02, PLUG = 0.05)
+  if (isTRUE(inp$lavage)) {
+    i0 <- init(m); m <- init(m, FPLG = 0.05 * i0$FPLG, PLUG = 0.05 * i0$PLUG)
+  }
   m %>% ev(build_events(inp)) %>%
-    mrgsim(end = inp$days, delta = 1, atol = 1e-8, rtol = 1e-6) %>% as_tibble()
+    mrgsim(end = inp$days, delta = 1, atol = 1e-10, rtol = 1e-7, maxsteps = 1e6) %>%
+    as_tibble()
 }
 
 PRESETS <- list(
@@ -139,7 +147,7 @@ ui <- fluidPage(
       h4("Patient"),
       sliderInput("days", "Horizon (days)", 84, 1825, 364, step = 28),
       sliderInput("wt", "Weight (kg)", 40, 130, 70, step = 5),
-      sliderInput("severity", "Baseline bronchiectasis score (0 = model default 3)",
+      sliderInput("severity", "Baseline bronchiectasis score (0 = model default 3; the patient is re-equilibrated at this score)",
                   0, 18, 0, step = 1),
       checkboxInput("lavage", "Bronchoscopic plug removal at day 0", FALSE),
 
@@ -193,7 +201,7 @@ ui <- fluidPage(
           fluidRow(column(6, plotOutput("p_profile", height = 340)),
                    column(6, plotOutput("p_endpoints", height = 340))),
           h4("State of the patient at the end of the horizon"),
-          DTOutput("t_profile")),
+          tableOutput("t_profile")),
 
         tabPanel("② Sanctuary partition",
           div(class = "bad", HTML("<b>The core of the model.</b> FLUM sees unbound
@@ -229,7 +237,7 @@ ui <- fluidPage(
             changes, the direction never does.")),
           fluidRow(column(6, plotOutput("p_ige", height = 330)),
                    column(6, plotOutput("p_fcer", height = 330))),
-          fluidRow(column(12, DTOutput("t_ige_criterion")))),
+          fluidRow(column(12, tableOutput("t_ige_criterion")))),
 
         tabPanel("⑤ Omalizumab dosing",
           div(class = "warn", HTML("Omalizumab neutralises IgE stoichiometrically, so
@@ -240,7 +248,7 @@ ui <- fluidPage(
             point.")),
           fluidRow(column(6, plotOutput("p_flux", height = 340)),
                    column(6, plotOutput("p_freeige_dose", height = 340))),
-          DTOutput("t_dose")),
+          tableOutput("t_dose")),
 
         tabPanel("⑥ Type-2 axis & mucus",
           fluidRow(column(6, plotOutput("p_cyto", height = 320)),
@@ -265,12 +273,14 @@ ui <- fluidPage(
           div(class = "bad", HTML("Itraconazole inhibits CYP3A4 at the gut wall and in
             the liver, so adding it to a corticosteroid raises that steroid's exposure.
             Part of what reads as antifungal efficacy is therefore a drug interaction —
-            and its size depends on <b>which steroid the protocol specified</b>:
-            ~1.1× for prednisolone, ~2.6× for methylprednisolone, ~4× for inhaled
-            budesonide.")),
+            and its size depends on <b>which steroid the protocol specified</b>.
+            In the single-dose studies (itraconazole 200 mg once daily, day 4–5) the
+            AUC rises 1.24× (prednisolone), 2.6× (IV) / 3.9× (oral) methylprednisolone
+            and 4.2× (inhaled budesonide). On continuous 200 mg BID the model's
+            inhibition is deeper, and over a year the AUC ratios are ~1.3×, ~5.4× and ~11×.")),
           fluidRow(column(12, plotOutput("p_ddi", height = 340))),
           h4("Decomposition of the current arm"),
-          DTOutput("t_ddi"),
+          tableOutput("t_ddi"),
           div(class = "warn", HTML("The <i>DDI off</i> row is a counterfactual, not a
             regimen: it is the same schedule with <code>DDI_OFF = 1</code>. The gap
             between it and the full arm is the part of the benefit that is
@@ -279,7 +289,7 @@ ui <- fluidPage(
         tabPanel("⑨ Scenario comparison",
           fluidRow(column(12, plotOutput("p_compare", height = 460))),
           h4("End-of-horizon comparison, every arm priced in its own currency"),
-          DTOutput("t_compare")),
+          tableOutput("t_compare")),
 
         tabPanel("⑩ Structure & irreversibility",
           div(class = "bad", HTML("Bronchiectasis is the only endpoint in this model
@@ -322,7 +332,7 @@ server <- function(input, output, session) {
     teze = 0, bud = 0, steroid = "none", lavage = FALSE))))
 
   comps <- reactive({
-    req(length(input$compare) > 0)
+    shiny::req(length(input$compare) > 0)
     bind_rows(lapply(input$compare, function(nm) {
       run_arm(modifyList(inp(), modifyList(
         list(itra = 0, vori = 0, amb = 0, oma = 0, mepo = 0, benra = 0,
@@ -350,7 +360,7 @@ server <- function(input, output, session) {
     lp(sim(), c("FEV1", "PLUG_SCORE", "BRON"), "value",
        "Endpoints", "FEV1 % pred · mucus-plug score /18 · bronchiectasis /18"))
 
-  output$t_profile <- renderDT({
+  output$t_profile <- renderTable({
     s <- tail(sim(), 1)
     tibble(quantity = c("total IgE (IU/mL)", "FREE IgE (IU/mL)",
                         "free IgE (ng/mL)", "blood eosinophils (/µL)",
@@ -361,8 +371,7 @@ server <- function(input, output, session) {
                         "cumulative prednisolone-equiv (mg)"),
            value = signif(c(s$IGE_TOTAL, s$IGE_FREE, s$IGE_FREE_NG, s$EOSB,
                             s$PLUG_SCORE, s$FTOT, s$SANCT_FRAC, s$FEV1, s$BRON,
-                            s$CHAZ, s$CORT, s$BMD, s$CUMO), 4)) %>%
-      datatable(rownames = FALSE, options = list(dom = "t", pageLength = 20))
+                            s$CHAZ, s$CORT, s$BMD, s$CUMO), 4)) 
   })
 
   ## ---- ② sanctuary --------------------------------------------------------
@@ -453,7 +462,7 @@ server <- function(input, output, session) {
        "FcεRI occupancy, density and effector activation",
        "occupancy barely moves; the benefit is in the slow fall of receptor density"))
 
-  output$t_ige_criterion <- renderDT({
+  output$t_ige_criterion <- renderTable({
     d <- sim(); s <- tail(d, 1)
     tibble(readout = c("total IgE, day 0 (IU/mL)", "total IgE, end (IU/mL)",
                        "total IgE fold-change", "free IgE, day 0 (IU/mL)",
@@ -471,8 +480,7 @@ server <- function(input, output, session) {
                      ifelse(s$IGE_TOTAL <= 0.65 * d$IGE_TOTAL[1],
                             "met", "NOT MET"),
                      ifelse(s$IGE_FREE <= 0.50 * d$IGE_FREE[1],
-                            "responder", "non-responder"))) %>%
-      datatable(rownames = FALSE, options = list(dom = "t", pageLength = 12))
+                            "responder", "non-responder"))) 
   })
 
   ## ---- ⑤ omalizumab dosing ----------------------------------------------
@@ -521,7 +529,7 @@ server <- function(input, output, session) {
       THEME
   })
 
-  output$t_dose <- renderDT({
+  output$t_dose <- renderTable({
     doses <- c(150, 225, 300, 375, 525, 750, 1050, 1500)
     bind_rows(lapply(doses, function(mg) {
       s <- tail(run_arm(modifyList(inp(), list(oma = mg))), 1)
@@ -531,7 +539,7 @@ server <- function(input, output, session) {
              `free IgE (ng/mL)` = signif(s$IGE_FREE_NG, 4),
              `target met` = ifelse(s$IGE_FREE_NG < 25, "yes", "no"),
              `on approved table` = ifelse(mg <= 375, "yes", "NO"))
-    })) %>% datatable(rownames = FALSE, options = list(dom = "t"))
+    }))
   })
 
   ## ---- ⑥ type-2 axis ----------------------------------------------------
@@ -573,7 +581,7 @@ server <- function(input, output, session) {
            title = "HPA axis", subtitle = "the currency the efficacy is paid in") +
       THEME)
   output$p_bmd <- renderPlot(
-    lp(sim(), "BMD", "fraction of baseline", "Bone mineral density"))
+    lp(sim(), "BMD", "fraction of baseline", "Lumbar trabecular BMD", "calibrated to Laan 1993 (prednisone 10 mg/d)"))
   output$p_a1c <- renderPlot(lp(sim(), "HBA1C", "%", "HbA1c"))
   output$p_cumo <- renderPlot(
     lp(sim(), "CUMO", "mg", "Cumulative prednisolone-equivalent"))
@@ -597,7 +605,7 @@ server <- function(input, output, session) {
            subtitle = "AUCCS is the GR exposure actually delivered — the honest denominator") +
       THEME)
 
-  output$t_ddi <- renderDT({
+  output$t_ddi <- renderTable({
     d <- ddi_arms() %>% group_by(arm) %>% slice_tail(n = 1) %>% ungroup()
     ref <- d$FEV1[d$arm == "as specified"]
     d %>% transmute(arm,
@@ -605,8 +613,7 @@ server <- function(input, output, session) {
                     `total fungus` = signif(FTOT, 4),
                     `plug score` = signif(PLUG_SCORE, 3),
                     `FEV1` = signif(FEV1, 4),
-                    `FEV1 vs full arm` = signif(FEV1 - ref, 3)) %>%
-      datatable(rownames = FALSE, options = list(dom = "t"))
+                    `FEV1 vs full arm` = signif(FEV1 - ref, 3)) 
   })
 
   ## ---- ⑨ comparison ------------------------------------------------------
@@ -625,7 +632,7 @@ server <- function(input, output, session) {
            subtitle = "total IgE and free IgE are adjacent panels on purpose") +
       THEME)
 
-  output$t_compare <- renderDT({
+  output$t_compare <- renderTable({
     comps() %>% group_by(arm) %>% slice_tail(n = 1) %>% ungroup() %>%
       transmute(arm,
                 `total IgE` = round(IGE_TOTAL),
@@ -639,8 +646,7 @@ server <- function(input, output, session) {
                 `exac (exp.)` = round(CHAZ, 3),
                 `OCS mg` = round(CUMO),
                 `cortisol` = round(CORT, 1),
-                `clears sanctuary?` = ifelse(SANCT_OK > 0.5, "yes", "no")) %>%
-      datatable(rownames = FALSE, options = list(dom = "t", scrollX = TRUE))
+                `clears sanctuary?` = ifelse(SANCT_OK > 0.5, "yes", "no")) 
   })
 
   ## ---- ⑩ structure -------------------------------------------------------

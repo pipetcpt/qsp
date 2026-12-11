@@ -11,10 +11,18 @@ background are not listed.
 Two conventions are used deliberately:
 
 - Where a number was **fitted**, the reference is named as the fit target and the
-  analysis that consumed it is named too (see §⑥, Varis 1998 → A4).
+  analysis that consumed it is named too (see §⑥, Varis 1999 → `abpa_ddi_trials()`).
 - Where the model **predicts** a published number it was never shown, that is stated —
-  including when the prediction is wrong (see §⑥, Varis 2000: model 1.12× vs observed
-  1.24×).
+  including when the prediction is wrong (see §⑥, Varis 1998: model 3.1× vs observed
+  3.9×).
+
+> **v2 validation (2026-12-11).** All 97 v1 PMIDs were re-fetched with PubMed esummary and
+> title and first author compared: 97/97 genuine and matching. Two references were added
+> (Olkkola 1996, Laan 1993) because v2 calibrates to them, and the §⑥ notes were
+> corrected: v1 attributed the 2.6× methylprednisolone interaction to the oral study
+> (Varis 1998), which reported 3.9×; 2.6× is the IV study (Varis 1999). Labels A0–A13
+> name the analyses of v1's Python twin, which was retired in v2; the R functions that
+> replace them are listed in README.md. Total: 99 references.
 
 ---
 
@@ -176,19 +184,24 @@ Two conventions are used deliberately:
 
 ---
 
-## ⑥ The CYP3A4 interaction — the numbers A4 is calibrated and validated against
+## ⑥ The CYP3A4 interaction — the numbers `abpa_ddi_trials()` is calibrated and validated against
+
+All four studies gave itraconazole **200 mg once daily for 4–5 days** and the victim drug on the last day; v2 simulates exactly that design (v1 used 200 mg BID steady state, where inhibition is ~4× deeper).
+
+- **Olkkola KT (1996)** The effects of the systemic antimycotics, itraconazole and fluconazole, on the pharmacokinetics and pharmacodynamics of intravenous and oral midazolam. *Anesth Analg* 82:511-6. [PMID 8623953](https://pubmed.ncbi.nlm.nih.gov/8623953/)  
+  Itraconazole reduced IV midazolam clearance by 69 % by day 4. Midazolam is the index CYP3A4 substrate (fm ≈ 0.94), so this fixes the inhibition itself (I ≈ 0.27 on day 4): v2 fits one scale factor on both itraconazole Ki values to it (×0.163; the lumped constants absorb the keto- and N-desalkyl metabolites the model does not carry).
 
 - **Varis T (1998)** Plasma concentrations and effects of oral methylprednisolone are considerably increased by itraconazole. *Clin Pharmacol Ther* 64:363-8. [PMID 9797792](https://pubmed.ncbi.nlm.nih.gov/9797792/)  
-  Oral methylprednisolone concentrations and effects are CONSIDERABLY INCREASED by itraconazole (~2.6× AUC). This is the ONE interaction magnitude fitted in A4; everything else in that analysis is prediction.
+  ORAL methylprednisolone 16 mg: AUC 3.9×, t½ 1.9 → 4.4 h. v1 cited this paper for 2.6×, which is the IV figure. In v2 it is held out: the model gives 3.1× (−21 %), because with oral F already 0.85 the first-pass gain is capped at 1.18×; the t½ ratio (2.3×) is reproduced.
 
 - **Varis T (1999)** Itraconazole decreases the clearance and enhances the effects of intravenously administered methylprednisolone in healthy volunteers. *Pharmacol Toxicol* 85:29-32. [PMID 10426160](https://pubmed.ncbi.nlm.nih.gov/10426160/)  
-  Itraconazole decreases the clearance of intravenously administered methylprednisolone — separates the hepatic component from the gut-wall component, which the model needs in order to split `s3A4h` from `s3A4g`.
+  IV methylprednisolone: AUC 2.6×, CL to 40 %, t½ 2.1 → 4.8 h. Fixes the hepatic share `s3A4h_mpred` (0.833) and the methylprednisolone half-life (`kel_mpred` 7.9/d).
 
 - **Varis T (2000)** The effect of itraconazole on the pharmacokinetics and pharmacodynamics of oral prednisolone. *Eur J Clin Pharmacol* 56:57-60. [PMID 10853878](https://pubmed.ncbi.nlm.nih.gov/10853878/)  
-  The effect of itraconazole on oral PREDNISOLONE (~1.24× AUC). Not fitted: the model predicts 1.12×, under-predicting by ~10%, and that discrepancy is reported rather than tuned away.
+  Oral prednisolone: AUC 1.24×, t½ +29 %. Fixes `s3A4h_pred` (0.26); the t½ ratio is held out (model 1.21×).
 
 - **Raaska K (2002)** Plasma concentrations of inhaled budesonide and its effects on plasma cortisol are increased by the cytochrome P4503A4 inhibitor itraconazole. *Clin Pharmacol Ther* 72:362-9. [PMID 12386638](https://pubmed.ncbi.nlm.nih.gov/12386638/)  
-  Plasma concentrations of INHALED budesonide and its effects on plasma cortisol are increased by itraconazole (~4.2×). Used in A4 to show that a single-site interaction model is arithmetically IMPOSSIBLE here — the ceiling of any single-site model is 1/I = 3.4 at this inhibition level, so two sequential sites (gut wall and liver) are required.
+  INHALED budesonide 1 mg after itraconazole 200 mg/d × 5 d: AUC 4.2×, t½ 1.6 → 6.2 h. Fixes `s3A4g_bud` (0.53) with `s3A4h_bud` = 0.95. The 4.2× exceeds the single-site ceiling 1/I ≈ 3.7 at the trial-day inhibition, so a first-pass component is still needed (v1 made the same argument with the wrong I = 0.29). Held out: t½ ratio 3.9×, model 3.0×.
 
 - **Skov M (2002)** Iatrogenic adrenal insufficiency as a side-effect of combined treatment of itraconazole and budesonide. *Eur Respir J* 20:127-33. [PMID 12166560](https://pubmed.ncbi.nlm.nih.gov/12166560/)  
   Iatrogenic adrenal insufficiency from combined itraconazole and budesonide. The clinical event A10 reproduces from the PK block alone, with nothing in the disease model changed.
@@ -224,6 +237,9 @@ Two conventions are used deliberately:
 - **Van Staa TP (2000)** The use of a large pharmacoepidemiological database to study exposure to oral corticosteroids and risk of fractures: validation of study population and results. *Pharmacoepidemiol Drug Saf* 9:359-66. [PMID 19025840](https://pubmed.ncbi.nlm.nih.gov/19025840/)  
   Oral corticosteroid exposure and fracture risk in a large pharmacoepidemiological database. The `kbmd` term and the fracture endpoint.
 
+- **Laan RF (1993)** Low-dose prednisone induces rapid reversible axial bone loss in patients with rheumatoid arthritis. A randomized, controlled study. *Ann Intern Med* 119:963-8. [PMID 8105737](https://pubmed.ncbi.nlm.nih.gov/8105737/)  
+  Prednisone 10 mg/d for 12 weeks, tapered by week 20: trabecular lumbar BMD −8.2 % at week 20, then +5.3 % by week 44 after withdrawal. v2 fits `kbmd` and `krep_bmd` to these two numbers (v1's recovery half-life was 9.5 years).
+
 - **Waljee AK (2017)** Short term use of oral corticosteroids and related harms among adults in the United States: population based cohort study. *BMJ* 357:j1415. [PMID 28404617](https://pubmed.ncbi.nlm.nih.gov/28404617/)  
   Short-term oral corticosteroid use and related harms — the reason cumulative prednisolone-equivalent dose is carried as a state (CUMO) rather than as an afterthought.
 
@@ -238,22 +254,22 @@ Two conventions are used deliberately:
 ## ⑧ Azole and antifungal trials in ABPA — what the scenario arms are compared against
 
 - **Stevens DA (2000)** A randomized trial of itraconazole in allergic bronchopulmonary aspergillosis. *N Engl J Med* 342:756-62. [PMID 10717010](https://pubmed.ncbi.nlm.nih.gov/10717010/)  
-  The randomised trial that established itraconazole in ABPA. Its partial response rate is the number A2's knife-edge threshold result is read against.
+  The randomised trial that established itraconazole in ABPA. Its partial response rate is the number A2's knife-edge threshold result is read against. v2 check: on fixed prednisolone 10 mg/d, adding itraconazole lowers total IgE a further 8 % at 16 weeks (direction only; one deterministic patient cannot reproduce 46 % vs 19 % responders).
 
 - **Wark PA (2003)** Azoles for allergic bronchopulmonary aspergillosis associated with asthma. *Cochrane Database Syst Rev*:CD001108. [PMID 12917898](https://pubmed.ncbi.nlm.nih.gov/12917898/)  
   Cochrane review of azoles for ABPA.
 
 - **Agarwal R (2018)** A Randomized Trial of Itraconazole vs Prednisolone in Acute-Stage Allergic Bronchopulmonary Aspergillosis Complicating Asthma. *Chest* 153:656-664. [PMID 29331473](https://pubmed.ncbi.nlm.nih.gov/29331473/)  
-  Itraconazole versus prednisolone in acute-stage ABPA: the head-to-head that makes the model's scenarios 02 and 04 directly comparable.
+  Itraconazole versus prednisolone in acute-stage ABPA: the head-to-head that makes the model's scenarios 02 and 04 directly comparable. v2 check: itraconazole alone lowers total IgE 28 % at 6 weeks (trial: similar to prednisolone; 88 % composite response, which needs ≥ 25 %).
 
 - **Agarwal R (2022)** A randomised trial of prednisolone versus prednisolone and itraconazole in acute-stage allergic bronchopulmonary aspergillosis complicating asthma. *Eur Respir J* 59. [PMID 34503983](https://pubmed.ncbi.nlm.nih.gov/34503983/)  
-  Prednisolone versus prednisolone PLUS itraconazole in acute-stage ABPA. The trial design A5 argues is confounded by the CYP3A4 interaction — and, being prednisolone-based, also the design in which that confound is smallest.
+  Prednisolone versus prednisolone PLUS itraconazole in acute-stage ABPA. The trial design A5 argues is confounded by the CYP3A4 interaction — and, being prednisolone-based, also the design in which that confound is smallest. v2 calibration/validation: 6-week total IgE fall 47.6 % (prednisolone) is the target plasma-cell turnover was fitted to (model 48.6 %); the combination (45.5 %) is held out (model 55.1 %); 12-month exacerbation 33 % vs 20.6 % held out (model 40 %, risk ratio 0.88 vs 0.62).
 
 - **Agbetile J (2014)** Effectiveness of voriconazole in the treatment of Aspergillus fumigatus-associated asthma (EVITA3 study). *J Allergy Clin Immunol* 134:33-9. [PMID 24290286](https://pubmed.ncbi.nlm.nih.gov/24290286/)  
   EVITA3: voriconazole in A. fumigatus-associated asthma.
 
 - **Godet C (2022)** Nebulised liposomal amphotericin-B as maintenance therapy in allergic bronchopulmonary aspergillosis: a randomised, multicentre trial. *Eur Respir J* 59. [PMID 34764182](https://pubmed.ncbi.nlm.nih.gov/34764182/)  
-  NEBULAMB: nebulised liposomal amphotericin B as maintenance therapy in ABPA. High airway exposure with no systemic CYP3A4 interaction — the cleanest available test of an antifungal effect uncontaminated by a steroid drug interaction.
+  NEBULAMB: nebulised liposomal amphotericin B as maintenance therapy in ABPA. High airway exposure with no systemic CYP3A4 interaction — the cleanest available test of an antifungal effect uncontaminated by a steroid drug interaction. v2 held-out check: L-AmB for 6 months after a 4-month attack, outcome over 24 months — trial 50.8 % vs 51.3 % (OR 0.98); model risk ratio 0.94.
 
 - **Ram B (2016)** A pilot randomized trial of nebulized amphotericin in patients with allergic bronchopulmonary aspergillosis. *J Asthma* 53:517-24. [PMID 26666774](https://pubmed.ncbi.nlm.nih.gov/26666774/)  
   Pilot randomised trial of nebulised amphotericin in ABPA.
@@ -269,7 +285,7 @@ Two conventions are used deliberately:
 ## ⑨ Biologics in ABPA and in type-2 airway disease
 
 - **Voskamp AL (2015)** Clinical efficacy and immunologic effects of omalizumab in allergic bronchopulmonary aspergillosis. *J Allergy Clin Immunol Pract* 3:192-9. [PMID 25640470](https://pubmed.ncbi.nlm.nih.gov/25640470/)  
-  Omalizumab in ABPA: clinical efficacy and immunologic effects. Note that studies in this class routinely report total IgE, which A6 shows moves in the opposite direction to the pharmacology.
+  Omalizumab in ABPA: clinical efficacy and immunologic effects. Note that studies in this class routinely report total IgE, which A6 shows moves in the opposite direction to the pharmacology. v2 held-out check: 750 mg q4w for 4 months on a prednisolone background — trial 2 vs 12 exacerbations; model rate ratio 0.69 (direction right, size smaller).
 
 - **Ramonell RP (2020)** Dupilumab treatment for allergic bronchopulmonary aspergillosis: A case series. *J Allergy Clin Immunol Pract* 8:742-743. [PMID 31811944](https://pubmed.ncbi.nlm.nih.gov/31811944/)  
   Dupilumab treatment for ABPA — the case series behind scenario 14.
@@ -355,7 +371,7 @@ Two conventions are used deliberately:
 
 ## Reference-integrity note
 
-97 references, all resolved through
+99 references (97 from v1 + 2 added in the v2 validation), all resolved through
 `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi`. Where a search returned
 no usable record the intended citation was **dropped rather than guessed**, which is why
 some standard wiring in the mechanistic map (for example the ILC2 and Treg edges in

@@ -165,7 +165,7 @@ digraph ABPA_QSP {
 
     B_CELL        [label = "Af-specific B cell"];
     CSR           [label = "Class-switch recombination\nAID · ε germline transcription"];
-    PLASMA        [label = "IgE⁺ plasma cell\n(bone marrow, long-lived)"];
+    PLASMA        [label = "IgE⁺ plasma cell\nturnover t½ ≈ 14 d; 30 % of input\nantigen- and steroid-independent"];
     IGE_FREE      [label = "FREE serum IgE\nthe pharmacologically active species\nt½ ≈ 2.5 d", penwidth = 2.4];
     IGE_CX        [label = "Omalizumab:IgE complex\ncleared like IgG, t½ ≈ 20–26 d", penwidth = 2.4];
     IGE_TOTAL     [label = "TOTAL IgE (measured)\n= free + complexed", shape = box, style = "rounded,filled,bold", penwidth = 2.4];
@@ -297,11 +297,11 @@ digraph ABPA_QSP {
     node [fillcolor = "#c9ecce", color = "#3f8446"];
 
     PRED_DOSE     [label = "Prednisolone PO\n0.5 mg/kg/d × 2 wk → taper\n(ISHAM medium-dose protocol)"];
-    PRED_PK       [label = "Prednisolone PK\nF ≈ 0.8, t½ ≈ 3 h, nonlinear\ntranscortin binding; CYP3A4 share ≈ 0.15"];
+    PRED_PK       [label = "Prednisolone PK\nF ≈ 0.8, t½ ≈ 3 h, nonlinear\ntranscortin binding; hepatic CYP3A4 share ≈ 0.26\n→ AUC ↑ 1.24× (itraconazole 200 mg/d, day 4)"];
     MPRED_DOSE    [label = "Methylprednisolone PO/IV\n(pulse regimens)"];
-    MPRED_PK      [label = "Methylprednisolone PK\nCYP3A4 share ≈ 0.75\n→ AUC ↑ ~2.6× with itraconazole"];
+    MPRED_PK      [label = "Methylprednisolone PK\nt½ ≈ 2.1 h; hepatic CYP3A4 share ≈ 0.83\n→ AUC ↑ 2.6× IV / 3.9× oral\n(itraconazole 200 mg/d, day 4)"];
     BUD_DOSE      [label = "Inhaled budesonide / ciclesonide\n(± high-dose ICS)"];
-    BUD_PK        [label = "Budesonide PK\nswallowed fraction, first-pass\nCYP3A4 share ≈ 0.90 → AUC ↑ ~4×"];
+    BUD_PK        [label = "Budesonide PK (inhaled)\n~28 % lung-absorbed without first pass\n+ swallowed fraction (F 0.11)\nhepatic CYP3A4 share ≈ 0.95 → AUC ↑ 4.2×"];
     GR            [label = "Glucocorticoid receptor (NR3C1)\noccupancy = C_u/(C_u+EC₅₀)"];
     GR_TRANSREP   [label = "Transrepression\nNF-κB · AP-1 · GATA-3 ↓"];
     GR_TRANSACT   [label = "Transactivation\nmetabolic & HPA effects"];
@@ -323,7 +323,7 @@ digraph ABPA_QSP {
     ITRA_PK       [label = "Itraconazole PK — NONLINEAR\nsaturable CYP3A4 clearance,\nautoinhibition → supra-proportional AUC"];
     OH_ITRA       [label = "Hydroxy-itraconazole\nactive metabolite, ≈ equipotent,\nAUC ≈ 1.5–2× parent"];
     ITRA_PPB      [label = "Protein binding 99.8%\nf_u ≈ 0.002"];
-    CYP3A4_INH    [label = "CYP3A4 inhibition\nI = 1/(1 + C_u/Ki + C_u,OH/Ki,OH)", penwidth = 2.2];
+    CYP3A4_INH    [label = "CYP3A4 inhibition\nI = 1/(1 + C_u/Ki + C_u,OH/Ki,OH)\nI ≈ 0.27 on day 4 of 200 mg/d (midazolam anchor)\nI ≈ 0.06 at 200 mg BID steady state", penwidth = 2.2];
     PGP_INH       [label = "P-gp inhibition"];
     VORI_DOSE     [label = "Voriconazole 200 mg BID PO"];
     VORI_PK       [label = "Voriconazole PK — NONLINEAR\nMichaelis–Menten CYP2C19/3A4"];
@@ -370,7 +370,7 @@ digraph ABPA_QSP {
     DUPI_EOS      [label = "Transient blood eosinophilia\n(blocked tissue egress)"];
     TEZE          [label = "Tezepelumab (anti-TSLP)\nupstream alarmin block"];
     BIO_MUC       [label = "Mucin-drive reduction\n(IL-13 axis → MUC5AC ↓ → k_out ↑)", penwidth = 2.0];
-    SYNERGY       [label = "THRESHOLD-LOWERING, NOT BLISS SYNERGY\nthe biologic raises k_out and lowers PLUG,\nlowering the azole's eradication threshold E*.\nThe model finds NO Bliss synergy on burden\n(A9 reports the negative); what moves is the\nTHRESHOLD and the sanctuary SHARE",
+    SYNERGY       [label = "THRESHOLD-LOWERING, NOT BLISS SYNERGY\nthe biologic raises k_out and lowers PLUG,\nlowering the azole's eradication threshold E*.\nThe model finds NO Bliss synergy on burden\n(v1 Bliss test was negative); what moves is the\nTHRESHOLD and the sanctuary SHARE",
                    shape = octagon, style = "filled,bold", fillcolor = "#c9d6f5", color = "#22356b", fontcolor = "#1a2a57", fontsize = 13, penwidth = 3];
   }
 
@@ -385,7 +385,7 @@ digraph ABPA_QSP {
     HPA           [label = "HPA axis\nCRH → ACTH → cortisol"];
     CORTISOL      [label = "Endogenous cortisol\n(morning serum, µg/dL)", shape = diamond, style = "filled", fillcolor = "#dcc0c0"];
     ADRENAL_SUP   [label = "Adrenal suppression\n(iatrogenic Cushing — the budesonide+itraconazole trap)"];
-    BMD           [label = "Bone mineral density\nlumbar-spine T-score", shape = diamond, style = "filled", fillcolor = "#dcc0c0"];
+    BMD           [label = "Lumbar trabecular BMD\n−8 % in 20 wk on 10 mg/d,\npartly reversible (Laan 1993)", shape = diamond, style = "filled", fillcolor = "#dcc0c0"];
     FRACTURE      [label = "Fragility fracture hazard", shape = diamond, style = "filled", fillcolor = "#dcc0c0"];
     HBA1C         [label = "Glucose / HbA1c\nsteroid-induced diabetes", shape = diamond, style = "filled", fillcolor = "#dcc0c0"];
     WEIGHT_BP     [label = "Weight gain · hypertension · myopathy"];
@@ -657,9 +657,9 @@ digraph ABPA_QSP {
   ITRA_PK -> CYP3A4_INH [penwidth = 2.2];
   OH_ITRA -> CYP3A4_INH [penwidth = 1.8];
   ITRA_PK -> CYP3A4_INH [style = dashed, label = "autoinhibition\n→ nonlinear PK"];
-  CYP3A4_INH -> PRED_PK [penwidth = 1.6, color = "#1f5a27", label = "AUC ×1.2"];
-  CYP3A4_INH -> MPRED_PK [penwidth = 2.2, color = "#1f5a27", label = "AUC ×2.6"];
-  CYP3A4_INH -> BUD_PK [penwidth = 2.4, color = "#1f5a27", label = "AUC ×4"];
+  CYP3A4_INH -> PRED_PK [penwidth = 1.6, color = "#1f5a27", label = "AUC ×1.24 (day 4)\n×1.3 (1 y, BID)"];
+  CYP3A4_INH -> MPRED_PK [penwidth = 2.2, color = "#1f5a27", label = "AUC ×2.6 IV / ×3.9 PO (day 4)\n×5.4 (1 y, BID)"];
+  CYP3A4_INH -> BUD_PK [penwidth = 2.4, color = "#1f5a27", label = "AUC ×4.2 (day 5)\n×11 (1 y, BID)"];
   CYP3A4_INH -> DDI_CONFOUND [penwidth = 2.6, color = "#1f5a27"];
   MPRED_PK -> DDI_CONFOUND [style = dashed, color = "#1f5a27"];
   BUD_PK -> DDI_CONFOUND [style = dashed, color = "#1f5a27"];

@@ -1,0 +1,89 @@
+== ABPA QSP v2 ==
+
+[1] steady state: max relative drift of 14 fast states over 1 y (structure frozen): 5.55e-16 
+    untreated: total IgE 1932 IU/mL, eos 795 /uL, plug 0.987 , FLUM 0.0985 , FPLG 0.28 
+
+[2] sanctuary threshold
+  kout_untreated   plug Estar_fpen_0.05 Estar_fpen_0.10 Estar_fpen_0.20 E_lum_itra_ss Emax_class
+1         0.2678 0.9865           1.791          0.9398          0.4966        0.9695       1.55
+
+[3] CYP3A4 interaction under the published designs
+                          victim model_fold obs_fold model_t12_ratio        role                                                           source obs_t12_ratio
+1 midazolam IV (index substrate)      3.226     3.23           3.374 calibration Olkkola 1996 PMID 8623953: IV midazolam CL -69 % on itraconazole            NA
+2    methylprednisolone 16 mg IV      2.599     2.60           2.656 calibration                                         Varis 1999 PMID 10426160         2.286
+3        prednisolone 20 mg oral      1.240     1.24           1.209 calibration                                         Varis 2000 PMID 10853878         1.290
+4        budesonide 1 mg inhaled      4.198     4.20           3.041 calibration                                        Raaska 2002 PMID 12386638         3.875
+5  methylprednisolone 16 mg oral      3.087     3.90           2.317    held-out                                          Varis 1998 PMID 9797792         2.316
+
+[4] 52-week scenarios
+          arm IgE_total_wk6 IgE_total_wk52 IgE_free_wk52  EOSB PLUG_SCORE     FTOT SANCT_FRAC  FEV1  BRON exac_1y   CORT    BMD HBA1C CUM_PRED_mg
+    untreated        1932.3         1950.6       1950.56 797.4     6.0417 0.392051   0.746353 66.93 3.543  1.1825 14.000 1.0000 5.400           0
+   pred_isham         993.4         1924.8       1924.84 795.6     5.9670 0.383542   0.742429 67.54 3.245  0.5428 14.000 0.9683 5.407        2940
+   pred_maint        1015.5          689.7        689.68 274.6     1.0777 0.013338   0.026052 80.39 3.063  0.1846  8.891 0.8455 6.175        3640
+ itraconazole        1384.5          643.7        643.67 573.3     3.8113 0.002322   0.322886 71.76 3.240  0.4931 14.000 1.0000 5.400           0
+    pred_itra         866.5          643.6        643.57 573.2     3.7996 0.002307   0.319589 71.96 3.140  0.3105 14.000 0.9620 5.409        2940
+ voriconazole        1330.0          644.3        644.28 573.4     3.8124 0.002408   0.329852 71.76 3.237  0.4880 14.000 1.0000 5.400           0
+      neb_amb        1613.6          922.7        922.69 633.0     4.3832 0.044830   0.818289 70.25 3.325  0.6635 14.000 1.0000 5.400           0
+   omalizumab        5900.4         6093.1         71.74 796.0     5.4752 0.384314   0.742686 69.28 3.412  0.8555 14.000 1.0000 5.400           0
+  mepolizumab        1681.8          832.5        832.54 328.2     3.5052 0.029540   0.473769 72.15 3.193  0.3882 14.000 1.0000 5.400           0
+ benralizumab        1432.1          688.7        688.74 172.3     2.9535 0.008430   0.243257 73.63 3.127  0.2722 14.000 1.0000 5.400           0
+    dupilumab        1218.9          665.5        665.48 583.3     1.8107 0.007761   0.212626 78.88 3.083  0.2382 14.000 1.0000 5.400           0
+  tezepelumab        1775.7         1623.0       1623.00 673.8     4.7757 0.275945   0.688492 69.37 3.346  0.7260 14.000 1.0000 5.400           0
+    dupi_itra         980.1          634.9        634.90 572.1     1.7831 0.001628   0.099492 79.02 3.080  0.2298 14.000 1.0000 5.400           0
+    bud_alone        1380.0          685.2        685.18 453.2     2.4619 0.008893   0.178404 75.12 3.120  0.3038 12.449 0.9524 5.638           0
+     bud_itra         889.4          633.4        633.36 173.3     0.4721 0.002117   0.006146 84.19 3.054  0.1569  5.384 0.7453 6.684           0
+  lavage_itra         964.8          643.6        643.65 573.2     3.8086 0.002318   0.322132 71.80 3.217  0.4466 14.000 1.0000 5.400           0
+       triple         855.5          634.9        634.90 572.1     1.7823 0.001628   0.099346 79.05 3.065  0.1898 14.000 0.9620 5.409        2940
+
+[5] DDI decomposition on a fixed steroid backbone (52 wk)
+              backbone AUC_peq_fold AUC_GR_fold dFEV1_total dFEV1_antifungal_only dFEV1_DDI_only cortisol_with_itra cortisol_without
+     prednisolone_10mg        1.319       1.212       1.551                0.2706          1.212              7.745            8.891
+        methylpred_8mg        5.390       3.092       6.858                0.2257          6.291              5.845           11.460
+ budesonide_inh_1600ug       11.333       5.291       9.071                0.2804          8.451              5.384           12.449
+
+[6] omalizumab ladder (375 mg q2w)
+ baseline_IgE free_IgE_fall_pct free_IgE_ngmL effector_fall_pct total_IgE_fold
+          500             98.82         14.21           87.0870          3.169
+         1000             98.44         37.44           70.5198          3.169
+         2000             95.89        197.38           31.4663          3.151
+         3000             50.46       3566.70            3.8831          2.858
+         5000             11.43      10628.04            0.3562          2.074
+
+[7] lavage
+                               arm day_sanctuary_half_refilled FPLG_wk52
+                      lavage alone                          34 0.2918347
+             lavage + itraconazole                          NA 0.0007468
+ lavage + itraconazole + dupilumab                          NA 0.0001619
+
+[8] 5-year arms
+               arm  BRON  dBRON  FEV1 exacerbations cum_pred_mg    BMD
+         untreated 5.924 2.9238 62.30         6.383           0 1.0000
+ intermittent_pred 4.903 1.9030 64.27         4.076        4900 0.9879
+      itraconazole 4.081 1.0805 70.06         2.212           0 1.0000
+         dupilumab 3.383 0.3832 78.23         1.120           0 1.0000
+         dupi_itra 3.376 0.3759 78.38         1.099           0 1.0000
+         pred_10mg 3.304 0.3037 79.88         0.891       18200 0.8274
+
+[9] clinical validation
+                                                             check     model    low    high                 role pass
+                                       Untreated total IgE (IU/mL) 1931.6877 1000.0 5000.00          calibration TRUE
+                                 Untreated blood eosinophils (/uL)  794.8865  500.0 1500.00          calibration TRUE
+                                      Untreated FEV1 (% predicted)   68.0110   55.0   80.00          calibration TRUE
+                     Itraconazole 200 mg BID trough, parent (mg/L)    1.3672    0.5    2.00             held-out TRUE
+                       OH-itraconazole / itraconazole trough ratio    1.6201    1.3    2.50             held-out TRUE
+                    ISHAM prednisolone: total IgE fall at 6 wk (%)   48.5736   35.0   60.00             held-out TRUE
+           Prednisolone + itraconazole: total IgE fall at 6 wk (%)   55.1404   33.0   58.00             held-out TRUE
+                    Itraconazole alone: total IgE fall at 6 wk (%)   28.3248   25.0   60.00             held-out TRUE
+                 ISHAM prednisolone: P(exacerbation) months 1.5-12    0.4037    0.2    0.45             held-out TRUE
+               Pred+itra vs pred: 12-month exacerbation risk ratio    0.8845    0.4    0.95             held-out TRUE
+             Omalizumab 750 mg q4w: exacerbation rate ratio (4 mo)    0.6916    0.1    0.80             held-out TRUE
+                 Omalizumab 375 mg q2w: free IgE fall at 52 wk (%)   96.2862   80.0   99.00             held-out TRUE
+                    Omalizumab 375 mg q2w: total IgE fold at 52 wk    3.1543    1.5    5.00          calibration TRUE
+ NEBULAMB: L-AmB maintenance, 24-mo severe exacerbation risk ratio    0.9412    0.7    1.30             held-out TRUE
+     Prednisone 10 mg/d: trabecular lumbar BMD change at wk 20 (%)   -8.1967   -9.5   -7.00          calibration TRUE
+                After withdrawal: BMD recovery wk 20-44 (% points)    5.2991    4.5    6.00          calibration TRUE
+  Steroid-dependent: itraconazole adds total IgE fall at 16 wk (%)    8.2523    2.0   50.00 held-out (direction) TRUE
+
+    passed 17 / 17 
+
+run time 4 s

@@ -1,14 +1,33 @@
 ## ===========================================================================
-##  Allergic Bronchopulmonary Aspergillosis (ABPA) — mrgsolve QSP model
+##  Allergic Bronchopulmonary Aspergillosis (ABPA) — mrgsolve QSP model, v2
 ##  ---------------------------------------------------------------------------
-##  43 ODE compartments.  The $PARAM block is the SAME parameter block as
-##  abpa_reference_implementation.py — all 163 shared parameters agree to
-##  machine precision (the R file adds only the two counterfactual switches
-##  DDI_OFF and AF_OFF), so any number in README.md can be reproduced from
-##  either file.  The Python reference carries 42 ODE states rather than 43
-##  because it integrates the omalizumab SC depot analytically between events
-##  instead of as a compartment; the two are equivalent, the depot having no
-##  feedback.
+##  43 ODE states, time in days.  Run end to end with
+##      Rscript abpa_mrgsolve_model.R
+##  which compiles the model, derives the untreated fixed point, runs the
+##  threshold analysis, the CYP3A4 interaction under the published study
+##  designs, 17 arms, the DDI decomposition, the omalizumab ladder, lavage,
+##  5-year arms and 17 clinical checks, and writes abpa_calibration.csv (~5 s).
+##  From R:  source("abpa_mrgsolve_model.R"); out <- abpa_run("dupi_itra")
+##
+##  v2 (validation 2026-12-11, see abpa_validation_report.md) is the single
+##  source of truth.  v1 shipped a pure-Python twin whose output all README
+##  numbers came from; the R file itself had never compiled (malformed
+##  @annotated lines, compartments in $CAPTURE, mread() pointed at a .cpp that
+##  did not exist) and its $MAIN overrode every init() call.  v2 changes:
+##   * CYP3A4: v1 fitted the steroid interactions at itraconazole 200 mg BID
+##     steady state (I = 0.29), but every cited study gave 200 mg ONCE daily for
+##     4-5 days; under those designs v1 gave 1.05x / 1.34x / 1.74x against the
+##     observed 1.24x / 2.6x / 4.2x.  It also compared oral methylprednisolone
+##     with the IV figure (2.6x; oral is 3.9x).  v2 fits the inhibitor constants
+##     to IV midazolam (Olkkola 1996) and each steroid's CYP3A4 share to its own
+##     study design; inhaled budesonide now has a lung (no first-pass) route.
+##   * IgE: plasma-cell turnover t1/2 35 -> 14 d and a 30 % steroid-insensitive
+##     floor, fitted to the 6-week IgE fall on prednisolone (Agarwal 2022, 47.6 %);
+##     v1 gave 21 %.
+##   * Bone: trabecular BMD loss and recovery fitted to Laan 1993 (v1 recovered
+##     with a 9.5-year half-life, so loss on 10 mg/d ran linearly to 25 % at 5 y).
+##   * Methylprednisolone t1/2 3.6 -> 2.1 h (Varis 1999); CUMO now counts doses.
+##   * Initial conditions moved to $INIT at the exact untreated fixed point.
 ##
 ##  THE STRUCTURAL CLAIM THE MODEL EXISTS TO TEST
 ##  ---------------------------------------------
@@ -16,50 +35,26 @@
 ##       FLUM   luminal / mucosa-adherent  -> sees unbound plasma drug
 ##       FPLG   embedded in a mucus plug   -> sees f_pen x unbound plasma drug
 ##  coupled by entrapment k_in*PLUG*FLUM and release k_out(PLUG)*FPLG.
-##  Linearising at low burden gives a 2x2 Jacobian whose stability condition
-##  contains the dose only through f_pen in the sanctuary row, so there is a
-##  plug-clearance rate below which NO antifungal exposure clears the organism.
-##  k_out is not an antifungal parameter — it belongs to the type-2 mucin axis.
-##  Therefore the azole and the biologic are not two ways of doing one thing:
-##  one lowers a threshold the other has to clear.
+##  Linearising at zero burden gives a 2x2 Jacobian whose sanctuary row contains
+##  the antifungal only through f_pen*E, so if g_p > k_out the luminal kill rate
+##  needed is at least (g_p - k_out)/f_pen, and k_out belongs to the type-2
+##  mucin axis.  (erad_threshold() solves it exactly.)
 ##
-##  Two further structural traps are implemented explicitly:
-##   * TOTAL IgE RISES on omalizumab while free IgE falls, because the
-##     omalizumab:IgE complex is cleared more slowly than free IgE.  The ABPA
-##     response criterion ("total IgE down 35-50%") therefore moves OPPOSITE to
-##     the pharmacology.  Outputs IGE_TOTAL and IGE_FREE are both reported and
-##     must never be plotted on one axis without saying which is which.
-##   * ITRACONAZOLE INHIBITS CYP3A4 at two sequential sites (gut wall and
-##     liver), so part of its apparent corticosteroid-sparing effect is a drug
-##     interaction whose size depends on WHICH steroid the protocol specified.
+##  Two further structural points are implemented explicitly:
+##   * TOTAL IgE RISES on omalizumab while free IgE falls (complex cleared more
+##     slowly than free IgE), so the "total IgE falls 35-50 %" response
+##     criterion moves opposite to the pharmacology.
+##   * ITRACONAZOLE INHIBITS CYP3A4 at first pass and at hepatic clearance, so
+##     part of its apparent steroid-sparing effect is a drug interaction whose
+##     size depends on which steroid the protocol used.
 ##
-##  CALIBRATION ANCHORS  (see abpa_references.md for the sources)
-##  -------------------------------------------------------------
-##   untreated endotype   total IgE 2000 IU/mL, blood eos 800/uL, FEV1 ~68% pred,
-##                        mucus-plug score ~6/18, bronchiectasis 3/18
-##   itraconazole PK      200 mg BID -> parent ~1.28 mg/L, OH-itra ~2.20 mg/L
-##                        (OH/parent 1.7), nonlinear via CYP3A4 autoinhibition
-##   voriconazole PK      200 mg BID -> ~2.2 mg/L (CYP2C19 NM), ~4 mg/L (PM)
-##   CYP3A4 inhibition    fractional activity I ~ 0.29 at itraconazole steady
-##                        state; steroid AUC fold-changes 1.12 / 2.57 / 3.92
-##                        for prednisolone / methylprednisolone / budesonide
-##                        against observed 1.24 / 2.6 / 4.2
-##   omalizumab           free IgE -96%, total IgE x3.1, complex t1/2 8 d
-##   corticosteroid       ISHAM medium-dose taper; cortisol 14 -> ~9 ug/dL on
-##                        prednisolone 10 mg/d maintenance
-##
-##  USAGE
-##  -----
-##    library(mrgsolve); library(dplyr)
-##    mod <- mread("abpa_mrgsolve_model", "path/to/dir")
-##    out <- mod %>% ev(abpa_scenario("itraconazole")) %>% mrgsim(end = 364)
-##    plot(out, IGE_TOTAL + IGE_FREE + PLUG_SCORE + FPLG ~ time)
-##
-##  Scenario builders are at the bottom of this file (abpa_scenario()).
+##  Parameters with no human measurement (g_p, f_pen, the hazard weights) are
+##  flagged in README.md; the clinical checks are in abpa_validate().
 ## ===========================================================================
 
+ABPA_CODE <- '
 $PROB
-# ABPA QSP — sanctuary partition, IgE TMDD, CYP3A4 interaction
+# ABPA QSP v2 -- sanctuary partition, IgE TMDD, CYP3A4 interaction
 
 $PARAM @annotated
 // ---- antigen / immune drive ------------------------------------------------
@@ -76,11 +71,11 @@ s5      : 0.90    : IL-5 secretion per Th2 (1/d)
 kd5     : 1.20    : IL-5 clearance (1/d)
 
 // ---- plasma cell / IgE -----------------------------------------------------
-spc     : 0.03718 : antigen-driven plasma-cell recruitment (1/d)
-pc0     : 0.0538  : long-lived bone-marrow plasma-cell floor (1/d)
+spc     : 0.12484 : antigen-driven plasma-cell recruitment (1/d); v2: 70 % of baseline production
+pc0     : 0.08427 : antigen- and steroid-independent plasma-cell input (1/d); v2: 30 % of baseline production
 Kagpc   : 0.40    : antigen EC50 for plasma-cell drive (-)
 a4      : 0.85    : IL-4/IL-13 amplification of class switching (-)
-kpc     : 0.020   : plasma-cell loss rate (1/d)
+kpc     : 0.050   : plasma-cell loss rate, t1/2 14 d (1/d); v2: fitted to the 6-week IgE fall (Agarwal 2022)
 kige    : 1.30    : IgE secretion per plasma-cell unit (nM/d)
 kdegE   : 0.277   : free IgE elimination, t1/2 2.5 d (1/d)
 kelCX   : 0.0866  : omalizumab:IgE complex elimination, t1/2 8 d (1/d)
@@ -123,11 +118,9 @@ g_br    : 0.60    : bronchiectasis penalty on plug clearance (-)
 
 // ---- THE SANCTUARY PARTITION ----------------------------------------------
 gl      : 0.85    : luminal fungal growth rate (1/d)
-gp      : 0.350   : INTRA-PLUG fungal growth rate (1/d) -- never measured in a
-                  : human airway; A2(e) shows the model turns on sign(gp-kout)
+gp      : 0.350   : INTRA-PLUG fungal growth rate (1/d), never measured in a human airway
 kin_f   : 0.063   : entrapment rate per unit plug (1/d)
-seed    : 0.0020  : inhaled conidial deposition (1/d) -- makes true
-                  : sterilisation impossible by construction
+seed    : 0.0020  : inhaled conidial deposition (1/d), makes sterilisation impossible by construction
 k_host  : 1.265   : host (phagocyte) killing of luminal fungus (1/d)
 cs_imm  : 0.55    : corticosteroid suppression of host killing (-)
 f_pen   : 0.10    : azole penetration into a plug, unbound-fraction-equivalent
@@ -148,8 +141,8 @@ kel_oh  : 0.26    : OH-itraconazole elimination (1/d)
 fu_itra : 0.0020  : itraconazole unbound fraction (99.8% bound)
 fu_oh   : 0.0016  : OH-itraconazole unbound fraction (-)
 pot_oh  : 1.00    : OH-itraconazole antifungal potency vs parent (-)
-Ki3A4_itra : 0.0015 : unbound CYP3A4 Ki, itraconazole (mg/L)
-Ki3A4_oh   : 0.0050 : unbound CYP3A4 Ki, OH-itraconazole (mg/L)
+Ki3A4_itra : 0.000244 : apparent unbound CYP3A4 Ki, itraconazole (mg/L); fitted v2 to Olkkola 1996 IV midazolam
+Ki3A4_oh   : 0.000814 : apparent unbound CYP3A4 Ki, OH-itraconazole (mg/L); same scale factor 0.163
 
 // ---- voriconazole PK (mixed saturable + linear) ---------------------------
 ka_vori : 8.0     : absorption (1/d)
@@ -165,26 +158,28 @@ Ki3A4_vori : 0.35 : unbound CYP3A4 Ki, voriconazole (mg/L)
 kel_amb : 0.14    : nebulised liposomal amphotericin airway decay (1/d)
 
 // ---- corticosteroid PK, SEQUENTIAL gut + hepatic CYP3A4 -------------------
-// A single-site model cannot reproduce the observed itraconazole-budesonide
-// 4.2x rise: the ceiling of any single-site model is 1/I = 3.4 at this I.
+// Interaction acts at first pass (gut wall) and at hepatic clearance.  v2 fits
+// the shares under the trial designs (itraconazole 200 mg once daily, steroid
+// on day 4-5), not at 200 mg BID steady state as v1 did.
 ka_pred : 8.0     : prednisolone absorption (1/d)
 F_pred  : 0.80    : prednisolone bioavailability (-)
 V_pred  : 45.0    : prednisolone volume (L)
 kel_pred: 5.55    : prednisolone elimination, t1/2 3 h (1/d)
 s3A4g_pred : 0.00 : prednisolone gut-wall CYP3A4 share (-)
-s3A4h_pred : 0.15 : prednisolone hepatic CYP3A4 share (-)
+s3A4h_pred : 0.26 : prednisolone hepatic CYP3A4 share (fitted to 1.24x, Varis 2000)
 ka_mpred: 8.0     : methylprednisolone absorption (1/d)
 F_mpred : 0.85    : methylprednisolone bioavailability (-)
 V_mpred : 90.0    : methylprednisolone volume (L)
-kel_mpred : 4.60  : methylprednisolone elimination (1/d)
-s3A4g_mpred : 0.15 : methylprednisolone gut-wall CYP3A4 share (-)
-s3A4h_mpred : 0.80 : methylprednisolone hepatic CYP3A4 share (fitted to 2.6x)
-ka_bud  : 8.0     : swallowed budesonide absorption (1/d)
-F_bud   : 0.11    : budesonide systemic bioavailability (-)
+kel_mpred : 7.90  : methylprednisolone elimination, t1/2 2.1 h (Varis 1999 IV) (1/d)
+s3A4g_mpred : 0.25 : methylprednisolone first-pass CYP3A4 share (-); F reaches its cap of 1
+s3A4h_mpred : 0.833 : methylprednisolone hepatic CYP3A4 share (fitted to IV 2.6x, Varis 1999)
+ka_bud  : 8.0     : inhaled budesonide absorption (lung + swallowed) (1/d)
+f_lung  : 0.28    : lung-deposited fraction of an inhaled budesonide dose, absorbed without first pass (-)
+F_bud   : 0.11    : oral (swallowed) budesonide bioavailability (-)
 V_bud   : 210.0   : budesonide volume (L)
 kel_bud : 9.20    : budesonide elimination (1/d)
-s3A4g_bud : 0.70  : budesonide gut-wall CYP3A4 share (fitted with the next)
-s3A4h_bud : 0.70  : budesonide hepatic CYP3A4 share (fitted to 4.2x)
+s3A4g_bud : 0.53  : budesonide gut-wall CYP3A4 share (fitted to 4.2x, Raaska 2002)
+s3A4h_bud : 0.95  : budesonide hepatic CYP3A4 share (fm,CYP3A4 > 0.9)
 fu_pred : 0.25    : prednisolone unbound fraction (-)
 fu_mpred: 0.23    : methylprednisolone unbound fraction (-)
 fu_bud  : 0.12    : budesonide unbound fraction (-)
@@ -200,8 +195,8 @@ w_csr   : 0.60    : GR weight on class switching (-)
 kin_c   : 2.10    : cortisol production (ug/dL/d)
 kout_c  : 0.150   : cortisol elimination (1/d)
 Imax_c  : 0.96    : maximum HPA suppression (-)
-kbmd    : 0.00042 : GR-driven bone loss (1/d)
-krep_bmd: 0.00020 : bone recovery toward baseline (1/d)
+kbmd    : 0.00275 : GR-driven trabecular bone loss (1/d); v2: fitted to Laan 1993 (-8.2 % at wk 20)
+krep_bmd: 0.00619 : bone recovery toward baseline, t1/2 112 d (1/d); v2: fitted to Laan 1993 (+5.3 % wk 20-44)
 tau_a1c : 45.0    : HbA1c turnover time (d)
 a1c0    : 5.40    : baseline HbA1c (%)
 a1c_gain: 2.00    : maximum steroid-driven HbA1c rise (%)
@@ -255,50 +250,51 @@ b4_ige  : 0.55    : IgE effector weight in the hazard (-)
 DDI_OFF : 0       : set to 1 to abolish the CYP3A4 interaction (counterfactual)
 AF_OFF  : 0       : set to 1 to abolish antifungal killing (counterfactual)
 
-$CMT @annotated
-AG    : airway antigen / allergen load (-)
-TH2   : Af-specific Th2 pool (-)
-IL13  : IL-13 (-)
-IL5   : IL-5 (-)
-PC    : IgE-secreting plasma-cell pool (-)
-TI    : TOTAL IgE, free + complexed (nM)
-TO    : TOTAL omalizumab, free + complexed (nM)
-OMAD  : omalizumab SC depot (mg)
-FCER  : FcepsilonRI density on mast cells / basophils (relative)
-EOSB  : blood eosinophils (cells/uL)
-EOSA  : airway eosinophils (-)
-EPX   : eosinophil peroxidase cross-linking capacity (-)
-PLUG  : mucus plug mass (-)
-FLUM  : luminal fungal burden -- DRUG-ACCESSIBLE (-)
-FPLG  : plug-embedded fungal burden -- DRUG-SANCTUARY (-)
-AITR  : itraconazole gut depot (mg)
-ITRA  : itraconazole plasma (mg/L)
-OHIT  : OH-itraconazole plasma (mg/L)
-AVOR  : voriconazole gut depot (mg)
-VORI  : voriconazole plasma (mg/L)
-AMB   : nebulised amphotericin in epithelial lining fluid (mg/L)
-APRD  : prednisolone gut depot (mg)
-PRED  : prednisolone plasma (mg/L)
-AMPD  : methylprednisolone gut depot (mg)
-MPRD  : methylprednisolone plasma (mg/L)
-ABUD  : swallowed budesonide depot (mg)
-BUD   : budesonide plasma (mg/L)
-CORT  : endogenous cortisol (ug/dL)
-BMD   : lumbar bone mineral density (fraction of baseline)
-HBA1C : HbA1c (%)
-CUMO  : cumulative prednisolone-equivalent dose (mg)
-MEPD  : mepolizumab SC depot (mg)
-MEPO  : mepolizumab plasma (mg/L)
-BEND  : benralizumab SC depot (mg)
-BENR  : benralizumab plasma (mg/L)
-DUPD  : dupilumab SC depot (mg)
-DUPI  : dupilumab plasma (mg/L)
-TEZD  : tezepelumab SC depot (mg)
-TEZE  : tezepelumab plasma (mg/L)
-BRON  : bronchiectasis extent, 0-18 -- AN INTEGRATOR, never falls
-CHAZ  : cumulative exacerbation hazard (expected events)
-AUCP  : integral of unbound prednisolone-equivalent (mg/L.d)
-AUCCS : integral of the GR effect actually delivered (d)
+$INIT @annotated
+// untreated fixed point at BRON = 3 (abpa_baseline(); re-derive after any parameter change)
+AG    : 0.65804   : airway antigen / allergen load (-)
+TH2   : 1.98011   : Af-specific Th2 pool (-)
+IL13  : 1.48509   : IL-13 (-)
+IL5   : 1.48509   : IL-5 (-)
+PC    : 5.19848   : IgE-secreting plasma-cell pool (-)
+TI    : 24.3972   : TOTAL IgE, free + complexed (nM)
+TO    : 0.0       : TOTAL omalizumab, free + complexed (nM)
+OMAD  : 0         : omalizumab SC depot (mg)
+FCER  : 0.987877  : FcepsilonRI density on mast cells / basophils (relative)
+EOSB  : 794.886   : blood eosinophils (cells/uL)
+EOSA  : 0.985584  : airway eosinophils (-)
+EPX   : 1.57693   : eosinophil peroxidase cross-linking capacity (-)
+PLUG  : 0.986507  : mucus plug mass (-)
+FLUM  : 0.098486  : luminal fungal burden -- DRUG-ACCESSIBLE (-)
+FPLG  : 0.279942  : plug-embedded fungal burden -- DRUG-SANCTUARY (-)
+AITR  : 0         : itraconazole gut depot (mg)
+ITRA  : 0         : itraconazole plasma (mg/L)
+OHIT  : 0         : OH-itraconazole plasma (mg/L)
+AVOR  : 0         : voriconazole gut depot (mg)
+VORI  : 0         : voriconazole plasma (mg/L)
+AMB   : 0         : nebulised amphotericin in epithelial lining fluid (mg/L)
+APRD  : 0         : prednisolone gut depot (mg)
+PRED  : 0         : prednisolone plasma (mg/L)
+AMPD  : 0         : methylprednisolone gut depot (mg)
+MPRD  : 0         : methylprednisolone plasma (mg/L)
+ABUD  : 0         : inhaled budesonide depot, lung + swallowed (mg)
+BUD   : 0         : budesonide plasma (mg/L)
+CORT  : 14        : endogenous cortisol (ug/dL)
+BMD   : 1.00      : lumbar TRABECULAR bone mineral density, QCT (fraction of baseline)
+HBA1C : 5.40      : HbA1c (%)
+CUMO  : 0         : cumulative prednisolone-equivalent dose (mg)
+MEPD  : 0         : mepolizumab SC depot (mg)
+MEPO  : 0         : mepolizumab plasma (mg/L)
+BEND  : 0         : benralizumab SC depot (mg)
+BENR  : 0         : benralizumab plasma (mg/L)
+DUPD  : 0         : dupilumab SC depot (mg)
+DUPI  : 0         : dupilumab plasma (mg/L)
+TEZD  : 0         : tezepelumab SC depot (mg)
+TEZE  : 0         : tezepelumab plasma (mg/L)
+BRON  : 3.00      : bronchiectasis extent, 0-18 -- AN INTEGRATOR, never falls
+CHAZ  : 0         : cumulative exacerbation hazard (expected events)
+AUCP  : 0         : integral of unbound prednisolone-equivalent (mg/L.d)
+AUCCS : 0         : integral of the GR effect actually delivered (d)
 
 $GLOBAL
 #define IGE_IU_TO_NM  (0.01263)     // 1 IU/mL = 2.4 ng/mL, MW 190 kDa
@@ -317,12 +313,7 @@ double bind11(double B, double L, double Kd) {
 double pos(double x) { return x > 0.0 ? x : 0.0; }
 
 $MAIN
-// steady-state-consistent initial conditions (the untreated ABPA endotype)
-AG_0    = 0.90;   TH2_0  = 2.00;  IL13_0 = 1.50;  IL5_0  = 1.50;
-PC_0    = 5.38;   TI_0   = 2000.0*IGE_IU_TO_NM;   TO_0   = 0.0;
-FCER_0  = 1.00;   EOSB_0 = 800.0; EOSA_0 = 1.00;  EPX_0  = 1.60;
-PLUG_0  = 1.00;   FLUM_0 = 0.25;  FPLG_0 = 0.35;
-CORT_0  = 14.0;   BMD_0  = 1.00;  HBA1C_0 = 5.40; BRON_0 = 3.00;
+// initial conditions are in $INIT (v1 set them here, which silently overrode init())
 
 $ODE
 // ===========================================================================
@@ -444,13 +435,14 @@ double hepB = (1.0 - s3A4h_bud)   + s3A4h_bud  *I3A4;
 double FP = F_pred /gutP;  if (FP > 1.0) FP = 1.0;
 double FM = F_mpred/gutM;  if (FM > 1.0) FM = 1.0;
 double FB = F_bud  /gutB;  if (FB > 1.0) FB = 1.0;
+double FBinh = f_lung + (1.0 - f_lung)*FB;      // inhaled: lung share bypasses first pass
 
 dxdt_APRD = -ka_pred*APRD;
 dxdt_PRED = ka_pred*APRD*FP/V_pred - kel_pred*hepP*pos(PRED);
 dxdt_AMPD = -ka_mpred*AMPD;
 dxdt_MPRD = ka_mpred*AMPD*FM/V_mpred - kel_mpred*hepM*pos(MPRD);
 dxdt_ABUD = -ka_bud*ABUD;
-dxdt_BUD  = ka_bud*ABUD*FB/V_bud - kel_bud*hepB*pos(BUD);
+dxdt_BUD  = ka_bud*ABUD*FBinh/V_bud - kel_bud*hepB*pos(BUD);
 
 // ===========================================================================
 //  HPA axis, bone, glucose, cumulative steroid
@@ -458,7 +450,7 @@ dxdt_BUD  = ka_bud*ABUD*FB/V_bud - kel_bud*hepB*pos(BUD);
 dxdt_CORT  = kin_c*(1.0 - Imax_c*CS) - kout_c*pos(CORT);
 dxdt_BMD   = -kbmd*CS + krep_bmd*(1.0 - BMD);
 dxdt_HBA1C = ((a1c0 + a1c_gain*CS) - HBA1C)/tau_a1c;
-dxdt_CUMO  = 0.0;                       // incremented by dosing records
+dxdt_CUMO  = ka_pred*APRD + pot_mpred*ka_mpred*AMPD;   // oral prednisolone-equivalent dose taken (mg)
 
 // ===========================================================================
 //  biologic PK
@@ -516,122 +508,389 @@ capture FEV1       = FEV1_0*(1.0 - cp_fev*pos(PLUG)/(pos(PLUG) + Kp_fev))
                           *(1.0 - ca_fev*ahr);
 capture HAZ_YR     = 365.0*h0*exp(b1_eos*pos(EOSA) + b2_plug*pos(PLUG)
                                   + b3_fun*FTOT + b4_ige*EFF_o);
-capture IGE_RESP   = 0.0;   // filled by post-processing: total-IgE response
-                            // criterion; see the warning in the header
 
-$CAPTURE AG TH2 IL13 IL5 PC EOSB EOSA EPX PLUG FLUM FPLG ITRA OHIT VORI AMB
-$CAPTURE PRED MPRD BUD CORT BMD HBA1C CUMO MEPO BENR DUPI TEZE BRON CHAZ
-$CAPTURE AUCP AUCCS
-
+'
 
 ## ===========================================================================
-##  SCENARIO BUILDERS  (R code -- source this file's tail after mread())
+##  R DRIVER  (everything below runs in R; the model code above is compiled
+##  by abpa_model())
 ## ===========================================================================
-## Not parsed by mrgsolve; keep below the model spec.
-##
-## abpa_scenario(name, days = 364, wt = 70)
-##   "untreated"            no therapy
-##   "pred_isham"           ISHAM medium-dose prednisolone taper
-##   "pred_maint"           prednisolone 10 mg/d maintenance
-##   "itraconazole"         itraconazole 200 mg BID
-##   "pred_itra"            ISHAM taper + itraconazole
-##   "voriconazole"         voriconazole 200 mg BID (set cyp2c19 for PM)
-##   "neb_amb"              nebulised liposomal amphotericin B 10 mg q48h
-##   "omalizumab"           omalizumab 375 mg q2w  (WATCH IGE_TOTAL vs IGE_FREE)
-##   "omalizumab_flux"      omalizumab dosed to the model's flux requirement
-##   "mepolizumab"          mepolizumab 100 mg q4w
-##   "benralizumab"         benralizumab 30 mg q4w x3 then q8w
-##   "dupilumab"            dupilumab 300 mg q2w
-##   "dupi_itra"            dupilumab + itraconazole (the synergy arm)
-##   "bud_itra"             inhaled budesonide + itraconazole (the trap)
-##   "lavage_itra"          bronchoscopic plug removal at day 0 + itraconazole
-##   "triple"               ISHAM taper + itraconazole + dupilumab
-##
-## Example:
-##   library(mrgsolve); library(dplyr)
-##   mod <- mread("abpa_mrgsolve_model", ".")
-##   out <- mod %>% ev(abpa_scenario("dupi_itra")) %>% mrgsim(end = 364, delta = 1)
-##   plot(out, FPLG + SANCT_FRAC + PLUG_SCORE + FEV1 ~ time)
-##
-## The counterfactual arms used in the report are parameter overrides, not
-## events -- e.g. the DDI-off arm is
-##   mod %>% param(DDI_OFF = 1) %>% ev(abpa_scenario("pred_itra")) %>% mrgsim()
-## and the antifungal-off arm is  param(AF_OFF = 1).
-##
+
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
+
+ABPA_IGE_IU_TO_NM <- 0.01263
+ABPA_ACCUM <- c("CUMO", "CHAZ", "AUCP", "AUCCS")
+
+## compile (cached per R session)
+abpa_model <- function() {
+  if (is.null(.abpa_env$mod)) .abpa_env$mod <- mcode("abpa_v2", ABPA_CODE, quiet = TRUE)
+  .abpa_env$mod
+}
+.abpa_env <- new.env()
+
+## The untreated steady state.  Bronchiectasis is a monotone integrator and has
+## no steady state, so it is pinned at its presentation value (3/18) between
+## relaxation passes; BMD, HbA1c and the accumulators are reset.
+## Relaxation runs with structural accrual switched off (kb1 = kb2 = 0), so the
+## result is the true fixed point at BRON = bron0 (v1 relaxed with accrual on,
+## which left the fast states ~4 % away from their fixed point).
+abpa_baseline <- function(mod = abpa_model(), passes = 4, bron0 = 3.0) {
+  m <- init(param(mod, kb1 = 0, kb2 = 0), BRON = bron0)
+  for (k in seq_len(passes)) {
+    o <- mrgsim(m, end = 730, delta = 730, rtol = 1e-9, atol = 1e-12)
+    st <- as.list(as.data.frame(o)[2, names(as.list(init(m)))])
+    st$BRON <- bron0; st$BMD <- 1; st$HBA1C <- param(m)$a1c0
+    for (a in ABPA_ACCUM) st[[a]] <- 0
+    m <- do.call(init, c(list(m), st))
+  }
+  do.call(init, c(list(mod), as.list(init(m))))
+}
+
+## re-scale IgE secretion so the untreated steady state has a chosen total IgE
+abpa_with_ige <- function(target_iu, mod = abpa_model()) {
+  k <- param(mod)$kige
+  m <- mod
+  for (i in 1:4) {
+    m <- abpa_baseline(param(mod, kige = k))
+    got <- init(m)$TI / ABPA_IGE_IU_TO_NM
+    k <- k * target_iu / got
+  }
+  abpa_baseline(param(mod, kige = k))
+}
+
 ## ---------------------------------------------------------------------------
-## if (FALSE) {   ## <- unwrap to use
-##
-## abpa_scenario <- function(name, days = 364, wt = 70) {
-##   ev0 <- function(...) mrgsolve::ev(...)
-##   bind <- function(...) do.call(c, Filter(Negate(is.null), list(...)))
-##
-##   itra <- ev0(time = 0, amt = 400, cmt = "AITR", ii = 1, addl = days - 1)
-##   vori <- ev0(time = 0, amt = 400, cmt = "AVOR", ii = 1, addl = days - 1)
-##   amb  <- ev0(time = 0, amt = 10,  cmt = "AMB",  ii = 2, addl = days/2 - 1)
-##   bud  <- ev0(time = 0, amt = 1.6, cmt = "ABUD", ii = 1, addl = days - 1)
-##   oma  <- function(mg) ev0(time = 0, amt = mg, cmt = "OMAD", ii = 14,
-##                            addl = floor(days/14) - 1)
-##   mepo <- ev0(time = 0, amt = 100, cmt = "MEPD", ii = 28, addl = floor(days/28) - 1)
-##   dupi <- ev0(time = 0, amt = 300, cmt = "DUPD", ii = 14, addl = floor(days/14) - 1)
-##   benr <- c(ev0(time = 0,  amt = 30, cmt = "BEND", ii = 28, addl = 2),
-##             ev0(time = 84, amt = 30, cmt = "BEND", ii = 56,
-##                 addl = floor((days - 84)/56) - 1))
-##   ## ISHAM medium-dose taper: 0.5 mg/kg/d x 2 wk, alternate-day x 8 wk,
-##   ## then -5 mg every 2 wk to zero by ~5 months
-##   isham <- function() {
-##     d0 <- 0.5*wt; out <- NULL
-##     for (day in 0:(days - 1)) {
-##       dose <- if (day < 14) d0
-##               else if (day < 70) { if ((day - 14) %% 2 == 0) d0 else 0 }
-##               else if (day < 154) max(d0 - 5*((day - 70) %/% 14 + 1), 0)
-##               else 0
-##       if (dose > 0) out <- c(out, ev0(time = day, amt = dose, cmt = "APRD"))
-##     }
-##     out
-##   }
-##   maint <- ev0(time = 0, amt = 10, cmt = "APRD", ii = 1, addl = days - 1)
-##
-##   switch(name,
-##     untreated       = ev0(time = 0, amt = 0, cmt = "AITR"),
-##     pred_isham      = isham(),
-##     pred_maint      = maint,
-##     itraconazole    = itra,
-##     pred_itra       = c(isham(), itra),
-##     voriconazole    = vori,
-##     neb_amb         = amb,
-##     omalizumab      = oma(375),
-##     omalizumab_flux = oma(1200),
-##     mepolizumab     = mepo,
-##     benralizumab    = benr,
-##     dupilumab       = dupi,
-##     dupi_itra       = c(dupi, itra),
-##     bud_itra        = c(bud, itra),
-##     lavage_itra     = itra,   ## plug removal is a state reset, not an event:
-##                               ## use  init(FPLG = 0.05*FPLG, PLUG = 0.05*PLUG)
-##     triple          = c(isham(), itra, dupi),
-##     stop("unknown scenario: ", name))
-## }
-##
-## }  ## end if (FALSE)
+##  dosing
 ## ---------------------------------------------------------------------------
-##
-## READ THIS BEFORE PLOTTING ANYTHING FROM AN OMALIZUMAB ARM
-## --------------------------------------------------------
-## IGE_TOTAL and IGE_FREE move in OPPOSITE directions on omalizumab.  Total IgE
-## rises about three-fold while free IgE falls about 96%.  Any figure, table or
-## response criterion built on total IgE will score a working drug as a failure.
-## This is not a bug and it is not a parameter choice: it follows from
-## kelCX < kdegE, which is guaranteed as long as an IgG-like complex is cleared
-## more slowly than free IgE.  Sweep kelCX over any plausible range and the
-## direction never changes; only the size does.
-##
-## READ THIS BEFORE INTERPRETING ANY ITRACONAZOLE ARM
-## -------------------------------------------------
-## If the arm also contains a corticosteroid, part of what looks like antifungal
-## efficacy is the CYP3A4 interaction raising steroid exposure.  Run the same
-## arm with param(DDI_OFF = 1) to see how much.  On a prednisolone backbone the
-## AUC rise is small (1.12x); on inhaled budesonide it is 4x, and there the
-## interaction accounts for essentially the whole apparent benefit -- and can
-## also produce adrenal suppression on its own, with nothing in the disease
-## model having changed.
-## ===========================================================================
+## ISHAM medium-dose prednisolone: 0.5 mg/kg/d x 2 wk, 0.5 mg/kg alternate days
+## x 8 wk, then -5 mg every 2 wk to zero (about 5 months in all)
+isham_taper <- function(days = 364, wt = 70, start = 0) {
+  d0 <- 0.5 * wt; tt <- c(); aa <- c()
+  for (day in 0:(days - 1)) {
+    dose <- if (day < 14) d0
+            else if (day < 70) { if ((day - 14) %% 2 == 0) d0 else 0 }
+            else if (day < 154) max(d0 - 5 * ((day - 70) %/% 14 + 1), 0)
+            else 0
+    if (dose > 0) { tt <- c(tt, start + day); aa <- c(aa, dose) }
+  }
+  if (!length(tt)) return(NULL)
+  as.ev(data.frame(time = tt, amt = aa, cmt = "APRD", evid = 1))
+}
+rep_ev <- function(amt, cmt, ii, from, to) {
+  n <- floor((to - from - 1e-9) / ii)
+  ev(time = from, amt = amt, cmt = cmt, ii = ii, addl = max(n, 0))
+}
+itra_ev <- function(from = 0, to = 364, mg = 200) rep_ev(mg, "AITR", 0.5, from, to)  # q12h
+bind_ev <- function(...) {
+  l <- Filter(Negate(is.null), list(...))
+  if (!length(l)) return(ev(time = 0, amt = 0, cmt = "AITR", evid = 2))
+  Reduce(c, l)
+}
+
+## 18 named arms (v1 list) + the two Agarwal trial designs
+abpa_scenario <- function(name, days = 364, wt = 70) {
+  switch(name,
+    untreated        = bind_ev(),
+    pred_isham       = isham_taper(days, wt),
+    pred_maint       = rep_ev(10, "APRD", 1, 0, days),
+    itraconazole     = itra_ev(0, days),
+    pred_itra        = bind_ev(isham_taper(days, wt), itra_ev(0, days)),
+    pred_itra_6m     = bind_ev(isham_taper(days, wt), itra_ev(0, min(days, 182))),
+    itra_4m          = itra_ev(0, min(days, 122)),
+    voriconazole     = rep_ev(200, "AVOR", 0.5, 0, days),
+    neb_amb          = rep_ev(10, "AMB", 2, 0, days),
+    omalizumab       = rep_ev(375, "OMAD", 14, 0, days),
+    omalizumab_750   = rep_ev(750, "OMAD", 28, 0, days),
+    omalizumab_flux  = rep_ev(1200, "OMAD", 14, 0, days),
+    mepolizumab      = rep_ev(100, "MEPD", 28, 0, days),
+    benralizumab     = bind_ev(ev(time = 0, amt = 30, cmt = "BEND", ii = 28, addl = 2),
+                               if (days > 84) rep_ev(30, "BEND", 56, 84, days)),
+    dupilumab        = bind_ev(ev(time = 0, amt = 600, cmt = "DUPD"),
+                               rep_ev(300, "DUPD", 14, 14, days)),
+    tezepelumab      = rep_ev(210, "TEZD", 28, 0, days),
+    dupi_itra        = bind_ev(abpa_scenario("dupilumab", days), itra_ev(0, days)),
+    bud_itra         = bind_ev(rep_ev(1.6, "ABUD", 1, 0, days), itra_ev(0, days)),
+    bud_alone        = rep_ev(1.6, "ABUD", 1, 0, days),
+    lavage_itra      = itra_ev(0, days),
+    triple           = bind_ev(isham_taper(days, wt), itra_ev(0, days),
+                               abpa_scenario("dupilumab", days)),
+    stop("unknown scenario: ", name))
+}
+
+## run one arm from the untreated steady state.  `lavage` empties 95 % of the
+## plug and its fungus at day 0 (a state reset, not a dose).
+abpa_run <- function(name, days = 364, mod = NULL, delta = 1, lavage = NULL,
+                     events = NULL, ...) {
+  if (is.null(mod)) mod <- abpa_base()
+  if (length(list(...))) mod <- param(mod, ...)
+  if (is.null(lavage)) lavage <- name %in% c("lavage_itra", "lavage")
+  if (isTRUE(lavage)) {
+    i0 <- init(mod)
+    mod <- init(mod, PLUG = 0.05 * i0$PLUG, FPLG = 0.05 * i0$FPLG)
+  }
+  e <- if (!is.null(events)) events else if (name == "lavage") bind_ev() else abpa_scenario(name, days)
+  as.data.frame(mrgsim(mod, events = e, end = days, delta = delta,
+                       rtol = 1e-7, atol = 1e-10, maxsteps = 1e6))
+}
+abpa_base <- function() {
+  if (is.null(.abpa_env$base)) .abpa_env$base <- abpa_baseline(abpa_model())
+  .abpa_env$base
+}
+at <- function(o, t, v) o[[v]][which.min(abs(o$time - t))]
+
+## ---------------------------------------------------------------------------
+##  the closed-form sanctuary threshold (linearisation at zero fungal burden)
+## ---------------------------------------------------------------------------
+erad_threshold <- function(p, plug, kout, gp = p$gp, f_pen = p$f_pen) {
+  kin <- p$kin_f * plug
+  stable <- function(E) {
+    j11 <- p$gl - kin - p$k_host - E
+    j22 <- gp - kout - f_pen * E
+    (j11 + j22 < 0) && (j11 * j22 - kout * kin > 0)
+  }
+  if (stable(0)) return(0)
+  hi <- 1; while (hi < 1e7 && !stable(hi)) hi <- hi * 2
+  if (!stable(hi)) return(NA_real_)
+  lo <- 0
+  for (i in 1:100) { mid <- (lo + hi) / 2; if (stable(mid)) hi <- mid else lo <- mid }
+  hi
+}
+
+## ---------------------------------------------------------------------------
+##  CYP3A4 interaction under the published study designs
+##  (itraconazole 200 mg once daily; victim dosed on the last day)
+## ---------------------------------------------------------------------------
+ddi_fold <- function(mod, itdays, amt, cmt, outv) {
+  tdose <- itdays - 1
+  est <- ev(time = tdose, amt = amt, cmt = cmt)
+  r <- lapply(c(TRUE, FALSE), function(w) {
+    e <- if (w) c(ev(time = 0, amt = 200, cmt = "AITR", ii = 1, addl = itdays - 1), est) else est
+    o <- as.data.frame(mrgsim(mod, events = e, start = tdose, end = tdose + 2,
+                              delta = 0.001, rtol = 1e-8, atol = 1e-14, obsonly = TRUE))
+    y <- o[[outv]]; t <- o$time
+    i1 <- which.min(abs(t - (tdose + 0.5))); i2 <- which.min(abs(t - (tdose + 0.75)))
+    c(sum(diff(t) * (head(y, -1) + tail(y, -1)) / 2),
+      (t[i2] - t[i1]) * log(2) / log(y[i1] / y[i2]))
+  })
+  c(fold = r[[1]][1] / r[[2]][1], t12 = r[[1]][2] / r[[2]][2])
+}
+abpa_ddi_trials <- function(mod = abpa_base()) {
+  ## midazolam IV probe: fm,CYP3A4 0.94, t1/2 2.5 h, routed through the MPRD slot
+  mdz <- param(mod, kel_mpred = log(2) / (2.5 / 24), s3A4h_mpred = 0.94)
+  rows <- list(
+    list("midazolam IV (index substrate)", ddi_fold(mdz, 4, 0.05 * 70 / 90, "MPRD", "MPRD"), 3.23, "fold", "calibration", "Olkkola 1996 PMID 8623953: IV midazolam CL -69 % on itraconazole"),
+    list("methylprednisolone 16 mg IV", ddi_fold(mod, 4, 16 / 90, "MPRD", "MPRD"), 2.6, "fold", "calibration", "Varis 1999 PMID 10426160"),
+    list("prednisolone 20 mg oral", ddi_fold(mod, 4, 20, "APRD", "PRED"), 1.24, "fold", "calibration", "Varis 2000 PMID 10853878"),
+    list("budesonide 1 mg inhaled", ddi_fold(mod, 5, 1, "ABUD", "BUD"), 4.2, "fold", "calibration", "Raaska 2002 PMID 12386638"),
+    list("methylprednisolone 16 mg oral", ddi_fold(mod, 4, 16, "AMPD", "MPRD"), 3.9, "fold", "held-out", "Varis 1998 PMID 9797792"))
+  out <- do.call(rbind, lapply(rows, function(r) data.frame(
+    victim = r[[1]], model_fold = unname(r[[2]]["fold"]), obs_fold = r[[3]],
+    model_t12_ratio = unname(r[[2]]["t12"]), role = r[[5]], source = r[[6]])))
+  out$obs_t12_ratio <- c(NA, 4.8 / 2.1, 1.29, 6.2 / 1.6, 4.4 / 1.9)
+  out
+}
+
+## ---------------------------------------------------------------------------
+##  52-week scenario table
+## ---------------------------------------------------------------------------
+abpa_summary <- function(o, name) {
+  e <- nrow(o)
+  data.frame(arm = name,
+             IgE_total_wk6 = at(o, 42, "IGE_TOTAL"), IgE_total_wk52 = o$IGE_TOTAL[e],
+             IgE_free_wk52 = o$IGE_FREE[e], EOSB = o$EOSB[e], PLUG_SCORE = o$PLUG_SCORE[e],
+             FTOT = o$FTOT[e], SANCT_FRAC = o$SANCT_FRAC[e], FEV1 = o$FEV1[e],
+             BRON = o$BRON[e], exac_1y = o$CHAZ[e], CORT = o$CORT[e], BMD = o$BMD[e],
+             HBA1C = o$HBA1C[e], CUM_PRED_mg = o$CUMO[e])
+}
+ABPA_ARMS <- c("untreated", "pred_isham", "pred_maint", "itraconazole", "pred_itra",
+               "voriconazole", "neb_amb", "omalizumab", "mepolizumab", "benralizumab",
+               "dupilumab", "tezepelumab", "dupi_itra", "bud_alone", "bud_itra",
+               "lavage_itra", "triple")
+abpa_scenarios <- function(days = 364) {
+  do.call(rbind, lapply(ABPA_ARMS, function(a) abpa_summary(abpa_run(a, days), a)))
+}
+
+## ---------------------------------------------------------------------------
+##  validation against clinical data (held-out unless marked calibration)
+## ---------------------------------------------------------------------------
+abpa_validate <- function() {
+  b  <- abpa_base(); i0 <- init(b)
+  u  <- abpa_run("untreated", 364)
+  pr <- abpa_run("pred_isham", 364)
+  pi <- abpa_run("pred_itra_6m", 364)
+  it <- abpa_run("itra_4m", 364)
+  ss <- abpa_run("itraconazole", 56, delta = 0.25)
+  om <- abpa_run("omalizumab", 364)
+  dec <- function(o, t) 100 * (1 - at(o, t, "IGE_TOTAL") / o$IGE_TOTAL[1])
+  pex <- function(o, t0, t1) 1 - exp(-(at(o, t1, "CHAZ") - at(o, t0, "CHAZ")))
+  ## Voskamp 2015: omalizumab 750 mg q4w x 4 months vs placebo, on background
+  ## therapy (here: prednisolone 10 mg/d maintenance in both arms)
+  bg <- rep_ev(10, "APRD", 1, 0, 120)
+  vo1 <- abpa_run("x", 120, events = bind_ev(bg, rep_ev(750, "OMAD", 28, 0, 120)))
+  vo0 <- abpa_run("x", 120, events = bg)
+  ## NEBULAMB: controlled after a 4-month attack treatment (ISHAM taper +
+  ## itraconazole), then nebulised L-AmB or placebo
+  ## (attack 4 months; L-AmB for 6 months; outcome over 24 months after randomisation)
+  ind <- bind_ev(isham_taper(852), itra_ev(0, 122))
+  nb1 <- abpa_run("x", 852, events = bind_ev(ind, rep_ev(10, "AMB", 2, 122, 304)))
+  nb0 <- abpa_run("x", 852, events = ind)
+  ## steroid-dependent patient (Stevens 2000): prednisolone 10 mg/d +/- itraconazole 16 wk
+  sd0 <- abpa_run("pred_maint", 112)
+  sd1 <- abpa_run("x", 112, events = bind_ev(rep_ev(10, "APRD", 1, 0, 112), itra_ev(0, 112)))
+  ## Laan 1993: prednisone 10 mg/d x 12 wk, tapered to zero by wk 20
+  laan <- Reduce(c, list(rep_ev(10, "APRD", 1, 0, 84), rep_ev(7.5, "APRD", 1, 84, 103),
+                         rep_ev(5, "APRD", 1, 103, 122), rep_ev(2.5, "APRD", 1, 122, 140)))
+  la <- abpa_run("x", 308, events = laan)
+  ss_tr <- min(ss$ITRA[ss$time >= 49])
+  ss_oh <- min(ss$OHIT[ss$time >= 49])
+  ## Stevens' composite also required a >=50 % steroid reduction, which a fixed
+  ## dose cannot show; only its IgE limb (>=25 % fall) is checked.
+  rows <- list(
+    c("Untreated total IgE (IU/mL)", i0$TI / ABPA_IGE_IU_TO_NM, 1000, 5000, "calibration", "ISHAM 2024 PMID 38423624; Agarwal 2014 PMID 24963741 (diagnostic >1000; typical 2000-5000)"),
+    c("Untreated blood eosinophils (/uL)", i0$EOSB, 500, 1500, "calibration", "ISHAM 2024 PMID 38423624 (>500/uL criterion)"),
+    c("Untreated FEV1 (% predicted)", u$FEV1[1], 55, 80, "calibration", "Agarwal 2018 PMID 29331473 / 2022 PMID 34503983 baseline spirometry"),
+    c("Itraconazole 200 mg BID trough, parent (mg/L)", ss_tr, 0.5, 2.0, "held-out", "Ashbee 2014 PMID 24379304; Poirier 1998 PMID 9884817 (trough >0.5 mg/L)"),
+    c("OH-itraconazole / itraconazole trough ratio", ss_oh / ss_tr, 1.3, 2.5, "held-out", "itraconazole PK references (section 5)"),
+    c("ISHAM prednisolone: total IgE fall at 6 wk (%)", dec(pr, 42), 35, 60, "held-out", "Agarwal 2022 PMID 34503983: mean 47.6 %"),
+    c("Prednisolone + itraconazole: total IgE fall at 6 wk (%)", dec(pi, 42), 33, 58, "held-out", "Agarwal 2022 PMID 34503983: mean 45.5 %"),
+    c("Itraconazole alone: total IgE fall at 6 wk (%)", dec(it, 42), 25, 60, "held-out", "Agarwal 2018 PMID 29331473: decline similar to prednisolone; 88 % composite response"),
+    c("ISHAM prednisolone: P(exacerbation) months 1.5-12", pex(pr, 42, 365), 0.20, 0.45, "held-out", "Agarwal 2022 PMID 34503983: 33 % at 12 months"),
+    c("Pred+itra vs pred: 12-month exacerbation risk ratio", pex(pi, 42, 365) / pex(pr, 42, 365), 0.40, 0.95, "held-out", "Agarwal 2022 PMID 34503983: 20.6 % vs 33 % (RR 0.62, p=0.054)"),
+    c("Omalizumab 750 mg q4w: exacerbation rate ratio (4 mo)", at(vo1, 120, "CHAZ") / at(vo0, 120, "CHAZ"), 0.10, 0.80, "held-out", "Voskamp 2015 PMID 25640470: 2 vs 12 events"),
+    c("Omalizumab 375 mg q2w: free IgE fall at 52 wk (%)", 100 * (1 - om$IGE_FREE[nrow(om)] / om$IGE_FREE[1]), 80, 99, "held-out", "Lowe 2009 PMID 19660004 (free IgE suppression on omalizumab)"),
+    c("Omalizumab 375 mg q2w: total IgE fold at 52 wk", om$IGE_TOTAL[nrow(om)] / om$IGE_TOTAL[1], 1.5, 5, "calibration", "Lowe 2009 PMID 19660004 (total IgE rises 2-5x)"),
+    c("NEBULAMB: L-AmB maintenance, 24-mo severe exacerbation risk ratio", pex(nb1, 122, 852) / pex(nb0, 122, 852), 0.70, 1.30, "held-out", "Godet 2022 PMID 34764182: 50.8 % vs 51.3 % (OR 0.98)"),
+    c("Prednisone 10 mg/d: trabecular lumbar BMD change at wk 20 (%)", 100 * (at(la, 140, "BMD") - 1), -9.5, -7.0, "calibration", "Laan 1993 PMID 8105737: -8.2 % (95 % CI -12.7 to -3.7)"),
+    c("After withdrawal: BMD recovery wk 20-44 (% points)", 100 * (at(la, 308, "BMD") - at(la, 140, "BMD")), 4.5, 6.0, "calibration", "Laan 1993 PMID 8105737: +5.3 % (95 % CI 0.7 to 9.9)"),
+    c("Steroid-dependent: itraconazole adds total IgE fall at 16 wk (%)", 100 * (1 - at(sd1, 112, "IGE_TOTAL") / at(sd0, 112, "IGE_TOTAL")), 2, 50, "held-out (direction)", "Stevens 2000 PMID 10717010: 46 % vs 19 % responders; a single patient can only show the direction")
+  )
+  df <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
+  names(df) <- c("check", "model", "low", "high", "role", "source")
+  df$model <- as.numeric(df$model); df$low <- as.numeric(df$low); df$high <- as.numeric(df$high)
+  df$pass <- df$model >= df$low & df$model <= df$high
+  df
+}
+
+## ---------------------------------------------------------------------------
+##  steady state, threshold, omalizumab, DDI decomposition, long-term
+## ---------------------------------------------------------------------------
+abpa_steady_check <- function() {
+  b <- abpa_base()
+  o <- mrgsim(param(b, kb1 = 0, kb2 = 0), end = 365, delta = 365, rtol = 1e-9, atol = 1e-12)
+  o <- as.data.frame(o)
+  fast <- c("AG", "TH2", "IL13", "IL5", "PC", "TI", "FCER", "EOSB", "EOSA", "EPX", "PLUG", "FLUM", "FPLG", "CORT")
+  max(abs(unlist(o[2, fast]) / unlist(o[1, fast]) - 1))
+}
+
+abpa_threshold <- function() {
+  b <- abpa_base(); p <- as.list(param(b)); i0 <- init(b)
+  u <- abpa_run("untreated", 1, delta = 1)
+  it <- abpa_run("itraconazole", 56, delta = 0.25)
+  kout <- u$KOUT_PLUG[1]
+  data.frame(kout_untreated = kout, plug = i0$PLUG,
+             Estar_fpen_0.05 = erad_threshold(p, i0$PLUG, kout, f_pen = 0.05),
+             Estar_fpen_0.10 = erad_threshold(p, i0$PLUG, kout),
+             Estar_fpen_0.20 = erad_threshold(p, i0$PLUG, kout, f_pen = 0.20),
+             E_lum_itra_ss = mean(it$E_LUM_CAP[it$time >= 49]),
+             Emax_class = p$Emax_af)
+}
+
+abpa_omalizumab_ladder <- function(ige = c(500, 1000, 2000, 3000, 5000)) {
+  do.call(rbind, lapply(ige, function(x) {
+    m <- abpa_with_ige(x)
+    o <- abpa_run("omalizumab", 364, mod = m, delta = 7)
+    e <- nrow(o)
+    data.frame(baseline_IgE = x, free_IgE_fall_pct = 100 * (1 - o$IGE_FREE[e] / o$IGE_FREE[1]),
+               free_IgE_ngmL = o$IGE_FREE_NG[e], effector_fall_pct = 100 * (1 - o$EFFECTOR[e] / o$EFFECTOR[1]),
+               total_IgE_fold = o$IGE_TOTAL[e] / o$IGE_TOTAL[1])
+  }))
+}
+
+## fixed steroid backbone +/- itraconazole; DDI and antifungal switched separately
+abpa_ddi_decomposition <- function(days = 364) {
+  bb <- list(prednisolone_10mg = rep_ev(10, "APRD", 1, 0, days),
+             methylpred_8mg = rep_ev(8, "AMPD", 1, 0, days),
+             budesonide_inh_1600ug = rep_ev(1.6, "ABUD", 1, 0, days))
+  do.call(rbind, lapply(names(bb), function(n) {
+    s0 <- abpa_run("x", days, events = bb[[n]])
+    s1 <- abpa_run("x", days, events = bind_ev(bb[[n]], itra_ev(0, days)))
+    sD <- abpa_run("x", days, events = bind_ev(bb[[n]], itra_ev(0, days)), DDI_OFF = 1)
+    sA <- abpa_run("x", days, events = bind_ev(bb[[n]], itra_ev(0, days)), AF_OFF = 1)
+    e <- nrow(s0)
+    data.frame(backbone = n, AUC_peq_fold = s1$AUCP[e] / s0$AUCP[e],
+               AUC_GR_fold = s1$AUCCS[e] / s0$AUCCS[e],
+               dFEV1_total = s1$FEV1[e] - s0$FEV1[e],
+               dFEV1_antifungal_only = sD$FEV1[e] - s0$FEV1[e],
+               dFEV1_DDI_only = sA$FEV1[e] - s0$FEV1[e],
+               cortisol_with_itra = s1$CORT[e], cortisol_without = s0$CORT[e])
+  }))
+}
+
+abpa_lavage <- function(days = 364) {
+  u <- abpa_base(); f0 <- init(u)$FPLG
+  do.call(rbind, lapply(list(c("lavage", "lavage alone"), c("lavage_itra", "lavage + itraconazole"),
+                             c("lavage_dupi_itra", "lavage + itraconazole + dupilumab")), function(a) {
+    o <- if (a[1] == "lavage_dupi_itra") abpa_run("x", days, events = abpa_scenario("dupi_itra", days), lavage = TRUE)
+         else abpa_run(a[1], days)
+    t50 <- o$time[which(o$FPLG >= 0.5 * f0)[1]]
+    data.frame(arm = a[2], day_sanctuary_half_refilled = ifelse(is.na(t50), NA, t50),
+               FPLG_wk52 = o$FPLG[nrow(o)])
+  }))
+}
+
+abpa_longterm <- function(years = 5) {
+  d <- round(365 * years)
+  ## rescue prednisolone: 2-week 0.5 mg/kg burst every time a further expected
+  ## exacerbation accrues is not expressible as a fixed schedule; v1 used
+  ## bursts every 6 months, kept here
+  rescue <- Reduce(c, lapply(seq(0, d - 1, by = 182), function(t0) rep_ev(35, "APRD", 1, t0, t0 + 14)))
+  arms <- list(untreated = bind_ev(), intermittent_pred = rescue,
+               itraconazole = itra_ev(0, d), dupilumab = abpa_scenario("dupilumab", d),
+               dupi_itra = abpa_scenario("dupi_itra", d), pred_10mg = rep_ev(10, "APRD", 1, 0, d))
+  do.call(rbind, lapply(names(arms), function(n) {
+    o <- abpa_run("x", d, events = arms[[n]], delta = 7); e <- nrow(o)
+    data.frame(arm = n, BRON = o$BRON[e], dBRON = o$BRON[e] - o$BRON[1], FEV1 = o$FEV1[e],
+               exacerbations = o$CHAZ[e], cum_pred_mg = o$CUMO[e], BMD = o$BMD[e])
+  }))
+}
+
+## ---------------------------------------------------------------------------
+##  main
+## ---------------------------------------------------------------------------
+main_abpa <- function(write_csv = TRUE, dir = ".") {
+  t0 <- Sys.time()
+  op <- options(width = 200, digits = 4); on.exit(options(op))
+  cat("== ABPA QSP v2 ==\n")
+  cat("\n[1] steady state: max relative drift of 14 fast states over 1 y (structure frozen):",
+      signif(abpa_steady_check(), 3), "\n")
+  b <- abpa_base(); i0 <- init(b)
+  cat("    untreated: total IgE", round(i0$TI / ABPA_IGE_IU_TO_NM), "IU/mL, eos", round(i0$EOSB),
+      "/uL, plug", round(i0$PLUG, 3), ", FLUM", signif(i0$FLUM, 3), ", FPLG", signif(i0$FPLG, 3), "\n")
+  cat("\n[2] sanctuary threshold\n"); print(abpa_threshold())
+  cat("\n[3] CYP3A4 interaction under the published designs\n"); ddi <- abpa_ddi_trials(); print(ddi)
+  cat("\n[4] 52-week scenarios\n"); sc <- abpa_scenarios(); print(sc, row.names = FALSE)
+  cat("\n[5] DDI decomposition on a fixed steroid backbone (52 wk)\n"); print(abpa_ddi_decomposition(), row.names = FALSE)
+  cat("\n[6] omalizumab ladder (375 mg q2w)\n"); print(abpa_omalizumab_ladder(), row.names = FALSE)
+  cat("\n[7] lavage\n"); print(abpa_lavage(), row.names = FALSE)
+  cat("\n[8] 5-year arms\n"); print(abpa_longterm(), row.names = FALSE)
+  cat("\n[9] clinical validation\n"); v <- abpa_validate(); print(v[, c("check", "model", "low", "high", "role", "pass")], row.names = FALSE)
+  cat("\n    passed", sum(v$pass), "/", nrow(v), "\n")
+  if (write_csv) {
+    cal <- rbind(
+      data.frame(check = paste0("DDI fold: ", ddi$victim), model = ddi$model_fold, low = ddi$obs_fold * 0.8,
+                 high = ddi$obs_fold * 1.25, role = ddi$role, source = ddi$source,
+                 pass = ddi$model_fold >= ddi$obs_fold * 0.8 & ddi$model_fold <= ddi$obs_fold * 1.25),
+      data.frame(check = paste0("DDI t1/2 ratio: ", ddi$victim[-1]), model = ddi$model_t12_ratio[-1],
+                 low = ddi$obs_t12_ratio[-1] * 0.8, high = ddi$obs_t12_ratio[-1] * 1.25, role = "held-out",
+                 source = ddi$source[-1],
+                 pass = ddi$model_t12_ratio[-1] >= ddi$obs_t12_ratio[-1] * 0.8 & ddi$model_t12_ratio[-1] <= ddi$obs_t12_ratio[-1] * 1.25),
+      v)
+    write.csv(cal, file.path(dir, "abpa_calibration.csv"), row.names = FALSE)
+  }
+  cat("\nrun time", round(as.numeric(difftime(Sys.time(), t0, units = "secs"))), "s\n")
+  invisible(list(ddi = ddi, scenarios = sc, validation = v))
+}
+
+if (sys.nframe() == 0L && !interactive()) main_abpa()
