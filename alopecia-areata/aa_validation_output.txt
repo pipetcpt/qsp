@@ -1,0 +1,100 @@
+== Alopecia areata QSP v2 — validation output ==
+
+== PK (typical patient, steady state) ==
+$baricitinib_4mg
+  Cmax   Tmax   Cmin   Cavg t_half  AUC24 
+ 47.14   1.10   1.10   9.80   7.11 235.29 
+
+$ritlecitinib_50mg
+  Cmax   Tmax   Cmin   Cavg t_half 
+277.41   0.80   0.00  30.46   1.17 
+
+$tofacitinib_5mg_bid
+  Cmax   Tmax   Cmin   Cavg t_half 
+ 35.61   0.90   3.60  15.60   3.25 
+
+
+== Virtual-trial responder rates (n = 400, seed 2026) ==
+            SALT20 SALT10 SALT50pct SALT30pct dSALT
+placebo36      4.0    4.0       4.2       5.8  -4.0
+bari2_36      21.0   12.5      36.8      51.5 -31.4
+bari4_36      38.0   27.0      57.2      69.8 -44.6
+placebo24      2.0    1.2       4.0       4.2  -3.1
+ritl10         5.0    2.0      10.5      22.8 -14.2
+ritl30        13.8    6.2      31.8      49.2 -27.8
+ritl50        23.8   10.8      45.5      62.5 -36.1
+ritl200_30    18.5    7.5      37.5      56.5 -32.1
+ritl200_50    29.0   11.8      50.0      67.0 -39.3
+tofa5bid_12   13.5    1.5      48.0      67.2 -36.3
+
+== BRAVE-AA1 randomised withdrawal (4 mg) ==
+                     n_resp                    lost_4wk 
+                      177.0                         0.0 
+                   lost_8wk               lost_by_wk152 
+                        7.9                        86.4 
+maintained_wk104_continuous                  recaptured 
+                      100.0                        99.3 
+
+== Typical patient (SALT0 85), week 36 ==
+                regimen SALT  TEFF CXCL10   MHC   TRM
+1               Placebo 85.0 1.000  1.000 1.000 1.000
+2   Baricitinib 2 mg qd 52.2 0.630  0.572 0.566 0.862
+3   Baricitinib 4 mg qd 31.5 0.452  0.383 0.377 0.776
+4 Ritlecitinib 50 mg qd 31.4 0.403  0.404 0.409 0.729
+5  Tofacitinib 5 mg bid  9.4 0.214  0.173 0.175 0.602
+
+== Calibration / held-out checks ==
+                                                          check  model  low
+1            Untreated fixed point: max relative drift over 3 y   0.00  0.0
+2                                          Baricitinib Tmax (h)   1.10  0.5
+3                                   Ritlecitinib 50 mg t1/2 (h)   1.17  0.9
+4                                 Tofacitinib 5 mg bid t1/2 (h)   3.25  2.5
+5                          BRAVE-AA1 wk36 SALT<=20, placebo (%)   4.00  3.5
+6                 BRAVE-AA1 wk36 SALT<=20, baricitinib 2 mg (%)  21.00 18.0
+7                 BRAVE-AA1 wk36 SALT<=20, baricitinib 4 mg (%)  38.00 33.0
+8                          BRAVE-AA2 wk36 SALT<=20, placebo (%)   6.75  1.0
+9                 BRAVE-AA2 wk36 SALT<=20, baricitinib 2 mg (%)  24.25 14.0
+10                BRAVE-AA2 wk36 SALT<=20, baricitinib 4 mg (%)  41.25 30.0
+11                ALLEGRO wk24 SALT<=20, ritlecitinib 50 mg (%)  23.75 18.0
+12                           ALLEGRO wk24 SALT<=20, placebo (%)   2.00  0.0
+13                ALLEGRO wk24 SALT<=20, ritlecitinib 30 mg (%)  13.75  9.0
+14              ALLEGRO wk24 SALT<=20, 200 mg load -> 50 mg (%)  29.00 25.0
+15              ALLEGRO wk24 SALT<=20, 200 mg load -> 30 mg (%)  18.50 16.0
+16       ALLEGRO phase 2a wk24 SALT30, 200 mg load -> 50 mg (%)  67.00 38.0
+17                    ALLEGRO phase 2a wk24 SALT30, placebo (%)   4.25  0.0
+18  ALLEGRO phase 2a wk24 dSALT vs placebo, 200->50 mg (points)  36.21 18.8
+19     Tofacitinib 5 mg bid, >=50% SALT improvement at 3 mo (%)  48.00 20.0
+20           BRAVE-AA1 withdrawal: lost benefit by 4 wk off (%)   0.00  0.0
+21           BRAVE-AA1 withdrawal: lost benefit by 8 wk off (%)   7.91  3.0
+22              BRAVE-AA1 withdrawal: lost benefit by wk152 (%)  86.44 65.0
+23 BRAVE 4 mg wk52 responders maintaining SALT<=20 at wk104 (%) 100.00 82.0
+24               BRAVE-AA1 retreatment: recaptured SALT<=20 (%)  99.35 60.0
+25     Tofacitinib responders: median weeks to relapse off drug  15.00  4.0
+       high           role  pass
+1  1.00e-06     structural  TRUE
+2  1.60e+00         fitted  TRUE
+3  2.50e+00         fitted  TRUE
+4  4.00e+00         fitted  TRUE
+5  9.00e+00         fitted  TRUE
+6  2.80e+01         fitted  TRUE
+7  4.40e+01         fitted  TRUE
+8  8.00e+00       held out  TRUE
+9  2.70e+01       held out  TRUE
+10 4.40e+01       held out  TRUE
+11 2.80e+01         fitted  TRUE
+12 5.00e+00       held out  TRUE
+13 1.90e+01       held out  TRUE
+14 3.70e+01       held out  TRUE
+15 2.80e+01       held out  TRUE
+16 6.20e+01 fitted (shape) FALSE
+17 9.00e+00       held out  TRUE
+18 4.35e+01 fitted (shape)  TRUE
+19 4.40e+01       held out FALSE
+20 5.00e+00         fitted  TRUE
+21 2.50e+01         fitted  TRUE
+22 9.50e+01         fitted  TRUE
+23 1.00e+02       held out  TRUE
+24 1.00e+02       held out  TRUE
+25 1.40e+01       held out FALSE
+
+22/25 checks pass
