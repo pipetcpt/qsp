@@ -1,0 +1,240 @@
+
+====================================================================================================
+1. MODEL LOADS, COMPILES AND HAS AN EXACT DRUG-FREE STEADY STATE
+====================================================================================================
+mrgsolve 2.0.1 | R R version 4.3.3 (2024-02-29)
+compartments: 32 | parameters: 112
+S1     number of ODE compartments                                    32.0000  [32, 32]          PASS 
+S2     drug-free LVEF at day 0 (%)                                   62.0000  [61.99, 62.01] %        PASS 
+S3     drug-free LVEF drift over 10 y (points)                        0.0000  [0, 1e-06] pts      PASS exact fixed point
+S4     drug-free myocyte pool at 10 y                                 1.0000  [1, 1]          PASS 
+S5     drug-free max ROS over 10 y                                    0.0000  [0, 1e-09]          PASS 
+S6     drug-free max fibrosis over 10 y                               0.0000  [0, 1e-09]          PASS 
+S7     drug-free NT-proBNP (pg/mL)                                   33.3333  [33.2, 33.4] pg/mL    PASS KBIN/KBOUT
+S8     drug-free hs-cTnI (ng/L)                                       1.5000  [1.49, 1.51] ng/L     PASS assay baseline
+S9     drug-free |GLS| (%)                                           20.5000  [20.49, 20.51] %        PASS 
+S10    no NaN in a 10-year drug-free run                              0.0000  [0, 0]          PASS 
+S11    20-cycle run: min LVEF stays positive                         39.9769  [1, 62] %        PASS 
+S12    20-cycle run: myocyte pool stays in [0,1]                      1.0000  [1, 1]          PASS 
+S13    20-cycle run: fibrosis stays < 1                               0.4499  [0, 1]          PASS 
+S14    20-cycle run: all outputs finite                               0.0000  [0, 0]          PASS 
+
+====================================================================================================
+2. DOXORUBICIN AND METABOLITE PK (labels and clinical PK studies)
+====================================================================================================
+P1     doxorubicin AUC, 60 mg/m2 (ug*h/mL)                            2.0001  [1.5, 2.6] ug*h/mL  PASS obs 1.6-2.4 (Robert; Speth)
+P2     doxorubicin Cmax, 60 mg/m2 bolus (mg/L)                        1.8000  [1, 5] mg/L     PASS obs 1-5 after bolus
+P3     doxorubicin terminal t1/2 (h)                                 53.8815  [20, 60] h        PASS obs 20-48 h
+P4     doxorubicinol AUC / parent AUC                                 2.1475  [0.8, 3] ratio    PASS metabolite AUC >= parent
+P5     PLD free-drug Cmax / conventional Cmax                         0.0021  [0, 0.2] ratio    PASS encapsulation removes the peak
+P6     liposome carrier t1/2 (d)                                      3.1507  [2.5, 4] d        PASS obs ~2-3 d (Doxil label 45-90 h)
+P7     dexrazoxane t1/2 (h)                                           2.5205  [1.5, 3.5] h        PASS obs 2-4 h
+P8     Top2b nadir after one dexrazoxane dose                         0.0322  [0, 0.15] fraction PASS near-complete degradation
+P9     Top2b recovery 7 d after the dose                              0.8961  [0.7, 1] fraction PASS t1/2 2 d resynthesis
+P10    trastuzumab terminal t1/2 (d)                                  9.2420  [7, 30] d        PASS obs 12-28 d
+P11    trastuzumab steady-state trough (mg/L)                        50.1985  [15, 90] mg/L     PASS obs ~60-70 mg/L q3w (HERA)
+
+====================================================================================================
+3. EXPOSURE METRICS: PEAK-DRIVEN VS AUC-DRIVEN ARMS
+====================================================================================================
+# A tibble: 5 × 9
+  scenario    CTRCD_pct HF_pct peak_nuclear peak_P53 peak_CH AUC_CH MYO24m EF12m
+  <chr>           <dbl>  <dbl>        <dbl>    <dbl>   <dbl>  <dbl>  <dbl> <dbl>
+1 DOX480           36    6.88       11.0     0.856    0.243    26.7  0.929  55.3
+2 DOX480_WEE…      17.8  1.38        3.66    0.288    0.180    26.7  0.963  58.4
+3 DOX480_INF…      13    0.5         0.598   0.105    0.239    26.7  0.972  59.4
+4 DOX480_PLD        2.5  0.125       0.0948  0.00374  0.0554   13.3  0.998  62.2
+5 DOX480_DEX       16.6  1.12       11.0     0.336    0.243    26.7  0.964  58.5
+E1     retained-pool AUC: 72-h infusion / push                        1.0000  [0.95, 1.05] ratio    PASS AUC is unchanged
+E2     retained-pool AUC: weekly / push                               1.0000  [0.95, 1.05] ratio    PASS 
+E3     nuclear peak: push / 72-h infusion                            18.3136  [5, 50] fold     PASS the peak-reading arm collapses
+E4     p53 memory: push / 72-h infusion                               8.1848  [3, 20] fold     PASS 
+E5     dexrazoxane does NOT change the nuclear peak                   1.0000  [0.95, 1.05] ratio    PASS it acts on Top2b, not on exposure
+E6     dexrazoxane cuts the p53 memory                                0.6076  [0.4, 0.9] fraction PASS 
+E7     PLD lowers BOTH peak and retained AUC                          0.5000  [0.2, 0.8] ratio    PASS 
+E8     cardiac metabolite accumulates across 8 cycles                 2.4522  [1.5, 3.5] fold     PASS t1/2 28 d pool
+
+====================================================================================================
+4. DOSE-INCIDENCE CURVE vs VON HOFF 1979 AND CARDINALE 2015
+====================================================================================================
+# A tibble: 7 × 6
+  cum_dose cycles CTRCD_pct HF_pct dEF12m mean_nadir
+     <dbl>  <dbl>     <dbl>  <dbl>  <dbl>      <dbl>
+1      120      2       6    0.125   2.18       58.1
+2      240      4      13.8  0.75    4.80       55.2
+3      300      5      17.4  1.5     5.85       54.1
+4      360      6      23.9  2.5     6.83       53.1
+5      420      7      29.8  4.12    7.82       52.1
+6      480      8      36    6.88    8.85       51.0
+7      600     10      47.2 12.8    11.1        48.8
+D1     overt HF (LVEF<40%) at 300 mg/m2 (%)                           1.5000  [0.2, 4] %        PASS Von Hoff ~2%
+D2     overt HF at 420 mg/m2 (%)                                      4.1250  [1, 8] %        PASS Von Hoff 3-5% at 400
+D3     overt HF at 600 mg/m2 (%)                                     12.7500  [5, 25] %        PASS Von Hoff 7-18% at 550
+D4     CTRCD is monotone in cumulative dose                           1.0000  [1, 1]          PASS 
+D5     no discontinuity at the 450 mg/m2 'threshold'                  1.7931  [1, 3] ratio    PASS smooth curve, no switch
+D6     CTRCD at 240 mg/m2 (%)                                        13.7500  [5, 25] %        PASS Cardinale 2015: 9% overall
+$reach
+                   marker reached_pct median_day
+1       hs-cTnI > 14 ng/L   100.00000       25.0
+2 GLS relative fall > 15%    83.83333      114.0
+3            CTRCD (LVEF)    33.00000      179.5
+
+$gls_lead
+[1] 87.5
+
+$tni_lead
+[1] 157.5
+
+$tni_npv
+# A tibble: 2 × 3
+  TNI_pos CTRCD_pct     n
+  <lgl>       <dbl> <int>
+1 FALSE        17.3   301
+2 TRUE         48.8   299
+
+D7     median day of CTRCD at 480 mg/m2                             179.5000  [60, 300] d        PASS Cardinale: median 3.5 months
+
+====================================================================================================
+5. WHAT MOVES FIRST — TROPONIN, STRAIN, THEN LVEF
+====================================================================================================
+B1     patients reaching hs-cTnI > 14 ng/L (%)                      100.0000  [80, 100] %        PASS troponin rises in nearly all
+B2     median day of first cTnI > 14 ng/L                            25.0000  [1, 60] d        PASS cycle 1-2
+B3     median day of a 15% relative GLS fall                        114.0000  [60, 200] d        PASS 
+B4     GLS lead time over CTRCD (d)                                  87.5000  [30, 200] d        PASS 
+B5     troponin lead time over CTRCD (d)                            157.5000  [60, 300] d        PASS 
+B6     negative predictive value of cTnI <= 40 ng/L (%)              82.7243  [70, 95] %        PASS Cardinale troponin-guided strategy
+B7     CTRCD if cTnI > 40 vs <= 40 (fold)                             2.8265  [1.5, 6] fold     PASS 
+  day myocyte_loss_pct GLS_drop_pct
+1 159          5.18358     19.68007
+B8     myocyte loss when LVEF has fallen only 5 points (%)            5.1836  [2, 12] %        PASS LVEF is a lagging indicator
+B9     GLS fall at that same moment (%)                              19.6801  [10, 35] %        PASS 
+
+====================================================================================================
+6. SCHEDULE, FORMULATION AND DEXRAZOXANE vs THE COCHRANE REVIEWS
+====================================================================================================
+          scenario CTRCD_pct HF_pct RR_vs_DOX480
+1           DOX240    13.750  0.750   0.38194444
+2           DOX360    23.875  2.500   0.66319444
+3           DOX480    36.000  6.875   1.00000000
+4     DOX480_INF72    13.000  0.500   0.36111111
+5    DOX480_WEEKLY    17.750  1.375   0.49305556
+6       DOX480_PLD     2.500  0.125   0.06944444
+7       DOX480_DEX    16.625  1.125   0.46180556
+8       DOX480_STA    16.125  2.000   0.44791667
+9  DOX480_STA_LATE    34.500  6.000   0.95833333
+10    DOX480_ACEBB    10.250  1.625   0.28472222
+11      DOX480_ALL     0.375  0.000   0.01041667
+12     DOX240_TSEQ    24.500  5.125   0.68055556
+13    DOX240_TCONC    54.500 20.875   1.51388889
+14      TRAS_ALONE     4.750  0.250   0.13194444
+C1     72-h infusion: CTRCD RR vs push                                0.3611  [0.1, 0.6] RR       PASS Cochrane HF RR 0.27
+C2     weekly fractionation: CTRCD RR                                 0.4931  [0.2, 0.8] RR       PASS 
+C3     liposomal: CTRCD RR                                            0.0694  [0.01, 0.35] RR       PASS Cochrane HF RR 0.20; model optimistic
+C4     dexrazoxane: CTRCD RR                                          0.4618  [0.2, 0.7] RR       PASS Cochrane HF RR 0.29
+C5     dexrazoxane: overt-HF RR                                       0.1636  [0, 0.45] RR       PASS 
+C6     statin during chemotherapy: CTRCD RR                           0.4479  [0.25, 0.7] RR       PASS STOP-CA 9% vs 22% = RR 0.41
+C7     statin started after chemotherapy: CTRCD RR                    0.9583  [0.75, 1.1] RR       PASS upstream lever, no late benefit
+C8     ACEi+BB from day 0: CTRCD RR                                   0.2847  [0.1, 0.6] RR       PASS OVERCOME/PRADA direction
+C9     full protection stack: CTRCD (%)                               0.3750  [0, 3] %        PASS upper bound, never tested
+C10    iso-cardiotoxic dose with dexrazoxane (mg/m2)                480.0000  [400, 700] mg/m2    PASS unprotected reference 240 mg/m2
+
+====================================================================================================
+7. UPSTREAM vs DOWNSTREAM TIMING, AND THE REVERSIBILITY WINDOW
+====================================================================================================
+# A tibble: 7 × 4
+  strategy             CTRCD_pct EF12m EF24m
+  <chr>                    <dbl> <dbl> <dbl>
+1 no protection             33    53.6  52.0
+2 statin during chemo       17.8  57.3  55.1
+3 statin after chemo        31.5  53.9  52.2
+4 ACEi+BB during chemo       9    57.6  56.4
+5 ACEi+BB after chemo       14.8  56.6  55.6
+6 ARNI after chemo          14.2  57.7  56.9
+7 SGLT2i during chemo       24.7  55.3  53.3
+T1     statin during / statin after (CTRCD ratio)                     0.5661  [0.2, 0.8] ratio    PASS the same drug, moved in time
+T2     ACEi+BB after chemo still works (RR vs none)                   0.4495  [0.2, 0.8] RR       PASS 
+T3     ARNI after chemo gives the best 24-month LVEF                  1.0000  [1, 1]          PASS 
+# A tibble: 7 × 6
+  start_day     n EF_start EF_12mo_later recovered_pct FIB_at_start
+      <dbl> <int>    <dbl>         <dbl>         <dbl>        <dbl>
+1        60   147     57.7          50.0          57.8       0.0226
+2        90   147     55.2          49.6          55.8       0.0619
+3       120   147     52.0          49.2          54.4       0.119 
+4       180   147     45.3          48.6          46.3       0.253 
+5       270   147     43.5          48.2          41.5       0.364 
+6       365   147     43.9          47.9          38.8       0.389 
+7       540   147     44.1          47.6          32.7       0.393 
+W1     recovery is monotone in start day                              1.0000  [1, 1]          PASS Cardinale 2010 direction
+W2     recovery at day 60 (%)                                        57.8231  [40, 75] %        PASS Cardinale: 64% within 2 months
+W3     recovery at day 540 (%)                                       32.6531  [10, 45] %        PASS Cardinale: ~0% after 6 months - model is shallower
+W4     fibrosis at day 60 vs day 540 (fold)                          17.3598  [5, 40] fold     PASS the clock the window actually follows
+W5     the recovery drop tracks fibrosis, not elapsed time           -0.9695  [-1, -0.9] r        PASS 
+
+====================================================================================================
+8. TRASTUZUMAB, METABOLISER STATUS AND THE HIGH-RISK PHENOTYPE
+====================================================================================================
+      scenario CTRCD_pct     HF_pct   maxfall     regain     myo24
+1       DOX240 15.833333  0.6666667  5.524422 -0.8522777 0.9645907
+2   TRAS_ALONE  4.833333  0.1666667  3.538502  0.7276283 0.9919606
+3  DOX240_TSEQ 24.166667  6.0000000  8.518123  2.2018507 0.9546932
+4 DOX240_TCONC 49.833333 19.3333333 13.785423  3.7838985 0.9078320
+  additive_prediction     excess
+1            9.062924 -3.5385022
+2            9.062924 -5.5244220
+3            9.062924 -0.5448013
+4            9.062924  4.7224991
+H1     trastuzumab alone: CTRCD (%)                                   4.8333  [1, 10] %        PASS HERA/NSABP dysfunction 3-7%
+H2     sequential AC->T: overt HF (%)                                 6.0000  [1, 10] %        PASS NSABP B-31 CHF 4.1%
+H3     sequential is additive (excess LVEF points)                   -0.5448  [-2, 1.5] pts      PASS 
+H4     concurrent is supra-additive (excess LVEF points)              4.7225  [2, 10] pts      PASS why concurrent use was abandoned
+H5     trastuzumab injury is reversible after washout (pts regained)     0.7276  [0.2, 3] pts      PASS 
+H6     anthracycline injury is not (pts regained)                    -0.8523  [-3, 0] pts      PASS 
+# A tibble: 5 × 6
+     FM CTRCD_pct mean_nadir peak_CHM peak_ROS EF12m_index
+  <dbl>     <dbl>      <dbl>    <dbl>    <dbl>       <dbl>
+1  0.12      22.4       53.8    0.260    0.849        58.1
+2  0.18      29.2       52.5    0.389    0.997        56.7
+3  0.25      36.2       51.0    0.541    1.17         55.3
+4  0.34      45.4       49.1    0.736    1.41         53.8
+5  0.45      56.6       46.7    0.974    1.70         52.2
+M1     CTRCD at FM 0.12 (%)                                          22.4000  [10, 35] %        PASS 
+M2     CTRCD at FM 0.45 (%)                                          56.6000  [40, 75] %        PASS 
+M3     CTRCD is monotone in doxorubicinol formation                   1.0000  [1, 1]          PASS 
+# A tibble: 6 × 5
+  risk     arm        CTRCD_pct HF_pct EF12m
+  <chr>    <chr>          <dbl>  <dbl> <dbl>
+1 standard DOX240          12.3  0.857  57.5
+2 standard DOX480          34.3  5.86   53.5
+3 standard DOX240_DEX       7    0.286  59.4
+4 high     DOX240          65.6 20.9    46.9
+5 high     DOX480          88.7 55.3    39.9
+6 high     DOX240_DEX      52.1 13.9    49.5
+R1     high-risk 240 mg/m2 worse than standard-risk 480 mg/m2         1.9125  [1.3, 3] ratio    PASS phenotype outweighs cumulative dose
+R2     dexrazoxane does not rescue the high-risk phenotype            1.5208  [1, 2.5] ratio    PASS 
+R3     high-risk 480 mg/m2: overt HF (%)                             55.2857  [25, 80] %        PASS 
+
+====================================================================================================
+9. R (LSODA) vs THE INDEPENDENT PYTHON RK4 TRANSCRIPTION
+====================================================================================================
+      scenario    EF12m    EF24m    MYO24m      FIB24m
+1       DOX240 58.85258 57.01233 0.9740970 0.094240924
+2       DOX480 55.29158 52.96470 0.9292055 0.194380893
+3 DOX480_INF72 59.40961 56.91203 0.9724293 0.097464289
+4   DOX480_PLD 62.20683 61.68459 0.9983020 0.006384235
+5   DOX480_DEX 58.48718 55.91746 0.9640963 0.119812235
+      scenario  EF12m_R  EF24m_R EF12m_py EF24m_py
+1       DOX240 58.85258 57.01233     58.8     56.9
+2       DOX480 55.29158 52.96470     55.1     52.8
+3   DOX480_DEX 58.48718 55.91746     58.9     56.4
+4 DOX480_INF72 59.40961 56.91203     59.4     56.9
+5   DOX480_PLD 62.20683 61.68459     62.2     61.7
+X1     max |EF12m(R) - EF12m(python)| (points)                        0.4128  [0, 0.6] pts      PASS 
+X2     max |EF24m(R) - EF24m(python)| (points)                        0.4825  [0, 0.6] pts      PASS 
+
+====================================================================================================
+SUMMARY
+====================================================================================================
+
+81 checks: 81 PASS, 0 FAIL
+
+run at 2026-12-11 23:59:30 UTC

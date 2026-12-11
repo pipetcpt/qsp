@@ -23,30 +23,39 @@ library(tidyr)
 library(ggplot2)
 library(DT)
 
-MODEL_FILE <- "aic_mrgsolve_model.R"
-mod <- mread_cache("aic", MODEL_FILE)
+## The model and every dosing/analysis helper come from the driver, so the app
+## and README cannot drift apart. aic_sim.R loads aic_mrgsolve_model.R with
+## mread(file = ...) -- note that mread()'s second positional argument is the
+## PROJECT DIRECTORY, which is why the v1 call mread_cache("aic", <file>)
+## could never load this model.
+APP_DIR <- local({
+  ## runApp() sets the working directory to the app folder; when the app is
+  ## sourced from elsewhere, fall back to the script's own location.
+  if (file.exists("aic_sim.R")) return(normalizePath("."))
+  a <- commandArgs(trailingOnly = FALSE)
+  f <- sub("^--file=", "", a[grep("^--file=", a)])
+  d <- if (length(f)) dirname(f[1]) else "."
+  if (file.exists(file.path(d, "aic_sim.R"))) normalizePath(d) else normalizePath(".")
+})
+source(file.path(APP_DIR, "aic_sim.R"), chdir = TRUE)
+
+## Typical-patient model (ETAs zeroed). A population run re-attaches the
+## variability explicitly through vpop()/idata, so that "index patient" curves
+## are reproducible instead of being one random draw from $OMEGA.
+mod     <- aic_model(typical = TRUE, dir = APP_DIR)
+mod_pop <- mod
 
 BSA_DEFAULT <- 1.8
 WT_DEFAULT  <- 70
 
-## ---------------------------------------------------------------------------
-## dosing helpers (mirror the R driver in aic_mrgsolve_model.R)
-## ---------------------------------------------------------------------------
-dox_ev <- function(dose_mg_m2, ncyc, interval, bsa, tinf = 0, lipo = FALSE,
-                   start = 0) {
-  ev(amt = dose_mg_m2 * bsa, cmt = if (lipo) 4 else 1, time = start,
-     ii = interval, addl = ncyc - 1,
-     rate = if (tinf > 0) dose_mg_m2 * bsa / tinf else 0)
-}
-dex_ev <- function(dose_mg_m2, ncyc, interval, bsa, ratio = 10) {
-  ev(amt = ratio * dose_mg_m2 * bsa, cmt = 10, time = 0, ii = interval,
-     addl = ncyc - 1)
-}
-tras_ev <- function(start, wt, weeks = 52) {
-  c(ev(amt = 8 * wt, cmt = 12, time = start),
-    ev(amt = 6 * wt, cmt = 12, time = start + 21, ii = 21,
-       addl = floor(weeks / 3) - 2))
-}
+## thin wrappers so the UI code can pass bsa positionally
+app_dox_ev <- function(dose_mg_m2, ncyc, interval, bsa, tinf = 0,
+                       lipo = FALSE, start = 0)
+  dox_ev(dose_mg_m2, ncyc, interval, tinf = tinf, lipo = lipo, start = start,
+         bsa = bsa)
+app_dex_ev <- function(dose_mg_m2, ncyc, interval, bsa, ratio = 10)
+  dex_ev(dose_mg_m2, ncyc, interval, ratio = ratio, bsa = bsa)
+app_tras_ev <- function(start, wt, weeks = 52) tras_ev(start, weeks = weeks, wt = wt)
 
 SCHEDULES <- c("IV push (q3w)"          = "push",
                "72-h continuous infusion" = "inf72",
@@ -267,29 +276,45 @@ server <- function(input, output, session) {
     s <- input$sched
     e <- switch(
       s,
-      push   = dox_ev(input$dose, input$ncyc, input$ii, input$bsa),
-      inf72  = dox_ev(input$dose, input$ncyc, input$ii, input$bsa, tinf = 3),
-      weekly = dox_ev(input$dose, input$ncyc, 7, input$bsa),
-      pld    = dox_ev(input$dose, input$ncyc, 28, input$bsa,
+      push   = app_dox_ev(input$dose, input$ncyc, input$ii, input$bsa),
+      inf72  = app_dox_ev(input$dose, input$ncyc, input$ii, input$bsa, tinf = 3),
+      weekly = app_dox_ev(input$dose, input$ncyc, 7, input$bsa),
+      pld    = app_dox_ev(input$dose, input$ncyc, 28, input$bsa,
                       lipo = TRUE))
     if (input$dex && s != "pld")
-      e <- c(e, dex_ev(input$dose, input$ncyc, input$ii, input$bsa))
-    if (input$tras == "seq")  e <- c(e, tras_ev(84, WT_DEFAULT))
-    if (input$tras == "conc") e <- c(e, tras_ev(0,  WT_DEFAULT))
+      e <- c(e, app_dex_ev(input$dose, input$ncyc, input$ii, input$bsa))
+    if (input$tras == "seq")  e <- c(e, app_tras_ev(84, WT_DEFAULT))
+    if (input$tras == "conc") e <- c(e, app_tras_ev(0,  WT_DEFAULT))
     e
   })
 
+  ## Virtual population: the $OMEGA variability is realised explicitly through
+  ## vpop() and then shifted by the patient's risk phenotype, so every arm in
+  ## the app sees the same subjects and a run is reproducible.
+  pop_idata <- reactive({
+    p <- risk_par()
+    d <- vpop(max(1, input$nid))
+    d$KDROS  <- d$KDROS  * p$KDROS  / 4.8e-4
+    d$KFIN   <- d$KFIN   * p$KFIN   / 1.0e-3
+    d$KFIBIN <- d$KFIBIN * p$KFIBIN / 8.0e-3
+    d$EF0    <- pmin(72, pmax(40, d$EF0 + p$EF0 - 62))
+    d$KREG   <- p$KREG
+    d$FM     <- p$FM
+    d
+  })
+
   sim <- eventReactive(input$go, {
-    m <- param(mod, c(risk_par(), drug_par()))
-    n <- input$nid
-    out <- m %>% ev(regimen()) %>%
-      mrgsim(end = input$tend, delta = 1, nid = n) %>% as_tibble()
-    out
+    m <- param(mod_pop, drug_par())
+    m %>% ev(regimen()) %>% idata_set(pop_idata()) %>%
+      mrgsim(end = input$tend, delta = 1) %>% as_tibble()
   }, ignoreNULL = FALSE)
 
+  ## Index (typical) patient: ETAs are zero (aic_model(typical = TRUE)) and the
+  ## grid is fine enough for the peak-tracking cardiac pool (t1/2 = 0.03 d).
   idx <- reactive({
     m <- param(mod, c(risk_par(), drug_par()))
-    m %>% ev(regimen()) %>% mrgsim(end = input$tend, delta = 1) %>% as_tibble()
+    m %>% ev(regimen()) %>%
+      mrgsim(tgrid = fine_grid(input$tend)) %>% as_tibble()
   })
 
   ## ---- tab 1 ------------------------------------------------------------
@@ -325,7 +350,7 @@ server <- function(input, output, session) {
   ## ---- tab 2 ------------------------------------------------------------
   output$pk_plot <- renderPlot({
     d <- idx() %>% select(time, CPLASMA, CDOXOL) %>%
-      pivot_longer(-time)
+      pivot_longer(-time) %>% filter(value > 0)   # log axis: drop exact zeros
     ggplot(d, aes(time, value, colour = name)) + geom_line(linewidth = 0.8) +
       scale_y_log10() +
       labs(x = "day", y = "concentration (mg/L, log)", colour = NULL,
@@ -395,6 +420,7 @@ server <- function(input, output, session) {
 
   output$mask_tbl <- renderTable({
     idx() %>% filter(time %in% c(0, 60, 120, 170, 240, 365, 540, 730)) %>%
+      distinct(time, .keep_all = TRUE) %>%
       transmute(day = time, LVEF = round(LVEF, 2),
                 `가면 점수` = round(LVEF - LVEF_NOMASK, 2),
                 `가역 성분 점수` = round(LVEF_IRREV - LVEF, 2),
@@ -452,31 +478,31 @@ server <- function(input, output, session) {
   ## ---- tab 6 ------------------------------------------------------------
   cmp <- eventReactive(input$go_cmp, {
     cum <- input$dose * input$ncyc
-    base <- param(mod, c(risk_par(), list(TGT_STA = 0, TGT_ACE = 0,
-                                          TGT_BB = 0, TGT_ARNI = 0,
-                                          TGT_SGLT = 0)))
+    base <- param(mod_pop, c(list(TGT_STA = 0, TGT_ACE = 0,
+                                  TGT_BB = 0, TGT_ARNI = 0,
+                                  TGT_SGLT = 0)))
     defs <- list(
-      list(k = "IV push", e = dox_ev(60, round(cum / 60), 21, input$bsa), p = list()),
+      list(k = "IV push", e = app_dox_ev(60, round(cum / 60), 21, input$bsa), p = list()),
       list(k = "72-h infusion",
-           e = dox_ev(60, round(cum / 60), 21, input$bsa, tinf = 3), p = list()),
+           e = app_dox_ev(60, round(cum / 60), 21, input$bsa, tinf = 3), p = list()),
       list(k = "weekly 20 mg/m²",
-           e = dox_ev(20, round(cum / 20), 7, input$bsa), p = list()),
+           e = app_dox_ev(20, round(cum / 20), 7, input$bsa), p = list()),
       list(k = "liposomal (PLD)",
-           e = dox_ev(40, round(cum / 40), 28, input$bsa, lipo = TRUE), p = list()),
+           e = app_dox_ev(40, round(cum / 40), 28, input$bsa, lipo = TRUE), p = list()),
       list(k = "push + dexrazoxane",
-           e = c(dox_ev(60, round(cum / 60), 21, input$bsa),
-                 dex_ev(60, round(cum / 60), 21, input$bsa)), p = list()),
+           e = c(app_dox_ev(60, round(cum / 60), 21, input$bsa),
+                 app_dex_ev(60, round(cum / 60), 21, input$bsa)), p = list()),
       list(k = "push + statin",
-           e = dox_ev(60, round(cum / 60), 21, input$bsa),
+           e = app_dox_ev(60, round(cum / 60), 21, input$bsa),
            p = list(TGT_STA = 0.75, TON_STA = 0)),
       list(k = "push + ACEi/BB",
-           e = dox_ev(60, round(cum / 60), 21, input$bsa),
+           e = app_dox_ev(60, round(cum / 60), 21, input$bsa),
            p = list(TGT_ACE = 0.8, TON_ACE = 0, TGT_BB = 0.8, TON_BB = 0)))
     bind_rows(lapply(defs, function(d) {
       m <- if (length(d$p)) param(base, d$p) else base
-      o <- m %>% ev(d$e) %>%
-        mrgsim(end = input$tend, delta = 1, nid = input$nid) %>% as_tibble()
-      i <- m %>% ev(d$e) %>% mrgsim(end = input$tend, delta = 1) %>%
+      o <- m %>% ev(d$e) %>% idata_set(pop_idata()) %>%
+        mrgsim(end = input$tend, delta = 1) %>% as_tibble()
+      i <- m %>% ev(d$e) %>% mrgsim(tgrid = fine_grid(input$tend)) %>%
         as_tibble()
       o %>% group_by(ID) %>%
         summarise(CTRCD = any(LVEF < 50 & (first(LVEF) - LVEF) >= 10),
@@ -556,21 +582,29 @@ server <- function(input, output, session) {
   ## ---- tab 8 ------------------------------------------------------------
   win <- eventReactive(input$go_win, {
     starts <- c(60, 90, 120, 180, 270, 365, 540)
-    bind_rows(lapply(starts, function(t0) {
-      m <- param(mod, c(risk_par(), list(TGT_ACE = 0.8, TON_ACE = t0,
-                                         TGT_BB = 0.8, TON_BB = t0,
-                                         TGT_STA = 0, TGT_ARNI = 0,
-                                         TGT_SGLT = 0)))
-      o <- m %>% ev(regimen()) %>%
-        mrgsim(end = t0 + 365, delta = 1, nid = input$nid) %>% as_tibble()
-      o %>% group_by(ID) %>%
-        summarise(had = any(LVEF < 50 & (first(LVEF) - LVEF) >= 10 &
-                              time <= 365),
-                  EF_base = first(LVEF),
+    ## The cohort is fixed ONCE from the UNTREATED arm: whoever develops CTRCD
+    ## within 12 months without heart-failure therapy. Re-deriving it inside
+    ## each treated arm (v1) changed the denominator with the start day --
+    ## early treatment prevents CTRCD -- and destroyed the comparison.
+    base <- param(mod_pop, list(TGT_ACE = 0, TGT_BB = 0, TGT_STA = 0,
+                                TGT_ARNI = 0, TGT_SGLT = 0)) %>%
+      ev(regimen()) %>% idata_set(pop_idata()) %>%
+      mrgsim(end = 365, delta = 1) %>% as_tibble()
+    had <- base %>% group_by(ID) %>%
+      summarise(ctr = any(LVEF < 50 & (first(LVEF) - LVEF) >= 10),
+                .groups = "drop") %>% filter(ctr) %>% pull(ID)
+    if (!length(had)) return(NULL)
+    res <- bind_rows(lapply(starts, function(t0) {
+      m <- param(mod_pop, list(TGT_ACE = 0.8, TON_ACE = t0,
+                               TGT_BB = 0.8, TON_BB = t0,
+                               TGT_STA = 0, TGT_ARNI = 0, TGT_SGLT = 0))
+      o <- m %>% ev(regimen()) %>% idata_set(pop_idata()) %>%
+        mrgsim(end = t0 + 365, delta = 1) %>% as_tibble()
+      o %>% filter(ID %in% had) %>% group_by(ID) %>%
+        summarise(EF_base = first(LVEF),
                   EF_start = LVEF[which.min(abs(time - t0))],
                   FIB_start = FIBROSIS[which.min(abs(time - t0))],
                   EF_end = last(LVEF), .groups = "drop") %>%
-        filter(had) %>%
         summarise(`시작일` = t0, n = n(),
                   `시작 시 LVEF` = mean(EF_start),
                   `12개월 후 LVEF` = mean(EF_end),
@@ -578,14 +612,19 @@ server <- function(input, output, session) {
                                                (EF_base - EF_end) < 5),
                   `시작 시 FIB` = mean(FIB_start))
     }))
+    res[is.finite(res$n) & res$n > 0, , drop = FALSE]
   })
 
   output$win_tbl <- renderDT({
+    validate(need(NROW(win()) > 0,
+                  "이 설정에서는 CTRCD가 발생한 환자가 없습니다."))
     datatable(win() %>% mutate(across(where(is.numeric), ~round(.x, 2))),
               options = list(dom = "t"), rownames = FALSE)
   })
 
   output$win_plot <- renderPlot({
+    validate(need(NROW(win()) > 0,
+                  "이 설정에서는 CTRCD가 발생한 환자가 없습니다 — 가역성 창을 그릴 대상이 없습니다."))
     d <- win()
     ggplot(d, aes(`시작일`)) +
       geom_line(aes(y = `회복 비율 %`), linewidth = 1.2, colour = "#c0392b") +

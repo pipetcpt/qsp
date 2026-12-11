@@ -4,13 +4,17 @@
 # Independent numpy transcription of the anthracycline-induced cardiotoxicity
 # (AIC) QSP model in aic_mrgsolve_model.R.
 #
-# WHY THIS FILE EXISTS
+# WHY THIS FILE EXISTS  (role changed at the 2026-12-11 validation)
 # --------------------
-# Every number quoted in README.md and in the header of the mrgsolve model is
-# an OUTPUT of these equations, not a literature value copied into prose. This
-# script is a second, independent implementation (fixed-step RK4, vectorised
-# over a virtual population) whose job is to (a) produce those numbers and
-# (b) let anyone re-derive them without R/mrgsolve installed.
+# The numbers quoted in README.md and in the header of the mrgsolve model now
+# come from the R driver aic_sim.R (mrgsolve/LSODA), which is the single source
+# of truth. This script is a second, independent implementation (fixed-step
+# RK4, vectorised over a virtual population) kept as a CROSS-CHECK: it agrees
+# with R to within 0.5 LVEF points at 12 and 24 months (see section 9 of
+# aic_validation_output.txt), and it lets anyone re-derive the trajectories
+# without R/mrgsolve installed. Where the two differ slightly, R is correct:
+# the RK4 step (dt = 0.02 d) smooths the minutes-long plasma peak that drives
+# the nuclear arm, so this script reads peak CHF ~7% low.
 #
 #   python3 aic_reference_check.py            # all analyses (A0..A11)
 #   python3 aic_reference_check.py --quick    # index-patient scenarios only

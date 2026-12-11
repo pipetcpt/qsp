@@ -5,10 +5,25 @@ digraph AIC_QSP {
     fontname="NanumGothic";
     labelloc="t";
     fontsize=28;
-    label="안트라사이클린 심장독성 (Anthracycline-Induced Cardiotoxicity, AIC) — Mechanistic QSP Map\n독소루비신 PK/대사(독소루비시놀) · Top2b-DSB 축(첨두농도 구동) vs 철-ROS 축(AUC 구동) · 근세포 비재생 풀 · 보상성 심근비대 = 가면(mask) · 섬유화 = 가역성 창의 폐쇄\n(18 clusters · 174 nodes · 241 edges) — 핵심 구조: 두 개의 손상 축은 서로 다른 노출 지표를 읽고, 두 개의 결손(가역 FUNC / 비가역 MYO)은 서로 다른 치료 레버에 반응한다\n누적용량(mg/m²)은 노출 지표가 아니다: 같은 480 mg/m²가 일시주입(bolus)·72시간 지속주입·주간분할·리포조말에서 각각 다른 손상을 만든다";
+    label="안트라사이클린 심장독성 (Anthracycline-Induced Cardiotoxicity, AIC) — Mechanistic QSP Map\n독소루비신 PK/대사(독소루비시놀) · Top2b-DSB 축(첨두농도 구동) vs 철-ROS 축(AUC 구동) · 근세포 비재생 풀 · 보상성 심근비대 = 가면(mask) · 섬유화 = 가역성 창의 폐쇄\n(19 clusters · 178 nodes · 243 edges · 억제는 ⊣) — 핵심 구조: 두 개의 손상 축은 서로 다른 노출 지표를 읽고, 두 개의 결손(가역 FUNC / 비가역 MYO)은 서로 다른 치료 레버에 반응한다\n누적용량(mg/m²)은 노출 지표가 아니다: 같은 480 mg/m²가 일시주입(bolus)·72시간 지속주입·주간분할·리포조말에서 각각 다른 손상을 만든다";
     node [style=filled, fontname="NanumGothic", fontsize=11, shape=box, margin="0.12,0.08"];
     edge [fontname="NanumGothic", fontsize=9, color="gray35"];
     graph [fontname="NanumGothic"];
+
+
+    /* ===================================================================
+       범례 (Legend) — v2 추가: 억제는 tee(⊣) 화살표로 구분한다
+       =================================================================== */
+    subgraph cluster_legend {
+        label="0. 범례 (Legend)";
+        style=filled; color="#eceff1"; node [fillcolor="#ffffff", shape=plaintext];
+        Lg_a [label="활성화 · 생성 · 증가"];
+        Lg_b [label="억제 · 제거 · 감소"];
+        Lg_c [label="활성화 (→)"];
+        Lg_d [label="억제 (⊣)"];
+        Lg_a -> Lg_c [penwidth=2];
+        Lg_b -> Lg_d [penwidth=2, arrowhead=tee];
+    }
 
     /* ===================================================================
        1. 위험인자 및 숙주 취약성
@@ -331,15 +346,15 @@ digraph AIC_QSP {
     /* ===================================================================
        EDGES — 위험인자
        =================================================================== */
-    Age_risk -> MYO_state [label="재생↓", color="#b8860b"];
-    Age_risk -> HYP_state [label="예비력↓", color="#b8860b"];
+    Age_risk -> MYO_state [label="재생↓", color="#b8860b", arrowhead=tee];
+    Age_risk -> HYP_state [label="예비력↓", color="#b8860b", arrowhead=tee];
     Age_young -> MYO_state [color="#b8860b"];
-    Female_risk -> MYO_state [color="#b8860b"];
+    Female_risk -> MYO_state [color="#b8860b", arrowhead=tee];
     HTN_risk -> Wall_stress [color="#b8860b"];
     DM_risk -> ROS_state [color="#b8860b"];
     Prior_RT -> FIB_state [label="기저 섬유화↑", color="#b8860b"];
     Prior_RT -> Fibro_act [color="#b8860b"];
-    Baseline_EF -> HYP_sat [label="예비력 감소", color="#b8860b"];
+    Baseline_EF -> HYP_sat [label="예비력 감소", color="#b8860b", arrowhead=tee];
     Prior_anthra -> MYO_state [label="풀은 초기화되지 않음", color="#b8860b"];
     CBR1_gene -> CBR1_enz [color="#b8860b"];
     TOP2B_gene -> TOP2B_prot [color="#b8860b"];
@@ -368,7 +383,7 @@ digraph AIC_QSP {
     DOXOL_c -> DOXOL_p [dir=both];
     A_central -> Aglycone;
     A_central -> Renal_bil;
-    Pgp_eff -> CH_pool [label="유출", style=dashed];
+    Pgp_eff -> CH_pool [label="유출", style=dashed, arrowhead=tee];
 
     /* PK → 심근 두 풀 */
     C_plasma -> CHF_pool [label="빠른 평형 (첨두 추종)", penwidth=3, color="#c0392b"];
@@ -389,12 +404,12 @@ digraph AIC_QSP {
     Top2b_cleav -> DSB_state [penwidth=3, color="#8e44ad"];
     DSB_state -> ATM_ATR;
     ATM_ATR -> DDR_repair;
-    DDR_repair -> DSB_state [label="복구 0.35/day", style=dashed];
+    DDR_repair -> DSB_state [label="복구 0.35/day", style=dashed, arrowhead=tee];
     DSB_state -> P53_state [penwidth=3, color="#8e44ad"];
     P53_state -> Senescence;
     P53_state -> PGC1A_sup;
     P53_state -> Apop_intr;
-    P53_state -> BIOG_var [label="생합성 억제", color="#8e44ad"];
+    P53_state -> BIOG_var [label="생합성 억제", color="#8e44ad", arrowhead=tee];
     P53_state -> ROS_state [label="+0.5", color="#8e44ad"];
     Senescence -> Inflam_cell;
     PGC1A_sup -> mtDNA_dmg;
@@ -414,8 +429,8 @@ digraph AIC_QSP {
     ROS_state -> LIP_pool [label="페리틴 분해 (되먹임 0.35)", color="#e67e22", style=dashed];
     ROS_state -> Lipid_perox [penwidth=2];
     Lipid_perox -> Ferroptosis;
-    GPX4_GSH -> Lipid_perox [label="소거", style=dashed];
-    SOD2_MnSOD -> ROS_state [label="소거", style=dashed];
+    GPX4_GSH -> Lipid_perox [label="소거", style=dashed, arrowhead=tee];
+    SOD2_MnSOD -> ROS_state [label="소거", style=dashed, arrowhead=tee];
     Ferroptosis -> Necro_apop;
     CHM_pool -> Doxol_Ca [penwidth=2];
     Doxol_Ca -> SERCA_down;
@@ -424,7 +439,7 @@ digraph AIC_QSP {
     /* 미토콘드리아 */
     ROS_state -> MITOD_state [penwidth=3, color="#27ae60"];
     P53_state -> MITOD_state [penwidth=2, color="#27ae60"];
-    BIOG_var -> MITOD_state [label="회복", style=dashed, color="#27ae60"];
+    BIOG_var -> MITOD_state [label="회복", style=dashed, color="#27ae60", arrowhead=tee];
     MITOD_state -> ROS_amp;
     ROS_amp -> ROS_state [label="+1.2 (포화형)", color="#27ae60", penwidth=2];
     MITOD_state -> mtDNA_dmg;
@@ -437,8 +452,8 @@ digraph AIC_QSP {
     MITOD_state -> Mitophagy;
 
     /* 두 결손 */
-    ROS_state -> MYO_state [label="사멸 Hill n=3", penwidth=3, color="#c0392b"];
-    P53_state -> MYO_state [label="×(1+1.2·p53)", penwidth=3, color="#c0392b"];
+    ROS_state -> MYO_state [label="사멸 Hill n=3", penwidth=3, color="#c0392b", arrowhead=tee];
+    P53_state -> MYO_state [label="×(1+1.2·p53)", penwidth=3, color="#c0392b", arrowhead=tee];
     ROS_state -> FUNC_state [penwidth=3, color="#d35400"];
     TOXR_var -> FUNC_state [penwidth=2, color="#d35400"];
     SERCA_down -> FUNC_state [penwidth=2];
@@ -447,8 +462,8 @@ digraph AIC_QSP {
     Titin_stiff -> Diast_dys;
     Sarc_disarr -> FUNC_state;
     FUNC_state -> Sarc_disarr [style=dashed];
-    Necro_apop -> MYO_state [penwidth=2];
-    Vacuol -> MYO_state;
+    Necro_apop -> MYO_state [penwidth=2, arrowhead=tee];
+    Vacuol -> MYO_state [arrowhead=tee];
     MYO_state -> No_regen [style=dotted];
     MYO_state -> Cell_hyper;
     Cell_hyper -> HYP_state;
@@ -481,12 +496,12 @@ digraph AIC_QSP {
     NH_state -> SNS_ax;
     Wall_stress -> NP_ax;
     RAAS_ax -> Fibro_act [penwidth=2];
-    SNS_ax -> MYO_state [label="진행 손실", color="#616161"];
+    SNS_ax -> MYO_state [label="진행 손실", color="#616161", arrowhead=tee];
     NH_state -> Prog_loss;
-    Prog_loss -> MYO_state [penwidth=2, color="#616161"];
+    Prog_loss -> MYO_state [penwidth=2, color="#616161", arrowhead=tee];
     FIB_state -> Fib_latch;
-    Fib_latch -> FUNC_state [label="회복속도 ÷(1+3·FIB)", penwidth=3, color="#616161"];
-    FIB_state -> CONT_var [label="÷(1+1.2·FIB)", penwidth=2, color="#616161"];
+    Fib_latch -> FUNC_state [label="회복속도 ÷(1+3·FIB)", penwidth=3, color="#616161", arrowhead=tee];
+    FIB_state -> CONT_var [label="÷(1+1.2·FIB)", penwidth=2, color="#616161", arrowhead=tee];
     FIB_state -> CMR_ECV;
     FIB_state -> Diast_dys;
 
@@ -496,7 +511,7 @@ digraph AIC_QSP {
     CONT_var -> LVEF_out [penwidth=3];
     FUNC_state -> GLS_out [label="0.9 가중", penwidth=3, color="#1565c0"];
     MYO_state -> GLS_out [label="1.6 가중", penwidth=3, color="#1565c0"];
-    FIB_state -> GLS_out [color="#1565c0"];
+    FIB_state -> GLS_out [color="#1565c0", arrowhead=tee];
     GLS_out -> Strain_reg;
     LVEF_out -> CTRCD_def [penwidth=2];
     GLS_out -> CTRCD_def [penwidth=2];
@@ -520,55 +535,55 @@ digraph AIC_QSP {
     /* 덱스라족산 */
     DEX_pk -> ADR925;
     DEX_timing -> DEX_pk [penwidth=2];
-    ADR925 -> LIP_pool [label="킬레이션 (짧음)", color="#00838f"];
+    ADR925 -> LIP_pool [label="킬레이션 (짧음)", color="#00838f", arrowhead=tee];
     DEX_pk -> DEX_T2B [penwidth=3, color="#00838f"];
-    DEX_T2B -> TOP2B_prot [label="분해 25/day", penwidth=3, color="#00838f"];
+    DEX_T2B -> TOP2B_prot [label="분해 25/day", penwidth=3, color="#00838f", arrowhead=tee];
     DEX_T2B -> DEX_effect;
-    DEX_effect -> P53_state [label="−72%", style=dashed, color="#00838f"];
+    DEX_effect -> P53_state [label="−72%", style=dashed, color="#00838f", arrowhead=tee];
     DEX_conc -> AUC_pres [style=dotted];
     DEX_second -> DEX_pk [style=dotted];
     DEX_mech_q -> DEX_T2B [style=dotted];
 
     /* 제형 · 스케줄 */
     DOX_inf -> INF_effect [penwidth=2];
-    INF_effect -> CHF_pool [label="첨두 1/65", penwidth=3, color="#7b1fa2"];
+    INF_effect -> CHF_pool [label="첨두 1/65", penwidth=3, color="#7b1fa2", arrowhead=tee];
     DOX_weekly -> WEEK_effect;
-    WEEK_effect -> CHF_pool [penwidth=2, color="#7b1fa2"];
+    WEEK_effect -> CHF_pool [penwidth=2, color="#7b1fa2", arrowhead=tee];
     PLD_dose -> PLD_effect;
-    PLD_effect -> CHF_pool [penwidth=2, color="#7b1fa2"];
-    PLD_effect -> CH_pool [label="심근 유입↓", color="#7b1fa2"];
+    PLD_effect -> CHF_pool [penwidth=2, color="#7b1fa2", arrowhead=tee];
+    PLD_effect -> CH_pool [label="심근 유입↓", color="#7b1fa2", arrowhead=tee];
     EPI_equiv -> CUM_dose [style=dashed];
     INF_effect -> AUC_pres [style=dashed];
     Peak_note -> TOXN_var [style=dotted];
 
     /* 심장보호제 */
     ACEi_drug -> ACE_target [penwidth=2];
-    ACE_target -> NH_state [label="÷(1+0.6·E)", penwidth=2, color="#558b2f"];
-    ACE_target -> FIB_state [label="항섬유화", color="#558b2f"];
-    ACE_target -> FUNC_state [label="회복 가속", color="#558b2f"];
+    ACE_target -> NH_state [label="÷(1+0.6·E)", penwidth=2, color="#558b2f", arrowhead=tee];
+    ACE_target -> FIB_state [label="항섬유화", color="#558b2f", arrowhead=tee];
+    ACE_target -> FUNC_state [label="회복 가속", color="#558b2f", arrowhead=tee];
     BB_drug -> BB_target [penwidth=2];
-    BB_target -> NH_state [color="#558b2f"];
-    BB_target -> ROS_state [label="일부 소거", color="#558b2f"];
+    BB_target -> NH_state [color="#558b2f", arrowhead=tee];
+    BB_target -> ROS_state [label="일부 소거", color="#558b2f", arrowhead=tee];
     ARNI_drug -> ARNI_target [penwidth=2];
-    ARNI_target -> FUNC_state [label="최대 회복 레버", penwidth=3, color="#558b2f"];
-    ARNI_target -> NH_state [color="#558b2f"];
-    MRA_drug -> Fibro_act [style=dashed];
+    ARNI_target -> FUNC_state [label="최대 회복 레버", penwidth=3, color="#558b2f", arrowhead=tee];
+    ARNI_target -> NH_state [color="#558b2f", arrowhead=tee];
+    MRA_drug -> Fibro_act [style=dashed, arrowhead=tee];
     Statin_drug -> STA_target [penwidth=2];
-    STA_target -> NADPH_ox [label="Rac1/NOX2 차단", penwidth=3, color="#558b2f"];
-    STA_target -> ROS_state [label="생성 자체 차단", penwidth=3, color="#558b2f"];
-    SGLT2_drug -> ROS_state [color="#558b2f"];
-    SGLT2_drug -> FIB_state [style=dashed];
+    STA_target -> NADPH_ox [label="Rac1/NOX2 차단", penwidth=3, color="#558b2f", arrowhead=tee];
+    STA_target -> ROS_state [label="생성 자체 차단", penwidth=3, color="#558b2f", arrowhead=tee];
+    SGLT2_drug -> ROS_state [color="#558b2f", arrowhead=tee];
+    SGLT2_drug -> FIB_state [style=dashed, arrowhead=tee];
     Exercise -> HYP_state [style=dashed];
     Timing_note -> STA_target [style=dotted];
 
     /* 트라스투주맙 */
-    TRAS_pk -> NRG1_ErbB2 [label="ErbB2 차단", penwidth=2, color="#c62828"];
+    TRAS_pk -> NRG1_ErbB2 [label="ErbB2 차단", penwidth=2, color="#c62828", arrowhead=tee];
     NRG1_ErbB2 -> PI3K_AKT;
     PI3K_AKT -> Surv_block [style=dashed];
     TRAS_pk -> Repair_block [penwidth=3, color="#c62828"];
-    Repair_block -> DDR_repair [label="복구 ÷(1+0.9·ETR)", penwidth=3, color="#c62828"];
+    Repair_block -> DDR_repair [label="복구 ÷(1+0.9·ETR)", penwidth=3, color="#c62828", arrowhead=tee];
     TRAS_pk -> Surv_block [penwidth=3, color="#c62828"];
-    Surv_block -> MYO_state [label="사멸 ×(1+0.65·ETR)", penwidth=3, color="#c62828"];
+    Surv_block -> MYO_state [label="사멸 ×(1+0.65·ETR)", penwidth=3, color="#c62828", arrowhead=tee];
     TRAS_pk -> TRAS_func [penwidth=2, color="#c62828"];
     TRAS_func -> FUNC_state [label="가역 성분", penwidth=2, color="#c62828"];
     Seq_conc -> TRAS_pk [style=dashed];

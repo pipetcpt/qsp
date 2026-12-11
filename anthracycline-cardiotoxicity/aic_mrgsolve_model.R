@@ -78,23 +78,25 @@
 ## -----------------------------------------------------------------------------
 ## ELEVEN COMPUTED RESULTS (functions, not prose)
 ## -----------------------------------------------------------------------------
-## Every number below is an OUTPUT of these equations, verified against an
-## independent numpy/RK4 transcription (aic_reference_check.py) over a virtual
-## population of 500-800 subjects. They are not literature values.
+## Every number below is an OUTPUT of these equations, produced by the R driver
+## aic_sim.R (mrgsolve/LSODA) over a virtual population of 500-800 subjects and
+## cross-checked against an independent numpy/RK4 transcription
+## (aic_reference_check.py), which agrees to within 0.5 LVEF points at 12 and
+## 24 months. They are not literature values.
 ## Index patient = 55 y, BSA 1.8 m2, baseline LVEF 62%, doxorubicin 60 mg/m2 q3w.
 ##
 ##  1. DOSE-INCIDENCE IS AN EMERGENT CURVE, NOT A THRESHOLD. CTRCD (LVEF fall
-##     >=10 points to <50%) rises 15.1% (240 mg/m2) -> 26.0% (360) -> 37.0%
-##     (480); overt LVEF <40% rises 0.6% -> 2.8% -> 7.0%. Nothing in the model
+##     >=10 points to <50%) rises 13.8% (240 mg/m2) -> 23.9% (360) -> 36.0%
+##     (480); overt LVEF <40% rises 0.8% -> 2.5% -> 6.9%. Nothing in the model
 ##     changes at 450 mg/m2; the steepening is the Hill(ROS, n=3) death term
 ##     plus reserve exhaustion.
 ##
 ##  2. CUMULATIVE DOSE IS NOT THE EXPOSURE METRIC. At an identical 480 mg/m2,
-##     CTRCD is 37.0% (IV push), 20.1% (20 mg/m2 weekly x24), 14.2% (72-h
+##     CTRCD is 36.0% (IV push), 17.8% (20 mg/m2 weekly x24), 13.0% (72-h
 ##     infusion) and 2.5% (pegylated liposomal). The nuclear driver P53 falls
-##     from 0.883 to 0.302, 0.105 and 0.004 respectively while the retained-pool
-##     AUC is 26.2, 26.2 and 26.7 -- i.e. unchanged. 480 mg/m2 by 72-h infusion
-##     is less cardiotoxic than 240 mg/m2 by push (14.2% vs 15.1%).
+##     from 0.856 to 0.288, 0.105 and 0.004 respectively while the retained-pool
+##     AUC is 26.7 in all three -- i.e. unchanged. 480 mg/m2 by 72-h infusion
+##     is less cardiotoxic than 240 mg/m2 by push (13.0% vs 13.8%).
 ##
 ##  3. LVEF IS A LAGGING INDICATOR BY CONSTRUCTION. In the index patient at
 ##     480 mg/m2, LVEF has fallen only 5 points by the time a substantial
@@ -111,9 +113,9 @@
 ##
 ##  5. DEXRAZOXANE ACTS THROUGH Top2b, NOT MAINLY THROUGH IRON. Modelling
 ##     Top2b as a protein with drug-driven proteasomal degradation (25/day)
-##     and 2-day resynthesis, dexrazoxane 10:1 cuts the P53 memory 0.883 ->
-##     0.244 (-72%) and CTRCD 37.0% -> 16.2% (RR 0.44), overt HF 7.0% -> 0.4%
-##     (RR 0.06). Iso-cardiotoxic dose rises to 540 mg/m2, 2.2x the unprotected
+##     and 2-day resynthesis, dexrazoxane 10:1 cuts the P53 memory 0.856 ->
+##     0.336 (-61%) and CTRCD 36.0% -> 16.6% (RR 0.46), overt HF 6.9% -> 1.1%
+##     (RR 0.16). Iso-cardiotoxic dose rises to 480 mg/m2, 2.0x the unprotected
 ##     240 mg/m2. The ADR-925 iron-chelation term contributes little because
 ##     its exposure lasts hours while the retained-pool insult lasts weeks.
 ##
@@ -125,29 +127,29 @@
 ##
 ##  7. UPSTREAM AND DOWNSTREAM PROTECTION ARE NOT INTERCHANGEABLE. Atorvastatin
 ##     40 mg during chemotherapy (Rac1/NOX2 -> ROS production) cuts CTRCD
-##     37.0% -> 18.9% (RR 0.51, cf. STOP-CA 22% -> 9%); the same drug started
-##     after the last cycle does almost nothing (36.7% -> 35.5%, RR 0.97
-##     against RR 0.48 when given during), because its target is drug-driven
+##     36.0% -> 16.1% (RR 0.45, cf. STOP-CA 22% -> 9%); the same drug started
+##     after the last cycle does almost nothing (33.0% -> 31.5%, RR 0.95
+##     against RR 0.54 when given during), because its target is drug-driven
 ##     ROS production and disappears with the drug. ACEi + beta-blocker works
-##     in both positions (RR 0.28 during, 0.56 after), because its targets --
+##     in both positions (RR 0.27 during, 0.45 after), because its targets --
 ##     neurohormonal tone, the fibrotic latch, functional recovery -- persist
 ##     after the drug is gone. Same drug, different start day, opposite answer.
 ##
 ##  8. STACKING PROTECTION IS NEARLY COMPLETE IN THIS MODEL. Dexrazoxane +
-##     statin + ACEi/BB at 480 mg/m2 gives CTRCD 0.0% (0 of 800 subjects) and a
-##     mean 12-month LVEF fall of 0.42 points, with 99.0% of myocytes still
+##     statin + ACEi/BB at 480 mg/m2 gives CTRCD 0.4% (3 of 800 subjects) and a
+##     mean 12-month LVEF fall of 0.60 points, with 98.8% of myocytes still
 ##     present at 24 months. This is the model's most optimistic claim, it has
 ##     never been tested as a combination in a randomised trial, and it should
 ##     be read as an upper bound rather than a prediction.
 ##
 ##  9. TRASTUZUMAB IS A REPAIR-CAPACITY LESION, AND THE INTERACTION IS
 ##     SUPRA-ADDITIVE ONLY WHEN THE EXPOSURES OVERLAP. Trastuzumab alone:
-##     CTRCD 4.3%, and the deficit is mostly reversible (LVEF regains 0.66
-##     points after washout, against -0.90 for the anthracycline alone).
-##     Sequentially after 240 mg/m2: 28.0% -- max LVEF fall 9.46 points against
-##     an additive prediction of 9.76, i.e. ADDITIVE, no interaction.
-##     Concurrently: 54.5% with 23.3% falling below 40%, max fall 15.25 points
-##     against the same 9.76 prediction -- SYNERGY, +5.49 points of excess.
+##     CTRCD 4.8%, and the deficit is mostly reversible (LVEF regains 0.73
+##     points after washout, against -0.85 for the anthracycline alone).
+##     Sequentially after 240 mg/m2: 24.2% -- max LVEF fall 8.52 points against
+##     an additive prediction of 9.06, i.e. ADDITIVE, no interaction.
+##     Concurrently: 49.8% with 19.3% falling below 40%, max fall 13.79 points
+##     against the same 9.06 prediction -- SYNERGY, +4.72 points of excess.
 ##     The interaction therefore lives in the temporal overlap, not in the drug
 ##     pair, which is why sequential administration is the standard and
 ##     concurrent administration is avoided. The mechanism is that ErbB2
@@ -158,26 +160,26 @@
 ##
 ## 10. THE REVERSIBILITY WINDOW IS A FIBROSIS CLOCK. Starting enalapril +
 ##     carvedilol at day 60, 90, 120, 180, 270, 365 and 540 gives recovery in
-##     55.9%, 53.8%, 49.0%, 43.4%, 41.3%, 38.5% and 30.8% of subjects who
-##     developed CTRCD -- monotone, and tracking FIB at the moment of starting
-##     (0.024 -> 0.406) rather than tracking elapsed time as such. This is the
+##     57.8%, 55.8%, 54.4%, 46.3%, 41.5%, 38.8% and 32.7% of subjects who
+##     developed CTRCD without therapy -- monotone, and tracking FIB at the
+##     moment of starting (0.023 -> 0.393) rather than tracking elapsed time as such. This is the
 ##     model's mechanism for Cardinale's 64% recovery within 2 months versus
 ##     ~0% after 6; the direction matches, the slope is shallower than the
 ##     clinical anchor, and that gap is a limitation of the model.
-##     Decomposition (A10) shows why: the recoverable component is worth 5.56
-##     LVEF points at day 170, 1.65 at day 365 and 0.10 at day 730, while the
-##     compensatory-hypertrophy mask is worth 7.85 points at day 170 -- the
-##     patient reads LVEF 56.6 where the unmasked value is 48.7.
+##     Decomposition shows why: the recoverable component is worth 5.55
+##     LVEF points at day 170, 1.63 at day 365 and 0.09 at day 730, while the
+##     compensatory-hypertrophy mask is worth 7.79 points at day 170 -- the
+##     patient reads LVEF 56.7 where the unmasked value is 48.9.
 ##
 ## 11. METABOLISER STATUS MOVES THE WHOLE CURVE, AND PHENOTYPE OUTWEIGHS DOSE.
 ##     Varying the doxorubicinol formation fraction (CBR1/AKR1C3) from 0.12 to
-##     0.45 moves CTRCD 22.6% -> 28.8% -> 36.8% -> 45.4% -> 60.0%, because the
+##     0.45 moves CTRCD 22.4% -> 29.2% -> 36.2% -> 45.4% -> 56.6%, because the
 ##     metabolite is the pool with the 28-day half-life and therefore the one
 ##     that accumulates across cycles. In the same spirit, the high-risk
 ##     phenotype (age >=70 + hypertension + prior chest radiotherapy) at
-##     240 mg/m2 reaches CTRCD 69.1% and LVEF<40% 23.6%, far worse than a
-##     standard-risk patient at 480 mg/m2 (38.7% / 6.0%); adding dexrazoxane
-##     to the high-risk 240 mg/m2 arm (53.6%) still does not bring it down to
+##     240 mg/m2 reaches CTRCD 65.6% and LVEF<40% 20.9%, far worse than a
+##     standard-risk patient at 480 mg/m2 (34.3% / 5.9%); adding dexrazoxane
+##     to the high-risk 240 mg/m2 arm (52.1%) still does not bring it down to
 ##     the unprotected standard-risk 480 mg/m2 arm. Knowing the phenotype is
 ##     worth more than respecting the cumulative-dose ceiling.
 ##
@@ -185,39 +187,60 @@
 ## CALIBRATION ANCHORS (targets, not fitted parameters)
 ## -----------------------------------------------------------------------------
 ##   Von Hoff 1979         clinical HF ~2% at 300, 3-5% at 400, 7-18% at 550
-##                         mg/m2               -> model 1.1% (300), 4.2% (420),
-##                         7.0% (480), 14.9% (600)
+##                         mg/m2               -> model 1.5% (300), 4.1% (420),
+##                         6.9% (480), 12.8% (600)
 ##   Cardinale 2015        CTRCD 9% overall, 98% within the first year,
-##                         median 3.5 months   -> model 15.1% at 240 mg/m2,
-##                         median CTRCD day 165 at 480 mg/m2
+##                         median 3.5 months   -> model 13.8% at 240 mg/m2,
+##                         median CTRCD day 180 at 480 mg/m2
 ##   Cochrane (van Dalen)  dexrazoxane RR(HF) 0.29; continuous infusion RR
 ##                         0.27; liposomal RR 0.20
-##                         -> model overt-HF RR 0.06 / 0.03 / 0.01;
-##                            any-CTRCD RR 0.44 / 0.39 / 0.07
+##                         -> model overt-HF RR 0.16 / 0.07 / 0.02;
+##                            any-CTRCD RR 0.46 / 0.36 / 0.07
 ##   STOP-CA 2023          atorvastatin: >=10% EF decline 9% vs 22%
-##                         -> model CTRCD RR 0.51
+##                         -> model CTRCD RR 0.45
 ##   Cardinale 2010        LVEF recovery 64% if treated <2 mo, ~0% if >6 mo
-##                         -> model: monotone decline tracking FIB
+##                         -> model 57.8% (day 60) -> 32.7% (day 540),
+##                            monotone and tracking FIB
 ##   NSABP B-31 / HERA     CHF 4.1% with sequential AC->T; trastuzumab-alone
-##                         dysfunction 3-7% -> model LVEF<40% 6.2%
-##                         (sequential), CTRCD 4.3% (trastuzumab alone)
+##                         dysfunction 3-7% -> model LVEF<40% 6.0%
+##                         (sequential), CTRCD 4.8% (trastuzumab alone)
 ##   PK                    doxorubicin AUC 2.0 ug*h/mL at 60 mg/m2, terminal
 ##                         t1/2 20-48 h, doxorubicinol AUC >= parent
 ##
 ## KNOWN OVERSTATEMENT: the model is more optimistic than the literature about
 ## pegylated liposomal doxorubicin (RR 0.07 vs Cochrane 0.20) and about the
-## full protection stack (result 8). Both follow from free-drug peak being the
-## dominant driver of the nuclear arm; treat them as upper bounds.
+## full protection stack (result 8); both follow from free-drug peak being the
+## dominant driver of the nuclear arm, so treat them as upper bounds. The
+## reversibility window is also shallower than Cardinale 2010 (32.7% recovery
+## at day 540, where the clinical series finds ~0% after 6 months).
 ##
 ## -----------------------------------------------------------------------------
 ## USAGE
 ## -----------------------------------------------------------------------------
-##   library(mrgsolve); library(dplyr)
-##   mod <- mread("aic", "aic_mrgsolve_model.R")
-##   out <- sim_scenario(mod, "DOX480")            # one regimen
+## This file contains ONLY mrgsolve model blocks, so it can be read directly:
+##
+##   library(mrgsolve)
+##   mod <- mread(model = "aic", file = "aic_mrgsolve_model.R", project = ".")
+##
+## NOTE (v2): mread()'s second positional argument is the PROJECT DIRECTORY, not
+## the file; `mread("aic", "aic_mrgsolve_model.R")` fails. Pass `file =`.
+##
+## The scenarios and the eleven analyses live in the companion driver
+## `aic_sim.R`, which loads this file and is the source of every number quoted
+## in README.md:
+##
+##   source("aic_sim.R")        # defines aic_model(), SCENARIOS, run_all()
+##   mod <- aic_model()
+##   out <- sim_scenario(mod, "DOX480")            # one regimen, index patient
 ##   cmp <- compare_schedules(mod)                 # result 2
 ##   win <- reversibility_window(mod)              # result 10
-##   pop <- vpop_incidence(mod, n = 500)           # results 1, 5, 7, 9
+##   pop <- vpop_incidence(mod, n = 800)           # results 1, 5, 7, 9
+##
+## IMPORTANT: mrgsolve draws ETAs from $OMEGA for EVERY simulated ID. Index
+## (typical) patient runs must therefore use zero_re(mod); aic_sim.R does this
+## through aic_model(typical = TRUE) / the `idx` helpers. Peak-tracking states
+## (CHF in particular, t1/2 = 0.03 d) need a fine output grid: use the tgrid
+## built by fine_grid(), not delta = 1, when reporting peaks.
 ## =============================================================================
 
 $PROB
@@ -567,320 +590,3 @@ ETA_KFIBIN : 0.1600 : Fibrotic propensity (CV 40%)
 ETA_CL     : 0.0784 : Doxorubicin clearance (CV 28%)
 ETA_EF0    : 16.0   : Baseline LVEF (SD 4 percentage points, additive)
 
-## =============================================================================
-## R DRIVER CODE — scenarios and the eleven analyses
-## Everything below is ordinary R; mread() ignores it because it lives after the
-## model blocks only if sourced separately. Keep it in a companion script or
-## source this file with `source()` after `mread()`.
-## =============================================================================
-if (FALSE) {
-
-library(mrgsolve)
-library(dplyr)
-library(tidyr)
-
-BSA <- 1.8
-WT  <- 70
-
-## ---------------------------------------------------------------------------
-## dosing regimen builders
-## ---------------------------------------------------------------------------
-## Compartment numbering follows $CMT: 1 = A1 (free doxorubicin),
-## 4 = ALIP (liposomal), 10 = ADEX (dexrazoxane), 12 = TR1 (trastuzumab).
-
-dox_ev <- function(dose_mg_m2, ncyc, interval, tinf = 0, lipo = FALSE,
-                   start = 0) {
-  ev(amt = dose_mg_m2 * BSA, cmt = if (lipo) 4 else 1,
-     time = start, ii = interval, addl = ncyc - 1,
-     rate = if (tinf > 0) dose_mg_m2 * BSA / tinf else 0)
-}
-
-## Dexrazoxane 10:1, given 30 min BEFORE each anthracycline dose. The timing
-## matters: the Top2b knockdown has to be in place before the nuclear peak.
-dex_ev <- function(dox_mg_m2, ncyc, interval, ratio = 10, start = 0) {
-  ev(amt = ratio * dox_mg_m2 * BSA, cmt = 10,
-     time = max(0, start - 0.02), ii = interval, addl = ncyc - 1)
-}
-
-tras_ev <- function(start, weeks = 52) {
-  c(ev(amt = 8 * WT, cmt = 12, time = start),
-    ev(amt = 6 * WT, cmt = 12, time = start + 21,
-       ii = 21, addl = floor(weeks / 3) - 2))
-}
-
-## ---------------------------------------------------------------------------
-## fourteen scenarios
-## ---------------------------------------------------------------------------
-SCENARIOS <- list(
-  DOX240 = list(
-    label = "doxorubicin 60 mg/m2 q3w x4 (240 mg/m2)",
-    ev = dox_ev(60, 4, 21), par = list()),
-  DOX360 = list(
-    label = "doxorubicin 60 mg/m2 q3w x6 (360 mg/m2)",
-    ev = dox_ev(60, 6, 21), par = list()),
-  DOX480 = list(
-    label = "doxorubicin 60 mg/m2 q3w x8 (480 mg/m2) - reference",
-    ev = dox_ev(60, 8, 21), par = list()),
-  DOX480_INF72 = list(
-    label = "480 mg/m2 as 72-h continuous infusions (same AUC, no peaks)",
-    ev = dox_ev(60, 8, 21, tinf = 3), par = list()),
-  DOX480_WEEKLY = list(
-    label = "480 mg/m2 as 20 mg/m2 weekly x24",
-    ev = dox_ev(20, 24, 7), par = list()),
-  DOX480_PLD = list(
-    label = "pegylated liposomal doxorubicin 40 mg/m2 q4w x12 (480 mg/m2)",
-    ev = dox_ev(40, 12, 28, lipo = TRUE), par = list()),
-  DOX480_DEX = list(
-    label = "480 mg/m2 + dexrazoxane 10:1",
-    ev = c(dox_ev(60, 8, 21), dex_ev(60, 8, 21)), par = list()),
-  DOX480_STA = list(
-    label = "480 mg/m2 + atorvastatin 40 mg from day 0 (upstream)",
-    ev = dox_ev(60, 8, 21), par = list(TGT_STA = 0.75, TON_STA = 0)),
-  DOX480_STA_LATE = list(
-    label = "480 mg/m2 + atorvastatin started day 170 (after chemotherapy)",
-    ev = dox_ev(60, 8, 21), par = list(TGT_STA = 0.75, TON_STA = 170)),
-  DOX480_ACEBB = list(
-    label = "480 mg/m2 + enalapril 20 mg + carvedilol 25 mg bid from day 0",
-    ev = dox_ev(60, 8, 21),
-    par = list(TGT_ACE = 0.8, TON_ACE = 0, TGT_BB = 0.8, TON_BB = 0)),
-  DOX480_ALL = list(
-    label = "480 mg/m2 + dexrazoxane + statin + ACEi/BB (full stack)",
-    ev = c(dox_ev(60, 8, 21), dex_ev(60, 8, 21)),
-    par = list(TGT_STA = 0.75, TON_STA = 0, TGT_ACE = 0.8, TON_ACE = 0,
-               TGT_BB = 0.8, TON_BB = 0)),
-  DOX240_TSEQ = list(
-    label = "240 mg/m2 then trastuzumab 1 year (sequential, day 84)",
-    ev = c(dox_ev(60, 4, 21), tras_ev(84)), par = list()),
-  DOX240_TCONC = list(
-    label = "240 mg/m2 with CONCURRENT trastuzumab 1 year",
-    ev = c(dox_ev(60, 4, 21), tras_ev(0)), par = list()),
-  TRAS_ALONE = list(
-    label = "trastuzumab 1 year, no anthracycline",
-    ev = tras_ev(0), par = list())
-)
-
-sim_scenario <- function(mod, name, tend = 730, ...) {
-  sc <- SCENARIOS[[name]]
-  m <- mod
-  if (length(sc$par)) m <- param(m, sc$par)
-  m %>% ev(sc$ev) %>% mrgsim(end = tend, delta = 1, ...) %>% as_tibble() %>%
-    mutate(scenario = name)
-}
-
-## ---------------------------------------------------------------------------
-## endpoint helpers
-## ---------------------------------------------------------------------------
-## CTRCD per ASE/ESC: LVEF fall >= 10 points AND absolute LVEF < 50%.
-ctrcd <- function(d) {
-  d %>% group_by(ID) %>%
-    summarise(EF0 = first(LVEF), nadir = min(LVEF),
-              CTRCD = any(LVEF < 50 & (first(LVEF) - LVEF) >= 10),
-              HF = any(LVEF < 40),
-              GLS_drop15 = any((first(GLS) - GLS) / first(GLS) >= 0.15),
-              TNI_pos = any(CTNI > 40 & time < 170),
-              .groups = "drop")
-}
-
-## ---------------------------------------------------------------------------
-## RESULT 1 — dose-incidence curve (is there a threshold?)
-## ---------------------------------------------------------------------------
-dose_response <- function(mod, n = 500, tend = 730) {
-  bind_rows(lapply(c(2, 4, 5, 6, 7, 8, 10), function(ncyc) {
-    out <- mod %>% ev(dox_ev(60, ncyc, 21)) %>%
-      mrgsim(end = tend, delta = 1, nid = n) %>% as_tibble()
-    ctrcd(out) %>% summarise(cum_dose = 60 * ncyc,
-                             CTRCD_pct = 100 * mean(CTRCD),
-                             HF_pct = 100 * mean(HF))
-  }))
-}
-
-## ---------------------------------------------------------------------------
-## RESULT 2 — cumulative dose is not the exposure metric
-## ---------------------------------------------------------------------------
-compare_schedules <- function(mod, n = 500, tend = 730) {
-  bind_rows(lapply(c("DOX480", "DOX480_WEEKLY", "DOX480_INF72", "DOX480_PLD",
-                     "DOX480_DEX"), function(k) {
-    out <- sim_scenario(mod, k, tend = tend, nid = n)
-    idx <- sim_scenario(mod, k, tend = tend)      # index patient, no ETAs
-    ctrcd(out) %>%
-      summarise(scenario = k, CTRCD_pct = 100 * mean(CTRCD),
-                HF_pct = 100 * mean(HF)) %>%
-      # index-patient exposure metrics: the point is that AUC_CH barely moves
-      # across these rows while peak_nuclear and peak_P53 move by 10-500x
-      mutate(peak_nuclear = max(idx$CHF), peak_P53 = max(idx$P53),
-             peak_CH = max(idx$CH), AUC_CH = max(idx$AUCH))
-  }))
-}
-
-## ---------------------------------------------------------------------------
-## RESULT 3 — how big is the mask?
-## ---------------------------------------------------------------------------
-decompose_mask <- function(mod, name = "DOX480") {
-  sim_scenario(mod, name) %>%
-    filter(time %in% c(0, 60, 120, 170, 240, 365, 540, 730)) %>%
-    transmute(time, LVEF, LVEF_NOMASK, LVEF_IRREV, MYOCYTES, FUNCDEF,
-              FIBROSIS, MASK,
-              mask_points = LVEF - LVEF_NOMASK,
-              reversible_points = LVEF_IRREV - LVEF)
-}
-
-## ---------------------------------------------------------------------------
-## RESULT 4 — biomarker lead times
-## ---------------------------------------------------------------------------
-lead_times <- function(mod, name = "DOX480", n = 500) {
-  out <- sim_scenario(mod, name, nid = n)
-  first_day <- function(d, cond) {
-    d %>% group_by(ID) %>% filter({{ cond }}) %>%
-      summarise(day = min(time), .groups = "drop")
-  }
-  tni <- first_day(out, CTNI > 14)
-  gls <- out %>% group_by(ID) %>%
-    filter((first(GLS) - GLS) / first(GLS) >= 0.15) %>%
-    summarise(day_gls = min(time), .groups = "drop")
-  ef <- out %>% group_by(ID) %>%
-    filter(LVEF < 50, (first(LVEF) - LVEF) >= 10) %>%
-    summarise(day_ef = min(time), .groups = "drop")
-  list(tni = tni, gls = gls, ef = ef,
-       gls_lead = inner_join(gls, ef, "ID") %>%
-         summarise(median_lead_days = median(day_ef - day_gls)),
-       tni_npv = ctrcd(out) %>% group_by(TNI_pos) %>%
-         summarise(CTRCD_pct = 100 * mean(CTRCD), n = n()))
-}
-
-## ---------------------------------------------------------------------------
-## RESULT 5/6 — dexrazoxane mechanism and dose-sparing equivalence
-## ---------------------------------------------------------------------------
-dex_sparing <- function(mod, ref_cum = 240, tend = 730) {
-  target <- sim_scenario(mod, "DOX240", tend = tend) %>%
-    filter(time == 365) %>% pull(LVEF)
-  res <- bind_rows(lapply(4:14, function(ncyc) {
-    out <- mod %>% ev(c(dox_ev(60, ncyc, 21), dex_ev(60, ncyc, 21))) %>%
-      mrgsim(end = tend, delta = 1) %>% as_tibble()
-    tibble(cum_dose = 60 * ncyc,
-           LVEF_12m = out$LVEF[out$time == 365])
-  }))
-  list(unprotected_240_LVEF12m = target, protected = res,
-       iso_effective_dose = res$cum_dose[which(res$LVEF_12m <= target)[1]])
-}
-
-## ---------------------------------------------------------------------------
-## RESULT 7 — upstream versus downstream protection
-## ---------------------------------------------------------------------------
-upstream_vs_downstream <- function(mod, n = 500) {
-  combos <- list(
-    `no protection`            = list(),
-    `statin during chemo`      = list(TGT_STA = 0.75, TON_STA = 0),
-    `statin after chemo`       = list(TGT_STA = 0.75, TON_STA = 170),
-    `ACEi+BB during chemo`     = list(TGT_ACE = 0.8, TON_ACE = 0,
-                                      TGT_BB = 0.8, TON_BB = 0),
-    `ACEi+BB after chemo`      = list(TGT_ACE = 0.8, TON_ACE = 170,
-                                      TGT_BB = 0.8, TON_BB = 170),
-    `ARNI after chemo`         = list(TGT_ARNI = 0.9, TON_ARNI = 170),
-    `SGLT2i during chemo`      = list(TGT_SGLT = 0.7, TON_SGLT = 0))
-  bind_rows(lapply(names(combos), function(nm) {
-    m <- if (length(combos[[nm]])) param(mod, combos[[nm]]) else mod
-    out <- m %>% ev(dox_ev(60, 8, 21)) %>%
-      mrgsim(end = 730, delta = 1, nid = n) %>% as_tibble()
-    ctrcd(out) %>% summarise(strategy = nm, CTRCD_pct = 100 * mean(CTRCD),
-                             mean_nadir = mean(nadir))
-  }))
-}
-
-## ---------------------------------------------------------------------------
-## RESULT 9 — anthracycline x trastuzumab: additive or synergistic?
-## ---------------------------------------------------------------------------
-trastuzumab_interaction <- function(mod, n = 500) {
-  get <- function(k) {
-    out <- sim_scenario(mod, k, nid = n)
-    out %>% group_by(ID) %>%
-      summarise(maxfall = first(LVEF) - min(LVEF),
-                regain = last(LVEF) - min(LVEF), .groups = "drop") %>%
-      summarise(scenario = k, maxfall = mean(maxfall), regain = mean(regain))
-  }
-  res <- bind_rows(lapply(c("DOX240", "TRAS_ALONE", "DOX240_TSEQ",
-                            "DOX240_TCONC"), get))
-  additive <- res$maxfall[1] + res$maxfall[2]
-  res %>% mutate(additive_prediction = additive,
-                 excess = maxfall - additive)
-}
-
-## ---------------------------------------------------------------------------
-## RESULT 10 — the reversibility window (a fibrosis clock)
-## ---------------------------------------------------------------------------
-reversibility_window <- function(mod, n = 500, starts = c(60, 90, 120, 180,
-                                                          270, 365, 540)) {
-  bind_rows(lapply(starts, function(t0) {
-    m <- param(mod, list(TGT_ACE = 0.8, TON_ACE = t0,
-                         TGT_BB = 0.8, TON_BB = t0))
-    out <- m %>% ev(dox_ev(60, 8, 21)) %>%
-      mrgsim(end = t0 + 365, delta = 1, nid = n) %>% as_tibble()
-    out %>% group_by(ID) %>%
-      summarise(had_ctrcd = any(LVEF < 50 & (first(LVEF) - LVEF) >= 10 &
-                                  time <= 365),
-                EF_start = LVEF[which.min(abs(time - t0))],
-                EF_end = last(LVEF),
-                FIB_start = FIBROSIS[which.min(abs(time - t0))],
-                EF_base = first(LVEF), .groups = "drop") %>%
-      filter(had_ctrcd) %>%
-      summarise(start_day = t0, n = n(), EF_start = mean(EF_start),
-                EF_12mo_later = mean(EF_end),
-                recovered_pct = 100 * mean(EF_end >= 50 |
-                                             (EF_base - EF_end) < 5),
-                FIB_at_start = mean(FIB_start))
-  }))
-}
-
-## ---------------------------------------------------------------------------
-## RESULT 11 — CBR1/AKR1C3 metaboliser status
-## ---------------------------------------------------------------------------
-metaboliser_status <- function(mod, n = 500) {
-  bind_rows(lapply(c(0.12, 0.18, 0.25, 0.34, 0.45), function(fm) {
-    out <- param(mod, FM = fm) %>% ev(dox_ev(60, 8, 21)) %>%
-      mrgsim(end = 730, delta = 1, nid = n) %>% as_tibble()
-    ctrcd(out) %>% summarise(FM = fm, CTRCD_pct = 100 * mean(CTRCD),
-                             mean_nadir = mean(nadir))
-  }))
-}
-
-## ---------------------------------------------------------------------------
-## virtual-population incidence table across all scenarios
-## ---------------------------------------------------------------------------
-vpop_incidence <- function(mod, n = 500) {
-  bind_rows(lapply(names(SCENARIOS), function(k) {
-    out <- sim_scenario(mod, k, nid = n)
-    ctrcd(out) %>% summarise(scenario = k, label = SCENARIOS[[k]]$label,
-                             CTRCD_pct = 100 * mean(CTRCD),
-                             HF_pct = 100 * mean(HF),
-                             GLS15_pct = 100 * mean(GLS_drop15),
-                             mean_nadir = mean(nadir))
-  }))
-}
-
-## ---------------------------------------------------------------------------
-## high-risk phenotype (age >= 70 + hypertension + prior mediastinal RT)
-## ---------------------------------------------------------------------------
-high_risk_param <- function(mod) {
-  param(mod, KDROS = 4.8e-4 * 1.9, KFIN = 1.0e-3 * 1.5,
-        KFIBIN = 8.0e-3 * 1.6, EF0 = 58, KREG = 2.0e-5 * 0.4)
-}
-
-## ---------------------------------------------------------------------------
-## run everything
-## ---------------------------------------------------------------------------
-run_all <- function(mod, n = 500) {
-  list(dose_response          = dose_response(mod, n),
-       schedules              = compare_schedules(mod, n),
-       mask                   = decompose_mask(mod),
-       lead_times             = lead_times(mod, n = n),
-       dexrazoxane_sparing    = dex_sparing(mod),
-       upstream_vs_downstream = upstream_vs_downstream(mod, n),
-       trastuzumab            = trastuzumab_interaction(mod, n),
-       reversibility_window   = reversibility_window(mod, n),
-       metaboliser            = metaboliser_status(mod, n),
-       population             = vpop_incidence(mod, n))
-}
-
-## mod <- mread("aic", "aic_mrgsolve_model.R")
-## res <- run_all(mod, n = 500)
-
-}
