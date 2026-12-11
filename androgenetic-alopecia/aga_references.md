@@ -1,8 +1,7 @@
 # 남성형·여성형 탈모 (Androgenetic Alopecia) — 참고문헌
 
 이 QSP 모델(기계론적 지도 · mrgsolve ODE · Shiny 앱)의 근거가 된 문헌 목록입니다.
-**모든 PMID는 NCBI E-utilities(`esearch` → `esummary`)로 개별 조회하여 저자·연도·저널·제목이
-일치하는지 확인했습니다.** 모델의 수치 보정에 직접 사용된 문헌은 ★로 표시했습니다.
+**모든 PMID는 NCBI E-utilities로 조회하여 제목이 일치하는지 확인했습니다 (2026-12-11 재검증: 78/78, `scripts/validate_refs.py`).** 모델의 수치 보정에 직접 사용된 문헌은 ★로 표시했습니다.
 
 ---
 
@@ -120,33 +119,47 @@
 ## 14. 안전성 (Safety)
 
 73. Irwig MS, Kolukula S. Persistent sexual side effects of finasteride for male pattern hair loss. *J Sex Med* 2011. — [PMID 21418145](https://pubmed.ncbi.nlm.nih.gov/21418145/)
+74. ★ D'Amico AV, Roehrborn CG. Effect of 1 mg/day finasteride on concentrations of serum prostate-specific antigen in men with androgenic alopecia: a randomised controlled trial. *Lancet Oncol* 2007. — [PMID 17196507](https://pubmed.ncbi.nlm.nih.gov/17196507/) — PSA −40 % / −50 % at 48 wk (v2 held-out check)
+
+## 15. v2 검증에서 추가된 보정 문헌 (Added in the 2026-12-11 validation)
+
+75. ★ Gardiner P, et al. Spironolactone metabolism: steady-state serum levels of the sulfur-containing metabolites. *J Clin Pharmacol* 1989. — [PMID 2723123](https://pubmed.ncbi.nlm.nih.gov/2723123/) — canrenone AUC0-24,ss 2173 ng·h/mL → `SPI_V` 780 L
+76. ★ Olsen EA, et al. The importance of dual 5α-reductase inhibition in the treatment of male pattern hair loss: results of a randomized placebo-controlled study of dutasteride versus finasteride. *J Am Acad Dermatol* 2006. — [PMID 17110217](https://pubmed.ncbi.nlm.nih.gov/17110217/) — dutasteride scalp DHT (held-out)
+77. ★ Lucky AW, et al. A randomized, placebo-controlled trial of 5% and 2% topical minoxidil solutions in the treatment of female pattern hair loss. *J Am Acad Dermatol* 2004. — [PMID 15034503](https://pubmed.ncbi.nlm.nih.gov/15034503/) — FPHL minoxidil > placebo (held-out)
+78. Finasteride Male Pattern Hair Loss Study Group. Long-term (5-year) multinational experience with finasteride 1 mg in the treatment of men with androgenetic alopecia. *Eur J Dermatol* 2002. — [PMID 11809594](https://pubmed.ncbi.nlm.nih.gov/11809594/) — durable 5-year benefit, progressive placebo loss (qualitative)
+
 
 ---
 
-## 모델 보정에 사용된 정량 표적 요약 (Quantitative calibration targets)
+## 모델 보정·검증 표적 (v2, 2026-12-11) · Calibration and validation targets
 
-| 표적 | 출처 | 관측값 | 모델값 |
-|---|---|---|---|
-| 표적면적 기저 모발수 (5.1 cm²) | Kaufman 1998 [9777765] | 876 | 876 (burn-in 종료 조건) |
-| 피나스테리드 1 mg vs 위약, 1년 | Kaufman 1998 | +107 | **+101.3** |
-| 피나스테리드 1 mg vs 위약, 2년 | Kaufman 1998 | +138 | **+139.2** |
-| 두피 DHT, 피나스테리드 0.2 mg, 42일 | Drake 1999 [10495374] | −56.5% | −57.5% |
-| 두피 DHT, 피나스테리드 1 mg, 42일 | Drake 1999 | −64.1% | **−63.6%** |
-| 두피 DHT, 피나스테리드 5 mg, 42일 | Drake 1999 | −69.4% | −67.4% |
-| 혈청 DHT, 피나스테리드 0.05 mg | Drake 1999 | −49.5% | −47.3% |
-| 혈청 DHT, 피나스테리드 1 mg | Drake 1999 | −71.4% | **−70.3%** |
-| 혈청 DHT, 두타스테리드 0.5 mg | Clark 2004 [15126539] | ~−94% | −96.1% |
-| 두타스테리드 > 피나스테리드 (24주) | Gubelin Harcha 2014 [24411083] | 유의 (p=0.003) | +80.8 vs +63.4 |
-| 혈청 테스토스테론 상승 (피나스테리드) | Drake 1999 / 표지 | +9~15% | +13.1% |
-| 정상 두피 1일 탈모수 | 교과서적 값 | ~100 | 90 (= 100000×0.090/100 d) |
-| 정상 휴지기 비율 | 교과서적 값 | 9~14% | 9.0% |
-| 국소 피나스테리드 0.25% 혈청 DHT | Piraccini 2022 [34634163] | ~−25% | −27.4% |
+전체 51개 항목과 모델값은 `aga_calibration.csv`에 있습니다 (`main_aga()`가 생성). 주요 항목:
 
-### 모델이 문헌과 어긋나는 지점 (숨기지 않고 기재)
+| 표적 | 출처 (PMID) | 관측값 | v2 모델 | 종류 |
+|---|---|---|---|---|
+| 피나스테리드 1 mg − 위약, 1년 (5.1 cm²) | Kaufman 1998 (9777765) | +107 | +95 | fitted |
+| 피나스테리드 1 mg − 위약, 2년 | Kaufman 1998 | +138 | +147 | fitted |
+| 위약 / 피나스테리드 192주 모발수 변화 | Price 2006 (16781295) | −13.0 % / +7.2 % | −15.7 % / +9.1 % | fitted |
+| 피나스테리드 − 위약 모발 무게, 192주 | Price 2006 | +46.0 % | +63.3 % (miss) | held-out |
+| 48주 총 모발수 순증가 | Van Neste 2000 (11069460) | +8.3 % | +10.2 % | held-out |
+| 두피 DHT, 1 mg, 42일 (위약 −13 % 보정) | Drake 1999 (10495374) | −58.7 % | −63.6 % | fitted |
+| 혈청 DHT, 0.05 / 0.2 / 1 / 5 mg | Drake 1999 | −49.5 / −68.6 / −71.4 / −72.2 % | −47.5 / −63.4 / −70.6 / −75.0 % | 1 mg fitted, 나머지 held-out |
+| 혈청 DHT, 두타스테리드 0.5 mg 24주 | Clark 2004 (15126539) | −94.7 % | −97.6 % | held-out |
+| 두타스테리드 − 피나스테리드, 24주 | Gupta 2022 NMA (35107565) | 7.1/cm² (×5.07 = 36) | +25 (miss, CI 26–47) | fitted |
+| 국소/경구 피나스테리드 혈청 DHT 감소비 | Piraccini 2022 (34634163) | 34.5/55.6 = 0.62 | 0.62 | fitted |
+| 국소 미녹시딜 5 % / 2 % 효과비, 48주 | Olsen 2002 (12196747) | 1.45 | 1.36 | fitted |
+| 경구 미녹시딜 5 mg / 피나스테리드, 24주 | Gupta 2022 NMA | ≈1 | 1.00 | fitted |
+| PSA, 피나스테리드 1 mg 48주 | D'Amico 2007 (17196507) | ×0.50–0.60 | ×0.57 | held-out |
+| 폐경 후 FPHL 피나스테리드 − 위약 | Price 2000 (11050579) | 차이 없음 | +6 | held-out |
+| 카레논 Cavg,ss (100 mg/d) | Gardiner 1989 (2723123) | 90.5 ng/mL | 91.6 | fitted |
+
+### 모델이 문헌과 어긋나는 지점 (v2)
 
 | 항목 | 문헌 | 모델 | 설명 |
 |---|---|---|---|
-| 두타스테리드 **두피** DHT | −51 ~ −79% | **−90.3%** | 두피 구획의 5AR 비의존 바닥값(`W_ALT` 6%)이 작다. 이를 키우면 두타스테리드는 맞지만 더 잘 측정된 피나스테리드 1 mg 점이 깨진다. 과대예측으로 보고. |
-| 피나스테리드 0.05 mg **두피** DHT | −61.6% | −43.1% | 원자료 자체가 비단조(0.05 mg이 0.2 mg보다 더 억제). 질량작용 모델로 재현 불가. 같은 용량의 **혈청** 점(−49.5%)은 −47.3%로 잘 맞음. |
-| 세티피프란트(CRTH2 차단) | 임상 실패 | +46 hairs vs 위약 | `PGD_EFF 0.18`이면 검출 가능한 효과가 예측된다. 반대로 읽으면, 음성 시험과 양립하려면 PGD2 축의 기여는 **5% 이하**여야 한다 (`PGD_EFF` 스캔: 0.18→+46, 0.10→+28, 0.05→+15, 0.02→+6). |
-| 위약군 감소 속도 | −21 (1년) / −55 (2년) | −14.7 / −29.3 | 모델의 무치료군은 선형, 실제는 가속. |
+| 두타스테리드 두피 DHT | −51 ~ −79 % | −91.7 % | 두피 5AR-비의존 경로(`W_ALT` 6 %)가 작다. v1부터 알려진 불일치. |
+| 피나스테리드 0.01 / 0.05 mg 두피 DHT | −2.2 / −55.9 % (위약 보정) | −18.2 / −43.0 % | 질량작용 결합으로는 이 급격한 용량반응을 재현할 수 없다. |
+| 말단모:연모 비율 | 1.7 (Whiting 1993 생검) | 6.7 | 모델의 연모 풀(132개)이 작다. Kaufman 대상자는 경증~중등도 정수리 탈모. |
+| 휴지기(비성장기) 비율 | 38–40 % (phototrichogram) | 29.6 % | 사진 측정은 성장 지연 모발도 비성장기로 센다. |
+| 모발 무게 순효과 | +46 % | +63 % | 무게/모발수 비(2.56 vs 2.27)는 범위 내. |
+| 두타스테리드 − 피나스테리드 | +36 | +25 | 24주에는 두 약 모두 같은 회복 상한에 가깝다. |

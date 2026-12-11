@@ -1,6 +1,6 @@
 /* =====================================================================
    ANDROGENETIC ALOPECIA (male & female pattern hair loss) — QSP map
-   162 nodes · 198 edges · 17 clusters · drug PK/PD, follicle cycle, systemic effects
+   v2.0 (validated 2026-12-11) · 17 clusters · drug PK/PD, follicle cycle, systemic effects
    Render:  dot -Tsvg aga_qsp_model.dot -o aga_qsp_model.svg
             dot -Tpng -Gdpi=150 aga_qsp_model.dot -o aga_qsp_model.png
 
@@ -58,8 +58,8 @@ digraph AGA {
             fillcolor="#eef5fc"];
   }
   GNRH->LH; GNRH->FSH; LH->LEYDIG; LEYDIG->TST; TST->SHBG [dir=both,label="binding"];
-  TST->FREET; SHBG->FREET [label="−"]; ADR->TST [style=dashed,label="precursor"];
-  TST->AROM; AROM->EST; TST->FBACK; FBACK->GNRH [label="−", color="#b03030"];
+  TST->FREET; SHBG->FREET [label="−", color="#b03030", arrowhead=tee]; ADR->TST [style=dashed,label="precursor"];
+  TST->AROM; AROM->EST; TST->FBACK; FBACK->GNRH [label="−", color="#b03030", arrowhead=tee];
 
   /* ---------------------------------------------------------------- 3 */
   subgraph cluster_loc {
@@ -73,7 +73,7 @@ digraph AGA {
     AKR1C  [label="AKR1C1/2 — 3α-HSD\nDHT → 3α-androstanediol"];
     HSD17B [label="17β-HSD"];
     BACK   [label="'backdoor' pathway\nandrostanedione → DHT\n(5AR-independent, W_ALT)"];
-    DHTS   [label="serum DHT  DHTS  (state)", penwidth=2.0, fillcolor="#f6bcbc"];
+    DHTS   [label="serum DHT  DHTS  (state)\n59.5% systemic + 40.5% skin 5AR pool", penwidth=2.0, fillcolor="#f6bcbc"];
     DHTC   [label="SCALP / FOLLICLE DHT\nDHTC  (state)\n0.52·local + 0.42·serum + 0.06·alt",
             penwidth=2.4, fillcolor="#ef9a9a"];
     AR_R   [label="androgen receptor (AR)\nHSP90 · FKBP52 chaperone"];
@@ -81,10 +81,10 @@ digraph AGA {
     ARN    [label="ARN — nuclear AR signal\n(state, τ½ 7 d)", penwidth=2.0];
     OCC    [label="occipital follicle\nlow AR / low SRD5A2\n(donor dominance)", fillcolor="#fdeaea"];
   }
-  TST->SRD5A2; TST->SRD5A1; SRD5A2->DHTS; SRD5A1->DHTS; BACK->DHTC;
+  TST->SRD5A2; TST->SRD5A1; SRD5A2->DHTS; SRD5A1->DHTS; SRD5A2->DHTS [style=dashed,label="skin pool (W_SKIN)"]; BACK->DHTC;
   SRD5A2->DHTC [penwidth=1.8]; SRD5A1->DHTC; DHTS->DHTC [label="uptake 0.42"];
   DHTC->AR_R; AR_R->ARE; ARE->ARN; GS->ARN [label="× gain", color="#7c62b8"];
-  AKR1C->DHTC [label="−"]; DHTS->FBACK; SRD5A3->DHTC [style=dotted];
+  AKR1C->DHTC [label="−", color="#b03030", arrowhead=tee]; DHTS->FBACK; SRD5A3->DHTC [style=dotted];
   HSD17B->TST [style=dashed]; OCC->AR_R [style=dotted,label="spared"];
 
   /* ---------------------------------------------------------------- 4 */
@@ -107,10 +107,10 @@ digraph AGA {
            penwidth=2.0, fillcolor="#ffd966"];
   }
   ARN->TGFB1 [penwidth=1.6]; ARN->TGFB2; ARN->DKK1 [penwidth=2.0];
-  ARN->IL6; ARN->IGF1 [label="−"]; ARN->HGF [label="−"]; ARN->KGF [label="−"];
-  ARN->SCF [label="−"]; ARN->VEGFD [label="−"];
-  DKK1->WNTB [label="−", penwidth=1.6, color="#b03030"];
-  BMP->WNTB [label="−"]; WNTB->DPCN; TGFB1->DPCN [label="−"]; IGF1->DPCN;
+  ARN->IL6; ARN->IGF1 [label="−", color="#b03030", arrowhead=tee]; ARN->HGF [label="−", color="#b03030", arrowhead=tee]; ARN->KGF [label="−", color="#b03030", arrowhead=tee];
+  ARN->SCF [label="−", color="#b03030", arrowhead=tee]; ARN->VEGFD [label="−", color="#b03030", arrowhead=tee];
+  DKK1->WNTB [label="−", penwidth=1.6, color="#b03030", arrowhead=tee];
+  BMP->WNTB [label="−", color="#b03030", arrowhead=tee]; WNTB->DPCN; TGFB1->DPCN [label="−", color="#b03030", arrowhead=tee]; IGF1->DPCN;
 
   /* ---------------------------------------------------------------- 5 */
   subgraph cluster_pg {
@@ -139,7 +139,7 @@ digraph AGA {
     ORS   [label="outer root sheath\n(SULT1A1 lives here)"];
     IRS   [label="inner root sheath\n(SRD5A2 lives here)"];
     SHEATH[label="dermal sheath cup"];
-    ANA   [label="ANAGEN  A1..A4b\nT_A = 1000 / 560 / 250 / 70 / 70 d",
+    ANA   [label="ANAGEN  A1..A4b\nT_A = 1000 / 560 / 250 / 66 / 66 d",
            penwidth=2.2, fillcolor="#c6e0b4"];
     CAT   [label="CATAGEN  C1..C4b\nT_C = 17 d"];
     TEL   [label="TELOGEN  T1..T4b\nT_T = 100 d", penwidth=2.0, fillcolor="#c6e0b4"];
@@ -148,7 +148,7 @@ digraph AGA {
            shape=hexagon, penwidth=2.6, fillcolor="#8fc06a"];
     PDN   [label="p_down  = PDMAX·ARD\nshrink one class at telogen exit",
            shape=parallelogram, penwidth=1.8, fillcolor="#ffd1a9", color="#b45f06"];
-    PUP   [label="p_up = PUMAX·(1−ARD)·w_i\nRESTITUTION (class-specific)",
+    PUP   [label="p_up = [PUMAX·(1−ARD) + PUMX·mx]·w_i\nRESTITUTION (class-specific)",
            shape=parallelogram, penwidth=1.8, fillcolor="#cfe2f3", color="#1155cc"];
     PAGE  [label="p_age — recent vellus →\nestablished vellus (one-way)",
            shape=parallelogram, fillcolor="#ead1dc", color="#a64d79"];
@@ -166,8 +166,8 @@ digraph AGA {
   ANA->CAT [label="1/T_A"]; CAT->TEL [label="1/T_C"]; TEL->EXO [label="1/T_T"];
   EXO->ANA [label="re-entry", penwidth=1.6];
   DKK1->ARD [penwidth=2.0]; DPGJ->ARD [penwidth=1.4]; ARD->PDN [penwidth=1.8];
-  ARD->PUP [label="−", penwidth=1.8, color="#b03030"]; ARD->PLOSS;
-  ARD->ANA [label="− shortens T_A (×(1−0.30·ARD))", style=dashed];
+  ARD->PUP [label="−", penwidth=1.8, color="#b03030", arrowhead=tee]; ARD->PLOSS;
+  ARD->ANA [label="− shortens T_A (×(1−0.30·ARD))", style=dashed, color="#b03030", arrowhead=tee];
   WNTB->HFSC [label="+ anagen entry"]; BMP->TEL [label="+ maintains"];
   DPCN->C1N [style=dotted,label="sets size"];
   C1N->C2N [label="p_down", color="#b45f06", penwidth=1.6];
@@ -175,7 +175,7 @@ digraph AGA {
   C3N->C4A [label="p_down", color="#b45f06", penwidth=1.6];
   C2N->C1N [label="p_up", color="#1155cc"];
   C3N->C2N [label="p_up", color="#1155cc"];
-  C4A->C3N [label="p_up·0.75", color="#1155cc", penwidth=1.6];
+  C4A->C3N [label="p_up·0.90", color="#1155cc", penwidth=1.6];
   C4B->C3N [label="p_up·0.05", color="#1155cc", style=dashed];
   C4A->C4B [label="p_age", color="#a64d79", penwidth=1.6];
   C4A->LOSTN [label="p_loss", color="#990000"];
@@ -211,7 +211,7 @@ digraph AGA {
     ADEN  [label="adenosine A1 receptor\n→ VEGF, FGF7"];
     SMOKE [label="smoking, UV,\nmetabolic syndrome"];
   }
-  ROS->P16->DPCN [label="−"]; SMOKE->ROS; HYPOX->CAP; VEGFD->CAP;
+  ROS->P16; P16->DPCN [label="−", color="#b03030", arrowhead=tee]; SMOKE->ROS; HYPOX->CAP; VEGFD->CAP;
   CAP->MATRIX [label="+ substrate"]; ADEN->VEGFD; ATP->CAP;
 
   /* ---------------------------------------------------------------- 9 */
@@ -223,7 +223,7 @@ digraph AGA {
             penwidth=2.0, fillcolor="#f6b26b"];
     FING   [label="FING — gut depot"];
     FINC   [label="FINC — plasma (ng/mL)\nC_avg 3.1 ng/mL at 1 mg", penwidth=1.8];
-    FINTOP [label="TOPICAL FINASTERIDE 0.25%\n2.5 mg/d · systemic F 0.6%"];
+    FINTOP [label="TOPICAL FINASTERIDE 0.25% spray\n0.455 mg once daily · systemic F 1.1%"];
     FINSK  [label="FINSK — scalp depot"];
     FINT   [label="FINT — scalp tissue conc."];
     CYP3A  [label="CYP3A4 metabolism"];
@@ -236,12 +236,12 @@ digraph AGA {
     DUTC   [label="DUTC/DUTP — 2-cpt plasma\nC_ss ≈ 40 ng/mL, ss at ~6 months"];
   }
   FINPO->FING->FINC; FINC->CYP3A; FINTOP->FINSK->FINT; FINC->FINT [dir=both,label="diffusion"];
-  FINTOP->FINC [style=dashed,label="0.6%"];
+  FINTOP->FINC [style=dashed,label="1.1%"];
   FINC->ADDUCT; FINT->ADDUCT; DUTPO->DUTC->ADDUCT;
-  ADDUCT->SRD5A2 [label="−  (k_on·C)", color="#b03030", penwidth=2.2];
-  ADDUCT->SRD5A1 [label="−  (k_on/2000 for FIN)", color="#b03030", style=dashed];
+  ADDUCT->SRD5A2 [label="−  (k_on·C)", color="#b03030", penwidth=2.2, arrowhead=tee];
+  ADDUCT->SRD5A1 [label="−  (k_on/2000 for FIN)", color="#b03030", style=dashed, arrowhead=tee];
   ERESYN->SRD5A2 [label="+"]; ERESYN->SRD5A1 [label="+"];
-  DUTC->SRD5A1 [label="− (equipotent)", color="#b03030"];
+  DUTC->SRD5A1 [label="− (equipotent)", color="#b03030", arrowhead=tee];
 
   /* --------------------------------------------------------------- 10 */
   subgraph cluster_mx {
@@ -252,21 +252,21 @@ digraph AGA {
            penwidth=2.0, fillcolor="#a2c4c9"];
     MXSK  [label="MXSK — stratum corneum /\nvehicle depot (propylene glycol)"];
     MXDF  [label="MXDF — follicular minoxidil"];
-    SULT  [label="SULT1A1 in outer root sheath\nACTIVITY IS BIMODAL ⇒ responder split",
+    SULT  [label="SULT1A1 in outer root sheath\nresponder 2.0 / non-responder 0.05\n(~40% respond, Goren 2015)",
            penwidth=2.2, fillcolor="#76a5af"];
     MXSF  [label="MXSF — MINOXIDIL SULFATE\nthe active species", penwidth=2.0];
-    MXORAL[label="ORAL MINOXIDIL 0.25–5 mg\nF 0.90 · t½ 4 h", penwidth=2.0,
+    MXORAL[label="ORAL MINOXIDIL 0.25–5 mg\nF 0.90 · t½ 4 h\nhepatic SULT → sulfate (MX_HEP)", penwidth=2.0,
            fillcolor="#a2c4c9"];
     MXDC  [label="MXDC — systemic plasma\ntopical ≈ 1.1% absorbed"];
     KATP  [label="K-ATP channel opening\nhyperpolarisation, vasodilatation"];
-    MXPD  [label="mx = E_max signal:\n↓ telogen (T_T /(1+1.05·mx))\n↑ anagen (×(1+0.40·mx))\n↑ p_up (×(1+0.60·mx))",
+    MXPD  [label="mx = E_max signal:\n↓ telogen (T_T /(1+1.05·mx))\n↑ anagen (×(1+0.40·mx))\n↑ p_up (+ PUMX·mx,\nandrogen-independent)",
            shape=hexagon, penwidth=2.0, fillcolor="#b6d7a8"];
   }
   MXTOP->MXSK->MXDF; MXSK->MXDC [label="1.1%"]; MXORAL->MXDC;
-  MXDC->MXDF [label="systemic → follicle"];
+  MXDC->MXDF [label="systemic → follicle"]; MXDC->MXSF [label="hepatic sulfation", style=dashed];
   MXDF->MXSF [label="SULT1A1"]; SULT->MXSF [penwidth=2.0];
   MXSF->KATP; MXSF->MXPD [penwidth=2.0]; KATP->ATP; MXSF->ADEN;
-  MXPD->TEL [label="− shorten", color="#1155cc", penwidth=1.8];
+  MXPD->TEL [label="− shorten", color="#1155cc", penwidth=1.8, arrowhead=tee];
   MXPD->ANA [label="+ prolong", color="#1155cc", penwidth=1.8];
   MXPD->PUP [label="+", color="#1155cc", penwidth=1.6];
   MXPD->EXO [label="+ FORCED telogen exit\n⇒ the initial 'dread shed'",
@@ -277,7 +277,7 @@ digraph AGA {
     label="11. OTHER PHARMACOLOGY";
     style="filled,rounded"; color="#d5a6bd"; fillcolor="#faf1f5"; fontsize=13;
     node [fillcolor="#e8c6d6", color="#a64d79"];
-    SPIRO  [label="SPIRONOLACTONE 100–200 mg\ncanrenone · AR antagonist"];
+    SPIRO  [label="SPIRONOLACTONE 100–200 mg\ncanrenone (C_avg 90 ng/mL at 100 mg)\nAR antagonist"];
     CPA    [label="cyproterone acetate\nAR antagonist + progestin"];
     BICAL  [label="topical bicalutamide 0.5%"];
     CLASC  [label="CLASCOTERONE 5% (cortexolone\n17α-propionate) topical AR antagonist"];
@@ -289,10 +289,10 @@ digraph AGA {
     ADJ    [label="microneedling · PRP ·\nlow-level laser (650 nm)"];
     TRANSP [label="follicular unit transplantation\n(donor-dominant occipital hair)"];
   }
-  SPIRO->AR_R [label="−", color="#b03030"]; CPA->AR_R [label="−", color="#b03030"];
-  BICAL->AR_R [label="−", color="#b03030"]; CLASC->AR_R [label="−", color="#b03030"];
-  SETIP->GPR44 [label="−", color="#b03030"]; KETO->CUTI [label="−"];
-  LATA->PGF2A; MELA->ROS [label="−"]; ADJ->WNTB [label="+"]; JAKI->HFSC [style=dotted];
+  SPIRO->AR_R [label="−", color="#b03030", arrowhead=tee]; CPA->AR_R [label="−", color="#b03030", arrowhead=tee];
+  BICAL->AR_R [label="−", color="#b03030", arrowhead=tee]; CLASC->AR_R [label="−", color="#b03030", arrowhead=tee];
+  SETIP->GPR44 [label="−", color="#b03030", arrowhead=tee]; KETO->CUTI [label="−", color="#b03030", arrowhead=tee];
+  LATA->PGF2A; MELA->ROS [label="−", color="#b03030", arrowhead=tee]; ADJ->WNTB [label="+"]; JAKI->HFSC [style=dotted];
   TRANSP->C1N [style=dashed,label="redistributes, does not create"];
 
   /* --------------------------------------------------------------- 12 */
@@ -312,9 +312,9 @@ digraph AGA {
     HTR    [label="hypertrichosis\n(face, arms) — minoxidil"];
     MAPN   [label="MAP ↓, reflex tachycardia,\noedema, pericardial effusion\n(oral minoxidil)"];
   }
-  SRD5A2->PSA [label="−", color="#b03030"]; SRD5A2->PROST [label="−"];
+  SRD5A2->PSA [label="+ (DHT-driven)"]; SRD5A2->PROST [label="+ (DHT-driven)"];
   EST->GYNE; DHTS->LIBIDO [style=dashed]; DHTS->EJAC [style=dashed];
-  SRD5A1->ALLOP; ALLOP->MOOD [label="−"]; FINPO->TERAT; DUTPO->TERAT;
+  SRD5A1->ALLOP; ALLOP->MOOD [label="−", color="#b03030", arrowhead=tee]; FINPO->TERAT; DUTPO->TERAT;
   MXDC->HTR [penwidth=1.6]; MXDC->MAPN [penwidth=1.6];
 
   /* --------------------------------------------------------------- 13 */
@@ -332,7 +332,7 @@ digraph AGA {
     TE     [label="chronic telogen effluvium\n(diffuse, no miniaturisation)"];
     LUDWIG [label="Ludwig I–III / Sinclair scale\ncentral part widening"];
   }
-  MENO->ARIND; AROMF->DHTC [label="− diverts T"]; LOW5AR->DHTC [label="−"];
+  MENO->ARIND; AROMF->DHTC [label="− diverts T", color="#b03030", arrowhead=tee]; LOW5AR->DHTC [label="−", color="#b03030", arrowhead=tee];
   ARIND->ARD [penwidth=2.0, color="#674ea7"]; PCOS->TST; FERR->ARIND [style=dotted];
   TE->TEL [style=dotted]; ARIND->LUDWIG [style=dotted];
 
@@ -346,7 +346,7 @@ digraph AGA {
     HMI   [label="HAIR MASS INDEX / hair weight\nΣ N_i · d_i² · g_i  —  DIAMETER-WEIGHTED\n≈ 2× the signal of a count",
            penwidth=2.2, fillcolor="#a9d18e"];
     DIAM  [label="mean shaft diameter\nanisotrichosis >20% on trichoscopy"];
-    SHED  [label="daily shed = Σ T_i / T_T\nnormal 100/day (100 000 × 0.10 / 100)",
+    SHED  [label="daily shed = Σ T_i / T_T\nnormal ~90/day (100 000 × 0.090 / 100 d)",
            penwidth=2.0];
     TELP  [label="trichogram telogen %\n= T_T/(T_A+T_C+T_T)"];
     NORW  [label="Norwood–Hamilton stage\n(men)"];
@@ -372,7 +372,7 @@ digraph AGA {
     CLK4 [label="signalling clock\nARN/DKK-1 τ½ 5–7 d"];
     CLK5 [label="TELOGEN clock — 100 d\nno hair can appear sooner",
           penwidth=2.2, fillcolor="#ffe599"];
-    CLK6 [label="CYCLE clock\nclass 3: 367 d · class 1: 1117 d\n⇒ the terminal pool barely moves in 2 y",
+    CLK6 [label="CYCLE clock\nclass 3: 367 d · class 1: 1117 d\n(untreated, before androgen shortening)\n⇒ the terminal pool barely moves in 2 y",
           penwidth=2.2, fillcolor="#ffe599"];
     CLK7 [label="⇒ 6 months is the earliest honest\nread-out; 12 months is the real one",
           shape=note, fillcolor="#fff2cc"];
@@ -386,13 +386,13 @@ digraph AGA {
     label="16. WHAT THE MODEL PREDICTS THAT IS NOT PUT IN BY HAND";
     style="filled,rounded"; color="#cfe2f3"; fillcolor="#f7fbfe"; fontsize=13;
     node [shape=note, fillcolor="#eaf3fb", color="#1155cc"];
-    R1 [label="flat finasteride dose–response:\n0.2 mg already gives 90% of the\nscalp-DHT effect of 5 mg"];
+    R1 [label="flat finasteride dose–response:\n0.2 mg gives ~85% of the scalp-DHT\nfall and ~87% of the 1-y hair benefit of 1 mg"];
     R2 [label="5 mg beats 1 mg on SCALP DHT but\nnot on SERUM DHT — the extra\ncomes from partial type-I block"];
     R3 [label="minoxidil's initial SHED is a\nforced telogen exit, not toxicity —\nand it is followed by net gain"];
     R4 [label="the recoverable pool is the RECENT\nvellus follicle; it ages out, which\nis why late starts recover little"];
     R5 [label="hair WEIGHT moves ~2× a hair COUNT\nbecause mass goes as d²"];
-    R6 [label="stopping finasteride restores DHT\nin ~2 weeks but loses the hair\nover ~12 months"];
-    R7 [label="topical finasteride: same scalp DHT,\n~1/3 of the systemic signal"];
+    R6 [label="stopping finasteride restores DHT\nin ~2 weeks but loses the hair\nover years (cycle time)"];
+    R7 [label="topical finasteride 0.455 mg/d: same scalp DHT,\nplasma Cmax ~1/130, serum-DHT fall 0.62× oral\n(fitted, Piraccini 2022)"];
   }
 
   /* --------------------------------------------------------------- 17 */
