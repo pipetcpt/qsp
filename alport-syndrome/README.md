@@ -23,7 +23,8 @@
 | 🖼️ Map (PNG, 150 dpi)    | [`alp_qsp_model.png`](alp_qsp_model.png) |
 | ⚙️ mrgsolve ODE model     | [`alp_mrgsolve_model.R`](alp_mrgsolve_model.R) |
 | 📊 Shiny dashboard        | [`alp_shiny_app.R`](alp_shiny_app.R) |
-| 📚 References             | [`alp_references.md`](alp_references.md) |
+| 📚 References (55, verified) | [`alp_references.md`](alp_references.md) |
+| ✅ Validation report      | [`alp_validation_report.md`](alp_validation_report.md) · [`alp_calibration.csv`](alp_calibration.csv) · [`alp_validation_output.txt`](alp_validation_output.txt) |
 
 ---
 
@@ -48,143 +49,97 @@ nephropathy 스펙트럼)은 상대적으로 경미하다. GBM과 동일한 IV�
 난청과 전방수정체원추(anterior lenticonus)·점상-반점상 망막병증 등 신장외
 표현형을 동반하는 것이 특징이다. 표준 치료는 **RAAS 차단제**(ACE
 억제제/ARB)로 조기 투여 시 말기신부전 도달을 10년 이상 지연시키며, 최근에는
-이중 ETA/AT1 길항제 **sparsentan**, Nrf2 활성화제 **bardoxolone methyl**,
-항-miR-21 항센스올리고 **lademirsen**, SGLT2 억제제, 비스테로이드성
+이중 ETA/AT1 길항제 **sparsentan**, Nrf2 활성화제 **bardoxolone methyl**(CARDINAL, 미승인),
+항-miR-21 항센스올리고 **lademirsen**(HERA, 무익성으로 조기 종료), SGLT2 억제제, 비스테로이드성
 미네랄로코르티코이드 수용체 길항제(**finerenone**) 등 표적치료가 임상에서
 평가되고 있다.
 
-## 2. 기계론적 지도 클러스터 (12개 클러스터, 118개 노드)
+## 2. 기계론적 지도 (13개 클러스터, 130개 노드)
 
-1. 유전적 병인 (COL4A5 X연관, COL4A3/COL4A4 상염색체 — XLAS 남성/여성,
-   ARAS, ADAS/thin-BM 스펙트럼, digenic modifier, truncating vs missense
-   변이군, 가족 선별검사·유전상담)
-2. 분자병태생리: IV형 콜라겐 네트워크 (α3α4α5(IV) 삼중나선 형성 실패 → ERAD
-   → 태아형 α1α2(IV) 잔류 → NC1 sulfilimine crosslink 소실 → GBM 기계적
-   강도 저하, 렌즈낭/와우 기저막 조립 결함, 이식 후 항-GBM 알로면역 위험)
-3. GBM 구조 진행 (Thin GBM → basket-weave 층판화 → 불규칙 비후/박화 반복 →
-   진행성 splitting → 음전하장벽 소실 → 미세파열 → 분절/전체 사구체경화 →
-   네프론 손실)
-4. 족세포 손상 및 단백뇨 (기계적 스트레스 전달 → 발돌기 소실 → nephrin/
-   podocin 슬릿막 붕괴 → 액틴 재배열 → 세포자멸/탈락 → 알부민 누출 →
-   미세알부민뇨 → 현성 단백뇨 → 신증후군범위 단백뇨, 지속성 혈뇨)
-5. 사구체 혈류역학 및 RAAS (네프론손실 대상성 과여과 → 단일신원GFR 증가 →
-   사구체모세관고혈압 → 유입/유출세동맥 긴장도 변화 → RAAS 활성화 →
-   안지오텐신II/AT1 신호 → 알도스테론 섬유화 증폭, ET-1/ETA 매개 혈관수축·
-   메산지움 증식, 사구체내압 악순환 피드백, 이차성 고혈압)
-6. 섬유화 캐스케이드 (메산지움세포 활성화 → 매트릭스 확장, TGF-β1/CTGF
-   유도, 세뇨관상피 EMT/EndMT, 간질 섬유모세포 증식·콜라겐 침착, 세뇨관
-   위축, 모세혈관 희박화, IFTA 복합지표, miR-21 증폭 루프)
-7. 염증 증폭 (대식세포 침윤·M1/M2 분극, 보체 대체경로 활성화, 세뇨관 NLRP3
-   인플라마솜, MCP-1/CCL2 화학주성, T세포 침윤, 활성산소종 증폭)
-8. 이신장외 병변 — 와우 (기저막/혈관조 콜라겐IV 결함 → 코르티기관 유모세포
-   취약성 → 진행성 고음역 감각신경성 난청 → 어음영역 침범, 전정 침범(희귀))
-9. 이신장외 병변 — 안구 (전방수정체낭 콜라겐IV 결함 → 전방수정체원추 →
-   낭 미세파열("oil-droplet" 반사) → 점상-반점상 망막병증, 후다형성각막
-   이상증(희귀), 재발성각막상피미란, 굴절변화/백내장 위험)
-10. 약물 약동학 (Ramipril/Ramiprilat, Losartan/E-3174, Sparsentan,
-    Bardoxolone methyl, Lademirsen SC/혈장/신장조직 3구획, Dapagliflozin,
-    Finerenone)
-11. 약물 작용기전 (ACE억제·ARB → AngII/AT1 억제 → 병용 RAAS 차단 → 사구체
-    내압 저하, Sparsentan 이중 ETA/AT1 차단, Bardoxolone Nrf2/Keap1 →
-    항산화·항섬유화 및 급성 eGFR 상승 안전성 신호, Lademirsen anti-miR-21
-    → CTGF 억제, SGLT2 억제 → 관구사구체피드백 회복, Finerenone MR차단)
-12. 임상 엔드포인트 (eGFR 궤적/감소율, UACR, 40% eGFR감소 도달시간, ESRD,
-    투석/이식, 이식 후 항-GBM 알로면역신염 위험, 청력역치 진행, 안구병기
-    복합지표, 신장/전체 생존)
+유전 병인 → IV형 콜라겐 네트워크 → GBM 구조 진행(MMP 포함) → 족세포/단백뇨 →
+사구체 혈류역학·RAAS·ET-1 → 섬유화 → 염증 → 와우 → 안구 → 약동학 → 약력학 →
+임상 엔드포인트 → **v2 ODE 상태** 클러스터. 2026-12-11 검증에서 RAAS 경로의 방향
+오류(H3→H4→H5 → Ang II → 수출세동맥 수축 → 사구체압), 입력이 없던 ET-1, 모델에
+있으나 지도에 없던 MMP·AT1→족세포·SGLT2i 족세포/세뇨관 보호 경로를 수정하고,
+65개 클러스터 간 엣지를 클러스터 밖으로 옮겼으며, 약동학 노드에 v2 파라미터를
+표기했다. 그래프비즈 경고 0건.
 
-## 3. mrgsolve 모델 (24 ODE 구획)
+## 3. mrgsolve 모델 v2 (31 ODE 상태, 시간 단위 = 출생 후 일)
 
-* **약물 PK (15개 구획)** — Ramipril 위장관데포/Ramiprilat 혈장(2), Losartan
-  데포/E-3174 활성대사체 혈장(2), Sparsentan 데포/혈장(2), Bardoxolone
-  methyl 데포/혈장(2), Lademirsen 피하데포/혈장/신장조직(3), Dapagliflozin
-  데포/혈장(2), Finerenone 데포/혈장(2).
-* **질환/PD (7개 구획)** — GBM 구조건전성지표(GBM_INTEG), 생존족세포분율
-  (PODO_FRAC), 잔존 기능 네프론분율(NEPHRON_FRAC), 섬유화/IFTA지표
-  (FIBROSIS), miR-21 상대활성도(MIR21), UACR, eGFR.
-* **신장외 임상 엔드포인트 (2개 구획, 지연 이완모델)** — 청력역치변화
-  (HEARING_LOSS), 안구중증도지표(OCULAR_SCORE).
-* GBM 손상은 유전형별 SEVERITY 배율과 사구체내압 악순환 피드백(vicious
-  feedback)에 의해 가속되며, 이는 족세포 소실률에 직접 반영된다. 네프론
-  손실이 진행할수록 단일신원GFR과 사구체내압이 상승해 RAAS/ET-1 축을
-  자극하고, 이는 다시 TGF-β1/CTGF 섬유화 구동력을 증폭시키는 양성 피드백
-  루프로 구현했다. RAAS 차단제(ACEi/ARB)와 sparsentan의 AT1 차단 성분은
-  경쟁적 억제로 통합(at1_block_total)되며, sparsentan의 ETA 차단과 직접
-  항섬유화 성분, bardoxolone의 Nrf2 항산화/항섬유화 성분, lademirsen의
-  anti-miR-21 성분, finerenone의 MR차단 항섬유화 성분이 각각 독립적인
-  Emax 항으로 fibrotic_drive를 저감시킨다. SGLT2 억제제는 관구사구체
-  피드백 회복을 통해 단일신원GFR 상승을 직접 저감한다. Bardoxolone은
-  급성 크레아티닌 비의존적 eGFR 상승(CARDINAL 임상의 안전성 신호)을 별도
-  항으로 반영했다.
+| 그룹 | 상태 |
+|---|---|
+| PK (16) | ramipril→ramiprilat, losartan→E-3174, sparsentan, dapagliflozin(2구획), finerenone, bardoxolone + Nrf2 효과구획, lademirsen SC/혈장/신장조직 |
+| 신장 (12) | GBM 손상, MMP, 족세포, 네프론, Ang II, ET-1, ROS, TGF-β1, miR-21, 간질 섬유화, UACR, eGFR |
+| 신장외 (2) | 와우 손상(순음청력 평균, dB HL), 수정체/망막 손상 |
 
-### 10개 시나리오
+유전형은 기능적 α345(IV) 네트워크 분율 `COL`로 들어간다 (XLAS 남성 절단형 0, splice 0.27,
+missense 0.41, ARAS 0.06, ADAS 0.79, XLAS 여성은 X-비활성화를 반영한 Beta(7, 2.3) 분포).
+건강한 신장(COL = 1)은 80세까지 질환 상태 변화가 0인 정확한 정상상태이다.
 
-| # | 시나리오 | 보정 근거 |
+### 15개 시나리오 (`alp_scenarios()`, 절단형 XLAS 남성 기준)
+
+| # | 시나리오 | 말기신부전 나이 (y) |
 |---|---|---|
-| 1 | 자연경과 - XLAS 남성 (SEVERITY=1.0) | Jais 2000 J Am Soc Nephrol |
-| 2 | 자연경과 - ARAS (SEVERITY=1.15) | Storey 2013 J Am Soc Nephrol |
-| 3 | 자연경과 - ADAS/이형접합 thin-BM (SEVERITY=0.4) | Kamiyoshi 2016 Clin J Am Soc Nephrol |
-| 4 | Ramipril, 단백뇨 발생 후 시작 | Gross 2012 Kidney Int |
-| 5 | Ramipril 조기(무증상기) 시작 | Gross 2020 Kidney Int (EARLY PRO-TECT Alport) |
-| 6 | Losartan (ARB) 단독 | Temme 2012 Kidney Int (RAAS 억제 외삽) |
-| 7 | Sparsentan (dual ETA/AT1) 단독 | Komers 2023 Lancet (DUPLEX FSGS 기전 외삽) |
-| 8 | Bardoxolone methyl | Chertow 2021 Am J Nephrol (CARDINAL) |
-| 9 | Lademirsen (RG-012, anti-miR-21) | Gomez 2015 J Clin Invest (HERA 감쇄반영) |
-| 10 | 병용: RAAS 최대차단 + Dapagliflozin + Sparsentan | Heerspink 2020 NEJM 외삽 |
+| 1 | 자연경과 XLAS 남성 절단형 | 21.4 |
+| 2 | 자연경과 XLAS 남성 missense | 31.9 |
+| 3 | 자연경과 ARAS | 22.4 |
+| 4 | 자연경과 XLAS 여성 (전형) | 53.6 |
+| 5 | 자연경과 ADAS (전형) | 60세 이전 없음 |
+| 6 | 현성 단백뇨부터 ramipril (11세) | 33.4 |
+| 7 | 4세부터 선제적 ramipril (EARLY PRO-TECT) | 52.8 |
+| 8 | 신기능 저하 후 ramipril (17세) | 23.7 |
+| 9 | 11세부터 losartan | 31.9 |
+| 10 | ramipril + dapagliflozin | 44.6 |
+| 11 | ACEi 대신 sparsentan | 37.1 |
+| 12 | ramipril + finerenone | 35.9 |
+| 13 | ramipril + bardoxolone | 36.4 |
+| 14 | ramipril + lademirsen | 34.4 |
+| 15 | 선제적 ramipril + dapagliflozin + finerenone | 60세 이전 없음 |
 
-## 4. Shiny 대시보드 (8탭)
+시나리오 10-15의 장기 효과는 성인 시험(DAPA-CKD, FIDELIO, CARDINAL)에서 외삽한 **예측**이며, 소아 장기 자료로 검증되지 않았다.
 
-1. **환자 프로파일** — 유전형(중증도) 선택, 연령, 시뮬레이션 기간.
-2. **PK** — 약물별(ACEi/ARB/Sparsentan/Bardoxolone/Lademirsen/SGLT2i/
-   Finerenone) 혈장/조직 농도.
-3. **PD 주요지표 (신장)** — GBM 구조건전성·족세포분율, 섬유화/혈류역학.
-4. **임상 엔드포인트** — eGFR 궤적(ESRD 임계선 포함), UACR, ESRD 도달시간.
-5. **시나리오 비교** — 다중 시나리오 중첩 비교 및 요약표.
-6. **바이오마커** — UACR, GBM 구조지표, miR-21 활성도, IFTA 지표.
-7. **이신장외 병변 (와우·안구)** — 청력역치 진행, 안구중증도지표.
-8. **참고문헌** — 전체 문헌 목록.
+## 4. Shiny 대시보드 (9탭)
+
+환자 프로파일(유전형·COL·7개 약물 조합) · PK(농도·표적 결합) · 신장 PD(구조·매개체) ·
+임상 엔드포인트(eGFR·UACR·CKD 병기) · 시나리오 비교 · 바이오마커 · 귀와 눈 · 가상 코호트
+(Kaplan-Meier) · 검증 표. 앱은 `alp_mrgsolve_model.R`을 source하므로 항상 검증된 모델을 실행한다.
 
 ## 5. 실행 방법
 
 ```bash
-# 1) 기계론적 지도 렌더링
+# 1) 지도 렌더링
 dot -Tsvg alp_qsp_model.dot -o alp_qsp_model.svg
 dot -Tpng -Gdpi=150 alp_qsp_model.dot -o alp_qsp_model.png
+# 2) 검증 스위트 (43개 점검, ~30초)
+Rscript -e 'source("alp_mrgsolve_model.R"); main_alp(".")'
+# 3) Shiny
+Rscript -e 'shiny::runApp("alp_shiny_app.R")'
 ```
 
-```r
-# 2) R/mrgsolve 시뮬레이션
-install.packages(c("mrgsolve","dplyr","tidyr","ggplot2","shiny","DT"))
-library(mrgsolve)
-mod <- mread("alp_mrgsolve_model.R") %>% param(SEVERITY = 1.0, IS_MALE_XL = 1)
-e_ram <- ev(amt = 5, cmt = "RAM_GUT", time = 0, ii = 24, addl = 365*15-1)
-out <- mod %>% ev(e_ram) %>% mrgsim(end = 24*365*15, delta = 24)  # 15년 추적
-plot(out, c("GBM_INTEG", "PODO_FRAC", "EGFR", "UACR"))
+필요 패키지: mrgsolve, dplyr, ggplot2, shiny.
 
-# 3) Shiny 대시보드 실행
-shiny::runApp("alp_shiny_app.R")
-```
+## 6. 보정 근거 요약
 
-## 6. 주요 임상 보정 근거
-
-| 엔드포인트 | 비교대상 | 근거 |
+| 목표 | 관찰 | 모델 |
 |---|---|---|
-| XLAS 남성 자연경과 ESRD 도달연령 (~20대 후반) | 195가족 코호트 | Jais 2000 J Am Soc Nephrol |
-| Ramipril 조기투여 ESRD 지연 (~13년) | 후향적 코호트 | Gross 2012 Kidney Int |
-| Ramipril 무증상기 투여 알부민뇨/GBM 이득 | 무작위 대조 3상 | Gross 2020 Kidney Int (EARLY PRO-TECT Alport) |
-| Sparsentan 단백뇨 감소 (FSGS 기전 외삽) | 무작위 대조 3상 | Komers 2023 Lancet (DUPLEX) |
-| Bardoxolone methyl 급성 eGFR 상승 및 만성기 신호 | Alport 특이적 3상 | Chertow 2021 Am J Nephrol (CARDINAL) |
-| Lademirsen anti-miR-21 항섬유화 (전임상 근거) | 마우스 모델 | Gomez 2015 J Clin Invest |
-| Dapagliflozin 단백뇨/과여과 감소 (비당뇨 CKD 외삽) | 무작위 대조 3상 | Heerspink 2020 NEJM (DAPA-CKD) |
-| 진행성 감각신경성 난청 자연경과 | 측두골 병리 | Merchant 2004 Laryngoscope |
+| XLAS 남성 30세 전 말기신부전 (절단형 / splice / missense) | 90 / 70 / 50 % | 94 / 64 / 38 % |
+| XLAS 여성 중앙 신생존 / 40세 전 말기신부전 | 65세 / 12 % | 64.8세 / 11.7 % |
+| ARAS 중앙 말기신부전 나이 | 22.5세 | 22.3세 |
+| ADAS 중앙 신생존 / eGFR 기울기 | 67세 / -1.46 | 66.5세 / -2.3 |
+| ACEi (Gross 2012): 단백뇨기 시작 시 지연 / 신기능 저하기 시작 | 13년 (형제쌍) / 25세 | 13.0년 / 24.6세 |
+| EARLY PRO-TECT 진행 위험비 | 0.51 (0.19-1.39) | 0.34 |
+| CARDINAL bardoxolone 48주 / 100주 / 휴약 52주 / 104주 | 9.2 / 7.4 / 5.4 / 4.4 | 7.9 / 7.4 / 4.7 / 4.5 |
+| HERA lademirsen − 위약 기울기 | 0 (-5 vs -5) | 0.04 |
+| DAPA-CKD (비당뇨) 초기 감소 / 만성 기울기 이득 | 2.01 / 1.29 | 2.03 / 1.27 |
+| DUPLEX sparsentan − irbesartan 2년 eGFR 기울기 | 0.3 (-1.7~2.4) | 0.40 |
+
+전체 43개 점검은 [`alp_calibration.csv`](alp_calibration.csv)에 있다.
 
 ## 7. 모델 검증 상태
 
-이 컨테이너에는 초기 R/mrgsolve 실행환경이 설치되어 있지 않아(`Rscript`
-부재), mrgsolve 모델은 **문헌 기반 파라미터 설계 및 코드 자체검토(구획/
-파라미터 일치성 — 25개 컴파트먼트 전부 `$ODE`/`$INIT`와 1:1 대응 확인,
-괄호·중괄호 균형 검사)** 단계까지 완료되었으며 실제 컴파일·적분 실행으로
-수치를 검증하지는 못했다. `.dot` 파일은 `apt-get install graphviz`로 설치한
-Graphviz `dot`으로 실제 렌더링해 SVG/PNG를 생성·확인했다(118 노드, 12
-클러스터). 40편의 PubMed 문헌은 실제 PubMed 페이지의 저자/연도/저널 정보와
-대조해 PMID를 개별 검증했다. mrgsolve/R 환경이 있는 곳에서 위 "실행 방법"
-대로 실행해 수치 적분 결과를 확인할 것을 권장한다.
+**2026-12-11 검증: FAIL → PASS (v2).** v1은 R 파일이 아닌 mrgsolve 코드여서 `source()`가 실패했고,
+$CMT/$INIT 중복으로 컴파일되지 않았으며, 패치 후에는 모든 유전형(ADAS 포함)이 0.4-0.8년 안에 말기신부전에
+도달하고 ramipril 투여 시 solver가 중단되었다. 40개 참고문헌 중 28개 PMID가 틀렸다. 상세 내용은
+[`alp_validation_report.md`](alp_validation_report.md) 참조.
+
+> 본 모델은 연구·교육용이며 임상 의사결정에 사용해서는 안 된다.

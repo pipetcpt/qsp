@@ -1,0 +1,99 @@
+Alport syndrome QSP model v2.0 - validation run
+2026-12-11 13:49 UTC | R version 4.3.3 (2024-02-29) | mrgsolve 2.0.1 
+
+check                                                                    observed    model  pass
+Healthy (COL 1): disease states stay at baseline to 80 y (max drift)        0.000    0.000  PASS
+Healthy eGFR at 30 y (mL/min/1.73 m2)                                     115.000  115.000  PASS
+All disease states non-negative and bounded (truncating, 80 y)              1.000    1.000  PASS
+Ramiprilat mass balance AUC*CL/(F*dose)                                     1.000    1.000  PASS
+Dapagliflozin 10 mg Cmax (ng/mL)                                          158.000  139.914  PASS
+Dapagliflozin terminal t1/2 (h)                                            12.900   13.095  PASS
+Ramipril 10 mg/d trough plasma ACE inhibition (%)                          85.000   88.958  PASS
+Sparsentan 400 mg/d steady-state mean conc (ug/mL)                          3.500    2.875  PASS
+Typical xl_male_trunc: ESKD age (y)                                        19.800   21.520  PASS
+Typical xl_male_splice: ESKD age (y)                                       27.000   26.940  PASS
+Typical xl_male_missense: ESKD age (y)                                     33.000   31.869  PASS
+Typical aras: ESKD age (y)                                                 22.500   22.341  PASS
+Typical truncating: overt proteinuria (UACR > 300) age (y)                 11.000   10.595  PASS
+Typical truncating: eGFR still > 90 at age 15                               1.000    1.000  PASS
+XLAS male truncating: P(ESKD < 30 y)                                        0.900    0.943  PASS
+XLAS male splice: P(ESKD < 30 y)                                            0.700    0.643  PASS
+XLAS male missense: P(ESKD < 30 y)                                          0.500    0.380  PASS
+XLAS male truncating: P(hearing loss < 30 y)                                0.900    0.903  PASS
+XLAS male missense: P(hearing loss < 30 y)                                  0.600    0.577  PASS
+XLAS female: P(ESKD < 40 y)                                                 0.120    0.117  PASS
+XLAS female: median kidney survival (y)                                    65.000   64.778  PASS
+XLAS female: P(hearing loss < 40 y)                                         0.100    0.123  PASS
+ADAS: median kidney survival (y)                                           67.000   66.522  PASS
+ADAS: hearing loss by 60 y rare (fraction)                                  0.050    0.007  PASS
+ADAS: median eGFR slope 30-60 y (mL/min/1.73 m2/y)                         -1.460   -2.309  PASS
+Untreated (Gross 2012 cohort) ESKD age (y)                                 22.000   21.437  PASS
+ACEi from proteinuria: ESKD delay vs untreated (y)                         13.000   12.977  PASS
+ACEi from impaired function: ESKD age (y)                                  25.000   24.641  PASS
+ACEi from microalbuminuria/hematuria: no ESKD within ~20 y follow-up (ES   45.000   52.813  PASS
+ACEi: UACR change at 1 y from overt proteinuria (%)                       -38.000  -37.953  PASS
+ACEi: initial eGFR dip (% at 4 wk)                                         -7.000   -9.497  PASS
+EARLY PRO-TECT: hazard ratio for stage progression (ramipril)               0.510    0.344  PASS
+Dapagliflozin acute eGFR dip vs placebo at wk 2                            -2.010   -2.034  PASS
+Dapagliflozin chronic eGFR slope benefit (mL/min/1.73 m2/y)                 1.290    1.269  PASS
+CARDINAL: eGFR difference on treatment, wk 48                               9.200    7.880  PASS
+CARDINAL: eGFR difference on treatment, wk 100                              7.400    7.431  PASS
+CARDINAL: eGFR difference 4 wk off drug, wk 52                              5.400    4.668  PASS
+CARDINAL: eGFR difference 4 wk off drug, wk 104                             4.400    4.465  PASS
+HERA placebo eGFR slope over 48 wk (mL/min/1.73 m2/y)                      -5.000   -6.124  PASS
+HERA lademirsen minus placebo slope (mL/min/1.73 m2/y)                      0.000    0.035  PASS
+Sparsentan minus ARB UACR change at wk 36 (percentage points)             -18.000  -14.840  PASS
+Sparsentan minus ARB total eGFR slope over 108 wk                           0.300    0.404  PASS
+Finerenone UACR change at 4 mo vs placebo (%)                             -31.000  -25.854  PASS
+
+43/43 checks pass
+
+Scenario outcomes (typical patients; ages in years, NA = not reached by 60)
+                                              Scenario microalb_age
+           1. Natural history - XLAS male (truncating)          4.0
+             2. Natural history - XLAS male (missense)          9.5
+                             3. Natural history - ARAS          4.2
+            4. Natural history - XLAS female (typical)         27.4
+                             5. Natural history - ADAS         42.9
+           6. Ramipril from overt proteinuria (age 11)          4.0
+   7. Ramipril pre-emptive from age 4 (EARLY PRO-TECT)          4.0
+           8. Ramipril from impaired function (age 17)          4.0
+                               9. Losartan from age 11          4.0
+           10. Ramipril + dapagliflozin (from 11 / 14)          4.0
+            11. Sparsentan instead of ACEi from age 11          4.0
+              12. Ramipril + finerenone (from 11 / 14)          4.0
+                    13. Ramipril + bardoxolone from 14          4.0
+                     14. Ramipril + lademirsen from 14          4.0
+ 15. Pre-emptive ramipril + dapagliflozin + finerenone          4.0
+ proteinuria_age eGFR_lt90_age eskd_age hearing_loss_age lenticonus_age
+            10.7          15.9     21.4             17.4           33.9
+            19.9          24.7     31.9             27.7             NA
+            11.5          16.9     22.4             21.4           37.9
+            40.6          40.1     53.6               NA             NA
+            55.6          47.3       NA               NA             NA
+            10.7          18.7     33.4             17.7           33.9
+            32.6          39.4     52.8             17.9           33.9
+            10.7          15.9     23.7             17.4           33.9
+            10.7          18.7     31.9             17.7           33.9
+            10.7          15.4     44.6             17.7           33.9
+            10.7          18.2     37.1             19.2           33.9
+            10.7          18.9     35.9             17.7           33.9
+            10.7          23.4     36.4             17.7           33.9
+            10.7          18.9     34.4             17.7           33.9
+              NA          42.1       NA             17.9           33.9
+ eGFR_age30 UACR_age15
+        0.1       1363
+       30.6         90
+        0.2       1046
+      111.8         13
+      114.2         10
+       32.0        282
+      101.0        102
+        1.7       1363
+       24.2        305
+       65.1        202
+       52.4        215
+       46.0        205
+       51.5        279
+       38.0        282
+       95.3         64
