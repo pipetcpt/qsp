@@ -73,6 +73,49 @@ The dissociation that v1 claimed as its main result survives the recalibration a
 
 Two further limits are not calibration targets but are worth stating: the model is deterministic, so every "percentage of days" endpoint comes from the explicit day-level distribution in the statistical layer rather than from simulated day-to-day variation; and the drinking-goal parameter `ABSTG` is an input, not an outcome, so the model cannot say which patient will choose which goal.
 
+## 5b. Independent second validation on the same day — open item
+
+A second scheduled session validated this model independently on 2026-12-11
+(commit `9f000ad`, merged into this history) without seeing this one. It reached
+the same central conclusion from the same evidence — an actively drinking patient
+carried CIWA-Ar 10.5–11.1 at a BAC of 0.09 and cessation added only 0.4 points —
+and fixed it the same way, by gating the NMDA/CRF/NE arm with the ethanol on
+board and letting the habitual BAC restore normal GABA tone. Two independent
+runs converging on the same defect is the strongest statement this log can make
+about it.
+
+That session also raised one finding this report does not close, and it is
+recorded here as the open item for the next pass:
+
+**The absolute level of the comparator arm is not calibrated — only the drug
+deltas are.** The arm labelled "medical management / CBT only (placebo arm of
+COMBINE)" drinks 54 g/day with **38.5 % days abstinent**; the COMBINE placebo +
+medical-management arm reported **75.1 %** (Anton 2006). Every delta in §4 is
+measured against that arm, so they are differences taken in a patient who is not
+the trial's patient. The cause is the day-level mapping: `pi` comes from four
+hand-set logistic constants (`Z0…Z3`), so %HDD, %PDA and DPDD are three views of
+one assigned number rather than three properties of a distribution.
+
+The other session's replacement works and is in the history: the treatment goal
+suppresses drive as `exp(-KGOAL·ABSTG)`, an abstinent day is
+`pi_d = 1 − mu_d/EPSIZE`, and the episode size `EPSIZE` is set by the
+within-episode opioid priming the model already computes — so naltrexone moves
+drinks per drinking day while acamprosate moves days abstinent with no
+drug-specific term anywhere in the mapping. Fitted to COMBINE it reproduces the
+placebo arm at 78.7 % and the naltrexone arm at 81.8 % against 75.1 % and 80.6 %,
+and a 24-patient virtual population across 12 arms then reproduces Jonas 2014,
+Garbutt 2005, Johnson 2007, ESENSE 1/2 and Hendershot 2025.
+
+It was **not** merged into this model, and the reason belongs in the record:
+grafting that mapping onto this version drops it to 50/61 targets, because
+§4's delta ranges were derived against a comparator arm with 38.5 % days
+abstinent and a %HDD of 36.9. Under a calibrated comparator the same trial
+results imply different point differences (the model's placebo %HDD becomes
+18.9), so every delta target has to be re-derived from each trial's own baseline
+before the two can be combined. That is the work the next validation of this
+model should do, and it should start from the two absolute COMBINE anchors
+rather than from the deltas.
+
 ## 6. Map changes
 
 - Added `B_RELIEF` (relief drinking spreads the within-day window as physical dependence rises) to the behaviour cluster, with edges to the window and pacing nodes.
