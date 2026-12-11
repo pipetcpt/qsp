@@ -17,7 +17,29 @@ rather than guessed; they are listed at the end.
 | 검증된 인용 수 | **132** |
 | 섹션 수 | 21 |
 | 검증 방법 | `esearch` → `esummary` → 대칭 제목 유사도 + 길이 가드 |
-| 검증 일자 | 2026-07-27 |
+| 검증 일자 | 2026-07-27 · **재검증 2026-12-11 (v2): 132/132 PMID의 제목과 제1저자 모두 일치** |
+
+---
+
+## 보정에 사용한 1차 출처 (Calibration sources)
+
+`aud_calibration.csv`의 각 목표가 어느 논문의 어느 숫자에서 왔는지입니다.
+모든 수치는 아래 PubMed 초록에서 직접 확인했습니다.
+
+| 출처 | 모델이 맞춘 숫자 |
+|------|------------------|
+| Anton 2006, COMBINE (#87, PMID [16670409](https://pubmed.ncbi.nlm.nih.gov/16670409/)) | 위약+의학적 관리군 금주일 75.1 %, 날트렉손군 80.6 %, 아캄프로세이트 효과 없음, 폭음일 위험비 0.72 |
+| Jonas 2014 (#91, PMID [24825644](https://pubmed.ncbi.nlm.nih.gov/24825644/)) | 서방형 날트렉손 %HDD −4.6 (−8.5~−0.6), 토피라메이트 %HDD −9.0 (−15.3~−2.7)·DPDD −1.0, 날메펜 월 폭음일 −2.0·DPDD −1.02 |
+| Garbutt 2005 (#86, PMID [15811981](https://pubmed.ncbi.nlm.nih.gov/15811981/)) | 서방형 날트렉손 380 mg: 폭음일 사건율 −25 % |
+| Mason 2014 (#106, PMID [24190578](https://pubmed.ncbi.nlm.nih.gov/24190578/)) | 가바펜틴 1800 mg 12주 완전 금주 17.0 % 대 위약 4.1 %, 폭음 없음 44.7 % 대 22.5 % |
+| Johnson 2007 (#102, PMID [17925516](https://pubmed.ncbi.nlm.nih.gov/17925516/)) | 토피라메이트 300 mg, 14주 %HDD 차이 8.44 %p (ITT) |
+| Mann 2013 / Gual 2013 (#104·#105, PMID [23237314](https://pubmed.ncbi.nlm.nih.gov/23237314/) · [23562264](https://pubmed.ncbi.nlm.nih.gov/23562264/)) | 날메펜 6개월: 월 폭음일 −2.3 / −1.7, 총 음주량 −11.0 / −5.0 g/일 |
+| Hendershot 2025 (#112, PMID [39937469](https://pubmed.ncbi.nlm.nih.gov/39937469/)) | 세마글루타이드: 음주일당 잔수와 갈망은 감소, 음주일수는 변화 없음 |
+| Saitz 1994 (#77, PMID [8046805](https://pubmed.ncbi.nlm.nih.gov/8046805/)) | 증상유발 해독: 클로르디아제폭사이드 100 mg (≈디아제팜 20 mg), 치료기간 중앙값 9시간 |
+| Helander 2019 (#118, PMID [30968936](https://pubmed.ncbi.nlm.nih.gov/30968936/)) | 금주 중 PEth 반감기 |
+| Sullivan 1989 (#76) · Mayo-Smith 1997 (#78) · Becker 1998 (#79) | CIWA-Ar 척도, 금단 중증도 구간, 킨들링 |
+| Jones 2010 (#19) · Norberg 2003 (#17) · Umulis 2005 (#18) | 에탄올 소실 기울기 0.012–0.020 g/dL/h, Widmark 분포, 아세트알데히드 |
+| Wall 1981 (#84) · Dunbar 2006 (#88) · Kalk 2014 (#94) · Overgaard 2021 (#110) | 날트렉손·6-β-날트렉솔·아캄프로세이트·세마글루타이드 노출 |
 
 ---
 
