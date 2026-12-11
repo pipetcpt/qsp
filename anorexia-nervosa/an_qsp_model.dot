@@ -171,13 +171,13 @@ digraph AN_QSP {
   subgraph cluster_bone {
     label="12. Bone Remodeling & Skeletal Outcomes"; style=filled; color="#e7e0d5"; fillcolor="#f5f1ea"; fontsize=13;
     Osteoblast_activity    [label="Osteoblast activity ↓\n(IGF-1 & E2 dependent)"];
-    Osteoclast_activity    [label="Osteoclast activity ↑"];
+    Osteoclast_activity    [label="Osteoclast activity\n(relative to formation ↑)"];
     RANKL_OPG_ratio        [label="RANKL/OPG ratio ↑"];
     Sclerostin_level       [label="Sclerostin ↑\n(Wnt inhibition)"];
     Preadipocyte_switch    [label="Marrow MSC switch to\nadipocyte lineage"];
     Marrow_adiposity       [label="Marrow adiposity ↑\n(paradoxical)"];
-    P1NP_marker            [label="P1NP (formation) ↓"];
-    CTX_marker             [label="CTX (resorption) ↑"];
+    P1NP_marker            [label="P1NP (formation) ↓\n(0.55× controls, Misra 2011)"];
+    CTX_marker             [label="CTX (resorption)\n↓ in adolescents (low turnover, 0.77×)\n↑ in adults"];
     Bone_mineral_density   [label="BMD Z-score\n(spine, hip)", fillcolor="#d9cfbd"];
     Cortical_microarch     [label="Cortical thickness /\ntrabecular microarchitecture ↓"];
     Peak_bone_mass_loss    [label="Failure to accrue\npeak bone mass"];
@@ -245,7 +245,7 @@ digraph AN_QSP {
   subgraph cluster_olz {
     label="17. Drug PK/PD — Olanzapine (weight & cognition)"; style=filled; color="#d6e4ff"; fillcolor="#ecf2ff"; fontsize=13;
     OLZ_dose               [label="Olanzapine PO\n2.5-10 mg qHS", shape=ellipse, fillcolor="#bcd3ff"];
-    OLZ_absorption         [label="GI absorption\n(ka, F ≈ 0.6)"];
+    OLZ_absorption         [label="GI absorption\n(tmax ~5 h; CL/F 16 L/h,\nt½ ~33-44 h)"];
     OLZ_plasma             [label="Olanzapine plasma\nconcentration"];
     OLZ_CYP1A2             [label="CYP1A2 / UGT1A4\nmetabolism (smoking ↑CL)"];
     OLZ_H1_5HT2C           [label="H1 / 5-HT2C antagonism\n→ appetite ↑"];
@@ -259,15 +259,15 @@ digraph AN_QSP {
     FLX_plasma             [label="Fluoxetine plasma\n(t½ 1-4 d)"];
     Norfluoxetine          [label="Norfluoxetine\n(active, t½ 7-15 d)"];
     SERT_occupancy         [label="SERT occupancy\n→ synaptic 5-HT ↑"];
-    FLX_nutrition_gate     [label="Efficacy GATED by\nnutritional restoration\n(Trp/BMI dependent)", fillcolor="#ffd6d6"];
-    FLX_relapse_prevention [label="Anxiety / obsessionality ↓\n→ relapse prevention"];
+    FLX_nutrition_gate     [label="Hypothesised nutritional gate\n(Trp/BMI dependent) —\nno benefit even after restoration\n(Attia 1998; Walsh 2006)", fillcolor="#ffd6d6"];
+    FLX_relapse_prevention [label="Relapse prevention\nNOT shown (HR 1.12, Walsh 2006)"];
   }
 
   subgraph cluster_bonedrug {
     label="19. Drug PK/PD — Bone-Targeted Therapy"; style=filled; color="#efe0f0"; fillcolor="#f9eefa"; fontsize=13;
     E2_patch_dose          [label="Transdermal 17β-estradiol\n100 µg + cyclic P4", shape=ellipse, fillcolor="#e2c2e5"];
     E2_transdermal_PK      [label="Transdermal E2 PK\n(no hepatic first pass →\nIGF-1 preserved)"];
-    Oral_OCP_caution       [label="Oral contraceptive\n(first-pass IGF-1 ↓,\nnot bone-protective)"];
+    Oral_OCP_caution       [label="Oral contraceptive\n(first-pass IGF-1 ↓,\nno BMD gain, Grinspoon 2002)"];
     TPTD_dose              [label="Teriparatide SC\n20 µg qd (adults)", shape=ellipse, fillcolor="#e2c2e5"];
     TPTD_anabolic          [label="Intermittent PTH(1-34)\nanabolic window"];
     Risedronate_dose       [label="Risedronate PO\n35 mg weekly (adults)", shape=ellipse, fillcolor="#e2c2e5"];
@@ -342,13 +342,13 @@ digraph AN_QSP {
   Body_weight_BMI -> Starvation_perpetuation [label="low weight sustains\nrigidity", color="#c0392b", style=dashed];
 
   // ---- Neurotransmitters
-  Restriction_behavior -> Trp_availability [label="↓"];
+  Restriction_behavior -> Trp_availability [label="↓", arrowhead=tee];
   Trp_availability -> Brain_5HT_synthesis;
   Brain_5HT_synthesis -> Serotonin_5HT1A;
   Serotonin_5HT1A -> Food_anticipation_anx;
   Serotonin_5HT2A -> ED_cognition_drive [style=dashed];
   Dopamine_D2D3 -> Reward_prediction_err;
-  Norepinephrine_tone -> Sympathetic_withdrawal [label="↓ with starvation"];
+  Norepinephrine_tone -> Sympathetic_withdrawal [label="tone ↓ with starvation", arrowhead=tee];
   GABA_glutamate -> dlPFC_control;
   Endogenous_opioid -> Compulsive_exercise;
   Energy_balance -> BDNF_level;
@@ -366,7 +366,7 @@ digraph AN_QSP {
   LHA_orexin -> Hyperactivity_drive;
   Hyperactivity_drive -> Compulsive_exercise;
   Hypothalamic_AMPK -> ARC_NPY_AgRP;
-  Energy_balance -> Hypothalamic_AMPK [label="deficit → ↑"];
+  Energy_balance -> Hypothalamic_AMPK [label="deficit → ↑", arrowhead=tee];
   Hypothalamic_AMPK -> mTOR_signaling [arrowhead=tee];
   Ghrelin_plasma -> GHSR_receptor;
   GHSR_receptor -> ARC_NPY_AgRP;
@@ -577,8 +577,8 @@ digraph AN_QSP {
   OLZ_plasma -> OLZ_H1_5HT2C;
   OLZ_plasma -> OLZ_D2_occupancy;
   OLZ_plasma -> OLZ_metabolic_ae;
-  OLZ_H1_5HT2C -> Energy_intake [color="#27ae60", penwidth=2];
-  OLZ_D2_occupancy -> ED_cognition_drive [arrowhead=tee, label="modest"];
+  OLZ_H1_5HT2C -> Defended_weight [color="#27ae60", penwidth=2, label="+0.16 BMI/month\nvs placebo"];
+  OLZ_D2_occupancy -> ED_cognition_drive [arrowhead=tee, style=dashed, color="#999999", label="no EDE/YBOCS benefit\n(Attia 2019)"];
   OLZ_metabolic_ae -> EP_QoL [arrowhead=tee, style=dashed];
 
   // ---- Fluoxetine
@@ -590,8 +590,8 @@ digraph AN_QSP {
   Percent_mBMI -> FLX_nutrition_gate [color="#2980b9", penwidth=2, label="gate opens when\nweight restored"];
   Trp_availability -> FLX_nutrition_gate [color="#2980b9"];
   FLX_nutrition_gate -> FLX_relapse_prevention;
-  FLX_relapse_prevention -> ED_cognition_drive [arrowhead=tee];
-  FLX_relapse_prevention -> EP_relapse [arrowhead=tee];
+  FLX_relapse_prevention -> ED_cognition_drive [arrowhead=tee, style=dashed, color="#999999", label="negligible"];
+  FLX_relapse_prevention -> EP_relapse [arrowhead=tee, style=dashed, color="#999999"];
 
   // ---- Bone drugs
   E2_patch_dose -> E2_transdermal_PK;
@@ -622,4 +622,31 @@ digraph AN_QSP {
   EP_weight_restoration -> EP_menses;
   EP_BMI -> EP_QoL;
   EP_relapse -> EP_mortality [style=dashed];
+
+  //==========================================================================
+  subgraph cluster_v2core {
+    label="22. v2 ODE model core (an_mrgsolve_model.R)"; style=filled; color="#cfd8dc"; fillcolor="#eceff1"; fontsize=13;
+    Defended_weight        [label="Defended %mBMI set point\n= presenting %mBMI at untreated drive,\nrises as drive falls", fillcolor="#ffe0e0"];
+    Consolidated_change    [label="Consolidated cognitive change\n(COG; persists after therapy ends)", fillcolor="#ffe0e0"];
+    Meal_supervision       [label="Meal supervision share\ninpatient 0.95 · FBT 0.35 ·\nindividual 0.30 × (1 − drive)"];
+    Starvation_index       [label="Starvation index\n= store deficit (slow) +\nenergy-flow deficit (fast)"];
+    Adapted_intake         [label="Tissue-adapted intake\n(EI − EI_adapt → insulin surge)"];
+    Bone_accrual           [label="Adolescent peak-bone accrual\n(3 %/y × E2 adequacy × IGF-1)"];
+  }
+  Therapy_engagement -> Consolidated_change [color="#27ae60"];
+  Consolidated_change -> ED_cognition_drive [arrowhead=tee, color="#27ae60", penwidth=2];
+  ED_cognition_drive -> Defended_weight [arrowhead=tee, color="#c0392b", penwidth=2];
+  Defended_weight -> Energy_intake [color="#c0392b", penwidth=2, label="intake corrects toward\nthe set point"];
+  FBT_family -> Meal_supervision [color="#27ae60"];
+  Inpatient_admission -> Meal_supervision [color="#27ae60"];
+  Meal_supervision -> Energy_intake [color="#27ae60", label="share of plan\nexcess eaten"];
+  Energy_balance -> Starvation_index [arrowhead=tee];
+  Starvation_index -> Leptin_plasma [arrowhead=tee];
+  Starvation_index -> IGF1_plasma [arrowhead=tee];
+  Starvation_index -> T3_free [arrowhead=tee];
+  Starvation_index -> Cortisol_plasma;
+  Adapted_intake -> Insulin_surge [color="#c0392b"];
+  Estradiol_plasma -> Bone_accrual [color="#8e44ad"];
+  IGF1_plasma -> Bone_accrual [color="#2980b9"];
+  Bone_accrual -> Bone_mineral_density [color="#27ae60"];
 }

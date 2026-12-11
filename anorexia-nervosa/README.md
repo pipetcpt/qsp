@@ -18,7 +18,10 @@
 | 🖼️ Map (PNG, 150 dpi)    | [`an_qsp_model.png`](an_qsp_model.png) |
 | ⚙️ mrgsolve ODE model     | [`an_mrgsolve_model.R`](an_mrgsolve_model.R) |
 | 📊 Shiny dashboard        | [`an_shiny_app.R`](an_shiny_app.R) |
-| 📚 References (71)        | [`an_references.md`](an_references.md) |
+| 🧪 Simulation helpers     | [`an_sim.R`](an_sim.R) |
+| ✅ Validation suite       | [`an_validation.R`](an_validation.R) → [`an_calibration.csv`](an_calibration.csv), [`an_validation_output.txt`](an_validation_output.txt) |
+| 📋 Validation report      | [`an_validation_report.md`](an_validation_report.md) |
+| 📚 References (80)        | [`an_references.md`](an_references.md) |
 
 ---
 
@@ -47,7 +50,7 @@ than a consequence of it. But refeeding carries its own hazard: an insulin
 surge drives phosphate, potassium and magnesium intracellularly onto an occult
 total-body deficit and consumes thiamine — the **refeeding syndrome**.
 
-## 2. Mechanistic map — 21 clusters, 200 nodes, 279 edges
+## 2. Mechanistic map — 22 clusters, 206 nodes, 295 edges (81 inhibitory, drawn as tee arrows)
 
 1. Predisposition & risk architecture (polygenic liability, metabo-psychiatric GWAS loci, female sex, pubertal estrogen surge, perfectionism, harm avoidance, thin-ideal exposure, dieting trigger, microbiome, stressors)
 2. Cognitive-affective neurocircuitry (ventral/dorsal striatum, restriction-as-habit, reward prediction error, food-cue anticipatory anxiety, insula interoception, body-image distortion, amygdala, dlPFC, OFC, set-shifting, **ED cognition drive**, **starvation perpetuation**)
@@ -70,141 +73,135 @@ total-body deficit and consumes thiamine — the **refeeding syndrome**.
 19. Drug PK/PD — bone-targeted therapy (transdermal E2 vs oral contraceptive first pass, teriparatide, risedronate, vitamin D/calcium)
 20. Psychological & nutritional interventions (FBT, CBT-E, MANTRA/SSCM, engagement, admission, higher-calorie vs conservative refeeding, post-discharge relapse)
 21. Clinical endpoints (BMI/%mBMI, EDE-Q, menses resumption, BMD Z-score, HR/medical stability, phosphate nadir, weight restoration, length of stay, relapse, SMR, quality of life)
+22. v2 ODE model core (defended-weight set point, consolidated cognitive change, meal-supervision share, starvation index, tissue-adapted intake, adolescent bone accrual)
 
 ```bash
 dot -Tsvg an_qsp_model.dot -o an_qsp_model.svg
 dot -Tpng -Gdpi=150 an_qsp_model.dot -o an_qsp_model.png
 ```
 
-## 3. mrgsolve model — 31 ODE compartments, 147 parameters
+## 3. mrgsolve model (v2) — 32 ODE compartments, days
+
+v2 was rebuilt during the 2026-12-11 validation ([`an_validation_report.md`](an_validation_report.md)).
 
 | Block | Compartments |
 |---|---|
-| Drug / intervention PK (9) | `OLZ_GUT`, `OLZ_CENT`, `FLX_CENT`, `FLX_NOR`, `E2_PATCH`, `E2_EXO`, `TPTD`, `BIS`, `THERAPY` |
-| Behavior & energetics (6) | `DRIVE`, `EI`, `EI_ADAPT`, `FM`, `FFM`, `ADAPT` |
-| Neuroendocrine axes (7) | `LEP`, `GHRL`, `T3`, `CORT`, `GNRH`, `E2`, `IGF1` |
-| Skeletal (3) | `P1NP`, `CTX`, `BMD` |
-| Cardiac (1) | `HR` (QTc derived algebraically) |
-| Refeeding safety (5) | `DEPL`, `PHOS`, `POT`, `MG`, `THIA` |
+| Drug PK (8) | `OLZ_GUT`, `OLZ_C` (olanzapine, mg → ng/mL), `FLX_C`, `NFLX_C` (fluoxetine/norfluoxetine), `E2_DEP`, `E2_X` (transdermal estradiol), `TPTD` (teriparatide effect compartment), `BIS` (risedronate on bone) |
+| Psychotherapy (2) | `THERAPY` (session engagement), `COG` (consolidated cognitive change) |
+| Behaviour & energetics (6) | `DRIVE`, `EI`, `EI_ADAPT`, `FM`, `FFM`, `ADAPT` |
+| Neuroendocrine (7) | `LEP`, `GHRL`, `T3`, `CORT`, `GNRH`, `E2`, `IGF1` |
+| Bone (3) | `P1NP`, `CTX` (ratios to age norm), `BMDR` (BMD relative to presentation → Z-score against accruing peers) |
+| Cardiac (1) | `HR` (QTc derived) |
+| Refeeding (5) | `DEPL`, `PHOS`, `POT`, `MG`, `THIA` |
 
-Three structural choices carry most of the model's clinical content:
+Structural choices:
 
-* **Forbes partition closed against energy conservation.** The lean:fat *mass*
-  ratio follows `dFFM/dFM = C/FM` (C = 10.4 kg) and is solved together with
-  `EB = ρ_FM·dFM + ρ_FFM·dFFM`. A patient presenting with 3-4 kg of fat
-  therefore puts most early refeeding weight into lean/fluid mass, and the
-  split shifts toward fat as fat mass is restored.
-* **One starvation index drives every axis.** `fdef` combines a slow
-  body-store term (%mBMI deficit) with a fast energy-flow term (intake vs
-  requirement). This is why T3, cortisol and IGF-1 normalize within days-weeks
-  of refeeding while leptin, GnRH/estradiol and BMD follow over months —
-  and it reproduces the 3-6 month lag between weight restoration and return
-  of menses via a leptin gate at **1.85 ng/mL** feeding a slow pulse generator.
-* **Refeeding risk is set by escalation rate, not calorie count.** The insulin
-  surge is `(EI − EI_ADAPT)`, i.e. intake above what the tissues are adapted
-  to, multiplied by the occult depletion index. This reproduces the modern
-  evidence that higher *starting* calories are safe when escalation is
-  controlled and phosphate is replaced, while steep escalation onto a large
-  deficit produces the classic day 3-7 phosphate nadir.
+* **Exact untreated steady state.** The presenting BMI is the weight the
+  patient defends at the untreated drive, so with no treatment every state
+  except cumulative BMD stays put (10-year relative drift ≈ 1e-7). v1 had no steady
+  state: untreated BMI fell 14 → 11.3 and the BMD Z-score fell 1.1 per year
+  without bound.
+* **Defended-weight set point.** Self-chosen intake corrects toward a target
+  %mBMI that rises as drive falls; starvation raises drive (Minnesota effect),
+  so low weight perpetuates the illness.
+* **Who controls the meals.** A meal plan works through the share of its
+  excess that is actually eaten: supervised inpatient 0.95, parents in FBT
+  0.35, individual therapy 0.30 × (1 − drive). This is the mechanism behind
+  FBT > individual therapy (Lock 2010).
+* **Durable vs direct therapy effects.** Sessions lower drive directly while
+  they last (25 % max) and build consolidated change (`COG`, 60 % max) that
+  persists after treatment ends, so remission can keep rising during
+  follow-up.
+* **Bone.** Formation follows IGF-1, cortisol and marrow fat. Resorption
+  follows growth turnover (low in adolescents, Misra 2011), oestrogen
+  deficit and cortisol. Adolescents also have to keep up with peer
+  peak-bone accrual (3 %/y), which depends on oestrogen.
+* **Refeeding.** The phosphate shift = insulin surge (intake above the
+  tissue-adapted intake, saturating) × occult deficit², so the nadir depends
+  much more on %mBMI than on calories (Golden 2013, O'Connor 2016).
 
-### 10 prebuilt scenarios (simulated output, 365 d, presenting BMI 14.0, adolescent)
+### 16 prebuilt scenarios (`AN_SCENARIOS` in `an_sim.R`; simulator output)
 
-| # | Scenario | Weight gain (first 30 d) | Final BMI | PO₄ nadir | Anchor |
-|---|---|---|---|---|---|
-| 1 | Untreated natural history | −0.26 kg/wk | 11.7 | 3.74 | Keys 1950; Arcelus 2011 |
-| 2 | Inpatient higher-calorie refeeding (2000 kcal start) | **+1.17 kg/wk** | 21.3 | 2.87 (d 9) | Golden 2013; Garber 2021 |
-| 3 | Conservative slow refeeding (1000 kcal start) | +0.30 kg/wk | 21.3 | 3.49 (d 23) | O'Connor 2016 |
-| 4 | Steep escalation, no PO₄ prophylaxis (BMI 12.5, 4 y illness) | +1.49 kg/wk | 21.3 | **2.22 (d 6.5)** | Whitelaw 2010; Friedli 2017 |
-| 5 | Same escalation **+ PO₄/Mg/thiamine prophylaxis** | +1.49 kg/wk | 21.3 | 3.34 | ASPEN 2020 |
-| 6 | Outpatient FBT (adolescent) | +0.40 kg/wk | 21.3 | 3.56 | Lock 2010 |
-| 7 | Outpatient CBT-E (adult) | +0.37 kg/wk | 21.3 | 3.57 | Fairburn 2013 |
-| 8 | Olanzapine 10 mg + outpatient therapy | +0.62 kg/wk | 23.9 | 3.41 | Attia 2019 |
-| 9 | Fluoxetine 60 mg (nutritional gate) | +0.40 kg/wk | 21.3 | 3.56 | Attia 1998; Walsh 2006 |
-| 10 | Transdermal E2 + discharge at day 90 | +1.30 kg/wk | 17.0 (relapsing) | 3.16 | Misra 2011 |
+| Scenario | BMI start | kg/week, weeks 1-4 | BMI end | PO₄ nadir (mg/dL) | EDE-Q end | ΔBMD Z | Days |
+|---|---|---|---|---|---|---|---|
+| Untreated (weight-stable chronic AN) | 14.0 | +0.00 | 14.0 | 3.90 | 4.49 | −0.70 | 730 |
+| Inpatient higher-calorie refeeding (2000 + 200/d), FBT after day 42 | 14.0 | +1.52 | 19.0 | 2.94 | 1.53 | −0.26 | 365 |
+| Inpatient lower-calorie refeeding (1400 + 100/d), FBT after day 42 | 14.0 | +1.02 | 18.9 | 3.12 | 1.55 | −0.27 | 365 |
+| Steep escalation, severe chronic AN, no prophylaxis | 12.3 | +1.97 | 18.5 | 1.64 | 3.05 | −0.06 | 60 |
+| Steep escalation + phosphate/Mg/thiamine prophylaxis | 12.3 | +1.97 | 18.5 | 3.52 | 3.05 | −0.06 | 60 |
+| Outpatient FBT, adolescent (Lock 2010 schedule) | 17.4 | +0.13 | 19.8 | 3.72 | 1.48 | −0.21 | 730 |
+| Outpatient individual therapy (AFT), adolescent | 17.4 | +0.07 | 19.5 | 3.78 | 1.58 | −0.23 | 730 |
+| Adult CBT-E, 40 sessions over 40 weeks | 16.7 | +0.06 | 18.9 | 3.75 | 2.53 | −0.30 | 700 |
+| Adult outpatient olanzapine 7.5 mg (Attia 2019 titration) | 16.7 | +0.13 | 18.0 | 3.55 | 2.54 | −0.06 | 112 |
+| Adult outpatient placebo (Attia 2019 comparator) | 16.7 | +0.04 | 17.4 | 3.79 | 2.62 | −0.06 | 112 |
+| Fluoxetine 60 mg after inpatient weight restoration (Walsh 2006) | 16.7 | +1.11 | 19.7 | 3.46 | 1.46 | −0.17 | 448 |
+| Transdermal estradiol 100 µg/day, adolescent (Misra 2011) | 17.4 | +0.06 | 19.3 | 3.80 | 1.52 | −0.09 | 548 |
+| Teriparatide 20 µg/day, adult (Fazeli 2014) | 18.0 | 0 | 18.0 | 3.90 | 3.34 | +0.55 | 182 |
+| Risedronate 35 mg/week, adult (Miller 2011) | 18.0 | 0 | 18.0 | 3.90 | 3.34 | +0.11 | 365 |
+| Oral contraceptive, adult (Grinspoon 2002) | 18.0 | 0 | 18.0 | 3.90 | 3.34 | −0.07 | 274 |
+| Binge/purge subtype, untreated | 15.5 | 0 | 15.5 | 3.90 | 4.31 | −0.37 | 365 |
 
-Three results worth reading off the simulation:
+Calibration (51/51 checks, full table in [`an_calibration.csv`](an_calibration.csv)):
+Lock 2010 FBT/AFT remission 52/30 % (observed 42/23 %) at end of treatment and
+56/28 % (49/23 %) at follow-up; Attia 2019 olanzapine − placebo BMI slope
+0.16/month (0.164); Walsh 2006 fluoxetine − placebo maintenance +0.7 points
+(−5, n.s.); StRONG higher-calorie refeeding stable 2.5 days earlier (LOS −4.0,
+−6.1 to −1.9); Krahn 1993 40 % of regained weight as fat (48 %); Misra 2011
+E2 − placebo Z-score +0.11 at 18 months (+0.21); Fazeli 2014 teriparatide
++5.5 % spine BMD at 6 months (+6.0 %); Miller 2011 risedronate +2.9 % (+3 %).
+Weak passes: Attia placebo BMI slope 0.19/month is twice the observed 0.095,
+FBT remission sits at the top of its band, and the E2 effect at the bottom of its band.
 
-* **Scenario 4 vs 5** — identical calorie escalation; phosphate nadir 2.22 vs
-  3.34 mg/dL and composite refeeding-risk index 0.63 vs 0.25. The hazard is
-  the escalation, the mitigation is repletion, not caloric timidity.
-* **Scenario 9** — the SSRI gate rises from **0.10 at presentation (68 %mBMI)
-  to 0.76 once restored (104 %mBMI)** at unchanged plasma exposure: the same
-  drug does nothing in the underweight patient and something modest afterwards.
-* **Scenario 10** — discharge at day 90 (BMI 19.6) with therapy withdrawn:
-  drive climbs back from 0.45 to 0.88, intake falls below requirement and BMI
-  drifts to 15.7 by day 540 while BMD resumes its decline. The relapse is
-  driven by the cognition term, not by the meal plan.
+## 4. Shiny dashboard — 10 tabs
 
-Bone-arm comparison (adolescent, 540 d, BMD Z-score from −1.60):
+`an_shiny_app.R` sources `an_sim.R`, so it always runs the validated model
+(plain `shiny` + `ggplot2`; no shinydashboard/DT dependency).
 
-| Arm | Final BMD Z | Slope, last 90 d |
-|---|---|---|
-| Weight restoration only | −1.75 | +0.025 |
-| + transdermal estradiol | −1.66 | +0.038 |
-| + teriparatide | −1.66 | +0.042 |
-| + risedronate | −1.28 | +0.097 |
-| + **oral** contraceptive | −1.88 | — (hepatic first pass drops IGF-1 to 232 ng/mL) |
-| Adult, no bone therapy | −2.03 | −0.032 |
+1. **Patient profile** — presenting state; drive and consolidated change.
+2. **Energy & body composition** — BMI, intake and energy balance.
+3. **Neuroendocrine** — leptin (1.85 ng/mL line), estradiol, IGF-1, cortisol, free T3.
+4. **Drug PK** — olanzapine, fluoxetine, norfluoxetine (ng/mL) and SERT occupancy.
+5. **Refeeding safety** — phosphate, potassium, magnesium; QTc.
+6. **Bone** — BMD Z-score; P1NP and CTX relative to norm.
+7. **Clinical endpoints** — days to medical stability, %mBMI ≥ 95 and menses; phosphate nadir; remission.
+8. **Scenario comparison** — any subset of the 16 scenarios on one variable.
+9. **Virtual trials** — re-runs Lock 2010 and Attia 2019 on demand.
+10. **About**.
 
-## 4. Shiny dashboard — 9 tabs
-
-1. **Patient profile** — presenting BMI, median BMI for age/height, severity, illness duration, subtype, adolescent/adult, repletion sliders; baseline state table and value boxes.
-2. **Energy & body composition** — prescribed plan vs actual intake vs expenditure, net energy balance, BMI/%mBMI, FM/FFM, adaptive thermogenesis and compulsive exercise, ED drive.
-3. **Neuroendocrine axes** — leptin & ghrelin, free T3 & cortisol, GnRH index & estradiol, IGF-1, menses-resumption probability.
-4. **Drug PK/PD** — olanzapine and fluoxetine/norfluoxetine exposure, the SSRI nutritional gate, therapy-engagement effect.
-5. **Refeeding safety** — phosphate (with the 2.5 mg/dL line), potassium & magnesium, insulin-surge index vs occult depletion, thiamine and the composite risk index, HR and QTc.
-6. **Bone health** — P1NP/CTX, BMD trajectory, and a five-arm bone-therapy comparison run live on the current patient.
-7. **Clinical endpoints** — day 0/30/90/180/end endpoint table, weight-restoration and remission flags, medical-instability indicator.
-8. **Scenario comparison** — all 10 scenarios on the chosen patient profile with a summary table.
-9. **References** — the bibliography and disclaimer.
+The sidebar overrides presenting BMI, severity, age group, subtype, illness
+duration and therapy responsiveness, and adds prophylaxis, olanzapine,
+fluoxetine, transdermal E2, teriparatide, risedronate, an oral contraceptive
+or smoking to any scenario.
 
 ## 5. How to run
 
 ```r
-install.packages(c("mrgsolve", "dplyr", "tidyr", "ggplot2", "purrr",
-                   "shiny", "shinydashboard", "DT"))
-
-library(mrgsolve)
-mod <- mread(model = "an", file = "an_mrgsolve_model.R", project = ".")
-
-# inpatient higher-calorie refeeding with weekly therapy
-out <- mod |>
-  param(EI_START = 2000, EI_ESCAL = 200, EI_PLAN_MAX = 3400, INPATIENT = 1) |>
-  mrgsim(events = ev(amt = 1.4, cmt = "THERAPY", ii = 7, addl = 51),
-         end = 365, delta = 0.25)
-
-plot(out, "BMI+Phosphate+BMD_Zscore+Menses_probability")
+# install.packages(c("mrgsolve", "dplyr", "ggplot2", "shiny"))
+setwd("anorexia-nervosa")
+source("an_sim.R")
+mod <- an_load_model()
+out <- an_run(mod, "inpatient_hcr")          # one prebuilt scenario
+source("an_validation.R")                     # 51 checks -> an_calibration.csv
+shiny::runApp("an_shiny_app.R")               # dashboard
 ```
-
-```r
-# interactive dashboard (from this directory)
-shiny::runApp("an_shiny_app.R")
-```
-
-The model has been compiled and executed with mrgsolve; the numbers in the
-tables above are simulator output, not hand-written estimates.
 
 ## 6. Known simplifications
 
-* Drug compartments are dose-proportional **exposure** surrogates mapped
-  through Emax functions onto their mechanistic targets, not literal plasma
-  PK models — the library's standard convention.
-* `RHO_FFM_GAIN` (5200 kcal/kg) is an **effective** tissue cost, larger than
-  the ~1800 kcal/kg composition-only figure, because refeeding weight gain
-  also pays for synthesis work; the remainder of the gap is carried explicitly
-  by the `K_HYPERMET` refeeding-hypermetabolism term.
-* Binge/purge behavior is a single lumped term (`PURGE`, `PURGE_LOSS`,
-  `K_PURGE_LOSS`) rather than separate vomiting/laxative/diuretic pathways.
-* Mortality, hospitalization and length of stay appear as risk indicators, not
-  as simulated time-to-event outcomes.
-* The meal plan tapers to maintenance between `GOAL_LO` and `GOAL_HI` %mBMI,
-  which is a modeling stand-in for clinician down-titration at goal weight.
+* The presenting patient is weight-stable, so the weight-stable intake is
+  high (~2,000 kcal/day at BMI 14) because it has to cover compulsive
+  exercise. Patients still losing weight at admission are not represented.
+* Psychopathology is one drive variable (EDE-Q global ≈ 4.8 × drive).
+  Obsessionality, anxiety and depression are not separate.
+* Fluoxetine and olanzapine potencies are fitted to trial outcomes. The
+  fluoxetine "nutritional gate" is kept as a hypothesis, but with an almost
+  zero effect, because Walsh 2006 found no benefit even after restoration.
+* Variability in the virtual populations covers severity, presenting %mBMI,
+  therapy responsiveness and meal-plan adherence. Dropout is not modelled.
+* Mortality and length of stay are not simulated.
 
 ## 7. Disclaimer
 
-Educational and research use only. This model has not been validated for
-clinical decision-making and **nothing in it is a refeeding protocol**.
-Refeeding a severely malnourished patient is an inpatient medical procedure
-requiring specialist eating-disorder care and mandatory electrolyte
-monitoring. Parameters are illustrative approximations calibrated to published
-group-level data, not to any individual patient.
+Educational and research use only. The model is not validated for clinical
+decision-making and **nothing in it is a refeeding protocol**. Refeeding a
+severely malnourished patient is an inpatient medical procedure that needs
+specialist eating-disorder care and mandatory electrolyte monitoring.
