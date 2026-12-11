@@ -2,7 +2,7 @@
 ## Aneurysmal Subarachnoid Haemorrhage -> Delayed Cerebral Ischaemia (aSAH-DCI)
 ## 동맥류성 지주막하출혈 후 지연성 뇌허혈 — mrgsolve QSP 모델
 ##
-## 39 ODEs (8 drug PK/exposure + 31 disease / haemodynamic / injury states) ·
+## v2 (2026-12-11).  39 ODEs (8 drug PK/exposure + 31 disease / haemodynamic / injury states) ·
 ## 15 treatment scenarios · 12 analysis functions.  Time unit = DAYS.
 ##
 ## -----------------------------------------------------------------------------
@@ -107,26 +107,45 @@
 ##                           CPP, opposite conclusion
 ##
 ## -----------------------------------------------------------------------------
-## CALIBRATION NOTES (targets from the trial literature)
+## VERSION 2 (validated 2026-12-11, Claude Code / claude-opus-5-5)
 ## -----------------------------------------------------------------------------
-##   moderate-severe angiographic vasospasm, placebo   66%   (CONSCIOUS-1)
-##   DCI incidence, standard care                      ~30%  (pooled)
-##   poor outcome mRS 4-6 at 90 d                      30-35%
-##   hyponatraemia < 135 mmol/L                        30-50%
-##   clazosentan RR moderate-severe vasospasm          0.35  (CONSCIOUS-1)
-##   clazosentan RR poor outcome                       ~1.05 (CONSCIOUS-2)
-##   nimodipine  RR poor outcome                       0.67  (Cochrane)
-##   cilostazol  RR DCI                                ~0.47 (meta-analysis)
-##   simvastatin RR poor outcome                       ~1.00 (STASH, null)
-##   lumbar drainage RR unfavourable outcome           0.76  (EARLYDRAIN)
+##   v1 compiled and ran, but (a) every number in README.md came from a Python
+##   "transcription" that was NOT this model (different sodium, fluid,
+##   rebleed, clot-burden and IVH-inflammation terms), so the R model did not
+##   reproduce its own README (hyponatraemia < 135: 0 % vs 30 %); (b) effectors
+##   started at zero although their basal production is not zero, so an
+##   uninjured brain drifted to 11 % calibre loss and fired SDs for ever;
+##   (c) $MAIN overwrote init(), so a no-bleed control was impossible;
+##   (d) clazosentan, labelled "day 1-14", was infused to day 21; (e) the DCI
+##   endpoint hard-coded dt = 0.1 (the Shiny app runs at 0.05); (f) cilostazol
+##   CL/F was half the published value.  v2 fixes all six: pathology is driven
+##   by the EXCESS over the pre-bleed state (exact steady state), the Python
+##   features are ported (NAP, FLP, REB, clot variability), CLZSTOP = 14,
+##   BLEED / CLOT0 / IVH0 parameters, real step sizes, VCIL = 200 L (V/F), and
+##   a clot-independent EBI drive of PAI-1 (PAIEBI).  Refit: KSPIN 0.55 -> 0.72,
+##   EMXCLZ_ET 0.70 -> 0.65, EC50CIL 600 -> 300 (same effect at the new Css),
+##   PAIEBI 0.5.  The Python twin was retired; sah_validation.R is now the only
+##   source of quoted numbers (sah_calibration.csv, sah_results_output.txt).
 ##
-##   Every number quoted in README.md is produced by sah_reference_check.py,
-##   an independent vectorised numpy/RK4 transcription of THIS model, whose
-##   full output is committed as sah_reference_check_output.txt.  Two places
-##   where the model is knowingly shallower than the literature are recorded
-##   there and in README.md rather than tuned away:
-##     - nimodipine RR poor outcome 0.79 vs Cochrane 0.67
-##     - DCI without moderate-severe angiographic spasm 10% vs 20-30% reported
+## -----------------------------------------------------------------------------
+## CALIBRATION TARGETS (checked by sah_validation.R)
+## -----------------------------------------------------------------------------
+##   moderate-severe angiographic vasospasm, SoC        66%   (CONSCIOUS-1 placebo)
+##   DCI incidence, standard care                       ~30%
+##   poor outcome mRS 4-6 at 90 d                       30-35%
+##   hyponatraemia < 135 / < 130 mmol/L                 30-50% / 10-20%
+##   clazosentan 15 mg/h RR mod-severe vasospasm        0.35  (CONSCIOUS-1)
+##   clazosentan 15 mg/h RR DCI / poor outcome          0.56 / 1.17 (CONSCIOUS-3)
+##   clazosentan 5 mg/h  RR DCI / poor outcome          0.83 / 1.16 (CONSCIOUS-2)
+##   nimodipine  RR poor outcome                        0.67 (0.55-0.81, Cochrane)
+##   cilostazol  RR DCI                                 ~0.47 (meta-analysis)
+##   simvastatin RR poor outcome                        ~1.00 (STASH)
+##   lumbar drainage RR unfavourable outcome            0.74 (EARLYDRAIN)
+##   transfusion to Hb 10 RR poor outcome               0.88 (0.72-1.09, SAHaRA)
+##   PK: nimodipine 60 mg Cmax ~69 ng/mL, cilostazol Css ~660 ng/mL,
+##       milrinone 0.5 ug/kg/min ~250 ng/mL.  Clazosentan concentrations are on
+##       a model scale (EC50 400 ng/mL); only the exposure-effect is calibrated.
+##   Results and known misses: sah_calibration.csv, sah_validation_report.md.
 ##
 ## -----------------------------------------------------------------------------
 ## Requires: mrgsolve, dplyr, tidyr, ggplot2
@@ -170,8 +189,9 @@ KINFIN  : 0.40   : neuroinflammation formation (1/d)
 KINFOUT : 0.55   : neuroinflammation resolution (1/d)
 KPAIIN  : 0.45   : PAI-1 / prothrombotic tone formation (1/d)
 KPAIOUT : 0.60   : PAI-1 turnover (1/d)
+PAIEBI  : 0.50   : v2: early-brain-injury drive of PAI-1 / microthrombosis, clot-independent (-)
 // ---------------- vascular ---------------------------------------------------
-KSPIN   : 0.550  : large-artery constriction on-rate (1/d)
+KSPIN   : 0.720  : large-artery constriction on-rate (1/d); v2 refit 0.55 -> 0.72 after drives became excess-over-basal
 KSPOUT  : 0.620  : large-artery relaxation rate (1/d)
 SPMAX   : 0.820  : maximum attainable constriction fraction (-)
 KSTIN   : 0.045  : structural remodelling formation (1/d)
@@ -190,7 +210,7 @@ KINV    : 0.55   : SD inverse-coupling gain on arteriolar resistance (-)
 // ---------------- perfusion / injury -----------------------------------------
 KEDIN   : 0.30   : oedema formation (1/d)
 KEDOUT  : 0.35   : oedema resolution (1/d)
-KHYIN   : 0.30   : ventriculomegaly formation (1/d)
+KHYIN   : 0.22   : ventriculomegaly formation (1/d)
 KHYOUT  : 0.22   : ventriculomegaly resolution (1/d)
 KEVD    : 2.40   : EVD multiplier on CSF egress (-)
 TAUICP  : 0.30   : ICP equilibration (d)
@@ -200,7 +220,7 @@ KINFV   : 0.42   : infarct conversion rate (1/d)
 OGD50   : 0.300  : oxygen debt producing half-maximal conversion (-)
 OGDN    : 4.00   : Hill coefficient for conversion (-)
 KEBIREC : 0.030  : early-brain-injury resolution (1/d)
-KNAD    : 1.55   : natriuresis / SIADH sodium loss (mmol/L/d)
+KNAD    : 6.50   : natriuresis / SIADH sodium loss, scaled by NAP (mmol/L/d)
 KNAR    : 0.42   : sodium regulation toward 140 (1/d)
 KFLIN   : 0.56   : fluid-retention accumulation (1/d)
 KFLOUT  : 0.50   : fluid-retention resolution (1/d)
@@ -224,8 +244,8 @@ FNIM    : 0.13   : nimodipine oral bioavailability, CYP3A4 first pass (-)
 KELCLZ  : 8.32   : clazosentan elimination, t1/2 2 h (1/d)
 VCLZ    : 20.0   : clazosentan volume (L)
 KELCIL  : 1.512  : cilostazol elimination, t1/2 11 h (1/d)
-VCIL    : 90.0   : cilostazol apparent volume (L)
-FCIL    : 0.90   : cilostazol bioavailability (-)
+VCIL    : 200.0  : cilostazol apparent volume V/F (L); CL/F = 12.6 L/h = 0.18 L/h/kg (Bramer 1999)
+FCIL    : 1.00   : cilostazol F already inside V/F and CL/F (-)
 KELMIL  : 6.65   : milrinone elimination, t1/2 2.5 h (1/d)
 VMIL    : 30.0   : milrinone volume (L)
 KELNIC  : 1.00   : intrathecal nicardipine CSF elimination (1/d)
@@ -241,11 +261,11 @@ EMXNIM_NP : 0.50   : nimodipine Emax, infarct-conversion block (-)
 DMAP_NIM_PO : 5.0  : MAP reduction, oral nimodipine (mmHg)
 DMAP_NIM_IV : 15.0 : MAP reduction, IV nimodipine (mmHg)
 EC50CLZ   : 400.0  : clazosentan EC50 (ng/mL)
-EMXCLZ_ET : 0.70   : clazosentan Emax on ET-1 signalling (-)
+EMXCLZ_ET : 0.65   : clazosentan Emax on ET-1 signalling (-); v2 refit to CONSCIOUS-1 RR 0.35
 EMXCLZ_RM : 0.08   : clazosentan Emax, microvascular (-)
 DMAP_CLZ  : 6.0    : MAP reduction, clazosentan (mmHg)
 DHGB_CLZ  : 0.80   : haemoglobin reduction, clazosentan (g/dL)
-EC50CIL   : 600.0  : cilostazol EC50 (ng/mL)
+EC50CIL   : 300.0  : cilostazol EC50 (ng/mL); v2 rescaled with the CL/F correction
 EMXCIL_MT : 0.70   : cilostazol Emax, microthrombosis block (-)
 EMXCIL_RM : 0.28   : cilostazol Emax, microvascular (-)
 EMXCIL_SP : 0.10   : cilostazol Emax, large-artery (-)
@@ -277,6 +297,14 @@ RAMINi  : 0.200  : subject minimum arteriolar resistance
 CLF     : 1.0    : clearance multiplier (-)
 VRISKi  : 42.0   : tissue volume at risk (mL)
 EVDF    : 1.0    : external ventricular drain in place (0/1)
+BLEED   : 1.0    : haemorrhage present (1) or no-bleed control (0) (-)
+CLOT0   : -1.0   : cisternal clot at ictus; < 0 = take the default for MFI (relative)
+IVH0    : -1.0   : intraventricular clot at ictus; < 0 = default for MFI (relative)
+NAP     : 1.0    : natriuresis / SIADH propensity multiplier (-)
+FLP     : 1.0    : fluid-retention propensity multiplier (-)
+REB     : 0.0    : rebleed before aneurysm securing (0/1, outcome only)
+CLZSTOP : 14.0   : last day of clazosentan infusion (CONSCIOUS-2/3: up to day 14) (d)
+SDSB    : 0.10   : basal SD susceptibility of uninjured cortex, no SDs at or below it (-)
 // ---------------- treatment switches ----------------------------------------
 NIMPO   : 0.0    : oral nimodipine dose per administration (mg)
 NIMIV   : 0.0    : IV nimodipine rate (mg/h)
@@ -349,18 +377,33 @@ FLUID  : fluid-retention burden (-)
 $MAIN
 if (NEWIND < 2) {
   // modified Fisher grade sets the two clot compartments
-  double c0 = (MFI < 1.5) ? 0.35 : ((MFI < 2.5) ? 0.42 : ((MFI < 3.5) ? 0.95 : 1.00));
-  double i0 = (MFI < 1.5) ? 0.00 : ((MFI < 2.5) ? 0.60 : ((MFI < 3.5) ? 0.00 : 0.80));
+  double c0 = (MFI < 1.5) ? 0.35 : ((MFI < 2.5) ? 0.45 : ((MFI < 3.5) ? 1.00 : 1.06));
+  double i0 = (MFI < 1.5) ? 0.00 : ((MFI < 2.5) ? 0.45 : ((MFI < 3.5) ? 0.00 : 0.60));
+  if (CLOT0 >= 0.0) c0 = CLOT0;
+  if (IVH0  >= 0.0) i0 = IVH0;
+  c0 = c0 * BLEED;
+  i0 = i0 * BLEED;
   CLOT_0  = c0;
   IVH_0   = i0;
   HP_0    = 1.0;
-  NOB_0   = 1.0;
+  // v2: every effector starts at its pre-bleed steady state (v1 started them
+  // at zero although their basal production is not zero, so an uninjured
+  // brain drifted to 11 % calibre loss and fired SDs indefinitely)
+  double ros_b = KROSIN * 0.10 / KROSOUT;
+  double nob_b = 1.0 / (1.0 + KNOROS * ros_b);
+  double et1_b = 0.10 + 0.30 * ros_b;
+  ET1_0   = et1_b;
+  ROS_0   = ros_b;
+  NOB_0   = nob_b;
+  RHOK_0  = 0.55 * et1_b + 0.30 * ros_b + 0.35 * (1.0 - nob_b);
+  PAI_0   = KPAIIN * 0.10 / KPAIOUT;
   RMIC_0  = 1.0;
   AREG_0  = AREGB;
-  ICP_0   = 8.0 + 1.3 + 5.0 * i0;
+  SDSUS_0 = SDSB;
+  ICP_0   = 8.0 + 5.0 * i0;
   MAP_0   = MAP0;
-  NAS_0   = 139.0;
-  EBI_0   = EBIB;
+  NAS_0   = 140.0;
+  EBI_0   = EBIB * BLEED;
 }
 
 $ODE
@@ -369,6 +412,7 @@ $ODE
 // ===========================================================================
 double ON   = (SOLVERTIME >= TSTART && SOLVERTIME <= TSTOP) ? 1.0 : 0.0;
 double ONH  = (SOLVERTIME >= 4.0    && SOLVERTIME <= 14.0)  ? 1.0 : 0.0;
+double ONC  = (SOLVERTIME >= TSTART && SOLVERTIME <= CLZSTOP) ? 1.0 : 0.0;
 
 double ENIM  = NIMC  / (NIMC  + EC50NIM);
 double ECLZ  = CLAZ  / (CLAZ  + EC50CLZ);
@@ -377,6 +421,13 @@ double EMIL  = MILRC / (MILRC + EC50MIL);
 double ENIC  = NICA  / (NICA  + EC50NIC);
 double EKET  = KETA  / (KETA  + EC50KET);
 double ESTAT = (STAT < 0) ? 0.0 : ((STAT > 1) ? 1.0 : STAT);
+
+// pre-bleed basal levels: pathology is driven by the EXCESS over these
+double ROSB  = KROSIN * 0.10 / KROSOUT;
+double ET1B  = 0.10 + 0.30 * ROSB;
+double NOBB  = 1.0 / (1.0 + KNOROS * ROSB);
+double RHOKB = 0.55 * ET1B + 0.30 * ROSB + 0.35 * (1.0 - NOBB);
+double PAIB  = KPAIIN * 0.10 / KPAIOUT;
 
 // ===========================================================================
 // 1.  HAEMODYNAMICS — the shared reserve (algebraic, evaluated every step)
@@ -460,7 +511,7 @@ dxdt_NIMG = -KANIM * NIMG;
 dxdt_NIMC = KANIM * FNIM * NIMG / VNIM * 1000.0 - KELNIM * CLF * NIMC
             + (NIMIV > 0.0 ? NIMIV * 24.0 * 1000.0 / VNIM * ON : 0.0);
 dxdt_CLAZ = -KELCLZ * CLF * CLAZ
-            + (CLZR > 0.0 ? CLZR * 24.0 * 1000.0 / VCLZ * ON : 0.0);
+            + (CLZR > 0.0 ? CLZR * 24.0 * 1000.0 / VCLZ * ONC : 0.0);
 dxdt_CILO = -KELCIL * CLF * CILO
             + (CILD > 0.0 ? CILD * 2.0 * FCIL * 1000.0 / VCIL * ON : 0.0);
 dxdt_STAT = (STATON * ON - STAT) / TAUSTAT;
@@ -508,10 +559,10 @@ dxdt_ROS = KROSIN * (0.10 + 0.90 * (HEME + 0.40 * BOX + 0.50 * INFL))
 double rhok_t = 0.55 * ETeff + 0.30 * ROS + 0.35 * (1.0 - nobc);
 dxdt_RHOK = (rhok_t - RHOK) / TAURHO;
 
-dxdt_INFL = KINFIN * (OXYHB + 0.50 * IVH + 0.30 * EBI)
+dxdt_INFL = KINFIN * (OXYHB + 0.25 * IVH + 0.30 * EBI)
             - KINFOUT * INFL * (1.0 + EMXSTAT_INF * ESTAT);
 
-dxdt_PAI = KPAIIN * (0.10 + INFL + 0.50 * OXYHB) - KPAIOUT * PAI;
+dxdt_PAI = KPAIIN * (0.10 + INFL + 0.50 * OXYHB + PAIEBI * EBI) - KPAIOUT * PAI;
 
 // ===========================================================================
 // 5.  VASCULAR MECHANICS — the four consumers
@@ -521,8 +572,9 @@ double vasod_sp = EMXNIM_SP * ENIM + EMXNIC_SP * ENIC
 if (vasod_sp > 0.85) vasod_sp = 0.85;
 if (vasod_sp < 0.0)  vasod_sp = 0.0;
 
-double drive_sp = SPSN * (ETeff + 0.55 * RHOK + 0.35 * (1.0 - nobc) + 0.25 * BOX)
-                  * (1.0 - vasod_sp);
+double drive_sp = SPSN * ((ETeff - ET1B) + 0.55 * (RHOK - RHOKB)
+                  + 0.35 * (NOBB - nobc) + 0.25 * BOX) * (1.0 - vasod_sp);
+if (drive_sp < 0.0) drive_sp = 0.0;
 dxdt_SPASM  = KSPIN * drive_sp * (SPMAX - SPASM) - KSPOUT * SPASM;
 dxdt_STRUCT = KSTIN * SPASM * RHOK - KSTOUT * STRUCT;
 
@@ -531,28 +583,35 @@ double vasod_rm = EMXNIM_RM * ENIM + EMXCLZ_RM * ECLZ + EMXCIL_RM * ECIL
 if (vasod_rm > 0.80) vasod_rm = 0.80;
 if (vasod_rm < 0.0)  vasod_rm = 0.0;
 
-double rmic_t = 1.0 + RMSN * KRMIC * (0.24 * ETeff + 0.14 * (1.0 - nobc)
-                + 0.10 * ROS + 0.08 * INFL) * (1.0 - vasod_rm);
+double rmic_x = 0.24 * (ETeff - ET1B) + 0.14 * (NOBB - nobc)
+                + 0.10 * (ROS - ROSB) + 0.08 * INFL;
+if (rmic_x < 0.0) rmic_x = 0.0;
+double rmic_t = 1.0 + RMSN * KRMIC * rmic_x * (1.0 - vasod_rm);
 dxdt_RMIC = (rmic_t - RMIC) / TAURM;
 
 double anti = EMXCIL_MT * ECIL;
 if (anti > 0.85) anti = 0.85;
-dxdt_MTHR = KMTIN * PAI * (1.0 + 0.50 * INFL) * THRP * (1.0 - MTHR) * (1.0 - anti)
+double paix = PAI - PAIB;
+if (paix < 0.0) paix = 0.0;
+dxdt_MTHR = KMTIN * paix * (1.0 + 0.50 * INFL) * THRP * (1.0 - MTHR) * (1.0 - anti)
             - KMTOUT * MTHR;
 
 dxdt_AREG = KAREGR * (AREGB - AREG)
-            - KAREGL * AREG * (0.90 * ISCH + 0.10 * ROS + 0.07 * INFL + 0.25 * EBI);
+            - KAREGL * AREG * (0.90 * ISCH + 0.10 * ((ROS > ROSB) ? ROS - ROSB : 0.0)
+                                 + 0.07 * INFL + 0.25 * EBI);
 
 // ===========================================================================
 // 6.  SPREADING DEPOLARISATION
 // ===========================================================================
-double sds_t = 0.10 + 1.25 * ISCH + 0.25 * (1.0 - nobc) + 0.35 * EBI
+double sds_t = SDSB + 1.25 * ISCH + 0.25 * (NOBB - nobc) + 0.35 * EBI
              + 0.40 * INFVOL / ((VRISKi > 1.0) ? VRISKi : 1.0);
 if (sds_t < 0.0) sds_t = 0.0;
 if (sds_t > 1.0) sds_t = 1.0;
 dxdt_SDSUS = (sds_t - SDSUS) / TAUSDS;
 
-double sdrate = SDMAX * SDS * SDS * (1.0 - EMXNIM_SD * ENIM - EMXKET_SD * EKET);
+double sdx = SDS * SDS - SDSB * SDSB;
+if (sdx < 0.0) sdx = 0.0;
+double sdrate = SDMAX * sdx * (1.0 - EMXNIM_SD * ENIM - EMXKET_SD * EKET);
 if (sdrate < 0.0) sdrate = 0.0;
 dxdt_SDBUR = sdrate - KSDB * SDBUR;
 dxdt_SDCUM = sdrate;
@@ -584,8 +643,8 @@ dxdt_INFVOL = KINFV * atrisk * conv * npro;
 
 dxdt_EBI = -KEBIREC * EBI;
 
-dxdt_NAS = -KNAD * (0.50 * IVH + 0.40 * INFL + 0.30 * EBI) + KNAR * (140.0 - NAS);
-dxdt_FLUID = KFLIN * ECLZ + 0.25 * ((MAPH > 0.0) ? ONH : 0.0) - KFLOUT * FLUID;
+dxdt_NAS = -KNAD * NAP * (0.50 * IVH + 0.40 * INFL + 0.30 * EBI) + KNAR * (140.0 - NAS);
+dxdt_FLUID = FLP * (KFLIN * ECLZ + 0.25 * ((MAPH > 0.0) ? ONH : 0.0)) - KFLOUT * FLUID;
 
 $TABLE
 // --- recompute observables for output -------------------------------------
@@ -664,7 +723,8 @@ sah_population <- function(n = 900, seed = 20260728) {
   set.seed(seed)
   wfns <- sample(1:5, n, TRUE, prob = c(.34, .16, .10, .24, .16))
   mfi  <- sample(1:4, n, TRUE, prob = c(.10, .20, .34, .36))
-  ivh0 <- c(0, .60, 0, .80)[mfi]
+  clot0 <- c(0.35, 0.45, 1.00, 1.06)[mfi] * rlnorm(n, 0, 0.16)
+  ivh0  <- c(0.00, 0.45, 0.00, 0.60)[mfi] * rlnorm(n, 0, 0.20)
   data.frame(
     ID      = seq_len(n),
     AGE     = pmin(pmax(rnorm(n, 56, 12), 25), 88),
@@ -682,7 +742,12 @@ sah_population <- function(n = 900, seed = 20260728) {
     RAMINi  = 0.200 * rlnorm(n, 0, 0.15),
     CLF     = rlnorm(n, 0, 0.30),
     VRISKi  = 42 * rlnorm(n, 0, 0.65),
-    EVDF    = as.numeric(ivh0 > 0.30)
+    EVDF    = as.numeric(ivh0 > 0.30),
+    CLOT0   = clot0,
+    IVH0    = ivh0,
+    NAP     = rlnorm(n, 0, 0.42),
+    FLP     = rlnorm(n, -0.5 * 0.65^2, 0.65),
+    REB     = rbinom(n, 1, 0.045)
   )
 }
 
@@ -759,9 +824,18 @@ sah_simulate <- function(pop, sc, end = 21, delta = 0.1) {
 ##  poor outcome           : logistic in EBI, log(1+infarct), ICP burden, age,
 ##                           SD burden, treatment harm, hyponatraemia, rebleed
 ## =============================================================================
+SAH_OUTCOME_B <- list(B0 = -4.10, B_EBI = 3.15, B_INF = 1.08, B_HYD = 1.05,
+                      B_AGE = 0.036, B_HARM = 1.55, B_NA = 0.45, B_SD = 0.85,
+                      B_REB = 2.50)
+
+sah_covariates <- function(pop) {
+  keep <- c("ID", "AGE", "EBIB", "MFI", "HP22", "AREGB", "HGB0", "REB")
+  if (is.null(pop$REB)) pop$REB <- 0
+  pop[, keep]
+}
+
 sah_endpoints <- function(sim, pop) {
-  b <- list(B0 = -4.10, B_EBI = 3.15, B_INF = 1.08, B_HYD = 1.05,
-            B_AGE = 0.036, B_HARM = 1.55, B_NA = 0.45, B_SD = 0.85)
+  b <- SAH_OUTCOME_B
   sim %>%
     group_by(ID) %>%
     summarise(
@@ -775,10 +849,10 @@ sah_endpoints <- function(sim, pop) {
       sdcum   = last(SDCUM),
       infvol  = last(INFVOL),
       inf_d3  = INFVOL[which.min(abs(time - 3))],
-      tisch   = sum((ISCHo > 0.15) & (time > 3)) * 0.1,
+      tisch   = sum(((ISCHo > 0.15) & (time > 3)) * c(diff(time), 0)),  # v2: real step, not 0.1
       .groups = "drop"
     ) %>%
-    left_join(pop[, c("ID", "AGE", "EBIB", "MFI", "HP22", "AREGB", "HGB0")],
+    left_join(sah_covariates(pop), 
               by = "ID") %>%
     mutate(
       dci_inf = infvol - inf_d3,
@@ -790,7 +864,8 @@ sah_endpoints <- function(sim, pop) {
       logit   = b$B0 + b$B_EBI * EBIB + b$B_INF * log1p(infvol) +
                 b$B_HYD * pmin(pmax((icp_max - 15) / 15, 0), 2) +
                 b$B_AGE * (AGE - 56) + b$B_HARM * harm +
-                b$B_SD * log1p(sdcum) / 3 + b$B_NA * (na_min < 130),
+                b$B_SD * log1p(sdcum) / 3 + b$B_NA * (na_min < 130) +
+                b$B_REB * REB,
       ppoor   = 1 / (1 + exp(-logit))
     )
 }
@@ -833,10 +908,10 @@ sah_risk_ratios <- function(pop = sah_population()) {
   targets <- data.frame(
     arm    = c("S1", "S4", "S6", "S7", "S8"),
     target = c("nimodipine RR poor 0.67 (inverse: Cochrane)",
-               "clazosentan RR angMS 0.35 / RR poor 1.05 (CONSCIOUS-1/2)",
+               "clazosentan 15 mg/h RR angMS 0.35 (CONSCIOUS-1) / RR poor 1.17 (CONSCIOUS-3)",
                "cilostazol RR DCI 0.47 (meta-analysis)",
                "simvastatin RR poor ~1.00 (STASH)",
-               "lumbar drainage RR poor 0.76 (EARLYDRAIN)"))
+               "lumbar drainage RR poor 0.74 (EARLYDRAIN)"))
   merge(rr, targets, by = "arm", all.x = TRUE)
 }
 
@@ -1100,5 +1175,5 @@ sah_run_all <- function(n = 900) {
 ##   res$reserve
 ##   res$clazosentan
 ##
-## The authoritative numbers, and the virtual-population sizes used to produce
-## them, are in sah_reference_check_output.txt (see sah_reference_check.py).
+## The authoritative numbers (N = 900) are in sah_results_output.txt and
+## sah_calibration.csv, both written by sah_validation.R.

@@ -24,7 +24,7 @@
 
 ---
 
-**총 89편** (모두 PMID 검증 완료).
+**총 94편** (모두 PMID 검증 완료; 2026-12-11 재검증에서 89/89 제목 일치 확인, 5편 추가).
 
 ## 1. 개요 · 역학 · 정의 및 척도  Overview, Epidemiology, Definitions & Scales
 
@@ -333,39 +333,57 @@
 
 
 
+## 14. v2 검증에서 추가한 문헌  Added at the 2026-12-11 validation (PK and trial calibration)
+
+90. **REACT: a randomized trial to assess the efficacy and safety of clazosentan for preventing clinical deterioration due to delayed cerebral ischemia after aneurysmal subarachnoid hemorrhage.** *J Neurosurg* 2025. [PMID 39126720](https://pubmed.ncbi.nlm.nih.gov/39126720/)  
+   클라조센탄 15 mg/h 3상(REACT): DCI 임상 악화 15.8% 대 17.2%(무효), 경색 7.4% 대 11.3%. 15 mg/h의 DCI 효과 상한 비교군.
+
+91. **Liberal or Restrictive Transfusion Strategy in Aneurysmal Subarachnoid Hemorrhage.** *N Engl J Med* 2025. [PMID 39655786](https://pubmed.ncbi.nlm.nih.gov/39655786/)  
+   SAHaRA: 자유 수혈(Hb 10) 대 제한 수혈, 불량 결과 RR 0.88 (0.72-1.09). S13 시나리오의 보정 목표.
+
+92. **Cilostazol pharmacokinetics after single and multiple oral doses in healthy males and patients with intermittent claudication resulting from peripheral arterial disease.** *Clin Pharmacokinet* 1999. [PMID 10702882](https://pubmed.ncbi.nlm.nih.gov/10702882/)  
+   실로스타졸 t½ 약 11 h, CL/F 0.18 L/h/kg. v2에서 V/F 200 L로 수정(평균 Css 약 660 ng/mL)한 근거.
+
+93. **Phase 1, randomized, crossover study comparing intravenous GTX-104 to oral nimodipine in healthy human subjects.** *PLoS One* 2025. [PMID 41359540](https://pubmed.ncbi.nlm.nih.gov/41359540/)  
+   경구 니모디핀 60 mg 첫 투여 Cmax 69 ng/mL, 정맥 제형과 노출 동등. 니모디핀 PK 점검 목표.
+
+94. **Challenges in collecting pharmacokinetic and pharmacodynamic information in an intensive care setting: PK/PD modelling of clazosentan in patients with aneurysmal subarachnoid haemorrhage.** *Eur J Clin Pharmacol* 2014. [PMID 24458541](https://pubmed.ncbi.nlm.nih.gov/24458541/)  
+   CONSCIOUS-2 집단 PK/PD: 노출과 효능 무관, 폐 합병증·혈압 저하와 관련. 클라조센탄 위해 채널의 근거.
+
+
 ---
 
 ## 보정 목표와 모델 산출값 (Calibration targets vs model)
 
-아래 값은 모두 `sah_reference_check.py`(numpy/RK4 독립 구현)가 계산한 것이며,
-전체 출력은 `sah_reference_check_output.txt`에 그대로 커밋되어 있습니다.
+v2(2026-12-11)부터 모델 값은 모두 `sah_validation.R`가 R 모델로 계산한 것입니다
+(`sah_calibration.csv`, `sah_results_output.txt`). v1의 Python 전사본은 R 모델과
+달라 삭제했습니다.
 
-| 항목 | 문헌 목표 | 출처 |
-|------|-----------|------|
-| 중등–중증 혈관조영 혈관경련 (대조군) | 약 66% | CONSCIOUS-1 [PMID 18688013](https://pubmed.ncbi.nlm.nih.gov/18688013/) |
-| DCI 발생률 (표준 치료) | 약 30% | Vergouwen 2010 [PMID 20798370](https://pubmed.ncbi.nlm.nih.gov/20798370/) |
-| 불량 결과 mRS 4-6 (90일) | 30–35% | Macdonald 2017 [PMID 27637674](https://pubmed.ncbi.nlm.nih.gov/27637674/) |
-| 저나트륨혈증 < 135 mmol/L | 30–50% | Sherlock 2006 [PMID 16487432](https://pubmed.ncbi.nlm.nih.gov/16487432/) |
-| 클라조센탄 RR 중등–중증 경련 | 0.35 | CONSCIOUS-1 [PMID 18688013](https://pubmed.ncbi.nlm.nih.gov/18688013/) |
-| 클라조센탄 RR 불량 결과 | 약 1.05 | CONSCIOUS-2 [PMID 21640651](https://pubmed.ncbi.nlm.nih.gov/21640651/) |
-| 니모디핀 RR 불량 결과 | 0.67 | Cochrane [PMID 17636626](https://pubmed.ncbi.nlm.nih.gov/17636626/) |
-| 실로스타졸 RR DCI | 약 0.47 | 메타분석 [PMID 30093204](https://pubmed.ncbi.nlm.nih.gov/30093204/) |
-| 심바스타틴 RR 불량 결과 | 약 1.00 | STASH [PMID 24837690](https://pubmed.ncbi.nlm.nih.gov/24837690/) |
-| 요추 배액 RR 불량 결과 | 0.76 | EARLYDRAIN [PMID 37330974](https://pubmed.ncbi.nlm.nih.gov/37330974/) |
+| 항목 | 문헌 목표 | 모델 v2 | 출처 |
+|------|-----------|---------|------|
+| 중등–중증 혈관조영 혈관경련 (대조군) | 66% | 67.3% | CONSCIOUS-1 [PMID 18688013](https://pubmed.ncbi.nlm.nih.gov/18688013/) |
+| DCI 발생률 (표준 치료) | 약 30% | 28.4% | Vergouwen 2010 [PMID 20798370](https://pubmed.ncbi.nlm.nih.gov/20798370/) |
+| 불량 결과 mRS 4-6 | 30–35% | 30.3% | Macdonald 2017 [PMID 27637674](https://pubmed.ncbi.nlm.nih.gov/27637674/) |
+| 저나트륨혈증 < 135 / < 130 mmol/L | 30–50% / 10–20% | 30.9% / 5.3% | Sherlock 2006 [PMID 16487432](https://pubmed.ncbi.nlm.nih.gov/16487432/) |
+| 클라조센탄 15 mg/h RR 중등–중증 경련 | 0.35 | 0.31 | CONSCIOUS-1 [PMID 18688013](https://pubmed.ncbi.nlm.nih.gov/18688013/) |
+| 클라조센탄 15 mg/h RR DCI / 불량 결과 | 0.56 / 1.17 | 0.64 / 1.08 | CONSCIOUS-3 [PMID 22403047](https://pubmed.ncbi.nlm.nih.gov/22403047/) |
+| 클라조센탄 5 mg/h RR DCI / 불량 결과 | 0.83 / 1.16 | 0.73 / 1.01 | CONSCIOUS-2 [PMID 21640651](https://pubmed.ncbi.nlm.nih.gov/21640651/) |
+| 니모디핀 RR 불량 결과 | 0.67 (0.55–0.81) | 0.81 | Cochrane [PMID 17636626](https://pubmed.ncbi.nlm.nih.gov/17636626/) |
+| 실로스타졸 RR DCI | 약 0.47 | 0.55 | 메타분석 [PMID 30093204](https://pubmed.ncbi.nlm.nih.gov/30093204/) |
+| 심바스타틴 RR 불량 결과 | 약 1.00 | 0.96 | STASH [PMID 24837690](https://pubmed.ncbi.nlm.nih.gov/24837690/) |
+| 요추 배액 RR 불량 결과 | 0.74 | 0.75 | EARLYDRAIN [PMID 37330974](https://pubmed.ncbi.nlm.nih.gov/37330974/) |
+| 수혈(Hb 10) RR 불량 결과 | 0.88 (0.72–1.09) | 0.99 | SAHaRA [PMID 39655786](https://pubmed.ncbi.nlm.nih.gov/39655786/) |
+| modified Fisher 4 대 0–1 OR | 2.2 (1.6–3.1) | 35 ✘ | Frontera 2006 [PMID 16823296](https://pubmed.ncbi.nlm.nih.gov/16823296/) |
 
 ## 모델이 문헌보다 얕거나 다른 지점 (기록해 둔 불일치)
 
-튜닝으로 지우지 않고 명시적으로 남긴 항목입니다. 전체 목록과 설명은 이 디렉토리의
-[README.md](README.md) "모델이 문헌과 어긋나거나 실패한 지점" 절에 있습니다.
+전체 목록은 [README.md](README.md)와 [sah_validation_report.md](sah_validation_report.md)에 있습니다.
 
-1. **니모디핀의 결과 개선폭이 얕다.** 모델 RR(불량 결과) 0.80 대 Cochrane 0.67.
-2. **혈관조영 경련이 없는 DCI의 비율이 낮다.** 모델 10.9% 대 문헌 보고 20-30%.
-3. **modified Fisher 양극단이 벌어져 있다.** mF1 2.3%(문헌 약 6-12%),
-   mF4 50.0%(문헌 약 35-40%). 순서는 단조롭게 맞지만 기울기가 급하다.
-4. **저나트륨혈증 < 130 mmol/L 이 낮다.** 모델 4.6% 대 문헌 10-20%.
-5. **가설이 재현되지 않은 항목.** "유도 고혈압은 압력 수동 환자에서만 듣는다"는
-   예측이 계산에서 반대로 나왔다(자동조절 손상군 DCI RR 0.73 vs 온전군 0.62).
-   HIMALAIA 무효를 자동조절 층화로 설명하려는 가설은 이 모델에서 지지되지 않는다.
+1. modified Fisher 기울기가 너무 가파르다 (mF1 2.5%, OR 35 대 2.2).
+2. 혈관조영 경련 없는 DCI가 11.3% (문헌 20–30%).
+3. 저나트륨혈증 < 130 mmol/L 5.3% (문헌 10–20%).
+4. 니모디핀 RR 불량 결과 0.81 (Cochrane 신뢰구간 상한).
+5. 클라조센탄 5 mg/h의 DCI 효과가 CONSCIOUS-2/3보다 강하다 (0.73 대 0.83–0.89).
 
 ## 방법론 도구
 

@@ -69,7 +69,7 @@ ui <- fluidPage(
       h4("치료 (Treatment)"),
       checkboxInput("nim", "Oral nimodipine 60 mg q4h", TRUE),
       checkboxInput("nimiv", "IV nimodipine 2 mg/h instead", FALSE),
-      sliderInput("clz", "Clazosentan (mg/h)", 0, 15, 0, 1),
+      sliderInput("clz", "Clazosentan (mg/h, to day 14)", 0, 15, 0, 1),
       checkboxInput("cil", "Cilostazol 100 mg bid", FALSE),
       checkboxInput("stat", "Simvastatin 40 mg", FALSE),
       checkboxInput("drain", "Early lumbar / cisternal drainage", FALSE),
@@ -159,7 +159,7 @@ ui <- fluidPage(
             "<b>The redundancy theorem, visually.</b> Drag the clazosentan slider up: ",
             "the orange (large-artery) band shrinks dramatically and the stack barely ",
             "drops below the reserve line, because the other three consumers simply ",
-            "take up the slack. That is the whole CONSCIOUS-2 result in one figure.")))
+            "take up the slack. That is the CONSCIOUS-2/3 result in one figure.")))
         ),
 
         ## ---------------------------------------------------------- tab 5
@@ -334,18 +334,16 @@ server <- function(input, output, session) {
 
   output$pk_tbl <- renderTable({
     s <- sim1(); w <- s$time > 5 & s$time < 13
+    pp <- as.list(param(sah_mod))
+    ef <- function(x, ec50) { x <- mean(x[w]); x / (x + ec50) }
     data.frame(
       drug = c("nimodipine", "clazosentan", "cilostazol", "milrinone",
                "IT nicardipine", "ketamine"),
       Css_ng_mL = c(mean(s$NIMC[w]), mean(s$CLAZ[w]), mean(s$CILO[w]),
                     mean(s$MILRC[w]), mean(s$NICA[w]), mean(s$KETA[w])),
       effect_fraction = c(
-        mean(s$NIMC[w]) / (mean(s$NIMC[w]) + 30),
-        mean(s$CLAZ[w]) / (mean(s$CLAZ[w]) + 400),
-        mean(s$CILO[w]) / (mean(s$CILO[w]) + 600),
-        mean(s$MILRC[w]) / (mean(s$MILRC[w]) + 150),
-        mean(s$NICA[w]) / (mean(s$NICA[w]) + 2000),
-        mean(s$KETA[w]) / (mean(s$KETA[w]) + 1000)))
+        ef(s$NIMC, pp$EC50NIM), ef(s$CLAZ, pp$EC50CLZ), ef(s$CILO, pp$EC50CIL),
+        ef(s$MILRC, pp$EC50MIL), ef(s$NICA, pp$EC50NIC), ef(s$KETA, pp$EC50KET)))
   }, digits = 3)
 
   ## ---- tab 3 ---------------------------------------------------------------
@@ -394,7 +392,8 @@ server <- function(input, output, session) {
     s <- sim1()
     d <- s %>% select(time, DLARGE, DMICRO, DTHROMB, DCPPd, DSDd) %>%
       pivot_longer(-time, names_to = "consumer", values_to = "demand") %>%
-      group_by(time) %>% mutate(share = demand / sum(demand)) %>% ungroup()
+      group_by(time) %>%
+      mutate(share = if (sum(demand) > 0) demand / sum(demand) else 0) %>% ungroup()
     ggplot(d, aes(time, share, fill = consumer)) +
       geom_area(position = "fill", colour = "white", linewidth = 0.2) +
       scale_fill_brewer(palette = "Set2") +
@@ -455,18 +454,19 @@ server <- function(input, output, session) {
 
   output$outcome_waterfall <- renderPlot({
     ep <- sah_endpoints(sim1(), subject())
-    b <- c(EBI = 3.15 * ep$EBIB, infarct = 1.08 * log1p(ep$infvol),
-           ICP = 1.05 * min(max((ep$icp_max - 15) / 15, 0), 2),
-           age = 0.036 * (ep$AGE - 56),
-           harm = 1.55 * ep$harm, SD = 0.85 * log1p(ep$sdcum) / 3,
-           hypoNa = 0.45 * (ep$na_min < 130))
+    B <- SAH_OUTCOME_B
+    b <- c(EBI = B$B_EBI * ep$EBIB, infarct = B$B_INF * log1p(ep$infvol),
+           ICP = B$B_HYD * min(max((ep$icp_max - 15) / 15, 0), 2),
+           age = B$B_AGE * (ep$AGE - 56),
+           harm = B$B_HARM * ep$harm, SD = B$B_SD * log1p(ep$sdcum) / 3,
+           hypoNa = B$B_NA * (ep$na_min < 130))
     d <- data.frame(term = names(b), logit = as.numeric(b))
     ggplot(d, aes(reorder(term, logit), logit)) +
       geom_col(fill = "#457b9d") + coord_flip() +
       labs(x = NULL, y = "contribution to outcome logit") + THEME
   })
 
-  pop_res <- eventReactive(input$run_pop, {
+  pop_res <- eventReactive(input$run_pop, ignoreNULL = FALSE, {
     pop <- sah_population(input$npop)
     sah_endpoints(sah_simulate(pop, treatment()), pop)
   })
@@ -570,8 +570,10 @@ server <- function(input, output, session) {
         ok <- (if (above) x > thr else x < thr) & d$time > 1
         if (any(ok)) d$time[which(ok)[1]] else NA_real_
       }, numeric(1))
-      v <- v[!is.na(v)]
-      data.frame(signal = lab, median_day = median(v), n = length(v))
+      v <- unname(v[!is.na(v)])
+      data.frame(signal = lab,
+                 median_day = if (length(v)) median(v) else NA_real_,
+                 n = length(v), row.names = NULL)
     }
     rbind(f("TCD", 120, TRUE, "TCD > 120 cm/s"),
           f("PBTO2", 20, FALSE, "PbtO2 < 20 mmHg"),
