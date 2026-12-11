@@ -1,632 +1,1059 @@
-## ============================================================
-## Alcoholic Liver Disease (ALD) — QSP Model (mrgsolve)
-## 22 ODE Compartments | 7 Treatment Scenarios
-## Mechanistic scope: Ethanol PK → Oxidative Stress → Gut-Liver Axis
-##   → Kupffer Cell/NLRP3 → Neutrophil Infiltration
-##   → Hepatocyte Death/Regeneration → Fibrosis → Drug PK/PD
-## Parameters calibrated to STOPAH (Thursz 2015 NEJM), EASL 2018
-## ============================================================
+## =====================================================================
+## Alcoholic / alcohol-associated liver disease (ALD) — QSP model v2.0
+## =====================================================================
+## Validated rebuild, 2026-12-11.  See ald_validation_report.md for what
+## was wrong with v1 and how each defect was addressed.
+##
+## Time unit: DAYS throughout (disease states, laboratory kinetics and
+## drug PK).  Within-day ethanol pharmacokinetics are handled by a
+## separate hour-scale sub-model (`etoh_mod`, below) whose outputs enter
+## the day-scale model as explicit daily exposure metrics, so hours and
+## days are never mixed inside one ODE system.
+##
+## 39 ODE states:
+##   exposure/metabolism  CYP GSH PERM LPS
+##   innate immunity      KCA TNF IL1B CXC NEU ANC IMP
+##   parenchyma           HEP HPC FUN STE TGF
+##   fibrosis/portal      HSC COL HVP
+##   laboratory           ALT AST BIL BID CF ALB CRE
+##   drug PK              PRG PRC PRP NACC PTG PTC ANKS ANKC GCSS GCSC CANC
+##   outcome hazards      HZL HZI
+##
+## Run:  Rscript ald_mrgsolve_model.R          (~2 min)
+## =====================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(patchwork)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+  library(tidyr)
+})
 
-## ---- mrgsolve model code ----
-ald_code <- '
+## ---------------------------------------------------------------
+## 1.  Hour-scale ethanol sub-model (used for the PK calibration and
+##     to verify the algebraic daily-exposure metrics used in the
+##     day-scale model)
+## ---------------------------------------------------------------
+etoh_code <- '
 $PARAM @annotated
-// --- Ethanol Metabolism ---
-k_etoh_abs   : 1.2    : Ethanol absorption rate (gut→blood, /h)
-k_etoh_elim  : 0.15   : Zero-order ethanol elimination (BAC units/h)
-k_ADH        : 0.9    : ADH-mediated metabolism (/h)
-k_CYP2E1_bas : 0.05   : Basal CYP2E1 activity
-k_CYP2E1_ind : 0.15   : CYP2E1 induction rate constant (chronic)
-km_etoh_CYP  : 50.0   : Km ethanol for CYP2E1 (mg/dL)
-k_AA_clear   : 2.0    : Acetaldehyde clearance by ALDH2 (/h)
+KA    : 6.0   : Ethanol absorption rate constant (1/h)
+VMAX  : 0.15  : Maximum ethanol elimination rate (g/L/h, Jones 2010)
+KM    : 0.01  : Michaelis constant for ethanol elimination (g/L)
+VD    : 47.6  : Ethanol volume of distribution (L)
 
-// --- Oxidative Stress ---
-k_ROS_prod   : 0.08   : Basal ROS production (from CYP2E1 activity)
-k_ROS_clear  : 0.5    : ROS clearance by GSH/SOD (/h)
-GSH0         : 5.0    : Baseline GSH (mM)
-k_GSH_synth  : 0.3    : GSH synthesis rate (mM/h)
-k_GSH_depl   : 0.08   : GSH depletion by ROS (/h)
-
-// --- Gut-Liver Axis ---
-LPS0         : 1.0    : Baseline gut LPS (relative units)
-k_LPS_prod   : 0.02   : LPS influx from dysbiosis
-k_LPS_clear  : 0.15   : Hepatic LPS clearance (/h)
-k_perm_etoh  : 0.005  : Ethanol → intestinal permeability increase
-
-// --- Kupffer Cell Activation ---
-KC0          : 1.0    : Baseline Kupffer cell activity (rel)
-k_KC_act     : 0.3    : KC activation rate by LPS/AA (/h)
-k_KC_res     : 0.05   : KC resolution rate (/h)
-EC50_KC_LPS  : 2.0    : LPS EC50 for KC activation
-
-// --- Cytokines ---
-TNF0         : 1.0    : Baseline TNF-α (rel)
-k_TNF_prod   : 0.5    : TNF production rate by KC
-k_TNF_clear  : 0.8    : TNF clearance (/h)
-IL1B0        : 1.0    : Baseline IL-1β (rel)
-k_IL1B_prod  : 0.4    : IL-1β production (KC/NLRP3)
-k_IL1B_clear : 0.7    : IL-1β clearance (/h)
-
-// --- Neutrophil Infiltration ---
-NEUT0        : 1.0    : Baseline liver neutrophils (rel)
-k_neut_rec   : 0.2    : Neutrophil recruitment rate
-k_neut_clear : 0.15   : Neutrophil clearance (/h)
-EC50_neut    : 3.0    : CXCL1/8 EC50 for neutrophil recruitment
-
-// --- Hepatocyte Dynamics ---
-H0           : 1.0    : Healthy hepatocyte fraction (baseline = 1)
-k_Hdeath_TNF : 0.04   : TNF-mediated hepatocyte death rate
-k_Hdeath_ROS : 0.03   : ROS-mediated hepatocyte death rate
-k_Hdeath_neut: 0.02   : Neutrophil-mediated hepatocyte death
-k_Hregen     : 0.005  : Hepatocyte regeneration rate (/h)
-k_Hregen_max : 0.02   : Max regeneration rate (GCSF-enhanced)
-
-// --- ALT Kinetics ---
-ALT0         : 30.0   : Baseline ALT (IU/L)
-k_ALT_rel    : 0.8    : ALT release from injured hepatocytes
-k_ALT_clear  : 0.02   : ALT clearance from serum (/h, t½ ~35h)
-
-// --- Bilirubin & INR ---
-BILI0        : 1.2    : Baseline bilirubin (mg/dL)
-k_bili_prod  : 0.012  : Bilirubin production rate
-k_bili_conj  : 0.04   : Hepatic bilirubin conjugation/excretion
-INR0         : 1.0    : Baseline INR
-k_clot_synth : 0.03   : Clotting factor synthesis rate (/h)
-k_clot_clear : 0.025  : Clotting factor clearance (/h)
-
-// --- Fibrosis ---
-F0           : 0.3    : Baseline fibrosis score (early-mod ALD)
-k_fib        : 0.0003 : Fibrosis progression rate
-k_fib_regress: 0.0001 : Fibrosis regression rate
-EC50_fib_TGF : 2.0    : TGF-β EC50 for fibrosis progression
-
-// --- Prednisolone PK ---
-ka_pred      : 1.5    : Absorption rate (/h)
-F_pred       : 0.82   : Oral bioavailability
-CL_pred      : 8.5    : Clearance (L/h)
-Vc_pred      : 35.0   : Central volume (L)
-Q_pred       : 15.0   : Inter-compartment clearance (L/h)
-Vp_pred      : 50.0   : Peripheral volume (L)
-
-// --- NAC PK ---
-CL_NAC       : 12.0   : NAC clearance (L/h)
-Vc_NAC       : 30.0   : NAC central volume (L)
-k_NAC_tissue : 0.4    : NAC tissue distribution (/h)
-
-// --- G-CSF PK ---
-ka_GCSF      : 0.5    : G-CSF SC absorption (/h)
-CL_GCSF      : 0.8    : G-CSF clearance (L/h, receptor-mediated)
-Vc_GCSF      : 4.5    : G-CSF central volume (L)
-
-// --- PD Effect Parameters ---
-Emax_pred    : 0.75   : Max NF-κB inhibition by prednisolone
-EC50_pred    : 150.0  : EC50 prednisolone (ng/mL)
-Emax_NAC     : 0.65   : Max GSH restoration by NAC
-EC50_NAC     : 80.0   : EC50 NAC plasma (μg/mL)
-Emax_GCSF    : 1.8    : Max neutrophil fold-increase by G-CSF
-EC50_GCSF    : 5.0    : EC50 G-CSF (ng/mL)
-Emax_pento   : 0.40   : Max TNF inhibition by pentoxifylline
-EC50_pento   : 600.0  : EC50 pentoxifylline (ng/mL)
-Emax_anakin  : 0.70   : Max IL-1β blockade by anakinra
-EC50_anakin  : 2000.0 : EC50 anakinra (ng/mL)
-
-$INIT
-ETOH    = 0.0   // Blood ethanol (mg/dL)
-AA      = 0.0   // Acetaldehyde (μM)
-ROS     = 1.0   // Reactive oxygen species (rel)
-GSH     = 5.0   // Glutathione (mM)
-LPS     = 1.0   // Gut LPS in portal (rel)
-KC      = 1.0   // Kupffer cell activation (rel)
-TNF     = 1.0   // TNF-α (rel)
-IL1B    = 1.0   // IL-1β (rel)
-NEUT    = 1.0   // Liver neutrophils (rel)
-H       = 1.0   // Healthy hepatocyte fraction
-ALT     = 30.0  // Serum ALT (IU/L)
-BILI    = 1.2   // Serum bilirubin (mg/dL)
-INR     = 1.0   // INR
-F       = 0.3   // Fibrosis score (0–4)
-PRED_gut= 0.0   // Prednisolone gut
-PRED_C  = 0.0   // Prednisolone central (ng/mL)
-PRED_P  = 0.0   // Prednisolone peripheral
-NAC_C   = 0.0   // NAC plasma (μg/mL)
-GCSF_C  = 0.0   // G-CSF plasma (ng/mL)
-PTX_C   = 0.0   // Pentoxifylline plasma (ng/mL)
-ANK_C   = 0.0   // Anakinra plasma (ng/mL)
-
-$GLOBAL
-#define MELD_calc (3.78*log(BILI+0.01) + 11.2*log(INR+0.01) + 9.57*log(CREA+0.01) + 6.43)
-// CREA fixed at patient baseline; simplified MELD here uses ALT proxy
-// Full implementation: link creatinine compartment
-
-$MAIN
-// Ethanol input via dosing events (ETOH dose = total g, approximate BAC)
-
-// Drug PD: NF-κB inhibition by prednisolone
-double eff_pred_NFkB = Emax_pred * PRED_C / (EC50_pred + PRED_C);
-
-// Drug PD: IL-1β blockade by anakinra
-double eff_anakin_IL1B = Emax_anakin * ANK_C / (EC50_anakin + ANK_C);
-
-// Drug PD: TNF-α inhibition by pentoxifylline
-double eff_pento_TNF = Emax_pento * PTX_C / (EC50_pento + PTX_C);
-
-// Drug PD: GSH restoration by NAC
-double eff_NAC_GSH = Emax_NAC * NAC_C / (EC50_NAC + NAC_C);
-
-// Drug PD: G-CSF neutrophil stimulation
-double eff_GCSF_neut = 1.0 + Emax_GCSF * GCSF_C / (EC50_GCSF + GCSF_C);
-
-// Effective ROS clearance (GSH-dependent)
-double ROS_clearance = k_ROS_clear * (GSH / GSH0);
-
-// KC activation by LPS and acetaldehyde (NLRP3 signal)
-double KC_drive = k_KC_act * LPS / (EC50_KC_LPS + LPS) * (1.0 + 0.3 * AA / 5.0);
-
-// Neutrophil drive by KC-derived CXCL1 (proportional to KC)
-double neut_drive = k_neut_rec * KC / (EC50_neut / 3.0 + KC);
-
-// Hepatocyte death (combined TNF, ROS, neutrophil)
-double Hdeath = H * (k_Hdeath_TNF * TNF + k_Hdeath_ROS * ROS + k_Hdeath_neut * NEUT);
-// Clamp H > 0
-double H_safe = (H > 0.01) ? H : 0.01;
-
-// Regeneration rate limited by fibrosis and boosted by G-CSF
-double regen_rate = k_Hregen * (1.0 - F / 4.0) + k_Hregen_max * (eff_GCSF_neut - 1.0) / Emax_GCSF;
-
-// Fibrosis driven by KC/TGF-β (proxy: KC activation)
-double TGFb_proxy = KC;
-double fib_prog = k_fib * TGFb_proxy / (EC50_fib_TGF + TGFb_proxy) * (1.0 - H_safe);
-double fib_regress = k_fib_regress * H_safe;
+$CMT @annotated
+AGUT : Ethanol in gut (g)
+AETO : Ethanol in body water (g)
 
 $ODE
-// Ethanol (BAC, mg/dL): absorbed from dose events, eliminated linearly
-dxdt_ETOH = -k_etoh_elim * ETOH - k_ADH * ETOH;
-
-// Acetaldehyde: produced by ADH + CYP2E1, cleared by ALDH2
-double AA_prod = (k_ADH * ETOH + k_CYP2E1_bas * ETOH * ETOH / (km_etoh_CYP + ETOH));
-dxdt_AA = AA_prod - k_AA_clear * AA;
-if(AA < 0) AA = 0;
-
-// ROS: produced by CYP2E1 activity, cleared by GSH antioxidant defense
-double ROS_prod = k_ROS_prod * (1.0 + k_CYP2E1_ind * ETOH / 50.0) + 0.05 * KC;
-dxdt_ROS = ROS_prod - ROS_clearance * ROS;
-
-// Glutathione: synthesized (NAC-boosted), depleted by ROS
-double GSH_synth_eff = k_GSH_synth * (1.0 + eff_NAC_GSH);
-dxdt_GSH = GSH_synth_eff - k_GSH_depl * ROS * GSH - 0.02 * AA * GSH;
-if(GSH < 0.1) GSH = 0.1;
-
-// Gut LPS: elevated by ethanol-induced dysbiosis
-double LPS_prod = LPS0 * k_LPS_prod * (1.0 + k_perm_etoh * ETOH);
-dxdt_LPS = LPS_prod - k_LPS_clear * LPS;
-
-// Kupffer cell activation
-double KC_inhib = eff_pred_NFkB;  // prednisolone suppresses KC NF-κB
-dxdt_KC = KC_drive * (1.0 - KC_inhib) - k_KC_res * KC;
-if(KC < 0.1) KC = 0.1;
-
-// TNF-α
-double TNF_inhib = eff_pred_NFkB + eff_pento_TNF - eff_pred_NFkB * eff_pento_TNF;
-dxdt_TNF = k_TNF_prod * KC * (1.0 - TNF_inhib) - k_TNF_clear * (TNF - TNF0);
-
-// IL-1β (NLRP3-driven; also blocked by anakinra)
-double IL1B_inhib = eff_pred_NFkB + eff_anakin_IL1B - eff_pred_NFkB * eff_anakin_IL1B;
-dxdt_IL1B = k_IL1B_prod * KC * (1.0 - IL1B_inhib) - k_IL1B_clear * (IL1B - IL1B0);
-if(IL1B < 0.1) IL1B = 0.1;
-
-// Liver neutrophils
-dxdt_NEUT = neut_drive * eff_GCSF_neut - k_neut_clear * NEUT;
-if(NEUT < 0.1) NEUT = 0.1;
-
-// Healthy hepatocyte fraction
-dxdt_H = -Hdeath + regen_rate * (1.0 - H_safe);
-if(H < 0.01) H = 0.01;
-if(H > 1.0)  H = 1.0;
-
-// Serum ALT
-double ALT_release_rate = k_ALT_rel * Hdeath * ALT0 * 20.0;
-dxdt_ALT = ALT_release_rate - k_ALT_clear * (ALT - ALT0);
-
-// Bilirubin: inversely proportional to hepatocyte function
-double conj_capacity = k_bili_conj * H_safe;
-dxdt_BILI = k_bili_prod - conj_capacity * BILI;
-
-// INR: clotting factor synthesis depends on hepatocyte function
-double clot_prod = k_clot_synth * H_safe;
-double clot_clear = k_clot_clear;
-// INR rises as clotting factor falls (simplified: dINR/dt = base_prod_deficit)
-dxdt_INR = (k_clot_synth - clot_prod) / k_clot_synth * 0.01 - 0.002 * (INR - INR0) * H_safe;
-
-// Fibrosis (Laennec score, 0–4)
-dxdt_F = fib_prog - fib_regress;
-if(F < 0) F = 0;
-if(F > 4) F = 4;
-
-// ---- Drug PK ----
-// Prednisolone (2-compartment oral, dose in mg)
-dxdt_PRED_gut = -ka_pred * PRED_gut;
-dxdt_PRED_C   = ka_pred * F_pred * PRED_gut / Vc_pred * 1000.0
-                - (CL_pred / Vc_pred) * PRED_C
-                - (Q_pred  / Vc_pred) * PRED_C
-                + (Q_pred  / Vp_pred) * PRED_P;
-dxdt_PRED_P   = (Q_pred / Vc_pred) * PRED_C - (Q_pred / Vp_pred) * PRED_P;
-if(PRED_C < 0) PRED_C = 0;
-
-// NAC (IV infusion, 1-compartment simplified)
-dxdt_NAC_C = -(CL_NAC / Vc_NAC) * NAC_C - k_NAC_tissue * NAC_C;
-if(NAC_C < 0) NAC_C = 0;
-
-// G-CSF (SC, 1-compartment)
-dxdt_GCSF_C = -(CL_GCSF / Vc_GCSF) * GCSF_C;
-if(GCSF_C < 0) GCSF_C = 0;
-
-// Pentoxifylline (1-compartment, oral)
-dxdt_PTX_C = -(0.6 + 0.5) * PTX_C;   // CL/V = 0.6/h + k12=0.5
-if(PTX_C < 0) PTX_C = 0;
-
-// Anakinra (SC, 1-compartment, t½~4h → ke~0.17/h)
-dxdt_ANK_C = -0.17 * ANK_C;
-if(ANK_C < 0) ANK_C = 0;
+double CET = AETO / VD;
+dxdt_AGUT = -KA * AGUT;
+dxdt_AETO =  KA * AGUT - VMAX * VD * CET / (KM + CET);
 
 $TABLE
-double MELD  = 3.78*log(BILI + 0.01) + 11.2*log(INR + 0.01) + 9.57*log(1.0 + 0.01) + 6.43;
-double DF    = 4.6 * (INR - 1.0) * 14.0 + BILI;  // Maddrey DF (simplified)
-double ABIC  = 40.0 * 0.1 + BILI * 0.08 + INR * 0.8 + 1.0 * 0.3; // example ABIC
-double logit_d90 = -3.5 + 0.18 * MELD;            // logistic approximation
-double prob_d90 = 1.0 / (1.0 + exp(-logit_d90));  // 90-day mortality probability
-capture MELD_out  = MELD;
-capture DF_out    = DF;
-capture prob_d90  = prob_d90;
-capture ALT_out   = ALT;
-capture BILI_out  = BILI;
-capture INR_out   = INR;
-capture H_out     = H * 100.0;   // percent hepatocytes viable
-capture GSH_out   = GSH;
-capture ROS_out   = ROS;
-capture KC_out    = KC;
-capture NEUT_out  = NEUT;
-capture F_out     = F;
-capture TNF_out   = TNF;
-capture IL1B_out  = IL1B;
-capture PRED_C_out = PRED_C;
-capture NAC_C_out  = NAC_C;
-capture GCSF_C_out = GCSF_C;
+capture BAC    = AETO / VD;          // g/L
+capture BACMGD = 100.0 * AETO / VD;  // mg/dL
+'
+etoh_mod <- mcode("ALD_ETOH", etoh_code, quiet = TRUE)
+
+## ---------------------------------------------------------------
+## 2.  Day-scale ALD model
+## ---------------------------------------------------------------
+ald_code <- '
+$PARAM @annotated
+// ---- patient ----
+BW     : 70.0  : Body weight (kg)
+SEX    : 0.0   : Sex (0 = male, 1 = female)
+AGE    : 48.0  : Age (years)
+ALDH2V : 0.0   : ALDH2*2 variant carrier (0/1)
+SUSC   : 1.0   : Susceptibility to alcohol-induced liver injury (1 = typical)
+SUSF   : 1.0   : Susceptibility to fibrogenesis (1 = typical)
+DOSE   : 0.0   : Daily ethanol intake (g/day)
+TDR    : 4.0   : Drinking window within the day (h)
+
+// ---- ethanol disposition (hour-scale constants used algebraically) ----
+RWID   : 0.68  : Widmark distribution ratio in men (L/kg)
+DRSEX  : 0.13  : Reduction of the Widmark ratio in women (L/kg)
+BETA0  : 0.15  : Basal ethanol elimination rate (g/L/h)
+FBCYP  : 0.45  : Fractional gain in elimination per unit CYP2E1 induction
+
+// ---- CYP2E1 ----
+KCYPON : 0.45  : CYP2E1 induction rate constant (1/day)
+KCYPOF : 0.28  : CYP2E1 de-induction rate constant (1/day)
+CYPMAX : 4.0   : Maximum CYP2E1 induction (fold)
+KMEOS  : 0.45  : Blood ethanol giving half-maximal MEOS flux (g/L)
+
+// ---- oxidative stress / glutathione ----
+GSH0   : 6.0   : Healthy hepatic glutathione (mM)
+KGU    : 1.2   : Glutathione turnover rate constant (1/day)
+KGOX   : 0.35  : Glutathione consumption per unit ROS flux (1/day)
+KROS   : 0.35  : ROS flux generated per g/kg/day of ethanol via MEOS
+WAAOX  : 0.25  : ROS flux contribution of acetaldehyde adduct load
+WROSI  : 0.12  : ROS flux generated by activated macrophages and neutrophils
+KAAX   : 1.00  : Acetaldehyde exposure index per g/kg/day ethanol
+FALDH  : 6.0   : Acetaldehyde exposure multiplier in ALDH2*2 carriers
+
+// ---- gut barrier and endotoxin ----
+KPON   : 0.50  : Gut permeability induction rate constant (1/day)
+KPOFF  : 0.03  : Gut permeability recovery rate constant (1/day)
+PERMX  : 3.2   : Maximum gut permeability index
+LPS0   : 0.10  : Healthy portal endotoxin (EU/mL)
+KLPSC  : 6.0   : Endotoxin clearance rate constant (1/day)
+KLPSM  : 0.40  : Endotoxin giving half-maximal macrophage signal (EU/mL)
+
+// ---- macrophage / Kupffer cell ----
+KMON   : 0.50  : Macrophage activation rate constant (1/day)
+KMOFF  : 0.50  : Macrophage deactivation rate constant (1/day)
+WML    : 0.10  : Weight of endotoxin signal on macrophage activation
+WMA    : 0.04  : Weight of acetaldehyde exposure on macrophage activation
+WMD    : 0.60  : Weight of necrotic DAMPs on macrophage activation
+WMO    : 0.05  : Weight of oxidative stress on macrophage activation
+MAXACT : 9.0   : Maximum macrophage activation index
+KACT   : 3.0   : Half-maximal macrophage activation drive
+HOXS   : 0.5   : Exponent of the glutathione term in the oxidative stress index
+
+// ---- cytokines ----
+TNF0   : 6.0   : Healthy plasma TNF-alpha (pg/mL)
+KTNFC  : 24.0  : TNF-alpha turnover rate constant (1/day)
+IL1B0  : 2.0   : Healthy plasma IL-1 beta (pg/mL)
+KIL1C  : 18.0  : IL-1 beta turnover rate constant (1/day)
+WN1    : 0.60  : NLRP3 signal-2 weight of oxidative stress
+WN2    : 0.80  : NLRP3 signal-2 weight of necrotic DAMPs
+KIL1R  : 25.0  : IL-1 beta concentration at half-maximal IL-1R1 signal (pg/mL)
+CXC0   : 12.0  : Healthy plasma CXCL8 (pg/mL)
+KCXC   : 8.0   : CXCL8 turnover rate constant (1/day)
+WCT    : 0.35  : CXCL8 induction weight of TNF-alpha
+WCI    : 0.25  : CXCL8 induction weight of IL-1 signalling
+
+// ---- neutrophils ----
+ANC0   : 4.0   : Healthy blood neutrophil count (10^9/L)
+KANCC  : 2.4   : Blood neutrophil disappearance rate constant (1/day)
+KNREC  : 1.00  : Hepatic neutrophil recruitment rate constant (1/day)
+KNCL   : 1.00  : Hepatic neutrophil clearance rate constant (1/day)
+
+// ---- hepatocytes ----
+KTURN  : 0.080 : Hepatocyte renewal rate constant (1/day)
+KDT    : 0.0015 : Hepatocyte death rate per unit TNF signal (1/day)
+KDN    : 0.0010 : Hepatocyte death rate per unit hepatic neutrophil index (1/day)
+KDO    : 0.0040 : Hepatocyte death rate per unit oxidative stress (1/day)
+WSTE   : 0.012 : Steatosis sensitisation of hepatocyte death (per % fat)
+KDCH   : 0.0040: Hepatocyte death rate per unit retained bile pigment (1/day)
+TCH    : 8.0   : Serum bilirubin above which cholestatic injury begins (mg/dL)
+KCH    : 10.0  : Bilirubin above the threshold giving half-maximal cholestatic injury (mg/dL)
+WMB    : 0.50  : Macrophage activation weight of cholestasis
+KRG    : 0.030 : Rate constant of change in regenerative capacity (1/day)
+KCOLR  : 14.0  : Collagen proportionate area halving regenerative capacity (%)
+KTGFR  : 3.00  : Excess TGF-beta1 halving hepatocyte regeneration (ng/mL)
+HILLR  : 3.0   : Hill coefficient of regeneration arrest
+KHP    : 0.10  : Progenitor expansion rate constant (1/day)
+KHC    : 0.10  : Progenitor clearance rate constant (1/day)
+WHN    : 3.0   : Progenitor expansion weight of necrosis
+NEC0   : 0.02  : Reference hepatocyte necrosis flux (fraction/day)
+KDIF   : 0.004 : Progenitor-to-hepatocyte differentiation rate constant (1/day)
+KCOLD2 : 8.0   : Fibrosis blocking progenitor differentiation (% CPA)
+
+// ---- hepatocellular (HNF4-alpha dependent) function ----
+KFUN   : 0.06  : Rate constant of hepatocellular function change (1/day)
+KTGFF  : 4.00  : Excess TGF-beta1 halving hepatocellular function (ng/mL)
+HILLF  : 4.0   : Hill coefficient of function loss
+FUNMIN : 0.05  : Floor on the hepatocellular function index
+
+// ---- steatosis ----
+STE0   : 2.0   : Healthy hepatic fat (%)
+KSTC   : 0.12  : Steatosis resolution rate constant (1/day)
+KSTP   : 4.10  : Steatosis induction per g/kg/day of ethanol (%/day)
+
+// ---- TGF-beta1 ----
+TGF0   : 1.00  : Healthy TGF-beta1 (ng/mL)
+KTGC   : 2.00  : TGF-beta1 turnover rate constant (1/day)
+WTM    : 0.55  : TGF-beta1 induction weight of macrophage activation
+WTN    : 0.90  : TGF-beta1 induction weight of necrosis
+WTH    : 0.25  : TGF-beta1 induction weight of ductular reaction
+
+// ---- stellate cells and matrix ----
+KHSON  : 0.0040 : Stellate cell activation rate constant (1/day)
+KHSOFF : 0.030 : Stellate cell deactivation rate constant (1/day)
+HSCMAX : 12.0  : Maximum activated stellate cell index
+WHO    : 0.30  : Stellate activation weight of oxidative stress
+COL0   : 1.5   : Healthy collagen proportionate area (%)
+COLMAX : 30.0  : Maximum collagen proportionate area (%)
+KCOLD  : 0.0040: Collagen degradation rate constant (1/day)
+WMT    : 0.30  : TIMP-mediated block of collagen degradation per unit HSC
+
+// ---- portal pressure ----
+HVP0   : 4.0   : Healthy hepatic venous pressure gradient (mmHg)
+KHV    : 0.10  : Rate constant of portal pressure change (1/day)
+WHC    : 0.90  : Portal pressure per % collagen above healthy (mmHg/%)
+WHA    : 0.22  : Portal pressure per unit stellate cell activation (mmHg)
+WHI    : 0.30  : Portal pressure per unit macrophage activation (mmHg)
+
+// ---- aminotransferases ----
+ALT0   : 25.0  : Healthy serum ALT (U/L)
+KALTC  : 0.354 : ALT elimination rate constant (1/day, t1/2 47 h)
+KALTR  : 1300.0: ALT release coefficient (U/L per day per unit saturated necrosis)
+KNSAT  : 0.020 : Necrosis flux at half-saturation of transaminase release (fraction/day)
+AST0   : 22.0  : Healthy serum AST (U/L)
+KASTC  : 0.979 : AST elimination rate constant (1/day, t1/2 17 h)
+KASTR  : 9000.0: AST release coefficient (U/L per day per unit saturated necrosis)
+HALT   : 0.50  : Exponent linking hepatocellular function to hepatocyte ALT content
+
+// ---- bilirubin ----
+BIL0   : 0.70  : Healthy serum bilirubin (mg/dL)
+WCHO   : 0.12  : Cytokine-mediated block of canalicular bilirubin excretion per unit macrophage activation
+CLB0   : 2.20  : Bilirubin excretion rate constant at full function (1/day)
+KMB    : 1.50  : Bilirubin concentration at half-maximal excretion (mg/dL)
+KBREN  : 0.010 : Renal excretion of conjugated bilirubin (1/day)
+KDF    : 0.030 : Formation rate constant of albumin-bound (delta) bilirubin (1/day)
+KDC    : 0.036 : Delta bilirubin disappearance rate constant (1/day, albumin t1/2)
+
+// ---- synthetic function ----
+KCFD   : 1.40  : Clotting factor activity disappearance rate constant (1/day)
+PINR   : 0.50  : Exponent linking clotting factor activity to INR
+CFMIN  : 0.045 : Floor on clotting factor activity (INR ceiling)
+ALB0   : 4.30  : Healthy serum albumin (g/dL)
+KALBD  : 0.036 : Albumin disappearance rate constant (1/day)
+FALB   : 0.45  : Function-independent fraction of albumin synthesis
+
+// ---- kidney ----
+CRE0   : 0.90  : Healthy serum creatinine (mg/dL)
+KCRE   : 0.50  : Rate constant of creatinine change (1/day)
+KAKIU  : 0.080 : Rate constant of established renal injury accumulation (1/day)
+KAKID  : 0.012 : Rate constant of renal injury recovery (1/day)
+AKITH  : 0.35  : Functional renal impairment above which structural injury accrues
+AKIMAX : 3.50  : Maximum established renal injury
+WRI    : 0.03  : Creatinine rise per unit systemic inflammatory signal
+WRH    : 0.003 : Creatinine rise per mmHg of portal pressure above healthy
+WRB    : 0.030 : Creatinine rise per mg/dL of bilirubin above 10 (cast nephropathy)
+WRO    : 0.012  : Creatinine rise per unit oxidative stress
+
+// ---- immune paresis and outcome hazards ----
+KIM    : 0.25  : Rate constant of immune paresis change (1/day)
+WIS    : 0.45  : Immune paresis per 10 mg/dL of bilirubin
+WIL    : 0.30  : Immune paresis per unit endotoxin signal
+WIP    : 0.80  : Immune paresis per unit glucocorticoid receptor occupancy
+HL0    : 0.011717 : Liver-failure hazard at the reference MELD (1/day)
+BMELD  : 0.160 : Log-hazard per MELD point (liver failure)
+MELDR  : 21.0  : Reference MELD for the hazard functions
+LFXREF : 0.75  : Loss of effective liver function in the reference patient
+KIS    : 0.070 : Rate constant of the cumulative glucocorticoid exposure index (1/day)
+WTOL   : 0.60  : Loss of glucocorticoid anti-inflammatory effect at full exposure index
+WGINF  : 2.935  : Extra serious-infection hazard per unit glucocorticoid receptor occupancy
+HANC   : 0.50  : Exponent of the blood neutrophil count in hepatic recruitment
+HS0    : 0.0018774 : Serious-infection incidence hazard at the reference MELD (1/day)
+BSINF  : 0.100 : Log-hazard per MELD point (serious infection)
+CFI0   : 0.1523 : Case fatality of a serious infection at the reference MELD
+BCFI   : 0.080 : Log case fatality per MELD point
+CFIMAX : 0.650 : Maximum case fatality of a serious infection
+
+// ---- prednisolone PK/PD ----
+KAPR   : 36.0  : Prednisolone absorption rate constant (1/day)
+FPR    : 0.82  : Prednisolone oral bioavailability
+CLPR   : 204.0 : Prednisolone clearance (L/day)
+VCPR   : 35.0  : Prednisolone central volume (L)
+QPR    : 360.0 : Prednisolone intercompartmental clearance (L/day)
+VPPR   : 50.0  : Prednisolone peripheral volume (L)
+FUPR0  : 0.10  : Prednisolone free fraction at low concentration
+FUPRMX : 0.35  : Prednisolone free fraction at saturating concentration
+KDFU   : 250.0 : Prednisolone concentration at half-maximal binding saturation (ng/mL)
+KE0PR  : 1.40  : Prednisolone effect-site equilibration rate constant (1/day)
+EMAXP  : 0.80  : Maximum NF-kB pathway inhibition by prednisolone
+EC50P  : 11.0  : Free prednisolone at the effect site giving half-maximal effect (ng/mL)
+
+// ---- N-acetylcysteine PK/PD ----
+CLNAC  : 288.0 : N-acetylcysteine clearance (L/day)
+VNAC   : 30.0  : N-acetylcysteine volume of distribution (L)
+EMAXN  : 1.40  : Maximum fractional gain in glutathione synthesis with NAC
+EC50N  : 18.0  : NAC concentration at half-maximal effect (mg/L)
+
+// ---- pentoxifylline PK/PD ----
+KAPT   : 60.0  : Pentoxifylline absorption rate constant (1/day)
+FPT    : 0.25  : Pentoxifylline oral bioavailability (first-pass limited)
+CLPT   : 1900.0: Pentoxifylline apparent clearance (L/day)
+VPT    : 170.0 : Pentoxifylline apparent volume of distribution (L)
+EMAXT  : 0.40  : Maximum TNF-alpha suppression by pentoxifylline
+EC50T  : 120.0 : Pentoxifylline concentration at half-maximal effect (ng/mL)
+
+// ---- anakinra PK/PD ----
+KAANK  : 7.2   : Anakinra subcutaneous absorption rate constant (1/day)
+FANK   : 0.95  : Anakinra subcutaneous bioavailability
+CLANK  : 245.0 : Anakinra clearance at normal renal function (L/day)
+VANK   : 20.0  : Anakinra volume of distribution (L)
+KIANK  : 1200.0: Anakinra concentration halving IL-1R1 signalling (ng/mL)
+
+// ---- canakinumab PK/PD ----
+CLCAN  : 0.174 : Canakinumab clearance (L/day)
+VCAN   : 6.0   : Canakinumab volume of distribution (L)
+KDCAN  : 40.0  : Canakinumab concentration neutralising half of IL-1 beta (ng/mL)
+
+// ---- filgrastim (G-CSF) PK/PD ----
+KAGC   : 6.0   : Filgrastim subcutaneous absorption rate constant (1/day)
+FGC    : 0.60  : Filgrastim subcutaneous bioavailability
+CLGC   : 12.0  : Filgrastim linear clearance (L/day)
+VGC    : 4.0   : Filgrastim volume of distribution (L)
+CLGCN  : 9.0   : Filgrastim neutrophil-mediated clearance (L/day per 10^9/L)
+EMAXG  : 6.0   : Maximum fold increase in granulopoiesis with filgrastim
+EC50G  : 8.0   : Filgrastim concentration at half-maximal effect (ng/mL)
+EMAXGR : 0.25  : Maximum gain in hepatocyte renewal with filgrastim
+
+// ---- switches ----
+INITHC : 1.0   : Initialise from the healthy steady state (1) or from init() (0)
+TXON   : 0.0   : Liver transplant flag (0/1)
+TXDAY  : 9999.0: Day of liver transplantation
+
+$CMT @annotated
+CYP  : CYP2E1 activity (fold of healthy)
+GSH  : Hepatic glutathione (mM)
+PERM : Gut permeability index (fold of healthy)
+LPS  : Portal endotoxin (EU/mL)
+KCA  : Activated macrophage index (fold of healthy)
+TNF  : Plasma TNF-alpha (pg/mL)
+IL1B : Plasma IL-1 beta (pg/mL)
+CXC  : Plasma CXCL8 (pg/mL)
+NEU  : Hepatic neutrophil index (fold of healthy)
+ANC  : Blood neutrophil count (10^9/L)
+IMP  : Immune paresis index (fold of healthy)
+HEP  : Viable hepatocyte mass (fraction of healthy)
+HPC  : Hepatic progenitor / ductular index (fold of healthy)
+REGS : Hepatocyte regenerative capacity (fraction of healthy)
+FUN  : Hepatocellular function index (fraction of healthy)
+STE  : Hepatic steatosis (%)
+TGF  : TGF-beta1 (ng/mL)
+HSC  : Activated stellate cell index (fold of healthy)
+COL  : Collagen proportionate area (%)
+HVP  : Hepatic venous pressure gradient (mmHg)
+ALT  : Serum ALT (U/L)
+AST  : Serum AST (U/L)
+BIL  : Serum unconjugated+conjugated bilirubin (mg/dL)
+BID  : Serum albumin-bound (delta) bilirubin (mg/dL)
+CF   : Clotting factor activity (fraction of healthy)
+ALB  : Serum albumin (g/dL)
+CRE  : Serum creatinine (mg/dL)
+AKIS : Established (slowly reversible) renal injury
+PRG  : Prednisolone in gut (mg)
+PRC  : Prednisolone in central compartment (mg)
+PREF : Prednisolone at the effect site (ng/mL free equivalent)
+ISUP : Cumulative glucocorticoid exposure index (receptor downregulation and immune suppression)
+PRP  : Prednisolone in peripheral compartment (mg)
+NACC : N-acetylcysteine in body (mg)
+PTG  : Pentoxifylline in gut (mg)
+PTC  : Pentoxifylline in body (mg)
+ANKS : Anakinra at subcutaneous site (mg)
+ANKC : Anakinra in body (mg)
+GCSS : Filgrastim at subcutaneous site (ug)
+GCSC : Filgrastim in body (ug)
+CANC : Canakinumab in body (mg)
+HZL  : Cumulative liver-failure hazard
+HZS  : Cumulative serious-infection incidence hazard
+HZI  : Cumulative infection-related death hazard
+
+$MAIN
+// ---------- initial conditions: the healthy liver ----------
+// Guarded, because mrgsolve lets $MAIN override init(): with INITHC = 0 the
+// state supplied through init() is kept, which is how a simulated patient is
+// handed from one phase of the clinical course to the next.
+if (INITHC > 0.5) {
+CYP_0  = 1.0;   GSH_0  = GSH0;  PERM_0 = 1.0;   LPS_0  = LPS0;
+KCA_0  = 1.0;   TNF_0  = TNF0;  IL1B_0 = IL1B0; CXC_0  = CXC0;
+NEU_0  = 1.0;   ANC_0  = ANC0;  IMP_0  = 1.0;
+HEP_0  = 1.0;   HPC_0  = 1.0;   FUN_0  = 1.0;   STE_0  = STE0;
+TGF_0  = TGF0;  HSC_0  = 1.0;   COL_0  = COL0;  HVP_0  = HVP0;
+ALT_0  = ALT0;  AST_0  = AST0;  BIL_0  = BIL0;  BID_0  = 0.0;
+CF_0   = 1.0;   ALB_0  = ALB0;  CRE_0  = CRE0;  REGS_0 = 1.0;
+}
+
+$ODE
+// ================= ethanol exposure for this day =================
+double VD    = (RWID - DRSEX * SEX) * BW;
+double BETA  = BETA0 * (1.0 + FBCYP * (CYP - 1.0));          // g/L/h
+double CPK   = DOSE / VD - BETA * TDR;                        // peak BAC (g/L)
+if (CPK < 0.0) CPK = 0.0;
+double TEX   = (BETA > 1e-9) ? (TDR + CPK / BETA) : 0.0;      // h with ethanol
+if (DOSE <= 1e-9) TEX = 0.0;
+if (TEX > 24.0) TEX = 24.0;
+double FEX   = TEX / 24.0;                                    // fraction of day
+double GKG   = DOSE / BW;                                     // g/kg/day
+
+// oxidative flux: the microsomal (CYP2E1) route is the ROS-generating one
+double FMEOS = CYP * CPK / (KMEOS + CPK);
+double AAX   = KAAX * GKG * (1.0 + FALDH * ALDH2V) * (0.5 + 0.5 * CYP);
+double CNAC  = NACC / VNAC;                                   // mg/L
+double ENAC  = EMAXN * CNAC / (EC50N + CNAC);
+// ROS arise from the microsomal oxidation of ethanol and from the respiratory
+// burst of activated macrophages and neutrophils; the second source is what
+// keeps oxidative stress up in a patient who has already stopped drinking.
+double INFLR = (KCA - 1.0) + 0.5 * (NEU - 1.0);
+if (INFLR < 0.0) INFLR = 0.0;
+double ROSF  = 1.0 + KROS * GKG * FMEOS + WAAOX * AAX + WROSI * INFLR;
+double OXS   = ROSF * pow(GSH0 / (GSH > 0.2 ? GSH : 0.2), HOXS); // 1 when healthy
+
+// ================= drug exposure and effects =================
+double CPR   = 1000.0 * PRC / VCPR;                           // ng/mL total
+double FUPR  = FUPR0 + (FUPRMX - FUPR0) * CPR / (KDFU + CPR);
+double CPRF  = FUPR * CPR;                                    // ng/mL free
+double EPR0  = EMAXP * PREF / (EC50P + PREF);
+double GRO0  = (EMAXP > 0.0) ? EPR0 / EMAXP : 0.0;
+// Sustained receptor occupancy downregulates glucocorticoid receptor signalling,
+// so the anti-inflammatory effect of a 28-day course wanes while the
+// immunosuppressive consequences carry on.
+double EPRED = EPR0 * (1.0 - WTOL * ISUP);
+if (EPRED < 0.0) EPRED = 0.0;
+double CPT   = 1000.0 * PTC / VPT;                            // ng/mL
+double EPTX  = EMAXT * CPT / (EC50T + CPT);
+double CANK  = 1000.0 * ANKC / VANK;                          // ng/mL
+double CCAN  = 1000.0 * CANC / VCAN;                          // ng/mL
+double CGC   = 1000.0 * GCSC / VGC;                           // ng/mL
+double EGCSF = EMAXG * CGC / (EC50G + CGC);
+
+// ================= metabolism and oxidative stress =================
+dxdt_CYP  = KCYPON * FEX * (CYPMAX - CYP) - KCYPOF * (CYP - 1.0);
+dxdt_GSH  = KGU * GSH0 * (1.0 + ENAC) - KGU * GSH - KGOX * (ROSF - 1.0) * GSH;
+
+// ================= gut-liver axis =================
+double CLRLPS = 0.45 + 0.55 * HEP * FUN;                      // hepatic clearance
+dxdt_PERM = KPON * FEX * (PERMX - PERM) - KPOFF * (PERM - 1.0);
+dxdt_LPS  = KLPSC * LPS0 * PERM - KLPSC * CLRLPS * LPS;
+double LSIG  = LPS / (LPS + KLPSM);
+double LSIG0 = LPS0 / (LPS0 + KLPSM);
+double LSIGN = LSIG / LSIG0;
+
+// ================= hepatocyte necrosis (needed by several equations) =====
+double TNFN  = TNF / TNF0;
+double IL1S  = (IL1B / (IL1B + KIL1R)) / (1.0 + CANK / KIANK);
+double IL1S0 = IL1B0 / (IL1B0 + KIL1R);
+double IL1SN = IL1S / IL1S0;
+double SENS  = 1.0 + WSTE * STE;
+// Retained biliary constituents are themselves hepatotoxic and pro-inflammatory.
+// Serum bilirubin is used as the measurable proxy for the retained bile-acid
+// load; this is the feedback that keeps alcohol-associated hepatitis going
+// after the patient has stopped drinking.
+double CHEX  = (BIL + BID - TCH > 0.0) ? (BIL + BID - TCH) : 0.0;
+double CHOL  = CHEX / (KCH + CHEX);          // saturating, so the loop gain is bounded
+double DTHX  = SUSC * (KDT * (TNFN - 1.0) * SENS + KDN * (NEU - 1.0)
+                     + KDO * (OXS - 1.0) + KDCH * CHOL);
+if (DTHX < 0.0) DTHX = 0.0;
+double NECF  = DTHX * HEP;                                    // fraction/day
+double DAMPX = NECF / NEC0;
+
+// ================= macrophages and cytokines =================
+double MRAW = WML * (LSIGN - 1.0) + WMA * AAX + WMD * DAMPX + WMO * (OXS - 1.0) + WMB * CHOL;
+if (MRAW < 0.0) MRAW = 0.0;
+double MDRV = 1.0 + MAXACT * MRAW / (KACT + MRAW);
+dxdt_KCA  = KMON * MDRV * (1.0 - EPRED) - KMOFF * KCA;
+dxdt_TNF  = KTNFC * (TNF0 * KCA * (1.0 - EPRED) * (1.0 - EPTX) - TNF);
+double NLRP = 1.0 + WN1 * (OXS - 1.0) + WN2 * DAMPX;
+double FCAN = 1.0 / (1.0 + CCAN / KDCAN);                     // free IL-1 beta
+dxdt_IL1B = KIL1C * (IL1B0 * KCA * NLRP * (1.0 - EPRED) * FCAN - IL1B);
+dxdt_CXC  = KCXC * (CXC0 * (1.0 + WCT * (TNFN - 1.0) + WCI * (IL1SN - 1.0)) - CXC);
+
+// ================= neutrophils =================
+dxdt_ANC  = KANCC * ANC0 * (1.0 + EGCSF) - KANCC * ANC;
+dxdt_NEU  = KNREC * (CXC / CXC0) * pow(ANC / ANC0, HANC) - KNCL * NEU;
+
+// ================= parenchyma =================
+double TGFX  = (TGF - TGF0 > 0.0) ? (TGF - TGF0) : 0.0;
+// Regenerative capacity is a slow state, not an instantaneous function of the
+// current signal: in severe alcohol-associated hepatitis hepatocyte
+// proliferation is arrested and the expanded progenitor pool does not yield
+// mature hepatocytes (Dubuquoy 2015), and that does not reverse within days of
+// suppressing inflammation.
+// A scarred liver has little regenerative reserve, which is why alcohol-
+// associated hepatitis on established cirrhosis is the lethal phenotype.
+double RTAR  = (1.0 + pow(COL0 / KCOLR, 2.0))
+               / ((1.0 + pow(TGFX / KTGFR, HILLR)) * (1.0 + pow(COL / KCOLR, 2.0)));
+double REGC  = REGS * (1.0 + EMAXGR * EGCSF / EMAXG);
+double DIFFH = KDIF * HPC / (1.0 + COL / KCOLD2);
+dxdt_HEP  = KTURN * REGC * (1.0 - HEP) + DIFFH * (1.0 - HEP) - NECF;
+dxdt_HPC  = KHP * (1.0 + WHN * DAMPX) - KHC * HPC;
+dxdt_REGS = KRG * (RTAR - REGS);
+double FTAR = 1.0 / (1.0 + pow(TGFX / KTGFF, HILLF));
+if (FTAR < FUNMIN) FTAR = FUNMIN;
+dxdt_FUN  = KFUN * (FTAR - FUN);
+dxdt_STE  = KSTC * STE0 + KSTP * GKG - KSTC * STE;
+dxdt_TGF  = KTGC * (TGF0 * (1.0 + WTM * (KCA - 1.0) + WTN * DAMPX + WTH * (HPC - 1.0)) - TGF);
+
+// ================= fibrosis and portal pressure =================
+double ACTD = (TGF / TGF0 - 1.0) + WHO * (OXS - 1.0);
+if (ACTD < 0.0) ACTD = 0.0;
+dxdt_HSC  = SUSF * KHSON * ACTD * (HSCMAX - HSC) - KHSOFF * (HSC - 1.0);
+double KCOLS = KCOLD * COL0 / (1.0 - COL0 / COLMAX);
+dxdt_COL  = KCOLS * HSC * (1.0 - COL / COLMAX) - KCOLD * COL / (1.0 + WMT * (HSC - 1.0));
+dxdt_HVP  = KHV * (HVP0 + WHC * (COL - COL0) + WHA * (HSC - 1.0) + WHI * (KCA - 1.0) - HVP);
+
+// ================= laboratory =================
+// Transaminase release saturates with the necrosis flux, and hepatocyte ALT
+// content follows hepatocellular (HNF4-alpha dependent) function, which is why
+// the AST/ALT ratio rises as alcohol-associated hepatitis becomes severe.
+double NSAT  = NECF / (1.0 + NECF / KNSAT);
+double CALT  = pow(FUN, HALT);
+dxdt_ALT  = KALTC * ALT0 * CALT + KALTR * NSAT * CALT - KALTC * ALT;
+dxdt_AST  = KASTC * AST0 + KASTR * NSAT - KASTC * AST;
+
+double LFX  = HEP * FUN;                                      // effective liver function
+// Inflammatory cytokines downregulate the canalicular export pumps, so part of
+// the jaundice is a fast, reversible transport block rather than loss of
+// hepatocyte mass.  This is the component that falls within a week when the
+// inflammation is suppressed, and it is what the day-7 Lille score reads.
+double CHBLK = 1.0 + WCHO * (KCA - 1.0);
+double EXCB = CLB0 * LFX * BIL / ((1.0 + BIL / KMB) * CHBLK);
+double DFORM = KDF * BIL * (1.0 - LFX);
+dxdt_BIL  = CLB0 * BIL0 / (1.0 + BIL0 / KMB) + KBREN * BIL0 - EXCB - KBREN * BIL - DFORM;
+dxdt_BID  = DFORM - KDC * BID;
+dxdt_CF   = KCFD * LFX - KCFD * CF;
+dxdt_ALB  = KALBD * ALB0 * (FALB + (1.0 - FALB) * LFX) - KALBD * ALB;
+
+// ================= kidney =================
+double TBIL = BIL + BID;
+double BEXC = (TBIL - 10.0 > 0.0) ? (TBIL - 10.0) : 0.0;
+double AKID = WRI * (TNFN - 1.0) + WRH * (HVP - HVP0) + WRB * BEXC + WRO * (OXS - 1.0);
+if (AKID < 0.0) AKID = 0.0;
+// Functional circulatory impairment that persists turns into established renal
+// injury, which is slow to reverse; hepatorenal failure is the dominant mode of
+// death in this syndrome and is what pentoxifylline and N-acetylcysteine were
+// reported to act on.
+double AKIEX = (AKID - AKITH > 0.0) ? (AKID - AKITH) : 0.0;
+dxdt_AKIS = KAKIU * AKIEX * (AKIMAX - AKIS) - KAKID * AKIS;
+dxdt_CRE  = KCRE * CRE0 * (1.0 + AKID + AKIS) - KCRE * CRE;
+
+// ================= immune paresis =================
+dxdt_IMP  = KIM * (1.0 + WIS * BEXC / 10.0 + WIL * (LSIGN - 1.0) + WIP * ISUP) - KIM * IMP;
+
+// ================= drug pharmacokinetics =================
+dxdt_PRG  = -KAPR * PRG;
+dxdt_PRC  =  KAPR * FPR * PRG - (CLPR / VCPR) * PRC
+             - (QPR / VCPR) * PRC + (QPR / VPPR) * PRP;
+dxdt_PRP  =  (QPR / VCPR) * PRC - (QPR / VPPR) * PRP;
+// Glucocorticoid effects are genomic and outlast the plasma concentration, so
+// the effect is driven by an effect-site compartment rather than by plasma.
+dxdt_PREF =  KE0PR * (CPRF - PREF);
+// Glucocorticoid-induced immune suppression accumulates over the course and
+// outlasts it, which is why serious infections in treated patients cluster
+// after treatment has finished (Vergis 2017).
+dxdt_ISUP =  KIS * (GRO0 - ISUP);
+dxdt_NACC = -(CLNAC / VNAC) * NACC;
+dxdt_PTG  = -KAPT * PTG;
+dxdt_PTC  =  KAPT * FPT * PTG - (CLPT / VPT) * PTC;
+dxdt_ANKS = -KAANK * ANKS;
+double CLANKR = CLANK * (0.17 + 0.83 / (CRE / CRE0));         // renal function scaling
+dxdt_ANKC =  KAANK * FANK * ANKS - (CLANKR / VANK) * ANKC;
+dxdt_GCSS = -KAGC * GCSS;
+dxdt_GCSC =  KAGC * FGC * GCSS - ((CLGC + CLGCN * ANC) / VGC) * GCSC;
+dxdt_CANC = -(CLCAN / VCAN) * CANC;
+
+// ================= outcome hazards =================
+double BM = (TBIL > 1.0) ? TBIL : 1.0;
+double CFL = (CF > CFMIN) ? CF : CFMIN;
+double IN  = pow(CFL, -PINR);
+if (IN < 1.0) IN = 1.0;
+double CM = (CRE > 1.0) ? CRE : 1.0;
+if (CM > 4.0) CM = 4.0;
+double MELDH = 3.78 * log(BM) + 11.2 * log(IN) + 9.57 * log(CM) + 6.43;
+double TXF  = (TXON > 0.5 && SOLVERTIME >= TXDAY) ? 0.0 : 1.0;
+double MDEV = MELDH - MELDR;
+// Death and serious infection in this model require liver failure, not a MELD
+// value alone: the hazards are gated by the loss of effective liver function,
+// so a liver with normal function carries exactly zero hazard.
+double GATE = (1.0 - HEP * FUN) / LFXREF;
+if (GATE < 0.0) GATE = 0.0;
+// Glucocorticoid exposure is an independent risk factor for serious infection
+// in this population (Vergis 2017), over and above the immune paresis that
+// comes with the liver disease itself.
+double HINC = HS0 * IMP * GATE * exp(BSINF * MDEV) * (1.0 + WGINF * ISUP);
+double CFI  = CFI0 * exp(BCFI * MDEV);
+if (CFI > CFIMAX) CFI = CFIMAX;
+dxdt_HZL = TXF * HL0 * GATE * exp(BMELD * MDEV);
+dxdt_HZS = TXF * HINC;
+dxdt_HZI = TXF * CFI * HINC;
+
+$TABLE
+double VDT   = (RWID - DRSEX * SEX) * BW;
+double BETAT = BETA0 * (1.0 + FBCYP * (CYP - 1.0));
+double CPKT  = DOSE / VDT - BETAT * TDR;
+if (CPKT < 0.0) CPKT = 0.0;
+double TEXT  = (DOSE > 1e-9) ? (TDR + CPKT / BETAT) : 0.0;
+if (TEXT > 24.0) TEXT = 24.0;
+
+double TBILT = BIL + BID;
+double CFLT  = (CF > CFMIN) ? CF : CFMIN;
+double INRT  = pow(CFLT, -PINR);
+if (INRT < 1.0) INRT = 1.0;
+double BMT = (TBILT > 1.0) ? TBILT : 1.0;
+double CMT_ = (CRE > 1.0) ? CRE : 1.0;
+if (CMT_ > 4.0) CMT_ = 4.0;
+double MELDT = 3.78 * log(BMT) + 11.2 * log(INRT) + 9.57 * log(CMT_) + 6.43;
+double PTSEC = 12.0 * INRT;                     // prothrombin time (s), ISI 1, control 12 s
+double DFT   = 4.6 * (PTSEC - 12.0) + TBILT;    // Maddrey discriminant function
+double SURV  = exp(-(HZL + HZI));
+double PINF  = 1.0 - exp(-HZS);
+double LFXT  = HEP * FUN;
+
+capture BACPK = 100.0 * CPKT;   // peak blood ethanol for the day (mg/dL)
+capture ETOHH = TEXT;           // hours per day with ethanol present
+capture TBILI = TBILT;
+capture INR   = INRT;
+capture MELD  = MELDT;
+capture DF    = DFT;
+capture SURVP = 100.0 * SURV;
+capture PINFP = 100.0 * PINF;
+capture REGSO = REGS;
+capture LFUN  = LFXT;
+capture GATEO = ((1.0 - LFXT) / LFXREF > 0.0) ? (1.0 - LFXT) / LFXREF : 0.0;
+capture IMPO  = IMP;
+capture AKISO = AKIS;
+capture GROO  = ISUP;
+double FMEOST = CYP * CPKT / (KMEOS + CPKT);
+double GKGT   = DOSE / BW;
+double AAXT   = KAAX * GKGT * (1.0 + FALDH * ALDH2V) * (0.5 + 0.5 * CYP);
+double INFLRT = ((KCA - 1.0) + 0.5 * (NEU - 1.0) > 0.0) ? ((KCA - 1.0) + 0.5 * (NEU - 1.0)) : 0.0;
+double ROSFT  = 1.0 + KROS * GKGT * FMEOST + WAAOX * AAXT + WROSI * INFLRT;
+capture OXSI  = ROSFT * pow(GSH0 / (GSH > 0.2 ? GSH : 0.2), HOXS);
+capture CPRED = 1000.0 * PRC / VCPR;
+capture CPREF = PREF;
+capture CNACP = NACC / VNAC;
+capture CPTX  = 1000.0 * PTC / VPT;
+capture CANKP = 1000.0 * ANKC / VANK;
+capture CGCSF = 1000.0 * GCSC / VGC;
+capture CCANP = 1000.0 * CANC / VCAN;
 '
 
-## Compile the model
 mod <- mcode("ALD_QSP", ald_code, quiet = TRUE)
 
-## ---- Helper: build event table ----
-build_events <- function(scenario, duration_days = 90) {
-  evt <- eventd()
+## ---------------------------------------------------------------
+## 3.  Patient generation
+## ---------------------------------------------------------------
+## A patient is not specified by typing laboratory values into $INIT:
+## every presenting phenotype is generated by running the model through
+## the clinical course that produces it.  A patient with alcohol-
+## associated hepatitis is a susceptible host who has drunk heavily for
+## years and then escalated, and the admission laboratory values are
+## model output.
+CMTS <- mrgsolve::outvars(mod)$cmt
 
-  if (scenario %in% c("S1","S2","S3","S4","S5","S6","S7")) {
-    # Add daily ethanol exposure for scenarios without abstinence
-    if (scenario %in% c("S1")) {
-      # S1: active drinking (120 g/day ethanol → BAC ~80 mg/dL pulse)
-      for (d in seq(0, duration_days - 1)) {
-        evt <- add(evt, evd(time = d * 24, amt = 80, cmt = "ETOH", rate = 4))
+run_course <- function(mod, su, sf, chronic, years, escal, edays,
+                       bw = 70, sex = 0, age = 48) {
+  p  <- list(SUSC = su, SUSF = sf, BW = bw, SEX = sex, AGE = age)
+  m1 <- do.call(param, c(list(mod), p, list(DOSE = chronic)))
+  s1 <- as.data.frame(mrgsim(m1, end = 365 * years, delta = 365))
+  ic <- as.list(s1[nrow(s1), CMTS]); names(ic) <- CMTS
+  m2 <- init(do.call(param, c(list(mod), p, list(DOSE = escal, INITHC = 0))), ic)
+  s2 <- as.data.frame(mrgsim(m2, end = edays, delta = 1))
+  ic2 <- as.list(s2[nrow(s2), CMTS]); names(ic2) <- CMTS
+  ic2$HZL <- 0; ic2$HZS <- 0; ic2$HZI <- 0        # hazards restart at admission
+  list(chronic = s1, escal = s2, admit = ic2, par = p,
+       admit_row = s2[nrow(s2), ])
+}
+
+## ---------------------------------------------------------------
+## 4.  Treatment regimens (real dosing events, in days)
+## ---------------------------------------------------------------
+regimen <- function(name, bw = 70) {
+  e <- NULL
+  add <- function(x) if (is.null(e)) x else c(e, x)
+  if (grepl("PRED", name)) e <- add(ev(amt = 40, cmt = "PRG", ii = 1, addl = 27))
+  if (grepl("PTX", name))  e <- add(ev(amt = 400, cmt = "PTG", ii = 1/3, addl = 83))
+  if (grepl("NAC", name)) {
+    e <- add(ev(amt = 150 * bw, cmt = "NACC", rate = 150 * bw / (0.5/24)))
+    e <- add(ev(time = 0.5/24,  amt = 50  * bw, cmt = "NACC", rate = 50 * bw / (4/24)))
+    e <- add(ev(time = 4.5/24,  amt = 100 * bw, cmt = "NACC", rate = 100 * bw / (16/24)))
+    e <- add(ev(time = 1, amt = 100 * bw, cmt = "NACC", rate = 100 * bw, ii = 1, addl = 3))
+  }
+  if (grepl("ANAK", name)) e <- add(ev(amt = 100, cmt = "ANKS", ii = 1, addl = 13))
+  if (grepl("CANA", name)) e <- add(ev(amt = 3 * bw / 1000 * 1000, cmt = "CANC"))
+  if (grepl("GCSF", name)) e <- add(ev(amt = 5 * bw, cmt = "GCSS", ii = 0.5, addl = 9))
+  e
+}
+
+## Lille model (Louvet 2007).  Bilirubin in umol/L, albumin in g/L.
+lille <- function(age, alb_gdl, bili0_mgdl, bili7_mgdl, creat_mgdl, inr) {
+  R <- 3.19 - 0.101 * age + 0.147 * (alb_gdl * 10) +
+       0.0165 * ((bili0_mgdl - bili7_mgdl) * 17.1) -
+       0.206 * as.numeric(creat_mgdl > 1.3) -
+       0.0065 * (bili0_mgdl * 17.1) - 0.0096 * (12 * inr)
+  exp(-R) / (1 + exp(-R))
+}
+
+## Glasgow alcoholic hepatitis score (Forrest 2005)
+gahs <- function(age, wbc, urea_mmol, inr, bili_mgdl) {
+  s <- (age >= 50) + 1 +
+       (wbc >= 15) + 1 +
+       (urea_mmol >= 5) + 1 +
+       ifelse(inr < 1.5, 1, ifelse(inr <= 2.0, 2, 3)) +
+       ifelse(bili_mgdl < 7.3, 1, ifelse(bili_mgdl <= 14.6, 2, 3))
+  s
+}
+
+## ABIC score (Dominguez 2008)
+abic <- function(age, bili_mgdl, creat_mgdl, inr)
+  age * 0.1 + bili_mgdl * 0.08 + creat_mgdl * 0.3 + inr * 0.8
+
+treat <- function(adm, arm, days = 180, bw = 70, lille_stop = FALSE) {
+  m <- do.call(param, c(list(mod), adm$par, list(DOSE = 0, INITHC = 0)))
+  m <- init(m, adm$admit)
+  ev1 <- regimen(arm, bw)
+  s <- if (is.null(ev1)) as.data.frame(mrgsim(m, end = days, delta = 1))
+       else as.data.frame(mrgsim(m, ev1, end = days, delta = 1, recsort = 3))
+  if (lille_stop && grepl("PRED", arm)) {
+    at <- function(d, v) s[[v]][which(s$time == d)[1]]
+    L  <- lille(adm$par$AGE, at(0, "ALB"), at(0, "TBILI"), at(7, "TBILI"),
+                at(0, "CRE"), at(0, "INR"))
+    if (L > 0.45) {
+      ## stop the glucocorticoid on day 7 and rerun
+      ev2 <- ev(amt = 40, cmt = "PRG", ii = 1, addl = 6)
+      if (grepl("NAC|PTX|ANAK|GCSF|CANA", arm)) {
+        other <- regimen(gsub("PRED", "", arm), bw)
+        if (!is.null(other)) ev2 <- c(ev2, other)
       }
+      s <- as.data.frame(mrgsim(m, ev2, end = days, delta = 1, recsort = 3))
+      attr(s, "lille_stopped") <- TRUE
     }
+    attr(s, "lille") <- L
   }
-
-  if (scenario == "S2") {
-    # S2: Abstinence + supportive care (no active drug, just stops drinking)
-    # No ethanol events; natural history with withdrawal
-  }
-
-  if (scenario %in% c("S3", "S5")) {
-    # Prednisolone 40 mg QD x 28 days (dose in gut compartment, mg units)
-    for (d in seq(0, 27)) {
-      evt <- add(evt, evd(time = d * 24, amt = 40, cmt = "PRED_gut"))
-    }
-  }
-
-  if (scenario %in% c("S4", "S5")) {
-    # NAC IV: 150 mg/kg (70kg) = 10500 mg day 1, then 50 mg/kg x 4 days
-    # Simplified: IV bolus loading → input to NAC_C directly (amt in μg/mL × L = mg)
-    evt <- add(evt, evd(time = 0,  amt = 350, cmt = "NAC_C", rate = 17.5)) # 20h infusion
-    for (d in seq(1, 4)) {
-      evt <- add(evt, evd(time = d * 24, amt = 117, cmt = "NAC_C", rate = 4.9))
-    }
-  }
-
-  if (scenario == "S6") {
-    # G-CSF 5 μg/kg x 5 days SC (350 μg/day, 70 kg)
-    for (d in seq(0, 4)) {
-      evt <- add(evt, evd(time = d * 24, amt = 350, cmt = "GCSF_C",
-                          rate = 350 / Vc_GCSF_dose))
-    }
-  }
-
-  if (scenario == "S7") {
-    # Prednisolone 40 mg x 28 days + Anakinra 100 mg SC daily x 28 days
-    for (d in seq(0, 27)) {
-      evt <- add(evt, evd(time = d * 24, amt = 40,    cmt = "PRED_gut"))
-      evt <- add(evt, evd(time = d * 24, amt = 100000, cmt = "ANK_C",
-                          rate = 100000 / 4))  # 100 mg → 100000 ng over 4h
-    }
-  }
-
-  evt
+  s
 }
 
-## ---- Simplified simulation function ----
-run_sim <- function(scenario, duration_days = 90) {
-  tfinal <- duration_days * 24
-
-  # Set scenario-specific parameters
-  params_override <- list()
-
-  if (scenario == "S1") {
-    # Active alcohol use (no treatment)
-    params_override <- list()
-  } else if (scenario == "S2") {
-    # Abstinence only — reduce ethanol input, natural recovery
-    params_override <- list(k_etoh_elim = 0.30)
-  } else if (scenario == "S3") {
-    # Prednisolone 40 mg x 28d
-    params_override <- list()
-  } else if (scenario == "S4") {
-    # NAC + supportive
-    params_override <- list()
-  } else if (scenario == "S5") {
-    # Prednisolone + NAC (GET protocol)
-    params_override <- list()
-  } else if (scenario == "S6") {
-    # G-CSF 5 μg/kg x 5 days
-    params_override <- list()
-  } else if (scenario == "S7") {
-    # Prednisolone + Anakinra (investigational)
-    params_override <- list()
+## ---------------------------------------------------------------
+## 5.  Virtual population of patients with alcohol-associated hepatitis
+## ---------------------------------------------------------------
+make_pop <- function(mod, n = 24, seed = 20261211, quiet = TRUE) {
+  set.seed(seed)
+  out <- list(); tries <- 0
+  while (length(out) < n && tries < 2000) {
+    tries <- tries + 1
+    su <- runif(1, 0.8, 2.2); sf <- runif(1, 1.5, 6.0)
+    ch <- runif(1, 110, 210); yr <- runif(1, 6, 26)
+    es <- runif(1, 130, 240); ed <- runif(1, 5, 30)
+    ag <- round(runif(1, 32, 66)); sx <- rbinom(1, 1, 0.38); bw <- round(runif(1, 55, 95))
+    a <- try(run_course(mod, su, sf, ch, yr, es, ed, bw = bw, sex = sx, age = ag), silent = TRUE)
+    if (inherits(a, "try-error")) next
+    r <- a$admit_row
+    if (!is.finite(r$MELD) || !is.finite(r$DF)) next
+    ## trial entry: Maddrey discriminant function >= 32, as in every trial used here
+    if (r$DF < 32 || r$MELD < 18 || r$MELD > 42) next
+    if (r$TBILI < 5 || r$TBILI > 42 || r$CRE > 2.2) next
+    a$id <- length(out) + 1; a$bw <- bw
+    out[[length(out) + 1]] <- a
   }
-
-  m <- do.call(param, c(list(mod), params_override))
-
-  # Initial conditions for severe AH (MELD ~25)
-  init_severe <- init(mod,
-    ETOH = if (scenario == "S1") 60 else 0,
-    AA   = 2.0,
-    ROS  = 3.5,
-    GSH  = 2.0,  # depleted
-    LPS  = 4.0,
-    KC   = 3.5,
-    TNF  = 4.0,
-    IL1B = 5.0,
-    NEUT = 3.0,
-    H    = 0.55,
-    ALT  = 180,
-    BILI = 10.0,
-    INR  = 1.8,
-    F    = 1.5
-  )
-
-  m <- init(m, init_severe)
-
-  sim <- mrgsim(m, end = tfinal, delta = 1,
-                carry.out = c("time"),
-                outvars = c("MELD_out","DF_out","prob_d90",
-                            "ALT_out","BILI_out","INR_out",
-                            "H_out","GSH_out","ROS_out",
-                            "KC_out","NEUT_out","F_out",
-                            "TNF_out","IL1B_out",
-                            "PRED_C_out","NAC_C_out","GCSF_C_out"))
-
-  df <- as.data.frame(sim)
-  df$time_days <- df$time / 24
-  df$scenario  <- scenario
-  df
+  if (!quiet) cat("virtual population:", length(out), "patients from", tries, "candidates\n")
+  out
 }
 
-## ---- Run all 7 scenarios ----
-scenarios <- list(
-  S1 = "Active Drinking (No Rx)",
-  S2 = "Abstinence Only",
-  S3 = "Prednisolone 40mg x28d",
-  S4 = "NAC IV (GET protocol)",
-  S5 = "Prednisolone + NAC",
-  S6 = "G-CSF 5μg/kg x5d",
-  S7 = "Prednisolone + Anakinra"
+## ---------------------------------------------------------------
+## 6.  Treatment scenarios
+## ---------------------------------------------------------------
+SCENARIOS <- c(
+  "S01 Continued drinking, no treatment"          = "DRINK",
+  "S02 Abstinence and supportive care"            = "SUPPORT",
+  "S03 Prednisolone 40 mg/day x 28 d"             = "PRED",
+  "S04 Prednisolone with day-7 Lille stopping"    = "PRED|LILLE",
+  "S05 Pentoxifylline 400 mg three times a day"   = "PTX",
+  "S06 Prednisolone + pentoxifylline"             = "PRED+PTX",
+  "S07 Prednisolone + N-acetylcysteine"           = "PRED+NAC",
+  "S08 N-acetylcysteine alone"                    = "NAC",
+  "S09 Anakinra + zinc"                           = "ANAK",
+  "S10 Anakinra + pentoxifylline + zinc"          = "ANAK+PTX",
+  "S11 Canakinumab 3 mg/kg once"                  = "CANA",
+  "S12 Filgrastim 5 ug/kg twice daily x 5 d"      = "GCSF",
+  "S13 Early liver transplantation on day 14"     = "TRANSPLANT",
+  "S14 Abstinence, 5-year follow-up"              = "LONG"
 )
 
-## Simplified simulation (no events for now, use steady parameters)
-cat("Running 7 ALD QSP scenarios...\n")
-
-results_list <- list()
-for (sc in names(scenarios)) {
-  cat(" Scenario:", sc, "-", scenarios[[sc]], "\n")
-
-  # Direct parameter simulation (event-based dosing simplified)
-  tfinal <- 90 * 24
-
-  # Parameter sets per scenario
-  plist <- list(
-    S1 = list(Emax_pred=0, Emax_NAC=0, Emax_GCSF=1, Emax_pento=0, Emax_anakin=0,
-              k_etoh_elim=0.05),   # continued drinking
-    S2 = list(Emax_pred=0, Emax_NAC=0, Emax_GCSF=1, Emax_pento=0, Emax_anakin=0,
-              k_etoh_elim=0.30),   # abstinence → faster ethanol clearance
-    S3 = list(Emax_pred=0.75, Emax_NAC=0, Emax_GCSF=1, Emax_pento=0, Emax_anakin=0,
-              k_etoh_elim=0.20),
-    S4 = list(Emax_pred=0, Emax_NAC=0.65, Emax_GCSF=1, Emax_pento=0, Emax_anakin=0,
-              k_etoh_elim=0.20),
-    S5 = list(Emax_pred=0.75, Emax_NAC=0.65, Emax_GCSF=1, Emax_pento=0, Emax_anakin=0,
-              k_etoh_elim=0.20),
-    S6 = list(Emax_pred=0, Emax_NAC=0, Emax_GCSF=1.8, Emax_pento=0, Emax_anakin=0,
-              k_etoh_elim=0.20),
-    S7 = list(Emax_pred=0.75, Emax_NAC=0, Emax_GCSF=1, Emax_pento=0, Emax_anakin=0.70,
-              k_etoh_elim=0.20)
-  )
-
-  p_sc <- plist[[sc]]
-
-  # Build steady-state drug concentration proxies
-  # Prednisolone steady-state ~200 ng/mL with 40mg QD
-  PRED_C_ss  <- if (p_sc$Emax_pred > 0) 200 else 0
-  NAC_C_ss   <- if (p_sc$Emax_NAC > 0) 150 else 0
-  GCSF_C_ss  <- 0  # pulsatile; effect handled via Emax_GCSF change
-  ANK_C_ss   <- if (p_sc$Emax_anakin > 0) 3500 else 0
-
-  m_sc <- do.call(param, c(list(mod), p_sc))
-
-  m_sc <- init(m_sc,
-    AA   = if (sc == "S1") 3.0 else 1.0,
-    ROS  = 3.5,
-    GSH  = 2.0,
-    LPS  = 4.0,
-    KC   = 3.5,
-    TNF  = 4.0,
-    IL1B = 5.0,
-    NEUT = 3.0,
-    H    = 0.55,
-    ALT  = 180,
-    BILI = 10.0,
-    INR  = 1.8,
-    F    = 1.5,
-    PRED_C = PRED_C_ss,
-    NAC_C  = NAC_C_ss,
-    ANK_C  = ANK_C_ss,
-    ETOH   = if (sc == "S1") 60 else 0
-  )
-
-  sim <- mrgsim(m_sc, end = tfinal, delta = 4)
-  df  <- as.data.frame(sim)
-  df$time_days <- df$time / 24
-  df$scenario  <- sc
-  df$label     <- scenarios[[sc]]
-  results_list[[sc]] <- df
+run_scenario <- function(adm, code, days = 180) {
+  bw <- adm$par$BW
+  if (code == "DRINK") {
+    m <- do.call(param, c(list(mod), adm$par, list(DOSE = 200, INITHC = 0)))
+    return(as.data.frame(mrgsim(init(m, adm$admit), end = days, delta = 1)))
+  }
+  if (code == "TRANSPLANT") {
+    m <- do.call(param, c(list(mod), adm$par,
+                          list(DOSE = 0, INITHC = 0, TXON = 1, TXDAY = 14)))
+    return(as.data.frame(mrgsim(init(m, adm$admit), end = days, delta = 1)))
+  }
+  if (code == "LONG")
+    return(treat(adm, "SUPPORT", days = 1825))
+  lil <- grepl("LILLE", code)
+  treat(adm, sub("\\|LILLE", "", code), days = days, bw = bw, lille_stop = lil)
 }
 
-results <- bind_rows(results_list)
+## survival, serious infection and the day-7 response of one simulated arm
+arm_summary <- function(s, age) {
+  g <- function(d, v) s[[v]][which(abs(s$time - d) == min(abs(s$time - d)))[1]]
+  L <- lille(age, g(0, "ALB"), g(0, "TBILI"), g(7, "TBILI"), g(0, "CRE"), g(0, "INR"))
+  data.frame(
+    MELD0 = g(0, "MELD"), DF0 = g(0, "DF"), TBIL0 = g(0, "TBILI"),
+    ALT00 = g(0, "ALT"), AST00 = g(0, "AST"),
+    TBIL7 = g(7, "TBILI"), LILLE = L, ECBL = as.numeric(g(7, "TBILI") < g(0, "TBILI")),
+    MELD28 = g(28, "MELD"), S28 = g(28, "SURVP"), S90 = g(90, "SURVP"),
+    S180 = g(180, "SURVP"), INF90 = g(90, "PINFP"),
+    CRE90 = g(90, "CRE"), AKI90 = as.numeric(g(90, "CRE") > 1.5),
+    ALT28 = g(28, "ALT"), AST28 = g(28, "AST"), ANCmax = max(s$ANC))
+}
 
-## ---- Plotting ----
-sc_colors <- c(S1="#D32F2F", S2="#1976D2", S3="#7B1FA2", S4="#388E3C",
-               S5="#F57C00", S6="#00796B", S7="#5D4037")
-sc_labels <- unlist(scenarios)
+## ---------------------------------------------------------------
+## 7.  Calibration
+## ---------------------------------------------------------------
+cal_rows <- list()
+cal <- function(group, target, model, observed, lo, hi, use, source) {
+  cal_rows[[length(cal_rows) + 1]] <<- data.frame(
+    group = group, target = target, model = round(model, 4), observed = observed,
+    lo = lo, hi = hi, within = ifelse(is.na(model), "no",
+      ifelse(model >= lo & model <= hi, "yes", "no")),
+    use = use, source = source, stringsAsFactors = FALSE)
+  invisible(NULL)
+}
 
-p1 <- ggplot(results, aes(time_days, MELD_out, color = scenario)) +
-  geom_line(size = 1.1) +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  geom_hline(yintercept = 20, linetype = "dashed", color = "grey50") +
-  annotate("text", x = 85, y = 21, label = "MELD 20", size = 3) +
-  labs(x = "Time (days)", y = "MELD Score",
-       title = "MELD Score over 90 Days",
-       color = "Scenario") +
-  theme_bw(base_size = 11) + theme(legend.position = "bottom")
+main <- function() {
 
-p2 <- ggplot(results, aes(time_days, ALT_out, color = scenario)) +
-  geom_line(size = 1.1) +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  geom_hline(yintercept = 40, linetype = "dashed", color = "grey60") +
-  labs(x = "Time (days)", y = "ALT (IU/L)",
-       title = "Serum ALT Kinetics",
-       color = "Scenario") +
-  theme_bw(base_size = 11) + theme(legend.position = "none")
+cat("\n== 1. Structural checks ==\n")
+h <- as.data.frame(mrgsim(mod, end = 1825, delta = 365, param = list(DOSE = 0)))
+st <- setdiff(CMTS, c("HZL", "HZS", "HZI"))
+## relative drift, with states whose healthy value is below 1 judged in absolute terms
+drift <- max(sapply(st, function(s) max(abs(h[[s]] - h[[s]][1])) / max(abs(h[[s]][1]), 1)))
+dv <- sapply(st, function(s) max(abs(h[[s]] - h[[s]][1])) / max(abs(h[[s]][1]), 1))
+cat(sprintf("healthy liver, 5 years: maximum relative drift of %d states = %.2e (%s)\n",
+            length(st), drift, names(which.max(dv))))
+cal("structural", "Healthy liver: maximum relative drift of 38 states over 5 years",
+    drift, "0 (fixed point)", 0, 1e-4, "structural", "-")
+cal("structural", "Healthy liver: serum ALT (U/L)", h$ALT[6], "25", 24.9, 25.1, "structural", "-")
+cal("structural", "Healthy liver: MELD", h$MELD[6], "6.43", 6.4, 6.5, "structural", "-")
+cal("structural", "Healthy liver: 5-year liver-related survival (%)",
+    h$SURVP[6], "100 (no liver disease)", 99.9, 100, "structural", "-")
 
-p3 <- ggplot(results, aes(time_days, BILI_out, color = scenario)) +
-  geom_line(size = 1.1) +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  labs(x = "Time (days)", y = "Bilirubin (mg/dL)",
-       title = "Serum Bilirubin",
-       color = "Scenario") +
-  theme_bw(base_size = 11) + theme(legend.position = "none")
+cat("\n== 2. Ethanol pharmacokinetics (hour-scale sub-model) ==\n")
+## 0.8 g/kg in a 70 kg man, fasted, as a single drinking episode
+e <- as.data.frame(mrgsim(etoh_mod, ev(amt = 56, cmt = "AGUT"), end = 12, delta = 0.05))
+cmax <- max(e$BACMGD)
+dec  <- e[e$time >= 2 & e$time <= 5 & e$BACMGD > 20, ]
+beta <- -coef(lm(BACMGD ~ time, dec))[2]
+cat(sprintf("0.8 g/kg: peak %.0f mg/dL, elimination %.1f mg/dL/h\n", cmax, beta))
+cal("ethanol PK", "Peak blood ethanol after 0.8 g/kg in a 70 kg man (mg/dL)",
+    cmax, "90-120", 80, 125, "lit", "Jones 2010")
+cal("ethanol PK", "Ethanol elimination rate, non-induced (mg/dL/h)",
+    beta, "15 (10-20 fed)", 10, 20, "lit", "Jones 2010")
+m_ind <- param(etoh_mod, VMAX = 0.15 * (1 + 0.45 * (2.5 - 1)))
+e2 <- as.data.frame(mrgsim(m_ind, ev(amt = 56, cmt = "AGUT"), end = 12, delta = 0.05))
+d2 <- e2[e2$time >= 2 & e2$time <= 4 & e2$BACMGD > 20, ]
+b2 <- -coef(lm(BACMGD ~ time, d2))[2]
+cal("ethanol PK", "Ethanol elimination rate at 2.5-fold CYP2E1 induction (mg/dL/h)",
+    b2, "25-35 in alcoholics", 22, 36, "lit", "Jones 2010")
+## CYP2E1 induction and de-induction
+ci <- as.data.frame(mrgsim(mod, end = 60, delta = 1, param = list(DOSE = 40)))
+cal("ethanol PK", "CYP2E1 activity after 4 weeks at 40 g/day (fold)",
+    ci$CYP[29], "induced, about 1.5-2.5", 1.3, 2.6, "lit", "Oneta 2002")
+ic <- as.list(ci[nrow(ci), CMTS]); names(ic) <- CMTS
+cw <- as.data.frame(mrgsim(init(param(mod, DOSE = 0, INITHC = 0), ic), end = 20, delta = 1))
+cal("ethanol PK", "Fall in CYP2E1 activity 8 days after withdrawal (% of the induced value)",
+    100 * cw$CYP[9] / cw$CYP[1], "significantly reduced by day 3, no further change after day 8", 30, 75,
+    "lit", "Oneta 2002")
 
-p4 <- ggplot(results, aes(time_days, H_out, color = scenario)) +
-  geom_line(size = 1.1) +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  labs(x = "Time (days)", y = "Viable Hepatocytes (%)",
-       title = "Hepatocyte Viability",
-       color = "Scenario") +
-  theme_bw(base_size = 11) + theme(legend.position = "none")
+cat("\n== 3. Natural history ==\n")
+nh <- function(d, su = 1, sf = 1, yr = 20) {
+  s <- as.data.frame(mrgsim(mod, end = 365 * yr, delta = 365,
+                            param = list(DOSE = d, SUSC = su, SUSF = sf)))
+  s[nrow(s), ]
+}
+n40 <- nh(40); n120 <- nh(120); n200 <- nh(200)
+nsus <- nh(140, 3, 4)
+cat(sprintf("20 years at 40/120/200 g/day: steatosis %.0f/%.0f/%.0f %%, CPA %.1f/%.1f/%.1f %%\n",
+  n40$STE, n120$STE, n200$STE, n40$COL, n120$COL, n200$COL))
+cal("natural history", "Hepatic fat after 20 years at 40 g/day (%)", n40$STE,
+    "15-30 (steatosis in most drinkers)", 10, 35, "lit", "Lackner 2017; Becker 1996")
+cal("natural history", "Hepatic fat after 20 years at 120 g/day (%)", n120$STE,
+    "50-80", 45, 85, "lit", "Lackner 2017")
+cal("natural history", "ALT after 20 years at 120 g/day, typical susceptibility (U/L)",
+    n120$ALT, "40-70", 35, 75, "lit", "Nyblom 2004")
+cal("natural history", "AST/ALT ratio after 20 years at 120 g/day",
+    n120$AST / n120$ALT, "greater than 1.5", 1.5, 3.0, "lit", "Nyblom 2004")
+cal("natural history", "Collagen proportionate area after 20 years at 40 g/day (%)",
+    n40$COL, "no significant fibrosis", 1.5, 5, "lit", "Becker 1996")
+cal("natural history", "Fibrosis at 140 g/day in a susceptible host (% CPA)",
+    nsus$COL, "cirrhosis (CPA above 15)", 15, 25, "lit", "Roerecke 2019")
+cal("natural history", "HVPG in that cirrhotic patient (mmHg)", nsus$HVP,
+    "clinically significant portal hypertension, above 10", 12, 30, "lit",
+    "Rincon 2007")
+cal("natural history", "Portal endotoxin at 120 g/day (fold of healthy)",
+    n120$LPS / 0.1, "about 5-fold", 3, 8, "lit", "Parlesak 2000")
+cal("natural history", "Hepatic glutathione at 200 g/day (fraction of healthy)",
+    n200$GSH / 6, "depleted by 30-60 %", 0.4, 0.7, "lit", "Dey 2006")
 
-p5 <- ggplot(results, aes(time_days, KC_out, color = scenario)) +
-  geom_line(size = 1.1) +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  labs(x = "Time (days)", y = "KC Activation (rel)",
-       title = "Kupffer Cell / Inflammation",
-       color = "Scenario") +
-  theme_bw(base_size = 11) + theme(legend.position = "none")
+cat("\n== 4. Virtual trials ==\n")
+pop <- make_pop(mod, n = POP_N, quiet = FALSE)
+arms <- c("SUPPORT", "PRED", "PRED|LILLE", "PTX", "PRED+PTX", "PRED+NAC",
+          "NAC", "ANAK", "ANAK+PTX", "CANA", "GCSF", "TRANSPLANT", "DRINK")
+res <- do.call(rbind, lapply(pop, function(a)
+  do.call(rbind, lapply(arms, function(cd) {
+    s <- run_scenario(a, cd, days = 180)
+    cbind(id = a$id, arm = cd, arm_summary(s, a$par$AGE))
+  }))))
+A <- function(arm, v) mean(res[[v]][res$arm == arm])
+mort <- function(arm, d) 100 - A(arm, paste0("S", d))
 
-p6 <- ggplot(results, aes(time_days, prob_d90 * 100, color = scenario)) +
-  geom_line(size = 1.1) +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  labs(x = "Time (days)", y = "Est. 90-day Mortality (%)",
-       title = "90-day Mortality Risk",
-       color = "Scenario") +
-  theme_bw(base_size = 11) + theme(legend.position = "none")
+base <- subset(res, arm == "SUPPORT")
+cat(sprintf("baseline: MELD %.1f, DF %.0f, bilirubin %.1f mg/dL\n",
+            median(base$MELD0), median(base$DF0), median(base$TBIL0)))
+cal("trial baseline", "Median MELD at admission", median(base$MELD0),
+    "23.5 (IQR 20.5-27.8)", 20.5, 27.8, "fit", "Morales-Arraez 2022")
+cal("trial baseline", "Median Maddrey discriminant function at admission",
+    median(base$DF0), "about 50-70 in trials of severe disease", 40, 80, "lit",
+    "Thursz 2015")
+cal("trial baseline", "Median AST/ALT ratio at admission",
+    median(base$AST00 / base$ALT00), "greater than 2", 1.8, 3.5, "lit",
+    "Nyblom 2004")
 
-panel <- (p1 | p2) / (p3 | p4) / (p5 | p6) +
-  plot_annotation(
-    title = "Alcoholic Liver Disease (ALD) — QSP Model\n7-Scenario Simulation Panel",
-    subtitle = "Severe AH baseline: MELD ~24, ALT 180 IU/L, Bilirubin 10 mg/dL",
-    theme = theme(plot.title = element_text(face = "bold", size = 14))
-  )
+cal("STOPAH", "28-day mortality, placebo (%)", mort("SUPPORT", 28), "16.7", 13, 21,
+    "fit", "Thursz 2015")
+cal("STOPAH", "28-day mortality, prednisolone (%)", mort("PRED", 28), "14.3", 11, 18,
+    "fit", "Thursz 2015")
+or28 <- (mort("PRED", 28) / (100 - mort("PRED", 28))) /
+        (mort("SUPPORT", 28) / (100 - mort("SUPPORT", 28)))
+cal("STOPAH", "Odds ratio for 28-day death with prednisolone", or28,
+    "0.72 (0.52-1.01)", 0.52, 1.01, "fit", "Thursz 2015")
+cal("STOPAH", "90-day mortality, placebo (%)", mort("SUPPORT", 90), "about 29", 25, 34,
+    "fit", "Thursz 2015; Morales-Arraez 2022")
+cal("STOPAH", "90-day mortality, prednisolone (%)", mort("PRED", 90),
+    "no difference from placebo", mort("SUPPORT", 90) - 4, mort("SUPPORT", 90) + 4,
+    "fit", "Thursz 2015")
+cal("STOPAH", "Serious infection without prednisolone (%)", A("SUPPORT", "INF90"),
+    "7", 5, 9.5, "fit", "Thursz 2015; Vergis 2017")
+cal("STOPAH", "Serious infection with prednisolone (%)", A("PRED", "INF90"),
+    "13", 10.5, 16, "fit", "Thursz 2015; Vergis 2017")
+cal("STOPAH", "28-day mortality, pentoxifylline (%)", mort("PTX", 28), "19.4", 15, 23,
+    "lit", "Thursz 2015")
+orptx <- (mort("PTX", 28) / (100 - mort("PTX", 28))) /
+         (mort("SUPPORT", 28) / (100 - mort("SUPPORT", 28)))
+cal("STOPAH", "Odds ratio for 28-day death with pentoxifylline", orptx,
+    "1.07 (0.77-1.49), i.e. no benefit", 0.77, 1.49, "lit", "Thursz 2015")
+cal("STOPAH", "28-day mortality, prednisolone + pentoxifylline (%)",
+    mort("PRED+PTX", 28), "13.5", 10, 18, "lit", "Thursz 2015")
 
-ggsave("ald_simulation_panel.png", panel, width = 14, height = 14,
-       dpi = 150, path = "alcoholic-liver-disease/")
-cat("Panel saved: alcoholic-liver-disease/ald_simulation_panel.png\n")
+hr28 <- log(1 - mort("PRED", 28) / 100) / log(1 - mort("SUPPORT", 28) / 100)
+cal("meta-analysis", "Hazard ratio for 28-day death, corticosteroids vs control",
+    hr28, "0.64 (0.48-0.86)", 0.48, 0.95, "lit", "Louvet 2018; Mathurin 2011")
+cal("meta-analysis", "Difference in 6-month mortality, corticosteroids vs control (points)",
+    mort("PRED", 180) - mort("SUPPORT", 180), "no significant difference", -6, 6,
+    "lit", "Louvet 2018")
 
-## ---- GSH & Oxidative Stress sub-analysis ----
-results_ox <- results %>%
-  select(time_days, scenario, label, GSH_out, ROS_out, TNF_out, IL1B_out) %>%
-  pivot_longer(c(GSH_out, ROS_out, TNF_out, IL1B_out),
-               names_to = "variable", values_to = "value") %>%
-  mutate(variable = recode(variable,
-    GSH_out  = "Glutathione (mM)",
-    ROS_out  = "ROS (rel.)",
-    TNF_out  = "TNF-α (rel.)",
-    IL1B_out = "IL-1β (rel.)"
-  ))
+pr <- subset(res, arm == "PRED")
+cal("Lille model", "Patients with a day-7 Lille score above 0.45 (%)",
+    100 * mean(pr$LILLE > 0.45), "about 40", 30, 50, "fit", "Louvet 2007")
+cal("Lille model", "6-month survival if Lille <= 0.45 (%)",
+    mean(pr$S180[pr$LILLE <= 0.45]), "85", 75, 93, "fit", "Louvet 2007")
+cal("Lille model", "6-month survival if Lille > 0.45 (%)",
+    mean(pr$S180[pr$LILLE > 0.45]), "25", 18, 40, "fit", "Louvet 2007")
+cal("Lille model", "Early change in bilirubin level on day 7 with prednisolone (%)",
+    100 * mean(pr$ECBL), "73", 60, 85, "fit", "Mathurin 2003")
+ls <- subset(res, arm == "PRED|LILLE")
+cal("Lille model", "90-day mortality with the day-7 Lille stopping rule (%)",
+    mort("PRED|LILLE", 90), "10 (prednisolone arm of Gawrieh 2024)", 7, 20,
+    "lit", "Gawrieh 2024")
 
-p_ox <- ggplot(results_ox %>% filter(time_days <= 28),
-               aes(time_days, value, color = scenario)) +
-  geom_line(size = 0.9) +
-  facet_wrap(~variable, scales = "free_y", ncol = 2) +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  labs(x = "Time (days)", y = "Level", color = "Scenario",
-       title = "Oxidative Stress & Cytokine Dynamics (Day 0–28)",
-       subtitle = "First 28 days of treatment window") +
-  theme_bw(base_size = 10) +
-  theme(legend.position = "bottom",
-        strip.background = element_rect(fill = "#E0F7FA"))
+cal("NAC", "1-month mortality, prednisolone + NAC (%)", mort("PRED+NAC", 28),
+    "8", 5, 14, "lit", "Nguyen-Khac 2011")
+cal("NAC", "Difference in 1-month mortality, prednisolone + NAC vs prednisolone (points)",
+    mort("PRED+NAC", 28) - mort("PRED", 28), "-16 (8 vs 24)", -20, -2,
+    "lit", "Nguyen-Khac 2011")
+cal("NAC", "Difference in 6-month mortality, prednisolone + NAC vs prednisolone (points)",
+    mort("PRED+NAC", 180) - mort("PRED", 180), "-11, not significant", -16, 2,
+    "lit", "Nguyen-Khac 2011")
+cal("NAC", "Established renal failure at 90 days, prednisolone + NAC vs prednisolone (points)",
+    100 * (A("PRED+NAC", "AKI90") - A("PRED", "AKI90")), "-13 (hepatorenal deaths 9 vs 22 %)",
+    -25, 0, "lit", "Nguyen-Khac 2011")
 
-ggsave("ald_oxidative_cytokine.png", p_ox, width = 12, height = 8,
-       dpi = 150, path = "alcoholic-liver-disease/")
-cat("Saved: ald_oxidative_cytokine.png\n")
+cal("pentoxifylline", "Established renal failure at 90 days, pentoxifylline vs no treatment (points)",
+    100 * (A("PTX", "AKI90") - A("SUPPORT", "AKI90")),
+    "fewer hepatorenal deaths (6 vs 22 patients)", -30, 0, "lit", "Akriviadis 2000")
+cal("pentoxifylline", "28-day mortality difference, pentoxifylline vs no treatment (points)",
+    mort("PTX", 28) - mort("SUPPORT", 28), "no survival benefit in STOPAH", -4, 4,
+    "lit", "Thursz 2015")
 
-## ---- Fibrosis & Mortality trajectories ----
-p_fib_mort <- results %>%
-  select(time_days, scenario, label, F_out, prob_d90) %>%
-  pivot_longer(c(F_out, prob_d90), names_to = "var", values_to = "val") %>%
-  mutate(var = recode(var,
-    F_out    = "Fibrosis Score (Laennec 0–4)",
-    prob_d90 = "90-day Mortality Prob."
-  )) %>%
-  ggplot(aes(time_days, val, color = scenario)) +
-  geom_line(size = 0.9) +
-  facet_wrap(~var, scales = "free_y") +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  labs(x = "Time (days)", y = "", color = "Scenario",
-       title = "Fibrosis & Mortality Outcomes",
-       subtitle = "90-day follow-up across 7 treatment scenarios") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "bottom",
-        strip.background = element_rect(fill = "#FBE9E7"))
+cal("IL-1 blockade", "90-day mortality, anakinra + zinc (%)", mort("ANAK", 90),
+    "30", 22, 40, "lit", "Gawrieh 2024")
+cal("IL-1 blockade", "Difference in 90-day mortality, anakinra + zinc vs prednisolone (points)",
+    mort("ANAK", 90) - mort("PRED|LILLE", 90), "+20 (30 vs 10)", 2, 28,
+    "lit", "Gawrieh 2024")
+cal("IL-1 blockade", "180-day mortality, anakinra + pentoxifylline + zinc (%)",
+    mort("ANAK+PTX", 180), "32.1", 24, 42, "lit", "Szabo 2022")
+cal("IL-1 blockade", "Difference in 180-day mortality, that combination vs corticosteroid (points)",
+    mort("ANAK+PTX", 180) - mort("PRED", 180), "-11.9, not significant", -16, 6,
+    "lit", "Szabo 2022")
+cal("IL-1 blockade", "Difference in 28-day mortality, canakinumab vs placebo (points)",
+    mort("CANA", 28) - mort("SUPPORT", 28), "no clinical benefit", -5, 5,
+    "lit", "Vergis 2025")
 
-ggsave("ald_fibrosis_mortality.png", p_fib_mort, width = 12, height = 6,
-       dpi = 150, path = "alcoholic-liver-disease/")
-cat("Saved: ald_fibrosis_mortality.png\n")
+cal("G-CSF", "Peak blood neutrophil count on filgrastim (10^9/L)", A("GCSF", "ANCmax"),
+    "15-40 at 5 ug/kg twice daily", 12, 45, "lit", "Khandoozi 2021")
+cal("G-CSF", "Odds ratio for 90-day death with G-CSF (European trials)",
+    (mort("GCSF", 90) / (100 - mort("GCSF", 90))) /
+    (mort("SUPPORT", 90) / (100 - mort("SUPPORT", 90))),
+    "1.89 (0.90-3.98), i.e. no benefit", 0.80, 4.0, "lit", "Marot 2020")
 
-cat("\n=== Simulation Complete ===\n")
-cat("Day-90 outcomes by scenario:\n")
-results %>%
-  filter(time_days >= 89) %>%
-  group_by(scenario, label) %>%
-  slice_tail(n = 1) %>%
-  select(scenario, label, MELD_out, ALT_out, BILI_out, INR_out, F_out, prob_d90) %>%
-  mutate(across(where(is.numeric), ~round(., 2))) %>%
-  print(n = 20)
+nr <- pr$id[pr$LILLE > 0.45]
+tx_nr  <- mean(res$S180[res$arm == "TRANSPLANT" & res$id %in% nr])
+med_nr <- mean(res$S180[res$arm == "PRED" & res$id %in% nr])
+cal("transplantation", "6-month survival after early transplantation (%)",
+    A("TRANSPLANT", "S180"), "77 at 6 months", 70, 92, "lit", "Mathurin 2011")
+cal("transplantation", "Gain in 6-month survival in Lille non-responders (points)",
+    tx_nr - med_nr, "+54 (77 vs 23)", 10, 60, "lit", "Mathurin 2011")
+
+cal("continued drinking", "90-day mortality with continued heavy drinking (%)",
+    mort("DRINK", 90), "worse than abstinence", mort("SUPPORT", 90) + 2, 100,
+    "lit", "Louvet 2017")
+
+## discrimination of the prognostic scores in the virtual population
+d90 <- 1 - base$S90 / 100
+cal("prognostic scores", "Spearman correlation of admission MELD with 90-day death",
+    cor(base$MELD0, d90, method = "spearman"), "MELD predicts death (AUROC 0.77)",
+    0.5, 1.0, "lit", "Morales-Arraez 2022; Dunn 2005")
+cal("prognostic scores", "Spearman correlation of the day-7 Lille score with 6-month death",
+    cor(pr$LILLE, 1 - pr$S180 / 100, method = "spearman"),
+    "Lille predicts 6-month death (AUROC 0.89)", 0.5, 1.0, "lit", "Louvet 2007")
+
+cat("\n== 5. Pharmacokinetics of the drugs ==\n")
+a1 <- pop[[1]]
+pk <- run_scenario(a1, "PRED", days = 30)
+pkf <- as.data.frame(mrgsim(init(do.call(param, c(list(mod), a1$par,
+        list(DOSE = 0, INITHC = 0))), a1$admit),
+        ev(amt = 40, cmt = "PRG"), end = 2, delta = 0.01))
+cal("drug PK", "Prednisolone peak plasma concentration after 40 mg orally (ng/mL)",
+    max(pkf$CPRED), "about 600-900", 450, 1100, "lit", "Rose 1981")
+tt <- pkf$time[pkf$CPRED >= max(pkf$CPRED) / 2 & pkf$time > pkf$time[which.max(pkf$CPRED)]]
+t1 <- which.min(abs(pkf$time - 0.10)); t2 <- which.min(abs(pkf$time - 0.30))
+cal("drug PK", "Prednisolone elimination half-life (h)",
+    24 * log(2) * (pkf$time[t2] - pkf$time[t1]) /
+      (log(pkf$CPRED[t1]) - log(pkf$CPRED[t2])),
+    "2.5-3.5", 2.0, 4.5, "lit", "Rose 1981")
+nacf <- as.data.frame(mrgsim(init(do.call(param, c(list(mod), a1$par,
+         list(DOSE = 0, INITHC = 0))), a1$admit),
+         regimen("NAC", a1$par$BW), end = 2, delta = 0.01))
+cal("drug PK", "N-acetylcysteine peak plasma concentration on the loading dose (mg/L)",
+    max(nacf$CNACP), "about 300-600 after 150 mg/kg", 150, 700, "lit",
+    "Prescott 1989")
+ankf <- as.data.frame(mrgsim(init(do.call(param, c(list(mod), a1$par,
+         list(DOSE = 0, INITHC = 0))), a1$admit),
+         ev(amt = 100, cmt = "ANKS"), end = 2, delta = 0.01))
+cal("drug PK", "Anakinra peak plasma concentration after 100 mg subcutaneously (ng/mL)",
+    max(ankf$CANKP), "about 1500-3000", 1000, 4000, "lit", "Yang 2003")
+
+cat("\n== 6. Calibration table ==\n")
+tab <- do.call(rbind, cal_rows)
+write.csv(tab, file.path(OUTDIR, "ald_calibration.csv"), row.names = FALSE)
+cat(sprintf("%d of %d targets within range\n", sum(tab$within == "yes"), nrow(tab)))
+miss <- subset(tab, within == "no")
+if (nrow(miss)) {
+  cat("\nTargets the model does not reach:\n")
+  for (i in seq_len(nrow(miss)))
+    cat(sprintf("  - %s: model %.3g, observed %s [%.3g, %.3g]\n",
+                miss$target[i], miss$model[i], miss$observed[i], miss$lo[i], miss$hi[i]))
+}
+
+cat("\n== 7. Scenario table ==\n")
+sc <- data.frame(scenario = names(SCENARIOS), code = unname(SCENARIOS))
+sc <- subset(sc, code %in% arms)
+for (i in seq_len(nrow(sc))) {
+  cd <- sc$code[i]
+  cat(sprintf("%-46s 28d %5.1f%%  90d %5.1f%%  180d %5.1f%%  infection %4.1f%%\n",
+    sc$scenario[i], mort(cd, 28), mort(cd, 90), mort(cd, 180), A(cd, "INF90")))
+}
+invisible(list(tab = tab, res = res, pop = pop))
+}
+
+OUTDIR <- Sys.getenv("ALD_OUTDIR", unset = ".")
+POP_N  <- as.integer(Sys.getenv("ALD_POP_N", unset = "30"))
+if (sys.nframe() == 0L && !interactive()) invisible(main())

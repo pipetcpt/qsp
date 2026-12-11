@@ -7,7 +7,7 @@ digraph ALD_QSP {
     ranksep=0.8
     fontname="Helvetica"
     fontsize=11
-    label="Alcoholic Liver Disease (ALD) — QSP Mechanistic Map\nEthanol Metabolism · Oxidative Stress · Gut–Liver Axis · Kupffer Cell/NLRP3 · Neutrophil Infiltration · Hepatocyte Death & Regeneration · Fibrosis · Drug PK/PD · Clinical Endpoints"
+    label="Alcohol-associated Liver Disease (ALD) — QSP Mechanistic Map (v2.0, validated 2026-12-11)\nEthanol metabolism · Oxidative stress · Gut–liver axis · Kupffer cell/NLRP3 · Neutrophils · Hepatocyte death and the arrest of regeneration · Fibrosis · Drug PK/PD · Clinical endpoints\nClusters ⑪–⑬ are the 41 ODE states of ald_mrgsolve_model.R and the feedback loops that carry the treatment effects"
     labelloc=t
     labeljust=c
     bgcolor="#FAFAFA"
@@ -808,4 +808,146 @@ digraph ALD_QSP {
   anakinra_NLRP3_ds -> IL1B_KC [style=dashed label="blocks" dir=back]
   anakinra_NLRP3_ds -> steatohepatitis [label="IL-1β↓"]
   Lille_score_clnd -> day90_mortality [label="≥0.45 →\nhigh risk"]
+
+  //=========================================================
+  // CLUSTER 11: ODE STATE VARIABLES OF THE mrgsolve MODEL (v2)
+  //=========================================================
+  subgraph cluster_states {
+    label="⑪ ODE states of ald_mrgsolve_model.R (41, time in days)"
+    style=filled
+    fillcolor="#ECEFF1"
+    color="#37474F"
+    fontcolor="#37474F"
+    fontsize=13
+    node [shape=box style="filled" fillcolor="#FFFFFF" color="#546E7A" fontsize=8]
+
+    s_CYP  [label="CYP2E1\nactivity (fold)"]
+    s_GSH  [label="GSH (mM)"]
+    s_PERM [label="Gut permeability\nindex"]
+    s_LPS  [label="Portal endotoxin\n(EU/mL)"]
+    s_KCA  [label="Activated\nmacrophages"]
+    s_TNF  [label="TNF-α (pg/mL)"]
+    s_IL1B [label="IL-1β (pg/mL)"]
+    s_CXC  [label="CXCL8 (pg/mL)"]
+    s_NEU  [label="Hepatic\nneutrophils"]
+    s_ANC  [label="Blood neutrophils\n(10⁹/L)"]
+    s_IMP  [label="Immune paresis"]
+    s_HEP  [label="Viable hepatocyte\nmass"]
+    s_HPC  [label="Progenitor /\nductular index"]
+    s_REGS [label="Regenerative\ncapacity"]
+    s_FUN  [label="Hepatocellular\nfunction (HNF4α)"]
+    s_STE  [label="Steatosis (%)"]
+    s_TGF  [label="TGF-β1 (ng/mL)"]
+    s_HSC  [label="Activated\nstellate cells"]
+    s_COL  [label="Collagen\nproportionate area"]
+    s_HVP  [label="HVPG (mmHg)"]
+    s_ALT  [label="ALT (U/L)"]
+    s_AST  [label="AST (U/L)"]
+    s_BIL  [label="Bilirubin,\nfast pool"]
+    s_BID  [label="Delta (albumin-\nbound) bilirubin"]
+    s_CF   [label="Clotting factor\nactivity → INR"]
+    s_ALB  [label="Albumin (g/dL)"]
+    s_CRE  [label="Creatinine"]
+    s_AKIS [label="Established\nrenal injury"]
+    s_PK   [label="Drug PK states\nPRG PRC PRP PREF\nNACC PTG PTC\nANKS ANKC\nGCSS GCSC CANC"]
+    s_ISUP [label="Cumulative\nglucocorticoid\nexposure"]
+    s_HZ   [label="Cumulative hazards\nHZL liver failure\nHZS infection\nHZI infection death"]
+  }
+
+  //=========================================================
+  // CLUSTER 12: FEEDBACK LOOPS THAT CARRY THE TREATMENT EFFECTS
+  //=========================================================
+  subgraph cluster_loops {
+    label="⑫ The feedback loops the model turns on"
+    style=filled
+    fillcolor="#FFF8E1"
+    color="#F57F17"
+    fontcolor="#E65100"
+    fontsize=13
+    node [shape=ellipse style="filled" fillcolor="#FFFFFF" color="#F57F17" fontsize=9]
+
+    L_chol [label="Cholestatic loop\nretained bile pigment →\nhepatocyte death and\nmacrophage activation →\nless excretion"
+            fillcolor="#FFE0B2" color="#E65100" style="filled,bold"]
+    L_damp [label="Necrosis loop\ndeath → DAMPs →\nmacrophages → TNF →\ndeath"
+            fillcolor="#FFE0B2"]
+    L_gut  [label="Gut-liver loop\nethanol → permeability →\nendotoxin → macrophages;\nbarrier recovery takes weeks"
+            fillcolor="#FFE0B2"]
+    L_regen[label="Regeneration arrest\nTGF-β1 and fibrosis hold\nregenerative capacity down\nfor weeks (Dubuquoy 2015)"
+            fillcolor="#FFCCBC" color="#BF360C" style="filled,bold"]
+    L_fun  [label="Hepatocellular failure\nTGF-β1 → HNF4α P2 switch →\nsynthetic function falls\nindependently of cell mass\n(Argemi 2019)"
+            fillcolor="#FFCCBC"]
+    L_gc   [label="Glucocorticoid trade-off\ncumulative exposure →\nreceptor downregulation\nand immune suppression →\ninfection after treatment"
+            fillcolor="#D1C4E9" color="#4A148C" style="filled,bold"]
+    L_ren  [label="Hepatorenal loop\ninflammation, portal pressure\nand cholestasis → functional\nimpairment → established\nrenal injury"
+            fillcolor="#B2DFDB" color="#004D40"]
+    L_tr   [label="Transport block\ncytokines downregulate the\ncanalicular export pumps:\nthe fast, reversible part of\nthe jaundice the Lille score reads"
+            fillcolor="#FFE0B2"]
+  }
+
+  //=========================================================
+  // CLUSTER 13: CANAKINUMAB AND EARLY TRANSPLANTATION (v2)
+  //=========================================================
+  subgraph cluster_v2drugs {
+    label="⑬ Added in v2.0"
+    style=filled
+    fillcolor="#E8EAF6"
+    color="#283593"
+    fontcolor="#283593"
+    fontsize=13
+    node [shape=box style="filled,rounded" fillcolor="#FFFFFF" color="#3949AB" fontsize=9]
+
+    cana_dose   [label="Canakinumab\n3 mg/kg IV once" fillcolor="#9FA8DA"]
+    cana_plasma [label="Canakinumab plasma\n(t½ ≈ 26 d)" fillcolor="#7986CB" color="#1A237E"]
+    cana_bind   [label="Neutralises free\nIL-1β" fillcolor="#C5CAE9"]
+    pred_eff    [label="Prednisolone\neffect site\n(genomic lag)" fillcolor="#C5CAE9"]
+    early_LT    [label="Early liver\ntransplantation\n(Lille non-responders)" fillcolor="#B2EBF2" color="#006064"]
+    zinc_adj    [label="Zinc (adjunct;\nno quantified effect\nin this model)" fillcolor="#ECEFF1" color="#9E9E9E" fontcolor="#616161"]
+  }
+
+  //--- how the v2 layers connect to the biology -------------
+  CYP2E1 -> s_CYP [style=dotted color="#546E7A" label="state"]
+  endotoxin_portal -> s_LPS [style=dotted color="#546E7A"]
+  KC_activated -> s_KCA [style=dotted color="#546E7A"]
+  HSC_activated -> s_HSC [style=dotted color="#546E7A"]
+
+  s_BIL -> L_chol [label="above 8 mg/dL"]
+  L_chol -> s_HEP [label="bile-acid\ntoxicity"]
+  L_chol -> s_KCA [label="pro-inflammatory"]
+  s_KCA -> L_tr [label="cytokines"]
+  L_tr -> s_BIL [label="export pumps↓"]
+  s_HEP -> L_damp [label="necrosis"]
+  L_damp -> s_TNF
+  s_PERM -> L_gut
+  L_gut -> s_KCA
+  s_TGF -> L_regen [label="arrest"]
+  s_COL -> L_regen [label="scarred liver,\nno reserve"]
+  L_regen -> s_HEP [style=dashed dir=back label="limits renewal"]
+  s_TGF -> L_fun
+  L_fun -> s_FUN [style=dashed dir=back label="function↓"]
+  s_FUN -> s_BIL [label="excretion"]
+  s_FUN -> s_CF  [label="synthesis"]
+  s_FUN -> s_ALB [label="synthesis"]
+  s_FUN -> s_ALT [label="hepatocyte ALT\ncontent → AST/ALT↑"]
+  s_BIL -> s_BID [label="delta fraction\n(Weiss 1983)"]
+  s_ISUP -> L_gc
+  L_gc -> s_IMP [label="immune\nparesis"]
+  L_gc -> s_HZ  [label="serious\ninfection↑"]
+  s_TNF -> L_ren
+  s_HVP -> L_ren
+  L_ren -> s_AKIS
+  s_AKIS -> s_CRE
+  s_CRE -> s_HZ [label="MELD"]
+  s_BID -> s_HZ [label="MELD"]
+  s_CF  -> s_HZ [label="MELD"]
+
+  pred_plasma -> pred_eff [label="ke0"]
+  pred_eff -> s_ISUP [label="integrates\nexposure"]
+  pred_eff -> NFkB [style=dashed label="inhibits" dir=back]
+  cana_dose -> cana_plasma -> cana_bind
+  cana_bind -> IL1B_KC [style=dashed label="neutralises" dir=back]
+  cana_plasma -> s_PK [style=dotted color="#546E7A"]
+  anakinra_plasma -> s_PK [style=dotted color="#546E7A"]
+  Lille_score_clnd -> early_LT [label="Lille > 0.45"]
+  early_LT -> s_HZ [style=dashed label="hazards stop" dir=back]
+  zinc_adj -> cana_bind [style=invis]
 }

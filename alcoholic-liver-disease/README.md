@@ -1,204 +1,175 @@
-# Alcoholic Liver Disease (ALD) — QSP Model
+# Alcohol-associated liver disease (ALD) — QSP model
 
-[![QSP Map](ald_qsp_model.png)](ald_qsp_model.svg)
+[![QSP map](ald_qsp_model.png)](ald_qsp_model.svg)
 
-## Overview
-
-This module provides a comprehensive **Quantitative Systems Pharmacology (QSP)** model for **Alcoholic Liver Disease (ALD)**, a leading cause of liver-related mortality worldwide, encompassing a spectrum from simple hepatic steatosis through alcoholic hepatitis (AH) to cirrhosis and hepatocellular carcinoma.
-
-The model integrates:
-- **Ethanol Metabolism**: ADH, CYP2E1 (MEOS), ALDH2, acetaldehyde kinetics
-- **Oxidative Stress**: ROS/GSH balance, Nrf2/KEAP1/ARE pathway, ferroptosis, lipid peroxidation
-- **Gut–Liver Axis**: Dysbiosis, intestinal permeability, LPS/TLR4, NLRP3 inflammasome
-- **Kupffer Cell Activation**: NF-κB, AP-1, IRF3, NLRP3/IL-1β/gasdermin D/pyroptosis
-- **Neutrophil Infiltration**: CXCL8/CXCR2, NETs, MPO, elastase, tissue necrosis
-- **Hepatocyte Death & Regeneration**: Apoptosis, necroptosis, ferroptosis, ER stress, HGF/c-Met
-- **Liver Fibrosis**: HSC activation, TGF-β1/SMAD, PDGF-BB, ECM remodeling, MMP/TIMP balance
-- **Drug PK/PD**: Prednisolone (2-cmt), N-acetylcysteine (IV), G-CSF (SC), pentoxifylline, anakinra
-- **Clinical Endpoints**: MELD, Maddrey's DF, ABIC score, Lille score, 90-day mortality
+**Version 2.0 — rebuilt and validated on 2026-12-11.**
+See [`ald_validation_report.md`](ald_validation_report.md) for what was wrong with
+version 1, what was changed, and the seven calibration targets the model still does not
+reach.
 
 ---
 
-## Disease Background
+## What this model is
 
-### Epidemiology
-- Global alcohol-attributable deaths: ~3 million/year (5.3% of all deaths)
-- ALD accounts for ~50% of liver disease-related mortality in high-income countries
-- Severe alcoholic hepatitis (AH) carries 30–50% 90-day mortality without treatment (Thursz 2015)
-- ALD now leads as indication for liver transplantation in the USA, surpassing HCV (2018)
+A quantitative systems pharmacology model of alcohol-related liver disease, from
+sustained drinking through steatosis and fibrosis to severe alcohol-associated hepatitis,
+written as **41 ordinary differential equations in days**. Within-day ethanol kinetics are
+handled by a separate hour-scale sub-model, so hours and days are never mixed inside one
+ODE system.
 
-### Disease Spectrum
-| Stage | Description | Typical MELD | Reversibility |
-|-------|-------------|--------------|---------------|
-| Steatosis | Simple fat accumulation | 6–8 | Yes (abstinence) |
-| Steatohepatitis | Inflammation + ballooning | 10–18 | Partial |
-| Alcoholic Hepatitis | Acute inflammatory injury | 18–35 | Partial |
-| Fibrosis (F1–F3) | Progressive scarring | 12–22 | Partial |
-| Cirrhosis (F4) | Irreversible scarring | 18–30 | No |
-| ACLF | Organ failure on cirrhosis | 25–40 | Low |
+The model covers:
 
-### Pathophysiology
-1. **Ethanol metabolism**: ADH + CYP2E1 → acetaldehyde (toxic) + ROS; ALDH2 → acetate
-2. **Oxidative stress**: CYP2E1 generates superoxide; depletes GSH; activates Nrf2/ARE defense
-3. **Gut dysbiosis**: Ethanol disrupts tight junctions (ZO-1, occludin) → LPS translocation
-4. **Kupffer cell priming**: TLR4/LPS → NF-κB; NLRP3 inflammasome → IL-1β/pyroptosis
-5. **Neutrophil storm**: CXCL8 gradient → hepatic PMN infiltration → ROS, MPO, NETs, necrosis
-6. **Hepatocyte death**: TNF-TNFR1 → apoptosis/necroptosis; ferroptosis (GPX4↓); ER stress
-7. **Stellate cell activation**: TGF-β1/SMAD → collagen I/III deposition → fibrosis
+- **Ethanol disposition** — Widmark distribution, Michaelis–Menten elimination, CYP2E1
+  induction and de-induction, the microsomal route as the source of reactive oxygen
+  species, acetaldehyde exposure and the ALDH2\*2 variant
+- **Oxidative stress** — glutathione turnover and depletion, reactive oxygen species from
+  both ethanol oxidation and the respiratory burst of activated phagocytes
+- **Gut–liver axis** — ethanol-induced loss of barrier integrity, portal endotoxin,
+  hepatic clearance that falls with liver function
+- **Innate immunity** — macrophage activation, TNF-α, NLRP3-dependent IL-1β, CXCL8,
+  hepatic neutrophil infiltration, blood neutrophil counts, immune paresis
+- **Parenchyma** — hepatocyte death and renewal, progenitor/ductular expansion,
+  **regenerative capacity as a slow state** that a scarred liver does not have, and
+  **hepatocellular function separate from hepatocyte mass** (the HNF4α-dependent
+  synthetic failure of alcohol-associated hepatitis)
+- **Fibrosis and portal pressure** — stellate cell activation, collagen deposition and
+  degradation under TIMP control, HVPG
+- **Laboratory variables as states** — ALT and AST (with the AST/ALT ratio emerging from
+  hepatocyte ALT content rather than being imposed), bilirubin split into a fast pool and
+  the albumin-bound delta fraction, clotting factor activity → INR, albumin, creatinine
+  and established renal injury
+- **Drug PK/PD** — prednisolone (two compartments, concentration-dependent protein
+  binding, an effect site for the genomic lag, and a cumulative exposure index that
+  downregulates the receptor while leaving immunosuppression behind), N-acetylcysteine,
+  pentoxifylline, anakinra (clearance scaled to renal function), canakinumab, filgrastim
+- **Outcomes** — cumulative hazards for liver failure, serious infection and
+  infection-related death, all gated by the loss of effective liver function
 
 ---
 
-## Model Files
+## Files
 
 | File | Description |
 |------|-------------|
-| `ald_qsp_model.dot` | Graphviz source — 200+ nodes, 10 subgraph clusters |
-| `ald_qsp_model.svg` | High-resolution vector map |
-| `ald_qsp_model.png` | Raster image (150 DPI) |
-| `ald_mrgsolve_model.R` | ODE-based PK/PD model (22 compartments, 7 scenarios) |
-| `ald_shiny_app.R` | Interactive Shiny dashboard (7 tabs) |
-| `ald_references.md` | 61 curated PubMed references |
+| `ald_mrgsolve_model.R` | the model: 41 ODE states, 14 scenarios, virtual trials, 60 calibration targets |
+| `ald_calibration.csv` | the calibration table, one row per target, written by the model run |
+| `ald_shiny_app.R` | 10-tab dashboard; sources the model file, so there is one copy of the equations |
+| `ald_qsp_model.dot` / `.svg` / `.png` | mechanistic map, 294 nodes in 13 clusters |
+| `ald_references.md` | 88 PubMed references, every PMID verified |
+| `ald_validation_report.md` | the 2026-12-11 validation |
 
 ---
 
-## Mechanistic Map Summary
+## Patients are generated, not typed in
 
-10 subgraph clusters covering 200+ nodes:
+There is no "severe hepatitis" patient written into `$INIT`. A patient is produced by
+running the model through the drinking history that produces the phenotype — years of
+habitual intake at a given susceptibility, then a recent escalation — and the admission
+laboratory values are model output:
 
-| # | Cluster | Key Components |
-|---|---------|----------------|
-| 1 | Ethanol Metabolism | ADH1B/1C/4, CYP2E1, catalase, ALDH2, acetaldehyde, NADH/NAD+ redox shift |
-| 2 | Oxidative Stress | ROS, GSH/GSSG, GPX1/4, SOD1/2, Nrf2/KEAP1/ARE, 4-HNE, MDA, ferroptosis |
-| 3 | Gut–Liver Axis | Dysbiosis, LPS/LTA/flagellin, TLR4/2/5, MD-2/CD14/LBP, MyD88/TRIF, SCFA↓ |
-| 4 | Kupffer Cell | NF-κB, IKK, NLRP3/ASC/caspase-1/GSDMD, IL-1β, TNF-α, MCP-1, CXCL1/8 |
-| 5 | Neutrophil | CXCR2, NETs, MPO/HOCl, elastase, platelet aggregation, microthrombus |
-| 6 | Hepatocyte | Apoptosis (casp-3/8/9), necroptosis (RIPK3/MLKL), ER stress, HGF/c-Met, STAT3 |
-| 7 | Fibrosis/HSC | TGF-β1/SMAD2-3/SMAD7, PDGF-BB, collagen I/III, MMP2/9, TIMP1/2 |
-| 8 | Drug PK | Prednisolone 2-cmt oral, NAC IV, G-CSF SC, pentoxifylline, anakinra SC |
-| 9 | Drug PD | GRα/GRE/IκBα, NAC→GSH, G-CSF→granulopoiesis, IL-1Ra, PTX→cAMP |
-| 10 | Endpoints | MELD, ALT/AST, bilirubin, INR, Maddrey's DF, Lille score, 90-day mortality |
+```r
+source("ald_mrgsolve_model.R")
+a <- run_course(mod, su = 1.3, sf = 3.5, chronic = 140, years = 15,
+                escal = 185, edays = 12)
+a$admit_row[, c("ALT", "AST", "TBILI", "INR", "ALB", "CRE", "MELD", "DF")]
+```
 
----
+Treatment then starts from that admission state, with real dosing events:
 
-## mrgsolve Model — State Variables (22 ODEs)
-
-| Variable | Description | Initial (Severe AH) |
-|----------|-------------|---------------------|
-| `ETOH` | Blood ethanol (mg/dL) | 60 (active) / 0 |
-| `AA` | Acetaldehyde (μM) | 2.0 |
-| `ROS` | Reactive oxygen species (rel.) | 3.5 |
-| `GSH` | Glutathione (mM) | 2.0 (depleted) |
-| `LPS` | Portal LPS (rel.) | 4.0 |
-| `KC` | Kupffer cell activation (rel.) | 3.5 |
-| `TNF` | TNF-α (rel.) | 4.0 |
-| `IL1B` | IL-1β (rel.) | 5.0 |
-| `NEUT` | Liver neutrophils (rel.) | 3.0 |
-| `H` | Hepatocyte viability (fraction) | 0.55 |
-| `ALT` | Serum ALT (IU/L) | 180 |
-| `BILI` | Bilirubin (mg/dL) | 10.0 |
-| `INR` | INR | 1.8 |
-| `F` | Fibrosis (Laennec 0–4) | 1.5 |
-| `PRED_gut` | Prednisolone gut compartment | 0 |
-| `PRED_C` | Prednisolone central (ng/mL) | 0 |
-| `PRED_P` | Prednisolone peripheral | 0 |
-| `NAC_C` | NAC plasma (μg/mL) | 0 |
-| `GCSF_C` | G-CSF plasma (ng/mL) | 0 |
-| `PTX_C` | Pentoxifylline plasma (ng/mL) | 0 |
-| `ANK_C` | Anakinra plasma (ng/mL) | 0 |
+```r
+s <- run_scenario(a, "PRED", days = 180)       # prednisolone 40 mg/day for 28 days
+arm_summary(s, a$par$AGE)                       # Lille score, survival, infection
+```
 
 ---
 
-## Treatment Scenarios
+## Treatment scenarios
 
-| # | Scenario | Regimen | Key Effect |
-|---|----------|---------|------------|
-| S1 | Active Drinking | No treatment, continued ethanol | Progressive liver injury |
-| S2 | Abstinence | Ethanol cessation only | Partial spontaneous recovery |
-| S3 | Prednisolone | 40 mg/day × 28 days | NF-κB inhibition; improves 28-day survival (STOPAH) |
-| S4 | NAC IV | 150→50→100 mg/kg GET protocol | GSH replenishment; ROS reduction |
-| S5 | Pred + NAC | Prednisolone + NAC combined | Best short-term survival in some cohorts |
-| S6 | G-CSF | 5 μg/kg SC × 5 days | Granulopoiesis; hepatic regeneration; HGF↑ |
-| S7 | Pred + Anakinra | Prednisolone + IL-1Ra 100 mg SC/d | Combined NF-κB + NLRP3 blockade (investigational) |
+| # | Scenario |
+|---|----------|
+| S01 | Continued drinking, no treatment |
+| S02 | Abstinence and supportive care |
+| S03 | Prednisolone 40 mg/day for 28 days |
+| S04 | Prednisolone with the day-7 Lille stopping rule |
+| S05 | Pentoxifylline 400 mg three times a day |
+| S06 | Prednisolone + pentoxifylline |
+| S07 | Prednisolone + N-acetylcysteine |
+| S08 | N-acetylcysteine alone |
+| S09 | Anakinra + zinc |
+| S10 | Anakinra + pentoxifylline + zinc |
+| S11 | Canakinumab 3 mg/kg once |
+| S12 | Filgrastim 5 µg/kg twice daily for 5 days |
+| S13 | Early liver transplantation |
+| S14 | Abstinence, five-year follow-up |
+
+Zinc appears in the scenario names of the trials that used it but has no quantified effect
+in the model; those arms are anakinra arms.
 
 ---
 
-## Shiny App Features
+## Calibration
+
+`ald_calibration.csv` lists all 60 targets with their sources and accepted ranges;
+**53 are within range**. They cover ethanol pharmacokinetics, CYP2E1 induction, the
+natural history of drinking at different intakes, the baseline of a severe-hepatitis trial
+population, STOPAH, the corticosteroid meta-analyses, the Lille model, the
+N-acetylcysteine, pentoxifylline, IL-1 blockade and G-CSF trials, early transplantation,
+and the pharmacokinetics of each drug.
+
+The treatment ordering the model produces is the one the trials report: a glucocorticoid
+beats supportive care at 28 days, the benefit fades while serious infections rise,
+pentoxifylline and IL-1 blockade and G-CSF are close to null, and early transplantation
+is better than any drug. In version 2 this comes from the mechanisms rather than from an
+effect size assigned per arm.
+
+**Seven targets are missed**, all from one cause: the model's patients recover too
+completely once they stop drinking, so deaths are concentrated in the first four weeks.
+The Lille non-responders in particular do not die the way real non-responders do. This is
+set out in §5 of the validation report.
+
+---
+
+## Shiny dashboard
 
 | Tab | Content |
 |-----|---------|
-| 1 | Patient Profile: demographics, ALT, bilirubin, INR, fibrosis; MELD, Maddrey's DF, ABIC scores |
-| 2 | Drug PK: prednisolone 2-cmt, NAC IV GET protocol, G-CSF SC kinetics |
-| 3 | Disease Dynamics: ROS/GSH, LPS/Kupffer, TNF/IL-1β, neutrophil infiltration |
-| 4 | Clinical Endpoints: MELD, ALT, bilirubin, INR, hepatocyte viability, fibrosis |
-| 5 | Scenario Comparison: all 7 regimens head-to-head with summary table |
-| 6 | Biomarkers & Risk: Lille score calculator, MELD/DF calculator, GSH sensitivity analysis, steroid responder stratification |
+| 1 | Patient profile and the drinking history that produced it |
+| 2 | Drug exposure, plasma and effect site |
+| 3 | Gut–liver axis, inflammation and parenchyma |
+| 4 | Clinical endpoints: bilirubin, INR, creatinine, MELD, Maddrey DF, survival, infection |
+| 5 | Scenario comparison with a summary table |
+| 6 | Biomarkers |
+| 7 | Natural history by daily intake |
+| 8 | Virtual trial across six arms |
+| 9 | The calibration table |
+| 10 | About, including what the model does not do |
 
 ---
 
-## Key Clinical Insights from Model
+## How to run
 
-### Why Prednisolone Works — and Fails
-Prednisolone suppresses NF-κB → reduces TNF-α, IL-1β, CXCL8 → decreases neutrophil recruitment → reduces hepatocyte necrosis. However, ~45% of patients are Lille non-responders (Lille score ≥0.45 at Day 7), predicted by persistent bilirubin elevation reflecting ongoing hepatocyte injury despite cytokine suppression.
-
-### NAC's Complementary Role
-GSH depletion is central to ALD pathogenesis (CYP2E1 generates ROS, acetaldehyde consumes GSH). NAC replenishes cysteine → GCLC-mediated GSH synthesis → ROS scavenging. The STOPAH trial showed no 90-day benefit for prednisolone alone vs. placebo, while the GET protocol combining prednisolone + NAC showed improved 6-month survival in the Nguyen-Khac study.
-
-### G-CSF's Regenerative Mechanism
-Beyond neutrophil mobilization, G-CSF stimulates CD34+ progenitor cells, which differentiate into hepatocytes (via HGF/IL-6 signaling) — explaining its hepatoregenerative benefits in ACLF independent of its anti-infective role.
-
-### NLRP3 as a Therapeutic Target
-Acetaldehyde and ROS provide both signal 1 (NF-κB priming via TLR4) and signal 2 (NLRP3 activation) for IL-1β maturation. Blocking IL-1R1 with anakinra interrupts IL-1β-mediated HSC activation, neutrophil recruitment, and hepatocyte apoptosis — rationale for the PILOT trial.
-
----
-
-## Parameter Sources
-
-| Parameter | Value | Source |
-|-----------|-------|--------|
-| CYP2E1 Km (ethanol) | 50 mg/dL | Lieber 2005 |
-| Acetaldehyde half-life | ~20 min | Tuma 2003 |
-| GSH hepatic baseline | 5 mM | Dey 2006 |
-| Prednisolone CL | 8.5 L/h | Bergrem 1983 |
-| NAC IV CL | 12 L/h | Borgström 1986 |
-| G-CSF Vc | 4.5 L | Kuwabara 1994 |
-| Fibrosis progression rate | 0.0003/h | Tsuchida 2017 |
-| 90-day mortality MELD model | logistic | Kim 2003 |
-
----
-
-## References
-
-See [`ald_references.md`](ald_references.md) for 61 curated PubMed references:
-- §1–2: Epidemiology + ethanol metabolism
-- §3–4: Oxidative stress + gut–liver axis
-- §5–7: Innate immunity + neutrophils + hepatocyte death
-- §8–9: Fibrosis biology + prednisolone/NAC trials (STOPAH, GET)
-- §10–11: G-CSF, anakinra, emerging therapies
-- §12–14: Scoring systems + transplantation + drug PK
-
----
-
-## How to Run
-
-### mrgsolve Model
 ```r
-install.packages(c("mrgsolve","dplyr","ggplot2","tidyr","patchwork"))
-source("ald_mrgsolve_model.R")
-```
+install.packages(c("mrgsolve", "dplyr", "tidyr", "ggplot2", "shiny"))
 
-### Shiny Dashboard
-```r
-install.packages(c("shiny","shinydashboard","mrgsolve","dplyr","ggplot2","tidyr","DT","plotly"))
+# the model, the virtual trials and the calibration table (about 8 s)
+Rscript ald_mrgsolve_model.R
+
+# the dashboard
 shiny::runApp("ald_shiny_app.R")
 ```
 
-### Regenerate Mechanistic Map
 ```bash
+# the mechanistic map
 dot -Tsvg ald_qsp_model.dot -o ald_qsp_model.svg
 dot -Tpng -Gdpi=150 ald_qsp_model.dot -o ald_qsp_model.png
 ```
 
 ---
 
-*Model developed for the QSP Disease Model Library | Date: 2026-06-26*  
-*Category: Hepatology / Gastroenterology / Alcohol-related liver disease*
+## Disclaimer
+
+This model is for research and teaching. It is not a clinical decision tool, and nothing
+in it is medical advice or advice about alcohol consumption. Severe alcohol-associated
+hepatitis is a life-threatening illness that is managed by clinicians.
+
+*QSP Disease Model Library · hepatology · validated 2026-12-11*
