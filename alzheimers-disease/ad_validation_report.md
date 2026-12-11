@@ -76,3 +76,28 @@
 | `ad_shiny_app.R` | 8-tab dashboard sourcing the model |
 | `ad_qsp_model.dot/.svg/.png` | Mechanistic map v2.0 |
 | `ad_references.md` | 64 verified references |
+
+## 8. Independent second validation (same day, separate session)
+
+A second scheduled session (Claude Code, `claude-opus-5-5`, 2026-12-11, session `01Krc5gxQEjWwYyFYeJw4Mhr`) validated v1 in parallel without seeing this work. It built its own v2 and finished minutes after this one had been pushed. Following the Alkaptonuria precedent, **the v2 files above are kept unchanged**; the second session's findings are recorded here as independent confirmation.
+
+**Same diagnosis of v1, reached independently.** The build failed on compartments in `$CAPTURE`. Lecanemab dosing crashed (`rate = -2` with no modelled duration). `ev_seq` ran donepezil and memantine one after the other. The untreated arm had no `evid` column and was silently dropped from every figure and summary. Once patched, untreated MMSE fell from 28 to 5.9 in one year and amyloid fell untreated (55 → 36 CL). Donepezil gave 100 % AChE inhibition, and normalised ACh rose to 1,106 before turning to NaN by year 3. Lecanemab 1–20 mg/kg gave identical results. 11 of the 41 PMIDs were wrong (the same 11).
+
+**Re-run of this v2 by the second session.** `Rscript -e 'source("ad_mrgsolve_model.R"); main_ad(".")'` from a clean copy took 277 s. It gave 59/61 checks, and `ad_calibration.csv` matched exactly (maximum difference in model values 0). The Shiny app was launched and all 8 tabs opened in headless Chromium: 0 output errors, 0 page errors.
+
+**The second session's own v2** (not merged): 19 ODE states, 45/48 checks, 61 verified references and a 9-tab app. Where the two independent models agree and differ:
+
+| Item | This v2 | Second session's v2 | Note |
+|---|---|---|---|
+| Clarity AD lecanemab − placebo CDR-SB / amyloid | −0.48 / −58.4 CL | −0.45 / −58.2 CL | both fitted |
+| Clarity AD ADAS-cog14 (held out) | −1.65 | −1.80 | both inside the CI (−2.27 to −0.61) |
+| TRAILBLAZER-ALZ 2 placebo, low/medium tau (obs. 1.88) | 1.48 | 1.42 | **both models under-predict**: a tau-selected cohort declines faster than either model produces once it is fitted to Clarity AD |
+| TRAILBLAZER-ALZ 2 placebo, combined (obs. 2.42) | 2.15 | 1.66 | this v2 is closer |
+| Donanemab − placebo CDR-SB, combined (obs. −0.70) | −0.56 (fitted) | −0.81 (held out) | both inside the CI |
+| Donanemab amyloid at 76 wk | −83 CL (fitted) | −115 CL (held-out miss) | the second model's cohort started ~115 CL |
+| Amyloid positivity → dementia (Villemagne: 17.0 y) | 14.3 y (miss) | 18.3 y | the second model fitted this timeline directly |
+| Post-donanemab re-accumulation (2.4–2.8 CL/y) | 4.4 CL/y (miss) | 2.8 CL/y | the second model fitted re-accumulation at 78 y with age-dependent primary nucleation |
+| ARIA-E, TRAILBLAZER-ALZ 6 modified vs standard titration | — | 13.1 % vs 22.3 % (obs. 13.7 % vs 23.7 %) | the second model made ARIA hazard ∝ (vascular-amyloid stripping rate)², which reproduces the titration effect at equal cumulative exposure |
+| Symptomatic effect scaling | — | relief = fraction of the expressed deficit; donepezil +2.1 SMMSE in DOMINO held out (obs. +1.9) | explains why the MMSE effect is larger in moderate-severe AD |
+
+**Open items for a later revision.** (1) Both independent models under-predict TRAILBLAZER-ALZ 2 placebo decline in the low/medium-tau stratum, so this is probably structural: tau-PET selection, not tau level alone, appears to carry faster decline. (2) This v2's two recorded misses (positivity-to-dementia interval and re-accumulation rate) were both met by the second model through age-dependent primary nucleation plus plaque-catalysed secondary nucleation and a plaque capacity. (3) An ARIA hazard that depends on the stripping rate could add the TRAILBLAZER-ALZ 6 titration result as a check.
