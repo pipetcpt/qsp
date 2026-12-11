@@ -35,8 +35,11 @@
        plus intrarenal production), so it is at a ceiling and cannot buffer.
        Any age- or CKD-related fall in renal plasma flow raises plasma HGA
        ~1:1 at unchanged production, and plasma HGA is what pigments cartilage.
-       This is why urinary HGA (-99.7% on nitisinone 10 mg) and serum HGA
-       (-92.6%) diverge, and the pigmentation rate follows the serum number.
+       Matched-visit data (Ranganath 2022, JIMD Rep, Table 2) show the divergence
+       is modest: at 12 months urinary HGA -99.5% vs serum -97.5% on 10 mg, and
+       -94% vs -83% on 2 mg (v2 validation; the v1 figure of -92.6% paired a
+       12-month urine value with a 48-month, adherence-diluted serum value).
+       Inhibitory edges are drawn with tee arrowheads (arrowhead=tee).
 
    Rendering:
      dot -Tsvg aku_qsp_model.dot -o aku_qsp_model.svg
@@ -358,7 +361,7 @@ digraph AKU_QSP {
     HPD_INH    [label="competitive HPD inhibition\nIC50 ~40 nmol/L", shape=box, fillcolor="#0288d1", fontcolor=white, penwidth=2.5];
     OCC        [label="target occupancy\n96% (2 mg) · 99% (10 mg)", shape=parallelogram, fillcolor="#81d4fa", penwidth=2];
     HGA_DOWN   [label="HGA production ↓\nu-HGA24 −94% / −99.7%", shape=ellipse, fillcolor="#4fc3f7"];
-    SHGA_DOWN  [label="serum HGA ↓\n−85% (2 mg) / −92.6% (10 mg)", shape=ellipse, fillcolor="#4fc3f7", penwidth=2];
+    SHGA_DOWN  [label="serum HGA ↓ (12 mo)\n−83% (2 mg) / −97.5% (10 mg)", shape=ellipse, fillcolor="#4fc3f7", penwidth=2];
     DIVERG     [label="URINE–SERUM DIVERGENCE\npigmentation follows serum", shape=box, fillcolor="#01579b", fontcolor=white, penwidth=2.5];
     OAT_COMP   [label="HPPA/HPLA compete for\nOAT secretion → CL_HGA ↓", shape=box, fillcolor="#81d4fa", style="filled,dashed"];
     UPSTREAM   [label="upstream back-pressure:\nHPP, HPLA, TYR accumulate", shape=box, fillcolor="#4fc3f7", penwidth=2];
@@ -374,7 +377,7 @@ digraph AKU_QSP {
     TYR_CEIL   [label="ceiling set by dietary\nPhe+Tyr load", shape=parallelogram, fillcolor="#ffe082", penwidth=2];
     ALT_EXIT   [label="alternative urinary exits\nHPPA x20 · HPLA x10 · NAc-Tyr x6\nTyr-gluc x8 · Tyr x4", shape=box, fillcolor="#ffb300", penwidth=2];
     CORNEA     [label="corneal epithelium\ntyrosine crystals", shape=box, fillcolor="#ffca28"];
-    KERATO     [label="keratopathy\n5% (2 mg) vs 14.5% (10 mg)*\n*confounded by dietetic support", shape=octagon, fillcolor="#e65100", fontcolor=white, penwidth=2];
+    KERATO     [label="keratopathy over 4 y\n4.9% (2 mg + dietitian) vs 14.5% (10 mg)\nhazard ∝ corneal Tyr crystal load", shape=octagon, fillcolor="#e65100", fontcolor=white, penwidth=2];
     PHOTOPH    [label="photophobia, pain,\nreduced acuity", shape=octagon, fillcolor="#8d99ae"];
     KERATOSIS  [label="palmoplantar\nkeratosis", shape=octagon, fillcolor="#8d99ae"];
     NEUROCOG   [label="cognitive / behavioural\nconcern (uncertain)", shape=octagon, fillcolor="#8d99ae", style="filled,dashed"];
@@ -471,7 +474,7 @@ digraph AKU_QSP {
   PROT_POOL -> TYR [label="release", color="#2a9d8f"];
   TYR -> TYRPROT [color="#2a9d8f"];
   TYRPROT -> PROT_POOL [color="#2a9d8f"];
-  DIET_RX -> PROTEIN [label="lowers total flux", color="#457b9d", penwidth=2.5];
+  DIET_RX -> PROTEIN [arrowhead=tee, label="lowers total flux", color="#457b9d", penwidth=2.5];
   AA_SUPP -> PROTEIN [label="protein without Phe/Tyr", color="#457b9d", penwidth=2];
   DIETITIAN -> DIET_RX [color="#457b9d"];
   DIETITIAN -> AA_SUPP [color="#457b9d"];
@@ -501,7 +504,7 @@ digraph AKU_QSP {
   TYR -> TH_ENZ -> DOPA -> CATECH [color="#2a9d8f"];
   TYR -> MELANIN [color="#2a9d8f"];
   TYR -> THYROID [color="#2a9d8f"];
-  TYR -> PAH [label="product inhibition", color="#e63946", style=dashed];
+  TYR -> PAH [arrowhead=tee, label="product inhibition", color="#e63946", style=dashed];
 
   /* HGA disposition */
   HGA -> HGA_PL [color="#e63946", penwidth=2.5];
@@ -533,7 +536,7 @@ digraph AKU_QSP {
   U_SUPSAT -> STONE_P [color="#e63946"];
   PIG_OTHER -> STONE_P [color="#e63946"];
   PIG_OTHER -> CKD [color="#e63946", style=dashed];
-  URINE_PH -> U_SUPSAT [label="reduces supersaturation", color="#457b9d"];
+  URINE_PH -> U_SUPSAT [arrowhead=tee, label="reduces supersaturation", color="#457b9d"];
   CKD -> DIALYSIS [color="#e63946"];
   OXALATE -> STONE_R [color="#e63946", style=dashed];
   ASC -> OXALATE [color="#e63946", style=dashed];
@@ -585,7 +588,7 @@ digraph AKU_QSP {
   MECH_LOAD -> FRAG [color="#e63946", penwidth=2];
   BMI_M -> MECH_LOAD [color="#e63946"];
   OCCUP -> MECH_LOAD [color="#e63946"];
-  PHYSIO -> MECH_LOAD [label="load optimisation", color="#457b9d"];
+  PHYSIO -> MECH_LOAD [arrowhead=tee, label="load optimisation", color="#457b9d"];
   CHONDRO -> AGGRECAN [color="#2a9d8f"];
   CHONDRO -> COLL2 [color="#2a9d8f"];
   CHOND_DEATH -> REPAIR [color="#e63946"];
@@ -702,10 +705,10 @@ digraph AKU_QSP {
   PAIN_VAS -> QOL [color="#e63946"];
   HAQ -> QOL [color="#e63946"];
   PAIN_VAS -> ANALG_USE [color="#e63946"];
-  NSAID -> PERIPH_S [label="PGE2 block", color="#457b9d"];
-  NSAID -> SYNOVITIS [color="#457b9d"];
-  PARA -> PAIN_VAS [color="#457b9d"];
-  OPIOID -> DORSAL [color="#457b9d"];
+  NSAID -> PERIPH_S [arrowhead=tee, label="PGE2 block", color="#457b9d"];
+  NSAID -> SYNOVITIS [arrowhead=tee, color="#457b9d"];
+  PARA -> PAIN_VAS [arrowhead=tee, color="#457b9d"];
+  OPIOID -> DORSAL [arrowhead=tee, color="#457b9d"];
   OPIOID -> ANALG_USE [label="dependence", color="#e63946", style=dashed];
   NSAID -> CKD [label="renal risk → raises HGA", color="#e63946", style=dashed, penwidth=2];
   PHYSIO -> HAQ [color="#457b9d"];
@@ -721,7 +724,7 @@ digraph AKU_QSP {
   /* nitisinone PD — the redirection */
   NT_CEN -> HPD_INH [color="#457b9d", penwidth=2.5];
   HPD_INH -> OCC [color="#457b9d", penwidth=2];
-  OCC -> HPD [label="96% at 2 mg, 99% at 10 mg", color="#457b9d", penwidth=2.5];
+  OCC -> HPD [arrowhead=tee, label="96% at 2 mg, 99% at 10 mg", color="#457b9d", penwidth=2.5];
   HPD_INH -> HGA_DOWN [color="#457b9d", penwidth=2];
   HGA_DOWN -> UHGA24 [color="#457b9d", penwidth=2];
   HPD_INH -> UPSTREAM [color="#457b9d", penwidth=2.5];
@@ -729,16 +732,16 @@ digraph AKU_QSP {
   UPSTREAM -> HPLA [color="#e63946", penwidth=2];
   UPSTREAM -> TYR_HIGH [color="#e63946", penwidth=2.5];
   HGA_DOWN -> SHGA_DOWN [color="#457b9d"];
-  OAT_COMP -> SHGA_DOWN [label="blunts serum fall", color="#e63946", style=dashed, penwidth=2];
+  OAT_COMP -> SHGA_DOWN [arrowhead=tee, label="blunts serum fall", color="#e63946", style=dashed, penwidth=2];
   HPP -> OAT_COMP [color="#e63946", style=dashed];
   HPLA -> OAT_COMP [color="#e63946", style=dashed];
-  OAT_COMP -> CL_HGA [color="#e63946", style=dashed, penwidth=2];
+  OAT_COMP -> CL_HGA [arrowhead=tee, color="#e63946", style=dashed, penwidth=2];
   HGA_DOWN -> DIVERG [color="#01579b", penwidth=2];
   SHGA_DOWN -> DIVERG [color="#01579b", penwidth=2];
-  DIVERG -> PIG_RATE [label="use −92.6%, not −99.7%", color="#01579b", penwidth=2.5];
-  SHGA_DOWN -> HGA_PL [color="#457b9d", penwidth=2];
+  DIVERG -> PIG_RATE [label="use serum −97.5%, not urine −99.5%", color="#01579b", penwidth=2.5];
+  SHGA_DOWN -> HGA_PL [arrowhead=tee, color="#457b9d", penwidth=2];
   PIG_RATE -> POLY [label="rate only, never the stock", color="#457b9d", penwidth=2.5];
-  HGD_RES -> HGA [label="residual disposal", color="#457b9d", style=dashed];
+  HGD_RES -> HGA [arrowhead=tee, label="residual disposal", color="#457b9d", style=dashed];
 
   /* tyrosinaemia arm */
   TYR_HIGH -> TYR_CEIL [dir=both, color="#e65100", penwidth=2];
@@ -756,8 +759,8 @@ digraph AKU_QSP {
   TYR_HIGH -> NEUROCOG [color="#e63946", style=dashed];
   TYR_MON -> DIET_RX [color="#457b9d", penwidth=2];
   TYR_MON -> KERATO_REV [color="#457b9d"];
-  KERATO_REV -> KERATO [label="resolves", color="#457b9d", penwidth=2];
-  DIET_RX -> TYR_HIGH [label="the only effective lever", color="#457b9d", penwidth=2.5];
+  KERATO_REV -> KERATO [arrowhead=tee, label="resolves", color="#457b9d", penwidth=2];
+  DIET_RX -> TYR_HIGH [arrowhead=tee, label="the only effective lever", color="#457b9d", penwidth=2.5];
   NT_DOSE -> LFT_PLT [color="#e63946", style=dashed];
   TYR_HIGH -> PHE_LOW [color="#e63946", style=dashed];
   AA_SUPP -> PHE_LOW [color="#e63946", style=dashed];
@@ -765,9 +768,9 @@ digraph AKU_QSP {
 
   /* future therapy comparators */
   GENE_TX -> HGD_ENZ [label="restores disposal,\nno Tyr rise", color="#457b9d", style=dashed, penwidth=2];
-  ERT -> HGA_PL [color="#457b9d", style=dashed];
+  ERT -> HGA_PL [arrowhead=tee, color="#457b9d", style=dashed];
   CHAPERONE -> HGD_RES [color="#457b9d", style=dashed];
-  HGA_DEG -> HGA_PL [color="#457b9d", style=dashed];
+  HGA_DEG -> HGA_PL [arrowhead=tee, color="#457b9d", style=dashed];
   IDEAL -> HGA_PL [label="isolates the Tyr penalty", color="#004d40", style=dashed, penwidth=2];
   SCREEN -> AGE_INIT [label="moves initiation to infancy", color="#457b9d", penwidth=2.5];
 

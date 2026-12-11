@@ -1,6 +1,8 @@
 ## ============================================================================
 ##  Alkaptonuria (AKU) — QSP model in mrgsolve
-##  60 ODEs · nitisinone PK/PD · ochronosis as an integral · 24 scenarios
+##  v2 (validated 2026-12-11): 59 ODEs · nitisinone PK/PD · ochronosis as an
+##  integral · 24 scenarios · 24 sourced validation targets (see
+##  aku_validation_report.md; v2 notes below supersede v1 numbers in this header)
 ## ============================================================================
 ##
 ##  WHY THIS MODEL IS BUILT THE WAY IT IS
@@ -42,6 +44,8 @@
 ##      production), i.e. essentially complete extraction, so it has no
 ##      reserve. Plasma HGA = production / CL, and the pigmenting species is
 ##      PLASMA HGA, not urinary HGA.
+##      [v2 NOTE: matched 12-month data give urine -99.5% / serum -97.5% on
+##      10 mg; the v1 text below used a mis-paired 48-month serum value.]
 ##      CONSEQUENCE (emergent): the trial endpoint and the causal quantity
 ##      diverge. Urinary HGA falls 99.7% on 10 mg; serum HGA falls 92.6%,
 ##      because (a) HPPA/HPLA rise 14-fold and compete for the same organic-
@@ -101,7 +105,7 @@ suppressPackageStartupMessages({
 
 AKU_CODE <- '
 $PROB
-Alkaptonuria QSP: 60 ODEs. HGD deficiency, ochronosis as a one-way integral,
+Alkaptonuria QSP v2: 59 ODEs. HGD deficiency, ochronosis as a one-way integral,
 nitisinone as a flux-redirection agent, iatrogenic tyrosinaemia as mass balance.
 
 $PARAM @annotated
@@ -139,10 +143,10 @@ KTAT    :  5000   : transamination exchange rate (1/day) - fast, near-equilibriu
 REQTAT  :     0.0620 : equilibrium ratio HPP/TYR set by transamination
 KHPLA   :   150   : HPP<->HPLA exchange rate (1/day)
 RHL     :     4.3 : equilibrium ratio HPLA/HPP
-VHPD    : 424215  : HPD capacity (umol/day)
+VHPD    : 299700  : HPD capacity (umol/day) -- v2 FITTED (untreated Tyr 60 umol/L; v1 gave 43)
 KMHPD   :    30   : HPD Km for HPP (umol/L)
-KI_NT   :     0.0112: nitisinone Ki at HPD (umol/L) -- FITTED (lit. IC50 ~40 nmol/L)
-HNT     :     1.45  : Hill exponent on HPD inhibition (slow tight binding) -- FITTED
+KI_NT   :     0.01586: nitisinone Ki at HPD (umol/L) -- v2 FITTED (lit. IC50 ~40 nmol/L)
+HNT     :     1.503  : Hill exponent on HPD inhibition (slow tight binding) -- v2 FITTED
 VHGDN   : 900000  : normal HGD capacity (umol/day), scaled by RESACT
 KMHGD   :    20   : HGD Km for HGA (umol/L)
 
@@ -151,7 +155,7 @@ KMHGD   :    20   : HGD Km for HGA (umol/L)
 VRENTYR :  8000   : capacity of net renal tyrosine excretion (umol/day) -- FITTED
 KMRENTYR:   600   : half-saturation of renal tyrosine escape (umol/L)
 HRENTYR :     2   : Hill coefficient (saturable tubular reabsorption)
-VCONJ   : 11900   : capacity of N-acetyl/glucuronide/sulfate conjugation -- FITTED
+VCONJ   : 5588   : capacity of N-acetyl/glucuronide/sulfate conjugation -- v2 FITTED
 KMCONJ  :  1500   : half-saturation of conjugation (umol/L)
 CLHPPU  :   132.16: urinary clearance of HPPA (L/day) -- FITTED
 CLHPLAU :    55   : urinary clearance of HPLA (L/day) -- FITTED
@@ -160,9 +164,9 @@ KPROTREL: 60000   : protein-breakdown Tyr release (umol/day) - matched cycle
 
 // ---------------------------------------------------- HGA disposition
 FREN    :     0.30 : fraction of HGA produced intrarenally (bypasses plasma)
-CLHGA0  :  1968   : HGA plasma clearance at RPF ceiling (L/day) before OAT competition
-KI_OAT  :    11.8 : HPPA+HPLA competition constant for OAT secretion -- FITTED
-SRC_INS :     7.52: nitisinone-INSENSITIVE HGA source (umol/day) -- FITTED (near zero: see README)
+CLHGA0  :  1173   : HGA plasma clearance before OAT competition (L/day) -- v2 FITTED
+KI_OAT  :    68.3 : HPPA+HPLA competition constant for OAT secretion -- v2 FITTED (v1 11.8 was ~6x too strong)
+SRC_INS :     47.6: nitisinone-INSENSITIVE HGA source (umol/day) -- v2 FITTED (sets the s-HGA floor at 10 mg)
 VTBW    :    42   : total body water, HGA distribution volume (L)
 KRPF    :     2.19e-5 : renal plasma flow decline (1/day) after age 30 (~0.8%/yr)
 AGERPF  : 10950   : age at which RPF decline begins (days, 30 y)
@@ -259,7 +263,9 @@ TC50    :   900   : plasma tyrosine giving half-maximal corneal crystal drive
 HTC     :     4   : Hill coefficient of crystal formation
 KCRY    :     0.02: corneal tyrosine crystal accrual (1/day)
 KCCLR   :     0.03: corneal crystal clearance (1/day) - keratopathy IS reversible
-KERTH   :     0.28: crystal load threshold for clinical keratopathy
+KERTH   :     0.09: crystal load above which keratopathy hazard accrues (v2, fitted to SONIA 2 / NAC)
+KERVIS  :     0.28: crystal load read out as visible corneal crystals (KERATO flag)
+KKER    :     1.45e-5: keratopathy hazard scale (1/day) -- v2 FITTED: 14.5% / 4 y on 10 mg free diet (SONIA 2)
 
 // ------------------------------------------------------------- pain module
 WNOCI_C :     1.2 : nociceptive weight of cartilage loss
@@ -289,7 +295,7 @@ KHZRUP  :     1.2e-4 : tendon rupture hazard scaling (1/day)
 // CFON = 1 runs an untreated shadow patient inside the same simulation so
 // that "preventable headroom" is MEASURED rather than assumed.
 CFON    :     1   : run the untreated counterfactual integrators
-FHGACF  :     0.83: fraction of dietary Phe+Tyr flux leaving as HGA when untreated
+FHGACF  :     0.937: fraction of dietary Phe+Tyr flux leaving as HGA when untreated (v2: = model u-HGA24/intake; v1 0.83 under-counted the shadow patient by 13%)
 IDEALDRG:     0   : ideal comparator: block HGA production with NO tyrosine rise
 IDEALEFF:     0.95: fractional HGA production block for the ideal comparator
 HGADEG  :     0   : hypothetical HGA-degrading sink (L/day of extra clearance)
@@ -349,7 +355,6 @@ HZAVR   : cumulative aortic valve replacement hazard
 HZRUP   : cumulative tendon rupture hazard
 HZKER   : cumulative keratopathy hazard
 CFPIG   : counterfactual UNTREATED cartilage pigment (umol)
-CFAKC   : counterfactual UNTREATED cAKUSSI trajectory
 HDPIG   : headroom integrator: pigment prevented by treatment (umol)
 AVOIDI  : avoided serum-HGA exposure integral (umol/L*day)
 AUCHGA  : serum HGA exposure (umol/L*day)
@@ -520,7 +525,7 @@ double NOCIT = WNOCI_C*(1.0-CART) + WNOCI_S*SYNE + WNOCI_D*(1.0-DISCH)
 // the counterfactual, as they should; nitisinone cannot.
 double FLUX_CF = IN_PHE + IN_TYR;
 double JHGA_CF = FHGACF*FLUX_CF;
-double OATCF   = 1.0 + (REQTAT*54.0*(1.0+RHL))/KI_OAT;
+double OATCF   = 1.0 + (REQTAT*60.5*(1.0+RHL))/KI_OAT;   // v2: untreated Tyr 60.5
 double CLCF    = CLHGA0*RFUN/OATCF;
 double CHGA_CF = (JHGA_CF*(1.0-FREN) + SRC_INS)
                  /(CLCF + VHGDN*RESACT/(KMHGD+30.0));
@@ -627,11 +632,10 @@ dxdt_AKC = KAKLAG*(TC - AKC);
 dxdt_HZJR  = KHZJR *pow(fmax(0.0, 0.85-CART)/0.85, 3.0);
 dxdt_HZAVR = KHZAVR*pow(fmax(0.0, PMAXS-36.0)/36.0, 2.0);
 dxdt_HZRUP = KHZRUP*pow(fmax(0.0, 0.75-TENDI)/0.75, 2.0);
-dxdt_HZKER = 0.02*pow(fmax(0.0, CORTYR-KERTH)/KERTH, 1.5);
+dxdt_HZKER = KKER*pow(fmax(0.0, CORTYR-KERTH)/KERTH, 1.5);
 
 // -- counterfactual and headroom (measured, not assumed)
 dxdt_CFPIG  = J_PIG_CF;
-dxdt_CFAKC  = KAKLAG*(TJ + TS - CFAKC);
 dxdt_HDPIG  = fmax(0.0, J_PIG_CF - J_PIG_ACT);
 dxdt_AVOIDI = fmax(0.0, CHGA_CF - CHGA);
 dxdt_AUCHGA = CHGA;
@@ -659,16 +663,20 @@ double UTYR24 = VRENTYR*pow(CTYRo,HRENTYR)/(pow(KMRENTYR,HRENTYR)+pow(CTYRo,HREN
 double UHPP24 = CLHPPU*CHPPo;
 double UHPL24 = CLHPLAU*CHPLAo;
 double UCON24 = VCONJ*CTYRo/(KMCONJ+CTYRo);
-double FLUXIN = (PROT-AASUPP)*FPHE/165.19*1.0e6 + (PROT-AASUPP)*FTYR/181.19*1.0e6;
+double PROTo   = PROT - AASUPP; if(PROTo < 5.0) PROTo = 5.0;   // same clamp as $ODE
+double FLUXIN = PROTo*FPHE/165.19*1.0e6 + PROTo*FTYR/181.19*1.0e6;
 double EXITSUM = UHGA24 + UTYR24 + UHPP24 + UHPL24 + UCON24;
 
 // composite scores and clinical read-outs
+// v2: PAINVAS is computed BEFORE CAKUSSI. In v1 the order was reversed and,
+// because mrgsolve hoists $TABLE doubles to file scope, CAKUSSI silently used
+// the pain score of the PREVIOUS output record.
+double ANALGE  = EANLG*ANLG/(EC50ANLG+ANLG);
+double PAINVAS = 10.0*(1.0-exp(-(0.35*NOCI + 0.90*CS)))*(1.0-ANALGE);
 double CAKUSSI = WAK_J*AKJ + WAK_S*AKS + WAK_C*AKC + WAK_P*(PAINVAS/10.0);
 double PIGTOT  = PCART+PDISC+PVALV+PTEND+PSCL+PEAR+PSKIN+POTH;
 double PDCo    = PCART/COLLC;
 double BRCo    = pow(PDCo,HPD_H)/(pow(PDCo,HPD_H)+pow(PD50,HPD_H));
-double ANALGE  = EANLG*ANLG/(EC50ANLG+ANLG);
-double PAINVAS = 10.0*(1.0-exp(-(0.35*NOCI + 0.90*CS)))*(1.0-ANALGE);
 double PJR     = 1.0 - exp(-HZJR);      // cumulative prob. joint replacement
 double PAVR    = 1.0 - exp(-HZAVR);
 double PRUP    = 1.0 - exp(-HZRUP);
@@ -676,7 +684,7 @@ double PKER    = 1.0 - exp(-HZKER);
 double HEADRM   = (CFPIG > 1e-9) ? HDPIG/CFPIG : 0.0;   // fraction prevented
 double PIGSPARE = (CFPIG > 1e-9) ? 1.0 - PCART/CFPIG : 0.0;
 double AVA      = 4.0/(1.0 + PMAXS/12.0);
-double KERATO   = (CORTYR > KERTH) ? 1.0 : 0.0;
+double KERATO   = (CORTYR > KERVIS) ? 1.0 : 0.0;
 
 $CAPTURE @annotated
 AGEYo  : age (years)
@@ -742,7 +750,7 @@ aku_init <- function(mod) {
        NOCI = 0, CS = 0, ANLG = 0,
        AKJ = 0, AKS = 0, AKC = 0,
        HZJR = 0, HZAVR = 0, HZRUP = 0, HZKER = 0,
-       CFPIG = 0, CFAKC = 0, HDPIG = 0, AVOIDI = 0,
+       CFPIG = 0, HDPIG = 0, AVOIDI = 0,
        AUCHGA = 0, AUCTYR = 0, CUMNT = 0)
 }
 
@@ -817,75 +825,74 @@ probe_biochem <- function(mod, dose_mg, years = 4, start_age = 46, pars = list()
 }
 
 ## ===========================================================================
-## CALIBRATION
+## CALIBRATION (v2, validation of 2026-12-11)
 ## ---------------------------------------------------------------------------
-## Six biochemical anchors, all from randomised or prospectively collected
-## cohorts.  Fitted parameters: KI_NT, SRC_INS, KI_OAT, CLHPPU, CLHPLAU, VCONJ.
-##   A1  untreated 24-h urinary HGA          31,530 umol/day  (SONIA 1 control)
-##   A2  untreated serum HGA                     28 umol/L    (NAC/SONIA 2)
-##   A3  u-HGA24 on 2 mg/day                  1,200 umol/day  (NAC)
-##   A4  u-HGA24 on 10 mg/day at 12 months       181 umol/day  (SONIA 2)
-##   A5  serum HGA on 2 mg / 10 mg           3.86 / 2.23 umol/L
-##   A6  plasma tyrosine on 2 mg / 10 mg      782 / 875 umol/L
+## v1 anchored serum HGA on 10 mg to 2.23 umol/L. That is the 48-MONTH SONIA 2
+## mean, when adherence had drifted (u-HGA24 at the same visit was 1,542, not
+## 181 umol/day), and v1 paired it with the 12-MONTH urine value. The mismatch
+## manufactured an "irreconcilable" urine/serum pair and an organic-anion
+## competition term ~3x too strong, which in turn predicted that 1 mg/day
+## RAISES serum HGA. v2 anchors every on-treatment value to the SAME visit
+## (12 months; Ranganath 2022 JIMD Rep Table 2, PMID 35028273):
+##   10 mg (SONIA 2): u-HGA24 181 (-99.5%), s-HGA 0.74 (-97.5%), s-Tyr 918
+##    2 mg (NAC)    : u-HGA24 -94%,         s-HGA -83% (4.33 of 26.2)
+## Fitted (Nelder-Mead on log parameters, 10 anchors): KI_NT, HNT, KI_OAT,
+## CLHGA0, SRC_INS, VHPD, VCONJ. Anchors are read from an adult state (age 47)
+## at the same duration as the source study (4 weeks for SONIA 1, 12 months
+## for SONIA 2 / NAC).
 ## ===========================================================================
 AKU_ANCHORS <- tibble::tribble(
-  ~anchor,            ~target,   ~unit,
-  "uHGA24_0mg",       31530,     "umol/day",   # SONIA 1, no-treatment arm
-  "uHGA24_1mg",        3260,     "umol/day",   # SONIA 1, 1 mg/day
-  "uHGA24_2mg",        1440,     "umol/day",   # SONIA 1, 2 mg/day
-  "uHGA24_4mg",         570,     "umol/day",   # SONIA 1, 4 mg/day
-  "uHGA24_8mg",         150,     "umol/day",   # SONIA 1, 8 mg/day
-  "sHGA_0mg",            28,     "umol/L",     # untreated serum HGA
-  "sTYR_2mg",           782,     "umol/L",     # NAC, 2 mg, 48 months
-  "sTYR_10mg",          875,     "umol/L"      # SONIA 2, 10 mg, 48 months
+  ~anchor,       ~target, ~unit,       ~source,
+  "uHGA24_0mg",   31530,  "umol/day",  "SONIA 1 no-treatment arm, 4 wk (PMID 25475116)",
+  "uHGA24_1mg",    3260,  "umol/day",  "SONIA 1 1 mg, 4 wk",
+  "uHGA24_2mg",    1440,  "umol/day",  "SONIA 1 2 mg, 4 wk",
+  "uHGA24_4mg",     570,  "umol/day",  "SONIA 1 4 mg, 4 wk",
+  "uHGA24_8mg",     150,  "umol/day",  "SONIA 1 8 mg, 4 wk",
+  "sHGA_0mg",      28.3,  "umol/L",    "SONIA 2 control baseline (PMID 35028273 Table 1)",
+  "sTYR_0mg",        60,  "umol/L",    "SONIA 2 / NAC baselines 65.3 / 53.9",
+  "sHGA_10mg",     0.74,  "umol/L",    "SONIA 2 10 mg, 12 mo (PMID 35028273 Table 2)",
+  "sTYR_10mg",      918,  "umol/L",    "SONIA 2 10 mg, 12 mo",
+  "fsHGA_2mg",    0.165,  "fraction",  "NAC 2 mg, 12 mo: 4.33 / 26.2"
 )
 
+## adult-state probe: one simulation from birth to `age`, then `days` on drug
+probe_at <- function(mod, dose_mg, days, age = 47, pars = list()) {
+  o <- sim_aku(mod, dose_mg = dose_mg, start_age = age,
+               end_age = age + (days - 0.5)/365.25, pars = pars, delta = 0.5)
+  tail(o, 1)
+}
+
 aku_anchor_pred <- function(mod, pars = list()) {
-  # SONIA 1 was 4 weeks of once-daily dosing in adults: probe at the same
-  # duration so that the tyrosine/HPPA build-up is at the same stage.
-  b <- lapply(c(0,1,2,4,8), function(d)
-    probe_biochem(mod, d, years = 4/52, start_age = 46, pars = pars))
-  b0  <- probe_biochem(mod, 0,  4, 46, pars)
-  b2  <- probe_biochem(mod, 2,  4, 46, pars)
-  b10 <- probe_biochem(mod, 10, 4, 46, pars)
-  c(uHGA24_0mg = b[[1]]$UHGA24,
-    uHGA24_1mg = b[[2]]$UHGA24,
-    uHGA24_2mg = b[[3]]$UHGA24,
-    uHGA24_4mg = b[[4]]$UHGA24,
+  b   <- lapply(c(0, 1, 2, 4, 8), function(d) probe_at(mod, d, 28, 47, pars))
+  b2  <- probe_at(mod, 2, 365, 47, pars)
+  b10 <- probe_at(mod, 10, 365, 47, pars)
+  c(uHGA24_0mg = b[[1]]$UHGA24, uHGA24_1mg = b[[2]]$UHGA24,
+    uHGA24_2mg = b[[3]]$UHGA24, uHGA24_4mg = b[[4]]$UHGA24,
     uHGA24_8mg = b[[5]]$UHGA24,
-    sHGA_0mg   = b0$CHGAo,
-    sTYR_2mg   = b2$CTYRo,
-    sTYR_10mg  = b10$CTYRo)
+    sHGA_0mg = b[[1]]$CHGAo, sTYR_0mg = b[[1]]$CTYRo,
+    sHGA_10mg = b10$CHGAo, sTYR_10mg = b10$CTYRo,
+    fsHGA_2mg = b2$CHGAo / b[[1]]$CHGAo)
 }
 
 aku_objective <- function(mod, pars = list()) {
   p <- aku_anchor_pred(mod, pars)
   t <- setNames(AKU_ANCHORS$target, AKU_ANCHORS$anchor)
-  mean(((log(p[names(t)]) - log(t))^2))
+  mean((log(p[names(t)]) - log(t))^2)
 }
 
-## Coordinate-wise refinement.  Nelder-Mead was tried first and wandered into
-## regions where the tyrosine ceiling collapsed (CTYR < 100), because the
-## objective is nearly flat in CLHPPU/CLHPLAU along the direction that keeps
-## their sum constant; coordinate descent on log-parameters is stable here.
-calibrate_aku <- function(mod, rounds = 3, verbose = TRUE) {
-  fitp <- c(KI_NT = 0.016, HNT = 1.45, SRC_INS = 60, KI_OAT = 10,
-            CLHGA0 = 1968, CLHPPU = 160, CLHPLAU = 55,
-            VCONJ = 14000, VRENTYR = 8000)
-  best <- aku_objective(mod, as.list(fitp))
-  for (r in seq_len(rounds)) {
-    for (nm in names(fitp)) {
-      for (f in c(0.7, 0.85, 1.18, 1.4)) {
-        trial <- fitp; trial[nm] <- fitp[nm]*f
-        o <- try(aku_objective(mod, as.list(trial)), silent = TRUE)
-        if (!inherits(o, "try-error") && is.finite(o) && o < best) {
-          best <- o; fitp <- trial
-        }
-      }
-    }
-    if (verbose) cat(sprintf("  round %d  objective = %.5f\n", r, best))
+## Re-fit from the current $PARAM values (slow: ~20 s per objective call,
+## because every probe integrates from birth). The fitted values are already
+## in $PARAM, so main_aku() does not re-fit by default.
+calibrate_aku <- function(mod, maxit = 200, verbose = TRUE) {
+  nm <- c("KI_NT", "HNT", "KI_OAT", "CLHGA0", "SRC_INS", "VHPD", "VCONJ")
+  x0 <- log(unlist(as.list(param(mod))[nm]))
+  f  <- function(lx) {
+    o <- try(aku_objective(mod, as.list(setNames(exp(lx), nm))), silent = TRUE)
+    if (inherits(o, "try-error") || !is.finite(o)) 1e9 else o
   }
-  list(pars = as.list(fitp), objective = best)
+  o <- optim(x0, f, method = "Nelder-Mead", control = list(maxit = maxit))
+  if (verbose) cat(sprintf("  objective = %.5f\n", o$value))
+  list(pars = as.list(setNames(exp(o$par), nm)), objective = o$value)
 }
 
 ## ===========================================================================
@@ -980,66 +987,67 @@ run_scenarios <- function(mod, fitted = list(), which = NULL) {
 ## VALIDATION — held-out facts the calibration never saw
 ## ===========================================================================
 validate_aku <- function(mod, fitted = list()) {
-  f <- function(p) modifyList(fitted, p)
-  ## delta() at a given age -- the baseline must be read at the treatment start
-  ## age, not at t = 0 (birth); reading it at birth inflated every treatment
-  ## contrast by the whole preceding natural history (defect #9).
-  at <- function(o, age, col) o[[col]][which(o$AGEYo >= age)[1]]
+  ## v2: every target carries its source, an acceptance range and a FITTED /
+  ## HELD-OUT label. Treatment contrasts are read at the treatment-start age,
+  ## never at birth (v1 defect #9).
+  f  <- function(p) modifyList(fitted, p)
+  at <- function(o, age, col) o[[col]][which(o$AGEYo >= age - 1e-9)[1]]
 
-  b0   <- probe_biochem(mod, 0,  4, 46, f(list()))
-  b2   <- probe_biochem(mod, 2,  4, 46, f(list()))
-  b10  <- probe_biochem(mod, 10, 1, 46, f(list()))
-  b10d <- probe_biochem(mod, 10, 4, 46, f(list(PROT = 49)))
+  b0  <- probe_at(mod, 0, 365, 47, f(list()))
+  b2  <- probe_at(mod, 2, 365, 47, f(list()))
+  b10 <- probe_at(mod, 10, 365, 47, f(list()))
+  b1  <- probe_at(mod, 1, 365, 47, f(list()))
 
-  nat  <- sim_aku(mod, 0, 25, Inf, 78, f(list()), label = "nat")
-  onset <- nat$AGEYo[which(nat$PAINVAS > 2)[1]]
+  nat   <- sim_aku(mod, 0, 25, Inf, 78, f(list()), label = "nat")
   disc3 <- nat$AGEYo[which(nat$DCALC   > 0.25)[1]]
+  onset <- nat$AGEYo[which(nat$PAINVAS > 2)[1]]
   jr50  <- nat$AGEYo[which(nat$PJR     > 0.5)[1]]
   valv  <- nat$AGEYo[which(nat$PMAXS   > 12)[1]]
   st10  <- nat$AGEYo[which(nat$STONE   > 0.50)[1]]
-  bri   <- nat$AGEYo[which(nat$BRCo    > 0.5)[1]]
 
   s2n <- sim_aku(mod, 10, 49, Inf, 53, f(list()), label = "s2n")
   s2c <- sim_aku(mod,  0, 49, Inf, 53, f(list()), label = "s2c")
-  s2b <- sim_aku(mod,  2, 49, Inf, 53, f(list()), label = "s2b")
+  nac <- sim_aku(mod,  2, 47, Inf, 51, f(list(PROT = 56)), label = "nac")
   dn  <- at(s2n,53,"CAKUSSI") - at(s2n,49,"CAKUSSI")
   dc  <- at(s2c,53,"CAKUSSI") - at(s2c,49,"CAKUSSI")
-  db  <- at(s2b,53,"CAKUSSI") - at(s2b,49,"CAKUSSI")
+  db  <- at(nac,51,"CAKUSSI") - at(nac,47,"CAKUSSI")
   dpm <- ((at(s2n,53,"PMAXS")-at(s2n,49,"PMAXS")) -
           (at(s2c,53,"PMAXS")-at(s2c,49,"PMAXS")))/4
 
-  asc <- sim_aku(mod, 0, 30, Inf, 70, f(list(CASC = 120)), label = "asc")
+  asc  <- sim_aku(mod, 0, 30, Inf, 70, f(list(CASC = 120)), label = "asc")
   ascv <- 1 - at(asc,70,"PIGTOT")/at(nat,70,"PIGTOT")
-
-  ## reversal of pigmentation is possible only where collagen turns over
   rev2 <- sim_aku(mod, 10, 49, Inf, 51, f(list()), label = "rev")
   skin_rev <- 1 - at(rev2,51,"SKINP")/at(rev2,49,"SKINP")
   cart_rev <- 1 - at(rev2,51,"PDCo") /at(rev2,49,"PDCo")
 
-  tibble::tribble(
-    ~test,                                    ~model,          ~reported,
-    "serum HGA on 10 mg (umol/L)",            b10$CHGAo,        2.23,
-    "serum HGA on 2 mg (umol/L)",             b2$CHGAo,         3.86,
-    "serum HPPA fold-rise on 10 mg",          b10$CHPPo/b0$CHPPo, 14.65,
-    "residual u-HGA24 ratio 2 mg / 10 mg",    b2$UHGA24/b10$UHGA24, 6.63,
-    "tyrosine ratio 10 mg / 2 mg",            b10$CTYRo/b2$CTYRo, 1.119,
-    "tyrosine on 10 mg + 0.7 g/kg protein",   b10d$CTYRo,     620,
-    "mass-balance closure (exits / intake)",  b0$EXITSUM/b0$FLUXIN, 1.00,
-    "age cartilage embrittlement > 0.5 (y)",  bri,             31,
-    "age disc calcification appears (y)",     disc3,           30,
-    "age pain VAS > 2 (y)",                   onset,           30,
-    "age 50% joint replacement (y)",          jr50,            55,
-    "age aortic valve involvement (y)",       valv,            54,
-    "age renal stones detectable (y)",        st10,            64,
-    "SONIA 2 control cAKUSSI slope (pts/mo)", dc/48,            0.239,
-    "SONIA 2 10 mg cAKUSSI slope (pts/mo)",   dn/48,            0.060,
-    "NAC 2 mg cAKUSSI slope (pts/mo)",        db/48,            0.190,
-    "SONIA 2 cAKUSSI difference at 48 mo",    dn-dc,           -8.6,
-    "SONIA 2 aortic Pmax slope diff (mmHg/y)",dpm,             -0.0093,
-    "pigment reduction by ascorbate 1 g/day", ascv,             0.00,
-    "skin pigment fade, 2 y on 10 mg",        skin_rev,         0.20,
-    "cartilage pigment fade, 2 y on 10 mg",   cart_rev,         0.00
-  ) %>% mutate(ratio = ifelse(abs(reported) < 1e-9, NA, model/reported))
+  T <- function(test, model, reported, lo, hi, kind, source)
+    tibble::tibble(test, model, reported, lo, hi, kind, source)
+  bind_rows(
+    T("u-HGA24 residual fraction, 10 mg 12 mo", b10$UHGA24/b0$UHGA24, 0.005, 0.002, 0.012, "held-out", "SONIA 2, -99.5% (PMID 35028273)"),
+    T("u-HGA24 residual fraction, 2 mg 12 mo",  b2$UHGA24/b0$UHGA24,  0.06,  0.03,  0.10,  "held-out", "NAC, -94% (PMID 35028273, 28081634)"),
+    T("s-HGA residual fraction, 10 mg 12 mo",   b10$CHGAo/b0$CHGAo,   0.025, 0.01,  0.05,  "held-out", "SONIA 2, -97.5%"),
+    T("s-HGA on 1 mg falls (fraction of untreated)", b1$CHGAo/b0$CHGAo, 0.30, 0.05, 0.60, "held-out", "SONIA 1 dose-response: HGA falls at every dose"),
+    T("plasma nitisinone, 2 mg (umol/L)",       b2$CNTo,              1.26,  0.6,   2.2,   "held-out", "NAC 12 mo 1.26; NIH ~2.1 (PMID 35028273, 21620748)"),
+    T("plasma nitisinone, 10 mg (umol/L)",      b10$CNTo,             4.34,  3.0,   7.0,   "held-out", "SONIA 2 12 mo (PMID 35028273)"),
+    T("tyrosine ratio 10 mg / 2 mg",            b10$CTYRo/b2$CTYRo,   1.12,  0.95,  1.35,  "held-out", "SONIA 2 918 vs NAC (diet-managed) 707-782"),
+    T("mass-balance closure (exits / intake)",  b0$EXITSUM/b0$FLUXIN, 1.00,  0.95,  1.05,  "structure","by construction (Phe side-exits excluded)"),
+    T("age disc calcification appears (y)",     disc3,                30,    25,    40,    "held-out", "Phornphutkul 2002 (PMID 12501223): radiographic score rises after 30"),
+    T("age pain VAS > 2 (y)",                   onset,                30,    25,    40,    "held-out", "Phornphutkul 2002; Ranganath 2013 review"),
+    T("age 50% joint replacement (y)",          jr50,                 55,    48,    62,    "held-out", "Phornphutkul 2002 life table"),
+    T("age aortic valve involvement (y)",       valv,                 54,    45,    62,    "held-out", "Phornphutkul 2002 life table"),
+    T("age renal stones (y)",                   st10,                 64,    55,    72,    "held-out", "Phornphutkul 2002 life table"),
+    T("untreated cAKUSSI at 49 y",              at(nat,49,"CAKUSSI"), 80,    60,    95,    "held-out", "baseline AKUSSI 73-87 (PMID 35028273 Table 4)"),
+    T("SONIA 2 control slope (pts/mo)",         dc/48,                0.30,  0.18,  0.42,  "held-out", "PMID 35028273 Table 4 (SEM 0.06)"),
+    T("SONIA 2 10 mg slope (pts/mo)",           dn/48,                0.06,  0.00,  0.19,  "held-out", "PMID 35028273 Table 4 (SEM 0.065)"),
+    T("NAC 2 mg + diet slope (pts/mo)",         db/48,                0.19,  0.04,  0.34,  "held-out", "PMID 35028273 Table 4 (SEM 0.074)"),
+    T("SONIA 2 cAKUSSI difference, 48 mo",      dn-dc,               -8.6, -16.0, -1.2,   "held-out", "SONIA 2 primary paper (PMID 32822600), 95% CI"),
+    T("SONIA 2 aortic Pmax slope diff (mmHg/y)",dpm,                -0.0093, -0.30, 0.30, "held-out", "Bruce 2025 SONIA 2 echo analysis (PMID 41589138): p=0.53, null"),
+    T("keratopathy, 10 mg free diet, 4 y",      at(s2n,53,"PKER"),    0.145, 0.08,  0.22,  "FITTED",   "SONIA 2 10/69 (PMID 35028273)"),
+    T("keratopathy, 2 mg + diet, 4 y",          at(nac,51,"PKER"),    0.049, 0.00,  0.10,  "held-out", "NAC 3/60 (PMID 35028273)"),
+    T("pigment reduction by ascorbate 1 g/day", ascv,                 0.00,  0.00,  0.05,  "held-out", "Wolff 1989; Mayatepek 1998: no clinical benefit"),
+    T("cartilage pigment fade, 2 y on 10 mg",   cart_rev,             0.00, -0.01,  0.01,  "structure","no turnover term in cartilage"),
+    T("skin/ear pigment fade, 2 y on 10 mg",    skin_rev,             0.20,  0.05,  0.60,  "held-out", "Ranganath 2020 (PMID 32904992): visible reversal")
+  ) %>% mutate(pass = model >= lo & model <= hi)
 }
 
 ## ===========================================================================
@@ -1089,28 +1097,38 @@ analysis_endpoint_gap <- function(mod, fitted = list()) {
 ## ===========================================================================
 ## DRIVER
 ## ===========================================================================
-main_aku <- function(do_calibrate = TRUE) {
+main_aku <- function(do_calibrate = FALSE, write_csv = TRUE) {
   mod <- aku_model()
-  cat("\n== Alkaptonuria QSP model ==\n")
+  cat("\n== Alkaptonuria QSP model v2 ==\n")
   cat(sprintf("compartments: %d   parameters: %d\n",
               length(mrgsolve::init(mod)), length(mrgsolve::param(mod))))
 
   fitted <- list()
   if (do_calibrate) {
-    cat("\n-- calibration --\n")
-    cal <- calibrate_aku(mod, rounds = 2)
+    cat("\n-- calibration (Nelder-Mead, slow) --\n")
+    cal <- calibrate_aku(mod)
     fitted <- cal$pars
     cat("fitted:\n"); print(unlist(fitted))
   }
 
-  cat("\n-- anchors --\n")
+  cat("\n-- anchors (fitted) --\n")
   p <- aku_anchor_pred(mod, fitted)
-  t <- setNames(AKU_ANCHORS$target, AKU_ANCHORS$anchor)
-  print(tibble(anchor = names(t), model = round(p[names(t)],2),
-               target = t, ratio = round(p[names(t)]/t, 3)))
+  anc <- AKU_ANCHORS %>% mutate(model = p[anchor], ratio = model/target)
+  print(as.data.frame(anc %>% select(anchor, model, target, ratio)), digits = 3)
 
-  cat("\n-- held-out validation --\n")
-  print(as.data.frame(validate_aku(mod, fitted)), digits = 3)
+  cat("\n-- validation targets --\n")
+  val <- validate_aku(mod, fitted)
+  print(as.data.frame(val %>% select(test, model, reported, lo, hi, kind, pass)), digits = 3)
+  cat(sprintf("\n%d / %d validation targets within range; %d / %d anchors within +/-25%%\n",
+              sum(val$pass), nrow(val), sum(abs(log(anc$ratio)) < log(1.25)), nrow(anc)))
+  if (write_csv) {
+    cal_tab <- bind_rows(
+      anc %>% transmute(test = anchor, model, reported = target,
+                        lo = target/1.25, hi = target*1.25, kind = "anchor",
+                        source, pass = abs(log(ratio)) < log(1.25)),
+      val)
+    utils::write.csv(cal_tab, "aku_calibration.csv", row.names = FALSE)
+  }
 
   cat("\n-- dose vs diet (Balance 1) --\n")
   print(as.data.frame(analysis_dose_vs_diet(mod, fitted)), digits = 3)

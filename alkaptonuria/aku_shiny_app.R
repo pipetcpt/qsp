@@ -7,9 +7,9 @@
 ##               size, so DOSE sets HGA and DIET sets tyrosine
 ##    Balance 2  the toxic branch is ~1.5e-5 of the flux and is one-way, so
 ##               benefit is bounded by the integral not yet accrued
-##    Balance 3  HGA clearance sits at the renal-plasma-flow ceiling, so the
-##               trial endpoint (urinary HGA) and the causal quantity (serum
-##               HGA) diverge on treatment
+##    Balance 3  HGA clearance sits at the renal-plasma-flow ceiling; serum HGA
+##               (causal) falls slightly less than urinary HGA (endpoint)
+##               -- v2 recalibrated to matched 12-month data
 ##
 ##  Run with:  shiny::runApp("aku_shiny_app.R")
 ##  Requires:  shiny, mrgsolve, dplyr, tidyr, ggplot2, DT
@@ -113,9 +113,10 @@ ui <- fluidPage(
           plotOutput("p_hga", height = "330px"),
           plotOutput("p_gap", height = "300px"),
           helpText(HTML("연골을 물들이는 것은 요중 HGA가 아니라 <b>혈장 HGA</b>다. ",
-                        "치료 중 HPPA와 HPLA가 14배 이상 올라가 같은 유기음이온 분비 경로를 ",
-                        "경쟁적으로 점유하므로 HGA 클리어런스가 오히려 감소하고, 그 결과 ",
-                        "혈장 농도는 소변 배설량보다 훨씬 덜 내려간다."))),
+                        "치료 중 HPPA·HPLA 상승이 유기음이온 분비를 일부 경쟁하고, 니티시논에 ",
+                        "반응하지 않는 작은 HGA 공급원이 있어 혈청 HGA는 요중 HGA보다 ",
+                        "<b>조금 덜</b> 내려간다 (12개월 실측: 10 mg 요 −99.5% / 혈청 −97.5%, ",
+                        "2 mg 요 −94% / 혈청 −83%; v2 검증에서 보정)."))),
 
         tabPanel("⑤ 티로시네미아 (용량 vs 식이)",
           br(), h5("2x2: 용량은 HGA를, 식이가 티로신을 정한다"),
@@ -255,7 +256,7 @@ server <- function(input, output, session) {
     o  <- mo %>% ev(e) %>%
       mrgsim(start = st, end = st + 62, delta = 0.05,
              atol = 1e-12, rtol = 1e-10, maxsteps = 2e6) %>% as_tibble()
-    ggplot(o, aes((TIME-st), CNTo)) + geom_line(colour = PAL[2], linewidth = 0.8) +
+    ggplot(o, aes((time - st), CNTo)) + geom_line(colour = PAL[2], linewidth = 0.8) +
       labs(title = "니티시논 혈장 농도 — 60일 축적",
            subtitle = "t1/2 약 54시간이므로 정상상태 도달에 1-2주가 걸린다",
            x = "치료 개시 후 일수", y = "니티시논 (umol/L)") + THEME
@@ -321,8 +322,11 @@ server <- function(input, output, session) {
                f$EXITSUM, f$EXITSUM/f$FLUXIN),
       `무치료` = c(c0$FLUXIN, c0$UHGA24, c0$UTYR24, c0$UHPP24, c0$UHPL24,
                  c0$UCON24, c0$EXITSUM, c0$EXITSUM/c0$FLUXIN))
-    d$`치료` <- ifelse(d$`항목` == "출구/유입", round(d$`치료`, 3), round(d$`치료`))
-    d$`무치료` <- ifelse(d$`항목` == "출구/유입", round(d$`무치료`, 3), round(d$`무치료`))
+    ## index by position: name-based `$` lookup of non-ASCII column names fails
+    ## outside a UTF-8 locale (found in the 2026-12-11 validation)
+    ratio_row <- seq_len(nrow(d)) == nrow(d)
+    d[[2]] <- ifelse(ratio_row, round(d[[2]], 3), round(d[[2]]))
+    d[[3]] <- ifelse(ratio_row, round(d[[3]], 3), round(d[[3]]))
     datatable(d, options = list(dom = "t"), rownames = FALSE)
   })
 
@@ -610,7 +614,7 @@ server <- function(input, output, session) {
 
   output$t_val <- renderDT({
     datatable(VAL() %>% mutate(across(where(is.numeric), ~signif(.x, 3))),
-              options = list(pageLength = 21), rownames = FALSE)
+              options = list(pageLength = 25, scrollX = TRUE), rownames = FALSE)
   })
 
   output$t_scn <- renderDT({
