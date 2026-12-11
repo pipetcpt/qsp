@@ -4,7 +4,7 @@ digraph AllergicRhinitisQSP {
         fontsize=28 fontname="Helvetica-Bold"
         rankdir=LR
         bgcolor="#F8F9FA"
-        splines=ortho
+        splines=true
         nodesep=0.4
         ranksep=1.2
         compound=true
@@ -422,7 +422,7 @@ digraph AllergicRhinitisQSP {
         AH_NASAL_CT -> AH_H1RO [label="Emax/Kd\nmodel"]
         AH_H1RO -> AH_INHIBITION
         AH_H1RO -> H1R [label="competitive\nblock" color="#F44336" style=dashed arrowhead=tee]
-        PAF_R -> RUPATADINE_DOSE [label="additional\nPAF block" style=dotted]
+        RUPATADINE_DOSE -> PAF_R [label="additional\nPAF block" color="#F44336" style=dashed arrowhead=tee]
     }
 
     // =====================================================================
@@ -465,6 +465,7 @@ digraph AllergicRhinitisQSP {
         INCS_CYTOKINE_INH -> IL13_TH2 [label="↓" color="#558B2F" style=dashed arrowhead=tee]
         INCS_CYTOKINE_INH -> EOTAXIN1 [label="↓" color="#558B2F" style=dashed arrowhead=tee]
         INCS_EOS_APO -> EOS_NASAL [label="↓ tissue\neosinophilia" color="#558B2F" style=dashed arrowhead=tee]
+        INCS_CYTOKINE_INH -> TISSUE_MAST [label="↓ mucosal mast cells\n(priming)" color="#558B2F" style=dashed arrowhead=tee]
     }
 
     // =====================================================================
@@ -562,4 +563,21 @@ digraph AllergicRhinitisQSP {
     SPECIFIC_IGE -> SENSITIZED_MAST [label="diagnostic\nmarker →\nclinical endpoint"]
     CILIARY_BEAT -> SYM_CONGESTION [label="impaired\nclearance\n→ worsens" style=dotted]
     REMODELING -> SYM_CONGESTION [label="chronic\ncongestion" style=dotted]
+
+    // =====================================================================
+    // LEGEND and v2 ODE correspondence (added in the 2026-12-11 validation)
+    // =====================================================================
+    subgraph cluster_legend {
+        label="Legend · v2 ODE model (ar_mrgsolve_model.R, 23 states, hours)"
+        style="filled,rounded" fillcolor="white" color="#455A64" penwidth=2
+        fontsize=14 fontcolor="#263238"
+        LEG_A [label="Node A" fillcolor="#ECEFF1"]
+        LEG_B [label="Node B" fillcolor="#ECEFF1"]
+        LEG_C [label="Drug / effect" fillcolor="#ECEFF1"]
+        LEG_D [label="Target" fillcolor="#ECEFF1"]
+        LEG_A -> LEG_B [label="stimulates / produces / transfers"]
+        LEG_C -> LEG_D [label="inhibits / blocks" color="#F44336" style=dashed arrowhead=tee]
+        LEG_ODE [shape=note fillcolor="#FFFDE7" label="Explicit ODE states in v2:\l  PK: cetirizine gut+central, montelukast gut+central,\l      fluticasone on mucosa + GR genomic effect,\l      omalizumab SC + free central\l  IgE: free IgE, omalizumab:IgE complex, mast-cell FcεRI-IgE\l  Nose: allergen load, granule pool, histamine, cysteinyl-LT\l  Type 2: nasal IL-4/IL-13 index, IL-5\l  Eosinophils: marrow output, blood, nasal tissue\l  Priming: mucosal mast-cell number; trial placebo response\l  Other nodes in this map are descriptive (not simulated).\l"]
+        LEG_B -> LEG_ODE [style=invis]
+    }
 }

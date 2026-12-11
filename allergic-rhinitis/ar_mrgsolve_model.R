@@ -1,582 +1,496 @@
 ################################################################################
-# Allergic Rhinitis (AR) – Quantitative Systems Pharmacology (QSP) Model
-# mrgsolve implementation  |  R ≥ 4.2, mrgsolve ≥ 1.0
-#
-# Model scope:
-#   • IgE-mast cell axis (sensitization + allergen challenge)
-#   • Th2 cytokine cascade (IL-4, IL-5, IL-13)
-#   • Eosinophil dynamics (blood & nasal tissue)
-#   • Histamine & cysteinyl-leukotriene release
-#   • Drug PK/PD:
-#       – Cetirizine       10 mg q.d. (oral, 1-comp)
-#       – Fluticasone FP   200 μg/d   (intranasal, 1-comp)
-#       – Montelukast      10 mg q.d. (oral, 1-comp)
-#       – Omalizumab       300 mg q4w (SC, 2-comp)
-#   • Clinical endpoints: TNSS, eosinophilia, specific IgE
-#
-# Calibration targets (literature):
-#   • Cetirizine H1-RO ≥80% at steady state  [Yanai 1995 JACI]
-#   • FP reduces TNSS ~35-40% vs placebo     [Meltzer 2005 JACI]
-#   • Montelukast reduces TNSS ~20-25%       [Philip 2002 JACI]
-#   • Omalizumab reduces free IgE >95%       [Fahy 1997 AJRCCM]
-#   • Nasal eosinophilia reduced ~50% by FP  [Holgate 2003 Allergy]
+##  Allergic Rhinitis (AR) — QSP model, v2 (validated 2026-12-11)
+##  mrgsolve ODE model, time unit = HOURS
+##
+##  From R:      source("ar_mrgsolve_model.R"); o <- ar_run("fp")
+##  From shell:  Rscript ar_mrgsolve_model.R   (runs main_ar(): scenarios,
+##               trial calibration checks, writes ar_calibration.csv)
+##
+##  v1 -> v2 (see ar_validation_report.md).  v1 did not parse ($INIT written
+##  as "name = value : text" under @annotated) or compile (capture lines in
+##  $TABLE that also listed compartments).  Patched to run, it had no steady
+##  state (blood eosinophils 300 -> 0.4 /uL, free IgE 50 -> 80 with no allergen
+##  or drug), fluticasone was a constant infusion that ignored the dose,
+##  montelukast had t1/2 9 min (CL 45 L/h: the label value is 45 mL/min),
+##  omalizumab CL 0.14 mL/h, the allergen was one pulse on day 28, so every arm
+##  ended week 12 at the same TNSS, and fluticasone, montelukast and
+##  omalizumab had no effect on TNSS at all.
+##
+##  v2 structure (23 ODE states):
+##    PK   cetirizine (2), montelukast (2), intranasal fluticasone (1)
+##         + GR genomic effect (1), omalizumab SC + central (2)
+##    IgE  free IgE, omalizumab:IgE complex, mast-cell FceRI-bound IgE (3)
+##    Nose allergen load, granule pool, histamine, cysteinyl-LT (4)
+##    Th2  nasal type-2 cytokine index (IL-4/IL-13), IL-5 (2)
+##    Eos  marrow precursor, blood, nasal tissue (3)
+##    Prim mucosal mast-cell number (priming) (1)
+##    Trial placebo/expectation response (1), daily-score accumulators (2)
+##  The off-season state (no allergen, no drug) is an exact fixed point by
+##  construction: every turnover equation is written as k * (target - X)
+##  with target = 1 (or the baseline value) when allergen and drug are 0.
+##
+##  Calibration (fitted, see ar_validate()):
+##    * cetirizine, montelukast, omalizumab PK to published Cmax/Tmax/t1/2
+##    * placebo-adjusted TNSS in 2-week seasonal-AR trials: cetirizine,
+##      fluticasone propionate 200 ug, montelukast 10 mg (Wilson 2004
+##      meta-analysis ordering), omalizumab 300 mg (Casale 2001 JAMA)
+##  Held out (not fitted): AH + INCS ~ INCS alone (Ratner 1998), symptom
+##  profile of each class, INCS onset, FceRI down-regulation (MacGlashan
+##  1997), total IgE rise on omalizumab, in-season blood eosinophilia.
 ################################################################################
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
+suppressPackageStartupMessages(library(mrgsolve))
 
-# ============================================================
-# Model code block
-# ============================================================
-
-AR_model_code <- '
-$PROB
-  Allergic Rhinitis QSP Model
-  IgE/Mast Cell · Th2 Cytokines · Eosinophils · PK/PD
-  Cetirizine | Fluticasone | Montelukast | Omalizumab
+AR_CODE <- '
+$PROB Allergic rhinitis QSP v2 (hours)
 
 $PARAM @annotated
-  // --- Allergen ---
-  ALLERGEN_SS  : 1.0   : Steady-state nasal allergen load (AU/mL, normalized)
-  K_ALLERGEN   : 0.1   : Allergen clearance rate (1/h)
+// ---- patient / season ----
+WT       : 70     : body weight (kg)
+IGE0     : 1.89   : baseline free IgE (nM; 150 IU/mL x 2.4 ng/IU / 190 kDa)
+EB0      : 250    : off-season blood eosinophils (cells/uL)
+POLLEN   : 1      : pollen exposure scale (1 = typical peak season day)
+TRIAL    : 0      : 1 = patient enrolled in a blinded trial (placebo response)
+T_RAND   : 0      : time of randomisation (h)
 
-  // --- IgE dynamics ---
-  KSY_IGE      : 0.002 : IgE synthesis rate (AU/h, baseline)
-  KDEG_IGE     : 0.005 : Free IgE degradation rate (1/h, t1/2~138h)
-  K_BIND_MAST  : 0.1   : IgE binding to mast cell FcεRI (1/h)
-  K_OFF_MAST   : 0.001 : IgE dissociation from FcεRI (1/h)
-  MAST_TOTAL   : 1.0   : Total mast cell FcεRI capacity (AU, normalized)
+// ---- cetirizine (Simons 1993 / label) ----
+KA_CET   : 3.0    : absorption rate (1/h)
+CL_CET   : 2.7    : CL/F (L/h; Lefebvre 1988 AUC 3721 ng.h/mL)
+V_CET    : 35     : V/F (L; 1-compartment compromise, t1/2 9 h)
+FU_CET   : 0.07   : unbound fraction in plasma
+KI_CET   : 6.3    : H1 Ki (nM, Gillard 2002)
+MW_CET   : 388.9  : molar mass (g/mol)
 
-  // --- Mast cell activation & degranulation ---
-  EC50_CROSS   : 0.5   : Allergen EC50 for crosslinking IgE-Ag (AU)
-  HILL_CROSS   : 2.0   : Hill coefficient for crosslinking
-  KDEG_HIST    : 2.0   : Histamine degradation (1/h, DAO/HNMT)
-  KDEG_LT      : 1.0   : CysLT degradation (1/h)
-  KHIST_PROD   : 5.0   : Max histamine production per unit mast activation
-  KLT_PROD     : 2.0   : Max CysLT production per unit mast activation
-  KMAST_REC    : 0.05  : Mast cell recharging rate after degranulation (1/h)
+// ---- montelukast (Cheng 1996 / Zhao 1997) ----
+KA_MLK   : 0.9    : absorption rate (1/h)
+LAG_MLK  : 1.0    : absorption lag (h)
+CL_MLK   : 4.1    : CL/F (L/h; Cheng 1996 AUC 2441 ng.h/mL)
+V_MLK    : 17     : V/F (L)
+KI_MLK   : 8          : apparent CysLT1 Kb on total plasma conc (ng/mL; fitted)
 
-  // --- Th2 cytokines (IL-4, IL-5, IL-13) ---
-  KSY_TH2      : 0.05  : Th2 cell activation rate driven by IgE/allergen
-  KDEG_TH2     : 0.1   : Th2 cell decay (1/h)
-  KSY_IL4      : 1.0   : IL-4 synthesis per Th2 unit (pg/mL/h)
-  KSY_IL5      : 0.8   : IL-5 synthesis per Th2 unit
-  KSY_IL13     : 1.2   : IL-13 synthesis per Th2 unit
-  KDEG_IL4     : 0.5   : IL-4 clearance (1/h)
-  KDEG_IL5     : 0.3   : IL-5 clearance (1/h)
-  KDEG_IL13    : 0.4   : IL-13 clearance (1/h)
-  TH2_BASE     : 0.5   : Baseline Th2 activity (atopic, normalized)
+// ---- intranasal fluticasone propionate ----
+K_FP     : 0.10   : mucosal loss of FP (1/h; mucociliary + absorption)
+EC50_FP  : 40         : mucosal FP amount for half-maximal GR activation (ug)
+K_GR     : 0.10   : GR genomic effect turnover (1/h)
+IMX_TH2  : 0.30     : max GR suppression of nasal Th2 cytokines
+IMX_MC   : 0.95     : max GR suppression of mucosal mast-cell recruitment
+IMX_EOS  : 1.0       : GR-induced increase of tissue eosinophil apoptosis (fold-1)
 
-  // --- Eosinophil dynamics ---
-  EOS_BLOOD_0  : 300   : Baseline blood eosinophil (cells/μL)
-  KEO_PROD     : 0.05  : Eosinophil production stimulated by IL-5 (cells/μL/h)
-  KEO_SURV     : 0.02  : IL-5-mediated eosinophil survival boost (1/h)
-  KEO_DEATH    : 0.08  : Eosinophil apoptosis rate (1/h, t1/2~8.7h)
-  KEO_MIGRATE  : 0.01  : Blood→nasal tissue migration (1/h) per chemokine unit
-  KCHEMOKINE   : 2.0   : Eotaxin/CCL11 driven chemotaxis coefficient
-  KEO_TISSUE0  : 10.0  : Baseline nasal tissue eosinophil (cells/μL tissue)
-  KEO_TIS_DEATH: 0.05  : Nasal tissue eosinophil apoptosis (1/h)
+// ---- omalizumab (Hayashi 2007 binding model, 1:1 approximation) ----
+KA_OMA   : 0.0188 : SC absorption (1/h; 0.45 /d)
+FBIO_OMA : 0.62   : SC bioavailability
+V_OMA    : 5.9    : volume, drug, IgE and complex (L; Hayashi 2007)
+KEL_OMA  : 0.00124: free omalizumab elimination (1/h; CL 7.32 mL/h, t1/2 23 d)
+KEL_IGE  : 0.0120 : free IgE elimination (1/h; CL 71 mL/h, t1/2 2.4 d)
+KEL_CPX  : 0.00224: complex elimination (1/h; CL 7.32 + 5.86 mL/h)
+KD_OMA   : 1.07   : omalizumab:IgE KD (nM)
+KON_OMA  : 0.5    : association rate (1/nM/h)
+MW_OMA   : 149    : omalizumab molar mass (kDa)
+K_FCE    : 0.0029 : mast-cell FceRI-IgE turnover (1/h; t1/2 ~ 10 d)
 
-  // --- Symptom model ---
-  HIST_EC50    : 1.0   : Histamine EC50 for symptom generation
-  LT_EC50      : 0.5   : CysLT EC50 for congestion
-  EOS_EC50     : 50.0  : Nasal eosinophil EC50 for late symptoms
-  SNEEZE_MAX   : 3.0   : Maximum sneezing score
-  RHINO_MAX    : 3.0   : Maximum rhinorrhea score
-  CONG_MAX     : 3.0   : Maximum congestion score
-  PRUR_MAX     : 3.0   : Maximum pruritus score
+// ---- mast cell / mediators ----
+K_AG     : 1.5    : nasal allergen clearance (1/h; mucociliary)
+EC50_AG  : 0.015    : allergen x armed-IgE for half-maximal crosslinking
+H_AG     : 1.0    : Hill coefficient of crosslinking
+K_DG     : 0.12   : maximal fractional degranulation (1/h)
+K_RF     : 0.02     : granule refilling (1/h; t1/2 ~ 23 h)
+K_HIS    : 3.0    : nasal histamine removal (1/h)
+K_LT     : 1.0    : nasal CysLT removal (1/h)
+LT_MC    : 1.0    : CysLT made per unit mast-cell release
+LT_EOS   : 0.05   : CysLT made per unit tissue eosinophil index
 
-  // =====================================================
-  // PK Parameters – Cetirizine (oral, 1-comp)
-  // Tmax ~1h, t1/2 ~10h, Vd 0.56 L/kg
-  // =====================================================
-  KA_CETI      : 0.9   : Cetirizine absorption rate (1/h)
-  CL_CETI      : 7.0   : Cetirizine clearance (L/h)
-  VD_CETI      : 70.0  : Volume of distribution (L)
-  F_CETI       : 0.70  : Oral bioavailability cetirizine
-  H1_IC50_CETI : 15.0  : Cetirizine IC50 for H1R occupancy (ng/mL)
-  H1_HILL      : 1.0   : Hill coeff H1 block
+// ---- type-2 inflammation ----
+K_TH2    : 0.03   : nasal Th2 cytokine turnover (1/h)
+A_TH2    : 3.0    : max allergen-driven Th2 increase (fold-1)
+K_IL5    : 0.03   : IL-5 turnover (1/h)
+K_EM     : 0.0139 : marrow eosinophil maturation (1/h; ~3 d)
+G_EM     : 0.6    : IL-5 sensitivity of eosinopoiesis
+K_EB     : 0.04   : blood eosinophil loss other than to the nose (1/h)
+K_MIG    : 0.002  : blood -> nasal migration at baseline (1/h)
+K_EN     : 0.012  : nasal eosinophil turnover (1/h; t1/2 ~ 2.4 d)
+G_ENS    : 0.5    : IL-5 survival exponent for tissue eosinophils
+K_MCN    : 0.0144 : mucosal mast-cell number turnover (1/h; t1/2 ~ 2 d)
+A_MCN    : 0.8    : mucosal mast-cell increase per unit Th2 rise
+G_NHR    : 0.60     : nasal hyper-responsiveness exponent on tissue eosinophils
 
-  // =====================================================
-  // PK Parameters – Fluticasone Propionate (intranasal)
-  // Local mucosal concentration, systemic exposure <2%
-  // =====================================================
-  KA_FP        : 1.5   : FP nasal mucosal absorption (1/h)
-  CL_FP_LOCAL  : 2.0   : FP local clearance from nasal mucosa (1/h)
-  VD_FP_LOCAL  : 1.0   : FP mucosal volume (L, local compartment)
-  GR_IC50_FP   : 0.5   : FP IC50 for GR-mediated cytokine suppression (nM)
-  GR_HILL      : 1.2   : Hill coeff for GR inhibition
-  FP_DOSE_BIOCONV: 200.0: Intranasal dose converted to nM (200 μg ~ 450 nM local)
+// ---- symptoms (each item 0-3) ----
+EC50_H   : 5.0       : histamine for half-maximal H1 response
+EC50_L   : 1.5    : CysLT for half-maximal CysLT1 response
+EI50     : 2.0    : excess tissue eosinophils for half-maximal late-phase response
+W_SNZ    : 16        : sneezing drive
+W_ITC    : 14        : itching drive
+W_RHN    : 15        : rhinorrhoea drive
+W_CNG    : 10        : congestion drive
+FH_SNZ   : 0.6    : H1 share of sneezing/itch drive (rest: PGD2, kinins, neuropeptides)
+FH_RHN   : 0.45   : H1 share of rhinorrhoea drive
+FL_RHN   : 0.15   : CysLT1 share of rhinorrhoea drive
+FH_CNG   : 0.15   : H1 share of congestion drive
+FL_CNG   : 0.30   : CysLT1 share of congestion drive
+FI_CNG   : 0.35   : late-phase (eosinophilic) share of congestion drive
+N_SYM    : 0         : Hill exponent of symptom perception (threshold)
+PMAX     : 0.30     : maximal placebo (expectation) response, fraction of score
+K_PL     : 0.0096 : placebo response onset (1/h; t1/2 ~ 3 d)
 
-  // =====================================================
-  // PK Parameters – Montelukast (oral, 1-comp)
-  // Tmax 3-4h, t1/2 5.5h, BA ~64%
-  // =====================================================
-  KA_MLKT      : 0.5   : Montelukast absorption (1/h)
-  CL_MLKT      : 45.0  : Montelukast clearance (L/h)
-  VD_MLKT      : 10.0  : Volume of distribution (L)
-  F_MLKT       : 0.64  : Oral bioavailability montelukast
-  CYSLTR1_IC50 : 2.0   : Montelukast IC50 CysLT1 (ng/mL)
+$CMT @annotated
+CET_GUT  : cetirizine gut (mg)
+CET_C    : cetirizine central (mg)
+MLK_GUT  : montelukast gut (mg)
+MLK_C    : montelukast central (mg)
+FP_N     : fluticasone propionate on nasal mucosa (ug)
+GRE      : FP glucocorticoid-receptor genomic effect (0-1)
+OMA_SC   : omalizumab SC depot (mg)
+OMA      : free omalizumab (nM)
+IGE      : free IgE (nM)
+CPX      : omalizumab:IgE complex (nM)
+FCE      : mast-cell FceRI-bound IgE (rel. to baseline)
+AG       : nasal allergen load (AU)
+GRAN     : mast-cell granule content (fraction)
+HIS      : nasal histamine (rel.)
+LT       : nasal cysteinyl leukotrienes (rel.)
+TH2      : nasal Th2 cytokines IL-4/IL-13 (rel.)
+IL5      : IL-5 (rel.)
+EOSM     : marrow eosinophil output (rel.)
+EOSB     : blood eosinophils (cells/uL)
+EOSN     : nasal tissue eosinophils (rel.)
+MCN      : mucosal mast-cell number (rel.; priming)
+PLA      : placebo/expectation response (fraction)
+AUC_TNSS : time integral of TNSS (score x h)
 
-  // =====================================================
-  // PK Parameters – Omalizumab (SC, 2-comp)
-  // t1/2 ~26d, ka ~0.004/h, Vss ~78 mL/kg
-  // =====================================================
-  KA_OMA       : 0.004 : Omalizumab SC absorption (1/h)
-  CL_OMA       : 0.14  : Omalizumab central clearance (mL/h)
-  VC_OMA       : 3140  : Omalizumab central volume (mL, ~45 mL/kg × 70kg)
-  VP_OMA       : 2360  : Omalizumab peripheral volume (mL)
-  Q_OMA        : 0.40  : Intercompartmental clearance (mL/h)
-  KON_IGE      : 1.0   : Omalizumab-IgE association rate
-  KOFF_IGE     : 0.0001: Omalizumab-IgE dissociation (KD ~0.1 nM)
-
-$INIT @annotated
-  // Allergen
-  AG       = 0.0   : Nasal allergen (AU)
-
-  // IgE compartments
-  IGE_FREE = 50.0  : Free IgE (IU/mL equivalent)
-  IGE_MAST = 0.5   : Mast cell-bound IgE (normalized)
-
-  // Mast cell state
-  MAST_ACT = 0.0   : Mast cell activation level (0-1)
-  MAST_CHG = 1.0   : Mast cell granule charge (0-1)
-
-  // Mediators
-  HISTAMINE = 0.0  : Nasal histamine (normalized AU)
-  CYS_LT   = 0.0   : Cysteinyl leukotrienes (AU)
-
-  // Th2 / cytokines
-  TH2      = 0.5   : Th2 cell activity (normalized, atopic baseline)
-  IL4      = 5.0   : IL-4 (pg/mL)
-  IL5      = 3.0   : IL-5 (pg/mL)
-  IL13     = 8.0   : IL-13 (pg/mL)
-
-  // Eosinophils
-  EOS_B    = 300.0 : Blood eosinophil (cells/μL)
-  EOS_N    = 10.0  : Nasal tissue eosinophil (cells/μL tissue)
-
-  // Cetirizine PK (depot + central)
-  CETI_D   = 0.0   : Cetirizine depot (mg)
-  CETI_C   = 0.0   : Cetirizine central (mg)
-
-  // Fluticasone PK (nasal local)
-  FP_LOC   = 0.0   : Fluticasone local nasal conc (nM-normalized)
-
-  // Montelukast PK
-  MLKT_D   = 0.0   : Montelukast depot (mg)
-  MLKT_C   = 0.0   : Montelukast central (mg)
-
-  // Omalizumab PK (depot + 2-comp + IgE complex)
-  OMA_D    = 0.0   : Omalizumab SC depot (mg)
-  OMA_C    = 0.0   : Omalizumab central (mg/mL × volume → mg)
-  OMA_P    = 0.0   : Omalizumab peripheral (mg)
-  OMA_IGE  = 0.0   : Omalizumab-IgE complex (IU-equivalents)
+$GLOBAL
+// item score 0-3 from a symptom drive d: N_SYM <= 0 -> 3 tanh(d/3) (near-linear,
+// soft cap); N_SYM > 0 -> Hill sigmoid 3 d^n / (1 + d^n)
+static double item(double d, double n) {
+  if (n <= 0) return 3.0 * tanh(d / 3.0);   // near-linear drive -> score, soft cap at 3
+  double x = pow(d, n); return 3.0 * x / (1.0 + x);
+}
 
 $MAIN
-  // Allergen challenge: set AG from input or steady-state
-  // Dose event (compartment 1) delivers allergen pulse
+F_OMA_SC = FBIO_OMA;
+ALAG_MLK_GUT = LAG_MLK;
+IGE_0  = IGE0;
+EOSB_0 = EB0;
+GRAN_0 = 1;  FCE_0 = 1;  TH2_0 = 1;  IL5_0 = 1;  EOSM_0 = 1;  EOSN_0 = 1;  MCN_0 = 1;
+LT_0   = LT_EOS;   // eosinophil tone: LT = LT_EOS at EOSN = 1
+double KSYN_IGE = KEL_IGE * IGE0;
+double KOFF_OMA = KD_OMA * KON_OMA;
+double CONV_OMA = 1000.0 / MW_OMA;   // mg/L -> nM
 
 $ODE
-  // ==============================================================
-  // 1. Allergen kinetics
-  // ==============================================================
-  double Ag = AG;
-  dxdt_AG = -K_ALLERGEN * AG;  // cleared by mucociliary; replenished via dose event
+// ---- PK ----
+dxdt_CET_GUT = -KA_CET * CET_GUT;
+dxdt_CET_C   =  KA_CET * CET_GUT - CL_CET / V_CET * CET_C;
+dxdt_MLK_GUT = -KA_MLK * MLK_GUT;
+dxdt_MLK_C   =  KA_MLK * MLK_GUT - CL_MLK / V_MLK * MLK_C;
+dxdt_FP_N    = -K_FP * FP_N;
+double occ_fp = FP_N / (FP_N + EC50_FP);
+dxdt_GRE     =  K_GR * (occ_fp - GRE);
 
-  // ==============================================================
-  // 2. IgE dynamics
-  // ==============================================================
-  double degen_free = KDEG_IGE * IGE_FREE;
-  double bind_rate  = K_BIND_MAST * IGE_FREE * (MAST_TOTAL - IGE_MAST);
-  double unbind_rate= K_OFF_MAST  * IGE_MAST;
+double cet_ng  = CET_C / V_CET * 1000.0;                 // ng/mL total
+double cet_fnM = cet_ng * FU_CET / MW_CET * 1000.0;      // nM unbound
+double mlk_ng  = MLK_C / V_MLK * 1000.0;                 // ng/mL total
 
-  // Omalizumab complex: removes free IgE
-  double oma_cp = OMA_C / VC_OMA;  // mg/mL → concentration
-  double ige_capture = KON_IGE * oma_cp * IGE_FREE - KOFF_IGE * OMA_IGE;
+// ---- omalizumab / IgE (concentrations in nM) ----
+double bind = KON_OMA * OMA * IGE - KOFF_OMA * CPX;
+dxdt_OMA_SC = -KA_OMA * OMA_SC;
+dxdt_OMA    =  KA_OMA * OMA_SC * CONV_OMA / V_OMA - KEL_OMA * OMA - bind;
+dxdt_IGE    =  KSYN_IGE - KEL_IGE * IGE - bind;
+dxdt_CPX    =  bind - KEL_CPX * CPX;
+dxdt_FCE    =  K_FCE * (IGE / IGE0 - FCE);
 
-  dxdt_IGE_FREE = KSY_IGE * 200.0 - degen_free - bind_rate + unbind_rate - ige_capture;
-  dxdt_IGE_MAST = bind_rate - unbind_rate;
-  dxdt_OMA_IGE  = ige_capture;
+// ---- allergen and mast cell ----
+dxdt_AG = -K_AG * AG;                                     // input = daytime infusion events
+double xag  = AG * FCE / EC50_AG;
+double Sx   = pow(xag, H_AG) / (1.0 + pow(xag, H_AG));
+double rel  = K_DG * Sx * GRAN * MCN;                     // release per hour (rel. units)
+dxdt_GRAN = K_RF * (1.0 - GRAN) - K_DG * Sx * GRAN;
+dxdt_HIS  = K_HIS * rel / K_DG - K_HIS * HIS;             // HIS = rel/K_DG in quasi-steady state
+dxdt_LT   = K_LT * (LT_MC * rel / K_DG + LT_EOS * EOSN) - K_LT * LT;
 
-  // ==============================================================
-  // 3. Mast cell crosslinking & activation
-  // ==============================================================
-  double crosslink_frac = pow(Ag, HILL_CROSS) / (pow(EC50_CROSS, HILL_CROSS) + pow(Ag, HILL_CROSS));
-  double mast_trigger   = crosslink_frac * IGE_MAST * MAST_CHG;  // depends on bound IgE and granule charge
+// ---- type-2 inflammation ----
+double gr_th2 = 1.0 - IMX_TH2 * GRE;
+dxdt_TH2  = K_TH2 * ((1.0 + A_TH2 * Sx) * gr_th2 - TH2);
+dxdt_IL5  = K_IL5 * (TH2 - IL5);
+dxdt_EOSM = K_EM * (pow(IL5, G_EM) - EOSM);
+dxdt_EOSB = (K_EB + K_MIG) * EB0 * EOSM - K_EB * EOSB - K_MIG * TH2 * EOSB;
+dxdt_EOSN = K_EN * (TH2 * EOSB / EB0 - EOSN * (1.0 + IMX_EOS * GRE) / pow(IL5, G_ENS));
+dxdt_MCN  = K_MCN * ((1.0 + A_MCN * (TH2 - 1.0)) * (1.0 - IMX_MC * GRE) - MCN);
 
-  dxdt_MAST_ACT = mast_trigger - 0.5 * MAST_ACT;
-  dxdt_MAST_CHG = KMAST_REC * (1.0 - MAST_CHG) - mast_trigger * MAST_CHG;
+// ---- placebo response ----
+double on_trial = (TRIAL > 0.5 && SOLVERTIME >= T_RAND) ? 1.0 : 0.0;
+dxdt_PLA = K_PL * (PMAX * on_trial - PLA);
 
-  // ==============================================================
-  // 4. Histamine & CysLT release/degradation
-  // ==============================================================
-  dxdt_HISTAMINE = KHIST_PROD * MAST_ACT - KDEG_HIST * HISTAMINE;
-  dxdt_CYS_LT   = KLT_PROD   * MAST_ACT - KDEG_LT   * CYS_LT;
-
-  // ==============================================================
-  // 5. Th2 / cytokine cascade
-  // ==============================================================
-  double th2_drive = TH2_BASE + KSY_TH2 * Ag * IGE_FREE / (1.0 + IGE_FREE);
-  dxdt_TH2  = th2_drive - KDEG_TH2 * TH2;
-  dxdt_IL4  = KSY_IL4  * TH2 - KDEG_IL4  * IL4;
-  dxdt_IL5  = KSY_IL5  * TH2 - KDEG_IL5  * IL5;
-  dxdt_IL13 = KSY_IL13 * TH2 - KDEG_IL13 * IL13;
-
-  // ==============================================================
-  // 6. Eosinophil dynamics
-  // ==============================================================
-  double eos_prod    = KEO_PROD * IL5 + KEO_SURV * EOS_B * IL5 / (1.0 + IL5);
-  double eos_death_b = KEO_DEATH * EOS_B;
-  double chemokine   = KCHEMOKINE * IL5 * IL13;
-  double eos_migrate = KEO_MIGRATE * chemokine * EOS_B;
-  double eos_death_n = KEO_TIS_DEATH * EOS_N;
-
-  dxdt_EOS_B = eos_prod - eos_death_b - eos_migrate;
-  dxdt_EOS_N = eos_migrate - eos_death_n;
-
-  // ==============================================================
-  // 7. Drug PK
-  // ==============================================================
-
-  // 7a. Cetirizine
-  double ke_ceti = CL_CETI / VD_CETI;
-  dxdt_CETI_D = -KA_CETI * CETI_D;
-  dxdt_CETI_C =  KA_CETI * F_CETI * CETI_D - ke_ceti * CETI_C;
-  double ceti_cp_ngmL = CETI_C / VD_CETI * 1000.0;  // mg/L → ng/mL
-
-  // 7b. Fluticasone Propionate (intranasal local)
-  dxdt_FP_LOC = KA_FP * FP_DOSE_BIOCONV / VD_FP_LOCAL - CL_FP_LOCAL * FP_LOC;
-  // FP_LOC replenished by dose events (compartment 3 delivers dose in μg→nM)
-
-  // 7c. Montelukast
-  double ke_mlkt = CL_MLKT / VD_MLKT;
-  dxdt_MLKT_D = -KA_MLKT * MLKT_D;
-  dxdt_MLKT_C =  KA_MLKT * F_MLKT * MLKT_D - ke_mlkt * MLKT_C;
-  double mlkt_cp_ngmL = MLKT_C / VD_MLKT * 1000.0;
-
-  // 7d. Omalizumab (2-comp)
-  dxdt_OMA_D = -KA_OMA * OMA_D;
-  dxdt_OMA_C =  KA_OMA * OMA_D - (CL_OMA/VC_OMA + Q_OMA/VC_OMA) * OMA_C + Q_OMA/VP_OMA * OMA_P;
-  dxdt_OMA_P =  Q_OMA/VC_OMA * OMA_C - Q_OMA/VP_OMA * OMA_P;
-
-  // ==============================================================
-  // 8. Drug pharmacodynamic effects (inhibitory)
-  // ==============================================================
-
-  // Cetirizine: H1R occupancy → attenuate histamine effect
-  double h1ro = pow(ceti_cp_ngmL, H1_HILL) / (pow(H1_IC50_CETI, H1_HILL) + pow(ceti_cp_ngmL, H1_HILL));
-
-  // Fluticasone: GR occupancy → suppress cytokines (IL-4, IL-5, IL-13) & eosinophil
-  double fp_nM = FP_LOC;
-  double gr_occ = pow(fp_nM, GR_HILL) / (pow(GR_IC50_FP, GR_HILL) + pow(fp_nM, GR_HILL));
-
-  // Apply FP effect on cytokines (transrepression)
-  dxdt_IL4  -= gr_occ * 0.6 * IL4;
-  dxdt_IL5  -= gr_occ * 0.7 * IL5;
-  dxdt_IL13 -= gr_occ * 0.6 * IL13;
-  dxdt_EOS_N -= gr_occ * 0.5 * EOS_N;
-
-  // Montelukast: CysLT1 block → reduce LT-driven congestion
-  double cysltr1_inh = pow(mlkt_cp_ngmL, 1.0) / (CYSLTR1_IC50 + mlkt_cp_ngmL);
-
-  // Modify mediator-driven outputs via drug PD variables (used in $TABLE)
-  // (PD captured as secondary vars below)
+// ---- symptoms ----
+double AH  = HIS / (HIS + EC50_H * (1.0 + cet_fnM / KI_CET));
+double AP  = HIS / (HIS + EC50_H);   // co-released non-H1 mast-cell mediators (PGD2, kinins, tryptase-PAR2, neuropeptides)
+double AL  = LT  / (LT  + EC50_L * (1.0 + mlk_ng / KI_MLK));
+double exE = EOSN > 1.0 ? EOSN - 1.0 : 0.0;
+double AI  = exE / (exE + EI50);
+double NHR = pow(EOSN, G_NHR);
+double snz = item(W_SNZ * (FH_SNZ * AH + (1.0 - FH_SNZ) * AP) * NHR, N_SYM);
+double itc = item(W_ITC * (FH_SNZ * AH + (1.0 - FH_SNZ) * AP) * NHR, N_SYM);
+double rhn = item(W_RHN * (FH_RHN * AH + FL_RHN * AL + (1.0 - FH_RHN - FL_RHN) * AP) * NHR, N_SYM);
+double cng = item(W_CNG * (FH_CNG * AH + FL_CNG * AL + FI_CNG * AI + (1.0 - FH_CNG - FL_CNG - FI_CNG) * AP), N_SYM);
+double tnss = (snz + itc + rhn + cng) * (1.0 - PLA);
+dxdt_AUC_TNSS = tnss;
 
 $TABLE
-  // ==============================================================
-  // Secondary PK variables
-  // ==============================================================
-  double CETI_CP     = CETI_C / VD_CETI * 1000.0;       // ng/mL
-  double FP_LOCAL_NM = FP_LOC;                           // nM
-  double MLKT_CP     = MLKT_C / VD_MLKT * 1000.0;       // ng/mL
-  double OMA_CP      = OMA_C  / (VC_OMA/1000.0);        // μg/mL
+double CET   = CET_C / V_CET * 1000.0;
+double MLK   = MLK_C / V_MLK * 1000.0;
+double OMA_UG = OMA / CONV_OMA + CPX / CONV_OMA;          // total omalizumab, ug/mL (1:1)
+double FREE_IGE_IU = IGE  / 0.0126;                        // IU/mL
+double TOT_IGE_IU  = (IGE + CPX) / 0.0126;
+double cfn = CET * FU_CET / MW_CET * 1000.0;               // unbound nM
+double H1_OCC  = 100.0 * cfn / (cfn + KI_CET);
+double LT1_OCC = 100.0 * MLK / (MLK + KI_MLK);
+double xag2 = AG * FCE / EC50_AG;
+double SX   = pow(xag2, H_AG) / (1.0 + pow(xag2, H_AG));
+double ah  = HIS / (HIS + EC50_H * (1.0 + cfn / KI_CET));
+double ap  = HIS / (HIS + EC50_H);
+double al  = LT  / (LT  + EC50_L * (1.0 + MLK / KI_MLK));
+double exe = EOSN > 1.0 ? EOSN - 1.0 : 0.0;
+double ai  = exe / (exe + EI50);
+double nhr = pow(EOSN, G_NHR);
+double SNEEZE = item(W_SNZ * (FH_SNZ * ah + (1.0 - FH_SNZ) * ap) * nhr, N_SYM) * (1.0 - PLA);
+double ITCH   = item(W_ITC * (FH_SNZ * ah + (1.0 - FH_SNZ) * ap) * nhr, N_SYM) * (1.0 - PLA);
+double RHINO  = item(W_RHN * (FH_RHN * ah + FL_RHN * al + (1.0 - FH_RHN - FL_RHN) * ap) * nhr, N_SYM) * (1.0 - PLA);
+double CONGEST= item(W_CNG * (FH_CNG * ah + FL_CNG * al + FI_CNG * ai + (1.0 - FH_CNG - FL_CNG - FI_CNG) * ap), N_SYM) * (1.0 - PLA);
+double TNSS = SNEEZE + ITCH + RHINO + CONGEST;
+double GR_PCT = 100.0 * GRE;
+double FCE_PCT = 100.0 * FCE;
 
-  // H1 receptor occupancy
-  double H1_RO = pow(CETI_CP, H1_HILL) / (pow(H1_IC50_CETI, H1_HILL) + pow(CETI_CP, H1_HILL)) * 100.0;  // %
-
-  // GR occupancy (FP)
-  double GR_OCC_FP = pow(FP_LOCAL_NM, GR_HILL) / (pow(GR_IC50_FP, GR_HILL) + pow(FP_LOCAL_NM, GR_HILL)) * 100.0; // %
-
-  // CysLT1 receptor inhibition (montelukast)
-  double CYSLTR1_INH = MLKT_CP / (CYSLTR1_IC50 + MLKT_CP) * 100.0;  // %
-
-  // Free IgE reduction (omalizumab; vs baseline 50)
-  double IGE_REDUCTION_PCT = (1.0 - IGE_FREE/50.0) * 100.0;
-
-  // ==============================================================
-  // Drug-modified mediator outputs
-  // ==============================================================
-  double H1_EFF_HIST = HISTAMINE * (1.0 - H1_RO/100.0);     // Histamine × (1-H1RO)
-  double LT_EFF      = CYS_LT   * (1.0 - CYSLTR1_INH/100.0); // LT × (1-CysLT1 block)
-
-  // ==============================================================
-  // Symptom scores (0-3 scale, Emax model)
-  // ==============================================================
-  // Sneezing: mainly histamine + sensory nerve
-  double SNEEZE = SNEEZE_MAX * H1_EFF_HIST / (HIST_EC50 + H1_EFF_HIST);
-
-  // Rhinorrhea: histamine + LTs + glandular
-  double RHINORRHEA = RHINO_MAX * (0.6 * H1_EFF_HIST + 0.4 * LT_EFF) /
-                      (HIST_EC50 + 0.6 * H1_EFF_HIST + 0.4 * LT_EFF);
-
-  // Congestion: mainly LTs + PGD2 (approximated by CYS_LT) + eosinophil
-  double EOS_CONG = EOS_N / (EOS_EC50 + EOS_N);
-  double CONGESTION = CONG_MAX * (0.5 * LT_EFF / (LT_EC50 + LT_EFF) + 0.3 * EOS_CONG + 0.2);
-
-  // Pruritus: histamine + Th2 cytokines (IL-31 proxy → IL-13)
-  double IL13_NORM = IL13 / (IL13 + 8.0);
-  double PRURITUS = PRUR_MAX * (0.7 * H1_EFF_HIST / (HIST_EC50 + H1_EFF_HIST) + 0.3 * IL13_NORM);
-
-  // TNSS (0-12)
-  double TNSS = SNEEZE + RHINORRHEA + CONGESTION + PRURITUS;
-
-  // ==============================================================
-  // Biomarker endpoints
-  // ==============================================================
-  double FREE_IGE_IU  = IGE_FREE;          // IU/mL
-  double BLOOD_EOS_UL = EOS_B;             // cells/μL
-  double NASAL_EOS_UL = EOS_N;             // cells/μL tissue
-  double TRYPTASE_MCG = MAST_ACT * 15.0;  // serum tryptase proxy (ng/mL)
-
-  capture CETI_CP MLKT_CP OMA_CP FP_LOCAL_NM H1_RO GR_OCC_FP CYSLTR1_INH
-  capture SNEEZE RHINORRHEA CONGESTION PRURITUS TNSS
-  capture FREE_IGE_IU BLOOD_EOS_UL NASAL_EOS_UL TRYPTASE_MCG
-  capture IL4 IL5 IL13 HISTAMINE CYS_LT MAST_ACT EOS_N
-  capture H1_EFF_HIST LT_EFF IGE_REDUCTION_PCT
-
+$CAPTURE CET MLK OMA_UG FREE_IGE_IU TOT_IGE_IU H1_OCC LT1_OCC GR_PCT FCE_PCT SX
+         SNEEZE ITCH RHINO CONGEST TNSS
 '
 
-# ============================================================
-# Compile model
-# ============================================================
-AR_model <- mcode("AllergicRhinitisQSP", AR_model_code)
-
-# ============================================================
-# Helper: build dosing regimens
-# ============================================================
-build_doses <- function(
-    cetirizine  = FALSE,  # 10 mg QD oral
-    fluticasone = FALSE,  # 200 μg/day intranasal (split as 100 μg BID)
-    montelukast = FALSE,  # 10 mg QD oral
-    omalizumab  = FALSE,  # 300 mg q4w SC
-    allergen_pulse = FALSE, # allergen challenge on day 28
-    sim_duration_d = 84
-) {
-  ev_list <- list()
-
-  if (cetirizine)  ev_list[["ceti"]]  <- ev(cmt = "CETI_D",  amt = 10,   time = 0, ii = 24,   addl = sim_duration_d - 1)
-  if (fluticasone) ev_list[["fp"]]    <- ev(cmt = "FP_LOC",  amt = 450,  time = 0, ii = 24,   addl = sim_duration_d - 1)
-  if (montelukast) ev_list[["mlkt"]]  <- ev(cmt = "MLKT_D",  amt = 10,   time = 0, ii = 24,   addl = sim_duration_d - 1)
-  if (omalizumab)  ev_list[["oma"]]   <- ev(cmt = "OMA_D",   amt = 300,  time = 0, ii = 28*24, addl = 2)
-
-  if (allergen_pulse) {
-    ev_list[["ag"]] <- ev(cmt = "AG", amt = 5.0, time = 28*24)
-  }
-
-  if (length(ev_list) == 0) return(ev(cmt = "AG", amt = 5.0, time = 28*24))
-  Reduce(c, ev_list)
+## ---------------------------------------------------------------------------
+## model handle
+## ---------------------------------------------------------------------------
+.ar_env <- new.env()
+ar_model <- function() {
+  if (is.null(.ar_env$mod)) .ar_env$mod <- mcode("ar_v2", AR_CODE, quiet = TRUE)
+  .ar_env$mod
 }
 
-# ============================================================
-# Scenario definitions
-# ============================================================
-scenarios <- list(
-  list(
-    name        = "1. Natural History\n(Allergen only, no Tx)",
-    cetirizine  = FALSE, fluticasone = FALSE,
-    montelukast = FALSE, omalizumab  = FALSE,
-    allergen_pulse = TRUE, color = "#E53935"
-  ),
-  list(
-    name        = "2. Cetirizine 10 mg QD",
-    cetirizine  = TRUE,  fluticasone = FALSE,
-    montelukast = FALSE, omalizumab  = FALSE,
-    allergen_pulse = TRUE, color = "#1E88E5"
-  ),
-  list(
-    name        = "3. Fluticasone FP 200 μg/d",
-    cetirizine  = FALSE, fluticasone = TRUE,
-    montelukast = FALSE, omalizumab  = FALSE,
-    allergen_pulse = TRUE, color = "#43A047"
-  ),
-  list(
-    name        = "4. Montelukast 10 mg QD",
-    cetirizine  = FALSE, fluticasone = FALSE,
-    montelukast = TRUE,  omalizumab  = FALSE,
-    allergen_pulse = TRUE, color = "#FB8C00"
-  ),
-  list(
-    name        = "5. Cetirizine + Fluticasone\n(Combination)",
-    cetirizine  = TRUE,  fluticasone = TRUE,
-    montelukast = FALSE, omalizumab  = FALSE,
-    allergen_pulse = TRUE, color = "#8E24AA"
-  ),
-  list(
-    name        = "6. Omalizumab 300 mg q4w\n(Anti-IgE)",
-    cetirizine  = FALSE, fluticasone = FALSE,
-    montelukast = FALSE, omalizumab  = TRUE,
-    allergen_pulse = TRUE, color = "#00897B"
-  ),
-  list(
-    name        = "7. Triple Therapy\n(Ceti + FP + MLKT)",
-    cetirizine  = TRUE,  fluticasone = TRUE,
-    montelukast = TRUE,  omalizumab  = FALSE,
-    allergen_pulse = TRUE, color = "#6D4C41"
+## ---------------------------------------------------------------------------
+## dosing helpers (time in hours; day 0 = start of pollen season)
+## ---------------------------------------------------------------------------
+H <- 24
+rep_ev <- function(amt, cmt, ii, from_d, to_d, clock = 8, rate = 0) {
+  n <- floor((to_d - from_d) * H / ii)
+  if (n < 1) return(NULL)
+  ev(amt = amt, cmt = cmt, time = from_d * H + clock, ii = ii, addl = n - 1, rate = rate)
+}
+## daytime pollen exposure 07:00-19:00, POLLEN AU/h scale (amt = 12 h x scale)
+pollen_ev <- function(from_d = 0, to_d = 42, scale = 1) {
+  if (scale <= 0) return(NULL)
+  rep_ev(12 * scale, "AG", 24, from_d, to_d, clock = 7, rate = scale)
+}
+bind_ev <- function(...) {
+  l <- Filter(Negate(is.null), list(...))
+  if (!length(l)) return(NULL)
+  d <- do.call(rbind, lapply(l, function(x) as.data.frame(x)[, c("time", "cmt", "amt", "ii", "addl", "rate", "evid")]))
+  as.ev(d[order(d$time), ])
+}
+
+## drug regimens: from/to in days
+drug_ev <- function(drugs, from_d, to_d, oma_from_d = from_d) {
+  bind_ev(
+    if ("cet" %in% drugs) rep_ev(10,  "CET_GUT", 24, from_d, to_d),
+    if ("fp"  %in% drugs) rep_ev(200, "FP_N",    24, from_d, to_d),   # 2 x 50 ug per nostril
+    if ("mlk" %in% drugs) rep_ev(10,  "MLK_GUT", 24, from_d, to_d, clock = 20),
+    if ("oma" %in% drugs) rep_ev(300, "OMA_SC",  28 * 24, oma_from_d, to_d)
   )
+}
+
+AR_SCENARIOS <- list(
+  untreated = list(label = "Untreated season (no trial)",       drugs = character(), trial = 0),
+  placebo   = list(label = "Placebo (trial)",                   drugs = character()),
+  cet       = list(label = "Cetirizine 10 mg qd",               drugs = "cet"),
+  fp        = list(label = "Fluticasone propionate 200 ug qd",  drugs = "fp"),
+  mlk       = list(label = "Montelukast 10 mg qd",              drugs = "mlk"),
+  cet_mlk   = list(label = "Cetirizine + montelukast",          drugs = c("cet", "mlk")),
+  cet_fp    = list(label = "Cetirizine + fluticasone",          drugs = c("cet", "fp")),
+  triple    = list(label = "Cetirizine + fluticasone + montelukast", drugs = c("cet", "fp", "mlk")),
+  oma       = list(label = "Omalizumab 300 mg q4w (from 4 wk pre-season)", drugs = "oma", rand_d = -28),
+  placebo_pre = list(label = "Placebo randomised 4 wk pre-season", drugs = character(), rand_d = -28)
 )
 
-# ============================================================
-# Simulation function
-# ============================================================
-run_scenario <- function(sc) {
-  evs <- build_doses(
-    cetirizine  = sc$cetirizine,
-    fluticasone = sc$fluticasone,
-    montelukast = sc$montelukast,
-    omalizumab  = sc$omalizumab,
-    allergen_pulse = sc$allergen_pulse,
-    sim_duration_d = 84
+## A seasonal-AR trial: pollen season from day 0 to day `season_d`;
+## randomisation on day `rand_d` (default 14: patients qualify on in-season
+## symptoms during a 1-week run-in, days 7-14);
+## drug from randomisation to the end of the season.  The omalizumab arm and
+## its own placebo arm are randomised 4 weeks before the season (Casale 2001).
+ar_run <- function(name = "placebo", drugs = NULL, season_d = 56, rand_d = NULL,
+                   pollen = 1, pre_d = 35, post_d = 14, delta = 0.5,
+                   param = list(), mod = ar_model(), trial = NULL, oma_start_d = NULL) {
+  sc <- AR_SCENARIOS[[name]]
+  if (is.null(drugs)) drugs <- if (is.null(sc)) character() else sc$drugs
+  if (is.null(trial)) trial <- if (!is.null(sc$trial)) sc$trial else 1
+  if (is.null(rand_d)) rand_d <- if (!is.null(sc$rand_d)) sc$rand_d else 14
+  if (is.null(oma_start_d)) oma_start_d <- rand_d
+  ## shift so that the simulation starts pre_d days before the season
+  sh <- pre_d
+  e <- bind_ev(pollen_ev(sh, sh + season_d, pollen),
+               drug_ev(drugs, sh + rand_d, sh + season_d, oma_from_d = sh + oma_start_d))
+  m <- param(mod, c(list(TRIAL = trial, T_RAND = (sh + rand_d) * H, POLLEN = pollen), param))
+  end <- (sh + season_d + post_d) * H
+  o <- if (is.null(e)) mrgsim_df(m, end = end, delta = delta)
+       else mrgsim_df(m, events = e, end = end, delta = delta, obsonly = TRUE)
+  o$day <- o$time / H - sh
+  o$scenario <- name
+  o
+}
+
+## daily mean TNSS (reflective 24-h average) from the AUC accumulator
+daily_tnss <- function(o) {
+  d <- floor(min(o$day)):(floor(max(o$day)) - 1)
+  a <- sapply(d, function(k) approx(o$day, o$AUC_TNSS, k)$y)
+  b <- sapply(d + 1, function(k) approx(o$day, o$AUC_TNSS, k)$y)
+  data.frame(day = d, TNSS = (b - a) / H)
+}
+## mean daily TNSS over a window of study days [from, to)
+mean_tnss <- function(o, from, to) {
+  a <- approx(o$day, o$AUC_TNSS, from)$y; b <- approx(o$day, o$AUC_TNSS, to)$y
+  (b - a) / ((to - from) * H)
+}
+## mean of any output over a window
+win_mean <- function(o, v, from, to) mean(o[[v]][o$day >= from & o$day < to])
+at <- function(o, d, v) o[[v]][which.min(abs(o$day - d))]
+
+## ---------------------------------------------------------------------------
+## steady-state check: off-season, no drug -> every state stays at its init
+## ---------------------------------------------------------------------------
+ar_steady_check <- function(mod = ar_model()) {
+  o <- mrgsim_df(mod, end = 24 * 365, delta = 24)
+  st <- setdiff(names(init(mod)), c("AUC_TNSS"))
+  drift <- sapply(st, function(s) max(abs(o[[s]] - o[[s]][1])) / max(1e-12, abs(o[[s]][1]) + 1e-12))
+  list(max_rel_drift = max(drift), worst = names(which.max(drift)), tnss = o$TNSS[1])
+}
+
+## ---------------------------------------------------------------------------
+## PK checks
+## ---------------------------------------------------------------------------
+ar_pk <- function(mod = ar_model()) {
+  pk1 <- function(cmt, out, amt = 10, days = 1) {
+    o <- mrgsim_df(mod, events = ev(amt = amt, cmt = cmt), end = days * 24, delta = 0.05)
+    c(Cmax = max(o[[out]]), Tmax = o$time[which.max(o[[out]])],
+      C24 = o[[out]][which.min(abs(o$time - 24))])
+  }
+  p <- as.list(param(mod))
+  oma <- mrgsim_df(mod, events = ev(amt = 300, cmt = "OMA_SC"), end = 24 * 84, delta = 6)
+  list(
+    cetirizine = c(pk1("CET_GUT", "CET"), t12 = log(2) * p$V_CET / p$CL_CET),
+    montelukast = c(pk1("MLK_GUT", "MLK"), t12 = log(2) * p$V_MLK / p$CL_MLK),
+    omalizumab = c(Cmax_ug_mL = max(oma$OMA_UG), Tmax_d = oma$time[which.max(oma$OMA_UG)] / 24,
+                   free_IgE_nadir_pct = 100 * min(oma$FREE_IGE_IU) / oma$FREE_IGE_IU[1],
+                   total_IgE_fold_d28 = oma$TOT_IGE_IU[oma$time == 24 * 28] / oma$TOT_IGE_IU[1])
   )
-  AR_model %>%
-    ev(evs) %>%
-    mrgsim(end = 84 * 24, delta = 1) %>%
-    as.data.frame() %>%
-    mutate(scenario = sc$name, color = sc$color, time_d = time / 24)
 }
 
-# Run all scenarios
-message("Running ", length(scenarios), " scenarios...")
-results <- bind_rows(lapply(scenarios, run_scenario))
-
-# ============================================================
-# Visualization functions
-# ============================================================
-
-# 1. TNSS over time
-plot_tnss <- function(data) {
-  ggplot(data, aes(x = time_d, y = TNSS, color = scenario)) +
-    geom_line(linewidth = 0.9) +
-    scale_color_manual(values = setNames(
-      unique(data$color), unique(data$scenario)
-    )) +
-    geom_vline(xintercept = 28, linetype = "dashed", color = "grey40", alpha = 0.7) +
-    annotate("text", x = 28.5, y = 11, label = "Allergen\nChallenge", size = 3, hjust = 0) +
-    labs(
-      title = "Total Nasal Symptom Score (TNSS) – All Scenarios",
-      subtitle = "0-12 scale; allergen challenge on Day 28",
-      x = "Time (days)", y = "TNSS (0-12)",
-      color = "Scenario"
-    ) +
-    ylim(0, 12) +
-    theme_bw(base_size = 12) +
-    theme(legend.position = "right", legend.text = element_text(size = 8))
+## ---------------------------------------------------------------------------
+## Trial checks.  Run-in = season days 7-14; TNSS window = 2 weeks after
+## randomisation (days 14-28); omalizumab = whole 8-week season.
+## ---------------------------------------------------------------------------
+ar_trials <- function(mod = ar_model()) {
+  nm <- names(AR_SCENARIOS)
+  runs <- lapply(nm, function(n) ar_run(n, mod = mod)); names(runs) <- nm
+  base <- sapply(runs, function(o) mean_tnss(o, 7, 14))
+  wk12 <- sapply(runs, function(o) mean_tnss(o, 14, 28))
+  oma6 <- sapply(runs, function(o) mean_tnss(o, 0, 56))
+  data.frame(scenario = nm, label = sapply(AR_SCENARIOS, `[[`, "label"),
+             TNSS_prerand = round(base, 2), TNSS_wk1_2 = round(wk12, 2),
+             diff_vs_placebo = round(wk12 - wk12[["placebo"]], 2),
+             TNSS_season = round(oma6, 2),
+             rel_vs_placebo_season = round(100 * (oma6 / ifelse(nm %in% c("oma", "placebo_pre"), oma6[["placebo_pre"]], oma6[["placebo"]]) - 1), 1),
+             row.names = NULL)
 }
 
-# 2. Individual symptom scores
-plot_symptoms <- function(data) {
-  sym_df <- data %>%
-    select(time_d, scenario, color, SNEEZE, RHINORRHEA, CONGESTION, PRURITUS) %>%
-    pivot_longer(c(SNEEZE, RHINORRHEA, CONGESTION, PRURITUS), names_to = "symptom", values_to = "score")
-
-  ggplot(sym_df, aes(x = time_d, y = score, color = scenario)) +
-    geom_line(linewidth = 0.7) +
-    facet_wrap(~symptom, scales = "free_y", ncol = 2) +
-    scale_color_manual(values = setNames(
-      unique(data$color), unique(data$scenario)
-    )) +
-    geom_vline(xintercept = 28, linetype = "dashed", color = "grey40", alpha = 0.5) +
-    labs(
-      title = "Individual Symptom Scores",
-      x = "Time (days)", y = "Score (0-3)",
-      color = "Scenario"
-    ) +
-    theme_bw(base_size = 11) +
-    theme(legend.position = "bottom", legend.text = element_text(size = 7))
+## component effects (mean item score over days 14-28) for the symptom-profile check
+ar_components <- function(mod = ar_model()) {
+  arms <- c("placebo", "cet", "fp", "mlk")
+  do.call(rbind, lapply(arms, function(n) {
+    o <- ar_run(n, mod = mod)
+    data.frame(arm = n, sneeze = win_mean(o, "SNEEZE", 14, 28), itch = win_mean(o, "ITCH", 14, 28),
+               rhino = win_mean(o, "RHINO", 14, 28), congestion = win_mean(o, "CONGEST", 14, 28))
+  }))
 }
 
-# 3. PK – H1R occupancy (cetirizine)
-plot_pk_ceti <- function(data) {
-  df <- data %>% filter(grepl("Cetirizine|Combination|Triple", scenario))
-  ggplot(df, aes(x = time_d, y = H1_RO, color = scenario)) +
-    geom_line(linewidth = 0.9) +
-    labs(
-      title = "H1 Receptor Occupancy – Cetirizine",
-      subtitle = "Steady-state target ≥80% for clinical efficacy",
-      x = "Time (days)", y = "H1 Receptor Occupancy (%)",
-      color = "Scenario"
-    ) +
-    geom_hline(yintercept = 80, linetype = "dashed", color = "blue") +
-    annotate("text", x = 5, y = 82, label = "80% target", color = "blue", size = 3) +
-    ylim(0, 100) +
-    theme_bw(base_size = 12)
+## onset: daily TNSS difference vs placebo on the first 7 treatment days
+ar_onset <- function(mod = ar_model()) {
+  pl <- daily_tnss(ar_run("placebo", mod = mod))
+  sapply(c("cet", "fp", "mlk"), function(n) {
+    d <- daily_tnss(ar_run(n, mod = mod))
+    round(d$TNSS[d$day %in% 14:20] - pl$TNSS[pl$day %in% 14:20], 2)
+  })
 }
 
-# 4. Biomarkers – Free IgE & Omalizumab
-plot_ige <- function(data) {
-  df_oma <- data %>% filter(grepl("Omalizumab", scenario) | grepl("Natural", scenario))
-  p1 <- ggplot(df_oma, aes(x = time_d, y = FREE_IGE_IU, color = scenario)) +
-    geom_line(linewidth = 0.9) +
-    labs(title = "Free IgE (IU/mL)", x = "Time (days)", y = "Free IgE (IU/mL)") +
-    theme_bw(base_size = 11)
-  print(p1)
+## ---------------------------------------------------------------------------
+## validation table
+## ---------------------------------------------------------------------------
+ar_validate <- function(mod = ar_model()) {
+  pk <- ar_pk(mod); tr <- ar_trials(mod); cp <- ar_components(mod); st <- ar_steady_check(mod)
+  un <- ar_run("untreated", mod = mod)
+  oma <- ar_run("oma", mod = mod)
+  onset <- as.data.frame(ar_onset(mod))
+  ce <- ar_run("cet", mod = mod)
+  h1_24 <- at(ce, 27 + 8 / 24, "H1_OCC")    # 24 h after the day-26 08:00 dose
+  g <- function(n, v) tr[tr$scenario == n, v]
+  pl <- g("placebo", "TNSS_wk1_2")
+  cc <- function(a, v) cp[cp$arm == a, v] - cp[cp$arm == "placebo", v]
+  rows <- list(
+    c("Off-season fixed point: max relative drift over 1 y", st$max_rel_drift, 0, 1e-8, "structural", "-"),
+    c("Cetirizine 10 mg Cmax (ng/mL)", pk$cetirizine["Cmax"], 250, 380, "fitted", "Lefebvre 1988 (337)"),
+    c("Cetirizine Tmax (h)", pk$cetirizine["Tmax"], 0.7, 1.6, "fitted", "Lefebvre 1988 (1.1)"),
+    c("Cetirizine t1/2 (h)", pk$cetirizine["t12"], 7.5, 11, "fitted", "Lefebvre 1988; Horsmans 1993"),
+    c("Cetirizine unbound H1 occupancy 24 h post-dose (%)", h1_24, 45, 75, "held out", "Purohit 2001 wheal inhibition ~60 % at 24 h"),
+    c("Montelukast 10 mg Cmax (ng/mL)", pk$montelukast["Cmax"], 300, 450, "fitted", "Cheng 1996 (385)"),
+    c("Montelukast Tmax (h)", pk$montelukast["Tmax"], 2.5, 4.5, "fitted", "Cheng 1996 (3.7)"),
+    c("Montelukast t1/2 (h)", pk$montelukast["t12"], 2.7, 5.5, "fitted", "Cheng 1996; Zhao 1997"),
+    c("Omalizumab 300 mg SC Tmax (d)", pk$omalizumab["Tmax_d"], 6, 9, "fitted", "label"),
+    c("Omalizumab free IgE nadir (% of baseline)", pk$omalizumab["free_IgE_nadir_pct"], 0, 5, "held out", "MacGlashan 1997 (~1 %); Casale 2001"),
+    c("Omalizumab total IgE at day 28 (fold)", pk$omalizumab["total_IgE_fold_d28"], 2, 6, "held out", "Hayashi 2007; Lowe 2009 (complex accumulation)"),
+    c("Untreated peak-season TNSS, days 14-56 (0-12)", mean_tnss(un, 14, 56), 7.5, 10, "fitted", "SAR trial entry"),
+    c("Placebo arm: TNSS change from run-in, wk 1-2 (%)", 100 * (pl / g("placebo", "TNSS_prerand") - 1), -25, -10, "fitted", "Carr 2012 (~-17 %); Philip 2002 (~-12 %)"),
+    c("Cetirizine - placebo, TNSS wk 1-2", g("cet", "diff_vs_placebo"), -1.1, -0.7, "fitted", "Wilson 2004 (AH 7 % of max); Philip 2002"),
+    c("Fluticasone 200 ug - placebo, TNSS wk 1-2", g("fp", "diff_vs_placebo"), -2.3, -1.0, "fitted", "Wilson 2004 (17 %); Carr 2012 (-1.05)"),
+    c("Montelukast - placebo, TNSS wk 1-2", g("mlk", "diff_vs_placebo"), -0.75, -0.4, "fitted", "Wilson 2004 (5 %); Philip 2002 (4.3 %)"),
+    c("Omalizumab vs its placebo, season-mean TNSS (%)", g("oma", "rel_vs_placebo_season"), -32, -15, "fitted", "Casale 2001 (0.75 vs 0.98: -23 %)"),
+    c("INCS better than AH (FP - cetirizine)", g("fp", "TNSS_wk1_2") - g("cet", "TNSS_wk1_2"), -1.6, -0.4, "held out", "Weiner 1998 (SMD -0.42); Wilson 2004 (10 %)"),
+    c("AH at least as good as LTRA (cet - mlk)", g("cet", "TNSS_wk1_2") - g("mlk", "TNSS_wk1_2"), -0.6, 0, "held out", "Wilson 2004 (2 %, 0-4 %); Philip 2002"),
+    c("AH + INCS vs INCS alone", g("cet_fp", "TNSS_wk1_2") - g("fp", "TNSS_wk1_2"), -0.6, 0, "held out", "Ratner 1998 (n.s.); Carr 2012 (-0.3)"),
+    c("INCS onset: TNSS vs placebo on day 2 (16-40 h after 1st dose)", onset[["fp"]][2], -1, -0.2, "held out", "LaForce 1994 (effective within 24 h)"),
+    c("INCS beats AH on sneezing (FP effect / cet effect)", cc("fp", "sneeze") / cc("cet", "sneeze"), 1, 4, "held out", "Weiner 1998 (sneezing SMD -0.49)"),
+    c("AH: congestion effect / sneeze effect", cc("cet", "congestion") / cc("cet", "sneeze"), 0, 0.5, "held out", "class profile"),
+    c("LTRA: share of effect on congestion + rhinorrhoea (%)", 100 * (cc("mlk", "congestion") + cc("mlk", "rhino")) / (cc("mlk", "congestion") + cc("mlk", "rhino") + cc("mlk", "sneeze") + cc("mlk", "itch")), 90, 100, "held out", "class profile (no H1 action)"),
+    c("Mast-cell FceRI-IgE after 12 wk of omalizumab (% baseline)", at(oma, 56, "FCE_PCT"), 0, 20, "held out", "MacGlashan 1997 (basophils -96 %)"),
+    c("Blood eosinophils, peak season / off-season", max(un$EOSB) / un$EOSB[1], 1.3, 2.5, "held out", "Orhan 2004 (70 -> 162 /uL, children)"),
+    c("Nasal eosinophils: FP / placebo at day 28", at(ar_run("fp", mod = mod), 28, "EOSN") / at(ar_run("placebo", mod = mod), 28, "EOSN"), 0.1, 0.6, "held out", "Bascom 1988 (steroid blocks eosinophil influx)")
+  )
+  df <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
+  names(df) <- c("check", "model", "low", "high", "role", "source")
+  df$model <- signif(as.numeric(df$model), 3); df$model[abs(df$model) < 1e-12] <- 0; df$low <- as.numeric(df$low); df$high <- as.numeric(df$high)
+  df$pass <- df$model >= df$low & df$model <= df$high
+  df
 }
 
-# 5. Eosinophil dynamics
-plot_eos <- function(data) {
-  df <- data %>%
-    select(time_d, scenario, color, BLOOD_EOS_UL, NASAL_EOS_UL) %>%
-    pivot_longer(c(BLOOD_EOS_UL, NASAL_EOS_UL), names_to = "compartment", values_to = "eos")
-  ggplot(df, aes(x = time_d, y = eos, color = scenario)) +
-    geom_line(linewidth = 0.7) +
-    facet_wrap(~compartment, scales = "free_y") +
-    scale_color_manual(values = setNames(unique(data$color), unique(data$scenario))) +
-    geom_vline(xintercept = 28, linetype = "dashed", color = "grey40", alpha = 0.5) +
-    labs(
-      title = "Eosinophil Dynamics",
-      x = "Time (days)", y = "Eosinophils (cells/μL)",
-      color = "Scenario"
-    ) +
-    theme_bw(base_size = 11) +
-    theme(legend.position = "bottom", legend.text = element_text(size = 7))
+## ---------------------------------------------------------------------------
+## main
+## ---------------------------------------------------------------------------
+main_ar <- function(write_csv = TRUE, dir = ".") {
+  op <- options(width = 200); on.exit(options(op))
+  mod <- ar_model()
+  cat("== PK ==\n"); print(ar_pk(mod))
+  cat("\n== Trial arms ==\n"); print(ar_trials(mod))
+  cat("\n== Symptom components, days 14-28 ==\n"); print(ar_components(mod), digits = 3)
+  cat("\n== Daily TNSS difference vs placebo, treatment days 1-7 ==\n"); print(ar_onset(mod))
+  v <- ar_validate(mod)
+  cat("\n== Validation ==\n")
+  pv <- v[, c("check", "model", "low", "high", "role", "pass")]
+  for (k in c("model", "low", "high")) pv[[k]] <- format(pv[[k]], digits = 3, scientific = FALSE, drop0trailing = TRUE)
+  print(pv, row.names = FALSE, right = FALSE)
+  cat(sprintf("\n%d/%d checks pass\n", sum(v$pass), nrow(v)))
+  if (write_csv) write.csv(v, file.path(dir, "ar_calibration.csv"), row.names = FALSE)
+  invisible(v)
 }
 
-# 6. Summary table: mean TNSS at peak (day 28-35) & end (day 77-84)
-summary_table <- function(data) {
-  data %>%
-    group_by(scenario) %>%
-    summarise(
-      TNSS_baseline    = mean(TNSS[time_d < 28], na.rm = TRUE),
-      TNSS_peak        = max(TNSS[time_d >= 28 & time_d <= 35], na.rm = TRUE),
-      TNSS_wk12        = mean(TNSS[time_d >= 77 & time_d <= 84], na.rm = TRUE),
-      Free_IgE_wk12    = mean(FREE_IGE_IU[time_d >= 77 & time_d <= 84], na.rm = TRUE),
-      Blood_Eos_wk12   = mean(BLOOD_EOS_UL[time_d >= 77 & time_d <= 84], na.rm = TRUE),
-      Nasal_Eos_wk12   = mean(NASAL_EOS_UL[time_d >= 77 & time_d <= 84], na.rm = TRUE),
-      .groups = "drop"
-    ) %>%
-    mutate(
-      TNSS_pct_chg = round((TNSS_wk12 - TNSS_peak[1]) / TNSS_peak[1] * 100, 1)
-    )
-}
-
-# ============================================================
-# Generate plots
-# ============================================================
-p_tnss <- plot_tnss(results)
-p_sym  <- plot_symptoms(results)
-p_eos  <- plot_eos(results)
-
-print(p_tnss)
-print(p_sym)
-print(p_eos)
-
-tbl <- summary_table(results)
-print(tbl)
-
-message("\nScenario summary:")
-message("  TNSS at Week 12 (days 77-84):")
-for (i in seq_len(nrow(tbl))) {
-  message(sprintf("    %-45s  %.2f", tbl$scenario[i], tbl$TNSS_wk12[i]))
-}
+if (sys.nframe() == 0L && !interactive()) main_ar()

@@ -1,0 +1,75 @@
+== PK ==
+$cetirizine
+      Cmax       Tmax        C24        t12 
+259.400883   1.250000  46.044779   8.985241 
+
+$montelukast
+      Cmax       Tmax        C24        t12 
+363.238597   3.000000   3.133050   2.874025 
+
+$omalizumab
+        Cmax_ug_mL             Tmax_d free_IgE_nadir_pct total_IgE_fold_d28 
+         25.952038           6.500000           1.202065           4.277980 
+
+
+== Trial arms ==
+      scenario                                        label TNSS_prerand TNSS_wk1_2 diff_vs_placebo TNSS_season rel_vs_placebo_season
+1    untreated                  Untreated season (no trial)         7.56       8.33            1.77        7.84                  27.8
+2      placebo                              Placebo (trial)         7.56       6.55            0.00        6.13                   0.0
+3          cet                          Cetirizine 10 mg qd         7.56       5.65           -0.91        5.51                 -10.1
+4           fp             Fluticasone propionate 200 ug qd         7.56       4.62           -1.94        4.21                 -31.4
+5          mlk                         Montelukast 10 mg qd         7.56       5.98           -0.58        5.71                  -7.0
+6      cet_mlk                     Cetirizine + montelukast         7.56       4.96           -1.59        5.01                 -18.4
+7       cet_fp                     Cetirizine + fluticasone         7.56       3.80           -2.76        3.72                 -39.3
+8       triple       Cetirizine + fluticasone + montelukast         7.56       3.22           -3.33        3.36                 -45.3
+9          oma Omalizumab 300 mg q4w (from 4 wk pre-season)         4.52       4.75           -1.81        4.24                 -22.8
+10 placebo_pre           Placebo randomised 4 wk pre-season         5.30       5.83           -0.73        5.49                   0.0
+
+== Symptom components, days 14-28 ==
+      arm sneeze  itch rhino congestion
+1 placebo  1.364 1.302  1.86       2.00
+2     cet  0.978 0.891  1.78       1.99
+3      fp  0.817 0.743  1.28       1.76
+4     mlk  1.364 1.302  1.43       1.85
+
+== Daily TNSS difference vs placebo, treatment days 1-7 ==
+       cet    fp   mlk
+[1,] -1.07 -0.07 -0.16
+[2,] -1.08 -0.45 -0.68
+[3,] -1.03 -0.91 -0.66
+[4,] -0.98 -1.34 -0.64
+[5,] -0.94 -1.70 -0.62
+[6,] -0.91 -1.98 -0.61
+[7,] -0.89 -2.21 -0.60
+
+== Validation ==
+ check                                                         model    low    high         role       pass 
+ Off-season fixed point: max relative drift over 1 y             0        0      0.00000001 structural  TRUE
+ Cetirizine 10 mg Cmax (ng/mL)                                 259      250    380          fitted      TRUE
+ Cetirizine Tmax (h)                                             1.25     0.7    1.6        fitted      TRUE
+ Cetirizine t1/2 (h)                                             8.99     7.5   11          fitted      TRUE
+ Cetirizine unbound H1 occupancy 24 h post-dose (%)             60.9     45     75          held out    TRUE
+ Montelukast 10 mg Cmax (ng/mL)                                363      300    450          fitted      TRUE
+ Montelukast Tmax (h)                                            3        2.5    4.5        fitted      TRUE
+ Montelukast t1/2 (h)                                            2.87     2.7    5.5        fitted      TRUE
+ Omalizumab 300 mg SC Tmax (d)                                   6.5      6      9          fitted      TRUE
+ Omalizumab free IgE nadir (% of baseline)                       1.2      0      5          held out    TRUE
+ Omalizumab total IgE at day 28 (fold)                           4.28     2      6          held out    TRUE
+ Untreated peak-season TNSS, days 14-56 (0-12)                   8.43     7.5   10          fitted      TRUE
+ Placebo arm: TNSS change from run-in, wk 1-2 (%)              -13.4    -25    -10          fitted      TRUE
+ Cetirizine - placebo, TNSS wk 1-2                              -0.91    -1.1   -0.7        fitted      TRUE
+ Fluticasone 200 ug - placebo, TNSS wk 1-2                      -1.94    -2.3   -1          fitted      TRUE
+ Montelukast - placebo, TNSS wk 1-2                             -0.58    -0.75  -0.4        fitted      TRUE
+ Omalizumab vs its placebo, season-mean TNSS (%)               -22.8    -32    -15          fitted      TRUE
+ INCS better than AH (FP - cetirizine)                          -1.03    -1.6   -0.4        held out    TRUE
+ AH at least as good as LTRA (cet - mlk)                        -0.33    -0.6    0          held out    TRUE
+ AH + INCS vs INCS alone                                        -0.82    -0.6    0          held out   FALSE
+ INCS onset: TNSS vs placebo on day 2 (16-40 h after 1st dose)  -0.45    -1     -0.2        held out    TRUE
+ INCS beats AH on sneezing (FP effect / cet effect)              1.42     1      4          held out    TRUE
+ AH: congestion effect / sneeze effect                           0.0343   0      0.5        held out    TRUE
+ LTRA: share of effect on congestion + rhinorrhoea (%)         100       90    100          held out    TRUE
+ Mast-cell FceRI-IgE after 12 wk of omalizumab (% baseline)      3.23     0     20          held out    TRUE
+ Blood eosinophils, peak season / off-season                     1.75     1.3    2.5        held out    TRUE
+ Nasal eosinophils: FP / placebo at day 28                       0.442    0.1    0.6        held out    TRUE
+
+26/27 checks pass

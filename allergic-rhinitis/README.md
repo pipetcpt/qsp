@@ -28,7 +28,7 @@
 
 ### 기계론적 지도 (`ar_qsp_model.dot/.svg/.png`)
 
-12개 서브그래프 클러스터, **100개 이상 노드**:
+12개 서브그래프 클러스터 + 범례, **160개 이상 노드**:
 
 | 클러스터 | 주요 내용 |
 |---------|---------|
@@ -47,71 +47,69 @@
 
 ---
 
-### mrgsolve ODE 모델 (`ar_mrgsolve_model.R`)
+> **2026-12-11 검증 (v2).** v1 모델은 파싱·컴파일되지 않았고, 패치 후에도 정상상태가 없었으며
+> 플루티카손·몬텔루카스트·오말리주맙이 TNSS에 효과가 없었습니다. 아래는 v2 기준입니다.
+> 상세: [`ar_validation_report.md`](ar_validation_report.md) · 수치 출력: [`ar_validation_output.txt`](ar_validation_output.txt) · 보정표: [`ar_calibration.csv`](ar_calibration.csv)
 
-**25개 상태 변수 (ODE 구획):**
+### mrgsolve ODE 모델 (`ar_mrgsolve_model.R`, v2)
 
-| 구획 | 변수 | 설명 |
+시간 단위 **시간(h)**, **23개 ODE 상태**. 비수확기(알레르겐 0, 약물 0) 상태는 구성상 정확한 고정점입니다.
+
+| 영역 | 상태 | 설명 |
 |------|------|------|
-| 알레르겐 | `AG` | 비강 알레르겐 부하 (AU) |
-| IgE | `IGE_FREE`, `IGE_MAST` | 자유 IgE, 비만세포 결합 IgE |
-| 비만세포 | `MAST_ACT`, `MAST_CHG` | 활성도, 과립 충전 상태 |
-| 매개물질 | `HISTAMINE`, `CYS_LT` | 히스타민, 시스테이닐 류코트리엔 |
-| Th2/사이토카인 | `TH2`, `IL4`, `IL5`, `IL13` | Th2 활성, pg/mL |
-| 호산구 | `EOS_B`, `EOS_N` | 혈액(cells/μL), 비강 조직 |
-| 세티리진 PK | `CETI_D`, `CETI_C` | 위장관·중심 구획 |
-| 플루티카손 PK | `FP_LOC` | 비강 국소 농도 (nM) |
-| 몬텔루카스트 PK | `MLKT_D`, `MLKT_C` | 위장관·중심 구획 |
-| 오말리주맙 PK | `OMA_D`, `OMA_C`, `OMA_P`, `OMA_IGE` | SC→2구획·IgE복합체 |
+| PK | `CET_GUT`, `CET_C` | 세티리진 1구획 (CL/F 2.7 L/h, V/F 35 L, 비결합 7 %, H1 Ki 6.3 nM) |
+| PK | `MLK_GUT`, `MLK_C` | 몬텔루카스트 1구획 + 흡수지연 1 h (CL/F 4.1 L/h) |
+| PK | `FP_N`, `GRE` | 비점막 플루티카손 양, GR 유전체 효과(턴오버) |
+| PK | `OMA_SC`, `OMA`, `IGE`, `CPX` | 오말리주맙 SC → 중심, 자유 IgE, 복합체 (Hayashi 2007 결합모델, KD 1.07 nM) |
+| IgE | `FCE` | 비만세포 FcεRI 결합 IgE (자유 IgE에 따라 하향조절) |
+| 비강 | `AG`, `GRAN`, `HIS`, `LT` | 알레르겐(주간 07–19시 노출), 과립 저장량, 히스타민, CysLT |
+| 제2형 | `TH2`, `IL5` | 비강 IL-4/IL-13 지수, IL-5 |
+| 호산구 | `EOSM`, `EOSB`, `EOSN` | 골수 생성, 혈액(/µL), 비강 조직 |
+| 프라이밍 | `MCN` | 점막 비만세포 수 (수확기 프라이밍) |
+| 임상 | `PLA`, `AUC_TNSS` | 위약(기대) 반응, 일일 반영 TNSS 적분 |
 
-**임상시험 보정 파라미터:**
-- 세티리진 Css에서 H1 수용체 점유율 ≥80% (Yanai 1995, *Allergy*)
-- FP 200 μg/d → TNSS 35–40% 감소 vs 위약 (Meltzer 2005, *JACI*)
-- 몬텔루카스트 10 mg/d → TNSS 20–25% 감소 (Philip 2002, *Clin Exp Allergy*)
-- 오말리주맙 → 자유 IgE >95% 감소 (Fahy 1997, *AJRCCM*)
-- 비강 호산구증식 FP 투여 시 ~50% 감소 (Holgate 2003, *Allergy*)
+증상 4항목(재채기·가려움·콧물·코막힘, 각 0–3)은 H1 경로(세티리진으로 경쟁적 차단), 비-H1 비만세포 매개물질
+(PGD2·키닌·신경펩타이드: 항히스타민이 막지 못함), CysLT1(몬텔루카스트), 후기 호산구 염증의 가중합으로 계산합니다.
 
----
+### 치료 시나리오 (`AR_SCENARIOS`, 10개)
 
-### 치료 시나리오 (7개)
+꽃가루 계절 56일, 7–14일 run-in, 14일째 무작위배정, 14–28일 TNSS 비교 (오말리주맙과 그 위약군은 계절 4주 전 시작, 계절 전체 평균 비교).
 
-| 번호 | 시나리오 | 주요 메커니즘 |
-|------|---------|-------------|
-| 1 | 자연 경과 (알레르겐 단독) | 무치료 대조군 |
-| 2 | 세티리진 10 mg/d | H1R 차단 → 히스타민 효과 억제 |
-| 3 | 플루티카손 FP 200 μg/d | GR 활성화 → IL-4/5/13·호산구 억제 |
-| 4 | 몬텔루카스트 10 mg/d | CysLT1R 차단 → 충혈·혈관투과성 억제 |
-| 5 | 세티리진 + 플루티카손 (복합) | H1R + GR 동시 차단 |
-| 6 | 오말리주맙 300 mg q4w | 자유 IgE 포집 → FcεRI 하향조절 |
-| 7 | 3제 병합 (세티리진 + FP + MLKT) | 다중 경로 차단 |
+| 시나리오 | 위약 대비 TNSS (0–12, 1–2주) |
+|---------|---------|
+| 세티리진 10 mg | −0.91 |
+| 플루티카손 200 µg | −1.94 |
+| 몬텔루카스트 10 mg | −0.58 |
+| 세티리진 + 몬텔루카스트 | −1.59 |
+| 세티리진 + 플루티카손 | −2.76 |
+| 3제 병합 | −3.33 |
+| 오말리주맙 300 mg q4w | 계절 평균 −22.8 % (Casale 2001: −23 %) |
+| (위약, 무처치 자연경과) | 기준 |
 
----
+보정·검증: 27개 체크 중 26개 통과. 미달 1개 — 세티리진+플루티카손 병용이 플루티카손 단독보다 −0.82 더 좋음
+(Ratner 1998: 유의차 없음, Carr 2012 아젤라스틴 병용: −0.3).
 
-### Shiny 앱 (`ar_shiny_app.R`)
+### Shiny 앱 (`ar_shiny_app.R`, v2)
 
-**6개 탭:**
+모델 파일을 `source()`하여 검증된 모델을 그대로 실행합니다 (shiny + ggplot2만 사용).
+7개 탭: ① 환자 프로파일 ② PK ③ PD/매개물질 ④ 임상 엔드포인트(TNSS·항목) ⑤ 시나리오 비교 ⑥ 바이오마커(자유/총 IgE·FcεRI·호산구) ⑦ 검증표·지도.
 
-| 탭 | 내용 |
-|----|------|
-| 1. 환자 프로파일 | ARIA 분류, 기저치 IgE/호산구/IL-5/TNSS, 병태생리 요약 |
-| 2. 약물 PK | 세티리진·몬텔루카스트·오말리주맙 혈중농도 시계열, H1RO·GR·CysLT1 점유율 |
-| 3. 매개물질/바이오마커 | 히스타민·CysLT·IL-4/5/13·호산구(혈액+비강)·자유 IgE·비만세포 활성도 |
-| 4. 증상/TNSS | TNSS(0-12) 시계열, 개별 증상 스코어 (재채기/콧물/비충혈/소양감 각 0-3) |
-| 5. 시나리오 비교 | 7개 치료 시나리오 TNSS 중첩 그래프 + 12주 결과 요약 표 |
-| 6. 기계론적 지도 | 12 클러스터 모델 구조 설명 |
+```r
+shiny::runApp("ar_shiny_app.R")      # allergic-rhinitis/ 디렉토리에서
+```
 
 ---
 
 ## 주요 임상시험 근거 (Key Evidence)
 
-| 약물 | 임상시험 | 주요 결과 |
-|------|---------|---------|
-| 세티리진 | Yanai 1995 *Allergy* | PET 연구: Css H1-RO ≥80% |
-| 플루티카손 FP | Meltzer 2005 *JACI* | TNSS -38% vs 위약 (8주, n=615) |
-| 몬텔루카스트 | Philip 2002 *Clin Exp Allergy* | 계절성 AR TNSS -22% |
-| 오말리주맙 | Meltzer 2000 *JACI* | 다년성 AR 비증상 점수 개선 |
-| 두필루맙 | Bachert 2016 *NEJM* | 비용종증 + AR NPS -2.06 |
-| SCIT (풀) | Durham 1999 *NEJM* | 3년 이상 지속 효과, 특이 IgG4↑ |
+| 약물 | 근거 | 사용 |
+|------|------|------|
+| 세티리진 | Lefebvre 1988, Horsmans 1993 (PK); Gillard 2002 (H1 Ki); Purohit 2001 (24시간 팽진 억제) | PK 보정, 검증 |
+| 몬텔루카스트 | Cheng 1996, Zhao 1997 (PK); Philip 2002 (SAR) | PK·효과 보정 |
+| 플루티카손 | Carr 2012, Meltzer 2012, LaForce 1994 | 효과 크기·발현 |
+| 계열 비교 | Wilson 2004 (LTRA 메타분석), Weiner 1998 (INCS vs 항히스타민) | 효과 크기·순서 |
+| 병용 | Ratner 1998 | 독립 검증(미달) |
+| 오말리주맙 | Casale 2001 JAMA; Hayashi 2007; MacGlashan 1997 | 효과·PK·FcεRI |
 
 ---
 
@@ -119,13 +117,12 @@
 
 | 파일 | 설명 |
 |------|------|
-| `ar_qsp_model.dot` | Graphviz DOT 기계론적 지도 (12 클러스터, 100+ 노드) |
-| `ar_qsp_model.svg` | SVG 벡터 이미지 |
-| `ar_qsp_model.png` | PNG 래스터 이미지 (150 dpi) |
-| `ar_mrgsolve_model.R` | mrgsolve ODE QSP 모델 (25구획, 7 시나리오) |
-| `ar_shiny_app.R` | Shiny 대시보드 (6탭) |
-| `ar_references.md` | 참고문헌 60편 (역학·병태생리·약리학·임상시험·PK/PD) |
-| `README.md` | 이 문서 |
+| `ar_qsp_model.dot/.svg/.png` | 기계론적 지도 (13 클러스터, 범례 포함, 150 dpi) |
+| `ar_mrgsolve_model.R` | mrgsolve v2 모델 (23 상태, 10 시나리오, `main_ar()` 검증) |
+| `ar_shiny_app.R` | Shiny 대시보드 (7탭) |
+| `ar_references.md` | 참고문헌 86편 (전부 PubMed 확인) |
+| `ar_calibration.csv`, `ar_validation_output.txt` | 보정·검증 결과 |
+| `ar_validation_report.md` | 2026-12-11 검증 보고서 |
 
 ---
 
