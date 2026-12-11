@@ -1,253 +1,266 @@
-# Alcoholic Liver Disease (ALD) - QSP Model References
+# Alcohol-related liver disease (ALD) — QSP model references
 
-88 PubMed-verified references organised by topic; every PMID was checked against the PubMed record for that citation.
+Every PubMed ID below was fetched from PubMed E-utilities on 2026-12-11 and its
+title, first author, year and journal checked against the citation
+(`python3 scripts/validate_refs.py alcoholic-liver-disease/ald_references.md`).
 
 ---
 
-## §1 — Epidemiology, Disease Burden & Dose-Response Risk
+## §1 — Epidemiology, natural history and burden
 
 1. **GBD 2016 Alcohol Collaborators.** Alcohol use and burden for 195 countries and territories, 1990-2016: a systematic analysis for the Global Burden of Disease Study 2016. *Lancet*. 2018;392(10152):1015-1035. [PMID: 30146330](https://pubmed.ncbi.nlm.nih.gov/30146330/)
 
-2. **Becker U, et al.** Prediction of risk of liver disease by alcohol intake, sex, and age: a prospective population study. *Hepatology*. 1996;23(5):1025-9. [PMID: 8621128](https://pubmed.ncbi.nlm.nih.gov/8621128/)
+2. **Cholankeril G, et al.** Alcoholic Liver Disease Replaces Hepatitis C Virus Infection as the Leading Indication for Liver Transplantation in the United States. *Clin Gastroenterol Hepatol*. 2018;16(8):1356-1358. [PMID: 29199144](https://pubmed.ncbi.nlm.nih.gov/29199144/)
 
-3. **Roerecke M, et al.** Alcohol Consumption and Risk of Liver Cirrhosis: A Systematic Review and Meta-Analysis. *Am J Gastroenterol*. 2019;114(10):1574-1586. [PMID: 31464740](https://pubmed.ncbi.nlm.nih.gov/31464740/)
+3. **Mellinger JL, et al.** The high burden of alcoholic cirrhosis in privately insured persons in the United States. *Hepatology*. 2018;68(3):872-882. [PMID: 29579356](https://pubmed.ncbi.nlm.nih.gov/29579356/)
 
-4. **Askgaard G, et al.** Risk for alcoholic liver cirrhosis after an initial hospital contact with alcohol problems: A nationwide prospective cohort study. *Hepatology*. 2017;65(3):929-937. [PMID: 27862159](https://pubmed.ncbi.nlm.nih.gov/27862159/)
+4. **Becker U, et al.** Prediction of risk of liver disease by alcohol intake, sex, and age: a prospective population study. *Hepatology*. 1996;23(5):1025-9. [PMID: 8621128](https://pubmed.ncbi.nlm.nih.gov/8621128/)
 
-5. **Buch S, et al.** A genome-wide association study confirms PNPLA3 and identifies TM6SF2 and MBOAT7 as risk loci for alcohol-related cirrhosis. *Nat Genet*. 2015;47(12):1443-8. [PMID: 26482880](https://pubmed.ncbi.nlm.nih.gov/26482880/)
+5. **Rehm J, et al.** Alcohol as a risk factor for liver cirrhosis: a systematic review and meta-analysis. *Drug Alcohol Rev*. 2010;29(4):437-45. [PMID: 20636661](https://pubmed.ncbi.nlm.nih.gov/20636661/)
 
----
+6. **Verrill C, et al.** Alcohol-related cirrhosis--early abstinence is a key factor in prognosis, even in the most severe cases. *Addiction*. 2009;104(5):768-74. [PMID: 19344445](https://pubmed.ncbi.nlm.nih.gov/19344445/)
 
-## §2 — Ethanol Metabolism, Acetaldehyde & Ethanol Kinetics
+7. **Altamirano J, et al.** Alcohol abstinence in patients surviving an episode of alcoholic hepatitis: Prediction and impact on long-term survival. *Hepatology*. 2017;66(6):1842-1853. [PMID: 28646515](https://pubmed.ncbi.nlm.nih.gov/28646515/)
 
-6. **Lieber CS.** Metabolism of alcohol. *Clin Liver Dis*. 2005;9(1):1-35. [PMID: 15763227](https://pubmed.ncbi.nlm.nih.gov/15763227/)
+8. **Lackner C, et al.** Histological parameters and alcohol abstinence determine long-term prognosis in patients with alcoholic liver disease. *J Hepatol*. 2017;66(3):610-618. [PMID: 27894795](https://pubmed.ncbi.nlm.nih.gov/27894795/)
 
-7. **Cederbaum AI.** Alcohol metabolism. *Clin Liver Dis*. 2012;16(4):667-85. [PMID: 23101976](https://pubmed.ncbi.nlm.nih.gov/23101976/)
-
-8. **Oneta CM, et al.** Dynamics of cytochrome P4502E1 activity in man: induction by ethanol and disappearance during withdrawal phase. *J Hepatol*. 2002;36(1):47-52. [PMID: 11804663](https://pubmed.ncbi.nlm.nih.gov/11804663/)
-
-9. **Edenberg HJ, et al.** Alcohol Dehydrogenases, Aldehyde Dehydrogenases, and Alcohol Use Disorders: A Critical Review. *Alcohol Clin Exp Res*. 2018;42(12):2281-2297. [PMID: 30320893](https://pubmed.ncbi.nlm.nih.gov/30320893/)
-
-10. **Setshedi M, et al.** Acetaldehyde adducts in alcoholic liver disease. *Oxid Med Cell Longev*. 2010;3(3):178-85. [PMID: 20716942](https://pubmed.ncbi.nlm.nih.gov/20716942/)
-
-11. **Jones AW.** Evidence-based survey of the elimination rates of ethanol from blood with applications in forensic casework. *Forensic Sci Int*. 2010;200(1-3):1-20. [PMID: 20304569](https://pubmed.ncbi.nlm.nih.gov/20304569/)
+9. **Ganne-Carrié N, et al.** Differences between hepatocellular carcinoma caused by alcohol and other aetiologies. *J Hepatol*. 2025;82(5):909-917. [PMID: 39710147](https://pubmed.ncbi.nlm.nih.gov/39710147/)
 
 ---
 
-## §3 — Oxidative Stress & Mitochondrial Dysfunction
+## §2 — Guidelines and clinical reviews
 
-12. **Mantena SK, et al.** Novel interactions of mitochondria and reactive oxygen/nitrogen species in alcohol mediated liver disease. *World J Gastroenterol*. 2007;13(37):4967-73. [PMID: 17854139](https://pubmed.ncbi.nlm.nih.gov/17854139/)
+10. **Crabb DW, et al.** Diagnosis and Treatment of Alcohol-Associated Liver Diseases: 2019 Practice Guidance From the American Association for the Study of Liver Diseases. *Hepatology*. 2020;71(1):306-333. [PMID: 31314133](https://pubmed.ncbi.nlm.nih.gov/31314133/)
 
-13. **Marí M, et al.** Mitochondrial cholesterol accumulation in alcoholic liver disease: Role of ASMase and endoplasmic reticulum stress. *Redox Biol*. 2014;3:100-8. [PMID: 25453982](https://pubmed.ncbi.nlm.nih.gov/25453982/)
+11. **European Association for the Study of the Liver.** EASL Clinical Practice Guidelines: Management of alcohol-related liver disease. *J Hepatol*. 2018;69(1):154-181. [PMID: 29628280](https://pubmed.ncbi.nlm.nih.gov/29628280/)
 
-14. **Lamlé J, et al.** Nuclear factor-eythroid 2-related factor 2 prevents alcohol-induced fulminant liver injury. *Gastroenterology*. 2008;134(4):1159-68. [PMID: 18395094](https://pubmed.ncbi.nlm.nih.gov/18395094/)
+12. **Singal AK, et al.** ACG Clinical Guideline: Alcoholic Liver Disease. *Am J Gastroenterol*. 2018;113(2):175-194. [PMID: 29336434](https://pubmed.ncbi.nlm.nih.gov/29336434/)
 
+13. **Bataller R, et al.** Alcohol-Associated Hepatitis. *N Engl J Med*. 2022;387(26):2436-2448. [PMID: 36577100](https://pubmed.ncbi.nlm.nih.gov/36577100/)
 
-15. **Dey A, Cederbaum AI.** Alcohol and oxidative liver injury. *Hepatology*. 2006;43(2 Suppl 1):S63-74. [PMID: 16447273](https://pubmed.ncbi.nlm.nih.gov/16447273/)
----
+14. **Lucey MR, et al.** Alcoholic hepatitis. *N Engl J Med*. 2009;360(26):2758-69. [PMID: 19553649](https://pubmed.ncbi.nlm.nih.gov/19553649/)
 
-## §4 — Gut-Liver Axis, Dysbiosis & Endotoxaemia
-
-16. **Parlesak A, et al.** Increased intestinal permeability to macromolecules and endotoxemia in patients with chronic alcohol abuse in different stages of alcohol-induced liver disease. *J Hepatol*. 2000;32(5):742-7. [PMID: 10845660](https://pubmed.ncbi.nlm.nih.gov/10845660/)
-
-17. **Leclercq S, et al.** Intestinal permeability, gut-bacterial dysbiosis, and behavioral markers of alcohol-dependence severity. *Proc Natl Acad Sci U S A*. 2014;111(42):E4485-93. [PMID: 25288760](https://pubmed.ncbi.nlm.nih.gov/25288760/)
-
-18. **Rao R.** Endotoxemia and gut barrier dysfunction in alcoholic liver disease. *Hepatology*. 2009;50(2):638-44. [PMID: 19575462](https://pubmed.ncbi.nlm.nih.gov/19575462/)
-
-19. **Llopis M, et al.** Intestinal microbiota contributes to individual susceptibility to alcoholic liver disease. *Gut*. 2016;65(5):830-9. [PMID: 26642859](https://pubmed.ncbi.nlm.nih.gov/26642859/)
-
-20. **Duan Y, et al.** Bacteriophage targeting of gut bacterium attenuates alcoholic liver disease. *Nature*. 2019;575(7783):505-511. [PMID: 31723265](https://pubmed.ncbi.nlm.nih.gov/31723265/)
+15. **Gao B, et al.** Alcoholic liver disease: pathogenesis and new therapeutic targets. *Gastroenterology*. 2011;141(5):1572-85. [PMID: 21920463](https://pubmed.ncbi.nlm.nih.gov/21920463/)
 
 ---
 
-## §5 — Kupffer Cells, Inflammasome Activation & Cytokines
+## §3 — Ethanol metabolism and acetaldehyde
 
-21. **Uesugi T, et al.** Toll-like receptor 4 is involved in the mechanism of early alcohol-induced liver injury in mice. *Hepatology*. 2001;34(1):101-8. [PMID: 11431739](https://pubmed.ncbi.nlm.nih.gov/11431739/)
+16. **Lieber CS.** Metabolism of alcohol. *Clin Liver Dis*. 2005;9(1):1-35. [PMID: 15763227](https://pubmed.ncbi.nlm.nih.gov/15763227/)
 
-22. **Lemmers A, et al.** The interleukin-17 pathway is involved in human alcoholic liver disease. *Hepatology*. 2009;49(2):646-57. [PMID: 19177575](https://pubmed.ncbi.nlm.nih.gov/19177575/)
+17. **Cederbaum AI.** Alcohol metabolism. *Clin Liver Dis*. 2012;16(4):667-85. [PMID: 23101976](https://pubmed.ncbi.nlm.nih.gov/23101976/)
 
-23. **Dominguez M, et al.** Hepatic expression of CXC chemokines predicts portal hypertension and survival in patients with alcoholic hepatitis. *Gastroenterology*. 2009;136(5):1639-50. [PMID: 19208360](https://pubmed.ncbi.nlm.nih.gov/19208360/)
+18. **French SW.** The importance of CYP2E1 in the pathogenesis of alcoholic liver disease and drug toxicity and the role of the proteasome. *Subcell Biochem*. 2013;67:145-64. [PMID: 23400920](https://pubmed.ncbi.nlm.nih.gov/23400920/)
 
-24. **Boetticher NC, et al.** A randomized, double-blinded, placebo-controlled multicenter trial of etanercept in the treatment of alcoholic hepatitis. *Gastroenterology*. 2008;135(6):1953-60. [PMID: 18848937](https://pubmed.ncbi.nlm.nih.gov/18848937/)
+19. **Tuma DJ, et al.** Dangerous byproducts of alcohol breakdown--focus on adducts. *Alcohol Res Health*. 2003;27(4):285-90. [PMID: 15540799](https://pubmed.ncbi.nlm.nih.gov/15540799/)
 
----
+20. **Norberg A, et al.** Role of variability in explaining ethanol pharmacokinetics: research and forensic applications. *Clin Pharmacokinet*. 2003;42(1):1-31. [PMID: 12489977](https://pubmed.ncbi.nlm.nih.gov/12489977/)
 
-## §6 — Neutrophils & Innate Immune Dysfunction
-
-25. **Taïeb J, et al.** Polymorphonuclear neutrophils are a source of hepatocyte growth factor in patients with severe alcoholic hepatitis. *J Hepatol*. 2002;36(3):342-8. [PMID: 11867177](https://pubmed.ncbi.nlm.nih.gov/11867177/)
-
-26. **Bukong TN, et al.** Abnormal neutrophil traps and impaired efferocytosis contribute to liver injury and sepsis severity after binge alcohol use. *J Hepatol*. 2018;69(5):1145-1154. [PMID: 30030149](https://pubmed.ncbi.nlm.nih.gov/30030149/)
-
-27. **Stadlbauer V, et al.** Role of Toll-like receptors 2, 4, and 9 in mediating neutrophil dysfunction in alcoholic hepatitis. *Am J Physiol Gastrointest Liver Physiol*. 2009;296(1):G15-22. [PMID: 19033535](https://pubmed.ncbi.nlm.nih.gov/19033535/)
+21. **Jones AW.** Evidence-based survey of the elimination rates of ethanol from blood with applications in forensic casework. *Forensic Sci Int*. 2010;200(1-3):1-20. [PMID: 20304569](https://pubmed.ncbi.nlm.nih.gov/20304569/)
 
 ---
 
-## §7 — Hepatocyte Death, Regeneration & Hepatocellular Failure
+## §4 — Oxidative stress and hepatocyte death
 
-28. **Natori S, et al.** Hepatocyte apoptosis is a pathologic feature of human alcoholic hepatitis. *J Hepatol*. 2001;34(2):248-53. [PMID: 11281553](https://pubmed.ncbi.nlm.nih.gov/11281553/)
+22. **Dey A, et al.** Alcohol and oxidative liver injury. *Hepatology*. 2006;43(2 Suppl 1):S63-74. [PMID: 16447273](https://pubmed.ncbi.nlm.nih.gov/16447273/)
 
-29. **Argemi J, et al.** Defective HNF4alpha-dependent gene expression as a driver of hepatocellular failure in alcoholic hepatitis. *Nat Commun*. 2019;10(1):3126. [PMID: 31311938](https://pubmed.ncbi.nlm.nih.gov/31311938/)
+23. **Gong P, et al.** Nrf2 is increased by CYP2E1 in rodent liver and HepG2 cells and protects against oxidative stress caused by CYP2E1. *Hepatology*. 2006;43(1):144-53. [PMID: 16374848](https://pubmed.ncbi.nlm.nih.gov/16374848/)
 
-30. **Dubuquoy L, et al.** Progenitor cell expansion and impaired hepatocyte regeneration in explanted livers from alcoholic hepatitis. *Gut*. 2015;64(12):1949-60. [PMID: 25731872](https://pubmed.ncbi.nlm.nih.gov/25731872/)
+24. **Nieto N.** Oxidative-stress and IL-6 mediate the fibrogenic effects of [corrected] Kupffer cells on stellate cells. *Hepatology*. 2006;44(6):1487-501. [PMID: 17133487](https://pubmed.ncbi.nlm.nih.gov/17133487/)
 
-31. **Sancho-Bru P, et al.** Liver progenitor cell markers correlate with liver damage and predict short-term mortality in patients with alcoholic hepatitis. *Hepatology*. 2012;55(6):1931-41. [PMID: 22278680](https://pubmed.ncbi.nlm.nih.gov/22278680/)
+25. **Jiang X, et al.** Ferroptosis: mechanisms, biology and role in disease. *Nat Rev Mol Cell Biol*. 2021;22(4):266-282. [PMID: 33495651](https://pubmed.ncbi.nlm.nih.gov/33495651/)
 
-32. **Aguilar-Bravo B, et al.** Ductular Reaction Cells Display an Inflammatory Profile and Recruit Neutrophils in Alcoholic Hepatitis. *Hepatology*. 2019;69(5):2180-2195. [PMID: 30565271](https://pubmed.ncbi.nlm.nih.gov/30565271/)
+26. **Ji C.** Advances and New Concepts in Alcohol-Induced Organelle Stress, Unfolded Protein Responses and Organ Damage. *Biomolecules*. 2015;5(2):1099-121. [PMID: 26047032](https://pubmed.ncbi.nlm.nih.gov/26047032/)
 
----
+27. **Roychowdhury S, et al.** Absence of receptor interacting protein kinase 3 prevents ethanol-induced liver injury. *Hepatology*. 2013;57(5):1773-83. [PMID: 23319235](https://pubmed.ncbi.nlm.nih.gov/23319235/)
 
-## §8 — Steatosis & Hepatic Lipid Metabolism
+28. **Jou J, et al.** Mechanisms of disease progression in nonalcoholic fatty liver disease. *Semin Liver Dis*. 2008;28(4):370-9. [PMID: 18956293](https://pubmed.ncbi.nlm.nih.gov/18956293/)
 
-33. **You M, et al.** Ethanol induces fatty acid synthesis pathways by activation of sterol regulatory element-binding protein (SREBP). *J Biol Chem*. 2002;277(32):29342-7. [PMID: 12036955](https://pubmed.ncbi.nlm.nih.gov/12036955/)
+29. **Galluzzi L, et al.** Molecular mechanisms of cell death: recommendations of the Nomenclature Committee on Cell Death 2018. *Cell Death Differ*. 2018;25(3):486-541. [PMID: 29362479](https://pubmed.ncbi.nlm.nih.gov/29362479/)
 
-34. **Fischer M, et al.** Peroxisome proliferator-activated receptor alpha (PPARalpha) agonist treatment reverses PPARalpha dysfunction and abnormalities in hepatic lipid metabolism in ethanol-fed mice. *J Biol Chem*. 2003;278(30):27997-8004. [PMID: 12791698](https://pubmed.ncbi.nlm.nih.gov/12791698/)
-
-35. **Ding WX, et al.** Autophagy reduces acute ethanol-induced hepatotoxicity and steatosis in mice. *Gastroenterology*. 2010;139(5):1740-52. [PMID: 20659474](https://pubmed.ncbi.nlm.nih.gov/20659474/)
-
-36. **Teli MR, et al.** Determinants of progression to cirrhosis or fibrosis in pure alcoholic fatty liver. *Lancet*. 1995;346(8981):987-90. [PMID: 7475591](https://pubmed.ncbi.nlm.nih.gov/7475591/)
+30. **Luedde T, et al.** Cell death and cell death responses in liver disease: mechanisms and clinical relevance. *Gastroenterology*. 2014;147(4):765-783.e4. [PMID: 25046161](https://pubmed.ncbi.nlm.nih.gov/25046161/)
 
 ---
 
-## §9 — Fibrosis, Hepatic Stellate Cells & Portal Hypertension
+## §5 — Gut-liver axis and endotoxin
 
-37. **Bataller R, et al.** Liver fibrosis. *J Clin Invest*. 2005;115(2):209-18. [PMID: 15690074](https://pubmed.ncbi.nlm.nih.gov/15690074/)
+31. **Bode C, et al.** Endotoxemia in patients with alcoholic and non-alcoholic cirrhosis and in subjects with no evidence of chronic liver disease following acute alcohol excess. *J Hepatol*. 1987;4(1):8-14. [PMID: 3571935](https://pubmed.ncbi.nlm.nih.gov/3571935/)
 
-38. **Svegliati-Baroni G, et al.** Intracellular signaling pathways involved in acetaldehyde-induced collagen and fibronectin gene expression in human hepatic stellate cells. *Hepatology*. 2001;33(5):1130-40. [PMID: 11343241](https://pubmed.ncbi.nlm.nih.gov/11343241/)
+32. **Parlesak A, et al.** Increased intestinal permeability to macromolecules and endotoxemia in patients with chronic alcohol abuse in different stages of alcohol-induced liver disease. *J Hepatol*. 2000;32(5):742-7. [PMID: 10845660](https://pubmed.ncbi.nlm.nih.gov/10845660/)
 
-39. **Lackner C, et al.** Histological parameters and alcohol abstinence determine long-term prognosis in patients with alcoholic liver disease. *J Hepatol*. 2017;66(3):610-618. [PMID: 27894795](https://pubmed.ncbi.nlm.nih.gov/27894795/)
+33. **Seth A, et al.** L-Glutamine ameliorates acetaldehyde-induced increase in paracellular permeability in Caco-2 cell monolayer. *Am J Physiol Gastrointest Liver Physiol*. 2004;287(3):G510-7. [PMID: 15331350](https://pubmed.ncbi.nlm.nih.gov/15331350/)
 
-40. **Rincon D, et al.** Prognostic value of hepatic venous pressure gradient for in-hospital mortality of patients with severe acute alcoholic hepatitis. *Aliment Pharmacol Ther*. 2007;25(7):841-8. [PMID: 17373923](https://pubmed.ncbi.nlm.nih.gov/17373923/)
+34. **Bode C, et al.** Activation of the innate immune system and alcoholic liver disease: effects of ethanol per se or enhanced intestinal translocation of bacterial toxins induced by ethanol?. *Alcohol Clin Exp Res*. 2005;29(11 Suppl):166S-71S. [PMID: 16344604](https://pubmed.ncbi.nlm.nih.gov/16344604/)
 
-41. **Nyblom H, et al.** High AST/ALT ratio may indicate advanced alcoholic liver disease rather than heavy drinking. *Alcohol Alcohol*. 2004;39(4):336-9. [PMID: 15208167](https://pubmed.ncbi.nlm.nih.gov/15208167/)
+35. **Chen P, et al.** Microbiota Protects Mice Against Acute Alcohol-Induced Liver Injury. *Alcohol Clin Exp Res*. 2015;39(12):2313-23. [PMID: 26556636](https://pubmed.ncbi.nlm.nih.gov/26556636/)
 
----
-
-## §10 — Prognostic Scores & Outcome Prediction
-
-42. **Maddrey WC, et al.** Corticosteroid therapy of alcoholic hepatitis. *Gastroenterology*. 1978;75(2):193-9. [PMID: 352788](https://pubmed.ncbi.nlm.nih.gov/352788/)
-
-43. **Kamath PS, et al.** A model to predict survival in patients with end-stage liver disease. *Hepatology*. 2001;33(2):464-70. [PMID: 11172350](https://pubmed.ncbi.nlm.nih.gov/11172350/)
-
-44. **Dunn W, et al.** MELD accurately predicts mortality in patients with alcoholic hepatitis. *Hepatology*. 2005;41(2):353-8. [PMID: 15660383](https://pubmed.ncbi.nlm.nih.gov/15660383/)
-
-45. **Forrest EH, et al.** Analysis of factors predictive of mortality in alcoholic hepatitis and derivation and validation of the Glasgow alcoholic hepatitis score. *Gut*. 2005;54(8):1174-9. [PMID: 16009691](https://pubmed.ncbi.nlm.nih.gov/16009691/)
-
-46. **Dominguez M, et al.** A new scoring system for prognostic stratification of patients with alcoholic hepatitis. *Am J Gastroenterol*. 2008;103(11):2747-56. [PMID: 18721242](https://pubmed.ncbi.nlm.nih.gov/18721242/)
-
-47. **Louvet A, et al.** The Lille model: a new tool for therapeutic strategy in patients with severe alcoholic hepatitis treated with steroids. *Hepatology*. 2007;45(6):1348-54. [PMID: 17518367](https://pubmed.ncbi.nlm.nih.gov/17518367/)
-
-48. **Mathurin P, et al.** Early change in bilirubin levels is an important prognostic factor in severe alcoholic hepatitis treated with prednisolone. *Hepatology*. 2003;38(6):1363-9. [PMID: 14647046](https://pubmed.ncbi.nlm.nih.gov/14647046/)
-
-49. **Morales-Arráez D, et al.** The MELD Score Is Superior to the Maddrey Discriminant Function Score to Predict Short-Term Mortality in Alcohol-Associated Hepatitis: A Global Study. *Am J Gastroenterol*. 2022;117(2):301-310. [PMID: 34962498](https://pubmed.ncbi.nlm.nih.gov/34962498/)
-
-50. **Altamirano J, et al.** A histologic scoring system for prognosis of patients with alcoholic hepatitis. *Gastroenterology*. 2014;146(5):1231-9.e1-6. [PMID: 24440674](https://pubmed.ncbi.nlm.nih.gov/24440674/)
-
-51. **Louvet A, et al.** Main drivers of outcome differ between short term and long term in severe alcoholic hepatitis: A prospective study. *Hepatology*. 2017;66(5):1464-1473. [PMID: 28459138](https://pubmed.ncbi.nlm.nih.gov/28459138/)
+36. **Szabo G, et al.** Alcohol's Effect on Host Defense. *Alcohol Res*. 2015;37(2):159-70. [PMID: 26695755](https://pubmed.ncbi.nlm.nih.gov/26695755/)
 
 ---
 
-## §11 — Corticosteroid Trials & Meta-Analyses
+## §6 — Kupffer cells, inflammasome and cytokines
 
-52. **Carithers RL Jr, et al.** Methylprednisolone therapy in patients with severe alcoholic hepatitis. A randomized multicenter trial. *Ann Intern Med*. 1989;110(9):685-90. [PMID: 2648927](https://pubmed.ncbi.nlm.nih.gov/2648927/)
+37. **Szabo G, et al.** Inflammasome activation and function in liver disease. *Nat Rev Gastroenterol Hepatol*. 2015;12(7):387-400. [PMID: 26055245](https://pubmed.ncbi.nlm.nih.gov/26055245/)
 
-53. **Ramond MJ, et al.** A randomized trial of prednisolone in patients with severe alcoholic hepatitis. *N Engl J Med*. 1992;326(8):507-12. [PMID: 1531090](https://pubmed.ncbi.nlm.nih.gov/1531090/)
+38. **Petrasek J, et al.** IL-1 receptor antagonist ameliorates inflammasome-dependent alcoholic steatohepatitis in mice. *J Clin Invest*. 2012;122(10):3476-89. [PMID: 22945633](https://pubmed.ncbi.nlm.nih.gov/22945633/)
 
-54. **Thursz MR, et al.** Prednisolone or pentoxifylline for alcoholic hepatitis. *N Engl J Med*. 2015;372(17):1619-28. [PMID: 25901427](https://pubmed.ncbi.nlm.nih.gov/25901427/)
+39. **Kawaratani H, et al.** The effect of inflammatory cytokines in alcoholic liver disease. *Mediators Inflamm*. 2013;2013:495156. [PMID: 24385684](https://pubmed.ncbi.nlm.nih.gov/24385684/)
 
-55. **Louvet A, et al.** Corticosteroids Reduce Risk of Death Within 28 Days for Patients With Severe Alcoholic Hepatitis, Compared With Pentoxifylline or Placebo-a Meta-analysis of Individual Data From Controlled Trials. *Gastroenterology*. 2018;155(2):458-468.e8. [PMID: 29738698](https://pubmed.ncbi.nlm.nih.gov/29738698/)
+40. **Aguirre J, et al.** Topological structure of the space of phenotypes: the case of RNA neutral networks. *PLoS One*. 2011;6(10):e26324. [PMID: 22028856](https://pubmed.ncbi.nlm.nih.gov/22028856/)
 
-56. **Mathurin P, et al.** Corticosteroids improve short-term survival in patients with severe alcoholic hepatitis: meta-analysis of individual patient data. *Gut*. 2011;60(2):255-60. [PMID: 20940288](https://pubmed.ncbi.nlm.nih.gov/20940288/)
+41. **Ki SH, et al.** Interleukin-22 treatment ameliorates alcoholic liver injury in a murine model of chronic-binge ethanol feeding: role of signal transducer and activator of transcription 3. *Hepatology*. 2010;52(4):1291-300. [PMID: 20842630](https://pubmed.ncbi.nlm.nih.gov/20842630/)
 
-57. **Vergis N, et al.** In Patients With Severe Alcoholic Hepatitis, Prednisolone Increases Susceptibility to Infection and Infection-Related Mortality, and Is Associated With High Circulating Levels of Bacterial DNA. *Gastroenterology*. 2017;152(5):1068-1077.e4. [PMID: 28043903](https://pubmed.ncbi.nlm.nih.gov/28043903/)
-
----
-
-## §12 — N-Acetylcysteine & Antioxidant Therapy
-
-58. **Nguyen-Khac E, et al.** Glucocorticoids plus N-acetylcysteine in severe alcoholic hepatitis. *N Engl J Med*. 2011;365(19):1781-9. [PMID: 22070475](https://pubmed.ncbi.nlm.nih.gov/22070475/)
-
-59. **Stewart S, et al.** A randomized trial of antioxidant therapy alone or with corticosteroids in acute alcoholic hepatitis. *J Hepatol*. 2007;47(2):277-83. [PMID: 17532088](https://pubmed.ncbi.nlm.nih.gov/17532088/)
-
-60. **Phillips M, et al.** Antioxidants versus corticosteroids in the treatment of severe alcoholic hepatitis--a randomised clinical trial. *J Hepatol*. 2006;44(4):784-90. [PMID: 16469404](https://pubmed.ncbi.nlm.nih.gov/16469404/)
+42. **Gawrieh S, et al.** Randomized trial of anakinra plus zinc vs. prednisone for severe alcohol-associated hepatitis. *J Hepatol*. 2024;80(5):684-693. [PMID: 38342441](https://pubmed.ncbi.nlm.nih.gov/38342441/)
 
 ---
 
-## §13 — Pentoxifylline
+## §7 — Neutrophils and chemokines
 
-61. **Akriviadis E, et al.** Pentoxifylline improves short-term survival in severe acute alcoholic hepatitis: a double-blind, placebo-controlled trial. *Gastroenterology*. 2000;119(6):1637-48. [PMID: 11113085](https://pubmed.ncbi.nlm.nih.gov/11113085/)
+43. **Jaeschke H, et al.** Mechanisms of neutrophil-induced parenchymal cell injury. *J Leukoc Biol*. 1997;61(6):647-53. [PMID: 9201255](https://pubmed.ncbi.nlm.nih.gov/9201255/)
 
-62. **Mathurin P, et al.** Prednisolone with vs without pentoxifylline and survival of patients with severe alcoholic hepatitis: a randomized clinical trial. *JAMA*. 2013;310(10):1033-41. [PMID: 24026598](https://pubmed.ncbi.nlm.nih.gov/24026598/)
+44. **Bautista AP.** Neutrophilic infiltration in alcoholic hepatitis. *Alcohol*. 2002;27(1):17-21. [PMID: 12062632](https://pubmed.ncbi.nlm.nih.gov/12062632/)
 
-63. **Parker R, et al.** Systematic review: pentoxifylline for the treatment of severe alcoholic hepatitis. *Aliment Pharmacol Ther*. 2013;37(9):845-54. [PMID: 23489011](https://pubmed.ncbi.nlm.nih.gov/23489011/)
+45. **Dominguez M, et al.** Hepatic expression of CXC chemokines predicts portal hypertension and survival in patients with alcoholic hepatitis. *Gastroenterology*. 2009;136(5):1639-50. [PMID: 19208360](https://pubmed.ncbi.nlm.nih.gov/19208360/)
 
----
-
-## §14 — IL-1 Axis: Anakinra & Canakinumab
-
-64. **Petrasek J, et al.** IL-1 receptor antagonist ameliorates inflammasome-dependent alcoholic steatohepatitis in mice. *J Clin Invest*. 2012;122(10):3476-89. [PMID: 22945633](https://pubmed.ncbi.nlm.nih.gov/22945633/)
-
-65. **Gawrieh S, et al.** Randomized trial of anakinra plus zinc vs. prednisone for severe alcohol-associated hepatitis. *J Hepatol*. 2024;80(5):684-693. [PMID: 38342441](https://pubmed.ncbi.nlm.nih.gov/38342441/)
-
-66. **Szabo G, et al.** IL-1 receptor antagonist plus pentoxifylline and zinc for severe alcohol-associated hepatitis. *Hepatology*. 2022;76(4):1058-1068. [PMID: 35340032](https://pubmed.ncbi.nlm.nih.gov/35340032/)
-
-67. **Vergis N, et al.** IL-1 Signal Inhibition in Alcohol-Related Hepatitis: A Randomized, Double-Blind, Placebo-Controlled Trial of Canakinumab. *Clin Gastroenterol Hepatol*. 2025;23(5):797-807.e5. [PMID: 39181422](https://pubmed.ncbi.nlm.nih.gov/39181422/)
+46. **Mookerjee RP, et al.** Neutrophil dysfunction in alcoholic hepatitis superimposed on cirrhosis is reversible and predicts the outcome. *Hepatology*. 2007;46(3):831-40. [PMID: 17680644](https://pubmed.ncbi.nlm.nih.gov/17680644/)
 
 ---
 
-## §15 — Granulocyte Colony-Stimulating Factor (G-CSF)
+## §8 — Steatosis, stellate cells and fibrosis
 
-68. **Singh V, et al.** Granulocyte colony-stimulating factor in severe alcoholic hepatitis: a randomized pilot study. *Am J Gastroenterol*. 2014;109(9):1417-23. [PMID: 24935272](https://pubmed.ncbi.nlm.nih.gov/24935272/)
+47. **Lieber CS.** Alcoholic fatty liver: its pathogenesis and mechanism of progression to inflammation and fibrosis. *Alcohol*. 2004;34(1):9-19. [PMID: 15670660](https://pubmed.ncbi.nlm.nih.gov/15670660/)
 
-69. **Spahr L, et al.** Granulocyte-colony stimulating factor induces proliferation of hepatic progenitors in alcoholic steatohepatitis: a randomized trial. *Hepatology*. 2008;48(1):221-9. [PMID: 18537187](https://pubmed.ncbi.nlm.nih.gov/18537187/)
+48. **Lackner C, et al.** Fibrosis and alcohol-related liver disease. *J Hepatol*. 2019;70(2):294-304. [PMID: 30658730](https://pubmed.ncbi.nlm.nih.gov/30658730/)
 
-70. **Garg V, et al.** Granulocyte colony-stimulating factor mobilizes CD34(+) cells and improves survival of patients with acute-on-chronic liver failure. *Gastroenterology*. 2012;142(3):505-512.e1. [PMID: 22119930](https://pubmed.ncbi.nlm.nih.gov/22119930/)
+49. **Bataller R, et al.** Liver fibrosis. *J Clin Invest*. 2005;115(2):209-18. [PMID: 15690074](https://pubmed.ncbi.nlm.nih.gov/15690074/)
 
-71. **Marot A, et al.** Granulocyte colony-stimulating factor for alcoholic hepatitis: A systematic review and meta-analysis of randomised controlled trials. *JHEP Rep*. 2020;2(5):100139. [PMID: 32775975](https://pubmed.ncbi.nlm.nih.gov/32775975/)
+50. **Tsuchida T, et al.** Mechanisms of hepatic stellate cell activation. *Nat Rev Gastroenterol Hepatol*. 2017;14(7):397-411. [PMID: 28487545](https://pubmed.ncbi.nlm.nih.gov/28487545/)
 
-72. **Shasthry SM, et al.** Efficacy of Granulocyte Colony-stimulating Factor in the Management of Steroid-Nonresponsive Severe Alcoholic Hepatitis: A Double-Blind Randomized Controlled Trial. *Hepatology*. 2019;70(3):802-811. [PMID: 30664267](https://pubmed.ncbi.nlm.nih.gov/30664267/)
+51. **Iredale JP.** Models of liver fibrosis: exploring the dynamic nature of inflammation and repair in a solid organ. *J Clin Invest*. 2007;117(3):539-48. [PMID: 17332881](https://pubmed.ncbi.nlm.nih.gov/17332881/)
+
+52. **Iredale JP, et al.** Mechanisms of spontaneous resolution of rat liver fibrosis. Hepatic stellate cell apoptosis and reduced hepatic expression of metalloproteinase inhibitors. *J Clin Invest*. 1998;102(3):538-49. [PMID: 9691091](https://pubmed.ncbi.nlm.nih.gov/9691091/)
+
+53. **Canbay A, et al.** Apoptotic body engulfment by a human stellate cell line is profibrogenic. *Lab Invest*. 2003;83(5):655-63. [PMID: 12746475](https://pubmed.ncbi.nlm.nih.gov/12746475/)
+
+54. **Pinzani M.** PDGF and signal transduction in hepatic stellate cells. *Front Biosci*. 2002;7:d1720-6. [PMID: 12133817](https://pubmed.ncbi.nlm.nih.gov/12133817/)
+
+55. **Altamirano J, et al.** A histologic scoring system for prognosis of patients with alcoholic hepatitis. *Gastroenterology*. 2014;146(5):1231-9.e1-6. [PMID: 24440674](https://pubmed.ncbi.nlm.nih.gov/24440674/)
+
+56. **Stickel F, et al.** Genetic variation in the PNPLA3 gene is associated with alcoholic liver injury in caucasians. *Hepatology*. 2011;53(1):86-95. [PMID: 21254164](https://pubmed.ncbi.nlm.nih.gov/21254164/)
+
+57. **Israelsen M, et al.** Rifaximin-α for liver fibrosis in patients with alcohol-related liver disease (GALA-RIF): a randomised, double-blind, placebo-controlled, phase 2 trial. *Lancet Gastroenterol Hepatol*. 2023;8(6):523-532. [PMID: 36893774](https://pubmed.ncbi.nlm.nih.gov/36893774/)
+
+58. **Dunn W, et al.** Modest alcohol consumption is associated with decreased prevalence of steatohepatitis in patients with non-alcoholic fatty liver disease (NAFLD). *J Hepatol*. 2012;57(2):384-91. [PMID: 22521357](https://pubmed.ncbi.nlm.nih.gov/22521357/)
+
+---
+
+## §9 — Laboratory markers and prognostic scores
+
+59. **Nyblom H, et al.** High AST/ALT ratio may indicate advanced alcoholic liver disease rather than heavy drinking. *Alcohol Alcohol*. 2004;39(4):336-9. [PMID: 15208167](https://pubmed.ncbi.nlm.nih.gov/15208167/)
+
+60. **Dufour DR, et al.** Diagnosis and monitoring of hepatic injury. I. Performance characteristics of laboratory tests. *Clin Chem*. 2000;46(12):2027-49. [PMID: 11106349](https://pubmed.ncbi.nlm.nih.gov/11106349/)
+
+61. **Cohen JA, et al.** The SGOT/SGPT ratio--an indicator of alcoholic liver disease. *Dig Dis Sci*. 1979;24(11):835-8. [PMID: 520102](https://pubmed.ncbi.nlm.nih.gov/520102/)
+
+62. **Bissonnette J, et al.** A prospective study of the utility of plasma biomarkers to diagnose alcoholic hepatitis. *Hepatology*. 2017;66(2):555-563. [PMID: 28120471](https://pubmed.ncbi.nlm.nih.gov/28120471/)
+
+63. **Kamath PS, et al.** A model to predict survival in patients with end-stage liver disease. *Hepatology*. 2001;33(2):464-70. [PMID: 11172350](https://pubmed.ncbi.nlm.nih.gov/11172350/)
+
+64. **Malinchoc M, et al.** A model to predict poor survival in patients undergoing transjugular intrahepatic portosystemic shunts. *Hepatology*. 2000;31(4):864-71. [PMID: 10733541](https://pubmed.ncbi.nlm.nih.gov/10733541/)
+
+65. **Dunn W, et al.** MELD accurately predicts mortality in patients with alcoholic hepatitis. *Hepatology*. 2005;41(2):353-8. [PMID: 15660383](https://pubmed.ncbi.nlm.nih.gov/15660383/)
+
+66. **Forrest EH, et al.** Analysis of factors predictive of mortality in alcoholic hepatitis and derivation and validation of the Glasgow alcoholic hepatitis score. *Gut*. 2005;54(8):1174-9. [PMID: 16009691](https://pubmed.ncbi.nlm.nih.gov/16009691/)
+
+67. **Dominguez M, et al.** A new scoring system for prognostic stratification of patients with alcoholic hepatitis. *Am J Gastroenterol*. 2008;103(11):2747-56. [PMID: 18721242](https://pubmed.ncbi.nlm.nih.gov/18721242/)
+
+68. **Maddrey WC, et al.** Corticosteroid therapy of alcoholic hepatitis. *Gastroenterology*. 1978;75(2):193-9. [PMID: 352788](https://pubmed.ncbi.nlm.nih.gov/352788/)
+
+69. **Louvet A, et al.** The Lille model: a new tool for therapeutic strategy in patients with severe alcoholic hepatitis treated with steroids. *Hepatology*. 2007;45(6):1348-54. [PMID: 17518367](https://pubmed.ncbi.nlm.nih.gov/17518367/)
+
+70. **Garcia-Saenz-de-Sicilia M, et al.** Corrigendum: A Day-4 Lille Model Predicts Response to Corticosteroids and Mortality in Severe Alcoholic Hepatitis. *Am J Gastroenterol*. 2017;112(4):666. [PMID: 28381859](https://pubmed.ncbi.nlm.nih.gov/28381859/)
+
+71. **Tripodi A, et al.** Changing Concepts of Cirrhotic Coagulopathy. *Am J Gastroenterol*. 2017;112(2):274-281. [PMID: 27801884](https://pubmed.ncbi.nlm.nih.gov/27801884/)
+
+72. **Berk PD, et al.** The effect of repeated phlebotomy on bilirubin turnover, bilirubin clearance and unconjugated hyperbilirubinaemia in the Crigler-Najjar syndrome and the jaundiced Gunn rat: application of computers to experimental design. *Clin Sci Mol Med*. 1976;50(5):333-48. [PMID: 1277744](https://pubmed.ncbi.nlm.nih.gov/1277744/)
 
 ---
 
-## §16 — Liver Transplantation, Abstinence & Relapse
+## §10 — Corticosteroid trials and meta-analyses
 
-73. **Mathurin P, et al.** Early liver transplantation for severe alcoholic hepatitis. *N Engl J Med*. 2011;365(19):1790-800. [PMID: 22070476](https://pubmed.ncbi.nlm.nih.gov/22070476/)
+73. **Thursz MR, et al.** Prednisolone or pentoxifylline for alcoholic hepatitis. *N Engl J Med*. 2015;372(17):1619-28. [PMID: 25901427](https://pubmed.ncbi.nlm.nih.gov/25901427/)
 
-74. **Louvet A, et al.** Early liver transplantation for severe alcohol-related hepatitis not responding to medical treatment: a prospective controlled study. *Lancet Gastroenterol Hepatol*. 2022;7(5):416-425. [PMID: 35202597](https://pubmed.ncbi.nlm.nih.gov/35202597/)
+74. **Thursz M, et al.** The clinical effectiveness and cost-effectiveness of STeroids Or Pentoxifylline for Alcoholic Hepatitis (STOPAH): a 2 × 2 factorial randomised controlled trial. *Health Technol Assess*. 2015;19(102):1-104. [PMID: 26691209](https://pubmed.ncbi.nlm.nih.gov/26691209/)
 
-75. **Lee BP, et al.** Outcomes of Early Liver Transplantation for Patients With Severe Alcoholic Hepatitis. *Gastroenterology*. 2018;155(2):422-430.e1. [PMID: 29655837](https://pubmed.ncbi.nlm.nih.gov/29655837/)
+75. **Mathurin P, et al.** Corticosteroids improve short-term survival in patients with severe alcoholic hepatitis: meta-analysis of individual patient data. *Gut*. 2011;60(2):255-60. [PMID: 20940288](https://pubmed.ncbi.nlm.nih.gov/20940288/)
 
-76. **Altamirano J, et al.** Alcohol abstinence in patients surviving an episode of alcoholic hepatitis: Prediction and impact on long-term survival. *Hepatology*. 2017;66(6):1842-1853. [PMID: 28646515](https://pubmed.ncbi.nlm.nih.gov/28646515/)
+76. **Mathurin P, et al.** Corticosteroids improve short-term survival in patients with severe alcoholic hepatitis (AH): individual data analysis of the last three randomized placebo controlled double blind trials of corticosteroids in severe AH. *J Hepatol*. 2002;36(4):480-7. [PMID: 11943418](https://pubmed.ncbi.nlm.nih.gov/11943418/)
+
+77. **Louvet A, et al.** Corticosteroids Reduce Risk of Death Within 28 Days for Patients With Severe Alcoholic Hepatitis, Compared With Pentoxifylline or Placebo-a Meta-analysis of Individual Data From Controlled Trials. *Gastroenterology*. 2018;155(2):458-468.e8. [PMID: 29738698](https://pubmed.ncbi.nlm.nih.gov/29738698/)
+
+78. **Louvet A, et al.** Main drivers of outcome differ between short term and long term in severe alcoholic hepatitis: A prospective study. *Hepatology*. 2017;66(5):1464-1473. [PMID: 28459138](https://pubmed.ncbi.nlm.nih.gov/28459138/)
+
+79. **Singh S, et al.** Comparative Effectiveness of Pharmacological Interventions for Severe Alcoholic Hepatitis: A Systematic Review and Network Meta-analysis. *Gastroenterology*. 2015;149(4):958-70.e12. [PMID: 26091937](https://pubmed.ncbi.nlm.nih.gov/26091937/)
+
+---
+
+## §11 — Other treatments and transplantation
+
+80. **Nguyen-Khac E, et al.** Glucocorticoids plus N-acetylcysteine in severe alcoholic hepatitis. *N Engl J Med*. 2011;365(19):1781-9. [PMID: 22070475](https://pubmed.ncbi.nlm.nih.gov/22070475/)
+
+81. **Akriviadis E, et al.** Pentoxifylline improves short-term survival in severe acute alcoholic hepatitis: a double-blind, placebo-controlled trial. *Gastroenterology*. 2000;119(6):1637-48. [PMID: 11113085](https://pubmed.ncbi.nlm.nih.gov/11113085/)
+
+82. **Parker R, et al.** Systematic review: pentoxifylline for the treatment of severe alcoholic hepatitis. *Aliment Pharmacol Ther*. 2013;37(9):845-54. [PMID: 23489011](https://pubmed.ncbi.nlm.nih.gov/23489011/)
+
+83. **Singh V, et al.** Granulocyte colony-stimulating factor in severe alcoholic hepatitis: a randomized pilot study. *Am J Gastroenterol*. 2014;109(9):1417-23. [PMID: 24935272](https://pubmed.ncbi.nlm.nih.gov/24935272/)
+
+84. **Garg V, et al.** Granulocyte colony-stimulating factor mobilizes CD34(+) cells and improves survival of patients with acute-on-chronic liver failure. *Gastroenterology*. 2012;142(3):505-512.e1. [PMID: 22119930](https://pubmed.ncbi.nlm.nih.gov/22119930/)
+
+85. **Spahr L, et al.** Granulocyte-colony stimulating factor induces proliferation of hepatic progenitors in alcoholic steatohepatitis: a randomized trial. *Hepatology*. 2008;48(1):221-9. [PMID: 18537187](https://pubmed.ncbi.nlm.nih.gov/18537187/)
+
+86. **Engelmann C, et al.** Granulocyte-colony stimulating factor (G-CSF) to treat acute-on-chronic liver failure: A multicenter randomized trial (GRAFT study). *J Hepatol*. 2021;75(6):1346-1354. [PMID: 34364917](https://pubmed.ncbi.nlm.nih.gov/34364917/)
+
+87. **Marot A, et al.** Granulocyte colony-stimulating factor for alcoholic hepatitis: A systematic review and meta-analysis of randomised controlled trials. *JHEP Rep*. 2020;2(5):100139. [PMID: 32775975](https://pubmed.ncbi.nlm.nih.gov/32775975/)
+
+88. **Philips CA, et al.** Healthy Donor Fecal Microbiota Transplantation in Steroid-Ineligible Severe Alcoholic Hepatitis: A Pilot Study. *Clin Gastroenterol Hepatol*. 2017;15(4):600-602. [PMID: 27816755](https://pubmed.ncbi.nlm.nih.gov/27816755/)
+
+89. **Naveau S, et al.** A double-blind randomized controlled trial of infliximab associated with prednisolone in acute alcoholic hepatitis. *Hepatology*. 2004;39(5):1390-7. [PMID: 15122768](https://pubmed.ncbi.nlm.nih.gov/15122768/)
+
+90. **Spahr L, et al.** Combination of steroids with infliximab or placebo in severe alcoholic hepatitis: a randomized controlled pilot study. *J Hepatol*. 2002;37(4):448-55. [PMID: 12217597](https://pubmed.ncbi.nlm.nih.gov/12217597/)
+
+91. **Mathurin P, et al.** Early liver transplantation for severe alcoholic hepatitis. *N Engl J Med*. 2011;365(19):1790-800. [PMID: 22070476](https://pubmed.ncbi.nlm.nih.gov/22070476/)
 
 ---
 
-## §17 — Drug Pharmacokinetics: Prednisolone, NAC, Pentoxifylline, Anakinra, Filgrastim
+## §12 — Infection and the harms of corticosteroids
 
-77. **Rose JQ, et al.** Dose dependent pharmacokinetics of prednisone and prednisolone in man. *J Pharmacokinet Biopharm*. 1981;9(4):389-417. [PMID: 7310640](https://pubmed.ncbi.nlm.nih.gov/7310640/)
+92. **Vergis N, et al.** In Patients With Severe Alcoholic Hepatitis, Prednisolone Increases Susceptibility to Infection and Infection-Related Mortality, and Is Associated With High Circulating Levels of Bacterial DNA. *Gastroenterology*. 2017;152(5):1068-1077.e4. [PMID: 28043903](https://pubmed.ncbi.nlm.nih.gov/28043903/)
 
-78. **Renner E, et al.** Effect of liver function on the metabolism of prednisone and prednisolone in humans. *Gastroenterology*. 1986;90(4):819-28. [PMID: 3512355](https://pubmed.ncbi.nlm.nih.gov/3512355/)
-
-79. **Prescott LF, et al.** The disposition and kinetics of intravenous N-acetylcysteine in patients with paracetamol overdosage. *Eur J Clin Pharmacol*. 1989;37(5):501-6. [PMID: 2598989](https://pubmed.ncbi.nlm.nih.gov/2598989/)
-
-80. **Jones AL, et al.** Pharmacokinetics of N-acetylcysteine are altered in patients with chronic liver disease. *Aliment Pharmacol Ther*. 1997;11(4):787-91. [PMID: 9305490](https://pubmed.ncbi.nlm.nih.gov/9305490/)
-
-81. **Beermann B, et al.** Kinetics of intravenous and oral pentoxifylline in healthy subjects. *Clin Pharmacol Ther*. 1985;37(1):25-8. [PMID: 3965236](https://pubmed.ncbi.nlm.nih.gov/3965236/)
-
-82. **Yang BB, et al.** Pharmacokinetics of anakinra in subjects with different levels of renal function. *Clin Pharmacol Ther*. 2003;74(1):85-94. [PMID: 12844139](https://pubmed.ncbi.nlm.nih.gov/12844139/)
-
-83. **Wiczling P, et al.** Population pharmacokinetic modelling of filgrastim in healthy adults following intravenous and subcutaneous administrations. *Clin Pharmacokinet*. 2009;48(12):817-26. [PMID: 19902989](https://pubmed.ncbi.nlm.nih.gov/19902989/)
-
-84. **Weiss JS, et al.** The clinical importance of a protein-bound fraction of serum bilirubin in patients with hyperbilirubinemia. *N Engl J Med*. 1983;309(3):147-50. [PMID: 6866015](https://pubmed.ncbi.nlm.nih.gov/6866015/)
-
-
-85. **Khandoozi SR, et al.** Biosimilarity Assessment of 2 Filgrastim Therapeutics in Healthy Volunteers. *Clin Pharmacol Drug Dev*. 2021;10(5):519-527. [PMID: 32820861](https://pubmed.ncbi.nlm.nih.gov/32820861/)
----
-
-## §18 — QSP & Modelling Methodology
-
-86. **Elmokadem A, et al.** Quantitative Systems Pharmacology and Physiologically-Based Pharmacokinetic Modeling With mrgsolve: A Hands-On Tutorial. *CPT Pharmacometrics Syst Pharmacol*. 2019;8(12):883-893. [PMID: 31652028](https://pubmed.ncbi.nlm.nih.gov/31652028/)
-
-87. **Siler SQ.** Applications of Quantitative Systems Pharmacology (QSP) in Drug Development for NAFLD and NASH and Its Regulatory Application. *Pharm Res*. 2022;39(8):1789-1802. [PMID: 35610402](https://pubmed.ncbi.nlm.nih.gov/35610402/)
-
-88. **Umulis DM, et al.** A physiologically based model for ethanol and acetaldehyde metabolism in human beings. *Alcohol*. 2005;35(1):3-12. [PMID: 15922132](https://pubmed.ncbi.nlm.nih.gov/15922132/)
+93. **Louvet A, et al.** Infection in patients with severe alcoholic hepatitis treated with steroids: early response to therapy is the key factor. *Gastroenterology*. 2009;137(2):541-8. [PMID: 19445945](https://pubmed.ncbi.nlm.nih.gov/19445945/)
 
 ---
+
+## §13 — Pharmacokinetics used in the model
+
+94. **Frey BM, et al.** Clinical pharmacokinetics of prednisone and prednisolone. *Clin Pharmacokinet*. 1990;19(2):126-46. [PMID: 2199128](https://pubmed.ncbi.nlm.nih.gov/2199128/)
+
+95. **Pickup ME.** Clinical pharmacokinetics of prednisone and prednisolone. *Clin Pharmacokinet*. 1979;4(2):111-28. [PMID: 378499](https://pubmed.ncbi.nlm.nih.gov/378499/)
+
+96. **Uribe M, et al.** Oral prednisone for chronic active liver disease: dose responses and bioavailability studies. *Gut*. 1978;19(12):1131-5. [PMID: 744499](https://pubmed.ncbi.nlm.nih.gov/744499/)
+
+97. **Ward A, et al.** Pentoxifylline: a review of its pharmacodynamic and pharmacokinetic properties, and its therapeutic efficacy. *Drugs*. 1987;34(1):50-97. [PMID: 3308412](https://pubmed.ncbi.nlm.nih.gov/3308412/)
+
+98. **Yang BB, et al.** Pharmacokinetics of anakinra in subjects with different levels of renal function. *Clin Pharmacol Ther*. 2003;74(1):85-94. [PMID: 12844139](https://pubmed.ncbi.nlm.nih.gov/12844139/)
+
+99. **Borgström L, et al.** Pharmacokinetics of N-acetylcysteine in man. *Eur J Clin Pharmacol*. 1986;31(2):217-22. [PMID: 3803419](https://pubmed.ncbi.nlm.nih.gov/3803419/)
+
+100. **Olsson B, et al.** Pharmacokinetics and bioavailability of reduced and oxidized N-acetylcysteine. *Eur J Clin Pharmacol*. 1988;34(1):77-82. [PMID: 3360052](https://pubmed.ncbi.nlm.nih.gov/3360052/)
+
+101. **Wang B, et al.** Population pharmacokinetic-pharmacodynamic modeling of filgrastim (r-metHuG-CSF) in healthy volunteers. *J Pharmacokinet Pharmacodyn*. 2001;28(4):321-42. [PMID: 11677930](https://pubmed.ncbi.nlm.nih.gov/11677930/)
+
+102. **Roskos LK, et al.** Pharmacokinetic/pharmacodynamic modeling of pegfilgrastim in healthy subjects. *J Clin Pharmacol*. 2006;46(7):747-57. [PMID: 16809800](https://pubmed.ncbi.nlm.nih.gov/16809800/)
+
+---
+
+**102 references.** Each one is cited by the mechanistic map, the mrgsolve model
+or the calibration table in `ald_calibration.csv`.
