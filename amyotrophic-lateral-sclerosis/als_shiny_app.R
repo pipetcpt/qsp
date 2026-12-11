@@ -1,590 +1,278 @@
 ## =============================================================================
-## ALS QSP Shiny Dashboard
-## Amyotrophic Lateral Sclerosis — Interactive Simulation
-## Tabs: Patient Profile · Drug PK · Biomarkers · Clinical Endpoints ·
-##       Scenario Comparison · Mechanistic Pathways
+## ALS QSP model v2.0 — Shiny dashboard
+## Sources als_mrgsolve_model.R (same directory); no second copy of the model.
+## Run:  shiny::runApp("amyotrophic-lateral-sclerosis/als_shiny_app.R")
+##   or  Rscript -e 'shiny::runApp("als_shiny_app.R", port = 3838)'
+## Packages: shiny, mrgsolve, dplyr, ggplot2
 ## =============================================================================
+suppressPackageStartupMessages({
+  library(shiny)
+  library(ggplot2)
+  library(dplyr)
+})
 
-library(shiny)
-library(shinydashboard)
-library(mrgsolve)
-library(dplyr)
-library(tidyr)
-library(ggplot2)
-library(plotly)
-library(DT)
+app_dir <- tryCatch(dirname(normalizePath(sys.frame(1)$ofile)), error = function(e) getwd())
+mf <- file.path(app_dir, "als_mrgsolve_model.R")
+if (!file.exists(mf)) mf <- "als_mrgsolve_model.R"
+if (!file.exists(mf)) mf <- file.path("amyotrophic-lateral-sclerosis", "als_mrgsolve_model.R")
+source(mf)
+cal_file <- file.path(dirname(mf), "als_calibration.csv")
 
-## ── Inline mrgsolve model ────────────────────────────────────────────────────
-als_code <- '
-$PARAM
-k_MN_death=0.00080 k_MN_death_U=0.00060 MN_upper_0=1.0 MN_lower_0=1.0
-k_SOD1_syn=0.50  k_SOD1_deg=0.10 k_SOD1_mis=0.08 k_SOD1_clr=0.015 f_SOD1_mut=0.0
-k_TDP_export=0.020 k_TDP_import=0.150 k_TDP_agg=0.010 k_TDP_clr=0.008 TDP43_nuc_0=10.0
-Glu_base=1.0 k_Glu_rel=2.0 k_EAAT2=1.80 k_EAAT2_ALS=0.40
-k_Ca_entry=0.50 k_Ca_efflux=1.20 Ca_i_0=0.10
-k_ROS_prod=0.40 k_ROS_scav=0.60 k_GSH_syn=0.50 k_GSH_cons=0.12 ROS_0=0.50 GSH_0=4.0
-k_Mito_dam=0.06 k_Mito_rep=0.03 Mito_0=1.0
-k_Mic_act=0.12 k_Mic_res=0.060 k_TNFa_prod=0.60 k_TNFa_deg=0.35
-k_IL1b_prod=0.40 k_IL1b_deg=0.25 Mic_0=0.10
-k_BDNF_prod=0.25 k_BDNF_deg=0.18 BDNF_0=1.0 BDNF_prot_wt=0.30
-k_NfL_rel=0.10 k_NfL_clr=0.025 NfL_CSF_0=5.0
-ALSFRS_0=48.0 FVC_0=100.0 k_FVC_dec=0.0060
-F_RIL=0.60 ka_RIL=0.80 CL_RIL=28.0 V1_RIL=245.0 Q_RIL=15.0 V2_RIL=112.0
-IC50_RIL=0.50 Emax_RIL=0.60
-CL_EDA=18.0 V_EDA=120.0 IC50_EDA=1.20 Emax_EDA=0.70
-ka_TOF=0.030 CL_TOF=0.50 V1_TOF=15.0 Q_TOF=0.30 V2_TOF=5.0
-EC50_TOF=0.10 Emax_TOF=0.80
-F_PB=0.85 ka_PB=1.20 CL_PB=12.0 V_PB=50.0 EC50_PB=50.0 Emax_PB=0.50 Emax_mito_PB=0.30
+regimens <- c("Riluzole 50 mg BID" = "riluzole",
+              "Edaravone IV cycles" = "edaravone",
+              "Edaravone oral daily" = "edaravone_oral",
+              "PB-TURSO 3 g/1 g BID" = "pbturso",
+              "Tofersen 100 mg IT (SOD1-ALS only)" = "tofersen")
 
-$CMT DEPOT_RIL C1_RIL C2_RIL IV_EDA DEPOT_TOF C1_TOF C2_TOF DEPOT_PB C_PB
-     MN_upper MN_lower SOD1_wt SOD1_mis TDP43_nuc TDP43_cyto
-     Glut_syn Ca_i ROS GSH Mito Mic_act TNFa BDNF
-     NfL_CSF ALSFRS FVC
+theme_set(theme_bw(base_size = 13))
 
-$MAIN
-double Cp_RIL   = C1_RIL  / V1_RIL;
-double Cp_EDA   = IV_EDA  / V_EDA;
-double Ccsf_TOF = C2_TOF  / V2_TOF;
-double Cp_PB    = (C_PB   / V_PB) * 1000.0;
-double E_RIL    = Emax_RIL * Cp_RIL / (IC50_RIL + Cp_RIL + 1e-9);
-double E_EDA    = Emax_EDA * Cp_EDA / (IC50_EDA + Cp_EDA + 1e-9);
-double E_TOF    = Emax_TOF * Ccsf_TOF / (EC50_TOF + Ccsf_TOF + 1e-9);
-double E_PB     = Emax_PB  * Cp_PB  / (EC50_PB  + Cp_PB  + 1e-9);
-double E_mPB    = Emax_mito_PB * Cp_PB / (EC50_PB + Cp_PB + 1e-9);
-double total_SOD1 = SOD1_wt + SOD1_mis + 1e-9;
-double frac_SOD1mis = SOD1_mis / total_SOD1;
-double SOD1_burden  = f_SOD1_mut * frac_SOD1mis;
-double frac_TDP_cyto = TDP43_cyto / (TDP43_nuc + TDP43_cyto + 1e-9);
-double Glu_excess = fmax(0.0, Glut_syn - Glu_base);
-double ROS_norm   = ROS / (ROS_0 + 1e-9);
-double TNFa_norm  = TNFa / 1.0;
-double MN_death_rate = k_MN_death * (1.0 + 3.0*SOD1_burden + 2.0*frac_TDP_cyto +
-  1.5*ROS_norm + 1.2*Glu_excess + 0.8*TNFa_norm - BDNF_prot_wt*(BDNF/BDNF_0));
-MN_death_rate = fmax(0.0001, MN_death_rate);
-double EAAT2_eff  = k_EAAT2 * (k_EAAT2_ALS + (1.0 - k_EAAT2_ALS)/(1.0 + Mic_act));
-double SOD1_syn_eff = k_SOD1_syn * (1.0 - E_TOF);
-double NfL_release  = k_NfL_rel * MN_death_rate * (MN_upper + MN_lower);
-double Mic_stim  = 0.5*SOD1_burden + 0.3*frac_TDP_cyto + 0.3*ROS_norm +
-  0.5*(MN_upper_0 - MN_upper) + 0.5*(MN_lower_0 - MN_lower);
-
-$ODE
-dxdt_DEPOT_RIL = -ka_RIL * DEPOT_RIL;
-dxdt_C1_RIL    = F_RIL * ka_RIL * DEPOT_RIL - (CL_RIL+Q_RIL)/V1_RIL*C1_RIL + Q_RIL/V2_RIL*C2_RIL;
-dxdt_C2_RIL    = Q_RIL/V1_RIL*C1_RIL - Q_RIL/V2_RIL*C2_RIL;
-dxdt_IV_EDA    = -(CL_EDA/V_EDA)*IV_EDA;
-dxdt_DEPOT_TOF = -ka_TOF*DEPOT_TOF;
-dxdt_C1_TOF    = ka_TOF*DEPOT_TOF - (CL_TOF+Q_TOF)/V1_TOF*C1_TOF + Q_TOF/V2_TOF*C2_TOF;
-dxdt_C2_TOF    = Q_TOF/V1_TOF*C1_TOF - Q_TOF/V2_TOF*C2_TOF;
-dxdt_DEPOT_PB  = -ka_PB*DEPOT_PB;
-dxdt_C_PB      = F_PB*ka_PB*DEPOT_PB - (CL_PB/V_PB)*C_PB;
-dxdt_MN_upper  = -k_MN_death_U * MN_death_rate * MN_upper;
-dxdt_MN_lower  = -k_MN_death * MN_death_rate * MN_lower;
-dxdt_SOD1_wt   = SOD1_syn_eff - k_SOD1_deg*SOD1_wt - k_SOD1_mis*SOD1_wt*f_SOD1_mut;
-dxdt_SOD1_mis  = k_SOD1_mis*SOD1_wt*f_SOD1_mut - k_SOD1_clr*SOD1_mis;
-dxdt_TDP43_nuc  = -k_TDP_export*TDP43_nuc + k_TDP_import*TDP43_cyto;
-dxdt_TDP43_cyto =  k_TDP_export*TDP43_nuc - k_TDP_import*TDP43_cyto - k_TDP_agg*TDP43_cyto;
-dxdt_Glut_syn  = k_Glu_rel*(1.0-E_RIL)*MN_lower - EAAT2_eff*Glut_syn;
-dxdt_Ca_i      = k_Ca_entry*Glu_excess - k_Ca_efflux*(Ca_i - Ca_i_0);
-double ROS_prod = k_ROS_prod*(1.0+SOD1_burden)*Ca_i/Mito;
-double ROS_scav = k_ROS_scav*GSH*ROS + E_EDA*ROS;
-dxdt_ROS       = ROS_prod - ROS_scav;
-dxdt_GSH       = k_GSH_syn - k_GSH_cons*GSH - k_ROS_scav*GSH*ROS;
-dxdt_Mito      = k_Mito_rep*(1.0-Mito)*(1.0+E_mPB) - k_Mito_dam*ROS*Mito;
-dxdt_Mic_act   = k_Mic_act*Mic_stim*(1.0-Mic_act) - k_Mic_res*Mic_act;
-dxdt_TNFa      = k_TNFa_prod*Mic_act - k_TNFa_deg*TNFa;
-dxdt_BDNF      = k_BDNF_prod*(1.0-0.35*TNFa_norm) - k_BDNF_deg*BDNF;
-dxdt_NfL_CSF   = NfL_release - k_NfL_clr*NfL_CSF;
-double MN_frac  = 0.5*(MN_upper+MN_lower)/(0.5*(MN_upper_0+MN_lower_0));
-dxdt_ALSFRS    = -k_MN_death*ALSFRS*(1.8-MN_frac)*(1.0+0.5*Mic_act);
-dxdt_FVC       = -k_FVC_dec*FVC*(1.0+TNFa_norm+Mic_act);
-
-$INIT
-DEPOT_RIL=0 C1_RIL=0 C2_RIL=0 IV_EDA=0
-DEPOT_TOF=0 C1_TOF=0 C2_TOF=0 DEPOT_PB=0 C_PB=0
-MN_upper=1.0 MN_lower=1.0 SOD1_wt=5.0 SOD1_mis=0.0
-TDP43_nuc=10.0 TDP43_cyto=0.5 Glut_syn=1.0 Ca_i=0.1
-ROS=0.5 GSH=4.0 Mito=1.0 Mic_act=0.1 TNFa=0.2 BDNF=1.0
-NfL_CSF=5.0 ALSFRS=48.0 FVC=100.0
-
-$TABLE
-capture Cp_RIL    = C1_RIL/V1_RIL;
-capture Cp_EDA    = IV_EDA/V_EDA;
-capture Ccsf_TOF  = C2_TOF/V2_TOF;
-capture MN_pct    = 100.0*(MN_upper+MN_lower)/2.0;
-capture ROS_norm_out = ROS/ROS_0;
-'
-
-als_mod <- mcode("als_shiny", als_code, quiet = TRUE)
-
-## ── Scenario runner ──────────────────────────────────────────────────────────
-run_als <- function(sc, days, f_SOD1 = 0.0, k_mult = 1.0,
-                    use_RIL = FALSE, use_EDA = FALSE,
-                    use_TOF = FALSE, use_PB = FALSE) {
-
-  p_mod <- param(als_mod, list(f_SOD1_mut = f_SOD1,
-                               k_MN_death = 0.00080 * k_mult))
-
-  ev_list <- list()
-  if (use_RIL) ev_list[["ril"]] <- ev(time = seq(0, (days-0.5)*24, 12),
-                                       amt = 50, cmt = "DEPOT_RIL", evid = 1)
-  if (use_EDA) {
-    times_eda <- c(seq(0,13)*24,
-                   unlist(lapply(1:floor(days/28), function(c) seq(28+(c-1)*28,
-                                                                    min(37+(c-1)*28, days)*24, 24))))
-    ev_list[["eda"]] <- ev(time = times_eda, amt = 60, cmt = "IV_EDA", evid = 1)
-  }
-  if (use_TOF) {
-    tof_d <- unique(c(0, 14, 28, seq(56, days, 28)))
-    ev_list[["tof"]] <- ev(time = tof_d * 24, amt = 100, cmt = "DEPOT_TOF", evid = 1)
-  }
-  if (use_PB) ev_list[["pb"]] <- ev(time = seq(0, (days-0.5)*24, 12),
-                                     amt = 3000, cmt = "DEPOT_PB", evid = 1)
-
-  all_ev <- if (length(ev_list) == 0) ev(time=0, amt=0, cmt=1, evid=2) else Reduce(c, ev_list)
-
-  p_mod %>%
-    ev(all_ev) %>%
-    mrgsim(end = days * 24, delta = 6, obsonly = TRUE) %>%
-    as_tibble() %>%
-    mutate(time_days = time / 24)
+## patient parameters from inputs -------------------------------------------------
+patient_pars <- function(input) {
+  bul <- input$onset == "bulbar"
+  sod1 <- input$genotype != "tdp"
+  p <- list(SOD1ALS = as.numeric(sod1),
+            KSPR = als_pop_base$kspr * input$spread,
+            KINJ = als_pop_base$kinj * input$inj * (if (bul) als_pop_base$bulbar_inj else 1),
+            FC = input$reserve,
+            FRC = input$reserve + (if (bul) als_pop_base$frc_off[2] else als_pop_base$frc_off[1]),
+            FR0 = if (bul) als_pop_base$fr0[2] else als_pop_base$fr0[1],
+            GAM_A = als_pop_base$gam, GAM_F = als_pop_base$gamf)
+  if (input$genotype == "sod1_fast") { p$KSPR <- p$KSPR * 1.6; p$KINJ <- p$KINJ * 1.0 }
+  if (input$genotype == "sod1_slow") { p$KSPR <- p$KSPR * 0.5; p$KINJ <- p$KINJ * 0.35 }
+  p
 }
 
-## ── UI ───────────────────────────────────────────────────────────────────────
-ui <- dashboardPage(
-  skin = "blue",
-
-  dashboardHeader(
-    title = span(icon("brain"), "ALS QSP Dashboard"),
-    titleWidth = 280
-  ),
-
-  dashboardSidebar(
-    width = 280,
-    sidebarMenu(
-      menuItem("Patient Profile",     tabName = "profile",    icon = icon("user-md")),
-      menuItem("Drug PK",             tabName = "pk",         icon = icon("pills")),
-      menuItem("Biomarkers",          tabName = "biomarkers", icon = icon("vial")),
-      menuItem("Clinical Endpoints",  tabName = "clinical",   icon = icon("chart-line")),
-      menuItem("Scenario Comparison", tabName = "scenarios",  icon = icon("exchange-alt")),
-      menuItem("Mechanistic Pathways",tabName = "pathways",   icon = icon("project-diagram"))
+ui <- fluidPage(
+  titlePanel("ALS QSP model v2.0 — motor-unit loss, biomarkers and drug effects"),
+  sidebarLayout(
+    sidebarPanel(width = 3,
+      h4("Patient"),
+      selectInput("genotype", "Genotype",
+                  c("Sporadic / TDP-43 ALS" = "tdp", "SOD1-ALS, fast variant (A4V-like)" = "sod1_fast",
+                    "SOD1-ALS, slower variant" = "sod1_slow")),
+      radioButtons("onset", "Site of onset", c("Limb" = "limb", "Bulbar" = "bulbar"), inline = TRUE),
+      sliderInput("spread", "Proteinopathy spread rate (x typical)", 0.4, 2.5, 1, 0.1),
+      sliderInput("inj", "Motor-unit injury rate (x typical)", 0.4, 2.5, 1, 0.1),
+      sliderInput("reserve", "Reinnervation reserve threshold (FC)", 0.45, 0.80, 0.62, 0.01),
+      sliderInput("fvc_death", "FVC at death / tracheostomy / PAV (%)", 15, 40, 28, 1),
+      h4("Treatment"),
+      sliderInput("start", "Treatment start (months after onset)", 0, 30, 12, 1),
+      sliderInput("years", "Follow-up after start (years)", 0.5, 4, 2, 0.5),
+      checkboxGroupInput("reg", "Regimen", regimens, selected = "riluzole"),
+      radioButtons("hyp", "Edaravone / PB-TURSO effect size",
+                   c("Consensus (negative trials)" = "consensus", "Pivotal (MCI186-19, CENTAUR)" = "pivotal")),
+      helpText("Tofersen acts only through SOD1; it has no effect in TDP-43 ALS.")
     ),
-
-    hr(),
-    h5(strong("  Patient Parameters"), style = "color:#B3E5FC; margin-left:8px"),
-    sliderInput("days", "Duration (days):", min = 90, max = 730, value = 548, step = 30),
-    selectInput("als_type", "ALS Subtype:",
-                choices = c("Sporadic ALS (TDP-43)" = "0",
-                            "SOD1-familial ALS"      = "1"),
-                selected = "0"),
-    sliderInput("prog_rate", "Progression rate multiplier:", min = 0.5, max = 2.0, value = 1.0, step = 0.1),
-
-    hr(),
-    h5(strong("  Drug Selection"), style = "color:#B3E5FC; margin-left:8px"),
-    checkboxInput("use_ril",  "Riluzole 50 mg BID (PO)",        value = FALSE),
-    checkboxInput("use_eda",  "Edaravone 60 mg/day (IV/PO)",    value = FALSE),
-    checkboxInput("use_tof",  "Tofersen 100 mg SC q4w",         value = FALSE),
-    checkboxInput("use_amx",  "AMX0035 (PB 3g + TUDCA 1g) BID", value = FALSE),
-
-    hr(),
-    actionButton("run_sim", "Run Simulation", icon = icon("play"),
-                 class = "btn-primary btn-block")
-  ),
-
-  dashboardBody(
-    tags$head(tags$style(HTML("
-      .skin-blue .main-header .logo { background-color: #1A237E; font-weight: bold; }
-      .skin-blue .main-header .navbar { background-color: #283593; }
-      .content-wrapper { background-color: #f5f5f5; }
-      .box-header { font-weight: bold; }
-    "))),
-
-    tabItems(
-
-      ## ── TAB 1: Patient Profile ─────────────────────────────────────────────
-      tabItem(tabName = "profile",
-        fluidRow(
-          box(width = 12, title = "ALS — Disease Overview", status = "primary",
-              solidHeader = TRUE,
-              HTML("<b>Amyotrophic Lateral Sclerosis (ALS)</b> is a fatal progressive neurodegenerative
-              disease affecting upper and lower motor neurons. Median survival from symptom onset is
-              2–5 years, with respiratory failure as the leading cause of death.
-              ~90% of cases are sporadic; ~10% familial (SOD1, C9orf72, TDP-43/FUS mutations).
-              Key mechanisms: <b>glutamate excitotoxicity, protein aggregation (TDP-43, SOD1),
-              oxidative stress, neuroinflammation, and impaired axonal transport</b>."))
-        ),
-        fluidRow(
-          valueBoxOutput("vbox_mn",    width = 3),
-          valueBoxOutput("vbox_alsfrs",width = 3),
-          valueBoxOutput("vbox_fvc",   width = 3),
-          valueBoxOutput("vbox_nfl",   width = 3)
-        ),
-        fluidRow(
-          box(width = 6, title = "Drug PK/PD Summary Table", status = "info", solidHeader = TRUE,
-              DTOutput("pk_table")),
-          box(width = 6, title = "Clinical Milestones", status = "warning", solidHeader = TRUE,
-              DTOutput("milestone_table"))
-        )
-      ),
-
-      ## ── TAB 2: Drug PK ────────────────────────────────────────────────────
-      tabItem(tabName = "pk",
-        fluidRow(
-          box(width = 6, title = "Riluzole Plasma Concentration (Cp)", status = "primary",
-              solidHeader = TRUE, plotlyOutput("pk_ril_plot")),
-          box(width = 6, title = "Edaravone Plasma Concentration", status = "success",
-              solidHeader = TRUE, plotlyOutput("pk_eda_plot"))
-        ),
-        fluidRow(
-          box(width = 6, title = "Tofersen CSF Concentration", status = "warning",
-              solidHeader = TRUE, plotlyOutput("pk_tof_plot")),
-          box(width = 6, title = "Drug Effect Summary", status = "info",
-              solidHeader = TRUE, plotlyOutput("drug_effect_plot"))
-        )
-      ),
-
-      ## ── TAB 3: Biomarkers ─────────────────────────────────────────────────
-      tabItem(tabName = "biomarkers",
-        fluidRow(
-          box(width = 6, title = "CSF Neurofilament Light Chain (NfL)", status = "primary",
-              solidHeader = TRUE, plotlyOutput("nfl_plot")),
-          box(width = 6, title = "Microglial Activation & TNF-α", status = "danger",
-              solidHeader = TRUE, plotlyOutput("inflam_plot"))
-        ),
-        fluidRow(
-          box(width = 6, title = "Reactive Oxygen Species & Glutathione", status = "warning",
-              solidHeader = TRUE, plotlyOutput("redox_plot")),
-          box(width = 6, title = "Mitochondrial Function & BDNF", status = "success",
-              solidHeader = TRUE, plotlyOutput("mito_bdnf_plot"))
-        )
-      ),
-
-      ## ── TAB 4: Clinical Endpoints ─────────────────────────────────────────
-      tabItem(tabName = "clinical",
-        fluidRow(
-          box(width = 6, title = "ALSFRS-R Total Score", status = "primary",
-              solidHeader = TRUE, plotlyOutput("alsfrs_plot")),
-          box(width = 6, title = "FVC % Predicted", status = "danger",
-              solidHeader = TRUE, plotlyOutput("fvc_plot"))
-        ),
-        fluidRow(
-          box(width = 6, title = "Motor Neuron Survival (%)", status = "warning",
-              solidHeader = TRUE, plotlyOutput("mn_plot")),
-          box(width = 6, title = "Synaptic Glutamate & Intracellular Ca²⁺", status = "info",
-              solidHeader = TRUE, plotlyOutput("excitotox_plot"))
-        )
-      ),
-
-      ## ── TAB 5: Scenario Comparison ────────────────────────────────────────
-      tabItem(tabName = "scenarios",
-        fluidRow(
-          box(width = 12, title = "Multi-Drug Scenario Comparison — ALSFRS-R",
-              status = "primary", solidHeader = TRUE, plotlyOutput("scenario_alsfrs_plot"))
-        ),
-        fluidRow(
-          box(width = 6, title = "Motor Neuron Survival — All Scenarios", status = "warning",
-              solidHeader = TRUE, plotlyOutput("scenario_mn_plot")),
-          box(width = 6, title = "CSF NfL — All Scenarios", status = "info",
-              solidHeader = TRUE, plotlyOutput("scenario_nfl_plot"))
-        ),
-        fluidRow(
-          box(width = 12, title = "Endpoint Summary at 18 months",
-              status = "success", solidHeader = TRUE, DTOutput("scenario_table"))
-        )
-      ),
-
-      ## ── TAB 6: Mechanistic Pathways ───────────────────────────────────────
-      tabItem(tabName = "pathways",
-        fluidRow(
-          box(width = 6, title = "TDP-43 Nuclear/Cytoplasmic Dynamics", status = "danger",
-              solidHeader = TRUE, plotlyOutput("tdp43_plot")),
-          box(width = 6, title = "SOD1 Misfolding Dynamics (SOD1-ALS)", status = "warning",
-              solidHeader = TRUE, plotlyOutput("sod1_plot"))
-        ),
-        fluidRow(
-          box(width = 12, title = "Mechanistic Map (Graphviz)", status = "primary",
-              solidHeader = TRUE, height = "600px",
-              imageOutput("mech_map_img", height = "560px"))
-        )
+    mainPanel(width = 9,
+      tabsetPanel(id = "tabs",
+        tabPanel("Patient profile",
+                 br(), tableOutput("profile"), plotOutput("nat_plot", height = 380),
+                 helpText("Untreated natural history from the model start: proteinopathy spreads, healthy motor units are injured and degenerate; symptoms begin when the reinnervation reserve is spent.")),
+        tabPanel("Pharmacokinetics",
+                 br(), selectInput("pkdrug", "Drug", c("Riluzole (ng/mL)" = "C_RIL", "Edaravone (ng/mL)" = "C_EDA",
+                                                       "Phenylbutyrate (ug/mL)" = "C_PB", "Tofersen CNS tissue (mg)" = "T_CNS")),
+                 sliderInput("pkdays", "Days shown from treatment start", 1, 120, 14, 1),
+                 plotOutput("pk_plot", height = 380), tableOutput("pk_table")),
+        tabPanel("PD: stress pathways",
+                 br(), plotOutput("pd_plot", height = 460),
+                 helpText("GLU, OX and ER are 1 in an untreated patient; drugs lower them. MIC follows the degeneration flux. CSF SOD1 is the tofersen target.")),
+        tabPanel("Clinical endpoints",
+                 br(), plotOutput("clin_plot", height = 460), tableOutput("clin_table")),
+        tabPanel("Scenario comparison",
+                 br(), plotOutput("sc_plot", height = 440), tableOutput("sc_table")),
+        tabPanel("Biomarkers",
+                 br(), plotOutput("bio_plot", height = 460),
+                 helpText("Serum NfL ~4x controls in symptomatic ALS (Lu 2015); rises ~12 months before onset (Benatar 2018).")),
+        tabPanel("Virtual trial",
+                 br(), fluidRow(column(4, selectInput("trial", "Trial", c(
+                   "MCI186-19 (IV edaravone, 24 wk)" = "m19", "CENTAUR (PB-TURSO, 24 wk)" = "cen",
+                   "VALOR faster subgroup (tofersen, 28 wk)" = "valor"))),
+                   column(3, numericInput("ntrial", "Patients per arm", 60, 20, 200, 10)),
+                   column(3, br(), actionButton("go", "Run virtual trial"))),
+                 plotOutput("trial_plot", height = 380), tableOutput("trial_table")),
+        tabPanel("Validation",
+                 br(), htmlOutput("val_summary"), tableOutput("val_table"))
       )
     )
   )
 )
 
-## ── Server ───────────────────────────────────────────────────────────────────
 server <- function(input, output, session) {
-
-  ## ── Reactive simulation ─────────────────────────────────────────────────
-  sim_data <- eventReactive(input$run_sim, {
-    run_als(
-      sc       = "user_defined",
-      days     = input$days,
-      f_SOD1   = as.numeric(input$als_type),
-      k_mult   = input$prog_rate,
-      use_RIL  = input$use_ril,
-      use_EDA  = input$use_eda,
-      use_TOF  = input$use_tof,
-      use_PB   = input$use_amx
-    )
-  }, ignoreNULL = FALSE)
-
-  ## Scenario comparison (all 7 arms at once)
-  sc_data <- eventReactive(input$run_sim, {
-    f_mut <- as.numeric(input$als_type)
-    k_m   <- input$prog_rate
-    days  <- input$days
-    sc_list <- list(
-      list(n = "Untreated",       r=F, e=F, t=F, p=F),
-      list(n = "Riluzole",        r=T, e=F, t=F, p=F),
-      list(n = "Edaravone",       r=F, e=T, t=F, p=F),
-      list(n = "Ril+Eda",         r=T, e=T, t=F, p=F),
-      list(n = "Tofersen",        r=F, e=F, t=T, p=F),
-      list(n = "AMX0035",         r=F, e=F, t=F, p=T),
-      list(n = "All Drugs",       r=T, e=T, t=T, p=T)
-    )
-    bind_rows(lapply(sc_list, function(x) {
-      run_als(x$n, days, f_SOD1=f_mut, k_mult=k_m,
-              use_RIL=x$r, use_EDA=x$e, use_TOF=x$t, use_PB=x$p) %>%
-        mutate(scenario = x$n)
-    }))
-  }, ignoreNULL = FALSE)
-
-  ## ── Value boxes ────────────────────────────────────────────────────────
-  output$vbox_mn <- renderValueBox({
-    d <- sim_data(); last <- tail(d, 1)
-    valueBox(sprintf("%.0f%%", last$MN_pct), "Motor Neurons at End",
-             icon = icon("brain"), color = if (last$MN_pct > 60) "blue" else "red")
+  pars <- reactive(patient_pars(input))
+  nat <- reactive({
+    o <- als_run(pars = pars(), end = 365 * 25, delta = 14)
+    o$t_onset <- o$time[which(o$ALSFRS < 47.5)[1]]
+    o
   })
-  output$vbox_alsfrs <- renderValueBox({
-    d <- sim_data(); last <- tail(d, 1)
-    valueBox(sprintf("%.1f", last$ALSFRS), "Final ALSFRS-R",
-             icon = icon("clipboard"), color = "yellow")
-  })
-  output$vbox_fvc <- renderValueBox({
-    d <- sim_data(); last <- tail(d, 1)
-    valueBox(sprintf("%.0f%%", last$FVC), "Final FVC%",
-             icon = icon("lungs"), color = if (last$FVC > 50) "green" else "red")
-  })
-  output$vbox_nfl <- renderValueBox({
-    d <- sim_data(); last <- tail(d, 1)
-    valueBox(sprintf("%.1f", last$NfL_CSF), "CSF NfL (AU)",
-             icon = icon("vial"), color = "purple")
+  t0 <- reactive({ n <- nat(); n$t_onset[1] + input$start * 30.44 })
+  sim <- reactive({
+    reg <- input$reg
+    if (input$genotype == "tdp") reg <- setdiff(reg, "tofersen")
+    o <- als_run(reg, t_start = t0(), days = input$years * 365, pars = pars(), hyp = input$hyp, delta = 3)
+    u <- als_run(character(0), t_start = t0(), days = input$years * 365, pars = pars(), delta = 3)
+    o$arm <- "Treated"; u$arm <- "Untreated"
+    b <- rbind(o, u); b <- b[b$time >= t0(), ]
+    b$months <- (b$time - t0()) / 30.44; b
   })
 
-  ## ── PK tables ──────────────────────────────────────────────────────────
-  output$pk_table <- renderDT({
-    data.frame(
-      Drug      = c("Riluzole", "Edaravone", "Tofersen", "PB (AMX0035)"),
-      Dose      = c("50 mg BID PO","60 mg/day IV","100 mg SC q4w","3 g BID PO"),
-      F_pct     = c("60%","~100% IV","NA","85%"),
-      t_half    = c("12 h","4.5 h","7 days","3 h"),
-      CL        = c("28 L/h","18 L/h","0.5 L/h","12 L/h"),
-      Mechanism = c("↓ Glu release","ROS scavenger","SOD1 ASO","ER stress / mito protect")
-    )
-  }, options = list(pageLength = 5, dom = "t"), rownames = FALSE)
-
-  output$milestone_table <- renderDT({
-    d <- sim_data()
-    alsfrs_6pt  <- min(d$time_days[d$ALSFRS <= (d$ALSFRS[1] - 6)], na.rm = TRUE)
-    fvc_50      <- min(d$time_days[d$FVC    <= 50], na.rm = TRUE)
-    data.frame(
-      Milestone = c("Time to 6-pt ALSFRS-R decline",
-                    "Time to FVC ≤ 50%",
-                    "ALSFRS-R at 12 months",
-                    "FVC at 12 months",
-                    "MN survival at 18 months"),
-      Value     = c(
-        if (is.finite(alsfrs_6pt)) paste0(round(alsfrs_6pt), " days") else ">18 mo",
-        if (is.finite(fvc_50))     paste0(round(fvc_50),     " days") else ">18 mo",
-        round(d$ALSFRS[which.min(abs(d$time_days - 365))], 1),
-        paste0(round(d$FVC[which.min(abs(d$time_days - 365))], 1), "%"),
-        paste0(round(tail(d$MN_pct, 1), 1), "%")
-      )
-    )
-  }, options = list(dom = "t"), rownames = FALSE)
-
-  ## ── PK Plots ──────────────────────────────────────────────────────────
-  output$pk_ril_plot <- renderPlotly({
-    d <- sim_data() %>% filter(time_days <= 7)
-    plot_ly(d, x = ~time_days*24, y = ~Cp_RIL, type = "scatter", mode = "lines",
-            line = list(color="#1976D2", width=2)) %>%
-      add_lines(y = rep(0.5, nrow(d)), line = list(color="red", dash="dash"),
-                name = "IC50 = 0.5 μg/mL") %>%
-      layout(xaxis = list(title="Time (h)"), yaxis = list(title="Riluzole Cp (μg/mL)"),
-             title = "Riluzole PK (first 7 days)")
+  output$profile <- renderTable({
+    n <- nat(); on <- n$t_onset[1]; d <- n$time[which(n$FVC < input$fvc_death)[1]]
+    g <- function(v, t) n[[v]][which.min(abs(n$time - t))]
+    data.frame(Item = c("Model years from first pathology to symptom onset",
+                        "Survival from onset to death/tracheostomy/PAV (months)",
+                        "ALSFRS-R 12 months after onset", "FVC % 12 months after onset",
+                        "Serum NfL at onset (pg/mL; controls ~11)",
+                        "Pre-slope at treatment start (ALSFRS-R points/month since onset)"),
+               Value = c(round(on / 365, 1), round((d - on) / 30.44, 1),
+                         round(g("ALSFRS", on + 365), 1), round(g("FVC", on + 365), 1),
+                         round(g("NFLS", on), 1),
+                         round((48 - g("ALSFRS", t0())) / max(input$start, 0.5), 2)))
   })
-  output$pk_eda_plot <- renderPlotly({
-    d <- sim_data() %>% filter(time_days <= 30)
-    plot_ly(d, x = ~time_days, y = ~Cp_EDA, type = "scatter", mode = "lines",
-            line = list(color="#388E3C", width=2)) %>%
-      add_lines(y = rep(1.2, nrow(d)), line = list(color="red", dash="dash"),
-                name = "IC50 = 1.2 μg/mL") %>%
-      layout(xaxis = list(title="Time (days)"), yaxis = list(title="Edaravone Cp (μg/mL)"),
-             title = "Edaravone PK (first 30 days)")
-  })
-  output$pk_tof_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days, y = ~Ccsf_TOF, type = "scatter", mode = "lines",
-            line = list(color="#F57C00", width=2)) %>%
-      add_lines(y = rep(0.1, nrow(d)), line = list(color="red", dash="dash"),
-                name = "EC50 = 0.1 μg/mL") %>%
-      layout(xaxis = list(title="Time (days)"), yaxis = list(title="Tofersen CSF (μg/mL)"),
-             title = "Tofersen CSF Concentration")
-  })
-  output$drug_effect_plot <- renderPlotly({
-    d <- sim_data()
-    E_ril_col <- Inf; E_eda_col <- Inf; E_tof_col <- Inf
-    if ("Cp_RIL" %in% names(d)) {
-      d <- d %>% mutate(
-        E_ril = 0.60 * Cp_RIL / (0.50 + Cp_RIL),
-        E_eda = 0.70 * Cp_EDA / (1.20 + Cp_EDA),
-        E_tof = 0.80 * Ccsf_TOF / (0.10 + Ccsf_TOF)
-      )
-    }
-    plot_ly(d, x = ~time_days) %>%
-      add_lines(y = ~E_ril*100, name = "Riluzole % Glu inh.", line = list(color="#1976D2")) %>%
-      add_lines(y = ~E_eda*100, name = "Edaravone % ROS scav.", line = list(color="#388E3C")) %>%
-      add_lines(y = ~E_tof*100, name = "Tofersen % SOD1 KD", line = list(color="#F57C00")) %>%
-      layout(xaxis = list(title="Time (days)"), yaxis = list(title="Drug Effect (%)"))
+  output$nat_plot <- renderPlot({
+    n <- nat(); on <- n$t_onset[1]; n$m <- (n$time - on) / 30.44
+    n <- n[n$m > -60 & n$m < 72, ]
+    df <- rbind(data.frame(m = n$m, v = 100 * n$MN_H, s = "Healthy motor units (%)"),
+                data.frame(m = n$m, v = 100 * n$PATH, s = "Proteinopathy extent (%)"),
+                data.frame(m = n$m, v = n$ALSFRS * 100 / 48, s = "ALSFRS-R (% of 48)"),
+                data.frame(m = n$m, v = n$FVC, s = "FVC (% predicted)"))
+    ggplot(df, aes(m, v, colour = s)) + geom_line(linewidth = 1) +
+      geom_vline(xintercept = 0, linetype = 2) + geom_hline(yintercept = input$fvc_death, linetype = 3) +
+      labs(x = "Months from symptom onset", y = "%", colour = NULL) + theme(legend.position = "bottom")
   })
 
-  ## ── Biomarker plots ────────────────────────────────────────────────────
-  output$nfl_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days, y = ~NfL_CSF, type="scatter", mode="lines",
-            line=list(color="#6A1B9A", width=2)) %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="CSF NfL (AU)"),
-             title="CSF Neurofilament Light Chain")
+  output$pk_plot <- renderPlot({
+    reg <- input$reg; if (input$genotype == "tdp") reg <- setdiff(reg, "tofersen")
+    s <- als_run(reg, t_start = 0, days = input$pkdays, pars = pars(), hyp = input$hyp,
+                 delta = if (input$pkdays <= 14) 1 / 48 else 0.25)
+    ggplot(s, aes(time, .data[[input$pkdrug]])) + geom_line(colour = "#1565C0", linewidth = 0.9) +
+      labs(x = "Days from first dose", y = names(which(c("Riluzole (ng/mL)" = "C_RIL", "Edaravone (ng/mL)" = "C_EDA",
+            "Phenylbutyrate (ug/mL)" = "C_PB", "Tofersen CNS tissue (mg)" = "T_CNS") == input$pkdrug)))
   })
-  output$inflam_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x=~time_days) %>%
-      add_lines(y=~Mic_act*100, name="Microglia Activation %", line=list(color="#F57F17")) %>%
-      add_lines(y=~TNFa*10, name="TNF-α ×10 (AU)", line=list(color="#D32F2F")) %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="Value"),
-             title="Neuroinflammation Dynamics")
-  })
-  output$redox_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x=~time_days) %>%
-      add_lines(y=~ROS_norm_out, name="ROS (normalized)", line=list(color="#E65100")) %>%
-      add_lines(y=~GSH/4.0,     name="GSH (normalized)", line=list(color="#2E7D32")) %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="Normalized Level"),
-             title="Oxidative Stress — ROS vs GSH")
-  })
-  output$mito_bdnf_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x=~time_days) %>%
-      add_lines(y=~Mito*100, name="Mitochondrial function %", line=list(color="#00838F")) %>%
-      add_lines(y=~BDNF*100, name="BDNF (normalized ×100)", line=list(color="#1976D2")) %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="% Baseline"),
-             title="Mitochondrial Function & BDNF Trophic Support")
+  output$pk_table <- renderTable({
+    data.frame(Drug = c("Riluzole", "Edaravone", "Tofersen", "Sodium phenylbutyrate"),
+               Route = c("oral 50 mg BID", "IV 60 mg / 60 min, 10-of-14-day cycles", "intrathecal 100 mg, d1/15/29 then q28d", "oral 3 g BID (+TURSO 1 g)"),
+               `Key PK` = c("CL/F 45 L/h, t1/2 ~11 h, F ~60 %", "CL 35.9 L/h, Vss 63 L", "CNS tissue t1/2 ~28 d (assumed)", "CL/F 8.5 L/h, t1/2 ~0.8 h"),
+               Target = c("excitotoxic drive", "oxidative damage", "SOD1 mRNA", "ER / mitochondrial stress"),
+               check.names = FALSE)
   })
 
-  ## ── Clinical plots ──────────────────────────────────────────────────────
-  output$alsfrs_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x=~time_days, y=~ALSFRS, type="scatter", mode="lines",
-            line=list(color="#1A237E", width=2.5)) %>%
-      add_lines(y=rep(36, nrow(d)), line=list(color="orange", dash="dash"),
-                name="Moderate disability (36)") %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="ALSFRS-R Score", range=c(0,48)),
-             title="ALSFRS-R Total Score Progression")
-  })
-  output$fvc_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x=~time_days, y=~FVC, type="scatter", mode="lines",
-            line=list(color="#D32F2F", width=2.5)) %>%
-      add_lines(y=rep(50, nrow(d)), line=list(color="red", dash="dash"), name="NIV threshold") %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="FVC %", range=c(0,105)),
-             title="Forced Vital Capacity (FVC) Decline")
-  })
-  output$mn_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x=~time_days) %>%
-      add_lines(y=~MN_upper*100, name="Upper MN", line=list(color="#1976D2")) %>%
-      add_lines(y=~MN_lower*100, name="Lower MN", line=list(color="#D32F2F")) %>%
-      add_lines(y=~MN_pct,       name="Average",  line=list(color="#37474F", dash="dash")) %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="Survival %"),
-             title="Upper & Lower Motor Neuron Survival")
-  })
-  output$excitotox_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x=~time_days) %>%
-      add_lines(y=~Glut_syn, name="Synaptic Glu (AU)", line=list(color="#1565C0")) %>%
-      add_lines(y=~Ca_i*10,  name="Ca²⁺ ×10 (μM)",   line=list(color="#880E4F")) %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="Concentration"),
-             title="Excitotoxicity — Glutamate & Calcium")
+  output$pd_plot <- renderPlot({
+    s <- sim()
+    df <- bind_rows(lapply(c("GLU", "OX", "ER", "MIC", "SOD1P", "STRESS"), function(v)
+      data.frame(months = s$months, arm = s$arm, v = s[[v]], var = v)))
+    df$var <- factor(df$var, c("GLU", "OX", "ER", "MIC", "SOD1P", "STRESS"),
+                     c("Excitotoxic drive", "Oxidative damage", "ER/mito stress", "Microglial activation",
+                       "SOD1 protein (CSF)", "Total injury stress"))
+    ggplot(df, aes(months, v, colour = arm)) + geom_line(linewidth = 0.8) +
+      facet_wrap(~var, scales = "free_y") + labs(x = "Months from treatment start", y = NULL, colour = NULL) +
+      scale_colour_manual(values = c(Treated = "#1565C0", Untreated = "#C62828"))
   })
 
-  ## ── Scenario comparison ─────────────────────────────────────────────────
-  sc_colors <- c(
-    "Untreated"="red", "Riluzole"="blue", "Edaravone"="green",
-    "Ril+Eda"="purple", "Tofersen"="orange", "AMX0035"="teal", "All Drugs"="brown"
-  )
-  output$scenario_alsfrs_plot <- renderPlotly({
-    d <- sc_data()
-    p <- plot_ly(d, x=~time_days, y=~ALSFRS, color=~scenario, type="scatter", mode="lines",
-                 colors=sc_colors) %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="ALSFRS-R", range=c(0,50)),
-             title="ALSFRS-R — All 7 Scenarios", legend=list(orientation="h"))
-    p
+  output$clin_plot <- renderPlot({
+    s <- sim()
+    df <- rbind(data.frame(months = s$months, arm = s$arm, v = s$ALSFRS, var = "ALSFRS-R (0-48)"),
+                data.frame(months = s$months, arm = s$arm, v = s$FVC, var = "FVC (% predicted)"),
+                data.frame(months = s$months, arm = s$arm, v = 100 * s$MN_H, var = "Healthy motor units (%)"),
+                data.frame(months = s$months, arm = s$arm, v = 100 * s$FUN, var = "Motor-unit function (%)"))
+    ggplot(df, aes(months, v, colour = arm)) + geom_line(linewidth = 0.9) +
+      facet_wrap(~var, scales = "free_y") + labs(x = "Months from treatment start", y = NULL, colour = NULL) +
+      scale_colour_manual(values = c(Treated = "#1565C0", Untreated = "#C62828"))
   })
-  output$scenario_mn_plot <- renderPlotly({
-    d <- sc_data()
-    plot_ly(d, x=~time_days, y=~MN_pct, color=~scenario, type="scatter", mode="lines",
-            colors=sc_colors) %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="MN Survival %"))
+  output$clin_table <- renderTable({
+    s <- sim()
+    f <- function(a, m) { x <- s[s$arm == a, ]; x[which.min(abs(x$months - m)), ] }
+    dt <- function(a) { x <- s[s$arm == a, ]; k <- which(x$FVC < input$fvc_death)[1]; if (is.na(k)) NA else round(x$months[k], 1) }
+    data.frame(Arm = c("Treated", "Untreated"),
+               `ALSFRS-R start` = round(c(f("Treated", 0)$ALSFRS, f("Untreated", 0)$ALSFRS), 1),
+               `ALSFRS-R 6 mo` = round(c(f("Treated", 6)$ALSFRS, f("Untreated", 6)$ALSFRS), 1),
+               `ALSFRS-R 12 mo` = round(c(f("Treated", 12)$ALSFRS, f("Untreated", 12)$ALSFRS), 1),
+               `FVC 12 mo` = round(c(f("Treated", 12)$FVC, f("Untreated", 12)$FVC), 1),
+               `Months to DTP` = c(dt("Treated"), dt("Untreated")), check.names = FALSE)
   })
-  output$scenario_nfl_plot <- renderPlotly({
-    d <- sc_data()
-    plot_ly(d, x=~time_days, y=~NfL_CSF, color=~scenario, type="scatter", mode="lines",
-            colors=sc_colors) %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="CSF NfL (AU)"))
-  })
-  output$scenario_table <- renderDT({
-    d <- sc_data()
-    target_day <- 548
-    d %>%
-      group_by(scenario) %>%
-      summarise(
-        ALSFRS_0mo  = round(ALSFRS[which.min(abs(time_days - 0))],   1),
-        ALSFRS_18mo = round(ALSFRS[which.min(abs(time_days - target_day))], 1),
-        FVC_18mo    = paste0(round(FVC[which.min(abs(time_days - target_day))], 1), "%"),
-        MN_surv_pct = paste0(round(MN_pct[which.min(abs(time_days - target_day))], 1), "%"),
-        NfL_18mo    = round(NfL_CSF[which.min(abs(time_days - target_day))], 2),
-        .groups = "drop"
-      ) %>%
-      rename(Scenario=scenario, `ALSFRS(0mo)`=ALSFRS_0mo,
-             `ALSFRS(18mo)`=ALSFRS_18mo, `FVC(18mo)`=FVC_18mo,
-             `MN Survival`=MN_surv_pct, `NfL(18mo)`=NfL_18mo)
-  }, options = list(dom = "t"), rownames = FALSE)
 
-  ## ── Mechanistic pathways ──────────────────────────────────────────────
-  output$tdp43_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x=~time_days) %>%
-      add_lines(y=~TDP43_nuc,  name="Nuclear TDP-43", line=list(color="#0D47A1")) %>%
-      add_lines(y=~TDP43_cyto, name="Cytoplasmic TDP-43", line=list(color="#D32F2F")) %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="TDP-43 (AU)"),
-             title="TDP-43 Nuclear↔Cytoplasmic Shuttle")
+  scen <- reactive({
+    base <- list("Untreated" = character(0), "Riluzole" = "riluzole", "Edaravone IV" = "edaravone",
+                 "PB-TURSO" = "pbturso", "Riluzole + edaravone + PB-TURSO" = c("riluzole", "edaravone", "pbturso"))
+    if (input$genotype != "tdp") base <- c(base, list("Tofersen" = "tofersen", "Tofersen + riluzole" = c("tofersen", "riluzole")))
+    bind_rows(lapply(names(base), function(nm) {
+      o <- als_run(base[[nm]], t_start = t0(), days = input$years * 365, pars = pars(), hyp = input$hyp, delta = 7)
+      o <- o[o$time >= t0(), ]; o$months <- (o$time - t0()) / 30.44; o$scenario <- nm; o }))
   })
-  output$sod1_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x=~time_days) %>%
-      add_lines(y=~SOD1_wt,  name="WT SOD1",       line=list(color="#2E7D32")) %>%
-      add_lines(y=~SOD1_mis, name="Misfolded SOD1", line=list(color="#C62828")) %>%
-      layout(xaxis=list(title="Days"), yaxis=list(title="SOD1 (AU)"),
-             title="SOD1 Protein Dynamics (relevant in SOD1-ALS)")
+  output$sc_plot <- renderPlot({
+    ggplot(scen(), aes(months, ALSFRS, colour = scenario)) + geom_line(linewidth = 0.9) +
+      labs(x = "Months from treatment start", y = "ALSFRS-R", colour = NULL) + theme(legend.position = "bottom")
   })
-  output$mech_map_img <- renderImage({
-    img_path <- file.path(getwd(), "als_qsp_model.png")
-    if (!file.exists(img_path)) {
-      img_path <- file.path(dirname(getwd()), "als_qsp_model.png")
-    }
-    list(src = img_path, contentType = "image/png",
-         width = "100%", alt = "ALS Mechanistic Map")
-  }, deleteFile = FALSE)
+  output$sc_table <- renderTable({
+    scen() %>% group_by(scenario) %>%
+      summarise(`ALSFRS-R 12 mo` = round(ALSFRS[which.min(abs(months - 12))], 1),
+                `FVC 12 mo` = round(FVC[which.min(abs(months - 12))], 1),
+                `Serum NfL 6 mo` = round(NFLS[which.min(abs(months - 6))], 1),
+                `Months to FVC < death threshold` = round(ifelse(any(FVC < input$fvc_death), months[which(FVC < input$fvc_death)[1]], NA), 1),
+                .groups = "drop")
+  })
+
+  output$bio_plot <- renderPlot({
+    s <- sim()
+    df <- rbind(data.frame(months = s$months, arm = s$arm, v = s$NFLS, var = "Serum NfL (pg/mL)"),
+                data.frame(months = s$months, arm = s$arm, v = s$NFLC, var = "CSF NfL (pg/mL)"),
+                data.frame(months = s$months, arm = s$arm, v = 100 * s$SOD1P, var = "CSF SOD1 (% baseline)"),
+                data.frame(months = s$months, arm = s$arm, v = 1e4 * s$DEGF, var = "Degeneration flux (x1e-4 /d)"))
+    ggplot(df, aes(months, v, colour = arm)) + geom_line(linewidth = 0.9) +
+      facet_wrap(~var, scales = "free_y") + labs(x = "Months from treatment start", y = NULL, colour = NULL) +
+      scale_colour_manual(values = c(Treated = "#1565C0", Untreated = "#C62828"))
+  })
+
+  trial_res <- eventReactive(input$go, {
+    withProgress(message = "Simulating virtual trial", value = 0.3, {
+      if (input$trial == "valor") {
+        pop <- als_pop(500, seed = 31, sod1 = TRUE, fast_sod1 = 1)
+        crit <- list(dur = c(3, 36), fvc_min = 50); reg <- "tofersen"; days <- 196; bg <- 0.6
+      } else {
+        pop <- als_pop(1200, seed = 21)
+        if (input$trial == "m19") {
+          crit <- list(dur = c(3, 24), fvc_min = 80, alsfrs_min = 38, leadin = c(12, 1, 4)); reg <- "edaravone"; days <- 168; bg <- 0.9
+        } else {
+          crit <- list(dur = c(3, 18), fvc_min = 60); reg <- "pbturso"; days <- 168; bg <- 0.75
+        }
+      }
+      nat <- als_nat(pop)
+      e <- als_enroll(nat, pop, input$ntrial, crit, seed = 5)
+      pl <- als_arm(e, pop, character(0), days, hyp = input$hyp, bg_ril = bg, seed = 5)
+      ac <- als_arm(e, pop, reg, days, hyp = input$hyp, bg_ril = bg, seed = 5)
+      pl$arm <- "Placebo"; ac$arm <- "Active"
+      list(d = rbind(pl, ac), days = days, pl = pl, ac = ac)
+    })
+  })
+  output$trial_plot <- renderPlot({
+    r <- trial_res()
+    m <- r$d %>% group_by(ID, arm) %>% mutate(dA = ALSFRS - ALSFRS[1]) %>% ungroup() %>%
+      mutate(wk = round(t_rel / 7)) %>% group_by(arm, wk) %>% summarise(dA = mean(dA), .groups = "drop")
+    ggplot(m, aes(wk, dA, colour = arm)) + geom_line(linewidth = 1) + geom_point() +
+      labs(x = "Week", y = "Mean change in ALSFRS-R", colour = NULL)
+  })
+  output$trial_table <- renderTable({
+    r <- trial_res()
+    a <- arm_change(r$ac, r$days); p <- arm_change(r$pl, r$days)
+    data.frame(Measure = c("ALSFRS-R change, placebo", "ALSFRS-R change, active", "Difference (active - placebo)",
+                           "Serum NfL ratio active/placebo", "CSF SOD1 ratio active/placebo"),
+               Model = round(c(p$dA, a$dA, a$dA - p$dA, a$nfl_ratio / p$nfl_ratio, a$sod1_ratio / p$sod1_ratio), 2),
+               Observed = switch(input$trial,
+                 m19 = c("-7.50", "-5.01", "2.49", "n/a", "n/a"),
+                 cen = c("-1.66/mo", "-1.24/mo", "0.42/mo", "n/a", "n/a"),
+                 valor = c("-8.14", "-6.98", "1.2", "~0.33 (full text)", "~0.61 (full text)")))
+  })
+
+  output$val_summary <- renderUI({
+    if (!file.exists(cal_file)) return(HTML("<p>Run <code>als_validate()</code> to create als_calibration.csv.</p>"))
+    v <- read.csv(cal_file)
+    HTML(sprintf("<p><b>%d / %d</b> calibration, held-out and structural checks pass (als_calibration.csv, produced by <code>als_validate()</code>).</p>",
+                 sum(v$pass), nrow(v)))
+  })
+  output$val_table <- renderTable({
+    if (!file.exists(cal_file)) return(NULL)
+    v <- read.csv(cal_file)
+    v[, c("id", "quantity", "observed", "model", "low", "high", "kind", "hypothesis", "pass", "source")]
+  })
 }
 
-## ── Launch ───────────────────────────────────────────────────────────────────
 shinyApp(ui, server)

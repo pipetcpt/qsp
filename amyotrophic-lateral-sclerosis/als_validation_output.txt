@@ -1,0 +1,82 @@
+
+=== Scenario table (typical patient enrolled 12 months after onset) ===
+                        scenario ALSFRS_0 ALSFRS_12m ALSFRS_24m FVC_12m
+             Edaravone IV cycles     34.1       14.1        1.3    32.8
+                        PB-TURSO     34.1       12.5        0.0    29.9
+            Riluzole + edaravone     34.1       16.8        4.8    37.6
+ Riluzole + edaravone + PB-TURSO     34.1       16.8        4.8    37.6
+              Riluzole 50 mg BID     34.1       15.4        3.0    35.1
+             Tofersen (SOD1-ALS)     27.2       15.5       10.6    35.4
+  Tofersen + riluzole (SOD1-ALS)     27.2       16.6       12.4    37.3
+            Untreated (SOD1-ALS)     27.2        4.7        0.0    16.3
+          Untreated (TDP-43 ALS)     34.1       12.5        0.0    29.9
+ NfL_serum_6m CSF_SOD1_6m months_to_FVC30
+         43.0        1.00            13.1
+         45.7        1.00            11.9
+         38.4        1.00            15.6
+         38.4        1.00            15.6
+         40.7        1.00            14.2
+         22.1        0.62            19.1
+         20.6        0.62            23.7
+         41.0        1.00             6.9
+         45.7        1.00            11.9
+
+=== Validation suite ===
+PK done
+natural history done
+riluzole done
+edaravone consensus done
+edaravone pivotal done
+PB-TURSO consensus done
+PB-TURSO pivotal done
+tofersen done
+   id observed    model       low      high       kind hypothesis  pass
+  PK1  387.000  328.850  2.90e+02  4.80e+02        fit  consensus  TRUE
+  PK2 1269.000 1217.265  1.00e+03  1.55e+03        fit  consensus  TRUE
+  PK3   44.975   45.000  3.50e+01  5.50e+01        fit  consensus  TRUE
+  PK4 1671.000 1668.144  1.40e+03  1.95e+03        fit  consensus  TRUE
+  TP1  -33.000  -33.723 -4.70e+01 -1.60e+01        fit  consensus  TRUE
+  TP2  -19.000  -24.679 -3.50e+01  2.00e+00   held-out  consensus  TRUE
+  TP3  -25.000  -18.497 -4.00e+01 -5.00e+00   held-out  consensus  TRUE
+  TP4    2.000  -10.570 -1.80e+01  2.70e+01   held-out  consensus  TRUE
+  ST1    0.000    0.000 -1.00e-06  1.00e-06 structural  consensus  TRUE
+  NH1   30.000   22.996  2.00e+01  4.00e+01        fit  consensus  TRUE
+  NH2    0.750    0.684  5.50e-01  9.50e-01   held-out  consensus  TRUE
+  NH3   -1.020   -1.138 -1.20e+00 -8.50e-01        fit  consensus  TRUE
+  NH4   -2.240   -2.316 -2.80e+00 -1.70e+00        fit  consensus  TRUE
+  NH5    0.600    0.556  4.00e-01  9.00e-01   held-out  consensus  TRUE
+  NF1    4.000    4.759  2.50e+00  6.00e+00        fit  consensus  TRUE
+  NF2    1.000    0.841  7.50e-01  1.30e+00   held-out  consensus  TRUE
+  NF3   12.000   30.355  6.00e+00  2.40e+01   held-out  consensus FALSE
+  RI1   58.000   60.225  4.80e+01  6.80e+01        fit  consensus  TRUE
+  RI2   74.000   68.090  6.20e+01  8.40e+01   held-out  consensus  TRUE
+  RI3   50.400   43.371  4.00e+01  6.00e+01        fit  consensus  TRUE
+  RI4   56.800   51.461  5.00e+01  6.60e+01   held-out  consensus  TRUE
+  RI5    0.800    0.811  6.40e-01  9.90e-01        fit  consensus  TRUE
+  RI6    0.760    0.972  5.00e-01  1.00e+00   held-out  consensus  TRUE
+  RI7    1.160    1.083  9.50e-01  1.50e+00   held-out  consensus  TRUE
+  ED1   -7.500   -4.956 -9.40e+00 -5.60e+00        fit  consensus FALSE
+  ED2   -6.350   -5.126 -7.90e+00 -4.80e+00   held-out  consensus  TRUE
+  ED3  -13.400  -11.016 -1.68e+01 -1.00e+01   held-out  consensus  TRUE
+ ED4c    0.650    0.356 -9.00e-01  2.20e+00        fit  consensus  TRUE
+ ED5c    2.490    0.345  9.90e-01  3.98e+00   held-out  consensus FALSE
+ ED6c    0.780    2.262 -1.44e+00  3.00e+00   held-out  consensus  TRUE
+ ED4p    0.650    1.734 -9.00e-01  2.20e+00   held-out    pivotal  TRUE
+ ED5p    2.490    1.684  9.90e-01  3.98e+00        fit    pivotal  TRUE
+ ED6p    0.780    7.876 -1.44e+00  3.00e+00   held-out    pivotal FALSE
+  PB1   -1.660   -1.146 -2.10e+00 -1.25e+00        fit  consensus FALSE
+ PB2c    0.420    0.000  3.00e-02  8.10e-01   held-out  consensus FALSE
+ PB3c    0.000    0.000 -1.00e+00  1.00e+00        fit  consensus  TRUE
+ PB4c    0.560    1.000  3.40e-01  9.20e-01   held-out  consensus FALSE
+ PB2p    0.420    0.645  3.00e-02  8.10e-01        fit    pivotal  TRUE
+ PB3p    0.000    7.935 -1.00e+00  1.00e+00   held-out    pivotal FALSE
+ PB4p    0.560    0.027  3.40e-01  9.20e-01   held-out    pivotal FALSE
+  SO1    1.200    1.418  8.00e-01  1.80e+00        fit  consensus  TRUE
+  SO2    6.800    4.446  4.00e+00  1.00e+01        fit  consensus  TRUE
+  TO1   -8.140   -8.635 -1.05e+01 -6.00e+00        fit  consensus  TRUE
+  TO2    1.200    3.642 -3.20e+00  5.50e+00   held-out  consensus  TRUE
+  TO3    0.610    0.632  4.50e-01  7.80e-01   held-out  consensus  TRUE
+  TO4    0.330    0.562  2.00e-01  5.00e-01   held-out  consensus FALSE
+  TO5    3.500    3.317  4.00e-01  6.70e+00   held-out  consensus  TRUE
+
+37/47 checks pass (5.882009 mins)

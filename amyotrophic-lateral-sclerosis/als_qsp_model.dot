@@ -1,11 +1,11 @@
 digraph ALS_QSP_Model {
   graph [
-    label = "ALS (Amyotrophic Lateral Sclerosis) — QSP Mechanistic Map\nMotor Neuron Degeneration · Protein Aggregation · Excitotoxicity · Neuroinflammation · Drug PK/PD",
+    label = "ALS (Amyotrophic Lateral Sclerosis) — QSP Mechanistic Map v2.0 (validated 2026-12-11)\nMotor Neuron Degeneration · Protein Aggregation · Excitotoxicity · Neuroinflammation · Drug PK/PD\nArrow = activation / flow · Tee (⊣) = inhibition · Dashed = weak or indirect",
     labelloc  = "t",
     fontname  = "Arial",
     fontsize  = 22,
     rankdir   = "TB",
-    splines   = "ortho",
+    splines   = "true",
     nodesep   = 0.35,
     ranksep   = 0.7,
     bgcolor   = "#F8F8F8",
@@ -133,15 +133,15 @@ digraph ALS_QSP_Model {
     NMDA_receptor    [label="NMDA receptor\n(NR2B, Mg²⁺-block removed)",fillcolor="#1E88E5"]
     mGluR_group1     [label="mGluR1/5\n(group I metabotropic)",       fillcolor="#90CAF9"]
     Ca_entry         [label="Ca²⁺ entry\noverstimulation",             fillcolor="#42A5F5"]
-    EAAT2_GLT1       [label="EAAT2 / GLT-1\nastrocyte Glu transporter ↓ALS",fillcolor="#E91E63"]
+    EAAT2_GLT1       [label="EAAT2 / GLT-1\nastrocyte Glu transporter ↓ALS",fillcolor="#E91E63", fontcolor="white"]
     EAAT1_GLAST      [label="EAAT1 / GLAST\nastrocyte transporter",    fillcolor="#F48FB1"]
     Glu_synthetase   [label="Glutamine synthetase\nGlu → Gln recycling",fillcolor="#90CAF9"]
     cPLA2            [label="cPLA2\nCa²⁺-activated lipase",            fillcolor="#42A5F5"]
     arachidonic_acid [label="Arachidonic acid\nneuroinflammatory lipid",fillcolor="#42A5F5"]
-    calpain_mu       [label="μ-calpain\nCa²⁺-activated protease",      fillcolor="#1565C0"]
-    calpain_m        [label="m-calpain\nhigh Ca²⁺ activated",          fillcolor="#1565C0"]
-    nNOS             [label="nNOS\nNO synthase (Ca²⁺-activated)",      fillcolor="#1565C0"]
-    peroxynitrite    [label="Peroxynitrite (ONOO⁻)\nhighly reactive nitrogen species",fillcolor="#0D47A1"]
+    calpain_mu       [label="μ-calpain\nCa²⁺-activated protease",      fillcolor="#1565C0", fontcolor="white"]
+    calpain_m        [label="m-calpain\nhigh Ca²⁺ activated",          fillcolor="#1565C0", fontcolor="white"]
+    nNOS             [label="nNOS\nNO synthase (Ca²⁺-activated)",      fillcolor="#1565C0", fontcolor="white"]
+    peroxynitrite    [label="Peroxynitrite (ONOO⁻)\nhighly reactive nitrogen species",fillcolor="#0D47A1", fontcolor="white"]
     riluzole_target  [label="Na⁺ channel / Glu release\nRiluzole target",fillcolor="#B3E5FC"]
   }
 
@@ -171,15 +171,15 @@ digraph ALS_QSP_Model {
     IGF1R         [label="IGF-1R\ntyrosine kinase receptor",         fillcolor="#CE93D8"]
     PI3K          [label="PI3K (p110/p85)\nphosphoinositide kinase", fillcolor="#AB47BC"]
     Akt_PKB       [label="Akt / PKB\nsurvival kinase",               fillcolor="#AB47BC"]
-    mTORC1        [label="mTORC1\nrapamycin-sensitive complex",      fillcolor="#9C27B0"]
-    p70S6K        [label="p70S6K\nprotein synthesis",                fillcolor="#9C27B0"]
+    mTORC1        [label="mTORC1\nrapamycin-sensitive complex",      fillcolor="#9C27B0", fontcolor="white"]
+    p70S6K        [label="p70S6K\nprotein synthesis",                fillcolor="#9C27B0", fontcolor="white"]
     GSK3b         [label="GSK-3β\napoptosis regulator (↓ by Akt)",  fillcolor="#AB47BC"]
     FOXO3a        [label="FOXO3a\npro-apoptotic TF (inhibited by Akt)",fillcolor="#AB47BC"]
     NFkB_surv     [label="NF-κB (survival)\np65 / p50 anti-apoptotic",fillcolor="#AB47BC"]
     ERK12         [label="ERK1/2\nMAPK survival cascade",            fillcolor="#CE93D8"]
     STAT3_surv    [label="STAT3\ncytokine-mediated survival",        fillcolor="#CE93D8"]
-    p38_MAPK      [label="p38 MAPK\nstress kinase (pro-apoptotic)",  fillcolor="#7B1FA2"]
-    JNK           [label="JNK\nc-Jun N-terminal kinase apoptosis",  fillcolor="#7B1FA2"]
+    p38_MAPK      [label="p38 MAPK\nstress kinase (pro-apoptotic)",  fillcolor="#7B1FA2", fontcolor="white"]
+    JNK           [label="JNK\nc-Jun N-terminal kinase apoptosis",  fillcolor="#7B1FA2", fontcolor="white"]
   }
 
   /* ============================================================
@@ -277,12 +277,12 @@ digraph ALS_QSP_Model {
     muscle_type2a [label="Muscle Type IIa fibers\nfast-twitch oxidative",       fillcolor="#FCB0C7"]
     muscle_type2b [label="Muscle Type IIx/IIb\nfast-twitch glycolytic",        fillcolor="#FCB0C7"]
     sarcomere     [label="Sarcomere\nactin/myosin cross-bridge",                fillcolor="#F48FB1"]
-    denerv_atrophy[label="Denervation atrophy\nmuscle wasting",                 fillcolor="#C2185B"]
+    denerv_atrophy[label="Denervation atrophy\nmuscle wasting",                 fillcolor="#C2185B", fontcolor="white"]
     EMG_amplitude [label="EMG amplitude\nmotor unit assessment",                fillcolor="#F48FB1"]
     MUNIX         [label="MUNIX\nmotor unit number index",                       fillcolor="#F48FB1"]
     motor_unit    [label="Motor unit\n(MN + muscle fibers)",                    fillcolor="#EC407A"]
     reinnervation [label="Compensatory reinnervation\ncollateral sprouting",    fillcolor="#F48FB1"]
-    fasciculations[label="Fasciculations\nspontaneous motor unit discharge",    fillcolor="#C2185B"]
+    fasciculations[label="Fasciculations\nspontaneous motor unit discharge",    fillcolor="#C2185B", fontcolor="white"]
   }
 
   /* ============================================================
@@ -298,30 +298,30 @@ digraph ALS_QSP_Model {
     penwidth  = 2
 
     riluzole_oral   [label="Riluzole 50 mg BID (oral)\nNa⁺ channel / pre-synaptic Glu blocker",fillcolor="#80DEEA"]
-    riluzole_depot  [label="Riluzole GI absorption\nF=60%, Tmax≈1.5h",                         fillcolor="#80DEEA"]
-    riluzole_plasma [label="Riluzole plasma Cp\n(2-compartment, CL=28 L/h, V=245 L)",           fillcolor="#4DD0E1"]
+    riluzole_depot  [label="Riluzole GI absorption\nF≈60%, Tmax 0.8–1.5 h",                         fillcolor="#80DEEA"]
+    riluzole_plasma [label="Riluzole plasma Cp (2-cmt)\nCL/F 45 L/h, t½ ≈11 h\nss 50 mg BID: 48–226 ng/mL",           fillcolor="#4DD0E1"]
     riluzole_CYP1A2 [label="CYP1A2 metabolism\nN-OH-riluzole (active)\n+ glucuronide (inactive)",fillcolor="#80DEEA"]
-    riluzole_effect [label="Riluzole PD effect\n↓ Glu release ~35%\n(Emax=60%, IC50=0.5 μg/mL)",fillcolor="#00ACC1"]
+    riluzole_effect [label="Riluzole PD effect\n↓ excitotoxic drive (Emax 75%, IC50 20 ng/mL)\nsurvival HR ≈0.8",fillcolor="#00ACC1"]
 
-    edaravone_IV    [label="Edaravone 60 mg/day IV\ncycle: 14/14 days on/off → 10/14 oral",    fillcolor="#80DEEA"]
-    edaravone_plasma[label="Edaravone plasma Cp\n(1-compartment, CL=18 L/h, V=120 L)",         fillcolor="#4DD0E1"]
+    edaravone_IV    [label="Edaravone 60 mg IV over 60 min\ncycle 1: 14/14 d; then 10 of 14 d, 14 d off\n(oral 105 mg suspension ≈ IV exposure)",    fillcolor="#80DEEA"]
+    edaravone_plasma[label="Edaravone plasma Cp (2-cmt)\nCL 35.9 L/h, Vss 63 L, Cmax ≈1.3 µg/mL",         fillcolor="#4DD0E1"]
     edaravone_glucur[label="Edaravone glucuronidation\nrapid hepatic metabolism",               fillcolor="#80DEEA"]
-    edaravone_effect[label="Edaravone PD effect\nfree-radical scavenger\n↓ oxidative stress ~40%",fillcolor="#00ACC1"]
+    edaravone_effect[label="Edaravone PD effect\nfree-radical scavenger\n(benefit seen in MCI186-19 only)",fillcolor="#00ACC1"]
 
-    tofersen_SC     [label="Tofersen 100 mg SC\nevery 4 weeks (loading × 3 then q4w)",         fillcolor="#80DEEA"]
-    tofersen_plasma [label="Tofersen plasma\n(2-compartment, CL=0.5 L/h)",                      fillcolor="#4DD0E1"]
-    tofersen_CSF    [label="Tofersen CSF distribution\nquarterly LP sampling",                  fillcolor="#4DD0E1"]
+    tofersen_SC     [label="Tofersen 100 mg INTRATHECAL\ndays 1, 15, 29, then every 28 days",         fillcolor="#80DEEA"]
+    tofersen_plasma [label="Tofersen plasma\n(cleared from CSF; no CNS effect)",                      fillcolor="#4DD0E1"]
+    tofersen_CSF    [label="Tofersen CSF → CNS tissue\n(tissue t½ ≈4 wk, assumed)",                  fillcolor="#4DD0E1"]
     tofersen_SOD1mRNA[label="SOD1 mRNA knockdown\ntofersen antisense target",                   fillcolor="#00ACC1"]
-    SOD1_mRNA_KD    [label="↓ SOD1 protein in CSF\n≥50% reduction (ATLAS trial)",              fillcolor="#0097A7"]
+    SOD1_mRNA_KD    [label="↓ SOD1 protein (t½ ≈25 d)\nCSF SOD1 −33% at day 85 (phase 1–2)",              fillcolor="#0097A7"]
 
     PB_oral         [label="Phenylbutyrate (AMX0035)\n3 g PO BID, histone deacetylase inhibitor",fillcolor="#80DEEA"]
-    PB_plasma       [label="PB plasma Cp\n(F=85%, CL=12 L/h, V=50 L)",                         fillcolor="#4DD0E1"]
+    PB_plasma       [label="PB plasma Cp\n(CL/F 8.5 L/h, t½ ≈0.8 h)",                         fillcolor="#4DD0E1"]
     TUDCA_oral      [label="TUDCA (AMX0035)\n1 g PO BID, bile acid ER protectant",              fillcolor="#80DEEA"]
     TUDCA_plasma    [label="TUDCA plasma\nenterohepatically recycled",                          fillcolor="#4DD0E1"]
-    AMX0035_ER_eff  [label="AMX0035 PD\n↓ CHOP / ↓ ER stress / ↓ mito dysfunction",           fillcolor="#00ACC1"]
+    AMX0035_ER_eff  [label="PB-TURSO PD\n↓ ER stress / mito dysfunction\n(CENTAUR +; PHOENIX null)",           fillcolor="#00ACC1"]
 
     masitinib_oral  [label="Masitinib 4.5 mg/kg/day (oral)\nc-Kit / PDGFR-β inhibitor",        fillcolor="#80DEEA"]
-    masitinib_PK    [label="Masitinib plasma Cp\n(F=58%, CL=25 L/h, V1=190 L)",               fillcolor="#4DD0E1"]
+    masitinib_PK    [label="Masitinib plasma Cp\n(map only; not in ODE model)",               fillcolor="#4DD0E1"]
     masitinib_eff   [label="Masitinib PD\n↓ mast cell / microglia activation",                 fillcolor="#00ACC1"]
   }
 
@@ -349,11 +349,58 @@ digraph ALS_QSP_Model {
     MN_lower_count[label="Lower motor neurons\nspinal / bulbar count",            fillcolor="#78909C"]
     NfL_CSF_bio   [label="CSF NfL (neurofilament light)\naxonal injury biomarker",fillcolor="#546E7A"]
     pNfH_plasma   [label="Plasma pNF-H\nphospho-heavy neurofilament",            fillcolor="#546E7A"]
-    SOD1_CSF_bio  [label="CSF SOD1 protein\n(SOD1-ALS specific)",                 fillcolor="#546E7A"]
-    time_decline  [label="Time to 6-pt ALSFRS-R decline\nkey trial endpoint",    fillcolor="#37474F"]
-    time_resp_supp[label="Time to respiratory support\n(NPPV or tracheostomy)",  fillcolor="#37474F"]
-    survival_TFS  [label="Tracheostomy-free survival\noverall survival endpoint", fillcolor="#263238"]
-    diagnosis_delay[label="Diagnostic delay\n(symptom onset → diagnosis ≈13 mo)",fillcolor="#B0BEC5"]
+    SOD1_CSF_bio  [label="CSF SOD1 protein\n(SOD1-ALS specific)",                 fillcolor="#546E7A", fontcolor="white"]
+    NfL_serum_bio [label="Serum / plasma NfL\n~4× controls, stable in symptomatic ALS", fillcolor="#546E7A", fontcolor="white"]
+    time_decline  [label="Time to 6-pt ALSFRS-R decline\nkey trial endpoint",    fillcolor="#37474F", fontcolor="white"]
+    time_resp_supp[label="Time to respiratory support\n(NPPV or tracheostomy)",  fillcolor="#37474F", fontcolor="white"]
+    survival_TFS  [label="Tracheostomy-free survival\noverall survival endpoint", fillcolor="#263238", fontcolor="white"]
+    diagnosis_delay[label="Diagnostic delay\n(symptom onset → diagnosis ≈11.5 mo)",fillcolor="#B0BEC5"]
+  }
+
+  /* ============================================================
+     CLUSTER 11 : v2 ODE STATES (als_mrgsolve_model.R, days)
+     ============================================================ */
+  subgraph cluster_ode {
+    label     = "11. v2 ODE model states (21 ODEs, time in days)"
+    style     = "filled"
+    fillcolor = "#FFFDE7"
+    fontname  = "Arial Bold"
+    fontsize  = 12
+    color     = "#F9A825"
+    penwidth  = 2
+    node [fillcolor="#FFF59D"]
+    ode_PK    [label="PK states (10)\nR_GUT·R_C·R_P · E_C·E_P\nT_CSF·T_CNS·T_PL · P_GUT·P_C"]
+    ode_SOD1M [label="SOD1M\nSOD1 mRNA"]
+    ode_SOD1P [label="SOD1P\nSOD1 protein (t½ 25 d)"]
+    ode_PATH  [label="PATH\nproteinopathy spread (logistic)"]
+    ode_GLU   [label="GLU\nexcitotoxic drive"]
+    ode_OX    [label="OX\noxidative damage"]
+    ode_ER    [label="ER\nER / mito stress"]
+    ode_MIC   [label="MIC\nmicroglial activation"]
+    ode_MNH   [label="MN_H\nhealthy motor units"]
+    ode_MNS   [label="MN_S\ndegenerating motor units"]
+    ode_NFLC  [label="NFLC\nCSF NfL"]
+    ode_NFLS  [label="NFLS\nserum NfL"]
+    ode_CLIN  [label="ALSFRS-R · FVC · DTP\n(read from MN_H + 0.5·MN_S)", fillcolor="#FFE082"]
+    ode_PK -> ode_SOD1M [label="tofersen", arrowhead="tee"]
+    ode_PK -> ode_GLU [label="riluzole", arrowhead="tee"]
+    ode_PK -> ode_OX [label="edaravone", arrowhead="tee"]
+    ode_PK -> ode_ER [label="PB-TURSO", arrowhead="tee"]
+    ode_SOD1M -> ode_SOD1P
+    ode_SOD1P -> ode_PATH [label="SOD1-ALS: spread ∝ SOD1^2.5"]
+    ode_SOD1P -> ode_MNS [label="mutant SOD1 toxicity (90 % of injury)"]
+    ode_PATH -> ode_MNS [label="injury"]
+    ode_GLU -> ode_MNS
+    ode_OX -> ode_MNS
+    ode_ER -> ode_MNS
+    ode_MIC -> ode_MNS
+    ode_MIC -> ode_OX [label="NOX2"]
+    ode_MNH -> ode_MNS [label="injury flux"]
+    ode_MNS -> ode_MIC [label="degeneration flux"]
+    ode_MNH -> ode_NFLC [label="NfL release with injury flux"]
+    ode_NFLC -> ode_NFLS
+    ode_MNH -> ode_CLIN
+    ode_MNS -> ode_CLIN
   }
 
   /* ============================================================
@@ -368,11 +415,13 @@ digraph ALS_QSP_Model {
   C9orf72       -> DPR_proteins      [color="#CC0000"]
   DPR_proteins  -> RNA_foci          [color="#CC0000"]
   UBQLN2        -> proteasome_26S    [label="shuttle ub-proteins", color="#E65100", style="dashed"]
-  VCP           -> ubiq_aggregates   [label="disaggregation↓ ALS", color="#E65100"]
+  VCP           -> ubiq_aggregates   [label="disaggregation (lost in ALS)", color="#2E7D32", arrowhead="tee"]
   OPTN          -> autophagosome     [label="autophagy receptor", color="#E65100"]
 
   /* Aggregates → Proteostasis stress */
-  ubiq_aggregates -> proteasome_26S  [label="overwhelm UPS", color="#E65100", style="bold"]
+  ubiq_aggregates -> proteasome_26S  [label="overwhelm UPS", color="#CC0000", style="bold", arrowhead="tee"]
+  proteasome_26S -> ubiq_aggregates  [label="degrade", color="#2E7D32", arrowhead="tee", style="dashed"]
+  lysosome      -> ubiq_aggregates   [label="autophagic clearance", color="#2E7D32", arrowhead="tee", style="dashed"]
   ubiq_aggregates -> p62_SQSTM1      [label="sequestosome", color="#E65100"]
   ubiq_aggregates -> ER_lumen        [label="ER stress trigger", color="#E65100"]
   p62_SQSTM1    -> autophagosome     [label="cargo receptor", color="#E65100"]
@@ -396,7 +445,7 @@ digraph ALS_QSP_Model {
   superoxide_O2 -> H2O2              [color="#2E7D32"]
   H2O2          -> hydroxyl_rad      [label="Fenton", color="#2E7D32"]
   GSH_pool      -> GPx               [label="substrate", color="#2E7D32"]
-  GPx           -> H2O2              [label="scavenge", color="#2E7D32", dir="back"]
+  GPx           -> H2O2              [label="scavenge", color="#2E7D32", arrowhead="tee"]
   Nrf2          -> NRF2_ARE          [color="#2E7D32"]
   NRF2_ARE      -> HO1               [color="#2E7D32"]
   NRF2_ARE      -> NQO1              [color="#2E7D32"]
@@ -475,8 +524,7 @@ digraph ALS_QSP_Model {
   /* Axonal transport connections */
   kinesin1      -> transport_ves     [label="anterograde delivery", color="#283593"]
   dynein        -> dynactin          [label="complex formation", color="#283593"]
-  dynactin      -> dynein            [color="#283593"]
-  NfL           -> axonal_caliber    [label="neurofilament scaffold", color="#283593"]
+    NfL           -> axonal_caliber    [label="neurofilament scaffold", color="#283593"]
   NfM           -> axonal_caliber    [color="#283593"]
   NfH_phos      -> axonal_caliber    [color="#283593"]
   mito_transport -> mito_membrane    [label="ATP supply", color="#283593"]
@@ -486,8 +534,7 @@ digraph ALS_QSP_Model {
 
   /* NMJ / Motor unit */
   MN_axon_term  -> acetylcholine     [label="synthesis", color="#880E4F"]
-  acetylcholine -> syn_vesicle       [label="vesicle loading", color="#880E4F"]
-  acetylcholine -> nAChR             [label="receptor binding", color="#880E4F"]
+    acetylcholine -> nAChR             [label="receptor binding", color="#880E4F"]
   nAChR         -> sarcomere         [label="endplate potential", color="#880E4F"]
   agrin         -> MuSK              [label="cluster AChR", color="#880E4F"]
   MuSK          -> rapsyn            [color="#880E4F"]
@@ -502,42 +549,43 @@ digraph ALS_QSP_Model {
 
   /* Drug effects */
   riluzole_oral   -> riluzole_depot  [label="oral administration", color="#006064"]
-  riluzole_depot  -> riluzole_plasma [label="absorption (ka=0.8/h)", color="#006064"]
+  riluzole_depot  -> riluzole_plasma [label="absorption (ka 2.5/h)", color="#006064"]
   riluzole_plasma -> riluzole_CYP1A2 [label="CYP1A2 first-pass", color="#006064"]
   riluzole_plasma -> riluzole_effect [color="#006064"]
-  riluzole_effect -> synaptic_cleft  [label="↓ Glu release ~35%", color="#006064", arrowhead="tee", style="bold"]
-  riluzole_effect -> ALSFRS_total    [label="survival +3 mo", color="#006064"]
+  riluzole_effect -> syn_vesicle     [label="↓ presynaptic Glu release", color="#006064", arrowhead="tee", style="bold"]
+  riluzole_effect -> caspase3        [label="↓ excitotoxic MN injury", color="#006064", arrowhead="tee"]
 
   edaravone_IV    -> edaravone_plasma[label="IV infusion/oral", color="#006064"]
   edaravone_plasma -> edaravone_glucur [label="glucuronidation", color="#006064"]
   edaravone_plasma -> edaravone_effect [color="#006064"]
   edaravone_effect -> superoxide_O2  [label="scavenge", color="#006064", arrowhead="tee", style="bold"]
   edaravone_effect -> peroxynitrite  [label="scavenge", color="#006064", arrowhead="tee"]
-  edaravone_effect -> ALSFRS_total   [label="slow decline", color="#006064"]
+  edaravone_effect -> hydroxyl_rad   [label="scavenge", color="#006064", arrowhead="tee"]
 
-  tofersen_SC     -> tofersen_plasma [label="SC absorption", color="#006064"]
-  tofersen_plasma -> tofersen_CSF    [label="CNS distribution", color="#006064"]
+  tofersen_SC     -> tofersen_CSF    [label="lumbar intrathecal bolus", color="#006064"]
+  tofersen_CSF    -> tofersen_plasma [label="CSF outflow", color="#006064", style="dashed"]
   tofersen_CSF    -> tofersen_SOD1mRNA [label="mRNA binding", color="#006064"]
   tofersen_SOD1mRNA -> SOD1_mRNA_KD  [label="RNase H degradation", color="#006064"]
   SOD1_mRNA_KD    -> SOD1_wt        [label="↓ SOD1 protein", color="#006064", arrowhead="tee"]
   SOD1_mRNA_KD    -> SOD1_mut_G93A  [label="↓ mutant SOD1", color="#006064", arrowhead="tee", style="bold"]
-  SOD1_mRNA_KD    -> SOD1_CSF_bio   [label="↓ CSF SOD1", color="#006064"]
+  SOD1_mRNA_KD    -> SOD1_CSF_bio   [label="↓ CSF SOD1", color="#006064", arrowhead="tee"]
 
   PB_oral         -> PB_plasma       [label="oral (F=85%)", color="#006064"]
   TUDCA_oral      -> TUDCA_plasma    [label="enterohepatic", color="#006064"]
   PB_plasma       -> AMX0035_ER_eff  [color="#006064"]
   TUDCA_plasma    -> AMX0035_ER_eff  [color="#006064"]
+  AMX0035_ER_eff  -> ER_lumen       [label="chemical chaperone ↓ ER stress", color="#006064", arrowhead="tee"]
   AMX0035_ER_eff  -> CHOP_GADD153   [label="↓ CHOP", color="#006064", arrowhead="tee"]
-  AMX0035_ER_eff  -> mito_membrane  [label="↑ ΔΨm", color="#006064"]
-  AMX0035_ER_eff  -> ALSFRS_total   [label="CENTAUR trial +3.4 pts/yr", color="#006064"]
-
+  AMX0035_ER_eff  -> cytochrome_c   [label="TURSO: ↓ mito apoptosis", color="#006064", arrowhead="tee"]
+  
   masitinib_oral  -> masitinib_PK    [label="oral (F=58%)", color="#006064"]
   masitinib_PK    -> masitinib_eff   [color="#006064"]
   masitinib_eff   -> microglia_M1    [label="↓ activation", color="#006064", arrowhead="tee"]
   masitinib_eff   -> IL1b            [label="↓ production", color="#006064", arrowhead="tee"]
 
   /* Biomarker connections */
-  NfL           -> NfL_CSF_bio       [label="released on axon injury", color="#37474F"]
+  NfL           -> NfL_CSF_bio       [label="released on axon degeneration", color="#37474F"]
+  NfL_CSF_bio   -> NfL_serum_bio     [label="CSF → blood (t½ ≈3 wk)", color="#37474F"]
   NfH_phos      -> pNfH_plasma       [label="blood biomarker", color="#37474F"]
   MN_lower_count -> ALSFRS_total     [label="functional correlate", color="#37474F"]
   MN_lower_count -> FVC_pct          [label="respiratory drive", color="#37474F"]
@@ -546,13 +594,13 @@ digraph ALS_QSP_Model {
   FVC_pct       -> time_resp_supp    [label="NIV threshold <50%", color="#37474F"]
   time_decline  -> survival_TFS      [color="#37474F"]
   time_resp_supp -> survival_TFS     [color="#37474F"]
-  NfL_CSF_bio   -> diagnosis_delay   [label="early biomarker", color="#37474F"]
+  NfL_serum_bio -> diagnosis_delay   [label="rises ~12 mo before onset", color="#37474F", style="dashed"]
   ALSFRS_limb   -> ALSFRS_total      [color="#37474F"]
   ALSFRS_bulbar -> ALSFRS_total      [color="#37474F"]
   ALSFRS_resp   -> ALSFRS_total      [color="#37474F"]
   FVC_pct       -> ALSFRS_resp       [label="respiratory subscore", color="#37474F"]
   CMAP          -> MUNIX             [label="reference measure", color="#37474F"]
-  MUNIX         -> MN_lower_count    [label="in vivo estimation", color="#37474F"]
+  MN_lower_count -> MUNIX            [label="in vivo estimation", color="#37474F", style="dashed"]
 
   /* Hidden node to reference TDP43_cyto for edge routing */
   TDP43_cyto_edge [label="TDP-43\ncytoplasmic inclusions",

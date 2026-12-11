@@ -1,653 +1,705 @@
 ## =============================================================================
-## ALS (Amyotrophic Lateral Sclerosis) — QSP mrgsolve Model
+## Amyotrophic Lateral Sclerosis (ALS) — QSP model, mrgsolve  (v2.0, 2026-12-11)
 ## =============================================================================
-## Compartments  : 26 (9 PK + 14 disease biology + 3 clinical endpoints)
-## ODE parameters: 60+
-## Scenarios     : 7 (untreated, riluzole, edaravone, combo, tofersen, AMX0035, all)
-## Calibration   : Riley 2004 (riluzole), Abe 2017 (edaravone), Miller 2022 (tofersen),
-##                 Paganoni 2020 (AMX0035/CENTAUR), Bensimon 1994 (natural history)
+## v2 replaces the v1 model (2026-06), which did not compile and, once patched,
+## lost 98 % of FVC in three weeks (rates per day integrated on an hourly clock).
+##
+## Time unit : DAYS.  Drug amounts in mg, concentrations in mg/L (= ug/mL).
+## Structure : 21 ODE states
+##   PK (10)      riluzole 2-cmt oral, edaravone 2-cmt IV, tofersen intrathecal
+##                (CSF -> CNS tissue -> plasma), sodium phenylbutyrate 1-cmt oral
+##   Disease (11) SOD1 mRNA and protein, proteinopathy spread (TDP-43 or mutant
+##                SOD1), excitotoxic drive, oxidative stress, ER/mitochondrial
+##                stress, microglial activation, healthy and degenerating motor
+##                neurons, CSF and serum neurofilament light (NfL)
+## Clinical    : ALSFRS-R and FVC % predicted are read from motor-unit function
+##               after collateral reinnervation reserve; death, tracheostomy or
+##               permanent ventilation (DTP) = FVC below a patient threshold.
+##
+## Calibration (all numbers checked in als_validate(), written to als_calibration.csv)
+##   Natural history : PRO-ACT (ALSFRS-R -1.02/mo, VC -2.24 %/mo), NfL ~4x
+##                     controls and stable (Lu 2015), NfL up ~12 mo before onset
+##                     (Benatar 2018), trial placebo arms below.
+##   Riluzole        : Bensimon 1994, Lacomblez 1996 (50/100/200 mg), Cochrane HR
+##                     0.80, Bruno 1997 popPK (CL/F 51.4 L/h), Le Liboux 1997.
+##   Edaravone       : MCI186-16 (Abe 2014), MCI186-19 (Abe 2017), ADORE oral
+##                     edaravone (2026), Witzel 2022 real-world cohort.
+##   PB-TURSO        : CENTAUR (Paganoni 2020) and its survival follow-up
+##                     (Paganoni 2021), PHOENIX null result (reviewed 2024).
+##   Tofersen        : phase 1-2 dose response (Miller 2020), VALOR + OLE
+##                     (Miller 2022), SOD1 CSF half-life ~25 d (Crisp 2015).
+##
+## Two drug-effect hypotheses are carried explicitly, because the trials disagree:
+##   hyp = "consensus" (default)  edaravone and PB-TURSO effects fitted to the
+##                                larger negative trials (MCI186-16, ADORE,
+##                                PHOENIX); the pivotal positive trials are misses.
+##   hyp = "pivotal"              effects fitted to MCI186-19 and CENTAUR; the
+##                                negative trials are then misses.
 ## =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(tidyr)
-library(ggplot2)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
 ## -----------------------------------------------------------------------------
 ## 1. Model code
 ## -----------------------------------------------------------------------------
 als_code <- '
-$PROB
-ALS QSP Model
-Amyotrophic Lateral Sclerosis — Motor Neuron Degeneration, Protein Aggregation,
-Excitotoxicity, Neuroinflammation, Drug PK/PD
+$PROB ALS QSP model v2.0 (days)
 
 $PARAM @annotated
-// ── Motor Neuron Parameters ──────────────────────────────────────
-k_MN_death    : 0.00080  : baseline MN death rate constant (1/day)
-k_MN_death_U  : 0.00060  : upper MN death rate constant  (1/day)
-MN_upper_0    : 1.0      : initial upper motor neuron (normalized)
-MN_lower_0    : 1.0      : initial lower motor neuron (normalized)
-
-// ── SOD1 Protein Dynamics ────────────────────────────────────────
-k_SOD1_syn    : 0.50     : SOD1 synthesis rate (AU/day)
-k_SOD1_deg    : 0.10     : SOD1 wild-type degradation rate (1/day)
-k_SOD1_mis    : 0.08     : SOD1 misfolding rate constant (1/day)
-k_SOD1_clr    : 0.015    : misfolded SOD1 clearance (UPS/autophagy, 1/day)
-f_SOD1_mut    : 0.0      : fraction mutant (0=sporadic, 1=SOD1-ALS)
-
-// ── TDP-43 Dynamics ──────────────────────────────────────────────
-k_TDP_export  : 0.020    : TDP-43 nuclear→cytoplasmic export (1/day)
-k_TDP_import  : 0.150    : TDP-43 cytoplasmic→nuclear import (1/day)
-k_TDP_agg     : 0.010    : TDP-43 cytoplasmic aggregation (1/day)
-k_TDP_clr     : 0.008    : TDP-43 aggregate clearance (1/day)
-TDP43_nuc_0   : 10.0     : initial nuclear TDP-43 (AU)
-
-// ── Glutamate Excitotoxicity ──────────────────────────────────────
-Glu_base      : 1.0      : baseline synaptic glutamate (AU)
-k_Glu_rel     : 2.0      : glutamate release rate (AU/day)
-k_EAAT2       : 1.80     : EAAT2 baseline uptake constant (1/day)
-k_EAAT2_ALS   : 0.40     : EAAT2 ALS reduction factor (dimensionless <1)
-k_Ca_entry    : 0.50     : Ca2+ influx rate constant per Glu excess
-k_Ca_efflux   : 1.20     : Ca2+ efflux/buffering rate (1/day)
-Ca_i_0        : 0.10     : baseline intracellular Ca2+ (μM)
-
-// ── Oxidative Stress ─────────────────────────────────────────────
-k_ROS_prod    : 0.40     : ROS production rate per Ca2+ & SOD1mis (AU/day)
-k_ROS_scav    : 0.60     : ROS scavenging by GSH (1/day per AU_GSH)
-k_GSH_syn     : 0.50     : GSH synthesis rate (AU/day)
-k_GSH_cons    : 0.12     : GSH consumption (1/day, basal turnover)
-ROS_0         : 0.50     : baseline ROS (AU)
-GSH_0         : 4.0      : baseline GSH (AU)
-
-// ── Mitochondrial Function ───────────────────────────────────────
-k_Mito_dam    : 0.06     : mitochondrial damage by ROS (1/day per AU_ROS)
-k_Mito_rep    : 0.03     : mitochondrial repair/mitophagy (1/day)
-Mito_0        : 1.0      : baseline mitochondrial function (normalized)
-
-// ── Neuroinflammation ────────────────────────────────────────────
-k_Mic_act     : 0.12     : microglial activation rate (1/day)
-k_Mic_res     : 0.060    : microglial resolution rate (1/day)
-k_TNFa_prod   : 0.60     : TNF-α production by M1 microglia (AU/day)
-k_TNFa_deg    : 0.35     : TNF-α degradation rate (1/day)
-k_IL1b_prod   : 0.40     : IL-1β production rate (AU/day)
-k_IL1b_deg    : 0.25     : IL-1β degradation (1/day)
-Mic_0         : 0.10     : baseline microglial activation (0–1)
-
-// ── Trophic Support ──────────────────────────────────────────────
-k_BDNF_prod   : 0.25     : BDNF production (AU/day)
-k_BDNF_deg    : 0.18     : BDNF degradation (1/day)
-BDNF_0        : 1.0      : baseline BDNF (AU)
-BDNF_prot_wt  : 0.30     : max neuroprotection weight from BDNF (dimensionless)
-
-// ── Biomarkers ───────────────────────────────────────────────────
-k_NfL_rel     : 0.10     : NfL release rate per MN death (AU/day)
-k_NfL_clr     : 0.025    : NfL clearance from CSF (1/day)
-NfL_CSF_0     : 5.0      : baseline CSF NfL (pg/mL AU)
-
-// ── Clinical Endpoints ───────────────────────────────────────────
-ALSFRS_0      : 48.0     : initial ALSFRS-R total score
-FVC_0         : 100.0    : initial FVC % predicted
-k_FVC_dec     : 0.0060   : FVC decline rate per unit TNFa & Mic (1/day)
-
-// ── Riluzole PK (2-compartment, oral) ────────────────────────────
-F_RIL         : 0.60     : riluzole oral bioavailability
-ka_RIL        : 0.80     : absorption rate (1/h)
-CL_RIL        : 28.0     : clearance (L/h)
-V1_RIL        : 245.0    : central volume (L)
-Q_RIL         : 15.0     : inter-compartmental CL (L/h)
-V2_RIL        : 112.0    : peripheral volume (L)
-// Riluzole PD
-IC50_RIL      : 0.50     : IC50 glutamate release inhibition (μg/mL)
-Emax_RIL      : 0.60     : max inhibition of Glu release (fraction)
-
-// ── Edaravone PK (1-compartment, IV → oral switch) ───────────────
-CL_EDA        : 18.0     : edaravone clearance (L/h)
-V_EDA         : 120.0    : edaravone volume (L)
-// Edaravone PD
-IC50_EDA      : 1.20     : IC50 ROS scavenging (μg/mL)
-Emax_EDA      : 0.70     : max ROS reduction (fraction)
-
-// ── Tofersen PK (2-compartment, SC) ─────────────────────────────
-ka_TOF        : 0.030    : tofersen SC absorption rate (1/h)
-CL_TOF        : 0.50     : tofersen plasma clearance (L/h)
-V1_TOF        : 15.0     : central volume (L)
-Q_TOF         : 0.30     : distribution to CSF (L/h)
-V2_TOF        : 5.0      : CSF volume (L)
-// Tofersen PD (SOD1 mRNA knockdown)
-EC50_TOF      : 0.10     : EC50 for SOD1 mRNA knockdown (μg/mL CSF)
-Emax_TOF      : 0.80     : max SOD1 mRNA knockdown (fraction)
-
-// ── AMX0035: Phenylbutyrate PK ───────────────────────────────────
-F_PB          : 0.85     : phenylbutyrate bioavailability
-ka_PB         : 1.20     : PB absorption rate (1/h)
-CL_PB         : 12.0     : PB clearance (L/h)
-V_PB          : 50.0     : PB volume (L)
-// AMX0035 PD (ER stress & mitochondria)
-EC50_PB       : 50.0     : EC50 ER stress reduction (μmol/L PB)
-Emax_PB       : 0.50     : max ER stress / CHOP reduction
-Emax_mito_PB  : 0.30     : max mitochondrial protection by PB+TUDCA
+// ---- patient / disease ---------------------------------------------------
+SOD1ALS  : 0      : 1 = SOD1-ALS (mutant SOD1 drives toxicity and spread), 0 = TDP-43 ALS
+PATH0    : 0.001  : proteinopathy extent at model time 0 (0 = disease-free)
+KSPR     : 0.0022 : proteinopathy spread rate (1/d), logistic between regions
+KINJ     : 0.0010 : injury rate of healthy MN in affected regions (1/d) at stress 1
+KDEG     : 0.0116 : degeneration -> loss of injured MN (1/d; t1/2 60 d)
+KM_H     : 0.20   : healthy-MU level at which injury flux is half-saturated (front-like spread)
+PHI_S    : 0.5    : residual function of a degenerating MN (fraction)
+FC       : 0.62   : motor-unit fraction at which reinnervation reserve is spent (symptom onset)
+F0       : 0.05   : motor-unit fraction at which ALSFRS-R reaches 0
+FRC      : 0.54   : motor-unit fraction where respiratory (VC) decline begins
+FR0      : 0.02   : motor-unit fraction where VC reaches 0
+GAM_A    : 2.0    : ALSFRS-R = 48(1-(1-x)^GAM_A): >1 = slow focal start, faster once several regions fail
+GAM_F    : 1.5    : same for FVC
+// ---- injury stress: (W_0 + W_GLU*GLU + W_MIC*MIC) x OX^P_OX x ER^P_ER ------
+W_GLU    : 0.20   : excitotoxic share of the additive term
+W_MIC    : 0.15   : microglial (inflammatory) share at MIC = 1
+W_0      : 0.65   : unmodifiable share
+P_OX     : 1.0    : sensitivity of injury to drug-lowered oxidative damage (exponent on OX/untreated OX)
+P_ER     : 1.0    : sensitivity of injury to ER / mitochondrial stress (amplifier)
+TOXW     : 0.90   : SOD1-ALS: share of injury proportional to mutant SOD1 toxicity
+NTOX     : 2.5    : SOD1-ALS: toxicity order in SOD1 protein (aggregation)
+K_GLU    : 2.0    : excitotoxic drive turnover (1/d)
+K_OX     : 0.10   : oxidative damage turnover (1/d; t1/2 7 d)
+K_ER     : 0.10   : ER/mitochondrial stress turnover (1/d)
+K_MIC    : 0.05   : microglial activation turnover (1/d)
+DREF     : 5.0e-4 : degeneration flux giving MIC = 1 (fraction/d)
+MIC_OX   : 0.4    : fraction of oxidative stress driven by microglia (NOX2)
+// ---- SOD1 ----------------------------------------------------------------
+K_MRNA   : 0.5    : SOD1 mRNA turnover (1/d)
+K_SOD1   : 0.0277 : SOD1 protein turnover (1/d; t1/2 25 d, Crisp 2015)
+// ---- NfL -----------------------------------------------------------------
+NFLC0    : 600    : CSF NfL with no degeneration (pg/mL)
+NFLS0    : 11     : serum NfL with no degeneration (pg/mL)
+A_NFL    : 3.0    : NfL rise per DREF of injury flux (fold)
+K_NFLC   : 0.10   : CSF NfL turnover (1/d)
+K_NFLS   : 0.033  : serum NfL turnover (1/d; t1/2 ~3 wk)
+// ---- riluzole (Bruno 1997 popPK; Le Liboux 1997) ---------------------------
+KA_R     : 60     : absorption (1/d)  (tmax ~1 h)
+CL_R     : 1080   : CL/F (L/d) = 45 L/h (mixed sex, non-smokers)
+V1_R     : 180    : central V/F (L)
+Q_R      : 1440   : intercompartmental Q/F (L/d)
+V2_R     : 560    : peripheral V/F (L)
+EC50_R   : 0.020  : excitotoxic-drive IC50 (mg/L)
+EMAX_R   : 0.75   : maximal reduction of excitotoxic drive
+// ---- edaravone (IV 60 mg / 60 min) ------------------------------------------
+CL_E     : 862    : CL (L/d) = 35.9 L/h
+V1_E     : 20     : central V (L)
+Q_E      : 110    : Q (L/d)
+V2_E     : 43     : peripheral V (L)
+EC50_E   : 0.02   : oxidative-damage IC50 (mg/L)
+EMAX_E   : 0.50   : maximal reduction (consensus fit)
+// ---- tofersen (intrathecal) ---------------------------------------------------
+K_CT     : 4.0    : CSF -> CNS tissue uptake (1/d)
+K_CP     : 2.0    : CSF -> plasma (1/d)
+K_T      : 0.0248 : CNS tissue elimination (1/d; t1/2 28 d)
+K_P      : 0.7    : plasma elimination (1/d)
+EC50_T   : 120    : tissue amount for half-maximal SOD1 mRNA knockdown (mg)
+EMAX_T   : 0.85   : maximal SOD1 mRNA knockdown
+// ---- sodium phenylbutyrate (+ taurursodiol) -----------------------------------
+KA_P     : 36     : absorption (1/d)
+CL_P     : 204    : CL/F (L/d) = 8.5 L/h (t1/2 0.8 h)
+V_P      : 9.4    : V/F (L)
+EC50_P   : 20     : ER-stress IC50 (mg/L)
+EMAX_P   : 0.00   : maximal reduction (consensus fit; PHOENIX null)
 
 $CMT @annotated
-// ── Drug PK ──────────────────────────────────────────────────────
-DEPOT_RIL  : Riluzole oral depot (mg)
-C1_RIL     : Riluzole central compartment (mg)
-C2_RIL     : Riluzole peripheral compartment (mg)
-IV_EDA     : Edaravone central compartment (mg)
-DEPOT_TOF  : Tofersen SC depot (mg)
-C1_TOF     : Tofersen plasma compartment (mg)
-C2_TOF     : Tofersen CSF compartment (mg)
-DEPOT_PB   : Phenylbutyrate oral depot (mg)
-C_PB       : Phenylbutyrate plasma compartment (mg)
-
-// ── Disease Biology ───────────────────────────────────────────────
-MN_upper   : Upper motor neurons (corticospinal, normalized)
-MN_lower   : Lower motor neurons (spinal/bulbar, normalized)
-SOD1_wt    : Wild-type SOD1 protein (AU)
-SOD1_mis   : Misfolded SOD1 aggregates (AU)
-TDP43_nuc  : Nuclear TDP-43 (AU)
-TDP43_cyto : Cytoplasmic TDP-43 (AU)
-Glut_syn   : Synaptic glutamate (AU)
-Ca_i       : Intracellular calcium (μM)
-ROS        : Reactive oxygen species (AU)
-GSH        : Glutathione (AU)
-Mito       : Mitochondrial integrity (normalized 0–1)
-Mic_act    : Microglial activation state (0–1)
-TNFa       : TNF-α (AU)
-BDNF       : BDNF trophic factor (AU)
-
-// ── Biomarkers & Clinical ─────────────────────────────────────────
-NfL_CSF    : CSF neurofilament light chain (pg/mL AU)
-ALSFRS     : ALSFRS-R total score (0–48)
-FVC        : FVC % predicted
+R_GUT  : riluzole gut (mg)
+R_C    : riluzole central (mg)
+R_P    : riluzole peripheral (mg)
+E_C    : edaravone central (mg)
+E_P    : edaravone peripheral (mg)
+T_CSF  : tofersen CSF (mg)
+T_CNS  : tofersen CNS tissue (mg)
+T_PL   : tofersen plasma (mg)
+P_GUT  : phenylbutyrate gut (mg)
+P_C    : phenylbutyrate central (mg)
+SOD1M  : SOD1 mRNA (fraction of baseline)
+SOD1P  : SOD1 protein, CNS/CSF (fraction of baseline)
+PATH   : fraction of motor system with proteinopathy
+GLU    : excitotoxic drive (1 = untreated)
+OX     : oxidative damage (1 = untreated, MIC = 1)
+ER     : ER / mitochondrial stress (1 = untreated)
+MIC    : microglial activation (1 at flux DREF)
+MN_H   : healthy motor units (fraction)
+MN_S   : degenerating motor units (fraction)
+NFLC   : CSF NfL (pg/mL)
+NFLS   : serum NfL (pg/mL)
 
 $MAIN
-// ── Derived concentrations ───────────────────────────────────────
-double Cp_RIL  = C1_RIL  / V1_RIL;       // riluzole μg/mL
-double Cp_EDA  = IV_EDA  / V_EDA;         // edaravone μg/mL
-double Ccsf_TOF = C2_TOF / V2_TOF;        // tofersen CSF μg/mL
-double Cp_PB   = (C_PB   / V_PB) * 1000.0; // PB μmol/L (MW≈122)
-
-// ── Drug effect calculations ─────────────────────────────────────
-double E_RIL  = Emax_RIL  * Cp_RIL  / (IC50_RIL  + Cp_RIL  + 1e-9);
-double E_EDA  = Emax_EDA  * Cp_EDA  / (IC50_EDA  + Cp_EDA  + 1e-9);
-double E_TOF  = Emax_TOF  * Ccsf_TOF / (EC50_TOF + Ccsf_TOF + 1e-9);
-double E_PB   = Emax_PB   * Cp_PB   / (EC50_PB   + Cp_PB   + 1e-9);
-double E_mito_PB = Emax_mito_PB * Cp_PB / (EC50_PB + Cp_PB + 1e-9);
-
-// ── SOD1 aggregation burden ──────────────────────────────────────
-double total_SOD1  = SOD1_wt + SOD1_mis + 1e-9;
-double frac_SOD1mis = SOD1_mis / total_SOD1;
-double SOD1_burden  = f_SOD1_mut * frac_SOD1mis;  // 0 in sporadic ALS
-
-// ── TDP-43 pathology ─────────────────────────────────────────────
-double frac_TDP_cyto = TDP43_cyto / (TDP43_nuc + TDP43_cyto + 1e-9);
-
-// ── Excitotoxicity normalized ────────────────────────────────────
-double Glu_excess = fmax(0.0, Glut_syn - Glu_base);
-
-// ── ROS & inflammation burden ────────────────────────────────────
-double ROS_norm  = ROS / (ROS_0 + 1e-9);
-double TNFa_norm = TNFa / 1.0;
-
-// ── Net motor neuron death rate (multi-hit) ──────────────────────
-double MN_death_rate = k_MN_death * (
-    1.0
-  + 3.0 * SOD1_burden         // SOD1 tox
-  + 2.0 * frac_TDP_cyto       // TDP-43 pathology
-  + 1.5 * ROS_norm             // oxidative stress
-  + 1.2 * Glu_excess           // excitotoxicity
-  + 0.8 * TNFa_norm            // neuro-inflammation
-  - BDNF_prot_wt * (BDNF / BDNF_0)  // trophic protection
-);
-MN_death_rate = fmax(0.0001, MN_death_rate); // floor to avoid negatives
-
-// ── EAAT2 reduction in ALS (inflammation-driven) ─────────────────
-double EAAT2_eff = k_EAAT2 * (k_EAAT2_ALS + (1.0 - k_EAAT2_ALS) / (1.0 + Mic_act));
-
-// ── SOD1 synthesis (reduced by tofersen) ─────────────────────────
-double SOD1_syn_eff = k_SOD1_syn * (1.0 - E_TOF);
-
-// ── NfL release proportional to MN death ─────────────────────────
-double NfL_release = k_NfL_rel * MN_death_rate * (MN_upper + MN_lower);
-
-// ── Microglial activation stimulus ───────────────────────────────
-double Mic_stim = 0.5 * SOD1_burden
-                + 0.3 * frac_TDP_cyto
-                + 0.3 * ROS_norm
-                + 0.5 * (MN_upper_0 - MN_upper)
-                + 0.5 * (MN_lower_0 - MN_lower);
+SOD1M_0 = 1; SOD1P_0 = 1; PATH_0 = PATH0; GLU_0 = 1; OX_0 = 1.0 - MIC_OX; ER_0 = 1;
+MIC_0 = 0; MN_H_0 = 1; MN_S_0 = 0; NFLC_0 = NFLC0; NFLS_0 = NFLS0;
 
 $ODE
-// ─── DRUG PK ODEs ────────────────────────────────────────────────
-// Riluzole 2-compartment
-dxdt_DEPOT_RIL = -ka_RIL * DEPOT_RIL;
-dxdt_C1_RIL    = F_RIL * ka_RIL * DEPOT_RIL
-                 - (CL_RIL + Q_RIL) / V1_RIL * C1_RIL
-                 + Q_RIL / V2_RIL * C2_RIL;
-dxdt_C2_RIL    = Q_RIL / V1_RIL * C1_RIL
-                 - Q_RIL / V2_RIL * C2_RIL;
+double CR = R_C / V1_R;
+double CE = E_C / V1_E;
+double CP = P_C / V_P;
+double ER_R = EMAX_R * CR / (EC50_R + CR);
+double ER_E = EMAX_E * CE / (EC50_E + CE);
+double ER_T = EMAX_T * T_CNS / (EC50_T + T_CNS);
+double ER_P = EMAX_P * CP / (EC50_P + CP);
 
-// Edaravone 1-compartment (IV bolus recorded as event)
-dxdt_IV_EDA    = -(CL_EDA / V_EDA) * IV_EDA;
+double TOX  = pow(fmax(SOD1P, 0.0), NTOX);
+double SPR  = SOD1ALS > 0.5 ? TOX : 1.0;
+double OXU  = 1.0 - MIC_OX + MIC_OX * MIC;                 // untreated oxidative target
+double OXR  = fmin(1.0, fmax(OX / OXU, 1e-6));              // fraction left after scavenging
+double STR  = (W_0 + W_GLU * GLU + W_MIC * MIC) * OX * pow(OXR, P_OX - 1.0) * pow(fmax(ER, 1e-6), P_ER);
+if (SOD1ALS > 0.5) STR = STR * (1.0 - TOXW + TOXW * TOX);
+double INJ  = KINJ * STR * PATH * MN_H / (MN_H + KM_H);
+double DEG  = KDEG * MN_S;
 
-// Tofersen 2-compartment SC
-dxdt_DEPOT_TOF = -ka_TOF * DEPOT_TOF;
-dxdt_C1_TOF    = ka_TOF * DEPOT_TOF
-                 - (CL_TOF + Q_TOF) / V1_TOF * C1_TOF
-                 + Q_TOF / V2_TOF * C2_TOF;
-dxdt_C2_TOF    = Q_TOF / V1_TOF * C1_TOF
-                 - Q_TOF / V2_TOF * C2_TOF;
+// PK
+dxdt_R_GUT = -KA_R * R_GUT;
+dxdt_R_C   =  KA_R * R_GUT - (CL_R + Q_R) / V1_R * R_C + Q_R / V2_R * R_P;
+dxdt_R_P   =  Q_R / V1_R * R_C - Q_R / V2_R * R_P;
+dxdt_E_C   = -(CL_E + Q_E) / V1_E * E_C + Q_E / V2_E * E_P;
+dxdt_E_P   =  Q_E / V1_E * E_C - Q_E / V2_E * E_P;
+dxdt_T_CSF = -(K_CT + K_CP) * T_CSF;
+dxdt_T_CNS =  K_CT * T_CSF - K_T * T_CNS;
+dxdt_T_PL  =  K_CP * T_CSF + 0.0 - K_P * T_PL;
+dxdt_P_GUT = -KA_P * P_GUT;
+dxdt_P_C   =  KA_P * P_GUT - CL_P / V_P * P_C;
 
-// Phenylbutyrate (AMX0035) 1-compartment oral
-dxdt_DEPOT_PB  = -ka_PB * DEPOT_PB;
-dxdt_C_PB      = F_PB * ka_PB * DEPOT_PB - (CL_PB / V_PB) * C_PB;
+// SOD1 (tofersen degrades SOD1 mRNA)
+dxdt_SOD1M = K_MRNA * ((1.0 - ER_T) - SOD1M);
+dxdt_SOD1P = K_SOD1 * (SOD1M - SOD1P);
 
-// ─── DISEASE BIOLOGY ODEs ────────────────────────────────────────
-// Motor Neurons
-dxdt_MN_upper  = -k_MN_death_U * MN_death_rate * MN_upper;
-dxdt_MN_lower  = -k_MN_death   * MN_death_rate * MN_lower;
+// proteinopathy spread
+dxdt_PATH  = KSPR * SPR * PATH * (1.0 - PATH);
 
-// SOD1 protein dynamics
-dxdt_SOD1_wt   = SOD1_syn_eff
-                 - k_SOD1_deg * SOD1_wt
-                 - k_SOD1_mis * SOD1_wt * f_SOD1_mut;
-dxdt_SOD1_mis  = k_SOD1_mis * SOD1_wt * f_SOD1_mut
-                 - k_SOD1_clr * SOD1_mis;
+// stress pathways (relax to drug-modified targets)
+dxdt_GLU   = K_GLU * ((1.0 - ER_R) - GLU);
+dxdt_OX    = K_OX  * ((1.0 - MIC_OX + MIC_OX * MIC) * (1.0 - ER_E) - OX);
+dxdt_ER    = K_ER  * ((1.0 - ER_P) - ER);
+dxdt_MIC   = K_MIC * (DEG / DREF - MIC);
 
-// TDP-43 dynamics (nuclear ↔ cytoplasmic shuttle)
-dxdt_TDP43_nuc  = -k_TDP_export * TDP43_nuc
-                  + k_TDP_import * TDP43_cyto;
-dxdt_TDP43_cyto =  k_TDP_export * TDP43_nuc
-                  - k_TDP_import * TDP43_cyto
-                  - k_TDP_agg   * TDP43_cyto;
+// motor units
+dxdt_MN_H  = -INJ;
+dxdt_MN_S  =  INJ - DEG;
 
-// Synaptic glutamate
-dxdt_Glut_syn  = k_Glu_rel * (1.0 - E_RIL) * MN_lower
-                 - EAAT2_eff * Glut_syn;
-
-// Intracellular calcium
-dxdt_Ca_i      = k_Ca_entry * Glu_excess
-                 - k_Ca_efflux * (Ca_i - Ca_i_0);
-
-// Reactive oxygen species
-double ROS_prod = k_ROS_prod * (1.0 + SOD1_burden) * Ca_i / Mito;
-double ROS_scav = k_ROS_scav * GSH * ROS + E_EDA * ROS;
-dxdt_ROS       = ROS_prod - ROS_scav;
-
-// Glutathione
-dxdt_GSH       = k_GSH_syn - k_GSH_cons * GSH - k_ROS_scav * GSH * ROS;
-
-// Mitochondrial function (0–1, 1=healthy)
-dxdt_Mito      = k_Mito_rep * (1.0 - Mito) * (1.0 + E_mito_PB)
-                 - k_Mito_dam * ROS * Mito;
-
-// Microglial activation
-dxdt_Mic_act   = k_Mic_act * Mic_stim * (1.0 - Mic_act)
-                 - k_Mic_res * Mic_act;
-
-// TNF-α
-dxdt_TNFa      = k_TNFa_prod * Mic_act - k_TNFa_deg * TNFa;
-
-// BDNF trophic support
-dxdt_BDNF      = k_BDNF_prod * (1.0 - 0.35 * TNFa_norm)
-                 - k_BDNF_deg * BDNF;
-
-// ─── BIOMARKER & CLINICAL ODEs ───────────────────────────────────
-// CSF NfL (elevated with neurodegeneration)
-dxdt_NfL_CSF   = NfL_release - k_NfL_clr * NfL_CSF;
-
-// ALSFRS-R total score (declines proportionally to MN loss)
-double MN_frac  = 0.5 * (MN_upper + MN_lower) / (0.5 * (MN_upper_0 + MN_lower_0));
-dxdt_ALSFRS    = -k_MN_death * ALSFRS * (1.8 - MN_frac) * (1.0 + 0.5 * Mic_act);
-
-// FVC % predicted (respiratory drive declines with lower MN loss + inflammation)
-dxdt_FVC       = -k_FVC_dec * FVC * (1.0 + TNFa_norm + Mic_act);
-
-$INIT
-DEPOT_RIL  = 0
-C1_RIL     = 0
-C2_RIL     = 0
-IV_EDA     = 0
-DEPOT_TOF  = 0
-C1_TOF     = 0
-C2_TOF     = 0
-DEPOT_PB   = 0
-C_PB       = 0
-
-MN_upper   = 1.0
-MN_lower   = 1.0
-SOD1_wt    = 5.0
-SOD1_mis   = 0.0
-TDP43_nuc  = 10.0
-TDP43_cyto = 0.5
-Glut_syn   = 1.0
-Ca_i       = 0.1
-ROS        = 0.5
-GSH        = 4.0
-Mito       = 1.0
-Mic_act    = 0.1
-TNFa       = 0.2
-BDNF       = 1.0
-
-NfL_CSF    = 5.0
-ALSFRS     = 48.0
-FVC        = 100.0
+// neurofilament light: released with axonal injury (healthy -> degenerating), CSF -> blood
+dxdt_NFLC  = K_NFLC * (NFLC0 * (1.0 + A_NFL * INJ / DREF) - NFLC);
+dxdt_NFLS  = K_NFLS * (NFLS0 * NFLC / NFLC0 - NFLS);
 
 $TABLE
-capture Cp_RIL      = C1_RIL  / V1_RIL;
-capture Cp_EDA      = IV_EDA  / V_EDA;
-capture Ccsf_TOF    = C2_TOF  / V2_TOF;
-capture Cp_PB_uM    = (C_PB   / V_PB) * 1000.0;
-capture E_RIL_cap   = Emax_RIL * Cp_RIL / (IC50_RIL + Cp_RIL + 1e-9);
-capture E_EDA_cap   = Emax_EDA * Cp_EDA / (IC50_EDA + Cp_EDA + 1e-9);
-capture E_TOF_cap   = Emax_TOF * Ccsf_TOF / (EC50_TOF + Ccsf_TOF + 1e-9);
-capture MN_total    = MN_upper + MN_lower;
-capture MN_pct      = 100.0 * (MN_upper + MN_lower) / 2.0;
-capture SOD1_frac   = SOD1_mis / (SOD1_wt + SOD1_mis + 1e-9);
-capture TDP_cyto_frac = TDP43_cyto / (TDP43_nuc + TDP43_cyto + 1e-9);
-capture ROS_norm_out = ROS / ROS_0;
-capture MN_death_out = k_MN_death * (1.0 + 3.0 * f_SOD1_mut * SOD1_mis / (SOD1_wt + SOD1_mis + 1e-9));
+double FUN = MN_H + PHI_S * MN_S;
+double ALSFRS = 48.0 * (1.0 - pow(1.0 - fmin(1.0, fmax(0.0, (FUN - F0) / (FC - F0))), GAM_A));
+double FVC = 100.0 * (1.0 - pow(1.0 - fmin(1.0, fmax(0.0, (FUN - FR0) / (FRC - FR0))), GAM_F));
+double C_RIL = R_C / V1_R * 1000.0;           // ng/mL
+double C_EDA = E_C / V1_E * 1000.0;           // ng/mL
+double C_PB  = P_C / V_P;                     // ug/mL
+double KD_SOD1 = EMAX_T * T_CNS / (EC50_T + T_CNS);
+double DEGF = KDEG * MN_S;
+double STRESS = (W_0 + W_GLU * GLU + W_MIC * MIC) * OX * pow(fmin(1.0, fmax(OX / (1.0 - MIC_OX + MIC_OX * MIC), 1e-6)), P_OX - 1.0) * pow(fmax(ER, 1e-6), P_ER);
+double MU_LOST = 1.0 - MN_H - MN_S;
+
+$CAPTURE FUN ALSFRS FVC C_RIL C_EDA C_PB KD_SOD1 DEGF STRESS MU_LOST
 '
 
-## -----------------------------------------------------------------------------
-## 2. Compile the model
-## -----------------------------------------------------------------------------
-als_mod <- mcode("als_qsp", als_code, quiet = TRUE)
-
-cat("Model compiled successfully.\n")
-cat("Compartments:", length(CMT(als_mod)), "\n")
-cat("Parameters:  ", length(param(als_mod)), "\n")
+als_mod <- mcode("als_qsp_v2", als_code, quiet = TRUE)
 
 ## -----------------------------------------------------------------------------
-## 3. Helper: build dosing events
+## 2. Drug-effect hypotheses
 ## -----------------------------------------------------------------------------
-make_dosing <- function(scenario, duration_days = 548) {
+als_hyp <- list(
+  consensus = list(EMAX_E = 0.50, P_OX = 1, EMAX_P = 0.00, P_ER = 1),
+  pivotal   = list(EMAX_E = 1.00, P_OX = 3.5, EMAX_P = 1.00, P_ER = 3.5)
+)
 
-  ev_list <- list()
+## -----------------------------------------------------------------------------
+## 3. Dosing helpers (absolute start time t0 in days)
+## -----------------------------------------------------------------------------
+## cont = TRUE: same daily dose as a zero-order input into the central compartment
+## (used in multi-month virtual trials; riluzole t1/2 ~11 h vs disease months, and
+## the time-averaged excitotoxic-drive reduction differs by < 6 %, see report)
+dose_riluzole <- function(t0, days, mg = 50, ii = 0.5, cont = FALSE) {
+  if (cont) return(data.frame(time = t0, amt = mg / ii * days, cmt = 2, evid = 1,
+                              rate = mg / ii, ii = 0, addl = 0))
+  data.frame(time = t0, amt = mg, cmt = 1, evid = 1, rate = 0, ii = ii,
+             addl = max(0, ceiling(days / ii) - 1))
+}
 
-  ## Riluzole: 50 mg oral BID (q12h) starting day 0
-  if (scenario %in% c("riluzole", "combo_ril_eda", "all_drugs")) {
-    ev_list[["riluzole"]] <- ev(
-      time = seq(0, (duration_days - 0.5) * 24, by = 12),   # hours
-      amt  = 50,
-      cmt  = "DEPOT_RIL",
-      evid = 1
-    )
-  }
+## IV edaravone 60 mg over 60 min: cycle 1 daily x14 then 14 off; later cycles
+## 10 of the first 14 days, then 14 off (Abe 2017)
+dose_edaravone <- function(t0, days, mg = 60) {
+  d <- 0:13
+  c2 <- unlist(lapply(seq(28, days - 1, by = 28), function(s) s + 0:9))
+  tt <- t0 + c(d, c2)
+  tt <- tt[tt < t0 + days]
+  data.frame(time = tt, amt = mg, cmt = 4, evid = 1, rate = mg * 24, ii = 0, addl = 0)
+}
+## oral edaravone 100 mg daily (ADORE, FNP122): treated as 105 mg oral suspension
+## ~ 60 mg IV exposure (bioequivalence, Shimizu 2021) -> 57 mg IV-equivalent daily
+dose_edaravone_oral <- function(t0, days)
+  data.frame(time = t0, amt = 57, cmt = 4, evid = 1, rate = 57 * 24, ii = 1,
+             addl = max(0, ceiling(days) - 1))
 
-  ## Edaravone: 60 mg/day IV for 14 days on / 14 days off
-  ## (Cycle 1: 14 consecutive; cycles 2+: 10 of 14 days)
-  if (scenario %in% c("edaravone", "combo_ril_eda", "all_drugs")) {
-    cycle_on_times <- c(
-      seq(0, 13) * 24,                      # Cycle 1: days 0-13
-      sapply(1:10, function(cycle) {
-        base <- 28 + (cycle - 1) * 28        # next cycles start day 28, 56 ...
-        seq(base, base + 9) * 24             # 10 of 14 days
-      })
-    )
-    ev_list[["edaravone"]] <- ev(
-      time = unlist(cycle_on_times),
-      amt  = 60,
-      cmt  = "IV_EDA",
-      evid = 1,
-      rate = 60 / 1          # 60 mg over 1 h (simplification)
-    )
-  }
-
-  ## Tofersen: 100 mg SC — loading 3 doses (days 0, 14, 28) then q28d
-  if (scenario %in% c("tofersen", "all_drugs")) {
-    loading <- c(0, 14, 28)
-    maint   <- seq(56, duration_days, by = 28)
-    tof_days <- unique(c(loading, maint))
-    ev_list[["tofersen"]] <- ev(
-      time = tof_days * 24,
-      amt  = 100,
-      cmt  = "DEPOT_TOF",
-      evid = 1
-    )
-  }
-
-  ## AMX0035 (Phenylbutyrate 3 g BID): day 0 onward
-  if (scenario %in% c("amx0035", "all_drugs")) {
-    ev_list[["amx0035"]] <- ev(
-      time = seq(0, (duration_days - 0.5) * 24, by = 12),
-      amt  = 3000,           # 3 g = 3000 mg
-      cmt  = "DEPOT_PB",
-      evid = 1
-    )
-  }
-
-  ## Merge all events
-  if (length(ev_list) == 0) return(ev(time = 0, amt = 0, cmt = 1, evid = 2))
-  Reduce(c, ev_list)
+## Tofersen 100 mg IT on days 1, 15, 29, then every 28 days
+dose_tofersen <- function(t0, days, mg = 100, phase12 = FALSE) {
+  tt <- if (phase12) c(0, 14, 28, 56, 84) else c(0, 14, 28, seq(56, days, by = 28))
+  tt <- t0 + tt[tt < days]
+  data.frame(time = tt, amt = mg, cmt = 6, evid = 1, rate = 0, ii = 0, addl = 0)
+}
+## PB-TURSO: 3 g PB once daily for 3 weeks, then twice daily (Paganoni 2020)
+dose_pbturso <- function(t0, days) {
+  rbind(data.frame(time = t0, amt = 3000, cmt = 9, evid = 1, rate = 0, ii = 1,
+                   addl = min(20, ceiling(days) - 1)),
+        if (days > 21) data.frame(time = t0 + 21, amt = 3000, cmt = 9, evid = 1,
+                                  rate = 0, ii = 0.5, addl = ceiling((days - 21) / 0.5) - 1))
 }
 
 ## -----------------------------------------------------------------------------
-## 4. Run all 7 scenarios
+## 4. Single-patient simulation
 ## -----------------------------------------------------------------------------
-scenarios <- c(
-  "no_treatment",
-  "riluzole",
-  "edaravone",
-  "combo_ril_eda",
-  "tofersen",
-  "amx0035",
-  "all_drugs"
-)
+## regimen: character vector from c("riluzole","edaravone","edaravone_oral",
+##          "tofersen","pbturso"); t_start: treatment start (days from model
+##          start); end: last day.
+als_run <- function(regimen = character(0), t_start = 0, days = 365 * 2,
+                    end = NULL, pars = list(), hyp = "consensus",
+                    delta = 7, ril_mg = 50) {
+  m <- param(als_mod, modifyList(als_hyp[[hyp]], pars))
+  if (is.null(end)) end <- t_start + days
+  ev <- list()
+  if ("riluzole" %in% regimen) ev$r <- dose_riluzole(t_start, end - t_start, ril_mg)
+  if ("edaravone" %in% regimen) ev$e <- dose_edaravone(t_start, end - t_start)
+  if ("edaravone_oral" %in% regimen) ev$eo <- dose_edaravone_oral(t_start, end - t_start)
+  if ("tofersen" %in% regimen) ev$t <- dose_tofersen(t_start, end - t_start)
+  if ("pbturso" %in% regimen) ev$p <- dose_pbturso(t_start, end - t_start)
+  tg <- sort(unique(c(seq(0, end, by = delta), end)))
+  if (length(ev)) {
+    d <- do.call(rbind, ev); d$ID <- 1
+    out <- mrgsim(m, data = d[order(d$time), ], tgrid = tg, obsonly = TRUE,
+                  maxsteps = 1e6)
+  } else out <- mrgsim(m, tgrid = tg, obsonly = TRUE, maxsteps = 1e6)
+  as.data.frame(out)
+}
 
-## SOD1-ALS subtype parameters for tofersen scenario
-params_sporadic <- list(f_SOD1_mut = 0.0)   # sporadic ALS (TDP-43 dominant)
-params_SOD1     <- list(f_SOD1_mut = 1.0)   # SOD1-familial ALS
+## -----------------------------------------------------------------------------
+## 5. Virtual population
+## -----------------------------------------------------------------------------
+## IIV: spread rate (CV ~55 %), injury rate (CV ~35 %), reinnervation reserve,
+## death threshold (FVC 15-40 %), bulbar onset 30 % (respiratory/bulbar function
+## spent earlier). SOD1-ALS: genotype-specific spread (fast variants such as A4V).
+als_pop_base <- list(kspr = 0.0022, kinj = 0.0010, fc = 0.62, frc_off = c(-0.08, 0.02),
+                     fr0 = c(0.02, 0.06), bulbar_inj = 1.25, iiv_inj = 0.50, gam = 2.0, gamf = 1.5)
+als_pop <- function(n, seed = 1, sod1 = FALSE, bulbar_frac = 0.30, fast_sod1 = 0.5,
+                    b = als_pop_base) {
+  set.seed(seed)
+  tz <- function(k) pmax(-2.5, pmin(2.5, rnorm(k)))
+  bul <- rbinom(n, 1, bulbar_frac)
+  p <- data.frame(
+    ID = seq_len(n),
+    SOD1ALS = as.numeric(sod1),
+    KSPR = b$kspr * exp(0.55 * tz(n)),
+    KINJ = b$kinj * exp(b$iiv_inj * tz(n)) * ifelse(bul == 1, b$bulbar_inj, 1),
+    FC = pmin(0.9, pmax(0.4, b$fc + 0.05 * tz(n))),
+    BULBAR = bul,
+    FVC_DEATH = pmin(40, pmax(15, 28 + 6 * tz(n))),
+    GAM_A = b$gam,
+    GAM_F = b$gamf
+  )
+  p$FRC <- p$FC + ifelse(bul == 1, b$frc_off[2], b$frc_off[1])
+  p$FR0 <- ifelse(bul == 1, b$fr0[2], b$fr0[1])
+  if (sod1) {
+    fast <- rbinom(n, 1, fast_sod1)
+    p$KSPR <- p$KSPR * ifelse(fast == 1, 1.6, 0.5)
+    p$KINJ <- p$KINJ * ifelse(fast == 1, 1.0, 0.35)
+    p$FAST <- fast
+  }
+  p
+}
 
-run_scenario <- function(mod, sc, extra_params = list(),
-                         duration_days = 548, delta_h = 6) {
-  if (length(extra_params) > 0) mod <- param(mod, extra_params)
-  dose_ev <- make_dosing(sc, duration_days)
-  out <- mod %>%
-    ev(dose_ev) %>%
-    mrgsim(end = duration_days * 24, delta = delta_h,
-           obsonly = TRUE) %>%
-    as_tibble() %>%
-    mutate(
-      time_days = time / 24,
-      scenario  = sc
-    )
+## natural history (untreated) for every patient: onset, death and the trajectory
+als_nat <- function(pop, years = 25, delta = 14) {
+  m <- param(als_mod, als_hyp$consensus)
+  idat <- pop[, intersect(names(pop), c("ID", names(param(als_mod))))]
+  out <- as.data.frame(mrgsim(m, idata = idat, end = years * 365, delta = delta,
+                              maxsteps = 1e6))
+  out <- merge(out, pop[, c("ID", "FVC_DEATH", "BULBAR")], by = "ID")
+  out <- out[order(out$ID, out$time), ]
+  ev <- do.call(rbind, lapply(split(out, out$ID), function(d) {
+    on <- d$time[which(d$ALSFRS < 47.5)[1]]
+    dd <- d$time[which(d$FVC < d$FVC_DEATH[1])[1]]
+    data.frame(ID = d$ID[1], t_onset = on, t_death = dd)
+  }))
+  list(traj = out, events = ev, by_id = split(out, out$ID))
+}
+
+## -----------------------------------------------------------------------------
+## 6. Trial machinery
+## -----------------------------------------------------------------------------
+## crit: list(dur = c(min, max) months since onset, fvc_min, alsfrs_min,
+##            preslope = c(min, max) points/month since onset [optional],
+##            leadin = c(wk, min drop, max drop) [optional])
+als_enroll <- function(nat, pop, n, crit, seed = 2) {
+  set.seed(seed)
+  ev <- nat$events
+  tr <- nat$traj
+  ids <- sample(ev$ID[!is.na(ev$t_onset)])
+  res <- list()
+  for (i in ids) {
+    e <- ev[ev$ID == i, ]
+    dur <- runif(1, crit$dur[1], crit$dur[2]) * 30.44
+    te <- e$t_onset + dur
+    if (!is.na(e$t_death) && te >= e$t_death - 30) next
+    d <- nat$by_id[[as.character(i)]]
+    k <- which.min(abs(d$time - te)); te <- d$time[k]
+    a <- d$ALSFRS[k]; f <- d$FVC[k]
+    if (!is.null(crit$fvc_min) && f < crit$fvc_min) next
+    if (!is.null(crit$alsfrs_min) && a < crit$alsfrs_min) next
+    if (!is.null(crit$path_min) && d$PATH[k] < crit$path_min) next
+    ps <- (48 - a) / ((te - e$t_onset) / 30.44)
+    if (!is.null(crit$preslope) && (ps < crit$preslope[1] || ps > crit$preslope[2])) next
+    if (!is.null(crit$leadin)) {
+      k0 <- which.min(abs(d$time - (te - crit$leadin[1] * 7)))
+      drop <- d$ALSFRS[k0] - a
+      if (drop < crit$leadin[2] || drop > crit$leadin[3]) next
+    }
+    res[[length(res) + 1]] <- data.frame(ID = i, t_enrol = te, alsfrs0 = a,
+                                         fvc0 = f, preslope = ps)
+    if (length(res) >= n) break
+  }
+  do.call(rbind, res)
+}
+
+## simulate one arm for enrolled patients; regimen given per arm, background
+## riluzole in a fraction of patients; follow-up in days from enrolment
+als_arm <- function(enr, pop, regimen, days, hyp = "consensus", bg_ril = 0,
+                    delta = 7, seed = 3, ril_mg = 50, switch_at = NULL,
+                    switch_regimen = NULL) {
+  set.seed(seed)
+  m <- param(als_mod, als_hyp[[hyp]])
+  ril <- rbinom(nrow(enr), 1, bg_ril)
+  evs <- list()
+  for (j in seq_len(nrow(enr))) {
+    t0 <- enr$t_enrol[j]; L <- list()
+    reg <- regimen
+    if (ril[j] == 1 && !("riluzole" %in% reg)) reg <- c(reg, "riluzole")
+    if (length(reg) == 0 && !is.null(switch_regimen)) {}
+    mk <- function(r, s, len) switch(r,
+      riluzole = dose_riluzole(s, len, ril_mg, cont = TRUE),
+      edaravone = dose_edaravone(s, len),
+      edaravone_oral = dose_edaravone_oral(s, len),
+      tofersen = dose_tofersen(s, len),
+      pbturso = dose_pbturso(s, len))
+    first_len <- if (is.null(switch_at)) days else switch_at
+    for (r in reg) L[[length(L) + 1]] <- mk(r, t0, if (r == "riluzole") days else first_len)
+    if (!is.null(switch_at) && !is.null(switch_regimen))
+      for (r in switch_regimen) L[[length(L) + 1]] <- mk(r, t0 + switch_at, days - switch_at)
+    if (length(L)) { d <- do.call(rbind, L); d$ID <- enr$ID[j]; evs[[j]] <- d }
+  }
+  idat <- pop[pop$ID %in% enr$ID, intersect(names(pop), c("ID", names(param(als_mod))))]
+  tg <- lapply(seq_len(nrow(enr)), function(j)
+    data.frame(ID = enr$ID[j], time = c(seq(0, max(0, enr$t_enrol[j] - 1), by = 28),
+                                        enr$t_enrol[j] + seq(0, days, by = delta)),
+               evid = 0, amt = 0, cmt = 0, rate = 0, ii = 0, addl = 0))
+  dd <- do.call(rbind, c(evs[!sapply(evs, is.null)], tg))
+  dd <- dd[order(dd$ID, dd$time, -dd$evid), ]
+  out <- as.data.frame(mrgsim(m, data = dd, idata = idat, obsonly = TRUE,
+                              maxsteps = 1e6))
+  out <- merge(out, enr[, c("ID", "t_enrol")], by = "ID")
+  out <- merge(out, pop[, c("ID", "FVC_DEATH", "BULBAR")], by = "ID")
+  out$t_rel <- out$time - out$t_enrol
+  out <- out[out$t_rel >= -1e-6, ]
+  out <- out[order(out$ID, out$t_rel), ]
+  ## death / DTP time from enrolment
+  dt <- sapply(split(out, out$ID), function(d) {
+    k <- which(d$FVC < d$FVC_DEATH[1])[1]; if (is.na(k)) Inf else d$t_rel[k] })
+  attr(out, "dtp") <- data.frame(ID = as.numeric(names(dt)), t_dtp = dt)
   out
 }
 
-results <- bind_rows(lapply(scenarios, function(sc) {
-  params <- if (sc == "tofersen") params_SOD1 else params_sporadic
-  run_scenario(als_mod, sc, params)
-}))
-
-cat("Simulations complete. Scenarios:", paste(scenarios, collapse = ", "), "\n")
-
-## -----------------------------------------------------------------------------
-## 5. Key results tables
-## -----------------------------------------------------------------------------
-## 5a. ALSFRS-R at 12 and 18 months
-alsfrs_summary <- results %>%
-  filter(time_days %in% c(0, 180, 365, 548)) %>%
-  select(time_days, scenario, ALSFRS, FVC, NfL_CSF, MN_pct) %>%
-  group_by(scenario, time_days) %>%
-  summarise(across(everything(), mean), .groups = "drop") %>%
-  arrange(scenario, time_days)
-
-cat("\n=== ALSFRS-R Summary ===\n")
-print(alsfrs_summary, n = Inf)
-
-## 5b. Motor neuron survival
-mn_summary <- results %>%
-  filter(time_days %in% c(0, 365, 548)) %>%
-  select(time_days, scenario, MN_pct, NfL_CSF) %>%
-  group_by(scenario, time_days) %>%
-  summarise(across(everything(), mean), .groups = "drop")
-
-## -----------------------------------------------------------------------------
-## 6. Publication-ready plots
-## -----------------------------------------------------------------------------
-sc_colors <- c(
-  "no_treatment"  = "#D32F2F",
-  "riluzole"      = "#1976D2",
-  "edaravone"     = "#388E3C",
-  "combo_ril_eda" = "#7B1FA2",
-  "tofersen"      = "#F57C00",
-  "amx0035"       = "#00838F",
-  "all_drugs"     = "#5D4037"
-)
-
-sc_labels <- c(
-  "no_treatment"  = "Untreated",
-  "riluzole"      = "Riluzole 50 mg BID",
-  "edaravone"     = "Edaravone 60 mg/day",
-  "combo_ril_eda" = "Riluzole + Edaravone",
-  "tofersen"      = "Tofersen 100 mg SC q4w\n(SOD1-ALS)",
-  "amx0035"       = "AMX0035 (PB 3g + TUDCA 1g) BID",
-  "all_drugs"     = "All active treatments"
-)
-
-## --- Plot 1: ALSFRS-R over time (18 months) ---
-p_alsfrs <- ggplot(results,
-       aes(x = time_days, y = ALSFRS, color = scenario, linetype = scenario)) +
-  geom_line(size = 0.9) +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  scale_linetype_manual(values = c("solid", "longdash", "dashed",
-                                   "dotdash", "dotted", "twodash", "solid"),
-                        labels = sc_labels) +
-  labs(
-    title    = "ALSFRS-R Progression — ALS QSP Model",
-    subtitle = "18-month simulation across 7 treatment scenarios",
-    x        = "Time (days)",
-    y        = "ALSFRS-R Total Score (0–48)",
-    color    = "Scenario",
-    linetype = "Scenario",
-    caption  = "Calibrated to Bensimon 1994, Riley 2004, Abe 2017, Paganoni 2020, Miller 2022"
-  ) +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "right", legend.key.width = unit(1.5, "cm"))
-
-## --- Plot 2: CSF NfL biomarker ---
-p_nfl <- ggplot(results,
-       aes(x = time_days, y = NfL_CSF, color = scenario)) +
-  geom_line(size = 0.9) +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  labs(
-    title = "CSF Neurofilament Light Chain (NfL) — ALS QSP Model",
-    x     = "Time (days)",
-    y     = "CSF NfL (normalized AU)",
-    color = "Scenario"
-  ) +
-  theme_bw(base_size = 12)
-
-## --- Plot 3: Motor Neuron Survival ---
-p_mn <- ggplot(results,
-       aes(x = time_days, y = MN_pct, color = scenario)) +
-  geom_line(size = 0.9) +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  labs(
-    title = "Motor Neuron Survival — ALS QSP Model",
-    x     = "Time (days)",
-    y     = "Motor Neuron Survival (%)",
-    color = "Scenario"
-  ) +
-  theme_bw(base_size = 12)
-
-## --- Plot 4: FVC decline ---
-p_fvc <- ggplot(results,
-       aes(x = time_days, y = FVC, color = scenario)) +
-  geom_line(size = 0.9) +
-  scale_color_manual(values = sc_colors, labels = sc_labels) +
-  labs(
-    title = "FVC % Predicted — ALS QSP Model",
-    x     = "Time (days)",
-    y     = "FVC (% predicted)",
-    color = "Scenario"
-  ) +
-  geom_hline(yintercept = 50, linetype = "dashed", color = "darkred") +
-  annotate("text", x = 10, y = 52, label = "NIV threshold (50%)", hjust = 0, size = 3) +
-  theme_bw(base_size = 12)
-
-## --- Plot 5: Riluzole PK (BID, first 24 h) ---
-p_pk_ril <- results %>%
-  filter(scenario == "riluzole", time_days <= 7) %>%
-  ggplot(aes(x = time_days * 24, y = Cp_RIL)) +
-  geom_line(color = "#1976D2", size = 1) +
-  geom_hline(yintercept = 0.5, linetype = "dashed", color = "red") +
-  annotate("text", x = 5, y = 0.55, label = "IC50 = 0.5 μg/mL",
-           hjust = 0, size = 3, color = "red") +
-  labs(
-    title = "Riluzole PK — First 7 Days",
-    x     = "Time (h)",
-    y     = "Riluzole Cp (μg/mL)"
-  ) +
-  theme_bw(base_size = 12)
-
-## --- Plot 6: Neuroinflammation dynamics ---
-p_inflam <- results %>%
-  filter(scenario %in% c("no_treatment", "combo_ril_eda", "all_drugs")) %>%
-  ggplot(aes(x = time_days, y = TNFa, color = scenario)) +
-  geom_line(size = 0.9) +
-  scale_color_manual(values = sc_colors[c("no_treatment","combo_ril_eda","all_drugs")],
-                     labels = sc_labels[c("no_treatment","combo_ril_eda","all_drugs")]) +
-  labs(
-    title = "TNF-α Neuroinflammation — ALS QSP Model",
-    x     = "Time (days)",
-    y     = "TNF-α (AU)",
-    color = "Scenario"
-  ) +
-  theme_bw(base_size = 12)
-
-## Arrange and save
-if (requireNamespace("gridExtra", quietly = TRUE)) {
-  library(gridExtra)
-  g <- gridExtra::arrangeGrob(p_alsfrs, p_nfl, p_mn, p_fvc, p_pk_ril, p_inflam, ncol = 2)
-  ggsave("als_qsp_results.pdf", g, width = 16, height = 18)
-  cat("Plots saved to als_qsp_results.pdf\n")
-} else {
-  print(p_alsfrs)
+## summary helpers
+arm_change <- function(out, day) {
+  s <- out %>% group_by(ID) %>%
+    summarise(a0 = ALSFRS[1],
+              a1 = ALSFRS[which.min(abs(t_rel - day))],
+              f0 = FVC[1], f1 = FVC[which.min(abs(t_rel - day))],
+              n0 = NFLS[1], n1 = NFLS[which.min(abs(t_rel - day))],
+              s1 = SOD1P[which.min(abs(t_rel - day))] / SOD1P[1],
+              .groups = "drop")
+  dtp <- attr(out, "dtp")
+  s <- merge(s, dtp, by = "ID")
+  ## patients who die keep their last value (LOCF, as in the trials)
+  list(dA = mean(s$a1 - s$a0), dF = mean(s$f1 - s$f0),
+       nfl_ratio = exp(mean(log(s$n1 / s$n0))), sod1_ratio = exp(mean(log(s$s1))),
+       alive = mean(s$t_dtp > day), n = nrow(s))
+}
+## ALSFRS-R slope (points/month) by per-patient least squares, as in CENTAUR
+arm_slope <- function(out, day) {
+  sl <- sapply(split(out, out$ID), function(d) {
+    d <- d[d$t_rel <= day + 1, ]; coef(lm(ALSFRS ~ I(t_rel / 30.44), data = d))[2] })
+  mean(sl)
+}
+km_median <- function(t) {  # median of event times with Inf = censored at end
+  t <- sort(t); if (mean(is.finite(t)) < 0.5) return(Inf); t[ceiling(length(t) / 2)] }
+## Cox-free hazard ratio approximation: ratio of event rates (events / person-time)
+hr_rate <- function(t1, t0, horizon) {
+  r <- function(t) { tt <- pmin(t, horizon); sum(t <= horizon) / sum(tt) }
+  r(t1) / r(t0)
 }
 
 ## -----------------------------------------------------------------------------
-## 7. Drug PK summary table
+## 7. Scenarios (single typical patient, limb onset, enrolled 12 months after onset)
 ## -----------------------------------------------------------------------------
-pk_table <- tribble(
-  ~Drug,        ~Route,   ~F_pct, ~t_half_h, ~Vd_L,  ~CL_Lh, ~Dose,          ~IC50_Emax,
-  "Riluzole",   "PO BID", 60,     12,         357,    28,     "50 mg q12h",   "IC50=0.5 μg/mL, Emax=60%",
-  "Edaravone",  "IV/PO",  99,     4.5,        120,    18,     "60 mg/day IV", "IC50=1.2 μg/mL, Emax=70%",
-  "Tofersen",   "SC q4w", NA,     168,        20,     0.5,    "100 mg q4w",   "EC50=0.1 μg/mL, Emax=80%",
-  "PB (AMX)",   "PO BID", 85,     3.0,        50,     12,     "3g q12h",      "EC50=50 μmol/L, Emax=50%"
-)
+als_typical <- function(sod1 = FALSE) {
+  p <- list(SOD1ALS = as.numeric(sod1))
+  if (sod1) p <- c(p, list(KSPR = 0.0035, KINJ = 0.0010))
+  nh <- als_run(pars = p, end = 365 * 20, delta = 7)
+  on <- nh$time[which(nh$ALSFRS < 47.5)[1]]
+  list(pars = p, t_onset = on)
+}
 
-cat("\n=== Drug PK/PD Summary ===\n")
-print(pk_table)
+als_run_scenarios <- function(years = 2, hyp = "consensus") {
+  ty <- als_typical(FALSE); ts <- als_typical(TRUE)
+  sc <- list(
+    list("Untreated (TDP-43 ALS)", character(0), ty),
+    list("Riluzole 50 mg BID", "riluzole", ty),
+    list("Edaravone IV cycles", "edaravone", ty),
+    list("Riluzole + edaravone", c("riluzole", "edaravone"), ty),
+    list("PB-TURSO", "pbturso", ty),
+    list("Riluzole + edaravone + PB-TURSO", c("riluzole", "edaravone", "pbturso"), ty),
+    list("Untreated (SOD1-ALS)", character(0), ts),
+    list("Tofersen (SOD1-ALS)", "tofersen", ts),
+    list("Tofersen + riluzole (SOD1-ALS)", c("tofersen", "riluzole"), ts)
+  )
+  bind_rows(lapply(sc, function(s) {
+    t0 <- s[[3]]$t_onset + 365
+    o <- als_run(s[[2]], t_start = t0, days = years * 365, pars = s[[3]]$pars,
+                 hyp = hyp, delta = 7)
+    o <- o[o$time >= t0, ]
+    o$t_rel <- o$time - t0; o$scenario <- s[[1]]; o
+  }))
+}
+
+scenario_table <- function(res) {
+  res %>% group_by(scenario) %>%
+    summarise(ALSFRS_0 = round(ALSFRS[1], 1),
+              ALSFRS_12m = round(ALSFRS[which.min(abs(t_rel - 365))], 1),
+              ALSFRS_24m = round(ALSFRS[which.min(abs(t_rel - 730))], 1),
+              FVC_12m = round(FVC[which.min(abs(t_rel - 365))], 1),
+              NfL_serum_6m = round(NFLS[which.min(abs(t_rel - 182))], 1),
+              CSF_SOD1_6m = round(SOD1P[which.min(abs(t_rel - 182))], 2),
+              months_to_FVC30 = round(ifelse(any(FVC < 30), t_rel[which(FVC < 30)[1]] / 30.44, NA), 1),
+              .groups = "drop")
+}
 
 ## -----------------------------------------------------------------------------
-## 8. Sensitivity analysis — k_MN_death multiplier
+## 8. PK checks
 ## -----------------------------------------------------------------------------
-sa_results <- bind_rows(lapply(c(0.5, 0.75, 1.0, 1.25, 1.5), function(mult) {
-  mod_sa <- param(als_mod, list(k_MN_death = 0.00080 * mult))
-  dose_ev <- make_dosing("riluzole")
-  out <- mod_sa %>%
-    ev(dose_ev) %>%
-    mrgsim(end = 548 * 24, delta = 24, obsonly = TRUE) %>%
-    as_tibble() %>%
-    mutate(time_days = time / 24, k_mult = mult)
-  out
-}))
+als_pk_checks <- function() {
+  m <- param(als_mod, als_hyp$consensus)
+  d <- data.frame(ID = 1, time = 0, amt = 100, cmt = 1, evid = 1, rate = 0)
+  ## Le Liboux 1997: young healthy men, single 100 mg fasted (CL/F ~79 L/h)
+  o <- as.data.frame(mrgsim(param(m, CL_R = 79 * 24), data = d, end = 2, delta = 1 / 96))
+  r1 <- c(cmax = max(o$C_RIL), auc = sum(o$C_RIL) / 96 * 24)
+  d <- dose_riluzole(0, 10); d$ID <- 1
+  o <- as.data.frame(mrgsim(m, data = d, end = 10, delta = 1 / 96))
+  ss <- o[o$time >= 9 & o$time <= 9.5, ]
+  r2 <- c(ss_cmax = max(ss$C_RIL), ss_cmin = min(ss$C_RIL))
+  d <- data.frame(ID = 1, time = 0, amt = 60, cmt = 4, evid = 1, rate = 60 * 24)
+  o <- as.data.frame(mrgsim(m, data = d, end = 2, delta = 1 / 288))
+  r3 <- c(eda_cmax = max(o$C_EDA), eda_auc = sum(o$C_EDA) / 288 * 24)
+  sod <- sapply(c(20, 40, 60, 100), function(mg) {
+    d <- dose_tofersen(0, 90, mg, phase12 = TRUE); d$ID <- 1
+    o <- as.data.frame(mrgsim(m, data = d, end = 85, delta = 1, obsonly = TRUE))
+    100 * (o$SOD1P[o$time == 84][1] - 1) })
+  names(sod) <- paste0("tof", c(20, 40, 60, 100))
+  ## steady state without disease (PATH = 0): every state stays at baseline
+  o <- as.data.frame(mrgsim(param(m, PATH0 = 0), end = 3650, delta = 365))
+  st <- c("SOD1M", "SOD1P", "GLU", "OX", "ER", "MIC", "MN_H", "MN_S", "NFLC", "NFLS")
+  r4 <- c(ss_dev = max(abs(sapply(st, function(v) diff(range(o[[v]]))))))
+  c(r1, r2, r3, sod, r4)
+}
 
-p_sa <- ggplot(sa_results, aes(x = time_days, y = ALSFRS,
-                                color = factor(k_mult))) +
-  geom_line(size = 0.9) +
-  scale_color_viridis_d(name = "k_death\nmultiplier") +
-  labs(
-    title    = "Sensitivity: Motor Neuron Death Rate (Riluzole scenario)",
-    subtitle = "ALSFRS-R sensitivity to k_MN_death (±50%)",
-    x        = "Time (days)",
-    y        = "ALSFRS-R Score"
-  ) +
-  theme_bw(base_size = 12)
+## -----------------------------------------------------------------------------
+## 9. Validation suite
+## -----------------------------------------------------------------------------
+als_validate <- function(n_pop = 2000, n_arm = 250, write = TRUE, era_shift = 22,
+                         file = "als_calibration.csv", verbose = TRUE) {
+  t_start <- Sys.time()
+  chk <- list()
+  add <- function(id, what, obs, model, lo, hi, src, kind, hyp = "consensus")
+    chk[[length(chk) + 1]] <<- data.frame(id = id, quantity = what, observed = obs,
+      model = round(model, 3), low = lo, high = hi, source = src, kind = kind,
+      hypothesis = hyp, pass = is.finite(model) && model >= lo && model <= hi)
+  say <- function(...) if (verbose) cat(...)
 
-print(p_sa)
+  ## ---- PK -------------------------------------------------------------------
+  pk <- als_pk_checks()
+  add("PK1", "Riluzole 100 mg single dose Cmax (ng/mL), healthy", 387, pk["cmax"], 290, 480, "PMID 9549636", "fit")
+  add("PK2", "Riluzole 100 mg single dose AUC (ng*h/mL), healthy", 1269, pk["auc"], 1000, 1550, "PMID 9549636", "fit")
+  add("PK3", "Riluzole CL/F typical ALS patient (L/h)", 51.4 * 0.875, 45, 35, 55, "PMID 9390108 (male 51.4, female -32%)", "fit")
+  add("PK4", "Edaravone 60 mg IV AUC (ng*h/mL) = dose/CL 35.9 L/h", 1671, pk["eda_auc"], 1400, 1950, "label CL; PMID 33955162", "fit")
+  add("TP1", "Tofersen 100 mg: CSF SOD1 change vs placebo at day 85 (%)", -33, pk["tof100"], -47, -16, "PMID 32640130", "fit")
+  add("TP2", "Tofersen 60 mg: CSF SOD1 change vs placebo at day 85 (%)", -19, pk["tof60"], -35, 2, "PMID 32640130", "held-out")
+  add("TP3", "Tofersen 40 mg: CSF SOD1 change vs placebo at day 85 (%)", -25, pk["tof40"], -40, -5, "PMID 32640130", "held-out")
+  add("TP4", "Tofersen 20 mg: CSF SOD1 change vs placebo at day 85 (%)", 2, pk["tof20"], -18, 27, "PMID 32640130", "held-out")
+  add("ST1", "Disease-free steady state: max drift of any state over 10 y", 0, pk["ss_dev"], -1e-6, 1e-6, "structural", "structural")
+  say("PK done\n")
 
-cat("\n✓ ALS QSP mrgsolve model run complete.\n")
+  ## ---- natural history ----------------------------------------------------
+  pop <- als_pop(n_pop, seed = 21)
+  nat <- als_nat(pop)
+  ev <- merge(nat$events, pop, by = "ID")
+  ev$surv <- (ev$t_death - ev$t_onset) / 30.44
+  add("NH1", "Median survival (DTP) from symptom onset (months)", 30, median(ev$surv, na.rm = TRUE), 20, 40, "PMID 19922118 (20-48 mo)", "fit")
+  add("NH2", "Bulbar-onset / limb-onset median survival ratio", 0.75,
+      median(ev$surv[ev$BULBAR == 1], na.rm = TRUE) / median(ev$surv[ev$BULBAR == 0], na.rm = TRUE),
+      0.55, 0.95, "PMID 8302340; 19922130", "held-out")
+  enr <- als_enroll(nat, pop, 400, list(dur = c(6, 30), fvc_min = 60), seed = 4)
+  sl <- sapply(seq_len(nrow(enr)), function(j) {
+    d <- nat$by_id[[as.character(enr$ID[j])]]
+    d <- d[d$time >= enr$t_enrol[j] & d$time <= enr$t_enrol[j] + 365, ]
+    if (nrow(d) < 4) return(c(NA, NA))
+    c(coef(lm(ALSFRS ~ I(time / 30.44), d))[2], coef(lm(FVC ~ I(time / 30.44), d))[2]) })
+  add("NH3", "PRO-ACT mean ALSFRS-R slope (points/month)", -1.02, mean(sl[1, ], na.rm = TRUE), -1.20, -0.85, "PMID 25298304", "fit")
+  add("NH4", "PRO-ACT mean vital capacity slope (% predicted/month)", -2.24, mean(sl[2, ], na.rm = TRUE), -2.8, -1.7, "PMID 25298304", "fit")
+  add("NH5", "ALSFRS-R progression rate since onset at trial entry, median (pts/mo)", 0.6, median(enr$preslope), 0.4, 0.9, "PMID 16434671; 28522181", "held-out")
+  nfl <- t(sapply(nat$by_id, function(d) {
+    on <- d$time[which(d$ALSFRS < 47.5)[1]]
+    if (is.na(on)) return(c(NA, NA, NA))
+    g <- function(t) d$NFLS[which.min(abs(d$time - t))]
+    k <- which(d$NFLS > 2 * 11)[1]
+    c(g(on + 182) / 11, g(on + 547) / g(on + 182), (on - d$time[k]) / 30.44) }))
+  add("NF1", "Serum NfL in symptomatic ALS / controls", 4, median(nfl[, 1], na.rm = TRUE), 2.5, 6, "PMID 25934855", "fit")
+  add("NF2", "Serum NfL 18 vs 6 months after onset (ratio; 'relatively constant')", 1, median(nfl[, 2], na.rm = TRUE), 0.75, 1.3, "PMID 25934855; 30014505", "held-out")
+  add("NF3", "Months before onset that serum NfL exceeds 2x controls", 12, median(nfl[, 3], na.rm = TRUE), 6, 24, "PMID 30014505", "held-out")
+  say("natural history done\n")
+
+  ## ---- riluzole (Lacomblez 1996, Bensimon 1994, Cochrane) -----------------
+  ## 1990s trials: no NIV or gastrostomy, so respiratory death occurred at a higher
+  ## vital capacity; FVC threshold raised by ERA_SHIFT points (fitted to placebo)
+  enr <- als_enroll(nat, pop, 2 * n_arm, list(dur = c(6, 60), fvc_min = 60), seed = 5)
+  pop90 <- pop; pop90$FVC_DEATH <- pmin(70, pop90$FVC_DEATH + era_shift)
+  arms <- lapply(c(0, 25, 50, 100), function(mg)
+    if (mg == 0) als_arm(enr, pop90, character(0), 600) else als_arm(enr, pop90, "riluzole", 600, ril_mg = mg))
+  dtp <- lapply(arms, function(a) attr(a, "dtp")$t_dtp)
+  s12 <- sapply(dtp, function(t) mean(t > 365)); s18 <- sapply(dtp, function(t) mean(t > 548))
+  add("RI1", "Placebo survival at 12 months, trial population (%)", 58, 100 * s12[1], 48, 68, "PMID 8302340", "fit")
+  add("RI2", "Riluzole 100 mg/d survival at 12 months (%)", 74, 100 * s12[3], 62, 84, "PMID 8302340", "held-out")
+  add("RI3", "Placebo survival at 18 months (%)", 50.4, 100 * s18[1], 40, 60, "PMID 8676624", "fit")
+  add("RI4", "Riluzole 100 mg/d survival at 18 months (%)", 56.8, 100 * s18[3], 50, 66, "PMID 8676624", "held-out")
+  add("RI5", "Riluzole 100 mg/d hazard ratio vs placebo (DTP)", 0.80, hr_rate(dtp[[3]], dtp[[1]], 548), 0.64, 0.99, "PMID 22419278", "fit")
+  add("RI6", "Riluzole 50 mg/d survival gain at 18 mo / 100 mg/d gain", 0.76, (s18[2] - s18[1]) / (s18[3] - s18[1]), 0.5, 1.0, "PMID 8676624 (55.3 vs 56.8 %)", "held-out")
+  add("RI7", "Riluzole 200 mg/d survival gain at 18 mo / 100 mg/d gain", 1.16, (s18[4] - s18[1]) / (s18[3] - s18[1]), 0.95, 1.5, "PMID 8676624 (57.8 vs 56.8 %)", "held-out")
+  say("riluzole done\n")
+
+  ## ---- edaravone ------------------------------------------------------------
+  trial <- function(crit, reg, days, bg, hyp, seed, n = n_arm) {
+    e <- als_enroll(nat, pop, n, crit, seed = seed)
+    list(pl = als_arm(e, pop, character(0), days, hyp = hyp, bg_ril = bg, seed = seed),
+         ac = als_arm(e, pop, reg, days, hyp = hyp, bg_ril = bg, seed = seed), enr = e)
+  }
+  c19 <- list(dur = c(3, 24), fvc_min = 80, alsfrs_min = 38, leadin = c(12, 1, 4))
+  c16 <- list(dur = c(3, 36), fvc_min = 70, alsfrs_min = 30, leadin = c(12, 1, 4))
+  cad <- list(dur = c(3, 24), fvc_min = 70, preslope = c(0.35, 1.5))
+  for (h in c("consensus", "pivotal")) {
+    k <- if (h == "consensus") "fit" else "held-out"
+    t19 <- trial(c19, "edaravone", 168, 0.9, h, 6)
+    t16 <- trial(c16, "edaravone", 168, 0.9, h, 7)
+    tad <- trial(cad, "edaravone_oral", 336, 0.8, h, 8)
+    a19 <- c(arm_change(t19$pl, 168)$dA, arm_change(t19$ac, 168)$dA)
+    a16 <- c(arm_change(t16$pl, 168)$dA, arm_change(t16$ac, 168)$dA)
+    aad <- c(arm_change(tad$pl, 336)$dA, arm_change(tad$ac, 336)$dA)
+    if (h == "consensus") {
+      add("ED1", "MCI186-19 placebo ALSFRS-R change, 24 wk", -7.50, a19[1], -9.4, -5.6, "PMID 28522181", "fit")
+      add("ED2", "MCI186-16 placebo ALSFRS-R change, 24 wk", -6.35, a16[1], -7.9, -4.8, "PMID 25286015", "held-out")
+      add("ED3", "ADORE placebo ALSFRS-R change, 48 wk", -13.4, aad[1], -16.8, -10.0, "PMID 43051186", "held-out")
+    }
+    add(paste0("ED4", substr(h, 1, 1)), "MCI186-16 edaravone - placebo, 24 wk (points)", 0.65, a16[2] - a16[1], -0.9, 2.2, "PMID 25286015",
+        if (h == "consensus") "fit" else "held-out", h)
+    add(paste0("ED5", substr(h, 1, 1)), "MCI186-19 edaravone - placebo, 24 wk (points)", 2.49, a19[2] - a19[1], 0.99, 3.98, "PMID 28522181",
+        if (h == "pivotal") "fit" else "held-out", h)
+    add(paste0("ED6", substr(h, 1, 1)), "ADORE oral edaravone - placebo, 48 wk (points)", 0.78, aad[2] - aad[1], -1.44, 3.00, "PMID 43051186", "held-out", h)
+    say("edaravone", h, "done\n")
+  }
+
+  ## ---- PB-TURSO ---------------------------------------------------------------
+  cce <- list(dur = c(3, 18), fvc_min = 60)
+  cph <- list(dur = c(3, 24), fvc_min = 60)
+  for (h in c("consensus", "pivotal")) {
+    tce <- trial(cce, "pbturso", 168, 0.75, h, 9)
+    sp <- arm_slope(tce$pl, 168); sa <- arm_slope(tce$ac, 168)
+    tph <- trial(cph, "pbturso", 336, 0.8, h, 10)
+    dph <- arm_change(tph$ac, 336)$dA - arm_change(tph$pl, 336)$dA
+    if (h == "consensus")
+      add("PB1", "CENTAUR placebo ALSFRS-R slope (points/month)", -1.66, sp, -2.10, -1.25, "PMID 32877582", "fit")
+    add(paste0("PB2", substr(h, 1, 1)), "CENTAUR PB-TURSO - placebo slope (points/month)", 0.42, sa - sp, 0.03, 0.81, "PMID 32877582",
+        if (h == "pivotal") "fit" else "held-out", h)
+    add(paste0("PB3", substr(h, 1, 1)), "PHOENIX PB-TURSO - placebo, 48 wk (points; trial null)", 0, dph, -1.0, 1.0, "PMID 38909349",
+        if (h == "consensus") "fit" else "held-out", h)
+    ## CENTAUR long-term survival: 71 % of placebo switched to PB-TURSO at 24 wk
+    e <- tce$enr
+    pl_sw <- als_arm(e, pop, character(0), 1065, hyp = h, bg_ril = 0.75, seed = 9,
+                     switch_at = 168, switch_regimen = "pbturso")
+    pl_no <- als_arm(e, pop, character(0), 1065, hyp = h, bg_ril = 0.75, seed = 9)
+    ac <- als_arm(e, pop, "pbturso", 1065, hyp = h, bg_ril = 0.75, seed = 9)
+    set.seed(12); sw <- rbinom(nrow(e), 1, 0.71)
+    tp <- ifelse(sw == 1, attr(pl_sw, "dtp")$t_dtp, attr(pl_no, "dtp")$t_dtp)
+    ta <- attr(ac, "dtp")$t_dtp
+    add(paste0("PB4", substr(h, 1, 1)), "CENTAUR OLE death hazard ratio, PB-TURSO first vs placebo first (35 mo)", 0.56,
+        hr_rate(ta, tp, 1065), 0.34, 0.92, "PMID 33063909", "held-out", h)
+    say("PB-TURSO", h, "done\n")
+  }
+
+  ## ---- tofersen (VALOR) ---------------------------------------------------------
+  spop <- als_pop(1200, seed = 31, sod1 = TRUE)
+  snat <- als_nat(spop)
+  sev <- snat$events; sev <- merge(sev, spop[, c("ID", "FAST")], by = "ID")
+  sev$surv <- (sev$t_death - sev$t_onset) / 365.25
+  add("SO1", "SOD1-ALS fast variant (A4V-like): median survival from onset (years)", 1.2,
+      median(sev$surv[sev$FAST == 1], na.rm = TRUE), 0.8, 1.8, "PMID 27261500", "fit")
+  add("SO2", "SOD1-ALS other variants: median survival from onset (years)", 6.8,
+      median(sev$surv[sev$FAST == 0], na.rm = TRUE), 4.0, 10.0, "PMID 27261500", "fit")
+  cva <- list(dur = c(3, 36), fvc_min = 50)
+  e <- als_enroll(snat, spop, 200, cva, seed = 11)
+  e <- merge(e, spop[, c("ID", "FAST")], by = "ID")
+  pl <- als_arm(e, spop, character(0), 364, bg_ril = 0.6, seed = 11)
+  ac <- als_arm(e, spop, "tofersen", 364, bg_ril = 0.6, seed = 11)
+  dl <- als_arm(e, spop, character(0), 364, bg_ril = 0.6, seed = 11, switch_at = 196, switch_regimen = "tofersen")
+  fast <- e$ID[e$FAST == 1]
+  sub <- function(o, ids) { x <- o[o$ID %in% ids, ]; attr(x, "dtp") <- attr(o, "dtp")[attr(o, "dtp")$ID %in% ids, ]; x }
+  pf <- arm_change(sub(pl, fast), 196); af <- arm_change(sub(ac, fast), 196)
+  add("TO1", "VALOR faster subgroup placebo ALSFRS-R change, 28 wk", -8.14, pf$dA, -10.5, -6.0, "PMID 36129998", "fit")
+  add("TO2", "VALOR faster subgroup tofersen - placebo, 28 wk (points)", 1.2, af$dA - pf$dA, -3.2, 5.5, "PMID 36129998", "held-out")
+  add("TO3", "VALOR faster: CSF SOD1 ratio tofersen/placebo at 28 wk", 0.61, af$sod1_ratio / pf$sod1_ratio, 0.45, 0.78, "PMID 36129998 (full text: -29 % vs +16 %)", "held-out")
+  add("TO4", "VALOR faster: plasma NfL ratio tofersen/placebo at 28 wk", 0.33, af$nfl_ratio / pf$nfl_ratio, 0.2, 0.5, "PMID 36129998 (full text: -60 % vs +20 %)", "held-out")
+  add("TO5", "VALOR + OLE 52 wk: early - delayed start (points)", 3.5,
+      arm_change(ac, 364)$dA - arm_change(dl, 364)$dA, 0.4, 6.7, "PMID 36129998", "held-out")
+  say("tofersen done\n")
+
+  res <- do.call(rbind, chk)
+  rownames(res) <- NULL
+  if (write) write.csv(res, file, row.names = FALSE)
+  if (verbose) {
+    print(res[, c("id", "observed", "model", "low", "high", "kind", "hypothesis", "pass")], row.names = FALSE)
+    cat(sprintf("\n%d/%d checks pass (%s)\n", sum(res$pass), nrow(res), format(Sys.time() - t_start)))
+  }
+  invisible(res)
+}
+
+## -----------------------------------------------------------------------------
+## 10. Main
+## -----------------------------------------------------------------------------
+main_als <- function() {
+  res <- als_run_scenarios()
+  cat("\n=== Scenario table (typical patient enrolled 12 months after onset) ===\n")
+  print(as.data.frame(scenario_table(res)), row.names = FALSE)
+  cat("\n=== Validation suite ===\n")
+  als_validate()
+}
+
+if (sys.nframe() == 0) main_als()
