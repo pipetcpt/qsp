@@ -1,0 +1,82 @@
+Alzheimer disease QSP model v2.0 - validation run
+2026-12-11 15:18 UTC | R version 4.3.3 (2024-02-29) | mrgsolve 2.0.1 
+
+check                                                                                        observed    model  pass
+Seed-free brain (S0 = 0, ageing frozen at 50 y): max absolute drift of disease states over 3    0.000    0.000  PASS
+Typical e3/e3 (no IIV) stays amyloid-negative and cognitively normal to 80 y                    1.000    1.000  PASS
+All disease states non-negative and bounded (e4/e4, 20-100 y)                                   1.000    1.000  PASS
+Donepezil mass balance AUC*CL/dose (60-day single dose)                                         1.000    0.999  PASS
+Lecanemab mass balance AUC*CL/dose (single 700 mg infusion)                                     1.000    0.996  PASS
+Donepezil 5 mg qd Css (ng/mL), Rogers 1998 BJCP                                                14.200   14.136  PASS
+Donepezil terminal half-life (h), Rogers 1998 BJCP                                             79.500   79.455  PASS
+RBC-AChE inhibition at 10 mg (%), Rogers 1998 Neurology (full text)                            77.300   77.693  PASS
+Memantine 10 mg bid Cmax,ss (ng/mL), Periclou 2006 (95% CI 70-95)                              82.000   79.392  PASS
+Donanemab terminal half-life (d), Gueorguieva 2025                                             12.100   12.177  PASS
+Donanemab median trough on 1400 mg q4w exceeds 15 ug/mL (Gueorguieva 2025)                     15.000   47.364  PASS
+Lecanemab terminal half-life (d), label 5-7 d                                                   6.000    6.750  PASS
+Age at 15 % amyloid positivity, cognitively normal e3/e3 (Jansen 2015)                         65.000   62.000  PASS
+Age at 15 % amyloid positivity, cognitively normal e3/e4 (Jansen 2015)                         55.000   54.000  PASS
+Age at 15 % amyloid positivity, cognitively normal e4/e4 (Jansen 2015)                         40.000   40.000  PASS
+Amyloid prevalence, cognitively normal, age 50 (Jansen 2015; 95% CI 8-13 %)                     0.100    0.104  PASS
+Amyloid prevalence, cognitively normal, age 90 (Jansen 2015; 95% CI 37-51 %)                    0.440    0.426  PASS
+e4/e4: fraction amyloid-positive at 65 y (Fortea 2024: 75 %)                                    0.750    0.710  PASS
+e4/e4: median age at symptom onset (Fortea 2024: 65.1 y)                                       65.100   66.000  PASS
+Mean amyloid accumulation rate, 24-100 CL (Villemagne 2013: 0.043 SUVR/y = ~4.0 CL/y)           4.000    3.631  PASS
+Years from amyloid positivity (~46 CL) to dementia, CDR-SB 4.5 (Villemagne 2013: 17.0, 14.9-   17.000   14.250  FAIL
+Years from memory impairment (CDR-SB 2) to dementia (Villemagne 2013: 3.3, 2.5-4.5)             3.300    2.500  PASS
+Years from amyloid positivity (24 CL) to dementia (Jansen 2015: 20-30)                         25.000   21.000  PASS
+Clarity AD baseline age (y), van Dyck 2023 (full text 71.4)                                    71.400   71.999  PASS
+Clarity AD baseline amyloid (CL), van Dyck 2023 (full text 77.9)                               77.900   89.618  PASS
+Clarity AD placebo CDR-SB change, 18 mo                                                         1.660    1.936  PASS
+Clarity AD lecanemab - placebo CDR-SB, 18 mo (95% CI -0.67 to -0.23)                           -0.450   -0.485  PASS
+Clarity AD lecanemab - placebo amyloid (CL), 18 mo (95% CI -62.6 to -55.6)                    -59.100  -58.397  PASS
+Clarity AD lecanemab - placebo ADAS-Cog14, 18 mo (95% CI -2.27 to -0.61)                       -1.440   -1.647  PASS
+Lecanemab lowers plasma p-tau vs placebo by week 12 (Hayato 2022; sign)                        -1.000   -1.000  PASS
+TRAILBLAZER-ALZ 2 placebo CDR-SB change, 76 wk, combined                                        2.420    2.150  PASS
+TRAILBLAZER-ALZ 2 placebo CDR-SB change, 76 wk, low/medium tau                                  1.880    1.484  PASS
+TRAILBLAZER-ALZ 2 donanemab - placebo CDR-SB, combined (95% CI -0.95 to -0.45)                 -0.700   -0.556  PASS
+TRAILBLAZER-ALZ 2 donanemab - placebo CDR-SB, low/medium tau (95% CI -0.95 to -0.40)           -0.670   -0.598  PASS
+TRAILBLAZER-ALZ 2 donanemab - placebo amyloid (CL), 76 wk (full text ~ -86)                   -86.000  -83.240  PASS
+TRAILBLAZER-ALZ 2 amyloid clearance (< 24.1 CL) at 76 wk (full text 76 %)                       0.760    0.843  PASS
+Donanemab lowers plasma p-tau217 vs placebo by week 12 (Pontecorvo 2022; sign)                 -1.000   -1.000  PASS
+Donanemab - placebo plasma NfL small (Pontecorvo 2022: n.s.), |relative diff|                   0.000    0.125  PASS
+Post-donanemab re-accumulation (CL/y), completers, first 2 y (Gueorguieva 2025: 2.4-2.8)        2.600    4.398  FAIL
+Years from completion to re-accumulate 24.1 CL (Shcherbinin 2022: 3.9, PI 1.9-8.3)              3.900    3.769  PASS
+Lecanemab: years after stopping to recover half-way to baseline amyloid (Hayato 2022: ~4)       4.000    3.923  PASS
+Clarity AD ARIA-E %, APOE e4 alleles = 0 (full text)                                            5.400    5.782  PASS
+TRAILBLAZER-ALZ 2 ARIA-E %, APOE e4 alleles = 0 (full text)                                    15.700   15.692  PASS
+Clarity AD ARIA-E %, APOE e4 alleles = 1 (full text)                                           10.900   10.403  PASS
+TRAILBLAZER-ALZ 2 ARIA-E %, APOE e4 alleles = 1 (full text)                                    22.800   23.304  PASS
+Clarity AD ARIA-E %, APOE e4 alleles = 2 (full text)                                           32.600   32.974  PASS
+TRAILBLAZER-ALZ 2 ARIA-E %, APOE e4 alleles = 2 (full text)                                    40.600   40.518  PASS
+Clarity AD ARIA-E overall % (abstract 12.6)                                                    12.600   12.582  PASS
+TRAILBLAZER-ALZ 2 ARIA-E overall % (abstract 24.0)                                             24.000   23.947  PASS
+EPOCH placebo ADAS-cog change, 78 wk (Egan 2018)                                                7.700    8.321  PASS
+EPOCH verubecestat 12 mg - placebo ADAS-cog (observed +0.2, n.s.)                               0.200   -0.169  PASS
+EPOCH verubecestat 40 mg - placebo ADAS-cog (observed +0.3, n.s.)                               0.300   -0.198  PASS
+Verubecestat 12 mg CSF Abeta reduction (Kennedy 2016 full text 57 %)                            0.570    0.545  PASS
+Verubecestat 40 mg CSF Abeta reduction (Kennedy 2016 full text 79 %)                            0.790    0.761  PASS
+Rogers 1998 donepezil 5 mg - placebo ADAS-cog, 24 wk (full text -2.49)                         -2.490   -2.383  PASS
+Rogers 1998 donepezil 10 mg - placebo ADAS-cog, 24 wk (full text -2.88)                        -2.880   -2.914  PASS
+Rogers 1998: effect gone after 6-wk washout (fraction of week-24 effect remaining)              0.000    0.049  PASS
+Donepezil 10 mg leaves amyloid unchanged (CL difference at 24 wk)                               0.000    0.000  PASS
+Memantine - placebo ADAS-cog, mild AD, 24 wk (Schneider 2011)                                  -0.170   -0.263  PASS
+Memantine - placebo ADAS-cog, moderate AD, 24 wk (Schneider 2011)                              -1.330   -1.356  PASS
+Tariot 2004: memantine adds benefit on donepezil (ADAS-cog diff < 0)                           -1.000   -1.378  PASS
+
+59/61 checks pass (30 fitted, 25 held-out, 6 structural)
+
+Scenario outcomes (virtual cohorts, n = 150 each; change from baseline at end of trial)
+                                       scenario weeks   n dCDRSB dADAS11  dMMSE CL_end    dCL dPTAU217_pct dTAU_PET ARIA_E_pct
+                   1. Placebo (natural history)    78 150 2.0099    6.03 -3.015  94.20   4.29        3.248   0.1600       0.00
+                          2. Donepezil 10 mg qd    78 150 1.4270    3.12 -1.995  94.20   4.29        3.248   0.1600       0.00
+           3. Memantine 10 mg bid (moderate AD)    24 150 0.6825    1.50 -0.955 105.38   1.24        0.846   0.0844       0.00
+         4. Donepezil + memantine (moderate AD)    24 150 0.0996   -1.42  0.065 105.38   1.24        0.846   0.0844       0.00
+                      5. Lecanemab 10 mg/kg q2w    78 150 1.5207    4.56 -2.281  35.70 -54.21      -41.496   0.0844      12.96
+              6. Donanemab with completion rule    76 150 1.6959    5.09 -2.544  11.54 -79.79      -56.163   0.0879      24.78
+              7. Donanemab continuous (no stop)    76 150 1.6959    5.09 -2.544   9.55 -81.78      -56.961   0.0879      24.78
+                       8. Lecanemab + donepezil    78 150 0.9379    1.65 -1.265  35.70 -54.21      -41.496   0.0844      13.26
+       9. Verubecestat 40 mg qd (mild-moderate)    78 150 2.8341    8.50 -4.251  86.57 -12.60       -6.421   0.2247       0.00
+      10. Verubecestat 12 mg qd (mild-moderate)    78 150 2.8437    8.53 -4.266  89.07 -10.10       -5.031   0.2276       0.00
+ 11. Lecanemab 10 mg/kg q4w (maintenance-style)    78 150 1.5501    4.65 -2.325  40.38 -49.53      -38.526   0.0878      12.73
+          12. Lecanemab in preclinical AD (4 y)   216 150 0.9794    2.94 -1.464  15.56 -54.11      -49.091   0.0454       8.64

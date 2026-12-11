@@ -1,5 +1,10 @@
 digraph AD_QSP_Model {
+    // v2.0 (2026-12-11, scheduled validation): inhibitory edges use a tee head,
+    // reversed edges fixed, duplicates removed, PK labels match ad_mrgsolve_model.R,
+    // ODE-state cluster and ARIA added.
     rankdir=LR;
+    label="Alzheimer's disease QSP map v2.0  |  arrow = activation/conversion, tee = inhibition/removal, dashed = maps to ODE state";
+    labelloc=t; fontsize=14;
     fontsize=10;
     node [shape=box, style=filled, fontsize=9];
     edge [fontsize=7, arrowsize=0.7];
@@ -183,16 +188,17 @@ digraph AD_QSP_Model {
         fontcolor=navy;
 
         Donepezil_gut     [label="Donepezil (gut)\n(AChEI, oral)", fillcolor=lightblue];
-        Donepezil_plasma  [label="Donepezil (plasma)\nt½=70h, Vd=12L/kg", fillcolor=lightblue];
-        Donepezil_brain   [label="Donepezil (brain)\nCNS active form", fillcolor=lightblue];
-        Memantine_plasma  [label="Memantine (plasma)\nt½=60-80h, NMDAR antagonist", fillcolor=lightblue];
-        Memantine_brain   [label="Memantine (brain)\nCNS active form", fillcolor=lightblue];
-        Lecanemab_plasma  [label="Lecanemab (plasma)\nAnti-Aβ protofibril mAb", fillcolor=lightblue];
-        Lecanemab_CNS     [label="Lecanemab (CNS)\nApproved 2023 (Leqembi)", fillcolor=lightblue];
-        Donanemab_plasma  [label="Donanemab (plasma)\nAnti-N3pE Aβ mAb", fillcolor=lightblue];
-        Donanemab_CNS     [label="Donanemab (CNS)\nApproved 2024 (Kisunla)", fillcolor=lightblue];
-        Aducanumab_plasma [label="Aducanumab (plasma)\nAnti-aggregated Aβ mAb", fillcolor=lightblue];
-        Aducanumab_CNS    [label="Aducanumab (CNS)\nApproved 2021 (Aduhelm)", fillcolor=lightblue];
+        Donepezil_plasma  [label="Donepezil (plasma)\nt½ 79.5 h, CL/F 14.7 L/h, V/F 1,686 L\nCss 14.2 ng/mL at 5 mg", fillcolor=lightblue];
+        Donepezil_brain   [label="Donepezil effect site\nsymptomatic onset t½ 7 d", fillcolor=lightblue];
+        Memantine_plasma  [label="Memantine (plasma)\nt½ ~70 h, CL/F 10.7 L/h\nCmax,ss 82 ng/mL (10 mg bid)", fillcolor=lightblue];
+        Memantine_brain   [label="Memantine effect site\nbenefit gated by severity", fillcolor=lightblue];
+        Lecanemab_plasma  [label="Lecanemab (serum)\n10 mg/kg q2w; CL 0.434 L/d, V1 3.22 L\nt½ ~7 d", fillcolor=lightblue];
+        Lecanemab_CNS     [label="Lecanemab (brain ISF)\n~0.2 % of serum, t½(eq) 3 d", fillcolor=lightblue];
+        Donanemab_plasma  [label="Donanemab (serum)\n700 mg x3 then 1400 mg q4w\nt½ 12.1 d; stop when amyloid cleared", fillcolor=lightblue];
+        Donanemab_CNS     [label="Donanemab (brain ISF)\nbinds N3pG plaque", fillcolor=lightblue];
+        Aducanumab_plasma [label="Aducanumab (serum)\nnot in ODE model (withdrawn 2024)", fillcolor="#dfe7f3"];
+        Aducanumab_CNS    [label="Aducanumab (brain)\nnot in ODE model", fillcolor="#dfe7f3"];
+        Verubecestat_plasma [label="Verubecestat (plasma)\nBACE1 inhibitor, 12/40 mg qd\nCSF Aβ -57 % / -79 %", fillcolor=lightblue];
     }
 
     // =========================================================
@@ -271,14 +277,15 @@ digraph AD_QSP_Model {
     // =========================================================
     // DIRECTED EDGES — cluster_app
     // =========================================================
-    APP -> BACE1 [label="cleavage site"];
+    APP -> CTF99 [label="β-site cleavage (BACE1)"];
     BACE1 -> sAPPbeta [label="cleaves"];
     BACE1 -> CTF99 [label="generates"];
-    gamma_secretase -> CTF99 [label="cleaves"];
+    CTF99 -> Abeta42 [label="γ-cleavage"];
     gamma_secretase -> Abeta42 [label="releases"];
     gamma_secretase -> Abeta40 [label="releases (major)"];
     gamma_secretase -> AICD [label="releases"];
-    APP -> alpha_secretase [label="non-amyloidogenic"];
+    APP -> CTF83 [label="α-cleavage (non-amyloidogenic)"];
+    alpha_secretase -> CTF99 [label="competes for APP", arrowhead=tee];
     alpha_secretase -> sAPPalpha [label="releases"];
     alpha_secretase -> CTF83 [label="generates"];
     ADAM10 -> alpha_secretase [label="is"];
@@ -292,30 +299,31 @@ digraph AD_QSP_Model {
     Abeta42_oligo -> Abeta42_proto [label="elongation"];
     Abeta42_proto -> Abeta42_fibril [label="fibrillation"];
     Abeta42_fibril -> SenilePlaque [label="deposits"];
-    Abeta42_oligo -> NMDAR [label="blocks (toxic)"];
-    Abeta42_oligo -> Tau_soluble [label="induces phosphorylation"];
-    LRP1 -> Abeta42 [label="clears (transport)"];
+    Abeta42_oligo -> NMDAR [label="extrasynaptic over-activation"];
+    Abeta42_oligo -> GSK3beta [label="activates"];
+    Abeta42_oligo -> pTau_T181 [label="drives p-tau (model AB_O -> TAU_P)"];
+    LRP1 -> Abeta42 [label="clears (transport)", arrowhead=tee, color="#b22222"];
     RAGE -> Abeta42 [label="imports CNS"];
-    IDE -> Abeta42_mono [label="degrades"];
-    NEP -> Abeta42_mono [label="degrades"];
+    IDE -> Abeta42_mono [label="degrades", arrowhead=tee, color="#b22222"];
+    NEP -> Abeta42_mono [label="degrades", arrowhead=tee, color="#b22222"];
     ApoE4 -> Abeta42_fibril [label="promotes aggregation"];
-    ApoE4 -> LRP1 [label="inhibits clearance"];
+    ApoE4 -> LRP1 [label="inhibits clearance", arrowhead=tee, color="#b22222"];
     APOE4_gene -> ApoE4 [label="encodes"];
     PICALM -> LRP1 [label="assists endocytosis"];
     BIN1_prot -> Tau_oligo [label="facilitates spreading"];
-    Clusterin -> Abeta42_fibril [label="inhibits aggregation"];
+    Clusterin -> Abeta42_fibril [label="inhibits aggregation", arrowhead=tee, color="#b22222"];
     CLU_gene -> Clusterin [label="encodes"];
 
     // =========================================================
     // DIRECTED EDGES — cluster_tau
     // =========================================================
-    Tau_soluble -> CDK5 [label="substrate"];
-    Tau_soluble -> GSK3beta [label="substrate"];
+    Tau_soluble -> pTau_T181 [label="phosphorylation"];
+    Tau_soluble -> pTau_T231 [label="phosphorylation"];
     CDK5 -> pTau_T181 [label="phosphorylates"];
     CDK5 -> pTau_S202 [label="phosphorylates"];
     GSK3beta -> pTau_T231 [label="phosphorylates"];
     GSK3beta -> pTau_T181 [label="phosphorylates"];
-    PP2A -> pTau_T181 [label="dephosphorylates"];
+    PP2A -> pTau_T181 [label="dephosphorylates", arrowhead=tee, color="#b22222"];
     DYRK1A -> pTau_T181 [label="phosphorylates"];
     Fyn -> Tau_soluble [label="phosphorylates Y18"];
     p25 -> CDK5 [label="hyperactivates"];
@@ -347,13 +355,13 @@ digraph AD_QSP_Model {
     NFkB -> BACE1 [label="upregulates"];
     IL1beta -> GSK3beta [label="activates via IRS-1"];
     TREM2 -> Microglia_DAM [label="activates"];
-    TREM2_variant -> TREM2 [label="loss of function"];
-    Microglia_DAM -> SenilePlaque [label="phagocytoses"];
-    TGFbeta -> Microglia_M1 [label="inhibits"];
+    TREM2_variant -> TREM2 [label="loss of function", arrowhead=tee, color="#b22222"];
+    Microglia_DAM -> SenilePlaque [label="phagocytoses", arrowhead=tee, color="#b22222"];
+    TGFbeta -> Microglia_M1 [label="inhibits", arrowhead=tee, color="#b22222"];
     TGFbeta -> Astrocyte_reactive [label="modulates"];
     Astrocyte_reactive -> Glutamate [label="excess release"];
-    IL10 -> Microglia_M1 [label="inhibits"];
-    IL4 -> Microglia_M1 [label="suppresses (M2 skew)"];
+    IL10 -> Microglia_M1 [label="inhibits", arrowhead=tee, color="#b22222"];
+    IL4 -> Microglia_M1 [label="suppresses (M2 skew)", arrowhead=tee, color="#b22222"];
     IFNgamma -> STAT3 [label="activates"];
     STAT3 -> IL6 [label="transcribes"];
     Microglia_M1 -> Neurodegeneration [label="contributes"];
@@ -366,20 +374,20 @@ digraph AD_QSP_Model {
     ChAT -> ACh [label="synthesizes"];
     Acetyl_CoA -> ChAT [label="substrate"];
     Choline -> ChAT [label="substrate"];
-    ACh -> AChE [label="hydrolyzed by"];
-    ACh -> BuChE [label="hydrolyzed by"];
+    AChE -> ACh [label="hydrolyses", arrowhead=tee];
+    BuChE -> ACh [label="hydrolyses", arrowhead=tee];
     ACh -> nAChR_alpha7 [label="binds"];
     ACh -> nAChR_alpha4beta2 [label="binds"];
     ACh -> mAChR_M1 [label="binds"];
     ACh -> mAChR_M2 [label="binds (autoreceptor)"];
     nAChR_alpha7 -> BDNF [label="upregulates"];
     mAChR_M1 -> LTP [label="facilitates"];
-    mAChR_M2 -> ACh [label="inhibits release"];
-    Abeta42_oligo -> nAChR_alpha7 [label="high affinity binding"];
+    mAChR_M2 -> ACh [label="inhibits release", arrowhead=tee, color="#b22222"];
+    Abeta42_oligo -> nAChR_alpha7 [label="high affinity binding", arrowhead=tee, color="#b22222"];
     VAChT -> Synaptic_vesicles [label="loads ACh"];
     ChT1 -> Choline [label="reuptake"];
     AChE -> Choline [label="produces"];
-    Vesamicol -> VAChT [label="blocks"];
+    Vesamicol -> VAChT [label="blocks", arrowhead=tee, color="#b22222"];
 
     // =========================================================
     // DIRECTED EDGES — cluster_synaptic
@@ -392,15 +400,15 @@ digraph AD_QSP_Model {
     TrkB -> Dendritic_spines [label="maintains"];
     TrkB -> mTOR [label="activates"];
     LTP -> Dendritic_spines [label="increases"];
-    LTD -> Dendritic_spines [label="decreases"];
-    Abeta42_oligo -> Dendritic_spines [label="removes (toxic)"];
+    LTD -> Dendritic_spines [label="decreases", arrowhead=tee, color="#b22222"];
+    Abeta42_oligo -> Dendritic_spines [label="removes (toxic)", arrowhead=tee, color="#b22222"];
     PSD95 -> NMDAR [label="scaffolds"];
-    Abeta42_oligo -> PSD95 [label="reduces"];
+    Abeta42_oligo -> PSD95 [label="reduces", arrowhead=tee, color="#b22222"];
     Cofilin -> Dendritic_spines [label="remodels"];
     RhoA -> Cofilin [label="regulates"];
     Rac1 -> Dendritic_spines [label="promotes"];
     CaMKII_syn -> LTP [label="required for induction"];
-    Arc -> AMPAR [label="internalizes"];
+    Arc -> AMPAR [label="internalizes", arrowhead=tee, color="#b22222"];
     mTOR -> Arc [label="regulates translation"];
     Glutamate -> NMDAR [label="activates (excess=excitotoxic)"];
     Glutamate -> AMPAR [label="activates"];
@@ -410,58 +418,56 @@ digraph AD_QSP_Model {
     // DIRECTED EDGES — cluster_pk
     // =========================================================
     Donepezil_gut -> Donepezil_plasma [label="absorption (F=100%)"];
-    Donepezil_plasma -> Donepezil_brain [label="BBB crossing (Kp=0.6)"];
-    Donepezil_brain -> AChE [label="inhibits (IC50=6nM)"];
-    Donepezil_brain -> BuChE [label="inhibits (IC50=7300nM)"];
-    Memantine_plasma -> Memantine_brain [label="BBB crossing (Kp=1.0)"];
-    Memantine_brain -> NMDAR [label="blocks (IC50=1uM)"];
-    Lecanemab_plasma -> Lecanemab_CNS [label="transcytosis (Kp~0.001)"];
-    Lecanemab_CNS -> Abeta42_proto [label="binds (high affinity)"];
-    Lecanemab_CNS -> Abeta42_oligo [label="binds"];
+    Donepezil_plasma -> Donepezil_brain [label="effect-site lag"];
+    Donepezil_brain -> AChE [label="inhibits (EC50 8.1 ng/mL)", arrowhead=tee, color="#b22222"];
+    Donepezil_brain -> BuChE [label="weak inhibition (not modelled)", arrowhead=tee, color="#b22222"];
+    Memantine_plasma -> Memantine_brain [label="effect-site lag"];
+    Memantine_brain -> NMDAR [label="channel block (IC50 ~1 µM)", arrowhead=tee, color="#b22222"];
+    Lecanemab_plasma -> Lecanemab_CNS [label="~0.2 % brain penetration"];
+    Lecanemab_CNS -> Abeta42_proto [label="binds (high affinity)", arrowhead=tee, color="#b22222"];
+    Lecanemab_CNS -> Abeta42_oligo [label="binds", arrowhead=tee, color="#b22222"];
     Donanemab_plasma -> Donanemab_CNS [label="transcytosis"];
-    Donanemab_CNS -> SenilePlaque [label="binds N3pE Abeta"];
+    Donanemab_CNS -> SenilePlaque [label="binds N3pE Abeta", arrowhead=tee, color="#b22222"];
     Aducanumab_plasma -> Aducanumab_CNS [label="transcytosis"];
-    Aducanumab_CNS -> Abeta42_fibril [label="binds aggregated"];
+    Aducanumab_CNS -> Abeta42_fibril [label="binds aggregated", arrowhead=tee, color="#b22222"];
 
     // =========================================================
     // DIRECTED EDGES — cluster_vascular
     // =========================================================
     BBB_integrity -> Lecanemab_CNS [label="controls access"];
     BBB_integrity -> Memantine_brain [label="controls access"];
-    CAA -> BBB_integrity [label="impairs"];
+    CAA -> BBB_integrity [label="impairs", arrowhead=tee, color="#b22222"];
     Abeta42_fibril -> CAA [label="deposits in vessel wall"];
-    MMP9 -> BBB_integrity [label="degrades TJ"];
+    MMP9 -> BBB_integrity [label="degrades TJ", arrowhead=tee, color="#b22222"];
     TightJunction -> BBB_integrity [label="maintains"];
     Pericyte -> BBB_integrity [label="maintains"];
     CBF -> Glymphatic_flow [label="drives"];
-    Glymphatic_flow -> Abeta42_mono [label="clears"];
-    Glymphatic_flow -> pTau_T181 [label="clears"];
+    Glymphatic_flow -> Abeta42_mono [label="clears", arrowhead=tee, color="#b22222"];
+    Glymphatic_flow -> pTau_T181 [label="clears", arrowhead=tee, color="#b22222"];
     VEGF -> CBF [label="promotes angiogenesis"];
     Glucose_metabolism -> Acetyl_CoA [label="produces"];
     Glucose_metabolism -> mTOR [label="links to"];
-    P_glycoprotein -> Abeta42_mono [label="efflux transport"];
+    P_glycoprotein -> Abeta42_mono [label="efflux transport", arrowhead=tee, color="#b22222"];
     Aquaporin4 -> Glymphatic_flow [label="enables"];
     CAA -> Microglia_M1 [label="activates perivascular"];
 
     // =========================================================
     // DIRECTED EDGES — cluster_genetic
     // =========================================================
-    APOE4_gene -> ApoE4 [label="encodes risk allele"];
     PSEN1_mut -> gamma_secretase [label="increases Abeta42/40 ratio"];
     PSEN2_mut -> gamma_secretase [label="increases Abeta42/40 ratio"];
     APP_mut -> BACE1 [label="increases cleavage"];
-    TREM2_variant -> TREM2 [label="loss of function"];
-    CLU_gene -> Clusterin [label="encodes"];
     CR1_gene -> Complement_C1q [label="modulates"];
     BIN1_gene -> BIN1_prot [label="encodes"];
     ABCA7 -> ApoE4 [label="lipid transport interaction"];
     SORL1 -> APP [label="traffics/sorts"];
-    PITRM1 -> Abeta42_mono [label="mitochondrial degradation"];
+    PITRM1 -> Abeta42_mono [label="mitochondrial degradation", arrowhead=tee, color="#b22222"];
 
     // =========================================================
     // DIRECTED EDGES — cluster_endpoints
     // =========================================================
-    Abeta42 -> CSF_Abeta42 [label="reflects (inverse)"];
+    Abeta42_mono -> CSF_Abeta42 [label="soluble pool"];
+    SenilePlaque -> CSF_Abeta42 [label="sequesters monomer (CSF Aβ42 falls)", arrowhead=tee];
     pTau_T181 -> CSF_pTau181 [label="reflects"];
     NFT -> Tau_PET [label="signal"];
     SenilePlaque -> Amyloid_PET [label="signal"];
@@ -472,7 +478,57 @@ digraph AD_QSP_Model {
     NFT -> Cognitive_decline [label="major driver"];
     Cognitive_decline -> ADL_score [label="affects"];
     Microglia_M1 -> NPI_score [label="contributes to BPSD"];
-    MRI_hippocampus -> Cognitive_decline [label="surrogate"];
+    MRI_hippocampus -> Cognitive_decline [label="correlates", style=dashed, arrowhead=none];
     Neurodegeneration -> MRI_hippocampus [label="reduces volume"];
     Dendritic_spines -> MRI_hippocampus [label="contributes to volume"];
+
+    // =========================================================
+    // v2.0 additions: verubecestat, ageing, ARIA, ODE states
+    // =========================================================
+    Verubecestat_plasma -> BACE1 [label="inhibits", arrowhead=tee, color="#b22222"];
+    Aging [label="Ageing\nAβ turnover 2.5x slower over 50 y", fillcolor=lavender];
+    Aging -> Glymphatic_flow [label="slows clearance", arrowhead=tee, color="#b22222"];
+    APOE4_gene -> Glymphatic_flow [label="lowers Aβ clearance", arrowhead=tee, color="#b22222"];
+    APOE4_gene -> CAA [label="more vascular amyloid"];
+    ARIA_E [label="ARIA-E\n(vasogenic oedema)", fillcolor=salmon, penwidth=2];
+    CAA -> ARIA_E [label="vascular amyloid"];
+    Lecanemab_CNS -> ARIA_E [label="amyloid mobilisation"];
+    Donanemab_CNS -> ARIA_E [label="amyloid mobilisation"];
+    Microglia_DAM -> SenilePlaque [label="Fc-mediated (with mAb)", arrowhead=tee, color="#b22222", style=dashed];
+    Abeta42_oligo -> Neurodegeneration [label="synaptotoxicity"];
+    SenilePlaque -> Abeta42_oligo [label="sheds soluble aggregates"];
+
+    subgraph cluster_ode {
+        label="ODE model states (ad_mrgsolve_model.R v2.0, 21 states)";
+        style=filled; color=gray40; fillcolor="#F5F5F5"; fontsize=11; fontcolor=black;
+        node [fillcolor=white, shape=box, style="filled,rounded"];
+        ODE_AB_M  [label="AB_M\nsoluble Aβ42 monomer"];
+        ODE_AB_P  [label="AB_P\nplaque (centiloid)"];
+        ODE_AB_O  [label="AB_O\nsoluble aggregates"];
+        ODE_MG    [label="MG\nmicroglial activation"];
+        ODE_TAU_P [label="TAU_P\np-tau (plasma p-tau217)"];
+        ODE_TAU_T [label="TAU_T\ntangles (tau-PET)"];
+        ODE_NEUR  [label="NEUR\nneuronal loss -> CDR-SB"];
+        ODE_PK    [label="PK + effect sites (14)\nDON, MEM, LEC, DNM, VER"];
+        ODE_AB_M -> ODE_AB_P [label="seeded growth ~ M² x residence time"];
+        ODE_AB_P -> ODE_AB_M [label="uptake (CSF Aβ42 falls)", arrowhead=tee, color="#b22222"];
+        ODE_AB_P -> ODE_AB_O [label="shedding"];
+        ODE_AB_P -> ODE_MG [label="activates"];
+        ODE_MG -> ODE_AB_P [label="clearance (x antibody)", arrowhead=tee, color="#b22222"];
+        ODE_AB_O -> ODE_TAU_P [label="drives"];
+        ODE_TAU_P -> ODE_TAU_T [label="seeds spread (squared)"];
+        ODE_TAU_T -> ODE_TAU_T [label="autocatalytic above threshold"];
+        ODE_TAU_T -> ODE_NEUR [label="above T_THR"];
+        ODE_AB_O -> ODE_NEUR [label="above O_THR"];
+        ODE_PK -> ODE_AB_P [label="lecanemab/donanemab", arrowhead=tee, color="#b22222"];
+        ODE_PK -> ODE_AB_O [label="lecanemab binds", arrowhead=tee, color="#b22222"];
+        ODE_PK -> ODE_AB_M [label="verubecestat lowers production", arrowhead=tee, color="#b22222"];
+    }
+    Abeta42_mono -> ODE_AB_M [style=dashed, arrowhead=none, color=gray50];
+    SenilePlaque -> ODE_AB_P [style=dashed, arrowhead=none, color=gray50];
+    Abeta42_proto -> ODE_AB_O [style=dashed, arrowhead=none, color=gray50];
+    Microglia_DAM -> ODE_MG [style=dashed, arrowhead=none, color=gray50];
+    pTau_T181 -> ODE_TAU_P [style=dashed, arrowhead=none, color=gray50];
+    NFT -> ODE_TAU_T [style=dashed, arrowhead=none, color=gray50];
+    Neurodegeneration -> ODE_NEUR [style=dashed, arrowhead=none, color=gray50];
 }
