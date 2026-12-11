@@ -102,3 +102,23 @@
 ## 7. Repository housekeeping
 
 `/ald_calibration.csv` at the repository root was the output of the discarded parallel ALD validation (its columns differ from `alcoholic-liver-disease/ald_calibration.csv`, which the merged model writes) and was removed.
+
+## 8. Independent second validation (same day, separate session)
+
+A second scheduled session (Claude Code, `claude-opus-5-5`, 2026-12-11) validated v1 in parallel without seeing this work and finished after it had been pushed. Its findings are kept here as independent confirmation; the v2 files above are unchanged except for the map.
+
+**Same diagnosis, reached independently.** It also found that v1 paired the 48-month SONIA 2 serum HGA (2.23 µmol/L) with the 12-month urine HGA (181 µmol/day), that the OAT competition constant had to rise from 11.8 to ~64–68 µmol/L once same-visit values were used (its fit: 68.3), that the "1 mg raises serum HGA" prediction disappears (its v2: −56 %), that keratopathy was near-certain over 4 years on 10 mg (its v1 reading: 99.8 %), that `CAKUSSI` read the previous record's `PAINVAS`, that the untreated counterfactual was biased (it measured −13 % with its own probe), that the Shiny PK plot used `TIME` and the mass-balance table failed outside UTF-8, and that the SONIA 2 control slope target should be 0.30, not 0.239.
+
+**Re-run of this v2 by the second session.** `Rscript aku_mrgsolve_model.R` from a clean copy: 59 s, 23/23 held-out checks within range, `aku_calibration.csv` byte-identical after sorting. `shiny::testServer` with the second session's own harness (26 outputs × 3 input sets + 6 button-driven outputs): 84/84 renders, 0 errors.
+
+**Where the two differed.**
+
+| Item | This v2 | Second session | Note |
+|---|---|---|---|
+| Skin/ear pigment reversal | ear biopsy −19.1 % over ~4 y on 2 mg (PMID 32904992), `KTEAR` set from it | treated "~20 % visible skin fade in 2 y" as a target and recorded a miss | the second session had kept v1's misreading of the source; this v2 is correct |
+| Untreated tyrosine | 42.6 µmol/L (recorded miss) | 60.5 µmol/L by lowering `VHPD` to 299,700 | an option for a later revision; it also lowered the HPPA fold-rise from ~24 to ~19 |
+| Nitisinone-insensitive HGA source | not used | `SRC_INS` 47.6 µmol/day carried the 10 mg serum floor | both fits reach objective ~0.018–0.019 |
+| Run time | 46–59 s (zero-order input after 2 y) | ~25 min (daily doses) | this v2 is the practical one |
+| Map inhibition edges | drawn as plain arrows | 17 converted to `arrowhead=tee` | **applied to this v2's map and re-rendered** |
+
+**Open item.** Untreated tyrosine 42.6 vs 54–65 µmol/L remains this v2's recorded miss 4. The second session shows that it can be fixed by HPD capacity alone without loss of fit, if the model is revised again.
