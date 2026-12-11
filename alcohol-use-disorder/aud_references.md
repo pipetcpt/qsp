@@ -17,7 +17,32 @@ rather than guessed; they are listed at the end.
 | 검증된 인용 수 | **132** |
 | 섹션 수 | 21 |
 | 검증 방법 | `esearch` → `esummary` → 대칭 제목 유사도 + 길이 가드 |
-| 검증 일자 | 2026-07-27 |
+| 최초 검증 일자 | 2026-07-27 |
+| 재검증 일자 | **2026-12-11** — 132개 PMID 전부 재조회, 132/132 제목 일치, 변경 없음 |
+
+## v2 보정에 쓰인 출처 (Calibration sources for the v2 model)
+
+아래 출처의 수치가 `aud_calibration.csv`의 58개 목표를 구성합니다.
+
+| 출처 | 모델이 비교하는 값 |
+|---|---|
+| Norberg 2003 (PMID 12489977) · Jones 2010 (PMID 20304569) | 0.8 g/kg 부하 후 Cmax·Tmax·소실속도 |
+| Umulis 2005 (PMID 15922132) · Chen 2014 (PMID 24382882) | 아세트알데히드 정점, ALDH2\*2 배수 |
+| Wall 1981 (PMID 6114837) · Lee 1988 (PMID 2839637) · Dunbar 2006 (PMID 16499489) | 날트렉손·6-β-날트렉솔 노출, MOR 점유율 |
+| Kalk 2014 (PMID 23278595) · Johansson 1992 (PMID 1471547) · Lipsky 2001 (PMID 11306034) | 아캄프로세이트·디설피람 노출, ALDH2 잔존 활성 |
+| Overgaard 2021 (PMID 33969456) | 세마글루타이드 정상상태 농도 |
+| Sullivan 1989 (PMID 2597811) · Mayo-Smith 1997 (PMID 9214531) · Schuckit 2014 (PMID 25427113) · Saitz 1994 (PMID 8046805) · Amato 2010 (PMID 20238336) | CIWA-Ar 정점·시각·지속, 발작 위험, 증상 유발 벤조 총량 |
+| Ballenger 1978 (PMID 352467) · Becker 1998 (PMID 15706729) | kindling에 따른 발작 위험 증가 |
+| Jonas 2014 (PMID 24825644) · Anton 2006 COMBINE (PMID 16670409) · Garbutt 2005 (PMID 15811981) · Mason 2006 (PMID 16546214) | 날트렉손·아캄프로세이트·병용의 %HDD·DPDD·%PDA |
+| Johnson 2007 (PMID 17925516) · Mason 2014 (PMID 24190578) · Anton 2020 (PMID 32150232) | 토피라메이트·가바펜틴 |
+| Mann 2013 (PMID 23237314) · Gual 2013 (PMID 23562264) | 날메펜 as-needed (ESENSE1/2) |
+| Fuller 1986 (PMID 3528541) · Skinner 2014 (PMID 24520330) | 감독 / 비감독 디설피람 |
+| Rose 2018 (PMID 29479827) · Addolorato 2007 (PMID 18068515) | 바클로펜 |
+| Hendershot 2025 (PMID 39937469) · Johnson 2000 (PMID 10944641) | 세마글루타이드, 온단세트론 (5-HTTLPR LL) |
+| Oslin 2003 (PMID 12813472) · Anton 2008 (PMID 18250251) | OPRM1 118G 보인자의 날트렉손 반응 |
+| Ulwelling 2018 (PMID 30005144) · Helander 2019 (PMID 30968936) · Bortolotti 2006 (PMID 16725384) · Anton 2002 (PMID 12198396) · Sarkola 2000 (PMID 10830762) | PEth·CDT·GGT·MCV 해석 기준 |
+| Gao 2011 (PMID 21920463) · Fernández-Solà 2015 (PMID 26099843) · Thomson 2002 (PMID 12414541) | AST/ALT·지방간·혈압·티아민 |
+| Brooks 2009 (PMID 19320537) · Bierut 2012 (PMID 21968928) | ALDH2\*2 보인자의 소비량 |
 
 ---
 

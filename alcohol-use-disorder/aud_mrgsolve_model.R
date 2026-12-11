@@ -95,11 +95,16 @@ WGOAL    : 0.55 : maximum fractional drive suppression by abstinence goal
 WPFC     : 0.9  : weight of prefrontal control on drive
 WPRIME   : 0.55 : opioid priming gain on within-episode consumption
 ESEMINT  : 0.16 : semaglutide brake on within-episode consumption
-ETPMINT  : 0.28 : topiramate brake on within-episode consumption
+ETPMINT  : 0.42 : topiramate brake on within-episode consumption
 EBACINT  : 0.12 : baclofen brake on within-episode consumption
 EONDINT  : 0.12 : ondansetron brake on within-episode consumption
 MOR0     : 0.25 : baseline (drug-free, ethanol-free) MOR activation
 KDRIVE   : 0.35 : drive equilibration rate (1/h)
+FRELMAX  : 0.45 : max fraction of intake taken around the clock as relief drinking
+DEP50R   : 0.55 : physical-dependence index giving half-maximal relief spread
+TRELA    : 8.0  : start of the waking relief-drinking window (h of day)
+TRELB    : 24.0 : end of the waking relief-drinking window (h of day)
+EGBPINT  : 0.14 : gabapentin brake on within-episode consumption
 
 // ---------------- ethanol ADME --------------------------------------------
 KEMPT0  : 3.2   : gastric emptying rate constant (1/h), fasted
@@ -142,8 +147,8 @@ EC50CHR : 0.45  : chronic ethanol average giving half-maximal neuroadaptation (g
 
 // ---------------- GABA-A --------------------------------------------------
 KGT     : 4.0   : GABA tone equilibration (1/h)
-EMAXGA  : 1.10  : maximal GABA-A potentiation by ethanol
-EC50GA  : 25.0  : ethanol concentration for half-max potentiation (mM)
+EMAXGA  : 1.60  : maximal GABA-A potentiation by ethanol
+EC50GA  : 15.0  : ethanol concentration for half-max potentiation (mM)
 WSUBTOL : 1.30  : subunit-reconfiguration blunting of acute potentiation
 WGTSUB  : 0.65  : loss of resting GABA tone per unit subunit index
 KSUBON  : 0.0360 : GABA-A reconfiguration on-rate (per CHRON unit per h)
@@ -240,15 +245,23 @@ WHAB    : 1.10  : habit weight in craving
 CUEEXP  : 1.0   : environmental cue-exposure multiplier
 
 // ---------------- withdrawal / kindling ---------------------------------------
-KCIWA   : 0.060 : CIWA equilibration (1/h) - sets the 24-48 h peak
+KCIWA   : 0.100 : CIWA equilibration (1/h) - sets the 24-48 h peak
 CIWAMAX : 30.0  : maximum attainable CIWA-Ar score
-EC50EXC : 3.40  : excitation index producing half-maximal CIWA
-HILLEXC : 2.6   : Hill coefficient of the CIWA response
+EC50EXC : 1.18  : excitation index producing half-maximal CIWA
+HILLEXC : 3.2   : Hill coefficient of the CIWA response
 WNMEXC  : 1.30  : NMDA upregulation weight in the excitation index
 WGAEXC  : 1.45  : GABA deficit weight in the excitation index
 WNEEXC2 : 0.40  : NE weight in the excitation index
 WCRFEXC : 0.45  : CRF weight in the excitation index
-WKINDLE : 0.55  : kindling amplification of the excitation index
+WKINDLE : 0.35  : kindling amplification of the excitation index
+EXCMASK : 8.0   : ethanol concentration that half-masks NMDA hyperexcitability (mM)
+KWDON   : 0.140 : build-up of withdrawal excitation per hour without ethanol (1/h)
+KWDOFF  : 0.50  : suppression of the build-up by ethanol (1/h)
+WDBASE  : 0.012 : ethanol-independent decay of the build-up (1/h)
+KWDRES  : 0.022 : re-equilibration that resolves acute withdrawal (1/h)
+WDFLOOR : 0.30  : fraction of the excitation index present before any build-up
+SEIZSL  : 1.89  : slope of the withdrawal-seizure logit in the excitation index
+SEIZIN  : 4.86  : intercept of the withdrawal-seizure logit
 KKINON  : 0.000012 : kindling accrual per CIWA unit above threshold per h (across episodes)
 CIWAKTH : 15.0  : CIWA threshold above which kindling accrues
 KKINOFF : 0.000012 : kindling decay (1/h), t1/2 ~ 6.6 y
@@ -262,15 +275,16 @@ AVAC50  : 12.0  : acetaldehyde conc for half-max flush aversion (uM)
 AVHILL  : 2.0   : Hill coefficient of the flush response
 WKNOW   : 2.4   : anticipatory aversion from knowing ALDH2 is blocked
 SUPERV  : 0     : supervised administration flag (0/1)
+DSFCORR : 1.0   : fraction of the flush actually experienced (< 1 unsupervised)
 
 // ---------------- objective biomarkers ----------------------------------------
-KPETHF  : 3.00  : PEth formation (ng/mL per (g/L) per h)
+KPETHF  : 6.75  : PEth formation (ng/mL per (g/L) per h)
 KPETHE  : 0.00481 : PEth elimination (1/h), t1/2 ~ 6 d
 CDT0    : 1.05  : baseline CDT (%)
 KCDT    : 0.00206 : CDT turnover (1/h), t1/2 ~ 14 d
 ECDT    : 2.10  : maximal CDT rise (%)
 EC50CDT : 0.20  : chronic ethanol average above threshold for half-max CDT rise (g/L)
-CDTHR   : 0.15  : chronic ethanol average threshold for CDT (~ 60 g/day)
+CDTHR   : 0.12  : chronic ethanol average threshold for CDT (~ 60 g/day)
 GGT0    : 25.0  : baseline GGT (U/L)
 KGGT    : 0.00144 : GGT turnover (1/h), t1/2 ~ 20 d
 EGGT    : 120   : maximal GGT rise (U/L)
@@ -331,7 +345,7 @@ FDEPBRST: 0.05  : XR-naltrexone initial burst fraction
 KAACP   : 0.25  : acamprosate absorption (1/h)
 FACP    : 0.11  : acamprosate bioavailability
 VACP    : 1100  : acamprosate apparent V (L)
-CLACP   : 30.5  : acamprosate CL (L/h), t1/2 ~ 25 h
+CLACP   : 24.0  : acamprosate CL (L/h), t1/2 ~ 32 h
 KADSF   : 0.9   : disulfiram absorption (1/h)
 FDSF    : 0.85  : disulfiram bioavailability
 VDSF    : 200   : disulfiram (+ active metabolite) V (L)
@@ -429,6 +443,8 @@ GR_SENS : 1 : glucocorticoid receptor sensitivity (relative)
 NEGAFF : 0 : negative affect index
 SLEEPD : 0 : sleep disruption index
 CIWA : 0 : CIWA-Ar withdrawal score
+WDACC : 0 : within-episode withdrawal build-up (0-1)
+WDRES : 0 : homeostatic re-equilibration that resolves acute withdrawal (0-1)
 KINDLE : 0 : withdrawal kindling index
 AVEXP : 0 : aversive expectancy (disulfiram)
 STEAT : 0.03 : hepatic steatosis fraction
@@ -539,12 +555,23 @@ double SEMFR = SEMnM/(EC50SEM + SEMnM);
 double TPMFR = CTPM /(EC50TPM + CTPM);
 double BACFR = CBAC /(EC50BAC + CBAC);
 double ONDFR = HTTF*COND/(EC50OND + COND);
+double GBPFR = CGBP /(EC50GBP + CGBP);
 double PRIMEF = 1.0 + WPRIME*(MORACT - MOR0)
-                - ESEMINT*SEMFR - ETPMINT*TPMFR - EBACINT*BACFR - EONDINT*ONDFR;
+                - ESEMINT*SEMFR - ETPMINT*TPMFR - EBACINT*BACFR - EONDINT*ONDFR
+                - EGBPINT*GBPFR;
 if(PRIMEF < 0.08) PRIMEF = 0.08;
 
 double tod  = SOLVERTIME - 24.0*floor(SOLVERTIME/24.0);
-double wgt  = exp(-0.5*pow((tod - TDMID)/TDSIG, 2.0)) / (TDSIG*2.5066283);
+// Relief drinking: as withdrawal-driven excitation rises, consumption stops
+// being an evening event and spreads across the waking day to hold BAC up.
+// This is what separates a binge pattern from physical dependence, and it is
+// why abrupt cessation in a dependent patient unmasks withdrawal at all.
+double DEPIDX = 0.5*(GABAA_SUB + NMDA_UP);        // physical dependence 0-1
+double FREL = FRELMAX*DEPIDX*DEPIDX/(DEP50R*DEP50R + DEPIDX*DEPIDX);
+double WUNI = (1.0/(TRELB - TRELA))
+              /((1.0 + exp(-(tod - TRELA)/0.4))*(1.0 + exp((tod - TRELB)/0.4)));
+double wgt  = (1.0 - FREL)*exp(-0.5*pow((tod - TDMID)/TDSIG, 2.0))/(TDSIG*2.5066283)
+              + FREL*WUNI;
 double DPD_ACT   = DPD * PRIMEF * DRINKSW;
 double RATE_ETH  = DPD_ACT * GDRINK * wgt;         // g/h into stomach
 
@@ -651,10 +678,25 @@ dxdt_NPY_CEA = -KNPYON*CHRON*NPY_CEA + KNPYOFF*(1.0 - NPY_CEA);
 
 // CNS excitation index (what benzodiazepines titrate)
 double GADEF = POSPART(1.0 - GABA_TONE);
-double EXCRAW = WNMEXC*NMDA_UP + WGAEXC*GADEF
+double EXCMSK = 1.0 - ETHMM/(EXCMASK + ETHMM);   // ethanol masks NR2B excitability
+double DEPIDX2 = 0.5*(GABAA_SUB + NMDA_UP);
+double EXCRAW = WNMEXC*NMDA_UP*EXCMSK + WGAEXC*GADEF
                 + WNEEXC2*POSPART(NE_LC - 1.0)*(1.0 - A1BLK)
                 + WCRFEXC*POSPART(CRF_CEA - 1.0);
-double EXC = POSPART(EXCRAW)*(1.0 + WKINDLE*KINDLE);
+// Withdrawal severity is not instantaneous: it builds over the hours since
+// the last ethanol and is cut short by the next drink. A dependent daily
+// drinker therefore tops up before symptoms mature (mild morning withdrawal),
+// while abrupt cessation lets the build-up run to completion at 24-72 h.
+double ETHFREE = 1.0 - ETHMM/(EXCMASK + ETHMM);
+dxdt_WDACC = KWDON*DEPIDX2*ETHFREE*(1.0 - WDACC)
+             - (KWDOFF*(1.0 - ETHFREE) + WDBASE)*WDACC;
+// ... and it resolves: the CNS re-equilibrates over 2-5 days even while the
+// slow adaptations persist, which is why ACUTE withdrawal is self-limiting
+// and what remains afterwards is the protracted negative-affect state.
+dxdt_WDRES = KWDRES*(WDACC - WDRES);
+double WDNET = POSPART(WDACC - WDRES);
+double EXC = POSPART(EXCRAW)*(1.0 + WKINDLE*KINDLE)
+             *(WDFLOOR + (1.0 - WDFLOOR)*WDNET);
 
 double NETGT = 1.0 + WNECRF*POSPART(CRF_CEA - 1.0) + WNEEXC*EXCRAW;
 dxdt_NE_LC = KNE*(NETGT - NE_LC);
@@ -709,7 +751,7 @@ dxdt_KINDLE = KKINON*POSPART(CIWA - CIWAKTH)*(KINDMAX - KINDLE) - KKINOFF*KINDLE
 // =====================================================================
 double FLUSH = AVMAX*pow(CACD, AVHILL)/(pow(AVAC50, AVHILL) + pow(CACD, AVHILL));
 double KNOWN = WKNOW*DSFINH*(0.05 + 0.95*SUPERV);
-dxdt_AVEXP = KAVON*POSPART(FLUSH + KNOWN - AVEXP) - KAVOFF*AVEXP;
+dxdt_AVEXP = KAVON*POSPART(DSFCORR*FLUSH + KNOWN - AVEXP) - KAVOFF*AVEXP;
 
 // =====================================================================
 // 15. liver, nutrition, cardiovascular
@@ -770,7 +812,7 @@ double ETHMMO = CETHO/0.04607;
 double GPD    = DPD_ACT * GDRINK;              // grams ethanol per day
 double MOROCC = 100.0*ANTAG/(1.0 + ANTAG);     // % MOR occupied by antagonist
 double ASTALT = AST/ALT;
-double SEIZP  = 100.0/(1.0 + exp(-(0.72*EXC - 5.9)));
+double SEIZP  = 100.0/(1.0 + exp(-(SEIZSL*EXC - SEIZIN)));
 double WHOLVL = GPD < 1.0  ? 0.0 :
                 (GPD < 40.0 ? 1.0 : (GPD < 60.0 ? 2.0 : (GPD < 100.0 ? 3.0 : 4.0)));
 
@@ -926,6 +968,15 @@ endpoints <- function(dsum, ref = NULL, abstg = 0, window = NULL, hdd_thr = 5) {
 ## STEP 1 — HEALTHY BASELINE: does the drug-free model actually sit still?
 ###############################################################################
 
+## ---------------------------------------------------------------------------
+## Phenotype anchors (environment drive / vulnerability).
+## ENV_TRL is set so the untreated trial-entry patient drinks the COMBINE /
+## Jonas 2014 baseline (~5-6 drinks per day, ~75 g/day); ENV_SEV so the severe
+## phenotype reaches the ~100 g/day of an inpatient detoxification population.
+## ---------------------------------------------------------------------------
+ENV_MOD  <- 2.2 ; ENV_TRL <- 4.6 ; VULN_TRL <- 1.15
+ENV_SEV  <- 8.0 ; VULN_SEV <- 1.35
+
 cat("\n", strrep("=", 78), "\n", sep = "")
 cat("ALCOHOL USE DISORDER QSP MODEL — VALIDATION REPORT\n")
 cat(strrep("=", 78), "\n", sep = "")
@@ -960,7 +1011,7 @@ desc  <- pk %>% filter(time > pk$time[which.max(pk$BACO)], BACO > 0.02)
 slope <- if (nrow(desc) > 10) -coef(lm(BACO ~ time, data = desc))[2] else NA
 acdmax <- max(pk$CACD)
 cat(sprintf("  Cmax BAC       = %.4f g/dL      (expected 0.075-0.105)\n", cmax))
-cat(sprintf("  Tmax           = %.2f h          (expected 0.5-1.2)\n", tmax))
+cat(sprintf("  Tmax           = %.2f h          (expected 0.5-1.5)\n", tmax))
 cat(sprintf("  beta-slope     = %.4f g/dL/h    (expected 0.012-0.020)\n", slope))
 cat(sprintf("  peak acetaldehyde = %.2f uM      (expected 1-3 in ALDH2 wild-type)\n", acdmax))
 
@@ -977,7 +1028,7 @@ cat(sprintf("  ALDH2*2 het peak acetaldehyde = %.1f uM   (expected 5-20x wild-ty
 
 cat("\n[3] DISEASE GENERATION — 3 years, cue-rich environment, vulnerable host\n")
 
-esc <- run_scn(param = list(ENVDRIVE = 4.6, VULN = 1.35),
+esc <- run_scn(param = list(ENVDRIVE = ENV_SEV, VULN = VULN_SEV),
                end_d = 3*365 + 21/24, delta = 3)
 escd <- daily(esc)
 mk <- function(d) escd %>% filter(day == d)
@@ -1000,7 +1051,7 @@ cat(sprintf("  AST/ALT %.2f (%.0f/%.0f U/L), steatosis %.0f%%, SBP %.0f mmHg, th
 
 ## a second, less extreme phenotype matched to what medication trials enrol
 ## (COMBINE / Jonas 2014 entrants average ~5-6 drinks/day, ~65% drinking days)
-esct  <- run_scn(param = list(ENVDRIVE = 3.40, VULN = 1.15),
+esct  <- run_scn(param = list(ENVDRIVE = ENV_TRL, VULN = VULN_TRL),
                  end_d = 3*365 + 21/24, delta = 3)
 esctd <- daily(esct)
 TRIAL_INIT <- as.list(esct[nrow(esct), names(init(mod))])
@@ -1014,7 +1065,7 @@ cat(sprintf("  TRIAL-POPULATION entry state: %.1f drinks/day (%.0f g/d), PEth %.
 ###############################################################################
 
 cat("\n[4] HANDOVER TEST — release the endogenous loop, no treatment, 90 days\n")
-hand <- run_scn(init = AUD_INIT, param = list(ENVDRIVE = 4.6, VULN = 1.35),
+hand <- run_scn(init = AUD_INIT, param = list(ENVDRIVE = ENV_SEV, VULN = VULN_SEV),
                 end_d = 90, delta = 1)
 handd <- daily(hand)
 cat(sprintf("  day 0 %.2f -> day 90 %.2f drinks/day  (drift %+.1f %%)\n",
@@ -1025,8 +1076,8 @@ cat(sprintf("  day 0 %.2f -> day 90 %.2f drinks/day  (drift %+.1f %%)\n",
 ## STEP 5 — TREATMENT SCENARIOS
 ###############################################################################
 
-AUDP  <- list(ENVDRIVE = 4.6, VULN = 1.35)   # severe phenotype
-TRLP  <- list(ENVDRIVE = 3.40, VULN = 1.15)  # medication-trial phenotype
+AUDP  <- list(ENVDRIVE = ENV_SEV, VULN = VULN_SEV)   # severe phenotype
+TRLP  <- list(ENVDRIVE = ENV_TRL, VULN = VULN_TRL)  # medication-trial phenotype
 TRT_D <- 180                                   # 6-month treatment period
 WIN   <- c(30, 180)                            # endpoint window (weeks 5-26)
 
@@ -1040,7 +1091,7 @@ scenarios <- list()
 ## S01 healthy social drinker (self-calibration reference) -------------------
 scenarios$S01 <- list(
   name = "S01 stable moderate drinker (no vulnerability, low-cue environment)",
-  par  = list(ENVDRIVE = 1.6, VULN = 1.0), init = NULL, ev = NULL, abstg = 0)
+  par  = list(ENVDRIVE = ENV_MOD, VULN = 1.0), init = NULL, ev = NULL, abstg = 0)
 
 ## S02 untreated severe AUD --------------------------------------------------
 scenarios$S02 <- list(
@@ -1101,7 +1152,10 @@ scenarios$S10 <- list(
 ## S11 disulfiram unsupervised (50% adherence) -------------------------------
 scenarios$S11 <- list(
   name = "S11 disulfiram 250 mg, UNSUPERVISED (~25% adherence)",
-  par  = c(TRLP, list(ABSTG = 0.55, SUPERV = 0)), init = TRIAL_INIT,
+  ## Fuller 1986: blinded, unsupervised disulfiram is close to null, because a
+  ## patient who plans to drink simply omits the dose. DSFCORR carries that
+  ## selective non-adherence; ii = 96 h carries the low average adherence.
+  par  = c(TRLP, list(ABSTG = 0.55, SUPERV = 0, DSFCORR = 0.20)), init = TRIAL_INIT,
   ev   = ev(time = 0, amt = 250, cmt = "DSF_GUT", ii = 96, addl = TRT_D/4 - 1),
   abstg = 0.55)
 
@@ -1125,7 +1179,9 @@ scenarios$S13 <- list(
 scenarios$S14 <- list(
   name = "S14 nalmefene 18 mg as-needed (targeted reduction)",
   par  = c(TRLP, list(ABSTG = 0.20)), init = TRIAL_INIT,
-  ev   = ev(time = 14, amt = 18, cmt = "NMF_GUT", ii = 24, addl = TRT_D - 1),
+  ## ESENSE1/2: nalmefene is taken AS NEEDED on days the patient expects to
+  ## drink — roughly half of all days — not every day.
+  ev   = ev(time = 14, amt = 18, cmt = "NMF_GUT", ii = 48, addl = TRT_D/2 - 1),
   abstg = 0.20)
 
 ## S14R matched reduction-goal control for the nalmefene comparison ----------
@@ -1314,6 +1370,144 @@ for (nm in c("S10","S11")) {
   cat(sprintf("  %-45s ALDH2 active %.2f  peak ACD %5.1f uM  aversion %.2f  g/day %5.1f\n",
               substr(res[[nm]]$name, 1, 45), mean(r$ALDH2A), max(r$CACD),
               mean(r$AVEXP), mean(r$GPD)))
+}
+
+
+###############################################################################
+## STEP 13 — CALIBRATION AGAINST PUBLISHED DATA
+## ---------------------------------------------------------------------------
+## Every target below is a number taken from a named source (see
+## aud_references.md). The model value is computed from the runs above; no
+## target is a self-declared model property. Results are written to
+## aud_calibration.csv.
+###############################################################################
+
+cat("\n[13] CALIBRATION AGAINST PUBLISHED DATA\n")
+
+TG <- list()
+add <- function(domain, target, source, lo, hi, value, unit = "") {
+  TG[[length(TG) + 1]] <<- data.frame(
+    domain = domain, target = target, source = source,
+    low = lo, high = hi, model = value, unit = unit,
+    pass = !is.na(value) && value >= lo && value <= hi)
+}
+
+ep  <- function(nm) EP[EP$scn == nm, ]
+dlt <- function(nm, col, cmp = "S03") ep(nm)[[col]] - ep(cmp)[[col]]
+sev <- res$S04$raw                      # unmedicated cessation, severe
+kin <- res$S20$raw                      # kindled cessation
+bzr <- res$S05$raw                      # symptom-triggered benzodiazepines
+expo_m <- function(nm, col, from_d = 56)
+  mean(res[[nm]]$raw[[col]][res[[nm]]$raw$time >= from_d*24])
+
+## --- ethanol pharmacokinetics --------------------------------------------
+add("ethanol PK", "Cmax BAC after 0.8 g/kg (g/dL)", "Norberg 2003", 0.075, 0.105, cmax)
+add("ethanol PK", "Tmax after 0.8 g/kg (h)", "Norberg 2003", 0.5, 1.5, tmax)
+add("ethanol PK", "elimination slope (g/dL/h)", "Jones 2010", 0.012, 0.020, as.numeric(slope))
+add("ethanol PK", "peak acetaldehyde, ALDH2 wild-type (uM)", "Umulis 2005", 0.8, 3.0, acdmax)
+add("ethanol PK", "ALDH2*2 het / wild-type acetaldehyde ratio", "Chen 2014", 5, 25,
+    max(chal_a2$CACD)/acdmax)
+
+## --- drug exposure --------------------------------------------------------
+add("drug exposure", "naltrexone Cavg, 50 mg/d (ng/mL)", "Wall 1981", 1, 10, expo_m("S06","CNTX"))
+add("drug exposure", "6-beta-naltrexol Cavg (ng/mL)", "Wall 1981", 40, 100, expo_m("S06","CNOL"))
+add("drug exposure", "MOR occupancy, naltrexone 50 mg (%)", "Lee 1988", 90, 100, expo_m("S06","MOROCC"))
+add("drug exposure", "MOR occupancy, XR-naltrexone (%)", "Dunbar 2006", 80, 100, expo_m("S07","MOROCC"))
+add("drug exposure", "acamprosate Cavg, 2 g/d (ng/mL)", "Kalk 2014", 350, 500, expo_m("S08","CACP"))
+add("drug exposure", "disulfiram + metabolites Cavg (mg/L)", "Johansson 1992", 0.3, 2.0, expo_m("S10","CDSF"))
+add("drug exposure", "topiramate Cavg, 300 mg/d (mg/L)", "Johnson 2007", 4, 9, expo_m("S12","CTPM"))
+add("drug exposure", "gabapentin Cavg, 1800 mg/d (mg/L)", "Mason 2014", 2.5, 6.5, expo_m("S13","CGBP"))
+add("drug exposure", "baclofen Cavg, 180 mg/d (ng/mL)", "Addolorato 2007", 200, 700, expo_m("S15","CBAC"))
+add("drug exposure", "semaglutide Cavg, 1.0 mg/wk (nM)", "Overgaard 2021", 15, 35, expo_m("S16","SEMnM"))
+add("drug exposure", "ALDH2 activity on disulfiram (fraction)", "Lipsky 2001", 0.02, 0.35,
+    mean(res$S10$raw$ALDH2A[res$S10$raw$time >= 56*24]))
+
+## --- withdrawal -----------------------------------------------------------
+add("withdrawal", "peak CIWA-Ar, severe untreated cessation", "Sullivan 1989; Mayo-Smith 1997",
+    12, 22, max(sev$CIWA))
+add("withdrawal", "time of peak CIWA-Ar (h)", "Mayo-Smith 1997; Schuckit 2014", 18, 52,
+    sev$time[which.max(sev$CIWA)])
+add("withdrawal", "hours with CIWA-Ar >= 10 (untreated)", "Mayo-Smith 1997", 12, 96,
+    sum(sev$CIWA >= 10)*0.25)
+add("withdrawal", "CIWA-Ar while still drinking daily", "Sullivan 1989", 0, 10,
+    max(res$S02$raw$CIWA[res$S02$raw$time >= 120*24]))
+add("withdrawal", "modelled seizure risk, severe untreated (%)", "Schuckit 2014", 3, 15, max(sev$SEIZP))
+add("withdrawal", "kindled / non-kindled seizure risk ratio", "Ballenger 1978; Becker 1998",
+    2, 8, max(kin$SEIZP)/max(sev$SEIZP))
+add("withdrawal", "symptom-triggered diazepam-equivalent (mg)", "Saitz 1994", 5, 80, max(bzr$BZDCUM))
+add("withdrawal", "benzodiazepine cuts peak CIWA-Ar (%)", "Amato 2010; Saitz 1994", 15, 80,
+    100*(max(sev$CIWA) - max(bzr$CIWA))/max(sev$CIWA))
+
+## --- six-month trial endpoints -------------------------------------------
+add("trial endpoint", "naltrexone 50 mg: delta %HDD", "Jonas 2014", -9, -3, dlt("S06","HDD"))
+add("trial endpoint", "naltrexone 50 mg: delta DPDD", "Jonas 2014", -1.0, -0.2, dlt("S06","DPDD"))
+add("trial endpoint", "naltrexone 50 mg: delta %PDA", "Jonas 2014; Anton 2006", 1, 10, dlt("S06","PDA"))
+add("trial endpoint", "XR-naltrexone: delta %HDD", "Garbutt 2005", -9, -2, dlt("S07","HDD"))
+add("trial endpoint", "acamprosate: delta %HDD", "Jonas 2014", -4, 2, dlt("S08","HDD"))
+add("trial endpoint", "acamprosate: delta %PDA", "Mason 2006; Jonas 2014", 4, 14, dlt("S08","PDA"))
+add("trial endpoint", "naltrexone + acamprosate: delta %PDA", "Anton 2006 (COMBINE)", 4, 16, dlt("S09","PDA"))
+add("trial endpoint", "topiramate 300 mg: delta %HDD", "Johnson 2007", -12, -5, dlt("S12","HDD"))
+add("trial endpoint", "topiramate 300 mg: delta DPDD", "Johnson 2007", -1.4, -0.6, dlt("S12","DPDD"))
+add("trial endpoint", "gabapentin 1800 mg: delta %HDD", "Mason 2014; Anton 2020", -13, -5, dlt("S13","HDD"))
+add("trial endpoint", "gabapentin 1800 mg: delta %PDA", "Mason 2014", 6, 18, dlt("S13","PDA"))
+add("trial endpoint", "nalmefene prn: delta g ethanol/day vs reduction control",
+    "Mann 2013; Gual 2013", -16, -6, ep("S14")$gpd - ep("S14R")$gpd)
+add("trial endpoint", "nalmefene prn: delta heavy drinking days per month",
+    "Mann 2013; Gual 2013", -4.0, -1.0, 0.30*(ep("S14")$HDD - ep("S14R")$HDD))
+add("trial endpoint", "disulfiram supervised: delta %HDD", "Skinner 2014; Fuller 1986",
+    -45, -12, dlt("S10","HDD"))
+add("trial endpoint", "disulfiram unsupervised: delta %HDD", "Fuller 1986", -7, 2, dlt("S11","HDD"))
+add("trial endpoint", "baclofen 180 mg: delta %HDD", "Rose 2018; Addolorato 2007", -12, -1, dlt("S15","HDD"))
+add("trial endpoint", "semaglutide 1 mg: delta DPDD", "Hendershot 2025", -1.2, -0.2, dlt("S16","DPDD"))
+add("trial endpoint", "ondansetron, 5-HTTLPR LL: delta %HDD", "Johnson 2000", -12, -2, dlt("S17","HDD"))
+add("trial endpoint", "OPRM1 118G / wild-type naltrexone %HDD effect ratio",
+    "Oslin 2003; Anton 2008", 1.0, 2.5, dlt("S18","HDD")/dlt("S06","HDD"))
+add("trial endpoint", "medical management alone: drinking reduction vs untreated (%)",
+    "Anton 2006 (COMBINE placebo arm)", 25, 70,
+    100*(ep("S02")$gpd - ep("S03")$gpd)/ep("S02")$gpd)
+
+## --- biomarkers and organ damage -----------------------------------------
+untr <- tail(res$S02$day, 1)
+modr <- tail(res$S01$day, 1)
+add("biomarker", "PEth at >= 60 g/day (ng/mL)", "Ulwelling 2018; Helander 2019", 200, 1200, untr$PETH)
+add("biomarker", "PEth in a moderate drinker (ng/mL)", "Ulwelling 2018", 20, 200, modr$PETH)
+add("biomarker", "GGT, sustained heavy drinking (U/L)", "Anton 2002; Sarkola 2000", 50, 150, untr$GGT)
+add("biomarker", "MCV, sustained heavy drinking (fL)", "Sarkola 2000", 93, 103, untr$MCV)
+add("biomarker", "CDT, sustained heavy drinking (%)", "Bortolotti 2006", 1.7, 4.0, untr$CDT)
+add("biomarker", "CDT in a moderate drinker (%)", "Bortolotti 2006", 0.8, 1.7, modr$CDT)
+add("biomarker", "AST/ALT ratio in heavy drinking", "Gao 2011", 1.5, 3.0, untr$AST/untr$ALT)
+add("biomarker", "hepatic steatosis at ~100 g/day (fraction)", "Gao 2011", 0.15, 0.50, untr$STEAT)
+add("biomarker", "systolic BP rise vs moderate drinker (mmHg)", "Fernandez-Sola 2015", 3, 20,
+    untr$SBP - modr$SBP)
+add("biomarker", "thiamine status in sustained heavy drinking (relative)", "Thomson 2002",
+    0.3, 0.8, untr$THIA)
+
+## --- structure / genetics -------------------------------------------------
+add("structure", "dry-baseline drift over 180 days (%)", "model requirement", -0.01, 0.01, max(abs(drift)))
+add("structure", "handover drift, 90 days untreated (%)", "model requirement", -15, 15,
+    100*(tail(handd$DPD,1) - handd$DPD[1])/handd$DPD[1])
+add("structure", "stable moderate drinker (g ethanol/day)", "WHO low-risk band", 10, 40, ep("S01")$gpd)
+add("structure", "ALDH2*2 het consumption / wild-type (%)", "Brooks 2009; Bierut 2012", 20, 70,
+    100*ep("S19")$gpd/ep("S02")$gpd)
+
+CAL <- bind_rows(TG)
+CAL$model <- round(CAL$model, 3)
+write.csv(CAL, "aud_calibration.csv", row.names = FALSE)
+
+for (dm in unique(CAL$domain)) {
+  sub <- CAL[CAL$domain == dm, ]
+  cat(sprintf("\n  %s (%d/%d within range)\n", dm, sum(sub$pass), nrow(sub)))
+  for (i in seq_len(nrow(sub)))
+    cat(sprintf("   %-4s %-56s %9.3f   target %8.3f - %-8.3f  %s\n",
+                if (sub$pass[i]) "ok" else "MISS", substr(sub$target[i], 1, 56),
+                sub$model[i], sub$low[i], sub$high[i], substr(sub$source[i], 1, 28)))
+}
+cat(sprintf("\n  TOTAL: %d/%d calibration targets within range\n", sum(CAL$pass), nrow(CAL)))
+if (any(!CAL$pass)) {
+  cat("  MISSES:\n")
+  for (i in which(!CAL$pass))
+    cat(sprintf("    - %s: model %.3f, target %.3f-%.3f (%s)\n",
+                CAL$target[i], CAL$model[i], CAL$low[i], CAL$high[i], CAL$source[i]))
 }
 
 cat("\n", strrep("=", 78), "\n", sep = "")

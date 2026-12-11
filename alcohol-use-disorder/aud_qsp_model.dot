@@ -115,6 +115,7 @@ digraph AUD_QSP {
         B_DECIDE  [label = "Decision to drink today", shape = diamond, fillcolor = "#f2c98c"];
         B_DPD     [label = "Drinks per day\n(1 standard drink = 14 g ethanol US / 10 g WHO)", peripheries = 2, fillcolor = "#f7d6a8"];
         B_WINDOW  [label = "Within-day drinking window\ntypically 17:00-23:00 · sets absorption rate", shape = parallelogram, fillcolor = "#f2c98c"];
+        B_RELIEF  [label = "Relief drinking spreads the window\nFREL rises with physical dependence:\nintake moves from the evening to the whole\nwaking day to hold BAC above withdrawal", shape = parallelogram, fillcolor = "#f2c98c"];
         B_PACE    [label = "Drinking pace (g/h)\nascending-limb steepness"];
         B_FED     [label = "Fed vs fasted state\nfood delays gastric emptying, cuts peak BAC ~ 40%"];
         B_ABSTG   [label = "Abstinence goal / treatment contract", shape = diamond, fillcolor = "#f2c98c"];
@@ -403,7 +404,9 @@ digraph AUD_QSP {
         node [fillcolor = "#f3d5d5", color = "#bc7272"];
 
         WD_UNMASK [label = "Ethanol removed -> adaptation unmasked\nGABA deficit + NMDA excess", shape = diamond, fillcolor = "#f0cccc"];
-        WD_EXC    [label = "Net CNS excitation index\n(the quantity benzodiazepines titrate)", shape = parallelogram, fillcolor = "#f0cccc"];
+        WD_EXC    [label = "Net CNS excitation index\n(the quantity benzodiazepines titrate)\nNMDA term masked while ethanol is present", shape = parallelogram, fillcolor = "#f0cccc"];
+        WD_ACC    [label = "WDACC\nwithdrawal build-up: accrues over hours\nwithout ethanol, cut short by the next drink", peripheries = 2, fillcolor = "#eec2c2"];
+        WD_RES    [label = "WDRES\nhomeostatic re-equilibration (t1/2 ~ 1.3 d)\nmakes acute withdrawal self-limiting", peripheries = 2, fillcolor = "#eec2c2"];
         WD_CIWA   [label = "CIWA\nCIWA-Ar autonomic withdrawal score", peripheries = 2, fillcolor = "#eec2c2"];
         WD_TREM   [label = "Tremor, diaphoresis, tachycardia\n6-24 h"];
         WD_SEIZ   [label = "Generalised tonic-clonic seizure\npeak 12-48 h", shape = hexagon, fillcolor = "#e9b1b1"];
@@ -428,7 +431,7 @@ digraph AUD_QSP {
         D_NTXOL   [label = "6-beta-naltrexol (active metabolite)\nt1/2 ~ 13 h · 10-30x plasma of parent", shape = box, style = "rounded,filled", peripheries = 2, fillcolor = "#c6dbec"];
         D_XRNTX   [label = "XR-naltrexone 380 mg IM q4wk\nPLGA depot · plateau d3-d28\nbypasses first pass and adherence"];
         D_ACP     [label = "Acamprosate 666 mg tid\nF ~ 11% · Tmax 3-8 h · t1/2 ~ 20-33 h\nrenally cleared, no hepatic metabolism"];
-        D_DSF     [label = "Disulfiram 250 mg qd\nprodrug -> DDC -> DDC-Me-SO\nirreversible ALDH2 inhibition"];
+        D_DSF     [label = "Disulfiram 250 mg qd\nprodrug -> DDC -> DDC-Me-SO\nirreversible ALDH2 inhibition\nSUPERVISION is the active ingredient:\nunsupervised, the dose is omitted on\ndays the patient plans to drink"];
         D_TPM     [label = "Topiramate 25 -> 300 mg/d\nF ~ 80% · t1/2 ~ 21 h · renal"];
         D_GBP     [label = "Gabapentin 600 mg tid\nsaturable LAT1 absorption\nrenal, t1/2 ~ 6 h"];
         D_BAC     [label = "Baclofen 30 -> 300 mg/d\nt1/2 ~ 4 h · renal"];
@@ -593,6 +596,8 @@ digraph AUD_QSP {
     B_DPD    -> B_TAC;
     B_DPD    -> B_WINDOW;
     B_WINDOW -> B_PACE;
+    B_RELIEF -> B_WINDOW  [label = "spreads"];
+    B_RELIEF -> B_PACE;
     B_PACE   -> PK_ST     [color = "#d2802a", penwidth = 1.6, label = "g/h into stomach"];
     B_FED    -> PK_EMPTY  [color = "#b04a4a", arrowhead = tee, label = "delays"];
     B_CUEEXP -> DA_CUE    [color = "#c06a2b"];
@@ -828,6 +833,11 @@ digraph AUD_QSP {
 
     /* --- 15. withdrawal ------------------------------------------- */
     PK_BAC   -> WD_UNMASK [color = "#b04a4a", arrowhead = tee, label = "falling BAC triggers"];
+    WD_ACC   -> WD_EXC    [penwidth = 1.3];
+    WD_RES   -> WD_EXC    [arrowhead = tee, color = "#4a6fb0"];
+    WD_ACC   -> WD_RES    [style = dashed, label = "follows, slowly"];
+    WD_ACC   -> B_RELIEF  [color = "#d2802a", label = "relief drinking"];
+    WD_UNMASK-> WD_ACC;
     WD_UNMASK-> WD_EXC    [penwidth = 1.5];
     GL_HYPER -> WD_EXC    [penwidth = 1.3];
     GA_WDGAP -> WD_EXC    [penwidth = 1.3];

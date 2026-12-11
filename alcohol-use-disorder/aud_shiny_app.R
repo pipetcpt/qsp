@@ -97,11 +97,13 @@ message("building AUD history states (this takes ~1 min)...")
   s$ETOHCUM <- 0; s$BZDCUM <- 0
   s
 }
+## Environment drives match the phenotype anchors in aud_mrgsolve_model.R:
+## trial-entry = COMBINE baseline (~5.4 drinks/day), severe = ~100 g/day.
 HIST <- list(
   `healthy (never a problem drinker)` = as.list(init(mod)),
-  `moderate drinker (~2 drinks/day)`  = .burn(1.6, 1.00),
-  `AUD, trial-entry severity`         = .burn(3.4, 1.15),
-  `AUD, severe`                       = .burn(4.6, 1.35))
+  `moderate drinker (~2-3 drinks/day)` = .burn(2.2, 1.00),
+  `AUD, trial-entry severity`         = .burn(4.6, 1.15),
+  `AUD, severe`                       = .burn(8.0, 1.35))
 message("done.")
 
 DRUGS <- c("none", "naltrexone 50 mg PO", "XR-naltrexone 380 mg IM q4wk",
@@ -135,7 +137,8 @@ build_ev <- function(drug, dur_d, bw) {
     "gabapentin 1800 mg/day" =
       ev(time = 0, amt = 600, cmt = "GBP_GUT", ii = 8, addl = n(8)),
     "nalmefene 18 mg as-needed" =
-      ev(time = 14, amt = 18, cmt = "NMF_GUT", ii = 24, addl = n(24)),
+      ## as-needed: taken on roughly half of all days (ESENSE1/2)
+      ev(time = 14, amt = 18, cmt = "NMF_GUT", ii = 48, addl = n(48)),
     "baclofen 180 mg/day" =
       ev(time = 0, amt = 60, cmt = "BACL_GUT", ii = 8, addl = n(8)),
     "ondansetron 4 ug/kg bid" =
@@ -147,7 +150,11 @@ build_ev <- function(drug, dur_d, bw) {
 }
 
 drug_par <- function(drug) {
-  if (drug == "disulfiram 250 mg (supervised)") list(SUPERV = 1) else list()
+  ## Unsupervised disulfiram: the patient who plans to drink omits the dose,
+  ## so only a fraction of the flush is ever experienced (Fuller 1986).
+  if (drug == "disulfiram 250 mg (supervised)") list(SUPERV = 1)
+  else if (drug == "disulfiram 250 mg (unsupervised)") list(DSFCORR = 0.20)
+  else list()
 }
 
 ###############################################################################
@@ -178,7 +185,7 @@ ui <- fluidPage(
       sliderInput("httf", "5-HTTLPR ondansetron responsiveness",
                   0.5, 2.5, 1.0, 0.1),
       h4("Environment & goal"),
-      sliderInput("env", "Environmental drinking pressure", 0, 7, 3.4, 0.1),
+      sliderInput("env", "Environmental drinking pressure", 0, 10, 4.6, 0.1),
       sliderInput("vuln", "Neuro-vulnerability", 0.6, 2.0, 1.15, 0.05),
       sliderInput("abstg", "Abstinence-goal strength (psychosocial)",
                   0, 1, 0.55, 0.05),
