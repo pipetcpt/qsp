@@ -104,7 +104,12 @@ server <- function(input, output, session) {
     o$t_onset <- o$time[which(o$ALSFRS < 47.5)[1]]
     o
   })
-  t0 <- reactive({ n <- nat(); n$t_onset[1] + input$start * 30.44 })
+  t0 <- reactive({
+    n <- nat()
+    validate(need(!is.na(n$t_onset[1]),
+                  "This patient does not reach symptom onset within 25 years; increase the spread or injury rate."))
+    n$t_onset[1] + input$start * 30.44
+  })
   sim <- reactive({
     reg <- input$reg
     if (input$genotype == "tdp") reg <- setdiff(reg, "tofersen")

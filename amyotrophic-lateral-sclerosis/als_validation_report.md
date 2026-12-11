@@ -76,3 +76,38 @@
 | `als_shiny_app.R` | 8-tab dashboard sourcing the model |
 | `als_qsp_model.dot/.svg/.png` | Mechanistic map v2.0 |
 | `als_references.md` | 68 verified references |
+
+## 7. Independent second validation (same day, separate session)
+
+A second scheduled session (Claude Code, `claude-opus-5-5`, 2026-12-11, session `01Krc5gv6e1vvCdGoL1LCRG5`) validated v1 in parallel without seeing this work. It built its own v2 and finished after this one had been pushed. Following the Alkaptonuria and Alzheimer's precedent, **the v2 model above is kept**; the second session's findings are recorded here as independent confirmation, and two crash bugs it found in the pushed v2 were fixed.
+
+**Same diagnosis of v1, reached independently.** The build failed three times in a row (compartments in both `$CMT` and `$INIT`; 11 parameter names clashing with initial-value names; 3 captures redeclared). Once patched, per-day rates ran on an hourly clock: untreated FVC fell from 100 % to 28 % in one week with motor neurons still at 100 %, CSF NfL fell to 0.008, and lsoda failed on day 22 in every scenario. Tofersen was dosed SC. 20 of the 40 PMIDs were wrong.
+
+**Re-run of the pushed v2.** `Rscript als_mrgsolve_model.R` from a clean copy took 298 s and gave 37/47 checks; `als_calibration.csv` matched exactly (maximum difference in model values 0).
+
+**Bugs fixed in the pushed v2 (2026-12-11, second session).**
+- `dose_edaravone()` called `seq(28, days - 1, by = 28)`, and `dose_tofersen()` called `seq(56, days, by = 28)`, which fail with "wrong sign in 'by'" when the horizon is shorter than 29 or 56 days. The Shiny PK tab (default 14 days) therefore crashed whenever edaravone IV or tofersen was selected. Both now skip the maintenance cycles for short horizons; trial and validation horizons are longer, so no calibration value changes.
+- Patients with slow spread and injury (for example the SOD1 slower variant at 0.7× / 0.8×, inside the slider ranges) never reach symptom onset within the 25-year natural-history run. `t0()` was then `NA` and six outputs crashed. The app now shows an explanatory message instead.
+- After the fixes, `shiny::testServer` with 3 input sets (sporadic limb, SOD1 fast bulbar with riluzole + tofersen and the pivotal hypothesis, SOD1 slow with no treatment): 36/36 outputs render or show the message (v2 as pushed: 29/36, 7 errors).
+
+**The second session's own v2** (not merged): 34 ODE states in days, 48/51 checks, 61 verified references and an 8-tab app (59/59 renders). Its main design choices were regional pathology spread over five segments, glutamate excess driven by microglial EAAT2 loss (so riluzole's share grows with stage), cubic SOD1 toxicity, NfL release scaled by collateral sprouting, and edaravone fitted to the inverse-variance pooled relative effect of the three RCTs (15.5 %). Where the two independent models agree and differ:
+
+| Item (observed) | Pushed v2 | Second session's v2 | Note |
+|---|---|---|---|
+| Lacomblez riluzole HR (0.79) | 0.81 | 0.81 | both fitted |
+| Bensimon placebo 12-month survival (58 %) | 60 % | 68 % | pushed v2 closer |
+| Lacomblez placebo 18-month survival (50.4 %) | 43 % | 45.5 % | both slightly low |
+| MCI186-19 placebo, 24 weeks (−7.50) | −5.0 | −7.3 | second v2 fitted it |
+| CENTAUR placebo slope (−1.66/month) | −1.15 | −1.70 | second v2 fitted it |
+| MCI186-19 edaravone − placebo (2.49) | 0.35 (consensus) | 0.88 (pooled fit) | **both models miss it** while matching MCI186-16 and ADORE |
+| ADORE edaravone − placebo (0.78, CI to 3.0) | 2.3 | 2.5 | both inside the CI |
+| CENTAUR long-term HR (0.51) | 1.0 (consensus) / 0.03 (pivotal) | 0.86 | no single effect size fits; both miss |
+| Tofersen 100 mg CSF SOD1 at day 85 (−33 pp) | −34 | −35 | both fitted |
+| VALOR fast: tofersen − placebo week 28 (1.2, CI −3.2 to 5.5) | 3.6 | 3.6 | both inside the CI, both high |
+| VALOR fast: plasma NfL, tofersen/placebo (≈0.33) | 0.56 | 0.38 | second v2 closer (cubic toxicity) |
+| VALOR + OLE early − delayed start, week 52 (3.5) | 3.3 | 4.9 | both inside the CI |
+
+**Open items for a later revision.**
+1. Both independent models confirm that MCI186-19 cannot be reconciled with MCI186-16 and ADORE, and CENTAUR with its long-term extension and PHOENIX, by a single drug effect.
+2. Both met the same tension between trial placebo slopes and registry survival. The pushed v2 keeps a realistic death threshold (FVC 28 %) and its selected-trial placebo arms decline too slowly. The second v2 fitted the placebo arms with faster progression, and its typical patient then falls to ALSFRS-R ~1 before death. An explicit post-entry acceleration (or NIV/gastrostomy decisions) is probably needed.
+3. The pushed v2's tofersen NfL reduction is too small. In the second v2, making SOD1 toxicity cubic in SOD1 protein and scaling NfL release by motor-unit size fitted both the −60 % NfL fall and the stable placebo NfL.

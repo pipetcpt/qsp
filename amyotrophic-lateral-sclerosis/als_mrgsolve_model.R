@@ -235,7 +235,7 @@ dose_riluzole <- function(t0, days, mg = 50, ii = 0.5, cont = FALSE) {
 ## 10 of the first 14 days, then 14 off (Abe 2017)
 dose_edaravone <- function(t0, days, mg = 60) {
   d <- 0:13
-  c2 <- unlist(lapply(seq(28, days - 1, by = 28), function(s) s + 0:9))
+  c2 <- if (days > 28) unlist(lapply(seq(28, days - 1, by = 28), function(s) s + 0:9)) else numeric(0)
   tt <- t0 + c(d, c2)
   tt <- tt[tt < t0 + days]
   data.frame(time = tt, amt = mg, cmt = 4, evid = 1, rate = mg * 24, ii = 0, addl = 0)
@@ -248,7 +248,7 @@ dose_edaravone_oral <- function(t0, days)
 
 ## Tofersen 100 mg IT on days 1, 15, 29, then every 28 days
 dose_tofersen <- function(t0, days, mg = 100, phase12 = FALSE) {
-  tt <- if (phase12) c(0, 14, 28, 56, 84) else c(0, 14, 28, seq(56, days, by = 28))
+  tt <- if (phase12) c(0, 14, 28, 56, 84) else c(0, 14, 28, if (days >= 56) seq(56, days, by = 28))
   tt <- t0 + tt[tt < days]
   data.frame(time = tt, amt = mg, cmt = 6, evid = 1, rate = 0, ii = 0, addl = 0)
 }
