@@ -1,792 +1,226 @@
-##############################################################################
-# Ankylosing Spondylitis QSP — Interactive Shiny Dashboard
-# 7 tabs: Patient Profile · PK · Disease Activity · Structural Progression ·
-#          Clinical Endpoints · Scenario Comparison · Biomarkers
-##############################################################################
-
+## ============================================================================
+##  Ankylosing Spondylitis QSP v2 — interactive dashboard
+##  Run from the ankylosing-spondylitis/ directory:
+##      shiny::runApp("as_shiny_app.R")
+##  The app compiles as_mrgsolve_model.R through as_sim.R (no inline copy of
+##  the model, so the app and the validation suite always use the same ODEs).
+##
+##  Tabs: Patient profile · PK · Inflammation (PD) · Clinical endpoints
+##        (virtual trial) · Scenario comparison · Biomarkers · Structure
+## ============================================================================
 library(shiny)
-library(shinydashboard)
-library(mrgsolve)
-library(dplyr)
 library(ggplot2)
 library(tidyr)
-library(plotly)
-library(DT)
+local({
+  here <- if (file.exists("as_sim.R")) "." else "ankylosing-spondylitis"
+  source(file.path(here, "as_sim.R"), local = globalenv())
+})
+suppressPackageStartupMessages(library(dplyr))
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Inline mrgsolve model (abbreviated from as_mrgsolve_model.R)
-# ─────────────────────────────────────────────────────────────────────────────
-as_model_code <- '
-$PARAM
-USE_ADA=0 USE_ETA=0 USE_SEC=0 USE_TOF=0 USE_UPA=0 USE_NSAID=0
-ADA_dose=40  ADA_ka=0.019 ADA_F=0.64  ADA_CL=9.6   ADA_V=7600
-ETA_dose=50  ETA_ka=0.048 ETA_F=0.76  ETA_CL=15.4  ETA_V=7600
-SEC_dose=150 SEC_ka=0.015 SEC_F=0.73  SEC_CL=4.8   SEC_Vc=3600 SEC_Vp=2800 SEC_Q=1.2
-TOF_dose=5   TOF_ka=1.5   TOF_F=0.74  TOF_CL=3500  TOF_V=87000
-UPA_dose=15  UPA_ka=1.2   UPA_F=0.79  UPA_CL=8500  UPA_V=96000
-NSAID_dose=500 NSAID_ka=0.5 NSAID_F=0.99 NSAID_CL=300 NSAID_V=9600
-TNF_base=18  IL17_base=35  IL23_base=25  IL6_base=12  CRP_base=15
-kprod_TNF=0.25 kdeg_TNF=0.018 kprod_IL17=0.30 kdeg_IL17=0.012
-kprod_IL23=0.20 kdeg_IL23=0.015 kprod_IL6=0.35 kdeg_IL6=0.025
-kprod_CRP=0.10 kprod_RANKL=1.2 kdeg_RANKL=0.012 kprod_OPG=0.8 kdeg_OPG=0.010
-kform_OC=0.005 kdeg_OC=0.004 kform_BF=0.002 kdeg_BF=0.001
-IC50_ADA_TNF=0.3 IC50_ETA_TNF=0.5 IC50_SEC_IL17=0.08
-IC50_TOF_JAK=35 IC50_UPA_JAK=10 IC50_NSAID_COX=2500
-Emax_TNFi=0.85 Emax_IL17i=0.90 Emax_JAKi=0.70 Emax_NSAID=0.50
-BASDAI_ss=6.8 ASDAS_ss=3.9
-WT=75 SEX=1 HLA_B27=1 HLAB27_eff=1.15
+MOD <- as_load_model()
+ARM_CHOICES <- setNames(names(AS_ARMS), AS_ARMS)
+PK_VARS <- c(ADA = "C_ADA", ETA = "C_ETA", SEC = "C_SEC", RZB = "C_RZB",
+             TOF = "C_TOF", UPA = "C_UPA", NAP = "C_NAP", ADA_NAP = "C_ADA")
+PK_UNIT <- c(C_ADA = "ug/mL", C_ETA = "ug/mL", C_SEC = "ug/mL", C_RZB = "ug/mL",
+             C_TOF = "ng/mL", C_UPA = "ng/mL", C_NAP = "ug/mL")
+ARM_COL <- c(PBO = "#7f8c8d", NAP = "#27ae60", ADA = "#2e86c1", ETA = "#1a5276",
+             SEC = "#e74c3c", TOF = "#f39c12", UPA = "#8e44ad", RZB = "#16a085",
+             IL6R = "#d35400", ADA_NAP = "#34495e")
+TRIAL_OBS <- data.frame(
+  arm = c("PBO", "ADA", "ETA", "SEC", "TOF", "UPA", "RZB"),
+  trial = c("pooled placebo", "ATLAS wk12", "Davis 2003 wk12", "MEASURE 2 wk16",
+            "Deodhar 2021 wk16", "SELECT-AXIS 1 wk14", "Baeten 2018 wk12"),
+  ASAS20 = c(24.5, 58.2, 59, 61, 56.4, NA, NA),
+  ASAS40 = c(15, NA, NA, 36, 40.6, 52, 15.0))
 
-$CMT
-ADA_SC ADA_C ETA_SC ETA_C SEC_SC SEC_C SEC_P TOF_C UPA_C NSAID_C
-TNF IL17A IL23 IL6 CRP RANKL OPG OC BF Erosion mSASSS DiseaseAct
-
-$INIT
-ADA_SC=0 ADA_C=0 ETA_SC=0 ETA_C=0 SEC_SC=0 SEC_C=0 SEC_P=0
-TOF_C=0 UPA_C=0 NSAID_C=0
-TNF=18 IL17A=35 IL23=25 IL6=12 CRP=15
-RANKL=100 OPG=80 OC=1.0 BF=1.0 Erosion=0 mSASSS=0 DiseaseAct=0.68
-
-$MAIN
-double ADA_ke = ADA_CL/ADA_V; double ETA_ke = ETA_CL/ETA_V;
-double SEC_ke = SEC_CL/SEC_Vc; double TOF_ke = TOF_CL/TOF_V;
-double UPA_ke = UPA_CL/UPA_V; double NSAID_ke = NSAID_CL/NSAID_V;
-double cADA = USE_ADA  ? ADA_C /ADA_V *1e6 : 0.0;
-double cETA = USE_ETA  ? ETA_C /ETA_V *1e6 : 0.0;
-double cSEC = USE_SEC  ? SEC_C /SEC_Vc*1e6 : 0.0;
-double cTOF = USE_TOF  ? TOF_C /TOF_V *1e9 : 0.0;
-double cUPA = USE_UPA  ? UPA_C /UPA_V *1e9 : 0.0;
-double cNSAID= USE_NSAID? NSAID_C/NSAID_V*1e6: 0.0;
-double Inh_TNFi  = Emax_TNFi *(cADA+cETA)/(IC50_ADA_TNF+cADA+cETA+1e-10);
-double Inh_IL17i = Emax_IL17i*cSEC/(IC50_SEC_IL17+cSEC+1e-10);
-double Inh_JAKi  = Emax_JAKi*(cTOF/IC50_TOF_JAK+cUPA/IC50_UPA_JAK)/
-                   (1+cTOF/IC50_TOF_JAK+cUPA/IC50_UPA_JAK+1e-10);
-double Inh_NSAID = Emax_NSAID*cNSAID/(IC50_NSAID_COX+cNSAID+1e-10);
-double HLA_factor = HLA_B27 ? HLAB27_eff : 1.0;
-double IL23_drv  = IL23/(IL23_base+IL23);
-double IL17_amp  = 1+0.3*IL17A/(IL17_base+IL17A);
-double TNF_amp   = 1+0.5*TNF/(TNF_base+TNF);
-double IL6_drv   = IL6/IL6_base;
-double RANKL_OPG_ratio = (RANKL+1e-10)/(OPG+1e-10);
-double TNF_RANKL_eff = 1+0.4*TNF/(TNF_base+TNF);
-double TNF_OPG_eff   = 1/(1+0.3*TNF/(TNF_base+TNF));
-double DA_raw = 0.4*TNF/TNF_base+0.4*IL17A/IL17_base+0.2*IL6/IL6_base;
-double DA_norm = DA_raw/3.0;
-
-$ODE
-dxdt_ADA_SC = -ADA_ka*ADA_SC;
-dxdt_ADA_C  =  ADA_ka*ADA_SC*ADA_F - ADA_ke*ADA_C;
-dxdt_ETA_SC = -ETA_ka*ETA_SC;
-dxdt_ETA_C  =  ETA_ka*ETA_SC*ETA_F - ETA_ke*ETA_C;
-dxdt_SEC_SC = -SEC_ka*SEC_SC;
-dxdt_SEC_C  =  SEC_ka*SEC_SC*SEC_F - SEC_ke*SEC_C-(SEC_Q/SEC_Vc)*SEC_C+(SEC_Q/SEC_Vp)*SEC_P;
-dxdt_SEC_P  =  (SEC_Q/SEC_Vc)*SEC_C-(SEC_Q/SEC_Vp)*SEC_P;
-dxdt_TOF_C  =  TOF_ka*TOF_dose*TOF_F - TOF_ke*TOF_C;
-dxdt_UPA_C  =  UPA_ka*UPA_dose*UPA_F - UPA_ke*UPA_C;
-dxdt_NSAID_C=  NSAID_ka*NSAID_dose*NSAID_F - NSAID_ke*NSAID_C;
-dxdt_TNF    = kprod_TNF*TNF_base*IL17_amp*HLA_factor - kdeg_TNF*TNF*(1+Inh_TNFi+0.3*Inh_JAKi);
-dxdt_IL17A  = kprod_IL17*IL17_base*(1+0.6*IL23_drv)*HLA_factor - kdeg_IL17*IL17A*(1+Inh_IL17i+0.2*Inh_JAKi);
-dxdt_IL23   = kprod_IL23*IL23_base - kdeg_IL23*IL23*(1+0.4*Inh_JAKi);
-dxdt_IL6    = kprod_IL6*IL6_base*TNF_amp - kdeg_IL6*IL6*(1+0.5*Inh_JAKi);
-dxdt_CRP    = kprod_CRP*CRP_base*IL6_drv - 0.036*CRP;
-dxdt_RANKL  = kprod_RANKL/24*RANKL_base*TNF_RANKL_eff - kdeg_RANKL*RANKL*(1+0.3*Inh_TNFi);
-dxdt_OPG    = kprod_OPG/24*OPG_base*TNF_OPG_eff - kdeg_OPG*OPG;
-dxdt_OC     = kform_OC*RANKL_OPG_ratio*(1+0.3*TNF/TNF_base) - kdeg_OC*OC*(1+0.4*Inh_TNFi);
-dxdt_Erosion= 0.0003*OC*(1-0.7*Inh_TNFi);
-double IL17_bone_drv = IL17A/IL17_base;
-double TNF_DKK1_inh  = 1-0.4*Inh_TNFi;
-dxdt_BF     = kform_BF*(1+0.5*IL17_bone_drv)*TNF_DKK1_inh - kdeg_BF*BF;
-dxdt_mSASSS = 0.00015*BF*(1-0.5*Inh_IL17i-0.3*Inh_TNFi);
-double DA_new = DA_norm*(1-0.8*Inh_TNFi)*(1-0.7*Inh_IL17i)*(1-0.6*Inh_JAKi)*(1-0.4*Inh_NSAID);
-dxdt_DiseaseAct = 0.01*(DA_new-DiseaseAct);
-
-$TABLE
-double ADA_ugmL = ADA_C/ADA_V*1e6;
-double ETA_ugmL = ETA_C/ETA_V*1e6;
-double SEC_ugmL = SEC_C/SEC_Vc*1e6;
-double TOF_ngmL = TOF_C/TOF_V*1e9;
-double UPA_ngmL = UPA_C/UPA_V*1e9;
-double BASDAI_sim = BASDAI_ss*DiseaseAct/0.68;
-if(BASDAI_sim<0) BASDAI_sim=0; if(BASDAI_sim>10) BASDAI_sim=10;
-double ASDAS_sim  = 0.75*DiseaseAct/0.68*ASDAS_ss;
-if(ASDAS_sim<0) ASDAS_sim=0;
-double logit20   = -2.2+3.5*(BASDAI_ss-BASDAI_sim)/BASDAI_ss;
-double ASAS20_prob = 1/(1+exp(-logit20));
-double logit40   = -3.5+3.5*(BASDAI_ss-BASDAI_sim)/BASDAI_ss;
-double ASAS40_prob = 1/(1+exp(-logit40));
-double RANKL_OPG_out = RANKL/(OPG+1e-10);
-double Eff_TNFi = Inh_TNFi; double Eff_IL17i = Inh_IL17i; double Eff_JAKi = Inh_JAKi;
-
-$CAPTURE
-ADA_ugmL ETA_ugmL SEC_ugmL TOF_ngmL UPA_ngmL
-TNF IL17A IL23 IL6 CRP RANKL OPG RANKL_OPG_out
-OC Erosion BF mSASSS DiseaseAct BASDAI_sim ASDAS_sim
-ASAS20_prob ASAS40_prob Eff_TNFi Eff_IL17i Eff_JAKi
-'
-
-as_mod <- mcode("AS_QSP_shiny", as_model_code, quiet = TRUE)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Helper: build dosing events
-# ─────────────────────────────────────────────────────────────────────────────
-make_ev <- function(drug, dur_wks) {
-  dur_h <- dur_wks * 168
-  switch(drug,
-    ADA   = ev(cmt="ADA_SC", amt=40,  time=seq(0,dur_h-1,by=336)),
-    ETA   = ev(cmt="ETA_SC", amt=50,  time=seq(0,dur_h-1,by=168)),
-    SEC   = {
-      load  <- c(0,1,2,3,4)*168
-      maint <- seq(4*168, dur_h-1, by=4*168)
-      ev(cmt="SEC_SC", amt=150, time=unique(c(load,maint)))
-    },
-    TOF   = ev(cmt="TOF_C", amt=5*0.74, time=seq(0,dur_h-1,by=12)),
-    UPA   = ev(cmt="UPA_C", amt=15*0.79,time=seq(0,dur_h-1,by=24)),
-    NSAID = ev(cmt="NSAID_C",amt=500*0.99,time=seq(0,dur_h-1,by=12)),
-    PBO   = ev(amt=0, time=0, cmt="ADA_SC")
-  )
-}
-
-run_sim <- function(drug, dur_wks=52, hla_pos=TRUE, wt=75) {
-  flag_map <- c(ADA="USE_ADA", ETA="USE_ETA", SEC="USE_SEC",
-                TOF="USE_TOF", UPA="USE_UPA", NSAID="USE_NSAID")
-  par_set  <- list(WT=wt, HLA_B27=as.integer(hla_pos))
-  if (drug != "PBO") par_set[[flag_map[drug]]] <- 1
-  as_mod %>%
-    param(par_set) %>%
-    ev(make_ev(drug, dur_wks)) %>%
-    mrgsim(end=dur_wks*168, delta=24) %>%
-    as_tibble() %>%
-    mutate(time_wk = time/168)
-}
-
-# ─────────────────────────────────────────────────────────────────────────────
-# UI
-# ─────────────────────────────────────────────────────────────────────────────
-drug_choices <- c(
-  "Placebo"               = "PBO",
-  "Adalimumab 40mg SC q2w"= "ADA",
-  "Etanercept 50mg SC qw" = "ETA",
-  "Secukinumab 150mg SC"  = "SEC",
-  "Tofacitinib 5mg BID"   = "TOF",
-  "Upadacitinib 15mg QD"  = "UPA",
-  "NSAID (naproxen)"      = "NSAID"
-)
-
-scenario_colors <- c(
-  PBO   = "#95A5A6", ADA = "#2E86C1", ETA = "#1A5276",
-  SEC   = "#E74C3C", TOF = "#F39C12", UPA = "#8E44AD", NSAID = "#27AE60"
-)
-
-ui <- dashboardPage(
-  skin = "blue",
-  dashboardHeader(
-    title = "AS QSP Model",
-    titleWidth = 250
-  ),
-
-  dashboardSidebar(
-    width = 250,
-    sidebarMenu(
-      menuItem("Patient Profile",      tabName = "tab_patient",   icon = icon("user")),
-      menuItem("Drug PK",              tabName = "tab_pk",        icon = icon("pills")),
-      menuItem("Disease Activity",     tabName = "tab_da",        icon = icon("chart-line")),
-      menuItem("Structural Progress.", tabName = "tab_struct",    icon = icon("bone")),
-      menuItem("Clinical Endpoints",   tabName = "tab_endpoints", icon = icon("stethoscope")),
-      menuItem("Scenario Comparison",  tabName = "tab_compare",   icon = icon("balance-scale")),
-      menuItem("Biomarker Dashboard",  tabName = "tab_biomarker", icon = icon("vial"))
+ui <- fluidPage(
+  titlePanel("Ankylosing spondylitis QSP model (v2)"),
+  sidebarLayout(
+    sidebarPanel(width = 3,
+      selectInput("arm", "Treatment", ARM_CHOICES, selected = "ADA"),
+      sliderInput("weeks", "Simulation length (weeks)", 4, 104, 24, step = 4),
+      h4("Patient"),
+      sliderInput("D", "Disease drive D (1 = typical)", 0.2, 3, 1, step = 0.05),
+      sliderInput("CRPA", "CRP responsiveness (mg/L per unit IL-6)", 0, 40, 11, step = 1),
+      sliderInput("BFLOOR", "Non-inflammatory symptom floor (BASDAI)", 0, 5, 1, step = 0.1),
+      sliderInput("BSPAN", "Inflammatory symptom span (BASDAI)", 1, 9, 6.5, step = 0.1),
+      sliderInput("PMAX", "Placebo/context response", -0.2, 0.6, 0.17, step = 0.01),
+      h4("Mechanism switches"),
+      sliderInput("W23", "IL-23-dependent share of axial IL-17A", 0, 1, 0.15, step = 0.05),
+      sliderInput("GDK", "TNF-DKK1 brake on Wnt (0 = off)", 0, 1, 0.3, step = 0.05),
+      sliderInput("WPG", "PGE2-EP4 share of new bone formation", 0, 0.8, 0.3, step = 0.05),
+      sliderInput("IL6RB", "Extra IL-6R blockade (all arms)", 0, 1, 0, step = 0.05)
     ),
-    hr(),
-    h5("  Global Settings", style="color:#ccc; margin-left:10px"),
-    sliderInput("dur_wks", "Duration (weeks)", 12, 104, 52, step=4),
-    checkboxInput("hla_pos", "HLA-B27 Positive", value=TRUE),
-    sliderInput("wt", "Body Weight (kg)", 40, 130, 75),
-    actionButton("run_btn", "Run Simulation", class="btn-primary",
-                 style="margin:10px; width:220px")
-  ),
-
-  dashboardBody(
-    tags$style(HTML(".box-header { background:#2E86C1 !important; color:white !important; }
-                     .box { border-top:3px solid #2E86C1; }")),
-    tabItems(
-
-      # ── Tab 1: Patient Profile ──────────────────────────────────────────
-      tabItem("tab_patient",
-        fluidRow(
-          box(title="AS Patient Profile", width=6, status="primary", solidHeader=TRUE,
-            selectInput("drug1", "Treatment", choices=drug_choices, selected="ADA"),
-            br(),
-            h4("Disease Characteristics"),
-            sliderInput("basdai_init", "Baseline BASDAI", 0, 10, 6.8, 0.1),
-            sliderInput("crp_init",    "Baseline CRP (mg/L)", 1, 60, 15, 1),
-            sliderInput("tnf_init",    "Baseline TNF-α (pg/mL)", 5, 80, 18, 1),
-            sliderInput("il17_init",   "Baseline IL-17A (pg/mL)", 5, 100, 35, 1),
-            checkboxInput("prior_tnfi", "Prior TNFi failure", value=FALSE),
-            numericInput("msasss_init", "Baseline mSASSS", value=0, min=0, max=72)
-          ),
-          box(title="Patient Summary", width=6, status="info", solidHeader=TRUE,
-            h4("Disease Classification"),
-            verbatimTextOutput("pt_summary"),
-            hr(),
-            h4("Predicted Drug Class Suitability"),
-            plotOutput("pt_radar", height="260px")
-          )
-        ),
-        fluidRow(
-          box(title="AS Classification Criteria (ASAS 2009)", width=12, status="warning",
-            collapsible=TRUE, collapsed=TRUE,
-            DTOutput("asas_criteria_tbl")
-          )
-        )
-      ),
-
-      # ── Tab 2: Drug PK ──────────────────────────────────────────────────
-      tabItem("tab_pk",
-        fluidRow(
-          box(title="PK Parameters", width=4, status="primary", solidHeader=TRUE,
-            selectInput("pk_drug", "Select Drug",
-                        choices=c("Adalimumab"="ADA","Etanercept"="ETA",
-                                  "Secukinumab"="SEC","Tofacitinib"="TOF",
-                                  "Upadacitinib"="UPA"),
-                        selected="ADA"),
-            DTOutput("pk_params_tbl")
-          ),
-          box(title="Concentration–Time Profile", width=8, status="primary",
-              solidHeader=TRUE,
-            plotlyOutput("pk_plot", height="350px")
-          )
-        ),
-        fluidRow(
-          box(title="PK Summary (Cmax, Tmax, AUC)", width=12,
-            DTOutput("pk_summary_tbl")
-          )
-        )
-      ),
-
-      # ── Tab 3: Disease Activity ─────────────────────────────────────────
-      tabItem("tab_da",
-        fluidRow(
-          box(title="BASDAI & ASDAS-CRP Over Time", width=8, status="primary",
-              solidHeader=TRUE,
-            plotlyOutput("da_plot", height="380px")
-          ),
-          box(title="Response Thresholds", width=4, status="info",
-            h5("BASDAI Response Levels"),
-            tags$ul(
-              tags$li("BASDAI < 4: Low / Inactive"),
-              tags$li("BASDAI < 2: Partial Remission"),
-              tags$li("BASDAI50: ≥50% improvement")
-            ),
-            h5("ASDAS-CRP Response"),
-            tags$ul(
-              tags$li("< 1.3: Inactive disease"),
-              tags$li("1.3–2.1: Low activity"),
-              tags$li("2.1–3.5: High activity"),
-              tags$li("> 3.5: Very high activity")
-            ),
-            hr(),
-            h5("Simulated Wk-24 Outcomes"),
-            tableOutput("da_wk24_tbl")
-          )
-        ),
-        fluidRow(
-          box(title="CRP Dynamics", width=6,
-            plotlyOutput("crp_plot", height="280px")
-          ),
-          box(title="IL-17A and TNF-α Suppression", width=6,
-            plotlyOutput("cytokine_da_plot", height="280px")
-          )
-        )
-      ),
-
-      # ── Tab 4: Structural Progression ──────────────────────────────────
-      tabItem("tab_struct",
-        fluidRow(
-          box(title="mSASSS Over Time (Structural Progression)", width=8,
-              status="primary", solidHeader=TRUE,
-            plotlyOutput("msasss_plot", height="360px")
-          ),
-          box(title="Bone Biology Explanation", width=4, status="warning",
-            h5("Dual Bone Pathology in AS"),
-            p("AS involves both bone erosion AND abnormal new bone formation (syndesmophytes)."),
-            hr(),
-            h5("Key Pathways"),
-            tags$ul(
-              tags$li("TNFi: reduces inflammation but may paradoxically allow more bone formation via DKK1 removal"),
-              tags$li("IL-17Ai (secukinumab): reduces both inflammation AND syndesmophyte formation"),
-              tags$li("JAKi: anti-inflammatory but bone formation data limited")
-            ),
-            hr(),
-            verbatimTextOutput("bone_summary")
-          )
-        ),
-        fluidRow(
-          box(title="Bone Formation Index & Erosion", width=6,
-            plotlyOutput("bone_plot", height="280px")
-          ),
-          box(title="RANKL:OPG Ratio", width=6,
-            plotlyOutput("rankl_plot", height="280px")
-          )
-        )
-      ),
-
-      # ── Tab 5: Clinical Endpoints ───────────────────────────────────────
-      tabItem("tab_endpoints",
-        fluidRow(
-          box(title="ASAS Response Probability Over Time", width=8,
-              status="primary", solidHeader=TRUE,
-            plotlyOutput("asas_plot", height="360px")
-          ),
-          box(title="Trial Benchmarks (Wk 16–24)", width=4, status="success",
-            h5("Phase 3 RCT ASAS20 Rates"),
-            DTOutput("trial_bench_tbl")
-          )
-        ),
-        fluidRow(
-          box(title="Response at Key Timepoints", width=12,
-            DTOutput("response_tbl")
-          )
-        )
-      ),
-
-      # ── Tab 6: Scenario Comparison ──────────────────────────────────────
-      tabItem("tab_compare",
-        fluidRow(
-          box(title="Select Scenarios to Compare", width=4, status="primary",
-              solidHeader=TRUE,
-            checkboxGroupInput("compare_drugs", "Treatments:",
-              choices = drug_choices,
-              selected = c("PBO","ADA","SEC","UPA")
-            )
-          ),
-          box(title="BASDAI Comparison", width=8,
-            plotlyOutput("compare_basdai", height="320px")
-          )
-        ),
-        fluidRow(
-          box(title="Cytokine Suppression Comparison", width=6,
-            plotlyOutput("compare_cyt", height="280px")
-          ),
-          box(title="mSASSS Comparison", width=6,
-            plotlyOutput("compare_msasss", height="280px")
-          )
-        ),
-        fluidRow(
-          box(title="Summary Table at Week 24", width=12,
-            DTOutput("compare_tbl")
-          )
-        )
-      ),
-
-      # ── Tab 7: Biomarker Dashboard ──────────────────────────────────────
-      tabItem("tab_biomarker",
-        fluidRow(
-          box(title="Drug & Biomarker Settings", width=3, status="primary",
-              solidHeader=TRUE,
-            selectInput("bm_drug", "Treatment", choices=drug_choices, selected="SEC"),
-            hr(),
-            h5("Key AS Biomarkers"),
-            checkboxGroupInput("bm_vars", "Show biomarkers:",
-              choices=c("TNF-α"="TNF","IL-17A"="IL17A","IL-23"="IL23",
-                        "IL-6"="IL6","CRP"="CRP","RANKL"="RANKL","OPG"="OPG"),
-              selected=c("TNF","IL17A","CRP")
-            )
-          ),
-          box(title="Biomarker Trajectories", width=9,
-            plotlyOutput("bm_plot", height="400px")
-          )
-        ),
-        fluidRow(
-          box(title="Drug Efficacy Metrics Over Time", width=6,
-            plotlyOutput("eff_plot", height="280px")
-          ),
-          box(title="Osteoclast Activity & Bone Markers", width=6,
-            plotlyOutput("oc_plot", height="280px")
-          )
-        )
+    mainPanel(width = 9,
+      tabsetPanel(id = "tabs",
+        tabPanel("Patient profile",
+          br(), tableOutput("profile"),
+          plotOutput("profile_plot", height = 300),
+          helpText("Untreated values are the model's closed-form steady state for this patient.")),
+        tabPanel("PK",
+          br(), plotOutput("pk_plot", height = 330), plotOutput("inh_plot", height = 260),
+          tableOutput("pk_table")),
+        tabPanel("Inflammation (PD)",
+          br(), plotOutput("pd_plot", height = 480)),
+        tabPanel("Clinical endpoints",
+          br(),
+          fluidRow(column(4, numericInput("vp_n", "Virtual patients", 300, 100, 1500, 100)),
+                   column(4, numericInput("vp_week", "Primary endpoint week", 12, 2, 52, 1)),
+                   column(4, br(), actionButton("run_trial", "Run virtual trial"))),
+          plotOutput("trial_plot", height = 320), tableOutput("trial_table"),
+          helpText("ASAS20/40 use the four ASAS domains with patient-level domain scaling and visit noise; placebo is simulated in parallel.")),
+        tabPanel("Scenario comparison",
+          br(), checkboxGroupInput("cmp_arms", "Arms", ARM_CHOICES,
+                                   selected = c("PBO", "NAP", "ADA", "SEC", "UPA", "RZB"),
+                                   inline = TRUE),
+          plotOutput("cmp_plot", height = 420), tableOutput("cmp_table")),
+        tabPanel("Biomarkers",
+          br(), plotOutput("bio_plot", height = 480)),
+        tabPanel("Structure",
+          br(), sliderInput("years", "Years", 2, 12, 8, step = 1),
+          plotOutput("struct_plot", height = 340), tableOutput("struct_table"),
+          helpText("Typical patient (PROG = 1). Resolving lesions keep repair tissue for ~2 years, so TNF blockade slows mSASSS only after a lag."))
       )
     )
   )
 )
 
-# ─────────────────────────────────────────────────────────────────────────────
-# SERVER
-# ─────────────────────────────────────────────────────────────────────────────
 server <- function(input, output, session) {
+  pars <- reactive(list(D = input$D, CRPA = input$CRPA, BFLOOR = input$BFLOOR,
+                        BSPAN = input$BSPAN, PMAX = input$PMAX, W23 = input$W23,
+                        GDK = input$GDK, WPG = input$WPG, IL6RB = input$IL6RB))
+  run1 <- function(arm, days, p, delta = 0.5) {
+    pp <- p; if (arm == "IL6R") pp$IL6RB <- max(p$IL6RB, 0.9)
+    as_typical(MOD, if (arm == "IL6R") "PBO" else arm, days, par = pp, delta = delta) %>%
+      mutate(arm = arm)
+  }
+  sim <- reactive(run1(input$arm, input$weeks * 7, pars()))
+  sim_pbo <- reactive(run1("PBO", input$weeks * 7, pars()))
 
-  # Reactive: run primary simulation
-  sim_data <- eventReactive(input$run_btn, {
-    withProgress(message="Running simulation...", {
-      run_sim(input$drug1, input$dur_wks, input$hla_pos, input$wt)
-    })
-  }, ignoreNULL=FALSE)
-
-  # Reactive: comparison simulations
-  compare_data <- eventReactive(input$run_btn, {
-    withProgress(message="Running comparison...", {
-      drugs <- input$compare_drugs
-      bind_rows(lapply(drugs, function(d) {
-        run_sim(d, input$dur_wks, input$hla_pos, input$wt) %>%
-          mutate(drug = d,
-                 scenario = names(drug_choices)[drug_choices == d])
-      }))
-    })
-  }, ignoreNULL=FALSE)
-
-  # ── Tab 1: Patient Summary ────────────────────────────────────────────
-  output$pt_summary <- renderText({
-    hla <- if(input$hla_pos) "HLA-B27 Positive" else "HLA-B27 Negative"
-    prior <- if(input$prior_tnfi) "Prior TNFi failure: YES" else "Prior TNFi failure: No"
-    class_as <- if(input$basdai_init >= 4) "Active AS (BASDAI ≥ 4)" else "Low-activity AS (BASDAI < 4)"
-    asdas_est <- 0.75 * input$basdai_init/6.8 * 3.9
-    drug_name <- names(drug_choices)[drug_choices == input$drug1]
-    paste0(
-      "Classification  : ", class_as, "\n",
-      "HLA-B27 Status  : ", hla, "\n",
-      "Body Weight     : ", input$wt, " kg\n",
-      "Baseline BASDAI : ", input$basdai_init, "\n",
-      "Estimated ASDAS : ", round(asdas_est, 1), "\n",
-      "Baseline CRP    : ", input$crp_init, " mg/L\n",
-      "Selected Drug   : ", drug_name, "\n",
-      prior
-    )
+  output$profile <- renderTable({
+    o <- sim_pbo()[1, ]
+    data.frame(Quantity = c("Disease drive D", "Entheseal lesion (ENT)", "CRP (mg/L)",
+                            "BASDAI (before placebo)", "ASDAS-CRP", "Lumbar BMD (% young adult)",
+                            "Untreated mSASSS rate (units/yr)"),
+               Value = c(input$D, round(o$ENT, 2), round(o$CRP, 1), round(o$SYM, 2),
+                         round(o$ASDAS, 2), round(o$BMD_pct, 1),
+                         round(1.0 * o$FM * o$WNT, 2)))
+  })
+  output$profile_plot <- renderPlot({
+    o <- sim_pbo()[1, ]
+    d <- data.frame(mediator = c("IL-23", "Th17", "innate IL-17", "IL-17A", "TNF", "IL-6", "lesion", "PGE2"),
+                    v = c(o$IL23, o$TH17, o$INN, o$IL17, o$TNF, o$IL6, o$ENT, o$PGE2))
+    ggplot(d, aes(mediator, v)) + geom_col(fill = "#2e86c1") +
+      geom_hline(yintercept = 1, linetype = 2) +
+      labs(x = NULL, y = "excess activity (1 = typical untreated AS)") + theme_bw(13)
   })
 
-  output$pt_radar <- renderPlot({
-    # Simple bar showing predicted efficacy by drug class
-    eff_data <- data.frame(
-      drug  = c("TNFi","IL-17Ai","JAKi","NSAID"),
-      ASAS20= c(58, 61, 52, 35),
-      note  = c("Best for uveitis","Best structural","Versatile","Symptom relief")
-    )
-    eff_data$highlight <- eff_data$drug == c(
-      ADA="TNFi",ETA="TNFi",SEC="IL-17Ai",TOF="JAKi",
-      UPA="JAKi",NSAID="NSAID",PBO="none")[input$drug1]
-    ggplot(eff_data, aes(x=reorder(drug,-ASAS20), y=ASAS20, fill=highlight)) +
-      geom_bar(stat="identity") +
-      geom_text(aes(label=paste0(ASAS20,"%")), vjust=-0.3, size=4) +
-      scale_fill_manual(values=c(`TRUE`="#2E86C1",`FALSE`="#BDC3C7")) +
-      labs(x=NULL, y="ASAS20 Rate (%)",
-           title="Expected ASAS20 by Drug Class (Wk 24)") +
-      theme_bw() + theme(legend.position="none")
+  output$pk_plot <- renderPlot({
+    o <- sim(); a <- input$arm
+    if (!a %in% names(PK_VARS)) {
+      return(ggplot() + annotate("text", 0, 0, label = "No drug PK in this arm") + theme_void())
+    }
+    v <- PK_VARS[[a]]
+    p <- ggplot(o, aes(week, .data[[v]])) + geom_line(colour = ARM_COL[[a]], linewidth = 1) +
+      labs(x = "week", y = paste0(v, " (", PK_UNIT[[v]], ")"), title = AS_ARMS[[a]]) + theme_bw(13)
+    if (a == "ADA_NAP") p <- p + geom_line(aes(y = C_NAP / 20), colour = ARM_COL[["NAP"]]) +
+      labs(subtitle = "green: naproxen / 20 (ug/mL)")
+    p
+  })
+  output$inh_plot <- renderPlot({
+    o <- sim() %>% select(week, INH_TNF, INH_17, INH_23, INH_JAK, INH_COX) %>%
+      pivot_longer(-week)
+    ggplot(o, aes(week, value, colour = name)) + geom_line(linewidth = 0.9) +
+      labs(x = "week", y = "fractional inhibition", colour = NULL) + ylim(0, 1) + theme_bw(13)
+  })
+  output$pk_table <- renderTable({
+    o <- sim(); a <- input$arm
+    if (!a %in% names(PK_VARS)) return(data.frame(note = "no drug"))
+    v <- PK_VARS[[a]]; last <- o[o$week >= max(o$week) - 4, ]
+    data.frame(arm = AS_ARMS[[a]], Cmax = signif(max(last[[v]]), 3),
+               Cmin = signif(min(last[[v]]), 3), unit = PK_UNIT[[v]])
   })
 
-  output$asas_criteria_tbl <- renderDT({
-    tibble(
-      Criterion = c("Sacroiliitis on imaging + ≥1 SpA feature",
-                    "HLA-B27 + ≥2 SpA features"),
-      `SpA Features` = c(
-        "Inflammatory back pain, Arthritis, Enthesitis (heel), Uveitis, Dactylitis, Psoriasis, Crohn's/colitis, Good response to NSAIDs, Family history SpA, HLA-B27, Elevated CRP",
-        "(same list)")
-    ) %>% datatable(options=list(dom="t"), rownames=FALSE)
+  output$pd_plot <- renderPlot({
+    o <- bind_rows(sim(), sim_pbo()) %>%
+      select(arm, week, IL23, TH17, INN, IL17, TNF, IL6, ENT, PGE2) %>%
+      pivot_longer(-c(arm, week))
+    ggplot(o, aes(week, value, colour = arm)) + geom_line(linewidth = 0.9) +
+      facet_wrap(~name, scales = "free_y", ncol = 4) +
+      scale_colour_manual(values = ARM_COL) +
+      labs(x = "week", y = "excess activity", colour = NULL) + theme_bw(12)
   })
 
-  # ── Tab 2: PK ─────────────────────────────────────────────────────────
-  pk_params_df <- reactive({
-    d <- input$pk_drug
-    params <- list(
-      ADA  = tibble(Parameter=c("ka (/h)","F","CL (mL/h)","V (mL)","t½ (d)"),
-                    Value=c("0.019","0.64","9.6","7,600","14")),
-      ETA  = tibble(Parameter=c("ka (/h)","F","CL (mL/h)","V (mL)","t½ (d)"),
-                    Value=c("0.048","0.76","15.4","7,600","4")),
-      SEC  = tibble(Parameter=c("ka (/h)","F","CL (mL/h)","Vc (mL)","Vp (mL)","Q (mL/h)","t½ (d)"),
-                    Value=c("0.015","0.73","4.8","3,600","2,800","1.2","27")),
-      TOF  = tibble(Parameter=c("ka (/h)","F","CL (mL/h)","V (mL)","t½ (h)"),
-                    Value=c("1.5","0.74","3,500","87,000","3")),
-      UPA  = tibble(Parameter=c("ka (/h)","F","CL (mL/h)","V (mL)","t½ (h)"),
-                    Value=c("1.2","0.79","8,500","96,000","15"))
-    )
-    params[[d]]
+  trial <- eventReactive(input$run_trial, ignoreNULL = FALSE, {
+    vp <- as_vpop(input$vp_n, seed = 1)
+    p <- pars()[c("W23", "GDK", "WPG", "IL6RB")]
+    arm <- input$arm
+    bind_rows(as_rates(as_trial(MOD, arm, vp, input$vp_week, par = p)),
+              if (arm != "PBO") as_rates(as_trial(MOD, "PBO", vp, input$vp_week, par = p)))
+  })
+  output$trial_plot <- renderPlot({
+    r <- trial() %>% select(arm, ASAS20, ASAS40, BASDAI50, ASDAS_CII) %>%
+      pivot_longer(-arm) %>% mutate(value = 100 * value)
+    obs <- TRIAL_OBS %>% filter(arm %in% r$arm) %>%
+      pivot_longer(c(ASAS20, ASAS40)) %>% filter(!is.na(value))
+    ggplot(r, aes(name, value, fill = arm)) +
+      geom_col(position = position_dodge(0.8), width = 0.7) +
+      geom_point(data = obs, aes(name, value, group = arm), shape = 4, size = 4, stroke = 1.5,
+                 position = position_dodge(0.8)) +
+      scale_fill_manual(values = ARM_COL) +
+      labs(x = NULL, y = "% of patients", fill = NULL,
+           subtitle = "x = published trial value (week may differ from the one simulated)") +
+      theme_bw(13)
+  })
+  output$trial_table <- renderTable({
+    trial() %>% mutate(across(c(ASAS20, ASAS40, BASDAI50, ASDAS_CII, ASDAS_ID), ~ round(100 * .x, 1)),
+                       across(where(is.double) & !c(ASAS20, ASAS40, BASDAI50, ASDAS_CII, ASDAS_ID), ~ round(.x, 2))) %>%
+      select(arm, week, n, BASDAI0, dBASDAI, CRP_ratio, dASDAS, ASAS20, ASAS40, BASDAI50, ASDAS_CII)
   })
 
-  output$pk_params_tbl <- renderDT({
-    pk_params_df() %>% datatable(options=list(dom="t"), rownames=FALSE)
+  cmp <- reactive({
+    shiny::req(length(input$cmp_arms) > 0)  # mrgsolve also exports req()
+    bind_rows(lapply(input$cmp_arms, function(a) run1(a, input$weeks * 7, pars(), delta = 1)))
+  })
+  output$cmp_plot <- renderPlot({
+    o <- cmp() %>% select(arm, week, BASDAI, ASDAS, CRP, ENT) %>% pivot_longer(-c(arm, week))
+    ggplot(o, aes(week, value, colour = arm)) + geom_line(linewidth = 0.9) +
+      facet_wrap(~name, scales = "free_y") + scale_colour_manual(values = ARM_COL) +
+      labs(x = "week", y = NULL, colour = NULL) + theme_bw(13)
+  })
+  output$cmp_table <- renderTable({
+    cmp() %>% group_by(arm) %>% summarise(
+      `BASDAI end` = round(last(BASDAI), 2), `ASDAS end` = round(last(ASDAS), 2),
+      `CRP end (mg/L)` = round(last(CRP), 1), `lesion ratio` = round(last(ENT) / first(ENT), 2))
   })
 
-  output$pk_plot <- renderPlotly({
-    d <- sim_data()
-    pk_col <- switch(input$pk_drug,
-      ADA="ADA_ugmL", ETA="ETA_ugmL", SEC="SEC_ugmL",
-      TOF="TOF_ngmL", UPA="UPA_ngmL")
-    y_label <- if(input$pk_drug %in% c("TOF","UPA")) "Conc (ng/mL)" else "Conc (μg/mL)"
-    p <- ggplot(d, aes(x=time_wk, y=.data[[pk_col]])) +
-      geom_line(color="#2E86C1", linewidth=1.2) +
-      labs(title=paste(names(drug_choices)[drug_choices==input$pk_drug], "PK"),
-           x="Time (weeks)", y=y_label) +
-      theme_bw()
-    ggplotly(p)
+  output$bio_plot <- renderPlot({
+    o <- bind_rows(sim(), sim_pbo()) %>%
+      select(arm, week, CRP, BMD_pct, DKK1, WNT, RANKL, FM) %>% pivot_longer(-c(arm, week))
+    ggplot(o, aes(week, value, colour = arm)) + geom_line(linewidth = 0.9) +
+      facet_wrap(~name, scales = "free_y", ncol = 3) + scale_colour_manual(values = ARM_COL) +
+      labs(x = "week", y = NULL, colour = NULL) + theme_bw(12)
   })
 
-  output$pk_summary_tbl <- renderDT({
-    d <- sim_data()
-    tibble(
-      Drug     = c("Adalimumab","Secukinumab","Tofacitinib","Upadacitinib"),
-      Cmax     = c(
-        round(max(d$ADA_ugmL),2),
-        round(max(d$SEC_ugmL),2),
-        round(max(d$TOF_ngmL),1),
-        round(max(d$UPA_ngmL),1)),
-      Unit     = c("μg/mL","μg/mL","ng/mL","ng/mL"),
-      Tmax_wk  = c(
-        round(d$time_wk[which.max(d$ADA_ugmL)],1),
-        round(d$time_wk[which.max(d$SEC_ugmL)],1),
-        round(d$time_wk[which.max(d$TOF_ngmL)],1),
-        round(d$time_wk[which.max(d$UPA_ngmL)],1))
-    ) %>% datatable(options=list(dom="t"), rownames=FALSE)
+  st <- reactive({
+    arms <- unique(c("PBO", input$arm))
+    bind_rows(lapply(arms, function(a) {
+      pp <- pars(); pp$PMAX <- 0; if (a == "IL6R") pp$IL6RB <- max(pp$IL6RB, 0.9)
+      as_typical(MOD, if (a == "IL6R") "PBO" else a, input$years * 365, par = pp, delta = 30) %>%
+        mutate(arm = a, year = time / 365, dMS = MSASSS - first(MSASSS))
+    }))
   })
-
-  # ── Tab 3: Disease Activity ───────────────────────────────────────────
-  output$da_plot <- renderPlotly({
-    d <- sim_data() %>%
-      select(time_wk, BASDAI_sim, ASDAS_sim) %>%
-      pivot_longer(-time_wk, names_to="index", values_to="value")
-    p <- ggplot(d, aes(x=time_wk, y=value, color=index)) +
-      geom_line(linewidth=1.2) +
-      geom_hline(data=data.frame(index=c("BASDAI_sim","ASDAS_sim"),
-                                  thresh=c(4.0, 2.1)),
-                 aes(yintercept=thresh, color=index), linetype="dashed") +
-      scale_color_manual(values=c(BASDAI_sim="#E74C3C", ASDAS_sim="#3498DB"),
-                         labels=c("BASDAI (0–10)","ASDAS-CRP")) +
-      labs(title="BASDAI & ASDAS-CRP Over Time",
-           x="Time (weeks)", y="Score", color="Index") +
-      theme_bw()
-    ggplotly(p)
+  output$struct_plot <- renderPlot({
+    ggplot(st(), aes(year, dMS, colour = arm)) + geom_line(linewidth = 1.1) +
+      scale_colour_manual(values = ARM_COL) +
+      labs(x = "year", y = "mSASSS change from baseline", colour = NULL) + theme_bw(13)
   })
-
-  output$da_wk24_tbl <- renderTable({
-    d <- sim_data() %>% filter(abs(time_wk - 24) < 0.1) %>% slice(1)
-    tibble(
-      Outcome = c("BASDAI","ASDAS-CRP","CRP (mg/L)","ASAS20 (%)","ASAS40 (%)"),
-      Value   = c(round(d$BASDAI_sim,1), round(d$ASDAS_sim,2),
-                  round(d$CRP,1),
-                  round(d$ASAS20_prob*100,0), round(d$ASAS40_prob*100,0))
-    )
-  })
-
-  output$crp_plot <- renderPlotly({
-    d <- sim_data()
-    p <- ggplot(d, aes(x=time_wk, y=CRP)) +
-      geom_line(color="#E74C3C", linewidth=1.2) +
-      geom_hline(yintercept=5, linetype="dashed", color="gray50") +
-      labs(title="CRP Over Time", x="Time (weeks)", y="CRP (mg/L)") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$cytokine_da_plot <- renderPlotly({
-    d <- sim_data() %>%
-      select(time_wk, TNF, IL17A) %>%
-      pivot_longer(-time_wk, names_to="cytokine", values_to="conc")
-    p <- ggplot(d, aes(x=time_wk, y=conc, color=cytokine)) +
-      geom_line(linewidth=1.2) +
-      scale_color_manual(values=c(TNF="#E74C3C", IL17A="#3498DB"),
-                         labels=c("IL-17A (pg/mL)","TNF-α (pg/mL)")) +
-      labs(title="Key Cytokine Suppression",
-           x="Time (weeks)", y="Concentration (pg/mL)", color="Cytokine") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  # ── Tab 4: Structural Progression ────────────────────────────────────
-  output$msasss_plot <- renderPlotly({
-    d <- sim_data()
-    p <- ggplot(d, aes(x=time_wk, y=mSASSS)) +
-      geom_line(color="#8E44AD", linewidth=1.5) +
-      labs(title="mSASSS (Structural Progression)",
-           subtitle="Lower = better; IL-17A inhibition > TNF inhibition for bone",
-           x="Time (weeks)", y="mSASSS (AU)") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$bone_summary <- renderText({
-    d <- sim_data() %>% filter(abs(time_wk - 52) < 0.1) %>% slice(1)
-    paste0(
-      "mSASSS at wk 52 : ", round(d$mSASSS, 3), "\n",
-      "Erosion score   : ", round(d$Erosion, 4), "\n",
-      "Bone Form. Index: ", round(d$BF, 3), "\n",
-      "OC activity     : ", round(d$OC, 3)
-    )
-  })
-
-  output$bone_plot <- renderPlotly({
-    d <- sim_data() %>%
-      select(time_wk, BF, Erosion) %>%
-      pivot_longer(-time_wk, names_to="marker", values_to="value")
-    p <- ggplot(d, aes(x=time_wk, y=value, color=marker)) +
-      geom_line(linewidth=1.1) +
-      scale_color_manual(values=c(BF="#27AE60", Erosion="#E74C3C"),
-                         labels=c("Bone Formation Index","Bone Erosion Score")) +
-      labs(title="Bone Remodeling Markers",
-           x="Time (weeks)", y="Score (AU)", color="Marker") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$rankl_plot <- renderPlotly({
-    d <- sim_data()
-    p <- ggplot(d, aes(x=time_wk, y=RANKL_OPG_out)) +
-      geom_line(color="#C0392B", linewidth=1.2) +
-      geom_hline(yintercept=1.25, linetype="dashed", color="gray50") +
-      labs(title="RANKL:OPG Ratio",
-           subtitle="Ratio > 1 → net osteoclast activation",
-           x="Time (weeks)", y="RANKL:OPG Ratio") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  # ── Tab 5: Clinical Endpoints ─────────────────────────────────────────
-  output$asas_plot <- renderPlotly({
-    d <- sim_data() %>%
-      select(time_wk, ASAS20_prob, ASAS40_prob) %>%
-      pivot_longer(-time_wk, names_to="endpoint", values_to="prob")
-    p <- ggplot(d, aes(x=time_wk, y=prob*100, color=endpoint)) +
-      geom_line(linewidth=1.2) +
-      geom_hline(data=data.frame(endpoint=c("ASAS20_prob","ASAS40_prob"),
-                                  thresh=c(22,11)),
-                 aes(yintercept=thresh, color=endpoint), linetype="dashed") +
-      scale_color_manual(values=c(ASAS20_prob="#2E86C1", ASAS40_prob="#E74C3C"),
-                         labels=c("ASAS20","ASAS40")) +
-      labs(title="ASAS20/40 Response Probability",
-           subtitle="Dashed = ATLAS placebo rates",
-           x="Time (weeks)", y="Response (%)", color="Endpoint") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$trial_bench_tbl <- renderDT({
-    tibble(
-      Trial          = c("ATLAS wk24 ADA","ATLAS wk24 PBO",
-                         "MEASURE1 wk16 SEC","MEASURE1 wk16 PBO",
-                         "COAST-V wk16 IXE","SELECT-AXIS1 wk14 UPA"),
-      ASAS20         = c("59%","22%","61%","29%","52%","52%"),
-      ASAS40         = c("45%","11%","36%","13%","48%","40%"),
-      BASDAI50       = c("50%","13%","40%","14%","NA","NA")
-    ) %>% datatable(options=list(dom="t", pageLength=10), rownames=FALSE)
-  })
-
-  output$response_tbl <- renderDT({
-    d <- sim_data()
-    wks <- c(4, 12, 16, 24, 52)
-    map_dfr(wks, function(w) {
-      r <- d %>% filter(abs(time_wk - w) < 0.2) %>% slice(1)
-      tibble(
-        `Week`       = w,
-        `BASDAI`     = round(r$BASDAI_sim, 1),
-        `ASDAS-CRP`  = round(r$ASDAS_sim, 2),
-        `CRP (mg/L)` = round(r$CRP, 1),
-        `ASAS20 (%)`  = round(r$ASAS20_prob * 100, 0),
-        `ASAS40 (%)`  = round(r$ASAS40_prob * 100, 0),
-        `mSASSS`      = round(r$mSASSS, 3)
-      )
-    }) %>% datatable(options=list(dom="t"), rownames=FALSE)
-  })
-
-  # ── Tab 6: Scenario Comparison ────────────────────────────────────────
-  output$compare_basdai <- renderPlotly({
-    d <- compare_data()
-    p <- ggplot(d, aes(x=time_wk, y=BASDAI_sim, color=drug, group=scenario)) +
-      geom_line(linewidth=1.1) +
-      geom_hline(yintercept=4, linetype="dashed", color="gray50") +
-      scale_color_manual(values=scenario_colors,
-                         labels=names(drug_choices)[match(unique(d$drug), drug_choices)]) +
-      labs(title="BASDAI Comparison", x="Time (weeks)", y="BASDAI", color="Drug") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$compare_cyt <- renderPlotly({
-    d <- compare_data()
-    p <- ggplot(d, aes(x=time_wk, y=TNF, color=drug)) +
-      geom_line(linewidth=1) +
-      scale_color_manual(values=scenario_colors) +
-      labs(title="TNF-α Suppression", x="Time (weeks)", y="TNF-α (pg/mL)",
-           color="Drug") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$compare_msasss <- renderPlotly({
-    d <- compare_data()
-    p <- ggplot(d, aes(x=time_wk, y=mSASSS, color=drug)) +
-      geom_line(linewidth=1) +
-      scale_color_manual(values=scenario_colors) +
-      labs(title="mSASSS Progression", x="Time (weeks)", y="mSASSS (AU)",
-           color="Drug") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$compare_tbl <- renderDT({
-    d <- compare_data()
-    d %>% filter(abs(time_wk - 24) < 0.2) %>%
-      mutate(drug_name = names(drug_choices)[match(drug, drug_choices)]) %>%
-      select(drug_name, BASDAI_sim, ASDAS_sim, CRP, TNF, IL17A,
-             ASAS20_prob, ASAS40_prob, mSASSS) %>%
-      mutate(across(c(ASAS20_prob, ASAS40_prob), ~round(.*100, 0)),
-             across(c(BASDAI_sim, ASDAS_sim, CRP, TNF, IL17A, mSASSS),
-                    ~round(., 2))) %>%
-      rename(`Drug`="drug_name", `BASDAI`="BASDAI_sim", `ASDAS-CRP`="ASDAS_sim",
-             `ASAS20 (%)`="ASAS20_prob", `ASAS40 (%)`="ASAS40_prob") %>%
-      datatable(options=list(dom="t"), rownames=FALSE)
-  })
-
-  # ── Tab 7: Biomarker Dashboard ────────────────────────────────────────
-  bm_data <- reactive({
-    run_sim(input$bm_drug, input$dur_wks, input$hla_pos, input$wt)
-  })
-
-  output$bm_plot <- renderPlotly({
-    d     <- bm_data()
-    vars  <- input$bm_vars
-    if (length(vars) == 0) return(NULL)
-    dm <- d %>% select(time_wk, all_of(vars)) %>%
-      pivot_longer(-time_wk, names_to="biomarker", values_to="value")
-    bm_colors <- c(TNF="#E74C3C", IL17A="#3498DB", IL23="#9B59B6",
-                   IL6="#F39C12", CRP="#E67E22", RANKL="#C0392B", OPG="#27AE60")
-    p <- ggplot(dm, aes(x=time_wk, y=value, color=biomarker)) +
-      geom_line(linewidth=1.2) +
-      scale_color_manual(values=bm_colors) +
-      facet_wrap(~biomarker, scales="free_y") +
-      labs(title="Biomarker Trajectories",
-           x="Time (weeks)", y="Concentration", color="Biomarker") +
-      theme_bw(base_size=11) +
-      theme(legend.position="none")
-    ggplotly(p)
-  })
-
-  output$eff_plot <- renderPlotly({
-    d <- bm_data() %>%
-      select(time_wk, Eff_TNFi, Eff_IL17i, Eff_JAKi) %>%
-      pivot_longer(-time_wk, names_to="eff_type", values_to="inhibition")
-    p <- ggplot(d, aes(x=time_wk, y=inhibition*100, color=eff_type)) +
-      geom_line(linewidth=1.1) +
-      scale_color_manual(values=c(Eff_TNFi="#E74C3C", Eff_IL17i="#3498DB",
-                                   Eff_JAKi="#F39C12"),
-                         labels=c("JAK inhibition","IL-17A inh.","TNF inh.")) +
-      labs(title="Drug Efficacy (% Inhibition)", x="Time (weeks)",
-           y="% Inhibition", color="Pathway") +
-      ylim(0, 100) +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$oc_plot <- renderPlotly({
-    d <- bm_data() %>%
-      select(time_wk, OC, BF, Erosion) %>%
-      mutate(Erosion_scaled = Erosion * 10) %>%
-      pivot_longer(-time_wk, names_to="marker", values_to="value") %>%
-      filter(marker %in% c("OC","BF"))
-    p <- ggplot(d, aes(x=time_wk, y=value, color=marker)) +
-      geom_line(linewidth=1.1) +
-      scale_color_manual(values=c(OC="#E74C3C", BF="#27AE60"),
-                         labels=c("Bone Formation Index","Osteoclast Activity")) +
-      labs(title="Osteoclast & Bone Formation",
-           x="Time (weeks)", y="Activity (AU)", color="Marker") +
-      theme_bw()
-    ggplotly(p)
+  output$struct_table <- renderTable({
+    st() %>% group_by(arm) %>% summarise(
+      `0-2 y` = round(dMS[which.min(abs(year - 2))], 2),
+      `total` = round(last(dMS), 2),
+      `BMD change (%)` = round(100 * (last(BMD) / first(BMD) - 1), 1))
   })
 }
 
-# ─────────────────────────────────────────────────────────────────────────────
-# LAUNCH
-# ─────────────────────────────────────────────────────────────────────────────
 shinyApp(ui, server)

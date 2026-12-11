@@ -1,73 +1,62 @@
-# 강직성 척추염 (Ankylosing Spondylitis, AS) — QSP 모델
+# 강직성 척추염 (Ankylosing Spondylitis, AS) — QSP 모델 v2
 
-> **QSP 질환 모델 라이브러리** · Claude Code Routine으로 자동 생성된 정량적 시스템 약리학(QSP) 모델입니다.
-> 상위 라이브러리 → [../README.md](../README.md) · 분류: 자가면역·류마티스
+> **QSP 질환 모델 라이브러리** · 상위 라이브러리 → [../README.md](../README.md) · 분류: 자가면역·류마티스
+> **v2 (2026-12-11 검증 재구축)** — v1은 컴파일되지 않았고, 고쳐서 돌리면 모든 군에서 CRP가 15 → 860 mg/L로 폭주했다. 상세는 [as_validation_report.md](as_validation_report.md).
 
 [![AS QSP Model](as_qsp_model.png)](as_qsp_model.svg)
 
-## 개요 (Overview)
-
-강직성 척추염(AS)은 척추와 천장관절을 주로 침범하는 만성 염증성 관절염으로, HLA-B27 양성률이 약 85–95%에 달하며 인구 0.1–0.5%의 유병률을 보인다. 발병기전의 핵심은 HLA-B27 관련 미접힘 단백질 반응(UPR)과 IL-23/IL-17 축의 부착부염(enthesitis)이다. 장내 미생물 불균형과 장 점막 염증이 IL-23 과잉 생산을 촉진하고, 이는 부착부 조직의 Th17세포를 활성화하여 IL-17A를 분비시킨다. 만성 염증은 이중적 결과를 초래하는데, 한편으로는 뼈 침식(손상), 다른 한편으로는 TNF에 의한 Wnt/BMP 신호 활성화로 인한 이소성 골 형성(신생골, syndesmophyte)이 진행된다. TNF 억제제와 IL-17A 억제제가 BASDAI/ASDAS 개선에 유효하며, JAK 억제제도 활용된다.
-
-## 핵심 병태생리 경로 (Key Pathways)
-
-| 경로 | 핵심 분자/기전 | 임상 결과 |
-|------|----------------|-----------|
-| HLA-B27/UPR | 변이 HLA-B27 이중합체화 → ER 스트레스 → IL-23 | Th17 축 활성화 |
-| IL-23/IL-17 축 | IL-23 → RORγt⁺ T세포 → IL-17A/F 분비 | 부착부 및 척추 염증 |
-| TNF-α 신호 | TNF → NF-κB → 파골세포·연골세포 활성화 | 골 미란, 디스크 손상 |
-| 신생골 형성 | Wnt/DKK1 균형 → BMP → 섬유아세포 골화 | 신데스모파이트, 척추 강직 |
-| 장-척추 축 | 장내 미생물 이상 → 점막 IL-23 증가 | 척추관절염 유발 |
-| RANKL/OPG | 염증 → RANKL↑ OPG↓ → 파골세포 증식 | 골미란, 골다공증 |
-| CRP/질환 활성도 | 전신 염증 → ASDAS/BASDAI 상승 | 삶의 질 저하, 기능 손실 |
-
-## 주요 약물 표적 (Drug Targets)
-
-- **TNF 억제제 (아달리무맙, 에타너셉트, 세르톨리주맙 등)**: BASDAI 50% 개선(BASDAI50) 약 40–50%; 영상 염증 억제 우수, 신생골 억제 불완전
-- **IL-17A 억제제 (세쿠키누맙, 익세키주맙)**: AS에서 TNF 억제제 동등 이상 효과; 장 크론병 동반 시 주의
-- **JAK 억제제 (토파시티닙, 우파다시티닙)**: 경구 투여, TNF/IL-17 차단에 불응성 환자에서 유효
-- **IL-23 억제제 (리산키주맙, 구셀쿠맙)**: 말초 관절염 우세형에서 효과; 축성 척추염 효과 연구 진행 중
-- **NSAID**: 1차 증상 치료; 장기 복용 시 신생골 형성 억제 가능성
-
-## 모델 구성 파일 (Model Files)
-
 | 파일 | 설명 |
 |------|------|
-| [as_qsp_model.dot](as_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 191 노드 / 10 클러스터) |
-| [as_qsp_model.svg](as_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [as_qsp_model.png](as_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [as_mrgsolve_model.R](as_mrgsolve_model.R) | mrgsolve ODE 모델 (약 22 구획 / 다수 치료 시나리오) |
-| [as_shiny_app.R](as_shiny_app.R) | Shiny 대시보드 |
-| [as_references.md](as_references.md) | 참고문헌 (약 56편, PubMed 링크) |
+| [as_qsp_model.dot](as_qsp_model.dot) / [.svg](as_qsp_model.svg) / [.png](as_qsp_model.png) | 기계론적 지도 (190 노드 · 10 클러스터, 억제 = tee 화살표) |
+| [as_mrgsolve_model.R](as_mrgsolve_model.R) | mrgsolve 모델 명세 (33 ODE 구획, 단위 = 일) |
+| [as_sim.R](as_sim.R) | 투여 요법 · 가상 환자군 · ASAS20/40 판정 · 장기 구조 시뮬레이션 함수 |
+| [as_validation.R](as_validation.R) | 42개 검증 항목 → [as_calibration.csv](as_calibration.csv), [as_validation_output.txt](as_validation_output.txt) |
+| [as_shiny_app.R](as_shiny_app.R) | Shiny 대시보드 (7탭) |
+| [as_references.md](as_references.md) | 참고문헌 77편 (전부 PubMed 대조 확인, ★ 28+3편은 보정·검증용) |
 
-## mrgsolve 모델 (ODE Model)
+## 개요
 
-- **구획 구조**: 아달리무맙·에타너셉트(SC PK) + 세쿠키누맙(SC 2구획) + 토파시티닙·우파다시티닙(경구) + NSAID PK 구획 + TNF·IL-17A·IL-23·IL-6·CRP·RANKL·OPG·파골세포·골미란·신생골/mSASSS·BASDAI 복합 질환 활성도 PD 구획
-- **주요 치료 시나리오**: ① 무치료, ② NSAID 단독, ③ 아달리무맙, ④ 에타너셉트, ⑤ 세쿠키누맙, ⑥ 토파시티닙, ⑦ TNF 실패 후 IL-17 전환
-- **보정/근거**: MEASURE 임상시험(세쿠키누맙), ATLAS/ABILITY 아달리무맙/세르톨리주맙 데이터, mSASSS 진행 모델 파라미터 참조
+AS는 HLA-B27 양성(85–95 %), 장내 미생물 불균형과 연관된 부착부(enthesis)의 제3형 면역 질환이다. v2 모델은 환자 수준의 질환 구동력 D가 IL-23과 대식세포 TNF를 올리고, IL-17A가 **IL-23 의존(Th17)** 과 **IL-23 비의존(γδ T · ILC3 · MAIT)** 두 경로에서 나온다고 본다. 척추 부착부에서는 후자가 지배적(모델 85 %)이어서 **IL-23 차단(리산키주맙)은 실패하고 IL-17A 차단은 성공**한다. TNF와 IL-17A는 부착부 골염 병변을 곱셈적으로 공동 구동하며, IL-6 → CRP, RANKL → 파골세포 → 요추 골밀도 감소, COX-2/PGE2 → 염증성 요통을 만든다. **IL-6 차단은 CRP만 낮추고 증상은 못 바꾼다**(BUILDER-1/ALIGN). 골염이 가라앉은 자리에 지방 변성(repair tissue)이 남고 Wnt/BMP·PGE2-EP4 신호로 골화되어 신데스모파이트(mSASSS)가 된다. TNF가 유도한 DKK1이 Wnt를 누르는 "TNF 브레이크" 가설도 포함한다. 그 결과 TNF 억제제는 **처음 2년간 mSASSS 진행을 늦추지 못하고 4년 이후 약 40 % 늦춘다**(Haroon 2013).
 
-## Shiny 대시보드 (Dashboard)
+## mrgsolve 모델 (v2)
 
-환자 프로파일(HLA-B27·BASDAI 초기치·영상 소견) 탭, 약물 PK 및 TNF/IL-17 억제율 탭, 질환 활성도(BASDAI/ASDAS) 변화 탭, 구조적 손상(mSASSS·신생골) 탭, 치료 시나리오 비교 탭, 바이오마커(CRP·RANKL·mSASSS) 탭으로 구성된다.
+- **PK 15 구획**: 아달리무맙 · 에타너셉트 (SC 1구획), 세쿠키누맙 (SC 2구획, Bruin 2017), 리산키주맙, 토파시티닙 · 우파다시티닙 (경구), 나프록센.
+- **PD 18 구획**: IL23, TH17, INN(선천 IL-17 생산세포), IL17, TNF, IL6, CRP(t½ 19 h), ENT(부착부 골염), PGE2, SYM(BASDAI 척도 증상), DKK1, LES(느린 병변 기억), FM(지방 변성), MSASSS, RANKL, OC, BMD, PLB(위약 반응).
+- **정상상태**: 무치료 환자는 닫힌 형태의 정상상태에서 출발한다(10년 drift < 1e-13). 계속 변하는 상태는 정의상 누적되는 mSASSS뿐이다.
+- **가상 시험**: 환자 간 변이(D, CRP 반응성, 비염증성 증상 바닥, 염증 증상 폭, 경로 의존도, 위약 반응, 구조 진행 인자)와 ASAS 4개 영역의 측정 잡음을 넣는다. 각 영역에 ASAS20/40 규칙을 그대로 적용한다.
+- **치료 시나리오 10개**: 위약, 나프록센, 아달리무맙, 에타너셉트, 세쿠키누맙, 토파시티닙, 우파다시티닙, 리산키주맙, IL-6R 차단, 아달리무맙+나프록센.
 
-## 실행 방법 (Usage)
+### 주요 결과 (N = 800 가상 환자, `as_validation_output.txt`)
+
+| 시험 | 지표 | 관찰값 | 모델 |
+|---|---|---|---|
+| ATLAS wk12 | ASAS20 / BASDAI50, 아달리무맙 | 58.2 / 45.2 % | 65.0 / 43.6 % |
+| Davis 2003 wk12 | ASAS20, 에타너셉트 | 59 % | 63.3 % |
+| MEASURE 2 wk16 | ASAS20, 세쿠키누맙 150 mg | 61 % | 65.0 % |
+| Deodhar 2021 wk16 | ASAS20 / ASAS40, 토파시티닙 | 56.4 / 40.6 % | **69.4** / 34.9 % |
+| SELECT-AXIS 1 wk14 | ASAS40, 우파다시티닙 (위약 대비 차이) | 52 % (+26) | 45.0 % (+36) |
+| Baeten 2018 wk12 | ASAS40 차이, 리산키주맙 | −2.5 % p | +1.4 % p |
+| BUILDER-1 wk12 | IL-6R 차단 | ASAS20 +9.8 % p (n.s.), CRP 정상화 | +0.0 % p, CRP ×0.18 |
+| OASIS | 무치료 mSASSS / 2년 | 2.0 | 2.30 |
+| Haroon 2013 | TNFi 진행 감소 (4년 이후) | OR 0.52 | 속도 비 0.60 (0–2년 0.98) |
+
+검증 42개 중 40개 통과. 놓친 2개: 토파시티닙 ASAS20(+13 % p), 기저 ASDAS에 대한 mSASSS 기울기(0.16 vs 0.72).
+
+## Shiny 대시보드
+
+`shiny::runApp("as_shiny_app.R")` (이 디렉토리에서 실행). 탭: 환자 프로파일 · PK · 염증(PD) · 임상 엔드포인트(가상 시험, 공개 시험값 표시) · 시나리오 비교 · 바이오마커 · 구조(mSASSS/BMD 장기). 기전 스위치로 IL-23 의존 분율, TNF 브레이크, PGE2-EP4 골형성 기여, IL-6R 차단을 바꿀 수 있다.
+
+## 실행
 
 ```r
-library(mrgsolve)
-mod <- mread("as_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
-shiny::runApp("as_shiny_app.R")
+setwd("ankylosing-spondylitis")
+source("as_sim.R")
+mod <- as_load_model()
+vp  <- as_vpop(600)
+as_rates(as_trial(mod, "SEC", vp, week = 16))
+as_typical(mod, "ADA", days = 168)          # typical patient
+source("as_validation.R"); tab <- AS_validate()
 ```
-```bash
-# 기계론적 지도 렌더링
-dot -Tsvg as_qsp_model.dot -o as_qsp_model.svg
-```
-
-## 참고문헌 (References)
-
-자세한 인용은 [as_references.md](as_references.md) 참조 (약 56편).
 
 ---
-*본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*
+*교육·연구용 반정량적 QSP 모델이며 임상 의사결정에 직접 사용할 수 없다.*

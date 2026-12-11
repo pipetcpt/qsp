@@ -1,0 +1,103 @@
+Ankylosing Spondylitis QSP v2 - validation output
+Run: 2026-12-11 21:59 UTC | mrgsolve 2.0.1 | R R version 4.3.3 (2024-02-29) 
+
+  id                                                                check                              target          value             unit verdict       role
+  S1        untreated steady state stationary over 10 y - typical (D = 1)                              < 1e-8      1.421e-14      max |drift|    PASS           
+  S1         untreated steady state stationary over 10 y - mild (D = 0.5)                              < 1e-8              0      max |drift|    PASS           
+  S1       untreated steady state stationary over 10 y - severe (D = 2.5)                              < 1e-8      2.842e-14      max |drift|    PASS           
+  S2        mSASSS is the only drifting state; rate = MSR at D = PROG = 1                                1.00              1         units/yr    PASS           
+  S3         healthy (D = 0): no lesion, CRP = CRPH, BMD = 1, no new bone      ENT 0, CRP 1, BMD 1, dmSASSS 0  0 / 1 / 1 / 0                     PASS           
+  S4                   all drugs together for 400 d: finite, non-negative                        finite, >= 0             ok                     PASS           
+  S5   placebo arm: inflammation untouched, symptoms improve only by PMAX    ENT ratio 1, BASDAI ratio 1-PMAX 1.0000 / 0.835                     PASS           
+ PK1                             adalimumab 40 mg q2w steady-state trough                                 4-9          4.724            ug/mL    PASS     fitted
+ PK2                                        adalimumab terminal half-life                               10-23          13.86                d    PASS     fitted
+ PK3                         etanercept 50 mg qw steady-state Cmax / Cmin                   1.5-3.2 / 0.8-2.2    2.28 / 1.11            ug/mL    PASS     fitted
+ PK4                           secukinumab 150 mg q4w steady-state trough                               12-25          14.63            ug/mL    PASS     fitted
+ PK5                                       secukinumab terminal half-life                               22-32          26.17                d    PASS     fitted
+ PK6                                   tofacitinib t1/2 and 5 mg bid Cmax                     2.5-4 h / 30-55  3.22 h / 34.2        h / ng/mL    PASS     fitted
+ PK7                           upadacitinib 15 mg qd steady-state AUC0-24                             230-400          379.1          ng*h/mL    PASS     fitted
+ PK8               naproxen 500 mg bid average steady-state concentration                               50-90          72.66            ug/mL    PASS     fitted
+ PK9                       CRP half-life after complete IL-6 signal block                               15-23          19.01                h    PASS     fitted
+ VP1                       virtual trial population: mean baseline BASDAI                             6.0-6.8           6.37                     PASS     fitted
+  E1                                              placebo ASAS20, week 12                          24.5 +/- 8          28.62                %    PASS     fitted
+  E2                                           adalimumab ASAS20, week 12                         58.2 +/- 10             65                %    PASS     fitted
+  E3                                         adalimumab BASDAI50, week 12                         45.2 +/- 10          43.62                %    PASS     fitted
+  E4                                            placebo BASDAI50, week 12                          15.9 +/- 8          13.63                %    PASS     fitted
+  E5                                           etanercept ASAS20, week 12                         59.0 +/- 10          63.25                %    PASS   held out
+  E6                                   secukinumab 150 mg ASAS20, week 16                         61.0 +/- 10             65                %    PASS     fitted
+  E7                                              placebo ASAS20, week 16                          28.5 +/- 8             27                %    PASS     fitted
+  E8                                           adalimumab ASAS40, week 16                         36.0 +/- 10          34.12                %    PASS   held out
+  E9                                              placebo ASAS40, week 16                          15.0 +/- 8          10.12                %    PASS   held out
+ E10                                 tofacitinib 5 mg bid ASAS20, week 16                         56.4 +/- 10          69.38                %    FAIL   held out
+ E11                                 tofacitinib 5 mg bid ASAS40, week 16                         40.6 +/- 10          34.88                %    PASS   held out
+ E12                                   upadacitinib 15 mg ASAS40, week 14                         52.0 +/- 10             45                %    PASS   held out
+ E13                               upadacitinib - placebo ASAS40, week 14                          26 (13-40)          36.12         % points    PASS   held out
+ E14 risankizumab 180 mg - placebo ASAS40, week 12 (IL-23 blockade fails)                -2.5 (-21.8 to 17.0)          1.375         % points    PASS   held out
+ E15                      IL-6R blockade: CRP falls but ASAS20 gain small dASAS20 9.8 (n.s.); CRP ratio < 0.4     0.0 / 0.18 % points / ratio    PASS   held out
+ E16                                      NSAID - placebo ASAS20, 6 weeks                       25 (49 vs 24)          34.25         % points    PASS   held out
+ E17                     adalimumab median CRP ratio to baseline, week 12                            0.25-0.6         0.4478            ratio    PASS   held out
+ E18  adalimumab ASDAS clinically important improvement (>= 1.1), week 12                               40-70             61                %    PASS   held out
+  M1                            untreated mean mSASSS change over 2 years                             1.3-2.6          2.299            units    PASS     fitted
+  M2       TNFi / untreated mSASSS ratio, first 2 years (no early effect)                            0.8-1.15         0.9768            ratio    PASS   held out
+  M3                        TNFi / untreated mSASSS rate ratio, years 4-8                             0.4-0.7         0.6003            ratio    PASS     fitted
+  M4                              secukinumab / NSAID 2-year mSASSS ratio                0.62 (n.s.; 0.4-1.4)          1.193            ratio    PASS   held out
+  M5         continuous NSAID / untreated 2-year mSASSS ratio (contested)      0.27 (Wanders) to ~1 (ENRADAS)         0.7314            ratio    PASS   held out
+  M6                      untreated 2-year mSASSS per baseline ASDAS unit                      0.72 (0.3-1.2)         0.1561      units/ASDAS    FAIL   held out
+  M7                               lumbar BMD change on TNFi over 2 years               +1 to +6 (assumption)          2.564                %    PASS assumption
+
+40/42 checks pass
+
+Virtual-trial rates (N = 800):
+    key  arm week   n BASDAI0 dBASDAI CRP0_med CRP_ratio ASDAS0 dASDAS ASAS20 ASAS40 BASDAI50 ASDAS_CII ASDAS_ID ENT_ratio
+  PBO12  PBO   12 800    6.36   -1.11     11.4     1.000   3.59 -0.356  0.286 0.0975    0.136    0.1087  0.00375     1.000
+  ADA12  ADA   12 800    6.36   -2.83     11.4     0.448   3.59 -1.298  0.650 0.3775    0.436    0.6100  0.04875     0.506
+  ETA12  ETA   12 800    6.36   -2.77     11.4     0.464   3.59 -1.262  0.632 0.3613    0.424    0.5837  0.04500     0.523
+  PBO16  PBO   16 800    6.36   -1.11     11.4     1.000   3.57 -0.331  0.270 0.1013    0.126    0.0988  0.00250     1.000
+  SEC16  SEC   16 800    6.36   -2.80     11.4     0.637   3.57 -1.083  0.650 0.3325    0.404    0.4675  0.02500     0.524
+  TOF16  TOF   16 800    6.36   -2.93     11.4     0.420   3.57 -1.326  0.694 0.3488    0.426    0.6462  0.05500     0.478
+  ADA16  ADA   16 800    6.36   -2.84     11.4     0.447   3.57 -1.270  0.657 0.3412    0.427    0.5900  0.05125     0.504
+  PBO14  PBO   14 800    6.33   -1.08     11.4     1.000   3.58 -0.330  0.286 0.0887    0.121    0.0875  0.00375     1.000
+  UPA14  UPA   14 800    6.33   -3.29     11.4     0.320   3.58 -1.583  0.743 0.4500    0.552    0.7762  0.11375     0.367
+  RZB12  RZB   12 800    6.36   -1.36     11.4     0.932   3.59 -0.470  0.330 0.1113    0.160    0.1350  0.00375     0.922
+   NAP6  NAP    6 800    6.35   -2.58     11.4     1.000   3.58 -0.795  0.608 0.2838    0.341    0.2750  0.01375     0.885
+   PBO6  PBO    6 800    6.35   -1.07     11.4     1.000   3.58 -0.321  0.265 0.0838    0.111    0.1025  0.00125     1.000
+ IL6R12 IL6R   12 800    6.36   -1.11     11.4     0.179   3.59 -1.163  0.286 0.0975    0.136    0.5200  0.04875     1.000
+
+Mean mSASSS change and lumbar BMD (N = 300, 8 years):
+ arm year   dMS   BMD
+ ADA    0 0.000 0.913
+ ADA    1 1.173 0.928
+ ADA    2 2.245 0.937
+ ADA    3 3.193 0.942
+ ADA    4 4.034 0.944
+ ADA    5 4.793 0.945
+ ADA    6 5.495 0.946
+ ADA    7 6.157 0.947
+ ADA    8 6.793 0.947
+ NAP    0 0.000 0.913
+ NAP    1 0.849 0.913
+ NAP    2 1.681 0.913
+ NAP    3 2.493 0.913
+ NAP    4 3.287 0.913
+ NAP    5 4.068 0.913
+ NAP    6 4.840 0.913
+ NAP    7 5.606 0.913
+ NAP    8 6.367 0.913
+ PBO    0 0.000 0.913
+ PBO    1 1.149 0.913
+ PBO    2 2.299 0.913
+ PBO    3 3.448 0.913
+ PBO    4 4.597 0.913
+ PBO    5 5.746 0.913
+ PBO    6 6.896 0.913
+ PBO    7 8.045 0.913
+ PBO    8 9.194 0.913
+ SEC    0 0.000 0.913
+ SEC    1 1.046 0.932
+ SEC    2 2.005 0.943
+ SEC    3 2.859 0.949
+ SEC    4 3.624 0.952
+ SEC    5 4.321 0.954
+ SEC    6 4.971 0.955
+ SEC    7 5.589 0.955
+ SEC    8 6.186 0.956

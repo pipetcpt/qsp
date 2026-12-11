@@ -1,631 +1,327 @@
-##############################################################################
-# Ankylosing Spondylitis (AS) — QSP Model
-# mrgsolve ODE-based PK/PD model
-#
-# Model structure:
-#   PK  : Adalimumab (ADA), Secukinumab (SEC), Tofacitinib (TOF),
-#          Upadacitinib (UPA), Etanercept (ETA), NSAIDs
-#   PD  : TNF-α, IL-17A, IL-23, IL-6, RANKL/OPG, CRP,
-#          Osteoclast activity, Bone Formation (syndesmophyte),
-#          Bone Erosion, BASDAI, ASDAS-CRP, mSASSS
-#
-# Clinical trial calibration:
-#   ATLAS (ADA), MEASURE1/2 (SEC), GO-RAISE (GLM→ADA proxy),
-#   SELECT-AXIS 1/2 (UPA), COAST-V (IXE→SEC proxy)
-#
-# References: see as_references.md
-##############################################################################
+##  Ankylosing Spondylitis (AS / radiographic axial SpA) — QSP / PK-PD model
+##  ============================================================================
+##  Version  : v2.0 (2026-12-11 validation rebuild; v1 did not compile and,
+##             once patched, had no steady state — see as_validation_report.md)
+##  Engine   : mrgsolve (>= 1.5). This file is a pure mrgsolve model
+##             specification. Load it with
+##                 source("as_sim.R"); mod <- as_load_model()
+##             or  mrgsolve::mread_file("as_mrgsolve_model.R", project = ".")
+##
+##  Disease  : HLA-B27 / gut-dysbiosis-driven type-3 immunity at the enthesis.
+##             A patient-level drive D (HLA-B27 misfolding/UPR, ERAP1, microbial
+##             translocation) raises IL-23 and macrophage TNF. IL-17A comes from
+##             two sources: IL-23-dependent Th17 cells and IL-23-INDEPENDENT
+##             innate producers (gamma-delta T, ILC3, MAIT) that dominate in the
+##             axial enthesis — which is why IL-23 blockade fails in AS while
+##             IL-17A blockade works. TNF and IL-17A act together on the
+##             entheseal/osteitic lesion (multiplicative co-dependence), drive
+##             IL-6 -> hepatic CRP, RANKL -> osteoclasts -> systemic bone loss,
+##             and COX-2/PGE2 -> inflammatory back pain. Resolving osteitis
+##             leaves fat-metaplasia "repair tissue" that ossifies under
+##             Wnt/BMP and PGE2-EP4 signalling into syndesmophytes (mSASSS);
+##             TNF-induced DKK1 brakes that Wnt signal ("TNF brake" hypothesis).
+##
+##  Time     : days.  Drug amounts mg, volumes L -> mg/L (= ug/mL); the oral
+##             small molecules are reported in ng/mL.
+##  Scale    : cytokine/lesion states are dimensionless "excess activity",
+##             0 = healthy, 1 = typical untreated AS (D = 1). Untreated
+##             patients start at an exact closed-form steady state (SSINIT = 1).
+##             mSASSS (cumulative by definition) is the only drifting state.
+##
+##  33 ODE compartments
+##    PK (15): adalimumab SC/central, etanercept SC/central, secukinumab
+##             SC/central/peripheral, risankizumab SC/central, tofacitinib
+##             gut/central, upadacitinib gut/central, naproxen gut/central
+##    PD (18): IL23, TH17, INN (innate IL-17 producers), IL17, TNF, IL6, CRP,
+##             ENT (entheseal osteitis), PGE2, SYM (symptom burden, BASDAI
+##             scale), DKK1, LES (slow lesion memory), FM (fat metaplasia /
+##             repair tissue), MSASSS, RANKL, OC, BMD (lumbar, fraction of
+##             young-adult mean), PLB (placebo/context response)
+##
+##  Calibration (see as_validation.R; PMIDs in as_references.md):
+##    fitted  : ATLAS (adalimumab, ASAS20/40 wk12), MEASURE 2 (secukinumab
+##              150 mg SC, wk16), placebo arms, CRP t1/2 19 h, adalimumab /
+##              etanercept / secukinumab / tofacitinib / upadacitinib /
+##              naproxen exposure from labels and population PK.
+##    held out: Davis 2003 (etanercept), Deodhar 2021 (tofacitinib),
+##              SELECT-AXIS 1 (upadacitinib), Baeten 2018 (risankizumab, null),
+##              BUILDER-1/ALIGN (IL-6R blockade, null), ATLAS/OASIS and SURPASS
+##              2-year mSASSS, Haroon 2013 long-term TNFi effect.
+##  ============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
+$PROB Ankylosing spondylitis QSP v2 (days)
 
-# ─────────────────────────────────────────────────────────────────────────────
-# MODEL CODE
-# ─────────────────────────────────────────────────────────────────────────────
-as_model_code <- '
-$PROB Ankylosing Spondylitis QSP Model — 22-compartment PK/PD
+$PARAM @annotated
+// ---- patient ---------------------------------------------------------------
+D      : 1.0   : disease drive (HLA-B27/UPR/dysbiosis); 1 = typical active AS (-)
+CRPH   : 1.0   : CRP without AS inflammation (mg/L)
+CRPA   : 11.0  : CRP rise per unit IL-6 signal (mg/L); patient-specific
+BFLOOR : 1.0   : non-inflammatory symptom floor (BASDAI units)
+BSPAN  : 6.5   : inflammatory symptom span at ENT = PGE2 = 1 (BASDAI units)
+PROG   : 1.0   : individual structural-progression factor (baseline syndesmophytes)
+MS0    : 10    : baseline mSASSS (0-72)
+PMAX   : 0.17  : maximal placebo/context symptom relief (fraction)
+SSINIT : 1     : 1 = start untreated states at the closed-form steady state
+// ---- adalimumab (label; Css trough ~5 ug/mL at 40 mg q2w) -------------------
+KA_ADA : 0.45  : absorption (1/d); tmax ~5 d
+BIO_ADA  : 0.64  : SC bioavailability
+CL_ADA : 0.30  : clearance (L/d)
+V_ADA  : 6.0   : volume (L); t1/2 ~14 d
+EC_ADA : 0.7   : conc. for 50 % TNF neutralisation (ug/mL)
+// ---- etanercept (label; 50 mg qw Cmax 2.4, Cmin 1.2 ug/mL) -------------------
+KA_ETA : 0.60  : absorption (1/d)
+BIO_ETA  : 0.76  : SC bioavailability
+CL_ETA : 3.0   : clearance (L/d)
+V_ETA  : 13.0  : volume (L); t1/2 ~3 d
+EC_ETA : 0.25  : (ug/mL)
+// ---- secukinumab (Bruin 2017 population PK) ---------------------------------
+KA_SEC : 0.18  : absorption (1/d)
+BIO_SEC  : 0.73  : SC bioavailability
+CL_SEC : 0.19  : clearance (L/d)
+VC_SEC : 3.61  : central volume (L)
+Q_SEC  : 0.39  : intercompartmental clearance (L/d)
+VP_SEC : 2.87  : peripheral volume (L)
+EC_SEC : 5.0   : conc. for 50 % IL-17A neutralisation (ug/mL)
+// ---- risankizumab (label population PK) -------------------------------------
+KA_RZB : 0.24  : absorption (1/d)
+BIO_RZB  : 0.89  : SC bioavailability
+CL_RZB : 0.31  : clearance (L/d)
+V_RZB  : 11.2  : volume (L); t1/2 ~25 d
+EC_RZB : 0.3   : conc. for 50 % IL-23 neutralisation (ug/mL)
+// ---- tofacitinib (label: V 87 L, t1/2 3.2 h, F 74 %) ------------------------
+KA_TOF : 40    : absorption (1/d); tmax ~1 h
+BIO_TOF  : 0.74  : oral bioavailability
+CL_TOF : 450   : clearance (L/d)
+V_TOF  : 87    : volume (L)
+IC_TOF : 14    : JAK1-pathway IC50 (ng/mL plasma, IL-6 pSTAT3 class)
+// ---- upadacitinib ER (Mohamed 2019: CL/F ~40 L/h) ---------------------------
+KA_UPA : 8     : absorption (1/d), extended release
+BIO_UPA  : 0.79  : oral bioavailability
+CL_UPA : 750   : clearance (L/d)
+V_UPA  : 166   : volume (L)
+IC_UPA : 6     : JAK1-pathway IC50 (ng/mL plasma)
+// ---- naproxen (label: V 0.16 L/kg, t1/2 14 h) -------------------------------
+KA_NAP : 24    : absorption (1/d)
+BIO_NAP  : 0.95  : oral bioavailability
+CL_NAP : 13.0  : clearance (L/d)
+V_NAP  : 11.0  : volume (L)
+EC_NAP : 12    : conc. for 50 % COX-2/PGE2 inhibition (ug/mL total)
+// ---- drug Emax --------------------------------------------------------------
+IMAX_TNF : 0.92 : max TNF neutralisation
+IMAX_17  : 0.92 : max IL-17A neutralisation
+IMAX_23  : 0.95 : max IL-23 neutralisation
+IMAX_COX : 0.90 : max PGE2 suppression
+IL6RB    : 0    : IL-6 receptor blockade fraction (tocilizumab/sarilumab knock-out)
+// ---- JAK1 inhibition reaches several nodes ----------------------------------
+FJ23  : 0.70  : share of IL-23R (JAK2/TYK2) signalling blocked at full JAK inh.
+FJIN  : 0.50  : share of innate IL-17 producer drive (IL-7/IL-2 gamma-c) blocked
+FJT   : 0.50  : share of TNF production (GM-CSF/IFN-g loop) blocked
+FJE   : 0.75  : direct entheseal effect (OSM/IFN-g/IL-22 on stroma)
+// ---- network weights --------------------------------------------------------
+W23   : 0.15  : share of axial IL-17A that is IL-23-dependent (Th17)
+W17T  : 0.40  : share of TNF production driven by IL-17A
+W6T   : 0.75  : share of IL-6 production driven by TNF (rest IL-17A)
+AT    : 0.45  : TNF exponent in the entheseal lesion drive
+A17   : 0.40  : IL-17A exponent in the entheseal lesion drive
+FNE   : 0.15  : PGE2 contribution to entheseal oedema (NSAID anti-inflammatory)
+PGM   : 0.30  : PGE2 share from mechanical/non-inflammatory stress
+WE    : 0.60  : symptom weight of lesion inflammation (rest PGE2/pain)
+// ---- bone -------------------------------------------------------------------
+WDK   : 0.50  : share of DKK1 driven by TNF signalling
+GDK   : 0.30  : Wnt sensitivity to DKK1 (TNF-brake strength; 0 = off)
+WPG   : 0.30  : PGE2-EP4 share of osteoproliferative signalling (NSAID hypothesis)
+MSR   : 1.00  : untreated mSASSS progression at D = PROG = 1 (units/yr)
+TLES  : 1.5   : lesion-memory time constant (yr)
+TFM   : 2.0   : fat-metaplasia turnover time constant (yr)
+AR    : 0.50  : RANKL rise per unit TNF/IL-17 signal
+KBF   : 0.0016: BMD recovery rate toward young-adult mean (1/d)
+KBR   : 0.00028: BMD resorption per unit excess osteoclast activity (1/d)
+// ---- turnover (1/d) ---------------------------------------------------------
+K23   : 0.7   : IL-23
+KTH   : 0.15  : Th17 cells
+KIN   : 0.30  : innate IL-17 producers
+K17   : 1.0   : IL-17A
+KTNF  : 2.0   : TNF
+KIL6  : 3.0   : IL-6
+KCRP  : 0.875 : CRP elimination, t1/2 19 h (Vigushin 1993)
+KENT  : 0.12  : entheseal osteitis resolution (MRI t1/2 ~6 d)
+KPG   : 2.0   : PGE2
+KSYM  : 0.25  : symptom equilibration
+KDK   : 0.10  : DKK1
+KRK   : 0.20  : RANKL
+KOC   : 0.05  : osteoclast pool
+KPL   : 0.12  : placebo-response onset (1/d)
 
-$PARAM
-// ── Drug Dosing Flags (0=off, 1=on) ──────────────────────────────────────
-USE_ADA   = 0   // Adalimumab 40 mg SC q2w
-USE_ETA   = 0   // Etanercept 50 mg SC qw
-USE_SEC   = 0   // Secukinumab 150 mg SC q4w (after loading)
-USE_TOF   = 0   // Tofacitinib 5 mg BID
-USE_UPA   = 0   // Upadacitinib 15 mg QD
-USE_NSAID = 0   // NSAID (naproxen equivalent)
-
-// ── Adalimumab PK (1-cmpt SC) ────────────────────────────────────────────
-ADA_dose  = 40     // mg
-ADA_ka    = 0.019  // /h  absorption rate constant
-ADA_F     = 0.64   // bioavailability
-ADA_CL    = 9.6    // mL/h  (0.23 L/d converted)
-ADA_V     = 7600   // mL
-ADA_MW    = 148000 // Da
-
-// ── Etanercept PK (1-cmpt SC) ────────────────────────────────────────────
-ETA_dose  = 50     // mg
-ETA_ka    = 0.048  // /h
-ETA_F     = 0.76
-ETA_CL    = 15.4   // mL/h
-ETA_V     = 7600   // mL
-ETA_MW    = 51234  // Da
-
-// ── Secukinumab PK (2-cmpt SC) ──────────────────────────────────────────
-SEC_dose  = 150    // mg
-SEC_ka    = 0.015  // /h
-SEC_F     = 0.73
-SEC_CL    = 4.8    // mL/h
-SEC_Vc    = 3600   // mL central
-SEC_Vp    = 2800   // mL peripheral
-SEC_Q     = 1.2    // mL/h inter-cmpt
-SEC_MW    = 147000 // Da
-
-// ── Tofacitinib PK (1-cmpt oral) ────────────────────────────────────────
-TOF_dose  = 5      // mg (BID → daily total handled via dosing)
-TOF_ka    = 1.5    // /h
-TOF_F     = 0.74
-TOF_CL    = 3500   // mL/h
-TOF_V     = 87000  // mL
-TOF_MW    = 312.4
-
-// ── Upadacitinib PK (1-cmpt oral) ───────────────────────────────────────
-UPA_dose  = 15     // mg QD
-UPA_ka    = 1.2    // /h
-UPA_F     = 0.79
-UPA_CL    = 8500   // mL/h
-UPA_V     = 96000  // mL
-UPA_MW    = 380.5
-
-// ── NSAID PK (naproxen proxy) ────────────────────────────────────────────
-NSAID_dose = 500   // mg BID
-NSAID_ka   = 0.5   // /h
-NSAID_F    = 0.99
-NSAID_CL   = 300   // mL/h
-NSAID_V    = 9600  // mL
-
-// ── Cytokine baseline levels (pg/mL) ─────────────────────────────────────
-TNF_base    = 18    // pg/mL (elevated vs healthy ~2 pg/mL)
-IL17_base   = 35    // pg/mL (elevated)
-IL23_base   = 25    // pg/mL
-IL6_base    = 12    // pg/mL
-CRP_base    = 15    // mg/L  (elevated AS vs <1 mg/L normal)
-
-// ── Cytokine turnover ─────────────────────────────────────────────────────
-kprod_TNF   = 0.25  // /h production rate scale
-kdeg_TNF    = 0.018 // /h degradation rate (t½~38h)
-kprod_IL17  = 0.30  // /h
-kdeg_IL17   = 0.012 // /h (t½~58h)
-kprod_IL23  = 0.20  // /h
-kdeg_IL23   = 0.015 // /h
-kprod_IL6   = 0.35  // /h
-kdeg_IL6    = 0.025 // /h (t½~28h)
-kprod_CRP   = 0.10  // /h (hepatic)
-kdeg_CRP    = 0.006 // /h (t½~115h, CRP t½ ~19h ← use 0.036)
-
-// ── RANKL/OPG dynamics ───────────────────────────────────────────────────
-RANKL_base  = 100   // arbitrary units
-OPG_base    = 80    // arbitrary units
-kprod_RANKL = 1.2   // /d
-kdeg_RANKL  = 0.012 // /h
-kprod_OPG   = 0.8   // /d
-kdeg_OPG    = 0.010 // /h
-
-// ── Osteoclast / Bone dynamics ───────────────────────────────────────────
-OC_base      = 1.0   // arbitrary units (osteoclast activity)
-kform_OC     = 0.005 // /h  osteoclast formation
-kdeg_OC      = 0.004 // /h  osteoclast apoptosis
-BF_base      = 1.0   // bone formation index (syndesmophyte)
-kform_BF     = 0.002 // /h  bone formation rate
-kdeg_BF      = 0.001 // /h
-Erosion_base = 0     // cumulative erosion score
-mSASSS_base  = 0     // structural score start
-
-// ── PD parameters ────────────────────────────────────────────────────────
-// Drug IC50 / Kd values (μg/mL or ng/mL)
-IC50_ADA_TNF    = 0.3    // μg/mL  Kd ~0.1 nM (~15 ng/mL ≈ 0.015 μg/mL); pop median
-IC50_ETA_TNF    = 0.5    // μg/mL
-IC50_SEC_IL17   = 0.08   // μg/mL  Kd ~140 pM
-IC50_TOF_JAK    = 35     // ng/mL  IC50 for JAK1/3
-IC50_UPA_JAK    = 10     // ng/mL  JAK1 selective
-IC50_NSAID_COX  = 2500   // ng/mL  COX-2 IC50 naproxen
-
-Emax_TNFi       = 0.85   // max TNF suppression
-Emax_IL17i      = 0.90
-Emax_JAKi       = 0.70   // JAKi effect on composite disease activity
-Emax_NSAID      = 0.50   // NSAID partial effect on pain/CRP
-
-// BASDAI / ASDAS parameters
-BASDAI_ss       = 6.8    // baseline BASDAI (active AS)
-ASDAS_ss        = 3.9    // baseline ASDAS-CRP
-Hill_DA         = 2.0    // Hill coefficient disease activity response
-
-// ── Covariate defaults ───────────────────────────────────────────────────
-WT       = 75    // kg  body weight
-SEX      = 1     // 1=male, 0=female (male-predominant disease)
-HLA_B27  = 1     // 1=positive (90%), 0=negative
-HLAB27_eff = 1.15 // fold-increase in disease severity if HLA-B27+
-
-$CMT
-// PK compartments
-ADA_SC    // Adalimumab SC depot
-ADA_C     // Adalimumab central
-ETA_SC    // Etanercept SC depot
-ETA_C     // Etanercept central
-SEC_SC    // Secukinumab SC depot
-SEC_C     // Secukinumab central
-SEC_P     // Secukinumab peripheral
-TOF_C     // Tofacitinib central
-UPA_C     // Upadacitinib central
-NSAID_C   // NSAID central
-
-// PD compartments
-TNF       // TNF-α (pg/mL)
-IL17A     // IL-17A (pg/mL)
-IL23      // IL-23 (pg/mL)
-IL6       // IL-6 (pg/mL)
-CRP       // CRP (mg/L)
-RANKL     // RANKL (AU)
-OPG       // OPG (AU)
-OC        // Osteoclast activity (AU)
-BF        // Bone formation index
-Erosion   // Cumulative bone erosion score
-mSASSS    // Modified Stoke AS Spine Score
-DiseaseAct// Composite disease activity (0–1 scale)
-
-$INIT
-ADA_SC    = 0
-ADA_C     = 0
-ETA_SC    = 0
-ETA_C     = 0
-SEC_SC    = 0
-SEC_C     = 0
-SEC_P     = 0
-TOF_C     = 0
-UPA_C     = 0
-NSAID_C   = 0
-TNF       = 18
-IL17A     = 35
-IL23      = 25
-IL6       = 12
-CRP       = 15
-RANKL     = 100
-OPG       = 80
-OC        = 1.0
-BF        = 1.0
-Erosion   = 0
-mSASSS    = 0
-DiseaseAct= 0.68
+$CMT @annotated
+ADA_SC : adalimumab SC depot (mg)
+ADA_C  : adalimumab central (mg)
+ETA_SC : etanercept SC depot (mg)
+ETA_C  : etanercept central (mg)
+SEC_SC : secukinumab SC depot (mg)
+SEC_C  : secukinumab central (mg)
+SEC_P  : secukinumab peripheral (mg)
+RZB_SC : risankizumab SC depot (mg)
+RZB_C  : risankizumab central (mg)
+TOF_G  : tofacitinib gut (mg)
+TOF_C  : tofacitinib central (mg)
+UPA_G  : upadacitinib gut (mg)
+UPA_C  : upadacitinib central (mg)
+NAP_G  : naproxen gut (mg)
+NAP_C  : naproxen central (mg)
+IL23   : IL-23 excess activity (-)
+TH17   : IL-23-dependent Th17 IL-17A output (-)
+INN    : IL-23-independent innate IL-17A output (-)
+IL17   : IL-17A excess (-)
+TNF    : TNF excess (-)
+IL6    : IL-6 excess (-)
+CRP    : C-reactive protein (mg/L)
+ENT    : entheseal osteitis / MRI inflammation (-)
+PGE2   : COX-2/PGE2 (-)
+SYM    : symptom burden, BASDAI scale before placebo (0-10)
+DKK1   : DKK1 relative to untreated typical (-)
+LES    : slow lesion memory (-)
+FM     : fat metaplasia / repair tissue (-)
+MSASSS : mSASSS (0-72)
+RANKL  : RANKL relative to healthy (-)
+OC     : osteoclast activity relative to healthy (-)
+BMD    : lumbar BMD, fraction of young-adult mean (-)
+PLB    : placebo/context response (fraction)
 
 $MAIN
-// ── PK rate constants ─────────────────────────────────────────────────────
-double ADA_ke  = ADA_CL / ADA_V;
-double ETA_ke  = ETA_CL / ETA_V;
-double SEC_ke  = SEC_CL / SEC_Vc;
-double TOF_ke  = TOF_CL / TOF_V;
-double UPA_ke  = UPA_CL / UPA_V;
-double NSAID_ke = NSAID_CL / NSAID_V;
-
-// Convert plasma concentrations to μg/mL (mrgsolve uses mg/mL default)
-// ADA_C in mg/mL → multiply by 1000 for μg/mL
-double ADA_Cp  = ADA_C * 1000 / ADA_V * ADA_V;  // mg/L = μg/mL
-double ETA_Cp  = ETA_C * 1000 / ETA_V * ETA_V;
-double SEC_Cp  = SEC_C / SEC_Vc;    // μg/mL (amount/volume in mL → mg/mL × 1000 = μg/mL)
-
-// Actual plasma concentrations (μg/mL)
-double Cp_ADA  = ADA_C / ADA_V * 1e6;  // amount in mg → conc in μg/mL
-double Cp_ETA  = ETA_C / ETA_V * 1e6;
-double Cp_SEC  = SEC_C / SEC_Vc * 1e6;
-double Cp_TOF  = TOF_C / TOF_V * 1e6;  // ng/mL (MW-adjusted not needed here, use direct)
-double Cp_UPA  = UPA_C / UPA_V * 1e6;
-double Cp_NSAID= NSAID_C / NSAID_V * 1e6;
-
-// Effective concentrations (Cp in units matching IC50)
-// ADA, ETA, SEC: μg/mL; TOF, UPA: ng/mL (convert pg→ng for ng/mL)
-double cADA    = USE_ADA  ? Cp_ADA              : 0.0;
-double cETA    = USE_ETA  ? Cp_ETA              : 0.0;
-double cSEC    = USE_SEC  ? Cp_SEC              : 0.0;
-double cTOF    = USE_TOF  ? Cp_TOF              : 0.0;
-double cUPA    = USE_UPA  ? Cp_UPA              : 0.0;
-double cNSAID  = USE_NSAID? Cp_NSAID            : 0.0;
-
-// ── Drug inhibitory effects (Emax model) ─────────────────────────────────
-double Inh_TNFi  = Emax_TNFi  * (cADA + cETA) / (IC50_ADA_TNF + cADA + cETA + 1e-10);
-double Inh_IL17i = Emax_IL17i * cSEC / (IC50_SEC_IL17 + cSEC + 1e-10);
-double Inh_JAKi  = Emax_JAKi  * (cTOF/IC50_TOF_JAK + cUPA/IC50_UPA_JAK) /
-                   (1 + cTOF/IC50_TOF_JAK + cUPA/IC50_UPA_JAK + 1e-10);
-double Inh_NSAID = Emax_NSAID * cNSAID / (IC50_NSAID_COX + cNSAID + 1e-10);
-
-// HLA-B27 effect on disease severity
-double HLA_factor = HLA_B27 ? HLAB27_eff : 1.0;
-
-// ── Cytokine cross-talk amplification factors ─────────────────────────────
-// IL-23 drives Th17 → IL-17A production
-double IL23_drv = IL23 / (IL23_base + IL23);
-// IL-17A amplifies TNF through NF-kB
-double IL17_amp = 1 + 0.3 * IL17A / (IL17_base + IL17A);
-// TNF amplifies IL-6
-double TNF_amp  = 1 + 0.5 * TNF  / (TNF_base  + TNF);
-// IL-6 drives CRP
-double IL6_drv  = IL6 / IL6_base;
-
-// ── RANKL:OPG ratio effect on osteoclast activity ────────────────────────
-double RANKL_OPG_ratio = (RANKL + 1e-10) / (OPG + 1e-10);
-// TNF upregulates RANKL, downregulates OPG
-double TNF_RANKL_eff = 1 + 0.4 * TNF / (TNF_base + TNF);
-double TNF_OPG_eff   = 1 / (1 + 0.3 * TNF / (TNF_base + TNF));
-
-// Composite disease activity (0–1): weighted sum of cytokines
-double DA_raw = 0.4 * TNF/TNF_base + 0.4 * IL17A/IL17_base + 0.2 * IL6/IL6_base;
-double DA_norm = DA_raw / 3.0;  // normalize ~1 at baseline
+// closed-form untreated steady state for this patient
+double ENT_ss = pow(D, AT + A17);
+double PG_ss  = PGM + (1.0 - PGM) * ENT_ss;
+double RK_ss  = 1.0 + AR * D;
+if (SSINIT == 1) {
+  IL23_0 = D; TH17_0 = D; INN_0 = D; IL17_0 = D; TNF_0 = D; IL6_0 = D;
+  CRP_0  = CRPH + CRPA * D;
+  ENT_0  = ENT_ss; PGE2_0 = PG_ss;
+  SYM_0  = BFLOOR + BSPAN * (WE * ENT_ss + (1.0 - WE) * PG_ss);
+  DKK1_0 = (1.0 - WDK) + WDK * D;
+  LES_0  = ENT_ss; FM_0 = ENT_ss;
+  MSASSS_0 = MS0;
+  RANKL_0 = RK_ss; OC_0 = RK_ss;
+  BMD_0  = KBF / (KBF + KBR * (RK_ss - 1.0));
+  PLB_0  = 0;
+}
+F_ADA_SC = BIO_ADA;
+F_ETA_SC = BIO_ETA;
+F_SEC_SC = BIO_SEC;
+F_RZB_SC = BIO_RZB;
+F_TOF_G  = BIO_TOF;
+F_UPA_G  = BIO_UPA;
+F_NAP_G  = BIO_NAP;
 
 $ODE
-// ── Adalimumab PK ─────────────────────────────────────────────────────────
-dxdt_ADA_SC = -ADA_ka * ADA_SC;
-dxdt_ADA_C  =  ADA_ka * ADA_SC * ADA_F - ADA_ke * ADA_C;
+// ---- concentrations ---------------------------------------------------------
+double cADA = ADA_C / V_ADA;            // ug/mL
+double cETA = ETA_C / V_ETA;
+double cSEC = SEC_C / VC_SEC;
+double cRZB = RZB_C / V_RZB;
+double cTOF = TOF_C / V_TOF * 1000.0;   // ng/mL
+double cUPA = UPA_C / V_UPA * 1000.0;
+double cNAP = NAP_C / V_NAP;            // ug/mL
 
-// ── Etanercept PK ─────────────────────────────────────────────────────────
-dxdt_ETA_SC = -ETA_ka * ETA_SC;
-dxdt_ETA_C  =  ETA_ka * ETA_SC * ETA_F - ETA_ke * ETA_C;
+// ---- drug effects -------------------------------------------------------------
+double oT   = cADA / EC_ADA + cETA / EC_ETA;
+double ITNF = IMAX_TNF * oT / (1.0 + oT);
+double I17  = IMAX_17 * cSEC / (EC_SEC + cSEC);
+double I23  = IMAX_23 * cRZB / (EC_RZB + cRZB);
+double oJ   = cTOF / IC_TOF + cUPA / IC_UPA;
+double J    = oJ / (1.0 + oJ);
+double ICOX = IMAX_COX * cNAP / (EC_NAP + cNAP);
 
-// ── Secukinumab PK (2-cmpt) ───────────────────────────────────────────────
-dxdt_SEC_SC = -SEC_ka * SEC_SC;
-dxdt_SEC_C  =  SEC_ka * SEC_SC * SEC_F
-              - SEC_ke * SEC_C
-              - (SEC_Q / SEC_Vc) * SEC_C
-              + (SEC_Q / SEC_Vp) * SEC_P;
-dxdt_SEC_P  =  (SEC_Q / SEC_Vc) * SEC_C - (SEC_Q / SEC_Vp) * SEC_P;
+// ---- signals ------------------------------------------------------------------
+double S23  = IL23 * (1.0 - I23) * (1.0 - FJ23 * J);
+double S17  = IL17 * (1.0 - I17);
+double STNF = TNF * (1.0 - ITNF);
+double S6   = IL6 * (1.0 - J) * (1.0 - IL6RB);
+double lesion = pow(STNF, AT) * pow(S17, A17) * (1.0 - FJE * J) * (1.0 - FNE * ICOX);
+double Wnt  = pow(DKK1, -GDK) * ((1.0 - WPG) + WPG * PGE2);
+double rel  = LES - ENT; if (rel < 0) rel = 0;
 
-// ── Tofacitinib PK ────────────────────────────────────────────────────────
-dxdt_TOF_C  =  TOF_ka * TOF_dose * TOF_F - TOF_ke * TOF_C;
-// Note: TOF_C receives continuous input here (oral bolus handled via event)
+// ---- PK -----------------------------------------------------------------------
+dxdt_ADA_SC = -KA_ADA * ADA_SC;
+dxdt_ADA_C  =  KA_ADA * ADA_SC - CL_ADA / V_ADA * ADA_C;
+dxdt_ETA_SC = -KA_ETA * ETA_SC;
+dxdt_ETA_C  =  KA_ETA * ETA_SC - CL_ETA / V_ETA * ETA_C;
+dxdt_SEC_SC = -KA_SEC * SEC_SC;
+dxdt_SEC_C  =  KA_SEC * SEC_SC - (CL_SEC + Q_SEC) / VC_SEC * SEC_C + Q_SEC / VP_SEC * SEC_P;
+dxdt_SEC_P  =  Q_SEC / VC_SEC * SEC_C - Q_SEC / VP_SEC * SEC_P;
+dxdt_RZB_SC = -KA_RZB * RZB_SC;
+dxdt_RZB_C  =  KA_RZB * RZB_SC - CL_RZB / V_RZB * RZB_C;
+dxdt_TOF_G  = -KA_TOF * TOF_G;
+dxdt_TOF_C  =  KA_TOF * TOF_G - CL_TOF / V_TOF * TOF_C;
+dxdt_UPA_G  = -KA_UPA * UPA_G;
+dxdt_UPA_C  =  KA_UPA * UPA_G - CL_UPA / V_UPA * UPA_C;
+dxdt_NAP_G  = -KA_NAP * NAP_G;
+dxdt_NAP_C  =  KA_NAP * NAP_G - CL_NAP / V_NAP * NAP_C;
 
-// ── Upadacitinib PK ───────────────────────────────────────────────────────
-dxdt_UPA_C  =  UPA_ka * UPA_dose * UPA_F - UPA_ke * UPA_C;
+// ---- type-3 immunity ------------------------------------------------------------
+dxdt_IL23 = K23 * (D - IL23);
+dxdt_TH17 = KTH * (S23 - TH17);
+dxdt_INN  = KIN * (D * (1.0 - FJIN * J) - INN);
+dxdt_IL17 = K17 * (W23 * TH17 + (1.0 - W23) * INN - IL17);
+dxdt_TNF  = KTNF * (((1.0 - W17T) * D + W17T * S17) * (1.0 - FJT * J) - TNF);
+dxdt_IL6  = KIL6 * (W6T * STNF + (1.0 - W6T) * S17 - IL6);
+dxdt_CRP  = KCRP * (CRPH + CRPA * S6 - CRP);
 
-// ── NSAID PK ──────────────────────────────────────────────────────────────
-dxdt_NSAID_C = NSAID_ka * NSAID_dose * NSAID_F - NSAID_ke * NSAID_C;
+// ---- lesion and symptoms ------------------------------------------------------------
+dxdt_ENT  = KENT * (lesion - ENT);
+dxdt_PGE2 = KPG * ((PGM + (1.0 - PGM) * ENT) * (1.0 - ICOX) - PGE2);
+dxdt_SYM  = KSYM * (BFLOOR + BSPAN * (WE * ENT + (1.0 - WE) * PGE2) - SYM);
+dxdt_PLB  = KPL * (PMAX - PLB);
 
-// ── TNF-α dynamics ────────────────────────────────────────────────────────
-// Production: basal + IL-17 amplification + HLA-B27 effect
-// Degradation: natural turnover + drug suppression
-double prod_TNF = kprod_TNF * TNF_base * IL17_amp * HLA_factor;
-double deg_TNF  = kdeg_TNF * TNF * (1 + Inh_TNFi + 0.3 * Inh_JAKi);
-dxdt_TNF = prod_TNF - deg_TNF;
+// ---- new bone formation (TNF brake + repair-tissue hypothesis) ------------------------
+dxdt_DKK1 = KDK * ((1.0 - WDK) + WDK * STNF - DKK1);
+dxdt_LES  = (ENT - LES) / (TLES * 365.0);
+dxdt_FM   = (rel + ENT - FM) / (TFM * 365.0);
+dxdt_MSASSS = MSR / 365.0 * PROG * FM * Wnt;
 
-// ── IL-17A dynamics ───────────────────────────────────────────────────────
-double prod_IL17 = kprod_IL17 * IL17_base * (1 + 0.6 * IL23_drv) * HLA_factor;
-double deg_IL17  = kdeg_IL17 * IL17A * (1 + Inh_IL17i + 0.2 * Inh_JAKi);
-dxdt_IL17A = prod_IL17 - deg_IL17;
-
-// ── IL-23 dynamics ────────────────────────────────────────────────────────
-double prod_IL23 = kprod_IL23 * IL23_base;
-double deg_IL23  = kdeg_IL23 * IL23 * (1 + 0.4 * Inh_JAKi);
-dxdt_IL23 = prod_IL23 - deg_IL23;
-
-// ── IL-6 dynamics ─────────────────────────────────────────────────────────
-double prod_IL6 = kprod_IL6 * IL6_base * TNF_amp;
-double deg_IL6  = kdeg_IL6 * IL6 * (1 + 0.5 * Inh_JAKi);
-dxdt_IL6 = prod_IL6 - deg_IL6;
-
-// ── CRP dynamics (hepatic acute phase, t½~19h) ───────────────────────────
-double prod_CRP = kprod_CRP * CRP_base * IL6_drv;
-double kdeg_CRP_eff = 0.036;  // /h  t½~19h for CRP
-double deg_CRP  = kdeg_CRP_eff * CRP;
-dxdt_CRP = prod_CRP - deg_CRP;
-
-// ── RANKL dynamics ────────────────────────────────────────────────────────
-double prod_RANKL = kprod_RANKL / 24 * RANKL_base * TNF_RANKL_eff;
-double deg_RANKL  = kdeg_RANKL * RANKL * (1 + 0.3 * Inh_TNFi);
-dxdt_RANKL = prod_RANKL - deg_RANKL;
-
-// ── OPG dynamics ─────────────────────────────────────────────────────────
-double prod_OPG = kprod_OPG / 24 * OPG_base * TNF_OPG_eff;
-double deg_OPG  = kdeg_OPG * OPG;
-dxdt_OPG = prod_OPG - deg_OPG;
-
-// ── Osteoclast activity ──────────────────────────────────────────────────
-// Driven by RANKL:OPG ratio and TNF
-double stim_OC  = kform_OC * RANKL_OPG_ratio * (1 + 0.3 * TNF/TNF_base);
-double death_OC = kdeg_OC * OC * (1 + 0.4 * Inh_TNFi);
-dxdt_OC = stim_OC - death_OC;
-
-// ── Bone erosion (cumulative) ─────────────────────────────────────────────
-// Rate proportional to osteoclast activity
-dxdt_Erosion = 0.0003 * OC * (1 - 0.7 * Inh_TNFi);
-
-// ── Bone formation / syndesmophyte index ─────────────────────────────────
-// IL-17, BMP, Wnt drive new bone formation
-// TNFi can paradoxically allow more bone formation (DKK1 removal)
-double IL17_bone_drv = IL17A / IL17_base;
-double TNF_DKK1_inh  = 1 - 0.4 * Inh_TNFi;  // TNFi removes DKK1 block → more bone
-double prod_BF = kform_BF * (1 + 0.5 * IL17_bone_drv) * TNF_DKK1_inh;
-double deg_BF  = kdeg_BF * BF;
-dxdt_BF = prod_BF - deg_BF;
-
-// ── mSASSS (cumulative structural progression) ───────────────────────────
-// Driven by bone formation index; IL-17i reduces more than TNFi
-double mSASSS_rate = 0.00015 * BF * (1 - 0.5 * Inh_IL17i - 0.3 * Inh_TNFi);
-dxdt_mSASSS = mSASSS_rate;
-
-// ── Composite disease activity (continuous variable for BASDAI/ASDAS) ────
-double DA_new = DA_norm * (1 - 0.8 * Inh_TNFi) * (1 - 0.7 * Inh_IL17i) *
-                (1 - 0.6 * Inh_JAKi) * (1 - 0.4 * Inh_NSAID);
-// Rate of change (slow adaptation, Kout model)
-dxdt_DiseaseAct = 0.01 * (DA_new - DiseaseAct);
+// ---- systemic bone loss ---------------------------------------------------------------
+dxdt_RANKL = KRK * (1.0 + AR * (0.5 * STNF + 0.5 * S17) - RANKL);
+dxdt_OC    = KOC * (RANKL - OC);
+dxdt_BMD   = KBF * (1.0 - BMD) - KBR * (OC - 1.0) * BMD;
 
 $TABLE
-// ── PK outputs ────────────────────────────────────────────────────────────
-// Convert amount (mg) to μg/mL: amount / volume * 1000
-double ADA_ugmL  = ADA_C  / ADA_V  * 1e6;   // μg/mL (mg/mL × 1000)
-double ETA_ugmL  = ETA_C  / ETA_V  * 1e6;
-double SEC_ugmL  = SEC_C  / SEC_Vc * 1e6;
-double TOF_ngmL  = TOF_C  / TOF_V  * 1e9;   // ng/mL
-double UPA_ngmL  = UPA_C  / UPA_V  * 1e9;
+double C_ADA = ADA_C / V_ADA;
+double C_ETA = ETA_C / V_ETA;
+double C_SEC = SEC_C / VC_SEC;
+double C_RZB = RZB_C / V_RZB;
+double C_TOF = TOF_C / V_TOF * 1000.0;
+double C_UPA = UPA_C / V_UPA * 1000.0;
+double C_NAP = NAP_C / V_NAP;
+double oTt = C_ADA / EC_ADA + C_ETA / EC_ETA;
+double INH_TNF = IMAX_TNF * oTt / (1.0 + oTt);
+double INH_17  = IMAX_17 * C_SEC / (EC_SEC + C_SEC);
+double INH_23  = IMAX_23 * C_RZB / (EC_RZB + C_RZB);
+double oJt = C_TOF / IC_TOF + C_UPA / IC_UPA;
+double INH_JAK = oJt / (1.0 + oJt);
+double INH_COX = IMAX_COX * C_NAP / (EC_NAP + C_NAP);
+double BASDAI = SYM * (1.0 - PLB);
+if (BASDAI > 10) BASDAI = 10;
+// ASDAS-CRP (Lukas 2009) with all four patient items represented by the
+// symptom state: back pain, stiffness duration, PtGA ~ BASDAI; peripheral
+// pain/swelling ~ 0.5 x BASDAI
+double ASDAS = 0.121 * BASDAI + 0.058 * BASDAI + 0.110 * BASDAI +
+               0.073 * 0.5 * BASDAI + 0.579 * log(CRP + 1.0);
+double WNT = pow(DKK1, -GDK) * ((1.0 - WPG) + WPG * PGE2);
+double BMD_pct = 100.0 * BMD;
 
-// ── PD / efficacy outputs ─────────────────────────────────────────────────
-// BASDAI (0–10): rescale disease activity, calibrated to ATLAS/MEASURE trials
-double BASDAI_sim = BASDAI_ss * DiseaseAct / 0.68;
-BASDAI_sim = (BASDAI_sim < 0) ? 0 : (BASDAI_sim > 10) ? 10 : BASDAI_sim;
-
-// ASDAS-CRP = 0.121×total back pain + 0.058×duration_mornstiff + 0.110×PtGA +
-//              0.073×peripheral pain + 0.579×ln(CRP+1)
-// Simplified: function of CRP and disease activity
-double ASDAS_sim = 0.75 * DiseaseAct / 0.68 * ASDAS_ss;
-ASDAS_sim = (ASDAS_sim < 0) ? 0 : ASDAS_sim;
-
-// ASAS20 response probability (logistic) — calibrated to ATLAS wk12: 59% ADA vs 22% PBO
-// Calibrated: 50% response at BASDAI_sim = 3.0 on active drug
-double logit_ASAS20 = -2.2 + 3.5 * (BASDAI_ss - BASDAI_sim) / BASDAI_ss;
-double ASAS20_prob  = 1 / (1 + exp(-logit_ASAS20));
-
-double logit_ASAS40 = -3.5 + 3.5 * (BASDAI_ss - BASDAI_sim) / BASDAI_ss;
-double ASAS40_prob  = 1 / (1 + exp(-logit_ASAS40));
-
-// BASDAI50 response
-double BASDAI50_prob = (BASDAI_sim <= BASDAI_ss * 0.5) ? 1.0 : 0.0;
-
-// RANKL/OPG ratio
-double RANKL_OPG_out = RANKL / (OPG + 1e-10);
-
-// Drug effect summaries
-double Eff_TNFi  = Inh_TNFi;
-double Eff_IL17i = Inh_IL17i;
-double Eff_JAKi  = Inh_JAKi;
-
-$CAPTURE
-ADA_ugmL ETA_ugmL SEC_ugmL TOF_ngmL UPA_ngmL
-TNF IL17A IL23 IL6 CRP
-RANKL OPG RANKL_OPG_out
-OC Erosion BF mSASSS
-DiseaseAct BASDAI_sim ASDAS_sim
-ASAS20_prob ASAS40_prob BASDAI50_prob
-Eff_TNFi Eff_IL17i Eff_JAKi
-'
-
-# ─────────────────────────────────────────────────────────────────────────────
-# COMPILE MODEL
-# ─────────────────────────────────────────────────────────────────────────────
-as_mod <- mcode("AS_QSP", as_model_code)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# DOSING EVENTS helper
-# ─────────────────────────────────────────────────────────────────────────────
-make_doses <- function(drug = c("ADA","ETA","SEC","TOF","UPA","NSAID"),
-                       dur_wks = 52) {
-  drug <- match.arg(drug)
-  dur_h <- dur_wks * 7 * 24
-
-  if (drug == "ADA") {
-    # 40 mg SC q2w
-    times <- seq(0, dur_h - 1, by = 2 * 7 * 24)
-    ev(cmt = "ADA_SC", amt = 40, time = times)
-  } else if (drug == "ETA") {
-    # 50 mg SC qw
-    times <- seq(0, dur_h - 1, by = 7 * 24)
-    ev(cmt = "ETA_SC", amt = 50, time = times)
-  } else if (drug == "SEC") {
-    # 150 mg SC: loading wk0,1,2,3,4 then q4w
-    load  <- c(0, 1, 2, 3, 4) * 7 * 24
-    maint <- seq(4 * 7 * 24, dur_h - 1, by = 4 * 7 * 24)
-    all_t <- unique(c(load, maint))
-    ev(cmt = "SEC_SC", amt = 150, time = all_t)
-  } else if (drug == "TOF") {
-    # 5 mg BID: q12h
-    times <- seq(0, dur_h - 1, by = 12)
-    ev(cmt = "TOF_C", amt = 5 * 0.74, time = times)  # pre-absorbed
-  } else if (drug == "UPA") {
-    # 15 mg QD
-    times <- seq(0, dur_h - 1, by = 24)
-    ev(cmt = "UPA_C", amt = 15 * 0.79, time = times)
-  } else {
-    # NSAID 500 mg BID
-    times <- seq(0, dur_h - 1, by = 12)
-    ev(cmt = "NSAID_C", amt = 500 * 0.99, time = times)
-  }
-}
-
-# ─────────────────────────────────────────────────────────────────────────────
-# SIMULATION SCENARIOS
-# ─────────────────────────────────────────────────────────────────────────────
-sim_times <- seq(0, 52 * 7 * 24, by = 24)  # hourly for 52 weeks
-
-run_scenario <- function(drug_flag, dose_ev, label) {
-  par_update <- switch(drug_flag,
-    "ADA"   = list(USE_ADA   = 1),
-    "ETA"   = list(USE_ETA   = 1),
-    "SEC"   = list(USE_SEC   = 1),
-    "TOF"   = list(USE_TOF   = 1),
-    "UPA"   = list(USE_UPA   = 1),
-    "NSAID" = list(USE_NSAID = 1),
-    "PBO"   = list()
-  )
-  as_mod %>%
-    param(par_update) %>%
-    ev(dose_ev) %>%
-    mrgsim(end = max(sim_times), delta = 24) %>%
-    as_tibble() %>%
-    mutate(scenario = label, time_wk = time / (7 * 24))
-}
-
-# Placebo
-pbo_ev <- ev(amt = 0, time = 0, cmt = "ADA_SC")  # dummy event
-sim_pbo  <- run_scenario("PBO",   pbo_ev,             "Placebo")
-sim_ada  <- run_scenario("ADA",   make_doses("ADA"),  "Adalimumab 40mg q2w")
-sim_eta  <- run_scenario("ETA",   make_doses("ETA"),  "Etanercept 50mg qw")
-sim_sec  <- run_scenario("SEC",   make_doses("SEC"),  "Secukinumab 150mg")
-sim_tof  <- run_scenario("TOF",   make_doses("TOF"),  "Tofacitinib 5mg BID")
-sim_upa  <- run_scenario("UPA",   make_doses("UPA"),  "Upadacitinib 15mg QD")
-sim_nsaid<- run_scenario("NSAID", make_doses("NSAID"),"NSAID (naproxen)")
-
-all_sims <- bind_rows(sim_pbo, sim_ada, sim_eta, sim_sec,
-                      sim_tof, sim_upa, sim_nsaid)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# KEY RESULTS AT WEEK 24 AND 52
-# ─────────────────────────────────────────────────────────────────────────────
-wk24_results <- all_sims %>%
-  filter(abs(time_wk - 24) < 0.1) %>%
-  select(scenario, BASDAI_sim, ASDAS_sim, ASAS20_prob, ASAS40_prob,
-         CRP, TNF, IL17A, mSASSS) %>%
-  arrange(BASDAI_sim)
-
-wk52_results <- all_sims %>%
-  filter(abs(time_wk - 52) < 0.1) %>%
-  select(scenario, BASDAI_sim, ASDAS_sim, ASAS20_prob, ASAS40_prob,
-         CRP, mSASSS, Erosion) %>%
-  arrange(BASDAI_sim)
-
-cat("\n=== Week-24 Results ===\n")
-print(wk24_results)
-cat("\n=== Week-52 Results ===\n")
-print(wk52_results)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# COMPARISON TO CLINICAL TRIAL BENCHMARKS
-# ─────────────────────────────────────────────────────────────────────────────
-benchmarks <- tibble(
-  trial     = c("ATLAS wk24 (ADA)", "ATLAS wk24 (PBO)",
-                "MEASURE1 wk16 (SEC)", "MEASURE1 wk16 (PBO)",
-                "SELECT-AXIS1 wk14 (UPA)", "SELECT-AXIS1 wk14 (PBO)",
-                "COAST-V wk16 (IXE)", "COAST-V wk16 (PBO)"),
-  drug      = c("Adalimumab 40mg q2w", "Placebo",
-                "Secukinumab 150mg",   "Placebo",
-                "Upadacitinib 15mg QD","Placebo",
-                "Secukinumab 150mg",   "Placebo"),
-  ASAS20_obs = c(0.59, 0.22, 0.61, 0.29, 0.52, 0.26, 0.52, 0.18),
-  ASAS40_obs = c(0.45, 0.11, 0.36, 0.13, 0.40, 0.14, 0.48, 0.10),
-  BASDAI50_obs = c(0.50, 0.13, 0.40, 0.14, NA, NA, NA, NA)
-)
-
-cat("\n=== Clinical Trial Benchmarks ===\n")
-print(benchmarks)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# VISUALIZATION
-# ─────────────────────────────────────────────────────────────────────────────
-colors_scenarios <- c(
-  "Placebo"              = "#95A5A6",
-  "Adalimumab 40mg q2w"  = "#2E86C1",
-  "Etanercept 50mg qw"   = "#1A5276",
-  "Secukinumab 150mg"    = "#E74C3C",
-  "Tofacitinib 5mg BID"  = "#F39C12",
-  "Upadacitinib 15mg QD" = "#8E44AD",
-  "NSAID (naproxen)"     = "#27AE60"
-)
-
-# Fig 1: BASDAI over time
-p1 <- ggplot(all_sims, aes(x = time_wk, y = BASDAI_sim,
-                            color = scenario, linetype = scenario)) +
-  geom_line(linewidth = 1) +
-  geom_hline(yintercept = 4.0, linetype = "dotted", color = "gray40",
-             linewidth = 0.7) +
-  annotate("text", x = 50, y = 4.2, label = "BASDAI = 4 (high activity)",
-           size = 3, color = "gray40") +
-  scale_color_manual(values = colors_scenarios) +
-  scale_linetype_manual(values = c("solid","solid","dashed","dotdash",
-                                   "longdash","twodash","solid")) +
-  labs(title = "BASDAI Over 52 Weeks — AS QSP Model",
-       subtitle = "All biologics calibrated to phase 3 RCT endpoints",
-       x = "Time (weeks)", y = "BASDAI (0–10)",
-       color = "Scenario", linetype = "Scenario") +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "right")
-
-# Fig 2: CRP dynamics
-p2 <- ggplot(all_sims, aes(x = time_wk, y = CRP,
-                            color = scenario)) +
-  geom_line(linewidth = 1) +
-  geom_hline(yintercept = 5, linetype = "dotted", color = "red", linewidth = 0.7) +
-  annotate("text", x = 50, y = 5.8, label = "CRP = 5 mg/L", size = 3) +
-  scale_color_manual(values = colors_scenarios) +
-  labs(title = "C-Reactive Protein (CRP) Over Time",
-       x = "Time (weeks)", y = "CRP (mg/L)", color = "Scenario") +
-  theme_bw(base_size = 12)
-
-# Fig 3: TNF-α and IL-17A suppression
-p3 <- all_sims %>%
-  select(time_wk, scenario, TNF, IL17A) %>%
-  pivot_longer(c(TNF, IL17A), names_to = "cytokine", values_to = "conc") %>%
-  ggplot(aes(x = time_wk, y = conc, color = scenario, linetype = cytokine)) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = colors_scenarios) +
-  scale_linetype_manual(values = c("solid","dashed")) +
-  facet_wrap(~cytokine, scales = "free_y",
-             labeller = labeller(cytokine = c(TNF  = "TNF-α (pg/mL)",
-                                              IL17A = "IL-17A (pg/mL)"))) +
-  labs(title = "Key Cytokine Suppression Over 52 Weeks",
-       x = "Time (weeks)", y = "Concentration (pg/mL)",
-       color = "Scenario", linetype = "Cytokine") +
-  theme_bw(base_size = 12)
-
-# Fig 4: Structural progression (mSASSS)
-p4 <- ggplot(all_sims, aes(x = time_wk, y = mSASSS, color = scenario)) +
-  geom_line(linewidth = 1) +
-  scale_color_manual(values = colors_scenarios) +
-  labs(title = "Structural Progression (mSASSS) Over 52 Weeks",
-       subtitle = "IL-17i shows greater inhibition of syndesmophyte formation",
-       x = "Time (weeks)", y = "mSASSS (AU)", color = "Scenario") +
-  theme_bw(base_size = 12)
-
-# Fig 5: ASAS20/40 response probability at wk 24
-asas_bar <- all_sims %>%
-  filter(abs(time_wk - 24) < 0.1) %>%
-  select(scenario, ASAS20_prob, ASAS40_prob) %>%
-  pivot_longer(c(ASAS20_prob, ASAS40_prob),
-               names_to = "endpoint", values_to = "prob") %>%
-  mutate(endpoint = recode(endpoint,
-                           ASAS20_prob = "ASAS20",
-                           ASAS40_prob = "ASAS40"))
-
-p5 <- ggplot(asas_bar,
-             aes(x = reorder(scenario, -prob), y = prob * 100,
-                 fill = endpoint)) +
-  geom_bar(stat = "identity", position = "dodge") +
-  geom_hline(yintercept = c(22, 11), linetype = "dashed",
-             color = c("steelblue","tomato"), linewidth = 0.7) +
-  annotate("text", x = 6.5, y = 24, label = "PBO ASAS20=22%", size = 3) +
-  annotate("text", x = 6.5, y = 13, label = "PBO ASAS40=11%", size = 3) +
-  scale_fill_manual(values = c("ASAS20" = "#3498DB", "ASAS40" = "#E74C3C")) +
-  coord_flip() +
-  labs(title = "ASAS20/40 Response at Week 24",
-       subtitle = "Dashed lines = placebo rates from ATLAS trial",
-       x = NULL, y = "Response Rate (%)", fill = "Endpoint") +
-  theme_bw(base_size = 12)
-
-# Fig 6: RANKL:OPG ratio (bone remodeling biomarker)
-p6 <- ggplot(all_sims, aes(x = time_wk, y = RANKL_OPG_out, color = scenario)) +
-  geom_line(linewidth = 1) +
-  geom_hline(yintercept = 1.25, linetype = "dotted", color = "gray",
-             linewidth = 0.7) +
-  scale_color_manual(values = colors_scenarios) +
-  labs(title = "RANKL:OPG Ratio Over Time (Bone Remodeling)",
-       subtitle = "Higher ratio → more osteoclast activity",
-       x = "Time (weeks)", y = "RANKL:OPG Ratio", color = "Scenario") +
-  theme_bw(base_size = 12)
-
-cat("\nPlots created: p1 (BASDAI), p2 (CRP), p3 (Cytokines),",
-    "p4 (mSASSS), p5 (ASAS responses), p6 (RANKL:OPG)\n")
-cat("Use print(p1) through print(p6) to display.\n")
-cat("\nModel simulation complete. Use Shiny app (as_shiny_app.R) for interactive exploration.\n")
+$CAPTURE @annotated
+C_ADA   : adalimumab (ug/mL)
+C_ETA   : etanercept (ug/mL)
+C_SEC   : secukinumab (ug/mL)
+C_RZB   : risankizumab (ug/mL)
+C_TOF   : tofacitinib (ng/mL)
+C_UPA   : upadacitinib (ng/mL)
+C_NAP   : naproxen (ug/mL)
+INH_TNF : TNF neutralisation (fraction)
+INH_17  : IL-17A neutralisation (fraction)
+INH_23  : IL-23 neutralisation (fraction)
+INH_JAK : JAK1-pathway inhibition (fraction)
+INH_COX : PGE2 suppression (fraction)
+BASDAI  : BASDAI incl. placebo/context response (0-10)
+ASDAS   : ASDAS-CRP
+WNT     : Wnt/BMP osteoproliferative signal (-)
+BMD_pct : lumbar BMD (% young-adult mean)
