@@ -1,1469 +1,1011 @@
 # =====================================================================
-# Alagille Syndrome (ALGS) — mrgsolve QSP model
-#   Author : Claude Code Routine (2026-07-30)
+# Alagille syndrome (ALGS) — mrgsolve QSP model, v2
 #
-#   Scope  : JAG1 (94.3%) / NOTCH2 (2.5%) haploinsufficiency -> ductal
-#            plate malformation -> INTERLOBULAR BILE DUCT PAUCITY
-#            (duct : portal-tract ratio DPR < 0.9) -> a hard ceiling on
-#            biliary output -> chronic cholestasis -> pruritus,
-#            xanthoma, fat-soluble-vitamin failure, growth failure,
-#            biliary fibrosis, portal hypertension, transplant.
+#   v1  : Claude Code Routine, 2026-07-30 (44 ODEs)
+#   v2  : validation rewrite, 2026-12-11 (Claude Code, claude-opus-5-5)
+#         see algs_validation_report.md for what was wrong with v1.
 #
-#   PK/PD  : IBAT (ASBT / SLC10A2) inhibitors — maralixibat 380 ug/kg/d,
-#            odevixibat 120 ug/kg/d, linerixibat class; plus UDCA,
-#            cholestyramine, rifampicin, naltrexone, and the surgical
-#            comparator PEBD (partial external biliary diversion).
+#   Time unit : day.  Bile acid (BA) amounts in umol per kg body weight,
+#               so the model does not need a growth curve for the
+#               bile-acid system; drug doses are ug/kg as labelled.
 #
-# ---------------------------------------------------------------------
-#   WHY THIS MODEL IS BUILT THE WAY IT IS
+#   Structure (34 ODEs)
+#     IBAT inhibitor (4)   DPROX, DILE, RO, DSYS
+#     Bile acids     (5)   BAH hepatocyte, BAL proximal lumen, BAI ileal
+#                          lumen, BAC colon, BAS systemic
+#     Synthesis      (2)   FGF19 (ileal signal), CYP (CYP7A1 activity)
+#     Liver          (5)   DPR duct:portal-tract ratio, DUCTR ductular
+#                          reaction, HSC, FIB (0-4), BILI (mg/dL)
+#     Chemistry      (3)   GGTX, ALTX, LPX (lipoprotein X)
+#     Pruritus       (3)   ATX (autotaxin/LPA), ITCH (0-4), XAN
+#     Nutrition      (6)   VITD, VITE, VITK, VITA, IGF1, HTZ
+#     Portal HT      (1)   PLT
+#     Hazards        (5)   HQ itch-driven LT/diversion, HB bilirubin-driven
+#                          LT, HP clinically evident portal hypertension,
+#                          HD non-hepatic death, CUMEX cumulative load
 #
-#   ALGS cholestasis is not one quantity.  It is the collision of two
-#   fluxes that are set INDEPENDENTLY and that every clinical
-#   measurement mixes together:
+#   The one structural fact the model turns on:  the liver can export
+#   bile acid only as fast as its ducts carry it (saturable export with
+#   Vmax = duct capacity JCAP, which scales with DPR^2).  Whatever the
+#   ducts cannot carry is returned to blood and must leave the body in
+#   urine.  An ileal bile acid transporter (IBAT/ASBT) inhibitor works
+#   by converting part of the enterohepatic return into faecal loss, so
+#   its effect is bounded by how much bile actually reaches the gut,
+#   i.e. by duct capacity.
 #
-#     J_DUCT — how much bile the liver can physically push into the gut.
-#              Set developmentally by Notch dose; slowly repaired
-#              postnatally by ductular reaction; moved by NO drug here.
-#     R      — how much of that bile comes straight back.  The ONLY
-#              thing an IBAT inhibitor touches.
-#
-#   Everything below follows from writing those two separately.  Every
-#   number quoted is produced by running this file (run_all_algs()).
-#
-#   AXIS 1 — THE ENTEROHEPATIC FRACTION IS THE DRUGS CEILING, AND IT IS
-#            A DUCT PROPERTY, NOT A BILE-ACID PROPERTY.
-#     Define PHI_EHC = R / (S + R): the share of the hepatocytes
-#     bile-acid input that arrived back from the gut rather than being
-#     freshly made.  An ideal IBAT inhibitor removes PHI_EHC of that
-#     input and not one percent more.  In an unobstructed liver
-#     PHI_EHC = 0.98, because bile acid is recycled ~50 times per
-#     molecule synthesised.  Duct paucity caps biliary output, which caps
-#     R with it, and the model — calibrated ONLY to the ASSERT sBA ratio
-#     — puts the average trial patient at
-#        PHI_EHC = 0.42   (JCAP = J_DUCT/S = 1.99).
-#     Duct paucity has already destroyed more than half of the drugs
-#     target before the first dose is given.  Sweeping duct capacity
-#     moves the achievable 24-week sBA response monotonically from -92%
-#     (JCAP 6.1) to -9% (JCAP 0.38): the drug does not fail because the
-#     bile acids are too high, it fails because there are no ducts.
-#
-#   AXIS 2 — A HYPOTHESIS THE MODEL REJECTED, AND WHAT REPLACED IT.
-#     The design intent was that below some duct capacity an IBAT
-#     inhibitor would INVERT — blocking ASBT removes ileal FGF19,
-#     derepresses CYP7A1, and the newly synthesised bile acid would have
-#     no duct to leave by, so sBA would RISE on treatment.  The model
-#     says that does not happen, for a reason worth more than the
-#     hypothesis was: in ALGS the FGF19 signal is ALREADY floored before
-#     treatment (baseline FGF19 = 0.04 of normal, synthesis already
-#     derepressed 2.14-fold), so the synthesis reserve that would drive
-#     the inversion has been spent.  Blockade is therefore futile in
-#     severe paucity, not harmful.  The prediction that survives is a
-#     graded threshold, and it lands somewhere unexpected:
-#        response < 30%  below JCAP 1.25, i.e. bilirubin 5.42 mg/dL
-#        response < 15%  below JCAP 0.60, i.e. bilirubin 10.70 mg/dL
-#     GALA — a natural-history cohort, keyed on native liver survival,
-#     with no drug in it — split its prognostic strata at total
-#     bilirubin 5.0 and 10.0 mg/dL.  This model never saw those numbers.
-#     The RATIO of the two boundaries is 1.97 here and 2.00 in GALA, and
-#     unlike the boundaries themselves the ratio is completely
-#     independent of the one assumed calibration anchor (FAILURE 2).
-#     Two datasets with nothing in common appear to be measuring the same
-#     duct-capacity threshold from opposite directions.
-#
-#   AXIS 3 — ITCH IS NOT A BILE-ACID MEASUREMENT, AND THE ASSERT PLACEBO
-#            ARM PROVES IT ARITHMETICALLY.
-#     In ASSERT the placebo arms itch FELL by 0.8 of the 1.7 points the
-#     drug arm fell (47% of the on-drug improvement is not drug), while
-#     the placebo arms bile acids ROSE by 22 umol/L.  One axis has a
-#     large favourable placebo response, the other a negative one; they
-#     cannot be the same variable.  The consequence is quantitative:
-#        controlled slope (ASSERT)   = 0.9/113 = 0.0080 pts per umol/L
-#        uncontrolled slope (ASSERT) = 1.7/90  = 0.0189
-#        uncontrolled slope (ICONIC) = 1.6/96  = 0.0167
-#     The two SINGLE-ARM slopes agree with each other to 13% and are both
-#     ~2.1x the placebo-controlled truth, so any model calibrated on
-#     single-arm cholestasis data over-attributes itch to bile acids
-#     about two-fold.  This model carries the components separately and
-#     reproduces the controlled slope (0.0083 vs 0.0080 published) and
-#     the drug-attributable itch difference (-0.90 vs -0.90) exactly.
-#     A note on the psychophysics: fitting ASSERT REJECTED a logarithmic
-#     (Weber-Fechner) itch law.  Forced through a saturating 0-4 map with
-#     a baseline at 2.8, the trial demands a Stevens exponent of 1.66 —
-#     supralinear, which no itch psychophysics supports.  Treating the
-#     0-4 scale as a ceiling on the INSTRUMENT rather than on the
-#     sensation puts the operating point in the near-linear range and the
-#     solved exponent falls to 0.95.  The reported scale is not the
-#     latent variable, and pretending otherwise distorts the pharmacology.
-#
-#   AXIS 4 — THE SURVIVAL BENEFIT IS LARGER THAN ITS OWN BILE-ACID
-#            EFFECT CAN EXPLAIN.  The model reports the gap and does not
-#            close it.
-#     GALA supplies its own exposure-hazard gradient: relative to
-#     TB < 5.0 mg/dL the transplant hazard is 4.8x at 5-10 and 15.6x at
-#     >=10, which by stratum midpoints is a power law of exponent
-#     n = 1.5-1.85 (n = 1.85 reproduces the severe stratum best, 17.3 vs
-#     15.6 observed).  Running six years of maralixibat against this
-#     models own natural history at n = 1.85 gives HR = 0.414.  The
-#     published maralixibat-vs-GALA comparison reports HR = 0.305.  To
-#     reach 0.305 from the drugs own bile-acid effect the exponent would
-#     have to be ~2.9 — and n = 2.9 back-predicts a hazard ratio of 87
-#     for the GALA TB >= 10 stratum where 15.6 was observed, a 5.6-fold
-#     over-shoot.  No single exponent fits both.  A residual hazard ratio
-#     of 0.305/0.414 = 0.74 is therefore NOT explained by bile acids.
-#     Worse, gamma frailty (see below) ATTENUATES population hazard
-#     ratios toward 1 over time, so the individual-level effect implied
-#     by an observed population HR of 0.305 is larger still and the gap
-#     widens.  The candidates — six-year drug-persistence selection
-#     against a comparator matched on baseline labs only, a
-#     bile-acid-independent benefit, or curvature the cross-sectional
-#     strata cannot see — are not separable by any published data.  The
-#     model ships with n = 1.6 so that it UNDER-predicts the trial;
-#     scenario 12 sweeps n and prints both errors side by side.
-#
-#   AXIS 5 — WHERE IN THE GUT A DRUG ACTS DECIDES WHETHER IT STARVES THE
-#            CHILD.
-#     ASBT sits in the TERMINAL ILEUM, downstream of the duodenal
-#     micellar window where fat and vitamins A/D/E/K are absorbed.  At
-#     steady state a duct-limited liver delivers J_DUCT to the duodenum
-#     whatever ASBT is doing.  Over two years in severe paucity the model
-#     gives, on the same patient:
-#        odevixibat     sBA -46%,  fat absorption 0.662 -> 0.652,
-#                       vitamin D 19.1 -> 18.8, height z IMPROVES
-#        cholestyramine sBA -37%,  fat absorption 0.662 -> 0.294,
-#                       vitamin D 19.1 -> 8.5, INR 1.47 -> 2.12,
-#                       height z -1.51 -> -2.38
-#     Both drugs remove bile acids; only the proximal-acting one causes
-#     steatorrhoea, and the difference is derived from anatomy rather
-#     than asserted.  The model also finds its own boundary case: in MILD
-#     paucity the duct is NOT saturated, duodenal delivery does fall with
-#     the drug (6.2 -> 4.3 mM), fat absorption drops 0.844 -> 0.752, and
-#     the contrast narrows.  The safety argument for IBAT inhibitors
-#     depends on the liver being duct-limited.
-#
-#   AXIS 6 — THE POPULATION CEILING.  Cardiac disease dominates ALGS
-#     mortality in year one and vasculopathy/intracranial haemorrhage
-#     later; both are Notch-dose diseases no cholestasis drug touches.
-#     In the model the liver carries 77.9% of the fatal hazard to age 18,
-#     cardiac 10.4% and vascular 11.7%, so a therapy achieving a
-#     liver-specific HR of 0.386 moves all-cause hazard only to 0.522.
-#
-#   AXIS 7 — THE GALA CURVE IS HETEROGENEITY, NOT BIOLOGY.
-#     No single trajectory fits GALA native liver survival: its hazard is
-#     strongly front-loaded and every mechanistic trajectory here is not
-#     (best single-trajectory fit SSE 3.3e-2, visibly wrong at age 5).
-#     Admitting a gamma frailty of variance 2.94 fits all three time
-#     points 65-fold better (SSE 5.0e-4; 67.7/52.6/41.3 against GALA
-#     66.8/54.4/40.3).  A variance of 2.94 means the standard deviation
-#     of individual hazard is 1.7 times its mean — the notorious ALGS
-#     phenotype spread (same variant, infant transplant or asymptomatic
-#     parent), measured rather than described.  Consequence: population
-#     curves must use the _POP outputs.  The plain exp(-H) outputs are
-#     INDIVIDUAL-level and comparing them to a cohort study is a category
-#     error that this file made once (scenario 1 reported 1.5% 18-year
-#     native liver survival against the true 40.3%) before it was caught.
-#
-# ---------------------------------------------------------------------
-#   WHAT THIS MODEL DOES NOT DO — reported, not repaired.
-#
-#   FAILURE 1 — PHI_EHC IS NOT SEPARATELY IDENTIFIABLE FROM ONE TRIAL.
-#     Duct capacity JCAP, achieved fractional ASBT blockade I, and the
-#     synthesis reserve enter the steady-state sBA ratio as one
-#     combination; a single number cannot resolve three unknowns.
-#     Scenario 6 re-solves JCAP for each assumed blockade so that ASSERT
-#     is still matched exactly, and JCAP moves 3.58 -> 1.95 (1.8-fold)
-#     while PHI_EHC moves 0.57 -> 0.42 (1.36-fold) as the assumed maximum
-#     blockade goes 0.50 -> 0.92.  PHI_EHC is the more robust quantity but
-#     neither is pinned.  Every JCAP statement is conditional on
-#     IMAXA = 0.92 (achieved blockade 0.70 at the ASSERT dose).
-#
-#   FAILURE 2 — THE BILIRUBIN BOUNDARIES REST ON ONE ASSUMED ANCHOR.
-#     Mapping duct capacity to bilirubin needs the ASSERT populations
-#     mean baseline total bilirubin, which the primary publications
-#     abstract does not give; it is anchored at 3.5 mg/dL.  Scenario 6b
-#     sweeps it: anchors of 3.0 / 3.5 / 4.0 put the 30% boundary at
-#     4.58 / 5.42 / 6.26 and the 15% boundary at 8.93 / 10.70 / 12.48.
-#     The GALA cut-points are bracketed, but the point estimates are not
-#     evidence.  Only the RATIO of the two boundaries (1.97) is
-#     anchor-independent, which is why Axis 2 leads with the ratio.
-#
-#   FAILURE 3 — THE BA-INDEPENDENT ITCH FRACTION IS ASSUMED, NOT SOLVED.
-#     The ASSERT placebo arm quantifies the NON-DRUG component (47%).  It
-#     says nothing about how much itch would remain if bile acids were
-#     driven to zero.  That is constrained only by the surgical
-#     literature, so the autotaxin/LPA arm is set to leave ~15% residual
-#     itch at complete normalisation.  The one mitigating finding: the
-#     solved residual is 12-17% across every combination of Stevens
-#     exponent (0.75-1.05) and assumed BA-independent share (8-18%)
-#     tried, so the conclusion is less anchor-sensitive than the
-#     parameter is.  It remains an assumption.
-#
-#   FAILURE 4 — SPONTANEOUS IMPROVEMENT IS ONLY HALF REPRODUCED.
-#     ALGS cholestasis is described as improving after age ~5-10.  The
-#     ductular-repair term does produce that — with the fibrosis term
-#     switched off, bilirubin falls 3.50 -> 2.20 from age 1 to 18 as duct
-#     capacity recovers 1.99 -> 3.29.  In the full model it does NOT:
-#     fibrosis-driven bilirubin rise outruns duct recovery and bilirubin
-#     goes 3.50 -> 4.48 instead.  Which of those a real child follows is
-#     the whole clinical question and this model does not decide it,
-#     because no serial-biopsy DPR series exists to fit the repair rate
-#     to.  Serum bile acid barely moves either way (236.9 -> 233.4),
-#     which is itself a prediction: partial duct recovery should improve
-#     BILIRUBIN long before it improves BILE ACIDS, because faecal loss
-#     stays negligible until duct capacity approaches normal.
-#
-#   FAILURE 5 — HAZARDS ARE CALIBRATED TO A COHORT, APPLIED TO AN
-#     INDIVIDUAL.  See Axis 7: the frailty variance needed to fit GALA is
-#     so large that the cohort curve is mostly a statement about
-#     between-patient variance.  Scenario 1 tracking GALA is a
-#     calibration check, not a prognosis for any patient.
-#
-#   FAILURE 6 — NO CIRRHOTIC PHARMACOLOGY AND NO PLACEBO-ARM PROGRESSION.
-#     Past FIB ~3 the model keeps applying the same duct/synthesis
-#     structure, but a decompensated ALGS liver has hepatocellular
-#     failure physiology this model does not contain.  Separately, the
-#     ASSERT placebo arms bile acids ROSE 22 umol/L over 24 weeks; the
-#     model reproduces the drug/placebo RATIO but holds its untreated arm
-#     flat (-0.9 umol/L), so it does not contain whatever drives that
-#     rise, and the absolute on-drug sBA change is correspondingly
-#     over-stated (-109 vs -90).
-#
-#   NINE DEFECTS FOUND BY RUNNING IT, LISTED BECAUSE THEY WOULD HAVE
-#   CHANGED CONCLUSIONS:  (1) $MAIN re-asserted initial conditions on
-#   every run, silently overriding init(), so every duct-capacity
-#   scenario reported an IDENTICAL baseline bilirubin of 3.5 and the
-#   entire Axis 2 threshold was unmeasurable; (2) scenario 1 compared
-#   individual-level exp(-H) survival to a cohort curve and reported 1.5%
-#   18-year native liver survival against a true 40.3%; (3) PHI_EHC
-#   initially included the hepatocyte->plasma->hepatocyte futile cycle,
-#   which pins it at ~0.98 in every patient and destroys the quantity;
-#   (4) EPS and THETA are reserved words in mrgsolve and silently failed
-#   to compile; (5) apostrophes in comments terminated the single-quoted
-#   R model string; (6) $TABLE captured locals left over from the last
-#   $ODE derivative call rather than recomputing them at the output time;
-#   (7) the first fibrogenesis rate drove FIB to 2 within 400 days and
-#   the corrected one froze it at 1.0 for 17 years; (8) the bolus-vs-
-#   continuous dosing check sampled on integer days, which is exactly the
-#   dosing period, and reported a 39% discrepancy that was pure aliasing
-#   (5.7% on a fine grid); (9) the cholestyramine arm bound luminal bile
-#   acid for micelle formation but not for ASBT uptake, making a
-#   sequestrant look like a pure malabsorption agent with no bile-acid
-#   effect at all.
+#   Healthy liver (DPR 1.2, JCAP 2x normal biliary output) is an exact
+#   fixed point: sBA ~2.5 umol/L, bilirubin 0.5 mg/dL, no injury, no
+#   fibrosis, no itch (sc00_steady_state()).
 # =====================================================================
 
-library(mrgsolve)
-library(dplyr)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
 algs_code <- '
-$PROB
-# Alagille Syndrome (ALGS) QSP model
-# 44 ODE compartments: 4 drug PK + 40 disease / PD / clinical
-# Time unit: DAYS.  Age enters as AGE0 + TIME/365.25.
-
-$PLUGIN autodec
+$PROB Alagille syndrome QSP model v2 (34 ODEs, time in days)
 
 $PARAM @annotated
-// =====================================================================
-// PATIENT / STRUCTURAL
-// =====================================================================
-WT      :  15    : Body weight (kg)
-AGE0    :   3    : Age at simulation start (yr)
-DPR0    :   0.2280: Bile duct : portal tract ratio at start (normal 0.9-1.8)
-DPRN    :   1.2  : Reference NORMAL duct : portal tract ratio (-)
-JCAPN   :  55    : Duct capacity of a normal liver, as multiples of synthesis (-)
-GAMD    :   2.0  : Exponent, duct capacity vs DPR (conductance ~ n_ducts x area)
-USEINIT :   0    : 1 = use externally supplied init(), skip the $MAIN defaults (-)
+// ---- patient ---------------------------------------------------------
+AGE0   : 0.5   : Age at simulation start (y)
+DPR0   : 0.20  : Duct:portal-tract ratio at start (normal 0.9-1.8)
+DPRM   : 0.40  : Ceiling of postnatal duct maturation/repair (-)
+KDR    : 0.00077 : Postnatal duct maturation rate (1/d; t1/2 2.5 y)
+KDL    : 0.00008 : Duct loss per unit fibrosis stage (1/d)
+RENF   : 1.0   : Individual renal/sulfation BA clearance multiplier (-)
+SUSC   : 1.0   : Individual fibrosis susceptibility (-)
+ISENS  : 1.0   : Individual itch sensitivity (-)
+BASEAGE: 0     : 1 = AGE0 refers to a pre-equilibrated state (ignored)
 
-// =====================================================================
-// BILE ACID SYNTHESIS AND FEEDBACK
-// =====================================================================
-SYNKG   :   8.67 : Baseline BA synthesis (umol/kg/day)
-SIGMAX  :   2.5  : Maximum synthesis reserve, CYP7A1 derepression (fold)
-KSIG    :   0.30 : Half-effect fractional FGF19 loss for synthesis reserve (-)
-KFXR    :   0.5  : Strength of the hepatic FXR-SHP arm (-)
-HFXR    :   1.0  : Hill exponent, hepatic FXR arm (-)
-KCYP    :   0.15 : CYP7A1 turnover rate (1/day)
-KFGF    :   4.0  : FGF19 turnover rate (1/day)
+// ---- bile acid synthesis and regulation ------------------------------
+SYN0   : 12    : Basal BA synthesis (umol/kg/d)
+AG     : 2.0   : Max derepression of CYP7A1 when ileal FGF19 is absent (1+AG fold)
+KFXR   : 0.15  : Hepatic FXR/SHP repression per unit excess hepatocyte load (-)
+KCYP   : 0.5   : CYP7A1 turnover (1/d)
+KFGF   : 6.0   : FGF19 signal turnover (1/d)
+UPTN   : 390.6 : Normal ileal BA uptake (umol/kg/d), defines FGF19 = 1
 
-// =====================================================================
-// BILE ACID KINETICS
-// =====================================================================
-KMH     :  39.5  : Michaelis constant, canalicular + ductal export (umol)
-KSP0    :   5.40 : Basolateral spillover rate constant MRP3/4-OSTab (1/day)
-KIND    :   0.9  : Adaptive induction of spillover by hepatocyte load (-)
-KBD     :   8.0  : Gallbladder emptying rate (1/day)
-KDI     :  12.0  : Duodenum -> ileum transit (1/day)
-KIL     :   8.0  : Terminal ileum turnover (1/day)
-EPS0    :   0.98 : ASBT fractional reabsorption, uninhibited (-)
-KPH     :  24.0  : Portal transit rate (1/day)
-FPE     :   0.85 : Hepatic first-pass extraction of portal BA (-)
-KFEC    :   1.2  : Colonic transit to faeces (1/day)
-KSYSCL  :   6.0  : Systemic BA clearance (1/day)
-FREUP   :   0.957: Fraction of systemic clearance that is hepatic re-uptake (-)
-VDBA    :   0.30 : BA distribution volume (L/kg)
-KCDU    :   0.463: Duodenal BA concentration coefficient (mM per (umol/day)^PCDU)
-PCDU    :   0.35 : Compressive exponent, gallbladder concentration (-)
-FREF    :  49.0  : Normal enterohepatic multiplier, ileal uptake / synthesis (-)
+// ---- bile acid transport --------------------------------------------
+DPRN   : 1.2   : Normal duct:portal-tract ratio (-)
+JN     : 800   : Duct capacity of a normal liver (umol/kg/d; 2x normal output)
+GD     : 3.0   : Exponent, duct capacity vs DPR (number x lumen area)
+KMH    : 2.0   : Hepatocyte BA at half-maximal export (umol/kg)
+LTH    : 1.5   : Hepatocyte load above which adaptation and injury start (-)
+KSP0   : 1.0   : Constitutive basolateral efflux MRP3/MRP4/OSTab (1/d)
+KIND   : 10    : Max fold-induction of basolateral efflux by load (-)
+KI50   : 5     : Excess load for half-maximal adaptive induction (-)
+E0     : 0.90  : Hepatic first-pass extraction of portal BA (-)
+KNT    : 0.004 : NTCP down-regulation per unit excess load (-)
+QH     : 17    : Hepatic plasma flow (L/kg/d)
+KMU    : 20    : sBA at half-saturation of hepatic uptake (umol/L)
+CLR0   : 0.004 : Basal renal BA clearance (L/kg/d)
+KREN   : 15    : Max fold-increase of renal clearance (sulfation, MRP4) (-)
+VDBA   : 0.20  : BA distribution volume (L/kg)
+KTI    : 8.0   : Proximal lumen -> terminal ileum transit (1/d)
+KIL    : 10.0  : Terminal ileal turnover (1/d)
+EPS0   : 0.97  : Ileal fractional reabsorption, uninhibited (-)
+KFEC   : 1.0   : Colonic transit (1/d)
 
-// =====================================================================
-// IBAT INHIBITOR PK/PD
-// =====================================================================
-DOSEKG  :   0    : IBAT inhibitor dose (ug/kg/day)
-POT     :   1.0  : Potency vs odevixibat reference (odev 1.0, maralixibat 0.28)
-TSTART  :   0    : Treatment start (day)
-TSTOP   :   0    : Treatment stop (day)
-KTR1    :   6.0  : Drug depot -> mid gut (1/day)
-KTR2    :   6.0  : Drug mid gut -> terminal ileum (1/day)
-KTR3    :   6.0  : Drug ileum -> faeces (1/day)
-FSYS    :   0.005: Fraction of drug absorbed systemically (-)
-KSYSD   :   3.0  : Systemic drug elimination (1/day)
-IMAXA   :   0.92 : Maximum achievable fractional ASBT blockade (-)
-IC50KG  :   6.3  : ASBT IC50 as ileal drug amount (ug/kg)
+// ---- IBAT inhibitor (lumen-acting) ----------------------------------
+POT    : 1.0   : Potency per ug/kg (odevixibat 1, maralixibat 0.25)
+KA1    : 6.0   : Upper gut -> terminal ileum (1/d)
+KA2    : 6.0   : Ileal lumen -> colon (1/d)
+FSYS   : 0.005 : Fraction absorbed (illustrative; labels report minimal absorption)
+KSYS   : 7.0   : Systemic elimination (1/d; t1/2 ~2.4 h)
+KON    : 0.010 : ASBT binding per ug/kg ileal drug (1/d per ug/kg)
+KOFF   : 0.70  : ASBT unbinding / transporter renewal (1/d)
+IMAX   : 0.95  : Maximum fractional ASBT blockade (-)
 
-// =====================================================================
-// NON-IBAT THERAPY (flags / intensities)
-// =====================================================================
-UDCAF   :   0    : UDCA on/off (0/1) at 20 mg/kg/day
-UDCACH  :   0.18 : UDCA choleresis, fractional gain in duct flux (-)
-UDCAHP  :   0.22 : UDCA pool hydrophilicity, fractional cut in cytotoxicity (-)
-CHOLB   :   0    : Cholestyramine luminal BA binding fraction (0-1)
-RIFF    :   0    : Rifampicin on/off (0/1)
-RIFITCH :   0.35 : Rifampicin fractional cut in itch drive (-)
-RIFHEP  :   1.0  : Rifampicin hepatotoxicity multiplier on ALT (-)
-NALF    :   0    : Naltrexone on/off (0/1)
-NALITCH :   0.20 : Naltrexone fractional cut in central itch relay (-)
-PEBDF   :   0    : PEBD (partial external biliary diversion) on/off (0/1)
-PEBDEPS :   0.02 : Residual ASBT-accessible fraction after PEBD (-)
-MCTF    :   0    : MCT-enriched formula on/off (0/1)
-MCTGAIN :   0.35 : Energy recovered by MCT independent of micelles (-)
+// ---- other therapies --------------------------------------------------
+UDCA   : 0     : Ursodeoxycholic acid 20 mg/kg/d (0/1)
+CHOLB  : 0     : Cholestyramine luminal binding fraction (0-1)
+RIF    : 0     : Rifampicin (0/1)
+NALT   : 0     : Naltrexone (0/1)
+FPEBD  : 0     : Fraction of bile diverted externally (PEBD ~0.5)
+MCT    : 0     : MCT-enriched formula + fat-soluble vitamin supplementation (0/1)
 
-// =====================================================================
-// LIVER STRUCTURE, INJURY, FIBROSIS
-// =====================================================================
-KDR     :   0.000022: Ductular repair rate (1/day)
-DPRMAX  :   0.95 : Ceiling on postnatal DPR recovery (-)
-KDLOSS  :   0.0000075: Fibrosis-driven duct loss (1/day per FIB unit)
-KDU     :   0.05 : Ductular reaction turnover (1/day)
-KDRX    :   0.35 : Profibrotic weight of the ductular reaction (-)
-HFIB    :   1.6  : Hill exponent, hepatocyte BA -> stellate activation (-)
-KHA     :   0.010: Stellate activation rate (1/day)
-KHD     :   0.010: Stellate deactivation rate (1/day)
-HSCMAX  :   1.0  : Maximum activated stellate fraction (-)
-KFF     :   0.00042: Fibrogenesis rate (1/day)
-KFR     :   0.00006: Fibrosis regression rate (1/day)
-FIBMAX  :   4.0  : Maximum fibrosis stage (-)
-KAPO    :   0.9  : Apoptotic flux per unit relative hepatocyte BA (-)
+// ---- injury, ducts, fibrosis ----------------------------------------
+L50    : 10    : Excess load for half-maximal injury signal (-)
+KDU    : 0.05  : Ductular reaction turnover (1/d)
+S50    : 15    : Biliary stasis index at half-maximal ductular reaction (-)
+KHA    : 0.004 : Stellate activation rate (1/d)
+KHD    : 0.004 : Stellate deactivation rate (1/d)
+KFF    : 0.0012: Fibrogenesis rate (1/d)
+KFR    : 0.0002: Fibrosis regression rate (1/d)
 
-// =====================================================================
-// BIOCHEMISTRY
-// =====================================================================
-KBI     :   0.20 : Bilirubin equilibration rate (1/day)
-BILMIN  :   0.40 : Bilirubin floor (mg/dL)
-KBILC   :   5.92 : Duct-limited bilirubin coefficient (mg/dL per JCAP unit)
-KBILF   :   0.28 : Bilirubin rise per FIB^2 (mg/dL)
-KGG     :   0.15 : GGT equilibration rate (1/day)
-GGTMIN  :  20    : GGT floor (U/L)
-KGGT    : 320    : GGT per unit relative hepatocyte BA (U/L)
-KAL     :   0.20 : ALT equilibration rate (1/day)
-ALTMIN  :  25    : ALT floor (U/L)
-KALT    : 140    : ALT per unit apoptotic flux (U/L)
+// ---- bilirubin --------------------------------------------------------
+PB     : 4.0   : Bilirubin production (mg/kg/d)
+CLB0   : 0.80  : Normal hepatobiliary bilirubin clearance (L/kg/d)
+GB     : 1.5   : Exponent, bilirubin clearance vs DPR (-)
+CLBR   : 0.012 : Renal clearance of conjugated bilirubin (L/kg/d)
+FBF    : 0.5   : Fractional loss of bilirubin clearance at FIB 4 (-)
+KBI    : 0.3   : Bilirubin equilibration (1/d)
 
-// =====================================================================
-// LIPIDS AND XANTHOMA
-// =====================================================================
-KLPX    :   0.06 : Lipoprotein X turnover (1/day)
-TC0     : 150    : Cholesterol floor (mg/dL)
-KTC     : 480    : Cholesterol per unit lipoprotein X (mg/dL)
-XTHR    : 500    : Cholesterol threshold for xanthoma formation (mg/dL)
-KXF     :   0.0022: Xanthoma formation rate (1/day per mg/dL over threshold)
-KXR     :   0.010: Xanthoma regression rate (1/day)
+// ---- chemistry, lipids, xanthoma -------------------------------------
+KGG    : 0.1   : GGT turnover (1/d)
+GGTN   : 20    : Normal GGT (U/L)
+KGGT   : 1000  : GGT per unit ductular reaction (U/L)
+GGP    : 0.6   : Exponent, ductular reaction -> GGT (-)
+KAL    : 0.2   : ALT turnover (1/d)
+ALTN   : 25    : Normal ALT (U/L)
+KALT   : 190   : ALT per unit injury signal (U/L)
+KLPX   : 0.05  : Lipoprotein X turnover (1/d)
+TC0    : 160   : Cholesterol without LpX (mg/dL)
+KTC    : 450   : Cholesterol per unit LpX (mg/dL)
+XTHR   : 500   : Cholesterol threshold for xanthoma (mg/dL)
+KXF    : 0.00004: Xanthoma formation per mg/dL above threshold (1/d)
+KXR    : 0.004 : Xanthoma regression (1/d)
 
-// =====================================================================
-// PRURITUS
-// =====================================================================
-SBAREF  :  20    : Reference bile acid concentration for the itch law (umol/L)
-QBA     :   0.95 : Stevens exponent, bile acid -> itch  [SOLVED from ASSERT]
-WBA     :   0.0644: Weight, bile-acid arm of itch drive (-)   [SOLVED from ASSERT]
-WIND    :   0.1459: Weight, autotaxin/LPA (BA-independent) arm (-)  [ASSUMED: FAILURE 3]
-WSENS   :   0.30 : Weight, central sensitisation (-)
-K50I    :   3.853: Half-maximal itch drive (-)   [SOLVED from ASSERT]
-// The reported 0-4 itch scale is a ceiling on the INSTRUMENT, not on the
-// sensation.  Putting a baseline of 2.8 at 70% of a saturating 0-4 map
-// forces a SUPRALINEAR Stevens exponent (1.6) that no psychophysics
-// supports; a wider latent scale puts the operating point in the
-// near-linear range and the solved exponent lands sub-linear.
-ITCHMAX :  12.0  : Latent itch maximum, reported score capped at 4 (-)
-KATX    :   0.08 : Autotaxin/LPA turnover (1/day)
-KATXD   :   0.45 : Ductular-reaction contribution to autotaxin (-)
-KSE     :   0.035: Central sensitisation turnover (1/day)
-PBOMAX  :   0    : Placebo/observer itch effect, maximum (points)
-PBOKT   :   0.05 : Placebo effect onset rate (1/day)
-KSLP    :   0.10 : Sleep-disturbance turnover (1/day)
+// ---- pruritus ---------------------------------------------------------
+SBAR   : 100   : Reference sBA for the itch law (umol/L)
+WBA    : 1.0   : Weight, bile-acid arm of itch drive (-)
+QBA    : 1.0   : Exponent, sBA -> itch drive (-)
+WATX   : 0.3   : Weight, autotaxin/LPA arm (-)
+KATX   : 0.05  : Autotaxin turnover (1/d)
+KATXL  : 1.0   : Autotaxin rise per unit injury signal (-)
+D50    : 1.6   : Half-maximal itch drive (-)
+HI     : 2.0   : Hill exponent, itch (-)
+KIT    : 0.15  : Itch equilibration (1/d)
+PBOMAX : 0     : Placebo/observer effect on REPORTED itch (points)
+PBOK   : 0.05  : Placebo onset (1/d)
 
-// =====================================================================
-// MICELLAR FUNCTION, VITAMINS, GROWTH
-// =====================================================================
-CMC     :   2.2  : Critical micellar concentration (mM)
-HMIC    :   2.0  : Hill exponent, micellar fat absorption (-)
-FATMAX  :   0.95 : Maximum fat absorption coefficient (-)
-FATNORM :   0.90 : Normal fat absorption coefficient (-)
-KVD     :   0.02 : Vitamin D turnover (1/day)
-VDIN    :  26    : Vitamin D input at normal absorption (ng/mL equivalent)
-KVE     :   0.03 : Vitamin E turnover (1/day)
-VEIN    :   1.0  : Vitamin E input at normal absorption (normalised)
-KVK     :   0.25 : Vitamin K turnover (1/day)
-VKIN    :   1.0  : Vitamin K input at normal absorption (normalised)
-KVA     :   0.02 : Vitamin A turnover (1/day)
-VAIN    :   1.0  : Vitamin A input at normal absorption (normalised)
-KIG     :   0.05 : IGF-1 turnover (1/day)
-KGHR    :   0.55 : GH resistance per unit relative hepatocyte BA (-)
-KHT     :   0.0016: Height z-score adaptation rate (1/day)
-HTZMAX  :   0.0  : Height z-score ceiling with normal nutrition (-)
-KHF     :   3.4  : Height z-score cost of malabsorption (-)
-KHI     :   1.6  : Height z-score cost of GH resistance (-)
+// ---- nutrition and growth --------------------------------------------
+CDUON  : 8.0   : Normal duodenal BA concentration with a meal (mM)
+CMC    : 2.0   : Critical micellar concentration (mM)
+FMIN   : 0.50  : Micelle-independent fat absorption (-)
+FMAX   : 0.96  : Maximum fat absorption (-)
+KVD    : 0.02  : Vitamin D turnover (1/d)
+KVE    : 0.03  : Vitamin E turnover (1/d)
+KVK    : 0.25  : Vitamin K turnover (1/d)
+KVA    : 0.02  : Vitamin A turnover (1/d)
+KIG    : 0.05  : IGF-1 turnover (1/d)
+KGHR   : 0.6   : GH resistance per unit injury signal (-)
+KHT    : 0.002 : Height z adaptation (1/d)
+HTZG   : -1.2  : Genetic/syndromic height z offset in ALGS (-)
+KHF    : 0.6   : Height z cost of fat malabsorption (per unit loss of FATREL)
+KHI    : 0.5   : Height z cost of GH resistance (-)
 
-// =====================================================================
-// PORTAL HYPERTENSION
-// =====================================================================
-PP0     :   6.0  : Baseline portal pressure index (mmHg)
-KPP     :   1.35 : Portal pressure per FIB^2 (mmHg)
-PLT0    : 300    : Platelet count without hypersplenism (10^9/L)
-PPH     :  13.0  : Portal pressure at half platelet loss (mmHg)
-KPLT    :   0.05 : Platelet equilibration rate (1/day)
+// ---- portal hypertension ----------------------------------------------
+PLT0   : 320   : Platelets without hypersplenism (10^9/L)
+PPH    : 13    : Portal pressure index at half platelet loss (mmHg)
+KPLT   : 0.05  : Platelet equilibration (1/d)
 
-// =====================================================================
-// HAZARDS AND COMPETING RISKS
-// =====================================================================
-HL0     :   0.00038: Liver decompensation hazard scale (1/day)
-NEXP    :   1.60 : Exposure-hazard exponent  [GALA bilirubin strata give 1.5-1.85]
-KHFIB   :   0.16 : Hazard multiplier per FIB^2 (-)
-HQ0     :   0.000319: Transplant-for-pruritus hazard scale (1/day)
-NQ      :   2.2  : Itch-hazard exponent (-)
-HC0     :   0.00019: Cardiac hazard scale at birth (1/day)
-KCA     :   0.55 : Cardiac hazard decay with age (1/yr)
-HV0     :   0.0000125: Vascular / intracranial haemorrhage hazard (1/day)
-FLFATAL :   0.12 : Fraction of liver events that are fatal rather than transplanted (-)
-BAHREF  : 620    : Reference hepatocyte BA amount for exposure scaling (umol)
-// the GALA native-liver-survival curve cannot be fitted by ANY single
-// trajectory - its hazard is strongly front-loaded and this model does not.
-// A gamma frailty of variance FRAILV fits all three GALA time points 65x
-// better (SSE 5e-4 vs 3.3e-2).  FRAILV = 2.9 means the SD of individual
-// hazard is 1.7x its mean -- the ALGS notorious phenotypic variance,
-// measured.  Population curves must use the _POP outputs; the plain
-// exp(-H) outputs are INDIVIDUAL-level and are not comparable to GALA.
-FRAILV   :   2.935: Gamma frailty variance of the liver hazard (-)
+// ---- hazards (per day) --------------------------------------------------
+HQ0    : 1.14e-5: Itch/xanthoma-driven LT or biliary diversion at ITCH 3 (1/d)
+NQ     : 1.40  : Exponent of itch hazard (-)
+FQLT   : 0.75  : Share of itch-driven events that are LT (rest = diversion)
+HB0    : 1.22e-4: Bilirubin-driven LT hazard at BILI 5 mg/dL (1/d)
+NB     : 1.55  : Exponent of bilirubin hazard (-)
+NS     : 0.96   : Exponent of sBA in the cholestatic LT hazard (Perez 2025) (-)
+HP0    : 0.0254 : Clinically evident portal hypertension hazard at FIB 4 (1/d)
+NP     : 7.02  : Exponent of portal hypertension hazard (-)
+FPLT   : 0.25  : LT hazard attached to portal hypertension, fraction of HP (-)
+HC0    : 1.5e-4: Cardiac death hazard in infancy (1/d)
+KCA    : 0.8   : Decay of cardiac hazard with age (1/y)
+HV0    : 4.0e-6: Vascular / other non-hepatic death hazard (1/d)
+FLD    : 0.10  : Share of liver events that are deaths (-)
 
-$CMT @annotated
-// ---- drug PK -------------------------------------------------------
-DEPOT   : IBAT inhibitor, upper gut depot (ug)
-DGUT    : IBAT inhibitor, mid gut (ug)
-DILE    : IBAT inhibitor, terminal ileum - site of action (ug)
-DSYS    : IBAT inhibitor, systemic (ug)
-// ---- bile acid system ----------------------------------------------
-BAHEP   : Hepatocyte bile acid - THE INJURY VARIABLE (umol)
-BABIL   : Biliary tree and gallbladder bile acid (umol)
-BADUO   : Duodenal / jejunal luminal bile acid - micellar window (umol)
-BAILE   : Terminal ileal luminal bile acid (umol)
-BAPOR   : Portal venous bile acid (umol)
-BASYS   : Systemic bile acid - what sBA measures (umol)
-BACOL   : Colonic bile acid (umol)
-// ---- synthesis regulation ------------------------------------------
-FGF19   : Ileal FGF19 signal, normalised (-)
-CYP     : CYP7A1 activity, normalised (-)
-// ---- liver structure -----------------------------------------------
-DPR     : Bile duct : portal tract ratio (-)
-DUCTR   : Ductular reaction activity, normalised (-)
-HSC     : Activated hepatic stellate cell fraction (-)
-FIB     : Fibrosis stage 0-4 (-)
-// ---- biochemistry --------------------------------------------------
-BILI    : Serum total bilirubin (mg/dL)
-GGTX    : Serum GGT (U/L)
-ALTX    : Serum ALT (U/L)
-// ---- lipids --------------------------------------------------------
-LPX     : Lipoprotein X, normalised (-)
-XANTH   : Xanthoma burden, 0-4 (-)
-// ---- pruritus ------------------------------------------------------
-ATX     : Autotaxin / LPA axis, normalised (-)
-SENS    : Central sensitisation, normalised (-)
-SLEEPD  : Sleep disturbance score 0-4 (-)
-// ---- nutrition and growth ------------------------------------------
-VITD    : 25-OH vitamin D (ng/mL)
-VITE    : Vitamin E : lipid ratio, normalised (-)
-VITK    : Vitamin K status, normalised (-)
-VITA    : Vitamin A status, normalised (-)
-IGF1    : IGF-1, normalised (-)
-HTZ     : Height z-score (-)
-// ---- portal hypertension -------------------------------------------
-PLT     : Platelet count (10^9/L)
-// ---- cumulative exposure and hazards -------------------------------
-CUMBA   : Cumulative hepatocyte BA exposure (baseline-days)
-HZL     : Cumulative liver decompensation hazard (-)
-HZQ     : Cumulative transplant-for-pruritus hazard (-)
-HZC     : Cumulative cardiac hazard (-)
-HZV     : Cumulative vascular hazard (-)
-// ---- book-keeping --------------------------------------------------
-FECBA   : Cumulative faecal bile acid loss (umol)
-SYNCUM  : Cumulative bile acid synthesis (umol)
-RETCUM  : Cumulative enterohepatic return to the hepatocyte (umol)
-
-$MAIN
-// ---- initial conditions --------------------------------------------
-// $MAIN re-asserts these on EVERY run, which silently overrides any
-// init() supplied from outside.  eq_init()/sim_eq() need that override
-// suppressed, otherwise every scenario reports these hard-coded numbers
-// as its baseline no matter what duct capacity it was given.
-if (USEINIT < 0.5) {
-  DPR_0    = DPR0;
-  CYP_0    = 2.14;
-  FGF19_0  = 0.0395;
-  DUCTR_0  = 1.0;
-  ATX_0    = 1.0;
-  SENS_0   = 1.0;
-  IGF1_0   = 0.55;
-  PLT_0    = 250;
-  VITD_0   = 14;
-  VITE_0   = 0.45;
-  VITK_0   = 0.60;
-  VITA_0   = 0.50;
-  HTZ_0    = -1.6;
-  BILI_0   = 3.5;
-  GGTX_0   = 340;
-  ALTX_0   = 130;
-  LPX_0    = 0.85;
-  XANTH_0  = 0.8;
-  SLEEPD_0 = 2.4;
-  FIB_0    = 1.0;
-  HSC_0    = 0.25;
-// Bile acid compartments are started near their duct-limited steady
-// state so that multi-year runs do not spend their first months
-// equilibrating; sc00_equilibrate() verifies the residual drift.
-  BAHEP_0  = 620;
-  BABIL_0  = 32.1;
-  BADUO_0  = 21.4;
-  BAILE_0  = 32.1;
-  BAPOR_0  = 10.5;
-  BASYS_0  = 1066;
-  BACOL_0  = 4.28;
-}
+$INIT @annotated
+DPROX : 0 : IBAT inhibitor, upper gut (ug/kg)
+DILE  : 0 : IBAT inhibitor, terminal ileal lumen (ug/kg)
+RO    : 0 : ASBT occupancy (-)
+DSYS  : 0 : IBAT inhibitor, systemic (ug/kg)
+BAH   : 2 : Hepatocyte bile acid (umol/kg)
+BAL   : 0 : Biliary tree + proximal small-bowel lumen BA (umol/kg)
+BAI   : 0 : Terminal ileal lumen BA (umol/kg)
+BAC   : 0 : Colonic BA (umol/kg)
+BAS   : 0.5 : Systemic BA (umol/kg)
+FGF19 : 1 : Ileal FGF19 signal, normal = 1 (-)
+CYP   : 1 : CYP7A1 activity, normal = 1 (-)
+DPR   : 0.2 : Bile duct:portal tract ratio (-)
+DUCTR : 0 : Ductular reaction, 0-1 (-)
+HSC   : 0 : Activated stellate cell fraction (-)
+FIB   : 0 : Fibrosis stage 0-4 (-)
+BILI  : 0.5 : Serum total bilirubin (mg/dL)
+GGTX  : 20 : Serum GGT (U/L)
+ALTX  : 25 : Serum ALT (U/L)
+LPX   : 0 : Lipoprotein X, 0-1 (-)
+ATX   : 1 : Autotaxin/LPA, normal = 1 (-)
+ITCH  : 0 : Pruritus 0-4, drug-attributable (-)
+XAN   : 0 : Xanthoma burden 0-4 (-)
+VITD  : 1 : Vitamin D status, normal = 1 (-)
+VITE  : 1 : Vitamin E status, normal = 1 (-)
+VITK  : 1 : Vitamin K status, normal = 1 (-)
+VITA  : 1 : Vitamin A status, normal = 1 (-)
+IGF1  : 1 : IGF-1, normal = 1 (-)
+HTZ   : -1 : Height z-score (-)
+PLT   : 320 : Platelets (10^9/L)
+HQ    : 0 : Cumulative itch-driven LT/diversion hazard (-)
+HB    : 0 : Cumulative bilirubin-driven LT hazard (-)
+HP    : 0 : Cumulative portal-hypertension hazard (-)
+HD    : 0 : Cumulative non-hepatic death hazard (-)
+CUMEX : 0 : Cumulative excess hepatocyte load (load-days)
 
 $ODE
-// =====================================================================
-// 0. AGE AND STRUCTURAL CAPACITY
-// =====================================================================
-AGE   = AGE0 + SOLVERTIME / 365.25;
+double AGE = AGE0 + SOLVERTIME / 365.25;
 
-// Duct capacity as a multiple of baseline synthesis.  Conductance falls
-// faster than duct NUMBER because remaining ducts are also narrower:
-// GAMD ~ 2 (n_ducts x cross-sectional area).
-JCAP  = JCAPN * pow(fmax(DPR, 1e-4) / DPRN, GAMD);
+// ---- 1. IBAT inhibitor ------------------------------------------------
+dxdt_DPROX = -KA1 * DPROX;
+dxdt_DILE  =  KA1 * DPROX * (1.0 - FSYS) - KA2 * DILE;
+dxdt_DSYS  =  KA1 * DPROX * FSYS - KSYS * DSYS;
+dxdt_RO    =  KON * POT * DILE * (1.0 - RO) - KOFF * RO;
+double INH = IMAX * RO;
 
-// Baseline (unregulated) synthesis flux, umol/day
-SYN0  = SYNKG * WT;
+// ---- 2. duct capacity and hepatocyte load ---------------------------
+double JCAP = JN * pow(fmax(DPR, 1e-4) / DPRN, GD) * (1.0 + 0.10 * UDCA);
+double LOAD = BAH / KMH;                       // 1 in a healthy liver
+double XS   = fmax(0.0, LOAD - LTH);            // excess load above the healthy range
+double IND  = XS / (KI50 + XS);                 // adaptive induction 0-1
+double INJ  = XS / (L50 + XS) * (1.0 - 0.20 * UDCA);  // injury signal 0-1
 
-// UDCA adds bile-acid-independent choleresis: it raises duct flux
-// without changing duct NUMBER.
-JDUCT = JCAP * SYN0 * (1.0 + UDCAF * UDCACH);
+// ---- 3. bile acid fluxes (umol/kg/d) ------------------------------------
+double EXCR  = JCAP * BAH / (KMH + BAH);        // canalicular + ductal export
+double SPILL = KSP0 * (1.0 + KIND * IND) * BAH; // basolateral efflux
+double E     = E0 / (1.0 + KNT * XS);           // NTCP down-regulation
+double SBA   = BAS / VDBA;                      // umol/L
+double CLU   = E * QH * KMU / (KMU + SBA);      // saturable hepatic uptake (NTCP/OATP)
+double CLR   = CLR0 * RENF * (1.0 + KREN * IND) * (1.0 + 0.2 * RIF);
+double EPSE  = EPS0 * (1.0 - INH) * (1.0 - CHOLB);
+double UPT   = EPSE * KIL * BAI;                // ileal uptake -> portal
 
-// =====================================================================
-// 1. IBAT INHIBITOR PK  (minimally absorbed, lumen-acting)
-// =====================================================================
-// Dosing is delivered as a continuous input rather than 6570 daily bolus
-// events; sc02b_bolus_equivalence() checks the two agree at 24 weeks.
-ONTRT = (SOLVERTIME >= TSTART && SOLVERTIME < TSTOP) ? 1.0 : 0.0;
-RIN   = ONTRT * DOSEKG * WT;                       // ug/day
+double FGFT  = UPT / UPTN;
+dxdt_FGF19 = KFGF * (FGFT - FGF19);
+double CYPT  = (1.0 + AG) / (1.0 + AG * fmin(FGF19, 1.5)) / (1.0 + KFXR * XS);
+dxdt_CYP   = KCYP * (CYPT - CYP);
+double SYN   = SYN0 * CYP;
 
-dxdt_DEPOT = RIN - KTR1 * DEPOT;
-dxdt_DGUT  = KTR1 * DEPOT - KTR2 * DGUT;
-dxdt_DILE  = KTR2 * DGUT * (1.0 - FSYS) - KTR3 * DILE;
-dxdt_DSYS  = KTR2 * DGUT * FSYS - KSYSD * DSYS;
+dxdt_BAH = SYN + E * UPT + CLU * SBA - EXCR - SPILL;
+dxdt_BAL = EXCR * (1.0 - FPEBD) - KTI * BAL;
+dxdt_BAI = KTI * BAL - KIL * BAI;
+dxdt_BAC = (1.0 - EPSE) * KIL * BAI - KFEC * BAC;
+dxdt_BAS = SPILL + (1.0 - E) * UPT - (CLU + CLR) * SBA;
 
-CEFF  = POT * DILE;                                // potency-scaled ileal drug
-IC50  = IC50KG * WT;
-INH   = IMAXA * CEFF / (IC50 + CEFF);              // fractional ASBT blockade
+// ---- 4. ducts, injury, fibrosis -----------------------------------------
+dxdt_DPR   = KDR * (DPRM - DPR) - KDL * FIB * DPR;
+// Biliary stasis: how far the residual ducts are from normal drainage
+// (1 in a normal liver; the same duct deficit that limits bilirubin).
+double STAS = pow(DPRN / fmax(DPR, 1e-4), GB);
+dxdt_DUCTR = KDU * (INJ * STAS / (STAS + S50) - DUCTR);
+dxdt_HSC   = KHA * DUCTR * (1.0 - HSC) - KHD * HSC;
+dxdt_FIB   = KFF * SUSC * HSC * (4.0 - FIB) - KFR * FIB;
+dxdt_CUMEX = XS;
 
-// PEBD is a surgical version of the same lesion: it removes the ileal
-// return entirely rather than inhibiting the transporter.
-FREAB_D  = EPS0 * (1.0 - INH);
-FREAB   = PEBDF > 0.5 ? EPS0 * PEBDEPS : FREAB_D;
-
-// A sequestrant binds luminal bile acid, which makes it unavailable BOTH
-// for micelle formation AND for ASBT uptake.  An IBAT inhibitor removes
-// only the second.  That asymmetry is the whole of Axis 5.
-FREAB_B  = FREAB * (1.0 - CHOLB);
-
-// =====================================================================
-// 2. SYNTHESIS AND ITS FEEDBACK
-// =====================================================================
-// FGF19 tracks ileal bile-acid UPTAKE, which is what ASBT blockade
-// removes.  This is the long feedback arm and it is the reason IBAT
-// inhibition cannot be more effective than PHI_EHC / sigma.
-UPT   = FREAB_B * KIL * BAILE;                        // umol/day into enterocyte
-UPT0  = EPS0 * FREF * SYNKG * WT;                  // NORMAL ileal uptake
-dxdt_FGF19 = KFGF * (UPT / fmax(UPT0, 1e-6) - FGF19);
-
-FL    = fmax(0.0, 1.0 - FGF19);                    // fractional FGF19 loss
-SIGF  = 1.0 + (SIGMAX - 1.0) * FL / (KSIG + FL);   // saturating reserve
-
-EXPO  = BAHEP / BAHREF;                            // relative hepatocyte load
-FXRT  = (1.0 + KFXR) / (1.0 + KFXR * pow(fmax(EXPO, 1e-6), HFXR));
-
-CYPT  = SIGF * FXRT;
-dxdt_CYP = KCYP * (CYPT - CYP);
-
-SYN   = SYN0 * CYP;
-
-// =====================================================================
-// 3. BILE ACID KINETICS
-// =====================================================================
-// Canalicular + ductal export is saturable with Vmax = JDUCT: this is
-// the single structural fact the whole model turns on.
-EXCR  = JDUCT * BAHEP / (KMH + BAHEP);
-
-// Basolateral escape valve, adaptively induced when load exceeds duct.
-KSP   = KSP0 * (1.0 + KIND * EXPO);
-SPILL = KSP * BAHEP;
-
-// Portal return and portal overflow
-RET   = FPE * KPH * BAPOR;                         // to hepatocyte
-POV   = (1.0 - FPE) * KPH * BAPOR;                 // to systemic
-RECAP = FREUP * KSYSCL * BASYS;                    // systemic -> hepatocyte
-RENAL = (1.0 - FREUP) * KSYSCL * BASYS;            // renal loss
-
-dxdt_BAHEP = SYN + RET + RECAP - EXCR - SPILL;
-dxdt_BABIL = EXCR - KBD * BABIL;
-dxdt_BADUO = KBD * BABIL - KDI * BADUO;
-dxdt_BAILE = KDI * BADUO - KIL * BAILE;
-dxdt_BAPOR = UPT - KPH * BAPOR;
-dxdt_BASYS = SPILL + POV - KSYSCL * BASYS;
-dxdt_BACOL = (1.0 - FREAB_B) * KIL * BAILE - KFEC * BACOL;
-
-dxdt_FECBA  = KFEC * BACOL;
-dxdt_SYNCUM = SYN;
-dxdt_RETCUM = RET;
-
-// Serum bile acid concentration -- the trial endpoint
-SBA   = BASYS / (VDBA * WT);
-
-// PHI_EHC: the share of the hepatocyte load that came back from the gut.
-// This is the ceiling on any IBAT inhibitor and it is a DUCT property.
-PHIEHC = RET / fmax(SYN + RET, 1e-6);
-
-// =====================================================================
-// 4. MICELLAR WINDOW  (Axis 5: WHERE the drug acts)
-// =====================================================================
-// Duodenal concentration in mM.  A sequestrant binds here; an IBAT
-// inhibitor acts two metres downstream and leaves this untouched.
-CDUO  = KCDU * pow(fmax(EXCR, 1e-6), PCDU);
-CDUOE = CDUO * (1.0 - CHOLB);
-FATABS = FATMAX * pow(CDUOE, HMIC) / (pow(CMC, HMIC) + pow(CDUOE, HMIC));
-FATREL = fmin(1.0, FATABS / FATNORM + MCTF * MCTGAIN);
-
-// =====================================================================
-// 5. LIVER STRUCTURE: DUCTULAR REPAIR AND FIBROSIS
-// =====================================================================
-INJ   = EXPO * (1.0 - UDCAF * UDCAHP);
-dxdt_DUCTR = KDU * (INJ - DUCTR);
-
-// Postnatal ductular repair -- why ALGS cholestasis often improves after
-// age 5-10 -- opposed by fibrosis-driven duct loss.
-dxdt_DPR = KDR * DUCTR * (DPRMAX - DPR) - KDLOSS * FIB * DPR;
-
-APOP  = KAPO * pow(fmax(INJ, 1e-6), 1.4);
-DRIVE = pow(fmax(INJ, 1e-6), HFIB) + KDRX * DUCTR;
-dxdt_HSC = KHA * DRIVE * (HSCMAX - HSC) - KHD * HSC;
-dxdt_FIB = KFF * HSC * (FIBMAX - FIB) - KFR * FIB;
-
-// =====================================================================
-// 6. BIOCHEMISTRY
-// =====================================================================
-// Bilirubin shares the ductal bottleneck: it is a DUCT-CAPACITY readout,
-// not a bile-acid measure.  That is why it, and not sBA, predicts both
-// natural history (GALA) and IBAT-inhibitor response.
-BILT  = BILMIN + KBILC / fmax(JCAP, 0.05) + KBILF * FIB * FIB;
+// ---- 5. bilirubin (shares the ductal bottleneck) -------------------------
+double CLB  = CLB0 * pow(fmin(1.0, fmax(DPR, 1e-4) / DPRN), GB) *
+              (1.0 - FBF * pow(FIB / 4.0, 2.0)) * (1.0 + 0.05 * UDCA);
+double BILT = 0.1 * PB / (CLB + CLBR);           // mg/dL
 dxdt_BILI = KBI * (BILT - BILI);
-dxdt_GGTX = KGG * (GGTMIN + KGGT * EXPO - GGTX);
-dxdt_ALTX = KAL * (ALTMIN + KALT * APOP * (1.0 + RIFF * (RIFHEP - 1.0) + RIFF * 0.45) - ALTX);
 
-// =====================================================================
-// 7. LIPIDS AND XANTHOMA
-// =====================================================================
-dxdt_LPX = KLPX * (EXPO - LPX);
-TCHOL = TC0 + KTC * LPX;
-dxdt_XANTH = KXF * fmax(0.0, TCHOL - XTHR) * (4.0 - XANTH) / 4.0 - KXR * XANTH;
+// ---- 6. chemistry and lipids ---------------------------------------------
+dxdt_GGTX = KGG * (GGTN + KGGT * pow(fmax(DUCTR, 0.0), GGP) - GGTX);
+dxdt_ALTX = KAL * (ALTN + KALT * INJ * (1.0 + 0.3 * RIF) - ALTX);
+dxdt_LPX  = KLPX * (INJ - LPX);
+double TCHOL = TC0 + KTC * LPX;
+dxdt_XAN  = KXF * fmax(0.0, TCHOL - XTHR) * (4.0 - XAN) - KXR * XAN;
 
-// =====================================================================
-// 8. PRURITUS  (Axis 3)
-// =====================================================================
-// Autotaxin/LPA arm: driven by cholestasis and the ductular reaction,
-// NOT proportional to serum bile acid.  Weight WIND is ASSUMED
-// (FAILURE 3), constrained only by PEBD outcomes.
-dxdt_ATX = KATX * (sqrt(fmax(EXPO, 1e-6)) * (1.0 + KATXD * DUCTR) - ATX);
+// ---- 7. pruritus ---------------------------------------------------------
+dxdt_ATX  = KATX * ((1.0 + KATXL * DUCTR) * (1.0 - 0.4 * RIF) - ATX);
+double DRV  = ISENS * (WBA * pow(SBA / SBAR, QBA) + WATX * fmax(0.0, ATX - 1.0));
+double ITT  = 4.0 * pow(DRV, HI) / (pow(D50, HI) + pow(DRV, HI)) *
+              (1.0 - 0.25 * NALT);
+dxdt_ITCH = KIT * (ITT - ITCH);
 
-// Weber-Fechner: itch codes the LOGARITHM of pruritogen, which is why a
-// 41% fall in sBA does not give a 41% fall in itch in either direction.
-DRV   = WBA * pow(SBA / SBAREF, QBA) + WIND * ATX + WSENS * SENS;
-DRVM  = DRV * (1.0 - RIFF * RIFITCH) * (1.0 - NALF * NALITCH);
-ITCH  = fmin(4.0, ITCHMAX * DRVM / (K50I + DRVM));
+// ---- 8. micellar window, vitamins, growth ----------------------------------
+double GUTBA  = EXCR * (1.0 - FPEBD);                       // umol/kg/d to gut
+double CDUO   = CDUON * sqrt(GUTBA / 400.0) * (1.0 - CHOLB);
+double FATABS = FMIN + (FMAX - FMIN) * CDUO * CDUO / (CMC * CMC + CDUO * CDUO);
+double FATN   = FMIN + (FMAX - FMIN) * CDUON * CDUON / (CMC * CMC + CDUON * CDUON);
+double FATREL = fmin(1.0, FATABS / FATN + 0.15 * MCT);
+double VSUP   = 1.0 + 0.6 * MCT;                            // vitamin supplementation
+dxdt_VITD = KVD * (fmin(1.2, FATREL * FATREL * VSUP) - VITD);
+dxdt_VITE = KVE * (fmin(1.2, FATREL * FATREL * VSUP) - VITE);
+dxdt_VITK = KVK * (fmin(1.2, FATREL * FATREL * VSUP) - VITK);
+dxdt_VITA = KVA * (fmin(1.2, FATREL * FATREL * VSUP) - VITA);
+dxdt_IGF1 = KIG * (1.0 / (1.0 + KGHR * INJ) - IGF1);
+double HTT = HTZG - KHF * (1.0 - FATREL) - KHI * (1.0 - IGF1);
+dxdt_HTZ  = KHT * (HTT - HTZ);
 
-dxdt_SENS   = KSE * (ITCH / 2.9 - SENS);
-dxdt_SLEEPD = KSLP * (ITCH * 0.85 - SLEEPD);
+// ---- 9. portal hypertension -------------------------------------------------
+double PORTP = 5.0 + 3.0 * pow(FIB, 1.5);
+dxdt_PLT = KPLT * (PLT0 / (1.0 + pow(PORTP / PPH, 4.0)) - PLT);
 
-// =====================================================================
-// 9. VITAMINS, IGF-1, GROWTH
-// =====================================================================
-dxdt_VITD = KVD * (VDIN * FATREL - VITD);
-dxdt_VITE = KVE * (VEIN * FATREL - VITE);
-dxdt_VITK = KVK * (VKIN * FATREL - VITK);
-dxdt_VITA = KVA * (VAIN * FATREL - VITA);
-
-dxdt_IGF1 = KIG * (1.0 / (1.0 + KGHR * EXPO) - IGF1);
-
-HTGT = HTZMAX - KHF * (1.0 - FATREL) - KHI * (1.0 - IGF1);
-dxdt_HTZ = KHT * (HTGT - HTZ);
-
-// =====================================================================
-// 10. PORTAL HYPERTENSION
-// =====================================================================
-PORTP = PP0 + KPP * FIB * FIB;
-PLTT  = PLT0 / (1.0 + pow(PORTP / PPH, 4.0));
-dxdt_PLT = KPLT * (PLTT - PLT);
-
-// =====================================================================
-// 11. EXPOSURE AND COMPETING HAZARDS  (Axes 4 and 6)
-// =====================================================================
-dxdt_CUMBA = EXPO;
-
-HL = HL0 * pow(fmax(EXPO, 1e-6), NEXP) * (1.0 + KHFIB * FIB * FIB);
-HQ = HQ0 * pow(fmax(ITCH / 2.9, 1e-6), NQ);
-HC = HC0 * exp(-KCA * AGE);
-HV = HV0;
-
-dxdt_HZL = HL;
-dxdt_HZQ = HQ;
-dxdt_HZC = HC;
-dxdt_HZV = HV;
+// ---- 10. hazards --------------------------------------------------------------
+dxdt_HQ = HQ0 * pow(fmax(ITCH, 0.0) / 3.0, NQ) * (1.0 + 0.5 * XAN);
+dxdt_HB = HB0 * pow(fmax(BILI, 0.1) / 5.0, NB) * pow(fmax(SBA, 1.0) / 100.0, NS);
+dxdt_HP = HP0 * pow(fmax(FIB, 0.0) / 4.0, NP);
+dxdt_HD = HC0 * exp(-KCA * AGE) + HV0;
 
 $TABLE
-// Every captured quantity is RECOMPUTED here from compartment state.
-// Locals left behind by the last $ODE derivative evaluation do not
-// necessarily correspond to the output time, and silently reporting
-// those would corrupt every trial replication in this file.
-JCAP  = JCAPN * pow(fmax(DPR, 1e-4) / DPRN, GAMD);
-SYN0  = SYNKG * WT;
-JDUCT = JCAP * SYN0 * (1.0 + UDCAF * UDCACH);
-SYN   = SYN0 * CYP;
-EXPO  = BAHEP / BAHREF;
+double AGEY  = AGE0 + TIME / 365.25;
+double JCAPT = JN * pow(fmax(DPR, 1e-4) / DPRN, GD) * (1.0 + 0.10 * UDCA);
+double LD    = BAH / KMH;
+double XST   = fmax(0.0, LD - LTH);
+double INDT  = XST / (KI50 + XST);
+double sBA   = BAS / VDBA;
+double EXT   = JCAPT * BAH / (KMH + BAH);
+double EPST  = EPS0 * (1.0 - IMAX * RO) * (1.0 - CHOLB);
+double UPTT  = EPST * KIL * BAI;
+double FEC   = KFEC * BAC;                                   // faecal BA (umol/kg/d)
+double URN   = CLR0 * RENF * (1.0 + KREN * INDT) * (1.0 + 0.2 * RIF) * sBA; // urinary
+double SYNT  = SYN0 * CYP;
+double PHI   = (EXT > 0) ? UPTT / (SYNT + UPTT) : 0;         // enterohepatic share of input
+double BLOCK = IMAX * RO;
+double GUTT  = EXT * (1.0 - FPEBD);
+double CDUOT = CDUON * sqrt(GUTT / 400.0) * (1.0 - CHOLB);
+double FATA  = FMIN + (FMAX - FMIN) * CDUOT * CDUOT / (CMC * CMC + CDUOT * CDUOT);
+double TCH   = TC0 + KTC * LPX;
+double PBOT  = PBOMAX * (1.0 - exp(-PBOK * TIME));
+double ITCHR = fmax(0.0, ITCH - PBOT);                       // reported score
+double C4    = 20.0 * CYP;                                   // serum 7aC4 surrogate (ng/mL)
+double FGFS  = 150.0 * FGF19;                                // serum FGF19 surrogate (pg/mL)
+double INR   = 1.0 + 1.2 * fmax(0.0, 1.0 - VITK) + 0.3 * pow(FIB / 4.0, 2.0);
+double PORT  = 5.0 + 3.0 * pow(FIB, 1.5);
+double HLT   = FQLT * HQ + HB + FPLT * HP;                   // liver transplant
+double NLS   = exp(-(HLT + FLD * (HB + HP)));                // native liver survival
+double ALEFS = exp(-(HLT + HP + FLD * (HB + HP)));           // free of CEPH, LT, death (GALA)
+double EFS   = exp(-(HQ + HB + HP + FPLT * HP + FLD * (HB + HP) + HD)); // Hansen EFS
+double SURV  = exp(-(HD + FLD * (HB + HP)));
+double DSYSC = DSYS * 1000.0 / 0.6;                          // ng/mL if Vd 0.6 L/kg (illustrative)
 
-CEFF  = POT * DILE;
-IC50  = IC50KG * WT;
-INH   = IMAXA * CEFF / (IC50 + CEFF);
-FREAB   = PEBDF > 0.5 ? EPS0 * PEBDEPS : EPS0 * (1.0 - INH);
-FREAB_B  = FREAB * (1.0 - CHOLB);
-
-EXCR  = JDUCT * BAHEP / (KMH + BAHEP);
-KSP   = KSP0 * (1.0 + KIND * EXPO);
-SPILL = KSP * BAHEP;
-RET   = FPE * KPH * BAPOR;
-RECAP = FREUP * KSYSCL * BASYS;
-PHIEHC = RET / fmax(SYN + RET, 1e-6);
-
-FL    = fmax(0.0, 1.0 - FGF19);
-SIGF  = 1.0 + (SIGMAX - 1.0) * FL / (KSIG + FL);
-
-CDUO  = KCDU * pow(fmax(EXCR, 1e-6), PCDU);
-CDUOE = CDUO * (1.0 - CHOLB);
-FATABS = FATMAX * pow(CDUOE, HMIC) / (pow(CMC, HMIC) + pow(CDUOE, HMIC));
-FATREL = fmin(1.0, FATABS / FATNORM + MCTF * MCTGAIN);
-
-DRV   = WBA * pow((BASYS / (VDBA * WT)) / SBAREF, QBA) + WIND * ATX + WSENS * SENS;
-DRVM  = DRV * (1.0 - RIFF * RIFITCH) * (1.0 - NALF * NALITCH);
-ITCH  = fmin(4.0, ITCHMAX * DRVM / (K50I + DRVM));
-
-PORTP = PP0 + KPP * FIB * FIB;
-
-// Trial-reported quantities
-double SBA_OUT   = BASYS / (VDBA * WT);
-double AGE_OUT   = AGE0 + TIME / 365.25;
-
-// Placebo / observer component, applied to the REPORTED itch only.
-// Keeping it here rather than inside the physiology is what makes the
-// drug-attributable effect separable (Axis 3).
-double PBO       = PBOMAX * (1.0 - exp(-PBOKT * TIME));
-double ITCH_OBS  = fmax(0.0, ITCH - PBO);
-
-// Event-free survival = free of portal-hypertensive event, biliary
-// diversion, transplant or death (the maralixibat-vs-GALA definition).
-double EFS       = exp(-(HZL + HZQ));
-double NLS       = exp(-HZL);
-// Population-level curves under gamma frailty -- the only ones
-// comparable to a cohort study such as GALA.
-double NLS_POP   = pow(1.0 + FRAILV * HZL, -1.0 / FRAILV);
-double EFS_POP   = pow(1.0 + FRAILV * (HZL + HZQ), -1.0 / FRAILV);
-double SURV      = exp(-(FLFATAL * HZL + HZC + HZV));
-double SURVLIV   = exp(-(FLFATAL * HZL));
-
-double TCHOL_OUT = TC0 + KTC * LPX;
-double FATABS_O  = FATABS;
-double FATREL_O  = FATREL;
-double CDUO_OUT  = CDUO;
-double JCAP_OUT  = JCAP;
-double PHI_OUT   = PHIEHC;
-double INH_OUT   = INH;
-double SIG_OUT   = SIGF;
-double EXPO_OUT  = BAHEP / BAHREF;
-double PORTP_O   = PORTP;
-double INR       = 1.0 + 1.6 * (1.0 - VITK) + 0.35 * FIB * FIB / 16.0;
-
-$CAPTURE
-SBA_OUT ITCH ITCH_OBS AGE_OUT EFS NLS NLS_POP EFS_POP SURV SURVLIV TCHOL_OUT FATABS_O
-FATREL_O CDUO_OUT JCAP_OUT PHI_OUT INH_OUT SIG_OUT EXPO_OUT PORTP_O INR
+$CAPTURE AGEY JCAPT LD sBA EXT FEC URN SYNT PHI BLOCK FATA TCH ITCHR C4 FGFS INR PORT
+         HLT NLS ALEFS EFS SURV DSYSC
 '
 
-# ---------------------------------------------------------------------
-#  BUILD
-# ---------------------------------------------------------------------
-mod_algs <- mcode("algs", algs_code)
+mod_algs <- mcode_cache("algs_v2", algs_code, quiet = TRUE)
 
 yr <- function(x) x * 365.25
 
-#' Core simulation wrapper.
-#' @param end simulation length in DAYS
-sim <- function(end = yr(15), delta = 7, events = NULL, ...) {
-  p <- list(...)
+# ---------------------------------------------------------------------
+#  Fast-state equilibration: hold the slow structural states (DPR, FIB,
+#  HSC) fixed and let the bile-acid / chemistry states settle, so that a
+#  simulation starts from the quasi-steady state of its own duct
+#  capacity instead of a hard-coded vector.
+# ---------------------------------------------------------------------
+FAST_FREEZE <- list(KDR = 0, KDL = 0, KHA = 0, KHD = 0, KFF = 0, KFR = 0,
+                    KHT = 0, HQ0 = 0, HB0 = 0, HP0 = 0, HC0 = 0, HV0 = 0)
+HAZ_CMT <- c("HQ", "HB", "HP", "HD", "CUMEX")
+
+algs_init <- function(par = list(), fib = 0, hsc = NULL, htz = NULL, burn = 800) {
+  m <- param(mod_algs, modifyList(par, FAST_FREEZE))
+  dpr <- if (is.null(par$DPR0)) 0.35 else par$DPR0
+  i0 <- list(FIB = fib, HSC = if (is.null(hsc)) min(0.9, fib / 3) else hsc,
+             DPR = dpr)
+  m <- init(m, i0)
+  o <- mrgsim_df(m, end = burn, delta = burn, atol = 1e-10, rtol = 1e-8)
+  st <- as.list(o[nrow(o), names(init(mod_algs))])
+  for (z in HAZ_CMT) st[[z]] <- 0
+  if (!is.null(htz)) st$HTZ <- htz
+  st
+}
+
+#' Simulate one patient. `par` = parameter list; `dose` = data frame or ev
+#' of IBAT-inhibitor doses (ug/kg into DPROX); `init` from algs_init().
+algs_sim <- function(par = list(), end = 365, delta = 1, dose = NULL,
+                     init = NULL, ...) {
   m <- mod_algs
-  if (length(p)) m <- param(m, p)
-  out <- if (is.null(events)) {
-    mrgsim(m, end = end, delta = delta, atol = 1e-8, rtol = 1e-6)
+  if (length(par)) m <- param(m, par)
+  if (is.null(init)) init <- algs_init(par)
+  m <- init(m, init)
+  if (is.null(dose)) {
+    mrgsim_df(m, end = end, delta = delta, atol = 1e-9, rtol = 1e-7, ...)
   } else {
-    mrgsim(m, events = events, end = end, delta = delta,
-           atol = 1e-8, rtol = 1e-6)
+    mrgsim_df(m, events = dose, end = end, delta = delta,
+              atol = 1e-9, rtol = 1e-7, ...)
   }
-  as.data.frame(out)
 }
 
-#' Equilibrate the FAST variables (bile acids, bilirubin, itch, vitamins)
-#' for a given structural state, holding the SLOW structural ones (DPR,
-#' fibrosis) frozen, and return the resulting initial-condition list.
-#'
-#' Without this, every scenario that varies DPR0 silently reports the
-#' hard-coded initial conditions as its "baseline" -- so baseline serum
-#' bile acid and bilirubin came out IDENTICAL for every duct capacity,
-#' which is precisely the dependence the duct-capacity axis is about.
-eq_init <- function(burn = 400, ...) {
-  p <- list(...)
-  frozen <- list(KDR = 0, KDLOSS = 0, KFF = 0, KFR = 0,
-                 DOSEKG = 0, TSTART = 0, TSTOP = 0,
-                 PEBDF = 0, CHOLB = 0, UDCAF = 0, RIFF = 0, NALF = 0, MCTF = 0)
-  p <- modifyList(frozen, p)
-  m <- param(mod_algs, p)
-  out <- as.data.frame(mrgsim(m, end = burn, delta = burn,
-                              atol = 1e-8, rtol = 1e-6))
-  cmts <- names(mod_algs@init@data)
-  last <- out[nrow(out), cmts, drop = FALSE]
-  # cumulative book-keeping compartments must restart at zero
-  for (z in c("CUMBA", "HZL", "HZQ", "HZC", "HZV",
-              "FECBA", "SYNCUM", "RETCUM")) last[[z]] <- 0
-  as.list(last)
-}
-
-#' Simulate from an equilibrated baseline for the given structural state.
-sim_eq <- function(end = yr(15), delta = 7, events = NULL, burn = 400, ...) {
-  p <- list(...)
-  # structural parameters define the baseline; therapy does not
-  struct <- p[intersect(names(p),
-              c("WT", "AGE0", "DPR0", "DPRN", "JCAPN", "GAMD", "SYNKG",
-                "NEXP", "HL0", "HQ0", "IMAXA", "KBILC", "KBILF", "BILMIN",
-                "EPS0", "SIGMAX", "KSIG"))]
-  init0 <- do.call(eq_init, c(list(burn = burn), struct))
-  m <- param(mod_algs, c(p, list(USEINIT = 1)))
-  m <- update(m, init = init0)
-  out <- if (is.null(events)) {
-    mrgsim(m, end = end, delta = delta, atol = 1e-8, rtol = 1e-6)
+#' Daily dosing of an IBAT inhibitor
+ibat_ev <- function(dose_ugkg, start = 0, days = 168, ii = 1, bid = FALSE) {
+  if (bid) {
+    ev(amt = dose_ugkg, cmt = "DPROX", time = start, ii = 0.5,
+       addl = floor(days / 0.5) - 1)
   } else {
-    mrgsim(m, events = events, end = end, delta = delta,
-           atol = 1e-8, rtol = 1e-6)
+    ev(amt = dose_ugkg, cmt = "DPROX", time = start, ii = ii,
+       addl = floor(days / ii) - 1)
   }
-  as.data.frame(out)
 }
 
-#' Value of a column at (or nearest below) a given day
-at_day <- function(d, col, day) {
-  i <- which.min(abs(d$time - day))
-  d[[col]][i]
-}
-
-#' Mean of a column over a day window (trial endpoints are window means)
-win_mean <- function(d, col, lo, hi) {
-  mean(d[[col]][d$time >= lo & d$time <= hi], na.rm = TRUE)
-}
-
-# Drug shorthands -----------------------------------------------------
-#   Odevixibat is the potency reference (POT = 1.0).  Maralixibat needs
-#   ~3x the dose for the same ileal effect, hence POT = 0.28 at
-#   380 ug/kg/day.
-ODEV <- list(DOSEKG = 120, POT = 1.00)
-MRX  <- list(DOSEKG = 380, POT = 0.28)
-
-# =====================================================================
-#  SCENARIO 0 — EQUILIBRATION CHECK
-#    The bile-acid compartments are initialised near their duct-limited
-#    steady state.  This reports the residual drift, because a model
-#    that silently equilibrates for six months would make every 24-week
-#    trial replication below meaningless.
-# =====================================================================
-sc00_equilibrate <- function() {
-  d <- sim(end = 400, delta = 1)
-  data.frame(
-    quantity = c("sBA (umol/L)", "BA_HEP (umol)", "PHI_EHC", "JCAP", "BILI"),
-    day7     = c(at_day(d, "SBA_OUT", 7),  at_day(d, "BAHEP", 7),
-                 at_day(d, "PHI_OUT", 7),  at_day(d, "JCAP_OUT", 7),
-                 at_day(d, "BILI", 7)),
-    day400   = c(at_day(d, "SBA_OUT", 400), at_day(d, "BAHEP", 400),
-                 at_day(d, "PHI_OUT", 400), at_day(d, "JCAP_OUT", 400),
-                 at_day(d, "BILI", 400)),
-    stringsAsFactors = FALSE
-  ) %>% mutate(pct_drift = 100 * (day400 - day7) / day7)
-}
-
-# =====================================================================
-#  SCENARIO 1 — NATURAL HISTORY, age 1 -> 18
-#    Calibration target (GALA, n=1433): native liver survival
-#    5 yr 66.8% / 10 yr 54.4% / 18 yr 40.3%; adverse liver event
-#    (portal hypertension, transplant or death) 51.5% by 10 yr,
-#    66.0% by 18 yr.  See FAILURE 5 on reading a cohort curve as a
-#    patient trajectory.
-# =====================================================================
-sc01_natural_history <- function() {
-  sim(end = yr(17), delta = 30.4375, AGE0 = 1)
-}
-
-sc01_gala_table <- function() {
-  d <- sc01_natural_history()
-  ages <- c(5, 10, 18)
-  data.frame(
-    age_yr        = ages,
-    # POPULATION curves (gamma frailty). The individual-level exp(-H)
-    # outputs are NOT comparable to a cohort study; using them here was a
-    # defect that made the natural history look catastrophically wrong.
-    model_NLS     = round(100 * sapply(ages, function(a)
-                      at_day(d, "NLS_POP", yr(a - 1))), 1),
-    GALA_NLS      = c(66.8, 54.4, 40.3),
-    model_EFS     = round(100 * sapply(ages, function(a)
-                      at_day(d, "EFS_POP", yr(a - 1))), 1),
-    GALA_eventfree = c(NA, 100 - 51.5, 100 - 66.0)
-  )
-}
-
-# =====================================================================
-#  SCENARIO 2 — ICONIC REPLICATION (maralixibat 380 ug/kg/day)
-#    Targets: week-48 sBA change -96 umol/L; ItchRO(Obs) change
-#    -1.6 points (both UNCONTROLLED, single-arm — see Axis 3).
-# =====================================================================
-sc02_iconic <- function() {
-  d <- sim(end = yr(1.2), delta = 1,
-           DOSEKG = MRX$DOSEKG, POT = MRX$POT,
-           TSTART = 0, TSTOP = yr(1.2), PBOMAX = 0.7)
-  data.frame(
-    endpoint = c("sBA (umol/L)", "ItchRO(Obs) reported", "ItchRO drug-only",
-                 "xanthoma", "height z"),
-    baseline = c(at_day(d, "SBA_OUT", 0), at_day(d, "ITCH_OBS", 0),
-                 at_day(d, "ITCH", 0), at_day(d, "XANTH", 0),
-                 at_day(d, "HTZ", 0)),
-    week48   = c(at_day(d, "SBA_OUT", 336), at_day(d, "ITCH_OBS", 336),
-                 at_day(d, "ITCH", 336), at_day(d, "XANTH", 336),
-                 at_day(d, "HTZ", 336)),
-    ICONIC   = c(-96, -1.6, NA, NA, NA)
-  ) %>% mutate(change = week48 - baseline)
-}
-
-# Bolus-dosing equivalence check for the continuous-input approximation
-sc02b_bolus_equivalence <- function() {
-  # Sampled at delta = 0.05 d: with KTR3 = 6/day the ileal drug amount is
-  # almost fully cleared between daily doses, so sampling on integer days
-  # lands on one phase of the cycle and reports a "mean" blockade that is
-  # a sampling artefact rather than a time average.
-  cont <- sim(end = 168, delta = 0.05, DOSEKG = ODEV$DOSEKG, POT = ODEV$POT,
-              TSTART = 0, TSTOP = 168)
-  amt  <- ODEV$DOSEKG * 15
-  ev   <- ev(amt = amt, cmt = "DEPOT", ii = 1, addl = 167)
-  bol  <- sim(end = 168, delta = 0.05, events = ev, POT = ODEV$POT,
-              DOSEKG = 0, TSTART = 0, TSTOP = 0)
-  data.frame(
-    quantity    = c("sBA at day 168",
-                    "ASBT blockade, mean over days 161-168"),
-    continuous  = c(at_day(cont, "SBA_OUT", 168),
-                    win_mean(cont, "INH_OUT", 161, 168)),
-    daily_bolus = c(at_day(bol, "SBA_OUT", 168),
-                    win_mean(bol, "INH_OUT", 161, 168))
-  ) %>% mutate(pct_diff = 100 * (daily_bolus - continuous) / continuous)
-}
-
-# =====================================================================
-#  SCENARIO 3 — ASSERT REPLICATION, BOTH ARMS (odevixibat 120 ug/kg/day)
-#    This is the model's primary calibration AND the proof of Axis 3:
-#    the placebo arm's itch falls 0.8 points while its bile acids RISE.
-#    Targets: sBA 237 -> 149 (drug) vs 246 -> 271 (placebo);
-#             scratching 2.8 -> 1.1 (drug) vs 3.0 -> 2.2 (placebo).
-# =====================================================================
-sc03_assert <- function() {
-  drug <- sim(end = 180, delta = 1, DOSEKG = ODEV$DOSEKG, POT = ODEV$POT,
-              TSTART = 0, TSTOP = 180, PBOMAX = 0.8)
-  pbo  <- sim(end = 180, delta = 1, DOSEKG = 0, TSTART = 0, TSTOP = 0,
-              PBOMAX = 0.8)
-  wk <- function(d, col) win_mean(d, col, 147, 168)   # weeks 21-24
-  data.frame(
-    arm        = c("odevixibat", "placebo", "difference"),
-    sBA_base   = c(at_day(drug, "SBA_OUT", 0), at_day(pbo, "SBA_OUT", 0), NA),
-    sBA_wk24   = c(wk(drug, "SBA_OUT"), wk(pbo, "SBA_OUT"), NA),
-    sBA_change = c(wk(drug, "SBA_OUT") - at_day(drug, "SBA_OUT", 0),
-                   wk(pbo,  "SBA_OUT") - at_day(pbo,  "SBA_OUT", 0), NA),
-    itch_base  = c(at_day(drug, "ITCH_OBS", 0), at_day(pbo, "ITCH_OBS", 0), NA),
-    itch_wk24  = c(wk(drug, "ITCH_OBS"), wk(pbo, "ITCH_OBS"), NA),
-    itch_change = c(wk(drug, "ITCH_OBS") - at_day(drug, "ITCH_OBS", 0),
-                    wk(pbo,  "ITCH_OBS") - at_day(pbo,  "ITCH_OBS", 0), NA)
-  ) %>%
-    mutate(
-      sBA_change  = ifelse(arm == "difference",
-                           sBA_change[1] - sBA_change[2], sBA_change),
-      itch_change = ifelse(arm == "difference",
-                           itch_change[1] - itch_change[2], itch_change)
-    )
-}
-
-# ASSERT observed, for side-by-side printing
-ASSERT_OBS <- data.frame(
-  arm         = c("odevixibat", "placebo", "difference"),
-  sBA_base    = c(237, 246, NA),
-  sBA_wk24    = c(149, 271, NA),
-  sBA_change  = c(-90, 22, -113),
-  itch_base   = c(2.8, 3.0, NA),
-  itch_wk24   = c(1.1, 2.2, NA),
-  itch_change = c(-1.7, -0.8, -0.9)
+# Drug definitions.  Odevixibat is the potency reference.  POT for
+# maralixibat is set so that 380 ug/kg/d gives ~the same 24-week sBA
+# effect as odevixibat 120 ug/kg/d, which is what ICONIC (-96 umol/L at
+# week 48) and ASSERT (-90 umol/L at weeks 20-24) jointly show.
+DRUGS <- list(
+  odevixibat  = list(dose = 120, POT = 1.00, bid = FALSE),
+  maralixibat = list(dose = 380, POT = 0.25, bid = FALSE),
+  maralixibat_bid = list(dose = 380, POT = 0.25, bid = TRUE)
 )
 
+# Typical ALGS trial patient: 5.5 y (ASSERT median), DPR 0.35 (bilirubin
+# ~3 mg/dL), whose 24-week odevixibat response is close to the ASSERT mean.
+TYPICAL <- list(AGE0 = 5.5, DPR0 = 0.35, DPRM = 0.35, KDR = 0)
+
 # =====================================================================
-#  SCENARIO 4 — THE ITCH-PER-BILE-ACID SLOPE (Axis 3, quantified)
-#    Reports the controlled and uncontrolled slopes the model produces
-#    and the published ones.  A model that reproduced only the
-#    uncontrolled slope would over-attribute itch to bile acids ~2x.
+#  SCENARIOS (typical patient, 24 weeks unless noted)
 # =====================================================================
-sc04_slopes <- function() {
-  a <- sc03_assert()
-  ctrl   <- abs(a$itch_change[3] / a$sBA_change[3])
-  unctrl <- abs(a$itch_change[1] / a$sBA_change[1])
-  data.frame(
-    slope        = c("placebo-controlled", "single-arm (ASSERT)",
-                     "single-arm (ICONIC)"),
-    model        = c(ctrl, unctrl, NA),
-    published    = c(0.9 / 113, 1.7 / 90, 1.6 / 96),
-    stringsAsFactors = FALSE
-  ) %>% mutate(ratio_to_controlled = published / published[1])
+scenario_list <- function() {
+  list(
+    "Untreated"                       = list(par = list(), dose = NULL),
+    "Odevixibat 120 ug/kg/d"          = list(par = list(POT = 1), dose = "odevixibat"),
+    "Maralixibat 380 ug/kg/d"         = list(par = list(POT = 0.25), dose = "maralixibat"),
+    "Maralixibat 380 ug/kg BID"       = list(par = list(POT = 0.25), dose = "maralixibat_bid"),
+    "UDCA 20 mg/kg/d"                 = list(par = list(UDCA = 1), dose = NULL),
+    "Cholestyramine"                  = list(par = list(CHOLB = 0.20), dose = NULL),
+    "Rifampicin"                      = list(par = list(RIF = 1), dose = NULL),
+    "Naltrexone"                      = list(par = list(NALT = 1), dose = NULL),
+    "PEBD (surgical diversion)"       = list(par = list(FPEBD = 0.5), dose = NULL),
+    "Odevixibat + MCT/vitamins"       = list(par = list(POT = 1, MCT = 1), dose = "odevixibat")
+  )
+}
+
+run_scenario <- function(name, base = TYPICAL, days = 168, fib = 1.5,
+                         delta = 1) {
+  s <- scenario_list()[[name]]
+  par <- modifyList(base, s$par)
+  init <- algs_init(base, fib = fib)
+  dose <- NULL
+  if (!is.null(s$dose)) {
+    d <- DRUGS[[s$dose]]
+    dose <- ibat_ev(d$dose, 0, days, bid = d$bid)
+  }
+  out <- algs_sim(par, end = days, delta = delta, dose = dose, init = init)
+  out$scenario <- name
+  out
+}
+
+run_scenarios <- function(days = 168, base = TYPICAL) {
+  bind_rows(lapply(names(scenario_list()), run_scenario, base = base,
+                   days = days))
+}
+
+scenario_table <- function(days = 168, base = TYPICAL) {
+  d <- run_scenarios(days, base)
+  d %>% group_by(scenario) %>%
+    summarise(sBA_0 = first(sBA), sBA_end = last(sBA),
+              sBA_pct = 100 * (last(sBA) / first(sBA) - 1),
+              itch_0 = first(ITCH), itch_end = last(ITCH),
+              bili_end = last(BILI), ALT_end = last(ALTX),
+              chol_end = last(TCH), fat_abs = last(FATA),
+              vitD = last(VITD), C4_fold = last(C4) / first(C4),
+              faecal_fold = last(FEC) / first(FEC), .groups = "drop") %>%
+    mutate(scenario = factor(scenario, names(scenario_list()))) %>%
+    arrange(scenario)
 }
 
 # =====================================================================
-#  SCENARIO 5 — DUCT-CAPACITY SWEEP: THE RESPONDER THRESHOLD (Axis 2)
-#    The central prediction.  sBA response to a fixed IBAT-inhibitor
-#    dose is swept against baseline duct capacity.  Below a threshold
-#    the response INVERTS, because CYP7A1 derepression outruns the
-#    intercepted return and the new bile acid has no duct to leave by.
+#  STRUCTURAL CHECKS
 # =====================================================================
-sc05_duct_sweep <- function(dpr = seq(0.10, 0.45, by = 0.01)) {
-  do.call(rbind, lapply(dpr, function(x) {
-    base <- sim_eq(end = 180, delta = 30, DPR0 = x, DOSEKG = 0)
-    drug <- sim_eq(end = 180, delta = 1, DPR0 = x,
-                   DOSEKG = ODEV$DOSEKG, POT = ODEV$POT,
-                   TSTART = 0, TSTOP = 180)
-    b <- at_day(base, "SBA_OUT", 0)
-    t <- win_mean(drug, "SBA_OUT", 147, 168)
-    data.frame(
-      DPR0      = x,
-      JCAP      = at_day(base, "JCAP_OUT", 0),
-      BILI      = at_day(base, "BILI", 0),
-      PHI_EHC   = at_day(base, "PHI_OUT", 0),
-      sBA_base  = b,
-      sBA_wk24  = t,
-      pct_change = 100 * (t - b) / b
-    )
+sc00_steady_state <- function() {
+  healthy <- list(DPR0 = 1.2, DPRM = 1.2, AGE0 = 5)
+  i <- algs_init(healthy, fib = 0, hsc = 0, htz = 0)
+  o <- algs_sim(modifyList(healthy, list(HTZG = 0)), end = yr(5), delta = 30,
+                init = i)
+  st <- c("BAH", "BAS", "CYP", "FGF19", "DPR", "FIB", "HSC", "BILI", "ITCH",
+          "GGTX", "ALTX", "LPX", "HTZ")
+  drift <- max(abs(unlist(o[nrow(o), st]) - unlist(o[1, st])) /
+                 pmax(1, abs(unlist(o[1, st]))))
+  # mass balance: synthesis = faecal + urinary loss at steady state
+  mb <- (o$FEC[1] + o$URN[1]) / o$SYNT[1]
+  a <- algs_init(TYPICAL, fib = 1.5)
+  oa <- algs_sim(modifyList(TYPICAL, FAST_FREEZE), end = 365, delta = 365,
+                 init = a)
+  fst <- c("BAH", "BAS", "CYP", "FGF19", "BILI")
+  drifta <- max(abs(unlist(oa[2, fst]) - unlist(oa[1, fst])) /
+                  abs(unlist(oa[1, fst])))
+  mba <- (oa$FEC[1] + oa$URN[1]) / oa$SYNT[1]
+  list(healthy = o[1, c("sBA", "BILI", "ITCH", "GGTX", "ALTX", "TCH", "FATA",
+                        "JCAPT", "LD", "PHI")],
+       healthy_drift_5y = drift, healthy_mass_balance = mb,
+       algs = oa[1, c("sBA", "BILI", "ITCH", "GGTX", "ALTX", "TCH", "FATA",
+                      "JCAPT", "LD", "PHI", "C4")],
+       algs_fast_drift_1y = drifta, algs_mass_balance = mba)
+}
+
+#' Duct-capacity sweep: baseline phenotype and 24-week odevixibat response
+duct_sweep <- function(dpr = c(0.08, 0.10, 0.12, 0.15, 0.18, 0.20, 0.25,
+                               0.30, 0.40, 0.55, 0.75, 1.0, 1.2),
+                       drug = "odevixibat") {
+  d <- DRUGS[[drug]]
+  bind_rows(lapply(dpr, function(x) {
+    b <- list(AGE0 = 5.5, DPR0 = x, DPRM = x, KDR = 0, POT = d$POT)
+    i <- algs_init(b, fib = 1)
+    o <- algs_sim(b, end = 168, delta = 1, init = i,
+                  dose = ibat_ev(d$dose, 0, 168, bid = d$bid))
+    w <- o$time >= 140 & o$time <= 168
+    data.frame(DPR = x, JCAP_x_syn = o$JCAPT[1] / 12, bili = o$BILI[1],
+               sBA_0 = o$sBA[1], sBA_24w = mean(o$sBA[w]),
+               pct = 100 * (mean(o$sBA[w]) / o$sBA[1] - 1),
+               PHI = o$PHI[1], itch_0 = o$ITCH[1],
+               itch_24w = mean(o$ITCH[w]))
   }))
 }
 
-#' Locate the duct capacity / bilirubin at which the sBA response inverts
-sc05_threshold <- function(sweep = sc05_duct_sweep()) {
-  s <- sweep[order(sweep$JCAP), ]
-  cross <- function(y) {
-    i <- which(diff(sign(y)) != 0)
-    if (!length(i)) return(NA_real_)
-    i <- i[1]
-    s$BILI[i] + (s$BILI[i + 1] - s$BILI[i]) * (0 - y[i]) / (y[i + 1] - y[i])
-  }
-  crossj <- function(y) {
-    i <- which(diff(sign(y)) != 0)
-    if (!length(i)) return(NA_real_)
-    i <- i[1]
-    s$JCAP[i] + (s$JCAP[i + 1] - s$JCAP[i]) * (0 - y[i]) / (y[i + 1] - y[i])
-  }
+# =====================================================================
+#  VIRTUAL POPULATION AND NATURAL HISTORY (GALA, ChiLDReN)
+# =====================================================================
+#  Each virtual child starts at 6 months with a duct:portal-tract ratio
+#  DPR0 and a ceiling DPRM it can mature towards (postnatal duct
+#  branching / ductular repair).  Individual renal BA clearance, fibrosis
+#  susceptibility and itch sensitivity carry the rest of the spread.
+VP_PAR <- list(dpr_med = 0.16, dpr_sd = 0.42, gain_med = 3.25, gain_sd = 0.55,
+               ren_sd = 0.45, susc_sd = 0.50, isens_sd = 0.20,
+               fib0_med = 0.8)
+
+make_vp <- function(n = 400, seed = 11, vp = VP_PAR) {
+  set.seed(seed)
+  dpr0 <- pmin(0.9, vp$dpr_med * exp(rnorm(n, 0, vp$dpr_sd)))
+  gain <- 1 + (vp$gain_med - 1) * exp(rnorm(n, 0, vp$gain_sd))
   data.frame(
-    boundary = c("response < 15% (drug futile)",
-                 "response < 30% (below a clinically useful effect)",
-                 "response < 50%",
-                 "response reaches -85% (effectively normalised)"),
-    bilirubin_mgdL = c(cross(s$pct_change + 15), cross(s$pct_change + 30),
-                       cross(s$pct_change + 50), cross(s$pct_change + 85)),
-    JCAP = c(crossj(s$pct_change + 15), crossj(s$pct_change + 30),
-             crossj(s$pct_change + 50), crossj(s$pct_change + 85)),
-    GALA_reference = c(NA, 5.0, NA, NA)
+    ID    = seq_len(n),
+    DPR0  = dpr0,
+    DPRM  = pmin(1.2, dpr0 * gain),
+    RENF  = exp(rnorm(n, 0, vp$ren_sd)),
+    SUSC  = exp(rnorm(n, 0, vp$susc_sd)),
+    ISENS = exp(rnorm(n, 0, vp$isens_sd)),
+    FIB0  = pmin(2.5, vp$fib0_med * exp(rnorm(n, 0, 0.4)))
+  )
+}
+
+#' Initial states for a virtual population (fast states equilibrated).
+#' Done by one frozen population run rather than per patient.
+vp_init <- function(vp, age0 = 0.5, burn = 800) {
+  idat <- vp %>% mutate(AGE0 = age0, DPR_0 = DPR0)
+  m <- param(mod_algs, FAST_FREEZE)
+  i <- init(mod_algs)
+  # start every child at its own fibrosis stage, HSC proportional
+  idat$FIB_0 <- NULL
+  o <- mrgsim_df(m, idata = idat %>% select(ID, AGE0, DPR0, DPRM, RENF, SUSC,
+                                             ISENS, DPR_0),
+                 end = burn, delta = burn, atol = 1e-9, rtol = 1e-7,
+                 carry_out = "ID")
+  o <- o[o$time == burn, ]
+  st <- o[, c("ID", names(i))]
+  st$FIB <- vp$FIB0[match(st$ID, vp$ID)]
+  st$HSC <- pmin(0.9, st$FIB / 3)
+  for (z in HAZ_CMT) st[[z]] <- 0
+  names(st)[-1] <- paste0(names(st)[-1], "_0")
+  st
+}
+
+#' Simulate the whole virtual population (optionally with dosing data).
+vp_sim <- function(vp, end, delta = 30.4375, age0 = 0.5, par = list(),
+                   data = NULL, init_df = NULL, obsonly = TRUE) {
+  if (is.null(init_df)) init_df <- vp_init(vp, age0)
+  idat <- vp %>% select(ID, DPR0, DPRM, RENF, SUSC, ISENS) %>%
+    mutate(AGE0 = age0) %>% left_join(init_df, by = "ID")
+  m <- mod_algs
+  if (length(par)) m <- param(m, par)
+  if (is.null(data)) {
+    mrgsim_df(m, idata = idat, end = end, delta = delta, atol = 1e-8,
+              rtol = 1e-6, carry_out = "ID", obsonly = obsonly)
+  } else {
+    mrgsim_df(m, data = data, idata = idat, end = end, delta = delta,
+              atol = 1e-8, rtol = 1e-6, carry_out = "ID", obsonly = obsonly)
+  }
+}
+
+#' Natural history to age 18 and the GALA / ChiLDReN summary statistics.
+natural_history <- function(vp = make_vp(), par = list()) {
+  o <- vp_sim(vp, end = yr(17.5), delta = 30.4375, age0 = 0.5, par = par)
+  o$AGEY <- 0.5 + o$time / 365.25
+  o
+}
+
+#' Rate ratio from expected events / expected person-time (exact for a
+#' deterministic cumulative hazard, the population limit of Kaplan-Meier
+#' plus Cox with one categorical covariate under proportional hazards).
+rate_ratio <- function(S_end, PT, grp, ref) {
+  ev <- tapply(1 - S_end, grp, sum); pt <- tapply(PT, grp, sum)
+  (ev / pt) / (ev[ref] / pt[ref])
+}
+
+gala_summary <- function(nh) {
+  at <- function(a) nh %>% group_by(ID) %>%
+    slice(which.min(abs(AGEY - a))) %>% ungroup()
+  tb612 <- nh %>% filter(AGEY >= 0.5, AGEY <= 1.0) %>% group_by(ID) %>%
+    summarise(tb = median(BILI), .groups = "drop")
+  strat <- cut(tb612$tb, c(-Inf, 5, 10, Inf), right = FALSE,
+               labels = c("<5", "5-10", ">=10"))
+  pt <- nh %>% group_by(ID) %>% arrange(time) %>%
+    summarise(pt_lt = sum(exp(-HLT) * 30.4375) / 365.25,
+              pt_ce = sum(exp(-(HP)) * 30.4375) / 365.25,
+              S_lt = exp(-last(HLT)), S_ce = exp(-last(HP)),
+              nls18 = last(NLS), .groups = "drop")
+  hr_lt <- rate_ratio(pt$S_lt, pt$pt_lt, strat, "<5")
+  hr_ce <- rate_ratio(pt$S_ce, pt$pt_ce, strat, "<5")
+  # survivors-weighted cross-sectional medians (ChiLDReN: native-liver
+  # participants only), weighting each child by P(native liver)
+  wmed <- function(x, w) { o <- order(x); x <- x[o]; w <- cumsum(w[o]) / sum(w)
+                           x[which(w >= 0.5)[1]] }
+  a1 <- nh %>% filter(AGEY < 1); a13 <- nh %>% filter(AGEY >= 13)
+  list(
+    NLS = sapply(c(5, 10, 18), function(a) 100 * mean(at(a)$NLS)),
+    ALE = sapply(c(10, 18), function(a) 100 * (1 - mean(at(a)$ALEFS))),
+    HR_LT = hr_lt, HR_CEPH = hr_ce,
+    NLS18_TBlt5 = 100 * mean(pt$nls18[strat == "<5"]),
+    share_TB = 100 * table(strat) / length(strat),
+    TB_med_lt1 = wmed(a1$BILI, a1$NLS), TB_med_ge13 = wmed(a13$BILI, a13$NLS),
+    GGT_med_lt1 = wmed(a1$GGTX, a1$NLS), GGT_med_ge13 = wmed(a13$GGTX, a13$NLS),
+    sBA_TB_r = with(at(3), cor(log(sBA), log(BILI))),
+    perez = local({
+      sb <- nh %>% filter(AGEY >= 0.5, AGEY <= 1.0) %>% group_by(ID) %>%
+        summarise(sb = median(sBA), .groups = "drop")
+      hi <- sb$ID[sb$sb > 102]; n7 <- at(7)
+      c(hi = 100 * mean(n7$NLS[n7$ID %in% hi]), lo = 100 * mean(n7$NLS[!n7$ID %in% hi]),
+        share_hi = 100 * length(hi) / nrow(sb),
+        ratio = log(mean(n7$NLS[n7$ID %in% hi])) / log(mean(n7$NLS[!n7$ID %in% hi])))
+    }),
+    sBA_TB_r_lin = with(at(3), cor(sBA, BILI)),
+    HTZ_mean = sapply(c(2, 5, 10, 15), function(a) {
+      x <- at(a); weighted.mean(x$HTZ, x$NLS) }),
+    HTZ_slope_per10 = with(at(5), 10 * coef(lm(HTZ ~ BILI))[2]),
+    CEPH_by18 = 100 * mean(1 - exp(-at(18)$HP)),
+    TB_q = quantile(tb612$tb, c(0.1, 0.25, 0.5, 0.75, 0.9))
   )
 }
 
 # =====================================================================
-#  SCENARIO 6 — PHI_EHC AND ITS IDENTIFIABILITY (Axis 1, FAILURE 1)
-#    Sweeps the assumed achieved ASBT blockade I and reports how JCAP
-#    and PHI_EHC move.  PHI_EHC is the robust quantity; JCAP is not.
+#  VIRTUAL TRIALS
 # =====================================================================
-sc06_phi_identifiability <- function(imax = seq(0.50, 0.92, by = 0.07)) {
-  target <- 149 / 271           # ASSERT drug-arm / placebo-arm sBA ratio
-  do.call(rbind, lapply(imax, function(im) {
-    # For each ASSUMED maximum blockade, refit duct capacity so the model
-    # still reproduces ASSERT exactly, then read off PHI_EHC.
-    err <- function(dpr) {
-      b <- sim_eq(end = 1, delta = 1, DPR0 = dpr, IMAXA = im)
-      d <- sim_eq(end = 180, delta = 3, DPR0 = dpr, IMAXA = im,
-                  DOSEKG = ODEV$DOSEKG, POT = ODEV$POT,
-                  TSTART = 0, TSTOP = 180)
-      win_mean(d, "SBA_OUT", 147, 168) / at_day(b, "SBA_OUT", 0) - target
+#  Patients are drawn from the natural-history population at a random
+#  age, screened on the state the model gives them at that age, and then
+#  treated.  This means the trial baseline (sBA, itch, bilirubin) is a
+#  model output, not an input.
+
+#' Screen the natural-history population at trial entry
+trial_population <- function(n_screen = 900, seed = 21, age_lo = 1,
+                             age_hi = 17, age_med = 5.5, sba_min = 100,
+                             itch_min = 2.0, tb_max = 15, nh_par = list()) {
+  vp <- make_vp(n_screen, seed)
+  set.seed(seed + 1)
+  # entry age: log-normal around the trial median, truncated
+  age <- pmin(age_hi, pmax(age_lo, age_med * exp(rnorm(n_screen, 0, 0.55))))
+  nh <- vp_sim(vp, end = yr(17), delta = 30.4375, age0 = 0.5, par = nh_par)
+  nh$AGEY <- 0.5 + nh$time / 365.25
+  ent <- nh %>% mutate(entry = age[ID]) %>% group_by(ID) %>%
+    slice(which.min(abs(AGEY - entry))) %>% ungroup()
+  ok <- ent$sBA >= sba_min & ent$ITCH >= itch_min & ent$BILI <= tb_max &
+        runif(nrow(ent)) < ent$NLS                    # alive with native liver
+  ok <- ok %in% TRUE
+  list(vp = vp[ok, ], entry = ent[ok, ], all_entry = ent)
+}
+
+#' State of the selected patients at trial entry -> init data frame
+entry_init <- function(tp) {
+  i <- names(init(mod_algs))
+  st <- tp$entry[, c("ID", i)]
+  for (z in HAZ_CMT) st[[z]] <- 0
+  names(st)[-1] <- paste0(names(st)[-1], "_0")
+  st
+}
+
+#' Build a dosing data set: arm = drug name or "placebo"
+trial_doses <- function(ids, drug, days, start = 0) {
+  if (is.null(drug)) return(NULL)
+  d <- DRUGS[[drug]]
+  e <- ibat_ev(d$dose, start, days, bid = d$bid)
+  as.data.frame(ev_rep(e, ids))
+}
+
+run_arm <- function(tp, ids, drug, days, par = list(), delta = 7,
+                    tstop = NULL, pbo = 0) {
+  vp <- tp$vp[tp$vp$ID %in% ids, ]
+  ini <- entry_init(tp); ini <- ini[ini$ID %in% ids, ]
+  age <- tp$entry$AGEY[match(vp$ID, tp$entry$ID)]
+  idat <- vp %>% select(ID, DPR0, DPRM, RENF, SUSC, ISENS) %>%
+    mutate(AGE0 = age, PBOMAX = pbo) %>% left_join(ini, by = "ID")
+  pr <- modifyList(par, if (!is.null(drug)) list(POT = DRUGS[[drug]]$POT) else list())
+  m <- mod_algs
+  if (length(pr)) m <- param(m, pr)
+  dat <- if (!is.null(drug)) trial_doses(ids, drug, if (is.null(tstop)) days else tstop)
+         else NULL
+  o <- if (is.null(dat)) {
+    mrgsim_df(m, idata = idat, end = days, delta = delta, atol = 1e-8,
+              rtol = 1e-6, carry_out = "ID")
+  } else {
+    mrgsim_df(m, data = dat, idata = idat, end = days, delta = delta,
+              atol = 1e-8, rtol = 1e-6, carry_out = "ID", obsonly = TRUE)
+  }
+  o
+}
+
+wmean <- function(o, col, lo, hi) {
+  o %>% filter(time >= lo, time <= hi) %>% group_by(ID) %>%
+    summarise(v = mean(.data[[col]]), .groups = "drop")
+}
+
+chg <- function(o, col, lo, hi) {
+  b <- o %>% filter(time == 0) %>% select(ID, b = all_of(col))
+  w <- wmean(o, col, lo, hi)
+  left_join(b, w, by = "ID") %>% mutate(d = v - b)
+}
+
+#' ASSERT: odevixibat 120 ug/kg/d vs placebo, 24 weeks, 2:1
+#' Entry: genetically confirmed ALGS, significant pruritus, elevated sBA.
+trial_assert <- function(tp = trial_population(), pbo = 0.8, seed = 5) {
+  set.seed(seed)
+  ids <- tp$vp$ID
+  drug_ids <- sample(ids, round(length(ids) * 2 / 3))
+  pbo_ids <- setdiff(ids, drug_ids)
+  od <- run_arm(tp, drug_ids, "odevixibat", 168, pbo = pbo)
+  op <- run_arm(tp, pbo_ids, NULL, 168, pbo = pbo)
+  s_d <- chg(od, "sBA", 140, 168); s_p <- chg(op, "sBA", 140, 168)
+  i_d <- chg(od, "ITCHR", 147, 168); i_p <- chg(op, "ITCHR", 147, 168)
+  list(n = c(drug = length(drug_ids), placebo = length(pbo_ids)),
+       sBA_base = c(mean(s_d$b), mean(s_p$b)),
+       sBA_end = c(mean(s_d$v), mean(s_p$v)),
+       sBA_chg = c(mean(s_d$d), mean(s_p$d)),
+       sBA_diff = mean(s_d$d) - mean(s_p$d),
+       itch_base = c(mean(i_d$b), mean(i_p$b)),
+       itch_chg = c(mean(i_d$d), mean(i_p$d)),
+       itch_diff = mean(i_d$d) - mean(i_p$d),
+       sBA_resp50 = 100 * mean(s_d$v <= 0.5 * s_d$b),
+       bili_chg = mean(chg(od, "BILI", 140, 168)$d),
+       c4_fold = mean(wmean(od, "C4", 140, 168)$v) / mean(od$C4[od$time == 0]),
+       age_med = median(tp$entry$AGEY), tb_base = mean(tp$entry$BILI),
+       od = od, op = op)
+}
+
+#' ICONIC: maralixibat 380 ug/kg/d open-label 18 wk, 4-wk randomised
+#' withdrawal (weeks 18-22) to placebo or continued drug, then open
+#' label to week 48.
+trial_iconic <- function(tp = trial_population(seed = 31, age_med = 5.4,
+                                               n_screen = 700),
+                         pbo = 0.8, seed = 7) {
+  set.seed(seed)
+  ids <- tp$vp$ID
+  wd <- sample(ids, round(length(ids) / 2)); cont <- setdiff(ids, wd)
+  d <- DRUGS$maralixibat
+  # continued drug: 48 weeks of daily dosing
+  oc <- run_arm(tp, cont, "maralixibat", 336, pbo = pbo, delta = 1)
+  # withdrawal arm: doses days 0-125 and 154-335
+  vp <- tp$vp[tp$vp$ID %in% wd, ]
+  e1 <- ibat_ev(d$dose, 0, 126); e2 <- ibat_ev(d$dose, 154, 182)
+  dat <- as.data.frame(ev_rep(c(e1, e2), wd))
+  ini <- entry_init(tp); ini <- ini[ini$ID %in% wd, ]
+  idat <- vp %>% select(ID, DPR0, DPRM, RENF, SUSC, ISENS) %>%
+    mutate(AGE0 = tp$entry$AGEY[match(ID, tp$entry$ID)], PBOMAX = pbo) %>%
+    left_join(ini, by = "ID")
+  ow <- mrgsim_df(param(mod_algs, POT = d$POT), data = dat, idata = idat,
+                  end = 336, delta = 1, atol = 1e-8, rtol = 1e-6,
+                  carry_out = "ID", obsonly = TRUE)
+  all <- bind_rows(oc, ow)
+  s48 <- chg(all, "sBA", 329, 336); i48 <- chg(all, "ITCHR", 308, 336)
+  # RWD: change from week 18 to week 22
+  rw <- function(o, col) {
+    a <- o %>% filter(time == 126) %>% select(ID, a = all_of(col))
+    b <- o %>% filter(time == 154) %>% select(ID, b = all_of(col))
+    mean(left_join(a, b, by = "ID") %>% mutate(d = b - a) %>% pull(d))
+  }
+  list(n = length(ids), sBA_base = mean(s48$b),
+       sBA_wk48 = mean(s48$d), itch_wk48 = mean(i48$d),
+       rwd_sBA_pbo = rw(ow, "sBA"), rwd_sBA_cont = rw(oc, "sBA"),
+       rwd_itch_pbo = rw(ow, "ITCHR"), rwd_itch_cont = rw(oc, "ITCHR"),
+       rwd_diff = rw(oc, "sBA") - rw(ow, "sBA"), oc = oc, ow = ow)
+}
+
+#' ITCH (Shneider 2018): maralixibat 70/140/280 ug/kg/d vs placebo, 13 wk
+trial_itch <- function(tp = trial_population(seed = 41, n_screen = 700),
+                       pbo = 0.6, seed = 9) {
+  set.seed(seed)
+  ids <- sample(tp$vp$ID)
+  g <- split(ids, rep(1:4, length.out = length(ids)))
+  res <- lapply(seq_along(c(0, 70, 140, 280)), function(k) {
+    dose <- c(0, 70, 140, 280)[k]
+    if (dose == 0) {
+      o <- run_arm(tp, g[[k]], NULL, 91, pbo = pbo)
+    } else {
+      DRUGS$tmp <<- list(dose = dose, POT = DRUGS$maralixibat$POT, bid = FALSE)
+      o <- run_arm(tp, g[[k]], "tmp", 91, pbo = pbo)
     }
-    r <- try(uniroot(err, c(0.14, 0.55), tol = 1e-4), silent = TRUE)
-    if (inherits(r, "try-error")) return(NULL)
-    b <- sim_eq(end = 1, delta = 1, DPR0 = r$root, IMAXA = im)
-    d <- sim_eq(end = 180, delta = 3, DPR0 = r$root, IMAXA = im,
-                DOSEKG = ODEV$DOSEKG, POT = ODEV$POT,
-                TSTART = 0, TSTOP = 180)
-    data.frame(
-      IMAXA_assumed = im,
-      blockade      = win_mean(d, "INH_OUT", 147, 168),
-      DPR_refitted  = r$root,
-      JCAP_refitted = at_day(b, "JCAP_OUT", 0),
-      PHI_EHC       = at_day(b, "PHI_OUT", 0),
-      BILI_baseline = at_day(b, "BILI", 0)
-    )
-  }))
+    c(dose = dose, itch = mean(chg(o, "ITCHR", 84, 91)$d),
+      sBA = mean(chg(o, "sBA", 84, 91)$d),
+      sBA_pct = 100 * mean(chg(o, "sBA", 84, 91)$d / chg(o, "sBA", 84, 91)$b))
+  })
+  DRUGS$tmp <<- NULL
+  r <- as.data.frame(do.call(rbind, res))
+  r$itch_vs_pbo <- r$itch - r$itch[1]; r$sBA_vs_pbo <- r$sBA - r$sBA[1]
+  r
+}
+
+#' Maralixibat vs natural history, event-free survival over 6 years
+#' (Hansen 2024: HR 0.305).  Same virtual patients, treated or not.
+trial_efs <- function(tp = trial_population(seed = 51, n_screen = 900),
+                      years = 6) {
+  ids <- tp$vp$ID; days <- yr(years)
+  # ICONIC/long-term extension dosing: 380 ug/kg once daily, BID from year 1
+  vp <- tp$vp
+  ini <- entry_init(tp)
+  idat <- vp %>% select(ID, DPR0, DPRM, RENF, SUSC, ISENS) %>%
+    mutate(AGE0 = tp$entry$AGEY[match(ID, tp$entry$ID)]) %>%
+    left_join(ini, by = "ID")
+  d <- DRUGS$maralixibat
+  e <- c(ibat_ev(d$dose, 0, 365), ibat_ev(d$dose, 365, days - 365, bid = TRUE))
+  dat <- as.data.frame(ev_rep(e, ids))
+  m <- param(mod_algs, POT = d$POT)
+  ot <- mrgsim_df(m, data = dat, idata = idat, end = days, delta = 30.4375,
+                  atol = 1e-8, rtol = 1e-6, carry_out = "ID", obsonly = TRUE)
+  on <- mrgsim_df(m, idata = idat, end = days, delta = 30.4375, atol = 1e-8,
+                  rtol = 1e-6, carry_out = "ID")
+  summ <- function(o) o %>% group_by(ID) %>%
+    summarise(S = last(EFS), pt = sum(EFS) * 30.4375 / 365.25,
+              nls = last(NLS), .groups = "drop")
+  st <- summ(ot); sn <- summ(on)
+  hr <- (sum(1 - st$S) / sum(st$pt)) / (sum(1 - sn$S) / sum(sn$pt))
+  # same, but without the itch-driven component (bile-acid exposure only)
+  list(n = length(ids), EFS_treated = 100 * mean(st$S),
+       EFS_untreated = 100 * mean(sn$S), HR = hr,
+       NLS_treated = 100 * mean(st$nls), NLS_untreated = 100 * mean(sn$nls),
+       ot = ot, on = on)
+}
+
+#' PEBD in ALGS (Wang 2017, ChiLDReN): bilirubin, cholesterol, ALT,
+#' pruritus 12-24 months after surgery, in patients with severe disease.
+trial_pebd <- function(tp = trial_population(seed = 61, n_screen = 900,
+                                             sba_min = 150, itch_min = 2.8)) {
+  ids <- tp$vp$ID
+  on <- run_arm(tp, ids, NULL, 730, par = list(FPEBD = 0.5), delta = 30)
+  b <- on %>% filter(time == 0); e <- on %>% filter(time >= 365, time <= 730) %>%
+    group_by(ID) %>% summarise(across(c(BILI, TCH, ALTX, ITCH), mean))
+  list(n = length(ids), bili = c(mean(b$BILI), mean(e$BILI)),
+       chol = c(mean(b$TCH), mean(e$TCH)),
+       ALT = c(mean(b$ALTX), mean(e$ALTX)),
+       severe_itch = c(100 * mean(b$ITCH >= 3), 100 * mean(e$ITCH >= 3)))
 }
 
 # =====================================================================
-#  SCENARIO 6b — THE BILIRUBIN ANCHOR (FAILURE 2, quantified)
-#    The duct-capacity -> bilirubin map is anchored on ONE assumed number:
-#    the mean baseline total bilirubin of the ASSERT population, taken as
-#    3.5 mg/dL.  This sweeps that anchor and reports how far the
-#    responder boundary moves, because the convergence with the GALA
-#    cut-points is only worth anything if it survives the anchor.
+#  CALIBRATION TABLE
 # =====================================================================
-sc06b_anchor_sensitivity <- function(anchor = c(2.5, 3.0, 3.5, 4.0, 4.5)) {
-  do.call(rbind, lapply(anchor, function(a) {
-    kb <- (a - 0.40 - 0.28) * 2.10      # BILMIN + KBILF*FIB^2 at JCAP 2.10
-    sw <- sc05_duct_sweep_k(kb)
-    th <- sc05_threshold(sw)
-    data.frame(
-      assumed_ASSERT_bilirubin = a,
-      KBILC                    = kb,
-      bili_at_30pct_response   = th$bilirubin_mgdL[2],
-      bili_at_15pct_response   = th$bilirubin_mgdL[1],
-      GALA_low_cut             = 5.0,
-      GALA_high_cut            = 10.0
-    )
-  }))
-}
-
-sc05_duct_sweep_k <- function(kbilc, dpr = seq(0.10, 0.45, by = 0.02)) {
-  do.call(rbind, lapply(dpr, function(x) {
-    base <- sim_eq(end = 180, delta = 30, DPR0 = x, KBILC = kbilc, DOSEKG = 0)
-    drug <- sim_eq(end = 180, delta = 1, DPR0 = x, KBILC = kbilc,
-                   DOSEKG = ODEV$DOSEKG, POT = ODEV$POT,
-                   TSTART = 0, TSTOP = 180)
-    b <- at_day(base, "SBA_OUT", 0)
-    t <- win_mean(drug, "SBA_OUT", 147, 168)
-    data.frame(DPR0 = x, JCAP = at_day(base, "JCAP_OUT", 0),
-               BILI = at_day(base, "BILI", 0),
-               PHI_EHC = at_day(base, "PHI_OUT", 0),
-               sBA_base = b, sBA_wk24 = t,
-               pct_change = 100 * (t - b) / b)
-  }))
-}
-
-# =====================================================================
-#  SCENARIO 7 — SURGICAL COMPARATOR: PEBD
-#    Complete interruption (I -> 1) rather than partial inhibition.
-#    The model predicts near-complete sBA normalisation in a patient
-#    with adequate duct capacity and NO benefit below the threshold —
-#    the same boundary as scenario 5, which is the point.
-# =====================================================================
-sc07_pebd <- function(dpr = c(0.32, 0.236, 0.16)) {
-  do.call(rbind, lapply(dpr, function(x) {
-    b <- sim_eq(end = 1,   delta = 1, DPR0 = x, DOSEKG = 0)
-    p <- sim_eq(end = 365, delta = 7, DPR0 = x, PEBDF = 1)
-    m <- sim_eq(end = 365, delta = 7, DPR0 = x,
-                DOSEKG = ODEV$DOSEKG, POT = ODEV$POT,
-                TSTART = 0, TSTOP = 365)
-    data.frame(
-      DPR0        = x,
-      BILI_base   = at_day(b, "BILI", 0),
-      sBA_base    = at_day(b, "SBA_OUT", 0),
-      sBA_PEBD    = at_day(p, "SBA_OUT", 365),
-      sBA_IBATi   = at_day(m, "SBA_OUT", 365),
-      itch_base   = at_day(b, "ITCH", 0),
-      itch_PEBD   = at_day(p, "ITCH", 365),
-      itch_IBATi  = at_day(m, "ITCH", 365)
-    )
-  }))
-}
-
-# =====================================================================
-#  SCENARIO 8 — DRUG PANEL AT 24 WEEKS
-#    Every agent in the map, on the same patient, on the same endpoints.
-# =====================================================================
-sc08_drug_panel <- function() {
-  arms <- list(
-    "untreated"                = list(),
-    "UDCA 20 mg/kg/d"          = list(UDCAF = 1),
-    "cholestyramine"           = list(CHOLB = 0.55),
-    "rifampicin"               = list(RIFF = 1),
-    "naltrexone"               = list(NALF = 1),
-    "maralixibat 380 ug/kg/d"  = c(MRX,  list(TSTART = 0, TSTOP = 180)),
-    "odevixibat 120 ug/kg/d"   = c(ODEV, list(TSTART = 0, TSTOP = 180)),
-    "PEBD"                     = list(PEBDF = 1),
-    "odevixibat + MCT formula" = c(ODEV, list(TSTART = 0, TSTOP = 180, MCTF = 1))
+calibration_table <- function(write = TRUE, file = "algs_calibration.csv") {
+  t0 <- Sys.time()
+  ss <- sc00_steady_state()
+  vp <- make_vp(500)
+  nh <- natural_history(vp)
+  g  <- gala_summary(nh)
+  tp <- trial_population()
+  a  <- trial_assert(tp)
+  ic <- trial_iconic()
+  it <- trial_itch()
+  ef <- trial_efs()
+  pe <- trial_pebd()
+  sw <- duct_sweep()
+  sc <- scenario_table()
+  row <- function(group, target, model, obs, lo, hi, use, source) {
+    data.frame(group = group, target = target, model = signif(model, 3),
+               observed = obs, lo = lo, hi = hi,
+               within = ifelse(model >= lo & model <= hi, "yes", "no"),
+               use = use, source = source, stringsAsFactors = FALSE)
+  }
+  odx <- sc %>% filter(scenario == "Odevixibat 120 ug/kg/d")
+  chx <- sc %>% filter(scenario == "Cholestyramine")
+  unt <- sc %>% filter(scenario == "Untreated")
+  tab <- bind_rows(
+    row("structural", "Healthy liver: max drift of 13 states over 5 y (relative, absolute below 1)",
+        ss$healthy_drift_5y, "0 (fixed point)", 0, 1e-4, "structural", "-"),
+    row("structural", "Healthy liver: (faecal + urinary BA) / synthesis",
+        ss$healthy_mass_balance, "1", 0.999, 1.001, "structural", "-"),
+    row("structural", "ALGS typical patient, slow states frozen: fast-state drift over 1 y",
+        ss$algs_fast_drift_1y, "0", 0, 1e-3, "structural", "-"),
+    row("physiology", "Healthy serum bile acid (umol/L)", ss$healthy$sBA,
+        "<10 (fasting 1-5)", 1, 8, "lit", "Angelin 1982; Hofmann 2008"),
+    row("physiology", "Healthy total bilirubin (mg/dL)", ss$healthy$BILI,
+        "0.3-1.0", 0.3, 1.0, "lit", "-"),
+    row("physiology", "Healthy pruritus score (0-4)", ss$healthy$ITCH, "0",
+        0, 0.1, "structural", "-"),
+    row("physiology", "Healthy enterohepatic share of hepatocyte BA input",
+        ss$healthy$PHI, "~0.95-0.98 (pool recycled 20-50x per synthesis)",
+        0.93, 0.99, "lit", "Hofmann 2008"),
+    row("natural history", "GALA native liver survival at 10 y (%)", g$NLS[2],
+        "54.4", 48, 61, "cal", "Vandriel 2023"),
+    row("natural history", "GALA native liver survival at 18 y (%)", g$NLS[3],
+        "40.3", 34, 47, "cal", "Vandriel 2023"),
+    row("natural history", "GALA adverse liver event (CEPH, LT, death) by 10 y (%)",
+        g$ALE[1], "51.5", 45, 58, "cal", "Vandriel 2023"),
+    row("natural history", "GALA adverse liver event by 18 y (%)", g$ALE[2],
+        "66.0", 59, 73, "cal", "Vandriel 2023"),
+    row("natural history", "GALA LT hazard ratio, TB 5-10 vs <5 mg/dL at 6-12 mo",
+        g$HR_LT[2], "4.8 (2.4-9.7)", 2.4, 9.7, "cal", "Vandriel 2023"),
+    row("natural history", "GALA LT hazard ratio, TB >=10 vs <5 mg/dL at 6-12 mo",
+        g$HR_LT[3], "15.6 (8.7-28.2)", 8.7, 28.2, "cal", "Vandriel 2023"),
+    row("natural history", "GALA CEPH hazard ratio, TB 5-10 vs <5",
+        g$HR_CEPH[2], "4.1 (1.6-10.8)", 1.6, 10.8, "pred", "Vandriel 2023"),
+    row("natural history", "GALA CEPH hazard ratio, TB >=10 vs <5",
+        g$HR_CEPH[3], "8.0 (3.4-18.4)", 3.4, 18.4, "pred", "Vandriel 2023"),
+    row("natural history", "GALA NLS at 18 y if TB <5 mg/dL at 6-12 mo (%)",
+        g$NLS18_TBlt5, "79", 70, 88, "pred", "Vandriel 2023"),
+    row("natural history", "ChiLDReN median bilirubin <1 y (mg/dL)",
+        g$TB_med_lt1, "6.9", 4.5, 9.5, "cal", "Kamath 2020"),
+    row("natural history", "ChiLDReN median bilirubin >=13 y, native liver (mg/dL)",
+        g$TB_med_ge13, "1.3", 0.8, 2.5, "cal", "Kamath 2020"),
+    row("natural history", "ChiLDReN median GGT <1 y (U/L)", g$GGT_med_lt1,
+        "612", 400, 850, "cal", "Kamath 2020"),
+    row("natural history", "ChiLDReN median GGT >=13 y (U/L)", g$GGT_med_ge13,
+        "268", 150, 400, "pred", "Kamath 2020"),
+    row("natural history", "ChiLDReN height z, mean over ages 2-15",
+        mean(g$HTZ_mean), "< -1.0 at all ages", -2.2, -1.0, "pred", "Kamath 2020"),
+    row("natural history", "ChiLDReN height z change per +10 mg/dL bilirubin",
+        g$HTZ_slope_per10, "-0.10 (P=0.03)", -0.5, -0.03, "pred", "Kamath 2020"),
+    row("natural history", "GALA correlation of sBA with bilirubin (r)",
+        g$sBA_TB_r_lin, "0.47", 0.3, 0.65, "pred", "Perez 2025"),
+    row("natural history", "Perez: NLS 7 y, first-year sBA >102 vs <=102 (ratio of cumulative hazards)",
+        g$perez[["ratio"]], "2.2 (67.2 % vs 83.5 %)", 1.5, 3.2, "cal", "Perez 2025"),
+    row("ASSERT", "Baseline sBA, trial population (umol/L)", mean(a$sBA_base),
+        "237 / 246", 180, 300, "pred", "Ovchinsky 2024"),
+    row("ASSERT", "Odevixibat: sBA change, wk 20-24 (umol/L)", a$sBA_chg[1],
+        "-90 (-133 to -48)", -133, -48, "cal", "Ovchinsky 2024"),
+    row("ASSERT", "Placebo: sBA change (umol/L)", a$sBA_chg[2],
+        "+22 (-35 to 80)", -35, 80, "pred", "Ovchinsky 2024"),
+    row("ASSERT", "sBA difference vs placebo (umol/L)", a$sBA_diff,
+        "-113 (-179 to -47)", -179, -47, "cal", "Ovchinsky 2024"),
+    row("ASSERT", "Baseline scratching/itch score", mean(a$itch_base),
+        "2.8 / 3.0", 2.4, 3.3, "pred", "Ovchinsky 2024"),
+    row("ASSERT", "Odevixibat: itch change wk 21-24", a$itch_chg[1],
+        "-1.7 (-2.0 to -1.3)", -2.0, -1.3, "cal", "Ovchinsky 2024"),
+    row("ASSERT", "Placebo: itch change", a$itch_chg[2], "-0.8 (-1.3 to -0.3)",
+        -1.3, -0.3, "cal", "Ovchinsky 2024"),
+    row("ASSERT", "Itch difference vs placebo", a$itch_diff, "-0.9 (-1.4 to -0.3)",
+        -1.4, -0.3, "cal", "Ovchinsky 2024"),
+    row("ICONIC", "Maralixibat: sBA change baseline to wk 48 (umol/L)",
+        ic$sBA_wk48, "-96 (-162 to -31)", -162, -31, "pred", "Gonzales 2021"),
+    row("ICONIC", "Maralixibat: pruritus change to wk 48 (open label)",
+        ic$itch_wk48, "-1.6 (-2.1 to -1.1)", -2.1, -1.1, "pred", "Gonzales 2021"),
+    row("ICONIC", "RWD: sBA rise on switch to placebo, wk 18-22 (umol/L)",
+        ic$rwd_sBA_pbo, "+94 (23 to 164)", 23, 164, "pred", "Gonzales 2021"),
+    row("ICONIC", "RWD: pruritus rise on switch to placebo",
+        ic$rwd_itch_pbo, "+1.7 (1.2 to 2.2)", 1.2, 2.2, "pred", "Gonzales 2021"),
+    row("ICONIC", "RWD: sBA difference continued vs placebo (umol/L)",
+        ic$rwd_diff, "-117 (-232 to -2)", -232, -2, "pred", "Gonzales 2021"),
+    row("ITCH", "Maralixibat 140 + 280 ug/kg/d vs placebo: ItchRO diff, wk 13",
+        mean(it$itch_vs_pbo[3:4]), "-0.47 (-1.14 to 0.20)", -1.14, 0.20, "pred",
+        "Shneider 2018"),
+    row("ITCH", "Maralixibat 70 ug/kg/d vs placebo: ItchRO diff",
+        it$itch_vs_pbo[2], "-0.89 (-1.70 to -0.08)", -1.70, -0.08, "pred",
+        "Shneider 2018"),
+    row("EFS", "Maralixibat 6 y vs natural history: EFS hazard ratio",
+        ef$HR, "0.305 (0.189-0.491)", 0.189, 0.491, "pred", "Hansen 2024"),
+    row("PEBD", "PEBD in ALGS: bilirubin change 12-24 mo (mg/dL)",
+        pe$bili[2] - pe$bili[1], "no significant fall", -1.5, 1.0, "pred",
+        "Wang 2017"),
+    row("PEBD", "PEBD in ALGS: cholesterol change (%)",
+        100 * (pe$chol[2] / pe$chol[1] - 1), "-34 (695 -> 457)", -50, -18,
+        "pred", "Wang 2017"),
+    row("PEBD", "PEBD in ALGS: ALT change (%)",
+        100 * (pe$ALT[2] / pe$ALT[1] - 1), "+43 (182 -> 260)", 10, 80, "pred",
+        "Wang 2017"),
+    row("PEBD", "PEBD in ALGS: severe pruritus after surgery (%)",
+        pe$severe_itch[2], "9 (from 100)", 0, 25, "pred", "Wang 2017"),
+    row("pharmacology", "Odevixibat 24 wk: bilirubin change, typical patient (mg/dL)",
+        odx$bili_end - unt$bili_end, "no meaningful change (ICONIC, real-world)",
+        -0.3, 0.3, "pred", "Gonzales 2021; Himes 2024"),
+    row("pharmacology", "ASSERT drug arm: serum C4 (BA synthesis) fold-change at wk 24",
+        a$c4_fold, ">1 (synthesis derepressed)", 1.1, 4, "pred",
+        "Al-Dury 2018; Kamath 2020 (Liver Int)"),
+    row("pharmacology", "Cholestyramine vs odevixibat: fat absorption (typical patient)",
+        chx$fat_abs - odx$fat_abs, "sequestrant lowers micellar BA; IBATi does not",
+        -0.5, -0.02, "assumption", "Hofmann 1964; Carey 1970")
   )
-  do.call(rbind, lapply(names(arms), function(nm) {
-    d <- do.call(sim, c(list(end = 180, delta = 7), arms[[nm]]))
-    data.frame(
-      arm        = nm,
-      sBA        = at_day(d, "SBA_OUT", 180),
-      itch       = at_day(d, "ITCH", 180),
-      bilirubin  = at_day(d, "BILI", 180),
-      ALT        = at_day(d, "ALTX", 180),
-      fat_abs    = at_day(d, "FATABS_O", 180),
-      vitD       = at_day(d, "VITD", 180),
-      chol       = at_day(d, "TCHOL_OUT", 180),
-      stringsAsFactors = FALSE
-    )
-  }))
+  attr(tab, "elapsed") <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
+  attr(tab, "objects") <- list(ss = ss, g = g, a = a, ic = ic, it = it,
+                               ef = ef, pe = pe, sw = sw, sc = sc)
+  if (write) write.csv(tab, file, row.names = FALSE)
+  tab
 }
 
 # =====================================================================
-#  SCENARIO 9 — SITE OF ACTION AND THE MICELLAR WINDOW (Axis 5)
-#    Both drugs remove bile acids; only the proximal-acting one starves
-#    the child.  Also reports the boundary case the contrast fails in.
+#  RUN AS SCRIPT
 # =====================================================================
-sc09_micellar <- function(dpr = c(0.236, 0.60)) {
-  do.call(rbind, lapply(dpr, function(x) {
-    arms <- list(
-      untreated      = list(),
-      odevixibat     = c(ODEV, list(TSTART = 0, TSTOP = yr(2))),
-      cholestyramine = list(CHOLB = 0.55)
-    )
-    do.call(rbind, lapply(names(arms), function(nm) {
-      d <- do.call(sim_eq, c(list(end = yr(2), delta = 14, DPR0 = x), arms[[nm]]))
-      data.frame(
-        DPR0     = x,
-        paucity  = ifelse(x < 0.4, "severe (duct-saturated)",
-                                   "mild (duct NOT saturated)"),
-        arm      = nm,
-        duod_mM  = at_day(d, "CDUO_OUT", yr(2)),
-        fat_abs  = at_day(d, "FATABS_O", yr(2)),
-        vitD     = at_day(d, "VITD", yr(2)),
-        vitE     = at_day(d, "VITE", yr(2)),
-        INR      = at_day(d, "INR", yr(2)),
-        height_z = at_day(d, "HTZ", yr(2)),
-        stringsAsFactors = FALSE
-      )
-    }))
-  }))
-}
-
-# =====================================================================
-#  SCENARIO 10 — EARLY VS LATE START: THE INTEGRAL ARGUMENT
-#    Fibrosis is driven by CUMULATIVE hepatocyte bile-acid exposure, so
-#    the same drug bought at a different age buys a different amount of
-#    liver.  Run to age 18 in every arm so the comparison is fair.
-# =====================================================================
-sc10_timing <- function(start_ages = c(1, 3, 5, 8, 12), to_age = 18) {
-  do.call(rbind, lapply(start_ages, function(a) {
-    d <- sim(end = yr(to_age - 1), delta = 30.4375, AGE0 = 1,
-             DOSEKG = MRX$DOSEKG, POT = MRX$POT,
-             TSTART = yr(a - 1), TSTOP = yr(to_age - 1))
-    nat <- sc01_natural_history()
-    data.frame(
-      start_age     = a,
-      CUMBA_treated = at_day(d, "CUMBA", yr(to_age - 1)),
-      CUMBA_natural = at_day(nat, "CUMBA", yr(to_age - 1)),
-      FIB_treated   = at_day(d, "FIB", yr(to_age - 1)),
-      FIB_natural   = at_day(nat, "FIB", yr(to_age - 1)),
-      EFS_treated   = at_day(d, "EFS_POP", yr(to_age - 1)),
-      EFS_natural   = at_day(nat, "EFS_POP", yr(to_age - 1)),
-      heightz_treated = at_day(d, "HTZ", yr(to_age - 1)),
-      heightz_natural = at_day(nat, "HTZ", yr(to_age - 1))
-    )
-  })) %>%
-    mutate(exposure_averted_pct = 100 * (1 - CUMBA_treated / CUMBA_natural))
-}
-
-# =====================================================================
-#  SCENARIO 11 — THE EVENT-FREE-SURVIVAL TEST (Axis 4)
-#    Six years of maralixibat against the model's own natural history,
-#    scored the way the published maralixibat-vs-GALA comparison scored
-#    it (HR 0.305, 95% CI 0.189-0.491).  The model is shipped with
-#    NEXP = 1.6 -- GALA's OWN exponent -- so it is EXPECTED to
-#    under-predict.  That gap is the finding, not a fitting failure.
-# =====================================================================
-sc11_efs <- function(nexp = 1.60, years = 6) {
-  nat <- sim(end = yr(years), delta = 30.4375, AGE0 = 3, NEXP = nexp)
-  trt <- sim(end = yr(years), delta = 30.4375, AGE0 = 3, NEXP = nexp,
-             DOSEKG = MRX$DOSEKG, POT = MRX$POT,
-             TSTART = 0, TSTOP = yr(years))
-  hz_n <- at_day(nat, "HZL", yr(years)) + at_day(nat, "HZQ", yr(years))
-  hz_t <- at_day(trt, "HZL", yr(years)) + at_day(trt, "HZQ", yr(years))
-  data.frame(
-    NEXP            = nexp,
-    EFS_natural     = at_day(nat, "EFS_POP", yr(years)),
-    EFS_maralixibat = at_day(trt, "EFS_POP", yr(years)),
-    HR_model        = hz_t / hz_n,
-    HR_published    = 0.305,
-    sBA_reduction_pct = 100 * (1 - at_day(trt, "SBA_OUT", yr(years)) /
-                                   at_day(nat, "SBA_OUT", yr(years)))
-  )
-}
-
-# =====================================================================
-#  SCENARIO 12 — THE EXPONENT CONTRADICTION (Axis 4, the sharp result)
-#    Sweeps NEXP and reports, for each value, BOTH what it implies for
-#    the maralixibat hazard ratio AND what it back-predicts for GALA's
-#    own bilirubin strata (observed 4.8x and 15.6x).  No single exponent
-#    fits both.
-# =====================================================================
-sc12_exponent_conflict <- function(nexp = c(1.5, 1.6, 1.85, 2.1, 2.4, 2.9)) {
-  # GALA stratum exposure ratios, from total-bilirubin midpoints
-  r_mid <- 7.0 / 3.0     # 5-10 vs <5 mg/dL
-  r_hi  <- 14.0 / 3.0    # >=10 vs <5 mg/dL
-  do.call(rbind, lapply(nexp, function(n) {
-    e <- sc11_efs(nexp = n)
-    data.frame(
-      NEXP              = n,
-      HR_model_MRX      = e$HR_model,
-      HR_published_MRX  = 0.305,
-      GALA_mid_pred     = r_mid^n,
-      GALA_mid_obs      = 4.8,
-      GALA_high_pred    = r_hi^n,
-      GALA_high_obs     = 15.6
-    )
-  })) %>%
-    mutate(
-      MRX_error       = HR_model_MRX / HR_published_MRX,
-      GALA_high_error = GALA_high_pred / GALA_high_obs
-    )
-}
-
-# =====================================================================
-#  SCENARIO 13 — THE POPULATION CEILING (Axis 6)
-#    Cardiac and vascular hazard are Notch-dose diseases no cholestasis
-#    drug touches.  All-cause benefit is bounded by the liver's share.
-# =====================================================================
-sc13_competing_risk <- function(years = 18) {
-  nat <- sim(end = yr(years), delta = 30.4375, AGE0 = 1)
-  trt <- sim(end = yr(years), delta = 30.4375, AGE0 = 1,
-             DOSEKG = MRX$DOSEKG, POT = MRX$POT,
-             TSTART = 0, TSTOP = yr(years))
-  hzl_n <- at_day(nat, "HZL", yr(years)) * 0.12
-  hzl_t <- at_day(trt, "HZL", yr(years)) * 0.12
-  hzc   <- at_day(nat, "HZC", yr(years))
-  hzv   <- at_day(nat, "HZV", yr(years))
-  data.frame(
-    component = c("liver (fatal fraction)", "cardiac", "vascular", "TOTAL"),
-    natural   = c(hzl_n, hzc, hzv, hzl_n + hzc + hzv),
-    treated   = c(hzl_t, hzc, hzv, hzl_t + hzc + hzv)
-  ) %>%
-    mutate(
-      hazard_share_pct = 100 * natural / natural[4],
-      HR               = treated / natural
-    )
-}
-
-# =====================================================================
-#  SCENARIO 14 — NON-RESPONDER PHENOTYPE, FULL TRAJECTORY
-#    A child whose duct capacity sits below the scenario-5 threshold,
-#    treated anyway.  Reports what actually happens to every endpoint.
-# =====================================================================
-sc14_nonresponder <- function() {
-  arms <- list(
-    "responder (DPR 0.32), untreated"  = list(DPR0 = 0.32),
-    "responder (DPR 0.32), odevixibat" = c(list(DPR0 = 0.32), ODEV,
-                                           list(TSTART = 0, TSTOP = yr(3))),
-    "non-responder (DPR 0.15), untreated"  = list(DPR0 = 0.15),
-    "non-responder (DPR 0.15), odevixibat" = c(list(DPR0 = 0.15), ODEV,
-                                               list(TSTART = 0, TSTOP = yr(3)))
-  )
-  do.call(rbind, lapply(names(arms), function(nm) {
-    d <- do.call(sim_eq, c(list(end = yr(3), delta = 14), arms[[nm]]))
-    data.frame(
-      arm       = nm,
-      sBA       = at_day(d, "SBA_OUT", yr(3)),
-      itch      = at_day(d, "ITCH", yr(3)),
-      bilirubin = at_day(d, "BILI", yr(3)),
-      FIB       = at_day(d, "FIB", yr(3)),
-      CUMBA     = at_day(d, "CUMBA", yr(3)),
-      EFS       = at_day(d, "EFS", yr(3)),
-      stringsAsFactors = FALSE
-    )
-  }))
-}
-
-# =====================================================================
-#  SCENARIO 15 — POSTNATAL DUCTULAR REPAIR (FAILURE 4)
-#    The well-described spontaneous improvement of ALGS cholestasis
-#    after age ~5-10 is a DPR trajectory, not a bile-acid trajectory.
-#    It also means an untreated control arm improves on its own, which
-#    is one reason single-arm ALGS data over-read drug effect.
-# =====================================================================
-sc15_ductal_repair <- function() {
-  full <- sim(end = yr(17), delta = 91.3, AGE0 = 1)
-  duct <- sim(end = yr(17), delta = 91.3, AGE0 = 1, KBILF = 0)  # duct term only
-  ages <- c(1, 3, 5, 8, 12, 18)
-  data.frame(
-    age_yr        = ages,
-    DPR           = sapply(ages, function(a) at_day(full, "DPR", yr(a - 1))),
-    JCAP          = sapply(ages, function(a) at_day(full, "JCAP_OUT", yr(a - 1))),
-    sBA           = sapply(ages, function(a) at_day(full, "SBA_OUT", yr(a - 1))),
-    FIB           = sapply(ages, function(a) at_day(full, "FIB", yr(a - 1))),
-    BILI_full     = sapply(ages, function(a) at_day(full, "BILI", yr(a - 1))),
-    BILI_ductonly = sapply(ages, function(a) at_day(duct, "BILI", yr(a - 1))),
-    itch          = sapply(ages, function(a) at_day(full, "ITCH", yr(a - 1)))
-  )
-}
-
-# =====================================================================
-#  RUN EVERYTHING
-# =====================================================================
-run_all_algs <- function() {
-  cat("\n=== 0. Equilibration check ===\n");        print(sc00_equilibrate())
-  cat("\n=== 1. Natural history vs GALA ===\n");    print(sc01_gala_table())
-  cat("\n=== 2. ICONIC replication ===\n");         print(sc02_iconic())
-  cat("\n=== 2b. Bolus-dosing equivalence ===\n");  print(sc02b_bolus_equivalence())
-  cat("\n=== 3. ASSERT replication (model) ===\n"); print(sc03_assert())
-  cat("\n    ASSERT observed:\n");                  print(ASSERT_OBS)
-  cat("\n=== 4. Itch-per-bile-acid slopes ===\n");  print(sc04_slopes())
-  cat("\n=== 5. Duct-capacity threshold ===\n")
-  sw <- sc05_duct_sweep(); print(sc05_threshold(sw))
-  cat("\n=== 6. PHI_EHC identifiability ===\n");    print(sc06_phi_identifiability())
-  cat("\n=== 6b. Bilirubin anchor sensitivity ===\n"); print(sc06b_anchor_sensitivity())
-  cat("\n=== 7. PEBD vs IBAT inhibitor ===\n");     print(sc07_pebd())
-  cat("\n=== 8. Drug panel at 24 weeks ===\n");     print(sc08_drug_panel())
-  cat("\n=== 9. Micellar window / site of action ===\n"); print(sc09_micellar())
-  cat("\n=== 10. Treatment timing ===\n");          print(sc10_timing())
-  cat("\n=== 11. Event-free survival ===\n");       print(sc11_efs())
-  cat("\n=== 12. Exponent contradiction ===\n");    print(sc12_exponent_conflict())
-  cat("\n=== 13. Competing-risk ceiling ===\n");    print(sc13_competing_risk())
-  cat("\n=== 14. Non-responder phenotype ===\n");   print(sc14_nonresponder())
-  cat("\n=== 15. Postnatal ductular repair ===\n"); print(sc15_ductal_repair())
-  invisible(NULL)
-}
-
-if (identical(environment(), globalenv()) && !interactive()) {
-  if (isTRUE(as.logical(Sys.getenv("ALGS_RUN_ALL", "FALSE")))) run_all_algs()
+if (sys.nframe() == 0L && !interactive()) {
+  options(width = 160)
+  cat("\n== Steady state ==\n"); str(sc00_steady_state())
+  cat("\n== Scenarios: typical patient (5.5 y, DPR 0.35, F1.5), 24 weeks ==\n")
+  print(as.data.frame(scenario_table()), digits = 3)
+  cat("\n== Duct-capacity sweep, odevixibat 120 ug/kg/d ==\n")
+  print(duct_sweep(), digits = 3)
+  cat("\n== Calibration ==\n")
+  tab <- calibration_table(file = file.path(
+    if (dir.exists("alagille-syndrome")) "alagille-syndrome" else ".",
+    "algs_calibration.csv"))
+  print(tab[, c("group", "target", "model", "observed", "within")], right = FALSE)
+  cat(sprintf("\n%d/%d targets within range (%.0f s)\n",
+              sum(tab$within == "yes"), nrow(tab), attr(tab, "elapsed")))
 }

@@ -47,9 +47,9 @@ digraph ALGS_QSP {
     bgcolor      = "white",
     label        = <<FONT POINT-SIZE="30"><B>Alagille Syndrome (ALGS) — Quantitative Systems Pharmacology Map</B></FONT><BR/>
 <FONT POINT-SIZE="16">JAG1/NOTCH2 haploinsufficiency → bile duct paucity → cholestasis → pruritus, xanthoma, growth failure, biliary cirrhosis</FONT><BR/>
-<FONT POINT-SIZE="14"><B>Central quantity:</B> Φ<SUB>EHC</SUB> = R/(S+R), the fraction of the hepatocyte bile-acid load that arrived by enterohepatic return —<BR/>
-the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J<SUB>DUCT</SUB> = k<SUB>duct</SUB>·DPR, which no drug moves.</FONT><BR/>
-<FONT POINT-SIZE="12">Calibrated to ICONIC (maralixibat, n=31), ASSERT (odevixibat, n=52), GALA natural history (n=1433), MRX-vs-GALA event-free survival (n=84 vs 469)</FONT>>
+<FONT POINT-SIZE="14"><B>Central constraint (v2 model):</B> duct capacity J<SUB>CAP</SUB> ∝ DPR<SUP>3</SUP> bounds bile-acid export and bilirubin clearance;<BR/>
+whatever the ducts cannot carry leaves in urine, and an IBAT inhibitor can only convert the bile that reaches the gut into faecal loss.</FONT><BR/>
+<FONT POINT-SIZE="12">Validated 2026-12-11 against GALA and ChiLDReN natural history, ASSERT (odevixibat), ICONIC and ITCH (maralixibat), PEBD outcomes — see algs_validation_report.md</FONT>>
   ];
 
   node [
@@ -77,8 +77,8 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
     style = "filled,rounded"; color = "#7c4dff"; fillcolor = "#f3edff";
     fontsize = 14; fontcolor = "#4527a0"; penwidth = 2;
 
-    JAG1      [label = "JAG1 (20p12.2)\nligand — 94.3% of GALA\ngenotyped ALGS", fillcolor = "#d5c6ff"];
-    NOTCH2    [label = "NOTCH2 (1p12)\nreceptor — 2.5%\nof GALA genotyped", fillcolor = "#d5c6ff"];
+    JAG1      [label = "JAG1 (20p12.2)\nligand — ~91% of genotyped\nALGS (ChiLDReN)", fillcolor = "#d5c6ff"];
+    NOTCH2    [label = "NOTCH2 (1p12)\nreceptor — ~4%\n(ChiLDReN)", fillcolor = "#d5c6ff"];
     DENOVO    [label = "de novo variant\n~60-70% of probands\n(mosaicism reported)", fillcolor = "#e8ddff"];
     DEL20P    [label = "20p12 deletion\n~7% — whole-gene loss,\nmore extrahepatic disease", fillcolor = "#e8ddff"];
     HAPLO     [label = "HAPLOINSUFFICIENCY\n~50% ligand dose\n(dominant, not dominant-negative)", fillcolor = "#c4b0ff"];
@@ -105,7 +105,7 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
     DPLATE    [label = "ductal plate\n(fetal wk 8-40)\nhepatoblast → cholangiocyte", fillcolor = "#b2dfdb"];
     DPM       [label = "DUCTAL PLATE MALFORMATION\nfailed tubulogenesis /\nfailed remodelling", fillcolor = "#80cbc4"];
     DPR       [label = "DPR — bile duct : portal tract ratio\nnormal 0.9-1.8 · ALGS < 0.9\n(often 0.0-0.4 in infancy)", fillcolor = "#4db6ac", shape = box3d];
-    JDUCT     [label = "J_DUCT = k_duct · DPR\nMAXIMUM BILIARY OUTPUT\n— no drug in this map moves it —", fillcolor = "#26a69a", shape = box3d, penwidth = 2.4];
+    JDUCT     [label = "J_CAP = J_N · (DPR/1.2)^3\nMAXIMUM BILIARY OUTPUT\n(normal 800 µmol/kg/d)\n— no drug in this map moves it —", fillcolor = "#26a69a", shape = box3d, penwidth = 2.4];
     DUCTREACT [label = "ductular reaction\nSOX9+ hepatocyte →\ncholangiocyte transdifferentiation", fillcolor = "#b2dfdb"];
     YAPTAZ    [label = "YAP/TAZ\nmechano-transduction", fillcolor = "#c8e6e4"];
     DPRAGE    [label = "POSTNATAL DPR RECOVERY\nspontaneous improvement\nafter age ~5-10 yr", fillcolor = "#80cbc4", shape = note];
@@ -146,13 +146,13 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
     CYP8B1    [label = "CYP8B1\nsets CA : CDCA ratio", fillcolor = "#ffe0b2"];
     CYP27A1   [label = "CYP27A1 / CYP7B1\nalternative (acidic) pathway", fillcolor = "#ffe0b2"];
     BAAT      [label = "BACS / BAAT\nglycine & taurine conjugation", fillcolor = "#ffe0b2"];
-    SYNTH     [label = "S — de novo synthesis flux\nbaseline ~ 5 µmol/kg/h", fillcolor = "#ffb74d", shape = box3d];
+    SYNTH     [label = "S — de novo synthesis flux\nmodel basal 12 µmol/kg/d", fillcolor = "#ffb74d", shape = box3d];
     FXRHEP    [label = "FXR (NR1H4)\nhepatocyte", fillcolor = "#ffe0b2"];
     SHP       [label = "SHP (NR0B2)\n→ represses CYP7A1", fillcolor = "#ffe0b2"];
     FXRGUT    [label = "FXR — ileal enterocyte", fillcolor = "#ffe0b2"];
     FGF19     [label = "FGF19\nileal endocrine signal\n(the long feedback arm)", fillcolor = "#ffcc80", penwidth = 1.8];
     FGFR4     [label = "FGFR4 / β-Klotho\nJNK-ERK → CYP7A1 ↓", fillcolor = "#ffe0b2"];
-    SYNRES    [label = "SYNTHESIS RESERVE\nCYP7A1 derepression, up to ~4-8×\n— DIVIDES every IBAT effect —", fillcolor = "#ffa726", shape = note, penwidth = 2];
+    SYNRES    [label = "SYNTHESIS RESERVE\nCYP7A1 derepression when ileal\nFGF19 falls (model max 3×)\n— offsets part of every IBAT effect —", fillcolor = "#ffa726", shape = note, penwidth = 2];
     C4        [label = "serum C4\n(7α-hydroxy-4-cholesten-3-one)\nsynthesis-rate biomarker", fillcolor = "#ffe9cc"];
   }
 
@@ -168,7 +168,7 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
     DUOD      [label = "BA_DUOD — duodenum/jejunum\nMICELLAR WINDOW\nfat & ADEK solubilisation", fillcolor = "#a5d6a7", penwidth = 1.8];
     CMC       [label = "critical micellar conc.\n~2-5 mM · normal postprandial\nduodenal BA 5-15 mM", fillcolor = "#dcedc8"];
     ILEUM     [label = "BA_ILEUM — terminal ileum\nDOWNSTREAM of the\nmicellar window", fillcolor = "#a5d6a7", penwidth = 1.8];
-    ASBT      [label = "ASBT / IBAT (SLC10A2)\nε ≈ 0.95 fractional\nreabsorption", fillcolor = "#81c784", penwidth = 1.8];
+    ASBT      [label = "ASBT / IBAT (SLC10A2)\nε ≈ 0.97 fractional\nreabsorption", fillcolor = "#81c784", penwidth = 1.8];
     ILBP      [label = "ILBP (FABP6)\nenterocyte shuttle", fillcolor = "#dcedc8"];
     OSTABG    [label = "OSTα/β — enterocyte\nbasolateral exit", fillcolor = "#dcedc8"];
     PORTAL    [label = "BA_PORTAL\nportal venous return R", fillcolor = "#a5d6a7"];
@@ -176,7 +176,7 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
     COLON     [label = "BA_COLON\ncolonic bile acid load", fillcolor = "#c8e6c9"];
     MICROB    [label = "gut microbiome\n7α-dehydroxylation\nBSH deconjugation", fillcolor = "#dcedc8"];
     SECBA     [label = "secondary BA\nDCA / LCA (hydrophobic,\ncytotoxic)", fillcolor = "#c8e6c9"];
-    FECAL     [label = "faecal BA loss\n= S at steady state\n(the whole-body balance)", fillcolor = "#a5d6a7", shape = box3d];
+    FECAL     [label = "faecal BA loss\nfaecal + urinary = S\nat steady state", fillcolor = "#a5d6a7", shape = box3d];
     BADIARR   [label = "colonic BA →\nsecretory diarrhoea\n(commonest IBAT-inhibitor AE)", fillcolor = "#dcedc8"];
   }
 
@@ -189,8 +189,8 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
     fontsize = 14; fontcolor = "#006064"; penwidth = 2;
 
     SPILL     [label = "SPILLOVER Q\nhepatocyte → sinusoid\nwhen load > J_DUCT", fillcolor = "#80deea", penwidth = 1.8];
-    SBA       [label = "sBA — serum bile acids\nALGS baseline ~237-283 µmol/L\n(normal < 10)", fillcolor = "#4dd0e1", shape = box3d, penwidth = 2.4];
-    RENALBA   [label = "renal BA excretion\nminor, but the only\nroute left when J_DUCT→0", fillcolor = "#b2ebf2"];
+    SBA       [label = "sBA — serum bile acids\nASSERT baseline 237-246 µmol/L\n(normal < 10)", fillcolor = "#4dd0e1", shape = box3d, penwidth = 2.4];
+    RENALBA   [label = "renal BA excretion\n(sulfation, MRP4 induction)\nMAIN exit in duct-limited ALGS", fillcolor = "#b2ebf2"];
     SKINBA    [label = "dermal BA deposition", fillcolor = "#b2ebf2"];
     PHIEHC    [label = "Φ_EHC = R / (S + R)\nfraction of hepatic load that\ncame BACK FROM THE GUT", fillcolor = "#26c6da", shape = box3d, penwidth = 2.6];
   }
@@ -239,10 +239,10 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
     style = "filled,rounded"; color = "#4527a0"; fillcolor = "#ede7f6";
     fontsize = 14; fontcolor = "#311b92"; penwidth = 2;
 
-    PEBD      [label = "PEBD\npartial external biliary diversion\nε_ASBT → ~0", fillcolor = "#d1c4e9"];
+    PEBD      [label = "PEBD\npartial external biliary diversion\n(model: 50% of bile lost via stoma)", fillcolor = "#d1c4e9"];
     ILEX      [label = "ileal exclusion", fillcolor = "#d1c4e9"];
-    LTX       [label = "LIVER TRANSPLANT\n10-yr patient survival 91.0%\n20-yr 88.0%", fillcolor = "#b39ddb"];
-    GRAFT     [label = "graft survival\n10-yr 86.3% · 20-yr 83.4%", fillcolor = "#d1c4e9"];
+    LTX       [label = "LIVER TRANSPLANT\nGALA: 40.3% reach 18 y\nwith native liver", fillcolor = "#b39ddb"];
+    GRAFT     [label = "graft and patient survival\n(not modelled)", fillcolor = "#d1c4e9"];
     LTXIND    [label = "transplant indication SPLIT\nhepatic decompensation\nVS intractable pruritus/QoL", fillcolor = "#b39ddb", shape = note, penwidth = 2];
   }
 
@@ -303,7 +303,7 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
      13. PRURITUS — the second, partly independent axis
      =================================================================== */
   subgraph cluster_itch {
-    label = "13. Cholestatic pruritus — NOT a readout of sBA (proved by the ASSERT placebo arm)";
+    label = "13. Cholestatic pruritus — bile-acid (fast) and autotaxin/LPA (slow) arms";
     style = "filled,rounded"; color = "#f57f17"; fillcolor = "#fffde7";
     fontsize = 14; fontcolor = "#f57f17"; penwidth = 2;
 
@@ -316,10 +316,10 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
     SPINAL    [label = "spinal GRPR / NPRA\nsecond-order relay", fillcolor = "#fff9c4"];
     CENTRAL   [label = "central sensitisation\n& scratch–itch cycle", fillcolor = "#fff9c4"];
     ITCHSC    [label = "ITCH — ItchRO(Obs) 0-4 /\nPRUCISION scratching 0-4\nALGS baseline 2.8-3.0", fillcolor = "#ffee58", shape = box3d, penwidth = 2.4];
-    WEBER     [label = "Weber–Fechner coding\nitch ∝ log(pruritogen) —\nwhy % sBA drop ≠ % itch drop", fillcolor = "#fff176", shape = note, penwidth = 2];
+    WEBER     [label = "saturating itch law\nitch = 4·D²/(D50² + D²)\nwhy % sBA drop ≠ % itch drop", fillcolor = "#fff176", shape = note, penwidth = 2];
     SLEEP     [label = "sleep disturbance\n(the actual disability)", fillcolor = "#fff9c4"];
     EXCOR     [label = "excoriation, mutilation,\ndisfigurement", fillcolor = "#fff9c4"];
-    ITCHINDEP [label = "BA-INDEPENDENT itch component\nSOLVED from ASSERT placebo arm\n(−0.8 of −1.7 points)", fillcolor = "#ffe082", shape = note, penwidth = 2];
+    ITCHINDEP [label = "NON-DRUG itch change\nASSERT placebo arm −0.8 of −1.7\n(observer/placebo effect)", fillcolor = "#ffe082", shape = note, penwidth = 2];
   }
 
   /* ===================================================================
@@ -450,8 +450,8 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
     style = "filled,rounded"; color = "#424242"; fillcolor = "#f5f5f5";
     fontsize = 14; fontcolor = "#212121"; penwidth = 2;
 
-    HZLIVER   [label = "h_liver — decompensation hazard\n∝ (cumulative BA_HEP exposure)^n", fillcolor = "#e0e0e0"];
-    HZQOL     [label = "h_QoL — transplant-for-pruritus hazard\ndriven by ITCH, not by fibrosis", fillcolor = "#e0e0e0"];
+    HZLIVER   [label = "h_liver — cholestatic LT hazard\n∝ bilirubin^1.55 · sBA^0.96\n+ portal-hypertension hazard ∝ FIB^7", fillcolor = "#e0e0e0"];
+    HZQOL     [label = "h_QoL — LT / diversion for pruritus\n∝ itch^1.4 (× xanthoma)", fillcolor = "#e0e0e0"];
     HZCARD    [label = "h_cardiac", fillcolor = "#e0e0e0"];
     HZVASC    [label = "h_vascular", fillcolor = "#e0e0e0"];
     SURVIVAL  [label = "all-cause survival", fillcolor = "#bdbdbd"];
@@ -462,15 +462,16 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
      22. DERIVED QUANTITIES — what the model SOLVES rather than assumes
      =================================================================== */
   subgraph cluster_derived {
-    label = "22. Quantities SOLVED from published trial data (not assumed)";
+    label = "22. v2 ODE model (34 states, days) and what the calibration found";
     style = "filled,rounded"; color = "#b71c1c"; fillcolor = "#fff5f5";
     fontsize = 15; fontcolor = "#b71c1c"; penwidth = 2.6;
 
-    D_PHI     [label = "Φ_EHC — enterohepatic fraction\nsolved from ASSERT's −38% sBA\ngiven blockade efficiency & synthesis reserve", fillcolor = "#ffcdd2", penwidth = 1.8];
-    D_ITCH    [label = "f_BA-independent itch\nsolved from ASSERT placebo\n(−0.8 of −1.7 = 47%)", fillcolor = "#ffcdd2", penwidth = 1.8];
-    D_SLOPE   [label = "itch-per-µmol/L slope\nsingle-arm ICONIC 2.1× steeper\nthan controlled ASSERT", fillcolor = "#ffcdd2", penwidth = 1.8];
-    D_EXP     [label = "hazard exponent n\nGALA's OWN bilirubin strata give n≈1.5\nMRX HR 0.305 REQUIRES n≈2.5", fillcolor = "#ef9a9a", penwidth = 2.2];
-    D_GAP     [label = "THE CONTRADICTION\nn=1.5 predicts HR 0.49, not 0.305 —\nresidual HR 0.62 unexplained by bile acids", fillcolor = "#e57373", shape = note, penwidth = 2.6];
+    D_STATES  [label = "ODE states\nIBAT PK: DPROX · DILE · RO · DSYS\nBA: BAH · BAL · BAI · BAC · BAS\nFGF19 · CYP · DPR · DUCTR · HSC · FIB · BILI\nGGTX · ALTX · LPX · ATX · ITCH · XAN\nVITD/E/K/A · IGF1 · HTZ · PLT\nhazards HQ · HB · HP · HD · CUMEX", fillcolor = "#ffebee", shape = note, penwidth = 1.6];
+    D_PHI     [label = "response threshold\n24-wk sBA fall <30% when\nbaseline bilirubin > ~3 mg/dL\n(duct capacity < synthesis)", fillcolor = "#ffcdd2", penwidth = 1.8];
+    D_ITCH    [label = "ASSERT reproduced\nsBA −92 vs −90 µmol/L\nitch diff −0.80 vs −0.9", fillcolor = "#ffcdd2", penwidth = 1.8];
+    D_SLOPE   [label = "natural history reproduced\nGALA NLS 52/43% vs 54/40%\nLT HR by TB 3.9 / 14.3 vs 4.8 / 15.6", fillcolor = "#ffcdd2", penwidth = 1.8];
+    D_EXP     [label = "sBA hazard term (Perez 2025)\nfirst-year sBA >102 → 2.1× hazard\n(observed 2.2×)", fillcolor = "#ef9a9a", penwidth = 2.2];
+    D_GAP     [label = "MISS: maralixibat vs GALA EFS\nmodel HR 0.77 vs published 0.305 —\nnon-randomised comparison; the model's\nbile-acid and itch effects cannot carry it", fillcolor = "#e57373", shape = note, penwidth = 2.6];
   }
 
   /* ===================================================================
@@ -603,7 +604,9 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
   ODEVCL   -> ASBT       [style = dashed];
 
   /* --- surgery --- */
-  PEBD     -> ASBT       [arrowhead = tee, color = "#4527a0", style = bold, label = "ε → 0"];
+  PEBD     -> DUOD       [arrowhead = tee, color = "#4527a0", style = bold, label = "diverts bile\nbefore the gut"];
+  PEBD     -> FECAL      [color = "#4527a0", label = "external loss"];
+  RIFAMP   -> RENALBA    [label = "PXR → sulfation", style = dashed];
   ILEX     -> ASBT       [arrowhead = tee, style = dashed];
   LTX      -> GRAFT;
   LTXIND   -> LTX;
@@ -752,7 +755,9 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
   LTX      -> EPEFS      [style = dashed];
 
   /* --- competing risks --- */
-  BAHEP    -> HZLIVER    [label = "cumulative exposure\n∫BA_HEP dt", color = "#424242", style = bold, penwidth = 2];
+  BILI     -> HZLIVER    [label = "bilirubin^1.55 ×\nsBA^0.96 (GALA, Perez)", color = "#424242", style = bold, penwidth = 2];
+  SBA      -> HZLIVER    [color = "#424242", style = dashed];
+  ITCHSC   -> HZQOL      [label = "itch^1.4 → LT /\ndiversion for pruritus", color = "#424242"];
   FIB      -> HZLIVER    [color = "#424242"];
   HZLIVER  -> SURVIVAL   [arrowhead = tee];
   HZQOL    -> SURVIVAL   [style = dashed];
@@ -763,20 +768,20 @@ the hard ceiling on every IBAT inhibitor, itself a function of ductal capacity J
   CEILING  -> EPEFS      [style = dashed, color = "#424242"];
 
   /* --- derived quantities --- */
-  PHIEHC   -> D_PHI      [color = "#b71c1c", style = bold, penwidth = 2];
-  EPSBA    -> D_PHI      [color = "#b71c1c", style = dashed];
+  JDUCT    -> D_PHI      [color = "#b71c1c", style = bold, penwidth = 2];
   SYNRES   -> D_PHI      [color = "#b71c1c", style = dashed];
-  ITCHINDEP-> D_ITCH     [color = "#b71c1c", style = bold];
+  EPSBA    -> D_ITCH     [color = "#b71c1c", style = dashed];
   EPITCH   -> D_ITCH     [color = "#b71c1c", style = dashed];
-  WEBER    -> D_SLOPE    [color = "#b71c1c", style = dashed];
-  EPITCH   -> D_SLOPE    [color = "#b71c1c", style = dashed];
-  EPSBA    -> D_SLOPE    [color = "#b71c1c", style = dashed];
-  BMTB     -> D_EXP      [color = "#b71c1c", style = dashed, label = "GALA strata → n≈1.5"];
-  EPEFS    -> D_EXP      [color = "#b71c1c", style = dashed, label = "HR 0.305 → n≈2.5"];
-  D_EXP    -> D_GAP      [color = "#b71c1c", style = bold, penwidth = 2.4];
-  D_PHI    -> D_GAP      [color = "#b71c1c", style = dashed];
+  ITCHINDEP-> D_ITCH     [color = "#b71c1c", style = dashed];
+  EPNLS    -> D_SLOPE    [color = "#b71c1c", style = dashed];
+  BMTB     -> D_SLOPE    [color = "#b71c1c", style = dashed, label = "TB at 6-12 mo"];
+  SBA      -> D_EXP      [color = "#b71c1c", style = dashed];
+  EPEFS    -> D_GAP      [color = "#b71c1c", style = bold, penwidth = 2.4];
+  D_EXP    -> D_GAP      [color = "#b71c1c", style = dashed];
+  D_STATES -> D_PHI      [style = invis];
 
   /* --- cross-cluster reminders --- */
   DPR      -> D_PHI      [style = dashed, color = "#00695c", label = "responder status is a\nDUCT property"];
+  DPR      -> D_STATES   [style = dashed, color = "#b71c1c"];
   BILI     -> PHIEHC     [style = dashed, color = "#6d4c41", label = "why high-TB patients\nare non-responders"];
 }

@@ -1,499 +1,310 @@
 # =====================================================================
-# Alagille Syndrome (ALGS) QSP — Shiny dashboard
-#   Author : Claude Code Routine (2026-07-30)
+# Alagille syndrome (ALGS) QSP — Shiny app (v2, 2026-12-11 validation)
 #
-#   Front end for algs_mrgsolve_model.R (44 ODEs).  Twelve tabs, each
-#   tied to one of the seven axes in the model header:
+# Front end for algs_mrgsolve_model.R (34 ODEs, days).  The app sources
+# the model file and runs the same functions the calibration uses, so
+# every number on screen comes from the validated model.
 #
-#     1  Patient profile      — duct capacity is the patient, not sBA
-#     2  Drug PK / ASBT       — lumen-acting, <1% absorbed
-#     3  Bile acid system     — the compartments and the balance
-#     4  Pruritus             — two components, only one is the drug
-#     5  Trial replication    — ASSERT and ICONIC, both arms
-#     6  Duct threshold       — Axis 2, and the GALA cut-point collision
-#     7  Scenario comparison  — every agent on one patient
-#     8  Nutrition & growth   — Axis 5, where in the gut a drug acts
-#     9  Fibrosis & portal HT
-#    10  Survival             — Axes 4, 6 and 7
-#    11  Biomarkers
-#    12  Model notes          — the six failures, stated in the app
+# Tabs: 1 Patient profile · 2 PK / ASBT blockade · 3 Bile acids (PD) ·
+#       4 Clinical endpoints · 5 Scenario comparison · 6 Biomarkers ·
+#       7 Natural history (virtual population) · 8 Virtual trial ·
+#       9 Calibration · 10 About
 #
-#   Run:  shiny::runApp("algs_shiny_app.R")
+# Run:  shiny::runApp("alagille-syndrome/algs_shiny_app.R")
+# Needs: shiny, ggplot2, dplyr, tidyr, mrgsolve
 # =====================================================================
 
 library(shiny)
 library(ggplot2)
 library(dplyr)
 library(tidyr)
-library(DT)
 
-# --- locate and load the model ---------------------------------------
-.here <- tryCatch(dirname(normalizePath(sys.frame(1)$ofile)),
-                  error = function(e) ".")
-.mfile <- file.path(.here, "algs_mrgsolve_model.R")
-if (!file.exists(.mfile)) .mfile <- "algs_mrgsolve_model.R"
-if (!exists("mod_algs")) suppressMessages(source(.mfile))
+.find_model <- function() {
+  cands <- c("algs_mrgsolve_model.R",
+             file.path("alagille-syndrome", "algs_mrgsolve_model.R"))
+  of <- tryCatch(sys.frame(1)$ofile, error = function(e) NULL)
+  if (!is.null(of)) cands <- c(file.path(dirname(of), "algs_mrgsolve_model.R"), cands)
+  for (f in cands) if (file.exists(f)) return(f)
+  stop("algs_mrgsolve_model.R not found")
+}
+.model_file <- .find_model()
+source(.model_file, local = FALSE)
+.cal_file <- file.path(dirname(.model_file), "algs_calibration.csv")
 
-THEME <- theme_minimal(base_size = 12) +
-  theme(panel.grid.minor = element_blank(),
-        plot.title = element_text(face = "bold", size = 13),
-        legend.position = "bottom")
+THEME <- theme_minimal(base_size = 13) +
+  theme(panel.grid.minor = element_blank(), legend.position = "bottom",
+        plot.title = element_text(face = "bold"))
+ARMCOL <- c("Untreated" = "grey45", "Treated" = "#1565c0")
 
-# Reference lines drawn from published data, never from the model
-REF <- list(
-  assert_sba_drug = 149, assert_sba_pbo = 271, assert_sba_base = 237,
-  assert_itch_drug = 1.1, assert_itch_pbo = 2.2, assert_itch_base = 2.8,
-  gala_nls = data.frame(age = c(5, 10, 18), nls = c(66.8, 54.4, 40.3)),
-  gala_cut_low = 5.0, gala_cut_high = 10.0,
-  mrx_hr = 0.305
-)
+agent_par <- function(agent) {
+  switch(agent,
+    "None" = list(par = list(), drug = NULL),
+    "Odevixibat 120 ug/kg/d" = list(par = list(POT = 1), drug = "odevixibat"),
+    "Maralixibat 380 ug/kg/d" = list(par = list(POT = 0.25), drug = "maralixibat"),
+    "Maralixibat 380 ug/kg BID" = list(par = list(POT = 0.25), drug = "maralixibat_bid"),
+    "UDCA 20 mg/kg/d" = list(par = list(UDCA = 1), drug = NULL),
+    "Cholestyramine" = list(par = list(CHOLB = 0.20), drug = NULL),
+    "Rifampicin" = list(par = list(RIF = 1), drug = NULL),
+    "Naltrexone" = list(par = list(NALT = 1), drug = NULL),
+    "PEBD (surgical diversion)" = list(par = list(FPEBD = 0.5), drug = NULL))
+}
+AGENTS <- c("None", "Odevixibat 120 ug/kg/d", "Maralixibat 380 ug/kg/d",
+            "Maralixibat 380 ug/kg BID", "UDCA 20 mg/kg/d", "Cholestyramine",
+            "Rifampicin", "Naltrexone", "PEBD (surgical diversion)")
 
-# =====================================================================
-#  UI
-# =====================================================================
 ui <- fluidPage(
-  titlePanel("Alagille Syndrome — Quantitative Systems Pharmacology"),
-  tags$p(style = "color:#555;margin-top:-8px;",
-         tags$em(paste("JAG1/NOTCH2 haploinsufficiency to bile duct paucity.",
-                       "Duct capacity is the patient; serum bile acid is only",
-                       "the symptom the trials happen to measure."))),
+  titlePanel("Alagille syndrome — QSP model v2"),
   sidebarLayout(
-    sidebarPanel(
-      width = 3,
+    sidebarPanel(width = 3,
       h4("Patient"),
-      sliderInput("dpr0", "Bile duct : portal tract ratio (normal 0.9-1.8)",
-                  min = 0.10, max = 0.60, value = 0.228, step = 0.005),
-      sliderInput("wt", "Body weight (kg)", 5, 60, 15, 1),
-      sliderInput("age0", "Age at start (yr)", 0.5, 16, 3, 0.5),
+      sliderInput("age", "Age at start (y)", 0.5, 16, 5.5, 0.5),
+      sliderInput("dpr", "Bile duct : portal tract ratio (normal 0.9-1.8)",
+                  0.08, 1.2, 0.35, 0.01),
+      sliderInput("dprm", "Duct maturation ceiling (x current DPR)", 1, 4, 1, 0.1),
+      sliderInput("fib", "Fibrosis stage at start (0-4)", 0, 3.5, 1.5, 0.1),
+      sliderInput("renf", "Renal BA clearance multiplier", 0.4, 2.5, 1, 0.05),
       hr(),
       h4("Therapy"),
-      selectInput("drug", "Agent",
-                  choices = c("none", "maralixibat 380 ug/kg/d",
-                              "odevixibat 120 ug/kg/d", "UDCA 20 mg/kg/d",
-                              "cholestyramine", "rifampicin", "naltrexone",
-                              "PEBD (surgical diversion)"),
-                  selected = "odevixibat 120 ug/kg/d"),
-      checkboxInput("mct", "MCT-enriched formula", FALSE),
-      sliderInput("tstart_yr", "Treatment start (yr from baseline)",
-                  0, 10, 0, 0.5),
-      hr(),
-      h4("Simulation"),
-      sliderInput("years", "Horizon (yr)", 0.5, 17, 3, 0.5),
-      sliderInput("pbo", "Placebo / observer itch effect (points)",
-                  0, 1.5, 0, 0.1),
-      hr(),
-      h4("Hazard structure"),
-      sliderInput("nexp", "Exposure-hazard exponent n",
-                  1.0, 3.0, 1.6, 0.05),
-      helpText(paste("GALA's own bilirubin strata imply n = 1.5-1.85.",
-                     "Reaching the published maralixibat HR of 0.305 from",
-                     "the drug's bile-acid effect needs n ~ 2.9, which then",
-                     "over-predicts GALA's severe stratum 5.6-fold.")),
-      hr(),
-      helpText("Sweep tabs (6, 7) re-simulate many patients and take a few
-                seconds.")
+      selectInput("agent", "Agent", AGENTS, "Odevixibat 120 ug/kg/d"),
+      checkboxInput("mct", "MCT formula + fat-soluble vitamins", FALSE),
+      sliderInput("tstart", "Treatment start (day)", 0, 365, 0, 7),
+      sliderInput("years", "Horizon (y)", 0.25, 10, 1, 0.25),
+      sliderInput("pbo", "Placebo/observer effect on reported itch (points)",
+                  0, 1.2, 0, 0.1),
+      helpText("Typical trial patient: age 5.5 y, DPR 0.35 (bilirubin ~3), F1.5.")
     ),
-    mainPanel(
-      width = 9,
-      tabsetPanel(
-        id = "tabs",
-        tabPanel("1 Patient", br(),
-                 fluidRow(column(12, DTOutput("tbl_profile"))),
-                 br(), plotOutput("p_profile", height = "320px"),
-                 helpText("PHI_EHC is the share of the hepatocyte's bile-acid
-                           input that came back from the gut. It is the hard
-                           ceiling on any IBAT inhibitor, it is set by duct
-                           capacity, and it is 0.98 in an unobstructed liver.")),
-        tabPanel("2 Drug PK", br(),
-                 plotOutput("p_pk", height = "300px"),
-                 plotOutput("p_inh", height = "260px"),
-                 helpText("Maralixibat and odevixibat are <1% absorbed. The
-                           pharmacologically active compartment is the drug
-                           sitting in the terminal ileal lumen.")),
-        tabPanel("3 Bile acids", br(),
-                 plotOutput("p_ba", height = "340px"),
-                 plotOutput("p_flux", height = "280px"),
-                 helpText("At steady state synthesis must equal faecal plus
-                           renal loss. Serum bile acid is whatever the ducts
-                           could not carry.")),
-        tabPanel("4 Pruritus", br(),
-                 plotOutput("p_itch", height = "320px"),
-                 DTOutput("tbl_itch"),
-                 helpText("The reported 0-4 scale is a ceiling on the
-                           instrument, not on the sensation. Forcing the
-                           operating point onto a saturating 0-4 map makes the
-                           trial demand a supralinear Stevens exponent.")),
-        tabPanel("5 Trial replication", br(),
-                 h4("ASSERT (odevixibat, n=52) — both arms"),
-                 DTOutput("tbl_assert"),
-                 h4("ASSERT as published"), DTOutput("tbl_assert_obs"),
-                 h4("Itch per umol/L of bile acid"), DTOutput("tbl_slopes"),
-                 helpText("The two single-arm slopes agree with each other and
-                           are both about twice the placebo-controlled slope.")),
-        tabPanel("6 Duct threshold", br(),
-                 actionButton("go_sweep", "Run duct-capacity sweep",
+    mainPanel(width = 9,
+      tabsetPanel(id = "tabs",
+        tabPanel("1 Patient profile", br(), tableOutput("t_profile"),
+                 helpText("Baseline is the quasi-steady state of this duct capacity",
+                          "(fast states equilibrated, slow states as set).")),
+        tabPanel("2 PK / ASBT", br(), plotOutput("p_pk", height = 300),
+                 plotOutput("p_block", height = 260),
+                 helpText("IBAT inhibitors act in the terminal ileal lumen; systemic",
+                          "absorption is minimal and the plasma curve is illustrative.")),
+        tabPanel("3 Bile acids (PD)", br(), plotOutput("p_ba", height = 330),
+                 plotOutput("p_flux", height = 300)),
+        tabPanel("4 Clinical endpoints", br(), plotOutput("p_clin", height = 330),
+                 plotOutput("p_surv", height = 280)),
+        tabPanel("5 Scenario comparison", br(),
+                 actionButton("go_sc", "Run all agents (24 weeks)", class = "btn-primary"),
+                 br(), br(), tableOutput("t_sc"), plotOutput("p_sc", height = 330)),
+        tabPanel("6 Biomarkers", br(), plotOutput("p_bio", height = 460)),
+        tabPanel("7 Natural history", br(),
+                 actionButton("go_nh", "Simulate 300 virtual children to age 18",
                               class = "btn-primary"),
-                 br(), br(), plotOutput("p_sweep", height = "360px"),
-                 DTOutput("tbl_threshold"),
-                 helpText("Dashed vertical lines are GALA's prognostic
-                           bilirubin cut-points (5.0 and 10.0 mg/dL). This
-                           model never saw them.")),
-        tabPanel("7 Scenarios", br(),
-                 actionButton("go_panel", "Run drug panel (24 weeks)",
+                 br(), br(), plotOutput("p_nh", height = 320), tableOutput("t_nh")),
+        tabPanel("8 Virtual trial", br(),
+                 actionButton("go_tr", "Run ASSERT-like trial (odevixibat vs placebo)",
                               class = "btn-primary"),
-                 br(), br(), DTOutput("tbl_panel"),
-                 plotOutput("p_panel", height = "340px")),
-        tabPanel("8 Nutrition", br(),
-                 plotOutput("p_nutr", height = "320px"),
-                 plotOutput("p_growth", height = "260px"),
-                 helpText("ASBT is in the terminal ileum, downstream of the
-                           duodenal micellar window. A sequestrant binds bile
-                           acid inside that window. Both remove bile acids;
-                           only one causes steatorrhoea.")),
-        tabPanel("9 Fibrosis", br(),
-                 plotOutput("p_fib", height = "320px"),
-                 plotOutput("p_pht", height = "260px")),
-        tabPanel("10 Survival", br(),
-                 plotOutput("p_surv", height = "340px"),
-                 h4("Competing risks to age 18"), DTOutput("tbl_risk"),
-                 helpText("Population curves use a gamma frailty of variance
-                           2.94, without which no single trajectory fits GALA.
-                           Individual-level curves are not comparable to a
-                           cohort study.")),
-        tabPanel("11 Biomarkers", br(),
-                 plotOutput("p_bio", height = "420px")),
-        tabPanel("12 Model notes", br(), uiOutput("notes"))
+                 br(), br(), tableOutput("t_tr"), plotOutput("p_tr", height = 320),
+                 plotOutput("p_sweep", height = 300)),
+        tabPanel("9 Calibration", br(), tableOutput("t_cal")),
+        tabPanel("10 About", br(), uiOutput("about"))
       )
     )
   )
 )
 
-# =====================================================================
-#  SERVER
-# =====================================================================
 server <- function(input, output, session) {
 
-  drug_par <- reactive({
-    ts <- yr(input$tstart_yr); te <- yr(input$years)
-    base <- list(TSTART = ts, TSTOP = te, MCTF = as.numeric(input$mct))
-    switch(input$drug,
-      "none"                     = base,
-      "maralixibat 380 ug/kg/d"  = c(base, list(DOSEKG = 380, POT = 0.28)),
-      "odevixibat 120 ug/kg/d"   = c(base, list(DOSEKG = 120, POT = 1.00)),
-      "UDCA 20 mg/kg/d"          = c(base, list(UDCAF = 1)),
-      "cholestyramine"           = c(base, list(CHOLB = 0.55)),
-      "rifampicin"               = c(base, list(RIFF = 1)),
-      "naltrexone"               = c(base, list(NALF = 1)),
-      "PEBD (surgical diversion)"= c(base, list(PEBDF = 1)))
+  base_par <- reactive({
+    list(AGE0 = input$age, DPR0 = input$dpr,
+         DPRM = min(1.2, input$dpr * input$dprm),
+         KDR = if (input$dprm > 1) 0.00077 else 0, RENF = input$renf)
   })
 
-  run <- reactive({
+  init_state <- reactive(algs_init(base_par(), fib = input$fib))
+
+  sim_arm <- function(treated) {
     end <- yr(input$years)
-    do.call(sim_eq, c(list(end = end, delta = max(1, end / 400),
-                           DPR0 = input$dpr0, WT = input$wt, AGE0 = input$age0,
-                           NEXP = input$nexp, PBOMAX = input$pbo),
-                      drug_par()))
-  })
+    a <- agent_par(if (treated) input$agent else "None")
+    par <- modifyList(base_par(), a$par)
+    par$PBOMAX <- input$pbo
+    if (treated && isTRUE(input$mct)) par$MCT <- 1
+    # non-drug agents act from the start time onwards: implement as a
+    # two-stage simulation so they respect the start slider
+    dose <- NULL
+    if (treated && !is.null(a$drug)) {
+      d <- DRUGS[[a$drug]]
+      dose <- ibat_ev(d$dose, input$tstart, max(1, end - input$tstart), bid = d$bid)
+    }
+    if (treated && is.null(a$drug) && input$tstart > 0 &&
+        (length(a$par) || isTRUE(input$mct))) {
+      p0 <- modifyList(base_par(), list(PBOMAX = input$pbo))
+      o1 <- algs_sim(p0, end = input$tstart, delta = 1, init = init_state())
+      st <- as.list(o1[nrow(o1), names(init(mod_algs))])
+      o2 <- algs_sim(par, end = end - input$tstart, delta = max(1, end / 400),
+                     init = st)
+      o2$time <- o2$time + input$tstart
+      o <- bind_rows(o1[-nrow(o1), ], o2)
+    } else {
+      o <- algs_sim(par, end = end, delta = max(0.25, end / 500), dose = dose,
+                    init = init_state())
+    }
+    o$arm <- if (treated) "Treated" else "Untreated"
+    o
+  }
+  sims <- reactive(bind_rows(sim_arm(FALSE), sim_arm(TRUE)))
 
-  run_ctrl <- reactive({
-    end <- yr(input$years)
-    sim_eq(end = end, delta = max(1, end / 400), DPR0 = input$dpr0,
-           WT = input$wt, AGE0 = input$age0, NEXP = input$nexp,
-           PBOMAX = input$pbo)
-  })
-
-  both <- reactive({
-    bind_rows(mutate(run_ctrl(), arm = "untreated"),
-              mutate(run(),      arm = input$drug))
-  })
-
-  # ---- 1 patient ----------------------------------------------------
-  output$tbl_profile <- renderDT({
-    d <- run_ctrl(); t0 <- 0
-    data.frame(
-      quantity = c("duct : portal tract ratio", "duct capacity JCAP (x synthesis)",
-                   "PHI_EHC (drug-accessible fraction)",
-                   "serum bile acid (umol/L)", "total bilirubin (mg/dL)",
-                   "GGT (U/L)", "ALT (U/L)", "cholesterol (mg/dL)",
-                   "itch score (0-4)", "fat absorption", "25-OH vitamin D (ng/mL)",
-                   "height z-score", "fibrosis stage"),
-      baseline = round(c(at_day(d, "DPR", t0), at_day(d, "JCAP_OUT", t0),
-                         at_day(d, "PHI_OUT", t0), at_day(d, "SBA_OUT", t0),
-                         at_day(d, "BILI", t0), at_day(d, "GGTX", t0),
-                         at_day(d, "ALTX", t0), at_day(d, "TCHOL_OUT", t0),
-                         at_day(d, "ITCH", t0), at_day(d, "FATABS_O", t0),
-                         at_day(d, "VITD", t0), at_day(d, "HTZ", t0),
-                         at_day(d, "FIB", t0)), 3),
-      unobstructed_liver = c("0.9 - 1.8", "~55", "0.98", "< 10", "< 1.0",
-                             "< 25", "< 40", "< 200", "0", "0.90", "> 30",
-                             "0", "0")
-    )
-  }, options = list(dom = "t", pageLength = 15), rownames = FALSE)
-
-  output$p_profile <- renderPlot({
-    d <- both()
-    d %>% select(time, arm, SBA_OUT, BILI, ITCH, JCAP_OUT) %>%
+  long_plot <- function(d, vars, labels, title, xyears = FALSE, ncol = 2) {
+    d <- d %>% select(time, arm, all_of(vars)) %>%
       pivot_longer(-c(time, arm)) %>%
-      mutate(name = recode(name, SBA_OUT = "serum bile acid (umol/L)",
-                           BILI = "bilirubin (mg/dL)", ITCH = "itch (0-4)",
-                           JCAP_OUT = "duct capacity JCAP")) %>%
-      ggplot(aes(time / 365.25 + input$age0, value, colour = arm)) +
-      geom_line(linewidth = 0.9) +
-      facet_wrap(~name, scales = "free_y") +
-      labs(x = "age (yr)", y = NULL, colour = NULL,
-           title = "Core trajectories") + THEME
-  })
+      mutate(name = factor(name, vars, labels),
+             x = if (xyears) input$age + time / 365.25 else time)
+    ggplot(d, aes(x, value, colour = arm)) + geom_line(linewidth = 0.9) +
+      facet_wrap(~name, scales = "free_y", ncol = ncol) +
+      scale_colour_manual(values = ARMCOL) +
+      labs(x = if (xyears) "age (y)" else "day", y = NULL, colour = NULL,
+           title = title) + THEME
+  }
 
-  # ---- 2 PK ---------------------------------------------------------
+  output$t_profile <- renderTable({
+    o <- sims() %>% filter(arm == "Untreated", time == 0)
+    data.frame(
+      Quantity = c("Duct capacity (umol/kg/d; normal 800)", "Duct capacity / basal synthesis",
+                   "Hepatocyte BA load (x normal)", "Enterohepatic share of hepatocyte input",
+                   "Serum bile acid (umol/L)", "Total bilirubin (mg/dL)", "GGT (U/L)",
+                   "ALT (U/L)", "Cholesterol (mg/dL)", "Pruritus (0-4)",
+                   "Fat absorption coefficient", "Vitamin D status (normal 1)",
+                   "Height z-score", "Fibrosis stage"),
+      Model = c(o$JCAPT, o$JCAPT / 12, o$LD, o$PHI, o$sBA, o$BILI, o$GGTX, o$ALTX,
+                o$TCH, o$ITCH, o$FATA, o$VITD, o$HTZ, o$FIB),
+      Healthy = c("800", "67", "1", "0.97", "2.7", "0.5", "20", "25", "160", "0",
+                  "0.93", "1", "0", "0"))
+  }, digits = 2)
+
   output$p_pk <- renderPlot({
-    d <- run()
-    d %>% select(time, DEPOT, DGUT, DILE, DSYS) %>%
-      pivot_longer(-time) %>%
-      mutate(name = factor(name, c("DEPOT", "DGUT", "DILE", "DSYS"),
-                           c("upper gut depot", "mid gut",
-                             "terminal ileum (site of action)", "systemic"))) %>%
-      ggplot(aes(time, value, colour = name)) + geom_line(linewidth = 0.9) +
-      labs(x = "day", y = "drug amount (ug)", colour = NULL,
-           title = "IBAT inhibitor disposition") + THEME
+    d <- sims() %>% filter(arm == "Treated")
+    long_plot(d %>% mutate(arm = "Treated"), c("DPROX", "DILE", "DSYSC"),
+              c("upper gut (ug/kg)", "terminal ileal lumen (ug/kg)",
+                "plasma (ng/mL, illustrative)"), "IBAT inhibitor disposition", ncol = 3)
   })
-
-  output$p_inh <- renderPlot({
-    d <- both()
-    ggplot(d, aes(time, INH_OUT, colour = arm)) + geom_line(linewidth = 0.9) +
-      scale_y_continuous(limits = c(0, 1)) +
+  output$p_block <- renderPlot({
+    ggplot(sims(), aes(time, BLOCK, colour = arm)) + geom_line(linewidth = 0.9) +
+      scale_colour_manual(values = ARMCOL) + ylim(0, 1) +
       labs(x = "day", y = "fractional ASBT blockade", colour = NULL,
            title = "Target engagement") + THEME
   })
-
-  # ---- 3 bile acids -------------------------------------------------
-  output$p_ba <- renderPlot({
-    both() %>%
-      select(time, arm, BAHEP, BABIL, BADUO, BAILE, BACOL, BASYS) %>%
-      pivot_longer(-c(time, arm)) %>%
-      mutate(name = factor(name,
-        c("BAHEP", "BABIL", "BADUO", "BAILE", "BACOL", "BASYS"),
-        c("hepatocyte", "bile / gallbladder", "duodenum", "terminal ileum",
-          "colon", "systemic"))) %>%
-      ggplot(aes(time, value, colour = arm)) + geom_line(linewidth = 0.85) +
-      facet_wrap(~name, scales = "free_y") +
-      labs(x = "day", y = "bile acid (umol)", colour = NULL,
-           title = "Bile acid compartments") + THEME
-  })
-
-  output$p_flux <- renderPlot({
-    both() %>% select(time, arm, PHI_OUT, SIG_OUT, EXPO_OUT) %>%
-      pivot_longer(-c(time, arm)) %>%
-      mutate(name = recode(name,
-        PHI_OUT = "PHI_EHC (drug-accessible fraction)",
-        SIG_OUT = "synthesis reserve engaged (fold)",
-        EXPO_OUT = "hepatocyte BA, relative")) %>%
-      ggplot(aes(time, value, colour = arm)) + geom_line(linewidth = 0.9) +
-      facet_wrap(~name, scales = "free_y") +
-      labs(x = "day", y = NULL, colour = NULL,
-           title = "Why the ceiling exists") + THEME
-  })
-
-  # ---- 4 pruritus ---------------------------------------------------
-  output$p_itch <- renderPlot({
-    both() %>% select(time, arm, ITCH, ITCH_OBS, ATX, SLEEPD) %>%
-      pivot_longer(-c(time, arm)) %>%
-      mutate(name = recode(name, ITCH = "itch, drug-attributable",
-        ITCH_OBS = "itch as reported (incl. placebo)",
-        ATX = "autotaxin / LPA arm", SLEEPD = "sleep disturbance")) %>%
-      ggplot(aes(time, value, colour = arm)) + geom_line(linewidth = 0.9) +
-      facet_wrap(~name, scales = "free_y") +
-      labs(x = "day", y = NULL, colour = NULL,
-           title = "Pruritus has two components; the drug moves one") + THEME
-  })
-
-  output$tbl_itch <- renderDT({
-    d <- run(); u <- run_ctrl(); e <- max(d$time)
-    data.frame(
-      quantity = c("serum bile acid (umol/L)", "itch, drug-attributable",
-                   "itch as reported", "autotaxin / LPA arm",
-                   "central sensitisation"),
-      untreated = round(c(at_day(u, "SBA_OUT", e), at_day(u, "ITCH", e),
-                          at_day(u, "ITCH_OBS", e), at_day(u, "ATX", e),
-                          at_day(u, "SENS", e)), 3),
-      treated = round(c(at_day(d, "SBA_OUT", e), at_day(d, "ITCH", e),
-                        at_day(d, "ITCH_OBS", e), at_day(d, "ATX", e),
-                        at_day(d, "SENS", e)), 3))
-  }, options = list(dom = "t"), rownames = FALSE)
-
-  # ---- 5 trials -----------------------------------------------------
-  output$tbl_assert    <- renderDT(round_df(sc03_assert()),
-                                   options = list(dom = "t"), rownames = FALSE)
-  output$tbl_assert_obs<- renderDT(ASSERT_OBS, options = list(dom = "t"),
-                                   rownames = FALSE)
-  output$tbl_slopes    <- renderDT(round_df(sc04_slopes(), 5),
-                                   options = list(dom = "t"), rownames = FALSE)
-
-  # ---- 6 duct threshold ---------------------------------------------
-  sweep <- eventReactive(input$go_sweep, {
-    withProgress(message = "Sweeping duct capacity", value = 0.5,
-                 sc05_duct_sweep(seq(0.10, 0.45, by = 0.025)))
-  })
-
-  output$p_sweep <- renderPlot({
-    s <- sweep()
-    ggplot(s, aes(BILI, pct_change)) +
-      geom_hline(yintercept = c(-15, -30), linetype = 3, colour = "grey40") +
-      geom_vline(xintercept = c(REF$gala_cut_low, REF$gala_cut_high),
-                 linetype = 2, colour = "firebrick", linewidth = 0.8) +
-      geom_line(linewidth = 1.1, colour = "#1565c0") +
-      geom_point(size = 1.6, colour = "#1565c0") +
-      annotate("text", x = REF$gala_cut_low, y = -88, hjust = -0.08,
-               label = "GALA 5.0", colour = "firebrick", size = 3.6) +
-      annotate("text", x = REF$gala_cut_high, y = -88, hjust = -0.08,
-               label = "GALA 10.0", colour = "firebrick", size = 3.6) +
-      labs(x = "baseline total bilirubin (mg/dL)",
-           y = "24-week serum bile acid change (%)",
-           title = paste("IBAT-inhibitor response collapses with duct",
-                         "capacity; the boundaries land on GALA's cut-points"))+
-      THEME
-  })
-
-  output$tbl_threshold <- renderDT(round_df(sc05_threshold(sweep())),
-                                   options = list(dom = "t"), rownames = FALSE)
-
-  # ---- 7 scenarios --------------------------------------------------
-  panel <- eventReactive(input$go_panel, {
-    withProgress(message = "Running drug panel", value = 0.5, sc08_drug_panel())
-  })
-  output$tbl_panel <- renderDT(round_df(panel()), options = list(dom = "t"),
-                               rownames = FALSE)
-  output$p_panel <- renderPlot({
-    panel() %>% select(arm, sBA, itch, fat_abs, vitD) %>%
-      pivot_longer(-arm) %>%
-      ggplot(aes(reorder(arm, value), value, fill = name)) +
-      geom_col(show.legend = FALSE) + coord_flip() +
-      facet_wrap(~name, scales = "free_x") +
-      labs(x = NULL, y = NULL,
-           title = "24 weeks, one patient, every agent") + THEME
-  })
-
-  # ---- 8 nutrition --------------------------------------------------
-  output$p_nutr <- renderPlot({
-    both() %>% select(time, arm, CDUO_OUT, FATABS_O, VITD, VITE) %>%
-      pivot_longer(-c(time, arm)) %>%
-      mutate(name = recode(name, CDUO_OUT = "duodenal bile acid (mM)",
-        FATABS_O = "fat absorption coefficient",
-        VITD = "25-OH vitamin D (ng/mL)", VITE = "vitamin E (relative)")) %>%
-      ggplot(aes(time, value, colour = arm)) + geom_line(linewidth = 0.9) +
-      facet_wrap(~name, scales = "free_y") +
-      labs(x = "day", y = NULL, colour = NULL,
-           title = "The micellar window") + THEME
-  })
-
-  output$p_growth <- renderPlot({
-    both() %>% select(time, arm, HTZ, IGF1, INR) %>%
-      pivot_longer(-c(time, arm)) %>%
-      mutate(name = recode(name, HTZ = "height z-score",
-                           IGF1 = "IGF-1 (relative)", INR = "INR")) %>%
-      ggplot(aes(time / 365.25 + input$age0, value, colour = arm)) +
-      geom_line(linewidth = 0.9) + facet_wrap(~name, scales = "free_y") +
-      labs(x = "age (yr)", y = NULL, colour = NULL,
-           title = "Growth and coagulation") + THEME
-  })
-
-  # ---- 9 fibrosis ---------------------------------------------------
-  output$p_fib <- renderPlot({
-    both() %>% select(time, arm, FIB, HSC, DUCTR, CUMBA) %>%
-      pivot_longer(-c(time, arm)) %>%
-      mutate(name = recode(name, FIB = "fibrosis stage",
-        HSC = "activated stellate cells", DUCTR = "ductular reaction",
-        CUMBA = "cumulative BA exposure")) %>%
-      ggplot(aes(time / 365.25 + input$age0, value, colour = arm)) +
-      geom_line(linewidth = 0.9) + facet_wrap(~name, scales = "free_y") +
-      labs(x = "age (yr)", y = NULL, colour = NULL,
-           title = "Fibrosis tracks the INTEGRAL of exposure") + THEME
-  })
-
-  output$p_pht <- renderPlot({
-    both() %>% select(time, arm, PORTP_O, PLT) %>%
-      pivot_longer(-c(time, arm)) %>%
-      mutate(name = recode(name, PORTP_O = "portal pressure index (mmHg)",
-                           PLT = "platelets (10^9/L)")) %>%
-      ggplot(aes(time / 365.25 + input$age0, value, colour = arm)) +
-      geom_line(linewidth = 0.9) + facet_wrap(~name, scales = "free_y") +
-      labs(x = "age (yr)", y = NULL, colour = NULL,
-           title = "Portal hypertension") + THEME
-  })
-
-  # ---- 10 survival --------------------------------------------------
+  output$p_ba <- renderPlot(long_plot(sims(), c("sBA", "LD", "FEC", "URN"),
+    c("serum bile acid (umol/L)", "hepatocyte load (x normal)",
+      "faecal BA (umol/kg/d)", "urinary BA (umol/kg/d)"), "Bile acid system"))
+  output$p_flux <- renderPlot(long_plot(sims(), c("SYNT", "C4", "FGFS", "PHI"),
+    c("BA synthesis (umol/kg/d)", "serum C4 surrogate (ng/mL)",
+      "serum FGF19 surrogate (pg/mL)", "enterohepatic share of input"),
+    "Synthesis and the enterohepatic circulation"))
+  output$p_clin <- renderPlot(long_plot(sims(), c("ITCHR", "ITCH", "XAN", "FATA"),
+    c("pruritus as reported", "pruritus, drug-attributable", "xanthoma (0-4)",
+      "fat absorption"), "Clinical endpoints", xyears = TRUE))
   output$p_surv <- renderPlot({
-    d <- both() %>%
-      select(time, arm, NLS_POP, EFS_POP, NLS, EFS) %>%
+    d <- sims() %>% select(time, arm, NLS, EFS, ALEFS) %>%
       pivot_longer(-c(time, arm)) %>%
-      mutate(level = ifelse(grepl("POP", name), "population (frailty)",
-                            "individual"),
-             what  = ifelse(grepl("^NLS", name), "native liver survival",
-                            "event-free survival"),
-             age   = time / 365.25 + input$age0)
-    ggplot(d, aes(age, 100 * value, colour = arm, linetype = level)) +
-      geom_line(linewidth = 0.9) + facet_wrap(~what) +
-      geom_point(data = REF$gala_nls %>% mutate(what = "native liver survival"),
-                 aes(age, nls), inherit.aes = FALSE, colour = "firebrick",
-                 size = 2.8) +
-      labs(x = "age (yr)", y = "%", colour = NULL, linetype = NULL,
-           title = "Red points are GALA observed native liver survival") + THEME
+      mutate(name = recode(name, NLS = "native liver survival",
+                           EFS = "event-free survival (Hansen definition)",
+                           ALEFS = "free of CEPH / LT / death (GALA)"))
+    ggplot(d, aes(input$age + time / 365.25, 100 * value, colour = arm)) +
+      geom_line(linewidth = 0.9) + facet_wrap(~name) +
+      scale_colour_manual(values = ARMCOL) +
+      labs(x = "age (y)", y = "% (individual expected value)", colour = NULL) + THEME
+  })
+  output$p_bio <- renderPlot(long_plot(sims(),
+    c("BILI", "GGTX", "ALTX", "TCH", "VITD", "INR", "PLT", "HTZ", "FIB"),
+    c("bilirubin (mg/dL)", "GGT (U/L)", "ALT (U/L)", "cholesterol (mg/dL)",
+      "vitamin D status", "INR", "platelets (10^9/L)", "height z", "fibrosis stage"),
+    "Biomarker panel", xyears = TRUE, ncol = 3))
+
+  sc <- eventReactive(input$go_sc, {
+    withProgress(message = "Simulating 10 scenarios", value = 0.5,
+                 scenario_table(168, base = list(AGE0 = input$age, DPR0 = input$dpr,
+                                                 DPRM = input$dpr, KDR = 0,
+                                                 RENF = input$renf)))
+  })
+  output$t_sc <- renderTable(sc() %>% select(scenario, sBA_0, sBA_end, sBA_pct,
+    itch_end, bili_end, ALT_end, chol_end, fat_abs, vitD, C4_fold), digits = 2)
+  output$p_sc <- renderPlot({
+    sc() %>% select(scenario, sBA_pct, itch_end, fat_abs, vitD) %>%
+      pivot_longer(-scenario) %>%
+      ggplot(aes(reorder(scenario, -as.numeric(scenario)), value)) +
+      geom_col(fill = "#1565c0") + coord_flip() + facet_wrap(~name, scales = "free_x") +
+      labs(x = NULL, y = NULL, title = "24 weeks, same patient") + THEME
   })
 
-  output$tbl_risk <- renderDT(round_df(sc13_competing_risk()),
-                              options = list(dom = "t"), rownames = FALSE)
+  nh <- eventReactive(input$go_nh, {
+    withProgress(message = "Natural history", value = 0.5, {
+      d <- natural_history(make_vp(300))
+      list(d = d, g = gala_summary(d))
+    })
+  })
+  output$p_nh <- renderPlot({
+    d <- nh()$d %>% group_by(AGEY = round(AGEY, 1)) %>%
+      summarise(NLS = 100 * mean(NLS), ALE = 100 * mean(ALEFS),
+                TB = median(BILI), .groups = "drop")
+    ggplot(d, aes(AGEY)) + geom_line(aes(y = NLS, colour = "native liver survival")) +
+      geom_line(aes(y = ALE, colour = "free of adverse liver event")) +
+      geom_point(data = data.frame(AGEY = c(10, 18), y = c(54.4, 40.3)),
+                 aes(AGEY, y), colour = "firebrick", size = 3) +
+      geom_point(data = data.frame(AGEY = c(10, 18), y = c(48.5, 34.0)),
+                 aes(AGEY, y), colour = "darkorange", size = 3) +
+      labs(x = "age (y)", y = "%", colour = NULL,
+           title = "Virtual population vs GALA (points)") + THEME
+  })
+  output$t_nh <- renderTable({
+    g <- nh()$g
+    data.frame(Quantity = c("NLS 10 y (%)", "NLS 18 y (%)", "LT HR TB 5-10 vs <5",
+                            "LT HR TB >=10 vs <5", "Median TB <1 y", "Median TB >=13 y"),
+               Model = c(g$NLS[2], g$NLS[3], g$HR_LT[2], g$HR_LT[3], g$TB_med_lt1,
+                         g$TB_med_ge13),
+               Observed = c("54.4", "40.3", "4.8", "15.6", "6.9", "1.3"))
+  }, digits = 2)
 
-  # ---- 11 biomarkers ------------------------------------------------
-  output$p_bio <- renderPlot({
-    both() %>%
-      select(time, arm, SBA_OUT, BILI, GGTX, ALTX, TCHOL_OUT, XANTH, PLT, INR) %>%
-      pivot_longer(-c(time, arm)) %>%
-      mutate(name = recode(name, SBA_OUT = "serum bile acid (umol/L)",
-        BILI = "total bilirubin (mg/dL)", GGTX = "GGT (U/L)",
-        ALTX = "ALT (U/L)", TCHOL_OUT = "cholesterol (mg/dL)",
-        XANTH = "xanthoma burden", PLT = "platelets", INR = "INR")) %>%
-      ggplot(aes(time / 365.25 + input$age0, value, colour = arm)) +
-      geom_line(linewidth = 0.85) + facet_wrap(~name, scales = "free_y",
-                                               ncol = 3) +
-      labs(x = "age (yr)", y = NULL, colour = NULL,
-           title = "Biomarker panel") + THEME
+  tr <- eventReactive(input$go_tr, {
+    withProgress(message = "Virtual ASSERT", value = 0.5, {
+      a <- trial_assert(trial_population(n_screen = 500))
+      a
+    })
+  })
+  output$t_tr <- renderTable({
+    a <- tr()
+    data.frame(Endpoint = c("n", "baseline sBA", "sBA change wk 20-24",
+                            "itch change wk 21-24"),
+               Odevixibat = c(a$n[1], a$sBA_base[1], a$sBA_chg[1], a$itch_chg[1]),
+               Placebo = c(a$n[2], a$sBA_base[2], a$sBA_chg[2], a$itch_chg[2]),
+               Observed = c("35 / 17", "237 / 246", "-90 / +22", "-1.7 / -0.8"))
+  }, digits = 2)
+  output$p_tr <- renderPlot({
+    a <- tr()
+    d <- bind_rows(a$od %>% mutate(arm = "Odevixibat"),
+                   a$op %>% mutate(arm = "Placebo")) %>%
+      group_by(arm, time) %>% summarise(sBA = mean(sBA), itch = mean(ITCHR),
+                                        .groups = "drop") %>%
+      pivot_longer(c(sBA, itch))
+    ggplot(d, aes(time / 7, value, colour = arm)) + geom_line(linewidth = 1) +
+      facet_wrap(~name, scales = "free_y") +
+      labs(x = "week", y = NULL, colour = NULL, title = "Arm means") + THEME
+  })
+  output$p_sweep <- renderPlot({
+    s <- duct_sweep()
+    ggplot(s, aes(bili, pct)) + geom_line(colour = "#1565c0", linewidth = 1) +
+      geom_point(colour = "#1565c0") + scale_x_log10() +
+      labs(x = "baseline bilirubin (mg/dL, log scale)",
+           y = "24-week sBA change on odevixibat (%)",
+           title = "Response is bounded by duct capacity") + THEME
   })
 
-  # ---- 12 notes -----------------------------------------------------
-  output$notes <- renderUI({
-    HTML(paste0(
-      "<h4>What this model does not do</h4><ol>",
-      "<li><b>PHI_EHC is not separately identifiable from one trial.</b> ",
-      "Duct capacity, achieved ASBT blockade and the synthesis reserve enter ",
-      "the steady-state bile-acid ratio as one combination. Re-solving duct ",
-      "capacity for each assumed blockade moves it 3.58 to 1.95 while ",
-      "PHI_EHC moves 0.57 to 0.42.</li>",
-      "<li><b>The bilirubin boundaries rest on one assumed anchor</b> (the ",
-      "ASSERT population's mean baseline bilirubin, taken as 3.5 mg/dL). ",
-      "Only the <i>ratio</i> of the two boundaries, 1.97 against GALA's 2.00, ",
-      "is anchor-independent.</li>",
-      "<li><b>The bile-acid-independent itch fraction is assumed, not ",
-      "solved.</b> The ASSERT placebo arm quantifies the non-drug component ",
-      "(47%); nothing published constrains the residual at zero bile acid.</li>",
-      "<li><b>Spontaneous improvement is only half reproduced.</b> The duct ",
-      "term alone lowers bilirubin 3.50 to 2.20 from age 1 to 18; in the full ",
-      "model fibrosis outruns it and bilirubin rises to 4.48 instead.</li>",
-      "<li><b>Hazards are calibrated to a cohort and applied to an ",
-      "individual.</b> The frailty variance needed to fit GALA is 2.94, so the ",
-      "cohort curve is largely a statement about between-patient variance.</li>",
-      "<li><b>No cirrhotic pharmacology, and no placebo-arm progression.</b> ",
-      "ASSERT's placebo bile acids rose 22 umol/L; this model holds its ",
-      "untreated arm flat and therefore over-states the absolute on-drug ",
-      "change.</li></ol>",
-      "<p style='color:#777'>Research and teaching model. Not a clinical ",
-      "decision tool, not validated for any patient-level use.</p>"))
+  output$t_cal <- renderTable({
+    if (file.exists(.cal_file)) read.csv(.cal_file)[, c("group", "target", "model",
+                                                       "observed", "within", "use", "source")]
+    else data.frame(note = "Run Rscript algs_mrgsolve_model.R to write algs_calibration.csv")
   })
-}
 
-# Round every numeric column of a data frame for display
-round_df <- function(d, digits = 3) {
-  num <- vapply(d, is.numeric, logical(1))
-  d[num] <- lapply(d[num], round, digits)
-  d
+  output$about <- renderUI(HTML(paste0(
+    "<p>v2 model, validated 2026-12-11. Healthy liver is an exact steady state ",
+    "(sBA 2.7 umol/L, bilirubin 0.5 mg/dL). Duct capacity scales with DPR^3 and ",
+    "bounds both bile acid export and bilirubin clearance; whatever the ducts cannot ",
+    "carry leaves in urine. IBAT inhibitors convert enterohepatic return into faecal ",
+    "loss, so their effect is bounded by how much bile reaches the gut.</p>",
+    "<p>See <code>algs_validation_report.md</code> for the calibration targets, the ",
+    "misses and the limitations. Research and teaching model, not for clinical use.</p>")))
 }
 
 shinyApp(ui, server)
