@@ -36,7 +36,9 @@
        Any age- or CKD-related fall in renal plasma flow raises plasma HGA
        ~1:1 at unchanged production, and plasma HGA is what pigments cartilage.
        This is why urinary HGA (-99.7% on nitisinone 10 mg) and serum HGA
-       (-92.6%) diverge, and the pigmentation rate follows the serum number.
+       (-97.7% at 12 months; -82% on 2 mg) diverge, and the pigmentation rate
+       follows the serum number.  [v2 validation 2026-12-11: v1 drew -92.6%,
+       a 48-month mean inflated by non-adherence, against a 12-month urine value.]
 
    Rendering:
      dot -Tsvg aku_qsp_model.dot -o aku_qsp_model.svg
@@ -99,7 +101,7 @@ digraph AKU_QSP {
     PHE        [label="phenylalanine\nplasma ~55 umol/L", shape=ellipse, fillcolor="#ffd6a5"];
     PAH        [label="phenylalanine\nhydroxylase (PAH)", shape=box, fillcolor="#ffd6a5"];
     BH4        [label="BH4 cofactor", shape=ellipse, fillcolor="#ffe8cc"];
-    TYR        [label="TYROSINE\nplasma 54 umol/L (normal)\n780–875 on nitisinone", shape=ellipse, fillcolor="#ffb703", penwidth=2.5];
+    TYR        [label="TYROSINE\nplasma 54 umol/L (normal)\n707 (2 mg + diet) – 918 (10 mg) at 12 mo", shape=ellipse, fillcolor="#ffb703", penwidth=2.5];
     TAT        [label="tyrosine amino-\ntransferase (TAT)\nREVERSIBLE", shape=box, fillcolor="#ffd6a5"];
     HPP        [label="4-hydroxyphenyl-\npyruvate (HPPA)", shape=ellipse, fillcolor="#ffd6a5"];
     HPD        [label="4-HPP dioxygenase\n(HPD) — nitisinone target", shape=box, fillcolor="#fb8500", penwidth=2.5];
@@ -119,7 +121,7 @@ digraph AKU_QSP {
      4. TYROSINE'S OTHER FATES — competing sinks that matter only when Tyr is high
      ========================================================================== */
   subgraph cluster_tyrfate {
-    label="4 · Competing tyrosine fates (dormant at 54 umol/L, load-bearing at 875)"; style="filled"; color="#eef7f9"; fontsize=15;
+    label="4 · Competing tyrosine fates (dormant at 54 umol/L, load-bearing at ~900)"; style="filled"; color="#eef7f9"; fontsize=15;
     NACTYR     [label="N-acetyl-tyrosine", shape=ellipse, fillcolor="#a8dadc"];
     NAT_E      [label="N-acetyltransferase", shape=box, fillcolor="#cfe8ee"];
     TYRGLUC    [label="tyrosine-glucuronide", shape=ellipse, fillcolor="#a8dadc"];
@@ -305,6 +307,7 @@ digraph AKU_QSP {
     CERUMEN    [label="dark cerumen", shape=octagon, fillcolor="#8d99ae"];
     HEARING    [label="sensorineural /\nconductive hearing loss", shape=octagon, fillcolor="#8d99ae"];
     SKIN_AX    [label="axillary / inguinal\npigmentation", shape=octagon, fillcolor="#f48fb1"];
+    EAR_REV    [label="ear-cartilage pigment\n−19% in ~4 y on 2 mg\n(turnover; PMID 32904992)", shape=box, fillcolor="#bbdefb"];
     SWEAT      [label="dark sweat, stained\nclothing", shape=octagon, fillcolor="#8d99ae"];
     NAIL       [label="nail / tooth\ndiscolouration", shape=octagon, fillcolor="#8d99ae"];
   }
@@ -356,9 +359,9 @@ digraph AKU_QSP {
   subgraph cluster_ntpd {
     label="18 · Nitisinone pharmacodynamics — flux REDIRECTION, not flux reduction"; style="filled"; color="#e1f5fe"; fontsize=15;
     HPD_INH    [label="competitive HPD inhibition\nIC50 ~40 nmol/L", shape=box, fillcolor="#0288d1", fontcolor=white, penwidth=2.5];
-    OCC        [label="target occupancy\n96% (2 mg) · 99% (10 mg)", shape=parallelogram, fillcolor="#81d4fa", penwidth=2];
+    OCC        [label="HGA-flux inhibition\n96% (2 mg) · 99.5% (10 mg)", shape=parallelogram, fillcolor="#81d4fa", penwidth=2];
     HGA_DOWN   [label="HGA production ↓\nu-HGA24 −94% / −99.7%", shape=ellipse, fillcolor="#4fc3f7"];
-    SHGA_DOWN  [label="serum HGA ↓\n−85% (2 mg) / −92.6% (10 mg)", shape=ellipse, fillcolor="#4fc3f7", penwidth=2];
+    SHGA_DOWN  [label="serum HGA ↓ (12 mo, paired)\n−81% (2 mg) / −97.6% (10 mg)", shape=ellipse, fillcolor="#4fc3f7", penwidth=2];
     DIVERG     [label="URINE–SERUM DIVERGENCE\npigmentation follows serum", shape=box, fillcolor="#01579b", fontcolor=white, penwidth=2.5];
     OAT_COMP   [label="HPPA/HPLA compete for\nOAT secretion → CL_HGA ↓", shape=box, fillcolor="#81d4fa", style="filled,dashed"];
     UPSTREAM   [label="upstream back-pressure:\nHPP, HPLA, TYR accumulate", shape=box, fillcolor="#4fc3f7", penwidth=2];
@@ -370,7 +373,7 @@ digraph AKU_QSP {
      ========================================================================== */
   subgraph cluster_tyrtox {
     label="19 · Iatrogenic tyrosinaemia — set by INTAKE, not by dose"; style="filled"; color="#fff8e1"; fontsize=15;
-    TYR_HIGH   [label="plasma tyrosine\n782 (2 mg) vs 875 (10 mg) umol/L\nNOT dose-separated", shape=ellipse, fillcolor="#ffca28", penwidth=2.5];
+    TYR_HIGH   [label="plasma tyrosine 707 (2 mg + diet)\nvs 918 (10 mg) umol/L; model at\nsame diet 889 vs 921: NOT dose-separated", shape=ellipse, fillcolor="#ffca28", penwidth=2.5];
     TYR_CEIL   [label="ceiling set by dietary\nPhe+Tyr load", shape=parallelogram, fillcolor="#ffe082", penwidth=2];
     ALT_EXIT   [label="alternative urinary exits\nHPPA x20 · HPLA x10 · NAc-Tyr x6\nTyr-gluc x8 · Tyr x4", shape=box, fillcolor="#ffb300", penwidth=2];
     CORNEA     [label="corneal epithelium\ntyrosine crystals", shape=box, fillcolor="#ffca28"];
@@ -669,6 +672,8 @@ digraph AKU_QSP {
   /* eye / ear / skin */
   PIG_SCL -> SCLERA -> OSLER [color="#e63946"];
   PIG_EAR -> EAR_C [color="#e63946"];
+  PIG_RATE -> EAR_REV [label="only where collagen turns over", color="#457b9d", style=dashed];
+  EAR_REV -> PIG_EAR [arrowhead=tee, color="#457b9d"];
   PIG_EAR -> CERUMEN [color="#e63946"];
   PIG_EAR -> HEARING [color="#e63946"];
   PIG_SKIN -> SKIN_AX [color="#e63946"];
@@ -735,7 +740,7 @@ digraph AKU_QSP {
   OAT_COMP -> CL_HGA [color="#e63946", style=dashed, penwidth=2];
   HGA_DOWN -> DIVERG [color="#01579b", penwidth=2];
   SHGA_DOWN -> DIVERG [color="#01579b", penwidth=2];
-  DIVERG -> PIG_RATE [label="use −92.6%, not −99.7%", color="#01579b", penwidth=2.5];
+  DIVERG -> PIG_RATE [label="use serum −97.7%, not urine −99.5%", color="#01579b", penwidth=2.5];
   SHGA_DOWN -> HGA_PL [color="#457b9d", penwidth=2];
   PIG_RATE -> POLY [label="rate only, never the stock", color="#457b9d", penwidth=2.5];
   HGD_RES -> HGA [label="residual disposal", color="#457b9d", style=dashed];
