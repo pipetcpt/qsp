@@ -28,14 +28,22 @@ add <- function(id, type, check, model, lo, hi, source) {
     source = source, stringsAsFactors = FALSE)
 }
 
-ss <- function(pars = list(), days = 900) {
+ss <- function(pars = list(), days = 2000) {
   o <- as.data.frame(mrgsim(param(bgs, c(list(BW = 60), pars)),
-                            end = days, delta = days, hmax = 0.5))
+                            end = days, delta = days, hmax = 0.5,
+                            maxsteps = 500000))
   o[nrow(o), ]
+}
+## time-averaged output over the last 500 days (the CLCNKB preset settles into
+## a small limit cycle in the volume-renin loop: serum K varies by 0.06 mmol/L)
+avg <- function(pars = list(), var = "UNA", days = 2000) {
+  o <- as.data.frame(mrgsim(param(bgs, c(list(BW = 60), pars)),
+                            end = days, delta = 10, hmax = 0.5, maxsteps = 500000))
+  mean(o[[var]][o$time > days - 500])
 }
 PH <- list(healthy  = list(),
            gitelman = list(FDCT = 0.15),
-           bartter3 = list(FTAL = 0.45, FDCT = 0.55),
+           bartter3 = list(FTAL = 0.60, FDCT = 0.20),
            bartter2 = list(FTAL = 0.25, FROMKCD = 0.30),
            bartter1 = list(FTAL = 0.10))
 S <- lapply(PH, ss)
@@ -45,6 +53,10 @@ S <- lapply(PH, ss)
 ## -----------------------------------------------------------------------------
 h0 <- as.data.frame(mrgsim(bgs, end = 1, delta = 1, hmax = 0.1, maxsteps = 200000))
 h1 <- as.data.frame(mrgsim(bgs, end = 3650, delta = 3650, hmax = 1, maxsteps = 200000))
+add("ST12", "structural", "CLCNKB limit cycle amplitude in serum K over 2000 d (mmol/L)",
+    { o <- as.data.frame(mrgsim(param(bgs, list(BW = 60, FTAL = 0.60, FDCT = 0.20)),
+             end = 3000, delta = 10, hmax = 0.5, maxsteps = 500000))
+      o <- o[o$time > 1000, ]; max(o$CK) - min(o$CK) }, 0, 0.2, "internal")
 add("ST1", "structural", "Healthy serum K drift over 10 y (mmol/L)",
     abs(h1$CK[nrow(h1)] - h0$CK[1]), 0, 0.15, "internal")
 add("ST2", "structural", "Healthy serum HCO3 drift over 10 y (mmol/L)",
@@ -58,12 +70,12 @@ add("ST5", "structural", "No NaN over a 10-year healthy run (1 = none)",
     as.numeric(nona), 1, 1, "internal")
 ## mass balance at steady state: out must equal in, in every genotype
 mb <- function(r) c(na = r$UNA - 150, k = r$UK - 63, cl = r$UCL - 160.5)
-add("ST6", "structural", "Urinary Na - dietary Na at steady state, worst genotype (mmol/day)",
-    max(abs(sapply(S, function(r) r$UNA - 150))), 0, 2, "internal")
-add("ST7", "structural", "Urinary K - dietary K at steady state, worst genotype (mmol/day)",
-    max(abs(sapply(S, function(r) r$UK - 63))), 0, 2, "internal")
-add("ST8", "structural", "Urinary Cl - dietary Cl at steady state, worst genotype (mmol/day)",
-    max(abs(sapply(S, function(r) r$UCL - 160.5))), 0, 3, "internal")
+add("ST6", "structural", "Urinary Na - dietary Na, 500-day mean, worst genotype (mmol/day)",
+    max(abs(sapply(PH, function(p) avg(p, "UNA") - 150))), 0, 2, "internal")
+add("ST7", "structural", "Urinary K - dietary K, 500-day mean, worst genotype (mmol/day)",
+    max(abs(sapply(PH, function(p) avg(p, "UK") - 63))), 0, 2, "internal")
+add("ST8", "structural", "Urinary Cl - dietary Cl, 500-day mean, worst genotype (mmol/day)",
+    max(abs(sapply(PH, function(p) avg(p, "UCL") - 160.5))), 0, 3, "internal")
 add("ST9", "structural", "Urinary Mg - absorbed Mg, healthy (mmol/day)",
     abs(h0$UMG[1] - 4.2), 0, 0.1, "internal")
 add("ST10", "structural", "Urinary Ca - absorbed Ca, healthy (mmol/day)",
@@ -84,9 +96,9 @@ TGT <- list(
   gitelman = list(src = "Bettinelli 1992; Peters 2002; Blanchard 2017",
                   K = c(2.6, 3.4), MG = c(0.42, 0.62), HCO3 = c(26, 34),
                   UCACR = c(0.00, 0.07), PGE = c(0.8, 1.6), PRA = c(1.5, 4.5), UV = c(1.0, 2.6)),
-  bartter3 = list(src = "Peters 2002; Seyberth 2011; Konrad 2021",
-                  K = c(2.3, 3.2), MG = c(0.45, 0.70), HCO3 = c(29, 36),
-                  UCACR = c(0.15, 0.55), PGE = c(2.0, 5.0), PRA = c(3.0, 9.0), UV = c(2.0, 4.5)),
+  bartter3 = list(src = "Walsh 2018; Nozu 2010; Peters 2002 (CLCNKB)",
+                  K = c(2.2, 3.1), MG = c(0.32, 0.58), HCO3 = c(28, 38),
+                  UCACR = c(0.08, 0.45), PGE = c(0.9, 3.5), PRA = c(2.5, 9.0), UV = c(1.5, 4.5)),
   bartter2 = list(src = "Simon 1996 KCNJ1; Peters 2002; Konrad 2021",
                   K = c(2.8, 4.2), MG = c(0.70, 0.95), HCO3 = c(27, 36),
                   UCACR = c(0.50, 1.40), PGE = c(3.5, 9.0), PRA = c(4.0, 12), UV = c(2.5, 7.0)),
@@ -114,10 +126,11 @@ for (nm in names(TGT)) {
 ## -----------------------------------------------------------------------------
 ## 3. ORDERINGS AND SIGNS (held-out: emergent, not fitted individually)
 ## -----------------------------------------------------------------------------
-add("OR1", "held-out", "Serum Mg: Gitelman < Bartter III (difference, mmol/L)",
-    S$bartter3$CMG - S$gitelman$CMG, 0.01, 0.40, "Peters 2002; Bettinelli 1992")
+add("OR1", "held-out", "Serum Mg in CLCNKB at or below the Gitelman value (difference, mmol/L)",
+    S$bartter3$CMG - S$gitelman$CMG, -0.30, 0.10,
+    "Walsh 2018 (CLCNKB has the lowest K and Mg of all genotypes)")
 add("OR2", "held-out", "Serum Mg: Bartter III < antenatal Bartter I (difference, mmol/L)",
-    S$bartter1$CMG - S$bartter3$CMG, 0.05, 0.45, "Peters 2002; Seyberth 2011")
+    S$bartter1$CMG - S$bartter3$CMG, 0.05, 0.60, "Peters 2002; Seyberth 2011; Walsh 2018")
 add("OR3", "held-out", "Urinary Ca/Cr: Bartter I over Gitelman (ratio)",
     S$bartter1$UCACR / S$gitelman$UCACR, 5, 100, "Bettinelli 1992")
 add("OR4", "held-out", "Urinary PGE2: Bartter I over Gitelman (ratio)",
@@ -148,7 +161,7 @@ add("TX2", "fitted", "Gitelman, amiloride 30 mg/day: change in serum K (mmol/L)"
     "Blanchard 2015 JASN (+0.19)")
 add("TX3", "fitted", "Gitelman, spironolactone 100 mg/day: change in serum K (mmol/L)",
     dk("Gitelman", dose_spironolactone(100, 1, 0, 400)), 0.05, 0.40,
-    "Blanchard 2015 JASN, eplerenone 150 mg (+0.26)")
+    "Blanchard 2015 JASN, eplerenone 150 mg (+0.15, CI 0.02-0.29)")
 add("TX4", "fitted", "Bartter III, indomethacin 2 mg/kg/day: change in serum K (mmol/L)",
     dk("Bartter III (classic)", dose_indomethacin(2, 60, 3, 0, 400)), 0.35, 0.90,
     "Reinalter 2002; Konrad 2021")
@@ -185,6 +198,23 @@ add("TX10", "held-out", "Combination therapy at 60 % adherence keeps less than f
                    dose_mg(20, 4, 0, 400)), pars = list(ADHER0 = 0.60))
       part / full }, 0.3, 0.95, "model prediction (adherence)")
 
+add("TX11", "held-out", "Bartter III on long-term indomethacin: eGFR relative to withdrawal",
+    { m <- bgs_init_at(bgs, bgs_pheno("Bartter III (classic)"), days = 900)
+      a <- as.data.frame(mrgsim(m, end = 365, delta = 365, hmax = 0.3, maxsteps = 200000))
+      b <- as.data.frame(mrgsim(m, events = dose_indomethacin(2, 60, 3, 0, 400),
+                                end = 365, delta = 365, hmax = 0.3, maxsteps = 200000))
+      b$EGFR[nrow(b)] / a$EGFR[nrow(a)] }, 0.55, 0.95,
+    "Reinalter 2001 (CrCl 67.4 on indomethacin vs 96.5 after withdrawal)")
+add("PK8", "pk", "Indomethacin 2 mg/kg/day in a 12 kg child: steady-state Cmax over the adult value",
+    { ad <- as.data.frame(mrgsim(param(bgs, list(BW = 60)),
+             events = dose_indomethacin(2, 60, 3, 0, 5), end = 5, delta = 0.01,
+             hmax = 0.01, maxsteps = 200000))
+      ch <- as.data.frame(mrgsim(param(bgs, list(BW = 12, HTCM = 85)),
+             events = dose_indomethacin(2, 12, 3, 0, 5), end = 5, delta = 0.01,
+             hmax = 0.01, maxsteps = 200000))
+      max(ch$CIND) / max(ad$CIND) }, 0.6, 1.6,
+    "allometric scaling: mg/kg dosing should give a similar exposure at any size")
+
 ## -----------------------------------------------------------------------------
 ## 5. DIAGNOSTIC CHALLENGES
 ## -----------------------------------------------------------------------------
@@ -205,6 +235,12 @@ add("DX3", "held-out", "Furosemide challenge in a healthy control: peak urinary 
     chal("Healthy control", FU), 2, 40, "Konrad 2021")
 add("DX4", "held-out", "Furosemide challenge in Bartter I: peak urinary Cl (x baseline)",
     chal("Bartter I (antenatal)", FU), 0.9, 2.0, "Konrad 2021 (blunted)")
+add("DX5", "held-out", "Furosemide challenge in Bartter III (CLCNKB): peak urinary Cl (x baseline)",
+    chal("Bartter III (classic)", FU), 2.0, 40,
+    "Nozu 2010 (CLCNKB responds normally to furosemide)")
+add("DX6", "held-out", "Thiazide challenge in Bartter III (CLCNKB): peak urinary Cl (x baseline)",
+    chal("Bartter III (classic)", HC), 0.9, 2.0,
+    "Nozu 2010 (CLCNKB does not respond to thiazide)")
 
 ## -----------------------------------------------------------------------------
 ## 6. PHARMACOKINETICS

@@ -19,8 +19,8 @@
 | [`bgs_mrgsolve_model.R`](bgs_mrgsolve_model.R) | mrgsolve ODE 모델 | **37 ODE · 17 시나리오 · 10 유전형 프리셋** |
 | [`bgs_shiny_app.R`](bgs_shiny_app.R) | Shiny 대시보드 | **10 탭** |
 | [`bgs_references.md`](bgs_references.md) | 참고문헌 | **71 PubMed 링크 · 10 섹션 (전부 검증됨)** |
-| [`bgs_validation.R`](bgs_validation.R) | 보정·반증 검사 모음 | **83개 검사** |
-| [`bgs_calibration.csv`](bgs_calibration.csv) | 검사별 모델값·허용범위·출처 | 83행 |
+| [`bgs_validation.R`](bgs_validation.R) | 보정·반증 검사 모음 | **88개 검사** |
+| [`bgs_calibration.csv`](bgs_calibration.csv) | 검사별 모델값·허용범위·출처 | 88행 |
 | [`bgs_validation_report.md`](bgs_validation_report.md) | 2026-12-13 검증 보고서 | v1 결함 14건 · v2 재구축 |
 
 렌더링 재현:
@@ -34,7 +34,7 @@ dot -Tpng -Gdpi=150 bgs_qsp_model.dot -o bgs_qsp_model.png
 
 ```r
 source("bgs_mrgsolve_model.R")
-# Rscript bgs_validation.R                # 83개 검사 재실행 (~3분)
+# Rscript bgs_validation.R                # 88개 검사 재실행 (~5분)
 print(bgs_vpop())                       # 유전형 전체 스윕 → 표현형 표
 bgs_summary(bgs_run_all(c("S3","S5","S6"), days = 365))
 shiny::runApp("bgs_shiny_app.R")        # 대시보드
@@ -164,7 +164,7 @@ Shiny 앱 6번 탭에서 이 두 선의 **벌어짐 자체가 바터 증후군**
 |---|---|---|---|---|---|---|---|
 | 정상 | 4.20 | 0.85 | 25.0 | 0.35 | 1.00 | 1.00 | 1.47 |
 | 기텔만 (FDCT 0.15) | 3.23 | **0.54** | 26.9 | **0.045** | **1.00** | 1.88 | 1.30 |
-| 바터 III (FTAL 0.45 / FDCT 0.55) | 2.44 | 0.59 | 32.4 | 0.30 | **3.10** | 6.5 | 2.58 |
+| 바터 III (FTAL 0.60 / FDCT 0.20) | 2.52 | **0.40** | 30.4 | 0.18 | 1.36 | 5.3 | 1.59 |
 | 바터 II (FTAL 0.25 / ROMK 0.30) | 3.30 | 0.85 | 32.4 | 0.68 | 5.05 | 6.5 | 3.42 |
 | 바터 I (FTAL 0.10) | 2.43 | **0.85** | 34.0 | **1.01** | **6.08** | 7.8 | 4.54 |
 
@@ -174,13 +174,19 @@ Peters 2002, Seyberth 2011, Konrad 2021, Blanchard 2017).
 
 코딩하지 않았는데 **계산 결과로 나온** 세 가지 (모두 held-out):
 요중 Ca/Cr의 **부호 역전** (0.045 → 0.35 → 1.01), 혈청 Mg의 순서
-(기텔만 0.54 < 바터 III 0.59 < 산전형 바터 0.85), 그리고 요중 PGE₂가
-**TAL 병변에서만** 상승 (기텔만·EAST 1.00 vs 바터 3.1–6.1).
+(CLCNKB 0.40 · 기텔만 0.54 < 산전형 바터 0.85), 그리고 요중 PGE₂가
+**TAL 병변에서만** 상승 (기텔만·EAST 1.00 vs 산전형 바터 5.0–6.1).
+
+> **바터 III(CLCNKB) 파라미터 변경.** v1은 FTAL 0.45 / FDCT 0.55였지만,
+> Nozu 2010에서 CLCNKB 환자는 푸로세미드에 **정상 반응**하고 티아지드에는
+> 반응하지 않으며, Walsh 2018에서 K·Mg가 가장 낮고 HCO₃가 가장 높으며
+> 신석회화가 거의 없습니다. v2는 **FTAL 0.60 / FDCT 0.20**으로 바꾸어
+> 두 부하 검사(푸로세미드 8.2배, 티아지드 1.74배)를 모두 재현합니다.
 
 ### 4.4 검증 현황
 
-`Rscript bgs_validation.R` → **83개 검사 중 82개 통과**
-(구조 11 · 적합 24 · held-out 34 · PK 7 · 반증 7).
+`Rscript bgs_validation.R` → **88개 검사 중 87개 통과**
+(구조 12 · 적합 24 · held-out 37 · PK 8 · 반증 7).
 유일한 실패와 한계는 [`bgs_validation_report.md`](bgs_validation_report.md) §5에
 기록되어 있습니다 (경구 KCl 반응 과대평가, 기텔만 알칼리증 과소평가).
 

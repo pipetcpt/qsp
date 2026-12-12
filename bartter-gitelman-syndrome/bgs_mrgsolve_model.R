@@ -11,6 +11,12 @@
 ## -----------------------------------------------------------------------------
 ##  THE MODELLING IDEA
 ## -----------------------------------------------------------------------------
+##  NOTE on Bartter III (CLCNKB): the preset is FTAL 0.60 / FDCT 0.20, i.e.
+##  functionally more a DCT than a TAL lesion. Nozu 2010 showed that CLCNKB
+##  patients respond NORMALLY to furosemide and NOT to thiazide, and Walsh 2018
+##  found CLCNKB has the lowest K and Mg, the highest bicarbonate and almost no
+##  nephrocalcinosis. v1 used 0.45 / 0.55, which contradicts both.
+##
 ##  Bartter and Gitelman syndrome are given exactly ONE structural difference:
 ##  WHERE the NaCl transport lesion sits relative to the macula densa.
 ##
@@ -82,6 +88,7 @@ $GLOBAL
 double FBSA, FBW, VIC, ECFR, FILTNAR, LMDR, LDCTR, LASDNR, LMGR;
 double VMCDC, KMCDC, UNAR, UKR, VMCLC, KMCLC, XANC, UCLR;
 double VPTC, KPTC, VTALC, KTALC, VDCTC, KDCTC, WBASE, UVOLR, FDCTMGC, TMCAC, FDCTCAC, FLOWMDR;
+double FCL, VINDC, VCELC, VAMIC, VCANC, VACEC;
 
 // ---- smooth saturating recruitment: 0 at x<=0, ->1 as x grows, finite slope
 // (v1 used sqrt(x) and x^0.4 here; their infinite slope at the operating point
@@ -395,6 +402,12 @@ double BSA = sqrt(HTCM * BW / 3600.0);
 FBSA  = BSA / 1.73;
 FBW   = BW / 60.0;
 VIC   = 0.40 * BW;                        // intracellular water (L)
+// Allometric PK scaling: volumes with body weight, clearances with BW^0.75.
+// v1 scaled only indomethacin clearance, so the 12 kg antenatal-Bartter
+// scenarios were dosed per kg but cleared the drug like a 60 kg adult.
+FCL   = pow(FBW, 0.75);
+VINDC = VIND * FBW;  VCELC = VCEL * FBW;  VAMIC = VAMI * FBW;
+VCANC = VCAN * FBW;  VACEC = VACE * FBW;
 ECFR  = 0.20 * BW;                        // reference ECF volume (L)
 
 // healthy reference luminal loads (derived, so the model self-scales)
@@ -496,11 +509,11 @@ double WEX = ((SOLVERTIME >= WEXT0) && (SOLVERTIME < WEXT0 + WEXTDUR)) ? WEXTRA 
 // ===========================================================================
 // 1. drug concentrations and target engagement
 // ===========================================================================
-CIND = CIN / VIND;
-CCEL = CCE / VCEL;
-CAMI = CAM / VAMI;
-CCAN = SCAN / VCAN;
-CACE = CAC / VACE;
+CIND = CIN  / VINDC;
+CCEL = CCE  / VCELC;
+CAMI = CAM  / VAMIC;
+CCAN = SCAN / VCANC;
+CACE = CAC  / VACEC;
 
 double IIND = EMXIND * CIND / (IC50IND + CIND);
 double ICEL = EMXCEL * CCEL / (IC50CEL + CCEL);
@@ -737,15 +750,15 @@ AKIFLAG = (GFRPG < 0.80) ? 1.0 : 0.0;
 // ===========================================================================
 // --- PK ---------------------------------------------------------------------
 dxdt_GIND = -KAIND * GIND;
-dxdt_CIN  =  KAIND * GIND * FIND * ADHER - (CLIND * FBW / VIND) * CIN;
+dxdt_CIN  =  KAIND * GIND * FIND * ADHER - (CLIND * FCL / VINDC) * CIN;
 dxdt_GCEL = -KACEL * GCEL;
-dxdt_CCE  =  KACEL * GCEL * FCEL * ADHER - (CLCEL / VCEL) * CCE;
+dxdt_CCE  =  KACEL * GCEL * FCEL * ADHER - (CLCEL * FCL / VCELC) * CCE;
 dxdt_GAMI = -KAAMI * GAMI;
-dxdt_CAM  =  KAAMI * GAMI * ADHER - (CLAMI / VAMI) * CAM;
+dxdt_CAM  =  KAAMI * GAMI * ADHER - (CLAMI * FCL / VAMIC) * CAM;
 dxdt_GSPI = -KASPI * GSPI;
-dxdt_SCAN =  KASPI * GSPI * FCAN * ADHER - (CLCAN / VCAN) * SCAN;
+dxdt_SCAN =  KASPI * GSPI * FCAN * ADHER - (CLCAN * FCL / VCANC) * SCAN;
 dxdt_GACE = -KAACE * GACE;
-dxdt_CAC  =  KAACE * GACE * FACE * ADHER - (CLACE / VACE) * CAC;
+dxdt_CAC  =  KAACE * GACE * FACE * ADHER - (CLACE * FCL / VACEC) * CAC;
 dxdt_GKCL = -KAKCL * GKCL;
 dxdt_GMGO = -KAMGO * GMGO;
 dxdt_GNAC = -KANAC * GNAC;
@@ -878,7 +891,7 @@ bgs_genotypes <- function() {
     1L,  "Healthy control",       "-",         1.00,  1.00,     1.00,    0,
     2L,  "Bartter I (antenatal)", "SLC12A1",   0.10,  1.00,     1.00,    1,
     3L,  "Bartter II (antenatal)","KCNJ1",     0.25,  1.00,     0.30,    1,
-    4L,  "Bartter III (classic)", "CLCNKB",    0.45,  0.55,     1.00,    0,
+    4L,  "Bartter III (classic)", "CLCNKB",    0.60,  0.20,     1.00,    0,
     5L,  "Bartter IVa (+deaf)",   "BSND",      0.10,  0.35,     1.00,    1,
     6L,  "Bartter IVb (+deaf)",   "CLCNKA/KB", 0.15,  0.45,     1.00,    1,
     7L,  "Bartter V (transient)", "MAGED2",    0.20,  0.70,     1.00,    1,

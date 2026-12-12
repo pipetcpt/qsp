@@ -133,12 +133,13 @@
 54. Puricelli E, Bettinelli A, Borsa N, et al. **Long-term follow-up of patients with Bartter syndrome type I and II.** Nephrol Dial Transplant. 2010;25(9):2976–2981. — <https://pubmed.ncbi.nlm.nih.gov/20219833/>
     → 신석회화 빈도(>80%)와 장기 eGFR 추이 — 모델 `KNC`·`KFIB` 보정.
 55. Kleta R, Bockenhauer D. **Bartter syndromes and other salt-losing tubulopathies.** Nephron Physiol. 2006;104(2):p73–p80. — <https://pubmed.ncbi.nlm.nih.gov/16785747/>
+    → 염실성 세뇨관병증의 분절별 분류와 신석회화 빈도 개관 (v1의 'Bockenhauer & Bichet, Nephrocalcinosis in salt-losing tubulopathies'는 존재하지 않는 제목이어서 실제 논문으로 정정).
 56. Simon DB, Lifton RP. **Ion transporter mutations in Gitelman's and Bartter's syndromes.** Curr Opin Nephrol Hypertens. 1998;7(1):43–47. — <https://pubmed.ncbi.nlm.nih.gov/9442362/>
 57. Cruz DN, Simon DB, Nelson-Williams C, et al. **Mutations in the Na-Cl cotransporter reduce blood pressure in humans.** Hypertension. 2001;37(6):1458–1464. — <https://pubmed.ncbi.nlm.nih.gov/11408395/>
     → NCC 이형접합만으로도 혈압이 낮아짐 — 모델에서 알도스테론이 높아도 혈압이 오르지 않는(정상/저혈압) 구조의 근거.
 58. Ellison DH, Terker AS, Gamba G. **Potassium and its discontents: new insight, new treatments.** J Am Soc Nephrol. 2016;27(4):981–989. — <https://pubmed.ncbi.nlm.nih.gov/26510885/>
     → Kir4.1–WNK–NCC 축의 K⁺ 감지 — 모델의 NCC 적응(`ENCC`) 및 EAST 표현형.
-59. Ranieri M. **Renal Ca2+ and water handling in response to calcium sensing receptor signaling.** Front Physiol. 2019;10:1073. — <https://pubmed.ncbi.nlm.nih.gov/31717830/>
+59. Ranieri M. **Renal Ca2+ and water handling in response to calcium sensing receptor signaling: physiopathological aspects and role of CaSR-regulated microRNAs.** Int J Mol Sci. 2019;20(21):5341. — <https://pubmed.ncbi.nlm.nih.gov/31717830/>
     → CaSR가 NKCC2/ROMK를 억제하고 요농축을 저해 — 모델 `CASRGF`·`ECASR`.
 60. Vezzoli G, Arcidiacono T, Paloschi V, et al. **Autosomal dominant hypocalcemia with mild type 5 Bartter syndrome.** J Nephrol. 2006;19(4):525–528. — <https://pubmed.ncbi.nlm.nih.gov/17048213/>
     → CaSR 기능획득에 의한 Bartter 유사 표현형.
@@ -147,7 +148,8 @@
 
 61. Kim YG, Kim B, Kim MK, et al. **Medullary nephrocalcinosis associated with long-term furosemide abuse in adults.** Nephrol Dial Transplant. 2001;16(12):2303–2309. — <https://pubmed.ncbi.nlm.nih.gov/11733620/>
     → 이뇨제 남용(pseudo-Bartter) 감별 — 모델의 `DXFURO`/`DXHCTZ` 챌린지 모듈과 대응.
-62. Lee JW, Lee J, Heo NJ, et al. **Pseudo-Gitelman syndrome presenting with hypokalemic metabolic alkalosis and hypocalciuria.** Electrolyte Blood Press. 2023;21(2):54–58. — <https://pubmed.ncbi.nlm.nih.gov/38152600/>
+62. Walsh PR, Tse Y, Ashton E, et al. **Clinical and diagnostic features of Bartter and Gitelman syndromes.** Clin Kidney J. 2018;11(3):302–309. — <https://pubmed.ncbi.nlm.nih.gov/29942493/>
+    → 유전형 확인 환자의 K·Mg·HCO3·요중 Ca 분포 — v2 보정표의 표현형 범위.
 63. Schrag D, Chung KY, Flombaum C, Saltz L. **Cetuximab therapy and symptomatic hypomagnesemia.** J Natl Cancer Inst. 2005;97(16):1221–1224. — <https://pubmed.ncbi.nlm.nih.gov/16106027/>
     → EGFR 억제 → TRPM6 기능 저하 → 약물유발 저마그네슘혈증(모델 `TRPM` 구획을 통한 phenocopy).
 64. Kim GH, Han JS. **Therapeutic approach to hypokalemia.** Nephron. 2002;92(Suppl 1):28–32. — <https://pubmed.ncbi.nlm.nih.gov/12401935/>
