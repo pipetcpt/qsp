@@ -1,0 +1,760 @@
+/* ===========================================================================
+   Atypical Haemolytic Uraemic Syndrome (aHUS)
+   Quantitative Systems Pharmacology model - mechanistic map, version 2
+
+   This map is drawn to match ahus_mrgsolve_model.R (v2, 26 ODE states).
+   Cluster "cluster_ode" reproduces the $ODE block of that file exactly:
+   every state node is a $CMT entry and every edge is a term of a dxdt_*
+   equation.  Algebraic intermediates of $ODE are drawn as ellipses.
+
+   Arrowhead convention (see the legend cluster):
+     normal arrowhead, grey/blue  = activation, production or mass flux
+     TEE arrowhead,    crimson    = inhibition, consumption or loss term
+   Rendering:
+     dot -Tsvg ahus_qsp_model.dot -o ahus_qsp_model.svg
+     dot -Tpng -Gdpi=150 ahus_qsp_model.dot -o ahus_qsp_model.png
+   =========================================================================== */
+
+digraph aHUS_QSP_v2 {
+
+  graph [rankdir=TB,
+         fontname="Helvetica",
+         fontsize=12,
+         bgcolor="#FBFCFD",
+         label="Atypical Haemolytic Uraemic Syndrome (aHUS) - QSP mechanistic map (v2)\lComplement regulator defect + trigger -> uncontrolled alternative pathway -> C5 cleavage -> endothelial MAC -> TMA -> renal and extrarenal organ injury\lSolid arrowhead = activation / production / flux    Crimson TEE arrowhead = inhibition / consumption / loss    Burnt-orange arrowhead = pathogenic amplification (activating)    Dashed grey = measurement or readout\l",
+         labelloc=t, labeljust=l,
+         splines=true, nodesep=0.26, ranksep=0.80,
+         concentrate=false, margin=0.4, compound=true, newrank=true];
+
+  node [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=9,
+        color="#808B96", penwidth=1.0, fontcolor="#1B2631", margin="0.09,0.05"];
+
+  edge [fontname="Helvetica", fontsize=7, arrowsize=0.65,
+        color="#5D6D7E", fontcolor="#34495E"];
+
+  /* ==== Legend ============================================================ */
+  subgraph cluster_legend {
+    label="LEGEND - edge semantics";
+    style="filled,rounded"; color="#D5DBDB"; fillcolor="#F4F6F6";
+    fontcolor="#17202A"; fontsize=11; penwidth=2;
+
+    lg_a1 [label="cause", fillcolor="#FFFFFF", fontsize=8];
+    lg_a2 [label="effect", fillcolor="#FFFFFF", fontsize=8];
+    lg_i1 [label="inhibitor", fillcolor="#FFFFFF", fontsize=8];
+    lg_i2 [label="target", fillcolor="#FFFFFF", fontsize=8];
+    lg_d1 [label="drug", fillcolor="#D4EFDF", fontsize=8];
+    lg_d2 [label="blocked step", fillcolor="#FFFFFF", fontsize=8];
+    lg_f1 [label="state A", shape=box, fillcolor="#D6EAF8", fontsize=8];
+    lg_f2 [label="state B", shape=box, fillcolor="#D6EAF8", fontsize=8];
+    lg_m1 [label="biology", fillcolor="#FFFFFF", fontsize=8];
+    lg_m2 [label="laboratory\nreadout", fillcolor="#FCF3CF", fontsize=8];
+    lg_p1 [label="lesion", fillcolor="#FFFFFF", fontsize=8];
+    lg_p2 [label="worse lesion", fillcolor="#FFFFFF", fontsize=8];
+    lg_key [label="Node shapes:  box = biological entity or ODE state\lellipse = algebraic intermediate inside $ODE\lhexagon = drug  ·  octagon = clinical endpoint\lDouble border = one of the 26 v2 ODE compartments\l",
+            shape=note, fillcolor="#FEF9E7", fontsize=8];
+
+    lg_a1 -> lg_a2 [label="activation / flux"];
+    lg_i1 -> lg_i2 [label="inhibition", arrowhead=tee, color="#C0392B",
+                    fontcolor="#C0392B", penwidth=1.7];
+    lg_d1 -> lg_d2 [label="drug block", arrowhead=tee, color="#922B21",
+                    fontcolor="#922B21", penwidth=2.2];
+    lg_f1 -> lg_f2 [label="ODE mass flux", color="#1A5276", fontcolor="#1A5276"];
+    lg_m1 -> lg_m2 [label="measured as", style=dashed, color="#7F8C8D",
+                    fontcolor="#7F8C8D"];
+    lg_p1 -> lg_p2 [label="pathogenic amplification\n(still an activating edge)",
+                    color="#A04000", fontcolor="#A04000", penwidth=2.0];
+  }
+
+  /* ==== 1. Genetic and acquired risk factors ============================== */
+  subgraph cluster_genetics {
+    label="1. Genetic and acquired complement defects (aHUS predisposition)";
+    style="filled,rounded"; color="#AED6F1"; fillcolor="#EAF4FC";
+    fontcolor="#1A5276"; fontsize=11; penwidth=2;
+
+    g_CFH    [label="CFH mutation\nfactor H loss of function\n~25 % of aHUS", fillcolor="#D6EAF8"];
+    g_CFI    [label="CFI mutation\nfactor I loss of function\n~8 %", fillcolor="#D6EAF8"];
+    g_MCP    [label="CD46 / MCP mutation\nmembrane cofactor LOF\n~8 %", fillcolor="#D6EAF8"];
+    g_C3     [label="C3 mutation\ngain of function\nconvertase resists decay  ~5 %", fillcolor="#FADBD8"];
+    g_CFB    [label="CFB mutation\ngain of function\nhyperstable C3bBb  ~2 %", fillcolor="#FADBD8"];
+    g_THBD   [label="THBD mutation\nthrombomodulin LOF\n~3 %", fillcolor="#D6EAF8"];
+    g_DGKE   [label="DGKE mutation\ndiacylglycerol kinase\nprothrombotic, complement-independent", fillcolor="#D2B4DE"];
+    g_CFHR   [label="CFHR1 / CFHR3\nhomozygous deletion", fillcolor="#E8DAEF"];
+    g_antiFH [label="Anti-factor-H autoantibody\nDEAP-HUS, ~6-10 %", fillcolor="#FCF3CF"];
+    g_CFHR1p [label="CFHR1 protein\ncompetes with FH for C3b", fillcolor="#FDEBD0"];
+    g_penet  [label="Incomplete penetrance\n~50 % lifetime\na trigger is required", fillcolor="#D5F5E3"];
+    g_multi  [label="Multiple-hit genotype\ncombined rare variants\n+ MCP/CFH risk haplotypes", fillcolor="#D6EAF8"];
+    g_unkn   [label="No variant identified\n~30-40 % of patients", fillcolor="#EAEDED"];
+    g_test   [label="Genetic panel\nCFH CFI CD46 C3 CFB THBD DGKE\n+ MLPA for CFHR rearrangement", fillcolor="#E5E8E8"];
+    g_abtest [label="Anti-FH antibody ELISA\nguides plasma exchange\n+ immunosuppression", fillcolor="#E5E8E8"];
+  }
+
+  /* ==== 2. Triggers ======================================================= */
+  subgraph cluster_triggers {
+    label="2. Triggers (TRIG input)";
+    style="filled,rounded"; color="#F5CBA7"; fillcolor="#FEF5E7";
+    fontcolor="#7E5109"; fontsize=11; penwidth=2;
+
+    t_infect  [label="Infection\nURTI, gastroenteritis,\ninfluenza, SARS-CoV-2", fillcolor="#FDEBD0"];
+    t_strep   [label="S. pneumoniae\nneuraminidase, T-antigen\nexposure", fillcolor="#FDEBD0"];
+    t_preg    [label="Pregnancy / post-partum\n~20 % of adult female aHUS", fillcolor="#FDEBD0"];
+    t_txp     [label="Solid-organ transplantation\nischaemia-reperfusion,\nCNI exposure", fillcolor="#FDEBD0"];
+    t_drug    [label="Drugs\ncalcineurin inhibitors, VEGF\ninhibitors, gemcitabine, quinine", fillcolor="#FDEBD0"];
+    t_surg    [label="Major surgery / trauma\ncomplement-activating\nsurfaces", fillcolor="#FDEBD0"];
+    t_auto    [label="Autoimmune disease / malignancy\nsecondary complement stress", fillcolor="#FDEBD0"];
+    t_vacc    [label="Vaccination, strenuous\nexertion, dehydration", fillcolor="#FDEBD0"];
+    t_load    [label="Net complement-activating load\n(TRIG, relative units)", fillcolor="#F8C471"];
+  }
+
+  /* ==== 3. Alternative pathway initiation and amplification ================ */
+  subgraph cluster_ap {
+    label="3. Alternative pathway: initiation and amplification loop";
+    style="filled,rounded"; color="#85C1E9"; fillcolor="#EBF5FB";
+    fontcolor="#1F618D"; fontsize=11; penwidth=2;
+
+    ap_C3      [label="Plasma C3\n0.9-1.8 g/L (6500 nM)", fillcolor="#AED6F1"];
+    ap_tick    [label="C3 tickover\nspontaneous thioester\nhydrolysis (KTICK)", fillcolor="#D6EAF8"];
+    ap_C3H2O   [label="C3(H2O)\nfluid-phase C3b-like", fillcolor="#AED6F1"];
+    ap_FB      [label="Factor B\n~200 mg/L zymogen", fillcolor="#AED6F1"];
+    ap_FD      [label="Factor D\n~2 mg/L, rate limiting", fillcolor="#AED6F1"];
+    ap_Bb      [label="Bb\nactive serine protease", fillcolor="#85C1E9"];
+    ap_Ba      [label="Ba fragment\n(inflammation biomarker)", fillcolor="#D6EAF8"];
+    ap_C3bBb   [label="AP C3 convertase C3bBb\nsurface bound, t1/2 ~90 s", fillcolor="#5DADE2"];
+    ap_P       [label="Properdin (CFP)\nconvertase stabiliser", fillcolor="#A9CCE3"];
+    ap_C3bBbP  [label="C3bBbP\nstabilised convertase, t1/2 ~30 min", fillcolor="#5DADE2"];
+    ap_C3b     [label="Surface C3b deposition\nopsonisation of\nglomerular endothelium", fillcolor="#85C1E9"];
+    ap_amp     [label="Amplification loop\none C3b -> ~1000 C3b\n(KAMP, saturates at KSAT)", fillcolor="#F5B7B1"];
+    ap_C3a     [label="C3a anaphylatoxin\nmast cell / basophil\ndegranulation", fillcolor="#FADBD8"];
+    ap_iC3b    [label="iC3b\ninactivated C3b", fillcolor="#D4E6F1"];
+    ap_C3dg    [label="C3dg / C3d\nterminal breakdown fragment", fillcolor="#EAF2F8"];
+    ap_sialic  [label="Host surface sialic acid /\nglycosaminoglycans\nFH docking site", fillcolor="#D5F5E3"];
+  }
+
+  /* ==== 4. Complement regulation ========================================== */
+  subgraph cluster_reg {
+    label="4. Complement regulation (fluid phase and endothelial surface)";
+    style="filled,rounded"; color="#A9DFBF"; fillcolor="#EAFAF1";
+    fontcolor="#145A32"; fontsize=11; penwidth=2;
+
+    r_FH     [label="Factor H\n500 mg/L; decay acceleration\n+ cofactor for factor I", fillcolor="#A9DFBF"];
+    r_FI     [label="Factor I\nserine protease\nC3b -> iC3b -> C3dg", fillcolor="#A9DFBF"];
+    r_MCP    [label="MCP / CD46\nmembrane cofactor protein\n(endothelial surface)", fillcolor="#A9DFBF"];
+    r_DAF    [label="DAF / CD55\ndecay-accelerating factor", fillcolor="#ABEBC6"];
+    r_CR1    [label="CR1 / CD35\nDAA + cofactor activity", fillcolor="#ABEBC6"];
+    r_THBD   [label="Thrombomodulin\nendothelial FI cofactor,\naccelerates C3b inactivation", fillcolor="#A3E4D7"];
+    r_CD59   [label="CD59 / protectin\nblocks C9 polymerisation\n(CD59 parameter)", fillcolor="#76D7C4"];
+    r_vitro  [label="Vitronectin (S-protein)\nfluid-phase MAC inhibitor", fillcolor="#D1F2EB"];
+    r_clus   [label="Clusterin\nfluid-phase MAC inhibitor", fillcolor="#D1F2EB"];
+    p_FHACT  [label="FH_ACT\nfactor H activity (1 = normal)", fillcolor="#7DCEA0"];
+    p_FIACT  [label="FI_ACT\nfactor I activity", fillcolor="#7DCEA0"];
+    p_MCPACT [label="MCP_ACT\nsurface cofactor activity", fillcolor="#7DCEA0"];
+    r_loss   [label="Surface regulation lost\nwith injury (EREGLOSS)\nand with trigger (TRIGEND)", fillcolor="#F5B7B1"];
+  }
+
+  /* ==== 5. Terminal pathway and MAC ======================================= */
+  subgraph cluster_terminal {
+    label="5. Terminal pathway: C5 cleavage, MAC and sC5b-9";
+    style="filled,rounded"; color="#F9E79F"; fillcolor="#FEF9E7";
+    fontcolor="#7D6608"; fontsize=11; penwidth=2;
+
+    x_C5conv [label="C5 convertase (C3b)2Bb\nassembly is a Hill function\nof convertase density", fillcolor="#F7DC6F"];
+    x_C5     [label="Free plasma C5\n75 ug/mL (395 nM)\nTHE ANTI-C5 DRUG TARGET", fillcolor="#F9E79F"];
+    x_C5a    [label="C5a anaphylatoxin\nEC50 ~0.1 nM", fillcolor="#F5B7B1"];
+    x_C5b    [label="C5b\nnucleates the MAC", fillcolor="#F8C471"];
+    x_C6     [label="C6", fillcolor="#F8C471"];
+    x_C7     [label="C7\nmembrane insertion", fillcolor="#F5B041"];
+    x_C8     [label="C8 alpha-beta-gamma", fillcolor="#F5B041"];
+    x_C9     [label="C9 x ~18\npolymerises into the pore", fillcolor="#EB984E"];
+    x_MAC    [label="Endothelial MAC (C5b-9)\n~10 nm pore\nsublytic -> lytic threshold", fillcolor="#E59866"];
+    x_sC5b9  [label="Soluble C5b-9\nfluid-phase, non-lytic\nactivation biomarker", fillcolor="#FAD7A0"];
+    x_C5aR1  [label="C5aR1 / CD88\nneutrophil, monocyte,\nendothelial GPCR", fillcolor="#F5B7B1"];
+    x_neut   [label="Neutrophil activation\noxidative burst, NETs", fillcolor="#FADBD8"];
+    x_cyto   [label="IL-1beta, IL-6, TNF-alpha\namplify endothelial activation", fillcolor="#FADBD8"];
+    x_sublyt [label="Sublytic MAC signalling\nCa2+ influx, NF-kB,\nWeibel-Palade exocytosis", fillcolor="#F8C471"];
+  }
+
+  /* ==== 6. Endothelial injury and the prothrombotic surface ================ */
+  subgraph cluster_endo {
+    label="6. Endothelial injury and conversion to a prothrombotic surface";
+    style="filled,rounded"; color="#F1948A"; fillcolor="#FDEDEC";
+    fontcolor="#922B21"; fontsize=11; penwidth=2;
+
+    e_quiet  [label="Quiescent endothelium\nanticoagulant, FH-coated\nglycocalyx", fillcolor="#FFFFFF"];
+    e_act    [label="Activated endothelium\npro-adhesive phenotype", fillcolor="#FADBD8"];
+    e_inj    [label="Injured endothelium\nswelling, detachment\n(EINJ state, 0-1)", fillcolor="#F5B7B1"];
+    e_apop   [label="Endothelial apoptosis\nand denudation", fillcolor="#EC7063"];
+    e_glyco  [label="Glycocalyx shedding\nheparan sulphate loss\n-> FH can no longer dock", fillcolor="#F5B7B1"];
+    e_WPB    [label="Weibel-Palade body exocytosis", fillcolor="#FAD7A0"];
+    e_vWF    [label="Ultra-large vWF multimers\nplatelet GPIb capture", fillcolor="#F8C471"];
+    e_ADAM   [label="ADAMTS13\nNORMAL in aHUS\n(<10 % defines TTP instead)", fillcolor="#A9DFBF"];
+    e_Psel   [label="P-selectin surface expression", fillcolor="#FADBD8"];
+    e_TF     [label="Tissue factor expression\nloss of thrombomodulin\nand heparan sulphate", fillcolor="#F1948A"];
+    e_thromb [label="Thrombin generation", fillcolor="#EC7063"];
+    e_NO     [label="Endothelial NO bioavailability\n(eNOS uncoupling, ROS,\nfree-haemoglobin scavenging)", fillcolor="#D5F5E3"];
+    e_subend [label="Subendothelial collagen\nand basement membrane\nexposure", fillcolor="#F5CBA7"];
+    e_fibrin [label="Fibrin deposition\nmicrothrombus scaffold", fillcolor="#E59866"];
+  }
+
+  /* ==== 7. Microvascular thrombosis ======================================= */
+  subgraph cluster_thrombosis {
+    label="7. Microvascular thrombosis (TMA lesion)";
+    style="filled,rounded"; color="#E6B0AA"; fillcolor="#F9EBEA";
+    fontcolor="#78281F"; fontsize=11; penwidth=2;
+
+    m_pltadh [label="Platelet adhesion\nGPIb - vWF", fillcolor="#FADBD8"];
+    m_pltact [label="Platelet activation\nGPIIb/IIIa, degranulation", fillcolor="#F5B7B1"];
+    m_aggr   [label="Platelet aggregation", fillcolor="#F1948A"];
+    m_thromb [label="Occlusive microthrombi\n(MT state, 0-1)\narterioles and capillaries", fillcolor="#E6B0AA"];
+    m_shear  [label="High local shear\nacross partly occluded lumen", fillcolor="#F5CBA7"];
+    m_lysis  [label="Fibrinolysis / microthrombus\nresolution (KMTLYS)", fillcolor="#D5F5E3"];
+    m_ischem [label="Downstream tissue ischaemia", fillcolor="#EC7063"];
+    m_dic    [label="Coagulation is otherwise normal\nnormal PT/aPTT and fibrinogen\n(distinguishes TMA from DIC)", fillcolor="#FFFFFF"];
+    m_selfamp[label="Self-amplifying lesion\ninjury -> regulation loss ->\nmore MAC", fillcolor="#F1948A"];
+  }
+
+  /* ==== 8. Haematology ==================================================== */
+  subgraph cluster_haem {
+    label="8. Haematology: consumption, fragmentation, intravascular haemolysis";
+    style="filled,rounded"; color="#D7BDE2"; fillcolor="#F5EEF8";
+    fontcolor="#4A235A"; fontsize=11; penwidth=2;
+
+    h_pltpool [label="Circulating platelet pool\nhealthy 250 x10^9/L", fillcolor="#FFFFFF"];
+    h_mega    [label="Megakaryocyte production\n(S_PLT)", fillcolor="#D5F5E3"];
+    h_cons    [label="Platelet consumption\nin microthrombi", fillcolor="#E8DAEF"];
+    h_thrombo [label="Thrombocytopenia\n< 150 x10^9/L", fillcolor="#C39BD3"];
+    h_rbc     [label="Red cell mass\nhealthy Hb 14 g/dL", fillcolor="#FFFFFF"];
+    h_frag    [label="Mechanical red-cell fragmentation\nshear across fibrin strands", fillcolor="#D7BDE2"];
+    h_schis   [label="Schistocytes\n> 1 % on the blood film", fillcolor="#BB8FCE"];
+    h_hemol   [label="Intravascular haemolysis\n(MAHA)", fillcolor="#C39BD3"];
+    h_fhb     [label="Free plasma haemoglobin\nhaemoglobinuria", fillcolor="#7D3C98", fontcolor="#FFFFFF"];
+    h_hpt     [label="Haptoglobin\nscavenges free Hb and is\nconsumed with it", fillcolor="#D2B4DE"];
+    h_ldh     [label="LDH\nreleased from lysed red cells\nand ischaemic tissue", fillcolor="#D2B4DE"];
+    h_anaemia [label="Microangiopathic\nhaemolytic anaemia\nHb < 10 g/dL", fillcolor="#7D3C98", fontcolor="#FFFFFF"];
+    h_epo     [label="Erythropoietin drive\nlost with nephron mass\n(EPOSENS)", fillcolor="#D5F5E3"];
+    h_tx      [label="Red cell transfusion support\nbelow TXTHR = 7 g/dL", fillcolor="#FFFFFF", style="dashed,filled,rounded"];
+    h_coombs  [label="Direct antiglobulin test negative\n(excludes autoimmune haemolysis)", fillcolor="#FFFFFF"];
+  }
+
+  /* ==== 9. Kidney ========================================================= */
+  subgraph cluster_kidney {
+    label="9. Kidney: glomerular TMA, nephron loss, filtration";
+    style="filled,rounded"; color="#A9CCE3"; fillcolor="#EBF5FB";
+    fontcolor="#1A5276"; fontsize=11; penwidth=2;
+
+    k_glomEC  [label="Glomerular endothelium\nfenestrated, low CD46,\nmost vulnerable bed", fillcolor="#D6EAF8"];
+    k_glomTMA [label="Glomerular TMA\ncapillary loop occlusion,\nendothelial swelling", fillcolor="#AED6F1"];
+    k_mesang  [label="Mesangiolysis and\nmesangial expansion", fillcolor="#D6EAF8"];
+    k_GBM     [label="GBM double contours\nsubendothelial widening", fillcolor="#D6EAF8"];
+    k_arter   [label="Arteriolar onion-skin\nintimal proliferation", fillcolor="#AED6F1"];
+    k_tubul   [label="Tubular ischaemia\nacute tubular necrosis pattern", fillcolor="#AED6F1"];
+    k_acute   [label="Acute nephron injury\n(KINJA, fraction, reversible)", fillcolor="#85C1E9"];
+    k_scar    [label="Irreversible scarring\nglobal sclerosis + interstitial\nfibrosis (SCAR)", fillcolor="#5DADE2"];
+    k_func    [label="Functioning nephron mass\nFUNC = 1 - KINJA - SCAR", fillcolor="#D5F5E3"];
+    k_gfr     [label="eGFR\nGFRREF x FUNC", fillcolor="#D4E6F1"];
+    k_scr     [label="Serum creatinine\ngeneration / clearance balance", fillcolor="#AED6F1"];
+    k_prot    [label="Proteinuria and\nglomerular haematuria", fillcolor="#D6EAF8"];
+    k_htn     [label="Hypertension\nRAAS activation, volume overload", fillcolor="#F5CBA7"];
+    k_dial    [label="Renal replacement therapy\nstarted below DIALTHR\n= 10 mL/min", fillcolor="#FFFFFF", style="dashed,filled,rounded"];
+    k_esrd    [label="End-stage kidney disease\n(and post-transplant recurrence\nwithout prophylaxis)", fillcolor="#5499C7"];
+  }
+
+  /* ==== 10. Extrarenal involvement ======================================== */
+  subgraph cluster_extra {
+    label="10. Extrarenal TMA (~20 % of patients)";
+    style="filled,rounded"; color="#C39BD3"; fillcolor="#F4ECF7";
+    fontcolor="#512E5F"; fontsize=11; penwidth=2;
+
+    o_cns   [label="CNS TMA\nseizures, encephalopathy,\nstroke, PRES", fillcolor="#D7BDE2"];
+    o_card  [label="Cardiac TMA\nmicrovascular ischaemia,\ncardiomyopathy", fillcolor="#D7BDE2"];
+    o_gi    [label="GI TMA\ncolitis, bowel ischaemia,\npancreatitis", fillcolor="#D7BDE2"];
+    o_pulm  [label="Pulmonary involvement\nhaemorrhage, ARDS", fillcolor="#E8DAEF"];
+    o_skin  [label="Cutaneous and digital\nischaemia", fillcolor="#E8DAEF"];
+    o_eye   [label="Ocular TMA\nretinal arteriolar occlusion", fillcolor="#E8DAEF"];
+    o_htn   [label="Systemic hypertension\nmultifactorial", fillcolor="#F5CBA7"];
+    o_mort  [label="Mortality\n~25 % of untreated\nacute episodes", fillcolor="#884EA0", fontcolor="#FFFFFF"];
+    o_qol   [label="Fatigue and reduced\nquality of life", fillcolor="#EBDEF0"];
+  }
+
+  /* ==== 11. Drug pharmacology ============================================= */
+  subgraph cluster_drugs {
+    label="11. Anti-complement pharmacology (PK and target engagement)";
+    style="filled,rounded"; color="#7DCEA0"; fillcolor="#E9F7EF";
+    fontcolor="#145A32"; fontsize=11; penwidth=2;
+
+    d_ecu  [label="Eculizumab\nhumanised anti-C5 IgG2/4k, 148 kDa\n900 mg weekly x4 then 1200 mg q2w",
+            shape=hexagon, fillcolor="#7DCEA0"];
+    d_rav  [label="Ravulizumab\nFc-engineered anti-C5, q8w\nCL 0.067 L/day, FcRn recycling",
+            shape=hexagon, fillcolor="#7DCEA0"];
+    d_ipt  [label="Iptacopan\noral factor B inhibitor\n200 mg bid, IC50 0.35 mg/L",
+            shape=hexagon, fillcolor="#A9DFBF"];
+    d_dan  [label="Danicopan\noral factor D inhibitor\n150 mg tid, add-on, IC50 0.30 mg/L",
+            shape=hexagon, fillcolor="#A9DFBF"];
+    d_pex  [label="Plasma exchange\n1.5 plasma volumes\ndaily x5 then 5 per week",
+            shape=hexagon, fillcolor="#A3E4D7"];
+    d_imm  [label="Immunosuppression / rituximab\nfor anti-FH antibody disease",
+            shape=hexagon, fillcolor="#D1F2EB"];
+    d_vacc [label="Meningococcal vaccination\n+ antibiotic prophylaxis\nMANDATORY before terminal blockade",
+            shape=hexagon, fillcolor="#D4EFDF"];
+    d_iv   [label="IV infusion\ninto AB_C", fillcolor="#D4EFDF"];
+    d_oral [label="Oral dose into the gut\ncompartment (IPT_G / DAN_G)", fillcolor="#D4EFDF"];
+    d_tmdd [label="Target-mediated disposition\nKON / KOFF / KINT;\nSTOICH = 2 C5 per antibody", fillcolor="#ABEBC6"];
+    d_fcrn [label="FcRn recycling (FREC)\nreturns antibody from the\ninternalised complex", fillcolor="#ABEBC6"];
+    d_c5acc[label="Total C5 accumulation\nC5 retained in the complex\n(2-5 x baseline)", fillcolor="#FCF3CF"];
+    d_break[label="Breakthrough haemolysis\nsubtherapeutic trough or\nproximal C3b opsonisation", fillcolor="#FADBD8"];
+    d_mening[label="Neisseria meningitidis risk\n~1000-2000 x population rate", fillcolor="#FADBD8"];
+    d_stop [label="Treatment discontinuation\ngenotype-guided; relapse in\n~20-25 % within 1-2 years", fillcolor="#FDEBD0"];
+    d_early[label="Time from presentation to\nfirst dose (START)\nearlier = better eGFR recovery", fillcolor="#FCF3CF"];
+  }
+
+  /* ==== 12. The 26 ODE states of ahus_mrgsolve_model.R (v2) =============== */
+  subgraph cluster_ode {
+    label="12. mrgsolve v2 state space - the 26 ODE compartments of $CMT, wired exactly as $ODE (boxes = states, ellipses = algebraic intermediates of $ODE)";
+    style="filled,rounded"; color="#5499C7"; fillcolor="#EAF2F8";
+    fontcolor="#154360"; fontsize=11; penwidth=3;
+
+    node [shape=box, peripheries=2, style="filled", fillcolor="#D6EAF8",
+          color="#2471A3", fontsize=9];
+
+    /* --- the 26 compartments --- */
+    s_AB_C   [label="AB_C\nanti-C5 mAb, central (nmol)"];
+    s_AB_P   [label="AB_P\nanti-C5 mAb, peripheral (nmol)"];
+    s_CPX    [label="CPX\nC5-mAb complex (nM)"];
+    s_C5     [label="C5\nfree plasma C5 (nM)"];
+    s_C3     [label="C3\nplasma C3 (nM)"];
+    s_C3BS   [label="C3BS\nsurface AP convertase (nM eq)"];
+    s_MAC    [label="MAC\nendothelial MAC (x healthy)"];
+    s_SC5B9  [label="SC5B9\nsoluble C5b-9 (ng/mL)"];
+    s_IPT_G  [label="IPT_G\niptacopan, gut (mg)"];
+    s_IPT_C  [label="IPT_C\niptacopan, central (mg)"];
+    s_DAN_G  [label="DAN_G\ndanicopan, gut (mg)"];
+    s_DAN_C  [label="DAN_C\ndanicopan, central (mg)"];
+    s_TRIG   [label="TRIG\ncomplement-activating trigger"];
+    s_PEX    [label="PEX\nexchanged factor-H activity"];
+    s_EINJ   [label="EINJ\nendothelial injury (0-1)"];
+    s_MT     [label="MT\nmicrovascular thrombosis (0-1)"];
+    s_PLT    [label="PLT\nplatelets (10^9/L)"];
+    s_HGB    [label="HGB\nhaemoglobin (g/dL)"];
+    s_FHB    [label="FHB\nfree plasma Hb (mg/dL)"];
+    s_HPT    [label="HPT\nhaptoglobin (g/L)"];
+    s_LDH    [label="LDH\nlactate dehydrogenase (U/L)"];
+    s_SCHIS  [label="SCHIS\nschistocytes (%)"];
+    s_KINJA  [label="KINJA\nacute glomerular injury"];
+    s_SCAR   [label="SCAR\nirreversible nephron loss"];
+    s_SCR    [label="SCR\nserum creatinine (mg/dL)"];
+    s_CUMTMA [label="CUMTMA\ncumulative TMA days"];
+
+    /* --- algebraic intermediates computed inside $ODE --- */
+    node [shape=ellipse, peripheries=1, style="filled", fillcolor="#FCF3CF",
+          color="#B7950B", fontsize=8];
+
+    v_PROX   [label="PROX\n(1-I_FB)(1-I_FD)\nresidual proximal activity"];
+    v_REG    [label="REG\nFH_ACT x FI_ACT x MCP_ACT\n+ PEX term"];
+    v_REGS   [label="REG_SURF\nREG x (1-EREGLOSS·EINJ^3)\nx (1-TRIGEND·TRIG)"];
+    v_FORM   [label="FORM\n(INIT_FLUX + AMP_FLUX) x PROX"];
+    v_DECAY  [label="DECAY\n(KDEC + KREG x REG_SURF) x C3BS"];
+    v_VC5    [label="VC5\nKC5CAT x Hill(C3BS) x C5"];
+    v_BIND   [label="BIND\nKON x STOICH x AB_free x C5\n- KOFF x CPX"];
+    v_DRIVE  [label="DRIVE\nKINJ x Hill(MAC / CD59)"];
+    v_FRAG   [label="FRAG\nKFRAG x MT x HGB"];
+    v_EPO    [label="EPO_F\n1 - EPOSENS x (1 - FUNC)"];
+    v_FUNC   [label="FUNC\n1 - KINJA - SCAR"];
+    v_CLEFF  [label="CLEFF\nGFR_NOW + dialysis clearance"];
+    v_TX     [label="TX\ntransfusion support below\nHGB = TXTHR"];
+  }
+
+  /* ==== 13. Clinical endpoints and biomarkers ============================= */
+  subgraph cluster_endpoints {
+    label="13. Clinical endpoints and biomarkers ($TABLE captures)";
+    style="filled,rounded"; color="#F7DC6F"; fillcolor="#FEF9E7";
+    fontcolor="#7D6608"; fontsize=11; penwidth=2;
+
+    node [shape=octagon, style="filled", fillcolor="#FDEBD0", fontsize=9];
+
+    ep_plt   [label="Platelet normalisation\n>= 150 x10^9/L"];
+    ep_ldh   [label="LDH normalisation\n<= 1.0 x ULN"];
+    ep_hem   [label="Haematologic normalisation\nconfirmed on two values\n>= 4 weeks apart"];
+    ep_scr25 [label="Serum creatinine fall\n>= 25 % from baseline"];
+    ep_ctma  [label="Complete TMA response\nhaematologic normalisation\n+ renal response"];
+    ep_gfr   [label="eGFR improvement\nmL/min/1.73 m2"];
+    ep_dial  [label="Dialysis independence\nat week 26"];
+    ep_tx    [label="Transfusion independence"];
+    ep_sc5b9 [label="sC5b-9 < 244 ng/mL\ncomplement control"];
+    ep_ch50  [label="CH50 <= 10 % of normal\nterminal blockade confirmed"];
+    ep_freeC5[label="Free C5 < 0.5 ug/mL\ncomplete target saturation"];
+    ep_trough[label="Free drug trough\n>= 50 ug/mL eculizumab\n>= 175 ug/mL ravulizumab"];
+    ep_cumtma[label="Cumulative days with\nactive TMA"];
+    ep_relap [label="Relapse-free survival\nafter discontinuation"];
+    ep_surv  [label="Overall survival and\nquality of life"];
+  }
+
+  /* =========================================================================
+     EDGES
+     ========================================================================= */
+
+  /* --- 1. genetics -> regulator activity (all loss of function = TEE) ----- */
+  g_CFH    -> p_FHACT  [label="loss of function", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  g_CFI    -> p_FIACT  [label="loss of function", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  g_MCP    -> p_MCPACT [label="loss of function", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  g_THBD   -> r_THBD   [label="loss of function", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  g_antiFH -> p_FHACT  [label="neutralises factor H", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  g_CFHR1p -> p_FHACT  [label="competes for C3b\nbinding sites", arrowhead=tee, color="#C0392B", fontcolor="#C0392B"];
+  g_CFHR   -> g_antiFH [label="permits anti-FH\nautoimmunity"];
+  g_CFHR   -> g_CFHR1p [label="deletion removes\nCFHR1 protein", arrowhead=tee, color="#C0392B", fontcolor="#C0392B"];
+  g_C3     -> ap_C3bBb [label="GOF: convertase\nresists decay"];
+  g_CFB    -> ap_C3bBb [label="GOF: hyperstable\nconvertase"];
+  g_C3     -> ap_amp   [label="C3GOF multiplier"];
+  g_CFB    -> ap_amp   [label="C3GOF multiplier"];
+  g_DGKE   -> e_TF     [label="endothelial prothrombotic\nphenotype (complement-independent)"];
+  g_multi  -> g_penet  [label="raises penetrance"];
+  g_CFH    -> g_multi;
+  g_CFI    -> g_multi;
+  g_MCP    -> g_multi;
+  g_unkn   -> g_penet  [label="unexplained\nsusceptibility", style=dashed];
+  g_penet  -> t_load   [label="a trigger is still\nrequired to flare", style=dashed];
+  g_CFH    -> g_test   [label="detected by", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  g_C3     -> g_test   [style=dashed, color="#7F8C8D"];
+  g_DGKE   -> g_test   [style=dashed, color="#7F8C8D"];
+  g_antiFH -> g_abtest [label="detected by", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  g_test   -> d_early  [label="genotype informs\nduration of therapy", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  g_abtest -> d_pex    [label="positive result\nselects plasma exchange", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  g_abtest -> d_imm    [style=dashed, color="#7F8C8D"];
+
+  /* --- 2. triggers -------------------------------------------------------- */
+  t_infect -> t_load;
+  t_strep  -> t_load;
+  t_preg   -> t_load;
+  t_txp    -> t_load;
+  t_drug   -> t_load;
+  t_surg   -> t_load;
+  t_auto   -> t_load;
+  t_vacc   -> t_load;
+  t_strep  -> ap_C3b  [label="T-antigen exposure\ndirect AP activation"];
+  t_load   -> s_TRIG  [label="dose into TRIG", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+  t_load   -> ap_tick [label="TRIGAMP: extra\nC3 tickover"];
+  t_load   -> r_loss  [label="TRIGEND: extra\nendothelial susceptibility"];
+
+  /* --- 3. alternative pathway -------------------------------------------- */
+  ap_C3    -> ap_tick   [label="spontaneous\nhydrolysis"];
+  ap_tick  -> ap_C3H2O;
+  ap_C3H2O -> ap_C3bBb  [label="C3(H2O)Bb initiates"];
+  ap_FD    -> ap_Bb     [label="cleaves factor B"];
+  ap_FB    -> ap_Bb     [label="cleaved to Bb"];
+  ap_FB    -> ap_Ba     [label="Ba released"];
+  ap_Bb    -> ap_C3bBb  [label="catalytic subunit"];
+  ap_C3b   -> ap_C3bBb  [label="platform for Bb"];
+  ap_P     -> ap_C3bBbP [label="stabilises (x10 t1/2)"];
+  ap_C3bBb -> ap_C3bBbP;
+  ap_C3bBb -> ap_C3a    [label="cleaves C3"];
+  ap_C3bBb -> ap_C3b    [label="cleaves C3 -> C3b"];
+  ap_C3bBbP-> ap_C3b    [label="sustained cleavage"];
+  ap_C3    -> ap_C3b    [label="substrate", style=dashed];
+  ap_C3b   -> ap_amp    [label="positive feedback", penwidth=2.0, color="#A04000", fontcolor="#A04000"];
+  ap_amp   -> ap_C3bBb  [label="more convertase", penwidth=2.0, color="#A04000", fontcolor="#A04000"];
+  ap_amp   -> ap_C3     [label="consumes C3\n(low C3 in ~50 %)", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  ap_C3b   -> ap_iC3b   [label="cleaved by factor I\n+ a cofactor"];
+  ap_iC3b  -> ap_C3dg;
+  ap_sialic-> r_FH      [label="docks factor H\non host surfaces"];
+  ap_C3a   -> x_cyto    [label="anaphylatoxin\ninflammation"];
+  ap_amp   -> x_C5conv  [label="dense C3b -> C5 convertase", penwidth=1.6];
+  ap_C3b   -> x_C5conv  [label="(C3b)2Bb assembly"];
+
+  /* --- 4. regulation (all regulators inhibit) ----------------------------- */
+  r_FH     -> p_FHACT   [label="defines"];
+  r_FI     -> p_FIACT   [label="defines"];
+  r_MCP    -> p_MCPACT  [label="defines"];
+  p_FHACT  -> ap_C3bBb  [label="decay acceleration", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=2.0];
+  p_FHACT  -> ap_C3b    [label="cofactor: C3b -> iC3b", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  p_FIACT  -> ap_C3b    [label="proteolytic inactivation", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  p_FIACT  -> ap_C3bBb  [label="removes the C3b platform", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  p_MCPACT -> ap_C3bBb  [label="surface cofactor,\naccelerates decay", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=2.0];
+  r_DAF    -> ap_C3bBb  [label="decay acceleration", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  r_CR1    -> ap_C3bBb  [label="DAA + cofactor", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  r_THBD   -> p_FIACT   [label="endothelial cofactor\nfor factor I"];
+  r_CD59   -> x_MAC     [label="blocks C9 polymerisation", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=2.0];
+  r_vitro  -> x_MAC     [label="binds nascent C5b-7", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  r_clus   -> x_MAC     [label="binds nascent C5b-7", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  r_vitro  -> x_sC5b9   [label="forms the soluble,\nnon-lytic complex"];
+  r_clus   -> x_sC5b9   [label="forms the soluble,\nnon-lytic complex"];
+  e_glyco  -> r_FH      [label="loss of the FH\ndocking site", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  e_inj    -> r_loss    [label="EREGLOSS: injury removes\nsurface regulation"];
+  r_loss   -> v_REGS    [label="lowers REG_SURF", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  p_FHACT  -> v_REG     [label="REG factor", color="#1A5276", fontcolor="#1A5276"];
+  p_FIACT  -> v_REG     [label="REG factor", color="#1A5276", fontcolor="#1A5276"];
+  p_MCPACT -> v_REG     [label="REG factor", color="#1A5276", fontcolor="#1A5276"];
+
+  /* --- 5. terminal pathway ------------------------------------------------ */
+  x_C5conv -> x_C5      [label="cleaves C5", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  x_C5conv -> x_C5a     [label="releases C5a"];
+  x_C5conv -> x_C5b     [label="releases C5b"];
+  x_C5b    -> x_C6;
+  x_C6     -> x_C7;
+  x_C7     -> x_C8      [label="membrane insertion"];
+  x_C8     -> x_C9      [label="recruits C9"];
+  x_C9     -> x_MAC     [label="poly-C9 pore", penwidth=1.6];
+  x_C5b    -> x_sC5b9   [label="fluid-phase C5b-7\ncaptured by vitronectin"];
+  x_MAC    -> x_sublyt  [label="sublytic densities"];
+  x_C5a    -> x_C5aR1   [label="binds CD88"];
+  x_C5aR1  -> x_neut;
+  x_C5aR1  -> x_cyto;
+  x_neut   -> e_inj     [label="oxidative burst,\nNETs"];
+  x_cyto   -> e_act     [label="TNF / IL-1 endothelial\nactivation"];
+  x_sublyt -> e_WPB     [label="Ca2+ -> exocytosis"];
+  x_MAC    -> e_inj     [label="lytic pore formation", penwidth=2.2, color="#A04000", fontcolor="#A04000"];
+  x_sC5b9  -> ep_sc5b9  [label="measured as", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  x_C5     -> ep_ch50   [label="CH50 = 100 x (C5/C5REF)^1.8", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  x_C5     -> ep_freeC5 [label="measured as", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+
+  /* --- 6. endothelium ----------------------------------------------------- */
+  e_quiet  -> e_act     [label="sublytic MAC,\nC5a, cytokines"];
+  e_act    -> e_inj     [label="progression to\nfrank injury"];
+  e_inj    -> e_apop;
+  e_inj    -> e_glyco;
+  e_act    -> e_WPB;
+  e_WPB    -> e_vWF;
+  e_WPB    -> e_Psel;
+  e_ADAM   -> e_vWF     [label="normally cleaves\nULvWF multimers", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  e_act    -> e_TF      [label="procoagulant switch"];
+  e_inj    -> e_NO      [label="eNOS uncoupling", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  h_fhb    -> e_NO      [label="free Hb scavenges NO", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  e_NO     -> m_pltact  [label="NO normally restrains\nplatelet activation", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  e_apop   -> e_subend;
+  e_TF     -> e_thromb  [label="extrinsic tenase ->\nthrombin"];
+  e_thromb -> e_fibrin  [label="fibrin polymerisation"];
+  e_thromb -> m_pltact  [label="PAR1 / PAR4"];
+  e_vWF    -> m_pltadh  [label="GPIb capture"];
+  e_Psel   -> m_pltadh;
+  e_subend -> m_pltadh  [label="collagen / GPVI"];
+  e_quiet  -> ap_sialic [label="intact glycocalyx\npresents sialic acid"];
+
+  /* --- 7. thrombosis ------------------------------------------------------ */
+  m_pltadh -> m_pltact;
+  m_pltact -> m_aggr    [label="GPIIb/IIIa"];
+  m_aggr   -> m_thromb;
+  e_fibrin -> m_thromb  [label="fibrin scaffold"];
+  m_thromb -> m_shear   [label="luminal narrowing"];
+  m_lysis  -> m_thromb  [label="resolution", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  m_thromb -> m_ischem;
+  m_thromb -> m_selfamp;
+  m_selfamp-> e_inj     [label="injury begets more\nMAC deposition", penwidth=2.0, color="#A04000", fontcolor="#A04000"];
+  e_ADAM   -> m_dic     [label="supports the\ndifferential diagnosis", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  m_shear  -> h_frag    [label="mechanical shear", penwidth=1.8];
+  m_thromb -> h_cons    [label="platelet trapping", penwidth=1.8];
+  m_ischem -> k_tubul;
+  m_ischem -> o_cns;
+  m_ischem -> o_card;
+  m_ischem -> o_gi;
+  m_ischem -> o_pulm;
+  m_ischem -> o_skin;
+  m_ischem -> o_eye;
+
+  /* --- 8. haematology ----------------------------------------------------- */
+  h_mega   -> h_pltpool [label="production"];
+  h_cons   -> h_pltpool [label="consumption", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  h_pltpool-> h_thrombo [label="falls below 150"];
+  h_frag   -> h_rbc     [label="red cells destroyed", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  h_frag   -> h_schis;
+  h_frag   -> h_hemol;
+  h_hemol  -> h_fhb;
+  h_hemol  -> h_ldh     [label="LDH release"];
+  h_fhb    -> h_hpt     [label="consumed as the\nHb-haptoglobin complex", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  h_rbc    -> h_anaemia [label="falling red cell mass"];
+  h_epo    -> h_rbc     [label="erythropoietic drive"];
+  k_func   -> h_epo     [label="EPO falls with\nnephron mass"];
+  h_anaemia-> h_tx      [label="below 7 g/dL", style=dashed];
+  h_tx     -> h_rbc     [label="transfusion support"];
+  h_anaemia-> o_qol;
+  h_coombs -> h_hemol   [label="negative DAT confirms\nnon-immune haemolysis", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  h_thrombo-> ep_plt    [label="measured as", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  h_ldh    -> ep_ldh    [label="measured as", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  h_schis  -> ep_hem    [label="blood film criterion", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  h_hpt    -> ep_hem    [style=dashed, color="#7F8C8D"];
+  h_tx     -> ep_tx     [label="avoidance", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+
+  /* --- 9. kidney ---------------------------------------------------------- */
+  x_MAC    -> k_glomEC  [label="glomerular endothelium\nis the most exposed bed", penwidth=1.6];
+  e_inj    -> k_glomEC;
+  k_glomEC -> k_glomTMA;
+  m_thromb -> k_glomTMA [label="capillary occlusion", penwidth=1.8];
+  k_glomTMA-> k_mesang;
+  k_glomTMA-> k_GBM;
+  k_glomTMA-> k_arter;
+  k_glomTMA-> k_acute   [label="nephrons taken out\nof filtration", penwidth=1.8];
+  k_tubul  -> k_acute;
+  k_acute  -> k_scar    [label="sustained injury ->\nirreversible loss"];
+  k_acute  -> k_func    [label="removes functioning\nnephrons", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  k_scar   -> k_func    [label="permanent loss", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  k_func   -> k_gfr     [label="eGFR = GFRREF x FUNC"];
+  k_gfr    -> k_scr     [label="clearance removes\ncreatinine", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  k_glomTMA-> k_prot;
+  k_gfr    -> k_htn     [label="salt and water retention", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  k_arter  -> k_htn     [label="RAAS activation"];
+  k_gfr    -> k_dial    [label="below DIALTHR", style=dashed];
+  k_dial   -> k_scr     [label="extracorporeal clearance", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  k_scar   -> k_esrd    [label="cumulative nephron loss"];
+  k_esrd   -> k_dial    [style=dashed];
+  k_htn    -> o_htn;
+  k_gfr    -> ep_gfr    [label="measured as", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  k_scr    -> ep_scr25  [label="measured as", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  k_dial   -> ep_dial   [label="discontinuation", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+
+  /* --- 10. extrarenal ----------------------------------------------------- */
+  o_cns   -> o_mort;
+  o_card  -> o_mort;
+  o_gi    -> o_mort     [style=dashed];
+  o_pulm  -> o_mort     [style=dashed];
+  k_esrd  -> o_mort     [style=dashed];
+  o_htn   -> o_cns      [label="PRES, haemorrhage"];
+  o_htn   -> o_card;
+  o_cns   -> o_qol;
+  o_mort  -> ep_surv    [label="scored as", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  o_qol   -> ep_surv    [style=dashed, color="#7F8C8D"];
+
+  /* --- 11. drugs: PK routes ----------------------------------------------- */
+  d_ecu   -> d_iv;
+  d_rav   -> d_iv;
+  d_iv    -> s_AB_C     [label="dose into AB_C (nmol)", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+  d_ipt   -> d_oral;
+  d_dan   -> d_oral;
+  d_oral  -> s_IPT_G    [label="iptacopan dose", color="#1A5276", fontcolor="#1A5276"];
+  d_oral  -> s_DAN_G    [label="danicopan dose", color="#1A5276", fontcolor="#1A5276"];
+  d_pex   -> s_PEX      [label="dose into PEX\n(exchanged FH activity)", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+  d_tmdd  -> s_CPX      [label="KON / KOFF / KINT\ngovern the complex", color="#1A5276", fontcolor="#1A5276"];
+  d_fcrn  -> s_AB_C     [label="FREC x KINT x CPX / STOICH\nreturns antibody", color="#1A5276", fontcolor="#1A5276"];
+  s_CPX   -> d_fcrn     [label="internalised complex"];
+  s_CPX   -> d_c5acc    [label="C5 retained in the complex"];
+  d_rav   -> d_fcrn     [label="Fc engineering raises\nrecycling (FREC 0.75)"];
+
+  /* --- 11b. drugs: target engagement (ALL inhibitory = TEE) --------------- */
+  d_ecu   -> x_C5conv   [label="binds C5 and BLOCKS\nits cleavage", arrowhead=tee, color="#922B21", fontcolor="#922B21", penwidth=2.6];
+  d_rav   -> x_C5conv   [label="binds C5 and BLOCKS\nits cleavage", arrowhead=tee, color="#922B21", fontcolor="#922B21", penwidth=2.6];
+  d_ecu   -> v_VC5      [label="removes free C5\nfrom the substrate pool", arrowhead=tee, color="#922B21", fontcolor="#922B21", penwidth=2.2];
+  d_rav   -> v_VC5      [label="removes free C5\nfrom the substrate pool", arrowhead=tee, color="#922B21", fontcolor="#922B21", penwidth=2.2];
+  d_ipt   -> ap_FB      [label="INHIBITS factor B\nIMAX_FB 0.97", arrowhead=tee, color="#922B21", fontcolor="#922B21", penwidth=2.6];
+  d_dan   -> ap_FD      [label="INHIBITS factor D\nIMAX_FD 0.85", arrowhead=tee, color="#922B21", fontcolor="#922B21", penwidth=2.6];
+  d_pex   -> p_FHACT    [label="RESTORES factor H\n(activating: PEXMAX up to +0.30)", color="#148F77", fontcolor="#148F77", penwidth=2.4];
+  d_pex   -> g_antiFH   [label="removes circulating\nautoantibody", arrowhead=tee, color="#922B21", fontcolor="#922B21", penwidth=2.2];
+  d_imm   -> g_antiFH   [label="suppresses antibody\nproduction", arrowhead=tee, color="#922B21", fontcolor="#922B21", penwidth=2.2];
+  d_vacc  -> d_mening   [label="reduces meningococcal\nrisk (not abolished)", arrowhead=tee, color="#922B21", fontcolor="#922B21", penwidth=2.2];
+  d_ecu   -> d_mening   [label="terminal blockade\nraises risk"];
+  d_rav   -> d_mening   [label="terminal blockade\nraises risk"];
+  d_ipt   -> d_mening   [label="proximal blockade,\nencapsulated organism risk", style=dashed];
+  d_ecu   -> d_break    [label="low trough or C3b\nopsonisation", style=dashed];
+  d_dan   -> d_break    [label="add-on controls\nC3-mediated breakthrough", arrowhead=tee, color="#922B21", fontcolor="#922B21", penwidth=2.0];
+  d_stop  -> d_ecu      [label="withdrawal of therapy", arrowhead=tee, color="#922B21", fontcolor="#922B21", penwidth=2.0];
+  d_stop  -> ep_relap   [label="relapse risk, highest\nwith CFH variants", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  d_early -> d_ecu      [label="time to first dose"];
+  d_early -> ep_gfr     [label="earlier start -> larger\neGFR gain", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  d_ecu   -> ep_trough  [label="free drug trough", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  d_rav   -> ep_trough  [style=dashed, color="#7F8C8D"];
+
+  /* =========================================================================
+     12. the v2 $ODE block, term by term
+     ========================================================================= */
+
+  /* AB_C / AB_P / CPX : antibody PK with TMDD */
+  s_AB_C  -> s_AB_P   [label="Q/V1 x AB_C", color="#1A5276", fontcolor="#1A5276"];
+  s_AB_P  -> s_AB_C   [label="Q/V2 x AB_P", color="#1A5276", fontcolor="#1A5276"];
+  s_AB_C  -> v_BIND   [label="AB_free = AB_C/V1", color="#1A5276", fontcolor="#1A5276"];
+  s_C5    -> v_BIND   [label="KON x STOICH x AB_free x C5", color="#1A5276", fontcolor="#1A5276"];
+  v_BIND  -> s_CPX    [label="+BIND", color="#1A5276", fontcolor="#1A5276"];
+  v_BIND  -> s_C5     [label="-BIND: free C5 bound", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  v_BIND  -> s_AB_C   [label="-BIND/STOICH x V1", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  s_CPX   -> v_BIND   [label="-KOFF x CPX\n(dissociation)", arrowhead=tee, color="#C0392B", fontcolor="#C0392B"];
+  s_CPX   -> s_AB_C   [label="+FREC x KINT x CPX / STOICH x V1", color="#1A5276", fontcolor="#1A5276"];
+  d_tmdd  -> s_AB_C   [label="-CL/V1 x AB_C\nlinear clearance", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  d_tmdd  -> s_CPX    [label="-KINT x CPX", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+
+  /* C3 and C3BS */
+  s_C3    -> v_FORM   [label="INIT_FLUX = KTICK x C3 x (1+TRIGAMP x TRIG)", color="#1A5276", fontcolor="#1A5276"];
+  s_TRIG  -> v_FORM   [label="TRIGAMP x TRIG", color="#1A5276", fontcolor="#1A5276"];
+  s_C3BS  -> v_FORM   [label="AMP_FLUX = KAMP x C3GOF x C3BS/(1+C3BS/KSAT) x C3/C3REF", color="#1A5276", fontcolor="#1A5276"];
+  v_PROX  -> v_FORM   [label="x PROX", color="#1A5276", fontcolor="#1A5276"];
+  v_FORM  -> s_C3BS   [label="+FORM", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+  v_FORM  -> s_C3     [label="-FORM: C3 consumed", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  s_C3BS  -> v_DECAY  [label="x C3BS", color="#1A5276", fontcolor="#1A5276"];
+  v_REGS  -> v_DECAY  [label="KDEC + KREG x REG_SURF", color="#1A5276", fontcolor="#1A5276"];
+  v_DECAY -> s_C3BS   [label="-DECAY: convertase decays", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+
+  /* regulation algebra */
+  s_PEX   -> v_REG    [label="+PEXMAX x PEX/(PEXK+PEX)", color="#148F77", fontcolor="#148F77", penwidth=1.8];
+  v_REG   -> v_REGS   [label="REG_SURF = REG x ...", color="#1A5276", fontcolor="#1A5276"];
+  s_EINJ  -> v_REGS   [label="-EREGLOSS x EINJ^3", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  s_TRIG  -> v_REGS   [label="-TRIGEND x TRIG", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+
+  /* proximal inhibition algebra */
+  s_IPT_C -> v_PROX   [label="I_FB = IMAX_FB x C/(IC50_FB+C)", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  s_DAN_C -> v_PROX   [label="I_FD = IMAX_FD x C/(IC50_FD+C)", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+
+  /* C5, MAC, sC5b-9 */
+  s_C3BS  -> v_VC5    [label="Hill(C3BS; KM_C5, HILL_C5)", color="#1A5276", fontcolor="#1A5276"];
+  s_C5    -> v_VC5    [label="x C5", color="#1A5276", fontcolor="#1A5276"];
+  v_VC5   -> s_C5     [label="-VC5: C5 cleaved", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  v_VC5   -> s_MAC    [label="KMACOFF x (VC5/VC5H - MAC)", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+  v_VC5   -> s_SC5B9  [label="+FSC5B9 x VC5", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+
+  /* oral drug PK */
+  s_IPT_G -> s_IPT_C  [label="KA_IPT x IPT_G", color="#1A5276", fontcolor="#1A5276"];
+  s_DAN_G -> s_DAN_C  [label="KA_DAN x DAN_G", color="#1A5276", fontcolor="#1A5276"];
+
+  /* endothelium and thrombosis in the ODE */
+  s_MAC   -> v_DRIVE  [label="MACEFF = MAC / CD59", color="#1A5276", fontcolor="#1A5276"];
+  r_CD59  -> v_DRIVE  [label="CD59 raises the\nMAC threshold", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  v_DRIVE -> s_EINJ   [label="+DRIVE x SUSC x (1-EINJ)", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+  s_TRIG  -> s_EINJ   [label="SUSC = 1 + TRIGEND x TRIG", color="#1A5276", fontcolor="#1A5276"];
+  s_EINJ  -> s_MT     [label="MTFORM(EINJ) x (1-MT)", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+
+  /* haematology in the ODE */
+  s_MT    -> s_PLT    [label="-KPLTCONS x MT x PLT", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  s_MT    -> v_FRAG   [label="FRAG = KFRAG x MT x HGB", color="#1A5276", fontcolor="#1A5276"];
+  s_HGB   -> v_FRAG   [label="x HGB", color="#1A5276", fontcolor="#1A5276"];
+  v_FRAG  -> s_HGB    [label="-FRAG", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  v_FRAG  -> s_FHB    [label="+FHBCONV x FRAG", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+  v_FRAG  -> s_LDH    [label="+KLDHREL x FRAG", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+  s_FHB   -> s_HPT    [label="-KHPTCONS x FHB x HPT", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  s_MT    -> s_SCHIS  [label="+KSCHF x MT", color="#1A5276", fontcolor="#1A5276"];
+  v_EPO   -> s_HGB    [label="x S_HGB (EPO_F)", color="#1A5276", fontcolor="#1A5276"];
+  v_TX    -> s_HGB    [label="+TX", color="#1A5276", fontcolor="#1A5276"];
+  s_HGB   -> v_TX     [label="switches on below TXTHR", arrowhead=tee, color="#C0392B", fontcolor="#C0392B"];
+
+  /* kidney in the ODE */
+  s_MT    -> s_KINJA  [label="+KKINJ x MT x (1-KINJA-SCAR)", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+  s_KINJA -> s_SCAR   [label="+KSCAR x FRACINJ^2 x (1-SCAR)", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+  s_KINJA -> v_FUNC   [label="-KINJA", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  s_SCAR  -> v_FUNC   [label="-SCAR", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  v_FUNC  -> v_EPO    [label="EPO_F = 1 - EPOSENS x (1-FUNC)", color="#1A5276", fontcolor="#1A5276"];
+  v_FUNC  -> v_CLEFF  [label="GFR_NOW = GFRREF x FUNC", color="#1A5276", fontcolor="#1A5276"];
+  v_CLEFF -> s_SCR    [label="-CLEFF x 1.44 x SCR x 10", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+
+  /* cumulative TMA burden */
+  s_PLT   -> s_CUMTMA [label="low platelets open\nthe logistic switch", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.8];
+  s_LDH   -> s_CUMTMA [label="high LDH opens\nthe logistic switch", color="#1A5276", fontcolor="#1A5276", penwidth=1.6];
+
+  /* --- mapping of the ODE states onto the biology ------------------------- */
+  s_TRIG  -> t_load   [label="state representation", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  s_C3BS  -> ap_C3bBb [label="state representation", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  s_MAC   -> x_MAC    [label="state representation", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  s_EINJ  -> e_inj    [label="state representation", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  s_MT    -> m_thromb [label="state representation", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  s_KINJA -> k_acute  [label="state representation", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  s_SCAR  -> k_scar   [label="state representation", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+
+  /* --- 13. endpoints ------------------------------------------------------ */
+  s_PLT    -> ep_plt    [label="PLT >= 150", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  s_LDH    -> ep_ldh    [label="LDH <= ULN", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  s_SCR    -> ep_scr25  [label="25 % fall", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  s_SC5B9  -> ep_sc5b9  [style=dashed, color="#7F8C8D"];
+  s_CUMTMA -> ep_cumtma [style=dashed, color="#7F8C8D"];
+  s_HGB    -> ep_tx     [style=dashed, color="#7F8C8D"];
+  ep_plt   -> ep_hem    [label="both normalised and\nconfirmed at 4 weeks"];
+  ep_ldh   -> ep_hem;
+  ep_hem   -> ep_ctma   [label="component"];
+  ep_scr25 -> ep_ctma   [label="component"];
+  ep_gfr   -> ep_dial   [label="recovery above 15 mL/min"];
+  ep_ch50  -> ep_ctma   [label="pharmacodynamic\nconfirmation", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  ep_freeC5-> ep_ch50   [label="target saturation ->\nfunctional blockade"];
+  ep_trough-> ep_freeC5 [label="exposure drives\ntarget saturation"];
+  ep_sc5b9 -> ep_ctma   [label="complement control\naccompanies response", style=dashed, color="#7F8C8D", fontcolor="#7F8C8D"];
+  ep_ctma  -> ep_surv;
+  ep_dial  -> ep_surv;
+  ep_cumtma-> ep_surv   [label="burden of active TMA", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+  ep_relap -> ep_ctma   [label="relapse undoes\nthe response", arrowhead=tee, color="#C0392B", fontcolor="#C0392B", penwidth=1.6];
+}
