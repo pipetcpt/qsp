@@ -44,6 +44,7 @@ EXCLUDE = {
     "sorbitol", "trypsin", "urate oxidase", "betacarotene", "2-(4-chlorphenoxy)-ethanol", "isopropanol",
     "estrone", "estriol", "calcifediol", "cholic acid", "lactobacillus", "paraoxon", "fluorescein",
     "sodium chloride", "fibrinogen, human", "human fibrinogen", "insulin (beef)", "insulin (pork)",
+    "feather",  # an allergen extract in ATC; in the models, the FEATHER trial of febuxostat
 }
 # Body substances that are also given as drugs: count only next to a dose word.
 CONTEXT = {
