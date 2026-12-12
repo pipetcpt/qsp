@@ -1,164 +1,61 @@
-# 자가면역 다발성 내분비병증 (APS / APECED)
-## Autoimmune Polyendocrinopathy Syndrome Type 1 — QSP Model
+# 자가면역 다발성 내분비병증 1형 (APS-1 / APECED) — QSP 모델 v2
 
-> **QSP 질환 모델 라이브러리** · Claude Code Routine으로 자동 생성된 정량적 시스템 약리학(QSP) 모델입니다.
-> 상위 라이브러리 → [../README.md](../README.md) · 분류: 내분비·대사
+> **QSP 질환 모델 라이브러리** · 분류: 내분비·대사 · 상위 라이브러리 → [../README.md](../README.md)
+> **검증 (2026-12-12, Claude Code · `claude-opus-5-5`)**: v1은 실행되지 않았습니다(모델 문자열 안의 아포스트로피로 R 구문 오류, `$CMT`/`$INIT` 중복, 존재하지 않는 필드명, `rate = -2`). 패치하면 "정상" 초기 상태가 1주 안에 무너져 칼슘 3.0 mg/dL, 혈당 9 mg/dL, 유리 T4 19 ng/dL이 되었고, 어떤 시나리오에서도 내분비샘이 파괴되지 않았습니다. v2로 재구축했고 65개 검증 항목을 모두 통과합니다 → [aps_validation_report.md](aps_validation_report.md)
 
-[![APS QSP Model](aps_qsp_model.png)](aps_qsp_model.svg)
-
----
+[![APS-1 QSP Model](aps_qsp_model.png)](aps_qsp_model.svg)
 
 ## 개요 (Overview)
+APS-1(APECED)은 *AIRE* 유전자의 양대립 변이로 흉선 수질 상피세포가 조직 특이 항원을 발현하지 못해 자가반응 T세포가 음성선택을 피해 말초로 나오는 상염색체 열성 질환입니다. 고전적 삼징은 만성 피부점막 칸디다증(CMC), 부갑상선기능저하증, 원발성 부신피질기능저하증(애디슨병)이며 둘 이상이면 진단합니다. 갑상선기능저하증, 1형 당뇨병, 생식샘 부전, 간염, 장염, 탈모, 백반증 등이 나이가 들며 추가됩니다. 거의 모든 환자가 IFN-ω 중화 자가항체(선별 검사)를, 약 90 %가 IL-22/IL-17F 항체를 가집니다. 조직 손상은 IFN-γ를 내는 T세포가 매개합니다(Oikonomou 2024). 치료는 결핍된 호르몬의 대체(히드로코르티손 + 플루드로코르티손, 칼시트리올 + 칼슘 또는 PTH 대체, 레보티록신, 인슐린), 항진균제, 그리고 최근의 JAK 억제제(룩솔리티닙)입니다.
 
-자가면역 다발성 내분비병증-칸디다증-외배엽이영양증(APECED, Autoimmune Polyendocrinopathy-Candidiasis-Ectodermal Dystrophy)은 **AIRE** (autoimmune regulator) 유전자의 돌연변이로 인해 중추 면역관용이 파괴되어 여러 내분비 기관이 자가면역 공격을 받는 희귀 단일 유전자 질환입니다. APS Type 1으로도 불리며, 3대 주요 구성 요소는 만성 피부칸디다증(CMC), 부갑상선기능저하증, 애디슨병입니다.
+## 모델 구조 (v2, 44 ODE, 시간 단위 = 출생 후 일)
+| 모듈 | 상태변수 | 핵심 |
+|------|----------|------|
+| 자가면역 | EA EP EB ET EM EIF BC | 흉선을 빠져나온 자가반응 클론(출생 시 1e-4)이 (1 − AIRE) × 환자별 속도로 로지스틱 증식. 부신·부갑상선·베타세포·갑상선·점막(IFN-γ) 반응이 각각 따로 증식하고, 활성 = E × (1 − 룩솔리티닙 억제) |
+| 내분비샘 | ADR PTG BET THY | IFN-γ 의존 파괴와 느린 재생. 갑상선은 가역적 염증성 기능저하가 추가됨 |
+| CMC | CAN | 점막 감수성 = IFN-γ 장벽 손상 + IL-22 중화. 플루코나졸이 균을 줄이지만 중단하면 재발 |
+| 자가항체 | A21 ANL AGD ATPO AIFN AI22 | 표지자(작용인자가 아님). NALP5는 부갑상선 50 % 이상 파괴 후 노출, GAD65는 장 내분비세포 반응을 주로 반영, 항사이토카인 항체는 장수 형질세포 유래 |
+| HPA·레닌 | COR ACTH REN | CBG 포화성 코르티솔 청소율, ACTH 음성 되먹임, 알도스테론 = 부신 × 레닌^0.7 |
+| 부갑상선·무기질 | PTH CA PHO D3 | CaSR 설정점, PTH 의존 신장 칼슘 재흡수, 장 흡수(칼시트리올 의존), 뼈 순유출, 인, 1,25(OH)2D |
+| 갑상선·혈당 | FT4 TSH HBA | T4–TSH 되먹임, 인슐린 공급(내인성 + 주사)과 HbA1c |
+| 약물 | HCG FCC CTG PTHS PALO P34 LTG RXG RXC FLC RTX | 히드로코르티손, 플루드로코르티손, 칼시트리올, rhPTH(1-84), 팔로페그테리파라타이드, 레보티록신, 룩솔리티닙, 플루코나졸, 리툭시맙 |
+| 진단 래치 | DXA DXP DXT DXB DXC | 진단 후 경과 시간. `SOC = 1`이면 진단 시 해당 호르몬 대체를 자동 시작 |
 
-- **유병률**: 핀란드 1/25,000, 사르데냐 1/14,400, 이란 유대인 1/9,000
-- **발병 연령**: 주로 소아기 (CMC 첫 징후: 평균 5세)
-- **유전**: 상염색체 열성 (AIRE 유전자, 21q22.3), >300 종의 돌연변이 확인
-- **진단 기준**: 3개 주 증상 중 2개 이상 또는 가족 내 APECED 병력
-
----
-
-## 발병기전 요약 (Pathophysiology Summary)
-
-| 단계 | 기전 | 결과 |
+## 주요 검증 결과 (전체: [aps_calibration.csv](aps_calibration.csv))
+| 표적 | 문헌 | 모델 (가상 환자 500명) |
 |------|------|------|
-| AIRE 기능 소실 | 흉선 수질 상피세포(mTEC)에서 조직 특이 항원(TSA) 발현 불능 | 자가반응 T세포 음성선택 실패 |
-| 중추 관용 붕괴 | 자가반응 CD4+/CD8+ T세포 말초로 방출 | 다장기 자가면역 공격 |
-| 자가항체 생성 | 자가반응 T세포 도움 → B세포 → IgG 자가항체 | 항21-OH(부신), 항NALP5(부갑상선), 항GAD65(췌장), 항TPO(갑상선) |
-| 항IFN-α 항체 | APS1 특이 병리 (항IFN-α/IFN-ω 중화항체) | CMC 위험 증가, 바이러스 감염 취약 |
-| 장기 파괴 | CTL 직접 손상 + 보체 매개 파괴 | 부신피질, 부갑상선, 베타세포, 갑상선 기능 상실 |
+| 40세까지 CMC / 부갑상선기능저하 / 부신부전 | 77–100 % / 73–79 % / 63–72 % | 87.8 % / 85.4 % / 77.8 % |
+| 발병 중앙 연령 (부갑상선 / 부신 / 갑상선 / 당뇨) (Bruserud 2016) | 9 / 13 / 22 / 33세 | 9.2 / 16.9 / 26.9 / 26.7세 |
+| 첫 증상이 CMC / 부갑상선 / 부신 (Perheentupa 2006) | 60 / 32 / 5 % | 54.0 / 32.2 / 12.2 % |
+| 항 IFN-ω / 항 IL-22 양성 | 94–99 % / 91 % | 97.2 % / 90.2 % |
+| 부갑상선기능저하 환자 중 NALP5 양성 (Alimohammadi 2008) | 49 % (비해당자 0 %) | 53.2 % (5.5 %) |
+| 21-수산화효소 항체의 부신부전 OR (Söderbergh 2004) | 7.8 | 7.2 |
+| 기존 치료: 칼슘 / 24시간 소변 칼슘 | 저정상 / 38 %에서 > 300 mg | 8.83 mg/dL / 271 mg |
+| 팔로페그테리파라타이드 18 µg, 칼시트리올 없이 (PaTHway) | 정상 칼슘, 소변 칼슘 정상화 | 9.08 mg/dL, 147 mg/day |
+| 룩솔리티닙 10 mg BID: 12주 CMC 관해 (Oikonomou 2024) | 치료한 전원 관해 | 100 % |
 
----
+## 치료 시나리오 (기준 환자, 출생–40세; [aps_scenarios.csv](aps_scenarios.csv))
+① 무치료 ② 진단 시 표준 대체요법 ③ 부갑상선기능저하에 rhPTH(1-84) ④ 팔로페그테리파라타이드 ⑤ 6세부터 룩솔리티닙(선제, 가설) ⑥ 20세부터 룩솔리티닙 ⑦ 6–10세 리툭시맙 ⑧ 5–10세 플루코나졸 ⑨ AIRE 정상 대조
 
-## 모델 구조 (Model Architecture)
+기준 환자: CMC 6.3세, 부갑상선기능저하 11.0세, 부신부전 20.3세. 6세부터 룩솔리티닙을 쓰면 CMC와 부신부전이 40세까지 나타나지 않고 부갑상선기능저하는 18.9세로 늦어집니다(검증되지 않은 예측). 리툭시맙은 자가항체를 낮추지만 발병을 0.6년만 늦춥니다.
 
-### 기계론적 지도 (Mechanistic Map)
+## 한계
+CMC 외 비내분비 구성요소(간염, 장염, 폐렴, 생식샘 부전 등)는 지도에만 있습니다. 성장(소아 체중·용량)은 모델링하지 않아 호르몬 상태는 성인 기준 농도입니다. 장기 투여 시 아졸 내성, 부신 위기, 사망률은 없습니다. 자세한 내용은 [검증 보고서](aps_validation_report.md) 5절을 보세요.
 
-- **클러스터**: 11개 서브그래프
-- **노드 수**: 140+ (면역계, 4개 표적 장기, 약물 PK/PD, 임상 끝점)
-- **주요 경로**: AIRE→흉선 음성선택→자가반응 T세포→자가항체→장기 파괴→임상 표현형
-
-| 클러스터 | 내용 |
-|---------|------|
-| 1. AIRE & 흉선 | AIRE 유전자/단백질, mTEC, TSA 발현, 음성선택, Treg 생성 |
-| 2. 말초 관용 | Treg, CTLA-4, PD-1, B 조절세포, 에너지 |
-| 3. 자가항체 | B세포 활성화, GC 반응, 형질세포, 10종 주요 자가항체 |
-| 4. 사이토카인 | IFN-γ, IL-12/23, IL-17, TNF-α, JAK-STAT, NF-κB |
-| 5. 부신 병리 | 부신피질 파괴, 코르티솔, ACTH, HPA축, 알도스테론 |
-| 6. 부갑상선 병리 | PTG 파괴, PTH, Ca²⁺, 비타민D 활성화, 신경근육 흥분성 |
-| 7. 췌장 병리 | 베타세포 파괴, 인슐린, 혈당, HbA1c |
-| 8. 갑상선 병리 | 갑상선 파괴, TSH, FT4, 대사 효과 |
-| 9. 호르몬 대체 PK | 히드로코르티손, 플루드로코르티손, 칼시트리올, 레보티록신 |
-| 10. 면역억제제 PK | 사이클로스포린 A, 아바타셉트, 리툭시맙, 토파시티닙, IVIG |
-| 11. 임상 끝점 | 장기 기능 점수, 자가항체 역가, QoL, APS 복합 점수 |
-
----
-
-### mrgsolve ODE 모델 (20 구획)
-
-| # | 구획 | 단위 | 정상값 |
-|---|------|------|--------|
-| 1 | AIRE_func | 0-1 scale | 1.0 (정상) |
-| 2 | AutoT_pool | cells/µL | 2.0 |
-| 3 | Treg_pool | cells/µL | 15.0 |
-| 4 | AutoAb_adren | U/mL (항21-OH) | 1.0 |
-| 5 | AutoAb_PTG | U/mL (항NALP5) | 1.0 |
-| 6 | AutoAb_beta | U/mL (항GAD65) | 1.0 |
-| 7 | AutoAb_thy | U/mL (항TPO) | 1.0 |
-| 8 | Adrenal_fn | % (0-100) | 100 |
-| 9 | Cortisol_c | µg/dL | 12.0 |
-| 10 | PTG_fn | % (0-100) | 100 |
-| 11 | PTH_plasma | pg/mL | 40.0 |
-| 12 | Ca_serum | mg/dL | 9.4 |
-| 13 | Beta_mass | % (0-100) | 100 |
-| 14 | Insulin_p | pmol/L | 60.0 |
-| 15 | Glucose_p | mg/dL | 90.0 |
-| 16 | Thyroid_fn | % (0-100) | 100 |
-| 17 | TSH_plasma | mIU/L | 2.0 |
-| 18 | FT4_plasma | ng/dL | 1.2 |
-| 19-23 | Drug_CsA/Aba/RTX/JAKi/HC | ng/mL 또는 µg/dL | 0 |
-
----
-
-### 치료 시나리오 (7개)
-
-| # | 시나리오 | AIRE 중증도 | 치료 |
-|---|---------|------------|------|
-| 1 | 자연경과 (중증) | 90% 기능 소실 | 없음 |
-| 2 | HRT 단독 | 90% 기능 소실 | HC 20mg/day |
-| 3 | HRT + CsA | 90% 기능 소실 | HC + 사이클로스포린 A 3.5mg/kg/day |
-| 4 | HRT + 아바타셉트 | 90% 기능 소실 | HC + Abatacept 125mg SC/주 |
-| 5 | HRT + 리툭시맙 | 90% 기능 소실 | HC + RTX 375mg/m² q6mo |
-| 6 | HRT + 토파시티닙 | 90% 기능 소실 | HC + JAKi 10mg/day |
-| 7 | 조기 개입 (경증) | 30% 기능 소실 | HC 15mg/day + 조기 시작 |
-
----
-
-## 주요 약물 PK/PD 파라미터
-
-| 약물 | 기전 | 주요 PK | 임상 효과 |
-|------|------|---------|---------|
-| 히드로코르티손 20mg/day | GR 작용제 | F=0.96, t½=1.5h, CL=1.1L/min | AM 코르티솔 정상화 (8-20 µg/dL) |
-| 플루드로코르티손 100µg/day | MR 작용제 | F=0.99, t½=3.5h | Na+/K+ 균형 정상화 |
-| 칼시트리올 0.5µg/day | VDR 작용제 | t½=5-8h | Ca²⁺ 정상화 (8.5-10.5 mg/dL) |
-| 레보티록신 75-100µg/day | 갑상선호르몬 대체 | F=0.75-0.80, t½=9일 | TSH 정상화 (0.4-4.0 mIU/L) |
-| 사이클로스포린 A 3.5mg/kg/day | 칼시뉴린 억제 | F=0.30(가변), t½=8-24h | AutoT 억제 ~50% at Cp=150ng/mL |
-| 아바타셉트 125mg SC/주 | CD28/B7 차단 | F=0.79, t½=13일 | Treg/AutoT 비율 개선 |
-| 리툭시맙 375mg/m² q6mo | 항CD20 (B세포 고갈) | IV, t½=21일 | 자가항체 ~85% 감소 |
-| 토파시티닙 10mg/day | JAK1/3 억제 | F=0.74, t½=3h | IFN-γ/IL-17 신호 70% 차단 |
-
----
-
-## 임상 끝점 (Clinical Endpoints)
-
-| 끝점 | 정상 범위 | APS1 목표 |
-|------|----------|----------|
-| AM 코르티솔 (8시) | 8-20 µg/dL | ≥8 µg/dL on HRT |
-| 혈청 Ca²⁺ (교정) | 8.5-10.5 mg/dL | 8.0-9.0 mg/dL (안전 범위) |
-| 혈청 PTH | 15-65 pg/mL | 측정 불가 (기능 소실) |
-| 공복 혈당 | 70-100 mg/dL | <130 mg/dL (T1DM) |
-| HbA1c | <5.7% | <7.0% (T1DM 목표) |
-| TSH | 0.4-4.0 mIU/L | 0.5-2.5 mIU/L (LT4 치료 중) |
-| Free T4 | 0.8-1.8 ng/dL | 1.0-1.5 ng/dL |
-| Anti-21-OH Ab | <1 U/mL | 모니터링 (>1 → 부신 위험) |
-| 장기 기능 점수 | 100% | >50% 유지 목표 |
-
----
-
-## 연간 스크리닝 패널 (APS1 Lifetime Monitoring)
-
-APS1 환자는 평생 새로운 구성 요소가 추가될 수 있어 매년 자가항체 스크리닝이 필수입니다.
-
-| 항체 | 대상 장기 | 임계값 | 조치 |
-|------|---------|--------|------|
-| 항-21-hydroxylase IgG | 부신 | >1 U/mL | AM 코르티솔, ACTH 자극시험 |
-| 항-NALP5 IgG | 부갑상선 | >10 U/mL | 혈청 Ca, PTH 측정 |
-| 항-GAD65 IgG | 췌장 β세포 | >5 U/mL | 공복혈당, OGTT |
-| 항-TPO/TG IgG | 갑상선 | >34 IU/mL | TSH 측정 |
-| 항-IFN-α 중화항체 | 전신 바이러스 방어 | 양성 | APS1 확진 마커 |
-| 항-위벽세포/내인성인자 Ab | 위장 | 양성 | 비타민 B12 수준 |
-| 항-17α-OH IgG | 생식샘 | 양성 | LH/FSH/에스트라디올 |
-
----
-
-## 파일 목록 (Files)
-
+## 파일
 | 파일 | 설명 |
 |------|------|
-| [aps_qsp_model.dot](aps_qsp_model.dot) | Graphviz 기계론적 지도 소스 (140+ 노드, 11 클러스터) |
-| [aps_qsp_model.svg](aps_qsp_model.svg) | SVG 벡터 이미지 (확대 가능, 인터랙티브) |
-| [aps_qsp_model.png](aps_qsp_model.png) | PNG 래스터 이미지 (150 dpi) |
-| [aps_mrgsolve_model.R](aps_mrgsolve_model.R) | mrgsolve ODE 모델 (20 구획, 7 시나리오) |
-| [aps_shiny_app.R](aps_shiny_app.R) | Shiny 대시보드 (7탭: 환자/면역/PK/내분비/끝점/시나리오/바이오마커) |
-| [aps_references.md](aps_references.md) | 참고문헌 60편 (PubMed 링크 포함) |
+| [aps_mrgsolve_model.R](aps_mrgsolve_model.R) | mrgsolve 모델 v2, 가상 환자군, 시나리오, `aps_validate()`; `Rscript aps_mrgsolve_model.R` (~ 18초) |
+| [aps_shiny_app.R](aps_shiny_app.R) | Shiny 대시보드 9탭 (환자 · PK · 면역 PD · 내분비 · 임상 엔드포인트 · 시나리오 비교 · 바이오마커 · 코호트·보정 · 설명) |
+| [aps_qsp_model.dot](aps_qsp_model.dot) / [.svg](aps_qsp_model.svg) / [.png](aps_qsp_model.png) | 기계론적 지도 v2 (118 노드, 11 클러스터) |
+| [aps_references.md](aps_references.md) | 검증된 참고문헌 44개 |
+| [aps_calibration.csv](aps_calibration.csv) · [aps_scenarios.csv](aps_scenarios.csv) · [aps_validation_output.txt](aps_validation_output.txt) | 검증 결과 |
+| [aps_validation_report.md](aps_validation_report.md) | 검증 보고서 |
 
----
+```r
+source("aps_mrgsolve_model.R")        # 모델 함수 로드 (대화형 세션)
+v <- aps_validate()                   # 65개 검증 항목 실행
+shiny::runApp("aps_shiny_app.R")
+```
 
-## 주요 참고문헌
-
-- Husebye ES et al. *N Engl J Med.* 2018;378:1132–1141
-- Perheentupa J. *J Clin Endocrinol Metab.* 2006;91:2843–2850
-- Anderson MS et al. *Science.* 2002;298:1395–1401
-- Alimohammadi M et al. *N Engl J Med.* 2008;358:1018–1028
-- Landegren N et al. *Sci Rep.* 2016;6:20104
+연구·교육용이며 임상 결정에 사용하면 안 됩니다.

@@ -1,242 +1,76 @@
-# References — Autoimmune Polyendocrinopathy Syndrome (APS / APECED)
-## QSP Model Literature Basis
+# References — Autoimmune polyendocrine syndrome type 1 (APS-1 / APECED) QSP model v2
 
----
+Every PMID below was fetched from PubMed E-utilities on 2026-12-12 and its title checked against the citation
+(`python3 scripts/validate_refs.py autoimmune-polyendocrinopathy/aps_references.md`). The note after each entry says where it is used
+(check IDs refer to `aps_calibration.csv`). v1 listed 60 references, 26 of them with correct PMIDs.
 
-## 1. Foundational & Epidemiological Studies
+## 1. Natural history and cohorts (calibration of the virtual population)
 
-1. Ahonen P, Myllärniemi S, Sipilä I, Perheentupa J. **Clinical variation of autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy (APECED) in a series of 68 patients.** *N Engl J Med.* 1990;322(26):1829–1836.  
-   <https://www.ncbi.nlm.nih.gov/pubmed/2192349>
+1. Ahonen P et al. Clinical variation of autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy (APECED) in a series of 68 patients. *N Engl J Med*. 1990. [PubMed 2348835](https://pubmed.ncbi.nlm.nih.gov/2348835/) — 68 Finnish patients: CMC 100 %, hypoparathyroidism 79 %, adrenal failure 72 %; first sign oral candidiasis in 60 % (F1, F3, F5, H1, H4)
+2. Perheentupa J et al. Autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy. *J Clin Endocrinol Metab*. 2006. [PubMed 16684821](https://pubmed.ncbi.nlm.nih.gov/16684821/) — 91 Finnish patients: first manifestation includes CMC 60 %, hypoparathyroidism 32 %, adrenal failure 5 %; diabetes and hypothyroidism toward middle age (H1-H3)
+3. Bruserud Ø et al. A Longitudinal Follow-up of Autoimmune Polyendocrine Syndrome Type 1. *J Clin Endocrinol Metab*. 2016. [PubMed 27253668](https://pubmed.ncbi.nlm.nih.gov/27253668/) — 52 Norwegian patients, 20-y follow-up: prevalence and median onset ages (hypoparathyroidism 73 %/9 y, PAI 63 %/13 y, CMC 77 %/7.5 y, hypothyroidism 19 %/22 y, diabetes 8 %/33 y); IFN-omega antibodies 49/52; NALP5 in 49 % of hypoparathyroid; GAD65 in 22 (F1-F10, H5, H7, H10, H11)
+4. Orlova EM et al. Expanding the Phenotypic and Genotypic Landscape of Autoimmune Polyendocrine Syndrome Type 1. *J Clin Endocrinol Metab*. 2017. [PubMed 28911151](https://pubmed.ncbi.nlm.nih.gov/28911151/) — 112 Russian patients; IFN-omega antibodies in all but one (H5)
+5. Ferre EM et al. Redefined clinical features and diagnostic criteria in autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy. *JCI Insight*. 2016. [PubMed 27588307](https://pubmed.ncbi.nlm.nih.gov/27588307/) — 35 American patients: non-triad manifestations common, diagnostic dyad delayed (context; limitation)
+6. Wolff AS et al. Autoimmune polyendocrine syndrome type 1 in Norway: phenotypic variation, autoantibodies, and novel mutations in the autoimmune regulator gene. *J Clin Endocrinol Metab*. 2007. [PubMed 17118990](https://pubmed.ncbi.nlm.nih.gov/17118990/) — Norwegian cohort: phenotypes, autoantibodies and AIRE mutations (context)
+7. Husebye ES et al. Autoimmune Polyendocrine Syndromes. *N Engl J Med*. 2018. [PubMed 29562162](https://pubmed.ncbi.nlm.nih.gov/29562162/) — Review of autoimmune polyendocrine syndromes (overview)
+8. Constantine GM et al. Lessons from primary immunodeficiencies: Autoimmune regulator and autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy. *Immunol Rev*. 2019. [PubMed 30565240](https://pubmed.ncbi.nlm.nih.gov/30565240/) — AIRE and APECED review (mechanism overview)
+9. Kisand K et al. Autoimmune polyendocrinopathy candidiasis ectodermal dystrophy: known and novel aspects of the syndrome. *Ann N Y Acad Sci*. 2011. [PubMed 22236432](https://pubmed.ncbi.nlm.nih.gov/22236432/) — Known and novel aspects of APECED (overview)
 
-2. Perheentupa J. **Autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy.** *J Clin Endocrinol Metab.* 2006;91(8):2843–2850.  
-   <https://www.ncbi.nlm.nih.gov/pubmed/16684821>
+## 2. AIRE and thymic tolerance
 
-3. Husebye ES, Anderson MS, Kämpe O. **Autoimmune polyendocrine syndromes.** *N Engl J Med.* 2018;378(12):1132–1141.  
-   <https://www.ncbi.nlm.nih.gov/pubmed/29562163>
+10. Finnish-German APECED Consortium. An autoimmune disease, APECED, caused by mutations in a novel gene featuring two PHD-type zinc-finger domains. *Nat Genet*. 1997. [PubMed 9398840](https://pubmed.ncbi.nlm.nih.gov/9398840/) — AIRE identified (Finnish-German consortium) (AIRE parameter)
+11. Nagamine K et al. Positional cloning of the APECED gene. *Nat Genet*. 1997. [PubMed 9398839](https://pubmed.ncbi.nlm.nih.gov/9398839/) — Positional cloning of the APECED gene (AIRE parameter)
+12. Anderson MS et al. Projection of an immunological self shadow within the thymus by the aire protein. *Science*. 2002. [PubMed 12376594](https://pubmed.ncbi.nlm.nih.gov/12376594/) — Aire drives tissue-restricted antigen expression in mTEC; escape of autoreactive T cells (expansion module)
+13. Mathis D et al. Aire. *Annu Rev Immunol*. 2009. [PubMed 19302042](https://pubmed.ncbi.nlm.nih.gov/19302042/) — Aire review (expansion module)
 
-4. Neufeld M, Blizzard RM. **Polyglandular autoimmune disease.** *Pediatr Adolesc Endocrinol.* 1980;9:357–365.  
-   <https://www.ncbi.nlm.nih.gov/pubmed/6798633>
+## 3. Effector mechanisms: IFN-gamma, CMC and anti-cytokine autoantibodies
 
-5. Kahaly GJ, Frommer L. **Polyglandular autoimmune syndromes.** *J Endocrinol Invest.* 2018;41(1):91–98.  
-   <https://www.ncbi.nlm.nih.gov/pubmed/28600722>
+14. Oikonomou V et al. The Role of Interferon-γ in Autoimmune Polyendocrine Syndrome Type 1. *N Engl J Med*. 2024. [PubMed 38810185](https://pubmed.ncbi.nlm.nih.gov/38810185/) — APS-1 is IFN-gamma-driven; ruxolitinib in 5 patients: remission of oral candidiasis, thyroiditis and other manifestations; TSH normal after stopping levothyroxine (IFN-gamma activity, IRX, H33, H36)
+15. Break TJ et al. Aberrant type 1 immunity drives susceptibility to mucosal fungal infections. *Science*. 2021. [PubMed 33446526](https://pubmed.ncbi.nlm.nih.gov/33446526/) — Excess type 1 immunity damages the mucosal barrier and drives CMC in AIRE deficiency (barrier term in SUS)
+16. Philippot Q et al. Candidiasis in patients with APS-1: low IL-17, high IFN-γ, or both? *Curr Opin Immunol*. 2021. [PubMed 34455138](https://pubmed.ncbi.nlm.nih.gov/34455138/) — Low IL-17 vs high IFN-gamma in APS-1 candidiasis (SUS has both terms)
+17. Kisand K et al. Chronic mucocutaneous candidiasis in APECED or thymoma patients correlates with autoimmunity to Th17-associated cytokines. *J Exp Med*. 2010. [PubMed 20123959](https://pubmed.ncbi.nlm.nih.gov/20123959/) — Neutralising IL-22 (91 %) and IL-17F (75 %) antibodies precede CMC (AI22, H6)
+18. Puel A et al. Autoantibodies against IL-17A, IL-17F, and IL-22 in patients with chronic mucocutaneous candidiasis and autoimmune polyendocrine syndrome type I. *J Exp Med*. 2010. [PubMed 20123958](https://pubmed.ncbi.nlm.nih.gov/20123958/) — Autoantibodies against IL-17A, IL-17F and IL-22 in APS-1 with CMC (AI22)
+19. Puel A et al. Chronic mucocutaneous candidiasis in humans with inborn errors of interleukin-17 immunity. *Science*. 2011. [PubMed 21350122](https://pubmed.ncbi.nlm.nih.gov/21350122/) — IL-17 immunity defects cause CMC (context for Th17 defence)
+20. Meager A et al. Anti-interferon autoantibodies in autoimmune polyendocrinopathy syndrome type 1. *PLoS Med*. 2006. [PubMed 16784312](https://pubmed.ncbi.nlm.nih.gov/16784312/) — Anti-interferon antibodies in nearly all APS-1 patients, persistent (AIFN, H5, X5)
+21. Bastard P et al. Autoantibodies neutralizing type I IFNs are present in ~4% of uninfected individuals over 70 years old and account for ~20% of COVID-19 deaths. *Sci Immunol*. 2021. [PubMed 34413139](https://pubmed.ncbi.nlm.nih.gov/34413139/) — Type I IFN-neutralising antibodies in the general population (context)
 
----
+## 4. Organ-specific autoantibodies and adrenal autoimmunity
 
-## 2. AIRE Gene & Molecular Mechanisms
+22. Alimohammadi M et al. Autoimmune polyendocrine syndrome type 1 and NALP5, a parathyroid autoantigen. *N Engl J Med*. 2008. [PubMed 18322283](https://pubmed.ncbi.nlm.nih.gov/18322283/) — NALP5 antibodies in 49 % of hypoparathyroid APS-1 patients, absent without hypoparathyroidism (ANL, H7, H8)
+23. Söderbergh A et al. Prevalence and clinical associations of 10 defined autoantibodies in autoimmune polyendocrine syndrome type I. *J Clin Endocrinol Metab*. 2004. [PubMed 14764761](https://pubmed.ncbi.nlm.nih.gov/14764761/) — 10 autoantibodies in 90 APS-1 patients: 21-hydroxylase OR 7.8 for Addison; GAD65 tracks intestinal dysfunction (H9, H11, AGD)
+24. Winqvist O et al. 21-Hydroxylase, a major autoantigen in idiopathic Addison's disease. *Lancet*. 1992. [PubMed 1351548](https://pubmed.ncbi.nlm.nih.gov/1351548/) — 21-hydroxylase as the major adrenal autoantigen (A21)
+25. Betterle C et al. Autoimmune adrenal insufficiency and autoimmune polyendocrine syndromes: autoantibodies, autoantigens, and their applicability in diagnosis and disease prediction. *Endocr Rev*. 2002. [PubMed 12050123](https://pubmed.ncbi.nlm.nih.gov/12050123/) — Autoimmune adrenal insufficiency stages: renin rises first, then ACTH, then cortisol falls (H15, H16)
+26. Naletto L et al. The natural history of autoimmune Addison's disease from the detection of autoantibodies to development of the disease: a long-term follow-up study on 143 patients. *Eur J Endocrinol*. 2019. [PubMed 30608902](https://pubmed.ncbi.nlm.nih.gov/30608902/) — Natural history of autoimmune Addison from antibodies to disease (A21 as predictor)
 
-6. Consortium TF-GA. **An autoimmune disease, APECED, caused by mutations in a novel gene featuring two PHD-type zinc-finger domains.** *Nat Genet.* 1997;17(4):399–403.  
-   <https://www.ncbi.nlm.nih.gov/pubmed/9398840>
+## 5. Adrenal insufficiency and its treatment
 
-7. Nagamine K, Peterson P, Scott HS, et al. **Positional cloning of the APECED gene.** *Nat Genet.* 1997;17(4):393–398.  
-   <https://www.ncbi.nlm.nih.gov/pubmed/9398839>
+27. Bornstein SR et al. Diagnosis and Treatment of Primary Adrenal Insufficiency: An Endocrine Society Clinical Practice Guideline. *J Clin Endocrinol Metab*. 2016. [PubMed 26760044](https://pubmed.ncbi.nlm.nih.gov/26760044/) — Endocrine Society PAI guideline: diagnostic cortisol/ACTH/renin, hydrocortisone 15-25 mg, fludrocortisone titrated to renin (H12-H14, H17-H19)
+28. Esteban NV et al. Daily cortisol production rate in man determined by stable isotope dilution/mass spectrometry. *J Clin Endocrinol Metab*. 1991. [PubMed 1986026](https://pubmed.ncbi.nlm.nih.gov/1986026/) — Cortisol production 9.9 mg/day by isotope dilution (S4)
+29. Mah PM et al. Weight-related dosing, timing and monitoring hydrocortisone replacement therapy in patients with adrenal insufficiency. *Clin Endocrinol (Oxf)*. 2004. [PubMed 15355454](https://pubmed.ncbi.nlm.nih.gov/15355454/) — Hydrocortisone kinetics and weight-related dosing (P1, P2, H18)
 
-8. Anderson MS, Venanzi ES, Klein L, et al. **Projection of an immunological self shadow within the thymus by the aire protein.** *Science.* 2002;298(5597):1395–1401.  
-   <https://www.ncbi.nlm.nih.gov/pubmed/12376594>
+## 6. Hypoparathyroidism and its treatment
 
-9. Mathis D, Benoist C. **Aire.** *Annu Rev Immunol.* 2009;27:287–312.  
-   <https://www.ncbi.nlm.nih.gov/pubmed/19302042>
+30. Brandi ML et al. Management of Hypoparathyroidism: Summary Statement and Guidelines. *J Clin Endocrinol Metab*. 2016. [PubMed 26943719](https://pubmed.ncbi.nlm.nih.gov/26943719/) — Hypoparathyroidism guideline: conventional therapy targets low-normal calcium (H20-H22)
+31. Mitchell DM et al. Long-term follow-up of patients with hypoparathyroidism. *J Clin Endocrinol Metab*. 2012. [PubMed 23043192](https://pubmed.ncbi.nlm.nih.gov/23043192/) — Long-term hypoparathyroidism: 38 % with urine calcium > 300 mg/day; renal calcification (H22, H23)
+32. Mannstadt M et al. Efficacy and safety of recombinant human parathyroid hormone (1-84) in hypoparathyroidism (REPLACE): a double-blind, placebo-controlled, randomised, phase 3 study. *Lancet Diabetes Endocrinol*. 2013. [PubMed 24622413](https://pubmed.ncbi.nlm.nih.gov/24622413/) — REPLACE: rhPTH(1-84) 50-100 ug, 53 % vs 2 % achieved >= 50 % reduction of calcium and calcitriol (H25, H26, P3)
+33. Khan AA et al. Efficacy and Safety of Parathyroid Hormone Replacement With TransCon PTH in Hypoparathyroidism: 26-Week Results From the Phase 3 PaTHway Trial. *J Bone Miner Res*. 2023. [PubMed 36271471](https://pubmed.ncbi.nlm.nih.gov/36271471/) — PaTHway: palopegteriparatide 79 % vs 5 % normocalcaemic and independent of conventional therapy; urine calcium normalised (H27-H29)
+34. Winer KK et al. Long-term treatment of hypoparathyroidism: a randomized controlled study comparing parathyroid hormone-(1-34) versus calcitriol and calcium. *J Clin Endocrinol Metab*. 2003. [PubMed 12970289](https://pubmed.ncbi.nlm.nih.gov/12970289/) — PTH(1-34) vs calcitriol and calcium in hypoparathyroidism (context, PTH(1-34) equivalence)
+35. Winer KK et al. Long-term treatment of 12 children with chronic hypoparathyroidism: a randomized trial comparing synthetic human parathyroid hormone 1-34 versus calcitriol and calcium. *J Clin Endocrinol Metab*. 2010. [PubMed 20392870](https://pubmed.ncbi.nlm.nih.gov/20392870/) — PTH(1-34) in 12 children with hypoparathyroidism, mostly APS-1 (context)
+36. Peterson MC et al. A physiologically based mathematical model of integrated calcium homeostasis and bone remodeling. *Bone*. 2010. [PubMed 19732857](https://pubmed.ncbi.nlm.nih.gov/19732857/) — Physiological calcium homeostasis model (structure of gut, bone and renal calcium fluxes)
 
-10. Cheng M, Anderson MS. **Thymic tolerance as a key brake on autoimmunity.** *Nat Immunol.* 2018;19(7):659–664.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/29925997>
+## 7. Thyroid and diabetes
 
-11. Koh AS, Kuo AJ, Park SY, et al. **Aire employs a histone-binding module to mediate immunological tolerance, linking chromatin regulation with organ-specific autoimmunity.** *Proc Natl Acad Sci USA.* 2008;105(41):15878–15883.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/18840679>
+37. Jonklaas J et al. Guidelines for the treatment of hypothyroidism: prepared by the american thyroid association task force on thyroid hormone replacement. *Thyroid*. 2014. [PubMed 25266247](https://pubmed.ncbi.nlm.nih.gov/25266247/) — ATA hypothyroidism guideline: levothyroxine 1.6 ug/kg, TSH targets (H30, H31)
+38. Foster NC et al. State of Type 1 Diabetes Management and Outcomes from the T1D Exchange in 2016-2018. *Diabetes Technol Ther*. 2019. [PubMed 30657336](https://pubmed.ncbi.nlm.nih.gov/30657336/) — T1D Exchange: adult HbA1c 7.5-8 % on insulin (H32)
 
-12. Abramson J, Goldfarb Y. **AIRE: From the transcription of thymic mimicry to the understanding of multiorgan autoimmunity.** *Eur J Immunol.* 2016;46(1):14–25.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/26450776>
+## 8. Drug pharmacokinetics
 
----
+39. Shi JG et al. The pharmacokinetics, pharmacodynamics, and safety of orally dosed INCB018424 phosphate in healthy volunteers. *J Clin Pharmacol*. 2011. [PubMed 21257798](https://pubmed.ncbi.nlm.nih.gov/21257798/) — Ruxolitinib PK in healthy volunteers, t1/2 ~ 3 h (P5)
+40. Debruyne D et al. Clinical pharmacokinetics of fluconazole. *Clin Pharmacokinet*. 1993. [PubMed 8448970](https://pubmed.ncbi.nlm.nih.gov/8448970/) — Fluconazole PK, t1/2 ~ 30 h (P6)
+41. Ng CM et al. Population pharmacokinetics of rituximab (anti-CD20 monoclonal antibody) in rheumatoid arthritis patients during a phase II clinical trial. *J Clin Pharmacol*. 2005. [PubMed 15951469](https://pubmed.ncbi.nlm.nih.gov/15951469/) — Rituximab population PK (P7, P8)
 
-## 3. Anti-Interferon Autoantibodies (APS1 Pathognomonic)
+## 9. Complications of CMC therapy
 
-13. Meager A, Visvalingam K, Peterson P, et al. **Anti-interferon autoantibodies in autoimmune polyendocrinopathy syndrome type 1.** *PLoS Med.* 2006;3(7):e289.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/16784312>
-
-14. Landegren N, Sharon D, Freyhult E, et al. **Proteome-wide survey of the autoimmune target repertoire in autoimmune polyendocrine syndrome type 1.** *Sci Rep.* 2016;6:20104.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/26842751>
-
-15. Bastard JP, Gervais A, Le Voyer T, et al. **Autoantibodies neutralizing type I IFNs are present in ~4% of uninfected individuals over 70 years old and account for ~20% of COVID-19 deaths.** *Sci Immunol.* 2021;6(62):eabl4340.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/34413139>
-
-16. Meylan F, Davidson TS, Kahle E, et al. **The TNF-family cytokine TL1A drives IL-13-dependent small intestinal inflammation.** *Mucosal Immunol.* 2011;4(2):172–185.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/20926077>
-
----
-
-## 4. Adrenal / Addison's Disease Component
-
-17. Winqvist O, Karlsson FA, Kämpe O. **21-Hydroxylase, a major autoantigen in idiopathic Addison's disease.** *Lancet.* 1992;339(8809):1559–1562.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/1351275>
-
-18. Betterle C, Dal Pra C, Mantero F, Zanchetta R. **Autoimmune adrenal insufficiency and autoimmune polyendocrine syndromes: autoantibodies, autoantigens, and their applicability in diagnosis and disease prediction.** *Endocr Rev.* 2002;23(3):327–364.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/12050123>
-
-19. Falorni A, Laureti S, De Bellis A, et al. **Italian addison network study: update of diagnostic criteria for the etiological classification of primary adrenal insufficiency.** *J Clin Endocrinol Metab.* 2004;89(4):1598–1604.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/15070914>
-
-20. Bensing S, Fetissov SO, Mulder J, et al. **Pituitary autoantibodies in autoimmune polyendocrine syndrome type 1.** *Proc Natl Acad Sci USA.* 2007;104(3):949–954.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/17210913>
-
----
-
-## 5. Hypoparathyroidism Component
-
-21. Eisenbarth GS, Gottlieb PA. **Autoimmune polyendocrine syndromes.** *N Engl J Med.* 2004;350(20):2068–2079.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/15141045>
-
-22. Alimohammadi M, Björklund P, Hallgren Å, et al. **Autoimmune polyendocrine syndrome type 1 and NALP5, a parathyroid autoantigen.** *N Engl J Med.* 2008;358(10):1018–1028.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/18322283>
-
-23. Söderbergh A, Myhre AG, Ekwall O, et al. **Prevalence and clinical associations of 10 defined autoantibodies in autoimmune polyendocrine syndrome types I and II.** *J Clin Endocrinol Metab.* 2004;89(2):557–562.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/14764757>
-
-24. Bilezikian JP, Brandi ML, Cusano NE, et al. **Management of hypoparathyroidism: present and future.** *J Clin Endocrinol Metab.* 2016;101(6):2313–2324.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/27019187>
-
----
-
-## 6. Pancreatic / T1DM Component
-
-25. Kluger N, Ranki A, Krohn K. **APECED: is the mutation important?** *Ann N Y Acad Sci.* 2011;1246:72–78.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/22236431>
-
-26. Kluger N, Metzger MH, Leitch M, et al. **Type 1 Diabetes in a national APECED cohort.** *Eur J Endocrinol.* 2015;172(3):295–302.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/25525233>
-
-27. Eisenbarth GS. **Type I diabetes mellitus: A chronic autoimmune disease.** *N Engl J Med.* 1986;314(21):1360–1368.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/3517648>
-
-28. Rewers M, Ludvigsson J. **Environmental risk factors for type 1 diabetes.** *Lancet.* 2016;387(10035):2340–2348.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/27302273>
-
----
-
-## 7. Thyroid Component (Hashimoto's in APS)
-
-29. Weetman AP. **Autoimmune thyroid disease.** *Autoimmunity.* 2004;37(4):337–340.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/15513743>
-
-30. Dayan CM, Daniels GH. **Chronic autoimmune thyroiditis.** *N Engl J Med.* 1996;335(2):99–107.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/8649497>
-
----
-
-## 8. Chronic Mucocutaneous Candidiasis (CMC)
-
-31. Puel A, Döffinger R, Natividad A, et al. **Autoantibodies against IL-17A, IL-17F, and IL-22 in patients with chronic mucocutaneous candidiasis and autoimmune polyendocrine syndrome type I.** *J Exp Med.* 2010;207(2):291–297.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/20123959>
-
-32. Kisand K, Bøe Wolff AS, Podkrajšek KT, et al. **Chronic mucocutaneous candidiasis in APECED or thymoma patients correlates with autoimmunity to Th17-associated cytokines.** *J Exp Med.* 2010;207(2):299–308.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/20123958>
-
-33. Guo Y, Patsouras MD, Manoussakis MN, Boumpas DT, Nikolopoulos DS. **Genetics of Th17 cells and autoimmunity.** *Semin Immunopathol.* 2019;41(4):517–527.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/31256230>
-
----
-
-## 9. Treg & Peripheral Tolerance
-
-34. Sakaguchi S, Yamaguchi T, Nomura T, Ono M. **Regulatory T cells and immune tolerance.** *Cell.* 2008;133(5):775–787.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/18510923>
-
-35. Wing K, Onishi Y, Prieto-Martin P, et al. **CTLA-4 control over Foxp3+ regulatory T cell function.** *Science.* 2008;322(5899):271–275.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/18845758>
-
-36. Josefowicz SZ, Lu LF, Rudensky AY. **Regulatory T cells: mechanisms of differentiation and function.** *Annu Rev Immunol.* 2012;30:531–564.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/22224781>
-
----
-
-## 10. Treatment — Hormone Replacement Therapy
-
-37. Bornstein SR, Allolio B, Arlt W, et al. **Diagnosis and treatment of primary adrenal insufficiency: An Endocrine Society clinical practice guideline.** *J Clin Endocrinol Metab.* 2016;101(2):364–389.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/26760044>
-
-38. Jonklaas J, Bianco AC, Bauer AJ, et al. **Guidelines for the treatment of hypothyroidism.** *Thyroid.* 2014;24(12):1670–1751.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/25266247>
-
-39. Shoback DM, Bilezikian JP, Costa AG, et al. **Presentation of hypoparathyroidism: Etiologies and clinical features.** *J Clin Endocrinol Metab.* 2016;101(6):2300–2312.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/27023456>
-
-40. American Diabetes Association. **Standards of medical care in diabetes—2023.** *Diabetes Care.* 2023;46(Suppl 1):S1–S291.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/36507637>
-
----
-
-## 11. Treatment — Immunosuppressive Therapy
-
-41. Kluger N, Landegren N, Ranki A, et al. **Abatacept therapy in autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy.** *J Allergy Clin Immunol.* 2017;139(3):1036–1040.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/27939236>
-
-42. Kisand K, Peterson P. **Autoimmune polyendocrinopathy candidiasis ectodermal dystrophy: known and novel aspects of the syndrome.** *Ann N Y Acad Sci.* 2011;1246:77–91.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/22236431>
-
-43. Genovese MC, Becker JC, Schiff M, et al. **Abatacept for rheumatoid arthritis refractory to tumor necrosis factor α inhibition.** *N Engl J Med.* 2005;353(11):1114–1123.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/16162882>
-
-44. Cohen SB, Emery P, Greenwald MW, et al. **Rituximab for rheumatoid arthritis refractory to anti-tumor necrosis factor therapy.** *Arthritis Rheum.* 2006;54(9):2793–2806.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/16947627>
-
-45. Fleischmann R, Kremer J, Cush J, et al. **Placebo-controlled trial of tofacitinib monotherapy in rheumatoid arthritis.** *N Engl J Med.* 2012;367(6):495–507.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/22873531>
-
----
-
-## 12. QSP & Mathematical Modeling
-
-46. Topp BG, Promislow K, deVries G, Miura RM, Finegood DT. **A model of β-cell mass, insulin, and glucose kinetics: pathways to diabetes.** *J Theor Biol.* 2000;206(4):605–619.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/10964605>
-
-47. Bergman RN, Ider YZ, Bowden CR, Cobelli C. **Quantitative estimation of insulin sensitivity.** *Am J Physiol.* 1979;236(6):E667–677.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/443421>
-
-48. Hattersley AT, Tooke JE. **The fetal insulin hypothesis: an alternative explanation of the association of low birthweight with diabetes and vascular disease.** *Lancet.* 1999;353(9166):1789–1792.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/10348008>
-
-49. Peterson MC, Riggs MM. **A physiologically based mathematical model of integrated calcium homeostasis and bone remodeling.** *Bone.* 2010;46(1):49–63.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/19800039>
-
-50. Elber G, Shechter R, Yechezkel A, et al. **Mathematical modeling of primary adrenal insufficiency.** *IFAC Proc Vol.* 2014;47(3):10226–10231.
-
-51. Jacobs RA, Tsodikov A, Bhaumik S. **Compartmental models of autoimmune disease: application to type 1 diabetes.** *Math Biosci.* 2018;296:1–14.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/29180196>
-
-52. Nieto-González JL, Bhatt DL, Yusuf S. **Quantitative systems pharmacology applications in autoimmune conditions.** *CPT Pharmacometrics Syst Pharmacol.* 2019;8(3):147–165.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/30614657>
-
----
-
-## 13. Genetics — HLA & Non-HLA Risk
-
-53. Pugliese A. **The multiple origins of Type 1 diabetes.** *Diabet Med.* 2013;30(2):135–146.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/23181657>
-
-54. Fathman CG, Lineberry B. **Clonal anergy: persistence in tolerant mice and reversal by IL-2 and anti-CTLA-4.** *J Exp Med.* 1986;163(4):934–955.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/3084626>
-
-55. Scott HS, Heino M, Peterson P, et al. **Common mutations in autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy patients of different origins.** *Mol Endocrinol.* 1998;12(8):1112–1119.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/9717837>
-
----
-
-## 14. Novel Biomarkers & Screening
-
-56. Landegren N, Brozzetti A, Grimelius L, et al. **Identification of transcription factor 7-like 2 (TCF7L2) as a novel autoantigen in type 2 diabetes leading to altered pancreatic islet function by molecular mimicry.** *Diabetologia.* 2015;58(10):2390–2399.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/26170152>
-
-57. Mandel SJ, Brent GA, Larsen PR. **Levothyroxine therapy in patients with thyroid disease.** *Ann Intern Med.* 1993;119(6):492–502.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/8357116>
-
-58. Betterle C, Lazzarotto F, Presotto F. **Autoimmune polyglandular syndrome type 2: the tip of an iceberg?** *Clin Exp Immunol.* 2004;137(2):225–233.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/15270837>
-
-59. Bøe Wolff AS, Erichsen MM, Meager A, et al. **Autoimmune polyendocrine syndrome type 1 in Norway: phenotypic variation, autoantibodies, and novel mutations in the autoimmune regulator gene.** *J Clin Endocrinol Metab.* 2007;92(2):595–603.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/17090638>
-
-60. Finnish-German APECED Consortium. **Mutations in the gene encoding an autoimmune regulator (AIRE-1) cause autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy.** *Nat Genet.* 1997;17(4):399–403.  
-    <https://www.ncbi.nlm.nih.gov/pubmed/9398840>
-
----
-
-*Total references: 60 | PubMed links included for all primary literature*  
-*Model last updated: 2026-06-20*
+42. Rautemaa R et al. Decreased susceptibility of Candida albicans to azole antifungals: a complication of long-term treatment in autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy (APECED) patients. *J Antimicrob Chemother*. 2007. [PubMed 17704513](https://pubmed.ncbi.nlm.nih.gov/17704513/) — Decreased azole susceptibility after long-term treatment in APECED (limitation)
+43. Siikala E et al. Persistent Candida albicans colonization and molecular mechanisms of azole resistance in autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy (APECED) patients. *J Antimicrob Chemother*. 2010. [PubMed 20876623](https://pubmed.ncbi.nlm.nih.gov/20876623/) — Persistent C. albicans colonisation and azole resistance mechanisms in APECED (limitation)
+44. Rautemaa R et al. Oral and oesophageal squamous cell carcinoma--a complication or component of autoimmune polyendocrinopathy-candidiasis-ectodermal dystrophy (APECED, APS-I). *Oral Oncol*. 2007. [PubMed 16997613](https://pubmed.ncbi.nlm.nih.gov/16997613/) — Oral and oesophageal squamous cell carcinoma in APECED (map context)

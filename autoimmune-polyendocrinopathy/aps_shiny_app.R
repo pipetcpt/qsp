@@ -1,880 +1,297 @@
-## ============================================================
-## APS / APECED QSP Shiny Dashboard
-## Autoimmune Polyendocrinopathy Syndrome (Type 1 / APECED)
+## =============================================================================
+## APS-1 / APECED — Shiny dashboard, v2
+## 자가면역 다발성 내분비병증 1형 (APECED) 인터랙티브 QSP 대시보드
 ##
-## Tabs:
-##  1. Patient Profile & Genetics
-##  2. Immunology Dashboard (AIRE, T cells, Tregs, AutoAb)
-##  3. PK Profiles (Drug concentrations)
-##  4. Endocrine Function (Cortisol, PTH, Ca, Glucose, T4, TSH)
-##  5. Clinical Endpoints (Organ function %, scores)
-##  6. Scenario Comparison
-##  7. Biomarker Monitoring (screening panel)
-## ============================================================
+## Sources aps_mrgsolve_model.R (single source of truth). v1 embedded its own
+## copy of the equations (which did not compile: compartments declared in both
+## $CMT and $INIT, rate = -2 doses) and needed shinydashboard, plotly, DT and
+## deSolve. This app uses base shiny + ggplot2.
+##
+## Run:  shiny::runApp("aps_shiny_app.R")
+##       Rscript -e 'shiny::runApp("aps_shiny_app.R", port = 8080)'
+##
+## Tabs: Patient · PK · Immunology (PD) · Endocrine · Clinical endpoints ·
+##       Scenario comparison · Biomarkers · Cohort & calibration · About
+## =============================================================================
 
 library(shiny)
-library(shinydashboard)
-library(mrgsolve)
-library(dplyr)
 library(ggplot2)
-library(tidyr)
-library(DT)
-library(plotly)
 
-## ── mrgsolve model code (embedded) ───────────────────────────
-MODEL_CODE <- '
-$PARAM
-AIRE_mut_sev  = 0.70
-k_AutoT_prod  = 0.005
-k_AutoT_clear = 0.10
-k_Treg_prod   = 0.020
-k_Treg_clear  = 0.08
-Emax_Treg     = 0.90
-EC50_Treg     = 5.0
-k_Ab_prod     = 0.003
-k_Ab_clear    = 0.003
-Adrenal_fn0   = 100.0
-k_adren_dest  = 0.002
-k_adren_repair= 0.0001
-Cortisol_basal= 12.0
-k_cort_clear  = 2.4
-ACTH_drive    = 1.5
-PTG_fn0       = 100.0
-k_PTG_dest    = 0.0015
-k_PTG_repair  = 0.0001
-PTH_basal     = 40.0
-k_PTH_clear   = 6.0
-Ca_normal     = 9.4
-k_Ca_clear    = 0.15
-Ca_GI_abs_rate= 1.2
-Ca_renal_frac = 0.95
-Beta_mass0    = 100.0
-k_beta_dest   = 0.003
-k_beta_repl   = 0.001
-Ins_max       = 600.0
-Ins_clear     = 0.10
-Glucose_basal = 90.0
-G_stim_half   = 110.0
-k_G_clear     = 0.05
-HGO_basal     = 4.5
-InsSens       = 1.0
-Thyroid_fn0   = 100.0
-k_thy_dest    = 0.0018
-k_thy_repair  = 0.0001
-FT4_normal    = 1.2
-k_T4_clear    = 0.077
-TSH_basal     = 2.0
-k_TSH_clear   = 0.083
-FT4_set       = 1.2
-HC_dose       = 0.0
-CsA_dose      = 0.0
-Aba_dose      = 0.0
-JAKi_dose     = 0.0
-IC50_CsA      = 150.0
-IC50_Aba      = 2.0
-IC50_RTX      = 5.0
-IC50_JAKi     = 8.0
-ka_HC         = 3.5
-F_HC          = 0.96
-k_HC_clear    = 16.0
-Vd_HC         = 35.0
-ka_CsA        = 2.0
-F_CsA         = 0.30
-k_CsA_clear   = 0.20
-F_Aba         = 0.79
-k_Aba_clear   = 0.017
-Vd_Aba        = 0.07
-k_RTX_clear   = 0.014
-ka_JAKi       = 6.0
-F_JAKi        = 0.74
-k_JAKi_clear  = 2.8
-Vd_JAKi       = 87.0
-
-$CMT
-AIRE_func AutoT_pool Treg_pool
-AutoAb_adren AutoAb_PTG AutoAb_beta AutoAb_thy
-Adrenal_fn Cortisol_c
-PTG_fn PTH_plasma Ca_serum
-Beta_mass Insulin_p Glucose_p
-Thyroid_fn TSH_plasma FT4_plasma
-Drug_CsA Drug_Aba Drug_RTX Drug_JAKi Drug_HC
-
-$INIT
-AIRE_func=0.3 AutoT_pool=2.0 Treg_pool=15.0
-AutoAb_adren=1.0 AutoAb_PTG=1.0 AutoAb_beta=1.0 AutoAb_thy=1.0
-Adrenal_fn=100.0 Cortisol_c=12.0
-PTG_fn=100.0 PTH_plasma=40.0 Ca_serum=9.4
-Beta_mass=100.0 Insulin_p=60.0 Glucose_p=90.0
-Thyroid_fn=100.0 TSH_plasma=2.0 FT4_plasma=1.2
-Drug_CsA=0 Drug_Aba=0 Drug_RTX=0 Drug_JAKi=0 Drug_HC=0
-
-$MAIN
-double AIRE_activity = 1.0 - AIRE_mut_sev;
-double E_CsA  = (Drug_CsA  > 0) ? Drug_CsA  / (IC50_CsA  + Drug_CsA)  : 0;
-double E_Aba  = (Drug_Aba  > 0) ? Drug_Aba  / (IC50_Aba  + Drug_Aba)  : 0;
-double E_RTX  = (Drug_RTX  > 0) ? Drug_RTX  / (IC50_RTX  + Drug_RTX)  : 0;
-double E_JAKi = (Drug_JAKi > 0) ? Drug_JAKi / (IC50_JAKi + Drug_JAKi) : 0;
-double Immuno_suppress = (1-0.85*E_CsA)*(1-0.80*E_Aba)*(1-0.80*E_RTX)*(1-0.70*E_JAKi);
-double Treg_ratio  = Treg_pool / (AutoT_pool + 0.01);
-double Treg_effect = Emax_Treg * Treg_ratio / (EC50_Treg + Treg_ratio);
-
-$ODE
-dxdt_AIRE_func = 0;
-double AutoT_prod = k_AutoT_prod * (1 + 4*(1 - (1.0-AIRE_mut_sev)));
-dxdt_AutoT_pool  = AutoT_prod - k_AutoT_clear * AutoT_pool * (1+Treg_effect) * Immuno_suppress;
-dxdt_Treg_pool   = k_Treg_prod*(1-AIRE_mut_sev) - k_Treg_clear*Treg_pool;
-double Ab_supp = 1 - 0.85*E_RTX;
-dxdt_AutoAb_adren = k_Ab_prod*AutoT_pool*Ab_supp - k_Ab_clear*AutoAb_adren;
-dxdt_AutoAb_PTG   = k_Ab_prod*AutoT_pool*Ab_supp - k_Ab_clear*AutoAb_PTG;
-dxdt_AutoAb_beta  = k_Ab_prod*AutoT_pool*Ab_supp - k_Ab_clear*AutoAb_beta;
-dxdt_AutoAb_thy   = k_Ab_prod*AutoT_pool*Ab_supp - k_Ab_clear*AutoAb_thy;
-double dAd = -(k_adren_dest*AutoAb_adren*AutoT_pool*(1-E_Aba*0.5)*(1-E_JAKi*0.4))
-             + k_adren_repair*Adrenal_fn;
-if(Adrenal_fn<=0&&dAd<0) dAd=0; if(Adrenal_fn>=100&&dAd>0) dAd=0;
-dxdt_Adrenal_fn = dAd;
-dxdt_Cortisol_c = Cortisol_basal*(Adrenal_fn/100.0)*ACTH_drive - k_cort_clear*Cortisol_c;
-double dPTG = -(k_PTG_dest*AutoAb_PTG*AutoT_pool*(1-E_Aba*0.5)) + k_PTG_repair*PTG_fn;
-if(PTG_fn<=0&&dPTG<0) dPTG=0; if(PTG_fn>=100&&dPTG>0) dPTG=0;
-dxdt_PTG_fn = dPTG;
-double PTH_stim = 1 + 2.0*(1-Ca_serum/Ca_normal);
-if(PTH_stim<0.1) PTH_stim=0.1;
-dxdt_PTH_plasma = PTH_basal*(PTG_fn/100.0)*PTH_stim - k_PTH_clear*PTH_plasma;
-double PTH_nr = PTH_plasma/PTH_basal;
-dxdt_Ca_serum = Ca_GI_abs_rate*PTH_nr + 0.5 - k_Ca_clear*Ca_serum*(1/Ca_renal_frac)/(PTH_nr+0.1);
-double dBeta = -(k_beta_dest*AutoAb_beta*AutoT_pool*(1-E_Aba*0.5)*(1-E_CsA*0.6))
-               + k_beta_repl*Beta_mass*(1-Beta_mass/100.0);
-if(Beta_mass<=0&&dBeta<0) dBeta=0; if(Beta_mass>=100&&dBeta>0) dBeta=0;
-dxdt_Beta_mass = dBeta;
-double Cortisol_eff = Cortisol_c + Drug_HC;
-double InsSens_eff = InsSens*(1-0.3*(1-(Cortisol_eff/Cortisol_basal>-1?1:Cortisol_eff/Cortisol_basal)));
-if(InsSens_eff<0.1) InsSens_eff=0.1;
-double Ins_sec = Ins_max*(Beta_mass/100.0)*(Glucose_p/(G_stim_half+Glucose_p));
-dxdt_Insulin_p = Ins_sec - Ins_clear*Insulin_p;
-dxdt_Glucose_p = HGO_basal*(1-0.7*(Insulin_p/(Insulin_p+80)))
-                 - k_G_clear*InsSens_eff*Insulin_p*Glucose_p/100.0;
-double dThy = -(k_thy_dest*AutoAb_thy*AutoT_pool*(1-E_JAKi*0.4)) + k_thy_repair*Thyroid_fn;
-if(Thyroid_fn<=0&&dThy<0) dThy=0; if(Thyroid_fn>=100&&dThy>0) dThy=0;
-dxdt_Thyroid_fn = dThy;
-double TSH_drive = 1 + 1.5*(TSH_plasma/TSH_basal-1); if(TSH_drive<0.1) TSH_drive=0.1;
-dxdt_FT4_plasma = FT4_normal*(Thyroid_fn/100.0)*TSH_drive - k_T4_clear*FT4_plasma;
-double TSH_prod = TSH_basal*(FT4_set/(FT4_plasma+0.01))*1.5; if(TSH_prod>50) TSH_prod=50;
-dxdt_TSH_plasma = TSH_prod - k_TSH_clear*TSH_plasma;
-dxdt_Drug_CsA  = (CsA_dose>0?ka_CsA*F_CsA*CsA_dose*1000/70.0:0) - k_CsA_clear*Drug_CsA;
-dxdt_Drug_Aba  = (Aba_dose>0?F_Aba*Aba_dose/(7*70*Vd_Aba):0) - k_Aba_clear*Drug_Aba;
-dxdt_Drug_RTX  = -k_RTX_clear*Drug_RTX;
-dxdt_Drug_JAKi = (JAKi_dose>0?ka_JAKi*F_JAKi*JAKi_dose/Vd_JAKi:0) - k_JAKi_clear*Drug_JAKi;
-dxdt_Drug_HC   = (HC_dose>0?ka_HC*F_HC*HC_dose/Vd_HC:0) - k_HC_clear*Drug_HC;
-
-$TABLE
-capture cortisol_total = Cortisol_c + Drug_HC;
-capture HbA1c_est = 3.31 + 0.0237*Glucose_p;
-capture APS_comps = (cortisol_total<3?1:0)+(Ca_serum<8.0?1:0)+(Glucose_p>200?1:0)+(TSH_plasma>10?1:0);
-'
-
-mod_global <- mcode("APS_SHINY", MODEL_CODE, quiet=TRUE)
-
-## ── Helper: run simulation ────────────────────────────────────
-run_sim <- function(params_list, sim_years=5) {
-  # RTX bolus events (every 6 months if dose > 0)
-  rtx_dose <- params_list[["RTX_dose"]]
-  ev_base <- ev(time=0, cmt=1, amt=0)  # dummy
-  if(!is.null(rtx_dose) && rtx_dose > 0) {
-    rtx_times <- seq(0, sim_years*365, by=180)
-    ev_rtx <- ev(cmt="Drug_RTX", amt=rtx_dose*1.7, time=rtx_times, rate=-2)
-    ev_base <- ev_base + ev_rtx
-  }
-
-  do.call(param, c(list(mod_global), params_list)) %>%
-    init(AIRE_func = 1 - params_list[["AIRE_mut_sev"]]) %>%
-    mrgsim(ev_base, end=sim_years*365, delta=14, obsonly=TRUE) %>%
-    as_tibble() %>%
-    mutate(Year = time / 365)
+.aps_app_dir <- local({
+  f <- tryCatch(normalizePath(sys.frame(1)$ofile), error = function(e) NULL)
+  if (!is.null(f)) dirname(f) else getwd()
+})
+if (!exists("aps_run")) {
+  options(aps.no_main = TRUE)
+  mf <- file.path(.aps_app_dir, "aps_mrgsolve_model.R")
+  if (!file.exists(mf)) mf <- "aps_mrgsolve_model.R"
+  source(mf, local = FALSE)
 }
 
-## ── Shiny UI ─────────────────────────────────────────────────
-ui <- dashboardPage(
-  skin = "purple",
-  dashboardHeader(title = "APS/APECED QSP Model", titleWidth = 280),
+theme_aps <- theme_bw(base_size = 12) +
+  theme(legend.position = "bottom", panel.grid.minor = element_blank(),
+        plot.title = element_text(face = "bold", size = 12))
+pal <- c("Untreated" = "#B0413E", "Treated" = "#1F6FB2")
+long <- function(d, vars, labels = vars, extra = "arm") {
+  do.call(rbind, lapply(seq_along(vars), function(i) {
+    x <- data.frame(AGE = d$AGE, var = labels[i], value = d[[vars[i]]])
+    if (extra %in% names(d)) x[[extra]] <- d[[extra]]
+    x }))
+}
+COMP <- c(DXC = "CMC", DXP = "Hypoparathyroidism", DXA = "Adrenal insufficiency",
+          DXT = "Hypothyroidism", DXB = "Type 1 diabetes")
 
-  dashboardSidebar(
-    width = 260,
-    sidebarMenu(
-      menuItem("Patient Profile", tabName="profile", icon=icon("user-md")),
-      menuItem("Immunology", tabName="immuno", icon=icon("shield-virus")),
-      menuItem("Drug PK", tabName="pk", icon=icon("pills")),
-      menuItem("Endocrine Function", tabName="endocrine", icon=icon("heartbeat")),
-      menuItem("Clinical Endpoints", tabName="endpoints", icon=icon("chart-line")),
-      menuItem("Scenario Comparison", tabName="scenario", icon=icon("balance-scale")),
-      menuItem("Biomarker Monitoring", tabName="biomarker", icon=icon("vial"))
+ui <- fluidPage(
+  titlePanel("APS-1 / APECED — QSP model v2 (자가면역 다발성 내분비병증 1형)"),
+  sidebarLayout(
+    sidebarPanel(width = 3,
+      h4("Patient"),
+      sliderInput("aire", "Residual AIRE function (0 = biallelic null)", 0, 1, 0, 0.05),
+      sliderInput("gen", "Overall severity (shared expansion multiplier)", 0.3, 3, 1, 0.05),
+      sliderInput("gm", "Mucosal type-1 response (CMC)", 0.1, 5, 1, 0.05),
+      sliderInput("gp", "Parathyroid-reactive expansion", 0.1, 5, 1, 0.05),
+      sliderInput("ga", "Adrenal-reactive expansion", 0.1, 5, 1, 0.05),
+      sliderInput("gt", "Thyroid-reactive expansion", 0.1, 5, 1, 0.05),
+      sliderInput("gb", "Beta-cell-reactive expansion", 0.1, 5, 1, 0.05),
+      sliderInput("p22", "Anti-IL-22 antibody propensity (0 = none)", 0, 2, 1, 0.05),
+      h4("Standard of care on diagnosis"),
+      checkboxInput("soc", "Replace each hormone when its deficiency is diagnosed", TRUE),
+      selectInput("pthmode", "Hypoparathyroidism therapy",
+                  c("Calcitriol + calcium (conventional)" = 0, "rhPTH(1-84) 100 ug/day" = 1,
+                    "Palopegteriparatide 18 ug/day" = 2)),
+      sliderInput("hc", "Hydrocortisone (mg/day)", 10, 30, 20, 2.5),
+      sliderInput("fc", "Fludrocortisone (mg/day)", 0, 0.2, 0.1, 0.025),
+      sliderInput("ctr", "Calcitriol (ug/day, conventional)", 0.25, 1.5, 0.5, 0.125),
+      sliderInput("casup", "Elemental calcium (mg/day, conventional)", 0, 3000, 1500, 250),
+      sliderInput("lt4", "Levothyroxine (ug/kg/day)", 0.8, 2.2, 1.6, 0.1),
+      sliderInput("ins", "Insulin (U/kg/day)", 0.2, 1.2, 0.6, 0.05),
+      h4("Immunomodulation / antifungal"),
+      sliderInput("rx", "Ruxolitinib (mg/day; 20 = 10 mg BID; 0 = none)", 0, 40, 0, 5),
+      sliderInput("rx_age", "Ruxolitinib from / to age (y)", 0, 60, c(20, 60), 0.5),
+      sliderInput("fl", "Fluconazole (mg/day; 0 = none)", 0, 400, 0, 50),
+      sliderInput("fl_age", "Fluconazole from / to age (y)", 0, 60, c(5, 10), 0.5),
+      sliderInput("rtx_age", "Rituximab 1 g x2 at age (y; 0 = none)", 0, 50, 0, 0.5),
+      sliderInput("horizon", "Follow-up to age (y)", 10, 60, 40, 1)
     ),
-    hr(),
-    tags$div(style="padding:10px; color:#ddd; font-size:11px;",
-      strong("About:"), br(),
-      "QSP model for Autoimmune Polyendocrinopathy Syndrome (APS Type 1 / APECED)",
-      br(), "20-ODE mrgsolve system",
-      br(), "Organ systems: Adrenal, PTG, Pancreas, Thyroid"
-    )
-  ),
-
-  dashboardBody(
-    tabItems(
-      ## ── TAB 1: Patient Profile ────────────────────────────
-      tabItem("profile",
-        fluidRow(
-          box(title="Genetic & Disease Parameters", status="purple", solidHeader=TRUE, width=4,
-            sliderInput("AIRE_mut", "AIRE Mutation Severity (0=none, 1=complete loss)",
-                        min=0, max=1, value=0.70, step=0.05),
-            selectInput("APS_type", "APS Type",
-                        c("APS Type 1 (APECED — AIRE mutation)"="1",
-                          "APS Type 2 (Schmidt — HLA-DR3/4)"="2",
-                          "APS Type 3 (Thyroid + T1DM)"="3")),
-            numericInput("sim_years", "Simulation Duration (years)", value=5, min=1, max=20),
-            actionButton("run_btn", "▶ Run Simulation", class="btn-success btn-lg", width="100%")
-          ),
-          box(title="HLA & Genetics", status="info", solidHeader=TRUE, width=4,
-            selectInput("HLA_type", "HLA Haplotype",
-                        c("HLA-DR3/DQ2 (High risk)"="DR3DQ2",
-                          "HLA-DR4/DQ8 (Moderate risk)"="DR4DQ8",
-                          "HLA-DR3/DR4 (Highest risk)"="DR3DR4",
-                          "Non-risk HLA"="none")),
-            selectInput("AIRE_variant", "AIRE Mutation Type",
-                        c("R257X (Finnish founder, severe)"="R257X",
-                          "IVS13+1G>C (British founder)"="IVS13",
-                          "964del13 (severe)"="del13",
-                          "R139X (moderate)"="R139X",
-                          "Novel missense (mild)"="novel_mild")),
-            checkboxGroupInput("components_present", "Components Present at Diagnosis",
-                               c("Chronic Mucocutaneous Candidiasis"="CMC",
-                                 "Hypoparathyroidism"="HP",
-                                 "Addison's Disease"="AD",
-                                 "T1DM"="T1DM", "Hashimoto's"="HASH"))
-          ),
-          box(title="Patient Characteristics", status="warning", solidHeader=TRUE, width=4,
-            numericInput("pt_age", "Patient Age (years)", value=12, min=1, max=70),
-            selectInput("pt_sex", "Sex", c("Female"="F","Male"="M")),
-            numericInput("pt_weight", "Body Weight (kg)", value=55, min=10, max=150),
-            numericInput("pt_height", "Height (cm)", value=160, min=80, max=210),
-            verbatimTextOutput("pt_summary")
-          )
-        ),
-        fluidRow(
-          box(title="APS1 Disease Criteria & Timeline", status="primary", solidHeader=TRUE, width=12,
-            plotlyOutput("disease_timeline", height="300px")
-          )
-        )
-      ),
-
-      ## ── TAB 2: Immunology Dashboard ────────────────────────
-      tabItem("immuno",
-        fluidRow(
-          box(title="Immunosuppressant Settings", status="purple", solidHeader=TRUE, width=3,
-            sliderInput("CsA_dose",  "Cyclosporine A (mg/kg/day)", 0, 10, 0, step=0.5),
-            sliderInput("Aba_dose",  "Abatacept SC (mg/week)", 0, 250, 0, step=25),
-            sliderInput("RTX_dose",  "Rituximab IV (mg/m², q6mo)", 0, 500, 0, step=50),
-            sliderInput("JAKi_dose", "Tofacitinib (mg/day)", 0, 20, 0, step=1)
-          ),
-          tabBox(title="Immune System Dynamics", width=9,
-            tabPanel("T Cells & Tregs",
-              plotlyOutput("plot_tcells", height="380px")),
-            tabPanel("Autoantibodies",
-              plotlyOutput("plot_autoAb", height="380px")),
-            tabPanel("Treg:AutoT Ratio",
-              plotlyOutput("plot_treg_ratio", height="380px"))
-          )
-        ),
-        fluidRow(
-          box(title="Drug Effect Summary", status="info", solidHeader=TRUE, width=12,
-            tableOutput("drug_effect_table")
-          )
-        )
-      ),
-
-      ## ── TAB 3: Drug PK ─────────────────────────────────────
-      tabItem("pk",
-        fluidRow(
-          box(title="Hormone Replacement PK", status="yellow", solidHeader=TRUE, width=3,
-            sliderInput("HC_dose",  "Hydrocortisone (mg/day)", 0, 40, 20, step=2.5),
-            sliderInput("FC_dose_ui", "Fludrocortisone (µg/day)", 0, 300, 100, step=25),
-            sliderInput("Ca_supp",  "Calcium Supplement (mg/day)", 0, 3000, 1000, step=250),
-            sliderInput("LT4_dose", "Levothyroxine (µg/day)", 0, 200, 75, step=12.5)
-          ),
-          tabBox(title="Plasma Concentration vs Time", width=9,
-            tabPanel("HC / Cortisol", plotlyOutput("plot_pk_hc", height="380px")),
-            tabPanel("Immunosuppressants", plotlyOutput("plot_pk_immuno", height="380px")),
-            tabPanel("Summary PK Table", DTOutput("pk_table"))
-          )
-        )
-      ),
-
-      ## ── TAB 4: Endocrine Function ──────────────────────────
-      tabItem("endocrine",
-        fluidRow(
-          box(title="Reference Ranges", status="success", solidHeader=TRUE, width=3,
-            tags$table(class="table table-condensed",
-              tags$thead(tags$tr(tags$th("Marker"), tags$th("Normal Range"))),
-              tags$tbody(
-                tags$tr(tags$td("Cortisol (AM)"), tags$td("8–20 µg/dL")),
-                tags$tr(tags$td("PTH"), tags$td("15–65 pg/mL")),
-                tags$tr(tags$td("Ca²⁺ (total)"), tags$td("8.5–10.5 mg/dL")),
-                tags$tr(tags$td("Glucose (fasting)"), tags$td("70–100 mg/dL")),
-                tags$tr(tags$td("HbA1c"), tags$td("<5.7%")),
-                tags$tr(tags$td("TSH"), tags$td("0.4–4.0 mIU/L")),
-                tags$tr(tags$td("Free T4"), tags$td("0.8–1.8 ng/dL"))
-              )
-            ),
-            hr(),
-            verbatimTextOutput("current_values_txt")
-          ),
-          tabBox(title="Endocrine Biomarkers", width=9,
-            tabPanel("HPA Axis (Cortisol/ACTH)",
-              plotlyOutput("plot_hpa", height="380px")),
-            tabPanel("Parathyroid / Calcium",
-              plotlyOutput("plot_ptg", height="380px")),
-            tabPanel("Pancreas / Glucose",
-              plotlyOutput("plot_pancreas", height="380px")),
-            tabPanel("Thyroid (TSH / T4)",
-              plotlyOutput("plot_thyroid", height="380px"))
-          )
-        )
-      ),
-
-      ## ── TAB 5: Clinical Endpoints ──────────────────────────
-      tabItem("endpoints",
-        fluidRow(
-          valueBoxOutput("vbox_adrenal", width=3),
-          valueBoxOutput("vbox_PTG", width=3),
-          valueBoxOutput("vbox_beta", width=3),
-          valueBoxOutput("vbox_thyroid", width=3)
-        ),
-        fluidRow(
-          box(title="Organ Function Over Time (%)", status="primary", solidHeader=TRUE, width=8,
-            plotlyOutput("plot_organ_fn", height="380px")),
-          box(title="Disease Burden Score", status="danger", solidHeader=TRUE, width=4,
-            plotlyOutput("plot_aps_score", height="380px"))
-        ),
-        fluidRow(
-          box(title="Endpoint Summary at Simulation End", status="info", solidHeader=TRUE, width=12,
-            DTOutput("endpoint_table")
-          )
-        )
-      ),
-
-      ## ── TAB 6: Scenario Comparison ─────────────────────────
-      tabItem("scenario",
-        fluidRow(
-          box(title="Predefined Scenarios", status="purple", solidHeader=TRUE, width=12,
-            checkboxGroupInput("scen_select", "Select Scenarios to Compare",
-                               inline=TRUE,
-                               choices=c(
-                                 "1. Natural History (Severe)"="s1",
-                                 "2. HRT Only"="s2",
-                                 "3. HRT + CsA"="s3",
-                                 "4. HRT + Abatacept"="s4",
-                                 "5. HRT + Rituximab"="s5",
-                                 "6. HRT + JAKi"="s6",
-                                 "7. Early Intervention"="s7"
-                               ),
-                               selected=c("s1","s2","s4"))
-          )
-        ),
-        fluidRow(
-          tabBox(title="Comparison Plots", width=12,
-            tabPanel("Organ Function", plotlyOutput("comp_organ", height="420px")),
-            tabPanel("Autoantibodies", plotlyOutput("comp_ab", height="420px")),
-            tabPanel("Metabolic",      plotlyOutput("comp_meta", height="420px")),
-            tabPanel("Summary Table",  DTOutput("comp_table"))
-          )
-        )
-      ),
-
-      ## ── TAB 7: Biomarker Monitoring ────────────────────────
-      tabItem("biomarker",
-        fluidRow(
-          box(title="Annual Screening Panel (APS1)", status="warning", solidHeader=TRUE, width=12,
-            p("APS1 requires lifelong annual screening for development of additional disease components."),
-            fluidRow(
-              column(6,
-                tags$table(class="table table-bordered table-hover",
-                  tags$thead(tags$tr(
-                    tags$th("Biomarker"), tags$th("Purpose"), tags$th("Frequency"),
-                    tags$th("Action Threshold")
-                  )),
-                  tags$tbody(
-                    tags$tr(tags$td("Anti-21-OH Ab (IgG)"), tags$td("Addison's risk"),
-                            tags$td("Annual"), tags$td(">1 U/mL: monitor cortisol")),
-                    tags$tr(tags$td("Anti-NALP5 Ab"), tags$td("Hypoparathyroidism risk"),
-                            tags$td("Annual"), tags$td(">10 U/mL: measure Ca, PTH")),
-                    tags$tr(tags$td("Anti-GAD65 Ab"), tags$td("T1DM risk"),
-                            tags$td("Annual"), tags$td(">5 U/mL: OGTT")),
-                    tags$tr(tags$td("Anti-TPO / TG Ab"), tags$td("Thyroid disease"),
-                            tags$td("Annual"), tags$td(">34 IU/mL: TSH")),
-                    tags$tr(tags$td("Anti-IFN-α Ab"), tags$td("APS1 pathognomonic"),
-                            tags$td("At diagnosis"), tags$td("Present: confirms APS1")),
-                    tags$tr(tags$td("Anti-Parietal cell Ab"), tags$td("Gastric atrophy"),
-                            tags$td("2-yearly"), tags$td("Positive: B12 screen")),
-                    tags$tr(tags$td("Anti-17α-OH Ab"), tags$td("POI/Hypogonadism"),
-                            tags$td("Annual"), tags$td("Positive: LH/FSH/estradiol"))
-                  )
-                )
-              ),
-              column(6,
-                plotlyOutput("biomarker_radar", height="350px")
-              )
-            )
-          )
-        ),
-        fluidRow(
-          box(title="Autoantibody Dynamics Simulation", status="info", solidHeader=TRUE, width=12,
-            plotlyOutput("biomarker_trend", height="380px")
-          )
-        )
-      )
+    mainPanel(width = 9,
+      tabsetPanel(
+        tabPanel("Patient",
+          fluidRow(column(5, h4("Components and onset ages"), tableOutput("profile")),
+                   column(7, plotOutput("p_overview", height = 380))),
+          p("Untreated arm: same patient without hormone replacement or immunomodulation.")),
+        tabPanel("PK",
+          selectInput("pkdrug", "Drug (7 days of discrete dosing in an adult with destroyed adrenal and parathyroid glands)",
+                      c("Hydrocortisone 10/5/5 mg" = "hc", "rhPTH(1-84) 100 ug SC daily" = "rhpth",
+                        "Palopegteriparatide 18 ug SC daily" = "palo", "Ruxolitinib 10 mg BID" = "rux",
+                        "Fluconazole 100 mg daily" = "fluc", "Levothyroxine 112 ug daily" = "lt4",
+                        "Rituximab 1 g x2" = "rtx")),
+          plotOutput("p_pk", height = 420), tableOutput("pk_tab")),
+        tabPanel("Immunology (PD)",
+          plotOutput("p_imm", height = 420), plotOutput("p_ifn", height = 280)),
+        tabPanel("Endocrine",
+          plotOutput("p_glands", height = 300), plotOutput("p_endo", height = 520)),
+        tabPanel("Clinical endpoints",
+          p("Diagnosis: adrenal insufficiency when daily mean cortisol < 5 ug/dL; hypoparathyroidism when calcium < 8.4 mg/dL; ",
+            "hypothyroidism when TSH > 10 mIU/L; type 1 diabetes when HbA1c >= 6.5 %; CMC when oral Candida burden > 0.5."),
+          tableOutput("clin_tab"), plotOutput("p_comp", height = 300)),
+        tabPanel("Scenario comparison",
+          actionButton("run_sc", "Run the 9 reference scenarios (birth to age 40)"),
+          plotOutput("p_sc", height = 460), tableOutput("sc_tab")),
+        tabPanel("Biomarkers",
+          plotOutput("p_bio", height = 420),
+          sliderInput("bio_age", "Screening panel at age (y)", 0, 60, 10, 0.5),
+          tableOutput("bio_tab")),
+        tabPanel("Cohort & calibration",
+          p("Runs the full calibration suite (virtual population of 500 patients followed from birth, ~ 20 s)."),
+          actionButton("run_cal", "Run calibration"),
+          tableOutput("cal_sum"), plotOutput("p_cal", height = 380), tableOutput("cal_tab")),
+        tabPanel("About",
+          h4("Model"),
+          p("44 ODE states in days from birth. Under AIRE deficiency, escaped autoreactive T-cell clones against the adrenal cortex, ",
+            "parathyroid, beta cells and thyroid, and a mucosal type-1 (IFN-gamma) response, expand logistically at patient-specific rates. ",
+            "Their IFN-gamma-dependent activity destroys each gland (thyroid: also reversible inflammatory hypofunction). ",
+            "Cortisol-ACTH feedback with CBG-saturable clearance, renin-aldosterone, PTH-calcium-phosphate-calcitriol with ",
+            "PTH-dependent renal calcium handling, thyroid T4-TSH feedback and HbA1c follow. Oral candidiasis grows when IFN-gamma ",
+            "barrier damage and IL-22-neutralising autoantibodies make the mucosa susceptible. Drugs: hydrocortisone, fludrocortisone, ",
+            "calcitriol + calcium, rhPTH(1-84), palopegteriparatide, levothyroxine, insulin, ruxolitinib, fluconazole, rituximab."),
+          p("See README.md, aps_validation_report.md and aps_calibration.csv for sources, checks and limitations. ",
+            "Research and teaching use only; not for clinical decisions.")))
     )
   )
 )
 
-## ── Shiny Server ─────────────────────────────────────────────
 server <- function(input, output, session) {
 
-  ## Reactive simulation (single scenario from sliders)
-  sim_result <- eventReactive(input$run_btn, {
-    withProgress(message="Running ODE simulation...", value=0.5, {
-      plist <- list(
-        AIRE_mut_sev = input$AIRE_mut,
-        HC_dose      = input$HC_dose,
-        CsA_dose     = input$CsA_dose,
-        Aba_dose     = input$Aba_dose,
-        RTX_dose     = input$RTX_dose,
-        JAKi_dose    = input$JAKi_dose
-      )
-      run_sim(plist, sim_years=input$sim_years)
-    })
-  }, ignoreNULL=FALSE)
-
-  ## Pre-run defaults on startup
-  observe({
-    if(is.null(sim_result())) {
-      run_sim(list(AIRE_mut_sev=0.70, HC_dose=20, CsA_dose=0,
-                   Aba_dose=0, RTX_dose=0, JAKi_dose=0), sim_years=5)
-    }
+  par_r <- reactive({
+    p <- c(aps_ref_par(), AIRE = input$aire, GEN = input$gen, GM = input$gm, GP = input$gp, GA = input$ga,
+           GT = input$gt, GB = input$gb, P22 = input$p22)
+    p
   })
-
-  ## Patient summary text
-  output$pt_summary <- renderText({
-    bmi <- input$pt_weight / (input$pt_height/100)^2
-    paste0("Age: ", input$pt_age, " yr  |  Sex: ", input$pt_sex, "\n",
-           "BMI: ", round(bmi,1), " kg/m²\n",
-           "AIRE severity: ", round(input$AIRE_mut*100,0), "% function lost\n",
-           "Components present: ", length(input$components_present))
+  treat_r <- reactive({
+    t <- list(SOC = as.numeric(input$soc), PTHMODE = as.numeric(input$pthmode),
+              SOC_HC = input$hc, SOC_FC = input$fc, SOC_CTR = input$ctr, SOC_CA = input$casup,
+              SOC_LT4 = input$lt4, SOC_INS = input$ins)
+    if (input$rx > 0) t <- c(t, RXD = input$rx, RX_ON = input$rx_age[1] * YR, RX_OFF = input$rx_age[2] * YR)
+    if (input$fl > 0) t <- c(t, FLD = input$fl, FL_ON = input$fl_age[1] * YR, FL_OFF = input$fl_age[2] * YR)
+    t
   })
-
-  ## Disease timeline plot
-  output$disease_timeline <- renderPlotly({
-    df <- sim_result()
-    if(is.null(df)) return(NULL)
-    df_long <- df %>%
-      pivot_longer(c(Adrenal_fn, PTG_fn, Beta_mass, Thyroid_fn),
-                   names_to="Organ", values_to="Fn") %>%
-      mutate(Organ = recode(Organ,
-        "Adrenal_fn"="Adrenal", "PTG_fn"="Parathyroid",
-        "Beta_mass"="Beta Cells", "Thyroid_fn"="Thyroid"))
-    p <- ggplot(df_long, aes(Year, Fn, color=Organ)) +
-      geom_line(size=1.2) +
-      geom_hline(yintercept=c(20,50), linetype=c("dashed","dotted"),
-                 color=c("red","orange"), alpha=0.6) +
-      scale_color_brewer(palette="Set1") +
-      labs(title="Organ Function Timeline", x="Years", y="Function (%)") +
-      theme_bw(base_size=12)
-    ggplotly(p)
+  ev_r <- reactive(if (input$rtx_age > 0) aps_rtx(input$rtx_age * YR) else NULL)
+  sim_r <- reactive({
+    end <- input$horizon * YR
+    tr <- aps_run(par = c(par_r(), treat_r()), events = ev_r(), end = end, delta = 30)
+    un <- aps_run(par = c(par_r(), SOC = 0), end = end, delta = 30)
+    tr$arm <- "Treated"; un$arm <- "Untreated"
+    rbind(tr, un)
   })
+  tr_r <- reactive({ s <- sim_r(); s[s$arm == "Treated", ] })
 
-  ## T cells & Tregs
-  output$plot_tcells <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    df_long <- df %>%
-      pivot_longer(c(AutoT_pool, Treg_pool), names_to="Cell", values_to="Count") %>%
-      mutate(Cell = recode(Cell, "AutoT_pool"="Autoreactive T", "Treg_pool"="Regulatory T (Treg)"))
-    p <- ggplot(df_long, aes(Year, Count, color=Cell)) +
-      geom_line(size=1.3) +
-      scale_color_manual(values=c("#E63946","#2196F3")) +
-      labs(x="Years", y="Cells/µL", title="T Cell Dynamics") + theme_bw(base_size=12)
-    ggplotly(p)
-  })
-
-  ## Autoantibodies
-  output$plot_autoAb <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    df_long <- df %>%
-      pivot_longer(c(AutoAb_adren,AutoAb_PTG,AutoAb_beta,AutoAb_thy),
-                   names_to="Ab", values_to="Titer") %>%
-      mutate(Ab = recode(Ab,
-        "AutoAb_adren"="Anti-21-OH","AutoAb_PTG"="Anti-NALP5",
-        "AutoAb_beta"="Anti-GAD65","AutoAb_thy"="Anti-TPO"))
-    p <- ggplot(df_long, aes(Year, Titer, color=Ab)) +
-      geom_line(size=1.2) +
-      scale_color_manual(values=c("#FF6B35","#004E89","#1A936F","#C9184A")) +
-      labs(x="Years", y="Titer (U/mL)", title="Autoantibody Dynamics") + theme_bw(base_size=12)
-    ggplotly(p)
-  })
-
-  ## Treg:AutoT ratio
-  output$plot_treg_ratio <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    df2 <- df %>% mutate(Ratio = Treg_pool / (AutoT_pool + 0.01))
-    p <- ggplot(df2, aes(Year, Ratio)) +
-      geom_line(size=1.5, color="#9C27B0") +
-      geom_hline(yintercept=5, linetype="dashed", color="green", alpha=0.7) +
-      labs(x="Years", y="Treg:AutoT Ratio",
-           title="Treg:Autoreactive T Ratio (>5 protective)",
-           subtitle="Dashed: protective threshold") + theme_bw(base_size=12)
-    ggplotly(p)
-  })
-
-  ## Drug effect table
-  output$drug_effect_table <- renderTable({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    last <- tail(df, 1)
-    data.frame(
-      Drug = c("Cyclosporine A","Abatacept","Rituximab","Tofacitinib","Hydrocortisone"),
-      `Plasma Conc` = c(
-        paste0(round(last$Drug_CsA,1)," ng/mL"),
-        paste0(round(last$Drug_Aba,2)," µg/mL"),
-        paste0(round(last$Drug_RTX,2)," µg/mL"),
-        paste0(round(last$Drug_JAKi,1)," ng/mL"),
-        paste0(round(last$Drug_HC,2)," µg/dL")
-      ),
-      `IC50/Target` = c("150 ng/mL","2 µg/mL","5 µg/mL","8 ng/mL","GR agonist"),
-      `Mechanism` = c("Calcineurin inhibition","CD28/B7 blockade",
-                       "CD20 B cell depletion","JAK1/3 inhibition",
-                       "GR activation → anti-inflam")
-    )
-  })
-
-  ## HC PK plot
-  output$plot_pk_hc <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    df2 <- df %>% mutate(Cortisol_total = cortisol_total)
-    p <- ggplot(df2, aes(Year)) +
-      geom_line(aes(y=Cortisol_c, color="Endogenous Cortisol"), size=1.2) +
-      geom_line(aes(y=Drug_HC,    color="HC (exogenous)"), size=1.2) +
-      geom_line(aes(y=Cortisol_total, color="Total Cortisol"), size=1.5, linetype="dashed") +
-      geom_hline(yintercept=c(3,8,20), linetype="dotted",
-                 color=c("red","orange","green"), alpha=0.7) +
-      scale_color_manual(values=c("#E63946","#2196F3","#1B4332")) +
-      labs(x="Years", y="Cortisol (µg/dL)",
-           title="Cortisol — Endogenous + HC Replacement",
-           subtitle="Red=adrenal failure threshold; Green=normal range") + theme_bw(base_size=12)
-    ggplotly(p)
-  })
-
-  ## Immunosuppressant PK
-  output$plot_pk_immuno <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    df_long <- df %>%
-      pivot_longer(c(Drug_CsA, Drug_Aba, Drug_JAKi),
-                   names_to="Drug", values_to="Conc") %>%
-      mutate(Drug = recode(Drug, "Drug_CsA"="CsA (ng/mL)",
-                           "Drug_Aba"="Abatacept (µg/mL×10)",
-                           "Drug_JAKi"="Tofacitinib (ng/mL)"))
-    p <- ggplot(df_long, aes(Year, Conc, color=Drug)) +
-      geom_line(size=1.2) +
-      scale_color_brewer(palette="Dark2") +
-      labs(x="Years", y="Concentration", title="Immunosuppressant Drug Concentrations") +
-      theme_bw(base_size=12)
-    ggplotly(p)
-  })
-
-  ## PK summary table
-  output$pk_table <- renderDT({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    df %>%
-      filter(time %% 182 < 14) %>%
-      select(Year, Drug_HC, Drug_CsA, Drug_Aba, Drug_RTX, Drug_JAKi) %>%
-      mutate(across(where(is.numeric), ~round(., 2))) %>%
-      rename("Year"=Year, "HC (µg/dL)"=Drug_HC, "CsA (ng/mL)"=Drug_CsA,
-             "Aba (µg/mL)"=Drug_Aba, "RTX (µg/mL)"=Drug_RTX, "JAKi (ng/mL)"=Drug_JAKi) %>%
-      datatable(options=list(pageLength=10))
-  })
-
-  ## HPA axis plot
-  output$plot_hpa <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    p <- ggplot(df, aes(Year)) +
-      geom_line(aes(y=cortisol_total, color="Cortisol (µg/dL)"), size=1.3) +
-      geom_ribbon(aes(ymin=8, ymax=20), fill="green", alpha=0.1) +
-      labs(x="Years", y="Cortisol (µg/dL)",
-           title="HPA Axis — Cortisol Dynamics",
-           subtitle="Green shading: normal range (8-20 µg/dL)") + theme_bw(base_size=12)
-    ggplotly(p)
-  })
-
-  ## PTG/Ca plot
-  output$plot_ptg <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    p <- ggplot(df, aes(Year)) +
-      geom_line(aes(y=PTH_plasma/10, color="PTH/10 (pg/mL)"), size=1.3) +
-      geom_line(aes(y=Ca_serum, color="Ca²⁺ (mg/dL)"), size=1.3) +
-      geom_hline(yintercept=c(8.5, 10.5), linetype="dashed", color=c("red","red"), alpha=0.5) +
-      geom_ribbon(aes(ymin=8.5, ymax=10.5), fill="blue", alpha=0.08) +
-      scale_color_manual(values=c("#E63946","#2196F3")) +
-      labs(x="Years", y="Value", title="Parathyroid & Calcium",
-           subtitle="Blue shading: normal Ca range (8.5-10.5 mg/dL)") + theme_bw(base_size=12)
-    ggplotly(p)
-  })
-
-  ## Pancreas/glucose
-  output$plot_pancreas <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    p <- ggplot(df, aes(Year)) +
-      geom_line(aes(y=Glucose_p, color="Glucose (mg/dL)"), size=1.3) +
-      geom_line(aes(y=HbA1c_est*10, color="HbA1c×10 (%)"), size=1.3, linetype="dashed") +
-      geom_hline(yintercept=c(70,180), linetype="dotted", color=c("red","orange"), alpha=0.5) +
-      scale_color_manual(values=c("#4CAF50","#FF9800")) +
-      labs(x="Years", y="Value", title="Pancreatic Function — Glucose & HbA1c") + theme_bw(base_size=12)
-    ggplotly(p)
-  })
-
-  ## Thyroid
-  output$plot_thyroid <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    p <- ggplot(df, aes(Year)) +
-      geom_line(aes(y=TSH_plasma, color="TSH (mIU/L)"), size=1.3) +
-      geom_line(aes(y=FT4_plasma*10, color="FT4×10 (ng/dL)"), size=1.3) +
-      geom_ribbon(aes(ymin=0.4, ymax=4.0), fill="green", alpha=0.08) +
-      scale_color_manual(values=c("#9C27B0","#FF5722")) +
-      labs(x="Years", y="Value", title="Thyroid — TSH & Free T4",
-           subtitle="Green: normal TSH range (0.4-4.0 mIU/L)") + theme_bw(base_size=12)
-    ggplotly(p)
-  })
-
-  ## Value boxes (final time point)
-  make_status_box <- function(val, threshold, label, icon_name, above_bad=FALSE) {
-    status_ok  <- ifelse(above_bad, val <= threshold, val >= threshold)
-    valueBox(paste0(round(val,0),"%"), label, icon=icon(icon_name),
-             color=ifelse(status_ok, "green", "red"))
+  onset_tab <- function(d) {
+    e <- d[nrow(d), ]; T <- max(d$time)
+    data.frame(Component = unname(COMP),
+               `Onset age (y)` = sapply(names(COMP), function(k) if (e[[k]] > 1e-8) sprintf("%.1f", (T - e[[k]]) / YR) else "not by end"),
+               check.names = FALSE)
   }
-
-  output$vbox_adrenal  <- renderValueBox({
-    df <- sim_result(); val <- ifelse(is.null(df), NA, tail(df$Adrenal_fn,1))
-    valueBox(paste0(round(val,0),"%"), "Adrenal Function",
-             icon=icon("capsules"), color=ifelse(val > 20,"green","red"))
+  output$profile <- renderTable({
+    d <- tr_r(); e <- d[nrow(d), ]
+    rbind(onset_tab(d),
+          data.frame(Component = c("Components at end of follow-up", "Anti-IFN-omega (index)", "Anti-IL-22 (index)"),
+                     `Onset age (y)` = c(e$NCOMP, sprintf("%.0f", e$AIFN), sprintf("%.0f", e$AI22)), check.names = FALSE))
   })
-  output$vbox_PTG <- renderValueBox({
-    df <- sim_result(); val <- ifelse(is.null(df), NA, tail(df$PTG_fn,1))
-    valueBox(paste0(round(val,0),"%"), "Parathyroid Function",
-             icon=icon("skull-crossbones"), color=ifelse(val > 20,"green","red"))
-  })
-  output$vbox_beta <- renderValueBox({
-    df <- sim_result(); val <- ifelse(is.null(df), NA, tail(df$Beta_mass,1))
-    valueBox(paste0(round(val,0),"%"), "Beta Cell Mass",
-             icon=icon("syringe"), color=ifelse(val > 20,"green","red"))
-  })
-  output$vbox_thyroid <- renderValueBox({
-    df <- sim_result(); val <- ifelse(is.null(df), NA, tail(df$Thyroid_fn,1))
-    valueBox(paste0(round(val,0),"%"), "Thyroid Function",
-             icon=icon("heartbeat"), color=ifelse(val > 20,"green","red"))
+  output$p_overview <- renderPlot({
+    d <- tr_r()
+    x <- long(d, c("ADR","PTG","THY","BET","CAN"), c("Adrenal cortex","Parathyroid","Thyroid","Beta cells","Oral Candida burden"))
+    ggplot(x, aes(AGE, value, colour = var)) + geom_line(linewidth = 0.9) +
+      labs(x = "Age (y)", y = "Fraction of normal / burden", colour = NULL, title = "Gland mass and Candida burden") + theme_aps
   })
 
-  ## Organ function plot
-  output$plot_organ_fn <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    df_long <- df %>%
-      pivot_longer(c(Adrenal_fn, PTG_fn, Beta_mass, Thyroid_fn),
-                   names_to="Organ", values_to="Fn") %>%
-      mutate(Organ = recode(Organ,
-        "Adrenal_fn"="Adrenal","PTG_fn"="Parathyroid",
-        "Beta_mass"="Beta Cells","Thyroid_fn"="Thyroid"))
-    p <- ggplot(df_long, aes(Year, Fn, color=Organ, fill=Organ)) +
-      geom_line(size=1.4) +
-      geom_hline(yintercept=20, linetype="dashed", color="red", alpha=0.6) +
-      scale_color_manual(values=c("#E63946","#2196F3","#4CAF50","#FF9800")) +
-      labs(x="Years", y="Function (%)", title="Target Organ Function") + theme_bw(base_size=12)
-    ggplotly(p)
+  output$p_pk <- renderPlot({
+    ini <- aps_adult_state(25)
+    reg <- list(HC = 20, FC = 0.1, CTR = 0.5, CASUP = 1500, LT4 = 112, INS = 42)
+    dr <- input$pkdrug
+    if (dr == "hc") reg$HC <- 0
+    if (dr %in% c("rhpth", "palo")) { reg$CTR <- 0; reg$CASUP <- 0 }
+    if (dr == "lt4") reg$LT4 <- 0
+    days <- if (dr %in% c("rtx")) 180 else if (dr %in% c("lt4", "palo", "fluc")) 28 else 7
+    o <- aps_adult_run(ini, reg, days = days, delta = if (days > 30) 1 else 1 / 48, events = aps_pk_events(dr, days))
+    v <- switch(dr, hc = c("COR","ACTH"), rhpth = c("PTH","CA"), palo = c("P34","CA"), rux = c("RUXC","IFNG"),
+                fluc = c("FLUC","CAN"), lt4 = c("FT4","TSH"), rtx = c("RTXC","BC"))
+    lab <- switch(dr, hc = c("Cortisol (ug/dL)","ACTH (pg/mL)"), rhpth = c("Intact PTH (pg/mL)","Calcium (mg/dL)"),
+                  palo = c("PTH(1-34), PTH(1-84)-equivalent (pg/mL)","Calcium (mg/dL)"), rux = c("Ruxolitinib (ng/mL)","IFN-gamma activity (% max)"),
+                  fluc = c("Fluconazole (mg/L)","Oral Candida burden"), lt4 = c("Free T4 (ng/dL)","TSH (mIU/L)"),
+                  rtx = c("Rituximab (mg/L)","B cells (% normal)"))
+    o$AGE <- o$time
+    x <- long(o, v, lab)
+    ggplot(x, aes(AGE, value)) + geom_line(colour = "#1F6FB2", linewidth = 0.8) + facet_wrap(~var, scales = "free_y", ncol = 1) +
+      labs(x = "Days", y = NULL) + theme_aps
+  })
+  output$pk_tab <- renderTable({
+    data.frame(Drug = c("Hydrocortisone", "rhPTH(1-84)", "Palopegteriparatide", "Ruxolitinib", "Fluconazole", "Levothyroxine", "Rituximab"),
+               Parameters = c("ka 40/day, F 0.96, V 30 L, CBG-saturable CL (13.5 mg/day endogenous at 9 ug/dL)",
+                              "SC F 0.53, absorption t1/2 3 h, CL ~ 61 L/h",
+                              "prodrug depot t1/2 60 h, PTH(1-34) CL ~ 62 L/h, x2.3 molar equivalence to PTH(1-84)",
+                              "F 0.95, V 72 L, t1/2 ~ 3 h, IC50 for IFN-gamma signalling 30 ng/mL (assumption)",
+                              "F 0.9, V 0.7 L/kg, t1/2 30 h, kill EC50 1 mg/L",
+                              "F 0.75, FT4 t1/2 7 days",
+                              "V 5 L, t1/2 20 days; B-cell kill EC50 1 mg/L, repletion t1/2 60 days"))
   })
 
-  ## APS disease score
-  output$plot_aps_score <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    p <- ggplot(df, aes(Year, APS_comps)) +
-      geom_step(size=1.5, color="#E63946") +
-      scale_y_continuous(breaks=0:4) +
-      labs(x="Years", y="Active Components", title="APS Disease Burden Score",
-           subtitle="0=remission, 4=all four major organs failing") + theme_bw(base_size=12)
-    ggplotly(p)
+  output$p_imm <- renderPlot({
+    d <- tr_r()
+    x <- long(d, c("EM","EP","EA","ET","EB"), c("Mucosal type-1","Parathyroid","Adrenal","Thyroid","Beta cell"))
+    ggplot(x, aes(AGE, value, colour = var)) + geom_line(linewidth = 0.9) + scale_y_log10(limits = c(1e-4, 1.2)) +
+      labs(x = "Age (y)", y = "Autoreactive effector pool (fraction of maximum, log)", colour = NULL,
+           title = "Expansion of escaped autoreactive clones (AIRE deficiency)") + theme_aps
+  })
+  output$p_ifn <- renderPlot({
+    d <- sim_r()
+    x <- long(d, c("IFNG","BC","RUXC"), c("IFN-gamma activity (% of maximum)","B cells (% normal)","Ruxolitinib (ng/mL, daily mean)"))
+    ggplot(x, aes(AGE, value, colour = arm)) + geom_line(linewidth = 0.8) + facet_wrap(~var, scales = "free_y", nrow = 1) +
+      scale_colour_manual(values = pal) + labs(x = "Age (y)", y = NULL, colour = NULL) + theme_aps
   })
 
-  ## Endpoint table
-  output$endpoint_table <- renderDT({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    last <- tail(df, 1)
-    data.frame(
-      Endpoint       = c("Adrenal Function (%)","PTH (pg/mL)","Serum Ca (mg/dL)",
-                          "Beta Cell Mass (%)","Fasting Glucose (mg/dL)","HbA1c (est. %)",
-                          "Thyroid Function (%)","TSH (mIU/L)","Free T4 (ng/dL)",
-                          "Anti-21-OH Ab (U/mL)","Disease Components"),
-      Value          = c(round(last$Adrenal_fn,1), round(last$PTH_plasma,1),
-                          round(last$Ca_serum,2),  round(last$Beta_mass,1),
-                          round(last$Glucose_p,1), round(last$HbA1c_est,2),
-                          round(last$Thyroid_fn,1),round(last$TSH_plasma,2),
-                          round(last$FT4_plasma,3),round(last$AutoAb_adren,1),
-                          last$APS_comps),
-      `Normal Range` = c(">80%","15-65","8.5-10.5",">80%","70-100","<5.7%",
-                          ">80%","0.4-4.0","0.8-1.8","<1","0")
-    ) %>%
-      datatable(options=list(pageLength=15, dom="t"))
+  output$p_glands <- renderPlot({
+    d <- sim_r()
+    x <- long(d, c("ADR","PTG","THY","BET"), c("Adrenal cortex","Parathyroid","Thyroid","Beta cells"))
+    ggplot(x, aes(AGE, value, colour = arm)) + geom_line(linewidth = 0.8) + facet_wrap(~var, nrow = 1) +
+      scale_colour_manual(values = pal) + labs(x = "Age (y)", y = "Fraction of normal", colour = NULL) + theme_aps
+  })
+  output$p_endo <- renderPlot({
+    d <- sim_r()
+    v <- c("COR","ACTH","REN","CA","PTH","PHO","UCA24","D3","FT4","TSH","HBA")
+    lab <- c("Cortisol (ug/dL)","ACTH (pg/mL)","Renin activity (ng/mL/h)","Calcium (mg/dL)","Intact PTH (pg/mL)",
+             "Phosphate (mg/dL)","Urine calcium (mg/day)","1,25(OH)2D (pg/mL)","Free T4 (ng/dL)","TSH (mIU/L)","HbA1c (%)")
+    x <- long(d, v, lab); x$var <- factor(x$var, levels = lab)
+    ggplot(x, aes(AGE, value, colour = arm)) + geom_line(linewidth = 0.7) + facet_wrap(~var, scales = "free_y", ncol = 4) +
+      scale_colour_manual(values = pal) + labs(x = "Age (y)", y = NULL, colour = NULL) + theme_aps
   })
 
-  ## ── Scenario comparison (pre-defined) ─────────────────────
-  scenario_defs <- list(
-    s1=list(AIRE_mut_sev=0.90,HC_dose=0, CsA_dose=0,Aba_dose=0,RTX_dose=0,JAKi_dose=0),
-    s2=list(AIRE_mut_sev=0.90,HC_dose=20,CsA_dose=0,Aba_dose=0,RTX_dose=0,JAKi_dose=0),
-    s3=list(AIRE_mut_sev=0.90,HC_dose=20,CsA_dose=3.5,Aba_dose=0,RTX_dose=0,JAKi_dose=0),
-    s4=list(AIRE_mut_sev=0.90,HC_dose=20,CsA_dose=0,Aba_dose=125,RTX_dose=0,JAKi_dose=0),
-    s5=list(AIRE_mut_sev=0.90,HC_dose=20,CsA_dose=0,Aba_dose=0,RTX_dose=375,JAKi_dose=0),
-    s6=list(AIRE_mut_sev=0.90,HC_dose=20,CsA_dose=0,Aba_dose=0,RTX_dose=0,JAKi_dose=10),
-    s7=list(AIRE_mut_sev=0.30,HC_dose=15,CsA_dose=0,Aba_dose=0,RTX_dose=0,JAKi_dose=0)
-  )
-  scenario_names <- c(
-    s1="1. Natural History",s2="2. HRT Only",s3="3. HRT+CsA",
-    s4="4. HRT+Abatacept",s5="5. HRT+Rituximab",s6="6. HRT+JAKi",s7="7. Early Interv."
-  )
-  pal7 <- c("#E63946","#2196F3","#4CAF50","#FF9800","#9C27B0","#00BCD4","#795548")
-  names(pal7) <- names(scenario_defs)
-
-  scenario_data <- reactive({
-    req(input$scen_select)
-    sims <- lapply(input$scen_select, function(s) {
-      df <- run_sim(scenario_defs[[s]], sim_years=5)
-      df$ScenName <- scenario_names[s]
-      df$ScenID   <- s
-      df
-    })
-    bind_rows(sims)
+  output$clin_tab <- renderTable({
+    s <- sim_r()
+    a <- onset_tab(s[s$arm == "Treated", ]); b <- onset_tab(s[s$arm == "Untreated", ])
+    e1 <- s[s$arm == "Treated", ]; e1 <- e1[nrow(e1), ]; e2 <- s[s$arm == "Untreated", ]; e2 <- e2[nrow(e2), ]
+    out <- data.frame(Endpoint = a$Component, Treated = a$`Onset age (y)`, Untreated = b$`Onset age (y)`)
+    rbind(out, data.frame(Endpoint = c("Cortisol at end (ug/dL)", "Calcium at end (mg/dL)", "Urine calcium (mg/day)",
+                                       "TSH at end (mIU/L)", "HbA1c at end (%)", "Oral candidiasis active"),
+                          Treated = c(sprintf("%.1f", e1$COR), sprintf("%.2f", e1$CA), sprintf("%.0f", e1$UCA24), sprintf("%.2f", e1$TSH), sprintf("%.2f", e1$HBA), ifelse(e1$CMC == 1, "yes", "no")),
+                          Untreated = c(sprintf("%.1f", e2$COR), sprintf("%.2f", e2$CA), sprintf("%.0f", e2$UCA24), sprintf("%.2f", e2$TSH), sprintf("%.2f", e2$HBA), ifelse(e2$CMC == 1, "yes", "no"))))
+  })
+  output$p_comp <- renderPlot({
+    d <- sim_r()
+    ggplot(d, aes(AGE, NCOMP, colour = arm)) + geom_step(linewidth = 0.9) + scale_colour_manual(values = pal) +
+      labs(x = "Age (y)", y = "Active / diagnosed components (of 5)", colour = NULL) + theme_aps
   })
 
-  output$comp_organ <- renderPlotly({
-    df <- scenario_data()
-    df_long <- df %>%
-      pivot_longer(c(Adrenal_fn,PTG_fn,Beta_mass,Thyroid_fn),
-                   names_to="Organ",values_to="Fn") %>%
-      mutate(Organ=recode(Organ,"Adrenal_fn"="Adrenal","PTG_fn"="Parathyroid",
-                          "Beta_mass"="Beta Cells","Thyroid_fn"="Thyroid"))
-    p <- ggplot(df_long, aes(Year,Fn,color=ScenName)) +
-      geom_line(size=1.1) +
-      facet_wrap(~Organ,nrow=2) +
-      scale_color_brewer(palette="Dark2") +
-      labs(x="Years",y="Function (%)",title="Organ Function — Scenario Comparison") +
-      theme_bw(base_size=11)
-    ggplotly(p)
+  sc <- eventReactive(input$run_sc, aps_scenarios(end = 40 * YR, delta = 60))
+  output$p_sc <- renderPlot({
+    s <- sc(); s$AGE <- s$time / YR
+    x <- long(s, c("ADR","PTG","CA","COR","CAN","NCOMP"), c("Adrenal cortex","Parathyroid","Calcium (mg/dL)","Cortisol (ug/dL)","Oral Candida burden","Components"), extra = "scenario")
+    ggplot(x, aes(AGE, value, colour = scenario)) + geom_line(linewidth = 0.7) + facet_wrap(~var, scales = "free_y", ncol = 3) +
+      labs(x = "Age (y)", y = NULL, colour = NULL) + theme_aps + guides(colour = guide_legend(nrow = 3))
+  })
+  output$sc_tab <- renderTable(aps_scenario_summary(sc())[, c("scenario","label","CMC_onset_y","HPT_onset_y","PAI_onset_y",
+                                                               "components_age40","cortisol_40","Ca_40","uCa_40","phos_40","TSH_40","HbA1c_40")])
+
+  output$p_bio <- renderPlot({
+    d <- tr_r()
+    x <- long(d, c("AIFN","AI22","ANL","A21","AGD","ATPO"), c("Anti-IFN-omega","Anti-IL-22","Anti-NALP5","Anti-21-hydroxylase","Anti-GAD65","Anti-TPO"))
+    ggplot(x, aes(AGE, value, colour = var)) + geom_line(linewidth = 0.9) + geom_hline(yintercept = 10, linetype = 2, colour = "grey50") +
+      labs(x = "Age (y)", y = "Autoantibody index (positive > 10)", colour = NULL, title = "Autoantibodies") + theme_aps
+  })
+  output$bio_tab <- renderTable({
+    d <- tr_r(); r <- d[which.min(abs(d$AGE - input$bio_age)), ]
+    pos <- function(v) ifelse(v > 10, "positive", "negative")
+    data.frame(Marker = c("Anti-IFN-omega", "Anti-IL-22", "Anti-NALP5", "Anti-21-hydroxylase", "Anti-GAD65", "Anti-TPO",
+                          "Cortisol (ug/dL)", "ACTH (pg/mL)", "Renin (ng/mL/h)", "Calcium (mg/dL)", "PTH (pg/mL)", "Phosphate (mg/dL)",
+                          "TSH (mIU/L)", "Free T4 (ng/dL)", "HbA1c (%)"),
+               Value = c(sprintf("%.0f (%s)", r$AIFN, pos(r$AIFN)), sprintf("%.0f (%s)", r$AI22, pos(r$AI22)),
+                         sprintf("%.0f (%s)", r$ANL, pos(r$ANL)), sprintf("%.0f (%s)", r$A21, pos(r$A21)),
+                         sprintf("%.0f (%s)", r$AGD, pos(r$AGD)), sprintf("%.0f (%s)", r$ATPO, pos(r$ATPO)),
+                         sprintf("%.1f", r$COR), sprintf("%.0f", r$ACTH), sprintf("%.2f", r$REN), sprintf("%.2f", r$CA), sprintf("%.1f", r$PTH),
+                         sprintf("%.2f", r$PHO), sprintf("%.2f", r$TSH), sprintf("%.2f", r$FT4), sprintf("%.2f", r$HBA)),
+               Meaning = c("APS-1 screening marker (~ 97 %)", "CMC susceptibility", "Hypoparathyroidism (~ half)", "Adrenal insufficiency risk",
+                           "Mainly intestinal dysfunction in APS-1", "Thyroiditis", "< 5 = adrenal insufficiency", "> 46 = compensated or overt failure",
+                           "raised = mineralocorticoid deficiency", "< 8.4 = hypoparathyroidism", "inappropriately low = hypoparathyroidism",
+                           "> 4.5 = hypoparathyroidism", "> 10 = overt hypothyroidism", "0.9-1.7 normal", ">= 6.5 = diabetes"))
   })
 
-  output$comp_ab <- renderPlotly({
-    df <- scenario_data()
-    df_long <- df %>%
-      pivot_longer(c(AutoAb_adren,AutoAb_PTG,AutoAb_beta,AutoAb_thy),
-                   names_to="Ab",values_to="Titer") %>%
-      mutate(Ab=recode(Ab,"AutoAb_adren"="Anti-21-OH","AutoAb_PTG"="Anti-NALP5",
-                       "AutoAb_beta"="Anti-GAD65","AutoAb_thy"="Anti-TPO"))
-    p <- ggplot(df_long, aes(Year,Titer,color=ScenName)) +
-      geom_line(size=1.1) + facet_wrap(~Ab,nrow=2) +
-      scale_color_brewer(palette="Dark2") +
-      labs(x="Years",y="Titer (U/mL)",title="Autoantibody Comparison") +
-      theme_bw(base_size=11)
-    ggplotly(p)
+  cal <- eventReactive(input$run_cal, { v <- aps_validate(write = FALSE); list(checks = v, onsets = attr(v, "onsets")) })
+  output$cal_sum <- renderTable({
+    v <- cal()$checks
+    s <- aggregate(pass ~ type, v, function(x) sprintf("%d/%d", sum(x), length(x)))
+    rbind(s, data.frame(type = "all", pass = sprintf("%d/%d", sum(v$pass), nrow(v))))
   })
-
-  output$comp_meta <- renderPlotly({
-    df <- scenario_data()
-    df_long <- df %>%
-      pivot_longer(c(cortisol_total,Ca_serum,Glucose_p,FT4_plasma),
-                   names_to="Marker",values_to="Val") %>%
-      mutate(Marker=recode(Marker,"cortisol_total"="Cortisol (µg/dL)",
-                           "Ca_serum"="Calcium (mg/dL)","Glucose_p"="Glucose (mg/dL)",
-                           "FT4_plasma"="FT4 (ng/dL)"))
-    p <- ggplot(df_long, aes(Year,Val,color=ScenName)) +
-      geom_line(size=1.1) + facet_wrap(~Marker,scales="free_y",nrow=2) +
-      scale_color_brewer(palette="Dark2") +
-      labs(x="Years",y="Value",title="Metabolic Biomarkers — Comparison") +
-      theme_bw(base_size=11)
-    ggplotly(p)
+  output$p_cal <- renderPlot({
+    on <- cal()$onsets
+    ages <- seq(0, 40, 0.5)
+    x <- do.call(rbind, lapply(c("CMC","HPT","PAI","HYPOT","T1D"), function(k)
+      data.frame(age = ages, comp = k, inc = sapply(ages, function(a) mean(on[[k]] <= a) * 100))))
+    obs <- data.frame(comp = c("CMC","HPT","PAI","HYPOT","T1D"), age = 40, inc = c(77, 73, 63, 19, 8))
+    ggplot(x, aes(age, inc, colour = comp)) + geom_line(linewidth = 1) +
+      geom_point(data = obs, shape = 4, size = 3, stroke = 1.3) +
+      labs(x = "Age (y)", y = "Cumulative incidence (%)", colour = NULL,
+           title = "Virtual cohort (n = 500); crosses: Bruserud 2016 prevalence at end of follow-up") + theme_aps
   })
-
-  output$comp_table <- renderDT({
-    df <- scenario_data()
-    df %>%
-      filter(time == max(time)) %>%
-      select(ScenName, Adrenal_fn, PTG_fn, Beta_mass, Thyroid_fn,
-             cortisol_total, Ca_serum, Glucose_p, HbA1c_est,
-             TSH_plasma, FT4_plasma, APS_comps) %>%
-      mutate(across(where(is.numeric),~round(.,2))) %>%
-      rename("Scenario"=ScenName,"Adrenal %"=Adrenal_fn,"PTG %"=PTG_fn,
-             "Beta %"=Beta_mass,"Thyroid %"=Thyroid_fn,"Cortisol"=cortisol_total,
-             "Ca"=Ca_serum,"Glucose"=Glucose_p,"HbA1c"=HbA1c_est,
-             "TSH"=TSH_plasma,"FT4"=FT4_plasma,"Components"=APS_comps) %>%
-      datatable(options=list(dom="t", pageLength=10))
-  })
-
-  ## Biomarker radar
-  output$biomarker_radar <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    last <- tail(df, 1)
-    categories <- c("Adrenal","Parathyroid","Pancreas","Thyroid","Immune control","Ca Balance")
-    vals <- c(
-      pmin(last$Adrenal_fn/100, 1),
-      pmin(last$PTG_fn/100, 1),
-      pmin(last$Beta_mass/100, 1),
-      pmin(last$Thyroid_fn/100, 1),
-      pmin(last$Treg_pool/(last$AutoT_pool*5+0.1), 1),
-      pmin((last$Ca_serum - 7)/(10.5 - 7), 1)
-    )
-    plot_ly(
-      type="scatterpolar",
-      r=c(vals, vals[1]),
-      theta=c(categories, categories[1]),
-      fill="toself",
-      fillcolor="rgba(150,50,200,0.3)",
-      line=list(color="purple")
-    ) %>%
-      layout(polar=list(radialaxis=list(visible=TRUE, range=c(0,1))),
-             title="Organ System Status (1.0 = normal)")
-  })
-
-  ## Biomarker trend
-  output$biomarker_trend <- renderPlotly({
-    df <- sim_result(); if(is.null(df)) return(NULL)
-    df_long <- df %>%
-      pivot_longer(c(AutoAb_adren, AutoAb_PTG, AutoAb_beta, AutoAb_thy),
-                   names_to="Ab", values_to="Titer") %>%
-      mutate(Ab = recode(Ab, "AutoAb_adren"="Anti-21-OH (Adrenal)",
-                         "AutoAb_PTG"="Anti-NALP5 (PTG)",
-                         "AutoAb_beta"="Anti-GAD65 (Pancreas)",
-                         "AutoAb_thy"="Anti-TPO (Thyroid)"))
-    p <- ggplot(df_long, aes(Year, Titer, color=Ab)) +
-      geom_line(size=1.3) +
-      geom_hline(yintercept=1, linetype="dashed", color="gray50", alpha=0.7) +
-      scale_color_manual(values=c("#E63946","#2196F3","#4CAF50","#FF9800")) +
-      labs(x="Years", y="Autoantibody Titer (U/mL)",
-           title="Biomarker Monitoring — Annual Autoantibody Screening",
-           subtitle="Dashed: normal/low baseline (1 U/mL)") + theme_bw(base_size=12)
-    ggplotly(p)
-  })
-
-  ## Current values text
-  output$current_values_txt <- renderText({
-    df <- sim_result(); if(is.null(df)) return("Run simulation first")
-    last <- tail(df, 1)
-    paste0(
-      "== Current Values (End of Simulation) ==\n",
-      "Cortisol: ",  round(last$cortisol_total,1), " µg/dL\n",
-      "PTH:      ",  round(last$PTH_plasma,0),     " pg/mL\n",
-      "Ca²⁺:     ",  round(last$Ca_serum,2),       " mg/dL\n",
-      "Glucose:  ",  round(last$Glucose_p,0),       " mg/dL\n",
-      "HbA1c:    ",  round(last$HbA1c_est,1),       "%\n",
-      "TSH:      ",  round(last$TSH_plasma,2),      " mIU/L\n",
-      "FT4:      ",  round(last$FT4_plasma,3),      " ng/dL\n",
-      "Components: ",last$APS_comps
-    )
-  })
+  output$cal_tab <- renderTable(cal()$checks[, c("id","type","target","source","model","low","high","unit","pass")])
 }
 
 shinyApp(ui, server)

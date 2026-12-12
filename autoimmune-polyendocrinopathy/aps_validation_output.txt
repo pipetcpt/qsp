@@ -1,0 +1,91 @@
+APS-1 / APECED QSP model v2.0 — validation run 2026-12-12 19:56 UTC 
+mrgsolve 2.0.1 · R version 4.3.3 (2024-02-29) 
+
+  id       type                                                                                             target     model    low    high     unit pass
+  S1 structural                                                   AIRE-sufficient control: hormone drift over 40 y 3.170e-01   0.00    1.00        % TRUE
+  S2 structural                                                      AIRE-sufficient control: components by age 40 0.000e+00   0.00    0.00        n TRUE
+  S3 structural                                               Calcium balance (gut + bone - urine) at steady state 3.033e-06   0.00    1.00        % TRUE
+  S4 structural                                                                Endogenous cortisol production rate 1.350e+01   7.00   15.00   mg/day TRUE
+  F1     fitted                                                                                      CMC by age 40 8.780e+01  77.00  100.00        % TRUE
+  F2     fitted                                                                               CMC median onset age 6.249e+00   2.00   10.00        y TRUE
+  F3     fitted                                                                       Hypoparathyroidism by age 40 8.540e+01  70.00   90.00        % TRUE
+  F4     fitted                                                                Hypoparathyroidism median onset age 9.226e+00   6.00   12.00        y TRUE
+  F5     fitted                                                            Primary adrenal insufficiency by age 40 7.780e+01  60.00   85.00        % TRUE
+  F6     fitted                                                             Adrenal insufficiency median onset age 1.691e+01  10.00   18.00        y TRUE
+  F7     fitted                                                                           Hypothyroidism by age 40 2.040e+01  10.00   30.00        % TRUE
+  F8     fitted                                                                    Hypothyroidism median onset age 2.694e+01  15.00   32.00        y TRUE
+  F9     fitted                                                                          Type 1 diabetes by age 40 1.860e+01   4.00   25.00        % TRUE
+ F10     fitted                                                                   Type 1 diabetes median onset age 2.672e+01  20.00   40.00        y TRUE
+  H1   held-out                                                                         First manifestation is CMC 5.400e+01  45.00   70.00        % TRUE
+  H2   held-out                                                          First manifestation is hypoparathyroidism 3.220e+01  20.00   40.00        % TRUE
+  H3   held-out                                                       First manifestation is adrenal insufficiency 1.220e+01   2.00   15.00        % TRUE
+  H4   held-out                                                       Two or more endocrine deficiencies by age 40 7.480e+01  40.00   80.00        % TRUE
+  H5   held-out                                                                   Anti-IFN-omega antibody positive 9.720e+01  90.00  100.00        % TRUE
+  H6   held-out                                                                       Anti-IL-22 antibody positive 9.020e+01  80.00   97.00        % TRUE
+  H7   held-out                                                      NALP5 antibody among hypoparathyroid patients 5.316e+01  35.00   65.00        % TRUE
+  H8    revised                                           NALP5 antibody among patients without hypoparathyroidism 5.479e+00   0.00   10.00        % TRUE
+  H9   held-out                                    Odds ratio of 21-hydroxylase antibody for adrenal insufficiency 7.168e+00   3.00   30.00       OR TRUE
+ H10   held-out                                                                            GAD65 antibody positive 3.940e+01  30.00   55.00        % TRUE
+ H11   held-out                                                             GAD65-positive / type 1 diabetes ratio 2.118e+00   1.80    8.00    ratio TRUE
+ H12   held-out                                                                Untreated adrenal failure: cortisol 9.073e-22   0.00    5.00    ug/dL TRUE
+ H13   held-out                                                                    Untreated adrenal failure: ACTH 1.500e+03 100.00 2000.00    pg/mL TRUE
+ H14   held-out                                          Untreated adrenal failure: plasma renin activity / normal 2.000e+01   3.00   30.00        x TRUE
+ H15   held-out               Stage 2 (40 % cortex left): renin raised (> 1.5 x) while ACTH is still normal (< 46) 1.000e+00   1.00    1.00      yes TRUE
+ H16   held-out                                 Stage 3 (25 % cortex left): ACTH raised (> 46) while cortisol >= 5 1.000e+00   1.00    1.00      yes TRUE
+  P1         pk                                                                Hydrocortisone 10 mg: peak cortisol 2.249e+01  15.00   32.00    ug/dL TRUE
+  P2         pk                                                                                Hydrocortisone tmax 1.000e+00   0.50    2.00        h TRUE
+ H17   held-out                                            Hydrocortisone 20 mg/day: daily mean cortisol / healthy 1.242e+02  70.00  140.00        % TRUE
+ H18   held-out                                            Hydrocortisone 10/5/5 mg: daily mean cortisol / healthy 1.113e+02  70.00  140.00        % TRUE
+ H19   held-out                                                             Fludrocortisone 0.1 mg: renin / normal 1.154e+00   0.50    2.50        x TRUE
+ H20   held-out                                                        Untreated hypoparathyroidism: serum calcium 6.722e+00   6.00    7.50    mg/dL TRUE
+ H21   held-out                                                            Untreated hypoparathyroidism: phosphate 5.342e+00   4.60    7.00    mg/dL TRUE
+ H22   held-out                                       Conventional therapy (calcitriol 0.5 ug + Ca 1.5 g): calcium 8.835e+00   8.00    9.50    mg/dL TRUE
+ H23   held-out                                                           Conventional therapy: 24-h urine calcium 2.713e+02 220.00  380.00   mg/day TRUE
+ H24   held-out                                                         Conventional therapy: phosphate stays high 5.739e+00   4.30    6.50    mg/dL TRUE
+ H25   held-out rhPTH(1-84) 100 ug with calcitriol and calcium halved: calcium >= conventional baseline and <= ULN 1.000e+00   1.00    1.00      yes TRUE
+ H26   held-out                                            rhPTH(1-84): urine calcium not higher than conventional 1.026e+00   0.50    1.10    ratio TRUE
+ H27   held-out                                Palopegteriparatide 18 ug without calcitriol, Ca <= 600 mg: calcium 9.078e+00   8.30   10.60    mg/dL TRUE
+ H28   held-out                                       Palopegteriparatide: urine calcium normalised (< 250 mg/day) 1.467e+02  50.00  250.00   mg/day TRUE
+ H29   held-out                                                          Palopegteriparatide: phosphate normalised 3.786e+00   2.50    4.50    mg/dL TRUE
+ H30    revised                                                Levothyroxine 1.6 ug/kg after thyroid loss: free T4 1.188e+00   0.90    1.70    ng/dL TRUE
+ H31    revised                                                    Levothyroxine 1.6 ug/kg after thyroid loss: TSH 2.196e+00   0.40    4.50    mIU/L TRUE
+ H32   held-out                                                     Insulin 0.6 U/kg/day in type 1 diabetes: HbA1c 8.063e+00   7.00    8.50        % TRUE
+  X1  falsifier                                    Type 1 diabetes without insulin is not controlled (HbA1c > 9 %) 1.553e+01   9.00   16.00        % TRUE
+  P3         pk                                                          rhPTH(1-84) 100 ug SC: apparent half-life 3.250e+00   2.00    4.50        h TRUE
+  P4         pk                                                             rhPTH(1-84) 100 ug SC: peak intact PTH 1.798e+02 100.00  350.00    pg/mL TRUE
+  P5         pk                                                                       Ruxolitinib 10 mg: half-life 3.500e+00   2.00    4.00        h TRUE
+  P6         pk                                                 Fluconazole 100 mg/day: steady-state concentration 3.315e+00   2.00    6.00     mg/L TRUE
+  P7         pk                                                                Rituximab 1 g x2: B cells at day 28 5.795e-01   0.00    5.00 % normal TRUE
+  P8         pk                                                       Rituximab: B cells back above 50 % of normal 1.214e+01   5.00   13.00   months TRUE
+ H33   held-out                                    Ruxolitinib 10 mg BID: oral candidiasis in remission by week 12 1.000e+02  70.00  100.00        % TRUE
+  X2  falsifier                                    Candidiasis stays in remission 1 y after ruxolitinib is stopped 0.000e+00   0.00   30.00        % TRUE
+ H34   held-out                                                      Fluconazole 100 mg/day: CMC cleared by week 4 1.000e+02  70.00  100.00        % TRUE
+ H35   held-out                                                      CMC recurs within 1 y of stopping fluconazole 1.000e+02  60.00  100.00        % TRUE
+ H36    revised        Recent hypothyroidism: TSH normal off levothyroxine after 6 months of ruxolitinib 15 mg BID 5.000e+01  30.00  100.00        % TRUE
+  X3  falsifier                               Ruxolitinib for 2 y after adrenal destruction: adrenal mass recovers 1.226e-23  -0.01    0.05 fraction TRUE
+  X4  falsifier                                                Rituximab: 21-hydroxylase antibody fall at 6 months 4.088e+01  30.00  100.00        % TRUE
+  X5  falsifier                                                         Rituximab: anti-IFN-omega fall at 6 months 1.483e+01   0.00   30.00        % TRUE
+  X6  falsifier                                                       Rituximab: delay of hypoparathyroidism onset 5.654e-01  -0.50    2.00        y TRUE
+  X7  falsifier                                     Hormone replacement changes gland destruction (max difference) 1.516e-08   0.00    0.01 fraction TRUE
+
+65/65 checks pass
+  structural 4/4
+  fitted     10/10
+  held-out   32/32
+  revised    4/4
+  pk         8/8
+  falsifier  7/7
+
+Reference-patient scenarios (birth to age 40):
+  scenario CMC_onset_y HPT_onset_y PAI_onset_y HYPOT_onset_y T1D_onset_y CMC_active_age40 components_age40 cortisol_40 Ca_40 uCa_40 phos_40 FT4_40 TSH_40 HbA1c_40
+ untreated         6.3        11.0        20.3            NA          NA                1                3         0.0  6.72     40    5.34    1.2   2.04     4.33
+  soc_conv         6.3        11.0        20.3            NA          NA                1                3        11.2  8.83    271    5.74    1.2   2.04     5.47
+ soc_rhpth         6.3        11.0        20.3            NA          NA                1                3        11.2  9.31    161    3.59    1.2   2.04     5.47
+  soc_palo         6.3        11.0        20.3            NA          NA                1                3        11.2  9.08    147    3.79    1.2   2.04     5.47
+ rux_early          NA        18.9          NA            NA          NA                0                1         6.6  8.83    271    5.74    1.2   2.00     4.97
+  rux_late         6.3        11.0        21.1            NA          NA                0                2        11.2  8.83    271    5.74    1.2   2.00     5.45
+       rtx         6.4        11.6        21.0            NA          NA                1                3        11.2  8.83    271    5.74    1.2   2.03     5.47
+      fluc        10.1        11.0        20.3            NA          NA                1                3        11.2  8.83    271    5.74    1.2   2.04     5.47
+   healthy          NA          NA          NA            NA          NA                0                0         9.0  9.40    167    3.50    1.2   2.00     5.22
+
+Run time: 17.6 s
