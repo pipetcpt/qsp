@@ -1,222 +1,93 @@
-# Calcific Aortic Valve Stenosis (CAVD / AS) — QSP Model
+# Calcific Aortic Valve Stenosis (CAVS / AS) — QSP Model (v2)
 
-> **Disease category:** Chronic Cardiovascular Disease  
-> **Abbreviation:** AS / CAVD  
-> **Directory:** `aortic-stenosis/`  
-> **Model date:** 2026-06-28
+> **Disease category:** Chronic cardiovascular disease · **Abbreviation:** AS / CAVD
+> **Directory:** `aortic-stenosis/` · **Model date:** 2026-06-28 · **Validated and rebuilt:** 2026-12-12 (v2)
+> Validation report: [`as_validation_report.md`](as_validation_report.md) · checks: [`as_validation_output.txt`](as_validation_output.txt)
 
 ---
 
 ## Overview
 
-Calcific Aortic Valve Disease (CAVD) leading to **Aortic Stenosis (AS)** is the most common valvular heart disease in adults over 65, affecting ~2.5% of the population and rising sharply with age. The disease progresses through a stereotyped sequence:
+Calcific aortic stenosis is the commonest valve disease of older adults. Once calcification is established it
+propagates itself ("calcification begets calcification"): CT calcium score grows by roughly a fifth per year, peak
+velocity by about 0.2-0.3 m/s per year, and the left ventricle answers the pressure load with hypertrophy, diffuse
+then replacement fibrosis, and eventually a falling ejection fraction. Symptoms mark a steep rise in mortality that only
+valve replacement removes.
 
-1. **Valve endothelial injury** → lipid infiltration → inflammation initiation
-2. **Valve Interstitial Cell (VIC) osteogenic transformation** via BMP/Wnt/RANKL signaling
-3. **Microcalcification → macrocalcification** → leaflet stiffening
-4. **AVA reduction** → transvalvular gradient ↑ → LV pressure overload
-5. **Concentric LV hypertrophy** → diastolic dysfunction → eventual systolic failure
-6. **Symptom onset** (angina, syncope, dyspnea) → clinical decompensation → death
+Every lipid-lowering trial (SALTIRE, SEAS, ASTRONOMER), the anti-resorptive trial SALTIRE2 (denosumab, alendronic acid)
+and the vitamin K2 trial BASIK2 failed to slow progression. Lp(a), whose oxidised phospholipids the valve takes up,
+is the main remaining medical hypothesis. The v2 model is built so that it **reproduces those null trials** and then
+asks what an Lp(a)-lowering drug could do.
 
-Without aortic valve replacement (TAVR/SAVR), median survival after symptom onset is 2–3 years. Current pharmacotherapy has not demonstrated efficacy in halting calcification progression (SEAS/ASTRONOMER trials for statins), but novel targets (RANKL/OPG, Lp(a), MGP) are under active investigation.
+## Files
 
----
+| File | Content |
+|------|---------|
+| [`as_mrgsolve_model.R`](as_mrgsolve_model.R) | mrgsolve model, 33 ODE states, time in **days** (`source()` it, then `as_model()`) |
+| [`as_sim.R`](as_sim.R) | compile-once driver: dosing, 17 scenarios, virtual populations, virtual-trial helpers |
+| [`as_validation.R`](as_validation.R) | 58-check validation suite → [`as_validation_output.txt`](as_validation_output.txt), [`as_calibration.csv`](as_calibration.csv) |
+| [`as_shiny_app.R`](as_shiny_app.R) | 8-tab Shiny dashboard on the same compiled model |
+| [`as_qsp_model.dot`](as_qsp_model.dot) / [`.svg`](as_qsp_model.svg) / [`.png`](as_qsp_model.png) | mechanistic map (15 clusters, ~170 nodes, ODE-state cluster and legend) |
+| [`as_references.md`](as_references.md) | 72 references, all PMIDs verified against PubMed |
+| [`as_validation_report.md`](as_validation_report.md) | what was wrong in v1, what v2 changed, all results |
 
-## Mechanistic Map
-
-| File | Description |
-|------|-------------|
-| [`as_qsp_model.dot`](as_qsp_model.dot) | Full Graphviz mechanistic map (~110+ nodes, 12 subgraphs) |
-| [`as_qsp_model.svg`](as_qsp_model.svg) | Vector SVG (scalable) |
-| [`as_qsp_model.png`](as_qsp_model.png) | Raster PNG (150 dpi) |
-
-### Map Structure (12 Subgraphs)
-
-| # | Subgraph | Key Nodes |
-|---|---------|-----------|
-| 1 | Risk Factors & Initiating Stimuli | Age, LPA, LDL, BAV, NOTCH1, HTN, DM, CKD |
-| 2 | Valve Endothelium & Initiating Injury | VEC injury, shear stress, oxLDL, eNOS, ROS |
-| 3 | Inflammation & Immune Pathways | Macrophage, IL-1β, TNF-α, IL-6, MMP, complement |
-| 4 | VIC Osteogenic Transformation | Runx2, Osterix, ALP, RANKL, OPG, Wnt/LRP5, MGP |
-| 5 | Valve Calcification Progression | Ca score, AVA, leaflet mobility, macrocalcification |
-| 6 | Hemodynamic Consequences | Mean gradient, Vmax, cardiac output, afterload |
-| 7 | LV Remodeling | LVH, fibrosis, LVEF, diastolic dysfunction, BNP |
-| 8 | Biomarkers & Clinical Endpoints | NYHA, 6MWD, MACE, survival, BNP, Troponin |
-| 9 | Drug PK — Statin & PCSK9i | 2-compartment statin, 1-comp SC evolocumab |
-| 10 | Drug PD Effects | LDL↓, Lp(a)↓, RANKL↓, MGP activation, anti-fibrosis |
-| 11 | Interventional (TAVR/SAVR) | AVA restoration, reverse remodeling, complications |
-| 12 | Systemic Consequences | HF, AF, pulmonary HTN, cardiorenal syndrome |
-
----
-
-## mrgsolve ODE Model
-
-**File:** [`as_mrgsolve_model.R`](as_mrgsolve_model.R)
-
-### Compartments (20 state variables)
-
-| Category | Compartments |
-|----------|-------------|
-| Statin PK | `STATIN_GUT`, `STATIN_CENTRAL`, `STATIN_PERIPH` |
-| PCSK9i PK | `PCSK9I_DEPOT`, `PCSK9I_CENTRAL` |
-| Denosumab PK | `DENO_DEPOT`, `DENO_CENTRAL` |
-| Vitamin K2 PK | `VK2_DEPOT`, `VK2_CENTRAL` |
-| ACEi PK | `ACEI_DEPOT`, `ACEI_CENTRAL` |
-| Valve calcification | `CS` (calcium score), `RANKL`, `MGP_carbox` |
-| Lipid biomarkers | `LDL_C`, `LPA` |
-| Inflammation | `IL6` |
-| Neurohormonal | `AngII` |
-| LV remodeling | `LVMI`, `COLLAGEN`, `LVEF` |
-| Clinical | `NTproBNP` |
-
-### Key Equations
-
-**Valve Calcium Score:**
-```
-dCS/dt = k_calc × calc_driver × (1 - calc_inhibit) × CS × (1 - CS/CS_max)
-calc_driver = 0.3×(LDL/LDL₀) + 0.4×(RANKL/RANKL₀) + 0.3×(Lp(a)/LPA₀)
+```r
+setwd("aortic-stenosis"); source("as_sim.R")
+df <- as_run("S01")                  # natural history of the index patient, 10 y
+as_summary(df, 5)
+shiny::runApp("as_shiny_app.R")
 ```
 
-**AVA from Calcium Score (sigmoidal):**
-```
-AVA = AVA_min + (AVA₀ - AVA_min) / (1 + (CS/CS₅₀)^hill)
-```
+## Model structure (33 ODE states)
 
-**Mean Transvalvular Gradient (Bernoulli):**
-```
-Vmax = CO / (AVA × 60 × 0.785)
-ΔP_mean = 2.4 × Vmax²
-```
+| Block | States | Notes |
+|-------|--------|-------|
+| PK (13) | rosuvastatin 2-cmt oral; evolocumab and denosumab SC with linear + Michaelis-Menten (target-mediated) elimination; MK-7 oral; ramipril → ramiprilat; Lp(a) antisense SC → liver | label / published PK |
+| Lipids (2) | `LDL` (statin inhibits production, PCSK9i raises clearance), `LPA` (ASO inhibits production, PCSK9i raises clearance) | |
+| Valve (7) | `OXPL` → `INFL` → `RANKL`; `MGPC` (carboxylated MGP); `OSTEO` (osteogenic VIC programme); `CS` (Agatston AU); `CTX` (bone marker) | `dCS/dt = k·OSTEO·CS·(1 − CS/6000)` |
+| LV (6) | `ANG`, `LVMI`, `ECV` (diffuse fibrosis), `LGE` (replacement fibrosis, irreversible), `LVEF`, `NTPRO` | driven by valvulo-arterial impedance |
+| Switch (1) | `AVR` (index patient; set by a dose record) | prosthesis EOA 1.8 cm² |
+| Cohort (4) | `C_AS` asymptomatic → `C_SS` symptomatic → `C_AVR` / `C_D` | hazards from the native peak velocity |
 
-**LV Fibrosis:**
-```
-dCOLLAGEN/dt = k_form × (AngII/AngII₀) × wall_stress × (1 - E_ACEi) - k_deg × COLLAGEN
-```
+Haemodynamics are algebraic: AVA falls with calcium score with sex-specific scaling (severe CT thresholds 2,065 AU in
+men and 1,274 AU in women both map to AVA ≈ 1.0 cm²); Gorlin gives the mean gradient, `Vmax = √(MPG/2.4)` and
+`Zva = (SBP + MPG)/SVI`.
 
-**LVEF Decline:**
-```
-dLVEF/dt = -k_loss × (Collagen/Collagen_max) × max(afterload - 130, 0)/50 × LVEF
-```
+## Scenarios (index patient: 72-year-old man, moderate AS, CS 1,200 AU, Vmax 3.0 m/s)
 
-### Treatment Scenarios Simulated
+| ID | Scenario | Vmax at 5 y (m/s) | Alive at 5 y |
+|----|----------|------------------:|-------------:|
+| S01 | Natural history, symptom-driven AVR | 4.31 | 80.6 % |
+| S02 | Rosuvastatin 40 mg | 4.26 | 80.7 % |
+| S03 | Rosuvastatin 20 mg + evolocumab | 4.18 | 80.9 % |
+| S04 | Denosumab 60 mg Q6M | 4.27 | 80.7 % |
+| S05 | MK-7 720 µg/d | 4.26 | 80.7 % |
+| S06 | Ramipril 10 mg (LV mass 111 vs 117 g/m²) | 4.33 | 80.6 % |
+| S07 | Lp(a) ASO 80 mg monthly (hypothetical) | 4.13 | 80.9 % |
+| S08 / S09 | Lp(a) 90 mg/dL, untreated / + ASO | 4.88 / 4.44 | 78.9 / 80.0 % |
+| S10 | Early TAVR when Vmax reaches 4 m/s | 4.35 native (11 mmHg across prosthesis) | 82.0 % |
+| S11 | Woman, same calcium score | 5.30 | 76.4 % |
+| S12 | Bicuspid valve, age 55 | 4.67 | 89.4 % |
+| S13 | CKD-like mineral stress (assumption) | 4.88 | 78.9 % |
+| S14 / S15 | No AVR available: maximal medical therapy / nothing | 4.02 / 4.31 | 62.7 / 60.4 % |
+| S16 / S17 | PARTNER B, inoperable: standard / TAVR (1 y) | — | 52.4 / 69.5 % at 1 y |
 
-| # | Scenario | Key Drugs |
-|---|---------|-----------|
-| 1 | No Treatment | — |
-| 2 | Statin | Rosuvastatin 20mg QD |
-| 3 | Statin + PCSK9i | + Evolocumab 140mg Q2W |
-| 4 | Statin + Denosumab* | + Denosumab 60mg Q6M |
-| 5 | Statin + Vitamin K2 | + MK-7 180μg QD |
-| 6 | Max Medical Therapy | Statin + PCSK9i + VK2 + ACEi |
+## Validation (2026-12-12) — 56/58 checks pass
 
-\* Denosumab for CAVD is investigational (hypothesis-generating)
+- **Code**: compiles; 17 scenarios integrate; no negative states; cohort sums to 1; tolerance-independent.
+- **Steady state**: with calcification frozen, all 15 disease states are constant for 10 years.
+- **PK**: rosuvastatin Cmax 9.7 ng/mL, t½ 18 h; evolocumab Cmax 19.5 µg/mL; denosumab Cmax 7.4 µg/mL, t½ 28 d; MK-7 7.6× accumulation.
+- **Lipids / target engagement**: rosuvastatin −47/−52/−55 %; evolocumab −61 % LDL, −28 % Lp(a); pelacarsen phase 2 dose response; denosumab CTX −95 %; MK-7 dp-ucMGP −209 pmol/L (BASIK2 −212).
+- **Natural history**: Vmax +0.27 m/s/y, calcium +21 %/y (SALTIRE 21.7 %), Lp(a) top-tertile ratio 1.63 (Capoulade 1.53); Otto, Rosenhek and Pellikka event-free survival.
+- **Null trials reproduced**: SALTIRE, ASTRONOMER, SALTIRE2, BASIK2. RIAS LV mass difference 9.3 g (observed 8.4 g).
+- **LV and intervention**: LGE +57 %/y, LV mass −18 % after AVR, LGE does not regress (Everett 2018); PARTNER B 1-y mortality 47.6 % vs 30.5 % (observed 50.7 % vs 30.7 %).
+- **Recorded misses**: Otto's Vmax > 4 m/s group (54 % vs 21 % event-free at 2 y; it conflicts with Rosenhek and Pellikka, which the model follows), and the FOURIER post hoc evolocumab HR of 0.48 for AS events (model 0.96).
 
-### Key Simulation Findings
+## Limitations
 
-- **Statin alone**: Minimal effect on calcification progression (consistent with negative SEAS/ASTRONOMER/SALTIRE trials)
-- **PCSK9i addition**: Meaningful LDL-C and modest Lp(a) reduction; clinically meaningful delay in calcification
-- **Denosumab**: Largest hypothetical calcification reduction via RANKL blockade in VIC; awaiting clinical trial validation
-- **Vitamin K2 (MK-7)**: Moderate benefit via restoration of carboxylated MGP, natural calcification inhibitor
-- **Max medical therapy**: ~15-20% delay in severe AS onset estimated; AVR still required
+The cohort layer applies one deterministic trajectory to all its members (between-patient variability lives only in the
+virtual-trial populations). There is no surgical-risk model, paravalvular leak, valve thrombosis or durability. Flow is
+set by LVEF, so paradoxical low-flow low-gradient AS is not represented. The Lp(a)-lowering and maximal-therapy arms are
+hypotheses — no outcome trial has reported (Lp(a)FRONTIERS CAVS is ongoing).
 
----
-
-## Shiny App
-
-**File:** [`as_shiny_app.R`](as_shiny_app.R)
-
-### 6 Interactive Tabs
-
-| Tab | Content |
-|-----|---------|
-| **Patient Profile** | AS severity gauge (AVA, gradient, LVEF, NYHA), risk factors, prognosis |
-| **Drug PK** | Time-concentration plots for statin, PCSK9i, denosumab; PK summary table |
-| **PD Key Metrics** | LDL-C response, Lp(a), RANKL, IL-6, MGP carboxylation trajectories |
-| **Clinical Endpoints** | AVA, mean gradient, LVEF, LVMI, NT-proBNP over time; time-to-severe prediction |
-| **Scenario Comparison** | 6-scenario side-by-side comparison with summary table at year 10 |
-| **Biomarker Panel** | Calcium score trajectory, collagen fraction, biomarker heatmap, AngII-LV axis |
-
-### Interactive Controls
-
-- Patient sliders: Age, LDL-C, Lp(a), LVEF, baseline AVA, baseline calcium score, simulation duration
-- Drug toggles: Statin (dose), PCSK9i (dose, frequency), Denosumab (dose, frequency), Vitamin K2 (dose), ACEi/ARB (dose)
-- Auto-running simulation with "Run Simulation" button
-
----
-
-## Clinical Context
-
-### AS Severity Classification (AHA/ACC 2021)
-
-| Grade | AVA (cm²) | Mean PG (mmHg) | Vmax (m/s) |
-|-------|-----------|----------------|------------|
-| Mild  | >1.5      | <25            | <3.0       |
-| Moderate | 1.0–1.5 | 25–40         | 3.0–4.0    |
-| Severe | <1.0     | >40            | >4.0       |
-| Very Severe | <0.6 | >60          | >5.0       |
-
-### Typical Natural History (Untreated)
-
-- Asymptomatic severe AS: ~50% develop symptoms within 5 years
-- After symptom onset (triad: angina, syncope, HF):
-  - Mean survival with angina: 5 years
-  - Mean survival with syncope: 3 years
-  - Mean survival with HF symptoms: 1-2 years
-
-### Key Molecular Targets
-
-| Target | Rationale | Drug | Trial Status |
-|--------|-----------|------|-------------|
-| HMG-CoA | LDL ↓ | Statin | Tested/Failed (SEAS) |
-| PCSK9 | LDL+Lp(a) ↓ | Evolocumab | Phase III pending |
-| RANK/RANKL | VIC osteogenesis ↓ | Denosumab | Phase II (SALTIRE-II) |
-| MGP | Calcification inhibitor | Vitamin K2 | Observational |
-| Lp(a) | oxPL-mediated calcification | Pelacarsen, Olpasiran | Phase III |
-| ACE/AT1R | LV fibrosis ↓ | Ramipril | Supportive |
-| IL-6 | Inflammation ↓ | Ziltivekimab | Hypothesis |
-
----
-
-## References
-
-See [`as_references.md`](as_references.md) for 50 curated PubMed-linked references organized by:
-- Epidemiology & Natural History
-- Pathophysiology
-- RANKL/OPG/VIC transformation
-- BMP/Notch/Wnt signaling
-- Lp(a) and lipid-mediated calcification
-- Matrix Gla Protein & Vitamin K
-- Statin trials (SEAS, ASTRONOMER, SALTIRE)
-- Novel targets (PCSK9i, Denosumab)
-- TAVR/SAVR evidence (PARTNER, Evolut)
-- LV remodeling & neurohormonal
-- Hemodynamics & echocardiography
-- CT calcium scoring
-- QSP modeling
-
----
-
-## Files Summary
-
-| File | Description | Size |
-|------|-------------|------|
-| `as_qsp_model.dot` | Graphviz mechanistic map (12 subgraphs, 110+ nodes) | ~35KB |
-| `as_qsp_model.svg` | Rendered vector image | ~150KB |
-| `as_qsp_model.png` | Rendered raster image (150 DPI) | ~2.5MB |
-| `as_mrgsolve_model.R` | ODE model (20 compartments, 6 scenarios) | ~15KB |
-| `as_shiny_app.R` | Interactive Shiny dashboard (6 tabs) | ~20KB |
-| `as_references.md` | 50 curated PubMed references | ~8KB |
-| `README.md` | This file | ~8KB |
-
----
-
-## Acknowledgments
-
-Model parameters calibrated against:
-- SEAS trial data (Rossebø et al., NEJM 2008)
-- PARTNER / Evolut trial outcomes
-- CT calcium score progression studies (Marechaux et al., Heart 2010)
-- Echocardiographic valve area natural history (Pellikka et al., Circulation 2005)
-- ESC/AHA AS management guidelines (2017/2021)
-
-*This model is intended for research/educational purposes only and does not constitute clinical guidance.*
+*For research and education only; not clinical guidance.*

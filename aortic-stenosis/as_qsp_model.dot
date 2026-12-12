@@ -1,5 +1,5 @@
 digraph AS_QSP_Model {
-    rankdir=TB;
+    rankdir=TB; newrank=true;
     graph [fontname="Helvetica", fontsize=11, splines=true, overlap=false,
            label="Calcific Aortic Valve Stenosis (CAVD)\nComprehensive QSP Mechanistic Map\nIncluding Valve Calcification · LV Remodeling · Hemodynamics · Drug PK/PD",
            labelloc=t, labeljust=c, bgcolor="#F8F9FA"];
@@ -204,7 +204,7 @@ digraph AS_QSP_Model {
         PCSK9i_dose [label="PCSK9i Dose\n(Evolocumab 140mg Q2W)", shape=parallelogram, fillcolor="#F48FB1"];
         PCSK9i_central [label="PCSK9i: Plasma Conc.\n(Cp, μg/mL)", shape=box, fillcolor="#F06292"];
         PCSK9i_elim [label="PCSK9i: Elimination\n(Proteolytic, t½≈11d)", shape=box, fillcolor="#F48FB1"];
-        denosumab_dose [label="Denosumab Dose\n(Anti-RANKL, 60mg Q6M)", shape=parallelogram, fillcolor="#F48FB1"];
+        denosumab_dose [label="Denosumab Dose\n(Anti-RANKL, 60mg Q6M; F 0.62)", shape=parallelogram, fillcolor="#F48FB1"];
         denosumab_central [label="Denosumab: Plasma\n(Cp, μg/mL)", shape=box, fillcolor="#F06292"];
         denosumab_effect_site [label="Denosumab: Tissue\nEffect Site", shape=box, fillcolor="#EC407A"];
     }
@@ -219,14 +219,14 @@ digraph AS_QSP_Model {
 
         statin_LDL [label="↓ LDL-C / oxLDL\n(HMG-CoA Inhibition)", shape=box, fillcolor="#DCEDC8"];
         statin_pleiotropic [label="Statin Pleiotropic Effects\n(Anti-inflammatory, ↑ eNOS)", shape=box, fillcolor="#C5E1A5"];
-        statin_ALP_effect [label="↓ ALP Activity\n(Statin → ↓ Osteogenesis?)", shape=box, fillcolor="#AED581"];
+        statin_ALP_effect [label="↓ ALP Activity\n(not translated: SALTIRE/SEAS/ASTRONOMER null)", shape=box, fillcolor="#AED581"];
         statin_RANKL_effect [label="↓ RANKL Expression\n(Mevalonate Pathway)", shape=box, fillcolor="#AED581"];
         PCSK9i_LDL [label="↓ PCSK9\n↑ LDL-R Recycling → ↓↓ LDL-C", shape=box, fillcolor="#C5E1A5"];
         PCSK9i_LPA [label="Modest ↓ Lp(a)\n(~25-30% reduction)", shape=box, fillcolor="#AED581"];
         denosumab_RANKL_block [label="Denosumab: RANKL Blockade\n(↓ Osteoclastogenesis-like)", shape=box, fillcolor="#C5E1A5"];
-        denosumab_calcification [label="↓ Valve Calcification?\n(Hypothesis: RANKL in VIC)", shape=box, fillcolor="#8BC34A"];
+        denosumab_calcification [label="Valve calcification: NO effect\n(SALTIRE2 RCT, CTX halved)", shape=box, fillcolor="#8BC34A"];
         bisphosphonate_HAP [label="Bisphosphonate\n(Bind Hydroxyapatite, ↓ Resorption)", shape=box, fillcolor="#DCEDC8"];
-        VK2_MGP [label="Vitamin K2 (MK-7)\n(Activate MGP → ↓ Calcification)", shape=box, fillcolor="#C5E1A5"];
+        VK2_MGP [label="Vitamin K2 (MK-7)\n(↑ cMGP; BASIK2: no effect on AVC)", shape=box, fillcolor="#C5E1A5"];
         ACEi_ARB_effect [label="ACEi/ARB\n(↓ Ang-II, ↓ Fibrosis, BP Control)", shape=box, fillcolor="#AED581"];
         diuretic_effect [label="Diuretics\n(↓ Preload, Symptom Relief)", shape=box, fillcolor="#DCEDC8"];
         beta_blocker_effect [label="β-Blocker\n(↑ Diastolic Filling Time)", shape=box, fillcolor="#DCEDC8"];
@@ -331,13 +331,13 @@ digraph AS_QSP_Model {
     Osterix_expr -> ALP_expr [color="#1565C0"];
     VIC_osteoblast -> RANKL_expr [color="#1565C0"];
     RANKL_expr -> RANKL_OPG_ratio [color="#1565C0"];
-    OPG_expr -> RANKL_OPG_ratio [label="Decoy receptor", color="#1565C0", style=dashed];
+    OPG_expr -> RANKL_OPG_ratio [label="Decoy receptor", color="#1565C0", style=dashed, arrowhead=tee];
     RANKL_OPG_ratio -> ALP_expr [color="#1565C0"];
     Wnt_Lrp5 -> Runx2_expr [label="β-catenin activation", color="#1565C0"];
     ALP_expr -> annexins [label="Nucleation site", color="#1565C0"];
     inorganic_phosphate -> annexins [label="Precipitates HA", color="#1565C0"];
-    MGP -> annexins [label="Inhibits nucleation", color="#1565C0", style=dashed];
-    fetuin_A -> annexins [label="Inhibits calcification", color="#1565C0", style=dashed];
+    MGP -> annexins [label="Inhibits nucleation", color="#1565C0", style=dashed, arrowhead=tee];
+    fetuin_A -> annexins [label="Inhibits calcification", color="#1565C0", style=dashed, arrowhead=tee];
     osteocalcin -> macrocalc [color="#1565C0"];
     osteopontin -> microcalc [color="#1565C0"];
 
@@ -433,27 +433,27 @@ digraph AS_QSP_Model {
     // EDGES — Drug PD
     // ============================================================
     statin_liver -> statin_LDL [label="HMG-CoA ↓ → ↓ LDL-C", color="#558B2F"];
-    statin_LDL -> oxLDL_infiltration [label="↓ substrate", color="#558B2F", style=dashed];
+    statin_LDL -> oxLDL_infiltration [label="↓ substrate", color="#558B2F", style=dashed, arrowhead=tee];
     statin_central -> statin_pleiotropic [label="Mevalonate pathway", color="#558B2F"];
     statin_pleiotropic -> eNOS_down [label="↑ eNOS", color="#558B2F", style=dashed];
-    statin_pleiotropic -> IL6 [label="↓ inflammation", color="#558B2F", style=dashed];
+    statin_pleiotropic -> IL6 [label="↓ inflammation", color="#558B2F", style=dashed, arrowhead=tee];
     statin_liver -> statin_RANKL_effect [color="#558B2F"];
-    statin_RANKL_effect -> RANKL_OPG_ratio [label="↓ RANKL", color="#558B2F", style=dashed];
+    statin_RANKL_effect -> RANKL_OPG_ratio [label="↓ RANKL", color="#558B2F", style=dashed, arrowhead=tee];
     statin_liver -> statin_ALP_effect [color="#558B2F"];
-    statin_ALP_effect -> ALP_expr [label="↓ ALP (limited)", color="#558B2F", style=dashed];
+    statin_ALP_effect -> ALP_expr [label="↓ ALP (limited)", color="#558B2F", style=dashed, arrowhead=tee];
     PCSK9i_central -> PCSK9i_LDL [label="↑ LDL-R", color="#558B2F"];
-    PCSK9i_LDL -> oxLDL_infiltration [label="↓↓ LDL substrate", color="#558B2F", style=dashed];
+    PCSK9i_LDL -> oxLDL_infiltration [label="↓↓ LDL substrate", color="#558B2F", style=dashed, arrowhead=tee];
     PCSK9i_central -> PCSK9i_LPA [label="Modest Lp(a) ↓", color="#558B2F"];
-    PCSK9i_LPA -> oxLDL_infiltration [color="#558B2F", style=dashed];
+    PCSK9i_LPA -> oxLDL_infiltration [color="#558B2F", style=dashed, arrowhead=tee];
     denosumab_effect_site -> denosumab_RANKL_block [label="RANKL-RANK blockade", color="#558B2F"];
-    denosumab_RANKL_block -> RANKL_OPG_ratio [label="↓ RANKL signal", color="#558B2F", style=dashed];
+    denosumab_RANKL_block -> RANKL_OPG_ratio [label="↓ RANKL signal", color="#558B2F", style=dashed, arrowhead=tee];
     denosumab_RANKL_block -> denosumab_calcification [color="#558B2F"];
-    denosumab_calcification -> calcium_score [label="Hypothesis: ↓ calcification", color="#558B2F", style=dashed];
+    denosumab_calcification -> calcium_score [label="null in SALTIRE2 (W_RANK 0.05)", color="#558B2F", style=dashed, arrowhead=tee];
     VK2_MGP -> MGP [label="Carboxylation of MGP", color="#558B2F"];
-    ACEi_ARB_effect -> RAAS_cardiac [label="↓ Ang-II", color="#558B2F", style=dashed];
-    ACEi_ARB_effect -> LV_fibrosis [label="Anti-fibrotic", color="#558B2F", style=dashed];
-    diuretic_effect -> LVEDP_rise [label="↓ preload (symptom)", color="#558B2F", style=dashed];
-    bisphosphonate_HAP -> microcalc [label="Inhibit HA growth", color="#558B2F", style=dashed];
+    ACEi_ARB_effect -> RAAS_cardiac [label="↓ Ang-II", color="#558B2F", style=dashed, arrowhead=tee];
+    ACEi_ARB_effect -> LV_fibrosis [label="Anti-fibrotic", color="#558B2F", style=dashed, arrowhead=tee];
+    diuretic_effect -> LVEDP_rise [label="↓ preload (symptom)", color="#558B2F", style=dashed, arrowhead=tee];
+    bisphosphonate_HAP -> microcalc [label="Inhibit HA growth", color="#558B2F", style=dashed, arrowhead=tee];
 
     // ============================================================
     // EDGES — Interventional
@@ -463,10 +463,10 @@ digraph AS_QSP_Model {
     TAVR -> TAVR_AVA_restore [label="Prosthetic valve", color="#4E342E"];
     SAVR -> TAVR_AVA_restore [color="#4E342E"];
     TAVR_AVA_restore -> post_intervention_gradient [color="#4E342E"];
-    post_intervention_gradient -> afterload_increase [label="↓↓ afterload", color="#4E342E", style=dashed];
+    post_intervention_gradient -> afterload_increase [label="↓↓ afterload", color="#4E342E", style=dashed, arrowhead=tee];
     TAVR_AVA_restore -> LV_reverse_remodel [label="Reverse remodeling", color="#4E342E"];
     LV_reverse_remodel -> LVEF [label="↑ LVEF", color="#4E342E"];
-    LV_reverse_remodel -> LV_hypertrophy [label="↓ LV mass", color="#4E342E", style=dashed];
+    LV_reverse_remodel -> LV_hypertrophy [label="↓ LV mass", color="#4E342E", style=dashed, arrowhead=tee];
     TAVR -> paravalvular_leak [label="Complication", color="#4E342E"];
     TAVR -> stroke_risk [label="Procedural risk", color="#4E342E"];
     TAVR -> pacemaker_need [label="Conduction dist.", color="#4E342E"];
@@ -488,7 +488,73 @@ digraph AS_QSP_Model {
     AF_development -> MACE [label="Stroke risk ↑", color="#1B5E20"];
     renal_failure -> MACE [color="#1B5E20"];
     frailty -> MACE [label="Vulnerable host", color="#1B5E20"];
-    HF_development -> survival [label="↓ survival", color="#1B5E20"];
-    coronary_disease -> cardiac_output [label="↓ contractility", color="#1B5E20"];
+    HF_development -> survival [label="↓ survival", color="#1B5E20", arrowhead=tee];
+    coronary_disease -> cardiac_output [label="↓ contractility", color="#1B5E20", arrowhead=tee];
     MACE -> survival [color="#1B5E20"];
+
+    // ============================================================
+    // v2 (2026-12-12): drugs added to the ODE model
+    // ============================================================
+    subgraph cluster_PK_v2 {
+        label="Drug PK added in v2 (MK-7 · ramipril · Lp(a) antisense)";
+        style=filled; fillcolor="#FCE4EC"; color="#880E4F"; penwidth=2; fontsize=10; fontcolor="#880E4F";
+        mk7_dose [label="MK-7 dose\n(180-720 ug/d)", shape=parallelogram, fillcolor="#F48FB1"];
+        mk7_central [label="MK-7 plasma\n(t½ ~4.8 d, 7-8x accumulation)", shape=box, fillcolor="#F06292"];
+        ram_dose [label="Ramipril dose\n(10 mg/d)", shape=parallelogram, fillcolor="#F48FB1"];
+        ramiprilat [label="Ramiprilat plasma\n(ACE inhibition)", shape=box, fillcolor="#F06292"];
+        aso_dose [label="Lp(a) antisense\n(pelacarsen-like, 80 mg/mo)", shape=parallelogram, fillcolor="#F48FB1"];
+        aso_liver [label="ASO in hepatocyte\n(t½ ~25 d)", shape=box, fillcolor="#F06292"];
+        apoa_synth [label="apo(a) synthesis\n(LPA mRNA)", shape=box, fillcolor="#EC407A"];
+        ctx_marker [label="Serum CTX\n(bone target engagement)", shape=ellipse, fillcolor="#F8BBD0"];
+    }
+    mk7_dose -> mk7_central [label="oral", color="#880E4F"];
+    mk7_central -> VK2_MGP [label="GGCX cofactor", color="#880E4F"];
+    ram_dose -> ramiprilat [label="hepatic hydrolysis", color="#880E4F"];
+    ramiprilat -> ACEi_ARB_effect [color="#880E4F"];
+    aso_dose -> aso_liver [label="SC", color="#880E4F"];
+    aso_liver -> apoa_synth [label="RNase H1 knock-down", color="#558B2F", arrowhead=tee];
+    apoa_synth -> LPA_serum [color="#E65100"];
+    denosumab_RANKL_block -> ctx_marker [label="↓ bone resorption", color="#558B2F", arrowhead=tee];
+
+    // ============================================================
+    // v2 ODE model: the 33 states of as_mrgsolve_model.R and how they connect
+    // ============================================================
+    subgraph cluster_ode_v2 {
+        label="ODE model v2 — state variables (as_mrgsolve_model.R, time in days)";
+        style=filled; fillcolor="#ECEFF1"; color="#37474F"; penwidth=2; fontsize=10; fontcolor="#37474F";
+        node [shape=box, fillcolor="#CFD8DC", fontsize=8];
+        s_PK [label="PK (13): ROS_GUT/C/P · EVO_SC/C · DMB_SC/C\nMK7_GUT/C · RAM_GUT/C · ASO_SC/LIV"];
+        s_LDL [label="LDL\n(statin ↓ production,\nPCSK9i ↑ clearance)"];
+        s_LPA [label="LPA\n(ASO ↓ production,\nPCSK9i ↑ clearance)"];
+        s_OXPL [label="OXPL\n(valvular OxPL, 85 % from Lp(a))"];
+        s_INFL [label="INFL\n(valve inflammation)"];
+        s_RANKL [label="RANKL\n(free valve RANKL)"];
+        s_MGPC [label="MGPC\n(carboxylated MGP)"];
+        s_OSTEO [label="OSTEO\n(osteogenic VIC programme)"];
+        s_CS [label="CS (Agatston AU), calcification begets calcification\ndCS = k·OSTEO·CS·(1-CS/6000)"];
+        s_HEMO [label="algebraic: AVA(CS, sex) → Gorlin MPG,\nVmax, SVI, Zva = (SBP+MPG)/SVI", fillcolor="#FFF9C4"];
+        s_ANG [label="ANG\n(AngII index)"];
+        s_LVMI [label="LVMI"]; s_ECV [label="ECV\n(diffuse fibrosis)"];
+        s_LGE [label="LGE\n(replacement fibrosis,\nirreversible)"];
+        s_LVEF [label="LVEF"]; s_NT [label="NTPRO"]; s_CTX [label="CTX"];
+        s_AVR [label="AVR switch\n(index patient)"];
+        s_COH [label="Cohort: C_AS → C_SS → C_AVR / C_D\n(hazards from native Vmax)", fillcolor="#B2DFDB"];
+    }
+    s_PK -> s_LDL [arrowhead=tee, color="#37474F"]; s_PK -> s_LPA [arrowhead=tee, color="#37474F"];
+    s_PK -> s_RANKL [arrowhead=tee, color="#37474F"]; s_PK -> s_CTX [arrowhead=tee, color="#37474F"];
+    s_PK -> s_MGPC [color="#37474F"]; s_PK -> s_ANG [arrowhead=tee, color="#37474F"];
+    s_LDL -> s_OXPL [color="#37474F"]; s_LPA -> s_OXPL [color="#37474F"]; s_OXPL -> s_INFL [color="#37474F"];
+    s_INFL -> s_RANKL [color="#37474F"]; s_INFL -> s_OSTEO [color="#37474F"]; s_RANKL -> s_OSTEO [color="#37474F"];
+    s_MGPC -> s_OSTEO [arrowhead=tee, color="#37474F"]; s_OSTEO -> s_CS [color="#37474F"];
+    s_CS -> s_HEMO [color="#37474F"]; s_AVR -> s_HEMO [label="EOA 1.8 cm²", color="#37474F"];
+    s_HEMO -> s_LVMI [color="#37474F"]; s_HEMO -> s_ECV [color="#37474F"]; s_HEMO -> s_LGE [color="#37474F"]; s_HEMO -> s_LVEF [arrowhead=tee, color="#37474F"];
+    s_ANG -> s_LVMI [color="#37474F"]; s_ANG -> s_ECV [color="#37474F"]; s_LGE -> s_LVEF [arrowhead=tee, color="#37474F"];
+    s_LVEF -> s_HEMO [label="SV", color="#37474F"]; s_HEMO -> s_NT [color="#37474F"]; s_LGE -> s_NT [color="#37474F"]; s_HEMO -> s_COH [label="native Vmax", color="#37474F"];
+
+    subgraph cluster_legend {
+        label="Legend"; style=filled; fillcolor="white"; color="#9E9E9E"; fontsize=10;
+        node [shape=plaintext, style="", fontsize=8];
+        lg_a [label="activation / flux"]; lg_b [label="target"]; lg_c [label="inhibition (tee)"]; lg_d [label="target"];
+        lg_a -> lg_b [color="#424242"]; lg_c -> lg_d [color="#424242", arrowhead=tee];
+    }
 }
