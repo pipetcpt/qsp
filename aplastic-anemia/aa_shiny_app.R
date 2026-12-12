@@ -1,825 +1,266 @@
-## ============================================================
-## Aplastic Anemia (AA) QSP — Interactive Shiny Dashboard
-## ============================================================
-## Author  : Claude Code Routine (CCR)
-## Date    : 2026-06-25
-##
-## Tabs:
-##  1. Patient Profile & Disease Severity
-##  2. Drug PK (ATG / CsA / EPAG)
-##  3. Hematopoiesis & HSC Dynamics
-##  4. Clinical Endpoints (Hgb, ANC, PLT)
-##  5. Treatment Scenario Comparison
-##  6. Biomarkers & Clonal Evolution (IFN-γ, PNH clone)
-## ============================================================
+# =============================================================================
+#  aa_shiny_app.R — Acquired aplastic anaemia QSP dashboard (v2)
+#  후천성 재생불량성 빈혈 QSP 대시보드
+#
+#  Tabs
+#    1  Patient profile       환자 프로파일 (severity at diagnosis, Camitta class)
+#    2  Pharmacokinetics      약동학 (hATG, rATG, ciclosporin, eltrombopag, G-CSF, danazol)
+#    3  Immune & stem cells   면역·조혈모세포 (Teff/Treg switch, HSPC, PNH clone, donor)
+#    4  Clinical endpoints    임상 종말점 (Hb, ANC, platelets, transfusions, survival)
+#    5  Scenario comparison   시나리오 비교 (14-scenario library)
+#    6  Biomarkers            바이오마커 (IFN-gamma, EPO, TPO, ARC, cellularity, telomere)
+#    7  Virtual trials        가상 임상시험 (Scheinberg 2011, RACE, Townsley, Olnes)
+#    8  Model notes           모델 설명 · 가정 · 한계
+#
+#  Run with:  shiny::runApp("aplastic-anemia/aa_shiny_app.R")
+#  The app sources aa_sim.R, so it runs the same compiled model as the
+#  validation suite.  Only shiny, mrgsolve, dplyr, tidyr and ggplot2 are needed.
+# =============================================================================
 
 library(shiny)
-library(shinydashboard)
 library(mrgsolve)
 library(dplyr)
-library(ggplot2)
 library(tidyr)
-library(purrr)
-library(plotly)
+library(ggplot2)
 
-## ── Load / inline the mrgsolve model code ──────────────────
-aa_model_code <- '
-$PARAM
-ATG_CL=0.85, ATG_Vc=5.8, ATG_Vp=12.0, ATG_Q=0.30
-ATG_Emax=0.92, ATG_EC50=0.15, ATG_hill=1.5
-CsA_ka=0.55, CsA_F=0.34, CsA_Vc=4.5, CsA_CL=0.28
-CsA_EC50=165, CsA_Emax=0.85
-EPAG_ka=0.90, EPAG_F=0.52, EPAG_Vc=38.0, EPAG_CL=1.30
-EPAG_EC50=60.0, EPAG_Emax=0.78
-Danazol_ka=0.40, Danazol_F=0.20, Danazol_Vc=200.0, Danazol_CL=18.0
-kTeff_prod=0.12, kTeff_death=0.08, kTreg_prod=0.03, kTreg_death=0.06
-kHSC_self=0.04, kHSC_diff=0.06, kHSC_death=0.002
-kHSC_IFNg=0.18, kHSC_TNFa=0.08, kHSC_EPAG=0.10
-kCFUE_prod=0.30, kCFUE_mat=0.18, kRetic_mat=0.25, kRBC_death=0.0083
-EPO_basal=15.0, EPO_max=200.0, EPO_k50=9.5, Hgb_normal=14.0
-kCFUG_prod=0.35, kCFUG_mat=0.20, kANC_death=3.0, ANC_normal=3.0
-kMK_prod=0.15, kMK_mat=0.06, kPLT_prod=4.0, kPLT_death=0.10, PLT_normal=200.0
-kBM_repair=0.02, kBM_damage=0.05
-kIFNg_prod=2.5, kIFNg_CL=1.2
-kTNFa_prod=1.0, kTNFa_CL=2.0
-kIL2_prod=0.8, kIL2_CL=3.0
-kPNH_growth=0.005, kPNH_max=0.60
-use_ATG=0, use_CsA=0, use_EPAG=0, use_Danazol=0, use_HSCT=0
-severity=1.0
+AA_DIR <- if (dir.exists("aplastic-anemia")) "aplastic-anemia" else "."
+source(file.path(AA_DIR, "aa_sim.R"), local = TRUE)
+invisible(aa_model())
 
-$CMT ATG_C ATG_P CsA_C EPAG_C Danazol_C
-     Teff Treg HSC CFU_E Retic RBC CFU_G ANC_pool MK PLT_pool
-     BM_score IFNg_c TNFa_c IL2_c PNH_clone
+THEME <- theme_minimal(base_size = 12) +
+  theme(panel.grid.minor = element_blank(), legend.position = "bottom",
+        strip.text = element_text(face = "bold"))
+PAL <- c("#2b6cb0", "#c05621", "#2f855a", "#9b2c2c", "#6b46c1", "#b7791f", "#319795", "#4a5568")
 
-$MAIN
-double ATG_Eff = (use_ATG > 0.5) ?
-  ATG_Emax * pow(ATG_C, ATG_hill) / (pow(ATG_EC50, ATG_hill) + pow(ATG_C, ATG_hill) + 1e-12) : 0.0;
-double CsA_Eff = (use_CsA > 0.5) ?
-  CsA_Emax * CsA_C / (CsA_EC50 + CsA_C + 1e-12) : 0.0;
-double EPAG_Eff = (use_EPAG > 0.5) ?
-  EPAG_Emax * EPAG_C / (EPAG_EC50 + EPAG_C + 1e-12) : 0.0;
-double Danazol_Eff = (use_Danazol > 0.5) ?
-  0.30 * Danazol_C / (400.0 + Danazol_C + 1e-12) : 0.0;
-double HSCT_Eff = use_HSCT;
-double Hgb_cur = (RBC / 100.0) * Hgb_normal;
-double EPO_fold = 1.0 + (EPO_max/EPO_basal - 1.0) *
-                  pow((1.0 - Hgb_cur/Hgb_normal), 2.0) /
-                  (pow(EPO_k50/Hgb_normal, 2.0) + pow((1.0 - Hgb_cur/Hgb_normal), 2.0) + 1e-6);
-double IFNg_unit = IFNg_c / 100.0;
-double TNFa_unit = TNFa_c / 100.0;
-double Treg_suppress = Treg / (Treg + 5.0);
-double HSC_kill = (kHSC_IFNg * IFNg_unit + kHSC_TNFa * TNFa_unit) *
-                  (HSC / 100.0) * severity * (1.0 - 0.5 * Treg_suppress);
-
-$INIT
-ATG_C=0, ATG_P=0, CsA_C=0, EPAG_C=0, Danazol_C=0
-Teff=10.0, Treg=1.0, HSC=20.0
-CFU_E=25.0, Retic=20.0, RBC=55.0
-CFU_G=15.0, ANC_pool=10.0
-MK=12.0, PLT_pool=8.0
-BM_score=0.12, IFNg_c=45.0, TNFa_c=25.0, IL2_c=20.0, PNH_clone=0.02
-
-$ODE
-dxdt_ATG_C   = -ATG_CL/ATG_Vc*ATG_C - ATG_Q/ATG_Vc*ATG_C + ATG_Q/ATG_Vp*ATG_P;
-dxdt_ATG_P   =  ATG_Q/ATG_Vc*ATG_C - ATG_Q/ATG_Vp*ATG_P;
-dxdt_CsA_C   = -CsA_CL/CsA_Vc*CsA_C;
-dxdt_EPAG_C  = -EPAG_CL/EPAG_Vc*EPAG_C;
-dxdt_Danazol_C = -Danazol_CL/Danazol_Vc*Danazol_C;
-
-double Teff_prolif = kTeff_prod*Teff*(1.0+(IL2_c/50.0))*(1.0-CsA_Eff)*(1.0-ATG_Eff);
-double Teff_death  = (kTeff_death + ATG_Eff*0.5)*Teff;
-double Treg_inh    = 0.3*(Treg/(Treg+2.0))*Teff;
-dxdt_Teff = Teff_prolif - Teff_death - Treg_inh - HSCT_Eff*5.0*Teff;
-dxdt_Treg = kTreg_prod*(1.0+0.5*ATG_Eff)*5.0 - kTreg_death*Treg - HSCT_Eff*0.5*Treg;
-
-double HSC_selfR = kHSC_self*HSC*(1.0+EPAG_Eff*kHSC_EPAG/kHSC_self);
-dxdt_HSC = (HSC<105.0) ? (HSC_selfR - kHSC_diff*HSC - kHSC_death*HSC - HSC_kill) : 0.0;
-
-dxdt_CFU_E  = kCFUE_prod*(HSC/100.0)*EPO_fold - kCFUE_mat*CFU_E - kHSC_IFNg*0.5*IFNg_unit*CFU_E;
-dxdt_Retic  = kCFUE_mat*CFU_E - kRetic_mat*Retic;
-dxdt_RBC    = kRetic_mat*Retic*(1.0+Danazol_Eff) - kRBC_death*RBC;
-dxdt_CFU_G  = kCFUG_prod*(HSC/100.0) - kCFUG_mat*CFU_G;
-dxdt_ANC_pool = kCFUG_mat*CFU_G - kANC_death*ANC_pool;
-dxdt_MK     = kMK_prod*(HSC/100.0)*(1.0+EPAG_Eff) - kMK_mat*MK;
-dxdt_PLT_pool = kMK_mat*MK*kPLT_prod - kPLT_death*PLT_pool;
-dxdt_BM_score = kBM_repair*(HSC-20.0)/100.0 - kBM_damage*(IFNg_unit+TNFa_unit*0.5)*BM_score;
-dxdt_IFNg_c = kIFNg_prod*Teff - kIFNg_CL*IFNg_c;
-dxdt_TNFa_c = kTNFa_prod*Teff - kTNFa_CL*TNFa_c;
-dxdt_IL2_c  = kIL2_prod*Teff*(1.0-CsA_Eff) - kIL2_CL*IL2_c;
-dxdt_PNH_clone = kPNH_growth*PNH_clone*(1.0-PNH_clone) - ATG_Eff*0.1*PNH_clone;
-
-$TABLE
-capture Hgb      = (RBC/100.0)*Hgb_normal;
-capture ANC      = (ANC_pool/100.0)*ANC_normal;
-capture PLT      = (PLT_pool/100.0)*PLT_normal;
-capture ARC      = (Retic/100.0)*80.0;
-capture BM_cell  = BM_score*100.0;
-capture CR_flag  = (Hgb>11.0 && ANC>1.0 && PLT>100.0) ? 1.0 : 0.0;
-capture PR_flag  = (Hgb>=8.0 && PLT>20.0 && ANC>0.5)  ? 1.0 : 0.0;
-capture ATG_conc = ATG_C;
-capture CsA_conc = CsA_C;
-capture EPAG_conc= EPAG_C;
-'
-
-aa_mod <- mcode("aa_shiny", aa_model_code, quiet = TRUE)
-
-## ── Helper: simulate one scenario ──────────────────────────
-simulate_scenario <- function(params, duration_days = 365) {
-  mod2 <- param(aa_mod,
-    use_ATG     = as.numeric(params$use_ATG),
-    use_CsA     = as.numeric(params$use_CsA),
-    use_EPAG    = as.numeric(params$use_EPAG),
-    use_Danazol = as.numeric(params$use_Danazol),
-    severity    = params$severity,
-    ATG_Emax    = params$ATG_Emax,
-    EPAG_EC50   = params$EPAG_EC50,
-    CsA_EC50    = params$CsA_EC50
-  )
-  mod2 <- init(mod2,
-    HSC      = params$HSC_init,
-    RBC      = params$HSC_init * 2.5,
-    ANC_pool = params$HSC_init * 0.5,
-    PLT_pool = params$HSC_init * 0.4
-  )
-
-  evlist <- list()
-  if (params$use_ATG) {
-    n_days <- if (params$ATG_type == "hATG") 4 else 5
-    dose_per_day <- if (params$ATG_type == "hATG") 40 * 70 else 3.5 * 70
-    evlist$atg <- ev(
-      time = 0:(n_days - 1) * 24,
-      amt  = dose_per_day,
-      rate = dose_per_day / 12,
-      cmt  = "ATG_C"
-    )
-  }
-  if (params$use_CsA) {
-    evlist$csa <- ev(
-      time = 0:(duration_days - 1) * 24,
-      amt  = 300,
-      cmt  = "CsA_C",
-      rate = -2
-    )
-  }
-  if (params$use_EPAG) {
-    start_h <- params$EPAG_start_day * 24
-    epag_days <- seq(start_h, start_h + (params$EPAG_duration - 1) * 24, by = 24)
-    evlist$epag <- ev(
-      time = epag_days,
-      amt  = params$EPAG_dose,
-      cmt  = "EPAG_C",
-      rate = -2
-    )
-  }
-  if (params$use_Danazol) {
-    evlist$danazol <- ev(
-      time = 0:(duration_days - 1) * 24,
-      amt  = 400,  # mg/d total
-      cmt  = "Danazol_C",
-      rate = -2
-    )
-  }
-
-  all_ev <- if (length(evlist) > 0) do.call(c, evlist) else NULL
-
-  out <- if (!is.null(all_ev)) {
-    mrgsim(mod2, events = all_ev, end = duration_days * 24, delta = 24)
-  } else {
-    mrgsim(mod2, end = duration_days * 24, delta = 24)
-  }
-  as.data.frame(out) %>%
-    mutate(time_days = time / 24)
+sev_class <- function(anc, plt, arc) {
+  n <- (anc < 0.5) + (plt < 20) + (arc < 60)
+  if (n >= 2 && anc < 0.2) "Very severe (VSAA)" else if (n >= 2) "Severe (SAA)" else "Non-severe"
 }
 
-## ============================================================
-## UI
-## ============================================================
-ui <- dashboardPage(
-  skin = "red",
-  dashboardHeader(title = "Aplastic Anemia QSP"),
-
-  dashboardSidebar(
-    sidebarMenu(
-      menuItem("Patient Profile",        tabName = "tab_patient",  icon = icon("user")),
-      menuItem("Drug PK",                tabName = "tab_pk",       icon = icon("pills")),
-      menuItem("Hematopoiesis",          tabName = "tab_hemato",   icon = icon("dna")),
-      menuItem("Clinical Endpoints",     tabName = "tab_clinical", icon = icon("heartbeat")),
-      menuItem("Scenario Comparison",    tabName = "tab_scenario", icon = icon("chart-bar")),
-      menuItem("Biomarkers & Clones",    tabName = "tab_bio",      icon = icon("microscope"))
+ui <- fluidPage(
+  titlePanel("Acquired aplastic anaemia — QSP simulator (v2)"),
+  sidebarLayout(
+    sidebarPanel(width = 3,
+      h4("Patient"),
+      sliderInput("hdx", "HSPC pool at diagnosis (fraction of normal)", 0.01, 0.13, 0.06, 0.005),
+      sliderInput("rh", "HSPC regeneration rate (/day)", 0.003, 0.04, 0.010, 0.001),
+      sliderInput("hcap", "Residual marrow capacity (fraction of normal)", 0.15, 1, 0.45, 0.05),
+      sliderInput("rt", "Autoreactive T-cell expansion rate (/day)", 0.075, 0.25, 0.12, 0.005),
+      sliderInput("rdx", "Treg at diagnosis (vs healthy)", 0.2, 0.9, 0.5, 0.05),
+      sliderInput("pnh", "PNH clone at diagnosis (%)", 0, 25, 1, 0.5),
+      sliderInput("tel", "Telomere length vs age median (kb)", -2, 1.5, 0, 0.1),
+      checkboxInput("eas", "East Asian (eltrombopag exposure ~2x)", FALSE),
+      h4("Treatment"),
+      selectInput("atg", "ATG", c("None" = "none", "Horse ATG 40 mg/kg x 4 d" = "h", "Rabbit ATG 3.5 mg/kg x 5 d" = "r"), "h"),
+      numericInput("csa", "Ciclosporin (mg/kg/day, 0 = none)", 5, 0, 12, 0.5),
+      sliderInput("csadur", "Ciclosporin full dose (months)", 1, 24, 6, 1),
+      sliderInput("csatap", "Then taper over (months)", 0, 24, 0, 1),
+      numericInput("epag", "Eltrombopag (mg/day, 0 = none)", 150, 0, 300, 25),
+      sliderInput("epagwin", "Eltrombopag from / to (day)", 0, 730, c(14, 183), 1),
+      checkboxInput("gcsf", "G-CSF 5 ug/kg/d, day 7-90", FALSE),
+      numericInput("dan", "Danazol (mg/day, 0 = none)", 0, 0, 800, 100),
+      checkboxInput("hsct", "Matched-sibling HSCT", FALSE),
+      sliderInput("hsctday", "HSCT graft day", 14, 365, 30, 1),
+      sliderInput("horizon", "Horizon (months)", 6, 60, 36, 6)
     ),
-    hr(),
-    h5("Disease Parameters", style = "margin-left:10px; color:white;"),
-    sliderInput("severity", "Disease Severity",
-                min = 0.5, max = 1.5, value = 1.0, step = 0.1),
-    sliderInput("HSC_init", "Initial HSC Pool (%)",
-                min = 5, max = 40, value = 20, step = 1),
-    sliderInput("duration_days", "Simulation Duration (days)",
-                min = 90, max = 730, value = 365, step = 30),
-    hr(),
-    h5("Treatment Selection", style = "margin-left:10px; color:white;"),
-    checkboxInput("use_ATG",     "ATG (IST)",      value = FALSE),
-    conditionalPanel("input.use_ATG",
-      radioButtons("ATG_type", "ATG Type:",
-                   choices = c("hATG (ATGAM)" = "hATG", "rATG (Thymoglobulin)" = "rATG"),
-                   selected = "hATG", inline = TRUE)
-    ),
-    checkboxInput("use_CsA",     "Cyclosporine",   value = FALSE),
-    checkboxInput("use_EPAG",    "Eltrombopag",    value = FALSE),
-    conditionalPanel("input.use_EPAG",
-      sliderInput("EPAG_dose",  "EPAG Dose (mg/d)", min = 75, max = 200, value = 150, step = 25),
-      sliderInput("EPAG_start", "EPAG Start (day)", min = 1,  max = 60,  value = 14,  step = 1),
-      sliderInput("EPAG_dur",   "EPAG Duration (d)",min = 30, max = 360, value = 180, step = 30)
-    ),
-    checkboxInput("use_Danazol", "Danazol (androgen)", value = FALSE),
-    actionButton("run_sim", "Run Simulation", icon = icon("play"),
-                 style = "color:#fff; background:#e74c3c; border:none; margin:10px; width:90%;")
-  ),
-
-  dashboardBody(
-    tags$head(tags$style(HTML("
-      .skin-red .main-header .logo { background:#922B21; }
-      .skin-red .main-header .navbar { background:#C0392B; }
-      .content-wrapper { background:#f4f6f8; }
-      .box { border-radius:8px; }
-    "))),
-
-    tabItems(
-
-      ## ── TAB 1: PATIENT PROFILE ──────────────────────────
-      tabItem("tab_patient",
-        fluidRow(
-          valueBoxOutput("vbox_hgb",  width = 3),
-          valueBoxOutput("vbox_anc",  width = 3),
-          valueBoxOutput("vbox_plt",  width = 3),
-          valueBoxOutput("vbox_bm",   width = 3)
-        ),
-        fluidRow(
-          box(title = "Severity Classification", width = 4, status = "danger",
-            tableOutput("tbl_severity")
-          ),
-          box(title = "Initial State Summary", width = 8, status = "primary",
-            plotOutput("plot_radar", height = 300)
-          )
-        ),
-        fluidRow(
-          box(title = "Disease Mechanism Overview", width = 12, status = "info",
-            column(6,
-              h4("Pathophysiology"),
-              tags$ul(
-                tags$li("T-cell mediated destruction of HSCs via IFN-γ / FasL / Perforin"),
-                tags$li("Treg deficiency allows autoreactive clone expansion"),
-                tags$li("BM microenvironment injury: MSC dysfunction, adipose replacement"),
-                tags$li("PNH clone may expand via immune escape (GPI-anchor deficiency)")
-              ),
-              h4("Treatment Approach"),
-              tags$ol(
-                tags$li("IST: ATG + CsA ± EPAG — for non-HSCT candidates"),
-                tags$li("HSCT: curative for young patients with MSD donor"),
-                tags$li("Supportive: transfusions, G-CSF, antimicrobial prophylaxis")
-              )
-            ),
-            column(6,
-              h4("Severity Criteria (Camitta, 1976; modified)"),
-              tags$table(class = "table table-bordered table-sm",
-                tags$thead(tags$tr(
-                  tags$th("Category"), tags$th("ANC"), tags$th("PLT"), tags$th("ARC or BM")
-                )),
-                tags$tbody(
-                  tags$tr(tags$td("nSAA"), tags$td("0.5–1.5"), tags$td(">20"), tags$td("any")),
-                  tags$tr(tags$td("SAA"),  tags$td("<0.5"),    tags$td("<20 or Hgb<8"), tags$td("<40 K/μL")),
-                  tags$tr(tags$td("VSAA"), tags$td("<0.2"),    tags$td("any"),          tags$td("any"))
-                )
-              )
-            )
-          )
-        )
-      ),
-
-      ## ── TAB 2: DRUG PK ──────────────────────────────────
-      tabItem("tab_pk",
-        fluidRow(
-          box(title = "ATG Concentration–Time Profile", width = 6, status = "danger",
-            plotlyOutput("plot_pk_atg", height = 280)
-          ),
-          box(title = "Cyclosporine Trough Trend", width = 6, status = "warning",
-            plotlyOutput("plot_pk_csa", height = 280)
-          )
-        ),
-        fluidRow(
-          box(title = "Eltrombopag Concentration", width = 6, status = "success",
-            plotlyOutput("plot_pk_epag", height = 280)
-          ),
-          box(title = "PK Parameters Summary", width = 6, status = "info",
-            tableOutput("tbl_pk_params")
-          )
-        ),
-        fluidRow(
-          box(title = "ATG PD Effect: T-Cell Depletion", width = 12, status = "primary",
-            plotlyOutput("plot_pk_pd", height = 280)
-          )
-        )
-      ),
-
-      ## ── TAB 3: HEMATOPOIESIS ────────────────────────────
-      tabItem("tab_hemato",
-        fluidRow(
-          box(title = "HSC Pool Recovery (% of Normal)", width = 6, status = "primary",
-            plotlyOutput("plot_hsc", height = 280)
-          ),
-          box(title = "BM Cellularity (%)", width = 6, status = "info",
-            plotlyOutput("plot_bm", height = 280)
-          )
-        ),
-        fluidRow(
-          box(title = "Erythroid Lineage (CFU-E → Retic → RBC)", width = 6, status = "danger",
-            plotlyOutput("plot_erythro", height = 280)
-          ),
-          box(title = "Myeloid & Megakaryocyte Lineage", width = 6, status = "warning",
-            plotlyOutput("plot_myeloid", height = 280)
-          )
-        ),
-        fluidRow(
-          box(title = "Effector T Cell vs Treg Dynamics", width = 12, status = "success",
-            plotlyOutput("plot_tcell", height = 280)
-          )
-        )
-      ),
-
-      ## ── TAB 4: CLINICAL ENDPOINTS ───────────────────────
-      tabItem("tab_clinical",
-        fluidRow(
-          box(title = "Hemoglobin (g/dL)", width = 4, status = "danger",
-            plotlyOutput("plot_hgb", height = 250)
-          ),
-          box(title = "ANC (×10⁹/L)", width = 4, status = "warning",
-            plotlyOutput("plot_anc", height = 250)
-          ),
-          box(title = "Platelet Count (×10⁹/L)", width = 4, status = "info",
-            plotlyOutput("plot_plt", height = 250)
-          )
-        ),
-        fluidRow(
-          box(title = "Absolute Reticulocyte Count (×10⁹/L)", width = 6, status = "success",
-            plotlyOutput("plot_arc", height = 250)
-          ),
-          box(title = "Response Classification Over Time", width = 6, status = "primary",
-            plotlyOutput("plot_response", height = 250)
-          )
-        ),
-        fluidRow(
-          box(title = "Transfusion Need Probability", width = 12, status = "danger",
-            plotlyOutput("plot_transfusion", height = 220)
-          )
-        )
-      ),
-
-      ## ── TAB 5: SCENARIO COMPARISON ──────────────────────
-      tabItem("tab_scenario",
-        fluidRow(
-          box(title = "Scenario Definitions", width = 12, status = "primary",
-            tableOutput("tbl_scenarios")
-          )
-        ),
-        fluidRow(
-          box(title = "Hemoglobin — All Scenarios", width = 6, status = "danger",
-            plotlyOutput("plot_sc_hgb", height = 280)
-          ),
-          box(title = "ANC — All Scenarios", width = 6, status = "warning",
-            plotlyOutput("plot_sc_anc", height = 280)
-          )
-        ),
-        fluidRow(
-          box(title = "Platelet — All Scenarios", width = 6, status = "info",
-            plotlyOutput("plot_sc_plt", height = 280)
-          ),
-          box(title = "HSC Recovery — All Scenarios", width = 6, status = "success",
-            plotlyOutput("plot_sc_hsc", height = 280)
-          )
-        ),
-        fluidRow(
-          box(title = "Response Rate at Day 180 (Model Prediction)", width = 12, status = "primary",
-            plotlyOutput("plot_sc_response", height = 300)
-          )
-        )
-      ),
-
-      ## ── TAB 6: BIOMARKERS & CLONES ──────────────────────
-      tabItem("tab_bio",
-        fluidRow(
-          box(title = "IFN-γ Concentration Over Time", width = 6, status = "warning",
-            plotlyOutput("plot_ifng", height = 280)
-          ),
-          box(title = "TNF-α and IL-2", width = 6, status = "danger",
-            plotlyOutput("plot_tnf_il2", height = 280)
-          )
-        ),
-        fluidRow(
-          box(title = "PNH Clone Size (Fraction)", width = 6, status = "info",
-            plotlyOutput("plot_pnh", height = 280)
-          ),
-          box(title = "Biomarker Reference Ranges", width = 6, status = "primary",
-            tableOutput("tbl_biomarker")
-          )
-        ),
-        fluidRow(
-          box(title = "Clonal Evolution Risk Summary", width = 12, status = "danger",
-            column(6,
-              h4("PNH Clone Dynamics"),
-              p("PNH clones (GPI-anchor deficient cells) expand in AA due to relative",
-                "immune escape. 50–60% of SAA patients have detectable PNH clones at",
-                "diagnosis (>1% by flow cytometry). Clone size may expand during IST."),
-              h4("Risk of Transformation"),
-              tags$ul(
-                tags$li("MDS/AML transformation: 10–15% at 10 years"),
-                tags$li("Monosomy 7 most common cytogenetic event"),
-                tags$li("Supported by EPAG (monitor PLT rise)"),
-                tags$li("Annual cytogenetics recommended for high-risk patients")
-              )
-            ),
-            column(6,
-              plotlyOutput("plot_clone_risk", height = 250)
-            )
-          )
-        )
+    mainPanel(width = 9,
+      tabsetPanel(id = "tabs",
+        tabPanel("1 Patient profile", br(), tableOutput("profile"), plotOutput("p_profile", height = 300),
+                 helpText("Diagnosis state is the untreated, transfusion-supported fixed point of the model for these parameters.")),
+        tabPanel("2 Pharmacokinetics", br(), plotOutput("p_pk", height = 520), tableOutput("pk_tab")),
+        tabPanel("3 Immune & stem cells", br(), plotOutput("p_pd", height = 560)),
+        tabPanel("4 Clinical endpoints", br(), plotOutput("p_clin", height = 560), tableOutput("clin_tab")),
+        tabPanel("5 Scenario comparison", br(),
+                 checkboxGroupInput("scen", NULL, setNames(names(AA_SCENARIOS), paste(names(AA_SCENARIOS), sapply(AA_SCENARIOS, `[[`, "label"))),
+                                    selected = c("S01", "S04", "S05", "S06", "S10"), inline = FALSE),
+                 plotOutput("p_scen", height = 520), tableOutput("scen_tab")),
+        tabPanel("6 Biomarkers", br(), plotOutput("p_bio", height = 560)),
+        tabPanel("7 Virtual trials", br(),
+                 fluidRow(column(4, selectInput("trial", "Trial", c(
+                   "Scheinberg 2011: hATG vs rATG (+CsA 10 mg/kg)" = "sch",
+                   "RACE: hATG + CsA +/- eltrombopag d14" = "race",
+                   "Townsley 2017 cohort 3 vs historical" = "town",
+                   "Tichelli 2011: +/- G-CSF" = "gcsf",
+                   "CsA stop at 6 mo vs 12-month taper" = "taper"))),
+                          column(3, numericInput("nvp", "Virtual patients per arm", 150, 50, 400, 50)),
+                          column(3, br(), actionButton("go", "Run trial"))),
+                 plotOutput("p_trial", height = 420), tableOutput("trial_tab"),
+                 helpText("Each arm uses the same virtual population (seed 2026). 150 patients per arm take ~10-20 s.")),
+        tabPanel("8 Model notes", br(), uiOutput("notes"))
       )
     )
   )
 )
 
-## ============================================================
-## SERVER
-## ============================================================
 server <- function(input, output, session) {
 
-  ## ── Reactive simulation ─────────────────────────────────
-  sim_result <- eventReactive(input$run_sim, {
-    params <- list(
-      use_ATG      = input$use_ATG,
-      use_CsA      = input$use_CsA,
-      use_EPAG     = input$use_EPAG,
-      use_Danazol  = input$use_Danazol,
-      use_HSCT     = FALSE,
-      severity     = input$severity,
-      HSC_init     = input$HSC_init,
-      ATG_type     = if (input$use_ATG) input$ATG_type else "hATG",
-      ATG_Emax     = 0.92,
-      EPAG_EC50    = 60.0,
-      EPAG_dose    = if (input$use_EPAG) input$EPAG_dose else 150,
-      EPAG_start_day = if (input$use_EPAG) input$EPAG_start else 14,
-      EPAG_duration = if (input$use_EPAG) input$EPAG_dur else 180,
-      CsA_EC50     = 165
-    )
-    simulate_scenario(params, duration_days = input$duration_days)
-  }, ignoreNULL = FALSE)
+  params <- reactive({
+    list(H_DX = input$hdx, RH = input$rh, HCAP = max(input$hcap, input$hdx * 1.5), RT = input$rt, R_DX = input$rdx,
+         PNH0 = input$pnh / 100, TEL0 = input$tel, EAS = as.numeric(input$eas))
+  })
+  regimen <- reactive({
+    r <- list()
+    if (input$atg == "h") r$hatg <- TRUE
+    if (input$atg == "r") r$ratg <- TRUE
+    if (isTRUE(input$csa > 0)) r$csa <- c(input$csa, 0, input$csadur * M, input$csatap * M)
+    if (isTRUE(input$epag > 0)) r$epag <- c(input$epag, input$epagwin[1], max(input$epagwin[2], input$epagwin[1] + 1))
+    if (isTRUE(input$gcsf)) r$gcsf <- c(5, 7, 90)
+    if (isTRUE(input$dan > 0)) r$dan <- c(input$dan, 0, input$horizon * M)
+    if (isTRUE(input$hsct)) r$hsct <- input$hsctday
+    r
+  })
+  sim <- reactive({
+    shiny::req(input$hdx, input$horizon)
+    aa_run(params = params(), reg = regimen(), end = input$horizon * M, delta = 1)
+  })
+  base <- reactive({ aa_run(params = params(), reg = list(), end = 1, delta = 1)[1, ] })
 
-  ## default on load
-  default_result <- reactive({
-    params <- list(
-      use_ATG = FALSE, use_CsA = FALSE, use_EPAG = FALSE,
-      use_Danazol = FALSE, use_HSCT = FALSE,
-      severity = 1.0, HSC_init = 20.0, ATG_type = "hATG",
-      ATG_Emax = 0.92, EPAG_EC50 = 60.0, EPAG_dose = 150,
-      EPAG_start_day = 14, EPAG_duration = 180, CsA_EC50 = 165
-    )
-    simulate_scenario(params, duration_days = 365)
+  # ---- 1 profile ----
+  output$profile <- renderTable({
+    b <- base()
+    data.frame(Measure = c("Haemoglobin (g/dL, transfused)", "Native haemoglobin (g/dL)", "ANC (10^9/L)", "Platelets, native (10^9/L)",
+                           "Reticulocytes (10^9/L)", "Marrow cellularity (%)", "Red-cell units / month", "Severity"),
+               Value = c(sprintf("%.1f", b$Hgb), sprintf("%.1f", b$Hgb_nat), sprintf("%.2f", b$ANC), sprintf("%.0f", b$PLT_nat),
+                         sprintf("%.0f", b$ARC), sprintf("%.0f", b$CELL),
+                         sprintf("%.1f", 30.4 * b$TXRBC), sev_class(b$ANC, b$PLT_nat, b$ARC)))
+  })
+  output$p_profile <- renderPlot({
+    b <- base()
+    df <- data.frame(lineage = c("Neutrophils", "Platelets", "Reticulocytes", "HSPC pool"),
+                     pct = 100 * c(b$ANC / 3.5, b$PLT_nat / 250, b$ARC / 70, b$HT))
+    ggplot(df, aes(lineage, pct)) + geom_col(fill = PAL[1], width = 0.6) + geom_hline(yintercept = 100, linetype = 2) +
+      labs(x = NULL, y = "% of normal") + coord_flip() + THEME
   })
 
-  res <- reactive({
-    if (input$run_sim == 0) default_result() else sim_result()
+  # ---- 2 PK ----
+  output$p_pk <- renderPlot({
+    d <- sim(); d <- d[d$time <= min(max(d$time), 120), ]
+    long <- d %>% transmute(day = time, `Horse ATG (ug/mL)` = CHA, `Rabbit ATG (ug/mL)` = CRA, `Ciclosporin (ng/mL)` = CCSA,
+                            `Eltrombopag (ug/mL)` = CEP, `G-CSF (ng/mL)` = CG, `Danazol (ng/mL)` = CDAN) %>%
+      pivot_longer(-day) %>% group_by(name) %>% filter(max(value) > 1e-6)
+    shiny::validate(shiny::need(nrow(long) > 0, "No drug selected."))
+    ggplot(long, aes(day, value)) + geom_line(colour = PAL[1]) + facet_wrap(~name, scales = "free_y", ncol = 2) +
+      labs(x = "Day", y = NULL, title = "Concentrations, first 120 days") + THEME
+  })
+  output$pk_tab <- renderTable({
+    data.frame(Drug = c("Horse ATG", "Rabbit ATG", "Ciclosporin (Neoral-type)", "Eltrombopag", "Filgrastim", "Danazol"),
+               Model = c("1-cmt, t1/2 5.7 d", "2-cmt, above EC50 ~1 month", "oral 2-cmt, trough ~160 ng/mL at 5 mg/kg/d",
+                         "oral 1-cmt, t1/2 ~30 h, AUC 168 ug.h/mL at 75 mg", "SC, t1/2 3.5 h", "oral, t1/2 ~10 h"),
+               Source = c("ATGAM label", "Feng 2014", "Neoral label; EBMT/BSH target", "Promacta label; Farrell 2014", "label", "label"))
   })
 
-  ## ── Scenario comparison data ─────────────────────────────
-  scenario_data <- reactive({
-    scen_defs <- list(
-      list(label = "No Treatment",           use_ATG = FALSE, use_CsA = FALSE, use_EPAG = FALSE),
-      list(label = "hATG + CsA",             use_ATG = TRUE,  use_CsA = TRUE,  use_EPAG = FALSE, ATG_type = "hATG"),
-      list(label = "hATG + CsA + EPAG",      use_ATG = TRUE,  use_CsA = TRUE,  use_EPAG = TRUE,  ATG_type = "hATG"),
-      list(label = "rATG + CsA + EPAG",      use_ATG = TRUE,  use_CsA = TRUE,  use_EPAG = TRUE,  ATG_type = "rATG"),
-      list(label = "EPAG Monotherapy",        use_ATG = FALSE, use_CsA = FALSE, use_EPAG = TRUE,  ATG_type = "hATG")
-    )
-    map_dfr(scen_defs, function(s) {
-      params <- list(
-        use_ATG = s$use_ATG, use_CsA = s$use_CsA, use_EPAG = s$use_EPAG,
-        use_Danazol = FALSE, use_HSCT = FALSE,
-        severity = input$severity, HSC_init = input$HSC_init,
-        ATG_type = if (!is.null(s$ATG_type)) s$ATG_type else "hATG",
-        ATG_Emax = 0.92, EPAG_EC50 = 60.0, EPAG_dose = 150,
-        EPAG_start_day = 14, EPAG_duration = 180, CsA_EC50 = 165
-      )
-      simulate_scenario(params, 365) %>% mutate(Scenario = s$label)
+  # ---- 3 PD ----
+  output$p_pd <- renderPlot({
+    d <- sim()
+    long <- d %>% transmute(month, `Autoreactive Teff (1 = diagnosis)` = TEFF, `Treg (1 = healthy)` = TREG,
+                            `HSPC pool, total (fraction)` = HT, `PNH clone (% of HSPC)` = 100 * PNHF,
+                            `Donor chimerism (%)` = 100 * CHIM, `IFN-gamma (pg/mL)` = IFNG) %>% pivot_longer(-month)
+    ggplot(long, aes(month, value)) + geom_line(colour = PAL[2]) + facet_wrap(~name, scales = "free_y", ncol = 2) +
+      labs(x = "Month", y = NULL) + THEME
+  })
+
+  # ---- 4 clinical ----
+  output$p_clin <- renderPlot({
+    d <- sim()
+    long <- d %>% transmute(month, `Hb measured (g/dL)` = Hgb, `Hb native (g/dL)` = Hgb_nat, `ANC (10^9/L)` = ANC,
+                            `Platelets native (10^9/L)` = PLT_nat, `Red-cell units (cumulative)` = CRBCU, `Survival (%)` = 100 * SURV) %>%
+      pivot_longer(-month)
+    ref <- data.frame(name = c("Hb native (g/dL)", "ANC (10^9/L)", "ANC (10^9/L)", "Platelets native (10^9/L)", "Platelets native (10^9/L)"),
+                      y = c(10, 0.5, 1, 20, 100))
+    ggplot(long, aes(month, value)) + geom_line(colour = PAL[3]) +
+      geom_hline(data = ref, aes(yintercept = y), linetype = 3, colour = "grey40") +
+      facet_wrap(~name, scales = "free_y", ncol = 2) + labs(x = "Month", y = NULL, caption = "Dotted: response / CR thresholds") + THEME
+  })
+  output$clin_tab <- renderTable({
+    d <- sim(); ms <- c(3, 6, 12, 24, 36); ms <- ms[ms <= input$horizon]
+    do.call(rbind, lapply(ms, function(m) { r <- d[which.min(abs(d$time - m * M)), ]
+      data.frame(Month = m, `Response (NIH)` = ifelse(r$RESP > 0.5, "yes", "no"), `Transfusion-free PR` = ifelse(r$PRTI > 0.5, "yes", "no"),
+                 CR = ifelse(r$CR > 0.5, "yes", "no"), Survival = sprintf("%.0f %%", 100 * r$SURV),
+                 `Clonal evolution risk` = sprintf("%.1f %%", 100 * r$CEV), check.names = FALSE) }))
+  })
+
+  # ---- 5 scenarios ----
+  scen_runs <- reactive({
+    shiny::req(input$scen)
+    bind_rows(lapply(input$scen, function(id) aa_run(id, params = list(), end = 36 * M, delta = 3)))
+  })
+  output$p_scen <- renderPlot({
+    d <- scen_runs()
+    long <- d %>% transmute(month, label, `HSPC pool` = HT, `ANC (10^9/L)` = ANC, `Platelets native (10^9/L)` = PLT_nat,
+                            `Survival (%)` = 100 * SURV) %>% pivot_longer(-c(month, label))
+    ggplot(long, aes(month, value, colour = label)) + geom_line() + facet_wrap(~name, scales = "free_y", ncol = 2) +
+      scale_colour_manual(values = rep(PAL, 2)) + labs(x = "Month", y = NULL, colour = NULL) + THEME +
+      guides(colour = guide_legend(ncol = 2))
+  })
+  output$scen_tab <- renderTable({
+    d <- scen_runs()
+    d %>% group_by(label) %>% summarise(`HSPC 6 mo` = sprintf("%.2f", HT[which.min(abs(time - 6 * M))]),
+                                        `Platelets 6 mo` = sprintf("%.0f", PLT_nat[which.min(abs(time - 6 * M))]),
+                                        `Red-cell units by 24 mo` = sprintf("%.0f", CRBCU[which.min(abs(time - 24 * M))]),
+                                        `Survival 36 mo` = sprintf("%.0f %%", 100 * SURV[which.max(time)]))
+  })
+
+  # ---- 6 biomarkers ----
+  output$p_bio <- renderPlot({
+    d <- sim()
+    long <- d %>% transmute(month, `EPO (mU/mL)` = EPO, `TPO (pg/mL)` = TPO, `Reticulocytes (10^9/L)` = ARC,
+                            `Marrow cellularity (%)` = CELL, `Telomere vs median (kb)` = TEL, `Clonal evolution, cumulative (%)` = 100 * CEV) %>%
+      pivot_longer(-month)
+    ggplot(long, aes(month, value)) + geom_line(colour = PAL[5]) + facet_wrap(~name, scales = "free_y", ncol = 2) +
+      labs(x = "Month", y = NULL, caption = "EPO, TPO and IFN-gamma are display read-outs derived from model states") + THEME
+  })
+
+  # ---- 7 virtual trials ----
+  trial <- eventReactive(input$go, {
+    vp <- aa_vpop(input$nvp)
+    NIH10 <- c(10, 0, 6 * M, 0)
+    arms <- switch(input$trial,
+      sch   = list(`hATG + CsA` = list(hatg = TRUE, csa = NIH10), `rATG + CsA` = list(ratg = TRUE, csa = NIH10)),
+      race  = list(`hATG + CsA` = AA_SCENARIOS$S04$reg, `+ eltrombopag d14-6 mo` = AA_SCENARIOS$S06$reg),
+      town  = list(`Historical hATG + CsA` = list(hatg = TRUE, csa = NIH10), `+ eltrombopag d1-6 mo` = list(hatg = TRUE, csa = c(6, 0, 6 * M, 0), epag = c(150, 0, 6 * M))),
+      gcsf  = list(`hATG + CsA` = AA_SCENARIOS$S04$reg, `+ G-CSF` = AA_SCENARIOS$S08$reg),
+      taper = list(`CsA stop at 6 mo` = AA_SCENARIOS$S04$reg, `12-month taper` = AA_SCENARIOS$S09$reg))
+    withProgress(message = "Simulating virtual trial", value = 0, {
+      bind_rows(lapply(names(arms), function(a) { incProgress(1 / length(arms))
+        d <- suppressWarnings(aa_vp_run(vp, arms[[a]], times = c(0, 3, 6, 12, 24, 36) * M)); d$arm <- a; d }))
     })
   })
-
-  ## ── Tab 1: Value Boxes ────────────────────────────────────
-  final_vals <- reactive({
-    r <- res(); r[nrow(r), ]
+  output$p_trial <- renderPlot({
+    d <- trial()
+    s <- d %>% group_by(arm, month = time / M) %>% summarise(`Response (NIH)` = mean(RESP), `Transfusion-free PR` = mean(PRTI),
+                                                              `Complete response` = mean(CR), Survival = mean(SURV), .groups = "drop") %>%
+      pivot_longer(-c(arm, month))
+    ggplot(s, aes(month, 100 * value, colour = arm)) + geom_line(linewidth = 0.9) + facet_wrap(~name, ncol = 2) +
+      scale_colour_manual(values = PAL) + labs(x = "Month", y = "% of patients", colour = NULL) + THEME
   })
-  output$vbox_hgb <- renderValueBox({
-    v <- round(final_vals()$Hgb, 1)
-    col <- if (v >= 11) "green" else if (v >= 8) "yellow" else "red"
-    valueBox(paste(v, "g/dL"), "Hemoglobin", icon = icon("tint"), color = col)
-  })
-  output$vbox_anc <- renderValueBox({
-    v <- round(final_vals()$ANC, 2)
-    col <- if (v >= 1.0) "green" else if (v >= 0.5) "yellow" else "red"
-    valueBox(paste(v, "×10⁹/L"), "ANC", icon = icon("shield-alt"), color = col)
-  })
-  output$vbox_plt <- renderValueBox({
-    v <- round(final_vals()$PLT, 0)
-    col <- if (v >= 100) "green" else if (v >= 20) "yellow" else "red"
-    valueBox(paste(v, "×10⁹/L"), "Platelet Count", icon = icon("circle"), color = col)
-  })
-  output$vbox_bm <- renderValueBox({
-    v <- round(final_vals()$BM_cell, 0)
-    col <- if (v >= 30) "green" else if (v >= 15) "yellow" else "red"
-    valueBox(paste(v, "%"), "BM Cellularity", icon = icon("microscope"), color = col)
+  output$trial_tab <- renderTable({
+    d <- trial()
+    bind_rows(lapply(split(d, d$arm), function(x) data.frame(Arm = x$arm[1],
+      `Response 6 mo` = sprintf("%.0f %%", 100 * mean(x$RESP[abs(x$time - 6 * M) < 0.01])),
+      `TF-PR 6 mo` = sprintf("%.0f %%", 100 * mean(x$PRTI[abs(x$time - 6 * M) < 0.01])),
+      `CR ever by 24 mo` = sprintf("%.0f %%", 100 * aa_ever(x, "CR", 24)),
+      `Relapse 6-36 mo` = sprintf("%.0f %%", 100 * aa_relapse(x, 6, 36)),
+      `Survival 24 mo` = sprintf("%.0f %%", 100 * mean(x$SURV[abs(x$time - 24 * M) < 0.01])), check.names = FALSE)))
   })
 
-  output$tbl_severity <- renderTable({
-    data.frame(
-      Category  = c("VSAA", "SAA", "nSAA"),
-      ANC_cutoff = c("<0.2", "0.2–0.5", "0.5–1.5"),
-      PLT_cutoff = c("<20 K", "<20 K", ">20 K"),
-      Required   = c("Any 2", "Any 2 of 3", "Mild")
-    )
-  }, striped = TRUE, bordered = TRUE)
-
-  output$plot_radar <- renderPlot({
-    r0 <- res()[1, ]
-    df <- data.frame(
-      Variable = c("Hgb/14", "ANC/3", "PLT/200", "HSC%", "BM%"),
-      Value    = c(r0$Hgb / 14, r0$ANC / 3, r0$PLT / 200,
-                   r0$HSC / 100, r0$BM_cell / 100) * 100
-    )
-    ggplot(df, aes(x = Variable, y = Value)) +
-      geom_col(fill = "#E74C3C", alpha = 0.7) +
-      geom_hline(yintercept = 100, linetype = "dashed", color = "darkgreen") +
-      ylim(0, 110) +
-      labs(title = "Initial Values (% of Normal)", y = "% Normal", x = "") +
-      theme_minimal(base_size = 13)
-  })
-
-  ## ── Tab 2: PK Plots ──────────────────────────────────────
-  make_ply <- function(p) ggplotly(p, tooltip = c("x", "y"))
-
-  output$plot_pk_atg <- renderPlotly({
-    make_ply(
-      ggplot(res(), aes(x = time_days, y = ATG_conc)) +
-        geom_area(fill = "#E74C3C", alpha = 0.5) + geom_line(color = "#922B21") +
-        labs(x = "Day", y = "ATG (mg/L)") + theme_bw()
-    )
-  })
-  output$plot_pk_csa <- renderPlotly({
-    make_ply(
-      ggplot(res(), aes(x = time_days, y = CsA_conc)) +
-        geom_line(color = "#F39C12", linewidth = 1.0) +
-        geom_hline(yintercept = 165, linetype = "dashed") +
-        labs(x = "Day", y = "CsA (ng/mL)") + theme_bw()
-    )
-  })
-  output$plot_pk_epag <- renderPlotly({
-    make_ply(
-      ggplot(res(), aes(x = time_days, y = EPAG_conc)) +
-        geom_area(fill = "#2ECC71", alpha = 0.4) + geom_line(color = "#1A8A4A") +
-        geom_hline(yintercept = 60, linetype = "dashed") +
-        labs(x = "Day", y = "EPAG (μg/mL)") + theme_bw()
-    )
-  })
-  output$tbl_pk_params <- renderTable({
-    data.frame(
-      Drug    = c("hATG", "rATG", "CsA", "EPAG", "Danazol"),
-      Dose    = c("40 mg/kg×4d", "3.5 mg/kg×5d", "5 mg/kg/d", "150 mg/d", "400-800 mg/d"),
-      Route   = c("IV", "IV", "PO BID", "PO QD", "PO"),
-      t_half  = c("~7 h", "~12 h", "~27 h", "~21 h", "~3 h"),
-      Target  = c("T cells", "T cells", "150-250 ng/mL", "≥70 μg/mL", "Clinical")
-    )
-  }, striped = TRUE, bordered = TRUE)
-
-  output$plot_pk_pd <- renderPlotly({
-    r <- res() %>% mutate(
-      ATG_eff = 0.92 * ATG_conc^1.5 / (0.15^1.5 + ATG_conc^1.5 + 1e-9)
-    )
-    make_ply(
-      ggplot(r, aes(x = time_days, y = ATG_eff * 100)) +
-        geom_line(color = "#8E44AD", linewidth = 1.1) +
-        labs(x = "Day", y = "T-Cell Depletion Effect (%)") + theme_bw()
-    )
-  })
-
-  ## ── Tab 3: Hematopoiesis ─────────────────────────────────
-  output$plot_hsc <- renderPlotly({
-    make_ply(
-      ggplot(res(), aes(x = time_days, y = HSC)) +
-        geom_area(fill = "#3498DB", alpha = 0.4) + geom_line(color = "#1A5276") +
-        geom_hline(yintercept = 100, linetype = "dashed", color = "darkgreen") +
-        labs(x = "Day", y = "HSC Pool (% Normal)") + theme_bw()
-    )
-  })
-  output$plot_bm <- renderPlotly({
-    make_ply(
-      ggplot(res(), aes(x = time_days, y = BM_cell)) +
-        geom_line(color = "#8E44AD", linewidth = 1.1) +
-        geom_hline(yintercept = 25, linetype = "dashed") +
-        labs(x = "Day", y = "BM Cellularity (%)") + theme_bw()
-    )
-  })
-  output$plot_erythro <- renderPlotly({
-    r <- res() %>% select(time_days, CFU_E, Retic, RBC) %>%
-      pivot_longer(-time_days, names_to = "Compartment", values_to = "Value")
-    make_ply(
-      ggplot(r, aes(x = time_days, y = Value, color = Compartment)) +
-        geom_line(linewidth = 1.0) +
-        scale_color_manual(values = c(CFU_E = "#E74C3C", Retic = "#F39C12", RBC = "#C0392B")) +
-        labs(x = "Day", y = "% of Normal") + theme_bw()
-    )
-  })
-  output$plot_myeloid <- renderPlotly({
-    r <- res() %>% select(time_days, CFU_G, ANC_pool, MK, PLT_pool) %>%
-      pivot_longer(-time_days, names_to = "Compartment", values_to = "Value")
-    make_ply(
-      ggplot(r, aes(x = time_days, y = Value, color = Compartment)) +
-        geom_line(linewidth = 1.0) +
-        labs(x = "Day", y = "% of Normal") + theme_bw()
-    )
-  })
-  output$plot_tcell <- renderPlotly({
-    r <- res() %>% select(time_days, Teff, Treg) %>%
-      pivot_longer(-time_days, names_to = "Cell", values_to = "Count")
-    make_ply(
-      ggplot(r, aes(x = time_days, y = Count, color = Cell)) +
-        geom_line(linewidth = 1.2) +
-        scale_color_manual(values = c(Teff = "#E74C3C", Treg = "#2ECC71")) +
-        labs(x = "Day", y = "Cell Count (×10⁶/kg)") + theme_bw()
-    )
-  })
-
-  ## ── Tab 4: Clinical Endpoints ────────────────────────────
-  output$plot_hgb <- renderPlotly({
-    make_ply(
-      ggplot(res(), aes(x = time_days, y = Hgb)) +
-        geom_area(fill = "#E74C3C", alpha = 0.4) + geom_line(color = "#922B21", linewidth = 1) +
-        geom_hline(yintercept = c(8, 11), linetype = "dashed", color = c("red", "green")) +
-        labs(x = "Day", y = "Hgb (g/dL)") + theme_bw()
-    )
-  })
-  output$plot_anc <- renderPlotly({
-    make_ply(
-      ggplot(res(), aes(x = time_days, y = ANC)) +
-        geom_area(fill = "#F39C12", alpha = 0.4) + geom_line(color = "#B7770D", linewidth = 1) +
-        geom_hline(yintercept = c(0.2, 0.5, 1.0), linetype = "dashed") +
-        labs(x = "Day", y = "ANC (×10⁹/L)") + theme_bw()
-    )
-  })
-  output$plot_plt <- renderPlotly({
-    make_ply(
-      ggplot(res(), aes(x = time_days, y = PLT)) +
-        geom_area(fill = "#3498DB", alpha = 0.4) + geom_line(color = "#1A5276", linewidth = 1) +
-        geom_hline(yintercept = c(10, 20, 100), linetype = "dashed") +
-        labs(x = "Day", y = "PLT (×10⁹/L)") + theme_bw()
-    )
-  })
-  output$plot_arc <- renderPlotly({
-    make_ply(
-      ggplot(res(), aes(x = time_days, y = ARC)) +
-        geom_line(color = "#2ECC71", linewidth = 1.1) +
-        geom_hline(yintercept = 60, linetype = "dashed") +
-        labs(x = "Day", y = "ARC (×10⁹/L)") + theme_bw()
-    )
-  })
-  output$plot_response <- renderPlotly({
-    r <- res() %>%
-      mutate(Response = case_when(
-        CR_flag == 1 ~ "CR",
-        PR_flag == 1 ~ "PR",
-        TRUE         ~ "NR"
-      ))
-    make_ply(
-      ggplot(r, aes(x = time_days, fill = Response)) +
-        geom_histogram(binwidth = 14, position = "stack") +
-        scale_fill_manual(values = c(CR = "#2ECC71", PR = "#F39C12", NR = "#E74C3C")) +
-        labs(x = "Day", y = "Count") + theme_bw()
-    )
-  })
-  output$plot_transfusion <- renderPlotly({
-    r <- res() %>% mutate(
-      pRBC_need = as.numeric(Hgb < 8.0),
-      PLT_need  = as.numeric(PLT < 10.0)
-    ) %>% select(time_days, pRBC_need, PLT_need) %>%
-      pivot_longer(-time_days, names_to = "Type", values_to = "Need")
-    make_ply(
-      ggplot(r, aes(x = time_days, y = Need, color = Type)) +
-        geom_step(linewidth = 1.0) +
-        scale_color_manual(values = c(pRBC_need = "#E74C3C", PLT_need = "#3498DB"),
-                           labels = c("pRBC transfusion", "Platelet transfusion")) +
-        labs(x = "Day", y = "Transfusion Needed (1=Yes)") + theme_bw()
-    )
-  })
-
-  ## ── Tab 5: Scenario Comparison ──────────────────────────
-  output$tbl_scenarios <- renderTable({
-    data.frame(
-      Scenario = c("No Treatment", "hATG+CsA", "hATG+CsA+EPAG", "rATG+CsA+EPAG", "EPAG mono"),
-      ATG      = c("—", "hATG", "hATG", "rATG", "—"),
-      CsA      = c("—", "Yes", "Yes", "Yes", "—"),
-      EPAG     = c("—", "—", "Day 14", "Day 14", "Day 1"),
-      `Expected CR (%)` = c("~10", "~50", "~68", "~74", "~35"),
-      Reference = c("Natural history", "Scheinberg 2011", "Townsley 2017",
-                    "Peffault 2021", "Olnes 2012")
-    )
-  }, striped = TRUE, bordered = TRUE)
-
-  make_scen_ply <- function(var, ylab) {
-    cols <- c(
-      "No Treatment"     = "#E74C3C",
-      "hATG + CsA"       = "#3498DB",
-      "hATG + CsA + EPAG"= "#2ECC71",
-      "rATG + CsA + EPAG"= "#F39C12",
-      "EPAG Monotherapy" = "#9B59B6"
-    )
-    ggplotly(
-      ggplot(scenario_data(), aes(x = time_days, y = .data[[var]], color = Scenario)) +
-        geom_line(linewidth = 1.0) +
-        scale_color_manual(values = cols) +
-        labs(x = "Day", y = ylab) + theme_bw(base_size = 11),
-      tooltip = c("x", "y", "colour")
-    )
-  }
-  output$plot_sc_hgb <- renderPlotly(make_scen_ply("Hgb", "Hgb (g/dL)"))
-  output$plot_sc_anc <- renderPlotly(make_scen_ply("ANC", "ANC (×10⁹/L)"))
-  output$plot_sc_plt <- renderPlotly(make_scen_ply("PLT", "PLT (×10⁹/L)"))
-  output$plot_sc_hsc <- renderPlotly(make_scen_ply("HSC", "HSC Pool (% Normal)"))
-
-  output$plot_sc_response <- renderPlotly({
-    d180 <- scenario_data() %>%
-      filter(time_days >= 179, time_days <= 181) %>%
-      group_by(Scenario) %>%
-      summarize(
-        CR = mean(CR_flag) * 100,
-        PR = mean(PR_flag - CR_flag) * 100,
-        NR = 100 - CR - PR,
-        .groups = "drop"
-      ) %>%
-      pivot_longer(-Scenario, names_to = "Response", values_to = "Rate") %>%
-      mutate(Response = factor(Response, levels = c("NR", "PR", "CR")))
-
-    ggplotly(
-      ggplot(d180, aes(x = Scenario, y = pmax(Rate, 0), fill = Response)) +
-        geom_col(position = "stack") +
-        scale_fill_manual(values = c(CR = "#2ECC71", PR = "#F39C12", NR = "#E74C3C")) +
-        labs(x = "", y = "Response Rate (%)") +
-        coord_flip() + theme_bw(base_size = 11)
-    )
-  })
-
-  ## ── Tab 6: Biomarkers & Clones ───────────────────────────
-  output$plot_ifng <- renderPlotly({
-    make_ply(
-      ggplot(res(), aes(x = time_days, y = IFNg_c)) +
-        geom_area(fill = "#F39C12", alpha = 0.4) + geom_line(color = "#B7770D") +
-        labs(x = "Day", y = "IFN-γ (pg/mL)") + theme_bw()
-    )
-  })
-  output$plot_tnf_il2 <- renderPlotly({
-    r <- res() %>% select(time_days, TNFa_c, IL2_c) %>%
-      pivot_longer(-time_days, names_to = "Cytokine", values_to = "Conc")
-    make_ply(
-      ggplot(r, aes(x = time_days, y = Conc, color = Cytokine)) +
-        geom_line(linewidth = 1.0) +
-        scale_color_manual(values = c(TNFa_c = "#E74C3C", IL2_c = "#9B59B6")) +
-        labs(x = "Day", y = "Concentration (pg/mL)") + theme_bw()
-    )
-  })
-  output$plot_pnh <- renderPlotly({
-    r <- res() %>% mutate(PNH_pct = PNH_clone * 100)
-    make_ply(
-      ggplot(r, aes(x = time_days, y = PNH_pct)) +
-        geom_area(fill = "#8E44AD", alpha = 0.3) + geom_line(color = "#5B2C6F") +
-        labs(x = "Day", y = "PNH Clone (%)") + theme_bw()
-    )
-  })
-  output$tbl_biomarker <- renderTable({
-    data.frame(
-      Biomarker         = c("IFN-γ", "TNF-α", "IL-2", "IFN-γ/IL-4 ratio", "sFasL", "PNH clone"),
-      `Normal Range`    = c("<10 pg/mL", "<15 pg/mL", "<10 pg/mL", "<2", "<300 pg/mL", "<1%"),
-      `Active AA Range` = c("30–200 pg/mL", "20–80 pg/mL", "15–60 pg/mL", ">10", "elevated", "2–50%"),
-      Significance      = c("Key driver", "Synergistic HSC kill", "T-cell amplifier",
-                             "Th1 skew", "Apoptosis signal", "Immune escape marker")
-    )
-  }, striped = TRUE, bordered = TRUE)
-
-  output$plot_clone_risk <- renderPlotly({
-    r <- res() %>% mutate(
-      MDS_risk = pmin(PNH_clone * 0.15 + (1 - HSC / 100) * 0.08, 0.25) * 100
-    )
-    make_ply(
-      ggplot(r, aes(x = time_days, y = MDS_risk)) +
-        geom_area(fill = "#E74C3C", alpha = 0.4) + geom_line(color = "#922B21") +
-        labs(x = "Day", y = "Estimated MDS/Clonal Risk (%)") + theme_bw()
-    )
-  })
+  # ---- 8 notes ----
+  output$notes <- renderUI(HTML(paste0(
+    "<h4>Structure</h4><p>36 ODE states, time in days. Autoreactive effector T cells (Teff) and regulatory T cells (Treg) form a ",
+    "mutual-inhibition switch; Teff kill the haematopoietic stem/progenitor pool (HSPC) and IFN-gamma blunts its self-renewal. ",
+    "Blood counts follow from the HSPC pool through erythroid, granulocytic and megakaryocytic transit chains with EPO-, G-CSF- and ",
+    "TPO-type feedback. Transfusions are a controller on the measured Hb and platelet count. Survival integrates infection ",
+    "(ANC) and bleeding (platelet) hazards plus transplant toxicity.</p>",
+    "<h4>Calibrated assumptions (not emergent)</h4><ul>",
+    "<li>Rabbit ATG inferiority (Scheinberg 2011) is reproduced by two hypotheses: deeper Treg depletion and an anti-progenitor effect ",
+    "of rabbit antibodies. The mechanism is not established.</li>",
+    "<li>Eltrombopag acts on the HSPC through an IFN-gamma-insensitive route (Alvarado 2019); per-patient sensitivity is spread so that ",
+    "about 40 % of refractory patients respond (Olnes 2012, Desmond 2014).</li>",
+    "<li>PNH-negative patients carry a lower regenerative rate in the virtual population, which reproduces the PNH+ advantage (Sugimori 2006).</li>",
+    "<li>Clonal evolution is a hazard scaled by telomere length and regenerative stress; it is not a mechanistic model of MDS.</li></ul>",
+    "<h4>Known misses</h4><p>Responses at 3 months are slower than in NIH cohorts; ATG without ciclosporin and ciclosporin alone in ",
+    "non-severe AA respond too often / too rarely relative to Frickhofen 1991 and Marsh 1999; untreated survival is that of modern ",
+    "supportive care, not the 1970s (Camitta 1976). See aa_validation_report.md.</p>",
+    "<p><b>Research and teaching use only; not for clinical decisions.</b></p>")))
 }
 
-## ============================================================
-## Run
-## ============================================================
-shinyApp(ui = ui, server = server)
+shinyApp(ui, server)

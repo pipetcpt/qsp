@@ -1,164 +1,104 @@
-# Aplastic Anemia (AA) — QSP Model
+# Acquired Aplastic Anemia (AA) — QSP Model (v2)
 
-> **재생불량성 빈혈** | Immune-mediated destruction of hematopoietic stem cells
+> **재생불량성 빈혈** · Immune-mediated destruction of haematopoietic stem and progenitor cells
+> **Directory:** `aplastic-anemia/` · **Model date:** 2026-06-25 · **Validated and rebuilt:** 2026-12-12 (v2)
+> Validation report: [`aa_validation_report.md`](aa_validation_report.md) · checks: [`aa_validation_output.txt`](aa_validation_output.txt)
 
-[![DOT map](aa_qsp_model.png)](aa_qsp_model.svg)
+[![Mechanistic map](aa_qsp_model.png)](aa_qsp_model.svg)
 
 ---
 
 ## Overview
 
-Aplastic Anemia (AA) is a life-threatening bone marrow failure syndrome caused by immune-mediated destruction of hematopoietic stem cells (HSCs). Autoreactive CD8+ cytotoxic T cells, driven by IFN-γ and TNF-α, eliminate HSCs via Fas/FasL and perforin/granzyme pathways, resulting in pancytopenia and hypocellular bone marrow. This QSP model integrates:
+In acquired aplastic anaemia, oligoclonal cytotoxic T cells and IFN-γ destroy the haematopoietic stem and
+progenitor pool (HSPC) while regulatory T cells are deficient. The result is pancytopenia, a fatty marrow and
+transfusion dependence. Horse ATG plus ciclosporin (IST) restores counts in about two thirds of patients;
+adding eltrombopag raises the rate, speed and depth of response; matched-sibling transplantation cures with
+an early mortality cost. Rabbit ATG is unexpectedly inferior to horse ATG, and responders relapse when
+ciclosporin is stopped quickly.
 
-- T-cell immune dynamics (Teff/Treg balance, IFN-γ signaling)
-- HSC compartment (destruction kinetics, EPO/TPO-mediated recovery)
-- Multi-lineage hematopoiesis (erythroid, myeloid, megakaryocytic)
-- Drug PK/PD: ATG (hATG/rATG), Cyclosporine (CsA), Eltrombopag (EPAG), Danazol
-- Clinical endpoints: Hgb, ANC, PLT, BM cellularity
-- PNH clone expansion and clonal evolution risk
+The v2 model makes these trial results come out of one mechanistic structure and a virtual population, and
+records the results it cannot reproduce.
 
----
+## Files
 
-## Disease Severity Classification (Camitta Criteria)
+| File | Content |
+|------|---------|
+| [`aa_mrgsolve_model.R`](aa_mrgsolve_model.R) | mrgsolve model, **36 ODE states, time in days** (`source()` it, then `aa_model()`) |
+| [`aa_sim.R`](aa_sim.R) | compile-once driver: dosing, equilibration, 14 scenarios, virtual populations, trial helpers |
+| [`aa_validation.R`](aa_validation.R) | 54-check validation suite → [`aa_validation_output.txt`](aa_validation_output.txt), [`aa_calibration.csv`](aa_calibration.csv) |
+| [`aa_shiny_app.R`](aa_shiny_app.R) | 8-tab Shiny dashboard on the same compiled model |
+| [`aa_qsp_model.dot`](aa_qsp_model.dot) / [`.svg`](aa_qsp_model.svg) / [`.png`](aa_qsp_model.png) | mechanistic map (15 clusters, 158 nodes, 27 inhibition edges, ODE-state cluster, legend) |
+| [`aa_references.md`](aa_references.md) | 47 references, all PMIDs checked against PubMed |
+| [`aa_validation_report.md`](aa_validation_report.md) | what was wrong in v1, what v2 does, check results, limits |
 
-| Category | ANC           | Criteria (any 2/3)              |
-|----------|---------------|---------------------------------|
-| **VSAA** | < 0.2 ×10⁹/L | ANC, PLT, or ARC below threshold |
-| **SAA**  | < 0.5 ×10⁹/L | PLT < 20 K/μL or Hgb < 8 g/dL  |
-| **nSAA** | 0.5–1.5 ×10⁹/L | Pancytopenia without SAA criteria |
+## Model structure (36 states)
 
----
+| Block | States | Key equation / rule |
+|------|--------|---------------------|
+| PK (12) | horse ATG (1-cmt), rabbit ATG (2-cmt), ciclosporin (oral 2-cmt), eltrombopag, danazol, filgrastim | label PK; concentrations in ug/mL or ng/mL |
+| T cells (2) | `TEFF` autoreactive effector T, `TREG` | `dTEFF = rT·fTreg·(1−Icsa)·(1−chimerism)·T·(1−T/Tm) − dT·T − kATG·T`; Treg set point falls as TEFF rises (switch) |
+| Marrow (4) | `HSPC`, `PNHH` (GPI−), `DONOR`, `COND` | `dH = rH·S·H·(1−Htot/HCAP) − kK·TEFF·H`; `S = 1 − IFN block + eltrombopag + danazol` |
+| Lineages (12) | erythroid progenitor → reticulocyte → 3-stage RBC ageing chain; myeloid progenitor → post-mitotic → blood neutrophils; megakaryocyte → platelets; transfused RBC and platelets | EPO-, G-CSF- and TPO-type feedback; IFN-γ blunts myeloid and megakaryocytic output |
+| Outcomes (6) | survival, cumulative RBC / platelet units, clonal evolution, telomere length, transplant toxicity | infection (ANC) and bleeding (platelet) hazards; clonal-evolution hazard scaled by telomere length and regenerative stress |
 
-## Key Mechanistic Pathways
+`kK` is solved from the diagnosis HSPC fraction, so the untreated, transfusion-supported patient sits on a true
+fixed point (drift 3e-11 over 5 years). `aa_equilibrate()` settles the lineages and transfusion controllers before
+every run.
 
-| Pathway                          | Key Components                              |
-|----------------------------------|---------------------------------------------|
-| Immune trigger & APC             | HLA-DR, pDC, MHC-I/II, cross-reactive Ag   |
-| T cell activation & expansion    | CD4+ Th1, CD8+ CTL, TCR clonal expansion    |
-| Cytokine storm                   | IFN-γ (key), TNF-α, IL-2, CXCL9/10         |
-| HSC apoptosis pathways           | Fas/FasL, Perforin/Granzyme B, p53, ROS     |
-| BM microenvironment              | MSC, Endothelial cells, SCF, CXCL12, Ang-1  |
-| Regulatory immune balance        | Treg (FoxP3+) deficiency in AA              |
-| PNH clone dynamics               | GPI-anchor deficiency → immune escape       |
-| Erythroid recovery               | EPO feedback, CFU-E → Retic → RBC           |
-| Megakaryocyte recovery           | TPO/c-Mpl, MK ploidy, platelet output       |
+## Main calibration results (virtual population, n = 400)
 
----
+| Trial | Observed | Model |
+|------|----------|-------|
+| Scheinberg 2011: hATG vs rATG + CsA, response at 6 mo | 68 % vs 37 % | 66 % vs 44 % |
+| Townsley 2017 cohort 1: response / CR at 6 mo | 80 % / 33 % | 83 % / 42 % |
+| RACE: transfusion-free response at 6 mo, IST vs IST + eltrombopag | 41 % vs 68 % | 36 % vs 65 % |
+| RACE: median time to first response | 8.8 vs 3.0 mo | 8.3 vs 4.4 mo |
+| RACE 2-year: cumulative CR / overall survival | 35 vs 62 % / 86 vs 91 % | 39 vs 57 % / 82 vs 87 % |
+| Olnes 2012 / Desmond 2014: refractory SAA on eltrombopag | 44 % / 40 % | 41 % |
+| Sugimori 2006: response, PNH+ vs PNH− | 91 % vs 48 % | 70 % vs 47 % |
+| Scheinberg 2010: clonal evolution, telomere Q1 vs Q2-4 | 24.5 % vs 8.4 % | 32 % vs 10 % |
+| Tichelli 2011: G-CSF effect on response / survival | none | 0.0 / +1.3 points |
+| Townsley 2016: danazol, telomere change at 24 mo | +386 bp | +400 bp |
 
-## Model Files
+48 of 54 checks pass. The six misses (early 3-month responses, ATG without ciclosporin, ciclosporin alone in
+non-severe AA, Townsley cohort 3, RACE CR at 3 months, 1970s untreated survival) are explained in the report.
 
-| File | Description |
-|------|-------------|
-| [`aa_qsp_model.dot`](aa_qsp_model.dot) | Graphviz mechanistic map (100+ nodes, 13 clusters) |
-| [`aa_qsp_model.svg`](aa_qsp_model.svg) | SVG vector graphic |
-| [`aa_qsp_model.png`](aa_qsp_model.png) | PNG thumbnail (150 dpi) |
-| [`aa_mrgsolve_model.R`](aa_mrgsolve_model.R) | mrgsolve ODE model (20 compartments, 5 treatment scenarios) |
-| [`aa_shiny_app.R`](aa_shiny_app.R) | Interactive Shiny dashboard (6 tabs) |
-| [`aa_references.md`](aa_references.md) | 41 curated PubMed references |
+## Scenarios (`AA_SCENARIOS` in `aa_sim.R`)
 
----
+S01 supportive care · S02 ciclosporin alone · S03 horse ATG alone · S04 hATG + CsA (RACE dosing) · S05 rATG + CsA ·
+S06 + eltrombopag day 14-6 mo (RACE) · S07 + eltrombopag day 1-6 mo · S08 + G-CSF · S09 CsA 12-month taper ·
+S10 matched-sibling HSCT · S11 East Asian, eltrombopag 75 mg · S12 danazol in short telomeres · S13 very severe AA ·
+S14 non-severe AA on ciclosporin.
 
-## mrgsolve Model Specifications
-
-### Compartments (20 ODEs)
-
-| # | Compartment | Description |
-|---|-------------|-------------|
-| 1 | ATG_C | ATG central plasma (mg/L) |
-| 2 | ATG_P | ATG peripheral tissue |
-| 3 | CsA_C | Cyclosporine blood concentration (ng/mL) |
-| 4 | EPAG_C | Eltrombopag plasma (μg/mL) |
-| 5 | Danazol_C | Danazol plasma (ng/mL) |
-| 6 | Teff | Autoreactive effector T cells (×10⁶/kg) |
-| 7 | Treg | Regulatory T cells (×10⁶/kg) |
-| 8 | HSC | Hematopoietic stem cell pool (% normal) |
-| 9 | CFU_E | Erythroid progenitor pool |
-| 10 | Retic | Reticulocyte pool |
-| 11 | RBC | Circulating RBC → Hemoglobin |
-| 12 | CFU_G | Granulocyte progenitor pool |
-| 13 | ANC_pool | Circulating neutrophil pool → ANC |
-| 14 | MK | Megakaryocyte pool |
-| 15 | PLT_pool | Platelet pool |
-| 16 | BM_score | BM cellularity score (0–1) |
-| 17 | IFNg_c | IFN-γ concentration (pg/mL) |
-| 18 | TNFa_c | TNF-α concentration (pg/mL) |
-| 19 | IL2_c | IL-2 concentration (pg/mL) |
-| 20 | PNH_clone | PNH clone fraction (0–1) |
-
-### Treatment Scenarios
-
-| Scenario | Treatment | Model Clinical Ref |
-|----------|-----------|--------------------|
-| 1 | No Treatment | Natural history — severe pancytopenia |
-| 2 | hATG + CsA | Standard IST (Scheinberg 2011 NEJM) |
-| 3 | hATG + CsA + EPAG | Triple IST (Townsley 2017 NEJM) |
-| 4 | rATG + CsA + EPAG | NIH protocol (Peffault 2022 NEJM) |
-| 5 | Allogeneic HSCT | MSD conditioning + engraftment |
-
----
-
-## Shiny Dashboard Tabs
-
-1. **Patient Profile** — Initial severity, value boxes (Hgb/ANC/PLT/BM), disease overview
-2. **Drug PK** — ATG, CsA, EPAG concentration–time profiles; PK parameter table
-3. **Hematopoiesis** — HSC pool, BM cellularity, erythroid/myeloid lineage, T-cell dynamics
-4. **Clinical Endpoints** — Hgb, ANC, PLT, ARC trajectories; response classification
-5. **Scenario Comparison** — Multi-scenario overlay plots; Day-180 CR/PR/NR rates
-6. **Biomarkers & Clones** — IFN-γ/TNF-α/IL-2 dynamics; PNH clone expansion; MDS risk
-
----
-
-## Key Parameter Calibration Notes
-
-| Parameter | Value | Source |
-|-----------|-------|--------|
-| hATG t½ | ~7 h | Zingman 1990; Fetterly 2019 |
-| rATG CL | ~50% of hATG CL | Scheinberg 2011 PK sub-study |
-| CsA target trough | 150–250 ng/mL | Killick 2016 BSH Guidelines |
-| EPAG EC50 (c-Mpl) | ~60 μg/mL | van der Straaten 2021 PopPK |
-| EPAG t½ | ~21 h | FDA label; Olnes 2012 |
-| IFN-γ (active AA) | 30–200 pg/mL | Young 2018; rodgers 2020 |
-| BM cellularity (SAA) | <25% | Camitta criteria |
-| CR rate: hATG+CsA | ~50% | Scheinberg 2011 |
-| CR rate: +EPAG | ~68–74% | Townsley 2017; Peffault 2022 |
-| PNH clone prevalence | 50–60% at Dx | Dezern 2014 |
-
----
-
-## Running the Model
+## Running
 
 ```r
-# 1. Install dependencies
-install.packages(c("mrgsolve", "dplyr", "ggplot2", "tidyr", "purrr"))
+# from aplastic-anemia/
+source("aa_sim.R")
+d <- aa_run("S06", end = 24 * M)                # index patient, RACE triple therapy
+vp <- aa_vpop(400)                               # virtual SAA population
+x <- aa_vp_run(vp, AA_SCENARIOS$S04$reg)         # virtual trial arm
+aa_vp_summary(x)
 
-# 2. Run mrgsolve scenarios
-source("aa_mrgsolve_model.R")
-results <- run_all_scenarios()
-plots   <- plot_results(results)
-print(plots$Hgb)
-
-# 3. Launch Shiny dashboard
-shiny::runApp("aa_shiny_app.R")
+shiny::runApp("aa_shiny_app.R")                  # dashboard
 ```
 
 ```bash
-# Graphviz rendering
+Rscript aa_validation.R > aa_validation_output.txt          # ~4 min
 dot -Tsvg aa_qsp_model.dot -o aa_qsp_model.svg
 dot -Tpng -Gdpi=150 aa_qsp_model.dot -o aa_qsp_model.png
 ```
 
----
+Packages: mrgsolve, dplyr, tidyr, ggplot2, shiny.
 
-## References (Key)
+## Calibrated assumptions
 
-- Young NS. *N Engl J Med.* 2018;379:1643–1656. (Pathophysiology)
-- Scheinberg P et al. *N Engl J Med.* 2011;365:430–438. (hATG vs rATG)
-- Townsley DM et al. *N Engl J Med.* 2017;376:1540–1550. (EPAG + IST)
-- Peffault de Latour R et al. *N Engl J Med.* 2022;386:11–23. (rATG+CsA+EPAG)
-- Olnes MJ et al. *N Engl J Med.* 2012;367:11–19. (EPAG monotherapy)
+- Rabbit ATG inferiority is reproduced by two hypotheses (deeper Treg depletion and an anti-progenitor effect of
+  rabbit antibodies). The real mechanism is unknown; in vitro, rabbit ATG even expands Tregs (Feng 2008).
+- Eltrombopag raises HSPC self-renewal by a route that IFN-γ does not block (Alvarado 2019). Its potency varies between
+  patients so that about 40 % of refractory patients respond.
+- PNH-negative patients carry a lower regeneration rate in the virtual population.
+- Clonal evolution is a hazard, not a model of MDS biology.
 
-Full list: [`aa_references.md`](aa_references.md) (41 entries)
-
----
-
-*Model created 2026-06-25 by Claude Code Routine (CCR)*
+*Research and teaching use only. Not for clinical decisions.*
