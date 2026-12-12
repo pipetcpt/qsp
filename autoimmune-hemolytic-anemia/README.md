@@ -1,65 +1,102 @@
-# 자가면역 용혈성 빈혈 (Autoimmune Hemolytic Anemia, AIHA) — QSP 모델
+# Autoimmune haemolytic anaemia (AIHA) — QSP model v2.0
 
-> **QSP 질환 모델 라이브러리** · Claude Code Routine으로 자동 생성된 정량적 시스템 약리학(QSP) 모델입니다.
+> **자가면역 용혈성 빈혈** · warm-antibody AIHA (IgG → splenic FcγR clearance) and cold agglutinin disease (clonal IgM → classical complement → hepatic C3b clearance), with EPO-driven marrow compensation
+
 > 상위 라이브러리 → [../README.md](../README.md) · 분류: 혈액
+
+[![Model](https://img.shields.io/badge/mrgsolve-33%20ODE%20states-blue)](https://mrgsolve.org)
+[![Shiny](https://img.shields.io/badge/Shiny-9%20tabs-green)](https://shiny.posit.co)
+[![Checks](https://img.shields.io/badge/validation-65%2F67%20pass-success)](aiha_validation_report.md)
+[![References](https://img.shields.io/badge/PMIDs-46%2F46%20verified-informational)](aiha_references.md)
 
 [![AIHA QSP Model](aiha_qsp_model.png)](aiha_qsp_model.svg)
 
-## 개요 (Overview)
-자가면역 용혈성 빈혈(AIHA)은 자가항체가 적혈구 표면 항원에 결합하여 조기 파괴를 유발하는 희귀 혈액질환으로, 인구 10만 명당 약 1~3명의 유병률을 보입니다. 온형(warm) AIHA는 IgG 자가항체(주로 Rh 항원 대상)가 비장에서 식세포 제거를 촉진하며, 한랭(cold) AIHA는 IgM 항체가 보체 C1q를 활성화하여 혈관 내 용혈을 유발합니다. 핵심 치료 표적은 자가항체 생성 B세포·형질세포, C1s/C3b 보체 경로, 비장 대식세포의 Fc수용체입니다. 최근 승인된 수티림맙(항C1s)은 한랭응집소병(CAD)의 혈관 내 용혈을 직접 차단하여 큰 관심을 받고 있습니다.
+**Validated and rebuilt on 2026-12-12** (Claude Opus 5.5). v1 could not be
+compiled. Patched until it ran, its untreated warm-AIHA patient fell from Hb 7.0
+to 2.4 g/dL in 90 days with anti-RBC IgG rising 900-fold, and its cold agglutinin
+disease arm reached negative haemoglobin. Only 8 of its 76 PubMed links were
+correct. See [`aiha_validation_report.md`](aiha_validation_report.md).
 
-## 핵심 병태생리 경로 (Key Pathways)
-| 경로 | 핵심 분자/기전 | 임상 결과 |
-|------|----------------|-----------|
-| B세포 활성화 및 자가항체 생성 | BCR 신호, TLR7/9, T-B 상호작용 | 항-RBC IgG/IgM 자가항체 생성 |
-| 비장 식세포 제거 (세포외 용혈) | FcγRI/III, C3b 옵소닌화 | 비장비대, 빈혈 악화 |
-| 보체 활성화 (혈관 내 용혈) | C1q/C1s 활성화 → C3b/MAC 형성 | 헤모글로빈뇨, 급성 용혈 위기 |
-| EPO-망상적혈구 보상 | EPO 수용체, BFU-E/CFU-E 증식 | 망상적혈구증가증, 골수 과형성 |
-| 조직 철 재활용 장애 | 헤모글로빈 · 합토글로빈 고갈 | 혈청 LDH 상승, 빌리루빈 증가 |
-| Syk/BTK 신호 (FcR 하류) | 비장 대식세포 활성화 | 포스타마티닙(Syk 억제제) 표적 |
+---
 
-## 주요 약물 표적 (Drug Targets)
-- **코르티코스테로이드 (프레드니솔론, 덱사메타손)**: 스테로이드 수용체 → T세포 억제, 대식세포 Fc수용체 발현 감소 — 1차 표준 치료
-- **리툭시맙 (항-CD20)**: B세포 고갈 → 자가항체 생성 억제 — 2차 또는 1차 병합 치료
-- **수티림맙 (항-C1s)**: 보체 C1s 차단 → 혈관 내 용혈 억제 — CAD 승인 치료제 (CADENZA trial)
-- **포스타마티닙 (Syk 억제제)**: FcR 하류 신호 차단 → 비장 식세포 활성 감소 — 난치성 온형 AIHA
-- **MMF (미코페놀레이트 모페틸)**: 림프구 증식 억제 → 자가항체 감소 — 유지 치료
-- **IVIG**: FcRn 포화 및 Fc수용체 차단 → 급성 구조 치료
+## The disease in one paragraph
 
-## 모델 구성 파일 (Model Files)
-| 파일 | 설명 |
-|------|------|
-| [aiha_qsp_model.dot](aiha_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 219 노드 / 15 클러스터) |
-| [aiha_qsp_model.svg](aiha_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [aiha_qsp_model.png](aiha_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [aiha_mrgsolve_model.R](aiha_mrgsolve_model.R) | mrgsolve ODE 모델 (약 31 구획 / 8개 치료 시나리오) |
-| [aiha_shiny_app.R](aiha_shiny_app.R) | Shiny 대시보드 |
-| [aiha_references.md](aiha_references.md) | 참고문헌 (약 76편, PubMed 링크) |
+In warm AIHA, IgG autoantibodies (mostly against Rh-complex proteins) coat red
+cells, which splenic macrophages then remove through Fcγ receptors (Syk-dependent),
+partly as spherocytes. About 80–87 % of patients respond to prednisone, but most
+relapse during or after the taper. Rituximab added to steroids doubles the
+response at 12 months and makes it more durable. Cold agglutinin disease is a
+clonal B-cell lymphoproliferative disorder of older adults. Its IgM κ anti-I cold
+agglutinin binds red cells in the cooler acral circulation and fixes C1, so
+C1s-driven C3b deposition leads to hepatic clearance. Steroids and splenectomy do
+not help. Rituximab (± bendamustine) acts on the clone over months, and the
+anti-C1s antibody sutimlimab stops haemolysis within a week for as long as it is
+given. In both diseases the marrow compensates through EPO, and up to 30 % of
+patients compensate poorly.
 
-## mrgsolve 모델 (ODE Model)
-- **구획 구조**: 면역 구획(B세포·형질세포·IgG/IgM 자가항체·보체 C1s/C3b/MAC), RBC 구획(RBC·망상적혈구·EPO), 바이오마커(LDH·합토글로빈·빌리루빈), 약물 PK 구획(리툭시맙 TMDD, 수티림맙, 프레드니솔론, 포스타마티닙/R406, 덱사메타손, MMF/MPA, IVIG)
-- **주요 치료 시나리오**: ① 비치료(자연경과), ② 프레드니솔론 1 mg/kg/일→감량, ③ 프레드니솔론+리툭시맙, ④ 덱사메타손 펄스+리툭시맙, ⑤ 포스타마티닙 150 mg BID(난치성), ⑥ 프레드니솔론+MMF, ⑦ IVIG 급성 구조, ⑧ 수티림맙 6.5 g q2w(CAD/CADENZA)
-- **보정/근거**: CADENZA 시험(수티림맙), FACILITATE 시험(포스타마티닙), LAZAR 등 리툭시맙 메타분석 데이터를 참고하여 파라미터 보정
+## What the model is
 
-## Shiny 대시보드 (Dashboard)
-환자 프로파일(온형/한랭 아형 선택, 체중, 기저 Hb), 약동학(각 약물 혈장 농도-시간 곡선), 혈액학 지표(Hb·RBC·망상적혈구 변화), 보체·면역 바이오마커(C3b·LDH·빌리루빈·합토글로빈), 치료 시나리오 비교(8개 시나리오 overlay), 임상 엔드포인트(빈혈 관해율·용혈 지표) 탭으로 구성됩니다.
+33 ODE states in days (`aiha_mrgsolve_model.R`):
 
-## 실행 방법 (Usage)
+| Block | States |
+|---|---|
+| Erythropoiesis (8) | `P1`, `P2` marrow precursors; `RET` reticulocytes; `R1`–`R4` red-cell age classes (~115-day lifespan); `EPO` |
+| Biomarkers (4) | `BIL` unconjugated bilirubin, `LDH`, `HP` haptoglobin, `C4` |
+| Warm autoimmunity (5) | `BN` CD20⁺ naive B pool, `BM` autoreactive B cells (self-sustaining, bistable), `PB` plasmablasts, `LL` long-lived plasma cells, `AB` anti-RBC IgG |
+| CAD clone (3) | `CL` clonal CD20⁺ cells, `CQ` clonal IgM-secreting cells, `CA` cold agglutinin IgM |
+| Total IgG (2) | `IGC`/`IGP` plasma and tissue IgG with FcRn-saturable catabolism (IVIG enters here) |
+| Drug PK (11) | `PG`/`PC`/`GCE` prednisone → prednisolone → genomic effect; `RTXC`/`RTXP` rituximab; `SUTC`/`SUTP` sutimlimab (linear + target-mediated); `FG`/`R406` fostamatinib; `BEN` bendamustine; `EPOD` epoetin s.c. depot |
+
+Splenectomy is a time switch (`TSPLX`) and transfusion is a dose into `R2`.
+
+Design choices:
+
+1. **Healthy and untreated states are fixed points.** With no autoreactive drive and no clone nothing moves (drift < 10⁻⁴ over 10 years). A healthy subject given every immune or complement drug keeps the same Hb. Every virtual patient starts from its own untreated steady state.
+2. **Warm autoimmunity is bistable.** Autoreactive B cells sustain themselves above a threshold. Steroids or rituximab that push them below it give a durable remission; otherwise the disease returns after the taper or when B cells repopulate. This reproduces the 12-month and 36-month outcomes of Birgens 2013 and Michel 2017.
+3. **Mechanism decides which drug works where.** Steroids, R406, IVIG and splenectomy act on FcγR clearance, so they do nothing in CAD. Sutimlimab acts only on the classical pathway, so it does nothing in IgG-only warm AIHA. Rituximab reaches the antibody only through plasmablast, plasma-cell and IgG turnover, so its responses take weeks. All of these are falsifier checks.
+
+## Validation (65/67 checks)
+
+| Target | Published | Model |
+|---|---|---|
+| Prednisone ± rituximab, response at 12 months (Birgens 2013) | 36 % vs 75 % | 28 % vs 89 % |
+| Remission at 36 months in responders (Birgens 2013) | ~45 % vs ~70 % | 45 % vs 70 % |
+| CR at 2 years, rituximab 1 g ×2 vs placebo (Michel 2017) | 63 % vs 19 % | 62 % vs 24 % |
+| Relapsed: fostamatinib durable response (FORWARD; phase 2) | 35.6 %; 46 % | 44 % |
+| Relapsed: rituximab ORR / CR (Reynaud 2015) | 79 % / 42 % | 62 % / 45 % |
+| Sutimlimab Hb rise (CARDINAL) | +2.6 g/dL | +3.0 g/dL |
+| Sutimlimab: bilirubin normal by week 1, inhibition reversed after 9-week washout (CADENZA) | yes | yes |
+| CAD rituximab ORR / Hb gain / duration (Berentsen 2004) | 54 % / +4.0 / 11 mo | 48 % / +3.4 / 12 mo |
+
+Misses: the CADENZA composite (93 % vs 73 %, because the model has no
+discontinuation or protocol transfusion) and the bendamustine-rituximab complete
+response rate (25 % vs 40 %). Full table: [`aiha_calibration.csv`](aiha_calibration.csv).
+
+## Files
+
+| File | What it is |
+|---|---|
+| [aiha_mrgsolve_model.R](aiha_mrgsolve_model.R) | v2 model, regimens, virtual cohorts, trials, 15 scenarios, `aiha_validate()` |
+| [aiha_shiny_app.R](aiha_shiny_app.R) | Shiny dashboard: Patient · PK · Haematology · Immunology & complement · Clinical endpoints · Scenario comparison · Biomarkers · Cohort & calibration · About |
+| [aiha_qsp_model.dot](aiha_qsp_model.dot) / [.svg](aiha_qsp_model.svg) / [.png](aiha_qsp_model.png) | mechanistic map (114 nodes, 9 clusters; ODE states double-bordered) |
+| [aiha_references.md](aiha_references.md) | 46 references, all PMIDs verified |
+| [aiha_validation_report.md](aiha_validation_report.md) | validation audit of v1 and v2 |
+| [aiha_calibration.csv](aiha_calibration.csv), [aiha_scenarios.csv](aiha_scenarios.csv), [aiha_validation_output.txt](aiha_validation_output.txt) | validation outputs |
+
+## Usage
+
 ```r
-library(mrgsolve)
-mod <- mread("aiha_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
+source("aiha_mrgsolve_model.R")             # compiles on first use
+x0  <- aiha_steady(aiha_ref_par("warm"), "warm")
+out <- aiha_run(aiha_ref_par("warm"), events = aiha_pred(0, wt = 70), init = x0, end = 365)
+v   <- aiha_validate(write = FALSE)           # ~2 min, two virtual cohorts
 shiny::runApp("aiha_shiny_app.R")
 ```
 ```bash
-# 기계론적 지도 렌더링
+Rscript aiha_mrgsolve_model.R                 # writes the calibration and scenario CSVs
 dot -Tsvg aiha_qsp_model.dot -o aiha_qsp_model.svg
+dot -Tpng -Gdpi=150 aiha_qsp_model.dot -o aiha_qsp_model.png
 ```
 
-## 참고문헌 (References)
-자세한 인용은 [aiha_references.md](aiha_references.md) 참조 (약 76편).
-
 ---
-*본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*
+*Research and teaching model. Not for clinical decisions.*
