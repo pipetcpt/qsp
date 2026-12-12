@@ -34,8 +34,12 @@ library(ggplot2)
 # -----------------------------------------------------------------------------
 #  model
 # -----------------------------------------------------------------------------
-MODEL_DIR <- if (dir.exists("aortic-dissection")) "aortic-dissection" else "."
-mod <- mread_cache("aad_mrgsolve_model", MODEL_DIR)
+# v1 called mread_cache("aad_mrgsolve_model", dir), which looks for a .cpp
+# file and never found the model.  The app now sources the same driver the
+# validation suite uses, so app and report run one compiled model.
+AAD_DIR <- if (dir.exists("aortic-dissection")) "aortic-dissection" else "."
+source(file.path(AAD_DIR, "aad_sim.R"), local = TRUE)
+mod <- aad_model()
 
 THEME <- theme_minimal(base_size = 12) +
   theme(panel.grid.minor = element_blank(),
@@ -66,8 +70,8 @@ SCENARIOS <- list(
   "S15 만성 5년: 부분 혈전화 (맹관)"              = list(GRE0 = 0.05, D_MET = 100, D_LOS = 50, .end = 43800),
   "S16 만성 5년: 완전 혈전화 (작은 입구)"         = list(GRE0 = 0.05, AEN0 = 9, D_MET = 100, D_LOS = 50, .end = 43800),
   "S17 만성 5년: TEVAR (14일)"                    = list(GRE0 = 0.05, TEVAR_T = 336, D_MET = 100, D_LOS = 50, .end = 43800),
-  "S22 만성 5년: TEVAR + 관류압 증강"             = list(GRE0 = 0.05, TEVAR_T = 336, D_MET = 50, D_LOS = 25,
-                                                        SBP_SET = 135, .end = 43800),
+  "S22 만성 5년: TEVAR + 허용 혈압 (경구 절반)"             = list(GRE0 = 0.05, TEVAR_T = 336, D_MET = 50, D_LOS = 25,
+                                                        .end = 43800),
   "S18 마르판형 + 로사르탄 (5년)"                 = list(GEN_MMP = 2.2, GRE0 = 0.05, D_MET = 100, D_LOS = 50, .end = 43800),
   "S19 마르판형, β차단만 (5년)"                   = list(GEN_MMP = 2.2, GRE0 = 0.05, D_MET = 100, D_LOS = 0, .end = 43800),
   "S20 만성 5년: 순응도 25%"                      = list(GRE0 = 0.05, D_MET = 100, D_LOS = 50, ADHERE = 0.25, .end = 43800)
@@ -77,7 +81,8 @@ simulate_arm <- function(pars, end = NULL) {
   e <- if (!is.null(pars$.end)) pars$.end else (end %||% 72)
   pars$.end <- NULL
   d <- if (e > 800) 24 else 0.1
-  mod %>% param(pars) %>% mrgsim(end = e, delta = d) %>% as_tibble()
+  m <- if (length(pars)) param(mod, pars) else mod   # param(list()) errors
+  m %>% mrgsim(end = e, delta = d) %>% as_tibble()
 }
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
@@ -578,7 +583,7 @@ server <- function(input, output, session) {
 
   # ---- 9 -------------------------------------------------------------------
   multi <- reactive({
-    req(length(input$multi) > 0)
+    shiny::req(length(input$multi) > 0)
     bind_rows(lapply(input$multi, function(k)
       simulate_arm(SCENARIOS[[k]]) %>% mutate(arm = k)))
   })
