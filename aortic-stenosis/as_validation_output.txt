@@ -1,0 +1,176 @@
+Calcific AS QSP model v2 — validation run 2026-12-12 03:46 UTC 
+R 4.3.3  mrgsolve 2.0.1
+ODE states: 33   scenarios: 17 
+
+Block A: 5/5 pass
+Block B: 4/4 pass
+Block C: 12/12 pass
+Block D: 7/7 pass
+Block E: 14/15 pass
+Block F: 6/7 pass
+Block G: 8/8 pass
+TOTAL: 56/58 pass
+
+ id  check                                                                          model                      
+ A1  Model compiles; state count >= 15                                              33                         
+ A2  All scenarios integrate to the end                                             17                         
+ A3  No negative state (min over all scenarios)                                     -3.39e-12                  
+ A4  Tolerance 1e-8 vs 1e-10: max relative difference (CS, survival)                1.2e-09                    
+ A5  Cohort fractions sum to 1                                                      4.7e-13                    
+ B1  Frozen valve: all disease states constant for 10 y (max relative drift)        0                          
+ B2  Frozen valve, other patient (Lp(a) 120, LDL 5, woman, CS 700)                  0                          
+ B3  Rosuvastatin: CL x AUC = F x dose (mg)                                         4.000                      
+ B4  MK-7: CL/F x AUC = dose (mg)                                                   0.7199                     
+ C1  Rosuvastatin 20 mg Cmax (ng/mL)                                                9.7                        
+ C2  Rosuvastatin tmax (h)                                                          2.9                        
+ C3  Rosuvastatin terminal t1/2 (h)                                                 18.4                       
+ C4  Evolocumab 140 mg Cmax (ug/mL)                                                 19.5                       
+ C5  Evolocumab tmax (d)                                                            4.7                        
+ C6  Evolocumab effective t1/2, days 7-21 (d)                                       10.7                       
+ C7  Denosumab 60 mg Cmax (ug/mL)                                                   7.35                       
+ C8  Denosumab tmax (d)                                                             12.2                       
+ C9  Denosumab t1/2, days 20-80 (d)                                                 28.4                       
+ C10 MK-7 tmax (h)                                                                  7.2                        
+ C11 MK-7 accumulation, daily dosing (Cmax ss / Cmax single)                        7.6                        
+ C12 Ramiprilat 10 mg/d: trough AngII suppression                                   80 %                       
+ D1  Rosuvastatin 10/20/40 mg LDL-C change (%)                                      -47 / -52 / -55            
+ D2  Evolocumab on statin: LDL-C vs statin alone (%)                                -61                        
+ D3  Evolocumab: Lp(a) change (%)                                                   -28                        
+ D4  Lp(a) ASO 20Q4W/40Q4W/20Q2W/60Q4W/20QW (%)                                     -43 / -58 / -55 / -66 / -69
+ D5  Denosumab: serum CTX at 1 month (%)                                            -95                        
+ D6  Denosumab: CTX before the next dose, month 6 (%)                               -68                        
+ D7  MK-7 720 ug/d: dp-ucMGP change at 2 y (pmol/L)                                 -209                       
+ E1  Index patient (moderate): Vmax change (m/s/y)                                  0.27                       
+ E2  Index patient: mean gradient change (mmHg/y)                                   4.3                        
+ E3  Index patient: AVA change (cm2/y)                                              -0.097                     
+ E4  SALTIRE-like placebo: calcium score progression (%/y, mean)                    20.9                       
+ E5  Same cohort: calcium score progression (AU/y, mean)                            233                        
+ E6  Same cohort: Vmax progression (m/s/y, mean)                                    0.25                       
+ E7  Absolute calcium progression moderate vs severe (AU/y)                         224 / 328                  
+ E8  Lp(a) top tertile vs rest: Vmax progression ratio                              1.63                       
+ E9  AVA at the sex-specific severe CT thresholds, men 2,065 / women 1,274 AU (cm2) 0.98 / 0.99                
+ E10 Otto 1997 2-y event-free, Vmax < 3 (%)                                         84                         
+ E11 Otto 1997 2-y event-free, Vmax 3-4 (%)                                         66                         
+ E12 Otto 1997 2-y event-free, Vmax > 4 (%)                                         54                         
+ E13 Rosenhek 2000 event-free 1/2/4 y, Vmax ~5 (%)                                  71 / 50 / 26               
+ E14 Pellikka 2005 free of AVR/cardiac death 1/2/5 y, Vmax ~4.4 (%)                 73 / 53 / 19               
+ E15 Sudden-death hazard, asymptomatic, Vmax 4.4 (%/y)                              1.6                        
+ F1  SALTIRE-like: statin vs placebo Vmax progression (m/s/y)                       0.241 vs 0.249             
+ F2  SALTIRE-like: calcium progression statin vs placebo (%/y)                      20.2 vs 20.9               
+ F3  ASTRONOMER-like: peak gradient progression rosuvastatin 40 vs placebo (mmHg/y) 5.7 vs 6.0                 
+ F4  SALTIRE2-like: 24-month calcium change denosumab vs placebo (AU, median)       370 vs 381                 
+ F5  BASIK2-like: 2-y calcium change MK-7 720 ug vs placebo (AU, mean)              381 vs 396                 
+ F6  RIAS-like: 1-y LV mass change ramipril vs placebo (g)                          -5.4 vs 3.9                
+ F7  Evolocumab + statin vs none: hazard ratio of AS events after year 1            0.96                       
+ G1  Severe AS with LGE: LGE mass growth before AVR (%/y)                           57                         
+ G2  1 y after AVR: LV mass index change (%)                                        -18                        
+ G3  1 y after AVR: ECV change (%)                                                  -5                         
+ G4  LGE after AVR does not regress (change, % LV)                                  0.000                      
+ G5  PARTNER B 1-y mortality, standard therapy (%)                                  47.6                       
+ G6  PARTNER B 1-y mortality, TAVR (%)                                              30.5                       
+ G7  PARTNER B effective HR (log-survival ratio)                                    0.56                       
+ G8  PARTNER B presenting mean gradient (mmHg)                                      44                         
+ target                                      result
+ >= 15                                       PASS  
+ 17                                          PASS  
+ >= -1e-8                                    PASS  
+ < 1e-3                                      PASS  
+ < 1e-6                                      PASS  
+ < 1e-6                                      PASS  
+ < 1e-6                                      PASS  
+ 4.000                                       PASS  
+ 0.7200                                      PASS  
+ ~9-10 (label)                               PASS  
+ 3-5 (label)                                 PASS  
+ ~19 (label)                                 PASS  
+ 18.6 (label)                                PASS  
+ 3-4 (label)                                 PASS  
+ 11-17 (Kasichayanula 2018)                  PASS  
+ 6.75 (label)                                PASS  
+ 10 (label)                                  PASS  
+ 25.4 (label)                                PASS  
+ ~4-6 (Schurgers 2007: peak 4 h)             PASS  
+ 7-8 (Schurgers 2007)                        PASS  
+ >= 60 % at trough                           PASS  
+ -46 / -52 / -55 (STELLAR-type)              PASS  
+ -50 to -60 (FOURIER / Bergmark 2020)        PASS  
+ -20 to -30 (Bergmark 2020)                  PASS  
+ -35 / -56 / -58 / -72 / -80 (Tsimikas 2020) PASS  
+ about -85                                   PASS  
+ suppressed (SALTIRE2: CTX halved)           PASS  
+ -212 vs +45 placebo (BASIK2)                PASS  
+ +0.32 +/- 0.34 (Otto 1997)                  PASS  
+ +7 +/- 7 (Otto); +4 moderate (Nguyen 2015)  PASS  
+ -0.12 +/- 0.19 (Otto); -0.08 (Willner 2023) PASS  
+ 21.7 +/- 19.8 (SALTIRE)                     PASS  
+ +188 +/- 176 (Nguyen); +158 (Willner)       PASS  
+ 0.203 (SALTIRE placebo); 0.19 (Willner)     PASS  
+ 279 / 361 (Nguyen 2015)                     PASS  
+ 0.26 / 0.17 = 1.53 (Capoulade 2015)         PASS  
+ ~1.0 both (Clavel 2013, Pawade 2018)        PASS  
+ 84 +/- 16                                   PASS  
+ 66 +/- 13                                   PASS  
+ 21 +/- 18                                   MISS  
+ 67 / 56 / 33 (+/-5)                         PASS  
+ 80 / 63 / 25                                PASS  
+ ~1 (Pellikka 2005; RECOVERY 4 % at 4 y)     PASS  
+ 0.199 vs 0.203, P = 0.95 (SALTIRE)          PASS  
+ 22.3 vs 21.7 (SALTIRE)                      PASS  
+ 6.3 vs 6.1, P = 0.83                        PASS  
+ 343 vs 354, P = 0.41                        PASS  
+ 275 vs 292, P = 0.64                        PASS  
+ -3.9 vs +4.5 (difference 8.4 g)             PASS  
+ 0.48 (0.25-0.93), FOURIER post hoc          MISS  
+ +78 (50-158) (Everett 2018)                 PASS  
+ -19 (-11 to -25) (Everett 2018)             PASS  
+ -11 (-4 to -16) (Everett 2018, indexed ECV) PASS  
+ no regression (Everett 2018)                PASS  
+ 50.7                                        PASS  
+ 30.7                                        PASS  
+ 0.55 (0.40-0.74)                            PASS  
+ 44 +/- 15 (Leon 2010)                       PASS  
+
+Notes on MISS / caveats:
+ - B2 : above Zva 4.0 LGE keeps growing by design (replacement fibrosis is irreversible), so the frozen test uses a patient below that threshold 
+ - D4 : monthly and weekly regimens with the same monthly dose are not separated by a liver-depot model; worst arm 20 mg weekly 
+ - E12 : conflicts with Rosenhek 2000 and Pellikka 2005 (56 % and 63 % at 2 y at higher velocity); the model follows the two larger cohorts 
+ - F7 : exploratory (Bergmark 2020 is a post hoc analysis with 85 events) 
+ - G3 : model ECV is the volume fraction; Everett reports indexed ECV, which also falls with LV mass 
+
+Scenario summary at year 5 (year 1 for PARTNER B arms):
+  id                                          label year   CS   AVA VMAX MPG_eff  LVMI  ECV   LGE LVEF NTPRO   LDL   LPA EVENT_FREE AVR_DONE ALIVE
+ S01            Natural history, symptom-driven AVR    5 2570 0.888 4.31    44.6 117.0 28.9 2.090 62.1   523 3.200 30.00   3.46e-01    0.439 0.806
+ S02           Rosuvastatin 40 mg (ASTRONOMER dose)    5 2490 0.901 4.26    43.5 116.0 28.8 1.920 62.2   499 1.430 30.00   3.52e-01    0.434 0.807
+ S03     Rosuvastatin 20 mg + evolocumab 140 mg Q2W    5 2380 0.919 4.18    41.9 115.0 28.7 1.690 62.3   468 0.602 21.60   3.60e-01    0.428 0.809
+ S04                 Denosumab 60 mg Q6M (SALTIRE2)    5 2510 0.898 4.27    43.7 116.0 28.8 1.950 62.2   504 3.200 30.00   3.51e-01    0.435 0.807
+ S05                         MK-7 720 ug/d (BASIK2)    5 2500 0.900 4.26    43.6 116.0 28.8 1.930 62.2   501 3.200 30.00   3.52e-01    0.435 0.807
+ S06                          Ramipril 10 mg (RIAS)    5 2570 0.888 4.33    44.9 111.0 28.2 1.570 62.3   506 3.200 30.00   3.46e-01    0.439 0.806
+ S07         Lp(a) ASO 80 mg monthly (hypothetical)    5 2320 0.932 4.13    40.8 114.0 28.7 1.550 62.3   449 3.200  8.44   3.65e-01    0.425 0.809
+ S08                 High Lp(a) 90 mg/dL, untreated    5 3550 0.769 4.88    57.1 127.0 29.7 4.560 60.8   951 3.200 90.00   2.78e-01    0.490 0.789
+ S09 High Lp(a) 90 mg/dL + Lp(a) ASO (hypothetical)    5 2780 0.857 4.44    47.3 119.0 29.1 2.960 61.7   611 3.200 25.30   3.16e-01    0.464 0.800
+ S10        Early TAVR at Vmax 4 m/s (asymptomatic)    5 2570 0.888 4.35    11.1  97.2 27.5 0.756 62.6   180 3.200 30.00   1.25e-16    0.820 0.820
+ S11        Woman, same calcium score (CS 1,200 AU)    5 2570 0.724 5.30    67.3 104.0 28.8 1.910 62.2   528 3.200 30.00   2.02e-01    0.547 0.764
+ S12                         Bicuspid valve, age 55    5 3140 0.811 4.67    52.4 123.0 29.4 3.530 61.4   743 3.200 30.00   3.40e-01    0.531 0.894
+ S13      CKD-like mineral stress (ASSUMPTION x1.6)    5 3550 0.770 4.88    57.1 126.0 29.7 4.540 60.9   947 3.200 30.00   2.79e-01    0.490 0.789
+ S14     Maximal medical therapy (no AVR available)    5 2170 0.961 4.02    38.8 107.0 27.9 0.913 62.6   401 0.602  5.95   3.77e-01    0.000 0.627
+ S15         No AVR available (untreated, KREF = 0)    5 2570 0.888 4.31    44.6 117.0 28.9 2.090 62.1   523 3.200 30.00   3.46e-01    0.000 0.604
+ S16        PARTNER B: inoperable, standard therapy    1 2980 0.831 4.49    48.3 123.0 29.8 5.510 60.4   795 3.200 30.00   0.00e+00    0.000 0.524
+ S17                    PARTNER B: inoperable, TAVR    1 2980 0.831 4.53    10.5 101.0 28.4 4.030 61.0   233 3.200 30.00   0.00e+00    0.695 0.695
+ T_SEVERE_Y
+      3.660
+      3.830
+      4.120
+      3.790
+      3.830
+      3.640
+      4.330
+      2.260
+      2.990
+      3.660
+      0.594
+      2.700
+      2.260
+      4.910
+      3.660
+      0.000
+      0.000

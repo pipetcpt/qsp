@@ -41,11 +41,13 @@
                                tear stays wide open.  This is "partial
                                thrombosis", and it is the worst configuration
                                in the model (5-y survival 0.613 vs 0.813 for a
-                               patent false lumen; implied hazard ratio 2.36
-                               against the 2.69 reported by Tsai in IRAD).
+                               patent false lumen; but over Tsai's 3-y post-
+                               discharge window the ratio is only 1.22 vs
+                               IRAD's 2.69 - the excess is late, see the
+                               v2 validation report).
        G_en small           -> the whole sac clots, the entry seals, the false
                                lumen depressurises to 9 mmHg and the aorta
-                               stops growing (-0.2 mm/y, survival 0.890).
+                               stops growing (-0.44 mm/y, survival 0.890).
 
      Nowhere does the map assert that partial thrombosis is dangerous.  Two
      anatomical numbers produce it.
@@ -155,7 +157,7 @@ digraph AAD_QSP {
         DEBAKEY   [label="분류: Stanford B\nDeBakey III · 좌쇄골하 원위", fillcolor="#d6e4f2"];
         EXTENT    [label="박리 길이\n하행흉부 → 복부 → 장골", fillcolor="#d6e4f2"];
         TL_COLL   [label="진강 압박 collapse\nD_TL ← 1 − 0.32·collapse", fillcolor="#b8d0ea"];
-        DAO       [label="총 대동맥 직경\nD_ao = √(D_TL² + D_FL²)", fillcolor="#b8d0ea", penwidth=1.8];
+        DAO       [label="총 대동맥 직경\nD_ao = D_TL + D_FL + 벽 (최대 횡경)", fillcolor="#b8d0ea", penwidth=1.8];
     }
 
     /* ---------- 4. THE HYDRAULIC DIVIDER -------------------------------- */
@@ -331,7 +333,7 @@ digraph AAD_QSP {
         CSF_D     [label="뇌척수액 배액\nCSF압 ↓ → SCPP ↑", fillcolor="#d5f0ea"];
         SCI_N     [label="척수 허혈 부담 SCI\n회복 가능한 손상 (τ 72 h)", fillcolor="#bfe8df", penwidth=2.0];
         PARA_N    [label="하지마비 확률\n모델 예측 ~2% (피복 30% · MAP 71)", fillcolor="#f4b6b6", penwidth=2.0];
-        MAP_AUG   [label="관류압 증강 MAP augmentation\n허혈부담 0.74 → 0.37 (5년 생존은 개선 없음)", fillcolor="#bfe8df", penwidth=2.0];
+        MAP_AUG   [label="허용 혈압 (경구 절반) permissive pressure\n허혈부담 0.74 → 0.37 (5년 생존은 개선 없음)", fillcolor="#bfe8df", penwidth=2.0];
         STAGED    [label="단계적 피복 staged coverage\n측부순환 모집 시간을 벌어준다", fillcolor="#d5f0ea"];
     }
 
@@ -378,7 +380,7 @@ digraph AAD_QSP {
         LOS       [label="로사르탄 50-100 mg/day\nF 0.33 · t½ 2 h", fillcolor="#d5c8ee", penwidth=2.0];
         E3174     [label="EXP-3174 활성대사체\n용량의 14% · t½ 6-9 h · IC50 10 ng/mL", fillcolor="#d5c8ee"];
         AT1_BLK   [label="AT1 차단율 BLK_AT1\n100 mg에서 0.91", fillcolor="#d5c8ee", penwidth=2.0];
-        ARB_NET   [label="ARB 순효과는 상쇄된다\nMMP-9 억제(이득) vs TGF-β·콜라겐 소실(손실)\nT55: 2.00 y → 1.95 y", fillcolor="#f4b6b6", penwidth=2.4];
+        ARB_NET   [label="ARB 순효과는 상쇄된다\nMMP-9 억제(이득) vs TGF-β·콜라겐 소실(손실)\nT55: 1.53 y → 1.44 y", fillcolor="#f4b6b6", penwidth=2.4];
         STATIN    [label="스타틴\n관찰연구상 사건 감소 (기전 미확정)", fillcolor="#e3daf5"];
         NOSMOKE   [label="금연 · 등척성 운동 제한\n생활 중재", fillcolor="#e3daf5"];
     }
@@ -390,7 +392,7 @@ digraph AAD_QSP {
         TEVAR     [label="TEVAR 입구 피복\nG_en → 1.5%로 붕괴", fillcolor="#c8d3e3", penwidth=2.6];
         TEVAR_T   [label="시점 timing\n급성(<14 d) vs 준급성 vs 만성\nADSORB · INSTEAD-XL", fillcolor="#c8d3e3", penwidth=2.0];
         FL_THROMB [label="TEVAR 후 가강 혈전화\n유량 → 0 → 정체 → 완전 혈전화", fillcolor="#c8d3e3", penwidth=2.2];
-        REMODEL   [label="대동맥 재형성\nD_ao 26.2 → 25.1 mm (5년, −0.24 mm/y)", fillcolor="#c8d3e3", penwidth=2.0];
+        REMODEL   [label="대동맥 재형성\nD_ao 40.8 → 38.6 mm (5년, −0.44 mm/y)", fillcolor="#c8d3e3", penwidth=2.0];
         RETRO_D   [label="합병증: 역행성 A형 박리\n근위 스텐트 손상", fillcolor="#f4b6b6"];
         ENDOLEAK  [label="합병증: I형 내부누출·SINE\n가강 재가압", fillcolor="#f4b6b6"];
         OPEN_REP  [label="개흉 대동맥 치환\n결합조직질환·만성기 선택", fillcolor="#c8d3e3"];
@@ -405,8 +407,8 @@ digraph AAD_QSP {
         style="rounded,filled"; fillcolor="#fffdf0"; color="#c9b458"; fontsize=13;
         E_PAIN    [label="통증 조절\n0-10 · 목표 < 3", fillcolor="#fdf3b8"];
         E_BPTGT   [label="목표 도달 시간 비율\nSBP 100-120 & HR < 65\n라베탈롤 76% vs 완전요법 66%", fillcolor="#fdf3b8", penwidth=2.0];
-        E_GROWTH  [label="대동맥 성장률 mm/년\n개통 3.96 · 부분혈전 6.68 · 봉인 −0.23", fillcolor="#fdf3b8", penwidth=2.4];
-        E_T55     [label="55 mm 도달 시간\n부분혈전 4.7 y · 마르판 2.0 y", fillcolor="#fdf3b8", penwidth=2.2];
+        E_GROWTH  [label="대동맥 성장률 mm/년\n개통 4.8 · 부분혈전 7.5 · 봉인 −0.44", fillcolor="#fdf3b8", penwidth=2.4];
+        E_T55     [label="55 mm 도달 시간\n개통 3.9 y · 부분혈전 3.5 y · 마르판 1.4 y", fillcolor="#fdf3b8", penwidth=2.2];
         E_RUPT    [label="파열\n위험 = h₀·exp((σ/S − 1)/0.155)", fillcolor="#f4b6b6", penwidth=2.2];
         E_EXT     [label="박리 진행·역행성 확장\nASI_flap 임계 초과 시", fillcolor="#f4b6b6", penwidth=2.0];
         E_MORT72  [label="72시간 사망률\n미치료 2.3% · 혈관확장제 단독 5.1%\nβ차단 우선 0.6%", fillcolor="#f4b6b6", penwidth=2.6];
@@ -416,7 +418,7 @@ digraph AAD_QSP {
         E_MESENT  [label="장허혈\n사망률의 최대 결정인자", fillcolor="#f4b6b6"];
         E_CNTOX   [label="시안화물 독성", fillcolor="#f4b6b6"];
         E_REINT   [label="재중재율", fillcolor="#fdf3b8"];
-        E_QOL     [label="삶의 질·복약 순응도\n25% 순응도에서 SBP 133 · 성장 7.9 mm/y", fillcolor="#fdf3b8", penwidth=2.0];
+        E_QOL     [label="삶의 질·복약 순응도\n25% 순응도에서 SBP 133 · 성장 8.9 mm/y", fillcolor="#fdf3b8", penwidth=2.0];
     }
 
     /* ======================= EDGES ======================================= */

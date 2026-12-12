@@ -61,10 +61,25 @@
 #  time h · amounts mg · volumes L · pressure mmHg · diameter mm · stress kPa
 #  dP/dt mmHg/s · flow L/min · resistance mmHg*min/L
 #
+#  R VALIDATION (2026-12-12, v2)
+#  -----------------------------
+#  v1 had only ever been integrated in Python: it did not compile in mrgsolve
+#  (the calibration notes at the end of this file were '#' lines inside
+#  $TABLE, i.e. C preprocessor directives, and SOLVERTIME was used in $TABLE,
+#  where it does not exist).  v2 fixes both, reports D_AORTA as the clinical
+#  maximal transverse diameter (v1 reported the area-equivalent diameter
+#  sqrt(D_TL^2 + D_FL^2), 26 mm at presentation, against a 55 mm threshold that
+#  is defined on the transverse diameter), and starts the baroreflex state at
+#  BARO_REF.  The ODE right-hand sides are unchanged; R reproduces the Python
+#  reference to <0.5 % (acute) and to 3-4 significant figures (5 y).
+#  See aad_validation_report.md.
+#
 #  USAGE
 #  -----
 #    library(mrgsolve); library(dplyr)
-#    mod <- mread("aad_mrgsolve_model", "aortic-dissection")
+#    # the model is a .R file, so `file =` is required (v1's mread() call
+#    # looked for aad_mrgsolve_model.cpp and failed); or source("aad_sim.R")
+#    mod <- mread("aad", "aortic-dissection", file = "aad_mrgsolve_model.R")
 #    # S04: guideline order, esmolol to HR 60 then nicardipine to SBP 110
 #    mod %>% param(BB_AGENT = 1, BB_MAX = 900, VD_AGENT = 1, VD_MAX = 15) %>%
 #            mrgsim(end = 72, delta = 0.1) %>% plot(SBP + HR + DPDT + ASI ~ time)
@@ -375,16 +390,16 @@ COLLAT  : Paraspinal collateral network (0-1)
 $MAIN
 // ---- initial conditions --------------------------------------------------
 SNA_0     = 1.0;
-BAROSET_0 = 106.0;      // a hypertensive operating point, not a normal one
+BAROSET_0 = BARO_REF;   // a hypertensive operating point, not a normal one
 HR_0      = HR0;
 CTR_0     = CTR0;
 SVR_0     = SVR0;
-PMAP_0    = 106.0;
+PMAP_0    = BARO_REF;
 PRA_0     = 1.0;
 ANGII_0   = 1.0;
 ALDO_0    = 1.0;
 BV_0      = BV0;
-PFL_0     = 104.0;
+PFL_0     = BARO_REF - 2.0;
 DFL_0     = DFL0;
 DTL_0     = DTL0;
 THRFL_0   = 0.0;
@@ -819,7 +834,7 @@ capture DPDT = DPDT0 * CTR * pow(HR / HR0, EXP_DPDT_HR)
                * pow(((PMAP - PPo / 3.0) > 15.0 ? (PMAP - PPo / 3.0) : 15.0) / DBP0,
                      EXP_DPDT_DBP);
 
-double sealo     = (TEVAR_T >= 0.0 && SOLVERTIME >= TEVAR_T) ? TEVAR_SEAL : 0.0;
+double sealo     = (TEVAR_T >= 0.0 && TIME >= TEVAR_T) ? TEVAR_SEAL : 0.0;
 double seal_thro = pow(1.0 - sigf((THRFL - SEAL_THR50) / SEAL_THRW), SEAL_POW);
 capture G_ENTRY  = (AEN / AEN_REF) * seal_thro * (1.0 - sealo);
 double one_thrdo = (1.0 - THRD > 0.0) ? (1.0 - THRD) : 0.0;
@@ -853,7 +868,13 @@ capture ABOVE_TEAR_THRESHOLD = (ASI_FLAP > TEAR_TH) ? 1.0 : 0.0;
 capture WALL_STRENGTH = SWALL0 * pow((ELN > 0.02 ? ELN : 0.02), EXP_ELN_S)
                         * (0.60 + 0.40 * COL);
 capture STRESS_RATIO  = SIGMA_FL_SYS / WALL_STRENGTH;
-capture D_AORTA       = sqrt(DTL * DTL + DFL * DFL);
+// v2: maximal transverse diameter, outer wall to outer wall, which is what
+// CT reports and what the 55 mm repair threshold is defined on:
+//   true lumen + false lumen + far true-lumen wall + flap + false-lumen wall.
+// 41 mm at presentation.  v1 reported the area-equivalent diameter
+// sqrt(DTL^2 + DFL^2) (26 mm at presentation), kept here as D_EQUIV.
+capture D_AORTA       = DTL + DFL + HAO0 + HAO0 * (1.0 - FOUT) + HFL;
+capture D_EQUIV       = sqrt(DTL * DTL + DFL * DFL);
 capture FL_FRACTION   = DFL / ((DFL + DTL > 1e-6) ? (DFL + DTL) : 1e-6);
 
 double flro = FL_FRACTION;
@@ -871,7 +892,7 @@ capture Q_MESENTERIC = (0.04 + 1.02 * sigf((PMAP * pat_meso - 52.0) / 8.0) > 1.0
                        ? 1.06 : (0.04 + 1.02 * sigf((PMAP * pat_meso - 52.0) / 8.0));
 double pat_spio = (1.0 - OBST_SPI) * (1.0 - 0.55 * TL_COLLAPSE * INV_SPI);
 if (pat_spio < 0.02) pat_spio = 0.02;
-double covero = (TEVAR_T >= 0.0 && SOLVERTIME >= TEVAR_T) ? TEVAR_COVER : 0.0;
+double covero = (TEVAR_T >= 0.0 && TIME >= TEVAR_T) ? TEVAR_COVER : 0.0;
 double lsso = 1.0 - 0.20 * THRFL - covero;
 pat_spio *= (lsso > 0.05 ? lsso : 0.05);
 double scppo = (PMAP - SCP_CSF) * (pat_spio + KCOL_SPI * COLLAT * (1.0 - pat_spio));
@@ -893,129 +914,139 @@ capture RATE_VD   = VD_MAX * sigf(U_VD);
 capture RATE_BB   = BB_MAX * sigf(U_BB);
 capture MORTALITY = 100.0 * (1.0 - SURV);
 
-# =============================================================================
-#  CALIBRATION NOTES — what each anchor is, and what it was fitted to
-# =============================================================================
-#
-#  PHARMACOKINETICS.  Esmolol CL 285 mL/kg/min and t1/2 9 min give the 0.70 mg/L
-#  plateau at 200 ug/kg/min that the model uses for a 56% beta1 occupancy.
-#  Labetalol t1/2 5.4 h with an IV alpha:beta potency ratio of 1:7.  Nicardipine
-#  two-compartment with an effective distributive half-life of ~45 min, IC50
-#  55 ng/mL.  Clevidipine t1/2 1.7 min (blood esterases) — the drug exists so
-#  the vasodilator arm can be switched off in one minute.  Nitroprusside t1/2
-#  2 min with stoichiometric cyanide release at 5 CN- per molecule = 0.436 mg
-#  CN- per mg SNP, cyanide t1/2 40 min, thiocyanate t1/2 3 days and renally
-#  cleared, which is why the model makes renal malperfusion a cyanide risk
-#  factor and not just a blood-pressure problem.
-#
-#  HAEMODYNAMICS.  Reference 65-year-old, 75 kg, treated-but-imperfect
-#  hypertension: baroreflex operating point 106 mmHg, HR 62, SVR 17.5, SV 76 mL,
-#  arterial compliance 1.72 mL/mmHg, dP/dt max 1180 mmHg/s.  Untreated, the
-#  acute arm settles at 154/102 mmHg with HR 71 — IRAD's mean presenting
-#  systolic pressure in type B dissection is about 160.
-#
-#  WALL GEOMETRY.  Descending thoracic wall 1.9 mm; the dissection plane runs in
-#  the outer third of the media, so the false-lumen outer wall is 0.40 of that
-#  = 0.76 mm, against 1.14 mm for the true lumen.  With r = 8.5 mm and P = 95
-#  mmHg that is sigma_FL = 142 kPa, inside the 100-200 kPa range reported for
-#  human aortic circumferential stress, and 2.5x the true lumen at the same
-#  pressure.  Wall strength 760 kPa fresh.
-#
-#  GROWTH.  KGROW is set so that a chronically patent false lumen grows the
-#  total aortic diameter 3.96 mm/y — reported medically-managed chronic type B
-#  growth is 3-4 mm/y with a patent false lumen and under 1 mm/y when it is
-#  thrombosed (the model gives -0.2 mm/y, i.e. slow shrinkage of a sealed sac).
-#
-#  RUPTURE HAZARD.  H0_RUPT and W_RUPT are anchored so that sigma/S = 0.40 (a
-#  26 mm dissected aorta at controlled pressure) gives 2%/y and sigma/S = 0.67
-#  (a 58 mm one) gives about 11%/y.  KH_OTHER is 2%/y non-aortic mortality.
-#
-#  WHAT THE MODEL REPRODUCES WITHOUT BEING FITTED TO IT
-#  ---------------------------------------------------
-#  * Partial false-lumen thrombosis carries the worst prognosis.  Implied hazard
-#    ratio versus a patent false lumen 2.36; the adjusted hazard ratio Tsai and
-#    colleagues reported from IRAD is 2.69.  The model was given two anatomical
-#    numbers, not a hazard ratio.
-#  * Vasodilator monotherapy is harmful.  At its labelled ceiling nicardipine
-#    lowers systolic pressure 33 mmHg and changes dP/dt max by +0.3%; the entry
-#    tear grows 12-13% in 72 h against 1% for an esmolol-first regimen at the
-#    same pressure, and 72-h mortality (4.7-5.1%) exceeds giving nothing at all
-#    (2.3%).  Every guideline says beta-blockade first; this model says why.
-#  * Refractory hypertension in aortic dissection is renal, not pharmacological.
-#    The same regimen at the same target reaches SBP 141 with a renal artery off
-#    the false lumen and SBP 113 without, with the vasodilator already at its
-#    ceiling and renin at 2.5x normal.
-#  * Analgesia is an antihypertensive: fentanyl alone takes systolic pressure
-#    from 154 to 143 mmHg and dP/dt down 7%.
-#
-#  WHAT THE MODEL PREDICTS THAT IS NOT ESTABLISHED — TREAT WITH SUSPICION
-#  ---------------------------------------------------------------------
-#  * Losartan added to a beta-blocked patient does nothing for aortic growth
-#    (time to 55 mm 2.00 y without, 1.95 y with).  The mechanism offered is that
-#    beta-blockade has already suppressed renin, and what AT1 blockade does
-#    reach the wall removes TGF-beta-driven adventitial collagen — the only
-#    negative feedback in the model — as fast as it removes Ang II-driven MMP-9.
-#    This agrees with the randomised trials that failed to show losartan
-#    superior to a beta-blocker, but the cancellation could equally be an
-#    artefact of the TGF-beta/collagen coupling.  It is the model's most exposed
-#    prediction.
-#  * Sustained spinal perfusion-pressure augmentation after coverage halves the
-#    cord-ischaemia burden and does not improve five-year survival, because the
-#    pressure that perfuses the cord also loads the aorta.  The model's reading
-#    is that augmentation belongs to the coverage window and not to the
-#    discharge prescription — but the model has no within-window resolution of
-#    the cord's tolerance and should not be used to set a duration.
-#  * The tear-propagation threshold TEAR_TH = 0.45 is a model construct.  Its
-#    existence (a regimen either is or is not above it) is doing a lot of work
-#    in the acute-mortality comparison, and no human measurement anchors it.
-#
-# =============================================================================
-#  SCENARIO LIBRARY — the 22 arms reported in aad_reference_output.txt
-# =============================================================================
-#
-#  library(mrgsolve); library(dplyr)
-#  mod <- mread("aad_mrgsolve_model", "aortic-dissection")
-#  run <- function(end = 72, ...) mod %>% param(...) %>%
-#           mrgsim(end = end, delta = ifelse(end > 800, 24, 0.1))
-#
-#  # --- acute phase, 72 h, all titrated to systolic 110 -------------------
-#  S01 <- run()                                                  # untreated
-#  S02 <- run(VD_AGENT = 1, VD_MAX = 15)                         # nicardipine only
-#  S03 <- run(BB_AGENT = 1, BB_MAX = 1350, BB_ON_SBP = 1)        # esmolol only
-#  S04 <- run(BB_AGENT = 1, BB_MAX = 900, VD_AGENT = 1, VD_MAX = 15)   # guideline
-#  S05 <- run(VD_AGENT = 3, VD_MAX = 13.5)                       # nitroprusside only
-#  S06 <- run(VD_AGENT = 3, VD_MAX = 13.5, BB_AGENT = 1, BB_MAX = 900) # Wheat
-#  S07 <- run(BB_AGENT = 2, BB_MAX = 120, BB_ON_SBP = 1)         # labetalol
-#  S08 <- run(VD_AGENT = 2, VD_MAX = 21, BB_AGENT = 1, BB_MAX = 900)   # clevidipine
-#  S09 <- run(R_FEN = 0.075)                                     # analgesia only
-#  S10 <- run(R_FEN = 0.075, BB_AGENT = 1, BB_MAX = 900,
-#             VD_AGENT = 1, VD_MAX = 15)                         # full protocol
-#  S21 <- run(VD_AGENT = 1, VD_MAX = 30)                         # above-label match
-#
-#  # --- malperfusion, the renin trap, cyanide ----------------------------
-#  S11 <- run(VD_AGENT = 1, VD_MAX = 32, BB_AGENT = 1, BB_MAX = 900,
-#             SBP_SET = 95, OBST_REN = 0.45, INV_REN = 1, INV_MES = 1)
-#  S12 <- run(VD_AGENT = 1, VD_MAX = 32, BB_AGENT = 1, BB_MAX = 900,
-#             OBST_REN = 0.45, INV_REN = 1, INV_MES = 1)
-#  S13 <- run(VD_AGENT = 3, VD_MAX = 45, BB_AGENT = 1, BB_MAX = 900,
-#             OBST_REN = 0.45, INV_REN = 1, SBP_SET = 100)
-#
-#  # --- false-lumen anatomy, 5 years -------------------------------------
-#  S14 <- run(43800, GRE0 = 2.40, D_MET = 100, D_LOS = 50)       # patent
-#  S15 <- run(43800, GRE0 = 0.05, D_MET = 100, D_LOS = 50)       # partial (blind sac)
-#  S16 <- run(43800, GRE0 = 0.05, AEN0 = 9, D_MET = 100, D_LOS = 50)  # complete
-#  S17 <- run(43800, GRE0 = 0.05, TEVAR_T = 336, D_MET = 100, D_LOS = 50)  # TEVAR
-#  S22 <- run(43800, GRE0 = 0.05, TEVAR_T = 336, D_MET = 50, D_LOS = 25,
-#             SBP_SET = 135)                                     # + MAP augmentation
-#
-#  # --- chronic therapy, genetics, adherence -----------------------------
-#  S18 <- run(43800, GEN_MMP = 2.2, GRE0 = 0.05, D_MET = 100, D_LOS = 50)
-#  S19 <- run(43800, GEN_MMP = 2.2, GRE0 = 0.05, D_MET = 100, D_LOS = 0)
-#  S20 <- run(43800, GRE0 = 0.05, D_MET = 100, D_LOS = 50, ADHERE = 0.25)
-#
-#  # --- the comparison the model exists to make --------------------------
-#  # At matched systolic pressure, read DPDT, ASI, ASI_FLAP and MORTALITY:
-#  #   S21 (nicardipine, SBP 118): 1468 mmHg/s, 1.65, 0.83, 5.06%
-#  #   S04 (esmolol first, SBP 113): 1017 mmHg/s, 1.16, 0.30, 0.59%
-#  #   S01 (nothing at all,  SBP 154): 1463 mmHg/s, 2.26, 0.67, 2.34%
-# =============================================================================
+// =============================================================================
+//  CALIBRATION NOTES — what each anchor is, and what it was fitted to
+// =============================================================================
+//
+//  PHARMACOKINETICS.  Esmolol CL 285 mL/kg/min and t1/2 9 min give the 0.70 mg/L
+//  plateau at 200 ug/kg/min that the model uses for a 56% beta1 occupancy.
+//  Labetalol t1/2 5.4 h with an IV alpha:beta potency ratio of 1:7.  Nicardipine
+//  two-compartment with an effective distributive half-life of ~45 min, IC50
+//  55 ng/mL.  Clevidipine t1/2 1.7 min (blood esterases) — the drug exists so
+//  the vasodilator arm can be switched off in one minute.  Nitroprusside t1/2
+//  2 min with stoichiometric cyanide release at 5 CN- per molecule = 0.436 mg
+//  CN- per mg SNP, cyanide t1/2 40 min, thiocyanate t1/2 3 days and renally
+//  cleared, which is why the model makes renal malperfusion a cyanide risk
+//  factor and not just a blood-pressure problem.
+//
+//  HAEMODYNAMICS.  Reference 65-year-old, 75 kg, treated-but-imperfect
+//  hypertension: baroreflex operating point 106 mmHg, HR 62, SVR 17.5, SV 76 mL,
+//  arterial compliance 1.72 mL/mmHg, dP/dt max 1180 mmHg/s.  Untreated, the
+//  acute arm settles at 154/102 mmHg with HR 71 — IRAD's mean presenting
+//  systolic pressure in type B dissection is about 160.
+//
+//  WALL GEOMETRY.  Descending thoracic wall 1.9 mm; the dissection plane runs in
+//  the outer third of the media, so the false-lumen outer wall is 0.40 of that
+//  = 0.76 mm, against 1.14 mm for the true lumen.  With r = 8.5 mm and P = 95
+//  mmHg that is sigma_FL = 142 kPa, inside the 100-200 kPa range reported for
+//  human aortic circumferential stress, and 2.5x the true lumen at the same
+//  pressure.  Wall strength 760 kPa fresh.
+//
+//  GROWTH.  KGROW was set (in v1) so that a chronically patent false lumen grew
+//  3.96 mm/y in the area-equivalent diameter.  In the v2 transverse diameter
+//  that is 4.8 mm/y (Sueyoshi 2009: 4.9 +/- 4.5 patent), -0.44 mm/y for a
+//  completely thrombosed sac (Sueyoshi: -0.2 +/- 0.6) and 7.5 mm/y for a blind
+//  partially thrombosed sac (Trimarchi 2013: partial exceeds patent by 2.05
+//  mm/y; model 2.7).  Growth accelerates (Laplace): ~2 mm/y in year 1, ~9 in
+//  year 5 for the patent arm.
+//
+//  RUPTURE HAZARD.  H0_RUPT and W_RUPT are anchored so that sigma/S = 0.40
+//  (about a 65 mm transverse diameter at controlled pressure) gives 2%/y and
+//  sigma/S = 0.67 (about 80 mm) gives about 11%/y.  KH_OTHER is 2%/y
+//  non-aortic mortality.  There is no elective repair at 55 mm in the model, so
+//  untreated 5-y arms (S14, S15, S18-S20) are no-repair counterfactuals.
+//
+//  WHAT THE MODEL REPRODUCES WITHOUT BEING FITTED TO IT
+//  ---------------------------------------------------
+//  * Partial false-lumen thrombosis carries the worst prognosis - but only
+//    late.  v1 quoted an implied hazard ratio of 2.36 against IRAD's 2.69; that
+//    ratio is 5-y mortality counted from t = 0.  Over Tsai's actual window (3 y
+//    after discharge) the v2 R validation gives 9.8 % vs 8.1 % mortality
+//    (ratio 1.22; Tsai 31.6 % vs 13.7 %, RR 2.69, 1.45-4.98).  The excess
+//    appears only after the blind sac passes ~55 mm (years 3-5).  This is a
+//    recorded calibration miss (aad_validation_output.txt, D2/D4).
+//  * Vasodilator monotherapy is harmful.  At its labelled ceiling nicardipine
+//    lowers systolic pressure 33 mmHg and changes dP/dt max by +0.3%; the entry
+//    tear grows 12-13% in 72 h against 1% for an esmolol-first regimen at the
+//    same pressure, and 72-h mortality (4.7-5.1%) exceeds giving nothing at all
+//    (2.3%).  Every guideline says beta-blockade first; this model says why.
+//  * Refractory hypertension in aortic dissection is renal, not pharmacological.
+//    The same regimen at the same target reaches SBP 141 with a renal artery off
+//    the false lumen and SBP 113 without, with the vasodilator already at its
+//    ceiling and renin at 2.5x normal.
+//  * Analgesia is an antihypertensive: fentanyl alone takes systolic pressure
+//    from 154 to 143 mmHg and dP/dt down 7%.
+//
+//  WHAT THE MODEL PREDICTS THAT IS NOT ESTABLISHED — TREAT WITH SUSPICION
+//  ---------------------------------------------------------------------
+//  * Losartan added to a beta-blocked patient does nothing for aortic growth
+//    (time to 55 mm transverse 1.53 y without, 1.44 y with).  The mechanism offered is that
+//    beta-blockade has already suppressed renin, and what AT1 blockade does
+//    reach the wall removes TGF-beta-driven adventitial collagen — the only
+//    negative feedback in the model — as fast as it removes Ang II-driven MMP-9.
+//    This agrees with the randomised trials that failed to show losartan
+//    superior to a beta-blocker, but the cancellation could equally be an
+//    artefact of the TGF-beta/collagen coupling.  It is the model's most exposed
+//    prediction.
+//  * Sustained spinal perfusion-pressure augmentation after coverage halves the
+//    cord-ischaemia burden and does not improve five-year survival, because the
+//    pressure that perfuses the cord also loads the aorta.  The model's reading
+//    is that augmentation belongs to the coverage window and not to the
+//    discharge prescription — but the model has no within-window resolution of
+//    the cord's tolerance and should not be used to set a duration.
+//  * The tear-propagation threshold TEAR_TH = 0.45 is a model construct.  Its
+//    existence (a regimen either is or is not above it) is doing a lot of work
+//    in the acute-mortality comparison, and no human measurement anchors it.
+//
+// =============================================================================
+//  SCENARIO LIBRARY — the 22 arms reported in aad_reference_output.txt
+// =============================================================================
+//
+//  source("aad_sim.R")   # compiles the model and holds this same library
+//  library(mrgsolve); library(dplyr)
+//  mod <- mread("aad", "aortic-dissection", file = "aad_mrgsolve_model.R")
+//  run <- function(end = 72, ...) mod %>% param(...) %>%
+//           mrgsim(end = end, delta = ifelse(end > 800, 24, 0.1))
+//
+//  # --- acute phase, 72 h, all titrated to systolic 110 -------------------
+//  S01 <- run()                                                  # untreated
+//  S02 <- run(VD_AGENT = 1, VD_MAX = 15)                         # nicardipine only
+//  S03 <- run(BB_AGENT = 1, BB_MAX = 1350, BB_ON_SBP = 1)        # esmolol only
+//  S04 <- run(BB_AGENT = 1, BB_MAX = 900, VD_AGENT = 1, VD_MAX = 15)   # guideline
+//  S05 <- run(VD_AGENT = 3, VD_MAX = 13.5)                       # nitroprusside only
+//  S06 <- run(VD_AGENT = 3, VD_MAX = 13.5, BB_AGENT = 1, BB_MAX = 900) # Wheat
+//  S07 <- run(BB_AGENT = 2, BB_MAX = 120, BB_ON_SBP = 1)         # labetalol
+//  S08 <- run(VD_AGENT = 2, VD_MAX = 21, BB_AGENT = 1, BB_MAX = 900)   # clevidipine
+//  S09 <- run(R_FEN = 0.075)                                     # analgesia only
+//  S10 <- run(R_FEN = 0.075, BB_AGENT = 1, BB_MAX = 900,
+//             VD_AGENT = 1, VD_MAX = 15)                         # full protocol
+//  S21 <- run(VD_AGENT = 1, VD_MAX = 30)                         # above-label match
+//
+//  # --- malperfusion, the renin trap, cyanide ----------------------------
+//  S11 <- run(VD_AGENT = 1, VD_MAX = 32, BB_AGENT = 1, BB_MAX = 900,
+//             SBP_SET = 95, OBST_REN = 0.45, INV_REN = 1, INV_MES = 1)
+//  S12 <- run(VD_AGENT = 1, VD_MAX = 32, BB_AGENT = 1, BB_MAX = 900,
+//             OBST_REN = 0.45, INV_REN = 1, INV_MES = 1)
+//  S13 <- run(VD_AGENT = 3, VD_MAX = 45, BB_AGENT = 1, BB_MAX = 900,
+//             OBST_REN = 0.45, INV_REN = 1, SBP_SET = 100)
+//
+//  # --- false-lumen anatomy, 5 years -------------------------------------
+//  S14 <- run(43800, GRE0 = 2.40, D_MET = 100, D_LOS = 50)       # patent
+//  S15 <- run(43800, GRE0 = 0.05, D_MET = 100, D_LOS = 50)       # partial (blind sac)
+//  S16 <- run(43800, GRE0 = 0.05, AEN0 = 9, D_MET = 100, D_LOS = 50)  # complete
+//  S17 <- run(43800, GRE0 = 0.05, TEVAR_T = 336, D_MET = 100, D_LOS = 50)  # TEVAR
+//  S22 <- run(43800, GRE0 = 0.05, TEVAR_T = 336, D_MET = 50, D_LOS = 25)
+//             # permissive pressure: half doses (v1's SBP_SET = 135 was a no-op,
+//             # the set-point only acts when a titration controller is on)
+//
+//  # --- chronic therapy, genetics, adherence -----------------------------
+//  S18 <- run(43800, GEN_MMP = 2.2, GRE0 = 0.05, D_MET = 100, D_LOS = 50)
+//  S19 <- run(43800, GEN_MMP = 2.2, GRE0 = 0.05, D_MET = 100, D_LOS = 0)
+//  S20 <- run(43800, GRE0 = 0.05, D_MET = 100, D_LOS = 50, ADHERE = 0.25)
+//
+//  # --- the comparison the model exists to make --------------------------
+//  # At matched systolic pressure, read DPDT, ASI, ASI_FLAP and MORTALITY:
+//  #   S21 (nicardipine, SBP 118): 1468 mmHg/s, 1.65, 0.83, 5.06%
+//  #   S04 (esmolol first, SBP 113): 1017 mmHg/s, 1.16, 0.30, 0.59%
+//  #   S01 (nothing at all,  SBP 154): 1463 mmHg/s, 2.26, 0.67, 2.34%
+// =============================================================================

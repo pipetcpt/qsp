@@ -1,0 +1,164 @@
+=============================================================
+ Aplastic anemia QSP model v2 - validation
+ date (UTC): 2026-12-12 05:03:24 UTC
+ R 4.3.3 / mrgsolve 2.0.1
+=============================================================
+
+running virtual trials (150 virtual patients per arm) ...
+running time-to-response ...
+running relapse analysis ...
+
+      block id  check                                                                  model                                     
+1     A     A1  ODE states                                                             26                                        
+2     A     A2  all 17 scenarios run 5 y, no NaN/Inf                                   0                                         
+3     A     A3  no state goes negative                                                 1.3e-04                                   
+4     A     A4  tolerance 1e-12 vs 1e-15: max |dHSC|                                   2.4e-09                                   
+5     A     A5  survival probability stays in [0,1]                                    [0.004, 1]                                
+6     B     B1  untreated SAA is an exact fixed point (5 y max drift)                  0.0e+00                                   
+7     B     B2  fixed point holds for VSAA and non-severe presentations                1.9e-12                                   
+8     B     B3  healthy marrow: Hgb/ANC/PLT/cellularity and 5-y stability              15.0 g/dL, 3.00, 250, 50 %                
+9     B     B4  eltrombopag AUC x CL/F (150 mg)                                        150.0                                     
+10    B     B5  cyclosporine AUC x CL/F (210 mg)                                       210.0                                     
+11    C     C1  eltrombopag 150 mg single dose: Cmax                                   9.3                                       
+12    C     C2  eltrombopag tmax                                                       5.3                                       
+time  C     C3  eltrombopag terminal half-life                                         35.4                                      
+13    C     C4  eltrombopag 150 mg/day steady-state trough                             5.1                                       
+14    C     C5  East Asian 75 mg vs standard 150 mg exposure ratio                     0.75                                      
+15    C     C6  cyclosporine 3 mg/kg BID steady-state trough                           185                                       
+16    C     C7  cyclosporine peak-to-trough ratio                                      1.59                                      
+time1 C     C8  cyclosporine apparent half-life                                        11.3                                      
+17    C     C9  horse ATG 40 mg/kg x4: peak serum equine IgG                           1038                                      
+18    C     C10 rabbit ATG 3.5 mg/kg x5: peak serum rabbit IgG                         98                                        
+19    C     C11 danazol 800 mg/day average steady-state concentration                  552                                       
+110   C     C12 T-cell depletion at day 28 (fraction of baseline)                      1.4e-04                                   
+111   D     D1  platelet survival at a normal count (250)                              8.1                                       
+112   D     D2  platelet survival at 30 x10^9/L                                        3.4                                       
+113   D     D3  normal platelet turnover                                               30.8                                      
+114   D     D4  circulating neutrophil half-life                                       7.0                                       
+115   D     D5  untreated SAA presentation: ANC / PLT / ARC / cellularity              0.30 / 8 / 14 / 12 %                      
+116   D     D6  normal marrow with no anaemia: EPO drive is 1 (Hgb = normal)           15.00                                     
+117   D     D7  marrow cellularity rises monotonically with the stem-cell pool         6 / 12 / 22 / 35 / 50                     
+118   E     E1  untreated SAA, 1-y survival with modern support                        0.80                                      
+119   E     E2  untreated SAA, 1-y survival without transfusion/antibiotic support     0.33                                      
+120   E     E3  untreated SAA, 2-y survival without support                            0.11                                      
+121   E     E4  red-cell units in the first year, untreated SAA                        12                                        
+122   E     E5  platelet units in the first year, untreated SAA                        31                                        
+123   E     E6  PNH clone 1 % at diagnosis, size after 3 y of untreated disease        34.5                                      
+124   E     E7  clonal evolution by 10 years, untreated/refractory disease             17                                        
+125   F     F1  supportive care alone: response at 3 months (Champlin 1983 control)    0                                         
+126   F     F2  ATG alone: sustained improvement by 3 months (Champlin 1983)           42                                        
+127   F     F3  hATG + CsA: response at 3 months, NIH criteria (Rosenfeld 2003)        42                                        
+128   F     F4  hATG + CsA: response at 6 months, NIH criteria (Rosenfeld 2003)        70                                        
+129   F     F5  hATG + CsA: response at 12 months, NIH criteria (Rosenfeld 2003)       58                                        
+130   F     F6  RACE group A (IST): overall response at 6 months, strict criteria      35                                        
+131   F     F7  RACE group B (IST + eltrombopag): overall response at 6 months         72                                        
+132   F     F8  RACE: complete response at 3 months, group A                           0                                         
+133   F     F9  RACE: complete response at 3 months, group B                           1                                         
+134   F     F10 RACE: median time to first response, group A                           6.0                                       
+135   F     F11 RACE: median time to first response, group B                           4.8                                       
+136   F     F12 Townsley 2017 cohort 3 (eltrombopag from day 1): CR at 6 months        36                                        
+137   F     F13 Townsley 2017: overall response at 6 months, cohort 3                  99                                        
+138   F     F14 Scheinberg 2011: response at 6 months, horse ATG arm (NIH criteria)    70                                        
+139   F     F15 Scheinberg 2011: response at 6 months, rabbit ATG arm                  75                                        
+140   F     F16 Olnes 2012: haematologic response at 12 weeks, refractory SAA          31                                        
+141   F     F17 Olnes 2012: platelet increment at 12 weeks (index patient)             41                                        
+142   F     F18 Winkler 2019: response at 24 weeks on 150 mg eltrombopag               68                                        
+143   F     F19 relapse by 5 years after 6 months of cyclosporine (Scheinberg 2014)    40                                        
+144   F     F20 18-month cyclosporine taper does not prevent relapse (Scheinberg 2014) 18                                        
+145   F     F21 Townsley 2016: danazol improves counts in telomere disease             Hgb 7.5 vs 7.4 g/dL at 2 y; HSC 20 vs 14 %
+146   F     F22 cyclosporine alone is inferior to ATG-based IST (Frickhofen 1991)      HSC 32 vs 43 % at 1 y                     
+147   G     G1  clonal evolution at 2 years, IST vs IST + eltrombopag                  2.7 % vs 5.7 %                            
+148   G     G2  5-y survival, responder versus untreated/non-responder                 90 % vs 33 %                              
+149   G     G3  3-y survival, horse versus rabbit ATG (index patient)                  89 % vs 83 %                              
+150   G     G4  very severe AA responds less often than severe AA at 6 months          20 % vs 73 %                              
+151   G     G5  East Asian 75 mg eltrombopag gives a similar response to 150 mg        HSC 60 vs 62 % at 1 y                     
+      target                                                                                                   result
+1     26                                                                                                       PASS  
+2     0                                                                                                        PASS  
+3     >= -1e-6                                                                                                 PASS  
+4     < 1e-3                                                                                                   PASS  
+5     [0,1]                                                                                                    PASS  
+6     < 1e-6                                                                                                   PASS  
+7     < 1e-6                                                                                                   PASS  
+8     15, 3.0, 250, 50                                                                                         PASS  
+9     150 mg                                                                                                   PASS  
+10    210 mg                                                                                                   PASS  
+11    8-15 ug/mL                                                                                               PASS  
+12    2-6 h                                                                                                    PASS  
+time  21-40 h                                                                                                  PASS  
+13    3-12 ug/mL                                                                                               PASS  
+14    ~0.75 (CL/F -33 %)                                                                                       PASS  
+15    150-250 ng/mL                                                                                            PASS  
+16    1.3-2.5                                                                                                  PASS  
+time1 6-27 h                                                                                                   PASS  
+17    500-1500 ug/mL                                                                                           PASS  
+18    50-250 ug/mL                                                                                             PASS  
+19    200-800 ng/mL                                                                                            PASS  
+110   < 0.01 (profound lymphodepletion)                                                                        PASS  
+111   8-10 d                                                                                                   PASS  
+112   3-5 d                                                                                                    PASS  
+113   26-41 x10^9/L/d                                                                                          PASS  
+114   6-10 h                                                                                                   PASS  
+115   ANC < 0.5, PLT < 20, ARC < 20, cellularity < 25 %                                                        PASS  
+116   15.0 g/dL                                                                                                PASS  
+117   6 .. 50 % for HSC 5 .. 100 %                                                                             PASS  
+118   0.7-0.9                                                                                                  PASS  
+119   0.2-0.4 (historical series)                                                                              PASS  
+120   < 0.25                                                                                                   PASS  
+121   10-40 units/y                                                                                            PASS  
+122   15-60 units/y                                                                                            PASS  
+123   5-40 % (clone expands under immune attack)                                                               PASS  
+124   12-25 % (Yoshizato 2015: MDS/AML in ~15 %)                                                               PASS  
+125   0 % (0 of 21)                                                                                            PASS  
+126   52 % (11 of 21)                                                                                          PASS  
+127   60 %                                                                                                     MISS  
+128   61 %                                                                                                     PASS  
+129   58 %                                                                                                     PASS  
+130   41 %                                                                                                     PASS  
+131   68 %                                                                                                     PASS  
+132   10 %                                                                                                     MISS  
+133   22 %                                                                                                     MISS  
+134   8.8 months                                                                                               PASS  
+135   3.0 months                                                                                               PASS  
+136   58 %                                                                                                     MISS  
+137   94 %                                                                                                     PASS  
+138   68 %                                                                                                     PASS  
+139   37 %                                                                                                     MISS  
+140   44 % (11 of 25)                                                                                          PASS  
+141   +44 x10^9/L (median)                                                                                     PASS  
+142   50 % (20 of 40)                                                                                          MISS  
+143   30-40 %                                                                                                  PASS  
+144   33 % (the taper delayed relapse by about a year but did not prevent it)                                  MISS  
+145   haematologic response in 79 % of patients at 3 months                                                    PASS  
+146   ATG-based IST better                                                                                     PASS  
+147   RACE: 1/101 vs 2/96 at 2 y; Winkler 2019: 19 % karyotypic evolution in refractory disease on eltrombopag PASS  
+148   Rosenfeld 2003: 86 % vs 40 % at 5 y                                                                      PASS  
+149   Scheinberg 2011: 94 % vs 70 %                                                                            PASS  
+150   VSAA lower                                                                                               PASS  
+151   comparable (dose halved, clearance 33 % lower)                                                           PASS  
+
+   
+    MISS PASS
+  A    0    5
+  B    0    5
+  C    0   12
+  D    0    7
+  E    0    7
+  F    7   15
+  G    0    5
+
+TOTAL: 56 / 63 pass
+
+Checks the model does not meet (recorded, not fitted away):
+ - [F3] hATG + CsA: response at 3 months, NIH criteria (Rosenfeld 2003): model 42 vs target 60 %
+ - [F8] RACE: complete response at 3 months, group A: model 0 vs target 10 %
+ - [F9] RACE: complete response at 3 months, group B: model 1 vs target 22 %
+ - [F12] Townsley 2017 cohort 3 (eltrombopag from day 1): CR at 6 months: model 36 vs target 58 %
+     note: same root cause as F8/F9: complete response requires Hgb >= 10 g/dL, and red-cell mass in the model can only recover at the rate the 120-day lifespan allows
+ - [F15] Scheinberg 2011: response at 6 months, rabbit ATG arm: model 75 vs target 37 %
+     note: MISS expected: the mechanism of horse-ATG superiority is not established, and the model does not encode a fitted penalty for rabbit ATG
+ - [F18] Winkler 2019: response at 24 weeks on 150 mg eltrombopag: model 68 vs target 50 % (20 of 40)
+ - [F20] 18-month cyclosporine taper does not prevent relapse (Scheinberg 2014): model 18 vs target 33 % (the taper delayed relapse by about a year but did not prevent it)
+     note: the model predicts that prolonged cyclosporine protects more than the trial found: in the model a longer drug holds the effector clone down while Treg reconstitute, which moves more patients into the remission basin
+
+written: aa_calibration.csv

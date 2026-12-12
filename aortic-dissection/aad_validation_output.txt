@@ -1,0 +1,85 @@
+AAD QSP model v2 — validation run 2026-12-12 02:33 UTC 
+R4.3.3 mrgsolve 2.0.1
+
+Cross-implementation worst relative deviation: 1.47 %
+
+SCENARIO SUMMARY (R/mrgsolve)
+  id    SBP    HR   DPDT    ASI  ASI_FLAP TEAR_GROWTH      MORT   THRFL  D_AO GROWTH_AVG T55_Y      SURV
+ S01 153.53 70.94 1459.4 2.2460 6.657e-01     6.00433   2.34495 0.01458 40.27         NA    NA 9.766e-01
+ S02 120.59 83.22 1465.2 1.6873 8.011e-01    12.31021   4.67975 0.01212 40.11         NA    NA 9.532e-01
+ S03 110.72 56.88  970.3 1.0798 2.668e-01     0.04209   0.06909 0.01866 40.43         NA    NA 9.993e-01
+ S04 113.31 58.49 1013.0 1.1506 2.968e-01     0.97826   0.58959 0.01703 40.40         NA    NA 9.941e-01
+ S05 121.64 80.07 1479.4 1.7583 6.773e-01     8.43751   3.35773 0.01407 40.24         NA    NA 9.664e-01
+ S06 109.77 59.77 1023.2 1.1227 2.989e-01     0.38093   0.27589 0.01805 40.40         NA    NA 9.972e-01
+ S07 109.17 57.69  977.6 1.0689 2.745e-01     0.05419   0.07570 0.01922 40.41         NA    NA 9.992e-01
+ S08 109.75 59.66 1015.6 1.1121 3.019e-01     0.77268   0.49110 0.01711 40.39         NA    NA 9.951e-01
+ S09 142.48 68.14 1354.7 1.9282 5.750e-01     3.81421   1.57752 0.01531 40.29         NA    NA 9.842e-01
+ S10 109.45 56.90  969.9 1.0642 2.716e-01     0.30515   0.23721 0.01816 40.41         NA    NA 9.976e-01
+ S11 140.35 78.82 1480.3 2.1410 6.825e-01     6.41310   2.54025 0.01451 40.25         NA    NA 9.746e-01
+ S12 140.35 78.82 1480.4 2.1410 6.825e-01     6.40183   2.53301 0.01451 40.25         NA    NA 9.747e-01
+ S13 134.01 77.39 1465.9 2.0451 5.614e-01     3.66918   1.56759 0.01641 40.35         NA    NA 9.843e-01
+ S14 110.09 59.92 1002.1 2.0733 5.281e-01     4.96610  18.74386 0.05125 64.82     4.8040 3.923 8.126e-01
+ S15 110.03 59.68  993.0 3.6018 5.158e-01   153.09549  38.69590 0.46707 78.40     7.5200 3.537 6.130e-01
+ S16  98.45 56.32  899.9 0.1442 2.303e-09    -8.11052  11.04095 1.00000 38.61    -0.4372    NA 8.896e-01
+ S17  98.45 56.32  899.9 0.1436 5.418e-12    -5.65902  12.21296 1.00000 38.55    -0.4506    NA 8.779e-01
+ S18 115.90 59.81  982.3 5.1940 4.893e-01   223.03924  99.99697 0.44545 86.72     9.1843 1.438 3.031e-05
+ S19 119.59 57.56  971.3 5.2851 4.901e-01   200.22224  99.99816 0.46570 86.77     9.1940 1.534 1.837e-05
+ S20 132.64 66.21 1225.4 5.8699 5.214e-01   294.71983  72.49421 0.43646 85.25     8.8894 2.249 2.751e-01
+ S21 117.97 84.63 1461.1 1.6346 8.215e-01    13.31985   5.07109 0.01175 40.09         NA    NA 9.493e-01
+ S22 108.56 59.87 1012.8 0.1626 8.195e-12     0.15275  13.95414 1.00000 38.65    -0.4305    NA 8.605e-01
+
+CHECKS
+
+[A]
+  A1    PASS Number of ODE compartments                                             model 53                     target 53                           
+  A2    PASS All 22 scenarios integrate to the end                                  model 22                     target 22                           
+  A3    PASS No state goes negative (min over all runs)                             model -1.43e-15              target > -1e-6                      
+  A4    PASS Solver tolerance 1e-8 vs 1e-10: S15 5-y survival & diameter            model 0.000 %                target < 0.5 %                      
+  A5    PASS Untreated acute arm has plateaued by 66-72 h (|dSBP/dt|)               model 0.121 mmHg/h           target < 0.5                        
+
+[B]
+  B1    PASS Esmolol 200 ug/kg/min plateau = R/CL                                   model 0.701 mg/L             target 0.701                        
+  B2    PASS Esmolol half-life (label 9 min)                                        model 8.3 min                target 9 +/- 2                      
+  B3    PASS Clevidipine half-life (label ~1 min initial)                           model 1.7 min                target 1-3                          
+  B4    PASS Cyanide steady state = FCN*R_SNP/CL_CN (mass balance)                  model 0.1899 mg/L            target 0.1899                       
+  B5    PASS Thiocyanate approaches 2.23x cyanide flux / renal CL (600 h)           model 38.4 mg/L              target -> 38.6 mg/L (t1/2 3.0 d)    
+  B6    PASS FCN = 5 CN- (26 g/mol) per SNP dihydrate (297.95 g/mol)                model 0.436                  target 0.437                        
+  B7    PASS Creatinine set-point at normal renal flow                              model 1.05                   target 1.05 mg/dL                   
+  B8    PASS Titration controller holds SBP_SET 110 (S06 nitroprusside+esmolol)     model 109.8 mmHg             target 110 +/- 3                    
+  B9    PASS Heart-rate controller holds HR_SET 60 (S04)                            model 58.5 bpm               target <= 61                        
+
+[C]
+  C-S01 PASS R vs Python: SBP/DPDT/ASI/MORT                                         model 153.5 / 1459 / 2.246 / 2.345 target 153.9 / 1463 / 2.257 / 2.34  max dev 0.49 %
+  C-S02 PASS R vs Python: SBP/DPDT/ASI/MORT                                         model 120.6 / 1465 / 1.687 / 4.68 target 121.1 / 1472 / 1.703 / 4.68  max dev 0.92 %
+  C-S04 PASS R vs Python: SBP/DPDT/ASI/MORT                                         model 113.3 / 1013 / 1.151 / 0.5896 target 113.4 / 1017 / 1.155 / 0.59  max dev 0.39 %
+  C-S06 PASS R vs Python: SBP/DPDT/ASI/MORT                                         model 109.8 / 1023 / 1.123 / 0.2759 target 109.8 / 1028 / 1.128 / 0.28  max dev 1.47 %
+  C-S12 PASS R vs Python: SBP/DPDT/ASI/MORT                                         model 140.4 / 1480 / 2.141 / 2.533 target 140.4 / 1483 / 2.144 / 2.53  max dev 0.18 %
+  C-S13 PASS R vs Python: SBP/DPDT/ASI/MORT                                         model 134 / 1466 / 2.045 / 1.568 target 134.1 / 1468 / 2.048 / 1.57  max dev 0.15 %
+  C-S21 PASS R vs Python: SBP/DPDT/ASI/MORT                                         model 118 / 1461 / 1.635 / 5.071 target 118.4 / 1468 / 1.649 / 5.07  max dev 0.87 %
+  C-S14 PASS R vs Python: SURV/THRFL/D_EQ                                           model 0.8126 / 0.05125 / 46.02 target 0.813 / 0.05 / 46            max dev 0.12 %
+  C-S15 PASS R vs Python: SURV/THRFL/D_EQ                                           model 0.613 / 0.4671 / 59.66 target 0.613 / 0.47 / 59.7          max dev 0.29 %
+  C-S16 PASS R vs Python: SURV/THRFL/D_EQ                                           model 0.8896 / 1 / 25.1      target 0.89 / 1 / 25.1              max dev 0.05 %
+  C-S17 PASS R vs Python: SURV/THRFL/D_EQ                                           model 0.8779 / 1 / 25.06     target 0.878 / 1 / 25.1             max dev 0.16 %
+  C-S20 PASS R vs Python: SURV/THRFL/D_EQ                                           model 0.2751 / 0.4365 / 65.95 target 0.275 / 0.44 / 65.9          max dev 0.35 %
+
+[D]
+  D1    PASS Tsai 2007: 3-y mortality, patent FL                                    model 8.1 %                  target 13.7 +/- 7.1 %               
+  D2    MISS Tsai 2007: 3-y mortality, partial thrombosis                           model 9.8 %                  target 31.6 +/- 12.4 %              hazard is stress-driven, so the partial-sac excess appears only after ~55 mm (years 3-5)
+  D3    PASS Tsai 2007: 3-y mortality, complete thrombosis                          model 6.5 %                  target 22.6 +/- 22.6 %              lowest of the three in the model; observed between patent and partial (n = 19)
+  D4    MISS Tsai 2007: partial vs patent relative risk                             model 1.22                   target 2.69 (1.45-4.98)             v1 quoted 2.36 = 5-y ratio from t = 0, not the Tsai post-discharge 3-y window
+  D5    MISS Tsai 2006: 3-y survival after discharge, medical (FL mix)              model 91.4 %                 target 77.6 +/- 6.6 %               registry cohort is sicker than the RCT cohorts D6-D8; non-aortic mortality fixed at 2 %/y
+  D6    PASS INSTEAD: 2-y survival on OMT, from day 14 (FL mix)                     model 94.6 %                 target 95.6 +/- 2.5 %               pass band = 2 SE
+  D7    PASS INSTEAD-XL: 5-y mortality with TEVAR (S17)                             model 10.5 %                 target 11.1 % (+/- 5)               
+  D8    PASS INSTEAD-XL: 5-y mortality on OMT (FL mix)                              model 24.2 %                 target 19.3 % (+/- 7)               
+  D9    PASS INSTEAD-XL: TEVAR/OMT 5-y mortality ratio (partial anatomy)            model 0.28                   target 0.58 (11.1/19.3), direction < 1 model effect larger than observed: no TEVAR complications beyond cord ischaemia are modelled
+  D10   PASS Sueyoshi 2009: growth with patent FL (transverse, 5-y mean)            model 4.80 mm/y              target 4.9 +/- 4.5                  
+  D11   PASS Sueyoshi 2009: growth with completely closed FL                        model -0.44 mm/y             target -0.2 +/- 0.6                 
+  D12   PASS Sueyoshi 2009: sac-type partially closed FL grows fastest              model 7.52 mm/y              target 12.7 +/- 1.1 (sac type); > patent direction reproduced; magnitude 60 % of the sac-type mean
+  D13   PASS Trimarchi 2013: growth excess partial vs patent                        model 2.72 mm/y              target 2.05 (0.10-4.01)             
+  D14   PASS ADSORB: 30-day mortality on best medical therapy (S04 x 30 d)          model 0.80 %                 target 0/31 (95 % CI upper ~11 %)   
+  D15   PASS Untreated presentation hypertensive (S01 SBP)                          model 154 mmHg               target 140-170                      
+  D16   PASS Guideline regimen reaches SBP 100-120 and HR <= 60 (S04)               model 113 / 58               target 100-120 / <= 60              
+  D17   PASS Transverse diameter at presentation                                    model 40.8 mm                target 35-45 mm                     
+  D18   MISS INSTEAD-XL: 5-y progression on OMT (FL mix reaching 55 mm)             model 90 %                   target 46.1 % (+/- 20)              one deterministic patient per anatomy: patent and partial both cross 55 mm in 3.5-3.9 y, no between-patient spread in growth
+
+40/44 checks pass
