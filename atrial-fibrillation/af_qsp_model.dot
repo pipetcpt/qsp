@@ -1,473 +1,596 @@
-digraph AF_QSP {
-    rankdir=LR;
-    graph [fontname="Helvetica" fontsize=11 bgcolor="#f8f9fa" pad=0.5 nodesep=0.4 ranksep=1.2 splines=true layout=neato overlap=false];
-    node  [fontname="Helvetica" fontsize=9 style=filled shape=box width=1.5 height=0.45];
-    edge  [fontname="Helvetica" fontsize=7 arrowsize=0.7];
+// Atrial fibrillation (AF) — mechanistic map, v2 (2026-12-12)
+// Re-drawn during validation of af_qsp_model.dot v1. Conventions:
+//   solid black/coloured arrow = produces / increases / transports
+//   arrowhead=tee (red)        = inhibits / decreases / blocks
+//   dashed grey                = context or hypothesised link that is NOT in
+//                                the v2 ODE model (af_mrgsolve_model.R)
+//   bold blue border           = state (compartment) of the v2 ODE model;
+//                                cluster 13 lists all 34 states explicitly
+//   octagon                    = clinical read-out / endpoint
+digraph AF_QSP_v2 {
+  graph [label="Atrial fibrillation — QSP mechanistic map v2 (2026-12-12)\n심방세동 기계론적 지도 — solid = mechanism, tee = inhibition, dashed grey = context not in the ODE model, blue border = ODE state",
+         labelloc=t, fontsize=26, fontname="Helvetica-Bold", rankdir=TB, bgcolor="white",
+         splines=true, nodesep=0.18, ranksep=0.50, compound=true, newrank=true];
+  node  [fontname="Helvetica", fontsize=11, style="filled,rounded", shape=box,
+         fillcolor="#FFFFFF", color="#555555", fontcolor="#212121"];
+  edge  [fontname="Helvetica", fontsize=9, color="#455A64", arrowsize=0.7];
 
-    /* =========================================================
-       CLUSTER 0: Risk Factors & Triggers
-    ========================================================= */
-    subgraph cluster_0 {
-        label="Risk Factors & Triggers";
-        style=filled; fillcolor="#e8f5e9"; color="#388e3c"; fontsize=13; fontcolor="#1b5e20"; penwidth=2;
+  // ================================================================= 1
+  subgraph cluster_risk {
+    label="1. Risk factors and comorbidities (위험인자·동반질환) — covariates, not ODE states";
+    style="filled,rounded"; fillcolor="#EFEBE9"; color="#5D4037"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#3E2723";
+    rf_age     [label="Age\n(strongest single risk factor)"];
+    rf_htn     [label="Hypertension\npressure overload"];
+    rf_obesity [label="Obesity / BMI\n(LEGACY: weight loss\nlowers AF burden)"];
+    rf_osa     [label="Obstructive sleep apnoea\nintrathoracic pressure swings, hypoxia"];
+    rf_hf      [label="Heart failure\n(HFrEF and HFpEF)"];
+    rf_dm      [label="Diabetes mellitus"];
+    rf_ckd     [label="Chronic kidney disease\n(CrCl drives sotalol, digoxin,\napixaban dosing)"];
+    rf_alcohol [label="Alcohol\n(abstinence lowers recurrence)"];
+    rf_thyroid [label="Hyperthyroidism\n(reversible cause)"];
+    rf_valve   [label="Mitral valve disease\nvolume / pressure overload"];
+    rf_sex     [label="Sex, genetics\n(PITX2, 4q25 locus)"];
+    rf_exercise[label="Endurance exercise,\nheight (atrial size)"];
+  }
 
-        pv_ectopy            [label="PV Ectopic Foci"           fillcolor="#a5d6a7"];
-        ca_overload          [label="Ca2+ Overload"             fillcolor="#a5d6a7"];
-        ead                  [label="Early Afterdepolarization\n(EAD)"  fillcolor="#a5d6a7"];
-        dad                  [label="Delayed Afterdepolarization\n(DAD)" fillcolor="#a5d6a7"];
-        triggered_activity   [label="Triggered Activity"        fillcolor="#a5d6a7"];
-        sac_stretch          [label="Stretch-Activated Channels\n(SAC)" fillcolor="#a5d6a7"];
-        adrenergic_trigger   [label="Adrenergic Trigger"        fillcolor="#a5d6a7"];
-        vagal_trigger        [label="Vagal Trigger"             fillcolor="#a5d6a7"];
-        ryr2_dysreg          [label="RyR2 Dysregulation"        fillcolor="#a5d6a7"];
-        camkii_overact       [label="CaMKII Overactivation"     fillcolor="#a5d6a7"];
-        oxidative_ca_leak    [label="Oxidative Ca2+ Leak"       fillcolor="#a5d6a7"];
-        microreentry         [label="Micro-reentry Circuit"     fillcolor="#a5d6a7"];
-    }
+  // ================================================================= 2
+  subgraph cluster_neuro {
+    label="2. Neurohormonal and autonomic input (신경호르몬·자율신경)";
+    style="filled,rounded"; fillcolor="#F3E5F5"; color="#6A1B9A"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#4A148C";
+    renin      [label="Renin release\n(renal baroreceptor, SNS)"];
+    agt        [label="Angiotensinogen"];
+    ang1       [label="Angiotensin I"];
+    ace        [label="ACE"];
+    ang2       [label="Angiotensin II"];
+    at1r       [label="AT1 receptor signalling"];
+    aldo       [label="Aldosterone / MR"];
+    natriuretic[label="ANP / BNP release\n(atrial stretch)"];
+    sns        [label="Sympathetic tone\n(noradrenaline, beta1-AR)"];
+    vagal      [label="Vagal tone\n(ACh, M2 receptor)"];
+    gp         [label="Ganglionated plexi\n(intrinsic cardiac ANS)"];
+    stretch    [label="Atrial wall stretch\n(filling pressure)"];
+  }
 
-    /* =========================================================
-       CLUSTER 1: Ion Channel Physiology
-    ========================================================= */
-    subgraph cluster_1 {
-        label="Ion Channel Physiology";
-        style=filled; fillcolor="#e3f2fd"; color="#1565c0"; fontsize=13; fontcolor="#0d47a1"; penwidth=2;
+  // ================================================================= 3
+  subgraph cluster_inflam {
+    label="3. Inflammation, oxidative stress and epicardial fat (염증·산화스트레스) — context only";
+    style="filled,rounded"; fillcolor="#FFF8E1"; color="#F9A825"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#E65100";
+    eat        [label="Epicardial adipose tissue\n(paracrine, contiguous with atrium)"];
+    nox        [label="NADPH oxidase (Nox2/Nox4),\nuncoupled NOS"];
+    ros        [label="Reactive oxygen species"];
+    mito       [label="Mitochondrial dysfunction"];
+    nfkb       [label="NF-kB"];
+    nlrp3      [label="NLRP3 inflammasome\n(atrial cardiomyocyte)"];
+    il1b       [label="IL-1beta"];
+    il6        [label="IL-6"];
+    tnfa       [label="TNF-alpha"];
+    crp        [label="hs-CRP\n(association, not a proven cause)"];
+    macroph    [label="Macrophage infiltration"];
+    pericard   [label="Post-operative pericarditis\n(post-cardiac-surgery AF)"];
+  }
 
-        ina_channel          [label="INa (Nav1.5)"              fillcolor="#90caf9"];
-        ical_channel         [label="ICaL (Cav1.2)"             fillcolor="#90caf9"];
-        icat_channel         [label="ICaT (Cav3.x)"             fillcolor="#90caf9"];
-        ikr_channel          [label="IKr (hERG / Kv11.1)"      fillcolor="#90caf9"];
-        iks_channel          [label="IKs (Kv7.1)"               fillcolor="#90caf9"];
-        ik1_channel          [label="IK1 (Kir2.x)"              fillcolor="#90caf9"];
-        ito_channel          [label="Ito (Kv4.x)"               fillcolor="#90caf9"];
-        if_channel           [label="If (HCN4) - Funny"        fillcolor="#90caf9"];
-        ikach_channel        [label="IKACh (Kir3.x)"            fillcolor="#90caf9"];
-        ikur_channel         [label="IKur (Kv1.5) - Atrial"    fillcolor="#90caf9"];
-        ncx_exchanger        [label="NCX (Na+/Ca2+ Exchanger)"  fillcolor="#90caf9"];
-        nak_atpase           [label="Na+/K+-ATPase"             fillcolor="#90caf9"];
-        serca_pump           [label="SERCA2a Pump"              fillcolor="#90caf9"];
-        ryr2_channel         [label="RyR2 Ca2+ Release Channel" fillcolor="#90caf9"];
-        camkii_kinase        [label="CaMKII Kinase Activity"    fillcolor="#90caf9"];
-        calmodulin_ca        [label="Calmodulin-Ca2+ Complex"   fillcolor="#90caf9"];
-    }
+  // ================================================================= 4
+  subgraph cluster_fib {
+    label="4. Structural remodelling: fibrosis and atrial dilatation (구조적 재형성)";
+    style="filled,rounded"; fillcolor="#FCE4EC"; color="#AD1457"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#880E4F";
+    tgfb       [label="TGF-beta1"];
+    smad       [label="SMAD2/3 signalling"];
+    ctgf       [label="CTGF / galectin-3"];
+    fibroblast [label="Fibroblast to\nmyofibroblast transition"];
+    collagen   [label="Collagen I/III deposition"];
+    mmp        [label="MMP / TIMP imbalance"];
+    apoptosis  [label="Myocyte loss,\nfatty infiltration"];
+    fib_state  [label="FIB — atrial fibrosis fraction\n(LGE-MRI, Utah stage I–IV)\ngrows over YEARS", penwidth=2.5, color="#0D47A1", fillcolor="#F8BBD0"];
+    lad_state  [label="LAD — left-atrial diameter (mm)\nrises with AF burden and fibrosis", penwidth=2.5, color="#0D47A1", fillcolor="#F8BBD0"];
+    cx40       [label="Cx40 lateralisation"];
+    cx43       [label="Cx43 down-regulation\nand lateralisation"];
+    fib_couple [label="Fibroblast–myocyte\nelectrotonic coupling\n(experimental)"];
+  }
 
-    /* =========================================================
-       CLUSTER 2: Electrical Remodeling
-    ========================================================= */
-    subgraph cluster_2 {
-        label="Electrical Remodeling";
-        style=filled; fillcolor="#fff3e0"; color="#e65100"; fontsize=13; fontcolor="#bf360c"; penwidth=2;
+  // ================================================================= 5
+  subgraph cluster_ionic {
+    label="5. Cellular electrophysiology and Ca2+ handling (세포 전기생리)";
+    style="filled,rounded"; fillcolor="#E3F2FD"; color="#1565C0"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#0D47A1";
+    ina        [label="INa (Nav1.5)\nupstroke → conduction"];
+    ical       [label="ICaL (Cav1.2)\nplateau, AV nodal conduction"];
+    ikr        [label="IKr (hERG/Kv11.1)\nrepolarisation"];
+    iks        [label="IKs (Kv7.1)"];
+    ito        [label="Ito (Kv4.3)"];
+    ikur       [label="IKur (Kv1.5)\natrial-selective"];
+    ik1        [label="IK1 (Kir2.1)\nresting potential"];
+    ikach      [label="IKACh / constitutive IKACh\n(Kir3.1/3.4)"];
+    ryr2       [label="RyR2 — diastolic SR Ca2+ leak"];
+    serca      [label="SERCA2a / phospholamban"];
+    ncx        [label="NCX (forward mode)\n3 Na+ in per Ca2+ out"];
+    nak        [label="Na+/K+-ATPase"];
+    camkii     [label="CaMKII (ox- and auto-\nphosphorylated)"];
+    cacyt      [label="Cytosolic Ca2+ overload"];
+    dad        [label="Delayed afterdepolarisation\n(DAD) → triggered beat"];
+    ead        [label="Early afterdepolarisation\n(EAD, IKr block, long APD)"];
+  }
 
-        aerp                  [label="Atrial ERP (AERP)"        fillcolor="#ffcc80"];
-        apd                   [label="Action Potential Duration\n(APD)" fillcolor="#ffcc80"];
-        conduction_velocity   [label="Conduction Velocity (CV)" fillcolor="#ffcc80"];
-        aerp_shortening       [label="AERP Shortening"          fillcolor="#ffcc80"];
-        cv_aerp_wavelength    [label="Wavelength (CV x AERP)"   fillcolor="#ffcc80"];
-        rate_adaptation_loss  [label="Loss of Rate Adaptation"  fillcolor="#ffcc80"];
-        electrical_heterogeneity [label="Electrical Heterogeneity" fillcolor="#ffcc80"];
-        atrial_cv_slowing     [label="Atrial CV Slowing"        fillcolor="#ffcc80"];
-        fibrillatory_rate     [label="Fibrillatory Rate"        fillcolor="#ffcc80"];
-        rotor_stabilization   [label="Rotor Stabilization"      fillcolor="#ffcc80"];
-    }
+  // ================================================================= 6
+  subgraph cluster_sub {
+    label="6. Triggers, reentry substrate and rhythm (유발·기질·리듬) — core of the v2 model";
+    style="filled,rounded"; fillcolor="#FFF3E0"; color="#E65100"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#BF360C";
+    pv_trigger [label="Pulmonary-vein ectopy\n(trigger rate lambda)"];
+    nonpv      [label="Non-PV triggers\n(SVC, LAA, CS, ligament of Marshall)"];
+    pvi        [label="Pulmonary-vein isolation\n(ablation) — removes ~80 %\nof triggers in the model", fillcolor="#FFE0B2"];
+    erp        [label="Atrial ERP (ms)\nERP = ERP0 × (1 − ER) × drug effect", fillcolor="#FFE0B2"];
+    er_state   [label="ER — electrical remodelling\n(ICaL down, IK1/IKACh up)\nreversible over DAYS: 'AF begets AF'", penwidth=2.5, color="#0D47A1", fillcolor="#FFE0B2"];
+    cv_cond    [label="Conduction velocity\n(slowed by fibrosis, Cx loss, INa block)", fillcolor="#FFE0B2"];
+    wavelength [label="Wavelength = ERP × CV\n(short WL ⇒ more reentrant wavelets)", fillcolor="#FFE0B2"];
+    si         [label="SI — substrate index\n(LAD/40 mm) × fibrosis anchoring\n÷ relative wavelength", shape=ellipse, fillcolor="#FFE0B2"];
+    psust      [label="p_sust — chance a trigger\nsustains (rises with SI)", shape=ellipse, fillcolor="#FFE0B2"];
+    kterm      [label="Termination rate\nKT1 × exp(−BT (SI − 1))\n(falls as SI rises)", shape=ellipse, fillcolor="#FFE0B2"];
+    paf_state  [label="PAF — probability of being in AF\n(episode starts at lambda × p_sust,\nstops at the termination rate)", penwidth=2.5, color="#0D47A1", fillcolor="#FFCC80"];
+    dccv       [label="Electrical cardioversion\n(event: PAF → 0, SRF → 1)", fillcolor="#FFE0B2"];
+    srf_state  [label="SRF — probability of still being\nfree of recurrence after cardioversion", penwidth=2.5, color="#0D47A1", fillcolor="#FFE0B2"];
+    rotor      [label="Rotors / focal drivers,\nfibrosis-anchored (mapping hypothesis)"];
+    anchor     [label="Fibrosis boundary zones\nanchor reentry"];
+  }
 
-    /* =========================================================
-       CLUSTER 3: Structural Remodeling & Fibrosis
-    ========================================================= */
-    subgraph cluster_3 {
-        label="Structural Remodeling & Fibrosis";
-        style=filled; fillcolor="#fce4ec"; color="#880e4f"; fontsize=13; fontcolor="#4a148c"; penwidth=2;
+  // ================================================================= 7
+  subgraph cluster_rate {
+    label="7. AV-nodal conduction and ventricular rate (심실 반응속도)";
+    style="filled,rounded"; fillcolor="#E8F5E9"; color="#2E7D32"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#1B5E20";
+    av_node    [label="AV-nodal conduction\n(decremental, concealed conduction)"];
+    vr_af      [label="Ventricular rate in AF\nVR = VR0 × Π(1 − Emax_i·C_i/(EC50_i + C_i))\nindependent action at the AV node", shape=ellipse, fillcolor="#C8E6C9"];
+    sinus_rate [label="Sinus rate when not in AF"];
+    hr         [label="Heart rate = PAF-weighted mix of\nAF ventricular rate and sinus rate", shape=octagon, fillcolor="#C8E6C9"];
+    rate_target[label="Rate target: RACE II showed lenient\n(<110 bpm) non-inferior to strict (<80 bpm)", fillcolor="#E8F5E9"];
+    tachy_cmp  [label="Tachycardia-mediated\ncardiomyopathy (very high rates)"];
+  }
 
-        atrial_fibrosis       [label="Atrial Fibrosis"          fillcolor="#f48fb1"];
-        fibroblast_activation [label="Fibroblast Activation"    fillcolor="#f48fb1"];
-        tgfb1                 [label="TGF-b1 Signaling"         fillcolor="#f48fb1"];
-        angII_fibrosis        [label="Ang II -> Fibrosis"        fillcolor="#f48fb1"];
-        collagen_deposition   [label="Collagen Deposition\n(I/III)" fillcolor="#f48fb1"];
-        mmp_timp_imbalance    [label="MMP/TIMP Imbalance"       fillcolor="#f48fb1"];
-        atrial_dilation       [label="Atrial Dilation"          fillcolor="#f48fb1"];
-        lav_enlargement       [label="LA Volume Enlargement"    fillcolor="#f48fb1"];
-        myocyte_apoptosis     [label="Myocyte Apoptosis"        fillcolor="#f48fb1"];
-        cx40_remodeling       [label="Cx40 Gap Junction\nRemodeling" fillcolor="#f48fb1"];
-        cx43_remodeling       [label="Cx43 Gap Junction\nRemodeling" fillcolor="#f48fb1"];
-        eat_adipose           [label="Epicardial Adipose Tissue\n(EAT)" fillcolor="#f48fb1"];
-        eat_fibrosis_cytokines [label="EAT Fibrotic Cytokines"  fillcolor="#f48fb1"];
-    }
+  // ================================================================= 8
+  subgraph cluster_pkaa {
+    label="8. Antiarrhythmic and rate-control PK (항부정맥·심박수 조절 약물 PK)";
+    style="filled,rounded"; fillcolor="#E8EAF6"; color="#283593"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#1A237E";
+    ami_dose   [label="Amiodarone oral dose\n(load then maintenance)"];
+    ami_pk     [label="Amiodarone: gut → central ⇄ tissue ⇄ adipose depot\nterminal t1/2 ~40–60 days; multichannel", penwidth=2.5, color="#0D47A1", fillcolor="#C5CAE9"];
+    ami_dea    [label="Desethylamiodarone\n(active metabolite, not a state)"];
+    sot_dose   [label="Sotalol oral dose"];
+    sot_pk     [label="Sotalol: gut → central\nrenal CL scaled by CrCl", penwidth=2.5, color="#0D47A1", fillcolor="#C5CAE9"];
+    dro_dose   [label="Dronedarone oral dose"];
+    dro_pk     [label="Dronedarone: gut → central\nfood raises bioavailability F", penwidth=2.5, color="#0D47A1", fillcolor="#C5CAE9"];
+    met_dose   [label="Metoprolol succinate dose"];
+    met_pk     [label="Metoprolol: gut → central\n(CYP2D6 polymorphism)", penwidth=2.5, color="#0D47A1", fillcolor="#C5CAE9"];
+    dil_dose   [label="Diltiazem oral dose"];
+    dil_pk     [label="Diltiazem: gut → central", penwidth=2.5, color="#0D47A1", fillcolor="#C5CAE9"];
+    dig_dose   [label="Digoxin oral dose"];
+    dig_pk     [label="Digoxin: gut → central ⇄ peripheral\nrenal + non-renal CL; P-gp substrate", penwidth=2.5, color="#0D47A1", fillcolor="#C5CAE9"];
+    ddi_pgp    [label="Amiodarone inhibits P-gp\n⇒ digoxin exposure rises"];
+    ddi_2c9    [label="Amiodarone inhibits CYP2C9\n⇒ S-warfarin clearance falls"];
+    pd_classiii[label="Class III effect: IKr block\n(amiodarone and dronedarone also\nblock INa, ICaL and beta receptors)"];
+    pd_av      [label="AV-node PD: beta1 block (metoprolol,\nsotalol, amiodarone), L-type Ca2+ block\n(diltiazem, dronedarone), vagal (digoxin)"];
+    not_sim    [label="Flecainide, propafenone, dofetilide,\nvernakalant, ivabradine — NOT in v2\n(ivabradine acts on the sinus node and\ndoes not control rate in AF)", fillcolor="#ECEFF1"];
+  }
 
-    /* =========================================================
-       CLUSTER 4: Neurohormonal Axis
-    ========================================================= */
-    subgraph cluster_4 {
-        label="Neurohormonal Axis (RAAS/SNS)";
-        style=filled; fillcolor="#f3e5f5"; color="#6a1b9a"; fontsize=13; fontcolor="#4a148c"; penwidth=2;
+  // ================================================================= 9
+  subgraph cluster_pkac {
+    label="9. Antithrombotic PK (항혈전제 PK)";
+    style="filled,rounded"; fillcolor="#E0F7FA"; color="#00838F"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#006064";
+    apx_dose   [label="Apixaban 5 mg bid\n(2.5 mg bid if 2 of: age ≥80,\nweight ≤60 kg, creatinine ≥1.5 mg/dL)"];
+    apx_pk     [label="Apixaban: gut → central ⇄ peripheral\n~27 % renal, rest CYP3A4/P-gp", penwidth=2.5, color="#0D47A1", fillcolor="#B2EBF2"];
+    war_dose   [label="S-warfarin oral dose\n(CYP2C9 / VKORC1 genotype)"];
+    war_pk     [label="S-warfarin: gut → central\nhepatic CYP2C9 clearance", penwidth=2.5, color="#0D47A1", fillcolor="#B2EBF2"];
+    asa_dose   [label="Aspirin 81–100 mg daily"];
+    asa_pk     [label="Aspirin: gut → central\nplasma t1/2 ~20 min", penwidth=2.5, color="#0D47A1", fillcolor="#B2EBF2"];
+    doac_other [label="Rivaroxaban, edoxaban, dabigatran,\nLAA occlusion — not simulated in v2", fillcolor="#ECEFF1"];
+    crcl       [label="Creatinine clearance (CrCl)\ncovariate on sotalol, digoxin, apixaban"];
+  }
 
-        raas_activation       [label="RAAS Activation"          fillcolor="#ce93d8"];
-        renin                 [label="Renin Release"            fillcolor="#ce93d8"];
-        angiotensinI          [label="Angiotensin I"            fillcolor="#ce93d8"];
-        ace_enzyme            [label="ACE Enzyme"               fillcolor="#ce93d8"];
-        angiotensinII         [label="Angiotensin II (Ang II)"  fillcolor="#ce93d8"];
-        at1r_signaling        [label="AT1R Signaling"           fillcolor="#ce93d8"];
-        aldosterone           [label="Aldosterone"              fillcolor="#ce93d8"];
-        anp_bnp               [label="ANP/BNP Release"          fillcolor="#ce93d8"];
-        sns_activation        [label="SNS Activation"           fillcolor="#ce93d8"];
-        norepinephrine        [label="Norepinephrine Release"   fillcolor="#ce93d8"];
-        catecholamine_arrhythmia [label="Catecholamine -> Arrhythmia" fillcolor="#ce93d8"];
-        parasympathetic_tone  [label="Parasympathetic Tone\n(Vagal)" fillcolor="#ce93d8"];
-    }
+  // ================================================================= 10
+  subgraph cluster_coag {
+    label="10. Platelets and coagulation (혈소판·응고)";
+    style="filled,rounded"; fillcolor="#FFEBEE"; color="#C62828"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#B71C1C";
+    cox_state  [label="COX — platelet COX-1 activity\nirreversibly acetylated; recovers only\nwith platelet turnover (~10 days)", penwidth=2.5, color="#0D47A1", fillcolor="#FFCDD2"];
+    plt_turn   [label="Platelet turnover\n(~10 % of the pool per day)"];
+    txa2       [label="TXA2 synthesis\n→ platelet aggregation"];
+    vkorc1     [label="VKORC1\nvitamin K epoxide reductase"];
+    vitk       [label="Reduced vitamin K (KH2)\ngamma-carboxylation"];
+    f2_state   [label="F2 — prothrombin (t1/2 60 h)", penwidth=2.5, color="#0D47A1", fillcolor="#FFCDD2"];
+    f7_state   [label="F7 — factor VII (t1/2 6 h)\nfalls first, drives early INR rise", penwidth=2.5, color="#0D47A1", fillcolor="#FFCDD2"];
+    f10_state  [label="F10 — factor X (t1/2 40 h)", penwidth=2.5, color="#0D47A1", fillcolor="#FFCDD2"];
+    prot_c     [label="Protein C/S (t1/2 ~8 h)\ntransient procoagulant window"];
+    fxa        [label="Factor Xa / prothrombinase"];
+    tg         [label="TG — thrombin generation\n(Emax inhibition by apixaban)", shape=ellipse, fillcolor="#FFCDD2"];
+    fibrin     [label="Fibrin formation"];
+    stasis     [label="LA / LAA stasis, endocardial\ndysfunction, vWF (Virchow's triad)"];
+    laa        [label="LAA thrombus"];
+  }
 
-    /* =========================================================
-       CLUSTER 5: Inflammation & Oxidative Stress
-    ========================================================= */
-    subgraph cluster_5 {
-        label="Inflammation & Oxidative Stress";
-        style=filled; fillcolor="#fff8e1"; color="#f57f17"; fontsize=13; fontcolor="#e65100"; penwidth=2;
+  // ================================================================= 11
+  subgraph cluster_bio {
+    label="11. Biomarkers and monitoring read-outs (바이오마커)";
+    style="filled,rounded"; fillcolor="#F1F8E9"; color="#558B2F"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#33691E";
+    inr        [label="INR\ncomputed from F2, F7, F10\n(target 2.0–3.0)", shape=octagon, fillcolor="#DCEDC8"];
+    antixa     [label="Anti-Xa activity\nlinear in apixaban concentration", shape=octagon, fillcolor="#DCEDC8"];
+    txb2       [label="Serum TXB2\n(COX-1 read-out)", shape=octagon, fillcolor="#DCEDC8"];
+    qtc        [label="QTc interval\nprolonged by amiodarone,\nsotalol and dronedarone", shape=octagon, fillcolor="#DCEDC8"];
+    ntprobnp   [label="NT-proBNP\nrises with AF and heart rate", shape=octagon, fillcolor="#DCEDC8"];
+    erp_bio    [label="Measured ERP\n(electrophysiology study)", shape=octagon, fillcolor="#DCEDC8"];
+    la_bio     [label="LA diameter / volume index\n(echocardiography)", shape=octagon, fillcolor="#DCEDC8"];
+    lge_bio    [label="LGE-MRI fibrosis fraction", shape=octagon, fillcolor="#DCEDC8"];
+    tdp        [label="Torsades de pointes risk\n(sotalol, dofetilide; rare\nwith amiodarone)"];
+  }
 
-        crp_elevation         [label="CRP Elevation"            fillcolor="#ffe082"];
-        il6                   [label="IL-6"                     fillcolor="#ffe082"];
-        tnf_alpha             [label="TNF-alpha"                fillcolor="#ffe082"];
-        nfkb_pathway          [label="NF-kB Pathway"            fillcolor="#ffe082"];
-        ros_production        [label="ROS Production"           fillcolor="#ffe082"];
-        nadph_oxidase         [label="NADPH Oxidase (Nox2/4)"  fillcolor="#ffe082"];
-        mito_dysfunction      [label="Mitochondrial Dysfunction" fillcolor="#ffe082"];
-        nlrp3_inflammasome    [label="NLRP3 Inflammasome"       fillcolor="#ffe082"];
-        macrophage_infiltration [label="Macrophage Infiltration" fillcolor="#ffe082"];
-        fibrotic_cytokines    [label="Pro-fibrotic Cytokines"   fillcolor="#ffe082"];
-    }
+  // ================================================================= 12
+  subgraph cluster_out {
+    label="12. Clinical outcomes — cumulative hazards (임상 결과)";
+    style="filled,rounded"; fillcolor="#FBE9E7"; color="#BF360C"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#870000";
+    cte_state  [label="CTE — cumulative hazard of ischaemic\nstroke + systemic embolism", penwidth=2.5, color="#0D47A1", fillcolor="#FFCCBC"];
+    cte_ce     [label="Cardio-embolic component\n∝ AF burden, suppressed by\nthrombin-generation inhibition", shape=ellipse, fillcolor="#FFCCBC"];
+    cte_nce    [label="Non-cardioembolic component\n(atherothrombotic; suppressed much less)", shape=ellipse, fillcolor="#FFCCBC"];
+    cich_state [label="CICH — cumulative hazard of\nintracranial haemorrhage", penwidth=2.5, color="#0D47A1", fillcolor="#FFCCBC"];
+    cmb_state  [label="CMB — cumulative hazard of\nmajor bleeding (same structure)", penwidth=2.5, color="#0D47A1", fillcolor="#FFCCBC"];
+    caf_state  [label="CAF — cumulative time in AF\n(AF burden, % of follow-up)", penwidth=2.5, color="#0D47A1", fillcolor="#FFCCBC"];
+    chadsvasc  [label="CHA2DS2-VASc\n(risk predictor used to choose therapy,\nnot a mechanism)"];
+    hasbled    [label="HAS-BLED\n(bleeding risk predictor)"];
+    ncb        [label="Net clinical benefit\n= stroke prevented − ICH caused", shape=octagon, fillcolor="#FFAB91"];
+    mortality  [label="Cardiovascular mortality"];
+    qol        [label="Symptoms and quality of life\n(AFEQT, EHRA class)"];
+  }
 
-    /* =========================================================
-       CLUSTER 6: Thromboembolism & Stroke Risk
-    ========================================================= */
-    subgraph cluster_6 {
-        label="Thromboembolism & Stroke Risk";
-        style=filled; fillcolor="#ffebee"; color="#b71c1c"; fontsize=13; fontcolor="#7f0000"; penwidth=2;
+  // ================================================================= 13
+  subgraph cluster_ode {
+    label="13. ODE states (v2 model) — af_mrgsolve_model.R, 34 compartments, time in hours";
+    style="filled,rounded"; fillcolor="#E3F2FD"; color="#0D47A1"; fontname="Helvetica-Bold"; fontsize=15; fontcolor="#0D47A1";
+    node [penwidth=2.0, color="#0D47A1", fillcolor="#FFFFFF", fontsize=10];
 
-        virchow_stasis        [label="Blood Stasis (Virchow)"   fillcolor="#ef9a9a"];
-        endothelial_dysfunction [label="Endothelial Dysfunction" fillcolor="#ef9a9a"];
-        hypercoagulable       [label="Hypercoagulable State"    fillcolor="#ef9a9a"];
-        laa_thrombus          [label="LAA Thrombus Formation"   fillcolor="#ef9a9a"];
-        platelet_activation   [label="Platelet Activation"      fillcolor="#ef9a9a"];
-        vwf                   [label="vWF Elevation"            fillcolor="#ef9a9a"];
-        thrombin_generation   [label="Thrombin Generation"      fillcolor="#ef9a9a"];
-        factor_xa             [label="Factor Xa Activity"       fillcolor="#ef9a9a"];
-        fibrin_clot           [label="Fibrin Clot Formation"    fillcolor="#ef9a9a"];
-        ddimer                [label="D-dimer Elevation"        fillcolor="#ef9a9a"];
-        chads2vasc_score      [label="CHA2DS2-VASc Score"       fillcolor="#ef9a9a"];
-        stroke_risk           [label="Stroke / Systemic Embolism\nRisk" fillcolor="#ef9a9a"];
-    }
+    o_AMI_GUT [label="AMI_GUT"];
+    o_AMI_C   [label="AMI_C"];
+    o_AMI_P   [label="AMI_P\n(tissue)"];
+    o_AMI_D   [label="AMI_D\n(adipose depot)"];
+    o_SOT_GUT [label="SOT_GUT"];
+    o_SOT_C   [label="SOT_C"];
+    o_DRO_GUT [label="DRO_GUT"];
+    o_DRO_C   [label="DRO_C"];
+    o_MET_GUT [label="MET_GUT"];
+    o_MET_C   [label="MET_C"];
+    o_DIL_GUT [label="DIL_GUT"];
+    o_DIL_C   [label="DIL_C"];
+    o_DIG_GUT [label="DIG_GUT"];
+    o_DIG_C   [label="DIG_C"];
+    o_DIG_P   [label="DIG_P"];
+    o_APX_GUT [label="APX_GUT"];
+    o_APX_C   [label="APX_C"];
+    o_APX_P   [label="APX_P"];
+    o_WAR_GUT [label="WAR_GUT"];
+    o_WAR_C   [label="WAR_C"];
+    o_ASA_GUT [label="ASA_GUT"];
+    o_ASA_C   [label="ASA_C"];
+    o_COX     [label="COX"];
+    o_F2      [label="F2"];
+    o_F7      [label="F7"];
+    o_F10     [label="F10"];
+    o_PAF     [label="PAF"];
+    o_ER      [label="ER"];
+    o_FIB     [label="FIB"];
+    o_LAD     [label="LAD"];
+    o_SRF     [label="SRF"];
+    o_CTE     [label="CTE"];
+    o_CICH    [label="CICH"];
+    o_CMB     [label="CMB"];
+    o_CAF     [label="CAF"];
 
-    /* =========================================================
-       CLUSTER 7: Rate Control Drugs
-    ========================================================= */
-    subgraph cluster_7 {
-        label="Rate Control Drugs (PK/PD)";
-        style=filled; fillcolor="#fffde7"; color="#f9a825"; fontsize=13; fontcolor="#f57f17"; penwidth=2;
+    o_SI      [label="SI, wavelength,\np_sust (algebraic)", shape=ellipse, style="filled", fillcolor="#E1F5FE", penwidth=1.2, color="#0288D1"];
+    o_TG      [label="TG, anti-Xa, INR,\nVR, QTc (algebraic)", shape=ellipse, style="filled", fillcolor="#E1F5FE", penwidth=1.2, color="#0288D1"];
+    o_note    [shape=note, style="filled", fillcolor="#FFFFFF", penwidth=1.2, color="#0D47A1", fontsize=10,
+               label="Rates: PK per hour; ER per day; FIB and LAD per year\l(divided inside $ODE). Cardioversion is an event:\lPAF → 0, SRF → 1. Hazards CTE/CICH/CMB and the\lburden accumulator CAF integrate monotonically.\l"];
+  }
 
-        metoprolol_pk         [label="Metoprolol PK\n(Cmax/AUC/t1/2)" fillcolor="#fff176"];
-        metoprolol_beta1_block [label="Beta1-Receptor Blockade\n(Metoprolol)" fillcolor="#fff176"];
-        av_node_slowing_rate  [label="AV Node Slowing\n(Rate)" fillcolor="#fff176"];
-        diltiazem_pk          [label="Diltiazem PK\n(Cmax/AUC/t1/2)" fillcolor="#fff176"];
-        diltiazem_ccb_av      [label="CCB: AV Nodal ICaL Block\n(Diltiazem)" fillcolor="#fff176"];
-        digoxin_pk            [label="Digoxin PK\n(Vd/t1/2/renal CL)" fillcolor="#fff176"];
-        digoxin_nakpump_inhib [label="Na+/K+-ATPase Inhibition\n(Digoxin)" fillcolor="#fff176"];
-        ivabradine_pk         [label="Ivabradine PK\n(Cmax/AUC)" fillcolor="#fff176"];
-        ivabradine_if_block   [label="If Channel Block\n(Ivabradine)" fillcolor="#fff176"];
-        heart_rate_control    [label="Target Heart Rate <=80 bpm\n(Control)" fillcolor="#fff176"];
-    }
+  // ======================= 1 → upstream biology =======================
+  rf_htn      -> stretch        [label="afterload"];
+  rf_htn      -> renin          [style=dashed, color="#9E9E9E"];
+  rf_hf       -> stretch        [label="filling pressure ↑"];
+  rf_hf       -> renin;
+  rf_hf       -> sns;
+  rf_valve    -> stretch;
+  rf_osa      -> sns            [label="hypoxia, arousal"];
+  rf_osa      -> stretch        [label="negative intrathoracic\npressure swings"];
+  rf_osa      -> ros            [style=dashed, color="#9E9E9E"];
+  rf_obesity  -> eat            [label="epicardial fat volume ↑"];
+  rf_obesity  -> rf_osa         [style=dashed, color="#9E9E9E"];
+  rf_dm       -> ros            [style=dashed, color="#9E9E9E", label="AGEs"];
+  rf_alcohol  -> sns            [style=dashed, color="#9E9E9E"];
+  rf_thyroid  -> sns            [style=dashed, color="#9E9E9E", label="beta-AR sensitivity ↑"];
+  rf_exercise -> stretch        [style=dashed, color="#9E9E9E", label="atrial volume load"];
+  rf_sex      -> fib_state      [style=dashed, color="#9E9E9E", label="PITX2 (not in ODE)"];
+  rf_age      -> fib_state      [label="baseline FIB0 ↑"];
+  rf_htn      -> fib_state      [label="risk-factor term\nin dFIB/dt"];
+  rf_obesity  -> fib_state      [label="risk-factor term"];
+  rf_hf       -> fib_state      [label="risk-factor term"];
+  rf_dm       -> fib_state      [style=dashed, color="#9E9E9E"];
+  rf_osa      -> fib_state      [label="risk-factor term"];
+  rf_age      -> lad_state      [label="baseline LAD0"];
+  rf_ckd      -> crcl           [label="CrCl ↓"];
+  rf_age      -> crcl           [arrowhead=tee, color="#C62828"];
+  rf_age      -> chadsvasc      [label="A: 1–2 points"];
+  rf_htn      -> chadsvasc      [label="H"];
+  rf_hf       -> chadsvasc      [label="C"];
+  rf_dm       -> chadsvasc      [label="D"];
+  rf_sex      -> chadsvasc      [label="Sc"];
+  rf_ckd      -> hasbled        [label="R"];
+  rf_htn      -> hasbled        [label="H"];
 
-    /* =========================================================
-       CLUSTER 8: Rhythm Control Drugs
-    ========================================================= */
-    subgraph cluster_8 {
-        label="Rhythm Control Drugs (PK/PD)";
-        style=filled; fillcolor="#e8eaf6"; color="#283593"; fontsize=13; fontcolor="#1a237e"; penwidth=2;
+  // ======================= 2 → RAAS / autonomic =======================
+  renin   -> ang1   [label="cleaves angiotensinogen"];
+  agt     -> ang1;
+  ang1    -> ang2   [label="ACE"];
+  ace     -> ang2;
+  ang2    -> at1r;
+  at1r    -> aldo;
+  at1r    -> tgfb   [label="pro-fibrotic"];
+  aldo    -> tgfb   [label="MR signalling"];
+  at1r    -> nox    [label="Nox activation"];
+  at1r    -> nfkb;
+  stretch -> natriuretic;
+  stretch -> at1r         [style=dashed, color="#9E9E9E", label="mechanical AT1R\nactivation"];
+  stretch -> fib_state    [label="stretch term in dFIB/dt"];
+  natriuretic -> renin    [arrowhead=tee, color="#C62828", label="ANP restrains RAAS"];
+  natriuretic -> ntprobnp [style=dashed, color="#9E9E9E", label="same axis; NT-proBNP in the\nmodel is driven by AF and HR"];
+  sns     -> camkii       [label="beta1-AR → PKA/CaMKII"];
+  sns     -> pv_trigger   [label="adrenergic trigger"];
+  sns     -> sinus_rate;
+  sns     -> av_node      [label="facilitates AV conduction"];
+  vagal   -> ikach        [label="ACh → M2 → IKACh"];
+  vagal   -> av_node      [arrowhead=tee, color="#C62828", label="slows AV conduction"];
+  gp      -> vagal;
+  gp      -> sns;
+  pvi     -> gp           [arrowhead=tee, color="#C62828", style=dashed, label="ganglionated plexi are often\nmodified by wide-area ablation"];
 
-        flecainide_pk         [label="Flecainide PK\n(Class IC)"    fillcolor="#9fa8da"];
-        flecainide_ina_block  [label="INa Block (Flecainide)\nAPD in His-Purkinje" fillcolor="#9fa8da"];
-        propafenone_pk        [label="Propafenone PK\n(Class IC)"   fillcolor="#9fa8da"];
-        propafenone_multichannel [label="Multi-channel Block\n(Propafenone)" fillcolor="#9fa8da"];
-        amiodarone_pk         [label="Amiodarone PK\n(Class III, t1/2 weeks)" fillcolor="#9fa8da"];
-        amiodarone_multichannel [label="Multi-channel Block\n(Amiodarone)" fillcolor="#9fa8da"];
-        amiodarone_beta_block [label="Non-competitive Beta-Block\n(Amiodarone)" fillcolor="#9fa8da"];
-        dronedarone_pk        [label="Dronedarone PK\n(Class III)" fillcolor="#9fa8da"];
-        dronedarone_multichannel [label="Multi-channel Block\n(Dronedarone)" fillcolor="#9fa8da"];
-        sotalol_pk            [label="Sotalol PK\n(Class III/II)"  fillcolor="#9fa8da"];
-        sotalol_ikr_beta      [label="IKr Block + Beta-Block\n(Sotalol)" fillcolor="#9fa8da"];
-        vernakalant_pk        [label="Vernakalant PK\n(Atrial-selective)" fillcolor="#9fa8da"];
-        vernakalant_ina_ikur  [label="INa + IKur Block\n(Vernakalant)" fillcolor="#9fa8da"];
-        dofetilide_pk         [label="Dofetilide PK\n(Class III)"  fillcolor="#9fa8da"];
-    }
+  // ======================= 3 → inflammation (context) =======================
+  eat   -> il6     [style=dashed, color="#9E9E9E"];
+  eat   -> tnfa    [style=dashed, color="#9E9E9E"];
+  eat   -> tgfb    [style=dashed, color="#9E9E9E", label="paracrine, adjacent myocardium"];
+  nox   -> ros;
+  ros   -> mito;
+  mito  -> ros     [style=dashed, color="#9E9E9E", label="feed-forward"];
+  mito  -> nlrp3   [style=dashed, color="#9E9E9E", label="DAMPs"];
+  nfkb  -> il6;
+  nfkb  -> tnfa;
+  nfkb  -> nlrp3   [label="priming (signal 1)"];
+  nlrp3 -> il1b;
+  il1b  -> il6;
+  il6   -> crp;
+  tnfa  -> mmp;
+  macroph -> tgfb  [style=dashed, color="#9E9E9E"];
+  il1b  -> macroph [style=dashed, color="#9E9E9E"];
+  pericard -> nlrp3 [style=dashed, color="#9E9E9E", label="post-operative AF"];
+  ros   -> ryr2    [label="oxidation → Ca2+ leak"];
+  ros   -> camkii  [label="ox-CaMKII"];
+  ros   -> ina     [arrowhead=tee, color="#C62828", label="INa ↓"];
+  ros   -> serca   [arrowhead=tee, color="#C62828", label="SERCA ↓"];
+  nlrp3 -> er_state [style=dashed, color="#9E9E9E", label="shortens ERP in mice;\nnot an ODE input"];
+  il6   -> fib_state [style=dashed, color="#9E9E9E", label="inflammation term"];
+  crp   -> fib_state [style=dashed, color="#9E9E9E", label="association only"];
 
-    /* =========================================================
-       CLUSTER 9: Anticoagulation
-    ========================================================= */
-    subgraph cluster_9 {
-        label="Anticoagulation (PK/PD)";
-        style=filled; fillcolor="#e0f7fa"; color="#006064"; fontsize=13; fontcolor="#004d40"; penwidth=2;
+  // ======================= 4 → fibrosis =======================
+  tgfb       -> smad;
+  smad       -> ctgf;
+  smad       -> fibroblast;
+  ctgf       -> fibroblast;
+  fibroblast -> collagen;
+  collagen   -> fib_state   [label="dFIB/dt (years)"];
+  mmp        -> collagen    [label="ECM turnover"];
+  apoptosis  -> fib_state   [label="replacement fibrosis"];
+  fib_state  -> cx43        [style=dashed, color="#9E9E9E"];
+  fib_state  -> cx40        [style=dashed, color="#9E9E9E"];
+  cx43       -> cv_cond     [arrowhead=tee, color="#C62828", label="coupling ↓ ⇒ CV ↓"];
+  cx40       -> cv_cond     [arrowhead=tee, color="#C62828"];
+  fib_couple -> cv_cond     [arrowhead=tee, color="#C62828", style=dashed, label="hypothesis"];
+  fib_state  -> cv_cond     [arrowhead=tee, color="#C62828", label="fibrosis slows conduction"];
+  fib_state  -> anchor      [label="boundary zones"];
+  fib_state  -> lad_state   [label="stiffness ⇒ dilatation"];
+  fib_state  -> si          [label="anchoring term in SI"];
+  fib_state  -> lge_bio;
+  lad_state  -> si          [label="LAD/40 mm"];
+  lad_state  -> la_bio;
+  lad_state  -> stasis      [label="larger LA ⇒ lower\nappendage flow velocity"];
+  paf_state  -> lad_state   [label="AF burden ⇒ LA remodelling"];
+  paf_state  -> fib_state   [label="AF itself is pro-fibrotic"];
 
-        warfarin_pk           [label="Warfarin PK\n(CYP2C9/VKORC1)" fillcolor="#80deea"];
-        vkor_inhibition       [label="VKORC1 Inhibition\n(Warfarin)" fillcolor="#80deea"];
-        vitk_cycle            [label="Vitamin K Cycle\nInterruption" fillcolor="#80deea"];
-        inr_monitoring        [label="INR Monitoring\n(Target 2-3)"  fillcolor="#80deea"];
-        apixaban_pk           [label="Apixaban PK\n(Factor Xa Inhib)" fillcolor="#80deea"];
-        rivaroxaban_pk        [label="Rivaroxaban PK\n(Factor Xa Inhib)" fillcolor="#80deea"];
-        edoxaban_pk           [label="Edoxaban PK\n(Factor Xa Inhib)" fillcolor="#80deea"];
-        dabigatran_pk         [label="Dabigatran PK\n(DTI)" fillcolor="#80deea"];
-        factor_xa_inhibition  [label="Factor Xa Inhibition\n(DOACs)" fillcolor="#80deea"];
-        direct_thrombin_inhib [label="Direct Thrombin Inhibition\n(Dabigatran)" fillcolor="#80deea"];
-        net_clinical_benefit  [label="Net Clinical Benefit\n(Stroke down vs Bleed up)" fillcolor="#80deea"];
-    }
+  // ======================= 5 → cellular electrophysiology =======================
+  ical   -> erp        [label="plateau ⇒ ERP"];
+  ikr    -> erp        [arrowhead=tee, color="#C62828", label="repolarising current\nshortens ERP"];
+  iks    -> erp        [arrowhead=tee, color="#C62828"];
+  ito    -> erp        [arrowhead=tee, color="#C62828"];
+  ikur   -> erp        [arrowhead=tee, color="#C62828", label="atrial-selective"];
+  ikach  -> erp        [arrowhead=tee, color="#C62828", label="constitutive IKACh in AF"];
+  ik1    -> erp        [arrowhead=tee, color="#C62828"];
+  ik1    -> cv_cond    [label="hyperpolarised Vm ⇒\nmore INa available"];
+  ina    -> cv_cond    [label="upstroke velocity"];
+  ical   -> av_node    [label="AV-nodal conduction\nis ICaL-dependent"];
+  camkii -> ryr2       [label="phosphorylates RyR2"];
+  camkii -> ical       [label="facilitation"];
+  ryr2   -> cacyt      [label="diastolic SR Ca2+ leak"];
+  serca  -> cacyt      [arrowhead=tee, color="#C62828", label="SR re-uptake lowers\ncytosolic Ca2+"];
+  cacyt  -> ncx        [label="Ca2+ extrusion"];
+  ncx    -> dad        [label="electrogenic inward INCX"];
+  nak    -> ncx        [arrowhead=tee, color="#C62828", label="maintains the Na+ gradient\nthat drives Ca2+ efflux"];
+  cacyt  -> camkii     [label="Ca2+–calmodulin"];
+  dad    -> pv_trigger [label="triggered beats from\npulmonary-vein sleeves"];
+  ead    -> tdp        [label="long QT ⇒ TdP"];
+  ikr    -> ead        [arrowhead=tee, color="#C62828", label="IKr block ⇒ EAD"];
+  ikr    -> qtc        [arrowhead=tee, color="#C62828", label="IKr ↓ ⇒ QTc ↑"];
+  er_state -> ical     [arrowhead=tee, color="#C62828", label="ICaL down-regulation"];
+  er_state -> ik1      [label="IK1 up-regulation"];
+  er_state -> ikach    [label="constitutive IKACh ↑"];
 
-    /* =========================================================
-       CLUSTER 10: Clinical Outcomes
-    ========================================================= */
-    subgraph cluster_10 {
-        label="Clinical Outcomes";
-        style=filled; fillcolor="#fbe9e7"; color="#bf360c"; fontsize=13; fontcolor="#870000"; penwidth=2;
+  // ======================= 6 → rhythm core =======================
+  pv_trigger -> paf_state [label="episode initiation rate\nlambda × p_sust"];
+  nonpv      -> paf_state [label="residual triggers after PVI"];
+  pvi        -> pv_trigger [arrowhead=tee, color="#C62828", penwidth=2, label="removes ~80 % of triggers"];
+  erp        -> wavelength [label="WL = ERP × CV"];
+  cv_cond    -> wavelength;
+  wavelength -> si         [arrowhead=tee, color="#C62828", label="SI ∝ 1 / relative WL"];
+  si         -> psust      [label="p_sust rises with SI"];
+  si         -> kterm      [arrowhead=tee, color="#C62828", label="termination rate falls\nas SI rises"];
+  psust      -> paf_state;
+  kterm      -> paf_state  [arrowhead=tee, color="#C62828", label="episodes stop"];
+  paf_state  -> er_state   [label="AF drives electrical\nremodelling (hours–days)"];
+  er_state   -> erp        [arrowhead=tee, color="#C62828", penwidth=2, label="ERP = ERP0 × (1 − ER)\n'AF begets AF'"];
+  anchor     -> rotor      [style=dashed, color="#9E9E9E"];
+  rotor      -> paf_state  [style=dashed, color="#9E9E9E", label="driver hypothesis;\nnot an explicit ODE state"];
+  dccv       -> paf_state  [arrowhead=tee, color="#C62828", penwidth=2, label="event: PAF → 0"];
+  dccv       -> srf_state  [label="event: SRF → 1"];
+  paf_state  -> srf_state  [arrowhead=tee, color="#C62828", label="recurrence consumes SRF"];
+  erp        -> erp_bio;
+  paf_state  -> caf_state  [label="dCAF/dt = PAF"];
+  paf_state  -> qol        [label="symptoms"];
+  paf_state  -> ntprobnp;
+  pvi        -> srf_state  [label="higher freedom from recurrence"];
 
-        af_recurrence         [label="AF Recurrence"            fillcolor="#ffccbc"];
-        af_burden             [label="AF Burden (% time in AF)" fillcolor="#ffccbc"];
-        dccv_success          [label="DCCV Success Rate"        fillcolor="#ffccbc"];
-        rhythm_maintenance    [label="Sinus Rhythm Maintenance" fillcolor="#ffccbc"];
-        stroke_reduction      [label="Stroke Reduction (%)"     fillcolor="#ffccbc"];
-        cv_mortality          [label="CV Mortality"             fillcolor="#ffccbc"];
-        cv_hospitalization    [label="CV Hospitalization Rate"  fillcolor="#ffccbc"];
-        qol_improvement       [label="QoL Improvement\n(SF-36/AFEQT)" fillcolor="#ffccbc"];
-        exercise_tolerance    [label="Exercise Tolerance\n(6MWT/VO2max)" fillcolor="#ffccbc"];
-        functional_status     [label="Functional Status\n(NYHA)" fillcolor="#ffccbc"];
-    }
+  // ======================= 7 → rate =======================
+  paf_state  -> vr_af      [label="rate control matters\nonly while in AF"];
+  av_node    -> vr_af      [label="AV-nodal filter sets\nthe ventricular rate"];
+  vr_af      -> hr;
+  sinus_rate -> hr;
+  paf_state  -> hr         [label="mixing weight"];
+  hr         -> ntprobnp   [label="rate-related wall stress"];
+  hr         -> tachy_cmp  [style=dashed, color="#9E9E9E", label="persistently >110 bpm"];
+  tachy_cmp  -> rf_hf      [style=dashed, color="#9E9E9E"];
+  hr         -> rate_target [style=dotted, color="#9E9E9E", arrowhead=none];
+  hr         -> qol;
 
-    /* =========================================================
-       CLUSTER 11: Comorbidities
-    ========================================================= */
-    subgraph cluster_11 {
-        label="Comorbidities";
-        style=filled; fillcolor="#efebe9"; color="#4e342e"; fontsize=13; fontcolor="#3e2723"; penwidth=2;
+  // ======================= 8 → antiarrhythmic PK/PD =======================
+  ami_dose -> ami_pk;   sot_dose -> sot_pk;   dro_dose -> dro_pk;
+  met_dose -> met_pk;   dil_dose -> dil_pk;   dig_dose -> dig_pk;
+  ami_pk   -> ami_dea   [style=dashed, color="#9E9E9E", label="active metabolite,\nlumped into AMI_C in v2"];
+  crcl     -> sot_pk    [label="renal CL ∝ CrCl"];
+  crcl     -> dig_pk    [label="renal CL ∝ CrCl"];
+  ami_pk   -> ddi_pgp;
+  ddi_pgp  -> dig_pk    [arrowhead=tee, color="#C62828", penwidth=2, label="digoxin CL ↓"];
+  ami_pk   -> ddi_2c9;
+  ddi_2c9  -> war_pk    [arrowhead=tee, color="#C62828", penwidth=2, label="S-warfarin CL ↓"];
 
-        htn_comorbid          [label="Hypertension"             fillcolor="#d7ccc8"];
-        heart_failure_comorbid [label="Heart Failure\n(HFrEF/HFpEF)" fillcolor="#d7ccc8"];
-        cad_comorbid          [label="Coronary Artery Disease"  fillcolor="#d7ccc8"];
-        dm_comorbid           [label="Diabetes Mellitus"        fillcolor="#d7ccc8"];
-        ckd_comorbid          [label="Chronic Kidney Disease"   fillcolor="#d7ccc8"];
-        valvular_disease      [label="Valvular Heart Disease"   fillcolor="#d7ccc8"];
-        osa_comorbid          [label="Obstructive Sleep Apnea"  fillcolor="#d7ccc8"];
-        hyperthyroidism       [label="Hyperthyroidism"          fillcolor="#d7ccc8"];
-    }
+  ami_pk -> pd_classiii; sot_pk -> pd_classiii; dro_pk -> pd_classiii;
+  pd_classiii -> ikr    [arrowhead=tee, color="#C62828", penwidth=2, label="IKr block"];
+  pd_classiii -> erp    [label="ERP prolongation\n(drug effect term)"];
+  pd_classiii -> qtc    [label="QTc ↑"];
+  ami_pk -> ina         [arrowhead=tee, color="#C62828", style=dashed, label="multichannel\n(not an explicit ODE term)"];
+  ami_pk -> ical        [arrowhead=tee, color="#C62828", style=dashed];
+  dro_pk -> ina         [arrowhead=tee, color="#C62828", style=dashed];
+  sot_pk -> tdp         [label="reverse use-dependent\nIKr block"];
+  qtc    -> tdp;
 
-    /* ==========================================================
-       INTER-CLUSTER EDGES
-    ========================================================== */
+  met_pk -> pd_av;  dil_pk -> pd_av;  dig_pk -> pd_av;
+  dro_pk -> pd_av;  sot_pk -> pd_av;  ami_pk -> pd_av;
+  pd_av  -> av_node     [arrowhead=tee, color="#C62828", penwidth=2, label="AV conduction ↓ ⇒\nventricular rate ↓"];
+  met_pk -> sns         [arrowhead=tee, color="#C62828", label="beta1 blockade"];
+  sot_pk -> sns         [arrowhead=tee, color="#C62828", label="beta blockade"];
+  ami_pk -> sns         [arrowhead=tee, color="#C62828", label="non-competitive\nbeta blockade"];
+  dil_pk -> ical        [arrowhead=tee, color="#C62828", label="L-type Ca2+ block"];
+  dig_pk -> vagal       [label="vagomimetic — the rate effect\nin AF is vagal, not direct\nNa+/K+-ATPase block"];
+  dig_pk -> nak         [arrowhead=tee, color="#C62828", style=dashed, label="inotropy and toxicity;\nnot the rate mechanism"];
+  not_sim -> erp        [style=dashed, color="#9E9E9E", arrowhead=none];
 
-    /* --- Cluster 0 (Risk Factors) -> Cluster 1 (Ion Channels) --- */
-    pv_ectopy            -> ina_channel          [label="Nav1.5 activation" color="#2e7d32"];
-    ca_overload          -> ical_channel         [label="ICaL activation"   color="#2e7d32"];
-    ca_overload          -> ryr2_channel         [label="SR Ca2+ release"   color="#2e7d32"];
-    ca_overload          -> ncx_exchanger        [label="INCX up"           color="#2e7d32"];
-    ead                  -> ical_channel         [label="ICaL window current" color="#2e7d32"];
-    dad                  -> ncx_exchanger        [label="DAD via INCX"      color="#2e7d32"];
-    ryr2_dysreg          -> ryr2_channel         [label="leaky RyR2"        color="#2e7d32"];
-    camkii_overact       -> camkii_kinase        [label="CaMKII activity"   color="#2e7d32"];
-    oxidative_ca_leak    -> ryr2_channel         [label="oxidation->leak"   color="#2e7d32"];
-    sac_stretch          -> ical_channel         [label="mechano-sensitive" color="#2e7d32"];
-    adrenergic_trigger   -> if_channel           [label="cAMP->If up"       color="#2e7d32"];
-    vagal_trigger        -> ikach_channel        [label="ACh->IKACh"        color="#2e7d32"];
+  // ======================= 9 + 10 → antithrombotic PK/PD =======================
+  apx_dose -> apx_pk;  war_dose -> war_pk;  asa_dose -> asa_pk;
+  crcl     -> apx_pk   [label="~27 % renal"];
+  doac_other -> fxa    [style=dashed, color="#9E9E9E", arrowhead=tee];
 
-    /* --- Cluster 0 -> Cluster 2 (Electrical Remodeling) --- */
-    triggered_activity   -> aerp_shortening      [label="remodeling initiation" color="#2e7d32"];
-    microreentry         -> rotor_stabilization  [label="reentry sustain"   color="#2e7d32"];
+  asa_pk -> cox_state  [arrowhead=tee, color="#C62828", penwidth=2, label="irreversible acetylation\nof Ser529"];
+  plt_turn -> cox_state [label="recovery, ~10 % per day"];
+  cox_state -> txa2;
+  txa2   -> stasis     [style=dashed, color="#9E9E9E", label="platelet contribution to\nAF thrombi is modest"];
+  cox_state -> txb2;
 
-    /* --- Cluster 1 (Ion Channels) -> Cluster 2 (Electrical Remodeling) --- */
-    ical_channel         -> aerp_shortening      [label="ICaL down->APD down" color="#1565c0"];
-    ikr_channel          -> apd                  [label="IKr->repolarization" color="#1565c0"];
-    iks_channel          -> aerp                 [label="IKs->AERP"          color="#1565c0"];
-    ik1_channel          -> conduction_velocity  [label="IK1->resting Vm"   color="#1565c0"];
-    ina_channel          -> conduction_velocity  [label="INa->CV"            color="#1565c0"];
-    ikur_channel         -> aerp_shortening      [label="IKur(atrial)->APD down" color="#1565c0"];
-    ikach_channel        -> aerp_shortening      [label="IKACh->AERP down"  color="#1565c0"];
-    ncx_exchanger        -> ead                  [label="NCX depol->EAD"    color="#1565c0"];
-    serca_pump           -> ca_overload          [label="SERCA down->Ca2+ up" color="#1565c0" constraint=false];
-    camkii_kinase        -> ical_channel         [label="CaMKII phospho"    color="#1565c0"];
-    camkii_kinase        -> ryr2_channel         [label="RyR2 phospho"      color="#1565c0"];
-    calmodulin_ca        -> camkii_kinase        [label="Ca-CaM activation" color="#1565c0"];
-    ryr2_channel         -> ca_overload          [label="SR leak"           color="#1565c0" constraint=false];
-    icat_channel         -> ca_overload          [label="ICaT->Ca2+ entry"  color="#1565c0"];
-    ito_channel          -> apd                  [label="Ito->phase 1 repol" color="#1565c0"];
-    nak_atpase           -> ncx_exchanger        [label="Na+ gradient"      color="#1565c0"];
+  war_pk -> vkorc1     [arrowhead=tee, color="#C62828", penwidth=2];
+  vkorc1 -> vitk;
+  vitk   -> f2_state   [label="gamma-carboxylation"];
+  vitk   -> f7_state;
+  vitk   -> f10_state;
+  vitk   -> prot_c;
+  f7_state  -> prot_c  [style=dashed, color="#9E9E9E", arrowhead=none, label="shortest half-lives:\nearly procoagulant window"];
+  f10_state -> fxa;
+  fxa       -> tg;
+  f2_state  -> tg      [label="prothrombin substrate"];
+  apx_pk    -> fxa     [arrowhead=tee, color="#C62828", penwidth=2, label="direct FXa inhibition"];
+  apx_pk    -> tg      [arrowhead=tee, color="#C62828", label="Emax suppression of\nthrombin generation"];
+  apx_pk    -> antixa  [label="anti-Xa linear in concentration"];
+  tg        -> fibrin;
+  fibrin    -> laa;
+  stasis    -> laa;
+  paf_state -> stasis  [label="loss of atrial contraction\n⇒ LA/LAA stasis"];
+  f2_state  -> inr;  f7_state -> inr;  f10_state -> inr;
+  inr       -> ncb     [style=dotted, color="#9E9E9E", arrowhead=none, label="monitoring target 2–3"];
 
-    /* --- Cluster 2 -> Cluster 2 internal --- */
-    aerp_shortening      -> cv_aerp_wavelength   [label="WL = CV x AERP"   color="#e65100"];
-    atrial_cv_slowing    -> cv_aerp_wavelength   [label="CV component"      color="#e65100"];
-    cv_aerp_wavelength   -> rotor_stabilization  [label="short WL->rotors" color="#e65100"];
-    rotor_stabilization  -> fibrillatory_rate    [label="high freq drivers" color="#e65100"];
-    electrical_heterogeneity -> microreentry     [label="substrate"         color="#e65100"];
-    rate_adaptation_loss -> electrical_heterogeneity [label="->hetero up"  color="#e65100"];
-    aerp                 -> aerp_shortening      [label="baseline AERP"     color="#e65100"];
-    apd                  -> aerp                 [label="APD determines AERP" color="#e65100"];
+  // ======================= 11 + 12 → outcomes =======================
+  laa       -> cte_ce;
+  paf_state -> cte_ce  [label="cardio-embolic part\nscales with AF burden"];
+  tg        -> cte_ce  [label="thrombin generation drives\nthe cardio-embolic hazard"];
+  cte_ce    -> cte_state;
+  cte_nce   -> cte_state;
+  cox_state -> cte_state [arrowhead=tee, color="#C62828", label="aspirin modestly\nreduces both parts"];
+  chadsvasc -> cte_state [style=dotted, color="#9E9E9E", arrowhead=none, label="predictor used to choose\ntherapy, not a cause"];
+  tg        -> cich_state [arrowhead=tee, color="#C62828", label="suppressing thrombin\ngeneration raises ICH"];
+  tg        -> cmb_state  [arrowhead=tee, color="#C62828"];
+  f7_state  -> cich_state [arrowhead=tee, color="#C62828", label="factor VII depletion adds\nbleeding risk — warfarin only"];
+  f7_state  -> cmb_state  [arrowhead=tee, color="#C62828"];
+  cox_state -> cmb_state  [arrowhead=tee, color="#C62828", label="aspirin adds bleeding"];
+  hasbled   -> cmb_state  [style=dotted, color="#9E9E9E", arrowhead=none];
+  cte_state -> ncb;
+  cich_state -> ncb    [arrowhead=tee, color="#C62828"];
+  cmb_state -> ncb     [arrowhead=tee, color="#C62828"];
+  cte_state -> mortality;
+  cich_state -> mortality;
+  caf_state -> qol;
+  srf_state -> qol     [label="freedom from recurrence"];
+  tdp       -> mortality [style=dashed, color="#9E9E9E"];
+  tachy_cmp -> mortality [style=dashed, color="#9E9E9E"];
 
-    /* --- Cluster 3 (Structural) -> Cluster 2 --- */
-    atrial_fibrosis      -> atrial_cv_slowing    [label="fibrosis->CV down" color="#880e4f"];
-    cx40_remodeling      -> conduction_velocity  [label="Cx40 down->CV down" color="#880e4f"];
-    cx43_remodeling      -> electrical_heterogeneity [label="hetero gap jxn" color="#880e4f"];
-    lav_enlargement      -> aerp                 [label="stretch->AERP down" color="#880e4f"];
-    atrial_fibrosis      -> electrical_heterogeneity [label="barrier->hetero" color="#880e4f"];
-    myocyte_apoptosis    -> atrial_fibrosis       [label="apop->fibrosis"   color="#880e4f"];
+  // ======================= 13 → ODE state graph =======================
+  o_AMI_GUT -> o_AMI_C  [label="ka"];
+  o_AMI_C   -> o_AMI_P  [label="Q2"];      o_AMI_P -> o_AMI_C;
+  o_AMI_C   -> o_AMI_D  [label="Q3, depot"]; o_AMI_D -> o_AMI_C [label="slow release,\nterminal t1/2 40–60 d"];
+  o_SOT_GUT -> o_SOT_C  [label="ka"];
+  o_DRO_GUT -> o_DRO_C  [label="ka, F raised by food"];
+  o_MET_GUT -> o_MET_C;
+  o_DIL_GUT -> o_DIL_C;
+  o_DIG_GUT -> o_DIG_C; o_DIG_C -> o_DIG_P; o_DIG_P -> o_DIG_C;
+  o_APX_GUT -> o_APX_C; o_APX_C -> o_APX_P; o_APX_P -> o_APX_C;
+  o_WAR_GUT -> o_WAR_C;
+  o_ASA_GUT -> o_ASA_C;
+  o_AMI_C   -> o_DIG_C  [arrowhead=tee, color="#C62828", label="P-gp inhibition:\nCL ↓"];
+  o_AMI_C   -> o_WAR_C  [arrowhead=tee, color="#C62828", label="CYP2C9 inhibition:\nCL ↓"];
+  o_ASA_C   -> o_COX    [arrowhead=tee, color="#C62828", label="irreversible"];
+  o_WAR_C   -> o_F2     [arrowhead=tee, color="#C62828", label="synthesis ↓"];
+  o_WAR_C   -> o_F7     [arrowhead=tee, color="#C62828"];
+  o_WAR_C   -> o_F10    [arrowhead=tee, color="#C62828"];
+  o_F2 -> o_TG; o_F10 -> o_TG; o_F2 -> o_TG [style=invis];
+  o_APX_C   -> o_TG     [arrowhead=tee, color="#C62828"];
+  o_F7 -> o_TG;
+  o_AMI_C -> o_SI [style=invis];
+  o_SOT_C -> o_TG [style=invis];
 
-    /* --- Cluster 4 (Neurohormonal) -> Cluster 3 --- */
-    raas_activation      -> renin                [label="baroreceptor down" color="#6a1b9a"];
-    renin                -> angiotensinI         [label="angiotensinogen->I" color="#6a1b9a"];
-    angiotensinI         -> ace_enzyme           [label="ACE converts"      color="#6a1b9a"];
-    ace_enzyme           -> angiotensinII        [label="->Ang II"          color="#6a1b9a"];
-    angiotensinII        -> at1r_signaling       [label="AT1R binding"      color="#6a1b9a"];
-    at1r_signaling       -> angII_fibrosis       [label="pro-fibrotic"      color="#6a1b9a"];
-    angII_fibrosis       -> tgfb1               [label="Ang II->TGF-b1"    color="#6a1b9a"];
-    tgfb1               -> fibroblast_activation [label="TGF-b1->fibroblast" color="#6a1b9a"];
-    fibroblast_activation -> collagen_deposition [label="ECM production up" color="#6a1b9a"];
-    collagen_deposition  -> atrial_fibrosis      [label="fibrosis"          color="#6a1b9a"];
-    atrial_fibrosis      -> atrial_dilation      [label="stiffness->dilation" color="#6a1b9a"];
-    atrial_dilation      -> lav_enlargement      [label="LA volume up"      color="#6a1b9a"];
-    at1r_signaling       -> aldosterone          [label="->aldosterone"     color="#6a1b9a"];
-    aldosterone          -> atrial_fibrosis      [label="MR->fibrosis"      color="#6a1b9a"];
-    anp_bnp              -> raas_activation      [label="ANP inhibits RAAS" color="#6a1b9a" style=dashed constraint=false];
-    sns_activation       -> norepinephrine       [label="sympathetic efferent" color="#6a1b9a"];
-    norepinephrine       -> adrenergic_trigger   [label="beta-AR stim"      color="#6a1b9a"];
-    norepinephrine       -> catecholamine_arrhythmia [label="arrhythmia risk" color="#6a1b9a"];
-    catecholamine_arrhythmia -> camkii_overact  [label="beta-AR->CaMKII up" color="#6a1b9a"];
-    parasympathetic_tone -> vagal_trigger        [label="ACh release"       color="#6a1b9a"];
-    angiotensinII        -> ros_production       [label="Ang II->Nox"       color="#6a1b9a"];
-    angiotensinII        -> nfkb_pathway         [label="Ang II->NF-kB"    color="#6a1b9a"];
+  o_FIB -> o_SI [label="anchoring"];
+  o_LAD -> o_SI [label="LA size"];
+  o_ER  -> o_SI [arrowhead=tee, color="#C62828", label="ERP ↓ ⇒ wavelength ↓\n⇒ SI ↑"];
+  o_SI  -> o_PAF [label="p_sust ↑, termination ↓"];
+  o_PAF -> o_ER  [label="AF begets AF"];
+  o_PAF -> o_FIB [label="per year"];
+  o_PAF -> o_LAD [label="per year"];
+  o_FIB -> o_LAD;
+  o_PAF -> o_CAF [label="dCAF/dt = PAF"];
+  o_PAF -> o_SRF [arrowhead=tee, color="#C62828", label="recurrence"];
+  o_PAF -> o_CTE [label="cardio-embolic hazard"];
+  o_TG  -> o_CTE [label="TG ↓ ⇒ hazard ↓"];
+  o_TG  -> o_CICH [arrowhead=tee, color="#C62828", label="TG ↓ ⇒ ICH ↑"];
+  o_TG  -> o_CMB  [arrowhead=tee, color="#C62828"];
+  o_F7  -> o_CICH [arrowhead=tee, color="#C62828", label="factor VII depletion"];
+  o_F7  -> o_CMB  [arrowhead=tee, color="#C62828"];
+  o_COX -> o_CTE  [arrowhead=tee, color="#C62828", label="aspirin"];
+  o_COX -> o_CMB  [arrowhead=tee, color="#C62828"];
+  o_MET_C -> o_TG [style=invis];
+  o_DIL_C -> o_TG [style=invis];
+  o_DRO_C -> o_SI [style=invis];
+  o_note -> o_SI [style=invis];
 
-    /* --- Cluster 5 (Inflammation) -> Cluster 3 --- */
-    nfkb_pathway         -> il6                  [label="NF-kB->IL-6"       color="#f57f17"];
-    nfkb_pathway         -> tnf_alpha            [label="NF-kB->TNF-a"     color="#f57f17"];
-    il6                  -> crp_elevation        [label="acute phase"       color="#f57f17"];
-    ros_production       -> nadph_oxidase        [label="Nox2 activated"    color="#f57f17"];
-    nadph_oxidase        -> mito_dysfunction     [label="ROS->mito stress"  color="#f57f17"];
-    mito_dysfunction     -> nlrp3_inflammasome   [label="DAMP release"      color="#f57f17"];
-    nlrp3_inflammasome   -> il6                  [label="IL-1b/IL-18->IL-6" color="#f57f17"];
-    macrophage_infiltration -> fibrotic_cytokines [label="M2->TGF-b/IL-13" color="#f57f17"];
-    fibrotic_cytokines   -> fibroblast_activation [label="pro-fibrotic"     color="#f57f17"];
-    ros_production       -> oxidative_ca_leak    [label="ROS->RyR2 oxidation" color="#f57f17"];
-    tnf_alpha            -> mmp_timp_imbalance   [label="MMP up, TIMP down" color="#f57f17"];
-    mmp_timp_imbalance   -> collagen_deposition  [label="ECM remodeling"    color="#f57f17"];
-    eat_adipose          -> eat_fibrosis_cytokines [label="paracrine EAT"   color="#f57f17"];
-    eat_fibrosis_cytokines -> atrial_fibrosis    [label="EAT->fibrosis"     color="#f57f17"];
-    eat_fibrosis_cytokines -> nfkb_pathway       [label="inflammatory sig"  color="#f57f17"];
-    il6                  -> atrial_fibrosis      [label="IL-6->fibrosis"    color="#f57f17"];
-    nfkb_pathway         -> camkii_overact       [label="inflamm->CaMKII"   color="#f57f17"];
-    ros_production       -> ina_channel          [label="ROS->INa down"     color="#f57f17"];
-    ros_production       -> serca_pump           [label="ROS->SERCA down"   color="#f57f17"];
-
-    /* --- Cluster 6 (Thromboembolism) --- */
-    lav_enlargement      -> virchow_stasis       [label="LA stasis"         color="#b71c1c"];
-    virchow_stasis       -> laa_thrombus         [label="LAA stasis"        color="#b71c1c"];
-    endothelial_dysfunction -> vwf              [label="endothelium->vWF"   color="#b71c1c"];
-    endothelial_dysfunction -> platelet_activation [label="->platelet act"  color="#b71c1c"];
-    hypercoagulable      -> thrombin_generation  [label="coag cascade"      color="#b71c1c"];
-    factor_xa            -> thrombin_generation  [label="Xa->thrombin"      color="#b71c1c"];
-    thrombin_generation  -> fibrin_clot          [label="fibrinogen->fibrin" color="#b71c1c"];
-    fibrin_clot          -> laa_thrombus         [label="clot in LAA"       color="#b71c1c"];
-    laa_thrombus         -> stroke_risk          [label="embolism risk"     color="#b71c1c"];
-    ddimer               -> hypercoagulable      [label="D-dimer marker"    color="#b71c1c" constraint=false];
-    chads2vasc_score     -> stroke_risk          [label="risk stratification" color="#b71c1c"];
-    atrial_fibrosis      -> endothelial_dysfunction [label="fibrosis->endo" color="#b71c1c"];
-    platelet_activation  -> thrombin_generation  [label="platelet->coag"    color="#b71c1c"];
-    vwf                  -> platelet_activation  [label="vWF->platelet"     color="#b71c1c"];
-
-    /* --- Cluster 7 (Rate Control Drugs) --- */
-    metoprolol_pk        -> metoprolol_beta1_block [label="PK->PD"          color="#f9a825"];
-    metoprolol_beta1_block -> av_node_slowing_rate [label="beta1 block->AV down" color="#f9a825"];
-    metoprolol_beta1_block -> adrenergic_trigger  [label="adrenergic trig down" color="#f9a825" style=dashed];
-    diltiazem_pk         -> diltiazem_ccb_av      [label="PK->PD"          color="#f9a825"];
-    diltiazem_ccb_av     -> ical_channel          [label="ICaL block AV"    color="#f9a825"];
-    diltiazem_ccb_av     -> av_node_slowing_rate  [label="AV node block"    color="#f9a825"];
-    digoxin_pk           -> digoxin_nakpump_inhib [label="PK->PD"          color="#f9a825"];
-    digoxin_nakpump_inhib -> nak_atpase           [label="NaK-ATPase inhib" color="#f9a825"];
-    digoxin_nakpump_inhib -> parasympathetic_tone [label="vagotonic"        color="#f9a825"];
-    ivabradine_pk        -> ivabradine_if_block   [label="PK->PD"          color="#f9a825"];
-    ivabradine_if_block  -> if_channel            [label="If block->HR down" color="#f9a825"];
-    av_node_slowing_rate -> heart_rate_control    [label="->HR control"    color="#f9a825"];
-    ivabradine_if_block  -> heart_rate_control    [label="->HR control"    color="#f9a825"];
-
-    /* --- Cluster 8 (Rhythm Control) --- */
-    flecainide_pk        -> flecainide_ina_block  [label="PK->PD"          color="#283593"];
-    flecainide_ina_block -> ina_channel           [label="INa block"        color="#283593"];
-    flecainide_ina_block -> conduction_velocity   [label="CV down"          color="#283593"];
-    propafenone_pk       -> propafenone_multichannel [label="PK->PD"       color="#283593"];
-    propafenone_multichannel -> ina_channel       [label="INa block"        color="#283593"];
-    propafenone_multichannel -> ikr_channel       [label="IKr block"        color="#283593"];
-    amiodarone_pk        -> amiodarone_multichannel [label="PK->PD"        color="#283593"];
-    amiodarone_multichannel -> ikr_channel        [label="IKr block"        color="#283593"];
-    amiodarone_multichannel -> iks_channel        [label="IKs block"        color="#283593"];
-    amiodarone_multichannel -> ina_channel        [label="INa block"        color="#283593"];
-    amiodarone_multichannel -> ical_channel       [label="ICaL block"       color="#283593"];
-    amiodarone_beta_block -> adrenergic_trigger   [label="beta block"       color="#283593" style=dashed];
-    dronedarone_pk       -> dronedarone_multichannel [label="PK->PD"       color="#283593"];
-    dronedarone_multichannel -> ikr_channel       [label="IKr block"        color="#283593"];
-    dronedarone_multichannel -> ina_channel       [label="INa block"        color="#283593"];
-    sotalol_pk           -> sotalol_ikr_beta      [label="PK->PD"          color="#283593"];
-    sotalol_ikr_beta     -> ikr_channel           [label="IKr block"        color="#283593"];
-    sotalol_ikr_beta     -> adrenergic_trigger    [label="beta block"       color="#283593" style=dashed];
-    vernakalant_pk       -> vernakalant_ina_ikur  [label="PK->PD"          color="#283593"];
-    vernakalant_ina_ikur -> ina_channel           [label="INa block (atrial)" color="#283593"];
-    vernakalant_ina_ikur -> ikur_channel          [label="IKur block"       color="#283593"];
-    dofetilide_pk        -> ikr_channel           [label="selective IKr down" color="#283593"];
-    aerp_shortening      -> af_recurrence         [label="AERP down->AF up" color="#283593"];
-    rotor_stabilization  -> af_burden             [label="rotors->burden"   color="#283593"];
-    flecainide_ina_block -> af_recurrence         [label="AF recur down"    color="#283593" style=dashed];
-    amiodarone_multichannel -> rhythm_maintenance [label="sinus maint up"   color="#283593"];
-    dronedarone_multichannel -> cv_hospitalization [label="CV admit down"   color="#283593"];
-
-    /* --- Cluster 9 (Anticoagulation) --- */
-    warfarin_pk          -> vkor_inhibition       [label="PK->PD"          color="#006064"];
-    vkor_inhibition      -> vitk_cycle            [label="VKORC1 inhib"    color="#006064"];
-    vitk_cycle           -> inr_monitoring        [label="->INR"           color="#006064"];
-    inr_monitoring       -> net_clinical_benefit  [label="therapeutic range" color="#006064"];
-    apixaban_pk          -> factor_xa_inhibition  [label="PK->PD"          color="#006064"];
-    rivaroxaban_pk       -> factor_xa_inhibition  [label="PK->PD"          color="#006064"];
-    edoxaban_pk          -> factor_xa_inhibition  [label="PK->PD"          color="#006064"];
-    dabigatran_pk        -> direct_thrombin_inhib [label="PK->PD"          color="#006064"];
-    factor_xa_inhibition -> factor_xa             [label="Xa down"         color="#006064" style=dashed];
-    direct_thrombin_inhib -> thrombin_generation  [label="thrombin down"   color="#006064" style=dashed];
-    factor_xa_inhibition -> net_clinical_benefit  [label="stroke down"     color="#006064"];
-    direct_thrombin_inhib -> net_clinical_benefit [label="stroke down"     color="#006064"];
-    chads2vasc_score     -> net_clinical_benefit  [label="anticoag decision" color="#006064"];
-
-    /* --- Cluster 10 (Clinical Outcomes) --- */
-    heart_rate_control   -> cv_hospitalization    [label="rate ctrl->admit down" color="#bf360c"];
-    heart_rate_control   -> exercise_tolerance    [label="exercise cap up"  color="#bf360c"];
-    net_clinical_benefit -> stroke_reduction      [label="DOAC effect"      color="#bf360c"];
-    stroke_risk          -> cv_mortality          [label="stroke->mort"     color="#bf360c"];
-    stroke_reduction     -> cv_mortality          [label="mortality down"   color="#bf360c" style=dashed];
-    rhythm_maintenance   -> qol_improvement       [label="SR->QoL up"      color="#bf360c"];
-    rhythm_maintenance   -> af_burden             [label="burden down"      color="#bf360c" style=dashed];
-    dccv_success         -> rhythm_maintenance    [label="post-DCCV"        color="#bf360c"];
-    af_burden            -> cv_hospitalization    [label="burden up->admit" color="#bf360c"];
-    af_recurrence        -> af_burden             [label="recurrence->burden" color="#bf360c"];
-    functional_status    -> qol_improvement       [label="NYHA->QoL"        color="#bf360c"];
-    exercise_tolerance   -> functional_status     [label="exercise->function" color="#bf360c"];
-    cv_mortality         -> functional_status     [label="mortality driver"  color="#bf360c"];
-    af_burden            -> sns_activation        [label="AF->SNS up"       color="#bf360c" constraint=false];
-    af_recurrence        -> heart_failure_comorbid [label="AF->HF"          color="#bf360c" constraint=false];
-
-    /* --- Cluster 11 (Comorbidities) --- */
-    htn_comorbid         -> raas_activation       [label="HTN->RAAS"        color="#4e342e"];
-    htn_comorbid         -> sac_stretch           [label="wall stress up"   color="#4e342e"];
-    htn_comorbid         -> lav_enlargement       [label="pressure overload" color="#4e342e"];
-    htn_comorbid         -> chads2vasc_score      [label="CHA2DS2 H=1"     color="#4e342e"];
-    heart_failure_comorbid -> anp_bnp             [label="HF->ANP/BNP up"  color="#4e342e"];
-    heart_failure_comorbid -> sns_activation      [label="HF->SNS up"      color="#4e342e"];
-    heart_failure_comorbid -> atrial_dilation     [label="LA pressure up"  color="#4e342e"];
-    heart_failure_comorbid -> chads2vasc_score    [label="CHA2DS2 C=1"    color="#4e342e"];
-    cad_comorbid         -> myocyte_apoptosis     [label="ischemia->apop"  color="#4e342e"];
-    cad_comorbid         -> chads2vasc_score      [label="CHA2DS2 V=1"    color="#4e342e"];
-    dm_comorbid          -> endothelial_dysfunction [label="AGE->endothel" color="#4e342e"];
-    dm_comorbid          -> ros_production        [label="glycation->ROS"  color="#4e342e"];
-    dm_comorbid          -> chads2vasc_score      [label="CHA2DS2 D=1"    color="#4e342e"];
-    ckd_comorbid         -> raas_activation       [label="CKD->RAAS up"   color="#4e342e"];
-    ckd_comorbid         -> warfarin_pk           [label="dose adjust"     color="#4e342e"];
-    valvular_disease     -> lav_enlargement       [label="volume overload" color="#4e342e"];
-    valvular_disease     -> atrial_dilation       [label="MR/MS->LA up"   color="#4e342e"];
-    osa_comorbid         -> adrenergic_trigger    [label="hypoxia->SNS up" color="#4e342e"];
-    osa_comorbid         -> ros_production        [label="IRI->ROS"        color="#4e342e"];
-    osa_comorbid         -> parasympathetic_tone  [label="arousal->vagal"  color="#4e342e"];
-    hyperthyroidism      -> adrenergic_trigger    [label="beta-AR sensitiv up" color="#4e342e"];
-    hyperthyroidism      -> if_channel            [label="T3->If up"       color="#4e342e"];
-    hyperthyroidism      -> serca_pump            [label="T3->SERCA up"    color="#4e342e"];
-    hyperthyroidism      -> chads2vasc_score      [label="thyroid AF risk" color="#4e342e"];
+  // link the narrative map to the ODE listing (dotted, no arrowhead)
+  paf_state -> o_PAF   [style=dotted, color="#0D47A1", arrowhead=none, label="state"];
+  fib_state -> o_FIB   [style=dotted, color="#0D47A1", arrowhead=none];
+  cox_state -> o_COX   [style=dotted, color="#0D47A1", arrowhead=none];
+  cte_state -> o_CTE   [style=dotted, color="#0D47A1", arrowhead=none];
 }

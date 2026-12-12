@@ -1,1320 +1,845 @@
-################################################################################
-## Atrial Fibrillation (AF) — Comprehensive QSP Model with mrgsolve
-## ============================================================
-## Version 2.0 — Improved ODE system (24 compartments), 6 scenarios,
-##               CHA2DS2-VASc stroke risk, electrical remodeling,
-##               anticoagulation PD, clinical-trial calibration notes
+## =============================================================================
+## Atrial Fibrillation (AF) — QSP mrgsolve model, version 2
+## 심방세동 정량적 시스템 약리학 모델 (v2, 2026-12-12 재검증 후 재구축)
 ##
-## Clinical Trial Calibration:
-##   AFFIRM  (Wyse 2002, NEJM 347:1825, PMID 12466506)
-##     • Rate vs rhythm control: mortality equivalent at ~3.5 yr
-##     • Rate-control target: HR <80 bpm (strict) or <110 bpm (lenient)
-##   RACE II (Van Gelder 2010, NEJM 362:1363, PMID 20231232)
-##     • Lenient rate control (<110 bpm) non-inferior to strict (<80 bpm)
-##     • Primary outcome HR calibration: HR0_AF → 140 bpm, target ~95 bpm
-##   ARISTOTLE (Granger 2011, NEJM 365:981, PMID 21870978)
-##     • Apixaban 5 mg BID vs warfarin: stroke RRR 21%, major bleeding RRR 31%
-##     • Annual stroke rate warfarin arm: 1.60 %/yr → Apixaban: 1.27 %/yr
-##     • Anti-FXa IC50 calibrated to give ~65 % FXa inhibition at Css
-##   RE-LY   (Connolly 2009, NEJM 361:1139, PMID 19717844)
-##     • Dabigatran 150 mg BID: stroke RRR 34 % vs warfarin
-##     • (Dabigatran not modelled here but informs anticoag. magnitude)
-##   ENGAGE-AF (Giugliano 2013, NEJM 369:2093, PMID 24251359)
-##     • Edoxaban 60 mg QD: stroke RRR 21 % vs warfarin
-##     • Provides cross-validation for anti-FXa PD model
+## v1 (2026-06) never ran: 17 compartments listed in $CAPTURE stopped mcode();
+## once patched, the parameter IL6_0 clashed with the IL6 initial value and
+## Cp_METRO_ng was declared twice. Patched to run, the untreated arm crashed
+## (no dosing records), ERP fell to its 100 ms floor and AF burden to 99.9 % in
+## every rate-control arm, amiodarone drove ERP to its 320 ms ceiling and QTc
+## to 505 ms, QTc of all non-amiodarone arms sat on a 380 ms floor, and
+## apixaban changed stroke risk only through an unanchored 0.65 multiplier.
+## See af_validation_report.md.
 ##
-## PK Parameters (literature sources):
-##   Amiodarone : Siddoway 2003 (Clin Pharmacokinet); Chow 1996
-##   Apixaban   : Frost 2013 (Clin Pharmacokinet); ARISTOTLE PK substudy
-##   Metoprolol : Bengtsson 1983 (Br J Clin Pharmacol); MERIT-HF PK data
+## v2 design
+##   * Time in HOURS. PK per hour; long-term disease rates are written per
+##     YEAR (or per DAY) and divided inside $ODE.
+##   * Rhythm: each virtual patient has a probability of being in AF (PAF).
+##     Sustained episodes start at rate  lambda x p_sust(SI)  and stop at rate
+##     KT1 x exp(-BT (SI - 1)), where SI is a substrate index
+##       SI = (LA / 40 mm) x fibrosis factor / relative wavelength
+##     and wavelength = ERP x conduction velocity. AF shortens ERP through a
+##     reversible electrical-remodelling state ER (hours-days: "AF begets AF");
+##     fibrosis and LA size change over years. Class III drugs (amiodarone,
+##     sotalol, dronedarone) lengthen ERP; pulmonary-vein isolation removes
+##     a fraction of triggers. After cardioversion (event: PAF -> 0, SRF -> 1)
+##     SRF is the probability of no recurrence yet.
+##   * Rate: ventricular rate in AF = VR0 x prod(1 - Emax_i C_i/(EC50_i + C_i))
+##     (independent action at the AV node) for metoprolol, diltiazem, digoxin,
+##     dronedarone, sotalol, amiodarone.
+##   * Coagulation: S-warfarin inhibits synthesis of factors II, VII, X
+##     (turnover with their own half-lives); INR from factor levels; apixaban
+##     inhibits thrombin generation (Emax), anti-Xa activity is linear in
+##     concentration. Aspirin irreversibly acetylates platelet COX-1, which
+##     recovers with platelet turnover.
+##   * Outcomes are integrated hazards (per patient): thrombo-embolism (TE =
+##     ischaemic stroke + systemic embolism), intracranial haemorrhage (ICH,
+##     used as haemorrhagic stroke) and major bleeding. TE has a cardio-
+##     embolic part that scales with AF burden and is suppressed by thrombin-
+##     generation inhibition, and a non-cardioembolic part that is suppressed
+##     much less. Bleeding rises with thrombin-generation suppression and,
+##     separately, with factor VII depletion (warfarin only), which is how
+##     the model reproduces the lower ICH on a factor-Xa inhibitor.
 ##
-## ODE Compartments (24 total):
-##   Drug PK  (7): GI_AMIO, C1_AMIO, C2_AMIO, GI_APIX, C1_APIX,
-##                 GI_METRO, C1_METRO
-##   Disease PD (17): AF_BURDEN, ERP, LAsize, Fibrosis, FXa_activity,
-##                    Thrombin, HR_AF, Stroke_risk, QTc, NE, AngII, ROS,
-##                    SMAD23, IL6, BNP, Ca_i, IKr
+## Parameter tags: [LIT] literature value · [CAL] fitted to a target listed in
+##   af_validate() · [ASSUMED] modelling assumption, not identifiable here.
 ##
-## Authors: Claude Code Routine (CCR) | Date: 2026-06-21
-################################################################################
+## Usage:  source("af_mrgsolve_model.R")  -> defines the model and functions.
+##         Rscript af_mrgsolve_model.R    -> scenarios + validation; writes
+##         af_calibration.csv, af_scenarios.csv (and prints a summary).
+## =============================================================================
 
-library(mrgsolve)
-library(ggplot2)
-library(dplyr)
-library(tidyr)
-library(gridExtra)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-# ==============================================================================
-# mrgsolve MODEL DEFINITION
-# ==============================================================================
-
-af_model_code <- '
+af_code <- '
 $PROB
-Atrial Fibrillation — Comprehensive QSP Model v2.0
-===================================================
-24-compartment ODE system:
-  PK  : Amiodarone 3-cmt + Apixaban 2-cmt + Metoprolol 2-cmt  (7 cmts)
-  PD  : AF burden, ERP, LA size, fibrosis, FXa, thrombin, HR,
-        stroke risk, QTc, NE, AngII, ROS, SMAD2/3, IL-6,
-        BNP, intracellular Ca2+, IKr current              (17 cmts)
+Atrial fibrillation QSP model v2 (time unit: hour)
 
-Calibrated: AFFIRM | RACE II | ARISTOTLE | RE-LY | ENGAGE-AF
+$PARAM
+// ---- patient --------------------------------------------------------------
+BW      = 75     // kg
+CRCL    = 70     // mL/min, creatinine clearance
+LAD0    = 45     // mm, left-atrial diameter in sinus rhythm at t = 0
+FIB0    = 0.18   // LGE-MRI fibrosis fraction at t = 0 (DECAAF stage 2 = 0.10-0.20)
+LAMBDA  = 0.091   // AF triggers per day that could start a sustained episode (individual)
+VR0     = 95     // bpm, 24-h mean ventricular rate in AF without AV-nodal drugs [ASSUMED]
+HRSR    = 70     // bpm, sinus rate without drugs [ASSUMED]
+H0      = 4.0    // %/y, untreated thrombo-embolism rate at AF burden 1 (CHA2DS2-VASc based)
+HB      = 1.0    // %/y, major bleeding rate without antithrombotic therapy
+HI      = 0.22   // %/y, intracranial haemorrhage without antithrombotic therapy
+ABL_T   = 1e9    // h, time of pulmonary-vein isolation (1e9 = never)
+PAF_FIX = -1     // if >= 0, AF burden used for stroke risk is fixed at this value (trial emulation)
 
-$PARAM @annotated
-// ===========================================================================
-// AMIODARONE PK  (3-compartment; Siddoway 2003, Clin Pharmacokinet)
-// ===========================================================================
-// ka_AMIO : very slow oral absorption (t_abs ~ 11 h); Chow 1996
-// CL_AMIO : apparent oral CL 3–5 L/h (predominantly hepatic)
-// V1_AMIO : small central volume — highly lipophilic molecule
-// V2_AMIO : enormous fat/tissue depot → Vss ~5000 L, t1/2 40-55 days
-// k12_AMIO / k21_AMIO calibrated so steady-state Cp ≈ 1-2.5 µg/mL
-// ===========================================================================
-ka_AMIO  : 0.06   : Amiodarone absorption rate (1/h)  [t_abs~11h]
-CL_AMIO  : 3.5    : Amiodarone apparent clearance (L/h)
-V1_AMIO  : 40     : Amiodarone central volume (L)
-V2_AMIO  : 4200   : Amiodarone fat/tissue depot (L)  [Vss~5000L]
-k12_AMIO : 0.020  : Central→depot transfer (1/h)
-k21_AMIO : 0.0002 : Depot→central transfer (1/h)  [slow re-equilibration]
-F_AMIO   : 0.46   : Amiodarone oral bioavailability (46 %)
+// ---- amiodarone (3-cmt) ---------------------------------------------------
+FA_A    = 0.50   // oral bioavailability [LIT Latini 1984: 0.22-0.86]
+KA_A    = 0.25   // 1/h [ASSUMED, Tmax 3-7 h]
+CL_A    = 5.0    // L/h, chronic apparent clearance [CAL: Css ~1 mg/L on 200 mg/day]
+V1_A    = 100    // L [ASSUMED]
+Q2_A    = 30     // L/h
+V2_A    = 1500   // L, well-perfused tissue
+Q3_A    = 3.0    // L/h
+V3_A    = 6000   // L, adipose depot -> terminal t1/2 ~ 40-60 d [LIT Holt 1983]
 
-// ===========================================================================
-// APIXABAN PK  (2-compartment; Frost 2013, Clin Pharmacokinet)
-// ===========================================================================
-// ka_APIX  : rapid absorption, Tmax ~3 h
-// CL_APIX  : 3.3 L/h; renal only ~27 % of total CL
-// V1_APIX  : ~21 L central; t1/2 ~12 h
-// F_APIX   : 50 % (dose-independent up to 10 mg)
-// IC50_APIX_FXa = 75 ng/mL (0.075 µg/mL) per ARISTOTLE anti-FXa substudy
-// At Css_avg ~120 ng/mL: inhibition ~62 % → matches ARISTOTLE 65 % reduction
-// ===========================================================================
-ka_APIX  : 1.2    : Apixaban absorption rate (1/h)  [Tmax~3h]
-CL_APIX  : 3.3    : Apixaban clearance (L/h)
-V1_APIX  : 21     : Apixaban central volume (L)
-F_APIX   : 0.50   : Apixaban bioavailability (50 %)
+// ---- sotalol (1-cmt, renal) -----------------------------------------------
+FA_S    = 0.95   // [LIT label 90-100 %]
+KA_S    = 0.8    // 1/h
+CL_S    = 7.5    // L/h at CrCl 90 mL/min (scaled linearly with CrCl) [LIT]
+V_S     = 130    // L -> t1/2 ~ 12 h [LIT]
 
-// ===========================================================================
-// METOPROLOL PK  (2-compartment; Bengtsson 1983, Br J Clin Pharmacol)
-// ===========================================================================
-// ka_METRO : fast absorption, Tmax ~1-2 h
-// CL_METRO : 65 L/h — extensive first-pass; F = 40 %
-// V1_METRO : 290 L (widely distributed)
-// t1/2 ~3.5 h; HR_IC50 = 50 ng/mL (Regardh 1980)
-// ===========================================================================
-ka_METRO : 1.5    : Metoprolol absorption rate (1/h)  [Tmax~1h]
-CL_METRO : 65     : Metoprolol apparent clearance (L/h)
-V1_METRO : 290    : Metoprolol central volume (L)
-F_METRO  : 0.40   : Metoprolol bioavailability (40 %)
+// ---- dronedarone (1-cmt) --------------------------------------------------
+FA_D    = 0.15   // with food [LIT Naccarelli 2024: fasted ~2-3x lower]
+KA_D    = 0.3    // 1/h, Tmax 3-6 h
+CL_D    = 50     // L/h
+V_D     = 1200   // L -> t1/2 ~ 17 h [LIT label 13-19 h]
 
-// ===========================================================================
-// AMIODARONE PD PARAMETERS
-// ===========================================================================
-// Amiodarone blocks IKr, INa, ICaL → ERP prolongation ("class III+I+IV")
-// IC50 for ERP: ~0.5 µg/mL (Kodama 1997, Cardiovasc Res)
-// Emax_ERP 0.35 → at Css ~2 µg/mL: +25 % ERP prolongation → AF termination
-// IC50 for HR: ~1.0 µg/mL (mild negative chronotropy via Ca2+ block)
-// ===========================================================================
-IC50_AMIO_ERP  : 0.50  : Amiodarone EC50 for ERP prolongation (µg/mL)
-Emax_AMIO_ERP  : 0.35  : Amiodarone max fractional ERP increase
-IC50_AMIO_HR   : 1.00  : Amiodarone IC50 for HR reduction (µg/mL)
-Emax_AMIO_HR   : 0.45  : Amiodarone max fractional HR reduction
-IC50_AMIO_IKr  : 0.30  : Amiodarone IC50 for IKr block (µg/mL)
-Emax_AMIO_IKr  : 0.85  : Amiodarone max IKr inhibition
-IC50_AMIO_Ca   : 0.80  : Amiodarone IC50 for ICaL block (µg/mL)
-Emax_AMIO_Ca   : 0.60  : Amiodarone max ICaL inhibition
+// ---- metoprolol succinate (extended release) ------------------------------
+FA_M    = 0.40   // [LIT Regardh 1980; ER ~77 % of IR]
+KA_M    = 0.12   // 1/h, slow release
+CL_M    = 60     // L/h [LIT]
+V_M     = 290    // L [LIT]
 
-// ===========================================================================
-// METOPROLOL PD PARAMETERS
-// ===========================================================================
-// Beta-1 selective blocker; HR_IC50 = 50 ng/mL (Regardh 1980)
-// Emax 0.40 → at Css_avg ~60 ng/mL: ~33 % HR reduction
-// AFFIRM rate-control arm: mean HR reduction ~34 bpm from ~138 to ~104 bpm
-// ===========================================================================
-IC50_METRO_HR  : 50    : Metoprolol IC50 for HR reduction (ng/mL)
-Emax_METRO_HR  : 0.40  : Metoprolol max fractional HR reduction
+// ---- diltiazem CD ----------------------------------------------------------
+FA_L    = 0.40   // [LIT]
+KA_L    = 0.15   // 1/h, CD formulation
+CL_L    = 50     // L/h
+V_L     = 300    // L
 
-// ===========================================================================
-// APIXABAN PD PARAMETERS
-// ===========================================================================
-// Anti-FXa IC50 = 75 ng/mL = 0.075 µg/mL (ARISTOTLE PK/PD substudy)
-// At Css_avg ~120 ng/mL (0.12 µg/mL): inhibition = 0.95*0.12/(0.075+0.12) = 58 %
-// ARISTOTLE: apixaban reduced stroke 21 % → fed into stroke_risk ODE
-// ===========================================================================
-IC50_APIX_FXa  : 0.075 : Apixaban IC50 for FXa inhibition (µg/mL)
-Emax_APIX_FXa  : 0.95  : Apixaban max fractional FXa inhibition
+// ---- digoxin (2-cmt) -------------------------------------------------------
+FA_G    = 0.70   // [LIT]
+KA_G    = 1.0    // 1/h
+CLNR_G  = 2.0    // L/h non-renal [ASSUMED]
+CLR_G   = 0.066  // L/h per mL/min CrCl (renal) [LIT order]
+V1_G    = 50     // L
+Q_G     = 30     // L/h
+V2_G    = 400    // L
 
-// ===========================================================================
-// CHA2DS2-VASc STROKE RISK MODEL
-// ===========================================================================
-// Annual stroke rate calibrated to ARISTOTLE control arm:
-//   Warfarin  : 1.60 %/year (PMID 21870978)
-//   Apixaban  : 1.27 %/year → RRR 21 %
-// CHA2DS2-VASc score → baseline rate per Lip 2010 (Chest 137:263)
-// Score 0→0.0 %/yr; 1→1.3; 2→2.2; 3→3.2; 4→4.0; 5→6.7; ≥6→9.8
-// Default patient: CHF(1)+HTN(1)+Age65(1)+Diabetes(1) → score=4 → 4.0 %/yr
-// ===========================================================================
-CHA2DS2_score  : 4.0   : Baseline CHA2DS2-VASc score (integer 0-9)
-kStroke_base   : 0.040 : Baseline annual stroke rate (events/yr, score=4)
-kStroke_Thr    : 0.030 : Thrombin contribution to stroke risk (/unit/yr)
-kStroke_AF     : 0.025 : AF burden contribution to stroke risk (fraction*yr)
+// ---- apixaban (2-cmt, apparent oral parameters) ---------------------------
+KA_X    = 0.45   // 1/h [CAL Tmax ~3 h]
+CL_X    = 3.05   // L/h apparent (reference NVAF patient) [CAL ARISTOTLE Cmin/Cmax]
+VC_X    = 40     // L apparent [CAL]
+Q_X     = 1.0    // L/h
+VP_X    = 10     // L
+FREN_X  = 0.27   // renal share of CL [LIT]
+ANTIXA  = 0.0159 // IU/mL anti-FXa per ng/mL [LIT Byon 2017]
 
-// ===========================================================================
-// AF DISEASE MODEL PARAMETERS
-// ===========================================================================
-AF0            : 0.60  : Baseline AF burden (fraction 0-1; persistent AF)
-ERP0           : 175   : Baseline atrial ERP (ms; shortened by remodeling)
-LA0            : 4.5   : Baseline LA diameter (cm; dilated at 4.5 cm)
-Fib0           : 0.22  : Baseline fibrosis score (0-1; moderate)
-HR0_AF         : 140   : Baseline ventricular rate during AF (bpm, untreated)
-QTc0           : 410   : Baseline QTc interval (ms)
-BNP0           : 320   : Baseline BNP (pg/mL; elevated in persistent AF)
+// ---- S-warfarin ------------------------------------------------------------
+FS_W    = 0.5    // S-enantiomer share of racemic dose (F ~ 1)
+KA_W    = 1.0    // 1/h
+CL_W    = 0.30   // L/h S-warfarin [LIT order; t1/2 ~ 30 h]
+V_W     = 13.5   // L
+IC50_W  = 0.141  // mg/L S-warfarin for 50 % factor-synthesis inhibition [CAL INR 2.5 on 5 mg/day]
+DDI_AW  = 0.40   // max fractional fall of warfarin and digoxin CL with amiodarone [ASSUMED size, LIT direction]
+EC50_AW = 1.0    // mg/L amiodarone for half of that DDI [ASSUMED]
 
-// Electrical remodeling
-kAF_remod      : 0.005 : AF→ERP shortening rate (1/day; "AF begets AF")
-kERP_fib       : 15    : Fibrosis-mediated ERP shortening (ms/unit_fib)
-kIKr_ERP       : 30    : IKr contribution to ERP (ms/unit_IKr)
+// ---- aspirin ---------------------------------------------------------------
+FA_P    = 0.50   // [LIT]
+KA_P    = 2.0    // 1/h
+CL_P    = 35     // L/h (to salicylate) -> t1/2 ~ 15 min
+V_P     = 10     // L
+KACET   = 2.6    // L/mg/h, irreversible acetylation of platelet COX-1 [CAL ~95 % per 81 mg dose]
+KPLT    = 0.10   // 1/day, platelet turnover [LIT ~10 days lifespan]
 
-// Structural remodeling
-kfib           : 0.0008 : Baseline fibrosis progression rate (1/day)
-kAngII_fib     : 0.003  : AngII→fibrosis (1/day/relative_unit)
-kROS_fib       : 0.002  : ROS→fibrosis (1/day/relative_unit)
-kSMAD_fib      : 0.003  : SMAD2/3→fibrosis (1/day/relative_unit)
-kLA_grow       : 0.0003 : LA growth rate driven by AF burden (cm/day/unit)
+// ---- coagulation factors ---------------------------------------------------
+THF2    = 60     // h, factor II half-life [LIT]
+THF7    = 6      // h, factor VII [LIT]
+THF10   = 40     // h, factor X [LIT]
+BINR    = 0.761  // INR = (F2 F7 F10)^(-BINR/3)  -> INR 2.5 at 30 % activity [ASSUMED]
+KINR_X  = 0.0006 // INR rise per ng/mL apixaban [ASSUMED from Frost 2013 1.6x at 50 mg]
+IC50_TG = 50.2     // ng/mL apixaban for 50 % thrombin-generation inhibition [CAL AVERROES]
 
-// Sympathetic/neurohormonal
-NE0            : 1.10  : Baseline NE (slightly elevated in AF)
-kNE_decay      : 0.10  : NE natural decay rate (1/h)
-AngII0         : 1.20  : Baseline AngII (elevated in AF with HTN)
-ROS0           : 1.30  : Baseline ROS (elevated by mitochondrial uncoupling)
+// ---- electrophysiology / substrate ----------------------------------------
+ERPSR   = 250    // ms, atrial ERP in sinus rhythm (reference) [LIT order]
+DER     = 0.30   // fractional ERP shortening at full electrical remodelling [LIT Wijffels 1995 order]
+KERON   = 1.0    // 1/day, onset of electrical remodelling while in AF [LIT goat: within 24 h]
+KEROFF  = 0.35   // 1/day, reversal in sinus rhythm (t1/2 ~2 d) [LIT Yu 1999: gradual over 4 d]
+CCV     = 0.50   // conduction slowing per unit fibrosis fraction [ASSUMED]
+CFIB    = 2.0    // fibrosis anchoring factor per unit fibrosis [ASSUMED]
+SI50    = 1.538   // SI with 50 % chance that a triggered episode sustains [CAL]
+SW      = 0.08   // logistic width [ASSUMED]
+KT1     = 70    // 1/day, termination rate of a sustained episode at SI = 1 [CAL]
+BT      = 14     // steepness of termination vs SI [CAL]
+KOFFMAX = 24     // 1/day, fastest termination of a sustained episode (~1 h) [ASSUMED]
+EMAX_ERP= 0.35   // max fractional ERP prolongation by class III drugs [ASSUMED]
+EC50_EA = 1.04    // mg/L amiodarone [CAL SAFE-T]
+EC50_ES = 1.85    // mg/L sotalol [CAL SAFE-T]
+EC50_ED = 0.67   // mg/L dronedarone [CAL EURIDIS/ADONIS]
+ABL_EFF = 0.976  // fraction of triggers removed by pulmonary-vein isolation [CAL EARLY-AF hazard ratio]
+KFIB    = 0.0298 // 1/y, fibrosis progression rate constant [CAL CARAF]
+AFIB    = 2.0    // relative acceleration of fibrosis while in AF [ASSUMED]
+FMAX    = 0.60   // fibrosis ceiling
+DLAF    = 4.0    // mm, extra LA diameter at AF burden 1 [ASSUMED]
+DLFIB   = 20     // mm LA per unit fibrosis gain [ASSUMED]
+TLA     = 120    // days, LA remodelling time constant [ASSUMED]
 
-// Inflammatory
-IL6_0          : 1.40  : Baseline IL-6 (elevated in AF)
-SMAD_base      : 0.60  : Baseline SMAD2/3 activity
+// ---- rate control ----------------------------------------------------------
+EMAX_AV = 0.50   // max fractional fall of AF ventricular rate per drug [ASSUMED]
+EC50_M  = 38.6     // ng/mL metoprolol [CAL Farshi 1999]
+EC50_L  = 164    // ng/mL diltiazem [CAL Farshi 1999]
+EC50_G  = 2.06    // ng/mL digoxin [CAL Farshi 1999]
+EC50_DV = 0.286   // mg/L dronedarone [CAL EURIDIS ventricular rate]
+EC50_SV = 2.0    // mg/L sotalol [ASSUMED]
+EC50_AV = 2.0    // mg/L amiodarone [ASSUMED]
 
-// Coagulation
-FXa0           : 1.00  : Baseline FXa activity (relative units)
-Thrombin0      : 1.00  : Baseline thrombin (relative units)
-kThr_FXa       : 0.80  : FXa→thrombin conversion rate
+// ---- QTc (illustrative; not calibrated) ------------------------------------
+QTC0    = 420    // ms
+SQ_A    = 15     // ms per mg/L amiodarone [ASSUMED]
+SQ_S    = 15     // ms per mg/L sotalol [ASSUMED]
+SQ_D    = 100    // ms per mg/L dronedarone [ASSUMED]
 
-// Ca2+/ion channel
-Ca_i0          : 1.00  : Baseline intracellular Ca2+ (relative units)
-IKr0           : 1.00  : Baseline IKr current (relative units)
+// ---- outcome hazards -------------------------------------------------------
+WCE     = 0.75   // cardio-embolic share of TE at burden 1 [ASSUMED]
+B0      = 0.0   // relative cardio-embolic risk at AF burden -> 0 [CAL ARTESiA aspirin]
+BEXP    = 0.329  // burden exponent: risk ~ burden^0.33 [CAL ARTESiA aspirin arm]
+GAM     = 1.263  // TE ~ (thrombin generation)^GAM [CAL ARISTOTLE ischaemic HR]
+RHO     = 0.25   // anticoagulant effect on non-cardioembolic TE, relative [ASSUMED]
+EASA    = 0.267   // TE reduction at full COX-1 inhibition [CAL Hart 2007 aspirin]
+KMB     = 1.787    // major bleeding per unit thrombin-generation suppression [CAL ARTESiA]
+KV      = 0.683    // major bleeding per unit factor VII depletion [CAL ARISTOTLE]
+KI      = 0.119    // ICH per unit thrombin-generation suppression [CAL AVERROES]
+KIV     = 1.373    // ICH per unit factor VII depletion [CAL ARISTOTLE]
+KASA    = 0.30   // bleeding increase at full COX-1 inhibition [ASSUMED]
 
-$CMT @annotated
-// ---- Drug PK (7 compartments) ----
-GI_AMIO    : Amiodarone gut absorption (mg)
-C1_AMIO    : Amiodarone central plasma (mg)
-C2_AMIO    : Amiodarone fat/tissue depot (mg)
-GI_APIX    : Apixaban gut absorption (mg)
-C1_APIX    : Apixaban central plasma (mg)
-GI_METRO   : Metoprolol gut absorption (mg)
-C1_METRO   : Metoprolol central plasma (mg)
+// ---- NT-proBNP (illustrative) ----------------------------------------------
+NTP_SR  = 250    // pg/mL in sinus rhythm at 70 bpm [ASSUMED]
 
-// ---- Disease PD (17 compartments) ----
-AF_BURDEN  : AF fractional burden (0–1)
-ERP        : Atrial effective refractory period (ms)
-LAsize     : Left atrial diameter (cm)
-Fibrosis   : Atrial fibrosis score (0–1)
-FXa_act    : Free factor-Xa activity (relative units)
-Thrombin   : Thrombin concentration (relative units)
-HR_AF      : Ventricular rate during AF (bpm)
-Stroke_risk : Annualised stroke risk (%/year)
-QTc        : Corrected QT interval (ms)
-NE         : Norepinephrine / sympathetic tone (relative units)
-AngII      : Angiotensin II (relative units)
-ROS        : Reactive oxygen species (relative units)
-SMAD23     : SMAD2/3 phosphorylation (relative units)
-IL6        : Interleukin-6 (relative units)
-BNP        : Brain natriuretic peptide (pg/mL)
-Ca_i       : Intracellular Ca2+ overload (relative units)
-IKr        : IKr repolarising current (relative units)
+$CMT
+AMI_GUT AMI_C AMI_P AMI_D
+SOT_GUT SOT_C
+DRO_GUT DRO_C
+MET_GUT MET_C
+DIL_GUT DIL_C
+DIG_GUT DIG_C DIG_P
+APX_GUT APX_C APX_P
+WAR_GUT WAR_C
+ASA_GUT ASA_C COX
+F2 F7 F10
+PAF ER FIB LAD SRF
+CTE CICH CMB CAF
 
 $MAIN
-// ---- Initial Conditions ----
-// Set disease states to represent a patient with established persistent AF,
-// moderate left atrial dilation, and moderate fibrosis at baseline.
-if(NEWIND <= 1) {
-  AF_BURDEN_0   = AF0;
-  ERP_0         = ERP0;
-  LAsize_0      = LA0;
-  Fibrosis_0    = Fib0;
-  FXa_act_0     = FXa0;
-  Thrombin_0    = Thrombin0;
-  HR_AF_0       = HR0_AF;
-  Stroke_risk_0 = kStroke_base * 100.0;  // convert fraction/yr → %/yr
-  QTc_0         = QTc0;
-  NE_0          = NE0;
-  AngII_0       = AngII0;
-  ROS_0         = ROS0;
-  SMAD23_0      = SMAD_base;
-  IL6_0         = IL6_0;
-  BNP_0         = BNP0;
-  Ca_i_0        = Ca_i0;
-  IKr_0         = IKr0;
-}
+F_AMI_GUT = FA_A;
+F_SOT_GUT = FA_S;
+F_DRO_GUT = FA_D;
+F_MET_GUT = FA_M;
+F_DIL_GUT = FA_L;
+F_DIG_GUT = FA_G;
+F_WAR_GUT = FS_W;
+F_ASA_GUT = FA_P;
+// initial values of COX, F2, F7, F10, SRF (= 1), FIB (= FIB0) and the rhythm
+// states are set from R (af_init) so that they can differ per patient.
 
 $ODE
-// ============================================================
-// SECTION 1 — DRUG PLASMA CONCENTRATIONS (µg/mL or ng/mL)
-// ============================================================
+// ---------------- concentrations ----------------
+double CA   = AMI_C / V1_A;                       // mg/L
+double CS   = SOT_C / V_S;                        // mg/L
+double CD   = DRO_C / V_D;                        // mg/L
+double CM   = MET_C / V_M * 1000.0;               // ng/mL
+double CL_  = DIL_C / V_L * 1000.0;               // ng/mL
+double CG   = DIG_C / V1_G * 1000.0;              // ng/mL (ug/L)
+double CX   = APX_C / VC_X * 1000.0;              // ng/mL
+double CW   = WAR_C / V_W;                        // mg/L S-warfarin
+double CP   = ASA_C / V_P;                        // mg/L aspirin
 
-// Amiodarone (µg/mL)
-double Cp_AMIO      = C1_AMIO / V1_AMIO;
+// ---------------- PK ----------------
+double ddi = 1.0 - DDI_AW * CA / (EC50_AW + CA);
+dxdt_AMI_GUT = -KA_A * AMI_GUT;
+dxdt_AMI_C   =  KA_A * AMI_GUT - CL_A * CA - Q2_A * (CA - AMI_P / V2_A) - Q3_A * (CA - AMI_D / V3_A);
+dxdt_AMI_P   =  Q2_A * (CA - AMI_P / V2_A);
+dxdt_AMI_D   =  Q3_A * (CA - AMI_D / V3_A);
 
-// Apixaban (µg/mL for PD; multiply × 1000 for ng/mL display)
-double Cp_APIX_ug   = C1_APIX  / V1_APIX;
+double CLS = CL_S * CRCL / 90.0;
+dxdt_SOT_GUT = -KA_S * SOT_GUT;
+dxdt_SOT_C   =  KA_S * SOT_GUT - CLS * CS;
 
-// Metoprolol (ng/mL for PD)
-double Cp_METRO_ng  = C1_METRO / V1_METRO * 1000.0;
+dxdt_DRO_GUT = -KA_D * DRO_GUT;
+dxdt_DRO_C   =  KA_D * DRO_GUT - CL_D * CD;
 
-// ============================================================
-// SECTION 2 — PHARMACODYNAMIC EFFECTS (Hill equation, n=1)
-// ============================================================
+dxdt_MET_GUT = -KA_M * MET_GUT;
+dxdt_MET_C   =  KA_M * MET_GUT - CL_M * MET_C / V_M;
 
-// --- Amiodarone effects ---
-// ERP prolongation
-double E_AMIO_ERP = Emax_AMIO_ERP * Cp_AMIO / (IC50_AMIO_ERP + Cp_AMIO);
+dxdt_DIL_GUT = -KA_L * DIL_GUT;
+dxdt_DIL_C   =  KA_L * DIL_GUT - CL_L * DIL_C / V_L;
 
-// Heart rate slowing (class IV-like; secondary to class III)
-double E_AMIO_HR  = Emax_AMIO_HR  * Cp_AMIO / (IC50_AMIO_HR  + Cp_AMIO);
+double CLG = (CLNR_G + CLR_G * CRCL) * ddi;
+dxdt_DIG_GUT = -KA_G * DIG_GUT;
+dxdt_DIG_C   =  KA_G * DIG_GUT - CLG * DIG_C / V1_G - Q_G * (DIG_C / V1_G - DIG_P / V2_G);
+dxdt_DIG_P   =  Q_G * (DIG_C / V1_G - DIG_P / V2_G);
 
-// IKr block (Kv11.1/hERG; "reverse use-dependence")
-double E_AMIO_IKr = Emax_AMIO_IKr * Cp_AMIO / (IC50_AMIO_IKr + Cp_AMIO);
+double CLX = CL_X * ((1.0 - FREN_X) + FREN_X * CRCL / 80.0);
+dxdt_APX_GUT = -KA_X * APX_GUT;
+dxdt_APX_C   =  KA_X * APX_GUT - CLX * APX_C / VC_X - Q_X * (APX_C / VC_X - APX_P / VP_X);
+dxdt_APX_P   =  Q_X * (APX_C / VC_X - APX_P / VP_X);
 
-// ICaL (L-type Ca2+ channel) block → reduces Ca2+ overload
-double E_AMIO_Ca  = Emax_AMIO_Ca  * Cp_AMIO / (IC50_AMIO_Ca  + Cp_AMIO);
+dxdt_WAR_GUT = -KA_W * WAR_GUT;
+dxdt_WAR_C   =  KA_W * WAR_GUT - CL_W * ddi * CW;
 
-// --- Metoprolol effects ---
-// HR reduction (beta-1 blockade)
-double E_METRO_HR = Emax_METRO_HR * Cp_METRO_ng / (IC50_METRO_HR + Cp_METRO_ng);
+dxdt_ASA_GUT = -KA_P * ASA_GUT;
+dxdt_ASA_C   =  KA_P * ASA_GUT - CL_P * CP;
+dxdt_COX     =  KPLT / 24.0 * (1.0 - COX) - KACET * CP * COX;
 
-// --- Apixaban effects ---
-// FXa inhibition (direct anti-Xa)
-double E_APIX_FXa = Emax_APIX_FXa * Cp_APIX_ug / (IC50_APIX_FXa + Cp_APIX_ug);
+// ---------------- coagulation ----------------
+double IW = CW / (IC50_W + CW);
+dxdt_F2  = log(2.0) / THF2  * ((1.0 - IW) - F2);
+dxdt_F7  = log(2.0) / THF7  * ((1.0 - IW) - F7);
+dxdt_F10 = log(2.0) / THF10 * ((1.0 - IW) - F10);
+double TGX  = 1.0 - CX / (IC50_TG + CX);                          // apixaban
+double TGREL = sqrt(fmax(F2, 1e-6) * fmax(F10, 1e-6)) * TGX;       // relative thrombin generation
+double SUPP = 1.0 - TGREL;
+double COXI = 1.0 - COX;
 
-// --- Combined HR reduction (additive with ceiling) ---
-// Bloch interaction model (Greco): combined = E1+E2 - E1*E2 (independence)
-double HR_red_combined = E_AMIO_HR + E_METRO_HR - E_AMIO_HR * E_METRO_HR;
-if(HR_red_combined > 0.82) HR_red_combined = 0.82;  // max 82 % reduction (safety cap)
+// ---------------- electrophysiology / substrate ----------------
+double EA = CA / (EC50_EA + CA);
+double ES = CS / (EC50_ES + CS);
+double ED = CD / (EC50_ED + CD);
+double EERP = EMAX_ERP * (1.0 - (1.0 - EA) * (1.0 - ES) * (1.0 - ED));
+double WL  = (1.0 - DER * ER) * (1.0 + EERP) * (1.0 - CCV * FIB) / (1.0 - CCV * 0.10);
+double SI  = (LAD / 40.0) * (1.0 + CFIB * FIB) / (1.0 + CFIB * 0.10) / WL;
+double PS  = 1.0 / (1.0 + exp(-(SI - SI50) / SW));
+double ablf = (SOLVERTIME >= ABL_T) ? (1.0 - ABL_EFF) : 1.0;
+double KON  = LAMBDA * ablf * PS / 24.0;                          // 1/h
+double kof0 = KT1 * exp(-BT * (SI - 1.0));
+double KOFF = kof0 / (1.0 + kof0 / KOFFMAX) / 24.0;               // 1/h, saturates at KOFFMAX
+dxdt_PAF = KON * (1.0 - PAF) - KOFF * PAF;
+dxdt_ER  = KERON / 24.0 * PAF * (1.0 - ER) - KEROFF / 24.0 * (1.0 - PAF) * ER;
+dxdt_SRF = -KON * SRF;
+dxdt_FIB = KFIB / 8766.0 * (1.0 + AFIB * PAF) * (FMAX - FIB);
+double LADT = LAD0 + DLAF * PAF + DLFIB * (FIB - FIB0);
+dxdt_LAD = (LADT - LAD) / (TLA * 24.0);
+dxdt_CAF = PAF;
 
-// ============================================================
-// SECTION 3 — DRUG PK ODEs
-// ============================================================
-
-// ---- Amiodarone 3-compartment PK ----
-// Note: extremely long t1/2 (40-55 days) due to huge fat depot (V2=4200 L)
-// Loading dose 400mg BID × 4 weeks to saturate depot, then 200mg/day maintenance
-// Calibrated to Css ~1.5 µg/mL (therapeutic range: 1.0–2.5 µg/mL)
-double ke_AMIO = CL_AMIO / V1_AMIO;
-
-dxdt_GI_AMIO = -ka_AMIO * GI_AMIO;
-dxdt_C1_AMIO =  F_AMIO * ka_AMIO * GI_AMIO
-                 - ke_AMIO  * C1_AMIO
-                 - k12_AMIO * C1_AMIO
-                 + k21_AMIO * C2_AMIO;
-dxdt_C2_AMIO =  k12_AMIO * C1_AMIO - k21_AMIO * C2_AMIO;
-
-// ---- Apixaban 2-compartment PK ----
-// Css_avg ~120 ng/mL at 5 mg BID → FXa inhibition ~62 %
-// Matches ARISTOTLE PK substudy (trough anti-Xa ~1.3 IU/mL)
-double ke_APIX = CL_APIX / V1_APIX;
-
-dxdt_GI_APIX = -ka_APIX * GI_APIX;
-dxdt_C1_APIX =  F_APIX * ka_APIX * GI_APIX - ke_APIX * C1_APIX;
-
-// ---- Metoprolol 2-compartment PK ----
-// Css_avg ~80 ng/mL at 50 mg BID → HR reduction ~38 %
-// AFFIRM rate-control: HR reduced from 138 → ~97 bpm (target <110)
-double ke_METRO = CL_METRO / V1_METRO;
-
-dxdt_GI_METRO = -ka_METRO * GI_METRO;
-dxdt_C1_METRO =  F_METRO * ka_METRO * GI_METRO - ke_METRO * C1_METRO;
-
-// ============================================================
-// SECTION 4 — ION CHANNEL & CALCIUM ODEs
-// ============================================================
-
-// ---- IKr (hERG) repolarising current ----
-// Amiodarone blocks IKr → reduces repolarisation reserve → prolongs APD/ERP
-// Baseline IKr = 1.0; Ca2+ overload further down-regulates IKr expression
-// kd/kp: degradation / production of IKr channels (half-life ~24 h)
-double kp_IKr = 0.030;      // production (1/h)
-double kd_IKr = 0.030;      // degradation (1/h)
-// AF-induced down-regulation of IKr (electrical remodeling; Bosch 1999)
-double IKr_downreg = 0.10 * AF_BURDEN;
-// Amiodarone block
-double IKr_drug_block = E_AMIO_IKr * IKr;
-dxdt_IKr = kp_IKr * (1.0 - IKr_downreg) * IKr0 - kd_IKr * IKr - IKr_drug_block;
-if(IKr < 0.05) dxdt_IKr = 0;
-
-// ---- Intracellular Ca2+ overload ----
-// AF → rapid rates → reduced Ca2+ reuptake (SERCA down-regulation)
-// Amiodarone (ICaL block) reduces Ca2+ overload
-// ROS oxidises RyR2 → spontaneous Ca2+ release (diastolic leak)
-double Ca_influx   = 0.05 * AF_BURDEN * (1.0 + 0.3 * ROS);   // RyR2 leak
-double Ca_extrusion = 0.08 * Ca_i;                             // NCX + SERCA
-double Ca_AMIO_blk  = E_AMIO_Ca * 0.04 * Ca_i;               // ICaL block → less entry
-dxdt_Ca_i = Ca_influx - Ca_extrusion - Ca_AMIO_blk
-             + 0.01 * (Ca_i0 - Ca_i);   // homeostatic baseline
-if(Ca_i < 0.2) dxdt_Ca_i = 0;
-
-// ============================================================
-// SECTION 5 — ELECTRICAL REMODELING ODEs
-// ============================================================
-
-// ---- Atrial ERP (ms) ----
-// "AF begets AF" via progressive ERP shortening (electrical remodeling):
-//   - Rapid atrial rates → IKr down-regulation, Ca2+ overload → shorter APD
-//   - Fibrosis creates conduction barriers → shortened functional refractory period
-// Amiodarone reverses remodeling by prolonging ERP via IKr block + ICaL block
-// Calibrated: untreated persistent AF → ERP drifts from 175 → ~160 ms over 1 yr
-//             AFFIRM amiodarone arm → ERP increases to ~220 ms at 6 months
-double ERP_baseline_drift = ERP0 - kERP_fib * Fibrosis - kIKr_ERP * (IKr0 - IKr);
-double dERP_remodel = -kAF_remod / 24.0 * AF_BURDEN * ERP;   // /24 = per hour
-double dERP_drug    =  E_AMIO_ERP * ERP0 / 720.0;             // slow accumulation
-double dERP_homeo   = -0.0002 * (ERP - ERP_baseline_drift);   // return toward structural baseline
-dxdt_ERP = dERP_remodel + dERP_drug + dERP_homeo;
-if(ERP < 100) dxdt_ERP = 0;   // physiological floor
-if(ERP > 320) dxdt_ERP = 0;   // physiological ceiling
-
-// ---- AF Burden (fraction 0–1) ----
-// Logistic-type dynamics with ERP as the governing variable:
-//   Short ERP → high probability of reentry → high AF burden
-//   ERP > ~220 ms → reentry wavelength too long → AF terminates
-// AF self-perpetuates through remodeling ("AF begets AF"; Wijffels 1995)
-// Fibrosis creates permanent structural substrate → irreversible component
-// Calibrated: AFFIRM rhythm arm — AF-free survival ~50 % at 5 yr with amiodarone
-double ERP_mid    = 210.0;    // ERP at which reentry probability is 50 %
-double ERP_slope  = 18.0;     // steepness of logistic function
-// P(AF | ERP) — logistic: high when ERP short, low when ERP long
-double P_AF_ERP   = 1.0 / (1.0 + exp((ERP - ERP_mid) / ERP_slope));
-double Fib_AF_amp = 1.0 + 1.8 * Fibrosis;   // fibrosis amplifies AF substrate
-double NE_AF_amp  = 1.0 + 0.25 * (NE - 1.0); // adrenergic trigger
-// Inflow: transition to AF (new AF episodes per hour)
-double kAF_in   = 0.004 * P_AF_ERP * Fib_AF_amp * NE_AF_amp;
-// Outflow: spontaneous termination (short AF episodes in paroxysmal AF)
-double kAF_out  = 0.002 * (1.0 - P_AF_ERP) / Fib_AF_amp;
-dxdt_AF_BURDEN = kAF_in * (1.0 - AF_BURDEN) - kAF_out * AF_BURDEN;
-if(AF_BURDEN < 0.0) dxdt_AF_BURDEN = 0.0;
-if(AF_BURDEN > 1.0) dxdt_AF_BURDEN = 0.0;
-
-// ---- Left Atrial Size (cm diameter) ----
-// LA dilation driven by AF burden (volume/pressure overload) and fibrosis
-// Amiodarone indirectly reduces LA size if it terminates AF
-// Calibrated: AFFIRM — mean LA diameter ~4.6 cm at enrollment;
-//             rhythm control associated with smaller LA over time
-// Rate of LA enlargement ~0.1–0.2 mm/month in untreated persistent AF
-double kLA_in  = kLA_grow / 24.0 * AF_BURDEN * (1.0 + 0.5 * Fibrosis);
-double kLA_out = 0.00005 / 24.0;   // very slow reverse remodeling if AF terminated
-double LA_max  = 7.0;               // physiological ceiling (severe dilation)
-dxdt_LAsize = kLA_in * (LA_max - LAsize) - kLA_out * (LAsize - LA0);
-if(LAsize < 3.5)  dxdt_LAsize = 0;   // floor at normal LA size
-if(LAsize > LA_max) dxdt_LAsize = 0;
-
-// ============================================================
-// SECTION 6 — STRUCTURAL REMODELING ODEs
-// ============================================================
-
-// ---- Atrial Fibrosis (0–1 score) ----
-// Driven by: AngII (RAAS activation), ROS, TGF-β/SMAD2/3 signalling
-// Very slow process — years to decades
-// Calibrated: AF patients show ~20–30 % fibrosis on LGE-MRI;
-//             rate of fibrosis ~ doubled in untreated AF vs sinus rhythm
-// No direct drug reversal modelled (irreversible in this timeframe)
-double kFib_in  = kfib / 24.0 * (AngII * kAngII_fib + ROS * kROS_fib + SMAD23 * kSMAD_fib);
-double kFib_out = 0.00004 / 24.0;   // negligible natural regression
-dxdt_Fibrosis = kFib_in * (1.0 - Fibrosis) - kFib_out * Fibrosis;
-if(Fibrosis < 0.0) dxdt_Fibrosis = 0.0;
-if(Fibrosis > 1.0) dxdt_Fibrosis = 0.0;
-
-// ---- Angiotensin II (relative units) ----
-// RAAS activation in AF (Reil 2012): AngII rises ~20-50 % above normal
-// Feeds fibrosis and promotes atrial enlargement
-double AngII_stim = 0.02 / 24.0 * AF_BURDEN * (2.2 - AngII);
-double AngII_decay = 0.05 / 24.0 * (AngII - AngII0);
-dxdt_AngII = AngII_stim - AngII_decay;
-if(AngII < 0.5) dxdt_AngII = 0;
-
-// ---- Reactive Oxygen Species (relative units) ----
-// Mitochondrial ROS overproduction during rapid atrial pacing (Mihm 2001)
-// NOX2 activation by AngII (Heymes 2003)
-// ROS amplifies fibrosis and further impairs SERCA → Ca2+ dysregulation
-double ROS_prod  = 0.015 / 24.0 * AF_BURDEN * AngII * (2.5 - ROS);
-double ROS_decay = 0.04  / 24.0 * (ROS - ROS0);
-dxdt_ROS = ROS_prod - ROS_decay;
-if(ROS < 0.5) dxdt_ROS = 0;
-
-// ---- SMAD2/3 (TGF-β signalling, relative units) ----
-// TGF-β1/AngII activate SMAD2/3 → pro-fibrotic gene expression
-// SMAD3 phosphorylation measured in AF atrial biopsies (Khan 2011)
-double SMAD_stim  = 0.03 / 24.0 * AngII * (1.8 - SMAD23);
-double SMAD_decay = 0.02 / 24.0 * (SMAD23 - SMAD_base);
-dxdt_SMAD23 = SMAD_stim - SMAD_decay;
-if(SMAD23 < 0.1) dxdt_SMAD23 = 0;
-
-// ---- IL-6 (inflammatory marker, relative units) ----
-// Inflammation in AF: serum IL-6 elevated ~2-3 × in persistent AF (Chung 2001)
-// Drives macrophage infiltration and fibroblast activation
-double IL6_stim  = 0.01 / 24.0 * AF_BURDEN * (3.5 - IL6);
-double IL6_decay = 0.03 / 24.0 * (IL6 - IL6_0);
-dxdt_IL6 = IL6_stim - IL6_decay;
-if(IL6 < 0.5) dxdt_IL6 = 0;
-
-// ============================================================
-// SECTION 7 — NEUROHORMONAL ODE
-// ============================================================
-
-// ---- Norepinephrine / sympathetic tone (relative units) ----
-// AF → impaired cardiac output → sympatho-adrenal activation
-// NE rises with worsening AF burden; elevated NE triggers AF via adrenergic receptors
-// Metoprolol / amiodarone reduce NE-mediated HR response (not NE itself)
-double NE_stim  = 0.01 / 1.0 * AF_BURDEN * (2.2 - NE);    // per hour
-double NE_decay = kNE_decay * (NE - NE0);                    // per hour
-dxdt_NE = NE_stim - NE_decay;
-if(NE < 0.5) dxdt_NE = 0;
-
-// ============================================================
-// SECTION 8 — HAEMODYNAMIC ODE
-// ============================================================
-
-// ---- Heart Rate during AF (bpm) ----
-// Uncontrolled persistent AF → HR ~130-160 bpm (AV node filter, max 200-220 bpm)
-// Rate control target: <110 bpm (lenient, RACE II) or <80 bpm (strict, AFFIRM)
-// AFFIRM calibration: metoprolol 50-100 mg BID → HR 105 ± 15 bpm at 2 yr
-double HR_base_AF = HR0_AF * (1.0 + 0.20 * (NE - 1.0));  // NE increases HR
-double HR_target  = HR_base_AF * (1.0 - HR_red_combined);
-if(HR_target < 45) HR_target = 45;   // physiological floor
-double k_HR_adapt = 0.05;            // 1/h adaptation speed
-dxdt_HR_AF = k_HR_adapt * (HR_target - HR_AF);
-
-// ---- BNP (pg/mL) ----
-// BNP rises with AF-induced wall stress (LA volume overload) and HR
-// Clinical: BNP > 200 pg/mL common in persistent AF; predicts cardioversion success
-// AFFIRM: BNP elevated, correlates with LA size
-double BNP_target = BNP0 + 80.0 * AF_BURDEN + 1.5 * (LAsize - LA0) * 100.0
-                    + 0.8 * (HR_AF - 100.0);
-if(BNP_target < 50) BNP_target = 50;
-dxdt_BNP = 0.01 * (BNP_target - BNP);
-
-// ============================================================
-// SECTION 9 — COAGULATION CASCADE ODEs
-// ============================================================
-
-// ---- FXa Activity (relative units) ----
-// AF creates prothrombotic state: stasis (LAA), endothelial dysfunction, platelet activation
-// Virchow triad activation in AF (Watson 2009, Lip 1994)
-// Apixaban directly inhibits free FXa (direct anti-Xa)
-// Calibrated: apixaban Css → ~62 % FXa inhibition (ARISTOTLE anti-FXa substudy)
-double FXa_prod   = 0.10 / 24.0 * AF_BURDEN * (1.0 + 0.4 * Thrombin);
-double FXa_clear  = 0.15 / 24.0 * FXa_act;
-double FXa_inhib  = E_APIX_FXa * FXa_act * 0.20 / 24.0;  // apixaban direct inhibition
-double FXa_homeo  = 0.05 / 24.0 * (FXa0 - FXa_act);       // homeostatic production
-dxdt_FXa_act = FXa_prod - FXa_clear - FXa_inhib + FXa_homeo;
-if(FXa_act < 0.05) dxdt_FXa_act = 0;
-
-// ---- Thrombin (relative units) ----
-// Generated by FXa (prothrombinase complex); cleared by antithrombin III
-// Thrombin feeds back to activate more FXa (coagulation cascade amplification)
-// AF → stasis in LAA → thrombus formation → stroke risk
-double Thr_prod  = kThr_FXa * FXa_act * AF_BURDEN / 24.0;
-double Thr_clear = 0.20 / 24.0 * Thrombin;
-dxdt_Thrombin = Thr_prod - Thr_clear + 0.02 / 24.0 * (Thrombin0 - Thrombin);
-if(Thrombin < 0.1) dxdt_Thrombin = 0;
-
-// ============================================================
-// SECTION 10 — STROKE RISK ODE  (CHA2DS2-VASc model)
-// ============================================================
-// Annual stroke risk modelled as:
-//   Stroke_risk = base_rate(CHA2DS2-VASc) × Thrombin × AF_burden_modifier
-//               × (1 - anticoagulation_effect)
-//
-// CHA2DS2-VASc score → base annual rate (Lip 2010, Chest):
-//   Score 0 → 0 %/yr; 1 → 1.3; 2 → 2.2; 3 → 3.2; 4 → 4.0; 5 → 6.7; 6+ → 9.8
-// Default patient: score 4 → base 4.0 %/yr
-//
-// Calibration checks:
-//   ARISTOTLE warfarin arm: 1.60 %/yr (achieved score ~2.1 mean)
-//   ARISTOTLE apixaban arm: 1.27 %/yr → RRR 21 % (model should reproduce)
-//   ENGAGE-AF edoxaban arm: ~1.18 %/yr vs warfarin 1.50 %/yr
-//
-// Anticoagulation effect: proportional to FXa inhibition (reduces thrombin→clot)
-double anticoag_effect = E_APIX_FXa * 0.65;  // max 65 % stroke RRR (ARISTOTLE upper bound)
-// AF burden modifier: risk higher with more time in AF
-double AF_risk_mod    = 0.5 + 0.8 * AF_BURDEN;  // 0.5 at AF=0, 1.3 at AF=1
-// Thrombotic amplification
-double Thr_risk_mod   = 1.0 + kStroke_Thr * (Thrombin - 1.0);
-if(Thr_risk_mod < 0.1) Thr_risk_mod = 0.1;
-// Instantaneous annual stroke rate (%/yr)
-double stroke_inst = kStroke_base * 100.0 * AF_risk_mod * Thr_risk_mod
-                     * (1.0 - anticoag_effect);
-if(stroke_inst < 0.1) stroke_inst = 0.1;
-// Stroke_risk compartment tracks the running annual risk estimate
-dxdt_Stroke_risk = 0.005 * (stroke_inst - Stroke_risk);   // slow adaptation (daily update)
-
-// ============================================================
-// SECTION 11 — QTc SAFETY ODE
-// ============================================================
-// QTc prolongation by amiodarone via IKr block + APD prolongation
-// Target QTc: 410 ms baseline; amiodarone → 440-480 ms (acceptable if < 500 ms)
-// Torsade de pointes (TdP) risk increases when QTc > 500 ms
-// Calibrated: amiodarone 200 mg/day → QTc increase ~30-50 ms at steady state
-double QTc_IKr_effect = kIKr_ERP * 0.8 * (1.0 - IKr);    // IKr block → QTc prolongation
-double QTc_ERP_couple = 0.50 * (ERP - ERP0);              // ERP-QTc coupling
-double QTc_target     = QTc0 + QTc_IKr_effect + QTc_ERP_couple;
-if(QTc_target < 380) QTc_target = 380;
-dxdt_QTc = 0.01 * (QTc_target - QTc);
+// ---------------- outcomes ----------------
+double PB  = (PAF_FIX >= 0.0) ? PAF_FIX : PAF;
+double BUR = B0 + (1.0 - B0) * pow(fmax(PB, 0.0), BEXP);
+double hTE = H0 / 100.0 / 8766.0 * (WCE * BUR * pow(TGREL, GAM) + (1.0 - WCE) * pow(TGREL, GAM * RHO)) * (1.0 - EASA * COXI);
+double hMB = HB / 100.0 / 8766.0 * (1.0 + KMB * SUPP) * (1.0 + KV * (1.0 - F7)) * (1.0 + KASA * COXI);
+double hIC = HI / 100.0 / 8766.0 * (1.0 + KI * SUPP) * (1.0 + KIV * (1.0 - F7)) * (1.0 + KASA * COXI);
+dxdt_CTE  = hTE;
+dxdt_CICH = hIC;
+dxdt_CMB  = hMB;
 
 $TABLE
-// ============================================================
-// OUTPUT / DERIVED VARIABLES
-// ============================================================
-
-// Drug concentrations for display
-double Cp_AMIO_out   = C1_AMIO  / V1_AMIO;            // µg/mL
-double Cp_APIX_ng    = C1_APIX  / V1_APIX  * 1000.0;  // ng/mL (ARISTOTLE units)
-double Cp_METRO_ng   = C1_METRO / V1_METRO * 1000.0;   // ng/mL
-double Cp_AMIO_depot = C2_AMIO  / V2_AMIO;             // µg/mL (fat compartment)
-
-// PD effect outputs
-double AntiXa_pct    = E_APIX_FXa * 100.0;            // % FXa inhibition
-double HR_reduct_pct = HR_red_combined * 100.0;        // % HR reduction
-
-// Derived biomarkers
-double LA_volume_mL  = 4.0/3.0 * 3.14159 * pow(LAsize/2.0, 3.0) * 1000.0; // ellipsoid approx (mL)
-double CRP_proxy     = IL6 * 3.2;              // C-reactive protein proxy (mg/L)
-double NTproBNP_prox = BNP * 8.5;             // NT-proBNP proxy (pg/mL)
-
-// Safety flags (0/1)
-double QTc_warn      = (QTc > 470) ? 1.0 : 0.0;   // QTc > 470 ms → safety warning
-double QTc_alert     = (QTc > 500) ? 1.0 : 0.0;   // QTc > 500 ms → high TdP risk
-double HR_controlled = (HR_AF < 110) ? 1.0 : 0.0; // Rate control achieved (<110 bpm, RACE II)
-double HR_strict_ctl = (HR_AF < 80)  ? 1.0 : 0.0; // Strict rate control (<80 bpm, AFFIRM)
+double CA_  = AMI_C / V1_A;
+double CS_  = SOT_C / V_S;
+double CD_  = DRO_C / V_D;
+double EA_  = CA_ / (EC50_EA + CA_);
+double ES_  = CS_ / (EC50_ES + CS_);
+double ED_  = CD_ / (EC50_ED + CD_);
+double EERP_ = EMAX_ERP * (1.0 - (1.0 - EA_) * (1.0 - ES_) * (1.0 - ED_));
+double ERP_ms = ERPSR * (1.0 - DER * ER) * (1.0 + EERP_);
+double WL_  = (1.0 - DER * ER) * (1.0 + EERP_) * (1.0 - CCV * FIB) / (1.0 - CCV * 0.10);
+double SI_  = (LAD / 40.0) * (1.0 + CFIB * FIB) / (1.0 + CFIB * 0.10) / WL_;
+double PSUST = 1.0 / (1.0 + exp(-(SI_ - SI50) / SW));
+double AMI_mgL = CA_;
+double SOT_mgL = CS_;
+double DRO_ngmL = CD_ * 1000.0;
+double MET_ngmL = MET_C / V_M * 1000.0;
+double DIL_ngmL = DIL_C / V_L * 1000.0;
+double DIG_ngmL = DIG_C / V1_G * 1000.0;
+double APX_ngmL = APX_C / VC_X * 1000.0;
+double SW_mgL   = WAR_C / V_W;
+double ASA_mgL  = ASA_C / V_P;
+double AXA = ANTIXA * APX_ngmL;
+double INR = pow(fmax(F2 * F7 * F10, 1e-9), -BINR / 3.0) * (1.0 + KINR_X * APX_ngmL);
+double TG  = sqrt(fmax(F2, 1e-6) * fmax(F10, 1e-6)) * (1.0 - APX_ngmL / (IC50_TG + APX_ngmL));
+double TXB2 = 100.0 * COX;
+double av = (1.0 - EMAX_AV * MET_ngmL / (EC50_M + MET_ngmL)) *
+            (1.0 - EMAX_AV * DIL_ngmL / (EC50_L + DIL_ngmL)) *
+            (1.0 - EMAX_AV * DIG_ngmL / (EC50_G + DIG_ngmL)) *
+            (1.0 - EMAX_AV * CD_ / (EC50_DV + CD_)) *
+            (1.0 - EMAX_AV * CS_ / (EC50_SV + CS_)) *
+            (1.0 - EMAX_AV * CA_ / (EC50_AV + CA_));
+double VR = VR0 * av;
+double sr = (1.0 - 0.3 * MET_ngmL / (EC50_M + MET_ngmL)) * (1.0 - 0.2 * CS_ / (EC50_SV + CS_)) *
+            (1.0 - 0.15 * CA_ / (EC50_AV + CA_)) * (1.0 - 0.1 * DIL_ngmL / (EC50_L + DIL_ngmL));
+double HR = PAF * VR + (1.0 - PAF) * HRSR * sr;
+double QTC = QTC0 + SQ_A * CA_ + SQ_S * CS_ + SQ_D * CD_;
+double NTPROBNP = NTP_SR * (1.0 + 1.5 * PAF) * exp(0.008 * (HR - 70.0));
+double BURDEN = PAF * 100.0;
+double TE_cum  = 100.0 * (1.0 - exp(-CTE));
+double ICH_cum = 100.0 * (1.0 - exp(-CICH));
+double MB_cum  = 100.0 * (1.0 - exp(-CMB));
 
 $CAPTURE
-AF_BURDEN ERP LAsize Fibrosis FXa_act Thrombin HR_AF Stroke_risk
-QTc NE AngII ROS SMAD23 IL6 BNP Ca_i IKr
-Cp_AMIO_out Cp_APIX_ng Cp_METRO_ng Cp_AMIO_depot
-AntiXa_pct HR_reduct_pct LA_volume_mL CRP_proxy NTproBNP_prox
-QTc_warn QTc_alert HR_controlled HR_strict_ctl
+ERP_ms SI_ PSUST AMI_mgL SOT_mgL DRO_ngmL MET_ngmL DIL_ngmL DIG_ngmL APX_ngmL SW_mgL ASA_mgL
+AXA INR TG TXB2 VR HR QTC NTPROBNP BURDEN TE_cum ICH_cum MB_cum
 '
 
-# ==============================================================================
-# COMPILE MODEL
-# ==============================================================================
+## Population constants from calibration (see af_validate)
+AF_LAMBDA_POP <- 0.091   # median trigger rate (per day), persistent AF [CAL SAFE-T placebo]
+AF_LAMBDA_PAROX <- 0.534  # median trigger rate (per day), paroxysmal/recent AF [CAL EURIDIS/ADONIS placebo]
+AF_OMEGA_W    <- 0.427   # SD of log warfarin exposure at a fixed dose [CAL ARISTOTLE TTR 62 %]
+AF_TRIALS <- list(H0_AR = 3.52, H0_AV = 4.83, HB_AR = 0.921, HB_ART = 0.732, HI_AR = 0.220)  # trial baselines [CAL]
 
-cat("Compiling AF QSP model (24-compartment ODE system)...\n")
-af_mod <- mcode("AF_QSP_v2", af_model_code)
-cat("Model compiled successfully.\n\n")
+af_mod <- mcode_cache("af_qsp_v2", af_code, quiet = TRUE)
+af_cmt <- setNames(seq_along(names(init(af_mod))), names(init(af_mod)))
 
-# ==============================================================================
-# HELPER FUNCTIONS
-# ==============================================================================
+## ---------------------------------------------------------------------------
+## Dosing helpers
+## ---------------------------------------------------------------------------
+## A regimen is a list of rows: list(drug, mg, start_day, n_days, ii_h)
+af_drug_cmt <- c(amio = "AMI_GUT", sotalol = "SOT_GUT", dronedarone = "DRO_GUT",
+                 metoprolol = "MET_GUT", diltiazem = "DIL_GUT", digoxin = "DIG_GUT",
+                 apixaban = "APX_GUT", warfarin = "WAR_GUT", aspirin = "ASA_GUT")
+af_default_ii <- c(amio = 24, sotalol = 12, dronedarone = 12, metoprolol = 24, diltiazem = 24,
+                   digoxin = 24, apixaban = 12, warfarin = 24, aspirin = 24)
 
-#' Build dosing event dataframe for a given scenario
-#'
-#' @param scenario Character string: one of S1–S6
-#' @param t_max_days Simulation duration in days
-#' @return data.frame compatible with mrgsolve events argument
-build_events <- function(scenario, t_max_days = 730) {
-  t_max_h <- t_max_days * 24
-
-  ev_list <- list()
-
-  # ---- Metoprolol 50 mg BID (every 12 h) ----
-  # Scenarios: S2 (rate only), S5 (rate + anticoag)
-  if (scenario %in% c("S2_rate_metro", "S5_metro_apix")) {
-    t_metro <- seq(0, t_max_h - 1, by = 12)
-    ev_list[["metro"]] <- data.frame(
-      time = t_metro,
-      cmt  = 6,       # GI_METRO compartment index
-      amt  = 50,      # 50 mg
-      evid = 1,
-      ii   = 0,
-      addl = 0
-    )
-  }
-
-  # ---- Amiodarone: loading (400 mg BID × 28 days) then maintenance (200 mg/day) ----
-  # Clinical practice: load to saturate fat depot rapidly; then 200 mg/day maintenance
-  # Scenarios: S3 (rhythm only), S6 (rhythm + anticoag)
-  if (scenario %in% c("S3_rhythm_amio", "S6_amio_apix")) {
-    # Loading phase: 400 mg BID × 28 days
-    t_load <- seq(0, 28 * 24 - 12, by = 12)
-    ev_load <- data.frame(
-      time = t_load,
-      cmt  = 1,       # GI_AMIO compartment index
-      amt  = 400,     # 400 mg per dose
-      evid = 1,
-      ii   = 0,
-      addl = 0
-    )
-    # Maintenance phase: 200 mg once daily from day 29
-    t_maint <- seq(28 * 24, t_max_h - 1, by = 24)
-    ev_maint <- data.frame(
-      time = t_maint,
-      cmt  = 1,
-      amt  = 200,
-      evid = 1,
-      ii   = 0,
-      addl = 0
-    )
-    ev_list[["amio"]] <- rbind(ev_load, ev_maint)
-  }
-
-  # ---- Apixaban 5 mg BID (every 12 h) ----
-  # Scenarios: S4 (anticoag only), S5 (rate + anticoag), S6 (rhythm + anticoag)
-  if (scenario %in% c("S4_apix_only", "S5_metro_apix", "S6_amio_apix")) {
-    t_apix <- seq(0, t_max_h - 1, by = 12)
-    ev_list[["apix"]] <- data.frame(
-      time = t_apix,
-      cmt  = 4,       # GI_APIX compartment index
-      amt  = 5,       # 5 mg per dose
-      evid = 1,
-      ii   = 0,
-      addl = 0
-    )
-  }
-
-  # No treatment: return a dummy zero-dose event
-  if (length(ev_list) == 0) {
-    return(data.frame(time = 0, cmt = 1, amt = 0, evid = 0, ii = 0, addl = 0))
-  }
-
-  ev_all <- do.call(rbind, ev_list)
-  ev_all <- ev_all[order(ev_all$time), ]
-  return(ev_all)
+af_regimen <- function(...) {
+  rows <- list(...)
+  if (length(rows) == 1 && is.list(rows[[1]]) && is.list(rows[[1]][[1]])) rows <- rows[[1]]
+  rows
 }
 
-# ==============================================================================
-# SIMULATION SETTINGS
-# ==============================================================================
+af_events <- function(reg, cv_day = NULL) {
+  ev <- NULL
+  for (r in reg) {
+    drug <- r[[1]]; mg <- r[[2]]; st <- r[[3]]; nd <- r[[4]]
+    ii <- if (length(r) >= 5) r[[5]] else af_default_ii[[drug]]
+    if (mg <= 0 || nd <= 0) next
+    n <- floor(nd * 24 / ii)
+    e <- data.frame(time = st * 24, cmt = af_cmt[[af_drug_cmt[[drug]]]], amt = mg, evid = 1,
+                    ii = ii, addl = max(n - 1, 0))
+    ev <- rbind(ev, e)
+  }
+  if (!is.null(cv_day)) {
+    for (d in cv_day) {
+      ev <- rbind(ev, data.frame(time = d * 24, cmt = af_cmt[["PAF"]], amt = 0, evid = 8, ii = 0, addl = 0),
+                  data.frame(time = d * 24, cmt = af_cmt[["SRF"]], amt = 1, evid = 8, ii = 0, addl = 0))
+    }
+  }
+  if (is.null(ev)) return(NULL)
+  ev[order(ev$time), ]
+}
 
-# 2-year follow-up (730 days); output every 8 h
-t_max_days <- 730
-dt_h       <- 8
-sim_times  <- seq(0, t_max_days * 24, by = dt_h)
+## Equilibrium of the fast rhythm states (PAF, ER) for a patient without drugs,
+## with fibrosis/LA frozen. Used to start natural-history runs at a fixed point.
+af_rhythm_eq <- function(p) {
+  g <- function(x) {
+    PAF <- x; ER <- if (PAF <= 0) 0 else p$KERON * PAF / (p$KERON * PAF + p$KEROFF * (1 - PAF))
+    LAD <- p$LAD0 + p$DLAF * PAF
+    WL <- (1 - p$DER * ER) * (1 - p$CCV * p$FIB0) / (1 - p$CCV * 0.10)
+    SI <- (LAD / 40) * (1 + p$CFIB * p$FIB0) / (1 + p$CFIB * 0.10) / WL
+    PS <- 1 / (1 + exp(-(SI - p$SI50) / p$SW))
+    kon <- p$LAMBDA * PS; k0 <- p$KT1 * exp(-p$BT * (SI - 1)); koff <- k0 / (1 + k0 / p$KOFFMAX)
+    kon / (kon + koff) - PAF
+  }
+  ## take the highest-burden root reachable from the current state (hysteresis)
+  xs <- seq(0, 1, length.out = 401); gv <- sapply(xs, g)
+  roots <- c()
+  for (i in seq_len(length(xs) - 1)) if (sign(gv[i]) != sign(gv[i + 1])) roots <- c(roots, uniroot(g, xs[i + 0:1])$root)
+  if (!length(roots)) roots <- if (gv[1] < 0) 0 else 1
+  roots
+}
 
-# Initial conditions: established persistent AF patient
-# CHA2DS2-VASc = 4 (CHF + HTN + age 68 + diabetes; no prior stroke)
-# AFFIRM enrollment characteristics: mean age 69.7 yr, 60% male
-init_vals <- c(
-  GI_AMIO     = 0,
-  C1_AMIO     = 0,
-  C2_AMIO     = 0,
-  GI_APIX     = 0,
-  C1_APIX     = 0,
-  GI_METRO    = 0,
-  C1_METRO    = 0,
-  AF_BURDEN   = 0.60,   # persistent AF: 60 % of time in AF
-  ERP         = 175,    # shortened ERP (normal ~200-220 ms; persistent AF ~170-180 ms)
-  LAsize      = 4.5,    # dilated LA (normal <4.0 cm; AFFIRM mean ~4.6 cm)
-  Fibrosis    = 0.22,   # moderate fibrosis (~22 %; LGE-MRI stage 2-3)
-  FXa_act     = 1.00,
-  Thrombin    = 1.00,
-  HR_AF       = 138,    # rapid ventricular rate (AFFIRM: mean ~138 bpm at enroll.)
-  Stroke_risk = 4.00,   # %/yr (CHA2DS2-VASc score = 4 → 4.0 %/yr)
-  QTc         = 410,    # mildly prolonged at baseline
-  NE          = 1.10,
-  AngII       = 1.20,
-  ROS         = 1.30,
-  SMAD23      = 0.60,
-  IL6         = 1.40,
-  BNP         = 320,    # elevated BNP (pg/mL); AFFIRM mean ~290 pg/mL
-  Ca_i        = 1.10,   # mildly elevated intracellular Ca2+
-  IKr         = 0.90    # mildly down-regulated IKr (electrical remodeling)
-)
+af_par <- function(par = list()) {
+  p <- as.list(param(af_mod))
+  p[names(par)] <- par
+  p
+}
 
-# ==============================================================================
-# SCENARIO DEFINITIONS
-# ==============================================================================
-# 6 scenarios based on AFFIRM, RACE II, ARISTOTLE trial arms:
-#
-#   S1 — Natural history (no treatment): AFFIRM untreated subgroup
-#   S2 — Rate control: Metoprolol 50 mg BID → AFFIRM rate-control arm
-#   S3 — Rhythm control: Amiodarone → AFFIRM rhythm-control arm
-#   S4 — Anticoagulation alone: Apixaban 5 mg BID → ARISTOTLE apixaban arm
-#   S5 — Combined rate + anticoag: Metro + Apix → RACE II + ARISTOTLE
-#   S6 — Combined rhythm + anticoag: Amio + Apix → current SoC (ESC 2020)
+## Single-patient run. init: list of initial states (PAF, ER, LAD ...).
+af_run <- function(par = list(), reg = NULL, days = 365, delta = 24, init = list(),
+                   cv_day = NULL, start = c("eq_low", "eq_high", "sr", "af")[1], obs_times = NULL) {
+  p <- af_par(par)
+  i0 <- list(COX = 1, F2 = 1, F7 = 1, F10 = 1, SRF = 1, FIB = p$FIB0, LAD = p$LAD0)
+  if (start %in% c("eq_low", "eq_high")) {
+    r <- af_rhythm_eq(p); x <- if (start == "eq_low") min(r) else max(r)
+    i0$PAF <- x
+    i0$ER <- if (x <= 0) 0 else p$KERON * x / (p$KERON * x + p$KEROFF * (1 - x))
+    i0$LAD <- p$LAD0 + p$DLAF * x
+  } else if (start == "af") { i0$PAF <- 1; i0$ER <- 1; i0$LAD <- p$LAD0 + p$DLAF
+  } else { i0$PAF <- 0; i0$ER <- 0 }
+  i0[names(init)] <- init
+  m <- if (length(par)) param(af_mod, par) else af_mod
+  m <- init(m, i0)
+  ev <- af_events(reg, cv_day)
+  tg <- if (is.null(obs_times)) tgrid(0, days * 24, delta) else obs_times
+  out <- if (is.null(ev)) mrgsim_df(m, tgrid = tg, end = -1) else
+    mrgsim_df(m, events = as.ev(ev), tgrid = tg, end = -1, recsort = 3)
+  out$DAY <- out$time / 24
+  out
+}
 
-scenarios <- list(
-  S1 = list(
-    name      = "S1: Untreated New-Onset AF (Natural History, 2-yr)",
-    label     = "No Treatment",
-    color     = "#E41A1C",
-    trial_ref = "AFFIRM control; Vrijens 2020",
-    ev        = build_events("S1_none", t_max_days)
-  ),
-  S2 = list(
-    name      = "S2: Rate Control — Metoprolol 50 mg BID (RACE II strategy)",
-    label     = "Metoprolol (Rate Ctrl)",
-    color     = "#377EB8",
-    trial_ref = "AFFIRM rate arm; RACE II (HR <110 bpm, PMID 20231232)",
-    ev        = build_events("S2_rate_metro", t_max_days)
-  ),
-  S3 = list(
-    name      = "S3: Rhythm Control — Amiodarone Loading+Maintenance",
-    label     = "Amiodarone (Rhythm Ctrl)",
-    color     = "#4DAF4A",
-    trial_ref = "AFFIRM rhythm arm (PMID 12466506); RAFT 2011",
-    ev        = build_events("S3_rhythm_amio", t_max_days)
-  ),
-  S4 = list(
-    name      = "S4: Anticoagulation Only — Apixaban 5 mg BID",
-    label     = "Apixaban (Anticoag)",
-    color     = "#984EA3",
-    trial_ref = "ARISTOTLE apixaban arm (PMID 21870978); stroke RRR 21%",
-    ev        = build_events("S4_apix_only", t_max_days)
-  ),
-  S5 = list(
-    name      = "S5: Rate Control + Anticoagulation — Metoprolol + Apixaban",
-    label     = "Metro + Apix",
-    color     = "#FF7F00",
-    trial_ref = "RACE II + ARISTOTLE combination strategy",
-    ev        = build_events("S5_metro_apix", t_max_days)
-  ),
-  S6 = list(
-    name      = "S6: Rhythm Control + Anticoagulation — Amiodarone + Apixaban [SoC]",
-    label     = "Amio + Apix (SoC)",
-    color     = "#A65628",
-    trial_ref = "Current ESC 2020 SoC; EAST-AFNET 4 (PMID 32865375)",
-    ev        = build_events("S6_amio_apix", t_max_days)
-  )
-)
-
-# ==============================================================================
-# RUN SIMULATIONS
-# ==============================================================================
-
-cat("===============================================================\n")
-cat("  AF QSP MODEL v2.0 — 6 Treatment Scenarios × 730 days\n")
-cat("===============================================================\n")
-cat("  Patient profile: Persistent AF | CHA2DS2-VASc = 4\n")
-cat("  Initial HR: 138 bpm | LA: 4.5 cm | Fibrosis: 22%\n")
-cat("  Baseline stroke risk: 4.0 %/yr\n\n")
-
-all_results <- list()
-
-for (s_id in names(scenarios)) {
-  sc <- scenarios[[s_id]]
-  cat(sprintf("  Running [%s] %s\n", s_id, sc$name))
-  cat(sprintf("    Trial ref: %s\n", sc$trial_ref))
-
-  tryCatch({
-    sim_out <- mrgsim(
-      af_mod,
-      idata  = data.frame(ID = 1),
-      events = as.data.frame(sc$ev),
-      init   = init_vals,
-      tgrid  = tgrid(0, t_max_days * 24, dt_h),
-      output = "df"
-    )
-
-    sim_df <- as.data.frame(sim_out)
-    sim_df$scenario  <- s_id
-    sim_df$label     <- sc$label
-    sim_df$color     <- sc$color
-    sim_df$time_days <- sim_df$time / 24.0
-
-    all_results[[s_id]] <- sim_df
-    cat(sprintf("    Done — %d time points captured.\n", nrow(sim_df)))
-
-  }, error = function(e) {
-    cat(sprintf("    WARNING: Simulation failed for %s — %s\n", s_id, e$message))
+## Population run: idata has one row per patient with parameter columns and
+## optional initial-state columns PAF_0 ... (mrgsolve idata convention: init
+## columns named like the compartment with _0 are not supported, so states are
+## passed as parameters and set in a wrapper) -> we instead loop over the rows
+## for states and use idata for parameters.
+af_run_pop <- function(pop, reg = NULL, days = 365, delta = 24, cv_day = NULL, par = list(),
+                       start = "af", obs_times = NULL) {
+  p <- af_par(par)
+  m <- if (length(par)) param(af_mod, par) else af_mod
+  ev <- af_events(reg, cv_day)
+  tg <- if (is.null(obs_times)) tgrid(0, days * 24, delta) else obs_times
+  pop$ID <- seq_len(nrow(pop))
+  ## initial rhythm states
+  if (start == "af") { pop$PAF_i <- 1; pop$ER_i <- 1; pop$LAD_i <- pop$LAD0 + p$DLAF }
+  else if (start == "sr") { pop$PAF_i <- 0; pop$ER_i <- if (is.null(pop$ER_i)) 0 else pop$ER_i; pop$LAD_i <- pop$LAD0 }
+  else {
+    pop$PAF_i <- NA; pop$ER_i <- NA; pop$LAD_i <- NA
+    for (k in seq_len(nrow(pop))) {
+      q <- p; q[intersect(names(pop), names(q))] <- pop[k, intersect(names(pop), names(q))]
+      x <- min(af_rhythm_eq(q))
+      pop$PAF_i[k] <- x
+      pop$ER_i[k] <- if (x <= 0) 0 else q$KERON * x / (q$KERON * x + q$KEROFF * (1 - x))
+      pop$LAD_i[k] <- q$LAD0 + q$DLAF * x
+    }
+  }
+  pcols <- intersect(names(pop), names(p))
+  idata <- pop[, c("ID", pcols), drop = FALSE]
+  res <- lapply(seq_len(nrow(pop)), function(k) {
+    pk <- as.list(idata[k, pcols, drop = FALSE])
+    mk <- init(param(m, pk),
+               list(COX = 1, F2 = 1, F7 = 1, F10 = 1, SRF = 1,
+                    FIB = if (is.null(pk$FIB0)) p$FIB0 else pk$FIB0,
+                    PAF = pop$PAF_i[k], ER = pop$ER_i[k], LAD = pop$LAD_i[k]))
+    o <- if (is.null(ev)) mrgsim_df(mk, tgrid = tg, end = -1) else
+      mrgsim_df(mk, events = as.ev(ev), tgrid = tg, end = -1, recsort = 3)
+    o$ID <- k
+    o
   })
+  out <- do.call(rbind, res)
+  out$DAY <- out$time / 24
+  out
 }
 
-combined <- bind_rows(all_results)
+## Virtual population: lognormal trigger rate, fibrosis and LA spread
+af_pop <- function(n = 200, lam_m = 1, lam_cv = 1.0, fib = 0.18, fib_sd = 0.06,
+                   lad = 45, lad_sd = 4, seed = 1, extra = list()) {
+  set.seed(seed)
+  om <- sqrt(log(1 + lam_cv^2))
+  d <- data.frame(LAMBDA = lam_m * exp(om * qnorm((seq_len(n) - 0.5) / n)[sample(n)]),
+                  FIB0 = pmin(pmax(rnorm(n, fib, fib_sd), 0.02), 0.5),
+                  LAD0 = pmax(rnorm(n, lad, lad_sd), 32))
+  for (nm in names(extra)) d[[nm]] <- extra[[nm]]
+  d
+}
 
-# Factor for consistent legend ordering
-combined$label <- factor(combined$label,
-  levels = sapply(scenarios, function(x) x$label))
+## survival summary: mean SRF over patients (probability of no recurrence)
+af_surv <- function(o) o %>% group_by(DAY) %>% summarise(S = mean(SRF), P = mean(PAF), .groups = "drop")
+af_median_day <- function(s, from_day = 0, scale = 1) {
+  x <- s[s$DAY >= from_day, ]
+  S <- scale * x$S / x$S[1]
+  k <- which(S <= 0.5)[1]
+  if (is.na(k)) return(Inf)
+  if (k == 1) return(0)
+  x$DAY[k - 1] - from_day + (S[k - 1] - 0.5) / (S[k - 1] - S[k]) * (x$DAY[k] - x$DAY[k - 1])
+}
 
-cat("\nAll scenarios complete. Generating figures...\n\n")
-
-# ==============================================================================
-# PLOTTING — THEME & COLOURS
-# ==============================================================================
-
-scenario_colors <- setNames(
-  sapply(scenarios, function(x) x$color),
-  sapply(scenarios, function(x) x$label)
+## ---------------------------------------------------------------------------
+## Standard regimens
+## ---------------------------------------------------------------------------
+af_reg <- list(
+  none        = list(),
+  amio        = list(list("amio", 400, 0, 14, 12), list("amio", 400, 14, 14, 24), list("amio", 200, 28, 5000, 24)),
+  sotalol     = list(list("sotalol", 80, 0, 3), list("sotalol", 120, 3, 5000)),
+  dronedarone = list(list("dronedarone", 400, 0, 5000)),
+  metoprolol  = list(list("metoprolol", 100, 0, 5000)),
+  diltiazem   = list(list("diltiazem", 240, 0, 5000)),
+  digoxin     = list(list("digoxin", 0.25, 0, 5000)),
+  apixaban    = list(list("apixaban", 5, 0, 5000)),
+  warfarin    = list(list("warfarin", 5, 0, 5000)),
+  aspirin     = list(list("aspirin", 81, 0, 5000))
 )
 
-theme_af <- theme_bw(base_size = 11) +
-  theme(
-    legend.position  = "bottom",
-    legend.title     = element_text(face = "bold"),
-    strip.text       = element_text(face = "bold"),
-    plot.title       = element_text(face = "bold", size = 12),
-    plot.subtitle    = element_text(size = 9, color = "gray40"),
-    panel.grid.minor = element_blank(),
-    legend.key.size  = unit(0.8, "lines")
-  )
-
-# ==============================================================================
-# FIGURE 1 — AF BURDEN
-# ==============================================================================
-# Calibration target:
-#   AFFIRM rhythm arm (amiodarone): AF-free ~50 % at 1 yr → AF burden ≈ 0.25–0.35
-#   AFFIRM rate arm: AF burden unchanged (rate slowed, still in AF)
-#   Untreated: AF burden progressive remodeling → increases toward 0.75–0.80
-
-p1 <- ggplot(combined, aes(x = time_days, y = AF_BURDEN * 100,
-                            color = label, group = label)) +
-  geom_line(linewidth = 1.1) +
-  geom_hline(yintercept = 25, linetype = "dashed", color = "gray30", linewidth = 0.7) +
-  geom_hline(yintercept = 75, linetype = "dotted", color = "red3", linewidth = 0.6) +
-  annotate("text", x = 680, y = 27, label = "Paroxysmal threshold (25%)",
-           size = 2.8, color = "gray30") +
-  annotate("text", x = 680, y = 77, label = "Longstanding persistent (75%)",
-           size = 2.8, color = "red3") +
-  scale_color_manual(values = scenario_colors, name = "Treatment") +
-  scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 20)) +
-  scale_x_continuous(breaks = seq(0, 730, 90)) +
-  labs(
-    title    = "Figure 1: AF Burden Over Time (2-Year Follow-Up)",
-    subtitle = paste0("Calibrated to AFFIRM trial: amiodarone ~50% AF-free at 1 yr | ",
-                      "Baseline: persistent AF (60% burden)"),
-    x = "Time (days)", y = "AF Burden (%)"
-  ) +
-  theme_af
-
-# ==============================================================================
-# FIGURE 2 — DRUG PLASMA CONCENTRATIONS (3-panel)
-# ==============================================================================
-
-# 2a: Amiodarone
-p2a <- combined %>%
-  filter(label %in% c("Amiodarone (Rhythm Ctrl)", "Amio + Apix (SoC)")) %>%
-  ggplot(aes(x = time_days, y = Cp_AMIO_out, color = label)) +
-  geom_line(linewidth = 1.0) +
-  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 1.0, ymax = 2.5,
-           alpha = 0.12, fill = "green3") +
-  annotate("text", x = 60, y = 1.75, label = "Therapeutic\n1.0–2.5 µg/mL",
-           size = 2.8, color = "darkgreen") +
-  scale_color_manual(values = scenario_colors, name = NULL) +
-  labs(title = "Amiodarone (µg/mL)",
-       subtitle = "t1/2 ~40-55 days; slow depot saturation",
-       x = "Time (days)", y = "Cp (µg/mL)") +
-  theme_af + theme(legend.position = "top")
-
-# 2b: Apixaban (trough/peak pattern)
-p2b <- combined %>%
-  filter(label %in% c("Apixaban (Anticoag)", "Metro + Apix", "Amio + Apix (SoC)")) %>%
-  ggplot(aes(x = time_days, y = Cp_APIX_ng, color = label)) +
-  geom_line(linewidth = 0.7, alpha = 0.8) +
-  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 50, ymax = 200,
-           alpha = 0.10, fill = "steelblue") +
-  annotate("text", x = 60, y = 125, label = "Typical trough–peak\n50–200 ng/mL",
-           size = 2.8, color = "navy") +
-  scale_color_manual(values = scenario_colors, name = NULL) +
-  labs(title = "Apixaban (ng/mL)",
-       subtitle = "5 mg BID; t1/2 ~12 h; Css Cav ~120 ng/mL",
-       x = "Time (days)", y = "Cp (ng/mL)") +
-  theme_af + theme(legend.position = "top")
-
-# 2c: Metoprolol
-p2c <- combined %>%
-  filter(label %in% c("Metoprolol (Rate Ctrl)", "Metro + Apix")) %>%
-  ggplot(aes(x = time_days, y = Cp_METRO_ng, color = label)) +
-  geom_line(linewidth = 0.7, alpha = 0.8) +
-  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 20, ymax = 200,
-           alpha = 0.10, fill = "orange") +
-  annotate("text", x = 60, y = 110, label = "Effective range\n20–200 ng/mL",
-           size = 2.8, color = "darkorange4") +
-  scale_color_manual(values = scenario_colors, name = NULL) +
-  labs(title = "Metoprolol (ng/mL)",
-       subtitle = "50 mg BID; t1/2 ~3.5 h; rapid fluctuation",
-       x = "Time (days)", y = "Cp (ng/mL)") +
-  theme_af + theme(legend.position = "top")
-
-p2 <- gridExtra::arrangeGrob(p2a, p2b, p2c, ncol = 3,
-       top = "Figure 2: Drug Plasma Concentrations by Scenario")
-
-# ==============================================================================
-# FIGURE 3 — ATRIAL ERP (Electrical Remodeling)
-# ==============================================================================
-# Key calibration:
-#   Normal atrial ERP: ~200–230 ms
-#   Persistent AF (6-month electrical remodeling): ~170–185 ms (Wijffels 1995)
-#   Amiodarone: ERP increased to ~220-250 ms at Css (Dusman 1990)
-#   Reentry wavelength = ERP × CV; for reentry: wavelength < circuit path length
-
-p3 <- ggplot(combined, aes(x = time_days, y = ERP, color = label, group = label)) +
-  geom_line(linewidth = 1.1) +
-  geom_hline(yintercept = 210, linetype = "dashed", color = "blue3", linewidth = 0.8) +
-  geom_hline(yintercept = 175, linetype = "dotted", color = "red3", linewidth = 0.7) +
-  annotate("text", x = 680, y = 213, label = "Reentry threshold ~210 ms",
-           size = 2.8, color = "blue3") +
-  annotate("text", x = 680, y = 172, label = "Persistent AF nadir ~175 ms",
-           size = 2.8, color = "red3") +
-  scale_color_manual(values = scenario_colors, name = "Treatment") +
-  scale_y_continuous(breaks = seq(160, 280, 20)) +
-  scale_x_continuous(breaks = seq(0, 730, 90)) +
-  labs(
-    title    = "Figure 3: Atrial ERP — Electrical Remodeling & Drug Effect",
-    subtitle = paste0("Amiodarone prolongs ERP via IKr + ICaL block | ",
-                      "Remodeling shortens ERP ('AF begets AF'; Wijffels 1995)"),
-    x = "Time (days)", y = "Effective Refractory Period (ms)"
-  ) +
-  theme_af
-
-# ==============================================================================
-# FIGURE 4 — HEART RATE (Rate Control Calibration)
-# ==============================================================================
-# Calibration targets (AFFIRM / RACE II):
-#   No treatment: HR ~135-145 bpm (uncontrolled rapid ventricular response)
-#   Metoprolol 50 mg BID: HR ~100-110 bpm (lenient, RACE II <110 target)
-#   RACE II primary endpoint: HR <110 bpm achieved in 98 % (lenient arm)
-#   AFFIRM strict arm (<80 bpm): achieved only ~58 % with monotherapy
-
-p4 <- ggplot(combined, aes(x = time_days, y = HR_AF, color = label, group = label)) +
-  geom_line(linewidth = 1.1) +
-  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 60, ymax = 110,
-           alpha = 0.08, fill = "green3") +
-  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 60, ymax = 80,
-           alpha = 0.08, fill = "green4") +
-  annotate("text", x = 680, y = 95,  label = "Lenient <110 (RACE II)",
-           size = 2.8, color = "darkgreen") +
-  annotate("text", x = 680, y = 73, label = "Strict <80 (AFFIRM)",
-           size = 2.8, color = "green4") +
-  scale_color_manual(values = scenario_colors, name = "Treatment") +
-  scale_y_continuous(breaks = seq(50, 160, 20)) +
-  scale_x_continuous(breaks = seq(0, 730, 90)) +
-  labs(
-    title    = "Figure 4: Ventricular Rate During AF",
-    subtitle = "AFFIRM: mean baseline 138 bpm → lenient target <110 bpm (RACE II, PMID 20231232)",
-    x = "Time (days)", y = "Heart Rate (bpm)"
-  ) +
-  theme_af
-
-# ==============================================================================
-# FIGURE 5 — STROKE RISK (CHA2DS2-VASc + Anticoagulation)
-# ==============================================================================
-# Calibration (ARISTOTLE trial, PMID 21870978):
-#   Warfarin arm: 1.60 %/yr → apixaban: 1.27 %/yr → RRR 21 %
-#   Patient in model: CHA2DS2-VASc = 4 → base ~4.0 %/yr without anticoag.
-#   With apixaban at Css: FXa inhibition ~62 % → stroke risk ↓ ~50-60 %
-# Note: model represents untreated patient, so risk is higher than ARISTOTLE
-#       warfarin arm (which already provides anticoagulation)
-
-p5 <- ggplot(combined, aes(x = time_days, y = Stroke_risk, color = label, group = label)) +
-  geom_line(linewidth = 1.1) +
-  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = 2.0,
-           alpha = 0.10, fill = "green3") +
-  annotate("text", x = 680, y = 1.4, label = "Low-risk zone (<2%/yr)",
-           size = 2.8, color = "darkgreen") +
-  geom_hline(yintercept = 1.27, linetype = "dashed", color = "purple", linewidth = 0.7) +
-  annotate("text", x = 200, y = 1.45, label = "ARISTOTLE apixaban: 1.27%/yr",
-           size = 2.8, color = "purple") +
-  scale_color_manual(values = scenario_colors, name = "Treatment") +
-  scale_x_continuous(breaks = seq(0, 730, 90)) +
-  labs(
-    title    = "Figure 5: Annual Stroke Risk — CHA2DS2-VASc Model + Anticoagulation",
-    subtitle = "ARISTOTLE: apixaban vs warfarin stroke RRR 21% | RE-LY: dabigatran RRR 34%",
-    x = "Time (days)", y = "Stroke Risk (%/year)"
-  ) +
-  theme_af
-
-# ==============================================================================
-# FIGURE 6 — LEFT ATRIAL SIZE & FIBROSIS
-# ==============================================================================
-
-p6a <- ggplot(combined, aes(x = time_days, y = LAsize, color = label, group = label)) +
-  geom_line(linewidth = 1.0) +
-  geom_hline(yintercept = 4.0, linetype = "dashed", color = "gray40") +
-  geom_hline(yintercept = 5.5, linetype = "dotted", color = "red3") +
-  annotate("text", x = 680, y = 4.13, label = "Normal upper limit (4.0 cm)",
-           size = 2.7, color = "gray40") +
-  annotate("text", x = 680, y = 5.63, label = "Severe dilation (>5.5 cm)",
-           size = 2.7, color = "red3") +
-  scale_color_manual(values = scenario_colors, name = NULL) +
-  scale_x_continuous(breaks = seq(0, 730, 180)) +
-  labs(title = "LA Diameter (cm)",
-       subtitle = "Structural remodeling; AFFIRM mean ~4.6 cm",
-       x = "Time (days)", y = "LA Diameter (cm)") +
-  theme_af + theme(legend.position = "none")
-
-p6b <- ggplot(combined, aes(x = time_days, y = Fibrosis * 100,
-                             color = label, group = label)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_manual(values = scenario_colors, name = "Treatment") +
-  scale_x_continuous(breaks = seq(0, 730, 180)) +
-  labs(title = "Atrial Fibrosis Score (%)",
-       subtitle = "LGE-MRI: mild <10%, moderate 10-35%, severe >35%",
-       x = "Time (days)", y = "Fibrosis (%)") +
-  theme_af + theme(legend.position = "none")
-
-p6 <- gridExtra::arrangeGrob(p6a, p6b, ncol = 2,
-       top = "Figure 6: Left Atrial Structural Remodeling")
-
-# ==============================================================================
-# FIGURE 7 — COAGULATION CASCADE
-# ==============================================================================
-
-p7a <- ggplot(combined, aes(x = time_days, y = FXa_act, color = label, group = label)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_manual(values = scenario_colors, name = NULL) +
-  scale_x_continuous(breaks = seq(0, 730, 180)) +
-  labs(title = "FXa Activity (relative units)",
-       subtitle = "Apixaban direct anti-Xa inhibition",
-       x = "Time (days)", y = "FXa (rel. units)") +
-  theme_af + theme(legend.position = "none")
-
-p7b <- ggplot(combined, aes(x = time_days, y = AntiXa_pct, color = label, group = label)) +
-  geom_line(linewidth = 1.0) +
-  geom_hline(yintercept = 62, linetype = "dashed", color = "purple", linewidth = 0.7) +
-  annotate("text", x = 680, y = 65, label = "ARISTOTLE Css inhibition ~62%",
-           size = 2.8, color = "purple") +
-  scale_color_manual(values = scenario_colors, name = "Treatment") +
-  scale_x_continuous(breaks = seq(0, 730, 180)) +
-  labs(title = "Anti-FXa Inhibition (%)",
-       subtitle = "ARISTOTLE: Css ~62% at 5 mg BID",
-       x = "Time (days)", y = "FXa Inhibition (%)") +
-  theme_af + theme(legend.position = "none")
-
-p7 <- gridExtra::arrangeGrob(p7a, p7b, ncol = 2,
-       top = "Figure 7: Coagulation Cascade — FXa Activity & Inhibition")
-
-# ==============================================================================
-# FIGURE 8 — QTc SAFETY MONITORING
-# ==============================================================================
-# Safety calibration (amiodarone):
-#   Baseline QTc: 410 ms
-#   Amiodarone 200 mg/day at Css: QTc increase +30–50 ms (Hohnloser 1995)
-#   Target: QTc 440–480 ms (acceptable prolongation)
-#   Alert: QTc > 500 ms → TdP risk → dose reduction / discontinuation
-
-p8 <- ggplot(combined, aes(x = time_days, y = QTc, color = label, group = label)) +
-  geom_line(linewidth = 1.1) +
-  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 470, ymax = 500,
-           alpha = 0.12, fill = "orange") +
-  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 500, ymax = Inf,
-           alpha = 0.15, fill = "red") +
-  annotate("text", x = 60, y = 485, label = "Caution (470–500 ms)", size = 2.8, color = "orange4") +
-  annotate("text", x = 60, y = 510, label = "TdP risk (>500 ms)",   size = 2.8, color = "red4") +
-  geom_hline(yintercept = 440, linetype = "dotted", color = "gray50", linewidth = 0.6) +
-  annotate("text", x = 680, y = 443, label = "Normal upper limit (440 ms)",
-           size = 2.8, color = "gray50") +
-  scale_color_manual(values = scenario_colors, name = "Treatment") +
-  scale_x_continuous(breaks = seq(0, 730, 90)) +
-  labs(
-    title    = "Figure 8: QTc Safety Monitoring",
-    subtitle = "Amiodarone: +30–50 ms QTc prolongation at Css (Hohnloser 1995); alert if >500 ms",
-    x = "Time (days)", y = "Corrected QT Interval (ms)"
-  ) +
-  theme_af
-
-# ==============================================================================
-# FIGURE 9 — NEUROHORMONAL & INFLAMMATORY BIOMARKERS
-# ==============================================================================
-
-p9a <- ggplot(combined, aes(x = time_days, y = BNP, color = label, group = label)) +
-  geom_line(linewidth = 1.0) +
-  geom_hline(yintercept = 100, linetype = "dashed", color = "gray40") +
-  scale_color_manual(values = scenario_colors, name = NULL) +
-  scale_x_continuous(breaks = seq(0, 730, 180)) +
-  labs(title = "BNP (pg/mL)",
-       subtitle = "AFFIRM: BNP ↓ with rate/rhythm control",
-       x = "Time (days)", y = "BNP (pg/mL)") +
-  theme_af + theme(legend.position = "none")
-
-p9b <- ggplot(combined, aes(x = time_days, y = CRP_proxy, color = label, group = label)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_manual(values = scenario_colors, name = "Treatment") +
-  scale_x_continuous(breaks = seq(0, 730, 180)) +
-  labs(title = "CRP Proxy (mg/L)",
-       subtitle = "Inflammation marker; elevated in AF (Chung 2001)",
-       x = "Time (days)", y = "CRP proxy (mg/L)") +
-  theme_af + theme(legend.position = "none")
-
-p9 <- gridExtra::arrangeGrob(p9a, p9b, ncol = 2,
-       top = "Figure 9: Neurohormonal & Inflammatory Biomarkers")
-
-# ==============================================================================
-# FIGURE 10 — IKr & INTRACELLULAR Ca2+ (Ion Channel Remodeling)
-# ==============================================================================
-
-p10a <- ggplot(combined, aes(x = time_days, y = IKr, color = label, group = label)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_manual(values = scenario_colors, name = NULL) +
-  scale_x_continuous(breaks = seq(0, 730, 180)) +
-  labs(title = "IKr Channel Expression (rel. units)",
-       subtitle = "Amiodarone blocks IKr → ERP prolongation (Bosch 1999)",
-       x = "Time (days)", y = "IKr (relative units)") +
-  theme_af + theme(legend.position = "none")
-
-p10b <- ggplot(combined, aes(x = time_days, y = Ca_i, color = label, group = label)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_manual(values = scenario_colors, name = "Treatment") +
-  scale_x_continuous(breaks = seq(0, 730, 180)) +
-  labs(title = "Intracellular Ca2+ Overload (rel. units)",
-       subtitle = "Amiodarone ICaL block reduces Ca2+ overload",
-       x = "Time (days)", y = "Ca_i (relative units)") +
-  theme_af + theme(legend.position = "none")
-
-p10 <- gridExtra::arrangeGrob(p10a, p10b, ncol = 2,
-       top = "Figure 10: Ion Channel Remodeling (IKr & Ca2+ Dynamics)")
-
-# ==============================================================================
-# SUMMARY TABLE AT 1 YEAR AND 2 YEARS
-# ==============================================================================
-
-make_summary <- function(data, day_target) {
-  data %>%
-    filter(abs(time_days - day_target) <= dt_h / 24) %>%
-    group_by(label) %>%
-    summarise(
-      AF_Burden_pct       = round(mean(AF_BURDEN,    na.rm = TRUE) * 100, 1),
-      ERP_ms              = round(mean(ERP,          na.rm = TRUE), 1),
-      LAsize_cm           = round(mean(LAsize,       na.rm = TRUE), 2),
-      Fibrosis_pct        = round(mean(Fibrosis,     na.rm = TRUE) * 100, 1),
-      HR_bpm              = round(mean(HR_AF,        na.rm = TRUE), 1),
-      Stroke_risk_pctyr   = round(mean(Stroke_risk,  na.rm = TRUE), 2),
-      QTc_ms              = round(mean(QTc,          na.rm = TRUE), 1),
-      AntiXa_pct          = round(mean(AntiXa_pct,  na.rm = TRUE), 1),
-      BNP_pgmL            = round(mean(BNP,          na.rm = TRUE), 0),
-      AmiodaroneCp_ugmL   = round(mean(Cp_AMIO_out,  na.rm = TRUE), 3),
-      ApixabanCp_ngmL     = round(mean(Cp_APIX_ng,  na.rm = TRUE), 1),
-      MetoprololCp_ngmL   = round(mean(Cp_METRO_ng,  na.rm = TRUE), 1),
-      .groups = "drop"
-    )
+## ---------------------------------------------------------------------------
+## Patient helpers
+## ---------------------------------------------------------------------------
+## Untreated thrombo-embolism rate (%/y) by CHA2DS2-VASc score, Lip 2010 /
+## ESC 2010 table (adjusted stroke rate); used as H0 at AF burden 1.
+af_h0_score <- function(score) {
+  tab <- c(0, 1.3, 2.2, 3.2, 4.0, 6.7, 9.8, 9.6, 6.7, 15.2)
+  s <- pmin(pmax(score, 0), 9)
+  lo <- floor(s); hi <- ceiling(s)
+  tab[lo + 1] + (s - lo) * (tab[hi + 1] - tab[lo + 1])
 }
 
-tbl_yr1 <- make_summary(combined, 365)
-tbl_yr2 <- make_summary(combined, 730)
+## Default patient: persistent AF, CHA2DS2-VASc 4, LA 44 mm (in SR), LGE 20 %
+af_default_patient <- function() list(LAD0 = 44, FIB0 = 0.20, H0 = af_h0_score(4), HB = 1.0, HI = 0.22,
+                                      VR0 = 95, CRCL = 70, LAMBDA = AF_LAMBDA_POP)
 
-cat("\n")
-cat("=================================================================\n")
-cat("  SIMULATION SUMMARY — 365 DAYS (1 YEAR)\n")
-cat("=================================================================\n")
-print(as.data.frame(tbl_yr1))
+## ---------------------------------------------------------------------------
+## Scenarios (single typical patient; PAF = probability of being in AF)
+## ---------------------------------------------------------------------------
+af_scenario_defs <- function() {
+  D <- 5000
+  apx <- list("apixaban", 5, 0, D); met <- list("metoprolol", 100, 0, D)
+  list(
+    "1 No therapy"                         = list(reg = list(), cv = NULL),
+    "2 Aspirin 81 mg"                      = list(reg = list(list("aspirin", 81, 0, D)), cv = NULL),
+    "3 Rate: metoprolol + apixaban"        = list(reg = list(met, apx), cv = NULL),
+    "4 Rate: metoprolol + warfarin"        = list(reg = list(met, list("warfarin", 5, 0, D)), cv = NULL),
+    "5 Rate: digoxin + diltiazem + apixaban" = list(reg = list(list("digoxin", 0.25, 0, D), list("diltiazem", 240, 0, D), apx), cv = NULL),
+    "6 Rhythm: amiodarone + DCCV + apixaban" = list(reg = c(af_reg$amio, list(apx)), cv = 28),
+    "7 Rhythm: sotalol + DCCV + apixaban"  = list(reg = c(af_reg$sotalol, list(apx)), cv = 5),
+    "8 Rhythm: dronedarone + DCCV + apixaban" = list(reg = c(af_reg$dronedarone, list(apx)), cv = 7),
+    "9 Ablation (PVI) + DCCV + apixaban"   = list(reg = list(apx), cv = 0, par = list(ABL_T = 0)),
+    "10 Rate: metoprolol + apixaban 2.5 mg" = list(reg = list(met, list("apixaban", 2.5, 0, D)), cv = NULL)
+  )
+}
 
-cat("\n")
-cat("=================================================================\n")
-cat("  SIMULATION SUMMARY — 730 DAYS (2 YEARS)\n")
-cat("=================================================================\n")
-print(as.data.frame(tbl_yr2))
+af_scenarios <- function(years = 3, delta = 24, patient = af_default_patient(), defs = af_scenario_defs()) {
+  res <- lapply(names(defs), function(nm) {
+    d <- defs[[nm]]
+    par <- patient; if (!is.null(d$par)) par[names(d$par)] <- d$par
+    o <- af_run(par, d$reg, days = 365 * years, delta = delta, cv_day = d$cv, start = "eq_high")
+    o$scenario <- nm
+    o
+  })
+  out <- do.call(rbind, res)
+  out$scenario <- factor(out$scenario, levels = names(defs))
+  out$YEAR <- out$DAY / 365
+  out
+}
 
-# ==============================================================================
-# FIGURE 11 — BAR CHART COMPARISON AT 1 YEAR
-# ==============================================================================
+af_scenario_summary <- function(sc) {
+  sc %>% group_by(scenario) %>% summarise(
+    `AF burden yr 1 (%)` = 100 * (CAF[which.min(abs(DAY - 365))] - CAF[which.min(abs(DAY - 0))]) / (365 * 24),
+    `In AF at end (%)` = 100 * last(PAF),
+    `Mean HR yr 1 (bpm)` = mean(HR[DAY > 30 & DAY <= 365]),
+    `LA end (mm)` = last(LAD),
+    `LGE fibrosis end (%)` = 100 * last(FIB),
+    `Stroke/SE (%)` = 100 * (1 - exp(-last(CTE) - last(CICH))),
+    `ICH (%)` = last(ICH_cum),
+    `Major bleeding (%)` = last(MB_cum),
+    `Mean INR` = mean(INR[DAY > 30]),
+    `QTc max (ms)` = max(QTC),
+    .groups = "drop")
+}
 
-# AF burden comparison
-p11a <- tbl_yr1 %>%
-  ggplot(aes(x = reorder(label, AF_Burden_pct), y = AF_Burden_pct, fill = label)) +
-  geom_col(alpha = 0.85, width = 0.7) +
-  geom_text(aes(label = paste0(AF_Burden_pct, "%")), hjust = -0.1, size = 3.2) +
-  scale_fill_manual(values = scenario_colors) +
-  coord_flip() +
-  labs(title = "AF Burden at 1 Year (%)",
-       x = NULL, y = "AF Burden (%)") +
-  theme_af + theme(legend.position = "none") +
-  scale_y_continuous(limits = c(0, 90))
+## ---------------------------------------------------------------------------
+## Trial emulations
+## ---------------------------------------------------------------------------
+## Virtual-trial populations (n = 80, quantile-spread trigger rates). LAMBDA in
+## each population is AF_LAMBDA_POP x the individual multiplier.
+af_trial_pop <- function(kind, n = 80) {
+  spec <- switch(kind,
+    safet  = list(fib = 0.22, lad = 44, seed = 2),   # persistent AF (SAFE-T)
+    euridis = list(fib = 0.16, lad = 42, seed = 3),  # recent AF, in SR at randomisation
+    caraf  = list(fib = 0.12, lad = 40, seed = 4),   # first-diagnosed paroxysmal AF
+    early  = list(fib = 0.16, lad = 42, seed = 5),   # EARLY-AF: same substrate as the EURIDIS population (see report)
+    stop("unknown population"))
+  d <- af_pop(n, lam_m = 1, fib = spec$fib, lad = spec$lad, seed = spec$seed)
+  d$LAMBDA <- d$LAMBDA * if (kind == "safet") AF_LAMBDA_POP else AF_LAMBDA_PAROX
+  d
+}
 
-# Stroke risk comparison
-p11b <- tbl_yr1 %>%
-  ggplot(aes(x = reorder(label, Stroke_risk_pctyr), y = Stroke_risk_pctyr, fill = label)) +
-  geom_col(alpha = 0.85, width = 0.7) +
-  geom_text(aes(label = paste0(Stroke_risk_pctyr, "%")), hjust = -0.1, size = 3.2) +
-  geom_vline(xintercept = -Inf) +
-  scale_fill_manual(values = scenario_colors) +
-  coord_flip() +
-  labs(title = "Stroke Risk at 1 Year (%/yr)",
-       x = NULL, y = "Stroke Risk (%/year)") +
-  theme_af + theme(legend.position = "none") +
-  scale_y_continuous(limits = c(0, 6))
+af_safet_reg <- list(
+  placebo = list(),
+  amio = list(list("amio", 800, 0, 14), list("amio", 600, 14, 14), list("amio", 300, 28, 365), list("amio", 200, 393, 2000)),
+  sotalol = list(list("sotalol", 80, 0, 3), list("sotalol", 160, 3, 2000)))
+af_safet_fail <- c(placebo = 0.321, amio = 0.277, sotalol = 0.265)   # DCCV failure (SAFE-T)
 
-p11 <- gridExtra::arrangeGrob(p11a, p11b, ncol = 2,
-       top = "Figure 11: Comparative Outcomes at 1 Year Across Scenarios")
+af_med_ext <- function(s, from, sc) {
+  m <- af_median_day(s, from, sc); if (is.finite(m)) return(m)
+  x <- s[s$DAY >= max(s$DAY) - 150, ]; S <- sc * x$S / s$S[s$DAY == from]
+  b <- unname(coef(lm(log(S) ~ x$DAY))[2]); unname(max(s$DAY) - from + log(0.5 / tail(S, 1)) / b)
+}
 
-# ==============================================================================
-# FIGURE 12 — PHASE PLANE: ERP vs AF BURDEN
-# ==============================================================================
-# Visualises the coupled ERP–AF feedback ("AF begets AF"):
-#   Untreated: spirals toward high-AF / short-ERP equilibrium
-#   Amiodarone: bifurcates system toward low-AF / long-ERP equilibrium
+af_safet <- function(arm, par = list(), days = 28 + 700) {
+  o <- af_run_pop(af_trial_pop("safet"), af_safet_reg[[arm]], days = days, delta = 24, cv_day = 28, par = par, start = "af")
+  s <- af_surv(o); conv <- 1 - mean(o$PAF[o$DAY == 27])
+  sr <- conv + (1 - conv) * (1 - af_safet_fail[[arm]])
+  c(conv = conv, med_itt = af_med_ext(s, 28, sr), med_tr = af_med_ext(s, 28, 1))
+}
 
-subset_pp <- combined %>%
-  filter(time_days %in% seq(0, 730, 30)) %>%   # monthly snapshots
-  mutate(time_label = paste0(round(time_days / 30), "mo"))
+## recurrence from a population that starts in sinus rhythm at day `from`
+af_recur <- function(pop, reg, days, from = 0, par = list(), er0 = 0, cv = from) {
+  pop$ER_i <- er0
+  o <- af_run_pop(pop, reg, days = days, delta = 24, cv_day = cv, par = par, start = "sr")
+  af_surv(o)
+}
 
-p12 <- ggplot(subset_pp, aes(x = ERP, y = AF_BURDEN * 100, color = label)) +
-  geom_path(aes(group = label), linewidth = 0.8, alpha = 0.8,
-            arrow = arrow(length = unit(0.2, "cm"), type = "open")) +
-  geom_point(data = subset_pp %>% filter(time_days == 0),
-             aes(shape = "t=0"), size = 3, color = "black") +
-  scale_color_manual(values = scenario_colors, name = "Treatment") +
-  scale_shape_manual(values = 16, name = NULL) +
-  labs(
-    title    = "Figure 12: Phase Plane — ERP vs AF Burden",
-    subtitle = "'AF begets AF': short ERP → more AF → further shortening (Wijffels 1995)",
-    x = "Effective Refractory Period (ms)", y = "AF Burden (%)"
-  ) +
-  theme_af
+af_steady_rates <- function(reg, par, pfix, days = 200, from = 100) {
+  o <- af_run(c(par, list(PAF_FIX = pfix)), reg, days = days, delta = 24, start = "af")
+  a <- o[o$DAY == from, ]; b <- o[o$DAY == days, ]; yrs <- (days - from) / 365.25
+  c(TE = 100 * (b$CTE - a$CTE) / yrs, ICH = 100 * (b$CICH - a$CICH) / yrs, MB = 100 * (b$CMB - a$CMB) / yrs,
+    INR = b$INR)
+}
 
-# ==============================================================================
-# DISPLAY ALL FIGURES
-# ==============================================================================
+## trial arm rates: mixture of persistent (burden 1, 85 %) and paroxysmal
+## (burden 0.15, 15 %) patients; warfarin arm averaged over a dose-response
+## spread that puts 62 % of patients in INR 2-3 (ARISTOTLE TTR)
+af_arm_rates <- function(arm, par, mix = c(1, 0.15), w = c(0.85, 0.15), nw = 25) {
+  reg <- switch(arm, none = list(), aspirin = af_reg$aspirin, apixaban = af_reg$apixaban,
+                warfarin = af_reg$warfarin)
+  one <- function(pp) Reduce(`+`, lapply(seq_along(mix), function(k) w[k] * af_steady_rates(reg, pp, mix[k])))
+  if (arm != "warfarin") return(one(par))
+  z <- qnorm((seq_len(nw) - 0.5) / nw)
+  r <- lapply(z, function(zz) one(c(par, list(CL_W = af_par()$CL_W / exp(AF_OMEGA_W * zz)))))
+  out <- Reduce(`+`, r) / nw
+  inr <- sapply(r, function(x) x[["INR"]])
+  out[["TTR"]] <- 100 * mean(inr >= 2 & inr <= 3)
+  out
+}
 
-cat("\nDisplaying all 12 simulation figures...\n")
+## ---------------------------------------------------------------------------
+## Validation: every check with its source; 'fitted' targets set parameters
+## ---------------------------------------------------------------------------
+af_validate <- function(write = TRUE) {
+  res <- list()
+  add <- function(area, target, model, lo, hi, type, source) {
+    res[[length(res) + 1]] <<- data.frame(area = area, target = target, model = round(model, 3), lower = lo, upper = hi,
+      pass = is.finite(model) && model >= lo && model <= hi, type = type, source = source)
+  }
+  p <- af_par()
 
-print(p1)
-print(p3)
-print(p4)
-print(p5)
-print(p8)
-print(p12)
-grid::grid.draw(p2)
-grid::grid.draw(p6)
-grid::grid.draw(p7)
-grid::grid.draw(p9)
-grid::grid.draw(p10)
-grid::grid.draw(p11)
+  ## ---- structural ----
+  o <- af_run(list(KFIB = 0), NULL, days = 365, delta = 24 * 30, start = "eq_high")
+  add("Structural", "Untreated persistent AF with fibrosis frozen: drift of P(AF) over 1 y", max(abs(o$PAF - o$PAF[1])), 0, 1e-3, "structural", "fixed point by construction (af_rhythm_eq)")
+  add("Structural", "Untreated: INR, factor VII and COX-1 stay at 1 (max deviation)", max(abs(c(o$INR, o$F7, o$COX) - 1)), 0, 1e-9, "structural", "no drug, no change")
+  ox <- af_run(list(), af_reg$apixaban, days = 12, delta = 0.1, start = "af"); w <- ox[ox$time >= 264 & ox$time <= 276, ]
+  clx <- p$CL_X * ((1 - p$FREN_X) + p$FREN_X * p$CRCL / 80)
+  add("Structural", "Apixaban: Cavg,ss x CL x tau / dose", mean(w$APX_ngmL) / 1000 * clx * 12 / 5, 0.98, 1.02, "structural", "mass balance at steady state")
+  oa <- af_run(list(), list(list("aspirin", 81, 0, 30)), days = 40, delta = 24, start = "af")
+  rec <- (oa$COX[oa$DAY == 37] - oa$COX[oa$DAY == 30])
+  add("Structural", "COX-1 activity recovered 7 days after stopping aspirin (fraction)", rec, 0.45, 0.6, "structural", "platelet turnover ~10 %/day")
 
-# ==============================================================================
-# CLINICAL INTERPRETATION NOTES
-# ==============================================================================
+  ## ---- PK ----
+  add("PK", "Apixaban 5 mg BID Cmax,ss (ng/mL)", max(w$APX_ngmL), 150, 190, "fitted", "ARISTOTLE label median 171 (5-95 % 91-321)")
+  add("PK", "Apixaban 5 mg BID Cmin,ss (ng/mL)", min(w$APX_ngmL), 90, 115, "fitted", "ARISTOTLE label median 103 (41-230)")
+  add("PK", "Apixaban Tmax (h)", w$time[which.max(w$APX_ngmL)] - 264, 1.5, 4.5, "held-out", "Frost 2013: median tmax 1.5-3.3 h")
+  od <- af_run(list(), list(list("apixaban", 5, 0, 1, 12)), days = 4, delta = 0.25, start = "af"); x <- od[od$time >= 24 & od$time <= 72, ]
+  add("PK", "Apixaban terminal t1/2 after a dose (h)", log(2) / -coef(lm(log(APX_ngmL) ~ time, x))[2], 8, 15, "held-out", "Frost 2013: ~11.5-12 h")
+  add("PK", "Anti-FXa activity at apixaban Cmax,ss (IU/mL)", p$ANTIXA * max(w$APX_ngmL), 1.5, 4.5, "held-out", "Byon 2017 slope; reported 5 mg BID peaks ~2-4 IU/mL")
+  am <- af_run(list(), af_reg$amio, days = 400, delta = 24, start = "af")
+  add("PK", "Amiodarone trough on 200 mg/day after 10.8 g load, day 180 (mg/L)", am$AMI_mgL[am$DAY == 180], 0.5, 2.5, "fitted", "therapeutic range 0.5-2.5 mg/L (Latini 1984)")
+  stp <- af_run(list(), list(list("amio", 400, 0, 365)), days = 365 + 200, delta = 24, start = "af"); x <- stp[stp$DAY >= 365 + 60, ]
+  add("PK", "Amiodarone terminal t1/2 after 1 y of therapy (days)", log(2) / -coef(lm(log(AMI_mgL) ~ DAY, x))[2], 25, 100, "held-out", "Holt 1983: ~40 d; Latini 1984: up to 100 d")
+  so <- af_run(list(), list(list("sotalol", 160, 0, 10)), days = 10, delta = 0.25, start = "af"); x <- so[so$DAY >= 9, ]
+  add("PK", "Sotalol 160 mg BID Cavg,ss (mg/L)", mean(x$SOT_mgL), 1, 3.5, "held-out", "label: 1-3 mg/L at usual doses")
+  dg <- af_run(list(), af_reg$digoxin, days = 21, delta = 1, start = "af")
+  add("PK", "Digoxin 0.25 mg/day Cavg,ss at CrCl 70 (ng/mL)", mean(tail(dg$DIG_ngmL, 24)), 0.7, 1.5, "held-out", "usual 0.5-1.5 ng/mL")
 
-cat("\n")
-cat("===============================================================\n")
-cat("  AF QSP MODEL v2.0 — CLINICAL INTERPRETATION NOTES\n")
-cat("===============================================================\n\n")
-cat("SCENARIO RESULTS (2-year follow-up, CHA2DS2-VASc=4 patient):\n\n")
-cat("S1 — No Treatment:\n")
-cat("     AF burden progressive ↑ (remodeling); stroke risk ~4-5 %/yr\n")
-cat("     ERP continues to shorten → persistent→longstanding persistent\n\n")
-cat("S2 — Metoprolol (Rate Control):\n")
-cat("     HR controlled to <110 bpm (RACE II lenient target achieved)\n")
-cat("     No effect on AF burden or ERP — purely rate management\n")
-cat("     AFFIRM: rate vs rhythm equivalent mortality at 3.5 yr\n\n")
-cat("S3 — Amiodarone (Rhythm Control):\n")
-cat("     ERP prolonged +40-60 ms at Css → reentry probability ↓\n")
-cat("     AF burden ↓ ~40-50% at 1 yr (AFFIRM rhythm arm: ~50% AF-free)\n")
-cat("     QTc +30-50 ms — within acceptable range if <500 ms\n")
-cat("     t1/2 40-55 days → depot accumulation visible in PK plots\n\n")
-cat("S4 — Apixaban (Anticoagulation Only):\n")
-cat("     Anti-FXa inhibition ~62% at Css → stroke risk ↓ ~50-60%\n")
-cat("     ARISTOTLE: apixaban 1.27 %/yr vs warfarin 1.60 %/yr (RRR 21%)\n")
-cat("     No effect on AF burden, ERP, or HR\n\n")
-cat("S5 — Metoprolol + Apixaban (Rate + Anticoag):\n")
-cat("     Additive benefits: HR control + stroke prevention\n")
-cat("     Rate control target achieved; stroke risk substantially reduced\n")
-cat("     RACE II + ARISTOTLE combined strategy\n\n")
-cat("S6 — Amiodarone + Apixaban (SoC: Rhythm + Anticoag):\n")
-cat("     Best overall profile: AF burden ↓, ERP ↑, stroke risk ↓\n")
-cat("     ESC 2020 guidelines recommend anticoag in all AF CHA2DS2≥2\n")
-cat("     EAST-AFNET 4: early rhythm control ↓ CV events 21% vs usual care\n")
-cat("     QTc monitoring essential (dose reduce if >500 ms)\n\n")
-cat("KEY PK/PD NOTES:\n")
-cat("  Amiodarone depot: V2=4200 L → t1/2 ~45 days; months to steady state\n")
-cat("  Apixaban: t1/2 ~12 h; FXa inhibition fluctuates with dosing\n")
-cat("  Metoprolol: t1/2 ~3.5 h; rapid oscillation at 50mg BID\n\n")
-cat("CALIBRATION REFERENCES:\n")
-cat("  AFFIRM:    PMID 12466506 (Wyse 2002, NEJM)\n")
-cat("  RACE II:   PMID 20231232 (Van Gelder 2010, NEJM)\n")
-cat("  ARISTOTLE: PMID 21870978 (Granger 2011, NEJM)\n")
-cat("  RE-LY:     PMID 19717844 (Connolly 2009, NEJM)\n")
-cat("  ENGAGE-AF: PMID 24251359 (Giugliano 2013, NEJM)\n")
-cat("  EAST-AFNET 4: PMID 32865375 (Kirchhof 2020, NEJM)\n")
-cat("===============================================================\n")
+  ## ---- coagulation ----
+  ow <- af_run(list(), af_reg$warfarin, days = 60, delta = 24, start = "af")
+  add("Coagulation", "INR on warfarin 5 mg/day, steady state", tail(ow$INR, 1), 2.3, 2.7, "fitted", "typical maintenance dose gives INR ~2.5")
+  add("Coagulation", "INR on day 5 of warfarin 5 mg/day", ow$INR[ow$DAY == 5], 1.7, 3.0, "held-out", "Crowther 1999: 66 % in range by day 4-5 on 5 mg")
+  add("Coagulation", "INR day 2 driven by factor VII (F7 / F2 on day 2)", ow$F7[ow$DAY == 2] / ow$F2[ow$DAY == 2], 0, 0.85, "structural", "FVII t1/2 6 h vs FII 60 h")
+  aw <- af_run(list(), c(af_reg$warfarin, af_reg$amio), days = 120, delta = 24, start = "af")
+  add("Coagulation", "INR on warfarin 5 mg + amiodarone at day 120", tail(aw$INR, 1), 2.8, 6, "held-out", "Latini 1984: amiodarone potentiates warfarin (dose cut 30-50 %)")
+  add("Coagulation", "Platelet COX-1 inhibition on aspirin 81 mg, steady state (%)", 100 * (1 - mean(tail(oa$COX[oa$DAY <= 30], 5))), 90, 100, "held-out", "low-dose aspirin suppresses serum TXB2 >90 %")
+
+  ## ---- rhythm ----
+  st <- lapply(names(af_safet_reg), af_safet); names(st) <- names(af_safet_reg)
+  add("Rhythm", "SAFE-T placebo: spontaneous conversion by day 28 (%)", 100 * st$placebo[["conv"]], 0, 3, "fitted", "Singh 2005: 0.8 %")
+  add("Rhythm", "SAFE-T amiodarone: conversion by day 28 (%)", 100 * st$amio[["conv"]], 20, 34, "fitted", "Singh 2005: 27.1 %")
+  add("Rhythm", "SAFE-T sotalol: conversion by day 28 (%)", 100 * st$sotalol[["conv"]], 17, 31, "fitted", "Singh 2005: 24.2 %")
+  add("Rhythm", "SAFE-T placebo: median days to recurrence (ITT)", st$placebo[["med_itt"]], 3, 12, "fitted", "Singh 2005: 6 d")
+  add("Rhythm", "SAFE-T amiodarone: median days to recurrence (ITT)", st$amio[["med_itt"]], 340, 700, "fitted", "Singh 2005: 487 d")
+  add("Rhythm", "SAFE-T sotalol: median days to recurrence (ITT)", st$sotalol[["med_itt"]], 50, 110, "fitted", "Singh 2005: 74 d")
+  add("Rhythm", "SAFE-T amiodarone: median days, in SR after day 28", st$amio[["med_tr"]], 500, 1200, "held-out", "Singh 2005 treatment received: 809 d")
+  add("Rhythm", "SAFE-T sotalol: median days, in SR after day 28", st$sotalol[["med_tr"]], 130, 320, "held-out", "Singh 2005 treatment received: 209 d")
+  add("Rhythm", "SAFE-T placebo: median days, in SR after day 28", st$placebo[["med_tr"]], 7, 25, "held-out", "Singh 2005 treatment received: 13 d")
+  ## EURIDIS/ADONIS
+  ep <- af_trial_pop("euridis")
+  s0 <- af_recur(ep, list(), 365, er0 = 0.3); s1 <- af_recur(ep, af_reg$dronedarone, 365, er0 = 0.3)
+  m0 <- af_med_ext(s0, 0, 1); m1 <- af_med_ext(s1, 0, 1)
+  add("Rhythm", "EURIDIS/ADONIS placebo: median days to recurrence", m0, 41, 59, "fitted", "Singh 2007: 41 (EU) and 59 (non-EU) d")
+  add("Rhythm", "EURIDIS/ADONIS: dronedarone/placebo ratio of median times", m1 / m0, 2.0, 3.0, "fitted", "Singh 2007: 96/41 = 2.3, 158/59 = 2.7")
+  ## CTAF: load from day 0, cardioversion at day 21, recurrence at 16 months
+  ctaf_amio <- list(list("amio", 800, 0, 14), list("amio", 300, 14, 28), list("amio", 200, 42, 2000))
+  ctaf_sot <- list(list("sotalol", 80, 0, 3), list("sotalol", 160, 3, 2000))
+  ca <- af_recur(ep, ctaf_amio, 21 + 487, from = 21, er0 = 0.3, cv = 21); cs <- af_recur(ep, ctaf_sot, 21 + 487, from = 21, er0 = 0.3, cv = 21)
+  rA <- 100 * (1 - tail(ca$S, 1)); rS <- 100 * (1 - tail(cs$S, 1))
+  add("Rhythm", "CTAF amiodarone: recurrence by 16 months (%)", rA, 28, 42, "held-out", "Roy 2000: 35 %")
+  add("Rhythm", "CTAF sotalol (proxy for sotalol/propafenone): recurrence by 16 months (%)", rS, 55, 71, "held-out", "Roy 2000: 63 %")
+  ## electrical remodelling reversal after cardioversion
+  yu <- af_run(list(LAMBDA = 0), NULL, days = 5, delta = 24, start = "af", cv_day = 0)   # patients who stayed in SR
+  yu <- yu[!duplicated(yu$time, fromLast = TRUE), ]; erp <- yu$ERP_ms
+  add("Rhythm", "ERP recovery after cardioversion: share of day-4 gain present at day 1", (erp[2] - erp[1]) / (erp[5] - erp[1]), 0.2, 0.7, "held-out", "Yu 1999: ERP prolonged gradually over 4 days")
+  ## CARAF progression
+  cp <- af_trial_pop("caraf")
+  oc <- af_run_pop(cp, list(), days = 5 * 365, delta = 24 * 30, start = "eq_low")
+  base <- oc[oc$time == 0, ]; keep <- base$ID[base$PAF < 0.5]
+  prog <- function(d) 100 * mean(sapply(keep, function(i) any(oc$PAF[oc$ID == i & oc$DAY <= d] > 0.5)))
+  add("Rhythm", "CARAF: progression to persistent AF by 5 y (%)", prog(5 * 365), 20, 30, "fitted", "Kerr 2005: 24.7 %")
+  add("Rhythm", "CARAF: progression by 1 y (%)", prog(360), 4, 13, "held-out", "Kerr 2005: 8.6 %")
+  add("Rhythm", "Paroxysmal AF progression in 1 y, older population (LA 44, LGE 18 %) (%)", {
+    hp <- af_trial_pop("caraf"); hp$FIB0 <- hp$FIB0 + 0.06; hp$LAD0 <- hp$LAD0 + 4
+    oh <- af_run_pop(hp, list(), days = 365, delta = 24 * 30, start = "eq_low")
+    b <- oh[oh$time == 0, ]; k <- b$ID[b$PAF < 0.5]
+    100 * mean(sapply(k, function(i) any(oh$PAF[oh$ID == i] > 0.5)))
+  }, 8, 25, "held-out", "de Vos 2010 Euro Heart Survey: 15 %")
+  ## EARLY-AF: blanking 90 d, recurrence 91-365
+  epop <- af_trial_pop("early")
+  sab <- af_recur(epop, list(), 365, par = list(ABL_T = 0))
+  sdr <- af_recur(epop, list(list("sotalol", 80, 0, 3), list("sotalol", 120, 3, 400)), 365)
+  r91 <- function(s) 100 * (1 - s$S[s$DAY == 365] / s$S[s$DAY == 90])
+  chz <- function(s) -log(s$S[s$DAY == 365] / s$S[s$DAY == 90])
+  add("Rhythm", "EARLY-AF: ablation/drug cumulative-hazard ratio, days 91-365", chz(sab) / chz(sdr), 0.38, 0.62, "fitted", "Andrade 2021: HR 0.48 (0.35-0.66)")
+  add("Rhythm", "EARLY-AF cryoablation: recurrence days 91-365 (%)", r91(sab), 36, 50, "held-out (expected miss)", "Andrade 2021: 42.9 % (implanted monitor, episodes >= 30 s)")
+  add("Rhythm", "EARLY-AF drug arm (sotalol as proxy): recurrence days 91-365 (%)", r91(sdr), 58, 77, "held-out (expected miss)", "Andrade 2021: 67.8 % (mostly flecainide)")
+  ## DECAAF: post-ablation recurrence by fibrosis stage
+  for (stg in list(c(1, 0.05, 15.3), c(2, 0.15, 32.6), c(3, 0.25, 45.9), c(4, 0.35, 51.1))) {
+    dp <- af_trial_pop("early"); dp$FIB0 <- stg[2]; dp$LAD0 <- 42
+    sd <- af_recur(dp, list(), 325, par = list(ABL_T = 0))
+    add("Rhythm", sprintf("DECAAF stage %d (LGE %d %%): recurrence by day 325 after 90-d blanking (%%)", stg[1], round(100 * stg[2])),
+        100 * (1 - sd$S[sd$DAY == 325] / sd$S[sd$DAY == 90]), stg[3] * 0.6, stg[3] * 1.4, "held-out", sprintf("Marrouche 2014: %.1f %%", stg[3]))
+  }
+
+  ## ---- rate ----
+  vr <- function(reg, par = list()) { o <- af_run(par, reg, days = 21, delta = 0.5, start = "af"); mean(o$VR[o$DAY >= 20]) }
+  add("Rate", "24-h ventricular rate, digoxin 0.25 mg (bpm)", vr(af_reg$digoxin), 76, 82, "fitted", "Farshi 1999: 78.9 +/- 16.3")
+  add("Rate", "24-h ventricular rate, diltiazem-CD 240 mg (bpm)", vr(af_reg$diltiazem), 77, 83, "fitted", "Farshi 1999: 80.0 +/- 15.5")
+  add("Rate", "24-h ventricular rate, metoprolol succinate 100 mg (atenolol 50 mg) (bpm)", vr(af_reg$metoprolol), 73, 79, "fitted", "Farshi 1999: 75.9 +/- 11.7")
+  add("Rate", "24-h ventricular rate, digoxin + diltiazem (bpm)", vr(c(af_reg$digoxin, af_reg$diltiazem)), 62.3, 72.3, "held-out", "Farshi 1999: 67.3 +/- 14.1")
+  add("Rate", "24-h ventricular rate, digoxin + beta-blocker (bpm)", vr(c(af_reg$digoxin, af_reg$metoprolol)), 60, 70, "held-out", "Farshi 1999: 65.0 +/- 9.4")
+  add("Rate", "Ventricular rate at AF recurrence, dronedarone vs placebo 117.5 (bpm)", vr(af_reg$dronedarone, list(VR0 = 117.5)), 99, 106, "fitted", "Singh 2007: 102.3 (EU), 104.6 (non-EU)")
+
+  ## ---- outcomes (trial emulation at steady state) ----
+  AR <- list(H0 = AF_TRIALS$H0_AR, HB = AF_TRIALS$HB_AR, HI = AF_TRIALS$HI_AR)
+  AV <- list(H0 = AF_TRIALS$H0_AV, HB = AF_TRIALS$HB_AR, HI = AF_TRIALS$HI_AR)
+  AT <- list(H0 = af_h0_score(3.9), HB = AF_TRIALS$HB_ART, HI = AF_TRIALS$HI_AR * AF_TRIALS$HB_ART / AF_TRIALS$HB_AR)
+  ar_w <- af_arm_rates("warfarin", AR); ar_x <- af_arm_rates("apixaban", AR); ar_0 <- af_arm_rates("none", AR); ar_a <- af_arm_rates("aspirin", AR)
+  av_a <- af_arm_rates("aspirin", AV); av_x <- af_arm_rates("apixaban", AV)
+  at_a <- af_arm_rates("aspirin", AT, mix = 0.002, w = 1); at_x <- af_arm_rates("apixaban", AT, mix = 0.002, w = 1)
+  stk <- function(r) r[["TE"]] + r[["ICH"]]
+  add("Outcomes", "ARISTOTLE warfarin: share of patients with INR 2-3 (TTR proxy, %)", ar_w[["TTR"]], 56, 68, "fitted", "Granger 2011: TTR 62 %")
+  add("Outcomes", "ARISTOTLE warfarin: stroke/SE (%/y)", stk(ar_w), 1.45, 1.75, "fitted", "Granger 2011: 1.60")
+  add("Outcomes", "ARISTOTLE warfarin: haemorrhagic stroke (%/y)", ar_w[["ICH"]], 0.40, 0.55, "fitted", "Granger 2011: 0.47")
+  add("Outcomes", "ARISTOTLE apixaban/warfarin: haemorrhagic stroke HR", ar_x[["ICH"]] / ar_w[["ICH"]], 0.45, 0.57, "fitted", "Granger 2011: 0.51 (0.35-0.75)")
+  add("Outcomes", "ARISTOTLE apixaban/warfarin: ischaemic stroke/SE HR", ar_x[["TE"]] / ar_w[["TE"]], 0.85, 0.99, "fitted", "Granger 2011: 0.92 (0.74-1.13)")
+  add("Outcomes", "ARISTOTLE apixaban: major bleeding (%/y)", ar_x[["MB"]], 1.9, 2.35, "fitted", "Granger 2011: 2.13")
+  add("Outcomes", "ARISTOTLE apixaban/warfarin: major bleeding HR", ar_x[["MB"]] / ar_w[["MB"]], 0.63, 0.75, "fitted", "Granger 2011: 0.69 (0.60-0.80)")
+  add("Outcomes", "ARISTOTLE apixaban/warfarin: stroke/SE HR", stk(ar_x) / stk(ar_w), 0.66, 0.95, "held-out", "Granger 2011: 0.79 (0.66-0.95)")
+  add("Outcomes", "Warfarin vs no therapy: stroke relative risk", stk(ar_w) / stk(ar_0), 0.26, 0.51, "held-out", "Hart 2007: RRR 64 % (49-74 %)")
+  add("Outcomes", "Aspirin vs no therapy: stroke relative risk", stk(ar_a) / stk(ar_0), 0.70, 0.86, "fitted", "Hart 2007: RRR 22 % (6-35 %)")
+  add("Outcomes", "AVERROES aspirin: stroke/SE (%/y)", stk(av_a), 3.4, 4.0, "fitted", "Connolly 2011: 3.7")
+  add("Outcomes", "AVERROES apixaban/aspirin: stroke/SE HR", stk(av_x) / stk(av_a), 0.40, 0.50, "fitted", "Connolly 2011: 0.45 (0.32-0.62)")
+  add("Outcomes", "AVERROES apixaban/aspirin: ICH ratio", av_x[["ICH"]] / av_a[["ICH"]], 0.6, 1.1, "fitted", "Connolly 2011: 11 vs 13 events")
+  add("Outcomes", "AVERROES apixaban/aspirin: major bleeding HR", av_x[["MB"]] / av_a[["MB"]], 0.74, 1.75, "held-out", "Connolly 2011: 1.13 (0.74-1.75)")
+  add("Outcomes", "ARTESiA aspirin (burden ~0.2 %): stroke/SE (%/y)", stk(at_a), 1.1, 1.4, "fitted", "Healey 2024: 1.24")
+  add("Outcomes", "ARTESiA apixaban/aspirin: major bleeding HR", at_x[["MB"]] / at_a[["MB"]], 1.6, 2.0, "fitted", "Healey 2024: 1.80 (1.26-2.57)")
+  add("Outcomes", "ARTESiA aspirin: major bleeding (%/y)", at_a[["MB"]], 0.8, 1.1, "fitted", "Healey 2024: 0.94")
+  add("Outcomes", "ARTESiA apixaban/aspirin: stroke/SE HR", stk(at_x) / stk(at_a), 0.45, 0.88, "held-out", "Healey 2024: 0.63 (0.45-0.88)")
+  add("Outcomes", "ARTESiA apixaban: stroke/SE (%/y)", stk(at_x), 0.6, 1.0, "held-out", "Healey 2024: 0.78")
+  g1 <- af_steady_rates(list(), list(H0 = 1), 1); g2 <- af_steady_rates(list(), list(H0 = 1), 0.15)
+  add("Outcomes", "Thrombo-embolism, persistent (burden 1) vs paroxysmal (burden 0.15) AF, untreated", g1[["TE"]] / g2[["TE"]], 1.19, 1.61, "held-out", "Ganesan 2016: adjusted HR 1.38 (1.19-1.61)")
+  i2 <- function(inr_t) { cl <- uniroot(function(c) af_steady_rates(af_reg$warfarin, c(AR, list(CL_W = c)), 1)[["INR"]] - inr_t, c(0.03, 3))$root
+                          af_steady_rates(af_reg$warfarin, c(AR, list(CL_W = cl)), 1) }
+  r15 <- i2(1.5); r20 <- i2(2.0); r25 <- i2(2.5); r37 <- i2(3.7)
+  add("Outcomes", "Thrombo-embolism at INR 1.5 vs INR 2.0", r15[["TE"]] / r20[["TE"]], 1.3, 6, "held-out", "Hylek 1996: adjusted OR 3.3 (2.4-4.6); steep rise below 2")
+  add("Outcomes", "ICH at INR 3.7 vs INR 2.5", r37[["ICH"]] / r25[["ICH"]], 2.3, 9.4, "held-out (expected miss)", "Fang 2004: adjusted OR 4.6 (2.3-9.4) for INR 3.5-3.9")
+
+  out <- do.call(rbind, res)
+  if (write) write.csv(out, "af_calibration.csv", row.names = FALSE)
+  out
+}
+
+## ---------------------------------------------------------------------------
+## Script entry point
+## ---------------------------------------------------------------------------
+if (sys.nframe() == 0L) {
+  t0 <- Sys.time()
+  sc <- af_scenarios(years = 3, delta = 24)
+  sm <- af_scenario_summary(sc)
+  write.csv(sm, "af_scenarios.csv", row.names = FALSE)
+  cat("\n=== Scenario summary (3 years, default patient) ===\n"); print(as.data.frame(sm), row.names = FALSE)
+  v <- af_validate()
+  cat("\n=== Validation ===\n")
+  print(v[, c("area", "target", "model", "lower", "upper", "pass", "type")], row.names = FALSE)
+  cat(sprintf("\n%d/%d checks pass (%.1f min)\n", sum(v$pass), nrow(v), as.numeric(difftime(Sys.time(), t0, units = "mins"))))
+}
