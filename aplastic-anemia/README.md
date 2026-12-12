@@ -39,6 +39,7 @@ written into the code.
 | [`aa_qsp_model.dot`](aa_qsp_model.dot) / [`.svg`](aa_qsp_model.svg) / [`.png`](aa_qsp_model.png) | mechanistic map (167 nodes, 16 clusters, ODE-state cluster and legend) |
 | [`aa_references.md`](aa_references.md) | 56 references, every PMID checked against PubMed |
 | [`aa_validation_report.md`](aa_validation_report.md) | what was wrong in v1, what v2 changed, all results |
+| [`second_validation/`](second_validation/) | a second session's independent 36-state rebuild of the same v1 model (54 checks, 48 pass), kept for comparison — see section 6 of the report |
 
 ```r
 setwd("aplastic-anemia"); source("aa_sim.R")
