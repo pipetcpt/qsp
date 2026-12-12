@@ -1,565 +1,380 @@
-digraph AIE_QSP {
-  graph [
-    rankdir=LR,
-    fontname="Helvetica",
-    fontsize=11,
-    compound=true,
-    splines=ortho,
-    nodesep=0.25,
-    ranksep=0.5,
-    label="Anti-NMDA Receptor Encephalitis (AIE) – QSP Mechanistic Map\nDalmau & Graus 2018 · Lancaster & Dalmau 2012",
-    labelloc=t,
-    fontsize=14,
-    bgcolor="#FAFAFA"
-  ]
-  node [shape=box, style="rounded,filled", fontsize=8, fontname="Helvetica", width=1.4, height=0.35]
-  edge [fontsize=7, fontname="Helvetica", arrowsize=0.7]
+/* =========================================================================
+   Anti-NMDA receptor encephalitis (AIE) — QSP mechanistic map, v2
+   항NMDA 수용체 뇌염 (자가면역 뇌염) 기계론적 지도
 
-  // ============================================================
-  // CLUSTER 1: PERIPHERAL IMMUNE TRIGGER
-  // ============================================================
-  subgraph cluster_trigger {
-    label="① Peripheral Immune Initiation"
-    style=filled; fillcolor="#FFF3E0"; color="#E65100"; fontcolor="#E65100"; fontsize=10
+   Re-drawn 2026-12-12 to match aie_mrgsolve_model.R v2.0 (30 ODE states in $CMT).
+   Conventions
+     normal arrowhead  = activation / flux / conversion
+     tee arrowhead     = inhibition, blockade or killing
+     dashed grey edge  = supportive / contextual link the model does not encode
+     double border     = an ODE state in the mrgsolve model
+   ========================================================================= */
+digraph AIE_QSP_v2 {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=11, bgcolor="#FBFCFD",
+         label="Anti-NMDA receptor encephalitis — QSP model v2.0 (time in days)\lTeratoma / post-infectious antigen → peripheral and intrathecal B-lineage → anti-GluN1 IgG in CSF → NMDAR internalisation → circuit dysfunction, injury, mRS / CASE\lTee arrowheads = inhibition, blockade or killing · double border = ODE state · dashed grey = contextual link not in the equations\l",
+         labelloc=t, labeljust=l, splines=spline, nodesep=0.30, ranksep=0.85,
+         margin=0.4, compound=true];
+  node [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=9,
+        margin="0.11,0.06", color="#5D6D7E", fontcolor="#1C2833"];
+  edge [fontname="Helvetica", fontsize=8, arrowsize=0.7, color="#34495E"];
 
-    OvTer       [label="Ovarian Teratoma\n(NMDAR-expressing)", fillcolor="#FFCC80"]
-    HerpesVirus [label="Herpes Simplex\nVirus (HSV)", fillcolor="#FFCC80"]
-    HSV_Enc     [label="Post-HSV Encephalitis\n(Molecular Mimicry)", fillcolor="#FFAB40"]
-    UnkTrig     [label="Unknown Trigger /\nIdiopathic (≈55%)", fillcolor="#FFE0B2", style="rounded,dashed,filled"]
-    NMDAR_Ag    [label="NMDAR NR1/NR2B\nPeptide Antigen", fillcolor="#FF8A65"]
-    APC         [label="Dendritic Cell /\nMacrophage (APC)", fillcolor="#FFAB40"]
-    MHC_II      [label="MHC-II Peptide\nComplex", fillcolor="#FFAB40"]
-    CD4_Tfh     [label="Tfh Cell\n(CXCR5+, PD-1+)", fillcolor="#FFA726"]
-    CD4_Th17    [label="Th17 Effector\n(IL-17, IL-21, IL-22)", fillcolor="#FFA726"]
-    CD4_Treg    [label="Regulatory T Cell\n(FoxP3+, Treg)", fillcolor="#C8E6C9"]
-    CXCL13_peri [label="CXCL13 (Peripheral)\nGC Recruitment Signal", fillcolor="#FFE082"]
-    IL21_peri   [label="IL-21\nB Cell Help Signal", fillcolor="#FFE082"]
-    IL17_peri   [label="IL-17A / IL-17F\nPeripheral", fillcolor="#FFE082"]
-    Treg_supp   [label="Treg Suppression\n(↓TGF-β, ↓IL-10)", fillcolor="#C8E6C9"]
-    ICOS_CD28   [label="ICOS / CD28\nCo-stimulation", fillcolor="#FFCC80"]
+  /* ---------- 1. Triggers / antigen ---------------------------------------- */
+  subgraph cluster_trg {
+    label="1. Triggers and antigen · 유발인자·항원"; style=filled;
+    color="#FDF2E9"; fontcolor="#935116"; fontsize=11; penwidth=2;
+    teratoma  [label="Ovarian teratoma with\nneural tissue (~38 % of women)", fillcolor="#FAD7A0"];
+    neural    [label="Ectopic GluN1-expressing\nneural tissue in tumour", fillcolor="#FDEBD0"];
+    HSV       [label="HSV encephalitis\n(post-HSV AIE, ~27 %)", fillcolor="#FAD7A0"];
+    postinf   [label="Post-infectious /\nneuronal antigen release", fillcolor="#FDEBD0"];
+    idio      [label="Idiopathic\n(no tumour found)", fillcolor="#FDEBD0"];
+    TER       [label="TER · teratoma antigen\ndTER = 0 (persists until resection)\nTER0 per patient", fillcolor="#F8C471", peripheries=2];
+    TRG       [label="TRG · transient trigger\n−K_TRG·TRG (t½ ~35 d)", fillcolor="#F8C471", peripheries=2];
+    AG        [label="Antigen load\nAG = TER + TRG", fillcolor="#FDEBD0"];
+    sAG       [label="Saturable stimulus\nsAG = AG / (AG + KS_AG)", fillcolor="#FDEBD0"];
+    APC       [label="Antigen presentation\n(DC, Tfh help)", fillcolor="#FEF5E7"];
   }
 
-  // ============================================================
-  // CLUSTER 2: B CELL DIFFERENTIATION & GC REACTION
-  // ============================================================
-  subgraph cluster_Bcell {
-    label="② B Cell Differentiation & Germinal Center"
-    style=filled; fillcolor="#E8EAF6"; color="#1A237E"; fontcolor="#1A237E"; fontsize=10
-
-    NaiveB      [label="Naive B Cell\n(IgM+ IgD+ CD20+)", fillcolor="#C5CAE9"]
-    ActivatedB  [label="Activated B Cell\n(CD19+ CD20+ CD27-)", fillcolor="#9FA8DA"]
-    GCB         [label="Germinal Center B Cell\n(Ki67+ GL7+ CXCR4+)", fillcolor="#7986CB"]
-    DarkZone    [label="Dark Zone B Cell\n(CXCR4hi, Proliferating)", fillcolor="#5C6BC0"]
-    LightZone   [label="Light Zone B Cell\n(CXCR5hi, Selection)", fillcolor="#7986CB"]
-    AID         [label="AID\n(Activation-Induced\nCytidine Deaminase)", fillcolor="#9FA8DA"]
-    SHM         [label="Somatic Hypermutation\n(Affinity Maturation)", fillcolor="#9FA8DA"]
-    ClassSwitch [label="Class Switch Recomb.\nIgM → IgG1/IgG4", fillcolor="#9FA8DA"]
-    Plasmablast [label="Plasmablast\n(Short-Lived CD138+ CD20-)", fillcolor="#5C6BC0"]
-    MemoryB     [label="Memory B Cell\n(CD27+ IgG+ CD20+)", fillcolor="#7986CB"]
-    LLPC        [label="Long-Lived Plasma Cell\n(LLPC, CXCR4+ CD138+)", fillcolor="#3949AB", fontcolor=white]
-    BAFF_BLyS   [label="BAFF / BLyS\n(B Cell Survival Factor)", fillcolor="#9FA8DA"]
-    APRIL       [label="APRIL\n(Plasma Cell Survival)", fillcolor="#9FA8DA"]
-    BCR_signal  [label="BCR Signaling\n(Syk, BTK, PI3Kδ)", fillcolor="#C5CAE9"]
-    IL10_Breg   [label="IL-10 (Breg)\nRegulatory Suppression", fillcolor="#C8E6C9"]
-    GC_FDC      [label="Follicular DC\n(FDC, Ag depot)", fillcolor="#C5CAE9"]
+  /* ---------- 2. Peripheral B-cell lineage -------------------------------- */
+  subgraph cluster_bcell {
+    label="2. Peripheral B-cell lineage · 말초 B세포 계열"; style=filled;
+    color="#EBF5FB"; fontcolor="#1F618D"; fontsize=11; penwidth=2;
+    marrow    [label="Bone-marrow B-cell output\nK_BN·(1 − BN), t½ 45 d", fillcolor="#D6EAF8"];
+    BN        [label="BN · CD20+ naive /\ntransitional B pool (=1 healthy)", fillcolor="#AED6F1", peripheries=2];
+    recruit   [label="Antigen-driven recruitment\nK_ACT·AG·BN", fillcolor="#D6EAF8"];
+    expand    [label="Clonal expansion (GC)\nR_EXP·sAG·BA·(1 − BA/BA_MAX)", fillcolor="#D6EAF8"];
+    BA        [label="BA · autoreactive\nactivated / germinal-centre B", fillcolor="#AED6F1", peripheries=2];
+    GC        [label="Germinal-centre reaction,\nsomatic hypermutation", fillcolor="#EBF5FB"];
+    memfrac   [label="Memory output\nF_MEM·K_BA·BA (10 %)", fillcolor="#D6EAF8"];
+    MB        [label="MB · autoreactive\nmemory B (t½ ~6 mo)", fillcolor="#AED6F1", peripheries=2];
+    react     [label="Memory reactivation\nK_REACT·sAG·MB (relapse)", fillcolor="#D6EAF8"];
+    diffr     [label="Differentiation\nK_DIFF·BA·(1 − E_T_DIFF·ROp)", fillcolor="#D6EAF8"];
+    PB        [label="PB · CD20− circulating\nplasmablasts (t½ 4 d)", fillcolor="#AED6F1", peripheries=2];
+    llseed    [label="Niche seeding\nF_LL·K_PB·PB (3 %)", fillcolor="#D6EAF8"];
+    LLPC      [label="LLPC · long-lived plasma\ncells (t½ ~1 y, CD20−)", fillcolor="#AED6F1", peripheries=2];
+    IL6niche  [label="IL-6 / APRIL survival niche\n(implicit; acted on via IL-6R)", fillcolor="#EBF5FB"];
+    BAloss    [label="Activated-B loss\nK_BA·BA", fillcolor="#EBF5FB"];
   }
 
-  // ============================================================
-  // CLUSTER 3: ANTIBODY DYNAMICS
-  // ============================================================
-  subgraph cluster_Ab {
-    label="③ Anti-NMDAR Antibody Dynamics"
-    style=filled; fillcolor="#FCE4EC"; color="#880E4F"; fontcolor="#880E4F"; fontsize=10
-
-    IgG_NR1     [label="Anti-NR1 IgG\n(Dominant epitope)", fillcolor="#F48FB1"]
-    IgG_NR2B    [label="Anti-NR2B IgG\n(GluN2B subunit)", fillcolor="#F48FB1"]
-    IgG_serum   [label="Serum Anti-NMDAR IgG\n(nmol/L, CSF > serum)", fillcolor="#E91E63", fontcolor=white]
-    FcRn_peri   [label="FcRn (Peripheral)\nIgG Recycling & t1/2", fillcolor="#F48FB1"]
-    IgG_CSF     [label="CSF Anti-NMDAR IgG\n(Intrathecal Synthesis)", fillcolor="#E91E63", fontcolor=white]
-    FcRn_CNS    [label="FcRn Transcytosis\n(BBB Endothelium)", fillcolor="#F48FB1"]
-    Complement  [label="Complement Activation\n(C1q → C3b → MAC)", fillcolor="#EF9A9A"]
-    ADCC_Ab     [label="ADCC via NK /\nMacrophage", fillcolor="#EF9A9A"]
-    Ab_crosslink [label="NMDAR Crosslinking\n(Bivalent IgG)", fillcolor="#C62828", fontcolor=white]
-    IgG_Index   [label="CSF IgG Index\n(Intrathecal ratio)", fillcolor="#F48FB1"]
-    Ab_catab    [label="IgG Catabolism\n(t½ ≈ 23 d, FcRn)", fillcolor="#F8BBD0"]
+  /* ---------- 3. Serum IgG and FcRn -------------------------------------- */
+  subgraph cluster_igg {
+    label="3. Serum IgG and FcRn · 혈청 IgG·FcRn"; style=filled;
+    color="#F4ECF7"; fontcolor="#5B2C6F"; fontsize=11; penwidth=2;
+    igsyn     [label="Endogenous IgG synthesis\nKD_IG·IGG0·(V_IG+V_IGP)", fillcolor="#E8DAEF"];
+    IGC       [label="IGC · total IgG, plasma\n(10 g/L × 3 L)", fillcolor="#D7BDE2", peripheries=2];
+    IGP       [label="IGP · total IgG,\nextravascular (3.7 L)", fillcolor="#D7BDE2", peripheries=2];
+    FcRn      [label="FcRn recycling\n(protects IgG, t½ 21 d)", fillcolor="#E8DAEF"];
+    fcr       [label="Catabolism fcr ∝\n(KM_FC + C_IgG)/(KM_FC + IGG0)", fillcolor="#E8DAEF"];
+    abprod    [label="Systemic anti-GluN1 secretion\nP_S·(PB + LLPC)", fillcolor="#E8DAEF"];
+    ABS       [label="ABS · serum anti-GluN1\nIgG, plasma (TU)", fillcolor="#D2B4DE", peripheries=2];
+    ABT       [label="ABT · anti-GluN1 IgG,\nextravascular (TU)", fillcolor="#D2B4DE", peripheries=2];
+    igexch    [label="Plasma ↔ tissue\nexchange Q_IG", fillcolor="#F4ECF7"];
   }
 
-  // ============================================================
-  // CLUSTER 4: BLOOD-BRAIN BARRIER
-  // ============================================================
-  subgraph cluster_BBB {
-    label="④ Blood-Brain Barrier Dynamics"
-    style=filled; fillcolor="#E0F7FA"; color="#006064"; fontcolor="#006064"; fontsize=10
-
-    EndoBBB     [label="BBB Endothelial Cell\n(Tight Junction Scaffold)", fillcolor="#80DEEA"]
-    Claudin5    [label="Claudin-5\n(TJ, ↓ in AIE)", fillcolor="#80DEEA"]
-    Occludin    [label="Occludin\n(TJ Protein)", fillcolor="#80DEEA"]
-    ZO1         [label="ZO-1\n(Scaffold/Adaptor)", fillcolor="#80DEEA"]
-    MMP9_BBB    [label="MMP-9\n(TJ Degradation ↑)", fillcolor="#FF7043"]
-    VEGF_BBB    [label="VEGF\n(Permeability ↑)", fillcolor="#FF7043"]
-    Pericyte    [label="Pericyte\n(BBB Structural Support)", fillcolor="#80DEEA"]
-    Astro_endfeet [label="Astrocyte Endfeet\n(BBB Maintenance)", fillcolor="#80DEEA"]
-    BBB_perm    [label="BBB Permeability\n(% Disruption Index)", fillcolor="#26C6DA"]
-    CXCL10_BBB  [label="CXCL10 / IP-10\n(T Cell Chemoattractant)", fillcolor="#FFAB40"]
-    Tcell_CNS   [label="CD4/CD8 T Cell\nCNS Infiltration", fillcolor="#FFAB40"]
-    Ab_transcyt  [label="IgG Transcytosis\n(→ CSF / Parenchyma)", fillcolor="#B2EBF2"]
-    P_gp        [label="P-glycoprotein\n(Drug Efflux at BBB)", fillcolor="#B2EBF2"]
+  /* ---------- 4. Blood–CSF barrier and intrathecal compartment ------------ */
+  subgraph cluster_cns {
+    label="4. Blood–CSF barrier and intrathecal compartment · 혈액-뇌척수액 장벽·척수강내"; style=filled;
+    color="#E8F8F5"; fontcolor="#0E6251"; fontsize=11; penwidth=2;
+    home      [label="CXCL13-driven homing\nhome = 0.1 + INF", fillcolor="#D1F2EB"];
+    Bhome     [label="B-cell entry\nK_REC·home·BA·act_sup", fillcolor="#D1F2EB"];
+    PBhome    [label="Plasmablast entry\nK_PBH·home·PB", fillcolor="#D1F2EB"];
+    BC        [label="BC · CNS B cells\n(meninges, perivascular)", fillcolor="#A3E4D7", peripheries=2];
+    loc       [label="Ectopic local expansion\nR_CNS·INF/(INF+KI_CNS)·BC·(1−BC)", fillcolor="#D1F2EB"];
+    cdiff     [label="CNS B → ASC\nK_CD·act_sup·BC", fillcolor="#D1F2EB"];
+    PCS       [label="PCS · short-lived CNS\nASC (t½ 5 d)", fillcolor="#A3E4D7", peripheries=2];
+    clseed    [label="CNS survival niche\nF_CL·K_PCS·PCS (6 %)", fillcolor="#D1F2EB"];
+    PCL       [label="PCL · long-lived CNS\nplasma cells (t½ ~4 mo)", fillcolor="#A3E4D7", peripheries=2];
+    Xi        [label="Inflammatory drive\nXi = A_BC·(BC+PCS+PCL) + A_FB·Fb", fillcolor="#D1F2EB"];
+    INF       [label="INF · CNS inflammation\nindex (saturating at I_MAX = 3)", fillcolor="#A3E4D7", peripheries=2];
+    itprod    [label="Intrathecal synthesis\nP_C·(PCS + PCL)", fillcolor="#D1F2EB"];
+    leak      [label="Barrier leak\n(1 + B_LEAK·INF)·(1 − E_GC_BBB·eGC)", fillcolor="#D1F2EB"];
+    passive   [label="Passive transfer\nQIgG 0.0025 (~1/400) × leak", fillcolor="#D1F2EB"];
+    ABC       [label="ABC · CSF anti-GluN1\nIgG (TU/L)", fillcolor="#A3E4D7", peripheries=2];
+    csfclr    [label="CSF / interstitial turnover\nK_CSF·ABC (1/d)", fillcolor="#E8F8F5"];
+    choroid   [label="Choroid plexus,\nmeningeal follicles", fillcolor="#E8F8F5"];
   }
 
-  // ============================================================
-  // CLUSTER 5: CNS NEUROINFLAMMATION
-  // ============================================================
-  subgraph cluster_neuro {
-    label="⑤ CNS Neuroinflammation (Microglia / Astrocytes)"
-    style=filled; fillcolor="#F3E5F5"; color="#4A148C"; fontcolor="#4A148C"; fontsize=10
-
-    MG_rest     [label="Resting Microglia\n(M0 Homeostatic)", fillcolor="#CE93D8"]
-    MG_M1       [label="M1 Microglia\n(Pro-inflammatory, CD68+)", fillcolor="#AB47BC"]
-    MG_M2       [label="M2 Microglia\n(Anti-inflammatory, CD206+)", fillcolor="#7B1FA2", fontcolor=white]
-    AST_react   [label="Reactive Astrocyte\n(GFAP↑, Vimentin↑)", fillcolor="#CE93D8"]
-    AST_A1      [label="A1 Neurotoxic\n(C3+ IL-6+ LCN2+)", fillcolor="#AB47BC"]
-    AST_A2      [label="A2 Neuroprotective\n(S100β+ GDNF+)", fillcolor="#9C27B0", fontcolor=white]
-    TNFa_CNS    [label="TNF-α (CNS)\n↑ MG/AST", fillcolor="#EF5350"]
-    IL6_CNS     [label="IL-6 (CNS)\n↑ BBB Permeability", fillcolor="#EF5350"]
-    IL1b_CNS    [label="IL-1β (CNS)\n(NLRP3 Inflammasome)", fillcolor="#EF5350"]
-    IFNg_CNS    [label="IFN-γ (CNS)\n(MHC-I ↑)", fillcolor="#EF5350"]
-    ROS_CNS     [label="ROS / Nitric Oxide\n(Oxidative Stress)", fillcolor="#EF9A9A"]
-    iNOS_CNS    [label="iNOS → NO\n(Neuronal Damage)", fillcolor="#EF9A9A"]
-    C1q_syn     [label="C1q Tagging\n(Synaptic Pruning ↑)", fillcolor="#CE93D8"]
-    Phago_strip [label="Synaptic Stripping\n(Microglia-mediated)", fillcolor="#AB47BC"]
-    NLRP3       [label="NLRP3\nInflammasome", fillcolor="#CE93D8"]
-    CSF1R       [label="CSF1R\n(Microglia Survival)", fillcolor="#E1BEE7"]
+  /* ---------- 5. Synapse / NMDAR ----------------------------------------- */
+  subgraph cluster_syn {
+    label="5. Synapse and NMDAR · 시냅스·NMDA 수용체"; style=filled;
+    color="#FEF9E7"; fontcolor="#7D6608"; fontsize=11; penwidth=2;
+    epitope   [label="GluN1 N-terminal epitope\n(N368/G369 region)", fillcolor="#FCF3CF"];
+    Fb        [label="Bivalent cross-linking\nFb = ABC^1.5/(ABC^1.5 + 120^1.5)", fillcolor="#FCF3CF"];
+    EphB2     [label="EphB2 dissociation,\nsynaptic → extrasynaptic", fillcolor="#FEF9E7"];
+    intern    [label="Internalisation\nKI_MAX·K_NR·Fb·NR", fillcolor="#FCF3CF"];
+    recyc     [label="Receptor recycling /\nsynthesis K_NR·(1 − NR)", fillcolor="#FCF3CF"];
+    NR        [label="NR · surface NMDAR\ndensity (=1 healthy)", fillcolor="#F9E79F", peripheries=2];
+    revloss   [label="Reversible loss\n(1 − NR), no complement,\nno neuronal death", fillcolor="#FCF3CF"];
+    lyso      [label="Endosomal / lysosomal\nprocessing", fillcolor="#FEF9E7"];
   }
 
-  // ============================================================
-  // CLUSTER 6: SYNAPTIC NMDA-R PATHOPHYSIOLOGY
-  // ============================================================
-  subgraph cluster_NMDAR {
-    label="⑥ Synaptic NMDA-R Pathophysiology"
-    style=filled; fillcolor="#E8F5E9"; color="#1B5E20"; fontcolor="#1B5E20"; fontsize=10
-
-    NMDAR_surf  [label="Surface NMDA-R\n(% of Normal Density)", fillcolor="#81C784"]
-    NMDAR_NR1   [label="NR1 Subunit (GluN1)\n(Obligatory, Glycine site)", fillcolor="#66BB6A"]
-    NMDAR_NR2B  [label="NR2B Subunit (GluN2B)\n(Glutamate binding)", fillcolor="#66BB6A"]
-    NMDAR_NR2A  [label="NR2A Subunit (GluN2A)\n(Synaptic plasticity)", fillcolor="#A5D6A7"]
-    EphB2       [label="EphB2 Receptor\n(NMDAR Clustering)", fillcolor="#A5D6A7"]
-    PSD95       [label="PSD-95\n(Postsynaptic Scaffold)", fillcolor="#A5D6A7"]
-    CaMKII      [label="CaMKII\n(Ca²⁺/CaM Kinase II)", fillcolor="#66BB6A"]
-    Ab_NR1_bind [label="IgG–NR1 Binding\n(Epitope: aa346-375)", fillcolor="#EF9A9A"]
-    NMDAR_cross [label="NMDAR Crosslinking\n(Bivalent IgG → Raft)", fillcolor="#EF5350"]
-    Clathrin_e  [label="Clathrin-Mediated\nEndocytosis (↑Rate)", fillcolor="#EF9A9A"]
-    NMDAR_int   [label="Internalized NMDAR\n(Endosome Pool)", fillcolor="#EF5350"]
-    Ub_proteasome [label="Ubiquitin-Proteasome\nDegradation", fillcolor="#EF9A9A"]
-    nNOS_NMDAR  [label="nNOS Uncoupling\n(↓ Neuronal NO)", fillcolor="#A5D6A7"]
-    AMPAR_surf  [label="AMPAR Surface\n(Secondary ↓)", fillcolor="#A5D6A7"]
-    mGluR5      [label="mGluR5 (Group I)\n(Synergistic)", fillcolor="#C8E6C9"]
-    Calcineurin [label="Calcineurin\nAMPAR Regulation", fillcolor="#C8E6C9"]
-    Synapsin_I  [label="Synapsin-I\n(Vesicle Release)", fillcolor="#C8E6C9"]
-    Ca_influx   [label="Ca²⁺ Influx\n(Via NMDAR)", fillcolor="#66BB6A"]
+  /* ---------- 6. Circuit and clinical ------------------------------------ */
+  subgraph cluster_clin {
+    label="6. Circuit and clinical course · 회로·임상"; style=filled;
+    color="#FDEDEC"; fontcolor="#922B21"; fontsize=11; penwidth=2;
+    interneuron [label="NMDAR hypofunction on\nGABAergic interneurons\nHn = loss²/(loss² + 0.35²)", fillcolor="#FADBD8"];
+    disinhib  [label="Cortical disinhibition,\nglutamate surge", fillcolor="#FDEDEC"];
+    NDYS      [label="NDYS · circuit\ndysfunction (0-1)", fillcolor="#F5B7B1", peripheries=2];
+    thr1      [label="NDYS > N_THR 0.40\n→ K_DON·over·(1 − INJ)", fillcolor="#FADBD8"];
+    INJ       [label="INJ · slowly reversible\nnetwork injury (repair t½ 9 mo)", fillcolor="#F5B7B1", peripheries=2];
+    thr2      [label="NDYS > N_THR2 0.65\n→ K_DP·over2·(1 − INJP)", fillcolor="#FADBD8"];
+    INJP      [label="INJP · irreversible\ninjury (0-1)", fillcolor="#F5B7B1", peripheries=2];
+    repair    [label="Network repair\nK_DOFF·INJ", fillcolor="#FDEDEC"];
+    SEV       [label="Severity\n1 − (1−NDYS)(1−INJ)(1−INJP)", fillcolor="#FADBD8"];
+    mRS       [label="Continuous mRS\n6·SEV (cap 5)", fillcolor="#FADBD8"];
+    CASE      [label="CASE score\n27·SEV^1.2", fillcolor="#FADBD8"];
+    psych     [label="Psychiatric: psychosis,\nagitation, catatonia", fillcolor="#FDEDEC"];
+    memory    [label="Memory deficit,\nspeech dysfunction", fillcolor="#FDEDEC"];
+    seizure   [label="Seizures,\nstatus epilepticus", fillcolor="#FDEDEC"];
+    dyskin    [label="Orofacial dyskinesia,\nmovement disorder", fillcolor="#FDEDEC"];
+    consc     [label="Decreased level\nof consciousness", fillcolor="#FDEDEC"];
+    hypovent  [label="Central hypoventilation,\nautonomic instability → ICU", fillcolor="#FDEDEC"];
   }
 
-  // ============================================================
-  // CLUSTER 7: E/I IMBALANCE
-  // ============================================================
-  subgraph cluster_EI {
-    label="⑦ E/I Imbalance & Neurotransmitter Dynamics"
-    style=filled; fillcolor="#FFFDE7"; color="#F57F17"; fontcolor="#F57F17"; fontsize=10
-
-    Glu_syn     [label="Synaptic Glutamate\n(↑ in AIE, mM)", fillcolor="#FFF176"]
-    Glu_extra   [label="Extrasynaptic\nGlutamate (↑↑ Toxic)", fillcolor="#FFEE58"]
-    GABA_tone   [label="GABAergic Tone\n(↓ Inhibition)", fillcolor="#A5D6A7"]
-    GABA_A_R    [label="GABA-A Receptor\n(Cl⁻ Channel)", fillcolor="#81C784"]
-    GABA_B_R    [label="GABA-B Receptor\n(K⁺ Channel)", fillcolor="#81C784"]
-    PV_intern   [label="PV+ Interneuron\n(NMDAR-Dependent, ↓)", fillcolor="#FFD54F"]
-    SST_intern  [label="SST+ Interneuron\n(Somatostatin+)", fillcolor="#FFD54F"]
-    DA_meso     [label="Dopamine\n(Mesolimbic ↑↑)", fillcolor="#FFAB40"]
-    D2R         [label="D2 Receptor\n(Hyperactivated)", fillcolor="#FFA726"]
-    D1R         [label="D1 Receptor (PFC)\n(Hypoactivated)", fillcolor="#FFA726"]
-    Serotonin   [label="5-HT Serotonin\n(Dysregulated)", fillcolor="#FFCC02"]
-    EI_balance  [label="E/I Balance Index\n(E ↑↑, I ↓)", fillcolor="#FF8F00"]
-    Dserine     [label="D-Serine\n(NMDAR Co-agonist)", fillcolor="#FFF9C4"]
-    Glycine_co  [label="Glycine Co-agonist\n(GlyT1 transport)", fillcolor="#FFF9C4"]
-    KynAcid     [label="Kynurenic Acid\n(Endogenous NMDAR Blocker)", fillcolor="#FFE082"]
-    ACh         [label="Acetylcholine\n(↓ Hippocampal)", fillcolor="#FFE082"]
-    Neurosteroid [label="Neurosteroid\n(Allopregnanolone)", fillcolor="#FFFDE7"]
+  /* ---------- 7. Biomarkers ($TABLE) ------------------------------------- */
+  subgraph cluster_bio {
+    label="7. Biomarkers ($TABLE) · 바이오마커"; style=filled;
+    color="#F2F4F4"; fontcolor="#424949"; fontsize=11; penwidth=2;
+    C_TIT     [label="CSF titre\nC_TIT = ABC", fillcolor="#E5E8E8"];
+    S_TIT     [label="Serum titre\nS_TIT = ABS / V_IG", fillcolor="#E5E8E8"];
+    ratio     [label="CSF : serum ratio\n(intrathecal synthesis index)", fillcolor="#E5E8E8"];
+    CXCL13b   [label="CSF CXCL13\n3 + 8·INF pg/mL (> 7 abnormal)", fillcolor="#E5E8E8"];
+    IL6b      [label="CSF IL-6\n2 + 25·INF pg/mL", fillcolor="#E5E8E8"];
+    WBC       [label="CSF pleocytosis\n2 + 40·INF cells/µL", fillcolor="#E5E8E8"];
+    QALB      [label="Albumin quotient\n5·(1 + B_LEAK·INF) ×10⁻³", fillcolor="#E5E8E8"];
+    CD19      [label="CD19 count\n250·BN cells/µL", fillcolor="#E5E8E8"];
+    NMDARpct  [label="Surface NMDAR\n100·NR %", fillcolor="#E5E8E8"];
+    C_IGG     [label="Total IgG\nIGC / V_IG g/L", fillcolor="#E5E8E8"];
+    druglev   [label="Drug levels\nC_MP, C_RTX, C_TCZ, C_CYC", fillcolor="#E5E8E8"];
   }
 
-  // ============================================================
-  // CLUSTER 8: NEURAL CIRCUITS & CLINICAL MANIFESTATIONS
-  // ============================================================
-  subgraph cluster_clinical {
-    label="⑧ Neural Circuits & Clinical Manifestations"
-    style=filled; fillcolor="#FBE9E7"; color="#BF360C"; fontcolor="#BF360C"; fontsize=10
-
-    Hippocampus [label="Hippocampus\n(CA1/CA3, NMDAR↓ → Atrophy)", fillcolor="#FFAB40"]
-    LTP         [label="Long-Term Potentiation\n(↓↓ in AIE)", fillcolor="#FF8A65"]
-    LTD         [label="Long-Term Depression\n(Abnormal)", fillcolor="#FF8A65"]
-    PFC         [label="Prefrontal Cortex\n(Working Memory ↓)", fillcolor="#FFAB40"]
-    Amygdala    [label="Amygdala\n(Emotion/Fear Dysreg.)", fillcolor="#FFAB40"]
-    Thalamus    [label="Thalamus\n(Sleep Gating ↑↑)", fillcolor="#FFAB40"]
-    BG_Str      [label="Basal Ganglia/Striatum\n(Movement Disorder)", fillcolor="#FFAB40"]
-
-    Seizures    [label="Seizures / Status\nEpilepticus (74%)", fillcolor="#C62828", fontcolor=white, shape=hexagon]
-    Psychosis   [label="Psychosis /\nHallucinations (77%)", fillcolor="#C62828", fontcolor=white, shape=hexagon]
-    Cognitive   [label="Cognitive Impairment\n(Memory, MoCA↓)", fillcolor="#D32F2F", fontcolor=white, shape=hexagon]
-    Movement    [label="Movement Disorder\n(Orofacial Dyskinesia)", fillcolor="#D32F2F", fontcolor=white, shape=hexagon]
-    Autonomic   [label="Autonomic Dysfunction\n(HR↑/↓, HTN, Hyperthermia)", fillcolor="#D32F2F", fontcolor=white, shape=hexagon]
-    LOC         [label="Decreased\nConsciousness (54%)", fillcolor="#D32F2F", fontcolor=white, shape=hexagon]
-    Memory_def  [label="Memory Deficit\n(Anterograde)", fillcolor="#EF9A9A", shape=hexagon]
-    Sleep_dis   [label="Sleep Disorder\n(Hypersomnia, REM↑)", fillcolor="#EF9A9A", shape=hexagon]
-    Lang_def    [label="Language Deficit\n(Aphasia, Mutism)", fillcolor="#EF9A9A", shape=hexagon]
-    mRS         [label="mRS Score\n(0-6 scale)", fillcolor="#B71C1C", fontcolor=white, shape=ellipse]
+  /* ---------- 8. First-line therapy -------------------------------------- */
+  subgraph cluster_first {
+    label="8. First-line therapy · 1차 치료"; style=filled;
+    color="#E9F7EF"; fontcolor="#196F3D"; fontsize=11; penwidth=2;
+    mpdose    [label="aie_mp: IV methylprednisolone\n1 g/d × 5 (1-h infusions)", fillcolor="#D5F5E3"];
+    preddose  [label="aie_pred: oral prednisone taper\n60→40→20→10 mg, 14 d each", fillcolor="#D5F5E3"];
+    GUT_P     [label="GUT_P · oral prednisone\ndepot (KA_P 30/d, F 0.7)", fillcolor="#ABEBC6", peripheries=2];
+    STER      [label="STER · corticosteroid central\n(MP-eq; CL 432 L/d, V 70 L)", fillcolor="#ABEBC6", peripheries=2];
+    GCE       [label="GCE · genomic effect\ncompartment (KE0 0.30/d)", fillcolor="#ABEBC6", peripheries=2];
+    eGC       [label="Steroid effect\neGC = GCE/(GCE + 0.10)", fillcolor="#D5F5E3"];
+    ivigdose  [label="aie_ivig: IVIG 2 g/kg\nover 5 d (into IGC)", fillcolor="#D5F5E3"];
+    fcsat     [label="FcRn saturation\n→ faster IgG / autoantibody catabolism", fillcolor="#D5F5E3"];
+    eIV       [label="Fc immunomodulation\neIV = excess/(excess + 10 g/L)", fillcolor="#D5F5E3"];
+    pedose    [label="aie_pe: plasma exchange\n5 sessions q2d, 1 PV each", fillcolor="#D5F5E3"];
+    PEX       [label="PEX · exchange-intensity\npulse (K_PEX 24/d)", fillcolor="#ABEBC6", peripheries=2];
+    kpe       [label="Fractional plasma removal\nkpe = K_PEX·PEX·PV_EX", fillcolor="#D5F5E3"];
   }
 
-  // ============================================================
-  // CLUSTER 9: DRUG PK — FIRST LINE
-  // ============================================================
-  subgraph cluster_PK1 {
-    label="⑨ Drug PK: First-Line Immunotherapy"
-    style=filled; fillcolor="#E8F5E9"; color="#1B5E20"; fontcolor="#1B5E20"; fontsize=10
-
-    IVIG_dose   [label="IVIG\n2 g/kg over 5 d", shape=component, fillcolor="#A5D6A7"]
-    IVIG_C1     [label="IVIG Central (Vc 3.7 L)\nCL 0.24 L/d", fillcolor="#81C784"]
-    IVIG_C2     [label="IVIG Peripheral\n(Vp 25 L)", fillcolor="#C8E6C9"]
-    FcRn_IVIG   [label="FcRn Saturation\nAccelerated IgG Clearance", fillcolor="#A5D6A7"]
-
-    MP_dose     [label="IV Methylprednisolone\n1 g/d × 3-5 d", shape=component, fillcolor="#A5D6A7"]
-    MP_C1       [label="MP Central\n(Vc ≈ 0.55 L/kg, t½ 2-3h)", fillcolor="#81C784"]
-    MP_C2       [label="MP Peripheral\n(Vp ≈ 1.0 L/kg)", fillcolor="#C8E6C9"]
-    GR_bind     [label="GR Binding\n(Kd ≈ 5 nM)", fillcolor="#C8E6C9"]
-
-    PE_proc     [label="Plasmapheresis\n5 exchanges ×3-5 L", shape=component, fillcolor="#A5D6A7"]
-    PE_Ab_rem   [label="PE: IgG Removal\n~60-80% per cycle", fillcolor="#81C784"]
-
-    Pred_oral   [label="Oral Prednisolone\n(Maintenance 0.5-1 mg/kg/d)", shape=component, fillcolor="#C8E6C9"]
+  /* ---------- 9. Second-line and escalation ------------------------------ */
+  subgraph cluster_second {
+    label="9. Second-line and escalation · 2차·추가 치료"; style=filled;
+    color="#EAF2F8"; fontcolor="#154360"; fontsize=11; penwidth=2;
+    rtxdose   [label="aie_rtx: rituximab\n375 mg/m² q1w ×4 or 1 g ×2", fillcolor="#D6EAF8"];
+    RTXC      [label="RTXC · rituximab\ncentral (V 3.1 L)", fillcolor="#AED6F1", peripheries=2];
+    RTXP      [label="RTXP · rituximab\nperipheral (V 3.5 L)", fillcolor="#AED6F1", peripheries=2];
+    kR        [label="CD20+ kill\nkR = 3·Cr/(Cr + 0.5)", fillcolor="#D6EAF8"];
+    rtxcsf    [label="CSF rituximab\nCr·0.001·leak (limited)", fillcolor="#D6EAF8"];
+    kRc       [label="CNS CD20+ kill\nkRc", fillcolor="#D6EAF8"];
+    cycdose   [label="aie_cyc: cyclophosphamide\n750 mg/m² q4w ×6", fillcolor="#D6EAF8"];
+    CYC       [label="CYC · cyclophosphamide\n(t½ ~6 h)", fillcolor="#AED6F1", peripheries=2];
+    kC        [label="Lymphocyte kill\nkC = 3·Cc/(Cc + 5)", fillcolor="#D6EAF8"];
+    tczdose   [label="aie_tcz: tocilizumab\n8 mg/kg (≤ 800 mg) q4w", fillcolor="#D6EAF8"];
+    TCZC      [label="TCZC · tocilizumab\ncentral (V 3.5 L)", fillcolor="#AED6F1", peripheries=2];
+    TCZP      [label="TCZP · tocilizumab\nperipheral (V 2.9 L)", fillcolor="#AED6F1", peripheries=2];
+    tmdd      [label="Target-mediated elimination\nVM_T·Ct/(KM_T + Ct)", fillcolor="#D6EAF8"];
+    ROp       [label="Peripheral IL-6R occupancy\nROp = Ct/(Ct + 0.5)", fillcolor="#D6EAF8"];
+    tczcsf    [label="CSF tocilizumab\nCt·0.002·leak", fillcolor="#D6EAF8"];
+    ROc       [label="CNS IL-6R occupancy\nROc", fillcolor="#D6EAF8"];
+    btzdose   [label="aie_btz: bortezomib 1.3 mg/m²\nd1, 4, 8, 11 q21d", fillcolor="#D6EAF8"];
+    BTZ       [label="BTZ · proteasome-\ninhibition pool (K_B 0.7/d)", fillcolor="#AED6F1", peripheries=2];
+    kB        [label="Plasma-cell kill\nkB = 1.2·BTZ/(BTZ + 1)", fillcolor="#D6EAF8"];
+    btzcns    [label="Poor CNS penetration\nCNS_B = 0.3", fillcolor="#D6EAF8"];
   }
 
-  // ============================================================
-  // CLUSTER 10: DRUG PK — SECOND LINE
-  // ============================================================
-  subgraph cluster_PK2 {
-    label="⑩ Drug PK: Second-Line Immunotherapy"
-    style=filled; fillcolor="#EDE7F6"; color="#4527A0"; fontcolor="#4527A0"; fontsize=10
-
-    RTX_dose    [label="Rituximab\n375 mg/m² ×4 wkly OR\n1000 mg ×2 (2 wk apart)", shape=component, fillcolor="#CE93D8"]
-    RTX_C1      [label="RTX Central\n(Vc 3.4 L, t½ 21 d)", fillcolor="#BA68C8"]
-    RTX_C2      [label="RTX Peripheral\n(Vp 4.4 L)", fillcolor="#9575CD"]
-    RTX_CSF_c   [label="RTX in CSF\n(< 0.1% serum)", fillcolor="#9575CD"]
-
-    CPX_dose    [label="Cyclophosphamide\n500-750 mg/m² q4wk", shape=component, fillcolor="#CE93D8"]
-    CPX_prod    [label="Cyclophosphamide\n(Prodrug, CYP2B6)", fillcolor="#BA68C8"]
-    CPX_active  [label="4-OH-Cyclophosphamide\n(Active Alkylating)", fillcolor="#7E57C2", fontcolor=white]
-    CPX_acrolein [label="Acrolein\n(Bladder Toxicity)", fillcolor="#EF9A9A"]
-
-    TCZ_dose    [label="Tocilizumab\n8 mg/kg q4wk IV", shape=component, fillcolor="#CE93D8"]
-    TCZ_C1      [label="TCZ Central\n(Vc 3.5 L, t½ 11-13 d)", fillcolor="#BA68C8"]
-    TCZ_C2      [label="TCZ Peripheral\n(Vp 2.9 L)", fillcolor="#9575CD"]
-
-    AZA_dose    [label="Azathioprine\n2-3 mg/kg/d", shape=component, fillcolor="#EDE7F6"]
-    MMF_dose    [label="Mycophenolate Mofetil\n1.5 g BID", shape=component, fillcolor="#EDE7F6"]
-    MMF_MPA     [label="MPA (Active Metabolite)\nIMPDH Inhibition", fillcolor="#B39DDB"]
-    Bort_dose   [label="Bortezomib\n(Refractory LLPC Depletion)", shape=component, fillcolor="#D1C4E9"]
+  /* ---------- 10. Tumour resection --------------------------------------- */
+  subgraph cluster_resect {
+    label="10. Tumour resection · 종양 절제"; style=filled;
+    color="#FEF5E7"; fontcolor="#7E5109"; fontsize=11; penwidth=2;
+    screen    [label="Tumour screening\n(pelvic MRI / US)", fillcolor="#FDEBD0"];
+    resect    [label="aie_resect: oophorectomy /\ncystectomy (TER := 0, evid 8)", fillcolor="#FAD7A0"];
+    notumour  [label="No tumour:\nantigen = transient TRG only", fillcolor="#FDEBD0"];
   }
 
-  // ============================================================
-  // CLUSTER 11: DRUG PD MECHANISMS
-  // ============================================================
-  subgraph cluster_PD {
-    label="⑪ Drug PD: Mechanisms of Action"
-    style=filled; fillcolor="#FFF8E1"; color="#F57F17"; fontcolor="#F57F17"; fontsize=10
-
-    RTX_CD20    [label="RTX → CD20 Binding\n(ADCC + CDC)", fillcolor="#FFE082"]
-    CD20_dep    [label="B Cell Depletion\n(>99% CD20+ cells)", fillcolor="#FF8F00"]
-    IVIG_FcRn_s [label="IVIG FcRn Saturation\n(Peripheral)", fillcolor="#FFE082"]
-    IVIG_accel  [label="Accelerated Endogenous\nIgG Catabolism", fillcolor="#FFC107"]
-    IVIG_Fc_inh [label="FcγR Inhibition\n(↓ ADCC, ↑ ITIM)", fillcolor="#FFE082"]
-    IVIG_Treg   [label="IVIG → Treg ↑\n(IL-10, TGF-β)", fillcolor="#A5D6A7"]
-    GR_trans_r  [label="GR Transrepression\n(↓ NF-κB, ↓ AP-1)", fillcolor="#FFE082"]
-    GR_trans_a  [label="GR Transactivation\n(↑ IκBα, ↑ GILZ)", fillcolor="#C8E6C9"]
-    TCZ_IL6R    [label="TCZ → IL-6R Blockade\n(sIL-6R + mIL-6R)", fillcolor="#FFE082"]
-    IL6_sig_blk [label="IL-6 / JAK/STAT3\nSignaling Blocked", fillcolor="#FFC107"]
-    CPX_DNA_alk [label="4-OH-CPX → DNA\nAlkylation (Cross-link)", fillcolor="#EF9A9A"]
-    AZA_6TG     [label="AZA → 6-TG\n(IMPDH ↓ Purine Synth)", fillcolor="#FFCC02"]
-    MMF_IMPDH   [label="MMF → MPA\n(IMPDH Inhibition)", fillcolor="#FFCC02"]
-    PE_mech     [label="PE → Direct\nIgG/Cytokine Removal", fillcolor="#FFE082"]
-    Bort_UPR    [label="Bortezomib →\nUPR → LLPC Apoptosis", fillcolor="#FFB74D"]
-    Nat_RTX     [label="Natalizumab\n(α4-integrin, CNS T cell ↓)", fillcolor="#EDE7F6"]
+  /* ---------- 11. Calibration / evidence notes --------------------------- */
+  subgraph cluster_notes {
+    label="11. Calibration and evidence · 보정 근거"; style=filled;
+    color="#FDFEFE"; fontcolor="#616A6B"; fontsize=11; penwidth=2;
+    node [shape=note, style=filled, fillcolor="#FBFCFC", fontsize=8];
+    n_titulaer [label="Titulaer 2013 (n = 577)\n53 % improve on first line,\n81 % good outcome at 24 mo, 12 % relapse"];
+    n_gresa    [label="Gresa-Arribas 2014\nCSF titre 340 vs 129 (poor vs good),\nintrathecal synthesis dominates"];
+    n_hughes   [label="Hughes 2010\ntitre-dependent, reversible\nloss of ~60-70 % surface NMDAR"];
+    n_plan     [label="Planagumà 2015\n14-d CSF IgG infusion: deficits\npeak ~d 18, resolve in ~1 wk"];
+    n_leyp     [label="Leypoldt 2015\nCSF CXCL13 raised in ~70 %\nof early disease"];
+    n_balu     [label="Balu 2019 NEOS\ndelay > 4 wk and no improvement\nby 4 wk predict poor 1-y status"];
   }
 
-  // ============================================================
-  // CLUSTER 12: BIOMARKERS & DIAGNOSTICS
-  // ============================================================
-  subgraph cluster_BM {
-    label="⑫ Biomarkers & Diagnostics"
-    style=filled; fillcolor="#ECEFF1"; color="#263238"; fontcolor="#263238"; fontsize=10
+  /* ================= edges: triggers → antigen =========================== */
+  teratoma -> neural;
+  neural -> TER [label="persistent antigen"];
+  HSV -> postinf [label="neuronal damage"];
+  postinf -> TRG;
+  idio -> TRG;
+  TER -> AG; TRG -> AG;
+  AG -> sAG;
+  AG -> APC [style=dashed, color="#808B96"];
+  APC -> GC [style=dashed, color="#808B96"];
 
-    CSF_pleo    [label="CSF Pleocytosis\n(>5 WBC/μL, 80%)", fillcolor="#B0BEC5"]
-    CSF_IgG_idx [label="CSF IgG Index\n(>0.7 = Intrathecal Synth)", fillcolor="#90A4AE"]
-    NMDAR_titer [label="NMDAR Ab Titer\n(CSF > Serum, crucial)", fillcolor="#78909C"]
-    EEG_delta   [label="EEG Delta Brush\n(Pathognomonic, 30%)", fillcolor="#B0BEC5"]
-    EEG_PLED    [label="EEG PLEDs /\nSeizure Pattern", fillcolor="#B0BEC5"]
-    MRI_FLAIR   [label="MRI FLAIR\nHyperintensity (35%)", fillcolor="#B0BEC5"]
-    FDG_PET     [label="FDG-PET\nHyper/Hypometabolism", fillcolor="#B0BEC5"]
-    NFL_CSF     [label="CSF NfL\n(Neuroaxonal Damage Marker)", fillcolor="#90A4AE"]
-    GFAP_CSF    [label="CSF GFAP\n(Astrocyte Damage)", fillcolor="#90A4AE"]
-    IL6_CSF_bm  [label="CSF IL-6\n(↑ Active Disease)", fillcolor="#90A4AE"]
-    CXCL13_CSF  [label="CSF CXCL13\n(GC Reaction Marker)", fillcolor="#90A4AE"]
-    Overlap_Ab  [label="CASPR2 / LGI1 /\nAMPAR Ab (Overlap)", fillcolor="#B0BEC5"]
-    mRS_out     [label="mRS Outcome\n(0=Normal, 6=Dead)", fillcolor="#78909C"]
-    MMSE_out    [label="MMSE / MoCA\n(Cognitive Outcome)", fillcolor="#78909C"]
-    TMA_biopsy  [label="Tumor Workup\n(CT/MRI/PET, Teratoma)", fillcolor="#CFD8DC"]
-  }
+  /* ================= peripheral B lineage ================================ */
+  marrow -> BN [label="supply"];
+  BN -> recruit; AG -> recruit [label="K_ACT"];
+  recruit -> BA;
+  sAG -> expand; expand -> BA [label="logistic"];
+  GC -> expand [style=dashed, color="#808B96"];
+  sAG -> react; MB -> react; react -> BA [label="re-activation"];
+  BA -> BAloss; BAloss -> memfrac; memfrac -> MB;
+  BA -> diffr; diffr -> PB;
+  PB -> llseed; llseed -> LLPC;
+  IL6niche -> LLPC [style=dashed, color="#808B96", label="survival signal"];
+  IL6niche -> diffr [style=dashed, color="#808B96"];
 
-  // ============================================================
-  // EDGES — TRIGGER → IMMUNE
-  // ============================================================
-  OvTer -> NMDAR_Ag [label="releases Ag"]
-  HerpesVirus -> HSV_Enc [label="infection"]
-  HSV_Enc -> NMDAR_Ag [label="mimicry"]
-  UnkTrig -> NMDAR_Ag [style=dashed]
-  NMDAR_Ag -> APC [label="uptake"]
-  APC -> MHC_II [label="presents"]
-  MHC_II -> CD4_Tfh [label="activates"]
-  MHC_II -> CD4_Th17 [label="activates"]
-  ICOS_CD28 -> CD4_Tfh [label="co-stim"]
-  CD4_Tfh -> CXCL13_peri [label="secretes"]
-  CD4_Tfh -> IL21_peri [label="secretes"]
-  CD4_Th17 -> IL17_peri [label="secretes"]
-  CD4_Treg -> Treg_supp [label="mediates"]
-  Treg_supp -> CD4_Th17 [arrowhead=tee, label="inhibits"]
-  Treg_supp -> GCB [arrowhead=tee, label="limits GC"]
+  /* ================= serum IgG / FcRn ==================================== */
+  igsyn -> IGC;
+  IGC -> igexch; igexch -> IGP;
+  IGC -> fcr [label="C_IgG ↑ → FcRn saturated"];
+  FcRn -> fcr [arrowhead=tee, label="recycling"];
+  fcr -> IGC [arrowhead=tee, label="catabolism"];
+  fcr -> ABS [arrowhead=tee, label="kel_ab = fcr"];
+  PB -> abprod; LLPC -> abprod;
+  abprod -> ABS [label="P_S 1500 TU/d"];
+  ABS -> ABT [label="Q_IG"];
 
-  // TRIGGER → B CELL
-  IL21_peri -> GCB [label="promotes GC"]
-  CXCL13_peri -> GCB [label="recruits"]
-  NaiveB -> ActivatedB [label="activation"]
-  ActivatedB -> GCB [label="enters GC"]
-  BCR_signal -> NaiveB [label="activates"]
-  GCB -> DarkZone [label="proliferates"]
-  GCB -> LightZone [label="selection"]
-  DarkZone -> AID [label="expresses"]
-  AID -> SHM [label="catalyzes"]
-  SHM -> ClassSwitch [label="→ IgG"]
-  LightZone -> Plasmablast [label="differentiation"]
-  LightZone -> MemoryB [label="differentiation"]
-  GCB -> LLPC [label="long-lived PC"]
-  GC_FDC -> LightZone [label="Ag depot"]
-  BAFF_BLyS -> NaiveB [label="survival"]
-  BAFF_BLyS -> ActivatedB [label="survival"]
-  APRIL -> LLPC [label="survival signal"]
-  IL10_Breg -> GCB [arrowhead=tee, label="suppresses"]
+  /* ================= barrier / intrathecal =============================== */
+  INF -> home [label="CXCL13"];
+  home -> Bhome; BA -> Bhome; Bhome -> BC;
+  home -> PBhome; PB -> PBhome; PBhome -> PCS;
+  INF -> loc; loc -> BC [label="local expansion"];
+  BC -> cdiff; cdiff -> PCS;
+  PCS -> clseed; clseed -> PCL;
+  choroid -> BC [style=dashed, color="#808B96"];
+  BC -> Xi; PCS -> Xi; PCL -> Xi;
+  Xi -> INF [label="I_MAX·Xi/(Xi + I_MAX)\nK_INF 0.10/d"];
+  PCS -> itprod; PCL -> itprod;
+  itprod -> ABC [label="P_C 400 TU/L/d"];
+  INF -> leak [label="B_LEAK"];
+  ABS -> passive [label="C_abs"];
+  leak -> passive;
+  passive -> ABC;
+  ABC -> csfclr;
 
-  // B CELL → ANTIBODY
-  Plasmablast -> IgG_NR1 [label="secretes"]
-  LLPC -> IgG_NR1 [label="secretes"]
-  LLPC -> IgG_NR2B [label="secretes"]
-  IgG_NR1 -> IgG_serum
-  IgG_NR2B -> IgG_serum
-  IgG_serum -> FcRn_peri [label="FcRn recycles"]
-  FcRn_peri -> Ab_catab [label="catabolism"]
-  IgG_serum -> IgG_CSF [label="transport"]
-  FcRn_CNS -> Ab_transcyt [label="transcytosis"]
-  Ab_transcyt -> IgG_CSF
-  IgG_CSF -> IgG_Index
-  IgG_CSF -> Ab_crosslink
-  IgG_serum -> Complement [label="activates"]
-  IgG_serum -> ADCC_Ab [label="ADCC"]
+  /* ================= synapse / NMDAR ===================================== */
+  ABC -> epitope;
+  epitope -> Fb [label="Hill 1.5"];
+  Fb -> intern;
+  intern -> NR [arrowhead=tee, label="KI_MAX 2 × K_NR"];
+  recyc -> NR [label="turnover t½ 2 d"];
+  Fb -> EphB2 [style=dashed, color="#808B96"];
+  EphB2 -> intern [style=dashed, color="#808B96"];
+  intern -> lyso [style=dashed, color="#808B96"];
+  NR -> revloss [arrowhead=tee, label="1 − NR"];
+  Fb -> Xi [label="A_FB"];
 
-  // BBB
-  EndoBBB -> Claudin5
-  EndoBBB -> Occludin
-  EndoBBB -> ZO1
-  IL6_CNS -> MMP9_BBB [label="induces"]
-  TNFa_CNS -> MMP9_BBB [label="induces"]
-  MMP9_BBB -> Claudin5 [arrowhead=tee, label="degrades"]
-  MMP9_BBB -> Occludin [arrowhead=tee, label="degrades"]
-  MMP9_BBB -> BBB_perm [label="↑ permeability"]
-  VEGF_BBB -> BBB_perm [label="↑ permeability"]
-  BBB_perm -> Ab_transcyt [label="enables"]
-  CXCL10_BBB -> Tcell_CNS [label="recruits"]
-  Tcell_CNS -> BBB_perm [label="damages"]
-  Tcell_CNS -> MG_rest [label="activates"]
-  Pericyte -> EndoBBB [label="supports"]
-  Astro_endfeet -> EndoBBB [label="maintains"]
-  P_gp -> EndoBBB [label="efflux"]
-  Ab_transcyt -> IgG_CSF [label="→ CSF"]
+  /* ================= circuit / clinical ================================== */
+  revloss -> interneuron;
+  interneuron -> NDYS [label="K_N 0.25/d"];
+  interneuron -> disinhib [style=dashed, color="#808B96"];
+  disinhib -> seizure [style=dashed, color="#808B96"];
+  NDYS -> thr1; thr1 -> INJ;
+  NDYS -> thr2; thr2 -> INJP;
+  INJ -> repair; repair -> INJ [arrowhead=tee];
+  NDYS -> SEV; INJ -> SEV; INJP -> SEV;
+  SEV -> mRS; SEV -> CASE;
+  SEV -> psych [style=dashed, color="#808B96"];
+  SEV -> memory [style=dashed, color="#808B96"];
+  SEV -> seizure [style=dashed, color="#808B96"];
+  SEV -> dyskin [style=dashed, color="#808B96"];
+  SEV -> consc [style=dashed, color="#808B96"];
+  SEV -> hypovent [style=dashed, color="#808B96"];
 
-  // NEUROINFLAMMATION
-  IgG_CSF -> MG_rest [label="DAMPs/Ab → activates"]
-  MG_rest -> MG_M1 [label="pro-inflam activation"]
-  MG_rest -> MG_M2 [label="alt activation"]
-  MG_M1 -> TNFa_CNS
-  MG_M1 -> IL6_CNS
-  MG_M1 -> IL1b_CNS
-  MG_M1 -> ROS_CNS
-  MG_M1 -> iNOS_CNS
-  MG_M1 -> NLRP3 [label="activates"]
-  NLRP3 -> IL1b_CNS [label="matures"]
-  IL6_CNS -> IL6_CSF_bm
-  IL6_CNS -> CXCL10_BBB [label="induces"]
-  MG_M1 -> C1q_syn [label="releases"]
-  C1q_syn -> Phago_strip [label="opsonizes"]
-  Phago_strip -> NMDAR_surf [arrowhead=tee, label="strips synapses"]
-  AST_react -> AST_A1
-  AST_react -> AST_A2
-  AST_A1 -> TNFa_CNS
-  AST_A1 -> IL6_CNS
-  MG_M1 -> AST_react [label="induces"]
-  IFNg_CNS -> MG_M1 [label="M1 polarization"]
-  CSF1R -> MG_rest [label="maintains"]
-  Astro_endfeet -> AST_react [label="stressed"]
+  /* ================= biomarkers ========================================== */
+  ABC -> C_TIT; ABS -> S_TIT;
+  C_TIT -> ratio; S_TIT -> ratio;
+  INF -> CXCL13b; INF -> IL6b; INF -> WBC; INF -> QALB;
+  BN -> CD19; NR -> NMDARpct; IGC -> C_IGG;
+  STER -> druglev; RTXC -> druglev; TCZC -> druglev; CYC -> druglev;
 
-  // NMDAR PATHOPHYSIOLOGY
-  Ab_crosslink -> NMDAR_cross
-  NMDAR_cross -> Clathrin_e [label="triggers"]
-  Clathrin_e -> NMDAR_int [label="internalizes"]
-  NMDAR_int -> Ub_proteasome [label="degrades"]
-  Ub_proteasome -> NMDAR_surf [arrowhead=tee, label="loss"]
-  Ab_NR1_bind -> NMDAR_NR1 [label="blocks"]
-  IgG_CSF -> Ab_NR1_bind [label="binds NR1"]
-  NMDAR_NR1 -> NMDAR_surf [label="component"]
-  NMDAR_NR2B -> NMDAR_surf [label="component"]
-  NMDAR_NR2A -> NMDAR_surf [label="component"]
-  EphB2 -> NMDAR_surf [label="clusters"]
-  PSD95 -> NMDAR_surf [label="anchors"]
-  NMDAR_surf -> CaMKII [label="Ca²⁺ → activates"]
-  NMDAR_surf -> Ca_influx [label="conducts"]
-  Ca_influx -> CaMKII [label="activates"]
-  CaMKII -> LTP [label="potentiates"]
-  nNOS_NMDAR -> NMDAR_surf [label="couples"]
-  NMDAR_surf -> AMPAR_surf [label="regulates (via CaMKII)"]
-  mGluR5 -> NMDAR_surf [label="modulates"]
-  Calcineurin -> AMPAR_surf [arrowhead=tee, label="dephosphorylates"]
-  Synapsin_I -> Glu_syn [label="vesicle release"]
+  /* ================= first-line therapy ================================== */
+  mpdose -> STER [label="1 g/d"];
+  preddose -> GUT_P;
+  GUT_P -> STER [label="KA_P · F_P"];
+  STER -> GCE [label="KE0_S"];
+  GCE -> eGC;
+  eGC -> recruit [arrowhead=tee, label="act_sup\n(E_GC_ACT 0.85)"];
+  eGC -> expand [arrowhead=tee];
+  eGC -> react [arrowhead=tee];
+  eGC -> Bhome [arrowhead=tee];
+  eGC -> loc [arrowhead=tee];
+  eGC -> cdiff [arrowhead=tee];
+  eGC -> INF [arrowhead=tee, label="E_GC_INF 0.85"];
+  eGC -> leak [arrowhead=tee, label="E_GC_BBB 0.5"];
+  ivigdose -> IGC [label="0.4 g/kg/d"];
+  IGC -> fcsat; fcsat -> fcr;
+  IGC -> eIV [label="excess over IGG0"];
+  eIV -> INF [arrowhead=tee, label="E_IV_INF 0.15"];
+  pedose -> PEX; PEX -> kpe;
+  kpe -> IGC  [arrowhead=tee, label="removes"];
+  kpe -> ABS  [arrowhead=tee, label="removes"];
+  kpe -> RTXC [arrowhead=tee, label="removes"];
+  kpe -> TCZC [arrowhead=tee, label="removes"];
 
-  // E/I IMBALANCE
-  NMDAR_surf -> PV_intern [label="requires NMDAR"]
-  PV_intern -> GABA_tone [label="releases GABA"]
-  SST_intern -> GABA_tone [label="releases GABA"]
-  GABA_tone -> GABA_A_R
-  GABA_tone -> GABA_B_R
-  GABA_A_R -> EI_balance [label="inhibition"]
-  GABA_B_R -> EI_balance [label="inhibition"]
-  Glu_syn -> Glu_extra [label="spillover"]
-  Glu_extra -> EI_balance [label="excitation ↑↑"]
-  NMDAR_surf -> Glu_syn [arrowhead=tee, label="NMDAR↓ → Glu↑\n(interneuron hypo)"]
-  EI_balance -> DA_meso [label="disinhibits DAergic"]
-  DA_meso -> D2R [label="activates"]
-  DA_meso -> D1R [label="activates"]
-  D2R -> Psychosis [label="hyperdopamine → psychosis"]
-  Dserine -> NMDAR_surf [label="co-agonist (site)"]
-  Glycine_co -> NMDAR_surf [label="co-agonist (site)"]
-  KynAcid -> NMDAR_surf [arrowhead=tee, label="endogenous blocker"]
-  ACh -> Hippocampus [label="modulates"]
-  Neurosteroid -> GABA_A_R [label="potentiates"]
+  /* ================= second-line / escalation ============================ */
+  rtxdose -> RTXC;
+  RTXC -> RTXP [label="Q_R"];
+  RTXC -> kR;
+  kR -> BN [arrowhead=tee];
+  kR -> BA [arrowhead=tee];
+  kR -> MB [arrowhead=tee];
+  kR -> PB [style=dashed, color="#808B96", arrowhead=none, label="spared (CD20−)"];
+  RTXC -> rtxcsf; leak -> rtxcsf;
+  rtxcsf -> kRc;
+  kRc -> BC [arrowhead=tee];
+  cycdose -> CYC;
+  CYC -> kC;
+  kC -> BN [arrowhead=tee, label="0.3·kC"];
+  kC -> BA [arrowhead=tee];
+  kC -> PB [arrowhead=tee];
+  kC -> LLPC [arrowhead=tee, label="0.1·kC"];
+  kC -> BC [arrowhead=tee, label="0.3·kC"];
+  tczdose -> TCZC;
+  TCZC -> TCZP [label="Q_T"];
+  TCZC -> tmdd;
+  TCZC -> ROp;
+  ROp -> IL6niche [arrowhead=tee, style=dashed, color="#808B96"];
+  ROp -> diffr [arrowhead=tee, label="E_T_DIFF 0.5"];
+  ROp -> LLPC [arrowhead=tee, label="loss ×(1 + ROp)"];
+  TCZC -> tczcsf; leak -> tczcsf;
+  tczcsf -> ROc;
+  ROc -> INF [arrowhead=tee, label="E_T_INF 0.5"];
+  ROc -> PCL [arrowhead=tee, label="loss ×(1 + 0.5·ROc)"];
+  btzdose -> BTZ;
+  BTZ -> kB;
+  kB -> PB [arrowhead=tee];
+  kB -> LLPC [arrowhead=tee];
+  kB -> btzcns;
+  btzcns -> PCS [arrowhead=tee];
+  btzcns -> PCL [arrowhead=tee];
 
-  // NEURAL CIRCUITS → CLINICAL
-  NMDAR_surf -> Hippocampus [label="governs LTP"]
-  NMDAR_surf -> LTP [arrowhead=tee, label="↓ LTP"]
-  LTP -> Memory_def [arrowhead=tee, label="memory loss"]
-  Hippocampus -> Memory_def [label="CA1 NMDAR↓"]
-  NMDAR_surf -> PFC [arrowhead=tee, label="↓ WM"]
-  PFC -> Cognitive [label="exec. dysfunction"]
-  Amygdala -> Autonomic [label="limbic autonomic"]
-  Thalamus -> Sleep_dis [label="↑ thalamic drive"]
-  BG_Str -> Movement [label="BG circuit"]
-  NMDAR_surf -> BG_Str [arrowhead=tee, label="striatal NMDAR↓"]
-  EI_balance -> Seizures [label="E↑→seizure threshold↓"]
-  EI_balance -> Psychosis [label="disinhibition"]
-  D2R -> Psychosis
-  NMDAR_surf -> LOC [arrowhead=tee, label="severe↓"]
-  NMDAR_surf -> Lang_def [arrowhead=tee, label="cortical NMDAR↓"]
-  Thalamus -> LOC [label="thalamic suppression"]
+  /* ================= tumour resection ==================================== */
+  teratoma -> screen [style=dashed, color="#808B96"];
+  screen -> resect [style=dashed, color="#808B96"];
+  resect -> TER [arrowhead=tee, label="sets to 0"];
+  screen -> notumour [style=dashed, color="#808B96"];
+  notumour -> idio [style=dashed, color="#808B96"];
 
-  Seizures -> mRS [label="contributes"]
-  Psychosis -> mRS
-  Cognitive -> mRS
-  Movement -> mRS
-  Autonomic -> mRS
-  LOC -> mRS [label="major driver"]
-  Memory_def -> MMSE_out
-  Cognitive -> MMSE_out
-
-  // DRUG PK — FIRST LINE
-  IVIG_dose -> IVIG_C1 [label="IV infusion\nover 5 d"]
-  IVIG_C1 -> IVIG_C2 [label="distribution"]
-  IVIG_C2 -> IVIG_C1 [label="redistribution"]
-  IVIG_C1 -> FcRn_IVIG [label="FcRn saturation"]
-  MP_dose -> MP_C1 [label="IV bolus"]
-  MP_C1 -> MP_C2 [label="distribution"]
-  MP_C1 -> GR_bind [label="binds GR"]
-  PE_proc -> PE_Ab_rem [label="removes Ab"]
-  PE_Ab_rem -> IgG_serum [arrowhead=tee, label="↓60-80%/cycle"]
-  Pred_oral -> MP_C1 [label="oral (F=82%)"]
-
-  // DRUG PK — SECOND LINE
-  RTX_dose -> RTX_C1 [label="IV infusion"]
-  RTX_C1 -> RTX_C2 [label="distribution"]
-  RTX_C1 -> RTX_CSF_c [label="< 0.1% serum"]
-  CPX_dose -> CPX_prod [label="IV/oral"]
-  CPX_prod -> CPX_active [label="CYP2B6 activation"]
-  CPX_active -> CPX_acrolein [label="side product"]
-  TCZ_dose -> TCZ_C1 [label="IV 60 min"]
-  TCZ_C1 -> TCZ_C2 [label="distribution"]
-  AZA_dose -> AZA_6TG [label="→ 6-mercaptopurine"]
-  MMF_dose -> MMF_MPA [label="hydrolysis"]
-  Bort_dose -> Bort_UPR [label="proteasome inhib"]
-
-  // DRUG PD MECHANISMS
-  RTX_C1 -> RTX_CD20 [label="binds CD20"]
-  RTX_CD20 -> CD20_dep [label="ADCC+CDC"]
-  CD20_dep -> ActivatedB [arrowhead=tee, label="depletes >99%"]
-  CD20_dep -> GCB [arrowhead=tee, label="depletes"]
-  CD20_dep -> MemoryB [arrowhead=tee, label="depletes"]
-
-  FcRn_IVIG -> IVIG_FcRn_s [label="saturates FcRn"]
-  IVIG_FcRn_s -> IVIG_accel [label="↑ catabolism"]
-  IVIG_accel -> IgG_serum [arrowhead=tee, label="clears Ab"]
-  IVIG_C1 -> IVIG_Fc_inh [label="Fc receptor block"]
-  IVIG_Fc_inh -> ADCC_Ab [arrowhead=tee, label="inhibits ADCC"]
-  IVIG_C1 -> IVIG_Treg [label="↑ Treg"]
-  IVIG_Treg -> CD4_Treg [label="expansion"]
-
-  GR_bind -> GR_trans_r [label="transrepression"]
-  GR_trans_r -> TNFa_CNS [arrowhead=tee, label="↓ NF-κB"]
-  GR_trans_r -> IL6_CNS [arrowhead=tee, label="↓"]
-  GR_trans_r -> IL1b_CNS [arrowhead=tee, label="↓"]
-  GR_bind -> GR_trans_a [label="transactivation"]
-  GR_trans_a -> CD4_Treg [label="↑ Treg"]
-  GR_trans_a -> BBB_perm [arrowhead=tee, label="stabilizes BBB"]
-
-  TCZ_C1 -> TCZ_IL6R [label="binds sIL-6R/mIL-6R"]
-  TCZ_IL6R -> IL6_sig_blk [label="blocks"]
-  IL6_sig_blk -> IL6_CNS [arrowhead=tee, label="↓ STAT3"]
-  IL6_sig_blk -> BBB_perm [arrowhead=tee, label="↓ permeability"]
-
-  CPX_active -> CPX_DNA_alk [label="alkylates DNA"]
-  CPX_DNA_alk -> LLPC [arrowhead=tee, label="kills LLPC"]
-  CPX_DNA_alk -> GCB [arrowhead=tee, label="kills GCB"]
-  CPX_DNA_alk -> Plasmablast [arrowhead=tee]
-
-  MMF_MPA -> MMF_IMPDH [label="inhibits IMPDH"]
-  MMF_IMPDH -> GCB [arrowhead=tee, label="↓ proliferation"]
-  AZA_6TG -> AZA_IMPDH [label="inhibits IMPDH (Rac1)"]
-  AZA_IMPDH -> GCB [arrowhead=tee]
-  PE_mech -> PE_Ab_rem [label="mechanism"]
-  Bort_UPR -> LLPC [arrowhead=tee, label="apoptosis ↑"]
-  Nat_RTX -> Tcell_CNS [arrowhead=tee, label="blocks CNS entry"]
-
-  // BIOMARKERS
-  IgG_CSF -> NMDAR_titer [label="measured"]
-  IgG_CSF -> CSF_IgG_idx
-  Tcell_CNS -> CSF_pleo
-  CD4_Tfh -> CXCL13_CSF
-  IL6_CNS -> IL6_CSF_bm
-  NMDAR_surf -> EEG_delta [arrowhead=tee, label="↓→ delta brush"]
-  EI_balance -> EEG_PLED [label="seizure"]
-  Hippocampus -> MRI_FLAIR [label="inflammation"]
-  Hippocampus -> FDG_PET [label="hypermetab."]
-  NMDAR_surf -> NFL_CSF [arrowhead=tee, label="neuronal damage"]
-  AST_react -> GFAP_CSF
-  mRS -> mRS_out
-  MMSE_out -> mRS_out
-  OvTer -> TMA_biopsy [label="workup"]
-  Overlap_Ab -> IgG_CSF [style=dashed, label="overlap syndromes"]
+  /* ================= evidence notes (contextual) ========================= */
+  n_titulaer -> mRS [style=dashed, color="#808B96"];
+  n_gresa -> C_TIT [style=dashed, color="#808B96"];
+  n_hughes -> NR [style=dashed, color="#808B96"];
+  n_plan -> NDYS [style=dashed, color="#808B96"];
+  n_leyp -> CXCL13b [style=dashed, color="#808B96"];
+  n_balu -> mRS [style=dashed, color="#808B96"];
 }

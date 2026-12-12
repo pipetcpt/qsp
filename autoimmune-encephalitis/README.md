@@ -1,74 +1,121 @@
-# 자가면역 뇌염 (Autoimmune Encephalitis, AIE) — QSP 모델
+# Anti-NMDA receptor encephalitis (autoimmune encephalitis, AIE) — QSP model v2.0
 
-> **QSP 질환 모델 라이브러리** · Claude Code Routine으로 자동 생성된 정량적 시스템 약리학(QSP) 모델입니다.
+> **자가면역 뇌염 (항NMDA 수용체 뇌염)** · teratoma or transient trigger → autoreactive B cells → intrathecal anti-GluN1 IgG → reversible NMDA-receptor internalisation → circuit dysfunction, slowly reversible and irreversible injury
+
 > 상위 라이브러리 → [../README.md](../README.md) · 분류: 신경
+
+[![Model](https://img.shields.io/badge/mrgsolve-29%20ODE%20states-blue)](https://mrgsolve.org)
+[![Shiny](https://img.shields.io/badge/Shiny-8%20tabs-green)](https://shiny.posit.co)
+[![Checks](https://img.shields.io/badge/validation-46%2F48%20pass-success)](aie_validation_report.md)
+[![References](https://img.shields.io/badge/PMIDs-59%2F59%20verified-informational)](aie_references.md)
 
 [![AIE QSP Model](aie_qsp_model.png)](aie_qsp_model.svg)
 
-## 개요 (Overview)
-
-자가면역 뇌염(AIE)은 신경 세포표면 항원(주로 NMDA 수용체, LGI1, CASPR2, GABA-B 수용체 등)에 대한 항체가 뇌 기능을 직접 손상시키는 자가면역 질환군이다. 항NMDAR 뇌염이 가장 흔한 형태로, 젊은 여성에서 주로 발생하며 난소 기형종과 동반될 수 있다. 발병기전은 B세포가 생산한 자가항체가 혈액뇌장벽(BBB)을 통과하여 해마·대뇌피질의 NMDA 수용체 GluN1 아단위에 결합하고, 수용체를 내재화·감소시켜 신경전달 이상을 유발한다. 임상적으로 신경정신과적 증상(정신증·인지장애)→발작→운동이상→의식 저하의 전형적 진행을 보인다. 1차 면역치료(스테로이드·IVIG·혈장교환)에 불충분한 반응 시 2차 치료(리툭시맙·사이클로포스파마이드)를 시행한다.
-
-## 핵심 병태생리 경로 (Key Pathways)
-
-| 경로 | 핵심 분자/기전 | 임상 결과 |
-|------|----------------|-----------|
-| 항체 생산 | 배중심 B세포 → 형질세포 → anti-NMDAR IgG | CSF 항체 상승 |
-| BBB 투과 | 염증 → 타이트 정션 손상 → IgG CSF 유입 | CNS 항체 농도 증가 |
-| NMDAR 내재화 | 항체-GluN1 결합 → 클라트린 매개 내재화 | 시냅스 NMDAR 밀도↓ |
-| 미세아교세포 활성 | NMDAR 손실 → MG 활성화 → IL-6·TNF-α 분비 | 신경염증 지속 |
-| 도파민 균형 이상 | NMDAR↓ → DA 탈억제 → 과다 도파민 | 정신증 증상 |
-| 흥분독성 | 과도한 글루타메이트 → Ca²⁺ 유입 | 인지기능 손상 |
-| 발작 역치 | NMDAR↓ → 피질 흥분/억제 균형 이상 | 간질발작 |
-
-## 주요 약물 표적 (Drug Targets)
-
-- **메틸프레드니솔론 (Methylprednisolone)**: 1차 면역치료; BBB 안정화, 염증 억제; 고용량 펄스 후 경구 테이퍼링
-- **IVIG (정맥 면역글로불린)**: 항체 중화, Fc 수용체 포화; 3–5일 주입; 스테로이드와 병용 가능
-- **혈장교환술 (Plasmapheresis)**: aPL 항체 신속 제거; 치명적 증례에서 우선 고려
-- **리툭시맙 (Rituximab, 항-CD20)**: B세포 고갈 → 항체 생산 억제; 재발 예방 및 2차 치료 표준
-- **토실리주맙 (Tocilizumab, 항-IL-6R)**: 난치성·재발성 AIE에서 IL-6 매개 BBB 손상 억제 근거 증가
-- **종양 제거**: 기형종 동반 시 종양 절제가 면역 자극원 제거로 핵심 치료
-
-## 모델 구성 파일 (Model Files)
-
-| 파일 | 설명 |
-|------|------|
-| [aie_qsp_model.dot](aie_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 183 노드 / 12 클러스터) |
-| [aie_qsp_model.svg](aie_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [aie_qsp_model.png](aie_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [aie_mrgsolve_model.R](aie_mrgsolve_model.R) | mrgsolve ODE 모델 (약 25 구획 / 다수 치료 시나리오) |
-| [aie_shiny_app.R](aie_shiny_app.R) | Shiny 대시보드 |
-| [aie_references.md](aie_references.md) | 참고문헌 (약 65편, PubMed 링크) |
-
-## mrgsolve 모델 (ODE Model)
-
-- **구획 구조**: B세포(배중심·형질세포·장수명 형질세포·기억세포) + 혈청/CSF 항-NMDAR 항체 + BBB 투과도 + 미세아교세포·IL-6·GFAP + NMDAR 발현·글루타메이트·인지 기능·정신증·발작 PD 구획 + IVIG(2구획) + 메틸프레드니솔론(2구획) + 리툭시맙(2구획) + 토실리주맙(2구획) PK 구획
-- **주요 치료 시나리오**: ① 무치료(자연 경과), ② 스테로이드 단독, ③ IVIG 단독, ④ 스테로이드 + IVIG 병용(1차 표준), ⑤ 혈장교환 + 스테로이드, ⑥ 2차 치료(리툭시맙), ⑦ 토실리주맙(난치성)
-- **보정/근거**: Titulaer et al. Lancet Neurol 2013 예후 코호트, Dalmau et al. 초기 기술 논문, 리툭시맙 케이스 시리즈 파라미터 참조
-
-## Shiny 대시보드 (Dashboard)
-
-환자 프로파일(항체 역가·종양 동반 여부·초기 중증도) 탭, 면역치료 PK 및 B세포 동태 탭, NMDAR 발현·항체 CSF 농도 탭, 임상 엔드포인트(mRS·인지·발작) 탭, 치료 전략 비교(1차 vs. 2차 면역치료) 탭, 신경염증 바이오마커(GFAP·IL-6·항체 역가) 탭으로 구성된다.
-
-## 실행 방법 (Usage)
-
-```r
-library(mrgsolve)
-mod <- mread("aie_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
-shiny::runApp("aie_shiny_app.R")
-```
-```bash
-# 기계론적 지도 렌더링
-dot -Tsvg aie_qsp_model.dot -o aie_qsp_model.svg
-```
-
-## 참고문헌 (References)
-
-자세한 인용은 [aie_references.md](aie_references.md) 참조 (약 65편).
+**Validated and rebuilt on 2026-12-12** (Claude Opus 5.5). v1 could not be parsed
+or compiled, and its scenario list crashed. Once patched, its untreated patient
+reached a severity score of 10,283 on a 0–10 scale with 127 seizures a week, and
+its standard first-line arm ended at mRS 6. Only 12 of its 65 PubMed links were
+correct. See [`aie_validation_report.md`](aie_validation_report.md).
 
 ---
-*본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*
+
+## The disease in one paragraph
+
+Anti-NMDA receptor encephalitis is the most common autoimmune encephalitis. It
+mainly affects young women and children; about 40 % of women have an ovarian
+teratoma containing neural tissue, and some cases follow herpes simplex
+encephalitis. IgG1 antibodies against the N-terminal domain of GluN1 bind
+synaptic NMDA receptors, cross-link them and cause them to be internalised. This
+loss of surface receptors is titre-dependent and reversible, and there is little
+neuronal death. Most CSF antibody is made inside the CNS by plasma cells that
+infiltrate the brain, recruited with the help of CXCL13. Patients pass through
+psychiatric symptoms, memory loss, seizures, dyskinesia, decreased consciousness
+and central hypoventilation. About half improve within 4 weeks of first-line
+immunotherapy (steroids, IVIG, plasma exchange) and tumour removal. Rituximab or
+cyclophosphamide improve the outcome of those who do not. About 80 % reach
+mRS 0–2 by 2 years, and recovery continues for up to 18 months.
+
+## What the model is
+
+29 ODE states in days (`aie_mrgsolve_model.R`):
+
+| Block | States |
+|---|---|
+| Drug PK (12) | `GUT_P` oral prednisone, `STER` corticosteroid (MP-eq) and `GCE` its genomic effect compartment; `IGC`/`IGP` total IgG with FcRn-saturable catabolism (IVIG adds here); `RTXC`/`RTXP` rituximab; `CYC` cyclophosphamide; `TCZC`/`TCZP` tocilizumab (linear + target-mediated); `BTZ` bortezomib proteasome-inhibition pool; `PEX` plasma-exchange pulse |
+| Antigen (2) | `TER` ovarian teratoma (reset to 0 at resection), `TRG` transient trigger |
+| Peripheral B lineage (5) | `BN` CD20⁺ naive pool, `BA` activated/GC B, `MB` memory B, `PB` plasmablasts, `LLPC` long-lived plasma cells |
+| CNS immune (4) | `BC` CNS B cells (homing + local expansion), `PCS`/`PCL` short- and long-lived CNS antibody-secreting cells, `INF` CNS inflammation (CXCL13, IL-6, pleocytosis, barrier leak) |
+| Antibody (3) | `ABS`/`ABT` serum anti-GluN1 IgG (plasma, tissue), `ABC` CSF anti-GluN1 IgG |
+| Brain (4) | `NR` surface NMDAR, `NDYS` circuit dysfunction, `INJ` slowly reversible injury, `INJP` irreversible injury |
+
+Design choices:
+
+1. **The healthy state is an exact fixed point.** Every autoimmune state is driven by antigen, so with no teratoma and no trigger nothing moves. Drift over 10 years is about 1×10⁻⁹, and a healthy subject given every drug keeps 100 % of surface NMDAR.
+2. **CSF antibody is intrathecal.** B cells and plasmablasts home to the CNS in proportion to CXCL13-producing inflammation and expand locally. Passive transfer across the barrier (QIgG 1/400) contributes little. Plasma exchange therefore lowers the serum titre by 71 % but the CSF titre by 5 %, and the model reproduces the CSF:serum titre ratios of Gresa-Arribas 2014.
+3. **Receptor loss is reversible, but time spent severely ill is not free.** Antibody internalises receptors with Hill kinetics, and receptors recover within days once the antibody falls (Hughes 2010; Planagumà 2015). Prolonged severe dysfunction adds slowly reversible and irreversible injury, which is why treatment delay and first-line failure predict a poor 1-year status (NEOS).
+
+## Files
+
+| File | What it is |
+|---|---|
+| [`aie_mrgsolve_model.R`](aie_mrgsolve_model.R) | The model, dosing regimens, 11 scenarios, virtual population, cohort emulation and `aie_validate()` |
+| [`aie_shiny_app.R`](aie_shiny_app.R) | 8-tab dashboard (Patient · PK · Immunology & antibodies · Brain & clinical · Scenario comparison · Biomarkers · Cohort & calibration · About); sources the model, base shiny + ggplot2 |
+| [`aie_qsp_model.dot`](aie_qsp_model.dot) / [`.svg`](aie_qsp_model.svg) / `.png` | Mechanistic map matching the v2 equations |
+| [`aie_calibration.csv`](aie_calibration.csv) | 48 checks with ranges, type and source |
+| [`aie_scenarios.csv`](aie_scenarios.csv) | The 11 reference scenarios |
+| [`aie_references.md`](aie_references.md) | 59 references, every PMID verified against PubMed |
+| [`aie_validation_report.md`](aie_validation_report.md) | What was wrong with v1 and what v2 does |
+| [`aie_validation_output.txt`](aie_validation_output.txt) | Console output of the validation run |
+
+## Running it
+
+```bash
+Rscript aie_mrgsolve_model.R                      # validation + scenarios (~20 s)
+Rscript -e 'shiny::runApp("aie_shiny_app.R", port = 8080)'
+dot -Tsvg aie_qsp_model.dot -o aie_qsp_model.svg
+dot -Tpng -Gdpi=150 aie_qsp_model.dot -o aie_qsp_model.png
+```
+
+```r
+source("aie_mrgsolve_model.R")
+# one patient: idiopathic trigger, first-line therapy 3 weeks after onset,
+# rituximab 4 weeks later
+nh <- aie_run(aie_ref_patient("idiopathic"))
+t0 <- aie_onset(nh) + 21
+o  <- aie_run(aie_ref_patient("idiopathic"),
+              .cmb(list(aie_firstline(t0), aie_rtx(t0 + 28))))
+
+# Titulaer-2013-style cohort
+res <- aie_cohort(aie_vpop(400))
+aie_cohort_summary(res)
+```
+
+## Scenarios
+
+1. Untreated · 2. IV methylprednisolone + taper · 3. Steroids + IVIG ·
+4. Steroids + plasma exchange then IVIG · 5. First line + rituximab from day 7 ·
+6. Rituximab at week 4 · 7. Rituximab + cyclophosphamide at week 4 ·
+8. Tocilizumab at week 8 (refractory) · 9. Bortezomib at week 8 (refractory) ·
+10. Teratoma, resection at day 7 · 11. Teratoma, no resection
+
+## Calibration
+
+46 of 48 checks pass: 5/5 structural, 9/9 fitted, 29/30 held-out and 3/4
+falsifiers. The cohort emulation reproduces:
+- Titulaer 2013: 45 % improved within 4 weeks vs 53 %; 73 % at mRS 0–2 at 24 months vs 81 %; relapse 11 % vs 12 %; median time to mRS ≤ 2 of 6.1 months vs 6; second-line OR 4.8, inside the published 95 % CI of 1.24–5.80.
+- Balu 2019 (NEOS): the delay and early-response predictors.
+- Gresa-Arribas 2014: antibody titres at diagnosis, their relation to outcome and teratoma, and persistence after recovery.
+- Leypoldt 2015: CXCL13.
+
+The PK checks use Derendorf 1985, Koleba 2006, Ng 2005, Leandro 2006, Frey 2010,
+Kaplan 2013 and de Jonge 2005. Mechanism checks use Hughes 2010 and Planagumà 2015.
+
+The two misses both come from under-represented CD20⁻ CNS plasma cells. CSF titres
+fall too far by 24 months, and rituximab alone lowers the CSF titre too quickly.
+The untreated natural history is probably too pessimistic, and deaths are not
+modelled. See §5 of the validation report.
+
+---
+
+**This model is a research and teaching artefact. It is not validated for
+clinical use and must not be used to make decisions about any patient.**
