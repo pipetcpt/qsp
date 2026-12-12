@@ -10,7 +10,10 @@ GitHub Actions (.github/workflows/pages.yml) or by hand with site/deploy.sh.
 
 Everything is read from the repository itself: the model folders, git history
 (dates), the rendered maps (statistics and thumbnails), the model code
-(drug classes) and validation.md (which models have been re-validated). Two inputs are hand-written: site/taxonomy.json, the therapeutic
+(the drugs each model names) and validation.md (which models have been
+re-validated). Drugs are matched against site/drugs.json, a lexicon of drug
+names with their WHO ATC codes made by site/make_drugs.py. Two inputs are
+hand-written: site/taxonomy.json, the therapeutic
 areas, groups and disease types, and site/models_en.json, which gives each
 model its English name, abbreviation, one-sentence summary and place in that
 taxonomy. A model missing from models_en.json is still published, with a
@@ -56,6 +59,24 @@ GROUP_ORDER = {key: i for i, key in enumerate(GROUPS)}
 TYPES = {t["slug"]: t for t in TAXONOMY["types"]}
 THERAPIES = {t["slug"]: t for t in TAXONOMY["therapies"]}
 RARE = TAXONOMY["rare"]
+
+# Drugs: a lexicon of drug names with their WHO ATC codes (site/drugs.json, made by site/make_drugs.py).
+DRUGS_FILE = SITE_SRC / "drugs.json"
+DRUGS_DATA = json.loads(DRUGS_FILE.read_text(encoding="utf-8")) if DRUGS_FILE.exists() else {"atc": {}, "drugs": {}}
+DRUGS: dict[str, dict] = DRUGS_DATA["drugs"]
+ATC: dict[str, str] = DRUGS_DATA["atc"]
+NOT_ATC = "-"  # group of drugs that have no ATC code yet
+# A term that names a body substance as well as a drug (insulin, norepinephrine ...) counts only when a dose sits
+# within DOSE_SPAN words of it: a dosing word, or an amount unit that is not part of a concentration (mg/dL, ng/mL).
+DOSE_SPAN = 3
+DOSE_WORDS = {"dose", "doses", "dosed", "dosing", "infusion", "infusions", "infused", "inf", "bolus", "regimen", "drip",
+              "replacement", "exogenous", "depot", "administered", "administration", "injection", "injections",
+              "injected", "patch", "gel", "tablet", "tablets", "iv", "sc", "im", "oral", "inhaled", "supplement",
+              "supplementation", "therapy", "treatment", "amt"}
+DOSE_UNITS = {"mg", "mcg", "ug", "iu", "g"}
+CONCENTRATION = {"l", "dl", "ml"}
+PER = {"kg", "min", "h", "hr", "hour", "day", "d", "wk", "week", "m2", "dose"}  # mg/kg, ug/min, mg/day ...
+NOT_A_DOSE = {"response", "responses", "dependent", "dependence", "effect", "finding"}  # dose-response ...
 
 # Used only when a model has no area in models_en.json: README gallery category -> area.
 FALLBACK_AREA = {
@@ -336,6 +357,76 @@ def therapies(code: str) -> dict[str, list[str]]:
     return out
 
 
+def words_of(text: str) -> list[str]:
+    text = re.sub(r"\\[ntr]", " ", text.lower()).replace("µ", "u").replace("μ", "u")
+    return re.sub(r"[^a-z0-9]+", " ", text).split()
+
+
+def drug_terms() -> tuple[dict[str, list[tuple[str, bool]]], set[str], int]:
+    """Term (lower-case words) -> [(drug key, needs a dose nearby)], first words of terms, longest term."""
+    index: dict[str, list[tuple[str, bool]]] = {}
+    for key, d in DRUGS.items():
+        ctx = set(d.get("context", []))
+        for t in d["terms"]:
+            index.setdefault(t, []).append((key, t in ctx))
+    for t in DRUGS_DATA.get("block", []):  # phrases such as "insulin resistance" that only look like a drug
+        index.setdefault(t, [])
+    return index, {t.split()[0] for t in index}, max((len(t.split()) for t in index), default=1)
+
+
+TERM_INDEX, TERM_FIRST, TERM_LEN = drug_terms()
+
+
+def scan_terms(words: list[str]):
+    """Longest-match scan: yields (term, start, end) for each term found, so "insulin glargine" is not also "insulin"."""
+    i, n = 0, len(words)
+    while i < n:
+        if words[i] in TERM_FIRST:
+            for k in range(min(TERM_LEN, n - i), 0, -1):
+                t = " ".join(words[i:i + k])
+                if t in TERM_INDEX:
+                    yield t, i, i + k
+                    i += k
+                    break
+            else:
+                i += 1
+        else:
+            i += 1
+
+
+def is_dose(words: list[str], j: int) -> bool:
+    """A dosing word, or an amount that is not a concentration: a unit with a number before it or a rate after it
+    (mg/kg, ug/min). Before the name only the word right next to it counts ("ug noradrenaline"), since an amount
+    further back belongs to another drug ("HCQ 400 mg/d reduces calcitriol")."""
+    w, nxt = words[j], words[j + 1] if j + 1 < len(words) else ""
+    if w in DOSE_WORDS:
+        return not (w.startswith("dos") and nxt in NOT_A_DOSE)
+    if w not in DOSE_UNITS or nxt in CONCENTRATION:
+        return False
+    number = j > 0 and words[j - 1].isdigit()
+    return number or (w != "g" and nxt in PER)
+
+
+def dosed_near(words: list[str], start: int, end: int) -> bool:
+    before = range(max(0, start - DOSE_SPAN), start)
+    after = range(end, min(len(words), end + DOSE_SPAN))
+    return (any(is_dose(words, j) and (words[j] in DOSE_WORDS or j == start - 1) for j in before)
+            or any(is_dose(words, j) for j in after))
+
+
+def find_drugs(code: str) -> dict[str, int]:
+    """Drugs named in a model's code, with the number of mentions."""
+    out: dict[str, int] = {}
+    for line in code.splitlines():
+        words = words_of(line)
+        for t, start, end in scan_terms(words):
+            for key, ctx in TERM_INDEX[t]:
+                if ctx and not dosed_near(words, start, end):
+                    continue
+                out[key] = out.get(key, 0) + 1
+    return out
+
+
 def classify(slug: str, en: dict, cat_ko: str) -> dict:
     """Area, group, types and rare flag from models_en.json, checked against taxonomy.json."""
     area = en.get("area", "")
@@ -379,6 +470,7 @@ def collect() -> list[dict]:
             sub = row.get("subtitle", "").split(" · ")[0].strip()
             en = {"name": sub or slug.replace("-", " ").title(), "abbr": row.get("abbr", "").upper(), "summary": ""}
         rx = therapies(read(files["model"]))
+        found = find_drugs(read(files["model"]) + "\n" + read(files["shiny"]))
         valid = records.get(slug)
         if valid and valid["report"]:
             files["vreport"] = ROOT / valid["report"]
@@ -390,6 +482,8 @@ def collect() -> list[dict]:
             "name_ko": row.get("name_ko", ""),
             **classify(slug, en, row.get("category_ko", "")),
             "rx": rx,
+            "drugs": sorted(found, key=lambda k: (-found[k], DRUGS[k]["name"].lower())),
+            "drug_n": found,
             "valid": valid,
             "files": {k: (v.relative_to(ROOT).as_posix() if v else None) for k, v in files.items()},
             "stats": model_stats(files),
@@ -546,7 +640,7 @@ def page(*, title: str, description: str, body: str, depth: int, path: str, vers
     og = og_image or f"{SITE_URL}/assets/og.png"
     script_tags = "".join(f'\n<script src="{p}assets/{s}?v={version}" defer></script>' for s in scripts)
     nav = []
-    for key, label in (("models/", "Browse"), ("areas/", "Areas"), ("a-z/", "A–Z"),
+    for key, label in (("models/", "Browse"), ("drugs/", "Drugs"), ("areas/", "Areas"), ("a-z/", "A–Z"),
                        ("validation/", "Validation"), ("about/", "About")):
         current = ' aria-current="page"' if section == key else ""
         nav.append(f'<a href="{p}{key}"{current}>{label}</a>')
@@ -616,6 +710,7 @@ def page(*, title: str, description: str, body: str, depth: int, path: str, vers
     </div>
     <ul class="foot-links">
       <li><a href="{p}models/">All models</a></li>
+      <li><a href="{p}drugs/">Drugs by ATC class</a></li>
       <li><a href="{p}areas/">Therapeutic areas</a></li>
       <li><a href="{p}a-z/">A–Z index</a></li>
       <li><a href="{p}validation/">Validation log</a></li>
@@ -655,6 +750,15 @@ def drug_names(m: dict) -> list[str]:
     return [n for names in m["rx"].values() for n in names]
 
 
+def card_drugs(m: dict, k: int = 3) -> str:
+    ds = m["drugs"]
+    if not ds:
+        return ""
+    more = f'<span class="card-rx-more">+{len(ds) - k}<span class="sr"> more</span></span>' if len(ds) > k else ""
+    return (f'<span class="card-rx"><span class="sr">Drugs: </span>'
+            f'<span class="card-rx-t">{e(", ".join(drug_short(d) for d in ds[:k]))}</span>{more}</span>')
+
+
 def card(m: dict, base: str) -> str:
     """A model card. base is the path from the page to the models/ folder."""
     s = m["stats"]
@@ -664,15 +768,15 @@ def card(m: dict, base: str) -> str:
         badges = f'<span class="badges">{badges}</span>'
     key = search_key(m["name"], m["abbr"], m["summary"], m["area_name"], m["group_name"],
                      " ".join(TYPES[t]["name"] for t in m["types"]), "rare disease" if m["rare"] else "",
-                     m["name_ko"], m["slug"], " ".join(drug_names(m)))
+                     m["name_ko"], m["slug"], " ".join(drug_names(m)), " ".join(drug_search(d) for d in m["drugs"]))
     return (
         f'<li class="card" data-area="{m["area"]}" data-group="{m["group"]}" data-types="{" ".join(m["types"])}" '
-        f'data-rare="{int(m["rare"])}" data-valid="{int(bool(m["valid"]))}" data-rx="{" ".join(m["rx"])}" data-name="{e(m["name"].lower())}" '
+        f'data-rare="{int(m["rare"])}" data-valid="{int(bool(m["valid"]))}" data-rx="{" ".join(m["rx"])}" data-atc="{" ".join(atc_slug(g) for g in model_atc(m))}" data-drugs="{" ".join(m["drugs"])}" data-name="{e(m["name"].lower())}" '
         f'data-added="{m["added"]}" data-vdate="{m["valid"]["n"] if m["valid"] else 0}" data-nodes="{s["nodes"]}" data-states="{s["states"]}" data-search="{e(key)}">'
         f'<a href="{base}{m["slug"]}/">{thumb(m, base)}'
         f'<span class="card-text"><span class="card-cat">{e(m["group_name"])}{badges}</span>'
         f'<span class="card-name">{e(m["name"])}{abbr_html(m)}</span>'
-        f'<span class="card-sum">{e(m["summary"])}</span></span></a></li>'
+        f'<span class="card-sum">{e(m["summary"])}</span>{card_drugs(m)}</span></a></li>'
     )
 
 
@@ -731,6 +835,102 @@ def type_counts(models: list[dict]) -> dict[str, int]:
 
 def rx_counts(models: list[dict]) -> dict[str, int]:
     return {c: sum(c in m["rx"] for m in models) for c in THERAPIES}
+
+
+# --------------------------------------------------------------------------
+# Drugs, by WHO ATC class
+# --------------------------------------------------------------------------
+
+LOCAL_ATC = ("A01", "C05", "D", "G01", "M02", "R01", "R02", "S01", "S02", "S03")  # mouth, skin, eye, ear, nose ...
+SECONDARY_ATC = LOCAL_ATC + ("A07A", "A07E")  # gut-acting forms of drugs that are mainly systemic
+ATC_GROUPS = sorted(c for c in ATC if len(c) == 1) + [NOT_ATC]
+
+
+def drug_codes(key: str) -> list[str]:
+    """ATC codes of a drug, main code first. Local forms (eye drops, skin, mouth, nose) are left out when the drug
+    also has a systemic code, so prednisolone is H02AB06 and A07EA01, not S01BA04."""
+    codes = DRUGS[key].get("atc", [])
+    keep = [c for c in codes if not c.startswith(LOCAL_ATC)] or codes
+    return sorted(keep, key=lambda c: (c.startswith(SECONDARY_ATC), c))
+
+
+def drug_group(key: str) -> str:
+    codes = drug_codes(key)
+    return codes[0][0] if codes else NOT_ATC
+
+
+def drug_class(key: str) -> str:
+    """The chemical or pharmacological class: ATC level 4, or the library's own class for a drug not in ATC."""
+    codes = drug_codes(key)
+    return ATC.get(codes[0][:5], "") if codes else DRUGS[key].get("class", "")
+
+
+def drug_short(key: str) -> str:
+    """The name for running text: rituximab, IVIG, aspirin, coagulation factor VIII."""
+    name = DRUGS[key]["name"]
+    paren = re.match(r"(.+?) \(([^)]*)\)$", name)
+    if paren:
+        name = paren.group(2) if paren.group(2).isupper() else paren.group(1)
+    return name[0].lower() + name[1:] if len(name) > 1 and name[1].islower() else name
+
+
+def atc_slug(g: str) -> str:
+    return "none" if g == NOT_ATC else g.lower()
+
+
+def atc_name(g: str) -> str:
+    return "Not in the ATC index" if g == NOT_ATC else ATC.get(g, g)
+
+
+def atc_tile(g: str, cls: str = "atc-l") -> str:
+    """The letter of an ATC main group in a small navy square, the way the library marks drugs."""
+    letter = "–" if g == NOT_ATC else g
+    return f'<span class="{cls}{" atc-none" if g == NOT_ATC else ""}" aria-hidden="true">{letter}</span>'
+
+
+def model_atc(m: dict) -> list[str]:
+    return sorted({drug_group(d) for d in m["drugs"]}, key=ATC_GROUPS.index)
+
+
+def drug_models(models: list[dict]) -> dict[str, list[dict]]:
+    """Drug -> the models that name it, the model that names it most often first."""
+    out: dict[str, list[dict]] = {}
+    for m in models:
+        for d in m["drugs"]:
+            out.setdefault(d, []).append(m)
+    for d, ms in out.items():
+        ms.sort(key=lambda m: (-m["drug_n"][d], m["name"].lower()))
+    return dict(sorted(out.items(), key=lambda kv: DRUGS[kv[0]]["name"].lower()))
+
+
+def top_drugs(used: dict[str, list[dict]], k: int) -> list[str]:
+    return sorted(used, key=lambda d: (-len(used[d]), DRUGS[d]["name"].lower()))[:k]
+
+
+def drug_search(key: str) -> str:
+    d = DRUGS[key]
+    return search_key(d["name"], " ".join(d["terms"]), drug_class(key))
+
+
+def atc_tiles(used: dict[str, list[dict]], total: int, base: str) -> str:
+    """One tile per ATC main group: its letter, name, how many drugs and how many models."""
+    drugs_in: dict[str, int] = {}
+    models_in: dict[str, set] = {}
+    for d, ms in used.items():
+        g = drug_group(d)
+        drugs_in[g] = drugs_in.get(g, 0) + 1
+        models_in.setdefault(g, set()).update(m["slug"] for m in ms)
+    tiles = []
+    for g in ATC_GROUPS:
+        if g not in drugs_in:
+            continue
+        k, n = drugs_in[g], len(models_in[g])
+        tiles.append(
+            f'<li><a class="atc-tile" href="{base}#atc-{atc_slug(g)}">{atc_tile(g, "atc-l atc-l-tile")}'
+            f'<span class="atc-tile-name">{e(atc_name(g))}</span>'
+            f'<span class="atc-tile-n">{k} {"drug" if k == 1 else "drugs"} in {n_models(n)}</span>'
+            f'<span class="atc-tile-bar" aria-hidden="true"><i style="width:{100 * n / total:.1f}%"></i></span></a></li>')
+    return f'<ul class="atc-tiles">{"".join(tiles)}</ul>'
 
 
 MOSAIC = [  # 6 x 5 cells; m = map tile, n/c/t = brand colour, o = empty
@@ -813,6 +1013,11 @@ def index_page(models: list[dict], version: str) -> str:
     ex_files = example["files"]
     ex_model = ex_files["model"] or f"{example['slug']}/…_mrgsolve_model.R"
     ex_shiny = ex_files["shiny"] or f"{example['slug']}/…_shiny_app.R"
+    used = drug_models(models)
+    n_drugs = len(used)
+    n_new = sum(1 for d in used if drug_group(d) == NOT_ATC)
+    top_chips = "".join(f'<li><a class="chip" href="drugs/{d}/">{e(DRUGS[d]["name"])} <span>{len(used[d])}</span></a></li>'
+                        for d in top_drugs(used, 18))
 
     body = f"""
 <section class="hero">
@@ -824,7 +1029,7 @@ def index_page(models: list[dict], version: str) -> str:
       literature behind every assumption.</p>
       <div class="cta">
         <a class="btn" href="models/">Browse all {n} models</a>
-        <a class="btn btn-quiet" href="{REPO_URL}">Get the code on GitHub</a>
+        <a class="btn btn-quiet" href="drugs/">Browse {n_drugs} drugs by ATC class</a>
       </div>
       <a class="hero-val" href="validation/">
         <span class="hero-val-bar" aria-hidden="true"><i style="width:{100 * k_valid / n:.1f}%"></i></span>
@@ -902,7 +1107,7 @@ def index_page(models: list[dict], version: str) -> str:
         <ul class="chiplist">{type_links}</ul>
       </div>
       <div>
-        <h3>By drug class in the model</h3>
+        <h3>By drug modality</h3>
         <ul class="chiplist">{rx_links}</ul>
       </div>
       <div>
@@ -910,6 +1115,25 @@ def index_page(models: list[dict], version: str) -> str:
         <ol class="recent">{recent}</ol>
         <p class="recent-all"><a href="models/?sort=added">All models, newest first</a></p>
       </div>
+    </div>
+  </div>
+</section>
+
+<section class="rxhome" id="drugs" aria-labelledby="rxhome-h">
+  <div class="wrap">
+    <div class="rxhome-head">
+      <div class="sec-head">
+        <h2 id="rxhome-h">Find a model by drug</h2>
+        <p class="sec-lead">{n_drugs} drugs are named in the models, each classified by the WHO Anatomical
+        Therapeutic Chemical (ATC) system; {n_new} are investigational agents with no ATC code yet. Pick a main group,
+        or open a drug to see its ATC path and every model that uses it.</p>
+      </div>
+      <a class="btn btn-quiet" href="drugs/">All {n_drugs} drugs</a>
+    </div>
+    <nav aria-label="Drugs by ATC main group">{atc_tiles(used, n, "drugs/")}</nav>
+    <div class="rxhome-top">
+      <h3>Most modelled drugs</h3>
+      <ul class="chiplist">{top_chips}</ul>
     </div>
   </div>
 </section>
@@ -1009,9 +1233,9 @@ shiny::runApp("{e(Path(ex_shiny).name) if ex_shiny.endswith('.R') else '.'}")</c
 
 
 def opt(name: str, value: str, label: str, count: int, *, kind: str = "radio", checked: bool = False,
-        facet: str = "") -> str:
+        facet: str = "", pre: str = "") -> str:
     return (f'<label class="opt"><input type="{kind}" name="{name}" value="{e(value)}" data-facet="{facet or name}"'
-            f'{" checked" if checked else ""}><span class="opt-l">{e(label)}</span>'
+            f'{" checked" if checked else ""}>{pre}<span class="opt-l">{e(label)}</span>'
             f'<span class="n" data-n>{count}</span></label>')
 
 
@@ -1039,6 +1263,11 @@ def browse_page(models: list[dict], version: str) -> str:
     type_opts = "".join(opt("type", t, TYPES[t]["name"], tc[t], kind="checkbox") for t in TYPES if tc[t])
     rx_opts = "".join(opt("rx", c, THERAPIES[c]["name"], rc[c], kind="checkbox") for c in THERAPIES if rc[c])
     rare_opt = opt("rare", "1", "Rare diseases only", n_rare, kind="checkbox")
+    atc_n = {g: sum(g in model_atc(m) for m in models) for g in ATC_GROUPS}
+    atc_opts = "".join(opt("atc", atc_slug(g), atc_name(g), atc_n[g], kind="checkbox", pre=atc_tile(g))
+                       for g in ATC_GROUPS if atc_n[g])
+    used = drug_models(models)
+    drug_list = "".join(f'<option value="{e(DRUGS[d]["name"])}" data-key="{d}"></option>' for d in used)
     n_valid = sum(bool(m["valid"]) for m in models)
     valid_opt = opt("valid", "1", "Validated models only", n_valid, kind="checkbox")
 
@@ -1047,8 +1276,8 @@ def browse_page(models: list[dict], version: str) -> str:
   <div class="wrap">
     <header class="page-head">
       <h1>All {n} models</h1>
-      <p class="sec-lead">Narrow the library by therapeutic area, disease type or the drug classes a model
-      simulates. Different filters combine; several ticks in one list widen the results.</p>
+      <p class="sec-lead">Narrow the library by therapeutic area, by a drug or its ATC group, or by disease type.
+      Different filters combine; several ticks in one list widen the results.</p>
     </header>
     <div class="browser-in">
       <aside class="rail" aria-label="Filters">
@@ -1068,6 +1297,16 @@ def browse_page(models: list[dict], version: str) -> str:
             <legend class="facet-h">Therapeutic area</legend>
             {"".join(area_opts)}
           </fieldset>
+          <div class="facet facet-drug">
+            <label class="facet-h" for="drug">Drug</label>
+            <input id="drug" type="search" list="drug-list" placeholder="Type a drug name" autocomplete="off" spellcheck="false">
+            <datalist id="drug-list">{drug_list}</datalist>
+            <p class="facet-note"><a href="../drugs/">All {len(used)} drugs by ATC class</a></p>
+          </div>
+          <fieldset class="facet facet-atc">
+            <legend class="facet-h">Drug group (ATC)</legend>
+            {atc_opts}
+          </fieldset>
           <fieldset class="facet">
             <legend class="facet-h">Disease type</legend>
             {type_opts}
@@ -1078,10 +1317,9 @@ def browse_page(models: list[dict], version: str) -> str:
             <p class="facet-note">{e(RARE["description"])}</p>
           </fieldset>
           <fieldset class="facet">
-            <legend class="facet-h">Drug class in the model</legend>
+            <legend class="facet-h">Drug modality</legend>
             {rx_opts}
-            <p class="facet-note">Found in each model’s code by drug-name stem, such as -mab or -tinib.
-            Other drugs in a model are not counted.</p>
+            <p class="facet-note">From the drug-name stem, such as -mab or -tinib.</p>
           </fieldset>
         </details>
       </aside>
@@ -1117,7 +1355,7 @@ def browse_page(models: list[dict], version: str) -> str:
 </section>
 """
     return page(title=f"Browse all {n} models | QSP Disease Model Library", body=body, depth=1,
-                description=f"Browse {n} open QSP disease models by therapeutic area, disease type and drug class.",
+                description=f"Browse {n} open QSP disease models by therapeutic area, drug, ATC drug group and disease type.",
                 path="models/", version=version, scripts=("browse.js",), section="models/")
 
 
@@ -1206,8 +1444,8 @@ def az_page(models: list[dict], version: str) -> str:
     <header class="page-head">
       <h1>A–Z index</h1>
       <p class="sec-lead">All {len(models)} models by disease name, with the common abbreviation and the
-      therapeutic area. To find a model by drug or pathway, use the search on the
-      <a href="../models/">browse page</a>.</p>
+      therapeutic area. To find a model by drug, use the <a href="../drugs/">drug index</a>; for a pathway, use
+      the search on the <a href="../models/">browse page</a>.</p>
     </header>
     <nav class="letters" aria-label="Jump to letter">{"".join(bar)}</nav>
     {"".join(secs)}
@@ -1217,6 +1455,172 @@ def az_page(models: list[dict], version: str) -> str:
     return page(title="A–Z index | QSP Disease Model Library", body=body, depth=1, path="a-z/",
                 description=f"Alphabetical index of the {len(models)} models in the QSP Disease Model Library.",
                 version=version, section="a-z/")
+
+
+DRUG_METHOD = ("Drugs are found by name in each model’s mrgsolve and Shiny code, including common synonyms and "
+               "abbreviations, and classified with the WHO ATC index. A substance the body also makes, such as "
+               "insulin, noradrenaline or albumin, counts only where a dose is written next to it.")
+
+
+def atc_credit() -> str:
+    return (f'ATC codes and names: {e(DRUGS_DATA.get("atc_version", "WHO ATC index"))}, WHO Collaborating Centre for '
+            'Drug Statistics Methodology, Oslo (<a href="https://atcddd.fhi.no/">atcddd.fhi.no</a>), used for '
+            'non-commercial purposes. Classes of drugs that are not in the ATC index are the library’s own.')
+
+
+def atc_credit_text() -> str:
+    return re.sub(r"<[^>]+>", "", atc_credit()).replace("&amp;", "&")
+
+
+def drugs_page(used: dict[str, list[dict]], models: list[dict], version: str) -> str:
+    n, total = len(used), len(models)
+    with_drugs = sum(1 for m in models if m["drugs"])
+    top = "".join(f'<li><a class="chip" href="{d}/">{e(DRUGS[d]["name"])} <span>{len(used[d])}</span></a></li>'
+                  for d in top_drugs(used, 24))
+
+    def item(d: str) -> str:
+        return (f'<li data-s="{e(drug_search(d))}"><a href="{d}/">{e(DRUGS[d]["name"])}</a>'
+                f'<span class="n">{len(used[d])}<span class="sr"> {"model" if len(used[d]) == 1 else "models"}</span></span></li>')
+
+    secs = []
+    for g in ATC_GROUPS:
+        ds = [d for d in used if drug_group(d) == g]
+        if not ds:
+            continue
+        blocks = []
+        if g == NOT_ATC:
+            classes: dict[str, list[str]] = {}
+            for d in ds:
+                classes.setdefault(drug_class(d) or "Other", []).append(d)
+            rows = "".join(f'<div data-atc4><dt>{e(c)}</dt><dd><ul class="dlist">{"".join(item(d) for d in classes[c])}</ul></dd></div>'
+                           for c in sorted(classes, key=str.lower))
+            blocks.append(f'<div class="atc2" data-atc2><h3>Investigational and other drugs'
+                          f'<span>No ATC code yet</span></h3><dl class="atc4">{rows}</dl></div>')
+        else:
+            level2: dict[str, dict[str, list[str]]] = {}
+            for d in sorted(ds, key=lambda d: (drug_codes(d)[0], DRUGS[d]["name"].lower())):
+                c = drug_codes(d)[0]
+                level2.setdefault(c[:3], {}).setdefault(c[:5], []).append(d)
+            for c2, level4 in level2.items():
+                rows = "".join(
+                    f'<div data-atc4><dt><code>{c4}</code> {e(ATC.get(c4, ""))}</dt>'
+                    f'<dd><ul class="dlist">{"".join(item(d) for d in level4[c4])}</ul></dd></div>' for c4 in level4)
+                blocks.append(f'<div class="atc2" id="atc-{c2.lower()}" data-atc2><h3><code>{c2}</code>'
+                              f'{e(ATC.get(c2, ""))}</h3><dl class="atc4">{rows}</dl></div>')
+        secs.append(
+            f'<section class="atc-sec" id="atc-{atc_slug(g)}" data-atc-sec aria-labelledby="h-atc-{atc_slug(g)}">'
+            f'<h2 class="atc-h" id="h-atc-{atc_slug(g)}">{atc_tile(g)}<span>{e(atc_name(g))}</span>'
+            f'<span class="n">{len(ds)} {"drug" if len(ds) == 1 else "drugs"}</span></h2>{"".join(blocks)}</section>')
+    body = f"""
+<section class="drugs-page" id="drugs">
+  <div class="wrap">
+    <header class="page-head">
+      <h1>Drugs in the models</h1>
+      <p class="sec-lead">{n} drugs are named in the code of {with_drugs} of the {total} models. They are sorted by the
+      WHO Anatomical Therapeutic Chemical (ATC) classification: main anatomical group, therapeutic subgroup, then
+      chemical or pharmacological class. The number after a drug is how many models use it; each drug has a page with
+      its ATC codes and those models.</p>
+    </header>
+    <nav aria-label="ATC main groups">{atc_tiles(used, total, "")}</nav>
+    <div class="drug-tools">
+      <div>
+        <label for="dq">Find a drug or class</label>
+        <input id="dq" type="search" placeholder="Name, synonym or class, e.g. SGLT2" autocomplete="off" spellcheck="false">
+      </div>
+      <p class="drug-count" id="dq-n" aria-live="polite">{n} drugs</p>
+    </div>
+    <section class="top-drugs" aria-labelledby="top-h">
+      <h2 id="top-h">Most modelled</h2>
+      <ul class="chiplist">{top}</ul>
+    </section>
+    {"".join(secs)}
+    <p class="drug-empty" id="dq-empty" hidden>No drug matches. Try the generic name, or a class such as
+    “kinase inhibitors”.</p>
+    <aside class="drug-method">
+      <h2>How drugs are found</h2>
+      <p>{DRUG_METHOD} A drug named only in a comment still counts, so a model can list a drug it discusses but does
+      not simulate. Check the model file before relying on a listing.</p>
+      <p>{atc_credit()}</p>
+    </aside>
+  </div>
+</section>
+"""
+    return page(title=f"{n} drugs by ATC class | QSP Disease Model Library", body=body, depth=1, path="drugs/",
+                description=f"The {n} drugs named in the QSP Disease Model Library, by WHO ATC class, with the models that use each.",
+                version=version, scripts=("drugs.js",), section="drugs/")
+
+
+def atc_ladder(code: str) -> str:
+    steps = [c for c in (code[:1], code[:3], code[:4], code[:5], code) if c in ATC]
+    steps = list(dict.fromkeys(steps))
+    return '<ol class="ladder">' + "".join(
+        f'<li style="--d:{i}"><code>{c}</code><span>{e(ATC[c])}</span></li>' for i, c in enumerate(steps)) + "</ol>"
+
+
+def drug_page(d: str, used: dict[str, list[dict]], version: str) -> str:
+    info, ms = DRUGS[d], used[d]
+    codes, g, cls = drug_codes(d), drug_group(d), drug_class(d)
+    name = info["name"]
+    crumbs = f'<a href="../">All drugs</a><span aria-hidden="true">/</span><a href="../#atc-{atc_slug(g)}">{e(atc_name(g))}</a>'
+    if codes:
+        crumbs += (f'<span aria-hidden="true">/</span><a href="../#atc-{codes[0][:3].lower()}">'
+                   f'{e(ATC.get(codes[0][:3], ""))}</a>')
+    shown = {name.lower(), drug_short(d).lower()}
+    also = [t for t in info["terms"] if t not in shown]
+    also_html = (f'<p class="drug-also">Also found in the code as {", ".join(f"<i>{e(t)}</i>" for t in also)}.</p>'
+                 if also else "")
+    if codes:
+        cards = [f'<div class="atc-code"><h3>Main code <code>{codes[0]}</code></h3>{atc_ladder(codes[0])}</div>']
+        if len(codes) > 1:
+            rows = "".join(
+                f'<li><code>{c}</code><span>{e(ATC.get(c[:5], ""))}'
+                f'{f" <i>{e(ATC.get(c[0], ''))}</i>" if c[0] != codes[0][0] else ""}</span></li>' for c in codes[1:])
+            cards.append(f'<div class="atc-code"><h3>{"Other ATC code" if len(codes) == 2 else "Other ATC codes"}</h3>'
+                         f'<ul class="atc-other">{rows}</ul></div>')
+        atc_html = (f'<section class="drug-atc" aria-labelledby="atc-h"><h2 id="atc-h">ATC classification</h2>'
+                    f'<div class="atc-codes">{"".join(cards)}</div></section>')
+        siblings = [x for x in used if x != d and drug_codes(x) and drug_codes(x)[0][:5] == codes[0][:5]]
+        sib_class = f'<code>{codes[0][:5]}</code> {e(ATC.get(codes[0][:5], ""))}'
+    else:
+        atc_html = (f'<section class="drug-atc" aria-labelledby="atc-h"><h2 id="atc-h">ATC classification</h2>'
+                    f'<p class="drug-noatc">Not in the ATC index yet; most such drugs are investigational. The class shown '
+                    f'is the library’s own.</p></section>')
+        siblings = [x for x in used if x != d and not drug_codes(x) and drug_class(x) == cls]
+        sib_class = e(cls)
+    sib_html = ""
+    if siblings:
+        chips = "".join(f'<li><a class="chip" href="../{x}/">{e(DRUGS[x]["name"])} <span>{len(used[x])}</span></a></li>'
+                        for x in sorted(siblings, key=lambda x: (-len(used[x]), DRUGS[x]["name"].lower())))
+        sib_html = (f'<section class="drug-sib" aria-labelledby="sib-h"><h2 id="sib-h">Other drugs of the same class</h2>'
+                    f'<p class="drug-note">{sib_class}</p><ul class="chiplist">{chips}</ul></section>')
+    body = f"""
+<article class="drug">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb">{crumbs}</nav>
+    <header class="drug-head">
+      {atc_tile(g, "atc-l atc-l-big")}
+      <div class="drug-id">
+        <h1>{e(name)}</h1>
+        <p class="drug-class">{e(cls)}</p>
+        <p class="drug-meta">Named in the code of {n_models(len(ms))}{f", main ATC code <code>{codes[0]}</code>" if codes else ""}.</p>
+        {also_html}
+        <div class="cta"><a class="btn" href="../../models/?drug={d}">Filter the model browser by {e(drug_short(d))}</a></div>
+      </div>
+    </header>
+    {atc_html}
+    <section class="drug-models" aria-labelledby="dm-h">
+      <h2 id="dm-h">{n_models(len(ms)).capitalize()} that use {e(drug_short(d))}</h2>
+      <p class="drug-note">The model that names it most often comes first.</p>
+      <ul class="minis">{"".join(mini_card(m, "../../models/") for m in ms)}</ul>
+    </section>
+    {sib_html}
+    <p class="drug-credit">{DRUG_METHOD} {atc_credit()}</p>
+  </div>
+</article>
+"""
+    desc = f"{name} ({cls}) in the QSP Disease Model Library: ATC classification and the {n_models(len(ms))} that use it."
+    return page(title=f"{name} — {n_models(len(ms))} | QSP Disease Model Library", body=body, depth=2,
+                path=f"drugs/{d}/", description=desc, version=version, section="drugs/")
 
 
 def files_table(m: dict) -> str:
@@ -1246,22 +1650,39 @@ def files_table(m: dict) -> str:
 
 
 def drugs_section(m: dict) -> str:
-    if not m["rx"]:
+    ds = m["drugs"]
+    if not ds:
         return ""
-    rows = []
-    for c in THERAPIES:
-        names = m["rx"].get(c)
-        if not names:
+    groups: dict[str, list[str]] = {}
+    for d in ds:
+        groups.setdefault(drug_group(d), []).append(d)
+    bodies = []
+    for g in ATC_GROUPS:
+        if g not in groups:
             continue
-        links = ", ".join(f'<a href="../?q={e(n.replace(" ", "+"))}">{e(n)}</a>' for n in names)
-        rows.append(f'<div><dt>{e(THERAPIES[c]["name"])}</dt><dd>{links}</dd></div>')
+        rows = "".join(
+            f'<tr><th scope="row"><a href="../../drugs/{d}/">{e(DRUGS[d]["name"])}</a></th>'
+            f'<td class="rx-class">{e(drug_class(d))}</td>'
+            f'<td class="rx-code">{", ".join(f"<code>{c}</code>" for c in drug_codes(d)) or "–"}</td>'
+            f'<td class="rx-n">{m["drug_n"][d]}</td></tr>'
+            for d in sorted(groups[g], key=lambda d: (drug_codes(d)[:1], DRUGS[d]["name"].lower())))
+        bodies.append(f'<tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-{atc_slug(g)}">'
+                      f'{atc_tile(g)}{e(atc_name(g))}</a></th></tr>{rows}</tbody>')
+    mods = "".join(f'<li><a class="tag" href="../?rx={c}">{e(THERAPIES[c]["name"])}</a></li>' for c in THERAPIES if c in m["rx"])
+    mods_html = f'<p class="rx-mod-h">Modalities, by drug-name stem</p><ul class="tags rx-mods">{mods}</ul>' if mods else ""
     return f"""
-    <section class="drugs" aria-labelledby="drugs-h">
-      <h2 id="drugs-h">Targeted drugs named in the model</h2>
-      <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
-      (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
-      every model that mentions it.</p>
-      <dl class="drug-list">{"".join(rows)}</dl>
+    <section class="rx" id="drugs" aria-labelledby="rx-h">
+      <div class="rx-head">
+        <h2 id="rx-h">Drugs in the model</h2>
+        <p class="rx-note">{len(ds)} {"drug" if len(ds) == 1 else "drugs"} by ATC main group. {DRUG_METHOD}
+        <a href="../../drugs/">All drugs in the library</a></p>
+        {mods_html}
+      </div>
+      <table class="rx-table">
+        <thead><tr><th scope="col">Drug</th><th scope="col">Class</th><th scope="col">ATC code</th>
+        <th scope="col" class="rx-n">Times named</th></tr></thead>
+        {"".join(bodies)}
+      </table>
     </section>"""
 
 
@@ -1326,6 +1747,9 @@ def model_page(m: dict, prev: dict, nxt: dict, in_area: list[dict], version: str
     if s["refs"]:
         figures.append(("References", s["refs"]))
     figs = "".join(f"<div><dt>{e(k)}</dt><dd>{v:,}</dd></div>" for k, v in figures)
+    if m["drugs"]:
+        figs += f'<div><dt>Drugs</dt><dd><a href="#drugs">{len(m["drugs"])}</a></dd></div>'
+
     dates = f"Added {fmt_date(m['added'])}."
     if iso_date(m["updated"]) != iso_date(m["added"]):
         dates += f" Last changed {fmt_date(m['updated'])}."
@@ -1672,7 +2096,9 @@ def catalogue(models: list[dict]) -> str:
             "slug": m["slug"], "name": m["name"], "abbreviation": m["abbr"],
             "area": m["area_name"], "group": m["group_name"],
             "types": [TYPES[t]["name"] for t in m["types"]], "rare": m["rare"],
-            "drugs": {THERAPIES[c]["name"]: names for c, names in m["rx"].items()},
+            "drugs": [{"name": DRUGS[d]["name"], "atc": drug_codes(d) or None, "class": drug_class(d),
+                       "mentions": m["drug_n"][d], "page": f"{SITE_URL}/drugs/{d}/"} for d in m["drugs"]],
+            "drug_modalities": {THERAPIES[c]["name"]: names for c, names in m["rx"].items()},
             "summary": m["summary"], "page": f"{SITE_URL}/models/{m['slug']}/",
             "added": iso_date(m["added"]), "updated": iso_date(m["updated"]),
             "validation": ({"date": m["valid"]["date"], "original": m["valid"]["before"], "now": m["valid"]["after"],
@@ -1689,12 +2115,14 @@ def catalogue(models: list[dict]) -> str:
            "homepage": SITE_URL + "/", "source": REPO_URL, "license": "MIT",
            "generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "count": len(items), "validated": sum(1 for i in items if i["validation"]),
-           "validation_log": gh_blob("validation.md"), "models": items}
+           "validation_log": gh_blob("validation.md"), "drug_classification": atc_credit_text(), "models": items}
     return json.dumps(doc, ensure_ascii=False, indent=1)
 
 
-def sitemap(models: list[dict], areas: list[str]) -> str:
-    urls = [f"<url><loc>{SITE_URL}/{p}</loc></url>" for p in ("", "models/", "areas/", "a-z/", "validation/", "about/")]
+def sitemap(models: list[dict], areas: list[str], drugs: list[str]) -> str:
+    urls = [f"<url><loc>{SITE_URL}/{p}</loc></url>"
+            for p in ("", "models/", "drugs/", "areas/", "a-z/", "validation/", "about/")]
+    urls += [f"<url><loc>{SITE_URL}/drugs/{d}/</loc></url>" for d in drugs]
     urls += [f"<url><loc>{SITE_URL}/areas/{a}/</loc></url>" for a in areas]
     urls += [f"<url><loc>{SITE_URL}/models/{m['slug']}/</loc><lastmod>{iso_date(m['updated'])}</lastmod></url>"
              for m in models]
@@ -1723,7 +2151,7 @@ def main() -> None:
     if args.check:
         print(f"{len(models)} models: " + ("PASS" if not WARNINGS else f"FAIL ({len(WARNINGS)} warnings above)"))
         sys.exit(1 if WARNINGS else 0)
-    print(f"{len(models)} models", file=sys.stderr)
+    print(f"{len(models)} models, {len(drug_models(models))} drugs", file=sys.stderr)
     out = Path(args.out).resolve()
 
     keep_images = args.skip_images and (out / "models").exists()
@@ -1771,6 +2199,14 @@ def main() -> None:
             (d / "index.html").write_text(model_page(m, prev, nxt, in_area, version, len(models), n_valid),
                                           encoding="utf-8")
 
+    used = drug_models(models)
+    if (out / "drugs").exists():
+        shutil.rmtree(out / "drugs")
+    for d in used:
+        (out / "drugs" / d).mkdir(parents=True, exist_ok=True)
+        (out / "drugs" / d / "index.html").write_text(drug_page(d, used, version), encoding="utf-8")
+    (out / "drugs" / "index.html").write_text(drugs_page(used, models, version), encoding="utf-8")
+
     (out / "index.html").write_text(index_page(models, version), encoding="utf-8")
     (out / "models" / "index.html").write_text(browse_page(models, version), encoding="utf-8")
     (out / "areas" / "index.html").write_text(areas_page(models, version), encoding="utf-8")
@@ -1781,7 +2217,7 @@ def main() -> None:
         (out / name / "index.html").write_text(fn(models, version), encoding="utf-8")
     (out / "404.html").write_text(not_found_page(version), encoding="utf-8")
     (out / "models.json").write_text(catalogue(models), encoding="utf-8")
-    (out / "sitemap.xml").write_text(sitemap(models, areas), encoding="utf-8")
+    (out / "sitemap.xml").write_text(sitemap(models, areas, list(used)), encoding="utf-8")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n", encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     host = SITE_URL.split("://", 1)[-1].split("/", 1)[0]
