@@ -1,251 +1,112 @@
-# Atypical Hemolytic Uremic Syndrome (aHUS) QSP Model
+# Atypical haemolytic uraemic syndrome (aHUS) — QSP model v2.0
 
-> **Complement Alternative Pathway Dysregulation → Thrombotic Microangiopathy → Multi-Organ Damage**
+> **비정형 용혈성 요독 증후군** · alternative-pathway escape → sublytic MAC on endothelium → microthrombi → thrombocytopenia, microangiopathic haemolysis and renal loss
 
-[![Disease](https://img.shields.io/badge/disease-aHUS-red)](https://www.ncbi.nlm.nih.gov/books/NBK544267/)
-[![Framework](https://img.shields.io/badge/mrgsolve-18%20ODEs-blue)](https://mrgsolve.org)
-[![Shiny](https://img.shields.io/badge/Shiny-8%20tabs-green)](https://shiny.posit.co)
-[![Drugs](https://img.shields.io/badge/drugs-eculizumab%20%7C%20ravulizumab%20%7C%20iptacopan%20%7C%20danicopan%20%7C%20avacopan-purple)](https://www.accessdata.fda.gov/drugsatfda_docs/label/2011/125166s219lbl.pdf)
+[![Model](https://img.shields.io/badge/mrgsolve-24%20ODE%20states-blue)](https://mrgsolve.org)
+[![Shiny](https://img.shields.io/badge/Shiny-9%20tabs-green)](https://shiny.posit.co)
+[![Checks](https://img.shields.io/badge/validation-76%2F78%20pass-success)](ahus_validation_report.md)
+[![References](https://img.shields.io/badge/PMIDs-69%2F69%20verified-informational)](ahus_references.md)
 
----
-
-## Disease Overview
-
-**Atypical Hemolytic Uremic Syndrome (aHUS)** is a rare, life-threatening **thrombotic microangiopathy (TMA)** driven by chronic, uncontrolled activation of the **complement alternative pathway (AP)**. Unlike typical HUS (caused by Shiga toxin-producing *E. coli*), aHUS is caused by:
-
-- **Germline mutations** in complement regulatory genes: *CFH* (~25%), *CD46* (~12%), *CFI* (~8%), *C3* (~8%), *CFB* (~2%), *THBD* (~3%)
-- **Anti-CFH autoantibodies** (~10% of cases)
-- **Incomplete penetrance** (~50% in *CFH* carriers) — environmental triggers required
-
-### Pathophysiological Cascade
-
-```
-AP Dysregulation (CFH/CFI mutation)
-        ↓
-C3 Tickover → C3b accumulation (uncontrolled)
-        ↓
-C5 Convertase (C3b₂Bb) → C5 cleavage
-        ↓
-C5a (anaphylatoxin) + C5b → MAC (C5b-9)
-        ↓
-Endothelial injury → TMA
-        ↓
-Thrombocytopenia + MAHA + Acute Kidney Injury
-```
-
-### Epidemiology
-- Incidence: ~0.5–2 per million/year
-- Median age at onset: 2.5 years (children) / 33 years (adults)
-- ESRD risk: 50% within first year if untreated
-- Mortality: 25% in first acute episode
-- Relapse rate: 40–80% with CFH mutations
+**Validated and rebuilt on 2026-12-12** (Claude Opus 5.5). v1 could not be loaded or
+compiled, and once patched its untreated patients ended with platelets of
+4,635 ×10⁹/L and haemoglobin of 76 g/dL, while all 55 of its PubMed links pointed
+at unrelated papers. See [`ahus_validation_report.md`](ahus_validation_report.md).
 
 ---
 
-## QSP Model Architecture
+## The disease in one paragraph
 
-### Mechanistic Map
+aHUS is a complement-mediated thrombotic microangiopathy. Loss-of-function
+variants in the regulators *CFH*, *CFI* and *CD46*, gain-of-function variants in
+*C3* and *CFB*, or acquired anti-factor-H antibodies, let the alternative
+complement pathway amplify beyond the point its regulators can hold it. C5 is
+cleaved continuously, the membrane attack complex deposits on endothelium that
+has lost its own surface protection, ULVWF multimers are released, platelets are
+consumed in microthrombi, red cells are fragmented as they pass through them,
+and the kidney — where the glomerular endothelium is fenestrated and the
+complement load highest — fails first. Penetrance is incomplete: most carriers
+need a trigger (infection, pregnancy, transplantation) before the loop escapes.
 
-| File | Description |
-|------|-------------|
-| [`ahus_qsp_model.dot`](ahus_qsp_model.dot) | Graphviz source (13 clusters, 130+ nodes) |
-| [`ahus_qsp_model.svg`](ahus_qsp_model.svg) | Scalable vector diagram |
-| [`ahus_qsp_model.png`](ahus_qsp_model.png) | High-resolution raster (150 dpi) |
+## What the model is
 
-**Clusters included:**
-1. Genetic & Acquired Risk Factors
-2. Complement Alternative Pathway (AP)
-3. Classical & Lectin Pathways (CP/LP)
-4. Complement Regulatory Proteins (CFH, CFI, CD46, CD59...)
-5. Terminal Complement (C5–C9 → MAC)
-6. Endothelial Injury & TMA
-7. Platelet & Hematological Compartment
-8. Renal Pathophysiology
-9. Extrarenal Manifestations
-10. Inflammatory & Coagulation Amplification
-11. Drug Mechanisms (PK/PD)
-12. Clinical Endpoints & Biomarkers
-13. Clinical Monitoring & Management
+24 ODE states in days (`ahus_mrgsolve_model.R`):
 
-### ODE Model — 18 State Variables
+| Block | States |
+|---|---|
+| PK | `ECU` eculizumab (linear + Michaelis-Menten), `RAV` ravulizumab, `IPG`/`IPC` oral iptacopan |
+| Complement | `C3`, `C3B` (AP convertase activity), `C5`, `MAC` (endothelial burden), `SC59` (plasma sC5b-9) |
+| Regulation | `FHS` plasma-derived factor H/I supplied by plasma exchange, `ABF` anti-factor-H titre |
+| Trigger | `TRG` |
+| TMA | `ENDO`, `VWF`, `MT`, `PLT`, `TPOD`, `HGB`, `SCH`, `LDH`, `HPT` |
+| Kidney | `FAC` (fast), `FAS` (slow), `FCH` (irreversible) |
+| Counter | `CUMT` |
 
-| # | Compartment | Variable | Unit | Notes |
-|---|-------------|----------|------|-------|
-| 1 | Drug central | `Drug_C` | mg | Eculizumab PK (IV) |
-| 2 | Drug peripheral | `Drug_P` | mg | 2-comp PK |
-| 3 | Drug-C5 complex | `Drug_C5` | mg | TMDD complex |
-| 4 | C3 pool | `C3pool` | nM | Plasma C3 (~8000 nM) |
-| 5 | AP C3b | `C3b_AP` | nM | Active C3b accumulation |
-| 6 | Free C5 | `C5free` | nM | Key drug target (~395 nM) |
-| 7 | C5 convertase | `C5conv` | AU | C3b₂Bb activity |
-| 8 | MAC flux | `MACflux` | AU | C5b-9 formation rate |
-| 9 | Endothelial injury | `Endo_inj` | 0–10 | TMA driver score |
-| 10 | Platelet count | `PLT` | ×10⁹/L | Thrombocytopenia marker |
-| 11 | Hemoglobin | `Hgb` | g/dL | MAHA marker |
-| 12 | LDH | `LDH` | U/L | Hemolysis marker |
-| 13 | Haptoglobin | `Hpg` | g/L | Free Hgb scavenger |
-| 14 | eGFR | `GFR` | mL/min/1.73m² | Renal function |
-| 15 | Schistocytes | `Schist` | % | Blood smear |
-| 16 | CRP | `CRP` | mg/L | Inflammatory marker |
-| 17 | sC5b-9 | `sC5b9` | ng/mL | Complement activation biomarker |
-| 18 | CH50 | `CH50pct` | % | Functional complement activity |
+Three design choices carry the model:
 
-### Drug PK Parameters (Eculizumab, 2-Compartment)
+1. **C5 blockade is stoichiometric, not an Emax curve.** Free C5 is solved from
+   tight 1:1 binding (Kd 0.12 nM), so the ~50 mg/L threshold for complete
+   blockade falls out of the molar arithmetic (395 nM C5 against a 148 kDa IgG)
+   instead of being fitted.
+2. **Escape is an eigenvalue condition.** The amplification loop is
+   self-sustaining when `KAMP > KDEC·reg`. CFH, CFI and C3 gain-of-function
+   patients cross it on their own; MCP and no-variant patients only while a
+   trigger is present — which is why the first group has continuous disease and
+   the second has episodes that remit.
+3. **The trigger acts on the endothelium's tolerance, not on the complement
+   loop alone.** It lowers the sublytic MAC threshold set by surface regulators.
+   A normal subject at a maximal trigger therefore shows endothelial activation
+   but never a TMA: the two-hit requirement is a property of the equations.
 
-| Parameter | Value | Unit | Reference |
-|-----------|-------|------|-----------|
-| CL | 0.31 | L/day | Menne 2015 |
-| V1 | 5.30 | L | Menne 2015 |
-| Q | 0.54 | L/day | Menne 2015 |
-| V2 | 4.10 | L | Menne 2015 |
-| t½ | ~11 | days | Calculated |
-| C5 Kd | ~10 | pM | Thomas 1996 |
-| MW | 148 | kDa | Product info |
+## Files
 
-### Treatment Scenarios Simulated
+| File | What it is |
+|---|---|
+| [`ahus_mrgsolve_model.R`](ahus_mrgsolve_model.R) | The model, dosing regimens, 8 scenarios, virtual populations, trial emulation and `ahus_validate()` |
+| [`ahus_shiny_app.R`](ahus_shiny_app.R) | 9-tab dashboard; sources the model (base shiny + ggplot2) |
+| [`ahus_qsp_model.dot`](ahus_qsp_model.dot) / [`.svg`](ahus_qsp_model.svg) / `.png` | Mechanistic map, 105 nodes in 12 clusters |
+| [`ahus_calibration.csv`](ahus_calibration.csv) | 78 checks with ranges, type and source |
+| [`ahus_scenarios.csv`](ahus_scenarios.csv) | The 8 arms at day 182 and 365 |
+| [`ahus_references.md`](ahus_references.md) | 69 references, every PMID verified against PubMed |
+| [`ahus_validation_report.md`](ahus_validation_report.md) | What was wrong with v1 and what v2 does |
 
-| Scenario | Treatment | Dosing | Route |
-|----------|-----------|--------|-------|
-| 1 | Natural history | — | — |
-| 2 | **Eculizumab** (standard) | 900 mg/wk×4 → 1200 mg/q2w | IV |
-| 3 | **Ravulizumab** | 2400/3000 mg → 3300 mg/q8w | IV |
-| 4 | **Eculizumab + Danicopan** (fDi) | Standard + 150 mg TID oral add-on | IV+PO |
-| 5 | **Iptacopan** (oral fBi) | 200 mg BID | PO |
+## Running it
 
----
-
-## Key Model Equations
-
-### Alternative Pathway Activation
+```bash
+Rscript ahus_mrgsolve_model.R                      # validation + scenarios
+Rscript -e 'shiny::runApp("ahus_shiny_app.R", port = 8080)'
+dot -Tsvg ahus_qsp_model.dot -o ahus_qsp_model.svg
+dot -Tpng -Gdpi=150 ahus_qsp_model.dot -o ahus_qsp_model.png
 ```
-dC3b/dt = kAP × C3/C3_ss + kAP_amp × (C3b/C3_ss) × C3/C3_ss 
-          - kC3b_deg × CFH_factor × CFI_factor × C3b
-```
-
-### TMDD for Eculizumab-C5 Binding
-```
-dC5free/dt = kC5syn - kC5deg × C5free - kC5conv × C5conv × C5free
-             - (kon × Cc_nM × C5free - koff × [Drug-C5])
-```
-
-### Endothelial Injury Dynamics
-```
-dEI/dt = kEI_MAC × MACflux - kEI_rep × EI
-```
-
-### GFR Recovery (Complement-dependent)
-```
-dGFR/dt = kGFR_rep × (GFR_ss - GFR) × (1 - EI/EI_max)
-          - kGFR_loss × GFR × (EI/6)
-```
-
----
-
-## Shiny App — 8 Interactive Tabs
-
-| Tab | Content |
-|-----|---------|
-| **Overview** | Disease overview, mechanistic cascade, KPI value boxes |
-| **Patient Profile** | Complement regulatory radar, presentation values, cascade dynamics |
-| **PK Analysis** | Eculizumab concentration-time, TMDD (C5 free vs bound), blockade % |
-| **Complement PD** | C3 pool, C3b AP, C5 convertase, MAC flux |
-| **TMA & Hematology** | Platelets, Hgb, LDH, haptoglobin, schistocytes |
-| **Renal Outcomes** | eGFR trajectory, endothelial injury, dialysis risk, CKD staging |
-| **Scenario Compare** | All 5 treatment arms overlaid, efficacy summary table |
-| **Biomarkers** | sC5b-9, CH50, CRP, biomarker correlation dashboard |
-
----
-
-## Running the Model
-
-### Requirements
-
-```r
-# Install required packages
-install.packages(c("mrgsolve","dplyr","ggplot2","tidyr","patchwork",
-                   "shiny","shinydashboard","plotly","DT"))
-```
-
-### mrgsolve Simulation
 
 ```r
 source("ahus_mrgsolve_model.R")
-# → runs 5 treatment scenarios × 365 days
-# → generates multi-panel comparison plot
-# → prints efficacy summary table at days 28, 84, 180, 365
+# one patient: CFH variant, infection trigger, eculizumab from day 10
+o <- ahus_run(ahus_params("CFH"), ecu = ahus_ecu_regimen(10, 26), days = 365)
+
+# emulate the adult eculizumab trial
+pop <- ahus_trial_pop("FAKH16")
+e   <- ahus_endpoints(ahus_run_trial(pop, drug = "ecu", weeks = 26))
+mean(e$ctma)   # complete TMA response rate
 ```
 
-### Shiny Dashboard
+## Scenarios
 
-```r
-shiny::runApp("ahus_shiny_app.R")
-# → Interactive 8-tab dashboard
-# → Parameter sliders: CFH/CFI/CD46 function, AP activation rate, kEI_MAC
-# → Scenario selector: 5 treatment arms
-# → All plots in plotly (interactive, zoom, download)
-```
+1. Natural history (untreated CFH aHUS) · 2. Plasma exchange only (8 weeks) ·
+3. Eculizumab from day 10 · 4. Ravulizumab from day 10 · 5. Iptacopan 200 mg bd ·
+6. Eculizumab started 28 days later · 7. Eculizumab stopped at 6 months (CFH) ·
+8. Eculizumab stopped at 6 months (no rare variant)
 
----
+## Calibration
 
-## Key Clinical Predictions
-
-### With Eculizumab (Standard Dosing):
-- **Day 7**: CH50 → <10% (complement blockade confirmed)
-- **Day 28**: PLT >150 ×10⁹/L in ~80% of patients
-- **Day 84**: eGFR improvement of 25–35 mL/min
-- **Day 365**: Dialysis-free rate ~85% vs ~30% untreated
-
-### Natural History (untreated):
-- Progressive TMA → ESRD within 3–6 months
-- 25% mortality in first acute episode
-- Persistent dialysis requirement in >50%
-
-### Iptacopan Advantage:
-- Proximal complement inhibition → also addresses C3-mediated hemolysis
-- Oral bioavailability eliminates IV infusion burden
-- Covers C3 fragment deposition (missed by anti-C5 agents)
+76 of 78 checks pass: 24/25 fitted, 39/40 held-out, 9/9 structural, 4/4
+falsifiers. Trials emulated: Legendre 2013 (C08-002/003), Fakhouri 2016,
+Greenbaum 2016, Licht 2015, Rondeau 2020, Ariceta 2021, Fakhouri 2017 and 2021,
+with natural history from Noris 2010 and Fremeaux-Bacchi 2013 and PK/PD from
+Volokhina 2017, Ter Avest 2023, Le Tilly 2024 and Baltcheva 2026. The two
+remaining misses and the model's assumptions are listed in §5 of the validation
+report.
 
 ---
 
-## Complement Biomarker Reference Ranges
-
-| Biomarker | Normal | Active aHUS | On Eculizumab |
-|-----------|--------|-------------|---------------|
-| CH50 | 60–144 U/mL (75–100%) | ↓↓ (consumed) | <10% |
-| sC5b-9 | <244 ng/mL | >2000 ng/mL | <244 ng/mL |
-| C3 | 1.0–1.8 g/L | ↓ (consumed) | Normalizes |
-| C4 | 0.2–0.4 g/L | Normal (AP) | Normal |
-| PLT | 150–400 ×10⁹/L | <150 | Recovers |
-| LDH | <ULN (200 U/L) | >500 U/L | Normalizes |
-| Haptoglobin | 0.3–2.0 g/L | <0.1 g/L | Normalizes |
-
----
-
-## Files in This Directory
-
-```
-atypical-hemolytic-uremic-syndrome/
-├── ahus_qsp_model.dot       ← Graphviz mechanistic map source
-├── ahus_qsp_model.svg       ← Scalable diagram (13 clusters, 130+ nodes)
-├── ahus_qsp_model.png       ← High-res PNG thumbnail (150 dpi)
-├── ahus_mrgsolve_model.R    ← 18-ODE mrgsolve model, 5 scenarios
-├── ahus_shiny_app.R         ← Interactive Shiny dashboard (8 tabs)
-├── ahus_references.md       ← 55 PubMed references (13 sections)
-└── README.md                ← This file
-```
-
----
-
-## References (Selected)
-
-1. Fakhouri F et al. Lancet 2017;390:1847–1860. [PMID: 28499565](https://pubmed.ncbi.nlm.nih.gov/28499565/)
-2. Legendre CM et al. NEJM 2013;368:2169–2181. [PMID: 23738544](https://pubmed.ncbi.nlm.nih.gov/23738544/)
-3. Jokiranta TS. Blood 2017;129:2847–2856. [PMID: 28416507](https://pubmed.ncbi.nlm.nih.gov/28416507/)
-4. Rother RP et al. Nat Biotechnol 2007;25:1256–1264. [PMID: 17989688](https://pubmed.ncbi.nlm.nih.gov/17989688/)
-5. Goodship TH et al. (KDIGO). Kidney Int 2017;91:539–551. [PMID: 28131400](https://pubmed.ncbi.nlm.nih.gov/28131400/)
-
-*See [ahus_references.md](ahus_references.md) for all 55 references.*
-
----
-
-*Built by Claude Code Routine | 2026-06-27 | QSP Disease Model Library*
+**This model is a research and teaching artefact. It is not validated for
+clinical use and must not be used to make decisions about any patient.**
