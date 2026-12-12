@@ -31,7 +31,9 @@
    with no genotype-specific switch anywhere in the model: only the two
    capacity parameters FTAL and FDCT move.
 
-   Layout: 14 clusters, >190 nodes. Render with
+   Layout: 15 clusters, 228 nodes, 311 edges. Double borders mark quantities
+   that are state variables or explicit fluxes in bgs_mrgsolve_model.R v2.
+   Render with
      dot -Tsvg bgs_qsp_model.dot -o bgs_qsp_model.svg
      dot -Tpng -Gdpi=150 bgs_qsp_model.dot -o bgs_qsp_model.png
    ==========================================================================*/
@@ -206,11 +208,11 @@ digraph BGS_QSP {
         ENAC      [label = "ENaC (α/β/γ, apical)\naldosterone- and\nAng II-driven Na⁺ entry"];
         ROMK_CD   [label = "ROMK (apical CD)\nprincipal-cell K⁺ SECRETION"];
         BK_CD     [label = "BK / Maxi-K (apical CD)\nFLOW-dependent K⁺ secretion"];
-        PENDRIN   [label = "pendrin (SLC26A4, β-IC)\nCl⁻/HCO₃⁻ exchange"];
+        PENDRIN   [label = "pendrin (SLC26A4, β-IC)\nCl⁻/HCO₃⁻ exchange\nSATURABLE: this Tm, not\nelectroneutrality, closes the\nchloride balance", peripheries = 2];
         HATPASE   [label = "H⁺-ATPase + H⁺/K⁺-ATPase\n(α-intercalated cell)\nH⁺ secretion, K⁺ salvage"];
         AQP2      [label = "AQP2 (apical CD)\nvasopressin-gated water\nchannel"];
         UT_A1     [label = "UT-A1 urea transporter"];
-        NEW_HCO3  [label = "distal H⁺ secretion →\nNEW HCO₃⁻ generation\n(the alkalosis engine)", fillcolor = "#FFF0C9", color="#BB9944"];
+        NEW_HCO3  [label = "NH₄⁺ excreted WITH Cl⁻\n(ammoniagenesis = the renal\nacid-base defence; in the model\nit acts on urinary chloride)", fillcolor = "#FFF0C9", color="#BB9944", peripheries = 2];
         LUMEN_NEG [label = "lumen-NEGATIVE PD in ASDN\n(electrogenic Na⁺ entry)", fillcolor = "#FFF0C9", color="#BB9944"];
         DIST_DELIV[label = "DISTAL Na⁺ + Cl⁻ DELIVERY\n(the coupling variable)", fillcolor = "#FFF0C9", color="#BB9944", penwidth = 2.0];
 
@@ -223,6 +225,7 @@ digraph BGS_QSP {
         DIST_DELIV -> BK_CD [label = "tubular FLOW", penwidth = 1.5];
         LUMEN_NEG -> HATPASE [label = "favours H⁺ secretion"];
         HATPASE -> NEW_HCO3;
+        PENDRIN -> NEW_HCO3 [label = "Cl⁻ reclaimed in\nexchange for HCO₃⁻", penwidth = 1.4];
         PENDRIN -> CNT_CD [style = dashed];
         AQP2 -> CNT_CD [style = dashed];
         UT_A1 -> CNT_CD [style = dashed];
@@ -239,7 +242,7 @@ digraph BGS_QSP {
 
         MD_CELL   [label = "macula densa cell\n(terminal TAL, at the\nglomerular hilum)", fillcolor = "#E8E8E8", color="#777777"];
         MD_NKCC2  [label = "macula densa NKCC2\nthe NaCl SENSOR", fillcolor = "#D6E9FF", color="#5577AA"];
-        MD_NACL   [label = "SENSED luminal [NaCl]\nat the macula densa\n(≈ f(FTAL) only)", penwidth = 2.2, color = "#CC5500"];
+        MD_NACL   [label = "SENSED luminal [NaCl]\nat the macula densa\nCONCENTRATION = load ÷ flow,\nread through its OWN NKCC2\n(≈ f(FTAL), not f(FDCT))", penwidth = 2.2, color = "#CC5500", peripheries = 2];
         MD_ATP    [label = "ATP release via\nmaxi-anion channel\n→ adenosine (A1R)"];
         TGF       [label = "tubuloglomerular feedback\n(TGF): afferent\narteriolar tone"];
         MD_NNOS   [label = "nNOS (NOS1) →\nNO — vasodilator,\nrenin-permissive"];
@@ -352,7 +355,7 @@ digraph BGS_QSP {
         TRANS_K -> S_K [arrowhead = tee];
         S_HCO3 -> TRANS_K [penwidth = 1.5];
         NEW_HCO3 -> S_HCO3 [penwidth = 1.9];
-        S_CL -> S_HCO3 [label = "Cl⁻ depletion →\ncontraction alkalosis", arrowhead = normal, penwidth = 1.7];
+        S_CL -> S_HCO3 [label = "Cl⁻ depletion raises the\nstrong-ion difference →\nCHLORIDE-DEPLETION alkalosis\n[HCO₃⁻] = Na⁺ + K⁺ − Cl⁻ − XAN", arrowhead = normal, penwidth = 2.0, color = "#B22222"];
         PARA_MG -> S_MG [penwidth = 1.6];
         TRPM6 -> S_MG [penwidth = 2.0];
         S_MG -> U_MG [style = dashed];

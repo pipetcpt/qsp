@@ -71,7 +71,7 @@ ui <- fluidPage(
   div(class = "bgs-sub",
       paste("Salt-losing tubulopathies. One transport lesion, two anatomical",
             "positions: FTAL (thick ascending limb) vs FDCT (distal",
-            "convoluted tubule). 38-ODE mrgsolve model.")),
+            "convoluted tubule). 37-ODE mrgsolve model (v2).")),
 
   sidebarLayout(
     sidebarPanel(
@@ -339,9 +339,9 @@ server <- function(input, output, session) {
       incProgress(0.6, detail = "Simulating therapy…")
       rg <- regimen()
       out <- if (is.null(rg)) {
-        mrgsim(m, end = input$days, delta = 1, hmax = 0.25)
+        mrgsim(m, end = input$days, delta = 1, hmax = 0.25, maxsteps = 200000)
       } else {
-        mrgsim(m, events = rg, end = input$days, delta = 1, hmax = 0.25)
+        mrgsim(m, events = rg, end = input$days, delta = 1, hmax = 0.25, maxsteps = 200000)
       }
       as.data.frame(out)
     })
@@ -772,7 +772,7 @@ server <- function(input, output, session) {
   ##  TAB 8 — scenario comparison
   ## ========================================================================
   scenData <- eventReactive(input$goScen, {
-    req(length(input$scen) > 0)
+    shiny::req(length(input$scen) > 0)
     withProgress(message = "Running scenarios…", {
       out <- lapply(seq_along(input$scen), function(i) {
         incProgress(1 / length(input$scen), detail = input$scen[i])
@@ -827,7 +827,7 @@ server <- function(input, output, session) {
         pg <- list(FTAL = GENO$FTAL[i], FDCT = GENO$FDCT[i],
                    FROMKCD = GENO$FROMKCD[i], PEDS = GENO$PEDS[i])
         m <- bgs_init_at(bgs, c(pg, p0), days = 600)
-        df <- as.data.frame(mrgsim(m, end = 5, delta = 0.05, hmax = 0.01))
+        df <- as.data.frame(mrgsim(m, end = 5, delta = 0.05, hmax = 0.01, maxsteps = 200000))
         df$genotype <- GENO$genotype[i]
         df
       })

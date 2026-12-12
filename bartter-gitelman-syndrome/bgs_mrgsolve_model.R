@@ -80,21 +80,32 @@ $GLOBAL
 // ---- body-size and reference constants (assigned in $MAIN, used in $ODE) ---
 // These MUST live at file scope: $MAIN locals are not visible inside $ODE.
 double FBSA, FBW, VIC, ECFR, FILTNAR, LMDR, LDCTR, LASDNR, LMGR;
+double VMCDC, KMCDC, UNAR, UKR, VMCLC, KMCLC, XANC, UCLR;
+double VPTC, KPTC, VTALC, KTALC, VDCTC, KDCTC, WBASE, UVOLR, FDCTMGC, TMCAC, FDCTCAC, FLOWMDR;
 
-// ---- numerically safe softplus, used for the bicarbonate threshold --------
-inline double softplus(double x, double s) {
-  double z = x / s;
-  return (z > 30.0) ? x : s * log1p(exp(z));
+// ---- smooth saturating recruitment: 0 at x<=0, ->1 as x grows, finite slope
+// (v1 used sqrt(x) and x^0.4 here; their infinite slope at the operating point
+// made the HEALTHY baseline self-amplifying - serum Mg drifted 0.85 -> 1.3)
+inline double rec(double x, double k) {
+  double z = (x > 0.0) ? x : 0.0;
+  return z / (k + z);
+}
+
+// ---- threshold (Hill) response: zero slope at x=0, saturates at 1 ----------
+inline double hill(double x, double k, double n) {
+  double z = (x > 0.0) ? x : 0.0;
+  double zn = pow(z, n), kn = pow(k, n);
+  return zn / (kn + zn);
 }
 
 // ---- captured intermediates (declared here so $CAPTURE can see them) -------
 double CNA, CK, CCL, CHC, CMG, CCA, CKIC;
 double GFRML, GFRLD, FILTNA, RNAPT, LMD, RNATAL, LDCT, RNADCT, LASDN, RNACD;
-double UNA, UK, UCL, UHCO3, UCA, UMG, UVOL, UOSMA, SOLOUT;
-double MDSENSE, LUMREL, ATAL, ANCC, FPGTAL, PGREL, ANGREL, ALDREL;
+double UNA, UK, UCL, UNH4, UCA, UMG, UVOL, UOSMA, SOLOUT, PEND;
+double MDSENSE, LUMREL, LUMCONC, ATAL, ANCC, FPGTAL, PGREL, ANGREL, ALDREL;
 double ENACF, MRACT, INH2, INH1, AMIB, MRB, ACEI, THZ, FUR;
 double CIND, CCEL, CAMI, CCAN, CACE;
-double JH, JSHIFT, BICTH, PDREL, PDCA, FPTCA, FTALCA, DELCA, DELMG;
+double JSHIFT, PDREL, PDCA, FPTCA, FTALCA, DELCA, DELMG;
 double FABSMG, MGABS, MGSTR, TRPMR, TRPVR, LMGREL;
 double UCACR, FEMG, FEK, QTC, CRAMP, FATIG, VOLIDX, WIN, GFRPG;
 double SATIDX, KSEC, ROMKF, EGFR, HTVEL, UPGE2, NAKRATIO, TTKG;
@@ -116,15 +127,18 @@ CASRGF  :   0   : CaSR gain-of-function activity (ADH type 1), 0-1
 NAIN    : 150   : dietary Na intake (mmol/day)
 KIN     :  70   : dietary K intake (mmol/day)
 MGIN    :  12   : dietary Mg intake (mmol/day)
-CAIN    :   6   : net intestinal Ca absorption (mmol/day)
+CAIN    :   4.5 : net intestinal Ca absorption = urinary Ca (mmol/day)
 FKABS   : 0.90  : fractional K absorption
 FCLDIET : 0.15  : fraction of dietary K accompanied by chloride
 
 // ---------------- proximal tubule ------------------------------------------
 FPT0    : 0.65  : baseline PT fractional Na reabsorption
-EPTANG  : 0.060 : Ang II effect on PT Na reabsorption
-FPTMIN  : 0.45  : lower bound on PT fraction
-FPTMAX  : 0.80  : upper bound on PT fraction
+EPTANG  : 0.032           : Ang II effect on PT Na reabsorption
+EPTV    : 0.8                    : pressure natriuresis: ECF expansion lowers PT Na reabsorption
+FPTMIN  : 0.55  : lower bound on PT activity (relative)
+FPTMAX  : 1.35  : upper bound on PT activity (relative)
+KMMULT  : 1.00  : Michaelis constant of each segment, as a multiple of its healthy load
+FMAXMLT : 1.1474                 : ceiling on fractional reabsorption per segment, x the healthy fraction
 
 // ---------------- thick ascending limb -------------------------------------
 FTALF0  : 0.80  : fraction of delivered Na reabsorbed by a healthy TAL
@@ -133,55 +147,73 @@ ECASR   : 0.55  : CaSR gain-of-function inhibition of NKCC2/ROMK
 
 // ---------------- macula densa / COX-2 / PGE2 ------------------------------
 EMD     : 0.20  : exponent, luminal NaCl -> sensed signal
-ECOX    : 7.00  : max fold COX-2 induction by loss of sensed NaCl
+ECOX    : 24.8671       : max fold COX-2 induction by loss of sensed NaCl
+KCOX    : 1.5023               : half-maximal loss of sensed NaCl for COX-2 induction
+NCOX    : 3.00  : Hill coefficient of COX-2 induction (threshold)
 KOCOX   : 1.20  : COX-2 turnover (1/day)
 KOPG    : 6.00  : renal PGE2 turnover (1/day)
 
 // ---------------- distal convoluted tubule ---------------------------------
 FDCTF0  : 0.55  : fraction of delivered Na reabsorbed by a healthy DCT
 ENCC    : 0.35  : compensatory NCC up-phosphorylation by distal load
+KNCCREC : 1.00  : half-recruitment excess luminal load for NCC/DCT adaptation
 KNCC    : 0.20  : NCC adaptation rate (1/day)
 KDCTM   : 0.020 : DCT mass remodelling rate (1/day)
 EDCTHYP : 0.20  : DCT hypertrophy gain from luminal load
 
 // ---------------- aldosterone-sensitive distal nephron ---------------------
-VMCD    : 970   : max ASDN Na reabsorption (mmol/day, 60 kg)
-KMCD    : 400   : ASDN Na reabsorption Km (mmol/day)
+KMCD    : 400   : ASDN Na reabsorption Km (mmol/day, 60 kg)
 KENAC   : 0.35  : ENaC abundance adaptation rate (1/day)
 EENACA  : 0.70  : MR-activity exponent on ENaC abundance
 KS0     :  63   : baseline distal K secretion (mmol/day)
-EKENAC  : 0.60  : ENaC exponent on K secretion
-EKFLOW  : 0.80  : distal-flow exponent on K secretion
-KALKK   : 0.55  : alkalosis effect on K secretion
-KMGROMK : 1.20  : hypomagnesaemia release of ROMK Mg-block (KEY)
+EKENAC  : 0.0501               : ENaC exponent on K secretion
+EKFLOW  : 0.0506               : distal-flow exponent on K secretion
+EKPLAS  : 1.6454              : plasma-K exponent on distal K secretion
+KALKK   : 0.2342                : alkalosis effect on K secretion
+KMGROMK : 1.2193              : hypomagnesaemia release of ROMK Mg-block (KEY)
+FBK     : 0.0545             : share of baseline distal K secretion carried by flow-activated BK
+EKBK    : 1.6525               : distal-flow exponent on BK-mediated K secretion
 
-// ---------------- acid-base -------------------------------------------------
-JH0     : 82.3  : baseline distal H+ secretion (mmol/day)
+// ---------------- acid-base (strong-ion difference, v2) ---------------------
+// Plasma bicarbonate is NOT an independent compartment. It is the strong-ion
+// difference: [HCO3] = [Na] + [K] - [Cl] - XAN, where XAN (albumin, phosphate,
+// lactate and other weak acids) is held constant. Metabolic alkalosis in these
+// syndromes is therefore CHLORIDE-DEPLETION alkalosis by construction: it can
+// only appear when the kidney excretes chloride in excess of sodium, and it can
+// only be corrected by a CHLORIDE salt. v1 instead integrated bicarbonate
+// against a chloride-dependent renal threshold while closing the chloride
+// balance by urinary electroneutrality; those two equations form a positive
+// feedback loop, and every lesioned genotype ran away to HCO3 > 20,000 mmol/L.
 NEAP    :  60   : net endogenous acid production (mmol/day)
-EJHENAC : 0.35  : ENaC exponent on H+ secretion
-EJHFLOW : 0.20  : distal-flow exponent on H+ secretion
-EJHK    : 0.35  : hypokalaemia exponent on H+ secretion
-JHMAX   : 2.20  : ceiling on distal H+ secretion (fold)
-KBIC    : 3.00  : bicarbonaturia gain (1/day)
-BICTH0  :  26   : bicarbonate threshold at normal chloride (mmol/L)
-KCLTH   : 0.55  : chloride-depletion elevation of the HCO3 threshold
-UOA0    : 74.5  : unmeasured urinary anions (mmol/day)
-FNH4    : 0.55  : fraction of distal H+ excreted as NH4+
+FNH4    : 0.55  : fraction of net acid excreted as NH4+ (read-out only)
+EJHK    : 0.35  : hypokalaemia stimulation of ammoniagenesis
+ENH4    : 1.8                 : acid-base gain on ammoniagenesis (and so on urinary chloride)
+AMMAX   : 5.00  : ceiling on ammoniagenesis (x baseline)
+AMMIN   : 0.5       : floor on ammoniagenesis (chloride conservation in alkalosis)
+UOA0    :  75   : unmeasured urinary anions, osmolality only (mmol/day)
+KMCL    : 1199.98            : collecting-duct (pendrin) Cl reabsorption Km (mmol/day, 60 kg)
+KPENDA  : 0.35  : aldosterone stimulation of pendrin
+KPENDV  : 0.02                 : volume-contraction stimulation of pendrin
+KPENDB  : 1.1976                 : alkalosis (HCO3 secretion) stimulation of pendrin
+PENDMX  : 9                     : ceiling on pendrin activity
+KPENDC  : 1.5                            : chloride-depletion drive on pendrin (two-sided)
 
 // ---------------- potassium distribution -----------------------------------
 KSH     : 8.00  : transcellular K exchange rate (1/day)
 KALKSH  : 0.90  : alkalosis effect on the IC/EC K ratio
-KICANCH : 0.20  : intracellular K anchoring rate (1/day)
+KRATIO  : 29.26 : Na/K-ATPase set-point of the IC:EC potassium ratio
 
 // ---------------- magnesium -------------------------------------------------
 FMGUF   : 0.70  : ultrafilterable fraction of plasma Mg
 FMGPT   : 0.15  : PT fractional Mg reabsorption
-FMGTAL  : 0.70  : TAL fractional (paracellular) Mg reabsorption
+FMGTAL  : 0.6556             : TAL fractional (paracellular) Mg reabsorption
 PDMIN   : 0.35  : PD-independent component of TAL paracellular transport
 KMGCASR : 0.10  : CaSR-mediated TAL Mg reabsorption boost when Mg is low
-FDCTMG0 : 0.667 : fraction of DELIVERED Mg reabsorbed by a healthy DCT
-KMGLOAD : 0.20  : load-recruitment of DCT Mg reabsorption (KEY for Bartter I)
-ETRPM6  : 0.80  : TRPM6 upregulation by hypomagnesaemia
+FDCTMG0 : 0.667 : fraction of DELIVERED Mg reabsorbed by a healthy DCT (derived in $MAIN)
+KMGLOAD : 0.0205                 : load-recruitment of DCT Mg reabsorption (KEY for Bartter I)
+KMGREC  : 1.00  : half-recruitment excess Mg load for that recruitment
+KABSMG  : 0.25  : half-maximal Mg deficit for adaptive intestinal absorption
+ETRPM6  : 1.4084             : TRPM6 upregulation by hypomagnesaemia
 KTRPM   : 0.05  : TRPM6 adaptation rate (1/day)
 FABS0   : 0.35  : basal fractional intestinal Mg absorption
 FABSMX  : 0.75  : maximal fractional intestinal Mg absorption
@@ -191,13 +223,13 @@ MGS0    : 800   : exchangeable Mg store (mmol)
 
 // ---------------- calcium ---------------------------------------------------
 FCAPT0  : 0.65  : baseline PT fractional Ca reabsorption
-ECAVOL  : 0.22  : volume-contraction boost to PT Ca reabsorption
+ECAVOL  : 0.6933              : volume-contraction boost to PT Ca reabsorption
 ECAANG  : 0.10  : Ang II boost to PT Ca reabsorption
 FPTCAMX : 0.76  : ceiling on PT fractional Ca reabsorption
-FCATAL  : 0.22  : TAL fractional (paracellular) Ca reabsorption
-PDMINCA : 0.12  : PD-independent component of TAL paracellular Ca transport
-FDCTCA  : 0.868 : fraction of DELIVERED Ca reabsorbed by DCT2/CNT
-TMCA    :  29   : Tmax of DCT2/CNT transcellular Ca reabsorption (mmol/day)
+FCATAL  : 0.2227             : TAL fractional (paracellular) Ca reabsorption
+PDMINCA : 0.0559             : PD-independent component of TAL paracellular Ca transport
+FDCTCA  : 0.8189             : fraction of DELIVERED Ca reabsorbed by DCT2/CNT
+TMCA    :  29   : Tmax of DCT2/CNT Ca reabsorption (mmol/day; derived in $MAIN)
 ETRPV5  : 0.45  : TRPV5 upregulation by volume contraction
 KTRPV   : 0.05  : TRPV5 adaptation rate (1/day)
 KCABONE : 8.00  : strength of the serum-Ca homeostat (1/day)
@@ -205,15 +237,15 @@ CACA0   : 1.46  : ultrafilterable Ca set-point (mmol/L)
 
 // ---------------- RAAS ------------------------------------------------------
 KOREN   :  40   : renin turnover (1/day)
-GMD     : 0.90  : macula-densa exponent on renin
-GVOL    : 8.00  : volume exponent on renin
-GPG     : 0.35  : PGE2 (EP4) gain on renin
+GMD     : 2.1932              : macula-densa exponent on renin
+GVOL    : 29.9987       : volume exponent on renin
+GPG     : 1.1887    : PGE2 (EP4) gain on renin
 SRENMAX :  12   : soft ceiling on renin stimulation
 KOANG   :  60   : Ang II turnover (1/day)
 ANG0    :  10   : baseline Ang II (pmol/L)
 KOALD   :  12   : aldosterone turnover (1/day)
 ALD0    : 300   : baseline aldosterone (pmol/L)
-EAA     : 0.90  : Ang II gain on aldosterone
+EAA     : 0.7679    : Ang II gain on aldosterone
 EKALD   : 0.80  : plasma-K exponent on aldosterone
 
 // ---------------- water / vasopressin ---------------------------------------
@@ -221,6 +253,11 @@ UOSMB   : 600   : achievable urine osmolality at baseline (mosm/kg)
 ETALCON : 0.55  : TAL contribution to the medullary gradient
 EPGAQP  : 0.30  : PGE2 (EP3) antagonism of AQP2
 KAVP    : 4.00  : AVP adaptation rate (1/day)
+GAVPT   : 2.60  : tonicity gain on AVP (both directions)
+GAVPV   : 2.50  : volume-contraction gain on AVP
+AVPMIN  : 0.06  : minimum AVP (maximal water diuresis)
+AVPMAX  : 6.00  : maximum AVP
+UOSMMIN :  60   : minimum achievable urine osmolality (mosm/kg)
 WINS    : 0.80  : insensible water loss (L/day, 60 kg)
 WMET    : 0.35  : metabolic water (L/day)
 WMAXK   : 0.17  : maximum achievable water intake (L/day per kg)
@@ -230,13 +267,14 @@ UREAOSM : 400   : urea + non-electrolyte urinary solute (mosm/day)
 // ---------------- structural progression ------------------------------------
 KNC     : 0.0016: nephrocalcinosis accrual rate (1/day)
 KNCOUT  : 0.0002: nephrocalcinosis regression rate (1/day)
-SSTHR   : 0.65  : supersaturation index threshold for crystal accrual
-UCAREF  : 5.00  : reference urinary Ca (mmol/day)
+SSTHR   : 1.25    : supersaturation index threshold for crystal accrual
+UCAREF  : 4.50  : reference (healthy) urinary Ca (mmol/day)
 UVREF   : 1.50  : reference urine volume (L/day)
 KFIB    : 4.0e-5: nephrocalcinosis-driven GFR loss (1/day)
 KHYPOK  : 2.0e-5: hypokalaemic nephropathy GFR loss (1/day)
 KNSAIDK : 3.0e-5: NSAID-driven chronic GFR loss (1/day)
 KGPG    : 0.35  : max acute PG-dependent GFR loss
+KGFRV   : 0.02                   : pre-renal GFR fall with volume contraction
 
 // ---------------- growth ----------------------------------------------------
 KIGF    : 0.05  : IGF-1 adaptation rate (1/day)
@@ -279,10 +317,10 @@ IC50IN1 : 0.15  : indomethacin IC50 for COX-1 (gastric) (mg/L)
 IC50CEL : 0.30  : celecoxib IC50 for renal COX-2/PGE2 (mg/L)
 EMXCEL  : 0.90  : celecoxib Emax on renal PGE2
 IC50CE1 : 8.00  : celecoxib IC50 for COX-1 (mg/L)
-IC50AMI : 0.012 : amiloride IC50 for ENaC (mg/L)
-EMXAMI  : 0.85  : amiloride Emax on ENaC
-IC50CAN : 0.10  : canrenone IC50 for MR (mg/L)
-EMXCAN  : 0.80  : canrenone Emax on MR
+IC50AMI : 0.030    : amiloride IC50 for ENaC (mg/L)
+EMXAMI  : 0.55      : amiloride Emax on ENaC
+IC50CAN : 0.25      : canrenone IC50 for MR (mg/L)
+EMXCAN  : 0.60      : canrenone Emax on MR
 IC50ACE : 0.010 : enalaprilat IC50 for ACE (mg/L)
 EMXACE  : 0.85  : enalaprilat Emax on ACE
 KGIREP  : 0.08  : gastric mucosal repair rate (1/day)
@@ -303,6 +341,7 @@ QTCB    : 400   : baseline QTc (ms)
 AKQT    :  24   : QTc prolongation per mmol/L of K below 4.0 (ms)
 AMQT    :   7   : QTc prolongation per 0.1 mmol/L of Mg below 0.85 (ms)
 UCRE    :  13   : urinary creatinine excretion (mmol/day)
+INITMODE:   1   : 1 = start from the healthy reference state; 0 = respect init()
 
 $CMT @annotated
 // --- drug PK ---------------------------------------------------------------
@@ -325,7 +364,6 @@ ANA  : ECF sodium content (mmol)
 AKE  : ECF potassium content (mmol)
 AKI  : intracellular potassium pool (mmol)
 ACL  : ECF chloride content (mmol)
-AHC  : ECF bicarbonate content (mmol)
 AMGE : ECF magnesium content (mmol)
 AMGS : exchangeable Mg store, bone/intracellular (mmol)
 ACAE : ECF ultrafilterable calcium content (mmol)
@@ -367,14 +405,67 @@ LASDNR  = LDCTR * (1.0 - FDCTF0);
 LMGR    = GFR0 * 1.44 * FBSA * 0.85 * FMGUF * (1.0 - FMGPT - FMGTAL);
 
 // ---------------------------------------------------------------------------
-// initial conditions = healthy steady state
+// BALANCE CLOSURE (v2). The healthy reference state must EXCRETE WHAT IT EATS.
+// Three renal capacities are therefore derived, not fitted:
+//   * ASDN Na capacity  so that urinary Na    = dietary Na
+//   * distal H+ secretion so that net acid excretion = net endogenous acid
+//     production + the bicarbonate lost at the normal threshold
+//   * unmeasured urinary anions so that urinary Cl = dietary Cl
+// Without this, v1 excreted 27 mmol Na/day on a 150 mmol/day intake and the
+// extracellular volume grew without bound.
 // ---------------------------------------------------------------------------
+UNAR   = NAIN * FBW;
+// Every segment is saturable. Km = KMMULT x healthy load, Vmax set so the
+// healthy segment reabsorbs its reference FRACTION of its reference load.
+// v1 used fixed fractions, so a segment could reabsorb an unlimited load and
+// the kidney could not excrete a salt load at all once the DCT hypertrophied.
+FLOWMDR = GFR0 * 1.44 * FBSA * (1.0 - FPT0);
+KPTC   = KMMULT * FILTNAR;   VPTC  = FPT0   * (KPTC  + FILTNAR);
+KTALC  = KMMULT * LMDR;      VTALC = FTALF0 * (KTALC + LMDR);
+KDCTC  = KMMULT * LDCTR;     VDCTC = FDCTF0 * (KDCTC + LDCTR);
+UKR    = KIN * FBW * FKABS;
+KMCDC  = KMCD * FBW;
+double RCDR = fmax(0.05 * LASDNR, LASDNR - UNAR);
+VMCDC  = RCDR * (KMCDC + LASDNR) / LASDNR;
+// chloride: the same segmental chain, closed at the collecting duct
+UCLR   = NAIN * FBW + FCLDIET * KIN * FBW;
+double FILTCLR  = GFR0 * 1.44 * FBSA * 103.0;
+double LASDNCLR = FILTCLR * (1.0 - FPT0) * (1.0 - FTALF0) * (1.0 - FDCTF0);
+KMCLC  = KMCL * FBW;
+double RCLR = fmax(0.05 * LASDNCLR, LASDNCLR - UCLR);
+VMCLC  = RCLR * (KMCLC + LASDNCLR) / LASDNCLR;
+// strong-ion difference offset, fixed by the healthy reference state
+XANC   = 140.0 + 4.2 - 103.0 - 25.0;
+// reference water turnover (urine at the reference osmolality + insensible)
+// magnesium and calcium: the DCT capacities are derived so that the healthy
+// kidney excretes exactly what the gut absorbs (v1 was 1.5 % out on Mg, and
+// serum Mg drifted from 0.85 to 1.30 mmol/L with no disease at all).
+double FILTMGR = GFR0 * 1.44 * FBSA * 0.85 * FMGUF;
+double DELMGR  = FILTMGR * (1.0 - FMGPT - FMGTAL);
+FDCTMGC = 1.0 - (MGIN * FBW * FABS0) / fmax(DELMGR, 1e-6);
+double FILTCAR = GFR0 * 1.44 * FBSA * CACA0;
+double DELCAR  = FILTCAR * (1.0 - FCAPT0 - FCATAL);
+TMCAC   = fmax(0.0, DELCAR - CAIN * FBW) / FBSA;
+// the fractional ceiling must not bind at the healthy reference state
+FDCTCAC = fmax(FDCTCA, (DELCAR - CAIN * FBW) / fmax(DELCAR, 1e-6) + 0.01);
+
+UVOLR  = (UNAR + UKR + UCLR + FNH4 * NEAP * FBW + UOA0 * FBW + UREAOSM * FBW)
+         / UOSMB;
+WBASE  = UVOLR + WINS * FBW - WMET * FBW;
+
+// ---------------------------------------------------------------------------
+// initial conditions = healthy steady state.
+// $MAIN assignments to CMT_0 override anything passed to init(), so they are
+// guarded by INITMODE. v1 had no guard: bgs_init_at() and the Shiny app
+// both "burned in to the genotype steady state" and were then silently
+// restarted from the healthy state anyway.
+// ---------------------------------------------------------------------------
+if (INITMODE > 0.5) {
 ECFV_0 = ECFR;
 ANA_0  = 140.0 * ECFR;
 AKE_0  = 4.2   * ECFR;
 AKI_0  = 122.9 * VIC;
 ACL_0  = 103.0 * ECFR;
-AHC_0  = 25.0  * ECFR;
 AMGE_0 = 0.85  * ECFR;
 AMGS_0 = MGS0 * FBW;
 ACAE_0 = CACA0 * ECFR;
@@ -382,6 +473,7 @@ PRA_0  = 1.0;   ANGT_0 = ANG0;  ALDO_0 = ALD0;
 COX2_0 = 1.0;   PGE_0  = 1.0;   AVP_0  = 1.0;
 NCCP_0 = 1.0;   ENAC_0 = 1.0;   TRPV_0 = 1.0;  TRPM_0 = 1.0;  DCTM_0 = 1.0;
 NEPH_0 = 0.0;   GFRF_0 = 1.0;   IGF1_0 = 1.0;  HTSD_0 = 0.0;  GIM_0  = 1.0;
+}
 
 $ODE
 // ===========================================================================
@@ -389,9 +481,9 @@ $ODE
 // ===========================================================================
 double VOL = fmax(ECFV, 0.30 * ECFR);
 CNA  = ANA  / VOL;
-CK   = fmax(AKE  / VOL, 0.5);
+CK   = fmax(AKE  / VOL, 0.05);
 CCL  = ACL  / VOL;
-CHC  = AHC  / VOL;
+CHC  = fmax(4.0, CNA + CK - CCL - XANC);   // strong-ion difference
 CMG  = fmax(AMGE / VOL, 0.10);
 CCA  = ACAE / VOL;
 CKIC = AKI / VIC;
@@ -425,7 +517,8 @@ ACEI = EMXACE * CACE / (IC50ACE + CACE);
 VOLIDX = fmin(1.5, fmax(0.0, (1.0 - VOL / ECFR) / 0.10));
 PGREL  = PGE;
 GFRPG  = 1.0 - KGPG * fmax(0.0, 1.0 - PGREL) * fmin(1.0, VOLIDX);
-GFRML  = GFR0 * GFRF * GFRPG;
+double GFRV = 1.0 - KGFRV * fmin(1.2, VOLIDX);     // pre-renal component
+GFRML  = GFR0 * GFRF * GFRPG * GFRV;
 GFRLD  = GFRML * 1.44 * FBSA;
 EGFR   = GFRML;
 
@@ -436,17 +529,21 @@ FILTNA = GFRLD * CNA;
 ANGREL = ANGT / ANG0;
 ALDREL = ALDO / ALD0;
 
-double fpt = FPT0 * (1.0 + EPTANG * (ANGREL - 1.0));
-fpt   = fmin(FPTMAX, fmax(FPTMIN, fpt));
-RNAPT = FILTNA * fpt;
-LMD   = FILTNA - RNAPT;                     // delivered to the TAL
+double apt = 1.0 + EPTANG * (ANGREL - 1.0)
+             - EPTV * fmax(-0.60, fmin(0.60, VOL / ECFR - 1.0));
+apt    = fmin(FPTMAX, fmax(FPTMIN, apt));
+RNAPT  = VPTC * apt * FILTNA / (KPTC + FILTNA);
+RNAPT  = fmin(RNAPT, fmin(FMAXMLT * FPT0, 0.92) * FILTNA);
+double fpt = RNAPT / fmax(FILTNA, 1e-6);
+LMD    = FILTNA - RNAPT;                    // delivered to the TAL
 
 // --- TAL: capacity x PGE2 inhibition x CaSR brake x acute furosemide -------
 FPGTAL = 1.0 / (1.0 + fmax(0.0, PGREL - 1.0) / IPGTAL);
 double casr = 1.0 - ECASR * CASRGF;
 ATAL   = fmax(0.0, FTAL * FPGTAL * casr * (1.0 - FUR));
-double ftalf = fmin(0.95, FTALF0 * ATAL);
-RNATAL = LMD * ftalf;
+RNATAL = VTALC * ATAL * LMD / (KTALC + LMD);
+RNATAL = fmin(RNATAL, fmin(FMAXMLT * FTALF0, 0.95) * LMD);
+double ftalf = RNATAL / fmax(LMD, 1e-6);
 LDCT   = LMD - RNATAL;                      // luminal load AT the macula densa
 
 // --- THE POSITIONAL SENSOR -------------------------------------------------
@@ -454,20 +551,27 @@ LDCT   = LMD - RNATAL;                      // luminal load AT the macula densa
 // its OWN NKCC2, which carries the same lesion. A TAL lesion therefore blinds
 // it despite a HIGH luminal NaCl (exactly as furosemide does). A DCT lesion
 // is downstream and leaves the signal untouched.
-LUMREL  = LDCT / LDCTR;
-MDSENSE = fmin(2.0, ATAL * pow(fmax(LUMREL, 0.05), EMD));
+// The macula densa reads a CONCENTRATION, not a load: tubular flow falls with
+// the load it is carrying, so a downstream (DCT) lesion barely moves it. v1
+// used the load alone, which made the volume-contracted Gitelman patient look
+// to the sensor exactly like a TAL lesion and gave him the PGE2 of Bartter syndrome.
+LUMREL   = LDCT / LDCTR;
+double FLOWMD = GFRLD * (1.0 - fpt);
+LUMCONC  = (LDCT / fmax(FLOWMD, 1e-6)) / (LDCTR / FLOWMDR);
+MDSENSE  = fmin(2.0, ATAL * pow(fmax(LUMCONC, 0.02), EMD));
 
 // --- DCT --------------------------------------------------------------------
 ANCC   = fmax(0.0, FDCT * NCCP * (1.0 - THZ));
-double fdctf = fmin(0.95, FDCTF0 * ANCC);
-RNADCT = LDCT * fdctf;
+RNADCT = VDCTC * ANCC * LDCT / (KDCTC + LDCT);
+RNADCT = fmin(RNADCT, fmin(FMAXMLT * FDCTF0, 0.95) * LDCT);
+double fdctf = RNADCT / fmax(LDCT, 1e-6);
 LASDN  = LDCT - RNADCT;                     // distal delivery: the coupler
 DELIVREL = LASDN / LASDNR;
 
 // --- ASDN -------------------------------------------------------------------
 MRACT = ALDREL * (1.0 - MRB);
 ENACF = fmax(0.0, ENAC * (1.0 - AMIB));
-RNACD = VMCD * FBW * ENACF * LASDN / (KMCD * FBW + LASDN);
+RNACD = VMCDC * ENACF * LASDN / (KMCDC + LASDN);
 RNACD = fmin(RNACD, 0.97 * LASDN);
 UNA   = LASDN - RNACD;
 
@@ -477,34 +581,64 @@ UNA   = LASDN - RNACD;
 // Hypomagnesaemia releases the intracellular Mg2+ block of ROMK, so K+ leaks
 // out of the principal cell faster. This is why potassium cannot be repleted
 // until magnesium is.
-ROMKF = FROMKCD * (1.0 + KMGROMK * fmax(0.0, 1.0 - CMG / 0.85));
-KSEC  = KS0 * FBW
-        * pow(fmax(ENACF, 0.02), EKENAC)
-        * pow(fmax(DELIVREL, 0.05), EKFLOW)
-        * ROMKF
-        * (1.0 + KALKK * (CHC / 25.0 - 1.0))
-        * pow(CK / 4.2, 0.5);
+// every modifier of distal K secretion is BOUNDED. In v1 the alkalosis term
+// could reach zero (and below), switching potassium secretion off altogether:
+// the severe combined TAL+DCT genotypes then retained potassium to 34-54
+// mmol/L instead of wasting it.
+ROMKF = fmin(3.0, FROMKCD * (1.0 + KMGROMK * fmax(0.0, 1.0 - CMG / 0.85)));
+double KALKF = fmin(2.5, fmax(0.25, 1.0 + KALKK * (CHC / 25.0 - 1.0)));
+// Two apical exit paths. ROMK carries most of the baseline secretion; the
+// flow-activated BK (maxi-K) channel does not need ROMK at all, which is why
+// a KCNJ1 (type II) patient still wastes potassium once distal flow is high -
+// and why v1, which had only the ROMK path, retained potassium to 15 mmol/L
+// in that genotype instead.
+double KROMK = ROMKF * pow(fmax(ENACF, 0.02), EKENAC)
+               * pow(fmax(DELIVREL, 0.05), EKFLOW);
+double KBK   = pow(fmax(DELIVREL, 0.05), EKBK);
+KSEC  = KS0 * FBW * ((1.0 - FBK) * KROMK + FBK * KBK)
+        * KALKF
+        * pow(fmax(CK, 0.05) / 4.2, EKPLAS);
 UK = fmax(0.05 * KS0 * FBW, KSEC);
 
-double ratio = (122.9 / 4.2) * (1.0 + KALKSH * (CHC / 25.0 - 1.0));
+// The intracellular pool is a REAL pool: it is only filled from the ECF. v1
+// also pulled it towards a prescribed target, which created potassium out of
+// nothing and let urinary K (172 mmol/day) exceed intake (63) at "steady
+// state".
+double ratio = KRATIO * fmin(2.0, fmax(0.5, 1.0 + KALKSH * (CHC / 25.0 - 1.0)));
 double ckset = CKIC / fmax(ratio, 5.0);
 JSHIFT = KSH * VOL * (CK - ckset);                       // ECF -> cells
-double akit = 122.9 * VIC * (0.55 + 0.45 * pow(CK / 4.2, 0.6));
 
 // ===========================================================================
-// 5. acid-base
+// 5. chloride: segmental reabsorption, closed at the pendrin-bearing CD
 // ===========================================================================
-JH = JH0 * FBW * fmin(JHMAX,
-        pow(fmax(ENACF, 0.02), EJHENAC)
-      * pow(fmax(DELIVREL, 0.05), EJHFLOW)
-      * pow(CK / 4.2, -EJHK));
-// Chloride depletion RAISES the renal bicarbonate threshold — this is why
-// alkalosis only corrects when the CHLORIDE salt is given.
-BICTH = BICTH0 + KCLTH * 100.0 * fmax(0.0, 1.0 - CCL / 103.0);
-UHCO3 = KBIC * VOL * softplus(CHC - BICTH, 1.5);
-
-// urinary electroneutrality closes the chloride balance
-UCL = fmax(5.0, UNA + UK + FNH4 * JH - UHCO3 - UOA0 * FBW);
+// Cl follows Na through PT, NKCC2 and NCC, so a TAL or DCT lesion dumps Cl
+// distally. What the collecting duct can then reclaim is pendrin-limited and
+// saturable; the remainder is lost with K+ and NH4+, the SID rises and the
+// patient is alkalotic. Pendrin is stimulated by aldosterone, by volume
+// contraction and by alkalosis itself (it secretes HCO3- in exchange), which
+// is what stops the alkalosis running away.
+double FILTCL = GFRLD * CCL;
+double LASDNCL = FILTCL * (1.0 - fpt) * (1.0 - ftalf) * (1.0 - fdctf);
+// Pendrin is driven by chloride depletion itself (and by aldosterone, volume
+// contraction and alkalosis). The chloride term is TWO-SIDED: a chloride load
+// switches reabsorption off, which is what gives plasma chloride a set point.
+PEND  = fmin(PENDMX, fmax(0.10,
+          (1.0 + KPENDA * (ALDREL - 1.0))
+          * (1.0 + KPENDV * fmin(1.0, VOLIDX))
+          * (1.0 + KPENDB * fmax(0.0, CHC / 25.0 - 1.0))
+          * exp(KPENDC * (1.0 - CCL / 103.0))));
+double RCLCD = VMCLC * PEND * LASDNCL / (KMCLC + LASDNCL);
+RCLCD = fmin(RCLCD, 0.97 * LASDNCL);
+// Ammoniagenesis is the acid-base defence of the kidney, and in this formulation it
+// acts ON CHLORIDE: NH4+ is excreted with Cl-, so acidosis (a low strong-ion
+// difference) drives chloride out and pushes bicarbonate back up, while
+// alkalosis makes the kidney retain chloride. Without this limb every
+// potassium-sparing arm ended with serum bicarbonate at its floor.
+double AMM = fmin(AMMAX, fmax(AMMIN, pow(25.0 / fmax(CHC, 4.0), ENH4)))
+             * pow(fmax(CK / 4.2, 0.3), -EJHK);
+double UNH4R = FNH4 * NEAP * FBW;
+UNH4  = UNH4R * AMM;
+UCL   = fmax(1.0, LASDNCL - RCLCD + (UNH4 - UNH4R));
 
 // ===========================================================================
 // 6. magnesium — the ordering Gitelman < Bartter III < Bartter I emerges here
@@ -518,13 +652,13 @@ fmgtal = fmin(fmgtal, 0.90 - fmgpt);
 DELMG  = filtmg * (1.0 - fmgpt - fmgtal);
 LMGREL = DELMG / fmax(LMGR, 1e-6);
 TRPMR  = TRPM * (1.0 + ETRPM6 * mgdef);
-double fdctmg = fmin(0.95, FDCTMG0 * TRPMR *
-                     (1.0 + KMGLOAD * sqrt(fmax(0.0, LMGREL - 1.0))));
+double fdctmg = fmin(0.95, FDCTMGC * TRPMR *
+                     (1.0 + KMGLOAD * rec(LMGREL - 1.0, KMGREC)));
 UMG    = fmax(0.02 * filtmg, DELMG * (1.0 - fdctmg));
 FEMG   = 100.0 * UMG / fmax(filtmg, 1e-6);
 
 // adaptive intestinal absorption + saturable oral supplementation
-FABSMG = FABS0 + (FABSMX - FABS0) * pow(mgdef, 0.7);
+FABSMG = FABS0 + (FABSMX - FABS0) * rec(mgdef, KABSMG);
 MGABS  = MGIN * FBW * FABSMG;               // dietary Mg absorbed (mmol/day)
 MGSTR  = KMS * FBW * (AMGS / (MGS0 * FBW)) * (1.0 - CMG / 0.85);
 
@@ -537,29 +671,37 @@ PDCA  = PDMINCA + (1.0 - PDMINCA) * pow(fmax(ATAL, 0.0), 0.45);
 FTALCA = FCATAL * PDCA * FCLDN;
 DELCA  = fmax(0.0, filtca * (1.0 - FPTCA - FTALCA));
 TRPVR  = TRPV * (1.0 + ETRPV5 * VOLIDX);
-double rcadct = fmin(TMCA * FBSA * (0.80 + 0.20 * TRPVR), FDCTCA * DELCA);
+double rcadct = fmin(TMCAC * FBSA * (0.80 + 0.20 * TRPVR), FDCTCAC * DELCA);
 UCA    = fmax(0.05, DELCA - rcadct);
 UCACR  = UCA / (UCRE * FBW);
 
 // ===========================================================================
 // 8. water, urine volume and concentrating ability
 // ===========================================================================
-SOLOUT = 2.0 * (UNA + UK) + UOA0 * FBW + UREAOSM * FBW;
+SOLOUT = UNA + UK + UCL + UNH4 + UOA0 * FBW + UREAOSM * FBW;
 UOSMA  = UOSMB * (1.0 - ETALCON * (1.0 - FTAL))
          / (1.0 + EPGAQP * fmax(0.0, PGREL - 1.0))
-         * fmin(1.8, fmax(0.5, pow(AVP, 0.35)));
-UVOL   = fmin(25.0, fmax(0.30 * FBW, SOLOUT / fmax(UOSMA, 60.0)));
-WIN    = fmin(WMAXK * BW,
-              (UVOL + WINS * FBW - WMET * FBW)
-              * (1.0 + KTHIRST * fmax(0.0, (CNA - 140.0) / 5.0))
-              + 1.2 * VOLIDX);
+         * fmin(1.6, pow(fmax(AVP, 1e-3), 0.55));
+UOSMA  = fmax(UOSMA, UOSMMIN);
+UVOL   = fmin(25.0, fmax(0.20 * FBW, SOLOUT / UOSMA));
+// Water intake is driven by tonicity in BOTH directions (v1 could only drink
+// more, never less, so a salt-losing patient diluted himself to Na 67).
+WIN    = fmin(WMAXK * BW, fmax(0.25 * FBW,
+              WBASE * (1.0 + KTHIRST * (CNA - 140.0) / 5.0)
+              + 1.2 * fmin(1.0, VOLIDX)));
 
 // ===========================================================================
 // 9. renin -> Ang II -> aldosterone
 // ===========================================================================
 double smd  = pow(1.0 / (MDSENSE + 0.05), GMD) / pow(1.0 / 1.05, GMD);
-double svol = exp(GVOL * fmax(-0.05, 1.0 - VOL / ECFR));
-double spg  = 1.0 + GPG * fmax(0.0, PGREL - 1.0);
+double svol = exp(GVOL * fmax(-0.60, fmin(0.35, 1.0 - VOL / ECFR)));
+// Prostaglandins drive renin TONICALLY, so this term is two-sided: a COX
+// inhibitor lowers renin, aldosterone and distal K+ secretion even in a
+// patient whose PGE2 was normal to begin with. v1 took only the excess above
+// baseline, so indomethacin did nothing at all in Gitelman syndrome - which
+// contradicts Blanchard 2015, the crossover trial the model cited (plasma K
+// +0.38 mmol/L on indomethacin).
+double spg  = fmin(6.0, fmax(0.25, 1.0 + GPG * (PGREL - 1.0)));
 double sraw = smd * svol * spg;
 double sren = sraw / (1.0 + sraw / SRENMAX) * (1.0 + 1.0 / SRENMAX);
 
@@ -580,9 +722,9 @@ ULCER  = 1.0 - GIM;
 // 11. clinical endpoint read-outs
 // ===========================================================================
 QTC   = QTCB + AKQT * fmax(0.0, 4.0 - CK) + AMQT * 10.0 * fmax(0.0, 0.85 - CMG);
-CRAMP = fmin(10.0, 6.0 * pow(fmax(0.0, 1.0 - CMG / 0.85), 0.7)
-                 + 4.0 * pow(fmax(0.0, 1.0 - CK / 4.0), 0.7));
-FATIG = fmin(10.0, 7.0 * pow(fmax(0.0, 1.0 - CK / 4.0), 0.7)
+CRAMP = fmin(10.0, 10.0 * rec(1.0 - CMG / 0.85, 0.35)
+                 + 6.0 * rec(1.0 - CK / 4.0, 0.35));
+FATIG = fmin(10.0, 11.0 * rec(1.0 - CK / 4.0, 0.35)
                  + 3.0 * fmin(1.0, VOLIDX));
 FEK   = 100.0 * UK / fmax(GFRLD * CK, 1e-6);
 TTKG  = (CK > 0.1) ? (UK / fmax(UVOL, 0.2)) / CK * (290.0 / fmax(UOSMA, 100.0)) : 0.0;
@@ -621,9 +763,8 @@ double nacabs = KANAC * GNAC * ADHER;
 dxdt_ECFV = WIN + WMET * FBW - UVOL - WINS * FBW - WEX;
 dxdt_ANA  = NAIN * FBW + nacabs - UNA;
 dxdt_AKE  = KIN * FBW * FKABS + kclabs - UK - JSHIFT - 0.25 * gidiar;
-dxdt_AKI  = JSHIFT + KICANCH * (akit - AKI);
+dxdt_AKI  = JSHIFT;
 dxdt_ACL  = NAIN * FBW + nacabs + FCLDIET * KIN * FBW + kclabs - UCL;
-dxdt_AHC  = JH - NEAP * FBW - UHCO3;
 dxdt_AMGE = MGABS + mgabsr + MGSTR - UMG - 0.25 * gidiar;
 dxdt_AMGS = -MGSTR;
 dxdt_ACAE = CAIN * FBW + KCABONE * VOL * (CACA0 - CCA) - UCA;
@@ -631,25 +772,34 @@ dxdt_ACAE = CAIN * FBW + KCABONE * VOL * (CACA0 - CCA) - UCA;
 // --- signalling --------------------------------------------------------------
 dxdt_PRA  = KOREN * (sren - PRA);
 dxdt_ANGT = KOANG * (ANG0 * PRA * (1.0 - ACEI) - ANGT);
-dxdt_ALDO = KOALD * (ALD0 * (1.0 + EAA * (ANGREL - 1.0))
-                     * pow(CK / 4.2, EKALD) - ALDO);
-dxdt_COX2 = KOCOX * (1.0 + ECOX * fmax(0.0, 1.0 - MDSENSE) - COX2);
+dxdt_ALDO = KOALD * (ALD0 * fmin(12.0, fmax(0.05, 1.0 + EAA * (ANGREL - 1.0)))
+                     * pow(fmax(CK, 0.05) / 4.2, EKALD) - ALDO);
+// COX-2 induction is a THRESHOLD response to loss of macula-densa NaCl uptake
+// (hyperprostaglandin E syndrome). A linear response makes the healthy fixed
+// point unstable: PGE2 inhibits NKCC2, which lowers the signal that induces
+// more COX-2.
+dxdt_COX2 = KOCOX * (1.0 + ECOX * hill(1.0 - MDSENSE, KCOX, NCOX) - COX2);
 dxdt_PGE  = KOPG  * (COX2 * (1.0 - INH2) - PGE);
-dxdt_AVP  = KAVP  * ((1.0 + 4.0 * fmax(0.0, (CNA - 140.0) / 5.0))
-                     * (1.0 + 2.5 * fmin(1.0, VOLIDX)) - AVP);
+dxdt_AVP  = KAVP  * (fmin(AVPMAX, fmax(AVPMIN,
+                      exp(GAVPT * (CNA - 140.0) / 5.0)
+                      * (1.0 + GAVPV * fmin(1.0, VOLIDX)))) - AVP);
 
 // --- tubular adaptation -------------------------------------------------------
-dxdt_NCCP = KNCC * (1.0 + ENCC * pow(fmax(0.0, LUMREL - 1.0), 0.5)
+dxdt_NCCP = KNCC * (1.0 + ENCC * rec(LUMREL - 1.0, KNCCREC)
                     * pow(fmax(ALDREL, 0.1), 0.2) - NCCP);
 dxdt_ENAC = KENAC * (pow(fmax(MRACT, 0.05), EENACA)
                      * (1.0 + 0.15 * (ANGREL - 1.0)) - ENAC);
 dxdt_TRPV = KTRPV * (pow(fmax(DCTM, 0.05), 0.5) - TRPV);
 dxdt_TRPM = KTRPM * (pow(fmax(DCTM, 0.05), 1.3) - TRPM);
 dxdt_DCTM = KDCTM * (fmin(1.30, pow(fmax(FDCT, 0.02), 0.75)
-                    * (1.0 + EDCTHYP * pow(fmax(0.0, LUMREL - 1.0), 0.4))) - DCTM);
+                    * (1.0 + EDCTHYP * rec(LUMREL - 1.0, KNCCREC))) - DCTM);
 
 // --- long-term outcome ---------------------------------------------------------
-dxdt_NEPH = KNC * fmax(0.0, SATIDX - SSTHR) - KNCOUT * NEPH;
+// grade 0-3, and a healthy supersaturation index (1.0 by construction) must
+// stay below the crystal-formation threshold: v1 accrued nephrocalcinosis in
+// healthy controls and ran the Bartter grade up to 5.4 on a 0-3 scale.
+dxdt_NEPH = KNC * fmax(0.0, SATIDX - SSTHR) * fmax(0.0, 1.0 - NEPH / 3.0)
+            - KNCOUT * NEPH;
 dxdt_GFRF = -KFIB * pow(NEPH / 3.0, 1.2)
             - KHYPOK * fmax(0.0, 1.0 - CK / 3.0)
             - KNSAIDK * INH2 * fmin(1.0, VOLIDX);
@@ -658,6 +808,16 @@ dxdt_HTSD = HTVEL / 365.0;
 dxdt_GIM  = KGIREP * (1.0 - GIM) - KGIDAM * INH1 * GIM;
 
 $CAPTURE @annotated
+FILTNA : filtered sodium load (mmol/day)
+RNAPT  : proximal tubule Na reabsorption (mmol/day)
+RNATAL : thick ascending limb Na reabsorption (mmol/day)
+RNADCT : distal convoluted tubule Na reabsorption (mmol/day)
+RNACD  : aldosterone-sensitive distal nephron Na reabsorption (mmol/day)
+LMD    : Na delivered to the TAL (mmol/day)
+LDCT   : Na load at the macula densa / DCT (mmol/day)
+LASDN  : Na delivered to the ASDN (mmol/day)
+ANGREL : angiotensin II (relative to healthy)
+ALDREL : aldosterone (relative to healthy)
 CNA    : serum sodium (mmol/L)
 CK     : serum potassium (mmol/L)
 CCL    : serum chloride (mmol/L)
@@ -667,12 +827,15 @@ CCA    : ultrafilterable calcium (mmol/L)
 CKIC   : intracellular potassium (mmol/L)
 EGFR   : eGFR (mL/min/1.73m2)
 MDSENSE: macula-densa sensed NaCl signal (relative)
-LUMREL : luminal NaCl at the macula densa (relative)
+LUMREL : luminal NaCl load at the macula densa (relative)
+LUMCONC: luminal NaCl concentration at the macula densa (relative)
 DELIVREL: distal Na delivery to the ASDN (relative)
 UPGE2  : urinary PGE2 (x upper limit of normal)
 UNA    : urinary sodium (mmol/day)
 UK     : urinary potassium (mmol/day)
 UCL    : urinary chloride (mmol/day)
+UNH4   : urinary ammonium (mmol/day)
+PEND   : pendrin activity (relative)
 UCA    : urinary calcium (mmol/day)
 UMG    : urinary magnesium (mmol/day)
 UCACR  : urinary Ca/creatinine (mmol/mmol)
@@ -738,27 +901,35 @@ bgs_pheno <- function(name, ...) {
 ##  Burn-in to the genotype steady state (always do this before reading a
 ##  phenotype or starting therapy).
 ## =============================================================================
+## mrgsolve has no exported cmt(); v1 called mrgsolve::cmt() in both the
+## steady-state helper and every dosing builder, so no scenario in the file
+## had ever been run.
+bgs_cmt_names <- function(mod) names(as.list(mrgsolve::init(mod)))
+
 bgs_steady <- function(mod = bgs, pars = list(), days = 600) {
   m <- mod
   if (length(pars)) m <- mrgsolve::param(m, pars)
-  out <- mrgsolve::mrgsim(m, end = days, delta = 5, hmax = 0.5)
+  out <- mrgsolve::mrgsim(m, end = days, delta = 5, hmax = 0.5, maxsteps = 200000)
   tail(as.data.frame(out), 1)
 }
 
 ## Return a model already sitting at a genotype steady state.
 bgs_init_at <- function(mod = bgs, pars = list(), days = 600) {
   ss <- bgs_steady(mod, pars, days)
-  cmts <- mrgsolve::cmt(mod)
+  cmts <- bgs_cmt_names(mod)
   inits <- as.list(ss[, cmts])
-  m <- mod
-  if (length(pars)) m <- mrgsolve::param(m, pars)
+  m <- mrgsolve::param(mod, c(pars, list(INITMODE = 0)))
   mrgsolve::init(m, inits)
 }
 
 ## =============================================================================
 ##  DOSING BUILDERS  (compartment numbers follow the $CMT order)
 ## =============================================================================
-.cmtn <- function(nm) which(mrgsolve::cmt(bgs) == nm)
+.cmtn <- function(nm) {
+  i <- which(bgs_cmt_names(bgs) == nm)
+  if (length(i) != 1) stop("no such compartment: ", nm)
+  i
+}
 
 dose_indomethacin <- function(mg_per_kg_day = 2, bw = 60, n_daily = 3,
                               start = 0, dur_days = 365) {
@@ -823,14 +994,24 @@ dose_nacl <- function(mmol_day = 100, n_daily = 3, start = 0, dur_days = 365) {
 ##  S18 virtual population across the genotype library
 ## =============================================================================
 
+## Acute challenges and stressors must NOT be present during the burn-in:
+## a 0.25-day transporter block inside a 600-day coarse-step run is a
+## discontinuity the solver can step over, and the "steady state" it returns
+## is then meaningless (in v1 it came back as NaN).
+BGS_ACUTE <- c("DXHCTZ", "DXFURO", "DXT0", "DXDUR",
+               "WEXTRA", "WEXT0", "WEXTDUR")
+
 bgs_run <- function(genotype = "Gitelman", regimen = NULL, days = 730,
                     pars = list(), burnin = 600, delta = 1) {
-  p <- c(bgs_pheno(genotype), pars)
+  acute <- pars[names(pars) %in% BGS_ACUTE]
+  p <- c(bgs_pheno(genotype), pars[!names(pars) %in% BGS_ACUTE])
   m <- bgs_init_at(bgs, p, days = burnin)
+  if (length(acute)) m <- mrgsolve::param(m, acute)
+  hm <- if (length(acute)) 0.005 else 0.25
   if (is.null(regimen)) {
-    mrgsolve::mrgsim(m, end = days, delta = delta, hmax = 0.25)
+    mrgsolve::mrgsim(m, end = days, delta = delta, hmax = hm, maxsteps = 200000)
   } else {
-    mrgsolve::mrgsim(m, events = regimen, end = days, delta = delta, hmax = 0.25)
+    mrgsolve::mrgsim(m, events = regimen, end = days, delta = delta, hmax = hm, maxsteps = 200000)
   }
 }
 
