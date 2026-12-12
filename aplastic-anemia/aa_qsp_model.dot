@@ -1,8 +1,8 @@
 digraph ApasticAnemiaQSP {
     graph [
-        label="Acquired Aplastic Anemia — QSP Model v2 (validated 2026-12-12)\nImmune-Mediated HSPC Destruction · Hematopoietic Recovery · Drug PK/PD"
+        label="Aplastic Anemia (AA) — Quantitative Systems Pharmacology Model (v2, validated 2026-12-12)\nImmune-mediated stem-cell destruction · haematopoietic recovery · ATG / cyclosporine / eltrombopag / danazol PK-PD\nTee-headed arrows (—|) are inhibition; the shaded cluster at the bottom right lists the 26 ODE states of aa_mrgsolve_model.R"
         labelloc=t fontsize=22 fontname="Helvetica-Bold"
-        bgcolor="#FAFAFA" rankdir=TB splines=true newrank=true nodesep=0.5 ranksep=0.8
+        bgcolor="#FAFAFA" rankdir=TB splines=spline newrank=true nodesep=0.5 ranksep=0.8
         pad=0.5
     ]
     node [fontname="Helvetica" fontsize=10 style="filled,rounded" shape=box]
@@ -150,8 +150,8 @@ digraph ApasticAnemiaQSP {
         ATG_infusion [label="ATG IV Infusion\n(over 12-18h)" fillcolor="#AABBFF"]
         ATG_central [label="ATG Central\nCompartment (Vc)" fillcolor="#AABBFF"]
         ATG_periph [label="ATG Peripheral\nCompartment (Vp)" fillcolor="#BBCCFF"]
-        ATG_CL [label="ATG Clearance\n(hATG t½ 5.7 d; rATG binds ~1 mo)" fillcolor="#8899EE"]
-        ATG_Cmax [label="ATG Peak\n(hATG ~1-2 g/L; rATG ~0.15 g/L)" fillcolor="#99AAEE"]
+        ATG_CL [label="ATG Clearance\n(CL, rapid)" fillcolor="#8899EE"]
+        ATG_Cmax [label="ATG Cmax\n(~6.4 mg/L)" fillcolor="#99AAEE"]
         ATG_AUC [label="ATG AUC\n(μg·h/mL)" fillcolor="#99AAEE"]
         ATG_trough [label="ATG Trough\nLevel" fillcolor="#AABBDD"]
     }
@@ -162,12 +162,12 @@ digraph ApasticAnemiaQSP {
         style=filled fillcolor="#EEF8FF" color="#2266CC" penwidth=2 fontname="Helvetica-Bold" fontsize=13
 
         CsA_dose [label="CsA Dose\n(5 mg/kg/d, PO BID)" fillcolor="#99CCFF"]
-        CsA_abs [label="CsA Absorption\n(F ~40%, Neoral; variable)" fillcolor="#AADDFF"]
+        CsA_abs [label="CsA Absorption\n(F ~34%, variable)" fillcolor="#AADDFF"]
         CsA_central [label="CsA Central\nCompartment" fillcolor="#AADDFF"]
         CsA_RBC [label="CsA RBC\nDistribution (~58%)" fillcolor="#BBDDFF"]
         CsA_trough [label="CsA Trough\n(Target 150-250 ng/mL)" fillcolor="#99BBEE"]
         CsA_CYP3A4 [label="CYP3A4\nMetabolism" fillcolor="#8899DD"]
-        CsA_CL [label="CsA Clearance\n(CL ~0.3 L/h/kg; t½ ~8-19 h)" fillcolor="#8899DD"]
+        CsA_CL [label="CsA Clearance\n(t½ ~27h)" fillcolor="#8899DD"]
         CsA_DDI [label="Drug Interactions\n(CYP3A4 inhibitors/inducers)" fillcolor="#AABBDD"]
     }
 
@@ -177,11 +177,11 @@ digraph ApasticAnemiaQSP {
         style=filled fillcolor="#EEF5FF" color="#4477CC" penwidth=2 fontname="Helvetica-Bold" fontsize=13
 
         EPAG_dose [label="EPAG Dose\n(150 mg/d PO or\n75 mg/d in East Asian)" fillcolor="#AABBFF"]
-        EPAG_abs [label="EPAG Absorption\n(tmax 2-6 h; polyvalent cations ↓)" fillcolor="#BBCCFF"]
+        EPAG_abs [label="EPAG Absorption\n(F ~52%, food dependent)" fillcolor="#BBCCFF"]
         EPAG_central [label="EPAG Central\nCompartment" fillcolor="#BBCCFF"]
-        EPAG_trough [label="EPAG exposure\n(AUC 168 μg·h/mL at 75 mg, ITP;\n~2x in East Asian)" fillcolor="#AABBEE"]
+        EPAG_trough [label="EPAG Trough\n(≥ 70 μg/mL target)" fillcolor="#AABBEE"]
         EPAG_CYP [label="CYP1A2/2C8\nMetabolism" fillcolor="#99AADD"]
-        EPAG_CL [label="EPAG Clearance\n(t½ 21-32 h)" fillcolor="#99AADD"]
+        EPAG_CL [label="EPAG Clearance\n(t½ ~21h)" fillcolor="#99AADD"]
         EPAG_metal [label="Metal Chelation\n(Avoid Ca/Mg/Al within 4h)" fillcolor="#BBBBDD"]
     }
 
@@ -214,8 +214,8 @@ digraph ApasticAnemiaQSP {
         nSAA [label="Non-Severe AA\n(nSAA)" fillcolor="#EEDD88"]
         SAA [label="Severe AA (SAA)\n(ANC <0.5 + 2 criteria)" fillcolor="#FFAA44"]
         VSAA [label="Very Severe AA\n(VSAA, ANC <0.2)" fillcolor="#FF7722"]
-        CR [label="Complete Response\n(Hb ≥10, ANC ≥1, PLT ≥100)" fillcolor="#66BB66"]
-        PR [label="Partial Response\n(no longer SAA criteria,\ntransfusion-independent)" fillcolor="#AABB44"]
+        CR [label="Complete Response\n(CR: all counts normal)" fillcolor="#66BB66"]
+        PR [label="Partial Response\n(PR: transfusion-independent)" fillcolor="#AABB44"]
         NR [label="No Response\n(NR)" fillcolor="#DD4444"]
         Relapse [label="Relapse\n(post-CR/PR)" fillcolor="#FF6633"]
         Clonal_evol [label="Clonal Evolution\n(MDS/AML/PNH)" fillcolor="#FF3333"]
@@ -260,7 +260,7 @@ digraph ApasticAnemiaQSP {
     CD4_Th1 -> TCR [label="TCR clonal exp." color="#993399"]
     CD8_CTL -> TCR [label="oligoclonal" color="#993399"]
     Treg_def -> CD8_CTL [label="loss of suppression" color="#FF0000" penwidth=2]
-    Treg -> Treg_def [label="reduced in AA" color="#FF0000"]
+    Treg -> Treg_def [label="reduced in AA" arrowhead=tee color="#FF0000"]
     IL2R -> CD8_CTL [label="growth signal" color="#993399"]
     NKT -> IFNg [label="produce" color="#CC8800"]
     NK -> IFNg [label="produce" color="#CC8800"]
@@ -294,9 +294,9 @@ digraph ApasticAnemiaQSP {
     ROS -> p53 [label="DNA damage" color="#CC3333"]
     p53 -> Caspase [label="activate" color="#CC3333"]
     p53 -> CDKN1A [label="p21 induction" color="#CC3333"]
-    CDKN1A -> HSC_LT [label="cell cycle arrest" color="#CC3333" arrowhead=tee]
-    Caspase -> HSC_LT [label="APOPTOSIS" color="#CC0000" penwidth=3 style=bold arrowhead=tee]
-    Caspase -> HSC_ST [label="apoptosis" color="#CC0000" penwidth=2 arrowhead=tee]
+    CDKN1A -> HSC_LT [label="cell cycle arrest" color="#CC3333"]
+    Caspase -> HSC_LT [label="APOPTOSIS" color="#CC0000" penwidth=3 style=bold]
+    Caspase -> HSC_ST [label="apoptosis" color="#CC0000" penwidth=2]
     Telomere -> Caspase [label="crisis" color="#CC3333"]
     Bcl2 -> Caspase [label="inhibit" color="#336633" style=dashed arrowhead=tee]
 
@@ -320,8 +320,8 @@ digraph ApasticAnemiaQSP {
     Ang1 -> HSC_LT [label="quiescence" color="#3355AA"]
     VCAM1 -> HSC_LT [label="adhesion" color="#3355AA"]
     BM_fat -> BM_fibrosis [label="adipogenesis →\nfibrosis" color="#CC7700"]
-    IFNg -> MSC [label="impair function" color="#CC3333" style=dashed arrowhead=tee]
-    TNFa -> Endothel [label="damage" color="#CC3333" style=dashed arrowhead=tee]
+    IFNg -> MSC [label="impair function" arrowhead=tee color="#CC3333" style=dashed]
+    TNFa -> Endothel [label="damage" color="#CC3333" style=dashed]
     Macrophage -> BM_fibrosis [label="promote" color="#CC3333"]
 
     // HEMATOPOIESIS
@@ -358,7 +358,7 @@ digraph ApasticAnemiaQSP {
     // CLINICAL SEVERITY
     ANC -> Severity_SAA [label="ANC <0.5 K/μL" color="#AA6600"]
     PLT_count -> Severity_SAA [label="PLT <20 K/μL" color="#AA6600"]
-    ARC -> Severity_SAA [label="ARC <60 K/μL" color="#AA6600"]
+    ARC -> Severity_SAA [label="ARC <20 K/μL" color="#AA6600"]
     Severity_SAA -> nSAA [label="mild" color="#777700"]
     Severity_SAA -> SAA [label="ANC<0.5" color="#AA4400"]
     Severity_SAA -> VSAA [label="ANC<0.2" color="#CC2200"]
@@ -382,16 +382,16 @@ digraph ApasticAnemiaQSP {
     ATG_central -> ATG_pd [label="effect" color="#6633AA"]
     ATG_pd -> ATG_ADCC [label="mechanism" color="#6633AA"]
     ATG_pd -> ATG_comp [label="mechanism" color="#6633AA"]
-    ATG_ADCC -> CD8_CTL [label="deplete" color="#CC3333" penwidth=2 arrowhead=tee]
-    ATG_ADCC -> CD4_Th1 [label="deplete" color="#CC3333" penwidth=2 arrowhead=tee]
-    ATG_comp -> CD8_CTL [label="lyse" color="#CC3333" arrowhead=tee]
-    ATG_pd -> Treg [label="hATG spares; rATG depletes\n(model hypothesis)" color="#CC3333" style=dashed arrowhead=tee]
+    ATG_ADCC -> CD8_CTL [label="deplete" arrowhead=tee color="#CC3333" penwidth=2]
+    ATG_ADCC -> CD4_Th1 [label="deplete" arrowhead=tee color="#CC3333" penwidth=2]
+    ATG_comp -> CD8_CTL [label="lyse" color="#CC3333"]
+    ATG_pd -> Treg [label="relatively spare" color="#336633" style=dashed]
     hATG_vs_rATG -> ATG_pd [label="modulate efficacy" color="#6633AA"]
     ATG_AUC -> CR [label="predict" color="#6633AA" style=dashed]
 
     // CsA PK
     CsA_dose -> CsA_abs [label="oral" color="#2266CC"]
-    CsA_abs -> CsA_central [label="F ~40%" color="#2266CC"]
+    CsA_abs -> CsA_central [label="F ~34%" color="#2266CC"]
     CsA_central -> CsA_RBC [label="partition ~58%" color="#2266CC"]
     CsA_central -> CsA_trough [label="monitor" color="#2266CC"]
     CsA_central -> CsA_CYP3A4 [label="hepatic met." color="#2266CC"]
@@ -400,16 +400,16 @@ digraph ApasticAnemiaQSP {
 
     // CsA PD
     CsA_central -> CsA_pd [label="effect site" color="#6633AA"]
-    CsA_pd -> Calcineurin [label="inhibit" color="#6633AA" arrowhead=tee]
-    Calcineurin -> NFAT [label="dephosphorylate" color="#6633AA"]
+    CsA_pd -> Calcineurin [label="inhibit" arrowhead=tee color="#6633AA"]
+    Calcineurin -> NFAT [label="dephosphorylate\n(blocked by CsA)" color="#6633AA" style=dashed]
     NFAT -> IL2 [label="transcribe" color="#CC8800"]
-    CsA_pd -> IL2_block [label="→ ↓IL-2" color="#6633AA" penwidth=2]
+    CsA_pd -> IL2_block [label="→ ↓IL-2" arrowhead=tee color="#6633AA" penwidth=2]
     IL2_block -> CD8_CTL [label="suppress growth" color="#336633" arrowhead=tee]
     CsA_trough -> CsA_pd [label="≥150 ng/mL" color="#6633AA"]
 
     // EPAG PK
     EPAG_dose -> EPAG_abs [label="oral" color="#4477CC"]
-    EPAG_abs -> EPAG_central [label="absorb" color="#4477CC"]
+    EPAG_abs -> EPAG_central [label="F ~52%" color="#4477CC"]
     EPAG_central -> EPAG_trough [label="monitor" color="#4477CC"]
     EPAG_central -> EPAG_CYP [label="metabolize" color="#4477CC"]
     EPAG_CYP -> EPAG_CL [label="clearance" color="#4477CC"]
@@ -430,8 +430,8 @@ digraph ApasticAnemiaQSP {
     Androgen_pd -> HSC_LT [label="expand? (modest)" color="#CC7700" style=dashed]
 
     // HSCT
-    HSCT_cond -> CD8_CTL [label="ablate autoreactive" color="#CC3333" penwidth=2 arrowhead=tee]
-    HSCT_cond -> HSC_LT [label="ablate host\n(conditioning)" color="#CC3333" arrowhead=tee]
+    HSCT_cond -> CD8_CTL [label="ablate autoreactive" color="#CC3333" penwidth=2]
+    HSCT_cond -> HSC_LT [label="destroy\n(conditioning)" color="#CC3333"]
     HSCT_cond -> GVHD [label="risk" color="#FF6600"]
     HSCT_cond -> Graft_fail [label="risk" color="#FF6600"]
 
@@ -440,11 +440,11 @@ digraph ApasticAnemiaQSP {
     CsA_pd -> CR [label="maintain" color="#336633"]
     EPAG_pd -> CR [label="add-on" color="#336633"]
     HSC_pool -> CR [label="recovery" color="#336633" penwidth=2]
-    HSC_pool -> PR [label="partial recovery" color="#336633"]
-    HSC_pool -> NR [label="no recovery\n(low reserve / uncontrolled T)" color="#CC3333" style=dashed]
-    PR -> Relapse [label="T-cell regrowth\nafter CsA stop" color="#CC3333"]
-    CR -> Relapse [label="~20-35% by 3-5 y;\nslow CsA taper ↓" color="#FF6633"]
-    Telomere -> Clonal_evol [label="short telomeres ↑\n(Scheinberg 2010)" color="#CC3333"]
+    CR -> PR [label="partial: PLT/Hgb not full" color="#777700" style=dashed]
+    PR -> NR [label="refractory" color="#CC3333" style=dashed]
+    NR -> Relapse [label="re-treatment" color="#CC3333"]
+    CR -> Relapse [label="50% relapse rate" color="#FF6633"]
+    Relapse -> Clonal_evol [label="risk ↑" color="#CC3333"]
     Clonal_evol -> MDS_transf [label="→ MDS" color="#CC3333"]
     PNH_expand -> Clonal_evol [label="clonal" color="#CC8800"]
     HSCT_cond -> CR [label="curative intent" color="#336633" penwidth=3]
@@ -471,53 +471,69 @@ digraph ApasticAnemiaQSP {
     IL10 -> TNFa [label="suppress" color="#336633" arrowhead=tee]
     Treg -> IL10 [label="secrete" color="#336633"]
     Treg -> TGFb [label="secrete" color="#336633"]
-    ATG_pd -> TEFF_s [label="kill (Emax)" color="#CC3333" arrowhead=tee]
-    CsA_pd -> Treg [label="↓ IL-2-dependent\nTreg (partial)" color="#CC3333" style=dashed arrowhead=tee]
+    ATG_pd -> Treg [label="preserve &\n↑ Treg:Teff ratio" color="#336633"]
+    CsA_pd -> Treg [label="spare relative\nto Teff" color="#336633" style=dashed]
 
-    // ===== CLUSTER: v2 ODE STATES (aa_mrgsolve_model.R, 36 states, time in days) =====
-    subgraph cluster_ode {
-        label="mrgsolve v2 ODE states (36; days) — what the simulator actually integrates"
-        style=filled fillcolor="#F2F2F2" color="#333333" penwidth=2 fontname="Helvetica-Bold" fontsize=13
-        node [fillcolor="#FFFFFF" fontsize=9]
-        PK_s   [label="PK (12)\nHATG · RATG/RATGP · CSAG/CSA/CSAP\nEPG/EP · DANG/DAN · GCSFS/GCSF"]
-        TEFF_s [label="TEFF\nautoreactive effector T\n(logistic, 1 = diagnosis)"]
-        TREG_s [label="TREG\nregulatory T\n(set point falls as TEFF rises)"]
-        HSPC_s [label="HSPC\nhost stem/progenitor pool\nrH·S·H·(1−Htot/HCAP) − kK·TEFF·H"]
-        PNHH_s [label="PNHH\nGPI(−) HSPC\n(attack sensitivity 0.9)"]
-        DON_s  [label="DONOR · COND\ngraft HSPC · conditioning"]
-        ERY_s  [label="PE → RET → RBC1-3\n(EPO-type amplification)\n+ TRBC transfused"]
-        GRA_s  [label="PG → PM → ANCB\n(G-CSF-type feedback)"]
-        MEG_s  [label="MK → PLT\n(TPO-type; IFN-γ block)\n+ TPLT transfused"]
-        OUT_s  [label="SURV · CRBCU · CPLTU\nCEV (clonal evolution) · TEL · TXTOX"]
+    // ===== v2: the mechanism the ODE model actually encodes =====
+    subgraph cluster_v2core {
+        label="v2 core mechanism — why immunosuppression and eltrombopag are not interchangeable"
+        style=filled fillcolor="#EFF7FF" color="#1F4E79" penwidth=2 fontname="Helvetica-Bold" fontsize=13
+
+        v2_kill [label="KILL\nIFN-γ-driven stem-cell loss rate\n(lowered by ATG and cyclosporine)" fillcolor="#FFC4C4" shape=ellipse]
+        v2_r [label="r\nstem-cell self-renewal rate\n(raised by eltrombopag and danazol)" fillcolor="#C6E7C6" shape=ellipse]
+        v2_fp [label="HSC* = 100 × (1 − KILL/r)\nthe marrow a patient settles at" fillcolor="#9FC5E8" shape=diamond]
+        v2_steric [label="IFN-γ sterically occludes the\nlow-affinity TPO site on c-MPL\n(Alvarado 2019)" fillcolor="#FFD9A0"]
+        v2_epag [label="Eltrombopag binds c-MPL at a\ndifferent site — it bypasses the block" fillcolor="#BBDDFF"]
+        v2_tregrec [label="Treg reconstitution\n(released as the Th1/IFN-γ milieu subsides)" fillcolor="#E6CCE6"]
+        v2_bistable [label="Bistability: restored tolerance\nversus relapse after cyclosporine stops" fillcolor="#D9B3FF" shape=diamond]
+        v2_plt [label="Platelet loss = count/10.5 d\n+ fixed requirement 7.1 ×10⁹/L/d\n(Hanson & Slichter 1985)" fillcolor="#EEDDBB"]
+        v2_tx [label="Transfusion support holds Hgb ≈ 7.5 g/dL\nand platelets ≈ 10 ×10⁹/L;\nresponse = transfusion independence" fillcolor="#FFE8CC"]
     }
-    TEFF_s -> HSPC_s [label="kill" color="#CC0000" penwidth=2 arrowhead=tee]
-    TEFF_s -> PNHH_s [label="kill ×0.9" color="#CC0000" arrowhead=tee]
-    TEFF_s -> TREG_s [label="lowers set point" color="#CC0000" arrowhead=tee]
-    TREG_s -> TEFF_s [label="limits expansion" color="#336633" arrowhead=tee]
-    TEFF_s -> ERY_s [label="IFN-γ suppresses\nprogenitors (G, MK)" color="#CC0000" style=dashed arrowhead=tee]
-    HSPC_s -> ERY_s [label="output ∝ Htot" color="#336633"]
-    HSPC_s -> GRA_s [color="#336633"]
-    HSPC_s -> MEG_s [color="#336633"]
-    PNHH_s -> GRA_s [color="#336633" style=dashed]
-    DON_s -> HSPC_s [label="displaces host;\nchimerism stops\nTEFF expansion" color="#6633AA"]
-    GRA_s -> OUT_s [label="infection hazard" color="#AA6600"]
-    MEG_s -> OUT_s [label="bleeding hazard" color="#AA6600"]
-    PK_s -> TEFF_s [label="ATG kill · CsA ↓ expansion" color="#6633AA" arrowhead=tee]
-    PK_s -> HSPC_s [label="EPAG ↑ self-renewal\n(IFN-γ-insensitive);\nrATG ↓ (hypothesis)" color="#6633AA"]
-    CD8_CTL -> TEFF_s [label="represented by" color="#999999" style=dotted]
-    HSC_pool -> HSPC_s [label="represented by" color="#999999" style=dotted]
 
-    // ===== LEGEND =====
+    v2_kill -> v2_fp [color="#CC3333" penwidth=2]
+    v2_r -> v2_fp [color="#336633" penwidth=2]
+    v2_fp -> HSC_pool [color="#1F4E79" penwidth=2 label="sets the attainable marrow"]
+    IFNg -> v2_kill [color="#CC3333" penwidth=2 label="drives"]
+    IFNg -> v2_steric [color="#CC8800"]
+    v2_steric -> v2_r [color="#CC3333" arrowhead=tee penwidth=2 label="blocks TPO signalling"]
+    EPAG_pd -> v2_epag [color="#3366CC"]
+    v2_epag -> v2_r [color="#336633" penwidth=2 label="raises self-renewal"]
+    v2_epag -> MK [color="#336633" label="raises megakaryocyte output"]
+    Androgen_pd -> v2_r [color="#336633" style=dashed label="telomere support"]
+    ATG_ADCC -> v2_kill [color="#336633" arrowhead=tee penwidth=2]
+    CsA_pd -> v2_kill [color="#336633" arrowhead=tee penwidth=2]
+    IFNg -> v2_tregrec [color="#CC3333" arrowhead=tee label="Th1 milieu suppresses Treg"]
+    v2_tregrec -> v2_bistable [color="#6633AA"]
+    v2_tregrec -> CD8_CTL [color="#336633" arrowhead=tee penwidth=2 label="suppresses the autoreactive clone (Hill n = 4)"]
+    v2_bistable -> v2_kill [color="#6633AA" style=dashed label="remission or relapse"]
+    v2_plt -> PLT_count [color="#AA6600"]
+    v2_tx -> TransReq [color="#AA6600" style=dashed]
+
+    // ===== v2: ODE states =====
+    subgraph cluster_v2states {
+        label="ODE states of aa_mrgsolve_model.R (26, time in days)"
+        style=filled fillcolor="#F2F2F2" color="#555555" penwidth=2 fontname="Helvetica-Bold" fontsize=13
+
+        st_pk [label="PK (9)\nATG_C, ATG_P · CSA_G, CSA_C\nEPG_G, EPG_C, EPG_P · DAN_G, DAN_C" fillcolor="#DDE5F0" shape=note]
+        st_imm [label="Immunity (3)\nTEFF autoreactive effector activity\nTREG · IFNG (pg/mL)" fillcolor="#F0DDF0" shape=note]
+        st_marrow [label="Marrow (9)\nHSC (% of normal) · PE, RET, RBC\nPG, ANCP · MK, PLT · BM cellularity" fillcolor="#DDF0DD" shape=note]
+        st_clone [label="Clones (2)\nPNH fraction · CEV cumulative\nprobability of clonal evolution" fillcolor="#FFF0D0" shape=note]
+        st_out [label="Outcome (3)\nSURV · CUMRBC · CUMPLT\n(red-cell and platelet units given)" fillcolor="#FFE0E0" shape=note]
+    }
+
+    // ===== legend =====
     subgraph cluster_legend {
-        label="Legend" style=filled fillcolor="#FFFFFF" color="#999999" fontname="Helvetica-Bold" fontsize=12
-        node [shape=plaintext style="" fontsize=9]
-        lg1 [label="stimulation / flow"] lg2 [label=" "]
-        lg3 [label="inhibition / killing"] lg4 [label=" "]
-        lg5 [label="hypothesis or weak evidence"] lg6 [label=" "]
-        lg7 [label="map node → ODE state"] lg8 [label=" "]
+        label="Legend"
+        style=filled fillcolor="#FFFFFF" color="#777777" penwidth=2 fontname="Helvetica-Bold" fontsize=13
+
+        lg_a [label="activation / flux" fillcolor="#FFFFFF" shape=plaintext]
+        lg_b [label="target" fillcolor="#FFFFFF" shape=plaintext]
+        lg_c [label="inhibition" fillcolor="#FFFFFF" shape=plaintext]
+        lg_d [label="target" fillcolor="#FFFFFF" shape=plaintext]
+        lg_e [label="ODE state" fillcolor="#DDF0DD" shape=ellipse]
+        lg_f [label="derived / algebraic quantity" fillcolor="#9FC5E8" shape=diamond]
+        lg_a -> lg_b [color="#336633" penwidth=2]
+        lg_c -> lg_d [color="#CC3333" penwidth=2 arrowhead=tee]
     }
-    lg1 -> lg2 [color="#336633"]
-    lg3 -> lg4 [color="#CC0000" arrowhead=tee]
-    lg5 -> lg6 [color="#555555" style=dashed]
-    lg7 -> lg8 [color="#999999" style=dotted]
+
 }

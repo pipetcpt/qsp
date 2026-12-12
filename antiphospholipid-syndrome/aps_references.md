@@ -1,337 +1,314 @@
 # Antiphospholipid Syndrome (APS) — QSP Model References
 
-Every PubMed link below was fetched from the NCBI E-utilities on 2026-12-12 and
-its title compared with the citation (`python3 ../scripts/validate_refs.py
-aps_references.md`). The v1 list had 49 of 60 entries wrong — PMIDs that pointed
-at unrelated papers (thalassaemia, bitemarks, rye embryogenesis) and two
-references with no PubMed record at all. Every entry here is verified, and the
-sources that calibrate the model carry the number the model is fitted to.
+All PubMed links below were machine-verified against PubMed E-utilities
+(`python3 scripts/validate_refs.py antiphospholipid-syndrome/aps_references.md`).
 
 ---
 
-## 1. Classification, epidemiology and natural history
+## 1. Classification, Epidemiology & Natural History
 
-1. Miyakis S, et al. **International consensus statement on an update of the classification criteria for definite antiphospholipid syndrome (APS).** J Thromb Haemost. 2006;4(2):295–306. [PMID:16420554](https://pubmed.ncbi.nlm.nih.gov/16420554)
+1. Barbhaiya M, et al. **The 2023 ACR/EULAR Antiphospholipid Syndrome Classification Criteria.** Arthritis Rheumatol. 2023;75(10):1687–1702. [PMID:37635643](https://pubmed.ncbi.nlm.nih.gov/37635643)
 
-2. Barbhaiya M, et al. **2023 ACR/EULAR antiphospholipid syndrome classification criteria.** Ann Rheum Dis. 2023;82(10):1258–1270. [PMID:37640450](https://pubmed.ncbi.nlm.nih.gov/37640450)
+2. Barbhaiya M, et al. **Development of the 2023 ACR/EULAR Antiphospholipid Syndrome Classification Criteria, Phase III-D Report: Multicriteria Decision Analysis.** Arthritis Care Res (Hoboken). 2024;76(12):1617–1625. [PMID:39135467](https://pubmed.ncbi.nlm.nih.gov/39135467)
 
-3. Barbhaiya M, et al. **The 2023 ACR/EULAR Antiphospholipid Syndrome Classification Criteria.** Arthritis Rheumatol. 2023;75(10):1687–1702. [PMID:37635643](https://pubmed.ncbi.nlm.nih.gov/37635643)
+3. Miyakis S, et al. **International consensus statement on an update of the classification criteria for definite antiphospholipid syndrome (APS).** J Thromb Haemost. 2006;4(2):295–306. [PMID:16420554](https://pubmed.ncbi.nlm.nih.gov/16420554)
 
-4. Cervera R, et al. **The Euro-Phospholipid project: epidemiology of the antiphospholipid syndrome in Europe.** Lupus. 2009;18(10):889–893. [PMID:19671788](https://pubmed.ncbi.nlm.nih.gov/19671788)
+4. Cervera R, et al. **Antiphospholipid syndrome: clinical and immunologic manifestations and patterns of disease expression in a cohort of 1,000 patients.** Arthritis Rheum. 2002;46(4):1019–1027. [PMID:11953980](https://pubmed.ncbi.nlm.nih.gov/11953980)
 
 5. Cervera R, et al. **Morbidity and mortality in the antiphospholipid syndrome during a 10-year period: a multicentre prospective study of 1000 patients.** Ann Rheum Dis. 2015;74(6):1011–1018. [PMID:24464962](https://pubmed.ncbi.nlm.nih.gov/24464962)
 
-6. Dabit JY, et al. **Epidemiology of Antiphospholipid Syndrome in the General Population.** Curr Rheumatol Rep. 2022;23(12):85. [PMID:34985614](https://pubmed.ncbi.nlm.nih.gov/34985614)
+6. Garcia D, Erkan D. **Diagnosis and Management of the Antiphospholipid Syndrome.** N Engl J Med. 2018;378(21):2010–2021. [PMID:29791828](https://pubmed.ncbi.nlm.nih.gov/29791828)
 
-7. Garcia D, Erkan D. **Diagnosis and Management of the Antiphospholipid Syndrome.** N Engl J Med. 2018;378(21):2010–2021. [PMID:29791828](https://pubmed.ncbi.nlm.nih.gov/29791828)
+7. Pengo V, et al. **Clinical course of high-risk patients diagnosed with antiphospholipid syndrome.** J Thromb Haemost. 2010;8(2):237–242. [PMID:19874470](https://pubmed.ncbi.nlm.nih.gov/19874470)
 
-8. Schreiber K, et al. **Antiphospholipid syndrome.** Nat Rev Dis Primers. 2018;4:17103. [PMID:29321641](https://pubmed.ncbi.nlm.nih.gov/29321641)
+8. Pengo V, et al. **Incidence of a first thromboembolic event in asymptomatic carriers of high-risk antiphospholipid antibody profile: a multicenter prospective study.** Blood. 2011;118(17):4714–4718. [PMID:21765019](https://pubmed.ncbi.nlm.nih.gov/21765019)
 
-9. Ruiz-Irastorza G, et al. **Antiphospholipid syndrome.** Lancet. 2010;376(9751):1498–1509. [PMID:20822807](https://pubmed.ncbi.nlm.nih.gov/20822807)
+9. Khamashta MA, et al. **The management of thrombosis in the antiphospholipid-antibody syndrome.** N Engl J Med. 1995;332(15):993–997. [PMID:7885428](https://pubmed.ncbi.nlm.nih.gov/7885428)
 
-10. Unlu O, et al. **The Impact of Systemic Lupus Erythematosus on the Clinical Phenotype of Antiphospholipid Antibody-Positive Patients.** Arthritis Care Res (Hoboken). 2019;71(1):134–141. [PMID:29669399](https://pubmed.ncbi.nlm.nih.gov/29669399)
+10. Yelnik CM, et al. **Thrombosis recurrence and major bleeding in non-anticoagulated thrombotic antiphospholipid syndrome patients: Prospective study from antiphospholipid syndrome alliance for clinical trials and international networking (APS ACTION) clinical database and repository.** Semin Arthritis Rheum. 2024;65:152347. [PMID:38185079](https://pubmed.ncbi.nlm.nih.gov/38185079)
 
-11. Serrano R, et al. **Long-term follow-up of antiphospholipid syndrome: real-life experience from a single center.** Lupus. 2020;29(9):1050–1059. [PMID:32536318](https://pubmed.ncbi.nlm.nih.gov/32536318)
-
-### Calibration — untreated hazard
-
-12. **Pengo V, et al. Incidence of a first thromboembolic event in asymptomatic carriers of high-risk antiphospholipid antibody profile: a multicenter prospective study.** Blood. 2011;118(17):4714–4718. [PMID:21765019](https://pubmed.ncbi.nlm.nih.gov/21765019)
-    *Model target: 5.3 first events per 100 patient-years and 37.1 % at 10 years in untreated triple-positive carriers; male sex HR 4.4 and additional VTE risk factors HR 3.3 enter the model as FMALE and FVTERF.*
-
-13. **Pengo V, et al. Clinical course of high-risk patients diagnosed with antiphospholipid syndrome.** J Thromb Haemost. 2010;8(2):237–242. [PMID:19874470](https://pubmed.ncbi.nlm.nih.gov/19874470)
-    *Cumulative thromboembolism 12.2 % at 1 y, 26.1 % at 5 y, 44.2 % at 10 y in a referral cohort mostly on oral anticoagulants, with HR 2.4 for patients off anticoagulation. The model does not reach the on-anticoagulant rate of this cohort; see the validation report.*
-
-14. Yelnik CM, et al. **Thrombosis recurrence and major bleeding in non-anticoagulated thrombotic antiphospholipid syndrome patients: Prospective study from antiphospholipid syndrome alliance for clinical trials and international networking (APS ACTION) registry.** Semin Arthritis Rheum. 2024;65:152347. [PMID:38185079](https://pubmed.ncbi.nlm.nih.gov/38185079)
+11. Pengo V, et al. **Correct laboratory approach to APS diagnosis and monitoring.** Autoimmun Rev. 2013;12(8):832–834. [PMID:23219767](https://pubmed.ncbi.nlm.nih.gov/23219767)
 
 ---
 
-## 2. Pathogenesis — aPL antibodies and β₂-glycoprotein I
+## 2. Pathogenesis — β2-Glycoprotein I, Tissue Factor & the Protein C Pathway
 
-15. de Groot PG, Meijers JCM. **β₂-Glycoprotein I: evolution, structure and function.** J Thromb Haemost. 2011;9(7):1275–1284. [PMID:21535391](https://pubmed.ncbi.nlm.nih.gov/21535391)
+12. de Groot PG, Meijers JCM. **β2-Glycoprotein I: evolution, structure and function.** J Thromb Haemost. 2011;9(7):1275–1284. [PMID:21535391](https://pubmed.ncbi.nlm.nih.gov/21535391)
 
-16. Giannakopoulos B, Krilis SA. **The pathogenesis of the antiphospholipid syndrome.** N Engl J Med. 2013;368(11):1033–1044. [PMID:23484830](https://pubmed.ncbi.nlm.nih.gov/23484830)
+13. Meroni PL, et al. **Pathogenesis of antiphospholipid syndrome: understanding the antibodies.** Nat Rev Rheumatol. 2011;7(6):330–339. [PMID:21556027](https://pubmed.ncbi.nlm.nih.gov/21556027)
 
-17. Meroni PL, et al. **Pathogenesis of antiphospholipid syndrome: understanding the antibodies.** Nat Rev Rheumatol. 2011;7(6):330–339. [PMID:21556027](https://pubmed.ncbi.nlm.nih.gov/21556027)
+14. Giannakopoulos B, Krilis SA. **The pathogenesis of the antiphospholipid syndrome.** N Engl J Med. 2013;368(11):1033–1044. [PMID:23484830](https://pubmed.ncbi.nlm.nih.gov/23484830)
 
-18. de Laat B, et al. **Correlation between antiphospholipid antibodies that recognize domain I of β2-glycoprotein I and a reduction in the anticoagulant activity of annexin A5.** Blood. 2007;109(4):1490–1494. [PMID:17053060](https://pubmed.ncbi.nlm.nih.gov/17053060)
+15. Dobado-Berrios PM, et al. **Increased levels of tissue factor mRNA in mononuclear blood cells of patients with primary antiphospholipid syndrome.** Thromb Haemost. 1999;82(6):1578–1582. [PMID:10613637](https://pubmed.ncbi.nlm.nih.gov/10613637)
 
-19. Grossi C, et al. **Anti-β2GPI IgG display a broad reactivity against different β2GPI domains beyond domain 1: results from the APS ACTION and multi-center Italian cohorts.** Front Immunol. 2026;17:1809192. [PMID:42148145](https://pubmed.ncbi.nlm.nih.gov/42148145)
+16. Müller-Calleja N, et al. **Targeting the tissue factor coagulation initiation complex prevents antiphospholipid antibody development.** Blood. 2024;143(12):1167–1180. [PMID:38142429](https://pubmed.ncbi.nlm.nih.gov/38142429)
 
-20. Tohidi-Esfahani I, et al. **Prevalence and prognostic value of activated protein C resistance and anti-protein C antibodies in patients with aPLs: an APS ACTION Registry study.** Rheumatology (Oxford). 2026;65. [PMID:42287725](https://pubmed.ncbi.nlm.nih.gov/42287725)
+17. Raschi E, et al. **Role of the MyD88 transduction signaling pathway in endothelial activation by antiphospholipid antibodies.** Blood. 2003;101(9):3495–3500. [PMID:12531807](https://pubmed.ncbi.nlm.nih.gov/12531807)
 
----
+18. Pierangeli SS, et al. **Toll-like receptor and antiphospholipid mediated thrombosis: in vivo studies.** Ann Rheum Dis. 2007;66(10):1327–1333. [PMID:17261530](https://pubmed.ncbi.nlm.nih.gov/17261530)
 
-## 3. The annexin A5 shield
+19. Rand JH. **Antiphospholipid antibody-mediated disruption of the annexin-V antithrombotic shield: a thrombogenic mechanism for the antiphospholipid syndrome.** J Autoimmun. 2000;15(2):107–111. [PMID:10968894](https://pubmed.ncbi.nlm.nih.gov/10968894)
 
-21. **Rand JH, et al. Pregnancy loss in the antiphospholipid-antibody syndrome — a possible thrombogenic mechanism.** N Engl J Med. 1997;337(3):154–160. [PMID:9219701](https://pubmed.ncbi.nlm.nih.gov/9219701)
-    *Source of the model's ANX state: aPL strip the annexin A5 anticoagulant shield from anionic phospholipid surfaces.*
+20. Rand JH, et al. **Human monoclonal antiphospholipid antibodies disrupt the annexin A5 anticoagulant crystal shield on phospholipid bilayers: evidence from atomic force microscopy and functional assay.** Am J Pathol. 2003;163(3):1193–1200. [PMID:12937161](https://pubmed.ncbi.nlm.nih.gov/12937161)
 
-22. Rand JH, et al. **Resistance to annexin A5 anticoagulant activity: a thrombogenic mechanism for the antiphospholipid syndrome.** Lupus. 2008;17(10):922–930. [PMID:18827057](https://pubmed.ncbi.nlm.nih.gov/18827057)
+21. Noordermeer T, et al. **Anti-β2-glycoprotein I and anti-prothrombin antibodies cause lupus anticoagulant through different mechanisms of action.** J Thromb Haemost. 2021;19(4):1018–1028. [PMID:33421291](https://pubmed.ncbi.nlm.nih.gov/33421291)
 
-23. **Rand JH, et al. Hydroxychloroquine protects the annexin A5 anticoagulant shield from disruption by antiphospholipid antibodies: evidence for a novel effect for an old antimalarial drug.** Blood. 2010;115(11):2292–2299. [PMID:19965621](https://pubmed.ncbi.nlm.nih.gov/19965621)
-    *Source of FANX_H: hydroxychloroquine restores part of the shield.*
+22. Noordermeer T, et al. **Anti-β2-glycoprotein I and anti-phosphatidylserine/prothrombin antibodies interfere with cleavage of factor V(a) by activated protein C.** J Thromb Haemost. 2023;21(9):2509–2518. [PMID:37290588](https://pubmed.ncbi.nlm.nih.gov/37290588)
 
-24. Wu XX, et al. **Hydroxychloroquine reduces binding of antiphospholipid antibodies to syncytiotrophoblasts and restores annexin A5 expression.** Am J Obstet Gynecol. 2011;205(6):576.e7–14. [PMID:21871597](https://pubmed.ncbi.nlm.nih.gov/21871597)
+23. Pengo V, et al. **Interaction between Antiphospholipid Antibodies and Protein C Anticoagulant Pathway: A Narrative Review.** Semin Thromb Hemost. 2022;48(8):971–977. [PMID:35021251](https://pubmed.ncbi.nlm.nih.gov/35021251)
 
-25. Wolgast LR, et al. **Reduction of annexin A5 anticoagulant ratio identifies antiphospholipid antibody-positive patients with adverse clinical outcomes.** J Thromb Haemost. 2017;15(7):1412–1421. [PMID:28393472](https://pubmed.ncbi.nlm.nih.gov/28393472)
+24. Efthymiou M, et al. **Comparison of Acquired Activated Protein C Resistance, Using the CAT and ST-Genesia Analysers and Three Thrombin Generation Methods, in APS and SLE Patients.** J Clin Med. 2021;11(1):69. [PMID:35011808](https://pubmed.ncbi.nlm.nih.gov/35011808)
 
 ---
 
-## 4. Complement
+## 3. Complement Activation & Neutrophil Extracellular Traps
 
-26. **Pierangeli SS, et al. Requirement of activation of complement C3 and C5 for antiphospholipid antibody-mediated thrombophilia.** Arthritis Rheum. 2005;52(7):2120–2124. [PMID:15986360](https://pubmed.ncbi.nlm.nih.gov/15986360)
+25. Girardi G, et al. **Heparin prevents antiphospholipid antibody-induced fetal loss by inhibiting complement activation.** Nat Med. 2004;10(11):1222–1226. [PMID:15489858](https://pubmed.ncbi.nlm.nih.gov/15489858)
 
-27. **Holers VM, et al. Complement C3 activation is required for antiphospholipid antibody-induced fetal loss.** J Exp Med. 2002;195(2):211–220. [PMID:11805148](https://pubmed.ncbi.nlm.nih.gov/11805148)
+26. Girardi G, et al. **Complement C5a receptors and neutrophils mediate fetal injury in the antiphospholipid syndrome.** J Clin Invest. 2003;112(11):1644–1654. [PMID:14660741](https://pubmed.ncbi.nlm.nih.gov/14660741)
 
-28. **Girardi G, et al. Complement C5a receptors and neutrophils mediate fetal injury in the antiphospholipid syndrome.** J Clin Invest. 2003;112(11):1644–1654. [PMID:14660741](https://pubmed.ncbi.nlm.nih.gov/14660741)
-    *Source of the obstetric module: injury is C5a-driven and neutrophil-mediated, not a placental clot.*
+27. Holers VM, et al. **Complement C3 activation is required for antiphospholipid antibody-induced fetal loss.** J Exp Med. 2002;195(2):211–220. [PMID:11805148](https://pubmed.ncbi.nlm.nih.gov/11805148)
 
-29. **Girardi G, et al. Heparin prevents antiphospholipid antibody-induced fetal loss by inhibiting complement activation.** Nat Med. 2004;10(11):1222–1226. [PMID:15489858](https://pubmed.ncbi.nlm.nih.gov/15489858)
-    *Source of KHEP_C: heparin rescues pregnancy by inhibiting complement, not by anticoagulation.*
+28. Redecha P, et al. **Tissue factor: a link between C5a and neutrophil activation in antiphospholipid antibody induced fetal injury.** Blood. 2007;110(7):2423–2431. [PMID:17536017](https://pubmed.ncbi.nlm.nih.gov/17536017)
 
-30. **Redecha P, et al. Tissue factor: a link between C5a and neutrophil activation in antiphospholipid antibody induced fetal injury.** Blood. 2007;110(7):2423–2431. [PMID:17536017](https://pubmed.ncbi.nlm.nih.gov/17536017)
-    *(v1 cited this as PMID 18663141, which is a mouse meiosis paper.)*
+29. Redecha P, et al. **Neutrophil activation by the tissue factor/Factor VIIa/PAR2 axis mediates fetal death in a mouse model of antiphospholipid syndrome.** J Clin Invest. 2008;118(10):3453–3461. [PMID:18802482](https://pubmed.ncbi.nlm.nih.gov/18802482)
 
-31. Salmon JE, Girardi G. **The role of complement in the antiphospholipid syndrome.** Curr Dir Autoimmun. 2004;7:133–148. [PMID:14719378](https://pubmed.ncbi.nlm.nih.gov/14719378)
+30. Salmon JE, Girardi G, Holers VM. **Activation of complement mediates antiphospholipid antibody-induced pregnancy loss.** Lupus. 2003;12(7):535–538. [PMID:12892394](https://pubmed.ncbi.nlm.nih.gov/12892394)
 
-32. Erkan D, et al. **The Role of Complement Inhibition in Thrombotic Angiopathies and Antiphospholipid Syndrome.** Turk J Haematol. 2016;33(1):1–7. [PMID:27020721](https://pubmed.ncbi.nlm.nih.gov/27020721)
+31. Breen KA, et al. **Complement activation in patients with isolated antiphospholipid antibodies or primary antiphospholipid syndrome.** Thromb Haemost. 2012;107(3):423–429. [PMID:22234447](https://pubmed.ncbi.nlm.nih.gov/22234447)
 
-33. Bertolaccini ML, et al. **Complement inhibition by hydroxychloroquine prevents placental and fetal brain abnormalities in antiphospholipid syndrome.** J Autoimmun. 2016;75:30–38. [PMID:27160365](https://pubmed.ncbi.nlm.nih.gov/27160365)
+32. Oku K, et al. **Complement and thrombosis in the antiphospholipid syndrome.** Autoimmun Rev. 2016;15(10):1001–1004. [PMID:27485012](https://pubmed.ncbi.nlm.nih.gov/27485012)
 
-34. Kolev M, et al. **Diapedesis-Induced Integrin Signaling via LFA-1 Facilitates Tissue Immunity by Inducing Intrinsic Complement C3 Expression in Immune Cells.** Immunity. 2020;52(3):513–527.e8. [PMID:32187519](https://pubmed.ncbi.nlm.nih.gov/32187519)
+33. Venturelli V, et al. **Can complement activation be the missing link in antiphospholipid syndrome?** Rheumatology (Oxford). 2024;63(12):3243–3254. [PMID:38483257](https://pubmed.ncbi.nlm.nih.gov/38483257)
 
----
+34. Yalavarthi S, et al. **Release of neutrophil extracellular traps by neutrophils stimulated with antiphospholipid antibodies: a newly identified mechanism of thrombosis in the antiphospholipid syndrome.** Arthritis Rheumatol. 2015;67(11):2990–3003. [PMID:26097119](https://pubmed.ncbi.nlm.nih.gov/26097119)
 
-## 5. Cell-surface activation — platelets, monocytes, endothelium, NETs
+35. Zuo Y, et al. **Anti-Neutrophil Extracellular Trap Antibodies and Impaired Neutrophil Extracellular Trap Degradation in Antiphospholipid Syndrome.** Arthritis Rheumatol. 2020;72(12):2130–2135. [PMID:32729667](https://pubmed.ncbi.nlm.nih.gov/32729667)
 
-35. **Urbanus RT, et al. Platelet activation by dimeric β2-glycoprotein I requires signaling via both glycoprotein Ibα and apolipoprotein E receptor 2′.** J Thromb Haemost. 2008;6(8):1405–1412. [PMID:18485085](https://pubmed.ncbi.nlm.nih.gov/18485085)
-    *Source of the platelet arm (EPLT): the receptors that carry it.*
+36. Zuo Y, et al. **Anti-Neutrophil Extracellular Trap Antibodies in Antiphospholipid Antibody-Positive Patients: Results From the Antiphospholipid Syndrome Alliance for Clinical Trials and InternatiOnal Networking Clinical Database and Repository.** Arthritis Rheumatol. 2023;75(8):1407–1414. [PMID:36862141](https://pubmed.ncbi.nlm.nih.gov/36862141)
 
-36. Pennings MTT, et al. **Platelet adhesion to dimeric β-glycoprotein I under conditions of flow is mediated by at least two receptors: glycoprotein Ibα and apolipoprotein E receptor 2′.** J Thromb Haemost. 2007;5(2):369–377. [PMID:17096706](https://pubmed.ncbi.nlm.nih.gov/17096706)
+37. Ali RA, et al. **Defibrotide Inhibits Antiphospholipid Antibody-Mediated Neutrophil Extracellular Trap Formation and Venous Thrombosis.** Arthritis Rheumatol. 2022;74(5):902–907. [PMID:34725956](https://pubmed.ncbi.nlm.nih.gov/34725956)
 
-37. Vega-Ostertag M, et al. **Intracellular events in platelet activation induced by antiphospholipid antibodies in the presence of low doses of thrombin.** Arthritis Rheum. 2004;50(9):2911–2919. [PMID:15457460](https://pubmed.ncbi.nlm.nih.gov/15457460)
-
-38. **López-Pedrera C, et al. Antiphospholipid antibodies from patients with the antiphospholipid syndrome induce monocyte tissue factor expression through the simultaneous activation of NF-κB/Rel proteins via the p38 MAPK pathway.** Arthritis Rheum. 2006;54(1):301–311. [PMID:16385547](https://pubmed.ncbi.nlm.nih.gov/16385547)
-    *Source of the MTF state.*
-
-39. López-Pedrera C, et al. **Antiphospholipid syndrome and tissue factor: a thrombotic couple.** Lupus. 2006;15(3):161–166. [PMID:16634370](https://pubmed.ncbi.nlm.nih.gov/16634370)
-
-40. Manukyan G, et al. **Anti-domain 1 β2 glycoprotein antibodies increase expression of tissue factor on monocytes and activate NK Cells and CD8+ cells in vitro.** Auto Immun Highlights. 2020;11(1):5. [PMID:32127041](https://pubmed.ncbi.nlm.nih.gov/32127041)
-
-41. **Meng H, et al. In Vivo Role of Neutrophil Extracellular Traps in Antiphospholipid Antibody-Mediated Venous Thrombosis.** Arthritis Rheumatol. 2017;69(3):655–667. [PMID:27696751](https://pubmed.ncbi.nlm.nih.gov/27696751)
-    *Source of the NET state and its weight in the arterial arm.*
-
-42. Knight JS, et al. **Activated signature of antiphospholipid syndrome neutrophils reveals potential therapeutic target.** JCI Insight. 2017;2(18):e93897. [PMID:28931754](https://pubmed.ncbi.nlm.nih.gov/28931754)
-
-43. Ali RA, et al. **Adenosine receptor agonism protects against NETosis and thrombosis in antiphospholipid syndrome.** Nat Commun. 2019;10(1):1916. [PMID:31015489](https://pubmed.ncbi.nlm.nih.gov/31015489)
-
-44. Ali RA, et al. **Defibrotide Inhibits Antiphospholipid Antibody-Mediated Neutrophil Extracellular Trap Formation and Venous Thrombosis.** Arthritis Rheumatol. 2022;74(5):902–907. [PMID:34725956](https://pubmed.ncbi.nlm.nih.gov/34725956)
-
-45. Kmeťová K, et al. **Interaction of the antiphospholipid syndrome autoantigen beta-2 glycoprotein I with DNA and neutrophil extracellular traps.** Clin Immunol. 2023;255:109714. [PMID:37527733](https://pubmed.ncbi.nlm.nih.gov/37527733)
-
-46. Pine A, et al. **A proteomic map of thromboinflammatory signatures in antiphospholipid syndrome: results from APS ACTION.** Front Immunol. 2025;16:1676578. [PMID:41181143](https://pubmed.ncbi.nlm.nih.gov/41181143)
-
-47. López-Pedrera C, et al. **Global effects of fluvastatin on the prothrombotic status of patients with antiphospholipid syndrome.** Ann Rheum Dis. 2011;70(4):675–682. [PMID:21173016](https://pubmed.ncbi.nlm.nih.gov/21173016)
+38. Tambralli A, et al. **Neutrophil glucose flux as a therapeutic target in antiphospholipid syndrome.** J Clin Invest. 2024;134(15):e169893. [PMID:38869951](https://pubmed.ncbi.nlm.nih.gov/38869951)
 
 ---
 
-## 6. Warfarin — intensity and outcome
+## 4. Platelet Activation & Thrombocytopenia
 
-48. **Khamashta MA, et al. The management of thrombosis in the antiphospholipid-antibody syndrome.** N Engl J Med. 1995;332(15):993–997. [PMID:7885428](https://pubmed.ncbi.nlm.nih.gov/7885428)
-    *Model targets: recurrence 0.013/patient-year on high-intensity warfarin, 0.23 on low-intensity warfarin and 0.18 on aspirin alone.*
+39. Urbanus RT, et al. **Platelet activation by dimeric beta2-glycoprotein I requires signaling via both glycoprotein Ibalpha and apolipoprotein E receptor 2'.** J Thromb Haemost. 2008;6(8):1405–1412. [PMID:18485085](https://pubmed.ncbi.nlm.nih.gov/18485085)
 
-49. **Crowther MA, et al. A comparison of two intensities of warfarin for the prevention of recurrent thrombosis in patients with the antiphospholipid antibody syndrome.** N Engl J Med. 2003;349(12):1133–1138. [PMID:13679527](https://pubmed.ncbi.nlm.nih.gov/13679527)
-    *Model target: 3.4 % recurrence at INR 2.0–3.0 vs 10.7 % at INR 3.1–4.0 over a mean 2.7 years — no advantage from high intensity.*
+40. Lutters BC, et al. **Dimers of beta 2-glycoprotein I increase platelet deposition to collagen via interaction with phospholipids and the apolipoprotein E receptor 2'.** J Biol Chem. 2003;278(36):33831–33838. [PMID:12807892](https://pubmed.ncbi.nlm.nih.gov/12807892)
 
-50. **Finazzi G, et al. A randomized clinical trial of high-intensity warfarin vs. conventional antithrombotic therapy for the prevention of recurrent thrombosis in patients with the antiphospholipid syndrome (WAPS).** J Thromb Haemost. 2005;3(5):848–853. [PMID:15869575](https://pubmed.ncbi.nlm.nih.gov/15869575)
-    *Model target: 11.1 % (INR 3.0–4.5) vs 5.5 % (standard) over a median 3.6 years.*
+41. Pennings MT, et al. **Platelet adhesion to dimeric beta-glycoprotein I under conditions of flow is mediated by at least two receptors: glycoprotein Ibalpha and apolipoprotein E receptor 2'.** J Thromb Haemost. 2007;5(2):369–377. [PMID:17096706](https://pubmed.ncbi.nlm.nih.gov/17096706)
 
-51. **Hamberg AK, et al. A PK-PD model for predicting the impact of age, CYP2C9, and VKORC1 genotype on individualization of warfarin therapy.** Clin Pharmacol Ther. 2007;81(4):529–538. [PMID:17301738](https://pubmed.ncbi.nlm.nih.gov/17301738)
-    *Structure of the warfarin arm: concentration → inhibition of vitamin-K-dependent factor synthesis → INR, with genotype as a sensitivity term (WARFSENS).*
+42. Tohidi-Esfahani I, et al. **Platelets and Thrombotic Antiphospholipid Syndrome.** J Clin Med. 2024;13(3):741. [PMID:38337435](https://pubmed.ncbi.nlm.nih.gov/38337435)
 
-52. Hamberg AK, et al. **A pharmacometric model describing the relationship between warfarin dose and INR response with respect to variations in CYP2C9, VKORC1, and age.** Clin Pharmacol Ther. 2010;87(6):727–734. [PMID:20410877](https://pubmed.ncbi.nlm.nih.gov/20410877)
+43. Pontara E, et al. **Thrombocytopenia in high-risk patients with antiphospholipid syndrome.** J Thromb Haemost. 2018;16(3):529–532. [PMID:29316193](https://pubmed.ncbi.nlm.nih.gov/29316193)
+
+44. Gamal S, et al. **Thrombocytopenia in a cohort of primary and secondary antiphospholipid syndrome patients: Relation to clinical, laboratory manifestations and damage index.** Arch Rheumatol. 2022;37(2):252–260. [PMID:36017208](https://pubmed.ncbi.nlm.nih.gov/36017208)
 
 ---
 
-## 7. Direct oral anticoagulants — the arterial failure
+## 5. Thrombin Generation & Anticoagulant Pharmacodynamics in APS
 
-53. **Pengo V, et al. Rivaroxaban vs warfarin in high-risk patients with antiphospholipid syndrome.** Blood. 2018;132(13):1365–1371. [PMID:30002145](https://pubmed.ncbi.nlm.nih.gov/30002145)
-    *TRAPS. Model targets: over a mean 569 days, 7/59 (12 %) thromboembolic events on rivaroxaban — 4 strokes and 3 myocardial infarctions, no venous events — against 0/61 on warfarin. (v1 cited PMID 30145981, a different paper.)*
+45. Cohen H, et al. **Monitoring of anticoagulation in thrombotic antiphospholipid syndrome.** J Thromb Haemost. 2021;19(4):892–908. [PMID:33325604](https://pubmed.ncbi.nlm.nih.gov/33325604)
 
-54. Pengo V, et al. **Trial of Rivaroxaban in AntiPhospholipid Syndrome (TRAPS): Two-year outcomes after the study closure.** J Thromb Haemost. 2021;19(2):531–535. [PMID:33128325](https://pubmed.ncbi.nlm.nih.gov/33128325)
+46. Ninivaggi M, et al. **Recommendations for the measurement of thrombin generation: Communication from the ISTH SSC Subcommittee on Lupus Anticoagulant/Antiphospholipid Antibodies.** J Thromb Haemost. 2021;19(5):1372–1378. [PMID:33880866](https://pubmed.ncbi.nlm.nih.gov/33880866)
 
-55. **Cohen H, et al. Rivaroxaban versus warfarin to treat patients with thrombotic antiphospholipid syndrome, with or without systemic lupus erythematosus (RAPS): a randomised, controlled, open-label, phase 2/3, non-inferiority trial.** Lancet Haematol. 2016;3(9):e426–e436. [PMID:27570089](https://pubmed.ncbi.nlm.nih.gov/27570089)
-    *Model targets at day 42: ETP 1086 nM·min on rivaroxaban vs 548 on warfarin, peak thrombin 56 vs 86 nM. (v1 cited PMID 27470973.)*
+47. de Laat-Kremers RMW, et al. **Deciphered coagulation profile to diagnose the antiphospholipid syndrome using artificial intelligence.** Thromb Res. 2021;203:142–151. [PMID:34022673](https://pubmed.ncbi.nlm.nih.gov/34022673)
 
-56. Cohen H, et al. **Rivaroxaban in antiphospholipid syndrome (RAPS) protocol.** Lupus. 2015;24(10):1087–1094. [PMID:25940537](https://pubmed.ncbi.nlm.nih.gov/25940537)
+48. de Laat-Kremers RMW, et al. **A thrombin-driven neural net diagnoses the antiphospholipid syndrome without the need for interruption of anticoagulation.** Blood Adv. 2024;8(4):936–946. [PMID:38163323](https://pubmed.ncbi.nlm.nih.gov/38163323)
 
-57. **Ordi-Ros J, et al. Rivaroxaban Versus Vitamin K Antagonist in Antiphospholipid Syndrome: A Randomized Noninferiority Trial.** Ann Intern Med. 2019;171(10):685–694. [PMID:31610549](https://pubmed.ncbi.nlm.nih.gov/31610549)
-    *Model targets over 3 years: recurrent thrombosis 11.6 % (rivaroxaban) vs 6.3 % (VKA); stroke 9 events vs 0.*
-
-58. **Woller SC, et al. Apixaban compared with warfarin to prevent thrombosis in thrombotic antiphospholipid syndrome: a randomized trial.** Blood Adv. 2022;6(6):1661–1670. [PMID:34662890](https://pubmed.ncbi.nlm.nih.gov/34662890)
-    *ASTRO-APS. Stroke in 6/23 on apixaban vs 0/25 on warfarin.*
-
-59. Woller SC, et al. **Apixaban for the Secondary Prevention of Thrombosis Among Patients With Antiphospholipid Syndrome: Study Rationale and Design (ASTRO-APS).** Clin Appl Thromb Hemost. 2016;22(3):239–247. [PMID:26566669](https://pubmed.ncbi.nlm.nih.gov/26566669)
-    *(v1 cited PMID 26865073, a thalassaemia epidemiology paper.)*
-
-60. Dufrost V, et al. **Increased risk of thrombosis in antiphospholipid syndrome patients treated with direct oral anticoagulants. Results from an international patient-level data meta-analysis.** Autoimmun Rev. 2018;17(10):1011–1021. [PMID:30103045](https://pubmed.ncbi.nlm.nih.gov/30103045)
-
-61. Zuily S, et al. **Use of direct oral anticoagulants in patients with thrombotic antiphospholipid syndrome: Guidance from the Scientific and Standardization Committee of the ISTH.** J Thromb Haemost. 2020;18(9):2126–2137. [PMID:32881337](https://pubmed.ncbi.nlm.nih.gov/32881337)
-
-62. Nicoletto M, et al. **Direct oral anticoagulants vs vitamin K antagonists in patients with single- or double-positive antiphospholipid syndrome: a systematic review and meta-analysis.** Pol Arch Intern Med. 2025;135. [PMID:40370130](https://pubmed.ncbi.nlm.nih.gov/40370130)
+49. Foret T, et al. **Activated Protein C Sensitivity Assessed with Thrombin Generation Assay in Antiphospholipid Syndrome Women: Results from Two French Cohorts.** Thromb Haemost. 2026. [PMID:41605424](https://pubmed.ncbi.nlm.nih.gov/41605424)
 
 ---
 
-## 8. Drug pharmacokinetics
+## 6. Clinical Trials of Antithrombotic Therapy
 
-63. **Mueck W, et al. Clinical pharmacokinetic and pharmacodynamic profile of rivaroxaban.** Clin Pharmacokinet. 2014;53(1):1–16. [PMID:23999929](https://pubmed.ncbi.nlm.nih.gov/23999929)
-    *Rivaroxaban CL, V, Cmax and trough on 20 mg once daily.*
+50. Pengo V, et al. **Rivaroxaban vs warfarin in high-risk patients with antiphospholipid syndrome.** Blood. 2018;132(13):1365–1371. [PMID:30002145](https://pubmed.ncbi.nlm.nih.gov/30002145)
 
-64. Stampfuss J, et al. **The effect of food on the absorption and pharmacokinetics of rivaroxaban.** Int J Clin Pharmacol Ther. 2013;51(7):549–561. [PMID:23458226](https://pubmed.ncbi.nlm.nih.gov/23458226)
+51. Cohen H, et al. **Rivaroxaban versus warfarin to treat patients with thrombotic antiphospholipid syndrome, with or without systemic lupus erythematosus (RAPS): a randomised, controlled, open-label, phase 2/3, non-inferiority trial.** Lancet Haematol. 2016;3(9):e426–e436. [PMID:27570089](https://pubmed.ncbi.nlm.nih.gov/27570089)
 
-65. Kubitza D, et al. **Safety, pharmacodynamics, and pharmacokinetics of BAY 59-7939 — an oral, direct Factor Xa inhibitor — after multiple dosing in healthy male subjects.** Eur J Clin Pharmacol. 2005;61(12):873–880. [PMID:16328038](https://pubmed.ncbi.nlm.nih.gov/16328038)
+52. Ordi-Ros J, et al. **Rivaroxaban Versus Vitamin K Antagonist in Antiphospholipid Syndrome: A Randomized Noninferiority Trial.** Ann Intern Med. 2019;171(10):685–694. [PMID:31610549](https://pubmed.ncbi.nlm.nih.gov/31610549)
 
-66. **Frydman AM, et al. The antithrombotic activity and pharmacokinetics of enoxaparine, a low molecular weight heparin, in humans given single subcutaneous doses of 20 to 80 mg.** J Clin Pharmacol. 1988;28(7):609–618. [PMID:2851016](https://pubmed.ncbi.nlm.nih.gov/2851016)
-    *Anti-Xa peak at 3–4 h, terminal half-life ≈ 4 h, apparent volume ≈ 7 L, clearance ≈ 1.25 L/h.*
+53. Woller SC, et al. **Apixaban compared with warfarin to prevent thrombosis in thrombotic antiphospholipid syndrome: a randomized trial.** Blood Adv. 2022;6(6):1661–1670. [PMID:34662890](https://pubmed.ncbi.nlm.nih.gov/34662890)
 
-67. Collignon F, et al. **Comparison of the pharmacokinetic profiles of three low molecular mass heparins — dalteparin, enoxaparin and nadroparin — administered subcutaneously in healthy volunteers.** Thromb Haemost. 1995;73(4):630–640. [PMID:7495071](https://pubmed.ncbi.nlm.nih.gov/7495071)
+54. Woller SC, et al. **Apixaban for the Secondary Prevention of Thrombosis Among Patients With Antiphospholipid Syndrome: Study Rationale and Design (ASTRO-APS).** Clin Appl Thromb Hemost. 2016;22(3):239–247. [PMID:26566669](https://pubmed.ncbi.nlm.nih.gov/26566669)
 
-68. **Tett SE, et al. Bioavailability of hydroxychloroquine tablets in healthy volunteers.** Br J Clin Pharmacol. 1989;27(6):771–779. [PMID:2757893](https://pubmed.ncbi.nlm.nih.gov/2757893)
-    *Oral bioavailability 0.74 (BIO_H).*
+55. Crowther MA, et al. **A comparison of two intensities of warfarin for the prevention of recurrent thrombosis in patients with the antiphospholipid antibody syndrome.** N Engl J Med. 2003;349(12):1133–1138. [PMID:13679527](https://pubmed.ncbi.nlm.nih.gov/13679527)
 
-69. McLachlan AJ, et al. **Absorption and in vivo dissolution of hydroxychloroquine in fed subjects assessed using deconvolution techniques.** Br J Clin Pharmacol. 1993;36(5):405–411. [PMID:12959287](https://pubmed.ncbi.nlm.nih.gov/12959287)
+56. Finazzi G, et al. **A randomized clinical trial of high-intensity warfarin vs. conventional antithrombotic therapy for the prevention of recurrent thrombosis in patients with the antiphospholipid syndrome (WAPS).** J Thromb Haemost. 2005;3(5):848–853. [PMID:15869575](https://pubmed.ncbi.nlm.nih.gov/15869575)
 
-70. **Pedersen AK, FitzGerald GA. Dose-related kinetics of aspirin. Presystemic acetylation of platelet cyclooxygenase.** N Engl J Med. 1984;311(19):1206–1211. [PMID:6436696](https://pubmed.ncbi.nlm.nih.gov/6436696)
-    *Structure of the aspirin arm: irreversible acetylation of platelet COX-1, recovery only by platelet turnover, and presystemic acetylation of incoming platelets (FPRESYS).*
+57. Erkan D, et al. **Aspirin for primary thrombosis prevention in the antiphospholipid syndrome: a randomized, double-blind, placebo-controlled trial in asymptomatic antiphospholipid antibody-positive individuals.** Arthritis Rheum. 2007;56(7):2382–2391. [PMID:17599766](https://pubmed.ncbi.nlm.nih.gov/17599766)
 
-71. **Ng CM, et al. Population pharmacokinetics of rituximab (anti-CD20 monoclonal antibody) in rheumatoid arthritis patients during a phase II clinical trial.** J Clin Pharmacol. 2005;45(7):792–801. [PMID:15951469](https://pubmed.ncbi.nlm.nih.gov/15951469)
-    *Two-compartment rituximab disposition.*
+58. Khairani CD, et al. **Direct Oral Anticoagulants vs Vitamin K Antagonists in Patients With Antiphospholipid Syndromes: Meta-Analysis of Randomized Trials.** J Am Coll Cardiol. 2023;81(1):16–30. [PMID:36328154](https://pubmed.ncbi.nlm.nih.gov/36328154)
 
-72. Lee H, et al. **Population pharmacokinetic, pharmacodynamic and efficacy modeling of SB12 (proposed eculizumab biosimilar) and reference eculizumab.** Eur J Clin Pharmacol. 2024;80(9):1325–1338. [PMID:38814441](https://pubmed.ncbi.nlm.nih.gov/38814441)
+59. Arnaud L, et al. **Efficacy of aspirin for the primary prevention of thrombosis in patients with antiphospholipid antibodies: an international and collaborative meta-analysis.** Autoimmun Rev. 2014;13(3):281–291. [PMID:24189281](https://pubmed.ncbi.nlm.nih.gov/24189281)
 
-73. Le Meur Y, et al. **CYP3A5*3 influences sirolimus oral clearance in de novo and stable renal transplant recipients.** Clin Pharmacol Ther. 2006;80(1):51–60. [PMID:16815317](https://pubmed.ncbi.nlm.nih.gov/16815317)
+60. Arnaud L, et al. **Patient-level analysis of five international cohorts further confirms the efficacy of aspirin for the primary prevention of thrombosis in patients with antiphospholipid antibodies.** Autoimmun Rev. 2015;14(3):192–200. [PMID:25461472](https://pubmed.ncbi.nlm.nih.gov/25461472)
 
 ---
 
-## 9. Hydroxychloroquine in APS
+## 7. Drug Pharmacology Used in the PK/PD Sub-Models
 
-74. **Kravvariti E, et al. The effect of hydroxychloroquine on thrombosis prevention and antiphospholipid antibody levels in primary antiphospholipid syndrome: A pilot open label randomized prospective study.** Autoimmun Rev. 2020;19(4):102491. [PMID:32084592](https://pubmed.ncbi.nlm.nih.gov/32084592)
-    *Model targets: thrombosis incidence 0.001 (HCQ + standard care) vs 0.007 (standard care), multivariate HR 0.09, and a slow fall in aPL titres over a mean 2.6 years.*
+61. Hamberg AK, et al. **A PK-PD model for predicting the impact of age, CYP2C9, and VKORC1 genotype on individualization of warfarin therapy.** Clin Pharmacol Ther. 2007;81(4):529–538. [PMID:17301738](https://pubmed.ncbi.nlm.nih.gov/17301738)
 
-75. Schmidt-Tanguy A, et al. **Antithrombotic effects of hydroxychloroquine in primary antiphospholipid syndrome patients.** J Thromb Haemost. 2013;11(10):1927–1929. [PMID:23902281](https://pubmed.ncbi.nlm.nih.gov/23902281)
+62. O'Reilly RA, Aggeler PM. **Studies on coumarin anticoagulant drugs. Initiation of warfarin therapy without a loading dose.** Circulation. 1968;38(1):169–177. [PMID:11712286](https://pubmed.ncbi.nlm.nih.gov/11712286)
 
-76. Sciascia S, et al. **The efficacy of hydroxychloroquine in altering pregnancy outcome in women with antiphospholipid antibodies. Evidence and clinical judgment.** Thromb Haemost. 2016;115(2):285–290. [PMID:26421409](https://pubmed.ncbi.nlm.nih.gov/26421409)
+63. Tripodi A, et al. **Laboratory control of oral anticoagulant treatment by the INR system in patients with the antiphospholipid syndrome and lupus anticoagulant. Results of a collaborative study involving nine commercial thromboplastins.** Br J Haematol. 2001;115(3):672–678. [PMID:11736953](https://pubmed.ncbi.nlm.nih.gov/11736953)
 
-77. Ruiz-Irastorza G, et al. **Clinical efficacy and side effects of antimalarials in systemic lupus erythematosus: a systematic review.** Ann Rheum Dis. 2010;69(1):20–28. [PMID:19103632](https://pubmed.ncbi.nlm.nih.gov/19103632)
+64. Lawrie AS, et al. **Monitoring of oral anticoagulant therapy in lupus anticoagulant positive patients with the anti-phospholipid syndrome.** Br J Haematol. 1997;98(4):887–892. [PMID:9326184](https://pubmed.ncbi.nlm.nih.gov/9326184)
 
----
+65. Moore GW, et al. **Low frequency of elevated prothrombin times in patients with lupus anticoagulants when using a recombinant thromboplastin reagent: implications for dosing and monitoring of oral anticoagulant therapy.** Br J Biomed Sci. 2005;62(1):15–18. [PMID:15816206](https://pubmed.ncbi.nlm.nih.gov/15816206)
 
-## 10. Aspirin for primary prevention
+66. Isert M, et al. **Monitoring anticoagulant therapy with vitamin K antagonists in patients with antiphospholipid syndrome.** Ann Hematol. 2015;94(8):1291–1299. [PMID:25859986](https://pubmed.ncbi.nlm.nih.gov/25859986)
 
-78. **Erkan D, et al. Aspirin for primary thrombosis prevention in the antiphospholipid syndrome: a randomized, double-blind, placebo-controlled trial in asymptomatic antiphospholipid antibody-positive individuals.** Arthritis Rheum. 2007;56(7):2382–2391. [PMID:17599766](https://pubmed.ncbi.nlm.nih.gov/17599766)
-    *APLASA. Model target: 2.75 events per 100 patient-years on aspirin, with no benefit over placebo.*
+67. Crowl A, et al. **Warfarin monitoring in antiphospholipid syndrome and lupus anticoagulant.** Ann Pharmacother. 2014;48(11):1479–1483. [PMID:25104566](https://pubmed.ncbi.nlm.nih.gov/25104566)
 
----
+68. Sanderink GJ, et al. **The pharmacokinetics and pharmacodynamics of enoxaparin in obese volunteers.** Clin Pharmacol Ther. 2002;72(3):308–318. [PMID:12235452](https://pubmed.ncbi.nlm.nih.gov/12235452)
 
-## 11. Obstetric APS
+69. Bruno R, et al. **Population pharmacokinetics and pharmacodynamics of enoxaparin in unstable angina and non-ST-segment elevation myocardial infarction.** Br J Clin Pharmacol. 2003;56(4):407–414. [PMID:12968985](https://pubmed.ncbi.nlm.nih.gov/12968985)
 
-79. **Rai R, et al. Randomised controlled trial of aspirin and aspirin plus heparin in pregnant women with recurrent miscarriage associated with phospholipid antibodies (or antiphospholipid antibodies).** BMJ. 1997;314(7076):253–257. [PMID:9022487](https://pubmed.ncbi.nlm.nih.gov/9022487)
-    *Model targets: live birth 71 % with aspirin + heparin vs 42 % with aspirin alone. (v1 cited PMID 9171197.)*
+70. Kubitza D, et al. **Safety, pharmacodynamics, and pharmacokinetics of BAY 59-7939 — an oral, direct Factor Xa inhibitor — after multiple dosing in healthy male subjects.** Eur J Clin Pharmacol. 2005;61(12):873–880. [PMID:16328318](https://pubmed.ncbi.nlm.nih.gov/16328318)
 
-80. **Kutteh WH. Antiphospholipid antibody-associated recurrent pregnancy loss: treatment with heparin and low-dose aspirin is superior to low-dose aspirin alone.** Am J Obstet Gynecol. 1996;174(5):1584–1589. [PMID:9065133](https://pubmed.ncbi.nlm.nih.gov/9065133)
-    *Live birth 80 % vs 44 %.*
+71. Patrono C, et al. **Clinical pharmacology of platelet cyclooxygenase inhibition.** Circulation. 1985;72(6):1177–1184. [PMID:3933848](https://pubmed.ncbi.nlm.nih.gov/3933848)
 
-81. **Empson M, et al. Prevention of recurrent miscarriage for women with antiphospholipid antibody or lupus anticoagulant.** Cochrane Database Syst Rev. 2005;(2):CD002859. [PMID:15846641](https://pubmed.ncbi.nlm.nih.gov/15846641)
-    *Heparin + aspirin vs aspirin: RR for pregnancy loss 0.46; aspirin alone vs placebo RR 1.05.*
+72. Patrono C, Rocca B. **Low-dose aspirin for the prevention of atherosclerotic cardiovascular disease.** Eur Heart J. 2024;45(27):2362–2376. [PMID:38839268](https://pubmed.ncbi.nlm.nih.gov/38839268)
 
-82. Farquharson RG, et al. **Antiphospholipid syndrome in pregnancy: a randomized, controlled trial of treatment.** Obstet Gynecol. 2002;100(3):408–413. [PMID:12220757](https://pubmed.ncbi.nlm.nih.gov/12220757)
+73. Tett SE, et al. **A dose-ranging study of the pharmacokinetics of hydroxy-chloroquine following intravenous administration to healthy volunteers.** Br J Clin Pharmacol. 1988;26(3):303–313. [PMID:3179169](https://pubmed.ncbi.nlm.nih.gov/3179169)
 
-83. Laskin CA, et al. **Low molecular weight heparin and aspirin for recurrent pregnancy loss: results from the randomized, controlled HepASA Trial.** J Rheumatol. 2009;36(2):279–287. [PMID:19208560](https://pubmed.ncbi.nlm.nih.gov/19208560)
+74. McLachlan AJ, et al. **Disposition of the enantiomers of hydroxychloroquine in patients with rheumatoid arthritis following multiple doses of the racemate.** Br J Clin Pharmacol. 1993;36(1):78–81. [PMID:8373715](https://pubmed.ncbi.nlm.nih.gov/8373715)
 
-84. **Lockshin MD, et al. Prediction of adverse pregnancy outcome by the presence of lupus anticoagulant, but not anticardiolipin antibody, in patients with antiphospholipid antibodies.** Arthritis Rheum. 2012;64(7):2311–2318. [PMID:22275304](https://pubmed.ncbi.nlm.nih.gov/22275304)
-    *PROMISSE. Model target for FLA_OB: adverse pregnancy outcome in 39 % of lupus-anticoagulant-positive women vs 3 % of those without it.*
+75. Costedoat-Chalumeau N, et al. **Low blood concentration of hydroxychloroquine is a marker for and predictor of disease exacerbations in patients with systemic lupus erythematosus.** Arthritis Rheum. 2006;54(10):3284–3290. [PMID:17009263](https://pubmed.ncbi.nlm.nih.gov/17009263)
 
-85. Rai RS, et al. **Antiphospholipid antibodies and β2-glycoprotein-I in 500 women with recurrent miscarriage: results of a comprehensive screening approach.** Hum Reprod. 1995;10(8):2001–2005. [PMID:8567830](https://pubmed.ncbi.nlm.nih.gov/8567830)
+76. Ng CM, et al. **Population pharmacokinetics of rituximab (anti-CD20 monoclonal antibody) in rheumatoid arthritis patients during a phase II clinical trial.** J Clin Pharmacol. 2005;45(7):792–801. [PMID:15951469](https://pubmed.ncbi.nlm.nih.gov/15951469)
 
-86. Viall CA, Chamley LW. **Histopathology in the placentae of women with antiphospholipid antibodies: A systematic review of the literature.** Autoimmun Rev. 2015;14(5):446–471. [PMID:25620498](https://pubmed.ncbi.nlm.nih.gov/25620498)
+77. Peffault de Latour R, et al. **Assessing complement blockade in patients with paroxysmal nocturnal hemoglobinuria receiving eculizumab.** Blood. 2015;125(5):775–783. [PMID:25477495](https://pubmed.ncbi.nlm.nih.gov/25477495)
 
-87. Andreoli L, et al. **EULAR recommendations for women's health and the management of family planning, assisted reproduction, pregnancy and menopause in patients with systemic lupus erythematosus and/or antiphospholipid syndrome.** Ann Rheum Dis. 2017;76(3):476–485. [PMID:27457513](https://pubmed.ncbi.nlm.nih.gov/27457513)
+78. Ter Avest M, et al. **Proposal for individualized dosing of eculizumab in atypical haemolytic uraemic syndrome: patient friendly and cost-effective.** Nephrol Dial Transplant. 2023;38(2):362–371. [PMID:35238929](https://pubmed.ncbi.nlm.nih.gov/35238929)
 
-88. Ruffatti A, et al. **Effect of Additional Treatments Combined with Conventional Therapies in Pregnant Patients with High-Risk Antiphospholipid Syndrome: A Multicentre Study.** Thromb Haemost. 2018;118(4):639–646. [PMID:29490410](https://pubmed.ncbi.nlm.nih.gov/29490410)
-
-89. Alijotas-Reig J, et al. **Bleeding and antithrombotic therapy during pregnancy in women with poor aPL-related obstetric outcomes: A survey of 1075 cases from EUROAPS registry.** Eur J Anaesthesiol. 2021;38(9):916–922. [PMID:34397526](https://pubmed.ncbi.nlm.nih.gov/34397526)
+79. Mahalati K, Kahan BD. **Clinical pharmacokinetics of sirolimus.** Clin Pharmacokinet. 2001;40(8):573–585. [PMID:11523724](https://pubmed.ncbi.nlm.nih.gov/11523724)
 
 ---
 
-## 12. B-cell directed therapy
+## 8. Hydroxychloroquine in APS
 
-90. **Erkan D, et al. A pilot open-label phase II trial of rituximab for non-criteria manifestations of antiphospholipid syndrome.** Arthritis Rheum. 2013;65(2):464–471. [PMID:23124321](https://pubmed.ncbi.nlm.nih.gov/23124321)
-    *RITAPS. Model target: rituximab 1000 mg on days 1 and 15 depletes B cells but leaves every patient's LA, aCL and anti-β2GPI positive at 24 and 52 weeks — the reason aPL production is split between CD20+-derived short-lived and CD20-negative long-lived plasma cells. (v1 cited PMID 31270087, a lung-mass case report.)*
+80. Rand JH, et al. **Hydroxychloroquine protects the annexin A5 anticoagulant shield from disruption by antiphospholipid antibodies: evidence for a novel effect for an old antimalarial drug.** Blood. 2010;115(11):2292–2299. [PMID:19965621](https://pubmed.ncbi.nlm.nih.gov/19965621)
 
-91. Yoshizuka R, et al. **Refractory antiphospholipid antibody syndrome-induced thrombocytopaenia successfully treated with rituximab.** Lupus. 2022;31(4):504–507. [PMID:35382632](https://pubmed.ncbi.nlm.nih.gov/35382632)
+81. Wu XX, et al. **Hydroxychloroquine reduces binding of antiphospholipid antibodies to syncytiotrophoblasts and restores annexin A5 expression.** Am J Obstet Gynecol. 2011;205(6):576.e7–576.e14. [PMID:21871597](https://pubmed.ncbi.nlm.nih.gov/21871597)
 
-92. Erton ZB, et al. **Immunosuppression use in primary antiphospholipid antibody-positive patients: Descriptive analysis of the AntiPhospholipid Syndrome Alliance for Clinical Trials and InternatiOnal Networking (APS ACTION) Registry.** Lupus. 2022;31(14):1770–1776. [PMID:36206383](https://pubmed.ncbi.nlm.nih.gov/36206383)
+82. Petri M. **Hydroxychloroquine use in the Baltimore Lupus Cohort: effects on lipids, glucose and thrombosis.** Lupus. 1996;5(Suppl 1):S16–22. [PMID:8803905](https://pubmed.ncbi.nlm.nih.gov/8803905)
 
----
+83. Schmidt-Tanguy A, et al. **Antithrombotic effects of hydroxychloroquine in primary antiphospholipid syndrome patients.** J Thromb Haemost. 2013;11(10):1927–1929. [PMID:23902281](https://pubmed.ncbi.nlm.nih.gov/23902281)
 
-## 13. Catastrophic APS
-
-93. **Rodríguez-Pintó I, et al. Catastrophic antiphospholipid syndrome (CAPS): Descriptive analysis of 500 patients from the International CAPS Registry.** Autoimmun Rev. 2016;15(12):1120–1124. [PMID:27639837](https://pubmed.ncbi.nlm.nih.gov/27639837)
-    *Model targets: 65 % of episodes have a precipitating factor (49 % infection) and mortality is 37 % of episodes. (v1 cited PMID 19328658 and 22981960, neither of which is this paper.)*
-
-94. **López-Benjume B, et al. Eculizumab use in catastrophic antiphospholipid syndrome (CAPS): Descriptive analysis from the "CAPS Registry".** Autoimmun Rev. 2022;21(4):103055. [PMID:35085802](https://pubmed.ncbi.nlm.nih.gov/35085802)
-    *Model target: 29/39 (74.4 %) recovered from the CAPS episode on eculizumab, usually 900 mg weekly ×4 then 1200 mg fortnightly.*
-
-95. Bucciarelli S, et al. **Mortality in the catastrophic antiphospholipid syndrome: causes of death and prognostic factors in a series of 250 patients.** Arthritis Rheum. 2006;54(8):2568–2576. [PMID:16868979](https://pubmed.ncbi.nlm.nih.gov/16868979)
-
-96. Espinosa G, et al. **Morbidity and mortality in the catastrophic antiphospholipid syndrome: pathophysiology, causes of death, and prognostic factors.** Semin Thromb Hemost. 2008;34(3):290–294. [PMID:18720310](https://pubmed.ncbi.nlm.nih.gov/18720310)
+84. Broder A, Putterman C. **Hydroxychloroquine use is associated with lower odds of persistently positive antiphospholipid antibodies and/or lupus anticoagulant in systemic lupus erythematosus.** J Rheumatol. 2013;40(1):30–33. [PMID:22859353](https://pubmed.ncbi.nlm.nih.gov/22859353)
 
 ---
 
-## 14. APS nephropathy and the mTORC pathway
+## 9. B-Cell and Complement-Targeted Therapy
 
-97. **Canaud G, et al. Inhibition of the mTORC pathway in the antiphospholipid syndrome.** N Engl J Med. 2014;371(4):303–312. [PMID:25054716](https://pubmed.ncbi.nlm.nih.gov/25054716)
-    *Model target: 7/10 (70 %) sirolimus-treated kidney-transplant recipients with APS had a functioning allograft at 144 months vs 3/27 (11 %) untreated.*
+85. Erkan D, et al. **A pilot open-label phase II trial of rituximab for non-criteria manifestations of antiphospholipid syndrome.** Arthritis Rheum. 2013;65(2):464–471. [PMID:23124321](https://pubmed.ncbi.nlm.nih.gov/23124321)
 
-98. Canaud G, et al. **AKT2 is essential to maintain podocyte viability and function during chronic kidney disease.** Nat Med. 2013;19(10):1288–1296. [PMID:24056770](https://pubmed.ncbi.nlm.nih.gov/24056770)
+86. Berman H, et al. **Rituximab use in the catastrophic antiphospholipid syndrome: descriptive analysis of the CAPS registry patients receiving rituximab.** Autoimmun Rev. 2013;12(11):1085–1090. [PMID:23777822](https://pubmed.ncbi.nlm.nih.gov/23777822)
 
-99. Dufour I, et al. **mTORC Pathway Activation and Effect of Sirolimus on Native Kidney Antiphospholipid Syndrome Nephropathy: A Case Report.** Am J Kidney Dis. 2020;76(2):288–291. [PMID:31810732](https://pubmed.ncbi.nlm.nih.gov/31810732)
+87. Hiepe F, et al. **Long-lived autoreactive plasma cells drive persistent autoimmune inflammation.** Nat Rev Rheumatol. 2011;7(3):170–178. [PMID:21283146](https://pubmed.ncbi.nlm.nih.gov/21283146)
 
-100. Sciascia S, et al. **Renal involvement in antiphospholipid syndrome.** Nat Rev Nephrol. 2014;10(5):279–289. [PMID:24642799](https://pubmed.ncbi.nlm.nih.gov/24642799)
+88. Lonze BE, et al. **Eculizumab prevents recurrent antiphospholipid antibody syndrome and enables successful renal transplantation.** Am J Transplant. 2014;14(2):459–465. [PMID:24400968](https://pubmed.ncbi.nlm.nih.gov/24400968)
 
-101. Taghavi M, et al. **Antiphospholipid Syndrome and the Kidney.** Kidney Int Rep. 2025;10(11):3757–3772. [PMID:41278338](https://pubmed.ncbi.nlm.nih.gov/41278338)
+89. Shapira I, et al. **Brief report: induction of sustained remission in recurrent catastrophic antiphospholipid syndrome via inhibition of terminal complement with eculizumab.** Arthritis Rheum. 2012;64(8):2719–2723. [PMID:22354668](https://pubmed.ncbi.nlm.nih.gov/22354668)
 
----
+90. Kronbichler A, et al. **Efficacy of eculizumab in a patient with immunoadsorption-dependent catastrophic antiphospholipid syndrome: a case report.** Medicine (Baltimore). 2014;93(26):e143. [PMID:25474424](https://pubmed.ncbi.nlm.nih.gov/25474424)
 
-## 15. Laboratory testing and thrombin generation
+91. van den Hoogen LL, et al. **B-Cells and BAFF in Primary Antiphospholipid Syndrome, Targets for Therapy?** J Clin Med. 2022;12(1):18. [PMID:36614819](https://pubmed.ncbi.nlm.nih.gov/36614819)
 
-102. Devreese KMJ, et al. **Guidance from the Scientific and Standardization Committee for lupus anticoagulant/antiphospholipid antibodies of the ISTH: Update of the guidelines for lupus anticoagulant detection and interpretation.** J Thromb Haemost. 2020;18(11):2828–2839. [PMID:33462974](https://pubmed.ncbi.nlm.nih.gov/33462974)
-
-103. Tripodi A, et al. **Lupus anticoagulant detection in anticoagulated patients. Guidance from the Scientific and Standardization Committee for lupus anticoagulant/antiphospholipid antibodies of the ISTH.** J Thromb Haemost. 2020;18(7):1569–1575. [PMID:32619349](https://pubmed.ncbi.nlm.nih.gov/32619349)
-
-104. Devreese KM, et al. **Testing for antiphospholipid antibodies with solid phase assays: guidance from the SSC of the ISTH.** J Thromb Haemost. 2014;12(5):792–795. [PMID:24589091](https://pubmed.ncbi.nlm.nih.gov/24589091)
-
-105. Ninivaggi M, et al. **Recommendations for the measurement of thrombin generation: Communication from the ISTH SSC Subcommittee on Lupus Anticoagulant/Antiphospholipid Antibodies.** J Thromb Haemost. 2021;19(5):1372–1378. [PMID:33880866](https://pubmed.ncbi.nlm.nih.gov/33880866)
-
-106. Liestøl S, et al. **Activated protein C resistance determined with a thrombin generation-based test is associated with thrombotic events in patients with lupus anticoagulants.** J Thromb Haemost. 2007;5(11):2204–2210. [PMID:17958739](https://pubmed.ncbi.nlm.nih.gov/17958739)
+92. Yun Z, et al. **An update on the biologics for the treatment of antiphospholipid syndrome.** Front Immunol. 2023;14:1145145. [PMID:37275894](https://pubmed.ncbi.nlm.nih.gov/37275894)
 
 ---
 
-## 16. Guidelines and management reviews
+## 10. Obstetric APS
 
-107. **Tektonidou MG, et al. EULAR recommendations for the management of antiphospholipid syndrome in adults.** Ann Rheum Dis. 2019;78(10):1296–1304. [PMID:31092409](https://pubmed.ncbi.nlm.nih.gov/31092409)
-    *(v1 cited PMID 31268030.)*
+93. Rai R, et al. **Randomised controlled trial of aspirin and aspirin plus heparin in pregnant women with recurrent miscarriage associated with phospholipid antibodies (or antiphospholipid antibodies).** BMJ. 1997;314(7076):253–257. [PMID:9022487](https://pubmed.ncbi.nlm.nih.gov/9022487)
 
-108. Tektonidou MG, et al. **Management of thrombotic and obstetric antiphospholipid syndrome: a systematic literature review informing the EULAR recommendations.** RMD Open. 2019;5(1):e000924. [PMID:31168416](https://pubmed.ncbi.nlm.nih.gov/31168416)
+94. Kutteh WH. **Antiphospholipid antibody-associated recurrent pregnancy loss: treatment with heparin and low-dose aspirin is superior to low-dose aspirin alone.** Am J Obstet Gynecol. 1996;174(5):1584–1589. [PMID:9065133](https://pubmed.ncbi.nlm.nih.gov/9065133)
 
-109. Keeling D, et al. **Guidelines on the investigation and management of antiphospholipid syndrome.** Br J Haematol. 2012;157(1):47–58. [PMID:22313321](https://pubmed.ncbi.nlm.nih.gov/22313321)
+95. Empson M, et al. **Prevention of recurrent miscarriage for women with antiphospholipid antibody or lupus anticoagulant.** Cochrane Database Syst Rev. 2005;(2):CD002859. [PMID:15846641](https://pubmed.ncbi.nlm.nih.gov/15846641)
 
-110. Chighizola CB, et al. **The treatment of anti-phospholipid syndrome: A comprehensive clinical approach.** J Autoimmun. 2018;90:1–27. [PMID:29449131](https://pubmed.ncbi.nlm.nih.gov/29449131)
+96. Buyon JP, et al. **Predictors of Pregnancy Outcomes in Patients With Lupus: A Cohort Study.** Ann Intern Med. 2015;163(3):153–163. [PMID:26098843](https://pubmed.ncbi.nlm.nih.gov/26098843)
 
-111. Erkan D, et al. **14th International Congress on Antiphospholipid Antibodies: task force report on antiphospholipid syndrome treatment trends.** Autoimmun Rev. 2014;13(6):685–696. [PMID:24468415](https://pubmed.ncbi.nlm.nih.gov/24468415)
+97. Yelnik CM, et al. **Lupus anticoagulant is the main predictor of adverse pregnancy outcomes in aPL-positive patients: validation of PROMISSE study results.** Lupus Sci Med. 2016;3(1):e000131. [PMID:26835148](https://pubmed.ncbi.nlm.nih.gov/26835148)
 
-112. Gaspar P, et al. **Epidemiology of antiphospholipid syndrome: macro- and microvascular manifestations.** Rheumatology (Oxford). 2024;63(SI):SI24–SI36. [PMID:38320589](https://pubmed.ncbi.nlm.nih.gov/38320589)
+98. Kim MY, et al. **Angiogenic factor imbalance early in pregnancy predicts adverse outcomes in patients with lupus and antiphospholipid antibodies: results of the PROMISSE study.** Am J Obstet Gynecol. 2016;214(1):108.e1–108.e14. [PMID:26432463](https://pubmed.ncbi.nlm.nih.gov/26432463)
+
+99. Schreiber K, et al. **HYdroxychloroquine to Improve Pregnancy Outcome in Women with AnTIphospholipid Antibodies (HYPATIA) Protocol: A Multinational Randomized Controlled Trial of Hydroxychloroquine versus Placebo in Addition to Standard Treatment in Pregnant Women with Antiphospholipid Syndrome or Antibodies.** Semin Thromb Hemost. 2017;43(6):562–571. [PMID:28609801](https://pubmed.ncbi.nlm.nih.gov/28609801)
+
+100. Mekinian A, et al. **The efficacy of hydroxychloroquine for obstetrical outcome in anti-phospholipid syndrome: Data from a European multicenter retrospective study.** Autoimmun Rev. 2015;14(6):498–502. [PMID:25617818](https://pubmed.ncbi.nlm.nih.gov/25617818)
+
+101. Ruffatti A, et al. **Effect of Additional Treatments Combined with Conventional Therapies in Pregnant Patients with High-Risk Antiphospholipid Syndrome: A Multicentre Study.** Thromb Haemost. 2018;118(4):639–646. [PMID:29490410](https://pubmed.ncbi.nlm.nih.gov/29490410)
+
+102. Gustavsen A, et al. **Effect on mother and child of eculizumab given before caesarean section in a patient with severe antiphospholipid syndrome: A case report.** Medicine (Baltimore). 2017;96(11):e6338. [PMID:28296762](https://pubmed.ncbi.nlm.nih.gov/28296762)
+
+103. Andreoli L, et al. **EULAR recommendations for women's health and the management of family planning, assisted reproduction, pregnancy and menopause in patients with systemic lupus erythematosus and/or antiphospholipid syndrome.** Ann Rheum Dis. 2017;76(3):476–485. [PMID:27457513](https://pubmed.ncbi.nlm.nih.gov/27457513)
 
 ---
 
-*Validated 2026-12-12 · QSP Disease Library — antiphospholipid-syndrome/ · aPL = antiphospholipid antibodies; LA = lupus anticoagulant; aCL = anticardiolipin; β2GPI = β2-glycoprotein I; CAPS = catastrophic APS; OAPS = obstetric APS; VKA = vitamin K antagonist; LMWH = low-molecular-weight heparin; HCQ = hydroxychloroquine; ETP = endogenous thrombin potential; TF = tissue factor; NET = neutrophil extracellular trap.*
+## 11. Catastrophic APS (CAPS)
+
+104. Asherson RA, et al. **Catastrophic antiphospholipid syndrome: international consensus statement on classification criteria and treatment guidelines.** Lupus. 2003;12(7):530–534. [PMID:12892393](https://pubmed.ncbi.nlm.nih.gov/12892393)
+
+105. Cervera R, et al. **Catastrophic antiphospholipid syndrome (CAPS): descriptive analysis of a series of 280 patients from the "CAPS Registry".** J Autoimmun. 2009;32(3-4):240–245. [PMID:19324520](https://pubmed.ncbi.nlm.nih.gov/19324520)
+
+106. Rodríguez-Pintó I, et al. **Catastrophic antiphospholipid syndrome (CAPS): Descriptive analysis of 500 patients from the International CAPS Registry.** Autoimmun Rev. 2016;15(12):1120–1124. [PMID:27639837](https://pubmed.ncbi.nlm.nih.gov/27639837)
+
+107. Rodríguez-Pintó I, et al. **The effect of triple therapy on the mortality of catastrophic anti-phospholipid syndrome patients.** Rheumatology (Oxford). 2018;57(7):1264–1270. [PMID:29660074](https://pubmed.ncbi.nlm.nih.gov/29660074)
+
+108. Bucciarelli S, et al. **Mortality in the catastrophic antiphospholipid syndrome: causes of death and prognostic factors in a series of 250 patients.** Arthritis Rheum. 2006;54(8):2568–2576. [PMID:16868979](https://pubmed.ncbi.nlm.nih.gov/16868979)
+
+109. López-Benjume B, et al. **Eculizumab use in catastrophic antiphospholipid syndrome (CAPS): Descriptive analysis from the "CAPS Registry".** Autoimmun Rev. 2022;21(4):103055. [PMID:35085802](https://pubmed.ncbi.nlm.nih.gov/35085802)
+
+110. Cervera R, et al. **16th International Congress on Antiphospholipid Antibodies Task Force Report on Catastrophic Antiphospholipid Syndrome.** Lupus. 2020;29(12):1594–1600. [PMID:32819183](https://pubmed.ncbi.nlm.nih.gov/32819183)
+
+---
+
+## 12. APS Nephropathy & the mTOR Pathway
+
+111. Canaud G, et al. **Inhibition of the mTORC pathway in the antiphospholipid syndrome.** N Engl J Med. 2014;371(4):303–312. [PMID:25054716](https://pubmed.ncbi.nlm.nih.gov/25054716)
+
+112. Nochy D, et al. **The intrarenal vascular lesions associated with primary antiphospholipid syndrome.** J Am Soc Nephrol. 1999;10(3):507–518. [PMID:10073601](https://pubmed.ncbi.nlm.nih.gov/10073601)
+
+113. Daugas E, et al. **Antiphospholipid syndrome nephropathy in systemic lupus erythematosus.** J Am Soc Nephrol. 2002;13(1):42–52. [PMID:11752020](https://pubmed.ncbi.nlm.nih.gov/11752020)
+
+114. Dufour I, et al. **mTORC Pathway Activation and Effect of Sirolimus on Native Kidney Antiphospholipid Syndrome Nephropathy: A Case Report.** Am J Kidney Dis. 2020;76(2):288–291. [PMID:31810732](https://pubmed.ncbi.nlm.nih.gov/31810732)
+
+115. Sciascia S, et al. **Clinical-Pathological Characteristics of Renal Injuries Identify Different Clusters in Patients With Antiphospholipid Antibodies.** Kidney Int Rep. 2023;8(4):754–763. [PMID:37069974](https://pubmed.ncbi.nlm.nih.gov/37069974)
+
+---
+
+## 13. Guidelines & Laboratory Standardisation
+
+116. Tektonidou MG, et al. **EULAR recommendations for the management of antiphospholipid syndrome in adults.** Ann Rheum Dis. 2019;78(10):1296–1304. [PMID:31092409](https://pubmed.ncbi.nlm.nih.gov/31092409)
+
+117. Tektonidou MG, et al. **Management of thrombotic and obstetric antiphospholipid syndrome: a systematic literature review informing the EULAR recommendations for the management of antiphospholipid syndrome in adults.** RMD Open. 2019;5(1):e000924. [PMID:31168416](https://pubmed.ncbi.nlm.nih.gov/31168416)
+
+118. Keeling D, et al. **Guidelines on the investigation and management of antiphospholipid syndrome.** Br J Haematol. 2012;157(1):47–58. [PMID:22313321](https://pubmed.ncbi.nlm.nih.gov/22313321)
+
+119. Pengo V, et al. **Update of the guidelines for lupus anticoagulant detection. Subcommittee on Lupus Anticoagulant/Antiphospholipid Antibody of the Scientific and Standardisation Committee of the International Society on Thrombosis and Haemostasis.** J Thromb Haemost. 2009;7(10):1737–1740. [PMID:19624461](https://pubmed.ncbi.nlm.nih.gov/19624461)
+
+120. Devreese KMJ, et al. **Guidance from the Scientific and Standardization Committee for lupus anticoagulant/antiphospholipid antibodies of the International Society on Thrombosis and Haemostasis: Update of the guidelines for lupus anticoagulant detection and interpretation.** J Thromb Haemost. 2020;18(11):2828–2839. [PMID:33462974](https://pubmed.ncbi.nlm.nih.gov/33462974)
+
+121. Zuily S, et al. **Use of direct oral anticoagulants in patients with thrombotic antiphospholipid syndrome: Guidance from the Scientific and Standardization Committee of the International Society on Thrombosis and Haemostasis.** J Thromb Haemost. 2020;18(9):2126–2137. [PMID:32881337](https://pubmed.ncbi.nlm.nih.gov/32881337)
+
+---
+
+## 14. QSP & Pharmacometric Modelling Methods
+
+122. Dayneka NL, Garg V, Jusko WJ. **Comparison of four basic models of indirect pharmacodynamic responses.** J Pharmacokinet Biopharm. 1993;21(4):457–478. [PMID:8133465](https://pubmed.ncbi.nlm.nih.gov/8133465)
+
+123. Krzyzanski W, et al. **Pharmacodynamic model for chemoradiotherapy-induced thrombocytopenia in mice.** J Pharmacokinet Pharmacodyn. 2015;42(6):709–720. [PMID:26341875](https://pubmed.ncbi.nlm.nih.gov/26341875)
+
+124. Elmokadem A, Riggs MM, Baron KT. **Quantitative Systems Pharmacology and Physiologically-Based Pharmacokinetic Modeling With mrgsolve: A Hands-On Tutorial.** CPT Pharmacometrics Syst Pharmacol. 2019;8(12):883–893. [PMID:31652028](https://pubmed.ncbi.nlm.nih.gov/31652028)
+
+125. Baron KT. **mrgsolve: Simulate from ODE-Based Models.** R package, Metrum Research Group. (Software; no PubMed record — see footnote.)
+
+---
+
+*Model validated 2026-12-12 | QSP Disease Library — antiphospholipid-syndrome/ | Every numbered entry above carries a PubMed link whose PubMed title was machine-verified, except entry 125, which is a software package with no PubMed record and therefore no pubmed.ncbi.nlm.nih.gov link (the validator reports it as NO_PMID; this is expected). | aPL = antiphospholipid antibodies; APS = antiphospholipid syndrome; CAPS = catastrophic APS; OAPS = obstetric APS; β2GPI = β2-glycoprotein I; LA = lupus anticoagulant; aCL = anticardiolipin; aβ2GPI = anti-β2-glycoprotein I; INR = international normalised ratio; ETP = endogenous thrombin potential; APC = activated protein C; VKA = vitamin K antagonist; DOAC = direct oral anticoagulant; LMWH = low-molecular-weight heparin; HCQ = hydroxychloroquine; mTOR = mechanistic target of rapamycin; TF = tissue factor; NET = neutrophil extracellular trap; MAC = membrane attack complex; DVT = deep vein thrombosis; PE = pulmonary embolism; RPL = recurrent pregnancy loss; PK = pharmacokinetics; PD = pharmacodynamics.*

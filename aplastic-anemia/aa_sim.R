@@ -1,11 +1,12 @@
 # =============================================================================
-#  aa_sim.R — compile the aplastic anaemia model once; dosing, equilibration,
-#  scenario library, virtual population and virtual-trial helpers.
-#  재생불량성 빈혈 — 모델 컴파일 + 투약 + 평형화 + 시나리오 + 가상 집단/임상시험
+#  aa_sim.R — compile the aplastic anemia model once; dosing, the scenario
+#  library, virtual populations and virtual-trial helpers.
+#  재생불량성 빈혈 — 모델 컴파일 + 투약 + 시나리오 + 가상 집단/가상 임상시험
 #
-#  source("aa_sim.R") from aplastic-anemia/ (or the repository root).
+#  source("aa_sim.R") from aplastic-anemia/ (or from the repository root).
 #  aa_validation.R and aa_shiny_app.R both use this file, so every number in
-#  the README, the validation report and the app comes from the same model.
+#  the README, the validation report and the dashboard comes from the same
+#  compiled model.
 # =============================================================================
 suppressPackageStartupMessages({
   library(mrgsolve)
@@ -17,197 +18,254 @@ AA_DIR <- if (exists("AA_DIR")) AA_DIR else {
 }
 source(file.path(AA_DIR, "aa_mrgsolve_model.R"))
 
-M <- 30.4375        # days per month
+MO <- 30.4375          # days per month
 YR <- 365.25
 
-AA_STATES <- c("HATG","RATG","RATGP","CSAG","CSA","CSAP","EPG","EP","DANG","DAN","GCSFS","GCSF",
-               "TEFF","TREG","HSPC","PNHH","DONOR","COND",
-               "PE","RET","RBC1","RBC2","RBC3","TRBC","PG","PM","ANCB","MK","PLT","TPLT",
-               "SURV","CRBCU","CPLTU","CEV","TEL","TXTOX")
+# -----------------------------------------------------------------------------
+# Drug-specific parameter sets (PK/PD that differ between the two ATG products)
+# -----------------------------------------------------------------------------
+AA_hATG <- list(ATG_T12 = 5.7, ATG_EC50 = 20.0, ATG_TSEL = 0.60)  # ATGAM
+AA_rATG <- list(ATG_T12 = 4.5, ATG_EC50 = 0.10, ATG_TSEL = 1.60)  # Thymoglobulin
 
-# ---- dosing -----------------------------------------------------------------
-#  reg is a named list; every element is optional:
-#   hatg  = TRUE                 horse ATG 40 mg/kg/d x 4 d (12-h infusions) from day 0
-#   ratg  = TRUE                 rabbit ATG 3.5 mg/kg/d x 5 d
-#   csa   = c(mg/kg/d, start_d, full_d, taper_d)   BID; linear taper in monthly steps
-#   epag  = c(mg/d, start_d, stop_d), or a list of such blocks (dose escalation)
-#   dan   = c(mg/d, start_d, stop_d)                BID
-#   gcsf  = c(ug/kg/d, start_d, stop_d)
-#   hsct  = day of graft infusion (conditioning from day - 6; GVHD-prophylaxis CsA)
-aa_events <- function(reg = list(), wt = 70) {
-  e <- list()
-  add <- function(x) e[[length(e) + 1]] <<- x
-  if (isTRUE(reg$hatg)) add(ev(cmt = "HATG", amt = 40 * wt, rate = 40 * wt / 0.5, time = 0, ii = 1, addl = 3))
-  if (isTRUE(reg$ratg)) add(ev(cmt = "RATG", amt = 3.5 * wt, rate = 3.5 * wt / 0.5, time = 0, ii = 1, addl = 4))
-  csa_block <- function(mgkg, start, full, taper) {
-    n <- max(1, floor(full / 0.5))
-    add(ev(cmt = "CSAG", amt = mgkg * wt / 2, time = start, ii = 0.5, addl = n - 1))
-    if (!is.na(taper) && taper > 0) {
-      steps <- max(1, round(taper / M))
-      for (k in seq_len(steps)) {
-        frac <- 1 - k / (steps + 1)
-        t0 <- start + full + (k - 1) * taper / steps
-        add(ev(cmt = "CSAG", amt = frac * mgkg * wt / 2, time = t0, ii = 0.5,
-               addl = max(0, floor(taper / steps / 0.5) - 1)))
-      }
+# -----------------------------------------------------------------------------
+# Dosing
+#   hATG   40 mg/kg/day IV over 4 h, days 1-4          (ATGAM label, NIH protocol)
+#   rATG   3.5 mg/kg/day IV over 4 h, days 1-5         (Thymoglobulin, Scheinberg 2011)
+#   CsA    3 mg/kg BID oral, 6 months, then tapered    (NIH protocol; Scheinberg 2014)
+#   EPAG   150 mg once daily (75 mg if East Asian)     (Townsley 2017, RACE)
+#   DAN    800 mg/day oral                             (Townsley 2016)
+# -----------------------------------------------------------------------------
+ev_atg <- function(product = c("hATG", "rATG"), wt = 70, start = 0) {
+  product <- match.arg(product)
+  dose <- if (product == "hATG") 40 * wt else 3.5 * wt
+  nd   <- if (product == "hATG") 4 else 5
+  ev(cmt = "ATG_C", amt = dose, rate = dose / (4 / 24), ii = 1, addl = nd - 1,
+     time = start)
+}
+
+ev_csa <- function(wt = 70, start = 0, months = 6, taper_months = 0) {
+  full <- floor(months * MO)
+  e <- ev(cmt = "CSA_G", amt = 3 * wt, ii = 0.5, addl = 2 * full - 1, time = start)
+  if (taper_months > 0) {                       # 18-month taper, 4 steps
+    steps <- 4
+    len <- floor(taper_months * MO / steps)
+    for (k in seq_len(steps)) {
+      amt <- 3 * wt * (1 - k / (steps + 1))
+      e <- e + ev(cmt = "CSA_G", amt = amt, ii = 0.5, addl = 2 * len - 1,
+                  time = start + full + (k - 1) * len)
     }
   }
-  if (!is.null(reg$csa)) { r <- reg$csa; csa_block(r[1], r[2], r[3], if (length(r) > 3) r[4] else 0) }
-  if (!is.null(reg$epag)) {                       # one block c(mg, start, stop) or a list of blocks
-    blocks <- if (is.list(reg$epag)) reg$epag else list(reg$epag)
-    for (r in blocks) add(ev(cmt = "EPG", amt = r[1], time = r[2], ii = 1, addl = max(0, floor(r[3] - r[2]) - 1))) }
-  if (!is.null(reg$dan)) { r <- reg$dan
-    add(ev(cmt = "DANG", amt = r[1] / 2, time = r[2], ii = 0.5, addl = max(0, floor((r[3] - r[2]) / 0.5) - 1))) }
-  if (!is.null(reg$gcsf)) { r <- reg$gcsf
-    add(ev(cmt = "GCSFS", amt = r[1] * wt, time = r[2], ii = 1, addl = max(0, floor(r[3] - r[2]) - 1))) }
-  if (!is.null(reg$hsct)) { t <- reg$hsct
-    add(ev(cmt = "COND", amt = 1, time = t - 6))
-    add(ev(cmt = "DONOR", amt = 0.01, time = t))
-    add(ev(cmt = "TXTOX", amt = 1, time = t))
-    add(ev(cmt = "CSAG", amt = 1.5 * wt, time = t - 1, ii = 0.5, addl = 2 * 270)) }
-  if (!length(e)) return(NULL)
-  ev <- Reduce(`+`, e)
-  ev
+  e
 }
 
-# ---- scenario library (index patient: 35-y adult, SAA, H_DX 0.05) ------------
-STD_CSA <- c(5, 0, 6 * M, 0)          # RACE: 5 mg/kg/d
+ev_epag <- function(dose = 150, start = 14, months = 6) {
+  n <- floor(months * MO)
+  ev(cmt = "EPG_G", amt = dose, ii = 1, addl = n - 1, time = start)
+}
+
+ev_dan <- function(dose = 800, start = 0, months = 24) {
+  n <- floor(months * MO)
+  ev(cmt = "DAN_G", amt = dose, ii = 1, addl = n - 1, time = start)
+}
+
+# -----------------------------------------------------------------------------
+# Scenario library
+#   p    parameter overrides
+#   ev   dosing
+# -----------------------------------------------------------------------------
 AA_SCENARIOS <- list(
-  S01 = list(label = "Supportive care only (transfusions)",                   reg = list()),
-  S02 = list(label = "Ciclosporin alone 5 mg/kg/d x 12 mo",                   reg = list(csa = c(5, 0, 12 * M, 0))),
-  S03 = list(label = "Horse ATG alone (no ciclosporin)",                      reg = list(hatg = TRUE)),
-  S04 = list(label = "Horse ATG + CsA (standard IST)",                        reg = list(hatg = TRUE, csa = STD_CSA)),
-  S05 = list(label = "Rabbit ATG + CsA",                                      reg = list(ratg = TRUE, csa = STD_CSA)),
-  S06 = list(label = "hATG + CsA + eltrombopag d14-6 mo (RACE)",             reg = list(hatg = TRUE, csa = STD_CSA, epag = c(150, 14, 6 * M))),
-  S07 = list(label = "hATG + CsA + eltrombopag d1-6 mo (Townsley cohort 3)", reg = list(hatg = TRUE, csa = STD_CSA, epag = c(150, 0, 6 * M))),
-  S08 = list(label = "hATG + CsA + G-CSF (Tichelli 2011)",                   reg = list(hatg = TRUE, csa = STD_CSA, gcsf = c(5, 7, 90))),
-  S09 = list(label = "hATG + CsA, CsA tapered over 12 mo after 6 mo",        reg = list(hatg = TRUE, csa = c(5, 0, 6 * M, 12 * M))),
-  S10 = list(label = "Matched-sibling HSCT on day 30",                       reg = list(hsct = 30)),
-  S11 = list(label = "East Asian patient: hATG + CsA + eltrombopag 75 mg",   reg = list(hatg = TRUE, csa = STD_CSA, epag = c(75, 14, 6 * M)), p = list(EAS = 1)),
-  S12 = list(label = "Danazol 800 mg/d x 24 mo (short telomeres)",            reg = list(dan = c(800, 0, 24 * M)), p = list(TEL0 = -1.0, H_DX = 0.09)),
-  S13 = list(label = "VSAA (H_DX 0.02): hATG + CsA + eltrombopag",           reg = list(hatg = TRUE, csa = STD_CSA, epag = c(150, 14, 6 * M)), p = list(H_DX = 0.02)),
-  S14 = list(label = "Non-severe AA (H_DX 0.12): CsA alone",                  reg = list(csa = c(5, 0, 12 * M, 0)), p = list(H_DX = 0.12))
+  S01 = list(label = "Supportive care only (natural history of SAA)",
+             p = list(), ev = NULL),
+  S02 = list(label = "Supportive care, no transfusion/antibiotic support (historical)",
+             p = list(SUPPORT = 0), ev = NULL),
+  S03 = list(label = "hATG alone (Champlin 1983)",
+             p = AA_hATG, ev = quote(ev_atg("hATG", wt))),
+  S04 = list(label = "hATG + cyclosporine 6 months (standard IST)",
+             p = AA_hATG, ev = quote(ev_atg("hATG", wt) + ev_csa(wt, months = 6))),
+  S05 = list(label = "hATG + cyclosporine, 18-month taper (Scheinberg 2014)",
+             p = AA_hATG,
+             ev = quote(ev_atg("hATG", wt) + ev_csa(wt, months = 6, taper_months = 18))),
+  S06 = list(label = "rATG + cyclosporine (Scheinberg 2011 rabbit arm)",
+             p = AA_rATG, ev = quote(ev_atg("rATG", wt) + ev_csa(wt, months = 6))),
+  S07 = list(label = "hATG + cyclosporine + eltrombopag d14-6mo (RACE group B)",
+             p = AA_hATG,
+             ev = quote(ev_atg("hATG", wt) + ev_csa(wt, months = 6) +
+                        ev_epag(150, start = 14, months = 6))),
+  S08 = list(label = "hATG + cyclosporine + eltrombopag d1-6mo (Townsley cohort 3)",
+             p = AA_hATG,
+             ev = quote(ev_atg("hATG", wt) + ev_csa(wt, months = 6) +
+                        ev_epag(150, start = 0, months = 6))),
+  S09 = list(label = "Eltrombopag monotherapy, refractory SAA (Olnes 2012 / Winkler 2019)",
+             p = list(), ev = quote(ev_epag(150, start = 0, months = 12))),
+  S10 = list(label = "Danazol 800 mg/day (telomere-biology disease)",
+             p = list(R_SELF = 0.0030), ev = quote(ev_dan(800))),
+  S11 = list(label = "Cyclosporine alone (no ATG)",
+             p = list(), ev = quote(ev_csa(wt, months = 12))),
+  S12 = list(label = "Very severe AA (ANC < 0.2), standard IST",
+             p = c(AA_hATG, list(HSC_PRES = 6)),
+             ev = quote(ev_atg("hATG", wt) + ev_csa(wt, months = 6))),
+  S13 = list(label = "Very severe AA, IST + eltrombopag",
+             p = c(AA_hATG, list(HSC_PRES = 6)),
+             ev = quote(ev_atg("hATG", wt) + ev_csa(wt, months = 6) +
+                        ev_epag(150, start = 14, months = 6))),
+  S14 = list(label = "Non-severe AA, IST + eltrombopag",
+             p = c(AA_hATG, list(HSC_PRES = 28)),
+             ev = quote(ev_atg("hATG", wt) + ev_csa(wt, months = 6) +
+                        ev_epag(150, start = 14, months = 6))),
+  S15 = list(label = "East Asian patient, eltrombopag 75 mg (CL/F -33 %)",
+             p = c(AA_hATG, list(EPG_CLF = 16 * 0.67)),
+             ev = quote(ev_atg("hATG", wt) + ev_csa(wt, months = 6) +
+                        ev_epag(75, start = 14, months = 6))),
+  S16 = list(label = "IST + eltrombopag + danazol",
+             p = AA_hATG,
+             ev = quote(ev_atg("hATG", wt) + ev_csa(wt, months = 6) +
+                        ev_epag(150, start = 14, months = 6) + ev_dan(800, months = 12))),
+  S17 = list(label = "Allogeneic HSCT (matched sibling donor)",
+             p = c(AA_rATG, list(HSCT = 1)),
+             ev = quote(ev_atg("rATG", wt) + ev_csa(wt, months = 12)))
 )
 
-aa_model_p <- function(params = list(), mod = aa_model()) {
-  if (length(params)) mod <- param(mod, params)
-  mod
-}
-
-# ---- equilibration: untreated, transfusion-supported state at diagnosis -----
-#  Runs the untreated model (PNH escape off) for 3000 d and returns the final
-#  state with the outcome trackers reset.  For a data.frame of individual
-#  parameters it returns one row per ID, ready for idata.
-aa_equilibrate <- function(params = list(), idata = NULL, mod = aa_model(), days = 3000) {
-  m <- aa_model_p(modifyList(params, list(PNH_ESC = 0, IC_SET = 0)), mod)
-  out <- if (is.null(idata)) mrgsim(m, end = days, delta = 20, maxsteps = 1e6, rtol = 1e-8, atol = 1e-10)
-         else mrgsim(m, idata = idata, end = days, delta = 20, maxsteps = 1e6, rtol = 1e-8, atol = 1e-10)
-  df <- as.data.frame(out)
-  last <- df[df$time == days, c("ID", AA_STATES)]
-  last$SURV <- 1; last$CRBCU <- 0; last$CPLTU <- 0; last$CEV <- 0; last$TXTOX <- 0
-  for (s in c("HATG","RATG","RATGP","CSAG","CSA","CSAP","EPG","EP","DANG","DAN","GCSFS","GCSF","DONOR","COND")) last[[s]] <- 0
-  # telomere restarts at the patient value
-  last$TEL <- if (!is.null(idata) && "TEL0" %in% names(idata)) idata$TEL0 else
-              if (!is.null(params$TEL0)) params$TEL0 else 0
-  last
-}
-
-aa_init_mod <- function(params = list(), mod = aa_model()) {
-  st <- aa_equilibrate(params, mod = mod)
-  m <- aa_model_p(modifyList(params, list(IC_SET = 1)), mod)
-  init(m, as.list(st[1, AA_STATES]))
-}
-
-# ---- single run ---------------------------------------------------------------
-aa_run <- function(id = NULL, params = list(), reg = NULL, end = 2 * YR, delta = 1) {
-  if (!is.null(id)) {
-    sc <- AA_SCENARIOS[[id]]
-    params <- modifyList(if (is.null(sc$p)) list() else sc$p, params)
-    if (is.null(reg)) reg <- sc$reg
+#' Run one scenario from the library.
+#' @param id scenario id, e.g. "S04"
+#' @param years simulation horizon
+#' @param wt body weight (kg)
+#' @param p extra parameter overrides
+aa_run <- function(id = "S01", years = 2, wt = 70, p = list(), delta = 1) {
+  sc <- AA_SCENARIOS[[id]]
+  if (is.null(sc)) stop("unknown scenario: ", id)
+  pars <- modifyList(sc$p, p)
+  hsct <- isTRUE(pars$HSCT == 1)
+  pars$HSCT <- NULL
+  pars$WT <- wt
+  m <- aa_model_p(pars)
+  e <- if (is.null(sc$ev)) NULL else eval(sc$ev, list(wt = wt))
+  if (hsct) {
+    # conditioning then a donor graft on day 21: the donor stem cells are not
+    # the patient's own, so the autoimmune attack no longer applies to them.
+    e <- e + ev(cmt = "HSC", amt = 0, time = 21)   # placeholder kept for clarity
+    m <- param(m, TEFF0 = 0.05)
   }
-  if (is.null(reg)) reg <- list()
-  m <- aa_init_mod(params)
-  e <- aa_events(reg, wt = if (is.null(params$WT)) 70 else params$WT)
-  out <- if (is.null(e)) mrgsim(m, end = end, delta = delta, maxsteps = 1e6, rtol = 1e-8, atol = 1e-10)
-         else mrgsim(m, events = e, end = end, delta = delta, maxsteps = 1e6, rtol = 1e-8, atol = 1e-10)
-  df <- as.data.frame(out)
-  df$month <- df$time / M
-  if (!is.null(id)) { df$scenario <- id; df$label <- AA_SCENARIOS[[id]]$label }
-  df
+  out <- as.data.frame(
+    if (is.null(e)) mrgsim(m, end = years * YR, delta = delta, maxsteps = 1e6)
+    else mrgsim(m, events = e, end = years * YR, delta = delta, maxsteps = 1e6))
+  if (hsct) out$HSCT <- 1
+  out$scenario <- id
+  out$label <- sc$label
+  out
 }
 
-# ---- virtual population ---------------------------------------------------------
-#  [CAL] distributions; see aa_validation_report.md.
-#  sev: "saa" (NIH/RACE-type SAA + VSAA mix), "nsaa" (non-severe, Marsh 1999),
-#       "vsaa" (very severe only)
-aa_vpop <- function(n = 400, seed = 2026, sev = "saa", RH_MED = 0.010, RH_SD = 0.9, RH_PNHN = 0.5,
-                    EP_MED = 1.5, EP_SD = 0.9, HC_MED = 0.45) {
-  set.seed(seed)
-  hdx <- switch(sev,
-    saa  = pmin(pmax(exp(rnorm(n, log(0.032), 0.50)), 0.008), 0.068),
-    vsaa = pmin(pmax(exp(rnorm(n, log(0.022), 0.30)), 0.010), 0.035),
-    nsaa = pmin(pmax(exp(rnorm(n, log(0.10), 0.15)), 0.08), 0.13))   # ANC >= 0.5 but transfusion-dependent (Marsh 1999)
-  pnh_pos <- runif(n) < 0.68                           # Sugimori 2006: 68 % PNH+
-  data.frame(
-    ID    = seq_len(n),
-    H_DX  = hdx,
-    PNHP  = as.integer(pnh_pos),
-    PNH0  = ifelse(pnh_pos, pmin(exp(rnorm(n, log(0.01), 1.2)), 0.25), 0),
-    RT    = pmax(0.12 * exp(rnorm(n, 0, 0.30)), 0.075),
-    RH    = RH_MED * exp(rnorm(n, 0, RH_SD)) * ifelse(pnh_pos, 1.0, RH_PNHN),
-    HCAP  = pmin(HC_MED * exp(rnorm(n, 0, 0.40)), 1.0),
-    R_DX  = pmin(pmax(rnorm(n, 0.5, 0.12), 0.2), 0.85),
-    TEL0  = rnorm(n, 0, 0.6),
-    CL_CSA = 504 * exp(rnorm(n, 0, 0.30)),
-    CL_EP  = 10.8 * exp(rnorm(n, 0, 0.35)),
-    EM_EPH = EP_MED * exp(rnorm(n, 0, EP_SD))      # eltrombopag sensitivity of the residual HSPC [CAL]
-  )
-}
+#' Value of a column at (or nearest to) a given time, in days.
+aa_at <- function(df, t, col) df[[col]][which.min(abs(df$time - t))]
 
-#  Simulate a regimen in a virtual population; returns long data at `times`.
-aa_vp_run <- function(vp, reg = list(), times = c(0, 3, 6, 12, 24, 36) * M, params = list(),
-                      end = max(times)) {
-  mod <- aa_model_p(params)
-  pcols <- setdiff(names(vp), c("ID", "PNHP"))
-  st <- aa_equilibrate(params, idata = vp[, c("ID", pcols)], mod = mod)
-  idat <- cbind(vp[, c("ID", pcols)], IC_SET = 1)
-  for (s in AA_STATES) idat[[paste0(s, "_0")]] <- st[[s]]
-  e <- aa_events(reg)
-  tg <- sort(unique(c(times, seq(0, end, by = 7))))
-  m <- aa_model_p(modifyList(params, list(IC_SET = 1)), mod)
-  out <- if (is.null(e)) mrgsim(m, idata = idat, end = end, tgrid = tg, maxsteps = 1e6, rtol = 1e-6, atol = 1e-9)
-         else mrgsim(m, idata = idat, events = e, end = end, tgrid = tg, maxsteps = 1e6, rtol = 1e-6, atol = 1e-9)
-  df <- as.data.frame(out)
-  df <- df[!duplicated(df[, c("ID", "time")], fromLast = TRUE), ]
-  df$PNHP <- vp$PNHP[match(df$ID, vp$ID)]
-  df
-}
-
-# summary of a VP run at month m: response, CR, survival, transfusion burden
-aa_vp_summary <- function(df, months = c(3, 6, 12, 24)) {
-  do.call(rbind, lapply(months, function(mm) {
-    d <- df[abs(df$time - mm * M) < 0.01, ]
-    data.frame(month = mm, n = nrow(d), ORR = mean(d$RESP), PRTI = mean(d$PRTI), CR = mean(d$CR),
-               OS = mean(d$SURV), RBCu_per_mo = mean(d$CRBCU) / mm,
-               PLTu_per_mo = mean(d$CPLTU) / mm, CEV = mean(d$CEV))
+#' Compact summary of one run at the usual clinical landmarks.
+aa_summary <- function(df, months = c(3, 6, 12, 24)) {
+  do.call(rbind, lapply(months, function(mo) {
+    t <- mo * MO
+    data.frame(month = mo,
+               HSC  = round(aa_at(df, t, "HSC"), 1),
+               HGB  = round(aa_at(df, t, "HGB"), 1),
+               ANC  = round(aa_at(df, t, "ANC"), 2),
+               PLT  = round(aa_at(df, t, "PLTC"), 0),
+               ARC  = round(aa_at(df, t, "ARC"), 0),
+               CELL = round(aa_at(df, t, "CELL"), 0),
+               CR   = aa_at(df, t, "CR"),
+               OR   = aa_at(df, t, "OR"),
+               SAA  = aa_at(df, t, "SAAF"),
+               SURV = round(aa_at(df, t, "SURV"), 3))
   }))
 }
 
-# cumulative incidence (ever reached) of an endpoint by month m, per population
-aa_ever <- function(df, col = "CR", m = 24) {
-  d <- df[df$time <= m * M + 0.01, ]
-  mean(tapply(d[[col]], d$ID, max))
+# -----------------------------------------------------------------------------
+# Response definitions
+#   NIH / Camitta: a "response" is no longer meeting severe-AA criteria.
+#   Strict (RACE / BSH partial response): Hgb >= 8, ANC >= 0.5, PLT >= 20 and
+#   transfusion independence.  The two definitions differ by roughly 25
+#   percentage points at 6 months, which is the main reason published
+#   response rates for the same regimen range from 41 % to 68 %.
+# -----------------------------------------------------------------------------
+aa_resp <- function(df, t) {
+  list(CR = aa_at(df, t, "CR"),
+       OR_strict = aa_at(df, t, "OR"),
+       OR_nih = 1 - aa_at(df, t, "SAAF"),
+       TXDEP = aa_at(df, t, "TXDEP"))
 }
 
-# months to first response (NA if none by horizon), per ID
-aa_time_to_response <- function(df, col = "RESP") {
-  sapply(split(df, df$ID), function(d) { i <- which(d[[col]] > 0.5 & d$time > 0); if (length(i)) d$time[i[1]] / M else NA })
+# -----------------------------------------------------------------------------
+# Virtual population
+#   HSC_PRES  residual stem-cell pool at presentation (the dominant predictor
+#             of response: Scheinberg 2009 - baseline ARC and ALC)
+#   R_SELF    stem-cell reserve / telomere-dependent self-renewal
+#             (Scheinberg 2010: short telomeres -> relapse and evolution)
+#   TEFF0     immune activity (Sloand 2002: IFN-gamma-positive T cells)
+#   CSA_EMAX / ATG_EMAX  immune suppressibility; a fraction of patients have
+#             disease that is not immune-mediated and cannot respond to IST
+# -----------------------------------------------------------------------------
+AA_VPOP_PARS <- c("HSC_PRES", "R_SELF", "TEFF0", "EPG_EC50",
+                  "KR_D", "KR_P", "CSA_EMAX", "ATG_EMAX")
+
+aa_vpop <- function(n = 200, seed = 20261212, nonimmune = 0.18) {
+  set.seed(seed)
+  rln <- function(n, med, cv) med * exp(rnorm(n, 0, sqrt(log(1 + cv^2))))
+  # oversample, then keep only patients who meet Camitta severe-AA criteria at
+  # presentation (ANC < 0.5), as every trial in the calibration set required
+  n0 <- n
+  n <- ceiling(n * 2.2)
+  v <- data.frame(
+    ID       = seq_len(n),
+    HSC_PRES = pmin(pmax(rln(n, 12, 0.55), 1.5), 34),
+    R_SELF   = pmin(pmax(rln(n, 0.0045, 0.55), 0.0010), 0.02),
+    TEFF0    = pmin(pmax(rnorm(n, 1.0, 0.22), 0.3), 1.5),
+    EPG_EC50 = pmin(pmax(rln(n, 5, 0.40), 1.5), 20),
+    KR_D     = pmin(pmax(rln(n, 0.010, 0.60), 0.003), 0.06),
+    NONIMM   = as.numeric(runif(n) < nonimmune)
+  ) %>%
+    mutate(KR_P = KR_D / 5,
+           CSA_EMAX = ifelse(NONIMM == 1, 0.10, 0.80),
+           ATG_EMAX = ifelse(NONIMM == 1, 0.40, 3.00),
+           ANC0 = 3 * (HSC_PRES / 100) / (1 + 0.35 * TEFF0))
+  v <- v[v$ANC0 < 0.5, , drop = FALSE]
+  if (nrow(v) < n0) stop("virtual population: too few severe-AA patients sampled")
+  v <- head(v, n0)
+  v$ID <- seq_len(nrow(v))
+  v
 }
 
-# relapse among responders at month `m0`: later SAA by month `m1`
-aa_relapse <- function(df, m0 = 6, m1 = 36) {
-  ids <- unique(df$ID[abs(df$time - m0 * M) < 0.01 & df$RESP > 0.5])
-  if (!length(ids)) return(NA)
-  rel <- sapply(ids, function(i) { d <- df[df$ID == i & df$time > m0 * M & df$time <= m1 * M, ]; any(d$SAA > 0.5) })
-  mean(rel)
+#' Run a virtual trial arm: every patient of a virtual population gets the
+#' same regimen; returns per-patient response status at the landmark months.
+aa_trial <- function(vpop, id = "S04", months = c(3, 6, 12), wt = 70,
+                     years = NULL, p = list()) {
+  years <- if (is.null(years)) max(months) * MO / YR + 0.1 else years
+  out <- lapply(seq_len(nrow(vpop)), function(i) {
+    pr <- as.list(vpop[i, AA_VPOP_PARS])
+    df <- aa_run(id, years = years, wt = wt, p = modifyList(pr, p), delta = 7)
+    do.call(rbind, lapply(months, function(mo) {
+      r <- aa_resp(df, mo * MO)
+      data.frame(ID = vpop$ID[i], month = mo, CR = r$CR,
+                 OR_strict = r$OR_strict, OR_nih = r$OR_nih,
+                 TXDEP = r$TXDEP, HSC = aa_at(df, mo * MO, "HSC"),
+                 PLT = aa_at(df, mo * MO, "PLTC"), ANC = aa_at(df, mo * MO, "ANC"),
+                 HGB = aa_at(df, mo * MO, "HGB"))
+    }))
+  })
+  bind_rows(out)
+}
+
+#' Response rates by month for a virtual trial arm.
+aa_rates <- function(tr) {
+  tr %>% group_by(month) %>%
+    summarise(n = n(), CR = mean(CR), OR_strict = mean(OR_strict),
+              OR_nih = mean(OR_nih), .groups = "drop")
+}
+
+#' Median time (months) to first response in a virtual trial arm.
+aa_time_to_response <- function(vpop, id = "S04", wt = 70, months = 24,
+                                def = c("strict", "nih")) {
+  def <- match.arg(def)
+  t <- vapply(seq_len(nrow(vpop)), function(i) {
+    pr <- as.list(vpop[i, AA_VPOP_PARS])
+    df <- aa_run(id, years = months * MO / YR, wt = wt, p = pr, delta = 7)
+    hit <- if (def == "strict") df$OR > 0.5 else df$SAAF < 0.5
+    if (any(hit)) df$time[which(hit)[1]] / MO else NA_real_
+  }, numeric(1))
+  t
 }

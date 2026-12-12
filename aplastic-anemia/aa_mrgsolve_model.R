@@ -1,361 +1,414 @@
 # =============================================================================
-#  aa_mrgsolve_model.R — Acquired aplastic anaemia QSP model (v2, 2026-12-12)
-#  후천성 재생불량성 빈혈 QSP 모델 (v2)
+#  Acquired Aplastic Anemia (AA/SAA) — QSP model, v2 (2026-12-12)
+#  재생불량성 빈혈 — 정량적 시스템 약리학 모델 v2
 #
-#  source("aa_mrgsolve_model.R") defines AA_MODEL_CODE and aa_model(), which
-#  compiles the model once per R session.  Scenarios, dosing, virtual
-#  populations and virtual trials live in aa_sim.R; checks in aa_validation.R.
+#  source("aa_mrgsolve_model.R") defines AA_MODEL_CODE and aa_model().
+#  Scenarios, virtual populations and every README number live in aa_sim.R;
+#  the checks are in aa_validation.R (output: aa_validation_output.txt).
 #
-#  TIME UNIT: DAYS throughout (PK rate constants are per day).
+#  TIME UNIT: DAYS everywhere (every rate constant is per day).
+#  Amounts: mg.  Concentrations: ATG mg/L, cyclosporine ng/mL (whole blood),
+#  eltrombopag ug/mL (= mg/L), danazol ng/mL.
 #
-#  Structure (33 ODE states)
-#   PK (11)   horse ATG (1-cmt IV) · rabbit ATG (2-cmt IV) · ciclosporin (oral,
-#             1-cmt) · eltrombopag (oral, 1-cmt) · danazol (oral, 1-cmt) ·
-#             filgrastim (SC, 1-cmt)
-#   Immune (2)  TEFF autoreactive effector T cells (1 = untreated diagnosis);
-#               TREG regulatory T cells (1 = healthy) — mutual-inhibition switch
-#   Marrow (4)  HSPC host stem/progenitor pool, PNH (GPI-) HSPC, DONOR HSPC
-#               (after transplant), COND conditioning intensity
-#   Lineages (10) erythroid progenitor -> reticulocyte -> RBC, transfused RBC;
-#                 myeloid progenitor -> post-mitotic pool -> blood neutrophils;
-#                 megakaryocyte -> platelets, transfused platelets
-#   Outcomes (6)  survival, cumulative RBC and platelet units, cumulative
-#                 incidence of clonal evolution, telomere length, transplant
-#                 toxicity
+#  Structure (26 ODE states)
+#   PK (9)     hATG/rATG (IV, 2-cmt); cyclosporine (oral, 1-cmt);
+#              eltrombopag (oral, 2-cmt); danazol (oral, 1-cmt).
+#   Immune (3) TEFF autoreactive effector T-cell activity (1 = the activity of
+#              an average untreated SAA patient), TREG, IFNG.
+#   Marrow (9) HSC (% of normal), erythroid progenitors, reticulocytes,
+#              circulating red cells, granulocytic progenitors, neutrophils,
+#              megakaryocytes, platelets, marrow cellularity.
+#   Clone (2)  PNH (GPI-deficient fraction), CEV (cumulative probability of
+#              clonal evolution to an abnormal karyotype / MDS).
+#   Outcome(3) SURV (probability alive), CUMRBC and CUMPLT (transfused units).
 #
-#  Core equations
-#   dTEFF = rT·fTreg·(1-Icsa)·T·(1-T/Tm) - dT·T - kATG(C)·T - kC·COND·T
-#   dTREG = kR·(Rset(T)·(1-aR·Icsa) - R) - fR·kATG(C)·R         (Rset falls as T rises)
-#   dHSPC = rH·S·H·(1-Htot) - kK·T·H - kC·COND·H                (S = 1 - Iifn + EPAG + danazol)
-#   lineage outputs = M(Htot)·(1-Iprog_L(T))·AMP_L(feedback) (+ EPAG on MK)
-#   kK is solved from the diagnosis HSPC fraction H_DX, so the untreated
-#   patient sits on a fixed point; aa_sim.R equilibrates the lineages and the
-#   transfusion controllers once before every run (aa_equilibrate()).
+#  Core mechanism.  The stem-cell pool is logistic with an immune death term,
+#      dHSC/dt = r * HSC * (1 - HSC/100) - KILL * HSC,
+#  so an untreated patient sits at the exact fixed point
+#      HSC* = 100 * (1 - KILL/r).
+#  This is why the two drug classes are not interchangeable: immunosuppression
+#  (ATG, cyclosporine) lowers KILL, while eltrombopag raises r, because it
+#  engages c-MPL at a site that IFN-gamma does not occlude (Alvarado 2019),
+#  and danazol raises r slightly (telomere support).  Residual stem-cell
+#  failure, response, relapse after cyclosporine withdrawal, and the
+#  eltrombopag-monotherapy response in refractory disease all follow from that
+#  one relation instead of from hard-coded response rates.
 #
-#  Units: ATG mg/L (= ug/mL); ciclosporin ng/mL (whole blood); eltrombopag
-#  ug/mL; danazol ng/mL; filgrastim ng/mL; counts in clinical units
-#  (Hb g/dL, ANC and platelets 10^9/L, ARC 10^9/L).
+#  The untreated patient is an exact steady state: the immune kill rate is
+#  derived inside the model from the presenting stem-cell pool, and every
+#  initial condition is computed from the parameters, so a run with no drug
+#  is flat.
 #
-#  Calibration (detail in aa_validation_report.md, sources in aa_references.md)
-#   PK: ATGAM label t1/2 5.7 d; Feng 2014 (rATG binds lymphocytes ~1 month,
-#       hATG ~2 weeks); Neoral label (CL 0.3 L/h/kg, t1/2 ~8 h, target trough
-#       150-250 ng/mL); Promacta label / Farrell 2014 (t1/2 21-32 h, ITP AUC
-#       168 ug.h/mL at 75 mg); filgrastim label (t1/2 3.5 h).
-#   Response: Scheinberg 2011, Townsley 2017, RACE 2022 and its 2-year update,
-#       Frickhofen 1991, Marsh 1999, Tichelli 2011, Olnes 2012 / Desmond 2014,
-#       Sugimori 2006, Rosenfeld 2003, Scheinberg 2010, Townsley 2016,
-#       Camitta 1976, Locasciulli 2007, Bacigalupo 2015.
-#   ASSUMPTIONS that are calibrated, not emergent, are marked [CAL] below.
+#  Calibration sources (full citations and PMIDs in aa_references.md,
+#  numerical results in aa_validation_output.txt):
+#   PK   eltrombopag Gibiansky 2011 (CL/F 0.668 L/h, Vc/F 8.76 L, Vp/F 11.3 L,
+#        Q/F 0.399 L/h; East Asian CL/F -33 %); cyclosporine Neoral label and
+#        the 150-250 ng/mL trough target; ATGAM and Thymoglobulin labels,
+#        Regan 2001 (active versus total ATG), Pool 2026 (lymphocyte-binding
+#        ATGAM exposure and recovery).
+#   PD   Zoumbos 1985, Sloand 2002 (IFN-gamma), Solomou 2007 and Kordasti 2016
+#        (Treg deficiency), Alvarado 2019 (eltrombopag versus IFN-gamma),
+#        Hanson & Slichter 1985 (platelet lifespan 10.5 d plus a fixed
+#        requirement of 7.1 x 10^9/L/day).
+#   Trials  Champlin 1983 (ATG versus supportive care), Rosenfeld 2003,
+#        Scheinberg 2011 (hATG versus rATG), Scheinberg 2014 (relapse on a
+#        cyclosporine taper), Olnes 2012 and Winkler 2019 (eltrombopag
+#        monotherapy in refractory disease), Townsley 2017 (IST plus
+#        eltrombopag), RACE / Peffault de Latour 2022, Townsley 2016
+#        (danazol), Yoshizato 2015 (clonal haematopoiesis), Sugimori 2006
+#        (PNH clone and response).
+#  Parameters that could not be identified from data are labelled ASSUMPTION.
 # =============================================================================
 
 AA_MODEL_CODE <- '
-$PROB Acquired aplastic anaemia QSP model v2 (time in days)
+$PROB Acquired aplastic anemia QSP model v2 (time in days)
 
-$PARAM
-// ---------------- patient ----------------
-WT      = 70     // kg
-H_DX    = 0.06   // HSPC pool at diagnosis, fraction of normal (SAA ~0.04-0.08) [CAL]
-PNH0    = 0.0    // GPI-negative share of the HSPC pool at diagnosis (0-1)
-R_DX    = 0.50   // Treg at diagnosis vs healthy (Solomou 2007: about half)
-TEL0    = 0.0    // age-adjusted telomere length at diagnosis, kb below median (negative = short)
-EAS     = 0      // 1 = East Asian (eltrombopag exposure about 2x)
+$SET end = 730, delta = 1, rtol = 1e-10, atol = 1e-12, maxsteps = 1000000
 
-// ---------------- horse ATG (ATGAM) ----------------
-V_HA    = 5.5    // L  (plasma + interstitial IgG space)
-CL_HA   = 0.67   // L/d  -> t1/2 5.7 d (label)
-EC_HA   = 250    // mg/L for half-maximal T-cell killing
-FR_HA   = 0.15   // Treg kill relative to Teff (hATG spares Treg) [CAL, hypothesis]
+$PARAM @annotated
+WT       : 70   : body weight (kg)
+HGB_N    : 15.0 : normal haemoglobin for this patient (g/dL)
+ANC_N    : 3.0  : normal absolute neutrophil count (10^9/L)
+PLT_N    : 250  : normal platelet count (10^9/L)
+ARC_N    : 60   : normal absolute reticulocyte count (10^9/L)
+CELL_N   : 50   : normal marrow cellularity for age (%)
+AGE      : 30   : age (y, descriptive)
 
-// ---------------- rabbit ATG (Thymoglobulin) ----------------
-V_RA    = 4.0    // L
-CL_RA   = 1.00   // L/d
-Q_RA    = 0.60   // L/d
-VP_RA   = 10.0   // L
-EC_RA   = 6.0    // mg/L
-FR_RA   = 3.00   // Treg kill relative to Teff (deeper CD4 depletion, Feng 2014) [CAL, hypothesis]
-EC_RAH  = 2.0    // mg/L for half-maximal anti-progenitor effect of rATG [CAL, hypothesis]
-EM_RAH  = 1.00   // HSPC self-renewal lost at rATG saturation (cross-reactive anti-progenitor antibodies;
-                 // Feng 2014: deeper early neutropenia) [CAL, hypothesis for Scheinberg 2011]
-KMAX_A  = 0.15   // /d maximal ATG kill rate (hATG: ~1-log depletion; Pool 2026)
+HSC_PRES : 13.5 : stem-cell pool at presentation (% of normal); the immune kill rate is derived from it so t = 0 is an exact fixed point
+TEFF0    : 1.0  : autoreactive effector T-cell activity at presentation (1 = average untreated SAA)
+TMAX     : 1.6  : maximum effector T-cell activity
+KT_D     : 0.02 : autoreactive memory/effector T-cell loss rate (1/d) - these clones are long-lived, so the pool regrows over months, not days
+KT_SRC   : 0.0004 : antigen-driven effector T-cell source (activity/d) - depletion alone cannot cure the clone
+TREG50   : 1.0  : Treg activity for half-maximal suppression of effector proliferation
+TREG_H   : 4.0  : Hill coefficient of Treg suppression - with the IFN-gamma/Treg loop this makes the immune system bistable (active autoimmunity vs restored tolerance)
+KR_P     : 0.004 : Treg production (activity/d)
+KR_D     : 0.02 : Treg loss rate (1/d) - Treg reconstitution after lymphodepletion takes weeks to months; whether Treg recover before the autoreactive clone regrows decides remission versus relapse
+TREG_REB : 8.0  : Treg production released when the Th1/IFN-gamma milieu subsides; Treg at presentation = KR_P*(1+TREG_REB/2)/KR_D (deficient, Solomou 2007), after successful IST ~1.8x that (Kordasti 2016)
+KI_PROD  : 540  : IFN-gamma production (pg/mL/d per activity unit)
+KI_CL    : 12   : IFN-gamma clearance (1/d, t1/2 ~1.4 h)
+IFNG_REF : 45   : IFN-gamma of an average untreated SAA patient (pg/mL)
 
-// ---------------- ciclosporin (oral, Neoral-type) ----------------
-KA_CSA  = 24     // /d   (tmax ~1.5-2 h)
-BIO_CSA = 0.40
-V_CSA   = 80     // L    central (whole blood)
-CL_CSA  = 504    // L/d  (0.30 L/h/kg)
-Q_CSA   = 1100   // L/d  inter-compartmental
-VP_CSA  = 220    // L    peripheral (Vss ~4.3 L/kg)
-IC_CSA  = 220    // ng/mL, half-maximal inhibition of T-cell expansion
-IM_CSA  = 0.95
+R_SELF   : 0.0045 : stem-cell self-renewal rate (1/d) ASSUMPTION fitted to the RACE response rates and median time to first response
+TREG_PRO : 0.30  : maximum fractional protection of stem cells by Treg
+TREGK    : 1.0   : Treg activity for half-maximal protection
+HSC_FLOOR: 0.20  : lowest stem-cell pool the model allows (% of normal)
 
-// ---------------- eltrombopag ----------------
-KA_EP   = 14     // /d
-CL_EP   = 10.8   // L/d  apparent (CL/F 0.45 L/h; ITP AUC 168 ug.h/mL at 75 mg)
-V_EP    = 19.5   // L    apparent  -> t1/2 ~30 h
-EC_EP   = 8.0    // ug/mL
-EM_EPH  = 2.00   // max added HSPC self-renewal (IFN-gamma-insensitive c-Mpl route, Alvarado 2019) [CAL]
-EM_EPM  = 0.40   // max added megakaryocyte drive [CAL]
+KE_OUT   : 0.14 : erythroid progenitor maturation (1/d, ~7 d transit)
+W_E      : 0.45 : IFN-gamma suppression weight on erythroid progenitors
+KRET     : 1.0  : reticulocyte maturation to red cells (1/d)
+KRBC     : 0.00833 : red cell loss (1/d, 120-day lifespan)
+KG_OUT   : 0.15 : granulocytic progenitor maturation (1/d)
+W_G      : 0.35 : IFN-gamma suppression weight on granulocytic progenitors
+KANC     : 2.38 : neutrophil disappearance (1/d, t1/2 ~7 h)
+KMK_OUT  : 0.20 : megakaryocyte maturation (1/d)
+W_M      : 0.40 : IFN-gamma suppression weight on megakaryocytes
+PLT_LS   : 10.5 : maximum platelet lifespan (d; Hanson 1985)
+PLT_FIX  : 7.1  : fixed platelet requirement (10^9/L/d; Hanson 1985)
+PLT_FIXK : 5.0  : platelet count for half the fixed requirement (10^9/L)
+EPO_MAXF : 2.5  : maximum fold increase of erythroid drive by EPO
+EPO_K    : 0.30 : relative haemoglobin deficit for half-maximal EPO drive
+KBM      : 0.10 : marrow cellularity equilibration (1/d)
+BM_POW   : 0.70 : exponent linking stem-cell pool to cellularity
 
-// ---------------- danazol ----------------
-KA_DAN  = 12     // /d
-CL_DAN  = 1440   // L/d apparent
-V_DAN   = 860    // L apparent  -> t1/2 ~10 h
-EC_DAN  = 300    // ng/mL
-EM_DANE = 0.40   // max erythroid amplification
-EM_DANH = 0.10   // max added HSPC self-renewal
-EM_DANT = 0.55   // kb/y telomere elongation at Emax (Townsley 2016: +386 bp at 24 mo) [CAL]
+ATG_V    : 7.0  : ATG central (plasma) volume (L)
+ATG_VP   : 10.0 : ATG peripheral (interstitial) volume (L)
+ATG_Q    : 1.0  : ATG intercompartmental clearance (L/d)
+ATG_T12  : 5.7  : ATG elimination half-life (d; ATGAM ~5.7, Thymoglobulin ~4)
+ATG_EMAX : 3.0  : maximum effector T-cell killing rate (1/d)
+ATG_EC50 : 20.0 : ATG for half-maximal T-cell killing (mg/L); set so that profound lymphodepletion lasts about a month (rabbit ATG is far more potent per mg)
+ATG_HILL : 1.5  : Hill coefficient for ATG depletion
+ATG_TSEL : 0.60 : Treg killing relative to effector killing (horse ATG spares Treg; rabbit ATG does not - Scheinberg 2011, Pool 2026)
 
-// ---------------- filgrastim ----------------
-KA_G    = 8      // /d
-CL_G    = 190    // L/d apparent  (t1/2 ~3.5 h)
-V_G     = 40     // L apparent
-EC_G    = 2.0    // ng/mL
-EM_G    = 2.0    // max fold increase in granulocyte amplification
+CSA_KA   : 12.0 : cyclosporine absorption rate (1/d)
+CSA_CLF  : 1680 : cyclosporine apparent clearance (L/d = 70 L/h)
+CSA_VF   : 1000 : cyclosporine apparent volume (L)
+CSA_EMAX : 0.80 : maximum inhibition of effector T-cell proliferation
+CSA_EC50 : 120  : whole-blood cyclosporine for half-maximal inhibition (ng/mL)
 
-// ---------------- T-cell switch ----------------
-RT      = 0.12   // /d max expansion rate of autoreactive Teff
-DT      = 0.06   // /d Teff loss
-KREG    = 0.30   // Treg level that halves Teff expansion
-KRT     = 0.20   // Teff level at which Treg set point is halfway down
-KR      = 0.02   // /d Treg turnover
-AR_CSA  = 0.30   // CsA reduction of Treg production at full inhibition
+EPG_KA   : 7.2  : eltrombopag absorption rate (1/d)
+EPG_CLF  : 16.0 : eltrombopag apparent clearance (L/d; Gibiansky 2011, 0.668 L/h)
+EPG_VC   : 8.76 : eltrombopag central volume (L)
+EPG_VP   : 11.3 : eltrombopag peripheral volume (L)
+EPG_Q    : 9.6  : eltrombopag intercompartmental clearance (L/d)
+EPG_EMAX : 1.00 : maximum fractional c-MPL engagement
+EPG_EC50 : 5.0  : eltrombopag for half-maximal c-MPL effect (ug/mL)
+EPG_SELF : 1.50 : fractional increase of stem-cell self-renewal at full c-MPL effect (calibrated to the RACE 6-month overall response and median time to response)
+EPG_MK   : 3.00 : fractional increase of megakaryocyte output at full c-MPL effect (TPO-mimetic; calibrated to the median platelet increment in Olnes 2012)
 
-// ---------------- HSPC ----------------
-RH      = 0.010  // /d max HSPC regeneration rate [CAL to time-to-response]
-HCAP    = 0.45   // HSPC carrying capacity after aplasia (residual clonal capacity) [CAL]
-IM_IFN  = 0.30   // max IFN-gamma inhibition of HSPC self-renewal
-SP      = 0.90   // relative immune sensitivity of PNH (GPI-) HSPC (Sugimori 2006: nearly equal)
-RD      = 0.15   // /d donor graft expansion
-KC      = 5.0    // /d kill per unit conditioning intensity (Cy/Flu/ATG: ~10 logs-e)
-KCOND   = 0.5    // /d decay of conditioning intensity
+DAN_KA   : 6.0  : danazol absorption rate (1/d)
+DAN_CLF  : 1440 : danazol apparent clearance (L/d)
+DAN_VF   : 1000 : danazol apparent volume (L)
+DAN_EMAX : 0.50 : maximum fractional increase of stem-cell self-renewal (Townsley 2016)
+DAN_EC50 : 300  : danazol for half-maximal effect (ng/mL)
 
-// ---------------- lineages ----------------
-IP_E    = 0.0    // max immune suppression of erythroid progenitors
-IP_G    = 0.15   // ... granulocytic
-IP_M    = 0.25   // ... megakaryocytic (IFN-gamma blocks TPO signalling)
-K_IP    = 0.5    // Teff level for half-maximal progenitor suppression
-KE1     = 0.20   // /d erythroid progenitor transit (5 d)
-KE2     = 1.0    // /d reticulocyte maturation (1 d)
-KRBC    = 0.00833 // /d inverse native RBC lifespan (120 d; 3-stage ageing chain)
-KTR     = 0.0167 // /d transfused RBC removal (mixed-age donor cells, ~60 d)
-AE_MAX  = 6.0    // max erythroid amplification (EPO)
-AE_D50  = 0.35   // anaemia (fractional Hb deficit) for half-maximal amplification
-KG1     = 0.25   // /d myeloid progenitor transit
-KG2     = 0.33   // /d post-mitotic pool transit
-KANC    = 2.4    // /d blood neutrophil turnover (t1/2 ~7 h)
-GAM_G   = 0.35   // G-CSF-type feedback exponent (Friberg-type)
-AG_MAX  = 4.0    // cap on granulocytic amplification
-KM1     = 0.20   // /d megakaryocyte maturation
-KPLT    = 0.11   // /d platelet removal (~9 d)
-KTP     = 0.30   // /d transfused platelet removal
-AT_MAX  = 1.5    // max TPO amplification
-AT_D50  = 0.40   // platelet deficit for half-maximal TPO effect
+K_PNH    : 0.004 : PNH clone expansion rate under immune attack (1/d)
+PNH_MAX  : 0.60  : maximum PNH clone fraction
+PNH_PRES : 0.0   : PNH clone at presentation (fraction)
+CEV_BASE : 0.000015 : baseline hazard of clonal evolution (1/d) ASSUMPTION fitted to Yoshizato 2015 (~15 % by 10 years)
+CEV_HSC  : 0.00004 : extra hazard at an empty marrow (1/d)
+CEV_EPG  : 0.00030 : extra hazard at full eltrombopag exposure (1/d; Winkler 2019: 19 % karyotypic evolution, most within 6 months)
 
-// ---------------- reference blood values ----------------
-HGB0    = 14.5   // g/dL
-ANC0    = 3.5    // 10^9/L
-PLT0    = 250    // 10^9/L
-ARC0    = 70     // 10^9/L
+H_INF    : 1.10 : maximum infection hazard at ANC 0 (1/y)
+H_INF50  : 0.30 : ANC for half the infection hazard (10^9/L)
+H_BLD    : 0.58 : maximum bleeding hazard at platelets 0 (1/y)
+H_BLD50  : 8.0  : platelet count for half the bleeding hazard (10^9/L)
+H_BASE   : 0.012 : background mortality (1/y)
+HINF_ATG : 2.0  : extra infection hazard while ATG lymphodepletion is maximal (fold); rabbit ATG depletes longer, which is the trial-observed excess of infection deaths (Scheinberg 2011)
+SUPPORT  : 1.0  : quality of transfusion and antimicrobial support (1 = modern, 0 = none); modern support removes 75 % of the count-driven hazard
+TX_HGB   : 7.5  : haemoglobin transfusion threshold (g/dL)
+TX_PLT   : 10.0 : platelet transfusion threshold (10^9/L)
+TX_HGB_U : 1.0  : haemoglobin rise per red-cell unit (g/dL)
+TX_PLT_U : 25.0 : platelet rise per platelet unit (10^9/L)
+KTX_R    : 0.50 : red-cell transfusion controller gain (1/d)
+KTX_P    : 1.00 : platelet transfusion controller gain (1/d)
 
-// ---------------- supportive care ----------------
-TX_ON   = 1      // transfusion support on/off
-HB_TRIG = 8.0    // g/dL red-cell trigger
-PL_TRIG = 10     // 10^9/L prophylactic platelet trigger
-TXR_MAX = 0.35   // max red-cell units/day
-TXP_MAX = 0.60   // max platelet doses/day
-HB_UNIT = 1.0    // g/dL rise per red-cell unit
-PL_UNIT = 30     // 10^9/L rise per adult platelet dose
+$CMT @annotated
+ATG_C  : ATG central (mg)
+ATG_P  : ATG peripheral (mg)
+CSA_G  : cyclosporine gut (mg)
+CSA_C  : cyclosporine central (mg)
+EPG_G  : eltrombopag gut (mg)
+EPG_C  : eltrombopag central (mg)
+EPG_P  : eltrombopag peripheral (mg)
+DAN_G  : danazol gut (mg)
+DAN_C  : danazol central (mg)
+TEFF   : autoreactive effector T-cell activity
+TREG   : regulatory T-cell activity
+IFNG   : IFN-gamma (pg/mL)
+HSC    : haematopoietic stem cell pool (% of normal)
+PE     : erythroid progenitors (% of normal)
+RET    : reticulocytes (% of normal)
+RBC    : circulating red cell mass (% of normal)
+PG     : granulocytic progenitors (% of normal)
+ANCP   : circulating neutrophils (% of normal)
+MK     : megakaryocytes (% of normal)
+PLT    : platelets (10^9/L)
+BM     : marrow cellularity (%)
+PNH    : PNH (GPI-deficient) clone fraction
+CEV    : cumulative probability of clonal evolution
+SURV   : probability alive
+CUMRBC : cumulative red-cell units
+CUMPLT : cumulative platelet units
 
-// ---------------- mortality and clonal evolution ----------------
-H_INF   = 0.0012 // /d infection hazard at ANC -> 0 [CAL]
-ANC50   = 0.25   // 10^9/L
-N_INF   = 2.5
-H_BLD   = 0.0004 // /d bleeding hazard at platelets -> 0 [CAL]
-PLT50   = 12
-H_TX    = 0.0016 // /d transplant toxicity hazard per unit TXTOX [CAL]
-K_TXTOX = 0.012  // /d decay of transplant toxicity (GVHD, infection)
-H_BG    = 0.00003 // /d background mortality
-H_CE0   = 0.000011 // /d clonal evolution hazard, median telomere [CAL]
-A_CE    = 2.0    // gain of regenerative stress on clonal evolution
-B_TEL   = 1.4    // per kb shorter telomere (log hazard)
-K_TEL   = 0.04   // kb/y normal telomere attrition
-A_TEL   = 0.15   // extra kb/y attrition at maximal regenerative stress
+$GLOBAL
+#define HSC_SAFE (HSC > HSC_FLOOR ? HSC : HSC_FLOOR)
 
-// ---------------- switches ----------------
-PNH_ESC = 1      // 0 = PNH HSPC as sensitive as normal (for steady-state tests)
-IC_SET  = 0      // 1 = initial state supplied by aa_equilibrate() (skip default ICs)
+namespace { double KKILL = 0.0; double KTP = 0.0; }
 
-$CMT HATG RATG RATGP CSAG CSA CSAP EPG EP DANG DAN GCSFS GCSF
-     TEFF TREG HSPC PNHH DONOR COND
-     PE RET RBC1 RBC2 RBC3 TRBC PG PM ANCB MK PLT TPLT
-     SURV CRBCU CPLTU CEV TEL TXTOX
+// EPO drive as a function of haemoglobin (quasi-steady)
+double epo_drive(double hgb, double hgbn, double emaxf, double k) {
+  double def = 1.0 - hgb / hgbn;
+  if (def < 0.0) def = 0.0;
+  return 1.0 + emaxf * def / (k + def);
+}
+
+// platelet count that balances a given production rate
+//   prod = PLT/ls + fx*PLT/(PLT+k)        (Hanson & Slichter 1985)
+double plt_ss(double prod, double ls, double fx, double k) {
+  double b = k + fx * ls - prod * ls;
+  return 0.5 * (-b + sqrt(b * b + 4.0 * prod * ls * k));
+}
 
 $MAIN
-// --- immune set-up: Teff carrying capacity chosen so T = 1 at diagnosis
-double TM    = 1.0 / (1.0 - DT/RT);
-// --- HSPC kill constant solved from the diagnosis pool (q < 1)
-double Iifn_dx = IM_IFN * 1.0 / (1.0 + 0.5);
-double S_dx    = 1.0 - Iifn_dx;
-double KK      = RH * S_dx * (1.0 - H_DX / HCAP);
+// ---------------------------------------------------------------------------
+// The immune kill rate and the effector proliferation rate are derived from
+// the presenting state, so a patient given nothing does not move.
+// ---------------------------------------------------------------------------
+double treg_ss = KR_P * (1.0 + TREG_REB / 2.0) / KR_D;
+double ifng_ss = KI_PROD * TEFF0 / KI_CL;
+double ifu_ss  = ifng_ss / IFNG_REF;
+double prot_ss = 1.0 - TREG_PRO * treg_ss / (treg_ss + TREGK);
 
-if (IC_SET < 0.5) {
-  TEFF_0 = 1.0;
-  TREG_0 = R_DX;
-  HSPC_0 = H_DX * (1.0 - PNH0);
-  PNHH_0 = H_DX * PNH0;
+double hsc_ss = HSC_PRES;
+if (hsc_ss < HSC_FLOOR) hsc_ss = HSC_FLOOR;
+if (hsc_ss > 100.0)     hsc_ss = 100.0;
+
+KKILL = (ifu_ss > 1e-9 && prot_ss > 1e-9)
+  ? R_SELF * (1.0 - hsc_ss / 100.0) / (ifu_ss * prot_ss) : 0.0;
+
+KTP = (TEFF0 > 1e-9 && TEFF0 < TMAX)
+  ? ((KT_D * TEFF0 - KT_SRC) * (1.0 + pow(treg_ss / TREG50, TREG_H))) /
+    (TEFF0 * (1.0 - TEFF0 / TMAX))
+  : 0.0;
+if (KTP < 0.0) KTP = 0.0;
+
+if (NEWIND <= 1) {
+  // Erythron and platelets are implicit (EPO feedback and the transfusion
+  // controller both depend on the count), so both are solved by bisection:
+  // the result is the exact fixed point of the ODE system at t = 0.
+  double lo = 0.01;
+  double hi = HGB_N;
+  double pe0 = 100.0;
+  double rbc0 = 100.0;
+  for (int ie = 0; ie < 200; ++ie) {
+    double mid = 0.5 * (lo + hi);
+    double epof_i = epo_drive(mid, HGB_N, EPO_MAXF, EPO_K);
+    double pe_i = 100.0 * (hsc_ss / 100.0) * epof_i / (1.0 + W_E * ifu_ss);
+    double tx_i = KTX_R * SUPPORT * 100.0 *
+                  ((TX_HGB - mid) > 0.0 ? (TX_HGB - mid) : 0.0) / HGB_N;
+    double rbc_i = pe_i + tx_i / KRBC;
+    double hgb_i = HGB_N * rbc_i / 100.0;
+    if (hgb_i > mid) lo = mid; else hi = mid;
+    pe0 = pe_i;
+    rbc0 = rbc_i;
+  }
+  double pg0 = 100.0 * (hsc_ss / 100.0) / (1.0 + W_G * ifu_ss);
+  double mk0 = 100.0 * (hsc_ss / 100.0) / (1.0 + W_M * ifu_ss);
+
+  double kp = PLT_N / PLT_LS + PLT_FIX * PLT_N / (PLT_N + PLT_FIXK);
+  double prod0 = kp * mk0 / 100.0;
+  double plo = 1e-6;
+  double phi = 10.0 * PLT_N;
+  for (int ip = 0; ip < 200; ++ip) {
+    double pm = 0.5 * (plo + phi);
+    double txp = KTX_P * SUPPORT * ((TX_PLT - pm) > 0.0 ? (TX_PLT - pm) : 0.0);
+    double net = prod0 + txp - pm / PLT_LS - PLT_FIX * pm / (pm + PLT_FIXK);
+    if (net > 0.0) plo = pm; else phi = pm;
+  }
+  double plt0 = 0.5 * (plo + phi);
+
+  TEFF_0 = TEFF0;
+  TREG_0 = treg_ss;
+  IFNG_0 = ifng_ss;
+  HSC_0  = hsc_ss;
+  PE_0   = pe0;
+  RET_0  = pe0;
+  RBC_0  = rbc0;
+  PG_0   = pg0;
+  ANCP_0 = pg0;
+  MK_0   = mk0;
+  PLT_0  = plt0;
+  BM_0   = CELL_N * pow(hsc_ss / 100.0, BM_POW);
+  PNH_0  = PNH_PRES;
+  CEV_0  = 0.0;
   SURV_0 = 1.0;
-  TEL_0  = TEL0;
-  PE_0  = 0.3; RET_0 = 0.3; RBC1_0 = 0.3; RBC2_0 = 0.3; RBC3_0 = 0.3; TRBC_0 = 0.25;
-  PG_0  = 0.1; PM_0  = 0.1; ANCB_0 = 0.1;
-  MK_0  = 0.08; PLT_0 = 0.08; TPLT_0 = 0.05;
 }
 
 $ODE
-// ================= PK =================
-double C_HA  = HATG / V_HA;                         // mg/L
-double C_RA  = RATG / V_RA;                         // mg/L
-double C_CSA = CSA / V_CSA * 1000.0;                // ng/mL
-double C_EP  = EP / V_EP;                           // ug/mL (mg/L)
-double EPF   = (EAS > 0.5) ? 0.5 : 1.0;             // East Asian CL/F halved
-double C_DAN = DAN / V_DAN * 1000.0;                // ng/mL
-double C_G   = GCSF / V_G;                          // ng/mL (dose in ug)
+double C_ATG = ATG_C / ATG_V;                    // mg/L
+double C_CSA = 1000.0 * CSA_C / CSA_VF;          // ng/mL
+double C_EPG = EPG_C / EPG_VC;                   // ug/mL
+double C_DAN = 1000.0 * DAN_C / DAN_VF;          // ng/mL
 
-dxdt_HATG  = -CL_HA / V_HA * HATG;
-dxdt_RATG  = -CL_RA / V_RA * RATG - Q_RA / V_RA * RATG + Q_RA / VP_RA * RATGP;
-dxdt_RATGP =  Q_RA / V_RA * RATG - Q_RA / VP_RA * RATGP;
-dxdt_CSAG  = -KA_CSA * CSAG;
-dxdt_CSA   =  BIO_CSA * KA_CSA * CSAG - (CL_CSA + Q_CSA) / V_CSA * CSA + Q_CSA / VP_CSA * CSAP;
-dxdt_CSAP  =  Q_CSA / V_CSA * CSA - Q_CSA / VP_CSA * CSAP;
-dxdt_EPG   = -KA_EP * EPG;
-dxdt_EP    =  KA_EP * EPG - CL_EP * EPF / V_EP * EP;
-dxdt_DANG  = -KA_DAN * DANG;
-dxdt_DAN   =  KA_DAN * DANG - CL_DAN / V_DAN * DAN;
-dxdt_GCSFS = -KA_G * GCSFS;
-dxdt_GCSF  =  KA_G * GCSFS - CL_G / V_G * GCSF;
+double E_ATG = ATG_EMAX * pow(C_ATG, ATG_HILL) /
+               (pow(ATG_EC50, ATG_HILL) + pow(C_ATG, ATG_HILL) + 1e-12);
+double E_CSA = CSA_EMAX * C_CSA / (CSA_EC50 + C_CSA + 1e-12);
+double E_EPG = EPG_EMAX * C_EPG / (EPG_EC50 + C_EPG + 1e-12);
+double E_DAN = DAN_EMAX * C_DAN / (DAN_EC50 + C_DAN + 1e-12);
 
-// ================= PD effects =================
-double kA_h  = KMAX_A * C_HA / (EC_HA + C_HA);
-double kA_r  = KMAX_A * C_RA / (EC_RA + C_RA);
-double kATG_T = kA_h + kA_r;
-double kATG_R = FR_HA * kA_h + FR_RA * kA_r;
-double Icsa  = IM_CSA * C_CSA / (IC_CSA + C_CSA);
-double E_EP  = C_EP / (EC_EP + C_EP);
-double E_DAN = C_DAN / (EC_DAN + C_DAN);
-double E_G   = EM_G * C_G / (EC_G + C_G);
+// ----------------------------------- PK ------------------------------------
+double katg = log(2.0) / ATG_T12;
+dxdt_ATG_C = -katg * ATG_C - ATG_Q / ATG_V * ATG_C + ATG_Q / ATG_VP * ATG_P;
+dxdt_ATG_P =  ATG_Q / ATG_V * ATG_C - ATG_Q / ATG_VP * ATG_P;
 
-double T  = TEFF > 0 ? TEFF : 0.0;
-double R  = TREG > 0 ? TREG : 0.0;
-double Hh = HSPC > 1e-12 ? HSPC : 0.0;    // proliferating pools: round-off (empty pool) must not grow
-double Hq = PNHH > 1e-12 ? PNHH : 0.0;
-double Hd = DONOR > 1e-12 ? DONOR : 0.0;
+dxdt_CSA_G = -CSA_KA * CSA_G;
+dxdt_CSA_C =  CSA_KA * CSA_G - CSA_CLF / CSA_VF * CSA_C;
 
-// ================= T-cell switch =================
-double fTreg = (1.0 + R_DX / KREG) / (1.0 + R / KREG);
-double K4 = pow(KRT, 4.0);
-double Rset  = R_DX + (1.0 - R_DX) * (K4 / (K4 + pow(T, 4.0)) - K4 / (K4 + 1.0));
-double chim = (Hd + Hh + Hq > 1e-9) ? Hd / (Hd + Hh + Hq) : 0.0;
-dxdt_TEFF = RT * fTreg * (1.0 - Icsa) * (1.0 - chim) * T * (1.0 - T / TM) - DT * T - kATG_T * T - KC * COND * T;
-dxdt_TREG = KR * (Rset * (1.0 - AR_CSA * Icsa) - R) - kATG_R * R - KC * COND * R;
+dxdt_EPG_G = -EPG_KA * EPG_G;
+dxdt_EPG_C =  EPG_KA * EPG_G - EPG_CLF / EPG_VC * EPG_C
+             - EPG_Q / EPG_VC * EPG_C + EPG_Q / EPG_VP * EPG_P;
+dxdt_EPG_P =  EPG_Q / EPG_VC * EPG_C - EPG_Q / EPG_VP * EPG_P;
 
-// ================= HSPC =================
-double Htot = Hh + Hq + Hd;
-double Iifn = IM_IFN * T / (T + 0.5);
-double S    = (1.0 - Iifn + EM_EPH * E_EP + EM_DANH * E_DAN) * (1.0 - EM_RAH * C_RA / (EC_RAH + C_RA));
-double grow = RH * S * (1.0 - Htot / HCAP);
-double spnh = (PNH_ESC > 0.5) ? SP : 1.0;
-dxdt_HSPC  = grow * Hh - KK * T * Hh - KC * COND * Hh;
-dxdt_PNHH  = grow * Hq - spnh * KK * T * Hq - KC * COND * Hq;
-dxdt_DONOR = RD * S * (1.0 - Htot) * Hd - KK * T * Hd;
-dxdt_COND  = -KCOND * COND;
+dxdt_DAN_G = -DAN_KA * DAN_G;
+dxdt_DAN_C =  DAN_KA * DAN_G - DAN_CLF / DAN_VF * DAN_C;
 
-// ================= lineages =================
-double Hp   = Htot > 0 ? Htot : 0.0;
-double Mout = Hp;
-double RBCm = (RBC1 + RBC2 + RBC3) / 3.0;   // native red-cell mass (1 = normal)
-double HBt  = HGB0 * (RBCm + TRBC);
-double Dh   = 1.0 - HBt / HGB0; if (Dh < 0) Dh = 0;
-double AMPE = 1.0 + (AE_MAX - 1.0) * Dh * Dh / (AE_D50 * AE_D50 + Dh * Dh);
-double IE   = IP_E * T / (T + K_IP);
-double IG   = IP_G * T / (T + K_IP);
-double IM   = IP_M * T / (T + K_IP);
-double Ab   = ANCB > 0.005 ? ANCB : 0.005;
-double AMPG = pow(1.0 / Ab, GAM_G); if (AMPG > AG_MAX) AMPG = AG_MAX;
-double PLtot = PLT + TPLT;
-double Dp   = 1.0 - PLtot; if (Dp < 0) Dp = 0;
-double AMPT = 1.0 + (AT_MAX - 1.0) * Dp * Dp / (AT_D50 * AT_D50 + Dp * Dp);
+// --------------------------------- immunity --------------------------------
+double tf   = TEFF > 0.0 ? TEFF : 0.0;
+double tr   = TREG > 0.0 ? TREG : 0.0;
+double grow = 1.0 - tf / TMAX;
+if (grow < 0.0) grow = 0.0;
+double prolif = KTP * tf * grow * (1.0 - E_CSA) /
+                (1.0 + pow(tr / TREG50, TREG_H));
+dxdt_TEFF = prolif + KT_SRC - KT_D * tf - E_ATG * tf;
+// Treg production is released as the IFN-gamma/Th1 milieu subsides: this
+// positive loop (effector -> IFN-gamma -| Treg -| effector) is what makes
+// remission a second stable state rather than a transient dip.
+double ifu_t = IFNG / IFNG_REF;
+dxdt_TREG = KR_P * (1.0 + TREG_REB / (1.0 + ifu_t)) - KR_D * tr
+            - ATG_TSEL * E_ATG * tr;
+dxdt_IFNG = KI_PROD * tf - KI_CL * IFNG;
 
-dxdt_PE  = KE1 * (Mout * (1.0 - IE) * AMPE * (1.0 + EM_DANE * E_DAN) - PE);
-dxdt_RET = KE2 * (PE - RET);
-dxdt_RBC1 = 3.0 * KRBC * (RET - RBC1);
-dxdt_RBC2 = 3.0 * KRBC * (RBC1 - RBC2);
-dxdt_RBC3 = 3.0 * KRBC * (RBC2 - RBC3);
-dxdt_PG  = KG1 * (Mout * (1.0 - IG) * AMPG * (1.0 + E_G) - PG);
-dxdt_PM  = KG2 * (PG - PM);
-dxdt_ANCB = KANC * (PM - ANCB);
-dxdt_MK  = KM1 * (Mout * ((1.0 - IM) * AMPT + EM_EPM * E_EP) - MK);
-dxdt_PLT = KPLT * (MK - PLT);
+// ------------------------------- stem cells --------------------------------
+double ifu  = IFNG / IFNG_REF;
+double prot = 1.0 - TREG_PRO * TREG / (TREG + TREGK);
+double KILL = KKILL * ifu * prot;
+double r    = R_SELF * (1.0 + EPG_SELF * E_EPG + E_DAN);
+dxdt_HSC = r * HSC_SAFE * (1.0 - HSC_SAFE / 100.0) - KILL * HSC_SAFE;
 
-// ================= supportive care =================
-double txr = TX_ON * TXR_MAX / (1.0 + exp((HBt - HB_TRIG) / 0.12));
-double PLc = PLT0 * PLtot;
-double txp = TX_ON * TXP_MAX / (1.0 + exp((PLc - PL_TRIG) / 2.0));
-dxdt_TRBC  = txr * HB_UNIT / HGB0 - KTR * TRBC;
-dxdt_TPLT  = txp * PL_UNIT / PLT0 - KTP * TPLT;
-dxdt_CRBCU = txr;
-dxdt_CPLTU = txp;
+// ------------------------------ erythropoiesis -----------------------------
+double hgb  = HGB_N * RBC / 100.0;
+double epof = epo_drive(hgb, HGB_N, EPO_MAXF, EPO_K);
+dxdt_PE  = KE_OUT * (100.0 * (HSC_SAFE / 100.0) * epof / (1.0 + W_E * ifu)) - KE_OUT * PE;
+dxdt_RET = KRET * PE - KRET * RET;
+double tx_r = (hgb < TX_HGB) ? KTX_R * SUPPORT * 100.0 * (TX_HGB - hgb) / HGB_N : 0.0;
+dxdt_RBC = KRBC * RET - KRBC * RBC + tx_r;
 
-// ================= outcomes =================
-double ANCc = ANC0 * (ANCB > 0 ? ANCB : 0);
-double hz = H_INF / (1.0 + pow(ANCc / ANC50, N_INF)) +
-            H_BLD / (1.0 + pow(PLc / PLT50, 2.0)) + H_TX * TXTOX + H_BG;
-dxdt_SURV = -hz * SURV;
-double stress = S * (1.0 - Htot); if (stress < 0) stress = 0;
-double hce = H_CE0 * exp(-B_TEL * TEL) * (1.0 + A_CE * stress);
-dxdt_CEV = hce * (1.0 - CEV);
-dxdt_TEL = (-(K_TEL + A_TEL * stress) + EM_DANT * E_DAN) / 365.25;
-dxdt_TXTOX = -K_TXTOX * TXTOX;
+// ------------------------------ granulopoiesis -----------------------------
+dxdt_PG   = KG_OUT * (100.0 * (HSC_SAFE / 100.0) / (1.0 + W_G * ifu)) - KG_OUT * PG;
+dxdt_ANCP = KANC * PG - KANC * ANCP;
+
+// ----------------------------- megakaryopoiesis ----------------------------
+dxdt_MK = KMK_OUT * (100.0 * (HSC_SAFE / 100.0) * (1.0 + EPG_MK * E_EPG) /
+                     (1.0 + W_M * ifu)) - KMK_OUT * MK;
+double kp_norm = PLT_N / PLT_LS + PLT_FIX * PLT_N / (PLT_N + PLT_FIXK);
+double tx_p = (PLT < TX_PLT) ? KTX_P * SUPPORT * (TX_PLT - PLT) : 0.0;
+dxdt_PLT = kp_norm * MK / 100.0 + tx_p - PLT / PLT_LS - PLT_FIX * PLT / (PLT + PLT_FIXK);
+
+// --------------------------------- marrow ----------------------------------
+dxdt_BM = KBM * (CELL_N * pow(HSC_SAFE / 100.0, BM_POW) - BM);
+
+// ------------------------------ clones & outcome ---------------------------
+dxdt_PNH = K_PNH * ifu * PNH * (1.0 - PNH / PNH_MAX);
+dxdt_CEV = (CEV_BASE + CEV_HSC * (1.0 - HSC_SAFE / 100.0) + CEV_EPG * E_EPG) * (1.0 - CEV);
+
+double anc = ANC_N * (ANCP > 0.0 ? ANCP : 0.0) / 100.0;
+double pltp = PLT > 0.0 ? PLT : 0.0;
+double h_inf = H_INF * (1.0 + HINF_ATG * E_ATG / (ATG_EMAX + 1e-12)) /
+               (1.0 + pow(anc / H_INF50, 3.0));
+double h_bld = H_BLD / (1.0 + pow(pltp / H_BLD50, 3.0));
+double hazard = (H_BASE + (h_inf + h_bld) * (1.0 - 0.75 * SUPPORT)) / 365.0;
+dxdt_SURV = -hazard * SURV;
+
+// transfusion burden: the support actually delivered, in units per day
+dxdt_CUMRBC = tx_r * HGB_N / 100.0 / TX_HGB_U;
+dxdt_CUMPLT = tx_p / TX_PLT_U;
 
 $TABLE
-double Hgb_nat = HGB0 * (RBC1 + RBC2 + RBC3) / 3.0;
-double Hgb  = Hgb_nat + HGB0 * TRBC;
-double ANC  = ANC0 * ANCB;
-double PLT_nat = PLT0 * PLT;
-double PLTc = PLT0 * (PLT + TPLT);
-double ARC  = ARC0 * RET;
-double CHA = HATG / V_HA;
-double CRA = RATG / V_RA;
-double CCSA = CSA / V_CSA * 1000.0;
-double CEP = EP / V_EP;
-double CDAN = DAN / V_DAN * 1000.0;
-double CG = GCSF / V_G;
-double HT = HSPC + PNHH + DONOR;
-double PNHF = (HT > 1e-9) ? PNHH / HT : 0.0;
-double CHIM = (HT > 1e-9) ? DONOR / HT : 0.0;
-double nsaa = (ANC < 0.5 ? 1 : 0) + (PLT_nat < 20 ? 1 : 0) + (ARC < 60 ? 1 : 0);
-double SAA  = (nsaa >= 2) ? 1 : 0;
-double VSAA = (SAA > 0.5 && ANC < 0.2) ? 1 : 0;
+capture HGB  = HGB_N * RBC / 100.0;                 // g/dL
+capture ANC  = ANC_N * ANCP / 100.0;                // 10^9/L
+capture PLTC = PLT;                                 // 10^9/L
+capture ARC  = ARC_N * RET / 100.0;                 // 10^9/L
+capture CELL = BM;                                  // % cellularity
+capture CATG = ATG_C / ATG_V;                       // mg/L
+capture CCSA = 1000.0 * CSA_C / CSA_VF;             // ng/mL
+capture CEPG = EPG_C / EPG_VC;                      // ug/mL
+capture CDAN = 1000.0 * DAN_C / DAN_VF;             // ng/mL
+capture IFNGC = IFNG;                               // pg/mL
 
-double RESP = 1.0 - SAA;                                                 // NIH: counts no longer meet SAA criteria
-double TXRBC = TX_ON * TXR_MAX / (1.0 + exp((Hgb - HB_TRIG) / 0.12));       // red-cell units/day now
-double TXPLT = TX_ON * TXP_MAX / (1.0 + exp((PLTc - PL_TRIG) / 2.0));      // platelet doses/day now
-double CR   = (Hgb >= 10 && TXRBC < 0.02 && ANC >= 1.0 && PLT_nat >= 100) ? 1 : 0;   // transfusion-free CR
-double PRTI = (ANC >= 0.5 && PLT_nat >= 20 && TXRBC < 0.02 && TXPLT < 0.02) ? 1 : 0;  // also transfusion-free (RACE-type PR)
-double TXD  = (Hgb_nat < HB_TRIG || PLT_nat < PL_TRIG) ? 1 : 0;
-double CELL = 100.0 * (0.05 + 0.95 * (HT < 1 ? HT : 1)) * 0.5;      // % marrow cellularity (normal ~50%)
-double IFNG = 2.0 + 28.0 * (TEFF > 0 ? TEFF : 0);     // pg/mL marrow-plasma IFN-gamma (display)
-double EPO  = 15.0 * exp(0.30 * (HGB0 - Hgb));        // mU/mL (display)
-double TPO  = 80.0 / (0.04 + (PLT + TPLT + MK) / 2.0) * 0.96; // pg/mL (display)
-
-$CAPTURE TXRBC TXPLT Hgb_nat Hgb ANC PLT_nat PLTc ARC CHA CRA CCSA CEP CDAN CG HT PNHF CHIM SAA VSAA CR RESP PRTI TXD CELL IFNG EPO TPO
+// response criteria (Camitta severity; Killick 2016 / NIH response)
+capture CR = (HGB >= 10.0 && ANC >= 1.0 && PLTC >= 100.0) ? 1.0 : 0.0;
+capture PR = (CR < 0.5 && HGB >= 8.0 && ANC >= 0.5 && PLTC >= 20.0) ? 1.0 : 0.0;
+capture OR = (CR > 0.5 || PR > 0.5) ? 1.0 : 0.0;
+capture SAAF  = (ANC < 0.5 && (PLTC < 20.0 || ARC < 20.0)) ? 1.0 : 0.0;
+capture VSAAF = (ANC < 0.2) ? 1.0 : 0.0;
+capture TXDEP = (HGB < TX_HGB + 0.25 || PLTC < TX_PLT + 0.5) ? 1.0 : 0.0;
 '
 
-# Compile once per session (cached in a fixed tempdir sub-folder).
-aa_model <- function() {
-  if (!exists(".aa_mod", envir = .GlobalEnv)) {
-    dir.create(file.path(tempdir(), "aa_build"), showWarnings = FALSE)
-    m <- mrgsolve::mcode("aa_qsp_v2", AA_MODEL_CODE,
-                         project = file.path(tempdir(), "aa_build"), quiet = TRUE)
-    assign(".aa_mod", m, envir = .GlobalEnv)
+#' Compile the AA model (cached in the global environment within a session).
+aa_model <- function(force = FALSE) {
+  if (force || !exists(".AA_MOD", envir = globalenv())) {
+    mod <- mrgsolve::mcode("aplastic_anemia_qsp_v2", AA_MODEL_CODE, quiet = TRUE)
+    # the immune states span many orders of magnitude (effector activity falls
+    # below 1e-6 during lymphodepletion), so the solver needs tight tolerances
+    mod <- mrgsolve::update(mod, rtol = 1e-12, atol = 1e-14, hmax = 5, maxsteps = 1e6)
+    assign(".AA_MOD", mod, envir = globalenv())
   }
-  get(".aa_mod", envir = .GlobalEnv)
+  get(".AA_MOD", envir = globalenv())
+}
+
+#' Compile and apply a named list of parameter overrides.
+aa_model_p <- function(p = list()) {
+  m <- aa_model()
+  if (length(p)) m <- mrgsolve::param(m, p)
+  m
 }
