@@ -15,7 +15,7 @@
 ## scale as reciprocal end-point dilution titres (Gresa-Arribas 2014), so serum
 ## 1,000 TU/L is reported as a serum titre of 1:1,000.
 ##
-## Structure (28 ODE states)
+## Structure (30 ODE states)
 ##   Drug PK (12): oral prednisone (gut), corticosteroid central (MP-equivalent)
 ##     and its genomic effect compartment; total IgG plasma/tissue (FcRn-saturable
 ##     catabolism, IVIG adds to it); rituximab 2-cmt; cyclophosphamide; tocilizumab
@@ -29,8 +29,8 @@
 ##     plasma cells, CNS inflammation index (drives CXCL13, IL-6, pleocytosis,
 ##     barrier leak).
 ##   Antibody (3): serum anti-NMDAR IgG (plasma, tissue), CSF anti-NMDAR IgG.
-##   Brain (3): surface NMDAR density, network (circuit) dysfunction, slowly
-##     reversible structural injury.
+##   Brain (4): surface NMDAR density, network (circuit) dysfunction, slowly
+##     reversible injury and irreversible injury.
 ##
 ## Healthy subject (no antigen) is an exact fixed point: every autoimmune state
 ## is zero, NMDAR = 1 and total IgG = 10 g/L.

@@ -4,7 +4,7 @@
 
 > 상위 라이브러리 → [../README.md](../README.md) · 분류: 신경
 
-[![Model](https://img.shields.io/badge/mrgsolve-29%20ODE%20states-blue)](https://mrgsolve.org)
+[![Model](https://img.shields.io/badge/mrgsolve-30%20ODE%20states-blue)](https://mrgsolve.org)
 [![Shiny](https://img.shields.io/badge/Shiny-8%20tabs-green)](https://shiny.posit.co)
 [![Checks](https://img.shields.io/badge/validation-46%2F48%20pass-success)](aie_validation_report.md)
 [![References](https://img.shields.io/badge/PMIDs-59%2F59%20verified-informational)](aie_references.md)
@@ -37,7 +37,7 @@ mRS 0–2 by 2 years, and recovery continues for up to 18 months.
 
 ## What the model is
 
-29 ODE states in days (`aie_mrgsolve_model.R`):
+30 ODE states in days (`aie_mrgsolve_model.R`):
 
 | Block | States |
 |---|---|
@@ -60,7 +60,7 @@ Design choices:
 |---|---|
 | [`aie_mrgsolve_model.R`](aie_mrgsolve_model.R) | The model, dosing regimens, 11 scenarios, virtual population, cohort emulation and `aie_validate()` |
 | [`aie_shiny_app.R`](aie_shiny_app.R) | 8-tab dashboard (Patient · PK · Immunology & antibodies · Brain & clinical · Scenario comparison · Biomarkers · Cohort & calibration · About); sources the model, base shiny + ggplot2 |
-| [`aie_qsp_model.dot`](aie_qsp_model.dot) / [`.svg`](aie_qsp_model.svg) / `.png` | Mechanistic map matching the v2 equations |
+| [`aie_qsp_model.dot`](aie_qsp_model.dot) / [`.svg`](aie_qsp_model.svg) / `.png` | Mechanistic map matching the v2 equations: 128 nodes, 11 clusters, 184 edges |
 | [`aie_calibration.csv`](aie_calibration.csv) | 48 checks with ranges, type and source |
 | [`aie_scenarios.csv`](aie_scenarios.csv) | The 11 reference scenarios |
 | [`aie_references.md`](aie_references.md) | 59 references, every PMID verified against PubMed |

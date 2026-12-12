@@ -5,7 +5,7 @@
 | Validation date | 2026-12-12 (UTC) |
 | Validated by | Claude Code (Anthropic), model `claude-opus-5-5` (Claude Opus 5.5), scheduled validation routine |
 | Toolchain | R 4.3.3 + mrgsolve 2.0.1 (compiled and run), shiny 1.8.0 `testServer` + headless Chromium (Playwright), Graphviz, PubMed E-utilities |
-| Model version | v1.0 (2026-06; 24 compartments, no steady state) → **v2.0** (29 ODE states, time in days; rebuilt) |
+| Model version | v1.0 (2026-06; 24 compartments, no steady state) → **v2.0** (30 ODE states, time in days; rebuilt) |
 | Verdict | **FAIL → PASS (v2).** v1 did not parse, did not compile once that was fixed, and its scenario list crashed; when patched, its untreated patient reached a "clinical severity" of 10,283 on a 0–10 scale and 127 seizures/week, and its standard first-line arm ended at mRS 6. v2 passes **46/48** structural, PK, mechanistic, cohort, biomarker and falsifier checks; both misses are recorded in §5. Shiny: 64/64 renders under 4 input sets, all 8 tabs viewed in Chromium with no errors. References: 59/59 PMIDs verified (v1: 12/65). |
 
 ---
@@ -20,7 +20,7 @@
 | Science | Compared v1 outputs with its own calibration notes. | The notes claimed "NMDAR recovery > 70 % by week 8 under IVIG + MP" (Titulaer 2013). In the model, IVIG + MP ended at NMDAR 8 % and mRS 6 (dead) at one year. There was no intrathecal antibody synthesis, although most CSF antibody in this disease is made inside the CNS. There was no teratoma, no tumour resection and no virtual population. |
 | Calibration | v2: 48 checks in `aie_validate()` → `aie_calibration.csv`. | **46/48 pass**: 5/5 structural, 9/9 fitted, 29/30 held-out, 3/4 falsifiers. |
 | Shiny | All 16 outputs forced under 4 input sets in `testServer`; the app was then launched and all 8 tabs opened in Chromium. | v1 embedded a second, different deSolve copy of the model and required `shinydashboard`, `plotly`, `DT` and `deSolve`. v2 sources the model file and uses base shiny + ggplot2: **64/64 renders, 0 output errors, 0 page errors**. |
-| Map | Re-drawn to match the v2 equations. | See §6. |
+| Map | Re-drawn to match the v2 equations (old map described v1's microglia/glutamate/seizure ODEs and the shared tocilizumab/cyclophosphamide slot). | **128 nodes, 11 clusters, 184 edges**; tee arrowheads for every inhibition/kill, dashed grey for links not in the equations, double borders on all 30 ODE states (checked against `$CMT`). |
 | References | Every PMID fetched from E-utilities (`scripts/validate_refs.py`). | v1: **12/65** correct. The rest had wrong digits, for example "PK/PD of IVIG in autoimmune neurological diseases" pointed at a glenoid rim fracture paper, and several entries were fabricated, for example "Quantitative systems pharmacology modeling in autoimmune encephalitis", "Mathematical modeling of blood-brain barrier disruption" and "Autoimmune encephalitis with overlapping antibodies: a review of 500 cases". Rebuilt from PubMed: **59/59 correct**. |
 
 ---
@@ -106,9 +106,9 @@
 
 | File | Change |
 |---|---|
-| `aie_mrgsolve_model.R` | Rebuilt (29 ODE states, regimens, virtual population, Titulaer-style cohort emulation, `aie_validate()`). |
+| `aie_mrgsolve_model.R` | Rebuilt (30 ODE states, regimens, virtual population, Titulaer-style cohort emulation, `aie_validate()`). |
 | `aie_shiny_app.R` | Rewritten; sources the model, 8 tabs, base shiny + ggplot2. |
-| `aie_qsp_model.dot/.svg/.png` | Re-drawn to match v2. |
+| `aie_qsp_model.dot/.svg/.png` | Re-drawn to match v2 (128 nodes, 11 clusters, 184 edges). |
 | `aie_references.md` | Rebuilt from PubMed; 59/59 verified. |
 | `aie_calibration.csv` | New: 48 checks with ranges and sources. |
 | `aie_scenarios.csv` | New: 11 reference scenarios. |
