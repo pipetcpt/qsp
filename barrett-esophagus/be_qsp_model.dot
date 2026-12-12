@@ -1,548 +1,276 @@
-digraph BE_QSP {
-  rankdir=LR;
-  fontname="Helvetica";
-  labelloc="t";
-  label="Barrett's Esophagus (BE) — Mechanistic QSP Map\nAcid + Bile Reflux → Intestinal Metaplasia → Clonal Evolution (CDKN2A → TP53) → Dysplasia → Esophageal Adenocarcinoma\nChemoprevention (PPI / P-CAB / Aspirin) · Endoscopic Eradication (RFA / EMR) · Surveillance";
-  node [style=filled, fontname="Helvetica", fontsize=10, shape=box, fillcolor="#ffffff"];
-  edge [fontname="Helvetica", fontsize=8];
+// Barrett's esophagus QSP map, v2 (2026-12-12) — matches be_mrgsolve_model.R
+// Legend: double border = ODE state; rounded box = algebraic quantity or output;
+// ellipse = parameter / covariate / intervention; dashed grey = biology that is
+// context only (not in the equations). Arrow = increases / flows to;
+// tee arrowhead = inhibits or removes.
+digraph BE_QSP_v2 {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=22, labelloc="t", newrank=true, nodesep=0.22, ranksep=0.55,
+         label="Barrett's esophagus QSP model v2 — acid/bile reflux → injury → inflammation/PGE2 → progression drive → NDBE → LGD → HGD → EAC\nPK/PD of esomeprazole, vonoprazan and aspirin · antireflux surgery · RFA / EMR with remission and recurrence"];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#ffffff", color="#34495e"];
+  edge  [color="#34495e", arrowsize=0.7, fontname="Helvetica", fontsize=9];
 
-  /* =====================================================================
-     1. Host predisposition & risk factors
-     ===================================================================== */
-  subgraph cluster_risk {
-    label="1. Host Predisposition & Risk Factors"; style=filled; color="#e8ddf0"; fillcolor="#f3ecf9";
-    Male_sex [label="Male sex\n(M:F ~ 2:1 BE, 8:1 EAC)"];
-    Age [label="Age\n(mean dx ~55 y)"];
-    Central_obesity [label="Central obesity\n(waist-hip ratio)"];
-    Smoking [label="Tobacco smoking\n(OR ~1.7 for EAC)"];
-    White_ancestry [label="European ancestry"];
-    Family_history [label="Familial BE/EAC\n(~7% pedigrees)"];
-    GWAS_loci [label="GWAS loci\nMHC · CRTC1 · BARX1 · FOXP1"];
-    Hpylori_absent [label="H. pylori absence\n(inverse assoc., OR ~0.5)"];
-    Hiatal_hernia [label="Hiatal hernia\n(axial length)"];
-    GERD_duration [label="GERD symptom\nduration (years)"];
-    Alcohol [label="Alcohol\n(weak//null for EAC)"];
+  // ---------------- 1. Patient covariates ----------------
+  subgraph cluster_patient {
+    label="1. Patient covariates and context"; style="filled"; fillcolor="#f4ecf7"; color="#8e44ad"; fontsize=15;
+    SEXM   [shape=ellipse, label="Male sex\nOR 2.16"];
+    AGE    [shape=ellipse, label="Age\nOR 1.03 per year"];
+    SMK    [shape=ellipse, label="Smoking\nOR 1.47"];
+    LEN0   [shape=ellipse, label="Segment length\nPrague M, OR 1.25/cm"];
+    FRAIL  [shape=ellipse, label="Individual frailty\n(lognormal, sd 0.8)"];
+    CYPg   [shape=ellipse, label="CYP2C19 phenotype\nUM / NM / IM / PM"];
+    AET0   [shape=ellipse, label="Off-therapy AET\n(% time pH<4)"];
+    DGER0  [shape=ellipse, label="Off-therapy bile\nreflux (% time)"];
+    Obesity  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Central obesity"];
+    Hernia   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Hiatal hernia"];
+    GWAS     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="GWAS loci\n(FOXF1, BARX1, CRTC1)"];
+    Hpylori  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="H. pylori absence"];
+    FamHx    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Family history"];
+    GERDdur  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="GERD duration"];
+    PRM      [label="Risk multiplier prm\nFRAIL × sex × age × smoking", fillcolor="#e8daef"];
+    LF       [label="Length factor\n1.25^(LEN0 − 3)", fillcolor="#e8daef"];
   }
 
-  /* =====================================================================
-     2. Reflux physiology
-     ===================================================================== */
+  // ---------------- 2. Gastric acid and acid-suppressing drugs ----------------
+  subgraph cluster_acid {
+    label="2. Gastric acid secretion and acid-suppressing drugs"; style="filled"; fillcolor="#eaf2f8"; color="#2471a3"; fontsize=15;
+    EsoDose [shape=ellipse, fillcolor="#d6eaf8", label="Esomeprazole dose\n20/40 mg QD or BID"];
+    E_GUT   [peripheries=2, label="E_GUT\nenteric absorption"];
+    E_CENT  [peripheries=2, label="E_CENT\nplasma esomeprazole\n(V 16 L, CL 9 L/h × CYP)"];
+    VpzDose [shape=ellipse, fillcolor="#d6eaf8", label="Vonoprazan dose\n20/40 mg QD"];
+    V_GUT   [peripheries=2, label="V_GUT"];
+    V_CENT  [peripheries=2, label="V_CENT\nplasma vonoprazan\n(t½ ~8.7 h)"];
+    V_EFF   [peripheries=2, label="V_EFF\ncanalicular effect site"];
+    PACT    [peripheries=2, label="PACT\nactive (PPI-accessible)\nH+/K+-ATPase"];
+    PUMP    [peripheries=2, label="PUMP\nfunctional pumps"];
+    Ksyn    [shape=ellipse, label="Pump resynthesis\nt½ 54 h"];
+    Recruit [shape=ellipse, label="Recruitment of\nresting pumps (KX)"];
+    Aout    [label="Acid output\nPUMP × (1 − vonoprazan block)"];
+    HTR     [label="Intragastric pH>4\nholding time"];
+    HTR_AUC [peripheries=2, label="HTR_AUC\n(pH>4 time integral)"];
+    ACIDF   [label="Gastric acidity\n(1 − HTR)/(1 − H0)"];
+    CYP3A4  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="CYP3A4 (sulfone)"];
+    Parietal[style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Parietal cell"];
+    Meals   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Meal stimulation"];
+    ECL     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="ECL cell histamine"];
+    NAB     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Nocturnal acid\nbreakthrough"];
+  }
+
+  // ---------------- 3. Gastrin ----------------
+  subgraph cluster_gastrin {
+    label="3. Gastrin feedback"; style="filled"; fillcolor="#fef9e7"; color="#b7950b"; fontsize=15;
+    GAS     [peripheries=2, label="GAS\nfasting gastrin (pg/mL)"];
+    Gcell   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Antral G cell"];
+    SST     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Somatostatin (D cell)"];
+    CCK2R   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="CCK2 receptor\non Barrett cells"];
+    KAPG    [shape=ellipse, label="Trophic gastrin effect\nKAPG (hypothesis, default 0)"];
+  }
+
+  // ---------------- 4. Aspirin and COX ----------------
+  subgraph cluster_cox {
+    label="4. Aspirin, COX and PGE2"; style="filled"; fillcolor="#fdedec"; color="#c0392b"; fontsize=15;
+    AsaDose [shape=ellipse, fillcolor="#fadbd8", label="Aspirin dose\n81/300/325 mg QD"];
+    A_GUT   [peripheries=2, label="A_GUT"];
+    A_CENT  [peripheries=2, label="A_CENT\nacetylsalicylic acid\n(t½ ~20 min)"];
+    COX     [peripheries=2, label="COX\nmucosal COX activity"];
+    COXsyn  [shape=ellipse, label="Epithelial COX\nresynthesis (1/d)"];
+    PGE2    [peripheries=2, label="PGE2\ntissue PGE2 (rel.)"];
+    PGC     [shape=ellipse, label="Constitutive PGE2\nshare (0.4)"];
+    COX2    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="COX-2 induction"];
+    EP24    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="EP2/EP4 signalling"];
+    Apopt   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Apoptosis resistance"];
+    Angio   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Angiogenesis"];
+    Bleed   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="GI bleeding risk"];
+    Salicyl [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Salicylate"];
+  }
+
+  // ---------------- 5. Reflux ----------------
   subgraph cluster_reflux {
-    label="2. Antireflux Barrier & Reflux Physiology"; style=filled; color="#dbe8f5"; fillcolor="#eaf3fb";
-    LES_tone [label="LES resting\npressure"];
-    TLESR [label="Transient LES\nrelaxations (TLESRs)"];
-    Crural_diaphragm [label="Crural diaphragm /\nEGJ contractile integral"];
-    Gastric_acid_secretion [label="Parietal-cell\nH+/K+-ATPase acid output"];
-    Pepsin [label="Pepsin\n(activated at pH<4)"];
-    Bile_acid_pool [label="Duodenal bile-acid pool\n(taurocholate, glycocholate)"];
-    Deoxycholate [label="Deoxycholic acid (DCA)\nsecondary bile acid"];
-    DGER [label="Duodeno-gastro-esophageal\nreflux (DGER)"];
-    Esoph_clearance [label="Esophageal peristaltic\nclearance"];
-    Saliva_bicarb [label="Salivary bicarbonate\nneutralization"];
-    Nocturnal_breakthrough [label="Nocturnal acid\nbreakthrough"];
-    Gastric_emptying [label="Delayed gastric\nemptying"];
-    Intragastric_pH [label="Intragastric pH\n(% time pH>4)"];
+    label="5. Reflux into the oesophagus"; style="filled"; fillcolor="#e8f8f5"; color="#148f77"; fontsize=15;
+    AET     [peripheries=2, label="AET\noesophageal acid exposure\n(% time pH<4)"];
+    DGER    [peripheries=2, label="DGER\nbile reflux (% time)"];
+    Volume  [label="Refluxate volume\n∝ gastric acidity^1.82\n(Champion 1994)"];
+    Surgery [shape=ellipse, fillcolor="#d1f2eb", label="Fundoplication\n(−85 % acid and bile)"];
+    LES     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="LES pressure"];
+    TLESR   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Transient LES\nrelaxations"];
+    Clear   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Peristaltic clearance"];
+    Saliva  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Salivary bicarbonate"];
+    Pepsin  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Pepsin (active pH<4)"];
+    BA      [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Bile acids\n(DCA, conjugated)"];
+    Baclof  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Baclofen / alginate\n(not modelled)"];
+    SYMPT   [label="Reflux symptom index\n10 × AET/(AET + 6)"];
   }
 
-  /* =====================================================================
-     3. Luminal insult & epithelial barrier failure
-     ===================================================================== */
-  subgraph cluster_insult {
-    label="3. Luminal Insult & Barrier Failure"; style=filled; color="#f6dede"; fillcolor="#fdeeee";
-    Acid_exposure_time [label="Acid exposure time (AET)\n% time pH<4"];
-    DeMeester [label="DeMeester score\n(pH-impedance)"];
-    Bile_exposure [label="Esophageal bile exposure\n(Bilitec / bile-salt assay)"];
-    Squamous_epithelium [label="Native stratified\nsquamous epithelium"];
-    Dilated_ICS [label="Dilated intercellular\nspaces (DIS)"];
-    Tight_junction [label="Tight junction\nclaudin-1/-4 loss"];
-    Permeability [label="Mucosal permeability\n(transepithelial resistance ↓)"];
-    Erosive_esophagitis [label="Erosive esophagitis\n(LA grade A-D)"];
-    Ulceration_repair [label="Ulceration &\nwound repair cycling"];
+  // ---------------- 6. Injury and inflammation ----------------
+  subgraph cluster_injury {
+    label="6. Mucosal injury and inflammation"; style="filled"; fillcolor="#fef5e7"; color="#ca6f1e"; fontsize=15;
+    INJ     [peripheries=2, label="INJ\nepithelial injury\n0.65 AET + 0.35 bile (t½ 3 d)"];
+    INFL    [peripheries=2, label="INFL\nmucosal inflammation\n(t½ 14 d)"];
+    DIS     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Dilated intercellular\nspaces"];
+    ROS     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="ROS / 8-OHdG"];
+    NFKB    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="NF-κB"];
+    IL8     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="IL-8 / IL-1β"];
+    HIF2    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="HIF-2α\n(cytokine-mediated injury)"];
+    Tcell   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="T-cell infiltrate"];
+    IL6     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="IL-6 / STAT3"];
   }
 
-  /* =====================================================================
-     4. Oxidative stress & genome damage
-     ===================================================================== */
-  subgraph cluster_oxid {
-    label="4. Oxidative Stress & Genome Damage"; style=filled; color="#f9e6cf"; fillcolor="#fdf3e6";
-    ROS [label="ROS / superoxide\n(NOX5, mitochondrial)"];
-    NOS_NO [label="iNOS → NO /\nperoxynitrite"];
-    OHdG [label="8-OHdG\noxidative DNA adducts"];
-    DSB [label="DNA double-strand\nbreaks (γH2AX)"];
-    Telomere [label="Telomere\nshortening"];
-    MMR_defect [label="Mismatch repair /\nBER capacity"];
-    APOBEC [label="APOBEC mutational\nsignature"];
-    ER_stress [label="ER stress /\nunfolded protein response"];
-    Bile_mito [label="Bile-acid mitochondrial\nmembrane injury"];
-  }
-
-  /* =====================================================================
-     5. Inflammatory signaling
-     ===================================================================== */
-  subgraph cluster_inflam {
-    label="5. Mucosal Inflammatory Signaling"; style=filled; color="#f5dcea"; fillcolor="#fceef6";
-    NFkB [label="NF-κB (p65)\nactivation"];
-    IL6_STAT3 [label="IL-6 → JAK2/STAT3"];
-    IL8_CXCL8 [label="IL-8 / CXCL8\nneutrophil chemotaxis"];
-    TNFa [label="TNF-α"];
-    IL1b [label="IL-1β / NLRP3"];
-    COX2 [label="COX-2 (PTGS2)\ninduction"];
-    PGE2 [label="PGE2\n(tissue)"];
-    EP2_EP4 [label="EP2 / EP4 receptor\ncAMP signaling"];
-    Th2_shift [label="Th2 / IL-4-IL-13\nlocal shift"];
-    Myeloid_infiltrate [label="Neutrophil & macrophage\ninfiltration"];
-  }
-
-  /* =====================================================================
-     6. Metaplastic transcriptional reprogramming
-     ===================================================================== */
+  // ---------------- 7. Metaplasia biology (context) ----------------
   subgraph cluster_meta {
-    label="6. Metaplastic Reprogramming (Squamous → Columnar)"; style=filled; color="#d9f0ea"; fillcolor="#eafaf5";
-    BMP4 [label="BMP4 → pSMAD1/5/8"];
-    SOX9 [label="SOX9"];
-    CDX1 [label="CDX1"];
-    CDX2 [label="CDX2\n(master intestinal TF)"];
-    HNF4A [label="HNF4A"];
-    KLF4 [label="KLF4 / KLF5"];
-    SOX2_loss [label="SOX2 / TP63\nsquamous program loss"];
-    MUC2_goblet [label="MUC2 / TFF3\ngoblet cell differentiation"];
-    Villin_CK [label="Villin · CK7/CK20\nBarrett phenotype"];
-    Progenitor_origin [label="Cell of origin:\nresidual embryonic / submucosal gland /\ntransitional basal cells"];
-    Notch_inhib [label="Notch pathway\nsuppression"];
+    label="7. Metaplasia biology (context; segment length enters as a covariate)"; style="filled"; fillcolor="#f2f3f4"; color="#7f8c8d"; fontsize=15;
+    CDX2    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="CDX2"];
+    SOX9    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="SOX9"];
+    BMP4    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="BMP4"];
+    HNF4A   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="HNF4A / GATA6"];
+    Origin  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Cell of origin\n(GEJ progenitor, gland duct)"];
+    Goblet  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Goblet cells / MUC2"];
+    TFF3    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="TFF3"];
+    Prague  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Prague C&M grading"];
   }
 
-  /* =====================================================================
-     7. Barrett's segment phenotype
-     ===================================================================== */
-  subgraph cluster_segment {
-    label="7. Barrett's Segment Phenotype"; style=filled; color="#dcecd6"; fillcolor="#eef7ea";
-    Intestinal_metaplasia [label="Specialized intestinal\nmetaplasia (goblet cells)"];
-    Prague_CM [label="Prague C&M\nclassification (cm)"];
-    SSBE [label="Short-segment BE\n(<3 cm)"];
-    LSBE [label="Long-segment BE\n(≥3 cm) — higher risk"];
-    Segment_area [label="Metaplastic mucosal\nsurface area (cm²)"];
-    Buried_glands [label="Subsquamous 'buried'\nintestinal glands"];
-    Goblet_density [label="Goblet cell\ndensity"];
-    Islands_tongues [label="Islands & tongues\n(irregular Z-line)"];
-  }
-
-  /* =====================================================================
-     8. Clonal evolution & genomic instability
-     ===================================================================== */
+  // ---------------- 8. Clonal evolution (context) ----------------
   subgraph cluster_clonal {
-    label="8. Clonal Evolution & Genomic Instability"; style=filled; color="#e3dccb"; fillcolor="#f4efe2";
-    CDKN2A_loss [label="CDKN2A (p16) loss\n9p LOH — EARLY, frequent"];
-    Clonal_expansion [label="Clonal expansion\n(field of p16-null crypts)"];
-    TP53_mut [label="TP53 mutation / 17p LOH\n— gatekeeper of LGD→HGD"];
-    p53_IHC [label="Aberrant p53 IHC\n(overexpression / null)"];
-    WGD [label="Whole-genome doubling\n(catastrophic, punctuated)"];
-    Aneuploidy [label="Aneuploidy /\nDNA content abnormality"];
-    SMAD4_loss [label="SMAD4 loss\n— LATE, EAC-restricted"];
-    Clonal_diversity [label="Clonal diversity\n(Shannon index)"];
-    Receptor_amp [label="ERBB2 · EGFR · KRAS ·\nMYC amplification"];
-    Telomerase [label="TERT reactivation"];
+    label="8. Clonal evolution (context; lumped into transition rates)"; style="filled"; fillcolor="#f2f3f4"; color="#7f8c8d"; fontsize=15;
+    P16     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="CDKN2A loss (early)"];
+    TP53    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="TP53 mutation"];
+    WGD     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Whole-genome doubling"];
+    CNA     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Copy-number instability"];
+    SMAD4   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="SMAD4 loss"];
+    ERBB2   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="ERBB2 / KRAS amplification"];
+    APOBEC  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Mutational signatures\n(C>A, smoking)"];
+    p53IHC  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Aberrant p53 IHC\n(RR 5.6–14)"];
   }
 
-  /* =====================================================================
-     9. Histologic progression cascade
-     ===================================================================== */
-  subgraph cluster_prog {
-    label="9. Histologic Progression Cascade"; style=filled; color="#f3d4d4"; fillcolor="#fbe9e9";
-    NDBE [label="Non-dysplastic BE (NDBE)\n~0.1-0.3 %/yr → EAC", fillcolor="#e8f5e9"];
-    Indefinite [label="Indefinite for dysplasia\n(IND)", fillcolor="#fff8e1"];
-    LGD [label="Low-grade dysplasia (LGD)\nconfirmed: ~9 %/yr", fillcolor="#fff3c4"];
-    LGD_regress [label="Spontaneous regression /\nexpert downstaging (~73%)"];
-    HGD [label="High-grade dysplasia (HGD)\n~6-10 %/yr → EAC", fillcolor="#ffcc80"];
-    IMC [label="Intramucosal EAC\n(T1a — endoscopically curable)", fillcolor="#ffab91"];
-    Invasive_EAC [label="Invasive EAC\n(≥T1b, submucosal)", fillcolor="#ef9a9a"];
-    Nodal_mets [label="Nodal / distant\nmetastasis", fillcolor="#e57373"];
+  // ---------------- 9. Progression drive and histology ----------------
+  subgraph cluster_histo {
+    label="9. Progression drive and histological states (patient-level probabilities)"; style="filled"; fillcolor="#fdebd0"; color="#a04000"; fontsize=15;
+    DRIVE   [label="Drive D = 0.10 + PHI·INFL + PSI·PGE2\n(× gastrin term if KAPG > 0)", fillcolor="#fad7a0"];
+    SN      [peripheries=2, label="SN\nNDBE"];
+    SL      [peripheries=2, label="SL\nlow-grade dysplasia"];
+    SH      [peripheries=2, label="SH\nhigh-grade dysplasia"];
+    SC      [peripheries=2, label="SC\nintramucosal cancer"];
+    SI      [peripheries=2, label="SI\ninvasive EAC"];
+    CUM_HE  [peripheries=2, label="CUM_HE\ncumulative HGD/EAC"];
+    CUM_EAC [peripheries=2, label="CUM_EAC\ncumulative EAC"];
+    LENexp  [label="Expected Prague M\nLEN0 × (1 − remission)"];
   }
 
-  /* =====================================================================
-     10. Metabolic / growth-factor axis
-     ===================================================================== */
-  subgraph cluster_metab {
-    label="10. Adiposity & Growth-Factor Axis"; style=filled; color="#dde8d0"; fillcolor="#eff5e6";
-    Visceral_adipose [label="Visceral adipose\ntissue mass"];
-    Leptin [label="Leptin → LepR\n(proliferative)"];
-    Adiponectin [label="Adiponectin\n(protective) ↓"];
-    Insulin_IGF1 [label="Insulin / IGF-1\n(hyperinsulinemia)"];
-    PI3K_AKT [label="PI3K → AKT → mTOR"];
-    Adipose_IL6 [label="Adipose-derived\nIL-6 / TNF-α"];
-    Mechanical_load [label="Intra-abdominal pressure\n(mechanical, ↑ reflux)"];
-    Weight_loss [label="Weight loss /\nGLP-1 RA / bariatric surgery"];
+  // ---------------- 10. Endoscopic therapy ----------------
+  subgraph cluster_eet {
+    label="10. Endoscopic eradication therapy"; style="filled"; fillcolor="#e9f7ef"; color="#1e8449"; fontsize=15;
+    RFAdose [shape=ellipse, fillcolor="#d5f5e3", label="RFA session\n(0, 2, 4, 9 months)"];
+    EMRdose [shape=ellipse, fillcolor="#d5f5e3", label="EMR of visible lesion"];
+    ABL     [peripheries=2, label="ABL\nablation effect (t½ 1 d)"];
+    EMR     [peripheries=2, label="EMR\nresection effect"];
+    CRE     [peripheries=2, label="CRE\nearly remission (CE-IM)"];
+    CRS     [peripheries=2, label="CRS\nstable remission"];
+    CUM_STR [peripheries=2, label="CUM_STR\nstricture"];
+    CUM_REC [peripheries=2, label="CUM_REC\nIM recurrence"];
+    Neosq   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Neosquamous epithelium"];
+    Buried  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Buried glands"];
+    Cryo    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Cryoablation / APC"];
+    ESD     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="ESD"];
+    Dilat   [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Endoscopic dilation"];
   }
 
-  /* =====================================================================
-     11. Proliferation / apoptosis balance
-     ===================================================================== */
-  subgraph cluster_growth {
-    label="11. Proliferation ↔ Apoptosis Balance"; style=filled; color="#d6e4ec"; fillcolor="#eaf2f7";
-    Ki67 [label="Ki-67 proliferative\nindex (%)"];
-    CyclinD1 [label="Cyclin D1 / CDK4-6\nRB phosphorylation"];
-    Apoptosis [label="Apoptosis\n(caspase-3, TUNEL)"];
-    BclXL [label="Bcl-xL / survivin\n(apoptosis resistance)"];
-    Crypt_fission [label="Crypt fission &\nstem-cell dynamics"];
-    Mutation_fixation [label="Mutation fixation rate\n(∝ proliferation × damage)"];
+  // ---------------- 11. Surveillance and trial endpoints ----------------
+  subgraph cluster_surv {
+    label="11. Surveillance and calibration endpoints"; style="filled"; fillcolor="#ebf5fb"; color="#1f618d"; fontsize=15;
+    Seattle [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Seattle biopsy protocol"];
+    Expert  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Expert pathology review"];
+    WATS    [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="WATS3D"];
+    Cytosp  [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="Cytosponge-TFF3"];
+    TSP     [style="dashed,rounded", color="#95a5a6", fontcolor="#7f8c8d", label="TissueCypher"];
+    EP_HJ   [label="NDBE EAC 1.0/1000 PY\n(Hvid-Jensen 2011)", fillcolor="#d4e6f1"];
+    EP_AN   [label="NDBE HGD/EAC 0.67 %/y\n(Anaparthy 2013)", fillcolor="#d4e6f1"];
+    EP_DU   [label="Confirmed LGD 9.1 %/PY\n(Duits 2015)", fillcolor="#d4e6f1"];
+    EP_RA   [label="HGD → EAC 6.58/100 PY\n(Rastogi 2008)", fillcolor="#d4e6f1"];
+    EP_SURF [label="SURF: 1.5 vs 26.5 %\nat 3 y (Phoa 2014)", fillcolor="#d4e6f1"];
+    EP_AIM  [label="AIM: CE-IM 77.4 %\n(Shaheen 2009)", fillcolor="#d4e6f1"];
+    EP_ASP  [label="AspECT: TR 1.27 / 1.24 / 1.59\n(Jankowski 2018)", fillcolor="#d4e6f1"];
+    EP_REC  [label="IM recurrence 12/7/3 %/y\n(Sawas 2018)", fillcolor="#d4e6f1"];
   }
 
-  /* =====================================================================
-     12. PPI / P-CAB pharmacology
-     ===================================================================== */
-  subgraph cluster_ppi {
-    label="12. Acid-Suppression Pharmacology (PPI / P-CAB)"; style=filled; color="#cfe0f5"; fillcolor="#e6eefb";
-    PPI_dose [label="Esomeprazole PO\n20 mg OD vs 40 mg BID", fillcolor="#e3f2fd"];
-    PPI_depot [label="Enteric-coated depot\n(delayed absorption)"];
-    PPI_plasma [label="PPI plasma conc.\n(t½ ~1.3 h)"];
-    CYP2C19 [label="CYP2C19 genotype\nPM · IM · NM · RM · UM (*17)"];
-    CYP3A4 [label="CYP3A4 secondary\nmetabolism"];
-    Pump_pool [label="Active H+/K+-ATPase pool\n(resynthesis t½ ~50 h)"];
-    Covalent_inhib [label="Covalent sulfenamide\nbinding (irreversible)"];
-    Acid_suppression [label="Acid suppression\n(% pH>4 holding time)"];
-    Gastrin [label="Serum gastrin\n(2-4× rise)"];
-    CCK2R [label="CCK2 receptor\ntrophic signaling"];
-    PPI_safety [label="Long-term PPI concerns:\nfracture · hypoMg · C. difficile · CKD"];
-    Vonoprazan [label="Vonoprazan (P-CAB)\nK+-competitive, t½ ~7 h", fillcolor="#e3f2fd"];
-    VPZ_advantage [label="Sustained nocturnal control\n(CYP2C19-independent)"];
-  }
+  // ================= edges =================
+  // covariates
+  SEXM -> PRM; AGE -> PRM; SMK -> PRM; FRAIL -> PRM; LEN0 -> LF;
+  Obesity -> Hernia [style=dashed, color="#95a5a6"]; Hernia -> TLESR [style=dashed, color="#95a5a6"];
+  GWAS -> Origin [style=dashed, color="#95a5a6"]; Hpylori -> Parietal [style=dashed, color="#95a5a6"];
+  FamHx -> GWAS [style=dashed, color="#95a5a6"]; GERDdur -> LEN0 [style=dashed, color="#95a5a6"];
+  SMK -> APOBEC [style=dashed, color="#95a5a6"];
 
-  /* =====================================================================
-     13. Aspirin / NSAID chemoprevention
-     ===================================================================== */
-  subgraph cluster_asa {
-    label="13. Aspirin / NSAID Chemoprevention"; style=filled; color="#f5e0cf"; fillcolor="#fcf0e6";
-    ASA_dose [label="Aspirin 300 mg PO OD\n(AspECT)", fillcolor="#fff3e0"];
-    ASA_plasma [label="Aspirin / salicylate\nplasma conc. (t½ ~20 min)"];
-    COX_acetyl [label="Irreversible COX-1/COX-2\nSer529/516 acetylation"];
-    COX_activity [label="Mucosal COX activity\n(recovery with cell turnover)"];
-    ASA_PGE2_down [label="Tissue PGE2 ↓"];
-    ASA_apoptosis [label="Apoptosis restoration\n(NF-κB-independent)"];
-    ASA_bleed [label="GI bleeding / ulcer risk\n(dose-dependent)"];
-    Statin [label="Statin (adjunct,\nobservational RR ~0.6)"];
-    Metformin [label="Metformin (phase 2:\nno pS6K reduction)"];
-  }
-
-  /* =====================================================================
-     14. Endoscopic eradication & surveillance
-     ===================================================================== */
-  subgraph cluster_endo {
-    label="14. Endoscopic Eradication & Surveillance"; style=filled; color="#d5e8e4"; fillcolor="#e9f6f3";
-    Surveillance_EGD [label="Surveillance endoscopy\n(interval by grade)"];
-    Seattle_protocol [label="Seattle biopsy protocol\n(4-quadrant / 1-2 cm)"];
-    Sampling_error [label="Sampling error /\nmissed prevalent dysplasia"];
-    WATS3D [label="WATS-3D wide-area\nbrush cytology"];
-    Cytosponge [label="Cytosponge-TFF3\n(BEST3 case-finding)"];
-    p53_biomarker [label="p53 IHC as risk\nstratifier (BSG/ACG)"];
-    TissueCypher [label="Tissue systems pathology\nrisk score"];
-    EMR_ESD [label="EMR / ESD of\nvisible lesion (staging + cure)", fillcolor="#e0f2f1"];
-    RFA [label="Radiofrequency ablation\n(RFA, 12 J/cm²)", fillcolor="#e0f2f1"];
-    Cryo [label="Cryoablation /\ncryoballoon", fillcolor="#e0f2f1"];
-    Neosquamous [label="Neosquamous\nre-epithelialization"];
-    CE_D [label="Complete eradication of\ndysplasia (CE-D ~93%)"];
-    CE_IM [label="Complete eradication of\nintestinal metaplasia (CE-IM ~88%)"];
-    Recurrence [label="Recurrent IM / dysplasia\n(~8-10 %/yr)"];
-    Stricture [label="Post-ablation stricture\n(~6-12%)"];
-    Fundoplication [label="Antireflux surgery /\nmagnetic sphincter augmentation", fillcolor="#e0f2f1"];
-    Baclofen [label="Baclofen (GABA-B):\nTLESR reduction"];
-    UDCA [label="UDCA: bile-pool\nhydrophobicity ↓"];
-    Alginate [label="Alginate raft\n(postprandial)"];
-  }
-
-  /* =====================================================================
-     15. Clinical endpoints
-     ===================================================================== */
-  subgraph cluster_end {
-    label="15. Clinical Endpoints"; style=filled; color="#e0dcf0"; fillcolor="#efedfa";
-    Heartburn [label="Heartburn severity\n(0-10)", fillcolor="#ede7f6"];
-    Regurgitation [label="Regurgitation /\nRDQ score", fillcolor="#ede7f6"];
-    Dysphagia [label="Dysphagia\n(alarm symptom)", fillcolor="#ede7f6"];
-    EAC_incidence [label="EAC incidence\n(per 1000 person-years)", fillcolor="#ffcdd2"];
-    AspECT_composite [label="AspECT composite:\nall-cause death · EAC · HGD", fillcolor="#ffcdd2"];
-    Progression_hazard [label="Annual progression\nhazard (%/yr)", fillcolor="#ffcdd2"];
-    Cancer_stage [label="Stage at diagnosis\n→ 5-yr survival", fillcolor="#ffcdd2"];
-    QoL [label="Health-related QoL\n(cancer-worry burden)", fillcolor="#ede7f6"];
-    Cost_effectiveness [label="Surveillance\ncost-effectiveness", fillcolor="#ede7f6"];
-  }
-
-  /* =====================================================================
-     EDGES — risk factors into physiology
-     ===================================================================== */
-  Male_sex -> Visceral_adipose;
-  Male_sex -> Segment_area [style=dashed];
-  Age -> Telomere;
-  Age -> CDKN2A_loss [style=dashed];
-  Central_obesity -> Visceral_adipose;
-  Central_obesity -> Mechanical_load;
-  Smoking -> APOBEC;
-  Smoking -> ROS;
-  White_ancestry -> GWAS_loci [style=dashed];
-  Family_history -> GWAS_loci;
-  GWAS_loci -> BMP4 [style=dashed, label="BARX1/FOXP1"];
-  Hpylori_absent -> Gastric_acid_secretion [label="+"];
-  Hiatal_hernia -> Crural_diaphragm [label="-", color="#c62828"];
-  Hiatal_hernia -> TLESR [label="+", color="#2e7d32"];
-  GERD_duration -> Acid_exposure_time;
-  Alcohol -> Erosive_esophagitis [style=dashed];
-
-  /* ---- Reflux barrier physiology ---- */
-  LES_tone -> Acid_exposure_time [label="-", color="#c62828"];
-  TLESR -> Acid_exposure_time [label="+", color="#2e7d32"];
-  Crural_diaphragm -> LES_tone [label="+", color="#2e7d32"];
-  Gastric_acid_secretion -> Intragastric_pH [label="-", color="#c62828"];
-  Intragastric_pH -> Acid_exposure_time;
-  Gastric_acid_secretion -> Pepsin [label="activates"];
-  Bile_acid_pool -> DGER;
-  Deoxycholate -> DGER;
-  Bile_acid_pool -> Deoxycholate [label="colonic 7α-dehydroxylation"];
-  DGER -> Bile_exposure;
-  Gastric_emptying -> DGER;
-  Esoph_clearance -> Acid_exposure_time [label="-", color="#c62828"];
-  Saliva_bicarb -> Acid_exposure_time [label="-", color="#c62828"];
-  Nocturnal_breakthrough -> Acid_exposure_time [label="+", color="#2e7d32"];
-  Mechanical_load -> TLESR;
-
-  /* ---- Luminal insult ---- */
-  Acid_exposure_time -> DeMeester;
-  Acid_exposure_time -> Squamous_epithelium [label="injury", color="#c62828"];
-  Pepsin -> Squamous_epithelium [label="proteolysis", color="#c62828"];
-  Bile_exposure -> Squamous_epithelium [label="detergent", color="#c62828"];
-  Squamous_epithelium -> Dilated_ICS;
-  Dilated_ICS -> Tight_junction;
-  Tight_junction -> Permeability;
-  Permeability -> Acid_exposure_time [label="+ (vicious cycle)", style=dashed, color="#c62828"];
-  Acid_exposure_time -> Erosive_esophagitis;
-  Bile_exposure -> Erosive_esophagitis;
-  Erosive_esophagitis -> Ulceration_repair;
-  Ulceration_repair -> Progenitor_origin [label="repair from\nalternative progenitors"];
-  Erosive_esophagitis -> Heartburn;
-  Acid_exposure_time -> Heartburn;
-  Permeability -> Heartburn [label="nociceptor access"];
-  DGER -> Regurgitation;
-
-  /* ---- Oxidative stress & DNA damage ---- */
-  Acid_exposure_time -> ROS;
-  Bile_exposure -> Bile_mito;
-  Bile_mito -> ROS;
-  Deoxycholate -> ER_stress;
-  ER_stress -> ROS;
-  Myeloid_infiltrate -> ROS;
-  Myeloid_infiltrate -> NOS_NO;
-  ROS -> OHdG;
-  NOS_NO -> OHdG;
-  OHdG -> DSB;
-  ROS -> DSB;
-  Telomere -> DSB;
-  MMR_defect -> Mutation_fixation [label="-repair", color="#c62828"];
-  DSB -> Mutation_fixation;
-  APOBEC -> Mutation_fixation;
-  ROS -> NFkB;
-
-  /* ---- Inflammation ---- */
-  Acid_exposure_time -> NFkB;
-  Bile_exposure -> NFkB [label="DCA → IKK"];
-  Permeability -> NFkB;
-  NFkB -> IL6_STAT3;
-  NFkB -> IL8_CXCL8;
-  NFkB -> TNFa;
-  NFkB -> IL1b;
-  NFkB -> COX2;
-  IL1b -> COX2;
-  TNFa -> NFkB [style=dashed, label="feed-forward"];
-  COX2 -> PGE2;
-  PGE2 -> EP2_EP4;
-  IL8_CXCL8 -> Myeloid_infiltrate;
-  TNFa -> Myeloid_infiltrate;
-  IL6_STAT3 -> BclXL;
-  Th2_shift -> MUC2_goblet [style=dashed];
-  IL6_STAT3 -> Ki67;
-  EP2_EP4 -> CyclinD1;
-  EP2_EP4 -> Apoptosis [label="-", color="#c62828"];
-
-  /* ---- Metaplastic reprogramming ---- */
-  NFkB -> BMP4;
-  Bile_exposure -> CDX2 [label="DCA → NF-κB → CDX2"];
-  BMP4 -> SOX9;
-  SOX9 -> CDX2;
-  NFkB -> CDX1;
-  CDX1 -> CDX2;
-  CDX2 -> HNF4A;
-  HNF4A -> MUC2_goblet;
-  CDX2 -> MUC2_goblet;
-  CDX2 -> Villin_CK;
-  KLF4 -> MUC2_goblet;
-  BMP4 -> SOX2_loss [label="-", color="#c62828"];
-  SOX2_loss -> Squamous_epithelium [label="-", color="#c62828"];
-  Notch_inhib -> MUC2_goblet;
-  CDX2 -> Notch_inhib;
-  Progenitor_origin -> Intestinal_metaplasia;
-  MUC2_goblet -> Intestinal_metaplasia;
-  Villin_CK -> Intestinal_metaplasia;
-
-  /* ---- Segment phenotype ---- */
-  Intestinal_metaplasia -> Prague_CM;
-  Prague_CM -> SSBE;
-  Prague_CM -> LSBE;
-  Prague_CM -> Segment_area;
-  Intestinal_metaplasia -> Goblet_density;
-  Intestinal_metaplasia -> Islands_tongues;
-  Segment_area -> Clonal_diversity [label="larger field =\nmore clones"];
-  Segment_area -> Progression_hazard [label="~1.7× per 2 cm"];
-  LSBE -> Progression_hazard;
-  Acid_exposure_time -> Prague_CM [label="segment\nextension"];
-
-  /* ---- Clonal evolution ---- */
-  Mutation_fixation -> CDKN2A_loss;
-  Ki67 -> Mutation_fixation;
-  CDKN2A_loss -> Clonal_expansion;
-  Clonal_expansion -> Clonal_diversity;
-  CDKN2A_loss -> CyclinD1 [label="-p16 brake", color="#c62828"];
-  Mutation_fixation -> TP53_mut;
-  Clonal_expansion -> TP53_mut [label="substrate for\nnext hit"];
-  TP53_mut -> p53_IHC;
-  TP53_mut -> WGD;
-  WGD -> Aneuploidy;
-  Aneuploidy -> Clonal_diversity;
-  TP53_mut -> Apoptosis [label="-", color="#c62828"];
-  Aneuploidy -> Receptor_amp;
-  Receptor_amp -> Ki67;
-  SMAD4_loss -> Invasive_EAC;
-  Telomerase -> Clonal_expansion;
-  Telomere -> Telomerase [label="crisis →\nreactivation"];
-
-  /* ---- Progression cascade ---- */
-  Intestinal_metaplasia -> NDBE;
-  NDBE -> Indefinite;
-  Indefinite -> LGD;
-  NDBE -> LGD [label="k_LGD ∝ mutational drive"];
-  CDKN2A_loss -> LGD;
-  LGD -> LGD_regress [label="downstaging"];
-  LGD_regress -> NDBE;
-  LGD -> HGD [label="TP53-gated"];
-  TP53_mut -> HGD;
-  Aneuploidy -> HGD;
-  HGD -> IMC;
-  IMC -> Invasive_EAC;
-  Aneuploidy -> Invasive_EAC;
-  Invasive_EAC -> Nodal_mets;
-  Invasive_EAC -> Dysphagia;
-  Nodal_mets -> Cancer_stage;
-  IMC -> Cancer_stage;
-
-  /* ---- Metabolic axis ---- */
-  Visceral_adipose -> Leptin;
-  Visceral_adipose -> Adiponectin [label="-", color="#c62828"];
-  Visceral_adipose -> Adipose_IL6;
-  Visceral_adipose -> Insulin_IGF1;
-  Leptin -> PI3K_AKT;
-  Insulin_IGF1 -> PI3K_AKT;
-  Adiponectin -> PI3K_AKT [label="-", color="#c62828"];
-  PI3K_AKT -> Ki67;
-  PI3K_AKT -> BclXL;
-  Adipose_IL6 -> IL6_STAT3;
-  Weight_loss -> Visceral_adipose [label="-", color="#c62828"];
-  Weight_loss -> Mechanical_load [label="-", color="#c62828"];
-
-  /* ---- Proliferation / apoptosis ---- */
-  CyclinD1 -> Ki67;
-  Ki67 -> Crypt_fission;
-  Crypt_fission -> Clonal_expansion;
-  BclXL -> Apoptosis [label="-", color="#c62828"];
-  Apoptosis -> Clonal_expansion [label="-", color="#c62828"];
-  Ki67 -> Segment_area;
-
-  /* ---- PPI pharmacology ---- */
-  PPI_dose -> PPI_depot;
-  PPI_depot -> PPI_plasma;
-  CYP2C19 -> PPI_plasma [label="clearance\n(PM ↑ AUC 4-5×)"];
-  CYP3A4 -> PPI_plasma [label="clearance"];
-  PPI_plasma -> Covalent_inhib;
-  Covalent_inhib -> Pump_pool [label="-", color="#c62828"];
-  Pump_pool -> Gastric_acid_secretion;
-  Pump_pool -> Acid_suppression [label="-", color="#c62828"];
-  Acid_suppression -> Intragastric_pH [label="+", color="#2e7d32"];
-  Acid_suppression -> Acid_exposure_time [label="-", color="#c62828"];
-  Acid_suppression -> Pepsin [label="- (inactive at pH>4)", color="#c62828"];
-  Acid_suppression -> Gastrin [label="+", color="#2e7d32"];
-  Gastrin -> CCK2R;
-  CCK2R -> Ki67 [label="+ trophic (tension)", color="#ef6c00"];
-  Gastrin -> Gastric_acid_secretion [label="+ rebound", style=dashed];
-  PPI_plasma -> PPI_safety;
-  Acid_suppression -> Heartburn [label="-", color="#c62828"];
-  Vonoprazan -> Pump_pool [label="- K+-competitive", color="#c62828"];
-  Vonoprazan -> VPZ_advantage;
-  VPZ_advantage -> Nocturnal_breakthrough [label="-", color="#c62828"];
-  VPZ_advantage -> Acid_suppression [label="+", color="#2e7d32"];
-  CYP2C19 -> VPZ_advantage [label="minimal effect", style=dashed];
-  Acid_suppression -> Bile_exposure [label="unchanged / bile\nremains", style=dashed, color="#ef6c00"];
-
-  /* ---- Aspirin pharmacology ---- */
-  ASA_dose -> ASA_plasma;
-  ASA_plasma -> COX_acetyl;
-  COX_acetyl -> COX_activity [label="-", color="#c62828"];
-  COX_activity -> PGE2;
-  COX_acetyl -> ASA_PGE2_down;
-  ASA_PGE2_down -> PGE2 [label="-", color="#c62828"];
-  ASA_PGE2_down -> ASA_apoptosis;
-  ASA_apoptosis -> Apoptosis [label="+", color="#2e7d32"];
-  ASA_apoptosis -> Clonal_expansion [label="-", color="#c62828"];
-  ASA_plasma -> ASA_bleed;
-  Acid_suppression -> ASA_bleed [label="- (co-therapy\nmitigates)", color="#c62828"];
-  Statin -> Apoptosis [label="+", color="#2e7d32"];
-  Metformin -> PI3K_AKT [label="- (weak in trial)", style=dashed];
-
-  /* ---- Endoscopic therapy & surveillance ---- */
-  Surveillance_EGD -> Seattle_protocol;
-  Seattle_protocol -> Sampling_error;
-  Sampling_error -> LGD [label="misclassification", style=dashed];
-  WATS3D -> Sampling_error [label="-", color="#c62828"];
-  Cytosponge -> Surveillance_EGD [label="case finding"];
-  p53_biomarker -> Progression_hazard [label="risk stratification"];
-  TissueCypher -> Progression_hazard;
-  p53_IHC -> p53_biomarker;
-  Surveillance_EGD -> IMC [label="early detection"];
-  IMC -> EMR_ESD;
-  HGD -> EMR_ESD;
-  EMR_ESD -> HGD [label="-", color="#c62828"];
-  EMR_ESD -> IMC [label="- (R0 cure)", color="#c62828"];
-  LGD -> RFA [label="confirmed LGD →\nablation (SURF)"];
-  HGD -> RFA;
-  RFA -> Intestinal_metaplasia [label="-", color="#c62828"];
-  RFA -> LGD [label="-", color="#c62828"];
-  RFA -> HGD [label="-", color="#c62828"];
-  Cryo -> Intestinal_metaplasia [label="-", color="#c62828"];
-  RFA -> Neosquamous;
-  Cryo -> Neosquamous;
-  Neosquamous -> CE_IM;
-  Neosquamous -> CE_D;
-  CE_IM -> Progression_hazard [label="-", color="#c62828"];
-  CE_D -> Progression_hazard [label="-", color="#c62828"];
-  RFA -> Stricture;
-  RFA -> Buried_glands [label="residual\nsubsquamous IM"];
-  Buried_glands -> Recurrence;
-  Acid_exposure_time -> Recurrence [label="persistent reflux\ndrives recurrence", color="#c62828"];
-  Recurrence -> Intestinal_metaplasia;
-  Stricture -> Dysphagia;
-  Fundoplication -> Acid_exposure_time [label="-", color="#c62828"];
-  Fundoplication -> Bile_exposure [label="-", color="#c62828"];
-  Fundoplication -> LES_tone [label="+", color="#2e7d32"];
-  Baclofen -> TLESR [label="-", color="#c62828"];
-  UDCA -> Bile_exposure [label="- hydrophobicity", color="#c62828"];
-  Alginate -> Acid_exposure_time [label="- postprandial", color="#c62828"];
-
-  /* ---- Clinical endpoints ---- */
-  Progression_hazard -> EAC_incidence;
-  Invasive_EAC -> EAC_incidence;
-  HGD -> AspECT_composite;
-  Invasive_EAC -> AspECT_composite;
-  EAC_incidence -> AspECT_composite;
-  Cancer_stage -> AspECT_composite [style=dashed];
-  Heartburn -> QoL [label="-", color="#c62828"];
-  Regurgitation -> QoL [label="-", color="#c62828"];
-  Dysphagia -> QoL [label="-", color="#c62828"];
-  ASA_bleed -> QoL [label="-", color="#c62828"];
-  PPI_safety -> QoL [label="-", color="#c62828"];
-  Surveillance_EGD -> Cost_effectiveness;
-  Surveillance_EGD -> QoL [label="cancer worry", style=dashed];
-  Progression_hazard -> Cost_effectiveness;
-  RFA -> Cost_effectiveness;
+  // esomeprazole
+  EsoDose -> E_GUT; E_GUT -> E_CENT [label="F 0.89"];
+  CYPg -> E_CENT [arrowhead=tee, label="clearance"]; CYP3A4 -> E_CENT [arrowhead=tee, style=dashed, color="#95a5a6"];
+  E_CENT -> PACT [arrowhead=tee, label="covalent\ninactivation"];
+  PACT -> PUMP [arrowhead=tee, label="inactivated pumps\nleave the pool"];
+  Ksyn -> PUMP; PUMP -> PACT [label="recruitment"]; Recruit -> PACT;
+  Meals -> PACT [style=dashed, color="#95a5a6"]; Parietal -> PUMP [style=dashed, color="#95a5a6"];
+  ECL -> Parietal [style=dashed, color="#95a5a6"];
+  // vonoprazan
+  VpzDose -> V_GUT; V_GUT -> V_CENT; V_CENT -> V_EFF;
+  V_EFF -> Aout [arrowhead=tee, label="K+-competitive\nblock"];
+  PUMP -> Aout;
+  Aout -> HTR [arrowhead=tee]; HTR -> HTR_AUC; HTR -> ACIDF [arrowhead=tee];
+  NAB -> ACIDF [style=dashed, color="#95a5a6"];
+  // gastrin
+  ACIDF -> GAS [arrowhead=tee, label="acid suppression\nraises gastrin"];
+  Gcell -> GAS [style=dashed, color="#95a5a6"]; SST -> Gcell [arrowhead=tee, style=dashed, color="#95a5a6"];
+  GAS -> ECL [style=dashed, color="#95a5a6"]; GAS -> CCK2R [style=dashed, color="#95a5a6"];
+  GAS -> DRIVE [style=dashed, label="only if KAPG > 0"]; KAPG -> DRIVE;
+  // aspirin
+  AsaDose -> A_GUT; A_GUT -> A_CENT [label="F 0.68"]; A_CENT -> Salicyl [style=dashed, color="#95a5a6"];
+  A_CENT -> COX [arrowhead=tee, label="irreversible\nacetylation"]; COXsyn -> COX;
+  COX -> PGE2; PGC -> PGE2; COX2 -> COX [style=dashed, color="#95a5a6"];
+  PGE2 -> EP24 [style=dashed, color="#95a5a6"]; EP24 -> Apopt [style=dashed, color="#95a5a6"]; EP24 -> Angio [style=dashed, color="#95a5a6"];
+  COX -> Bleed [arrowhead=tee, style=dashed, color="#95a5a6"];
+  // reflux
+  ACIDF -> AET; ACIDF -> Volume; Volume -> AET; Volume -> DGER;
+  AET0 -> AET; DGER0 -> DGER;
+  Surgery -> AET [arrowhead=tee]; Surgery -> DGER [arrowhead=tee];
+  LES -> TLESR [arrowhead=tee, style=dashed, color="#95a5a6"]; TLESR -> Volume [style=dashed, color="#95a5a6"];
+  Clear -> AET [arrowhead=tee, style=dashed, color="#95a5a6"]; Saliva -> AET [arrowhead=tee, style=dashed, color="#95a5a6"];
+  AET -> Pepsin [style=dashed, color="#95a5a6"]; DGER -> BA [style=dashed, color="#95a5a6"];
+  Baclof -> TLESR [arrowhead=tee, style=dashed, color="#95a5a6"];
+  AET -> SYMPT;
+  // injury -> inflammation
+  AET -> INJ [label="0.65"]; DGER -> INJ [label="0.35"]; INJ -> INFL;
+  INFL -> PGE2 [label="inducible\nshare 0.6"];
+  INJ -> DIS [style=dashed, color="#95a5a6"]; Pepsin -> DIS [style=dashed, color="#95a5a6"];
+  BA -> ROS [style=dashed, color="#95a5a6"]; ROS -> NFKB [style=dashed, color="#95a5a6"];
+  NFKB -> IL8 [style=dashed, color="#95a5a6"]; HIF2 -> IL8 [style=dashed, color="#95a5a6"]; IL8 -> Tcell [style=dashed, color="#95a5a6"];
+  NFKB -> COX2 [style=dashed, color="#95a5a6"]; Tcell -> IL6 [style=dashed, color="#95a5a6"];
+  INFL -> NFKB [style=dashed, color="#95a5a6"];
+  // metaplasia context
+  BA -> CDX2 [style=dashed, color="#95a5a6"]; NFKB -> CDX2 [style=dashed, color="#95a5a6"]; BMP4 -> SOX9 [style=dashed, color="#95a5a6"];
+  CDX2 -> Goblet [style=dashed, color="#95a5a6"]; SOX9 -> HNF4A [style=dashed, color="#95a5a6"]; Origin -> CDX2 [style=dashed, color="#95a5a6"];
+  Goblet -> TFF3 [style=dashed, color="#95a5a6"]; TFF3 -> Cytosp [style=dashed, color="#95a5a6"]; Prague -> LEN0 [style=dashed, color="#95a5a6"];
+  // clonal context
+  ROS -> P16 [style=dashed, color="#95a5a6"]; P16 -> TP53 [style=dashed, color="#95a5a6"]; TP53 -> WGD [style=dashed, color="#95a5a6"];
+  WGD -> CNA [style=dashed, color="#95a5a6"]; CNA -> ERBB2 [style=dashed, color="#95a5a6"]; CNA -> SMAD4 [style=dashed, color="#95a5a6"];
+  APOBEC -> TP53 [style=dashed, color="#95a5a6"]; TP53 -> p53IHC [style=dashed, color="#95a5a6"];
+  IL6 -> DRIVE [style=dashed, color="#95a5a6"]; Apopt -> DRIVE [style=dashed, color="#95a5a6"];
+  TP53 -> SH [style=dashed, color="#95a5a6", label="gatekeeper"];
+  // drive and histology
+  INFL -> DRIVE [label="PHI 0.45"]; PGE2 -> DRIVE [label="PSI 0.45"];
+  DRIVE -> SL; DRIVE -> SH; DRIVE -> SC;
+  PRM -> SL; PRM -> SH; LF -> SL; LF -> SH;
+  SN -> SL [label="NDBE→LGD"]; SL -> SN [label="regression"]; SN -> SH [label="NDBE→HGD"];
+  SL -> SH; SL -> SC [label="fast\nprogressors"]; SH -> SC [label="HGD→IMC"]; SC -> SI [label="0.5/y"];
+  SH -> CUM_HE; SL -> CUM_HE; SC -> CUM_EAC;
+  SN -> LENexp; CRE -> LENexp [arrowhead=tee];
+  // endoscopic therapy
+  RFAdose -> ABL; EMRdose -> EMR;
+  ABL -> CRE [label="eradication"]; SN -> CRE; SL -> CRE; SH -> CRE;
+  ABL -> SL [arrowhead=tee, label="clone\ndestruction"]; ABL -> SH [arrowhead=tee];
+  EMR -> SC [arrowhead=tee, label="resection"]; EMR -> SH [arrowhead=tee];
+  CRE -> CRS [label="maturation"]; CRE -> SN [label="early\nrecurrence"]; CRS -> SN [label="late\nrecurrence"];
+  INFL -> CUM_REC [label="uncontrolled reflux\nraises recurrence"]; CRE -> CUM_REC; CRS -> CUM_REC;
+  ABL -> CUM_STR; CUM_STR -> Dilat [style=dashed, color="#95a5a6"];
+  ABL -> Neosq [style=dashed, color="#95a5a6"]; Neosq -> Buried [style=dashed, color="#95a5a6"]; Buried -> CRE [arrowhead=tee, style=dashed, color="#95a5a6"];
+  Cryo -> ABL [style=dashed, color="#95a5a6"]; ESD -> EMR [style=dashed, color="#95a5a6"];
+  // surveillance and endpoints
+  Seattle -> SL [style=dashed, color="#95a5a6", label="detection"]; Expert -> SL [style=dashed, color="#95a5a6"];
+  WATS -> SL [style=dashed, color="#95a5a6"]; TSP -> PRM [style=dashed, color="#95a5a6"]; p53IHC -> Expert [style=dashed, color="#95a5a6"];
+  CUM_EAC -> EP_HJ [style=dotted]; CUM_HE -> EP_AN [style=dotted]; CUM_HE -> EP_DU [style=dotted]; CUM_EAC -> EP_RA [style=dotted];
+  CUM_HE -> EP_SURF [style=dotted]; CRE -> EP_AIM [style=dotted]; CUM_HE -> EP_ASP [style=dotted]; CUM_REC -> EP_REC [style=dotted];
 }
