@@ -3,12 +3,10 @@
 ## 심방세동 인터랙티브 QSP 대시보드
 ##
 ## Sources af_mrgsolve_model.R (single source of truth; v1 embedded a second,
-## different copy of the model and needed shinydashboard, plotly and
-## shinycssloaders).
-## Run:  shiny::runApp("af_shiny_app.R")   or
-##       Rscript -e 'shiny::runApp("af_shiny_app.R", port = 8080)'
-## Tabs: Patient profile · PK · Rhythm & rate PD · Clinical endpoints ·
-##       Scenario comparison · Biomarkers · Virtual trial · Calibration · About
+## different copy of the model and needed shinydashboard/plotly/DT).
+## Run:  shiny::runApp("af_shiny_app.R")  or  Rscript -e 'shiny::runApp("af_shiny_app.R", port = 8080)'
+## Tabs: Patient profile · PK · Rhythm PD · Rate control · Anticoagulation &
+##       clinical endpoints · Scenario comparison · Biomarkers · Calibration · About
 ## =============================================================================
 
 library(shiny)
@@ -26,327 +24,306 @@ if (!exists("af_run")) {
 }
 
 theme_af <- theme_bw(base_size = 12) + theme(legend.position = "bottom")
-
-## CHA2DS2-VASc -> untreated stroke/TE rate (%/yr), Lip 2010 (Euro Heart Survey)
-CHA_RATE <- c(0, 1.3, 2.2, 3.2, 4.0, 6.7, 9.8, 9.6, 6.7, 15.2)
-## HAS-BLED -> relative major-bleeding rate (Pisters 2010), normalised to score 2
-HASBLED_REL <- c(1.13, 1.02, 1.88, 3.74, 8.70, 12.5) / 1.88
-
-rate_choices <- c("None" = "none", "Metoprolol succinate 100 mg QD" = "metoprolol",
-                  "Metoprolol succinate 200 mg QD" = "metoprolol200",
-                  "Diltiazem CD 240 mg QD" = "diltiazem", "Digoxin 0.25 mg QD" = "digoxin",
-                  "Digoxin + metoprolol" = "dig_met", "Digoxin + diltiazem" = "dig_dil")
-rhythm_choices <- c("None" = "none", "Amiodarone (400 mg BID x2 wk, 400 QD x2 wk, 200 QD)" = "amiodarone",
-                    "Flecainide 100 mg BID" = "flecainide")
-ac_choices <- c("None" = "none", "Apixaban 5 mg BID" = "apixaban", "Apixaban 2.5 mg BID" = "apixaban2.5",
-                "Warfarin (dose for INR 2.5)" = "warfarin", "Aspirin 81 mg QD" = "aspirin")
-proc_choices <- c("None" = "none", "DC cardioversion" = "cv", "PV isolation (ablation)" = "abl")
+pal <- c("No therapy" = "#B0413E", "Selected regimen" = "#1F6FB2")
 
 ui <- navbarPage(
   title = "Atrial fibrillation QSP (v2)",
   id = "tabs",
   header = tags$div(style = "padding:0 15px;", tags$small(
-    "Model v2 (validated 2026-12-12). Every output is simulated by af_mrgsolve_model.R; ",
-    "fitted and held-out trial checks are listed in the Calibration tab.")),
+    "Model v2 (validated 2026-12-12). Every output is simulated by af_mrgsolve_model.R for one typical patient; ",
+    "rhythm states are probabilities (PAF = chance of being in AF at that time). Trial checks are in the Calibration tab.")),
 
   tabPanel("1 Patient profile",
     sidebarLayout(
       sidebarPanel(width = 3,
         h4("Patient"),
-        selectInput("pheno", "AF type (attractor at baseline)",
-                    c("Persistent" = "persistent", "Paroxysmal" = "paroxysmal", "Recent onset (<48 h)" = "recent")),
-        sliderInput("fib", "Atrial fibrosis (% LGE)", 2, 40, 20.5, 0.5),
-        sliderInput("lavi", "LA volume index in SR (mL/m2)", 24, 60, 38, 1),
-        numericInput("t0", "Trigger bursts per day (T0)", 0.043, 0.001, 20, 0.01),
-        sliderInput("cha", "CHA2DS2-VASc score", 0, 9, 3, 1),
-        sliderInput("hasbled", "HAS-BLED score", 0, 5, 2, 1),
-        sliderInput("lvef", "LVEF without AF (%)", 20, 70, 55, 1),
-        sliderInput("defaf", "LVEF loss from AF irregularity (points)", 0, 30, 4, 1),
-        sliderInput("vr0", "Untreated 24-h mean ventricular rate (bpm)", 60, 150, 93, 1),
-        actionButton("pheno_defaults", "Reset to phenotype defaults")),
+        selectInput("start", "Rhythm at day 0", c("Persistent AF" = "eq_high", "Paroxysmal AF (in sinus rhythm)" = "eq_low")),
+        sliderInput("chads", "CHA2DS2-VASc score", 0, 9, 4, 1),
+        numericInput("hb", "Major-bleeding rate without antithrombotics (%/y)", 1.0, 0.2, 6, 0.1),
+        numericInput("crcl", "Creatinine clearance (mL/min)", 70, 15, 150, 5),
+        numericInput("lad", "Left-atrial diameter in sinus rhythm (mm)", 44, 32, 65, 1),
+        sliderInput("fib", "LGE-MRI fibrosis (%)", 2, 45, 20, 1),
+        numericInput("lam", "AF triggers per day (population median shown)", round(AF_LAMBDA_POP, 3), 0.001, 5, 0.01),
+        numericInput("vr0", "Ventricular rate in AF without drugs (bpm)", 95, 60, 160, 1),
+        h4("Rhythm control"),
+        selectInput("aad", "Antiarrhythmic drug", c("None" = "none", "Amiodarone (load, then 200 mg/d)" = "amio",
+                    "Sotalol 80 then 120 mg BID" = "sotalol", "Dronedarone 400 mg BID" = "dronedarone")),
+        numericInput("cv", "Electrical cardioversion on day (blank = none)", NA, 0, 365, 1),
+        checkboxInput("abl", "Pulmonary-vein isolation on day 0", FALSE),
+        h4("Rate control"),
+        selectInput("met", "Metoprolol succinate (mg/day)", c(0, 25, 50, 100, 200), 0),
+        selectInput("dil", "Diltiazem CD (mg/day)", c(0, 120, 180, 240, 360), 0),
+        selectInput("dig", "Digoxin (mg/day)", c(0, 0.0625, 0.125, 0.25), 0),
+        h4("Stroke prevention"),
+        selectInput("atr", "Antithrombotic", c("None" = "none", "Apixaban 5 mg BID" = "apx5", "Apixaban 2.5 mg BID" = "apx25",
+                    "Warfarin" = "war", "Aspirin 81 mg" = "asa")),
+        numericInput("wdose", "Warfarin dose (mg/day)", 5, 0.5, 15, 0.5),
+        numericInput("years", "Horizon (years)", 3, 1, 10, 1),
+        actionButton("run", "Simulate", class = "btn-primary")
+      ),
       mainPanel(width = 9,
-        h4("Untreated baseline (fixed point)"),
+        h4("Expected outcomes: no therapy vs selected regimen"),
         tableOutput("profile_tbl"),
-        plotOutput("profile_plot", height = 330),
-        tags$p(tags$small("Initiation and termination rates as functions of the AF index Q = (LAVI/28)^(1/3)/(ERP x CV). ",
-          "The dotted lines mark this patient's Q in sinus rhythm (ER = 0) and after full electrical remodelling (ER = 1).")))
-    )),
+        plotOutput("profile_paf", height = 320),
+        helpText("Untreated H0 comes from the CHA2DS2-VASc table (Lip 2010) at AF burden 1; it scales with burden^0.33.")
+      ))),
 
   tabPanel("2 PK",
-    sidebarLayout(
-      sidebarPanel(width = 3,
-        selectInput("rate", "Rate control", rate_choices, "metoprolol"),
-        selectInput("rhythm", "Rhythm control", rhythm_choices, "amiodarone"),
-        selectInput("ac", "Antithrombotic", ac_choices, "apixaban"),
-        selectInput("proc", "Procedure", proc_choices, "cv"),
-        numericInput("proc_day", "Procedure day", 28, 0, 3000, 1),
-        numericInput("days", "Simulated days", 365, 30, 3650, 5)),
-      mainPanel(width = 9, plotOutput("pk_plot", height = 560),
-                tags$small("Regimen inputs on this tab drive tabs 2-4 and 6."))
-    )),
+    fluidRow(column(6, plotOutput("pk_aad", height = 360)),
+             column(6, plotOutput("pk_rate", height = 360))),
+    fluidRow(column(6, plotOutput("pk_atr", height = 340)),
+             column(6, tableOutput("pk_tbl")))),
 
-  tabPanel("3 Rhythm & rate PD",
-    plotOutput("pd_plot", height = 600)),
+  tabPanel("3 Rhythm PD",
+    fluidRow(column(6, plotOutput("rh_paf", height = 340)),
+             column(6, plotOutput("rh_srf", height = 340))),
+    fluidRow(column(6, plotOutput("rh_erp", height = 320)),
+             column(6, plotOutput("rh_si", height = 320)))),
 
-  tabPanel("4 Clinical endpoints",
-    fluidRow(column(12, tableOutput("endpoint_tbl"))),
-    plotOutput("endpoint_plot", height = 460)),
+  tabPanel("4 Rate control",
+    fluidRow(column(6, plotOutput("rc_hr", height = 360)),
+             column(6, plotOutput("rc_dose", height = 360))),
+    tableOutput("rc_tbl")),
 
-  tabPanel("5 Scenario comparison",
-    sidebarLayout(
-      sidebarPanel(width = 3,
-        selectInput("sc_var", "Variable", c("AF burden (PAF)" = "PAF", "Freedom from recurrence (SURV)" = "SURV",
-          "Ventricular rate in AF" = "VR_AF", "Mean heart rate" = "HR", "LVEF" = "LVEF",
-          "NT-proBNP" = "NTPRO", "Stroke/SE (cumulative)" = "P_STROKE", "Major bleeding (cumulative)" = "P_MB")),
-        numericInput("sc_days", "Days", 365, 60, 1825, 5)),
-      mainPanel(width = 9, plotOutput("sc_plot", height = 430), tableOutput("sc_tbl"))
-    )),
+  tabPanel("5 Anticoagulation & endpoints",
+    fluidRow(column(6, plotOutput("ce_inr", height = 320)),
+             column(6, plotOutput("ce_tg", height = 320))),
+    fluidRow(column(4, plotOutput("ce_te", height = 300)),
+             column(4, plotOutput("ce_ich", height = 300)),
+             column(4, plotOutput("ce_mb", height = 300))),
+    tableOutput("ce_tbl")),
 
-  tabPanel("6 Biomarkers",
-    plotOutput("bm_plot", height = 600)),
+  tabPanel("6 Scenario comparison",
+    helpText("Ten predefined regimens for the default patient (persistent AF, CHA2DS2-VASc 4, LA 44 mm, LGE 20 %), 3-year horizon."),
+    actionButton("run_sc", "Run scenarios (~20 s)"),
+    plotOutput("sc_paf", height = 360),
+    fluidRow(column(6, plotOutput("sc_stk", height = 320)),
+             column(6, plotOutput("sc_mb", height = 320))),
+    tableOutput("sc_tbl")),
 
-  tabPanel("7 Virtual trial",
-    sidebarLayout(
-      sidebarPanel(width = 3,
-        selectInput("trial", "Trial emulation",
-          c("SAFE-T: amiodarone vs placebo after cardioversion" = "safet",
-            "EARLY-AF: cryoablation vs AAD (paroxysmal)" = "earlyaf",
-            "ARISTOTLE: apixaban vs warfarin" = "aristotle",
-            "Flec-SL: flecainide vs none after cardioversion" = "flecsl")),
-        sliderInput("n_tr", "Virtual patients per arm", 20, 300, 60, 10),
-        actionButton("run_trial", "Run trial")),
-      mainPanel(width = 9, plotOutput("trial_plot", height = 380), tableOutput("trial_tbl"))
-    )),
+  tabPanel("7 Biomarkers",
+    fluidRow(column(6, plotOutput("bm_bnp", height = 320)),
+             column(6, plotOutput("bm_qtc", height = 320))),
+    fluidRow(column(6, plotOutput("bm_la", height = 320)),
+             column(6, plotOutput("bm_txb", height = 320))),
+    tableOutput("bm_tbl")),
 
   tabPanel("8 Calibration",
-    tags$p("Fitted (one parameter per target), held-out and structural checks produced by af_validate(); ",
-           "see af_validation_report.md."),
-    tableOutput("calib_tbl")),
+    helpText("Checks from af_validate(): 'fitted' targets set parameters, 'held-out' did not. Misses are kept and explained in af_validation_report.md."),
+    tableOutput("cal_tbl")),
 
   tabPanel("9 About",
     tags$div(style = "max-width:900px",
-      h4("Model"),
-      tags$p("39 ODE states in days: metoprolol, diltiazem, digoxin, amiodarone (deep-tissue effect site), flecainide, apixaban, ",
-             "warfarin with the Hamberg 2007 INR transit model, aspirin with platelet COX-1 turnover; mean-field AF probability, ",
-             "electrical remodelling, recurrence hazard, fibrosis, LA volume, PV conduction after ablation, LVEF, and cumulative ",
-             "hazards of ischaemic stroke/SE, ICH, major bleeding and death."),
-      tags$p("Rhythm: wavelength = ERP x CV, AF index Q = atrial size / wavelength; sustained AF starts at trigger rate x P(sustain|Q) ",
-             "and stops at KOFF/(1+exp((Q-QO)/SO)). Because AF shortens ERP (\"AF begets AF\"), paroxysmal and persistent attractors coexist."),
-      h4("Limits"),
+      h4("What this model says"),
       tags$ul(
-        tags$li("AF burden is a mean-field probability per patient; individual episodes are not simulated."),
-        tags$li("Mortality is background + case fatality of strokes and bleeds; AFFIRM/EAST-AFNET 4 composite outcomes are not modelled."),
-        tags$li("Sotalol, dronedarone, propafenone, dabigatran, rivaroxaban and edoxaban are not modelled."),
-        tags$li("Educational/research use only; not for clinical decisions.")))
-  )
+        tags$li("AF persists when the atrial substrate (LA size and fibrosis relative to the re-entry wavelength = ERP x conduction velocity) is large. AF itself shortens ERP within a day (electrical remodelling), which is why most recurrences after cardioversion are early, and promotes fibrosis and LA dilation over years."),
+        tags$li("Class III drugs lengthen ERP; fitted to SAFE-T, amiodarone delays recurrence far more than sotalol, and dronedarone less still (EURIDIS/ADONIS). Pulmonary-vein isolation removes most triggers (EARLY-AF); its benefit falls with fibrosis (DECAAF, held out)."),
+        tags$li("Rate-control drugs act independently at the AV node; the Farshi 1999 combinations are predicted from the single-drug fits."),
+        tags$li("Stroke risk scales with AF burden^0.33; anticoagulants suppress thrombin generation. Warfarin also depletes factor VII, which is how the model gives the higher intracranial-bleeding rate on warfarin than on apixaban (ARISTOTLE).")),
+      h4("Limits"),
+      tags$p("Outputs are expected values for one typical patient. Recurrence definitions differ between trials (transtelephonic vs implanted monitors). QTc and NT-proBNP are illustrative and not calibrated. Mortality and heart failure are not modelled. See af_validation_report.md.")))
 )
 
 server <- function(input, output, session) {
 
-  observeEvent(input$pheno_defaults, {
-    ph <- AF_PHENO[[input$pheno]]
-    updateSliderInput(session, "fib", value = round(ph$FIB_ref))
-    updateSliderInput(session, "lavi", value = round(ph$LAVI_ref))
-    updateNumericInput(session, "t0", value = signif(ph$T0_ref, 3))
-  })
-  observeEvent(input$pheno, {
-    ph <- AF_PHENO[[input$pheno]]
-    updateSliderInput(session, "fib", value = round(ph$FIB_ref))
-    updateSliderInput(session, "lavi", value = round(ph$LAVI_ref))
-    updateNumericInput(session, "t0", value = signif(ph$T0_ref, 3))
-  }, ignoreInit = TRUE)
-
   pars <- reactive({
-    p0 <- as.list(param(af_mod))
-    list(T0 = max(input$t0, 1e-4), FIB = input$fib, LAVI_B = input$lavi,
-         R_IS = CHA_RATE[input$cha + 1] * p0$R_IS / 3.2,
-         R_MB = p0$R_MB * HASBLED_REL[input$hasbled + 1],
-         LVEF_INT = input$lvef, DEF_AF = input$defaf, VR0 = input$vr0)
+    input$run
+    isolate(list(H0 = af_h0_score(input$chads), HB = input$hb, CRCL = input$crcl, LAD0 = input$lad,
+                 FIB0 = input$fib / 100, LAMBDA = input$lam, VR0 = input$vr0,
+                 ABL_T = if (isTRUE(input$abl)) 0 else 1e9))
   })
-
-  ini <- reactive(af_init(input$pheno, pars()))
-
-  output$profile_tbl <- renderTable({
-    i <- ini()$init; p <- pars()
-    m <- param(af_mod, ini()$par)
-    o <- af_run(input$pheno, list(), 1, p, ini = ini())
-    data.frame(
-      Quantity = c("AF burden PAF (%)", "Electrical remodelling ER", "LA volume index (mL/m2)", "LVEF (%)",
-                   "AF index Q", "Ventricular rate in AF (bpm)", "NT-proBNP (pg/mL)",
-                   "Untreated stroke/SE at 100 % AF (%/yr)", "Untreated major bleeding (%/yr)"),
-      Value = c(round(100 * i$PAF, 2), round(i$ER, 3), round(i$LAVI, 1), round(i$LVEF, 1),
-                round(o$QIDX[1], 3), round(o$VR_AF[1], 1), round(o$NTPRO[1], 0),
-                round(p$R_IS, 2), round(p$R_MB, 2)))
-  })
-
-  output$profile_plot <- renderPlot({
-    m <- as.list(param(af_mod))
-    q <- seq(0.9, 2.6, by = 0.01)
-    t0 <- max(input$t0, 1e-4)
-    d <- rbind(data.frame(Q = q, rate = t0 / (1 + exp(-(q - m$QS) / m$S_SUS)), what = "Initiation (per day in SR)"),
-               data.frame(Q = q, rate = m$KOFF / (1 + exp((q - m$QO) / m$SO)), what = "Termination (per day in AF)"))
-    lav <- input$lavi
-    cv <- 1 - m$C_FIB * input$fib / 100
-    q_sr <- (lav / 28)^(1 / 3) / cv
-    q_af <- ((lav + m$DLA) / 28)^(1 / 3) / ((1 - m$A_ER) * cv)
-    ggplot(d, aes(Q, rate, colour = what)) + geom_line(linewidth = 1.1) +
-      geom_vline(xintercept = c(q_sr, q_af), linetype = 3) +
-      scale_y_log10() + labs(x = "AF index Q", y = "Rate (1/day, log)", colour = NULL) + theme_af
-  })
-
   reg <- reactive({
-    r <- c(af_std(input$rate), af_std(input$rhythm))
-    if (input$ac %in% c("apixaban", "apixaban2.5", "aspirin")) r <- c(r, af_std(input$ac))
-    if (input$ac == "warfarin") r <- c(r, list(af_dose("warfarin", af_warf_dose(pars()), 1, 0, input$days)))
-    r
+    input$run
+    isolate({
+      D <- 5000; r <- list()
+      if (input$aad != "none") r <- c(r, af_reg[[input$aad]])
+      if (as.numeric(input$met) > 0) r[[length(r) + 1]] <- list("metoprolol", as.numeric(input$met), 0, D)
+      if (as.numeric(input$dil) > 0) r[[length(r) + 1]] <- list("diltiazem", as.numeric(input$dil), 0, D)
+      if (as.numeric(input$dig) > 0) r[[length(r) + 1]] <- list("digoxin", as.numeric(input$dig), 0, D)
+      if (input$atr == "apx5") r[[length(r) + 1]] <- list("apixaban", 5, 0, D)
+      if (input$atr == "apx25") r[[length(r) + 1]] <- list("apixaban", 2.5, 0, D)
+      if (input$atr == "war") r[[length(r) + 1]] <- list("warfarin", input$wdose, 0, D)
+      if (input$atr == "asa") r[[length(r) + 1]] <- list("aspirin", 81, 0, D)
+      r
+    })
+  })
+  opts <- reactive({ input$run; isolate(list(years = input$years, start = input$start,
+                                             cv = if (is.na(input$cv)) NULL else input$cv)) })
+
+  sims <- reactive({
+    p <- pars(); o <- opts(); D <- 365 * o$years
+    tr <- af_run(p, reg(), days = D, delta = 24, start = o$start, cv_day = o$cv); tr$arm <- "Selected regimen"
+    un <- af_run(modifyList(p, list(ABL_T = 1e9)), NULL, days = D, delta = 24, start = o$start); un$arm <- "No therapy"
+    out <- rbind(tr, un); out$YEAR <- out$DAY / 365; out
+  })
+  pk <- reactive({
+    o <- opts()
+    af_run(pars(), reg(), days = 14, delta = 0.25, start = o$start, cv_day = if (!is.null(o$cv) && o$cv <= 14) o$cv else NULL)
+  })
+  empty <- function(msg) ggplot() + annotate("text", 0, 0, label = msg) + theme_void()
+
+  ## ---- tab 1 ----
+  output$profile_tbl <- renderTable({
+    s <- sims()
+    s %>% group_by(arm) %>% summarise(
+      `AF burden over horizon (%)` = 100 * last(CAF) / last(time),
+      `In AF at end (%)` = 100 * last(PAF),
+      `Mean HR (bpm)` = mean(HR[DAY > 30]),
+      `Stroke/SE (%)` = 100 * (1 - exp(-last(CTE) - last(CICH))),
+      `ICH (%)` = last(ICH_cum), `Major bleeding (%)` = last(MB_cum), .groups = "drop")
+  }, digits = 2)
+  output$profile_paf <- renderPlot({
+    ggplot(sims(), aes(YEAR, 100 * PAF, colour = arm)) + geom_line(linewidth = 1) + scale_colour_manual(values = pal) +
+      labs(x = "Years", y = "Probability of being in AF (%)", colour = NULL, title = "Rhythm") + theme_af
   })
 
-  sim <- reactive({
-    shiny::req(input$days >= 30)
-    proc <- if (input$proc == "none") NULL else data.frame(time = min(input$proc_day, input$days - 1), kind = input$proc)
-    af_run(input$pheno, reg(), input$days, pars(), proc = proc, delta = if (input$days > 730) 2 else 1, ini = ini())
+  ## ---- tab 2 ----
+  pkplot <- function(d, cols, labs_, unit, title) {
+    long <- do.call(rbind, lapply(seq_along(cols), function(i) data.frame(h = d$time / 24, conc = d[[cols[i]]], drug = labs_[i])))
+    long <- long[ave(long$conc, long$drug, FUN = max) > 0, ]
+    if (!nrow(long)) return(empty("No drug of this class selected"))
+    ggplot(long, aes(h, conc, colour = drug)) + geom_line(linewidth = 0.9) +
+      labs(x = "Days", y = unit, colour = NULL, title = title) + theme_af
+  }
+  output$pk_aad <- renderPlot({
+    d <- pk(); d$DRO_mgL <- d$DRO_ngmL / 1000
+    pkplot(d, c("AMI_mgL", "SOT_mgL", "DRO_mgL"), c("Amiodarone", "Sotalol", "Dronedarone"), "mg/L", "Antiarrhythmic drugs, first 14 days")
+  })
+  output$pk_rate <- renderPlot(pkplot(pk(), c("MET_ngmL", "DIL_ngmL", "DIG_ngmL"), c("Metoprolol", "Diltiazem", "Digoxin"), "ng/mL", "Rate-control drugs"))
+  output$pk_atr <- renderPlot({
+    d <- pk(); d$SW_ngmL <- d$SW_mgL * 1000; d$ASA_ngmL <- d$ASA_mgL * 1000
+    pkplot(d, c("APX_ngmL", "SW_ngmL", "ASA_ngmL"), c("Apixaban", "S-warfarin", "Aspirin"), "ng/mL", "Antithrombotics")
+  })
+  output$pk_tbl <- renderTable({
+    d <- pk(); d <- d[d$DAY >= 13, ]
+    an <- c(AMI_mgL = "Amiodarone (mg/L)", SOT_mgL = "Sotalol (mg/L)", DRO_ngmL = "Dronedarone (ng/mL)", MET_ngmL = "Metoprolol (ng/mL)",
+            DIL_ngmL = "Diltiazem (ng/mL)", DIG_ngmL = "Digoxin (ng/mL)", APX_ngmL = "Apixaban (ng/mL)", SW_mgL = "S-warfarin (mg/L)")
+    data.frame(Analyte = unname(an), `Cmax day 13-14` = sapply(names(an), function(k) max(d[[k]])),
+               `Ctrough day 13-14` = sapply(names(an), function(k) min(d[[k]])), check.names = FALSE)
+  }, digits = 3)
+
+  ## ---- tab 3 ----
+  output$rh_paf <- renderPlot({
+    d <- sims(); d <- d[d$DAY <= 365, ]
+    ggplot(d, aes(DAY, 100 * PAF, colour = arm)) + geom_line(linewidth = 1) + scale_colour_manual(values = pal) +
+      labs(x = "Days", y = "%", colour = NULL, title = "Probability of being in AF, first year") + theme_af
+  })
+  output$rh_srf <- renderPlot({
+    d <- sims(); d <- d[d$arm == "Selected regimen", ]
+    if (is.null(opts()$cv) && !isTRUE(input$abl)) return(empty("Recurrence-free curve needs a cardioversion day"))
+    ggplot(d, aes(DAY, 100 * SRF)) + geom_line(linewidth = 1, colour = pal[2]) +
+      labs(x = "Days", y = "%", title = "Free of AF recurrence since cardioversion") + theme_af
+  })
+  output$rh_erp <- renderPlot({
+    ggplot(sims(), aes(YEAR, ERP_ms, colour = arm)) + geom_line(linewidth = 1) + scale_colour_manual(values = pal) +
+      labs(x = "Years", y = "ms", colour = NULL, title = "Atrial effective refractory period") + theme_af
+  })
+  output$rh_si <- renderPlot({
+    ggplot(sims(), aes(YEAR, SI_, colour = arm)) + geom_line(linewidth = 1) + scale_colour_manual(values = pal) +
+      geom_hline(yintercept = af_par()$SI50, linetype = "dashed") +
+      labs(x = "Years", y = "Substrate index", colour = NULL, title = "Substrate index (dashed: 50 % chance a trigger sustains)") + theme_af
   })
 
-  output$pk_plot <- renderPlot({
-    o <- sim()
-    long <- rbind(
-      data.frame(time = o$time, value = o$C_MET, drug = "Metoprolol (ng/mL)"),
-      data.frame(time = o$time, value = o$C_DIL, drug = "Diltiazem (ng/mL)"),
-      data.frame(time = o$time, value = o$C_DIG, drug = "Digoxin (ng/mL)"),
-      data.frame(time = o$time, value = o$C_AMI, drug = "Amiodarone plasma (mg/L)"),
-      data.frame(time = o$time, value = o$C_AMIT, drug = "Amiodarone tissue (mg/L equiv.)"),
-      data.frame(time = o$time, value = o$C_FLE, drug = "Flecainide (mg/L)"),
-      data.frame(time = o$time, value = o$C_API, drug = "Apixaban (ng/mL)"),
-      data.frame(time = o$time, value = o$INR_T, drug = "INR"))
-    long <- long %>% group_by(drug) %>% filter(max(value) > ifelse(drug[1] == "INR", 1.05, 0)) %>% ungroup()
-    shiny::validate(shiny::need(nrow(long) > 0, "No drug selected."))
-    ggplot(long, aes(time, value)) + geom_line(colour = "#1F6FB2") +
-      facet_wrap(~drug, scales = "free_y", ncol = 2) +
-      labs(x = "Day (daily trough-time samples)", y = NULL) + theme_af
+  ## ---- tab 4 ----
+  output$rc_hr <- renderPlot({
+    d <- sims(); d <- d[d$DAY <= 120, ]
+    ggplot(d, aes(DAY, HR, colour = arm)) + geom_line(linewidth = 1) + scale_colour_manual(values = pal) +
+      geom_hline(yintercept = c(80, 110), linetype = c("dotted", "dashed")) +
+      labs(x = "Days", y = "bpm", colour = NULL, title = "Mean heart rate (dashed 110 lenient, dotted 80 strict target)") + theme_af
   })
-
-  output$pd_plot <- renderPlot({
-    o <- sim()
-    long <- rbind(
-      data.frame(time = o$time, value = 100 * o$PAF, what = "AF burden PAF (%)"),
-      data.frame(time = o$time, value = 100 * o$SURV, what = "Freedom from recurrence since last reset (%)"),
-      data.frame(time = o$time, value = o$ER, what = "Electrical remodelling ER"),
-      data.frame(time = o$time, value = o$QIDX, what = "AF index Q"),
-      data.frame(time = o$time, value = o$VR_AF, what = "Ventricular rate in AF (bpm)"),
-      data.frame(time = o$time, value = o$HR, what = "Mean heart rate (bpm)"))
-    ggplot(long, aes(time, value)) + geom_line(colour = "#5E35B1", linewidth = 0.9) +
-      facet_wrap(~what, scales = "free_y", ncol = 2) + labs(x = "Day", y = NULL) + theme_af
+  output$rc_dose <- renderPlot({
+    p <- pars()
+    vr <- function(reg) { o <- af_run(p, reg, days = 14, delta = 1, start = "af"); mean(tail(o$VR, 24)) }
+    dd <- rbind(data.frame(drug = "Metoprolol", mg = c(25, 50, 100, 200), vr = sapply(c(25, 50, 100, 200), function(m) vr(list(list("metoprolol", m, 0, 20))))),
+                data.frame(drug = "Diltiazem", mg = c(120, 180, 240, 360), vr = sapply(c(120, 180, 240, 360), function(m) vr(list(list("diltiazem", m, 0, 20))))),
+                data.frame(drug = "Digoxin", mg = c(0.0625, 0.125, 0.25, 0.375), vr = sapply(c(0.0625, 0.125, 0.25, 0.375), function(m) vr(list(list("digoxin", m, 0, 20))))))
+    ggplot(dd, aes(mg, vr, colour = drug)) + geom_point() + geom_line() + facet_wrap(~drug, scales = "free_x") +
+      labs(x = "Daily dose (mg)", y = "Ventricular rate in AF (bpm)", title = "Dose-response at the AV node (this patient)") + theme_af + theme(legend.position = "none")
   })
+  output$rc_tbl <- renderTable({
+    s <- sims()
+    s %>% filter(DAY > 30) %>% group_by(arm) %>% summarise(`Mean HR` = mean(HR), `Ventricular rate if in AF` = mean(VR),
+      `Days with HR < 110 (%)` = 100 * mean(HR < 110), `Days with HR < 80 (%)` = 100 * mean(HR < 80), .groups = "drop")
+  }, digits = 1)
 
-  output$endpoint_tbl <- renderTable({
-    o <- sim(); e <- o[nrow(o), ]; yrs <- e$time / 365
-    data.frame(
-      Endpoint = c("Ischaemic stroke/SE (cumulative %)", "Intracranial haemorrhage (%)", "Major bleeding (%)",
-                   "Death (%)", "AF burden over the period (%)", "Freedom from recurrence (%)", "LVEF at end (%)"),
-      Value = c(round(100 * e$P_STROKE, 2), round(100 * e$P_ICH, 2), round(100 * e$P_MB, 2), round(100 * e$P_DTH, 2),
-                round(100 * e$AFD / e$time, 1), round(100 * e$SURV, 1), round(e$LVEF, 1)),
-      `Per year` = c(round(100 * e$P_STROKE / yrs, 2), round(100 * e$P_ICH / yrs, 2), round(100 * e$P_MB / yrs, 2),
-                     round(100 * e$P_DTH / yrs, 2), NA, NA, NA), check.names = FALSE)
+  ## ---- tab 5 ----
+  output$ce_inr <- renderPlot({
+    d <- pk()
+    ggplot(d, aes(time / 24)) + geom_line(aes(y = INR, colour = "INR"), linewidth = 0.9) +
+      geom_line(aes(y = AXA, colour = "Anti-Xa (IU/mL)"), linewidth = 0.9) + geom_hline(yintercept = c(2, 3), linetype = "dashed") +
+      labs(x = "Days", y = NULL, colour = NULL, title = "INR and anti-Xa activity, first 14 days") + theme_af
   })
-
-  output$endpoint_plot <- renderPlot({
-    o <- sim()
-    long <- rbind(
-      data.frame(time = o$time, value = 100 * o$P_STROKE, what = "Ischaemic stroke/SE"),
-      data.frame(time = o$time, value = 100 * o$P_ICH, what = "ICH"),
-      data.frame(time = o$time, value = 100 * o$P_MB, what = "Major bleeding"),
-      data.frame(time = o$time, value = 100 * o$P_DTH, what = "Death"))
-    ggplot(long, aes(time, value, colour = what)) + geom_line(linewidth = 1.1) +
-      labs(x = "Day", y = "Cumulative incidence (%)", colour = NULL) + theme_af
+  output$ce_tg <- renderPlot({
+    d <- pk()
+    ggplot(d, aes(time / 24, 100 * TG)) + geom_line(linewidth = 0.9, colour = pal[2]) + ylim(0, 100) +
+      labs(x = "Days", y = "% of normal", title = "Relative thrombin generation") + theme_af
   })
-
-  scen <- reactive(af_scenarios(days = input$sc_days, delta = 1))
-
-  output$sc_plot <- renderPlot({
-    sc <- scen()
-    sc$y <- sc[[input$sc_var]]
-    ggplot(sc, aes(time, y, colour = scenario)) + geom_line(linewidth = 0.9) +
-      labs(x = "Day", y = input$sc_var, colour = NULL) + theme_af +
-      guides(colour = guide_legend(ncol = 2))
+  cum <- function(var, title) renderPlot({
+    d <- sims(); d$v <- if (var == "STK") 100 * (1 - exp(-d$CTE - d$CICH)) else d[[var]]
+    ggplot(d, aes(YEAR, v, colour = arm)) + geom_line(linewidth = 1) + scale_colour_manual(values = pal) +
+      labs(x = "Years", y = "Cumulative %", colour = NULL, title = title) + theme_af
   })
-  output$sc_tbl <- renderTable(af_scenario_summary(scen()))
+  output$ce_te <- cum("STK", "Stroke or systemic embolism")
+  output$ce_ich <- cum("ICH_cum", "Intracranial haemorrhage")
+  output$ce_mb <- cum("MB_cum", "Major bleeding")
+  output$ce_tbl <- renderTable({
+    s <- sims(); e <- s %>% group_by(arm) %>% summarise(st = 100 * (1 - exp(-last(CTE) - last(CICH))), ic = last(ICH_cum), mb = last(MB_cum), .groups = "drop")
+    u <- e[e$arm == "No therapy", ]; t <- e[e$arm == "Selected regimen", ]
+    data.frame(Endpoint = c("Stroke/SE (%)", "ICH (%)", "Major bleeding (%)"), `No therapy` = c(u$st, u$ic, u$mb),
+               `Selected regimen` = c(t$st, t$ic, t$mb), Difference = c(t$st - u$st, t$ic - u$ic, t$mb - u$mb),
+               `NNT / NNH` = c(ifelse(u$st > t$st, 100 / (u$st - t$st), NA), NA, ifelse(t$mb > u$mb, 100 / (t$mb - u$mb), NA)), check.names = FALSE)
+  }, digits = 2)
 
-  output$bm_plot <- renderPlot({
-    o <- sim()
-    long <- rbind(
-      data.frame(time = o$time, value = o$NTPRO, what = "NT-proBNP (pg/mL)"),
-      data.frame(time = o$time, value = o$LAVI, what = "LA volume index (mL/m2)"),
-      data.frame(time = o$time, value = o$FIB, what = "Atrial fibrosis (% LGE)"),
-      data.frame(time = o$time, value = o$LVEF, what = "LVEF (%)"),
-      data.frame(time = o$time, value = o$QTC, what = "QTc (ms)"),
-      data.frame(time = o$time, value = o$QRS, what = "QRS (ms)"),
-      data.frame(time = o$time, value = o$INR_T, what = "INR"),
-      data.frame(time = o$time, value = 100 * o$PVC, what = "PV conduction (%)"))
-    ggplot(long, aes(time, value)) + geom_line(colour = "#2E7D32", linewidth = 0.9) +
-      facet_wrap(~what, scales = "free_y", ncol = 2) + labs(x = "Day", y = NULL) + theme_af
+  ## ---- tab 6 ----
+  sc <- eventReactive(input$run_sc, af_scenarios(years = 3, delta = 72), ignoreNULL = FALSE)
+  output$sc_paf <- renderPlot({
+    ggplot(sc(), aes(YEAR, 100 * PAF, colour = scenario)) + geom_line(linewidth = 0.8) +
+      labs(x = "Years", y = "%", colour = NULL, title = "Probability of being in AF") + theme_af + guides(colour = guide_legend(ncol = 2))
   })
-
-  trial_res <- eventReactive(input$run_trial, {
-    n <- input$n_tr
-    switch(input$trial,
-      safet = {
-        a <- af_t_safet(n, "placebo", horizon = 365); b <- af_t_safet(n, "amiodarone", horizon = 365)
-        s <- rbind(af_shift(a$tr, 28) %>% mutate(arm = "Placebo"), af_shift(b$tr, 28) %>% mutate(arm = "Amiodarone"))
-        list(curve = s %>% group_by(arm, time) %>% summarise(y = 100 * mean(SURV), .groups = "drop"),
-             ylab = "Free of AF recurrence after cardioversion (%)",
-             tbl = data.frame(Arm = c("Placebo", "Amiodarone"),
-                              `Spontaneous conversion by day 28 (%)` = round(100 * c(a$conv28, b$conv28), 1),
-                              `Free at 1 year (%)` = round(100 * c(af_mean_at(af_shift(a$tr, 28), "SURV", 365),
-                                                                   af_mean_at(af_shift(b$tr, 28), "SURV", 365)), 1),
-                              check.names = FALSE))
-      },
-      earlyaf = {
-        pop <- af_make_pop(n, "paroxysmal", seed = 15)
-        a <- af_trial(pop, "paroxysmal", af_std("flecainide"), 365, obs = seq(0, 365, 5))
-        b <- af_trial(pop, "paroxysmal", list(), 365, proc = data.frame(time = 0, kind = "abl"), obs = seq(0, 365, 5))
-        s <- rbind(a %>% mutate(arm = "AAD (flecainide)"), b %>% mutate(arm = "Cryoablation"))
-        list(curve = s %>% group_by(arm, time) %>% summarise(y = 100 * mean(SURV), .groups = "drop"),
-             ylab = "Free of AF since day 0 (%)",
-             tbl = data.frame(Arm = c("AAD", "Ablation"),
-                              `Recurrence day 91-365 (%)` = round(100 * c(1 - af_ratio(a, 90, 365), 1 - af_ratio(b, 90, 365)), 1),
-                              Observed = c(67.8, 42.9), check.names = FALSE))
-      },
-      aristotle = {
-        r <- af_t_aristotle(n)
-        d <- data.frame(Outcome = rep(c("Ischaemic stroke/SE", "ICH", "Major bleeding", "Death"), 2),
-                        arm = rep(c("Apixaban", "Warfarin"), each = 4),
-                        y = c(r$is_apix, r$ich_apix, r$mb_apix, r$dth_apix, r$is_warf, r$ich_warf, r$mb_warf, r$dth_warf),
-                        obs = c(1.03, 0.33, 2.13, 3.52, 1.13, 0.80, 3.09, 3.94))
-        list(bar = d, ylab = "%/year",
-             tbl = data.frame(d[, c("Outcome", "arm")], Model = round(d$y, 2), Observed = d$obs,
-                              `Warfarin TTR (%)` = round(r$ttr, 1), check.names = FALSE))
-      },
-      flecsl = {
-        f <- af_t_flecsl(n, "flecainide"); z <- af_t_flecsl(n, "none")
-        list(bar = data.frame(Outcome = "Free at 4 weeks", arm = c("Flecainide", "None"), y = 100 * c(f, z), obs = c(70.2, 52.5)),
-             ylab = "%", tbl = data.frame(Arm = c("Flecainide", "None"), Model = round(100 * c(f, z), 1), Observed = c(70.2, 52.5)))
-      })
+  output$sc_stk <- renderPlot({
+    d <- sc(); d$v <- 100 * (1 - exp(-d$CTE - d$CICH))
+    ggplot(d, aes(YEAR, v, colour = scenario)) + geom_line(linewidth = 0.8) +
+      labs(x = "Years", y = "%", title = "Cumulative stroke/SE") + theme_af + theme(legend.position = "none")
   })
-
-  output$trial_plot <- renderPlot({
-    r <- trial_res()
-    if (!is.null(r$curve)) {
-      ggplot(r$curve, aes(time, y, colour = arm)) + geom_line(linewidth = 1.1) +
-        labs(x = "Day", y = r$ylab, colour = NULL) + theme_af
-    } else {
-      ggplot(r$bar, aes(Outcome, y, fill = arm)) + geom_col(position = "dodge") +
-        geom_point(aes(y = obs), position = position_dodge(0.9), shape = 4, size = 3) +
-        labs(x = NULL, y = r$ylab, fill = NULL, caption = "x = observed") + theme_af
-    }
+  output$sc_mb <- renderPlot({
+    ggplot(sc(), aes(YEAR, MB_cum, colour = scenario)) + geom_line(linewidth = 0.8) +
+      labs(x = "Years", y = "%", title = "Cumulative major bleeding") + theme_af + theme(legend.position = "none")
   })
-  output$trial_tbl <- renderTable(trial_res()$tbl)
+  output$sc_tbl <- renderTable(af_scenario_summary(sc()), digits = 2)
 
-  output$calib_tbl <- renderTable({
+  ## ---- tab 7 ----
+  output$bm_bnp <- renderPlot({
+    ggplot(sims(), aes(YEAR, NTPROBNP, colour = arm)) + geom_line(linewidth = 1) + scale_colour_manual(values = pal) +
+      labs(x = "Years", y = "pg/mL", colour = NULL, title = "NT-proBNP (illustrative)") + theme_af
+  })
+  output$bm_qtc <- renderPlot({
+    d <- pk()
+    ggplot(d, aes(time / 24, QTC)) + geom_line(linewidth = 0.9, colour = pal[2]) + geom_hline(yintercept = 500, linetype = "dashed") +
+      labs(x = "Days", y = "ms", title = "QTc, first 14 days (illustrative; dashed 500 ms)") + theme_af
+  })
+  output$bm_la <- renderPlot({
+    d <- sims()
+    ggplot(d, aes(YEAR)) + geom_line(aes(y = LAD, colour = arm), linewidth = 1) + scale_colour_manual(values = pal) +
+      labs(x = "Years", y = "mm", colour = NULL, title = "Left-atrial diameter") + theme_af
+  })
+  output$bm_txb <- renderPlot({
+    d <- pk()
+    ggplot(d, aes(time / 24, TXB2)) + geom_line(linewidth = 0.9, colour = pal[2]) + ylim(0, 100) +
+      labs(x = "Days", y = "% of baseline", title = "Platelet COX-1 activity (serum TXB2)") + theme_af
+  })
+  output$bm_tbl <- renderTable({
+    s <- sims()
+    s %>% group_by(arm) %>% summarise(`ERP end (ms)` = last(ERP_ms), `LA end (mm)` = last(LAD), `LGE fibrosis end (%)` = 100 * last(FIB),
+      `NT-proBNP end` = last(NTPROBNP), `INR mean` = mean(INR[DAY > 30]), `Anti-Xa mean (IU/mL)` = mean(AXA[DAY > 30]), .groups = "drop")
+  }, digits = 2)
+
+  ## ---- tab 8 ----
+  output$cal_tbl <- renderTable({
     f <- file.path(.af_dir, "af_calibration.csv")
     if (!file.exists(f)) f <- "af_calibration.csv"
-    shiny::validate(shiny::need(file.exists(f), "Run Rscript af_mrgsolve_model.R to create af_calibration.csv"))
+    if (!file.exists(f)) return(data.frame(note = "Run Rscript af_mrgsolve_model.R to create af_calibration.csv"))
     read.csv(f)
-  })
+  }, digits = 3)
 }
 
 shinyApp(ui, server)

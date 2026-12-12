@@ -1,0 +1,261 @@
+// Atrial fibrillation QSP mechanistic map — v2 (2026-12-12 validation)
+// Conventions
+//   normal arrow  : activation / increase / mass flow
+//   tee (-|)      : inhibition / block / decrease
+//   dashed grey   : association or context NOT represented by an ODE term
+//   thick border  : state variable of af_mrgsolve_model.R (39 ODE states)
+digraph AF_QSP {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=12, bgcolor="white", pad=0.4,
+         nodesep=0.22, ranksep=0.55, splines=true, compound=true,
+         label="Atrial fibrillation QSP map (v2)  ·  arrow = activation  ·  tee = inhibition/block  ·  dashed grey = context, not in ODEs  ·  thick border = ODE state",
+         labelloc=t, fontsize=16];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10,
+         fillcolor="#ffffff", color="#555555", penwidth=1, margin="0.08,0.04"];
+  edge  [fontname="Helvetica", fontsize=8, color="#444444", arrowsize=0.7];
+
+  // ---------------------------------------------------------------- risk factors
+  subgraph cluster_risk {
+    label="Clinical risk factors"; style="rounded,filled"; fillcolor="#f3f3f3"; color="#9e9e9e";
+    age [label="Age"]; htn [label="Hypertension"]; hf [label="Heart failure"];
+    obesity [label="Obesity / OSA"]; diabetes [label="Diabetes"]; valve [label="Mitral valve disease"];
+    genetics [label="Genetic variants\n(PITX2, KCNN3)"];
+  }
+
+  // ---------------------------------------------------------------- triggers
+  subgraph cluster_trig {
+    label="Triggers (initiation)"; style="rounded,filled"; fillcolor="#e8f5e9"; color="#388e3c";
+    pv_ectopy [label="PV myocardial sleeve\nectopy (FPV 90 %)"];
+    nonpv [label="Non-PV triggers\n(SVC, LA posterior wall)"];
+    ryr2 [label="RyR2 diastolic\nCa2+ leak"]; dad [label="DADs / triggered\nactivity"];
+    camkii [label="CaMKII / PKA\nphosphorylation"]; symp [label="Sympathetic tone\n(SYMP)"];
+    vagal [label="Vagal tone (IKACh)"]; stretch [label="Atrial stretch"];
+    trig_rate [label="Trigger burst rate\nTRG = T0 x (FPV·PVC + 1−FPV)", fillcolor="#c8e6c9"];
+  }
+
+  // ---------------------------------------------------------------- electrical remodelling
+  subgraph cluster_elec {
+    label="Electrical remodelling (days)"; style="rounded,filled"; fillcolor="#fff3e0"; color="#ef6c00";
+    ical_down [label="ICaL down-regulation\n(Cav1.2)"]; ik1_up [label="IK1 up-regulation"];
+    ikach_c [label="Constitutive IKACh"]; ito_down [label="Ito / IKur changes"];
+    ER [label="Electrical remodelling\nER (0-1)", penwidth=2.6, fillcolor="#ffe0b2"];
+    ER_S [label="ER of patients still in SR\nER_S", penwidth=2.6, fillcolor="#ffe0b2"];
+    erp [label="Atrial ERP\n(1 − 0.3·ER) x drug"]; rate_adapt [label="Loss of ERP rate\nadaptation"];
+  }
+
+  // ---------------------------------------------------------------- conduction / wavelength
+  subgraph cluster_cond {
+    label="Conduction and wavelength"; style="rounded,filled"; fillcolor="#e3f2fd"; color="#1565c0";
+    ina [label="INa (Nav1.5)"]; cx [label="Connexin 40/43\nlateralisation"];
+    cv [label="Conduction velocity\nCV = 1 − C_FIB·FIB"]; wl [label="Wavelength\nWL = ERP x CV"];
+    qidx [label="AF index Q =\n(LAVI/28)^(1/3) / WL", fillcolor="#bbdefb"];
+    wavelets [label="Multiple wavelets /\nre-entrant drivers"];
+    psus [label="P(run sustains | Q)\nlogistic (QS, S_SUS)"]; pterm [label="Termination rate\nKOFF / (1+e^((Q−QO)/SO))"];
+  }
+
+  // ---------------------------------------------------------------- structural remodelling
+  subgraph cluster_struct {
+    label="Structural remodelling (months-years)"; style="rounded,filled"; fillcolor="#fce4ec"; color="#ad1457";
+    angii [label="Angiotensin II / AT1R"]; tgfb [label="TGF-β1 / SMAD2/3"];
+    fibroblast [label="Fibroblast →\nmyofibroblast"]; collagen [label="Collagen I/III\ndeposition"];
+    FIB [label="Atrial fibrosis FIB\n(% LGE; RF0 + RF_AF·PAF)", penwidth=2.6, fillcolor="#f8bbd0"];
+    la_press [label="LA pressure / volume load"];
+    LAVI [label="LA volume index LAVI\n(LAVI_B + DLA·PAF)", penwidth=2.6, fillcolor="#f8bbd0"];
+    myolysis [label="Myolysis /\nhibernation"];
+  }
+
+  // ---------------------------------------------------------------- inflammation (context)
+  subgraph cluster_infl {
+    label="Inflammation and oxidative stress (context)"; style="rounded,filled"; fillcolor="#fffde7"; color="#f9a825";
+    nox2 [label="NOX2 / mitochondrial ROS"]; nlrp3 [label="NLRP3 inflammasome"];
+    il6 [label="IL-6 / CRP"]; eat [label="Epicardial adipose tissue"]; macro [label="Macrophage infiltration"];
+  }
+
+  // ---------------------------------------------------------------- rhythm states
+  subgraph cluster_rhythm {
+    label="Rhythm dynamics (mean-field)"; style="rounded,filled"; fillcolor="#ede7f6"; color="#5e35b1";
+    sr [label="Sinus rhythm\n(1 − PAF)"]; initiation [label="Initiation rate\nlon = TRG x P(sustain)"];
+    PAF [label="AF probability / burden\nPAF", penwidth=2.6, fillcolor="#d1c4e9"];
+    HREC [label="Recurrence hazard since reset\nHREC → SURV = e^−HREC", penwidth=2.6, fillcolor="#d1c4e9"];
+    AFD [label="Cumulative days in AF\nAFD", penwidth=2.6, fillcolor="#d1c4e9"];
+    parox [label="Paroxysmal attractor\n(PAF ≪ 1)"]; persist [label="Persistent attractor\n(PAF ≈ 1)"];
+    progression [label="Progression\n(paroxysmal → persistent)"];
+  }
+
+  // ---------------------------------------------------------------- AV node / rate
+  subgraph cluster_av {
+    label="AV node and ventricular rate"; style="rounded,filled"; fillcolor="#e0f7fa"; color="#00838f";
+    avn [label="AV-node refractoriness /\nconcealed conduction"];
+    vr [label="Ventricular rate in AF\nVR = VR0 x Π(1 − E_drug)"];
+    hr_sr [label="Sinus heart rate"]; hr [label="Mean heart rate\nPAF·VR + (1−PAF)·HR_SR"];
+    tach [label="Tachycardia\n(VR above 90 bpm)"];
+  }
+
+  // ---------------------------------------------------------------- LV / biomarkers
+  subgraph cluster_lv {
+    label="LV function and biomarkers"; style="rounded,filled"; fillcolor="#f1f8e9"; color="#689f38";
+    kick [label="Loss of atrial kick /\nRR irregularity (DEF_AF)"];
+    LVEF [label="LV ejection fraction\nLVEF", penwidth=2.6, fillcolor="#dcedc8"];
+    tcm [label="AF-mediated\ncardiomyopathy"]; ntprobnp [label="NT-proBNP\n(PAF, LVEF)"];
+    hf_hosp [label="HF hospitalisation", color="#9e9e9e"]; symptoms [label="Symptoms / QoL\n(AFEQT)", color="#9e9e9e"];
+  }
+
+  // ---------------------------------------------------------------- thrombogenesis
+  subgraph cluster_thromb {
+    label="Thrombogenesis (Virchow triad)"; style="rounded,filled"; fillcolor="#ffebee"; color="#c62828";
+    laa_stasis [label="LAA blood stasis\n(burden term W_AF)"]; endo [label="Endocardial\ndysfunction"];
+    vkdf [label="Vitamin-K-dependent factor\nsynthesis (II, VII, IX, X)"];
+    TR1 [label="Transit chain 1\nTR1-TR3 (MTT 11.6 h)", penwidth=2.6, fillcolor="#ffcdd2"];
+    TR4 [label="Transit chain 2\nTR4-TR6 (MTT 120 h)", penwidth=2.6, fillcolor="#ffcdd2"];
+    inr [label="INR = 1 + 20 (1 − TR3·TR6)^3.61"];
+    fxa [label="Factor Xa"]; thrombin [label="Thrombin"]; fibrin [label="Fibrin"];
+    COX [label="Platelet COX-1 activity\nCOX", penwidth=2.6, fillcolor="#ffcdd2"];
+    txa2 [label="TXA2 / platelet\nactivation"]; laa_thrombus [label="LAA thrombus"];
+  }
+
+  // ---------------------------------------------------------------- outcomes
+  subgraph cluster_out {
+    label="Clinical outcomes (cumulative hazards)"; style="rounded,filled"; fillcolor="#efebe9"; color="#6d4c41";
+    H_IS [label="Ischaemic stroke / SE\nH_IS", penwidth=2.6, fillcolor="#d7ccc8"];
+    H_ICH [label="Intracranial haemorrhage\nH_ICH", penwidth=2.6, fillcolor="#d7ccc8"];
+    H_MB [label="Major bleeding\nH_MB", penwidth=2.6, fillcolor="#d7ccc8"];
+    H_DTH [label="Death\nH_DTH (background + case fatality)", penwidth=2.6, fillcolor="#d7ccc8"];
+    chads [label="CHA2DS2-VASc → R_IS"]; hasbled [label="HAS-BLED → R_MB"];
+  }
+
+  // ---------------------------------------------------------------- rate-control drugs
+  subgraph cluster_rate_drugs {
+    label="Rate-control drugs (PK → PD)"; style="rounded,filled"; fillcolor="#e8eaf6"; color="#3949ab";
+    MET_G [label="Metoprolol gut\nMET_G", penwidth=2.6]; MET_C [label="Metoprolol plasma\nMET_C (EC50 30 ng/mL)", penwidth=2.6];
+    beta1 [label="β1-adrenoceptor"];
+    DIL_G [label="Diltiazem gut\nDIL_G", penwidth=2.6]; DIL_C [label="Diltiazem plasma\nDIL_C", penwidth=2.6];
+    avn_ica [label="AV-nodal ICaL"];
+    DIG_G [label="Digoxin gut\nDIG_G", penwidth=2.6]; DIG_C [label="Digoxin plasma\nDIG_C", penwidth=2.6];
+    DIG_P [label="Digoxin tissue\nDIG_P (effect site)", penwidth=2.6]; nakatp [label="Na+/K+-ATPase"];
+  }
+
+  // ---------------------------------------------------------------- rhythm-control drugs
+  subgraph cluster_aad {
+    label="Antiarrhythmic drugs (PK → PD)"; style="rounded,filled"; fillcolor="#e0f2f1"; color="#00695c";
+    AMI_G [label="Amiodarone gut\nAMI_G", penwidth=2.6]; AMI_C [label="Amiodarone plasma\nAMI_C", penwidth=2.6];
+    AMI_P [label="Amiodarone deep tissue\nAMI_P (effect site, t½ ~50 d)", penwidth=2.6];
+    ikr_block [label="IKr / IKs block\n(class III)"]; multi_block [label="INa, ICaL, β block\n(class I/II/IV)"];
+    qtc [label="QTc prolongation"]; cyp [label="CYP2C9 / P-gp\ninhibition (DDI_AMI)"];
+    FLE_G [label="Flecainide gut\nFLE_G", penwidth=2.6]; FLE_C [label="Flecainide plasma\nFLE_C", penwidth=2.6];
+    ina_block [label="Use-dependent INa block"]; ryr2_block [label="RyR2 open-state block"];
+    qrs [label="QRS widening"];
+  }
+
+  // ---------------------------------------------------------------- antithrombotics
+  subgraph cluster_ac {
+    label="Antithrombotic drugs (PK → PD)"; style="rounded,filled"; fillcolor="#fbe9e7"; color="#d84315";
+    API_G [label="Apixaban gut\nAPI_G", penwidth=2.6]; API_C [label="Apixaban central\nAPI_C (Cmax 171 / Cmin 103)", penwidth=2.6];
+    API_P [label="Apixaban peripheral\nAPI_P", penwidth=2.6];
+    WAR_G [label="Warfarin gut (racemic)\nWAR_G", penwidth=2.6]; SW [label="S-warfarin plasma\nSW", penwidth=2.6];
+    vkorc1 [label="VKORC1\n(vitamin-K recycling)"]; cyp2c9 [label="CYP2C9\n(S-warfarin CL)"];
+    vk_diet [label="Vitamin-K intake /\nadherence (VKN, AR(1))"];
+    ASA [label="Aspirin plasma\nASA (t½ 20 min)", penwidth=2.6];
+  }
+
+  // ---------------------------------------------------------------- procedures
+  subgraph cluster_proc {
+    label="Procedures"; style="rounded,filled"; fillcolor="#fff8e1"; color="#ff8f00";
+    dccv [label="DC cardioversion\n(PAF → 0, HREC → 0)"];
+    pvi [label="PV isolation\n(ABL = 1)"];
+    PVC [label="PV conduction PVC\n(0.03 → reconnects to PVC_INF)", penwidth=2.6, fillcolor="#ffecb3"];
+    debulk [label="Antral debulking\n(ABL_DEB)"]; blanking [label="90-day blanking\nperiod"];
+  }
+
+  // ================================================================= edges
+  // risk factors -> substrate
+  age -> FIB [label="RF0"]; htn -> angii; htn -> la_press; hf -> la_press; hf -> FIB [style=dashed, color="#9e9e9e"];
+  obesity -> eat [style=dashed, color="#9e9e9e"]; diabetes -> FIB [style=dashed, color="#9e9e9e"];
+  valve -> la_press; genetics -> pv_ectopy [style=dashed, color="#9e9e9e"];
+  age -> chads; htn -> chads; hf -> chads; diabetes -> chads; age -> hasbled;
+
+  // triggers
+  symp -> camkii; camkii -> ryr2; ryr2 -> dad; dad -> pv_ectopy; stretch -> pv_ectopy;
+  vagal -> ikach_c [label="ACh"]; vagal -> pv_ectopy [style=dashed, color="#9e9e9e"];
+  pv_ectopy -> trig_rate; nonpv -> trig_rate; trig_rate -> initiation;
+  la_press -> stretch;
+
+  // electrical remodelling
+  PAF -> ER [label="KERON·PAF(1−ER)"]; sr -> ER [arrowhead=tee, label="KEROFF (reverse)"];
+  ER -> ical_down; ER -> ik1_up; ER -> ikach_c; ER -> ito_down;
+  ical_down -> erp [arrowhead=tee]; ik1_up -> erp [arrowhead=tee]; ikach_c -> erp [arrowhead=tee];
+  ito_down -> rate_adapt [style=dashed, color="#9e9e9e"];
+  ER -> ER_S [label="copied at reset", style=dashed]; ER_S -> HREC [label="Q_S → lonS"];
+
+  // conduction / wavelength
+  FIB -> cv [arrowhead=tee]; cx -> cv [arrowhead=tee]; ina -> cv; FIB -> cx [style=dashed, color="#9e9e9e"];
+  erp -> wl; cv -> wl; wl -> qidx [arrowhead=tee]; LAVI -> qidx;
+  qidx -> wavelets; wavelets -> psus; qidx -> psus; qidx -> pterm [arrowhead=tee];
+  psus -> initiation;
+
+  // rhythm dynamics
+  initiation -> PAF; pterm -> sr; PAF -> pterm [style=invis];
+  sr -> PAF [label="lon (1 − PAF)"]; PAF -> sr [label="loff · PAF"];
+  PAF -> AFD; initiation -> HREC;
+  PAF -> persist; PAF -> parox; parox -> progression; FIB -> progression; progression -> persist;
+
+  // structural remodelling
+  PAF -> FIB [label="RF_AF"]; PAF -> LAVI [label="DLA"]; la_press -> LAVI;
+  angii -> tgfb; tgfb -> fibroblast; fibroblast -> collagen; collagen -> FIB;
+  PAF -> myolysis [style=dashed, color="#9e9e9e"]; myolysis -> FIB [style=dashed, color="#9e9e9e"];
+  LAVI -> stretch;
+
+  // inflammation (context)
+  PAF -> nox2 [style=dashed, color="#9e9e9e"]; angii -> nox2 [style=dashed, color="#9e9e9e"];
+  nox2 -> ryr2 [style=dashed, color="#9e9e9e"]; nox2 -> nlrp3 [style=dashed, color="#9e9e9e"];
+  nlrp3 -> il6 [style=dashed, color="#9e9e9e"]; il6 -> fibroblast [style=dashed, color="#9e9e9e"];
+  eat -> macro [style=dashed, color="#9e9e9e"]; macro -> tgfb [style=dashed, color="#9e9e9e"];
+  nox2 -> ina [arrowhead=tee, style=dashed, color="#9e9e9e"];
+
+  // AV node / rate
+  PAF -> avn [label="AF impulses"]; symp -> avn [arrowhead=tee, label="K_SYMP"];
+  avn -> vr [arrowhead=tee]; vr -> hr; hr_sr -> hr; PAF -> hr; vr -> tach;
+
+  // LV
+  PAF -> kick; kick -> LVEF [arrowhead=tee]; tach -> tcm; tcm -> LVEF [arrowhead=tee];
+  LVEF -> ntprobnp [arrowhead=tee]; PAF -> ntprobnp; LVEF -> hf_hosp [arrowhead=tee, style=dashed, color="#9e9e9e"];
+  PAF -> symptoms [style=dashed, color="#9e9e9e"]; LVEF -> la_press [arrowhead=tee, style=dashed, color="#9e9e9e"];
+
+  // thrombogenesis
+  PAF -> laa_stasis; LAVI -> laa_stasis [style=dashed, color="#9e9e9e"]; FIB -> endo [style=dashed, color="#9e9e9e"];
+  laa_stasis -> thrombin; endo -> txa2 [style=dashed, color="#9e9e9e"];
+  vkdf -> TR1; vkdf -> TR4; TR1 -> fxa; TR4 -> fxa; TR1 -> inr [arrowhead=tee]; TR4 -> inr [arrowhead=tee];
+  fxa -> thrombin; thrombin -> fibrin; fibrin -> laa_thrombus; COX -> txa2; txa2 -> laa_thrombus;
+  laa_thrombus -> H_IS; chads -> H_IS [label="R_IS"]; laa_stasis -> H_IS [label="W_AF + (1−W_AF)·PAF"];
+  hasbled -> H_MB [label="R_MB"]; H_ICH -> H_MB [label="ICH ⊂ major bleeding"];
+
+  // outcomes
+  H_IS -> H_DTH [label="CFR 0.20"]; H_ICH -> H_DTH [label="CFR 0.45"]; H_MB -> H_DTH [label="CFR 0.05"];
+
+  // rate-control drugs
+  MET_G -> MET_C [label="ka, F 0.5"]; MET_C -> beta1 [arrowhead=tee];
+  beta1 -> avn [label="sympathetic AV conduction"]; beta1 -> hr_sr; beta1 -> camkii [label="ET_MET"];
+  DIL_G -> DIL_C [label="ka, F 0.4"]; DIL_C -> avn_ica [arrowhead=tee]; avn_ica -> avn [arrowhead=tee];
+  DIG_G -> DIG_C [label="ka, F 0.7"]; DIG_C -> DIG_P [dir=both, label="Q_DIG"]; DIG_P -> nakatp [arrowhead=tee];
+  DIG_P -> vagal [label="vagotonic (lost with SYMP)"]; vagal -> avn;
+
+  // antiarrhythmic drugs
+  AMI_G -> AMI_C [label="ka, F 0.46"]; AMI_C -> AMI_P [dir=both, label="Q_AMI"];
+  AMI_P -> ikr_block; AMI_P -> multi_block; ikr_block -> erp [label="EE_AMI"]; multi_block -> trig_rate [arrowhead=tee, label="ET_AMI"];
+  multi_block -> avn [label="EV_AMI"]; ikr_block -> qtc; AMI_P -> cyp;
+  cyp -> cyp2c9 [arrowhead=tee]; cyp -> DIG_C [label="↓ CL (P-gp)"];
+  FLE_G -> FLE_C [label="ka, F 0.9"]; FLE_C -> ina_block; FLE_C -> ryr2_block;
+  ina_block -> wl [label="EE_FLE (rapid rates)"]; ina_block -> qrs; ryr2_block -> ryr2 [arrowhead=tee];
+  ryr2_block -> trig_rate [arrowhead=tee, label="ET_FLE"]; ina_block -> ina [arrowhead=tee];
+
+  // anticoagulants
+  API_G -> API_C [label="ka"]; API_C -> API_P [dir=both, label="Q_API"]; API_C -> fxa [arrowhead=tee, label="EC_API"];
+  API_C -> H_MB [label="BI_API"]; API_C -> H_ICH [label="BC_API"];
+  WAR_G -> SW [label="ka; S fraction 0.5"]; cyp2c9 -> SW [arrowhead=tee, label="CL_SW"];
+  SW -> vkorc1 [arrowhead=tee, label="EC_SW 4.61, γ 0.424"]; vk_diet -> vkorc1 [label="VKN"]; vkorc1 -> vkdf;
+  inr -> H_IS [arrowhead=tee, label="E_war(INR) (Hylek)"]; inr -> H_MB [label="BI_W"]; inr -> H_ICH [label="BC_W"];
+  ASA -> COX [arrowhead=tee, label="KIN_ASA (irreversible)"]; COX -> H_MB [arrowhead=tee, label="BM_ASA"];
+
+  // procedures
+  dccv -> PAF [arrowhead=tee]; dccv -> HREC [label="reset"]; pvi -> PVC [arrowhead=tee];
+  PVC -> pv_ectopy [label="conduction to LA"]; pvi -> debulk; debulk -> qidx [arrowhead=tee];
+  blanking -> HREC [style=dashed, color="#9e9e9e", label="endpoint window"];
+}

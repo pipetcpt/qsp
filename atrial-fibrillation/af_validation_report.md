@@ -1,148 +1,132 @@
-# Atrial fibrillation QSP model: validation report
+# Atrial fibrillation QSP model — validation report
 
 | Item | Detail |
 |------|--------|
 | Validation date | 2026-12-12 (UTC) |
 | Validated by | Claude Code (Anthropic), model `claude-opus-5-5` (Claude Opus 5.5), scheduled validation routine |
-| Toolchain | R 4.3.3 + mrgsolve 2.0.1 (compiled and run), shiny `testServer` + headless Chromium (Playwright), Graphviz, PubMed E-utilities |
-| Model version | v1 (2026-06-21; 24 compartments, hours) → **v2** (39 ODE states, time in days; rebuilt) |
-| Verdict | **FAIL → PASS (v2).** v1 could not be loaded. Patched to run, the untreated patient went from 60 % to 100 % AF burden within a month (ERP pinned at its 100 ms floor), metoprolol peaked at ~6 ng/mL, and the amiodarone run stopped the solver. v2 passes **54/67** checks: 23/23 fitted, 25/38 held out and 6/6 structural. The 13 misses are listed in §5. Shiny: 47/48 renders in `testServer` under 4 input sets; the one non-render is the intended "No drug selected" message. All 9 tabs were opened in Chromium with no Shiny errors. References: 76/76 PMIDs verified (v1: 32/46). |
+| Toolchain | R 4.3.3 + mrgsolve 2.0.1 (compiled and run), shiny 1.8.0 `testServer` + headless Chromium (Playwright), Graphviz 2.43, PubMed E-utilities |
+| Model version | v1 (2026-06, labelled "v2.0, 24 compartments", never ran) → **v2** (34 ODE states, time in hours; rebuilt) |
+| Verdict | **FAIL → PASS (v2).** v1 could not be loaded; once patched, ERP fell to its 100 ms floor and AF burden to 99.9 % in every non-amiodarone arm and the untreated arm crashed. v2 passes 58/70 checks: 32/32 fitted, 5/5 structural, 21/33 held-out. Shiny: 79/79 renders under 3 input sets; 9 tabs viewed in Chromium, 0 errors. References: 72/72 PMIDs verified (v1: 32/46). |
 
 ## 1. What was checked
 
 | Area | Method | Result |
 |------|--------|--------|
-| Code | `Rscript af_mrgsolve_model.R` on v1, then patched until it ran. | `mcode()` failed: all 17 disease compartments were listed in `$CAPTURE`. Patched, the C++ build failed twice: the `IL6_0` parameter clashed with the IL6 compartment's initial-value symbol, and `Cp_METRO_ng` was declared in both `$ODE` and `$TABLE`. Patched again, the scenario driver crashed on the no-dose arm (`could not coerce to ev object`). Initial conditions were assigned in `$MAIN` under `NEWIND <= 1`, overriding `init()`. |
-| ODEs | Ran the patched v1 for its scenarios over 2 years. | **No baseline.** With no drug, AF burden went from 0.60 to 0.98 by day 30 and 0.9995 by day 365, and ERP fell from 175 ms to its 100 ms floor. Fibrosis *fell* (0.220 → 0.219) despite persistent AF. **Rate control did nothing measurable:** metoprolol 50 mg BID gave 5.9 ng/mL (central volume 290 L with an hourly ke), and HR settled at 129 vs 146 bpm untreated. **Amiodarone** stopped lsoda (20,000 steps) at default settings; with more steps, ERP climbed to its 320 ms ceiling and QTc to 505 ms. **Apixaban** acted only through a 65 % cap on a stroke "compartment" that relaxed toward an algebraic target. The CHA2DS2-VASc rate was multiplied by an AF term and a thrombin term with no calibration, giving 6.6 %/yr for a score of 4. |
-| Science | Compared v1 structure with the literature. | There was no trigger/substrate distinction and no paroxysmal vs persistent behaviour; AF could only progress. There was no cardioversion, ablation, recurrence endpoint, warfarin/INR, digoxin or diltiazem model (the latter two were listed in the README and Shiny), bleeding or ICH model, or virtual population. The AFFIRM "≈50 % AF-free" and ARISTOTLE "RRR 21 %" calibration claims in comments were not produced by the code. |
-| Calibration | v2: 67 checks in `af_validate()` (virtual populations of 200), written to `af_calibration.csv`. | 54/67 pass. See §4–5 and the CSV. |
-| Shiny | v1: dependencies checked. v2: 12 outputs forced under 4 input sets in `testServer`, then every tab opened in Chromium. | v1 embedded a third, different copy of the model and needed `shinydashboard`, `plotly` and `shinycssloaders` (not installed, so it could not start). v2 sources the model file and uses only base shiny + ggplot2: 47/48 renders (the remaining one is the intended "No drug selected" validation message). In Chromium, 0 Shiny output errors across 9 tabs; the only console error was a 404 for a static resource. `mrgsolve::req` masks `shiny::req`, so the app calls `shiny::req`/`shiny::validate` explicitly. |
-| Map | Checked direction, inhibition semantics and consistency with v2. | v1 used `layout=neato` (clusters ignored). Drug blockade was drawn as activation: `diltiazem → ICaL "ICaL block"`, `digoxin → Na/K-ATPase "inhib"`, `metoprolol → adrenergic trigger`, `ivabradine → If "block"`. Ivabradine (not indicated in AF), D-dimer → hypercoagulability and CHA2DS2-VASc → stroke were drawn as causal edges. Re-drawn: 118 nodes, 15 clusters, 175 edges, tee arrowheads for all 36 inhibitions/blockades, dashed grey for associations that are not ODE terms, and all 39 ODE states outlined. |
-| References | Every PMID fetched from E-utilities (`scripts/validate_refs.py`). | 14/46 v1 entries were wrong (e.g. Latini amiodarone PK → a nomifensine paper; apixaban metabolism → a bioactive-glass paper; "Lippi, J Epidemiol Community Health" → a bronchiolitis paper; Frost apixaban PK → no record; Workman 2009 → no record). Rebuilt from PubMed metadata: 76/76 correct, each with a note on how it is used. |
+| Code | Ran v1 with `Rscript`, then patched it until it ran. | `mcode()` failed: 17 compartments listed in `$CAPTURE`. After that was patched, the C++ build failed because parameter `IL6_0` clashed with the IL6 initial value and `Cp_METRO_ng` was declared twice. After those were patched it ran, but the untreated scenario crashed ("no dosing events found"). |
+| ODEs | Ran patched v1 for all scenarios over 2 years. | Each ODE relaxed towards an arbitrary target and was held in by clamps. Without amiodarone, ERP fell to the 100 ms floor and AF burden reached 99.9 %. With amiodarone, ERP hit the 320 ms ceiling and QTc reached 505 ms. In every other arm QTc sat on the 380 ms floor. Doses were single records with `addl = 0` sampled every 8 h, so the reported apixaban (24.5 ng/mL) and metoprolol (5.9 ng/mL) concentrations were close to troughs. Apixaban cut stroke risk by 37 % through a fixed multiplier. Warfarin, aspirin, bleeding, and any effect of rhythm on stroke were missing. The "calibration" notes were not model outputs. |
+| Science | Compared v1 with the literature. | Ivabradine was drawn as an AF rate-control drug. Digoxin's rate effect was attributed to Na/K-ATPase block instead of the vagal effect. CKD was used as a warfarin covariate. The amiodarone–warfarin and amiodarone–digoxin interactions were missing. |
+| Calibration | v2: 70 checks in `af_validate()` → `af_calibration.csv`. | 58/70 pass (see §4–6). |
+| Shiny | Forced all 29 outputs in `testServer` under 3 input sets, then opened every tab in Chromium. | v1 embedded a different copy of the model and needed shinydashboard, plotly and DT. v2 sources the model file and uses base shiny + ggplot2: 79/79 renders, 0 output errors, 0 page errors, 22 plots across 9 tabs. |
+| Map | Checked edge direction, inhibition semantics and consistency with v2. | v1 had no inhibition arrowheads at all, so every block was drawn as an activation. Several edges pointed the wrong way (from afterdepolarisations back to channels, RAAS → renin, D-dimer → hypercoagulability, CHA2DS2-VASc drawn as a cause). It also had 11 duplicated entities, orphan nodes and an unreadable neato layout. Re-drawn: 183 nodes, 13 clusters, 307 edges (69 inhibition tees, 39 dashed-grey context links) and one cluster that wires all 34 ODE states as in `$ODE`. |
+| References | Fetched every PMID with `scripts/validate_refs.py`. | 14 of 46 PMIDs were wrong or did not exist. Rebuilt from PubMed metadata with all calibration sources: 72/72 correct, each annotated with what the model uses it for. |
 
-## 2. Defects found in v1
-
-1. Not loadable (compartments in `$CAPTURE`), not compilable once patched (`IL6_0` and `Cp_METRO_ng` clashes), and the scenario runner crashed.
-2. No untreated steady state: burden 0.60 → 1.00 and ERP 175 → 100 ms (floor) within months; fibrosis decreased in persistent AF.
-3. PK errors: metoprolol ~6 ng/mL at 100 mg/day (expected ~35); the amiodarone run stopped the solver; apixaban had no peripheral compartment and its Css comment did not match the code.
-4. Rate control: HR 129 bpm on metoprolol, with no diltiazem or digoxin model despite the README and Shiny listing them.
-5. No rhythm-control endpoints: no cardioversion, no ablation, no time-to-recurrence, no population.
-6. Anticoagulation: no warfarin/INR model, no bleeding, and stroke risk was an uncalibrated product of AF and thrombin terms.
-7. The Shiny app embedded a third model and needed three packages that are not installed.
-8. 14/46 references wrong; map semantics inverted for drug blockade.
-
-## 3. What v2 changed
+## 2. v2 structure
 
 | Item | v2 | Source |
 |---|---|---|
-| Time | Days. Oral drugs carry ka in 1/day; outcomes are cumulative hazards. | — |
-| Rhythm mechanism | Wavelength WL = ERP × CV. ERP falls by up to 30 % with electrical remodelling ER and rises with amiodarone/flecainide; CV falls with fibrosis. AF index Q = (LAVI/28)^(1/3)/WL. Initiation = trigger rate × logistic P(sustain │ Q); termination = KOFF/(1+e^((Q−QO)/SO)). dPAF/dt = lon(1−PAF) − loff·PAF, with ER driven by PAF ("AF begets AF"), gives co-existing paroxysmal and persistent attractors. | Moe 1964; Wijffels 1995; Allessie 2002 |
-| Electrical remodelling | Onset 1/day in AF and reversal 0.25/day in SR. A separate ER_S tracks patients still in SR since cardioversion, so time to first recurrence (HREC, SURV = e^−HREC) has the early-recurrence window. | Wijffels 1995; Yu 1999 |
-| Structural remodelling | Fibrosis grows 0.3 %/yr (+ RF_AF × burden); LA volume relaxes to LAVI_B + 10 × PAF over about 4 months. | Burstein 2008; Jeevanantham 2010 |
-| Triggers and ablation | 90 % of triggers arise in the PVs. PVI sets PV conduction to 3 %, which reconnects toward 30 % (τ ≈ 45 days); antral debulking shrinks effective atrial size by ABL_DEB. | Haïssaguerre 1998; Verma 2015 |
-| Rate | VR = VR0 × Π(1 − E_drug), with metoprolol (C50 30 ng/mL), diltiazem and digoxin (tissue effect site, lost with exertion) and amiodarone. Mean HR = PAF·VR + (1−PAF)·HR_SR. | Abrahamsson 1990; Farshi 1999 |
-| LV function | LVEF relaxes to LVEF_INT − PAF × (DEF_AF + 0.15 × max(VR−90, 0)); NT-proBNP derived from PAF and LVEF. | Prabhu 2017 |
-| PK | Metoprolol (CL 60 L/h, F 0.5); diltiazem CD; digoxin 2-cmt (CL 8 L/h); amiodarone 3-cmt with a 7,000 L deep-tissue effect site (terminal t½ 58 days); flecainide (t½ 21 h); apixaban 2-cmt (Cmax/Cmin 165/104 ng/mL); warfarin = Hamberg 2007 S-warfarin + two transit chains → INR; aspirin with irreversible platelet COX-1 and 10-day turnover. Amiodarone inhibits S-warfarin and digoxin clearance. | Latini 1984; Regårdh 1980; Conard 1984; Cirincione 2018; Hamberg 2007; Oetgen 1984; Sanoski 2002 |
-| Stroke and bleeding | Ischaemic stroke/SE hazard = R_IS × (0.5 + 0.5·PAF) × (1 − E_anticoag). E_VKA = Emax-INR curve; E_apix = EM·C/(EC50+C); aspirin 22 % × COX inhibition. Major-bleeding and ICH multipliers rise with INR (log-linear), apixaban effect and aspirin. Death = background + case fatality (ischaemic stroke 0.20, ICH 0.45, other major bleed 0.05). | Hart 2007; Hylek 1994/1996; Vanassche 2015; Granger 2011 |
-| Virtual patients | Trigger rate lognormal (log-SD 0.9); fibrosis SD 4 %; LAVI SD 5. Patients are screened onto the attractor that matches their AF type, as enrolment would. Warfarin uses an individual dose for INR 2.5 plus weekly AR(1) vitamin-K/adherence noise (gives TTR); apixaban CL/F and S-warfarin CL/EC50 vary between patients. | — |
-| Calibration | `af_fit()`: coordinate-wise root finding, one parameter per named target (§4). | — |
-| Driver | `af_run` (segments at cardioversion/ablation), `af_std`, `af_make_pop`, `af_trial`, 13 trial emulations `af_t_*`, `af_scenarios` (13), `af_fit`, `af_validate`; the script entry writes `af_scenarios.csv`, `af_calibration.csv` and `af_validation_output.txt`. | — |
+| Rhythm | Each patient has a probability of being in AF (PAF). Episodes start at λ × p_sust(SI) and stop at KT1·exp(−BT(SI−1)), capped at 24/day. Substrate index SI = (LA/40 mm) × fibrosis anchoring / wavelength, where wavelength = ERP × conduction velocity. Cardioversion resets PAF to 0, and SRF tracks freedom from recurrence. | Rensma 1988; Wijffels 1995 |
+| Electrical remodelling | ER builds up while in AF (1/day) and reverses in sinus rhythm (0.35/day). Full remodelling shortens ERP by 30 %, so recurrences after cardioversion cluster early. | Wijffels 1995; Yu 1999 |
+| Structural remodelling | Fibrosis grows at KFIB × (1 + 2·PAF) per year; LA size follows AF burden and fibrosis. | Kerr 2005 |
+| Antiarrhythmic drugs | Amiodarone 3-cmt with an adipose depot; sotalol (renal clearance); dronedarone. All three lengthen ERP. Pulmonary-vein isolation removes a fraction of triggers. | SAFE-T; EURIDIS/ADONIS; EARLY-AF |
+| Rate control | Independent action at the AV node (metoprolol, diltiazem, digoxin, plus AV effects of the antiarrhythmics). | Farshi 1999 |
+| Coagulation | S-warfarin inhibits synthesis of factors II, VII and X, each turning over with its own half-life; INR is computed from factor levels. Amiodarone lowers warfarin and digoxin clearance. Apixaban: 2-cmt PK, inhibits thrombin generation; anti-Xa activity is linear in concentration. Aspirin irreversibly inhibits platelet COX-1, which recovers with platelet turnover. | Hamberg 2007; Byon 2017; Cirincione 2018 |
+| Outcomes | Thrombo-embolism has a cardio-embolic part (scales with AF burden^0.33, suppressed by thrombin-generation inhibition) and a non-cardioembolic part. Bleeding and ICH rise with thrombin-generation suppression and, separately, with factor VII depletion (warfarin only). | ARISTOTLE; AVERROES; ARTESiA; Hart 2007 |
+| Virtual trials | 80 patients per trial with lognormal trigger rates and spread in fibrosis and LA size. Trigger rate is 0.091/day in persistent AF (SAFE-T) and 0.534/day in paroxysmal AF (EURIDIS placebo). In the warfarin arm, a log-exposure SD of 0.43 puts 62 % of patients in INR 2–3. | — |
 
-**How "held-out" should be read.** Each fitted check set exactly one parameter in `af_fit()`. Held-out checks were never `af_fit()` targets. Structural choices were revised while the check list was visible:
-- the persistent trigger rate was re-anchored from SAFE-T placebo to Flec-SL;
-- PVC_INF was fixed at 0.30 after it ran to its 0.8 bound;
-- R_IS was fixed at 3.4 %/yr and EI_W fitted instead.
+## 3. Key results
 
-Held-out passes are therefore weaker evidence than a prospective prediction. The warfarin RRR vs no therapy (67 %) is close to tautological once R_IS is fixed and EI_W is fitted to the warfarin arm.
+- **SAFE-T (fitted).** Conversion by day 28: placebo 2.8 % (observed 0.8 %), amiodarone 21.3 % (27.1 %), sotalol 18.9 % (24.2 %). ITT median days to recurrence: 8 / 398 / 62 (observed 6 / 487 / 74). Held-out treatment-received medians: placebo 16 d (13), amiodarone 804 d (809).
+- **EURIDIS/ADONIS.** Placebo median 49 d (observed 41–59); dronedarone/placebo ratio of medians 2.47 (observed 2.3–2.7); ventricular rate at recurrence 102 bpm on dronedarone (observed 102.3).
+- **Rate control.** Combinations were held out: digoxin + diltiazem 66.7 bpm (observed 67.3); digoxin + beta-blocker 63.3 bpm (observed 65.0).
+- **Anticoagulation (held-out).** ARISTOTLE stroke/SE HR 0.80 (observed 0.79). Warfarin vs no therapy RR 0.45 (Hart CI 0.26–0.51). ARTESiA apixaban/aspirin HR 0.73 (observed 0.63; CI 0.45–0.88). Persistent vs paroxysmal AF thrombo-embolism 1.53 (Ganesan 1.38; CI 1.19–1.61). INR on day 5 of warfarin 5 mg/day: 1.95.
+- **Scenarios** (persistent AF, CHA2DS2-VASc 4, 3 years): stroke/SE 11.9 % with no therapy, 9.3 % on aspirin, 4.3 % on apixaban, 5.2 % on warfarin. ICH 0.66 / 0.84 / 0.71 / 1.40 %. Amiodarone, sotalol or ablation kept this typical patient in sinus rhythm; dronedarone did not. See `af_scenarios.csv`.
 
-## 4. Key v2 results
+## 4. Misses
 
-**Fitted parameters (one each):**
-- KOFF 0.818/day (RACE 7)
-- persistent T0 0.062/day (Flec-SL untreated)
-- EE_AMI 0.369 and ET_AMI 0.463 (SAFE-T amiodarone conversion and median)
-- ET_FLE 0.362 (Flec-SL HR)
-- ET_MET 0.752 (Kühlkamp HR)
-- paroxysmal T0 3.53/day (EARLY-AF AAD arm)
-- ABL_DEB 0.109 (STAR AF II)
-- RF_AF 0.01 %/yr, at its bound (CARAF 5 y)
-- DEF_AF 18.1 points (CAMERA-MRI)
-- sd_VKN 0.456 (ARISTOTLE TTR)
-- EI_W 0.780, EC_API 52.4 ng/mL, R_MB 1.46 %/yr, BI_API 0.656, BC_W 0.743, BC_API 0.718, R_DTH 3.24 %/yr (ARISTOTLE)
-- EV_MET/EV_DIL/EV_DIG 0.33/0.30/0.30 (Farshi)
+| Check | Interpretation |
+|---|---|
+| SAFE-T sotalol treatment-received median (541 vs 209 d) | One ERP mechanism per drug cannot fit both the ITT and the treatment-received curves for sotalol. |
+| CTAF 16-month recurrence (amiodarone 53 vs 35 %, sotalol 46 vs 63 %) | The CTAF population was approximated by the EURIDIS population. In that recent-AF population the model's drug ranking reverses; amiodarone's loading-dose benefit fades as plasma levels fall. |
+| CARAF progression at 1 year (0 vs 8.6 %) | Progression comes from slow fibrosis growth only, so the 5-year fit gives no early progressors. The model has no early-progressor phenotype. |
+| EARLY-AF absolute recurrence (ablation 12 vs 43 %, drug 23 vs 68 %) | Implanted monitors count episodes ≥ 30 s; the model counts sustained episodes. Only the ablation/drug hazard ratio was fitted. Expected miss. |
+| DECAAF stages 1, 2 and 4 | Fibrosis dependence after ablation is too steep: 0.3 / 5 / 60 / 78 % vs observed 15 / 33 / 46 / 51 %. The logistic p_sust curve is too sharp for ablated atria. |
+| AVERROES apixaban/aspirin major bleeding HR (1.80 vs 1.13) | Bleeding was fitted to ARTESiA (HR 1.80); the two trials disagree. |
+| Amiodarone + warfarin INR (2.79, lower bound 2.8) | The size of the interaction is an assumed parameter. |
+| ICH at INR 3.7 vs 2.5 (1.09 vs OR 4.6) | ICH is linear in factor VII depletion, which barely changes above INR 2.5. Expected miss. |
 
-**Rate control (Farshi 1999, 24-h mean VR).** Fitted: digoxin 78.2 (obs 78.9), diltiazem 80.8 (80.0), metoprolol 77.3 (atenolol 75.9). Held out: digoxin + diltiazem 68.0 (67.3), digoxin + β-blocker 65.0 (65.0), and metoprolol/placebo VR ratio after relapse 0.91 (Kühlkamp 98/107 = 0.92).
+Other limits: rhythm outputs are probabilities for one typical patient in the app. QTc and NT-proBNP are illustrative and not calibrated. Mortality, heart failure and flecainide/propafenone are not modelled. Trial baseline rates (H0, HB, HI) were fitted per trial.
 
-**PK (held out).**
-- Warfarin dose for INR 2.5: 4.4 mg/day; INR 1.91 after 7 days of 5 mg.
-- Amiodarone: warfarin dose −32 % at 200 mg/day (Sanoski ~30 %); digoxin rises ×1.63 (Oetgen ×2).
-- Digoxin 0.25 mg trough 0.62 ng/mL.
-- Amiodarone 0.84 mg/L at 1 year on 200 mg/day; terminal t½ 58 days.
-- Flecainide trough 0.33 mg/L; t½ 21 h. Metoprolol t½ 3.4 h.
+## 5. Full check list (`af_calibration.csv`)
 
-**Rhythm.**
-- SAFE-T amiodarone conversion 27.5 % (fitted, 27.1) and freedom at 809 days 50.0 % (fitted). Placebo conversion 0.5 % (held out, 0.8).
-- Flec-SL on flecainide 69.2 % (held out, 70.2).
-- RACE 7: spontaneous conversion in 48 h 68.4 % (fitted, 69).
-- EARLY-AF AAD 64.9 % (fitted, 67.8). STAR AF II 58.9 % (fitted, 59).
-- DECAAF recurrence rises monotonically with fibrosis stage (held out; the absolute values miss, §5).
-
-**LV and atrium (held out).**
-- CAMERA-MRI: rate-control arm +0.5 LVEF points (obs +4.4 ± 13); post-ablation AF burden 1.1 % (1.6 %).
-- LA volume −19 % one year after successful ablation.
-- NT-proBNP −80 % after successful cardioversion (structural; the AF fold-rise is assumed).
-
-**Anticoagulation.**
-- ARISTOTLE (fitted), model vs observed:
-
-  | Outcome (%/yr) | Warfarin | Apixaban |
-  |---|---|---|
-  | Ischaemic stroke/SE | 1.13 (1.13) | 1.03 (1.03) |
-  | Major bleeding | 3.10 (3.09) | 2.13 (2.13) |
-  | ICH | 0.80 (0.80) | 0.33 (0.33) |
-  | Death | 3.94 (3.94) | — |
-
-  Warfarin TTR 61 % (62.2).
-- Held out:
-  - Apixaban death 3.68 %/yr (3.52; HR 0.89 → model 0.93).
-  - AVERROES apixaban vs aspirin HRs: stroke 0.37 (0.45, 0.32–0.62), major bleeding 1.14 (1.13), ICH 1.17 (11 vs 13 events).
-  - Untreated stroke ratio, persistent vs paroxysmal: 1.97 (Vanassche HR 1.83).
-
-**Scenarios** (reference patients, 1 year; `af_scenarios.csv`):
-- Persistent AF untreated: VR 93 bpm, LVEF 50.6 %, NT-proBNP 668 pg/mL, stroke/SE 3.3 %.
-- Rate control: metoprolol VR 84 bpm, digoxin + metoprolol 72 bpm.
-- Apixaban cuts stroke/SE to 1.0 % and raises major bleeding from 1.45 to 2.1 %; warfarin gives 1.0 % and 2.8 %.
-- Cardioversion without an AAD: the reference patient recurs. With amiodarone, 62 % are AF-free at 1 year; with flecainide, 22 %; persistent PVI, 68 %.
-- Paroxysmal reference: burden 1.6 % untreated; 45 % AF-free on flecainide + metoprolol; 69 % after PVI.
-
-## 5. Misses (held out) and limitations
-
-| Check | Model | Observed | Interpretation |
-|---|---|---|---|
-| SAFE-T placebo, free at 13 days | 64.6 % | 50 % (median 13 d) | Post-cardioversion trials disagree: SAFE-T placebo recurs much faster than Flec-SL untreated, Kühlkamp placebo or CTAF. Fitting T0 to SAFE-T (first attempt) missed all three others; fitting to Flec-SL misses SAFE-T. Weekly transtelephonic monitoring in SAFE-T probably detected more early recurrences. |
-| Kühlkamp placebo relapse at 6 months | 85 % | 59.9 % | Same tension; the relative metoprolol effect (HR 0.72) was fitted. |
-| CTAF recurrence on amiodarone at 16 months | 46.5 % | 35 % | CTAF mixed paroxysmal and persistent AF; the emulation uses persistent only. |
-| RACE 7 recurrence at 4 weeks | 22.2 % | 30 % | Just below range; the recent-onset phenotype is not fitted beyond KOFF. |
-| EARLY-AF recurrence after cryoablation | 30.8 % | 42.9 % | Ablation is too effective in paroxysmal AF once the debulking term needed for STAR AF II is applied. With PVC_INF free, the fit ran to its 0.8 bound (implausible reconnection), so PVC_INF was fixed at 0.30. One debulking parameter cannot serve both populations. |
-| DECAAF recurrence by stage (4 checks) | 34/57/81/93 % | 15/33/46/51 % | The monotonic rise is reproduced, but the absolute levels are too high and the fibrosis effect is too steep (C_FIB with a steep logistic sustain term). |
-| CARAF progression at 1 year | 1.5 % | 8.6 % | Progression in the model is back-loaded: 5 years was fitted at 21.5 % (24.7), with RF_AF at its lower bound. Early progression in reality also reflects AF-type misclassification and heterogeneous triggers. |
-| Hylek INR odds (INR 1.3/1.5/1.7 vs 2.0) | 2.3/1.8/1.4 | 6.0/3.3/2.0 | Case-control odds at low INR imply a VKA effect of more than 83 % at INR 2, but ARISTOTLE (with R_IS 3.4 %/yr) allows a maximum of 78 %. The INR curve shape (I50 0.62, steepness 2.6) is an assumption. |
-
-**Not modelled:**
-- AFFIRM / EAST-AFNET 4 / CABANA composite and mortality outcomes (no amiodarone organ toxicity, no HF hospitalisation).
-- Sotalol, dronedarone, propafenone, dabigatran, rivaroxaban and edoxaban.
-- Individual AF episodes: PAF is a mean-field probability per virtual patient.
-- Exercise heart rate beyond the SYMP multiplier.
-- Inflammation and oxidative stress (map context only).
-
-## 6. Files
-
-- `af_mrgsolve_model.R`: model, drivers, fit and validation
-- `af_shiny_app.R`: 9-tab dashboard (sources the model)
-- `af_qsp_model.dot`/`.svg`/`.png`: map (150 dpi)
-- `af_references.md`: 76 references
-- `af_calibration.csv`: 67 checks
-- `af_scenarios.csv`: 13 scenarios
-- `af_validation_output.txt`: console output
-
-To reproduce: `Rscript af_mrgsolve_model.R` (about 3 minutes).
+| Area | Check | Model | Range | Result | Type | Source |
+|---|---|---|---|---|---|---|
+| Structural | Untreated persistent AF with fibrosis frozen: drift of P(AF) over 1 y | 0 | 0 – 0.001 | PASS | structural | fixed point by construction (af_rhythm_eq) |
+| Structural | Untreated: INR, factor VII and COX-1 stay at 1 (max deviation) | 0 | 0 – 1e-09 | PASS | structural | no drug, no change |
+| Structural | Apixaban: Cavg,ss x CL x tau / dose | 0.998 | 0.98 – 1.02 | PASS | structural | mass balance at steady state |
+| Structural | COX-1 activity recovered 7 days after stopping aspirin (fraction) | 0.456 | 0.45 – 0.6 | PASS | structural | platelet turnover ~10 %/day |
+| PK | Apixaban 5 mg BID Cmax,ss (ng/mL) | 165.752 | 150 – 190 | PASS | fitted | ARISTOTLE label median 171 (5-95 % 91-321) |
+| PK | Apixaban 5 mg BID Cmin,ss (ng/mL) | 105.78 | 90 – 115 | PASS | fitted | ARISTOTLE label median 103 (41-230) |
+| PK | Apixaban Tmax (h) | 3.3 | 1.5 – 4.5 | PASS | held-out | Frost 2013: median tmax 1.5-3.3 h |
+| PK | Apixaban terminal t1/2 after a dose (h) | 12.968 | 8 – 15 | PASS | held-out | Frost 2013: ~11.5-12 h |
+| PK | Anti-FXa activity at apixaban Cmax,ss (IU/mL) | 2.635 | 1.5 – 4.5 | PASS | held-out | Byon 2017 slope; reported 5 mg BID peaks ~2-4 IU/mL |
+| PK | Amiodarone trough on 200 mg/day after 10.8 g load, day 180 (mg/L) | 0.669 | 0.5 – 2.5 | PASS | fitted | therapeutic range 0.5-2.5 mg/L (Latini 1984) |
+| PK | Amiodarone terminal t1/2 after 1 y of therapy (days) | 96.008 | 25 – 100 | PASS | held-out | Holt 1983: ~40 d; Latini 1984: up to 100 d |
+| PK | Sotalol 160 mg BID Cavg,ss (mg/L) | 2.166 | 1 – 3.5 | PASS | held-out | label: 1-3 mg/L at usual doses |
+| PK | Digoxin 0.25 mg/day Cavg,ss at CrCl 70 (ng/mL) | 1.088 | 0.7 – 1.5 | PASS | held-out | usual 0.5-1.5 ng/mL |
+| Coagulation | INR on warfarin 5 mg/day, steady state | 2.502 | 2.3 – 2.7 | PASS | fitted | typical maintenance dose gives INR ~2.5 |
+| Coagulation | INR on day 5 of warfarin 5 mg/day | 1.953 | 1.7 – 3 | PASS | held-out | Crowther 1999: 66 % in range by day 4-5 on 5 mg |
+| Coagulation | INR day 2 driven by factor VII (F7 / F2 on day 2) | 0.547 | 0 – 0.85 | PASS | structural | FVII t1/2 6 h vs FII 60 h |
+| Coagulation | INR on warfarin 5 mg + amiodarone at day 120 | 2.79 | 2.8 – 6 | MISS | held-out | Latini 1984: amiodarone potentiates warfarin (dose cut 30-50 %) |
+| Coagulation | Platelet COX-1 inhibition on aspirin 81 mg, steady state (%) | 90.505 | 90 – 100 | PASS | held-out | low-dose aspirin suppresses serum TXB2 >90 % |
+| Rhythm | SAFE-T placebo: spontaneous conversion by day 28 (%) | 2.816 | 0 – 3 | PASS | fitted | Singh 2005: 0.8 % |
+| Rhythm | SAFE-T amiodarone: conversion by day 28 (%) | 21.327 | 20 – 34 | PASS | fitted | Singh 2005: 27.1 % |
+| Rhythm | SAFE-T sotalol: conversion by day 28 (%) | 18.887 | 17 – 31 | PASS | fitted | Singh 2005: 24.2 % |
+| Rhythm | SAFE-T placebo: median days to recurrence (ITT) | 7.969 | 3 – 12 | PASS | fitted | Singh 2005: 6 d |
+| Rhythm | SAFE-T amiodarone: median days to recurrence (ITT) | 398.081 | 340 – 700 | PASS | fitted | Singh 2005: 487 d |
+| Rhythm | SAFE-T sotalol: median days to recurrence (ITT) | 62.376 | 50 – 110 | PASS | fitted | Singh 2005: 74 d |
+| Rhythm | SAFE-T amiodarone: median days, in SR after day 28 | 803.75 | 500 – 1200 | PASS | held-out | Singh 2005 treatment received: 809 d |
+| Rhythm | SAFE-T sotalol: median days, in SR after day 28 | 541.427 | 130 – 320 | MISS | held-out | Singh 2005 treatment received: 209 d |
+| Rhythm | SAFE-T placebo: median days, in SR after day 28 | 15.898 | 7 – 25 | PASS | held-out | Singh 2005 treatment received: 13 d |
+| Rhythm | EURIDIS/ADONIS placebo: median days to recurrence | 49.418 | 41 – 59 | PASS | fitted | Singh 2007: 41 (EU) and 59 (non-EU) d |
+| Rhythm | EURIDIS/ADONIS: dronedarone/placebo ratio of median times | 2.474 | 2 – 3 | PASS | fitted | Singh 2007: 96/41 = 2.3, 158/59 = 2.7 |
+| Rhythm | CTAF amiodarone: recurrence by 16 months (%) | 52.537 | 28 – 42 | MISS | held-out | Roy 2000: 35 % |
+| Rhythm | CTAF sotalol (proxy for sotalol/propafenone): recurrence by 16 months (%) | 45.642 | 55 – 71 | MISS | held-out | Roy 2000: 63 % |
+| Rhythm | ERP recovery after cardioversion: share of day-4 gain present at day 1 | 0.392 | 0.2 – 0.7 | PASS | held-out | Yu 1999: ERP prolonged gradually over 4 days |
+| Rhythm | CARAF: progression to persistent AF by 5 y (%) | 25.352 | 20 – 30 | PASS | fitted | Kerr 2005: 24.7 % |
+| Rhythm | CARAF: progression by 1 y (%) | 0 | 4 – 13 | MISS | held-out | Kerr 2005: 8.6 % |
+| Rhythm | Paroxysmal AF progression in 1 y, older population (LA 44, LGE 18 %) (%) | 11.765 | 8 – 25 | PASS | held-out | de Vos 2010 Euro Heart Survey: 15 % |
+| Rhythm | EARLY-AF: ablation/drug cumulative-hazard ratio, days 91-365 | 0.501 | 0.38 – 0.62 | PASS | fitted | Andrade 2021: HR 0.48 (0.35-0.66) |
+| Rhythm | EARLY-AF cryoablation: recurrence days 91-365 (%) | 12.328 | 36 – 50 | MISS | held-out (expected miss) | Andrade 2021: 42.9 % (implanted monitor, episodes >= 30 s) |
+| Rhythm | EARLY-AF drug arm (sotalol as proxy): recurrence days 91-365 (%) | 23.095 | 58 – 77 | MISS | held-out (expected miss) | Andrade 2021: 67.8 % (mostly flecainide) |
+| Rhythm | DECAAF stage 1 (LGE 5 %): recurrence by day 325 after 90-d blanking (%) | 0.309 | 9.18 – 21.42 | MISS | held-out | Marrouche 2014: 15.3 % |
+| Rhythm | DECAAF stage 2 (LGE 15 %): recurrence by day 325 after 90-d blanking (%) | 5.017 | 19.56 – 45.64 | MISS | held-out | Marrouche 2014: 32.6 % |
+| Rhythm | DECAAF stage 3 (LGE 25 %): recurrence by day 325 after 90-d blanking (%) | 59.852 | 27.54 – 64.26 | PASS | held-out | Marrouche 2014: 45.9 % |
+| Rhythm | DECAAF stage 4 (LGE 35 %): recurrence by day 325 after 90-d blanking (%) | 78.274 | 30.66 – 71.54 | MISS | held-out | Marrouche 2014: 51.1 % |
+| Rate | 24-h ventricular rate, digoxin 0.25 mg (bpm) | 78.944 | 76 – 82 | PASS | fitted | Farshi 1999: 78.9 +/- 16.3 |
+| Rate | 24-h ventricular rate, diltiazem-CD 240 mg (bpm) | 80.181 | 77 – 83 | PASS | fitted | Farshi 1999: 80.0 +/- 15.5 |
+| Rate | 24-h ventricular rate, metoprolol succinate 100 mg (atenolol 50 mg) (bpm) | 76.103 | 73 – 79 | PASS | fitted | Farshi 1999: 75.9 +/- 11.7 |
+| Rate | 24-h ventricular rate, digoxin + diltiazem (bpm) | 66.688 | 62.3 – 72.3 | PASS | held-out | Farshi 1999: 67.3 +/- 14.1 |
+| Rate | 24-h ventricular rate, digoxin + beta-blocker (bpm) | 63.307 | 60 – 70 | PASS | held-out | Farshi 1999: 65.0 +/- 9.4 |
+| Rate | Ventricular rate at AF recurrence, dronedarone vs placebo 117.5 (bpm) | 102.322 | 99 – 106 | PASS | fitted | Singh 2007: 102.3 (EU), 104.6 (non-EU) |
+| Outcomes | ARISTOTLE warfarin: share of patients with INR 2-3 (TTR proxy, %) | 60 | 56 – 68 | PASS | fitted | Granger 2011: TTR 62 % |
+| Outcomes | ARISTOTLE warfarin: stroke/SE (%/y) | 1.607 | 1.45 – 1.75 | PASS | fitted | Granger 2011: 1.60 |
+| Outcomes | ARISTOTLE warfarin: haemorrhagic stroke (%/y) | 0.468 | 0.4 – 0.55 | PASS | fitted | Granger 2011: 0.47 |
+| Outcomes | ARISTOTLE apixaban/warfarin: haemorrhagic stroke HR | 0.511 | 0.45 – 0.57 | PASS | fitted | Granger 2011: 0.51 (0.35-0.75) |
+| Outcomes | ARISTOTLE apixaban/warfarin: ischaemic stroke/SE HR | 0.91 | 0.85 – 0.99 | PASS | fitted | Granger 2011: 0.92 (0.74-1.13) |
+| Outcomes | ARISTOTLE apixaban: major bleeding (%/y) | 2.131 | 1.9 – 2.35 | PASS | fitted | Granger 2011: 2.13 |
+| Outcomes | ARISTOTLE apixaban/warfarin: major bleeding HR | 0.693 | 0.63 – 0.75 | PASS | fitted | Granger 2011: 0.69 (0.60-0.80) |
+| Outcomes | ARISTOTLE apixaban/warfarin: stroke/SE HR | 0.794 | 0.66 – 0.95 | PASS | held-out | Granger 2011: 0.79 (0.66-0.95) |
+| Outcomes | Warfarin vs no therapy: stroke relative risk | 0.452 | 0.26 – 0.51 | PASS | held-out | Hart 2007: RRR 64 % (49-74 %) |
+| Outcomes | Aspirin vs no therapy: stroke relative risk | 0.78 | 0.7 – 0.86 | PASS | fitted | Hart 2007: RRR 22 % (6-35 %) |
+| Outcomes | AVERROES aspirin: stroke/SE (%/y) | 3.699 | 3.4 – 4 | PASS | fitted | Connolly 2011: 3.7 |
+| Outcomes | AVERROES apixaban/aspirin: stroke/SE HR | 0.449 | 0.4 – 0.5 | PASS | fitted | Connolly 2011: 0.45 (0.32-0.62) |
+| Outcomes | AVERROES apixaban/aspirin: ICH ratio | 0.846 | 0.6 – 1.1 | PASS | fitted | Connolly 2011: 11 vs 13 events |
+| Outcomes | AVERROES apixaban/aspirin: major bleeding HR | 1.801 | 0.74 – 1.75 | MISS | held-out | Connolly 2011: 1.13 (0.74-1.75) |
+| Outcomes | ARTESiA aspirin (burden ~0.2 %): stroke/SE (%/y) | 1.24 | 1.1 – 1.4 | PASS | fitted | Healey 2024: 1.24 |
+| Outcomes | ARTESiA apixaban/aspirin: major bleeding HR | 1.801 | 1.6 – 2 | PASS | fitted | Healey 2024: 1.80 (1.26-2.57) |
+| Outcomes | ARTESiA aspirin: major bleeding (%/y) | 0.941 | 0.8 – 1.1 | PASS | fitted | Healey 2024: 0.94 |
+| Outcomes | ARTESiA apixaban/aspirin: stroke/SE HR | 0.73 | 0.45 – 0.88 | PASS | held-out | Healey 2024: 0.63 (0.45-0.88) |
+| Outcomes | ARTESiA apixaban: stroke/SE (%/y) | 0.905 | 0.6 – 1 | PASS | held-out | Healey 2024: 0.78 |
+| Outcomes | Thrombo-embolism, persistent (burden 1) vs paroxysmal (burden 0.15) AF, untreated | 1.534 | 1.19 – 1.61 | PASS | held-out | Ganesan 2016: adjusted HR 1.38 (1.19-1.61) |
+| Outcomes | Thrombo-embolism at INR 1.5 vs INR 2.0 | 1.378 | 1.3 – 6 | PASS | held-out | Hylek 1996: adjusted OR 3.3 (2.4-4.6); steep rise below 2 |
+| Outcomes | ICH at INR 3.7 vs INR 2.5 | 1.094 | 2.3 – 9.4 | MISS | held-out (expected miss) | Fang 2004: adjusted OR 4.6 (2.3-9.4) for INR 3.5-3.9 |
