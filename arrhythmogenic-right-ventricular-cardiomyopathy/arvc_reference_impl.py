@@ -121,7 +121,8 @@
 #    K_INJ    fatigue-failure scale     -> median age at definite diagnosis
 #                                          ~36 y in PKP2 carriers on ordinary
 #                                          recreational activity [PMID 25820315]
-#    H0_VA    arrhythmia hazard scale   -> ~10%/yr sustained VA in definite ARVC
+#    H0_VA    arrhythmia hazard scale   -> ~6%/yr sustained VA at definite
+#                                        diagnosis, ~13%/yr when overt
 #    LAM2     Generator II weight       -> the amiodarone > sotalol gap
 #                                          [PMID 19660690]
 #    K_DIL    dilatation gain           -> RVEDVi trajectory to overt disease
@@ -290,8 +291,15 @@ P = dict(
     K_BNP_RV=520.0, K_BNP_LV=900.0, TAU_BNP=10.0,
 
     # ---- event hazards -----------------------------------------------------
-    H0_VA=0.2010,       # /y     FITTED sustained-VA hazard scale
-    HMAX_VA=0.35,       # /y     saturation ceiling on the annual hazard.  A
+    H0_VA=0.1490,       # /y     FITTED sustained-VA hazard scale: sustained
+                        #        VA ~6%/yr at definite diagnosis rising to
+                        #        ~13%/yr in overt disease [PMID 30915475,
+                        #        28588093]
+    ARR_NSVT=0.2569,    # -      arrhythmia DRIVE at which NSVT appears (TFC
+                        #        category V).  The criteria read the drive,
+                        #        not the calibrated hazard, so H0_VA can be
+                        #        recalibrated without moving the diagnosis.
+    HMAX_VA=0.14,       # /y     saturation ceiling on the annual hazard.  A
                         #        hazard has to saturate: a patient cannot have
                         #        an unbounded number of sustained episodes per
                         #        year before an intervention or a death
@@ -299,10 +307,14 @@ P = dict(
                         #        which is indistinguishable from h_raw while
                         #        h_raw is small.
     P1=1.15, P2=1.30,   # -      generator exponents in the hazard
-    P_SCD=0.30,         # -      P(sudden death | sustained VA, no ICD)
+    P_SCD=0.20,         # -      P(sudden death | sustained VA, no ICD):
+                        #        SCD 16% of non-ICD patients over 7 y
+                        #        [PMID 25820315]
     ICD_EFF=0.88,       # -      P(VA terminated | ICD in situ)
     H_HF0=0.0022,       # /y     baseline HF-death hazard
-    K_HF=0.115,         # /y     HF-death hazard gain on biventricular failure
+    K_HF=0.025,         # /y     HF-death hazard gain on biventricular
+                        #        failure: cardiac mortality 6% and
+                        #        transplant 4% over 7 y [PMID 25820315]
     H_ICD_CX=0.055,     # /y     ICD lead/pocket complication hazard
     R_ICD_INAPPROP=0.042,  # /y  inappropriate shock rate
 
@@ -819,7 +831,8 @@ def observe(t, y, p):
     g1, g2 = generators(y, p, e)
     o["GEN1"] = g1
     o["GEN2"] = g2
-    h_raw = p["H0_VA"] * (g1 ** p["P1"] + p["LAM2"] * g2 ** p["P2"])
+    o["ARRDRIVE"] = g1 ** p["P1"] + p["LAM2"] * g2 ** p["P2"]
+    h_raw = p["H0_VA"] * o["ARRDRIVE"]
     o["H_VA_RAW"] = h_raw
     o["H_VA_PER_YR"] = p["HMAX_VA"] * h_raw / (h_raw + p["HMAX_VA"])
     o["S_VA_5Y"] = math.exp(-o["H_VA_PER_YR"] * 5.0)
@@ -853,7 +866,7 @@ def observe(t, y, p):
     elif o["TAD_ms"] >= 55.0 or o["LATE_POT"]:
         minor.append("IV:depol")
     # arrhythmia category: LV-morphology NSVT is major, RV-morphology minor
-    nsvt = o["H_VA_PER_YR"] > 0.045
+    nsvt = o["ARRDRIVE"] > p["ARR_NSVT"]
     if nsvt and y[IDX["MYO_LV"]] < 0.85 * MYO0:
         major.append("V:arrhythmia")
     elif nsvt or o["PVC24"] > 500.0:

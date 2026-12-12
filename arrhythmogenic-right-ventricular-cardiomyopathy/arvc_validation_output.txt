@@ -1,0 +1,322 @@
+=============================================================
+ ARVC QSP model v2 — validation
+ date (UTC): 2026-12-12 07:00:16 UTC
+ R version 4.3.3 (2024-02-29) / mrgsolve 2.0.1
+=============================================================
+
+ block id  check                                                         
+ A     A1  model builds and compiles in mrgsolve                         
+ A     A2  ODE compartments                                              
+ A     A3  no NaN/Inf over four 68-year trajectories                     
+ A     A4  no state goes negative                                        
+ A     A5  tolerance 1e-8 vs 1e-12: max |d fibrofatty|                   
+ A     A6  all 10 scenario runners execute                               
+ B     B1  RV composition sums to 1 (max deviation, WT sedentary)        
+ B     B2  healthy sedentary WT: RV myocyte loss over 68 y               
+ B     B3  healthy sedentary WT never reaches definite TFC               
+ B     B4  healthy sedentary WT: RVEDVi and RVEF at 60 y                 
+ B     B5  myocyte floor respected (regionally spared myocardium)        
+ B     B6  survival and VA-free probabilities stay in [0,1]              
+ C     C1  nadolol 80 mg od: Css,avg (mg/L)                              
+ C     C2  flecainide 100 mg bd: Css,avg (mg/L)                          
+ C     C3  sotalol 160 mg bd: Css,avg (mg/L)                             
+ C     C4  amiodarone terminal half-life after 1 y of 200 mg/d (d)       
+ C     C5  amiodarone 200 mg/d: Css (mg/L)                               
+ C     C6  nadolol 80 mg: steady-state beta1 occupancy                   
+ C     C7  AAV9-PKP2: days to 90% of peak transgene expression           
+ D     D1  RV fatigue load, sedentary (6 MET-h/wk)                       
+ D     D2  RV fatigue load, guideline (15 MET-h/wk)                      
+ D     D3  RV fatigue load, competitive (60 MET-h/wk)                    
+ D     D4  RV fatigue load, elite (100 MET-h/wk)                         
+ D     D5  predicted RV fatigue-rate ratio, competitive : sedentary      
+ D     D6  RV:LV fatigue ratio widens with training                      
+ E     E1  PKP2tv on guideline activity: age at definite TFC             
+ E     E2  age at diagnosis falls monotonically with exercise dose       
+ E     E3  penetrance by 40 y, male carriers on guideline activity       
+ E     E4  penetrance by 40 y, sedentary male carriers                   
+ E     E5  penetrance by 40 y, competitive male carriers                 
+ E     E6  male predominance (penetrance by 40 y, guideline)             
+ E     E7  PKP2 is RV-dominant with NO chamber-specific biology          
+ E     E8  DSP is left-dominant (sedentary)                              
+ E     E9  DSP stays left-dominant in a competitive athlete              
+ E     E10 gene-elusive ARVC needs an extreme load                       
+ F     F1  sustained-VA hazard just after definite diagnosis             
+ F     F2  sustained-VA hazard in advanced overt disease                 
+ F     F3  concealed-phase hazard in a phenotype-negative carrier        
+ F     F4  sudden-death hazard in overt disease without an ICD           
+ F     F5  survival to 60 y, untreated PKP2 carrier on guideline activity
+ F     F6  sotalol is no better than nothing                             
+ F     F7  amiodarone is the most effective drug                         
+ F     F8  amiodarone effect size against the registry                   
+ F     F9  beta-blocker monotherapy on VT endpoints                      
+ F     F10 endo-epicardial ablation beats endocardial-only               
+ F     F11 ranking inverts with disease stage (commitment 3)             
+ F     F12 flecainide alone: helps early, neutral late                   
+ F     F13 flecainide ADDED to a beta-blocker                            
+ F     F14 the ICD improves survival                                     
+ F     F15 the ICD changes no substrate at all                           
+ F     F16 load-reducing therapy alone prevents substrate (external test)
+ F     F17 a beta-blocker changes no substrate                           
+ F     F18 AAV9-PKP2: timing dominates dose                              
+ F     F19 amplifier therapies slow the substrate but do not stop it     
+ G     G1  K_INJ refitted to the same anchor under PHI_EX = 0            
+ G     G2  exercise effect disappears without the load term              
+ G     G3  chamber preference disappears without the load term           
+ H     H1  Python twin self-check suite                                  
+ model                                                               result
+ 1.0 s                                                               PASS  
+ 54                                                                  PASS  
+ 0                                                                   PASS  
+ 0.03                                                                PASS  
+ 2.74e-09                                                            PASS  
+ 10/10 run                                                           PASS  
+ 0.00419                                                             PASS  
+ 0.920 -> 0.858 (-7% of the free wall)                               PASS  
+ never                                                               PASS  
+ 97 mL/m2, EF 0.52                                                   PASS  
+ 0.38                                                                PASS  
+ [0.0557, 1]                                                         PASS  
+ 0.12                                                                PASS  
+ 0.3                                                                 PASS  
+ 2.03                                                                PASS  
+ 96                                                                  PASS  
+ 0.538                                                               PASS  
+ 0.99                                                                PASS  
+ 60                                                                  PASS  
+ 1.287                                                               PASS  
+ 1.718                                                               PASS  
+ 3.871                                                               PASS  
+ 5.785                                                               PASS  
+ 3.01                                                                PASS  
+ 1.27 sedentary -> 3.37 competitive                                  PASS  
+ 39.4 y                                                              PASS  
+ 51 / 39 / 21 / 17                                                   PASS  
+ 53%                                                                 PASS  
+ 27%                                                                 PASS  
+ 100%                                                                PASS  
+ male 53% vs female 27%                                              PASS  
+ RV 0.540 vs LV 0.075 (ratio 7.2)                                    PASS  
+ LV:RV 3.61                                                          PASS  
+ LV:RV 0.58                                                          FAIL  
+ elite 31 y, competitive 46 y, sedentary never                       FAIL  
+ 5.9%/yr                                                             PASS  
+ 13.0%/yr                                                            PASS  
+ 0.7%/yr                                                             PASS  
+ 2.6%/yr                                                             PASS  
+ 51%                                                                 PASS  
+ 0.96 x no drug                                                      PASS  
+ 0.79 x no drug                                                      PASS  
+ 0.79 x no drug                                                      FAIL  
+ 0.86 x no drug                                                      FAIL  
+ endo 0.68 vs endo+epi 0.42                                          PASS  
+ age 31: BB 0.44 vs ablation 0.63 | age 43: BB 0.86 vs ablation 0.42 PASS  
+ -3.0% at 22 y, -0.0% at 46 y                                        PASS  
+ +3.8% at 22 y                                                       FAIL  
+ 0.21 -> 0.37 at 60 y                                                PASS  
+ 0                                                                   PASS  
+ 0.540 -> 0.180 at 45 y                                              PASS  
+ 0.5400 vs 0.5400                                                    PASS  
+ substrate at 55 y: none 0.540, infused at 18 y 0.388, at 45 y 0.538 PASS  
+ none 0.421, all four 0.336, exercise restriction 0.202              PASS  
+ 8.26e-06                                                            PASS  
+ age-at-dx gap 29.4 y (fatigue) vs 1.6 y (calendar)                  PASS  
+ RV:LV 1.00                                                          PASS  
+ 26 pass / 0 fail                                                    PASS  
+
+checks with their calibration targets
+ id  model                                                              
+ A1  1.0 s                                                              
+ A2  54                                                                 
+ A3  0                                                                  
+ A4  0.03                                                               
+ A5  2.74e-09                                                           
+ A6  10/10 run                                                          
+ B1  0.00419                                                            
+ B2  0.920 -> 0.858 (-7% of the free wall)                              
+ B3  never                                                              
+ B4  97 mL/m2, EF 0.52                                                  
+ B5  0.38                                                               
+ B6  [0.0557, 1]                                                        
+ C1  0.12                                                               
+ C2  0.3                                                                
+ C3  2.03                                                               
+ C4  96                                                                 
+ C5  0.538                                                              
+ C6  0.99                                                               
+ C7  60                                                                 
+ D1  1.287                                                              
+ D2  1.718                                                              
+ D3  3.871                                                              
+ D4  5.785                                                              
+ D5  3.01                                                               
+ D6  1.27 sedentary -> 3.37 competitive                                 
+ E1  39.4 y                                                             
+ E2  51 / 39 / 21 / 17                                                  
+ E3  53%                                                                
+ E4  27%                                                                
+ E5  100%                                                               
+ E6  male 53% vs female 27%                                             
+ E7  RV 0.540 vs LV 0.075 (ratio 7.2)                                   
+ E8  LV:RV 3.61                                                         
+ E9  LV:RV 0.58                                                         
+ E10 elite 31 y, competitive 46 y, sedentary never                      
+ F1  5.9%/yr                                                            
+ F2  13.0%/yr                                                           
+ F3  0.7%/yr                                                            
+ F4  2.6%/yr                                                            
+ F5  51%                                                                
+ F6  0.96 x no drug                                                     
+ F7  0.79 x no drug                                                     
+ F8  0.79 x no drug                                                     
+ F9  0.86 x no drug                                                     
+ F10 endo 0.68 vs endo+epi 0.42                                         
+ F11 age 31: BB 0.44 vs ablation 0.63 | age 43: BB 0.86 vs ablation 0.42
+ F12 -3.0% at 22 y, -0.0% at 46 y                                       
+ F13 +3.8% at 22 y                                                      
+ F14 0.21 -> 0.37 at 60 y                                               
+ F15 0                                                                  
+ F16 0.540 -> 0.180 at 45 y                                             
+ F17 0.5400 vs 0.5400                                                   
+ F18 substrate at 55 y: none 0.540, infused at 18 y 0.388, at 45 y 0.538
+ F19 none 0.421, all four 0.336, exercise restriction 0.202             
+ G1  8.26e-06                                                           
+ G2  age-at-dx gap 29.4 y (fatigue) vs 1.6 y (calendar)                 
+ G3  RV:LV 1.00                                                         
+ H1  26 pass / 0 fail                                                   
+ target                                                                       
+ builds                                                                       
+ 54                                                                           
+ 0                                                                            
+ >= 0                                                                         
+ < 1e-4                                                                       
+ 10/10                                                                        
+ < 0.01                                                                       
+ slow and sub-diagnostic (< 12% over a lifetime)                              
+ never                                                                        
+ RVEDVi < 110, RVEF > 0.45                                                    
+ >= MYO_FLOOR 0.38                                                            
+ [0,1]                                                                        
+ F*D/(CL*tau) = 0.120                                                         
+ 0.300 (therapeutic range 0.2-1.0)                                            
+ 1-4 mg/L                                                                     
+ ~40-60 d (literature 20-100)                                                 
+ 0.5-2.5 mg/L therapeutic                                                     
+ > 0.90 (clinically near-complete)                                            
+ weeks, not days                                                              
+ hand calculation 1.287                                                       
+ hand calculation 1.718                                                       
+ hand calculation 3.871                                                       
+ hand calculation 5.785                                                       
+ observed VT/death HR 3.16 (PMID 23871885)                                    
+ ratio increases (prediction, not input)                                      
+ median 31-36 y (PMID 25820315) \342\200\224 this is K_INJ's fitted anchor    
+ sedentary > guideline > competitive > elite                                  
+ 35-50% by mid-life (PMID 25820315, 31638835)                                 
+ lower than guideline                                                         
+ approaching complete (PMID 23871885)                                         
+ male > female (PMID 28329361)                                                
+ RV >> LV, KAPPA_LV = 1                                                       
+ LV > RV (PMID 19095136)                                                      
+ LV > RV \342\200\224 DSP is left-dominant regardless of training             
+ confined to extreme-dose athletes (PMID 25516436)                            
+ 6.3%/yr (146/528 over 4.83 y, PMID 30915475)                                 
+ ~10%/yr appropriate ICD therapy (60% over 8.8 y, PMID 28588093)              
+ <1%/yr in phenotype-negative carriers                                        
+ ~2.3%/yr (SCD 16% of non-ICD patients over 7 y, PMID 25820315)               
+ ARVC long-term survival is good: cardiac mortality 6% / 7 y (PMID 25820315)  
+ no benefit; signal of harm (PMID 19660690)                                   
+ best of the drugs (HR 0.25, PMID 19660690)                                   
+ HR 0.25 (PMID 19660690) \342\200\224 model understates it                    
+ no significant benefit (PMID 19660690) \342\200\224 stated miss              
+ epicardial substrate matters (PMID 26546346, 22205683)                       
+ beta-blocker best early, ablation best late                                  
+ sign depends on the trajectory                                               
+ Ermakov 2017 saw a reduction (PMID 27939893) \342\200\224 stated miss        
+ mortality benefit                                                            
+ exactly 0 \342\200\224 attached to the outcome                               
+ furosemide + nitrate prevented the phenotype in plako+/- mice (PMID 21292134)
+ Generator I only                                                             
+ early >> late (PMID 39196150)                                                
+ all four < none; restricting the CLOCK beats all four                        
+ fatigue clock uses 2.8e-06                                                   
+ the gap must collapse                                                        
+ 1.00 \342\200\224 the RV has no intrinsic vulnerability in this model        
+ 0 failures                                                                   
+ result
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ FAIL  
+ FAIL  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ FAIL  
+ FAIL  
+ PASS  
+ PASS  
+ PASS  
+ FAIL  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+ PASS  
+
+53/58 checks pass
+
+NOT PASSED (left failing and recorded, not fitted away):
+  E9  DSP stays left-dominant in a competitive athlete
+       model: LV:RV 0.58
+       target: LV > RV — DSP is left-dominant regardless of training
+  E10  gene-elusive ARVC needs an extreme load
+       model: elite 31 y, competitive 46 y, sedentary never
+       target: confined to extreme-dose athletes (PMID 25516436)
+  F8  amiodarone effect size against the registry
+       model: 0.79 x no drug
+       target: HR 0.25 (PMID 19660690) — model understates it
+  F9  beta-blocker monotherapy on VT endpoints
+       model: 0.86 x no drug
+       target: no significant benefit (PMID 19660690) — stated miss
+  F13  flecainide ADDED to a beta-blocker
+       model: +3.8% at 22 y
+       target: Ermakov 2017 saw a reduction (PMID 27939893) — stated miss

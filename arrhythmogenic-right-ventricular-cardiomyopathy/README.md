@@ -15,17 +15,31 @@
 
 | 파일 | 내용 |
 |------|------|
-| [`arvc_qsp_model.dot`](arvc_qsp_model.dot) · [SVG](arvc_qsp_model.svg) · [PNG](arvc_qsp_model.png) | 기계론적 지도 — 199 노드, 21 클러스터, 321 엣지 |
+| [`arvc_qsp_model.dot`](arvc_qsp_model.dot) · [SVG](arvc_qsp_model.svg) · [PNG](arvc_qsp_model.png) | 기계론적 지도 — 199 노드, 21 클러스터, 326 엣지 |
 | [`arvc_mrgsolve_model.R`](arvc_mrgsolve_model.R) | 54-구획 ODE 모델 (mrgsolve), 10개 시나리오 러너 |
 | [`arvc_reference_impl.py`](arvc_reference_impl.py) | 동일 방정식의 의존성 없는 Python 트윈 (47 상태) + 자체 검증 26/26 |
 | [`arvc_shiny_app.R`](arvc_shiny_app.R) | 13-탭 인터랙티브 대시보드 |
 | [`arvc_references.md`](arvc_references.md) | 84개 항목, 전부 PubMed API로 PMID 확인 |
+| [`arvc_validation.R`](arvc_validation.R) · [출력](arvc_validation_output.txt) · [`arvc_calibration.csv`](arvc_calibration.csv) | 검증 스위트 58 체크 (53 통과, 미통과 5개는 기록) |
+| [`arvc_validation_report.md`](arvc_validation_report.md) | **2026-12-12 검증 보고서 (v1 FAIL → v2 PASS)** |
 
 ```bash
 python3 arvc_reference_impl.py            # 전체 시나리오
-python3 arvc_reference_impl.py --check    # PASS/FAIL 자체 검증
+python3 arvc_reference_impl.py --check    # PASS/FAIL 자체 검증 (26/26)
 python3 arvc_reference_impl.py --falsify  # 반증 스위치 (PHI_EX = 0)
+
+Rscript arvc_validation.R                 # R 검증 스위트 (58 체크)
+Rscript -e 'shiny::runApp("arvc_shiny_app.R")'
 ```
+
+> **검증 상태 (2026-12-12).** 이 모델은 v2입니다. v1의 R 파일은 파싱되지 않아
+> 한 번도 실행된 적이 없었고(모델 문자열 안의 아포스트로피), 시나리오 러너와
+> Shiny 앱이 존재하지 않는 `cmt()`를 호출했으며, 선언된 생체이용률이 ODE에서
+> 쓰이지 않았고(나돌롤 3.3배 과다노출), 사건 위험률이 관측치의 약 10배였으며
+> (경쟁 운동선수 60세 생존 0.3%), 반증 스위치가 `K_INJ`를 재적합하지 않아
+> 아무것도 반증하지 못했습니다. 자세한 내용은
+> [`arvc_validation_report.md`](arvc_validation_report.md).
+
 
 ---
 
@@ -137,7 +151,7 @@ CMR에서 그대로 가져왔다. RV/LV 열도 마찬가지로 순수한 결과�
 | 파라미터 | 피팅 대상 |
 |----------|-----------|
 | `K_INJ` | 일상적 여가 활동 수준의 *PKP2* 보유자에서 확정 Task Force 진단의 중위 연령 ([PMID 25820315](https://pubmed.ncbi.nlm.nih.gov/25820315/)) |
-| `H0_VA` | 확정 ARVC에서 연 약 10%의 지속성 심실 부정맥 위험 |
+| `H0_VA` | 확정 진단 직후 연 약 6%, 진행된 현성 질환에서 연 약 13%의 지속성 심실 부정맥 위험 ([PMID 30915475](https://pubmed.ncbi.nlm.nih.gov/30915475/), [28588093](https://pubmed.ncbi.nlm.nih.gov/28588093/)) |
 | `LAM2` | 기질 지향 치료와 촉발 지향 치료의 효과 격차 ([PMID 19660690](https://pubmed.ncbi.nlm.nih.gov/19660690/)) |
 | `K_DIL` | 현성 질환으로 가는 RVEDVi 궤적 |
 
@@ -170,7 +184,7 @@ CMR에서 그대로 가져왔다. RV/LV 열도 마찬가지로 순수한 결과�
 
 **두 번째 실패 — 그런데 같은 실패다.** Ermakov 2017은 베타차단제에 플레카이니드를
 **추가**했을 때 VT가 줄었다고 보고했다([PMID 27939893](https://pubmed.ncbi.nlm.nih.gov/27939893/)).
-이 모델은 그 병용을 모든 연령에서 오히려 약간 **해롭게**(+3~+7%) 만든다. 이유는
+이 모델은 그 병용을 모든 연령에서 오히려 약간 **해롭게**(+0.8~+3.8%) 만든다. 이유는
 베타차단이 이미 발생기 I을 0으로 만들어서, 플레카이니드에 남는 것이 전도 지연
 비용뿐이기 때문이다. 즉 이것은 **첫 번째 실패를 반대편에서 본 것**이며, 둘 다
 같은 말을 한다 — RyR2 누출의 일부는 아드레날린과 무관해야 한다. 그 항을 추가하면
@@ -178,6 +192,19 @@ CMR에서 그대로 가져왔다. RV/LV 열도 마찬가지로 순수한 결과�
 플레카이니드가 작용할 대상을 되찾는다(실패 2 수정). **독립적인 두 불일치가 하나의
 빠진 항으로 수렴하고 그 수정이 검증 가능하다는 것**이 이 모델이 자기 구조에 대해
 내놓은 가장 유용한 결과다.
+
+### 2026-12-12 검증에서 추가로 드러난 두 가지 실패
+
+- **좌심실 우세는 유전형 항 하나로 지켜지지 않는다.** `KAPPA_LV = 5`는 비활동
+  *DSP* 환자에서 좌심실 우세를 만들지만(LV:RV 3.61), 경쟁 운동선수에서는 RV
+  하중비(약 3.4배)에 압도되어 다시 RV 우세가 된다(LV:RV 0.58). 실제 *DSP*
+  심근병증은 훈련량과 무관하게 좌심실 우세다. **약속 2의 경계가 정확히 여기다** —
+  Laplace만으로 심실 선택성을 전부 설명하려는 주장은 좌심실 우세형에서 깨진다.
+- **gene-elusive ARVC가 너무 흔하게 나온다.** 변이 음성 경쟁 운동선수
+  (60 MET-h/주)가 46세에 확정 진단에 도달한다. 모델의 주장은 "극단적 하중에서만"
+  이었고 엘리트(100 MET-h/주)에서는 31세로 맞지만, 평범한 경쟁 운동선수까지
+  포함되는 것은 과대추정이다. 변이 보유자에 맞춰 적합된 `K_INJ`를 비보유자에게
+  외삽할 때의 대가다.
 
 ---
 
@@ -188,9 +215,9 @@ CMR에서 그대로 가져왔다. RV/LV 열도 마찬가지로 순수한 결과�
 (로그정규, SD 0.55, **난수 없이 고정 분위수**)를 갖는다. `SIGMA_FRAILTY`와
 여성 승수 0.72는 사전에 정한 값이고, 나오는 결과가 예측이다.
 
-- 가이드라인 수준 활동의 *PKP2* 남성 보유자: 40세까지 **56%** 확정 진단
-  (여성 33%) → 관찰된 "중년까지 35-50%" 범위와 부합
-- 비활동 남성 보유자: 40세까지 33%, 60세까지 67% — 상당수가 평생 표현형에
+- 가이드라인 수준 활동의 *PKP2* 남성 보유자: 40세까지 **53%** 확정 진단
+  (여성 27%) → 관찰된 "중년까지 35-50%" 범위와 부합
+- 비활동 남성 보유자: 40세까지 27%, 60세까지 67% — 상당수가 평생 표현형에
   도달하지 않음
 - 경쟁 운동선수: 40세까지 침투도 **100%**
 - 남성 > 여성 ([PMID 28329361](https://pubmed.ncbi.nlm.nih.gov/28329361/))

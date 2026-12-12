@@ -83,7 +83,7 @@ build_events <- function(inp, age_end) {
   if (!identical(inp$ablation, "none")) {
     frac <- if (identical(inp$ablation, "endo only")) 0.35 else 0.78
     d <- add(ev(time = a2d(inp$abl_age), amt = frac,
-                cmt = which(cmt(mod) == "ABL_HOM")))
+                cmt = which(names(init(mod)) == "ABL_HOM")))
   }
   if (is.null(d)) d <- ev(time = 0, amt = 0, cmt = CMT_BB)
   d
@@ -899,14 +899,24 @@ server <- function(input, output, session) {
   })
 
   # ------------------------------------------------------------------ tab 12
+  #  The calendar-clock arm MUST be refitted to the same anchor the fatigue
+  #  clock was fitted to.  Simply setting PHI_EX = 0 removes most of the
+  #  damage, nobody is ever diagnosed, and the comparison would say nothing
+  #  about whether the LOAD DEPENDENCE is what does the work.
   fals <- eventReactive(input$run_fals, {
     base <- reactiveValuesToList(input)
+    k_cal <- withProgress(message = "refitting the calendar clock", value = 0.5,
+                          fit_kinj(0, genotype = base$genotype))
     bind_rows(lapply(c(1, 0), function(phi) {
       bind_rows(lapply(c(6, 60), function(ex) {
         inp <- modifyList(base, list(falsify = (phi == 0), ex_dose = ex,
                                      restrict = FALSE))
-        run_one(inp, 80, delta = 90) %>%
-          mutate(PHI_EX = phi,
+        p <- build_params(inp)
+        if (phi == 0) p$K_INJ <- k_cal
+        mod %>% param(p) %>%
+          mrgsim(events = build_events(inp, 80), end = a2d(80), delta = 30) %>%
+          as_tibble() %>%
+          mutate(PHI_EX = phi, K_INJ = ifelse(phi == 0, k_cal, param(mod)$K_INJ),
                  exercise = ifelse(ex == 6, "sedentary", "competitive"))
       }))
     }))
@@ -933,7 +943,8 @@ server <- function(input, output, session) {
                 }, .groups = "drop") %>%
       mutate(age_definite = ifelse(is.finite(age_definite),
                                    sprintf("%.1f", age_definite), "never"),
-             model = ifelse(PHI_EX == 1, "fatigue clock", "calendar clock")) %>%
+             model = ifelse(PHI_EX == 1, "fatigue clock",
+                            "calendar clock (K_INJ refitted)")) %>%
       select(model, exercise, age_definite, `RV:LV at 50`)
   })
 }

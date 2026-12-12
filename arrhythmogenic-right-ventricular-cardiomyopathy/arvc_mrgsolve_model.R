@@ -107,7 +107,9 @@
 #    K_INJ   fatigue-failure scale   -> median age at definite Task Force
 #                                       diagnosis in PKP2 carriers on ordinary
 #                                       recreational activity [PMID 25820315]
-#    H0_VA   arrhythmia hazard scale -> ~10%/yr sustained VA in definite ARVC
+#    H0_VA   arrhythmia hazard scale -> sustained VA ~6%/yr at definite
+#                                       diagnosis, rising to ~13%/yr in overt
+#                                       disease [PMID 30915475, 28588093]
 #    LAM2    Generator II weight     -> the amiodarone-versus-sotalol gap
 #                                       [PMID 19660690]
 #    K_DIL   dilatation gain         -> the RVEDVi trajectory into overt disease
@@ -307,14 +309,15 @@ K_BNP_LV  : 900.0  : NT-proBNP gain on LV dysfunction (pg/mL)
 TAU_BNP   :  10.0  : NT-proBNP kinetics (d)
 
 // ------------------------------------------------------- event hazards ----
-H0_VA     : 0.2010 : FITTED sustained-VA hazard scale (1/y)
-HMAX_VA   :  0.35  : saturation ceiling on the annual VA hazard (1/y)
+H0_VA     : 0.1490 : FITTED sustained-VA hazard scale (1/y)
+HMAX_VA   :  0.14  : saturation ceiling on the annual VA hazard (1/y)
+ARR_NSVT  : 0.2569 : arrhythmia drive at which NSVT appears, TFC cat. V (-)
 P1        :  1.15  : Generator I exponent in the hazard (-)
 P2        :  1.30  : Generator II exponent in the hazard (-)
-P_SCD     :  0.30  : P(sudden death | sustained VA, no ICD) (-)
+P_SCD     :  0.20  : P(sudden death | sustained VA, no ICD) (-)
 ICD_EFF   :  0.88  : P(episode terminated | ICD in situ) (-)
 H_HF0     : 0.0022 : baseline heart-failure death hazard (1/y)
-K_HF      : 0.115  : HF-death hazard gain on biventricular failure (1/y)
+K_HF      : 0.025  : HF-death hazard gain on biventricular failure (1/y)
 H_ICD_CX  : 0.055  : ICD lead/pocket complication hazard (1/y)
 R_ICD_INA : 0.042  : inappropriate shock rate (1/y)
 ON_ICD    :   0.0  : ICD implanted (0/1)
@@ -448,6 +451,15 @@ H_HF      : cumulative heart-failure death hazard (-)
 ICD_SHK   : cumulative ICD shocks, appropriate + inappropriate (-)
 
 $MAIN
+// Oral bioavailability.  BB_F / FL_F / SO_F / AM_F are declared as
+// bioavailability and must be APPLIED to the gut dose; without this every
+// oral drug is dosed as if it were fully absorbed (nadolol, F = 0.30, was
+// over-exposed more than threefold).
+F_A_BB_G = BB_F;
+F_A_FL_G = FL_F;
+F_A_SO_G = SO_F;
+F_A_AM_G = AM_F;
+
 // initial conditions: a healthy heart carrying whatever genotype it carries
 PKP2_ID_0  = PKP2_SET;
 DSP_ID_0   = DSP_SET;
@@ -522,7 +534,7 @@ double PROARR_REPOL = 0.18 * occ_so_ikr + 0.08 * E_AM_G2;
 // The more important arm: IKr block in a HETEROGENEOUS substrate increases
 // dispersion of repolarisation and so promotes re-entry INITIATION.  Without
 // this, a lengthened wavelength makes sotalol look good in exactly the
-// patients in whom it demonstrably is not.  This term is what turns the drug's
+// patients in whom it demonstrably is not.  This term is what turns the drugs
 // two arms into the observed null.
 // Magnitude set by a harder piece of evidence than the ARVC registry:
 // d-sotalol INCREASED mortality in patients with LV dysfunction after
@@ -767,7 +779,12 @@ double GEN2 = fmax(0.0, hetx * pow(CV0 / cvr, N_CV)
 
 // The hazard saturates: a patient cannot have an unbounded number of
 // sustained episodes per year before an intervention or a death intervenes.
-double h_raw = H0_VA * (pow(GEN1, P1) + LAM2 * pow(GEN2, P2));
+// ARRDRIVE is the DIMENSIONLESS arrhythmia drive.  The diagnostic criteria
+// read this, and only the hazard reads H0_VA, so the fitted hazard scale can
+// be recalibrated against observed event rates without moving the age at
+// diagnosis (which is the calibration target of K_INJ).
+double arrdrive = pow(GEN1, P1) + LAM2 * pow(GEN2, P2);
+double h_raw = H0_VA * arrdrive;
 double h_va  = HMAX_VA * h_raw / (h_raw + HMAX_VA);
 dxdt_H_VT = h_va / 365.25;
 
@@ -812,7 +829,8 @@ double DISP2    = 0.80 * OSOIKR + 0.10 * EAMG2;
 double G2OUT    = fmax(0.0, HETX2 * pow(CV0 / CVR2, N_CV)
                             * (1.0 - 0.45 * EWL2) * (1.0 + DISP2)
                             * (1.0 - 0.30 * EAMG2));
-double HRAWOUT  = H0_VA * (pow(G1OUT, P1) + LAM2 * pow(G2OUT, P2));
+double ARRDRIVE = pow(G1OUT, P1) + LAM2 * pow(G2OUT, P2);
+double HRAWOUT  = H0_VA * ARRDRIVE;
 double HVA_YR   = HMAX_VA * HRAWOUT / (HRAWOUT + HMAX_VA);
 double VAFREE   = exp(-H_VT);
 double SURV     = exp(-H_DEATH);
@@ -840,7 +858,10 @@ if (NTWI >= 3.0)      { NMAJ = NMAJ + 1.0; }
 else if (NTWI >= 2.0) { NMIN = NMIN + 1.0; }
 if (EPSILONW > 0.5)                          { NMAJ = NMAJ + 1.0; }
 else if (TAD_MS >= 55.0 || LATEPOT > 0.5)    { NMIN = NMIN + 1.0; }
-double nsvt = (HVA_YR > 0.045) ? 1.0 : 0.0;
+// TFC category V reads the arrhythmia DRIVE, not the calibrated hazard, so
+// that H0_VA and the diagnosis are not tied to each other.  ARR_NSVT is set
+// to the value that reproduces the previous threshold exactly.
+double nsvt = (ARRDRIVE > ARR_NSVT) ? 1.0 : 0.0;
 if (nsvt > 0.5 && MYO_LV < 0.85 * MYO0) { NMAJ = NMAJ + 1.0; }
 else if (nsvt > 0.5 || PVC24 > 500.0)   { NMIN = NMIN + 1.0; }
 if (VARIANT > 0.5) { NMAJ = NMAJ + 1.0; }
@@ -871,7 +892,7 @@ double LOADLVO = ((1.0 - FEX) * HR_REST * SRLV + FEX * HR_EX * SXLV) / HR_REST;
 $CAPTURE
 AGE EXNOWO RVEF LVEF RVEDVI LVEDVI FIBFATRV FIBFATLV RESIDMYO
 TAD_MS NTWI EPSILONW LATEPOT
-G1OUT G2OUT HVA_YR VAFREE SURV
+G1OUT G2OUT ARRDRIVE HVA_YR VAFREE SURV
 NMAJ NMIN TFC
 SIGRV SIGLV LOADRVO LOADLVO FEX
 '
@@ -882,11 +903,11 @@ SIGRV SIGLV LOADRVO LOADLVO FEX
 mod <- mcode("arvc", arvc_code)
 
 # Convenience: named dose compartments for the event tables below
-CMT_BB  <- which(cmt(mod) == "A_BB_G")
-CMT_FL  <- which(cmt(mod) == "A_FL_G")
-CMT_SO  <- which(cmt(mod) == "A_SO_G")
-CMT_AM  <- which(cmt(mod) == "A_AM_G")
-CMT_VEC <- which(cmt(mod) == "A_VEC")
+CMT_BB  <- which(names(init(mod)) == "A_BB_G")
+CMT_FL  <- which(names(init(mod)) == "A_FL_G")
+CMT_SO  <- which(names(init(mod)) == "A_SO_G")
+CMT_AM  <- which(names(init(mod)) == "A_AM_G")
+CMT_VEC <- which(names(init(mod)) == "A_VEC")
 
 # genotype presets -----------------------------------------------------------
 #  Note that only PKP2_SET / DSP_SET / KAPPA_LV / VARIANT change.  There is no
@@ -938,15 +959,45 @@ run_natural_history <- function(genotype = "PKP2tv", age_end = 80) {
 #  PHI_EX = 0 makes damage load-independent.  Every exercise-related
 #  prediction should collapse.
 # =============================================================================
+age_at_definite <- function(m, ex, age_end = 85, delta = 30) {
+  s <- m %>% param(EX = EXERCISE[[ex]]) %>%
+    mrgsim(end = age_to_day(age_end), delta = delta) %>% as_tibble()
+  suppressWarnings(min(s$AGE[s$TFC >= 3]))
+}
+
+# Refit K_INJ under a given PHI_EX to the SAME anchor the fatigue model was
+# fitted to (definite diagnosis at 39.4 y on guideline activity).  Without
+# this the falsifier is vacuous: setting PHI_EX = 0 simply removes most of
+# the damage, nobody is ever diagnosed, and the comparison says nothing about
+# whether the LOAD DEPENDENCE is doing the work.
+fit_kinj <- function(phi_ex, target_age = 39.4, genotype = "PKP2tv",
+                     ex = "guideline") {
+  f <- function(lk) {
+    m <- mod %>% param(GENOTYPE[[genotype]]) %>%
+      param(PHI_EX = phi_ex, K_INJ = exp(lk))
+    a <- age_at_definite(m, ex)
+    if (!is.finite(a)) 1e3 else a - target_age
+  }
+  lo <- log(1e-7); hi <- log(1e-3)
+  for (i in 1:60) {
+    mid <- (lo + hi) / 2
+    if (f(mid) > 0) lo <- mid else hi <- mid
+  }
+  exp((lo + hi) / 2)
+}
+
 run_falsifier <- function(genotype = "PKP2tv", age_end = 80) {
+  k_fatigue <- param(mod)$K_INJ
+  k_calendar <- fit_kinj(0, genotype = genotype)
   bind_rows(lapply(c(1, 0), function(phi) {
+    k <- if (phi > 0.5) k_fatigue else k_calendar
     bind_rows(lapply(c("sedentary", "competitive"), function(ex) {
       mod %>%
         param(GENOTYPE[[genotype]]) %>%
-        param(EX = EXERCISE[[ex]], PHI_EX = phi) %>%
-        mrgsim(end = age_to_day(age_end), delta = 90) %>%
+        param(EX = EXERCISE[[ex]], PHI_EX = phi, K_INJ = k) %>%
+        mrgsim(end = age_to_day(age_end), delta = 30) %>%
         as_tibble() %>%
-        mutate(PHI_EX = phi, exercise = ex)
+        mutate(PHI_EX = phi, exercise = ex, K_INJ = k)
     }))
   }))
 }
@@ -979,10 +1030,22 @@ run_load_reduction <- function(age_end = 60) {
 
 # =============================================================================
 #  SCENARIO 4 — A DRUG CANNOT OUTPERFORM THE GENERATOR IT OCCUPIES
-#  Started at age 38 in overt disease; read the hazard at 39.
+#  Read at age_start + 1.
+#
+#  THE OPERATING POINT MATTERS, AND IT IS NOT A FREE CHOICE.  The annual VA
+#  hazard saturates (HMAX_VA), so in a lifelong competitive athlete at age 39
+#  the arrhythmia drive is already more than ten times the ceiling and EVERY
+#  arm — including no treatment — reads within a few percent of the same
+#  hazard.  That operating point cannot discriminate between drugs, whatever
+#  the drugs do.  The default here is therefore the ordinary recreationally
+#  active patient shortly after definite diagnosis, which is both the typical
+#  ARVC patient and the point at which the two generators are separable.
+#  Run it at age_start = 30 as well: there Generator I still dominates, and
+#  the ranking of the arms inverts.  That inversion is commitment 3.
 # =============================================================================
-run_antiarrhythmics <- function(age_start = 38, age_end = 42) {
-  base <- mod %>% param(GENOTYPE$PKP2tv) %>% param(EX = EXERCISE[["competitive"]])
+run_antiarrhythmics <- function(age_start = 42, age_end = age_start + 4,
+                                exercise = "guideline") {
+  base <- mod %>% param(GENOTYPE$PKP2tv) %>% param(EX = EXERCISE[[exercise]])
   none <- ev(time = 0, amt = 0, cmt = CMT_BB)
   arms <- list(
     "none"                      = list(m = base, d = none),
@@ -1006,7 +1069,7 @@ run_antiarrhythmics <- function(age_start = 38, age_end = 42) {
     if (!is.null(a$abl)) {
       # ablation is a step change in the substrate state, not a dose
       d <- c(d, ev(time = age_to_day(age_start), amt = a$abl, cmt =
-                     which(cmt(mod) == "ABL_HOM")))
+                     which(names(init(mod)) == "ABL_HOM")))
     }
     a$m %>% mrgsim(events = d, end = age_to_day(age_end), delta = 15) %>%
       as_tibble() %>% mutate(arm = nm)
@@ -1017,17 +1080,39 @@ run_antiarrhythmics <- function(age_start = 38, age_end = 42) {
 #  SCENARIO 5 — FLECAINIDE HAS TWO SIGNS
 #  The same drug, started at different points on the same trajectory.
 # =============================================================================
+#  Two backgrounds, because they answer different questions:
+#    background = "none" — flecainide alone against nothing.  Generator I is
+#      intact, so the RyR2 arm has something to remove and the sign can flip.
+#      This is where "one drug, two signs" lives.
+#    background = "beta-blocker" — flecainide ADDED to a beta-blocker, which
+#      is what Ermakov 2017 (PMID 27939893) actually studied.  Here the model
+#      makes a STATED MISS: beta-blockade has already taken Generator I to
+#      zero, so only the conduction cost is left and the model says the
+#      combination is slightly worse at every age.
 run_flecainide_sign <- function(ages = c(22, 28, 34, 40, 46)) {
   bind_rows(lapply(ages, function(a) {
-    bind_rows(lapply(c(FALSE, TRUE), function(flec) {
-      d <- chronic(CMT_BB, 80, 1, 16, a + 1)
-      if (flec) d <- c(d, chronic(CMT_FL, 100, 0.5, a, a + 1))
-      mod %>% param(GENOTYPE$PKP2tv) %>%
-        param(EX = EXERCISE[["competitive"]]) %>%
-        mrgsim(events = d, end = age_to_day(a + 1), delta = 15) %>%
-        as_tibble() %>% mutate(start_age = a, flecainide = flec)
+    bind_rows(lapply(c("none", "beta-blocker"), function(bg) {
+      bind_rows(lapply(c(FALSE, TRUE), function(flec) {
+        d <- if (bg == "beta-blocker") chronic(CMT_BB, 80, 1, 16, a + 1) else
+          ev(time = 0, amt = 0, cmt = CMT_BB)
+        if (flec) d <- c(d, chronic(CMT_FL, 100, 0.5, a, a + 1))
+        mod %>% param(GENOTYPE$PKP2tv) %>%
+          param(EX = EXERCISE[["competitive"]]) %>%
+          mrgsim(events = d, end = age_to_day(a + 1), delta = 15) %>%
+          as_tibble() %>%
+          mutate(start_age = a, flecainide = flec, background = bg)
+      }))
     }))
   }))
+}
+
+flecainide_table <- function(sim) {
+  sim %>%
+    group_by(background, start_age, flecainide) %>%
+    summarise(h = HVA_YR[which.max(AGE)], .groups = "drop") %>%
+    tidyr::pivot_wider(names_from = flecainide, values_from = h,
+                       names_prefix = "flec_") %>%
+    mutate(pct_change = round(100 * (flec_TRUE / flec_FALSE - 1), 1))
 }
 
 # =============================================================================
