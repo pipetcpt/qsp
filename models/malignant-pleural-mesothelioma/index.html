@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
-<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=4232ef5de1">
+<script src="../../assets/map.js?v=4232ef5de1" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -35,6 +35,7 @@
     </a>
     <nav class="top-nav" aria-label="Site">
       <a href="../../models/" aria-current="page">Browse</a>
+      <a href="../../drugs/">Drugs</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
       <a href="../../validation/">Validation</a>
@@ -57,7 +58,7 @@
       <h1>Malignant Pleural Mesothelioma <span class="abbr">MPM</span></h1>
       <p class="model-sum">Tumor is treated as a sheet rather than a ball, with burden equal to involved pleural area times pleural thickness, so mRECIST, which sees only one factor of that product, can read an untreated tumor as responding.</p>
       <ul class="tags" aria-label="Tags"><li><a class="tag" href="../?type=cancer">Cancer &amp; neoplasia</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>241</dd></div><div><dt>Map edges</dt><dd>331</dd></div><div><dt>Clusters</dt><dd>19</dd></div><div><dt>ODE states</dt><dd>51</dd></div><div><dt>References</dt><dd>188</dd></div></dl>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>241</dd></div><div><dt>Map edges</dt><dd>331</dd></div><div><dt>Clusters</dt><dd>19</dd></div><div><dt>ODE states</dt><dd>51</dd></div><div><dt>References</dt><dd>188</dd></div><div><dt>Drugs</dt><dd><a href="#drugs">11</a></dd></div></dl>
       <p class="dates">Added 5 August 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
@@ -65,7 +66,7 @@
       </div>
     </header>
     <p class="vqueue"><span class="vqueue-mark" aria-hidden="true"></span><span><b>Not yet validated.</b>
-    The models are being re-checked one at a time, in alphabetical order; 43 of 416 are done.
+    The models are being re-checked one at a time, in alphabetical order; 44 of 416 are done.
     Until then, treat this model as an unchecked first draft. <a href="../../validation/">About the validation</a></span></p>
   </div>
   <div class="wrap wrap-wide">
@@ -86,12 +87,18 @@
   </section>
   </div>
   <div class="wrap">
-    <section class="drugs" aria-labelledby="drugs-h">
-      <h2 id="drugs-h">Targeted drugs named in the model</h2>
-      <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
-      (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
-      every model that mentions it.</p>
-      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=bevacizumab">bevacizumab</a>, <a href="../?q=ipilimumab">ipilimumab</a>, <a href="../?q=nivolumab">nivolumab</a>, <a href="../?q=pembrolizumab">pembrolizumab</a></dd></div><div><dt>Enzyme therapies</dt><dd><a href="../?q=pegargiminase">pegargiminase</a></dd></div></dl>
+    <section class="rx" id="drugs" aria-labelledby="rx-h">
+      <div class="rx-head">
+        <h2 id="rx-h">Drugs in the model</h2>
+        <p class="rx-note">11 drugs by ATC main group. Drugs are found by name in each model’s mrgsolve and Shiny code, including common synonyms and abbreviations, and classified with the WHO ATC index. A substance the body also makes, such as insulin, noradrenaline or albumin, counts only where a dose is written next to it.
+        <a href="../../drugs/">All drugs in the library</a></p>
+        <p class="rx-mod-h">Modalities, by drug-name stem</p><ul class="tags rx-mods"><li><a class="tag" href="../?rx=mab">Monoclonal antibodies</a></li><li><a class="tag" href="../?rx=enzyme">Enzyme therapies</a></li></ul>
+      </div>
+      <table class="rx-table">
+        <thead><tr><th scope="col">Drug</th><th scope="col">Class</th><th scope="col">ATC code</th>
+        <th scope="col" class="rx-n">Times named</th></tr></thead>
+        <tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-b"><span class="atc-l" aria-hidden="true">B</span>Blood and blood forming organs</a></th></tr><tr><th scope="row"><a href="../../drugs/folic-acid/">Folic acid</a></th><td class="rx-class">Folic acid and derivatives</td><td class="rx-code"><code>B03BB01</code>, <code>V04CX02</code></td><td class="rx-n">2</td></tr></tbody><tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-l"><span class="atc-l" aria-hidden="true">L</span>Antineoplastic and immunomodulating agents</a></th></tr><tr><th scope="row"><a href="../../drugs/pemetrexed/">Pemetrexed</a></th><td class="rx-class">Folic acid analogues</td><td class="rx-code"><code>L01BA04</code></td><td class="rx-n">26</td></tr><tr><th scope="row"><a href="../../drugs/gemcitabine/">Gemcitabine</a></th><td class="rx-class">Pyrimidine analogues</td><td class="rx-code"><code>L01BC05</code></td><td class="rx-n">1</td></tr><tr><th scope="row"><a href="../../drugs/vinorelbine/">Vinorelbine</a></th><td class="rx-class">Vinca alkaloids and analogues</td><td class="rx-code"><code>L01CA04</code></td><td class="rx-n">4</td></tr><tr><th scope="row"><a href="../../drugs/nivolumab/">Nivolumab</a></th><td class="rx-class">PD-1/PD-L1 (Programmed cell death protein 1/death ligand 1) inhibitors</td><td class="rx-code"><code>L01FF01</code></td><td class="rx-n">15</td></tr><tr><th scope="row"><a href="../../drugs/pembrolizumab/">Pembrolizumab</a></th><td class="rx-class">PD-1/PD-L1 (Programmed cell death protein 1/death ligand 1) inhibitors</td><td class="rx-code"><code>L01FF02</code></td><td class="rx-n">3</td></tr><tr><th scope="row"><a href="../../drugs/bevacizumab/">Bevacizumab</a></th><td class="rx-class">VEGF/VEGFR (Vascular Endothelial Growth Factor / -Receptor) inhibitors</td><td class="rx-code"><code>L01FG01</code></td><td class="rx-n">13</td></tr><tr><th scope="row"><a href="../../drugs/ipilimumab/">Ipilimumab</a></th><td class="rx-class">Other monoclonal antibodies and antibody drug conjugates</td><td class="rx-code"><code>L01FX04</code></td><td class="rx-n">11</td></tr><tr><th scope="row"><a href="../../drugs/cisplatin/">Cisplatin</a></th><td class="rx-class">Platinum compounds</td><td class="rx-code"><code>L01XA01</code></td><td class="rx-n">16</td></tr><tr><th scope="row"><a href="../../drugs/carboplatin/">Carboplatin</a></th><td class="rx-class">Platinum compounds</td><td class="rx-code"><code>L01XA02</code></td><td class="rx-n">1</td></tr></tbody><tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-none"><span class="atc-l atc-none" aria-hidden="true">–</span>Not in the ATC index</a></th></tr><tr><th scope="row"><a href="../../drugs/pegargiminase/">Pegargiminase</a></th><td class="rx-class">Arginine-depleting enzyme</td><td class="rx-code">–</td><td class="rx-n">2</td></tr></tbody>
+      </table>
     </section>
   </div>
   <div class="wrap model-cols">
@@ -156,6 +163,7 @@ shiny::runApp(&quot;mpm_shiny_app.R&quot;)</code></pre>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
+      <li><a href="../../drugs/">Drugs by ATC class</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
       <li><a href="../../validation/">Validation log</a></li>

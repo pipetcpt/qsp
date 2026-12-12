@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
-<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=4232ef5de1">
+<script src="../../assets/map.js?v=4232ef5de1" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -35,6 +35,7 @@
     </a>
     <nav class="top-nav" aria-label="Site">
       <a href="../../models/" aria-current="page">Browse</a>
+      <a href="../../drugs/">Drugs</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
       <a href="../../validation/">Validation</a>
@@ -56,17 +57,30 @@
     <header class="model-head">
       <h1>Asymptomatic Hyperuricemia <span class="abbr">AHU</span></h1>
       <p class="model-sum">Uric acid supersaturation without symptoms and the associated risk of progression to gout and kidney disease, addressed by lifestyle measures and selective urate lowering with xanthine oxidase inhibitors.</p>
-      <ul class="tags" aria-label="Tags"><li><a class="tag" href="../?type=metabolic">Metabolic &amp; hormonal</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>148</dd></div><div><dt>Map edges</dt><dd>181</dd></div><div><dt>Clusters</dt><dd>15</dd></div><div><dt>ODE states</dt><dd>19</dd></div><div><dt>References</dt><dd>45</dd></div></dl>
-      <p class="dates">Added 20 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=metabolic">Metabolic &amp; hormonal</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>125</dd></div><div><dt>Map edges</dt><dd>172</dd></div><div><dt>Clusters</dt><dd>13</dd></div><div><dt>ODE states</dt><dd>19</dd></div><div><dt>References</dt><dd>70</dd></div><div><dt>Drugs</dt><dd><a href="#drugs">4</a></dd></div></dl>
+      <p class="dates">Added 20 June 2026. Last changed 12 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/asymptomatic-hyperuricemia">All files on GitHub</a>
       </div>
     </header>
-    <p class="vqueue"><span class="vqueue-mark" aria-hidden="true"></span><span><b>Not yet validated.</b>
-    The models are being re-checked one at a time, in alphabetical order; 43 of 416 are done. This one is next in the queue.
-    Until then, treat this model as an unchecked first draft. <a href="../../validation/">About the validation</a></span></p>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">12 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 could not be loaded (8 compartments in $CAPTURE) or compiled (<code>GFR_0</code>/<code>BP_0</code> clash with compartment initial values); patched, hour and day rates on a unit-less clock sent serum urate from 7.5 to 0.03 mg/dL in one step in every arm, drugs were constant infusions, a 25 % FEUA cap disabled the uricosuric, the Shiny app ran a second model, and 19/45 PMIDs were wrong. v2 (19 ODEs, hours) solves baseline FEUA from the untreated urate (exact fixed point), models allopurinol/oxypurinol, febuxostat, dotinurad and empagliflozin with explicit XO complexes, calibrates to CONFIRMS, dotinurad phase 2 and the Dalbeth 2018 gout-incidence bands, and gives kidney/BP/CV only the effects RCTs allow; FEATHER and CKD-FIX are reproduced held-out and ALL-HEART refutes the causal-CV hypothesis. 40/50 checks pass; misses (dotinurad Cmax, healthy-volunteer febuxostat response, FACT, allopurinol tophus, FEATHER placebo gout, Feig adolescents, FREED) recorded. Shiny 64/64 renders, 8 tabs in Chromium; map re-drawn (125 nodes, 13 clusters); 70/70 PMIDs verified.</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -81,16 +95,29 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Asymptomatic Hyperuricemia: 148 nodes in 15 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Asymptomatic Hyperuricemia: 125 nodes in 13 clusters" draggable="false">
     </div>
   </section>
   </div>
   <div class="wrap">
+    <section class="rx" id="drugs" aria-labelledby="rx-h">
+      <div class="rx-head">
+        <h2 id="rx-h">Drugs in the model</h2>
+        <p class="rx-note">4 drugs by ATC main group. Drugs are found by name in each model’s mrgsolve and Shiny code, including common synonyms and abbreviations, and classified with the WHO ATC index. A substance the body also makes, such as insulin, noradrenaline or albumin, counts only where a dose is written next to it.
+        <a href="../../drugs/">All drugs in the library</a></p>
+        
+      </div>
+      <table class="rx-table">
+        <thead><tr><th scope="col">Drug</th><th scope="col">Class</th><th scope="col">ATC code</th>
+        <th scope="col" class="rx-n">Times named</th></tr></thead>
+        <tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-a"><span class="atc-l" aria-hidden="true">A</span>Alimentary tract and metabolism</a></th></tr><tr><th scope="row"><a href="../../drugs/empagliflozin/">Empagliflozin</a></th><td class="rx-class">Sodium-glucose co-transporter 2 (SGLT2) inhibitors</td><td class="rx-code"><code>A10BK03</code></td><td class="rx-n">8</td></tr></tbody><tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-m"><span class="atc-l" aria-hidden="true">M</span>Musculo-skeletal system</a></th></tr><tr><th scope="row"><a href="../../drugs/allopurinol/">Allopurinol</a></th><td class="rx-class">Preparations inhibiting uric acid production</td><td class="rx-code"><code>M04AA01</code></td><td class="rx-n">14</td></tr><tr><th scope="row"><a href="../../drugs/febuxostat/">Febuxostat</a></th><td class="rx-class">Preparations inhibiting uric acid production</td><td class="rx-code"><code>M04AA03</code></td><td class="rx-n">25</td></tr><tr><th scope="row"><a href="../../drugs/dotinurad/">Dotinurad</a></th><td class="rx-class">Preparations increasing uric acid excretion</td><td class="rx-code"><code>M04AB06</code></td><td class="rx-n">14</td></tr></tbody>
+      </table>
+    </section>
   </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>ahy_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_qsp_model.dot">View<span class="sr"> ahy_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_qsp_model.dot">Raw<span class="sr"> ahy_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>ahy_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_qsp_model.svg">View<span class="sr"> ahy_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_qsp_model.svg">Raw<span class="sr"> ahy_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>ahy_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_qsp_model.png">View<span class="sr"> ahy_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_qsp_model.png">Raw<span class="sr"> ahy_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>ahy_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_mrgsolve_model.R">View<span class="sr"> ahy_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_mrgsolve_model.R">Raw<span class="sr"> ahy_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>ahy_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_shiny_app.R">View<span class="sr"> ahy_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_shiny_app.R">Raw<span class="sr"> ahy_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>ahy_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_references.md">View<span class="sr"> ahy_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_references.md">Raw<span class="sr"> ahy_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>ahy_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_qsp_model.dot">View<span class="sr"> ahy_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_qsp_model.dot">Raw<span class="sr"> ahy_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>ahy_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_qsp_model.svg">View<span class="sr"> ahy_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_qsp_model.svg">Raw<span class="sr"> ahy_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>ahy_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_qsp_model.png">View<span class="sr"> ahy_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_qsp_model.png">Raw<span class="sr"> ahy_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>ahy_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_mrgsolve_model.R">View<span class="sr"> ahy_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_mrgsolve_model.R">Raw<span class="sr"> ahy_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>ahy_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_shiny_app.R">View<span class="sr"> ahy_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_shiny_app.R">Raw<span class="sr"> ahy_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>ahy_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_references.md">View<span class="sr"> ahy_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_references.md">Raw<span class="sr"> ahy_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>ahy_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_validation_report.md">View<span class="sr"> ahy_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_validation_report.md">Raw<span class="sr"> ahy_validation_report.md</span></a></td></tr><tr><th scope="row">Validation run output</th><td><code>ahy_validation_output.txt</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_validation_output.txt">View<span class="sr"> ahy_validation_output.txt</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_validation_output.txt">Raw<span class="sr"> ahy_validation_output.txt</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>ahy_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/asymptomatic-hyperuricemia/ahy_calibration.csv">View<span class="sr"> ahy_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/asymptomatic-hyperuricemia/ahy_calibration.csv">Raw<span class="sr"> ahy_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -149,6 +176,7 @@ shiny::runApp(&quot;ahy_shiny_app.R&quot;)</code></pre>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
+      <li><a href="../../drugs/">Drugs by ATC class</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
       <li><a href="../../validation/">Validation log</a></li>

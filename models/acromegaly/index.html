@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
-<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=4232ef5de1">
+<script src="../../assets/map.js?v=4232ef5de1" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -35,6 +35,7 @@
     </a>
     <nav class="top-nav" aria-label="Site">
       <a href="../../models/" aria-current="page">Browse</a>
+      <a href="../../drugs/">Drugs</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
       <a href="../../validation/">Validation</a>
@@ -57,7 +58,7 @@
       <h1>Acromegaly <span class="abbr">ACRO</span></h1>
       <p class="model-sum">GH hypersecretion from a pituitary adenoma drives IGF-1 elevation, with PK/PD of somatostatin analogs, pegvisomant and dopamine agonists.</p>
       <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=metabolic">Metabolic &amp; hormonal</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>156</dd></div><div><dt>Map edges</dt><dd>175</dd></div><div><dt>Clusters</dt><dd>11</dd></div><div><dt>ODE states</dt><dd>24</dd></div><div><dt>References</dt><dd>56</dd></div></dl>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>156</dd></div><div><dt>Map edges</dt><dd>175</dd></div><div><dt>Clusters</dt><dd>11</dd></div><div><dt>ODE states</dt><dd>24</dd></div><div><dt>References</dt><dd>56</dd></div><div><dt>Drugs</dt><dd><a href="#drugs">5</a></dd></div></dl>
       <p class="dates">Added 20 June 2026. Last changed 9 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
@@ -99,12 +100,18 @@
   </section>
   </div>
   <div class="wrap">
-    <section class="drugs" aria-labelledby="drugs-h">
-      <h2 id="drugs-h">Targeted drugs named in the model</h2>
-      <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
-      (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
-      every model that mentions it.</p>
-      <dl class="drug-list"><div><dt>Peptides &amp; insulins</dt><dd><a href="../?q=lanreotide">lanreotide</a>, <a href="../?q=octreotide">octreotide</a>, <a href="../?q=pasireotide">pasireotide</a></dd></div></dl>
+    <section class="rx" id="drugs" aria-labelledby="rx-h">
+      <div class="rx-head">
+        <h2 id="rx-h">Drugs in the model</h2>
+        <p class="rx-note">5 drugs by ATC main group. Drugs are found by name in each model’s mrgsolve and Shiny code, including common synonyms and abbreviations, and classified with the WHO ATC index. A substance the body also makes, such as insulin, noradrenaline or albumin, counts only where a dose is written next to it.
+        <a href="../../drugs/">All drugs in the library</a></p>
+        <p class="rx-mod-h">Modalities, by drug-name stem</p><ul class="tags rx-mods"><li><a class="tag" href="../?rx=peptide">Peptides &amp; insulins</a></li></ul>
+      </div>
+      <table class="rx-table">
+        <thead><tr><th scope="col">Drug</th><th scope="col">Class</th><th scope="col">ATC code</th>
+        <th scope="col" class="rx-n">Times named</th></tr></thead>
+        <tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-g"><span class="atc-l" aria-hidden="true">G</span>Genito urinary system and sex hormones</a></th></tr><tr><th scope="row"><a href="../../drugs/cabergoline/">Cabergoline</a></th><td class="rx-class">Prolactine inhibitors</td><td class="rx-code"><code>G02CB03</code>, <code>N04BC06</code></td><td class="rx-n">15</td></tr></tbody><tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-h"><span class="atc-l" aria-hidden="true">H</span>Systemic hormonal preparations, excl. sex hormones and insulins</a></th></tr><tr><th scope="row"><a href="../../drugs/pegvisomant/">Pegvisomant</a></th><td class="rx-class">Other anterior pituitary lobe hormones and analogues</td><td class="rx-code"><code>H01AX01</code></td><td class="rx-n">26</td></tr><tr><th scope="row"><a href="../../drugs/octreotide/">Octreotide</a></th><td class="rx-class">Somatostatin and analogues</td><td class="rx-code"><code>H01CB02</code></td><td class="rx-n">26</td></tr><tr><th scope="row"><a href="../../drugs/lanreotide/">Lanreotide</a></th><td class="rx-class">Somatostatin and analogues</td><td class="rx-code"><code>H01CB03</code></td><td class="rx-n">16</td></tr><tr><th scope="row"><a href="../../drugs/pasireotide/">Pasireotide</a></th><td class="rx-class">Somatostatin and analogues</td><td class="rx-code"><code>H01CB05</code></td><td class="rx-n">30</td></tr></tbody>
+      </table>
     </section>
   </div>
   <div class="wrap model-cols">
@@ -169,6 +176,7 @@ shiny::runApp(&quot;acro_shiny_app.R&quot;)</code></pre>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
+      <li><a href="../../drugs/">Drugs by ATC class</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
       <li><a href="../../validation/">Validation log</a></li>

@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
-<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=4232ef5de1">
+<script src="../../assets/map.js?v=4232ef5de1" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -35,6 +35,7 @@
     </a>
     <nav class="top-nav" aria-label="Site">
       <a href="../../models/" aria-current="page">Browse</a>
+      <a href="../../drugs/">Drugs</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
       <a href="../../validation/">Validation</a>
@@ -57,7 +58,7 @@
       <h1>Psoriatic Arthritis <span class="abbr">PsA</span></h1>
       <p class="model-sum">TNF and IL-23/IL-17-mediated enthesitis, arthritis and skin psoriasis, treated with biologics and JAK inhibitors.</p>
       <ul class="tags" aria-label="Tags"><li><a class="tag" href="../?type=inflammatory">Immune-mediated &amp; allergic</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>196</dd></div><div><dt>Map edges</dt><dd>256</dd></div><div><dt>Clusters</dt><dd>14</dd></div><div><dt>ODE states</dt><dd>24</dd></div><div><dt>References</dt><dd>40</dd></div></dl>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>196</dd></div><div><dt>Map edges</dt><dd>256</dd></div><div><dt>Clusters</dt><dd>14</dd></div><div><dt>ODE states</dt><dd>24</dd></div><div><dt>References</dt><dd>40</dd></div><div><dt>Drugs</dt><dd><a href="#drugs">5</a></dd></div></dl>
       <p class="dates">Added 20 June 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
@@ -65,7 +66,7 @@
       </div>
     </header>
     <p class="vqueue"><span class="vqueue-mark" aria-hidden="true"></span><span><b>Not yet validated.</b>
-    The models are being re-checked one at a time, in alphabetical order; 43 of 416 are done.
+    The models are being re-checked one at a time, in alphabetical order; 44 of 416 are done.
     Until then, treat this model as an unchecked first draft. <a href="../../validation/">About the validation</a></span></p>
   </div>
   <div class="wrap wrap-wide">
@@ -86,12 +87,18 @@
   </section>
   </div>
   <div class="wrap">
-    <section class="drugs" aria-labelledby="drugs-h">
-      <h2 id="drugs-h">Targeted drugs named in the model</h2>
-      <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
-      (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
-      every model that mentions it.</p>
-      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=adalimumab">adalimumab</a>, <a href="../?q=guselkumab">guselkumab</a>, <a href="../?q=ixekizumab">ixekizumab</a></dd></div><div><dt>Small-molecule inhibitors (-ib)</dt><dd><a href="../?q=upadacitinib">upadacitinib</a></dd></div></dl>
+    <section class="rx" id="drugs" aria-labelledby="rx-h">
+      <div class="rx-head">
+        <h2 id="rx-h">Drugs in the model</h2>
+        <p class="rx-note">5 drugs by ATC main group. Drugs are found by name in each model’s mrgsolve and Shiny code, including common synonyms and abbreviations, and classified with the WHO ATC index. A substance the body also makes, such as insulin, noradrenaline or albumin, counts only where a dose is written next to it.
+        <a href="../../drugs/">All drugs in the library</a></p>
+        <p class="rx-mod-h">Modalities, by drug-name stem</p><ul class="tags rx-mods"><li><a class="tag" href="../?rx=mab">Monoclonal antibodies</a></li><li><a class="tag" href="../?rx=inhibitor">Small-molecule inhibitors (-ib)</a></li></ul>
+      </div>
+      <table class="rx-table">
+        <thead><tr><th scope="col">Drug</th><th scope="col">Class</th><th scope="col">ATC code</th>
+        <th scope="col" class="rx-n">Times named</th></tr></thead>
+        <tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-l"><span class="atc-l" aria-hidden="true">L</span>Antineoplastic and immunomodulating agents</a></th></tr><tr><th scope="row"><a href="../../drugs/apremilast/">Apremilast</a></th><td class="rx-class">Selective immunosuppressants</td><td class="rx-code"><code>L04AA32</code></td><td class="rx-n">11</td></tr><tr><th scope="row"><a href="../../drugs/adalimumab/">Adalimumab</a></th><td class="rx-class">Tumor necrosis factor alpha (TNF-alpha) inhibitors</td><td class="rx-code"><code>L04AB04</code></td><td class="rx-n">14</td></tr><tr><th scope="row"><a href="../../drugs/ixekizumab/">Ixekizumab</a></th><td class="rx-class">Interleukin inhibitors</td><td class="rx-code"><code>L04AC13</code></td><td class="rx-n">16</td></tr><tr><th scope="row"><a href="../../drugs/guselkumab/">Guselkumab</a></th><td class="rx-class">Interleukin inhibitors</td><td class="rx-code"><code>L04AC16</code></td><td class="rx-n">14</td></tr><tr><th scope="row"><a href="../../drugs/upadacitinib/">Upadacitinib</a></th><td class="rx-class">Janus-associated kinase (JAK) inhibitors</td><td class="rx-code"><code>L04AF03</code></td><td class="rx-n">11</td></tr></tbody>
+      </table>
     </section>
   </div>
   <div class="wrap model-cols">
@@ -122,7 +129,7 @@ shiny::runApp(&quot;psa_shiny_app.R&quot;)</code></pre>
         <h2 id="related-h">More in Immunology &amp; rheumatology</h2>
         <a href="../../areas/immuno/">All 39 models in this area</a>
       </div>
-      <ul class="minis"><li class="mini"><a href="../ankylosing-spondylitis/"><span class="mini-map"><img src="../ankylosing-spondylitis/thumb.webp" width="640" height="268" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Ankylosing Spondylitis <span class="abbr">AS</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../asymptomatic-hyperuricemia/"><span class="mini-map"><img src="../asymptomatic-hyperuricemia/thumb.webp" width="466" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Asymptomatic Hyperuricemia <span class="abbr">AHU</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../gout/"><span class="mini-map"><img src="../gout/thumb.webp" width="414" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Gout</span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../juvenile-idiopathic-arthritis/"><span class="mini-map"><img src="../juvenile-idiopathic-arthritis/thumb.webp" width="206" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Juvenile Idiopathic Arthritis <span class="abbr">JIA</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../polymyalgia-rheumatica/"><span class="mini-map"><img src="../polymyalgia-rheumatica/thumb.webp" width="640" height="127" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Polymyalgia Rheumatica <span class="abbr">PMR</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../pseudogout/"><span class="mini-map"><img src="../pseudogout/thumb.webp" width="233" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Pseudogout <span class="abbr">CPPD</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../reactive-arthritis/"><span class="mini-map"><img src="../reactive-arthritis/thumb.webp" width="640" height="198" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Reactive Arthritis <span class="abbr">ReA</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../rheumatoid-arthritis/"><span class="mini-map"><img src="../rheumatoid-arthritis/thumb.webp" width="524" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Rheumatoid Arthritis <span class="abbr">RA</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li></ul>
+      <ul class="minis"><li class="mini"><a href="../ankylosing-spondylitis/"><span class="mini-map"><img src="../ankylosing-spondylitis/thumb.webp" width="640" height="268" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Ankylosing Spondylitis <span class="abbr">AS</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../asymptomatic-hyperuricemia/"><span class="mini-map"><img src="../asymptomatic-hyperuricemia/thumb.webp" width="640" height="138" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Asymptomatic Hyperuricemia <span class="abbr">AHU</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../gout/"><span class="mini-map"><img src="../gout/thumb.webp" width="414" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Gout</span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../juvenile-idiopathic-arthritis/"><span class="mini-map"><img src="../juvenile-idiopathic-arthritis/thumb.webp" width="206" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Juvenile Idiopathic Arthritis <span class="abbr">JIA</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../polymyalgia-rheumatica/"><span class="mini-map"><img src="../polymyalgia-rheumatica/thumb.webp" width="640" height="127" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Polymyalgia Rheumatica <span class="abbr">PMR</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../pseudogout/"><span class="mini-map"><img src="../pseudogout/thumb.webp" width="233" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Pseudogout <span class="abbr">CPPD</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../reactive-arthritis/"><span class="mini-map"><img src="../reactive-arthritis/thumb.webp" width="640" height="198" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Reactive Arthritis <span class="abbr">ReA</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li><li class="mini"><a href="../rheumatoid-arthritis/"><span class="mini-map"><img src="../rheumatoid-arthritis/thumb.webp" width="524" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Rheumatoid Arthritis <span class="abbr">RA</span></span><span class="mini-cat">Inflammatory arthritis &amp; crystal disease</span></a></li></ul>
     </section>
   </div>
   <div class="wrap">
@@ -156,6 +163,7 @@ shiny::runApp(&quot;psa_shiny_app.R&quot;)</code></pre>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
+      <li><a href="../../drugs/">Drugs by ATC class</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
       <li><a href="../../validation/">Validation log</a></li>

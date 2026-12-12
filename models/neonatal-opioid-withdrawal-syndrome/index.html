@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
-<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=4232ef5de1">
+<script src="../../assets/map.js?v=4232ef5de1" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -35,6 +35,7 @@
     </a>
     <nav class="top-nav" aria-label="Site">
       <a href="../../models/" aria-current="page">Browse</a>
+      <a href="../../drugs/">Drugs</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
       <a href="../../validation/">Validation</a>
@@ -57,7 +58,7 @@
       <h1>Neonatal Opioid Withdrawal Syndrome <span class="abbr">NOWS</span></h1>
       <p class="model-sum">Withdrawal is the gap between an in-utero-set neuroadaptive set point and current GIRK inhibitory tone, explaining why maternal dose changes only timing of onset and why weaning rules account for a threefold range in treatment duration.</p>
       <ul class="tags" aria-label="Tags"><li><a class="tag" href="../?type=druginduced">Drug- &amp; treatment-induced</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>160</dd></div><div><dt>Map edges</dt><dd>260</dd></div><div><dt>Clusters</dt><dd>18</dd></div><div><dt>ODE states</dt><dd>44</dd></div><div><dt>References</dt><dd>143</dd></div></dl>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>160</dd></div><div><dt>Map edges</dt><dd>260</dd></div><div><dt>Clusters</dt><dd>18</dd></div><div><dt>ODE states</dt><dd>44</dd></div><div><dt>References</dt><dd>143</dd></div><div><dt>Drugs</dt><dd><a href="#drugs">6</a></dd></div></dl>
       <p class="dates">Added 7 August 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
@@ -65,7 +66,7 @@
       </div>
     </header>
     <p class="vqueue"><span class="vqueue-mark" aria-hidden="true"></span><span><b>Not yet validated.</b>
-    The models are being re-checked one at a time, in alphabetical order; 43 of 416 are done.
+    The models are being re-checked one at a time, in alphabetical order; 44 of 416 are done.
     Until then, treat this model as an unchecked first draft. <a href="../../validation/">About the validation</a></span></p>
   </div>
   <div class="wrap wrap-wide">
@@ -86,6 +87,19 @@
   </section>
   </div>
   <div class="wrap">
+    <section class="rx" id="drugs" aria-labelledby="rx-h">
+      <div class="rx-head">
+        <h2 id="rx-h">Drugs in the model</h2>
+        <p class="rx-note">6 drugs by ATC main group. Drugs are found by name in each model’s mrgsolve and Shiny code, including common synonyms and abbreviations, and classified with the WHO ATC index. A substance the body also makes, such as insulin, noradrenaline or albumin, counts only where a dose is written next to it.
+        <a href="../../drugs/">All drugs in the library</a></p>
+        
+      </div>
+      <table class="rx-table">
+        <thead><tr><th scope="col">Drug</th><th scope="col">Class</th><th scope="col">ATC code</th>
+        <th scope="col" class="rx-n">Times named</th></tr></thead>
+        <tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-c"><span class="atc-l" aria-hidden="true">C</span>Cardiovascular system</a></th></tr><tr><th scope="row"><a href="../../drugs/clonidine/">Clonidine</a></th><td class="rx-class">Imidazoline receptor agonists</td><td class="rx-code"><code>C02AC01</code>, <code>N02CX02</code></td><td class="rx-n">25</td></tr></tbody><tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-n"><span class="atc-l" aria-hidden="true">N</span>Nervous system</a></th></tr><tr><th scope="row"><a href="../../drugs/morphine/">Morphine</a></th><td class="rx-class">Natural opium alkaloids</td><td class="rx-code"><code>N02AA01</code></td><td class="rx-n">54</td></tr><tr><th scope="row"><a href="../../drugs/oxycodone/">Oxycodone</a></th><td class="rx-class">Natural opium alkaloids</td><td class="rx-code"><code>N02AA05</code></td><td class="rx-n">1</td></tr><tr><th scope="row"><a href="../../drugs/buprenorphine/">Buprenorphine</a></th><td class="rx-class">Oripavine derivatives</td><td class="rx-code"><code>N02AE01</code>, <code>N07BC01</code></td><td class="rx-n">37</td></tr><tr><th scope="row"><a href="../../drugs/phenobarbital/">Phenobarbital</a></th><td class="rx-class">Barbiturates and derivatives</td><td class="rx-code"><code>N03AA02</code></td><td class="rx-n">22</td></tr><tr><th scope="row"><a href="../../drugs/methadone/">Methadone</a></th><td class="rx-class">Drugs used in opioid dependence</td><td class="rx-code"><code>N07BC02</code></td><td class="rx-n">38</td></tr></tbody>
+      </table>
+    </section>
   </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
@@ -149,6 +163,7 @@ shiny::runApp(&quot;nows_shiny_app.R&quot;)</code></pre>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
+      <li><a href="../../drugs/">Drugs by ATC class</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
       <li><a href="../../validation/">Validation log</a></li>

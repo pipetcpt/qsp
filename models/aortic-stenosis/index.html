@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
-<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=4232ef5de1">
+<script src="../../assets/map.js?v=4232ef5de1" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -35,6 +35,7 @@
     </a>
     <nav class="top-nav" aria-label="Site">
       <a href="../../models/" aria-current="page">Browse</a>
+      <a href="../../drugs/">Drugs</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
       <a href="../../validation/">Validation</a>
@@ -57,7 +58,7 @@
       <h1>Calcific Aortic Valve Stenosis <span class="abbr">CAVD</span></h1>
       <p class="model-sum">Valve interstitial cell osteogenic transformation through BMP, Wnt and RANKL signaling drives calcification, falling valve area and LV hypertrophy, simulating statins, evolocumab, denosumab, vitamin K2 and ACE inhibitors or ARBs.</p>
       <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=degenerative">Degenerative &amp; age-related</a></li><li><a class="tag" href="../?type=fibrosis">Fibrosis &amp; remodeling</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>178</dd></div><div><dt>Map edges</dt><dd>208</dd></div><div><dt>Clusters</dt><dd>15</dd></div><div><dt>ODE states</dt><dd>33</dd></div><div><dt>References</dt><dd>72</dd></div></dl>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>178</dd></div><div><dt>Map edges</dt><dd>208</dd></div><div><dt>Clusters</dt><dd>15</dd></div><div><dt>ODE states</dt><dd>33</dd></div><div><dt>References</dt><dd>72</dd></div><div><dt>Drugs</dt><dd><a href="#drugs">5</a></dd></div></dl>
       <p class="dates">Added 28 June 2026. Last changed 12 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
@@ -99,12 +100,18 @@
   </section>
   </div>
   <div class="wrap">
-    <section class="drugs" aria-labelledby="drugs-h">
-      <h2 id="drugs-h">Targeted drugs named in the model</h2>
-      <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
-      (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
-      every model that mentions it.</p>
-      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=denosumab">denosumab</a>, <a href="../?q=evolocumab">evolocumab</a></dd></div><div><dt>siRNA &amp; antisense</dt><dd><a href="../?q=pelacarsen">pelacarsen</a></dd></div></dl>
+    <section class="rx" id="drugs" aria-labelledby="rx-h">
+      <div class="rx-head">
+        <h2 id="rx-h">Drugs in the model</h2>
+        <p class="rx-note">5 drugs by ATC main group. Drugs are found by name in each model’s mrgsolve and Shiny code, including common synonyms and abbreviations, and classified with the WHO ATC index. A substance the body also makes, such as insulin, noradrenaline or albumin, counts only where a dose is written next to it.
+        <a href="../../drugs/">All drugs in the library</a></p>
+        <p class="rx-mod-h">Modalities, by drug-name stem</p><ul class="tags rx-mods"><li><a class="tag" href="../?rx=mab">Monoclonal antibodies</a></li><li><a class="tag" href="../?rx=oligo">siRNA &amp; antisense</a></li></ul>
+      </div>
+      <table class="rx-table">
+        <thead><tr><th scope="col">Drug</th><th scope="col">Class</th><th scope="col">ATC code</th>
+        <th scope="col" class="rx-n">Times named</th></tr></thead>
+        <tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-c"><span class="atc-l" aria-hidden="true">C</span>Cardiovascular system</a></th></tr><tr><th scope="row"><a href="../../drugs/ramipril/">Ramipril</a></th><td class="rx-class">ACE inhibitors, plain</td><td class="rx-code"><code>C09AA05</code></td><td class="rx-n">7</td></tr><tr><th scope="row"><a href="../../drugs/rosuvastatin/">Rosuvastatin</a></th><td class="rx-class">HMG CoA reductase inhibitors</td><td class="rx-code"><code>C10AA07</code></td><td class="rx-n">12</td></tr><tr><th scope="row"><a href="../../drugs/evolocumab/">Evolocumab</a></th><td class="rx-class">Other lipid modifying agents</td><td class="rx-code"><code>C10AX13</code></td><td class="rx-n">10</td></tr></tbody><tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-m"><span class="atc-l" aria-hidden="true">M</span>Musculo-skeletal system</a></th></tr><tr><th scope="row"><a href="../../drugs/denosumab/">Denosumab</a></th><td class="rx-class">Other drugs affecting bone structure and mineralization</td><td class="rx-code"><code>M05BX04</code></td><td class="rx-n">13</td></tr></tbody><tbody><tr class="rx-g"><th colspan="4" scope="rowgroup"><a href="../../drugs/#atc-none"><span class="atc-l atc-none" aria-hidden="true">–</span>Not in the ATC index</a></th></tr><tr><th scope="row"><a href="../../drugs/pelacarsen/">Pelacarsen</a></th><td class="rx-class">Antisense oligonucleotide against lipoprotein(a)</td><td class="rx-code">–</td><td class="rx-n">2</td></tr></tbody>
+      </table>
     </section>
   </div>
   <div class="wrap model-cols">
@@ -169,6 +176,7 @@ shiny::runApp(&quot;as_shiny_app.R&quot;)</code></pre>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
+      <li><a href="../../drugs/">Drugs by ATC class</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
       <li><a href="../../validation/">Validation log</a></li>
