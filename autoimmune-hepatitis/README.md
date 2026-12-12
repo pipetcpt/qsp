@@ -28,37 +28,39 @@
 ## 모델 구성 파일 (Model Files)
 | 파일 | 설명 |
 |------|------|
-| [aih_qsp_model.dot](aih_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 212 노드 / 12 클러스터) |
+| [aih_qsp_model.dot](aih_qsp_model.dot) | Graphviz 기계론적 지도 소스 v2 (102 노드 / 10 클러스터 / 128 엣지, ODE 상태 26개 이중 테두리) |
 | [aih_qsp_model.svg](aih_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
 | [aih_qsp_model.png](aih_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [aih_mrgsolve_model.R](aih_mrgsolve_model.R) | mrgsolve ODE 모델 (약 22 구획 / 6개 치료 시나리오) |
-| [aih_shiny_app.R](aih_shiny_app.R) | Shiny 대시보드 |
-| [aih_references.md](aih_references.md) | 참고문헌 (약 45편, PubMed 링크) |
+| [aih_mrgsolve_model.R](aih_mrgsolve_model.R) | mrgsolve ODE 모델 v2 (26 상태, 시간 단위 일, 10개 시나리오, 가상환자 집단, 검증 함수) |
+| [aih_shiny_app.R](aih_shiny_app.R) | Shiny 대시보드 (9 탭, 모델 파일을 source) |
+| [aih_references.md](aih_references.md) | 참고문헌 56편 (PMID 전부 PubMed 대조 확인) |
+| [aih_validation_report.md](aih_validation_report.md) | 2026-12-12 검증 보고서 (v1 FAIL → v2 PASS) |
+| [aih_calibration.csv](aih_calibration.csv) · [aih_scenarios.csv](aih_scenarios.csv) · [aih_validation_output.txt](aih_validation_output.txt) | 보정·검증 결과 (47/47 통과) |
 
-## mrgsolve 모델 (ODE Model)
-- **구획 구조**: 약물 PK 구획(프레드니솔론 2구획, 아자티오프린→6-MP→6-TGN, MMF→MPA, 리툭시맙 2구획 + TMDD CD20), 면역 구획(GR 점유율, Th1, Treg, B세포, 자가항체), 사이토카인(IFN-γ, TGF-β, IL-6), 간 손상 지수, 혈청 ALT
-- **주요 치료 시나리오**: ① 비치료(자연경과), ② 프레드니솔론 단독, ③ 프레드니솔론+아자티오프린(표준), ④ 부데소니드+아자티오프린, ⑤ 프레드니솔론+MMF, ⑥ 리툭시맙+프레드니솔론(난치성)
-- **보정/근거**: IAIHG(국제 자가면역 간염 그룹) 진단 기준 및 주요 임상시험(Czaja, Manns, Zachou 등) ALT·IgG 시계열 데이터 참고
+## mrgsolve 모델 (ODE Model, v2)
+- **구획 구조 (26)**: 프레드니솔론(위장·혈장), 부데소니드(위장·전신, 문맥 초회통과), 간/전신 글루코코르티코이드 효과 구획, 아자티오프린 → 6-MP → 적혈구 6-TGN (TPMT가 6-MMP 쪽으로 우회시키므로 TPMT 저활성 시 6-TGN 증가), MMF → MPA, 리툭시맙 2구획 / 자가반응 T세포(역치형 자가증폭, 쌍안정), 조직상주 기억 T세포(약물 중단 후 재발의 원인), Treg, CD20+ B세포, 형질세포, 자가항체 역가, IgG, 괴사염증 활성, 간세포량, ALT, AST, 활성 성상세포, 섬유화 단계
+- **시나리오 (10)**: 비치료, 프레드니솔론 단독(Soloway), 프레드니솔론+AZA(EASL), 부데소니드+AZA, 프레드니솔론+MMF(CAMARO), 2년 관해 후 전체 중단, AZA 2 mg/kg 단독 유지(Johnson), 스테로이드 불응 + 리툭시맙, TPMT 이형접합, 간경변 + 부데소니드
+- **보정/검증 (47/47)**: Manns 2010 (부데소니드 60 % vs 프레드니손 38.8 %), CAMARO (MMF 56.4 % vs AZA 29.0 %), van Gerven 2013 (중단 후 재치료 59/73/81 %), Johnson 1995 (83 %), Stellon 1985, Dhaliwal 2012 (6-TGN), Hartl 2018 (간 탄성도), Czaja 2004 (섬유화 개선), Burak 2013 (리툭시맙), Soloway 1972. 한계는 검증 보고서 §5 참조
 
 ## Shiny 대시보드 (Dashboard)
-환자 프로파일(아형·중증도·체중), 약동학 탭(각 약물 혈장 농도), 간 기능 지표(ALT·IgG·빌리루빈 변화), 면역 바이오마커(Th1/Treg 비율·자가항체 역가), 치료 시나리오 비교(6개 오버레이), 임상 엔드포인트(완전 생화학 관해율·재발 예측) 탭으로 구성됩니다.
+환자 · PK · 면역 · 간·섬유화 · 임상 엔드포인트(완전 생화학 반응 CBR) · 시나리오 비교 · 바이오마커 · 코호트·보정 · 소개의 9개 탭. 기본 shiny + ggplot2만 사용합니다.
 
 ## 실행 방법 (Usage)
 ```r
-library(mrgsolve)
-mod <- mread("aih_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
+source("aih_mrgsolve_model.R")          # 모델 컴파일 및 함수 로드
+x0  <- aih_steady(aih_ref_par(), fib = 2) # 비치료 질환 정상상태
+out <- aih_run(aih_ref_par(), events = aih_scenario_events(3), init = x0, end = 1095)
+v   <- aih_validate(write = FALSE)        # 47개 검증 항목
 shiny::runApp("aih_shiny_app.R")
 ```
 ```bash
-# 기계론적 지도 렌더링
+Rscript aih_mrgsolve_model.R              # 전체 검증 재실행 (~40초)
 dot -Tsvg aih_qsp_model.dot -o aih_qsp_model.svg
+dot -Tpng -Gdpi=150 aih_qsp_model.dot -o aih_qsp_model.png
 ```
 
 ## 참고문헌 (References)
-자세한 인용은 [aih_references.md](aih_references.md) 참조 (약 45편).
+자세한 인용은 [aih_references.md](aih_references.md) 참조 (56편, 모두 PubMed 확인).
 
 ---
 *본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*

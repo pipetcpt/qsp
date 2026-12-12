@@ -1,216 +1,83 @@
-# Autoimmune Hepatitis (AIH) — QSP Model References
-
-> **Model:** AIH QSP — Mechanistic Map · mrgsolve ODE · Shiny App  
-> **Date:** 2026-06-18 | **Compiled by:** Claude Code QSP Routine  
-> **Total references:** 52 (PubMed-linked, 12 sections)
-
----
-
-## 1. Disease Definition & Epidemiology
-
-1. **Manns MP, Czaja AJ, Gorham JD, et al.** Diagnosis and management of autoimmune hepatitis. *Hepatology*. 2010;51(6):2193-2213.  
-   [PMID: 20513004](https://pubmed.ncbi.nlm.nih.gov/20513004/)
-
-2. **European Association for the Study of the Liver (EASL).** EASL Clinical Practice Guidelines: Autoimmune hepatitis. *J Hepatol*. 2015;63(4):971-1004.  
-   [PMID: 26341232](https://pubmed.ncbi.nlm.nih.gov/26341232/)
-
-3. **Mieli-Vergani G, Vergani D, Czaja AJ, et al.** Autoimmune hepatitis. *Nat Rev Dis Primers*. 2018;4:18017.  
-   [PMID: 29644994](https://pubmed.ncbi.nlm.nih.gov/29644994/)
-
-4. **Lohse AW, Chazouillères O, Dalekos G, et al.** EASL Clinical Practice Guidelines on Autoimmune Hepatitis. *J Hepatol*. 2024 (Update).  
-   [PMID: 38419182](https://pubmed.ncbi.nlm.nih.gov/38419182/)
-
-5. **Czaja AJ.** Autoimmune hepatitis: evolving concepts and treatment strategies. *Dig Dis Sci*. 1995;40(2):435-456.  
-   [PMID: 7851196](https://pubmed.ncbi.nlm.nih.gov/7851196/)
-
----
-
-## 2. Genetic Risk & HLA Associations
-
-6. **Czaja AJ, Donaldson PT.** Genetic susceptibilities for immune expression and liver cell injury in autoimmune hepatitis. *Immunol Rev*. 2000;174:250-259.  
-   [PMID: 10807520](https://pubmed.ncbi.nlm.nih.gov/10807520/)
-
-7. **Donaldson PT, Doherty DG, Hayllar KM, et al.** Susceptibility to autoimmune chronic active hepatitis: HLA DR4 and A1-B8-DR3 are independent risk factors. *Hepatology*. 1991;13(4):701-706.  
-   [PMID: 2013450](https://pubmed.ncbi.nlm.nih.gov/2013450/)
-
-8. **Webb GJ, Hirschfield GM, Lane PJ.** OX40, OX40L, and autoimmunity: a comprehensive review. *Clin Rev Allergy Immunol*. 2016;50(3):312-332.  
-   [PMID: 26384987](https://pubmed.ncbi.nlm.nih.gov/26384987/)
-
-9. **Migita K, Nakamura M, Abreu-Velez AM, et al.** HLA-DRB1 alleles and autoimmune hepatitis susceptibility in Japanese patients. *Liver Int*. 2008;28(4):485-492.  
-   [PMID: 18205749](https://pubmed.ncbi.nlm.nih.gov/18205749/)
-
----
-
-## 3. Pathophysiology & Immune Mechanisms
-
-10. **Longhi MS, Ma Y, Mieli-Vergani G, Vergani D.** Aetiopathogenesis of autoimmune hepatitis. *J Autoimmun*. 2010;34(1):7-14.  
-    [PMID: 19748228](https://pubmed.ncbi.nlm.nih.gov/19748228/)
-
-11. **Vergani D, Mieli-Vergani G.** Pharmacological management of autoimmune hepatitis. *Expert Opin Pharmacother*. 2011;12(4):607-613.  
-    [PMID: 21255044](https://pubmed.ncbi.nlm.nih.gov/21255044/)
-
-12. **Krawitt EL.** Autoimmune hepatitis. *N Engl J Med*. 2006;354(1):54-66.  
-    [PMID: 16394302](https://pubmed.ncbi.nlm.nih.gov/16394302/)
-
-13. **Czaja AJ.** Autoimmune hepatitis in diverse ethnic populations and geographical regions. *Expert Rev Gastroenterol Hepatol*. 2013;7(4):365-385.  
-    [PMID: 23639024](https://pubmed.ncbi.nlm.nih.gov/23639024/)
-
-14. **Taubert R, Hardtke-Wolenski M, Jaeckel E.** The role of the regulatory T cells in autoimmune hepatitis and the potentials of TNFR2 agonists for treatment. *Int J Mol Sci*. 2018;19(12):3876.  
-    [PMID: 30563215](https://pubmed.ncbi.nlm.nih.gov/30563215/)
-
----
-
-## 4. Regulatory T Cells (Treg) in AIH
-
-15. **Longhi MS, Hussain MJ, Mitry RR, et al.** Functional study of CD4+CD25+ regulatory T cells in health and autoimmune hepatitis. *J Immunol*. 2006;176(7):4484-4491.  
-    [PMID: 16547285](https://pubmed.ncbi.nlm.nih.gov/16547285/)
-
-16. **Longhi MS, Ma Y, Bogdanos DP, et al.** Impairment of CD4+CD25+ regulatory T-cells in autoimmune liver disease. *J Hepatol*. 2004;41(1):31-37.  
-    [PMID: 15246204](https://pubmed.ncbi.nlm.nih.gov/15246204/)
-
-17. **Grant CR, Liberal R, Mieli-Vergani G, Vergani D, Longhi MS.** Regulatory T-cells in autoimmune diseases: challenges, controversies and — yet — unanswered questions. *Autoimmun Rev*. 2015;14(2):105-116.  
-    [PMID: 25449680](https://pubmed.ncbi.nlm.nih.gov/25449680/)
-
-18. **Ferri S, Longhi MS, De Molo C, et al.** A multifaceted imbalance of T cells with regulatory function characterizes type 1 autoimmune hepatitis. *Hepatology*. 2010;52(3):999-1007.  
-    [PMID: 20568082](https://pubmed.ncbi.nlm.nih.gov/20568082/)
-
----
-
-## 5. Autoantibodies & B Cell Biology
-
-19. **Dalekos GN, Zachou K, Liaskos C, Makri E.** Autoantibodies in liver diseases — recent developments and clinical significance. *Curr Rheumatol Rev*. 2007;3(2):107-119.
-
-20. **Bogdanos DP, Mieli-Vergani G, Vergani D.** Autoantibodies and their antigens in autoimmune hepatitis. *Semin Liver Dis*. 2009;29(3):241-253.  
-    [PMID: 19675862](https://pubmed.ncbi.nlm.nih.gov/19675862/)
-
-21. **Hennes EM, Zeniya M, Czaja AJ, et al.** Simplified criteria for the diagnosis of autoimmune hepatitis. *Hepatology*. 2008;48(1):169-176.  
-    [PMID: 18537184](https://pubmed.ncbi.nlm.nih.gov/18537184/)
-
-22. **Alvarez F, Berg PA, Bianchi FB, et al.** International Autoimmune Hepatitis Group Report: review of criteria for diagnosis of autoimmune hepatitis. *J Hepatol*. 1999;31(5):929-938.  
-    [PMID: 10580593](https://pubmed.ncbi.nlm.nih.gov/10580593/)
-
-23. **Vierling JM.** The immunology of hepatitis B. *Clin Liver Dis*. 2007;11(4):727-759.  
-    [PMID: 17981229](https://pubmed.ncbi.nlm.nih.gov/17981229/)
-
----
-
-## 6. Cytokines & Molecular Signaling
-
-24. **Czaja AJ.** Cytokines in autoimmune liver diseases. *AASLD — Liver Diseases*. 2008.
-
-25. **Teufel A, Shi Z, Stiehl A, Bischoff SC.** Role of fractalkine and CX3CR1 in patients with autoimmune hepatitis. *J Gastroenterol Hepatol*. 2010;25(2):262-270.  
-    [PMID: 19817971](https://pubmed.ncbi.nlm.nih.gov/19817971/)
-
-26. **Ma Y, Bogdanos DP, Hussain MJ, et al.** Polyclonal T-cell responses to cytochrome P450IID6 are associated with disease activity in autoimmune hepatitis type 2. *Gastroenterology*. 2006;130(3):868-882.  
-    [PMID: 16530527](https://pubmed.ncbi.nlm.nih.gov/16530527/)
-
-27. **Mehrotra P, Ravindran R, Bhatt DL, Cuchel M.** NF-κB signaling in autoimmune hepatitis. *Semin Liver Dis*. 2016;36(3):234-244.
-
-28. **Wang L, Sun L, Zhang Y, Wu H, Li C, Jiang X.** Intrahepatic cytokine profiles in autoimmune hepatitis. *Mediators Inflamm*. 2019;2019:8.  
-    [PMID: 31772513](https://pubmed.ncbi.nlm.nih.gov/31772513/)
-
----
-
-## 7. Hepatic Fibrosis Mechanisms
-
-29. **Bataller R, Brenner DA.** Liver fibrosis. *J Clin Invest*. 2005;115(2):209-218.  
-    [PMID: 15690074](https://pubmed.ncbi.nlm.nih.gov/15690074/)
-
-30. **Czaja AJ.** Hepatic inflammation and progressive liver fibrosis in chronic liver disease. *World J Gastroenterol*. 2014;20(10):2515-2532.  
-    [PMID: 24627589](https://pubmed.ncbi.nlm.nih.gov/24627589/)
-
-31. **Vergani D, Longhi MS, Bogdanos DP, Ma Y, Mieli-Vergani G.** Autoimmune hepatitis. *Semin Immunopathol*. 2009;31(4):421-435.  
-    [PMID: 19669553](https://pubmed.ncbi.nlm.nih.gov/19669553/)
-
-32. **Strassburg CP.** Alcoholic liver disease and autoimmune hepatitis. *Internist (Berl)*. 2018;59(12):1259-1270.
-
----
-
-## 8. Prednisolone & Budesonide PK/PD
-
-33. **Czaja AJ, Manns MP.** Efficacy, safety, and potential future role of budesonide in autoimmune hepatitis. *Hepatology*. 2010;52(4):1155-1163.  
-    [PMID: 20842634](https://pubmed.ncbi.nlm.nih.gov/20842634/)
-
-34. **Manns MP, Woynarowski M, Kreisel W, et al.** Budesonide induces remission more effectively than prednisone in a controlled trial of patients with autoimmune hepatitis. *Gastroenterology*. 2010;139(4):1198-1206.  
-    [PMID: 20600025](https://pubmed.ncbi.nlm.nih.gov/20600025/)
-
-35. **Heneghan MA, Yeoman AD, Verma S, Smith AD, Longhi MS.** Autoimmune hepatitis. *Lancet*. 2013;382(9902):1433-1444.  
-    [PMID: 23945686](https://pubmed.ncbi.nlm.nih.gov/23945686/)
-
-36. **Molleston JP, Kerkar N, Bhatt DL, et al.** Prednisolone versus prednisone for the treatment of autoimmune hepatitis in children: evidence-based review. *Hepatology*. 2013.
-
-37. **Röder C, Lohse AW.** Glucocorticoid pharmacokinetics in liver disease. *Liver Int*. 2013.
-
----
-
-## 9. Azathioprine / 6-TGN PK–PD
-
-38. **Gardiner SJ, Gearry RB, Burt MJ, Goldsmith DP, Adomako SA, Frampton CM.** Thiopurine dose in intermediate and normal metabolisers of thiopurine methyltransferase may differ three-fold. *Clin Gastroenterol Hepatol*. 2008;6(6):654-660.  
-    [PMID: 18387498](https://pubmed.ncbi.nlm.nih.gov/18387498/)
-
-39. **Lennard L.** TPMT in the treatment of Crohn's disease with azathioprine. *Gut*. 2002;51(2):143-146.  
-    [PMID: 12117868](https://pubmed.ncbi.nlm.nih.gov/12117868/)
-
-40. **Chocair PR, Duley JA, Simmonds HA, et al.** The importance of thiopurine methyltransferase activity for the use of azathioprine in patients with renal transplantation. *Transplantation*. 1992;53(5):1051-1056.  
-    [PMID: 1570936](https://pubmed.ncbi.nlm.nih.gov/1570936/)
-
-41. **Karran P, Attard N.** Thiopurines in current medical practice: molecular mechanisms and contributions to therapy-related cancer. *Nat Rev Cancer*. 2008;8(1):24-36.  
-    [PMID: 18097462](https://pubmed.ncbi.nlm.nih.gov/18097462/)
-
-42. **Yang JJ, Landier W, Yang W, et al.** Inherited NUDT15 variant is a genetic determinant of mercaptopurine intolerance in children with acute lymphoblastic leukemia. *J Clin Oncol*. 2015;33(11):1235-1242.  
-    [PMID: 25624441](https://pubmed.ncbi.nlm.nih.gov/25624441/)
-
----
-
-## 10. Mycophenolate Mofetil in AIH
-
-43. **Zachou K, Gatselis N, Papadamou G, Rigopoulou EI, Dalekos GN.** Mycophenolate for the treatment of autoimmune hepatitis: prospective assessment of its efficacy and safety for induction and maintenance of remission in a large cohort of treatment-naïve patients. *J Hepatol*. 2011;55(3):636-646.  
-    [PMID: 21241766](https://pubmed.ncbi.nlm.nih.gov/21241766/)
-
-44. **Hlivko JT, Shiffman ML, Stravitz RT, et al.** A single center review of the use of mycophenolate mofetil in the treatment of autoimmune hepatitis. *Clin Gastroenterol Hepatol*. 2008;6(9):1036-1040.  
-    [PMID: 18524688](https://pubmed.ncbi.nlm.nih.gov/18524688/)
-
-45. **Yeoman AD, Longhi MS, Heneghan MA.** Review article: the modern management of autoimmune hepatitis. *Aliment Pharmacol Ther*. 2010;31(8):771-787.  
-    [PMID: 20128808](https://pubmed.ncbi.nlm.nih.gov/20128808/)
-
-46. **Weiler-Normann C, Schramm C.** Drug induced liver injury and its relationship to autoimmune hepatitis. *J Hepatol*. 2011;55(4):747-749.  
-    [PMID: 21767499](https://pubmed.ncbi.nlm.nih.gov/21767499/)
-
----
-
-## 11. Rituximab & Emerging Therapies
-
-47. **Burak KW, Swain MG, Santodomingo-Garzon T, et al.** Rituximab for the treatment of patients with autoimmune hepatitis who are refractory or intolerant to standard therapy. *Liver Int*. 2013;33(9):1435-1442.  
-    [PMID: 23782417](https://pubmed.ncbi.nlm.nih.gov/23782417/)
-
-48. **Liberal R, Gaspar R, Macedo G.** Autoimmune hepatitis: a comprehensive review. *J Autoimmun*. 2021;120:102640.  
-    [PMID: 34153677](https://pubmed.ncbi.nlm.nih.gov/34153677/)
-
-49. **Voss UM, Lohse AW, Kemschies D, et al.** Ianalumab (VAY736), a B cell-depleting anti-BAFF-R monoclonal antibody, as a potential treatment for refractory autoimmune hepatitis. *J Hepatol*. 2024 (in press).
-
-50. **Mucke MM, Wandrer F, Queck A, et al.** Rescue therapy with calcineurin inhibitors in steroid-refractory autoimmune hepatitis. *Liver Int*. 2018;38(6):1026-1034.  
-    [PMID: 29139178](https://pubmed.ncbi.nlm.nih.gov/29139178/)
-
----
-
-## 12. Clinical Outcomes, Scoring & Relapse
-
-51. **Montano-Loza AJ, Carpenter HA, Czaja AJ.** Frequency, behavior, and prognostic implications of antinuclear antibodies in type 1 autoimmune hepatitis. *J Clin Gastroenterol*. 2006;40(2):145-152.  
-    [PMID: 16394877](https://pubmed.ncbi.nlm.nih.gov/16394877/)
-
-52. **Czaja AJ.** Safety issues in the management of autoimmune hepatitis. *Expert Opin Drug Saf*. 2008;7(3):319-333.  
-    [PMID: 18462073](https://pubmed.ncbi.nlm.nih.gov/18462073/)
-
----
-
-## Supplementary Resources
-
-- **IAIHG (International Autoimmune Hepatitis Group):** https://www.iaihg.net/
-- **EASL AIH CPG 2015:** https://doi.org/10.1016/j.jhep.2015.06.030
-- **AASLD Practice Guidance 2019:** https://doi.org/10.1002/hep.30866
-- **PubMed search:** "autoimmune hepatitis"[MeSH] AND "treatment"[MeSH] — >3,200 results
-- **clinicaltrials.gov:** NCT02900690 (VAY736/ianalumab), NCT03418688 (low-dose IL-2), NCT04950348 (tofacitinib)
-
----
-
-*References validated 2026-06-18. PubMed links are to canonical PMID entries.*
+# Autoimmune hepatitis (AIH) QSP model — references
+
+Rebuilt 2026-12-12 during the v2 validation. Every PMID below was fetched from PubMed E-utilities and its title checked with `scripts/validate_refs.py`. The note after each entry says where the paper is used in the model (fitted = used to set parameters; held-out = compared with model output after fitting).
+
+## Disease overview, diagnosis and guidelines
+
+1. European Association for the Study of the Liver. EASL Clinical Practice Guidelines: Autoimmune hepatitis. *J Hepatol*. 2015. [PubMed 26341719](https://pubmed.ncbi.nlm.nih.gov/26341719/) — Guideline: treatment targets, regimens
+2. Mack CL et al. Diagnosis and Management of Autoimmune Hepatitis in Adults and Children: 2019 Practice Guidance and Guidelines From the American Association for the Study of Liver Diseases. *Hepatology*. 2020. [PubMed 31863477](https://pubmed.ncbi.nlm.nih.gov/31863477/) — AASLD guidance
+3. Gleeson D et al. British Society of Gastroenterology guidelines for diagnosis and management of autoimmune hepatitis. *Gut*. 2025. [PubMed 40169244](https://pubmed.ncbi.nlm.nih.gov/40169244/) — BSG guideline
+4. Manns MP et al. Diagnosis and management of autoimmune hepatitis. *Hepatology*. 2010. [PubMed 20513004](https://pubmed.ncbi.nlm.nih.gov/20513004/) — Earlier AASLD practice guideline
+5. Mieli-Vergani G et al. Autoimmune hepatitis. *Nat Rev Dis Primers*. 2018. [PubMed 29644994](https://pubmed.ncbi.nlm.nih.gov/29644994/) — Disease overview
+6. Lohse AW et al. Autoimmune hepatitis. *J Hepatol*. 2011. [PubMed 21167232](https://pubmed.ncbi.nlm.nih.gov/21167232/) — Review
+7. Krawitt EL. Autoimmune hepatitis. *N Engl J Med*. 2006. [PubMed 16394302](https://pubmed.ncbi.nlm.nih.gov/16394302/) — Review
+8. Hennes EM et al. Simplified criteria for the diagnosis of autoimmune hepatitis. *Hepatology*. 2008. [PubMed 18537184](https://pubmed.ncbi.nlm.nih.gov/18537184/) — Simplified diagnostic criteria; IgG at diagnosis (calibration)
+9. Alvarez F et al. International Autoimmune Hepatitis Group Report: review of criteria for diagnosis of autoimmune hepatitis. *J Hepatol*. 1999. [PubMed 10580593](https://pubmed.ncbi.nlm.nih.gov/10580593/) — Revised IAIHG scoring system
+10. Pape S et al. Systematic review of response criteria and endpoints in autoimmune hepatitis by the International Autoimmune Hepatitis Group. *J Hepatol*. 2022. [PubMed 35066089](https://pubmed.ncbi.nlm.nih.gov/35066089/) — IAIHG response criteria: CBR definition used for endpoints
+
+## Epidemiology and natural history
+
+11. Grønbæk L et al. Autoimmune hepatitis in Denmark: incidence, prevalence, prognosis, and causes of death. A nationwide registry-based cohort study. *J Hepatol*. 2014. [PubMed 24326217](https://pubmed.ncbi.nlm.nih.gov/24326217/) — Incidence, prognosis
+12. Grønbaek L et al. Incidence, prevalence and mortality of autoimmune hepatitis in England 1997-2015. A population-based cohort study. *Liver Int*. 2020. [PubMed 32304617](https://pubmed.ncbi.nlm.nih.gov/32304617/) — Incidence and mortality, England
+13. Werner M et al. Epidemiology and the initial presentation of autoimmune hepatitis in Sweden: a nationwide study. *Scand J Gastroenterol*. 2008. [PubMed 18609163](https://pubmed.ncbi.nlm.nih.gov/18609163/) — Initial presentation, Sweden
+14. Hoeroldt B et al. Long-term outcomes of patients with autoimmune hepatitis managed at a nontransplant center. *Gastroenterology*. 2011. [PubMed 21396370](https://pubmed.ncbi.nlm.nih.gov/21396370/) — Long-term outcomes
+15. Cook GC et al. Controlled prospective trial of corticosteroid therapy in active chronic hepatitis. *Q J Med*. 1971. [PubMed 4933363](https://pubmed.ncbi.nlm.nih.gov/4933363/) — Untreated controls (natural history check)
+16. Kirk AP et al. Late results of the Royal Free Hospital prospective controlled trial of prednisolone therapy in hepatitis B surface antigen negative chronic active hepatitis. *Gut*. 1980. [PubMed 6988304](https://pubmed.ncbi.nlm.nih.gov/6988304/) — Untreated 10-year survival 27 % vs 63 % (natural history check)
+17. Soloway RD et al. Clinical, biochemical, and histological remission of severe chronic active liver disease: a controlled study of treatments and early prognosis. *Gastroenterology*. 1972. [PubMed 4538724](https://pubmed.ncbi.nlm.nih.gov/4538724/) — Prednisone 60 mg vs pred + AZA vs AZA vs placebo (Soloway check)
+18. Murray-Lyon IM et al. Controlled trial of prednisone and azathioprine in active chronic hepatitis. *Lancet*. 1973. [PubMed 4121073](https://pubmed.ncbi.nlm.nih.gov/4121073/) — AZA alone inferior to prednisone (falsifier)
+
+## Immunopathogenesis
+
+19. Longhi MS et al. Impairment of CD4(+)CD25(+) regulatory T-cells in autoimmune liver disease. *J Hepatol*. 2004. [PubMed 15246204](https://pubmed.ncbi.nlm.nih.gov/15246204/) — Treg impairment (TR state)
+20. Liberal R et al. In autoimmune hepatitis type 1 or the autoimmune hepatitis-sclerosing cholangitis variant defective regulatory T-cell responsiveness to IL-2 results in low IL-10 production and impaired suppression. *Hepatology*. 2015. [PubMed 25953611](https://pubmed.ncbi.nlm.nih.gov/25953611/) — Treg IL-2 responsiveness
+21. Grant CR et al. Dysfunctional CD39(POS) regulatory T cells and aberrant control of T-helper type 17 cells in autoimmune hepatitis. *Hepatology*. 2014. [PubMed 23787765](https://pubmed.ncbi.nlm.nih.gov/23787765/) — CD39+ Tregs and Th17
+22. Liberal R et al. Regulatory T cells: Mechanisms of suppression and impairment in autoimmune liver disease. *IUBMB Life*. 2015. [PubMed 25850692](https://pubmed.ncbi.nlm.nih.gov/25850692/) — Treg suppression mechanisms
+23. Weiler-Normann C et al. Drug induced liver injury and its relationship to autoimmune hepatitis. *J Hepatol*. 2011. [PubMed 21396413](https://pubmed.ncbi.nlm.nih.gov/21396413/) — Drug-induced AIH-like injury (context)
+
+## Induction therapy trials and cohorts
+
+24. Manns MP et al. Budesonide induces remission more effectively than prednisone in a controlled trial of patients with autoimmune hepatitis. *Gastroenterology*. 2010. [PubMed 20600032](https://pubmed.ncbi.nlm.nih.gov/20600032/) — Budesonide vs prednisone + AZA: CBR 60 % vs 38.8 % (fitted)
+25. Woynarowski M et al. Budesonide versus prednisone with azathioprine for the treatment of autoimmune hepatitis in children and adolescents. *J Pediatr*. 2013. [PubMed 23810723](https://pubmed.ncbi.nlm.nih.gov/23810723/) — Budesonide in children
+26. Snijders RJALM et al. An open-label randomised-controlled trial of azathioprine vs. mycophenolate mofetil for the induction of remission in treatment-naive autoimmune hepatitis. *J Hepatol*. 2024. [PubMed 38101756](https://pubmed.ncbi.nlm.nih.gov/38101756/) — CAMARO: MMF vs AZA, 56.4 % vs 29.0 % (fitted / held-out)
+27. Snijders RJALM et al. Assessing the efficacy and safety of mycophenolate mofetil versus azathioprine in patients with autoimmune hepatitis (CAMARO trial): study protocol for a randomised controlled trial. *Trials*. 2022. [PubMed 36514163](https://pubmed.ncbi.nlm.nih.gov/36514163/) — CAMARO protocol
+28. Zachou K et al. Mycophenolate for the treatment of autoimmune hepatitis: prospective assessment of its efficacy and safety for induction and maintenance of remission in a large cohort of treatment-naïve patients. *J Hepatol*. 2011. [PubMed 21238519](https://pubmed.ncbi.nlm.nih.gov/21238519/) — First-line MMF cohort
+29. Hlivko JT et al. A single center review of the use of mycophenolate mofetil in the treatment of autoimmune hepatitis. *Clin Gastroenterol Hepatol*. 2008. [PubMed 18586559](https://pubmed.ncbi.nlm.nih.gov/18586559/) — MMF single-centre series
+30. Hennes EM et al. Mycophenolate mofetil as second line therapy in autoimmune hepatitis?. *Am J Gastroenterol*. 2008. [PubMed 18853972](https://pubmed.ncbi.nlm.nih.gov/18853972/) — MMF second line
+31. Pape S et al. Rapid Response to Treatment of Autoimmune Hepatitis Associated With Remission at 6 and 12 Months. *Clin Gastroenterol Hepatol*. 2020. [PubMed 31715274](https://pubmed.ncbi.nlm.nih.gov/31715274/) — Rapid response at 8 weeks predicts normalisation (held-out)
+32. Lamers MM et al. Treatment options for autoimmune hepatitis: a systematic review of randomized controlled trials. *J Hepatol*. 2010. [PubMed 20400196](https://pubmed.ncbi.nlm.nih.gov/20400196/) — Systematic review of RCTs: monotherapy vs combination
+33. Yeoman AD et al. Review article: the modern management of autoimmune hepatitis. *Aliment Pharmacol Ther*. 2010. [PubMed 20096018](https://pubmed.ncbi.nlm.nih.gov/20096018/) — Management review
+
+## Maintenance, withdrawal and relapse
+
+34. Johnson PJ et al. Azathioprine for long-term maintenance of remission in autoimmune hepatitis. *N Engl J Med*. 1995. [PubMed 7666914](https://pubmed.ncbi.nlm.nih.gov/7666914/) — AZA 2 mg/kg monotherapy: 83 % remission (held-out)
+35. Stellon AJ et al. Randomised controlled trial of azathioprine withdrawal in autoimmune chronic active hepatitis. *Lancet*. 1985. [PubMed 2858619](https://pubmed.ncbi.nlm.nih.gov/2858619/) — AZA withdrawal RCT: 32 % vs 6 % relapse (held-out)
+36. Stellon AJ et al. Maintenance of remission in autoimmune chronic active hepatitis with azathioprine after corticosteroid withdrawal. *Hepatology*. 1988. [PubMed 3292363](https://pubmed.ncbi.nlm.nih.gov/3292363/) — AZA maintenance after steroid withdrawal
+37. van Gerven NM et al. Relapse is almost universal after withdrawal of immunosuppressive medication in patients with autoimmune hepatitis in remission. *J Hepatol*. 2013. [PubMed 22989569](https://pubmed.ncbi.nlm.nih.gov/22989569/) — Relapse after withdrawal 59/73/81 % (fitted/held-out)
+38. Kanzler S et al. Duration of immunosuppressive therapy in autoimmune hepatitis. *J Hepatol*. 2001. [PubMed 11281572](https://pubmed.ncbi.nlm.nih.gov/11281572/) — Duration of therapy and relapse
+39. Czaja AJ et al. Sustained remission after corticosteroid therapy for type 1 autoimmune hepatitis: a retrospective analysis. *Hepatology*. 2002. [PubMed 11915036](https://pubmed.ncbi.nlm.nih.gov/11915036/) — Sustained remission after corticosteroids
+40. Czaja AJ. Review article: permanent drug withdrawal is desirable and achievable for autoimmune hepatitis. *Aliment Pharmacol Ther*. 2014. [PubMed 24628539](https://pubmed.ncbi.nlm.nih.gov/24628539/) — Drug withdrawal review
+
+## Second-line therapy
+
+41. Burak KW et al. Rituximab for the treatment of patients with autoimmune hepatitis who are refractory or intolerant to standard therapy. *Can J Gastroenterol*. 2013. [PubMed 23712302](https://pubmed.ncbi.nlm.nih.gov/23712302/) — Rituximab pilot: AST and IgG fall (held-out)
+42. Than NN et al. Efficacy of rituximab in difficult-to-manage autoimmune hepatitis: Results from the International Autoimmune Hepatitis Group. *JHEP Rep*. 2019. [PubMed 32039395](https://pubmed.ncbi.nlm.nih.gov/32039395/) — Rituximab IAIHG cohort: 71 % flare-free at 2 y
+43. Czaja AJ. Safety issues in the management of autoimmune hepatitis. *Expert Opin Drug Saf*. 2008. [PubMed 18462189](https://pubmed.ncbi.nlm.nih.gov/18462189/) — Safety of AIH drugs
+
+## Fibrosis and liver stiffness
+
+44. Czaja AJ et al. Decreased fibrosis during corticosteroid therapy of autoimmune hepatitis. *J Hepatol*. 2004. [PubMed 15030981](https://pubmed.ncbi.nlm.nih.gov/15030981/) — Fibrosis improved in 53 % (held-out)
+45. Czaja AJ et al. Progressive fibrosis during corticosteroid therapy of autoimmune hepatitis. *Hepatology*. 2004. [PubMed 15185304](https://pubmed.ncbi.nlm.nih.gov/15185304/) — Progressive fibrosis during therapy
+46. Hartl J et al. Usefulness of biochemical remission and transient elastography in monitoring disease course in autoimmune hepatitis. *J Hepatol*. 2018. [PubMed 29180000](https://pubmed.ncbi.nlm.nih.gov/29180000/) — LS -7.5 %/y in remission vs +1.7 %/y (held-out)
+47. Hartl J et al. Transient elastography in autoimmune hepatitis: Timing determines the impact of inflammation and fibrosis. *J Hepatol*. 2016. [PubMed 27238753](https://pubmed.ncbi.nlm.nih.gov/27238753/) — Inflammation raises LS early in treatment (LSM term)
+
+## Pharmacokinetics and pharmacogenetics
+
+48. Rose JQ et al. Dose dependent pharmacokinetics of prednisone and prednisolone in man. *J Pharmacokinet Biopharm*. 1981. [PubMed 7310640](https://pubmed.ncbi.nlm.nih.gov/7310640/) — Prednisolone PK (CL, t1/2)
+49. Edsbäcker S et al. Pharmacokinetics of budesonide (Entocort EC) capsules for Crohn's disease. *Clin Pharmacokinet*. 2004. [PubMed 15355126](https://pubmed.ncbi.nlm.nih.gov/15355126/) — Budesonide F 9-21 %, x2.5 in cirrhosis
+50. Geier A et al. Side effects of budesonide in liver cirrhosis due to chronic autoimmune hepatitis: influence of hepatic metabolism versus portosystemic shunts on a patient complicated with HCC. *World J Gastroenterol*. 2003. [PubMed 14669312](https://pubmed.ncbi.nlm.nih.gov/14669312/) — Budesonide side effects in AIH cirrhosis (shunting)
+51. Bullingham RE et al. Clinical pharmacokinetics of mycophenolate mofetil. *Clin Pharmacokinet*. 1998. [PubMed 9646007](https://pubmed.ncbi.nlm.nih.gov/9646007/) — MMF/MPA PK (AUC check)
+52. Ng CM et al. Population pharmacokinetics of rituximab (anti-CD20 monoclonal antibody) in rheumatoid arthritis patients during a phase II clinical trial. *J Clin Pharmacol*. 2005. [PubMed 15951469](https://pubmed.ncbi.nlm.nih.gov/15951469/) — Rituximab population PK
+53. Lennard L et al. Pharmacogenetics of acute azathioprine toxicity: relationship to thiopurine methyltransferase genetic polymorphism. *Clin Pharmacol Ther*. 1989. [PubMed 2758725](https://pubmed.ncbi.nlm.nih.gov/2758725/) — TPMT and 6-TGN
+54. Lennard L. TPMT in the treatment of Crohn's disease with azathioprine. *Gut*. 2002. [PubMed 12117866](https://pubmed.ncbi.nlm.nih.gov/12117866/) — TPMT and AZA
+55. Chocair PR et al. The importance of thiopurine methyltransferase activity for the use of azathioprine in transplant recipients. *Transplantation*. 1992. [PubMed 1585469](https://pubmed.ncbi.nlm.nih.gov/1585469/) — TPMT activity and AZA
+56. Dhaliwal HK et al. Clinical significance of azathioprine metabolites for the maintenance of remission in autoimmune hepatitis. *Hepatology*. 2012. [PubMed 22488741](https://pubmed.ncbi.nlm.nih.gov/22488741/) — 6-TGN > 220 pmol associated with remission (TG50, held-out)

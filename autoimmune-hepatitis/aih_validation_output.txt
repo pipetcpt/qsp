@@ -1,0 +1,80 @@
+AIH QSP model v2.0 - validation run
+
+AIH QSP v2 - 47/47 checks pass
+  structural 4/4
+  fitted     8/8
+  held-out   29/29
+  falsifier  6/6
+
+All checks
+  PASS [Structural] Untreated disease state is a fixed point (max |change| of AT, ALT, IgG over 2 y, %): 0.000141 (0-1) -
+  PASS [Structural] Healthy state (AT ~ 0) stays healthy: ALT (U/L): 21.8 (15-30) -
+  PASS [Structural] Healthy state: fibrosis stage: 0.158 (0-0.5) -
+  PASS [Structural] Healthy state is stable over 5 y (AT stays < 0.02): 2.68e-05 (0-0.02) -
+  PASS [PK] Prednisolone terminal t1/2 (h): 3.47 (2-4) Rose 1981 (2.6-3.6 h)
+  PASS [PK] Prednisone 40 mg -> prednisolone Cmax (mg/L): 0.499 (0.4-1.2) Rose 1981
+  PASS [PK] MMF 1 g bid: MPA AUC0-12 at steady state (mg.h/L): 40.9 (30-60) Bullingham 1998
+  PASS [PK] Budesonide: systemic exposure in cirrhosis vs normal (AUC ratio): 2.5 (2-3) Edsbacker 2004 (2.5-fold)
+  PASS [PK] Budesonide 9 mg: hepatic / systemic GC exposure ratio: 7.8 (4-20) Edsbacker 2004 (first-pass 80-90 %)
+  PASS [PK] Rituximab terminal t1/2 (d): 18.2 (15-25) Ng 2005 (~19 d)
+  PASS [PK] Rituximab 1 g x2: CD20+ B cells at day 28 (% normal): 0.801 (0-5) Burak 2013; Than 2019
+  PASS [PK] AZA 2 mg/kg, wild-type TPMT: RBC 6-TGN at steady state (pmol/8e8): 268 (180-320) Dhaliwal 2012 (237 in remission, 1.7 mg/kg)
+  PASS [PK] TPMT heterozygote / wild type 6-TGN ratio: 1.82 (1.5-2.5) Lennard 1989
+  PASS [Falsifier] TPMT deficient on AZA 2 mg/kg: 6-TGN in toxic range (> 450 pmol): 1850 (450-1e+05) Lennard 1989
+  PASS [PK] 6-TGN: share of steady state reached by week 4 (%): 81 (80-100) RBC TGN t1/2 ~1 week
+  PASS [Natural history] Untreated reference patient ALT at diagnosis (x ULN): 6 (4-12) Manns 2010; Pape 2020 (typical 5-10 x ULN)
+  PASS [Natural history] Untreated reference patient IgG (g/L): 21.9 (18-28) Hennes 2008
+  PASS [Natural history] Untreated F2 -> cirrhosis (F4) time (years): 5.68 (2-8) Cook 1971; Kirk 1980 (untreated: cirrhosis, median survival 3.3 y)
+  PASS [Natural history] Untreated: liver stiffness change (%/year): 19.7 (1.7-30) Hartl 2018 (no remission +1.7 %/y, under treatment)
+  PASS [Cohort] Treatment-naive cohort: median ALT at diagnosis (x ULN): 6.01 (4-12) Pape 2020; Snijders 2024
+  PASS [Cohort] Treatment-naive cohort: median IgG (g/L): 22.5 (18-28) Hennes 2008; Snijders 2024
+  PASS [Cohort] Treatment-naive cohort: IgG > ULN (%): 88.3 (70-95) Hennes 2008 (IgG raised in ~85 %)
+  PASS [Cohort: Manns 2010] Budesonide + AZA: ALT and AST normal at 6 mo (%): 65.9 (50-70) Manns 2010: 60 %
+  PASS [Cohort: Manns 2010] Prednisone 40->10 mg + AZA: ALT and AST normal at 6 mo (%): 46.6 (29-49) Manns 2010: 38.8 %
+  PASS [Cohort: Manns 2010] Systemic GC exposure index at 3 mo, budesonide / prednisone (ratio): 0.296 (0.1-0.6) Manns 2010: steroid side effects 28 % vs 53 %
+  PASS [Cohort: CAMARO] MMF + prednisolone: ALT and IgG normal at 24 wk (%): 58.5 (40-72) Snijders 2024: 56.4 %
+  PASS [Cohort: CAMARO] AZA + prednisolone (25.8 % stop AZA at wk 6): ALT and IgG normal at 24 wk (%): 41.5 (15-45) Snijders 2024: 29.0 %
+  PASS [Cohort: Pape 2020] Transaminase normalisation at 26 wk: rapid (>=80 % AST fall at 8 wk) minus non-rapid responders (%-points): 51.7 (15-80) Pape 2020: rapid response predicts normalisation
+  PASS [Falsifier] AZA monotherapy: median ALT fall by week 4 (%): 12.6 (-5-35) Murray-Lyon 1973: AZA alone inferior to prednisone for induction
+  PASS [Falsifier] Prednisolone monotherapy: median ALT fall by week 4 (%): 65.5 (60-95) Soloway 1972; Pape 2020
+  PASS [Cohort: Soloway 1972] ALT < 2 x ULN at 1 y: prednisone 60->20 mg / prednisone 30->10 mg + AZA 50 mg (ratio): 0.872 (0.75-1.33) Soloway 1972; Lamers 2010 (no difference between regimens)
+  PASS [Cohort: Soloway 1972] Untreated: ALT < 2 x ULN at 1 y (%): 0 (0-10) Soloway 1972; Cook 1971 (no spontaneous remission of severe disease)
+  PASS [Cohort: maintenance] Pred + AZA for 3 y: in sustained CBR for the last 2 y (%): 56 (45-80) van Gerven 2013 (131/844 eligible for withdrawal); Hoeroldt 2011
+  PASS [Cohort: van Gerven 2013] All drugs withdrawn: retreatment by 1 y (%): 63.9 (49-69) van Gerven 2013: 59 %
+  PASS [Cohort: van Gerven 2013] All drugs withdrawn: retreatment by 2 y (%): 80.5 (63-83) van Gerven 2013: 73 %
+  PASS [Cohort: van Gerven 2013] All drugs withdrawn: retreatment by 3 y (%): 83.4 (71-91) van Gerven 2013: 81 %
+  PASS [Cohort: Johnson 1995] AZA 2 mg/kg alone after prednisolone withdrawal: remission kept at 67 mo (%): 86.3 (70-92) Johnson 1995: 83 %
+  PASS [Cohort: Stellon 1985] Prednisolone continued, AZA withdrawn: relapse by 3 y (%): 41.5 (15-50) Stellon 1985: 32 %
+  PASS [Cohort: Stellon 1985] Prednisolone + AZA continued: relapse by 3 y (%): 0 (0-15) Stellon 1985: 6 %
+  PASS [Cohort: Dhaliwal 2012] AZA maintenance: mean 6-TGN, remission kept minus lost (pmol/8e8): 134 (10-200) Dhaliwal 2012: 237 vs 177
+  PASS [Cohort: Hartl 2018] Liver stiffness change in sustained CBR (%/year): -8.79 (-15--3) Hartl 2018: -7.5 %/y
+  PASS [Cohort: Hartl 2018] Liver stiffness change without CBR (%/year): 2.75 (-4-8) Hartl 2018: +1.7 %/y
+  PASS [Cohort: Czaja 2004] Fibrosis improved by >= 0.5 stage over 5 y of treatment (%): 52.5 (35-75) Czaja 2004: 53 % improved
+  PASS [Cohort: rituximab] Refractory on pred + AZA, add rituximab 1 g x2: mean AST fall by week 24 (%): 57 (40-80) Burak 2013: 90 -> 31 U/L (-65 %)
+  PASS [Cohort: rituximab] Refractory + rituximab: mean IgG fall by week 24 (%): 31.7 (15-45) Burak 2013: 16.4 -> 11.5 g/L (-30 %)
+  PASS [Falsifier] Refractory patients without rituximab: mean AST change by week 24 (%): -11.8 (-20-20) Refractory = persistent activity on standard therapy
+  PASS [Falsifier] If T-cell help did not depend on B cells (WB = 0), rituximab alone lowers ALT by < 30 %: 6.67 (-5-30) mechanism check
+
+Scenario comparison
+ sid ALT_0 ALT_w4 ALT_m6 ALT_m12 ALT_m36 IgG_0 IgG_m6 first_CBR_day CBR_m6
+   1   240    239    234     229     216  21.9   21.9            NA      0
+   2   240     75     74      59      58  21.9   16.3            NA      0
+   3   240     78     41      33      31  21.9   13.7           247      0
+   4   240     72     29      23      21  21.9   13.0           110      1
+   5   240     67     34      27      24  21.9   12.4           144      1
+   6   240     78     41      33     235  21.9   13.7           247      0
+   7   240     78     41      33      32  21.9   13.7           247      0
+   8   240    156     78      27      36  21.9   15.2           275      0
+   9   240     77     29      23      22  21.9   12.7           126      1
+  10   207     58     24      19      19  21.9   12.8           105      1
+ CBR_m36 TGN_m6 Fib_0 Fib_m36 LSM_m36 GC_systemic_m3
+       0      0     2    3.50    19.8           0.00
+       0      0     2    2.02     9.6           0.32
+       1    179     2    1.62     8.2           0.19
+       1    179     2    1.37     7.4           0.06
+       1      0     2    1.47     7.7           0.19
+       0    179     2    2.18    12.3           0.19
+       1    179     2    1.67     8.3           0.19
+       1    179     2    1.66     8.3           0.19
+       1    487     2    1.39     7.4           0.19
+       1    179     4    2.52    11.2           0.13

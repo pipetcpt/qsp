@@ -1,772 +1,268 @@
-################################################################################
-# Autoimmune Hepatitis (AIH) — Interactive QSP Shiny Dashboard
-# 6 Tabs: Patient Profile · Drug PK · Immune Dynamics · Hepatic Endpoints ·
-#          Scenario Comparison · Biomarker Tracker
-#
-# Dependencies: shiny, shinydashboard, plotly, dplyr, tidyr, mrgsolve, DT
-# Author: Claude Code QSP Routine | Date: 2026-06-18
-################################################################################
+## =============================================================================
+## Autoimmune hepatitis (AIH) — Shiny dashboard, v2
+## 자가면역 간염 인터랙티브 QSP 대시보드
+##
+## Sources aih_mrgsolve_model.R (single source of truth). v1 embedded its own
+## simplified deSolve copy of the model (different equations from the mrgsolve
+## file) and needed shinydashboard, plotly, DT and deSolve. This app uses base
+## shiny + ggplot2.
+##
+## Run:  shiny::runApp("aih_shiny_app.R")
+##       Rscript -e 'shiny::runApp("aih_shiny_app.R", port = 8080)'
+##
+## Tabs: Patient · PK · Immunology · Liver & fibrosis · Clinical endpoints ·
+##       Scenario comparison · Biomarkers · Cohort & calibration · About
+## =============================================================================
 
 library(shiny)
-library(shinydashboard)
-library(plotly)
-library(dplyr)
-library(tidyr)
-library(DT)
+library(ggplot2)
 
-# ---- Embedded minimal ODE for Shiny (simplified 8-state fast version) ---------
-# Full mrgsolve model in aih_mrgsolve_model.R; here we use an ODE solver
-# via deSolve for speed in interactive contexts
-
-library(deSolve)
-
-aih_ode <- function(t, state, parms) {
-  with(as.list(c(state, parms)), {
-    # Drug effects
-    GR_eff <- EMAX_GR * GR_OCC / (EC50_GR + GR_OCC + 1e-9)
-    TGN_eff <- EMAX_TGN * TGN / (EC50_TGN + TGN + 1e-9)
-    MPA_eff <- EMAX_MPA * MPA / (EC50_MPA + MPA + 1e-9)
-    combined <- 1 - (1 - GR_eff) * (1 - TGN_eff) * (1 - MPA_eff)
-
-    # Prednisolone 1-CMT (simplified: GR directly from dose)
-    PRED_ss <- FLAG_PRED * PRED_DOSE * F_PRED / (CL_PRED / 1000)
-    dGR_OCC <- KON_GR * PRED_ss * (1 - GR_OCC) - KOFF_GR * GR_OCC
-
-    # AZA → TGN (simplified: TGN ss from dose)
-    TGN_target <- FLAG_AZA * AZA_DOSE * TPMT_act * 2.5
-    dTGN <- 0.01 * (TGN_target - TGN)
-
-    # MMF → MPA
-    MPA_target <- FLAG_MMF * MMF_DOSE * 0.0005
-    dMPA <- 0.05 * (MPA_target - MPA)
-
-    # Immune dynamics
-    dTH1  <- TH1_base * Th1_act * (1 - combined) - Th1_death * TH1 - Treg_sup * TREG * TH1
-    dTREG <- Treg_synth * (Treg_base + GR_eff * 0.3 * Treg_base) - Treg_death * TREG
-            - Th1_Treg_cross * TH1 * TREG
-
-    # B cells / autoantibodies
-    dBCELL <- Bcell_synth * Bcell_base - Bcell_death * BCELL + Bcell_Th1 * TH1 * Bcell_base
-    Ab_suppress <- GR_eff * 0.6 + MPA_eff * 0.4
-    dAUTOAB <- Ab_synth * BCELL * (1 - Ab_suppress) - Ab_clear * AUTOAB
-
-    # Cytokines
-    dIFNG <- IFNg_prod * TH1 * (1 - GR_eff * 0.8) - IFNg_clear * IFNG
-    dTGFB <- TGFb_prod * TREG - TGFb_clear * TGFB
-
-    # Damage / ALT
-    Dmg_rate <- K_dmg_Th1 * TH1 + K_dmg_Ab * AUTOAB + K_dmg_IFNg * IFNG
-    Repair    <- K_repair * (1 + combined * 2)
-    dDMG <- Dmg_rate * (1 - DMG / 100) - Repair * DMG / 100 * DMG
-    dALT <- K_ALT_rel * Dmg_rate + ALT_base * K_ALT_elim - K_ALT_elim * ALT
-
-    # IgG derived
-    IgG_current <- IgG_base * (1 + AUTOAB / 100 * IgG_synth / IgG_clear)
-
-    list(c(dGR_OCC, dTGN, dMPA, dTH1, dTREG, dBCELL, dAUTOAB, dIFNG, dTGFB, dDMG, dALT),
-         IgG = IgG_current,
-         HAI = DMG / 10,
-         ALT_ULN = ALT / 40,
-         Th1_Treg_ratio = TH1 / (TREG + 1e-6))
-  })
+.aih_app_dir <- local({
+  f <- tryCatch(normalizePath(sys.frame(1)$ofile), error = function(e) NULL)
+  if (!is.null(f)) dirname(f) else getwd()
+})
+if (!exists("aih_run")) {
+  mf <- file.path(.aih_app_dir, "aih_mrgsolve_model.R")
+  if (!file.exists(mf)) mf <- "aih_mrgsolve_model.R"
+  source(mf, local = FALSE)
 }
 
-run_aih_sim <- function(params) {
-  state0 <- c(
-    GR_OCC = 0,
-    TGN    = 0,
-    MPA    = 0,
-    TH1    = params[["TH1_base"]],
-    TREG   = params[["Treg_base"]],
-    BCELL  = params[["Bcell_base"]],
-    AUTOAB = 50,
-    IFNG   = params[["IFNg_prod"]] * params[["TH1_base"]] / params[["IFNg_clear"]],
-    TGFB   = params[["TGFb_prod"]] * params[["Treg_base"]] / params[["TGFb_clear"]],
-    DMG    = 5,
-    ALT    = params[["ALT_base"]]
-  )
-  times <- seq(0, params[["sim_days"]], by = 1)
-  out <- tryCatch(
-    ode(y = state0, times = times, func = aih_ode, parms = params, method = "lsoda"),
-    error = function(e) NULL
-  )
-  if (is.null(out)) return(NULL)
-  as.data.frame(out) %>% rename(time_days = time)
+theme_aih <- theme_bw(base_size = 12) +
+  theme(legend.position = "bottom", panel.grid.minor = element_blank(),
+        plot.title = element_text(face = "bold", size = 12))
+pal <- c("Untreated" = "#B0413E", "Treated" = "#1F6FB2")
+
+long <- function(d, vars, labels = vars) {
+  do.call(rbind, lapply(seq_along(vars), function(i)
+    data.frame(time = d$time, arm = d$arm, var = labels[i], value = d[[vars[i]]])))
 }
 
-# Default parameters
-default_params <- list(
-  # Treatment flags
-  FLAG_PRED = 1, FLAG_AZA = 0, FLAG_MMF = 0, FLAG_RTX = 0,
-  # Prednisolone PK
-  PRED_DOSE = 60, F_PRED = 0.85, CL_PRED = 7.5,
-  KON_GR = 0.12, KOFF_GR = 0.08, EMAX_GR = 0.95, EC50_GR = 0.15,
-  # AZA
-  AZA_DOSE = 100, TPMT_act = 1.0, EMAX_TGN = 0.90, EC50_TGN = 200,
-  # MMF
-  MMF_DOSE = 2000, EMAX_MPA = 0.80, EC50_MPA = 1.5,
-  # Immune
-  TH1_base = 100, Th1_act = 0.8, Th1_death = 0.15,
-  Treg_base = 30, Treg_synth = 0.3, Treg_death = 0.10,
-  Treg_sup = 0.004, Th1_Treg_cross = 0.005,
-  Bcell_base = 100, Bcell_synth = 0.3, Bcell_death = 0.15,
-  Bcell_Th1 = 0.002, Ab_synth = 0.1, Ab_clear = 0.05,
-  IFNg_prod = 0.5, IFNg_clear = 0.8,
-  TGFb_prod = 0.3, TGFb_clear = 0.4,
-  IL6_prod = 0.6, IL6_clear = 1.0,
-  K_dmg_Th1 = 0.015, K_dmg_Ab = 0.003, K_dmg_IFNg = 0.020,
-  K_repair = 0.10, K_ALT_rel = 5.0, K_ALT_elim = 0.2,
-  ALT_base = 35, DMG_base = 5,
-  IgG_base = 14, IgG_synth = 0.01, IgG_clear = 0.02,
-  sim_days = 730
-)
-
-# ---- UI -----------------------------------------------------------------------
-ui <- dashboardPage(
-  skin = "blue",
-  dashboardHeader(title = "AIH QSP Dashboard", titleWidth = 280),
-
-  dashboardSidebar(
-    width = 280,
-    sidebarMenu(
-      menuItem("Patient Profile",   tabName = "tab_patient",   icon = icon("user-md")),
-      menuItem("Drug PK",           tabName = "tab_pk",        icon = icon("pills")),
-      menuItem("Immune Dynamics",   tabName = "tab_immune",    icon = icon("shield-alt")),
-      menuItem("Hepatic Endpoints", tabName = "tab_hepatic",   icon = icon("liver")),
-      menuItem("Scenario Comparison", tabName = "tab_compare", icon = icon("chart-bar")),
-      menuItem("Biomarker Tracker", tabName = "tab_biomark",   icon = icon("microscope"))
+ui <- fluidPage(
+  titlePanel("Autoimmune hepatitis — QSP model v2 (자가면역 간염)"),
+  sidebarLayout(
+    sidebarPanel(width = 3,
+      h4("Patient"),
+      sliderInput("wt", "Body weight (kg)", 40, 120, 70, 1),
+      sliderInput("drv", "Autoreactive drive (DRV)", 0.75, 1.6, 1, 0.01),
+      sliderInput("fib", "Fibrosis stage at diagnosis (0-4)", 0, 4.4, 2, 0.1),
+      sliderInput("gs", "Steroid insensitivity (EC50 x)", 0.3, 6, 1, 0.1),
+      sliderInput("as", "6-TGN insensitivity (EC50 x)", 0.3, 4, 1, 0.1),
+      selectInput("tpmt", "TPMT genotype", c("Wild type" = 1, "Heterozygous" = 0.5, "Deficient" = 0.05)),
+      sliderInput("th", "Activation threshold TH (x1000; low = relapse-prone)", 0.3, 10, 1.5, 0.1),
+      h4("Treatment"),
+      selectInput("gc", "Glucocorticoid", c("Prednisolone, EASL taper -> 5 mg" = "easl",
+                                             "Prednisone 40 -> 10 mg (Manns 2010)" = "manns",
+                                             "Prednisolone 60 -> 20 mg (Soloway 1972)" = "mono",
+                                             "Budesonide 9 mg -> 6 mg (non-cirrhotic only)" = "bud",
+                                             "None" = "none")),
+      sliderInput("gc_stop", "Stop glucocorticoid at (day; 0 = never)", 0, 1095, 0, 7),
+      selectInput("im", "Steroid-sparing agent", c("Azathioprine" = "aza", "Mycophenolate mofetil" = "mmf", "None" = "none")),
+      sliderInput("aza_mgkg", "Azathioprine (mg/kg/day)", 0.5, 2.5, 1.5, 0.25),
+      sliderInput("mmf_g", "MMF (g/day)", 1, 3, 2, 0.5),
+      sliderInput("im_stop", "Stop steroid-sparing agent at (day; 0 = never)", 0, 1095, 0, 7),
+      checkboxInput("rtx", "Rituximab 1 g x2 (2 weeks apart)", FALSE),
+      sliderInput("rtx_d", "Rituximab start (day)", 0, 730, 182, 1),
+      checkboxInput("cirr_pk", "Portosystemic shunting (budesonide systemic F x2.5)", FALSE),
+      sliderInput("days", "Simulation length (days)", 182, 1825, 1095, 7)
     ),
-    hr(),
-    h5("  Treatment Settings", style = "color:#aaa; padding-left:15px;"),
-    checkboxInput("chk_pred", "Prednisolone", value = TRUE),
-    conditionalPanel("input.chk_pred",
-      sliderInput("dose_pred", "Prednisolone (mg/day)", 5, 80, 60, step = 5)
-    ),
-    checkboxInput("chk_aza", "Azathioprine", value = FALSE),
-    conditionalPanel("input.chk_aza",
-      sliderInput("dose_aza", "AZA (mg/day)", 25, 250, 100, step = 25),
-      selectInput("tpmt", "TPMT genotype",
-                  choices = c("Normal (WT/WT)" = 1.0,
-                              "Intermediate (WT/*3)" = 0.5,
-                              "Poor metabolizer (*3/*3)" = 0.1))
-    ),
-    checkboxInput("chk_mmf", "MMF (Mycophenolate)", value = FALSE),
-    conditionalPanel("input.chk_mmf",
-      sliderInput("dose_mmf", "MMF (mg/day)", 500, 3000, 2000, step = 500)
-    ),
-    hr(),
-    sliderInput("sim_days", "Simulation (days)", 90, 730, 365, step = 30),
-    actionButton("btn_run", "Run Simulation", icon = icon("play"),
-                 style = "width:90%; background-color:#3498DB; color:white; margin:5%")
-  ),
-
-  dashboardBody(
-    tags$head(tags$style(HTML("
-      .content-wrapper { background-color: #F5F7FA; }
-      .box { border-radius: 8px; }
-      .box-header { border-radius: 8px 8px 0 0; }
-      .value-box { border-radius: 8px; }
-    "))),
-
-    tabItems(
-      # ---- Tab 1: Patient Profile ----------------------------------------------
-      tabItem(
-        tabName = "tab_patient",
-        fluidRow(
-          box(
-            title = "Disease Overview — Autoimmune Hepatitis (AIH)", width = 12,
-            status = "primary", solidHeader = TRUE,
-            fluidRow(
-              column(6,
-                h4("Pathophysiology"),
-                p("AIH is a chronic immune-mediated liver disease characterized by interface hepatitis,
-                   autoantibodies (ANA, ASMA, LKM-1, SLA/LP), IgG hypergammaglobulinemia,
-                   and progressive hepatic fibrosis if untreated."),
-                tags$ul(
-                  tags$li(strong("Type 1 AIH:"), " ANA+ / ASMA+ (F-actin). Most common (80%). HLA-DR3/DR4."),
-                  tags$li(strong("Type 2 AIH:"), " Anti-LKM-1+ / anti-LC-1+. Younger patients. HLA-DR7."),
-                  tags$li(strong("Key cytokines:"), " IFN-γ (Th1), IL-17A (Th17), IL-21 (Tfh→B cell help), TGF-β (Treg/fibrosis)."),
-                  tags$li(strong("Treg deficiency:"), " Reduced FoxP3+ Tregs in number and function — hallmark of AIH."),
-                  tags$li(strong("Treatment target:"), " Remission = ALT <ULN + IgG normal + histological HAI <4.")
-                )
-              ),
-              column(6,
-                h4("IAIHG Simplified Score (Hennes 2008)"),
-                tableOutput("tbl_simplified_score"),
-                br(),
-                h4("Remission Criteria (IAIHG 1999/2011)"),
-                tags$ul(
-                  tags$li("ALT < upper limit of normal (ULN = 40 U/L)"),
-                  tags$li("IgG < 16 g/L (or within normal range)"),
-                  tags$li("Histology: HAI score < 4/18 (Ishak) or inactive (METAVIR)"),
-                  tags$li("All three criteria must be met simultaneously")
-                )
-              )
-            )
-          )
-        ),
-        fluidRow(
-          valueBoxOutput("vb_alt_status", width = 3),
-          valueBoxOutput("vb_igg_status", width = 3),
-          valueBoxOutput("vb_hai_status", width = 3),
-          valueBoxOutput("vb_remission_status", width = 3)
-        ),
-        fluidRow(
-          box(
-            title = "Disease Natural History — Current Patient", width = 12,
-            status = "info",
-            plotlyOutput("plt_nat_history", height = "350px")
-          )
-        )
-      ),
-
-      # ---- Tab 2: Drug PK -----------------------------------------------------
-      tabItem(
-        tabName = "tab_pk",
-        fluidRow(
-          box(
-            title = "Drug PK Parameters", width = 4, status = "primary",
-            solidHeader = TRUE,
-            h5("Prednisolone (2-CMT Oral)"),
-            tableOutput("tbl_pk_pred"),
-            hr(),
-            h5("Azathioprine → 6-TGN (Cascade)"),
-            tableOutput("tbl_pk_aza"),
-            hr(),
-            h5("MMF → MPA (1-CMT Oral)"),
-            tableOutput("tbl_pk_mmf")
-          ),
-          box(
-            title = "GR Occupancy over Time", width = 8, status = "warning",
-            solidHeader = TRUE,
-            plotlyOutput("plt_gr_occ", height = "280px"),
-            hr(),
-            plotlyOutput("plt_tgn_mpa", height = "220px")
-          )
-        ),
-        fluidRow(
-          box(
-            title = "Rituximab TMDD — B Cell Depletion Kinetics", width = 12,
-            status = "danger",
-            fluidRow(
-              column(4,
-                sliderInput("rtx_dose", "RTX Dose (mg)", 375, 1000, 1000, step = 125),
-                selectInput("rtx_schedule", "Schedule",
-                            c("1000mg × 2 (2wk apart)" = "2dose_1000",
-                              "375 mg/m² × 4 (weekly)" = "4dose_375",
-                              "Single 1000mg" = "single")),
-                br(),
-                p(style="font-size:0.9em", "Rituximab depletes CD20+ B cells via ADCC, CDC, and direct apoptosis.
-                  Recovery typically occurs at 9-12 months.")
-              ),
-              column(8, plotlyOutput("plt_rtx_pk", height = "350px"))
-            )
-          )
-        )
-      ),
-
-      # ---- Tab 3: Immune Dynamics ---------------------------------------------
-      tabItem(
-        tabName = "tab_immune",
-        fluidRow(
-          box(
-            title = "Th1 / Treg Balance — Key AIH Immune Axis", width = 6,
-            status = "danger", solidHeader = TRUE,
-            plotlyOutput("plt_th1_treg", height = "350px")
-          ),
-          box(
-            title = "B Cells & Autoantibody Titers", width = 6,
-            status = "warning", solidHeader = TRUE,
-            plotlyOutput("plt_bcell_ab", height = "350px")
-          )
-        ),
-        fluidRow(
-          box(
-            title = "Cytokine Profiles (IFN-γ, TGF-β)", width = 6,
-            status = "info", solidHeader = TRUE,
-            plotlyOutput("plt_cytokines", height = "300px")
-          ),
-          box(
-            title = "Combined Immunosuppression (%)", width = 6,
-            status = "success", solidHeader = TRUE,
-            plotlyOutput("plt_combined_suppress", height = "300px"),
-            p(style="font-size:0.85em; color:#666;",
-              "Combined T cell suppression reflects additive effects of GR occupancy (prednisolone),
-              6-TGN (azathioprine), and MPA (MMF). Maximum achievable suppression is capped at 98%.")
-          )
-        )
-      ),
-
-      # ---- Tab 4: Hepatic Endpoints ------------------------------------------
-      tabItem(
-        tabName = "tab_hepatic",
-        fluidRow(
-          box(
-            title = "Serum ALT — Primary Efficacy Endpoint", width = 8,
-            status = "primary", solidHeader = TRUE,
-            plotlyOutput("plt_alt", height = "350px")
-          ),
-          box(
-            title = "Response Summary", width = 4,
-            status = "success", solidHeader = TRUE,
-            h5("At current simulation endpoint:"),
-            tableOutput("tbl_response_summary"),
-            br(),
-            p(strong("Response Definitions:")),
-            tags$ul(
-              tags$li(strong("Complete:"), " ALT <ULN + IgG normal"),
-              tags$li(strong("Partial:"), " ALT <3×ULN, improvement ≥50%"),
-              tags$li(strong("Failure:"), " <Partial response at 2 years"),
-              tags$li(strong("Relapse:"), " ALT >3×ULN after remission")
-            )
-          )
-        ),
-        fluidRow(
-          box(
-            title = "Serum IgG (Disease Activity Biomarker)", width = 6,
-            status = "warning", solidHeader = TRUE,
-            plotlyOutput("plt_igg", height = "300px")
-          ),
-          box(
-            title = "Histological Activity Index (HAI Proxy)", width = 6,
-            status = "info", solidHeader = TRUE,
-            plotlyOutput("plt_hai", height = "300px"),
-            p(style="font-size:0.85em; color:#666;",
-              "HAI (Histological Activity Index) approximated from hepatocellular damage model.
-              Remission requires HAI < 4/18 (Ishak grading).")
-          )
-        )
-      ),
-
-      # ---- Tab 5: Scenario Comparison -----------------------------------------
-      tabItem(
-        tabName = "tab_compare",
-        fluidRow(
-          box(
-            title = "Multi-Scenario ALT Comparison", width = 12,
-            status = "primary", solidHeader = TRUE,
-            plotlyOutput("plt_scenario_alt", height = "400px")
-          )
-        ),
-        fluidRow(
-          box(
-            title = "Scenario Results at Key Timepoints", width = 12,
-            status = "info",
-            DTOutput("tbl_scenario_compare")
-          )
-        )
-      ),
-
-      # ---- Tab 6: Biomarker Tracker -------------------------------------------
-      tabItem(
-        tabName = "tab_biomark",
-        fluidRow(
-          box(
-            title = "Biomarker Dashboard", width = 12,
-            status = "primary", solidHeader = TRUE,
-            fluidRow(
-              column(4,
-                plotlyOutput("plt_bm_alt", height = "200px"),
-                br(),
-                plotlyOutput("plt_bm_autoab", height = "200px")
-              ),
-              column(4,
-                plotlyOutput("plt_bm_igg", height = "200px"),
-                br(),
-                plotlyOutput("plt_bm_th1treg", height = "200px")
-              ),
-              column(4,
-                plotlyOutput("plt_bm_ifng", height = "200px"),
-                br(),
-                plotlyOutput("plt_bm_dmg", height = "200px")
-              )
-            )
-          )
-        ),
-        fluidRow(
-          box(
-            title = "Downloadable Simulation Data", width = 12,
-            status = "secondary",
-            DTOutput("tbl_sim_data"),
-            br(),
-            downloadButton("dl_csv", "Download CSV", class = "btn-primary")
-          )
-        )
-      )
+    mainPanel(width = 9,
+      tabsetPanel(
+        tabPanel("Patient",
+          fluidRow(column(5, h4("Untreated state at diagnosis"), tableOutput("profile")),
+                   column(7, plotOutput("p_overview", height = 380)))),
+        tabPanel("PK",
+          p("Oral drugs are simulated as once-daily doses for the first 14 days to show the PK profile ",
+            "(the disease simulations use daily-average input)."),
+          plotOutput("p_pk", height = 460), tableOutput("pk_tab")),
+        tabPanel("Immunology",
+          plotOutput("p_imm", height = 460), plotOutput("p_drug", height = 300)),
+        tabPanel("Liver & fibrosis",
+          plotOutput("p_liver", height = 420), plotOutput("p_fib", height = 300)),
+        tabPanel("Clinical endpoints",
+          p("Complete biochemical response (CBR, IAIHG 2022): ALT and AST <= 40 U/L and IgG <= 16 g/L."),
+          tableOutput("clin_tab"), plotOutput("p_resp", height = 260)),
+        tabPanel("Scenario comparison",
+          actionButton("run_sc", "Run the 10 reference scenarios (3 years)"),
+          plotOutput("p_sc", height = 430), tableOutput("sc_tab")),
+        tabPanel("Biomarkers",
+          plotOutput("p_bio", height = 460), tableOutput("bio_tab")),
+        tabPanel("Cohort & calibration",
+          p("Runs the full calibration suite (virtual populations of 400 patients, ~40 s)."),
+          actionButton("run_cal", "Run calibration"),
+          tableOutput("cal_sum"), plotOutput("p_cal", height = 620), tableOutput("cal_tab")),
+        tabPanel("About",
+          h4("Model"),
+          p("26 ODE states in days: prednisolone, budesonide (portal + systemic), hepatic and systemic glucocorticoid ",
+            "effect compartments, azathioprine -> 6-MP -> RBC 6-TGN with TPMT-dependent partitioning, MMF -> MPA, ",
+            "rituximab 2-compartment; autoreactive effector and tissue-resident memory T cells (bistable expansion), ",
+            "Tregs, CD20+ B cells, plasma cells, autoantibody titre, IgG, necro-inflammation, hepatocyte mass, ALT, AST, ",
+            "activated stellate cells and fibrosis."),
+          p("See README.md, aih_validation_report.md and aih_calibration.csv for sources, checks and limitations. ",
+            "Research and teaching use only; not for clinical decisions.")))
     )
   )
 )
 
-# ---- SERVER -------------------------------------------------------------------
 server <- function(input, output, session) {
 
-  # Reactive simulation
-  sim_results <- eventReactive(input$btn_run, {
-    params <- default_params
-    params$FLAG_PRED <- as.integer(input$chk_pred)
-    params$FLAG_AZA  <- as.integer(input$chk_aza)
-    params$FLAG_MMF  <- as.integer(input$chk_mmf)
-    params$PRED_DOSE <- if (input$chk_pred) input$dose_pred else 0
-    params$AZA_DOSE  <- if (input$chk_aza)  input$dose_aza  else 0
-    params$MMF_DOSE  <- if (input$chk_mmf)  input$dose_mmf  else 0
-    params$TPMT_act  <- if (input$chk_aza)  as.numeric(input$tpmt) else 1.0
-    params$sim_days  <- input$sim_days
-    run_aih_sim(params)
-  }, ignoreNULL = FALSE)
-
-  # Untreated baseline (for comparison)
-  untreated_sim <- reactive({
-    params <- default_params
-    params$FLAG_PRED <- 0; params$FLAG_AZA <- 0; params$FLAG_MMF <- 0
-    params$sim_days <- input$sim_days
-    run_aih_sim(params)
-  })
-
-  # ---- Tab 1 Outputs ---------------------------------------------------------
-  output$tbl_simplified_score <- renderTable({
-    data.frame(
-      Variable   = c("ANA or ASMA ≥1:40", "ANA or ASMA ≥1:80", "Anti-LKM-1 ≥1:40",
-                     "Anti-SLA/LP positive", "IgG > ULN", "IgG > 1.1×ULN",
-                     "Histology (typical)", "Histology (compatible)", "No viral hepatitis"),
-      Points = c("+1", "+2", "+2", "+2", "+1", "+2", "+2", "+1", "+2"),
-      Threshold = c("≥6 pts: Probable AIH", "", "≥7 pts: Definite AIH", "", "", "", "", "", "")
-    )
-  }, striped = TRUE, hover = TRUE)
-
-  end_values <- reactive({
-    df <- sim_results()
-    if (is.null(df)) return(NULL)
-    tail(df, 1)
-  })
-
-  output$vb_alt_status <- renderValueBox({
-    ev <- end_values()
-    val <- if (is.null(ev)) "—" else round(ev$ALT, 1)
-    color <- if (!is.null(ev) && ev$ALT < 40) "green" else "red"
-    valueBox(paste(val, "U/L"), "Serum ALT", icon = icon("vial"), color = color)
-  })
-
-  output$vb_igg_status <- renderValueBox({
-    ev <- end_values()
-    igg <- if (is.null(ev)) NA else ev$IgG
-    color <- if (!is.null(ev) && !is.null(igg) && igg < 16) "green" else "yellow"
-    valueBox(paste(round(igg, 1), "g/L"), "Serum IgG", icon = icon("shield-alt"), color = color)
-  })
-
-  output$vb_hai_status <- renderValueBox({
-    ev <- end_values()
-    hai <- if (is.null(ev)) NA else ev$HAI
-    color <- if (!is.null(ev) && !is.null(hai) && hai < 4) "green" else "orange"
-    valueBox(round(hai, 1), "HAI Score", icon = icon("chart-line"), color = color)
-  })
-
-  output$vb_remission_status <- renderValueBox({
-    ev <- end_values()
-    in_remission <- !is.null(ev) &&
-      ev$ALT < 40 && !is.null(ev$IgG) && ev$IgG < 16 && !is.null(ev$HAI) && ev$HAI < 4
-    valueBox(if (in_remission) "YES" else "NO",
-             "Remission", icon = icon(if (in_remission) "check-circle" else "times-circle"),
-             color = if (in_remission) "green" else "red")
-  })
-
-  output$plt_nat_history <- renderPlotly({
-    df  <- sim_results()
-    unt <- untreated_sim()
-    if (is.null(df) || is.null(unt)) return(NULL)
-    plot_ly() %>%
-      add_lines(data = unt, x = ~time_days, y = ~ALT, name = "Untreated",
-                line = list(color = "#E74C3C", dash = "dash")) %>%
-      add_lines(data = df,  x = ~time_days, y = ~ALT, name = "Current Treatment",
-                line = list(color = "#2ECC71")) %>%
-      add_hline(y = 40, line = list(color = "gray", dash = "dot")) %>%
-      layout(title = "ALT: Current Treatment vs Untreated",
-             xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "ALT (U/L)"),
-             legend = list(orientation = "h"))
-  })
-
-  # ---- Tab 2: Drug PK --------------------------------------------------------
-  output$tbl_pk_pred <- renderTable({
-    data.frame(
-      Parameter = c("Bioavailability", "Vd central", "t½", "Clearance", "GR affinity"),
-      Value = c("85%", "25 L", "~2.5h", "7.5 L/h", "Kd ~0.7 μg/mL")
-    )
-  }, bordered = TRUE)
-
-  output$tbl_pk_aza <- renderTable({
-    data.frame(
-      Parameter = c("Bioavailability", "6-TGN t½", "Therapeutic range", "Toxic range", "TPMT"],
-      Value = c("47%", "~5 days", "235-450 pmol/8e8", ">450 pmol", "Normal/Hetero/Defic")
-    )
-  }, bordered = TRUE)
-
-  output$tbl_pk_mmf <- renderTable({
-    data.frame(
-      Parameter = c("Bioavail (MPA)", "MPA Vd", "MPA t½", "IMPDH IC50", "Target AUC"),
-      Value = c("~94%", "100 L", "~16h", "~0.3 μM", "30-60 mg·h/L")
-    )
-  }, bordered = TRUE)
-
-  output$plt_gr_occ <- renderPlotly({
-    df <- sim_results()
-    if (is.null(df)) return(NULL)
-    plot_ly(df, x = ~time_days, y = ~GR_OCC * 100, type = "scatter", mode = "lines",
-            line = list(color = "#E74C3C", width = 2)) %>%
-      layout(title = "GR Occupancy (%)", xaxis = list(title = "Days"),
-             yaxis = list(title = "GR Occupancy (%)", range = c(0, 100)))
-  })
-
-  output$plt_tgn_mpa <- renderPlotly({
-    df <- sim_results()
-    if (is.null(df)) return(NULL)
-    plot_ly() %>%
-      add_lines(data = df, x = ~time_days, y = ~TGN, name = "6-TGN (pmol)",
-                line = list(color = "#3498DB")) %>%
-      add_hline(y = 235, line = list(color = "green", dash = "dot"),
-                annotation = list(text = "Min therapeutic")) %>%
-      add_hline(y = 450, line = list(color = "red", dash = "dot"),
-                annotation = list(text = "Toxic threshold")) %>%
-      layout(title = "6-TGN Intracellular Level",
-             xaxis = list(title = "Days"),
-             yaxis = list(title = "6-TGN (pmol / 8×10⁸ RBC)"))
-  })
-
-  output$plt_rtx_pk <- renderPlotly({
-    # Simple B cell depletion kinetics for rituximab illustration
-    t <- seq(0, 365, 1)
-    # Bi-exponential approximation
-    CD20_1000 <- 100 * (0.05 + 0.95 * exp(-0.015 * t))
-    CD20_375  <- 100 * (0.10 + 0.90 * exp(-0.012 * t))
-    plot_ly() %>%
-      add_lines(x = t, y = CD20_1000, name = "1000mg × 2", line = list(color = "#9B59B6")) %>%
-      add_lines(x = t, y = CD20_375,  name = "375mg × 4", line = list(color = "#1ABC9C")) %>%
-      add_hline(y = 5, line = list(dash = "dot", color = "gray")) %>%
-      layout(title = "CD20+ B Cell Count — Rituximab Kinetics",
-             xaxis = list(title = "Days"), yaxis = list(title = "B cells (% of baseline)"),
-             legend = list(orientation = "h"))
-  })
-
-  # ---- Tab 3: Immune Dynamics ------------------------------------------------
-  output$plt_th1_treg <- renderPlotly({
-    df <- sim_results()
-    if (is.null(df)) return(NULL)
-    plot_ly() %>%
-      add_lines(data = df, x = ~time_days, y = ~TH1, name = "Th1 Cells",
-                line = list(color = "#E74C3C", width = 2)) %>%
-      add_lines(data = df, x = ~time_days, y = ~TREG, name = "Treg Cells",
-                line = list(color = "#2ECC71", width = 2)) %>%
-      layout(title = "Th1 / Treg Balance",
-             xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Cell count (AU)"),
-             legend = list(orientation = "h"))
-  })
-
-  output$plt_bcell_ab <- renderPlotly({
-    df <- sim_results()
-    if (is.null(df)) return(NULL)
-    plot_ly() %>%
-      add_lines(data = df, x = ~time_days, y = ~BCELL, name = "B Cells",
-                line = list(color = "#F39C12", width = 2)) %>%
-      add_lines(data = df, x = ~time_days, y = ~AUTOAB, name = "Autoantibody Titer",
-                line = list(color = "#9B59B6", width = 2)) %>%
-      layout(title = "B Cells & Autoantibody Dynamics",
-             xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Count / Titer (AU)"),
-             legend = list(orientation = "h"))
-  })
-
-  output$plt_cytokines <- renderPlotly({
-    df <- sim_results()
-    if (is.null(df)) return(NULL)
-    plot_ly() %>%
-      add_lines(data = df, x = ~time_days, y = ~IFNG, name = "IFN-γ",
-                line = list(color = "#E74C3C")) %>%
-      add_lines(data = df, x = ~time_days, y = ~TGFB, name = "TGF-β",
-                line = list(color = "#2ECC71")) %>%
-      layout(title = "Key Cytokine Profiles",
-             xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Concentration (AU)"),
-             legend = list(orientation = "h"))
-  })
-
-  output$plt_combined_suppress <- renderPlotly({
-    df <- sim_results()
-    if (is.null(df)) return(NULL)
-    # Recalculate combined suppress from GR_OCC, TGN, MPA
-    df2 <- df %>%
-      mutate(
-        GR_eff  = 0.95 * GR_OCC / (0.15 + GR_OCC),
-        TGN_eff = 0.90 * TGN / (200 + TGN),
-        MPA_eff = 0.80 * MPA / (1.5 + MPA),
-        combined = (1 - (1 - GR_eff) * (1 - TGN_eff) * (1 - MPA_eff)) * 100
-      )
-    plot_ly() %>%
-      add_lines(data = df2, x = ~time_days, y = ~GR_eff * 100, name = "GR (Pred/BUD)",
-                line = list(color = "#E74C3C", dash = "dash")) %>%
-      add_lines(data = df2, x = ~time_days, y = ~TGN_eff * 100, name = "6-TGN (AZA)",
-                line = list(color = "#3498DB", dash = "dash")) %>%
-      add_lines(data = df2, x = ~time_days, y = ~MPA_eff * 100, name = "MPA (MMF)",
-                line = list(color = "#9B59B6", dash = "dash")) %>%
-      add_lines(data = df2, x = ~time_days, y = ~combined, name = "Combined",
-                line = list(color = "#2ECC71", width = 2.5)) %>%
-      layout(title = "Immunosuppression Decomposition",
-             xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Suppression (%)", range = c(0, 100)),
-             legend = list(orientation = "h"))
-  })
-
-  # ---- Tab 4: Hepatic Endpoints ----------------------------------------------
-  output$plt_alt <- renderPlotly({
-    df  <- sim_results()
-    unt <- untreated_sim()
-    if (is.null(df)) return(NULL)
-    p <- plot_ly() %>%
-      add_lines(data = df, x = ~time_days, y = ~ALT, name = "Treated",
-                line = list(color = "#2ECC71", width = 2.5))
-    if (!is.null(unt))
-      p <- p %>% add_lines(data = unt, x = ~time_days, y = ~ALT, name = "Untreated",
-                            line = list(color = "#E74C3C", dash = "dot"))
-    p %>% add_hline(y = 40, line = list(color = "gray", dash = "dash")) %>%
-      layout(title = "Serum ALT over Time",
-             xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "ALT (U/L)"),
-             annotations = list(x = 50, y = 42, text = "ULN = 40 U/L",
-                                showarrow = FALSE, font = list(size = 11)))
-  })
-
-  output$tbl_response_summary <- renderTable({
-    df <- sim_results()
-    if (is.null(df)) return(data.frame(Metric = "No simulation", Value = "—"))
-    ev <- tail(df, 1)
-    igg_val <- if (!is.null(ev$IgG)) round(ev$IgG, 1) else "N/A"
-    hai_val <- if (!is.null(ev$HAI)) round(ev$HAI, 1) else "N/A"
-    resp <- if (!is.null(ev$ALT) && ev$ALT < 40 && !is.null(ev$IgG) && ev$IgG < 16 &&
-                !is.null(ev$HAI) && ev$HAI < 4) {
-      "Complete Remission"
-    } else if (!is.null(ev$ALT) && ev$ALT < 120) {
-      "Partial Response"
-    } else {
-      "Insufficient Response"
-    }
-    data.frame(
-      Metric = c("ALT (U/L)", "IgG (g/L)", "HAI Score", "Response"),
-      Value  = c(round(ev$ALT, 1), igg_val, hai_val, resp)
-    )
-  }, striped = TRUE)
-
-  output$plt_igg <- renderPlotly({
-    df <- sim_results()
-    if (is.null(df)) return(NULL)
-    plot_ly(df, x = ~time_days, y = ~IgG, type = "scatter", mode = "lines",
-            line = list(color = "#F39C12", width = 2)) %>%
-      add_hline(y = 16, line = list(color = "gray", dash = "dash")) %>%
-      layout(title = "Serum IgG", xaxis = list(title = "Days"),
-             yaxis = list(title = "IgG (g/L)"))
-  })
-
-  output$plt_hai <- renderPlotly({
-    df <- sim_results()
-    if (is.null(df)) return(NULL)
-    plot_ly(df, x = ~time_days, y = ~HAI, type = "scatter", mode = "lines",
-            line = list(color = "#9B59B6", width = 2)) %>%
-      add_hline(y = 4, line = list(color = "green", dash = "dot")) %>%
-      layout(title = "HAI Score (Proxy)", xaxis = list(title = "Days"),
-             yaxis = list(title = "HAI Score (0-18)", range = c(0, 18)),
-             annotations = list(x = 50, y = 4.5, text = "Remission threshold",
-                                showarrow = FALSE))
-  })
-
-  # ---- Tab 5: Scenario Comparison --------------------------------------------
-  all_scenarios_sim <- reactive({
-    scenarios <- list(
-      list(name = "Untreated",         params = list(FLAG_PRED=0, FLAG_AZA=0, FLAG_MMF=0)),
-      list(name = "Pred Mono",         params = list(FLAG_PRED=1, FLAG_AZA=0, PRED_DOSE=60)),
-      list(name = "Pred+AZA (SoC)",    params = list(FLAG_PRED=1, FLAG_AZA=1, PRED_DOSE=60, AZA_DOSE=150)),
-      list(name = "BUD+AZA",           params = list(FLAG_PRED=0, FLAG_BUD=1, FLAG_AZA=1, PRED_DOSE=9, AZA_DOSE=150)),
-      list(name = "Pred+MMF",          params = list(FLAG_PRED=1, FLAG_MMF=1, PRED_DOSE=60, MMF_DOSE=2000)),
-      list(name = "RTX+Pred (refract)",params = list(FLAG_PRED=1, FLAG_RTX=1, PRED_DOSE=40))
-    )
-    purrr::map_dfr(scenarios, function(s) {
-      p <- modifyList(default_params, c(s$params, list(sim_days = input$sim_days)))
-      df <- run_aih_sim(p)
-      if (!is.null(df)) df %>% mutate(scenario = s$name)
-    })
-  })
-
-  scenario_colors_shiny <- c(
-    "Untreated"         = "#E74C3C",
-    "Pred Mono"         = "#E67E22",
-    "Pred+AZA (SoC)"    = "#2ECC71",
-    "BUD+AZA"           = "#3498DB",
-    "Pred+MMF"          = "#9B59B6",
-    "RTX+Pred (refract)"= "#1ABC9C"
-  )
-
-  output$plt_scenario_alt <- renderPlotly({
-    df <- all_scenarios_sim()
-    if (nrow(df) == 0) return(NULL)
-    scens <- unique(df$scenario)
-    p <- plot_ly()
-    for (sc in scens) {
-      dsc <- df %>% filter(scenario == sc)
-      p <- p %>% add_lines(data = dsc, x = ~time_days, y = ~ALT, name = sc,
-                            line = list(color = scenario_colors_shiny[sc], width = 2))
-    }
-    p %>% add_hline(y = 40, line = list(color = "gray", dash = "dash")) %>%
-      layout(title = "Serum ALT — All Scenarios",
-             xaxis = list(title = "Time (days)"), yaxis = list(title = "ALT (U/L)"),
-             legend = list(orientation = "h", x = 0, y = -0.25))
-  })
-
-  output$tbl_scenario_compare <- renderDT({
-    df <- all_scenarios_sim()
-    if (nrow(df) == 0) return(NULL)
-    df %>%
-      filter(time_days %in% c(0, 30, 90, 180, 365, min(730, input$sim_days))) %>%
-      select(scenario, time_days, ALT, IgG, HAI, Th1_Treg_ratio) %>%
-      mutate(across(where(is.numeric), round, 2)) %>%
-      rename(Scenario = scenario, `Day` = time_days, `ALT (U/L)` = ALT,
-             `IgG (g/L)` = IgG, `HAI Score` = HAI, `Th1/Treg` = Th1_Treg_ratio) %>%
-      datatable(options = list(pageLength = 20, scrollX = TRUE),
-                rownames = FALSE, class = "cell-border stripe hover")
-  })
-
-  # ---- Tab 6: Biomarker Tracker -----------------------------------------------
-  mk_bioplot <- function(df, yvar, ylab, color, hline = NULL) {
-    if (is.null(df)) return(NULL)
-    p <- plot_ly(df, x = ~time_days, y = as.formula(paste0("~", yvar)),
-                 type = "scatter", mode = "lines",
-                 line = list(color = color, width = 2)) %>%
-      layout(xaxis = list(title = "Days"), yaxis = list(title = ylab),
-             title = ylab, margin = list(t = 30))
-    if (!is.null(hline)) p <- p %>% add_hline(y = hline, line = list(dash = "dot", color = "gray"))
+  par_r <- reactive({
+    p <- aih_ref_par()
+    p$WT <- input$wt; p$DRV <- input$drv; p$GS <- input$gs; p$AS <- input$as
+    p$TPMT <- as.numeric(input$tpmt); p$TH <- input$th / 1000
+    if (input$cirr_pk) p$FB <- 0.30
     p
+  })
+  x0_r <- reactive(aih_steady(par_r(), fib = input$fib))
+
+  ev_fun <- function(bolus_days = 0) {
+    end <- input$days
+    gstop <- if (input$gc_stop > 0) input$gc_stop else end
+    istop <- if (input$im_stop > 0) input$im_stop else end
+    b <- bolus_days > 0
+    if (b) { gstop <- min(gstop, bolus_days); istop <- min(istop, bolus_days) }
+    gc <- switch(input$gc,
+      easl  = aih_pred(0, "easl", gstop, 5, bolus = b),
+      manns = aih_pred(0, "manns", gstop, 10, bolus = b),
+      mono  = aih_pred(0, "mono", gstop, 20, bolus = b),
+      bud   = aih_bud(0, gstop, bolus = b),
+      none  = NULL)
+    im <- switch(input$im,
+      aza  = if (istop > 14) aih_aza(14, input$aza_mgkg, input$wt, istop - 14, bolus = b),
+      mmf  = aih_mmf(0, input$mmf_g, istop, bolus = b),
+      none = NULL)
+    .cmb(list(gc, im, if (input$rtx && (!b || input$rtx_d <= bolus_days)) aih_rtx(input$rtx_d)))
   }
 
-  output$plt_bm_alt    <- renderPlotly(mk_bioplot(sim_results(), "ALT",    "ALT (U/L)",    "#E74C3C", 40))
-  output$plt_bm_autoab <- renderPlotly(mk_bioplot(sim_results(), "AUTOAB", "AutoAb Titer", "#9B59B6", 50))
-  output$plt_bm_igg    <- renderPlotly(mk_bioplot(sim_results(), "IgG",    "IgG (g/L)",    "#F39C12", 16))
-  output$plt_bm_th1treg<- renderPlotly(mk_bioplot(sim_results(), "Th1_Treg_ratio", "Th1/Treg Ratio", "#E67E22"))
-  output$plt_bm_ifng   <- renderPlotly(mk_bioplot(sim_results(), "IFNG",   "IFN-γ (AU)",   "#3498DB"))
-  output$plt_bm_dmg    <- renderPlotly(mk_bioplot(sim_results(), "DMG",    "Hepatocyte Damage (AU)", "#1ABC9C"))
+  sims <- reactive({
+    u <- aih_run(par_r(), init = x0_r(), end = input$days, delta = 1); u$arm <- "Untreated"
+    e <- ev_fun()
+    t <- aih_run(par_r(), events = e, init = x0_r(), end = input$days, delta = 1); t$arm <- "Treated"
+    rbind(u, t)
+  })
+  trt <- reactive({ s <- sims(); s[s$arm == "Treated", ] })
 
-  output$tbl_sim_data <- renderDT({
-    df <- sim_results()
-    if (is.null(df)) return(NULL)
-    df %>%
-      select(time_days, GR_OCC, TGN, MPA, TH1, TREG, BCELL, AUTOAB, IFNG, TGFB, DMG, ALT, IgG, HAI) %>%
-      mutate(across(where(is.numeric), round, 3)) %>%
-      datatable(options = list(pageLength = 10, scrollX = TRUE),
-                rownames = FALSE, class = "cell-border stripe")
+  output$profile <- renderTable({
+    u <- sims(); u <- u[u$arm == "Untreated", ][1, ]
+    data.frame(Item = c("ALT (U/L)", "AST (U/L)", "IgG (g/L)", "Autoantibody titre (rel.)", "Hepatocyte mass (%)",
+                        "Fibrosis stage", "Liver stiffness (kPa)", "Bilirubin (mg/dL)", "Albumin (g/dL)", "Treg (rel.)"),
+               Value = c(sprintf("%.0f (%.1f x ULN)", u$ALT, u$ALT_X), sprintf("%.0f", u$AST), sprintf("%.1f", u$IGG),
+                         sprintf("%.2f", u$AAB), sprintf("%.0f", 100 * u$HEP), sprintf("%.1f", u$FIB), sprintf("%.1f", u$LSM),
+                         sprintf("%.2f", u$BILI), sprintf("%.2f", u$ALB), sprintf("%.2f", u$TR)))
+  })
+  output$p_overview <- renderPlot({
+    d <- long(sims(), c("ALT", "AST", "IGG", "FIB"), c("ALT (U/L)", "AST (U/L)", "IgG (g/L)", "Fibrosis stage"))
+    ggplot(d, aes(time, value, colour = arm)) + geom_line(linewidth = 0.9) + facet_wrap(~var, scales = "free_y") +
+      scale_colour_manual(values = pal) + labs(x = "Day", y = NULL, colour = NULL) + theme_aih
   })
 
-  output$dl_csv <- downloadHandler(
-    filename = function() paste0("aih_qsp_simulation_", Sys.Date(), ".csv"),
-    content  = function(file) {
-      df <- sim_results()
-      if (!is.null(df)) write.csv(df, file, row.names = FALSE)
-    }
-  )
+  pk_r <- reactive({
+    e <- ev_fun(bolus_days = 14)
+    if (is.null(e)) return(NULL)
+    aih_run(par_r(), events = e, init = x0_r(), end = 28, delta = 1 / 24)
+  })
+  output$p_pk <- renderPlot({
+    s <- pk_r(); validate(need(!is.null(s), "No drug selected."))
+    s$arm <- "Treated"
+    d <- long(s, c("C_PRED", "C_BUD", "C_LIVGC", "TGN", "C_MPA", "C_RTX"),
+              c("Prednisolone (mg/L)", "Budesonide systemic (ug/L)", "Hepatic GC exposure (pred-eq mg/L)",
+                "RBC 6-TGN (pmol/8e8)", "MPA (mg/L)", "Rituximab (mg/L)"))
+    ggplot(d, aes(time, value)) + geom_line(colour = pal["Treated"]) + facet_wrap(~var, scales = "free_y", ncol = 3) +
+      labs(x = "Day", y = NULL) + theme_aih
+  })
+  output$pk_tab <- renderTable({
+    s <- trt()
+    data.frame(Quantity = c("Hepatic GC effect (pred-eq mg/L)", "Systemic GC effect (pred-eq mg/L)", "RBC 6-TGN (pmol/8e8)",
+                            "MPA, daily average (mg/L)", "Rituximab (mg/L)"),
+               Max = signif(c(max(s$GCE), max(s$GCS), max(s$TGN), max(s$C_MPA), max(s$C_RTX)), 3),
+               `Value at end` = signif(c(tail(s$GCE, 1), tail(s$GCS, 1), tail(s$TGN, 1), tail(s$C_MPA, 1), tail(s$C_RTX, 1)), 3),
+               check.names = FALSE)
+  })
+
+  output$p_imm <- renderPlot({
+    d <- long(sims(), c("AT", "TM", "TR", "BN", "PCL", "AAB"),
+              c("Autoreactive effector T cells", "Tissue-resident memory T cells", "Tregs", "CD20+ B cells (% normal)",
+                "Plasma-cell activity", "Autoantibody titre"))
+    ggplot(d, aes(time, value, colour = arm)) + geom_line() + facet_wrap(~var, scales = "free_y", ncol = 3) +
+      scale_colour_manual(values = pal) + labs(x = "Day", y = NULL, colour = NULL) + theme_aih
+  })
+  output$p_drug <- renderPlot({
+    s <- trt()
+    d <- rbind(data.frame(time = s$time, var = "Glucocorticoid (hepatic)", value = s$E_GC),
+               data.frame(time = s$time, var = "6-TGN", value = s$E_AZA),
+               data.frame(time = s$time, var = "MPA", value = s$E_MPA),
+               data.frame(time = s$time, var = "Combined inhibition of T-cell expansion", value = s$SUPPR))
+    ggplot(d, aes(time, value, colour = var)) + geom_line() + labs(x = "Day", y = "Effect (0-1)", colour = NULL) + theme_aih
+  })
+
+  output$p_liver <- renderPlot({
+    d <- long(sims(), c("INF", "HEP", "ALT", "AST"), c("Necro-inflammatory activity", "Hepatocyte mass (fraction)",
+                                                     "ALT (U/L)", "AST (U/L)"))
+    ggplot(d, aes(time, value, colour = arm)) + geom_line() + facet_wrap(~var, scales = "free_y") +
+      scale_colour_manual(values = pal) + labs(x = "Day", y = NULL, colour = NULL) + theme_aih
+  })
+  output$p_fib <- renderPlot({
+    d <- long(sims(), c("HSC", "FIB", "LSM"), c("Activated stellate cells", "Fibrosis stage (0-4)", "Liver stiffness (kPa)"))
+    ggplot(d, aes(time, value, colour = arm)) + geom_line() + facet_wrap(~var, scales = "free_y") +
+      scale_colour_manual(values = pal) + labs(x = "Day", y = NULL, colour = NULL) + theme_aih
+  })
+
+  output$clin_tab <- renderTable({
+    s <- trt(); at <- function(t) which.min(abs(s$time - t))
+    tt <- c(28, 56, 91, 182, 365, 730, 1095, 1825); tt <- tt[tt <= input$days]
+    data.frame(Day = tt, ALT = round(s$ALT[sapply(tt, at)]), AST = round(s$AST[sapply(tt, at)]),
+               IgG = round(s$IGG[sapply(tt, at)], 1),
+               `AST fall from baseline (%)` = round(100 * (1 - s$AST[sapply(tt, at)] / s$AST[1])),
+               CBR = ifelse(s$CBR[sapply(tt, at)] == 1, "yes", "no"),
+               `Fibrosis stage` = round(s$FIB[sapply(tt, at)], 2), check.names = FALSE)
+  })
+  output$p_resp <- renderPlot({
+    s <- trt()
+    ggplot(s, aes(time, CBR)) + geom_step(colour = pal["Treated"]) +
+      scale_y_continuous(breaks = 0:1, labels = c("no", "yes")) +
+      labs(x = "Day", y = "Complete biochemical response") + theme_aih
+  })
+
+  sc <- eventReactive(input$run_sc, aih_scenarios(end = 1095, delta = 3))
+  output$p_sc <- renderPlot({
+    s <- sc()
+    ggplot(s, aes(time, ALT, colour = factor(sid))) + geom_line() + geom_hline(yintercept = 40, linetype = "dashed") +
+      scale_y_log10() + labs(x = "Day", y = "ALT (U/L, log scale)", colour = "Scenario") + theme_aih
+  })
+  output$sc_tab <- renderTable(aih_scenario_summary(sc())[, c("sid", "scenario", "ALT_0", "ALT_w4", "ALT_m6", "ALT_m12",
+                                                              "ALT_m36", "IgG_m6", "first_CBR_day", "Fib_m36", "LSM_m36",
+                                                              "GC_systemic_m3")])
+
+  output$p_bio <- renderPlot({
+    d <- long(sims(), c("ALT", "AST", "IGG", "LSM", "BILI", "ALB"),
+              c("ALT (U/L)", "AST (U/L)", "IgG (g/L)", "Liver stiffness (kPa)", "Bilirubin (mg/dL)", "Albumin (g/dL)"))
+    ggplot(d, aes(time, value, colour = arm)) + geom_line() + facet_wrap(~var, scales = "free_y", ncol = 3) +
+      scale_colour_manual(values = pal) + labs(x = "Day", y = NULL, colour = NULL) + theme_aih
+  })
+  output$bio_tab <- renderTable({
+    s <- trt(); at <- function(t) which.min(abs(s$time - t)); tt <- c(0, 28, 91, 182, 365); tt <- tt[tt <= input$days]
+    data.frame(Day = tt, `ALT x ULN` = round(s$ALT_X[sapply(tt, at)], 2), `AST x ULN` = round(s$AST_X[sapply(tt, at)], 2),
+               `IgG x ULN` = round(s$IGG_X[sapply(tt, at)], 2), `Liver stiffness` = round(s$LSM[sapply(tt, at)], 1),
+               `6-TGN` = round(s$TGN[sapply(tt, at)]), `Systemic GC index` = round(s$GCSE[sapply(tt, at)], 2),
+               check.names = FALSE)
+  })
+
+  cal <- eventReactive(input$run_cal, aih_validate(write = FALSE))
+  output$cal_sum <- renderTable({
+    ck <- cal()$checks
+    ty <- c("structural", "fitted", "held-out", "falsifier")
+    data.frame(Type = c(ty, "all"),
+               Pass = c(sapply(ty, function(t) sum(ck$pass[ck$type == t])), sum(ck$pass)),
+               Total = c(sapply(ty, function(t) sum(ck$type == t)), nrow(ck)))
+  })
+  output$p_cal <- renderPlot({
+    ck <- cal()$checks; ck <- ck[grepl("Cohort", ck$area), ]
+    ck$lab <- substr(ck$target, 1, 70)
+    ggplot(ck, aes(y = lab)) + geom_errorbarh(aes(xmin = lower, xmax = upper), height = 0.3, colour = "grey50") +
+      geom_point(aes(x = model, colour = pass), size = 2) + facet_wrap(~area, scales = "free", ncol = 3) +
+      scale_colour_manual(values = c(`TRUE` = "#1F6FB2", `FALSE` = "#B0413E")) +
+      labs(x = "Model vs accepted range", y = NULL, colour = "Pass") + theme_aih + theme(axis.text.y = element_text(size = 7))
+  })
+  output$cal_tab <- renderTable(cal()$checks)
 }
 
 shinyApp(ui, server)
