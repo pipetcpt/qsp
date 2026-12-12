@@ -1,185 +1,65 @@
-# 무증상 고요산혈증 (Asymptomatic Hyperuricemia, AHY)
-## QSP Disease Model — 정량적 시스템 약리학 모델
+# 무증상 고요산혈증 (Asymptomatic Hyperuricemia, AHU)
+## QSP Disease Model — 정량적 시스템 약리학 모델 (v2, 2026-12-12 검증·재구축)
 
----
+> **Validation status: v2 PASS (40/50 checks).** v1 (2026-06) could not be loaded or compiled, and once patched serum urate collapsed to 0.03 mg/dL in every arm. v2 was rebuilt and validated on 2026-12-12 by Claude Code (`claude-opus-5-5`). See [ahy_validation_report.md](ahy_validation_report.md) and [ahy_calibration.csv](ahy_calibration.csv).
 
-## 개요 (Overview)
-
-**무증상 고요산혈증(Asymptomatic Hyperuricemia, AHY)**은 혈청 요산 농도가 남성 ≥7.0mg/dL, 여성 ≥6.0mg/dL를 초과하지만, 통풍 발작·토파이·요산 신석증 등 임상 증상이 없는 상태를 말합니다.
-
-전 세계 성인의 15-25%, 아시아인에서는 더 높은 유병률을 보이며, 장기적으로 통풍, 만성 신부전(CKD), 고혈압, 심혈관 질환의 위험인자로 작용합니다.
-
----
+무증상 고요산혈증은 혈청 요산이 남성 ≥7.0 mg/dL(여성 ≥6.0)이지만 통풍 발작·토파이·요산 결석이 없는 상태입니다. 이 모델은 요산의 생성(잔틴산화효소, XO)과 배설(신장 GFR × FEUA, 장관 ABCG2)의 균형, 요산강하제의 PK/PD, MSU 결정 침착과 첫 통풍 발작, 그리고 신장·혈압·심혈관에 대한 **무작위시험이 허용하는 만큼만의** 인과 효과를 시뮬레이션합니다.
 
 ## 기계론적 지도 (Mechanistic Map)
 
 [![AHY QSP Model](ahy_qsp_model.png)](ahy_qsp_model.svg)
 
-> 클릭하면 전체 SVG 벡터 이미지가 열립니다 (100+ 노드, 15 서브그래프 클러스터).
+125 nodes, 13 clusters. 실선 = 기전, T자 화살표 = 억제, 회색 점선 = RCT·멘델 무작위화로 인과성이 지지되지 않는 연관.
 
----
+## 모델 구조 (v2, 19 ODE states, 시간 단위: 시간)
 
-## 병태생리 요약 (Pathophysiology Summary)
+| 블록 | 상태 | 핵심 |
+|---|---|---|
+| 약물 PK | GUT_AL, ALLO, OXY, GUT_FB, FEB, GUT_DT, DOT, GUT_EM, EMPA | 알로퓨리놀→옥시퓨리놀(신배설, URAT1 재흡수), 페북소스타트, 도티누라드, 엠파글리플로진 |
+| 표적 결합 | XOX, XFB | 약물–XO 복합체(느린 해리) |
+| 요산 | URATE, UURINE, UGUT | 생성 ≈750 mg/일; 기저 FEUA는 미치료 SUA로부터 계산 → 미치료 상태가 정확한 평형점 |
+| 질환 | DEP, HGOUT, SBP, EGFR, HCV | MSU 침착(SUA > 6.0), 첫 통풍 위험, 수축기혈압, eGFR, MACE 누적위험 |
 
-### 요산 대사 핵심 경로
+## 주요 결과 (5년, SUA 8.2 mg/dL, eGFR 80)
 
-| 경로 | 주요 효소/수송체 | 임상 의미 |
-|------|-----------------|----------|
-| 퓨린 생합성 (De Novo) | PRPP 합성효소, 복합 효소군 | 과생성 → SUA↑ |
-| 퓨린 이화 | 잔틴 산화효소(XO/XDH) | 알로퓨리놀·페북소스타트 표적 |
-| 신장 재흡수 | URAT1(SLC22A12), GLUT9(SLC2A9) | 요산배설 감소 (배설 감소형) |
-| 신장 분비 | OAT1, OAT3, ABCG2, NPT1/4 | 분비 감소 → SUA↑ |
-| 장관 분비 | ABCG2(장관) | Q141K 변이 → 분비↓ |
-| MSU 결정 | 포화점 6.8mg/dL | 핵화·성장·용해 동적 균형 |
+| 시나리오 | 12주 SUA | 5년 첫 통풍 % | 5년 eGFR | 5년 MACE % |
+|---|---|---|---|---|
+| 01 미치료 | 8.20 | 3.08 | 73.98 | 5.82 |
+| 02 생활습관(음주 2잔/일 중단 + 과당 100 g/일 중단) | 7.56 | 2.65 | 74.57 | 5.81 |
+| 03 알로퓨리놀 100 → 300 mg | 5.02 | 0.67 | 75.99 | 5.76 |
+| 04 페북소스타트 40 mg | 5.04 | 0.63 | 76.00 | 5.76 |
+| 05 페북소스타트 10 → 20 → 40 mg (FREED) | 5.04 | 0.68 | 75.99 | 5.76 |
+| 06 도티누라드 0.5 → 1 → 2 mg | 4.46 | 0.62 | 75.99 | 5.75 |
+| 07 엠파글리플로진 10 mg | 6.77 | 2.32 | 75.23 | 5.79 |
+| 08 알로퓨리놀 300 + 도티누라드 2 mg | 3.22 | 0.53 | 76.00 | 5.73 |
+| 09 중증 ABCG2 기능저하(동일 SUA) | 8.21 | 3.10 | 73.93 | 5.82 |
+| 10 "인과적 심혈관 가설" + 페북소스타트 40 | 5.04 | 0.63 | 76.00 | 4.02 |
 
-### 고요산혈증의 장기 영향
+해석: 무증상 고요산혈증에서 요산강하의 명확한 이득은 **통풍 예방**(5년 NNT ≈ 40)이며, 신장(+2 mL/min/1.73 m², CI가 0을 포함하는 RCT 기반)과 심혈관(멘델 무작위화·ALL-HEART 기준 이득 없음) 효과는 작거나 없습니다. 시나리오 10은 관찰연구 연관(RR 1.12/mg/dL)이 인과적이라고 가정할 때의 예측이며, ALL-HEART가 이를 반박합니다(모델 HR 0.68 vs 관찰 1.04, 0.89–1.21). 이는 ACR 2020·EULAR 2016의 "무증상 고요산혈증은 일상적으로 치료하지 않는다"는 권고와 일치합니다.
 
-```
-SUA↑ (≥7.0mg/dL)
-├─ 직접 독성 → 내피세포 손상 → NO↓ → 혈압↑ → 심혈관 위험↑
-├─ XO 부산물 (H₂O₂, O₂⁻) → 산화스트레스 → 죽상경화↑
-├─ MSU 결정 형성 (>6.8mg/dL) → NLRP3 → IL-1β → 통풍 발작
-├─ 신세뇨관 손상 → 간질 섬유화 → eGFR 감소 → CKD 악화
-└─ 인슐린 저항성↑ → 대사증후군 → NAFLD, T2DM
-```
+## 보정·검증 요약
 
----
+- CONFIRMS(% <6 mg/dL): 알로퓨리놀 44.5 (42), 페북소스타트 40 mg 43.3 (45), 80 mg 70.0 (67)
+- 도티누라드 0.5/1/2/4 mg: −20/−33/−46/−59 % (−22/−34/−43/−61)
+- Dalbeth 2018 15년 통풍 누적발생: SUA 대역별 1.2–41 % (1.1–49 %)
+- FEATHER(보류 검증): eGFR 기울기 차이 +0.33 (0.70, −0.21~1.62); CKD-FIX +0.42 (−0.10, −1.18~0.97)
+- 미달 항목 10개(도티누라드 Cmax, 건강인 페북소스타트 용량반응, FACT 3개 군, FACT 알로퓨리놀 토파이, FEATHER 위약 통풍률, Feig 청소년 혈압, FREED 복합결과)는 보고서 §5에 기록.
 
-## 주요 병인 유형 (Subtypes)
-
-| 유형 | 빈도 | 원인 | 특징 |
-|------|------|------|------|
-| 배설 감소형 | ~85% | URAT1↑, ABCG2↓, GFR↓ | 요중 UA <600mg/day |
-| 과생성형 | ~10% | XO 과활성, HGPRT 결핍 | 요중 UA >800mg/day |
-| 혼합형 | ~5% | 복합 원인 | 식이+유전 복합 |
-
----
-
-## 유전적 위험 인자 (Key Genetic Variants)
-
-| 유전자 | 변이 | 효과 | 빈도(아시아) |
-|--------|------|------|------------|
-| ABCG2 | Q141K (rs2231142) | 장관+신장 분비 50%↓ | 34% |
-| SLC22A12 | rs11602903 | URAT1 재흡수 기능 변화 | 5-20% |
-| SLC2A9 | rs16890979 | GLUT9 재흡수↑ | 10-25% |
-| XDH | 다수 | XO 활성↑ | 드묾 |
-| HLA-B*58:01 | — | 알로퓨리놀 독성 위험 | 6-8% (한국/중국) |
-
----
-
-## 약물 PK/PD 파라미터 (Drug PK/PD Parameters)
-
-### XO 억제제
-
-| 파라미터 | 알로퓨리놀 300mg | 페북소스타트 80mg |
-|---------|----------------|-----------------|
-| 생체이용률 (F) | 90% | 84% |
-| 최고혈중농도 | 2-3 μg/mL | 3.4 μg/mL |
-| 반감기 (t½) | 1-2h (옥시퓨리놀: 18-30h) | 5-8h |
-| XO IC50 | 옥시퓨리놀: 8.0mg/L | 0.001mg/L (non-purine) |
-| SUA 감소 효과 | 30-40% | 40-53% |
-| 신장 배설 | 주 경로 | 이중 경로(간/신) |
-
-### 요산배설촉진제
-
-| 파라미터 | 레시누라드 200mg | 도티누라드 4mg |
-|---------|----------------|--------------|
-| 생체이용률 | ≈100% | ≈100% |
-| t½ | 5h | 14-17h |
-| 표적 수송체 | URAT1+OAT4 | URAT1 선택적 |
-| SUA 감소 | 병용 시 15-30% 추가 | 단독 15-20% |
-
-### 페글로티카제 (생물학적 제제)
-
-| 파라미터 | 값 |
-|---------|---|
-| 투여 경로 | IV 8mg q2주 |
-| t½ | 6-14일 (PEG화) |
-| 기전 | UA → 알란토인 (용해도 10배↑) |
-| SUA 감소 | >80% (24시간 내) |
-| 실패율 | 40-50% (항PEG 항체) |
-
----
-
-## mrgsolve ODE 모델 구조 (Model Structure)
-
-### 19개 구획 (Compartments)
-
-| # | 구획 | 설명 |
-|---|------|------|
-| 1 | UA_plasma | 혈청 요산 (mg/dL) |
-| 2 | UA_tissue | 조직 요산 풀 (mg) |
-| 3 | XO_free | 잔틴 산화효소 활성 (normalized) |
-| 4 | Oxypurinol | 옥시퓨리놀 혈중 농도 (mg/L) |
-| 5 | Febuxostat_C | 페북소스타트 혈중 농도 (mg/L) |
-| 6 | Uricosuric_C | 요산배설촉진제 혈중 농도 (mg/L) |
-| 7 | URAT1_free | 활성 URAT1 분획 |
-| 8 | UrinaryUA | 요중 요산 (mg/day) |
-| 9 | MSU_depot | MSU 결정 침착량 (mg) |
-| 10 | Endothelial_fn | 내피 기능 (0-1) |
-| 11 | NO_level | 산화질소 수준 (rel.) |
-| 12 | BP | 평균 동맥압 (mmHg) |
-| 13 | GFR | 사구체 여과율 (mL/min/1.73m²) |
-| 14 | IL1beta | IL-1β (pg/mL) |
-| 15 | CRP | hs-CRP (mg/L) |
-| 16 | InsulinResist | HOMA-IR |
-| 17 | CV_risk_score | 누적 심혈관 위험 점수 |
-| 18 | Tophus_vol | 토파이 부피 (mm³) |
-| 19 | ABCG2_frac | 기능성 ABCG2 분획 |
-
----
-
-## 치료 시나리오 (Treatment Scenarios)
-
-| 시나리오 | 설명 | 예상 SUA 변화 (2년) |
-|---------|------|-------------------|
-| 1. 미치료 AHY | SUA=7.5 기저 | →8.2mg/dL (점진적 상승) |
-| 2. 알로퓨리놀 300mg | XO 억제 30-40% | →5.2mg/dL (목표 달성) |
-| 3. 페북소스타트 80mg | XO 억제 40-53% | →4.5mg/dL (목표 달성) |
-| 4. 알로+요산배설촉진제 병용 | 이중 기전 | →4.0mg/dL (적극적 치료) |
-| 5. 고과당식이+알코올 | 생활습관 위험 | →9.5mg/dL (급격 상승) |
-| 6. ABCG2 Q141K+페북소120 | 유전변이+최대용량 | →4.8mg/dL |
-| 7. 적극적 목표 SUA<6 | 알로600mg+생활습관 교정 | →5.0mg/dL |
-
----
-
-## Shiny 대시보드 탭 구조 (Shiny App Tabs)
-
-| 탭 | 내용 |
-|----|------|
-| 1. 환자 프로파일 | 질환 개요, 초기 위험 평가, SUA 시계열 |
-| 2. 약물 PK | 혈중 농도-시간 곡선, XO 억제율 |
-| 3. 요산 역학 | SUA, 요중 UA, MSU 결정 침착, 통풍 발작 위험 |
-| 4. 심혈관·신장 영향 | eGFR, 혈압, 심혈관 위험, 내피기능/NO |
-| 5. 시나리오 비교 | 7개 치료 시나리오 동시 비교, 2년 결과표 |
-| 6. 바이오마커 | IL-1β, hs-CRP, HOMA-IR, SUA-CRP 산점도 |
-
----
-
-## 파일 목록 (Model Files)
+## 파일 목록
 
 | 파일 | 설명 |
 |------|------|
-| [ahy_qsp_model.dot](ahy_qsp_model.dot) | Graphviz 기계론적 지도 소스 (15 클러스터, 100+ 노드) |
-| [ahy_qsp_model.svg](ahy_qsp_model.svg) | SVG 벡터 이미지 (고해상도 확대 가능) |
-| [ahy_qsp_model.png](ahy_qsp_model.png) | PNG 래스터 이미지 (150 dpi) |
-| [ahy_mrgsolve_model.R](ahy_mrgsolve_model.R) | mrgsolve ODE 모델 (19구획, 7시나리오, 용량-반응 분석) |
-| [ahy_shiny_app.R](ahy_shiny_app.R) | Shiny 대시보드 (6탭 인터랙티브 시뮬레이터) |
-| [ahy_references.md](ahy_references.md) | 참고문헌 45편 (PubMed 링크, 섹션별 분류) |
+| [ahy_qsp_model.dot](ahy_qsp_model.dot) / [.svg](ahy_qsp_model.svg) / [.png](ahy_qsp_model.png) | 기계론적 지도 (v2) |
+| [ahy_mrgsolve_model.R](ahy_mrgsolve_model.R) | mrgsolve 모델·시나리오·검증 함수 (`Rscript ahy_mrgsolve_model.R`, ~3 분) |
+| [ahy_shiny_app.R](ahy_shiny_app.R) | Shiny 대시보드 8탭 (`shiny::runApp("ahy_shiny_app.R")`) |
+| [ahy_calibration.csv](ahy_calibration.csv) · [ahy_scenarios.csv](ahy_scenarios.csv) · [ahy_validation_output.txt](ahy_validation_output.txt) | 검증 출력 |
+| [ahy_validation_report.md](ahy_validation_report.md) | 검증 보고서 |
+| [ahy_references.md](ahy_references.md) | 참고문헌 70편 (모두 PMID 검증) |
+
+## Shiny 탭
+
+1 환자 프로파일 · 2 PK · 3 요산 PD · 4 임상 엔드포인트 · 5 시나리오 비교 · 6 바이오마커 · 7 보정 · 8 설명
 
 ---
 
-## 임상 치료 가이드라인 (Treatment Guidelines)
-
-| 학회 | 치료 권고 (AHY) |
-|------|----------------|
-| ACR 2020 | SUA ≥9mg/dL + 동반질환 → 치료 고려 (약한 권고) |
-| EULAR 2016 | 무증상 AHY에서 ULT는 일반적으로 권장하지 않음 |
-| 중국 류마티스학회 2023 | SUA ≥8mg/dL + 심혈관/신장 위험 → 치료 고려 |
-| 일본 통풍학회 | SUA ≥8mg/dL 지속 → 치료 권고 |
-
-> **핵심 논란**: AHY에서 요산 강하 치료가 심혈관·신장 예후를 개선하는지에 대한 무작위 대조시험 증거가 아직 불충분함.
-
----
-
-*생성일: 2026-06-20 | Claude Code Routine (CCR) | 질환 분류: 만성질환/대사*
+*생성일: 2026-06-20 (v1) · 검증·재구축: 2026-12-12 (v2), Claude Code · claude-opus-5-5*
