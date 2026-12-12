@@ -3,19 +3,22 @@
 Source of the library's public website, https://qsp.pipetmps.com/ — English,
 branded for PIPET MPS (https://pipetmps.com/).
 
-GitHub Actions (`.github/workflows/pages.yml`) runs `site/build.py` on every push to
-`main` and deploys the result to GitHub Pages. Nothing in this folder needs editing
-when a model is added, except one entry in `models_en.json`.
+GitHub Pages serves the `gh-pages` branch. GitHub Actions
+(`.github/workflows/pages.yml`) can build and deploy it on every push to `main`; while
+Actions is off, publish by hand with `site/deploy.sh` (see below). Nothing in this
+folder needs editing when a model is added, except one entry in `models_en.json`.
 
 ## Pages
 
 | Address | Page |
 |---|---|
 | `/` | Home: what a model contains, the area directory, browsing by disease type and drug class, latest additions |
-| `/models/` | The browser: search, filters (area and group, disease type, rare disease, drug class), sort, card or list layout. Filters live in the URL, e.g. `/models/?area=immuno&type=autoimmune` |
+| `/models/` | The browser: search, filters (validation, area and group, disease type, rare disease, drug class), sort, card or list layout. Filters live in the URL, e.g. `/models/?area=immuno&type=autoimmune&valid=1` |
 | `/areas/`, `/areas/<area>/` | Every therapeutic area, and one page per area with a section per group |
 | `/a-z/` | Alphabetical index |
-| `/models/<folder>/` | One model: map viewer, disease type, targeted drugs found in the code, files, run instructions, related models |
+| `/models/<folder>/` | One model: validation result (or its place in the queue), map viewer, disease type, targeted drugs found in the code, files, run instructions, related models |
+| `/validation/` | Validation progress, what each validation checks, and every validated model with its report |
+| `/about/` | PIPET MPS, the principal investigator and the team photo |
 | `/models.json` | The whole catalogue, classification included, as JSON |
 
 ## What the build reads
@@ -31,6 +34,8 @@ when a model is added, except one entry in `models_en.json`.
 | `site/taxonomy.json` | therapeutic areas and their groups, disease types, drug classes, the rare-disease definition |
 | `site/models_en.json` | each model's English name, abbreviation, summary, area, group, disease types and rare flag |
 | README.md gallery table | Korean name (searchable), and a fallback area for a model with no entry |
+| `validation.md` | which models are validated: date, verdict before and after, findings, report link, next in the queue (the "Validated by" column is not published) |
+| `*_validation_report.md`, `*_validation.R`, `*_validation_output.txt`, `*_calibration.csv` | extra rows in a model's file table |
 
 ## Adding a model
 
@@ -75,9 +80,21 @@ python3 site/build.py --skip-images   # later runs: HTML only, reuses images in 
 Rendered thumbnails are cached in `.site-cache/` (keyed by git blob id). Both
 `_site/` and `.site-cache/` are git-ignored.
 
+## Publishing by hand
+
+```bash
+git pull                                  # the site shows what is in this checkout
+PYTHON=/path/to/python site/deploy.sh     # a Python with Pillow
+```
+
+`deploy.sh` runs the check, builds `_site/`, copies it over a fresh clone of the
+`gh-pages` branch, commits, pushes and asks GitHub Pages to rebuild. The custom
+domain is kept by the `CNAME` file the build writes.
+
 ## Files
 
 - `build.py` — the generator (Python 3.9+, Pillow)
 - `models_en.json` — English catalogue text and each model's classification
 - `taxonomy.json` — areas, groups, disease types and drug classes
-- `static/` — stylesheet, scripts, PIPET MPS logos, favicon, social preview image
+- `static/` — stylesheet, scripts, PIPET MPS logos, favicon, social preview image, About-page photos
+- `deploy.sh` — build and publish to `gh-pages` by hand

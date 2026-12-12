@@ -5,13 +5,12 @@
     python3 site/build.py --out /tmp/www   # somewhere else
     python3 site/build.py --skip-images    # HTML only, for quick copy edits
 
-GitHub Actions (.github/workflows/pages.yml) runs this on every push to main
-and deploys the result to GitHub Pages, so a model added to the repository
-shows up on the site with no manual step.
+The result is published on GitHub Pages from the gh-pages branch, either by
+GitHub Actions (.github/workflows/pages.yml) or by hand with site/deploy.sh.
 
 Everything is read from the repository itself: the model folders, git history
-(dates), the rendered maps (statistics and thumbnails) and the model code
-(drug classes). Two inputs are hand-written: site/taxonomy.json, the therapeutic
+(dates), the rendered maps (statistics and thumbnails), the model code
+(drug classes) and validation.md (which models have been re-validated). Two inputs are hand-written: site/taxonomy.json, the therapeutic
 areas, groups and disease types, and site/models_en.json, which gives each
 model its English name, abbreviation, one-sentence summary and place in that
 taxonomy. A model missing from models_en.json is still published, with a
@@ -43,6 +42,7 @@ REPO_URL = f"https://github.com/{REPO}"
 RAW_URL = f"https://raw.githubusercontent.com/{REPO}/main"
 SITE_URL = os.environ.get("SITE_URL", "https://qsp.pipetmps.com").rstrip("/")
 PIPETMPS_URL = "https://pipetmps.com/"
+VALIDATION_LOG = ROOT / "validation.md"
 
 NOT_MODELS = {"site", "docs", "scripts", "talks", "presentation", "_site", "node_modules"}
 
@@ -92,6 +92,7 @@ NOT_DRUGS = {
 
 e = html.escape
 WARNINGS: list[str] = []
+VALIDATION: dict[str, str] = {}  # start date and next folder in the queue, from validation.md
 
 
 def warn(msg: str) -> None:
@@ -120,6 +121,10 @@ def find_files(folder: Path) -> dict[str, Path | None]:
         "shiny": first(folder, ["*_shiny_app.R", "shiny_app/app.R", "app.R", "*shiny*.R"]),
         "refs": first(folder, ["*_references.md", "*reference*.md"]),
         "readme": first(folder, ["README.md"]),
+        "vreport": first(folder, ["*_validation_report.md"]),
+        "vscript": first(folder, ["*_validation.R"]),
+        "voutput": first(folder, ["*_validation_output.txt"]),
+        "calib": first(folder, ["*_calibration.csv"]),
     }
 
 
@@ -157,6 +162,70 @@ def readme_rows() -> dict[str, dict]:
             "abbr": alt.group(1) if alt else "",
         }
     return rows
+
+
+def md_cells(line: str) -> list[str]:
+    """Cells of one markdown table row; an escaped pipe (\\|) stays inside its cell."""
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+
+
+def md_inline(text: str, code: bool = True) -> str:
+    """A markdown table cell as HTML (or plain text): `code` kept, emphasis and links reduced to their text."""
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    out = []
+    for part in re.split(r"(`[^`]+`)", text):
+        if len(part) > 1 and part[0] == part[-1] == "`":
+            out.append(f"<code>{e(part[1:-1])}</code>" if code else part[1:-1])
+            continue
+        part = re.sub(r"\*\*(.+?)\*\*", r"\1", part)
+        part = re.sub(r"(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])", r"\1", part)
+        out.append(e(part) if code else part)
+    return "".join(out)
+
+
+VERDICT_RX = re.compile(r"^\s*([A-Za-z]+)\s*(?:→|->)\s*([A-Za-z]+)\s*(?:\((v\d+)\))?")
+
+
+def read_validation(slugs: set[str]) -> tuple[dict[str, dict], dict]:
+    """Records of validation.md by model folder, and the log's start date and next folder in the queue.
+
+    The "Validated by" column is read only to tell whether two sessions checked the model; it is not published.
+    """
+    text = read(VALIDATION_LOG) if VALIDATION_LOG.exists() else ""
+    meta = {"start": "", "next": ""}
+    m = re.search(r"From (\d{4}-\d{2}-\d{2})", text)
+    if m:
+        meta["start"] = m.group(1)
+    m = re.search(r"Next in queue[^`\n]*`([^`/]+)/?`", text)
+    if m and m.group(1) in slugs:
+        meta["next"] = m.group(1)
+    records: dict[str, dict] = {}
+    for line in text.splitlines():
+        if not re.match(r"^\|\s*\d+\s*\|", line):
+            continue
+        cells = md_cells(line)
+        if len(cells) < 7:
+            warn(f"validation.md: row '{cells[0]}' has {len(cells)} cells, expected 7")
+            continue
+        num, date, model, by, verdict, findings, report = cells[:7]
+        sm = re.search(r"`([^`/]+)/?`", model)
+        if not sm or sm.group(1) not in slugs:
+            warn(f"validation.md: row {num} names no model folder ({model})")
+            continue
+        vm = VERDICT_RX.match(verdict)
+        if not vm or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+            warn(f"validation.md: row {num} has an unreadable date or verdict ({date} / {verdict})")
+            continue
+        rm = re.search(r"\]\(([^)\s]+)\)", report)
+        rpath = rm.group(1) if rm and (ROOT / rm.group(1)).is_file() else None
+        if rm and not rpath:
+            warn(f"validation.md: row {num} links a report that does not exist ({rm.group(1)})")
+        records[sm.group(1)] = {  # a later row for the same model replaces an earlier one
+            "n": int(num), "date": date, "before": vm.group(1).title(), "after": vm.group(2).title(),
+            "version": vm.group(3) or "", "findings": findings, "report": rpath,
+            "sessions": 2 if re.search(r"two (?:independent )?sessions", by, re.I) else 1,
+        }
+    return records, meta
 
 
 def git(*args: str) -> str:
@@ -241,6 +310,14 @@ def fmt_date(ts: int | None) -> str:
     return f"{d.day} {d.strftime('%B %Y')}"
 
 
+def day(iso: str) -> str:
+    """2026-12-09 -> 9 December 2026."""
+    if not iso:
+        return ""
+    d = dt.date.fromisoformat(iso)
+    return f"{d.day} {d.strftime('%B %Y')}"
+
+
 def iso_date(ts: int | None) -> str:
     return dt.datetime.fromtimestamp(ts, dt.timezone.utc).strftime("%Y-%m-%d") if ts else ""
 
@@ -288,8 +365,11 @@ def collect() -> list[dict]:
     table = readme_rows()
     added, updated = git_dates()
     now = int(dt.datetime.now(dt.timezone.utc).timestamp())
+    folders = model_folders()
+    records, meta = read_validation({f.name for f in folders})
+    VALIDATION.update(meta)
     models = []
-    for folder in model_folders():
+    for folder in folders:
         slug = folder.name
         files = find_files(folder)
         row = table.get(slug, {})
@@ -299,6 +379,9 @@ def collect() -> list[dict]:
             sub = row.get("subtitle", "").split(" · ")[0].strip()
             en = {"name": sub or slug.replace("-", " ").title(), "abbr": row.get("abbr", "").upper(), "summary": ""}
         rx = therapies(read(files["model"]))
+        valid = records.get(slug)
+        if valid and valid["report"]:
+            files["vreport"] = ROOT / valid["report"]
         models.append({
             "slug": slug,
             "name": en["name"],
@@ -307,6 +390,7 @@ def collect() -> list[dict]:
             "name_ko": row.get("name_ko", ""),
             **classify(slug, en, row.get("category_ko", "")),
             "rx": rx,
+            "valid": valid,
             "files": {k: (v.relative_to(ROOT).as_posix() if v else None) for k, v in files.items()},
             "stats": model_stats(files),
             "added": added.get(slug, now),
@@ -462,11 +546,10 @@ def page(*, title: str, description: str, body: str, depth: int, path: str, vers
     og = og_image or f"{SITE_URL}/assets/og.png"
     script_tags = "".join(f'\n<script src="{p}assets/{s}?v={version}" defer></script>' for s in scripts)
     nav = []
-    for key, label in (("models/", "Browse"), ("areas/", "Areas"), ("a-z/", "A–Z")):
+    for key, label in (("models/", "Browse"), ("areas/", "Areas"), ("a-z/", "A–Z"),
+                       ("validation/", "Validation"), ("about/", "About")):
         current = ' aria-current="page"' if section == key else ""
         nav.append(f'<a href="{p}{key}"{current}>{label}</a>')
-    nav.append(f'<a href="{home}#method">How it is built</a>')
-    nav.append(f'<a href="{home}#pipetmps">PIPET MPS</a>')
     nav.append(f'<a href="{REPO_URL}">GitHub</a>')
     nav_html = "\n      ".join(nav)
     return f"""<!doctype html>
@@ -526,14 +609,17 @@ def page(*, title: str, description: str, body: str, depth: int, path: str, vers
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="{p}models/">All models</a></li>
       <li><a href="{p}areas/">Therapeutic areas</a></li>
       <li><a href="{p}a-z/">A–Z index</a></li>
+      <li><a href="{p}validation/">Validation log</a></li>
+      <li><a href="{p}about/">About PIPET MPS</a></li>
       <li><a href="{PIPETMPS_URL}">pipetmps.com</a></li>
       <li><a href="{REPO_URL}">Source on GitHub</a></li>
       <li><a href="{p}models.json">Catalogue as JSON</a></li>
@@ -572,16 +658,19 @@ def drug_names(m: dict) -> list[str]:
 def card(m: dict, base: str) -> str:
     """A model card. base is the path from the page to the models/ folder."""
     s = m["stats"]
-    rare = '<span class="rare">Rare</span>' if m["rare"] else ""
+    badges = ('<span class="vbadge">Validated</span>' if m["valid"] else "") + \
+             ('<span class="rare">Rare</span>' if m["rare"] else "")
+    if badges:
+        badges = f'<span class="badges">{badges}</span>'
     key = search_key(m["name"], m["abbr"], m["summary"], m["area_name"], m["group_name"],
                      " ".join(TYPES[t]["name"] for t in m["types"]), "rare disease" if m["rare"] else "",
                      m["name_ko"], m["slug"], " ".join(drug_names(m)))
     return (
         f'<li class="card" data-area="{m["area"]}" data-group="{m["group"]}" data-types="{" ".join(m["types"])}" '
-        f'data-rare="{int(m["rare"])}" data-rx="{" ".join(m["rx"])}" data-name="{e(m["name"].lower())}" '
-        f'data-added="{m["added"]}" data-nodes="{s["nodes"]}" data-states="{s["states"]}" data-search="{e(key)}">'
+        f'data-rare="{int(m["rare"])}" data-valid="{int(bool(m["valid"]))}" data-rx="{" ".join(m["rx"])}" data-name="{e(m["name"].lower())}" '
+        f'data-added="{m["added"]}" data-vdate="{m["valid"]["n"] if m["valid"] else 0}" data-nodes="{s["nodes"]}" data-states="{s["states"]}" data-search="{e(key)}">'
         f'<a href="{base}{m["slug"]}/">{thumb(m, base)}'
-        f'<span class="card-text"><span class="card-cat">{e(m["group_name"])}{rare}</span>'
+        f'<span class="card-text"><span class="card-cat">{e(m["group_name"])}{badges}</span>'
         f'<span class="card-name">{e(m["name"])}{abbr_html(m)}</span>'
         f'<span class="card-sum">{e(m["summary"])}</span></span></a></li>'
     )
@@ -715,6 +804,11 @@ def index_page(models: list[dict], version: str) -> str:
     recent = "".join(
         f'<li><a href="models/{m["slug"]}/">{e(m["name"])}</a><span>{fmt_date(m["added"])}</span></li>'
         for m in latest[:6])
+    done = [m for m in models if m["valid"]]
+    k_valid = len(done)
+    before = verdict_counts(done, "before")
+    start = day(VALIDATION.get("start", ""))
+    first_added = fmt_date(min(m["added"] for m in models)).split(" ", 1)[-1]
     example = next((m for m in models if m["slug"] == "heat-stroke"), newest)
     ex_files = example["files"]
     ex_model = ex_files["model"] or f"{example['slug']}/…_mrgsolve_model.R"
@@ -724,7 +818,7 @@ def index_page(models: list[dict], version: str) -> str:
 <section class="hero">
   <div class="wrap hero-in">
     <div class="hero-copy">
-      <h1>Mechanistic models of {n} diseases, open and ready to run</h1>
+      <h1>Mechanistic models of {n} diseases, open to run, check and correct</h1>
       <p class="lead">Each model links a drug’s pharmacokinetics to the biology of the disease it treats,
       and comes as four parts: a mechanistic map, an mrgsolve ODE model, a Shiny dashboard and the
       literature behind every assumption.</p>
@@ -732,6 +826,11 @@ def index_page(models: list[dict], version: str) -> str:
         <a class="btn" href="models/">Browse all {n} models</a>
         <a class="btn btn-quiet" href="{REPO_URL}">Get the code on GitHub</a>
       </div>
+      <a class="hero-val" href="validation/">
+        <span class="hero-val-bar" aria-hidden="true"><i style="width:{100 * k_valid / n:.1f}%"></i></span>
+        <span><b>{k_valid} of {n} models validated so far.</b> Since {e(start)} each model is being
+        re-checked against the literature and rebuilt where it fails.</span>
+      </a>
       <a class="hero-by" href="{PIPETMPS_URL}">
         {mark("mark mark-lg")}
         <span><b>An open resource from PIPET MPS</b>
@@ -820,8 +919,9 @@ def index_page(models: list[dict], version: str) -> str:
     <div class="sec-head">
       <h2 id="method-h">How the library is built</h2>
       <p class="sec-lead">The models are written by an AI agent, Claude Code, running as a scheduled
-      routine that PIPET MPS configures and maintains. Each run adds one disease and follows the same
-      steps.</p>
+      routine that PIPET MPS configures and maintains. From {e(first_added)} each run added one disease,
+      following the same steps. Since {e(start)} the routine adds no new diseases and
+      <a href="validation/">validates the existing ones</a> instead.</p>
     </div>
     <ol class="steps">
       <li><h3>Choose a disease</h3><p>Pick one not yet in the library, rotating across therapeutic areas.</p></li>
@@ -829,7 +929,7 @@ def index_page(models: list[dict], version: str) -> str:
       <li><h3>Write the ODE model</h3><p>Join drug PK to disease PD in mrgsolve and calibrate it against pivotal trials.</p></li>
       <li><h3>Build the dashboard</h3><p>Expose patients, doses and scenarios in a Shiny app.</p></li>
       <li><h3>Cite the evidence</h3><p>List the sources behind every parameter, grouped by topic.</p></li>
-      <li><h3>Publish</h3><p>Commit to the public repository. This website rebuilds itself from it.</p></li>
+      <li><h3>Publish</h3><p>Commit to the public repository. This website is rebuilt from it.</p></li>
     </ol>
     <div class="floor">
       <h3>The minimum for every model</h3>
@@ -839,8 +939,10 @@ def index_page(models: list[dict], version: str) -> str:
         <li>A dashboard with at least 6 tabs</li>
         <li>At least 30 references, grouped by section</li>
       </ul>
-      <p>Machine-written models can be wrong in ways that read convincingly. Treat each one as a
-      well-referenced first draft to check, not as a validated tool.</p>
+      <p>Meeting this minimum did not make a model right. Of the first {k_valid} models validated,
+      {before.get("Fail", 0)} failed their first check and {before.get("Partial", 0)} passed only in part,
+      most often because the code did not compile or had never been run. Treat a model that is not yet validated as a
+      well-referenced first draft to check. <a href="validation/">See what the validation found</a></p>
     </div>
   </div>
 </section>
@@ -881,14 +983,13 @@ shiny::runApp("{e(Path(ex_shiny).name) if ex_shiny.endswith('.R') else '.'}")</c
       <p>Disease models are the layer that connects a chip readout to a predicted clinical outcome. This
       library is where PIPET MPS builds that layer in the open, so others can inspect, reuse and correct it.</p>
       <a class="btn btn-light" href="{PIPETMPS_URL}">Visit pipetmps.com</a>
+      <a class="pipet-pi" href="about/">
+        <img src="assets/sungpil-han-320.webp" width="64" height="80" alt="">
+        <span><b>Sungpil Han, MD, PhD</b> Principal investigator. Meet the team behind the library</span>
+      </a>
     </div>
     <dl class="pipet-facts">
-      <div><dt>Program</dt><dd>Development of clinical trial design methods and regulatory science training
-      through 3D microphysiological system–quantitative systems pharmacology modeling</dd></div>
-      <div><dt>Funder</dt><dd>Ministry of Food and Drug Safety (MFDS), Republic of Korea, grant RS-2024-00396711</dd></div>
-      <div><dt>Period</dt><dd>April 2024 to December 2028</dd></div>
-      <div><dt>Host</dt><dd>Pharmacometrics Institute for Practical Education and Training (PIPET),
-      College of Medicine, The Catholic University of Korea, Seoul</dd></div>
+      {program_facts()}
     </dl>
   </div>
 </section>
@@ -938,6 +1039,8 @@ def browse_page(models: list[dict], version: str) -> str:
     type_opts = "".join(opt("type", t, TYPES[t]["name"], tc[t], kind="checkbox") for t in TYPES if tc[t])
     rx_opts = "".join(opt("rx", c, THERAPIES[c]["name"], rc[c], kind="checkbox") for c in THERAPIES if rc[c])
     rare_opt = opt("rare", "1", "Rare diseases only", n_rare, kind="checkbox")
+    n_valid = sum(bool(m["valid"]) for m in models)
+    valid_opt = opt("valid", "1", "Validated models only", n_valid, kind="checkbox")
 
     body = f"""
 <section class="browser" id="browser">
@@ -955,6 +1058,12 @@ def browse_page(models: list[dict], version: str) -> str:
             <label class="facet-h" for="q">Search</label>
             <input id="q" type="search" placeholder="Disease, drug or pathway" autocomplete="off" spellcheck="false">
           </div>
+          <fieldset class="facet">
+            <legend class="facet-h">Validation</legend>
+            {valid_opt}
+            <p class="facet-note">Re-checked and, where needed, rebuilt since {e(day(VALIDATION.get("start", "")))}.
+            <a href="../validation/">How models are validated</a></p>
+          </fieldset>
           <fieldset class="facet facet-area">
             <legend class="facet-h">Therapeutic area</legend>
             {"".join(area_opts)}
@@ -985,6 +1094,7 @@ def browse_page(models: list[dict], version: str) -> str:
               <option value="area">By therapeutic area</option>
               <option value="name">Name, A to Z</option>
               <option value="added">Recently added</option>
+              <option value="validated">Recently validated</option>
               <option value="nodes">Largest map</option>
               <option value="states">Most ODE states</option>
             </select>
@@ -1119,6 +1229,10 @@ def files_table(m: dict) -> str:
         ("Shiny dashboard", f["shiny"]),
         ("References", f["refs"]),
         ("Model notes (in Korean)", f["readme"]),
+        ("Validation report", f.get("vreport")),
+        ("Validation script (R)", f.get("vscript")),
+        ("Validation run output", f.get("voutput")),
+        ("Calibration targets (CSV)", f.get("calib")),
     ]
     out = []
     for label, path in rows:
@@ -1157,7 +1271,48 @@ def related_models(m: dict, in_area: list[dict], k: int = 8) -> list[dict]:
     return (same + rest)[:k]
 
 
-def model_page(m: dict, prev: dict, nxt: dict, in_area: list[dict], version: str) -> str:
+def verdict_html(word: str) -> str:
+    cls = {"Pass": "pass", "Fail": "fail", "Partial": "part"}.get(word, "other")
+    return f'<span class="vd vd-{cls}">{e(word)}</span>'
+
+
+def now_note(v: dict) -> str:
+    if v["version"] and v["version"] != "v1":
+        return f"rebuilt as {v['version']}"
+    return "after repairs" if v["after"] != v["before"] else ""
+
+
+def validation_section(m: dict, total: int, done: int) -> str:
+    v = m["valid"]
+    if not v:
+        nxt = " This one is next in the queue." if VALIDATION.get("next") == m["slug"] else ""
+        return f"""
+    <p class="vqueue"><span class="vqueue-mark" aria-hidden="true"></span><span><b>Not yet validated.</b>
+    The models are being re-checked one at a time, in alphabetical order; {done} of {total} are done.{nxt}
+    Until then, treat this model as an unchecked first draft. <a href="../../validation/">About the validation</a></span></p>"""
+    two = ('<p class="vcheck-two">Two sessions validated this model independently; their results were merged.</p>'
+           if v["sessions"] == 2 else "")
+    report = f'<a href="{gh_blob(v["report"])}">Read the full validation report</a>' if v["report"] else ""
+    return f"""
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">{day(v['date'])}</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd>{verdict_html(v['before'])}</dd></div>
+          <div><dt>Now</dt><dd>{verdict_html(v['after'])} <span>{e(now_note(v))}</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">{md_inline(v['findings'])}</p>
+        {two}
+        <p class="vcheck-links">{report}<a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>"""
+
+
+def model_page(m: dict, prev: dict, nxt: dict, in_area: list[dict], version: str, total: int, done: int) -> str:
     s, f, slug = m["stats"], m["files"], m["slug"]
     figures = []
     if s["nodes"]:
@@ -1174,10 +1329,11 @@ def model_page(m: dict, prev: dict, nxt: dict, in_area: list[dict], version: str
     dates = f"Added {fmt_date(m['added'])}."
     if iso_date(m["updated"]) != iso_date(m["added"]):
         dates += f" Last changed {fmt_date(m['updated'])}."
-    tags = [f'<li><a class="tag" href="../?type={t}">{e(TYPES[t]["name"])}</a></li>' for t in m["types"]]
+    tags = ['<li><a class="tag tag-valid" href="../?valid=1">Validated</a></li>'] if m["valid"] else []
+    tags += [f'<li><a class="tag" href="../?type={t}">{e(TYPES[t]["name"])}</a></li>' for t in m["types"]]
     if m["rare"]:
         tags.append(f'<li><a class="tag tag-rare" href="../?rare=1">{e(RARE["name"])}</a></li>')
-    tags_html = f'<ul class="tags" aria-label="Disease type">{"".join(tags)}</ul>' if tags else ""
+    tags_html = f'<ul class="tags" aria-label="Tags">{"".join(tags)}</ul>' if tags else ""
     model_file = Path(f["model"]).name if f["model"] else None
     shiny = f["shiny"]
     shiny_arg = (shiny.split("/", 1)[1] if shiny else "")
@@ -1244,7 +1400,7 @@ def model_page(m: dict, prev: dict, nxt: dict, in_area: list[dict], version: str
         {'<a class="btn" href="map.svg">Open the full-size map</a>' if f['svg'] else ''}
         <a class="btn btn-quiet" href="{gh_tree(slug)}">All files on GitHub</a>
       </div>
-    </header>
+    </header>{validation_section(m, total, done)}
   </div>
   <div class="wrap wrap-wide">{viewer}
   </div>
@@ -1284,6 +1440,214 @@ git sparse-checkout set {slug}</code></pre>
                 og_image=f"{SITE_URL}/models/{slug}/thumb.webp" if m.get("thumb") else None)
 
 
+CHECKS = [  # what each validation covers, after the table at the top of validation.md
+    ("References", "Every PubMed ID is fetched and its title compared with the citation. Wrong IDs are corrected, "
+                   "fabricated or off-topic entries are replaced, and the sources used for calibration are added."),
+    ("Equations", "Units are consistent, the untreated patient is a genuine steady state, mass balance holds, and "
+                  "each parameter is traced to a source or flagged as an assumption."),
+    ("Code", "The mrgsolve model compiles and runs from start to finish in R."),
+    ("Calibration", "Model outputs are compared with the key clinical trials and natural-history data. Any target "
+                    "the model misses is recorded, not hidden."),
+    ("Dashboard", "Every output of the Shiny app renders in a test server, and the app is opened and looked at in "
+                  "a headless browser."),
+    ("Map", "The Graphviz map is checked for arrow direction, inhibition and agreement with the ODE model, and "
+            "redrawn when it changes."),
+]
+
+
+def verdict_counts(done: list[dict], key: str) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for m in done:
+        out[m["valid"][key]] = out.get(m["valid"][key], 0) + 1
+    return out
+
+
+def outcome_sentence(done: list[dict]) -> str:
+    """Of the 43 models checked so far, 37 failed their first check and 6 passed only in part; ..."""
+    k = len(done)
+    if not k:
+        return ""
+    before = verdict_counts(done, "before")
+    words = {"Fail": "failed their first check", "Partial": "passed it only in part", "Pass": "passed it as written"}
+    parts = [f"{before[w]} {words[w]}" for w in ("Fail", "Partial", "Pass") if before.get(w)]
+    parts += [f"{c} were rated {w.lower()}" for w, c in before.items() if w not in words]
+    if len(parts) > 1:
+        lead = ", ".join(parts[:-1]) + " and " + parts[-1]
+    else:
+        lead = parts[0]
+    after = verdict_counts(done, "after")
+    tail = (f"; all {k} pass now, most of them after a rebuild." if after.get("Pass") == k
+            else f"; {after.get('Pass', 0)} of the {k} pass now.")
+    return f"Of the {k} models validated so far, {lead}{tail}"
+
+
+def validation_page(models: list[dict], version: str) -> str:
+    n = len(models)
+    done = sorted((m for m in models if m["valid"]), key=lambda m: -m["valid"]["n"])
+    k = len(done)
+    nxt = next((m for m in models if m["slug"] == VALIDATION.get("next")), None)
+    squares = "".join('<i class="v"></i>' if m["valid"] else ('<i class="q"></i>' if m is nxt else "<i></i>")
+                      for m in sorted(models, key=lambda m: m["slug"]))
+    checks = "".join(f"<div><dt>{e(a)}</dt><dd>{e(b)}</dd></div>" for a, b in CHECKS)
+    rows = []
+    for m in done:
+        v = m["valid"]
+        report = f'<a href="{gh_blob(v["report"])}">Report<span class="sr"> for {e(m["name"])}</span></a>' if v["report"] else ""
+        rows.append(
+            f'<tr><td class="vlog-date">{e(day(v["date"]))}</td>'
+            f'<th scope="row"><a href="../models/{m["slug"]}/">{e(m["name"])}</a>{abbr_html(m)}</th>'
+            f'<td>{verdict_html(v["before"])}</td>'
+            f'<td>{verdict_html(v["after"])} <span class="vlog-note">{e(now_note(v))}</span></td>'
+            f'<td class="vlog-rep">{report}</td></tr>')
+    next_html = (f'<p class="vnext">Next in the queue: <a href="../models/{nxt["slug"]}/">{e(nxt["name"])}</a>.</p>'
+                 if nxt else "")
+    start = day(VALIDATION.get("start", ""))
+    pct = round(100 * k / n) if n else 0
+    body = f"""
+<article class="vpage">
+  <div class="wrap">
+    <header class="page-head">
+      <h1>Validation</h1>
+      <p class="sec-lead">Since {e(start)} the library has stopped adding diseases. A scheduled routine now
+      re-checks the existing models one at a time, in alphabetical order of folder name, with the latest Claude
+      model, and rebuilds any model that fails.</p>
+    </header>
+    <section class="vprogress" aria-labelledby="vprog-h">
+      <h2 id="vprog-h"><span class="vbig">{k}</span> of {n} models validated <span class="vpct">{pct}%</span></h2>
+      <div class="vgrid" aria-hidden="true">{squares}</div>
+      <p class="vkey"><span><i class="v"></i>Validated</span><span><i class="q"></i>Next in the queue</span><span><i></i>Not yet validated</span></p>
+      <p class="voutcome">{e(outcome_sentence(done))}</p>
+      {next_html}
+    </section>
+    <div class="vcols">
+      <section aria-labelledby="checks-h">
+        <h2 id="checks-h">What each validation checks</h2>
+        <dl class="vchecks">{checks}</dl>
+      </section>
+      <aside class="vmeans" aria-labelledby="means-h">
+        <h2 id="means-h">What a pass means</h2>
+        <p>The code runs, the equations hold together and the outputs land near the trials named in the report,
+        within the limits the report lists. Each report says which targets the model still misses.</p>
+        <p>The validation is done by an AI agent working from the literature, not by independent human reviewers.
+        A validated model is a better-tested draft, not a qualified tool: it is still for research and teaching,
+        not for clinical or regulatory decisions.</p>
+        <p><a href="{gh_blob("validation.md")}">The full validation log on GitHub</a></p>
+      </aside>
+    </div>
+    <section class="vlog-sec" aria-labelledby="vlog-h">
+      <h2 id="vlog-h">Validated models, newest first</h2>
+      <div class="vlog-wrap">
+        <table class="vlog">
+          <thead><tr><th scope="col">Date</th><th scope="col">Model</th><th scope="col">Original</th><th scope="col">Now</th><th scope="col"><span class="sr">Report</span></th></tr></thead>
+          <tbody>{"".join(rows)}</tbody>
+        </table>
+      </div>
+      <p class="vlog-more">Each model page has the full findings. <a href="../models/?valid=1">Browse the validated models</a></p>
+    </section>
+  </div>
+</article>
+"""
+    return page(title=f"Validation — {k} of {n} models | QSP Disease Model Library", body=body, depth=1,
+                description=f"{k} of {n} QSP disease models re-checked and rebuilt where needed since {start}: "
+                            "references, equations, code, calibration, dashboard and map.",
+                path="validation/", version=version, section="validation/")
+
+
+PI_BIO = [
+    "Clinical pharmacologist and pharmacometrician. Designs, runs and analyses more than 20 early-phase clinical "
+    "trials a year, and leads the PIPET MPS program funded by the Ministry of Food and Drug Safety.",
+    "Visiting fellow at the US National Institutes of Health (NINDS), 2010–2013; resident in clinical pharmacology "
+    "at Asan Medical Center, 2016–2019; head of clinical pharmacology at AIMS BioScience since 2019. Adjunct "
+    "professor of regulatory science at the College of Pharmacy, Kyung Hee University, and director of general "
+    "affairs of the Cheongram Bio Academy.",
+    "Author of about 40 papers in SCI journals, including Science Translational Medicine and Nature Medicine, and of "
+    "textbooks on pharmacokinetics and pharmacometrics. Has released more than 100 open tools for pharmacometric "
+    "modeling, simulation and data science on GitHub.",
+    "Awards include the Grand Prize (Minister of Science and ICT Award) and the Top Excellence Award (President of "
+    "the National Research Foundation of Korea Award) of the EDISON computational medicine competition, and the "
+    "MSD Young Schweitzer Award.",
+]
+PI_KEYWORDS = ["Pharmacometrics", "QSP", "PBPK", "Microphysiological systems", "Regulatory science",
+               "Model-informed drug development"]
+
+
+def program_facts() -> str:
+    return """<div><dt>Program</dt><dd>Development of clinical trial design methods and regulatory science training
+      through 3D microphysiological system–quantitative systems pharmacology modeling</dd></div>
+      <div><dt>Funder</dt><dd>Ministry of Food and Drug Safety (MFDS), Republic of Korea, grant RS-2024-00396711</dd></div>
+      <div><dt>Period</dt><dd>April 2024 to December 2028</dd></div>
+      <div><dt>Host</dt><dd>Pharmacometrics Institute for Practical Education and Training (PIPET),
+      College of Medicine, The Catholic University of Korea, Seoul</dd></div>"""
+
+
+def about_page(models: list[dict], version: str) -> str:
+    bio = "".join(f"<p>{e(t)}</p>" for t in PI_BIO)
+    keys = "".join(f"<li>{e(k)}</li>" for k in PI_KEYWORDS)
+    body = f"""
+<article class="about">
+  <div class="wrap">
+    <header class="page-head">
+      <h1>About the library</h1>
+      <p class="sec-lead">The QSP Disease Model Library is an open project of PIPET MPS at The Catholic University
+      of Korea, part of a government-funded program that connects organ-on-chip experiments to clinical trial
+      design.</p>
+    </header>
+  </div>
+  <figure class="team-photo">
+    <img src="../assets/pipet-team-2026.webp" srcset="../assets/pipet-team-2026-900.webp 900w, ../assets/pipet-team-2026.webp 1600w"
+      sizes="(max-width: 1440px) 100vw, 1440px" width="1600" height="935"
+      alt="About sixty people standing in rows on a stage under a large screen announcing the symposium.">
+    <figcaption class="wrap">The PIPET team with colleagues and guests at the AI × Regulatory Science symposium
+    marking the 20th anniversary of the Department of Clinical Pharmacology, Seoul St. Mary’s Hospital,
+    30 September 2026.</figcaption>
+  </figure>
+  <div class="wrap">
+    <section class="pi" aria-labelledby="pi-h">
+      <div class="pi-photo">
+        <img src="../assets/sungpil-han.webp" srcset="../assets/sungpil-han-320.webp 320w, ../assets/sungpil-han.webp 640w"
+          sizes="(max-width: 700px) 60vw, 320px" width="640" height="800" alt="Portrait of Sungpil Han.">
+      </div>
+      <div class="pi-text">
+        <h2 id="pi-h">Sungpil Han, MD, PhD <span lang="ko">한성필</span></h2>
+        <p class="pi-pos">Principal investigator of PIPET MPS. Associate Professor, Department of Pharmacology,
+        College of Medicine, The Catholic University of Korea, and Department of Clinical Pharmacology,
+        Seoul St. Mary’s Hospital.</p>
+        {bio}
+        <ul class="pi-keys" aria-label="Research areas">{keys}</ul>
+        <p class="pi-links"><a href="https://github.com/shanmdphd">GitHub</a><a href="{PIPETMPS_URL}#team">PIPET MPS team</a></p>
+      </div>
+    </section>
+    <div class="about-cols">
+      <section aria-labelledby="team-h">
+        <h2 id="team-h">The team</h2>
+        <p>PIPET MPS brings together the innovation research team of the Pharmacometrics Institute for Practical
+        Education and Training (PIPET), the PIPET MPS team and the Department of Clinical Pharmacology at
+        Seoul St. Mary’s Hospital: a clinical research team of about ten physicians and research coordinators, and
+        an innovation team of about ten statisticians, computer scientists and biologists.</p>
+        <p>The program develops methods that turn measurements from human 3D microphysiological systems
+        (organs-on-chips) into PBPK and QSP models, uses those models to design clinical trials and support
+        regulatory decisions, and trains the regulatory scientists who will use them.</p>
+        <a class="btn btn-quiet" href="{PIPETMPS_URL}">Visit pipetmps.com</a>
+      </section>
+      <section aria-labelledby="run-lib-h">
+        <h2 id="run-lib-h">How the library is run</h2>
+        <p>The models are written, and now re-validated, by Claude Code, an AI agent, running as a scheduled
+        routine. PIPET MPS sets the standards each model must meet, configures the routine and publishes the
+        results in the open, so that others can inspect, reuse and correct them.</p>
+        <p>Found an error in a model? <a href="{REPO_URL}/issues">Open an issue on GitHub</a>, or read
+        <a href="../validation/">how models are validated</a>.</p>
+        <dl class="facts">{program_facts()}</dl>
+      </section>
+    </div>
+  </div>
+</article>
+"""
+    return page(title="About | QSP Disease Model Library — PIPET MPS", body=body, depth=1, path="about/",
+                description="Who builds the QSP Disease Model Library: PIPET MPS at The Catholic University of Korea, "
+                            "led by Sungpil Han, MD, PhD.",
+                version=version, section="about/", og_image=f"{SITE_URL}/assets/pipet-team-2026-900.webp")
+
+
 def not_found_page(version: str) -> str:
     base = SITE_URL.split("://", 1)[-1].split("/", 1)
     base_path = "/" + (base[1] + "/" if len(base) > 1 and base[1] else "")
@@ -1311,6 +1675,11 @@ def catalogue(models: list[dict]) -> str:
             "drugs": {THERAPIES[c]["name"]: names for c, names in m["rx"].items()},
             "summary": m["summary"], "page": f"{SITE_URL}/models/{m['slug']}/",
             "added": iso_date(m["added"]), "updated": iso_date(m["updated"]),
+            "validation": ({"date": m["valid"]["date"], "original": m["valid"]["before"], "now": m["valid"]["after"],
+                            "version": m["valid"]["version"] or None,
+                            "findings": md_inline(m["valid"]["findings"], code=False),
+                            "report": gh_blob(m["valid"]["report"]) if m["valid"]["report"] else None}
+                           if m["valid"] else None),
             "statistics": {"map_nodes": m["stats"]["nodes"], "map_edges": m["stats"]["edges"],
                            "map_clusters": m["stats"]["clusters"], "ode_states": m["stats"]["states"],
                            "references": m["stats"]["refs"]},
@@ -1319,12 +1688,13 @@ def catalogue(models: list[dict]) -> str:
     doc = {"name": "QSP Disease Model Library", "publisher": "PIPET MPS, The Catholic University of Korea",
            "homepage": SITE_URL + "/", "source": REPO_URL, "license": "MIT",
            "generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "count": len(items), "models": items}
+           "count": len(items), "validated": sum(1 for i in items if i["validation"]),
+           "validation_log": gh_blob("validation.md"), "models": items}
     return json.dumps(doc, ensure_ascii=False, indent=1)
 
 
 def sitemap(models: list[dict], areas: list[str]) -> str:
-    urls = [f"<url><loc>{SITE_URL}/{p}</loc></url>" for p in ("", "models/", "areas/", "a-z/")]
+    urls = [f"<url><loc>{SITE_URL}/{p}</loc></url>" for p in ("", "models/", "areas/", "a-z/", "validation/", "about/")]
     urls += [f"<url><loc>{SITE_URL}/areas/{a}/</loc></url>" for a in areas]
     urls += [f"<url><loc>{SITE_URL}/models/{m['slug']}/</loc><lastmod>{iso_date(m['updated'])}</lastmod></url>"
              for m in models]
@@ -1389,6 +1759,7 @@ def main() -> None:
         prev, nxt = areas[i - 1], areas[(i + 1) % len(areas)]
         (d / "index.html").write_text(area_page(a, idx[a], prev, nxt, version), encoding="utf-8")
 
+    n_valid = sum(bool(m["valid"]) for m in models)
     for a in areas:
         in_area = [m for gm in idx[a].values() for m in gm]
         for i, m in enumerate(in_area):
@@ -1397,13 +1768,17 @@ def main() -> None:
             if m["files"]["svg"]:
                 shutil.copyfile(ROOT / m["files"]["svg"], d / "map.svg")
             prev, nxt = in_area[i - 1], in_area[(i + 1) % len(in_area)]
-            (d / "index.html").write_text(model_page(m, prev, nxt, in_area, version), encoding="utf-8")
+            (d / "index.html").write_text(model_page(m, prev, nxt, in_area, version, len(models), n_valid),
+                                          encoding="utf-8")
 
     (out / "index.html").write_text(index_page(models, version), encoding="utf-8")
     (out / "models" / "index.html").write_text(browse_page(models, version), encoding="utf-8")
     (out / "areas" / "index.html").write_text(areas_page(models, version), encoding="utf-8")
     (out / "a-z").mkdir(exist_ok=True)
     (out / "a-z" / "index.html").write_text(az_page(models, version), encoding="utf-8")
+    for name, fn in (("validation", validation_page), ("about", about_page)):
+        (out / name).mkdir(exist_ok=True)
+        (out / name / "index.html").write_text(fn(models, version), encoding="utf-8")
     (out / "404.html").write_text(not_found_page(version), encoding="utf-8")
     (out / "models.json").write_text(catalogue(models), encoding="utf-8")
     (out / "sitemap.xml").write_text(sitemap(models, areas), encoding="utf-8")
