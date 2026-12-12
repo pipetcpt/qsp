@@ -73,7 +73,15 @@
 #   Cervera 2009 / CAPS Registry  CAPS mortality ~37%, triple therapy better
 ################################################################################
 
-$PROB APS QSP model v2 — 38 compartments, time in days
+$PROB APS QSP model v2 — 39 compartments, time in days
+
+// Solver settings.  The default tolerance (1e-8) leaves ~1e-4 of drift in the
+// platelet-activation index over a ten-year untreated run; that residual is
+// integrator noise, not a moving fixed point, and falls to 2e-10 when
+// atol/rtol are tightened to 3e-10 (validation check S3b runs exactly that
+// comparison).  The default is kept here because tightening it makes the
+// fine-grid PK runs an order of magnitude slower for no change in any result.
+$SET atol = 1e-8, rtol = 1e-8, maxsteps = 50000
 
 $PARAM @annotated
 // ---------------- disease drive ------------------------------------------
@@ -128,11 +136,25 @@ kdeg_PC  : 2.080 : protein C elimination (1/day, t1/2 8 h)
 PC_aPL   : 0.25 : acquired APC resistance in APS (fractional loss of PC effect)
 
 // ---------------- thrombin generation (ETP) exponents ---------------------
-q_tf     : 0.25 : TF exponent in ETP
-q_II     : 0.90 : prothrombin exponent in ETP
-q_X      : 0.50 : factor X / anti-Xa exponent in ETP
-q_plt    : 0.15 : platelet exponent in ETP
-q_pc     : 0.40 : protein C exponent in ETP
+// The laboratory ETP (what RAPS measured in plasma) and the two vascular beds
+// are NOT the same function of the same factors.  In the stasis-driven venous
+// bed the amplification loop is factor-Xa limited; on a ruptured plaque the
+// burst happens on an activated platelet surface, so prothrombin availability
+// and platelet activation dominate and local FXa inhibition buys much less.
+// This is what makes rivaroxaban fail arterially in TRAPS and Ordi-Ros while
+// still preventing venous events.
+q_tf     : 0.25 : TF exponent in the laboratory ETP
+q_II     : 0.90 : prothrombin exponent in the laboratory ETP
+q_X      : 0.50 : factor X / anti-Xa exponent in the laboratory ETP
+q_plt    : 0.15 : platelet exponent in the laboratory ETP
+q_pc     : 0.40 : protein C exponent in the laboratory ETP
+qv_II    : 0.45 : prothrombin exponent, venous bed
+qv_X     : 1.35 : factor Xa exponent, venous bed (stasis: Xa-limited)
+qv_plt   : 0.05 : platelet exponent, venous bed
+qa_II    : 1.30 : prothrombin exponent, arterial bed
+qa_X     : 0.12 : factor Xa exponent, arterial bed (burst on the platelet surface)
+qa_plt   : 0.55 : platelet exponent, arterial bed
+p3_plt   : 0.45 : thrombin (PAR-1) feedback on platelet activation
 
 // ---------------- event hazards -------------------------------------------
 hv_bg    : 0.0020 : background venous event rate without aPL (1/patient-year)
@@ -305,7 +327,7 @@ double _aps_fixed(double A, double a1, double a2, double b1, double b2,
   double x = 0.0;
   double f = 0.0;
   int itn = 0;
-  while (itn < 4000) {
+  while (itn < 8000) {
     n  = b1*A + b2*c + b3*m;
     dr = a1*A + a2*n;
     if (dr < 0.0) dr = 0.0;
@@ -321,6 +343,8 @@ double _aps_fixed(double A, double a1, double a2, double b1, double b2,
 }
 // reference (untreated) state, recomputed per individual in $MAIN
 double ETP_REF;
+double ETPV_REF;
+double ETPA_REF;
 double PLT_REF;
 double C5A_REF;
 double NET_REF;
@@ -348,6 +372,11 @@ double m0 = _aps_fixed(A0, a1_c5a, a2_c5a, b1_net, b2e0, b3_net, C5a_cap,
 double n0 = b1_net*A0 + b2e0*c0 + b3_net*m0;
 double tf0  = 1.0 + t1_tf*A0 + t2_tf*c0 + t3_tf*n0;
 double plt0 = 1.0 + p1_plt*A0 + p2_plt*c0;
+double etp0 = 1.0;
+for (int itq = 0; itq < 200; itq = itq + 1) {
+  etp0 = _pow_safe(tf0, q_tf) * _pow_safe(plt0, q_plt) / _pow_safe(1.0 - PC_aPL*A0, q_pc);
+  plt0 = 1.0 + p1_plt*A0 + p2_plt*c0 + p3_plt*(etp0 - 1.0 > 0.0 ? etp0 - 1.0 : 0.0);
+}
 
 double cR = _aps_fixed(1.0, a1_c5a, a2_c5a, b1_net, b2_net, b3_net, C5a_cap,
                        kthr_form, kthr_off, Mmax_thr, K_thr, h_thr, 1);
@@ -355,7 +384,13 @@ double mR = _aps_fixed(1.0, a1_c5a, a2_c5a, b1_net, b2_net, b3_net, C5a_cap,
                        kthr_form, kthr_off, Mmax_thr, K_thr, h_thr, 2);
 double nR = b1_net + b2_net*cR + b3_net*mR;
 double tfR  = 1.0 + t1_tf + t2_tf*cR + t3_tf*nR;
+// platelet activation and ETP are mutually dependent through PAR-1: iterate
 double pltR = 1.0 + p1_plt + p2_plt*cR;
+double etpR = 1.0;
+for (int itp = 0; itp < 200; itp = itp + 1) {
+  etpR = _pow_safe(tfR, q_tf) * _pow_safe(pltR, q_plt) / _pow_safe(1.0 - PC_aPL, q_pc);
+  pltR = 1.0 + p1_plt + p2_plt*cR + p3_plt*(etpR - 1.0 > 0.0 ? etpR - 1.0 : 0.0);
+}
 
 FII_0 = 1.0; FVII_0 = 1.0; FX_0 = 1.0; PROTC_0 = 1.0;
 BMEM_0 = 1.0; SLPB_0 = 1.0; LLPC_0 = 1.0;
@@ -388,6 +423,8 @@ TF_REF = tfR;
 PLT_REF = pltR;
 ETP_REF = _pow_safe(tfR, q_tf) * _pow_safe(pltR, q_plt)
           / _pow_safe(1.0 - PC_aPL, q_pc);
+ETPV_REF = _pow_safe(tfR, q_tf) * _pow_safe(pltR, qv_plt) / _pow_safe(1.0 - PC_aPL, q_pc);
+ETPA_REF = _pow_safe(tfR, q_tf) * _pow_safe(pltR, qa_plt) / _pow_safe(1.0 - PC_aPL, q_pc);
 
 $ODE
 // ======================= PHARMACOKINETICS ==================================
@@ -460,7 +497,11 @@ dxdt_NETS = knet_out*(1.0 + net_drive) - knet_out*NETS;
 // ======================= ENDOTHELIUM / PLATELETS ===========================
 dxdt_ECTF = ktf_out*(1.0 + t1_tf*A + t2_tf*(C5A-1.0) + t3_tf*(NETS-1.0))
             - ktf_out*ECTF;
-dxdt_PLTACT = kplt_out*(1.0 + p1_plt*A*COX1 + p2_plt*(C5A-1.0)) - kplt_out*PLTACT;
+// thrombin activates platelets through PAR-1/PAR-4, so lowering prothrombin
+// lowers platelet activation as well; inhibiting factor Xa does so much less
+dxdt_PLTACT = kplt_out*(1.0 + p1_plt*A*COX1 + p2_plt*(C5A-1.0)
+                        + p3_plt*(ETP - 1.0 > 0.0 ? ETP - 1.0 : 0.0))
+              - kplt_out*PLTACT;
 dxdt_COX1   = kcox_new*(1.0 - COX1) - kacet*Casa*COX1;
 double mthr_exc = (MICROTHR > MIC_BASE) ? (MICROTHR - MIC_BASE) : 0.0;
 dxdt_PLTCT  = kpc_in - (kpc_out + kpc_clr*A + kcons_plt*mthr_exc)*PLTCT;
@@ -471,6 +512,11 @@ double PCeff  = PROTC * (1.0 - PC_aPL*A);
 double IIaeff = FII * (1.0 - hep_IIa*E_hepX);
 double ETP = _pow_safe(ECTF, q_tf) * _pow_safe(IIaeff, q_II) * _pow_safe(FXeff, q_X)
            * _pow_safe(PLTACT, q_plt) / _pow_safe(PCeff, q_pc);
+// bed-specific propagation
+double ETPv = _pow_safe(ECTF, q_tf) * _pow_safe(IIaeff, qv_II) * _pow_safe(FXeff, qv_X)
+            * _pow_safe(PLTACT, qv_plt) / _pow_safe(PCeff, q_pc);
+double ETPa = _pow_safe(ECTF, q_tf) * _pow_safe(IIaeff, qa_II) * _pow_safe(FXeff, qa_X)
+            * _pow_safe(PLTACT, qa_plt) / _pow_safe(PCeff, q_pc);
 
 // ======================= EVENT HAZARDS (per day) ===========================
 // Reference state = untreated triple-positive patient (ETP_ref, PLT_ref)
@@ -484,10 +530,8 @@ double ETP = _pow_safe(ECTF, q_tf) * _pow_safe(IIaeff, q_II) * _pow_safe(FXeff, 
 //                 rivaroxaban and heparin act on, raised to n_etp.
 double initn = (ECTF - 1.0) / (TF_REF - 1.0);
 if (initn < 0.0) initn = 0.0;
-double prop  = _pow_safe(ETP/ETP_REF, n_etp);
-double hv = ((hv_bg + hv_aps*initn)/365.0) * prop;
-double ha = ((ha_bg + ha_aps*initn)/365.0) * prop
-                           * _pow_safe(PLTACT/PLT_REF, n_plt);
+double hv = ((hv_bg + hv_aps*initn)/365.0) * _pow_safe(ETPv/ETPV_REF, n_etp);
+double ha = ((ha_bg + ha_aps*initn)/365.0) * _pow_safe(ETPa/ETPA_REF, n_etp);
 dxdt_HVEN = hv;
 dxdt_HART = ha;
 
@@ -558,6 +602,11 @@ double IIae = FII * (1.0 - hep_IIa*EhX);
 double ETPrel = _pow_safe(ECTF, q_tf) * _pow_safe(IIae, q_II) * _pow_safe(FXe, q_X)
               * _pow_safe(PLTACT, q_plt) / _pow_safe(PCe, q_pc);
 
+double ETPv_rel = _pow_safe(ECTF, q_tf) * _pow_safe(IIae, qv_II) * _pow_safe(FXe, qv_X)
+                * _pow_safe(PLTACT, qv_plt) / _pow_safe(PCe, q_pc);
+double ETPa_rel = _pow_safe(ECTF, q_tf) * _pow_safe(IIae, qa_II) * _pow_safe(FXe, qa_X)
+                * _pow_safe(PLTACT, qa_plt) / _pow_safe(PCe, q_pc);
+
 double INR_true = _pow_safe(_pow_safe(FVII,w_VII)*_pow_safe(FX,w_X)*_pow_safe(FII,w_II),
                             -inr_gam);
 double INR_meas = INR_true * (1.0 + la_int*LA_titre);
@@ -573,5 +622,5 @@ double anti_Xa = EhX + ErX;
 
 $CAPTURE
 Cwarf_o Clmwh_o Chcq_o Criva_o Crtx_o Cecu_o Csiro_o Casa_o
-ETPrel INR_true INR_meas anti_Xa Adrv
+ETPrel ETPv_rel ETPa_rel INR_true INR_meas anti_Xa Adrv
 P_ven P_art P_thr P_bleed P_loss P_caps_death eGFR

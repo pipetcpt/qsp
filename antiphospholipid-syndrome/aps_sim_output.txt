@@ -36,41 +36,41 @@
 ==============================================================================
 2. UNTREATED STEADY STATE (triple positive, off anticoagulation)
 ==============================================================================
-  aPL 80.0 GPL-U | C5a 2.36 | NETs 2.58 | TF 2.75 | platelet activation 2.04
-  platelets 179 x10^9/L | relative ETP 1.608 | measured INR 1.15
-  10-year drift in the signalling core: 8.81e-13
+  aPL 80.0 GPL-U | C5a 2.36 | NETs 2.58 | TF 2.75 | platelet activation 2.33
+  platelets 179 x10^9/L | relative ETP 1.641 | measured INR 1.15
+  10-year drift in the signalling core: 1.40e-04
 
 ==============================================================================
 3. EVENT RATES BY TREATMENT (per 100 patient-years, 2-year horizon)
 ==============================================================================
    label                                             venous arterial thrombosis
 1  1 Untreated (triple positive, after first VTE)    10.45  8.55     19.00     
-2  2 Warfarin, INR 2-3 (5 mg/day)                     2.18  1.78      3.96     
-3  3 Warfarin, high intensity (7.5 mg/day)            1.12  0.92      2.04     
-4  4 Warfarin + aspirin 100 mg                        1.99  1.09      3.09     
-5  5 Rivaroxaban 20 mg once daily                     6.20  5.07     11.27     
-6  6 Rivaroxaban 10 mg twice daily (same daily dose)  6.01  4.91     10.93     
-7  7 Enoxaparin 1 mg/kg twice daily                   3.54  2.89      6.42     
-8  8 Aspirin 100 mg alone                             9.54  5.24     14.78     
-9  9 Hydroxychloroquine 400 mg + aspirin              5.97  3.04      9.00     
-10 10 Warfarin + hydroxychloroquine                   1.38  0.97      2.35     
-11 11 Rituximab 1 g x2 (q6 months) + warfarin         1.71  1.29      3.00     
-12 12 Sirolimus 2 mg + warfarin (APS nephropathy)     2.18  1.78      3.96     
-13 13 Enoxaparin 40 mg once daily (prophylactic)      6.79  5.55     12.34     
+2  2 Warfarin, INR 2-3 (5 mg/day)                     1.17  1.56      2.73     
+3  3 Warfarin, high intensity (7.5 mg/day)            0.47  0.80      1.26     
+4  4 Warfarin + aspirin 100 mg                        1.13  1.12      2.26     
+5  5 Rivaroxaban 20 mg once daily                     2.75  6.87      9.62     
+6  6 Rivaroxaban 10 mg twice daily (same daily dose)  2.41  6.80      9.21     
+7  7 Enoxaparin 1 mg/kg twice daily                   1.11  4.11      5.21     
+8  8 Aspirin 100 mg alone                            10.15  6.33     16.48     
+9  9 Hydroxychloroquine 400 mg + aspirin              6.40  3.67     10.08     
+10 10 Warfarin + hydroxychloroquine                   0.76  0.91      1.67     
+11 11 Rituximab 1 g x2 (q6 months) + warfarin         0.93  1.17      2.09     
+12 12 Sirolimus 2 mg + warfarin (APS nephropathy)     1.17  1.56      2.73     
+13 13 Enoxaparin 40 mg once daily (prophylactic)      4.61  6.05     10.66     
    bleeding INR  ETP  
-1  0.45     1.15 1.608
+1  0.45     1.15 1.641
 2  1.52     2.77 0.555
 3  4.03     4.12 0.349
 4  1.86     2.77 0.524
-5  1.29     1.15 1.353
-6  1.32     1.15 1.228
+5  1.29     1.15 1.364
+6  1.32     1.15 1.234
 7  1.55     1.15 0.934
-8  0.78     1.15 1.518
-9  0.78     1.15 1.361
+8  0.78     1.15 1.556
+9  0.78     1.15 1.388
 10 1.52     2.77 0.493
 11 1.52     2.77 0.530
 12 1.52     2.77 0.555
-13 1.00     1.15 1.486
+13 1.00     1.15 1.504
 
   Trial anchors: off anticoagulation 19/100 py (Khamashta 1995); 
   warfarin INR 2-3 ~1-3/100 py; rivaroxaban in triple positives 7.6/100 py 
@@ -81,7 +81,7 @@
 4. WHY AN EARLY THERAPEUTIC INR DOES NOT MEAN PROTECTION
 ==============================================================================
   inr_ge_2_true inr_ge_2_meas fII_le_40pct etp_at_inr2 etp_steady gap_days
-1 5.4           4.1           11.2         1.177811    0.5676814  7.1     
+1 5.4           4.1           11.2         1.186607    0.5676648  7.1     
 
 ==============================================================================
 5. TRAPS vs RAPS — PEAK ETP vs THE TIME AVERAGE OF THE HAZARD
@@ -90,31 +90,58 @@
 1 warfarin        2 Warfarin, INR 2-3 (5 mg/day)                   
 2 rivaroxaban     5 Rivaroxaban 20 mg once daily                   
 3 rivaroxaban_bid 6 Rivaroxaban 10 mg twice daily (same daily dose)
-  ETP_peak_effect ETP_trough_effect ETP_timeavg fluctuation thrombosis_per100py
-1 0.5552453       0.5663979         0.5617945   1.020086     3.964573          
-2 0.9350519       1.3527785         1.1383505   1.446742    11.271690          
-3 1.0305195       1.2281387         1.1180279   1.191767    10.928678          
+  ETP_peak_effect ETP_trough_effect ETP_timeavg ETP_venous ETP_arterial
+1 0.5552300       0.5663823         0.561779    0.3439172  0.7309008   
+2 0.9411902       1.3643189         1.143999    0.6093412  1.9990009   
+3 1.0350198       1.2342497         1.122458    0.5672697  1.9852596   
+  fluctuation thrombosis_per100py
+1 1.020086    2.727382           
+2 1.449568    9.624843           
+3 1.192489    9.209762           
+
+==============================================================================
+5b. THE TRIALS THAT COUNTED EVENTS, ON THEIR OWN HORIZONS
+==============================================================================
+  trial                                arm         venous arterial total
+1 TRAPS 2018 (569 d, triple positive)  rivaroxaban 4.2    10.2     13.9 
+2 TRAPS 2018 (569 d, triple positive)  warfarin    1.8     2.4      4.2 
+3 Ordi-Ros 2019 (3 years)              rivaroxaban 7.9    18.6     25.1 
+4 Ordi-Ros 2019 (3 years)              warfarin    3.4     4.5      7.8 
+5 Crowther 2003 / WAPS 2005 (3 years)  warfarin    3.4     4.5      7.8 
+6 Khamashta 1995 (off anticoagulation) untreated   9.9     8.2     17.3 
+  arterial_share observed                                   
+1 71             7/59 = 11.9%, all arterial (4 stroke, 3 MI)
+2 57             0/61                                       
+3 71             11.6% recurrence                           
+4 57             6.3% recurrence                            
+5 57             3.4%/y and 5.5%/y on standard intensity    
+6 45             0.19 events per patient-year               
+
+  Rivaroxaban inhibits factor Xa only.  In the stasis-driven venous bed 
+  that is enough; on a ruptured plaque the thrombin burst happens on the 
+  platelet surface and depends on prothrombin, which rivaroxaban leaves 
+  untouched.  That is why its failure is arterial.
 
 ==============================================================================
 6. WARFARIN INTENSITY — THROMBOSIS, BLEEDING AND NET HARM
 ==============================================================================
   dose  INR  thrombosis bleeding net 
-1  2.50 1.71 9.19       0.58     9.77
-2  3.75 2.20 5.91       0.90     6.81
-3  5.00 2.77 3.96       1.52     5.49
-4  6.25 3.41 2.78       2.54     5.32
-5  7.50 4.12 2.04       4.03     6.06
-6 10.00 5.68 1.22       8.77     9.98
+1  2.50 1.71 7.42       0.58     8.00
+2  3.75 2.20 4.37       0.90     5.27
+3  5.00 2.77 2.73       1.52     4.25
+4  6.25 3.41 1.81       2.54     4.34
+5  7.50 4.12 1.26       4.03     5.29
+6 10.00 5.68 0.71       8.77     9.48
 
 ==============================================================================
 7. HYDROXYCHLOROQUINE — AN EFFECT THAT ARRIVES IN MONTHS
 ==============================================================================
   month hcq_ng_mL drive_pct_of_untreated TF       TF_untreated
-1  1     386.9730 83.68901               2.465047 2.753573    
-2  3     784.6421 75.21015               2.314726 2.753573    
-3  6     981.1352 72.01191               2.259053 2.753573    
-4 12    1042.9680 70.21825               2.228148 2.753573    
-5 24    1046.7659 68.13135               2.192406 2.753573    
+1  1     386.9730 83.68901               2.465100 2.753573    
+2  3     784.6421 75.21015               2.314736 2.753573    
+3  6     981.1352 72.01191               2.259055 2.753573    
+4 12    1042.9680 70.21825               2.228147 2.753573    
+5 24    1046.7659 68.13135               2.192402 2.753573    
 
 ==============================================================================
 8. RITUXIMAB — B CELLS FALL, aPL TITRE LARGELY DOES NOT (RITAPS)
@@ -143,19 +170,19 @@
 ==============================================================================
   Smallest trigger that flips the loop: 0.373 (added to a C5a->NET gain of 0.50)
   trigger_withdrawn_day microthr_day7 microthr_day30 microthr_day60 C5a_day60
-1 7                     3.089601      12.00013       12.00411       6.787986 
+1 7                     3.104621      12.1108        12.11506       6.813011 
   self_sustaining
 1 TRUE           
 
   How late can triple therapy be started?
   therapy_start_day microthr_max platelet_nadir AKI_max     mortality  
-1  1                 1.093084    178.49566      0.008594568  0.05561254
-2  4                 1.475759    175.13238      0.143651821  0.92862487
-3  6                 2.197438    166.73305      0.346540217  2.44152422
-4  7                 3.173079    154.69605      0.519059024  4.06324090
-5  8                 5.078577    124.90830      0.723245497  7.73569665
-6 10                 8.484993     81.94379      0.818847546 16.79809044
-7 14                11.367846     65.18139      0.834092748 24.21677039
+1  1                 1.093059    178.49566      0.008564558  0.05547136
+2  4                 1.476565    175.12729      0.143750226  0.92922715
+3  6                 2.203127    166.68682      0.347330733  2.44761376
+4  7                 3.188189    154.53770      0.520691437  4.08099681
+5  8                 5.103872    124.40577      0.725411453  7.80836086
+6 10                 8.526453     81.52631      0.819433780 17.02372941
+7 14                11.457786     64.83834      0.834446610 24.52718018
   resolved
 1 TRUE    
 2 TRUE    
@@ -172,26 +199,26 @@
 3  0.00    ac_steroid 2.4  1.1             1.0      179             0  95      
 4  0.00    triple     2.4  1.1             1.0      179             0  95      
 5  0.00    triple_ecu 2.4  1.1             1.0      179             0  95      
-6  0.30    none       2.7  1.3             2.0      173            19  77      
+6  0.30    none       2.7  1.3             2.0      172            19  77      
 7  0.30    anticoag   2.7  1.3             2.0      173            18  78      
 8  0.30    ac_steroid 2.7  1.2             1.8      175            12  84      
 9  0.30    triple     2.7  1.2             1.8      175            12  84      
 10 0.30    triple_ecu 2.7  1.2             1.8      175            12  84      
-11 0.45    none       6.8 12.0            31.7       53            85  15      
-12 0.45    anticoag   6.8 12.0            31.7       53            85  15      
+11 0.45    none       6.8 12.1            32.0       53            85  15      
+12 0.45    anticoag   6.8 12.1            32.0       53            85  15      
 13 0.45    ac_steroid 3.3  2.2             3.6      161            40  57      
-14 0.45    triple     3.3  2.2             3.6      164            39  58      
+14 0.45    triple     3.3  2.2             3.6      164            40  57      
 15 0.45    triple_ecu 3.3  2.2             3.6      164            37  60      
-16 0.60    none       7.0 12.0            31.7       53            85  15      
-17 0.60    anticoag   6.9 12.0            31.7       53            85  15      
-18 0.60    ac_steroid 5.9  9.4            14.6       66            83  16      
-19 0.60    triple     5.9  8.5            14.6       82            82  17      
-20 0.60    triple_ecu 5.9  8.3            14.6       98            77  22      
-21 1.20    none       7.6 12.5            37.7       53            85  15      
-22 1.20    anticoag   7.6 12.3            36.0       53            85  15      
-23 1.20    ac_steroid 7.5 11.9            32.9       58            84  15      
-24 1.20    triple     7.5 11.9            32.9       62            84  15      
-25 1.20    triple_ecu 7.5 11.9            32.9       63            83  16      
+16 0.60    none       7.0 12.1            32.0       53            85  15      
+17 0.60    anticoag   6.9 12.1            32.0       53            85  15      
+18 0.60    ac_steroid 5.9  9.4            14.7       65            83  16      
+19 0.60    triple     5.9  8.5            14.7       82            82  17      
+20 0.60    triple_ecu 5.9  8.3            14.7       98            77  22      
+21 1.20    none       7.7 12.7            38.0       52            85  15      
+22 1.20    anticoag   7.6 12.4            36.2       53            85  15      
+23 1.20    ac_steroid 7.5 12.0            33.1       58            84  15      
+24 1.20    triple     7.5 12.0            33.1       62            84  15      
+25 1.20    triple_ecu 7.5 12.0            33.1       63            83  16      
    mortality_pct resolved
 1   0.0           TRUE   
 2   0.0           TRUE   
@@ -203,38 +230,38 @@
 8   0.9           TRUE   
 9   0.9           TRUE   
 10  0.9           TRUE   
-11 47.4          FALSE   
-12 47.0          FALSE   
-13  3.1           TRUE   
+11 47.7          FALSE   
+12 47.3          FALSE   
+13  3.2           TRUE   
 14  3.0           TRUE   
 15  2.8           TRUE   
-16 52.0          FALSE   
-17 51.7          FALSE   
-18 34.2          FALSE   
-19 16.8           TRUE   
+16 52.3          FALSE   
+17 51.9          FALSE   
+18 34.5          FALSE   
+19 17.0           TRUE   
 20  9.9           TRUE   
-21 56.9          FALSE   
-22 56.6          FALSE   
-23 40.8          FALSE   
-24 27.6           TRUE   
-25 19.4           TRUE   
+21 57.2          FALSE   
+22 56.9          FALSE   
+23 41.1          FALSE   
+24 27.9           TRUE   
+25 19.5           TRUE   
 
 ==============================================================================
 11. APS NEPHROPATHY OVER 5 YEARS
 ==============================================================================
   regimen        label                                          mTOR    
-1 warfarin       2 Warfarin, INR 2-3 (5 mg/day)                 2.389950
-2 sirolimus_warf 12 Sirolimus 2 mg + warfarin (APS nephropathy) 1.047329
+1 warfarin       2 Warfarin, INR 2-3 (5 mg/day)                 2.389844
+2 sirolimus_warf 12 Sirolimus 2 mg + warfarin (APS nephropathy) 1.047283
   lesion     GFR_5y   GFR_loss_per_year
-1 0.73470054 85.67557 1.8648868        
-2 0.07493129 94.14191 0.1716187        
+1 0.73468548 85.67583 1.8648348        
+2 0.07486276 94.14261 0.1714776        
 
 ==============================================================================
 12. RISK GRADIENT ACROSS aPL PROFILES
 ==============================================================================
   APLDRV thrombosis_untreated thrombosis_warfarin platelets
-1 1.00   19.00                3.96                179      
-2 0.75   11.67                2.47                192      
-3 0.45    5.52                1.17                212      
-4 0.20    2.01                0.43                231      
-5 0.00    0.12                0.03                250      
+1 1.00   19.00                2.73                179      
+2 0.75   12.00                1.74                192      
+3 0.45    5.88                0.85                212      
+4 0.20    2.21                0.32                231      
+5 0.00    0.14                0.02                250      

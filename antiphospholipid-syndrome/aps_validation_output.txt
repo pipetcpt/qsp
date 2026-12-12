@@ -1,21 +1,22 @@
 APS QSP model v2 — validation suite
-R 4.3.3 | mrgsolve 2.0.1 | 2026-12-12 02:22 UTC
+R 4.3.3 | mrgsolve 2.0.1 | 2026-12-12 04:16 UTC
 
 --- S. STRUCTURE, UNITS, STEADY STATE -----------------------------------
 S1    PASS  number of compartments                                               40  [38, 40] 
-S2    PASS  number of parameters                                                128  [100, 200] 
-S3    PASS  10-year drift of the untreated signalling core                8.811e-13  [0, 1e-06] 
+S2    PASS  number of parameters                                                135  [100, 200] 
+S3    PASS  10-year drift of the untreated signalling core                0.0001401  [0, 0.0005] 
+S3b   PASS  same drift with the solver tightened to 3e-10                  2.07e-09  [0, 1e-07]   the fixed point is exact; S3 was solver noise
 S4    PASS  baseline aPL titre (GPL-U)                                           80  [79.9, 80.1] 
 S5    PASS  baseline C5a, fold healthy                                        2.359  [2, 3]   APS 2-3x normal
 S6    PASS  baseline endothelial/monocyte TF, fold healthy                    2.754  [2, 3.5] 
 S7    PASS  baseline platelet count (10^9/L)                                  178.6  [150, 200]   mild thrombocytopenia
-S8    PASS  baseline relative thrombin generation (ETP)                       1.608  [1.3, 1.9]   APS ETP modestly raised
+S8    PASS  baseline relative thrombin generation (ETP)                       1.641  [1.3, 1.9]   APS ETP modestly raised
 S9    PASS  baseline measured INR (LA interference)                            1.15  [1.1, 1.25] 
 S10   PASS  clotting factors at baseline = 1                                      0  [0, 1e-09] 
 S11   PASS  non-pathogenic carrier: C5a returns to 1                              1  [0.999, 1.001] 
 S12   PASS  non-pathogenic carrier: TF returns to 1                               1  [0.999, 1.001] 
 S13   PASS  non-pathogenic carrier: platelets normal (10^9/L)                   250  [245, 255] 
-S14   PASS  non-pathogenic carrier: background thrombosis /100 py            0.1204  [0.05, 0.5]   general population
+S14   PASS  non-pathogenic carrier: background thrombosis /100 py            0.1348  [0.05, 0.5]   general population
 S15   PASS  no negative states in a 10-year untreated run                         1  [1, 1] 
 S16   PASS  no NaN anywhere in the 10-year run                                    0  [0, 0] 
 
@@ -41,9 +42,9 @@ D4    PASS  vitamin-K factor activity at INR 2-3 (%)                          35
 D5    PASS  days to a measured INR of 2                                         4.1  [2, 7] d
 D6    PASS  days to prothrombin below 40%                                      11.2  [7, 16] d
 D7    PASS  gap between therapeutic INR and real protection (d)                 7.1  [3, 12] d  the reason for heparin bridging
-D8    PASS  relative ETP at the moment INR first reads 2                      1.178  [0.9, 1.5] 
+D8    PASS  relative ETP at the moment INR first reads 2                      1.187  [0.9, 1.5] 
 D9    PASS  platelet COX-1 activity on aspirin 100 mg (%)                     9.134  [0, 10] %  >90% TXA2 suppression
-D10   PASS  platelet activation index on aspirin (untreated 2.04)             1.388  [1.3, 1.7] 
+D10   PASS  platelet activation index on aspirin (untreated 2.04)             1.638  [1.3, 1.7] 
 D11   PASS  CD20 B cells 1 month after rituximab (%)                          7.928  [0, 15] %
 D12   PASS  CD20 B cells 12 months after rituximab (%)                        19.04  [10, 60] %  repopulation 6-12 months
 D13   PASS  aPL titre 6 months after rituximab (% of baseline)                82.93  [70, 100] %  RITAPS: titres do not fall
@@ -55,80 +56,88 @@ D18   PASS  HCQ effect is monotone in time                                      
 
 --- E. EVENT RATES vs TRIALS --------------------------------------------
 E1    PASS  untreated thrombosis /100 py                                         19  [15, 23]   0.19/py off anticoagulation (Khamashta 1995)
-E2    PASS  warfarin INR 2-3 thrombosis /100 py                               3.965  [1.5, 6]   Crowther 3.4%/y, Finazzi 5-6%/y
-E3    PASS  rivaroxaban thrombosis /100 py                                    11.27  [6, 16]   TRAPS 7.6/100 py
-E4    PASS  rivaroxaban:warfarin event ratio                                  2.843  [1.8, 4.5]   TRAPS: 7 events vs 0
-E5    PASS  therapeutic LMWH thrombosis /100 py                               6.424  [3, 10] 
-E6    PASS  aspirin alone: relative risk vs untreated                        0.7779  [0.6, 0.95]   APLASA: aspirin does not prevent thrombosis
-E7    PASS  aspirin acts mainly on arterial events (arterial RR)             0.6133  [0.4, 0.8] 
-E8    PASS  aspirin barely changes venous events (venous RR)                 0.9126  [0.85, 1] 
-E9    PASS  HCQ + aspirin: relative risk vs untreated                        0.4738  [0.3, 0.6]   observational HR 0.3-0.6
-E10   PASS  warfarin + HCQ beats warfarin alone                              0.5936  [0.4, 0.85] 
+E2    PASS  warfarin INR 2-3 thrombosis /100 py                               2.727  [1.2, 6]   Crowther 3.4%/y, Finazzi 5-6%/y
+E3    PASS  rivaroxaban thrombosis /100 py                                    9.625  [6, 16]   TRAPS 7.6/100 py
+E4    PASS  rivaroxaban:warfarin event ratio                                  3.529  [1.8, 5]   TRAPS: 7 events vs 0
+E5    PASS  therapeutic LMWH thrombosis /100 py                               5.211  [3, 10] 
+E5b   PASS  therapeutic LMWH is venous-selective too (arterial share %)        78.79  [55, 95] %
+E6    PASS  aspirin alone: relative risk vs untreated                        0.8672  [0.6, 0.95]   APLASA: aspirin does not prevent thrombosis
+E7    PASS  aspirin acts mainly on arterial events (arterial RR)               0.74  [0.4, 0.8] 
+E8    PASS  aspirin barely changes venous events (venous RR)                 0.9714  [0.85, 1] 
+E9    PASS  HCQ + aspirin: relative risk vs untreated                        0.5303  [0.3, 0.6]   observational HR 0.3-0.6
+E10   PASS  warfarin + HCQ beats warfarin alone                              0.6108  [0.4, 0.85] 
 E11   PASS  warfarin major bleeding /100 py                                   1.521  [0.8, 3] 
 E12   PASS  high-intensity warfarin major bleeding /100 py                    4.027  [3, 7] 
+E13a  PASS  TRAPS horizon: rivaroxaban total thromboembolism (%)              13.93  [8, 18] %  observed 7/59 = 11.9%
+E13b  PASS  TRAPS horizon: the rivaroxaban failure is arterial (share %)        71.41  [60, 100] %  observed 100% (4 stroke, 3 MI, 0 venous)
+E13c  PASS  TRAPS horizon: rivaroxaban venous events stay low (%)             4.199  [0, 7] %  observed 0
+E13d  PASS  TRAPS horizon: warfarin total (%)                                 4.205  [0, 7] %  observed 0/61, 95% CI upper ~6%
+E13e  PASS  Ordi-Ros horizon: warfarin 3-year recurrence (%)                  7.763  [2, 12] %  observed 6.3%
+E13f  PASS  rivaroxaban protects the venous bed better than the arterial bed            1  [1, 1] 
+E13g  PASS  warfarin protects both beds comparably (ratio within 2x)              1  [1, 1] 
 E13   PASS  untreated venous:arterial ratio                                   1.222  [1, 1.5] 
-E14   PASS  sirolimus does not change thrombosis                          4.902e-11  [0, 0.05] 
+E14   PASS  sirolimus does not change thrombosis                          1.281e-07  [0, 0.05] 
 E15   PASS  risk falls monotonically with aPL profile                             1  [1, 1] 
-E16   PASS  single-positive-equivalent (drive 0.45) thrombosis /100 py        5.519  [3, 9] 
+E16   PASS  single-positive-equivalent (drive 0.45) thrombosis /100 py         5.88  [3, 9] 
 
 --- R. THE TRAPS / RAPS QUESTION ----------------------------------------
-R1    PASS  peak-sampled ETP, rivaroxaban / warfarin                          1.684  [1.3, 2.4]   RAPS measured 1086 vs 548 nM/min = 1.98
-R2    PASS  time-average ETP, rivaroxaban / warfarin                          2.026  [1.5, 2.6] 
-R3    PASS  rivaroxaban ETP peak-to-trough fluctuation                        1.447  [1.2, 1.8] 
+R1    PASS  peak-sampled ETP, rivaroxaban / warfarin                          1.695  [1.3, 2.4]   RAPS measured 1086 vs 548 nM/min = 1.98
+R2    PASS  time-average ETP, rivaroxaban / warfarin                          2.036  [1.5, 2.6] 
+R3    PASS  rivaroxaban ETP peak-to-trough fluctuation                         1.45  [1.2, 1.8] 
 R4    PASS  warfarin ETP fluctuation (flat by comparison)                      1.02  [1, 1.1] 
-R5    PASS  splitting the rivaroxaban dose changes events by less than 10%        3.043  [0, 10] %  the deficit is prothrombin, not fluctuation
+R5    PASS  splitting the rivaroxaban dose changes events by less than 10%        4.313  [0, 10] %  the deficit is prothrombin, not fluctuation
 R6    PASS  warfarin leaves prothrombin at (% of normal)                      35.03  [20, 45] %
 R7    PASS  rivaroxaban leaves prothrombin untouched (%)                        100  [99, 101] %
 
 --- W. WARFARIN INTENSITY -----------------------------------------------
 W1    PASS  thrombosis falls monotonically with intensity                         1  [1, 1] 
 W2    PASS  bleeding rises monotonically with intensity                           1  [1, 1] 
-W3    PASS  INR minimising thrombosis + bleeding                              3.414  [2.5, 3.6]   guidelines: INR 2-3 for most, 3-4 debated
-W4    PASS  net harm at INR 4.1 vs the optimum (ratio)                         1.14  [1, 1.6]   Crowther/Finazzi: high intensity no better
-W5    PASS  high intensity halves thrombosis but more than doubles bleeding        1.361  [1, 2.5] 
+W3    PASS  INR minimising thrombosis + bleeding                              2.771  [2.5, 3.6]   guidelines: INR 2-3 for most, 3-4 debated
+W4    PASS  net harm at INR 4.1 vs the optimum (ratio)                        1.246  [1, 1.6]   Crowther/Finazzi: high intensity no better
+W5    PASS  high intensity halves thrombosis but more than doubles bleeding        1.228  [1, 2.5] 
 
 --- O. OBSTETRIC APS ----------------------------------------------------
 O1    PASS  untreated live birth (%)                                          38.11  [25, 50] %  recurrent loss cohorts 10-50%
 O2    PASS  aspirin alone live birth (%)                                       41.9  [35, 50] %  Rai 1997: 42%
-O3    PASS  LMWH + aspirin live birth (%)                                     68.58  [60, 80] %  Rai 1997: 71%
+O3    PASS  LMWH + aspirin live birth (%)                                     68.59  [60, 80] %  Rai 1997: 71%
 O4    PASS  LMWH + aspirin + HCQ live birth (%)                               81.87  [72, 92] %
-O5    PASS  heparin adds more than aspirin does                               22.11  [10, 40] pp  Girardi 2004: the heparin effect is complement inhibition
+O5    PASS  heparin adds more than aspirin does                               22.12  [10, 40] pp  Girardi 2004: the heparin effect is complement inhibition
 O6    PASS  eculizumab arm is the best of the six                                 1  [1, 1] 
-O7    PASS  heparin raises term placental function                           0.2116  [0.1, 0.35] 
+O7    PASS  heparin raises term placental function                           0.2117  [0.1, 0.35] 
 O8    PASS  placenta is not injured without pathogenic aPL                        1  [0.97, 1] 
 
 --- C. CATASTROPHIC APS -------------------------------------------------
 C1    PASS  a trigger threshold exists and is finite                          0.373  [0.05, 1.5] 
-C2    PASS  below threshold: no storm (peak microthrombosis)                  1.293  [1, 2.5] 
-C3    PASS  above threshold: storm (peak microthrombosis)                        12  [8, 15] 
-C4    PASS  the switch is sharp: 40% more trigger, >5x the burden             9.286  [4, 20] 
+C2    PASS  below threshold: no storm (peak microthrombosis)                  1.294  [1, 2.5] 
+C3    PASS  above threshold: storm (peak microthrombosis)                     12.11  [8, 15] 
+C4    PASS  the switch is sharp: 40% more trigger, >5x the burden             9.365  [4, 20] 
 C5    PASS  storm is self-sustaining after the trigger is withdrawn               1  [1, 1] 
-C6    PASS  untreated CAPS mortality at 45 days (%)                           51.96  [35, 70] %  registry 37% overall
-C7    PASS  anticoagulation alone does not stop the storm (%)                 51.66  [35, 70] %
-C8    PASS  anticoagulation + steroids, started late (%)                      34.24  [20, 45] %
-C9    PASS  triple therapy started late (%)                                    16.8  [8, 35] %  registry ~28%
-C10   PASS  triple therapy + eculizumab started late (%)                      9.859  [0, 20] %
-C10b  PASS  triple therapy before the switch latches (%)                      0.231  [0, 2] %  prevention, not rescue
-C11   PASS  CAPS thrombocytopenia: platelet nadir (10^9/L)                    53.35  [20, 90] 
-C12   PASS  CAPS acute kidney injury (% of GFR lost)                           84.6  [50, 95] %
+C6    PASS  untreated CAPS mortality at 45 days (%)                           52.25  [35, 70] %  registry 37% overall
+C7    PASS  anticoagulation alone does not stop the storm (%)                 51.94  [35, 70] %
+C8    PASS  anticoagulation + steroids, started late (%)                      34.52  [20, 45] %
+C9    PASS  triple therapy started late (%)                                   17.02  [8, 35] %  registry ~28%
+C10   PASS  triple therapy + eculizumab started late (%)                      9.917  [0, 20] %
+C10b  PASS  triple therapy before the switch latches (%)                     0.2308  [0, 2] %  prevention, not rescue
+C11   PASS  CAPS thrombocytopenia: platelet nadir (10^9/L)                    52.97  [20, 90] 
+C12   PASS  CAPS acute kidney injury (% of GFR lost)                          84.64  [50, 95] %
 C13   PASS  later therapy is worse                                                1  [1, 1] 
-C14   PASS  mortality ratio, therapy on day 14 versus day 1                   435.5  [20, 5000]   the switch latches around day 7
-C15   PASS  no CAPS in stable disease over 10 years (death probability)    2.577e-09  [0, 0.0001] 
+C14   PASS  mortality ratio, therapy on day 14 versus day 1                   442.2  [20, 5000]   the switch latches around day 7
+C15   PASS  no CAPS in stable disease over 10 years (death probability)    2.355e-05  [0, 0.0001] 
 
 --- N. APS NEPHROPATHY --------------------------------------------------
 N1    PASS  GFR loss on anticoagulation alone (mL/min/1.73m2 per year)        1.865  [0.8, 4] 
-N2    PASS  GFR loss on sirolimus (mL/min/1.73m2 per year)                   0.1716  [0, 1] 
+N2    PASS  GFR loss on sirolimus (mL/min/1.73m2 per year)                   0.1715  [0, 1] 
 N3    PASS  sirolimus suppresses mTOR                                         1.047  [1, 1.3] 
 N4    PASS  anticoagulation does not suppress mTOR                             2.39  [2, 3] 
 
 --- X. ROBUSTNESS -------------------------------------------------------
 X1    PASS  extreme combined dosing stays finite                                  0  [0, 0] 
 X2    PASS  extreme dosing keeps factor activity in [0,1]                         1  [1, 1] 
-X3    PASS  extreme dosing keeps the platelet count positive                  99.69  [1, 300] 
-X4    PASS  event rate is independent of the output grid (% difference)    5.007e-11  [0, 1] %
+X3    PASS  extreme dosing keeps the platelet count positive                  99.02  [1, 300] 
+X4    PASS  event rate is independent of the output grid (% difference)    1.458e-05  [0, 1] %
 X5    PASS  no pathology without aPL: live birth (%)                            100  [95, 100] %
-X6    PASS  a zero dose equals no treatment                               7.923e-13  [0, 1e-06] 
+X6    PASS  a zero dose equals no treatment (events per 100 py)           0.0001037  [0, 0.001]   difference is solver noise only
 
 ==============================================================================
-108 checks: 108 PASS, 0 FAIL
+117 checks: 117 PASS, 0 FAIL
 ==============================================================================

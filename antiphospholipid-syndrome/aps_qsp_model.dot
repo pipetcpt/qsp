@@ -107,9 +107,11 @@ digraph APS_QSP_Model {
     subgraph cluster_events {
         label="7 · Thrombin generation and clinical events (ODE)"; style=filled;
         fillcolor="#FFF8E1"; color="#FF6F00"; fontsize=11; fontname="Helvetica-Bold";
-        ETP    [label="Relative thrombin generation\nETP = TF^0.25 · FII^0.9 · FXa^0.5\n· platelets^0.15 / protein C^0.4", fillcolor="#FFD54F"]
+        ETP    [label="Laboratory ETP (what RAPS measured)\nTF^0.25 · FII^0.9 · FXa^0.5\n· platelets^0.15 / protein C^0.4", fillcolor="#FFD54F"]
         INIT   [label="Initiation\n(vessel-wall TF drive)", fillcolor="#FFE082"]
-        PROP   [label="Propagation\n(thrombin burst)", fillcolor="#FFE082"]
+        PROP_V [label="Venous propagation (stasis)\nFII^0.45 · FXa^1.35 · platelets^0.05\n— factor-Xa limited", fillcolor="#FFE082"]
+        PROP_A [label="Arterial propagation (plaque)\nFII^1.30 · FXa^0.12 · platelets^0.55\n— burst on the platelet surface", fillcolor="#FFCA28"]
+        PAR1   [label="PAR-1 / PAR-4\nthrombin activates platelets", fillcolor="#FFE082"]
         HVEN   [label="HVEN\ncumulative venous hazard\nDVT · PE", fillcolor="#FFB300", penwidth=3]
         HART   [label="HART\ncumulative arterial hazard\nstroke · MI", fillcolor="#FFB300", penwidth=3]
         HBLEED [label="HBLEED\ncumulative major bleeding", fillcolor="#FFCC80", penwidth=3]
@@ -279,7 +281,7 @@ digraph APS_QSP_Model {
     PLTACT-> TXA2
     COX1  -> PLTACT   [style=dashed, label="TXA2 capacity"]
     C5A   -> PLTACT   [style=dashed]
-    PLTACT-> HART     [style=dashed, label="arterial weighting"]
+    PLTACT-> PROP_A   [style=dashed, label="arterial weighting"]
     MICROTHR -> PLTCT [arrowhead=tee, color="#C62828", style=dashed,
                        label="consumption"]
     PLTCT -> Thrombocyt
@@ -295,15 +297,21 @@ digraph APS_QSP_Model {
     LAint -> INR  [label="measured INR\noverstates protection"]
     LA_lab-> LAint
     APCres-> PROTC [arrowhead=tee, color="#C62828", style=dashed]
-    FII   -> PROP  [style=dashed, label="the term warfarin lowers\nand rivaroxaban does not"]
-    FX    -> PROP  [style=dashed]
-    PROTC -> PROP  [arrowhead=tee, color="#C62828", style=dashed]
+    FII   -> PROP_A [style=dashed, label="the term warfarin lowers\nand rivaroxaban does not"]
+    FII   -> PROP_V [style=dashed]
+    FX    -> PROP_V [style=dashed, label="dominant in stasis"]
+    FX    -> PROP_A [style=dashed, label="weak on the plaque"]
+    PROTC -> PROP_V [arrowhead=tee, color="#C62828", style=dashed]
+    PROTC -> PROP_A [arrowhead=tee, color="#C62828", style=dashed]
 
     /* ===================== thrombin generation -> events ================== */
-    INIT -> ETP [style=dashed]
-    PROP -> ETP [style=dashed]
-    ETP  -> HVEN [style=dashed, label="hazard ∝ ETP^1.5"]
-    ETP  -> HART [style=dashed]
+    INIT -> ETP    [style=dashed]
+    INIT -> PROP_V [style=dashed]
+    INIT -> PROP_A [style=dashed]
+    PROP_V -> HVEN [style=dashed, label="hazard ∝ ETPv^1.5"]
+    PROP_A -> HART [style=dashed, label="hazard ∝ ETPa^1.5"]
+    PROP_A -> PAR1 [style=dashed]
+    PAR1 -> PLTACT [style=dashed, label="p3 — why lowering prothrombin\nalso calms platelets"]
     ETP  -> MICROTHR [style=dashed, label="30% of formation is\nanticoagulation-resistant"]
     HVEN -> DVT_PE
     HART -> Stroke
@@ -377,6 +385,7 @@ digraph APS_QSP_Model {
     T_Kham   -> HVEN   [style=dotted, color="#F57F17", arrowhead=none]
     T_TRAPS  -> HART   [style=dotted, color="#F57F17", arrowhead=none]
     T_RAPS   -> ETP    [style=dotted, color="#F57F17", arrowhead=none]
+    T_TRAPS  -> PROP_A [style=dotted, color="#F57F17", arrowhead=none]
     T_Crow   -> HBLEED [style=dotted, color="#F57F17", arrowhead=none]
     T_APLASA -> COX1   [style=dotted, color="#F57F17", arrowhead=none]
     T_Rai    -> PLAC   [style=dotted, color="#F57F17", arrowhead=none]

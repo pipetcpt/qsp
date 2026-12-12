@@ -368,9 +368,35 @@ aps_traps_raps <- function(mod = aps_model()) {
     data.frame(regimen = a, label = unname(APS_SCENARIO_LABEL[a]),
                ETP_peak_effect = min(d$ETPrel), ETP_trough_effect = max(d$ETPrel),
                ETP_timeavg = mean(d$ETPrel),
+               ETP_venous = mean(d$ETPv_rel), ETP_arterial = mean(d$ETPa_rel),
                fluctuation = max(d$ETPrel) / min(d$ETPrel),
                thrombosis_per100py = r$thrombosis,
                stringsAsFactors = FALSE)
+  }))
+}
+
+#' Head-to-head with the trials that counted events, on each trial's own
+#' horizon, split into the venous and arterial beds.
+aps_trial_table <- function(mod = aps_model()) {
+  cum <- function(rate_per100, years) 100 * (1 - exp(-rate_per100/100 * years))
+  rows <- list(
+    list("TRAPS 2018 (569 d, triple positive)", "rivaroxaban", 1.559,
+         "7/59 = 11.9%, all arterial (4 stroke, 3 MI)"),
+    list("TRAPS 2018 (569 d, triple positive)", "warfarin", 1.559, "0/61"),
+    list("Ordi-Ros 2019 (3 years)", "rivaroxaban", 3, "11.6% recurrence"),
+    list("Ordi-Ros 2019 (3 years)", "warfarin", 3, "6.3% recurrence"),
+    list("Crowther 2003 / WAPS 2005 (3 years)", "warfarin", 3,
+         "3.4%/y and 5.5%/y on standard intensity"),
+    list("Khamashta 1995 (off anticoagulation)", "untreated", 1,
+         "0.19 events per patient-year"))
+  bind_rows(lapply(rows, function(r) {
+    x <- aps_rates(r[[2]], years = r[[3]], mod = mod)
+    data.frame(trial = r[[1]], arm = r[[2]], years = r[[3]],
+               venous_pct = cum(x$venous, r[[3]]),
+               arterial_pct = cum(x$arterial, r[[3]]),
+               total_pct = cum(x$thrombosis, r[[3]]),
+               arterial_share = 100 * x$arterial / x$thrombosis,
+               observed = r[[4]], stringsAsFactors = FALSE)
   }))
 }
 
@@ -470,6 +496,17 @@ aps_run_all <- function() {
 
   .pr("5. TRAPS vs RAPS — PEAK ETP vs THE TIME AVERAGE OF THE HAZARD")
   print(aps_traps_raps(mod), right = FALSE)
+
+  .pr("5b. THE TRIALS THAT COUNTED EVENTS, ON THEIR OWN HORIZONS")
+  print(aps_trial_table(mod) %>%
+          transmute(trial, arm, venous = round(venous_pct, 1),
+                    arterial = round(arterial_pct, 1), total = round(total_pct, 1),
+                    arterial_share = round(arterial_share), observed),
+        right = FALSE)
+  cat("\n  Rivaroxaban inhibits factor Xa only.  In the stasis-driven venous bed",
+      "\n  that is enough; on a ruptured plaque the thrombin burst happens on the",
+      "\n  platelet surface and depends on prothrombin, which rivaroxaban leaves",
+      "\n  untouched.  That is why its failure is arterial.\n")
 
   .pr("6. WARFARIN INTENSITY — THROMBOSIS, BLEEDING AND NET HARM")
   it <- aps_intensity(mod = mod)
