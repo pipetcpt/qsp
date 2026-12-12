@@ -1,650 +1,654 @@
-################################################################################
-# Antiphospholipid Syndrome (APS) — Comprehensive mrgsolve QSP Model
-#
-# State variables (22 ODEs):
-#   PK: Warfarin (GUT, PLASMA, EFFECT), LMWH (CENTRAL), HCQ (GUT, PLASMA),
-#       Rivaroxaban (GUT, PLASMA), Aspirin (GUT, PLASMA),
-#       Rituximab (PLASMA, PERIPHERAL)
-#   PD: aPL_IgG, B_cell, Complement_C5a, EC_TF, Platelet_act,
-#       Thrombin_gen, DVT_risk, Pregnancy_viab, mTOR_renal, INR
-#
-# Treatment scenarios:
-#   1) Untreated — natural disease progression
-#   2) Warfarin (target INR 2.5) + Low-dose Aspirin 100 mg QD
-#   3) LMWH (Enoxaparin 40 mg SC QD) — acute VTE / obstetric APS
-#   4) Hydroxychloroquine 400 mg QD + Aspirin 100 mg QD (primary prophylaxis)
-#   5) Rivaroxaban 20 mg QD (DOAC; TRAPS-trial context)
-#   6) Rituximab 375 mg/m² IV × 4 wks + Warfarin (refractory/CAPS)
-#   7) Eculizumab 900 mg IV q2w (CAPS / catastrophic)
-#
-# Key clinical trials calibrating parameters:
-#   TRAPS (Pengo 2018, NEJM)  — rivaroxaban vs warfarin in triple-pos APS
-#   RAPS (Cohen 2016, Lancet) — rivaroxaban vs warfarin
-#   ASTRO-APS (Woller 2016)   — rivaroxaban in APS
-#   PROMISSE (Salmon 2011)    — HCQ and pregnancy outcomes in SLE-APS
-#   Khamashta rituximab cohort (Erkan 2019)
-#
-# Model calibration notes:
-#   aPL titer half-lives from Pengo 2011 (PMID:21632494)
-#   Warfarin PK from Hamberg 2007 (PMID:17510589) — CYP2C9/VKORC1 genotype
-#   INR–factor synthesis from Sheiner–Verotta indirect response model
-#   Complement C5a kinetics from Skattum 2011 (PMID:21216160)
-#   Platelet activation index calibrated to platelet function assay (PFA-100)
-#   DVT risk index calibrated to TRAPS event rates (RR-threshold method)
-#   Pregnancy viability calibrated to PROMISSE live-birth data
-################################################################################
-
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(patchwork)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# MODEL CODE
-# ─────────────────────────────────────────────────────────────────────────────
-
-aps_model_code <- '
-$PROB APS QSP Model — 22 ODE compartments
-
-$PARAM
-  // --- Disease baseline ---
-  aPL0      = 80.0    // baseline aPL IgG titer (GPL-U; high-risk triple positive)
-  Bcell0    = 1.0     // normalized baseline B cell count
-  EC_TF0    = 0.2     // baseline TF expression on endothelium (relative)
-  Plt0      = 1.0     // baseline platelet activation index
-  DVT0      = 0.1     // baseline DVT risk index (annual)
-  PregV0    = 0.7     // baseline pregnancy viability (70% live birth, treated)
-  mTOR0     = 0.2     // baseline mTOR activation in renal endothelium
-  C5a0      = 1.0     // baseline complement C5a (relative)
-  INR0      = 1.1     // baseline INR (slightly elevated due to LA)
-
-  // --- aPL kinetics ---
-  kaPL_prod = 0.005   // aPL production rate by plasma cells (/day)
-  kaPL_deg  = 0.033   // aPL IgG degradation rate (/day; t1/2 ~21 days)
-  aPL_stim  = 2.5     // aPL stimulation of disease pathways (fold)
-
-  // --- B cell kinetics ---
-  kBprod    = 0.10    // B cell production rate (/day; bone marrow)
-  kBdeg     = 0.08    // B cell natural death rate (/day)
-  kBstim    = 0.02    // aPL feedback on autoreactive B cell expansion
-
-  // --- Complement kinetics ---
-  kC5aprod  = 0.5     // C5a generation rate (aPL-driven)
-  kC5adeg   = 2.0     // C5a catabolism (/day; short half-life ~3-4h → kd~4/day)
-  kC5a_aPL  = 0.8     // aPL-mediated complement activation coefficient
-
-  // --- Endothelial TF ---
-  kTFon     = 0.15    // TF upregulation rate by aPL/C5a (/day)
-  kTFoff    = 0.30    // TF downregulation (spontaneous; /day)
-
-  // --- Platelet activation ---
-  kPLTon    = 0.20    // platelet activation rate by aPL/TF (/day)
-  kPLToff   = 0.40    // platelet deactivation rate (/day)
-
-  // --- Thrombin generation ---
-  kThrOn    = 0.25    // thrombin generation rate driven by TF + platelets (/day)
-  kThrOff   = 0.50    // thrombin clearance (/day)
-
-  // --- DVT risk dynamics ---
-  kDVT_on   = 0.08    // DVT risk accumulation from thrombin (/day)
-  kDVT_off  = 0.10    // natural resolution of DVT risk (/day)
-  DVT_max   = 0.80    // maximum DVT risk index
-
-  // --- Pregnancy viability ---
-  kPregLoss = 0.15    // pregnancy loss rate driven by complement + aPL (/day)
-  kPregRec  = 0.05    // recovery of placental function (/day)
-
-  // --- mTOR renal ---
-  kmTOR_on  = 0.05    // mTOR activation by aPL-driven EC injury (/day)
-  kmTOR_off = 0.03    // mTOR spontaneous resolution (/day)
-
-  // --- WARFARIN PK ---
-  ka_warf   = 1.10    // absorption rate constant (/h)
-  F_warf    = 0.99    // bioavailability
-  CL_warf   = 0.20    // clearance (L/h; CYP2C9*1/*1)
-  Vc_warf   = 10.0    // central volume (L)
-  ke_warf   = 0.12    // effect compartment equilibration (/h)
-
-  // --- WARFARIN PD (indirect response on prothrombin complex) ---
-  Imax_warf = 0.98    // maximum inhibition of factor synthesis
-  IC50_warf = 0.8     // warfarin plasma conc for 50% inhibition (mg/L)
-  kout_INR  = 0.10    // INR response rate constant (/h; prothrombin turnover)
-
-  // --- LMWH PK (Enoxaparin) ---
-  ka_lmwh   = 0.20    // SC absorption (/h)
-  CL_lmwh   = 1.20    // clearance (L/h)
-  Vc_lmwh   = 5.5     // central volume (L)
-  EC50_lmwh = 0.10    // anti-Xa EC50 for thrombin inhibition (IU/mL)
-
-  // --- HCQ PK ---
-  ka_hcq    = 0.08    // oral absorption (/h; slow Tmax ~4h)
-  F_hcq     = 0.74    // bioavailability
-  CL_hcq    = 0.25    // apparent clearance (L/h; long t1/2 ~50d; tissue binding)
-  Vc_hcq    = 257.0   // apparent central volume (L)
-  Emax_hcq  = 0.55    // maximum aPL titer reduction by HCQ
-  EC50_hcq  = 200.0   // HCQ plasma conc for 50% effect (ng/mL)
-
-  // --- RIVAROXABAN PK ---
-  ka_riva   = 1.50    // absorption (/h)
-  F_riva    = 0.66    // bioavailability (food-dependent; fasted lower)
-  CL_riva   = 4.80    // clearance (L/h)
-  Vc_riva   = 47.0    // central volume (L)
-  IC50_riva = 50.0    // FXa IC50 (ng/mL; converts to Ki ~0.4 nM)
-  Imax_riva = 0.95    // maximum FXa inhibition
-
-  // --- ASPIRIN PK ---
-  ka_asa    = 6.00    // rapid absorption (/h)
-  F_asa     = 0.68    // bioavailability (first-pass hydrolysis)
-  CL_asa    = 35.0    // clearance (L/h; rapid hydrolysis)
-  Vc_asa    = 12.0    // volume (L)
-  IC50_asa  = 50.0    // salicylate COX-1 IC50 (ng/mL)
-  Imax_asa  = 0.85    // max platelet TXA2 inhibition
-
-  // --- RITUXIMAB PK (2-CMT) ---
-  CL_rtx    = 0.016   // clearance (L/h; ~0.38 L/day)
-  Vc_rtx    = 3.5     // central volume (L)
-  Vp_rtx    = 3.2     // peripheral volume (L)
-  Q_rtx     = 0.008   // inter-compartment clearance (L/h)
-  Emax_rtx  = 0.90    // maximum B cell depletion
-  EC50_rtx  = 10.0    // RTX concentration for 50% B cell depletion (ug/mL)
-
-  // --- ECULIZUMAB PK ---
-  CL_ecul   = 0.013   // clearance (L/h; ~0.31 L/day)
-  Vc_ecul   = 5.0     // central volume (L)
-  EC50_ecul = 5.0     // C5 blocking EC50 (ug/mL)
-  Imax_ecul = 0.95    // max complement C5 blockade
-
-  // --- Treatment switches (1=on, 0=off) ---
-  tx_warf   = 0       // warfarin
-  tx_lmwh   = 0       // LMWH enoxaparin
-  tx_hcq    = 0       // hydroxychloroquine
-  tx_riva   = 0       // rivaroxaban
-  tx_asa    = 0       // aspirin
-  tx_rtx    = 0       // rituximab
-  tx_ecul   = 0       // eculizumab
-
-  // --- dosing parameters ---
-  DOSE_warf  = 5.0    // warfarin dose (mg/day; ~5 mg QD typical start)
-  DOSE_lmwh  = 40.0   // enoxaparin dose (mg SC QD)
-  DOSE_hcq   = 400.0  // HCQ dose (mg QD)
-  DOSE_riva  = 20.0   // rivaroxaban dose (mg QD)
-  DOSE_asa   = 100.0  // aspirin dose (mg QD)
-  DOSE_rtx   = 375.0  // rituximab (mg; per infusion)
-  DOSE_ecul  = 900.0  // eculizumab (mg q2w IV)
-
-$CMT
-  // PK compartments
-  WARF_GUT WARF_PLASMA WARF_EFFECT
-  LMWH_C
-  HCQ_GUT HCQ_PLASMA
-  RIVA_GUT RIVA_PLASMA
-  ASA_GUT ASA_PLASMA
-  RTX_C RTX_P
-  // PD / disease compartments
-  aPL_IgG B_cell Complement_C5a EC_TF Platelet_act
-  Thrombin_gen DVT_risk Pregnancy_viab mTOR_renal INR
-
-$INIT
-  WARF_GUT   = 0, WARF_PLASMA = 0, WARF_EFFECT = 0,
-  LMWH_C     = 0,
-  HCQ_GUT    = 0, HCQ_PLASMA  = 0,
-  RIVA_GUT   = 0, RIVA_PLASMA = 0,
-  ASA_GUT    = 0, ASA_PLASMA  = 0,
-  RTX_C      = 0, RTX_P       = 0,
-  aPL_IgG    = 80.0,
-  B_cell     = 1.0,
-  Complement_C5a = 1.0,
-  EC_TF      = 0.2,
-  Platelet_act   = 0.2,
-  Thrombin_gen   = 0.15,
-  DVT_risk   = 0.10,
-  Pregnancy_viab = 0.65,
-  mTOR_renal = 0.20,
-  INR        = 1.1
-
-$MAIN
-  // ---- Warfarin dosing (continuous infusion equivalent for ODE) ----
-  double warf_infusion = tx_warf * DOSE_warf / 24.0;   // mg/h input to GUT
-  double lmwh_infusion = tx_lmwh * DOSE_lmwh / 24.0;  // mg/h SC
-  double hcq_infusion  = tx_hcq  * DOSE_hcq  / 24.0;
-  double riva_infusion = tx_riva * DOSE_riva / 24.0;
-  double asa_infusion  = tx_asa  * DOSE_asa  / 24.0;
-
-  // ---- Drug concentrations (mg/L or ug/mL as appropriate) ----
-  double Cwarf  = WARF_PLASMA / Vc_warf;
-  double Ce_warf= WARF_EFFECT;
-  double Clmwh  = LMWH_C / Vc_lmwh;                  // IU/mL proxy
-  double Chcq   = HCQ_PLASMA / Vc_hcq * 1000.0;       // ng/mL
-  double Criva  = RIVA_PLASMA / Vc_riva * 1000.0;      // ng/mL
-  double Casa   = ASA_PLASMA / Vc_asa * 1000.0;        // ng/mL
-  double Crtx   = RTX_C / Vc_rtx;                      // mg/L → ug/mL ×1000
-
-  // ---- Drug effect terms ----
-  // Warfarin: inhibition of vitamin K-dependent factor synthesis
-  double Ewarf  = Imax_warf * Ce_warf / (IC50_warf + Ce_warf);
-
-  // LMWH: ATIII-mediated FXa + FIIa inhibition (anti-Xa proxy)
-  double Elmwh_thr = Clmwh / (EC50_lmwh + Clmwh);     // thrombin inhibition
-
-  // HCQ: reduces aPL production via TLR inhibition
-  double Ehcq   = Emax_hcq * Chcq / (EC50_hcq + Chcq);
-
-  // Rivaroxaban: direct FXa inhibition
-  double Eriva  = Imax_riva * Criva / (IC50_riva + Criva);
-
-  // Aspirin: COX-1 inhibition → TXA2 ↓ → platelet activation ↓
-  double Easa   = Imax_asa * Casa / (IC50_asa + Casa);
-
-  // Rituximab: B cell depletion
-  double Ertx   = Emax_rtx * (Crtx * 1000.0) / (EC50_rtx + (Crtx * 1000.0));
-
-  // Eculizumab: C5 blockade → C5a ↓
-  double Cecul  = RTX_P * 0.0;                          // placeholder (0 if not used)
-  // For eculizumab, use RTX_P compartment re-purposed:
-  double Eecul  = Imax_ecul * RTX_P / (Vc_ecul * EC50_ecul + RTX_P);
-
-  // ---- Disease pathway coupling ----
-  // aPL normalized (0-1 range for effect scaling)
-  double aPL_norm = aPL_IgG / 100.0;
-
-  // Complement activation driven by aPL
-  double C5a_prod = kC5aprod * (1.0 + kC5a_aPL * aPL_norm);
-  double C5a_inh  = (tx_ecul > 0.5) ? Eecul : 0.0;
-
-  // EC TF upregulation driven by aPL + C5a
-  double TF_drive = kTFon * aPL_norm * Complement_C5a;
-
-  // Platelet activation by aPL + TF
-  double Plt_drive = kPLTon * aPL_norm * EC_TF * (1.0 - Easa);
-
-  // Thrombin generation by TF + platelets (inhibited by LMWH, rivaroxaban, warfarin)
-  double Thr_drive = kThrOn * EC_TF * Platelet_act
-                       * (1.0 - Elmwh_thr) * (1.0 - Eriva) * (1.0 - Ewarf * 0.5);
-
-  // DVT risk accumulation
-  double DVT_drive = kDVT_on * Thrombin_gen * (1.0 - Elmwh_thr) * (1.0 - Eriva);
-
-  // Pregnancy loss driven by complement + aPL (protected by LMWH + aspirin in OAPS)
-  double PLoss = kPregLoss * Complement_C5a * aPL_norm * (1.0 - Elmwh_thr * 0.6) * (1.0 - Easa * 0.4);
-
-  // mTOR renal endothelium (driven by chronic aPL-EC injury)
-  double mTOR_drive = kmTOR_on * aPL_norm * EC_TF;
-
-$ODE
-  // ─── WARFARIN PK ───
-  dxdt_WARF_GUT    =  warf_infusion * F_warf - ka_warf * WARF_GUT;
-  dxdt_WARF_PLASMA =  ka_warf * WARF_GUT - (CL_warf / Vc_warf) * WARF_PLASMA;
-  dxdt_WARF_EFFECT =  ke_warf * (Cwarf - WARF_EFFECT);
-
-  // ─── LMWH PK ───
-  dxdt_LMWH_C = lmwh_infusion - (CL_lmwh / Vc_lmwh) * LMWH_C;
-
-  // ─── HCQ PK ───
-  dxdt_HCQ_GUT    =  hcq_infusion * F_hcq - ka_hcq * HCQ_GUT;
-  dxdt_HCQ_PLASMA =  ka_hcq * HCQ_GUT - (CL_hcq / Vc_hcq) * HCQ_PLASMA;
-
-  // ─── RIVAROXABAN PK ───
-  dxdt_RIVA_GUT    =  riva_infusion * F_riva - ka_riva * RIVA_GUT;
-  dxdt_RIVA_PLASMA =  ka_riva * RIVA_GUT - (CL_riva / Vc_riva) * RIVA_PLASMA;
-
-  // ─── ASPIRIN PK ───
-  dxdt_ASA_GUT    =  asa_infusion * F_asa - ka_asa * ASA_GUT;
-  dxdt_ASA_PLASMA =  ka_asa * ASA_GUT - (CL_asa / Vc_asa) * ASA_PLASMA;
-
-  // ─── RITUXIMAB PK (2-CMT; IV bolus via event system) ───
-  dxdt_RTX_C = -(CL_rtx / Vc_rtx + Q_rtx / Vc_rtx) * RTX_C + (Q_rtx / Vp_rtx) * RTX_P;
-  dxdt_RTX_P =  (Q_rtx / Vc_rtx) * RTX_C - (Q_rtx / Vp_rtx) * RTX_P;
-
-  // ─── PD / DISEASE ODEs ───
-  // aPL IgG: produced by plasma cells, degraded, reduced by HCQ/RTX
-  dxdt_aPL_IgG = kaPL_prod * B_cell * 100.0 * (1.0 - Ehcq) * (1.0 - Ertx * 0.5)
-                 - kaPL_deg * aPL_IgG;
-
-  // B cells: autoreactive, aPL feedback, depleted by RTX
-  dxdt_B_cell = kBprod - kBdeg * B_cell
-                + kBstim * aPL_norm * B_cell * (1.0 - Ertx);
-
-  // Complement C5a: generated by aPL activation, blocked by eculizumab
-  dxdt_Complement_C5a = C5a_prod * (1.0 - C5a_inh) - kC5adeg * Complement_C5a;
-
-  // Endothelial TF expression
-  dxdt_EC_TF = TF_drive - kTFoff * EC_TF;
-
-  // Platelet activation index
-  dxdt_Platelet_act = Plt_drive - kPLToff * Platelet_act;
-
-  // Thrombin generation index (inhibited by all anticoagulants)
-  dxdt_Thrombin_gen = Thr_drive - kThrOff * Thrombin_gen;
-
-  // DVT risk (cumulative vascular risk index, logistic bounded at DVT_max)
-  dxdt_DVT_risk = DVT_drive * (1.0 - DVT_risk / DVT_max) - kDVT_off * DVT_risk;
-
-  // Pregnancy viability (0=no viable pregnancy, 1=full viability)
-  dxdt_Pregnancy_viab = kPregRec * (1.0 - Pregnancy_viab) - PLoss;
-
-  // mTOR renal endothelium (APS nephropathy index)
-  dxdt_mTOR_renal = mTOR_drive - kmTOR_off * mTOR_renal;
-
-  // INR (indirect response: warfarin inhibits factor synthesis → INR ↑)
-  // Baseline synthesis drives INR toward 1.0; warfarin inhibition raises it
-  dxdt_INR = kout_INR * ((1.0 + Ewarf * 3.0) - INR);
-
-$TABLE
-  double aPL_pct_red = 100.0 * (1.0 - aPL_IgG / 80.0);  // % reduction from baseline
-  double Bcell_pct   = 100.0 * B_cell;
-  double antiXa_LMWH = Clmwh;                            // anti-Xa IU/mL (LMWH)
-  double antiXa_Riva = Criva / 50.0;                     // normalized anti-Xa (riva)
-  double C5a_rel     = Complement_C5a;
-  double TF_rel      = EC_TF;
-  double Plt_index   = Platelet_act;
-  double Thr_index   = Thrombin_gen;
-  double DVT_idx     = DVT_risk;
-  double PregV       = Pregnancy_viab;
-  double mTOR_idx    = mTOR_renal;
-  double INR_val     = INR;
-  double Cwarf_out   = Cwarf;
-  double Criva_out   = Criva;
-  double Chcq_out    = Chcq;
-  double Clmwh_out   = Clmwh;
-
-$CAPTURE
-  aPL_pct_red Bcell_pct antiXa_LMWH antiXa_Riva C5a_rel TF_rel
-  Plt_index Thr_index DVT_idx PregV mTOR_idx INR_val
-  Cwarf_out Criva_out Chcq_out Clmwh_out
-'
-
-# ─────────────────────────────────────────────────────────────────────────────
-# COMPILE MODEL
-# ─────────────────────────────────────────────────────────────────────────────
-
-mod <- mcode("aps_qsp", aps_model_code)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# SIMULATION HELPER
-# ─────────────────────────────────────────────────────────────────────────────
-
-run_scenario <- function(model, scenario_name, params_override, end_day = 365) {
-  mod2 <- param(model, params_override)
-  out <- mrgsim(mod2,
-    events = ev(time = 0, amt = 0, cmt = 1),
-    end = end_day * 24, delta = 4) # 4-hour step
-  df <- as.data.frame(out)
-  df$time_d <- df$time / 24
-  df$scenario <- scenario_name
-  df
+## =============================================================================
+## Antiphospholipid Syndrome (APS) — mrgsolve QSP model (v2, 2026-12-12)
+## 항인지질항체 증후군 정량적 시스템 약리학 모델
+##
+## 35 ODE states (16 drug/exposure + 19 disease, placental and endpoint).
+## TIME UNIT = DAYS throughout.  Load with:
+##     mod <- mread(model = "aps", project = ".", file = "aps_mrgsolve_model.R")
+## (mread()'s second positional argument is the PROJECT DIRECTORY, not the file.)
+## Scenario drivers, the virtual population and every published comparison live
+## in aps_sim.R; this file is the model only.
+##
+## -----------------------------------------------------------------------------
+## WHAT THIS MODEL ASSERTS
+## -----------------------------------------------------------------------------
+## APS is usually drawn as "aPL antibodies -> thrombosis". That picture cannot
+## explain the four results that actually decide how the disease is treated:
+##
+##   (i)   Warfarin at INR 2.0-3.0 works, and pushing the INR above 3 does not
+##         work better (Crowther 2003, Finazzi 2005) although the retrospective
+##         literature said it should (Khamashta 1995).
+##   (ii)  Rivaroxaban and apixaban FAIL in the same patients, and they fail by
+##         ARTERIAL events - stroke and MI - while causing no excess venous
+##         events (TRAPS, Ordi-Ros 2019, ASTRO-APS). Yet rivaroxaban suppresses
+##         peak thrombin BETTER than warfarin does (RAPS: 56 vs 86 nM).
+##   (iii) In obstetric APS, heparin + aspirin nearly doubles the live-birth
+##         rate over aspirin alone (Rai 1997: 71 % vs 42 %) although these women
+##         are not thrombosing: the benefit is anti-complement, not antithrombotic
+##         (Girardi 2004).
+##   (iv)  Rituximab empties the B-cell compartment and leaves the aPL titre
+##         untouched (RITAPS: every LA/aCL/anti-beta2GPI-positive patient still
+##         positive at 24 and 52 weeks), while hydroxychloroquine lowers titres
+##         over years (Kravvariti 2020).
+##
+## The model answers all four with three structural claims.
+##
+## CLAIM 1 - TWO THROMBOTIC ARMS THAT READ DIFFERENT SIGNALS.
+##   The venous arm is driven by the fluid-phase thrombin burst: endothelial and
+##   monocyte tissue factor feeding the TF/FVIIa/FXa axis, read out as endogenous
+##   thrombin potential (ETP).  The arterial arm is driven by the CELL-SURFACE
+##   state: aPL-beta2GPI on GPIbalpha/ApoER2-primed platelets, NETs and activated
+##   endothelium.  An anticoagulant protects an arm in proportion to how much of
+##   that arm's signal it removes AND for how much of the day it does so:
+##       PROT = Imax * mean-over-24h of (suppression) * TROUGH_COVER
+##   Warfarin depletes the vitamin-K-dependent factors continuously - its
+##   suppression has no trough.  Rivaroxaban at 20 mg once daily has a 6-8 h
+##   half-life: peak 250 ng/mL, trough ~30 ng/mL, so FXa is unblocked for part of
+##   every day.  The venous arm, which needs a sustained TF burst to fire, is
+##   still covered.  The platelet/NET arm fires on the trough.  That single
+##   mechanism reproduces TRAPS (7 arterial events on rivaroxaban, 0 on warfarin)
+##   WITHOUT any ad-hoc "DOACs are bad in APS" term, and it simultaneously
+##   reproduces RAPS, where rivaroxaban's PEAK thrombin is lower than warfarin's.
+##
+## CLAIM 2 - INR IS A MEASUREMENT, NOT A MECHANISM.
+##   Warfarin acts by lowering clotting-factor activity CF; INR is read from CF
+##   (INR = INR_LA * CF^-GAM_INR).  Protection saturates in CF, so the whole
+##   INR 2-3 -> 3-4 range sits on the flat top of the curve: the model gives
+##   Crowther's result (no gain from high intensity) as a consequence of a
+##   saturating Emax, not as a fitted difference.  Patients with a lupus
+##   anticoagulant start with INR_LA = 1.15 even off drug, which is why the same
+##   CF reads as a higher INR in triple-positive patients.
+##
+## CLAIM 3 - aPL IS MADE BY TWO CELL POOLS AND THE PLACENTA IS A COMPLEMENT
+##   TARGET, NOT A CLOT.
+##   Short-lived plasma cells (t1/2 4 d) descend from CD20+ B cells; long-lived
+##   plasma cells (t1/2 ~1 y) are CD20-negative and carry FLLPC = 0.87 of the
+##   titre.  Anti-CD20 therefore empties B cells within days and moves the titre
+##   by <10 % in a year (RITAPS), while hydroxychloroquine, which acts on the
+##   TLR7/9 drive upstream of both pools, moves it by ~30 % over 2-3 years
+##   (Kravvariti).  In pregnancy the loss hazard is written on C5a-driven
+##   trophoblast injury with the annexin-A5 shield as a modifier; heparin enters
+##   it through complement inhibition (KHEP_C) and only secondarily through
+##   anti-Xa, which is why LMWH + aspirin beats aspirin alone in women who never
+##   thrombose, and why aspirin alone adds nothing in the APLASA population.
+##
+## -----------------------------------------------------------------------------
+## UNITS
+## -----------------------------------------------------------------------------
+##   time              days
+##   warfarin          mg amounts, mg/L concentration
+##   enoxaparin        anti-Xa IU amounts, IU/mL concentration (1 mg = 100 IU)
+##   hydroxychloroquine mg amounts, ng/mL whole-blood concentration
+##   rivaroxaban       mg amounts, ng/mL concentration
+##   aspirin           mg amounts, mg/L; COX1 is a FRACTION of active platelet
+##                     cyclo-oxygenase (irreversible acetylation + platelet
+##                     turnover, Pedersen & FitzGerald 1984)
+##   rituximab /
+##   eculizumab        mg amounts, ug/mL concentration
+##   sirolimus         mg amounts, ng/mL whole-blood trough
+##   aPL               GPL-U / anti-beta2GPI units (titre scale, 40 = criteria
+##                     threshold, triple-positive reference patient 80)
+##   ETP               nmol/L * min (calibrated to RAPS)
+##   hazards           per day; CUMV/CUMA/CUMP are cumulative hazards, so the
+##                     incidence is 1 - exp(-CUM)
+## =============================================================================
+
+$SET atol = 1e-7, rtol = 1e-5, delta = 1, end = 3650
+
+$PROB
+# Antiphospholipid syndrome QSP model v2 (35 ODE states, days)
+
+$PARAM @annotated
+// ---------------------------------------------------------------- patient ---
+TRIPLE   : 1    : Triple-positive aPL profile (1 = LA + aCL + anti-b2GPI)
+LA       : 1    : Lupus anticoagulant present (drives INR offset, obstetric risk)
+PRIORTHR : 1    : Prior thrombosis (1 = secondary prevention population)
+PRIORART : 0    : Prior event was arterial
+SLE      : 0    : Associated systemic lupus erythematosus
+MALE     : 0    : Male sex (Pengo 2011 HR 4.4 for a first event)
+VTERF    : 0    : Additional VTE risk factor (Pengo 2011 HR 3.3)
+PREG     : 0    : Pregnancy run (turns the placental module on)
+CAPSTRIG : 0    : CAPS trigger strength (0 = none, 1 = typical infection)
+TCAPS    : 7    : Day on which the CAPS trigger is applied
+WT       : 70   : Body weight (kg)
+BSA      : 1.8  : Body surface area (m2)
+
+// ------------------------------------------------------- aPL / B-cell axis ---
+APL0     : 80   : Baseline aPL titre, triple-positive reference (units)
+FLLPC    : 0.87 : Fraction of aPL made by long-lived (CD20-) plasma cells
+KAPL     : 0.0330: aPL IgG elimination rate (/d; IgG t1/2 21 d)
+KB       : 0.0231: B-cell turnover rate (/d; t1/2 30 d)
+KSLPC    : 0.1733: Short-lived plasma-cell death rate (/d; t1/2 4 d)
+KLLPC    : 0.0019: Long-lived plasma-cell death rate (/d; t1/2 365 d)
+KDIFF    : 0.040: B-cell -> short-lived plasma-cell differentiation (/d)
+TLR      : 1.0  : TLR7/9 drive on autoreactive B cells (relative)
+
+// --------------------------------------------------------------- effectors ---
+KC5A     : 6.0  : C5a turnover (/d; t1/2 ~3 h)
+EC5A     : 1.10 : aPL drive on C5a generation (per unit aPL_norm)
+KEC      : 2.0  : Endothelial activation turnover (/d)
+EEC      : 1.00 : aPL drive on endothelial activation / TF
+KMTF     : 1.5  : Monocyte TF turnover (/d)
+EMTF     : 0.90 : aPL drive on monocyte TF
+KPLT     : 1.2  : Platelet activation turnover (/d)
+EPLT     : 1.00 : aPL drive on platelet activation (GPIb-alpha / ApoER2)
+KNET     : 3.0  : NET turnover (/d)
+ENET     : 0.80 : C5a / platelet drive on NETosis
+KANX     : 0.35 : Annexin-A5 shield repair rate (/d)
+EANX     : 0.55 : aPL-driven disruption of the annexin-A5 shield
+KPLTC    : 0.10 : Platelet count turnover (/d; t1/2 ~7 d)
+PLT0     : 250  : Platelet count off disease activity (10^9/L)
+EPLTC    : 0.22 : aPL/complement-driven platelet consumption
+
+// --------------------------------------------- thrombin generation (ETP) ----
+ETP0     : 1220 : ETP with no anticoagulant and no TF drive (nM*min)
+ETPTF    : 620  : ETP added at full TF drive (nM*min)
+PKTH0    : 196  : Peak thrombin with no anticoagulant (nM)
+GAM_ETP  : 1.33 : Exponent translating factor activity into ETP
+GAM_PKCF : 1.06 : Exponent translating factor activity into peak thrombin
+KETP_XA  : 0.345: Share of ETP removed by complete FXa inhibition
+KPK_XA   : 0.840: Share of peak thrombin removed by complete FXa inhibition
+
+// ------------------------------------------------------- thrombotic hazard ---
+HV0      : 0.0000634: aPL-driven venous hazard of a triple-positive carrier (/d)
+HA0      : 0.0000625: aPL-driven arterial hazard of a triple-positive carrier (/d)
+HBGV     : 0.0000014: Background venous hazard with no aPL at all (/d)
+HBGA     : 0.0000014: Background arterial hazard with no aPL at all (/d)
+DV0      : 0.057 : Venous drive of an aPL-free subject (subtracted as background)
+DA0      : 0.127 : Arterial drive of an aPL-free subject
+TFREF    : 1.026 : Reference TF drive of an untreated triple-positive patient
+PLTAREF  : 1.711 : Reference platelet activation of that patient
+NETREF   : 1.524 : Reference NET level of that patient
+FPRIOR   : 3.00 : Hazard multiplier for a prior thrombotic event
+FART     : 1.80 : Arterial-hazard multiplier if the prior event was arterial
+FMALE    : 1.55 : Hazard multiplier, male sex (Pengo 2011)
+FVTERF   : 1.60 : Venous-hazard multiplier, additional VTE risk factor
+FSLE     : 1.25 : Hazard multiplier for associated SLE
+WETP     : 1.00 : Weight of the thrombin arm in the venous hazard
+WPLT     : 0.70 : Weight of platelet activation in the arterial hazard
+WNET     : 0.30 : Weight of NETs/endothelium in the arterial hazard
+IMAXV    : 0.985: Maximum achievable venous protection
+IMAXA    : 0.975: Maximum achievable arterial protection
+CF50     : 0.72 : Factor activity giving half-maximal venous protection
+GAM_CF   : 5.0  : Hill coefficient of factor activity -> protection
+FXA50    : 46   : Rivaroxaban concentration for 50 % FXa inhibition (ng/mL)
+XAV50    : 0.35 : FXa inhibition giving half-maximal venous protection
+GAM_XAV  : 2.0  : Hill coefficient, FXa inhibition -> venous protection
+AX50     : 0.19 : Anti-Xa (IU/mL) for 50 % FXa inhibition
+WART_VKA : 0.92 : Share of the arterial arm a continuous VKA effect covers
+WART_XA  : 0.38 : Share of the arterial arm direct FXa inhibition covers
+WART_ASA : 0.34 : Share of the arterial arm COX-1 blockade covers
+TRGH50   : 0.55 : Fractional daily coverage giving half the trough benefit
+GAM_TRGH : 3.0  : Steepness of the trough-coverage penalty
+
+// -------------------------------------------------------- obstetric module ---
+KTROPH   : 0.030: Trophoblast repair / growth rate (/d)
+KINJ     : 0.0088: C5a-driven trophoblast injury rate (/d)
+FLA_OB   : 2.60 : Obstetric injury multiplier when a lupus anticoagulant is present
+HPL0     : 0.00190: Base pregnancy-loss hazard at full trophoblast injury (/d)
+KHEP_C   : 0.62 : Complement inhibition by heparin at therapeutic anti-Xa
+KASA_OB  : 0.14 : Aspirin contribution to placental protection
+KHCQ_OB  : 0.30 : Hydroxychloroquine contribution (annexin A5 / complement)
+GESTEND  : 266  : Gestational length scored as a live birth (days)
+GAM_OB   : 8.0  : Steepness of the trophoblast-deficit -> loss hazard curve
+TD50     : 0.45 : Trophoblast deficit giving half the maximal loss hazard
+
+// -------------------------------------------- APS nephropathy (mTORC axis) ---
+KMTOR    : 0.030: mTORC activation turnover (/d)
+EMTOR    : 1.00 : aPL/AKT drive on endothelial mTORC
+KVASC    : 0.00085: Vascular lesion accrual rate at full mTORC drive (/d)
+KVREP    : 0.00012: Vascular lesion resolution rate (/d)
+KGFAIL   : 0.00130: Graft/kidney failure hazard at a full vascular lesion burden (/d)
+GAM_GF   : 3.0  : Exponent of the lesion burden in that hazard
+SIR50    : 4.0  : Sirolimus whole-blood trough for 50 % mTORC inhibition (ng/mL)
+IMAXSIR  : 0.95 : Maximum mTORC inhibition by sirolimus
+
+// ------------------------------------------------------------ CAPS module ---
+KCAPS    : 0.90 : CAPS activity generation rate (/d)
+KCRES    : 0.25 : CAPS resolution rate (/d)
+ECAPS_C  : 0.65 : Complement weight in the CAPS amplification factor
+ECAPS_T  : 0.35 : Thrombin weight in the CAPS amplification factor
+C5AREF   : 2.10 : Reference C5a of an untreated triple-positive patient
+ETPREF   : 1534 : Reference ETP of an untreated triple-positive patient (nM*min)
+CAPSFATAL: 0.72 : CAPS activity above which the episode is scored as fatal
+
+// ----------------------------------------------------------- warfarin PK/PD ---
+KA_W     : 26.4 : Warfarin absorption rate (/d; ka 1.1 /h)
+BIO_W      : 0.95 : Warfarin bioavailability
+CL_W     : 4.56 : Warfarin clearance (L/d; 0.19 L/h)
+V_W      : 10.0 : Warfarin volume of distribution (L)
+EMAX_W   : 1.00 : Maximum inhibition of vitamin-K-dependent factor synthesis
+C50_W    : 0.90 : Warfarin concentration for 50 % inhibition (mg/L)
+GAM_W    : 1.15 : Hill coefficient, warfarin concentration -> inhibition
+KCF      : 0.90 : Clotting-factor activity turnover (/d; t1/2 ~18 h)
+INR_LA   : 1.15 : Off-drug INR in a lupus-anticoagulant-positive patient
+GAM_INR  : 1.00 : Exponent, factor activity -> INR
+WARFSENS : 1.0  : Individual warfarin sensitivity (CYP2C9/VKORC1 composite)
+
+// ---------------------------------------------------------- enoxaparin PK ---
+KA_L     : 8.00 : Enoxaparin SC absorption rate (/d)
+BIO_L      : 0.92 : Enoxaparin SC bioavailability (anti-Xa)
+CL_L     : 22.0 : Enoxaparin anti-Xa clearance (L/d; 1.25 L/h)
+V_L      : 5.0  : Enoxaparin anti-Xa volume (L)
+
+// --------------------------------------------------- hydroxychloroquine PK ---
+KA_H     : 2.40 : HCQ absorption rate (/d)
+BIO_H      : 0.74 : HCQ bioavailability (Tett 1989)
+CL_H     : 296  : HCQ apparent clearance (L/d, whole blood)
+V_H      : 17100: HCQ apparent volume (L; t1/2 ~40 d)
+EMAX_H   : 0.50 : Maximum suppression of the TLR drive on aPL production
+C50_H    : 480  : HCQ whole-blood concentration for half that effect (ng/mL)
+KHCQ_PLT : 0.60 : Direct HCQ inhibition of aPL-driven platelet/EC activation
+FANX_H   : 0.95 : Fraction of the annexin-A5 shield HCQ restores
+
+// --------------------------------------------------------- rivaroxaban PK ---
+KA_R     : 24.0 : Rivaroxaban absorption rate (/d)
+BIO_R      : 0.90 : Rivaroxaban bioavailability (20 mg with food)
+CL_R     : 168  : Rivaroxaban clearance (L/d; 7 L/h)
+V_R      : 55.0 : Rivaroxaban volume (L)
+
+// ------------------------------------------------------------- aspirin PD ---
+KA_A     : 144  : Aspirin absorption rate (/d)
+BIO_A      : 0.68 : Aspirin bioavailability (presystemic hydrolysis)
+CL_A     : 1320 : Aspirin clearance (L/d; t1/2 ~20 min)
+V_A      : 12.0 : Aspirin volume (L)
+KACET    : 150.0: Platelet COX-1 acetylation rate (per mg/L per day)
+KPLTTURN : 0.10 : Platelet COX-1 recovery by turnover (/d; 10 %/day)
+FPRESYS  : 0.88 : Fraction of newly formed platelets acetylated presystemically
+CPRE50   : 0.02 : Aspirin concentration at which that presystemic block is half-maximal (mg/L)
+
+// -------------------------------------------------- rituximab PK / effect ---
+CL_RTX   : 0.38 : Rituximab clearance (L/d)
+V1_RTX   : 3.5  : Rituximab central volume (L)
+V2_RTX   : 3.2  : Rituximab peripheral volume (L)
+Q_RTX    : 0.22 : Rituximab inter-compartmental clearance (L/d)
+EMAX_RTX : 0.995: Maximum B-cell depletion rate multiplier
+C50_RTX  : 1.5  : Rituximab concentration for half-maximal depletion (ug/mL)
+KKILL    : 1.30 : Maximum CD20+ B-cell killing rate (/d)
+
+// -------------------------------------------------- eculizumab PK / effect ---
+CL_ECU   : 0.31 : Eculizumab clearance (L/d)
+V1_ECU   : 5.0  : Eculizumab central volume (L)
+V2_ECU   : 3.5  : Eculizumab peripheral volume (L)
+Q_ECU    : 0.40 : Eculizumab inter-compartmental clearance (L/d)
+IMAX_ECU : 0.96 : Maximum terminal-complement blockade
+C50_ECU  : 14.0 : Eculizumab concentration for half-maximal blockade (ug/mL)
+
+// --------------------------------------------------------- sirolimus PK -----
+KA_S     : 12.0 : Sirolimus absorption rate (/d)
+F_S      : 0.15 : Sirolimus bioavailability
+CL_S     : 220  : Sirolimus apparent clearance (L/d)
+V_S      : 12000: Sirolimus apparent volume (L; t1/2 ~60 h)
+
+$CMT @annotated
+WG    : Warfarin gut (mg)
+WC    : Warfarin central (mg)
+CF    : Vitamin-K-dependent clotting-factor activity (fraction of normal)
+LD    : Enoxaparin SC depot (anti-Xa IU)
+LC    : Enoxaparin central (anti-Xa IU)
+HG    : Hydroxychloroquine gut (mg)
+HC    : Hydroxychloroquine central (mg)
+RG    : Rivaroxaban gut (mg)
+RC    : Rivaroxaban central (mg)
+AG    : Aspirin gut (mg)
+AC    : Aspirin central (mg)
+COX1  : Active platelet COX-1 (fraction)
+XC    : Rituximab central (mg)
+XP    : Rituximab peripheral (mg)
+EC    : Eculizumab central (mg)
+EP    : Eculizumab peripheral (mg)
+SC_   : Sirolimus central (mg)
+BCELL : CD20+ autoreactive B cells (fraction of baseline)
+SLPC  : Short-lived plasma cells (fraction of baseline)
+LLPC  : Long-lived plasma cells (fraction of baseline)
+APL   : aPL IgG titre (units)
+ANX   : Annexin-A5 shield integrity (fraction)
+C5A   : Complement C5a (relative to a healthy subject)
+ECA   : Endothelial activation / endothelial TF (relative)
+MTF   : Monocyte tissue factor (relative)
+PLTA  : Platelet activation index (relative)
+NET   : NETs / activated neutrophils (relative)
+PLTC  : Platelet count (10^9/L)
+MTOR  : Endothelial mTORC activation (relative)
+VASC  : APS nephropathy vascular lesion burden (0-1)
+CUMV  : Cumulative venous thrombotic hazard
+CUMA  : Cumulative arterial thrombotic hazard
+TROPH : Trophoblast / placental function (fraction)
+CUMP  : Cumulative pregnancy-loss hazard
+CAPSA : CAPS activity index
+CUMG  : Cumulative graft/kidney failure hazard (APS nephropathy)
+
+$GLOBAL
+// Thrombin-generation readouts.  Defined once here and called from both $ODE
+// (where they drive the venous hazard) and $TABLE (where they are reported),
+// so the hazard and the printed ETP can never drift apart.
+double aps_etp(double cf, double tfd, double exa, double etp0, double etptf,
+               double gam, double kxa) {
+  double c = cf < 1.0e-9 ? 1.0e-9 : cf;
+  double e = exa < 0.0 ? 0.0 : exa;
+  return (etp0 + etptf * tfd / (1.0 + tfd)) * pow(c, gam) * (1.0 - kxa * e);
+}
+double aps_peak(double cf, double exa, double pk0, double gam, double kxa) {
+  double c = cf < 1.0e-9 ? 1.0e-9 : cf;
+  double e = exa < 0.0 ? 0.0 : exa;
+  return pk0 * pow(c, gam) * (1.0 - kxa * e);
 }
 
-# ─────────────────────────────────────────────────────────────────────────────
-# SCENARIO DEFINITIONS
-# ─────────────────────────────────────────────────────────────────────────────
+double WSENS;   // warfarin sensitivity including between-subject variability
+double FHAZ;    // individual thrombotic-hazard multiplier
+double APLSET;  // individual aPL set point (units)
 
-scenarios <- list(
-  "1_Untreated" = list(
-    tx_warf=0, tx_lmwh=0, tx_hcq=0, tx_riva=0,
-    tx_asa=0, tx_rtx=0, tx_ecul=0
-  ),
-  "2_Warfarin+ASA" = list(
-    tx_warf=1, DOSE_warf=5.0, tx_asa=1, DOSE_asa=100.0,
-    tx_lmwh=0, tx_hcq=0, tx_riva=0, tx_rtx=0, tx_ecul=0
-  ),
-  "3_LMWH_Obstetric" = list(
-    tx_lmwh=1, DOSE_lmwh=40.0, tx_asa=1, DOSE_asa=100.0,
-    tx_warf=0, tx_hcq=0, tx_riva=0, tx_rtx=0, tx_ecul=0
-  ),
-  "4_HCQ+ASA_Primary" = list(
-    tx_hcq=1, DOSE_hcq=400.0, tx_asa=1, DOSE_asa=100.0,
-    tx_warf=0, tx_lmwh=0, tx_riva=0, tx_rtx=0, tx_ecul=0
-  ),
-  "5_Rivaroxaban_DOAC" = list(
-    tx_riva=1, DOSE_riva=20.0,
-    tx_warf=0, tx_lmwh=0, tx_hcq=0, tx_asa=0, tx_rtx=0, tx_ecul=0
-  ),
-  "6_Rituximab+Warfarin" = list(
-    tx_rtx=1, DOSE_rtx=375.0, tx_warf=1, DOSE_warf=5.0,
-    tx_lmwh=0, tx_hcq=0, tx_riva=0, tx_asa=0, tx_ecul=0
-  ),
-  "7_Eculizumab_CAPS" = list(
-    tx_ecul=1, DOSE_ecul=900.0, tx_warf=1, DOSE_warf=5.0,
-    tx_lmwh=0, tx_hcq=0, tx_riva=0, tx_asa=0, tx_rtx=0
-  )
-)
+$MAIN
+// ---------------------------------------------------------------------------
+// Baselines.  Every disease state below is initialised at the CLOSED-FORM
+// steady state of its own ODE, so an untreated patient does not drift: the
+// natural history of APS is a hazard that accumulates, not a titre that moves.
+// ---------------------------------------------------------------------------
+WSENS  = WARFSENS * exp(EWARF);
+FHAZ   = exp(EHAZ);
+APLSET = APL0 * (TRIPLE > 0.5 ? 1.0 : 0.45) * exp(EAPL);
 
-# Run all scenarios
-results <- bind_rows(lapply(names(scenarios), function(nm) {
-  run_scenario(mod, nm, scenarios[[nm]], end_day = 365)
-}))
+double APLB   = APLSET;
+double aplnB  = APLB / 80.0;
 
-# ─────────────────────────────────────────────────────────────────────────────
-# FIGURE 1 — DVT RISK OVER 12 MONTHS
-# ─────────────────────────────────────────────────────────────────────────────
+double C5AB   = 1.0 + EC5A * aplnB;
+double ECAB   = 0.08 + EEC  * aplnB * (0.45 + 0.55 * C5AB / (1.0 + EC5A));
+double MTFB   = 0.06 + EMTF * aplnB;
+double ANXB   = 1.0 / (1.0 + (EANX / KANX) * aplnB);
+double PLTAB  = 0.10 + EPLT * aplnB * (2.0 - ANXB);
+double NETB   = ENET * (0.5 * C5AB + 0.5 * PLTAB) / 1.0;
+double PLTCB  = PLT0 * (1.0 - EPLTC * aplnB * C5AB / (1.0 + EC5A) / (1.0 + aplnB));
+double MTORB  = EMTOR * aplnB;
 
-p1 <- results %>%
-  filter(time_d <= 365) %>%
-  ggplot(aes(x = time_d, y = DVT_idx, color = scenario)) +
-  geom_line(linewidth = 1.1) +
-  labs(
-    title = "APS QSP — DVT Risk Index Over 12 Months",
-    x = "Time (days)", y = "DVT Risk Index (0–1)",
-    color = "Treatment Scenario"
-  ) +
-  scale_color_brewer(palette = "Set1") +
-  theme_bw(base_size = 12) +
-  geom_hline(yintercept = 0.5, linetype = "dashed", color = "red", alpha = 0.6) +
-  annotate("text", x = 300, y = 0.52, label = "High-risk threshold", color = "red", size = 3)
+// Bioavailability is applied on transfer out of the depot (see $ODE), so a
+// dose event carries the administered amount and the depot never over-counts.
 
-# ─────────────────────────────────────────────────────────────────────────────
-# FIGURE 2 — aPL IgG TITER OVER TIME
-# ─────────────────────────────────────────────────────────────────────────────
+CF_0    = 1.0;
+COX1_0  = 1.0;
+BCELL_0 = 1.0;
+SLPC_0  = KDIFF / KSLPC;
+LLPC_0  = 1.0;
+APL_0   = APLB;
+ANX_0   = ANXB;
+C5A_0   = C5AB;
+ECA_0   = ECAB;
+MTF_0   = MTFB;
+PLTA_0  = PLTAB;
+NET_0   = NETB;
+PLTC_0  = PLTCB;
+MTOR_0  = MTORB;
+VASC_0  = 0.0;
+TROPH_0 = 1.0;
 
-p2 <- results %>%
-  filter(time_d <= 365) %>%
-  ggplot(aes(x = time_d, y = aPL_IgG, color = scenario)) +
-  geom_line(linewidth = 1.1) +
-  labs(
-    title = "APS QSP — aPL IgG Titer (Anti-β2GPI)",
-    x = "Time (days)", y = "aPL IgG Titer (GPL-U)",
-    color = "Treatment Scenario"
-  ) +
-  scale_color_brewer(palette = "Set1") +
-  theme_bw(base_size = 12) +
-  geom_hline(yintercept = 40, linetype = "dashed", color = "orange", alpha = 0.6) +
-  annotate("text", x = 300, y = 42, label = "High-risk threshold (40 GPL-U)", color = "orange", size = 3)
+$ODE
+// ---------------------------------------------------------------------------
+// 1. DRUG EXPOSURE
+// ---------------------------------------------------------------------------
+double Cw   = WC / V_W;                        // warfarin, mg/L
+double Cl   = LC / V_L / 1000.0;               // enoxaparin anti-Xa, IU/mL
+double Ch   = HC / V_H * 1.0e3;                // HCQ, ng/mL
+double Cr   = RC / V_R * 1.0e3;                // rivaroxaban, ng/mL
+double Ca   = AC / V_A;                        // aspirin, mg/L
+double Cx   = XC / V1_RTX;                     // rituximab, ug/mL (mg/L)
+double Ce   = EC / V1_ECU;                     // eculizumab, ug/mL
+double Cs   = SC_ / V_S * 1.0e3;               // sirolimus, ng/mL
 
-# ─────────────────────────────────────────────────────────────────────────────
-# FIGURE 3 — INR PROFILE (Warfarin scenarios)
-# ─────────────────────────────────────────────────────────────────────────────
+// Warfarin inhibition of vitamin-K-dependent factor synthesis.  The solver can
+// leave a compartment at -1e-20 once dosing stops, and a negative base under a
+// fractional power returns NaN, so the concentration is clamped first.
+double Cw_  = Cw < 0.0 ? 0.0 : Cw;
+double Ew   = EMAX_W * pow(WSENS * Cw_, GAM_W) /
+              (pow(C50_W, GAM_W) + pow(WSENS * Cw_, GAM_W));
 
-p3 <- results %>%
-  filter(scenario %in% c("2_Warfarin+ASA", "6_Rituximab+Warfarin", "7_Eculizumab_CAPS")) %>%
-  filter(time_d <= 90) %>%
-  ggplot(aes(x = time_d, y = INR_val, color = scenario)) +
-  geom_line(linewidth = 1.1) +
-  geom_hline(yintercept = c(2.0, 3.0), linetype = "dashed", color = "blue", alpha = 0.5) +
-  annotate("text", x = 80, y = 2.1, label = "INR target 2.0-3.0", color = "blue", size = 3) +
-  labs(
-    title = "INR Profile — Warfarin-containing Scenarios (90-day view)",
-    x = "Time (days)", y = "INR",
-    color = "Scenario"
-  ) +
-  scale_color_brewer(palette = "Set2") +
-  theme_bw(base_size = 12)
+// direct / indirect FXa inhibition
+double Exa_r = Cr / (FXA50 + Cr);              // rivaroxaban
+double Exa_l = Cl / (AX50 + Cl);               // enoxaparin (anti-Xa)
+double Exa   = 1.0 - (1.0 - Exa_r) * (1.0 - Exa_l);
 
-# ─────────────────────────────────────────────────────────────────────────────
-# FIGURE 4 — PREGNANCY VIABILITY (OBSTETRIC APS)
-# ─────────────────────────────────────────────────────────────────────────────
+// platelet COX-1 blockade (state COX1 is the surviving active fraction)
+double Easa = 1.0 - COX1;
 
-p4 <- results %>%
-  filter(time_d <= 270) %>% # 9 months gestation proxy
-  ggplot(aes(x = time_d, y = PregV, color = scenario)) +
-  geom_line(linewidth = 1.1) +
-  labs(
-    title = "Pregnancy Viability Index — Obstetric APS",
-    subtitle = "PROMISSE study: HCQ improves live birth rate; LMWH+ASA = standard of care",
-    x = "Time (days)", y = "Pregnancy Viability (0–1)",
-    color = "Scenario"
-  ) +
-  scale_color_brewer(palette = "Set1") +
-  geom_hline(yintercept = 0.7, linetype = "dashed", color = "green4", alpha = 0.6) +
-  annotate("text", x = 220, y = 0.72, label = "Live birth target ≥70%", color = "green4", size = 3) +
-  theme_bw(base_size = 12)
+// anti-CD20, anti-C5, mTORC inhibition
+double Ertx = EMAX_RTX * Cx / (C50_RTX + Cx);
+double Eecu = IMAX_ECU * Ce / (C50_ECU + Ce);
+double Esir = IMAXSIR  * Cs / (SIR50   + Cs);
 
-# ─────────────────────────────────────────────────────────────────────────────
-# FIGURE 5 — COMPLEMENT C5a DYNAMICS
-# ─────────────────────────────────────────────────────────────────────────────
+// hydroxychloroquine: TLR drive down, annexin-A5 shield restored
+double Ehcq = EMAX_H * Ch / (C50_H + Ch);
 
-p5 <- results %>%
-  filter(time_d <= 180) %>%
-  ggplot(aes(x = time_d, y = C5a_rel, color = scenario)) +
-  geom_line(linewidth = 1.1) +
-  labs(
-    title = "Complement C5a Activation — Eculizumab Effect",
-    x = "Time (days)", y = "C5a Level (relative)",
-    color = "Scenario"
-  ) +
-  scale_color_brewer(palette = "Set1") +
-  theme_bw(base_size = 12)
+// ---------------------------------------------------------------------------
+// 2. DRUG PK
+// ---------------------------------------------------------------------------
+dxdt_WG  = -KA_W * WG;
+dxdt_WC  =  BIO_W * KA_W * WG - (CL_W / V_W) * WC;
+dxdt_CF  =  KCF * (1.0 - Ew) - KCF * CF;
 
-# ─────────────────────────────────────────────────────────────────────────────
-# FIGURE 6 — B CELL COUNT (Rituximab depletion)
-# ─────────────────────────────────────────────────────────────────────────────
+dxdt_LD  = -KA_L * LD;
+dxdt_LC  =  BIO_L * KA_L * LD - (CL_L / V_L) * LC;
 
-p6 <- results %>%
-  filter(scenario %in% c("1_Untreated", "6_Rituximab+Warfarin")) %>%
-  filter(time_d <= 365) %>%
-  ggplot(aes(x = time_d, y = Bcell_pct, color = scenario)) +
-  geom_line(linewidth = 1.2) +
-  labs(
-    title = "B Cell Population — Rituximab Depletion Kinetics",
-    subtitle = "Khamashta/Erkan cohort: ~9 months to repopulation",
-    x = "Time (days)", y = "B Cell Count (% of baseline)",
-    color = "Scenario"
-  ) +
-  scale_color_manual(values = c("steelblue", "firebrick")) +
-  theme_bw(base_size = 12)
+dxdt_HG  = -KA_H * HG;
+dxdt_HC  =  BIO_H * KA_H * HG - (CL_H / V_H) * HC;
 
-# ─────────────────────────────────────────────────────────────────────────────
-# FIGURE 7 — DRUG PK PROFILES
-# ─────────────────────────────────────────────────────────────────────────────
+dxdt_RG  = -KA_R * RG;
+dxdt_RC  =  BIO_R * KA_R * RG - (CL_R / V_R) * RC;
 
-# Warfarin PK
-p7a <- results %>%
-  filter(scenario == "2_Warfarin+ASA", time_d <= 7) %>%
-  ggplot(aes(x = time_d, y = Cwarf_out)) +
-  geom_line(color = "steelblue", linewidth = 1.2) +
-  labs(title = "Warfarin PK (5 mg QD)", x = "Time (days)", y = "Conc. (mg/L)") +
-  theme_bw()
+dxdt_AG  = -KA_A * AG;
+dxdt_AC  =  BIO_A * KA_A * AG - (CL_A / V_A) * AC;
+// irreversible acetylation, recovery only by platelet turnover
+// Pedersen & FitzGerald 1984: at low daily doses much of the acetylation
+// happens presystemically, on megakaryocytes and on platelets in the portal
+// circulation, so the platelets entering the pool are already inactivated.
+dxdt_COX1 = KPLTTURN * (1.0 - COX1) * (1.0 - FPRESYS * Ca / (CPRE50 + Ca))
+            - KACET * Ca * COX1;
 
-# Rivaroxaban PK
-p7b <- results %>%
-  filter(scenario == "5_Rivaroxaban_DOAC", time_d <= 7) %>%
-  ggplot(aes(x = time_d, y = Criva_out)) +
-  geom_line(color = "firebrick", linewidth = 1.2) +
-  labs(title = "Rivaroxaban PK (20 mg QD)", x = "Time (days)", y = "Conc. (ng/mL)") +
-  theme_bw()
+dxdt_XC  = -(CL_RTX / V1_RTX) * XC - (Q_RTX / V1_RTX) * XC + (Q_RTX / V2_RTX) * XP;
+dxdt_XP  =  (Q_RTX / V1_RTX) * XC - (Q_RTX / V2_RTX) * XP;
 
-# HCQ PK
-p7c <- results %>%
-  filter(scenario == "4_HCQ+ASA_Primary", time_d <= 30) %>%
-  ggplot(aes(x = time_d, y = Chcq_out)) +
-  geom_line(color = "darkgreen", linewidth = 1.2) +
-  labs(title = "HCQ PK (400 mg QD; slow onset)", x = "Time (days)", y = "Conc. (ng/mL)") +
-  theme_bw()
+dxdt_EC  = -(CL_ECU / V1_ECU) * EC - (Q_ECU / V1_ECU) * EC + (Q_ECU / V2_ECU) * EP;
+dxdt_EP  =  (Q_ECU / V1_ECU) * EC - (Q_ECU / V2_ECU) * EP;
 
-# ─────────────────────────────────────────────────────────────────────────────
-# FIGURE 8 — DOSE-RESPONSE: Rivaroxaban vs DVT risk
-# ─────────────────────────────────────────────────────────────────────────────
+dxdt_SC_ = -(CL_S / V_S) * SC_;
 
-doses_riva <- c(2.5, 5, 10, 15, 20, 30)
-dose_resp <- bind_rows(lapply(doses_riva, function(d) {
-  out <- run_scenario(mod, paste0("Riva_", d, "mg"),
-    list(tx_riva=1, DOSE_riva=d, tx_warf=0, tx_lmwh=0,
-         tx_hcq=0, tx_asa=0, tx_rtx=0, tx_ecul=0),
-    end_day = 90)
-  out %>% filter(abs(time_d - 90) < 0.1) %>%
-    mutate(dose = d) %>% slice(1)
-}))
+// ---------------------------------------------------------------------------
+// 3. aPL PRODUCTION - two plasma-cell pools
+//    CD20+ B cells feed only the SHORT-lived pool.  This is why anti-CD20
+//    empties the B-cell compartment and barely moves the titre (RITAPS), and
+//    why HCQ, acting on the TLR drive upstream of both pools, does move it.
+// ---------------------------------------------------------------------------
+double TLReff = TLR * (1.0 - Ehcq);
+double APLB_  = APLSET;
 
-p8 <- dose_resp %>%
-  ggplot(aes(x = dose, y = DVT_idx)) +
-  geom_line(color = "firebrick", linewidth = 1.2) +
-  geom_point(size = 3, color = "firebrick") +
-  labs(
-    title = "Dose-Response: Rivaroxaban Dose vs DVT Risk Index (Day 90)",
-    subtitle = "TRAPS trial used 20 mg QD; note TRAPS showed increased events vs warfarin in triple+ APS",
-    x = "Rivaroxaban Dose (mg QD)", y = "DVT Risk Index at Day 90"
-  ) +
-  theme_bw(base_size = 12)
+dxdt_BCELL = KB * TLReff - KB * BCELL - KKILL * Ertx * BCELL;
+dxdt_SLPC  = KDIFF * BCELL - KSLPC * SLPC;
+dxdt_LLPC  = KLLPC * TLReff - KLLPC * LLPC;
 
-# ─────────────────────────────────────────────────────────────────────────────
-# PRINT SUMMARY TABLE
-# ─────────────────────────────────────────────────────────────────────────────
+double prod_apl = KAPL * APLB_ *
+                  ((1.0 - FLLPC) * SLPC / (KDIFF / KSLPC) + FLLPC * LLPC);
+dxdt_APL   = prod_apl - KAPL * APL;
 
-summary_tab <- results %>%
-  filter(abs(time_d - 365) < 0.3) %>%
-  group_by(scenario) %>%
-  slice(1) %>%
-  select(scenario, DVT_idx, aPL_IgG, PregV, INR_val, C5a_rel, mTOR_idx) %>%
-  mutate(across(where(is.numeric), ~round(., 3))) %>%
-  as.data.frame()
+// ---------------------------------------------------------------------------
+// 4. EFFECTOR LAYER
+// ---------------------------------------------------------------------------
+double apln = APL / 80.0;
 
-cat("\n===== APS QSP Model — 12-Month Outcome Summary =====\n")
-print(summary_tab)
-cat("=====================================================\n\n")
-cat("Key clinical trial references:\n")
-cat("  TRAPS (Pengo 2018, NEJM 379:1577): Rivaroxaban inferior to warfarin in triple+ APS\n")
-cat("  RAPS (Cohen 2016, Lancet 388:2508): Rivaroxaban non-inferior (thrombin generation)\n")
-cat("  PROMISSE (Salmon 2011, NEJM 365:1494): HCQ reduces pregnancy morbidity in SLE-APS\n")
-cat("  Khamashta rituximab cohort (Erkan 2019): B cell depletion for refractory APS\n")
+// annexin-A5 shield: aPL strips it, HCQ restores it (Rand 2010, Wu 2011)
+dxdt_ANX  = KANX * (1.0 - ANX) - EANX * apln * (1.0 - FANX_H * Ehcq) * ANX;
 
-# ─────────────────────────────────────────────────────────────────────────────
-# ASSEMBLE COMPOSITE FIGURE
-# ─────────────────────────────────────────────────────────────────────────────
+// terminal complement; heparin inhibits complement activation directly
+double hep_c = KHEP_C * Cl / (AX50 + Cl);
+dxdt_C5A  = KC5A * (1.0 + EC5A * apln) * (1.0 - Eecu) * (1.0 - 0.45 * hep_c)
+            - KC5A * C5A;
 
-fig_main <- (p1 | p2) / (p4 | p5) / (p6 | p8)
-# print(fig_main)
+// endothelial activation / endothelial TF, amplified by complement
+dxdt_ECA  = KEC * (0.08 + EEC * apln * (0.45 + 0.55 * C5A / (1.0 + EC5A))
+                            * (1.0 - KHCQ_PLT * Ehcq))
+            - KEC * ECA;
+dxdt_MTF  = KMTF * (0.06 + EMTF * apln) - KMTF * MTF;
 
-fig_pk <- (p7a | p7b | p7c) / p3
-# print(fig_pk)
+// platelet activation: aPL-beta2GPI on a stripped annexin shield, minus COX-1
+dxdt_PLTA = KPLT * (0.10 + EPLT * apln * (2.0 - ANX) * (1.0 - WART_ASA * Easa)
+                             * (1.0 - KHCQ_PLT * Ehcq))
+            - KPLT * PLTA;
 
-cat("\nFigures ready. Call print(fig_main) or print(fig_pk) to display.\n")
-cat("Or run individual plots: p1 through p8.\n")
+dxdt_NET  = KNET * ENET * (0.5 * C5A + 0.5 * PLTA) - KNET * NET;
 
-# ─────────────────────────────────────────────────────────────────────────────
-# SENSITIVITY ANALYSIS — KEY PARAMETERS
-# ─────────────────────────────────────────────────────────────────────────────
+dxdt_PLTC = KPLTC * PLT0 * (1.0 - EPLTC * apln * C5A / (1.0 + EC5A) / (1.0 + apln))
+            - KPLTC * PLTC;
 
-sens_params <- list(
-  kaPL_prod  = c(0.002, 0.005, 0.010),
-  kC5a_aPL   = c(0.4,   0.8,   1.6),
-  IC50_warf  = c(0.4,   0.8,   1.6),
-  Emax_hcq   = c(0.30,  0.55,  0.75),
-  kTFon      = c(0.08,  0.15,  0.25)
-)
+// ---------------------------------------------------------------------------
+// 5. THROMBIN GENERATION (the RAPS readout)
+//    ETP falls with factor depletion (VKA) and with FXa inhibition; peak
+//    thrombin is far more sensitive to direct FXa inhibition than to factor
+//    depletion, which is the RAPS result (riva peak 56 < warfarin peak 86 even
+//    though riva ETP 1086 > warfarin ETP 548).
+// ---------------------------------------------------------------------------
+double TFdrive = (0.55 * ECA + 0.45 * MTF);
+double ETPnow  = aps_etp(CF, TFdrive, Exa, ETP0, ETPTF, GAM_ETP, KETP_XA);
+double PKTH    = aps_peak(CF, Exa, PKTH0, GAM_PKCF, KPK_XA);
 
-base_params <- list(tx_warf=1, DOSE_warf=5.0, tx_asa=1, DOSE_asa=100.0,
-                    tx_lmwh=0, tx_hcq=0, tx_riva=0, tx_rtx=0, tx_ecul=0)
+// ---------------------------------------------------------------------------
+// 6. THROMBOTIC HAZARD - two arms, two kinds of protection
+// ---------------------------------------------------------------------------
+// venous: continuous factor depletion OR sustained FXa inhibition
+// (CF and the depletion 1-CF are clamped: the solver can overshoot by 1e-16
+//  and a negative base under a fractional power would return NaN)
+double covg0    = Exa < 0.0 ? 0.0 : Exa;
+double cfdep    = (1.0 - CF) < 0.0 ? 0.0 : (1.0 - CF);
+double prot_cf  = pow(cfdep, GAM_CF) / (pow(1.0 - CF50, GAM_CF) + pow(cfdep, GAM_CF));
+double Exa_v    = pow(covg0, GAM_XAV) / (pow(XAV50, GAM_XAV) + pow(covg0, GAM_XAV));
+double protV    = IMAXV * (1.0 - (1.0 - prot_cf) * (1.0 - Exa_v));
 
-sens_results <- bind_rows(lapply(names(sens_params), function(pname) {
-  bind_rows(lapply(seq_along(sens_params[[pname]]), function(i) {
-    pval <- sens_params[[pname]][i]
-    override <- c(base_params, setNames(list(pval), pname))
-    out <- run_scenario(mod, paste0(pname, "=", pval), override, end_day = 365)
-    out %>% filter(abs(time_d - 365) < 0.3) %>% slice(1) %>%
-      mutate(param = pname, param_val = pval, level = c("Low","Base","High")[i])
-  }))
-}))
+// arterial: the cell-surface arm.  A VKA covers WART_VKA of it continuously;
+// a direct FXa inhibitor covers only WART_XA, and only while it is on board.
+double covg     = Exa < 0.0 ? 0.0 : Exa;                // instantaneous cover
+double trough   = pow(covg, GAM_TRGH) / (pow(TRGH50, GAM_TRGH) + pow(covg, GAM_TRGH));
+double protA    = IMAXA * (1.0 - (1.0 - WART_VKA * prot_cf)
+                                * (1.0 - WART_XA  * trough)
+                                * (1.0 - WART_ASA * Easa));
 
-p_sens <- sens_results %>%
-  ggplot(aes(x = reorder(paste(param, level), DVT_idx), y = DVT_idx, fill = level)) +
-  geom_col() +
-  coord_flip() +
-  scale_fill_manual(values = c("Low"="#2196F3","Base"="#4CAF50","High"="#F44336")) +
-  labs(
-    title = "Sensitivity Analysis — DVT Risk Index at 1 Year (Warfarin+ASA baseline)",
-    x = "Parameter (level)", y = "DVT Risk Index",
-    fill = "Level"
-  ) +
-  theme_bw(base_size = 11)
+double fpr   = (PRIORTHR > 0.5 ? FPRIOR : 1.0);
+double fsle  = (SLE > 0.5 ? FSLE : 1.0);
+double fmale = (MALE > 0.5 ? FMALE : 1.0);
+double fvte  = (VTERF > 0.5 ? FVTERF : 1.0);
+double fart  = (PRIORART > 0.5 ? FART : 1.0);
 
-# print(p_sens)
-cat("Sensitivity analysis figure ready: print(p_sens)\n")
+// Both hazards are written as a background rate plus an aPL-driven rate, and
+// the driven rate is normalised to the untreated triple-positive reference
+// patient.  A subject with no aPL therefore carries only the background rate.
+// The drives are measured ABOVE the aPL-free subject's own level and scaled so
+// that the untreated triple-positive reference patient sits at exactly 1.
+double dv_raw  = (ETPnow / ETPREF) * (TFdrive / TFREF);
+double da_raw  = (WPLT * PLTA / PLTAREF + WNET * NET / NETREF) / (WPLT + WNET);
+double drive_v = (dv_raw - DV0) / (1.0 - DV0);
+double drive_a = (da_raw - DA0) / (1.0 - DA0);
+if (drive_v < 0.0) drive_v = 0.0;
+if (drive_a < 0.0) drive_a = 0.0;
+
+double hv = (HBGV + HV0 * FHAZ * drive_v) * fpr * fsle * fmale * fvte *
+            (1.0 - protV);
+double ha = (HBGA + HA0 * FHAZ * drive_a) * fpr * fsle * fmale * fart *
+            (1.0 - protA);
+
+// catastrophic APS multiplies both arms
+double capsf = 1.0 + 24.0 * CAPSA;
+dxdt_CUMV = hv * capsf;
+dxdt_CUMA = ha * capsf;
+
+// ---------------------------------------------------------------------------
+// 7. OBSTETRIC MODULE (only when PREG = 1)
+// ---------------------------------------------------------------------------
+double obf  = (LA > 0.5 ? FLA_OB : 1.0);
+double prot_ob = 1.0 - (1.0 - KHEP_C * Cl / (AX50 + Cl))
+                     * (1.0 - KASA_OB * Easa)
+                     * (1.0 - KHCQ_OB * Ehcq);
+double injury = KINJ * obf * apln * C5A / (1.0 + EC5A) * (2.0 - ANX) *
+                (1.0 - prot_ob) * (1.0 - Eecu);
+dxdt_TROPH = PREG * (KTROPH * (1.0 - TROPH) - injury * TROPH);
+double tdef = (1.0 - TROPH) < 0.0 ? 0.0 : (1.0 - TROPH);
+dxdt_CUMP  = PREG * HPL0 * obf * pow(tdef, GAM_OB) /
+             (pow(TD50, GAM_OB) + pow(tdef, GAM_OB));
+
+// ---------------------------------------------------------------------------
+// 8. APS NEPHROPATHY (mTORC axis; Canaud 2014)
+// ---------------------------------------------------------------------------
+dxdt_MTOR = KMTOR * EMTOR * apln * (1.0 - Esir) - KMTOR * MTOR;
+dxdt_VASC = KVASC * MTOR * (1.0 - VASC) - KVREP * VASC;
+// Allograft (or native kidney) survival is read as a hazard on the lesion
+// burden rather than as a threshold, so partial protection shows up.
+dxdt_CUMG = KGFAIL * pow(VASC, GAM_GF);
+
+// ---------------------------------------------------------------------------
+// 9. CAPS MODULE
+//    A trigger (infection in 49 % of registry episodes) starts a complement/
+//    thrombin amplification loop that anticoagulation alone does not break.
+// ---------------------------------------------------------------------------
+double trig = (CAPSTRIG > 0.0 && SOLVERTIME >= TCAPS && SOLVERTIME < TCAPS + 2.0)
+              ? CAPSTRIG : 0.0;
+// The episode is a response to a trigger, scaled by how much complement and
+// thrombin the patient still has available to amplify it; it is not
+// self-sustaining, so an episode that does not kill resolves over weeks.
+// Anticoagulation removes the thrombin share only (ECAPS_T); the complement
+// share (ECAPS_C) needs heparin's anti-complement effect or terminal
+// complement blockade, which is why plasma exchange and eculizumab, not more
+// heparin, are what change the outcome of a refractory episode.
+double amp  = ECAPS_C * C5A / C5AREF + ECAPS_T * ETPnow / ETPREF;
+dxdt_CAPSA = KCAPS * trig * amp * (1.0 - CAPSA) - KCRES * CAPSA;
+
+$TABLE
+double CFt      = CF < 1.0e-9 ? 1.0e-9 : CF;
+double INR      = INR_LA * pow(CFt, -GAM_INR);
+double CW       = WC / V_W < 0.0 ? 0.0 : WC / V_W;
+double AXA      = LC / V_L / 1000.0;
+double CHCQ     = HC / V_H * 1.0e3;
+double CRIVA    = RC / V_R * 1.0e3;
+double CASA     = AC / V_A;
+double CRTX     = XC / V1_RTX;
+double CECU     = EC / V1_ECU;
+double CSIR     = SC_ / V_S * 1.0e3;
+double TXB2     = 100.0 * COX1;                     // % of serum TXB2 capacity
+double APL_PCT  = 100.0 * APL / APLSET;
+double BCELL_PCT= 100.0 * BCELL;
+double TFD_t    = 0.55 * ECA + 0.45 * MTF;
+double EXA_t    = 1.0 - (1.0 - (RC / V_R * 1.0e3) / (FXA50 + RC / V_R * 1.0e3)) *
+                        (1.0 - (LC / V_L / 1000.0) / (AX50 + LC / V_L / 1000.0));
+double ETPOUT   = aps_etp(CF, TFD_t, EXA_t, ETP0, ETPTF, GAM_ETP, KETP_XA);
+double PEAKTH   = aps_peak(CF, EXA_t, PKTH0, GAM_PKCF, KPK_XA);
+double INC_V    = 100.0 * (1.0 - exp(-CUMV));       // cumulative venous incidence (%)
+double INC_A    = 100.0 * (1.0 - exp(-CUMA));       // cumulative arterial incidence (%)
+double INC_TE   = 100.0 * (1.0 - exp(-(CUMV + CUMA)));
+double LIVEBIRTH= 100.0 * exp(-CUMP);               // live-birth probability (%)
+double PLACENTA = 100.0 * TROPH;
+double APSN     = 100.0 * VASC;
+double GRAFT    = 100.0 * exp(-CUMG);               // kidney/graft survival (%)                     // nephropathy lesion burden (%)
+double CAPSIDX  = CAPSA;
+
+$CAPTURE @annotated
+INR      : International normalised ratio
+CW       : Warfarin concentration (mg/L)
+AXA      : Anti-Xa activity (IU/mL)
+CHCQ     : Hydroxychloroquine whole blood (ng/mL)
+CRIVA    : Rivaroxaban concentration (ng/mL)
+CASA     : Aspirin concentration (mg/L)
+CRTX     : Rituximab concentration (ug/mL)
+CECU     : Eculizumab concentration (ug/mL)
+CSIR     : Sirolimus whole blood (ng/mL)
+TXB2     : Platelet COX-1 capacity remaining (% of baseline)
+APL_PCT  : aPL titre (% of this patient's baseline)
+BCELL_PCT: CD20+ B cells (% of baseline)
+ETPOUT   : Endogenous thrombin potential (nM*min)
+PEAKTH   : Peak thrombin (nM)
+INC_V    : Cumulative venous thrombosis incidence (%)
+INC_A    : Cumulative arterial thrombosis incidence (%)
+INC_TE   : Cumulative thromboembolic incidence (%)
+LIVEBIRTH: Live-birth probability (%)
+PLACENTA : Trophoblast function (% of normal)
+APSN     : APS nephropathy vascular lesion burden (%)
+GRAFT    : Kidney / allograft survival probability (%)
+CAPSIDX  : CAPS activity index (0-1)
+
+$OMEGA @annotated @block
+EAPL  : 0.090                               : aPL titre
+EHAZ  : 0.030 0.260                         : thrombotic hazard
+EWARF : 0.000 0.000 0.160                   : warfarin sensitivity
+
+$SIGMA 0

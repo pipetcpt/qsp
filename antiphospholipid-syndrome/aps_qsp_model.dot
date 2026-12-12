@@ -2,11 +2,23 @@ digraph APS_QSP_Model {
     graph [
         label="Antiphospholipid Syndrome (APS) — Comprehensive QSP Mechanistic Map\nAutoimmune Thrombosis · Obstetric Complications · Drug PK/PD",
         labelloc=t, fontsize=22, fontname="Helvetica-Bold",
-        rankdir=TB, splines=polyline, nodesep=0.35, ranksep=0.55,
+        rankdir=TB, splines=true, nodesep=0.55, ranksep=0.95, newrank=true,
         bgcolor="#F8F9FA", pad=0.5
     ]
     node [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=9, margin="0.08,0.04"]
     edge [fontname="Helvetica", fontsize=7.5, arrowsize=0.7]
+
+    /* Legend: how to read the arrows */
+    subgraph cluster_legend {
+        label="Legend"; style=filled; fillcolor="#FFFFFF"; color="#424242";
+        fontsize=11; fontname="Helvetica-Bold";
+        LEG_A [label="activation / flux", shape=plaintext, fillcolor="#FFFFFF"]
+        LEG_B [label="downstream node", shape=plaintext, fillcolor="#FFFFFF"]
+        LEG_C [label="inhibition / blockade", shape=plaintext, fillcolor="#FFFFFF"]
+        LEG_D [label="target node", shape=plaintext, fillcolor="#FFFFFF"]
+        LEG_A -> LEG_B [label="promotes"]
+        LEG_C -> LEG_D [label="inhibits", arrowhead=tee, color="#C62828"]
+    }
 
     /* =====================================================================
        CLUSTER 1 — GENETIC RISK FACTORS
@@ -246,32 +258,35 @@ digraph APS_QSP_Model {
         color="#4A148C"; fontsize=11; fontname="Helvetica-Bold";
 
         /* Warfarin */
-        Warf_GUT    [label="Warfarin (GUT)\nka=1.1/h; F=0.99", fillcolor="#CE93D8"]
-        Warf_PLASMA [label="Warfarin (PLASMA)\nCL=0.2 L/h; Vc=10 L", fillcolor="#BA68C8"]
+        Warf_GUT    [label="Warfarin (GUT)\nka=26.4/d; F=0.95", fillcolor="#CE93D8"]
+        Warf_PLASMA [label="Warfarin (PLASMA)\nCL=4.56 L/d; V=10 L\nt½≈1.5 d", fillcolor="#BA68C8"]
         Warf_EFFECT [label="Warfarin Effect\nVKORC1 inhibition\n→ Factors II/VII/IX/X↓", fillcolor="#9C27B0", fontcolor=white]
         VKORC1      [label="VKORC1\n(vitamin K epoxide reductase;\nwarfarin target)", fillcolor="#7B1FA2", fontcolor=white]
         CYP2C9      [label="CYP2C9\n(warfarin metabolism;\n*2/*3 variants)", fillcolor="#CE93D8"]
 
         /* LMWH / Heparin */
-        LMWH_C      [label="Enoxaparin (LMWH)\nSC; ka=0.2/h; t½~4.5h", fillcolor="#CE93D8"]
+        LMWH_C      [label="Enoxaparin (LMWH)\nSC ka=8/d; CL=22 L/d; V=5 L\nanti-Xa t½≈3.8 h; peak 4 h", fillcolor="#CE93D8"]
 
         /* Hydroxychloroquine */
-        HCQ_GUT     [label="Hydroxychloroquine\n(GUT); ka=0.08/h", fillcolor="#CE93D8"]
-        HCQ_PLASMA  [label="HCQ (PLASMA)\nCL=0.25 L/h; Vc=257 L\nt½~50 days (tissue dist.)", fillcolor="#BA68C8"]
+        HCQ_GUT     [label="Hydroxychloroquine\n(GUT); ka=2.4/d; F=0.74", fillcolor="#CE93D8"]
+        HCQ_PLASMA  [label="HCQ (whole blood)\nCL/F=296 L/d; V/F=17,100 L\nt½≈40 d; Css≈1000 ng/mL", fillcolor="#BA68C8"]
 
         /* Rivaroxaban */
-        Riva_GUT    [label="Rivaroxaban (GUT)\nka=1.5/h; F=0.66", fillcolor="#CE93D8"]
-        Riva_PLASMA [label="Rivaroxaban (PLASMA)\nCL=4.8 L/h; Vc=47 L\nt½~9h", fillcolor="#BA68C8"]
+        Riva_GUT    [label="Rivaroxaban (GUT)\nka=24/d; F=0.90 (with food)", fillcolor="#CE93D8"]
+        Riva_PLASMA [label="Rivaroxaban (PLASMA)\nCL=168 L/d; V=55 L; t½≈5.5 h\nCmax 256, trough 19 ng/mL", fillcolor="#BA68C8"]
 
         /* Aspirin */
-        ASA_gut     [label="Aspirin (GUT)\nka=6/h; F=0.68", fillcolor="#CE93D8"]
-        ASA_plasma  [label="Aspirin (PLASMA)\nt½~20 min (hydrolysis)", fillcolor="#CE93D8"]
+        ASA_gut     [label="Aspirin (GUT)\nka=144/d; F=0.68", fillcolor="#CE93D8"]
+        ASA_plasma  [label="Aspirin (PLASMA)\nt½≈20 min; presystemic\nacetylation (Pedersen 1984)", fillcolor="#CE93D8"]
 
         /* Rituximab */
-        RTX_PLASMA  [label="Rituximab (IV)\n2-CMT; CL=0.38 L/d\nVc=3.5 L; t½~22 days", fillcolor="#AB47BC"]
+        RTX_PLASMA  [label="Rituximab (IV)\n2-CMT; CL=0.38 L/d; V1=3.5 L\n1000 mg d1+d15 (RITAPS)", fillcolor="#AB47BC"]
 
         /* Eculizumab */
-        Ecul_PLASMA [label="Eculizumab (IV)\nanti-C5 mAb\nCL=0.31 L/d; t½~11 days", fillcolor="#9C27B0", fontcolor=white]
+        Ecul_PLASMA [label="Eculizumab (IV)\nanti-C5 mAb; CL=0.31 L/d\n900 mg qw ×4 → 1200 mg q2w", fillcolor="#9C27B0", fontcolor=white]
+
+        /* Sirolimus — mTORC inhibition in APS nephropathy (Canaud 2014) */
+        Siro_PLASMA [label="Sirolimus (oral)\nmTORC1 inhibitor\nCL/F=220 L/d; t½≈2.5 d", fillcolor="#AB47BC"]
 
         /* Belimumab */
         Beli_PLASMA [label="Belimumab (IV/SC)\nanti-BAFF mAb\nt½~19 days", fillcolor="#CE93D8"]
@@ -330,10 +345,10 @@ digraph APS_QSP_Model {
     /* Genetics → Triggers / Adaptive / Innate */
     HLA_DRw53 -> APC_activation [label="T cell peptide\npresentation"]
     HLA_DR4   -> CD4_T [label="anti-β2GPI\nT cell epitope"]
-    IL10_poly -> Treg_cells [label="IL-10↓ →\nTreg impaired"]
+    IL10_poly -> Treg_cells [label="IL-10↓ →\nTreg impaired", arrowhead=tee, color="#C62828"]
     FVL       -> FVa [label="APC resistance\n→ FVa persistent"]
     C4_null   -> C3c [label="classical pathway\ndeficiency"]
-    FXII_def  -> LA_IgG [label="contact activation ↓\n→ LA phenotype"]
+    FXII_def -> LA_IgG [label="contact activation ↓\n→ LA phenotype", arrowhead=tee, color="#C62828"]
 
     /* Triggers → Adaptive */
     Mol_mimicry   -> B2GPI_domain1 [label="epitope mimicry"]
@@ -356,7 +371,7 @@ digraph APS_QSP_Model {
     APRIL       -> PlasmaCells [label="LLPC\nsurvival"]
     IL21        -> Tfh_cells [label="Tfh\npolarization"]
     IL6_adapt   -> PlasmaCells [label="plasma cell\ndifferentiation"]
-    Treg_cells  -> Tfh_cells [label="Tfr suppresses\nGC (when Treg↑)"]
+    Treg_cells -> Tfh_cells [label="Tfr suppresses\nGC (when Treg↑)", arrowhead=tee, color="#C62828"]
     Memory_B    -> PlasmaCells [label="re-stimulation\n→ PC burst"]
     PlasmaCells -> anti_B2GPI_IgG [label="IgG secretion"]
     PlasmaCells -> aCL_IgG [label="IgG secretion"]
@@ -428,7 +443,7 @@ digraph APS_QSP_Model {
     /* Endothelial activation */
     ApoER2_EC  -> NFkB_EC   [label="β2GPI/aPL→ApoER2'\n→ Src/Akt→NF-κB"]
     NFkB_EC    -> TF_EC     [label="transcriptional ↑\nTF expression"]
-    NFkB_EC    -> PAI1      [label="PAI-1 ↑\n(fibrinolysis ↓)"]
+    NFkB_EC -> PAI1 [label="PAI-1 ↑\n(fibrinolysis ↓)", arrowhead=tee, color="#C62828"]
     NFkB_EC    -> ICAM1     [label="ICAM-1 ↑"]
     NFkB_EC    -> VCAM1     [label="VCAM-1 ↑"]
     NFkB_EC    -> E_selectin[label="E-selectin ↑"]
@@ -436,8 +451,8 @@ digraph APS_QSP_Model {
     mTOR_EC    -> VEGF_EC   [label="mTOR → HIF-1α\n→ VEGF"]
     mTOR_EC    -> EC_activ  [label="mTOR: EC\nhyperproliferation"]
     ApoER2_EC  -> mTOR_EC   [label="β2GPI→ApoER2'→\nmTORC1 (chronic)"]
-    ROS_EC     -> eNOS_dysf [label="ROS uncouples\neNOS → NO↓"]
-    eNOS_dysf  -> PGI2_dec  [label="NO↓ → PGI₂↓\n(platelet activation ↑)"]
+    ROS_EC -> eNOS_dysf [label="ROS uncouples\neNOS → NO↓", arrowhead=tee, color="#C62828"]
+    eNOS_dysf -> PGI2_dec [label="NO↓ → PGI₂↓\n(platelet activation ↑)", arrowhead=tee, color="#C62828"]
     ET1        -> EC_activ  [label="autocrine\nvasoconstriction"]
     Annexin_A5 -> Fibrinogen[label="aPL displaces\nAnnexin A5 → exposed\nphospholipid surface"]
     P_selectin -> Neutrophils[label="P-selectin ↑\nneutrophil tethering"]
@@ -452,12 +467,12 @@ digraph APS_QSP_Model {
     COX1       -> TXA2      [label="TXA2\nsynthesis"]
     TXA2       -> TP_recep  [label="TP receptor\nbinding"]
     TP_recep   -> GPIIbIIIa [label="inside-out\nactivation → GPIIb/IIIa"]
-    P2Y12      -> GPIIbIIIa [label="Gi-mediated\ncAMP↓→GPIIb/IIIa"]
+    P2Y12 -> GPIIbIIIa [label="Gi-mediated\ncAMP↓→GPIIb/IIIa", arrowhead=tee, color="#C62828"]
     PAR1_plt   -> GPIIbIIIa [label="thrombin-PAR1\n→ platelet activation"]
     GPIIbIIIa  -> Fibr_plt  [label="fibrinogen\nbridging"]
-    Fibr_plt   -> Platelet_ct[label="platelet\nconsumption → ↓count"]
+    Fibr_plt -> Platelet_ct [label="platelet\nconsumption → ↓count", arrowhead=tee, color="#C62828"]
     vWF_GPIb   -> GPIbalpha [label="subendothelial\ncollagen-vWF adhesion"]
-    PGI2_dec   -> TXA2      [label="PGI₂↓ removes\nbrake on TXA2"]
+    PGI2_dec -> TXA2 [label="PGI₂↓ removes\nbrake on TXA2", arrowhead=tee, color="#C62828"]
 
     /* Coagulation cascade */
     TF_EC      -> TF_VIIa   [label="TF + FVIIa\ncomplex formation"]
@@ -477,10 +492,10 @@ digraph APS_QSP_Model {
     tPA        -> Plasminogen[label="tPA activates\nplasminogen"]
     Plasminogen-> Plasmin   [label="plasmin\ngeneration"]
     Plasmin    -> Fibrinolys[label="fibrin\ndegradation → FDPs"]
-    PAI1       -> tPA       [label="PAI-1 inhibits\ntPA → fibrinolysis↓"]
-    Antithromb -> FXa       [label="ATIII inhibits\nFXa (heparin cofactor)"]
-    Antithromb -> FIIa      [label="ATIII inhibits\nthrombin"]
-    TFPI       -> TF_VIIa   [label="TFPI inhibits\nTF:VIIa"]
+    PAI1 -> tPA [label="PAI-1 inhibits\ntPA → fibrinolysis↓", arrowhead=tee, color="#C62828"]
+    Antithromb -> FXa [label="ATIII inhibits\nFXa (heparin cofactor)", arrowhead=tee, color="#C62828"]
+    Antithromb -> FIIa [label="ATIII inhibits\nthrombin", arrowhead=tee, color="#C62828"]
+    TFPI -> TF_VIIa [label="TFPI inhibits\nTF:VIIa", arrowhead=tee, color="#C62828"]
     ProtC_S    -> FVa       [label="APC inactivates\nFVa/FVIIIa"]
 
     /* Obstetric APS */
@@ -494,7 +509,7 @@ digraph APS_QSP_Model {
     anti_B2GPI_IgG -> Annexin_A5   [label="aPL displaces\nAnti-Annexin A5\n→ PS exposed"]
     Syncytio       -> PlGF          [label="syncytiotrophoblast\nsecretes PlGF"]
     sFlt1          -> Angio_imbalance[label="sFlt-1 ↑ sequesters\nVEGF/PlGF"]
-    PlGF           -> Angio_imbalance[label="PlGF↓\n→ angiogenic imbalance"]
+    PlGF -> Angio_imbalance [label="PlGF↓\n→ angiogenic imbalance", arrowhead=tee, color="#C62828"]
     Angio_imbalance-> Preeclampsia_ob[label="↑ BP / proteinuria\n→ preeclampsia"]
     Angio_imbalance-> FGR           [label="placental\nhypoperfusion → FGR"]
     Placenta_throm -> RPL            [label="thrombosis →\npregnancy loss"]
@@ -523,36 +538,36 @@ digraph APS_QSP_Model {
     Warf_GUT    -> Warf_PLASMA [label="absorption\nF=0.99"]
     Warf_PLASMA -> CYP2C9     [label="S-warfarin\nCYP2C9 metabolism"]
     CYP2C9      -> Warf_EFFECT [label="active S-warfarin\nclearance"]
-    Warf_PLASMA -> VKORC1     [label="warfarin inhibits\nVKORC1"]
-    VKORC1      -> FII        [label="VKORC1 inh.\n→ Factors II↓ → INR↑"]
-    VKORC1      -> ProtC_S    [label="Protein C/S ↓\n(first ~48h of warfarin)"]
+    Warf_PLASMA -> VKORC1 [label="warfarin inhibits\nVKORC1", arrowhead=tee, color="#C62828"]
+    VKORC1 -> FII [label="VKORC1 inh.\n→ Factors II↓ → INR↑", arrowhead=tee, color="#C62828"]
+    VKORC1 -> ProtC_S [label="Protein C/S ↓\n(first ~48h of warfarin)", arrowhead=tee, color="#C62828"]
     Warf_EFFECT -> INR_bm     [label="INR ← warfarin\nPD effect"]
 
     LMWH_C     -> Antithromb  [label="LMWH potentiates\nATIII × 1000"]
     LMWH_C     -> AntiXa      [label="anti-Xa level\nmonitoring"]
 
     HCQ_GUT    -> HCQ_PLASMA  [label="oral absorption\nF=0.74"]
-    HCQ_PLASMA -> anti_B2GPI_IgG[label="HCQ ↓ aPL\ntiters (indirect)"]
-    HCQ_PLASMA -> TLR4_EC    [label="HCQ blocks TLR\nendosomal signaling"]
-    HCQ_PLASMA -> GPIIbIIIa  [label="HCQ ↓ platelet\nactivation (PL membrane)"]
+    HCQ_PLASMA -> anti_B2GPI_IgG [label="HCQ ↓ aPL\ntiters (indirect)", arrowhead=tee, color="#C62828"]
+    HCQ_PLASMA -> TLR4_EC [label="HCQ blocks TLR\nendosomal signaling", arrowhead=tee, color="#C62828"]
+    HCQ_PLASMA -> GPIIbIIIa [label="HCQ ↓ platelet\nactivation (PL membrane)", arrowhead=tee, color="#C62828"]
 
     Riva_GUT   -> Riva_PLASMA [label="absorption\nF=0.66"]
-    Riva_PLASMA -> FXa        [label="rivaroxaban directly\ninhibits FXa (Ki=0.4 nM)"]
+    Riva_PLASMA -> FXa [label="rivaroxaban directly\ninhibits FXa (Ki=0.4 nM)", arrowhead=tee, color="#C62828"]
     Riva_PLASMA -> AntiXa     [label="anti-Xa level\ncorrelates with Riva conc."]
 
     ASA_gut    -> ASA_plasma  [label="rapid hydrolysis\nto salicylate"]
     ASA_plasma -> COX1        [label="irreversible COX-1\nserine acetylation"]
 
-    RTX_PLASMA -> Memory_B    [label="RTX → anti-CD20\n→ B cell depletion"]
-    RTX_PLASMA -> PlasmaCells [label="partial PC\ndepletion (CD20 low)"]
+    RTX_PLASMA -> Memory_B [label="RTX → anti-CD20\n→ B cell depletion", arrowhead=tee, color="#C62828"]
+    RTX_PLASMA -> PlasmaCells [label="partial PC\ndepletion (CD20 low)", arrowhead=tee, color="#C62828"]
     RTX_PLASMA -> BAFF        [label="post-RTX BAFF ↑\n→ B cell rebound risk"]
 
-    Ecul_PLASMA -> C5c        [label="eculizumab binds C5\n→ C5 cleavage ↓"]
-    Ecul_PLASMA -> C5a        [label="C5a generation ↓\n→ complement ↓"]
-    Ecul_PLASMA -> C5b_9      [label="MAC formation ↓\n(CAPS treatment)"]
+    Ecul_PLASMA -> C5c [label="eculizumab binds C5\n→ C5 cleavage ↓", arrowhead=tee, color="#C62828"]
+    Ecul_PLASMA -> C5a [label="C5a generation ↓\n→ complement ↓", arrowhead=tee, color="#C62828"]
+    Ecul_PLASMA -> C5b_9 [label="MAC formation ↓\n(CAPS treatment)", arrowhead=tee, color="#C62828"]
 
-    Beli_PLASMA -> BAFF       [label="belimumab\ninhibits BAFF"]
-    Beli_PLASMA -> Memory_B   [label="BAFF↓ → Memory B\nsurvival ↓"]
+    Beli_PLASMA -> BAFF [label="belimumab\ninhibits BAFF", arrowhead=tee, color="#C62828"]
+    Beli_PLASMA -> Memory_B [label="BAFF↓ → Memory B\nsurvival ↓", arrowhead=tee, color="#C62828"]
 
     /* Biomarkers ← disease state */
     PlasmaCells     -> aCL_IgG_bm   [label="measured\nserum aCL IgG"]
@@ -565,4 +580,42 @@ digraph APS_QSP_Model {
     Platelet_ct     -> Thrombocytopenia[label="count monitoring"]
     C3c             -> Comp_C3      [label="C3 level\nmeasured"]
     C4c             -> Comp_C4      [label="C4 level\nmeasured"]
+
+    /* =====================================================================
+       CLUSTER 14 — mrgsolve ODE STATES (aps_mrgsolve_model.R, v2)
+       One node per compartment of the executable model.  Any arrow that ends
+       here is a drug entering an ODE state; any arrow that leaves is a state
+       feeding a readout.
+    ===================================================================== */
+    subgraph cluster_odestates {
+        label="mrgsolve ODE states (v2 · 35 compartments · days)"; style=filled;
+        fillcolor="#ECEFF1"; color="#263238"; fontsize=11; fontname="Helvetica-Bold";
+
+        ODE_pk     [label="PK states (17)\nWG WC CF | LD LC | HG HC | RG RC\nAG AC COX1 | XC XP | EC EP | SC_", shape=note, fillcolor="#CFD8DC"]
+        ODE_apl    [label="aPL axis (4)\nBCELL → SLPC, LLPC → APL", shape=note, fillcolor="#CFD8DC"]
+        ODE_eff    [label="Effectors (7)\nANX C5A ECA MTF PLTA NET PLTC", shape=note, fillcolor="#CFD8DC"]
+        ODE_haz    [label="Hazards (2)\nCUMV (venous) · CUMA (arterial)\nincidence = 1 − e^−H", shape=note, fillcolor="#B0BEC5"]
+        ODE_ob     [label="Obstetric (2)\nTROPH · CUMP (loss hazard)", shape=note, fillcolor="#B0BEC5"]
+        ODE_ren    [label="Nephropathy (2)\nMTOR · VASC", shape=note, fillcolor="#B0BEC5"]
+        ODE_caps   [label="CAPS (1)\nCAPSA activity index", shape=note, fillcolor="#B0BEC5"]
+        ODE_out    [label="Readouts ($TABLE)\nINR · anti-Xa · ETP · peak thrombin\naPL % · B cell % · live birth %", shape=note, fillcolor="#90A4AE"]
+    }
+
+    ODE_pk   -> ODE_apl  [label="HCQ ↓ TLR drive;\nrituximab kills CD20+ B", color="#455A64"]
+    ODE_apl  -> ODE_eff  [label="aPL titre drives every\neffector set point", color="#455A64"]
+    ODE_eff  -> ODE_haz  [label="TF/ETP → venous;\nplatelet+NET → arterial", color="#455A64"]
+    ODE_eff  -> ODE_ob   [label="C5a × (2−annexin A5)\n→ trophoblast injury", color="#455A64"]
+    ODE_apl  -> ODE_ren  [label="aPL → AKT/mTORC", color="#455A64"]
+    ODE_eff  -> ODE_caps [label="complement × thrombin\namplification loop", color="#455A64"]
+    ODE_pk   -> ODE_haz  [label="protection: continuous (VKA)\nvs trough-limited (FXa inhibitor)", color="#455A64"]
+    ODE_haz  -> ODE_out  [color="#455A64"]
+    ODE_ob   -> ODE_out  [color="#455A64"]
+    ODE_ren  -> ODE_out  [color="#455A64"]
+    ODE_caps -> ODE_out  [color="#455A64"]
+    ODE_pk   -> ODE_out  [label="INR, anti-Xa, ETP", color="#455A64"]
+
+
+    /* Sirolimus — the mTORC arm (Canaud 2014) */
+    Siro_PLASMA -> mTOR_EC     [label="sirolimus inhibits\nmTORC1 in endothelium", arrowhead=tee, color="#C62828"]
+    mTOR_EC     -> Renal_nephro[label="vascular proliferation →\nAPS nephropathy"]
 }
