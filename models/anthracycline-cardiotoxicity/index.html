@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Anthracycline Cardiotoxicity <span class="abbr">AIC</span></h1>
       <p class="model-sum">Separates a Top2b-DNA cleavage axis reading peak myocardial concentration from an iron-ROS axis reading AUC, with irreversible myocyte loss masked by compensatory hypertrophy; covers schedule, formulation, dexrazoxane and trastuzumab.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=druginduced">Drug- &amp; treatment-induced</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>174</dd></div><div><dt>Map edges</dt><dd>241</dd></div><div><dt>Clusters</dt><dd>18</dd></div><div><dt>ODE states</dt><dd>32</dd></div><div><dt>References</dt><dd>64</dd></div></dl>
-      <p class="dates">Added 28 July 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=druginduced">Drug- &amp; treatment-induced</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>178</dd></div><div><dt>Map edges</dt><dd>243</dd></div><div><dt>Clusters</dt><dd>19</dd></div><div><dt>ODE states</dt><dd>32</dd></div><div><dt>References</dt><dd>64</dd></div></dl>
+      <p class="dates">Added 28 July 2026. Last changed 11 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/anthracycline-cardiotoxicity">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">11 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">The science was sound but the R model had never run: 300 lines of driver code sat inside the <code>$OMEGA</code> block, so <code>mread()</code> failed (&quot;Ambigious or mixed annotations&quot;), that driver was additionally wrapped in <code>if (FALSE)</code>, and every documented load call - README, model header and the Shiny app - passed the model file as mread()&#x27;s second positional argument, which is the project DIRECTORY, so the dashboard could never start. &quot;Index patient&quot; runs had no <code>zero_re()</code>, so mrgsolve drew fresh ETAs each time (baseline LVEF 64.9 instead of 62), and peak-tracking states were read on a daily grid (peak CHF 0.35 instead of 11.0). Every README number came from the Python transcription. v2 splits the file (model blocks only) from a new driver <code>aic_sim.R</code> that is now the single source of those numbers, zeroes the random effects for typical-patient runs, realises the virtual population explicitly as idata so every arm sees the same subjects, and adds a fine grid for peaks. Re-run in R the model has an exact drug-free fixed point (zero LVEF drift over 10 years), reproduces doxorubicin AUC 2.00 µg·h/mL, Von Hoff&#x27;s dose-HF curve (1.5/4.1/12.8 % at 300/420/600 mg/m²), identical retained-pool AUC (26.7) with an 18× difference in nuclear peak across push, weekly and 72-h infusion, the Cochrane RRs (infusion 0.36, dexrazoxane 0.46, liposomal 0.07), STOP-CA (RR 0.45), the troponin NPV (82.7 %), additive sequential vs supra-additive concurrent trastuzumab (+4.72 LVEF points) and a monotone reversibility window tracking fibrosis (r = −0.97). 81/81 checks pass, and the Python twin is kept as a cross-check agreeing within 0.5 LVEF points. Remaining misses: liposomal RR 0.07 vs 0.20, terminal t½ 54 h vs 20-48, trastuzumab trough 20 % low, and a window slope shallower than Cardinale 2010. Shiny rewired to the driver (64/66 renders, the other 2 are an intended &quot;no CTRCD&quot; message) and checked in headless Chromium; its reversibility tab no longer re-derives the cohort inside each treated arm. Map gained 42 tee inhibition arrows and a legend (19 clusters, 178 nodes), re-rendered. 62/62 references verified.</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Anthracycline Cardiotoxicity: 174 nodes in 18 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Anthracycline Cardiotoxicity: 178 nodes in 19 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -94,7 +110,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aic_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_qsp_model.dot">View<span class="sr"> aic_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_qsp_model.dot">Raw<span class="sr"> aic_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aic_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_qsp_model.svg">View<span class="sr"> aic_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_qsp_model.svg">Raw<span class="sr"> aic_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aic_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_qsp_model.png">View<span class="sr"> aic_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_qsp_model.png">Raw<span class="sr"> aic_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aic_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_mrgsolve_model.R">View<span class="sr"> aic_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_mrgsolve_model.R">Raw<span class="sr"> aic_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aic_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_shiny_app.R">View<span class="sr"> aic_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_shiny_app.R">Raw<span class="sr"> aic_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aic_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_references.md">View<span class="sr"> aic_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_references.md">Raw<span class="sr"> aic_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aic_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_qsp_model.dot">View<span class="sr"> aic_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_qsp_model.dot">Raw<span class="sr"> aic_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aic_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_qsp_model.svg">View<span class="sr"> aic_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_qsp_model.svg">Raw<span class="sr"> aic_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aic_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_qsp_model.png">View<span class="sr"> aic_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_qsp_model.png">Raw<span class="sr"> aic_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aic_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_mrgsolve_model.R">View<span class="sr"> aic_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_mrgsolve_model.R">Raw<span class="sr"> aic_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aic_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_shiny_app.R">View<span class="sr"> aic_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_shiny_app.R">Raw<span class="sr"> aic_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aic_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_references.md">View<span class="sr"> aic_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_references.md">Raw<span class="sr"> aic_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>aic_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_validation_report.md">View<span class="sr"> aic_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_validation_report.md">Raw<span class="sr"> aic_validation_report.md</span></a></td></tr><tr><th scope="row">Validation script (R)</th><td><code>aic_validation.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_validation.R">View<span class="sr"> aic_validation.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_validation.R">Raw<span class="sr"> aic_validation.R</span></a></td></tr><tr><th scope="row">Validation run output</th><td><code>aic_validation_output.txt</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/anthracycline-cardiotoxicity/aic_validation_output.txt">View<span class="sr"> aic_validation_output.txt</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/anthracycline-cardiotoxicity/aic_validation_output.txt">Raw<span class="sr"> aic_validation_output.txt</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -146,14 +162,17 @@ shiny::runApp(&quot;aic_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

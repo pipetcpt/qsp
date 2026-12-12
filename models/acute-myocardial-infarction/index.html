@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Acute Myocardial Infarction (STEMI) <span class="abbr">STEMI</span></h1>
       <p class="model-sum">The necrotic wavefront moves from endocardium to epicardium by collateral flow versus metabolic demand; reperfusion is both therapy and second injury, and infarct size is the initial condition of a Laplace wall-stress remodeling bifurcation, not an endpoint.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=vascular">Vascular &amp; hemodynamic</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>246</dd></div><div><dt>Map edges</dt><dd>393</dd></div><div><dt>Clusters</dt><dd>16</dd></div><div><dt>ODE states</dt><dd>82</dd></div><div><dt>References</dt><dd>105</dd></div></dl>
-      <p class="dates">Added 29 July 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=vascular">Vascular &amp; hemodynamic</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>256</dd></div><div><dt>Map edges</dt><dd>399</dd></div><div><dt>Clusters</dt><dd>17</dd></div><div><dt>ODE states</dt><dd>91</dd></div><div><dt>References</dt><dd>112</dd></div></dl>
+      <p class="dates">Added 29 July 2026. Last changed 10 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/acute-myocardial-infarction">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">10 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not compile (comma-separated initialised declarations in $ODE), and once patched the R model did not reproduce its own README or its Python &quot;source of truth&quot;: primary PCI + full GDMT ended at EF 0.7 % and EDV 681 mL instead of 44 % and 114 mL, and beta-blocker monotherapy reached EDV 1,146 mL. Lysed arteries reoccluded in 60 % at 24 h despite triple antithrombotic therapy, MVO formed after 15 min of ischaemia with no infarct (5.0 % LV vs IS 0.05 %), stunning never recovered (47 % at day 60), cTnI peaked at 3.5 h, oral drugs were continuous infusions and several PK &quot;compartments&quot; were in mg; 24/105 PMIDs were wrong. v2 keeps the 5-layer transmural wavefront and reperfusion-injury block and has 91 ODEs in hours: a bistable culprit thrombus (autocatalytic regrowth, saturating endogenous lysis, plaque passivation, stent), a dead-capillary pool revealed as MVO at reflow and bounded by the infarct, neutrophil stunning by metoprolol, interstitial marker pools, real ev() dosing for 9 drugs, and a remodelling loop anchored on mass/volume-scaled elastance with a saturating wall-stress target. 48/54 targets are within range: Reimer permanent occlusion (80 % of AAR), Francone 2009 MVO by reperfusion time, marker peak times (13 h reperfused, 27 h not), TIMI 10B TNK 40/30 mg TIMI-3 (54/48 % vs 63/54 %), CLARITY reocclusion (22 vs 9.5 %), VCU-ART3 CRP (−61 vs −69 %), the null CIRCUS/CYCLE/COVERT-MI/EARLY-BAMI results, Pfeffer 1988 dilation (+36 vs +18 mL; trial +21 vs +10), CAPRICORN-Echo ESV, EMMY NT-proBNP and 6 PK targets. Misses: salvage at 90-150 min (51 vs 21 %), METOCARD-CNIC infarct reduction (−2.5 vs −20 %), beta-blocker and empagliflozin EF gains, adverse remodelling after primary PCI (0 vs 30 %) and detectable MVO (89 vs 57 %). 112/112 references verified; 11-tab Shiny app sources the model and was tested in testServer and Chromium; map revised (9 edges, ODE-state cluster) and re-rendered (256 nodes, 17 clusters).</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Acute Myocardial Infarction (STEMI): 246 nodes in 16 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Acute Myocardial Infarction (STEMI): 256 nodes in 17 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -88,13 +104,13 @@
       <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
       (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
       every model that mentions it.</p>
-      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=canakinumab">canakinumab</a></dd></div><div><dt>Enzyme therapies</dt><dd><a href="../?q=tenecteplase">tenecteplase</a></dd></div></dl>
+      <dl class="drug-list"><div><dt>Enzyme therapies</dt><dd><a href="../?q=tenecteplase">tenecteplase</a></dd></div></dl>
     </section>
   </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>ami_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_qsp_model.dot">View<span class="sr"> ami_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_qsp_model.dot">Raw<span class="sr"> ami_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>ami_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_qsp_model.svg">View<span class="sr"> ami_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_qsp_model.svg">Raw<span class="sr"> ami_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>ami_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_qsp_model.png">View<span class="sr"> ami_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_qsp_model.png">Raw<span class="sr"> ami_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>ami_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_mrgsolve_model.R">View<span class="sr"> ami_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_mrgsolve_model.R">Raw<span class="sr"> ami_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>ami_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_shiny_app.R">View<span class="sr"> ami_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_shiny_app.R">Raw<span class="sr"> ami_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>ami_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_references.md">View<span class="sr"> ami_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_references.md">Raw<span class="sr"> ami_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>ami_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_qsp_model.dot">View<span class="sr"> ami_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_qsp_model.dot">Raw<span class="sr"> ami_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>ami_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_qsp_model.svg">View<span class="sr"> ami_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_qsp_model.svg">Raw<span class="sr"> ami_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>ami_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_qsp_model.png">View<span class="sr"> ami_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_qsp_model.png">Raw<span class="sr"> ami_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>ami_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_mrgsolve_model.R">View<span class="sr"> ami_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_mrgsolve_model.R">Raw<span class="sr"> ami_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>ami_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_shiny_app.R">View<span class="sr"> ami_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_shiny_app.R">Raw<span class="sr"> ami_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>ami_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_references.md">View<span class="sr"> ami_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_references.md">Raw<span class="sr"> ami_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>ami_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_validation_report.md">View<span class="sr"> ami_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_validation_report.md">Raw<span class="sr"> ami_validation_report.md</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>ami_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-myocardial-infarction/ami_calibration.csv">View<span class="sr"> ami_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-myocardial-infarction/ami_calibration.csv">Raw<span class="sr"> ami_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -146,14 +162,17 @@ shiny::runApp(&quot;ami_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Abdominal Aortic Aneurysm <span class="abbr">AAA</span></h1>
       <p class="model-sum">Progressive aortic dilation and rupture risk driven by MMP-mediated degradation of medial extracellular matrix and chronic inflammation, with beta-blocker, doxycycline and anti-inflammatory targets modeled.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=vascular">Vascular &amp; hemodynamic</a></li><li><a class="tag" href="../?type=degenerative">Degenerative &amp; age-related</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>134</dd></div><div><dt>Map edges</dt><dd>225</dd></div><div><dt>Clusters</dt><dd>13</dd></div><div><dt>ODE states</dt><dd>20</dd></div><div><dt>References</dt><dd>50</dd></div></dl>
-      <p class="dates">Added 20 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=vascular">Vascular &amp; hemodynamic</a></li><li><a class="tag" href="../?type=degenerative">Degenerative &amp; age-related</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>149</dd></div><div><dt>Map edges</dt><dd>247</dd></div><div><dt>Clusters</dt><dd>14</dd></div><div><dt>ODE states</dt><dd>21</dd></div><div><dt>References</dt><dd>55</dd></div></dl>
+      <p class="dates">Added 20 June 2026. Last changed 9 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/abdominal-aortic-aneurysm">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">9 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not compile; PK in hours and PD in days in one ODE system (diameter grew 44 mm/y); baseline not a steady state; 29/48 PMIDs wrong and 2 fabricated references; the model claimed a doxycycline benefit that the PHAST and N-TA3CT RCTs refute. v2 has 21 ODEs, is calibrated to RESCAN growth and rupture, reproduces the null doxycycline, propranolol, telmisartan and statin results, has 55/55 references verified, an 8-tab Shiny app that sources the model, and a directed map with 149 nodes in 14 clusters.</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Abdominal Aortic Aneurysm: 134 nodes in 13 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Abdominal Aortic Aneurysm: 149 nodes in 14 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -87,7 +103,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aaa_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_qsp_model.dot">View<span class="sr"> aaa_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_qsp_model.dot">Raw<span class="sr"> aaa_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aaa_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_qsp_model.svg">View<span class="sr"> aaa_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_qsp_model.svg">Raw<span class="sr"> aaa_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aaa_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_qsp_model.png">View<span class="sr"> aaa_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_qsp_model.png">Raw<span class="sr"> aaa_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aaa_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_mrgsolve_model.R">View<span class="sr"> aaa_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_mrgsolve_model.R">Raw<span class="sr"> aaa_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aaa_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_shiny_app.R">View<span class="sr"> aaa_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_shiny_app.R">Raw<span class="sr"> aaa_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aaa_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_references.md">View<span class="sr"> aaa_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_references.md">Raw<span class="sr"> aaa_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aaa_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_qsp_model.dot">View<span class="sr"> aaa_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_qsp_model.dot">Raw<span class="sr"> aaa_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aaa_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_qsp_model.svg">View<span class="sr"> aaa_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_qsp_model.svg">Raw<span class="sr"> aaa_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aaa_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_qsp_model.png">View<span class="sr"> aaa_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_qsp_model.png">Raw<span class="sr"> aaa_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aaa_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_mrgsolve_model.R">View<span class="sr"> aaa_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_mrgsolve_model.R">Raw<span class="sr"> aaa_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aaa_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_shiny_app.R">View<span class="sr"> aaa_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_shiny_app.R">Raw<span class="sr"> aaa_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aaa_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_references.md">View<span class="sr"> aaa_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_references.md">Raw<span class="sr"> aaa_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>aaa_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/abdominal-aortic-aneurysm/aaa_validation_report.md">View<span class="sr"> aaa_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/abdominal-aortic-aneurysm/aaa_validation_report.md">Raw<span class="sr"> aaa_validation_report.md</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -112,7 +128,7 @@ shiny::runApp(&quot;aaa_shiny_app.R&quot;)</code></pre>
         <h2 id="related-h">More in Cardiovascular</h2>
         <a href="../../areas/cardio/">All 27 models in this area</a>
       </div>
-      <ul class="minis"><li class="mini"><a href="../aortic-dissection/"><span class="mini-map"><img src="../aortic-dissection/thumb.webp" width="640" height="255" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Acute Type B Aortic Dissection <span class="abbr">AAD</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../chronic-venous-insufficiency/"><span class="mini-map"><img src="../chronic-venous-insufficiency/thumb.webp" width="227" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Venous Insufficiency <span class="abbr">CVI</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../essential-hypertension/"><span class="mini-map"><img src="../essential-hypertension/thumb.webp" width="348" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Essential Hypertension <span class="abbr">EH</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../marfan-syndrome/"><span class="mini-map"><img src="../marfan-syndrome/thumb.webp" width="640" height="203" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Marfan Syndrome <span class="abbr">MFS</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../peripheral-arterial-disease/"><span class="mini-map"><img src="../peripheral-arterial-disease/thumb.webp" width="262" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Peripheral Arterial Disease <span class="abbr">PAD</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../raynaud-phenomenon/"><span class="mini-map"><img src="../raynaud-phenomenon/thumb.webp" width="557" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Raynaud&#x27;s Phenomenon <span class="abbr">RP</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../arrhythmogenic-right-ventricular-cardiomyopathy/"><span class="mini-map"><img src="../arrhythmogenic-right-ventricular-cardiomyopathy/thumb.webp" width="640" height="288" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Arrhythmogenic Right Ventricular Cardiomyopathy <span class="abbr">ARVC</span></span><span class="mini-cat">Heart failure &amp; cardiomyopathy</span></a></li><li class="mini"><a href="../dilated-cardiomyopathy/"><span class="mini-map"><img src="../dilated-cardiomyopathy/thumb.webp" width="393" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Dilated Cardiomyopathy <span class="abbr">DCM</span></span><span class="mini-cat">Heart failure &amp; cardiomyopathy</span></a></li></ul>
+      <ul class="minis"><li class="mini"><a href="../aortic-dissection/"><span class="mini-map"><img src="../aortic-dissection/thumb.webp" width="640" height="253" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Acute Type B Aortic Dissection <span class="abbr">AAD</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../chronic-venous-insufficiency/"><span class="mini-map"><img src="../chronic-venous-insufficiency/thumb.webp" width="227" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Venous Insufficiency <span class="abbr">CVI</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../essential-hypertension/"><span class="mini-map"><img src="../essential-hypertension/thumb.webp" width="348" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Essential Hypertension <span class="abbr">EH</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../marfan-syndrome/"><span class="mini-map"><img src="../marfan-syndrome/thumb.webp" width="640" height="203" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Marfan Syndrome <span class="abbr">MFS</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../peripheral-arterial-disease/"><span class="mini-map"><img src="../peripheral-arterial-disease/thumb.webp" width="262" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Peripheral Arterial Disease <span class="abbr">PAD</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../raynaud-phenomenon/"><span class="mini-map"><img src="../raynaud-phenomenon/thumb.webp" width="557" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Raynaud&#x27;s Phenomenon <span class="abbr">RP</span></span><span class="mini-cat">Hypertension, aorta &amp; peripheral vessels</span></a></li><li class="mini"><a href="../arrhythmogenic-right-ventricular-cardiomyopathy/"><span class="mini-map"><img src="../arrhythmogenic-right-ventricular-cardiomyopathy/thumb.webp" width="640" height="288" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Arrhythmogenic Right Ventricular Cardiomyopathy <span class="abbr">ARVC</span></span><span class="mini-cat">Heart failure &amp; cardiomyopathy</span></a></li><li class="mini"><a href="../dilated-cardiomyopathy/"><span class="mini-map"><img src="../dilated-cardiomyopathy/thumb.webp" width="393" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Dilated Cardiomyopathy <span class="abbr">DCM</span></span><span class="mini-cat">Heart failure &amp; cardiomyopathy</span></a></li></ul>
     </section>
   </div>
   <div class="wrap">
@@ -139,14 +155,17 @@ shiny::runApp(&quot;aaa_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

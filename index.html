@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=e87a4dcd66">
+<link rel="stylesheet" href="assets/style.css?v=f9ba4a1cc6">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -44,8 +44,8 @@
       <a href="models/">Browse</a>
       <a href="areas/">Areas</a>
       <a href="a-z/">A–Z</a>
-      <a href="./#method">How it is built</a>
-      <a href="./#pipetmps">PIPET MPS</a>
+      <a href="validation/">Validation</a>
+      <a href="about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -55,7 +55,7 @@
 <section class="hero">
   <div class="wrap hero-in">
     <div class="hero-copy">
-      <h1>Mechanistic models of 416 diseases, open and ready to run</h1>
+      <h1>Mechanistic models of 416 diseases, open to run, check and correct</h1>
       <p class="lead">Each model links a drug’s pharmacokinetics to the biology of the disease it treats,
       and comes as four parts: a mechanistic map, an mrgsolve ODE model, a Shiny dashboard and the
       literature behind every assumption.</p>
@@ -63,6 +63,11 @@
         <a class="btn" href="models/">Browse all 416 models</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp">Get the code on GitHub</a>
       </div>
+      <a class="hero-val" href="validation/">
+        <span class="hero-val-bar" aria-hidden="true"><i style="width:10.3%"></i></span>
+        <span><b>43 of 416 models validated so far.</b> Since 9 December 2026 each model is being
+        re-checked against the literature and rebuilt where it fails.</span>
+      </a>
       <a class="hero-by" href="https://pipetmps.com/">
         <span class="mark mark-lg" aria-hidden="true"><i class="o"></i><i class="n"></i><i class="o"></i><i class="c"></i><i class="n"></i><i class="o"></i><i class="c"></i><i class="o"></i><i class="o"></i><i class="n"></i><i class="o"></i><i class="c"></i><i class="o"></i><i class="o"></i><i class="t"></i><i class="o"></i></span>
         <span><b>An open resource from PIPET MPS</b>
@@ -87,13 +92,13 @@
         <code>*_qsp_model.dot</code>
         <h3>Mechanistic map</h3>
         <p>A Graphviz network of the pathophysiology and of where each drug acts. The median map has
-        168 nodes in 13 clusters.</p>
+        170 nodes in 13 clusters.</p>
       </li>
       <li>
         <code>*_mrgsolve_model.R</code>
         <h3>ODE model</h3>
         <p>An mrgsolve model that joins drug PK to disease PD, with treatment scenarios and notes on
-        calibration against clinical trials. The median model has 25 state variables.</p>
+        calibration against clinical trials. The median model has 26 state variables.</p>
       </li>
       <li>
         <code>*_shiny_app.R</code>
@@ -105,7 +110,7 @@
         <code>*_references.md</code>
         <h3>Evidence base</h3>
         <p>The literature behind each parameter and assumption, grouped by topic. The median model
-        cites 60 sources.</p>
+        cites 62 sources.</p>
       </li>
     </ul>
   </div>
@@ -135,7 +140,7 @@
       </div>
       <div>
         <h3>By drug class in the model</h3>
-        <ul class="chiplist"><li><a class="chip" href="models/?rx=mab">Monoclonal antibodies <span>160</span></a></li><li><a class="chip" href="models/?rx=fusion">Fusion proteins <span>18</span></a></li><li><a class="chip" href="models/?rx=inhibitor">Small-molecule inhibitors (-ib) <span>82</span></a></li><li><a class="chip" href="models/?rx=peptide">Peptides &amp; insulins <span>49</span></a></li><li><a class="chip" href="models/?rx=oligo">siRNA &amp; antisense <span>18</span></a></li><li><a class="chip" href="models/?rx=enzyme">Enzyme therapies <span>16</span></a></li><li><a class="chip" href="models/?rx=genecell">Gene &amp; cell therapies <span>5</span></a></li></ul>
+        <ul class="chiplist"><li><a class="chip" href="models/?rx=mab">Monoclonal antibodies <span>159</span></a></li><li><a class="chip" href="models/?rx=fusion">Fusion proteins <span>18</span></a></li><li><a class="chip" href="models/?rx=inhibitor">Small-molecule inhibitors (-ib) <span>82</span></a></li><li><a class="chip" href="models/?rx=peptide">Peptides &amp; insulins <span>50</span></a></li><li><a class="chip" href="models/?rx=oligo">siRNA &amp; antisense <span>19</span></a></li><li><a class="chip" href="models/?rx=enzyme">Enzyme therapies <span>16</span></a></li><li><a class="chip" href="models/?rx=genecell">Gene &amp; cell therapies <span>4</span></a></li></ul>
       </div>
       <div>
         <h3>Latest additions</h3>
@@ -151,8 +156,9 @@
     <div class="sec-head">
       <h2 id="method-h">How the library is built</h2>
       <p class="sec-lead">The models are written by an AI agent, Claude Code, running as a scheduled
-      routine that PIPET MPS configures and maintains. Each run adds one disease and follows the same
-      steps.</p>
+      routine that PIPET MPS configures and maintains. From June 2026 each run added one disease,
+      following the same steps. Since 9 December 2026 the routine adds no new diseases and
+      <a href="validation/">validates the existing ones</a> instead.</p>
     </div>
     <ol class="steps">
       <li><h3>Choose a disease</h3><p>Pick one not yet in the library, rotating across therapeutic areas.</p></li>
@@ -160,7 +166,7 @@
       <li><h3>Write the ODE model</h3><p>Join drug PK to disease PD in mrgsolve and calibrate it against pivotal trials.</p></li>
       <li><h3>Build the dashboard</h3><p>Expose patients, doses and scenarios in a Shiny app.</p></li>
       <li><h3>Cite the evidence</h3><p>List the sources behind every parameter, grouped by topic.</p></li>
-      <li><h3>Publish</h3><p>Commit to the public repository. This website rebuilds itself from it.</p></li>
+      <li><h3>Publish</h3><p>Commit to the public repository. This website is rebuilt from it.</p></li>
     </ol>
     <div class="floor">
       <h3>The minimum for every model</h3>
@@ -170,8 +176,10 @@
         <li>A dashboard with at least 6 tabs</li>
         <li>At least 30 references, grouped by section</li>
       </ul>
-      <p>Machine-written models can be wrong in ways that read convincingly. Treat each one as a
-      well-referenced first draft to check, not as a validated tool.</p>
+      <p>Meeting this minimum did not make a model right. Of the first 43 models validated,
+      38 failed their first check and 5 passed only in part,
+      most often because the code did not compile or had never been run. Treat a model that is not yet validated as a
+      well-referenced first draft to check. <a href="validation/">See what the validation found</a></p>
     </div>
   </div>
 </section>
@@ -212,6 +220,10 @@ shiny::runApp("hs_shiny_app.R")</code></pre>
       <p>Disease models are the layer that connects a chip readout to a predicted clinical outcome. This
       library is where PIPET MPS builds that layer in the open, so others can inspect, reuse and correct it.</p>
       <a class="btn btn-light" href="https://pipetmps.com/">Visit pipetmps.com</a>
+      <a class="pipet-pi" href="about/">
+        <img src="assets/sungpil-han-320.webp" width="64" height="80" alt="">
+        <span><b>Sungpil Han, MD, PhD</b> Principal investigator. Meet the team behind the library</span>
+      </a>
     </div>
     <dl class="pipet-facts">
       <div><dt>Program</dt><dd>Development of clinical trial design methods and regulatory science training
@@ -248,14 +260,17 @@ shiny::runApp("hs_shiny_app.R")</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="models/">All models</a></li>
       <li><a href="areas/">Therapeutic areas</a></li>
       <li><a href="a-z/">A–Z index</a></li>
+      <li><a href="validation/">Validation log</a></li>
+      <li><a href="about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="models.json">Catalogue as JSON</a></li>

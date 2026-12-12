@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>AL Amyloidosis <span class="abbr">AL</span></h1>
       <p class="model-sum">A clonal plasma cell pool secretes free light chains that deposit as cardiac and renal amyloid, simulating daratumumab with TMDD, bortezomib, cyclophosphamide, dexamethasone and melphalan regimens against NT-proBNP, troponin and eGFR.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=cancer">Cancer &amp; neoplasia</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>162</dd></div><div><dt>Map edges</dt><dd>195</dd></div><div><dt>Clusters</dt><dd>15</dd></div><div><dt>ODE states</dt><dd>20</dd></div><div><dt>References</dt><dd>50</dd></div></dl>
-      <p class="dates">Added 28 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=cancer">Cancer &amp; neoplasia</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>176</dd></div><div><dt>Map edges</dt><dd>219</dd></div><div><dt>Clusters</dt><dd>16</dd></div><div><dt>ODE states</dt><dd>25</dd></div><div><dt>References</dt><dd>71</dd></div></dl>
+      <p class="dates">Added 28 June 2026. Last changed 10 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/al-amyloidosis">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">10 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not compile (compartments in both $CMT/$INIT and in $CAPTURE; daratumumab doses with <code>rate = -2</code> and no duration). Patched to run, the untreated state had no steady state: dFLC went from 150 to 11,000 mg/L in a year (FLC t½ 520 d), NT-proBNP reached 10⁸ ng/L and eGFR went negative. Every treatment raised dFLC fivefold, daratumumab added nothing (EC50 0.15 µg/mL), and the CYP2C19 scenario changed an unused parameter. The Shiny app was a separate Euler model; 36/50 references were wrong or fabricated. v2 has 25 ODEs in days: daratumumab SC/IV with an NK-dependent target sink, bortezomib 20S inhibition, CY/dex/melphalan, a sensitive plus chemo-tolerant clone, clonal CD38 down-regulation, renal FLC clearance, a depth-dependent light-chain organ drive, cardiac and renal amyloid, NT-proBNP/cTnT/eGFR/proteinuria and an NT-proBNP hazard. An ANDROMEDA virtual trial with consensus response criteria reproduces CR 23/56 % vs 18/53 %, ≥VGPR, time to response, 6-month cardiac and Dara-CyBorD renal response, final-analysis CR, MDex/HDM CR, daratumumab monotherapy and Mayo 2012 survival; 33/36 targets are within range (misses: Dara-CyBorD ORR, CyBorD renal response, MDex ORR). 71/71 references verified; 9-tab Shiny app sources the model; map corrected (definitions, Mayo stages, inhibition edges, an ODE cluster) and re-rendered.</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of AL Amyloidosis: 162 nodes in 15 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of AL Amyloidosis: 176 nodes in 16 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -88,13 +104,13 @@
       <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
       (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
       every model that mentions it.</p>
-      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=daratumumab">daratumumab</a>, <a href="../?q=isatuximab">isatuximab</a></dd></div><div><dt>Small-molecule inhibitors (-ib)</dt><dd><a href="../?q=bortezomib">bortezomib</a></dd></div></dl>
+      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=daratumumab">daratumumab</a></dd></div><div><dt>Small-molecule inhibitors (-ib)</dt><dd><a href="../?q=bortezomib">bortezomib</a></dd></div></dl>
     </section>
   </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>al_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_qsp_model.dot">View<span class="sr"> al_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_qsp_model.dot">Raw<span class="sr"> al_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>al_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_qsp_model.svg">View<span class="sr"> al_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_qsp_model.svg">Raw<span class="sr"> al_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>al_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_qsp_model.png">View<span class="sr"> al_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_qsp_model.png">Raw<span class="sr"> al_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>al_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_mrgsolve_model.R">View<span class="sr"> al_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_mrgsolve_model.R">Raw<span class="sr"> al_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>al_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_shiny_app.R">View<span class="sr"> al_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_shiny_app.R">Raw<span class="sr"> al_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>al_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_references.md">View<span class="sr"> al_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_references.md">Raw<span class="sr"> al_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>al_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_qsp_model.dot">View<span class="sr"> al_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_qsp_model.dot">Raw<span class="sr"> al_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>al_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_qsp_model.svg">View<span class="sr"> al_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_qsp_model.svg">Raw<span class="sr"> al_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>al_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_qsp_model.png">View<span class="sr"> al_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_qsp_model.png">Raw<span class="sr"> al_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>al_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_mrgsolve_model.R">View<span class="sr"> al_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_mrgsolve_model.R">Raw<span class="sr"> al_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>al_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_shiny_app.R">View<span class="sr"> al_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_shiny_app.R">Raw<span class="sr"> al_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>al_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_references.md">View<span class="sr"> al_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_references.md">Raw<span class="sr"> al_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>al_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_validation_report.md">View<span class="sr"> al_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_validation_report.md">Raw<span class="sr"> al_validation_report.md</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>al_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/al-amyloidosis/al_calibration.csv">View<span class="sr"> al_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/al-amyloidosis/al_calibration.csv">Raw<span class="sr"> al_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -119,7 +135,7 @@ shiny::runApp(&quot;al_shiny_app.R&quot;)</code></pre>
         <h2 id="related-h">More in Oncology</h2>
         <a href="../../areas/onc/">All 53 models in this area</a>
       </div>
-      <ul class="minis"><li class="mini"><a href="../cutaneous-t-cell-lymphoma/"><span class="mini-map"><img src="../cutaneous-t-cell-lymphoma/thumb.webp" width="640" height="354" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Cutaneous T-Cell Lymphoma <span class="abbr">CTCL</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li><li class="mini"><a href="../non-hodgkin-lymphoma/"><span class="mini-map"><img src="../non-hodgkin-lymphoma/thumb.webp" width="640" height="392" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Diffuse Large B-Cell Lymphoma <span class="abbr">DLBCL</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li><li class="mini"><a href="../hodgkin-lymphoma/"><span class="mini-map"><img src="../hodgkin-lymphoma/thumb.webp" width="233" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Hodgkin Lymphoma <span class="abbr">cHL</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li><li class="mini"><a href="../multiple-myeloma/"><span class="mini-map"><img src="../multiple-myeloma/thumb.webp" width="235" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Multiple Myeloma <span class="abbr">MM</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li><li class="mini"><a href="../waldenstrom-macroglobulinemia/"><span class="mini-map"><img src="../waldenstrom-macroglobulinemia/thumb.webp" width="640" height="182" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Waldenström Macroglobulinemia <span class="abbr">WM</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li><li class="mini"><a href="../acute-lymphoblastic-leukemia/"><span class="mini-map"><img src="../acute-lymphoblastic-leukemia/thumb.webp" width="507" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Acute Lymphoblastic Leukemia <span class="abbr">ALL</span></span><span class="mini-cat">Leukemia</span></a></li><li class="mini"><a href="../acute-myeloid-leukemia/"><span class="mini-map"><img src="../acute-myeloid-leukemia/thumb.webp" width="640" height="104" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Acute Myeloid Leukemia <span class="abbr">AML</span></span><span class="mini-cat">Leukemia</span></a></li><li class="mini"><a href="../chronic-lymphocytic-leukemia/"><span class="mini-map"><img src="../chronic-lymphocytic-leukemia/thumb.webp" width="640" height="239" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Lymphocytic Leukemia <span class="abbr">CLL</span></span><span class="mini-cat">Leukemia</span></a></li></ul>
+      <ul class="minis"><li class="mini"><a href="../cutaneous-t-cell-lymphoma/"><span class="mini-map"><img src="../cutaneous-t-cell-lymphoma/thumb.webp" width="640" height="354" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Cutaneous T-Cell Lymphoma <span class="abbr">CTCL</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li><li class="mini"><a href="../non-hodgkin-lymphoma/"><span class="mini-map"><img src="../non-hodgkin-lymphoma/thumb.webp" width="640" height="392" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Diffuse Large B-Cell Lymphoma <span class="abbr">DLBCL</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li><li class="mini"><a href="../hodgkin-lymphoma/"><span class="mini-map"><img src="../hodgkin-lymphoma/thumb.webp" width="233" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Hodgkin Lymphoma <span class="abbr">cHL</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li><li class="mini"><a href="../multiple-myeloma/"><span class="mini-map"><img src="../multiple-myeloma/thumb.webp" width="235" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Multiple Myeloma <span class="abbr">MM</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li><li class="mini"><a href="../waldenstrom-macroglobulinemia/"><span class="mini-map"><img src="../waldenstrom-macroglobulinemia/thumb.webp" width="640" height="182" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Waldenström Macroglobulinemia <span class="abbr">WM</span></span><span class="mini-cat">Lymphoma &amp; plasma cell disorders</span></a></li><li class="mini"><a href="../acute-lymphoblastic-leukemia/"><span class="mini-map"><img src="../acute-lymphoblastic-leukemia/thumb.webp" width="582" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Acute Lymphoblastic Leukemia <span class="abbr">ALL</span></span><span class="mini-cat">Leukemia</span></a></li><li class="mini"><a href="../acute-myeloid-leukemia/"><span class="mini-map"><img src="../acute-myeloid-leukemia/thumb.webp" width="640" height="208" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Acute Myeloid Leukemia <span class="abbr">AML</span></span><span class="mini-cat">Leukemia</span></a></li><li class="mini"><a href="../chronic-lymphocytic-leukemia/"><span class="mini-map"><img src="../chronic-lymphocytic-leukemia/thumb.webp" width="640" height="239" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Lymphocytic Leukemia <span class="abbr">CLL</span></span><span class="mini-cat">Leukemia</span></a></li></ul>
     </section>
   </div>
   <div class="wrap">
@@ -146,14 +162,17 @@ shiny::runApp(&quot;al_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

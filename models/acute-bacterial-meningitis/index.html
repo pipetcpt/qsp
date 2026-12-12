@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Acute Bacterial Meningitis (Pneumococcal) <span class="abbr">ABM</span></h1>
       <p class="model-sum">Writing the damage flux as kill rate × bacterial count × inflammatory yield per organism shows the product peaks right after the first antibiotic dose, and that barrier-tightening steroids also reduce vancomycin penetration into the CSF.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=infectious">Infectious</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>167</dd></div><div><dt>Map edges</dt><dd>263</dd></div><div><dt>Clusters</dt><dd>21</dd></div><div><dt>ODE states</dt><dd>63</dd></div><div><dt>References</dt><dd>650</dd></div></dl>
-      <p class="dates">Added 5 August 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=infectious">Infectious</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>167</dd></div><div><dt>Map edges</dt><dd>263</dd></div><div><dt>Clusters</dt><dd>21</dd></div><div><dt>ODE states</dt><dd>63</dd></div><div><dt>References</dt><dd>575</dd></div></dl>
+      <p class="dates">Added 5 August 2026. Last changed 9 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/acute-bacterial-meningitis">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">9 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not parse in R (an apostrophe inside the model string); it had already been checked against a Python RK4 re-implementation (33 defects removed), but running it in R showed three more: CSF outflow resistance was driven by absolute CSF protein, so a cleared infection held ICP at 17.5 mmHg for ever; osmotherapy had no floor and glycerol drove brain water to −170 mL, after which the resolution term raised ICP; and bloodstream bacteria were killed by CSF rather than plasma drug. The Shiny app&#x27;s figures were all broken (undeclared gridExtra) and it did not parse outside a UTF-8 locale. All 650 PMIDs matched their titles but 92 were off topic. v2 recalibrates vancomycin CSF entry to Ricard 2007, reproduces de Gans 2002 (33.0 → 15.8 % vs 34 → 14 %), Ricard CSF 7.2 mg/L, Nau penetration and Kanegaye sterilisation, and adds two scenarios that separate the zero_shift timing confound. Misses: antibiotic-delay odds ratio 2.0 vs 8.4, no glycerol harm, untreated mortality 81 %. 576 references verified with 28 calibration sources added; 12-tab Shiny app tested in both locales and in Chromium; map re-rendered with 12 edge-sign corrections.</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -87,7 +103,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>abm_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_qsp_model.dot">View<span class="sr"> abm_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_qsp_model.dot">Raw<span class="sr"> abm_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>abm_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_qsp_model.svg">View<span class="sr"> abm_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_qsp_model.svg">Raw<span class="sr"> abm_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>abm_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_qsp_model.png">View<span class="sr"> abm_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_qsp_model.png">Raw<span class="sr"> abm_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>abm_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_mrgsolve_model.R">View<span class="sr"> abm_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_mrgsolve_model.R">Raw<span class="sr"> abm_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>abm_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_shiny_app.R">View<span class="sr"> abm_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_shiny_app.R">Raw<span class="sr"> abm_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>abm_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_references.md">View<span class="sr"> abm_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_references.md">Raw<span class="sr"> abm_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>abm_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_qsp_model.dot">View<span class="sr"> abm_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_qsp_model.dot">Raw<span class="sr"> abm_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>abm_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_qsp_model.svg">View<span class="sr"> abm_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_qsp_model.svg">Raw<span class="sr"> abm_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>abm_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_qsp_model.png">View<span class="sr"> abm_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_qsp_model.png">Raw<span class="sr"> abm_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>abm_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_mrgsolve_model.R">View<span class="sr"> abm_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_mrgsolve_model.R">Raw<span class="sr"> abm_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>abm_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_shiny_app.R">View<span class="sr"> abm_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_shiny_app.R">Raw<span class="sr"> abm_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>abm_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_references.md">View<span class="sr"> abm_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_references.md">Raw<span class="sr"> abm_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>abm_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_validation_report.md">View<span class="sr"> abm_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_validation_report.md">Raw<span class="sr"> abm_validation_report.md</span></a></td></tr><tr><th scope="row">Validation run output</th><td><code>abm_validation_output.txt</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_validation_output.txt">View<span class="sr"> abm_validation_output.txt</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_validation_output.txt">Raw<span class="sr"> abm_validation_output.txt</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>abm_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-bacterial-meningitis/abm_calibration.csv">View<span class="sr"> abm_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-bacterial-meningitis/abm_calibration.csv">Raw<span class="sr"> abm_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -139,14 +155,17 @@ shiny::runApp(&quot;abm_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

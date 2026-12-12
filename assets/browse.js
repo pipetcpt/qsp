@@ -26,7 +26,7 @@
     c._search = c.dataset.search;
   });
 
-  var state = { q: "", area: "", group: "", type: [], rare: false, rx: [], sort: "area", view: "cards" };
+  var state = { q: "", area: "", group: "", type: [], rare: false, valid: false, rx: [], sort: "area", view: "cards" };
   var DEFAULT = JSON.stringify(state);
   var layout = "area";
 
@@ -41,6 +41,7 @@
     if (skip !== "area" && skip !== "group" && state.group && c.dataset.group !== state.group) return false;
     if (skip !== "type" && state.type.length && !hasAny(c._types, state.type)) return false;
     if (skip !== "rare" && state.rare && c.dataset.rare !== "1") return false;
+    if (skip !== "valid" && state.valid && c.dataset.valid !== "1") return false;
     if (skip !== "rx" && state.rx.length && !hasAny(c._rx, state.rx)) return false;
     for (var i = 0; i < T.length; i++) if (c._search.indexOf(T[i]) === -1) return false;
     return true;
@@ -49,6 +50,7 @@
   var compare = {
     name: function (a, b) { return a.dataset.name < b.dataset.name ? -1 : a.dataset.name > b.dataset.name ? 1 : 0; },
     added: function (a, b) { return (+b.dataset.added - +a.dataset.added) || compare.name(a, b); },
+    validated: function (a, b) { return (+b.dataset.vdate - +a.dataset.vdate) || compare.name(a, b); },
     nodes: function (a, b) { return (+b.dataset.nodes - +a.dataset.nodes) || compare.name(a, b); },
     states: function (a, b) { return (+b.dataset.states - +a.dataset.states) || compare.name(a, b); }
   };
@@ -60,7 +62,7 @@
   }
 
   function updateCounts(T) {
-    var byArea = {}, allAreas = 0, byGroup = {}, allGroup = 0, types = {}, rx = {}, rare = 0;
+    var byArea = {}, allAreas = 0, byGroup = {}, allGroup = 0, types = {}, rx = {}, rare = 0, valid = 0;
     cards.forEach(function (c) {
       if (pass(c, "area", T)) { allAreas++; byArea[c.dataset.area] = (byArea[c.dataset.area] || 0) + 1; }
       if (state.area && c.dataset.area === state.area && pass(c, "group", T)) {
@@ -69,6 +71,7 @@
       if (pass(c, "type", T)) c._types.forEach(function (t) { types[t] = (types[t] || 0) + 1; });
       if (pass(c, "rx", T)) c._rx.forEach(function (r) { rx[r] = (rx[r] || 0) + 1; });
       if (c.dataset.rare === "1" && pass(c, "rare", T)) rare++;
+      if (c.dataset.valid === "1" && pass(c, "valid", T)) valid++;
     });
     $$('input[name="area"]').forEach(function (i) { setCount(i, i.value ? byArea[i.value] || 0 : allAreas); });
     if (state.area) {
@@ -79,6 +82,7 @@
     $$('input[name="type"]').forEach(function (i) { setCount(i, types[i.value] || 0); });
     $$('input[name="rx"]').forEach(function (i) { setCount(i, rx[i.value] || 0); });
     $$('input[name="rare"]').forEach(function (i) { setCount(i, rare); });
+    $$('input[name="valid"]').forEach(function (i) { setCount(i, valid); });
   }
 
   function labelOf(input) { return input.closest("label").querySelector(".opt-l").textContent; }
@@ -95,6 +99,7 @@
     }
     state.type.forEach(function (t) { list.push({ k: "type", v: t, label: labelOf($('input[name="type"][value="' + t + '"]')) }); });
     if (state.rare) list.push({ k: "rare", v: "1", label: "Rare diseases" });
+    if (state.valid) list.push({ k: "valid", v: "1", label: "Validated" });
     state.rx.forEach(function (r) { list.push({ k: "rx", v: r, label: labelOf($('input[name="rx"][value="' + r + '"]')) }); });
     return list;
   }
@@ -156,6 +161,7 @@
     if (state.group) p.set("group", state.group);
     if (state.type.length) p.set("type", state.type.join(","));
     if (state.rare) p.set("rare", "1");
+    if (state.valid) p.set("valid", "1");
     if (state.rx.length) p.set("rx", state.rx.join(","));
     if (state.sort !== "area") p.set("sort", state.sort);
     if (state.view !== "cards") p.set("view", state.view);
@@ -193,6 +199,7 @@
     $$('input[name="type"]').forEach(function (i) { i.checked = state.type.indexOf(i.value) !== -1; });
     $$('input[name="rx"]').forEach(function (i) { i.checked = state.rx.indexOf(i.value) !== -1; });
     $$('input[name="rare"]').forEach(function (i) { i.checked = state.rare; });
+    $$('input[name="valid"]').forEach(function (i) { i.checked = state.valid; });
   }
 
   function checked(name) {
@@ -212,6 +219,7 @@
   (params.get("type") || "").split(",").forEach(function (t) { if (t && valid("type", t)) state.type.push(t); });
   (params.get("rx") || "").split(",").forEach(function (r) { if (r && valid("rx", r)) state.rx.push(r); });
   state.rare = params.get("rare") === "1";
+  state.valid = params.get("valid") === "1";
   if (compare[params.get("sort")]) state.sort = params.get("sort");
   if (params.get("view") === "list") state.view = "list";
 
@@ -231,6 +239,7 @@
     else if (f === "type") state.type = checked("type");
     else if (f === "rx") state.rx = checked("rx");
     else if (f === "rare") state.rare = i.checked;
+    else if (f === "valid") state.valid = i.checked;
     render(true);
   });
   $$(".seg button").forEach(function (b) {
@@ -251,6 +260,7 @@
     else if (k === "area") { state.area = ""; state.group = ""; }
     else if (k === "group") state.group = "";
     else if (k === "rare") state.rare = false;
+    else if (k === "valid") state.valid = false;
     else state[k] = state[k].filter(function (x) { return x !== v; });
     syncInputs();
     render(true);

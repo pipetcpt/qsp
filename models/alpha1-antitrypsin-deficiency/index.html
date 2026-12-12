@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Alpha-1 Antitrypsin Deficiency <span class="abbr">AATD</span></h1>
       <p class="model-sum">The SERPINA1 Z allele (Glu342Lys) causes Z-AAT polymer accumulation in the ER (gain-of-function liver toxicity) and low serum AAT (below the 11 µM ELF threshold), leaving neutrophil elastase unopposed and producing panlobular emphysema.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=inherited">Inherited (single-gene)</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>166</dd></div><div><dt>Map edges</dt><dd>205</dd></div><div><dt>Clusters</dt><dd>10</dd></div><div><dt>ODE states</dt><dd>21</dd></div><div><dt>References</dt><dd>54</dd></div></dl>
-      <p class="dates">Added 24 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=inherited">Inherited (single-gene)</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>171</dd></div><div><dt>Map edges</dt><dd>215</dd></div><div><dt>Clusters</dt><dd>11</dd></div><div><dt>ODE states</dt><dd>27</dd></div><div><dt>References</dt><dd>57</dd></div></dl>
+      <p class="dates">Added 24 June 2026. Last changed 11 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/alpha1-antitrypsin-deficiency">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">11 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not compile (<code>self.mtime</code> and <code>TIME</code> used in <code>$ODE</code>); patched to run, augmentation therapy changed serum AAT by nothing at all (the infused drug was accumulated in its own compartment and never added to the serum pool), serum AAT sat ten-fold low at 1.96 mg/dL, every patient reached Metavir F4 within a year, the emphysema index improved while untreated, and 46/54 PMIDs were wrong or fabricated. v2 has 26 ODE states in days, separate pools for endogenous Z-AAT and infused A1PI with different anti-NE active fractions, and a true untreated steady state; it reproduces Wewers 1987 PK and ELF levels, RAPID (-2.18 vs -1.36 g/L/yr), RAPID-OLE, the Danish-Dutch trial, the NHLBI Registry FEV1 decline, fazirsiran liver endpoints and alvelestat dose-separation — 30/30 checks. 57/57 references verified, an 8-tab Shiny app that sources the model, and a map re-rendered with 171 nodes in 11 clusters after moving 43 edges into the right clusters.</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Alpha-1 Antitrypsin Deficiency: 166 nodes in 10 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Alpha-1 Antitrypsin Deficiency: 171 nodes in 11 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -94,7 +110,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aatd_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.dot">View<span class="sr"> aatd_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.dot">Raw<span class="sr"> aatd_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aatd_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.svg">View<span class="sr"> aatd_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.svg">Raw<span class="sr"> aatd_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aatd_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.png">View<span class="sr"> aatd_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.png">Raw<span class="sr"> aatd_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aatd_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_mrgsolve_model.R">View<span class="sr"> aatd_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_mrgsolve_model.R">Raw<span class="sr"> aatd_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aatd_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_shiny_app.R">View<span class="sr"> aatd_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_shiny_app.R">Raw<span class="sr"> aatd_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aatd_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_references.md">View<span class="sr"> aatd_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_references.md">Raw<span class="sr"> aatd_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aatd_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.dot">View<span class="sr"> aatd_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.dot">Raw<span class="sr"> aatd_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aatd_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.svg">View<span class="sr"> aatd_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.svg">Raw<span class="sr"> aatd_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aatd_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.png">View<span class="sr"> aatd_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_qsp_model.png">Raw<span class="sr"> aatd_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aatd_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_mrgsolve_model.R">View<span class="sr"> aatd_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_mrgsolve_model.R">Raw<span class="sr"> aatd_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aatd_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_shiny_app.R">View<span class="sr"> aatd_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_shiny_app.R">Raw<span class="sr"> aatd_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aatd_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_references.md">View<span class="sr"> aatd_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_references.md">Raw<span class="sr"> aatd_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>aatd_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_validation_report.md">View<span class="sr"> aatd_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_validation_report.md">Raw<span class="sr"> aatd_validation_report.md</span></a></td></tr><tr><th scope="row">Validation run output</th><td><code>aatd_validation_output.txt</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_validation_output.txt">View<span class="sr"> aatd_validation_output.txt</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_validation_output.txt">Raw<span class="sr"> aatd_validation_output.txt</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>aatd_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alpha1-antitrypsin-deficiency/aatd_calibration.csv">View<span class="sr"> aatd_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alpha1-antitrypsin-deficiency/aatd_calibration.csv">Raw<span class="sr"> aatd_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -119,7 +135,7 @@ shiny::runApp(&quot;aatd_shiny_app.R&quot;)</code></pre>
         <h2 id="related-h">More in Respiratory</h2>
         <a href="../../areas/resp/">All 15 models in this area</a>
       </div>
-      <ul class="minis"><li class="mini"><a href="../allergic-bronchopulmonary-aspergillosis/"><span class="mini-map"><img src="../allergic-bronchopulmonary-aspergillosis/thumb.webp" width="640" height="328" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Allergic Bronchopulmonary Aspergillosis <span class="abbr">ABPA</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../bronchial-asthma/"><span class="mini-map"><img src="../bronchial-asthma/thumb.webp" width="171" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Bronchial Asthma <span class="abbr">BA</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../bronchiectasis/"><span class="mini-map"><img src="../bronchiectasis/thumb.webp" width="640" height="183" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Bronchiectasis <span class="abbr">BEX</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../copd/"><span class="mini-map"><img src="../copd/thumb.webp" width="399" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Obstructive Pulmonary Disease <span class="abbr">COPD</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../cystic-fibrosis/"><span class="mini-map"><img src="../cystic-fibrosis/thumb.webp" width="640" height="217" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Cystic Fibrosis <span class="abbr">CF</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../obstructive-sleep-apnea/"><span class="mini-map"><img src="../obstructive-sleep-apnea/thumb.webp" width="346" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Obstructive Sleep Apnea <span class="abbr">OSA</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../refractory-chronic-cough/"><span class="mini-map"><img src="../refractory-chronic-cough/thumb.webp" width="640" height="305" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Refractory Chronic Cough <span class="abbr">RCC</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../pulmonary-alveolar-proteinosis/"><span class="mini-map"><img src="../pulmonary-alveolar-proteinosis/thumb.webp" width="640" height="219" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Autoimmune Pulmonary Alveolar Proteinosis <span class="abbr">aPAP</span></span><span class="mini-cat">Interstitial &amp; occupational lung disease</span></a></li></ul>
+      <ul class="minis"><li class="mini"><a href="../allergic-bronchopulmonary-aspergillosis/"><span class="mini-map"><img src="../allergic-bronchopulmonary-aspergillosis/thumb.webp" width="640" height="323" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Allergic Bronchopulmonary Aspergillosis <span class="abbr">ABPA</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../bronchial-asthma/"><span class="mini-map"><img src="../bronchial-asthma/thumb.webp" width="171" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Bronchial Asthma <span class="abbr">BA</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../bronchiectasis/"><span class="mini-map"><img src="../bronchiectasis/thumb.webp" width="640" height="183" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Bronchiectasis <span class="abbr">BEX</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../copd/"><span class="mini-map"><img src="../copd/thumb.webp" width="399" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Obstructive Pulmonary Disease <span class="abbr">COPD</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../cystic-fibrosis/"><span class="mini-map"><img src="../cystic-fibrosis/thumb.webp" width="640" height="217" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Cystic Fibrosis <span class="abbr">CF</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../obstructive-sleep-apnea/"><span class="mini-map"><img src="../obstructive-sleep-apnea/thumb.webp" width="346" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Obstructive Sleep Apnea <span class="abbr">OSA</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../refractory-chronic-cough/"><span class="mini-map"><img src="../refractory-chronic-cough/thumb.webp" width="640" height="305" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Refractory Chronic Cough <span class="abbr">RCC</span></span><span class="mini-cat">Airway disease &amp; sleep apnea</span></a></li><li class="mini"><a href="../pulmonary-alveolar-proteinosis/"><span class="mini-map"><img src="../pulmonary-alveolar-proteinosis/thumb.webp" width="640" height="219" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Autoimmune Pulmonary Alveolar Proteinosis <span class="abbr">aPAP</span></span><span class="mini-cat">Interstitial &amp; occupational lung disease</span></a></li></ul>
     </section>
   </div>
   <div class="wrap">
@@ -146,14 +162,17 @@ shiny::runApp(&quot;aatd_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Addison&#x27;s Disease <span class="abbr">ADD</span></h1>
       <p class="model-sum">Autoimmune destruction of the adrenal cortex causes cortisol and aldosterone deficiency, simulated with the HPA axis and hydrocortisone/fludrocortisone replacement.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=autoimmune">Autoimmune</a></li><li><a class="tag" href="../?type=metabolic">Metabolic &amp; hormonal</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>246</dd></div><div><dt>Map edges</dt><dd>270</dd></div><div><dt>Clusters</dt><dd>10</dd></div><div><dt>ODE states</dt><dd>21</dd></div><div><dt>References</dt><dd>50</dd></div></dl>
-      <p class="dates">Added 20 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=autoimmune">Autoimmune</a></li><li><a class="tag" href="../?type=metabolic">Metabolic &amp; hormonal</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>119</dd></div><div><dt>Map edges</dt><dd>156</dd></div><div><dt>Clusters</dt><dd>12</dd></div><div><dt>ODE states</dt><dd>35</dd></div><div><dt>References</dt><dd>54</dd></div></dl>
+      <p class="dates">Added 20 June 2026. Last changed 10 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/addisons-disease">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">10 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not compile (<code>FC_PERI</code> and <code>DHEA_IN_FLAG</code> undeclared). The DHEA dose was ignored in favour of a 0/1 flag. Units were mixed: HC µg/L was treated as nmol/L, and exogenous cortisol was overstated 3.6×. HC clearance was 90 L/h with t½ 0.12 h, against the cited 18 L/h and 1.7 h. Free fraction was fixed. Serum Na and K had no body balance, water, renin or aldosterone, so untreated PAI could not produce hyponatraemia, hyperkalaemia or hypotension. The crisis variable was a clamped counter, not a hazard. The Shiny app embedded a second model and needed plotly, shinydashboard and DT. 39/50 PMIDs were wrong (37 unrelated, 3 not in PubMed). v2 has 35 ODEs in hours: saturable CBG binding with clearance of free cortisol; a circadian CRH–ACTH axis with delayed feedback and a stress-reset set point; ZF and ZG killed by 21-OH-specific T cells with an individual antigen floor; renin–aldosterone–fludrocortisone acting on a shared renal MR; Edelman Na/water with AVP and K; DHEA(S); and a 12-h glucocorticoid-protection crisis hazard. 70/73 targets are within range: Esteban production (9.4 mg/d), Derendorf PK (CL 17.9 L/h, t½ 1.70 h, Cmax 845 nmol/L), untreated diagnostic criteria, VP hyponatraemia/hyperkalaemia 75/40 % (70–80/30–40 %), renin-normalising FC 0.1 mg with HC 40 mg ≈ FC 0.1 mg, Johannsson dual-release AUC 0.81 with lower SBP and HbA1c, Øksnes pump ACTH normalisation, Prete continuous vs bolus stress dosing, Arlt DHEA(S) AUCs, Schulz BMD changes (+0.29/−0.27 vs +0.28/−0.22), Hahner 8.2 crises/100 PY, Coco natural history and Sævik residual GC/MC 37/12 % (30/13.5 %). Misses: HC CL rises 1.9× from 5 to 20 mg (Toothaker: constant), and rituximab + tetracosactide rise and week-72 residual function are under-predicted (15/0 % vs 54/31 %). 54/54 references verified; 9-tab Shiny app sources the model and was tested in testServer (4 input sets) and Chromium; map redrawn (119 nodes, 12 clusters, 31 tee edges).</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,16 +94,23 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Addison&#x27;s Disease: 246 nodes in 10 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Addison&#x27;s Disease: 119 nodes in 12 clusters" draggable="false">
     </div>
   </section>
   </div>
   <div class="wrap">
+    <section class="drugs" aria-labelledby="drugs-h">
+      <h2 id="drugs-h">Targeted drugs named in the model</h2>
+      <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
+      (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
+      every model that mentions it.</p>
+      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=rituximab">rituximab</a></dd></div><div><dt>Peptides &amp; insulins</dt><dd><a href="../?q=tetracosactide">tetracosactide</a></dd></div></dl>
+    </section>
   </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>add_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_qsp_model.dot">View<span class="sr"> add_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_qsp_model.dot">Raw<span class="sr"> add_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>add_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_qsp_model.svg">View<span class="sr"> add_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_qsp_model.svg">Raw<span class="sr"> add_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>add_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_qsp_model.png">View<span class="sr"> add_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_qsp_model.png">Raw<span class="sr"> add_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>add_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_mrgsolve_model.R">View<span class="sr"> add_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_mrgsolve_model.R">Raw<span class="sr"> add_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>add_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_shiny_app.R">View<span class="sr"> add_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_shiny_app.R">Raw<span class="sr"> add_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>add_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_references.md">View<span class="sr"> add_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_references.md">Raw<span class="sr"> add_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>add_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_qsp_model.dot">View<span class="sr"> add_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_qsp_model.dot">Raw<span class="sr"> add_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>add_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_qsp_model.svg">View<span class="sr"> add_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_qsp_model.svg">Raw<span class="sr"> add_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>add_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_qsp_model.png">View<span class="sr"> add_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_qsp_model.png">Raw<span class="sr"> add_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>add_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_mrgsolve_model.R">View<span class="sr"> add_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_mrgsolve_model.R">Raw<span class="sr"> add_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>add_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_shiny_app.R">View<span class="sr"> add_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_shiny_app.R">Raw<span class="sr"> add_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>add_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_references.md">View<span class="sr"> add_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_references.md">Raw<span class="sr"> add_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>add_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_validation_report.md">View<span class="sr"> add_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_validation_report.md">Raw<span class="sr"> add_validation_report.md</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>add_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/addisons-disease/add_calibration.csv">View<span class="sr"> add_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/addisons-disease/add_calibration.csv">Raw<span class="sr"> add_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -112,7 +135,7 @@ shiny::runApp(&quot;add_shiny_app.R&quot;)</code></pre>
         <h2 id="related-h">More in Endocrine &amp; metabolic</h2>
         <a href="../../areas/endo/">All 28 models in this area</a>
       </div>
-      <ul class="minis"><li class="mini"><a href="../acromegaly/"><span class="mini-map"><img src="../acromegaly/thumb.webp" width="640" height="113" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Acromegaly <span class="abbr">ACRO</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../autoimmune-polyendocrinopathy/"><span class="mini-map"><img src="../autoimmune-polyendocrinopathy/thumb.webp" width="640" height="322" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Autoimmune Polyendocrinopathy (APECED) <span class="abbr">APS-1</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../congenital-adrenal-hyperplasia/"><span class="mini-map"><img src="../congenital-adrenal-hyperplasia/thumb.webp" width="640" height="240" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Congenital Adrenal Hyperplasia <span class="abbr">CAH</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../cushings-syndrome/"><span class="mini-map"><img src="../cushings-syndrome/thumb.webp" width="640" height="215" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Cushing&#x27;s Syndrome <span class="abbr">CS</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../diabetes-insipidus/"><span class="mini-map"><img src="../diabetes-insipidus/thumb.webp" width="390" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Diabetes Insipidus <span class="abbr">DI</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../lymphocytic-hypophysitis/"><span class="mini-map"><img src="../lymphocytic-hypophysitis/thumb.webp" width="640" height="244" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Lymphocytic Hypophysitis <span class="abbr">LHY</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../growth-hormone-deficiency/"><span class="mini-map"><img src="../growth-hormone-deficiency/thumb.webp" width="640" height="285" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Pediatric Growth Hormone Deficiency <span class="abbr">GHD</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../primary-aldosteronism/"><span class="mini-map"><img src="../primary-aldosteronism/thumb.webp" width="640" height="274" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Primary Aldosteronism <span class="abbr">PA</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li></ul>
+      <ul class="minis"><li class="mini"><a href="../acromegaly/"><span class="mini-map"><img src="../acromegaly/thumb.webp" width="640" height="281" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Acromegaly <span class="abbr">ACRO</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../autoimmune-polyendocrinopathy/"><span class="mini-map"><img src="../autoimmune-polyendocrinopathy/thumb.webp" width="640" height="322" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Autoimmune Polyendocrinopathy (APECED) <span class="abbr">APS-1</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../congenital-adrenal-hyperplasia/"><span class="mini-map"><img src="../congenital-adrenal-hyperplasia/thumb.webp" width="640" height="240" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Congenital Adrenal Hyperplasia <span class="abbr">CAH</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../cushings-syndrome/"><span class="mini-map"><img src="../cushings-syndrome/thumb.webp" width="640" height="215" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Cushing&#x27;s Syndrome <span class="abbr">CS</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../diabetes-insipidus/"><span class="mini-map"><img src="../diabetes-insipidus/thumb.webp" width="390" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Diabetes Insipidus <span class="abbr">DI</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../lymphocytic-hypophysitis/"><span class="mini-map"><img src="../lymphocytic-hypophysitis/thumb.webp" width="640" height="244" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Lymphocytic Hypophysitis <span class="abbr">LHY</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../growth-hormone-deficiency/"><span class="mini-map"><img src="../growth-hormone-deficiency/thumb.webp" width="640" height="285" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Pediatric Growth Hormone Deficiency <span class="abbr">GHD</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../primary-aldosteronism/"><span class="mini-map"><img src="../primary-aldosteronism/thumb.webp" width="640" height="274" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Primary Aldosteronism <span class="abbr">PA</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li></ul>
     </section>
   </div>
   <div class="wrap">
@@ -139,14 +162,17 @@ shiny::runApp(&quot;add_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

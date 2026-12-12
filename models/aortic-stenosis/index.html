@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Calcific Aortic Valve Stenosis <span class="abbr">CAVD</span></h1>
       <p class="model-sum">Valve interstitial cell osteogenic transformation through BMP, Wnt and RANKL signaling drives calcification, falling valve area and LV hypertrophy, simulating statins, evolocumab, denosumab, vitamin K2 and ACE inhibitors or ARBs.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=degenerative">Degenerative &amp; age-related</a></li><li><a class="tag" href="../?type=fibrosis">Fibrosis &amp; remodeling</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>147</dd></div><div><dt>Map edges</dt><dd>171</dd></div><div><dt>Clusters</dt><dd>12</dd></div><div><dt>ODE states</dt><dd>22</dd></div><div><dt>References</dt><dd>50</dd></div></dl>
-      <p class="dates">Added 28 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=degenerative">Degenerative &amp; age-related</a></li><li><a class="tag" href="../?type=fibrosis">Fibrosis &amp; remodeling</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>178</dd></div><div><dt>Map edges</dt><dd>208</dd></div><div><dt>Clusters</dt><dd>15</dd></div><div><dt>ODE states</dt><dd>33</dd></div><div><dt>References</dt><dd>72</dd></div></dl>
+      <p class="dates">Added 28 June 2026. Last changed 12 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/aortic-stenosis">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">12 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 could not be loaded (<code>mread_cache</code> was given the model code as a file path; compartments in both $CMT and $INIT; capture and parameter name clashes) and its Shiny app needed uninstalled packages. Patched to run, per-year disease rates ran on an hourly clock: calcium score went 100 → 3,000 AU in 90 days, collagen reached 850 % within a day and the clamped collagen/LVEF equations stalled the solver within 24 h even untreated; Vmax was computed with mismatched units (mean gradient 0.23 mmHg at AVA 0.36 cm²); rosuvastatin and evolocumab concentrations were 1000× too high; there was no valve replacement; and its claims that denosumab, vitamin K2 and PCSK9 inhibition slow calcification contradict SALTIRE2 and BASIK2 and were never computed. 35/50 PMIDs were wrong (about 20 papers apparently fabricated). v2 has 33 ODE states in days: six-drug PK (rosuvastatin, evolocumab, denosumab, MK-7, ramipril, Lp(a) antisense), an OxPL → inflammation → RANKL / MGP → osteogenic-programme → self-amplifying calcium-score cascade, sex-specific CT-to-area mapping with Gorlin haemodynamics, impedance-driven LV mass, diffuse and irreversible replacement fibrosis, LVEF and NT-proBNP, an AVR switch and a symptom/AVR/death Markov cohort driven by native peak velocity. With calcification frozen, every disease state is constant. It reproduces label PK, STELLAR-type, FOURIER and pelacarsen lipid responses, Otto/Nguyen/SALTIRE progression (calcium +20.9 %/y vs 21.7 %), Capoulade&#x27;s Lp(a) effect (1.63 vs 1.53), the null SALTIRE, ASTRONOMER, SALTIRE2 and BASIK2 trials, RIAS LV mass, Everett post-AVR remodelling and PARTNER B (47.6 vs 30.5 % 1-y mortality; observed 50.7 vs 30.7 %). 56/58 checks pass; the misses (Otto&#x27;s Vmax &gt; 4 m/s group, which conflicts with Rosenhek and Pellikka, and the FOURIER post hoc HR 0.48 for AS events, model 0.96) are recorded, not fitted. 72/72 references verified, Shiny rewritten as 8 tabs (13/13 outputs in testServer, all tabs viewed in Chromium), map re-rendered with tee inhibitions, trial annotations, an ODE-state cluster and a legend.</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Calcific Aortic Valve Stenosis: 147 nodes in 12 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Calcific Aortic Valve Stenosis: 178 nodes in 15 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -88,13 +104,13 @@
       <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
       (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
       every model that mentions it.</p>
-      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=denosumab">denosumab</a>, <a href="../?q=evolocumab">evolocumab</a></dd></div></dl>
+      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=denosumab">denosumab</a>, <a href="../?q=evolocumab">evolocumab</a></dd></div><div><dt>siRNA &amp; antisense</dt><dd><a href="../?q=pelacarsen">pelacarsen</a></dd></div></dl>
     </section>
   </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>as_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_qsp_model.dot">View<span class="sr"> as_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_qsp_model.dot">Raw<span class="sr"> as_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>as_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_qsp_model.svg">View<span class="sr"> as_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_qsp_model.svg">Raw<span class="sr"> as_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>as_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_qsp_model.png">View<span class="sr"> as_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_qsp_model.png">Raw<span class="sr"> as_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>as_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_mrgsolve_model.R">View<span class="sr"> as_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_mrgsolve_model.R">Raw<span class="sr"> as_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>as_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_shiny_app.R">View<span class="sr"> as_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_shiny_app.R">Raw<span class="sr"> as_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>as_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_references.md">View<span class="sr"> as_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_references.md">Raw<span class="sr"> as_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>as_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_qsp_model.dot">View<span class="sr"> as_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_qsp_model.dot">Raw<span class="sr"> as_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>as_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_qsp_model.svg">View<span class="sr"> as_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_qsp_model.svg">Raw<span class="sr"> as_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>as_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_qsp_model.png">View<span class="sr"> as_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_qsp_model.png">Raw<span class="sr"> as_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>as_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_mrgsolve_model.R">View<span class="sr"> as_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_mrgsolve_model.R">Raw<span class="sr"> as_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>as_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_shiny_app.R">View<span class="sr"> as_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_shiny_app.R">Raw<span class="sr"> as_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>as_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_references.md">View<span class="sr"> as_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_references.md">Raw<span class="sr"> as_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>as_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_validation_report.md">View<span class="sr"> as_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_validation_report.md">Raw<span class="sr"> as_validation_report.md</span></a></td></tr><tr><th scope="row">Validation script (R)</th><td><code>as_validation.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_validation.R">View<span class="sr"> as_validation.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_validation.R">Raw<span class="sr"> as_validation.R</span></a></td></tr><tr><th scope="row">Validation run output</th><td><code>as_validation_output.txt</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_validation_output.txt">View<span class="sr"> as_validation_output.txt</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_validation_output.txt">Raw<span class="sr"> as_validation_output.txt</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>as_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aortic-stenosis/as_calibration.csv">View<span class="sr"> as_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aortic-stenosis/as_calibration.csv">Raw<span class="sr"> as_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -146,14 +162,17 @@ shiny::runApp(&quot;as_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

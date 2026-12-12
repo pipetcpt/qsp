@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Acromegaly <span class="abbr">ACRO</span></h1>
       <p class="model-sum">GH hypersecretion from a pituitary adenoma drives IGF-1 elevation, with PK/PD of somatostatin analogs, pegvisomant and dopamine agonists.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=metabolic">Metabolic &amp; hormonal</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>144</dd></div><div><dt>Map edges</dt><dd>158</dd></div><div><dt>Clusters</dt><dd>10</dd></div><div><dt>ODE states</dt><dd>17</dd></div><div><dt>References</dt><dd>40</dd></div></dl>
-      <p class="dates">Added 20 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=metabolic">Metabolic &amp; hormonal</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>156</dd></div><div><dt>Map edges</dt><dd>175</dd></div><div><dt>Clusters</dt><dd>11</dd></div><div><dt>ODE states</dt><dd>24</dd></div><div><dt>References</dt><dd>56</dd></div></dl>
+      <p class="dates">Added 20 June 2026. Last changed 9 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/acromegaly">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">9 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not parse (<code>%&gt;</code> typo) or compile (compartments in both $CMT and $INIT); when patched, mg doses were read as ng/mL (SSAs had no effect) and untreated IGF-1 rose to 28,860 ng/mL; the Shiny app embedded a second model that did not parse; map edge labels were invisible (ortho splines) with 12 sign/direction errors; 26/40 PMIDs wrong. v2 has 24 ODEs in hours with closed-form per-patient steady state, a two-phenotype (dense/sparse granulation) virtual population and a portal-insulin → hepatic GH-sensitivity term, and reproduces C2305 (octreotide 19.6/20.2/51.0 % vs 19.2/23.6/51.6 %; pasireotide 31.2/34.6/46.8 % vs 31.3/38.6/48.3 %), PRIMARYS (55/61 vs 54/63 %), pegvisomant GH rise and 94 % titrated normalisation, cabergoline, surgical remission and radiotherapy GH decline. Misses: PAOLA pasireotide control 8–9 vs 15–20 %, pegvisomant 10–20 mg normalisation 9–13 points low, octreotide mean shrinkage 25 vs 37 %. 56/56 references verified; 9-tab Shiny app sources the model; map redrawn (156 nodes, 11 clusters, labelled edges).</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Acromegaly: 144 nodes in 10 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Acromegaly: 156 nodes in 11 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -94,7 +110,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>acro_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_qsp_model.dot">View<span class="sr"> acro_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_qsp_model.dot">Raw<span class="sr"> acro_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>acro_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_qsp_model.svg">View<span class="sr"> acro_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_qsp_model.svg">Raw<span class="sr"> acro_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>acro_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_qsp_model.png">View<span class="sr"> acro_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_qsp_model.png">Raw<span class="sr"> acro_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>acro_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_mrgsolve_model.R">View<span class="sr"> acro_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_mrgsolve_model.R">Raw<span class="sr"> acro_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>acro_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_shiny_app.R">View<span class="sr"> acro_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_shiny_app.R">Raw<span class="sr"> acro_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>acro_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_references.md">View<span class="sr"> acro_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_references.md">Raw<span class="sr"> acro_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>acro_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_qsp_model.dot">View<span class="sr"> acro_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_qsp_model.dot">Raw<span class="sr"> acro_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>acro_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_qsp_model.svg">View<span class="sr"> acro_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_qsp_model.svg">Raw<span class="sr"> acro_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>acro_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_qsp_model.png">View<span class="sr"> acro_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_qsp_model.png">Raw<span class="sr"> acro_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>acro_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_mrgsolve_model.R">View<span class="sr"> acro_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_mrgsolve_model.R">Raw<span class="sr"> acro_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>acro_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_shiny_app.R">View<span class="sr"> acro_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_shiny_app.R">Raw<span class="sr"> acro_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>acro_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_references.md">View<span class="sr"> acro_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_references.md">Raw<span class="sr"> acro_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>acro_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_validation_report.md">View<span class="sr"> acro_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_validation_report.md">Raw<span class="sr"> acro_validation_report.md</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>acro_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acromegaly/acro_calibration.csv">View<span class="sr"> acro_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acromegaly/acro_calibration.csv">Raw<span class="sr"> acro_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -119,7 +135,7 @@ shiny::runApp(&quot;acro_shiny_app.R&quot;)</code></pre>
         <h2 id="related-h">More in Endocrine &amp; metabolic</h2>
         <a href="../../areas/endo/">All 28 models in this area</a>
       </div>
-      <ul class="minis"><li class="mini"><a href="../addisons-disease/"><span class="mini-map"><img src="../addisons-disease/thumb.webp" width="392" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Addison&#x27;s Disease <span class="abbr">ADD</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../autoimmune-polyendocrinopathy/"><span class="mini-map"><img src="../autoimmune-polyendocrinopathy/thumb.webp" width="640" height="322" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Autoimmune Polyendocrinopathy (APECED) <span class="abbr">APS-1</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../congenital-adrenal-hyperplasia/"><span class="mini-map"><img src="../congenital-adrenal-hyperplasia/thumb.webp" width="640" height="240" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Congenital Adrenal Hyperplasia <span class="abbr">CAH</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../cushings-syndrome/"><span class="mini-map"><img src="../cushings-syndrome/thumb.webp" width="640" height="215" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Cushing&#x27;s Syndrome <span class="abbr">CS</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../diabetes-insipidus/"><span class="mini-map"><img src="../diabetes-insipidus/thumb.webp" width="390" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Diabetes Insipidus <span class="abbr">DI</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../lymphocytic-hypophysitis/"><span class="mini-map"><img src="../lymphocytic-hypophysitis/thumb.webp" width="640" height="244" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Lymphocytic Hypophysitis <span class="abbr">LHY</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../growth-hormone-deficiency/"><span class="mini-map"><img src="../growth-hormone-deficiency/thumb.webp" width="640" height="285" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Pediatric Growth Hormone Deficiency <span class="abbr">GHD</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../primary-aldosteronism/"><span class="mini-map"><img src="../primary-aldosteronism/thumb.webp" width="640" height="274" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Primary Aldosteronism <span class="abbr">PA</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li></ul>
+      <ul class="minis"><li class="mini"><a href="../addisons-disease/"><span class="mini-map"><img src="../addisons-disease/thumb.webp" width="555" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Addison&#x27;s Disease <span class="abbr">ADD</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../autoimmune-polyendocrinopathy/"><span class="mini-map"><img src="../autoimmune-polyendocrinopathy/thumb.webp" width="640" height="322" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Autoimmune Polyendocrinopathy (APECED) <span class="abbr">APS-1</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../congenital-adrenal-hyperplasia/"><span class="mini-map"><img src="../congenital-adrenal-hyperplasia/thumb.webp" width="640" height="240" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Congenital Adrenal Hyperplasia <span class="abbr">CAH</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../cushings-syndrome/"><span class="mini-map"><img src="../cushings-syndrome/thumb.webp" width="640" height="215" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Cushing&#x27;s Syndrome <span class="abbr">CS</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../diabetes-insipidus/"><span class="mini-map"><img src="../diabetes-insipidus/thumb.webp" width="390" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Diabetes Insipidus <span class="abbr">DI</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../lymphocytic-hypophysitis/"><span class="mini-map"><img src="../lymphocytic-hypophysitis/thumb.webp" width="640" height="244" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Lymphocytic Hypophysitis <span class="abbr">LHY</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../growth-hormone-deficiency/"><span class="mini-map"><img src="../growth-hormone-deficiency/thumb.webp" width="640" height="285" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Pediatric Growth Hormone Deficiency <span class="abbr">GHD</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li><li class="mini"><a href="../primary-aldosteronism/"><span class="mini-map"><img src="../primary-aldosteronism/thumb.webp" width="640" height="274" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Primary Aldosteronism <span class="abbr">PA</span></span><span class="mini-cat">Adrenal, pituitary &amp; water balance</span></a></li></ul>
     </section>
   </div>
   <div class="wrap">
@@ -146,14 +162,17 @@ shiny::runApp(&quot;acro_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

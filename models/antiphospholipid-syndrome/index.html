@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Antiphospholipid Syndrome <span class="abbr">APS</span></h1>
       <p class="model-sum">Arterial and venous thrombosis and pregnancy complications caused by antiphospholipid antibodies, with anticoagulation (warfarin, heparin) and hydroxychloroquine.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=autoimmune">Autoimmune</a></li><li><a class="tag" href="../?type=vascular">Vascular &amp; hemodynamic</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>183</dd></div><div><dt>Map edges</dt><dd>202</dd></div><div><dt>Clusters</dt><dd>13</dd></div><div><dt>ODE states</dt><dd>22</dd></div><div><dt>References</dt><dd>60</dd></div></dl>
-      <p class="dates">Added 20 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=autoimmune">Autoimmune</a></li><li><a class="tag" href="../?type=vascular">Vascular &amp; hemodynamic</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>105</dd></div><div><dt>Map edges</dt><dd>138</dd></div><div><dt>Clusters</dt><dd>14</dd></div><div><dt>ODE states</dt><dd>40</dd></div><div><dt>References</dt><dd>125</dd></div></dl>
+      <p class="dates">Added 20 June 2026. Last changed 12 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/antiphospholipid-syndrome">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">12 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 had never run: 22 compartments were declared in both $CMT and $INIT so <code>mread()</code> failed, PK in hours was mixed with disease rates in days on an hour clock, aPL production could not hold its own baseline titre (80 GPL-U collapsed to 15), rituximab and eculizumab were switched on but never dosed (eculizumab even read rituximab&#x27;s peripheral compartment), the Shiny app carried a second copy of the ODEs written for deSolve, and 49 of 60 PMIDs pointed at unrelated papers with 2 fabricated. v2 is a 39-compartment model in days in which thrombosis is initiation (vessel-wall tissue factor) times propagation (thrombin generation) and events accrue as hazards, so results are in events per 100 patient-years: untreated 19.0 (Khamashta 0.19/py), warfarin 2.73 (Crowther 3.4%/y), rivaroxaban 9.62. Propagation is written separately for the two beds - stasis is factor-Xa limited, the plaque burst runs on the platelet surface and depends on prothrombin - so rivaroxaban&#x27;s failure comes out arterial (71% of its events; TRAPS saw 100%) while it still protects the venous bed, and the same parameters reproduce RAPS&#x27;s measured peak-ETP ratio (1.69 vs 1.98) without being fitted to it. Splitting the rivaroxaban dose changes events by 4%, because the deficit is prothrombin, not fluctuation. CAPS is a cooperative C5a-neutrophil-microthrombosis switch that latches (critical trigger 0.373, self-sustaining after the infection clears; triple therapy before the latch 0.06% mortality, after it 17.0%, against 52.3% untreated). Obstetric arms reproduce Rai 1997 (41.9% / 68.6%) with heparin acting through placental complement. 117-check suite (117 pass), 9-tab Shiny rewrite that sources the model, map redrawn with 27 inhibition arrows, 125 references of which 124 are PMID-verified. Two sessions validated this disease the same day and agreed on every structural conclusion; the merge kept the model with the higher check and reference pass rates and ported the other session&#x27;s arterial/venous split into it. Both models over-predict Ordi-Ros 2019 three-year recurrence by about twofold, which is recorded as a shared limitation.</p>
+        <p class="vcheck-two">Two sessions validated this model independently; their results were merged.</p>
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Antiphospholipid Syndrome: 183 nodes in 13 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Antiphospholipid Syndrome: 105 nodes in 14 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -94,7 +110,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aps_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_qsp_model.dot">View<span class="sr"> aps_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_qsp_model.dot">Raw<span class="sr"> aps_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aps_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_qsp_model.svg">View<span class="sr"> aps_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_qsp_model.svg">Raw<span class="sr"> aps_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aps_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_qsp_model.png">View<span class="sr"> aps_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_qsp_model.png">Raw<span class="sr"> aps_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aps_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_mrgsolve_model.R">View<span class="sr"> aps_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_mrgsolve_model.R">Raw<span class="sr"> aps_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aps_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_shiny_app.R">View<span class="sr"> aps_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_shiny_app.R">Raw<span class="sr"> aps_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aps_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_references.md">View<span class="sr"> aps_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_references.md">Raw<span class="sr"> aps_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aps_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_qsp_model.dot">View<span class="sr"> aps_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_qsp_model.dot">Raw<span class="sr"> aps_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aps_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_qsp_model.svg">View<span class="sr"> aps_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_qsp_model.svg">Raw<span class="sr"> aps_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aps_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_qsp_model.png">View<span class="sr"> aps_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_qsp_model.png">Raw<span class="sr"> aps_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aps_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_mrgsolve_model.R">View<span class="sr"> aps_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_mrgsolve_model.R">Raw<span class="sr"> aps_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aps_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_shiny_app.R">View<span class="sr"> aps_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_shiny_app.R">Raw<span class="sr"> aps_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aps_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_references.md">View<span class="sr"> aps_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_references.md">Raw<span class="sr"> aps_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>aps_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_validation_report.md">View<span class="sr"> aps_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_validation_report.md">Raw<span class="sr"> aps_validation_report.md</span></a></td></tr><tr><th scope="row">Validation script (R)</th><td><code>aps_validation.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_validation.R">View<span class="sr"> aps_validation.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_validation.R">Raw<span class="sr"> aps_validation.R</span></a></td></tr><tr><th scope="row">Validation run output</th><td><code>aps_validation_output.txt</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/antiphospholipid-syndrome/aps_validation_output.txt">View<span class="sr"> aps_validation_output.txt</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/antiphospholipid-syndrome/aps_validation_output.txt">Raw<span class="sr"> aps_validation_output.txt</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -146,14 +162,17 @@ shiny::runApp(&quot;aps_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

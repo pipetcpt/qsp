@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Adult-Onset Still&#x27;s Disease <span class="abbr">AOSD</span></h1>
       <p class="model-sum">IL-1/IL-6/IL-18-mediated autoinflammation with fever, arthritis and a sharp rise in ferritin, targeted by anakinra, canakinumab and tocilizumab.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=inflammatory">Immune-mediated &amp; allergic</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>159</dd></div><div><dt>Map edges</dt><dd>237</dd></div><div><dt>Clusters</dt><dd>13</dd></div><div><dt>ODE states</dt><dd>20</dd></div><div><dt>References</dt><dd>66</dd></div></dl>
-      <p class="dates">Added 20 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=inflammatory">Immune-mediated &amp; allergic</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>177</dd></div><div><dt>Map edges</dt><dd>265</dd></div><div><dt>Clusters</dt><dd>14</dd></div><div><dt>ODE states</dt><dd>31</dd></div><div><dt>References</dt><dd>60</dd></div></dl>
+      <p class="dates">Added 20 June 2026. Last changed 10 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/adult-onset-stills-disease">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">10 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not compile: parameters named like compartment initial values, plus invalid <code>capture</code> syntax. Patched to run, it had no steady state: IL-6 30→166 pg/mL and ferritin 2,250→12,558 untreated. Its activity score sat at its cap of 20 under every drug, so all response rates were 0 %. Its anakinra Cmax was ~6× too high, the SC depots doubled as peripheral compartments, and the Shiny app ran a separate Euler model with conflicting PK. 50 of 67 PMIDs were wrong or fabricated. The map drew all 43 inhibitions as activation and had anakinra/canakinumab acting on caspase-1; IL-18BP and emapalumab were missing. v2 has 31 ODEs: six drugs, including a canakinumab–IL-1β binding model and tocilizumab target-mediated clearance with the serum IL-6 rise. It adds an IL-1/IL-18-BP/IFN-γ/IL-6 network that is an exact fixed point when untreated, and a bistable IFN-γ-driven MAS switch that emits the 2016 MAS criteria. Trial-specific virtual populations use background-GC run-in and enrolment on noisy baseline assessments. 46/52 targets fall within range, e.g. CONSIDER ACR30/50/70 76/55/25 % vs 61/50/28 %, Ruperto aACR30 78 vs 84 %, Quartier 68 vs 67 %, Kaneko ACR50 74 vs 61.5 %, emapalumab CXCL9 −98 %. Misses are recorded: CONSIDER placebo ΔDAS28, Kaneko systemic-score change (both arms), Nordström week-8 remission, and the ter Haar time to inactive disease (12-week rate and median). 60/60 references verified; 112 forced Shiny renders and 9 tabs in headless Chromium had 0 errors; map re-rendered (177 nodes, 14 clusters, 265 edges).</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Adult-Onset Still&#x27;s Disease: 159 nodes in 13 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Adult-Onset Still&#x27;s Disease: 177 nodes in 14 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -88,13 +104,13 @@
       <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
       (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
       every model that mentions it.</p>
-      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=canakinumab">canakinumab</a>, <a href="../?q=tocilizumab">tocilizumab</a></dd></div><div><dt>Small-molecule inhibitors (-ib)</dt><dd><a href="../?q=tofacitinib">tofacitinib</a></dd></div></dl>
+      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=canakinumab">canakinumab</a>, <a href="../?q=emapalumab">emapalumab</a>, <a href="../?q=tocilizumab">tocilizumab</a></dd></div><div><dt>Small-molecule inhibitors (-ib)</dt><dd><a href="../?q=tofacitinib">tofacitinib</a></dd></div></dl>
     </section>
   </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aosd_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_qsp_model.dot">View<span class="sr"> aosd_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_qsp_model.dot">Raw<span class="sr"> aosd_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aosd_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_qsp_model.svg">View<span class="sr"> aosd_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_qsp_model.svg">Raw<span class="sr"> aosd_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aosd_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_qsp_model.png">View<span class="sr"> aosd_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_qsp_model.png">Raw<span class="sr"> aosd_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aosd_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_mrgsolve_model.R">View<span class="sr"> aosd_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_mrgsolve_model.R">Raw<span class="sr"> aosd_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aosd_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_shiny_app.R">View<span class="sr"> aosd_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_shiny_app.R">Raw<span class="sr"> aosd_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aosd_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_references.md">View<span class="sr"> aosd_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_references.md">Raw<span class="sr"> aosd_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aosd_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_qsp_model.dot">View<span class="sr"> aosd_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_qsp_model.dot">Raw<span class="sr"> aosd_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aosd_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_qsp_model.svg">View<span class="sr"> aosd_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_qsp_model.svg">Raw<span class="sr"> aosd_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aosd_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_qsp_model.png">View<span class="sr"> aosd_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_qsp_model.png">Raw<span class="sr"> aosd_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aosd_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_mrgsolve_model.R">View<span class="sr"> aosd_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_mrgsolve_model.R">Raw<span class="sr"> aosd_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aosd_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_shiny_app.R">View<span class="sr"> aosd_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_shiny_app.R">Raw<span class="sr"> aosd_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aosd_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_references.md">View<span class="sr"> aosd_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_references.md">Raw<span class="sr"> aosd_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>aosd_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_validation_report.md">View<span class="sr"> aosd_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_validation_report.md">Raw<span class="sr"> aosd_validation_report.md</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>aosd_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adult-onset-stills-disease/aosd_calibration.csv">View<span class="sr"> aosd_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adult-onset-stills-disease/aosd_calibration.csv">Raw<span class="sr"> aosd_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -119,7 +135,7 @@ shiny::runApp(&quot;aosd_shiny_app.R&quot;)</code></pre>
         <h2 id="related-h">More in Immunology &amp; rheumatology</h2>
         <a href="../../areas/immuno/">All 39 models in this area</a>
       </div>
-      <ul class="minis"><li class="mini"><a href="../familial-mediterranean-fever/"><span class="mini-map"><img src="../familial-mediterranean-fever/thumb.webp" width="596" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Familial Mediterranean Fever <span class="abbr">FMF</span></span><span class="mini-cat">Autoinflammatory &amp; hyperinflammatory syndromes</span></a></li><li class="mini"><a href="../hemophagocytic-lymphohistiocytosis/"><span class="mini-map"><img src="../hemophagocytic-lymphohistiocytosis/thumb.webp" width="640" height="199" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Hemophagocytic Lymphohistiocytosis <span class="abbr">HLH</span></span><span class="mini-cat">Autoinflammatory &amp; hyperinflammatory syndromes</span></a></li><li class="mini"><a href="../idiopathic-multicentric-castleman-disease/"><span class="mini-map"><img src="../idiopathic-multicentric-castleman-disease/thumb.webp" width="231" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Idiopathic Multicentric Castleman Disease <span class="abbr">iMCD</span></span><span class="mini-cat">Autoinflammatory &amp; hyperinflammatory syndromes</span></a></li><li class="mini"><a href="../vexas-syndrome/"><span class="mini-map"><img src="../vexas-syndrome/thumb.webp" width="290" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">VEXAS Syndrome <span class="abbr">VEXAS</span></span><span class="mini-cat">Autoinflammatory &amp; hyperinflammatory syndromes</span></a></li><li class="mini"><a href="../antiphospholipid-syndrome/"><span class="mini-map"><img src="../antiphospholipid-syndrome/thumb.webp" width="640" height="169" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Antiphospholipid Syndrome <span class="abbr">APS</span></span><span class="mini-cat">Systemic autoimmune &amp; connective tissue disease</span></a></li><li class="mini"><a href="../dermatomyositis/"><span class="mini-map"><img src="../dermatomyositis/thumb.webp" width="232" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Dermatomyositis <span class="abbr">DM</span></span><span class="mini-cat">Systemic autoimmune &amp; connective tissue disease</span></a></li><li class="mini"><a href="../igg4-related-disease/"><span class="mini-map"><img src="../igg4-related-disease/thumb.webp" width="405" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">IgG4-Related Disease <span class="abbr">IgG4-RD</span></span><span class="mini-cat">Systemic autoimmune &amp; connective tissue disease</span></a></li><li class="mini"><a href="../mixed-connective-tissue-disease/"><span class="mini-map"><img src="../mixed-connective-tissue-disease/thumb.webp" width="400" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Mixed Connective Tissue Disease <span class="abbr">MCTD</span></span><span class="mini-cat">Systemic autoimmune &amp; connective tissue disease</span></a></li></ul>
+      <ul class="minis"><li class="mini"><a href="../familial-mediterranean-fever/"><span class="mini-map"><img src="../familial-mediterranean-fever/thumb.webp" width="596" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Familial Mediterranean Fever <span class="abbr">FMF</span></span><span class="mini-cat">Autoinflammatory &amp; hyperinflammatory syndromes</span></a></li><li class="mini"><a href="../hemophagocytic-lymphohistiocytosis/"><span class="mini-map"><img src="../hemophagocytic-lymphohistiocytosis/thumb.webp" width="640" height="199" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Hemophagocytic Lymphohistiocytosis <span class="abbr">HLH</span></span><span class="mini-cat">Autoinflammatory &amp; hyperinflammatory syndromes</span></a></li><li class="mini"><a href="../idiopathic-multicentric-castleman-disease/"><span class="mini-map"><img src="../idiopathic-multicentric-castleman-disease/thumb.webp" width="231" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Idiopathic Multicentric Castleman Disease <span class="abbr">iMCD</span></span><span class="mini-cat">Autoinflammatory &amp; hyperinflammatory syndromes</span></a></li><li class="mini"><a href="../vexas-syndrome/"><span class="mini-map"><img src="../vexas-syndrome/thumb.webp" width="290" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">VEXAS Syndrome <span class="abbr">VEXAS</span></span><span class="mini-cat">Autoinflammatory &amp; hyperinflammatory syndromes</span></a></li><li class="mini"><a href="../antiphospholipid-syndrome/"><span class="mini-map"><img src="../antiphospholipid-syndrome/thumb.webp" width="640" height="180" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Antiphospholipid Syndrome <span class="abbr">APS</span></span><span class="mini-cat">Systemic autoimmune &amp; connective tissue disease</span></a></li><li class="mini"><a href="../dermatomyositis/"><span class="mini-map"><img src="../dermatomyositis/thumb.webp" width="232" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Dermatomyositis <span class="abbr">DM</span></span><span class="mini-cat">Systemic autoimmune &amp; connective tissue disease</span></a></li><li class="mini"><a href="../igg4-related-disease/"><span class="mini-map"><img src="../igg4-related-disease/thumb.webp" width="405" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">IgG4-Related Disease <span class="abbr">IgG4-RD</span></span><span class="mini-cat">Systemic autoimmune &amp; connective tissue disease</span></a></li><li class="mini"><a href="../mixed-connective-tissue-disease/"><span class="mini-map"><img src="../mixed-connective-tissue-disease/thumb.webp" width="400" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Mixed Connective Tissue Disease <span class="abbr">MCTD</span></span><span class="mini-cat">Systemic autoimmune &amp; connective tissue disease</span></a></li></ul>
     </section>
   </div>
   <div class="wrap">
@@ -146,14 +162,17 @@ shiny::runApp(&quot;aosd_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

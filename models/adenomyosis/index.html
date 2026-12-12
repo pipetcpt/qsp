@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Adenomyosis <span class="abbr">ADENO</span></h1>
       <p class="model-sum">Junctional-zone adenomyosis with local estrogen excess via aromatase, progesterone resistance, fibrosis and neuroangiogenic pain, simulating relugolix, elagolix, leuprolide, dienogest, LNG-IUS, letrozole, NSAIDs and tranexamic acid.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=metabolic">Metabolic &amp; hormonal</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>133</dd></div><div><dt>Map edges</dt><dd>165</dd></div><div><dt>Clusters</dt><dd>16</dd></div><div><dt>ODE states</dt><dd>33</dd></div><div><dt>References</dt><dd>80</dd></div></dl>
-      <p class="dates">Added 30 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=metabolic">Metabolic &amp; hormonal</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>140</dd></div><div><dt>Map edges</dt><dd>175</dd></div><div><dt>Clusters</dt><dd>17</dd></div><div><dt>ODE states</dt><dd>40</dd></div><div><dt>References</dt><dd>75</dd></div></dl>
+      <p class="dates">Added 30 June 2026. Last changed 10 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/adenomyosis">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">10 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not parse (64 <code>@annotated</code> parameters without descriptions). Once patched it had no steady state: with no treatment the junctional zone grew from 12 to 949 mm, PBAC from 250 to 19,348 and intralesional E2 to 4,490 pg/mL, and Hb fell from 11 to 6 g/dL in one year. The LNG-IUS released 1.5 rather than 20 µg/day. Leuprolide desensitisation was timed from t = 0, not from the dose. Dienogest and LNG mg/L were added to progesterone in ng/mL. Ibuprofen halved pain at any trace concentration. There were no menses, so 5-day TXA/NSAID courses could not be represented. The 10 scenarios were R comments (the COC arm was <code>amt = 0</code>; add-back was never switched on). The Shiny app could not find the model and needed shinydashboard, dplyr, tidyr and DT. None of the 80 references had a PubMed link and only 23 printed PMIDs matched. v2 has 40 ODEs in days with an exact untreated steady state: GnRH antagonist, agonist, progestin, LNG-IUS, letrozole, mifepristone, TXA and NSAID PK; an HPO axis with receptor desensitisation and E2 feedback; logistic lesion growth driven by intralesional E2 (serum + PGE2-induced aromatase) with progesterone resistance; nerve fibres and central sensitisation; menses-window bleeding with mass-balanced iron and Hb; and a steep E2-threshold BMD model. 70/75 targets are within range: E2 on relugolix ± CT (6.3/27 vs 6.2/31.5), elagolix 150 QD/200 BID (49/11 vs 42/12), linzagolix (18/38 vs &lt; 20/&lt; 60) and the leuprolide flare; BMD for 8 regimens (leuprolide 52 wk −5.8 vs −6.3 %, relugolix-CT −1.1 vs −0.74 %, delayed CT −2.0 vs −1.95 %, elagolix −0.3/−3.3 vs −0.3/−2.5 %); volume reductions with GnRH agonist (−43 vs −49 %), letrozole (−42 vs −41 %), linzagolix (−41/−29 vs −55/−32 %, with regrowth after stopping), LNG-IUS (−14/−18 vs −17/−23 %) and mifepristone (−30 vs −29 mL); TXA MBL −41 vs −40 %; LNG-IUS 36-month VAS −84 vs −85 %; a virtual Che 2023 RCT (VAS −6.6 vs −6.63, remission 89 vs 88.5 %, placebo −0.7 vs −0.95); and LIBERTY-adenomyosis amenorrhoea (63 vs 65 %). Misses: no LNG-IUS volume rebound after 12 months; dienogest volume −20.5 vs −7.3 %; Hb +0.9 vs +2.1 g/dL in anaemic women on mifepristone without iron; relugolix-CT responders 100 vs 84 %; placebo MBL response 0 vs 28 %. 75/75 references verified (23 calibration sources); 8-tab Shiny app sources the model and was tested in testServer (5 input sets + all 20 scenarios) and Chromium; map: 6 edge errors and 6 node citations corrected, ODE-state cluster added, re-rendered (138 nodes, 17 clusters).</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Adenomyosis: 133 nodes in 16 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Adenomyosis: 140 nodes in 17 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -87,7 +103,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>adeno_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_qsp_model.dot">View<span class="sr"> adeno_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_qsp_model.dot">Raw<span class="sr"> adeno_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>adeno_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_qsp_model.svg">View<span class="sr"> adeno_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_qsp_model.svg">Raw<span class="sr"> adeno_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>adeno_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_qsp_model.png">View<span class="sr"> adeno_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_qsp_model.png">Raw<span class="sr"> adeno_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>adeno_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_mrgsolve_model.R">View<span class="sr"> adeno_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_mrgsolve_model.R">Raw<span class="sr"> adeno_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>adeno_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_shiny_app.R">View<span class="sr"> adeno_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_shiny_app.R">Raw<span class="sr"> adeno_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>adeno_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_references.md">View<span class="sr"> adeno_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_references.md">Raw<span class="sr"> adeno_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>adeno_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_qsp_model.dot">View<span class="sr"> adeno_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_qsp_model.dot">Raw<span class="sr"> adeno_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>adeno_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_qsp_model.svg">View<span class="sr"> adeno_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_qsp_model.svg">Raw<span class="sr"> adeno_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>adeno_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_qsp_model.png">View<span class="sr"> adeno_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_qsp_model.png">Raw<span class="sr"> adeno_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>adeno_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_mrgsolve_model.R">View<span class="sr"> adeno_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_mrgsolve_model.R">Raw<span class="sr"> adeno_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>adeno_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_shiny_app.R">View<span class="sr"> adeno_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_shiny_app.R">Raw<span class="sr"> adeno_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>adeno_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_references.md">View<span class="sr"> adeno_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_references.md">Raw<span class="sr"> adeno_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>adeno_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_validation_report.md">View<span class="sr"> adeno_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_validation_report.md">Raw<span class="sr"> adeno_validation_report.md</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>adeno_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adenomyosis/adeno_calibration.csv">View<span class="sr"> adeno_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adenomyosis/adeno_calibration.csv">Raw<span class="sr"> adeno_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -139,14 +155,17 @@ shiny::runApp(&quot;adeno_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

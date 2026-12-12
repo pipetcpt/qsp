@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Acute Kidney Injury <span class="abbr">AKI</span></h1>
       <p class="model-sum">An integrated model of ischemia-reperfusion, nephrotoxic and sepsis-associated AKI in which ATP depletion and mitochondrial dysfunction drive tubular cell death and loss of vitality, lowering GFR and raising NGAL and KIM-1.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=injury">Injury &amp; toxic exposure</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>136</dd></div><div><dt>Map edges</dt><dd>178</dd></div><div><dt>ODE states</dt><dd>20</dd></div><div><dt>References</dt><dd>55</dd></div></dl>
-      <p class="dates">Added 28 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=injury">Injury &amp; toxic exposure</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>147</dd></div><div><dt>Map edges</dt><dd>205</dd></div><div><dt>Clusters</dt><dd>13</dd></div><div><dt>ODE states</dt><dd>27</dd></div><div><dt>References</dt><dd>88</dd></div></dl>
+      <p class="dates">Added 28 June 2026. Last changed 10 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/acute-kidney-injury">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">10 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 could not even be loaded (17 compartments in $CAPTURE) and had no steady state at all: with no insult ATP grew without bound, GSH collapsed, ROS passed 10,000 and tubular viability fell to 0, so every scenario — including the untreated control — ended in complete loss of kidney function and all seven gave identical output. Serum creatinine fell during AKI (0.9 → 0.45 mg/dL at 24 h) because the creatinine equation was not a mass balance. The Shiny app embedded a second, different model and needed undeclared packages; the map&#x27;s ~180 edge labels were never drawn (<code>splines=curved</code>), with wrong directions for GPx4, backleak, sepsis→RBF and CRRT→repair; and 0 of 55 references carried a PubMed link. v2 has 27 ODEs in hours with an exact steady state (zero drift over 180 days), a conserved three-pool tubular mass, a bounded redox system, and creatinine as generation ÷ clearance. It reproduces cardiac-surgery AKI (peak 1.52× at 25 h, recovery day 7), NGAL at 5.5 h and KIM-1 at 42 h, furosemide PK and its null renal effect, NAC&#x27;s null effect, MAP 61 → 75 mmHg on noradrenaline with preserved renal blood flow in sepsis, CRRT dose-independence, cisplatin peaking at day 7, and severe AKI leaving eGFR 58 with 17 % fibrosis at 90 days. Misses: creatinine peaks at 25 h rather than 36-72 h, furosemide raises urine output 1.6× rather than 2-3×, cisplatin loses only 5 % of GFR over three cycles, and there is no virtual population. 88/88 references verified; 8-tab Shiny app sources the model; map redrawn with labels, tee arrows for inhibition and a 13th cluster for the ODE states (269 nodes, 199 edges).</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Acute Kidney Injury: 136 nodes" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Acute Kidney Injury: 147 nodes in 13 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -87,7 +103,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aki_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_qsp_model.dot">View<span class="sr"> aki_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_qsp_model.dot">Raw<span class="sr"> aki_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aki_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_qsp_model.svg">View<span class="sr"> aki_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_qsp_model.svg">Raw<span class="sr"> aki_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aki_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_qsp_model.png">View<span class="sr"> aki_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_qsp_model.png">Raw<span class="sr"> aki_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aki_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_mrgsolve_model.R">View<span class="sr"> aki_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_mrgsolve_model.R">Raw<span class="sr"> aki_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aki_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_shiny_app.R">View<span class="sr"> aki_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_shiny_app.R">Raw<span class="sr"> aki_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aki_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_references.md">View<span class="sr"> aki_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_references.md">Raw<span class="sr"> aki_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aki_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_qsp_model.dot">View<span class="sr"> aki_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_qsp_model.dot">Raw<span class="sr"> aki_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aki_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_qsp_model.svg">View<span class="sr"> aki_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_qsp_model.svg">Raw<span class="sr"> aki_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aki_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_qsp_model.png">View<span class="sr"> aki_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_qsp_model.png">Raw<span class="sr"> aki_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aki_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_mrgsolve_model.R">View<span class="sr"> aki_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_mrgsolve_model.R">Raw<span class="sr"> aki_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aki_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_shiny_app.R">View<span class="sr"> aki_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_shiny_app.R">Raw<span class="sr"> aki_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aki_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_references.md">View<span class="sr"> aki_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_references.md">Raw<span class="sr"> aki_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>aki_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_validation_report.md">View<span class="sr"> aki_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_validation_report.md">Raw<span class="sr"> aki_validation_report.md</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>aki_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-kidney-injury/aki_calibration.csv">View<span class="sr"> aki_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-kidney-injury/aki_calibration.csv">Raw<span class="sr"> aki_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -112,7 +128,7 @@ shiny::runApp(&quot;aki_shiny_app.R&quot;)</code></pre>
         <h2 id="related-h">More in Kidney &amp; urinary tract</h2>
         <a href="../../areas/kidney/">All 25 models in this area</a>
       </div>
-      <ul class="minis"><li class="mini"><a href="../kidney-transplant-rejection/"><span class="mini-map"><img src="../kidney-transplant-rejection/thumb.webp" width="640" height="218" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Kidney Transplant Rejection <span class="abbr">KTX</span></span><span class="mini-cat">Acute kidney injury &amp; transplantation</span></a></li><li class="mini"><a href="../rhabdomyolysis/"><span class="mini-map"><img src="../rhabdomyolysis/thumb.webp" width="640" height="170" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Rhabdomyolysis-Induced Acute Kidney Injury <span class="abbr">RHAB</span></span><span class="mini-cat">Acute kidney injury &amp; transplantation</span></a></li><li class="mini"><a href="../alport-syndrome/"><span class="mini-map"><img src="../alport-syndrome/thumb.webp" width="622" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Alport Syndrome <span class="abbr">AS</span></span><span class="mini-cat">Glomerular disease</span></a></li><li class="mini"><a href="../c3-glomerulopathy/"><span class="mini-map"><img src="../c3-glomerulopathy/thumb.webp" width="640" height="240" loading="lazy" decoding="async" alt=""></span><span class="mini-name">C3 Glomerulopathy <span class="abbr">C3G</span></span><span class="mini-cat">Glomerular disease</span></a></li><li class="mini"><a href="../fsgs/"><span class="mini-map"><img src="../fsgs/thumb.webp" width="640" height="156" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Focal Segmental Glomerulosclerosis <span class="abbr">FSGS</span></span><span class="mini-cat">Glomerular disease</span></a></li><li class="mini"><a href="../goodpasture-syndrome/"><span class="mini-map"><img src="../goodpasture-syndrome/thumb.webp" width="640" height="368" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Goodpasture Syndrome <span class="abbr">GPS</span></span><span class="mini-cat">Glomerular disease</span></a></li><li class="mini"><a href="../iga-nephropathy/"><span class="mini-map"><img src="../iga-nephropathy/thumb.webp" width="640" height="363" loading="lazy" decoding="async" alt=""></span><span class="mini-name">IgA Nephropathy <span class="abbr">IgAN</span></span><span class="mini-cat">Glomerular disease</span></a></li><li class="mini"><a href="../lupus-nephritis/"><span class="mini-map"><img src="../lupus-nephritis/thumb.webp" width="640" height="345" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Lupus Nephritis <span class="abbr">LN</span></span><span class="mini-cat">Glomerular disease</span></a></li></ul>
+      <ul class="minis"><li class="mini"><a href="../kidney-transplant-rejection/"><span class="mini-map"><img src="../kidney-transplant-rejection/thumb.webp" width="640" height="218" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Kidney Transplant Rejection <span class="abbr">KTX</span></span><span class="mini-cat">Acute kidney injury &amp; transplantation</span></a></li><li class="mini"><a href="../rhabdomyolysis/"><span class="mini-map"><img src="../rhabdomyolysis/thumb.webp" width="640" height="170" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Rhabdomyolysis-Induced Acute Kidney Injury <span class="abbr">RHAB</span></span><span class="mini-cat">Acute kidney injury &amp; transplantation</span></a></li><li class="mini"><a href="../alport-syndrome/"><span class="mini-map"><img src="../alport-syndrome/thumb.webp" width="640" height="317" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Alport Syndrome <span class="abbr">AS</span></span><span class="mini-cat">Glomerular disease</span></a></li><li class="mini"><a href="../c3-glomerulopathy/"><span class="mini-map"><img src="../c3-glomerulopathy/thumb.webp" width="640" height="240" loading="lazy" decoding="async" alt=""></span><span class="mini-name">C3 Glomerulopathy <span class="abbr">C3G</span></span><span class="mini-cat">Glomerular disease</span></a></li><li class="mini"><a href="../fsgs/"><span class="mini-map"><img src="../fsgs/thumb.webp" width="640" height="156" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Focal Segmental Glomerulosclerosis <span class="abbr">FSGS</span></span><span class="mini-cat">Glomerular disease</span></a></li><li class="mini"><a href="../goodpasture-syndrome/"><span class="mini-map"><img src="../goodpasture-syndrome/thumb.webp" width="640" height="368" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Goodpasture Syndrome <span class="abbr">GPS</span></span><span class="mini-cat">Glomerular disease</span></a></li><li class="mini"><a href="../iga-nephropathy/"><span class="mini-map"><img src="../iga-nephropathy/thumb.webp" width="640" height="363" loading="lazy" decoding="async" alt=""></span><span class="mini-name">IgA Nephropathy <span class="abbr">IgAN</span></span><span class="mini-cat">Glomerular disease</span></a></li><li class="mini"><a href="../lupus-nephritis/"><span class="mini-map"><img src="../lupus-nephritis/thumb.webp" width="640" height="345" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Lupus Nephritis <span class="abbr">LN</span></span><span class="mini-cat">Glomerular disease</span></a></li></ul>
     </section>
   </div>
   <div class="wrap">
@@ -139,14 +155,17 @@ shiny::runApp(&quot;aki_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

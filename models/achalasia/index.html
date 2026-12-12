@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Achalasia <span class="abbr">ACHL</span></h1>
       <p class="model-sum">Autoimmune loss of inhibitory nitrergic myenteric neurons leaves the lower esophageal sphincter unrelaxed with aperistalsis, simulated with nitrates, nifedipine, PDE5 inhibitors, botulinum toxin, pneumatic dilation, Heller myotomy and POEM.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=autoimmune">Autoimmune</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>156</dd></div><div><dt>Map edges</dt><dd>162</dd></div><div><dt>Clusters</dt><dd>15</dd></div><div><dt>ODE states</dt><dd>23</dd></div><div><dt>References</dt><dd>82</dd></div></dl>
-      <p class="dates">Added 30 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=autoimmune">Autoimmune</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>174</dd></div><div><dt>Map edges</dt><dd>202</dd></div><div><dt>Clusters</dt><dd>16</dd></div><div><dt>ODE states</dt><dd>24</dd></div><div><dt>References</dt><dd>87</dd></div></dl>
+      <p class="dates">Added 30 June 2026. Last changed 9 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/achalasia">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">9 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 compiled but PD/LHM/POEM had no effect (initial condition overwritten in $MAIN); hourly doses mixed with per-day disease rates (diameter 3.6 → 12.7 cm and 4 L retention in 30 days); baseline not steady; 45/80 PMIDs wrong and 2 missing. v2 has 24 ODEs in hours and a virtual population that reproduces EAT (PD 86.8 % vs 86 %, LHM 5 y 83 % vs 84 %), Ponds/Werner POEM (93 %), Vaezi BoNT 1 y (27 % vs 32 %) and post-myotomy reflux (POEM 41 % vs 39 %); misses Ponds PD single series (73 % vs 54 %) and BoNT early symptom response. 87/87 references verified, 8-tab Shiny app sources the model, map edges corrected and re-rendered with a 16th cluster for the ODE states.</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Achalasia: 156 nodes in 15 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Achalasia: 174 nodes in 16 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -87,7 +103,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>ach_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_qsp_model.dot">View<span class="sr"> ach_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_qsp_model.dot">Raw<span class="sr"> ach_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>ach_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_qsp_model.svg">View<span class="sr"> ach_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_qsp_model.svg">Raw<span class="sr"> ach_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>ach_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_qsp_model.png">View<span class="sr"> ach_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_qsp_model.png">Raw<span class="sr"> ach_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>ach_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_mrgsolve_model.R">View<span class="sr"> ach_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_mrgsolve_model.R">Raw<span class="sr"> ach_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>ach_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_shiny_app.R">View<span class="sr"> ach_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_shiny_app.R">Raw<span class="sr"> ach_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>ach_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_references.md">View<span class="sr"> ach_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_references.md">Raw<span class="sr"> ach_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>ach_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_qsp_model.dot">View<span class="sr"> ach_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_qsp_model.dot">Raw<span class="sr"> ach_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>ach_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_qsp_model.svg">View<span class="sr"> ach_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_qsp_model.svg">Raw<span class="sr"> ach_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>ach_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_qsp_model.png">View<span class="sr"> ach_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_qsp_model.png">Raw<span class="sr"> ach_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>ach_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_mrgsolve_model.R">View<span class="sr"> ach_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_mrgsolve_model.R">Raw<span class="sr"> ach_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>ach_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_shiny_app.R">View<span class="sr"> ach_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_shiny_app.R">Raw<span class="sr"> ach_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>ach_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_references.md">View<span class="sr"> ach_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_references.md">Raw<span class="sr"> ach_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>ach_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achalasia/ach_validation_report.md">View<span class="sr"> ach_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achalasia/ach_validation_report.md">Raw<span class="sr"> ach_validation_report.md</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -139,14 +155,17 @@ shiny::runApp(&quot;ach_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

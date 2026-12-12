@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Achondroplasia <span class="abbr">ACH</span></h1>
       <p class="model-sum">The most common form of disproportionate short stature, an autosomal dominant disease caused by a gain-of-function FGFR3 transmembrane mutation (G380R in about 97% of cases), mostly arising de novo.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=inherited">Inherited (single-gene)</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>160</dd></div><div><dt>Map edges</dt><dd>175</dd></div><div><dt>Clusters</dt><dd>15</dd></div><div><dt>ODE states</dt><dd>19</dd></div><div><dt>References</dt><dd>50</dd></div></dl>
-      <p class="dates">Added 1 July 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=inherited">Inherited (single-gene)</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>179</dd></div><div><dt>Map edges</dt><dd>197</dd></div><div><dt>Clusters</dt><dd>17</dd></div><div><dt>ODE states</dt><dd>21</dd></div><div><dt>References</dt><dd>62</dd></div></dl>
+      <p class="dates">Added 1 July 2026. Last changed 9 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/achondroplasia">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">9 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not compile (compartments in $CAPTURE, states assigned in $MAIN); hours and years mixed in structural rates; constant 3.9 cm/y growth at every age; drug effects never simulated; 3 of 10 scenarios were stubs; map had unreadable dark nodes and 9 inhibition/direction errors. References were already correct (50/50). v2 has 21 ODEs in hours with an age-dependent ACH growth curve (adult 127.5 cm) and reproduces vosoritide PK (Cmax 4.7 ng/mL, Tmax 15 min) and its 2.5–30 µg/kg plateau, the phase 3 (+1.63 vs +1.57 cm/y, Δz +0.27 vs +0.28), infant (+0.92) and ApproaCH (+1.49) results, and PROPEL 3 at the low end (+1.61 vs +1.74). Misses: GH adult-height gain (+6.5 vs +3.5 cm), 3-y vosoritide gain 15 % low, adult-height projections untested. 62/62 references verified; 8-tab Shiny app sources the model; map re-rendered with 16 clusters.</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Achondroplasia: 160 nodes in 15 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Achondroplasia: 179 nodes in 17 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -94,7 +110,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>acdp_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_qsp_model.dot">View<span class="sr"> acdp_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_qsp_model.dot">Raw<span class="sr"> acdp_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>acdp_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_qsp_model.svg">View<span class="sr"> acdp_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_qsp_model.svg">Raw<span class="sr"> acdp_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>acdp_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_qsp_model.png">View<span class="sr"> acdp_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_qsp_model.png">Raw<span class="sr"> acdp_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>acdp_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_mrgsolve_model.R">View<span class="sr"> acdp_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_mrgsolve_model.R">Raw<span class="sr"> acdp_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>acdp_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_shiny_app.R">View<span class="sr"> acdp_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_shiny_app.R">Raw<span class="sr"> acdp_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>acdp_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_references.md">View<span class="sr"> acdp_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_references.md">Raw<span class="sr"> acdp_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>acdp_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_qsp_model.dot">View<span class="sr"> acdp_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_qsp_model.dot">Raw<span class="sr"> acdp_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>acdp_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_qsp_model.svg">View<span class="sr"> acdp_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_qsp_model.svg">Raw<span class="sr"> acdp_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>acdp_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_qsp_model.png">View<span class="sr"> acdp_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_qsp_model.png">Raw<span class="sr"> acdp_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>acdp_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_mrgsolve_model.R">View<span class="sr"> acdp_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_mrgsolve_model.R">Raw<span class="sr"> acdp_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>acdp_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_shiny_app.R">View<span class="sr"> acdp_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_shiny_app.R">Raw<span class="sr"> acdp_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>acdp_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_references.md">View<span class="sr"> acdp_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_references.md">Raw<span class="sr"> acdp_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>acdp_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/achondroplasia/acdp_validation_report.md">View<span class="sr"> acdp_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/achondroplasia/acdp_validation_report.md">Raw<span class="sr"> acdp_validation_report.md</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -146,14 +162,17 @@ shiny::runApp(&quot;acdp_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

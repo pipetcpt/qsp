@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Aplastic Anemia <span class="abbr">AA</span></h1>
       <p class="model-sum">Autoreactive CD8+ cytotoxic T cell activation produces IFN-γ/TNF-α, which directly drives hematopoietic stem cell apoptosis (FasL, perforin/granzyme B, NF-κB/ROS/p53), depleting the stem cell pool and causing pancytopenia with hypocellular marrow.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=autoimmune">Autoimmune</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>144</dd></div><div><dt>Map edges</dt><dd>191</dd></div><div><dt>Clusters</dt><dd>13</dd></div><div><dt>ODE states</dt><dd>20</dd></div><div><dt>References</dt><dd>41</dd></div></dl>
-      <p class="dates">Added 25 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=autoimmune">Autoimmune</a></li><li><a class="tag tag-rare" href="../?rare=1">Rare disease</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>164</dd></div><div><dt>Map edges</dt><dd>211</dd></div><div><dt>Clusters</dt><dd>16</dd></div><div><dt>ODE states</dt><dd>26</dd></div><div><dt>References</dt><dd>56</dd></div></dl>
+      <p class="dates">Added 25 June 2026. Last changed 12 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/aplastic-anemia">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">12 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 had never run: 20 compartments were declared in both $CMT and $INIT, so <code>mcode()</code> failed and every number in the README came from somewhere other than the code; the Shiny app carried a second broken copy of the model and needed uninstalled packages; disease rates in /d were driven by dosing events written in hours; cyclosporine had no absorption route at all and mg doses were added to ng/mL states; there was no steady state to measure a treatment against; eltrombopag&#x27;s EC50 (60 µg/mL) was ~7x the concentration 150 mg/day actually produces, so the drug could never work, while ATG&#x27;s was saturated for months; the HSCT &quot;scenario&quot; wrote numbers into the result vector after the simulation; and 31/41 PMIDs were wrong (the cited AA review was a liver-bioprinting paper). v2 is a 26-state rebuild in days whose whole behaviour comes from one relation - HSC* = 100 x (1 - KILL/r), with immunosuppression lowering KILL and eltrombopag raising r by engaging c-MPL where IFN-γ cannot (Alvarado 2019) - so response, refractory disease and relapse are emergent rather than coded; transfusion is a real input, so response means transfusion independence; platelet loss is Hanson &amp; Slichter&#x27;s lifespan plus fixed requirement; the Treg/IFN-γ loop is bistable, which makes remission durable in some patients and not others. 63-check suite (56 pass), 8-tab Shiny rewritten on the same compiled model (28 outputs, Chromium), map rebuilt with tee inhibitions, a v2-mechanism cluster, an ODE-state cluster and a legend, and 56 references with every PMID verified. Recorded misses: the horse/rabbit ATG gap (no quantified mechanism exists, so no penalty was fitted), early complete responses (haemoglobin is limited by the 120-day red-cell lifespan) and the cyclosporine taper, where the model protects more than Scheinberg 2014 found. Two sessions validated v1 in parallel without seeing each other, reached the same diagnosis and the same shape of fix. The second session&#x27;s 36-state rebuild (54 checks, 48 pass) is kept in <code>second_validation/</code>: it reproduces the horse-vs-rabbit ATG gap from two stated hypotheses (66 vs 44 % against 68 vs 37 %) where this model declines to fit a mechanism it does not have (70 vs 75 %), and it comes closer on early complete response (3-month CR 2 vs 10 % against 0 vs 1 %, observed 10 vs 22 %). Both underestimate early CR for the same structural reason - CR needs Hb &gt;= 10 g/dL and red-cell mass can only recover as fast as the cell lifespan allows - recorded as a shared limit rather than tuned away.</p>
+        <p class="vcheck-two">Two sessions validated this model independently; their results were merged.</p>
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Aplastic Anemia: 144 nodes in 13 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Aplastic Anemia: 164 nodes in 16 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -87,7 +103,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aa_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_qsp_model.dot">View<span class="sr"> aa_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_qsp_model.dot">Raw<span class="sr"> aa_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aa_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_qsp_model.svg">View<span class="sr"> aa_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_qsp_model.svg">Raw<span class="sr"> aa_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aa_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_qsp_model.png">View<span class="sr"> aa_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_qsp_model.png">Raw<span class="sr"> aa_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aa_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_mrgsolve_model.R">View<span class="sr"> aa_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_mrgsolve_model.R">Raw<span class="sr"> aa_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aa_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_shiny_app.R">View<span class="sr"> aa_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_shiny_app.R">Raw<span class="sr"> aa_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aa_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_references.md">View<span class="sr"> aa_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_references.md">Raw<span class="sr"> aa_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aa_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_qsp_model.dot">View<span class="sr"> aa_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_qsp_model.dot">Raw<span class="sr"> aa_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aa_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_qsp_model.svg">View<span class="sr"> aa_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_qsp_model.svg">Raw<span class="sr"> aa_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aa_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_qsp_model.png">View<span class="sr"> aa_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_qsp_model.png">Raw<span class="sr"> aa_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aa_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_mrgsolve_model.R">View<span class="sr"> aa_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_mrgsolve_model.R">Raw<span class="sr"> aa_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aa_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_shiny_app.R">View<span class="sr"> aa_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_shiny_app.R">Raw<span class="sr"> aa_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aa_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_references.md">View<span class="sr"> aa_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_references.md">Raw<span class="sr"> aa_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>aa_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_validation_report.md">View<span class="sr"> aa_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_validation_report.md">Raw<span class="sr"> aa_validation_report.md</span></a></td></tr><tr><th scope="row">Validation script (R)</th><td><code>aa_validation.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_validation.R">View<span class="sr"> aa_validation.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_validation.R">Raw<span class="sr"> aa_validation.R</span></a></td></tr><tr><th scope="row">Validation run output</th><td><code>aa_validation_output.txt</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_validation_output.txt">View<span class="sr"> aa_validation_output.txt</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_validation_output.txt">Raw<span class="sr"> aa_validation_output.txt</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>aa_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/aplastic-anemia/aa_calibration.csv">View<span class="sr"> aa_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/aplastic-anemia/aa_calibration.csv">Raw<span class="sr"> aa_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -139,14 +155,17 @@ shiny::runApp(&quot;aa_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

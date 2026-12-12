@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Ankylosing Spondylitis <span class="abbr">AS</span></h1>
       <p class="model-sum">Enthesitis and bone formation driven by the HLA-B27, IL-23/IL-17 and TNF axes, with the BASDAI effect of TNF and IL-17 inhibitors.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=inflammatory">Immune-mediated &amp; allergic</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>188</dd></div><div><dt>Map edges</dt><dd>242</dd></div><div><dt>ODE states</dt><dd>22</dd></div><div><dt>References</dt><dd>56</dd></div></dl>
-      <p class="dates">Added 20 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=inflammatory">Immune-mediated &amp; allergic</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>190</dd></div><div><dt>Map edges</dt><dd>244</dd></div><div><dt>Clusters</dt><dd>10</dd></div><div><dt>ODE states</dt><dd>33</dd></div><div><dt>References</dt><dd>77</dd></div></dl>
+      <p class="dates">Added 20 June 2026. Last changed 11 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/ankylosing-spondylitis">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">11 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not compile (compartments in both $CMT and $INIT and in $CAPTURE). Patched, it had no steady state: concentrations were scaled ×1e6, oral drugs had a constant input in every arm, and production/degradation gave a TNF fixed point ~20× baseline, so even placebo drove CRP 15 → 860 mg/L, BASDAI clipped at 10 and ASAS20 was 2 % in every arm. v2 is a 33-compartment rebuild in days. PK is from labels and population PK (adalimumab, etanercept, secukinumab, risankizumab, tofacitinib, upadacitinib, naproxen). Axial IL-17A comes mostly from IL-23-independent innate cells, TNF and IL-17A drive the entheseal lesion together, and repair tissue plus the TNF-DKK1 brake drive mSASSS. An exact closed-form untreated steady state and a virtual population scored with the real ASAS20/40 rules. 40/42 checks pass: ATLAS ASAS20 65 vs 58 %, MEASURE 2 65 vs 61 %, the risankizumab and IL-6R nulls reproduced, untreated mSASSS 2.3/2 y, TNFi no effect in years 0-2 and 0.60× after year 4. Misses: tofacitinib ASAS20 69 vs 56 %, and the mSASSS slope on baseline ASDAS 0.16 vs 0.72. Shiny rewritten (39/39 renders, 7 tabs in Chromium). Map has tee arrows on all inhibitions, v2 PK labels and new nodes, re-rendered. 37/56 v1 PMIDs were wrong; 77/77 now verified.</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Ankylosing Spondylitis: 188 nodes" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Ankylosing Spondylitis: 190 nodes in 10 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -88,13 +104,13 @@
       <p class="drugs-note">Picked out of the model code by drug-name stem. Small molecules without such a stem
       (metformin, for example) are not listed; the model file has the full set of treatments. Each name opens
       every model that mentions it.</p>
-      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=adalimumab">adalimumab</a>, <a href="../?q=secukinumab">secukinumab</a></dd></div><div><dt>Fusion proteins</dt><dd><a href="../?q=etanercept">etanercept</a></dd></div><div><dt>Small-molecule inhibitors (-ib)</dt><dd><a href="../?q=tofacitinib">tofacitinib</a>, <a href="../?q=upadacitinib">upadacitinib</a></dd></div></dl>
+      <dl class="drug-list"><div><dt>Monoclonal antibodies</dt><dd><a href="../?q=adalimumab">adalimumab</a>, <a href="../?q=risankizumab">risankizumab</a>, <a href="../?q=sarilumab">sarilumab</a>, <a href="../?q=secukinumab">secukinumab</a>, <a href="../?q=tocilizumab">tocilizumab</a></dd></div><div><dt>Fusion proteins</dt><dd><a href="../?q=etanercept">etanercept</a></dd></div><div><dt>Small-molecule inhibitors (-ib)</dt><dd><a href="../?q=tofacitinib">tofacitinib</a>, <a href="../?q=upadacitinib">upadacitinib</a></dd></div></dl>
     </section>
   </div>
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>as_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_qsp_model.dot">View<span class="sr"> as_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_qsp_model.dot">Raw<span class="sr"> as_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>as_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_qsp_model.svg">View<span class="sr"> as_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_qsp_model.svg">Raw<span class="sr"> as_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>as_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_qsp_model.png">View<span class="sr"> as_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_qsp_model.png">Raw<span class="sr"> as_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>as_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_mrgsolve_model.R">View<span class="sr"> as_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_mrgsolve_model.R">Raw<span class="sr"> as_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>as_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_shiny_app.R">View<span class="sr"> as_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_shiny_app.R">Raw<span class="sr"> as_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>as_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_references.md">View<span class="sr"> as_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_references.md">Raw<span class="sr"> as_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>as_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_qsp_model.dot">View<span class="sr"> as_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_qsp_model.dot">Raw<span class="sr"> as_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>as_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_qsp_model.svg">View<span class="sr"> as_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_qsp_model.svg">Raw<span class="sr"> as_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>as_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_qsp_model.png">View<span class="sr"> as_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_qsp_model.png">Raw<span class="sr"> as_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>as_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_mrgsolve_model.R">View<span class="sr"> as_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_mrgsolve_model.R">Raw<span class="sr"> as_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>as_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_shiny_app.R">View<span class="sr"> as_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_shiny_app.R">Raw<span class="sr"> as_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>as_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_references.md">View<span class="sr"> as_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_references.md">Raw<span class="sr"> as_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>as_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_validation_report.md">View<span class="sr"> as_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_validation_report.md">Raw<span class="sr"> as_validation_report.md</span></a></td></tr><tr><th scope="row">Validation script (R)</th><td><code>as_validation.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_validation.R">View<span class="sr"> as_validation.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_validation.R">Raw<span class="sr"> as_validation.R</span></a></td></tr><tr><th scope="row">Validation run output</th><td><code>as_validation_output.txt</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_validation_output.txt">View<span class="sr"> as_validation_output.txt</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_validation_output.txt">Raw<span class="sr"> as_validation_output.txt</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>as_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/ankylosing-spondylitis/as_calibration.csv">View<span class="sr"> as_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/ankylosing-spondylitis/as_calibration.csv">Raw<span class="sr"> as_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -146,14 +162,17 @@ shiny::runApp(&quot;as_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Acute Pancreatitis <span class="abbr">AP</span></h1>
       <p class="model-sum">Acute inflammatory disease of the exocrine pancreas diagnosed by two of three criteria (serum lipase above 3× ULN, characteristic abdominal pain, imaging findings) under the Atlanta 2012 classification.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=inflammatory">Immune-mediated &amp; allergic</a></li><li><a class="tag" href="../?type=injury">Injury &amp; toxic exposure</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>152</dd></div><div><dt>Map edges</dt><dd>197</dd></div><div><dt>Clusters</dt><dd>14</dd></div><div><dt>ODE states</dt><dd>36</dd></div><div><dt>References</dt><dd>82</dd></div></dl>
-      <p class="dates">Added 30 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=inflammatory">Immune-mediated &amp; allergic</a></li><li><a class="tag" href="../?type=injury">Injury &amp; toxic exposure</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>161</dd></div><div><dt>Map edges</dt><dd>218</dd></div><div><dt>Clusters</dt><dd>15</dd></div><div><dt>ODE states</dt><dd>42</dd></div><div><dt>References</dt><dd>97</dd></div></dl>
+      <p class="dates">Added 30 June 2026. Last changed 10 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/acute-pancreatitis">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">10 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not compile (18 compartments in $CAPTURE) and its scenario runner crashed (rbind on ev objects). Once patched it had no steady state (TNF 10 → 0.004, IL-6 5 → 0.005, CRP 3 → 0.02 with no basal production); creatinine was not a mass balance and fluids subtracted it, reaching −0.93 mg/dL at 10 mL/kg/h; fluid rate had no effect on necrosis or outcome; PaO2/FiO2 400 was scored as SOFA 1, so every arm, including supportive care, carried ~11 % mortality at day 14; the protease-inhibitor term was multiplied by 0; there was no infected necrosis, fluid overload, haematocrit or organ-failure duration, so revised-Atlanta severity could not be computed. WATERFALL was described as 10 vs 5 mL/kg/h and an anakinra RCT was cited that does not exist. 56/82 PMIDs matched. v2 has 42 ODEs in hours with an exact healthy steady state: decaying insult plus triglyceride lipotoxicity, trypsin-dependent and -independent acinar injury, necrosis driven by neutrophils and by ischaemia computed from MAP, plasma volume and haematocrit, a Starling fluid model with lymph and pressure natriuresis, mass-balance creatinine and BUN, IL-10/HLA-DR immunoparalysis, necrosis that must wall off before bacteria can grow, source control, modified Marshall scores and a 600-patient virtual population. 53/59 targets are within range: necrotising 12.9 %, any OF 15.5 %, persistent OF 11.5 %, mortality 2.7 %, infected necrosis 30 % of necrotising at median day 33; lipase/amylase normalisation, CRP 48 h severe 199 vs mild 70 mg/L, BUN AUC 0.97, the Brown haematocrit rule; WATERFALL moderately severe/severe 17.0 vs 24.3 % (17.3 vs 22.1 %) and fluid overload 8 vs 20 % (6.3 vs 20.5 %); Elmunzer PEP 16.3 → 9.3 % (16.9 → 9.2 %); nafamostat, ulinastatin and gabexate PEP; null results for gabexate and octreotide in established AP, meropenem prophylaxis, early tube feeding (PYTHON) and urgent ERCP (APEC RR 0.85); enteral vs parenteral infection RR 0.37 (0.39); PANTER new-onset MOF 13.6 vs 39.5 % (12 vs 40 %). Misses: mortality after persistent OF 22 vs 35 %, with infected necrosis 45.5 vs 32 %, PANTER step-up arm 49 vs 19 %, mild-AP IL-6 on day 3, saline/LR CRP ratio 1.0 vs 2.0, Dellinger-cohort infection 38 vs 12 %. 97/97 references verified (18 PMIDs corrected, 7 removed, 22 calibration sources added); 9-tab Shiny app sources the model and was tested in testServer and Chromium; map corrected (fluid and saline edges, tee arrows for inhibition, Atlanta grading, ODE-state cluster) and re-rendered (161 nodes, 15 clusters).</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Acute Pancreatitis: 152 nodes in 14 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Acute Pancreatitis: 161 nodes in 15 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -94,7 +110,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>ap_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_qsp_model.dot">View<span class="sr"> ap_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_qsp_model.dot">Raw<span class="sr"> ap_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>ap_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_qsp_model.svg">View<span class="sr"> ap_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_qsp_model.svg">Raw<span class="sr"> ap_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>ap_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_qsp_model.png">View<span class="sr"> ap_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_qsp_model.png">Raw<span class="sr"> ap_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>ap_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_mrgsolve_model.R">View<span class="sr"> ap_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_mrgsolve_model.R">Raw<span class="sr"> ap_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>ap_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_shiny_app.R">View<span class="sr"> ap_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_shiny_app.R">Raw<span class="sr"> ap_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>ap_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_references.md">View<span class="sr"> ap_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_references.md">Raw<span class="sr"> ap_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>ap_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_qsp_model.dot">View<span class="sr"> ap_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_qsp_model.dot">Raw<span class="sr"> ap_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>ap_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_qsp_model.svg">View<span class="sr"> ap_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_qsp_model.svg">Raw<span class="sr"> ap_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>ap_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_qsp_model.png">View<span class="sr"> ap_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_qsp_model.png">Raw<span class="sr"> ap_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>ap_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_mrgsolve_model.R">View<span class="sr"> ap_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_mrgsolve_model.R">Raw<span class="sr"> ap_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>ap_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_shiny_app.R">View<span class="sr"> ap_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_shiny_app.R">Raw<span class="sr"> ap_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>ap_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_references.md">View<span class="sr"> ap_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_references.md">Raw<span class="sr"> ap_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>ap_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_validation_report.md">View<span class="sr"> ap_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_validation_report.md">Raw<span class="sr"> ap_validation_report.md</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>ap_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/acute-pancreatitis/ap_calibration.csv">View<span class="sr"> ap_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/acute-pancreatitis/ap_calibration.csv">Raw<span class="sr"> ap_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -119,7 +135,7 @@ shiny::runApp(&quot;ap_shiny_app.R&quot;)</code></pre>
         <h2 id="related-h">More in Liver, biliary &amp; pancreas</h2>
         <a href="../../areas/liver/">All 18 models in this area</a>
       </div>
-      <ul class="minis"><li class="mini"><a href="../autoimmune-pancreatitis/"><span class="mini-map"><img src="../autoimmune-pancreatitis/thumb.webp" width="640" height="359" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Autoimmune Pancreatitis <span class="abbr">AIP</span></span><span class="mini-cat">Gallbladder &amp; pancreas</span></a></li><li class="mini"><a href="../cholelithiasis/"><span class="mini-map"><img src="../cholelithiasis/thumb.webp" width="414" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Cholelithiasis <span class="abbr">CHOL</span></span><span class="mini-cat">Gallbladder &amp; pancreas</span></a></li><li class="mini"><a href="../chronic-pancreatitis/"><span class="mini-map"><img src="../chronic-pancreatitis/thumb.webp" width="640" height="163" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Pancreatitis <span class="abbr">CP</span></span><span class="mini-cat">Gallbladder &amp; pancreas</span></a></li><li class="mini"><a href="../alcoholic-liver-disease/"><span class="mini-map"><img src="../alcoholic-liver-disease/thumb.webp" width="596" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Alcoholic Liver Disease <span class="abbr">ALD</span></span><span class="mini-cat">Steatotic &amp; alcohol-related liver disease</span></a></li><li class="mini"><a href="../nafld-masld/"><span class="mini-map"><img src="../nafld-masld/thumb.webp" width="640" height="326" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Metabolic Dysfunction-Associated Steatotic Liver Disease <span class="abbr">MASLD</span></span><span class="mini-cat">Steatotic &amp; alcohol-related liver disease</span></a></li><li class="mini"><a href="../nafld-nash/"><span class="mini-map"><img src="../nafld-nash/thumb.webp" width="448" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Nonalcoholic Fatty Liver Disease / Steatohepatitis <span class="abbr">NAFLD</span></span><span class="mini-cat">Steatotic &amp; alcohol-related liver disease</span></a></li><li class="mini"><a href="../chronic-hepatitis-b/"><span class="mini-map"><img src="../chronic-hepatitis-b/thumb.webp" width="502" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Hepatitis B <span class="abbr">CHB</span></span><span class="mini-cat">Viral hepatitis</span></a></li><li class="mini"><a href="../chronic-hepatitis-c/"><span class="mini-map"><img src="../chronic-hepatitis-c/thumb.webp" width="640" height="255" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Hepatitis C <span class="abbr">HCV</span></span><span class="mini-cat">Viral hepatitis</span></a></li></ul>
+      <ul class="minis"><li class="mini"><a href="../autoimmune-pancreatitis/"><span class="mini-map"><img src="../autoimmune-pancreatitis/thumb.webp" width="640" height="359" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Autoimmune Pancreatitis <span class="abbr">AIP</span></span><span class="mini-cat">Gallbladder &amp; pancreas</span></a></li><li class="mini"><a href="../cholelithiasis/"><span class="mini-map"><img src="../cholelithiasis/thumb.webp" width="414" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Cholelithiasis <span class="abbr">CHOL</span></span><span class="mini-cat">Gallbladder &amp; pancreas</span></a></li><li class="mini"><a href="../chronic-pancreatitis/"><span class="mini-map"><img src="../chronic-pancreatitis/thumb.webp" width="640" height="163" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Pancreatitis <span class="abbr">CP</span></span><span class="mini-cat">Gallbladder &amp; pancreas</span></a></li><li class="mini"><a href="../alcoholic-liver-disease/"><span class="mini-map"><img src="../alcoholic-liver-disease/thumb.webp" width="633" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Alcoholic Liver Disease <span class="abbr">ALD</span></span><span class="mini-cat">Steatotic &amp; alcohol-related liver disease</span></a></li><li class="mini"><a href="../nafld-masld/"><span class="mini-map"><img src="../nafld-masld/thumb.webp" width="640" height="326" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Metabolic Dysfunction-Associated Steatotic Liver Disease <span class="abbr">MASLD</span></span><span class="mini-cat">Steatotic &amp; alcohol-related liver disease</span></a></li><li class="mini"><a href="../nafld-nash/"><span class="mini-map"><img src="../nafld-nash/thumb.webp" width="448" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Nonalcoholic Fatty Liver Disease / Steatohepatitis <span class="abbr">NAFLD</span></span><span class="mini-cat">Steatotic &amp; alcohol-related liver disease</span></a></li><li class="mini"><a href="../chronic-hepatitis-b/"><span class="mini-map"><img src="../chronic-hepatitis-b/thumb.webp" width="502" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Hepatitis B <span class="abbr">CHB</span></span><span class="mini-cat">Viral hepatitis</span></a></li><li class="mini"><a href="../chronic-hepatitis-c/"><span class="mini-map"><img src="../chronic-hepatitis-c/thumb.webp" width="640" height="255" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Chronic Hepatitis C <span class="abbr">HCV</span></span><span class="mini-cat">Viral hepatitis</span></a></li></ul>
     </section>
   </div>
   <div class="wrap">
@@ -146,14 +162,17 @@ shiny::runApp(&quot;ap_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

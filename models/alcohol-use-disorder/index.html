@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Alcohol Use Disorder <span class="abbr">AUD</span></h1>
       <p class="model-sum">A closed-loop model in which alcohol intake is itself an output, separating an opioid-dopamine reinforcement arm from a GABA/glutamate allostatic negative-affect arm to reproduce why naltrexone and acamprosate move different clinical endpoints.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=neuropsych">Neuropsychiatric &amp; functional</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>249</dd></div><div><dt>Map edges</dt><dd>362</dd></div><div><dt>Clusters</dt><dd>22</dd></div><div><dt>ODE states</dt><dd>72</dd></div><div><dt>References</dt><dd>132</dd></div></dl>
-      <p class="dates">Added 27 July 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=neuropsych">Neuropsychiatric &amp; functional</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>252</dd></div><div><dt>Map edges</dt><dd>369</dd></div><div><dt>Clusters</dt><dd>22</dd></div><div><dt>ODE states</dt><dd>74</dd></div><div><dt>References</dt><dd>132</dd></div></dl>
+      <p class="dates">Added 27 July 2026. Last changed 11 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/alcohol-use-disorder">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">11 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-part">Partial</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 compiled, ran end to end, had an exact drug-free fixed point and 132/132 verified PMIDs, but its withdrawal physiology was wrong: a patient still drinking every day carried CIWA-Ar 10.5-11.2 around the clock, including at BAC 0.08-0.11, and cessation raised that only to 11.5. Three causes: the NMDA term in the excitation index was never masked by ethanol, acute GABA-A potentiation could not offset chronic tolerance (a tolerant drinker sat at GABA tone 0.75 while drinking), and withdrawal was instantaneous, so a nightly interval and day 2 of detoxification were the same state. The detox scenarios therefore measured nothing and the benzodiazepine protocol was triggered by a score the patient carried while drinking. Also: unsupervised disulfiram was effective (-10.6 %HDD) where blinded trials are null, nalmefene was dosed daily although it is an as-needed drug, PEth was 3x too low against its 200 ng/mL cut-off, and the calibration step printed literature values next to model values with no ranges and no pass/fail. v2 adds two ODE states (withdrawal build-up and its re-equilibration, so acute withdrawal peaks at 24-48 h and resolves in 3-5 days) and relief drinking that spreads the drinking window as dependence rises; ethanol now masks NMDA excitability; the GABA, CIWA and seizure transducers were refitted; DSFCORR carries selective non-adherence to unsupervised disulfiram; nalmefene is as-needed; PEth, CDT and acamprosate clearance were put on published values; phenotypes are anchored to the COMBINE baseline (5.4 drinks/day) and an inpatient detox population (100 g/day). 57/58 calibration targets with sources and ranges now pass (aud_calibration.csv): withdrawal 8/8 (peak CIWA 15.6 at 42 h, 8.0 % seizure risk, 23 mg diazepam-equivalent symptom-triggered), drug exposure 11/11, trial endpoints 19/20, biomarkers 10/10. Miss: nalmefene total consumption -16.9 vs -16 to -6 g/day, a property of its reduction-goal control arm. 132/132 references re-verified unchanged; 9-tab Shiny app tested in testServer (55 renders) and Chromium; map gained the relief-drinking and withdrawal-build-up nodes and was re-rendered (254 nodes, 22 clusters).  A second session validated the same model on the same day without seeing the first (commit <code>9f000ad</code>) and found the same central defect by the same route, which is the strongest evidence this log can give that it was real. It also found one thing this version does not fix: only the drug deltas are calibrated, not the absolute comparator arm, which drinks 54 g/day at 38.5 % days abstinent against COMBINE&#x27;s 75.1 %. Its replacement — exponential goal suppression plus an endpoint layer built as episode frequency x episode size, where size comes from the opioid priming the model already computes — reproduces COMBINE absolutely (78.7 / 81.8 % vs 75.1 / 80.6 %) and ESENSE, Mason, Johnson, Garbutt and Hendershot through a 24-patient virtual population, but grafting it onto this version drops it to 50/61 because every delta range in the table was derived against the uncalibrated arm. Recorded as the open item for the next pass (report §5b).</p>
+        <p class="vcheck-two">Two sessions validated this model independently; their results were merged.</p>
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Alcohol Use Disorder: 249 nodes in 22 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Alcohol Use Disorder: 252 nodes in 22 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -94,7 +110,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aud_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_qsp_model.dot">View<span class="sr"> aud_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_qsp_model.dot">Raw<span class="sr"> aud_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aud_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_qsp_model.svg">View<span class="sr"> aud_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_qsp_model.svg">Raw<span class="sr"> aud_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aud_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_qsp_model.png">View<span class="sr"> aud_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_qsp_model.png">Raw<span class="sr"> aud_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aud_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_mrgsolve_model.R">View<span class="sr"> aud_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_mrgsolve_model.R">Raw<span class="sr"> aud_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aud_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_shiny_app.R">View<span class="sr"> aud_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_shiny_app.R">Raw<span class="sr"> aud_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aud_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_references.md">View<span class="sr"> aud_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_references.md">Raw<span class="sr"> aud_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>aud_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_qsp_model.dot">View<span class="sr"> aud_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_qsp_model.dot">Raw<span class="sr"> aud_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>aud_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_qsp_model.svg">View<span class="sr"> aud_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_qsp_model.svg">Raw<span class="sr"> aud_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>aud_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_qsp_model.png">View<span class="sr"> aud_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_qsp_model.png">Raw<span class="sr"> aud_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>aud_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_mrgsolve_model.R">View<span class="sr"> aud_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_mrgsolve_model.R">Raw<span class="sr"> aud_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>aud_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_shiny_app.R">View<span class="sr"> aud_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_shiny_app.R">Raw<span class="sr"> aud_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>aud_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_references.md">View<span class="sr"> aud_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_references.md">Raw<span class="sr"> aud_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>aud_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_validation_report.md">View<span class="sr"> aud_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_validation_report.md">Raw<span class="sr"> aud_validation_report.md</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>aud_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/alcohol-use-disorder/aud_calibration.csv">View<span class="sr"> aud_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/alcohol-use-disorder/aud_calibration.csv">Raw<span class="sr"> aud_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -146,14 +162,17 @@ shiny::runApp(&quot;aud_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>

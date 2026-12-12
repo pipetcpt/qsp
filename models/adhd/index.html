@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
-<link rel="stylesheet" href="../../assets/style.css?v=e87a4dcd66">
-<script src="../../assets/map.js?v=e87a4dcd66" defer></script>
+<link rel="stylesheet" href="../../assets/style.css?v=f9ba4a1cc6">
+<script src="../../assets/map.js?v=f9ba4a1cc6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -37,8 +37,8 @@
       <a href="../../models/" aria-current="page">Browse</a>
       <a href="../../areas/">Areas</a>
       <a href="../../a-z/">A–Z</a>
-      <a href="../../#method">How it is built</a>
-      <a href="../../#pipetmps">PIPET MPS</a>
+      <a href="../../validation/">Validation</a>
+      <a href="../../about/">About</a>
       <a href="https://github.com/pipetcpt/qsp">GitHub</a>
     </nav>
   </div>
@@ -56,14 +56,30 @@
     <header class="model-head">
       <h1>Attention Deficit Hyperactivity Disorder <span class="abbr">ADHD</span></h1>
       <p class="model-sum">Prefrontal dysfunction from reduced dopamine and norepinephrine tone: risk genes (DAT1, DRD4, DRD5, SNAP25, COMT) lower VTA-PFC dopamine synthesis and locus coeruleus-PFC noradrenergic tone, delaying cortical maturation by about three years.</p>
-      <ul class="tags" aria-label="Disease type"><li><a class="tag" href="../?type=neuropsych">Neuropsychiatric &amp; functional</a></li></ul>
-      <dl class="figures"><div><dt>Map nodes</dt><dd>140</dd></div><div><dt>Map edges</dt><dd>161</dd></div><div><dt>Clusters</dt><dd>9</dd></div><div><dt>ODE states</dt><dd>25</dd></div><div><dt>References</dt><dd>53</dd></div></dl>
-      <p class="dates">Added 26 June 2026.</p>
+      <ul class="tags" aria-label="Tags"><li><a class="tag tag-valid" href="../?valid=1">Validated</a></li><li><a class="tag" href="../?type=neuropsych">Neuropsychiatric &amp; functional</a></li></ul>
+      <dl class="figures"><div><dt>Map nodes</dt><dd>154</dd></div><div><dt>Map edges</dt><dd>194</dd></div><div><dt>Clusters</dt><dd>11</dd></div><div><dt>ODE states</dt><dd>25</dd></div><div><dt>References</dt><dd>56</dd></div></dl>
+      <p class="dates">Added 26 June 2026. Last changed 10 December 2026.</p>
       <div class="cta">
         <a class="btn" href="map.svg">Open the full-size map</a>
         <a class="btn btn-quiet" href="https://github.com/pipetcpt/qsp/tree/main/adhd">All files on GitHub</a>
       </div>
     </header>
+    <section class="vcheck" aria-labelledby="vcheck-h">
+      <div class="vcheck-side">
+        <h2 id="vcheck-h">Validated</h2>
+        <p class="vcheck-date">10 December 2026</p>
+        <dl class="vcheck-verdict">
+          <div><dt>Original model</dt><dd><span class="vd vd-fail">Fail</span></dd></div>
+          <div><dt>Now</dt><dd><span class="vd vd-pass">Pass</span> <span>rebuilt as v2</span></dd></div>
+        </dl>
+      </div>
+      <div class="vcheck-main">
+        <h3>What the validation found</h3>
+        <p class="vcheck-find">v1 did not compile (11 compartments in $CAPTURE); its scenarios called param() on event objects; bioavailability was never applied and PK constants were not those of the cited drugs (MPH CL 31.5 vs ~550 L/h CL/F); the untreated synapse relaxed to 25 % of its starting DA, so symptoms worsened with no drug; atomoxetine and guanfacine acted within hours; there was no placebo, tolerance or waking-hours rating; the calibration benchmarks were printed strings; 29/53 references were wrong or unlinked (3 likely fabricated); the map used ortho splines (no labels), drew Gi receptors and the alpha2 autoreceptor chain with wrong signs and had 6 reversed edges. v2 has 25 ODEs in hours: 5-drug PK including LDX red-cell hydrolysis and CYP2D6-dependent atomoxetine, effect sites, striatal DA, PFC DA (cleared by NET and COMT) and PFC NE with transporter block and amphetamine efflux, an inverted-U D1 term and an alpha2A-vs-alpha1 NE term with selective guanfacine agonism, acute tolerance, use-dependent PFC consolidation, placebo, a waking-hours ADHD-RS rating and HR/SBP, plus a 400-patient virtual population. 74/75 targets are within range: OROS AUC 32.7 (32.9), Volkow DAT occupancy, Hannestad NET ED50, Boellner LDX and GXR PK, Sauer ATX PK (PM/EM 11.7x), Nasser VLX popPK; Swanson flat-profile tolerance and Wigal 13-h LDX action; Biederman 2008 GXR -14.7/-16.1/-17.1 vs -8.8 (-16.2/-16.4/-18.9 vs -8.5); Newcorn responders OROS/ATX/placebo 53/44/23 % (56/45/24 %); Cortese SMD AMP/MPH/ATX 0.88/0.72/0.56 (1.02/0.78/0.56); Michelson ATX dose-response; ATX onset 43 % at week 1; Adler adult LDX -15.4/-16.3/-16.8 vs -8.1; Nasser adult viloxazine -2.9 (-3.8); Hennissen HR/SBP. Miss: CYP2D6 PM efficacy advantage only 0.4 points. Weak: DAT occupancy curve too flat, amphetamine SMD at the lower bound. 56/56 references verified; 9-tab Shiny app sources the model and was tested in testServer (6 input sets) and Chromium; map corrected (20 edges/labels), 2 clusters added, re-rendered (154 nodes, 11 clusters).</p>
+        
+        <p class="vcheck-links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_validation_report.md">Read the full validation report</a><a href="../../validation/">What each validation checks</a></p>
+      </div>
+    </section>
   </div>
   <div class="wrap wrap-wide">
   <section class="viewer" aria-label="Mechanistic map">
@@ -78,7 +94,7 @@
       </div>
     </div>
     <div class="viewer-stage" tabindex="0" aria-label="Map canvas. Use arrow keys to move, plus and minus to zoom, 0 to fit.">
-      <img src="map.svg" alt="Mechanistic map of Attention Deficit Hyperactivity Disorder: 140 nodes in 9 clusters" draggable="false">
+      <img src="map.svg" alt="Mechanistic map of Attention Deficit Hyperactivity Disorder: 154 nodes in 11 clusters" draggable="false">
     </div>
   </section>
   </div>
@@ -87,7 +103,7 @@
   <div class="wrap model-cols">
     <section class="model-files" aria-labelledby="files-h">
       <h2 id="files-h">Files</h2>
-      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>adhd_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_qsp_model.dot">View<span class="sr"> adhd_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_qsp_model.dot">Raw<span class="sr"> adhd_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>adhd_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_qsp_model.svg">View<span class="sr"> adhd_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_qsp_model.svg">Raw<span class="sr"> adhd_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>adhd_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_qsp_model.png">View<span class="sr"> adhd_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_qsp_model.png">Raw<span class="sr"> adhd_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>adhd_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_mrgsolve_model.R">View<span class="sr"> adhd_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_mrgsolve_model.R">Raw<span class="sr"> adhd_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>adhd_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_shiny_app.R">View<span class="sr"> adhd_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_shiny_app.R">Raw<span class="sr"> adhd_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>adhd_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_references.md">View<span class="sr"> adhd_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_references.md">Raw<span class="sr"> adhd_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/README.md">Raw<span class="sr"> README.md</span></a></td></tr></tbody></table>
+      <table class="files"><tbody><tr><th scope="row">Mechanistic map, Graphviz source</th><td><code>adhd_qsp_model.dot</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_qsp_model.dot">View<span class="sr"> adhd_qsp_model.dot</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_qsp_model.dot">Raw<span class="sr"> adhd_qsp_model.dot</span></a></td></tr><tr><th scope="row">Mechanistic map, SVG</th><td><code>adhd_qsp_model.svg</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_qsp_model.svg">View<span class="sr"> adhd_qsp_model.svg</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_qsp_model.svg">Raw<span class="sr"> adhd_qsp_model.svg</span></a></td></tr><tr><th scope="row">Mechanistic map, PNG (150 dpi)</th><td><code>adhd_qsp_model.png</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_qsp_model.png">View<span class="sr"> adhd_qsp_model.png</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_qsp_model.png">Raw<span class="sr"> adhd_qsp_model.png</span></a></td></tr><tr><th scope="row">ODE model (mrgsolve)</th><td><code>adhd_mrgsolve_model.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_mrgsolve_model.R">View<span class="sr"> adhd_mrgsolve_model.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_mrgsolve_model.R">Raw<span class="sr"> adhd_mrgsolve_model.R</span></a></td></tr><tr><th scope="row">Shiny dashboard</th><td><code>adhd_shiny_app.R</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_shiny_app.R">View<span class="sr"> adhd_shiny_app.R</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_shiny_app.R">Raw<span class="sr"> adhd_shiny_app.R</span></a></td></tr><tr><th scope="row">References</th><td><code>adhd_references.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_references.md">View<span class="sr"> adhd_references.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_references.md">Raw<span class="sr"> adhd_references.md</span></a></td></tr><tr><th scope="row">Model notes (in Korean)</th><td><code>README.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/README.md">View<span class="sr"> README.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/README.md">Raw<span class="sr"> README.md</span></a></td></tr><tr><th scope="row">Validation report</th><td><code>adhd_validation_report.md</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_validation_report.md">View<span class="sr"> adhd_validation_report.md</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_validation_report.md">Raw<span class="sr"> adhd_validation_report.md</span></a></td></tr><tr><th scope="row">Calibration targets (CSV)</th><td><code>adhd_calibration.csv</code></td><td class="links"><a href="https://github.com/pipetcpt/qsp/blob/main/adhd/adhd_calibration.csv">View<span class="sr"> adhd_calibration.csv</span></a><a href="https://raw.githubusercontent.com/pipetcpt/qsp/main/adhd/adhd_calibration.csv">Raw<span class="sr"> adhd_calibration.csv</span></a></td></tr></tbody></table>
     </section>
     <section class="model-run" aria-labelledby="run-h">
       <h2 id="run-h">Run it</h2>
@@ -112,7 +128,7 @@ shiny::runApp(&quot;adhd_shiny_app.R&quot;)</code></pre>
         <h2 id="related-h">More in Psychiatry &amp; addiction</h2>
         <a href="../../areas/psych/">All 12 models in this area</a>
       </div>
-      <ul class="minis"><li class="mini"><a href="../anorexia-nervosa/"><span class="mini-map"><img src="../anorexia-nervosa/thumb.webp" width="385" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Anorexia Nervosa <span class="abbr">AN</span></span><span class="mini-cat">Psychosis, neurodevelopment &amp; eating disorders</span></a></li><li class="mini"><a href="../schizophrenia/"><span class="mini-map"><img src="../schizophrenia/thumb.webp" width="640" height="119" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Schizophrenia <span class="abbr">SCZ</span></span><span class="mini-cat">Psychosis, neurodevelopment &amp; eating disorders</span></a></li><li class="mini"><a href="../bipolar-disorder/"><span class="mini-map"><img src="../bipolar-disorder/thumb.webp" width="322" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Bipolar Disorder <span class="abbr">BD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li><li class="mini"><a href="../generalized-anxiety-disorder/"><span class="mini-map"><img src="../generalized-anxiety-disorder/thumb.webp" width="640" height="98" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Generalized Anxiety Disorder <span class="abbr">GAD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li><li class="mini"><a href="../major-depressive-disorder/"><span class="mini-map"><img src="../major-depressive-disorder/thumb.webp" width="302" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Major Depressive Disorder <span class="abbr">MDD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li><li class="mini"><a href="../obsessive-compulsive-disorder/"><span class="mini-map"><img src="../obsessive-compulsive-disorder/thumb.webp" width="382" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Obsessive-Compulsive Disorder <span class="abbr">OCD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li><li class="mini"><a href="../post-traumatic-stress-disorder/"><span class="mini-map"><img src="../post-traumatic-stress-disorder/thumb.webp" width="640" height="322" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Post-Traumatic Stress Disorder <span class="abbr">PTSD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li><li class="mini"><a href="../premenstrual-dysphoric-disorder/"><span class="mini-map"><img src="../premenstrual-dysphoric-disorder/thumb.webp" width="588" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Premenstrual Dysphoric Disorder <span class="abbr">PMDD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li></ul>
+      <ul class="minis"><li class="mini"><a href="../anorexia-nervosa/"><span class="mini-map"><img src="../anorexia-nervosa/thumb.webp" width="280" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Anorexia Nervosa <span class="abbr">AN</span></span><span class="mini-cat">Psychosis, neurodevelopment &amp; eating disorders</span></a></li><li class="mini"><a href="../schizophrenia/"><span class="mini-map"><img src="../schizophrenia/thumb.webp" width="640" height="119" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Schizophrenia <span class="abbr">SCZ</span></span><span class="mini-cat">Psychosis, neurodevelopment &amp; eating disorders</span></a></li><li class="mini"><a href="../bipolar-disorder/"><span class="mini-map"><img src="../bipolar-disorder/thumb.webp" width="322" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Bipolar Disorder <span class="abbr">BD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li><li class="mini"><a href="../generalized-anxiety-disorder/"><span class="mini-map"><img src="../generalized-anxiety-disorder/thumb.webp" width="640" height="98" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Generalized Anxiety Disorder <span class="abbr">GAD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li><li class="mini"><a href="../major-depressive-disorder/"><span class="mini-map"><img src="../major-depressive-disorder/thumb.webp" width="302" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Major Depressive Disorder <span class="abbr">MDD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li><li class="mini"><a href="../obsessive-compulsive-disorder/"><span class="mini-map"><img src="../obsessive-compulsive-disorder/thumb.webp" width="382" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Obsessive-Compulsive Disorder <span class="abbr">OCD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li><li class="mini"><a href="../post-traumatic-stress-disorder/"><span class="mini-map"><img src="../post-traumatic-stress-disorder/thumb.webp" width="640" height="322" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Post-Traumatic Stress Disorder <span class="abbr">PTSD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li><li class="mini"><a href="../premenstrual-dysphoric-disorder/"><span class="mini-map"><img src="../premenstrual-dysphoric-disorder/thumb.webp" width="588" height="400" loading="lazy" decoding="async" alt=""></span><span class="mini-name">Premenstrual Dysphoric Disorder <span class="abbr">PMDD</span></span><span class="mini-cat">Mood, anxiety &amp; trauma</span></a></li></ul>
     </section>
   </div>
   <div class="wrap">
@@ -139,14 +155,17 @@ shiny::runApp(&quot;adhd_shiny_app.R&quot;)</code></pre>
     </div>
     <div class="foot-note">
       <h2>Use with care</h2>
-      <p>These are educational and research models. They are built from published literature
-      and trial data but have not been independently validated, and must not be used for
-      clinical decisions, prescribing or regulatory submissions.</p>
+      <p>These are educational and research models, written by an AI agent from published
+      literature and trial data. They are being re-checked one by one by the same kind of agent,
+      not by independent experts, and must not be used for clinical decisions, prescribing or
+      regulatory submissions.</p>
     </div>
     <ul class="foot-links">
       <li><a href="../../models/">All models</a></li>
       <li><a href="../../areas/">Therapeutic areas</a></li>
       <li><a href="../../a-z/">A–Z index</a></li>
+      <li><a href="../../validation/">Validation log</a></li>
+      <li><a href="../../about/">About PIPET MPS</a></li>
       <li><a href="https://pipetmps.com/">pipetmps.com</a></li>
       <li><a href="https://github.com/pipetcpt/qsp">Source on GitHub</a></li>
       <li><a href="../../models.json">Catalogue as JSON</a></li>
