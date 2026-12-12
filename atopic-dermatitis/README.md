@@ -2,186 +2,117 @@
 
 [![AD QSP Map](ad_qsp_model.png)](ad_qsp_model.svg)
 
-> **Click the image above** to open the full-resolution SVG mechanistic map.
+> Click the image to open the full-resolution SVG mechanistic map.
+
+**Status: validated v2 (2026-12-12).** v1 never compiled and, once patched, had no steady state; the model was rebuilt.
+See [`ad_validation_report.md`](ad_validation_report.md) for what was found, what changed and the full check list
+(50/65 checks pass; 12/13 fitted, 34/48 held-out).
 
 ---
 
-## Disease Overview
+## Disease overview · 질환 개요
 
-**Atopic dermatitis (AD)** is the most prevalent chronic inflammatory skin disease, affecting ~15–20% of children and ~5–10% of adults worldwide. It is characterized by:
+Atopic dermatitis is the most common chronic inflammatory skin disease (~15-20 % of children, ~5-10 % of adults).
+It combines an **epidermal barrier defect** (filaggrin loss, TEWL ↑, S. aureus colonisation), **type-2 immune
+activation** (TSLP/IL-33 → ILC2 and Th2 → IL-4/IL-13 → STAT6), variable **Th22/Th17/Th1** activity, and an
+**itch-scratch cycle** driven by IL-31, neuronal IL-4Rα/JAK1 signalling and nerve remodelling.
+IL-4 and IL-13 share the IL-4Rα chain, the target of dupilumab; IL-13 dominates in lesional skin.
 
-- **Epidermal barrier dysfunction** (FLG mutation → TEWL↑, pH↑, allergen penetration)
-- **Th2-skewed immune activation** (IL-4, IL-13, IL-31, IgE, TARC/CCL17)
-- **Chronic pruritus** (itch-scratch cycle via IL-31Ra, TRPV1, DRG neurons)
-- **Comorbidities** (atopic march: asthma, allergic rhinitis, food allergy; anxiety/depression)
-
-The pathology involves innate alarmins (TSLP, IL-33, IL-25) activating ILC2 and dendritic cells, which drive Th2 differentiation via GATA-3/STAT6 signaling. IL-4/IL-13 co-signal through the shared IL-4Rα chain — the therapeutic target of dupilumab.
-
----
-
-## Model Files
-
-| File | Description |
-|------|-------------|
-| [`ad_qsp_model.dot`](ad_qsp_model.dot) | Graphviz mechanistic map source (130+ nodes, 13 clusters) |
-| [`ad_qsp_model.svg`](ad_qsp_model.svg) | Rendered vector diagram (interactive) |
-| [`ad_qsp_model.png`](ad_qsp_model.png) | Rendered raster image (150 dpi) |
-| [`ad_mrgsolve_model.R`](ad_mrgsolve_model.R) | mrgsolve ODE model (R) — PK/PD/disease dynamics |
-| [`ad_shiny_app.R`](ad_shiny_app.R) | Shiny interactive dashboard (6 tabs) |
-| [`ad_references.md`](ad_references.md) | 52 PubMed references, categorized |
+아토피 피부염은 피부 장벽 결함, 제2형 면역(IL-4/IL-13), 비제2형 축(IL-22/IL-17), 그리고 가려움-긁기 순환이 서로
+증폭하는 만성 염증성 피부질환입니다.
 
 ---
 
-## Mechanistic Map Structure (13 Clusters)
+## Files
 
-| Cluster | Contents | Nodes |
-|---------|----------|-------|
-| 1. Environmental & Genetic Triggers | Allergens, microbiome, FLG/SPINK5 mutations, UV | 8 |
-| 2. Epidermal Barrier | FLG, ceramides, CLDN1, TEWL, pH, KLK5 | 11 |
-| 3. Innate Immunity & Alarmins | TSLP, IL-25, IL-33, ILC2, mast cells, DC | 14 |
-| 4. Th2 Adaptive Immunity | IL-4, IL-13, IL-31, STAT6, JAK1/2, IgE, TARC | 20 |
-| 5. Eosinophil / Mast Cell Effectors | IL-5, ECP, MBP, PGD2, leukotrienes | 10 |
-| 6. Th1 / Th17 / Th22 Counter-Regulation | IFN-γ, IL-17A, IL-22, Treg, TGF-β | 10 |
-| 7. Pruritus Neural Pathway | IL-31Ra, TRPV1, TRPA1, DRG neuron, NRS | 13 |
-| 8. Keratinocyte Inflammatory Responses | TSLP-KC, CCL27, CXCL10, IL-36 | 10 |
-| 9. Biologic PK | Dupilumab, tralokinumab, lebrikizumab, nemolizumab | 10 |
-| 10. JAK Inhibitor PK | Upadacitinib, abrocitinib, baricitinib, deucravacitinib | 10 |
-| 11. Drug PD Effects | RO, pSTAT6 inhibition, TARC/eosinophil reduction | 11 |
-| 12. Clinical Endpoints | EASI, IGA, SCORAD, NRS, DLQI, POEM | 14 |
-| 13. Comorbidities | Atopic march, anxiety/depression, CardioRisk | 10 |
-
-**Total: 130+ nodes, 200+ directed edges**
+| File | Content |
+|------|---------|
+| [`ad_qsp_model.dot`](ad_qsp_model.dot) / [`.svg`](ad_qsp_model.svg) / [`.png`](ad_qsp_model.png) | Mechanistic map: 115 nodes, 14 clusters, tee arrowheads for inhibition, ODE states outlined |
+| [`ad_mrgsolve_model.R`](ad_mrgsolve_model.R) | mrgsolve model v2 (30 ODE states, days), virtual-trial functions, `ad_fit()`, `ad_validate()` |
+| [`ad_shiny_app.R`](ad_shiny_app.R) | Shiny dashboard (9 tabs), sources the model file |
+| [`ad_references.md`](ad_references.md) | 61 PubMed references, all PMIDs verified, with how each is used |
+| [`ad_validation_report.md`](ad_validation_report.md) | Validation report (2026-12-12) |
+| [`ad_calibration.csv`](ad_calibration.csv) | 65 fitted / held-out / structural checks |
+| [`ad_scenarios.csv`](ad_scenarios.csv) | 12 scenarios for a typical patient |
+| [`ad_validation_output.txt`](ad_validation_output.txt) | Console output of `Rscript ad_mrgsolve_model.R` |
 
 ---
 
-## mrgsolve ODE Model (20 Compartments)
+## Model structure (v2)
 
-### Drug PK Compartments
+**PK / effect site (17 states).** Dupilumab: SC depot, central, peripheral, linear + Michaelis–Menten elimination,
+skin effect site (trough 71 mg/L at 300 mg Q2W; label 73). Tralokinumab, lebrikizumab, nemolizumab: SC depot,
+central, effect site (label CL/V/F). Upadacitinib (CL/F 45.5 L/h) and abrocitinib (t½ 3.5 h): gut and plasma.
 
-| Drug | Model | Key Parameters |
-|------|-------|----------------|
-| Dupilumab | 2-cmt SC mAb | CL=0.21 L/day, V1=3.5 L, t½≈21d, F_SC=64% |
-| Upadacitinib | 1-cmt oral | CL/F=38 L/day, Vd=166 L, t½≈8h |
-| Nemolizumab | 1-cmt SC mAb | CL=0.15 L/day, V1=3.8 L, t½≈22d |
+**Disease (13 states).** Barrier integrity, S. aureus, alarmins, ILC2, skin Th2, Th22/Th17/Th1, lesional
+inflammation, itch drive, TARC, IgE plasma cells, blood eosinophils, emollient/placebo effect, TCS effect.
+EASI = EASI0 × lesional inflammation; NRS = NRS0 × itch drive; TEWL, FLG, IgE, TARC, eosinophils derived.
+The untreated patient is an exact fixed point; loop gains < 1, so disease relapses after withdrawal.
 
-### Disease Dynamics Compartments
+**Patient heterogeneity.** φ, the share of lesional drive that is IL-4/IL-13 dependent, varies between patients
+(population mean 0.33). The rest is reached by JAK1 inhibitors and TCS but not by IL-4Rα or IL-13 antibodies,
+which is why JAK inhibitors produce higher response rates.
 
-| State Variable | Description | Calibration Source |
-|---------------|-------------|-------------------|
-| `Rfree` / `RC` | Free/bound IL-4Rα receptor (nM) | Kovalenko et al. 2016 (PK TMDD) |
-| `pSTAT6` | Phosphorylated STAT6 (AU) | Hamilton et al. 2014 |
-| `Th2` | Th2 cell index (skin AU) | Guttman-Yassky et al. 2019 |
-| `ILC2` | ILC2 activation index | Kim et al. 2013 |
-| `TARC` | TARC/CCL17 plasma (pg/mL) | Normal <450, AD 3000-8000 |
-| `Eos_blood` | Blood eosinophil count (/µL) | Normal 100-500, AD 350+ |
-| `IgE` | Total IgE (IU/mL) | AD baseline: 1000-5000 |
-| `IL31` | IL-31 skin/plasma (pg/mL) | Baseline 45 pg/mL |
-| `FLG` | Filaggrin expression (relative) | Normal=1.0, AD≈0.40 |
-| `TEWL` | Trans-epidermal water loss | Normal <10, AD 20-40 g/m²/h |
-| `SkinInfl` | Composite inflammation index | Maps to EASI |
-| `EASI` | Eczema Area & Severity Index | Calibrated to SOLO-1/2 data |
+**Virtual trials.** `ad_make_pop()` draws a phase 3 population (observed EASI ≥ 16 at enrolment, visit noise,
+per-patient placebo effect and drug potency); `ad_trial()` returns EASI-75/90, IGA 0/1 (≈ EASI ≤ 5.95),
+itch ≥4-point response and biomarker changes.
 
-### Treatment Scenarios (6 Scenarios)
+## Treatment scenarios (typical patient: EASI 30, φ 0.33)
 
-| # | Scenario | Drug(s) | Key PD Mechanism |
-|---|---------|---------|-----------------|
-| 1 | No Treatment | — | Natural Th2 progression |
-| 2 | TCS Only | Topical CS | STAT6 partial inhibition (+35%) |
-| 3 | Dupilumab Q2W | 600mg load → 300mg Q2W | IL-4Rα blockade, RO >85% |
-| 4 | Upadacitinib 30mg QD | 30mg daily | JAK1 inhibition >90%, broad cytokine block |
-| 5 | Nemolizumab Q4W | 60mg Q4W SC | IL-31Ra blockade, rapid itch |
-| 6 | Dupilumab + TCS | 300mg Q2W + TCS | Additive STAT6 inhibition |
+| # | Scenario | EASI wk 16 | EASI wk 52 | NRS wk 16 |
+|---|----------|-----------:|-----------:|----------:|
+| 1 | Untreated | 30.0 | 30.0 | 7.3 |
+| 2 | Emollient / placebo context | 19.3 | 18.6 | 5.6 |
+| 3 | Topical corticosteroid | 12.5 | 12.1 | 5.4 |
+| 4 | Dupilumab 300 mg Q2W | 8.6 | 8.4 | 3.7 |
+| 5 | Dupilumab Q2W + TCS | 6.5 | 6.3 | 3.7 |
+| 6 | Tralokinumab 300 mg Q2W | 11.8 | 11.0 | 4.9 |
+| 7 | Lebrikizumab 250 mg Q2W | 10.3 | 9.7 | 4.8 |
+| 8 | Nemolizumab 30 mg Q4W + TCS | 10.7 | 10.3 | 3.6 |
+| 9 | Upadacitinib 15 mg QD | 6.1 | 5.5 | 3.1 |
+| 10 | Upadacitinib 30 mg QD | 4.1 | 3.7 | 2.6 |
+| 11 | Abrocitinib 200 mg QD | 6.1 | 5.6 | 3.1 |
+| 12 | Dupilumab for 16 weeks, then stopped | 8.6 | 17.0 | 3.7 |
 
-### Simulated Response Endpoints at Week 16 (Model)
+## Calibration highlights (virtual phase 3 trials)
 
-| Scenario | EASI | NRS | EASI-75 | IGA 0/1 | TARC Δ% |
-|---------|------|-----|---------|---------|---------|
-| No Treatment | ~28 | ~9.5 | 0% | 0% | ~0% |
-| TCS Only | ~21 | ~7 | 5% | 10% | ~-20% |
-| Dupilumab Q2W | ~10 | ~5.5 | 45% | 35% | ~-70% |
-| Upadacitinib 30mg | ~8 | ~4.0 | 55% | 42% | ~-65% |
-| Nemolizumab Q4W | ~22 | ~4.5 | 8% | 12% | ~-15% |
-| Dupilumab + TCS | ~7 | ~5.0 | 60% | 50% | ~-75% |
+| Trial | Endpoint | Model | Observed | Use |
+|-------|----------|------:|---------:|-----|
+| SOLO 1/2 | Dupilumab Q2W EASI-75 wk 16 | 50.8 % | 51 / 44 % | fitted |
+| SOLO 1/2 | Dupilumab QW EASI-75 | 52.3 % | 52 / 48 % | held out |
+| SOLO 1/2 | Dupilumab itch ≥ 4 points | 42.3 % | 41 / 36 % | held out |
+| CHRONOS | Dupilumab + TCS EASI-75 | 64.2 % | 69 % | held out |
+| Measure Up 1/2 | Upadacitinib 30 mg EASI-75 | 81.3 % | 80 / 73 % | held out (just above range) |
+| Heads Up | Upadacitinib 30 mg EASI-75 at week 2 | 41.5 % | 43.7 % | held out |
+| JADE MONO-1/2 | Abrocitinib 100 mg EASI-75 wk 12 | 48.5 % | 40 / 44.5 % | held out |
+| ECZTRA 1/2 | Tralokinumab EASI-75 | 31.8 % | 25.0 / 33.2 % | fitted |
+| ADvocate 1/2 | Lebrikizumab EASI-75 | 40 % | 58.8 / 52.1 % | held out — **miss** |
+| SOLO-CONTINUE | EASI-75 kept 36 wk after stopping | 34.3 % | 30.4 % | held out |
+| Hamilton 2021 | Dupilumab TARC change wk 16 | −77 % | −25 to −89 % | held out |
 
-*Model-predicted values; clinical trial values (SOLO-1/2, Rising Up) used for calibration.*
+Known misses: IGA for JAK-inhibitor and TCS arms (IGA is an EASI cut-off), lebrikizumab (cannot exceed dupilumab
+in the model), nemolizumab itch at 0.5-2 mg/kg (−49 vs −60 %), ARCADIA absolute rates (cross-trial placebo),
+Heads Up dupilumab arm and week-1 itch, SOLO-CONTINUE Q8W. Details in the validation report.
 
----
+## Shiny app — 9 tabs
 
-## Shiny App — 6 Interactive Tabs
+Patient profile · PK (concentrations and target engagement) · Immune PD (Th2, ILC2, alarmins, barrier,
+S. aureus, signals) · Clinical endpoints (EASI, NRS, TEWL, severity band) · Scenario comparison · Biomarkers
+(TARC, IgE, eosinophils, FLG) · Virtual trial (active vs placebo, EASI-75/90, IGA, itch) · Calibration · About.
 
-| Tab | Content |
-|-----|---------|
-| 1. Patient Profile | Disease severity sliders (EASI, IgE, Eos, TARC, BSA), AD subtype, comorbidities |
-| 2. Drug PK Profiles | Dupilumab Cp, IL-4Rα RO%, Upadacitinib Cp, JAK1 inhibition % |
-| 3. PD Biomarkers | TARC, eosinophil, IL-31, IgE, pSTAT6 time courses |
-| 4. Clinical Endpoints | EASI, IGA, NRS itch, EASI-75/90 response bars, data table |
-| 5. Scenario Comparison | Multi-arm overlay: EASI, NRS, TARC with summary table |
-| 6. Barrier & Pruritus | FLG expression, TEWL, itch-inflammation feedback loop |
-
----
-
-## Key Biological Insights
-
-### Dupilumab Mechanism
-- Blocks **shared IL-4Rα chain** → inhibits both IL-4 and IL-13 signaling simultaneously
-- Downstream effects: pSTAT6↓ → TARC↓, FLG↑, IgE↓ (slow), eosinophil normalization
-- Transient eosinophilia early (~4-8 weeks) before long-term reduction
-- Ocular comorbidity (conjunctivitis ~15%) — mechanism under investigation (IL-13 suppression in conjunctiva)
-
-### Upadacitinib (JAK1 Inhibitor)
-- Broadest cytokine inhibition profile: TSLP, IL-4, IL-13, IL-31, IFN-γ all use JAK1
-- Fastest itch improvement in head-to-head trials (Heads Up: upadacitinib > dupilumab at Wk 16)
-- Concerns: herpes zoster reactivation, platelet changes, lipid effects (JAK2 off-target)
-
-### Nemolizumab (Anti-IL-31Ra)
-- **Itch-selective** biologic — does not significantly impact EASI at standard doses
-- Rapid NRS improvement (within 2 weeks) without broad anti-inflammatory effect
-- Best used in itch-predominant AD phenotype
-
-### Epidermal Barrier Recovery
-- FLG suppression by STAT6 creates a vicious cycle: barrier defect → more Th2 sensitization
-- Dupilumab restores FLG expression via STAT6 inhibition within 4-8 weeks
-- TEWL normalization is a delayed but objective marker of barrier recovery
-
----
-
-## References Summary
-
-| Category | Count |
-|---------|-------|
-| Epidemiology & burden | 4 |
-| Epidermal barrier & FLG | 5 |
-| Innate immunity & alarmins | 7 |
-| IL-4/IL-13/STAT6 signaling | 4 |
-| IL-31 & pruritus | 4 |
-| Dupilumab clinical trials | 4 |
-| Dupilumab PK/PD modeling | 2 |
-| Tralokinumab | 2 |
-| Lebrikizumab | 2 |
-| Nemolizumab | 2 |
-| JAK inhibitors | 4 |
-| TARC & biomarkers | 3 |
-| QSP & mathematical modeling | 4 |
-| mrgsolve tools | 2 |
-| Scoring systems | 3 |
-| **Total** | **52** |
-
----
-
-## Installation & Usage
+## Usage
 
 ```r
-# Required R packages
-install.packages(c("mrgsolve", "dplyr", "ggplot2", "tidyr", "purrr",
-                   "shiny", "shinydashboard", "DT", "plotly"))
-
-# Run mrgsolve simulation
-source("ad_mrgsolve_model.R")
-
-# Launch Shiny app
-shiny::runApp("ad_shiny_app.R")
+install.packages(c("mrgsolve", "dplyr", "ggplot2", "shiny"))
+source("ad_mrgsolve_model.R")                 # defines the model and functions only
+o <- ad_run(list(EASI0 = 30), list(ad_std("dup_q2w")), days = 112)
+pop <- ad_make_pop(400)
+ad_summ(ad_trial(pop, list(ad_std("upa15")), obs = c(0, 112)), 112)
 ```
 
----
+```bash
+Rscript ad_mrgsolve_model.R                   # scenarios + 65 checks (~30 s)
+Rscript -e 'shiny::runApp("ad_shiny_app.R")'
+```
 
-*Model developed as part of the QSP Disease Model Library. Parameters calibrated from published clinical trial data (SOLO-1/2, ECZTRA-1/2/3, Rising Up, JADE MONO-1/2).*
+*Research and teaching model; not for clinical decision making.*

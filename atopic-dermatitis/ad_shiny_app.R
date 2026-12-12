@@ -1,864 +1,321 @@
 ## =============================================================================
-## Atopic Dermatitis QSP — Interactive Shiny Application
-## =============================================================================
-## Tabs:
-##  1. Patient Profile & Disease Severity Configuration
-##  2. Drug PK Profiles (Dupilumab / Upadacitinib / Nemolizumab)
-##  3. PD Biomarkers (TARC, Eosinophils, IL-31, IgE, STAT6)
-##  4. Clinical Endpoints (EASI, IGA, NRS itch)
-##  5. Treatment Scenario Comparison
-##  6. Epidermal Barrier & Pruritus Deep Dive
+## Atopic Dermatitis (AD) — Shiny dashboard, v2
+## 아토피 피부염 인터랙티브 QSP 대시보드
+##
+## Sources ad_mrgsolve_model.R (single source of truth; v1 embedded a second,
+## different copy of the model that could not compile and needed
+## shinydashboard, plotly and DT).
+## Run:  shiny::runApp("ad_shiny_app.R")   or
+##       Rscript -e 'shiny::runApp("ad_shiny_app.R", port = 8080)'
+## Tabs: Patient profile · PK · Immune PD · Clinical endpoints · Scenario
+##       comparison · Biomarkers · Virtual trial · Calibration · About
 ## =============================================================================
 
 library(shiny)
-library(shinydashboard)
-library(mrgsolve)
-library(dplyr)
 library(ggplot2)
-library(tidyr)
-library(purrr)
-library(DT)
-library(plotly)
+library(dplyr)
 
-## ---------------------------------------------------------------------------
-## Inline mrgsolve model
-## ---------------------------------------------------------------------------
-
-ad_model_code <- '
-$PARAM @annotated
-  KA_DUP    : 0.12  : /day  : SC absorption dupilumab
-  CL_DUP    : 0.21  : L/day : Clearance dupilumab
-  V1_DUP    : 3.5   : L     : Central volume
-  V2_DUP    : 4.2   : L     : Peripheral volume
-  Q_DUP     : 0.8   : L/day : Inter-compartmental Q
-  F_SC_DUP  : 0.64  :       : SC bioavailability
-  MW_DUP    : 148000: g/mol : Dupilumab MW
-  Kd_IL4Ra  : 0.027 : nM   : KD for IL-4Ra
-  Rtot_IL4Ra: 2.5   : nM   : Total IL-4Ra
-  kon_IL4Ra : 0.26  :/nM/d : on-rate
-  koff_IL4Ra: 0.007 : /day : off-rate
-  kSTAT6_in : 0.5   : /day : pSTAT6 induction
-  kSTAT6_out: 0.8   : /day : pSTAT6 elimination
-  EC50_STAT6: 0.45  :      : EC50 RO for STAT6 inhibition
-  Emax_STAT6: 0.95  :      : Emax STAT6 inhibition
-  KA_UPA    : 3.2   : /day : UPA oral absorption
-  CL_UPA    : 38.0  : L/day: UPA clearance
-  Vd_UPA    : 166   : L    : UPA volume
-  F_UPA     : 0.79  :      : UPA bioavailability
-  IC50_JAK1 : 0.045 : ng/mL: JAK1 IC50
-  Imax_JAK1 : 0.97  :      : JAK1 Imax
-  KA_NEMO   : 0.09  : /day : Nemolizumab absorption
-  CL_NEMO   : 0.15  : L/day: Nemolizumab clearance
-  V1_NEMO   : 3.8   : L    : Nemolizumab volume
-  F_SC_NEMO : 0.72  :      : Nemolizumab bioavailability
-  IL31_base : 45.0  :pg/mL : Baseline IL-31
-  kIL31_prod: 0.18  : /day : IL-31 production
-  kIL31_deg : 0.22  : /day : IL-31 degradation
-  kTh2_in   : 8.5   : /day : Th2 influx
-  kTh2_out  : 0.09  : /day : Th2 efflux
-  kTARC_in  : 2.0   : /day : TARC production
-  kTARC_out : 0.35  : /day : TARC clearance
-  kILC2_in  : 3.0   : /day : ILC2 activation
-  kILC2_out : 0.12  : /day : ILC2 deactivation
-  kEos_in   : 25.0  :c/uL/d: Eos production
-  kEos_out  : 0.07  : /day : Eos clearance
-  kIgE_in   : 0.05  : /day : IgE production
-  kIgE_out  : 0.005 : /day : IgE catabolism
-  kFLG_rest : 0.02  : /day : FLG restoration
-  kFLG_sup  : 0.04  : /day : STAT6 FLG suppression
-  kInfl_prod: 0.8   : /day : Inflammation production
-  kInfl_elim: 0.15  : /day : Inflammation resolution
-  kEASI_resp: 0.10  : /day : EASI response rate
-  EASI_base : 29.0  :      : Baseline EASI
-  EASI_min  : 0.5   :      : Minimum EASI
-  TEWL_base : 25.0  :g/m2/h: Baseline TEWL
-  TEWL_norm : 8.0   :g/m2/h: Normal TEWL
-  TCS_effect: 0.0   :      : TCS additional STAT6 inh.
-
-$CMT DUP_SC DUP_C DUP_P Rfree RC pSTAT6 UPA_GI UPA_C NEMO_SC NEMO_C
-     IL31 Th2 TARC ILC2 Eos_blood IgE FLG TEWL SkinInfl EASI
-
-$INIT DUP_SC=0 DUP_C=0 DUP_P=0 Rfree=2.5 RC=0 pSTAT6=100
-      UPA_GI=0 UPA_C=0 NEMO_SC=0 NEMO_C=0 IL31=45 Th2=100
-      TARC=3500 ILC2=50 Eos_blood=350 IgE=2000 FLG=0.40
-      TEWL=25 SkinInfl=100 EASI=29
-
-$ODE
-  dxdt_DUP_SC = -KA_DUP * DUP_SC;
-  double Cp_dup = DUP_C / V1_DUP;
-  dxdt_DUP_C = KA_DUP * DUP_SC * F_SC_DUP
-               - (CL_DUP/V1_DUP)*DUP_C - (Q_DUP/V1_DUP)*DUP_C
-               + (Q_DUP/V2_DUP)*DUP_P;
-  dxdt_DUP_P = (Q_DUP/V1_DUP)*DUP_C - (Q_DUP/V2_DUP)*DUP_P;
-  double Cp_dup_nM = (Cp_dup * 1000.0)/MW_DUP * 1e6;
-  dxdt_Rfree = koff_IL4Ra*RC - kon_IL4Ra*Rfree*Cp_dup_nM;
-  dxdt_RC    = kon_IL4Ra*Rfree*Cp_dup_nM - koff_IL4Ra*RC;
-  double RO  = RC/(Rtot_IL4Ra + 1e-10);
-  double Cp_upa_ng = (UPA_C/Vd_UPA)*1000.0;
-  double JAK1_inh = Imax_JAK1*Cp_upa_ng/(IC50_JAK1+Cp_upa_ng+1e-10);
-  double STAT6_inh = 1.0-(1.0-Emax_STAT6*RO/(EC50_STAT6+RO+1e-10))
-                     *(1.0-JAK1_inh)*(1.0-TCS_effect);
-  if(STAT6_inh>0.99) STAT6_inh=0.99;
-  dxdt_pSTAT6 = kSTAT6_in*(1.0-STAT6_inh)*100.0 - kSTAT6_out*pSTAT6;
-  dxdt_UPA_GI = -KA_UPA * UPA_GI;
-  dxdt_UPA_C  = KA_UPA*F_UPA*UPA_GI - (CL_UPA/Vd_UPA)*UPA_C;
-  dxdt_NEMO_SC = -KA_NEMO * NEMO_SC;
-  double Cp_nemo = NEMO_C/V1_NEMO;
-  dxdt_NEMO_C  = KA_NEMO*F_SC_NEMO*NEMO_SC - (CL_NEMO/V1_NEMO)*NEMO_C;
-  double RO_NEMO = Cp_nemo/(Cp_nemo + 0.015);
-  double IL31_block = RO_NEMO*0.85 + JAK1_inh*0.60;
-  if(IL31_block>0.95) IL31_block=0.95;
-  double ILC2_dr = ILC2/50.0; double Th2_dr = Th2/100.0;
-  dxdt_IL31 = kIL31_prod*(Th2_dr*0.7+ILC2_dr*0.3)*45.0*(1.0-IL31_block) - kIL31_deg*IL31;
-  dxdt_ILC2 = kILC2_in*(1.0-JAK1_inh*0.5)*50.0/(1.0+ILC2/50.0) - kILC2_out*ILC2;
-  dxdt_Th2  = kTh2_in*(TARC/3500.0)*(1.0-STAT6_inh*0.7) - kTh2_out*Th2;
-  dxdt_TARC = kTARC_in*(pSTAT6/100.0)*3500.0 - kTARC_out*TARC;
-  double IL5eq = Th2_dr*ILC2_dr;
-  dxdt_Eos_blood = kEos_in*IL5eq*(1.0-STAT6_inh*0.8) - kEos_out*Eos_blood;
-  dxdt_IgE  = kIgE_in*(Th2_dr)*(1.0-STAT6_inh*0.6)*2000.0 - kIgE_out*IgE;
-  dxdt_FLG  = kFLG_rest*(1.0-FLG) - kFLG_sup*(pSTAT6/100.0)*FLG;
-  double TEWL_tgt = 8.0+(25.0-8.0)*(1.0-FLG)/0.60;
-  dxdt_TEWL = 0.15*(TEWL_tgt-TEWL);
-  double Infl_dr = Th2_dr*(pSTAT6/100.0)*(Eos_blood/350.0);
-  dxdt_SkinInfl = kInfl_prod*Infl_dr*100.0 - kInfl_elim*SkinInfl;
-  dxdt_EASI = kEASI_resp*(EASI_min+(EASI_base-EASI_min)*(SkinInfl/100.0)-EASI);
-
-$TABLE
-  double RO_pct = RC/(Rtot_IL4Ra+1e-10)*100.0;
-  double JAK1pct = Imax_JAK1*(UPA_C/Vd_UPA*1000.0)/(IC50_JAK1+UPA_C/Vd_UPA*1000.0+1e-10)*100.0;
-  double itch_raw = 10.0*(IL31/45.0)*(1.0-NEMO_C/(NEMO_C+0.015*3.8)*0.85);
-  double NRS = itch_raw*(1.0-JAK1pct/100.0*0.7);
-  if(NRS<0.2) NRS=0.2; if(NRS>10.0) NRS=10.0;
-  double IGA = (EASI>21)?4:(EASI>14)?3:(EASI>7)?2:(EASI>2)?1:0;
-  double EASI75 = (EASI<=EASI_base*0.25)?1.0:0.0;
-  capture RO_pct, JAK1pct, NRS, IGA, EASI75, TARC, Eos_blood, IgE, IL31, FLG, TEWL
-$CAPTURE EASI NRS IGA RO_pct JAK1pct
-'
-
-ad_mod <<- mcode("ad_shiny", ad_model_code, quiet = TRUE)
-
-## ---------------------------------------------------------------------------
-## Helper: run single simulation
-## ---------------------------------------------------------------------------
-
-run_sim <- function(params_list, dosing_ev, sim_days = 364) {
-  base_params <- list(
-    KA_DUP=0.12, CL_DUP=0.21, V1_DUP=3.5, V2_DUP=4.2, Q_DUP=0.8, F_SC_DUP=0.64,
-    MW_DUP=148000, Kd_IL4Ra=0.027, Rtot_IL4Ra=2.5, kon_IL4Ra=0.26, koff_IL4Ra=0.007,
-    kSTAT6_in=0.5, kSTAT6_out=0.8, EC50_STAT6=0.45, Emax_STAT6=0.95,
-    KA_UPA=3.2, CL_UPA=38.0, Vd_UPA=166, F_UPA=0.79, IC50_JAK1=0.045, Imax_JAK1=0.97,
-    KA_NEMO=0.09, CL_NEMO=0.15, V1_NEMO=3.8, F_SC_NEMO=0.72,
-    IL31_base=45, kIL31_prod=0.18, kIL31_deg=0.22,
-    kTh2_in=8.5, kTh2_out=0.09, kTARC_in=2.0, kTARC_out=0.35,
-    kILC2_in=3.0, kILC2_out=0.12, kEos_in=25.0, kEos_out=0.07,
-    kIgE_in=0.05, kIgE_out=0.005, kFLG_rest=0.02, kFLG_sup=0.04,
-    kInfl_prod=0.8, kInfl_elim=0.15, kEASI_resp=0.10,
-    EASI_base=29, EASI_min=0.5, TEWL_base=25, TEWL_norm=8, TCS_effect=0
-  )
-  final_params <- modifyList(base_params, params_list)
-  m <- do.call(param, c(list(ad_mod), final_params))
-  if (!is.null(dosing_ev)) {
-    out <- m %>% ev(dosing_ev) %>% mrgsim(delta=1, end=sim_days)
-  } else {
-    out <- m %>% mrgsim(delta=1, end=sim_days)
-  }
-  as_tibble(out)
+.ad_dir <- local({
+  f <- tryCatch(normalizePath(sys.frame(1)$ofile), error = function(e) NULL)
+  if (!is.null(f)) dirname(f) else getwd()
+})
+if (!exists("ad_run")) {
+  mf <- file.path(.ad_dir, "ad_mrgsolve_model.R")
+  if (!file.exists(mf)) mf <- "ad_mrgsolve_model.R"
+  source(mf, local = FALSE)
 }
 
-## ---------------------------------------------------------------------------
-## UI
-## ---------------------------------------------------------------------------
+theme_ad <- theme_bw(base_size = 12) + theme(legend.position = "bottom")
+pal2 <- c("Untreated" = "#9E3D3D", "Treated" = "#1F6FB2")
 
-ui <- dashboardPage(
-  skin = "purple",
+drug_choices <- c(
+  "None" = "none",
+  "Dupilumab 600 mg then 300 mg Q2W" = "dup_q2w",
+  "Dupilumab 600 mg then 300 mg QW" = "dup_qw",
+  "Dupilumab 300 mg Q4W (no load)" = "dup_q4w",
+  "Tralokinumab 600 mg then 300 mg Q2W" = "tra_q2w",
+  "Lebrikizumab 500 mg x2 then 250 mg Q2W" = "leb_q2w",
+  "Nemolizumab 60 mg then 30 mg Q4W" = "nem_q4w",
+  "Upadacitinib 15 mg QD" = "upa15",
+  "Upadacitinib 30 mg QD" = "upa30",
+  "Abrocitinib 100 mg QD" = "abr100",
+  "Abrocitinib 200 mg QD" = "abr200")
 
-  dashboardHeader(
-    title = "AD QSP Model",
-    titleWidth = 260
-  ),
+ui <- navbarPage(
+  title = "Atopic dermatitis QSP (v2)",
+  id = "tabs",
+  header = tags$div(style = "padding:0 15px;", tags$small(
+    "Model v2 (validated 2026-12-12). Every output is simulated by ad_mrgsolve_model.R; ",
+    "fitted and held-out trial checks are listed in the Calibration tab.")),
 
-  dashboardSidebar(
-    width = 260,
-    sidebarMenu(
-      menuItem("Patient Profile",      tabName = "tab_patient",  icon = icon("user")),
-      menuItem("Drug PK Profiles",     tabName = "tab_pk",       icon = icon("pills")),
-      menuItem("PD Biomarkers",        tabName = "tab_pd",       icon = icon("vial")),
-      menuItem("Clinical Endpoints",   tabName = "tab_endpoints",icon = icon("chart-line")),
-      menuItem("Scenario Comparison",  tabName = "tab_compare",  icon = icon("layer-group")),
-      menuItem("Barrier & Pruritus",   tabName = "tab_barrier",  icon = icon("allergies"))
-    ),
+  tabPanel("1 Patient profile",
+    sidebarLayout(
+      sidebarPanel(width = 3,
+        h4("Patient (untreated baseline)"),
+        numericInput("easi0", "EASI (0-72)", 30, 1, 72, 1),
+        numericInput("nrs0", "Peak-pruritus NRS (0-10)", 7.3, 0, 10, 0.1),
+        sliderInput("phi", "Type-2 share of lesional drive (PHI)", 0.05, 0.95, 0.33, 0.01),
+        sliderInput("b0", "Barrier integrity B0 (healthy = 1)", 0.2, 0.9, 0.45, 0.01),
+        numericInput("tarc0", "Serum TARC (pg/mL)", 3000, 200, 20000, 100),
+        numericInput("ige0", "Total IgE (IU/mL)", 1500, 10, 30000, 10),
+        numericInput("eos0", "Blood eosinophils (/µL)", 450, 20, 3000, 10),
+        h4("Background care"),
+        sliderInput("pbo", "Emollient / placebo-context effect", 0, 0.8, 0.25, 0.01),
+        checkboxInput("tcs", "Topical corticosteroid as needed", FALSE),
+        h4("Systemic treatment"),
+        selectInput("drug", "Regimen", drug_choices, "dup_q2w"),
+        numericInput("start", "Start (week)", 0, 0, 52, 1),
+        numericInput("stopw", "Stop (week)", 52, 1, 104, 1),
+        numericInput("weeks", "Horizon (weeks)", 52, 8, 156, 4)),
+      mainPanel(width = 9,
+        h4("Typical response for this patient"),
+        tableOutput("profile_tbl"),
+        plotOutput("profile_plot", height = 330),
+        tags$p(tags$small("PHI is the share of the lesional drive that is IL-4/IL-13 dependent; the rest ",
+          "(IL-22/IL-17/IFN-γ) is blocked by JAK1 inhibitors but not by IL-4Rα or IL-13 antibodies. ",
+          "Population mean 0.33 (fitted to SOLO); dupilumab also lowers the non-type-2 part indirectly ",
+          "through barrier repair, S. aureus and alarmins."))))),
 
-    hr(),
+  tabPanel("2 PK",
+    fluidRow(column(6, plotOutput("pk_plot", height = 380)),
+             column(6, plotOutput("te_plot", height = 380))),
+    tags$p(tags$small("Dupilumab: 2-compartment with linear + target-mediated (Michaelis-Menten) elimination; ",
+      "other antibodies 1-compartment; JAK inhibitors 1-compartment oral. Antibody effects act through a ",
+      "skin effect compartment (equilibration t½ ~6 days)."))),
 
-    ## Global Treatment Selection
-    h5("Treatment Selection", style="margin-left:15px; color:#ddd;"),
+  tabPanel("3 Immune PD",
+    plotOutput("pd_plot", height = 520)),
 
-    checkboxInput("use_dupilumab", "Dupilumab (Q2W SC)", value = TRUE),
-    conditionalPanel("input.use_dupilumab",
-      sliderInput("dup_load", "Loading Dose (mg):", 300, 900, 600, 50),
-      sliderInput("dup_maint","Maintenance (mg Q2W):", 100, 600, 300, 50)
-    ),
+  tabPanel("4 Clinical endpoints",
+    fluidRow(column(6, plotOutput("easi_plot", height = 360)),
+             column(6, plotOutput("nrs_plot", height = 360))),
+    fluidRow(column(6, plotOutput("tewl_plot", height = 300)),
+             column(6, tableOutput("endpoint_tbl")))),
 
-    checkboxInput("use_upadacitinib", "Upadacitinib (QD oral)", value = FALSE),
-    conditionalPanel("input.use_upadacitinib",
-      radioButtons("upa_dose", "Dose:", c("15mg" = 15, "30mg" = 30), selected = 30, inline = TRUE)
-    ),
+  tabPanel("5 Scenario comparison",
+    sidebarLayout(
+      sidebarPanel(width = 3,
+        checkboxGroupInput("scen", "Scenarios (typical patient)", names(ad_scenario_defs()),
+                           selected = names(ad_scenario_defs())[c(1, 2, 4, 6, 8, 10, 12)])),
+      mainPanel(width = 9,
+        plotOutput("scen_plot", height = 420),
+        tableOutput("scen_tbl")))),
 
-    checkboxInput("use_nemolizumab", "Nemolizumab (Q4W SC)", value = FALSE),
+  tabPanel("6 Biomarkers",
+    plotOutput("bio_plot", height = 520),
+    tags$p(tags$small("Held-out checks: dupilumab TARC −77 % at week 16 (Hamilton 2021 range −25 to −89 %), ",
+      "IgE falls gradually (−61 % at week 52), eosinophils rise transiently (+24 % at week 4) ",
+      "and return below baseline (Wechsler 2022)."))),
 
-    checkboxInput("use_tcs", "Topical CS (TCS)", value = FALSE),
-    conditionalPanel("input.use_tcs",
-      sliderInput("tcs_potency", "TCS Potency (STAT6 supp.):", 0.1, 0.6, 0.35, 0.05)
-    ),
+  tabPanel("7 Virtual trial",
+    sidebarLayout(
+      sidebarPanel(width = 3,
+        selectInput("vt_drug", "Active arm", drug_choices[-1], "dup_q2w"),
+        checkboxInput("vt_tcs", "Both arms on TCS (CHRONOS-type)", FALSE),
+        numericInput("vt_n", "Patients per arm", 200, 50, 600, 50),
+        numericInput("vt_seed", "Seed", 2026, 1, 1e6, 1),
+        actionButton("vt_go", "Run trial")),
+      mainPanel(width = 9,
+        tableOutput("vt_tbl"),
+        plotOutput("vt_plot", height = 360),
+        tags$p(tags$small("Patients are drawn from the calibrated phase 3 population (observed EASI ≥ 16), ",
+          "with visit noise, so placebo responses and regression to the mean arise from the model. ",
+          "IGA 0/1 is approximated as observed EASI ≤ 5.95; this overstates IGA for JAK inhibitors ",
+          "(see Calibration).")))) ),
 
-    sliderInput("sim_weeks", "Simulation Duration (wk):", 16, 52, 52, 4),
-    actionButton("run_sim", "Run Simulation", icon = icon("play"),
-                 class = "btn-success", style = "width:90%; margin:5px 5% 0 5%;")
-  ),
+  tabPanel("8 Calibration",
+    tags$p("Fitted checks were used to set one parameter each (ad_fit()); held-out checks were never used for fitting."),
+    tableOutput("cal_tbl")),
 
-  dashboardBody(
-    tags$head(
-      tags$style(HTML("
-        .content-wrapper { background: #f4f6f9; }
-        .box { border-top: 3px solid #6c3483; }
-        .box-header .box-title { font-size: 15px; }
-        .ggplot-output { background: white; border-radius: 6px; padding: 8px; }
-      "))
-    ),
-
-    tabItems(
-
-      ## =====================================================================
-      ## TAB 1: Patient Profile
-      ## =====================================================================
-      tabItem(tabName = "tab_patient",
-        fluidRow(
-          box(title="Disease Severity Configuration", width=6, status="primary", solidHeader=TRUE,
-            sliderInput("EASI_baseline", "Baseline EASI Score:", 7, 72, 29, 1),
-            selectInput("disease_subtype", "AD Subtype:",
-                        c("Western AD (Th2-dominant)" = "western",
-                          "Asian AD (Th2+Th17 mixed)" = "asian",
-                          "Intrinsic AD (IgE normal)" = "intrinsic")),
-            sliderInput("IgE_baseline", "Baseline IgE (IU/mL):", 100, 10000, 2000, 100),
-            sliderInput("Eos_baseline", "Baseline Eosinophil (/μL):", 100, 2000, 350, 50),
-            sliderInput("TARC_baseline", "Baseline TARC (pg/mL):", 500, 15000, 3500, 100)
-          ),
-
-          box(title="Patient Demographics", width=6, status="info", solidHeader=TRUE,
-            sliderInput("patient_age", "Age (years):", 18, 80, 35, 1),
-            radioButtons("patient_sex", "Sex:", c("Male", "Female"), inline = TRUE),
-            sliderInput("bsa_affected", "BSA Affected (%):", 5, 90, 40, 5),
-            checkboxGroupInput("comorbidities", "Comorbidities:",
-                               c("Allergic Asthma", "Allergic Rhinitis",
-                                 "Food Allergy", "Anxiety/Depression")),
-            hr(),
-            h5("Predicted IGA at Baseline:"),
-            verbatimTextOutput("baseline_IGA")
-          )
-        ),
-
-        fluidRow(
-          box(title="AD Severity Classification Reference", width=12, status="warning",
-            DTOutput("severity_table")
-          )
-        )
-      ),
-
-      ## =====================================================================
-      ## TAB 2: Drug PK Profiles
-      ## =====================================================================
-      tabItem(tabName = "tab_pk",
-        fluidRow(
-          box(title="Dupilumab PK — Plasma Concentration", width=6, status="primary", solidHeader=TRUE,
-            plotlyOutput("plot_dup_pk", height = "320px")
-          ),
-          box(title="IL-4Rα Receptor Occupancy (%)", width=6, status="primary", solidHeader=TRUE,
-            plotlyOutput("plot_ro", height = "320px")
-          )
-        ),
-        fluidRow(
-          box(title="Upadacitinib PK — Plasma Concentration", width=6, status="warning", solidHeader=TRUE,
-            plotlyOutput("plot_upa_pk", height = "320px")
-          ),
-          box(title="JAK1 Inhibition (%)", width=6, status="warning", solidHeader=TRUE,
-            plotlyOutput("plot_jak1", height = "320px")
-          )
-        ),
-        fluidRow(
-          box(title="PK Summary Table", width=12, status="info",
-            DTOutput("pk_summary_table")
-          )
-        )
-      ),
-
-      ## =====================================================================
-      ## TAB 3: PD Biomarkers
-      ## =====================================================================
-      tabItem(tabName = "tab_pd",
-        fluidRow(
-          box(title="TARC/CCL17 (Th2 Biomarker)", width=6, status="purple", solidHeader=TRUE,
-            plotlyOutput("plot_tarc", height = "300px")
-          ),
-          box(title="Blood Eosinophil Count", width=6, status="success", solidHeader=TRUE,
-            plotlyOutput("plot_eos", height = "300px")
-          )
-        ),
-        fluidRow(
-          box(title="IL-31 (Pruritus Cytokine)", width=6, status="warning", solidHeader=TRUE,
-            plotlyOutput("plot_il31", height = "300px")
-          ),
-          box(title="Total IgE Level", width=6, status="danger", solidHeader=TRUE,
-            plotlyOutput("plot_ige", height = "300px")
-          )
-        ),
-        fluidRow(
-          box(title="pSTAT6 Phosphorylation (%)", width=12, status="info",
-            plotlyOutput("plot_stat6", height = "280px")
-          )
-        )
-      ),
-
-      ## =====================================================================
-      ## TAB 4: Clinical Endpoints
-      ## =====================================================================
-      tabItem(tabName = "tab_endpoints",
-        fluidRow(
-          box(title="EASI Score Over Time", width=8, status="primary", solidHeader=TRUE,
-            plotlyOutput("plot_easi", height = "350px")
-          ),
-          box(title="EASI Response Rates", width=4, status="success", solidHeader=TRUE,
-            plotlyOutput("plot_easi_resp", height = "350px")
-          )
-        ),
-        fluidRow(
-          box(title="NRS Itch Score (0-10)", width=6, status="warning", solidHeader=TRUE,
-            plotlyOutput("plot_nrs", height = "300px")
-          ),
-          box(title="IGA Score Over Time", width=6, status="info", solidHeader=TRUE,
-            plotlyOutput("plot_iga", height = "300px")
-          )
-        ),
-        fluidRow(
-          box(title="Simulated Response Endpoints", width=12,
-            DTOutput("endpoint_table")
-          )
-        )
-      ),
-
-      ## =====================================================================
-      ## TAB 5: Scenario Comparison
-      ## =====================================================================
-      tabItem(tabName = "tab_compare",
-        fluidRow(
-          box(title="Scenario Comparison Settings", width=4, status="primary",
-            checkboxGroupInput("compare_scenarios",
-                               "Scenarios to Compare:",
-                               c("No Treatment"       = "none",
-                                 "TCS Only"           = "tcs",
-                                 "Dupilumab Q2W"      = "dup",
-                                 "Upadacitinib 30mg"  = "upa",
-                                 "Nemolizumab Q4W"    = "nemo",
-                                 "Dupilumab + TCS"    = "dup_tcs"),
-                               selected = c("none", "dup", "upa")),
-            actionButton("run_compare", "Run Comparison", icon = icon("play"),
-                         class = "btn-primary", style = "width:100%;")
-          ),
-          box(title="EASI Score Comparison", width=8, status="primary", solidHeader=TRUE,
-            plotlyOutput("plot_compare_easi", height = "380px")
-          )
-        ),
-        fluidRow(
-          box(title="NRS Itch Comparison", width=6, status="warning", solidHeader=TRUE,
-            plotlyOutput("plot_compare_nrs", height = "320px")
-          ),
-          box(title="TARC Reduction Comparison", width=6, status="info", solidHeader=TRUE,
-            plotlyOutput("plot_compare_tarc", height = "320px")
-          )
-        ),
-        fluidRow(
-          box(title="Response Endpoint Summary (Week 16 & 52)", width=12,
-            DTOutput("compare_summary_table")
-          )
-        )
-      ),
-
-      ## =====================================================================
-      ## TAB 6: Barrier & Pruritus
-      ## =====================================================================
-      tabItem(tabName = "tab_barrier",
-        fluidRow(
-          box(title="Filaggrin (FLG) Expression Recovery", width=6, status="success", solidHeader=TRUE,
-            plotlyOutput("plot_flg", height = "300px")
-          ),
-          box(title="Trans-Epidermal Water Loss (TEWL)", width=6, status="warning", solidHeader=TRUE,
-            plotlyOutput("plot_tewl", height = "300px")
-          )
-        ),
-        fluidRow(
-          box(title="Itch-Inflammation Feedback Loop", width=8, status="danger", solidHeader=TRUE,
-            plotlyOutput("plot_itch_infl", height = "350px")
-          ),
-          box(title="Barrier Metrics Summary", width=4, status="info",
-            h5("Barrier Recovery at Weeks:"),
-            DTOutput("barrier_table")
-          )
-        ),
-        fluidRow(
-          box(title="Mechanistic Summary", width=12, status="primary",
-            HTML("
-              <div style='font-size:14px; line-height:1.8;'>
-              <b>Epidermal Barrier in Atopic Dermatitis:</b><br>
-              • FLG mutations present in ~30% European, ~15% Asian AD patients<br>
-              • STAT6 activation (IL-4/IL-13) suppresses FLG transcription even without genetic mutation<br>
-              • Dupilumab restores FLG expression via pSTAT6 inhibition within 4-8 weeks<br>
-              • TEWL normalization lags FLG recovery by ~2-4 weeks due to barrier reconstruction<br>
-              • IL-31 pathway (Nemolizumab target): direct neural itch signaling via IL-31Ra on DRG neurons<br>
-              • JAK inhibitors (Upadacitinib) block TSLP, IL-4, IL-13, IL-31 simultaneously for rapid itch relief<br>
-              • Emollients provide adjunct barrier support independent of immunological pathways
-              </div>
-            ")
-          )
-        )
-      )
-    )
-  )
-)
-
-## ---------------------------------------------------------------------------
-## Server
-## ---------------------------------------------------------------------------
+  tabPanel("9 About",
+    tags$div(style = "max-width:900px;",
+      h4("Model"),
+      tags$p("30 ODE states in days: 17 PK/effect-site states for dupilumab, tralokinumab, lebrikizumab, ",
+        "nemolizumab, upadacitinib and abrocitinib; 13 disease states (barrier, S. aureus, alarmins, ILC2, ",
+        "Th2, Th22/Th17, lesional inflammation, neural itch, TARC, IgE-switched plasma cells, eosinophils, ",
+        "placebo/emollient and topical-steroid effects). The untreated patient is an exact fixed point."),
+      h4("Limits"),
+      tags$ul(
+        tags$li("IGA 0/1 is an EASI threshold; JAK and TCS arms over-predict IGA."),
+        tags$li("Lebrikizumab cannot exceed dupilumab in the model (it blocks a subset of the same pathway); ADvocate is under-predicted."),
+        tags$li("Nemolizumab itch relief is under-predicted (−49 % vs −60 %) because dupilumab's smaller itch effect caps the IL-31 weight."),
+        tags$li("No safety endpoints (conjunctivitis, herpes zoster, lipids, platelets) are modelled."),
+        tags$li("Not for clinical decision making.")),
+      tags$p("Validation report: ad_validation_report.md. References: ad_references.md."))))
 
 server <- function(input, output, session) {
 
-  ## -----------------------------------------------------------------------
-  ## Reactive: Build Dosing Events
-  ## -----------------------------------------------------------------------
-  build_dosing <- function(dup = FALSE, upa = FALSE, nemo = FALSE,
-                            dup_load = 600, dup_maint = 300,
-                            upa_dose = 30, tcs_eff = 0,
-                            sim_wk = 52) {
-    events_list <- list()
-    sim_days <- sim_wk * 7
+  pars <- reactive({
+    list(EASI0 = input$easi0, NRS0 = input$nrs0, PHI = input$phi, B0 = input$b0,
+         TARC0 = input$tarc0, IGE0 = input$ige0, EOS0 = input$eos0,
+         PBO = input$pbo, TCS_ON = as.numeric(input$tcs))
+  })
+  reg <- reactive({
+    if (input$drug == "none") return(NULL)
+    list(ad_std(input$drug, start = 7 * input$start, stop = 7 * max(input$stopw, input$start + 1)))
+  })
+  sim <- reactive({
+    days <- 7 * input$weeks
+    tr <- ad_run(pars(), reg(), days = days, delta = 1); tr$arm <- "Treated"
+    un <- ad_run(modifyList(pars(), list(PBO = 0, TCS_ON = 0)), NULL, days = days, delta = 7); un$arm <- "Untreated"
+    list(tr = tr, un = un)
+  })
+  at <- function(o, d) o[which.min(abs(o$time - d)), ]
 
-    if (dup) {
-      ev_load <- ev(amt = dup_load, cmt = "DUP_SC", time = 0)
-      n_maint <- floor(sim_days / 14)
-      ev_m <- ev(amt = dup_maint, cmt = "DUP_SC",
-                 time = seq(14, by = 14, length.out = n_maint))
-      events_list <- c(events_list, list(ev_load, ev_m))
-    }
-    if (upa) {
-      ev_upa <- ev(amt = as.numeric(upa_dose), cmt = "UPA_GI",
-                   time = seq(0, by = 1, length.out = sim_days))
-      events_list <- c(events_list, list(ev_upa))
-    }
-    if (nemo) {
-      n_nemo <- ceiling(sim_days / 28)
-      ev_n <- ev(amt = 60, cmt = "NEMO_SC",
-                 time = seq(0, by = 28, length.out = n_nemo))
-      events_list <- c(events_list, list(ev_n))
-    }
+  output$profile_tbl <- renderTable({
+    o <- sim()$tr
+    wk <- c(0, 2, 4, 16, input$weeks)
+    data.frame(Week = wk,
+      EASI = sapply(wk, function(w) round(at(o, 7 * w)$EASI, 1)),
+      `% EASI` = sapply(wk, function(w) round(100 * (at(o, 7 * w)$EASI / o$EASI[1] - 1))),
+      NRS = sapply(wk, function(w) round(at(o, 7 * w)$NRS, 1)),
+      TEWL = sapply(wk, function(w) round(at(o, 7 * w)$TEWL, 1)),
+      TARC = sapply(wk, function(w) round(at(o, 7 * w)$TARC)),
+      check.names = FALSE)
+  })
+  output$profile_plot <- renderPlot({
+    d <- rbind(sim()$tr[, c("WEEK", "EASI", "arm")], sim()$un[, c("WEEK", "EASI", "arm")])
+    ggplot(d, aes(WEEK, EASI, colour = arm)) + geom_line(linewidth = 1) +
+      geom_hline(yintercept = 0.25 * input$easi0, linetype = 2, colour = "grey40") +
+      annotate("text", x = 0, y = 0.25 * input$easi0, label = "EASI-75", vjust = -0.4, hjust = 0, size = 3) +
+      scale_colour_manual(values = pal2) + labs(x = "Week", y = "EASI", colour = NULL) + theme_ad
+  })
 
-    if (length(events_list) == 0) return(NULL)
-    do.call(c, events_list)
-  }
+  output$pk_plot <- renderPlot({
+    o <- sim()$tr
+    d <- rbind(
+      data.frame(WEEK = o$WEEK, conc = o$DUP_C, drug = "Dupilumab (mg/L)"),
+      data.frame(WEEK = o$WEEK, conc = o$TRA_C, drug = "Tralokinumab (mg/L)"),
+      data.frame(WEEK = o$WEEK, conc = o$LEB_C, drug = "Lebrikizumab (mg/L)"),
+      data.frame(WEEK = o$WEEK, conc = o$NEM_C, drug = "Nemolizumab (mg/L)"))
+    d <- d[d$drug %in% unique(d$drug[d$conc > 1e-6]), ]
+    if (nrow(d) == 0) {
+      pk <- ad_run(pars(), reg(), days = min(7, 7 * input$weeks), delta = 1 / 24)
+      d <- rbind(data.frame(WEEK = pk$time * 24, conc = pk$UPA_C, drug = "Upadacitinib (ng/mL)"),
+                 data.frame(WEEK = pk$time * 24, conc = pk$ABR_C, drug = "Abrocitinib (ng/mL)"))
+      d <- d[d$drug %in% unique(d$drug[d$conc > 1e-6]), ]
+      if (nrow(d) == 0) return(ggplot() + annotate("text", 0, 0, label = "No drug selected") + theme_void())
+      return(ggplot(d, aes(WEEK, conc, colour = drug)) + geom_line(linewidth = 1) +
+               labs(x = "Hour (first 7 days)", y = "Plasma concentration", colour = NULL) + theme_ad)
+    }
+    ggplot(d, aes(WEEK, conc, colour = drug)) + geom_line(linewidth = 1) +
+      labs(x = "Week", y = "Serum concentration", colour = NULL) + theme_ad
+  })
+  output$te_plot <- renderPlot({
+    o <- sim()$tr
+    d <- rbind(data.frame(WEEK = o$WEEK, v = o$RO_PCT, k = "IL-4Rα blockade (skin)"),
+               data.frame(WEEK = o$WEEK, v = o$IL13_NEUT_PCT, k = "IL-13 neutralised (skin)"),
+               data.frame(WEEK = o$WEEK, v = o$IL31RA_PCT, k = "IL-31RA blockade"),
+               data.frame(WEEK = o$WEEK, v = o$JAK_PCT, k = "JAK1 signalling block (daily sample)"))
+    ggplot(d, aes(WEEK, v, colour = k)) + geom_line(linewidth = 1) + ylim(0, 100) +
+      labs(x = "Week", y = "% target engagement", colour = NULL) + theme_ad +
+      guides(colour = guide_legend(ncol = 2))
+  })
 
-  ## -----------------------------------------------------------------------
-  ## Reactive: Run Primary Simulation
-  ## -----------------------------------------------------------------------
-  sim_result <- eventReactive(input$run_sim, {
-    withProgress(message = "Running simulation...", value = 0.3, {
-      ev_obj <- build_dosing(
-        dup      = input$use_dupilumab,
-        upa      = input$use_upadacitinib,
-        nemo     = input$use_nemolizumab,
-        dup_load = input$dup_load,
-        dup_maint = input$dup_maint,
-        upa_dose  = input$upa_dose,
-        tcs_eff   = if (input$use_tcs) input$tcs_potency else 0,
-        sim_wk   = input$sim_weeks
-      )
-      params_extra <- list(TCS_effect = if (input$use_tcs) input$tcs_potency else 0)
-      setProgress(0.6)
-      result <- run_sim(params_extra, ev_obj, sim_days = input$sim_weeks * 7)
-      setProgress(1.0)
-      result
-    })
+  output$pd_plot <- renderPlot({
+    o <- sim()$tr
+    v <- c(TH2 = "Skin Th2 (rel.)", ILC = "ILC2 (rel.)", ALM = "Alarmins TSLP/IL-33 (rel.)",
+           TNS = "Th22/Th17/Th1 (rel.)", SA = "S. aureus abundance (rel.)", BAR = "Barrier integrity (0-1)",
+           S2_SIG = "Type-2 skin signal", SN_SIG = "Non-type-2 skin signal", ITCH = "Itch drive (rel.)")
+    d <- do.call(rbind, lapply(names(v), function(k) data.frame(WEEK = o$WEEK, val = o[[k]], var = v[[k]])))
+    ggplot(d, aes(WEEK, val)) + geom_line(colour = "#1F6FB2", linewidth = 0.9) +
+      facet_wrap(~var, scales = "free_y", ncol = 3) + labs(x = "Week", y = NULL) + theme_ad
+  })
+
+  output$easi_plot <- renderPlot({
+    d <- rbind(sim()$tr[, c("WEEK", "EASI", "arm")], sim()$un[, c("WEEK", "EASI", "arm")])
+    ggplot(d, aes(WEEK, EASI, colour = arm)) + geom_line(linewidth = 1) +
+      geom_hline(yintercept = c(7, 21), linetype = 3, colour = "grey50") +
+      scale_colour_manual(values = pal2) + labs(x = "Week", y = "EASI", colour = NULL) + theme_ad
+  })
+  output$nrs_plot <- renderPlot({
+    d <- rbind(sim()$tr[, c("WEEK", "NRS", "arm")], sim()$un[, c("WEEK", "NRS", "arm")])
+    ggplot(d, aes(WEEK, NRS, colour = arm)) + geom_line(linewidth = 1) + ylim(0, 10) +
+      scale_colour_manual(values = pal2) + labs(x = "Week", y = "Peak-pruritus NRS", colour = NULL) + theme_ad
+  })
+  output$tewl_plot <- renderPlot({
+    o <- sim()$tr
+    ggplot(o, aes(WEEK, TEWL)) + geom_line(colour = "#1F6FB2", linewidth = 1) +
+      geom_hline(yintercept = 8, linetype = 2, colour = "grey40") +
+      labs(x = "Week", y = "TEWL (g/m²/h); dashed = healthy") + theme_ad
+  })
+  output$endpoint_tbl <- renderTable({
+    o <- sim()$tr; e0 <- o$EASI[1]
+    w16 <- at(o, 112); wl <- o[nrow(o), ]
+    sev <- function(e) cut(e, c(-Inf, 1, 7, 21, 50, Inf), c("clear/almost clear", "mild", "moderate", "severe", "very severe"))
+    data.frame(Endpoint = c("EASI wk 16", "% change wk 16", "EASI-75 wk 16 (typical patient)",
+                            "Severity band wk 16", "NRS wk 16", "NRS change wk 16",
+                            "EASI at horizon", "Severity band at horizon"),
+               Value = c(round(w16$EASI, 1), round(100 * (w16$EASI / e0 - 1)),
+                         ifelse(w16$EASI <= 0.25 * e0, "yes", "no"), as.character(sev(w16$EASI)),
+                         round(w16$NRS, 1), round(w16$NRS - o$NRS[1], 1),
+                         round(wl$EASI, 1), as.character(sev(wl$EASI))))
+  })
+
+  scen <- reactive({
+    shiny::req(length(input$scen) > 0)
+    defs <- ad_scenario_defs()[input$scen]
+    base <- list(EASI0 = input$easi0, NRS0 = input$nrs0, PHI = input$phi, B0 = input$b0)
+    do.call(rbind, lapply(names(defs), function(nm) {
+      o <- ad_run(modifyList(base, defs[[nm]]$par), defs[[nm]]$reg, days = 364, delta = 2)
+      o$scenario <- nm; o
+    }))
+  })
+  output$scen_plot <- renderPlot({
+    ggplot(scen(), aes(WEEK, EASI, colour = scenario)) + geom_line(linewidth = 0.9) +
+      labs(x = "Week", y = "EASI", colour = NULL) + theme_ad + guides(colour = guide_legend(ncol = 2))
+  })
+  output$scen_tbl <- renderTable({
+    s <- scen()
+    s %>% group_by(scenario) %>%
+      summarise(`EASI wk 16` = round(EASI[which.min(abs(time - 112))], 1),
+                `EASI wk 52` = round(EASI[which.min(abs(time - 364))], 1),
+                `NRS wk 16` = round(NRS[which.min(abs(time - 112))], 1),
+                `TARC wk 16` = round(TARC[which.min(abs(time - 112))]), .groups = "drop")
+  })
+
+  output$bio_plot <- renderPlot({
+    o <- sim()$tr
+    d <- rbind(data.frame(WEEK = o$WEEK, v = o$TARC, k = "Serum TARC/CCL17 (pg/mL)"),
+               data.frame(WEEK = o$WEEK, v = o$IGE, k = "Total IgE (IU/mL)"),
+               data.frame(WEEK = o$WEEK, v = o$EOS, k = "Blood eosinophils (/µL)"),
+               data.frame(WEEK = o$WEEK, v = o$FLG, k = "Filaggrin expression (rel. untreated)"))
+    ggplot(d, aes(WEEK, v)) + geom_line(colour = "#1F6FB2", linewidth = 1) +
+      facet_wrap(~k, scales = "free_y") + labs(x = "Week", y = NULL) + theme_ad
+  })
+
+  vt <- eventReactive(input$vt_go, {
+    pop <- ad_make_pop(input$vt_n, seed = input$vt_seed)
+    par <- if (isTRUE(input$vt_tcs)) list(TCS_ON = 1) else list()
+    obs <- c(0, 7, 14, 28, 56, 84, 112)
+    a <- ad_trial(pop, list(ad_std(input$vt_drug)), obs = obs, par = par); a$arm <- "Active"
+    p <- ad_trial(pop, NULL, obs = obs, par = par); p$arm <- "Placebo"
+    rbind(a, p)
   }, ignoreNULL = FALSE)
-
-  # Run with default on start
-  observe({ sim_result() })
-
-  ## -----------------------------------------------------------------------
-  ## TAB 1 OUTPUTS
-  ## -----------------------------------------------------------------------
-  output$baseline_IGA <- renderText({
-    easi <- input$EASI_baseline
-    iga <- if (easi > 21) "4 — Severe"
-           else if (easi > 14) "3 — Moderate"
-           else if (easi > 7) "2 — Mild"
-           else if (easi > 2) "1 — Almost Clear"
-           else "0 — Clear"
-    paste("IGA:", iga)
+  output$vt_tbl <- renderTable({
+    d <- vt()
+    do.call(rbind, lapply(c("Active", "Placebo"), function(a) {
+      s <- ad_summ(d[d$arm == a, ], 112)
+      data.frame(Arm = a, N = s$n, `EASI-75 %` = round(s$EASI75, 1), `EASI-90 %` = round(s$EASI90, 1),
+                 `IGA 0/1 % (approx.)` = round(s$IGA01, 1), `Itch ≥4 %` = round(s$ITCH4, 1),
+                 `Mean % EASI` = round(s$PCT_EASI, 1), check.names = FALSE)
+    }))
+  })
+  output$vt_plot <- renderPlot({
+    d <- vt() %>% group_by(arm, time) %>% summarise(EASI75 = 100 * mean(EASI75), .groups = "drop")
+    ggplot(d, aes(time / 7, EASI75, colour = arm)) + geom_line(linewidth = 1) + geom_point() +
+      scale_colour_manual(values = c(Active = "#1F6FB2", Placebo = "#9E3D3D")) +
+      labs(x = "Week", y = "EASI-75 responders (%)", colour = NULL) + theme_ad
   })
 
-  output$severity_table <- renderDT({
-    df <- data.frame(
-      IGA   = c("0 — Clear", "1 — Almost Clear", "2 — Mild",
-                "3 — Moderate", "4 — Severe"),
-      EASI  = c("0", "1-6", "7-14", "15-21", ">21"),
-      SCORAD = c("0", "<15", "15-40", "40-60", ">60"),
-      BSA   = c("<1%", "1-5%", "6-15%", "16-30%", ">30%"),
-      NRS   = c("0", "1-3", "3-5", "5-7", ">7")
-    )
-    datatable(df, options = list(dom = "t", pageLength = 5),
-              rownames = FALSE,
-              caption = "AD Severity Classification (IGA, EASI, SCORAD, BSA, NRS)")
-  })
-
-  ## -----------------------------------------------------------------------
-  ## TAB 2 — PK PLOTS
-  ## -----------------------------------------------------------------------
-  output$plot_dup_pk <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>%
-      mutate(Cp_dup = DUP_C / 3.5, week = time / 7)
-    plot_ly(df, x = ~week, y = ~Cp_dup, type = "scatter", mode = "lines",
-            line = list(color = "#2980b9", width = 2)) %>%
-      layout(title = "Dupilumab Cp (μg/mL)",
-             xaxis = list(title = "Week"),
-             yaxis = list(title = "Cp (μg/mL)"),
-             shapes = list(list(type="line", x0=0, x1=max(df$week),
-                               y0=2, y1=2, line=list(dash="dash", color="green"))))
-  })
-
-  output$plot_ro <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    plot_ly(df, x = ~week, y = ~RO_pct, type = "scatter", mode = "lines",
-            line = list(color = "#27ae60", width = 2)) %>%
-      layout(title = "IL-4Rα Receptor Occupancy",
-             xaxis = list(title = "Week"),
-             yaxis = list(title = "RO (%)", range = c(0, 100)),
-             shapes = list(
-               list(type="line", x0=0, x1=max(df$week), y0=70, y1=70,
-                    line=list(dash="dash", color="orange")),
-               list(type="line", x0=0, x1=max(df$week), y0=90, y1=90,
-                    line=list(dash="dot", color="green"))))
-  })
-
-  output$plot_upa_pk <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>%
-      mutate(Cp_upa = UPA_C / 166 * 1000, week = time / 7)
-    plot_ly(df, x = ~week, y = ~Cp_upa, type = "scatter", mode = "lines",
-            line = list(color = "#8e44ad", width = 2)) %>%
-      layout(title = "Upadacitinib Cp (ng/mL)",
-             xaxis = list(title = "Week"),
-             yaxis = list(title = "Cp (ng/mL)"))
-  })
-
-  output$plot_jak1 <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    plot_ly(df, x = ~week, y = ~JAK1pct, type = "scatter", mode = "lines",
-            line = list(color = "#7d3c98", width = 2)) %>%
-      layout(title = "JAK1 Inhibition (%)",
-             xaxis = list(title = "Week"),
-             yaxis = list(title = "JAK1 Inhibition (%)", range = c(0, 100)))
-  })
-
-  output$pk_summary_table <- renderDT({
-    req(sim_result())
-    df <- sim_result() %>%
-      filter(time %in% c(14, 28, 56, 112, 224, 364)) %>%
-      mutate(Week = time / 7,
-             `Dup Cp (μg/mL)` = round(DUP_C / 3.5, 3),
-             `RO (%)` = round(RO_pct, 1),
-             `UPA Cp (ng/mL)` = round(UPA_C / 166 * 1000, 2),
-             `JAK1 Inh (%)` = round(JAK1pct, 1)) %>%
-      select(Week, `Dup Cp (μg/mL)`, `RO (%)`, `UPA Cp (ng/mL)`, `JAK1 Inh (%)`)
-    datatable(df, options = list(dom = "t"), rownames = FALSE)
-  })
-
-  ## -----------------------------------------------------------------------
-  ## TAB 3 — PD BIOMARKERS
-  ## -----------------------------------------------------------------------
-  make_plotly_line <- function(df, x, y, title, ylab, color,
-                               hline = NULL, hline_color = "gray") {
-    p <- plot_ly(df, x = as.formula(paste0("~", x)),
-                 y = as.formula(paste0("~", y)),
-                 type = "scatter", mode = "lines",
-                 line = list(color = color, width = 2)) %>%
-      layout(title = title,
-             xaxis = list(title = "Week"),
-             yaxis = list(title = ylab))
-    if (!is.null(hline)) {
-      p <- p %>% layout(shapes = list(
-        list(type="line", x0=0, x1=max(df[[x]]),
-             y0=hline, y1=hline, line=list(dash="dash", color=hline_color))))
-    }
-    p
-  }
-
-  output$plot_tarc <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    make_plotly_line(df, "week", "TARC", "TARC/CCL17 (pg/mL)",
-                     "TARC (pg/mL)", "#9b59b6", hline = 450, hline_color = "green")
-  })
-
-  output$plot_eos <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    make_plotly_line(df, "week", "Eos_blood", "Blood Eosinophil Count",
-                     "Eosinophils (/μL)", "#27ae60", hline = 500, hline_color = "orange")
-  })
-
-  output$plot_il31 <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    make_plotly_line(df, "week", "IL31", "IL-31 Level (pg/mL)",
-                     "IL-31 (pg/mL)", "#f39c12", hline = 20, hline_color = "green")
-  })
-
-  output$plot_ige <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    make_plotly_line(df, "week", "IgE", "Total IgE (IU/mL)",
-                     "IgE (IU/mL)", "#e74c3c", hline = 200, hline_color = "darkgreen")
-  })
-
-  output$plot_stat6 <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    make_plotly_line(df, "week", "pSTAT6", "pSTAT6 (AU)",
-                     "pSTAT6 (AU)", "#1a5276", hline = 50, hline_color = "orange")
-  })
-
-  ## -----------------------------------------------------------------------
-  ## TAB 4 — CLINICAL ENDPOINTS
-  ## -----------------------------------------------------------------------
-  output$plot_easi <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    plot_ly(df, x = ~week, y = ~EASI, type = "scatter", mode = "lines",
-            line = list(color = "#6c3483", width = 2.5)) %>%
-      layout(title = "EASI Score", xaxis = list(title = "Week"),
-             yaxis = list(title = "EASI (0-72)", range = c(0, max(df$EASI) + 3)),
-             shapes = list(
-               list(type="line", x0=0, x1=max(df$week), y0=7, y1=7,
-                    line=list(dash="dash", color="green")),
-               list(type="line", x0=0, x1=max(df$week), y0=14, y1=14,
-                    line=list(dash="dash", color="orange")),
-               list(type="line", x0=0, x1=max(df$week), y0=21, y1=21,
-                    line=list(dash="dash", color="red"))))
-  })
-
-  output$plot_easi_resp <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>%
-      filter(time %in% c(0, 28, 56, 84, 112, 168, 224, 280, 336, 364)) %>%
-      mutate(week = time / 7,
-             EASI75 = EASI <= input$EASI_baseline * 0.25,
-             EASI90 = EASI <= input$EASI_baseline * 0.10,
-             IGA01  = IGA <= 1)
-    plot_ly(df, x = ~week) %>%
-      add_bars(y = ~as.numeric(EASI75) * 100, name = "EASI-75",
-               marker = list(color = "#27ae60")) %>%
-      add_bars(y = ~as.numeric(EASI90) * 100, name = "EASI-90",
-               marker = list(color = "#2980b9")) %>%
-      add_bars(y = ~as.numeric(IGA01) * 100, name = "IGA 0/1",
-               marker = list(color = "#8e44ad")) %>%
-      layout(title = "Response (%)", xaxis = list(title = "Week"),
-             yaxis = list(title = "Response Rate (%)", range = c(0, 105)),
-             barmode = "group")
-  })
-
-  output$plot_nrs <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    make_plotly_line(df, "week", "NRS", "Pruritus NRS (0-10)",
-                     "NRS Score", "#e67e22", hline = 4, hline_color = "blue")
-  })
-
-  output$plot_iga <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    make_plotly_line(df, "week", "IGA", "IGA Score (0-4)",
-                     "IGA", "#2c3e50")
-  })
-
-  output$endpoint_table <- renderDT({
-    req(sim_result())
-    df <- sim_result() %>%
-      filter(time %in% c(0, 56, 112, 168, 224, 280, 336, 364)) %>%
-      mutate(Week = time / 7,
-             EASI_r  = round(EASI, 1),
-             NRS_r   = round(NRS, 1),
-             IGA_r   = round(IGA, 0),
-             TARC_r  = round(TARC, 0),
-             Eos_r   = round(Eos_blood, 0),
-             IgE_r   = round(IgE, 0),
-             EASI75  = ifelse(EASI <= input$EASI_baseline * 0.25, "Yes", "No"),
-             IGA01   = ifelse(IGA <= 1, "Yes", "No")) %>%
-      select(Week, EASI_r, NRS_r, IGA_r, EASI75, IGA01, TARC_r, Eos_r, IgE_r)
-    names(df) <- c("Week", "EASI", "NRS", "IGA", "EASI-75?", "IGA0/1?",
-                   "TARC(pg/mL)", "Eos(/μL)", "IgE(IU/mL)")
-    datatable(df, options = list(dom = "t", pageLength = 10),
-              rownames = FALSE)
-  })
-
-  ## -----------------------------------------------------------------------
-  ## TAB 5 — SCENARIO COMPARISON
-  ## -----------------------------------------------------------------------
-  compare_data <- eventReactive(input$run_compare, {
-    withProgress(message = "Comparing scenarios...", value = 0.1, {
-      scenarios <- input$compare_scenarios
-      map_dfr(scenarios, function(sc) {
-        dup_on  <- sc %in% c("dup", "dup_tcs")
-        upa_on  <- sc == "upa"
-        nemo_on <- sc == "nemo"
-        tcs_eff <- if (sc %in% c("tcs", "dup_tcs")) 0.35 else 0.0
-
-        ev_obj <- build_dosing(dup=dup_on, upa=upa_on, nemo=nemo_on,
-                               dup_load=600, dup_maint=300,
-                               upa_dose=30, tcs_eff=tcs_eff,
-                               sim_wk=52)
-        res <- run_sim(list(TCS_effect=tcs_eff), ev_obj, sim_days=364)
-        label <- switch(sc,
-          "none" = "No Treatment",
-          "tcs"  = "TCS Only",
-          "dup"  = "Dupilumab Q2W",
-          "upa"  = "Upadacitinib 30mg",
-          "nemo" = "Nemolizumab Q4W",
-          "dup_tcs" = "Dupilumab + TCS"
-        )
-        res %>% mutate(scenario = label)
-      })
-    })
-  })
-
-  sc_colors <- c(
-    "No Treatment"      = "#e74c3c",
-    "TCS Only"          = "#f39c12",
-    "Dupilumab Q2W"     = "#2980b9",
-    "Upadacitinib 30mg" = "#8e44ad",
-    "Nemolizumab Q4W"   = "#27ae60",
-    "Dupilumab + TCS"   = "#1a5276"
-  )
-
-  output$plot_compare_easi <- renderPlotly({
-    req(compare_data())
-    df <- compare_data() %>% mutate(week = time / 7)
-    p <- plot_ly()
-    for (sc in unique(df$scenario)) {
-      sub <- df %>% filter(scenario == sc)
-      p <- add_trace(p, x=sub$week, y=sub$EASI, type="scatter", mode="lines",
-                     name=sc, line=list(width=2, color=sc_colors[[sc]]))
-    }
-    p %>% layout(title="EASI Scenario Comparison",
-                 xaxis=list(title="Week"),
-                 yaxis=list(title="EASI"),
-                 legend=list(orientation="h", y=-0.25))
-  })
-
-  output$plot_compare_nrs <- renderPlotly({
-    req(compare_data())
-    df <- compare_data() %>% mutate(week = time / 7)
-    p <- plot_ly()
-    for (sc in unique(df$scenario)) {
-      sub <- df %>% filter(scenario == sc)
-      p <- add_trace(p, x=sub$week, y=sub$NRS, type="scatter", mode="lines",
-                     name=sc, line=list(width=2, color=sc_colors[[sc]]))
-    }
-    p %>% layout(title="NRS Itch Comparison",
-                 xaxis=list(title="Week"),
-                 yaxis=list(title="NRS (0-10)"),
-                 legend=list(orientation="h", y=-0.25))
-  })
-
-  output$plot_compare_tarc <- renderPlotly({
-    req(compare_data())
-    df <- compare_data() %>% mutate(week = time / 7)
-    p <- plot_ly()
-    for (sc in unique(df$scenario)) {
-      sub <- df %>% filter(scenario == sc)
-      p <- add_trace(p, x=sub$week, y=sub$TARC, type="scatter", mode="lines",
-                     name=sc, line=list(width=2, color=sc_colors[[sc]]))
-    }
-    p %>% layout(title="TARC/CCL17 Comparison",
-                 xaxis=list(title="Week"),
-                 yaxis=list(title="TARC (pg/mL)"),
-                 legend=list(orientation="h", y=-0.25))
-  })
-
-  output$compare_summary_table <- renderDT({
-    req(compare_data())
-    df <- compare_data() %>%
-      filter(time %in% c(112, 364)) %>%
-      mutate(week = time / 7) %>%
-      group_by(scenario, week) %>%
-      summarise(
-        EASI     = round(mean(EASI), 1),
-        NRS      = round(mean(NRS), 1),
-        `IGA0/1` = ifelse(mean(IGA) <= 1, "Yes", "No"),
-        `EASI-75` = ifelse(mean(EASI75) > 0.5, "Yes", "No"),
-        TARC     = round(mean(TARC), 0),
-        Eos      = round(mean(Eos_blood), 0),
-        .groups  = "drop"
-      )
-    datatable(df, options=list(dom="t", pageLength=20), rownames=FALSE,
-              caption="Scenario Response Summary at Weeks 16 & 52")
-  })
-
-  ## -----------------------------------------------------------------------
-  ## TAB 6 — BARRIER & PRURITUS
-  ## -----------------------------------------------------------------------
-  output$plot_flg <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    make_plotly_line(df, "week", "FLG", "Filaggrin Expression (relative)",
-                     "FLG (rel, normal=1.0)", "#27ae60", hline=0.85, hline_color="green")
-  })
-
-  output$plot_tewl <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    make_plotly_line(df, "week", "TEWL", "Trans-Epidermal Water Loss (g/m²/h)",
-                     "TEWL", "#e67e22", hline=10, hline_color="green")
-  })
-
-  output$plot_itch_infl <- renderPlotly({
-    req(sim_result())
-    df <- sim_result() %>% mutate(week = time / 7)
-    plot_ly(df) %>%
-      add_trace(x=~week, y=~NRS, name="NRS Itch", type="scatter", mode="lines",
-                line=list(color="#e74c3c", width=2), yaxis="y") %>%
-      add_trace(x=~week, y=~SkinInfl, name="Skin Infl. Index", type="scatter", mode="lines",
-                line=list(color="#1a5276", width=2, dash="dash"), yaxis="y2") %>%
-      layout(title="Itch-Inflammation Feedback",
-             xaxis=list(title="Week"),
-             yaxis=list(title="NRS Itch (0-10)", range=c(0,11)),
-             yaxis2=list(title="Skin Inflammation (AU)", overlaying="y",
-                         side="right", range=c(0,150)),
-             legend=list(orientation="h", y=-0.25))
-  })
-
-  output$barrier_table <- renderDT({
-    req(sim_result())
-    df <- sim_result() %>%
-      filter(time %in% c(0, 28, 56, 112, 224, 364)) %>%
-      mutate(Week = time / 7,
-             FLG_r  = round(FLG, 3),
-             TEWL_r = round(TEWL, 1)) %>%
-      select(Week, FLG_r, TEWL_r)
-    names(df) <- c("Week", "FLG (rel.)", "TEWL (g/m²/h)")
-    datatable(df, options=list(dom="t", pageLength=10), rownames=FALSE)
+  output$cal_tbl <- renderTable({
+    f <- file.path(.ad_dir, "ad_calibration.csv")
+    if (!file.exists(f)) f <- "ad_calibration.csv"
+    if (!file.exists(f)) return(data.frame(note = "Run Rscript ad_mrgsolve_model.R to create ad_calibration.csv"))
+    v <- read.csv(f)
+    v$pass <- ifelse(v$pass, "PASS", "MISS")
+    v[, c("area", "target", "model", "lower", "upper", "pass", "type", "source")]
   })
 }
 
-## ---------------------------------------------------------------------------
-## Launch
-## ---------------------------------------------------------------------------
-shinyApp(ui = ui, server = server)
+shinyApp(ui, server)

@@ -1,595 +1,301 @@
-digraph AtopicDermatitis_QSP {
+// =============================================================================
+// Atopic dermatitis (AD) — mechanistic QSP map, v2 (re-drawn 2026-12-12)
+// Consistent with ad_mrgsolve_model.R v2.
+// Legend: solid arrow = activation / production · tee (—|) = inhibition or
+// blockade · dashed grey = association or mechanism not represented by an ODE ·
+// bold blue border = ODE state in the mrgsolve model.
+// =============================================================================
+digraph AD_QSP {
+  graph [label="Atopic dermatitis — QSP mechanistic map (v2)\nBarrier · alarmins · type-2 / non-type-2 immunity · itch-scratch loop · biologic and JAK-inhibitor PK/PD",
+         labelloc=t, fontname="Helvetica-Bold", fontsize=24, rankdir=TB, splines=true,
+         nodesep=0.22, ranksep=0.55, newrank=true, compound=true, bgcolor="white", pad=0.4];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#ffffff", color="#555555", penwidth=1.2];
+  edge  [fontname="Helvetica", fontsize=9, color="#444444", arrowsize=0.7];
 
-  graph [
-    label="Atopic Dermatitis (AD) — Quantitative Systems Pharmacology Model\nEpidermal Barrier Dysfunction · Th2 Immune Activation · Itch Signaling · Drug PK/PD",
-    labelloc=t, labeljust=c,
-    fontname="Helvetica", fontsize=22, fontcolor="#1a1a2e",
-    bgcolor="#f8f9fa",
-    rankdir=TB,
-    splines=ortho,
-    nodesep=0.4,
-    ranksep=0.7,
-    pad=0.5,
-    compound=true
-  ]
+  // ---------------------------------------------------------------- legend
+  subgraph cluster_legend {
+    label="Legend"; style="rounded,filled"; fillcolor="#f7f7f7"; color="#999999"; fontsize=13;
+    lg_a [label="activates", shape=plaintext, fillcolor="none"];
+    lg_b [label="target", shape=plaintext, fillcolor="none"];
+    lg_c [label="inhibits / blocks", shape=plaintext, fillcolor="none"];
+    lg_d [label="target", shape=plaintext, fillcolor="none"];
+    lg_e [label="association (not in ODEs)", shape=plaintext, fillcolor="none"];
+    lg_f [label="outcome", shape=plaintext, fillcolor="none"];
+    lg_s [label="ODE state", color="#1F4E9E", penwidth=3];
+    lg_a -> lg_b; lg_c -> lg_d [arrowhead=tee, color="#B03A2E"]; lg_e -> lg_f [style=dashed, color="#999999"];
+  }
 
-  node [fontname="Helvetica", fontsize=10, style="filled,rounded", penwidth=1.5, margin="0.12,0.06"]
-  edge [fontname="Helvetica", fontsize=8, penwidth=1.2, arrowsize=0.8]
-
-  /* ================================================================
-     CLUSTER 1: Environmental & Genetic Triggers
-  ================================================================ */
+  // ---------------------------------------------------------------- 1 triggers
   subgraph cluster_triggers {
-    label="Environmental & Genetic Triggers"
-    style="filled,rounded"
-    color="#c0392b"
-    fillcolor="#fdecea"
-    fontcolor="#c0392b"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    Allergens        [label="Allergens\n(HDM, pollen,\npet dander)", shape=ellipse, fillcolor="#e74c3c", fontcolor=white]
-    Microbiome       [label="Skin Microbiome\nDysbiosis\n(S. aureus↑)", shape=ellipse, fillcolor="#e74c3c", fontcolor=white]
-    MechTrauma       [label="Mechanical\nTrauma /\nScratch", shape=ellipse, fillcolor="#e74c3c", fontcolor=white]
-    UVradiation      [label="UV / Pollution\nExposure", shape=ellipse, fillcolor="#c0392b", fontcolor=white]
-    FLGmut           [label="FLG Gene\nMutation\n(R501X, 2282del4)", shape=diamond, fillcolor="#922b21", fontcolor=white]
-    SPINK5mut        [label="SPINK5/LEKTI\nDeficiency", shape=diamond, fillcolor="#922b21", fontcolor=white]
-    TH2skew          [label="Genetic Th2\nSkewing\n(IL4/IL13 SNPs)", shape=diamond, fillcolor="#922b21", fontcolor=white]
-    SweatingDefect   [label="Sweat Gland\nDysfunction", shape=ellipse, fillcolor="#e74c3c", fontcolor=white]
+    label="1  Genetic and environmental triggers"; style="rounded,filled"; fillcolor="#FDEDEC"; color="#C0392B"; fontsize=13;
+    FLGmut   [label="FLG loss-of-function\n(R501X, 2282del4)", shape=diamond, fillcolor="#F5B7B1"];
+    SPINK5   [label="SPINK5 / LEKTI\nvariants", shape=diamond, fillcolor="#F5B7B1"];
+    Th2gen   [label="Type-2 risk loci\n(IL4/IL13, TSLP, IL1RL1)", shape=diamond, fillcolor="#F5B7B1"];
+    Allergen [label="Aeroallergens\n(HDM protease, pollen)"];
+    Irritant [label="Irritants / detergents\nhard water, sweat"];
+    Climate  [label="Low humidity,\ncold, pollution"];
+    EXA      [label="Exogenous alarmin drive\nEX_A (model input)", fillcolor="#FADBD8"];
   }
 
-  /* ================================================================
-     CLUSTER 2: Epidermal Barrier Dysfunction
-  ================================================================ */
+  // ---------------------------------------------------------------- 2 barrier
   subgraph cluster_barrier {
-    label="Epidermal Barrier Dysfunction"
-    style="filled,rounded"
-    color="#d35400"
-    fillcolor="#fef5e7"
-    fontcolor="#d35400"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    Filaggrin        [label="Filaggrin\n(FLG↓)", shape=box, fillcolor="#e67e22", fontcolor=white]
-    Ceramides        [label="Ceramides ↓\n(Ceramide 1,3,6)", shape=box, fillcolor="#e67e22", fontcolor=white]
-    Loricrin         [label="Loricrin /\nInvolucrin ↓", shape=box, fillcolor="#e67e22", fontcolor=white]
-    CLDN1            [label="Claudin-1\n(Tight Junction↓)", shape=box, fillcolor="#e67e22", fontcolor=white]
-    NMF              [label="Natural\nMoisturizing\nFactor↓", shape=box, fillcolor="#f39c12", fontcolor=white]
-    TEWL             [label="↑ TEWL\n(Trans-epidermal\nWater Loss)", shape=box, fillcolor="#d35400", fontcolor=white]
-    pHalkaline       [label="Skin pH↑\n(Alkaline shift)", shape=box, fillcolor="#d35400", fontcolor=white]
-    KLK5act          [label="↑ KLK5\nSerine Protease", shape=box, fillcolor="#e67e22", fontcolor=white]
-    DSG1cleave       [label="Desmoglein-1\nCleavage", shape=box, fillcolor="#e67e22", fontcolor=white]
-    BarrierBreach    [label="Barrier Breach\n→ Allergen\nPenetration", shape=box, fillcolor="#d35400", fontcolor=white]
-    Staphylococcus   [label="S. aureus\nColonization ↑\n(Toxin secretion)", shape=ellipse, fillcolor="#922b21", fontcolor=white]
+    label="2  Epidermal barrier"; style="rounded,filled"; fillcolor="#FEF5E7"; color="#CA6F1E"; fontsize=13;
+    FLG      [label="Filaggrin, loricrin,\ninvolucrin expression"];
+    NMF      [label="Natural moisturising\nfactor, acidic pH"];
+    Cer      [label="Ceramides /\nlipid lamellae (ELOVL3)"];
+    KLK5     [label="KLK5 / KLK7\nserine proteases"];
+    TJ       [label="Tight junctions\n(claudin-1)"];
+    BAR      [label="Barrier integrity B\n(0-1; AD ~0.45)", color="#1F4E9E", penwidth=3];
+    TEWL     [label="TEWL\n8 healthy → 20-40 g/m²/h"];
+    Breach   [label="Barrier breach /\nallergen penetration"];
   }
 
-  /* ================================================================
-     CLUSTER 3: Innate Immunity & Alarmins
-  ================================================================ */
+  // ---------------------------------------------------------------- 3 microbiome
+  subgraph cluster_micro {
+    label="3  Skin microbiome"; style="rounded,filled"; fillcolor="#FBEEE6"; color="#A04000"; fontsize=13;
+    SA       [label="S. aureus abundance", color="#1F4E9E", penwidth=3];
+    AMP      [label="Antimicrobial peptides\n(hBD-2/3, LL-37)"];
+    Toxin    [label="δ-toxin, PSMα,\nsuperantigens, V8 protease"];
+    Diversity[label="Microbial diversity\n(commensal CoNS)"];
+  }
+
+  // ---------------------------------------------------------------- 4 innate
   subgraph cluster_innate {
-    label="Innate Immunity & Alarmins"
-    style="filled,rounded"
-    color="#1a5276"
-    fillcolor="#eaf2ff"
-    fontcolor="#1a5276"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    TSLP             [label="TSLP\n(Thymic Stromal\nLymphopoietin)", shape=ellipse, fillcolor="#2980b9", fontcolor=white]
-    IL25             [label="IL-25\n(IL-17E)", shape=ellipse, fillcolor="#2980b9", fontcolor=white]
-    IL33             [label="IL-33 /\nST2 axis", shape=ellipse, fillcolor="#2980b9", fontcolor=white]
-    ILC2             [label="ILC2\n(Innate Lymphoid\nCell Type 2)", shape=ellipse, fillcolor="#1a5276", fontcolor=white]
-    MastCell         [label="Mast Cell\nActivation", shape=ellipse, fillcolor="#2471a3", fontcolor=white]
-    Histamine        [label="Histamine\nRelease", shape=ellipse, fillcolor="#2471a3", fontcolor=white]
-    BasophilAct      [label="Basophil\nActivation", shape=ellipse, fillcolor="#2471a3", fontcolor=white]
-    pDC              [label="Plasmacytoid DC\n(pDC)", shape=ellipse, fillcolor="#2e4057", fontcolor=white]
-    mDC              [label="Myeloid DC\n(mDC) Activation", shape=ellipse, fillcolor="#2e4057", fontcolor=white]
-    LangCell         [label="Langerhans\nCell Migration", shape=ellipse, fillcolor="#2e4057", fontcolor=white]
-    NFkB_innate      [label="NF-κB\nActivation\n(Keratinocytes)", shape=box, fillcolor="#1a5276", fontcolor=white]
-    TSLPR            [label="TSLP-R /\nIL-7Rα Complex\n(on DC, ILC2)", shape=box, fillcolor="#2980b9", fontcolor=white]
-    Amphiregulin     [label="Amphiregulin\n(ILC2→tissue\nremodeling)", shape=ellipse, fillcolor="#2471a3", fontcolor=white]
-    OX40L            [label="OX40L\n(DC→T cell\nactivation)", shape=ellipse, fillcolor="#2e4057", fontcolor=white]
+    label="4  Keratinocyte alarmins and innate cells"; style="rounded,filled"; fillcolor="#E8F8F5"; color="#117864"; fontsize=13;
+    KC       [label="Keratinocyte\nstress / damage"];
+    TSLP     [label="TSLP"];
+    IL33     [label="IL-33"];
+    IL25     [label="IL-25"];
+    ALM      [label="Alarmin drive\n(TSLP / IL-33 / IL-25)", color="#1F4E9E", penwidth=3];
+    ILC2     [label="ILC2 activation", color="#1F4E9E", penwidth=3];
+    DC       [label="Dendritic cells\n(OX40L+, LC, IDEC)"];
+    Mast     [label="Mast cells"];
+    Baso     [label="Basophils"];
   }
 
-  /* ================================================================
-     CLUSTER 4: Th2 Adaptive Immunity
-  ================================================================ */
+  // ---------------------------------------------------------------- 5 type-2
   subgraph cluster_th2 {
-    label="Th2 Adaptive Immunity (Core Pathogenic Axis)"
-    style="filled,rounded"
-    color="#6c3483"
-    fillcolor="#f3e5f5"
-    fontcolor="#6c3483"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    NaiveTcell       [label="Naive\nCD4+ T Cell", shape=ellipse, fillcolor="#9b59b6", fontcolor=white]
-    Th2cell          [label="Th2 Cell\n(Differentiated)", shape=ellipse, fillcolor="#6c3483", fontcolor=white]
-    IL4              [label="IL-4\n(Th2 signature)", shape=ellipse, fillcolor="#8e44ad", fontcolor=white]
-    IL13             [label="IL-13\n(Barrier↓,\nIgE↑, Itch)", shape=ellipse, fillcolor="#8e44ad", fontcolor=white]
-    IL31             [label="IL-31\n(Pruritus\ncytokine)", shape=ellipse, fillcolor="#7d3c98", fontcolor=white]
-    IL10             [label="IL-10\n(Regulatory)", shape=ellipse, fillcolor="#6c3483", fontcolor=white]
-    GATA3            [label="GATA-3\nTranscription\nFactor", shape=box, fillcolor="#5b2c6f", fontcolor=white]
-    STAT6            [label="STAT6\nPhosphorylation\n(IL-4/IL-13)", shape=box, fillcolor="#5b2c6f", fontcolor=white]
-    IL4Ra            [label="IL-4Rα\nReceptor\n(Shared chain)", shape=box, fillcolor="#884ea0", fontcolor=white]
-    IL13Ra1          [label="IL-13Rα1\nReceptor", shape=box, fillcolor="#884ea0", fontcolor=white]
-    IL13Ra2          [label="IL-13Rα2\n(Decoy receptor)", shape=box, fillcolor="#884ea0", fontcolor=white]
-    JAK1_pathway     [label="JAK1/TYK2\nSignaling\n(IL-4 type I)", shape=box, fillcolor="#5b2c6f", fontcolor=white]
-    JAK1JAK2         [label="JAK1/JAK2\nSignaling\n(IL-4 type II)", shape=box, fillcolor="#5b2c6f", fontcolor=white]
-    TARC_CCL17       [label="TARC/CCL17\n↑(Th2 recruitment\nbiomarker)", shape=ellipse, fillcolor="#9b59b6", fontcolor=white]
-    MDC_CCL22        [label="MDC/CCL22\n↑(Th2 chemokine)", shape=ellipse, fillcolor="#9b59b6", fontcolor=white]
-    IgE              [label="Total IgE ↑\n& Allergen-\nspecific IgE", shape=ellipse, fillcolor="#6c3483", fontcolor=white]
-    BCellIgE         [label="B Cell\nIgE Class\nSwitching", shape=ellipse, fillcolor="#7d3c98", fontcolor=white]
-    FCERI            [label="FcεRI on\nMast/Basophil\n(IgE-loaded)", shape=box, fillcolor="#6c3483", fontcolor=white]
-    Periostin        [label="Periostin\n(Subepithelial\nfibronectin)", shape=ellipse, fillcolor="#9b59b6", fontcolor=white]
-    Eotaxin3         [label="Eotaxin-3\n(CCL26)\n↑Eosinophil", shape=ellipse, fillcolor="#9b59b6", fontcolor=white]
+    label="5  Type-2 adaptive axis"; style="rounded,filled"; fillcolor="#F4ECF7"; color="#6C3483"; fontsize=13;
+    TH2      [label="Skin Th2 cells\n(incl. resident memory)", color="#1F4E9E", penwidth=3];
+    OX40     [label="OX40-OX40L\nco-stimulation"];
+    GATA3    [label="GATA3"];
+    IL4      [label="IL-4"];
+    IL13     [label="IL-13\n(dominant in AD skin)"];
+    IL5      [label="IL-5"];
+    IL31     [label="IL-31"];
+    IL4Ra    [label="IL-4Rα"];
+    gc       [label="γc (type I receptor)"];
+    IL13Ra1  [label="IL-13Rα1 (type II)"];
+    IL13Ra2  [label="IL-13Rα2 (decoy)"];
+    JAK1     [label="JAK1"];
+    JAK3T    [label="JAK3 / TYK2"];
+    STAT6    [label="STAT6 phosphorylation\n(type-2 skin signal S2)"];
+    TARC     [label="TARC/CCL17, MDC/CCL22", color="#1F4E9E", penwidth=3];
+    Bcell    [label="B-cell IgE class switch\n(IL-4 → STAT6)"];
+    PC       [label="IgE plasma cells", color="#1F4E9E", penwidth=3];
+    IgE      [label="Total serum IgE"];
+    FceRI    [label="FcεRI loading"];
+    Periostin[label="Periostin, CCL26\n(eotaxin-3)"];
   }
 
-  /* ================================================================
-     CLUSTER 5: Eosinophil & Mast Cell Effectors
-  ================================================================ */
-  subgraph cluster_effectors {
-    label="Eosinophil / Mast Cell Effectors"
-    style="filled,rounded"
-    color="#1e8449"
-    fillcolor="#eafaf1"
-    fontcolor="#1e8449"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    Eosinophil       [label="Eosinophil\nRecruitment\n& Activation", shape=ellipse, fillcolor="#27ae60", fontcolor=white]
-    IL5              [label="IL-5\n(Eosinophil\nsurvival/maturation)", shape=ellipse, fillcolor="#27ae60", fontcolor=white]
-    ECP              [label="ECP\n(Eosinophil\nCationic Protein)", shape=ellipse, fillcolor="#1e8449", fontcolor=white]
-    MBP              [label="MBP\n(Major Basic\nProtein)", shape=ellipse, fillcolor="#1e8449", fontcolor=white]
-    IL4_from_mast    [label="IL-4/IL-13\nfrom Mast Cells", shape=ellipse, fillcolor="#27ae60", fontcolor=white]
-    PGD2             [label="PGD2\n(Mast cell\nprostaglandin)", shape=ellipse, fillcolor="#27ae60", fontcolor=white]
-    LTC4             [label="LTC4/D4\n(Leukotrienes)", shape=ellipse, fillcolor="#1e8449", fontcolor=white]
-    Tryptase         [label="Tryptase\n(Mast cell\nprotease)", shape=ellipse, fillcolor="#1e8449", fontcolor=white]
-    BloodEosino      [label="Blood\nEosinophil\nCount (CBC)", shape=box, fillcolor="#145a32", fontcolor=white]
-    Duplex_Th2       [label="Duplex\nTh2 Signature\n(TARC+ECP)", shape=box, fillcolor="#145a32", fontcolor=white]
+  // ---------------------------------------------------------------- 6 non-type-2
+  subgraph cluster_nont2 {
+    label="6  Non-type-2 axes"; style="rounded,filled"; fillcolor="#EBF5FB"; color="#2471A3"; fontsize=13;
+    TN       [label="Th22 / Th17 / Th1\n(non-type-2 drive)", color="#1F4E9E", penwidth=3];
+    IL22     [label="IL-22"];
+    IL17     [label="IL-17A / IL-17C"];
+    IFNg     [label="IFN-γ (chronic lesions)"];
+    S100     [label="S100A7/8/9"];
+    Hyper    [label="Epidermal hyperplasia\n(K16, Ki67)"];
+    IL23     [label="IL-12 / IL-23"];
+    EXTN     [label="Intrinsic share EX_TN\n(phenotype, age, ethnicity)", fillcolor="#D6EAF8"];
   }
 
-  /* ================================================================
-     CLUSTER 6: Th1/Th17/Th22 Counter-Regulation
-  ================================================================ */
-  subgraph cluster_th1_th17 {
-    label="Th1 / Th17 / Th22 Counter-Regulation"
-    style="filled,rounded"
-    color="#7f8c8d"
-    fillcolor="#f2f3f4"
-    fontcolor="#2c3e50"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    Th1cell          [label="Th1 Cell\n(IFN-γ)", shape=ellipse, fillcolor="#5d6d7e", fontcolor=white]
-    IFNgamma         [label="IFN-γ\n(counter-reg.)", shape=ellipse, fillcolor="#5d6d7e", fontcolor=white]
-    Th17cell         [label="Th17 Cell\n(Asian AD↑)", shape=ellipse, fillcolor="#717d7e", fontcolor=white]
-    IL17A            [label="IL-17A\n(Barrier disruption\nAsian subtype)", shape=ellipse, fillcolor="#717d7e", fontcolor=white]
-    Th22cell         [label="Th22 Cell\n(Chronic AD)", shape=ellipse, fillcolor="#5d6d7e", fontcolor=white]
-    IL22             [label="IL-22\n(Epidermal\nhyperplasia)", shape=ellipse, fillcolor="#5d6d7e", fontcolor=white]
-    Treg             [label="T Regulatory\nCell (Treg)\nIL-10/TGFβ", shape=ellipse, fillcolor="#2c3e50", fontcolor=white]
-    TGFbeta          [label="TGF-β\n(Fibrosis in\nchronic AD)", shape=ellipse, fillcolor="#2c3e50", fontcolor=white]
-    RORgt            [label="RORγt\n(Th17\ntranscription)", shape=box, fillcolor="#717d7e", fontcolor=white]
-    STAT3_Th17       [label="STAT3\n(IL-22/IL-17\nsignaling)", shape=box, fillcolor="#717d7e", fontcolor=white]
+  // ---------------------------------------------------------------- 7 eosinophils
+  subgraph cluster_eos {
+    label="7  Eosinophils"; style="rounded,filled"; fillcolor="#EAFAF1"; color="#1E8449"; fontsize=13;
+    Marrow   [label="Bone-marrow\neosinopoiesis"];
+    EOS      [label="Blood eosinophils", color="#1F4E9E", penwidth=3];
+    Homing   [label="Tissue homing\n(eotaxin-3, VCAM-1)"];
+    EosT     [label="Tissue eosinophils\n(ECP, MBP)"];
   }
 
-  /* ================================================================
-     CLUSTER 7: Pruritus / Itch Neural Pathway
-  ================================================================ */
+  // ---------------------------------------------------------------- 8 itch
   subgraph cluster_itch {
-    label="Pruritus (Itch) Signaling Pathway"
-    style="filled,rounded"
-    color="#b7770d"
-    fillcolor="#fef9e7"
-    fontcolor="#b7770d"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    IL31_itch        [label="IL-31\n(Primary\nitch driver)", shape=ellipse, fillcolor="#f39c12", fontcolor=white]
-    IL31Ra           [label="IL-31RA /\nOSMR complex\n(DRG neurons)", shape=box, fillcolor="#e67e22", fontcolor=white]
-    OSM              [label="Oncostatin M\n(OSM)", shape=ellipse, fillcolor="#f39c12", fontcolor=white]
-    TRPV1            [label="TRPV1\n(Capsaicin R)\nSensitization", shape=box, fillcolor="#d68910", fontcolor=white]
-    TRPA1            [label="TRPA1\n(Itch ion\nchannel)", shape=box, fillcolor="#d68910", fontcolor=white]
-    DRGneuron        [label="Dorsal Root\nGanglion (DRG)\nNeuron", shape=ellipse, fillcolor="#b7770d", fontcolor=white]
-    Histamine_itch   [label="Histamine\n(H1/H4R)", shape=ellipse, fillcolor="#f39c12", fontcolor=white]
-    TSLP_itch        [label="TSLP-R\n(Itch neuron)", shape=box, fillcolor="#e67e22", fontcolor=white]
-    SubstanceP       [label="Substance P\n(neuropeptide)", shape=ellipse, fillcolor="#e67e22", fontcolor=white]
-    CGRP             [label="CGRP\n(Neurogenic\ninflammation)", shape=ellipse, fillcolor="#e67e22", fontcolor=white]
-    SpinalCord       [label="Spinal Cord\nDorsal Horn\n(GRPR neurons)", shape=box, fillcolor="#9a7d0a", fontcolor=white]
-    PruritusNRS      [label="Pruritus NRS\n(0-10 Clinical\nOutcome)", shape=box, fillcolor="#784212", fontcolor=white, penwidth=3]
-    ScratchCycle     [label="Itch-Scratch\nCycle\n(barrier ↓↓)", shape=ellipse, fillcolor="#9a7d0a", fontcolor=white]
+    label="8  Itch-scratch cycle"; style="rounded,filled"; fillcolor="#FEF9E7"; color="#B7950B"; fontsize=13;
+    IL31RA   [label="IL-31RA / OSMRβ\n(JAK1/JAK2)"];
+    NeurIL4  [label="Neuronal IL-4Rα\n(JAK1)"];
+    TSLPn    [label="TSLP → TRPA1\nneurons"];
+    Hist     [label="Histamine (H4R),\nproteases (PAR2)"];
+    DRG      [label="Sensory C-fibres /\nDRG sensitisation"];
+    Sprout   [label="Nerve elongation,\ncentral sensitisation"];
+    EXN      [label="Persistent itch share EX_N\n(not lesion-driven)", fillcolor="#FCF3CF"];
+    ITCH     [label="Itch drive", color="#1F4E9E", penwidth=3];
+    Scratch  [label="Scratching"];
+    Koebner  [label="Excoriation,\nlichenification"];
   }
 
-  /* ================================================================
-     CLUSTER 8: Keratinocyte Responses
-  ================================================================ */
-  subgraph cluster_kc {
-    label="Keratinocyte Inflammatory Responses"
-    style="filled,rounded"
-    color="#1a6b4a"
-    fillcolor="#e9f7ef"
-    fontcolor="#1a6b4a"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    Keratinocyte     [label="Keratinocyte\n(Stressed)", shape=ellipse, fillcolor="#1e8449", fontcolor=white]
-    TSLP_KC          [label="TSLP Release\n(KC→Innate)", shape=ellipse, fillcolor="#27ae60", fontcolor=white]
-    IL33_KC          [label="IL-33 Release\n(KC→ILC2)", shape=ellipse, fillcolor="#27ae60", fontcolor=white]
-    IL25_KC          [label="IL-25 Release\n(KC→ILC2)", shape=ellipse, fillcolor="#27ae60", fontcolor=white]
-    CCL27            [label="CCL27\n(KC→CLA+T\ncell recruit)", shape=ellipse, fillcolor="#1e8449", fontcolor=white]
-    ICAM1            [label="ICAM-1↑\n(KC surface)", shape=box, fillcolor="#1e8449", fontcolor=white]
-    CXCL10           [label="CXCL10/IP-10\n(IFN-γ induced)", shape=ellipse, fillcolor="#1e8449", fontcolor=white]
-    IL36             [label="IL-36α/γ\n(KC damage\nsignal)", shape=ellipse, fillcolor="#1e8449", fontcolor=white]
-    Spongiosis       [label="Epidermal\nSpongiosis\n(intercellular edema)", shape=box, fillcolor="#145a32", fontcolor=white]
-    Acanthosis       [label="Acanthosis\n(Epidermal\nthickening)", shape=box, fillcolor="#145a32", fontcolor=white]
+  // ---------------------------------------------------------------- 9 lesion
+  subgraph cluster_lesion {
+    label="9  Lesional inflammation and clinical endpoints"; style="rounded,filled"; fillcolor="#F2F3F4"; color="#515A5A"; fontsize=13;
+    LES      [label="Lesional inflammation L\n= φ·S2 + (1−φ)·SN", color="#1F4E9E", penwidth=3];
+    Ery      [label="Erythema / oedema"];
+    EASI     [label="EASI (0-72)"];
+    IGA      [label="IGA / vIGA-AD 0/1\n(≈ EASI ≤ 5.95 in model)"];
+    NRS      [label="Peak-pruritus NRS"];
+    SCORAD   [label="SCORAD, POEM"];
+    DLQI     [label="DLQI, sleep"];
+    Resp     [label="EASI-75 / EASI-90\nItch ≥4-point"];
   }
 
-  /* ================================================================
-     CLUSTER 9: Drug PK — Biologics
-  ================================================================ */
-  subgraph cluster_pk_biologic {
-    label="Drug PK: Biologic Agents"
-    style="filled,rounded"
-    color="#2e86ab"
-    fillcolor="#e8f4f8"
-    fontcolor="#2e86ab"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    Dupilumab_depot  [label="Dupilumab SC\nDepot (Q2W)", shape=cylinder, fillcolor="#2e86ab", fontcolor=white]
-    Dupilumab_C      [label="Dupilumab\nCentral (Cp)", shape=box, fillcolor="#2980b9", fontcolor=white]
-    Dupilumab_P      [label="Dupilumab\nPeripheral (Cp2)", shape=box, fillcolor="#2980b9", fontcolor=white]
-    Dupilumab_skin   [label="Dupilumab\nSkin Conc.", shape=box, fillcolor="#1a5276", fontcolor=white]
-    Tralokinumab     [label="Tralokinumab\n(anti-IL-13)\nSC Q2W", shape=cylinder, fillcolor="#2e86ab", fontcolor=white]
-    Lebrikizumab     [label="Lebrikizumab\n(anti-IL-13)\nSC Q2W/Q4W", shape=cylinder, fillcolor="#2e86ab", fontcolor=white]
-    Nemolizumab      [label="Nemolizumab\n(anti-IL-31Ra)\nSC Q4W", shape=cylinder, fillcolor="#21618c", fontcolor=white]
-    Cendakimab       [label="Cendakimab\n(anti-IL-13Ra1)\nOral", shape=cylinder, fillcolor="#21618c", fontcolor=white]
-    AntibodyFcRn     [label="FcRn Recycling\n(IgG half-life\nextension)", shape=box, fillcolor="#1a5276", fontcolor=white]
-    Immunogenicity   [label="ADA /\nImmunogenicity\n(rare)", shape=box, fillcolor="#1a5276", fontcolor=white]
+  // ---------------------------------------------------------------- 10 background care
+  subgraph cluster_care {
+    label="10  Background care"; style="rounded,filled"; fillcolor="#FDFEFE"; color="#7B7D7D"; fontsize=13;
+    Emol     [label="Emollients"];
+    PBE      [label="Placebo / emollient\ncontext effect", color="#1F4E9E", penwidth=3];
+    TCS      [label="Topical corticosteroid\n(as needed)"];
+    TCSX     [label="TCS effect\n(use falls as lesions clear)", color="#1F4E9E", penwidth=3];
+    TCI      [label="Topical calcineurin\ninhibitor"];
+    GR       [label="Glucocorticoid receptor\n(NF-κB, AP-1 transrepression)"];
   }
 
-  /* ================================================================
-     CLUSTER 10: Drug PK — JAK Inhibitors (Small Molecules)
-  ================================================================ */
-  subgraph cluster_pk_jak {
-    label="Drug PK: JAK Inhibitors (Small Molecules)"
-    style="filled,rounded"
-    color="#154360"
-    fillcolor="#eaf2ff"
-    fontcolor="#154360"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    Upadacitinib_abs [label="Upadacitinib\nAbsorption (oral)\n15/30mg QD", shape=cylinder, fillcolor="#154360", fontcolor=white]
-    Upadacitinib_C   [label="Upadacitinib\nPlasma (Cp)", shape=box, fillcolor="#1a5276", fontcolor=white]
-    Upadacitinib_sk  [label="Upadacitinib\nSkin Conc.", shape=box, fillcolor="#1a5276", fontcolor=white]
-    Abrocitinib_abs  [label="Abrocitinib\nAbsorption (oral)\n100/200mg QD", shape=cylinder, fillcolor="#154360", fontcolor=white]
-    Abrocitinib_C    [label="Abrocitinib\nPlasma (Cp)", shape=box, fillcolor="#1a5276", fontcolor=white]
-    Baricitinib_C    [label="Baricitinib\nPlasma (Cp)\n2/4mg QD", shape=box, fillcolor="#1a5276", fontcolor=white]
-    JAK1inh          [label="JAK1\nInhibition (%)\n(Upadacitinib,\nAbrocitinib)", shape=box, fillcolor="#0e2b5c", fontcolor=white]
-    JAK2inh          [label="JAK2\nInhibition\n(Baricitinib)", shape=box, fillcolor="#0e2b5c", fontcolor=white]
-    TYK2inh          [label="TYK2\nInhibition\n(Deucravacitinib)", shape=box, fillcolor="#0e2b5c", fontcolor=white]
-    Deucravacitinib  [label="Deucravacitinib\n(TYK2 allosteric\ninhibitor)", shape=cylinder, fillcolor="#154360", fontcolor=white]
+  // ---------------------------------------------------------------- 11 biologic PK
+  subgraph cluster_mab {
+    label="11  Biologic PK (SC)"; style="rounded,filled"; fillcolor="#EAF2F8"; color="#1A5276"; fontsize=13;
+    DUPsc    [label="Dupilumab SC depot\n(F 64 %)", color="#1F4E9E", penwidth=3];
+    DUPc     [label="Dupilumab central\n(V1 2.74 L)", color="#1F4E9E", penwidth=3];
+    DUPp     [label="Dupilumab peripheral", color="#1F4E9E", penwidth=3];
+    DUPtmdd  [label="Target-mediated\nelimination (MM)"];
+    FcRn     [label="FcRn recycling\n(linear CL)"];
+    DUPe     [label="Dupilumab skin\neffect site", color="#1F4E9E", penwidth=3];
+    TRAc     [label="Tralokinumab\n(SC depot + central)", color="#1F4E9E", penwidth=3];
+    TRAe     [label="Tralokinumab\nskin effect site", color="#1F4E9E", penwidth=3];
+    LEBc     [label="Lebrikizumab\n(SC depot + central)", color="#1F4E9E", penwidth=3];
+    LEBe     [label="Lebrikizumab\nskin effect site", color="#1F4E9E", penwidth=3];
+    NEMc     [label="Nemolizumab\n(SC depot + central)", color="#1F4E9E", penwidth=3];
+    NEMe     [label="Nemolizumab\neffect site", color="#1F4E9E", penwidth=3];
   }
 
-  /* ================================================================
-     CLUSTER 11: Drug PD — Pharmacodynamic Effects
-  ================================================================ */
-  subgraph cluster_pd {
-    label="Drug PD Effects (Pharmacodynamic)"
-    style="filled,rounded"
-    color="#0b5345"
-    fillcolor="#e8f8f5"
-    fontcolor="#0b5345"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    IL4Ra_occupancy  [label="IL-4Rα Receptor\nOccupancy (RO%)\n(Dupilumab target)", shape=box, fillcolor="#0e6655", fontcolor=white]
-    IL13_suppression [label="IL-13 Pathway\nSuppression (%)", shape=box, fillcolor="#0e6655", fontcolor=white]
-    IL4_suppression  [label="IL-4 Pathway\nSuppression (%)", shape=box, fillcolor="#0e6655", fontcolor=white]
-    STAT6_inhibit    [label="pSTAT6\nInhibition (%)", shape=box, fillcolor="#0b5345", fontcolor=white]
-    TARC_reduction   [label="TARC/CCL17\nReduction (%)\n(PD biomarker)", shape=box, fillcolor="#0b5345", fontcolor=white]
-    IL31_block       [label="IL-31\nSignaling Block\n(Nemolizumab)", shape=box, fillcolor="#0e6655", fontcolor=white]
-    JAK_STAT_block   [label="JAK-STAT\nBroadband Block\n(JAKi→IL4/13/\nIL31/TSLP)", shape=box, fillcolor="#0b5345", fontcolor=white]
-    Eosinophil_down  [label="Blood Eosinophil\nReduction\n(PD effect)", shape=box, fillcolor="#0e6655", fontcolor=white]
-    IgE_suppression  [label="IgE Level\nSuppression\n(long-term)", shape=box, fillcolor="#0b5345", fontcolor=white]
-    TCS_synergy      [label="Topical CS\nSynergy\n(TCS+Dupilumab)", shape=box, fillcolor="#145a32", fontcolor=white]
-    Emollient_PD     [label="Emollient\nBarrier Repair\n(adjunct PD)", shape=box, fillcolor="#145a32", fontcolor=white]
+  // ---------------------------------------------------------------- 12 JAK PK
+  subgraph cluster_jak {
+    label="12  Oral JAK1 inhibitor PK"; style="rounded,filled"; fillcolor="#E8DAEF"; color="#4A235A"; fontsize=13;
+    UPAg     [label="Upadacitinib gut (ER)\nTmax 2-4 h", color="#1F4E9E", penwidth=3];
+    UPAc     [label="Upadacitinib plasma\nCL/F 45.5 L/h", color="#1F4E9E", penwidth=3];
+    ABRg     [label="Abrocitinib gut\nTmax ≤1 h", color="#1F4E9E", penwidth=3];
+    ABRc     [label="Abrocitinib plasma\nt½ 2.8-5.2 h", color="#1F4E9E", penwidth=3];
+    JAKinh   [label="Skin JAK1 signalling block\n(Imax 0.92)"];
+    Bari     [label="Baricitinib (JAK1/2)\nmap only"];
   }
 
-  /* ================================================================
-     CLUSTER 12: Clinical Endpoints & Scores
-  ================================================================ */
-  subgraph cluster_endpoints {
-    label="Clinical Endpoints & Outcome Scores"
-    style="filled,rounded"
-    color="#512e5f"
-    fillcolor="#f5eef8"
-    fontcolor="#512e5f"
-    fontsize=13
-    fontname="Helvetica-Bold"
-
-    EASI             [label="EASI Score\n(Eczema Area\n& Severity Index)", shape=box, fillcolor="#6c3483", fontcolor=white, penwidth=3]
-    SCORAD           [label="SCORAD\n(SCORing\nAtopic Dermatitis)", shape=box, fillcolor="#6c3483", fontcolor=white, penwidth=3]
-    IGA              [label="IGA 0/1\n(Investigator\nGlobal Assessment)", shape=box, fillcolor="#6c3483", fontcolor=white, penwidth=3]
-    DLQI             [label="DLQI Score\n(Quality of Life)", shape=box, fillcolor="#512e5f", fontcolor=white, penwidth=2]
-    POEM             [label="POEM\n(Patient-Oriented\nEczema Measure)", shape=box, fillcolor="#512e5f", fontcolor=white, penwidth=2]
-    NRS_itch         [label="NRS Itch\n(0-10 scale)\nPrimary PPSD", shape=box, fillcolor="#7d3c98", fontcolor=white, penwidth=3]
-    SkinClear        [label="Skin Clearance\n(EASI-75/90/100)", shape=box, fillcolor="#6c3483", fontcolor=white]
-    Erythema_score   [label="Erythema\n(EASI sub-score)", shape=box, fillcolor="#5b2c6f", fontcolor=white]
-    Lichenification  [label="Lichenification\n(Chronic EASI\nsub-score)", shape=box, fillcolor="#5b2c6f", fontcolor=white]
-    Excoriation      [label="Excoriation\n(EASI sub-score)", shape=box, fillcolor="#5b2c6f", fontcolor=white]
-    SleepQuality     [label="Sleep Disturbance\n(Itch-related)", shape=box, fillcolor="#5b2c6f", fontcolor=white]
-    ECZTRA_trial     [label="ECZTRA-1/2/3\n(Tralokinumab\nRCT data)", shape=note, fillcolor="#d7bde2", fontcolor="#2c3e50"]
-    SOLO_trial       [label="SOLO 1&2\n(Dupilumab\nPhase 3 RCT)", shape=note, fillcolor="#d7bde2", fontcolor="#2c3e50"]
-    Measure_Up       [label="Measure Up 1/2\n(Lebrikizumab\nPhase 3 RCT)", shape=note, fillcolor="#d7bde2", fontcolor="#2c3e50"]
-    Jade_trial       [label="JADE MONO 1/2\n(Abrocitinib\nPhase 3 RCT)", shape=note, fillcolor="#d7bde2", fontcolor="#2c3e50"]
-    Rising_Up        [label="Rising Up\n(Upadacitinib\nPhase 3 RCT)", shape=note, fillcolor="#d7bde2", fontcolor="#2c3e50"]
+  // ---------------------------------------------------------------- 13 safety / comorbidity
+  subgraph cluster_comorb {
+    label="13  Comorbidity and safety (not modelled)"; style="rounded,filled"; fillcolor="#F8F9F9"; color="#AAB7B8"; fontsize=13;
+    March    [label="Atopic march: food allergy,\nasthma, allergic rhinitis"];
+    Conj     [label="Conjunctivitis\n(IL-4Rα / IL-13 antibodies)"];
+    Herpes   [label="Herpes zoster, eczema\nherpeticum (JAKi)"];
+    Lab      [label="Lipids, CPK, platelets,\nacne (JAKi)"];
+    Mood     [label="Sleep loss, anxiety,\ndepression"];
   }
 
-  /* ================================================================
-     CLUSTER 13: Systemic Comorbidities
-  ================================================================ */
-  subgraph cluster_comorbid {
-    label="Systemic Comorbidities & Atopic March"
-    style="filled,rounded"
-    color="#7f8c8d"
-    fillcolor="#fdfefe"
-    fontcolor="#2c3e50"
-    fontsize=13
-    fontname="Helvetica-Bold"
+  // =================================================================== edges
+  // triggers → barrier
+  FLGmut -> FLG [arrowhead=tee, color="#B03A2E", label="loss of function"];
+  SPINK5 -> KLK5 [arrowhead=tee, color="#B03A2E", label="LEKTI lost → KLK unchecked"];
+  KLK5 -> TJ [arrowhead=tee, color="#B03A2E", label="desmoglein-1\ncleavage"];
+  FLG -> NMF; NMF -> BAR; Cer -> BAR; TJ -> BAR;
+  BAR -> TEWL [arrowhead=tee, color="#B03A2E", label="integrity lowers TEWL"];
+  BAR -> Breach [arrowhead=tee, color="#B03A2E"];
+  Irritant -> BAR [arrowhead=tee, color="#B03A2E"];
+  Climate -> BAR [arrowhead=tee, color="#B03A2E"];
+  Allergen -> Breach; Allergen -> KC [label="protease activity"];
+  NMF -> KLK5 [arrowhead=tee, color="#B03A2E", label="acidic pH"];
+  Th2gen -> TH2; Th2gen -> TSLP;
+  EXA -> ALM [label="exogenous share"];
 
-    AtopicMarch      [label="Atopic March\n(AD→Asthma→\nRhinitis)", shape=ellipse, fillcolor="#7f8c8d", fontcolor=white]
-    AllergicAsthma   [label="Allergic Asthma\n(IL-4/IL-13\nmediated)", shape=ellipse, fillcolor="#7f8c8d", fontcolor=white]
-    AllergicRhinitis [label="Allergic Rhinitis\n(comorbidity)", shape=ellipse, fillcolor="#95a5a6", fontcolor=white]
-    FoodAllergy      [label="Food Allergy\n(IgE-mediated)", shape=ellipse, fillcolor="#95a5a6", fontcolor=white]
-    AnxietyDepres    [label="Anxiety /\nDepression\n(QoL burden)", shape=ellipse, fillcolor="#7f8c8d", fontcolor=white]
-    CardioRisk       [label="Cardiovascular\nRisk (systemic\ninflammation)", shape=ellipse, fillcolor="#7f8c8d", fontcolor=white]
-    Conjunctivitis   [label="Conjunctivitis\n(Dupilumab AE)", shape=ellipse, fillcolor="#95a5a6", fontcolor=white]
-    OcularSide       [label="Ocular Side\nEffects\n(Dupilumab)", shape=ellipse, fillcolor="#95a5a6", fontcolor=white]
-    InfectionRisk    [label="Infection Risk\n(JAKi: herpes\nzoster, UTI)", shape=ellipse, fillcolor="#7f8c8d", fontcolor=white]
-    Thrombosis       [label="Thrombosis\nRisk (JAK2\nwarning)", shape=ellipse, fillcolor="#7f8c8d", fontcolor=white]
-  }
+  // barrier ↔ microbiome
+  Breach -> SA [label="colonisation"];
+  AMP -> SA [arrowhead=tee, color="#B03A2E"];
+  SA -> Toxin; Toxin -> KC; Toxin -> Mast [label="δ-toxin"];
+  Toxin -> BAR [arrowhead=tee, color="#B03A2E", label="V8 protease"];
+  Diversity -> SA [arrowhead=tee, color="#B03A2E"];
+  SA -> ALM; SA -> TN [label="superantigen"];
 
-  /* ================================================================
-     EDGES — Environmental/Genetic → Barrier
-  ================================================================ */
-  FLGmut -> Filaggrin [label="loss-of-function", color="#c0392b", style=bold]
-  SPINK5mut -> KLK5act [label="LEKTI↓→KLK5↑", color="#c0392b"]
-  KLK5act -> DSG1cleave [color="#e74c3c"]
-  DSG1cleave -> BarrierBreach [color="#e74c3c"]
-  Filaggrin -> NMF [label="FLG→NMF", color="#d35400"]
-  Filaggrin -> Ceramides [label="breakdown", color="#d35400", style=dashed]
-  Ceramides -> TEWL [label="loss→TEWL", color="#d35400"]
-  NMF -> TEWL [color="#d35400"]
-  CLDN1 -> BarrierBreach [style=dashed, color="#e67e22"]
-  pHalkaline -> KLK5act [label="pH↑ activates", color="#e67e22"]
-  BarrierBreach -> Staphylococcus [label="colonization\nfacilitated", color="#c0392b"]
-  Allergens -> BarrierBreach [style=dashed, color="#c0392b"]
-  MechTrauma -> BarrierBreach [color="#c0392b"]
-  SweatingDefect -> TEWL [color="#e74c3c"]
-  UVradiation -> Keratinocyte [color="#c0392b"]
+  // innate
+  Breach -> KC; KC -> TSLP; KC -> IL33; KC -> IL25;
+  TSLP -> ALM; IL33 -> ALM; IL25 -> ALM;
+  ALM -> ILC2; ALM -> DC [label="TSLP primes DC"];
+  DC -> OX40; OX40 -> TH2; ALM -> TH2 [label="W_TA"];
+  ALM -> TN;
+  ILC2 -> IL5; ILC2 -> IL13; ILC2 -> IL4;
+  Mast -> Hist; Baso -> IL4;
 
-  /* ================================================================
-     EDGES — Barrier → Keratinocyte Alarmins
-  ================================================================ */
-  BarrierBreach -> Keratinocyte [label="activate stress", color="#d35400"]
-  Staphylococcus -> Keratinocyte [label="toxin-mediated", color="#c0392b"]
-  Keratinocyte -> TSLP_KC [label="release", color="#1e8449"]
-  Keratinocyte -> IL33_KC [color="#1e8449"]
-  Keratinocyte -> IL25_KC [color="#1e8449"]
-  Keratinocyte -> NFkB_innate [color="#1e8449"]
-  NFkB_innate -> TSLP_KC [color="#1a5276"]
-  NFkB_innate -> IL36 [color="#1a5276"]
-  TSLP_KC -> TSLP [label="= same molecule", color="#2980b9", style=dashed]
-  IL33_KC -> IL33 [style=dashed, color="#2980b9"]
-  IL25_KC -> IL25 [style=dashed, color="#2980b9"]
+  // type-2
+  GATA3 -> TH2; TH2 -> IL4; TH2 -> IL13; TH2 -> IL5; TH2 -> IL31; TH2 -> TARC [style=dashed, color="#999999"];
+  IL4 -> IL4Ra; IL13 -> IL13Ra1; IL13 -> IL13Ra2 [style=dashed, color="#999999", label="decoy"];
+  IL4Ra -> JAK1; gc -> JAK3T; IL13Ra1 -> JAK3T; IL4Ra -> gc [style=dashed, color="#999999", label="type I"];
+  IL4Ra -> IL13Ra1 [style=dashed, color="#999999", label="type II heterodimer"];
+  JAK1 -> STAT6; JAK3T -> STAT6;
+  STAT6 -> TARC; STAT6 -> Periostin; STAT6 -> Bcell; STAT6 -> GATA3 [label="IL-4 polarisation"];
+  STAT6 -> FLG [arrowhead=tee, color="#B03A2E", label="FLG, loricrin ↓"];
+  STAT6 -> AMP [arrowhead=tee, color="#B03A2E", label="hBD ↓"];
+  STAT6 -> Cer [arrowhead=tee, color="#B03A2E", label="ELOVL3 ↓"];
+  STAT6 -> IL31 [label="IL-4 induces IL-31\n(W31_4)"];
+  TARC -> TH2 [label="CCR4 recruitment"];
+  Bcell -> PC; PC -> IgE; IgE -> FceRI; FceRI -> Mast; FceRI -> Baso;
+  IgE -> March [style=dashed, color="#999999"];
 
-  /* ================================================================
-     EDGES — Innate Immune Activation
-  ================================================================ */
-  TSLP -> TSLPR [label="binds", color="#2980b9"]
-  TSLPR -> ILC2 [label="activate", color="#1a5276"]
-  TSLPR -> mDC [label="prime DC", color="#1a5276"]
-  TSLPR -> LangCell [color="#2e4057"]
-  IL33 -> ILC2 [label="via ST2", color="#2980b9"]
-  IL25 -> ILC2 [color="#2980b9"]
-  ILC2 -> IL4 [label="produce", color="#8e44ad"]
-  ILC2 -> IL13 [color="#8e44ad"]
-  ILC2 -> IL5 [color="#27ae60"]
-  ILC2 -> Amphiregulin [color="#2471a3"]
-  MastCell -> Histamine [label="degranulate", color="#2471a3"]
-  MastCell -> IL4_from_mast [color="#27ae60"]
-  MastCell -> PGD2 [color="#27ae60"]
-  MastCell -> LTC4 [color="#1e8449"]
-  MastCell -> Tryptase [color="#1e8449"]
-  BasophilAct -> Histamine [color="#2471a3"]
-  BasophilAct -> IL4_from_mast [color="#27ae60"]
-  mDC -> OX40L [label="express", color="#2e4057"]
-  OX40L -> NaiveTcell [label="OX40 signaling\nTh2 bias", color="#9b59b6"]
-  LangCell -> NaiveTcell [label="antigen\npresentation", color="#2e4057"]
+  // non-type-2
+  EXTN -> TN; IL23 -> TN; TN -> IL22; TN -> IL17; TN -> IFNg;
+  IL22 -> Hyper; IL17 -> S100; S100 -> LES; Hyper -> LES;
+  IL22 -> FLG [arrowhead=tee, color="#B03A2E"];
+  IFNg -> TH2 [arrowhead=tee, color="#B03A2E", style=dashed, label="counter-regulation"];
 
-  /* ================================================================
-     EDGES — Th2 Differentiation & Effector Cytokines
-  ================================================================ */
-  NaiveTcell -> Th2cell [label="GATA3 driven", color="#6c3483"]
-  TH2skew -> GATA3 [label="genetic", color="#922b21"]
-  GATA3 -> Th2cell [color="#6c3483"]
-  Th2cell -> IL4 [label="secrete", color="#8e44ad"]
-  Th2cell -> IL13 [color="#8e44ad"]
-  Th2cell -> IL31 [color="#7d3c98"]
-  Th2cell -> IL10 [color="#6c3483"]
-  Th2cell -> TARC_CCL17 [color="#9b59b6"]
-  Th2cell -> MDC_CCL22 [color="#9b59b6"]
-  IL4 -> IL4Ra [label="binds", color="#8e44ad"]
-  IL13 -> IL13Ra1 [label="binds", color="#8e44ad"]
-  IL13 -> IL13Ra2 [label="decoy", color="#8e44ad", style=dashed]
-  IL4Ra -> JAK1_pathway [label="IL-4 TypeI", color="#5b2c6f"]
-  IL4Ra -> JAK1JAK2 [label="IL-4 TypeII\n(with IL13Ra1)", color="#5b2c6f"]
-  JAK1_pathway -> STAT6 [color="#5b2c6f"]
-  JAK1JAK2 -> STAT6 [color="#5b2c6f"]
-  STAT6 -> Filaggrin [label="STAT6→FLG↓", color="#8e44ad", style=dashed]
-  STAT6 -> Periostin [label="induce", color="#8e44ad"]
-  STAT6 -> Eotaxin3 [color="#8e44ad"]
-  STAT6 -> BCellIgE [label="class switch", color="#6c3483"]
-  BCellIgE -> IgE [color="#7d3c98"]
-  IgE -> FCERI [label="load receptor", color="#6c3483"]
-  FCERI -> MastCell [label="IgE-mediated\nactivation", color="#2471a3"]
-  FCERI -> BasophilAct [color="#2471a3"]
-  TARC_CCL17 -> Th2cell [label="recruit more\nTh2", color="#9b59b6"]
-  MDC_CCL22 -> Th2cell [color="#9b59b6"]
+  // eosinophils
+  IL5 -> Marrow; Marrow -> EOS; EOS -> Homing; Homing -> EosT; Periostin -> Homing;
+  EosT -> BAR [arrowhead=tee, color="#B03A2E", style=dashed];
 
-  /* ================================================================
-     EDGES — Eosinophil Pathway
-  ================================================================ */
-  IL5 -> Eosinophil [label="survival/mat.", color="#27ae60"]
-  Eotaxin3 -> Eosinophil [label="recruit", color="#1e8449"]
-  Eosinophil -> ECP [label="release", color="#1e8449"]
-  Eosinophil -> MBP [color="#1e8449"]
-  Eosinophil -> BloodEosino [label="measured", color="#145a32"]
-  ECP -> BarrierBreach [label="barrier damage", color="#e74c3c"]
-  MBP -> BarrierBreach [color="#e74c3c"]
-  TARC_CCL17 -> Duplex_Th2 [color="#145a32"]
-  ECP -> Duplex_Th2 [color="#145a32"]
+  // itch
+  IL31 -> IL31RA; IL4 -> NeurIL4; IL13 -> NeurIL4; TSLP -> TSLPn; Hist -> DRG;
+  IL31RA -> DRG; NeurIL4 -> DRG; TSLPn -> DRG; DRG -> ITCH; EXN -> ITCH;
+  IL31RA -> Sprout [label="nerve elongation"]; Sprout -> EXN [style=dashed, color="#999999"];
+  LES -> ITCH [label="WNL"];
+  ITCH -> Scratch; Scratch -> BAR [arrowhead=tee, color="#B03A2E", label="GS"];
+  Scratch -> ALM [label="WA_SC"]; Scratch -> Koebner; Koebner -> LES [label="WL_SC"];
+  ITCH -> NRS; ITCH -> Mood [style=dashed, color="#999999"]; Mood -> DLQI [style=dashed, color="#999999"];
 
-  /* ================================================================
-     EDGES — Itch / Pruritus
-  ================================================================ */
-  IL31 -> IL31_itch [style=dashed, color="#f39c12"]
-  IL31_itch -> IL31Ra [label="bind IL-31RA", color="#e67e22"]
-  IL31Ra -> DRGneuron [label="JAK1 signaling", color="#d68910"]
-  OSM -> IL31Ra [label="shared receptor", color="#f39c12"]
-  TSLP -> TSLP_itch [label="itch neuron", color="#e67e22"]
-  TSLP_itch -> DRGneuron [color="#d68910"]
-  Histamine_itch -> DRGneuron [label="H1/H4R", color="#f39c12"]
-  Histamine -> Histamine_itch [style=dashed, color="#f39c12"]
-  DRGneuron -> TRPV1 [label="sensitize", color="#d68910"]
-  DRGneuron -> TRPA1 [color="#d68910"]
-  DRGneuron -> SubstanceP [label="release NP", color="#e67e22"]
-  DRGneuron -> CGRP [color="#e67e22"]
-  DRGneuron -> SpinalCord [label="C-fiber\nactivation", color="#b7770d"]
-  SubstanceP -> MastCell [label="neurogenic\nactivation", color="#e67e22"]
-  CGRP -> Keratinocyte [label="neurogenic\ninflam.", color="#e67e22"]
-  SpinalCord -> PruritusNRS [label="perception", color="#784212"]
-  PruritusNRS -> ScratchCycle [label="leads to", color="#9a7d0a"]
-  ScratchCycle -> BarrierBreach [label="worsens", color="#c0392b"]
+  // lesion → endpoints
+  STAT6 -> LES [label="φ · S2"]; IL22 -> LES [label="(1−φ) · SN"]; IFNg -> LES;
+  LES -> Ery; Ery -> EASI; Koebner -> EASI; LES -> EASI [label="EASI = EASI0 · L"];
+  EASI -> IGA; EASI -> Resp; NRS -> Resp; EASI -> SCORAD; NRS -> SCORAD; NRS -> DLQI;
+  BAR -> TEWL;
 
-  /* ================================================================
-     EDGES — Th1/Th17/Th22
-  ================================================================ */
-  Th1cell -> IFNgamma [label="produce", color="#5d6d7e"]
-  IFNgamma -> Keratinocyte [label="CXCL10 induction", color="#5d6d7e"]
-  Keratinocyte -> CXCL10 [color="#1e8449"]
-  IFNgamma -> Th2cell [label="suppress (counter)", color="#5d6d7e", style=dashed, arrowhead=tee]
-  Th17cell -> IL17A [color="#717d7e"]
-  IL17A -> Keratinocyte [label="barrier gene↓", color="#717d7e"]
-  Th22cell -> IL22 [color="#5d6d7e"]
-  IL22 -> Keratinocyte [label="hyperproliferation", color="#5d6d7e"]
-  IL22 -> Acanthosis [color="#5d6d7e"]
-  Treg -> Th2cell [label="suppress", color="#2c3e50", style=dashed, arrowhead=tee]
-  Treg -> TGFbeta [label="secrete", color="#2c3e50"]
-  TGFbeta -> Lichenification [label="fibrosis", color="#2c3e50"]
-  STAT6 -> RORgt [label="suppress Th17\n(in Western AD)", style=dashed, arrowhead=tee, color="#8e44ad"]
+  // background care
+  Emol -> PBE; PBE -> LES [arrowhead=tee, color="#B03A2E"]; PBE -> ITCH [arrowhead=tee, color="#B03A2E", label="PB_N"];
+  Emol -> BAR [style=dashed, color="#999999"];
+  TCS -> GR; GR -> TCSX; TCSX -> LES [arrowhead=tee, color="#B03A2E"];
+  LES -> TCSX [style=dashed, color="#999999", label="as-needed use"];
+  TCI -> TH2 [arrowhead=tee, color="#B03A2E", style=dashed];
 
-  /* ================================================================
-     EDGES — Keratinocyte Outputs → Inflammation
-  ================================================================ */
-  ICAM1 -> Eosinophil [label="adhesion", color="#1e8449"]
-  CCL27 -> Th2cell [label="recruit", color="#1e8449"]
-  Spongiosis -> EASI [label="contributes", color="#6c3483"]
-  Acanthosis -> EASI [color="#6c3483"]
+  // biologic PK/PD
+  DUPsc -> DUPc [label="ka 0.30/d"]; DUPc -> DUPp; DUPp -> DUPc;
+  DUPc -> DUPtmdd; DUPc -> FcRn [style=dashed, color="#999999"]; DUPc -> DUPe [label="ke0 0.12/d"];
+  DUPe -> IL4Ra [arrowhead=tee, color="#B03A2E", penwidth=2, label="blocks IL-4 and IL-13"];
+  DUPe -> NeurIL4 [arrowhead=tee, color="#B03A2E"];
+  IL4Ra -> DUPtmdd [style=dashed, color="#999999", label="target sink"];
+  TRAc -> TRAe; LEBc -> LEBe; NEMc -> NEMe;
+  TRAe -> IL13 [arrowhead=tee, color="#B03A2E", penwidth=2, label="neutralises IL-13\n(Rα1 and Rα2 binding)"];
+  LEBe -> IL13 [arrowhead=tee, color="#B03A2E", penwidth=2, label="blocks IL-4Rα/IL-13Rα1\nheterodimer"];
+  NEMe -> IL31RA [arrowhead=tee, color="#B03A2E", penwidth=2, label="blocks IL-31RA"];
+  DUPe -> Conj [style=dashed, color="#999999"]; LEBe -> Conj [style=dashed, color="#999999"]; TRAe -> Conj [style=dashed, color="#999999"];
 
-  /* ================================================================
-     EDGES — Biologic PK
-  ================================================================ */
-  Dupilumab_depot -> Dupilumab_C [label="ka (SC abs.)", color="#2980b9"]
-  Dupilumab_C -> Dupilumab_P [label="k12", color="#2980b9"]
-  Dupilumab_P -> Dupilumab_C [label="k21", color="#2980b9"]
-  Dupilumab_C -> Dupilumab_skin [label="distribution", color="#2980b9"]
-  Dupilumab_C -> AntibodyFcRn [label="FcRn recycles\n(t½~21d)", color="#1a5276"]
-
-  /* ================================================================
-     EDGES — Biologic PD
-  ================================================================ */
-  Dupilumab_skin -> IL4Ra_occupancy [label="block IL-4Rα", color="#0e6655"]
-  IL4Ra_occupancy -> IL4_suppression [label="RO→suppress", color="#0b5345"]
-  IL4Ra_occupancy -> IL13_suppression [color="#0b5345"]
-  IL4_suppression -> STAT6_inhibit [color="#0b5345"]
-  IL13_suppression -> STAT6_inhibit [color="#0b5345"]
-  STAT6_inhibit -> TARC_reduction [color="#0b5345"]
-  STAT6_inhibit -> IgE_suppression [label="long-term", color="#0b5345"]
-  STAT6_inhibit -> Eosinophil_down [color="#0e6655"]
-  STAT6_inhibit -> Filaggrin [label="restore FLG", color="#27ae60"]
-  Tralokinumab -> IL13Ra1 [label="block IL-13", color="#2e86ab"]
-  Lebrikizumab -> IL13 [label="block IL-13", color="#2e86ab"]
-  Nemolizumab -> IL31Ra [label="block IL-31RA", color="#21618c"]
-  IL31_block -> PruritusNRS [label="reduce itch", color="#b7770d"]
-  Nemolizumab -> IL31_block [color="#21618c"]
-
-  /* ================================================================
-     EDGES — JAK inhibitor PK→PD
-  ================================================================ */
-  Upadacitinib_abs -> Upadacitinib_C [label="oral bioavail.", color="#154360"]
-  Upadacitinib_C -> Upadacitinib_sk [label="distribution", color="#1a5276"]
-  Upadacitinib_sk -> JAK1inh [label="JAK1 IC50", color="#0e2b5c"]
-  Abrocitinib_abs -> Abrocitinib_C [color="#154360"]
-  Abrocitinib_C -> JAK1inh [label="JAK1 selective", color="#0e2b5c"]
-  Baricitinib_C -> JAK2inh [color="#0e2b5c"]
-  Deucravacitinib -> TYK2inh [color="#0e2b5c"]
-  JAK1inh -> JAK_STAT_block [color="#0b5345"]
-  JAK2inh -> JAK_STAT_block [color="#0b5345"]
-  TYK2inh -> JAK_STAT_block [color="#0b5345"]
-  JAK_STAT_block -> STAT6_inhibit [color="#0b5345"]
-  JAK_STAT_block -> IL31_block [color="#0b5345"]
-  JAK_STAT_block -> Eosinophil_down [color="#0e6655"]
-  JAK_STAT_block -> TARC_reduction [color="#0b5345"]
-  TCS_synergy -> STAT6_inhibit [label="combo effect", color="#145a32"]
-  Emollient_PD -> Filaggrin [label="restore barrier", color="#145a32"]
-  Emollient_PD -> Ceramides [color="#145a32"]
-
-  /* ================================================================
-     EDGES — PD → Clinical Outcomes
-  ================================================================ */
-  TARC_reduction -> EASI [label="TARC→EASI\ncorrelation", color="#6c3483"]
-  TARC_reduction -> SCORAD [color="#6c3483"]
-  Eosinophil_down -> BloodEosino [color="#145a32"]
-  IL4_suppression -> Erythema_score [label="reduce", color="#5b2c6f"]
-  IL13_suppression -> Lichenification [label="reduce", color="#5b2c6f"]
-  IL31_block -> NRS_itch [label="rapid itch↓", color="#784212"]
-  PruritusNRS -> NRS_itch [style=dashed, color="#784212"]
-  EASI -> SkinClear [label="EASI-75/90", color="#6c3483"]
-  EASI -> IGA [color="#6c3483"]
-  SCORAD -> DLQI [label="correlates", color="#512e5f"]
-  NRS_itch -> POEM [label="itch component", color="#512e5f"]
-  NRS_itch -> SleepQuality [label="disturbs", color="#5b2c6f"]
-  SleepQuality -> DLQI [label="QoL impact", color="#512e5f"]
-  Excoriation -> EASI [color="#6c3483"]
-  Erythema_score -> EASI [color="#6c3483"]
-  Lichenification -> EASI [color="#6c3483"]
-  IgE_suppression -> IgE [label="long-term↓", color="#6c3483"]
-
-  /* ================================================================
-     EDGES — Clinical Trial Data Links
-  ================================================================ */
-  SOLO_trial -> EASI [label="validated", color="#d7bde2", style=dashed]
-  ECZTRA_trial -> IGA [style=dashed, color="#d7bde2"]
-  Measure_Up -> EASI [style=dashed, color="#d7bde2"]
-  Jade_trial -> NRS_itch [style=dashed, color="#d7bde2"]
-  Rising_Up -> EASI [style=dashed, color="#d7bde2"]
-
-  /* ================================================================
-     EDGES — Comorbidities
-  ================================================================ */
-  AtopicMarch -> AllergicAsthma [label="progression", color="#7f8c8d"]
-  AtopicMarch -> AllergicRhinitis [color="#95a5a6"]
-  IgE -> FoodAllergy [label="sensitization", color="#7f8c8d"]
-  IgE -> AtopicMarch [color="#7f8c8d"]
-  AnxietyDepres -> PruritusNRS [label="amplify itch", color="#5d6d7e", style=dashed]
-  PruritusNRS -> AnxietyDepres [label="→anxiety", color="#5d6d7e"]
-  CardioRisk -> NFkB_innate [style=dashed, color="#7f8c8d"]
-  Dupilumab_C -> Conjunctivitis [label="mechanism\nuncertain", color="#d7bde2", style=dashed]
-  Dupilumab_C -> OcularSide [color="#d7bde2", style=dashed]
-  JAK_STAT_block -> InfectionRisk [label="immunosuppression", color="#7f8c8d", style=dashed]
-  JAK2inh -> Thrombosis [label="JAK2 concern", color="#7f8c8d", style=dashed]
-
+  // JAK PK/PD
+  UPAg -> UPAc [label="ka 0.5/h"]; ABRg -> ABRc [label="ka 2/h"];
+  UPAc -> JAKinh [label="IC50 9.2 ng/mL"]; ABRc -> JAKinh [label="IC50 186 ng/mL"]; Bari -> JAKinh [style=dashed, color="#999999"];
+  JAKinh -> JAK1 [arrowhead=tee, color="#B03A2E", penwidth=2];
+  JAKinh -> JAK3T [arrowhead=tee, color="#B03A2E"];
+  JAKinh -> IL31RA [arrowhead=tee, color="#B03A2E"];
+  JAKinh -> IL22 [arrowhead=tee, color="#B03A2E", label="IL-22/IFN-γ signalling\n(THJN 0.85)"];
+  JAKinh -> ILC2 [arrowhead=tee, color="#B03A2E", label="TSLP-R"];
+  JAKinh -> EXN [arrowhead=tee, color="#B03A2E", label="neuronal JAK1"];
+  JAKinh -> Herpes [style=dashed, color="#999999"]; JAKinh -> Lab [style=dashed, color="#999999"];
 }

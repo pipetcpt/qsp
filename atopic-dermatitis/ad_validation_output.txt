@@ -1,0 +1,85 @@
+
+=== Scenario summary (typical patient, EASI0 30, PHI 0.33, PBO 0.25) ===
+                      scenario EASI_wk0 EASI_wk2 EASI_wk16 EASI_wk52 pctEASI_wk16 NRS_wk1 NRS_wk16 TARC_wk16 IgE_wk52 EOS_peak TEWL_wk16
+  1 Untreated (natural course)       30     30.0      30.0      30.0          0.0     7.3      7.3      3000     1500      450      24.5
+ 2 Emollient / placebo context       30     25.6      19.3      18.6        -35.8     7.0      5.6      2521     1420      450      23.0
+      3 Topical corticosteroid       30     17.7      12.5      12.1        -58.3     7.0      5.4      2257     1402      450      22.9
+        4 Dupilumab 300 mg Q2W       30     16.1       8.6       8.4        -71.3     5.8      3.7       667      579      610      13.5
+         5 Dupilumab Q2W + TCS       30     11.7       6.5       6.3        -78.4     5.8      3.7       589      579      610      13.4
+     6 Tralokinumab 300 mg Q2W       30     21.0      11.8      11.0        -60.7     6.9      4.9      1113     1259      549      17.9
+     7 Lebrikizumab 250 mg Q2W       30     18.0      10.3       9.7        -65.6     6.8      4.8       833     1225      604      16.4
+ 8 Nemolizumab 30 mg Q4W + TCS       30     16.0      10.7      10.3        -64.4     5.6      3.6      2094     1334      450      20.8
+       9 Upadacitinib 15 mg QD       30     11.6       6.1       5.5        -79.8     4.9      3.1      1130      847      492      15.9
+      10 Upadacitinib 30 mg QD       30      8.9       4.1       3.7        -86.2     4.5      2.6       880      752      506      13.8
+      11 Abrocitinib 200 mg QD       30     11.8       6.1       5.6        -79.5     5.0      3.1      1151      848      490      15.9
+  12 Dupilumab 16 wk then stop       30     16.1       8.6      17.0        -71.3     5.8      3.7       667     1178      610      13.5
+
+=== Validation ===
+       area                                                         target   model lower    upper  pass           type
+ Structural                           Untreated EASI drift over 10 y (abs)   0.000   0.0  1.0e-06  TRUE     structural
+ Structural  Untreated drift, extreme phenotype (EASI 55, PHI 0.5, B0 0.3)   0.000   0.0  1.0e-06  TRUE     structural
+ Structural                              Baseline TEWL (g/m2/h) at B0 0.45  24.500  20.0  3.0e+01  TRUE       held-out
+         PK                Dupilumab 300 mg Q2W steady-state trough (mg/L)  71.441  55.0  9.5e+01  TRUE         fitted
+         PK                         Dupilumab single 300 mg SC Tmax (days)   5.000   3.0  7.0e+00  TRUE       held-out
+         PK        Dupilumab: weeks from last ss dose to < LLOQ 0.078 mg/L  11.500   8.0  1.4e+01  TRUE       held-out
+         PK                       Tralokinumab 300 mg Q2W ss trough (mg/L)  99.077  70.0  1.3e+02  TRUE       held-out
+         PK                          Upadacitinib 15 mg AUC24,ss (ng.h/mL) 323.326 250.0  4.2e+02  TRUE     structural
+         PK                                          Upadacitinib Tmax (h)   3.500   2.0  4.0e+00  TRUE       held-out
+         PK                                  Abrocitinib terminal t1/2 (h)   3.502   2.8  5.2e+00  TRUE     structural
+         PK                                           Abrocitinib Tmax (h)   1.250   0.3  1.5e+00  TRUE       held-out
+ Population             Mean observed baseline EASI (enrolled, EASI >= 16)  31.890  29.0  3.6e+01  TRUE       held-out
+ Population                                Mean baseline peak-pruritus NRS   7.060   6.6  8.0e+00  TRUE       held-out
+    Placebo                                      Placebo EASI-75 wk 16 (%)  15.833  10.0  1.7e+01  TRUE         fitted
+    Placebo                                      Placebo IGA 0/1 wk 16 (%)  11.500   5.0  1.3e+01  TRUE       held-out
+    Placebo              Placebo itch NRS >= 4-point improvement wk 16 (%)  16.695   6.0  1.6e+01 FALSE       held-out
+  Dupilumab                                Dupilumab Q2W EASI-75 wk 16 (%)  50.833  42.0  5.3e+01  TRUE         fitted
+  Dupilumab                                Dupilumab Q2W IGA 0/1 wk 16 (%)  39.833  33.0  4.1e+01  TRUE         fitted
+  Dupilumab                                 Dupilumab QW EASI-75 wk 16 (%)  52.333  44.0  5.5e+01  TRUE       held-out
+  Dupilumab                            Dupilumab QW - Q2W EASI-75 (points)   1.500  -5.0  6.0e+00  TRUE       held-out
+  Dupilumab                          Dupilumab Q2W itch NRS >= 4 wk 16 (%)  42.327  31.0  4.6e+01  TRUE       held-out
+  Dupilumab                     Dupilumab Q2W mean % itch NRS change wk 16 -47.598 -52.0 -4.3e+01  TRUE         fitted
+  Dupilumab                         Dupilumab Q2W mean % EASI change wk 16 -67.668 -78.0 -6.0e+01  TRUE       held-out
+  Dupilumab                      Thaci 2016: 100 mg Q4W mean % EASI change -45.019 -52.0 -3.8e+01  TRUE         fitted
+  Dupilumab                      Thaci 2016: 300 mg Q4W mean % EASI change -64.683 -72.0 -5.6e+01  TRUE       held-out
+  Dupilumab                      Thaci 2016: 200 mg Q2W mean % EASI change -66.349 -73.0 -5.7e+01  TRUE       held-out
+  Dupilumab                         Thaci 2016: placebo mean % EASI change -27.207 -30.0 -1.0e+01  TRUE       held-out
+  Biomarker                     Dupilumab median % change serum TARC wk 16 -76.649 -89.0 -6.0e+01  TRUE       held-out
+  Biomarker       Dupilumab median % change IgE wk 16 (smaller than wk 52)  20.047   5.0  6.0e+01  TRUE       held-out
+  Biomarker                            Dupilumab median % change IgE wk 52 -61.400 -77.0 -2.5e+01  TRUE       held-out
+  Biomarker       Dupilumab mean eosinophil % change wk 4 (transient rise)  24.440   0.0  3.5e+01  TRUE       held-out
+  Biomarker Dupilumab mean eosinophil % change wk 52 (back to <= baseline) -17.220 -40.0  5.0e+00  TRUE       held-out
+        TCS                        CHRONOS placebo + TCS EASI-75 wk 16 (%)  26.333  19.0  2.7e+01  TRUE         fitted
+        TCS                        CHRONOS placebo + TCS IGA 0/1 wk 16 (%)  19.833   8.0  1.7e+01 FALSE       held-out
+        TCS                  CHRONOS dupilumab Q2W + TCS EASI-75 wk 16 (%)  64.167  60.0  7.5e+01  TRUE       held-out
+        TCS                  CHRONOS dupilumab Q2W + TCS IGA 0/1 wk 16 (%)  53.000  32.0  4.7e+01 FALSE       held-out
+      IL-13                      ECZTRA 1/2 tralokinumab EASI-75 wk 16 (%)  31.833  24.0  3.4e+01  TRUE         fitted
+      IL-13                      ECZTRA 1/2 tralokinumab IGA 0/1 wk 16 (%)  24.500  13.0  2.5e+01  TRUE       held-out
+      IL-13                    ADvocate 1/2 lebrikizumab EASI-75 wk 16 (%)  40.000  50.0  6.1e+01 FALSE       held-out
+      IL-13                    ADvocate 1/2 lebrikizumab IGA 0/1 wk 16 (%)  32.000  30.0  4.5e+01  TRUE       held-out
+        JAK            Measure Up 1/2 upadacitinib 15 mg EASI-75 wk 16 (%)  66.667  60.0  7.0e+01  TRUE         fitted
+        JAK            Measure Up 1/2 upadacitinib 30 mg EASI-75 wk 16 (%)  81.333  72.0  8.1e+01 FALSE       held-out
+        JAK           Measure Up 1/2 upadacitinib 15 mg vIGA 0/1 wk 16 (%)  55.000  38.0  4.9e+01 FALSE       held-out
+        JAK           Measure Up 1/2 upadacitinib 30 mg vIGA 0/1 wk 16 (%)  72.333  51.0  6.3e+01 FALSE       held-out
+        JAK                  Heads Up: upadacitinib 30 mg EASI-75 wk 2 (%)  41.500  36.0  5.1e+01  TRUE       held-out
+        JAK                           Heads Up: dupilumab EASI-75 wk 2 (%)  13.000  11.0  2.4e+01  TRUE       held-out
+        JAK   Heads Up: upadacitinib 30 - dupilumab EASI-75 wk 16 (points)  30.500   4.0  1.8e+01 FALSE       held-out
+        JAK                Heads Up: upadacitinib 30 mg % itch change wk 1 -36.958 -42.0 -2.2e+01  TRUE       held-out
+        JAK                         Heads Up: dupilumab % itch change wk 1 -19.299 -18.0  0.0e+00 FALSE       held-out
+        JAK             JADE MONO-1/2 abrocitinib 200 mg EASI-75 wk 12 (%)  62.000  56.0  6.7e+01  TRUE         fitted
+        JAK             JADE MONO-1/2 abrocitinib 100 mg EASI-75 wk 12 (%)  48.500  36.0  4.9e+01  TRUE       held-out
+        JAK             JADE MONO-1/2 abrocitinib 200 mg IGA 0/1 wk 12 (%)  51.000  33.0  4.9e+01 FALSE       held-out
+        JAK           JADE MONO-2 abrocitinib 200 mg PP-NRS >= 4 wk 12 (%)  57.841  47.0  6.4e+01  TRUE       held-out
+        JAK           JADE MONO-2 abrocitinib 100 mg PP-NRS >= 4 wk 12 (%)  47.892  37.0  5.4e+01  TRUE       held-out
+      IL-31        Ruzicka 2017: nemolizumab 0.1 mg/kg % itch change wk 12 -44.344 -50.0 -3.7e+01  TRUE         fitted
+      IL-31        Ruzicka 2017: nemolizumab 0.5 mg/kg % itch change wk 12 -49.152 -66.0 -5.3e+01 FALSE fitted (bound)
+      IL-31        Ruzicka 2017: nemolizumab 2.0 mg/kg % itch change wk 12 -50.543 -70.0 -5.6e+01 FALSE       held-out
+      IL-31                      Ruzicka 2017: placebo % itch change wk 12 -21.457 -30.0 -1.2e+01  TRUE         fitted
+      IL-31        Ruzicka 2017: nemolizumab 0.5 mg/kg % EASI change wk 12 -40.294 -52.0 -3.2e+01  TRUE       held-out
+      IL-31                ARCADIA 1/2 nemolizumab + TCS EASI-75 wk 16 (%)  34.833  36.0  5.0e+01 FALSE       held-out
+      IL-31            ARCADIA 1/2 nemolizumab + TCS IGA success wk 16 (%)  25.833  28.0  4.4e+01 FALSE       held-out
+      IL-31                ARCADIA: nemolizumab - placebo EASI-75 (points)   8.500   7.0  2.1e+01  TRUE       held-out
+ Withdrawal  SOLO-CONTINUE: EASI-75 maintained at wk 36, Q2W continued (%)  79.667  62.0  8.2e+01  TRUE       held-out
+ Withdrawal                     SOLO-CONTINUE: EASI-75 maintained, Q8W (%)  67.667  45.0  6.6e+01 FALSE       held-out
+ Withdrawal                 SOLO-CONTINUE: EASI-75 maintained, placebo (%)  34.333  20.0  4.0e+01  TRUE       held-out
+
+50/65 checks pass (0.5 min)
