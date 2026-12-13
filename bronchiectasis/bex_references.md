@@ -1,160 +1,73 @@
-# Bronchiectasis QSP Model — References
+# Bronchiectasis QSP model v2.0 — References · 참고문헌
 
-**Disease:** Bronchiectasis (non-CF and CF-associated)  
-**Model:** Quantitative Systems Pharmacology (QSP) — Vicious Cycle Mechanistic Model  
-**Date compiled:** 2026-06-19
-
----
-
-## 1. Epidemiology & Disease Burden
-
-1. Quint JK, Millett ERC, Joshi M, et al. Changes in the incidence, prevalence and mortality of bronchiectasis in the UK from 2004 to 2013: a population-based cohort study. *Eur Respir J.* 2016;47(1):186–193. https://pubmed.ncbi.nlm.nih.gov/26541548/
-
-2. Ringshausen FC, de Roux A, Pletz MW, Hämäläinen N, Welte T, Rademacher J. Bronchiectasis-associated hospitalizations in Germany, 2005–2011: a population-based study of disease burden and trends. *PLoS ONE.* 2013;8(8):e71109. https://pubmed.ncbi.nlm.nih.gov/23976989/
-
-3. Chalmers JD, Aliberti S, Blasi F. Management of bronchiectasis in adults. *Eur Respir J.* 2015;45(5):1446–1462. https://pubmed.ncbi.nlm.nih.gov/25792630/
-
-4. Weycker D, Edelsberg J, Oster G, Tino G. Prevalence and economic burden of bronchiectasis. *Clin Pulm Med.* 2005;12(4):205–209. https://doi.org/10.1097/01.cpm.0000170646.03763.6d
+Rebuilt on 2026-12-13 during the scheduled validation. Every PMID below was fetched from PubMed
+E-utilities and its title matched to the citation (`python3 scripts/validate_refs.py bronchiectasis/bex_references.md`).
+v1 listed 51 entries, of which only 15 PMIDs were correct (see `bex_validation_report.md`).
+Entries marked **[CAL]** supply a number used to fit a parameter; **[VAL]** supply a held-out check;
+**[PAR]** supply a fixed model parameter.
 
 ---
 
-## 2. Pathophysiology — Vicious Cycle
-
-5. Cole PJ. Inflammation: a two-edged sword — the model of bronchiectasis. *Eur J Respir Dis Suppl.* 1986;147:6–15. https://pubmed.ncbi.nlm.nih.gov/3533593/
-
-6. Chalmers JD, Moffitt KL, Suarez-Cuartin G, et al. Neutrophil elastase activity is associated with exacerbations and lung function decline in bronchiectasis. *Am J Respir Crit Care Med.* 2017;195(10):1384–1393. https://pubmed.ncbi.nlm.nih.gov/27911573/
-
-7. Chalmers JD, Hill AT. Mechanisms of immune dysfunction and bacterial persistence in non-cystic fibrosis bronchiectasis. *Mol Immunol.* 2013;55(1):27–34. https://pubmed.ncbi.nlm.nih.gov/23260987/
-
-8. Shoemark A, Ozerovitch L, Wilson R. Aetiology in adult patients with bronchiectasis. *Respir Med.* 2007;101(6):1163–1170. https://pubmed.ncbi.nlm.nih.gov/17174543/
-
-9. Fuschillo S, De Felice A, Balzano G. Mucosal inflammation in idiopathic bronchiectasis: cellular and molecular mechanisms. *Eur Respir J.* 2008;31(2):396–406. https://pubmed.ncbi.nlm.nih.gov/18238950/
-
-10. Haworth CS, Foweraker JE, Wilkinson P, Kenyon RF, Bilton D. Inhaled colistin in patients with bronchiectasis and chronic *Pseudomonas aeruginosa* infection. *Am J Respir Crit Care Med.* 2014;189(8):975–982. https://pubmed.ncbi.nlm.nih.gov/24625200/
-
----
-
-## 3. Neutrophilic Inflammation & Protease Imbalance
-
-11. Tsang KW, Ho PL, Lam WK, et al. Inhaled fluticasone reduces sputum inflammatory indices in severe bronchiectasis. *Am J Respir Crit Care Med.* 1998;158(3):723–727. https://pubmed.ncbi.nlm.nih.gov/9730994/
-
-12. Stockley RA, Bayley DL, Unsal I, Dowson LJ. The effect of augmentation therapy on bronchial inflammation in alpha1-antitrypsin deficiency. *Am J Respir Crit Care Med.* 2002;165(11):1494–1498. https://pubmed.ncbi.nlm.nih.gov/12045122/
-
-13. Dicker AJ, Crichton ML, Pumphrey EG, et al. Neutrophil extracellular traps are associated with disease severity and microbiota diversity in patients with non-cystic fibrosis bronchiectasis. *J Allergy Clin Immunol.* 2018;141(1):117–127. https://pubmed.ncbi.nlm.nih.gov/28694039/
-
-14. Moffitt KL, Martin SL, Walker B. From macrolide to quinolone antibiotic: use of primary bronchiectasis-associated pathogens to model the pharmacodynamic effects on biofilm. *Antimicrob Agents Chemother.* 2010;54(9):3670–3677. https://pubmed.ncbi.nlm.nih.gov/20566781/
-
-15. Chalmers JD, Smith MP, McHugh BJ, Doherty C, Govan JR, Hill AT. Short- and long-term antibiotic treatment reduces airway and systemic inflammation in non-cystic fibrosis bronchiectasis. *Am J Respir Crit Care Med.* 2012;186(7):657–665. https://pubmed.ncbi.nlm.nih.gov/22842346/
-
----
-
-## 4. Microbiology & Biofilm
-
-16. Angrill J, Agustí C, de Celis R, et al. Bacterial colonisation in patients with bronchiectasis: microbiological pattern and risk factors. *Thorax.* 2002;57(1):15–19. https://pubmed.ncbi.nlm.nih.gov/11809984/
-
-17. Máiz L, Vendrell M, Olveira C, Girón R, Nieto R, Martínez-García MÁ. Prevalence and factors associated with isolation of Aspergillus and *Candida* from sputum in patients with non-cystic fibrosis bronchiectasis. *Respiration.* 2015;89(5):396–403. https://pubmed.ncbi.nlm.nih.gov/25823741/
-
-18. Donlan RM, Costerton JW. Biofilms: survival mechanisms of clinically relevant microorganisms. *Clin Microbiol Rev.* 2002;15(2):167–193. https://pubmed.ncbi.nlm.nih.gov/11932229/
-
-19. Høiby N, Bjarnsholt T, Givskov M, Molin S, Ciofu O. Antibiotic resistance of bacterial biofilms. *Int J Antimicrob Agents.* 2010;35(4):322–332. https://pubmed.ncbi.nlm.nih.gov/20149602/
-
-20. Rakhimova E, Wiehlmann L, Brauer AL, Murphy TF, Tümmler B. Pseudomonas aeruginosa population biology in chronic obstructive pulmonary disease. *J Infect Dis.* 2009;200(12):1928–1935. https://pubmed.ncbi.nlm.nih.gov/19919254/
-
----
-
-## 5. Clinical Trials — Azithromycin (Anti-inflammatory Macrolide)
-
-21. **EMBRACE Trial:** Chalmers JD, Boersma W, Lonergan M, et al. Long-term macrolide antibiotics for the treatment of bronchiectasis in adults: an individual participant data meta-analysis. *Lancet Respir Med.* 2019;7(10):845–854. https://pubmed.ncbi.nlm.nih.gov/31466937/
-
-22. **BLESS Trial:** Serisier DJ, Martin ML, McGuckin MA, et al. Effect of long-term, low-dose erythromycin on pulmonary exacerbations among patients with non-cystic fibrosis bronchiectasis. *JAMA.* 2013;309(12):1260–1267. https://pubmed.ncbi.nlm.nih.gov/23532241/
-
-23. **AZISAST Trial:** Altenburg J, de Graaff CS, Stienstra Y, et al. Effect of azithromycin maintenance treatment on infectious exacerbations among patients with non-cystic fibrosis bronchiectasis. *JAMA.* 2013;309(12):1251–1259. https://pubmed.ncbi.nlm.nih.gov/23532240/
-
-24. **Original EMBRACE:** Wong C, Jayaram L, Karalus N, et al. Azithromycin for prevention of exacerbations in non-cystic fibrosis bronchiectasis (EMBRACE): a randomised, double-blind, placebo-controlled trial. *Lancet.* 2012;380(9842):660–667. https://pubmed.ncbi.nlm.nih.gov/22901887/
-
-25. Equi A, Balfour-Lynn IM, Bush A, Rosenthal M. Long term azithromycin in children with cystic fibrosis: a randomised, placebo-controlled crossover trial. *Lancet.* 2002;360(9338):978–984. https://pubmed.ncbi.nlm.nih.gov/12383667/
-
----
-
-## 6. Clinical Trials — Inhaled Antibiotics
-
-26. **RESPIRE 1:** Haworth CS, Wanner A, Froehlich J, et al. Inhaled ciprofloxacin in patients with non-cystic fibrosis bronchiectasis: a phase II randomised study. *Eur Respir J.* 2014;44(2):481–489. https://pubmed.ncbi.nlm.nih.gov/24743975/
-
-27. **RESPIRE 2:** Barker AF, O'Donnell AE, Flume P, et al. Aztreonam for inhalation solution in patients with non-cystic fibrosis bronchiectasis (AIR-BX1 and AIR-BX2): two randomised double-blind, placebo-controlled phase 3 trials. *Lancet Respir Med.* 2014;2(9):738–749. https://pubmed.ncbi.nlm.nih.gov/25073549/
-
-28. Murray MP, Turnbull K, MacQuarrie S, Hill AT. Assessing response to treatment of exacerbations of bronchiectasis in adults. *Eur Respir J.* 2009;33(2):312–318. https://pubmed.ncbi.nlm.nih.gov/18768578/
-
-29. Bilton D, Henig N, Morrissey B, Gotfried M. Addition of inhaled tobramycin to ciprofloxacin for acute exacerbations of *Pseudomonas aeruginosa* infection in adult bronchiectasis. *Chest.* 2006;130(5):1503–1510. https://pubmed.ncbi.nlm.nih.gov/17099030/
-
----
-
-## 7. Mucoactive Therapies & Airway Clearance
-
-30. **HINT Trial:** Kellett F, Robert NM. Nebulised 7% hypertonic saline improves lung function and quality of life in bronchiectasis. *Respir Med.* 2011;105(12):1831–1835. https://pubmed.ncbi.nlm.nih.gov/21852091/
-
-31. Nicolson CH, Stirling RG, Borg BM, Button BM, Wilson JW, Holland AE. The long term effect of inhaled hypertonic saline 6% in non-cystic fibrosis bronchiectasis. *Respir Med.* 2012;106(5):661–667. https://pubmed.ncbi.nlm.nih.gov/22284560/
-
-32. Wills PJ, Wodehouse T, Corkery K, Mallon K, Wilson R, Cole PJ. Short-term recombinant human DNase in bronchiectasis. Effect on clinical state and in vitro sputum transportability. *Am J Respir Crit Care Med.* 1996;154(2 Pt 1):413–417. https://pubmed.ncbi.nlm.nih.gov/8756817/
-
-33. Lee AL, Burge AT, Holland AE. Airway clearance techniques for bronchiectasis. *Cochrane Database Syst Rev.* 2015;(11):CD008351. https://pubmed.ncbi.nlm.nih.gov/26591030/
-
----
-
-## 8. CFTR Modulators (CF-Bronchiectasis)
-
-34. Middleton PG, Mall MA, Dřevínek P, et al. Elexacaftor–Tezacaftor–Ivacaftor for Cystic Fibrosis with a Single Phe508del Allele. *N Engl J Med.* 2019;381(19):1809–1819. https://pubmed.ncbi.nlm.nih.gov/31697873/
-
-35. Heijerman HGM, McKone EF, Downey DG, et al. Efficacy and safety of the elexacaftor plus tezacaftor plus ivacaftor combination regimen in people with cystic fibrosis homozygous for the F508del mutation. *Lancet.* 2019;394(10212):1940–1948. https://pubmed.ncbi.nlm.nih.gov/31679945/
-
-36. Davies JC, Wainwright CE, Canny GJ, et al. Efficacy and safety of ivacaftor in patients aged 6 to 11 years with cystic fibrosis with a G551D mutation. *Am J Respir Crit Care Med.* 2013;187(11):1219–1225. https://pubmed.ncbi.nlm.nih.gov/23513213/
-
----
-
-## 9. Disease Scoring & Biomarkers
-
-37. Chalmers JD, Goeminne P, Aliberti S, et al. The bronchiectasis severity index. An international derivation and validation study. *Am J Respir Crit Care Med.* 2014;189(5):576–585. https://pubmed.ncbi.nlm.nih.gov/24328736/
-
-38. Martínez-García MÁ, de Gracia J, Vendrell Relat M, et al. Multidimensional approach to non-cystic fibrosis bronchiectasis: the FACED score. *Eur Respir J.* 2014;43(5):1357–1367. https://pubmed.ncbi.nlm.nih.gov/24232697/
-
-39. McDonnell MJ, Aliberti S, Goeminne PC, et al. Multidimensional severity assessment in bronchiectasis: an analysis of seven European cohorts. *Thorax.* 2016;71(12):1110–1118. https://pubmed.ncbi.nlm.nih.gov/27143251/
-
-40. Flume PA, Chalmers JD, Olivier KN. Advances in bronchiectasis: endotyping, genetics, microbiome, and disease heterogeneity. *Lancet.* 2018;392(10150):880–890. https://pubmed.ncbi.nlm.nih.gov/30215383/
-
----
-
-## 10. PK/PD Modelling References
-
-41. Standing JF, Sharma P, Bhatt J, et al. Population pharmacokinetics of azithromycin in whole blood, peripheral blood mononuclear cells and polymorphonuclear cells in healthy adults. *Br J Clin Pharmacol.* 2020;86(9):1822–1835. https://pubmed.ncbi.nlm.nih.gov/32115783/
-
-42. Friberg LE, Guedj J. Brilliant models: investigational solutions for infection management. *Br J Pharmacol.* 2020;177(6):1296–1311. https://pubmed.ncbi.nlm.nih.gov/31749140/
-
-43. Ong CT, Umetsu DT, Kimball ME, et al. Pharmacokinetics of inhaled tobramycin in cystic fibrosis. *Antimicrob Agents Chemother.* 1989;33(4):467–471. https://pubmed.ncbi.nlm.nih.gov/2730155/
-
-44. Mouton JW, Punt N, Vinks AA. A retrospective analysis using Monte Carlo simulation to evaluate recommended ceftazidime dosing regimens in healthy volunteers, patients with cystic fibrosis, and patients in the intensive care unit. *Clin Ther.* 2005;27(4):409–416. https://pubmed.ncbi.nlm.nih.gov/15922832/
-
-45. Drusano GL, Louie A, MacGowan A, Hope W. Boosting effect of ciprofloxacin against Pseudomonas aeruginosa. *Antimicrob Agents Chemother.* 2015;59(8):4955–4964. https://pubmed.ncbi.nlm.nih.gov/26055363/
-
----
-
-## 11. Guidelines
-
-46. Polverino E, Goeminne PC, McDonnell MJ, et al. European Respiratory Society guidelines for the management of adult bronchiectasis. *Eur Respir J.* 2017;50(3):1700629. https://pubmed.ncbi.nlm.nih.gov/28889110/
-
-47. Hill AT, Sullivan AL, Chalmers JD, et al. British Thoracic Society Guideline for bronchiectasis in adults. *Thorax.* 2019;74(Suppl 1):1–69. https://pubmed.ncbi.nlm.nih.gov/30545985/
-
-48. Flume PA, Mogayzel PJ Jr, Robinson KA, et al; Clinical Practice Guidelines for Pulmonary Therapies Committee. Cystic fibrosis pulmonary guidelines: pulmonary complications: hemoptysis and pneumothorax. *Am J Respir Crit Care Med.* 2010;182(3):298–306. https://pubmed.ncbi.nlm.nih.gov/20522793/
-
----
-
-## 12. Emerging Therapies & Future Directions
-
-49. Watz H, Ringshausen FC, Remmers A, et al. Neutrophil elastase inhibitor (alvelestat) in bronchiectasis: results of a phase 2 randomised trial. *Eur Respir J.* 2021;58(4):2100811. https://pubmed.ncbi.nlm.nih.gov/34503958/
-
-50. Chalmers JD, Haworth CS, Metersky ML, et al. Phase 2 Trial of the DPP-1 Inhibitor Brensocatib in Bronchiectasis. *N Engl J Med.* 2020;383(22):2127–2137. https://pubmed.ncbi.nlm.nih.gov/33207094/
-
-51. Metersky ML, Chalmers JD, Polverino E, et al. Brensocatib for bronchiectasis: ASPEN phase 3 trial results. *N Engl J Med.* 2024;390(10):897–909. https://pubmed.ncbi.nlm.nih.gov/38429856/
-
----
-
-*Total references: 51 | PubMed links: 50 | Guidelines: 3 | Clinical Trials cited: 12*  
-*Sections: Epidemiology · Pathophysiology · Microbiology · Clinical Trials (Azithromycin / Inhaled ABx / Mucoactive / CFTR modulators) · Scoring & Biomarkers · PK/PD Modelling · Guidelines · Emerging Therapies*
+## 1. Disease burden, guidelines and severity · 질환 부담·지침·중증도
+
+1. Quint JK, Millett ER, Joshi M, et al. Changes in the incidence, prevalence and mortality of bronchiectasis in the UK from 2004 to 2013: a population-based cohort study. *Eur Respir J.* 2016;47(1):186-193. https://pubmed.ncbi.nlm.nih.gov/26541539/
+2. Polverino E, Goeminne PC, McDonnell MJ, et al. European Respiratory Society guidelines for the management of adult bronchiectasis. *Eur Respir J.* 2017;50(3):1700629. https://pubmed.ncbi.nlm.nih.gov/28889110/
+3. Hill AT, Sullivan AL, Chalmers JD, et al. British Thoracic Society Guideline for bronchiectasis in adults. *Thorax.* 2019;74(Suppl 1):1-69. https://pubmed.ncbi.nlm.nih.gov/30545985/
+4. Chalmers JD, Chang AB, Chotirmall SH, Dhar R, McShane PJ. Bronchiectasis. *Nat Rev Dis Primers.* 2018;4(1):45. https://pubmed.ncbi.nlm.nih.gov/30442957/
+5. Chalmers JD, Goeminne P, Aliberti S, et al. The bronchiectasis severity index. An international derivation and validation study. *Am J Respir Crit Care Med.* 2014;189(5):576-585. https://pubmed.ncbi.nlm.nih.gov/24328736/
+6. McDonnell MJ, Aliberti S, Goeminne PC, et al. Multidimensional severity assessment in bronchiectasis: an analysis of seven European cohorts. *Thorax.* 2016;71(12):1110-1118. https://pubmed.ncbi.nlm.nih.gov/27516225/
+7. Chalmers JD, Polverino E, Crichton ML, et al. Bronchiectasis in Europe: data on disease characteristics from the European Bronchiectasis registry (EMBARC). *Lancet Respir Med.* 2023;11(7):637-649. https://pubmed.ncbi.nlm.nih.gov/37105206/
+8. Flume PA, Chalmers JD, Olivier KN. Advances in bronchiectasis: endotyping, genetics, microbiome, and disease heterogeneity. *Lancet.* 2018;392(10150):880-890. https://pubmed.ncbi.nlm.nih.gov/30215383/
+
+## 2. Vicious cycle: infection, neutrophils and elastase · 악순환: 감염·호중구·엘라스타제
+
+9. Cole PJ. Inflammation: a two-edged sword — the model of bronchiectasis. *Eur J Respir Dis Suppl.* 1986;147:6-15. https://pubmed.ncbi.nlm.nih.gov/3533593/
+10. **[VAL]** Chalmers JD, Smith MP, McHugh BJ, et al. Short- and long-term antibiotic treatment reduces airway and systemic inflammation in non-cystic fibrosis bronchiectasis. *Am J Respir Crit Care Med.* 2012;186(7):657-665. https://pubmed.ncbi.nlm.nih.gov/22744718/ — exacerbation odds ratio 1.20 per log10 bacterial load; antibiotics lower load and airway inflammation.
+11. **[VAL]** Chalmers JD, Moffitt KL, Suarez-Cuartin G, et al. Neutrophil elastase activity is associated with exacerbations and lung function decline in bronchiectasis. *Am J Respir Crit Care Med.* 2017;195(10):1384-1393. https://pubmed.ncbi.nlm.nih.gov/27911604/ — NE rises at exacerbation and responds to antibiotics.
+12. Keir HR, Shoemark A, Dicker AJ, et al. Neutrophil extracellular traps, disease severity, and antibiotic response in bronchiectasis: an international, observational, multicohort study. *Lancet Respir Med.* 2021;9(8):873-884. https://pubmed.ncbi.nlm.nih.gov/33609487/
+13. **[PAR]** Martínez-García MA, Soler-Cataluña JJ, Perpiñá-Tordera M, Román-Sánchez P, Soriano J. Factors associated with lung function decline in adult patients with stable non-cystic fibrosis bronchiectasis. *Chest.* 2007;132(5):1565-1572. https://pubmed.ncbi.nlm.nih.gov/17998359/ — FEV1 decline 52.7 mL/yr.
+14. Araújo D, Shteinberg M, Aliberti S, et al. The independent contribution of Pseudomonas aeruginosa infection to long-term clinical outcomes in bronchiectasis. *Eur Respir J.* 2018;51(2):1701953. https://pubmed.ncbi.nlm.nih.gov/29386336/
+
+## 3. Microbiology and biofilm · 미생물·바이오필름
+
+15. Donlan RM, Costerton JW. Biofilms: survival mechanisms of clinically relevant microorganisms. *Clin Microbiol Rev.* 2002;15(2):167-193. https://pubmed.ncbi.nlm.nih.gov/11932229/
+16. Høiby N, Bjarnsholt T, Givskov M, Molin S, Ciofu O. Antibiotic resistance of bacterial biofilms. *Int J Antimicrob Agents.* 2010;35(4):322-332. https://pubmed.ncbi.nlm.nih.gov/20149602/
+17. Tateda K, Comte R, Pechere JC, et al. Azithromycin inhibits quorum sensing in Pseudomonas aeruginosa. *Antimicrob Agents Chemother.* 2001;45(6):1930-1933. https://pubmed.ncbi.nlm.nih.gov/11353657/
+
+## 4. Macrolides · 마크로라이드
+
+18. **[CAL C3]** Wong C, Jayaram L, Karalus N, et al. Azithromycin for prevention of exacerbations in non-cystic fibrosis bronchiectasis (EMBRACE): a randomised, double-blind, placebo-controlled trial. *Lancet.* 2012;380(9842):660-667. https://pubmed.ncbi.nlm.nih.gov/22901887/ — rate ratio 0.38 over 6 months.
+19. **[VAL]** Altenburg J, de Graaff CS, Stienstra Y, et al. Effect of azithromycin maintenance treatment on infectious exacerbations among patients with non-cystic fibrosis bronchiectasis: the BAT randomized controlled trial. *JAMA.* 2013;309(12):1251-1259. https://pubmed.ncbi.nlm.nih.gov/23532241/ — ≥1 exacerbation 46 % vs 80 %.
+20. Serisier DJ, Martin ML, McGuckin MA, et al. Effect of long-term, low-dose erythromycin on pulmonary exacerbations among patients with non-cystic fibrosis bronchiectasis: the BLESS randomized controlled trial. *JAMA.* 2013;309(12):1260-1267. https://pubmed.ncbi.nlm.nih.gov/23532242/
+21. **[VAL]** Chalmers JD, Boersma W, Lonergan M, et al. Long-term macrolide antibiotics for the treatment of bronchiectasis in adults: an individual participant data meta-analysis. *Lancet Respir Med.* 2019;7(10):845-854. https://pubmed.ncbi.nlm.nih.gov/31405828/ — IRR 0.49 overall, 0.36 with P. aeruginosa; FEV1 +67 mL (n.s.).
+22. Kelly C, Chalmers JD, Crossingham I, et al. Macrolide antibiotics for bronchiectasis. *Cochrane Database Syst Rev.* 2018;3:CD012406. https://pubmed.ncbi.nlm.nih.gov/29543980/
+23. **[PAR]** Foulds G, Shepard RM, Johnson RB. The pharmacokinetics of azithromycin in human serum and tissues. *J Antimicrob Chemother.* 1990;25(Suppl A):73-82. https://pubmed.ncbi.nlm.nih.gov/2154441/ — F 37 %, Cmax 0.4 mg/L after 500 mg.
+
+## 5. Inhaled antibiotics · 흡입 항생제
+
+24. **[VAL]** Barker AF, Couch L, Fiel SB, et al. Tobramycin solution for inhalation reduces sputum Pseudomonas aeruginosa density in bronchiectasis. *Am J Respir Crit Care Med.* 2000;162(2 Pt 1):481-485. https://pubmed.ncbi.nlm.nih.gov/10934074/ — −4.54 log10 CFU/g at week 4.
+25. **[VAL]** Guan WJ, Xu JF, Luo H, et al. A double-blind randomized placebo-controlled phase 3 trial of tobramycin inhalation solution in adults with bronchiectasis with Pseudomonas aeruginosa infection. *Chest.* 2023;163(1):64-76. https://pubmed.ncbi.nlm.nih.gov/35863486/ — −1.74 log10 vs placebo at day 29.
+26. **[PAR]** Geller DE, Pitlick WH, Nardella PA, Tracewell WG, Ramsey BW. Pharmacokinetics and bioavailability of aerosolized tobramycin in cystic fibrosis. *Chest.* 2002;122(1):219-226. https://pubmed.ncbi.nlm.nih.gov/12114362/ — sputum Cmax 1237 µg/g, serum 0.95 mg/L, systemic F 11.7 %.
+27. **[VAL]** De Soyza A, Aksamit T, Bandel TJ, et al. RESPIRE 1: a phase III placebo-controlled randomised trial of ciprofloxacin dry powder for inhalation in non-cystic fibrosis bronchiectasis. *Eur Respir J.* 2018;51(1):1702052. https://pubmed.ncbi.nlm.nih.gov/29371383/
+28. **[VAL]** Aksamit T, De Soyza A, Bandel TJ, et al. RESPIRE 2: a phase III placebo-controlled randomised trial of ciprofloxacin dry powder for inhalation in non-cystic fibrosis bronchiectasis. *Eur Respir J.* 2018;51(1):1702053. https://pubmed.ncbi.nlm.nih.gov/29371384/
+29. Haworth CS, Bilton D, Chalmers JD, et al. Inhaled liposomal ciprofloxacin in patients with non-cystic fibrosis bronchiectasis and chronic lung infection with Pseudomonas aeruginosa (ORBIT-3 and ORBIT-4): two phase 3, randomised controlled trials. *Lancet Respir Med.* 2019;7(3):213-226. https://pubmed.ncbi.nlm.nih.gov/30658914/
+30. **[CAL C1]** Haworth CS, Shteinberg M, Winthrop K, et al. Inhaled colistimethate sodium in patients with bronchiectasis and Pseudomonas aeruginosa infection: results of PROMIS-I, a randomised, double-blind, placebo-controlled trial. *Lancet Respir Med.* 2024;12(10):787-798. https://pubmed.ncbi.nlm.nih.gov/39270696/ — 0.58 vs 0.95 exacerbations/yr.
+31. Haworth CS, Foweraker JE, Wilkinson P, Kenyon RF, Bilton D. Inhaled colistin in patients with bronchiectasis and chronic Pseudomonas aeruginosa infection. *Am J Respir Crit Care Med.* 2014;189(8):975-982. https://pubmed.ncbi.nlm.nih.gov/24625200/
+32. **[VAL]** Laska IF, Crichton ML, Shoemark A, Chalmers JD. The efficacy and safety of inhaled antibiotics for the treatment of bronchiectasis in adults: a systematic review and meta-analysis. *Lancet Respir Med.* 2019;7(10):855-869. https://pubmed.ncbi.nlm.nih.gov/31405826/ — −2.32 log10 CFU/g; rate ratio 0.81.
+33. **[PAR]** Begg EJ, Robson RA, Saunders DA, et al. The pharmacokinetics of oral fleroxacin and ciprofloxacin in plasma and sputum during acute and chronic dosing. *Br J Clin Pharmacol.* 2000;49(1):32-38. https://pubmed.ncbi.nlm.nih.gov/10606835/ — sputum/plasma ratio ~1.
+
+## 6. DPP-1 inhibition (brensocatib) · DPP-1 억제제
+
+34. **[PAR]** Palmér R, Mäenpää J, Jauhiainen A, et al. Dipeptidyl peptidase 1 inhibitor AZD7986 induces a sustained, exposure-dependent reduction in neutrophil elastase activity in healthy subjects. *Clin Pharmacol Ther.* 2018;104(6):1155-1164. https://pubmed.ncbi.nlm.nih.gov/29484635/ — IC50 394 nM, Hill 0.697, maturation MTT 348 h; >50 % NE reduction at 40 mg.
+35. **[PAR]** Chalmers JD, Usansky H, Rubino CM, et al. Pharmacokinetic/pharmacodynamic evaluation of the dipeptidyl peptidase 1 inhibitor brensocatib for non-cystic fibrosis bronchiectasis. *Clin Pharmacokinet.* 2022;61(10):1457-1469. https://pubmed.ncbi.nlm.nih.gov/35976570/ — CL/F, Vc/F, Vp/F; patient AUCτ 1760 and 4540 ng·h/mL.
+36. **[VAL]** Chalmers JD, Haworth CS, Metersky ML, et al. Phase 2 trial of the DPP-1 inhibitor brensocatib in bronchiectasis. *N Engl J Med.* 2020;383(22):2127-2137. https://pubmed.ncbi.nlm.nih.gov/32897034/ — WILLOW IRR 0.64 (10 mg), 0.75 (25 mg).
+37. **[CAL C2]** Chalmers JD, Burgel PR, Daley CL, et al. Phase 3 trial of the DPP-1 inhibitor brensocatib in bronchiectasis. *N Engl J Med.* 2025;392(16):1569-1581. https://pubmed.ncbi.nlm.nih.gov/40267423/ — ASPEN RR 0.79 / 0.81; FEV1 −50 / −24 / −62 mL.
+
+## 7. Mucoactive therapy · 점액 활성 치료
+
+38. **[VAL]** O'Donnell AE, Barker AF, Ilowite JS, Fick RB. Treatment of idiopathic bronchiectasis with aerosolized recombinant human DNase I. rhDNase Study Group. *Chest.* 1998;113(5):1329-1334. https://pubmed.ncbi.nlm.nih.gov/9596315/ — more exacerbations and faster FEV1 decline on rhDNase.
+39. **[PAR]** Shah PL, Scott SF, Knight RA, Hodson ME. The effects of recombinant human DNase on neutrophil elastase activity and interleukin-8 levels in the sputum of patients with cystic fibrosis. *Eur Respir J.* 1996;9(3):531-534. https://pubmed.ncbi.nlm.nih.gov/8730015/ — two-fold rise in protease activity in vitro.
+40. **[VAL]** Fuchs HJ, Borowitz DS, Christiansen DH, et al. Effect of aerosolized recombinant human DNase on exacerbations of respiratory symptoms and on pulmonary function in patients with cystic fibrosis. *N Engl J Med.* 1994;331(10):637-642. https://pubmed.ncbi.nlm.nih.gov/7503821/
+41. **[VAL]** Bilton D, Tino G, Barker AF, et al. Inhaled mannitol for non-cystic fibrosis bronchiectasis: a randomised, controlled trial. *Thorax.* 2014;69(12):1073-1079. https://pubmed.ncbi.nlm.nih.gov/25246664/ — rate ratio 0.92 (n.s.).
+42. Kellett F, Robert NM. Nebulised 7% hypertonic saline improves lung function and quality of life in bronchiectasis. *Respir Med.* 2011;105(12):1831-1835. https://pubmed.ncbi.nlm.nih.gov/22018993/
+43. Nicolson CH, Stirling RG, Borg BM, et al. The long term effect of inhaled hypertonic saline 6% in non-cystic fibrosis bronchiectasis. *Respir Med.* 2012;106(5):661-667. https://pubmed.ncbi.nlm.nih.gov/22349069/

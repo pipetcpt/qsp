@@ -2,7 +2,7 @@ digraph BEX_QSP {
     graph [
         label="Bronchiectasis — Quantitative Systems Pharmacology Map\nVicious Cycle: Infection · Neutrophilic Inflammation · Mucociliary Dysfunction · Airway Remodeling · Drug PK/PD"
         fontname="Helvetica" fontsize=20 bgcolor="#F7F9FC"
-        rankdir=TB splines=ortho nodesep=0.45 ranksep=0.75
+        rankdir=TB splines=true nodesep=0.45 ranksep=0.75
         labelloc=t
     ]
     node [fontname="Helvetica" fontsize=9 style=filled shape=box]
@@ -231,8 +231,8 @@ digraph BEX_QSP {
 
         tobra_inh [label="Inhaled\nTobramycin\n(TIP 300mg BID)" fillcolor="#A5D6A7" shape=box]
         aztr_inh  [label="Inhaled\nAztreonam\n(AZLI 75mg TID)" fillcolor="#81C784" shape=box]
-        colist_inh [label="Inhaled Colistin\n(1-2MU BID)" fillcolor="#66BB6A" shape=box]
-        cipro_inh  [label="Inhaled Cipro\n(32mg BID DPI)" fillcolor="#43A047" shape=box fontcolor=white]
+        colist_inh [label="Inhaled Colistimethate\n1 MIU BID\n(PROMIS-I RR 0.61)" fillcolor="#66BB6A" shape=box]
+        cipro_inh  [label="Inhaled Cipro DPI\n32.5 mg BID, 14/28 d\non/off (RESPIRE)" fillcolor="#43A047" shape=box fontcolor=white]
         inh_deposit [label="Airway Deposition\n(MMAD 2-5µm)\n(Central + Peripheral)" fillcolor="#81C784" shape=box]
         inh_mucus  [label="Drug Diffusion\nThrough Mucus\n(Reduced in BEX)" fillcolor="#A5D6A7" shape=box]
         inh_biofilm [label="Biofilm\nPenetration\n(Limited by EPS\nmatrix)" fillcolor="#388E3C" shape=box fontcolor=white]
@@ -250,10 +250,10 @@ digraph BEX_QSP {
         style=filled fillcolor="#FFF3E0" color="#E65100"
         fontsize=12 fontcolor="#E65100"
 
-        azithro_dose [label="Azithromycin\n250mg 3×/wk or\n500mg daily\n(EMBRACE, BLESS)" fillcolor="#FFB74D" shape=box]
+        azithro_dose [label="Azithromycin\n500 mg 3×/wk (EMBRACE)\nor 250 mg daily (BAT)" fillcolor="#FFB74D" shape=box]
         azithro_gut  [label="GI Absorption\nF ~37%\nFood reduces" fillcolor="#FFCC80" shape=box]
         azithro_central [label="Plasma\nAzithromycin\nVd ~31 L/kg (!)" fillcolor="#FF9800" shape=box fontcolor=white]
-        azithro_tissue [label="Tissue / Lung\nAccumulation\n(t½ 68h\n2-5d clearance)" fillcolor="#F57C00" shape=box fontcolor=white]
+        azithro_tissue [label="Tissue / Lung\nAccumulation\n(terminal t½ ~68 h)" fillcolor="#F57C00" shape=box fontcolor=white]
         azithro_pmn   [label="Neutrophil\nIntracellular\nConc. >100× plasma" fillcolor="#E65100" shape=hexagon fontcolor=white]
         azithro_antiinflam [label="Anti-inflammatory\nMechanisms\n(Non-macrolide)" fillcolor="#BF360C" shape=hexagon fontcolor=white]
         azithro_lta4_inh  [label="↓ LTB4\nRelease" fillcolor="#FF8A65" shape=box]
@@ -274,9 +274,9 @@ digraph BEX_QSP {
         style=filled fillcolor="#F3E5F5" color="#4A148C"
         fontsize=12 fontcolor="#4A148C"
 
-        dnase [label="Dornase Alfa\n(rhDNase / Pulmozyme\n2.5mg daily inh)" fillcolor="#CE93D8" shape=box]
-        hs_saline [label="Hypertonic Saline\n(7% NaCl 4mL BID)\n(HINT trial)" fillcolor="#AB47BC" shape=box fontcolor=white]
-        mannitol [label="Inhaled Mannitol\n(400mg BID\nBronchitol)" fillcolor="#9C27B0" shape=box fontcolor=white]
+        dnase [label="Dornase Alfa (rhDNase)\n2.5 mg inh — CF only;\nharmful in idiopathic BEX" fillcolor="#CE93D8" shape=box]
+        hs_saline [label="Hypertonic Saline\n(6-7% NaCl)\n(Kellett 2011; Nicolson 2012)" fillcolor="#AB47BC" shape=box fontcolor=white]
+        mannitol [label="Inhaled Mannitol\n400 mg BID\n(RR 0.92, n.s.)" fillcolor="#9C27B0" shape=box fontcolor=white]
         nac [label="N-Acetylcysteine\n(NAC 600mg TID)" fillcolor="#BA68C8" shape=box]
         erdosteine [label="Erdosteine\n(Thiol-based\nmucolytic)" fillcolor="#CE93D8" shape=box]
         osm_effect [label="Osmotic Effect\n(ASL Hydration\n→ ↑MCC)" fillcolor="#7B1FA2" shape=box fontcolor=white]
@@ -570,10 +570,10 @@ digraph BEX_QSP {
     exac_freq -> bsi_score [color="#BF360C"]
 
     // Drug effects on outcomes
-    cipro -> exacerbation [color="#01579B" arrowhead=tee label="↓freq"]
-    azithro_dose -> exac_freq [color="#E65100" arrowhead=tee label="↓29%\n(EMBRACE)"]
+    cipro -> exacerbation [color="#01579B" arrowhead=tee label="treats (14 d)"]
+    azithro_dose -> exac_freq [color="#E65100" arrowhead=tee label="RR 0.38 (EMBRACE)\nIPD RR 0.49"]
     tobra_inh -> pa [color="#1B5E20" arrowhead=tee label="suppresses"]
-    tobra_inh -> exac_freq [color="#E65100" arrowhead=tee style=dashed]
+    tobra_inh -> exac_freq [color="#E65100" arrowhead=tee style=dashed label="inhaled ABx\nRR 0.81 (meta)"]
 
     // Vicious cycle arrows (key concept)
     airway_dilation -> mcc_failure [color="#C62828" style=bold label="↓clearance\nVICIOUS\nCYCLE" fontcolor="#C62828"]
@@ -581,4 +581,51 @@ digraph BEX_QSP {
     pa -> neutrophil_recruit [color="#C62828" style=bold]
     neutrophil -> ne_act [color="#C62828" style=bold]
     ne_act -> airway_dilation [color="#C62828" style=bold label="structural\ndamage"]
+
+    // ============================================================
+    // DPP-1 INHIBITION (brensocatib) — added in v2 validation
+    // ============================================================
+    subgraph cluster_dpp1 {
+        label="DPP-1 Inhibition (Brensocatib) — Neutrophil Serine Protease Activation"
+        style=filled fillcolor="#E8F5E9" color="#2E7D32"
+        fontsize=12 fontcolor="#2E7D32"
+        brensocatib [label="Brensocatib\n10 / 25 mg QD oral\n(ASPEN RR 0.79 / 0.81)" fillcolor="#43A047" shape=box fontcolor=white]
+        brn_pk [label="Brensocatib PK\nCL/F 5.6-6.2 L/h, Vc/F 196 L\nt½β 25-39 h, Tmax 1.2 h" fillcolor="#C8E6C9" shape=diamond]
+        dpp1 [label="DPP-1 (Cathepsin C)\nin bone-marrow\npromyelocytes" fillcolor="#A5D6A7" shape=box]
+        nsp_activation [label="NSP Activation\n(NE, PR3, CatG)\nduring maturation" fillcolor="#81C784" shape=box]
+        marrow_transit [label="Marrow Maturation\nMTT ~14.5 d\n(effect lag ~25 d)" fillcolor="#C5E1A5" shape=box]
+        nsp_content [label="NSP Content of\nReleased Neutrophils" fillcolor="#66BB6A" shape=box]
+        hyperkeratosis [label="Hyperkeratosis /\nPeriodontal AEs\n(Papillon-Lefèvre-like)" fillcolor="#FFCDD2" shape=box]
+    }
+    brensocatib -> brn_pk [color="#2E7D32" style=dashed]
+    brensocatib -> dpp1 [color="#2E7D32" arrowhead=tee label="IC50 394 nM\n(Hill 0.7)"]
+    dpp1 -> nsp_activation [color="#2E7D32" label="activates"]
+    nsp_activation -> marrow_transit [color="#2E7D32"]
+    marrow_transit -> nsp_content [color="#2E7D32"]
+    nsp_content -> ne_act [color="#2E7D32" label="sets NE per cell"]
+    nsp_content -> ctg [color="#2E7D32"]
+    nsp_content -> pr3 [color="#2E7D32"]
+    brensocatib -> hyperkeratosis [color="#C62828" style=dashed label="AE"]
+    dna_digest -> ne_act [color="#6A1B9A" style=dashed label="releases DNA-bound NE\n(Shah 1996)"]
+    dnase -> exac_freq [color="#6A1B9A" style=dashed label="↑ in non-CF BEX\n(O'Donnell 1998)"]
+
+    // ============================================================
+    // ODE MODEL STATES (bex_mrgsolve_model.R v2.0, 25 states, days)
+    // ============================================================
+    subgraph cluster_ode {
+        label="mrgsolve v2.0 ODE states (relative to untreated baseline)"
+        style=filled fillcolor="#ECEFF1" color="#455A64"
+        fontsize=12 fontcolor="#263238"
+        node [shape=note fillcolor="#FFFFFF" fontsize=8]
+        ode_pk [label="PK (13): AZG AZC AZP · BRG BRC BRP ·\nABL TOBC · CPG CPC · DNL · OSM · XT"]
+        ode_bac [label="BP planktonic ⇄ BB biofilm\nlogistic growth, MCC + neutrophil clearance"]
+        ode_inf [label="IL8 → NEU → NE\nNE = NEU × T3 (NSP content)"]
+        ode_nsp [label="T1 → T2 → T3\n(1 − DPP-1 inhibition), MTT 14.5 d"]
+        ode_muc [label="CIL (ciliary) · MUC (mucus)\nNE injures cilia, drives mucin"]
+        ode_out [label="HR = HV + (1−HV)·B^GB·NE^GN·MUC^GM\nCUMH (exacerbations) · DMG (FEV1 loss)"]
+        ode_pk -> ode_bac -> ode_inf -> ode_out
+        ode_nsp -> ode_inf
+        ode_inf -> ode_muc -> ode_out
+        ode_muc -> ode_bac [label="carrying capacity"]
+    }
 }
