@@ -27,7 +27,7 @@
 
 ## 검증 요약 (Validation, 2026-12-13)
 
-**43/60 checks** (structural 4/5 · PK 13/14 · fitted 10/11 · held-out 11/24 · falsifier 5/6), references 65/65 verified. Cross-checked against an independent second build ([independent_build/](independent_build/)): both builds fail the KEYNOTE-361 falsifier (GC + pembrolizumab predicted synergistic) and over-predict EV/erdafitinib PFS.
+**43/60 checks** (structural 4/5 · PK 13/14 · fitted 10/11 · held-out 11/24 · falsifier 5/6), references 65/65 verified. Cross-checked against an independent second build ([independent_build/](independent_build/)): both builds fail the KEYNOTE-361 falsifier (GC + pembrolizumab predicted synergistic) and over-predict EV/erdafitinib PFS. A third independent build ([third_build/](third_build/), 58/82 checks) has an antigen-limited immune kill and virtual trials. It reproduces the KEYNOTE-045 OS-without-PFS benefit, but under-predicts EV-302 and the third-line PFS HRs (see report §7).
 
 | 대표 결과 | 모델 | 임상시험 |
 |-----------|-----:|--------:|

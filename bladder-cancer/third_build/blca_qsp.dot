@@ -1,0 +1,593 @@
+digraph BLCA_QSP {
+  // Revised 2026-12-13 at model validation: edge signs/targets corrected,
+  // avelumab / carboplatin / docetaxel added, map-only drugs flagged, and a
+  // cluster mirroring the v2 ODE model (blca_mrgsolve_model.R) appended.
+  // Convention: normal arrow = stimulation / flow; arrowhead=tee = inhibition;
+  // dashed = PK / drug action or selection.
+  graph [
+    label="방광암 (Urothelial Bladder Cancer — BLCA)\nQSP Mechanistic Map (v2)"
+    labelloc=t fontname="Helvetica-Bold" fontsize=18
+    rankdir=LR splines=polyline overlap=false
+    nodesep=0.35 ranksep=1.2 bgcolor="#FAFAFA"
+    compound=true
+  ]
+  node [fontname="Helvetica" fontsize=9 style="filled,rounded" shape=box fontcolor="#1A1A1A"]
+  edge [fontname="Helvetica" fontsize=7.5 arrowsize=0.7]
+
+  // ==================== CLUSTER 1: Risk Factors ====================
+  subgraph cluster_risk {
+    label="위험 인자\n(Risk Factors)"
+    style=filled fillcolor="#FFF3E0" color="#BF360C" fontcolor="#BF360C" fontsize=11
+    Smoking      [label="흡연\n(Smoking)" fillcolor="#FFCC80"]
+    Arylamines   [label="방향족 아민\n(Arylamines, 4-ABP)" fillcolor="#FFCC80"]
+    Acrolein     [label="아크롤레인\n(Acrolein, Urinary Metabolite)" fillcolor="#FFCC80"]
+    OccExposure  [label="직업적 노출\n(Benzidine, 2-Naphthylamine)" fillcolor="#FFCC80"]
+    Arsenic      [label="비소 노출\n(Arsenic in Drinking Water)" fillcolor="#FFCC80"]
+    PelvicRad    [label="골반 방사선 과거력\n(Prior Pelvic Radiation)" fillcolor="#FFCC80"]
+    CycloPhos    [label="사이클로포스파미드\n(Prior Cyclophosphamide)" fillcolor="#FFCC80"]
+    ChronicUTI   [label="만성 요로감염/주혈흡충\n(Chronic UTI/Schistosoma haematobium)" fillcolor="#FFCC80"]
+    MaleAge      [label="남성·고령 (>60세)\n(Male Sex, Age>60)" fillcolor="#FFCC80"]
+    GeneticSusc  [label="유전 다형성\n(NAT2 slow, GSTM1 null)" fillcolor="#FFCC80"]
+  }
+
+  // ==================== CLUSTER 2: Molecular Alterations ====================
+  subgraph cluster_molecular {
+    label="분자 변이\n(Molecular Alterations)"
+    style=filled fillcolor="#E8F5E9" color="#1B5E20" fontcolor="#1B5E20" fontsize=11
+    FGFR3mut   [label="FGFR3 돌연변이/융합\n(FGFR3 mut/fusion, ~60% NMIBC)" fillcolor="#A5D6A7"]
+    TP53mut    [label="TP53 변이\n(TP53, ~50% MIBC)" fillcolor="#A5D6A7"]
+    RB1del     [label="RB1 소실\n(RB1 Deletion, ~25%)" fillcolor="#A5D6A7"]
+    CDKN2Adel  [label="CDKN2A(p16) 소실\n(CDKN2A Deletion, ~50%)" fillcolor="#A5D6A7"]
+    PIK3CAmut  [label="PIK3CA 변이\n(PIK3CA, ~20%)" fillcolor="#A5D6A7"]
+    ERBB2amp   [label="HER2/ERBB2 증폭\n(HER2 Amplification, ~15%)" fillcolor="#A5D6A7"]
+    MYCamp     [label="MYC 증폭\n(MYC Amplification)" fillcolor="#A5D6A7"]
+    KDM6Amut   [label="KDM6A(UTX) 변이\n(Chromatin Remodeling, ~30%)" fillcolor="#A5D6A7"]
+    STAG2mut   [label="STAG2 변이\n(Cohesin Complex, ~35%)" fillcolor="#A5D6A7"]
+    TERT_prom  [label="TERT 프로모터 변이\n(TERT Promoter Mutation, ~65%)" fillcolor="#A5D6A7"]
+    Nectin4hi  [label="Nectin-4 고발현\n(Nectin-4/PVRL4 High Expression)" fillcolor="#C8E6C9"]
+    TROP2hi    [label="TROP2 고발현\n(TROP2/TACSTD2 High)" fillcolor="#C8E6C9"]
+    PDL1expr   [label="PD-L1(CD274) 발현\n(PD-L1 Expression)" fillcolor="#C8E6C9"]
+    MSIstat    [label="MSI-H / TMB-H\n(Microsatellite Instability-High)" fillcolor="#C8E6C9"]
+  }
+
+  // ==================== CLUSTER 3: Oncogenic Signaling ====================
+  subgraph cluster_signaling {
+    label="종양 신호 전달\n(Oncogenic Signaling)"
+    style=filled fillcolor="#E3F2FD" color="#0D47A1" fontcolor="#0D47A1" fontsize=11
+    FGFR_rec   [label="FGFR1-4 수용체 키나제\n(FGFR1-4 Receptor Tyrosine Kinases)" fillcolor="#90CAF9"]
+    FGFR3sig   [label="FGFR3-RAS 신호\n(FGFR3 Signaling Cascade)" fillcolor="#90CAF9"]
+    RASact     [label="RAS 활성화\n(RAS/RAF)" fillcolor="#90CAF9"]
+    MAPKpath   [label="MEK/ERK 경로\n(MAPK Proliferation Pathway)" fillcolor="#90CAF9"]
+    PI3Kpath   [label="PI3K/AKT/mTOR\n(Survival and Growth)" fillcolor="#90CAF9"]
+    STAT3sig   [label="JAK/STAT3 활성화\n(STAT3 Oncogenic Signaling)" fillcolor="#90CAF9"]
+    NFkBtumor  [label="NF-κB (종양)\n(Tumor NF-κB Survival)" fillcolor="#90CAF9"]
+    WNTsig     [label="Wnt/β-카테닌\n(Wnt/β-catenin Pathway)" fillcolor="#90CAF9"]
+    p53loss    [label="p53 기능 상실\n(p53 Loss of Function)" fillcolor="#90CAF9"]
+    BCL2sig    [label="BCL-2/BCL-XL\n(Anti-apoptotic Proteins)" fillcolor="#90CAF9"]
+    CyclD1     [label="사이클린 D1-CDK4/6\n(G1/S Cell Cycle Driver)" fillcolor="#BBDEFB"]
+    RNR        [label="리보뉴클레오티드 환원효소\n(Ribonucleotide Reductase, RRM1/2)" fillcolor="#BBDEFB"]
+    DNAsynth   [label="DNA 합성 (S기)\n(DNA Synthesis / dNTP pool)" fillcolor="#BBDEFB"]
+    Tubulin    [label="미세소관 역학\n(Microtubule Dynamics, Mitotic Spindle)" fillcolor="#BBDEFB"]
+    TOP1       [label="토포이소머라제 I\n(Topoisomerase I, TOP1)" fillcolor="#BBDEFB"]
+    CellCycle  [label="세포 주기 진행\n(G1→S→G2/M Progression)" fillcolor="#BBDEFB"]
+    Proliferat [label="종양 세포 증식\n(Tumor Proliferation, kgrow)" fillcolor="#BBDEFB"]
+    Apop_inh   [label="세포사멸 억제\n(Apoptosis Inhibition)" fillcolor="#90CAF9"]
+    EMT        [label="상피-간질 전환\n(EMT, Invasion/Migration)" fillcolor="#BBDEFB"]
+    Angiogen   [label="혈관신생\n(VEGF-driven Angiogenesis)" fillcolor="#BBDEFB"]
+  }
+
+  // ==================== CLUSTER 4: Tumor Microenvironment ====================
+  subgraph cluster_tme {
+    label="종양 미세환경\n(Tumor Microenvironment)"
+    style=filled fillcolor="#FCE4EC" color="#880E4F" fontcolor="#880E4F" fontsize=11
+    TumorCells   [label="종양 세포\n(Tumor Cells, T(t))" fillcolor="#F48FB1"]
+    MDSC_tme     [label="MDSC\n(Myeloid-derived Suppressor Cells)" fillcolor="#F48FB1"]
+    Treg_tme     [label="조절 T세포\n(Regulatory T cells, Foxp3+)" fillcolor="#F48FB1"]
+    TAM_M2       [label="M2 TAM\n(Tumor-associated Macrophage, M2)" fillcolor="#F48FB1"]
+    CAF_tme      [label="암 관련 섬유아세포\n(Cancer-associated Fibroblasts)" fillcolor="#F48FB1"]
+    TGFb_tme     [label="TGF-β\n(Immunosuppressive Cytokine)" fillcolor="#F48FB1"]
+    IL10_tme     [label="IL-10\n(Anti-inflammatory Cytokine)" fillcolor="#F48FB1"]
+    VEGF_tme     [label="VEGF\n(Vascular Endothelial Growth Factor)" fillcolor="#F8BBD0"]
+    IDO1_tme     [label="IDO1\n(Tryptophan→Kynurenine Pathway)" fillcolor="#F48FB1"]
+    Hypoxia_tme  [label="저산소증 (HIF-1α)\n(Tumor Hypoxia)" fillcolor="#F48FB1"]
+    Btme         [label="종양 침윤 B세포\n(Tumor-infiltrating B cells, Breg)" fillcolor="#F48FB1"]
+    NeutroTME    [label="종양 연관 호중구\n(Tumor-associated Neutrophils)" fillcolor="#F48FB1"]
+  }
+
+  // ==================== CLUSTER 5: Immune System ====================
+  subgraph cluster_immune {
+    label="면역 반응\n(Immune System)"
+    style=filled fillcolor="#F3E5F5" color="#4A148C" fontcolor="#4A148C" fontsize=11
+    BCGstim    [label="BCG 선천 염증\n(Innate Inflammation: IL-8, IL-6, Neutrophils)" fillcolor="#CE93D8"]
+    TLR2_4     [label="TLR2/TLR4 활성화\n(Pattern Recognition Receptors)" fillcolor="#CE93D8"]
+    DC_mature  [label="수지상 세포 성숙\n(DC Maturation, Antigen Presentation)" fillcolor="#CE93D8"]
+    ICD_ag     [label="면역원성 세포사 항원\n(Immunogenic Cell Death Antigen)" fillcolor="#E1BEE7"]
+    IL12_imm   [label="IL-12\n(Th1 Polarization Cytokine)" fillcolor="#CE93D8"]
+    IL2_imm    [label="IL-2\n(T cell Proliferation)" fillcolor="#CE93D8"]
+    CD4_Th1    [label="CD4+ Th1 세포\n(IFN-γ Producer)" fillcolor="#E1BEE7"]
+    CD8_eff    [label="CD8+ CTL\n(Cytotoxic T Lymphocytes)" fillcolor="#E1BEE7"]
+    NK_cells   [label="NK 세포\n(Natural Killer Cells)" fillcolor="#CE93D8"]
+    IFNg_imm   [label="IFN-γ\n(Anti-tumor, PD-L1 Inducer)" fillcolor="#E1BEE7"]
+    TNFa_imm   [label="TNF-α\n(Cytotoxic Cytokine)" fillcolor="#CE93D8"]
+    CTLA4_expr [label="CTLA-4\n(Early Checkpoint, Ipilimumab Target)" fillcolor="#CE93D8"]
+    PD1_expr   [label="PD-1\n(T cell Exhaustion Marker)" fillcolor="#CE93D8"]
+    LAG3_expr  [label="LAG-3\n(Co-inhibitory Receptor)" fillcolor="#CE93D8"]
+    TIM3_expr  [label="TIM-3\n(Late Exhaustion Marker)" fillcolor="#CE93D8"]
+  }
+
+  // ==================== CLUSTER 6: Drug PK — BCG & Chemotherapy ====================
+  subgraph cluster_pk_conv {
+    label="약동학 — BCG & 화학요법\n(PK — BCG & Chemotherapy)"
+    style=filled fillcolor="#FFFDE7" color="#E65100" fontcolor="#E65100" fontsize=11
+    BCG_depot  [label="BCG 방광 내 주입\n(Intravesical BCG, 6-wk induction ± maintenance)" fillcolor="#FFF176"]
+    FN_attach  [label="요로상피 피브로넥틴 부착\n(Fibronectin / α5β1-integrin Attachment)" fillcolor="#FFF59D"]
+    BCG_eff    [label="부착·내재화 BCG\n(Urothelium-attached / Internalised BCG)" fillcolor="#FFF176"]
+    Cis_plasm  [label="시스플라틴 혈중농도\n(Cisplatin 70mg/m² IV)" fillcolor="#FFF176"]
+    Carbo_plasm [label="카보플라틴 혈중농도\n(Carboplatin AUC 4.5-5, Calvert: CL = GFR+25)" fillcolor="#FFF176"]
+    Gem_plasm  [label="젬시타빈 혈중농도\n(Gemcitabine 1000mg/m² IV)" fillcolor="#FFF176"]
+    Doce_plasm [label="도세탁셀 혈중농도\n(Docetaxel 75mg/m² q3w, 2L chemo proxy)" fillcolor="#FFF176"]
+    Cis_DNA    [label="Pt-DNA 부가물\n(Platinum-DNA Crosslinks)" fillcolor="#FFE082"]
+    Gem_act    [label="dFdCTP / dFdCDP\n(Gemcitabine Active Nucleotides)" fillcolor="#FFE082"]
+    MVAC       [label="dd-MVAC (map only)\n(MTX + Vinblastine + Doxorubicin + Cisplatin)" fillcolor="#FFFFFF" style="filled,rounded,dashed"]
+  }
+
+  // ==================== CLUSTER 7: Drug PK — Checkpoint Inhibitors ====================
+  subgraph cluster_pk_io {
+    label="약동학 — 면역관문 억제제\n(PK — Checkpoint Inhibitors)"
+    style=filled fillcolor="#E0F7FA" color="#004D40" fontcolor="#004D40" fontsize=11
+    Pembro_c   [label="펨브롤리주맙 중심 구획\n(Pembrolizumab 200mg q3w, Central)" fillcolor="#80DEEA"]
+    Pembro_p   [label="펨브롤리주맙 말초 구획\n(Pembrolizumab Peripheral)" fillcolor="#80DEEA"]
+    Atezo_c    [label="아테졸리주맙 중심 구획\n(Atezolizumab 1200mg q3w, Central)" fillcolor="#80DEEA"]
+    Atezo_p    [label="아테졸리주맙 말초 구획\n(Atezolizumab Peripheral)" fillcolor="#80DEEA"]
+    Avel_c     [label="아벨루맙 중심 구획\n(Avelumab 800mg q2w maintenance, Central)" fillcolor="#80DEEA"]
+    Avel_p     [label="아벨루맙 말초 구획\n(Avelumab Peripheral)" fillcolor="#80DEEA"]
+    Nivo_c     [label="니볼루맙 (map only)\n(Nivolumab: adjuvant / + GC)" fillcolor="#FFFFFF" style="filled,rounded,dashed"]
+    Pembro_RO  [label="PD-1 수용체 점유\n(PD-1 Receptor Occupancy)" fillcolor="#B2EBF2"]
+    Atezo_RO   [label="PD-L1 수용체 점유\n(PD-L1 RO: atezolizumab ∪ avelumab)" fillcolor="#B2EBF2"]
+  }
+
+  // ==================== CLUSTER 8: Drug PK — Targeted & ADC ====================
+  subgraph cluster_pk_tgt {
+    label="약동학 — 표적 치료제 & ADC\n(PK — Targeted Therapies & ADCs)"
+    style=filled fillcolor="#EFEBE9" color="#3E2723" fontcolor="#3E2723" fontsize=11
+    Erda_dep   [label="에르다피티닙 흡수 구획\n(Erdafitinib 8→9mg PO QD, gut)" fillcolor="#D7CCC8"]
+    Erda_plasm [label="에르다피티닙 혈중농도\n(Erdafitinib Plasma, pan-FGFR TKI)" fillcolor="#D7CCC8"]
+    FGF23_ax   [label="신장 FGF23/FGFR1-Klotho 축\n(Renal FGF23 → FGFR1: phosphaturia)" fillcolor="#D7CCC8"]
+    Phosphate  [label="혈청 인산 상승\n(Hyperphosphatemia, PD marker)" fillcolor="#EFEBE9"]
+    EnFV_c     [label="엔포르투맙 베도틴\n(Enfortumab Vedotin 1.25mg/kg IV)" fillcolor="#D7CCC8"]
+    EV_Nectin4 [label="EV-Nectin4 복합체\n(EV–Nectin-4 Internalized Complex)" fillcolor="#D7CCC8"]
+    MMAE_ic    [label="유리 MMAE\n(Free MMAE, Tubulin Binder)" fillcolor="#D7CCC8"]
+    SG_c       [label="사시투주맙 고비테칸 (map only)\n(Sacituzumab Govitecan; UC indication\nwithdrawn after TROPiCS-04 — context only)" fillcolor="#FFFFFF" style="filled,rounded,dashed"]
+    SG_TROP2   [label="SG-TROP2 복합체 (map only)\n(SG–TROP2 Internalized)" fillcolor="#FFFFFF" style="filled,rounded,dashed"]
+    SN38_ic    [label="SN-38 세포 내 (map only)\n(SN-38 Intracellular)" fillcolor="#FFFFFF" style="filled,rounded,dashed"]
+  }
+
+  // ==================== CLUSTER 9: PD Effects ====================
+  subgraph cluster_pd {
+    label="약력학 / 종양 반응\n(Pharmacodynamics — Tumor Kill)"
+    style=filled fillcolor="#E8EAF6" color="#1A237E" fontcolor="#1A237E" fontsize=11
+    Kill_BCG   [label="BCG 매개 종양 사멸\n(BCG-mediated Tumor Kill)" fillcolor="#C5CAE9"]
+    Kill_Chemo [label="화학요법 종양 사멸\n(Platinum/Gem/Docetaxel Kill)" fillcolor="#C5CAE9"]
+    Kill_IO    [label="CTL 매개 면역 사멸\n(IO-enhanced CTL Tumor Kill)" fillcolor="#C5CAE9"]
+    Kill_Erda  [label="FGFR 억제 종양 사멸\n(Erdafitinib FGFR Kill)" fillcolor="#C5CAE9"]
+    Kill_EV    [label="EV-ADC 종양 사멸\n(Enfortumab Vedotin Kill)" fillcolor="#C5CAE9"]
+    Kill_SG    [label="SG-ADC 종양 사멸 (map only)\n(Sacituzumab Govitecan Kill)" fillcolor="#FFFFFF" style="filled,rounded,dashed"]
+    ImmuneRes  [label="면역 회복\n(PD-1/PD-L1 Blockade → CTL)" fillcolor="#C5CAE9"]
+    TumShrink  [label="종양 감소\n(Tumor Burden Decrease, SLD↓)" fillcolor="#C5CAE9"]
+    ResistMech [label="내성 기전\n(Antigen Loss, EMT, PD-L1↑, TME remodel)" fillcolor="#C5CAE9"]
+  }
+
+  // ==================== CLUSTER 10: Clinical Outcomes ====================
+  subgraph cluster_outcomes {
+    label="임상 결과\n(Clinical Outcomes)"
+    style=filled fillcolor="#FFEBEE" color="#B71C1C" fontcolor="#B71C1C" fontsize=11
+    NMIBC_s    [label="비침습성 방광암\n(NMIBC: Ta/T1/CIS)" fillcolor="#FFCDD2"]
+    MIBC_s     [label="근층 침습성 방광암\n(MIBC: T2-T4a)" fillcolor="#FFCDD2"]
+    Metastatic [label="전이성 방광암\n(Metastatic UBC, Stage IV)" fillcolor="#EF9A9A"]
+    CRR_out    [label="완전 반응률\n(CRR — BCG NMIBC CIS)" fillcolor="#FFCDD2"]
+    ORR_out    [label="객관적 반응률\n(ORR — advanced UBC)" fillcolor="#FFCDD2"]
+    RFS_out    [label="재발 없는 생존\n(Recurrence-free Survival, RFS)" fillcolor="#FFCDD2"]
+    PFS_out    [label="무진행 생존\n(Progression-free Survival, PFS)" fillcolor="#FFCDD2"]
+    OS_out     [label="전체 생존\n(Overall Survival, OS)" fillcolor="#EF9A9A"]
+    BladPres   [label="방광 보존율\n(Bladder Preservation Rate)" fillcolor="#FFCDD2"]
+    Cystoscopy [label="방광경 / 세포검사\n(Cystoscopy + Urine Cytology Surveillance)" fillcolor="#FFCDD2"]
+  }
+
+  // ==================== CLUSTER 11: Biomarkers ====================
+  subgraph cluster_bio {
+    label="바이오마커\n(Biomarkers)"
+    style=filled fillcolor="#F1F8E9" color="#33691E" fontcolor="#33691E" fontsize=11
+    FGFR3_ctDNA  [label="FGFR2/3 변이 검사\n(Tissue / Urine FGFR2/3 Alteration Test)" fillcolor="#DCEDC8"]
+    Plasma_ctDNA [label="혈중 ctDNA\n(Plasma ctDNA Tumor Fraction)" fillcolor="#DCEDC8"]
+    NMP22_bio    [label="NMP22 소변\n(NMP22 Urinary Marker)" fillcolor="#DCEDC8"]
+    PDL1_IHC     [label="PD-L1 IHC\n(CPS 22C3 — KEYNOTE-052 / SP142 IC)" fillcolor="#DCEDC8"]
+    TMB_bio      [label="TMB-H\n(Tumor Mutational Burden High)" fillcolor="#DCEDC8"]
+    Nectin4_IHC  [label="Nectin-4 IHC\n(H-score; not required for EV)" fillcolor="#DCEDC8"]
+    TROP2_IHC    [label="TROP2 IHC\n(H-score; not required for SG)" fillcolor="#DCEDC8"]
+    CRP_bio      [label="혈청 CRP\n(Serum C-reactive Protein)" fillcolor="#DCEDC8"]
+    Fibronectin  [label="소변 피브로넥틴\n(Urinary Fibronectin)" fillcolor="#DCEDC8"]
+    ANC_bio      [label="절대 호중구 수\n(ANC — Neutropenia)" fillcolor="#DCEDC8"]
+  }
+
+  // ========================= EDGES =========================
+
+  // Risk → Molecular
+  Smoking -> Arylamines [label="combustion\nproducts"]
+  Smoking -> Acrolein
+  Arylamines -> FGFR3mut
+  Arylamines -> TP53mut
+  Acrolein   -> TP53mut
+  OccExposure -> Arylamines [label="aromatic\namines"]
+  OccExposure -> TP53mut
+  Arsenic -> TP53mut
+  Arsenic -> RB1del
+  PelvicRad -> RB1del
+  PelvicRad -> CDKN2Adel
+  CycloPhos -> Acrolein [label="urotoxic\nmetabolite"]
+  ChronicUTI -> TP53mut [label="chronic inflammation\n(squamous)"]
+  MaleAge -> TumorCells [label="risk\nmodifier" style=dashed]
+  GeneticSusc -> Arylamines [label="↓ acetylation/\nGST detox"]
+
+  // Molecular → Signaling
+  FGFR3mut  -> FGFR_rec [label="gain-of-function"]
+  FGFR_rec  -> FGFR3sig
+  FGFR3sig  -> RASact -> MAPKpath -> Proliferat
+  FGFR3sig  -> PI3Kpath
+  PIK3CAmut -> PI3Kpath -> Proliferat
+  PI3Kpath  -> Apop_inh
+  PI3Kpath  -> BCL2sig -> Apop_inh
+  ERBB2amp  -> MAPKpath
+  ERBB2amp  -> STAT3sig -> Proliferat
+  MYCamp    -> Proliferat
+  TERT_prom -> Proliferat [label="telomere\nmaintain"]
+  KDM6Amut  -> Proliferat [style=dashed label="tumour-suppressor\nloss"]
+  STAG2mut  -> NMIBC_s [style=dashed label="low-grade\npapillary"]
+  TP53mut   -> p53loss -> CellCycle -> Proliferat
+  p53loss   -> Apop_inh
+  RB1del    -> CellCycle [label="E2F\nde-repressed"]
+  CDKN2Adel -> CyclD1 [label="p16 loss:\nCDK4/6 de-repressed"]
+  CyclD1    -> CellCycle
+  RNR       -> DNAsynth [label="dNTP\nsupply"]
+  DNAsynth  -> CellCycle
+  Tubulin   -> CellCycle [label="mitosis"]
+  TOP1      -> DNAsynth [label="relieves\nsupercoiling"]
+  NFkBtumor -> Proliferat
+  NFkBtumor -> Apop_inh
+  WNTsig    -> Proliferat
+  WNTsig    -> EMT [label="β-catenin\nnuclear"]
+  STAT3sig  -> BCL2sig
+  Proliferat -> TumorCells
+  Apop_inh  -> TumorCells [label="survival"]
+  Angiogen  -> TumorCells [label="perfusion"]
+  EMT       -> TumorCells [label="invasion"]
+  EMT       -> Metastatic [label="distant\nspread"]
+
+  // Tumor → TME
+  TumorCells -> VEGF_tme [label="HIF-1α"]
+  TumorCells -> TGFb_tme
+  TumorCells -> IL10_tme
+  TumorCells -> IDO1_tme
+  TumorCells -> PDL1expr [label="constitutive\n(oncogenic)"]
+  TumorCells -> Hypoxia_tme
+  Hypoxia_tme -> VEGF_tme
+  Hypoxia_tme -> IDO1_tme
+  VEGF_tme   -> Angiogen
+  VEGF_tme   -> CAF_tme [label="stroma\nrecruitment"]
+  CAF_tme    -> TGFb_tme
+  TGFb_tme   -> MDSC_tme [label="recruit/\nexpand"]
+  TGFb_tme   -> Treg_tme [label="induce\nFoxp3+"]
+  IL10_tme   -> MDSC_tme
+  IL10_tme   -> TAM_M2 [label="M2\npolarize"]
+  IDO1_tme   -> Treg_tme [label="kynurenine\ndrive"]
+  TAM_M2     -> IL10_tme [label="M2 secrete"]
+  TAM_M2     -> TGFb_tme
+  NeutroTME  -> TGFb_tme
+  Btme       -> IL10_tme [label="Breg\nfunction" style=dashed]
+
+  // TME → immune suppression (inhibition = tee)
+  MDSC_tme -> CD8_eff [label="suppress CTL" color="#AD1457" arrowhead=tee]
+  Treg_tme -> CD8_eff [label="suppress" color="#AD1457" arrowhead=tee constraint=false]
+  TGFb_tme -> CD8_eff [label="inhibit" color="#AD1457" arrowhead=tee constraint=false]
+
+  // Immune activation
+  TLR2_4 -> BCGstim [label="IL-8/IL-6\nneutrophil influx"]
+  TLR2_4 -> DC_mature
+  BCGstim -> DC_mature
+  DC_mature -> IL12_imm -> CD4_Th1 -> IL2_imm -> CD8_eff
+  ICD_ag    -> DC_mature [label="priming"]
+  CD4_Th1   -> IFNg_imm
+  CD8_eff   -> IFNg_imm
+  CD8_eff   -> Kill_IO [label="perforin/\ngranzyme"]
+  NK_cells  -> TNFa_imm -> Kill_BCG
+  NK_cells  -> IFNg_imm
+  IFNg_imm  -> PDL1expr [label="IFN-γ\nupregulates\nPD-L1"]
+  IFNg_imm  -> Kill_BCG
+  IFNg_imm  -> Kill_IO
+  MSIstat   -> CD8_eff [label="neoantigen\nload"]
+
+  // T cell exhaustion (inhibition = tee)
+  PD1_expr  -> CD8_eff [label="exhaust" color="#AD1457" arrowhead=tee constraint=false]
+  PDL1expr  -> PD1_expr [label="engage\ncheckpoint" constraint=false]
+  LAG3_expr -> CD8_eff [label="co-inhibit" color="#AD1457" arrowhead=tee constraint=false]
+  TIM3_expr -> CD8_eff [label="co-inhibit" color="#AD1457" arrowhead=tee constraint=false]
+  CTLA4_expr -> DC_mature [label="strip CD80/86\nco-stimulation" color="#AD1457" arrowhead=tee constraint=false]
+
+  // ---- BCG PK (lumen → attachment → TLR) ----
+  BCG_depot -> FN_attach [label="FAP–fibronectin\nbinding" style=dashed]
+  FN_attach -> BCG_eff   [label="internalisation" style=dashed]
+  BCG_eff   -> TLR2_4    [label="TLR2/4 ligation" style=dashed]
+  BCG_eff   -> Kill_BCG  [style=dashed]
+  BCG_depot -> Fibronectin [label="urinary\nreadout" style=dashed]
+
+  // ---- Chemo PK / MoA ----
+  Cis_plasm   -> Cis_DNA  [label="DNA crosslink" style=dashed]
+  Carbo_plasm -> Cis_DNA  [label="DNA crosslink" style=dashed]
+  MVAC        -> Cis_DNA  [label="map only" style=dashed color="#757575"]
+  MVAC        -> Kill_Chemo [label="map only" style=dashed color="#757575"]
+  Gem_plasm   -> Gem_act  [label="dCK phosphorylation" style=dashed]
+  Gem_act     -> RNR      [label="dFdCDP inhibits" arrowhead=tee style=dashed color="#E65100"]
+  Gem_act     -> DNAsynth [label="chain\ntermination" arrowhead=tee style=dashed color="#E65100"]
+  Gem_act     -> MDSC_tme [label="MDSC depletion" arrowhead=tee style=dashed color="#E65100" constraint=false]
+  Doce_plasm  -> Tubulin  [label="stabilises\n(blocks depolymerisation)" arrowhead=tee style=dashed color="#E65100"]
+  Doce_plasm  -> Kill_Chemo [style=dashed]
+  Cis_DNA     -> Kill_Chemo
+  Gem_act     -> Kill_Chemo
+  Kill_Chemo  -> ICD_ag [label="immunogenic\ncell death"]
+
+  // ---- IO PK ----
+  Pembro_c -> Pembro_p [label="Q dist" constraint=false]
+  Pembro_p -> Pembro_c [label="redist" constraint=false]
+  Atezo_c  -> Atezo_p  [label="Q dist" constraint=false]
+  Atezo_p  -> Atezo_c  [label="redist" constraint=false]
+  Avel_c   -> Avel_p   [label="Q dist" constraint=false]
+  Avel_p   -> Avel_c   [label="redist" constraint=false]
+  Pembro_c -> Pembro_RO [label="PD-1 binding" style=dashed]
+  Nivo_c   -> Pembro_RO [label="map only" style=dashed color="#757575"]
+  Atezo_c  -> Atezo_RO  [label="PD-L1 binding" style=dashed]
+  Avel_c   -> Atezo_RO  [label="PD-L1 binding" style=dashed]
+  Pembro_RO -> PD1_expr [label="blocks PD-1" arrowhead=tee style=dashed color="#004D40"]
+  Atezo_RO  -> PDL1expr [label="blocks PD-L1" arrowhead=tee style=dashed color="#004D40"]
+  Pembro_RO -> ImmuneRes [label="PD-1\nblockade"]
+  Atezo_RO  -> ImmuneRes [label="PD-L1\nblockade"]
+  ImmuneRes -> CD8_eff [label="CTL rescue" constraint=false]
+  ImmuneRes -> Kill_IO
+
+  // ---- Erdafitinib PK / PD ----
+  Erda_dep   -> Erda_plasm [label="ka (tmax ~2.5 h)" style=dashed]
+  Erda_plasm -> FGFR_rec   [label="FGFR1-4\ninhibition" arrowhead=tee style=dashed color="#0D47A1"]
+  Erda_plasm -> Kill_Erda  [label="loss of FGFR\naddiction (FGFR2/3+)" style=dashed]
+  Erda_plasm -> FGF23_ax   [label="renal FGFR1\nblockade" arrowhead=tee style=dashed color="#0D47A1"]
+  FGF23_ax   -> Phosphate  [label="phosphaturia ↓ →\nserum Pi ↑" arrowhead=tee]
+
+  // ---- Enfortumab vedotin PK ----
+  EnFV_c     -> EV_Nectin4 [label="Nectin-4 bind" style=dashed]
+  Nectin4hi  -> EV_Nectin4
+  EV_Nectin4 -> MMAE_ic    [label="internalize/\nprotease cleavage" style=dashed]
+  MMAE_ic    -> Tubulin    [label="tubulin\npolymerisation ↓" arrowhead=tee style=dashed color="#3E2723"]
+  MMAE_ic    -> Kill_EV    [label="G2/M arrest" style=dashed]
+  Kill_EV    -> ICD_ag     [label="ICD\n(strong)"]
+
+  // ---- Sacituzumab govitecan PK (map only) ----
+  SG_c     -> SG_TROP2  [label="TROP2 bind" style=dashed color="#757575"]
+  TROP2hi  -> SG_TROP2
+  SG_TROP2 -> SN38_ic   [label="internalize\n/pH cleavage" style=dashed color="#757575"]
+  SN38_ic  -> TOP1      [label="TOP1 inhibit" arrowhead=tee style=dashed color="#757575"]
+  SN38_ic  -> Kill_SG   [style=dashed color="#757575"]
+
+  // PD → Tumor burden
+  Kill_BCG   -> TumShrink
+  Kill_Chemo -> TumShrink
+  Kill_IO    -> TumShrink
+  Kill_Erda  -> TumShrink
+  Kill_EV    -> TumShrink
+  Kill_SG    -> TumShrink [style=dashed color="#757575"]
+  TumShrink  -> TumorCells [label="reduce" arrowhead=tee constraint=false]
+  TumorCells -> ResistMech [label="clonal\nevolution" constraint=false]
+  ResistMech -> TumShrink  [label="limit\nbenefit" arrowhead=tee constraint=false]
+
+  // Clinical staging
+  TumorCells -> NMIBC_s [label="early\nstage"]
+  EMT        -> MIBC_s
+  NMIBC_s    -> MIBC_s [label="progression\n(~10-20% HR)" constraint=false]
+  MIBC_s     -> Metastatic [label="stage\nprogression" constraint=false]
+
+  // Clinical outcomes
+  NMIBC_s    -> RFS_out
+  Kill_BCG   -> RFS_out  [label="↓ recurrence"]
+  TumShrink  -> CRR_out  [label="NMIBC (CIS)\ncomplete\nresponse"]
+  TumShrink  -> ORR_out  [label="advanced\nUBC response"]
+  ORR_out    -> PFS_out
+  PFS_out    -> OS_out   [constraint=false]
+  Metastatic -> OS_out   [arrowhead=tee label="mortality"]
+  TumorCells -> Cystoscopy
+  Cystoscopy -> CRR_out
+  CRR_out    -> BladPres
+
+  // Biomarkers
+  FGFR3mut    -> FGFR3_ctDNA
+  TumorCells  -> Plasma_ctDNA
+  TumorCells  -> NMP22_bio
+  PDL1expr    -> PDL1_IHC
+  MSIstat     -> TMB_bio [label="high\nneoantigen"]
+  Nectin4hi   -> Nectin4_IHC
+  TROP2hi     -> TROP2_IHC
+  TumorCells  -> CRP_bio [label="IL-6 systemic\ninflammation"]
+  Kill_Chemo  -> ANC_bio [label="myelosuppression" arrowhead=tee]
+
+  // Nectin-4/TROP2 expressed on tumor cells
+  TumorCells  -> Nectin4hi
+  TumorCells  -> TROP2hi
+
+  // IFN-gamma / Th1 memory → BCG amplification
+  IFNg_imm -> BCGstim [label="amplify" constraint=false]
+
+  // Biomarker → treatment eligibility (dashed)
+  FGFR3_ctDNA -> Erda_dep  [label="FGFR2/3-altered\nselection" style=dashed color="#0D47A1"]
+  PDL1_IHC    -> Pembro_c  [label="CPS≥10 (1L cis-inelig.,\nhistorical restriction)" style=dashed color="#004D40"]
+  Nectin4_IHC -> EnFV_c    [label="unselected\n(EV-201/301)" style=dashed color="#3E2723"]
+  TROP2_IHC   -> SG_c      [label="unselected\n(map only)" style=dashed color="#757575"]
+
+  // ==================== CLUSTER 12: v2 ODE model ====================
+  // Every node / edge below corresponds to a state or term in
+  // blca_mrgsolve_model.R (v2, 39 ODE states in $CMT). Prefix o_ = ODE state.
+  subgraph cluster_v2_ode {
+    label="v2 ODE model (blca_mrgsolve_model.R) — 39 ODE states, time in days"
+    style="rounded,filled" fillcolor="#EEF6FF" color="#1565C0" fontcolor="#0D47A1" fontsize=13
+    node [fillcolor="#FFFFFF" color="#1565C0"]
+
+    subgraph cluster_v2_pk {
+      label="A. PK (15 states)"
+      style="rounded,filled" fillcolor="#FFFDE7" color="#E65100" fontcolor="#E65100" fontsize=10
+      o_CIS  [label="CIS\nunbound Pt (KCIS)"]
+      o_GEM  [label="GEM\ngemcitabine (CLGEM)"]
+      o_CARB [label="CARB\ncarboplatin (CL = GFR+25)"]
+      o_DOC  [label="DOC\ndocetaxel (CLDOC)"]
+      o_PEM  [label="PEMC ⇄ PEMP\npembrolizumab 2-cmt"]
+      o_ATZ  [label="ATZC ⇄ ATZP\natezolizumab 2-cmt"]
+      o_AVE  [label="AVEC ⇄ AVEP\navelumab 2-cmt"]
+      o_ERDG [label="ERDG\nerdafitinib gut"]
+      o_ERDC [label="ERDC\nerdafitinib central (ng/mL)"]
+      o_EV   [label="EVC ⇄ EVP\nenfortumab vedotin ADC"]
+      o_MMAE [label="MMAE\nfree MMAE (ng/mL)"]
+    }
+
+    subgraph cluster_v2_tum {
+      label="B. Tumour (SLD, mm) + E. hazards"
+      style="rounded,filled" fillcolor="#FCE4EC" color="#880E4F" fontcolor="#880E4F" fontsize=10
+      o_KILL [label="drug kill rate\nkchemo + kev·NEC + kerd·FGFR" shape=diamond]
+      o_TS   [label="TS\nsensitive tumour" shape=ellipse]
+      o_TR   [label="TR\ncross-resistant tumour" shape=ellipse]
+      o_TD   [label="TD\nkilled, not cleared (KCLR)" shape=ellipse]
+      o_VIA  [label="viable SLD\nTS + TR" shape=diamond]
+      o_SLD  [label="SLD = TS+TR+TD\n→ ORR (RECIST)" shape=note]
+      o_CHAZ [label="CHAZ\ndeath hazard" shape=octagon]
+      o_CNL  [label="CNL\nnew-lesion hazard" shape=octagon]
+      o_OS   [label="SURV = exp(-CHAZ)\n→ OS" shape=note]
+      o_PFS  [label="PFS\n(RECIST PD or new lesion)" shape=note]
+    }
+
+    subgraph cluster_v2_imm {
+      label="C. Tumour immunity (6 states)"
+      style="rounded,filled" fillcolor="#F3E5F5" color="#4A148C" fontcolor="#4A148C" fontsize=10
+      o_RO1  [label="RO_PD1\n(pembrolizumab)" shape=diamond]
+      o_RO2  [label="RO_PDL1\n(atezo ∪ avelumab)" shape=diamond]
+      o_S    [label="PD-1 signal S =\nPDL1·(1-RO1)·(1-RO2)" shape=diamond]
+      o_ACT  [label="effector activity\nact = 1 - thMax·S/(S+KS)" shape=diamond]
+      o_TEFF [label="TEFF\neffector CD8" shape=ellipse]
+      o_IFNG [label="IFNG\nIFN-γ" shape=ellipse]
+      o_PDL1 [label="PDL1\nPD-L1 index" shape=ellipse]
+      o_TREG [label="TREG" shape=ellipse]
+      o_MDSC [label="MDSC" shape=ellipse]
+      o_ANT  [label="ANT\nICD antigen" shape=ellipse]
+    }
+
+    subgraph cluster_v2_bio {
+      label="D. Biomarkers / toxicity (7 states)"
+      style="rounded,filled" fillcolor="#F1F8E9" color="#33691E" fontcolor="#33691E" fontsize=10
+      o_CTD  [label="CTD\nctDNA (relative)" shape=ellipse]
+      o_PHOS [label="PHOS\nserum phosphate (mg/dL)" shape=ellipse]
+      o_PROL [label="PROL\nmarrow progenitors" shape=ellipse]
+      o_TRN  [label="TR1 → TR2 → TR3\ntransit (MTT 5.2 d)" shape=ellipse]
+      o_ANC  [label="ANC\nneutrophils" shape=ellipse]
+    }
+
+    subgraph cluster_v2_bcg {
+      label="F. NMIBC / intravesical BCG (6 states)"
+      style="rounded,filled" fillcolor="#FFF8E1" color="#F57F17" fontcolor="#E65100" fontsize=10
+      o_BCGL  [label="BCGL\nBCG in lumen (KVOID)" shape=ellipse]
+      o_BCGW  [label="BCGW\nattached BCG (KW)" shape=ellipse]
+      o_INFL  [label="INFL\ninflammation (IL-8)" shape=ellipse]
+      o_TH1   [label="TH1\nTh1 memory (KTHD)" shape=ellipse]
+      o_FIELD [label="FIELD\nfield risk" shape=ellipse]
+      o_HREC  [label="HREC\nrecurrence hazard" shape=octagon]
+      o_PREC  [label="PREC = 1 - exp(-HREC)\n→ RFS" shape=note]
+    }
+
+    subgraph cluster_legend {
+      label="Legend"
+      style="rounded,filled" fillcolor="#FFFFFF" color="#9E9E9E" fontcolor="#424242" fontsize=10
+      node [shape=plaintext style="" fillcolor="#FFFFFF" fontsize=8]
+      lg_a1 [label="A"] lg_a2 [label="B: stimulation / flow"]
+      lg_b1 [label="A"] lg_b2 [label="B: inhibition"]
+      lg_c1 [label="drug"] lg_c2 [label="target: PK / drug action"]
+      lg_d1 [label="node, dashed outline" shape=box style="filled,rounded,dashed" fillcolor="#FFFFFF"]
+      lg_d2 [label="= map only (not in ODE)"]
+    }
+  }
+
+  // ---- v2 ODE edges ----
+  edge [color="#1565C0"]
+  // PK
+  o_ERDG -> o_ERDC [label="KAERD"]
+  o_EV   -> o_MMAE [label="FMREL·FMMAE·CLEV\n(catabolic release)"]
+  o_PEM  -> o_RO1  [style=dashed label="cP/(cP+EC50RO)"]
+  o_ATZ  -> o_RO2  [style=dashed]
+  o_AVE  -> o_RO2  [style=dashed]
+  // drug kill (only TS is drug-sensitive)
+  o_CIS  -> o_KILL [style=dashed label="kGC"]
+  o_GEM  -> o_KILL [style=dashed label="kGC·rGEM"]
+  o_CARB -> o_KILL [style=dashed label="kCARB"]
+  o_DOC  -> o_KILL [style=dashed label="kDOC"]
+  o_EV   -> o_KILL [style=dashed label="KEV Emax\n(ADC conc.)"]
+  o_ERDC -> o_KILL [style=dashed label="KERD Hill\n(FGFR = 1)"]
+  o_KILL -> o_TS   [arrowhead=tee label="drugk·TS"]
+  o_TS   -> o_TD   [label="drug +\nimmune kill"]
+  o_TR   -> o_TD   [label="immune kill\n(above kim0)"]
+  o_TD   -> o_SLD  [label="clears KCLR\n(t½ ~10 d)"]
+  o_TS   -> o_VIA
+  o_TR   -> o_VIA
+  o_VIA  -> o_SLD
+  o_VIA  -> o_CHAZ [label="LAM0·FRAIL·\n(TTv/50)^β"]
+  o_VIA  -> o_CNL  [label="LAMNL·(TTv/50)^BNL"]
+  o_CHAZ -> o_OS
+  o_CNL  -> o_PFS
+  o_SLD  -> o_PFS  [label="≥1.2×nadir\nand +5 mm"]
+  // immunity
+  o_RO1  -> o_S    [arrowhead=tee]
+  o_RO2  -> o_S    [arrowhead=tee]
+  o_PDL1 -> o_S
+  o_S    -> o_ACT  [arrowhead=tee]
+  o_ACT  -> o_TEFF [label="gR rescue"]
+  o_ACT  -> o_IFNG [label="TEFF·act"]
+  o_TEFF -> o_IFNG
+  o_IFNG -> o_PDL1 [label="aI"]
+  o_TEFF -> o_TS   [arrowhead=tee label="kim = KIMM·A/(1+A)"]
+  o_TEFF -> o_TR   [arrowhead=tee]
+  o_TREG -> o_TEFF [arrowhead=tee label="sT"]
+  o_MDSC -> o_TEFF [arrowhead=tee label="sM"]
+  o_VIA  -> o_TREG [label="bT"]
+  o_VIA  -> o_MDSC [label="bM"]
+  o_GEM  -> o_MDSC [arrowhead=tee style=dashed label="kGM"]
+  o_KILL -> o_ANT  [label="ICD: wC chemo,\nwEV ADC, wE FGFRi"]
+  o_ANT  -> o_TEFF [label="gA priming"]
+  // biomarkers / toxicity
+  o_VIA  -> o_CTD
+  o_TD   -> o_CTD  [label="PHID shedding"]
+  o_ERDC -> o_PHOS [style=dashed label="EPH Emax\n(FGF23 axis)"]
+  o_GEM  -> o_PROL [arrowhead=tee style=dashed label="slGEM"]
+  o_CARB -> o_PROL [arrowhead=tee style=dashed label="slCARB"]
+  o_DOC  -> o_PROL [arrowhead=tee style=dashed label="slDOC"]
+  o_PROL -> o_TRN  [label="KTR"]
+  o_TRN  -> o_ANC
+  o_ANC  -> o_PROL [arrowhead=tee label="(ANC0/ANC)^γ\nfeedback"]
+  // BCG
+  o_BCGL -> o_BCGW [label="KATT"]
+  o_BCGW -> o_INFL
+  o_INFL -> o_TH1  [label="KTH"]
+  o_TH1  -> o_INFL [label="BOOST\n(anamnestic)"]
+  o_TH1  -> o_HREC [arrowhead=tee label="exp(-QTH·TH1)"]
+  o_FIELD -> o_HREC [label="HR0·FIELD"]
+  o_HREC -> o_PREC
+  // legend
+  lg_a1 -> lg_a2 [color="#424242"]
+  lg_b1 -> lg_b2 [color="#424242" arrowhead=tee]
+  lg_c1 -> lg_c2 [color="#424242" style=dashed]
+  lg_d1 -> lg_d2 [style=invis]
+
+  // ---- links: map concept → ODE state (dotted, grey) ----
+  edge [color="#9E9E9E" style=dotted arrowhead=none label=""]
+  TumorCells -> o_VIA
+  CD8_eff    -> o_TEFF
+  Phosphate  -> o_PHOS
+  BCG_eff    -> o_BCGW
+}

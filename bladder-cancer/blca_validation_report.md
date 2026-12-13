@@ -120,3 +120,28 @@ Two independently written mechanistic models both predict strong chemo-immunothe
 - Checks F5 (OS HR, fails) and F6 (PFS 8.3 vs 8.3 mo, passes).
 - New total: 43/60.
 
+
+## 7. Third independent build (2026-12-13)
+
+A third run of the validation routine (Claude Code, `claude-opus-5-5`) rebuilt the model from v1 without seeing either build above. Its push arrived after both, so it is kept as a further cross-check in [`third_build/`](third_build/), and this directory stays canonical.
+
+The third build has 39 ODE states in days. Its main features:
+- Tumour as RECIST SLD with sensitive, cross-resistant and killed-but-measured compartments.
+- An antigen-limited, switch-like CD8 kill gated by PD-1/PD-L1 occupancy.
+- Gemcitabine depletion of MDSC and ICD antigen.
+- PK for 9 drugs, plus ctDNA, phosphate, Friberg neutrophils and an NMIBC BCG → Th1 recurrence module.
+- A virtual-trial engine (Kaplan–Meier medians, Cox HRs, treatment stopped at progression).
+
+It passes **58/82 checks** (structural 7/7, PK 15/15, fitted 12/14, held-out 23/43, falsifier 1/3) and has 71/71 verified references. Its Shiny app passes 100/100 testServer renders. Details are in [`third_build/blca_validation_report.md`](third_build/blca_validation_report.md).
+
+Points of agreement and difference with this build:
+- **Agreement.** All builds agree that v1 never ran.
+- **Third build passes:**
+  - KEYNOTE-045: OS HR 0.83 with no PFS benefit (PFS HR 0.83).
+  - JAVELIN OS HR 0.58.
+  - EV-301 and THOR OS HRs.
+- **Third build misses:**
+  - EV-302 EV+pembrolizumab is under-predicted (OS HR 0.67 vs 0.47).
+  - JAVELIN PFS HR is too strong.
+  - The IMvigor211 PD-L1-high falsifiers fail.
+  - Third-line PFS HRs are too flat. This build gets the same EV-301 and THOR PFS wrong in the opposite direction (over-predicted).
