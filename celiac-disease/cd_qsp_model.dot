@@ -1,7 +1,7 @@
 digraph CeliacDisease_QSP {
-    graph [splines=curved, nodesep=0.55, ranksep=0.9,
+    graph [splines=true, newrank=true, nodesep=0.55, ranksep=0.9,
            bgcolor="#FAFAFA", fontname="Helvetica",
-           label="Celiac Disease QSP Mechanistic Map\nQuantitative Systems Pharmacology Model",
+           label="Celiac Disease QSP Mechanistic Map (v2.0, validated 2026-12-13)\nblunt (tee) heads = inhibition; mrgsolve v2 states in cd_mrgsolve_model.R",
            labelloc=t, fontsize=18, fontcolor="#0D47A1"]
     node [fontname="Helvetica", fontsize=9, style="filled,rounded", penwidth=1.5]
     edge [fontname="Helvetica", fontsize=7.5, penwidth=1.2]
@@ -216,12 +216,12 @@ digraph CeliacDisease_QSP {
         fontcolor="#33691E"; fontsize=13; fontname="Helvetica-Bold"
 
         GFD       [label="Gluten-Free Diet\n(GFD — Standard Care)", shape=box, fillcolor="#8BC34A", fontcolor=white]
-        Larazotide[label="Larazotide Acetate\n(AT-1001) — Zonulin inhib\nPhase III", shape=box, fillcolor="#689F38", fontcolor=white]
+        Larazotide[label="Larazotide Acetate\n(AT-1001) — tight-junction regulator\n0.5 mg TID; Phase III stopped (futility)", shape=box, fillcolor="#689F38", fontcolor=white]
         ALV003    [label="Latiglutenase\n(ALV003 / IMGX003)\nGluten-digesting enzyme", shape=box, fillcolor="#558B2F", fontcolor=white]
         TIMPGLIA  [label="TIMP-GLIA\n(Nanoparticle tolerogen)\nAntigen-specific tolerance", shape=box, fillcolor="#33691E", fontcolor=white]
-        Nexvax2   [label="Nexvax2\n(Tolerogenic peptide vaccine)\nPhase II", shape=box, fillcolor="#689F38", fontcolor=white]
-        AMG714    [label="AMG 714\n(Anti-IL-15 mAb)\nRCD treatment", shape=box, fillcolor="#33691E", fontcolor=white]
-        ZED1227   [label="ZED1227\n(TG2 inhibitor)\nPhase II", shape=box, fillcolor="#558B2F", fontcolor=white]
+        Nexvax2   [label="Nexvax2\n(Tolerogenic peptide vaccine)\nPhase II stopped (no efficacy)", shape=box, fillcolor="#689F38", fontcolor=white]
+        AMG714    [label="AMG 714 (PRV-015)\n(Anti-IL-15 mAb, SC q2w)\nPh2a: IEL rise ↓, VH:CrD n.s.", shape=box, fillcolor="#33691E", fontcolor=white]
+        ZED1227   [label="ZED1227 (TAK-227)\n(covalent TG2 inhibitor)\n10–100 mg QD, Phase II (CEC-3)", shape=box, fillcolor="#558B2F", fontcolor=white]
         TAK101    [label="TAK-101\n(Gluten nanoparticles)\nTolerogenic", shape=box, fillcolor="#689F38", fontcolor=white]
         Budesonide[label="Budesonide\n(Refractory CD)", shape=box, fillcolor="#7CB342"]
         Azathio   [label="Azathioprine\n(Refractory CD)", shape=box, fillcolor="#9CCC65"]
@@ -427,39 +427,39 @@ digraph CeliacDisease_QSP {
     // ============================================================
     // EDGES — Drug Mechanisms (PK/PD)
     // ============================================================
-    GFD -> Gliadin_P [label="removes source", color="#1565C0", style=bold, penwidth=2.5]
-    GFD -> W_gliadin [label="eliminates", color="#1565C0", style=bold, penwidth=2.5]
+    GFD -> Gliadin_P [label="removes source", color="#C62828", style=bold, penwidth=2.5, arrowhead=tee]
+    GFD -> W_gliadin [label="eliminates", color="#C62828", style=bold, penwidth=2.5, arrowhead=tee]
 
-    Larazotide -> Zonulin [label="antagonizes\n(tight junction)", color="#0D47A1", style=bold, penwidth=2]
-    Larazotide -> IP_index [label="↓ permeability\n(EC50 ~50 nM)", color="#0D47A1", style=bold, penwidth=2]
+    Larazotide -> Zonulin [label="antagonizes\n(tight junction)", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    Larazotide -> IP_index [label="↓ paracellular gluten uptake\n(model: ≤60 %; LAMA unchanged, Kelly 2013)", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
 
-    ALV003 -> Gliadin_P [label="degrades\n(EP-B2 + SC-PEP)", color="#0D47A1", style=bold, penwidth=2]
+    ALV003 -> Gliadin_P [label="degrades\n(EP-B2 + SC-PEP)", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
 
-    ZED1227 -> tTG2 [label="covalent inhibitor\n(EC50 ~5 μM)", color="#0D47A1", style=bold, penwidth=2]
-    ZED1227 -> Deamid [label="reduces", color="#0D47A1", style=bold, penwidth=2]
+    ZED1227 -> tTG2 [label="covalent inactivation\n(model: 92–97 % at 10–100 mg)", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    ZED1227 -> Deamid [label="reduces", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
 
-    AMG714 -> IL15_epi [label="neutralizes\n(anti-IL-15 mAb)", color="#0D47A1", style=bold, penwidth=2]
-    AMG714 -> IEL_CD8 [label="reduces\nsignaling", color="#0D47A1", style=bold, penwidth=2]
+    AMG714 -> IL15_epi [label="neutralizes\n(anti-IL-15 mAb)", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    AMG714 -> IEL_CD8 [label="reduces\nsignaling", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
 
-    TIMPGLIA -> CD4T [label="anergy\n(nanoparticle)", color="#0D47A1", style=bold, penwidth=2]
-    TAK101 -> CD4T [label="tolerogenic\n(nanoparticle)", color="#0D47A1", style=bold, penwidth=2]
-    Nexvax2 -> CD4T [label="immune\ntolerance", color="#0D47A1", style=bold, penwidth=2]
+    TIMPGLIA -> CD4T [label="anergy\n(nanoparticle)", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    TAK101 -> CD4T [label="tolerogenic\n(nanoparticle)", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    Nexvax2 -> CD4T [label="immune\ntolerance", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
 
-    Budesonide -> IFNg_T [label="suppresses", color="#0D47A1", style=bold, penwidth=2]
-    Budesonide -> TNFa_T [label="suppresses", color="#0D47A1", style=bold, penwidth=2]
-    Prednisol -> Th1_cell [label="suppresses", color="#0D47A1", style=bold, penwidth=2]
-    Prednisol -> Macro_M1 [label="suppresses", color="#0D47A1", style=bold, penwidth=2]
-    Azathio -> Bcell_LP [label="anti-metabolite", color="#0D47A1", style=bold, penwidth=2]
-    Azathio -> CD4T [label="anti-metabolite", color="#0D47A1", style=bold, penwidth=2]
-    Bortezomib -> Plasma_LP [label="plasma cell\napoptosis", color="#0D47A1", style=bold, penwidth=2]
-    Cladribine -> IEL_CD8 [label="clonal IEL\ndepletion", color="#0D47A1", style=bold, penwidth=2]
-    Cladribine -> RCD_II [label="treats", color="#0D47A1", style=bold, penwidth=2]
+    Budesonide -> IFNg_T [label="suppresses", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    Budesonide -> TNFa_T [label="suppresses", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    Prednisol -> Th1_cell [label="suppresses", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    Prednisol -> Macro_M1 [label="suppresses", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    Azathio -> Bcell_LP [label="anti-metabolite", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    Azathio -> CD4T [label="anti-metabolite", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    Bortezomib -> Plasma_LP [label="plasma cell\napoptosis", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    Cladribine -> IEL_CD8 [label="clonal IEL\ndepletion", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
+    Cladribine -> RCD_II [label="treats", color="#C62828", style=bold, penwidth=2, arrowhead=tee]
 
     // PK flow
-    Larazotide -> DrugGut [label="oral 0.5–4 mg"]
-    ZED1227 -> DrugGut [label="oral ~300 mg"]
-    AMG714 -> DrugPlasma [label="sc/iv injection"]
-    DrugGut -> DrugPlasma [label="ka (absorption)"]
+    Larazotide -> DrugGut [label="oral 0.5–1 mg TID\n(acts in lumen; v2 state LZ)"]
+    ZED1227 -> DrugGut [label="oral 10–100 mg QD\n(acts in mucosa; v2 state ZG)"]
+    AMG714 -> DrugPlasma [label="150/300 mg SC q2w\n(v2 states AD→AC, t½ ~17 d)"]
+    DrugGut -> PD_effect [label="local exposure\n(no systemic PK needed)"]
     DrugPlasma -> DrugDist [label="Vd"]
     DrugDist -> DrugCL [label="hepatic"]
     DrugDist -> DrugRen [label="renal"]

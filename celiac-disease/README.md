@@ -20,44 +20,49 @@
 
 ## 주요 약물 표적 (Drug Targets)
 - **글루텐 제거식 (GFD)**: 항원 제거 → 면역 반응 소실 — 유일한 표준 치료
-- **라라조타이드 아세테이트 (장벽 보호제)**: 밀착연접 강화 → 장 투과성 감소 — 글루텐 노출 완충
-- **ZED1227 (tTG2 억제제)**: tTG2 경쟁적 억제 → DGP 생성 차단 — 2상 시험에서 융모 위축 개선
-- **AMG714 (항-IL-15)**: IL-15 중화 → IEL 활성화 억제 — 불응성 셀리악병(RCD) 대상
+- **라라조타이드 아세테이트 (장벽 보호제)**: 밀착연접 조절 → 장 투과성 감소 — 0.5 mg TID 증상 개선(2015), 3상(CedLara)은 2022년 무익성으로 중단(회사 발표)
+- **ZED1227 (TG2 억제제)**: TG2 공유결합 비활성화 → DGP 생성 차단 — 2상(CEC-3, 10–100 mg)에서 글루텐 유발 점막 손상 완화
+- **AMG 714 (항-IL-15)**: IL-15 중화 → IEL 증가 억제 — 2a상에서 VH:CrD 일차 평가변수 미충족
+
+## 검증 상태 (Validation status)
+**2026-12-13 검증 — FAIL → PASS (v2.0), 35/41 checks.** v1은 컴파일되지 않았고(`$CAPTURE`에 구획 포함), 수정 후에도 무치료 항-tTG가 무한 증가(2년 2×10⁷ U/mL)하고 건강 대조의 철·골밀도가 매년 증가했으며 모든 치료군이 정상 점막에서 시작해 회복을 보여줄 수 없었습니다. v2는 일 단위 24-상태 모델로 재구축했습니다. 상세: [cd_validation_report.md](cd_validation_report.md) · 루트 [validation.md](../validation.md).
 
 ## 모델 구성 파일 (Model Files)
 | 파일 | 설명 |
 |------|------|
-| [cd_qsp_model.dot](cd_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 133 노드 / 10 클러스터) |
-| [cd_qsp_model.svg](cd_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [cd_qsp_model.png](cd_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [cd_mrgsolve_model.R](cd_mrgsolve_model.R) | mrgsolve ODE 모델 (약 20 구획 / 6개 치료 시나리오) |
-| [cd_shiny_app.R](cd_shiny_app.R) | Shiny 대시보드 |
-| [cd_references.md](cd_references.md) | 참고문헌 (약 50편, PubMed 링크) |
+| [cd_qsp_model.dot](cd_qsp_model.dot) | Graphviz 기계론적 지도 소스 (130 노드 / 10 클러스터; 억제 = tee 화살표) |
+| [cd_qsp_model.svg](cd_qsp_model.svg) · [cd_qsp_model.png](cd_qsp_model.png) | 렌더링 (PNG 150 dpi) |
+| [cd_mrgsolve_model.R](cd_mrgsolve_model.R) | mrgsolve ODE 모델 v2.0 (24 상태, 시간 단위 day, 9개 시나리오) |
+| [cd_fit.R](cd_fit.R) · [cd_fit.csv](cd_fit.csv) · [cd_fit_output.txt](cd_fit_output.txt) | 파라미터 보정 (각 파라미터 ↔ 문헌 수치 1개) |
+| [cd_validation.R](cd_validation.R) · [cd_calibration.csv](cd_calibration.csv) · [cd_validation_output.txt](cd_validation_output.txt) | 구조·보정·외부(held-out) 검증 41항목 |
+| [cd_shiny_app.R](cd_shiny_app.R) · [cd_shiny_test.R](cd_shiny_test.R) | Shiny 대시보드 (7탭) 및 testServer 테스트 |
+| [cd_references.md](cd_references.md) | 참고문헌 66편 (PubMed 전수 확인) |
 
-## mrgsolve 모델 (ODE Model)
-- **구획 구조**: 항원 경로(장관 글루텐·고유판 DGP·tTG2 활성화·장 투과성), 면역(IEL·CD4 T세포·IFN-γ·IL-17·IL-21·B세포·항-tTG IgA), 조직 병리(융모 높이 VH·융모/음와 비율 CrD), 흡수 기능(흡수 면적·철 저장·BMD), 약물 PK(DrugGut→DrugPlasma)
-- **주요 치료 시나리오**: ① 비치료(정상 식이), ② 완전 GFD, ③ 부분 GFD(5% 오염), ④ GFD+라라조타이드 2 mg TID, ⑤ GFD+ZED1227(tTG2 억제제), ⑥ GFD+AMG714(항-IL-15, RCD)
-- **보정/근거**: ZED1227 2상 시험(Tye-Din 등), Kelly 융모 위축 회복 데이터, Fernández-Bañares 항체 역가 데이터 참고
+## mrgsolve 모델 v2.0 (ODE Model)
+- **구획**: 약물(라라조타이드 장관강, ZED1227 점막, AMG 714 피하→혈청) · 항원(장관 펩타이드, 고유판 천연/탈아미드 펩타이드, 투과성, 활성 TG2) · 면역(글루텐 특이 기억 CD4 풀, 효과 CD4, IFN-γ, IL-15, IEL, TG2 특이 B세포 도움, 형질세포, 혈청 항-tTG IgA) · 조직(융모 높이, 음와 깊이, 만성 리모델링) · 후유증(저장철, Hb, 요추 T-score, 위장관 증상)
+- **시나리오**: ① 비치료(10 g/일) ② 엄격 GFD ③ 비의도 노출 150 mg/일 ④ 순응 불량 1 g/일 ⑤ 3 g×14일 글루텐 챌린지(Leffler 2013) ⑥ 50 mg×90일 미세 챌린지(Catassi 2007) ⑦ ZED1227 100 mg + 3 g×6주(CEC-3) ⑧ AMG 714 300 mg q2w + 챌린지(Lähdeaho 2019) ⑨ 라라조타이드 1 mg TID + 2.7 g×6주(Kelly 2013)
+- **보정**: Leffler 2013(챌린지 동역학), Catassi 2007(10/50 mg), Rubio-Tapia 2010(성인 점막 회복 2년 34 %, 5년 66 %; 가상 집단), Gidrewicz 2017(혈청 정상화), Annibale 2001(Hb·페리틴 회복), CEC-3(ZED1227), Lähdeaho 2019(AMG 714)
+- **주요 한계**: 소아의 빠른 회복(Wahab 2002) 미재현, 라라조타이드 효과 미재현(항원 포화), CEC-3 IEL 용량반응 과소 — 보고서 참조
 
 ## Shiny 대시보드 (Dashboard)
-환자 프로파일(HLA 아형·글루텐 섭취량·진단 시 항-tTG IgA), 약동학(신약 후보 혈장 농도), 면역 반응 탭(IEL·CD4T·항체 역가), 조직 병리 탭(융모 높이·V:C 비율), 치료 시나리오 비교(6개), 영양·장기 예후 바이오마커(철·BMD·흡수 면적) 탭으로 구성됩니다.
+환자 프로파일 · PK · 면역 PD · 임상 엔드포인트 · 시나리오 비교 · 바이오마커 · 임상시험/보정 (7탭). shiny, mrgsolve, dplyr, tidyr, ggplot2만 사용합니다.
 
 ## 실행 방법 (Usage)
 ```r
-library(mrgsolve)
-mod <- mread("cd_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
+# celiac-disease/ 에서
+source("cd_mrgsolve_model.R")          # cd_mod, cd_diagnosis(), cd_treated(), cd_run(), cd_run_scenarios()
+res <- cd_run_scenarios()
 shiny::runApp("cd_shiny_app.R")
 ```
 ```bash
-# 기계론적 지도 렌더링
-dot -Tsvg cd_qsp_model.dot -o cd_qsp_model.svg
+Rscript cd_fit.R > cd_fit_output.txt               # 약 4분
+Rscript cd_validation.R > cd_validation_output.txt # 약 5초
+Rscript cd_shiny_test.R
+dot -Tsvg cd_qsp_model.dot -o cd_qsp_model.svg && dot -Tpng -Gdpi=150 cd_qsp_model.dot -o cd_qsp_model.png
 ```
 
 ## 참고문헌 (References)
-자세한 인용은 [cd_references.md](cd_references.md) 참조 (약 50편).
+자세한 인용은 [cd_references.md](cd_references.md) 참조 (66편, 2026-12-13 PubMed 전수 확인).
 
 ---
 *본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*

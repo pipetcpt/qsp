@@ -1,0 +1,65 @@
+Celiac disease QSP v2.0 validation — 2026-12-13 22:51 UTC 
+
+[PASS] S1   Untreated diagnosis state is a fixed point (10 y, no drug)     model 3.7e-13                target max rel. drift < 1e-3     
+[PASS] S2   Gluten-free healthy mucosa stays healthy for 10 y (v1 drifted) model 0                      target |drift| < 0.01            
+[PASS] S3   Iron mass balance (stores + Hb iron) over 2 y of GFD           model 331.66 vs 331.66 mg    target difference < 1 %          
+[PASS] S4   All 9 scenarios run; no negative state (BMD T-score excluded)  model 9 runs, min -2.5e-18   target 9 runs, min >= -1e-6      
+[PASS] S5   AMG 714 terminal half-life (typical IgG1 assumption)           model 17.3 d                 target 14-21 d                   
+[PASS] S6   Untreated: Marsh 3, seropositive, anaemic, osteopenic          model Marsh 3, aTTG 13.97x, Hb 11.45, T -1.51 target Marsh 3, >1x, Hb<12, T<-1 
+[PASS] F1   Untreated VH:CrD                                               model 0.45                   target 0.45 (Marsh 3b-c) [ASM anchor]
+[PASS] F2   Untreated IEL /100 EC                                          model 54.75                  target ~55                       
+[PASS] F3   Leffler 2013: VH:CrD day 14 / day 0 at 3 g/d                   model 0.50                   target 1.1/2.2 = 0.50            
+[PASS] F4   Leffler 2013: IEL day 14 / day 0                               model 1.60                   target 51.8/32.6 = 1.59          
+[PASS] F5   Catassi 2007: 50 mg/d x 90 d minus placebo (% VH:CrD)          model -21.81                 target -29 (-20 vs +9)           
+[PASS] F6   Catassi 2007: 10 mg/d x 90 d minus placebo (%)                 model -0.98                  target -10 (CI -18 to +68 in arm)
+[PASS] F7   IEL after 5 y strict GFD                                       model 27.09                  target 27 (Catassi baseline)     
+[PASS] F8   Rubio-Tapia 2010: adult mucosal recovery at 2 y (new VPop)     model 0.37                   target 0.34 (0.27-0.40)          
+[PASS] F9   Rubio-Tapia 2010: adult mucosal recovery at 5 y                model 0.68                   target 0.66 (0.58-0.74)          
+[PASS] F10  Anti-tTG (15x ULN) normalisation time on strict GFD            model 1.70 y                 target 1-2 y (Gidrewicz grp A)   
+[PASS] F11  Annibale 2001: Hb at 6 mo of GFD                               model 11.87                  target >= 12 g/dL                
+[PASS] F12  Annibale 2001: ferritin at 12 mo (50 % iron-replete)           model 16.57                  target ~15 ug/L                  
+[PASS] F13  CEC-3 ZED1227 10 mg: VH:CrD vs placebo                         model 0.28                   target 0.44 (0.15-0.73)          
+[PASS] F14  CEC-3 ZED1227 50 mg: VH:CrD vs placebo                         model 0.48                   target 0.49 (0.20-0.77)          
+[PASS] F15  CEC-3 ZED1227 100 mg: VH:CrD vs placebo                        model 0.59                   target 0.48 (0.20-0.77)          
+[PASS] F16  AMG 714 150 mg: IEL rise vs placebo (% points)                 model -14.46                 target -14.3 (-54 to +26)        
+[PASS] F17  AMG 714 300 mg: IEL rise vs placebo (% points)                 model -41.51                 target -41.2 (-79 to -3)         
+[PASS] H1   VH:CrD after 5 y strict GFD (treated baseline)                 model 2.14                   target 2.20 (Catassi; Leffler)   
+[MISS] H2   Catassi 2007 placebo arm: VH:CrD change over 90 d              model 0.17 %                 target +9 % (3 to 15)            
+[PASS] H3   Leffler 2013: 7.5 vs 3 g/d no difference at day 14 (VH:CrD)    model 0.00                   target < 0.2                     
+[PASS] H4   Leffler 2013: anti-tTG slight at d14, marked at d28            model 2.83x / 3.66x          target d28 > d14 > 1             
+[PASS] H5   Leffler 2013: symptoms up by d3, back to baseline by d28       model 1.07/2.36/1.15         target d3 > d0+1; |d28-d0| < 1   
+[MISS] H6   Wahab 2002: adult remission at 2 y                             model 0.37                   target 0.65                      
+[MISS] H7   Wahab 2002: adult remission at 5 y                             model 0.68                   target 0.85                      
+[MISS] H8   Wahab 2002: children (2-y disease) remission at 2 y            model 0.32                   target 0.95                      
+[PASS] H9   Gidrewicz 2017: low titre (5x ULN) normalises within ~1 y      model 0.99 y                 target < 1.2 y (65 % normal at 12 mo)
+[PASS] H10  Annibale 2001: iron deficiency persists in ~45 % at 24 mo      model 22.53                  target ferritin near 15-30 ug/L  
+[PASS] H11  Valdimarsson 1996: BMD rises in first GFD year                 model +0.29 SD               target significant rise (> +0.2 SD)
+[PASS] H12  AMG 714 150/300 mg: VH:CrD vs placebo not significant          model 2.28 / 2.77 %          target -2.5 (-17 to 12) / 6.4 (-7 to 20)
+[PASS] H13  AMG 714: anti-tTG rises in all arms, no difference             model 18.03x vs 18.03x       target rise in all; similar      
+[MISS] H14  CEC-3: IEL vs placebo 10/50/100 mg (cells/100 EC)              model -0.5/-1.3/-2           target -2.7/-4.2/-9.6 (100 mg CI -14.4 to -4.8)
+[MISS] H15  Kelly 2013: larazotide 1 mg anti-tTG fold-rise vs placebo      model 1.00                   target 5.78/19.0 = 0.30          
+[PASS] H16  Kelly 2013: placebo anti-tTG ratio over baseline at 6 wk       model 12.09x                 target 19.0x (mean of ratios)    
+[PASS] H17  Risnes 2018: gluten-specific memory persists after 5 y GFD     model 0.26                   target > floor, recall in days   
+[PASS] H18  Sategna-Guidetti 2000: 66 % low BMD at diagnosis (typical T)   model -1.51                  target T-score < -1              
+
+Summary: 35 / 41 checks pass
+            
+             MISS PASS
+  fitted        0   17
+  held-out      6   12
+  structural    0    6
+
+ZED1227 placebo VH:CrD change at 6 wk: -1.47 | mean TG2 inhibition 10/50/100 mg: 92/96/97 %
+AMG 714 placebo IEL rise: 102.12 %
+
+Scenario endpoints:
+          scenario  day VHCD  IEL  aTTG   Hb ferritin BMD_T SYM
+      S1_untreated 1095 0.45 54.8 13.97 11.5     10.0 -1.51 7.0
+     S2_strict_GFD 1095 2.09 32.6  0.39 13.1     26.5 -0.76 1.1
+  S3_realworld_GFD 1095 0.51 54.7 11.07 11.6     10.8 -1.47 6.0
+ S4_poor_adherence 1095 0.45 54.8 13.91 11.5     10.0 -1.51 7.0
+   S5_challenge_3g   42 1.94 48.6  0.71 13.2     29.6 -0.52 1.1
+     S6_micro_50mg  120 1.98 47.3  0.46 13.2     29.7 -0.51 1.1
+      S7_ZED_100mg   56 1.80 53.0  0.38 13.2     29.4 -0.53 1.1
+      S8_AMG_300mg   84 0.65 43.5  5.52 13.2     27.8 -0.56 6.9
+       S9_lara_1mg   42 0.68 54.6  3.69 13.2     28.6 -0.54 6.6
