@@ -81,6 +81,10 @@ digraph BreastCancerQSP {
         MDM2         [label="MDM2"]
         BRCA1        [label="BRCA1"]
         BRCA2        [label="BRCA2"]
+        PARP1        [label="PARP1/2\n(SSB repair)"]
+        SSB_repair   [label="Single-strand\nbreak repair"]
+        HR_repair    [label="Homologous\nrecombination (RAD51)"]
+        DSB_fork     [label="Fork collapse /\nDSB accumulation"]
         RB1_sig      [label="RB1 (signaling)"]
     }
 
@@ -333,6 +337,7 @@ digraph BreastCancerQSP {
         CTCs_ep [label="CTCs (endpoint)"]
         LVEF   [label="LVEF\n(cardiac safety)"]
         ANC    [label="ANC\n(neutrophil count)"]
+        QTc    [label="QTc prolongation\n(ribociclib)"]
         ALTAST [label="ALT/AST\n(hepatotoxicity)"]
         BMD    [label="Bone Mineral\nDensity (BMD)"]
         TumorVol [label="Tumor Volume (TV)"]
@@ -396,9 +401,13 @@ digraph BreastCancerQSP {
     p53 -> MDM2              [arrowhead=normal, color="#1B5E20"]
     MDM2 -> p53              [arrowhead=tee,    color="#C62828", constraint=false]
     p53 -> Apoptotic         [arrowhead=normal, color="#1B5E20", style=dashed]
-    BRCA1 -> p53             [arrowhead=normal, color="#1B5E20"]
-    BRCA2 -> p53             [arrowhead=normal, color="#1B5E20"]
-    CycD1_sig -> RB1_sig     [arrowhead=normal, color="#1B5E20"]
+    BRCA1 -> HR_repair       [arrowhead=normal, color="#1B5E20"]
+    BRCA2 -> HR_repair       [arrowhead=normal, color="#1B5E20"]
+    PARP1 -> SSB_repair      [arrowhead=normal, color="#1B5E20"]
+    SSB_repair -> DSB_fork   [arrowhead=tee,    color="#C62828"]
+    HR_repair -> DSB_fork    [arrowhead=tee,    color="#C62828"]
+    DSB_fork -> Apoptotic    [arrowhead=normal, color="#1B5E20", style=dashed, constraint=false]
+    CycD1_sig -> RB1_sig     [arrowhead=tee,    color="#C62828", xlabel="phosphorylates /\ninactivates"]
 
     // ─────────────────────────────────────────────
     // EDGES — CLUSTER 3: CDK4/6 AXIS
@@ -553,11 +562,9 @@ digraph BreastCancerQSP {
     Trastuzumab -> NK_cells   [arrowhead=normal, color="#1565C0", style=dashed, constraint=false]
     Pembro -> PD1             [arrowhead=tee,    color="#1565C0"]
     Atezo -> PDL1             [arrowhead=tee,    color="#1565C0"]
-    Olaparib -> BRCA1         [arrowhead=tee,    color="#1565C0"]
-    Olaparib -> BRCA2         [arrowhead=tee,    color="#1565C0"]
-    Talazoparib -> BRCA1      [arrowhead=tee,    color="#1565C0"]
-    Talazoparib -> BRCA2      [arrowhead=tee,    color="#1565C0"]
-    Niraparib -> BRCA1        [arrowhead=tee,    color="#1565C0"]
+    Olaparib -> PARP1         [arrowhead=tee,    color="#1565C0", xlabel="inhibits + traps"]
+    Talazoparib -> PARP1      [arrowhead=tee,    color="#1565C0"]
+    Niraparib -> PARP1        [arrowhead=tee,    color="#1565C0"]
     Alpelisib -> PI3K         [arrowhead=tee,    color="#1565C0"]
     Everolimus -> mTORC1      [arrowhead=tee,    color="#1565C0"]
     Capecitabine -> FiveFlU   [arrowhead=normal, color="#1565C0"]
@@ -609,8 +616,10 @@ digraph BreastCancerQSP {
     ALTAST -> OS                [arrowhead=normal, color="#827717", style=dashed]
     BMD -> OS                   [arrowhead=normal, color="#827717", style=dashed]
     TTR -> ORR                  [arrowhead=normal, color="#827717"]
-    Palbociclib -> ANC          [arrowhead=normal, color="#1565C0", style=dashed, constraint=false]
-    Ribociclib -> LVEF          [arrowhead=tee,    color="#1565C0", style=dashed, constraint=false]
+    Palbociclib -> ANC          [arrowhead=tee,    color="#1565C0", style=dashed, constraint=false]
+    Ribociclib -> ANC           [arrowhead=tee,    color="#1565C0", style=dashed, constraint=false]
+    Docetaxel -> ANC            [arrowhead=tee,    color="#1565C0", style=dashed, constraint=false]
+    Ribociclib -> QTc           [arrowhead=normal, color="#1565C0", style=dashed, constraint=false]
     Trastuzumab -> LVEF         [arrowhead=tee,    color="#1565C0", style=dashed, constraint=false]
     Letrozole -> BMD            [arrowhead=tee,    color="#1565C0", style=dashed, constraint=false]
     Exemestane -> BMD           [arrowhead=tee,    color="#1565C0", style=dashed, constraint=false]
@@ -637,4 +646,64 @@ digraph BreastCancerQSP {
     PTEN_loss -> mTORC1         [arrowhead=normal, color="#E65100", style=dashed, constraint=false]
     TAM_M2 -> VEGFa             [arrowhead=normal, color="#C62828", style=dashed, constraint=false]
     IL6 -> HIF1a                [arrowhead=normal, color="#E65100", style=dashed, constraint=false]
+
+    // ─────────────────────────────────────────────
+    // CLUSTER 10: ODE MODEL v2.0 (bc_mrgsolve_model.R, 27 states)
+    // ─────────────────────────────────────────────
+    subgraph cluster_ode_v2 {
+        label="ODE model v2.0 — the 27 states of bc_mrgsolve_model.R (days)"
+        style=filled
+        bgcolor="#FFF8E1"
+        fontsize=13
+        pencolor="#FF8F00"
+        node [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#FF8F00", fontsize=10]
+        o_LET   [label="LETG -> LETC\nletrozole (label)"]
+        o_PAL   [label="PALG -> PALC\npalbociclib (label)"]
+        o_RIB   [label="RIBG -> RIBC\nribociclib (label)"]
+        o_TRA   [label="TRA1 <-> TRA2\ntrastuzumab (Bruno 2005)"]
+        o_PER   [label="PER1 <-> PER2\npertuzumab (Garg 2014)"]
+        o_DOC   [label="DOC1 <-> DOC2\ndocetaxel (Bruno 1996)"]
+        o_PEM   [label="PEM1 <-> PEM2\npembrolizumab (Ahamadi 2017)"]
+        o_OLA   [label="OLAG -> OLAC\nolaparib (label)"]
+        o_CHEMO [label="CHEMO\nK-PD exposure (TPC, pac/carbo, AC)"]
+        o_E2    [label="E2\nplasma estradiol"]
+        o_ESUP  [label="ESUP\nloss of ER activation", shape=ellipse]
+        o_OCC   [label="OCC\nCDK4/6 occupancy", shape=ellipse]
+        o_HB    [label="HB\nHER2 pathway block", shape=ellipse]
+        o_TS    [label="TS\ndrug-sensitive clone"]
+        o_TR    [label="TR\nresistant clone\n(endocrine/cytotoxic/PARP)"]
+        o_SLD   [label="SLD = SLD0 x V^(1/3)\nRECIST PFS / ORR, pCR", shape=ellipse]
+        o_NEUT  [label="PROL -> TN1-3 -> CIRC\nFriberg neutrophils"]
+        o_CA    [label="CA153"]
+        o_CHAZ  [label="CHAZ\ncumulative death hazard (OS)"]
+        o_KI67  [label="Ki-67 = K670 x prolif / KP", shape=ellipse]
+        o_LET -> o_E2 [arrowhead=tee, color="#1565C0"]
+        o_E2 -> o_ESUP [arrowhead=tee, color="#C62828"]
+        o_ESUP -> o_TS [arrowhead=tee, color="#C62828", xlabel="prolif."]
+        o_PAL -> o_OCC [color="#1565C0"]
+        o_RIB -> o_OCC [color="#1565C0"]
+        o_OCC -> o_TS [arrowhead=tee, color="#C62828"]
+        o_OCC -> o_TR [arrowhead=tee, color="#C62828"]
+        o_OCC -> o_NEUT [arrowhead=tee, color="#C62828"]
+        o_TRA -> o_HB [color="#1565C0"]
+        o_PER -> o_HB [color="#1565C0"]
+        o_HB -> o_TS [arrowhead=tee, color="#C62828"]
+        o_HB -> o_TR [arrowhead=tee, color="#C62828"]
+        o_DOC -> o_TS [arrowhead=tee, color="#C62828", xlabel="kill"]
+        o_DOC -> o_NEUT [arrowhead=tee, color="#C62828"]
+        o_OLA -> o_TS [arrowhead=tee, color="#C62828", xlabel="kill (HRD)"]
+        o_CHEMO -> o_TS [arrowhead=tee, color="#C62828"]
+        o_CHEMO -> o_NEUT [arrowhead=tee, color="#C62828"]
+        o_PEM -> o_TS [arrowhead=tee, color="#C62828", xlabel="immune kill x IMM"]
+        o_PEM -> o_TR [arrowhead=tee, color="#C62828"]
+        o_TS -> o_SLD
+        o_TR -> o_SLD
+        o_TS -> o_CA
+        o_TR -> o_CA
+        o_TS -> o_CHAZ
+        o_TR -> o_CHAZ
+        o_TS -> o_KI67 [style=dashed]
+    }
+    o_LET -> Letrozole [style=dotted, arrowhead=none, color="#FF8F00", constraint=false]
+    o_TS -> TumorVol [style=dotted, arrowhead=none, color="#FF8F00", constraint=false]
 }

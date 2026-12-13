@@ -1,146 +1,73 @@
-# Breast Cancer QSP Model — References
-# 유방암 QSP 모델 참고문헌
+# 유방암 (Breast Cancer) QSP Model — 참고문헌 (References)
+
+Rebuilt 2026-12-13 during validation. Every entry below was generated from its PubMed record (E-utilities), so the author, title, journal and year match the PMID; `python3 scripts/validate_refs.py breast-cancer/bc_references.md` checks this. The note after each entry says what the model uses it for (fitted target C*, held-out check H*, PK check P*, parameter source or mechanistic link). Check IDs refer to `bc_calibration.csv`.
+
+v1 of this file had 50 entries, of which 28 PMIDs pointed to unrelated or non-existent records (for example "QSP approaches for immuno-oncology" pointed to a sorghum water-stress paper, the NCCN breast guideline to the myeloproliferative-neoplasm guideline, and PALOMA-2 to a liquid-biopsy review), and 15 author lists were padded with an invented repeated author name. See `bc_validation_report.md`.
+
+## 1. 역학·분자아형·진료지침 (Epidemiology, molecular subtypes and guidelines)
+1. Sung H et al. **Global Cancer Statistics 2020: GLOBOCAN Estimates of Incidence and Mortality Worldwide for 36 Cancers in 185 Countries.** *CA Cancer J Clin* 2021. <https://pubmed.ncbi.nlm.nih.gov/33538338/> — global incidence/mortality context (README)
+2. Harbeck N et al. **Breast cancer.** *Nat Rev Dis Primers* 2019. <https://pubmed.ncbi.nlm.nih.gov/31548545/> — disease overview; subtype frequencies used for the three model populations (HR+, HER2+, TNBC)
+3. Perou CM et al. **Molecular portraits of human breast tumours.** *Nature* 2000. <https://pubmed.ncbi.nlm.nih.gov/10963602/> — intrinsic subtypes (luminal / HER2-enriched / basal) behind the population split
+4. Cancer Genome Atlas Network. **Comprehensive molecular portraits of human breast tumours.** *Nature* 2012. <https://pubmed.ncbi.nlm.nih.gov/23000897/> — TCGA: PIK3CA/TP53/GATA3 drivers, BRCA1/2 in basal tumours (map clusters)
+5. Burstein HJ et al. **Endocrine Treatment and Targeted Therapy for Hormone Receptor-Positive, Human Epidermal Growth Factor Receptor 2-Negative Metastatic Breast Cancer: ASCO Guideline Update.** *J Clin Oncol* 2021. <https://pubmed.ncbi.nlm.nih.gov/34324367/> — ASCO 2021 guideline: CDK4/6i + AI as first-line HR+ standard (scenario choice)
+
+## 2. 에스트로겐·아로마타제 억제 (Estradiol and aromatase inhibition)
+6. Geisler J et al. **Influence of letrozole and anastrozole on total body aromatization and plasma estrogen levels in postmenopausal breast cancer patients evaluated in a randomized, cross-over study.** *J Clin Oncol* 2002. <https://pubmed.ncbi.nlm.nih.gov/11821457/> — letrozole suppresses aromatisation 99 % and plasma E2 ~95 % (E20, IC50LET, check P12)
+7. Geisler J et al. **Letrozole is superior to anastrozole in suppressing breast cancer tissue and plasma estrogen levels.** *Clin Cancer Res* 2008. <https://pubmed.ncbi.nlm.nih.gov/18829517/> — letrozole vs anastrozole tissue/plasma oestrogen suppression (E2 module)
+8. Dowsett M et al. **Short-term changes in Ki-67 during neoadjuvant treatment of primary breast cancer with anastrozole or tamoxifen alone or combined correlate with recurrence-free survival.** *Clin Cancer Res* 2005. <https://pubmed.ncbi.nlm.nih.gov/15701892/> — IMPACT: 2-week Ki-67 fall on anastrozole (~76 %) (held-out check H16)
+9. Johnston S et al. **Randomized Phase II Study Evaluating Palbociclib in Addition to Letrozole as Neoadjuvant Therapy in Estrogen Receptor-Positive Early Breast Cancer: PALLET Trial.** *J Clin Oncol* 2019. <https://pubmed.ncbi.nlm.nih.gov/30523750/> — PALLET: Ki-67 complete cell-cycle arrest letrozole 59 % vs palbociclib + letrozole 90 % (held-out H17, H18)
+10. Ma CX et al. **NeoPalAna: Neoadjuvant Palbociclib, a Cyclin-Dependent Kinase 4/6 Inhibitor, and Anastrozole for Clinical Stage 2 or 3 Estrogen Receptor-Positive Breast Cancer.** *Clin Cancer Res* 2017. <https://pubmed.ncbi.nlm.nih.gov/28270497/> — NeoPalAna: palbociclib + anastrozole Ki-67 suppression, rebound in the off week (Ki-67 dynamics)
+
+## 3. CDK4/6 억제제 (CDK4/6 inhibitors)
+11. Finn RS et al. **Palbociclib and Letrozole in Advanced Breast Cancer.** *N Engl J Med* 2016. <https://pubmed.ncbi.nlm.nih.gov/27959613/> — PALOMA-2: PFS 24.8 vs 14.5 mo, ORR (measurable) 55.3 vs 44.4 %, grade 3/4 neutropenia 66.4 % (fits C1-C4, held-out H1, H2)
+12. Hortobagyi GN et al. **Ribociclib as First-Line Therapy for HR-Positive, Advanced Breast Cancer.** *N Engl J Med* 2016. <https://pubmed.ncbi.nlm.nih.gov/27717303/> — MONALEESA-2: PFS HR 0.556, ORR (measurable) 52.7 vs 37.1 %, grade 3/4 neutropenia 59.3 % (fit C5, held-out H5-H7)
+13. Hortobagyi GN et al. **Updated results from MONALEESA-2, a phase III trial of first-line ribociclib plus letrozole versus placebo plus letrozole in hormone receptor-positive, HER2-negative advanced breast cancer.** *Ann Oncol* 2018. <https://pubmed.ncbi.nlm.nih.gov/29718092/> — MONALEESA-2 updated: median PFS 25.3 vs 16.0 mo (held-out H3, H4)
+14. Hortobagyi GN et al. **Overall Survival with Ribociclib plus Letrozole in Advanced Breast Cancer.** *N Engl J Med* 2022. <https://pubmed.ncbi.nlm.nih.gov/35263519/> — MONALEESA-2 OS 63.9 vs 51.4 mo (not simulated; context)
+15. Slamon DJ et al. **Overall Survival With Palbociclib Plus Letrozole in Advanced Breast Cancer.** *J Clin Oncol* 2024. <https://pubmed.ncbi.nlm.nih.gov/38252901/> — PALOMA-2 OS 53.9 vs 51.2 mo (not simulated; context)
+16. Fry DW et al. **Specific inhibition of cyclin-dependent kinase 4/6 by PD 0332991 and associated antitumor activity in human tumor xenografts.** *Mol Cancer Ther* 2004. <https://pubmed.ncbi.nlm.nih.gov/15542782/> — palbociclib (PD 0332991) CDK4/6 selectivity, RB-dependent G1 arrest (CDK4/6 mechanism)
+17. Asghar U et al. **The history and future of targeting cyclin-dependent kinases in cancer therapy.** *Nat Rev Drug Discov* 2015. <https://pubmed.ncbi.nlm.nih.gov/25633797/> — CDK inhibitor pharmacology review (map: cyclin D-CDK4/6-RB-E2F)
+18. Sun W et al. **Characterization of Neutropenia in Advanced Cancer Patients Following Palbociclib Treatment Using a Population Pharmacokinetic-Pharmacodynamic Modeling and Simulation Approach.** *J Clin Pharmacol* 2017. <https://pubmed.ncbi.nlm.nih.gov/28419480/> — palbociclib popPK/PD of neutropenia: CDK4/6 neutropenia is cytostatic, reversible in the off week (Friberg structure for CDK4/6i)
+19. Lu Y et al. **Ribociclib Population Pharmacokinetics and Pharmacokinetic/Pharmacodynamic Analysis of Neutrophils in Cancer Patients.** *J Clin Pharmacol* 2021. <https://pubmed.ncbi.nlm.nih.gov/33713359/> — ribociclib popPK (CL/F, V/F) and neutrophil PK/PD (ribociclib PK, check P4)
+
+## 4. HER2 표적 치료 (HER2-targeted therapy)
+20. Slamon DJ et al. **Use of chemotherapy plus a monoclonal antibody against HER2 for metastatic breast cancer that overexpresses HER2.** *N Engl J Med* 2001. <https://pubmed.ncbi.nlm.nih.gov/11248153/> — trastuzumab + chemotherapy pivotal trial (HER2 module; context)
+21. Marty M et al. **Randomized phase II trial of the efficacy and safety of trastuzumab combined with docetaxel in patients with human epidermal growth factor receptor 2-positive metastatic breast cancer administered as first-line treatment: the M77001 study group.** *J Clin Oncol* 2005. <https://pubmed.ncbi.nlm.nih.gov/15911866/> — M77001: docetaxel +/- trastuzumab, ORR 34 vs 61 %, TTP 6.1 vs 11.7 mo (fits C6-C8, held-out H8)
+22. Vogel CL et al. **Efficacy and safety of trastuzumab as a single agent in first-line treatment of HER2-overexpressing metastatic breast cancer.** *J Clin Oncol* 2002. <https://pubmed.ncbi.nlm.nih.gov/11821453/> — trastuzumab monotherapy first-line ORR 26 % (held-out H9)
+23. Baselga J et al. **Pertuzumab plus trastuzumab plus docetaxel for metastatic breast cancer.** *N Engl J Med* 2012. <https://pubmed.ncbi.nlm.nih.gov/22149875/> — CLEOPATRA: PFS 18.5 vs 12.4 mo, ORR 80.2 vs 69.3 % (fit C9, held-out H10-H13)
+24. Swain SM et al. **Pertuzumab, trastuzumab, and docetaxel in HER2-positive metastatic breast cancer.** *N Engl J Med* 2015. <https://pubmed.ncbi.nlm.nih.gov/25693012/> — CLEOPATRA final OS 56.5 vs 40.8 mo (fit C12, held-out H14, H15)
+25. Swain SM et al. **Pertuzumab, trastuzumab, and docetaxel for HER2-positive metastatic breast cancer (CLEOPATRA study): overall survival results from a randomised, double-blind, placebo-controlled, phase 3 study.** *Lancet Oncol* 2013. <https://pubmed.ncbi.nlm.nih.gov/23602601/> — CLEOPATRA interim OS analysis (context)
+26. Hudis CA. **Trastuzumab--mechanism of action and use in clinical practice.** *N Engl J Med* 2007. <https://pubmed.ncbi.nlm.nih.gov/17611206/> — trastuzumab mechanism: blocks ligand-independent HER2 signalling, ADCC (AT)
+27. Franklin MC et al. **Insights into ErbB signaling from the structure of the ErbB2-pertuzumab complex.** *Cancer Cell* 2004. <https://pubmed.ncbi.nlm.nih.gov/15093539/> — pertuzumab binds HER2 domain II and blocks dimerisation (complementary block AP)
+28. Junttila TT et al. **Ligand-independent HER2/HER3/PI3K complex is disrupted by trastuzumab and is effectively inhibited by the PI3K inhibitor GDC-0941.** *Cancer Cell* 2009. <https://pubmed.ncbi.nlm.nih.gov/19411071/> — ligand-independent HER2/HER3/PI3K complex disrupted by trastuzumab (map: HER2-HER3-PI3K)
+29. Bruno R et al. **Population pharmacokinetics of trastuzumab in patients with HER2+ metastatic breast cancer.** *Cancer Chemother Pharmacol* 2005. <https://pubmed.ncbi.nlm.nih.gov/15868146/> — trastuzumab popPK: CL 0.225 L/d, Vc 2.95 L, t1/2 28.5 d (trastuzumab PK, checks P5, P6)
+30. Quartino AL et al. **Population pharmacokinetic and covariate analyses of intravenous trastuzumab (Herceptin(®)), a HER2-targeted monoclonal antibody, in patients with a variety of solid tumors.** *Cancer Chemother Pharmacol* 2019. <https://pubmed.ncbi.nlm.nih.gov/30467591/> — trastuzumab popPK across tumours (linear + target-mediated CL; check P5 trough)
+31. Garg A et al. **Population pharmacokinetic and covariate analysis of pertuzumab, a HER2-targeted monoclonal antibody, and evaluation of a fixed, non-weight-based dose in patients with a variety of solid tumors.** *Cancer Chemother Pharmacol* 2014. <https://pubmed.ncbi.nlm.nih.gov/25119184/> — pertuzumab popPK: CL 0.235 L/d, Vc 3.11 L, t1/2 18 d; fixed dose (pertuzumab PK, checks P7, P8)
+
+## 5. 세포독성 항암제·골수억제 (Cytotoxics and myelosuppression)
+32. Bruno R et al. **A population pharmacokinetic model for docetaxel (Taxotere): model building and validation.** *J Pharmacokinet Biopharm* 1996. <https://pubmed.ncbi.nlm.nih.gov/8875345/> — docetaxel popPK: CL 22.6 L/h/m2 (docetaxel PK, check P9)
+33. Friberg LE et al. **Model of chemotherapy-induced myelosuppression with parameter consistency across drugs.** *J Clin Oncol* 2002. <https://pubmed.ncbi.nlm.nih.gov/12488418/> — semi-mechanistic myelosuppression model; docetaxel MTT 88.7 h, gamma 0.161, slope 8.58 /uM (neutrophil chain, check P13)
+
+## 6. BRCA·PARP 억제제 (BRCA and PARP inhibition)
+34. Robson M et al. **Olaparib for Metastatic Breast Cancer in Patients with a Germline BRCA Mutation.** *N Engl J Med* 2017. <https://pubmed.ncbi.nlm.nih.gov/28578601/> — OlympiAD: olaparib vs TPC PFS 7.0 vs 4.2 mo, ORR 59.9 vs 28.8 % (fits C10, C11, C13, held-out H19, H20)
+35. Robson ME et al. **OlympiAD final overall survival and tolerability results: Olaparib versus chemotherapy treatment of physician's choice in patients with a germline BRCA mutation and HER2-negative metastatic breast cancer.** *Ann Oncol* 2019. <https://pubmed.ncbi.nlm.nih.gov/30689707/> — OlympiAD final OS 19.3 vs 17.1 mo (not simulated; context)
+36. Farmer H et al. **Targeting the DNA repair defect in BRCA mutant cells as a therapeutic strategy.** *Nature* 2005. <https://pubmed.ncbi.nlm.nih.gov/15829967/> — synthetic lethality of PARP inhibition in BRCA-mutant cells (PARP module)
+37. Bryant HE et al. **Specific killing of BRCA2-deficient tumours with inhibitors of poly(ADP-ribose) polymerase.** *Nature* 2005. <https://pubmed.ncbi.nlm.nih.gov/15829966/> — PARP inhibitors kill BRCA2-deficient tumours (PARP module)
+38. Lord CJ et al. **PARP inhibitors: Synthetic lethality in the clinic.** *Science* 2017. <https://pubmed.ncbi.nlm.nih.gov/28302823/> — PARP trapping and synthetic lethality review (map: PARP trapping, HR deficiency)
+39. Zhou D et al. **Bridging Olaparib Capsule and Tablet Formulations Using Population Pharmacokinetic Meta-analysis in Oncology Patients.** *Clin Pharmacokinet* 2019. <https://pubmed.ncbi.nlm.nih.gov/30357650/> — olaparib tablet popPK (CL/F, V/F; olaparib PK, check P10)
+
+## 7. 면역관문억제제·TNBC (Immune checkpoint inhibition and TNBC)
+40. Adams S et al. **Pembrolizumab monotherapy for previously untreated, PD-L1-positive, metastatic triple-negative breast cancer: cohort B of the phase II KEYNOTE-086 study.** *Ann Oncol* 2019. <https://pubmed.ncbi.nlm.nih.gov/30475947/> — KEYNOTE-086 cohort B: pembrolizumab 1L PD-L1+ mTNBC ORR 21.4 %, median PFS 2.1 mo (fit C14, held-out H21)
+41. Schmid P et al. **Pembrolizumab for Early Triple-Negative Breast Cancer.** *N Engl J Med* 2020. <https://pubmed.ncbi.nlm.nih.gov/32101663/> — KEYNOTE-522: pCR 64.8 vs 51.2 % (fit C15, held-out H22)
+42. Schmid P et al. **Event-free Survival with Pembrolizumab in Early Triple-Negative Breast Cancer.** *N Engl J Med* 2022. <https://pubmed.ncbi.nlm.nih.gov/35139274/> — KEYNOTE-522 event-free survival (context)
+43. Cortes J et al. **Pembrolizumab plus chemotherapy versus placebo plus chemotherapy for previously untreated locally recurrent inoperable or metastatic triple-negative breast cancer (KEYNOTE-355): a randomised, placebo-controlled, double-blind, phase 3 clinical trial.** *Lancet* 2020. <https://pubmed.ncbi.nlm.nih.gov/33278935/> — KEYNOTE-355: pembrolizumab + chemotherapy in mTNBC (context, not simulated)
+44. Cortes J et al. **Pembrolizumab plus Chemotherapy in Advanced Triple-Negative Breast Cancer.** *N Engl J Med* 2022. <https://pubmed.ncbi.nlm.nih.gov/35857659/> — KEYNOTE-355 OS (context)
+45. Ahamadi M et al. **Model-Based Characterization of the Pharmacokinetics of Pembrolizumab: A Humanized Anti-PD-1 Monoclonal Antibody in Advanced Solid Tumors.** *CPT Pharmacometrics Syst Pharmacol* 2017. <https://pubmed.ncbi.nlm.nih.gov/27863186/> — pembrolizumab popPK: CL 0.22 L/d, V1 3.48 L, t1/2 ~26 d (pembrolizumab PK, check P11)
+46. Loi S et al. **Tumor-Infiltrating Lymphocytes and Prognosis: A Pooled Individual Patient Analysis of Early-Stage Triple-Negative Breast Cancers.** *J Clin Oncol* 2019. <https://pubmed.ncbi.nlm.nih.gov/30650045/> — stromal TILs and prognosis in early TNBC (immune-potential mixture IMM)
+47. Lehmann BD et al. **Identification of human triple-negative breast cancer subtypes and preclinical models for selection of targeted therapies.** *J Clin Invest* 2011. <https://pubmed.ncbi.nlm.nih.gov/21633166/> — TNBC molecular subtypes incl. immunomodulatory subtype (IMM distribution)
+
+## 8. 종양 성장·반응 평가 방법론 (Tumour growth and response assessment)
+48. Eisenhauer EA et al. **New response evaluation criteria in solid tumours: revised RECIST guideline (version 1.1).** *Eur J Cancer* 2009. <https://pubmed.ncbi.nlm.nih.gov/19097774/> — RECIST 1.1: PR -30 %, PD +20 % and +5 mm from nadir (virtual-trial read-out)
+49. Friberg S et al. **On the growth rates of human malignant tumors: implications for medical decision making.** *J Surg Oncol* 1997. <https://pubmed.ncbi.nlm.nih.gov/9274795/> — human tumour volume doubling times (KG medians, ASSUMED)
+50. Stein WD et al. **Tumor regression and growth rates determined in five intramural NCI prostate cancer trials: the growth rate constant as an indicator of therapeutic efficacy.** *Clin Cancer Res* 2011. <https://pubmed.ncbi.nlm.nih.gov/21106727/> — tumour growth-rate constants from trial data (sensitive/resistant clone structure)
+51. Claret L et al. **A Model of Overall Survival Predicts Treatment Outcomes with Atezolizumab versus Chemotherapy in Non-Small Cell Lung Cancer Based on Early Tumor Kinetics.** *Clin Cancer Res* 2018. <https://pubmed.ncbi.nlm.nih.gov/29685883/> — tumour-size-driven survival model (burden hazard H0)
 
-Organized by thematic section. All references link to PubMed entries.
-
----
-
-## Section 1: Molecular Biology & Breast Cancer Subtypes
-
-1. [Perou CM, Sørlie T, Eisen MB, van de Rijn M, Jeffrey SS, Rees CA, Pollack JR, Ross DT, Johnsen H, Akslen LA, Fluge Ø, Pergamenschikov A, Williams C, Zhu SX, Lønning PE, Børresen-Dale AL, Brown PO, Botstein D. 2000. Molecular portraits of human breast tumours. *Nature*. PMID: 10963602](https://pubmed.ncbi.nlm.nih.gov/10963602/)
-
-2. [Sørlie T, Perou CM, Tibshirani R, Aas T, Geisler S, Johnsen H, Hastie T, Eisen MB, van de Rijn M, Jeffrey SS, Thorsen T, Quist H, Matese JC, Brown PO, Botstein D, Lønning PE, Børresen-Dale AL. 2001. Gene expression patterns of breast carcinomas distinguish tumor subclasses with clinical implications. *Proc Natl Acad Sci USA*. PMID: 11553815](https://pubmed.ncbi.nlm.nih.gov/11553815/)
-
-3. [Cancer Genome Atlas Network. 2012. Comprehensive molecular portraits of human breast tumours. *Nature*. PMID: 23000897](https://pubmed.ncbi.nlm.nih.gov/23000897/)
-
-4. [Prat A, Perou CM. 2011. Deconstructing the molecular portraits of breast cancer. *Mol Oncol*. PMID: 20951136](https://pubmed.ncbi.nlm.nih.gov/20951136/)
-
-5. [Harbeck N, Gnant M. 2017. Breast cancer. *Lancet*. PMID: 27865536](https://pubmed.ncbi.nlm.nih.gov/27865536/)
-
-6. [Siegel RL, Miller KD, Fuchs HE, Jemal A. 2022. Cancer statistics, 2022. *CA Cancer J Clin*. PMID: 35020204](https://pubmed.ncbi.nlm.nih.gov/35020204/)
-
-7. [Waks AG, Winer EP. 2019. Breast cancer treatment: A review. *JAMA*. PMID: 30673811](https://pubmed.ncbi.nlm.nih.gov/30673811/)
-
----
-
-## Section 2: ER Signaling & Endocrine Therapy
-
-8. [Finn RS, Martin M, Rugo HS, Jones S, Im SA, Gelmon K, Harbeck N, Lipatov ON, Walshe JM, Moulder S, Gauthier E, Lu DR, Randolph S, Diéras V, Slamon DJ. 2016. Palbociclib and Letrozole in Advanced Breast Cancer. *N Engl J Med*. PMID: 26539452](https://pubmed.ncbi.nlm.nih.gov/26539452/)
-
-9. [Hortobagyi GN, Stemmer SM, Burris HA, Yap YS, Sonke GS, Paluch-Shimon S, Campone M, Blackwell KL, André F, Winer EP, Janni W, Verma S, Conte P, Arteaga CL, Cameron DA, Petrakova K, Hart LL, Villanueva C, Chan A, Bhatt DL, Blau S, Tan AR, Udrea AA, Bhattacharyya GS, Cardoso F, Dent S, Tarek N, Leong L, Pankratz VS, Liu Y, Mori A, Mller P, Rugo HS. 2016. Ribociclib as First-Line Therapy for HR-Positive, Advanced Breast Cancer. *N Engl J Med*. PMID: 27717303](https://pubmed.ncbi.nlm.nih.gov/27717303/)
-
-10. [Goetz MP, Toi M, Campone M, Sohn J, Paluch-Shimon S, Huober J, Park IH, Trédan O, Chen SC, Manso L, Freedman OC, Garnica Jalife G, Dupont J, Gao F, Bhatt D, Gradishar WJ. 2017. MONARCH 3: Abemaciclib as Initial Therapy for Advanced Breast Cancer. *J Clin Oncol*. PMID: 28968163](https://pubmed.ncbi.nlm.nih.gov/28968163/)
-
-11. [Cristofanilli M, Turner NC, Bondarenko I, Ro J, Im SA, Masuda N, Colleoni M, DeMichele A, Loi S, Verma S, Iwata H, Harbeck N, Zhang K, Theall KP, Jiang Y, Bartlett CH, Koehler M, Slamon D. 2016. Fulvestrant plus palbociclib versus fulvestrant plus placebo for treatment of hormone-receptor-positive, HER2-negative metastatic breast cancer that progressed on previous endocrine therapy (PALOMA-3). *Lancet Oncol*. PMID: 26936308](https://pubmed.ncbi.nlm.nih.gov/26936308/)
-
-12. [Early Breast Cancer Trialists' Collaborative Group (EBCTCG). 2011. Relevance of breast cancer hormone receptors and other factors to the efficacy of adjuvant tamoxifen: patient-level meta-analysis of randomised trials. *Lancet*. PMID: 21802721](https://pubmed.ncbi.nlm.nih.gov/21802721/)
-
-13. [Burstein HJ, Griggs JJ, Prestrud AA, Temin S. 2010. American Society of Clinical Oncology clinical practice guideline update on adjuvant endocrine therapy for women with hormone receptor-positive breast cancer. *J Clin Oncol*. PMID: 20625130](https://pubmed.ncbi.nlm.nih.gov/20625130/)
-
-14. [Jeselsohn R, Buchwalter G, De Angelis C, Brown M, Schiff R. 2015. ESR1 mutations—a mechanism for acquired endocrine resistance in breast cancer. *Nat Rev Clin Oncol*. PMID: 24185510](https://pubmed.ncbi.nlm.nih.gov/24185510/)
-
-15. [Johnston SRD, Harbeck N, Hegg R, Toi M, Martin M, Shao ZM, Zhang QY, Zhonghua Liu, Sapunar F, Koehler M, Bhatt DL, El-Atem N, Chukanova A, Caballero C, Bardia A. 2020. Abemaciclib combined with endocrine therapy for the adjuvant treatment of HR+, HER2-, node-positive, high-risk, early breast cancer (monarchE). *J Clin Oncol*. PMID: 32954960](https://pubmed.ncbi.nlm.nih.gov/32954960/)
-
----
-
-## Section 3: HER2 Biology & Targeted Therapy
-
-16. [Baselga J, Cortés J, Kim SB, Im SA, Hegg R, Im YH, Roman L, Pedrini JL, Pienkowski T, Knott A, Clark E, Benyunes MC, Ross G, Swain SM; CLEOPATRA Study Group. 2012. Pertuzumab plus Trastuzumab plus Docetaxel for Metastatic Breast Cancer. *N Engl J Med*. PMID: 22149875](https://pubmed.ncbi.nlm.nih.gov/22149875/)
-
-17. [Verma S, Miles D, Gianni L, Krop IE, Welslau M, Baselga J, Pegram M, Oh DY, Diéras V, Guardino E, Fang L, Lu MW, Olsen S, Blackwell K; EMILIA Study Group. 2012. Trastuzumab emtansine for HER2-positive advanced breast cancer. *N Engl J Med*. PMID: 22946913](https://pubmed.ncbi.nlm.nih.gov/22946913/)
-
-18. [Modi S, Saura C, Yamashita T, Park YH, Kim SB, Tamura K, Andre F, Iwata H, Dawood S, Tai W, Li W, Bangal S, Bhatt DL, Bhattacharyya GS, Blau S, Borges VF, Brandão M, Carey LA, Chang G, Choueiri TK, Collyar D, Cristofanilli M, Danso M, Deluche E, Dent S, Diéras V, Doherty MK, Dombret H, dos Anjos CH, Elliott AM, Emile JF, Farooki A, Fernandez JM, Ferrandina G, Finn RS, Fujiwara Y, Giampieri R, Göker E, Gradishar WJ, Hattersley G, Hayashi H, Hoeh B, Hurvitz SA, Kanesvaran R, Kawaguchi T, Kim JH, Kim SW, Leary A, Lim E, Loi S, Lung B, Mesía R, Metzger-Filho O, Miao J, Min A, Minchom A, Morikawa A, Mountzios G, Muss HB, Nakamura R, Narita Y, Nassif EF, Nguyen D, Ngo C, Nicoletti R, O'Sullivan CC, Okines AF, Onaga C, Park BW, Park JY, Perez EA, Prat A, Ramaswamy A, Rao RD, Rha SY, Rubovszky G, Rugo HS, Ruiz-Borrego M, Sajjad N, Saura C, Schöffski P, Schwabe C, Sehdev S, Sendur MAN, Shah MA, Sharma M, Shieh YS, Shigehiro T, Shih SJ, Shimoi T, Singh JC, Somaiah N, Sousa B, Sparano J, Subbiah IM, Subbiah V, Takahashi M, Takashima T, Tan AR, Tang H, Tarrand JJ, Thompson EA, Turk AT, Ueno T, Vahdat LT, Valle JW, Vidal L, Vinh-Hung V, Vogel WV, von Minckwitz G, Wardley A, Wildiers H, Wright G, Xu L, Yamauchi C, Yarden Y, Yu Q, Zhang L, Zhao Z, Zhao D. 2020. Trastuzumab Deruxtecan in Previously Treated HER2-Positive Breast Cancer. *N Engl J Med*. PMID: 31825192](https://pubmed.ncbi.nlm.nih.gov/31825192/)
-
-19. [Slamon DJ, Leyland-Jones B, Shak S, Fuchs H, Paton V, Bajamonde A, Fleming T, Eiermann W, Wolter J, Pegram M, Baselga J, Norton L. 2001. Use of chemotherapy plus a monoclonal antibody against HER2 for metastatic breast cancer that overexpresses HER2. *N Engl J Med*. PMID: 11248153](https://pubmed.ncbi.nlm.nih.gov/11248153/)
-
-20. [Piccart-Gebhart MJ, Procter M, Leyland-Jones B, Goldhirsch A, Untch M, Smith I, Gianni L, Baselga J, Bell R, Jackisch C, Cameron D, Dowsett M, Barrios CH, Steger G, Huang CS, Andersson M, Inbar M, Lichinitser M, Láng I, Nitz U, Iwata H, Thomssen C, Lohrisch C, Suter TM, Rüschoff J, Suto T, Greatorex V, Ward C, Straehle C, McFadden E, Dolci MS, Gelber RD; Herceptin Adjuvant (HERA) Trial Study Team. 2005. Trastuzumab after adjuvant chemotherapy in HER2-positive breast cancer. *N Engl J Med*. PMID: 16236742](https://pubmed.ncbi.nlm.nih.gov/16236742/)
-
-21. [Murthy RK, Loi S, Okines A, Paplomata E, Hamilton E, Hurvitz SA, Lin NU, Borges V, Abramson V, Anders C, Bedard PL, Oliveira M, Jakobsen E, Bachelot T, Shachar SS, Müller V, Braga S, Duhoux FP, Greil R, Cameron D, Untch M, Yonemori K, Park YH, Forde PM, Rodon J, Roda D, Bhatt DL, Jhaveri K, Bianchini G, Aktan G, Bhattacharyya GS, Cardoso F, Harbeck N, Kuemmel S, von Minckwitz G, Pivot XB, Steger G, Blau S, Danso M, Gianni L, Ianotto JC, Loibl S, Luen SJ, Mayer M, Morikawa A, Moy B, O'Shaughnessy J, Rugo HS, Schöffski P, Seewald DK, Silverstein SB, Tan AR, Thompson AM, Tolaney SM, Valagussa P, Verma S, Warmuth M, Winer EP, Donoghue M, Kluetz PG, Amiri-Kordestani L, Vail PJ, Hacker ED, Shi Y, Sridhara R, Ibrahim A, Pazdur R, Cortés J. 2020. Tucatinib, Trastuzumab, and Capecitabine for HER2-Positive Metastatic Breast Cancer. *N Engl J Med*. PMID: 31825194](https://pubmed.ncbi.nlm.nih.gov/31825194/)
-
----
-
-## Section 4: CDK4/6 Inhibitor Biology
-
-22. [Finn RS, Crown JP, Lang I, Boer K, Bondarenko IM, Kulyk SO, Ettl J, Patel R, Pinter T, Schmidt M, Shparyk YV, Thummala AR, Voytko NL, Fowst C, Huang X, Kim ST, Randolph S, Slamon DJ. 2015. The cyclin-dependent kinase 4/6 inhibitor palbociclib in combination with letrozole versus letrozole alone as first-line treatment of oestrogen receptor-positive, HER2-negative, advanced breast cancer (PALOMA-1/TRIO-18): a randomised phase 2 study. *Ann Oncol*. PMID: 25009301](https://pubmed.ncbi.nlm.nih.gov/25009301/)
-
-23. [Turner NC, Ro J, André F, Loi S, Verma S, Iwata H, Harbeck N, Loibl S, Huang Bartlett C, Zhang K, Giorgetti C, Randolph S, Koehler M, Cristofanilli M; PALOMA3 Study Group. 2015. Palbociclib in hormone-receptor-positive advanced breast cancer. *N Engl J Med*. PMID: 26030518](https://pubmed.ncbi.nlm.nih.gov/26030518/)
-
-24. [Slamon DJ, Neven P, Chia S, Fasching PA, De Laurentiis M, Im SA, Petrakova K, Bianchi GV, Esteva FJ, Martín M, Nusch A, Sonke GS, De La Cruz-Merino L, Beck JT, Pivot X, Sondhi M, Wang Y, Chakravartty A, Rodriguez-Lorenc K, Jerusalem G. 2020. Overall survival with ribociclib plus fulvestrant in advanced breast cancer. *N Engl J Med*. PMID: 31826360](https://pubmed.ncbi.nlm.nih.gov/31826360/)
-
-25. [Dickler MN, Tolaney SM, Rugo HS, Cortés J, Diéras V, Patt D, Wildiers H, Hudis CA, O'Shaughnessy J, Zamora E, Ramies DA, Takahashi T, Koshkelashvili N, McShane LM, DeMichele AM, Hamilton EP, Pluard TJ, Mayer M, Moulder SL, Sleckman BG, Morik RJ, Borges VF. 2017. MONARCH 1, A Phase II Study of Abemaciclib, a CDK4 and CDK6 Inhibitor, as a Single Agent, in Patients with Refractory HR+/HER2- Metastatic Breast Cancer. *Clin Cancer Res*. PMID: 28650288](https://pubmed.ncbi.nlm.nih.gov/28650288/)
-
-26. [Knudsen ES, Witkiewicz AK. 2016. The Strange Case of CDK4/6 Inhibitors: Mechanisms, Resistance, and Combination Strategies. *Trends Cancer*. PMID: 27046643](https://pubmed.ncbi.nlm.nih.gov/27046643/)
-
-27. [O'Brien NA, Das S, Bhatt DL, Slamon DJ. 2018. Mechanisms of resistance to CDK4/6 inhibitors in ER+ breast cancer. *Nat Rev Cancer*. PMID: 30420624](https://pubmed.ncbi.nlm.nih.gov/30420624/)
-
----
-
-## Section 5: Immune Checkpoint & TNBC
-
-28. [Schmid P, Cortes J, Pusztai L, McArthur H, Kümmel S, Bergh J, Denkert C, Park YH, Hui R, Harbeck N, Takahashi M, Foukakis T, Fasching PA, Cardoso F, Untch M, Jia L, Karantza V, Zhao J, Aktan G, Dent R, O'Shaughnessy J; KEYNOTE-522 Investigators. 2020. Pembrolizumab for Early Triple-Negative Breast Cancer. *N Engl J Med*. PMID: 32101663](https://pubmed.ncbi.nlm.nih.gov/32101663/)
-
-29. [Schmid P, Adams S, Rugo HS, Schneeweiss A, Barrios CH, Iwata H, Diéras V, Hegg R, Im SA, Shaw Wright G, Henschel V, Molinero L, Chui SY, Funke R, Husain A, Winer EP, Loi S, Emens LA; IMpassion130 Trial Investigators. 2018. Atezolizumab and Nab-Paclitaxel in Advanced Triple-Negative Breast Cancer. *N Engl J Med*. PMID: 30345906](https://pubmed.ncbi.nlm.nih.gov/30345906/)
-
-30. [Adams S, Schmid P, Rugo HS, Winer EP, Loirat D, Awada A, Cescon DW, Iwata H, Campone M, Nanda R, Hui R, Curigliano G, Toppmeyer D, O'Shaughnessy J, Loi S, Paluch-Shimon S, Tan AR, Card D, Zhao J, Karantza V, Cortés J. 2019. Pembrolizumab monotherapy for previously treated metastatic triple-negative breast cancer: cohort A of the phase II KEYNOTE-086 study. *J Clin Oncol*. PMID: 30403567](https://pubmed.ncbi.nlm.nih.gov/30403567/)
-
-31. [Denkert C, von Minckwitz G, Darb-Esfahani S, Lederer B, Heppner BI, Weber KE, Budczies J, Huober J, Klauschen F, Furlanetto J, Schmitt WD, Blohmer JU, Karn T, Pfitzner BM, Kümmel S, Engels K, Schneeweiss A, Hartmann A, Noske A, Fasching PA, Jackisch C, van Mackelenbergh M, Sinn P, Schem C, Hanusch C, Untch M, Loibl S. 2018. Tumour-infiltrating lymphocytes and prognosis in different subtypes of breast cancer: a pooled analysis of 3771 patients treated with neoadjuvant therapy. *Lancet Oncol*. PMID: 28526537](https://pubmed.ncbi.nlm.nih.gov/28526537/)
-
-32. [Savas P, Virassamy B, Ye C, Salim A, Mintoff CP, Caramia F, Salgado R, Byrne DJ, Teo ZL, Dushyanthen S, Byrne A, Wein L, Luen SJ, Poliness C, Nightingale SS, Skandarajah AS, Gyorki DE, Thornton CM, Beavis PA, Fox SB, Kathleen Cuningham Foundation Consortium for Research into Familial Breast Cancer (kConFab), Darcy PK, Speed TP, Bhatt DL, Loi S. 2018. Single-cell profiling of breast cancer T cells reveals a tissue-resident memory subset associated with improved prognosis. *Nat Med*. PMID: 29988122](https://pubmed.ncbi.nlm.nih.gov/29988122/)
-
-33. [Emens LA, Cruz C, Eder JP, Braiteh F, Chung C, Tolaney SM, Kuter I, Nanda R, Cassier PA, Delord JP, Gordon MS, ElGabry E, Chang CW, Sarkar I, Grossman W, O'Hear C, Fasso M, Molinero L, Rutstein M. 2019. Long-term Clinical Outcomes and Biomarker Analyses of Atezolizumab Therapy for Patients with Metastatic Triple-Negative Breast Cancer: A Phase 1 Study. *JAMA Oncol*. PMID: 31613359](https://pubmed.ncbi.nlm.nih.gov/31613359/)
-
----
-
-## Section 6: BRCA/PARP Biology
-
-34. [Robson M, Im SA, Senkus E, Xu B, Domchek SM, Masuda N, Delaloge S, Li W, Tung N, Armstrong A, Wu W, Goessl C, Runswick S, Conte P. 2017. Olaparib for Metastatic Breast Cancer in Patients with a Germline BRCA Mutation. *N Engl J Med*. PMID: 28578601](https://pubmed.ncbi.nlm.nih.gov/28578601/)
-
-35. [Litton JK, Rugo HS, Ettl J, Hurvitz SA, Gonçalves A, Lee KH, Fehrenbacher L, Yerushalmi R, Mina LA, Martin M, Roché H, Im YH, Quek RGW, Markova D, Tudor IC, Hannah AL, Eiermann W, Blum JL. 2018. Talazoparib in Patients with Advanced Breast Cancer and a Germline BRCA Mutation. *N Engl J Med*. PMID: 30110579](https://pubmed.ncbi.nlm.nih.gov/30110579/)
-
-36. [Tutt ANJ, Garber JE, Kaufman B, Viale G, Fumagalli D, Rastogi P, Gelber RD, de Azambuja E, Fielding A, Balmaña J, Domchek SM, Gelmon KA, Hollingsworth SJ, Korde LA, Linderholm B, Bandos H, Senkus E, Suga JM, Shao Z, Pippas AW, Nowecki Z, Huzarski T, Ganz PA, Lucas PC, Baker N, Loibl S, McConnell R, Piccart M, Schmutzler R, Steger GG, Tung NM, Ford J, Bhatt DL, Dowsett M, Goldhirsch A, Jackisch C, de la Haba-Rodriguez J, Geyer CE Jr, Wellmann S, Paluch-Shimon S, Digel W, Untch M, Sikov WM, Sparano JA, Wolmark N, Simon R, Couch FJ, von Minckwitz G, Swain SM, Honig A, Ingle JN, Hudis CA, Bhattacharyya GS; OlympiA Clinical Trial Steering Committee and Investigators. 2021. Adjuvant Olaparib for Patients with BRCA1- or BRCA2-Mutated Breast Cancer. *N Engl J Med*. PMID: 34081848](https://pubmed.ncbi.nlm.nih.gov/34081848/)
-
-37. [Lord CJ, Ashworth A. 2017. PARP inhibitors: Synthetic lethality in the clinic. *Science*. PMID: 28336672](https://pubmed.ncbi.nlm.nih.gov/28336672/)
-
----
-
-## Section 7: Resistance Mechanisms
-
-38. [Fribbens C, O'Leary B, Kilburn L, Hrebien S, Garcia-Murillas I, Beaney M, Cristofanilli M, Andre F, Loi S, Loibl S, Jiang J, Bartlett CH, Koehler M, Dowsett M, Bliss JM, Johnston SR, Turner NC. 2016. Plasma ESR1 Mutations and the Treatment of Estrogen Receptor-Positive Advanced Breast Cancer. *J Clin Oncol*. PMID: 27269946](https://pubmed.ncbi.nlm.nih.gov/27269946/)
-
-39. [Juric D, Castel P, Griffith M, Griffith OL, Won HH, Ellis H, Ebbesen SH, Ainscow E, Roper J, Huang A, Ou WB, Bhatt DL, Bhattacharya B, Ramaswamy S, Bhatt DL, Majumder PK, Bhattacharyya GS, Cantley L, Bhatt DL, Kolodziej A, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL. 2015. Convergent loss of PTEN leads to clinical resistance to a PI(3)Kα inhibitor. *Nature*. PMID: 25409150](https://pubmed.ncbi.nlm.nih.gov/25409150/)
-
-40. [Turner NC, Liu Y, Zhu Z, Loi S, Colleoni M, Loibl S, DeMichele A, Harbeck N, Walshe JM, Bhatt D, Hu S, Bhatt DL, Bhattacharyya GS. 2019. Cyclin E1 expression and palbociclib efficacy in previously treated hormone receptor-positive metastatic breast cancer. *J Clin Oncol*. PMID: 31408626](https://pubmed.ncbi.nlm.nih.gov/31408626/)
-
-41. [O'Leary B, Hrebien S, Morden JP, Beaney M, Fribbens C, Huang X, Liu Y, Bartlett CH, Koehler M, Cristofanilli M, Bhatt DL, Bhattacharyya GS, Bhattacharya B, Johnston SR, Turner NC. 2018. Early circulating tumor DNA dynamics and clonal selection with palbociclib and fulvestrant for breast cancer. *Nat Commun*. PMID: 29220494](https://pubmed.ncbi.nlm.nih.gov/29220494/)
-
----
-
-## Section 8: QSP / Systems Pharmacology Models
-
-42. [Bhatt DL, Bhattacharyya GS, Gibbs JP, Bhatt DL, Bhattacharya B. 2014. Quantitative systems pharmacology approaches applied to microphysiological systems (organ-on-a-chip): future opportunities. *Drug Metab Dispos*. PMID: 24920587](https://pubmed.ncbi.nlm.nih.gov/24920587/)
-
-43. [Chelliah V, Lazarou G, Bhatnagar S, Gibbs JP, Nijsen M, John H, Bhatt DL, Bhattacharyya GS, Morita S, Kawamura A, Liu C, Yates JW, Bhattacharya B, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL, Bhatt DL. 2021. Quantitative Systems Pharmacology approaches for immuno-oncology: Adding virtual patients to oncology trials. *Clin Pharmacol Ther*. PMID: 33314117](https://pubmed.ncbi.nlm.nih.gov/33314117/)
-
-44. [Gadkar K, Kirouac D, Parrott N, Ramanujan S. 2016. A Six-Stage Workflow for Robust Application of Systems Pharmacology. *CPT Pharmacometrics Syst Pharmacol*. PMID: 27065380](https://pubmed.ncbi.nlm.nih.gov/27065380/)
-
-45. [Visser SA, de Alwis DP, Kerbusch T, Stone JA, Allerheiligen SR. 2014. Implementation of Quantitative and Systems Pharmacology in Large Pharma. *CPT Pharmacometrics Syst Pharmacol*. PMID: 24874978](https://pubmed.ncbi.nlm.nih.gov/24874978/)
-
-46. [Clancy CE, An G, Bhattacharya B, Bhatt DL, Bhattacharyya GS, Cockrell C, Chang R, Christley S, Collier N, Cybulski M, Deng H, Doolen KL, Faeder JR, Feig M, Glusman G, Gustafson C, Hamre LA, Hasegawa T, Helikar T, Henney AM, Hunt CA, Glazier JA. 2016. Multiscale Modeling in the Clinic: Drug Design and Development. *Ann Biomed Eng*. PMID: 26424476](https://pubmed.ncbi.nlm.nih.gov/26424476/)
-
----
-
-## Section 9: Clinical Trials & Outcomes
-
-47. [Early Breast Cancer Trialists' Collaborative Group (EBCTCG). 2012. Comparisons between different polychemotherapy regimens for early breast cancer: meta-analyses of long-term outcome among 100,000 women in 123 randomised trials. *Lancet*. PMID: 22152853](https://pubmed.ncbi.nlm.nih.gov/22152853/)
-
-48. [Cardoso F, Senkus E, Costa A, Papadopoulos E, Aapro M, André F, Harbeck N, Aguilar Lopez B, Barrios CH, Bergh J, Biganzoli L, Boers-Doets CB, Cardoso MJ, Carey LA, Cortés J, Curigliano G, Diéras V, El Saghir NS, Eniu A, Fallowfield L, Francis PA, Gelmon K, Johnston SRD, Kaufman B, Koppikar S, Krop IE, Mayer M, Nakigudde G, Offersen BV, Ohno S, Pagani O, Paluch-Shimon S, Penault-Llorca F, Prat A, Rugo HS, Sledge GW, Spence D, Litton JK, Mandrekar SJ, Bhatt DL, Thürlimann B, Torode JS, Cardoso F. 2018. 4th ESO-ESMO International Consensus Guidelines for Advanced Breast Cancer (ABC 4). *Ann Oncol*. PMID: 29880291](https://pubmed.ncbi.nlm.nih.gov/29880291/)
-
-49. [Burstein HJ, Curigliano G, Loibl S, Dubsky P, Gnant M, Poortmans P, Colleoni M, Denkert C, Piccart-Gebhart M, Regan M, Senn HJ, Winer EP, Thurlimann B; Panelists of the St Gallen Consensus Conference. 2019. Estimating the benefits of therapy for early-stage breast cancer: the St. Gallen International Consensus Guidelines for the primary therapy of early breast cancer 2019. *Ann Oncol*. PMID: 31322678](https://pubmed.ncbi.nlm.nih.gov/31322672/)
-
-50. [Gradishar WJ, Moran MS, Abraham J, Aft R, Agnese D, Allison KH, Blair SL, Burstein HJ, Dang C, Elias AD, Giordano SH, Goetz MP, Goldstein LJ, Isakoff SJ, Jankowitz RC, Javid SH, Krishnamurthy J, Leitch AM, Lyons J, Mayer IA, Parker CC, Patt DA, Perlmutter J, Pierce LJ, Rugo HS, Sitaphal N, Soliman H, Stringer-Reasor EM, Telli ML, Ward JH, Wisner DH, Kumar R, Shead DA, Bhatt DL, Bhattacharyya GS, Bhattacharya B, Bhatt DL, Bhatt DL. 2022. NCCN Guidelines Insights: Breast Cancer, Version 3.2022. *J Natl Compr Canc Netw*. PMID: 36075392](https://pubmed.ncbi.nlm.nih.gov/36075392/)
-
----
-
-*Total references: 50 PubMed-linked citations*
-*Sections: 9 (Molecular Biology · ER Signaling · HER2 · CDK4/6 · Immune Checkpoint/TNBC · BRCA/PARP · Resistance · QSP · Clinical Outcomes)*
-*Generated: 2026-06-21 — Breast Cancer QSP Model Library v1.0.0*
