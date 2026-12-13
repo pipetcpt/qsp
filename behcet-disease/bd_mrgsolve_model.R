@@ -9,9 +9,9 @@
 ##  Time unit: DAY. Concentrations: small molecules ng/mL, antibodies ug/mL
 ##  (= mg/L). Lesion states are expected counts per patient.
 ##
-##  Three layers in one ODE system (36 states):
-##   1. Drug PK (21 states): colchicine (2-cmt + leukocyte effect cmt),
-##      apremilast, prednisolone (+ genomic effect cmt), azathioprine -> RBC
+##  Three layers in one ODE system (37 states):
+##   1. Drug PK (22 states): colchicine (2-cmt + leukocyte effect cmt),
+##      apremilast (2-cmt), prednisolone (+ genomic effect cmt), azathioprine -> RBC
 ##      6-TGN, adalimumab (SC, 2-cmt), infliximab (IV, 2-cmt), secukinumab
 ##      (SC, 2-cmt), canakinumab (SC, 1-cmt).
 ##   2. Immune core (8 states): neutrophil activation, IL-1b, TNF, Th1, Th17,
