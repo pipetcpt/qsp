@@ -127,3 +127,53 @@ Rebuilt from scratch: **86 references in 14 sections, 86/86 PMIDs verified** by 
 - the TELESTAR eligible baseline of ~6 BM/day (full text);
 - drug-label PK values (octreotide, telotristat, everolimus, cabozantinib), which are tagged `[LIT label]` in the model;
 - the normal u5-HIAA range.
+
+## 7. Independent second build (2026-12-13) · 독립 2차 빌드
+
+A second run of the validation routine (Claude Code, `claude-opus-5-5`) rebuilt the model from v1 in parallel, without seeing this build. Its push arrived after this one, so it is kept as a cross-check in [`second_build/`](second_build/), and this directory stays canonical. Report: [`second_build/carcsyn_validation_report.md`](second_build/carcsyn_validation_report.md).
+
+**v1 findings.** Both builds found the same v1 defects independently:
+- the unsorted event tables that crashed the scenario runner
+- tumour doubling every ~2 months
+- platelet 5-HT near 260,000 ng/mL
+- 1000× under-exposure of the oral drugs
+- SSAs that blocked release into a store with no other exit, so u5-HIAA did not move
+
+The second build's reference check was stricter (title match): 0/72 v1 PMIDs correct, against 11/64 counted here.
+
+**Design.**
+- 34 ODE states in hours.
+- SSTR2/5 occupancy is competitive and drives release, synthesis and growth.
+- Plasma tryptophan pool; platelet 5-HT storage saturates; a share of secretion bypasses the liver.
+- Flushing is driven by neurokinin A.
+- ¹⁷⁷Lu kill is α × absorbed dose rate, and killed cells spill their 5-HT store.
+- Valve fibrosis (5-HT2B) drives NT-proBNP. The baseline is exact in closed form.
+
+**Fit.** One parameter per target, 9 targets: Kvols, TELECAST 250 mg, TELESTAR placebo and 250 mg, PROMID, NETTER-1 objective response only, RADIANT-4, CABINET, CHD prevalence. Growth rates are fitted per trial control arm, as here.
+
+**Validation.** 30/45 on unseen patients: structural 12/12, PK 8/8, fitted 7/9, held-out 3/16. References 100/100 verified; Shiny 108/108 outputs, 10 tabs, 0 Chromium errors; map with tee arrows and an ODE-state cluster.
+
+**Where the two builds agree.** These findings did not depend on modelling choices:
+
+| Check | Observed | This build | Second build |
+|---|---|---|---|
+| RADIANT-2 everolimus + octreotide median PFS | 16.4 mo | 33.1 | 31.5 |
+| Pasireotide 60 mg vs octreotide 40 mg median PFS | 11.8 vs 6.8 mo | 8.3 vs 8.3 | 7.6 vs 7.0 |
+| TELECAST 500 mg u5-HIAA vs placebo | −89.7 % | −68.5 % | −64 % |
+| TELESTAR 500 mg reduces BM no more than 250 mg | flat dose response | monotone (miss) | monotone (miss) |
+| Octreotide LAR 30 mg trough, using label CL and F | 2.2 (Woltering 2008) to 4-6 ng/mL | 1.46 | 1.57 |
+| Octreotide cover against a procedural 5-HT surge | crises still occur (Condron 2016) | lower peak | 88 % smaller surge |
+
+Both builds multiply the growth inhibition from SSA and everolimus, and both double RADIANT-2's benefit. The observed hazard ratio (0.77 against 0.48 for everolimus alone) means the two largely overlap. Neither occupancy model can separate two near-saturating SSAs, so neither reproduces pasireotide's PFS advantage.
+
+**Where they differ.**
+
+| Check | Observed | This build | Second build |
+|---|---|---|---|
+| NETTER-1 PRRT 20-month PFS | 65.2 % | 65.5 % (fitted, with ORR via dead-tissue clearance) | 38 % (held out; only ORR fitted) |
+| NETTER-2 PRRT median PFS (held out in both) | 22.8 mo | 24.8 (pass) | 18.5 (miss) |
+| CLARINET lanreotide 24-month PFS (held out in both) | 65.1 % | 85.8 % (miss) | 69 % (pass) |
+| CHD | Pellikka, Bhattacharyya, Møller | 4/4 qualitative timing checks pass | quantitative population checks miss (CHD too threshold-like, NT-proBNP gain too small) |
+
+The PRRT comparison is the instructive one. With α fitted only to objective response, tumours regrow too fast (second build). Fitting α to PFS20 and dead-tissue clearance to ORR reproduces both, and then predicts NETTER-2 (this build). This suggests NETTER-1's durable control comes from more lethal damage per Gy, cleared slowly, rather than from more shrinkage. The CLARINET difference comes from how strongly the lanreotide SSTR2 EC50 is tied to octreotide's: in the second build it is ×2 for affinity × protein binding, which lowers lanreotide's antiproliferative signal.
+
