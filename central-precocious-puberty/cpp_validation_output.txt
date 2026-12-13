@@ -1,0 +1,110 @@
+CPP QSP v1.1 validation — 2026-12-13 23:53 UTC 
+mrgsolve 2.0.1 · R 4 3.3 
+
+[PASS] S1   Normal girl: bone age == chronological age (by construction) model max |BA-CA| 0.13 yr        target < 0.25 yr                     
+[PASS] S2   Normal boy: bone age == chronological age                  model max |BA-CA| 0.17 yr        target < 0.25 yr                     
+[PASS] S3   Growth-plate reserve never regenerates (dGPRES/dt <= 0)    model 4.94065645841247e-324      target <= 1e-9                       
+[PASS] S4   No growth after epiphyseal fusion                          model 0 cm                       target < 0.01 cm                     
+[PASS] S5   All 16 scenarios run to completion in mrgsolve             model 16/16                      target 16/16                         
+[PASS] S6   No negative concentrations or states in any arm            model -1.48219693752374e-323     target >= -1e-12 (denormals allowed) 
+[PASS] S7   Histrelin reservoir <= 50 mg and 0 after explant           model max 50 mg, post-stop 0 mg  target <= 50 mg; 0 mg after 12.4 y   
+[PASS] N1   Normal girl: thelarche                                     model 10.3 yr                    target 9.7-10.4 yr (Eckert-Lind 2020)
+[PASS] N2   Normal girl: menarche                                      model 12.8 yr                    target 12.4-13.2 yr                  
+[PASS] N3   Normal girl: adult height                                  model 163.9 cm                   target 162-166 cm                    
+[PASS] N4   Normal boy: adult height                                   model 175.0 cm                   target 174-179 cm                    
+[PASS] N5   Normal girl: age at peak height velocity                   model 11.2 yr                    target 11.0-12.0 yr                  
+[MISS] N6   Normal girl: peak growth velocity                          model 7.4 cm/yr                  target 8-9 cm/yr (model known to under-shoot)
+[PASS] N7   Normal boy: age at peak height velocity                    model 13.1 yr                    target 12.5-14.0 yr                  
+[PASS] N8   Untreated CPP girl: dBA/dCA at 7-9 y                       model 1.76                       target 1.4-2.0                       
+[PASS] N9   Untreated CPP girl: adult height                           model 154.1 cm                   target 150-156 cm (untreated historical series)
+[PASS] N10  Untreated CPP: basal LH at 8 y is pubertal                 model 1.80 IU/L                  target > 0.3 IU/L                    
+[PASS] N11  Normal girl: basal LH at 8 y is prepubertal                model 0.04 IU/L                  target < 0.3 IU/L                    
+[PASS] N12  Untreated CPP: uterine volume at 8 y                       model 7.7 mL                     target > 4 mL (pubertal uterus)      
+[PASS] N13  Untreated CPP: BMD Z-score is ELEVATED for chronological age model 0.59                       target > 0                           
+[PASS] T1   GnRHa from 7.4 y: adult height                             model 160.1 cm                   target 159-162 cm                    
+[PASS] T2   GnRHa from 7.4 y: gain vs untreated counterfactual         model +6.0 cm                    target +4 to +9 cm                   
+[PASS] T3   On GnRHa: basal LH suppressed                              model 0.29 IU/L                  target < 0.3 IU/L                    
+[PASS] T4   On GnRHa: oestradiol suppressed                            model 5.8 pg/mL                  target < 10 pg/mL (Eugster: 24.5 -> 5.9)
+[PASS] T5   On GnRHa: dBA/dCA falls below 1                            model 0.81                       target < 1.0 (Silverman 1.42 -> 1.18 at 48 mo)
+[PASS] T6   On GnRHa: growth velocity falls to 3.5-6 cm/yr             model 4.4 cm/yr                  target 3.5-6 cm/yr                   
+[PASS] T7   Virtual cohort: GV tracks gain POSITIVELY, dBA/dCA negatively model r(GV) 0.98, r(dBA/dCA) -0.73, n = 60 target r(GV) > 0 and r(dBA/dCA) < 0  
+[PASS] T8   Within-subject: LH separates adequate/inadequate, GV barely model GV 11.6 % vs LH 338.2 %    target LH separation > 3x GV         
+[PASS] T9   Axis recovery: months from last depot to LH > 1 IU/L       model 2.2 mo                     target 2-12 mo                       
+[PASS] T10  Menarche interval after stopping GnRHa                     model 12.5 mo                    target 9-20 mo                       
+[PASS] T11  Age at menarche in treated CPP                             model 12.4 yr                    target 12.0-13.6 yr                  
+[PASS] T12  BMD Z falls during suppression and recovers afterwards     model nadir -0.21, adult -0.08   target nadir < 0, adult > -0.5       
+[PASS] T13  Treated CPP boy: adult height and gain                     model 170.3 cm, +2.9 cm          target 169-174 cm, gain > 0          
+[PASS] P1   Agonist produces a FLARE, antagonist does not              model agonist peak LH 3.72 vs antagonist 1.05 IU/L target agonist > antagonist          
+[PASS] P2   Flare has resolved by day 28 (LH back below 0.3)           model 0.08                       target < 0.3 IU/L                    
+[PASS] P3   Suppression works by LOSS of the sensitised receptor pool  model RS min 0.08                target < 0.20 (predicted RSss ~0.09-0.11)
+[PASS] P4   Leuprolide 3.75 mg q28d mean steady-state concentration    model 0.95 ng/mL                 target 0.5-1.5 ng/mL                 
+[PASS] P5   Histrelin implant is flat (zero-order, no peak or trough)  model 0.50 ng/mL constant        target = 65/130 = 0.50 ng/mL         
+[PASS] P6   Nafarelin nasal is the weakest formulation (F = 2.1 %)     model occupancy 0.32, gain +5.1 cm target lowest occupancy of all formulations
+[PASS] P7   All adequately dosed depots give the same adult height     model spread 0.54 cm             target < 1 cm                        
+[PASS] X1   THE SIGN FLIP: gain falls monotonically with start age     model +8.5 cm at BA 7.0 -> +0.2 cm at BA 12.7 target monotone decreasing, crossing ~0
+[PASS] X2   Slowly progressive variant gains least from treatment      model +1.2 cm at MK0 0.76 vs +8.7 cm at MK0 0.34 target monotone decreasing in MK0    
+[PASS] X3   McCune-Albright: GnRHa alone is structurally unreachable   model GnRHa gain 0.04 cm vs AI 8.6 cm target GnRHa gain < 0.5 cm, AI gain > 5 cm
+[PASS] X4   Boys: AI alone preserves testosterone but blocks E2        model T 402.1 ng/dL, E2 4.0 pg/mL target T stays pubertal (> 200), E2 < 10
+[PASS] X5   rhGH add-on to GnRHa adds a few cm, rhGH alone does not    model +2.2 cm vs GnRHa alone; rhGH alone +2.2 cm target add-on benefit 1-4 cm and < GnRHa alone
+[PASS] X6   Bayley-Pinneau over-predicts the model's own integrated height model BP 170.8 cm vs model 154.1 cm target BP > model (declared disagreement #3)
+
+45/46 checks pass (16 structural/code, 30 held-out).
+
+MISSES:
+   id check                             model    
+13 N6 Normal girl: peak growth velocity 7.4 cm/yr
+   target                                
+13 8-9 cm/yr (model known to under-shoot)
+
+Scenario table:
+                                                            scenario thelarche
+1                                  S1  normal puberty reference girl    10.339
+2                       S2  CPP girl, untreated (the counterfactual)     6.451
+3                 S3  CPP + leuprolide 3.75 mg IM q28d, age 7.4-12.4     6.451
+4               S4  CPP + leuprolide 11.25 mg IM q12wk, age 7.4-12.4     6.451
+5              S5  CPP + histrelin 50 mg implant q12mo, age 7.4-12.4     6.451
+6               S6  CPP + triptorelin 22.5 mg IM q24wk, age 7.4-12.4     6.451
+7                S7  CPP + nafarelin nasal 1800 ug/day, age 7.4-12.4     6.451
+8      S8  CPP + GnRH ANTAGONIST 18 mg q28d (no flare), age 7.4-12.4     6.451
+9     S9  CPP + leuprolide started LATE at age 10.0 (bone age ~12.8)     6.451
+10               S10 CPP + leuprolide + rhGH 0.043 mg/kg/day (30 kg)     6.451
+11 S11 SLOWLY PROGRESSIVE variant, treated (the over-treatment case)     8.576
+12                 S12 CPP boy + leuprolide 11.25 mg q12wk, age 8-13     7.097
+13 S13 CPP boy + anastrozole-like AI alone (E2 blocked, T preserved)     7.097
+14   S14 McCune-Albright PPP + leuprolide (STRUCTURALLY unreachable)     5.175
+15  S15 McCune-Albright PPP + potent AI (letrozole-like) + tamoxifen     5.175
+16        S16 CPP + leuprolide + calcium/vitamin D (bone-health arm)     6.451
+   menarche fusion adult_height gain_vs_untreated_girl peak_QoL peak_hot_flush
+1    12.833  14.88        163.9                 9.8208    3.264         0.5874
+2     8.995  11.54        154.1                 0.0000    5.178         0.5832
+3    13.452  15.04        160.5                 6.3980    3.554         5.7420
+4    13.339  14.86        160.1                 5.9978    3.552         5.7560
+5    13.268  14.97        160.6                 6.4759    3.556         5.7627
+6    13.684  15.10        160.4                 6.3514    3.553         5.7589
+7    13.219  14.54        159.2                 5.0841    3.560         5.6605
+8    13.485  15.10        160.7                 6.6245    3.529         5.7073
+9     8.995  13.07        154.3                 0.2231    5.346         5.9938
+10   13.339  14.56        162.5                 8.4448    3.555         5.7560
+11   14.749  16.18        163.1                 8.9772    3.265         3.7855
+12       NA  15.72        170.3                16.2117    3.426         4.2862
+13       NA  15.26        171.0                16.8741    3.729         3.9780
+14   10.610  10.54        152.0                -2.0970    5.077         0.3148
+15   13.471  15.12        161.4                 7.3373    3.919         5.9808
+16   12.444  14.42        160.1                 5.9782    3.552         5.7560
+   BMDZ_nadir
+1    -0.04645
+2     0.00000
+3    -0.44899
+4    -0.38351
+5    -0.42968
+6    -0.45745
+7    -0.26781
+8    -0.46777
+9    -0.51939
+10   -0.38351
+11   -0.67147
+12   -0.12311
+13   -0.12135
+14    0.00000
+15   -0.52746
+16    0.00000

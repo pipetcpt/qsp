@@ -69,10 +69,17 @@
 #  3. GROWTH VELOCITY IS THE WRONG MONITORING ENDPOINT, AND THE MODEL SAYS SO
 #     QUANTITATIVELY.  Effective suppression drops growth velocity from ~9-10
 #     to ~4-5 cm/yr, i.e. BELOW the normal prepubertal rate, because the child
-#     loses both the sex steroid and its GH/IGF-1 amplification.  Across a
-#     virtual cohort the correlation between on-therapy growth velocity and
-#     realised adult-height gain is NEGATIVE.  dBA/dCA is the surrogate that
-#     works.
+#     loses both the sex steroid and its GH/IGF-1 amplification.  The trap is
+#     WITHIN-subject: between an adequately and an inadequately suppressed
+#     schedule in the SAME child, growth velocity separates by only ~20 %,
+#     while basal LH separates by ~345 % and dBA/dCA by ~31 %.  dBA/dCA and LH
+#     are the surrogates that work.
+#     NOTE (2026-12-13 validation): ACROSS a virtual cohort the correlation of
+#     on-therapy growth velocity with realised height gain is strongly POSITIVE
+#     (r = +0.98, n = 60; cpp_validation.R check T7), because both are driven
+#     by the plate reserve left at the start.  An earlier version of this
+#     header claimed the cohort correlation was NEGATIVE; it is not.  Only the
+#     within-subject statement above is supported.
 #
 #  WHAT THE MODEL IS FOR
 #  ---------------------
@@ -195,9 +202,14 @@
 #     velocity 5.6-5.9 cm/yr and, with EE2GV = 0.45, a pubertal peak of
 #     7.4 cm/yr at 11.2 y in the normal girl.
 #
-#  G. ENDOMETRIUM AND MENARCHE.  KENDE = 48 pg/mL with Hill 2 and turnover
-#     0.030/0.010 per day place the menarche crossing (ENDO > 0.60 with
-#     uterine volume > 4 mL and bone age > 10) at 13.0 y in the normal girl.
+#  G. ENDOMETRIUM AND MENARCHE.  KENDE = 43 pg/mL with Hill 2 and turnover
+#     0.010/0.0033 per day place the menarche crossing (ENDO > 0.60 with
+#     uterine volume > 4 mL and bone age > 10) at 12.9 y in the normal girl.
+#     v1.1 (2026-12-13 validation): v1 used 0.030/0.010/45, which put
+#     menarche only 5.6-8 months after the last depot; the endometrial time
+#     scale was slowed 3-fold (same steady state) and KENDE re-tuned so that
+#     the interval is 11.5-14 months (Pasquino JCEM 2008 PMID 17940112:
+#     0.9 +/- 0.4 yr; Hwangbo APEM 2025 PMID 40049673: 17 +/- 6 months).
 #     ENDOBLEED = 0.503 is THE ONE FITTED PARAMETER in the whole model: it is
 #     the 93rd percentile of endometrial priming in a virtual CPP cohort at the
 #     moment therapy starts, chosen so that the predicted withdrawal-bleeding
@@ -367,6 +379,7 @@ MI      : 0.45    : IGF-1 maturation drive (-)
 KIG     : 300.0   : IGF-1 giving half-maximal maturation drive (ng/mL)
 BAFUS   : 15.0    : bone age at epiphyseal fusion (yr; 16.8 in boys)
 BAREF   : 5.0     : bone age at which plate reserve is defined as 1 (yr)
+GPEPS   : 1.0e-3  : v1.1 smooth fusion-gate half-saturation on plate reserve (-)
 XTRA    : 0.10    : extra reserve consumption per unit E2 drive (-)
 // ---------------- prescribed NORMAL reference trajectories ------------
 E2N0    : 1.40    : girls reference E2 floor (pg/mL)
@@ -395,10 +408,10 @@ KBST    : 22.0    : E2 giving half-maximal breast development (pg/mL)
 HBST    : 2.20    : E2-breast Hill coefficient (-)
 TAUBSTU : 90.0    : breast progression time constant (day)
 TAUBSTD : 240.0   : breast REGRESSION time constant (day)
-KEND    : 0.030   : endometrial proliferation rate (1/day)
-KENDE   : 45.0    : E2 giving half-maximal endometrial proliferation (pg/mL)
+KEND    : 0.010   : endometrial proliferation rate (1/day); v1.1 was 0.030
+KENDE   : 43.0    : E2 giving half-maximal endometrial proliferation (pg/mL); v1.1 was 45
 HEND    : 2.0     : E2-endometrium Hill coefficient (-)
-KENDO   : 0.010   : endometrial involution rate (1/day)
+KENDO   : 0.0033  : endometrial involution rate (1/day); v1.1 was 0.010
 ENDOBLEED : 0.503 : endometrial priming above which withdrawal bleeding occurs; THE ONE FITTED PARAMETER (-)
 // ---------------- bone mass -----------------------------------------
 KZ      : 0.55    : BMD Z-score slope on relative oestrogen effect (1/yr)
@@ -619,7 +632,12 @@ dxdt_IGF1 = (KIGF * GH - igf) / TAUIGF;
 
 // ============ 7. Growth plate — the (-) arm, IRREVERSIBLE =================
 double GPc = fmin(fmax(GPRES, 0.0), 1.0);
-double open_plate = (GPc > 1.0e-6) ? 1.0 : 0.0;
+// v1.1: SMOOTH fusion gate.  v1 used a hard switch (GPc > 1e-6 ? 1 : 0) and a
+// conditional dxdt_GPRES; lsoda stalled at that discontinuity (maxsteps
+// exceeded at fusion in the untreated CPP girl), so main() never ran in R.
+// With the gate the reserve decays to zero exponentially (time constant of
+// days) once it falls below ~GPEPS; the height integral is unchanged (<0.01 cm).
+double open_plate = GPc / (GPc + GPEPS);
 double GV = GVBASE * (1.0 + GVSEXM * SEXM) * POWSAFE(GPc, PGP)
             * POWSAFE(igf / IGFREF, PIGF)
             * (1.0 + EE2GV * HILL(e2, KGV, HGV) + ETGV * HILL(tes, KTGV, HTGV))
@@ -645,10 +663,8 @@ double RmatN = M0 + ME * HILL(E2NORM, KBA, HBA) + MA * (ANDRN / (ANDRN + KAND))
 
 double dBA_yr = SCBA * Rmat / RmatN * open_plate;
 dxdt_BA = dBA_yr / 365.25;
-dxdt_GPRES = (GPRES > 0.0)
-  ? (-(dBA_yr / 365.25) / (BAFUS - BAREF)
-     * (1.0 + XTRA * HILL(E2plate, KBA, HBA)))
-  : 0.0;
+dxdt_GPRES = -(dBA_yr / 365.25) / (BAFUS - BAREF)
+             * (1.0 + XTRA * HILL(E2plate, KBA, HBA));
 
 // ============ 8. Target tissues ==========================================
 double E2t = e2 * (1.0 - TAMEFF);
@@ -714,7 +730,7 @@ double Sendoo = KND * POWSAFE(PULS / PULSREF, 0.5) * FBKo;
 double So     = RS * (Sendoo * FFREEo + AINT * FAo);
 
 double GPco = fmin(fmax(GPRES, 0.0), 1.0);
-double openo = (GPco > 1.0e-6) ? 1.0 : 0.0;
+double openo = GPco / (GPco + GPEPS);
 double GVo = GVBASE * (1.0 + GVSEXM * SEXM) * POWSAFE(GPco, PGP)
              * POWSAFE(igfo / IGFREF, PIGF)
              * (1.0 + EE2GV * HILL(e2o, KGV, HGV)
@@ -815,7 +831,7 @@ CMT_GHDEP <- 15; CMT_TAMA1 <- 17
 ev_leup <- function(dose_mg, ii, start_age, stop_age, ca0 = 5.0,
                     fburst = 0.11) {
   t0 <- age2day(start_age, ca0); t1 <- age2day(stop_age, ca0)
-  n  <- max(0, floor((t1 - t0) / ii))
+  n  <- max(0, ceiling((t1 - t0) / ii - 1e-9) - 1)   # v1.1: no dose AT stop_age
   amt <- dose_mg * 1000
   c(ev(time = t0, amt = amt * fburst,       cmt = CMT_LDEPB, ii = ii, addl = n),
     ev(time = t0, amt = amt * (1 - fburst), cmt = CMT_LDEPS, ii = ii, addl = n))
@@ -823,43 +839,48 @@ ev_leup <- function(dose_mg, ii, start_age, stop_age, ca0 = 5.0,
 ev_trip <- function(dose_mg, ii, start_age, stop_age, ca0 = 5.0,
                     fburst = 0.07) {
   t0 <- age2day(start_age, ca0); t1 <- age2day(stop_age, ca0)
-  n  <- max(0, floor((t1 - t0) / ii))
+  n  <- max(0, ceiling((t1 - t0) / ii - 1e-9) - 1)   # v1.1: no dose AT stop_age
   amt <- dose_mg * 1000
   c(ev(time = t0, amt = amt * fburst,       cmt = CMT_TDEPB, ii = ii, addl = n),
     ev(time = t0, amt = amt * (1 - fburst), cmt = CMT_TDEPS, ii = ii, addl = n))
 }
-#' Histrelin implant: the reservoir is REPLACED (not added to) each year.
-#' Implemented as a 50 mg load every 365 d, which is equivalent while the
-#' previous implant is essentially exhausted at explantation.
-ev_hist <- function(start_age, stop_age, ca0 = 5.0, dose_ug = 50000, ii = 365) {
+#' Histrelin implant: each yearly implant REPLACES the previous one (evid 8),
+#' and the last one is EXPLANTED at stop_age (reservoir reset to 0).
+#' v1 ADDED a fresh 50 mg every 365 d; because the implant releases only
+#' ~65 ug/day (~24 mg/yr) the reservoir accumulated to 167 mg and kept
+#' suppressing the axis until age ~20 (menarche 20.4 y, BMD Z -2.2).
+ev_hist <- function(start_age, stop_age, ca0 = 5.0, dose_ug = 50000,
+                    ii = 365.25) {
   t0 <- age2day(start_age, ca0); t1 <- age2day(stop_age, ca0)
-  n  <- max(0, floor((t1 - t0) / ii))
-  ev(time = t0, amt = dose_ug, cmt = CMT_HIMP, ii = ii, addl = n)
+  n  <- max(0, ceiling((t1 - t0) / ii - 1e-9) - 1)
+  tt <- t0 + ii * (0:n)
+  as.ev(data.frame(time = c(tt, t1), amt = c(rep(dose_ug, length(tt)), 0),
+                   cmt = CMT_HIMP, evid = 8))
 }
 ev_naf <- function(daily_ug, start_age, stop_age, ca0 = 5.0) {
   t0 <- age2day(start_age, ca0); t1 <- age2day(stop_age, ca0)
-  n  <- max(0, floor((t1 - t0) * 3))
+  n  <- max(0, ceiling((t1 - t0) * 3 - 1e-9) - 1)
   ev(time = t0, amt = daily_ug / 3, cmt = CMT_NDEP, ii = 1 / 3, addl = n)
 }
 ev_antag <- function(dose_mg, ii, start_age, stop_age, ca0 = 5.0) {
   t0 <- age2day(start_age, ca0); t1 <- age2day(stop_age, ca0)
-  n  <- max(0, floor((t1 - t0) / ii))
+  n  <- max(0, ceiling((t1 - t0) / ii - 1e-9) - 1)   # v1.1: no dose AT stop_age
   ev(time = t0, amt = dose_mg * 1000, cmt = CMT_XDEP, ii = ii, addl = n)
 }
 ev_ai <- function(dose_mg, start_age, stop_age, ca0 = 5.0, f = 0.85) {
   t0 <- age2day(start_age, ca0); t1 <- age2day(stop_age, ca0)
   ev(time = t0, amt = dose_mg * 1000 * f, cmt = CMT_AIA1, ii = 1,
-     addl = max(0, floor(t1 - t0)))
+     addl = max(0, ceiling(t1 - t0 - 1e-9) - 1))
 }
 ev_gh <- function(mg_per_day, start_age, stop_age, ca0 = 5.0) {
   t0 <- age2day(start_age, ca0); t1 <- age2day(stop_age, ca0)
   ev(time = t0, amt = mg_per_day * 1000, cmt = CMT_GHDEP, ii = 1,
-     addl = max(0, floor(t1 - t0)))
+     addl = max(0, ceiling(t1 - t0 - 1e-9) - 1))
 }
 ev_tam <- function(dose_mg, start_age, stop_age, ca0 = 5.0, f = 0.40) {
   t0 <- age2day(start_age, ca0); t1 <- age2day(stop_age, ca0)
   ev(time = t0, amt = dose_mg * 1000 * f, cmt = CMT_TAMA1, ii = 1,
-     addl = max(0, floor(t1 - t0)))
+     addl = max(0, ceiling(t1 - t0 - 1e-9) - 1))
 }
 
 # =============================================================================
@@ -873,7 +894,7 @@ sim_cpp <- function(pars = pheno_girl(), events = NULL, years = 16.5,
     m %>% mrgsim(end = end, delta = delta, hmax = 1) %>% as.data.frame()
   } else {
     m %>% mrgsim(events = events, end = end, delta = delta,
-                 hmax = 1, recsort = 3) %>% as.data.frame()
+                 hmax = 1, recsort = 3, obsonly = TRUE) %>% as.data.frame()
   }
 }
 

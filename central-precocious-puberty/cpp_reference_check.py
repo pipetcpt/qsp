@@ -112,7 +112,7 @@ P = dict(
     # dBA/dCA == 1.0 by construction and any deviation is pathology.
     SCBA=1.00, M0=0.30, ME=0.55, KBA=25.0, HBA=1.30,
     MA=0.20, KAND=0.60, MI=0.45, KIG=300.0,
-    BAFUS=15.0, BAREF=5.0, XTRA=0.10,
+    BAFUS=15.0, BAREF=5.0, XTRA=0.10, GPEPS=1.0e-3,
     # prescribed NORMAL reference trajectories (sex-specific) used only as the
     # denominator of the bone-age rate and as the BMD age-reference
     E2N0=1.40, E2NA=54.0, E2NC=11.35, E2NH=11.0,         # girls
@@ -122,7 +122,8 @@ P = dict(
     # ---------------- target tissues --------------------------------------
     UTV0=1.20, KUT=10.00, KUTE=25.0, HUT=1.50, TAUUT=30.0,
     KBST=22.0, HBST=2.20, TAUBSTU=90.0, TAUBSTD=240.0,
-    KEND=0.030, KENDE=45.0, HEND=2.0, KENDO=0.010, ENDOBLEED=0.503,
+    KEND=0.010, KENDE=43.0, HEND=2.0, KENDO=0.0033,  # v1.1 (endometrial time scale x1/3)
+    ENDOBLEED=0.503,
     # ---------------- bone mass ------------------------------------------
     KZ=0.55, KBM=25.0, HBM=1.20, KCATCH=0.35, CAVD=0.0, KCAVD=0.30,
     # ---------------- body composition -----------------------------------
@@ -286,13 +287,13 @@ def rhs(t, y, p, ca0, want_aux=False):
 
     # ================= 7. Growth plate — the (-) arm, IRREVERSIBLE ===========
     GPc = np.clip(GPRES, 0.0, 1.0)
-    open_plate = GPc > 1e-6
+    open_plate = GPc / (GPc + p["GPEPS"])     # v1.1 smooth fusion gate (matches R)
     fE2gv = E2 ** p["HGV"] / (E2 ** p["HGV"] + p["KGV"] ** p["HGV"])
     fTgv = TESTO ** p["HTGV"] / (TESTO ** p["HTGV"] + p["KTGV"] ** p["HTGV"])
     GV = (p["GVBASE"] * (1.0 + p["GVSEXM"] * p["SEXM"])
           * GPc ** p["PGP"] * (IGF1 / p["IGFREF"]) ** p["PIGF"]
           * (1.0 + p["EE2GV"] * fE2gv + p["ETGV"] * fTgv))
-    GV = np.where(open_plate, GV, 0.0)
+    GV = GV * open_plate
     d[34] = GV / 365.25
 
     # ---- the maturation driver, and its NORMAL same-age reference value ----
@@ -324,11 +325,10 @@ def rhs(t, y, p, ca0, want_aux=False):
 
     fE_BA = fE(E2plate)
     dBA_yr = p["SCBA"] * Rmat / RmatN
-    dBA_yr = np.where(open_plate, dBA_yr, 0.0)
+    dBA_yr = dBA_yr * open_plate
     d[32] = dBA_yr / 365.25
-    d[33] = np.where(GPRES > 0.0,
-                     -(dBA_yr / 365.25) / (p["BAFUS"] - p["BAREF"])
-                     * (1.0 + p["XTRA"] * fE_BA), 0.0)
+    d[33] = (-(dBA_yr / 365.25) / (p["BAFUS"] - p["BAREF"])
+             * (1.0 + p["XTRA"] * fE_BA))
 
     # ================= 8. Target tissues =====================================
     E2t = E2 * (1.0 - TAMEFF)
@@ -426,7 +426,8 @@ def reg_trip(dose_mg, interval_d, start_d, stop_d):
                 bi=4, si=5, fburst=P["FBURSTT"])
 
 
-def reg_hist(start_d, stop_d, interval_d=365.0, dose_ug=50000.0):
+def reg_hist(start_d, stop_d, interval_d=365.25, dose_ug=50000.0):
+    # v1.1: yearly REPLACEMENT, last implant EXPLANTED at stop_d (see simulate)
     return dict(kind="implant", amt=dose_ug, interval=interval_d,
                 start=start_d, stop=stop_d, si=7)
 
@@ -489,7 +490,9 @@ def simulate(n=1, years=16.0, dt=0.25, p=None, regimens=(), ba0=5.0, ht0=108.0,
     j = 0
     for i in range(nstep + 1):
         for r in regs:
-            due = ((t >= r["next"] - 1e-9) & (t < r["stop_a"])
+            if r["kind"] == "implant":          # v1.1 explant at stop
+                y[7] = np.where(t >= r["stop_a"] - 1e-9, 0.0, y[7])
+            due = ((t >= r["next"] - 1e-9) & (t < r["stop_a"] - 1e-9)
                    & (t >= r["start_a"] - 1e-9))
             if np.any(due):
                 if r["kind"] == "depot":
