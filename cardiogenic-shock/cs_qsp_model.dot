@@ -5,10 +5,11 @@ digraph CardiogenicShock_QSP {
     // Hemodynamics, neurohormones, inflammation, microcirculation,
     // multi-organ failure, drug PK/PD (inotropes/vasopressors/MCS),
     // and clinical endpoints (SCAI A→E staging, 30-day mortality).
-    // 120+ nodes / 12 subgraph clusters
+    // v2 (2026-12-13 validation): edge signs corrected (arrowhead=tee = inhibition),
+    // trial numbers corrected, cluster 13 maps the 31 ODE states of cs_mrgsolve_model.R.
     // ===========================================================
 
-    graph [rankdir=LR, splines=true, overlap=false, fontname="Helvetica",
+    graph [rankdir=LR, newrank=true, splines=true, overlap=false, fontname="Helvetica",
            label="Cardiogenic Shock — QSP Mechanistic Map",
            labelloc="t", fontsize=22, bgcolor="#FAFAFA", pad=0.4, nodesep=0.35, ranksep=0.55];
     node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, margin="0.10,0.06"];
@@ -143,7 +144,7 @@ digraph CardiogenicShock_QSP {
     subgraph cluster_drugs {
         label="⑩ 약물 PK / PD (Inotropes · Vasopressors · MCS)";
         style="rounded,filled"; color="#212121"; fillcolor="#F5F5F5"; fontsize=14;
-        NE_drug [label="노르에피네프린\n(α1·β1, 1차 vasopressor)\nKd_α1≈8 nM", fillcolor="#FFCC80"];
+        NE_drug [label="노르에피네프린\n(α1 ≫ β1, 1차 vasopressor)\nt½ 2–7 min", fillcolor="#FFCC80"];
         Epi_drug [label="에피네프린\n(α·β1·β2)\n2차 또는 anaphylaxis", fillcolor="#FFCC80"];
         DA_drug [label="도파민\n(저용량 D1, 고용량 α)\nSOAP-II 불량", fillcolor="#FFCC80"];
         Dobu [label="도부타민\n(β1>β2 작용제)\n2.5-20 µg/kg/min", fillcolor="#FFCC80"];
@@ -152,13 +153,13 @@ digraph CardiogenicShock_QSP {
         AVP_drug [label="바소프레신\n(V1aR, 0.03 U/min)", fillcolor="#FFCC80"];
         DigOmec [label="오메캄티브 메카르빌\n심근 미오신 활성제", fillcolor="#FFCC80"];
         IABP [label="대동맥 내 풍선펌프\n(IABP-SHOCK II: ns)", fillcolor="#A5D6A7"];
-        Impella [label="Impella CP/5.0\n경피적 LV 보조\n(DanGer Shock 2024 +↓사망)", fillcolor="#A5D6A7"];
+        Impella [label="Impella CP\n경피적 LV 보조\n(DanGer Shock: 180일 사망 58.5→45.8%)", fillcolor="#A5D6A7"];
         ECMO [label="VA-ECMO\n(ECLS-SHOCK 2023: ns)", fillcolor="#A5D6A7"];
         LVAD [label="장기 LVAD/심장이식", fillcolor="#A5D6A7"];
         Furosemide [label="푸로세마이드\n(부종·울혈)", fillcolor="#FFCC80"];
         Bicarb [label="중탄산나트륨\n(중증 산증)", fillcolor="#FFCC80"];
         TLowering [label="목표체온 조절(33-36°C)\n(out-of-hospital arrest)", fillcolor="#A5D6A7"];
-        Revasc [label="긴급 재관류\n(PCI · CABG)\nSHOCK trial 30% RRR 6yr", fillcolor="#A5D6A7"];
+        Revasc [label="긴급 재관류\n(PCI · CABG)\nSHOCK: 6년 생존 32.8 vs 19.6%", fillcolor="#A5D6A7"];
     }
 
     // ---------- 11. Drug Concentrations / Receptors ----------
@@ -186,7 +187,7 @@ digraph CardiogenicShock_QSP {
         label="⑫ 임상 지표 / 예후 (Clinical Endpoints)";
         style="rounded,filled"; color="#3E2723"; fillcolor="#EFEBE9"; fontsize=14;
         SCAI [label="SCAI Stage A → E\n(2022 update)", fillcolor="#D7CCC8"];
-        Mort30 [label="30일 사망률\n(SCAI E 67%, B 5%)", fillcolor="#D7CCC8"];
+        Mort30 [label="30일 사망률\n(병원 사망 SCAI B 7.1% → E 67%)", fillcolor="#D7CCC8"];
         IHM [label="원내 사망률\n(전체 ≈ 40-50%)", fillcolor="#D7CCC8"];
         CSWS [label="CardShock Risk Score\n(7 var, AUC 0.81)", fillcolor="#D7CCC8"];
         IABPSHOCKII [label="IABP-SHOCK II 점수\n(6 var)", fillcolor="#D7CCC8"];
@@ -195,6 +196,38 @@ digraph CardiogenicShock_QSP {
         Days_VPress [label="혈관수축제 무사용일\n(vasoactive-free days)", fillcolor="#D7CCC8"];
         ICU_Mort [label="ICU 체류·재원기간", fillcolor="#D7CCC8"];
     }
+
+
+    // ---------- 13. ODE states of the v2 model ----------
+    subgraph cluster_ode {
+        label="⑬ v2 ODE 상태변수 (cs_mrgsolve_model.R · 31 states, hours)";
+        style="rounded,filled"; color="#263238"; fillcolor="#ECEFF1"; fontsize=14;
+        node [fillcolor="#CFD8DC", fontsize=9];
+        X_PK   [label="PK (9): NE · EPI · DOB · DA · MIL\nLEV · OR-1855(gut) · OR-1896 · AVP"];
+        X_VOL  [label="순환 용적 (4): VSA · VSV · VPA · VPV\n→ MAP · CVP · mPAP · PCWP"];
+        X_PV   [label="심실 ESPVR/EDPVR (algebraic)\nEes = Ees_n · FUNC² · (1+INO)"];
+        X_REG  [label="VREG: 승압제 MAP 목표 적정"];
+        X_NH   [label="SNS · RAAS · DES(β1 탈감작)"];
+        X_MYO  [label="INF · ISCC · ISCR · STN · NEC\n(괴사·폐색 허혈·원격 허혈·기절)"];
+        X_INF  [label="IL6 · NOS"];
+        X_ORG  [label="LAC · AKI · CR · LIV · ALT"];
+        X_HAZ  [label="CUMNET · CUMH (사망 위험)"];
+        X_PK -> X_PV [label="β1/PDE3/Ca"];
+        X_PK -> X_VOL [label="α1/V1/β2 → SVR"];
+        X_MYO -> X_PV [label="FUNC"];
+        X_PV -> X_VOL [label="QL · QR"];
+        X_VOL -> X_NH [label="baroreflex"];
+        X_NH -> X_PV; X_NH -> X_VOL;
+        X_VOL -> X_MYO [label="CPP vs demand (ρ)"];
+        X_MYO -> X_INF; X_INF -> X_VOL [label="NO → SVR↓", arrowhead=tee, color="#C62828"];
+        X_VOL -> X_ORG [label="DO2 · RPP"];
+        X_ORG -> X_HAZ; X_REG -> X_PK;
+    }
+    Necrosis -> X_MYO [style=dotted, color="#78909C", arrowhead=none];
+    MAP_drop -> X_VOL [style=dotted, color="#78909C", arrowhead=none];
+    Lactate_up -> X_ORG [style=dotted, color="#78909C", arrowhead=none];
+    IL6 -> X_INF [style=dotted, color="#78909C", arrowhead=none];
+    Beta1_down -> X_NH [style=dotted, color="#78909C", arrowhead=none];
 
     // ============= EDGES =============
 
@@ -238,7 +271,7 @@ digraph CardiogenicShock_QSP {
     TissuePerf -> Lactate_up;
     CO_drop -> SvO2 [label="venous extraction"];
     MAP_drop -> UrineOut;
-    SVR_init -> MAP_drop [label="initial compensation"];
+    SVR_init -> MAP_drop [label="initial compensation", arrowhead=tee, color="#C62828"];
     SVR_late -> MAP_drop [style=dashed, label="vasoplegia"];
     NO_excess -> SVR_late;
 
@@ -246,13 +279,12 @@ digraph CardiogenicShock_QSP {
     MAP_drop -> SNS [label="baroreflex"];
     SNS -> Epi;
     SNS -> RAAS;
-    SNS -> NE_drug [style=invis];   // anchor
     RAAS -> SVR_init;
     SNS -> Beta1_down;
     Beta1_down -> cAMP_loss;
     LVEDP_up -> BNP_NT;
     SNS -> Cortisol;
-    AVP -> SVR_late [style=dashed];
+    AVP -> SVR_late [style=dashed, label="relative deficiency", arrowhead=tee, color="#C62828"];
 
     // 6) Inflammation
     Necrosis -> DAMP;
@@ -267,7 +299,7 @@ digraph CardiogenicShock_QSP {
     Glycocalyx -> CapLeak;
     CapLeak -> TissuePerf;
     Complement -> Endothel;
-    IL10 -> Endothel [style=dashed, label="immunosuppression"];
+    IL10 -> Endothel [style=dashed, label="anti-inflammatory", arrowhead=tee, color="#C62828"];
 
     // 7) Microcirculation
     TissuePerf -> MicroFlow;
@@ -306,46 +338,48 @@ digraph CardiogenicShock_QSP {
     Beta1R -> Gs;
     Gs -> cAMP_card;
     cAMP_card -> Ca_handling [label="PKA"];
-    Ca_handling -> LV_Contract [label="inotropy↑"];
+    Ca_handling -> LV_Contract [label="inotropy↑", arrowhead=tee, color="#C62828"];
     Epi_drug -> Beta1R;
     Epi_drug -> Beta2R [label="β2"];
     Beta2R -> Gs;
-    Beta2R -> SVR_init [style=dashed, label="vasodilation"];
+    Beta2R -> SVR_init [style=dashed, label="vasodilation", arrowhead=tee, color="#C62828"];
     Dobu -> Beta1R;
     Dobu -> Beta2R [label="β2 minor"];
     DA_drug -> D1R [label="low dose"];
     DA_drug -> Alpha1R [label="high dose"];
-    D1R -> SVR_init [style=dashed, label="renal vasodil"];
-    Mil -> PDE3 [label="IC50≈0.3µM"];
-    PDE3 -> cAMP_card [style=dashed, label="degrades"];
+    D1R -> SVR_init [style=dashed, label="renal vasodil", arrowhead=tee, color="#C62828"];
+    Mil -> PDE3 [label="inhibits (100–300 ng/mL)", arrowhead=tee, color="#C62828"];
+    PDE3 -> cAMP_card [style=dashed, label="degrades", arrowhead=tee, color="#C62828"];
     Mil -> cAMP_card [label="cAMP↑"];
     Levo -> TnC [label="Ca-sensitization"];
-    TnC -> LV_Contract;
+    TnC -> LV_Contract [label="Ca²⁺ sensitisation", arrowhead=tee, color="#C62828"];
     Levo -> K_ATP [label="opens"];
-    K_ATP -> SVR_init [style=dashed, label="vasodilate"];
+    K_ATP -> SVR_init [style=dashed, label="vasodilate", arrowhead=tee, color="#C62828"];
     AVP_drug -> V1aR [label="agonist"];
     V1aR -> SVR_init;
-    DigOmec -> LV_Contract [label="cardiac myosin"];
-    eNOS -> NO_excess [style=dashed, color="#555"];
+    DigOmec -> LV_Contract [label="cardiac myosin (not tested in CS)", arrowhead=tee, color="#C62828"];
+    eNOS -> NO_excess [style=dashed, color="#555555"];
 
     // MCS
-    IABP -> CO_drop [style=dashed, label="diastolic augment 10-15%"];
-    Impella -> CO_drop [label="2.5-5.5 L/min unload"];
-    Impella -> LVEDP_up [style=dashed, label="LV unloading"];
-    ECMO -> CO_drop [label="3-7 L/min support"];
+    IABP -> CO_drop [style=dashed, label="afterload ↓, +0.3–0.5 L/min", arrowhead=tee, color="#C62828"];
+    IABP -> SubendoIsch [style=dashed, label="diastolic augmentation", arrowhead=tee, color="#C62828"];
+    Impella -> CO_drop [label="3–3.7 L/min (CP)", arrowhead=tee, color="#C62828"];
+    Impella -> LVEDP_up [style=dashed, label="LV unloading", arrowhead=tee, color="#C62828"];
+    Impella -> AKI [style=dashed, label="haemolysis (RRT 41.9 vs 26.7%)"];
+    ECMO -> CO_drop [label="3–4 L/min support", arrowhead=tee, color="#C62828"];
+    ECMO -> WallStress [style=dashed, label="retrograde afterload"];
     ECMO -> LVEDP_up [style=dashed, label="LV distension risk"];
-    LVAD -> LV_Contract [label="long-term support"];
-    Revasc -> Necrosis [style=dashed, label="myocardial salvage"];
+    LVAD -> CO_drop [label="long-term support", arrowhead=tee, color="#C62828"];
+    Revasc -> Necrosis [style=dashed, label="myocardial salvage", arrowhead=tee, color="#C62828"];
 
     // Adjuncts
-    Furosemide -> LVEDP_up [style=dashed, label="preload reduction"];
-    Bicarb -> H_acid [style=dashed];
-    TLowering -> MyoO2Demand [style=dashed, label="↓demand"];
+    Furosemide -> LVEDP_up [style=dashed, label="preload reduction", arrowhead=tee, color="#C62828"];
+    Bicarb -> H_acid [style=dashed, arrowhead=tee, color="#C62828"];
+    TLowering -> EncephCNS [style=dashed, label="neuroprotection", arrowhead=tee, color="#C62828"];
 
     // 11) Clinical endpoints
     SV_drop -> SCAI;
     Lactate_up -> SCAI;
-    MOFnode [shape=point, style=invis];   // junction
     AKI -> SCAI;
     EncephCNS -> SCAI;
     SCAI -> Mort30 [label="strong predictor"];
@@ -353,16 +387,16 @@ digraph CardiogenicShock_QSP {
     CSWS -> Mort30;
     IABPSHOCKII -> Mort30;
     Revasc -> LV_RecovEF [label="early reperfusion"];
-    Impella -> Mort30 [style=dashed, label="DanGer 2024 ↓26→18% (HR 0.74)"];
+    Impella -> Mort30 [style=dashed, label="DanGer: HR 0.74 (180 d)", arrowhead=tee, color="#C62828"];
     ECMO -> Mort30 [style=dashed, label="ECLS-SHOCK ns"];
-    NE_drug -> Mort30 [style=dashed, label="standard 1st-line"];
+    NE_drug -> MAP_drop [style=dashed, label="restores MAP", arrowhead=tee, color="#C62828"];
     LV_RecovEF -> QoL;
     Days_VPress -> ICU_Mort;
 
     // Cross-links (vicious cycles)
     Lactate_up -> Beta1_down [style=dashed];
-    H_acid -> NE_drug [style=dashed, label="↓α1 responsiveness"];
-    NO_excess -> Beta1R [style=dashed, label="desensitization"];
+    H_acid -> Alpha1R [style=dashed, label="↓α1 responsiveness", arrowhead=tee, color="#C62828"];
+    NO_excess -> Beta1R [style=dashed, label="desensitization", arrowhead=tee, color="#C62828"];
     DAMP -> SVR_late [label="vasoplegia"];
 
     // Layout hints

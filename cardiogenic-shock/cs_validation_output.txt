@@ -1,0 +1,75 @@
+
+== Structural
+[structural] PASS healthy subject is a fixed point (720 h, rel. drift)           model 0                      target < 1e-8
+[structural] PASS healthy haemodynamics: CO / MAP / EF / CPO                     model 5.0 / 90 / 0.57 / 1.00 W target 5.0 / 90 / 0.55-0.65 / ~1.0 W
+[structural] PASS volume conservation incl. ECMO/Impella (max |error|, L)        model 4.4e-11                target < 1e-6
+[structural] PASS all 12 scenarios run 30 days; no negative states               model -3.6e-21               target >= -1e-9
+[structural] PASS ODE states                                                     model 31                     target >= 15
+[structural] PASS LV loss at which shock (CI<2.2, lactate>2) appears             model 0.47                   target ~0.40 (Page 1971)
+
+== Device haemodynamics (fixed volume, 1 h after start)
+[device] PASS IABP: forward flow gain (L/min)                                model +0.28                  target +0.3 to +0.5 (Burkhoff 2015)
+[device] PASS Impella CP: PCWP fall, native SV fall, LVEDV fall              model -6.0 mmHg, -28 mL, -8 mL target all negative (LV unloading)
+[device] PASS Impella CP: pump flow at operating point (L/min)               model 3.28                   target 3.0-3.7
+[device] PASS VA-ECMO: LV afterload -> native SV fall, LVEDV & PCWP rise     model -23 mL, +5 mL, +4.3 mmHg target SV down, EDV up, PCWP up (LV distension)
+
+== PK
+[PK] PASS norepinephrine t1/2 (min)                                      model 2.4                    target 2.0-6.8 (Beloeil 2005)
+[PK] PASS dobutamine CL (L/min/m2) and t1/2 (min)                        model 2.35 / 2.4             target 2.35 / 2.37 (Kates & Leier 1978)
+[PK] PASS milrinone t1/2, normal renal function (h)                      model 2.03                   target ~2.3 (label, HF)
+[fitted] PASS milrinone Css in renal impairment (GFR 53 / 20 mL/min)         model 269 / 267 ng/mL        target 239 +/- 71 / 269 +/- 32 (Woolfrey 1995)
+[PK] PASS levosimendan t1/2 (h)                                          model 0.96                   target ~1 (Antila 2007)
+[PK] PASS OR-1896 peak after end of 24-h infusion (h) / terminal t1/2 (h) model 33 / 81                target ~48 (2 d) / 81 +/- 28 (Antila 2004, 2007)
+[PK] PASS vasopressin t1/2 (min) / Css at 0.03 U/min (pg/mL)             model 12 / 100               target 10-20 / order 100 (Holmes 2001)
+
+== Fitted (independent population)
+[fitted] PASS reference population median baseline lactate                   model 3.92                   target 4.0
+[fitted] PASS IABP-SHOCK II control 30-day mortality                         model 41.5 %                 target 41.3 %
+[fitted] PASS IABP-SHOCK II control 12-month mortality                       model 51.5 %                 target 51.4 %
+[fitted] PASS ECLS-SHOCK population median baseline lactate                  model 6.57                   target 6.8
+
+== Held-out virtual trials
+reference population at randomisation: MAP 72, CI 1.44, PCWP 28, HR 86, EF 0.20, CPO 0.46 W (medians)
+[held-out] MISS baseline CI / PCWP (reference population, medians)             model 1.44 / 28              target CI 1.6-2.2 / PCWP 20-28 (SHOCK, Forrester IV)
+[held-out] MISS IABP-SHOCK II IABP 30-day mortality / RR                       model 33.4 % / 0.81          target 39.7 % / 0.96 (0.79-1.17)
+[held-out] PASS IABP-SHOCK II 12-month RR                                      model 0.87                   target 1.01 (0.86-1.18)
+[held-out] MISS IABP-SHOCK II: no difference in lactate at 24 h                model 1.23 vs 2.20           target no significant difference
+[held-out] PASS SHOCK ERV 30-day mortality                                     model 41.9 %                 target 46.7 %
+[held-out] MISS SHOCK IMS 30-day mortality                                     model 65.3 %                 target 56.0 %
+[held-out] PASS SHOCK 6-month mortality ERV / IMS (difference)                 model 48.0 % / 69.3 % (-21.3) target 50.3 % / 63.1 % (-12.8)
+[held-out] MISS SHOCK 6-year survival ERV / IMS                                model 23.9 % / 13.3 %        target 32.8 % / 19.6 %
+[held-out] MISS SHOCK annual death rate in survivors ERV / IMS                 model 14.0 % / 15.0 %        target 8.3 % / 14.3 % (hospital survivors)
+[held-out] MISS ECLS-SHOCK control 30-day mortality                            model 62.3 %                 target 49.0 %
+[held-out] MISS ECLS-SHOCK ECLS 30-day mortality / RR                          model 60.0 % / 0.96          target 47.8 % / 0.98 (0.80-1.19)
+DanGer eligible: 551 of 800 screened
+[held-out] MISS DanGer Shock standard care 180-day mortality                   model 49.8 %                 target 58.5 %
+[held-out] PASS DanGer Shock Impella 180-day mortality / HR                    model 43.0 % / 0.82          target 45.8 % / 0.74 (0.55-0.99)
+[held-out] MISS DanGer Shock: more severe AKI with Impella (RRT 41.9 vs 26.7 %) model AKI30 0.16 vs 0.22     target higher with Impella
+[held-out] PASS DOREMI milrinone vs dobutamine death RR                        model 0.88 (31.1 % vs 35.5 %) target 0.85 (0.60-1.21); 37 % vs 43 %
+OptimaCC subgroup: 194 of 400 patients vasopressor-dependent
+[held-out] PASS OptimaCC: HR at 24 h higher with epinephrine                   model +7.2 bpm               target higher (p<0.0001)
+[held-out] MISS OptimaCC: lactate at 24 h higher with epinephrine              model -0.72 mmol/L           target higher (p<0.0001)
+[held-out] PASS OptimaCC: cardiac index at 24 h similar                        model +0.17                  target similar (p=0.43)
+[held-out] MISS OptimaCC: refractory shock more frequent with epinephrine      model 88.7 % vs 87.1 %       target 37 % vs 7 %
+[held-out] MISS Levy 2011: lactate change 0-6 h, epinephrine vs NE-dobutamine  model +7.08 vs +7.36         target rise vs fall
+[held-out] MISS SOAP II CS subgroup: 28-day mortality higher with dopamine     model 42.1 % vs 42.4 %       target higher (p=0.03)
+# A tibble: 3 x 3
+     st     n  mort
+  <dbl> <int> <dbl>
+1     3   235 0.258
+2     4    50 0.407
+3     5   115 0.741
+[held-out] PASS SCAI stage gradient C < D < E (30-day mortality)               model 25.8 % / 40.7 % / 74.1 % target 12.4 / 40.4 / 67.0 % (CICU, Jentzer 2019)
+[held-out] PASS lactate at 8 h >= 3.1: 30-day mortality ratio                  model 3.42                   target HR 2.89 (2.10-3.97)
+[held-out] PASS IL-6 >= 200 pg/mL on day 1: mortality ratio                    model 3.78 (34.0 % of patients) target higher mortality (HR 1.42 per 50 pg/mL)
+
+== Summary
+# A tibble: 5 x 3
+  group       pass     n
+  <chr>      <int> <int>
+1 PK             6     6
+2 device         4     4
+3 fitted         5     5
+4 held-out      10    24
+5 structural     6     6
+TOTAL 31 / 45

@@ -1,215 +1,261 @@
 # =============================================================================
-# Cardiogenic Shock — Shiny dashboard for the QSP / mrgsolve model
-# -----------------------------------------------------------------------------
-# Interactive comparison of inotrope / vasopressor / MCS strategies with
-# SCAI-stage stratification, hemodynamic trajectories, MOF biomarkers,
-# mortality survival curves and sensitivity sweeps.
+# Cardiogenic Shock QSP v2 — Shiny dashboard
+#   shiny::runApp("cs_shiny_app.R")      (run from cardiogenic-shock/)
+# Sources the validated model (cs_mrgsolve_model.R) and trial layer (cs_trials.R).
+# Packages: shiny, mrgsolve, dplyr, ggplot2, tidyr.
 # =============================================================================
+suppressPackageStartupMessages({
+  library(shiny); library(mrgsolve); library(dplyr); library(ggplot2); library(tidyr)
+})
+source("cs_mrgsolve_model.R")
+source("cs_trials.R")
 
-library(shiny)
-library(mrgsolve)
-library(dplyr)
-library(tibble)
-library(tidyr)
-library(ggplot2)
-library(scales)
-library(DT)
+FIT <- if (file.exists("cs_fit.csv")) read.csv("cs_fit.csv") else NULL
+MOD <- build_cs() %>% update(maxsteps = 50000)
+if (!is.null(FIT)) MOD <- param(MOD, hS = FIT$value[FIT$parameter == "hS"], hL = FIT$value[FIT$parameter == "hL"])
+CAL <- if (file.exists("cs_calibration.csv")) read.csv("cs_calibration.csv") else NULL
 
-source("cs_mrgsolve_model.R")  # loads `build_cs()` + `run_cs_scenarios()`
+theme_set(theme_bw(base_size = 13))
+pal <- c("#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e", "#e6ab02",
+         "#a6761d", "#666666", "#1f78b4", "#b2df8a", "#fb9a99", "#cab2d6")
 
-CS_MOD <- tryCatch(build_cs(), error = function(e) NULL)
+# Build the parameter list for the custom regimen from the inputs.
+regimen <- function(input) {
+  p <- list(T_PCI = if (input$pci) input$tpci else 1e6,
+            TITR = as.numeric(input$press), MAPtgt = input$maptgt, FCTRL = as.numeric(input$fctrl),
+            DOB_inf = 0, MIL_inf = 0, LEV_inf = 0, DA_inf = 0, AVP_inf = 0, T_INO = input$tino,
+            IABP = 0, IMP = 0, ECMO = 0, T_DEV = input$tdev)
+  if (input$ino == "dob") p$DOB_inf <- input$dob
+  if (input$ino == "mil") p$MIL_inf <- input$mil
+  if (input$ino == "lev") { p$LEV_inf <- input$lev; p$T_LEV <- 24 }
+  if (input$avp) p$AVP_inf <- 0.03
+  if (input$dev != "none") p[[input$dev]] <- 1
+  p
+}
 
-# ----------------------------------------------------------------- UI ---------
 ui <- fluidPage(
-  titlePanel("Cardiogenic Shock — QSP Dashboard"),
-  tags$style(HTML(".well{background-color:#fafafa;}")),
-
+  titlePanel("Cardiogenic shock after AMI — QSP model v2"),
   sidebarLayout(
-    sidebarPanel(
-      width = 3,
-      h4("Patient profile"),
-      sliderInput("LVEF0", "Baseline LVEF",
-                  min = 0.10, max = 0.45, value = 0.22, step = 0.01),
-      sliderInput("MAP0",  "Baseline MAP (mmHg)",
-                  min = 45,   max = 80,   value = 62,   step = 1),
-      sliderInput("LAC0",  "Baseline lactate (mmol/L)",
-                  min = 1.5,  max = 12,   value = 4.0,  step = 0.1),
-      sliderInput("CO0",   "Baseline CO (L/min)",
-                  min = 1.0,  max = 3.5,  value = 2.0,  step = 0.1),
-      sliderInput("PCWP0", "Baseline PCWP (mmHg)",
-                  min = 12,   max = 35,   value = 24,   step = 1),
-      sliderInput("BW",    "Body weight (kg)",
-                  min = 50,   max = 110,  value = 75,   step = 1),
-
-      hr(),
-      h4("Drug doses"),
-      sliderInput("NE_inf",   "Norepinephrine (µg/min)",  0,  0.5,  0.10, step = 0.01),
-      sliderInput("EPI_inf",  "Epinephrine    (µg/min)",  0,  0.5,  0.00, step = 0.01),
-      sliderInput("DOBU_inf", "Dobutamine (µg/kg/min)",   0,   20,    5,   step = 0.5),
-      sliderInput("DA_inf",   "Dopamine   (µg/kg/min)",   0,   20,    0,   step = 0.5),
-      sliderInput("MIL_inf",  "Milrinone  (µg/kg/min)",   0,  0.75,  0.00, step = 0.05),
-      sliderInput("LEVO_inf", "Levosimendan (µg/kg/min)", 0,  0.20,  0.00, step = 0.01),
-      sliderInput("VAS_inf",  "Vasopressin (U/min)",      0,  0.06,  0.00, step = 0.005),
-
-      hr(),
-      h4("Mechanical circulatory support"),
-      checkboxInput("IABP_ON",    "IABP",    FALSE),
-      checkboxInput("Impella_ON", "Impella CP", FALSE),
-      checkboxInput("ECMO_ON",    "VA-ECMO", FALSE),
-
-      hr(),
-      sliderInput("Tend", "Simulation horizon (hours)", 24, 168, 72, step = 6),
-      actionButton("go", "Run simulation", class = "btn-primary btn-block")
+    sidebarPanel(width = 3,
+      h4("Patient at randomisation"),
+      sliderInput("inf", "Necrotic LV fraction", 0.20, 0.55, 0.36, 0.01),
+      sliderInput("iscc", "Jeopardised (salvageable) culprit myocardium", 0, 0.25, 0.12, 0.01),
+      sliderInput("dv", "Extra stressed volume (L)", 0, 2, 0.8, 0.1),
+      sliderInput("cfr", "Remote coronary flow reserve", 1.2, 3.5, 2.0, 0.1),
+      sliderInput("rvinf", "RV infarct fraction", 0, 0.5, 0, 0.05),
+      sliderInput("hb", "Haemoglobin (g/dL)", 8, 16, 12, 0.5),
+      checkboxInput("ca", "Comatose after cardiac arrest", FALSE),
+      hr(), h4("Treatment"),
+      checkboxInput("pci", "Culprit PCI", TRUE),
+      sliderInput("tpci", "PCI time after randomisation (h)", 0, 24, 1, 0.5),
+      selectInput("press", "Vasopressor titrated to MAP target",
+                  c("None" = 0, "Norepinephrine" = 1, "Epinephrine" = 2, "Dopamine" = 3), 1),
+      sliderInput("maptgt", "MAP target (mmHg)", 55, 80, 65, 1),
+      selectInput("ino", "Inotrope", c("None" = "none", "Dobutamine" = "dob", "Milrinone" = "mil",
+                                       "Levosimendan (24 h)" = "lev"), "dob"),
+      sliderInput("dob", "Dobutamine (µg/kg/min)", 0, 20, 5, 0.5),
+      sliderInput("mil", "Milrinone (µg/kg/min)", 0, 0.75, 0.375, 0.025),
+      sliderInput("lev", "Levosimendan (µg/kg/min)", 0, 0.2, 0.1, 0.01),
+      sliderInput("tino", "Inotrope duration (h)", 6, 168, 72, 6),
+      checkboxInput("avp", "Add vasopressin 0.03 U/min", FALSE),
+      selectInput("dev", "Mechanical support", c("None" = "none", "IABP" = "IABP", "Impella CP" = "IMP",
+                                                 "VA-ECMO" = "ECMO"), "none"),
+      sliderInput("tdev", "Device duration (h)", 12, 168, 72, 6),
+      checkboxInput("fctrl", "ICU fluid management (PCWP 18)", TRUE),
+      sliderInput("days", "Simulation length (days)", 1, 30, 7, 1)
     ),
-
-    mainPanel(
-      tabsetPanel(
-        id = "tabs",
-        tabPanel("① Patient profile",
-                 br(),
-                 h4("SCAI staging snapshot"),
-                 verbatimTextOutput("scai_text"),
-                 plotOutput("scai_plot", height = 320),
-                 helpText("SCAI Stage 1-A · 2-B(beginning) · 3-C(classic) · 4-D(deteriorating) · 5-E(extremis)")),
-        tabPanel("② Drug PK",
-                 br(),
-                 plotOutput("pk_plot", height = 460),
-                 helpText("Plasma concentrations of administered agents.")),
-        tabPanel("③ Hemodynamic PD",
-                 br(),
-                 plotOutput("hd_plot", height = 520),
-                 helpText("MAP / CO / SVR / PCWP / HR / SvO2 over time.")),
-        tabPanel("④ Clinical endpoints",
-                 br(),
-                 plotOutput("ep_plot", height = 460),
-                 plotOutput("survival_plot", height = 280),
-                 helpText("Lactate clearance, urine output, creatinine, ALT and survival probability.")),
-        tabPanel("⑤ Scenario comparison",
-                 br(),
-                 plotOutput("scen_panel", height = 720),
-                 DT::dataTableOutput("scen_table"),
-                 helpText("Pre-specified strategies (NE+Dobu vs NE+Mil vs Levosimendan vs MCS arms).")),
-        tabPanel("⑥ Biomarkers / inflammation",
-                 br(),
-                 plotOutput("bio_plot", height = 520),
-                 helpText("NO surge (vasoplegia), TNF-α, DAMP, RAAS, SNS dynamics."))
+    mainPanel(width = 9,
+      tabsetPanel(id = "tabs",
+        tabPanel("Patient profile",
+                 h4("State at randomisation (after 6 h of reflex adaptation)"),
+                 tableOutput("ptab"), plotOutput("p_scai", height = 300)),
+        tabPanel("PK",
+                 plotOutput("p_pk", height = 450), tableOutput("pk_tab")),
+        tabPanel("Haemodynamics",
+                 plotOutput("p_hemo", height = 560)),
+        tabPanel("PV relations",
+                 helpText("LV end-systolic and end-diastolic pressure–volume relations at randomisation and at the end of the run; points are the operating end-diastolic and end-systolic states."),
+                 plotOutput("p_pv", height = 450)),
+        tabPanel("Clinical endpoints",
+                 plotOutput("p_clin", height = 500), tableOutput("clin_tab")),
+        tabPanel("Myocardium",
+                 plotOutput("p_myo", height = 420)),
+        tabPanel("Scenario comparison",
+                 plotOutput("p_cmp", height = 560), tableOutput("cmp_tab")),
+        tabPanel("Biomarkers",
+                 plotOutput("p_bio", height = 500), tableOutput("bio_tab")),
+        tabPanel("Virtual trial",
+                 fluidRow(
+                   column(4, selectInput("trial", "Trial", c("IABP-SHOCK II" = "iabp", "DanGer Shock" = "imp",
+                                                             "ECLS-SHOCK" = "ecmo", "DOREMI" = "doremi"))),
+                   column(4, numericInput("ntr", "Patients per arm", 60, 20, 400, 10)),
+                   column(4, actionButton("go", "Run trial"))),
+                 plotOutput("p_trial", height = 380), tableOutput("trial_tab")),
+        tabPanel("Validation",
+                 helpText("Checks from cs_validation.R (independent population, seed 2026)."),
+                 tableOutput("fit_tab"), tableOutput("cal_tab"))
       )
     )
   )
 )
 
-# --------------------------------------------------------------- Server -------
 server <- function(input, output, session) {
-  simData <- eventReactive(input$go, {
-    req(CS_MOD)
-    pars <- list(
-      LVEF0 = input$LVEF0, MAP0 = input$MAP0, LAC0 = input$LAC0,
-      CO0 = input$CO0, PCWP0 = input$PCWP0, BW = input$BW,
-      NE_inf = input$NE_inf, EPI_inf = input$EPI_inf,
-      DOBU_inf = input$DOBU_inf, DA_inf = input$DA_inf,
-      MIL_inf = input$MIL_inf, LEVO_inf = input$LEVO_inf,
-      VAS_inf = input$VAS_inf,
-      IABP_ON = as.integer(input$IABP_ON),
-      Impella_ON = as.integer(input$Impella_ON),
-      ECMO_ON = as.integer(input$ECMO_ON)
-    )
-    CS_MOD %>% param(pars) %>%
-      mrgsim(end = input$Tend, delta = 0.2) %>% as_tibble()
+  pt <- reactive(cs_patient(INF0 = input$inf, ISCC0 = input$iscc, dV = input$dv, CFR = input$cfr,
+                            Hb = input$hb, CA = as.numeric(input$ca), RVINF = input$rvinf))
+  sim <- reactive({
+    p <- regimen(input)
+    cs_scenarios$custom <<- c(list(label = "custom"), p)
+    run_cs(MOD, "custom", pt(), end = 24 * input$days, delta = 0.5)
+  })
+  base <- reactive(sim() %>% filter(time == 0))
+
+  output$ptab <- renderTable({
+    b <- base()
+    data.frame(Variable = c("MAP (mmHg)", "Cardiac index (L/min/m2)", "PCWP (mmHg)", "CVP (mmHg)", "HR (bpm)",
+                            "LVEF", "Cardiac power output (W)", "SVR (dyn·s/cm5)", "Lactate (mmol/L)", "SvO2",
+                            "Creatinine (mg/dL)", "SCAI stage (proxy)"),
+               Value = c(sprintf("%.0f", b$MAP), sprintf("%.2f", b$CI), sprintf("%.0f", b$PCWP), sprintf("%.0f", b$CVP),
+                         sprintf("%.0f", b$HR), sprintf("%.2f", b$EF), sprintf("%.2f", b$CPO), sprintf("%.0f", b$SVRdyn),
+                         sprintf("%.1f", b$LAC), sprintf("%.2f", b$SvO2), sprintf("%.2f", b$CR), LETTERS[b$SCAI]))
+  })
+  output$p_scai <- renderPlot({
+    ggplot(sim(), aes(time / 24, SCAI)) + geom_step(colour = "#d95f02", linewidth = 1) +
+      scale_y_continuous(breaks = 1:5, labels = LETTERS[1:5], limits = c(1, 5)) +
+      labs(x = "Day", y = "SCAI stage (proxy)")
   })
 
-  scenData <- eventReactive(input$go, {
-    req(CS_MOD)
-    run_cs_scenarios(end = input$Tend)
+  output$p_pk <- renderPlot({
+    d <- sim() %>% select(time, `NE (ng/mL)` = C_NE, `EPI (ng/mL)` = C_EPI, `Dobutamine (ng/mL)` = C_DOB,
+                          `Dopamine (ng/mL)` = C_DA, `Milrinone (ng/mL)` = C_MIL, `Levosimendan (ng/mL)` = C_LEV,
+                          `OR-1896 (ng/mL)` = C_OR, `Vasopressin (pg/mL)` = C_AVP) %>%
+      pivot_longer(-time) %>% group_by(name) %>% filter(max(value) > 1e-6)
+    if (nrow(d) == 0) return(ggplot() + annotate("text", 0, 0, label = "No drug selected") + theme_void())
+    ggplot(d, aes(time, value)) + geom_line(colour = "#1b9e77", linewidth = 0.9) +
+      facet_wrap(~name, scales = "free_y") + labs(x = "Hours after randomisation", y = NULL)
+  })
+  output$pk_tab <- renderTable({
+    s <- sim()
+    data.frame(Drug = c("Titrated vasopressor dose at 24 h (µg/kg/min)", "Milrinone at 24 h (ng/mL)",
+                        "OR-1896 peak (ng/mL)", "OR-1896 peak time (h)"),
+               Value = c(sprintf("%.3f", s$VREG[which.min(abs(s$time - 24))] * ifelse(input$press == "3", 20, 1)),
+                         sprintf("%.0f", s$C_MIL[which.min(abs(s$time - 24))]),
+                         sprintf("%.2f", max(s$C_OR)), sprintf("%.0f", s$time[which.max(s$C_OR)])))
   })
 
-  output$scai_text <- renderPrint({
-    d <- simData(); if (nrow(d) == 0) return(invisible())
-    last <- tail(d, 1)
-    cat(sprintf("Final SCAI proxy: %d   (LAC %.2f · MAP %.1f · CO %.2f)\n",
-                last$SCAI, last$LAC, last$MAP, last$COx))
-    cat(sprintf("Estimated survival probability (Cox-like): %.1f%%\n",
-                100*last$SurvP))
-  })
-  output$scai_plot <- renderPlot({
-    d <- simData(); req(nrow(d) > 0)
-    ggplot(d, aes(time, SCAI)) +
-      geom_step(linewidth = 1.0, colour = "#B71C1C") +
-      scale_y_continuous(breaks = 1:5, labels = c("A", "B", "C", "D", "E")) +
-      labs(x = "Hours", y = "SCAI stage") + theme_bw(base_size = 13)
+  output$p_hemo <- renderPlot({
+    sim() %>% select(time, `MAP (mmHg)` = MAP, `Cardiac index` = CI, `PCWP (mmHg)` = PCWP, `CVP (mmHg)` = CVP,
+                     `HR (bpm)` = HR, `SVR (dyn·s/cm5)` = SVRdyn, `LVEF` = EF, `Cardiac power (W)` = CPO,
+                     `Native LV SV (mL)` = SVL) %>%
+      pivot_longer(-time) %>%
+      ggplot(aes(time, value)) + geom_line(colour = "#7570b3", linewidth = 0.9) +
+      facet_wrap(~name, scales = "free_y", ncol = 3) + labs(x = "Hours after randomisation", y = NULL)
   })
 
-  output$pk_plot <- renderPlot({
-    d <- simData(); req(nrow(d) > 0)
-    pk <- d %>% select(time, NE_amt, EPI_amt, DOBU_amt, MIL_amt, LEVO_amt, OR_amt, VAS_amt) %>%
-      pivot_longer(-time, names_to = "Drug", values_to = "Amount")
-    ggplot(pk, aes(time, Amount, colour = Drug)) +
-      geom_line(linewidth = 0.7) +
-      facet_wrap(~Drug, scales = "free_y") +
-      labs(x = "Hours", y = "Plasma amount (µg or U)") + theme_bw(base_size = 12)
+  output$p_pv <- renderPlot({
+    s <- sim(); p <- param(MOD)
+    SVn <- p$COn * 1000 / p$HRn
+    AL <- p$PCWPn / (exp(p$BL * (p$EDVLn - p$V0L)) - 1)
+    pts <- s[c(1, nrow(s)), ]; pts$when <- c("randomisation", "end of run")
+    v <- seq(p$V0L, 320, by = 2)
+    curves <- bind_rows(lapply(1:2, function(i) tibble(V = v, ESP = pts$EesL[i] * (v - p$V0L),
+                                                       EDP = AL * (exp(p$BL * (v - p$V0L)) - 1), when = pts$when[i])))
+    ops <- tibble(V = c(pts$EDVL, pts$ESVL), P = c(pts$PCWP, p$kPES * pts$MAP), when = rep(pts$when, 2),
+                  pt = rep(c("end-diastole", "end-systole"), each = 2))
+    ggplot(curves, aes(V, colour = when)) + geom_line(aes(y = ESP), linewidth = 1) +
+      geom_line(aes(y = EDP), linetype = 2, linewidth = 1) +
+      geom_point(data = ops, aes(V, P, shape = pt), size = 3) +
+      coord_cartesian(ylim = c(0, 160)) + labs(x = "LV volume (mL)", y = "LV pressure (mmHg)",
+                                               colour = NULL, shape = NULL)
   })
 
-  output$hd_plot <- renderPlot({
-    d <- simData(); req(nrow(d) > 0)
-    hd <- d %>% select(time, MAP, COx, SVR, PCWP, HR, SVO2) %>%
-      pivot_longer(-time, names_to = "var", values_to = "val")
-    ggplot(hd, aes(time, val, colour = var)) +
-      geom_line(linewidth = 0.7) +
-      facet_wrap(~var, scales = "free_y") +
-      labs(x = "Hours", y = NULL) + theme_bw(base_size = 12) +
-      theme(legend.position = "none")
+  output$p_clin <- renderPlot({
+    sim() %>% select(time, `Lactate (mmol/L)` = LAC, `SvO2` = SvO2, `Urine output (mL/kg/h)` = UOkg,
+                     `Creatinine (mg/dL)` = CR, `ALT (U/L)` = ALT, `Survival probability` = SURV) %>%
+      pivot_longer(-time) %>%
+      ggplot(aes(time / 24, value)) + geom_line(colour = "#e7298a", linewidth = 0.9) +
+      facet_wrap(~name, scales = "free_y") + labs(x = "Day", y = NULL)
+  })
+  output$clin_tab <- renderTable({
+    s <- sim(); e <- tail(s, 1)
+    data.frame(Endpoint = c("Survival at end of run", "Peak lactate (mmol/L)", "Lactate at 8 h (mmol/L)",
+                            "Peak creatinine (mg/dL)", "Peak ALT (U/L)", "Net fluid balance (L)"),
+               Value = c(sprintf("%.1f %%", 100 * e$SURV), sprintf("%.1f", max(s$LAC)),
+                         sprintf("%.1f", s$LAC[which.min(abs(s$time - 8))]),
+                         sprintf("%.2f", max(s$CR)), sprintf("%.0f", max(s$ALT)), sprintf("%+.2f", e$CUMNET)))
   })
 
-  output$ep_plot <- renderPlot({
-    d <- simData(); req(nrow(d) > 0)
-    ep <- d %>% select(time, LAC, UO, CR, ALT) %>%
-      pivot_longer(-time, names_to = "var", values_to = "val")
-    ggplot(ep, aes(time, val, colour = var)) +
-      geom_line(linewidth = 0.7) +
-      facet_wrap(~var, scales = "free_y") +
-      labs(x = "Hours", y = NULL) + theme_bw(base_size = 12) +
-      theme(legend.position = "none")
-  })
-  output$survival_plot <- renderPlot({
-    d <- simData(); req(nrow(d) > 0)
-    ggplot(d, aes(time, SurvP)) +
-      geom_line(linewidth = 0.8, colour = "#1B5E20") +
-      scale_y_continuous(labels = percent_format(accuracy = 1)) +
-      labs(x = "Hours", y = "Survival probability") + theme_bw(base_size = 13)
+  output$p_myo <- renderPlot({
+    sim() %>% select(time, Necrosis = INF, `Jeopardised (culprit)` = ISCC, `Remote ischaemia` = ISCR,
+                     Stunned = STN, Functional = FUNC) %>%
+      pivot_longer(-time) %>%
+      ggplot(aes(time / 24, value, colour = name)) + geom_line(linewidth = 1) +
+      scale_colour_manual(values = pal) + labs(x = "Day", y = "Fraction of LV myocardium", colour = NULL)
   })
 
-  output$scen_panel <- renderPlot({
-    s <- scenData(); req(nrow(s) > 0)
-    long <- s %>% select(time, Scenario, MAP, COx, LAC, SurvP) %>%
-      pivot_longer(c(MAP, COx, LAC, SurvP), names_to = "var", values_to = "val")
-    ggplot(long, aes(time, val, colour = Scenario)) +
-      geom_line(linewidth = 0.7) +
-      facet_wrap(~var, scales = "free_y") +
-      labs(x = "Hours", y = NULL) + theme_bw(base_size = 12)
+  cmp <- reactive({
+    sc <- c("untreated", "pci_only", "std_care", "no_pci_ne", "milrinone", "levosimendan",
+            "epinephrine", "dopamine", "vasopressin", "iabp", "impella", "ecmo")
+    bind_rows(lapply(sc, function(s) run_cs(MOD, s, pt(), end = 24 * input$days, delta = 1)))
   })
-  output$scen_table <- DT::renderDataTable({
-    s <- scenData(); req(nrow(s) > 0)
-    s %>% group_by(Scenario) %>%
-      summarise(
-        MAP_end   = round(last(MAP), 1),
-        CO_end    = round(last(COx), 2),
-        Lac_end   = round(last(LAC), 2),
-        SCAI_end  = last(SCAI),
-        Surv_end  = sprintf("%.1f%%", 100*last(SurvP)),
-        .groups   = "drop"
-      ) %>%
-      DT::datatable(options = list(dom = "t"))
+  output$p_cmp <- renderPlot({
+    cmp() %>% select(time, scenario, MAP, CI, Lactate = LAC, Survival = SURV) %>%
+      pivot_longer(c(MAP, CI, Lactate, Survival)) %>%
+      ggplot(aes(time / 24, value, colour = scenario)) + geom_line(linewidth = 0.8) +
+      facet_wrap(~name, scales = "free_y") + scale_colour_manual(values = pal) +
+      labs(x = "Day", y = NULL, colour = NULL)
+  })
+  output$cmp_tab <- renderTable({
+    cmp() %>% group_by(scenario) %>%
+      summarise(`MAP 24 h` = MAP[which.min(abs(time - 24))], `CI 24 h` = CI[which.min(abs(time - 24))],
+                `Lactate 24 h` = LAC[which.min(abs(time - 24))], `HR 24 h` = HR[which.min(abs(time - 24))],
+                `Survival end` = 100 * last(SURV)) %>%
+      mutate(label = sapply(scenario, function(s) cs_scenarios[[s]]$label)) %>% arrange(desc(`Survival end`))
+  }, digits = 2)
+
+  output$p_bio <- renderPlot({
+    sim() %>% select(time, `IL-6 (pg/mL)` = IL6, `iNOS activity` = NOS, `Sympathetic tone (x normal)` = SNS,
+                     `RAAS (x normal)` = RAAS, `beta1 desensitisation` = DES, `Lactate (mmol/L)` = LAC) %>%
+      pivot_longer(-time) %>%
+      ggplot(aes(time / 24, value)) + geom_line(colour = "#66a61e", linewidth = 0.9) +
+      facet_wrap(~name, scales = "free_y") + labs(x = "Day", y = NULL)
+  })
+  output$bio_tab <- renderTable({
+    s <- sim()
+    data.frame(Biomarker = c("Peak IL-6 (pg/mL)", "IL-6 >= 200 pg/mL (Geppert 2006 risk cut-off)",
+                             "Lactate at 8 h >= 3.1 (Fuernau 2020 risk cut-off)"),
+               Value = c(sprintf("%.0f", max(s$IL6)), ifelse(max(s$IL6) >= 200, "yes", "no"),
+                         ifelse(s$LAC[which.min(abs(s$time - 8))] >= 3.1, "yes", "no")))
   })
 
-  output$bio_plot <- renderPlot({
-    d <- simData(); req(nrow(d) > 0)
-    bio <- d %>% select(time, NOex, TNFa) %>%
-      pivot_longer(-time, names_to = "var", values_to = "val")
-    ggplot(bio, aes(time, val, colour = var)) +
-      geom_line(linewidth = 0.7) +
-      facet_wrap(~var, scales = "free_y") +
-      labs(x = "Hours", y = NULL) + theme_bw(base_size = 12) +
-      theme(legend.position = "none")
+  trial <- eventReactive(input$go, {
+    fv <- if (!is.null(FIT)) setNames(FIT$value, FIT$parameter) else c(m_INF_ref = 0.375, m_INF_ecls = 0.42)
+    n <- input$ntr
+    if (input$trial == "ecmo") pop <- make_pop(n, 5, fv[["m_INF_ecls"]], pCA = 0.78)
+    else pop <- make_pop(n, 5, fv[["m_INF_ref"]], pCA = ifelse(input$trial == "imp", 0, 0.45))
+    a1 <- ARM_STD
+    a2 <- switch(input$trial, iabp = c(ARM_STD, IABP = 1), imp = c(ARM_STD, IMP = 1),
+                 ecmo = c(ARM_STD, ECMO = 1, T_DEV = 65),
+                 doremi = list(T_PCI = 1, TITR = 1, FCTRL = 1, MIL_inf = 0.375, T_INO = 72))
+    if (input$trial == "doremi") a1 <- list(T_PCI = 1, TITR = 1, FCTRL = 1, DOB_inf = 7.5, T_INO = 72)
+    bind_rows(trial_arm(MOD, pop, a1) %>% mutate(arm = "control"),
+              trial_arm(MOD, pop, a2) %>% mutate(arm = "intervention"))
   })
+  output$p_trial <- renderPlot({
+    d <- trial()
+    d %>% group_by(arm) %>% summarise(`30 d` = 1 - mean(S30), `180 d` = 1 - mean(S180), `1 y` = 1 - mean(S365)) %>%
+      pivot_longer(-arm) %>% mutate(name = factor(name, c("30 d", "180 d", "1 y"))) %>%
+      ggplot(aes(name, 100 * value, fill = arm)) + geom_col(position = "dodge") +
+      scale_fill_manual(values = pal[1:2]) + labs(x = NULL, y = "Mortality (%)", fill = NULL)
+  })
+  output$trial_tab <- renderTable({
+    trial() %>% group_by(arm) %>%
+      summarise(n = n(), `median lactate 0 h` = median(LAC0), `median CI 0 h` = median(CI0),
+                `30-d mortality %` = 100 * (1 - mean(S30)), `180-d mortality %` = 100 * (1 - mean(S180)),
+                `1-y mortality %` = 100 * (1 - mean(S365)))
+  }, digits = 2)
+
+  output$fit_tab <- renderTable(if (is.null(FIT)) data.frame(note = "cs_fit.csv not found") else FIT, digits = 5)
+  output$cal_tab <- renderTable(if (is.null(CAL)) data.frame(note = "run cs_validation.R") else CAL)
 }
 
-if (interactive()) shinyApp(ui, server)
+shinyApp(ui, server)
