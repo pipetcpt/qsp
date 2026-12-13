@@ -213,6 +213,34 @@ chk("E15", "H", "CombAT 4 y AUR or surgery: combination (%)", "Roehrborn 2010 (f
 chk("X6", "X", "Tadalafil 1 y: prostate volume change vs untreated (pct points)", "Roehrborn 2008: no structural effect", "0",
     { a <- bph_sim(list(tad = 5), days = 365, delta = 365); b <- bph_sim(list(), days = 365, delta = 365); pct(at(a, 365, "VOL"), at(b, 365, "VOL")) }, -0.5, 0.5)
 
+## ---------------------------------------------------------------- cross-check
+## Added 2026-12-13 by a second session that validated this disease in parallel
+## and built an independent v2 (see bph_validation_report.md, section 8). These
+## held-out data were used by that build but not by this one.
+cat("\n== Cross-check (parallel session) ==\n")
+cast <- function(v0 = 50) {
+  m  <- mrgsolve::param(bph_mod, list(V0 = v0, PLAC = 0, CASTF = 0.05))
+  o1 <- as.data.frame(mrgsim(m, end = 182, delta = 1))
+  st <- as.list(o1[nrow(o1), names(as.list(init(bph_mod)))])
+  o2 <- mrgsim_df(init(mrgsolve::param(m, list(CASTF = 1)), st), end = 182, delta = 1)
+  list(on = o1, off = o2, v0 = v0)
+}
+cs <- cast(50)
+chk("C1", "H", "LHRH agonist 6 mo: volume (% of initial)", "Peters 1987 (abstract)", "75.8",
+    100 * at(cs$on, 182, "VOL") / cs$v0, 70, 82)
+chk("C2", "H", "LHRH agonist: volume change month 4 -> 6 (points; plateau)", "Peters 1987 (abstract)", "plateau",
+    100 * (at(cs$on, 182, "VOL") - at(cs$on, 122, "VOL")) / cs$v0, -3, 0)
+chk("C3", "H", "6 mo after LHRH stop: volume (% of initial)", "Peters 1987 (abstract)", "99",
+    100 * at(cs$off, 182, "VOL") / cs$v0, 93, 104)
+cf  <- bph_trial(list(fin = 5, tad = 5), days = 182, vmean = 50, ipss0 = 17, n = 100, times = c(0, 28, 84, 182))
+cf0 <- bph_trial(list(fin = 5), days = 182, vmean = 50, ipss0 = 17, n = 100, times = c(0, 28, 84, 182))
+chk("C4", "H", "Casabe wk 4: tadalafil+finasteride minus finasteride IPSS", "Casabe 2014 (abstract)", "-1.7",
+    at(cf, 28, "dIPSS") - at(cf0, 28, "dIPSS"), -2.7, -0.7)
+chk("C5", "H", "Casabe wk 12: tadalafil+finasteride minus finasteride IPSS", "Casabe 2014 (abstract)", "-1.4",
+    at(cf, 84, "dIPSS") - at(cf0, 84, "dIPSS"), -2.4, -0.4)
+chk("C6", "H", "Casabe wk 26: tadalafil+finasteride minus finasteride IPSS", "Casabe 2014 (abstract)", "-1.0",
+    at(cf, 182, "dIPSS") - at(cf0, 182, "dIPSS"), -2.0, 0)
+
 ## ---------------------------------------------------------------- summary
 tab <- bind_rows(res)
 write.csv(tab, "bph_calibration.csv", row.names = FALSE)

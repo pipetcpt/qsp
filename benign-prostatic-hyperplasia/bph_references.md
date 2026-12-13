@@ -259,6 +259,16 @@ testosterone-suppression model), and several correct titles carried another pape
 
 ---
 
+## 8. Added by the parallel-session cross-check (2026-12-13)
+
+59. **Peters CA, Walsh PC. The effect of nafarelin acetate, a luteinizing-hormone-releasing hormone agonist, on benign prostatic hyperplasia. N Engl J Med. 1987;317(10):599-604.**
+    <https://pubmed.ncbi.nlm.nih.gov/2441256/>
+    Used for: Held-out androgen-withdrawal checks C1–C3 (volume 75.8 % of initial at 6 months, plateau after 4 months, 99 % six months after stopping).
+
+60. **Casabé A, et al. Efficacy and safety of the coadministration of tadalafil once daily with finasteride for 6 months in men with lower urinary tract symptoms and prostatic enlargement secondary to benign prostatic hyperplasia. J Urol. 2014;191(3):727-33.**
+    <https://pubmed.ncbi.nlm.nih.gov/24096118/>
+    Used for: Held-out checks C4–C6 (tadalafil + finasteride minus finasteride IPSS −1.7, −1.4, −1.0 at weeks 4, 12, 26).
+
 Parameters taken from product labels (not PubMed records): tamsulosin clearance 2.88 L/h, volume 16 L and
 t½ 14–15 h in patients; doxazosin bioavailability 0.65 and t½ ~22 h; dutasteride single-dose Cmax ~2.5 ng/mL
 and steady state ~40 ng/mL; finasteride Cmax 37 ng/mL. Numbers marked "full text" in `bph_calibration.csv`

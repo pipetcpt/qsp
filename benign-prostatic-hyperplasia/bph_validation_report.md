@@ -5,8 +5,9 @@
 | Validation date | 2026-12-13 (UTC) |
 | Validated by | Claude Code (Anthropic), model `claude-opus-5-5` (Claude Opus 5.5), scheduled validation routine |
 | Toolchain | R 4.3.3 + mrgsolve 2.0.1 (compiled and run), shiny `testServer` + headless Chromium (Playwright), Graphviz, PubMed E-utilities |
+| Cross-check | A second session validated this model independently the same day. It reproduced the run exactly, found the same v1 defects, and added 6 held-out checks (androgen withdrawal, tadalafil + finasteride). See §8. |
 | Model version | v1.0 (24 compartments, never compiled) → **v2.0** (29 ODE states, time in days; rebuilt) |
-| Verdict | **FAIL → PASS (v2), 90/98 checks.** v1 did not compile: it set initial values with `_init_X` (not mrgsolve syntax), redeclared 12 variables with `capture`, and its combination scenario called an undefined `ev_c()`; its plotting code referenced `PV0` outside the model. Patched to run, it had no steady state. Untreated, plasma DHT rose 5× and prostatic DHT 28× within a day, the prostate grew exponentially from 40 to 913 mL in 2 years and PSA from 2.5 to 364 ng/mL. Finasteride left plasma DHT unchanged, tadalafil drove IPSS to 0 and then back to 33, and every arm ended at the IPSS ceiling of 35 and the Qmax floor of 4 mL/s. The Shiny app ran its own deSolve copy of the model and needed `plotly`. References: 12/46 PMIDs correct, 7 untraceable. v2 passes 90/98 checks (7 structural, 11 PK, 23 fitted, 43/51 held-out, 6/6 falsifiers); the 8 misses are all held-out and listed in §5. Shiny: 70/75 renders under 5 input sets (the other 5 are intended "select a drug" messages); all 8 tabs opened in Chromium with no output errors. References: 58/58 verified. Map redrawn: 103 nodes, 13 clusters, 142 edges. |
+| Verdict | **FAIL → PASS (v2), 90/98 checks; 94/104 after the parallel-session cross-check (§8) added 6 held-out checks (4 pass).** v1 did not compile: it set initial values with `_init_X` (not mrgsolve syntax), redeclared 12 variables with `capture`, and its combination scenario called an undefined `ev_c()`; its plotting code referenced `PV0` outside the model. Patched to run, it had no steady state. Untreated, plasma DHT rose 5× and prostatic DHT 28× within a day, the prostate grew exponentially from 40 to 913 mL in 2 years and PSA from 2.5 to 364 ng/mL. Finasteride left plasma DHT unchanged, tadalafil drove IPSS to 0 and then back to 33, and every arm ended at the IPSS ceiling of 35 and the Qmax floor of 4 mL/s. The Shiny app ran its own deSolve copy of the model and needed `plotly`. References: 12/46 PMIDs correct, 7 untraceable. v2 passes 90/98 checks (7 structural, 11 PK, 23 fitted, 43/51 held-out, 6/6 falsifiers); the 8 misses are all held-out and listed in §5. Shiny: 70/75 renders under 5 input sets (the other 5 are intended "select a drug" messages); all 8 tabs opened in Chromium with no output errors. References: 58/58 verified. Map redrawn: 103 nodes, 13 clusters, 142 edges. |
 
 ---
 
@@ -138,3 +139,45 @@ CombAT-like patients (mean 55 mL, IPSS 16.5, Qmax 10.7, PSA 4.0), virtual popula
 | `bph_shiny_app.R` | 8-tab dashboard (sources the model) |
 | `bph_qsp_model.dot/.svg/.png` | Mechanistic map (redrawn for v2) |
 | `bph_references.md` | 58 verified references with their use in the model |
+
+---
+
+## 8. Independent cross-check by a parallel session (2026-12-13)
+
+| Item | Detail |
+|------|--------|
+| Date | 2026-12-13 (UTC), second run of the same scheduled routine |
+| Validated by | Claude Code (Anthropic), model `claude-opus-5-5` (Claude Opus 5.5) |
+| What was done | Diagnosed v1 and built a second v2 from scratch without seeing the model above (27 ODE states; 88 checks, 74 pass). When the push collided with this session's commit, the second model was set aside and used only as an independent cross-check. The model above was kept because it passes more checks (90/98 vs 74/88), carries the virtual-population trial layer, and already had its Shiny app, map and references done. |
+| Reproducibility | `Rscript bph_validation.R` was re-run on a fresh R 4.3.3 + mrgsolve 2.0.1 install. The output was identical to the committed `bph_validation_output.txt` line for line, apart from the timestamp (90/98). |
+| Shiny | App launched again after the model change below. All 8 tabs opened in headless Chromium with 0 output errors. The one console error is the favicon 404. |
+| Changes made | (1) The model has a new parameter `CASTF` (testicular testosterone output multiplier, default 1, so no existing result changes). (2) Six held-out checks C1–C6, taken from data the second build had used, were added to `bph_validation.R`. (3) Two references were added (59 Peters 1987, 60 Casabé 2014). Now 60/60 PMIDs verified. |
+
+**Diagnosis of v1: both sessions agree.** Both found the same three build errors (`_init_X`, `capture` redeclarations, `ev_c()`). Both found the same runaway when patched: prostate 40 → 913 mL and PSA 2.5 → 364 ng/mL in 2 years, finasteride with no effect on serum DHT, and tadalafil driving IPSS to 0.
+
+**Structure: the two v2s converged independently.** Both have 5 drugs dosed in days with µg doses. Both model two 5α-reductase isozymes with turnover plus irreversible inactivation (Gisleskog 1998), and both take the same intraprostatic T/DHT anchors (McConnell 1992). Both have an AR signal that counts T at about 1/5 the potency of DHT, and an androgen-dependent epithelium (about 38 % of volume) whose floor reproduces Marks 1997 and makes finasteride equal to dutasteride on volume (EPICS). Both build outlet obstruction from static and dynamic parts and read Qmax as a power of resistance. Both fit a placebo response of about −2.3 IPSS (Roehrborn 2008). Both fit AUR and surgery hazards to PLESS. The second build also found that dynamic tone must be about 40 % of outlet resistance to give α-blocker Qmax gains (Furuya 1982).
+
+**Shared misses are properties of the data, not of one model.** Both builds miss the same held-out targets in the same direction:
+
+| Target | Published | This model | Second build |
+|---|---|---|---|
+| CombAT 4 y AUR or surgery, tamsulosin | 11.9 % | 15.7 % | 16.0 % |
+| CombAT 4 y AUR or surgery, combination | 4.2 % | 6.4 % | 6.7 % |
+| MTOPS finasteride AUR risk reduction | 68 % | 51 % | 57 % (AUR + invasive) |
+| Casabé 2014 wk 26, tadalafil + finasteride minus finasteride | −1.0 | −2.28 (C6) | −2.25 |
+| Oelke 2012 vs CombAT tamsulosin | −1.5 vs placebo at 12 wk; −4.3 at 2 y | Oelke fitted, CombAT missed (−3.3) | CombAT reproduced (−4.7), Oelke missed (−2.7) |
+
+The hazards fitted to PLESS (1990s surgery rates) over-predict CombAT (2000s) in both builds. Both builds treat tadalafil as an add-on effect that neither wanes nor saturates, so neither reproduces Casabé's narrowing gap. And no single tamsulosin potency fits both Oelke 2012 and CombAT. Each build fitted one of the two trials and missed the other.
+
+**Held-out results for the six new checks** (C1–C6 in `bph_calibration.csv`):
+
+| Check | Published | Model |
+|---|---|---|
+| LHRH agonist (nafarelin) 6 mo, volume | 75.8 % of initial | 73.5 % |
+| Plateau, month 4 → 6 | plateau after 4 months | −3.3 points (still falling) |
+| 6 months after stopping | 99 % | 100.8 % |
+| Casabé wk 4 / 12 / 26: tadalafil + finasteride minus finasteride | −1.7 / −1.4 / −1.0 | −2.30 / −2.32 / −2.28 |
+
+The androgen-withdrawal behaviour (depth and full regrowth) is reproduced without any fitting. Epithelial turnover (t½ 45 d) runs slightly slower than the 4-month plateau. The Casabé gap is over-predicted from week 12, as described above.
+
+**Possible refinements (not made, so the fitted values above stay intact).** A two-compartment tadalafil model (V1 40 L, V2 22.6 L, Q 120 L/d) reproduces Forgue's Cmax of 378 ng/mL, against 290 here. The second build's tamsulosin occupancy constant, derived from Ki/fu (1.6 ng/mL total), and the Peters 1987 regression could also be used to identify the epithelial turnover rate.

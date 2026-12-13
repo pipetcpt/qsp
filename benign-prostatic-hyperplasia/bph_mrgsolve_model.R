@@ -82,6 +82,7 @@ KD1C   : 450   : dutasteride conc. for half-max SRD5A1 inactivation (ng/mL) (fit
 F2S    : 0.80  : share of serum DHT made by SRD5A2 (Gisleskog 1998)
 // ---------------- androgens ----------------
 T0     : 15    : serum testosterone (nmol/L)
+CASTF  : 1     : testicular testosterone output multiplier (0.05 = medical castration; cross-check of Peters 1987)
 DHT0   : 1.5   : serum DHT (nmol/L)
 KT     : 0.5   : testosterone set-point relaxation (1/d)
 GAMT   : 0.06  : feedback exponent of serum DHT on T production (assumed)
@@ -211,7 +212,7 @@ dxdt_E1 = KENZ * (1.0 - E1) - kin1 * E1;
 
 // ---------- androgens ----------
 double dhtr = DHTS / DHT0; if (dhtr < 1e-4) dhtr = 1e-4;
-dxdt_TS   = KT * (T0 * pow(dhtr, -GAMT) - TS);
+dxdt_TS   = KT * (T0 * CASTF * pow(dhtr, -GAMT) - TS);
 double Tr = TS / T0;
 dxdt_DHTS = KDHT * (DHT0 * Tr * (F2S * E2 + (1.0 - F2S) * E1) - DHTS);
 double ELOC = (1.0 - P1L) * E2 + P1L * E1;               // local prostatic 5AR activity

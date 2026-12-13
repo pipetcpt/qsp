@@ -109,27 +109,37 @@ E14  H  PASS  CombAT 4 y AUR or surgery: dutasteride (%)                     tar
 E15  H  MISS  CombAT 4 y AUR or surgery: combination (%)                     target 4.2            model      6.438
 X6   X  PASS  Tadalafil 1 y: prostate volume change vs untreated (pct points target 0              model -1.595e-09
 
+== Cross-check (parallel session) ==
+C1   H  PASS  LHRH agonist 6 mo: volume (% of initial)                       target 75.8           model      73.55
+C2   H  MISS  LHRH agonist: volume change month 4 -> 6 (points; plateau)     target plateau        model     -3.248
+C3   H  PASS  6 mo after LHRH stop: volume (% of initial)                    target 99             model      100.8
+C4   H  PASS  Casabe wk 4: tadalafil+finasteride minus finasteride IPSS      target -1.7           model     -2.298
+C5   H  PASS  Casabe wk 12: tadalafil+finasteride minus finasteride IPSS     target -1.4           model     -2.321
+C6   H  MISS  Casabe wk 26: tadalafil+finasteride minus finasteride IPSS     target -1.0           model     -2.277
+
 == Summary ==
    
     FALSE TRUE
   F     0   23
-  H     8   43
+  H    10   47
   P     0   11
   S     0    7
   X     0    6
 
-90 / 98 checks pass
+94 / 104 checks pass
 
 Misses:
-  id                                                       check target   model       accept
- H10             Dutasteride 2 wk: intraprostatic DHT change (%)    -83 -92.660   [-89, -77]
-  V5 Finasteride 12 mo: volume change minus placebo (pct points)    -16 -27.200   [-21, -11]
- F27                                 CombAT 2 y IPSS change: tam   -4.3  -3.268 [-5.3, -3.3]
- F28                                 CombAT 4 y IPSS change: tam   -3.8  -2.728 [-4.8, -2.8]
-  E9                   MTOPS: finasteride AUR risk reduction (%)     68  51.410     [53, 83]
- E10                   MTOPS: combination AUR risk reduction (%)     81  62.090     [66, 96]
- E13                   CombAT 4 y AUR or surgery: tamsulosin (%)   11.9  15.690  [8.9, 14.9]
- E15                  CombAT 4 y AUR or surgery: combination (%)    4.2   6.438   [2.2, 6.2]
+  id                                                       check  target   model       accept
+ H10             Dutasteride 2 wk: intraprostatic DHT change (%)     -83 -92.660   [-89, -77]
+  V5 Finasteride 12 mo: volume change minus placebo (pct points)     -16 -27.200   [-21, -11]
+ F27                                 CombAT 2 y IPSS change: tam    -4.3  -3.268 [-5.3, -3.3]
+ F28                                 CombAT 4 y IPSS change: tam    -3.8  -2.728 [-4.8, -2.8]
+  E9                   MTOPS: finasteride AUR risk reduction (%)      68  51.410     [53, 83]
+ E10                   MTOPS: combination AUR risk reduction (%)      81  62.090     [66, 96]
+ E13                   CombAT 4 y AUR or surgery: tamsulosin (%)    11.9  15.690  [8.9, 14.9]
+ E15                  CombAT 4 y AUR or surgery: combination (%)     4.2   6.438   [2.2, 6.2]
+  C2  LHRH agonist: volume change month 4 -> 6 (points; plateau) plateau  -3.248      [-3, 0]
+  C6  Casabe wk 26: tadalafil+finasteride minus finasteride IPSS    -1.0  -2.277      [-2, 0]
 
 == Scenario table (CombAT-like patients, mean 55 mL, IPSS 16.5, Qmax 10.7, PSA 4.0; VP n = 100) ==
                  scenario year dIPSS dQMAX  dVOL  dPSA  AUR  SURG
