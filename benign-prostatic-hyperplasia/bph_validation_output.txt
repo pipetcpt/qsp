@@ -1,0 +1,162 @@
+
+== Structural ==
+S1   S  PASS  Model compiles; number of ODE states                           target >= 15          model         29
+S2   S  PASS  Untreated: hormones, AR, enzyme and tissue ratios constant (10 target 0              model  3.331e-16
+S3   S  PASS  Untreated prostate growth (%/y)                                target 1.6            model        1.6
+S4   S  PASS  Finasteride stop: serum DHT recovered 14 d after last dose (%  target >= 90 %        model      98.53
+S5   S  PASS  No negative state in any of 9 scenarios over 4 y (min state va target >= 0           model          0
+S6   S  PASS  IPSS stays in 0-35 in all scenarios (max)                      target <= 35          model         17
+S7   S  PASS  Tadalafil exposure dose-proportional (AUC ratio 10/5 mg)       target 2.0            model          2
+
+== PK ==
+P1   P  PASS  Finasteride 5 mg single dose Cmax (ng/mL)                      target 37             model      34.26
+P2   P  PASS  Finasteride terminal t1/2 (h)                                  target 4.7-7.1        model      5.321
+P3   P  PASS  Dutasteride 0.5 mg single-dose Cmax (ng/mL)                    target ~2.5           model      2.336
+P4   P  PASS  Dutasteride 0.5 mg serum conc. at 6 months (ng/mL)             target ~40            model      37.71
+P5   P  PASS  Dutasteride t1/2 after stopping at steady state (weeks)        target 3-5            model      3.616
+P6   P  PASS  Dutasteride t1/2 at low concentration, <1 ng/mL (days)         target ~3             model      2.518
+P7   P  PASS  Tadalafil 20 mg single-dose Cmax (ng/mL)                       target 378            model      289.5
+P8   P  PASS  Tadalafil tmax (h)                                             target 2              model      2.496
+P9   P  PASS  Tadalafil accumulation (AUC day 10 / day 1)                    target 1.6            model      1.664
+P10  P  PASS  Tamsulosin apparent t1/2 after last dose (h)                   target 14-15          model      14.47
+P11  P  PASS  Doxazosin t1/2 (h)                                             target 22             model       21.6
+
+== Androgens ==
+H1   F  PASS  Finasteride 5 mg serum DHT change at 24 wk (%)                 target -70.8          model     -72.93
+H2   F  PASS  Dutasteride 0.5 mg serum DHT change at 24 wk (%)               target -94.7          model     -92.79
+H3   F  PASS  Dutasteride 5 mg serum DHT change at 24 wk (%)                 target -98.4          model     -98.54
+H4   H  PASS  Dutasteride serum DHT change at 24 months (%)                  target -90.2          model     -93.03
+H5   H  PASS  Dutasteride serum DHT change at 2 weeks (%)                    target -84            model     -83.79
+H6   H  PASS  Dutasteride serum DHT change at 1 month (%)                    target ~-90           model      -88.2
+H7   H  PASS  Finasteride serum DHT change at 6 months (%)                   target -74            model     -72.93
+H8   F  PASS  Finasteride 7 d: intraprostatic DHT (% of control)             target <= 15          model      14.71
+H9   F  PASS  Dutasteride 3 mo: intraprostatic DHT change (%)                target -94            model     -96.71
+H10  H  MISS  Dutasteride 2 wk: intraprostatic DHT change (%)                target -83            model     -92.66
+H11  H  PASS  Dutasteride 1 mo: intraprostatic DHT change (%)                target -90            model     -94.95
+H12  H  PASS  Dutasteride 3 mo: intraprostatic T below control DHT (nmol/kg) target < 11.1         model      6.611
+H13  H  PASS  Dutasteride serum T change at 24 wk (%)                        target +5..+30        model       17.1
+H14  H  PASS  Single finasteride dose: serum DHT suppression at 72 h (%)     target > 20           model      43.39
+
+== Prostate volume and PSA ==
+V1   F  PASS  Finasteride 6 mo: total prostate volume change (%)             target -21            model     -23.41
+V2   F  PASS  Finasteride 6 mo: epithelial volume change (%)                 target -55            model      -56.4
+V3   F  PASS  Finasteride 6 mo: PSA change (%)                               target -48            model        -49
+V4   H  PASS  Dutasteride 24 mo: total prostate volume change (%)            target -25.7          model      -27.6
+V5   H  MISS  Finasteride 12 mo: volume change minus placebo (pct points)    target -16            model      -27.2
+V6   H  PASS  EPICS 12 mo: dutasteride minus finasteride volume change (pct  target ~0 (-26.7 vs -26.3) model     -1.288
+V6b  H  PASS  EPICS 12 mo: dutasteride volume change (%)                     target -26.7          model     -26.88
+V6c  H  PASS  EPICS 12 mo: finasteride volume change (%)                     target -26.3          model      -25.6
+V7   H  PASS  CombAT 4 y volume change: dutasteride (%)                      target -28.0          model     -27.39
+V8   H  PASS  CombAT 4 y volume change: combination (%)                      target -27.3          model     -27.39
+V9   H  PASS  CombAT 4 y volume change: tamsulosin (%)                       target +4.6           model      6.557
+V10  H  PASS  Dutasteride 12 mo PSA change (%)                               target ~-50           model     -54.26
+V11  H  PASS  Finasteride 12 mo PSA change (%)                               target ~-50           model     -50.67
+
+== Symptoms and flow ==
+F1   F  PASS  VA 1 y: alpha-blocker (doxazosin 8 mg for terazosin 10 mg) IPS target -3.5           model     -3.375
+F2   F  PASS  VA 1 y: alpha-blocker Qmax minus placebo (mL/s)                target +1.3           model       1.19
+F3   H  PASS  VA 1 y: placebo IPSS change                                    target -2.6           model     -2.176
+F4   H  PASS  VA 1 y: placebo Qmax change (mL/s)                             target +1.4           model     0.7276
+X1   X  PASS  VA 1 y (37.5 mL): finasteride IPSS minus placebo (must be smal target -0.6           model     -1.138
+X2   X  PASS  VA 1 y: finasteride Qmax minus placebo (must be small)         target +0.2           model     0.6274
+F5   H  PASS  Gormley 12 mo (60 mL): finasteride Qmax minus placebo (mL/s)   target +1.4           model      1.486
+F6   F  PASS  PLESS 4 y: placebo symptom change                              target -1.3           model     -1.334
+F7   H  PASS  PLESS 4 y: finasteride symptom change                          target -3.3           model     -4.263
+F8   H  PASS  ARIA 24 mo: dutasteride IPSS change (absolute)                 target -4.5           model     -4.649
+F9   H  PASS  ARIA 24 mo: dutasteride Qmax change (absolute, mL/s)           target +2.2           model      2.021
+F10  F  PASS  Tadalafil dose-finding 12 wk: placebo IPSS change              target -2.3           model     -2.293
+F11  F  PASS  Tadalafil 5 mg 12 wk IPSS change                               target -4.9           model     -4.774
+F12  F  PASS  Tadalafil 2.5 mg 12 wk IPSS change                             target -3.9           model     -3.882
+F13  F  PASS  Tadalafil 10 mg 12 wk IPSS change                              target -5.2           model     -5.128
+F14  F  PASS  Tadalafil 20 mg 12 wk IPSS change                              target -5.2           model      -5.22
+X3   X  PASS  Tadalafil 5 mg 12 wk Qmax minus placebo (no significant effect target ~0             model    0.09902
+F15  F  PASS  Oelke 2012 12 wk: tadalafil IPSS minus placebo                 target -2.1           model     -2.347
+F16  F  PASS  Oelke 2012 12 wk: tamsulosin IPSS minus placebo                target -1.5           model     -1.454
+F17  H  PASS  Oelke 2012 week 1: tamsulosin IPSS minus placebo               target -1.5           model     -1.451
+F18  F  PASS  Oelke 2012 week 1: tadalafil IPSS minus placebo                target -1.5           model     -1.491
+F19  H  PASS  CombAT 2 y IPSS change: combo                                  target -6.2           model     -5.938
+F20  H  PASS  CombAT 4 y IPSS change: combo                                  target -6.3           model     -5.903
+F21  H  PASS  CombAT 2 y Qmax change: combo                                  target 2.4            model      2.714
+F22  H  PASS  CombAT 4 y Qmax change: combo                                  target 2.4            model       2.67
+F23  H  PASS  CombAT 2 y IPSS change: dut                                    target -4.9           model     -4.644
+F24  H  PASS  CombAT 4 y IPSS change: dut                                    target -5.3           model     -4.614
+F25  H  PASS  CombAT 2 y Qmax change: dut                                    target 1.9            model      2.088
+F26  H  PASS  CombAT 4 y Qmax change: dut                                    target 2              model      2.044
+F27  H  MISS  CombAT 2 y IPSS change: tam                                    target -4.3           model     -3.268
+F28  H  MISS  CombAT 4 y IPSS change: tam                                    target -3.8           model     -2.728
+F29  H  PASS  CombAT 2 y Qmax change: tam                                    target 0.9            model      1.035
+F30  H  PASS  CombAT 4 y Qmax change: tam                                    target 0.7            model     0.7985
+F31  H  PASS  CombAT: combination better than dutasteride at 3 mo (IPSS diff target < 0            model     -1.383
+F32  H  PASS  CombAT: combination better than tamsulosin at 9 mo (IPSS diffe target < 0            model     -2.025
+
+== AUR and surgery ==
+E1   F  PASS  PLESS 4 y placebo: acute urinary retention (%)                 target 7              model      7.085
+E2   F  PASS  PLESS 4 y placebo: BPH surgery (%)                             target 10             model      10.02
+E3   F  PASS  PLESS 4 y finasteride: AUR risk reduction (%)                  target 57 (40-69)     model      56.84
+E4   F  PASS  PLESS 4 y finasteride: surgery risk reduction (%)              target 55 (41-65)     model      54.84
+E5   H  PASS  Marberger 2000: 2-y placebo AUR, volume >= 40 mL (%)           target 4.2            model       3.64
+E6   H  PASS  Marberger 2000: 2-y placebo AUR, volume < 40 mL (%)            target 1.6            model      1.611
+E7   H  PASS  ARIA 24 mo dutasteride: AUR risk reduction (%)                 target 57             model      56.53
+E8   H  PASS  ARIA 24 mo dutasteride: surgery risk reduction (%)             target 48             model      58.64
+X4   X  PASS  MTOPS: doxazosin AUR risk reduction (not significant)          target n.s.           model      20.17
+X5   X  PASS  MTOPS: doxazosin invasive-therapy risk reduction (not signific target n.s.           model  5.076e-08
+E9   H  MISS  MTOPS: finasteride AUR risk reduction (%)                      target 68             model      51.41
+E10  H  MISS  MTOPS: combination AUR risk reduction (%)                      target 81             model      62.09
+E11  H  PASS  MTOPS: finasteride invasive-therapy risk reduction (%)         target 64             model      55.62
+E12  H  PASS  MTOPS: combination invasive-therapy risk reduction (%)         target 67             model      55.62
+E13  H  MISS  CombAT 4 y AUR or surgery: tamsulosin (%)                      target 11.9           model      15.69
+E14  H  PASS  CombAT 4 y AUR or surgery: dutasteride (%)                     target 5.2            model      6.748
+E15  H  MISS  CombAT 4 y AUR or surgery: combination (%)                     target 4.2            model      6.438
+X6   X  PASS  Tadalafil 1 y: prostate volume change vs untreated (pct points target 0              model -1.595e-09
+
+== Summary ==
+   
+    FALSE TRUE
+  F     0   23
+  H     8   43
+  P     0   11
+  S     0    7
+  X     0    6
+
+90 / 98 checks pass
+
+Misses:
+  id                                                       check target   model       accept
+ H10             Dutasteride 2 wk: intraprostatic DHT change (%)    -83 -92.660   [-89, -77]
+  V5 Finasteride 12 mo: volume change minus placebo (pct points)    -16 -27.200   [-21, -11]
+ F27                                 CombAT 2 y IPSS change: tam   -4.3  -3.268 [-5.3, -3.3]
+ F28                                 CombAT 4 y IPSS change: tam   -3.8  -2.728 [-4.8, -2.8]
+  E9                   MTOPS: finasteride AUR risk reduction (%)     68  51.410     [53, 83]
+ E10                   MTOPS: combination AUR risk reduction (%)     81  62.090     [66, 96]
+ E13                   CombAT 4 y AUR or surgery: tamsulosin (%)   11.9  15.690  [8.9, 14.9]
+ E15                  CombAT 4 y AUR or surgery: combination (%)    4.2   6.438   [2.2, 6.2]
+
+== Scenario table (CombAT-like patients, mean 55 mL, IPSS 16.5, Qmax 10.7, PSA 4.0; VP n = 100) ==
+                 scenario year dIPSS dQMAX  dVOL  dPSA  AUR  SURG
+         Watchful waiting    1 -2.10  0.69   1.6   0.9 1.72  2.55
+         Watchful waiting    2 -1.83  0.57   3.2   1.9 3.47  5.06
+         Watchful waiting    4 -1.25  0.35   6.6   3.9 7.07 10.01
+        Tamsulosin 0.4 mg    1 -3.52  1.15   1.6   0.9 1.55  2.55
+        Tamsulosin 0.4 mg    2 -3.27  1.04   3.2   1.9 3.14  5.06
+        Tamsulosin 0.4 mg    4 -2.73  0.80   6.6   3.9 6.41 10.01
+           Doxazosin 8 mg    1 -5.69  1.98   1.6   0.9 1.36  2.55
+           Doxazosin 8 mg    2 -5.46  1.85   3.2   1.9 2.76  5.06
+           Doxazosin 8 mg    4 -4.97  1.60   6.6   3.9 5.66 10.01
+         Finasteride 5 mg    1 -4.34  1.99 -25.6 -50.7 0.87  1.23
+         Finasteride 5 mg    2 -4.54  2.01 -26.1 -50.7 1.61  2.34
+         Finasteride 5 mg    4 -4.49  1.95 -25.7 -50.5 3.08  4.52
+       Dutasteride 0.5 mg    1 -4.43  2.05 -26.9 -54.3 0.82  1.11
+       Dutasteride 0.5 mg    2 -4.66  2.09 -27.6 -54.3 1.50  2.09
+       Dutasteride 0.5 mg    4 -4.63  2.04 -27.4 -54.2 2.86  4.03
+           Tadalafil 5 mg    1 -4.39  0.79   1.6   0.9 1.68  2.55
+           Tadalafil 5 mg    2 -4.14  0.68   3.2   1.9 3.40  5.06
+           Tadalafil 5 mg    4 -3.60  0.45   6.6   3.9 6.94 10.01
+ Dutasteride + tamsulosin    1 -5.75  2.69 -26.9 -54.3 0.72  1.11
+ Dutasteride + tamsulosin    2 -5.96  2.72 -27.6 -54.3 1.33  2.09
+ Dutasteride + tamsulosin    4 -5.92  2.67 -27.4 -54.2 2.53  4.03
+  Finasteride + doxazosin    1 -7.70  3.77 -25.6 -50.7 0.66  1.23
+  Finasteride + doxazosin    2 -7.84  3.78 -26.1 -50.7 1.21  2.34
+  Finasteride + doxazosin    4 -7.78  3.73 -25.7 -50.5 2.32  4.52
+   Tamsulosin + tadalafil    1 -5.57  1.23   1.6   0.9 1.53  2.55
+   Tamsulosin + tadalafil    2 -5.33  1.12   3.2   1.9 3.10  5.06
+   Tamsulosin + tadalafil    4 -4.83  0.88   6.6   3.9 6.34 10.01

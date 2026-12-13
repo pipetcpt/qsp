@@ -1,566 +1,275 @@
+// Benign prostatic hyperplasia QSP mechanistic map — v2.0 (2026-12-13)
+// Drawn for the v2 equations in bph_mrgsolve_model.R.
+// Legend: double border = ODE state (29); solid black arrow = drives / produces;
+// red tee arrow = inhibits, inactivates or relaxes; dashed grey = context, not in the equations.
 digraph BPH_QSP {
-    rankdir=LR;
-    graph [fontname="Helvetica", fontsize=11, splines=ortho, nodesep=0.4, ranksep=0.8, bgcolor="#FAFAFA"];
-    node  [fontname="Helvetica", fontsize=9, shape=box, style=filled, fillcolor=white, margin="0.12,0.06"];
-    edge  [fontname="Helvetica", fontsize=8];
+  graph [rankdir=LR, bgcolor="white", fontname="Helvetica", fontsize=20, newrank=true,
+         label="Benign prostatic hyperplasia QSP model v2 — 5-drug PK, 5α-reductase turnover, androgen–AR signal, epithelium/stroma growth, outlet resistance, symptoms and events\ndouble border = ODE state · black arrow = drives · red tee = inhibits / inactivates / relaxes · dashed grey = context (not in equations)",
+         labelloc=t, nodesep=0.18, ranksep=0.55, splines=true, compound=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#FFFFFF", color="#444444"];
+  edge  [color="#333333", arrowsize=0.7, fontname="Helvetica", fontsize=8];
 
-    /* ================================================================
-       CLUSTER 1 — Hormonal / HPG Axis
-    ================================================================ */
-    subgraph cluster_hormonal {
-        label="Hormonal / HPG Axis";
-        style=filled; fillcolor="#FFF5EE"; color="#CC6600"; fontsize=12; fontcolor="#CC6600";
+  // ---------------------------------------------------------------- 1 drugs
+  subgraph cluster_pk {
+    label="1 · Drug PK (time in days; doses once daily)"; style="rounded,filled"; fillcolor="#EEF6EE"; color="#8DB58D";
+    TAM_G [label="TAM_G\ntamsulosin gut", peripheries=2, fillcolor="#D5EBD5"];
+    TAM_C [label="TAM_C\ntamsulosin plasma\n(CL 2.88 L/h, apparent t½ 14.5 h)", peripheries=2, fillcolor="#D5EBD5"];
+    DOX_G [label="DOX_G\ndoxazosin gut", peripheries=2, fillcolor="#D5EBD5"];
+    DOX_C [label="DOX_C\ndoxazosin plasma (t½ 22 h)", peripheries=2, fillcolor="#D5EBD5"];
+    FIN_G [label="FIN_G\nfinasteride gut", peripheries=2, fillcolor="#D5EBD5"];
+    FIN_C [label="FIN_C\nfinasteride plasma\n(F 0.63, t½ 5.3 h)", peripheries=2, fillcolor="#D5EBD5"];
+    DUT_G [label="DUT_G\ndutasteride gut", peripheries=2, fillcolor="#D5EBD5"];
+    DUT_C [label="DUT_C\ndutasteride central\n(linear + saturable CL)", peripheries=2, fillcolor="#D5EBD5"];
+    DUT_P [label="DUT_P\ndutasteride peripheral\n(V total 511 L)", peripheries=2, fillcolor="#D5EBD5"];
+    TAD_G [label="TAD_G\ntadalafil gut", peripheries=2, fillcolor="#D5EBD5"];
+    TAD_C [label="TAD_C\ntadalafil plasma\n(t½ 17.5 h)", peripheries=2, fillcolor="#D5EBD5"];
+    TDE   [label="TDE\ntadalafil effect site\n(t½ 6.4 d)", peripheries=2, fillcolor="#D5EBD5"];
+    CYP3A4 [label="CYP3A4 / CYP2D6\nmetabolism", style="rounded,dashed", color="#888888"];
+    AGP    [label="α1-acid glycoprotein\nbinding (tamsulosin)", style="rounded,dashed", color="#888888"];
+    SILO   [label="Silodosin / alfuzosin\n(class, not modelled)", style="rounded,dashed", color="#888888"];
+  }
 
-        GnRH            [label="GnRH\n(hypothalamus)",  fillcolor="#FFD700", style=filled];
-        LH              [label="LH\n(pituitary)",       fillcolor="#FFD700", style=filled];
-        Testosterone    [label="Testosterone\n(total)",  fillcolor="#FFD700", style=filled];
-        SHBG            [label="SHBG",                  fillcolor="#90EE90", style=filled];
-        free_T          [label="Free Testosterone",     fillcolor="#90EE90", style=filled];
-        Leydig_cells    [label="Leydig Cells\n(testes)"];
-        adrenal_DHEA    [label="Adrenal DHEA"];
-        aromatase       [label="Aromatase\n(CYP19A1)",  fillcolor="#FFD700", style=filled];
-        estradiol       [label="Estradiol (E2)"];
-        ERalpha         [label="ERα\n(ER-alpha)"];
-        ERbeta          [label="ERβ\n(ER-beta)"];
-        RAAS_local      [label="Local RAAS\n(prostatic)"];
-        prostatic_AngII [label="Prostatic\nAngiotensin II"];
-        AT1R            [label="AT1R\n(prostate)"];
-    }
+  // ---------------------------------------------------------------- 2 HPG axis
+  subgraph cluster_hpg {
+    label="2 · Hypothalamic–pituitary–testicular axis"; style="rounded,filled"; fillcolor="#FFF6E8"; color="#D8B47A";
+    GNRH  [label="GnRH", style="rounded,dashed", color="#888888"];
+    LH    [label="LH", style="rounded,dashed", color="#888888"];
+    LEYD  [label="Leydig cells", style="rounded,dashed", color="#888888"];
+    TS    [label="TS\nserum testosterone\n(15 nmol/L)", peripheries=2, fillcolor="#FBE3BC"];
+    SHBG  [label="SHBG binding", style="rounded,dashed", color="#888888"];
+    FB    [label="DHT feedback on T set-point\n(exponent −0.06)", fillcolor="#FBE3BC"];
+    AROM  [label="Aromatase → estradiol", style="rounded,dashed", color="#888888"];
+    ER    [label="ERα / ERβ in stroma", style="rounded,dashed", color="#888888"];
+    AGE   [label="Ageing", style="rounded,dashed", color="#888888"];
+  }
 
-    /* ================================================================
-       CLUSTER 2 — 5-Alpha Reductase System
-    ================================================================ */
-    subgraph cluster_5AR {
-        label="5-Alpha Reductase System";
-        style=filled; fillcolor="#FFFACD"; color="#B8860B"; fontsize=12; fontcolor="#B8860B";
+  // ---------------------------------------------------------------- 3 5-alpha reductase
+  subgraph cluster_5ar {
+    label="3 · 5α-reductase: zero-order resynthesis, irreversible inactivation (t½ 2.5 d)"; style="rounded,filled"; fillcolor="#FFFBE0"; color="#CDBE6A";
+    E2 [label="E2\nSRD5A2 active fraction\n(prostate stroma, genital skin)", peripheries=2, fillcolor="#F6EDA8"];
+    E1 [label="E1\nSRD5A1 active fraction\n(liver, skin, some prostate)", peripheries=2, fillcolor="#F6EDA8"];
+    RESYN [label="Enzyme resynthesis\nKENZ", fillcolor="#F6EDA8", shape=ellipse];
+    F2S   [label="Serum DHT share\nSRD5A2 80 % / SRD5A1 20 %", fillcolor="#F6EDA8"];
+    P1L   [label="Prostatic DHT share\nSRD5A2 94 % / SRD5A1 6 %", fillcolor="#F6EDA8"];
+    NADPH [label="NADPH cofactor", style="rounded,dashed", color="#888888"];
+    DEFIC [label="SRD5A2 deficiency:\nno prostate growth", style="rounded,dashed", color="#888888"];
+  }
 
-        SRD5A2                      [label="SRD5A2\n(type-2 5α-reductase)", fillcolor="#FFD700", style=filled];
-        SRD5A1                      [label="SRD5A1\n(type-1 5α-reductase)", fillcolor="#FFD700", style=filled];
-        DHT_formation               [label="DHT Formation\n(prostate)"];
-        DHT_plasma                  [label="DHT\n(plasma)",                 fillcolor="#90EE90", style=filled];
-        DHT_prostate                [label="DHT\n(prostatic tissue)",       fillcolor="#90EE90", style=filled];
-        NADPH                       [label="NADPH\n(co-factor)"];
-        intracellular_DHT           [label="Intracellular DHT"];
-        threealpha_diol             [label="3α-diol\n(inactive metabolite)"];
-        threebeta_diol_ERbeta_ligand[label="3β-diol\n(ERβ ligand)"];
-        finasteride_5AR2_inhibition [label="Finasteride\n5AR2 Inhibition",  fillcolor="#FFB347", style=filled];
-        dutasteride_dual_inhibition [label="Dutasteride\nDual 5AR Inhibition", fillcolor="#FFB347", style=filled];
-    }
+  // ---------------------------------------------------------------- 4 androgens
+  subgraph cluster_andro {
+    label="4 · Serum and intraprostatic androgens"; style="rounded,filled"; fillcolor="#FDEEE6"; color="#D99E80";
+    DHTS [label="DHTS\nserum DHT\n(1.5 nmol/L, t½ 3.3 h)", peripheries=2, fillcolor="#F6D2BE"];
+    DHTP [label="DHTP\nintraprostatic DHT\n(10.3 nmol/kg)", peripheries=2, fillcolor="#F6D2BE"];
+    TPR  [label="TPR\nintraprostatic T\n(0.7 nmol/kg; rises\nreciprocally on 5ARI)", peripheries=2, fillcolor="#F6D2BE"];
+    GLUC [label="DHT glucuronidation\n(3α-diol-G)", style="rounded,dashed", color="#888888"];
+    UPT  [label="Uptake of serum DHT\n(PSER 6 %)", fillcolor="#F6D2BE"];
+    EFF  [label="T efflux vs local\nreduction (KAPPA 9)", fillcolor="#F6D2BE"];
+  }
 
-    /* ================================================================
-       CLUSTER 3 — Androgen Receptor Signaling
-    ================================================================ */
-    subgraph cluster_AR {
-        label="Androgen Receptor (AR) Signaling";
-        style=filled; fillcolor="#F0FFF0"; color="#228B22"; fontsize=12; fontcolor="#228B22";
+  // ---------------------------------------------------------------- 5 AR signalling
+  subgraph cluster_ar {
+    label="5 · Androgen receptor signalling"; style="rounded,filled"; fillcolor="#F1EAF7"; color="#B9A1CF";
+    AND  [label="Androgen signal\n(DHT + T/5) normalised", fillcolor="#E1D3EE", shape=ellipse];
+    ARS  [label="ARS\nnuclear AR signal\n(saturable, K 0.3; t½ 0.7 d)", peripheries=2, fillcolor="#E1D3EE"];
+    AR   [label="AR (NR3C4)", style="rounded,dashed", color="#888888"];
+    HSP  [label="HSP90 release /\nnuclear translocation", style="rounded,dashed", color="#888888"];
+    ARE  [label="ARE-driven genes\n(KLK3, TMPRSS2, FKBP5)", style="rounded,dashed", color="#888888"];
+    COACT [label="Co-activators\n(SRC-1, p300)", style="rounded,dashed", color="#888888"];
+  }
 
-        AR_inactive     [label="AR\n(inactive / cytoplasmic)"];
-        Hsp90           [label="Hsp90\n(chaperone complex)"];
-        AR_DHT_complex  [label="AR·DHT\nComplex",              fillcolor="#FFD700", style=filled];
-        AR_nuclear      [label="AR\n(nuclear / active)",       fillcolor="#FFD700", style=filled];
-        ARE             [label="ARE\n(Androgen Response Element)"];
-        PSA_KLK3_gene   [label="PSA/KLK3 Gene\nExpression",   fillcolor="#90EE90", style=filled];
-        IGF1_expr       [label="IGF-1\n(AR-driven expression)"];
-        KGF_FGF7_expr   [label="KGF/FGF7\n(AR-driven expression)"];
-        VEGF_expr       [label="VEGF\n(AR-driven expression)"];
-        Bcl2_antiapoptosis [label="Bcl-2\n(anti-apoptosis)"];
-        Cyclin_D1       [label="Cyclin D1"];
-        CDK4            [label="CDK4"];
-        p21_Waf1        [label="p21 (Waf1)\nCDK inhibitor"];
-        p27_Kip1        [label="p27 (Kip1)\nCDK inhibitor"];
-        AR_target_genes [label="AR Target Genes\n(broad panel)"];
-    }
+  // ---------------------------------------------------------------- 6 growth factors
+  subgraph cluster_gf {
+    label="6 · Stromal–epithelial growth signalling (lumped into HYP growth)"; style="rounded,filled"; fillcolor="#EAF0FB"; color="#9DB1D9";
+    HYP  [label="HYP\nhyperplastic programme\n(1.6 %/y, × ARS^2)", peripheries=2, fillcolor="#CFDDF6"];
+    KGF  [label="KGF / FGF7", style="rounded,dashed", color="#888888"];
+    FGF2 [label="FGF2 (bFGF)", style="rounded,dashed", color="#888888"];
+    IGF1 [label="IGF-1 / IGFBP3", style="rounded,dashed", color="#888888"];
+    EGF  [label="EGF / TGF-α", style="rounded,dashed", color="#888888"];
+    TGFB [label="TGF-β1\n(fibroblast → myofibroblast)", style="rounded,dashed", color="#888888"];
+    VEGF [label="VEGF\n(androgen-dependent vascularity)", style="rounded,dashed", color="#888888"];
+    WNT  [label="WNT / β-catenin", style="rounded,dashed", color="#888888"];
+    INFL [label="Chronic inflammation\n(IL-8, IL-17, CD4 T cells)", style="rounded,dashed", color="#888888"];
+    MET  [label="Metabolic syndrome /\nhyperinsulinaemia", style="rounded,dashed", color="#888888"];
+  }
 
-    /* ================================================================
-       CLUSTER 4 — Adrenergic / Sympathetic Nervous System
-    ================================================================ */
-    subgraph cluster_adrenergic {
-        label="Adrenergic / Sympathetic Signaling";
-        style=filled; fillcolor="#FFF0F5"; color="#8B0000"; fontsize=12; fontcolor="#8B0000";
+  // ---------------------------------------------------------------- 7 tissue
+  subgraph cluster_tissue {
+    label="7 · Prostate tissue (transition zone)"; style="rounded,filled"; fillcolor="#FCEDEA"; color="#D9A79D";
+    EPI [label="EPI\nepithelium (38 %)\nfloor 35 %, × ARS^4\n(t½ 45 d)", peripheries=2, fillcolor="#F8D3CB"];
+    STR [label="STR\nstroma + smooth muscle (62 %)\n15 % androgen-dependent\n(t½ 180 d)", peripheries=2, fillcolor="#F8D3CB"];
+    VOL [label="Prostate volume\nVOL = EPI + STR", fillcolor="#F8D3CB", shape=ellipse];
+    APOP [label="Epithelial apoptosis /\natrophy on 5ARI", style="rounded,dashed", color="#888888"];
+    PROL [label="Basal / transit-\namplifying cells", style="rounded,dashed", color="#888888"];
+    NOD  [label="Nodule formation\n(McNeal)", style="rounded,dashed", color="#888888"];
+  }
 
-        SNS_activity            [label="Sympathetic Nervous\nSystem Activity",  fillcolor="#FFD700", style=filled];
-        Norepinephrine          [label="Norepinephrine\n(NE)"];
-        Alpha1A_AR              [label="α1A-Adrenoceptor\n(prostate dominant)", fillcolor="#FFD700", style=filled];
-        Alpha1B_AR              [label="α1B-Adrenoceptor\n(vasculature)"];
-        Alpha1D_AR              [label="α1D-Adrenoceptor\n(bladder/urethra)"];
-        Gq_protein              [label="Gq Protein"];
-        PLC_beta                [label="PLCβ\n(phospholipase C-β)"];
-        IP3                     [label="IP3\n(inositol trisphosphate)"];
-        DAG                     [label="DAG\n(diacylglycerol)"];
-        PKC                     [label="PKC\n(protein kinase C)"];
-        Ca2_intracellular       [label="Intracellular Ca²⁺\n↑ release",         fillcolor="#FFD700", style=filled];
-        MLCK                    [label="MLCK\n(myosin light chain kinase)"];
-        MLC_phosphorylation     [label="MLC Phosphorylation"];
-        smooth_muscle_contraction [label="Smooth Muscle\nContraction",          fillcolor="#FFD700", style=filled];
-        RhoA_ROCK               [label="RhoA/ROCK\npathway"];
-        dynamic_obstruction     [label="Dynamic Obstruction\n(tone-dependent)", fillcolor="#87CEEB", style=filled];
-        urethral_resistance     [label="Urethral Resistance\n(dynamic)",         fillcolor="#87CEEB", style=filled];
-        tamsulosin_alpha1_block [label="Tamsulosin\nα1-Blocker",                fillcolor="#FFB347", style=filled];
-        silodosin_alpha1A_selective [label="Silodosin\nα1A-Selective",          fillcolor="#FFB347", style=filled];
-    }
+  // ---------------------------------------------------------------- 8 biomarkers
+  subgraph cluster_bio {
+    label="8 · Biomarkers"; style="rounded,filled"; fillcolor="#F4F1EA"; color="#B9AF98";
+    PSA  [label="PSA\nserum PSA (t½ 2.7 d)\n∝ (0.6·EPI + 0.4) × ARS^0.4", peripheries=2, fillcolor="#E9E2D2"];
+    PSAD [label="PSA density /\nPSA ≈ volume (log-linear)", fillcolor="#E9E2D2"];
+    FPSA [label="Free/total PSA ratio", style="rounded,dashed", color="#888888"];
+    PCA  [label="Prostate cancer screening\n(double PSA on 5ARI)", style="rounded,dashed", color="#888888"];
+    TRUS [label="TRUS / MRI volume", style="rounded,dashed", color="#888888"];
+  }
 
-    /* ================================================================
-       CLUSTER 5 — NO/cGMP Pathway
-    ================================================================ */
-    subgraph cluster_cGMP {
-        label="NO / cGMP Smooth Muscle Relaxation";
-        style=filled; fillcolor="#E6F3FF"; color="#003399"; fontsize=12; fontcolor="#003399";
+  // ---------------------------------------------------------------- 9 outlet
+  subgraph cluster_outlet {
+    label="9 · Bladder outlet obstruction"; style="rounded,filled"; fillcolor="#E8F4F7"; color="#89B9C6";
+    A1A  [label="α1A-adrenoceptor\n(prostate smooth muscle)", fillcolor="#CDE6EE"];
+    NE   [label="Noradrenaline\n(sympathetic tone)", style="rounded,dashed", color="#888888"];
+    NO   [label="NO → sGC → cGMP", fillcolor="#CDE6EE"];
+    PDE5 [label="PDE5", fillcolor="#CDE6EE"];
+    TONE [label="TONE\nsmooth-muscle tone\n(onset hours)", peripheries=2, fillcolor="#CDE6EE"];
+    RDYN [label="Dynamic resistance\n(24.6 % at 40 mL, ∝ stroma)", fillcolor="#CDE6EE"];
+    RBULK [label="Bulk resistance\n(15.4 % at 40 mL, ∝ VOL^3)", fillcolor="#CDE6EE"];
+    ROTH [label="Non-prostatic resistance\n(bladder neck, 60 %)", fillcolor="#CDE6EE"];
+    RN   [label="Outlet resistance Rn\n(normalised to baseline)", fillcolor="#CDE6EE", shape=ellipse];
+    QMAX [label="Qmax ∝ Rn^-0.5\n(+ placebo gain)", fillcolor="#CDE6EE", shape=ellipse];
+    RHO  [label="RhoA / ROCK", style="rounded,dashed", color="#888888"];
+  }
 
-        eNOS                [label="eNOS\n(endothelial NOS)"];
-        nNOS                [label="nNOS\n(neuronal NOS)"];
-        L_arginine          [label="L-Arginine\n(substrate)"];
-        NO_production       [label="Nitric Oxide (NO)\nProduction",      fillcolor="#FFD700", style=filled];
-        sGC                 [label="sGC\n(soluble guanylate cyclase)",   fillcolor="#FFD700", style=filled];
-        cGMP                [label="cGMP",                               fillcolor="#90EE90", style=filled];
-        PKG_I               [label="PKG-I\n(protein kinase G)"];
-        MLCP                [label="MLCP\n(MLC phosphatase)"];
-        MLC_dephosphorylation [label="MLC Dephosphorylation"];
-        smooth_muscle_relaxation [label="Smooth Muscle\nRelaxation",    fillcolor="#FFD700", style=filled];
-        PDE5_enzyme         [label="PDE5\n(phosphodiesterase-5)",        fillcolor="#FFD700", style=filled];
-        PDE5A_gene          [label="PDE5A Gene\n(expression)"];
-        cGMP_degradation    [label="cGMP Degradation\n(↓ relaxation)"];
-        tadalafil_PDE5_complex [label="Tadalafil\nPDE5 Complex",        fillcolor="#FFB347", style=filled];
-        vardenafil_PDE5     [label="Vardenafil\nPDE5 Inhibitor",        fillcolor="#FFB347", style=filled];
-    }
+  // ---------------------------------------------------------------- 10 bladder and symptoms
+  subgraph cluster_bladder {
+    label="10 · Bladder, afferents and symptoms"; style="rounded,filled"; fillcolor="#EEF0F4"; color="#9AA3B5";
+    DET  [label="DET\nbladder remodelling\n(storage load, t½ 180 d)", peripheries=2, fillcolor="#D9DDE6"];
+    A1D  [label="α1D-adrenoceptor\n(detrusor, spinal afferents)", fillcolor="#D9DDE6"];
+    AFF  [label="Afferent / urothelial\nsignalling (NO–cGMP)", fillcolor="#D9DDE6"];
+    DO   [label="Detrusor overactivity\n/ hypertrophy", style="rounded,dashed", color="#888888"];
+    ISCH [label="Bladder ischaemia", style="rounded,dashed", color="#888888"];
+    IPSS [label="IPSS = IPSS0 × [0.5·Rn + 0.5·storage]\n− placebo", fillcolor="#D9DDE6", shape=ellipse];
+    VOID [label="Voiding items\n(stream, straining, emptying)", style="rounded,dashed", color="#888888"];
+    STOR [label="Storage items\n(frequency, urgency, nocturia)", style="rounded,dashed", color="#888888"];
+    PVR  [label="Post-void residual", style="rounded,dashed", color="#888888"];
+    ED   [label="Erectile function\n(tadalafil benefit; 5ARI AE)", style="rounded,dashed", color="#888888"];
+  }
 
-    /* ================================================================
-       CLUSTER 6 — Growth Factors & Proliferation Signaling
-    ================================================================ */
-    subgraph cluster_growth_factors {
-        label="Growth Factors & Proliferation Signaling";
-        style=filled; fillcolor="#F5F0FF"; color="#6A0DAD"; fontsize=12; fontcolor="#6A0DAD";
+  // ---------------------------------------------------------------- 11 placebo
+  subgraph cluster_placebo {
+    label="11 · Trial context"; style="rounded,filled"; fillcolor="#F7F7F7"; color="#BBBBBB";
+    PLON [label="PLON\nplacebo onset (t½ 7 d)", peripheries=2, fillcolor="#E6E6E6"];
+    PLWN [label="PLWN\nplacebo waning\n(barely wanes over 4 y)", peripheries=2, fillcolor="#E6E6E6"];
+    RTM  [label="Regression to the mean /\nrun-in selection", style="rounded,dashed", color="#888888"];
+  }
 
-        EGF             [label="EGF\n(epidermal growth factor)"];
-        EGFR            [label="EGFR\n(ErbB1)",             fillcolor="#FFD700", style=filled];
-        FGF7_KGF        [label="FGF7/KGF\n(keratinocyte GF)"];
-        FGFR2IIIb       [label="FGFR2IIIb\n(receptor)"];
-        IGF_1           [label="IGF-1\n(insulin-like GF-1)"];
-        IGF1R           [label="IGF-1R\n(receptor)"];
-        TGF_beta1       [label="TGF-β1",                   fillcolor="#FFD700", style=filled];
-        TGF_betaR1_R2   [label="TGFβR1/R2\n(receptor complex)"];
-        Smad2_3         [label="Smad2/3"];
-        Smad4           [label="Smad4"];
-        PI3K            [label="PI3K\n(p110α/p85)",         fillcolor="#FFD700", style=filled];
-        Akt             [label="Akt\n(PKB)",                fillcolor="#FFD700", style=filled];
-        mTORC1          [label="mTORC1"];
-        ERK1_2          [label="ERK1/2\n(p42/p44 MAPK)",   fillcolor="#FFD700", style=filled];
-        MEK             [label="MEK\n(MAP2K1/2)"];
-        Raf             [label="Raf\n(BRAF/CRAF)"];
-        Ras             [label="Ras\n(KRAS/HRAS)"];
-        MAPK_cascade    [label="MAPK Cascade"];
-        HIF1alpha       [label="HIF-1α\n(hypoxia-inducible)"];
-        Wnt_beta_catenin[label="Wnt/β-catenin\nPathway"];
-    }
+  // ---------------------------------------------------------------- 12 events
+  subgraph cluster_events {
+    label="12 · Clinical progression events"; style="rounded,filled"; fillcolor="#FBE9EC"; color="#D29AA4";
+    CHA  [label="CHA\ncumulative AUR hazard\n∝ VOL^1.2 · ARS^0.31 · Rn", peripheries=2, fillcolor="#F4CFD6"];
+    CHS  [label="CHS\ncumulative surgery hazard\n∝ VOL^1.2 · ARS^0.69", peripheries=2, fillcolor="#F4CFD6"];
+    AUR  [label="Acute urinary retention", fillcolor="#F4CFD6", shape=ellipse];
+    SURG [label="BPH surgery (TURP etc.)", fillcolor="#F4CFD6", shape=ellipse];
+    INFAR [label="Prostatic infarction /\noedema", style="rounded,dashed", color="#888888"];
+    UTI  [label="UTI, stones, haematuria,\nrenal insufficiency", style="rounded,dashed", color="#888888"];
+  }
 
-    /* ================================================================
-       CLUSTER 7 — Inflammation & Immune Microenvironment
-    ================================================================ */
-    subgraph cluster_inflammation {
-        label="Inflammation & Immune Microenvironment";
-        style=filled; fillcolor="#FFF8DC"; color="#8B4513"; fontsize=12; fontcolor="#8B4513";
+  // ---------------------------------------------------------------- PK edges
+  TAM_G -> TAM_C; DOX_G -> DOX_C; FIN_G -> FIN_C; DUT_G -> DUT_C; DUT_C -> DUT_P; DUT_P -> DUT_C;
+  TAD_G -> TAD_C; TAD_C -> TDE;
+  CYP3A4 -> TAM_C [style=dashed, color="#999999", arrowhead=tee];
+  CYP3A4 -> TAD_C [style=dashed, color="#999999", arrowhead=tee];
+  AGP -> TAM_C [style=dashed, color="#999999"];
+  SILO -> A1A [style=dashed, color="#999999", arrowhead=tee];
 
-        NF_kB               [label="NF-κB\n(activation)",        fillcolor="#FFD700", style=filled];
-        IkBa                [label="IκBα\n(inhibitor)"];
-        IL_1beta            [label="IL-1β",                       fillcolor="#90EE90", style=filled];
-        TNF_alpha           [label="TNF-α",                       fillcolor="#90EE90", style=filled];
-        IL_6                [label="IL-6",                        fillcolor="#90EE90", style=filled];
-        IL_8                [label="IL-8 / CXCL8"];
-        MCP_1               [label="MCP-1 / CCL2"];
-        COX_2               [label="COX-2\n(PTGS2)",              fillcolor="#FFD700", style=filled];
-        PGE2                [label="PGE2\n(prostaglandin E2)"];
-        EP1_EP3             [label="EP1/EP3\nReceptors"];
-        mast_cells          [label="Mast Cells\n(infiltrating)"];
-        macrophages         [label="Macrophages\n(M1/M2)"];
-        T_lymphocytes       [label="T Lymphocytes\n(CD4+/CD8+)"];
-        ROS                 [label="ROS\n(reactive O₂ species)"];
-        oxidative_stress    [label="Oxidative Stress"];
-        complement_activation [label="Complement\nActivation"];
-    }
+  // ---------------------------------------------------------------- HPG
+  AGE -> LEYD [style=dashed, color="#999999"];
+  GNRH -> LH [style=dashed, color="#999999"]; LH -> LEYD [style=dashed, color="#999999"];
+  LEYD -> TS [style=dashed, color="#999999"];
+  TS -> SHBG [style=dashed, color="#999999"];
+  DHTS -> FB; FB -> TS [color="#C0392B", arrowhead=tee, label="DHT ↓ → T ↑ 17 %"];
+  TS -> AROM [style=dashed, color="#999999"]; AROM -> ER [style=dashed, color="#999999"];
+  ER -> STR [style=dashed, color="#999999"];
 
-    /* ================================================================
-       CLUSTER 8 — Cellular Compartments & Tissue Remodeling
-    ================================================================ */
-    subgraph cluster_cells {
-        label="Prostatic Cellular Compartments & Remodeling";
-        style=filled; fillcolor="#F0F8FF"; color="#00008B"; fontsize=12; fontcolor="#00008B";
+  // ---------------------------------------------------------------- enzyme and androgens
+  RESYN -> E1; RESYN -> E2; NADPH -> E2 [style=dashed, color="#999999"];
+  FIN_C -> E2 [color="#C0392B", arrowhead=tee, label="KF2"];
+  FIN_C -> E1 [color="#C0392B", arrowhead=tee, style=dotted, label="weak"];
+  DUT_C -> E2 [color="#C0392B", arrowhead=tee, label="KD2 (3×)"];
+  DUT_C -> E1 [color="#C0392B", arrowhead=tee, label="saturable"];
+  DEFIC -> E2 [style=dashed, color="#999999"];
+  TS -> DHTS; E2 -> F2S; E1 -> F2S; F2S -> DHTS;
+  DHTS -> GLUC [style=dashed, color="#999999"];
+  TS -> DHTP; E2 -> P1L; E1 -> P1L; P1L -> DHTP; DHTS -> UPT; UPT -> DHTP;
+  TS -> TPR; P1L -> EFF; EFF -> TPR [label="less reduction → T accumulates"];
 
-        prostate_stroma_fibroblasts [label="Prostatic Stroma\nFibroblasts"];
-        prostate_smooth_muscle_cells [label="Prostatic Smooth\nMuscle Cells"];
-        luminal_epithelial          [label="Luminal Epithelial\nCells"];
-        basal_epithelial            [label="Basal Epithelial\nCells"];
-        neuroendocrine_cells        [label="Neuroendocrine\nCells (NE)"];
-        prostatic_stem_cells        [label="Prostatic Stem\nCells"];
-        stromal_epithelial_crosstalk[label="Stromal–Epithelial\nCrosstalk",     fillcolor="#FFD700", style=filled];
-        transition_zone             [label="Transition Zone\n(BPH locus)",      fillcolor="#FFD700", style=filled];
-        peripheral_zone             [label="Peripheral Zone\n(PCa locus)"];
-        apoptosis                   [label="Apoptosis\n(cell death)",            fillcolor="#90EE90", style=filled];
-        proliferation_index         [label="Proliferation Index\n(Ki-67)",       fillcolor="#90EE90", style=filled];
-        ECM_remodeling              [label="ECM Remodeling\n(MMP/TIMP)"];
-        collagen_deposition         [label="Collagen Deposition\n↑ stiffness"];
-        BPH_nodule_formation        [label="BPH Nodule\nFormation",             fillcolor="#FFD700", style=filled];
-        prostate_volume_growth      [label="Prostate Volume\nGrowth (cc/yr)",   fillcolor="#87CEEB", style=filled];
-    }
+  // ---------------------------------------------------------------- AR
+  DHTP -> AND; TPR -> AND [label="1/5 potency"];
+  AND -> ARS; AR -> ARS [style=dashed, color="#999999"]; HSP -> ARS [style=dashed, color="#999999"];
+  COACT -> ARS [style=dashed, color="#999999"]; ARS -> ARE [style=dashed, color="#999999"];
 
-    /* ================================================================
-       CLUSTER 9 — Pharmacokinetics (PK)
-    ================================================================ */
-    subgraph cluster_PK {
-        label="Pharmacokinetics (PK) — Approved Agents";
-        style=filled; fillcolor="#FFE4E1"; color="#8B0000"; fontsize=12; fontcolor="#8B0000";
+  // ---------------------------------------------------------------- growth
+  ARS -> HYP [label="growth × ARS^2"];
+  ARS -> KGF [style=dashed, color="#999999"]; ARS -> FGF2 [style=dashed, color="#999999"];
+  ARS -> VEGF [style=dashed, color="#999999"]; IGF1 -> HYP [style=dashed, color="#999999"];
+  KGF -> EPI [style=dashed, color="#999999"]; FGF2 -> STR [style=dashed, color="#999999"];
+  EGF -> EPI [style=dashed, color="#999999"]; TGFB -> STR [style=dashed, color="#999999"];
+  WNT -> HYP [style=dashed, color="#999999"]; INFL -> HYP [style=dashed, color="#999999"];
+  MET -> HYP [style=dashed, color="#999999"]; MET -> IGF1 [style=dashed, color="#999999"];
+  INFL -> TGFB [style=dashed, color="#999999"];
+  HYP -> EPI; HYP -> STR; ARS -> EPI [label="set-point × ARS^4"]; ARS -> STR [label="15 %"];
+  APOP -> EPI [style=dashed, color="#999999", arrowhead=tee]; PROL -> EPI [style=dashed, color="#999999"];
+  NOD -> HYP [style=dashed, color="#999999"];
+  EPI -> VOL; STR -> VOL; VOL -> TRUS [style=dashed, color="#999999"];
 
-        tamsulosin_oral             [label="Tamsulosin\n(oral 0.4 mg)",          fillcolor="#FFB347", style=filled];
-        tamsulosin_GI_absorption    [label="Tamsulosin GI\nAbsorption (F~100%)",  fillcolor="#FFB347", style=filled];
-        tamsulosin_plasma_Cmax      [label="Tamsulosin Cmax\n(~10 ng/mL)",        fillcolor="#90EE90", style=filled];
-        tamsulosin_CYP2D6_CYP3A4   [label="Tamsulosin\nCYP2D6/3A4 Metabolism"];
-        finasteride_oral            [label="Finasteride\n(oral 5 mg)",            fillcolor="#FFB347", style=filled];
-        finasteride_Cmax            [label="Finasteride Cmax\n(~37 ng/mL)",       fillcolor="#90EE90", style=filled];
-        finasteride_CYP3A4          [label="Finasteride\nCYP3A4 Metabolism"];
-        dutasteride_oral            [label="Dutasteride\n(oral 0.5 mg)",          fillcolor="#FFB347", style=filled];
-        dutasteride_Cmax_long_t12   [label="Dutasteride Cmax\n(t½ ~5 weeks)",     fillcolor="#90EE90", style=filled];
-        dutasteride_CYP3A4          [label="Dutasteride\nCYP3A4 Metabolism"];
-        tadalafil_oral              [label="Tadalafil\n(oral 5 mg/day)",          fillcolor="#FFB347", style=filled];
-        tadalafil_CYP3A4            [label="Tadalafil\nCYP3A4 Metabolism"];
-        tadalafil_t12_17h           [label="Tadalafil t½\n~17 h",                 fillcolor="#90EE90", style=filled];
-        combination_therapy_interactions [label="Combination Therapy\nPK Interactions", fillcolor="#FFB347", style=filled];
-    }
+  // ---------------------------------------------------------------- biomarkers
+  EPI -> PSA; ARS -> PSA [label="transcription"]; ARE -> PSA [style=dashed, color="#999999"];
+  PSA -> PSAD; VOL -> PSAD; PSA -> FPSA [style=dashed, color="#999999"]; PSA -> PCA [style=dashed, color="#999999"];
 
-    /* ================================================================
-       CLUSTER 10 — Clinical Endpoints
-    ================================================================ */
-    subgraph cluster_endpoints {
-        label="Clinical Endpoints & Outcome Measures";
-        style=filled; fillcolor="#E0F7FA"; color="#006064"; fontsize=12; fontcolor="#006064";
+  // ---------------------------------------------------------------- outlet
+  NE -> A1A [style=dashed, color="#999999"]; A1A -> TONE;
+  TAM_C -> A1A [color="#C0392B", arrowhead=tee, label="EC 8 ng/mL"];
+  DOX_C -> A1A [color="#C0392B", arrowhead=tee, label="EC 7.5 ng/mL"];
+  RHO -> TONE [style=dashed, color="#999999"];
+  NO -> PDE5 [style=invis]; PDE5 -> NO [color="#C0392B", arrowhead=tee, label="hydrolyses cGMP"];
+  TDE -> PDE5 [color="#C0392B", arrowhead=tee];
+  NO -> TONE [color="#C0392B", arrowhead=tee, label="10 % max"];
+  TONE -> RDYN; STR -> RDYN; VOL -> RBULK; RDYN -> RN; RBULK -> RN; ROTH -> RN;
+  RN -> QMAX [color="#C0392B", arrowhead=tee];
 
-        IPSS_total          [label="IPSS Total Score\n(0–35)",              fillcolor="#87CEEB", style=filled];
-        IPSS_irritative     [label="IPSS Irritative\nSub-score",            fillcolor="#87CEEB", style=filled];
-        IPSS_obstructive    [label="IPSS Obstructive\nSub-score",           fillcolor="#87CEEB", style=filled];
-        IPSS_QoL            [label="IPSS QoL\n(0–6)",                       fillcolor="#87CEEB", style=filled];
-        Qmax_mL_s           [label="Q_max\n(mL/s — uroflow)",               fillcolor="#87CEEB", style=filled];
-        Qavg                [label="Q_avg\n(mL/s)",                         fillcolor="#87CEEB", style=filled];
-        PVR_mL              [label="PVR\n(post-void residual, mL)",          fillcolor="#87CEEB", style=filled];
-        PSA_total_ng_mL     [label="PSA Total\n(ng/mL)",                    fillcolor="#90EE90", style=filled];
-        PSA_free            [label="Free PSA\n(ng/mL)",                     fillcolor="#90EE90", style=filled];
-        prostate_volume_cc  [label="Prostate Volume\n(cc, TRUS/MRI)",       fillcolor="#87CEEB", style=filled];
-        AUR_risk            [label="AUR Risk\n(acute urinary retention)",   fillcolor="#87CEEB", style=filled];
-        BPH_progression_risk[label="BPH Progression\nRisk",                fillcolor="#87CEEB", style=filled];
-        TURP_risk           [label="TURP/Surgery\nRisk",                    fillcolor="#87CEEB", style=filled];
-        nocturia_episodes   [label="Nocturia\n(episodes/night)",            fillcolor="#87CEEB", style=filled];
-        OAB_score           [label="OAB Score\n(overactive bladder)",       fillcolor="#87CEEB", style=filled];
-    }
+  // ---------------------------------------------------------------- bladder and symptoms
+  RBULK -> DET [label="static load^0.5"]; RDYN -> DET; ROTH -> DET;
+  DET -> DO [style=dashed, color="#999999"]; ISCH -> DET [style=dashed, color="#999999"];
+  TAM_C -> A1D [color="#C0392B", arrowhead=tee]; DOX_C -> A1D [color="#C0392B", arrowhead=tee];
+  A1D -> IPSS [label="storage (IA_S 0.26)"];
+  NO -> AFF; TDE -> AFF [label="Emax 0.31, Hill 2.2"]; AFF -> IPSS [color="#C0392B", arrowhead=tee];
+  DET -> IPSS; RN -> IPSS;
+  IPSS -> VOID [style=dashed, color="#999999"]; IPSS -> STOR [style=dashed, color="#999999"];
+  RN -> PVR [style=dashed, color="#999999"]; TDE -> ED [style=dashed, color="#999999"];
+  DUT_C -> ED [style=dashed, color="#999999", arrowhead=tee]; FIN_C -> ED [style=dashed, color="#999999", arrowhead=tee];
 
-    /* ================================================================
-       CLUSTER 11 — Comorbidities & Risk Links
-    ================================================================ */
-    subgraph cluster_comorbidities {
-        label="Comorbidities & Cross-Disease Links";
-        style=filled; fillcolor="#F5F5DC"; color="#556B2F"; fontsize=12; fontcolor="#556B2F";
+  // ---------------------------------------------------------------- placebo
+  PLON -> IPSS [color="#C0392B", arrowhead=tee, label="−2.3 points"]; PLWN -> PLON [style=dotted];
+  PLON -> QMAX [label="+0.8 mL/s"]; RTM -> PLON [style=dashed, color="#999999"];
 
-        erectile_dysfunction            [label="Erectile Dysfunction\n(ED)",    fillcolor="#87CEEB", style=filled];
-        ejaculatory_dysfunction_retrograde [label="Ejaculatory Dysfunction\n(retrograde)", fillcolor="#87CEEB", style=filled];
-        metabolic_syndrome_BPH          [label="Metabolic Syndrome\n↔ BPH"];
-        T2DM_BPH_link                   [label="T2DM ↔ BPH\n(insulin/IGF axis)"];
-        hypertension_BPH_link           [label="Hypertension ↔ BPH\n(SNS/RAAS)"];
-        OAB_overlap                     [label="OAB Overlap\n(storage LUTS)"];
-        prostatitis_component           [label="Prostatitis\nComponent (NIH-IIIB)"];
-        prostate_cancer_risk            [label="Prostate Cancer\nRisk (PCa)",   fillcolor="#87CEEB", style=filled];
-        cardiovascular_risk_LUTS        [label="Cardiovascular Risk\n↔ LUTS"];
-    }
+  // ---------------------------------------------------------------- events
+  VOL -> CHA; ARS -> CHA; RN -> CHA; VOL -> CHS; ARS -> CHS;
+  INFAR -> CHA [style=dashed, color="#999999"]; VEGF -> INFAR [style=dashed, color="#999999"];
+  CHA -> AUR; CHS -> SURG; AUR -> SURG [style=dashed, color="#999999"];
+  RN -> UTI [style=dashed, color="#999999"]; PVR -> UTI [style=dashed, color="#999999"];
 
-    /* ================================================================
-       INTER-CLUSTER EDGES — Hormonal Axis
-    ================================================================ */
-    // HPG axis cascade
-    GnRH            -> LH               [color=navy, arrowhead=normal];
-    LH              -> Leydig_cells     [color=navy, arrowhead=normal];
-    Leydig_cells    -> Testosterone     [color=navy, arrowhead=normal];
-    adrenal_DHEA    -> Testosterone     [color=navy, arrowhead=normal, style=dashed];
-    Testosterone    -> SHBG             [color=navy, arrowhead=normal, label="binding"];
-    SHBG            -> free_T           [color=red,  arrowhead=tee,    label="sequesters"];
-    Testosterone    -> free_T           [color=navy, arrowhead=normal];
-    Testosterone    -> aromatase        [color=navy, arrowhead=normal, label="substrate"];
-    aromatase       -> estradiol        [color=navy, arrowhead=normal];
-    estradiol       -> ERalpha          [color=navy, arrowhead=normal];
-    estradiol       -> ERbeta           [color=navy, arrowhead=normal];
-
-    // Local RAAS
-    RAAS_local      -> prostatic_AngII  [color=navy, arrowhead=normal];
-    prostatic_AngII -> AT1R             [color=navy, arrowhead=normal];
-    AT1R            -> SNS_activity     [color=navy, arrowhead=normal, label="crosstalk"];
-
-    /* ================================================================
-       Hormonal → 5AR
-    ================================================================ */
-    free_T          -> SRD5A2           [color=navy, arrowhead=normal, label="substrate\n(prostate)"];
-    free_T          -> SRD5A1           [color=navy, arrowhead=normal, label="substrate\n(skin/liver)"];
-    NADPH           -> DHT_formation    [color=navy, arrowhead=normal, label="co-factor"];
-    SRD5A2          -> DHT_formation    [color=navy, arrowhead=normal];
-    SRD5A1          -> DHT_formation    [color=navy, arrowhead=normal];
-    DHT_formation   -> DHT_plasma       [color=navy, arrowhead=normal];
-    DHT_formation   -> DHT_prostate     [color=navy, arrowhead=normal];
-    DHT_prostate    -> intracellular_DHT[color=navy, arrowhead=normal];
-    DHT_prostate    -> threealpha_diol  [color=navy, arrowhead=normal, label="3α-HSD"];
-    threealpha_diol -> threebeta_diol_ERbeta_ligand [color=navy, arrowhead=normal, label="isomerisation"];
-
-    // 5AR inhibitor nodes → enzyme (inhibitory)
-    finasteride_5AR2_inhibition -> SRD5A2 [color=red, arrowhead=tee, label="IC50~1nM"];
-    dutasteride_dual_inhibition -> SRD5A1 [color=red, arrowhead=tee];
-    dutasteride_dual_inhibition -> SRD5A2 [color=red, arrowhead=tee];
-
-    /* ================================================================
-       5AR → AR Signaling
-    ================================================================ */
-    intracellular_DHT -> AR_inactive    [color=navy, arrowhead=normal, label="ligand\nbinding"];
-    AR_inactive       -> Hsp90          [color=navy, arrowhead=normal, label="associates"];
-    Hsp90             -> AR_DHT_complex [color=red,  arrowhead=tee,    label="dissociates\non DHT"];
-    AR_inactive       -> AR_DHT_complex [color=navy, arrowhead=normal, label="+DHT"];
-    AR_DHT_complex    -> AR_nuclear     [color=navy, arrowhead=normal, label="nuclear\ntransport"];
-    AR_nuclear        -> ARE            [color=navy, arrowhead=normal, label="binds ARE"];
-    ARE               -> AR_target_genes[color=navy, arrowhead=normal, label="transcription"];
-    AR_target_genes   -> PSA_KLK3_gene  [color=navy, arrowhead=normal];
-    AR_target_genes   -> IGF1_expr      [color=navy, arrowhead=normal];
-    AR_target_genes   -> KGF_FGF7_expr  [color=navy, arrowhead=normal];
-    AR_target_genes   -> VEGF_expr      [color=navy, arrowhead=normal];
-    AR_target_genes   -> Bcl2_antiapoptosis [color=navy, arrowhead=normal];
-    AR_target_genes   -> Cyclin_D1      [color=navy, arrowhead=normal];
-    Cyclin_D1         -> CDK4           [color=navy, arrowhead=normal, label="activates"];
-    CDK4              -> p21_Waf1       [color=red,  arrowhead=tee,    label="inhibits"];
-    CDK4              -> p27_Kip1       [color=red,  arrowhead=tee,    label="inhibits"];
-
-    // ERβ ligand loop (negative feedback / antiproliferative)
-    threebeta_diol_ERbeta_ligand -> ERbeta [color=navy, arrowhead=normal];
-    ERbeta           -> AR_nuclear      [color=red, arrowhead=tee, label="co-repressor", style=dashed];
-
-    /* ================================================================
-       AR → Cells (Proliferation)
-    ================================================================ */
-    IGF1_expr        -> prostate_stroma_fibroblasts  [color=navy, arrowhead=normal];
-    KGF_FGF7_expr    -> luminal_epithelial           [color=navy, arrowhead=normal, label="paracrine"];
-    VEGF_expr        -> ECM_remodeling               [color=navy, arrowhead=normal, label="angiogenesis"];
-    Bcl2_antiapoptosis -> apoptosis                  [color=red,  arrowhead=tee,    label="suppresses"];
-    Cyclin_D1        -> proliferation_index          [color=navy, arrowhead=normal];
-    p21_Waf1         -> proliferation_index          [color=red,  arrowhead=tee];
-    p27_Kip1         -> proliferation_index          [color=red,  arrowhead=tee];
-
-    /* ================================================================
-       Adrenergic Signaling → Smooth Muscle Contraction
-    ================================================================ */
-    SNS_activity     -> Norepinephrine          [color=navy, arrowhead=normal];
-    Norepinephrine   -> Alpha1A_AR              [color=navy, arrowhead=normal];
-    Norepinephrine   -> Alpha1B_AR              [color=navy, arrowhead=normal];
-    Norepinephrine   -> Alpha1D_AR              [color=navy, arrowhead=normal];
-    Alpha1A_AR       -> Gq_protein              [color=navy, arrowhead=normal, label="couples"];
-    Gq_protein       -> PLC_beta               [color=navy, arrowhead=normal, label="activates"];
-    PLC_beta         -> IP3                    [color=navy, arrowhead=normal];
-    PLC_beta         -> DAG                    [color=navy, arrowhead=normal];
-    IP3              -> Ca2_intracellular      [color=navy, arrowhead=normal, label="ER Ca²⁺\nrelease"];
-    DAG              -> PKC                    [color=navy, arrowhead=normal, label="activates"];
-    Ca2_intracellular -> MLCK                  [color=navy, arrowhead=normal, label="Ca²⁺-CaM"];
-    MLCK             -> MLC_phosphorylation    [color=navy, arrowhead=normal];
-    PKC              -> RhoA_ROCK              [color=navy, arrowhead=normal];
-    RhoA_ROCK        -> MLC_phosphorylation    [color=navy, arrowhead=normal, label="Ca²⁺\nsensitization"];
-    MLC_phosphorylation -> smooth_muscle_contraction [color=navy, arrowhead=normal];
-    smooth_muscle_contraction -> dynamic_obstruction  [color=navy, arrowhead=normal];
-    dynamic_obstruction -> urethral_resistance        [color=navy, arrowhead=normal];
-
-    // Alpha-blocker inhibitory edges
-    tamsulosin_alpha1_block     -> Alpha1A_AR  [color=red, arrowhead=tee, label="Kd~0.02nM"];
-    tamsulosin_alpha1_block     -> Alpha1B_AR  [color=red, arrowhead=tee];
-    tamsulosin_alpha1_block     -> Alpha1D_AR  [color=red, arrowhead=tee];
-    silodosin_alpha1A_selective -> Alpha1A_AR  [color=red, arrowhead=tee, label="uroselecti-\nve"];
-
-    /* ================================================================
-       NO/cGMP → Smooth Muscle Relaxation
-    ================================================================ */
-    L_arginine     -> eNOS              [color=navy, arrowhead=normal, label="substrate"];
-    L_arginine     -> nNOS              [color=navy, arrowhead=normal, label="substrate"];
-    eNOS           -> NO_production    [color=navy, arrowhead=normal];
-    nNOS           -> NO_production    [color=navy, arrowhead=normal];
-    NO_production  -> sGC              [color=navy, arrowhead=normal, label="activates"];
-    sGC            -> cGMP             [color=navy, arrowhead=normal, label="GTP→cGMP"];
-    cGMP           -> PKG_I            [color=navy, arrowhead=normal, label="activates"];
-    PKG_I          -> MLCP             [color=navy, arrowhead=normal, label="activates"];
-    MLCP           -> MLC_dephosphorylation [color=navy, arrowhead=normal];
-    MLC_dephosphorylation -> smooth_muscle_relaxation [color=navy, arrowhead=normal];
-    smooth_muscle_relaxation -> urethral_resistance   [color=red, arrowhead=tee, label="reduces\nresistance"];
-
-    // PDE5 degrades cGMP
-    PDE5A_gene     -> PDE5_enzyme      [color=navy, arrowhead=normal];
-    PDE5_enzyme    -> cGMP_degradation [color=navy, arrowhead=normal, label="hydrolyses"];
-    cGMP_degradation -> cGMP           [color=red, arrowhead=tee, label="depletes"];
-
-    // PDE5 inhibitor edges
-    tadalafil_PDE5_complex -> PDE5_enzyme [color=red, arrowhead=tee, label="IC50~0.94nM"];
-    vardenafil_PDE5        -> PDE5_enzyme [color=red, arrowhead=tee];
-
-    /* ================================================================
-       Growth Factors → Cells
-    ================================================================ */
-    EGF         -> EGFR           [color=navy, arrowhead=normal, label="ligand"];
-    EGFR        -> Ras            [color=navy, arrowhead=normal, label="Grb2/SOS"];
-    Ras         -> Raf            [color=navy, arrowhead=normal];
-    Raf         -> MEK            [color=navy, arrowhead=normal];
-    MEK         -> ERK1_2         [color=navy, arrowhead=normal];
-    ERK1_2      -> MAPK_cascade   [color=navy, arrowhead=normal];
-    MAPK_cascade -> proliferation_index [color=navy, arrowhead=normal];
-
-    FGF7_KGF    -> FGFR2IIIb      [color=navy, arrowhead=normal, label="ligand"];
-    FGFR2IIIb  -> PI3K            [color=navy, arrowhead=normal];
-    IGF_1       -> IGF1R          [color=navy, arrowhead=normal, label="ligand"];
-    IGF1R       -> PI3K           [color=navy, arrowhead=normal, label="IRS-1"];
-    PI3K        -> Akt             [color=navy, arrowhead=normal, label="PIP3"];
-    Akt         -> mTORC1         [color=navy, arrowhead=normal];
-    mTORC1      -> proliferation_index [color=navy, arrowhead=normal, label="S6K/4EBP1"];
-
-    TGF_beta1   -> TGF_betaR1_R2  [color=navy, arrowhead=normal, label="ligand"];
-    TGF_betaR1_R2 -> Smad2_3      [color=navy, arrowhead=normal, label="phospho"];
-    Smad2_3     -> Smad4          [color=navy, arrowhead=normal, label="complex"];
-    Smad4       -> collagen_deposition [color=navy, arrowhead=normal, label="pro-fibrotic\ngene expression"];
-
-    HIF1alpha   -> VEGF_expr      [color=navy, arrowhead=normal, label="trans-\nactivates"];
-    Wnt_beta_catenin -> proliferation_index [color=navy, arrowhead=normal, label="TCF/LEF"];
-
-    /* ================================================================
-       Inflammation → Cells & Growth Factors
-    ================================================================ */
-    IL_1beta    -> NF_kB          [color=navy, arrowhead=normal, label="activates"];
-    TNF_alpha   -> NF_kB          [color=navy, arrowhead=normal, label="activates"];
-    NF_kB       -> IkBa           [color=red,  arrowhead=tee,    label="IκBα\ndegrades"];
-    NF_kB       -> IL_6           [color=navy, arrowhead=normal, label="transcription"];
-    NF_kB       -> IL_8           [color=navy, arrowhead=normal];
-    NF_kB       -> MCP_1          [color=navy, arrowhead=normal];
-    NF_kB       -> COX_2          [color=navy, arrowhead=normal];
-    COX_2       -> PGE2           [color=navy, arrowhead=normal];
-    PGE2        -> EP1_EP3        [color=navy, arrowhead=normal];
-    EP1_EP3     -> Ca2_intracellular [color=navy, arrowhead=normal, label="Ca²⁺\nrelease"];
-    mast_cells  -> IL_1beta       [color=navy, arrowhead=normal, label="secretes"];
-    macrophages -> TNF_alpha      [color=navy, arrowhead=normal];
-    T_lymphocytes -> IL_1beta     [color=navy, arrowhead=normal];
-    ROS         -> oxidative_stress [color=navy, arrowhead=normal];
-    oxidative_stress -> NF_kB     [color=navy, arrowhead=normal, label="activates"];
-    complement_activation -> mast_cells [color=navy, arrowhead=normal];
-    IL_6        -> prostate_stroma_fibroblasts [color=navy, arrowhead=normal, label="promotes\nproliferation"];
-    MCP_1       -> macrophages    [color=navy, arrowhead=normal, label="recruits"];
-
-    /* ================================================================
-       Cells → Tissue Remodeling → Endpoints
-    ================================================================ */
-    prostate_stroma_fibroblasts  -> stromal_epithelial_crosstalk [color=navy, arrowhead=normal];
-    prostate_smooth_muscle_cells -> stromal_epithelial_crosstalk [color=navy, arrowhead=normal];
-    luminal_epithelial           -> stromal_epithelial_crosstalk [color=navy, arrowhead=normal];
-    basal_epithelial             -> prostatic_stem_cells         [color=navy, arrowhead=normal, label="niche"];
-    prostatic_stem_cells         -> proliferation_index          [color=navy, arrowhead=normal];
-    neuroendocrine_cells         -> nNOS                         [color=navy, arrowhead=normal, label="NO\nsynthesis"];
-    stromal_epithelial_crosstalk -> BPH_nodule_formation         [color=navy, arrowhead=normal];
-    BPH_nodule_formation         -> transition_zone              [color=navy, arrowhead=normal];
-    transition_zone              -> prostate_volume_growth       [color=navy, arrowhead=normal];
-    ECM_remodeling               -> collagen_deposition          [color=navy, arrowhead=normal];
-    collagen_deposition          -> BPH_nodule_formation         [color=navy, arrowhead=normal];
-    proliferation_index          -> BPH_nodule_formation         [color=navy, arrowhead=normal];
-    apoptosis                    -> BPH_nodule_formation         [color=red, arrowhead=tee, label="reduces\nnodule growth"];
-
-    /* ================================================================
-       Cells → Clinical Endpoints
-    ================================================================ */
-    prostate_volume_growth -> prostate_volume_cc  [color=navy, arrowhead=normal];
-    prostate_volume_growth -> static_obstruction  [color=navy, arrowhead=normal];
-    static_obstruction     [label="Static Obstruction\n(bulk/volume)", fillcolor="#FFD700", style=filled];
-    static_obstruction     -> IPSS_obstructive    [color=navy, arrowhead=normal];
-    urethral_resistance    -> IPSS_obstructive    [color=navy, arrowhead=normal];
-    urethral_resistance    -> Qmax_mL_s           [color=red,  arrowhead=tee, label="reduces flow"];
-    urethral_resistance    -> Qavg                [color=red,  arrowhead=tee];
-    urethral_resistance    -> PVR_mL              [color=navy, arrowhead=normal, label="increases\nresidue"];
-    IPSS_obstructive       -> IPSS_total          [color=navy, arrowhead=normal];
-    IPSS_irritative        -> IPSS_total          [color=navy, arrowhead=normal];
-    IPSS_total             -> IPSS_QoL            [color=navy, arrowhead=normal];
-    PSA_KLK3_gene          -> PSA_total_ng_mL     [color=navy, arrowhead=normal];
-    PSA_total_ng_mL        -> PSA_free            [color=navy, arrowhead=normal];
-    PVR_mL                 -> AUR_risk            [color=navy, arrowhead=normal];
-    prostate_volume_cc     -> AUR_risk            [color=navy, arrowhead=normal];
-    PSA_total_ng_mL        -> BPH_progression_risk [color=navy, arrowhead=normal];
-    AUR_risk               -> TURP_risk           [color=navy, arrowhead=normal];
-    BPH_progression_risk   -> TURP_risk           [color=navy, arrowhead=normal];
-    nocturia_episodes      -> IPSS_irritative     [color=navy, arrowhead=normal];
-    OAB_score              -> IPSS_irritative     [color=navy, arrowhead=normal];
-
-    /* ================================================================
-       PK → Drug Targets
-    ================================================================ */
-    tamsulosin_oral          -> tamsulosin_GI_absorption   [color=navy, arrowhead=normal];
-    tamsulosin_GI_absorption -> tamsulosin_plasma_Cmax     [color=navy, arrowhead=normal];
-    tamsulosin_plasma_Cmax   -> tamsulosin_CYP2D6_CYP3A4   [color=navy, arrowhead=normal, label="metabolism"];
-    tamsulosin_plasma_Cmax   -> tamsulosin_alpha1_block     [color=navy, arrowhead=normal, label="PK→PD"];
-
-    finasteride_oral         -> finasteride_Cmax            [color=navy, arrowhead=normal];
-    finasteride_Cmax         -> finasteride_CYP3A4          [color=navy, arrowhead=normal];
-    finasteride_Cmax         -> finasteride_5AR2_inhibition [color=navy, arrowhead=normal, label="PK→PD"];
-
-    dutasteride_oral         -> dutasteride_Cmax_long_t12   [color=navy, arrowhead=normal];
-    dutasteride_Cmax_long_t12 -> dutasteride_CYP3A4         [color=navy, arrowhead=normal];
-    dutasteride_Cmax_long_t12 -> dutasteride_dual_inhibition [color=navy, arrowhead=normal, label="PK→PD"];
-
-    tadalafil_oral           -> tadalafil_t12_17h           [color=navy, arrowhead=normal];
-    tadalafil_t12_17h        -> tadalafil_CYP3A4            [color=navy, arrowhead=normal];
-    tadalafil_t12_17h        -> tadalafil_PDE5_complex      [color=navy, arrowhead=normal, label="PK→PD"];
-
-    combination_therapy_interactions -> tamsulosin_plasma_Cmax    [color=navy, arrowhead=normal, style=dashed, label="DDI"];
-    combination_therapy_interactions -> tadalafil_t12_17h         [color=navy, arrowhead=normal, style=dashed];
-    combination_therapy_interactions -> dutasteride_Cmax_long_t12 [color=navy, arrowhead=normal, style=dashed];
-
-    /* ================================================================
-       Comorbidities ↔ Relevant Pathways
-    ================================================================ */
-    erectile_dysfunction         -> NO_production               [color=red,  arrowhead=tee, label="↓NO\nsignaling"];
-    erectile_dysfunction         -> PDE5_enzyme                 [color=navy, arrowhead=normal, label="↑PDE5\nexpression"];
-    ejaculatory_dysfunction_retrograde -> Alpha1A_AR            [color=navy, arrowhead=normal, label="α1A\nrelevance"];
-    metabolic_syndrome_BPH       -> IGF_1                       [color=navy, arrowhead=normal, label="hyperinsulin-\naemia"];
-    metabolic_syndrome_BPH       -> estradiol                   [color=navy, arrowhead=normal, label="↑aromatization"];
-    T2DM_BPH_link                -> IGF1R                       [color=navy, arrowhead=normal, label="insulin\nresistance"];
-    T2DM_BPH_link                -> Akt                         [color=navy, arrowhead=normal, label="PI3K/Akt\noveractivation"];
-    hypertension_BPH_link        -> SNS_activity                [color=navy, arrowhead=normal, label="↑SNS\ntone"];
-    hypertension_BPH_link        -> RAAS_local                  [color=navy, arrowhead=normal];
-    OAB_overlap                  -> nocturia_episodes           [color=navy, arrowhead=normal];
-    OAB_overlap                  -> OAB_score                   [color=navy, arrowhead=normal];
-    prostatitis_component        -> IL_1beta                    [color=navy, arrowhead=normal, label="chronic\ninflammation"];
-    prostatitis_component        -> NF_kB                       [color=navy, arrowhead=normal];
-    prostate_cancer_risk         -> PSA_total_ng_mL             [color=navy, arrowhead=normal, label="↑PSA\nmonitoring"];
-    prostate_cancer_risk         -> peripheral_zone             [color=navy, arrowhead=normal, label="PCa\nlocus"];
-    cardiovascular_risk_LUTS     -> SNS_activity                [color=navy, arrowhead=normal, label="autonomic\ndysfunction"];
-    cardiovascular_risk_LUTS     -> erectile_dysfunction        [color=navy, arrowhead=normal, label="shared\nendothelial"];
-
-    /* ================================================================
-       Additional cross-pathway biological edges
-    ================================================================ */
-    // AR feeds back into growth factor axis
-    AR_nuclear      -> EGF              [color=navy, arrowhead=normal, style=dashed, label="↑EGF\nligand shedding"];
-    AR_nuclear      -> TGF_beta1        [color=navy, arrowhead=normal, style=dashed, label="↑TGFβ1\nexpression"];
-
-    // 5AR inhibition effect on PSA (clinical monitoring)
-    finasteride_5AR2_inhibition -> PSA_total_ng_mL [color=red, arrowhead=tee, label="↓PSA ~50%"];
-    dutasteride_dual_inhibition -> PSA_total_ng_mL [color=red, arrowhead=tee, label="↓PSA ~50%"];
-
-    // Inflammation activates ROS
-    macrophages     -> ROS              [color=navy, arrowhead=normal, label="NADPH\noxidase"];
-    mast_cells      -> ROS              [color=navy, arrowhead=normal];
-
-    // HIF1α in hypoxic BPH nodules
-    BPH_nodule_formation -> HIF1alpha   [color=navy, arrowhead=normal, label="hypoxia\nin nodule"];
-
-    // cGMP in erectile function
-    cGMP            -> erectile_dysfunction [color=red, arrowhead=tee, label="sufficient cGMP\nprevents ED"];
-
-    // Prostate volume → static obstruction → PSA
-    prostate_volume_cc -> PSA_total_ng_mL [color=navy, arrowhead=normal, label="epithelial\nmass"];
-
-    // PGE2/EP — bladder effects
-    PGE2            -> OAB_overlap      [color=navy, arrowhead=normal, label="bladder\nhypersensitivity"];
-
-    // Wnt in stroma
-    ERalpha         -> Wnt_beta_catenin [color=navy, arrowhead=normal, label="stromal\nWnt induction"];
-
-    // ROCK feeds smooth muscle tone
-    RhoA_ROCK       -> smooth_muscle_contraction [color=navy, arrowhead=normal];
-
-    // Testosterone negative feedback on GnRH/LH
-    Testosterone    -> GnRH             [color=red, arrowhead=tee, label="neg.\nfeedback"];
-    Testosterone    -> LH               [color=red, arrowhead=tee, label="neg.\nfeedback"];
+  // ---------------------------------------------------------------- 13 adverse effects and other therapies (context)
+  subgraph cluster_other {
+    label="13 · Adverse effects and therapies not in the equations"; style="rounded,filled"; fillcolor="#FAFAFA"; color="#BBBBBB";
+    AE_OH   [label="Orthostatic hypotension
+(doxazosin > tamsulosin)", style="rounded,dashed", color="#888888"];
+    AE_EJ   [label="Ejaculatory dysfunction
+(tamsulosin, silodosin)", style="rounded,dashed", color="#888888"];
+    AE_IFIS [label="Intraoperative floppy
+iris syndrome", style="rounded,dashed", color="#888888"];
+    AE_SEX  [label="Libido / erectile AE
+(5ARI)", style="rounded,dashed", color="#888888"];
+    AE_GYN  [label="Gynaecomastia (5ARI)", style="rounded,dashed", color="#888888"];
+    AE_HG   [label="High-grade cancer signal
+(PCPT / REDUCE)", style="rounded,dashed", color="#888888"];
+    OAB     [label="Antimuscarinic / β3-agonist
+add-on for storage LUTS", style="rounded,dashed", color="#888888"];
+    MIST    [label="Minimally invasive therapy
+(PUL, water vapour)", style="rounded,dashed", color="#888888"];
+    NPOLY   [label="Nocturnal polyuria", style="rounded,dashed", color="#888888"];
+  }
+  DOX_C -> AE_OH [style=dashed, color="#999999"]; TAM_C -> AE_EJ [style=dashed, color="#999999"];
+  TAM_C -> AE_IFIS [style=dashed, color="#999999"]; FIN_C -> AE_SEX [style=dashed, color="#999999"];
+  DUT_C -> AE_GYN [style=dashed, color="#999999"]; DUT_C -> AE_HG [style=dashed, color="#999999"];
+  OAB -> STOR [style=dashed, color="#999999", arrowhead=tee]; MIST -> RBULK [style=dashed, color="#999999", arrowhead=tee];
+  NPOLY -> STOR [style=dashed, color="#999999"];
 }

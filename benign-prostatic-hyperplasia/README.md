@@ -1,64 +1,58 @@
-# 양성 전립선 비대증 (Benign Prostatic Hyperplasia, BPH) — QSP 모델
+# 양성 전립선 비대증 (Benign Prostatic Hyperplasia, BPH) — QSP 모델 v2
 
-> **QSP 질환 모델 라이브러리** · Claude Code Routine으로 자동 생성된 정량적 시스템 약리학(QSP) 모델입니다.
-> 상위 라이브러리 → [../README.md](../README.md) · 분류: 신장·비뇨
+> **QSP 질환 모델 라이브러리** · 상위 라이브러리 → [../README.md](../README.md) · 분류: 신장·비뇨
+> **v2.0 (2026-12-13 재검증·재구축)** — 검증 보고서: [bph_validation_report.md](bph_validation_report.md)
 
 [![BPH QSP Model](bph_qsp_model.png)](bph_qsp_model.svg)
 
 ## 개요 (Overview)
-양성 전립선 비대증(BPH)은 50세 이상 남성의 약 50%, 80세 이상에서는 80% 이상이 경험하는 가장 흔한 비뇨기과 질환입니다. DHT(디하이드로테스토스테론)가 안드로겐 수용체(AR)를 활성화하여 전립선 기질·상피세포 증식을 유도하고, α1 아드레날린 수용체 매개 평활근 긴장이 더해져 하부요로증상(LUTS)을 초래합니다. 핵심 치료 표적은 5α-환원효소(SRD5A1/2, DHT 생성 차단)와 α1-아드레날린 수용체(평활근 이완)이며, PDE5 억제제가 방광경부 및 전립선 평활근에 추가 효과를 나타냅니다.
+양성 전립선 비대증(BPH)은 이행대(transition zone)의 기질·상피 결절성 증식으로, 고환 테스토스테론이
+5α-환원효소(SRD5A2 > SRD5A1)에 의해 DHT로 전환되어 안드로겐 수용체(AR)를 활성화하는 것이 성장의
+전제 조건입니다. 비대한 전립선은 정적(조직 부피) 폐색과 α1A-수용체 매개 평활근 긴장(동적 폐색)으로
+방광출구저항을 높이고, 방광의 2차적 재형성과 함께 하부요로증상(LUTS)을 만듭니다. 장기적으로는
+급성 요폐(AUR)와 수술이 주요 진행 사건입니다.
 
-## 핵심 병태생리 경로 (Key Pathways)
-| 경로 | 핵심 분자/기전 | 임상 결과 |
-|------|----------------|-----------|
-| DHT-AR 매개 증식 | 테스토스테론 → 5α-환원효소(SRD5A1/2) → DHT → AR 활성화 | 전립선 부피 증가, PSA 상승 |
-| α1-AR 매개 긴장 | α1a/α1d 수용체, 평활근 수축 | 기능성 요도 폐쇄, 배뇨 지연 |
-| 기질-상피 상호작용 | IGF-1, FGF, EGF, TGF-β 신호 | 전립선 기질 과증식 |
-| 전립선 염증 | COX-2, IL-8, NF-κB 경로 | 만성 염증성 BPH 가속 |
-| 방광 기능 변화 | 배뇨근 비대, 불안정 수축 | 야간뇨, 빈뇨, 절박성 |
-| cGMP-PDE5 경로 | NO → sGC → cGMP 생성; PDE5 분해 | 방광경부·요도 이완 (타달라필 표적) |
+## v2 모델 구조 (29 ODE, 시간 단위: 일)
+| 블록 | 상태 변수 | 근거 |
+|------|-----------|------|
+| 약물 PK (12) | 탐수로신, 독사조신, 피나스테리드, 두타스테리드(2-구획, 선형+포화 소실), 타달라필 + 효과 구획 | Steiner 1996, Gisleskog 1999, Forgue 2006, 라벨 |
+| 5α-환원효소 (2) | SRD5A1/2 활성 분율 — 재합성 + 비가역적 불활성화 | Gisleskog 1998 |
+| 안드로겐 (4) | 혈청 T·DHT, 전립선 내 DHT·T | Clark 2004, McConnell 1992, Wurzel 2007 |
+| AR 신호 (1) · 조직 (3) · PSA (1) | 증식 프로그램, 상피(안드로겐 의존), 기질 | Rhodes 1999, Marks 1997 |
+| 출구·방광 (2) | 평활근 긴장, 방광 재형성 | VA 1996, Gormley 1992 |
+| 위약 (2) · 사건 (2) | 위약/평균회귀 반응, AUR·수술 누적 위험 | PLESS, Marberger 2000 |
 
-## 주요 약물 표적 (Drug Targets)
-- **탐수로신 (α1-차단제)**: α1a/α1d 수용체 선택적 길항 → 전립선·방광경부 평활근 이완 — 즉각 LUTS 개선
-- **피나스테리드 (SRD5A2 억제제)**: DHT 합성 40~70% 감소 → 전립선 위축 — PLESS 시험 기반
-- **두타스테리드 (이중 SRD5A1/2 억제제)**: DHT 90% 이상 감소 → 더 완전한 AR 차단 — COMBAT 시험 기반
-- **타달라필 (PDE5 억제제)**: cGMP 증가 → 평활근 이완 — BPH-LUTS에 FDA 승인 (5 mg QD)
-- **두타스테리드+탐수로신 병합**: 구조 및 기능 동시 개선 — COMBAT, CombAT 시험
+치료 시나리오 9개: 경과 관찰, 탐수로신, 독사조신, 피나스테리드, 두타스테리드, 타달라필,
+두타스테리드+탐수로신, 피나스테리드+독사조신, 탐수로신+타달라필.
 
-## 모델 구성 파일 (Model Files)
+## 검증 결과 요약
+- v1은 컴파일되지 않았고(`_init_X` 사용, `capture` 중복 선언, `ev_c` 미정의), 패치 후에도 정상 상태가 없어
+  무치료 전립선이 2년 만에 40 → 913 mL, PSA 2.5 → 364 ng/mL로 증가했습니다. 피나스테리드는 혈청 DHT를 낮추지 못했습니다.
+- v2는 **98개 검사 중 90개 통과** (구조 7, PK 11, 보정 23, 외부 검증 43/51, 반증 6). 놓친 8개는 모두 외부 검증 항목이며 보고서에 기록했습니다.
+- 참고문헌 **58/58** PubMed 검증 (v1: 12/46).
+- Shiny 8개 탭, `testServer` 75개 출력 중 70개 렌더(나머지 5개는 "약물 선택" 안내 메시지), Chromium에서 오류 없음.
+
+## 파일
 | 파일 | 설명 |
 |------|------|
-| [bph_qsp_model.dot](bph_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 167 노드 / 11 클러스터) |
-| [bph_qsp_model.svg](bph_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [bph_qsp_model.png](bph_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [bph_mrgsolve_model.R](bph_mrgsolve_model.R) | mrgsolve ODE 모델 (약 22 구획 / 6개 치료 시나리오) |
-| [bph_shiny_app.R](bph_shiny_app.R) | Shiny 대시보드 |
-| [bph_references.md](bph_references.md) | 참고문헌 (약 46편, PubMed 링크) |
+| [bph_mrgsolve_model.R](bph_mrgsolve_model.R) | v2 모델, 투여 함수, 가상 환자군 임상시험 함수, 시나리오 |
+| [bph_validation.R](bph_validation.R) · [bph_validation_output.txt](bph_validation_output.txt) · [bph_calibration.csv](bph_calibration.csv) | 98개 검사와 결과 |
+| [bph_shiny_app.R](bph_shiny_app.R) | 8탭 대시보드 (모델 파일을 source) |
+| [bph_qsp_model.dot](bph_qsp_model.dot) / [.svg](bph_qsp_model.svg) / [.png](bph_qsp_model.png) | 기계론적 지도 (103 노드, 13 클러스터, 142 엣지; 이중 테두리 = ODE 상태 29개) |
+| [bph_references.md](bph_references.md) | 검증된 참고문헌 58편 |
+| [bph_validation_report.md](bph_validation_report.md) | 검증 보고서 |
 
-## mrgsolve 모델 (ODE Model)
-- **구획 구조**: 약물 PK(탐수로신 3구획, 피나스테리드 3구획, 두타스테리드 3구획, 타달라필 3구획), 호르몬(테스토스테론·DHT 혈장·DHT 전립선 조직), AR 활성화 복합체, 구조/기능 엔드포인트(전립선 부피, cGMP, α1-AR 점유율, IPSS, 최대요속 Qmax, 잔뇨량 PVR, PSA, 전립선 염증 지수)
-- **주요 치료 시나리오**: ① 경과 관찰(무치료), ② 탐수로신 0.4 mg QD, ③ 피나스테리드 5 mg QD, ④ 두타스테리드 0.5 mg QD, ⑤ 두타스테리드+탐수로신 병합, ⑥ 타달라필 5 mg QD
-- **보정/근거**: PLESS(피나스테리드 4년), CombAT(병합 4년), MTOPS 시험 IPSS/Qmax/전립선 부피 변화 데이터 참고
-
-## Shiny 대시보드 (Dashboard)
-환자 프로파일(연령·전립선 부피·PSA·기저 IPSS), 약동학(각 약물 혈장 농도-시간), 호르몬/AR 탭(테스토스테론·DHT·AR 점유율), 임상 엔드포인트(IPSS·Qmax·PVR·전립선 부피), 치료 시나리오 비교(6개 오버레이), 바이오마커(PSA·DHT 전립선·염증 지수) 탭으로 구성됩니다.
-
-## 실행 방법 (Usage)
+## 실행 방법
 ```r
-library(mrgsolve)
-mod <- mread("bph_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
+source("bph_mrgsolve_model.R")
+out <- bph_sim(list(dut = 0.5, tam = 0.4), days = 1460)     # 대표 환자
+arm <- bph_trial(list(fin = 5), days = 1460, vmean = 55)      # 가상 환자군
 shiny::runApp("bph_shiny_app.R")
 ```
 ```bash
-# 기계론적 지도 렌더링
-dot -Tsvg bph_qsp_model.dot -o bph_qsp_model.svg
+Rscript bph_validation.R > bph_validation_output.txt   # 약 15분
+dot -Tsvg bph_qsp_model.dot -o bph_qsp_model.svg && dot -Tpng -Gdpi=150 bph_qsp_model.dot -o bph_qsp_model.png
 ```
 
-## 참고문헌 (References)
-자세한 인용은 [bph_references.md](bph_references.md) 참조 (약 46편).
-
 ---
-*본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*
+*교육·연구 목적의 QSP 모델이며 임상 의사결정에 직접 사용할 수 없습니다.*
