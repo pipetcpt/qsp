@@ -1,0 +1,78 @@
+== Structural
+PASS S1        Uninjured vitamin-A-replete infant follows ALV_ideal: max |ALV% - 100| model 0.00965  obs 0              
+PASS S2        Same infant: gate state drift max |VEGF-1|,|IGF-1|,|RA-1|              model 9.96e-05 obs 0              
+PASS S3        18 scenarios x 3 extreme infants (GA 23-31): non-finite outputs        model 0        obs 0              
+PASS S4        Same runs: minimum state value                                         model -1.36e-08 obs >= 0           
+PASS S5        PK mass balance: DART cumulative dexamethasone eliminated (mg/kg; dose model 0.89     obs 0.89           
+    GA      death       bpd
+1 23.5 0.44464779 0.8059903
+2 24.5 0.32072846 0.7573402
+3 25.5 0.21660177 0.6746157
+4 26.5 0.13706297 0.5621723
+5 27.5 0.08358118 0.4403908
+6 28.5 0.05255960 0.3197658
+PASS S6        GA gradient: death and BPD both fall monotonically from 23 to 28 wk (v model 0        obs 0              
+== Pharmacokinetics
+PASS P1        Caffeine half-life at day 7, 0.75 kg (h)                               model 112      obs 101 (mean)     
+PASS P2        Caffeine trough on 5 mg/kg/d citrate, day 17 (mg/L)                    model 15.3     obs therapeutic 5-25 
+PASS P3        Dexamethasone half-life, GA < 27 wk (h)                                model 8.63     obs 8.6            
+PASS P4        Azithromycin 20 mg/kg: Cmax (mg/L)                                     model 1.12     obs ~1-5 (Merchan 2015 model) 
+PASS P5        AZTEC regimen clears Ureaplasma: burden at day 11 / day 0              model 1.61e-12 obs eradication    
+PASS P6        Tyson: share with retinol < 0.70 umol/L, control (day 28)              model 0.507    obs 0.54           
+PASS P7        Tyson: share with retinol < 0.70 umol/L, vitamin A (day 28)            model 0.26     obs 0.25           
+== Fitted targets re-evaluated on the independent population
+PASS C1        Survival at 24 wk GA (Stoll 2015)                                      model 0.67     obs 0.65           
+PASS C2        Survival at 28 wk GA (Bell 2022)                                       model 0.946    obs 0.94           
+PASS C3        BPD among survivors at 26 wk GA (Stoll 2015)                           model 0.573    obs 0.55           
+PASS C4        CAP: OR for BPD, caffeine vs placebo (Schmidt 2006)                    model 0.682    obs 0.63           
+PASS C5        VTV vs pressure-limited: RR death or BPD (Klingenberg 2017)            model 0.714    obs 0.73           
+PASS C6        PREMILOC: OR survival without BPD (Baud 2016)                          model 1.48     obs 1.48           
+PASS C7        SUPPORT: RR death, SpO2 85-89 vs 91-95 % (Carlo 2010)                  model 1.38     obs 1.27           
+PASS C8        Tyson: RR death or BPD, vitamin A (Tyson 1999)                         model 0.892    obs 0.89           
+PASS C9        Moderate/severe BPD among survivors, Baby-OSCAR placebo (Gupta 2024)   model 0.579    obs 0.593          
+== Held-out
+PASS H1        Survival at 23 wk GA, actively treated                                 model 0.545    obs 0.558          
+MISS H2        BPD (O2 at 36 wk) among survivors, 23-28 wk cohort                     model 0.617    obs 0.42 (2003-07) accept [0.37, 0.55]
+MISS H3        CAP: positive pressure stopped earlier with caffeine (weeks)           model -2       obs -1.0           accept [-1.6, -0.4]
+PASS H4        CAP: weight difference 2 wk after start (g)                            model -22.9    obs -23 (-32 to -13) 
+PASS H5        CAP: death RR (no difference)                                          model 0.975    obs n.s.           
+PASS H6        NEUROSIS: BPD RR inhaled budesonide                                    model 0.688    obs 0.74 (0.60-0.91) 
+MISS H7        NEUROSIS: death RR                                                     model 0.858    obs 1.24 (0.91-1.69) accept [0.91, 1.69]
+MISS H8        Yeh 2016: death or BPD RR, IT budesonide + surfactant                  model 0.92     obs 0.58 (0.44-0.77) accept [0.44, 0.77]
+PASS H9        PLUSS: survival free of BPD, difference (pp)                           model 3.73     obs +2.7 (-2.1 to 7.4) 
+     DART enrolled 241 infants; extubated by day 10: dex 1.00, control 0.14
+MISS H10       DART: extra infants extubated by day 10 of dexamethasone (pp)          model 85.6     obs +48 (60 vs 12 %) accept [25, 70]
+PASS H11       DART: O2 at 36 wk, dexamethasone minus control (pp)                    model -6.32    obs -6 (85 vs 91 %, n.s.) 
+PASS H12       Early dexamethasone: BPD RR (Cochrane, 17 RCTs)                        model 0.818    obs 0.72 (0.63-0.82) 
+PASS H13       Early dexamethasone: death or BPD RR                                   model 0.853    obs 0.88 (0.81-0.95) 
+PASS H14       Early hydrocortisone: BPD RR (Cochrane, 9 RCTs)                        model 0.836    obs 0.92 (0.81-1.06) 
+PASS H15       Early hydrocortisone: death RR (Cochrane, 11 RCTs)                     model 0.915    obs 0.80 (0.65-0.99) 
+PASS H16       Watterberg 2022: survival without mod/sev BPD RR, late HC              model 1.43     obs 1.27 (0.93-1.74) 
+PASS H17       SToP-BPD: death or BPD OR, HC from day 7-14                            model 0.612    obs 0.87 (0.54-1.38) 
+PASS H18       SToP-BPD: death at 36 wk OR                                            model 0.85     obs 0.59 (0.35-0.995) 
+MISS H19       LISA vs ETT surfactant: death or BPD RR                                model 0.869    obs 0.59 (0.48-0.73) accept [0.48, 0.73]
+MISS H20       LISA: BPD among survivors RR                                           model 0.841    obs 0.57 (0.45-0.74) accept [0.45, 0.74]
+MISS H21       NeOProM: death RR, lower SpO2 target                                   model 1.38     obs 1.17 (1.04-1.31) accept [1.04, 1.31]
+PASS H22       AZTEC: survival without mod/sev BPD OR, azithromycin                   model 1.28     obs 0.84 (0.55-1.29) 
+PASS H23       Ballard 2011 Ureaplasma subgroup: BPD azithro minus placebo (pp)       model -19.9    obs -21 (73 vs 94 %) 
+MISS H24       Baby-OSCAR: death or mod/sev BPD RR, early ibuprofen                   model 0.949    obs 1.09 (0.98-1.20) accept [0.98, 1.2]
+MISS H25       BeNeDuctus: BPD, expectant minus early ibuprofen (pp)                  model 3.89     obs -17.6 (-30.2 to -5.0) accept [-30.2, -5]
+PASS H26       NO CLD: survival without BPD, iNO minus placebo (pp)                   model 3.1      obs +7.1 (43.9 vs 36.8) 
+== Falsifiers
+PASS F1        Furosemide d21-35 lowers FiO2 on day 28 (difference)                   model -0.00785 obs < 0            
+PASS F2        Furosemide d21-35: BPD RR at 36 wk (no lasting effect)                 model 0.993    obs ~1             
+PASS F3        CAP with caffeine Emax 0: BPD OR                                       model 1        obs 1              
+PASS F4        PREMILOC with all GR effects 0: OR                                     model 1        obs 1              
+PASS F5        Tyson with retinoate gate weight 0: RR                                 model 1        obs 1              
+PASS F6        Timing: the same anti-inflammatory exposure from day 1 beats day 21 (A model 5.9      obs > 0            
+
+== Summary
+            
+             FALSE TRUE
+  PK             0    7
+  falsifier      0    6
+  fitted         0    9
+  held-out      10   16
+  structural     0    6
+TOTAL 44/54 checks pass
+run time: 2.885683 mins 

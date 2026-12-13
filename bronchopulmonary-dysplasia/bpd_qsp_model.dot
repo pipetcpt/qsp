@@ -318,9 +318,9 @@ digraph BPD_QSP {
   Fetal_lung_stage -> Saccular_stage;
   Fetal_lung_stage -> S_dev;
   Birthweight -> Weight_dosing;
-  IUGR -> IGF1_axis [label="-", color=blue];
+  IUGR -> IGF1_axis [label="-", color=blue, arrowhead=tee];
   IUGR -> Antenatal_G_suppr;
-  IUGR -> Birthweight [label="-", color=blue];
+  IUGR -> Birthweight [label="-", color=blue, arrowhead=tee];
   Placental_sFlt1 -> sFlt1_local;
   Placental_sFlt1 -> Antenatal_G_suppr;
   Preeclampsia_mat -> Placental_sFlt1;
@@ -330,10 +330,10 @@ digraph BPD_QSP {
   Chorioamnionitis -> Ureaplasma [label="frequently\nco-present"];
   Amniotic_IL6 -> IL6;
   Amniotic_IL6 -> Neutrophil_influx [label="fetal inflammatory\nresponse"];
-  Antenatal_steroid -> Surfactant_def [label="-", color=blue];
-  Antenatal_steroid -> Invasive_MV [label="- (less RDS)", color=blue];
+  Antenatal_steroid -> Surfactant_def [label="-", color=blue, arrowhead=tee];
+  Antenatal_steroid -> Invasive_MV [label="- (less RDS)", color=blue, arrowhead=tee];
   Antenatal_steroid -> S_dev [label="no effect on\nseptation drive", style=dashed];
-  MgSO4_ante -> CP_NDI [label="-", color=blue];
+  MgSO4_ante -> CP_NDI [label="-", color=blue, arrowhead=tee];
   Maternal_smoking -> ASM_hyperplasia;
   Maternal_smoking -> Antenatal_G_suppr;
   Male_sex -> Program_arrest;
@@ -341,7 +341,7 @@ digraph BPD_QSP {
   Genetic_var -> Program_arrest;
   Surfactant_def -> Atelectrauma;
   Surfactant_def -> Invasive_MV;
-  Antenatal_G_suppr -> G_gate [label="G(0) < 1\nHIT #1", color=red, penwidth=2];
+  Antenatal_G_suppr -> G_gate [label="G(0) < 1\nHIT #1", color=red, penwidth=2, arrowhead=tee];
 
   // ---- 2. Programme internals -------------------------------------------
   S_dev -> Window_integral;
@@ -361,29 +361,29 @@ digraph BPD_QSP {
   LOX_crosslink -> Elastin_dep;
   Capillary_sprout -> CAP_density [label="+", color=darkgreen, penwidth=2];
   Capillary_sprout -> Secondary_septa [label="angiogenesis is\nPERMISSIVE for septation"];
-  Program_arrest -> Secondary_septa [label="-", color=red, penwidth=2];
-  Program_arrest -> Capillary_sprout [label="-", color=red, penwidth=2];
+  Program_arrest -> Secondary_septa [label="-", color=red, penwidth=2, arrowhead=tee];
+  Program_arrest -> Capillary_sprout [label="-", color=red, penwidth=2, arrowhead=tee];
   Window_integral -> LOSTW;
 
   // ---- 3. Support -> mechanical injury ----------------------------------
   Delivery_room -> Volutrauma;
   Delivery_room -> Invasive_MV;
-  LISA_MIST -> Invasive_MV [label="-", color=blue, penwidth=2];
+  LISA_MIST -> Invasive_MV [label="-", color=blue, penwidth=2, arrowhead=tee];
   LISA_MIST -> nCPAP [label="+"];
-  nCPAP -> Atelectrauma [label="-", color=blue];
+  nCPAP -> Atelectrauma [label="-", color=blue, arrowhead=tee];
   HFNC -> nCPAP [style=dashed];
   Invasive_MV -> Tidal_volume;
   Invasive_MV -> MAP_airway;
   Invasive_MV -> Volutrauma [label="+", color=red, penwidth=2];
   Invasive_MV -> Subglottic_sten;
   Invasive_MV -> VAP;
-  HFOV -> Atelectrauma [label="-", color=blue];
+  HFOV -> Atelectrauma [label="-", color=blue, arrowhead=tee];
   Tidal_volume -> Volutrauma;
-  VTV_mode -> Tidal_volume [label="caps peak VT", color=blue];
-  VTV_mode -> Volutrauma [label="-", color=blue, penwidth=2];
-  VTV_mode -> Hypocapnia [label="-", color=blue];
+  VTV_mode -> Tidal_volume [label="caps peak VT", color=blue, arrowhead=tee];
+  VTV_mode -> Volutrauma [label="-", color=blue, penwidth=2, arrowhead=tee];
+  VTV_mode -> Hypocapnia [label="-", color=blue, arrowhead=tee];
   MAP_airway -> Volutrauma;
-  PEEP_level -> Atelectrauma [label="-", color=blue];
+  PEEP_level -> Atelectrauma [label="-", color=blue, arrowhead=tee];
   Volutrauma -> Biotrauma [penwidth=2];
   Atelectrauma -> Biotrauma [penwidth=2];
   Atelectrauma -> Shear_hetero;
@@ -391,8 +391,8 @@ digraph BPD_QSP {
   Emphys_hetero -> Shear_hetero [label="structural\nheterogeneity feeds back", color=red];
   Biotrauma -> NFkB_act [label="mechanotransduction", color=red, penwidth=2];
   Biotrauma -> TGFB1 [label="mechanical latent\nTGF-b activation", color=red, penwidth=2];
-  Perm_hypercapnia -> Tidal_volume [label="-", color=blue];
-  Perm_hypercapnia -> Volutrauma [label="-", color=blue];
+  Perm_hypercapnia -> Tidal_volume [label="-", color=blue, arrowhead=tee];
+  Perm_hypercapnia -> Volutrauma [label="-", color=blue, arrowhead=tee];
   Hypocapnia -> IVH_PVL;
   Hypocapnia -> NDI_cost;
   Extubation_fail -> Invasive_MV [label="+", color=red];
@@ -416,18 +416,18 @@ digraph BPD_QSP {
   Mito_ROS -> ROS_burden;
   XO_activity -> ROS_burden;
   AOX_immature -> ROS_burden [label="no buffer", color=red, penwidth=2];
-  NRF2_axis -> ROS_burden [label="-", color=blue];
+  NRF2_axis -> ROS_burden [label="-", color=blue, arrowhead=tee];
   ROS_burden -> Peroxynitrite;
   ROS_burden -> Lipid_perox;
   ROS_burden -> DNA_ox;
   ROS_burden -> NFkB_act [label="+", color=red, penwidth=2];
   ROS_burden -> Senescence;
   ROS_burden -> Hyperoxia_G_block;
-  ROS_burden -> EPC_pool [label="-", color=blue];
-  Peroxynitrite -> eNOS_NO [label="- (uncoupling)", color=blue];
+  ROS_burden -> EPC_pool [label="-", color=blue, arrowhead=tee];
+  Peroxynitrite -> eNOS_NO [label="- (uncoupling)", color=blue, arrowhead=tee];
   Peroxynitrite -> Surfactant_def [label="oxidised surfactant"];
-  Hyperoxia_G_block -> VEGFA [label="-", color=red, penwidth=2];
-  Hyperoxia_G_block -> VEGFR2 [label="-", color=red];
+  Hyperoxia_G_block -> VEGFA [label="-", color=red, penwidth=2, arrowhead=tee];
+  Hyperoxia_G_block -> VEGFR2 [label="-", color=red, arrowhead=tee];
   HIF_axis -> VEGFA [label="+ (hypoxic arm\nis NOT protective\nin this context)"];
   FiO2 -> ROP_severe;
   Hyperoxia -> ROP_severe;
@@ -443,8 +443,8 @@ digraph BPD_QSP {
   NFkB_act -> MCP1;
   NLRP3 -> IL1B [label="caspase-1 cleavage", penwidth=2];
   ROS_burden -> NLRP3;
-  IL1B -> Secondary_septa [label="- BLOCKS septation", color=red, penwidth=3];
-  IL1B -> VEGFA [label="-", color=red, penwidth=2];
+  IL1B -> Secondary_septa [label="- BLOCKS septation", color=red, penwidth=3, arrowhead=tee];
+  IL1B -> VEGFA [label="-", color=red, penwidth=2, arrowhead=tee];
   IL1B -> Elastin_mislocal [label="+", color=red];
   IL6 -> Neutrophil_influx;
   IL8_CXCL8 -> Neutrophil_influx [penwidth=2];
@@ -459,8 +459,8 @@ digraph BPD_QSP {
   Mac_M1 -> TGFB1;
   Mac_M2 -> IL10_resolve;
   Mac_M2 -> Secondary_septa [label="+ reparative", color=darkgreen];
-  Treg_deficit -> IL10_resolve [label="-", color=blue];
-  IL10_resolve -> NFkB_act [label="-", color=blue];
+  Treg_deficit -> IL10_resolve [label="-", color=blue, arrowhead=tee];
+  IL10_resolve -> NFkB_act [label="-", color=blue, arrowhead=tee];
   Endothelial_perm -> Pulm_edema [penwidth=2];
 
   // ---- 6. Infection -----------------------------------------------------
@@ -486,16 +486,16 @@ digraph BPD_QSP {
   Myofibroblast -> Elastin_mislocal [label="wrong place", color=red];
   Collagen_dep -> Septal_thick [penwidth=2];
   Septal_thick -> Diff_limit;
-  Septal_thick -> Compliance [label="-", color=blue];
-  TGFB1 -> Secondary_septa [label="- (arrests\ncrest formation)", color=red, penwidth=2];
+  Septal_thick -> Compliance [label="-", color=blue, arrowhead=tee];
+  TGFB1 -> Secondary_septa [label="- (arrests\ncrest formation)", color=red, penwidth=2, arrowhead=tee];
   TGFB1 -> EMT_epi;
   TGFB1 -> TIMP1;
   MMP2_9 -> Elastin_frag;
-  TIMP1 -> MMP2_9 [label="-", color=blue];
+  TIMP1 -> MMP2_9 [label="-", color=blue, arrowhead=tee];
   Elastin_frag -> Alv_simplify [penwidth=2];
   Elastin_mislocal -> Alv_simplify [penwidth=2];
-  EMT_epi -> AT2_progenitor [label="-", color=blue];
-  Senescence -> AT2_progenitor [label="-", color=blue];
+  EMT_epi -> AT2_progenitor [label="-", color=blue, arrowhead=tee];
+  Senescence -> AT2_progenitor [label="-", color=blue, arrowhead=tee];
   Senescence -> Program_arrest;
   Fibronectin -> Myofibroblast;
   NE_elastase -> MMP2_9;
@@ -506,14 +506,14 @@ digraph BPD_QSP {
   VEGFA -> VEGFR2 [penwidth=2];
   VEGFR2 -> Capillary_sprout [penwidth=2];
   VEGFR2 -> eNOS_NO [label="+"];
-  sFlt1_local -> VEGFA [label="- (traps ligand)", color=blue, penwidth=2];
+  sFlt1_local -> VEGFA [label="- (traps ligand)", color=blue, penwidth=2, arrowhead=tee];
   ANG1_Tie2 -> CAP_density [label="+ stabilises", color=darkgreen];
-  ANG2 -> ANG1_Tie2 [label="-", color=blue];
+  ANG2 -> ANG1_Tie2 [label="-", color=blue, arrowhead=tee];
   eNOS_NO -> sGC_cGMP;
-  ADMA -> eNOS_NO [label="-", color=blue, penwidth=2];
-  sGC_cGMP -> HPV_tone [label="-", color=blue, penwidth=2];
+  ADMA -> eNOS_NO [label="-", color=blue, penwidth=2, arrowhead=tee];
+  sGC_cGMP -> HPV_tone [label="-", color=blue, penwidth=2, arrowhead=tee];
   sGC_cGMP -> Capillary_sprout [label="+", color=darkgreen];
-  PDE5 -> sGC_cGMP [label="- (degrades cGMP)", color=blue, penwidth=2];
+  PDE5 -> sGC_cGMP [label="- (degrades cGMP)", color=blue, penwidth=2, arrowhead=tee];
   IGF1_axis -> Secondary_septa [label="+", color=darkgreen, penwidth=2];
   IGF1_axis -> Capillary_sprout [label="+", color=darkgreen];
   IGF1_axis -> Weight_gain [label="+"];
@@ -530,27 +530,27 @@ digraph BPD_QSP {
   EPC_pool -> G_gate;
   G_gate -> Secondary_septa [label="MULTIPLIES the\nseptation drive", color=darkgreen, penwidth=3];
   G_gate -> Capillary_sprout [color=darkgreen, penwidth=3];
-  G_gate -> LOSTW [label="(1 - G) is the\nleak rate", color=red, penwidth=2];
+  G_gate -> LOSTW [label="(1 - G) is the\nleak rate", color=red, penwidth=2, arrowhead=tee];
 
   // ---- 9. Structure -> physiology --------------------------------------
   ALV_surface -> RAC_count;
-  ALV_surface -> Diff_limit [label="-", color=blue];
-  Alv_simplify -> ALV_surface [label="-", color=red, penwidth=2];
+  ALV_surface -> Diff_limit [label="-", color=blue, arrowhead=tee];
+  Alv_simplify -> ALV_surface [label="-", color=red, penwidth=2, arrowhead=tee];
   Alv_simplify -> Emphys_hetero;
   CAP_density -> Cross_section [penwidth=2];
   CAP_density -> ALV_surface [label="co-dependent", style=dashed];
-  Dysmorphic_vasc -> Cross_section [label="-", color=blue];
+  Dysmorphic_vasc -> Cross_section [label="-", color=blue, arrowhead=tee];
   Capillary_sprout -> Dysmorphic_vasc [label="disordered when\nG is low", style=dashed];
   Emphys_hetero -> VQ_mismatch [penwidth=2];
   Emphys_hetero -> FRC_vol;
-  Compliance -> MAP_airway [label="- (stiffer lung\nneeds more)", color=red];
+  Compliance -> MAP_airway [label="- (stiffer lung\nneeds more)", color=red, arrowhead=tee];
   FRC_vol -> Deadspace;
   Deadspace -> Support_escalation;
   VQ_mismatch -> FiO2 [label="+ raises the\nO2 requirement", color=red, penwidth=2];
   Diff_limit -> FiO2 [label="+", color=red];
-  ALV_surface -> FiO2 [label="- (more surface,\nless O2 needed)", color=blue, penwidth=3];
+  ALV_surface -> FiO2 [label="- (more surface,\nless O2 needed)", color=blue, penwidth=3, arrowhead=tee];
   Pulm_edema -> VQ_mismatch [penwidth=2];
-  LOSTW -> ALV_surface [label="the deficit is\nthe integral", color=red, penwidth=3];
+  LOSTW -> ALV_surface [label="the deficit is\nthe integral", color=red, penwidth=3, arrowhead=tee];
 
   // ---- 10. Airway -------------------------------------------------------
   ASM_hyperplasia -> Bronch_hyperreact;
@@ -572,29 +572,29 @@ digraph BPD_QSP {
   Qp_Qs -> Pulm_edema [penwidth=2];
   Qp_Qs -> Vasc_remodel [label="shear +\nflow injury"];
   hsPDA -> PDA_duration;
-  PDA_duration -> Program_arrest [label="exposure-days,\nnot presence", color=red, penwidth=2];
+  PDA_duration -> Program_arrest [label="small; closure trials\nnull (Baby-OSCAR,\nBeNeDuctus)", color=red, style=dashed];
   hsPDA -> Systemic_steal;
   hsPDA -> LV_preload;
   Fluid_intake -> Pulm_edema [penwidth=2];
   Na_balance -> Lung_water;
   Colloid_onc -> Lung_water;
   Pulm_edema -> Lung_water;
-  Lung_water -> Compliance [label="-", color=blue, penwidth=2];
+  Lung_water -> Compliance [label="-", color=blue, penwidth=2, arrowhead=tee];
   Lung_water -> VQ_mismatch;
   Systemic_steal -> NEC_event;
 
   // ---- 12. PH / RV ------------------------------------------------------
-  Cross_section -> PVR_total [label="- (PVR ~ 1/area)", color=blue, penwidth=3];
+  Cross_section -> PVR_total [label="- (PVR ~ 1/area)", color=blue, penwidth=3, arrowhead=tee];
   HPV_tone -> PVR_total [penwidth=2];
   Vasc_remodel -> PVR_total [penwidth=2];
-  Vasc_remodel -> Cross_section [label="-", color=blue];
+  Vasc_remodel -> Cross_section [label="-", color=blue, arrowhead=tee];
   ET1_axis -> HPV_tone [penwidth=2];
   ET1_axis -> Vasc_remodel;
   Rho_kinase -> HPV_tone;
   ROS_burden -> ET1_axis;
   PVR_total -> BPD_PH [penwidth=2];
   BPD_PH -> RVH [penwidth=2];
-  RVH -> RV_function [label="-", color=blue];
+  RVH -> RV_function [label="-", color=blue, arrowhead=tee];
   RV_function -> Cor_pulmonale;
   BPD_PH -> Cor_pulmonale;
   Cor_pulmonale -> PH_mortality [penwidth=2];
@@ -605,22 +605,22 @@ digraph BPD_QSP {
 
   // ---- 13. Nutrition / growth ------------------------------------------
   Airway_resist -> Energy_expend;
-  Compliance -> Energy_expend [label="-", color=blue];
+  Compliance -> Energy_expend [label="-", color=blue, arrowhead=tee];
   Energy_expend -> Protein_energy [penwidth=2];
-  Protein_energy -> Weight_gain [label="-", color=blue, penwidth=2];
-  Protein_energy -> IGF1_axis [label="-", color=blue, penwidth=2];
-  Weight_gain -> Growth_failure [label="-", color=blue];
+  Protein_energy -> Weight_gain [label="-", color=blue, penwidth=2, arrowhead=tee];
+  Protein_energy -> IGF1_axis [label="-", color=blue, penwidth=2, arrowhead=tee];
+  Weight_gain -> Growth_failure [label="-", color=blue, arrowhead=tee];
   Growth_failure -> Program_arrest [label="+", color=red];
   VitA_status -> Retinol_store [penwidth=2];
   VitD_status -> Program_arrest [style=dashed];
-  Inositol_status -> Surfactant_def [label="-", color=blue, style=dashed];
+  Inositol_status -> Surfactant_def [label="-", color=blue, style=dashed, arrowhead=tee];
   Anemia_transf -> Cumulative_hits [style=dashed];
-  Steroid_catabolic -> Weight_gain [label="-", color=blue, penwidth=2];
-  Steroid_catabolic -> IGF1_axis [label="-", color=blue];
+  Steroid_catabolic -> Weight_gain [label="-", color=blue, penwidth=2, arrowhead=tee];
+  Steroid_catabolic -> IGF1_axis [label="-", color=blue, arrowhead=tee];
   Weight_gain -> Weight_dosing [penwidth=2];
   Weight_dosing -> Caffeine_PK [label="mg/kg dose AND\nCL scaling", penwidth=2];
   Weight_dosing -> Dex_PK;
-  Nutrition_rx -> Protein_energy [label="-", color=blue];
+  Nutrition_rx -> Protein_energy [label="-", color=blue, arrowhead=tee];
   Nutrition_rx -> IGF1_axis [label="+", color=darkgreen];
 
   // ---- 14. Pharmacology -> targets -------------------------------------
@@ -628,10 +628,10 @@ digraph BPD_QSP {
   Caffeine_PK -> Caffeine_A1A2 [penwidth=2];
   Caffeine_A1A2 -> Caffeine_drive [penwidth=2];
   Caffeine_A1A2 -> Caffeine_alv;
-  Caffeine_drive -> Invasive_MV [label="- EXPOSURE ARM\n(most of the CAP\nbenefit)", color=blue, penwidth=3];
-  Caffeine_drive -> Extubation_fail [label="-", color=blue, penwidth=2];
+  Caffeine_drive -> Invasive_MV [label="- EXPOSURE ARM\n(most of the CAP\nbenefit)", color=blue, penwidth=3, arrowhead=tee];
+  Caffeine_drive -> Extubation_fail [label="-", color=blue, penwidth=2, arrowhead=tee];
   Caffeine_alv -> Secondary_septa [label="+ small\nBIOLOGY ARM", color=darkgreen];
-  Caffeine_drive -> Vent_days [label="-", color=blue];
+  Caffeine_drive -> Vent_days [label="-", color=blue, arrowhead=tee];
 
   Dexamethasone -> Dex_PK [penwidth=2];
   Dex_PK -> GR_binding [penwidth=2];
@@ -641,11 +641,11 @@ digraph BPD_QSP {
   Budeso_lung -> GR_binding [label="lung compartment"];
   GR_binding -> GR_transrepress [penwidth=2];
   GR_binding -> GR_antiprolif [penwidth=2];
-  GR_transrepress -> NFkB_act [label="-", color=blue, penwidth=3];
-  GR_transrepress -> IL1B [label="-", color=blue, penwidth=2];
-  GR_transrepress -> Neutrophil_influx [label="-", color=blue];
+  GR_transrepress -> NFkB_act [label="-", color=blue, penwidth=3, arrowhead=tee];
+  GR_transrepress -> IL1B [label="-", color=blue, penwidth=2, arrowhead=tee];
+  GR_transrepress -> Neutrophil_influx [label="-", color=blue, arrowhead=tee];
   GR_transrepress -> Compliance [label="+ (extubation\nfacilitated)", color=darkgreen, penwidth=2];
-  GR_antiprolif -> Secondary_septa [label="- THE HIDDEN COST", color=red, penwidth=2];
+  GR_antiprolif -> Secondary_septa [label="- THE HIDDEN COST", color=red, penwidth=2, arrowhead=tee];
   GR_binding -> Steroid_catabolic [penwidth=2];
   Dex_PK -> NDI_cost [label="dexamethasone-equivalent\nx EARLY weight", color=red, penwidth=3];
   HC_PK -> NDI_cost [label="~neutral at 2 y\n(PREMILOC)", style=dashed];
@@ -654,27 +654,27 @@ digraph BPD_QSP {
   VitaminA_IM -> VitA_PK [penwidth=2];
   VitA_PK -> Retinol_store [penwidth=2];
   Azithromycin -> Azithro_dual [penwidth=2];
-  Azithro_dual -> Ureaplasma [label="- eradication", color=blue, penwidth=2];
-  Azithro_dual -> NFkB_act [label="-", color=blue];
+  Azithro_dual -> Ureaplasma [label="- eradication", color=blue, penwidth=2, arrowhead=tee];
+  Azithro_dual -> NFkB_act [label="- (anti-inflammatory arm;\nnot supported by AZTEC)", color=blue, style=dashed, arrowhead=tee];
   Sildenafil -> Sild_PK [penwidth=2];
-  Sild_PK -> PDE5 [label="- inhibition", color=blue, penwidth=2];
+  Sild_PK -> PDE5 [label="- inhibition", color=blue, penwidth=2, arrowhead=tee];
   iNO -> sGC_cGMP [label="+", color=darkgreen, penwidth=2];
   iNO -> Secondary_septa [label="no 36-wk\nbenefit in trials", style=dashed];
-  Bosentan_ERA -> ET1_axis [label="-", color=blue, penwidth=2];
+  Bosentan_ERA -> ET1_axis [label="-", color=blue, penwidth=2, arrowhead=tee];
   Furosemide -> Furo_effect [penwidth=2];
-  Furo_effect -> Lung_water [label="-", color=blue, penwidth=2];
-  Furo_effect -> FiO2 [label="- (hours)", color=blue];
+  Furo_effect -> Lung_water [label="-", color=blue, penwidth=2, arrowhead=tee];
+  Furo_effect -> FiO2 [label="- (hours)", color=blue, arrowhead=tee];
   Furo_effect -> ALV_surface [label="NO effect at 36 wk", style=dashed, color=gray];
-  Bronchodilator -> Airway_resist [label="- transient", color=blue];
-  Surfactant_rx -> Surfactant_def [label="-", color=blue, penwidth=2];
-  Surfactant_rx -> Atelectrauma [label="-", color=blue];
-  PDA_rx -> hsPDA [label="-", color=blue, penwidth=2];
-  PDA_rx -> PDA_duration [label="-", color=blue];
-  MSC_therapy -> IL1B [label="-", color=blue];
+  Bronchodilator -> Airway_resist [label="- transient", color=blue, arrowhead=tee];
+  Surfactant_rx -> Surfactant_def [label="-", color=blue, penwidth=2, arrowhead=tee];
+  Surfactant_rx -> Atelectrauma [label="-", color=blue, arrowhead=tee];
+  PDA_rx -> hsPDA [label="-", color=blue, penwidth=2, arrowhead=tee];
+  PDA_rx -> PDA_duration [label="-", color=blue, arrowhead=tee];
+  MSC_therapy -> IL1B [label="-", color=blue, arrowhead=tee];
   MSC_therapy -> VEGFA [label="+", color=darkgreen, penwidth=2];
   MSC_therapy -> Secondary_septa [label="+", color=darkgreen];
   rhIGF1_BP3 -> IGF1_axis [label="+", color=darkgreen, penwidth=2];
-  IL1Ra -> IL1B [label="-", color=blue, penwidth=2];
+  IL1Ra -> IL1B [label="-", color=blue, penwidth=2, arrowhead=tee];
 
   // ---- 15. Endpoints ----------------------------------------------------
   PMA36 -> Grade1;
@@ -688,10 +688,10 @@ digraph BPD_QSP {
   Grade2 -> Home_O2;
   Grade3 -> Home_O2;
   Grade3 -> Tracheostomy;
-  Grade1 -> BPDfree_surv [label="-", color=blue];
-  Grade2 -> BPDfree_surv [label="-", color=blue];
-  Grade3 -> BPDfree_surv [label="-", color=blue];
-  Death_before36 -> BPDfree_surv [label="- competing risk", color=red, penwidth=2];
+  Grade1 -> BPDfree_surv [label="-", color=blue, arrowhead=tee];
+  Grade2 -> BPDfree_surv [label="-", color=blue, arrowhead=tee];
+  Grade3 -> BPDfree_surv [label="-", color=blue, arrowhead=tee];
+  Death_before36 -> BPDfree_surv [label="- competing risk", color=red, penwidth=2, arrowhead=tee];
   Hypoxia_episodes -> Death_before36;
   Cor_pulmonale -> Death_before36;
   LOS_sepsis -> Death_before36;
@@ -700,21 +700,48 @@ digraph BPD_QSP {
   NDI_cost -> CP_NDI [penwidth=2];
   Grade3 -> CP_NDI [label="severe BPD itself\nis a risk factor"];
   BPDfree_surv -> Net_utility [label="+", color=darkgreen, penwidth=3];
-  CP_NDI -> Net_utility [label="- w x NDI", color=red, penwidth=3];
-  ALV_surface -> Adult_COPD [label="-", color=blue, penwidth=2];
+  CP_NDI -> Net_utility [label="- w x NDI", color=red, penwidth=3, arrowhead=tee];
+  ALV_surface -> Adult_COPD [label="-", color=blue, penwidth=2, arrowhead=tee];
   ALV_surface -> Exercise_cap [label="+", color=darkgreen];
   Child_asthma -> Rehosp;
   Home_O2 -> Rehosp;
-  Adult_COPD -> Exercise_cap [label="-", color=blue];
+  Adult_COPD -> Exercise_cap [label="-", color=blue, arrowhead=tee];
   LOSTW -> Adult_COPD [label="never caught up", color=red, penwidth=2];
   ROP_severe -> CP_NDI [style=dashed];
+
+  //==========================================================================
+  // v2 (2026-12-13 validation): the respiratory-need loop and virtual-trial layer
+  subgraph cluster_v2 {
+    label="17. v2 ODE model: one respiratory-need index drives support, ventilation, FiO2 and the 36-week read-out"; style=filled; color="#cfd8e8"; fillcolor="#eef2f8";
+    V2_RN [label="Respiratory need RN =\nimmaturity(PMA) + RDS + alveolar-capillary\ndeficit + fibrosis + lung water + inflammation\n(x (1 - GR compliance effect))", shape=octagon, fillcolor="#c9d7f0"];
+    V2_SUP [label="SUP state\n(clinician tracks RN, lag 0.5 d)", shape=octagon, fillcolor="#c9d7f0"];
+    V2_MV [label="MV state: P(intubated)\nintubate above THMV,\nextubate only below THMV - HYS\n(ventilator dependence)", shape=octagon, fillcolor="#c9d7f0"];
+    V2_APN [label="Apnoea of prematurity\n(matures with PMA; caffeine Emax\nfitted to CAP OR 0.63)"];
+    V2_BPD [label="P(BPD at 36 wk) = logistic((SUP36 - RES)/0.10)\nmod/sev: FiO2 >= 0.30 threshold\n(RES fitted to Stoll 2015, KFIO to Baby-OSCAR)", fillcolor="#ffe9c9"];
+    V2_HAZ [label="Death hazard = immaturity(GA, early)\n+ respiratory failure + hypoxaemia\n+ PH + sepsis", fillcolor="#f7d6d6"];
+    V2_VPOP [label="Virtual population per trial\n(GA, BW, chorio, ANS, Ureaplasma,\nPDA, susceptibility, frailty)", shape=folder, fillcolor="#ffffff"];
+    V2_TRIALS [label="Paired virtual trials: 9 fitted targets,\n26 held-out trials (CAP, PREMILOC, DART,\nNEUROSIS, PLUSS, AZTEC, Baby-OSCAR, ...)", shape=folder, fillcolor="#ffffff"];
+  }
+  V2_RN -> V2_SUP [color=darkgreen, penwidth=2];
+  V2_SUP -> V2_MV [label="+", color=red];
+  V2_APN -> V2_MV [label="+", color=red];
+  V2_MV -> Volutrauma [label="+ VILI", color=red, penwidth=2];
+  V2_SUP -> FiO2 [label="+ above RES", color=red];
+  V2_SUP -> V2_BPD [penwidth=2];
+  V2_RN -> V2_HAZ [label="+ above 1.2", color=red];
+  ALV_surface -> V2_RN [label="- deficit vs ideal", color=blue, arrowhead=tee];
+  Caffeine_drive -> V2_APN [label="-", color=blue, penwidth=2, arrowhead=tee];
+  GR_transrepress -> V2_RN [label="- compliance\n(fitted to PREMILOC)", color=blue, arrowhead=tee];
+  V2_VPOP -> V2_TRIALS [style=dashed];
+  V2_BPD -> V2_TRIALS [style=dashed];
+  V2_HAZ -> V2_TRIALS [style=dashed];
 
   //==========================================================================
   // Legend
   subgraph cluster_legend {
     label="Legend / Reading the map"; style=filled; color="#dddddd"; fillcolor="#f7f7f7"; fontsize=12;
     L1 [label="Octagon / double octagon =\nSTATE VARIABLE with a\ncorresponding ODE or counter", shape=doubleoctagon, fillcolor="#ffffff"];
-    L2 [label="Red edge = injury / arrest\nBlue edge = suppression by\ntherapy or physiology\nGreen edge = growth-promoting", fillcolor="#ffffff"];
+    L2 [label="Red edge = injury / arrest\nBlue edge = suppression by\ntherapy or physiology\nGreen edge = growth-promoting\nFlat (tee) head = inhibition", fillcolor="#ffffff"];
     L3 [label="Dashed edge = trialled but\nNULL or unproven effect\n(kept in the map on purpose)", fillcolor="#ffffff"];
     L4 [label="Blue box = therapy with a\npositive 36-wk trial signal\nOrange box = therapy that moves\na number but not the endpoint", fillcolor="#ffffff"];
     L5 [label="THE CENTRAL CLAIM:\nBPD outcome = INTEGRAL of\nS_dev(PMA) x G(t) dt,\nso TIMING beats POTENCY", fillcolor="#ffe9c9"];

@@ -1,6 +1,8 @@
 # Bronchopulmonary Dysplasia (BPD) — QSP Model References
 
-**Verification status.** Every PMID below was resolved against the PubMed
+**Verification status (re-checked 2026-12-13, v2 validation).** All 127 v1 PMIDs were re-fetched from PubMed
+E-utilities and every title matched its citation (127/127; years 127/127); 6 sources were added in section 20
+(133/133 verified). Original note: every PMID below was resolved against the PubMed
 E-utilities `esummary` endpoint during the session that built this model, and
 the author / year / journal / title shown is the record PubMed returned. Where
 a citation I intended could not be resolved to a matching record, it was
@@ -78,8 +80,8 @@ increases alveolar number.
 contested. `SDW_L = 6` weeks (giving `S_dev` ≈ 0.14 at PMA 20 and ≈ 0.61 at
 PMA 24) is a modelling choice that places substantial drive in the late
 saccular stage. A narrower rising limb makes the gestational gradient steeper
-and a wider one flattens it; `BPD_window_remaining()` in the R file and
-experiment A1 in `bpd_reference_impl.py` both expose this so the assumption can
+and a wider one flattens it; the closed-form `bpd_phi()` in the R file and
+experiment A1 of the (removed) v1 `bpd_reference_impl.py` both expose this so the assumption can
 be varied rather than trusted.
 
 ---
@@ -477,26 +479,29 @@ is the link that makes the deficit matter fifty years later.
 
 ---
 
-## 20. How to reproduce every number this model claims
+## 20. Sources added in the v2 validation (2026-12-13) — calibration and held-out trials
 
-```bash
-cd bronchopulmonary-dysplasia
-python3 bpd_reference_impl.py          # all experiments A0-A10, ~3 min
-python3 bpd_reference_impl.py A3       # just the caffeine decomposition
-```
+| # | Reference | PMID |
+|---|-----------|------|
+| 128 | Lowe J, Gillespie D, Aboklaish A, et al. Azithromycin therapy for prevention of chronic lung disease of prematurity (AZTEC): a multicentre, double-blind, randomised, placebo-controlled trial. *Lancet Respir Med* 2024. **[VAL H22]** | [38679042](https://pubmed.ncbi.nlm.nih.gov/38679042/) |
+| 129 | Gupta S, Subhedar NV, Bell JL, et al. Trial of Selective Early Treatment of Patent Ductus Arteriosus with Ibuprofen (Baby-OSCAR). *N Engl J Med* 2024. **[CAL C9, VAL H24]** | [38265644](https://pubmed.ncbi.nlm.nih.gov/38265644/) |
+| 130 | Manley BJ, Kamlin COF, Donath SM, et al. Intratracheal Budesonide Mixed With Surfactant for Extremely Preterm Infants: The PLUSS Randomized Clinical Trial. *JAMA* 2024. **[VAL H9]** | [39527075](https://pubmed.ncbi.nlm.nih.gov/39527075/) |
+| 131 | Hundscheid T, Onland W, Kooi EMW, et al. Expectant Management or Early Ibuprofen for Patent Ductus Arteriosus (BeNeDuctus). *N Engl J Med* 2023. **[VAL H25]** | [36477458](https://pubmed.ncbi.nlm.nih.gov/36477458/) |
+| 132 | Lugo RA, Nahata MC, Menke JA, et al. Pharmacokinetics of dexamethasone in premature neonates. *Eur J Clin Pharmacol* 1996. **[PAR DEX_CL/V]** | [8706773](https://pubmed.ncbi.nlm.nih.gov/8706773/) |
+| 133 | Merchan LM, Hassan HE, Terrin ML, et al. Pharmacokinetics, microbial response, and pulmonary outcomes of multidose intravenous azithromycin in preterm infants at risk for Ureaplasma respiratory colonization. *Antimicrob Agents Chemother* 2015. **[PAR AZ_*]** | [25385115](https://pubmed.ncbi.nlm.nih.gov/25385115/) |
 
-`bpd_reference_impl.py` is a dependency-free (standard library only, fixed-step
-RK4) reimplementation of the same equations as `bpd_mrgsolve_model.R`. It is the
-authoritative source for every figure quoted in this directory's `README.md`. If
-a number in the README and a number printed by that script ever disagree, the
-script is right and the README is stale.
+**→ model v2.** Calibration targets (fitted in `bpd_fit.R`): C1 #13 (survival 65 % at 24 wk), C2 #15 (94 % at 28 wk),
+C3 #13 (BPD 55 % at 26 wk), C4 #64 (CAP OR 0.63), C5 #54 (VTV RR 0.73), C6 #70 (PREMILOC OR 1.48), C7 #60
+(SUPPORT death RR 1.27), C8 #87 (Tyson RR 0.89), C9 #129 (Baby-OSCAR placebo moderate/severe BPD 59.3 %).
+Every other trial number used in `bpd_validation.R` is a held-out check (see `bpd_validation_report.md`).
+PK parameters: caffeine #67 (clearance) and #68 (volume), dexamethasone #132, azithromycin #133.
+
+How to reproduce: `Rscript bpd_fit.R` then `Rscript bpd_validation.R` (from this directory). The v1 Python
+re-implementation `bpd_reference_impl.py` encoded the v1 equations and was removed with v1.
 
 Tool references used by this library as a whole:
 
 - mrgsolve: <https://mrgsolve.org/>
-- QSP in R: <https://vantage-research.net/qsp-in-r/>
-- gPKPDviz (mrgsolve-based Shiny PK/PD tooling):
-  <https://pmc.ncbi.nlm.nih.gov/articles/PMC10941578/>
 
 ---
 
