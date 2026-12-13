@@ -1,0 +1,64 @@
+[structural] PASS Healthy complement: C3 120 mg/dL, no deposits                  obs C3 120, GDEP 0         model C3 120.0, GDEP 0.000
+[structural] PASS Healthy kidney: eGFR loss over 10 y                            obs < 1 mL/min/y (ageing aside) model 0.33 /y
+[structural] PASS Presenting state is quasi-steady (30-day drift, fast states)   obs < 1 %                  model 0.61 %
+[structural] PASS Anti-C5 leaves serum C3 unchanged (Ruggenenti 2019)            obs C3 unchanged           model C3 40.1 -> 40.1
+[structural] PASS C3 rises more with pegcetacoplan than iptacopan (Dixon 2023 vs Nester 2025) obs 6-fold vs 3.5-fold     model 4.3 vs 3.5-fold
+[structural] MISS Low serum C3 (< 90 mg/dL) at presentation (Servais 2012; Zhang 2014) obs 40-80 %                model 91.0 %
+[structural] PASS sC5b-9 elevated (> 244 ng/mL) in C3G (Zhang 2014; ACCOLADE strata) obs about half             model 54.5 %
+[structural] PASS Nephrotic-range UPCR (>= 3.5 g/g) at presentation              obs ~25-45 % (cohorts)     model 22.8 %
+[PK] PASS Iptacopan steady-state t1/2 (Baltcheva 2026)                   obs 18.4-25 h              model 21.0 h
+[PK] PASS Iptacopan AP inhibition 24 h after last dose (fitted C0)       obs 67 %                   model 67.0 %
+[PK] PASS Iptacopan AP inhibition at steady-state trough (EC90 reached)  obs >= 85 %                model 87.0 %
+[PK] PASS Pegcetacoplan Css at 1080 mg twice weekly (Crass 2024)         obs >= 600 mg/L            model 700 mg/L
+[PK] PASS Pegcetacoplan effective t1/2 (Crass 2024)                      obs 8.6 d                  model 8.5 d
+[PK] PASS Ravulizumab terminal t1/2 (Peffault de Latour 2020)            obs 49.7 d                 model 49.5 d
+[PK] PASS Ravulizumab: C5 blockade complete throughout (free C5 < 0.5 ug/mL) obs > 99 % at all times    model 100.00 %
+[PK] PASS Eculizumab maintenance trough (1200 mg q2w)                    obs > 35-50 mg/L           model 163 mg/L
+[PK] PASS MPA AUC0-12 at MMF 1 g bid                                     obs 30-60 mg.h/L           model 38 mg.h/L
+[PK] PASS Danicopan 150 mg tid trough AP inhibition, normal kidney (Chen 2026) obs >= 90 %                model 94.0 %
+[PK] PASS Danicopan trough inhibition at eGFR ~45 (factor D accumulation) obs < 90 % (Nester 2022)   model 87.3 % (eGFR 39)
+[fitted] PASS C1 Untreated (RAASi) 5-y renal survival (Rabasco 2015)         obs 72 %                   model 69.8 %
+[fitted] PASS C4 MMF + steroid remission at 12 months (Caravaca-Fontan 2020) obs 79 %                   model 77.8 %
+[fitted] PASS C2 APPEAR-C3G 6-mo UPCR change, iptacopan                      obs -30.2 % (-42.8 to -14.8) model -29.2 %
+[fitted] PASS C2 APPEAR-C3G 6-mo UPCR change, placebo                        obs +7.6 % (-11.9 to 31.3) model 2.0 %
+[fitted] PASS C3 Iptacopan serum C3 ratio at 12 months (Nester 2025)         obs 3.53 (3.01-4.15)       model 3.82
+[held-out] PASS APPEAR-C3G relative UPCR reduction vs placebo                  obs 35.1 % (13.8-51.1)     model 30.5 %
+[held-out] PASS APPEAR population baseline UPCR (geometric mean)               obs 2.6-3.3 g/g            model 2.58 g/g
+[held-out] MISS Rabasco 2015 remission: untreated                              obs 25 %                   model 6.0 %
+[held-out] PASS Rabasco 2015 remission: MMF + steroid                          obs 86 %                   model 77.8 %
+[held-out] PASS Rabasco 2015 5-y renal survival: MMF + steroid                 obs 100 % (22/22)          model 93.2 %
+[held-out] PASS MMF: complete remission rarer with variants than autoantibodies (Caravaca 2020) obs variants partial only  model CR 0.0 % vs 1.9 %
+[held-out] PASS Relapse after stopping MMF + steroid in remitters (Caravaca 2020) obs 33 %                   model 22.1 % (n=376)
+[held-out] PASS Bomback 2018: progression to eGFR < 30 / ESRD over 72 months   obs 39-42 %                model 46.1 %
+[held-out] MISS Bomback 2018: DDD vs C3GN progression similar                  obs 42 vs 39 %             model 67.8 % vs 40.1 %
+[held-out] PASS APPEAR/extension: eGFR change at 12 months on iptacopan (Nester 2025) obs +6.83 (1.25-12.4)      model +9.22
+[held-out] PASS Iptacopan 12-month UPCR change (Nester 2025, cohort A)         obs -57 % (-41 to -69)     model -55.0 %
+[held-out] MISS Iptacopan phase 2 native cohort: UPCR at 12 weeks (Wong 2023)  obs -45 %                  model -5.0 %
+[held-out] MISS VALIANT 26-week UPCR change: pegcetacoplan                     obs -67.2 % (-74.9 to -57.2) model -31.0 %
+[held-out] PASS VALIANT 26-week UPCR change: placebo                           obs +2.9 % (-8.6 to 15.9)  model 1.0 %
+[held-out] MISS VALIANT >= 50 % UPCR reduction: peg / placebo                  obs 60 / 5 %               model 0.0 % / 0.0 %
+[held-out] MISS VALIANT composite (eGFR stable + >= 50 % UPCR fall): peg / placebo obs 49 / 3 %               model 0.0 % / 0.0 %
+[held-out] PASS VALIANT eGFR change at week 26: peg / placebo (Nester 2026)    obs -1.2 / -7.9            model +8.9 / -4.7
+[held-out] PASS VALIANT: majority of peg patients with near-zero C3 staining   obs C3 clearance (not formally tested) model 100.0 % vs 1.2 %
+[held-out] PASS Pegcetacoplan phase 2: UPCR at 48 weeks (Dixon 2023)           obs -50.9 % (ITT, n=7)     model -58.0 %
+[held-out] MISS Pegcetacoplan phase 2: serum C3 fold-change                    obs 6-fold                 model 3.6-fold
+[held-out] PASS Pegcetacoplan phase 2: sC5b-9 change                           obs -57.3 %                model -72.0 %
+[held-out] MISS EAGLE eculizumab: median proteinuria change at 24 weeks (Ruggenenti 2019) obs -38 % (6.03 -> 3.74 g/d) model 0.4 % (n=8)
+[held-out] PASS EAGLE: sC5b-9 normalised on eculizumab                         obs all patients           model 100.0 %
+[held-out] MISS Le Quintrec 2018 eculizumab: global / partial / none           obs 23 / 23 / 54 %         model 0 % / 19 % / 80 %
+[held-out] PASS Transplant: C3G recurrence (Zand 2014)                         obs 66.7 % (median 28 mo)  model 72.0 % (median 1 mo, n=1559)
+[held-out] MISS Transplant: graft failure among recurrences within 8 y (Zand 2014; Ruiz-Cabello 2026) obs 50-58 %                model 8.3 %
+[falsifier] PASS ACCOLADE: avacopan does not change UPCR vs placebo at 26 weeks obs no difference          model -5.0 % vs 0.6 %
+[falsifier] MISS Danicopan phase 2: limited response vs complete AP blockade (Nester 2022) obs inconsistent response  model UPCR -30.1 % vs iptacopan -29.0 %; trough inhibition 94.7 %
+[falsifier] PASS Proximal inhibitors beat anti-C5 on deposits (C5i leaves C3 deposition) obs GDEP falls only with proximal block model GDEP 1 y: ecu 1.00, ipt 0.04, peg 0.00
+[falsifier] PASS Stopping iptacopan: C3 falls and deposits return (no cure)     obs relapse after withdrawal model C3 139 -> 40, GDEP 0.03 -> 0.85 (y2 -> y4)
+
+Summary by group:
+       group  pass
+1         PK 11/11
+2  falsifier   3/4
+3     fitted   5/5
+4   held-out 16/26
+5 structural   7/8
+TOTAL 42/54 checks pass
+Time difference of 10.59156 mins

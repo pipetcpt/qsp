@@ -4,7 +4,7 @@ digraph C3G_QSP {
   fontname="Helvetica";
   fontsize=22;
   labelloc="t";
-  label="C3 Glomerulopathy (C3G: DDD & C3GN) QSP Mechanistic Map\nAlternative-Pathway Dysregulation (CFH/CFI/CFB/C3/C3NeF) · Glomerular C3 Deposition · Podocyte/Mesangial Injury · CKD Progression · Iptacopan/Pegcetacoplan/Eculizumab/Ravulizumab/Danicopan PK/PD";
+  label="C3 Glomerulopathy (C3G: DDD & C3GN) QSP Mechanistic Map\nAlternative-Pathway Dysregulation (CFH/CFI/CFB/C3/C3NeF) · Glomerular C3 Deposition · Podocyte/Mesangial Injury · CKD Progression · Iptacopan/Pegcetacoplan/Eculizumab/Ravulizumab/Danicopan PK/PD · v2 (2026-12-13): MMF+GC, avacopan, RAASi and the ODE state layer added";
   node [style=filled, fontname="Helvetica", fontsize=11, shape=box, margin="0.12,0.06"];
   edge [fontname="Helvetica", fontsize=9, color="#555555"];
 
@@ -70,10 +70,10 @@ digraph C3G_QSP {
     R5 [label="CR1/CD35 (complement\nreceptor 1, cofactor +\nclearance)", fillcolor="#28B463", fontcolor=white];
     R6 [label="Vitronectin/clusterin\n(fluid-phase MAC\ninhibitors)", fillcolor="#1E8449", fontcolor=white];
     R7 [label="Net regulatory reserve\n(host protection index)", fillcolor="#196F3D", fontcolor=white];
-    G1 -> R1 [style=dashed, label="LOF"]; G3 -> R2 [style=dashed, label="LOF"]; G6 -> R3 [style=dashed, label="LOF"];
-    A3 -> R1 [style=dashed, color="#C0392B", label="blocks"];
-    R1 -> P4 [style=dashed, color="#196F3D", label="inhibits"]; R2 -> P7 [style=dashed, color="#196F3D", label="degrades"];
-    R3 -> P4 [style=dashed, color="#196F3D"]; R4 -> P4 [style=dashed, color="#196F3D"]; R5 -> R2;
+    G1 -> R1 [style=dashed, label="LOF", arrowhead=tee]; G3 -> R2 [style=dashed, label="LOF", arrowhead=tee]; G6 -> R3 [style=dashed, label="LOF", arrowhead=tee];
+    A3 -> R1 [style=dashed, color="#C0392B", label="blocks", arrowhead=tee];
+    R1 -> P4 [style=dashed, color="#196F3D", label="inhibits", arrowhead=tee]; R2 -> P7 [style=dashed, color="#196F3D", label="degrades", arrowhead=tee];
+    R3 -> P4 [style=dashed, color="#196F3D", arrowhead=tee]; R4 -> P4 [style=dashed, color="#196F3D", arrowhead=tee]; R5 -> R2;
     R1 -> R7; R2 -> R7; R3 -> R7; R4 -> R7; R5 -> R7; R6 -> R7;
   }
 
@@ -157,7 +157,7 @@ digraph C3G_QSP {
     style=filled; color="#EBF5FB"; fontsize=13;
     X1 [label="ESKD → kidney\ntransplantation", fillcolor="#AED6F1"];
     X2 [label="Persistent systemic\nAP dysregulation\npost-transplant", fillcolor="#85C1E9"];
-    X3 [label="Recurrent C3G in\nallograft (up to\n50-90% by histology)", fillcolor="#5DADE2"];
+    X3 [label="Recurrent C3G in\nallograft (~67%,\nmedian 28 months)", fillcolor="#5DADE2"];
     X4 [label="Allograft loss from\nrecurrent disease", fillcolor="#3498DB", fontcolor=white];
     X5 [label="Pre-transplant genetic/\nC3NeF risk stratification", fillcolor="#2E86C1", fontcolor=white];
     F9 -> X1; A1 -> X2; G1 -> X2; X2 -> X3; X3 -> X4; X5 -> X2 [style=dashed];
@@ -168,12 +168,12 @@ digraph C3G_QSP {
     label="11. 입타코판 PK/PD (Oral Factor B Inhibitor)";
     style=filled; color="#EAFAF1"; fontsize=13;
     K1 [label="Iptacopan oral dose\n(200 mg BID)", fillcolor="#A9DFBF"];
-    K2 [label="Gut absorption\n(Ka, high oral\nbioavailability)", fillcolor="#82E0AA"];
+    K2 [label="Gut absorption\n(Tmax 1-2 h,\nfraction absorbed ~71%)", fillcolor="#82E0AA"];
     K3 [label="Central compartment\n(1-cpt, plasma\nconcentration)", fillcolor="#58D68D"];
-    K4 [label="Reversible, high-affinity\nFactor B binding\n(Emax model, IC50)", fillcolor="#2ECC71", fontcolor=white];
-    K5 [label="Alternative pathway\nfunctional blockade\n(AP activity assay ~0)", fillcolor="#28B463", fontcolor=white];
-    K6 [label="CYP3A4 hepatic\nmetabolism / elimination", fillcolor="#1E8449", fontcolor=white];
-    K1 -> K2; K2 -> K3; K3 -> K4; K4 -> K5; K3 -> K6; K5 -> P2 [style=dashed, color="#196F3D", label="inhibits"];
+    K4 [label="Reversible, high-affinity\nFactor B binding\n(steep Hill: target-\nmediated disposition)", fillcolor="#2ECC71", fontcolor=white];
+    K5 [label="Alternative pathway\nfunctional blockade\n(~67% still at 24 h\nafter last dose)", fillcolor="#28B463", fontcolor=white];
+    K6 [label="CYP2C8 oxidation +\nUGT1A1 glucuronidation\n(t1/2 18-25 h at SS)", fillcolor="#1E8449", fontcolor=white];
+    K1 -> K2; K2 -> K3; K3 -> K4; K4 -> K5; K3 -> K6; K5 -> P2 [style=dashed, color="#196F3D", label="inhibits", arrowhead=tee];
   }
 
   /* ============ CLUSTER 12: PEGCETACOPLAN (C3 INHIBITOR) PK/PD ============ */
@@ -182,25 +182,25 @@ digraph C3G_QSP {
     style=filled; color="#FEF9E7"; fontsize=13;
     L1 [label="Pegcetacoplan SC\ndose (1080 mg\ntwice weekly)", fillcolor="#F9E79F"];
     L2 [label="SC depot absorption\n(Ka, PEGylated\ncyclic peptide)", fillcolor="#F7DC6F"];
-    L3 [label="Central compartment\n(1-cpt, slow CL)", fillcolor="#F4D03F"];
+    L3 [label="Central compartment\n(1-cpt; Css >= 600 mg/L,\nt1/2 8.6 d)", fillcolor="#F4D03F"];
     L4 [label="High-affinity C3/C3b\nbinding (blocks all\nconvertase formation)", fillcolor="#F1C40F"];
     L5 [label="Upstream complete AP+CP\ncascade blockade\n(both convertases)", fillcolor="#D4AC0D"];
     L6 [label="Target-mediated drug\ndisposition (TMDD,\nC3b sink effect)", fillcolor="#B7950B"];
-    L1 -> L2; L2 -> L3; L3 -> L4; L4 -> L5; L3 -> L6; L5 -> P7 [style=dashed, color="#196F3D", label="blocks"]; L5 -> T1 [style=dashed, color="#196F3D"];
+    L1 -> L2; L2 -> L3; L3 -> L4; L4 -> L5; L3 -> L6; L5 -> P7 [style=dashed, color="#196F3D", label="blocks", arrowhead=tee]; L5 -> T1 [style=dashed, color="#196F3D", arrowhead=tee];
   }
 
   /* ============ CLUSTER 13: C5 INHIBITOR (ECULIZUMAB/RAVULIZUMAB) PK/PD ============ */
   subgraph cluster_c5i {
     label="13. C5 억제제 PK/PD (Eculizumab / Ravulizumab)";
     style=filled; color="#FDEDEC"; fontsize=13;
-    C1 [label="Eculizumab IV\n(900 mg q2w\nmaintenance)", fillcolor="#F5B7B1"];
+    C1 [label="Eculizumab IV\n(900 mg weekly x4,\nthen 1200 mg q2w)", fillcolor="#F5B7B1"];
     C2 [label="Ravulizumab IV\n(weight-based\nq8w, engineered\nFcRn recycling)", fillcolor="#F1948A"];
     C3 [label="2-compartment mAb PK\n(CL, Vc, Vp, Q)", fillcolor="#EC7063"];
     C4 [label="C5 target binding\n(near-complete\noccupancy at trough)", fillcolor="#E74C3C", fontcolor=white];
     C5 [label="Terminal pathway\nblockade (C5b-9\nformation halted)", fillcolor="#CB4335", fontcolor=white];
     C6 [label="Upstream AP amplification\nunaffected (C3b deposition\ncontinues)", fillcolor="#B03A2E"];
-    C7 [label="Breakthrough terminal\nactivation between\ndoses (EVH-like)", fillcolor="#943126", fontcolor=white];
-    C1 -> C3; C2 -> C3; C3 -> C4; C4 -> C5; C5 -> T5 [style=dashed, color="#196F3D", label="blocks"];
+    C7 [label="Response limited to\nterminal-driven (often\ncrescentic) disease", fillcolor="#943126", fontcolor=white];
+    C1 -> C3; C2 -> C3; C3 -> C4; C4 -> C5; C5 -> T2 [style=dashed, color="#196F3D", label="blocks", arrowhead=tee];
     C4 -> C6 [style=dashed]; C6 -> P7; C3 -> C7 [style=dashed];
   }
 
@@ -208,11 +208,11 @@ digraph C3G_QSP {
   subgraph cluster_dan {
     label="14. 다니코판 PK/PD (Oral Factor D Inhibitor, Add-on)";
     style=filled; color="#F4ECF7"; fontsize=13;
-    D1 [label="Danicopan oral dose\n(150 mg TID,\nadd-on therapy)", fillcolor="#D7BDE2"];
+    D1 [label="Danicopan oral\n(150-200 mg TID;\nC3G phase 2)", fillcolor="#D7BDE2"];
     D2 [label="Gut absorption &\ncentral compartment", fillcolor="#C39BD3"];
     D3 [label="Factor D protease\ninhibition (upstream\nof C3 convertase)", fillcolor="#AF7AC5", fontcolor=white];
-    D4 [label="Residual AP activity\nsuppression on top of\nC5 inhibitor background", fillcolor="#9B59B6", fontcolor=white];
-    D1 -> D2; D2 -> D3; D3 -> D4; D4 -> P3 [style=dashed, color="#196F3D", label="inhibits"]; C7 -> D1 [style=dashed, label="triggers add-on"];
+    D4 [label="Incomplete, unsustained\nAP inhibition (factor D\nrises as GFR falls)\n→ limited response", fillcolor="#9B59B6", fontcolor=white];
+    D1 -> D2; D2 -> D3; D3 -> D4; D4 -> P3 [style=dashed, color="#196F3D", label="inhibits", arrowhead=tee]; B9 -> D4 [style=dashed, color="#C0392B", label="low GFR raises FD"];
   }
 
   /* ============ CLUSTER 15: BIOMARKERS ============ */
@@ -250,9 +250,39 @@ digraph C3G_QSP {
   /* ============ CROSS-CLUSTER KEY EDGES ============ */
   A1 -> A2; A3 -> R1; P8 -> I3;
   H8 -> I1; H8 -> I2;
-  K5 -> B7 [style=dashed, color="#196F3D"]; L5 -> B7 [style=dashed, color="#196F3D"];
+  K5 -> B7 [style=dashed, color="#196F3D", arrowhead=tee]; L5 -> B7 [style=dashed, color="#196F3D", arrowhead=tee];
   K5 -> B1 [style=dashed, color="#196F3D", label="normalizes"]; L5 -> B1 [style=dashed, color="#196F3D", label="normalizes"];
-  D4 -> B7 [style=dashed, color="#196F3D"];
+  D4 -> B7 [style=dashed, color="#196F3D", arrowhead=tee];
   I9 -> F3;
   E4 -> CE8 [style=dashed];
+
+  /* ============ CLUSTER 17: v2 ODE MODEL (c3g_mrgsolve_model.R) ============ */
+  subgraph cluster_v2 {
+    label="17. v2 ODE 모델 상태변수 (c3g_mrgsolve_model.R, days; 27 ODEs)";
+    style=filled; color="#F2F3F4"; fontsize=13;
+    V_NEF  [label="NEF: C3NeF / acquired\ndrive (wanes at KW;\nMMF+GC lower production)", fillcolor="#D7BDE2"];
+    V_GEN  [label="GGEN: genetic AP gain\n(fixed per patient)", fillcolor="#F5B7B1"];
+    V_C3   [label="C3: serum C3 (mg/dL)\nsynthesis − catabolism\n× (1 − FAP0 + FAP0·AP)", fillcolor="#AED6F1"];
+    V_FLX  [label="AP C3b generation\nG·(1−AI)·(1−iPEG)·C3/C3N", fillcolor="#85C1E9"];
+    V_SC5  [label="SC5: sC5b-9 (ng/mL)\n× C5NeF × (1 − C5 block)", fillcolor="#F9E79F"];
+    V_GDEP [label="GDEP: glomerular C3\ndeposit (t1/2 90 d);\nIC share FCP", fillcolor="#F5B7B1"];
+    V_GINF [label="GINF: inflammation\n= GDEP·(1 + WTRM·terminal)\n× (1 − IS)", fillcolor="#F1948A"];
+    V_BARR [label="BARR: filtration-\nbarrier injury\n(recovers at KBR)", fillcolor="#FAD7A0"];
+    V_UPCR [label="UPCR (g/g) = RAAS ×\n(UMAX·BS·BARR +\nUHF·nephron loss)", fillcolor="#F8C471"];
+    V_FIB  [label="FIB: interstitial\nfibrosis (chronicity)", fillcolor="#D5DBDB"];
+    V_NEPH [label="NEPH: functioning\nnephron fraction", fillcolor="#ABEBC6"];
+    V_EGFR [label="EGFR = GFRMAX·NEPH^0.75\n× (1 − 0.15·GINF)", fillcolor="#82E0AA"];
+    V_MMF  [label="MMF → MPA (AUC0-12 ~39)\n+ prednisone (effect site)", fillcolor="#D6EAF8"];
+    V_AVA  [label="Avacopan 30 mg BID\n(C5aR1 antagonist;\nACCOLADE negative)", fillcolor="#E8DAEF"];
+    V_RAAS [label="RAAS inhibitor\n(UPCR −35%)", fillcolor="#D1F2EB"];
+    V_NEF -> V_FLX; V_GEN -> V_FLX; V_C3 -> V_FLX; V_FLX -> V_C3 [label="consumes", color="#C0392B"];
+    V_FLX -> V_SC5; V_FLX -> V_GDEP; V_GDEP -> V_GINF; V_GINF -> V_BARR; V_BARR -> V_UPCR;
+    V_GINF -> V_FIB; V_UPCR -> V_FIB; V_GINF -> V_NEPH [color="#C0392B", arrowhead=tee]; V_FIB -> V_NEPH [color="#C0392B", arrowhead=tee];
+    V_NEPH -> V_EGFR; V_NEPH -> V_UPCR [label="hyperfiltration", style=dashed];
+    V_MMF -> V_NEF [color="#196F3D", arrowhead=tee]; V_MMF -> V_GINF [color="#196F3D", arrowhead=tee];
+    V_AVA -> V_GINF [color="#196F3D", arrowhead=tee, label="C5a share only"]; V_RAAS -> V_UPCR [color="#196F3D", arrowhead=tee];
+  }
+  K5 -> V_FLX [style=dashed, color="#196F3D", arrowhead=tee]; L5 -> V_FLX [style=dashed, color="#196F3D", arrowhead=tee];
+  D4 -> V_FLX [style=dashed, color="#196F3D", arrowhead=tee]; C5 -> V_SC5 [style=dashed, color="#196F3D", arrowhead=tee];
+  V_AVA -> T3 [style=dashed, color="#196F3D", arrowhead=tee]; A1 -> V_NEF [style=dotted]; G12 -> V_GEN [style=dotted];
 }
