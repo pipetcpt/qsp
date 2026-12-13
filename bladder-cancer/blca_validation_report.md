@@ -7,7 +7,7 @@
 | Validated by | Claude Code (Anthropic), model `claude-opus-5-5` (Claude Opus 5.5), scheduled validation routine |
 | Toolchain | R 4.3.3 + mrgsolve 2.0.1 (compiled and run), shiny `testServer` + headless Chromium (Playwright), Graphviz 2.43, PubMed E-utilities |
 | Model version | v1 (20 "compartments", never compiled) → **v2.0** (32 ODE states in days, rebuilt, + virtual-trial layer) |
-| Verdict | **FAIL → PASS (v2)**. **42/58 checks** pass: structural 4/5, PK 13/14, fitted 10/11, held-out 11/24, falsifier 4/4. References **65/65** verified (v1: 16/41). Shiny **60/60** renders under 4 input sets; 9/9 tabs open in Chromium with 0 output errors. Map corrected and re-rendered (132 nodes, 12 clusters, 21 inhibition edges). |
+| Verdict | **FAIL → PASS (v2)**. **43/60 checks** pass: structural 4/5, PK 13/14, fitted 10/11, held-out 11/24, falsifier 5/6 (F5–F6 added by the cross-check; F5 fails). References **65/65** verified (v1: 16/41). Shiny **60/60** renders under 4 input sets; 9/9 tabs open in Chromium with 0 output errors. Map corrected and re-rendered (132 nodes, 12 clusters, 21 inhibition edges). |
 
 Reproduce: `Rscript blca_fit.R > blca_fit_output.txt` (fitting, ~40 min, training population seed 11), then `Rscript blca_validation.R > blca_validation_output.txt` (~4 min, independent validation population seed 2026, n = 400 per arm), which also writes `blca_calibration.csv`.
 
@@ -89,3 +89,34 @@ A further attempt, which added a separate EV/erdafitinib-resistant clone to shor
 ## 5. Limitations · 한계
 
 Educational/research model. The tumour layer is phenomenological: lesion-level dynamics, organ sites, PD-L1 CPS selection, subsequent-line therapy and maintenance avelumab are not represented. Of the 13 fitted parameters, the immune gain and immunogenic-cell-death coupling are scale parameters without a direct measurement. NMIBC progression to muscle invasion is not modelled.
+
+## 6. Cross-check with an independent second build (2026-12-13)
+
+A second run of the validation routine rebuilt this model independently on the same day (Claude Code, `claude-opus-5-5`). It shares no code with this build: 31 ODE states, a PD-1/PD-L1/PD-L2 exhaustion module, a BCG sensitisation state, a TGI-OS hazard, 49/63 checks. Its push collided with this build, which is kept as canonical (it landed first; Shiny, map and references were complete). The second build is in [`independent_build/`](independent_build/).
+
+**Reproduction.** `blca_validation.R` was re-run on a fresh R 4.3.3 / mrgsolve 2.0.1 install. Its output matched the committed `blca_validation_output.txt` line for line (42/58). Shiny was re-opened in headless Chromium: 9/9 tabs, 0 output errors.
+
+**Same v1 diagnosis.** Both builds found the same defects independently: the `$CAPTURE` compile failure, SLD reaching 1.7e46 mm, mAb clearances per hour, NaN in GC/BCG/EV, erdafitinib curing everyone, and 25/41 wrong PMIDs.
+
+**Agreement between the two v2 builds.** These are shared limitations, not artefacts of one implementation:
+
+| Finding | This build | Independent build | Trial |
+|---------|-----------:|------------------:|------:|
+| EV median PFS over-predicted (mo) | 8.3 | 9.2 | 5.55 |
+| Erdafitinib median PFS over-predicted (mo) | 8.3 | 10.7 | 5.5 |
+| Atezolizumab 2L ORR over-predicted | 24 % | 27 % | 15 % |
+| GC 5-year OS under-predicted | 1 % | 1.5 % | 13 % |
+| **KEYNOTE-361: GC + pembrolizumab OS HR vs GC** (new F5) | **0.565** | **0.568** | **0.86 (NS)** |
+| EV-302 EV + pembrolizumab ORR | 68.5 % (fitted) | 63.5 % (held-out) | 67.7 % |
+
+Two independently written mechanistic models both predict strong chemo-immunotherapy synergy for GC + pembrolizumab, which KEYNOTE-361 did not show, while both get EV + pembrolizumab right. In both builds, death of drug-killed cells primes T cells and chemotherapy is not lymphotoxic enough to cancel that, so the two combinations cannot be told apart. F5 records this as a failed falsifier. A Nectin-4/MMAE-specific immunogenic-cell-death term and a lymphodepletion term fitted to KEYNOTE-361 are the next step. Both builds also over-predict PFS on EV, erdafitinib and checkpoint inhibitors. The canonical build attributes this to a single cross-drug resistant fraction; the independent build attributes it to the absence of new-lesion progression. Both mechanisms are probably needed.
+
+**Where the builds disagree.**
+- SWOG 8507 maintenance BCG: this build gets 74.5 vs 76.8 mo (pass). The independent build gives "not reached", because its sensitisation memory over-protects.
+- EV-302 hazard ratios: this build gives 0.19/0.29 (too strong; the GC comparator is too weak). The independent build gives 0.36/0.44, and its OS HR passes.
+
+**Added to this build.**
+- `gc_pembro` regimen: GC q21d ×6 + pembrolizumab q3w.
+- Checks F5 (OS HR, fails) and F6 (PFS 8.3 vs 8.3 mo, passes).
+- New total: 43/60.
+

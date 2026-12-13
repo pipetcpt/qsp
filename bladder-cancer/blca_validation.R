@@ -136,6 +136,11 @@ add("F2", "falsifier", "Untreated arm: ORR %", sm("none", 2)["ORR"], 0, 0.5, "no
 add("F3", "falsifier", "Pembrolizumab 400 mg q6w minus 200 mg q3w ORR (pp)", sm("pembro400q6w", 2)["ORR"] - sm("pembro", 2)["ORR"], -3, 3,
     "flat exposure-response of anti-PD-1 above saturation (Ahamadi 2017)")
 add("F4", "falsifier", "Pembrolizumab (no chemo) grade 3/4 neutropenia %", sm("pembro", 2)["G34neut"], 0, 1, "KEYNOTE-045: not a myelotoxic drug")
+## added by the 2026-12-13 cross-check (independent second build failed this falsifier)
+add("F5", "falsifier", "KEYNOTE-361: OS HR GC+pembrolizumab vs GC (must not be strongly synergistic)",
+    blca_hr(trial("gc_pembro", 1), trial("gc_q3w", 1), "os"), 0.75, 1.05, "Powles 2021 (PMID 34051178): 0.86, NS")
+add("F6", "falsifier", "KEYNOTE-361: GC+pembrolizumab median PFS (mo)", sm("gc_pembro", 1)["mPFS_mo"], 5.8, 10.8,
+    "Powles 2021 (PMID 34051178): 8.3 vs 7.1 mo")
 
 out <- do.call(rbind, res)
 write.csv(out, "blca_calibration.csv", row.names = FALSE)

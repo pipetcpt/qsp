@@ -1,6 +1,6 @@
 S1   structural No drug, KG = 0: max relative drift of 10 disease/toxicity states over 2 y                0 [0, 1e-09] PASS
 S2   structural 12 regimens x FGFR 0/1, extreme patient (KG 0.02, IMMG 3), 2 y: non-finite value          0 [0, 0] PASS
-S3   structural Same runs: most negative state value                                             -1.073e-08 [-1e-06, 0] PASS
+S3   structural Same runs: most negative state value                                             -2.288e-08 [-1e-06, 0] PASS
 S4   structural Pembrolizumab 200 mg: AUC x CL / dose (mass balance)                                 0.9991 [0.98, 1.02] PASS
 S5   structural Untreated typical patient: SLD change at 12 weeks (%), progression expected           54.13 [15, 40] MISS
 P1   pk         Pembrolizumab terminal half-life (d)                                                  25.79 [20, 28] PASS
@@ -56,9 +56,11 @@ F1   falsifier  Erdafitinib in FGFR-wild-type tumours: ORR %                    
 F2   falsifier  Untreated arm: ORR %                                                                      0 [0, 0.5] PASS
 F3   falsifier  Pembrolizumab 400 mg q6w minus 200 mg q3w ORR (pp)                                        0 [-3, 3] PASS
 F4   falsifier  Pembrolizumab (no chemo) grade 3/4 neutropenia %                                          0 [0, 1] PASS
+F5   falsifier  KEYNOTE-361: OS HR GC+pembrolizumab vs GC (must not be strongly synergistic)         0.5654 [0.75, 1.05] MISS
+F6   falsifier  KEYNOTE-361: GC+pembrolizumab median PFS (mo)                                         8.279 [5.8, 10.8] PASS
 
 Summary by type:
  falsifier     fitted   held-out         pk structural 
-     "4/4"    "10/11"    "11/24"    "13/14"      "4/5" 
-TOTAL 42/58 checks pass
-Run time: 4.09488 mins 
+     "5/6"    "10/11"    "11/24"    "13/14"      "4/5" 
+TOTAL 43/60 checks pass
+Run time: 5.362066 mins 

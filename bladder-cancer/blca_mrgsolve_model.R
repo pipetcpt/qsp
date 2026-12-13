@@ -311,6 +311,12 @@ reg_ev_pembro <- function(days = 1095) {
   rbind(blca_dose("EV1", 1.25 * .blca_wt, as.vector(outer(c(0, 7), st, "+")), 0.5 / 24),
         blca_dose("PEM1", 200, st[st < 735], 0.5 / 24))   # pembrolizumab max 35 cycles
 }
+## KEYNOTE-361-like: GC q21d x6 + pembrolizumab 200 mg q3w (max 35 cycles); added by the
+## 2026-12-13 cross-check as a falsifier (the trial was negative)
+reg_gc_pembro <- function(days = 1095) {
+  st <- seq(0, days - 1, by = 21)
+  rbind(reg_gc_q3w(), blca_dose("PEM1", 200, st[st < 735], 0.5 / 24))
+}
 ## BCG: induction 6 weekly instillations starting 2-3 weeks after TURBT; SWOG 8507 maintenance:
 ## 3 weekly instillations at months 3, 6, 12, 18, 24, 30, 36 (Lamm 2000)
 reg_bcg_induction <- function() blca_dose("BCGL", 1, 14 + 7 * (0:5))
@@ -321,7 +327,7 @@ reg_bcg_maint <- function() {
 
 blca_regimens <- data.frame(
   key = c("none", "gc_q4w", "gc_q3w", "pembro", "pembro400q6w", "atezo", "erda", "ev",
-          "ev_pembro", "turbt_only", "bcg_induction", "bcg_maint"),
+          "ev_pembro", "turbt_only", "bcg_induction", "bcg_maint", "gc_pembro"),
   label = c("Untreated (best supportive care)",
             "Gemcitabine + cisplatin q28d x6 (von der Maase)",
             "Gemcitabine + cisplatin q21d x6",
@@ -333,8 +339,9 @@ blca_regimens <- data.frame(
             "Enfortumab vedotin d1,8 + pembrolizumab q3w",
             "NMIBC: TURBT alone",
             "NMIBC: TURBT + BCG induction (6 weekly)",
-            "NMIBC: TURBT + BCG induction + SWOG maintenance"),
-  type = c(1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2),
+            "NMIBC: TURBT + BCG induction + SWOG maintenance",
+            "Gemcitabine + cisplatin q21d x6 + pembrolizumab q3w (KEYNOTE-361)"),
+  type = c(1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 1),
   stringsAsFactors = FALSE)
 
 blca_events <- function(key, days = 730) {
@@ -343,7 +350,7 @@ blca_events <- function(key, days = 730) {
     gc_q4w = reg_gc_q4w(), gc_q3w = reg_gc_q3w(),
     pembro = reg_pembro(days), pembro400q6w = reg_pembro(days, 400, 42),
     atezo = reg_atezo(days), erda = reg_erda(days), ev = reg_ev(days),
-    ev_pembro = reg_ev_pembro(days),
+    ev_pembro = reg_ev_pembro(days), gc_pembro = reg_gc_pembro(days),
     bcg_induction = reg_bcg_induction(), bcg_maint = reg_bcg_maint(),
     stop("unknown regimen: ", key))
   if (!is.null(d)) { d <- d[d$time < days, ]; d <- d[order(d$time), ] }

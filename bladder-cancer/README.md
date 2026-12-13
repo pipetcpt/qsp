@@ -27,7 +27,7 @@
 
 ## 검증 요약 (Validation, 2026-12-13)
 
-**42/58 checks** (structural 4/5 · PK 13/14 · fitted 10/11 · held-out 11/24 · falsifier 4/4), references 65/65 verified.
+**43/60 checks** (structural 4/5 · PK 13/14 · fitted 10/11 · held-out 11/24 · falsifier 5/6), references 65/65 verified. Cross-checked against an independent second build ([independent_build/](independent_build/)): both builds fail the KEYNOTE-361 falsifier (GC + pembrolizumab predicted synergistic) and over-predict EV/erdafitinib PFS.
 
 | 대표 결과 | 모델 | 임상시험 |
 |-----------|-----:|--------:|

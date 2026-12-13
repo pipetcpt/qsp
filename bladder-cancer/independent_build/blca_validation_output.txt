@@ -1,0 +1,88 @@
+S1      S    Fixed point: max relative drift, 2 y, no drug, KG = KGN = 0    model=1.8e-08   target=0          PASS
+S2      S    Untreated doubling time / (ln2/KG)                             model=1.02      target=1          PASS
+S3      S    Minimum of any state across 8 regimens x 30 patients           model=-1.69e-08 target=>= -1e-6 (solver tolerance) PASS
+S4      S    BCG (intravesical) changes metastatic SLD by (%)               model=6.75e-08  target=0          PASS
+S5      S    Erdafitinib in FGFR3 wild-type: SLD change vs untreated (%)    model=1.68e-07  target=0          PASS
+S6      S    ... while serum phosphate still rises (mg/dL, day 28)          model=5.57      target=> 4.5      PASS
+S7      S    EV dose-response 0.5->1.25 mg/kg monotone (best change, %)     model=1         target=-4/-20/-31/-39 PASS
+S8      S    Local Th1 peak after 6th vs 1st instillation (ratio)           model=5.13      target=> 1.5      PASS
+S9      S    Adaptive PD-L1 rise on pembrolizumab, day 42 (x baseline)      model=1.93      target=> 1        PASS
+P1      P    Pembrolizumab terminal t1/2 (d)                                model=25.8      target=~22-26     PASS
+P2      P    Pembrolizumab steady-state trough (ug/mL)                      model=28.5      target=~25        PASS
+P3      P    PD-1 blockade at trough (fraction)                             model=0.927     target=>= 0.9     PASS
+P4      P    Atezolizumab terminal t1/2 (d)                                 model=26.6      target=27         PASS
+P5      P    Atezolizumab Vss (L)                                           model=6.91      target=6.91       PASS
+P6      P    EV ADC Cmax after 1.25 mg/kg (ug/mL)                           model=29.2      target=~28        PASS
+P7      P    Free MMAE Cmax, cycle 1 (ng/mL)                                model=5.5       target=~5.5       PASS
+P8      P    EV ADC apparent t1/2 days 4-7 (d)                              model=4.03      target=~3.4       PASS
+P9      P    Erdafitinib Css average, 8 mg QD (ng/mL)                       model=920       target=~1100 (936-1399) PASS
+P10     P    Erdafitinib t1/2 (h)                                           model=55.5      target=~59        PASS
+P11     P    Phosphate day 14 / day 28 (fraction of near-maximal)           model=0.988     target=>= 0.95    PASS
+P12     P    Doubling erdafitinib exposure -> fold change in drug-related Pi rise model=1.8       target=1.8        PASS
+P13     P    Cisplatin unbound CL (L/h)                                     model=35.5      target=35.5       PASS
+Running virtual trials (n = 400 per arm)...
+   key    arm   ORR  mPFS   mOS
+ none2   none 0.000  1.84  4.40
+  doc2    DOC 0.160  3.68  5.82
+  pem2    PEM 0.285  4.30  7.33
+  atz2    ATZ 0.270  3.94  7.23
+   ev2     EV 0.465  9.20 10.12
+  docF    DOC 0.168  3.68  6.37
+  erdF    ERD 0.443 10.74 10.78
+   gc1     GC 0.490  7.36 11.60
+  gcq1 GC_q3w 0.502  7.36 11.30
+  evp1    EVP 0.635 17.48 28.91
+  gcp1    GCP 0.698 11.04 20.21
+C1      C    Untreated (BSC) median OS, post-platinum (mo)                  model=4.4       target=4.6        PASS
+C2      C    Docetaxel median PFS (mo)                                      model=3.68      target=3.3        PASS
+C3      C    Docetaxel ORR                                                  model=0.16      target=0.114      PASS
+C4      C    GC ORR                                                         model=0.49      target=0.49       PASS
+C5      C    Pembrolizumab 2L ORR                                           model=0.285     target=0.211      MISS
+C6      C    Enfortumab vedotin ORR                                         model=0.465     target=0.406      MISS
+C7      C    Erdafitinib ORR (FGFR3-altered)                                model=0.442     target=0.40       PASS
+C12     C    GC median OS (mo) [fits GAM_OS]                                model=11.6      target=14.0       PASS
+C9      C    Serum phosphate day 14 at 8 mg (mg/dL, typical patient)        model=5.5       target=5.5        PASS
+H-GC1   H    GC median PFS (mo)                                             model=7.36      target=7.7        PASS
+H-GC3   H    GC 5-year OS                                                   model=0.015     target=0.13       MISS
+H-KN1   H    Pembrolizumab 2L median OS (mo)                                model=7.33      target=10.3       PASS
+H-KN2   H    Docetaxel 2L median OS (mo)                                    model=5.82      target=7.4        PASS
+H-KN3   H    OS HR pembrolizumab vs chemo                                   model=0.77      target=0.73       PASS
+H-KN4   H    PFS HR pembrolizumab vs chemo                                  model=0.791     target=0.98       MISS
+H-KN5   H    Pembrolizumab median PFS (mo)                                  model=4.3       target=2.1        MISS
+H-ATZ1  H    Atezolizumab 2L ORR                                            model=0.27      target=0.15       MISS
+H-ATZ2  H    Atezolizumab ORR <= pembrolizumab ORR (1 = yes)                model=1         target=1          PASS
+H-EV1   H    EV median PFS (mo)                                             model=9.2       target=5.55       MISS
+H-EV2   H    EV median OS (mo)                                              model=10.1      target=12.88      PASS
+H-EV3   H    OS HR EV vs chemo                                              model=0.6       target=0.70       PASS
+H-EV4   H    PFS HR EV vs chemo                                             model=0.674     target=0.62       PASS
+H-EVP1  H    EV + pembrolizumab ORR                                         model=0.635     target=0.677      PASS
+H-EVP2  H    EV + pembrolizumab median PFS (mo)                             model=17.5      target=12.5       MISS
+H-EVP3  H    EV + pembrolizumab median OS (mo)                              model=28.9      target=31.5       PASS
+H-EVP4  H    GC (q3w) median PFS, EV-302 control (mo)                       model=7.36      target=6.3        PASS
+H-EVP5  H    GC (q3w) median OS, EV-302 control (mo)                        model=11.3      target=16.1       PASS
+H-EVP6  H    OS HR EV+P vs GC                                               model=0.437     target=0.47       PASS
+H-EVP7  H    PFS HR EV+P vs GC                                              model=0.36      target=0.45       PASS
+H-ERD1  H    Erdafitinib median PFS (mo)                                    model=10.7      target=5.5-5.6    MISS
+H-ERD2  H    Erdafitinib median OS (mo)                                     model=10.8      target=12.1-13.8  PASS
+H-ERD3  H    Chemo in FGFR3-altered: median PFS (mo)                        model=3.68      target=2.7        MISS
+H-ERD4  H    Chemo in FGFR3-altered: median OS (mo)                         model=6.37      target=7.8        PASS
+H-ERD5  H    OS HR erdafitinib vs chemo                                     model=0.327     target=0.64       MISS
+F1      F    GC + pembrolizumab vs GC: OS HR must not be strongly synergistic model=0.568     target=0.86 (NS)  MISS
+F2      F    GC + pembrolizumab median PFS (mo)                             model=11        target=8.3        MISS
+F3      F    Untreated: nobody responds (ORR)                               model=0         target=0          PASS
+F4      F    EV + pembrolizumab ORR exceeds both monotherapies (1 = yes)    model=1         target=1          PASS
+NMIBC (SWOG 8507 design)...
+C10     C    TURBT alone: 1-year recurrence                                 model=0.57      target=0.61 (high risk) PASS
+C11     C    BCG induction only: median RFS from month 3 (mo)               model=33        target=35.7       PASS
+H-NM1   H    BCG + maintenance: median RFS from month 3 (mo)                model=Inf       target=76.8       MISS
+SUMMARY by class:
+   
+    MISS PASS
+  C    2    9
+  F    2    2
+  H   10   16
+  P    0   13
+  S    0    9
+Total: 49 / 63 checks pass
+Elapsed 8.1 min
+FINISHED
