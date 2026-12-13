@@ -57,6 +57,8 @@ AP)**의 유전적 또는 후천적 조절 이상으로 인해 C3 전환효소(C
 v1은 컴파일되지 않았고(`$CMT`/`$INIT` 중복), 패치하면 치료 여부와 관계없이 모든 환자가 1년 안에 ESKD에 도달했습니다. v2로 재구축했습니다 — 상세: [c3g_validation_report.md](c3g_validation_report.md).
 v1 did not compile and, once patched, every patient reached ESKD within a year on any treatment. v2 is a rebuild validated by Claude Code (`claude-opus-5-5`): **42/54 checks** pass on unseen virtual patients (structural 7/8, PK 11/11, fitted 5/5, held-out 16/26, falsifiers 3/4); references 59/59 PMID-verified; Shiny 112/112 outputs, 0 Chromium errors. Main recorded misses: the early proteinuria response is too slow (iptacopan 12 weeks −5 % vs −45 %; VALIANT pegcetacoplan −31 % vs −67 %), eculizumab responders are not represented, and danicopan works as well as iptacopan in the model.
 
+An independent second build ([second_build/](second_build/), 41/58 checks) was written in a parallel session without seeing this one. It reproduces both phase 3 trials (APPEAR −33 % vs +8 %; VALIANT −65 % vs +6 %) through drug-specific glomerular efficacies, but misses the phase 2 iptacopan 12-month response and MMF/steroid remission. See report §6.
+
 ## 2. 기계론적 지도 (17개 클러스터, 135개 노드)
 
 1–16번 클러스터는 소인·자가항체·대안경로·조절인자·말단경로·조직병리·세포손상·섬유화·신장외 병변·이식·약물(iptacopan, pegcetacoplan, C5 억제제, danicopan)·바이오마커·임상 엔드포인트이며, v2에서 17번 "ODE 모델 상태변수" 클러스터(MMF+스테로이드, avacopan, RAAS 차단 포함)를 추가했습니다. 억제 관계는 모두 T자 화살표(`arrowhead=tee`)로 표시합니다.

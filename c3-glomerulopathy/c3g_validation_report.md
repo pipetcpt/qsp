@@ -159,3 +159,40 @@ The time unit is the day. Every parameter in `c3g_mrgsolve_model.R` is tagged `[
 ## 5. Files changed · 변경 파일
 
 `c3g_mrgsolve_model.R` (rewritten), `c3g_trials.R` (new), `c3g_fit.R` / `c3g_fit.csv` / `c3g_fit_output.txt` (new), `c3g_validation.R` / `c3g_validation_output.txt` / `c3g_calibration.csv` (new), `c3g_shiny_app.R` (rewritten; sources the model, no extra packages), `c3g_shiny_test.R` (new), `c3g_references.md` (rewritten, 59 verified PMIDs), `c3g_qsp_model.dot/.svg/.png` (revised and re-rendered), `README.md` (updated), this report.
+
+## 6. Independent second build (2026-12-13)
+
+A second run of the validation routine (Claude Code, `claude-opus-5-5`) rebuilt the model from v1 in parallel, without seeing this build. Its push arrived after this one, so it is kept as a cross-check in [`second_build/`](second_build/), and this directory stays canonical. Report: [`second_build/c3g_validation_report.md`](second_build/c3g_validation_report.md).
+
+**Design.**
+- 23 ODE states in days: 14 PK and 9 disease.
+- Iptacopan uses label PK (2-compartment, Cmax,ss 4.1 mg/L, AUCτ 24.8 mg·h/L).
+- Serum C3 is a mass balance (FCR 0.45/d).
+- Fluid-phase AP dysregulation and glomerular-surface AP dysregulation are separate terms, so normal-C3 patients can still have active glomerular disease.
+- Deposits amplify themselves on the glomerular surface. Classical/lectin C3 cleavage is blocked by pegcetacoplan but not by iptacopan.
+- Glomerular activity has a C5-independent share (0.65) and a C5 path (MAC 70 %, C5a 30 %).
+- The presenting state is an analytic steady state (drift 0.000 %).
+
+**Fit.** Five parameters: median C3NeF+ dysregulation, from the iptacopan C3 ratio of 3.53; the UPCR scale, from APPEAR's baseline; the nephron-loss rate, from Bomback 2018; and drug-specific glomerular efficacies for iptacopan (0.46, from APPEAR) and pegcetacoplan (0.79, from VALIANT).
+
+**Validation.** 41/58 checks: structural 8/8, PK 8/8, fitted 5/5, held-out 16/32, falsifiers 4/5. References 54/54 verified; Shiny 99/99 renders, 9 tabs, 0 Chromium errors; own map (138 nodes, 19 clusters).
+
+**Where the two builds agree.** Both miss eculizumab responders (19 % and 0-19 % vs 46 %), because neither represents crescentic/RPGN disease. Both under-predict graft failure after recurrence (15 % and 8 % vs 50 %). Both have too much hypocomplementaemia once the 3.5-fold iptacopan C3 rise is fitted (61 % and 91 % vs 40-80 %). Both have too little spontaneous remission.
+
+**Where they differ.**
+
+| Check | Observed | This build | Second build |
+|---|---|---|---|
+| VALIANT pegcetacoplan UPCR at week 26 | −67.2 % | −31 % (miss) | −64.7 % (pass) |
+| VALIANT ≥50 % UPCR fall, pegcetacoplan / placebo | 60 / 5 % | 0 / 0 % (miss) | 79 / 4 % (miss / pass) |
+| Iptacopan phase 2: UPCR at week 12 | −45 % | −5 % (miss) | −31 % (range edge) |
+| Iptacopan phase 2 extension at 12 months: UPCR / eGFR | −57 % / +6.8 | −55 % / +9.2 (pass) | −33 % / −3.3 (miss) |
+| MMF + steroid remission | 79 % | 77.8 % (fitted) | 17.5 % (miss; fit abandoned at 50 % maximum) |
+| Danicopan | limited benefit | works like iptacopan (miss) | not modelled |
+
+The two builds trade the same tension in opposite directions. This build has slow, shared barrier recovery: it fits APPEAR but cannot reach VALIANT's speed and depth. The second build has fast activity-driven proteinuria with drug-specific glomerular efficacy: it fits both phase 3 trials but not the larger open-label phase 2 iptacopan effect. Neither reproduces both the APPEAR and phase 2 iptacopan responses. That points to differences between those trial populations, or to an iptacopan-specific tissue effect, rather than to an error in either build.
+
+For the next pass:
+- add a fast-reversing proteinuria component to this build (as limitation 1 suggests);
+- borrow the second build's separate surface-AP term and its pegcetacoplan block of the classical pathway;
+- add a tolerance/waning term to the second build's autoantibody arm.
