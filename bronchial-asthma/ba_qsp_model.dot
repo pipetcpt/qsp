@@ -1,13 +1,13 @@
 digraph BronchialAsthma_QSP {
   graph [
     rankdir=LR,
-    splines=ortho,
+    splines=true,
     nodesep=0.45,
     ranksep=1.2,
     bgcolor="#F8F9FA",
     fontname="Helvetica",
     fontsize=12,
-    label="Bronchial Asthma — Quantitative Systems Pharmacology Map\n≥110 components · Type-2 inflammation · Airway remodeling · Biologics & small-molecule PK/PD",
+    label="Bronchial Asthma — Quantitative Systems Pharmacology Map\nType-2 inflammation · Airway remodeling · Biologic & inhaled-therapy PK/PD · v2 (validated 2026-12-13)",
     labelloc=t,
     labeljust=c
   ]
@@ -410,7 +410,7 @@ digraph BronchialAsthma_QSP {
   ILC2_ACT   -> IL4_I
   ILC2_ACT   -> IL5_I
   ILC2_ACT   -> IL13_I
-  KLRG1       -> ILC2_ACT   [label="inhibits", style=dashed, color=red]
+  KLRG1       -> ILC2_ACT   [label="inhibits", style=dashed, arrowhead=tee, color="#C62828"]
 
   /* DENDRITIC CELLS */
   TSLP        -> DC_IMM      [label="matures/Th2\npolarizes"]
@@ -489,13 +489,13 @@ digraph BronchialAsthma_QSP {
   EOTAXIN_E   -> CCR3_E   [label="binds"]
   CCR3_E      -> EOS_BLOOD [label="recruits"]
   IL13_T      -> EOTAXIN_E [label="induces"]
-  ICS_SYS_PK  -> EOTAXIN_E [label="suppresses", style=dashed, color=blue]
+  ICS_PD      -> EOTAXIN_E [label="suppresses", style=dashed, arrowhead=tee, color="#1565C0"]
   VCAM1_E     -> EOS_TISSUE [label="adhesion →\ntissue entry"]
   EOS_BLOOD   -> EOS_TISSUE [label="transendothelial"]
   EOS_TISSUE  -> EOS_ACT  [label="activated by\nIL-5/PAF/LTs"]
   IL5_T       -> EOS_ACT  [label="survival↑"]
   SIGLEC8_E   -> EOS_APOP [label="triggers"]
-  EOS_APOP    -> EOS_TISSUE [label="reduces", style=dashed, color=red]
+  EOS_APOP    -> EOS_TISSUE [label="reduces", style=dashed, arrowhead=tee, color="#C62828"]
   EOS_ACT     -> MBP_ECP  [label="degranulates"]
   EOS_ACT     -> LTC4_E
   EOS_ACT     -> PAF_E
@@ -511,7 +511,7 @@ digraph BronchialAsthma_QSP {
   MUC5B_G     -> MUCUS_PLUG
   SAM_G       -> MUC5AC_G
   SPDEF_G     -> GOBLET_C  [label="TF"]
-  FOXA2_G     -> GOBLET_C  [label="inhibits", style=dashed, color=red]
+  FOXA2_G     -> GOBLET_C  [label="inhibits", style=dashed, arrowhead=tee, color="#C62828"]
   CLCA1_G     -> GOBLET_C  [label="→"]
 
   /* AIRWAY REMODELING */
@@ -528,7 +528,7 @@ digraph BronchialAsthma_QSP {
   FGF2_R      -> ASM_HYPER [label="ASM prolif"]
   IL13_T      -> PERIOSTIN_R [label="induces"]
   MMP29_R     -> COLLAGEN_R [label="degrades ECM"]
-  TIMP_R      -> MMP29_R   [label="inhibits", style=dashed, color=red]
+  TIMP_R      -> MMP29_R   [label="inhibits", style=dashed, arrowhead=tee, color="#C62828"]
   TGFB_R      -> TIMP_R    [label="upregulates"]
   NGF_N       -> SENSORY_N [label="sprouting"]
   MAST_ACT    -> NGF_N     [label="produces"]
@@ -559,7 +559,7 @@ digraph BronchialAsthma_QSP {
   ROCK_A      -> MLCK_A   [label="sensitizes"]
   M3R_A       -> ROCK_A   [label="→ Gq/G12"]
   cAMP_A      -> PKA_A    [label="activates"]
-  PKA_A       -> MLCK_A   [label="inhibits", style=dashed, color=red]
+  PKA_A       -> MLCK_A   [label="inhibits", style=dashed, arrowhead=tee, color="#C62828"]
   PKA_A       -> ASM_RELX [label="→"]
   B2AR_A      -> cAMP_A   [label="Gs→AC→cAMP"]
   TRPA1_A     -> CA_ASM   [label="Ca2+ influx"]
@@ -567,10 +567,10 @@ digraph BronchialAsthma_QSP {
   COLLAGEN_R  -> AHR_A    [label="wall stiffness→AHR"]
   ASM_HYPER   -> AHR_A
   ASM_MASS_R  -> AHR_A
-  ASM_CONT    -> FEV1_C   [label="↓", color=red]
+  ASM_CONT    -> FEV1_C   [label="↓", arrowhead=tee, color="#C62828"]
   ASM_RELX    -> FEV1_C   [label="↑", color=green]
-  MUCUS_PLUG  -> FEV1_C   [label="↓", color=red]
-  AHR_A       -> FEV1_C   [label="↓"]
+  MUCUS_PLUG  -> FEV1_C   [label="↓", arrowhead=tee, color="#C62828"]
+  AHR_A       -> FEV1_C   [label="↓", arrowhead=tee, color="#C62828"]
   FEV1_C      -> FVC_C
   FEV1_C      -> FEV1FVC_C
   FEV1_C      -> PEF_C
@@ -597,60 +597,113 @@ digraph BronchialAsthma_QSP {
   IL17A_T     -> T2LOW_B [label="neutrophilic\nendotype"]
   GALECTIN_B  -> EOS_TISSUE [label="recruits"]
 
-  /* DRUG PK */
-  OMAL_SC_PK  -> OMAL_C_PK  [label="SC absorpt\nka=0.007/h"]
-  MEPO_SC_PK  -> MEPO_C_PK  [label="SC, F=0.77"]
-  BENZ_SC_PK  -> BENZ_C_PK  [label="SC, F=0.59"]
-  DUPIL_SC_PK -> DUPIL_C_PK [label="SC, F=0.64"]
-  TEZE_SC_PK  -> TEZE_C_PK  [label="SC, F=0.81"]
-  ICS_LUNG_PK -> ICS_SYS_PK [label="GI absorpt\n(swallowed)"]
+  /* DRUG PK (v2 values, time in days) */
+  OMAL_SC_PK  -> OMAL_C_PK  [label="SC, F=0.62\nka 0.35/d, t½ ~21-26 d"]
+  MEPO_SC_PK  -> MEPO_C_PK  [label="SC, F=0.75\nt½ ~21 d"]
+  BENZ_SC_PK  -> BENZ_C_PK  [label="SC, F=0.59\nt½ ~15 d"]
+  DUPIL_SC_PK -> DUPIL_C_PK [label="SC, F=0.64\nlinear + target-mediated CL"]
+  TEZE_SC_PK  -> TEZE_C_PK  [label="SC, F=0.77\nt½ ~26 d"]
+  ICS_LUNG_PK -> ICS_SYS_PK [label="pulmonary +\nswallowed absorption"]
   ICS_LUNG_PK -> GR_PK      [label="activates"]
   GR_PK       -> ICS_PD     [label="trans-\nrepression"]
   LABA_PK     -> LABA_PD
   LAMA_PK     -> LAMA_PD
 
-  /* DRUG → PD MECHANISMS */
+  /* DRUG → PD MECHANISMS (blue tee = inhibition / neutralisation) */
   OMAL_C_PK   -> OMAL_PD
-  OMAL_PD     -> IgE_FREE    [label="↓ (sequesters)", color=blue]
-  OMAL_PD     -> IgE_BOUND   [label="↓", color=blue]
+  OMAL_PD     -> IgE_FREE    [label="binds Cε3\n(free IgE ↓ >90 %)", arrowhead=tee, color="#1565C0"]
+  OMAL_PD     -> FceRI       [label="FcεRI ↓\n(weeks)", arrowhead=tee, color="#1565C0"]
   MEPO_C_PK   -> MEPO_PD
-  MEPO_PD     -> IL5_T       [label="neutralizes", color=blue]
-  MEPO_PD     -> EOS_BLOOD   [label="↓", color=blue]
+  MEPO_PD     -> IL5_T       [label="neutralizes", arrowhead=tee, color="#1565C0"]
+  MEPO_PD     -> EOS_BLOOD   [label="↓ ~86 %", arrowhead=tee, color="#1565C0"]
   BENZ_C_PK   -> BENZ_PD
-  BENZ_PD     -> IL5R_E      [label="ADCC block", color=blue]
-  BENZ_PD     -> EOS_BLOOD   [label="near-depletion", color=blue]
+  BENZ_PD     -> IL5R_E      [label="blocks IL-5Rα", arrowhead=tee, color="#1565C0"]
+  BENZ_PD     -> EOS_BLOOD   [label="NK-cell ADCC:\nnear-complete depletion", arrowhead=tee, color="#1565C0"]
+  BENZ_PD     -> EOS_TISSUE  [label="ADCC (airway)", arrowhead=tee, color="#1565C0"]
   DUPIL_C_PK  -> DUPIL_PD
-  DUPIL_PD    -> STAT6_T     [label="blocks IL-4Rα", color=blue]
-  DUPIL_PD    -> FeNO_C      [label="↓", color=blue]
-  DUPIL_PD    -> BLD_EOS_B   [label="transient↑→↓", color=blue]
+  DUPIL_PD    -> STAT6_T     [label="blocks IL-4Rα\n(IL-4 + IL-13)", arrowhead=tee, color="#1565C0"]
+  DUPIL_PD    -> EOTAXIN_E   [label="eotaxin/VCAM-1 ↓", arrowhead=tee, color="#1565C0"]
+  DUPIL_PD    -> FeNO_C      [label="↓", arrowhead=tee, color="#1565C0"]
+  DUPIL_PD    -> AID_CSR     [label="IgE switching ↓", arrowhead=tee, color="#1565C0"]
+  DUPIL_PD    -> BLD_EOS_B   [label="transient ↑\n(recruitment blocked)", color="#6A1B9A", style=dashed]
   TEZE_C_PK   -> TEZE_PD
-  TEZE_PD     -> TSLP        [label="neutralizes\n(TSLP+T2+T3)", color=blue]
-  TEZE_PD     -> EOS_BLOOD   [label="↓", color=blue]
-  TEZE_PD     -> IL33        [label="downstream↓", color=blue]
-  ICS_PD      -> IL5_T       [label="suppresses", color=blue]
-  ICS_PD      -> IL13_T      [label="suppresses", color=blue]
-  ICS_PD      -> EOTAXIN_E   [label="suppresses", color=blue]
-  ICS_PD      -> TSLP        [label="suppresses", color=blue]
-  LABA_PD     -> cAMP_A      [label="β2AR→cAMP↑", color=blue]
-  LABA_PD     -> ASM_RELX    [label="↑", color=blue]
-  LAMA_PD     -> M3R_A       [label="blocks", color=blue]
-  LAMA_PD     -> ACh_N       [label="effect↓", color=blue]
-  SABA_PD     -> B2AR_A      [label="rapid activation", color=blue]
-  SABA_PD     -> ASM_RELX    [label="rapid↑", color=blue]
+  TEZE_PD     -> TSLP        [label="neutralizes TSLP", arrowhead=tee, color="#1565C0"]
+  TEZE_PD     -> EOS_BLOOD   [label="↓ ~45 %", arrowhead=tee, color="#1565C0"]
+  ICS_PD      -> IL5_T       [label="suppresses", arrowhead=tee, color="#1565C0"]
+  ICS_PD      -> IL13_T      [label="suppresses", arrowhead=tee, color="#1565C0"]
+  ICS_PD      -> TSLP        [label="suppresses", arrowhead=tee, color="#1565C0"]
+  ICS_PD      -> FeNO_C      [label="iNOS ↓", arrowhead=tee, color="#1565C0"]
+  LABA_PD     -> cAMP_A      [label="β2AR→cAMP↑", color="#2E7D32"]
+  LABA_PD     -> ASM_RELX    [label="↑", color="#2E7D32"]
+  LAMA_PD     -> M3R_A       [label="blocks", arrowhead=tee, color="#1565C0"]
+  SABA_PD     -> B2AR_A      [label="rapid activation", color="#2E7D32"]
+  SABA_PD     -> ASM_RELX    [label="rapid↑", color="#2E7D32"]
   MONT_PK     -> MONT_PD
-  MONT_PD     -> CysLT_R     [label="CysLT1\nantagonism", color=blue]
-  MONT_PD     -> ASM_CONT    [label="↓", color=blue]
-  THEOPH_PD   -> cAMP_A      [label="PDE block\n→ cAMP↑", color=blue]
-  AZITH_PD    -> IL17A_T     [label="↓ neutrophilic", color=blue]
+  MONT_PD     -> CysLT_R     [label="CysLT1\nantagonism", arrowhead=tee, color="#1565C0"]
+  THEOPH_PD   -> cAMP_A      [label="PDE block\n→ cAMP↑", color="#2E7D32"]
+  AZITH_PD    -> IL17A_T     [label="↓ neutrophilic", arrowhead=tee, color="#1565C0"]
 
-  /* DRUG → CLINICAL ENDPOINTS */
-  MEPO_PD     -> EXACERB_C   [label="↓ −50%\n(MENSA)", color=blue]
-  BENZ_PD     -> EXACERB_C   [label="↓ −51%\n(CALIMA)", color=blue]
-  DUPIL_PD    -> EXACERB_C   [label="↓ −48%\n(LIBERTY)", color=blue]
-  TEZE_PD     -> EXACERB_C   [label="↓ −56%\n(NAVIGATOR)", color=blue]
-  OMAL_PD     -> EXACERB_C   [label="↓ −25%\n(EXTRA)", color=blue]
-  LABA_PD     -> FEV1_C      [label="↑ 200–400 mL", color=blue]
-  DUPIL_PD    -> FEV1_C      [label="↑ 210 mL", color=blue]
-  TEZE_PD     -> FEV1_C      [label="↑ 230 mL", color=blue]
-  ICS_PD      -> FEV1_C      [label="↑", color=blue]
+  /* DRUG → CLINICAL ENDPOINTS (rate ratio / FEV1 vs placebo) */
+  MEPO_PD     -> EXACERB_C   [label="RR 0.47\n(MENSA)", arrowhead=tee, color="#1565C0"]
+  BENZ_PD     -> EXACERB_C   [label="RR 0.49 / 0.72\n(SIROCCO / CALIMA q8w)", arrowhead=tee, color="#1565C0"]
+  DUPIL_PD    -> EXACERB_C   [label="RR 0.54\n(QUEST 300 mg)", arrowhead=tee, color="#1565C0"]
+  TEZE_PD     -> EXACERB_C   [label="RR 0.44\n(NAVIGATOR)", arrowhead=tee, color="#1565C0"]
+  OMAL_PD     -> EXACERB_C   [label="RR 0.74\n(INNOVATE)", arrowhead=tee, color="#1565C0"]
+  LABA_PD     -> FEV1_C      [label="↑ (bronchodilation)", color="#2E7D32"]
+  DUPIL_PD    -> FEV1_C      [label="+130 mL (QUEST)", color="#2E7D32"]
+  TEZE_PD     -> FEV1_C      [label="+130 mL (NAVIGATOR)", color="#2E7D32"]
+  ICS_PD      -> FEV1_C      [label="↑", color="#2E7D32"]
+
+  /* CLUSTER 17 – v2 ODE MODEL (ba_mrgsolve_model.R): 27 states, time in days */
+  subgraph cluster_ode {
+    label="v2 ODE model (ba_mrgsolve_model.R) — 27 states; HR = A·[fT2·(1−mE·RE)(1−mI·ΔS13)(1−mM·ΔFcεRI) + (1−fT2)]"
+    style=filled; color="#FFF8E1"; fillcolor="#FFF8E1"
+    node [fillcolor="#FFE082", fontcolor="black"]
+    O_PK    [label="mAb PK: MEP/BEN/DUP/TEZ\n(depot, central, peripheral)\n+ omalizumab OT/ET (QSS, KD 1 nM)"]
+    O_ICS   [label="ICSX\n(ug/d FP, ED50 40)"]
+    O_TSLP  [label="TSLP\n(free = TSLP·(1−OCC_TEZ))"]
+    O_TH2   [label="TH2 / ILC2\nactivity"]
+    O_S5    [label="IL-5 signal\nS5 = TH2(1−OCC_MEP)(1−OCC_BEN)"]
+    O_S13   [label="IL-4/IL-13 signal\nS13 = TH2(1−OCC_DUP)"]
+    O_EOP   [label="EOP\nmarrow output"]
+    O_EOB   [label="EOB\nblood eos"]
+    O_EOT   [label="EOT\nairway eos"]
+    O_FENO  [label="FENO"]
+    O_IGEP  [label="IGEP\nIgE switching"]
+    O_FCE   [label="FCE\nmast FcεRI"]
+    O_MUC   [label="MUC\nmucus plugs"]
+    O_FEV1  [label="FEV1 (L)"]
+    O_HR    [label="Exacerbation\nhazard HR → CUMH"]
+  }
+  O_ICS  -> O_TSLP [arrowhead=tee, color="#1565C0"]
+  O_ICS  -> O_TH2  [arrowhead=tee, color="#1565C0"]
+  O_ICS  -> O_FENO [arrowhead=tee, color="#1565C0"]
+  O_TSLP -> O_TH2
+  O_TH2  -> O_S5
+  O_TH2  -> O_S13
+  O_S13  -> O_TH2  [label="IL-4 autocrine", style=dashed]
+  O_EOT  -> O_TSLP [label="feedback", style=dashed]
+  O_S13  -> O_TSLP [style=dashed]
+  O_S5   -> O_EOP
+  O_EOP  -> O_EOB
+  O_EOB  -> O_EOT
+  O_S13  -> O_EOT  [label="recruitment"]
+  O_S5   -> O_EOT  [label="survival"]
+  O_S13  -> O_FENO
+  O_S13  -> O_IGEP
+  O_IGEP -> O_PK   [label="IgE synthesis"]
+  O_PK   -> O_FCE  [label="free IgE"]
+  O_PK   -> O_S5   [arrowhead=tee, color="#1565C0", label="MEP, BEN"]
+  O_PK   -> O_S13  [arrowhead=tee, color="#1565C0", label="DUP"]
+  O_PK   -> O_TSLP [arrowhead=tee, color="#1565C0", label="TEZ"]
+  O_PK   -> O_EOB  [arrowhead=tee, color="#1565C0", label="BEN ADCC"]
+  O_S13  -> O_MUC
+  O_EOT  -> O_MUC
+  O_EOT  -> O_FEV1 [arrowhead=tee, color="#C62828"]
+  O_MUC  -> O_FEV1 [arrowhead=tee, color="#C62828"]
+  O_FCE  -> O_FEV1 [arrowhead=tee, color="#C62828"]
+  O_EOT  -> O_HR
+  O_FCE  -> O_HR
+  O_S13  -> O_HR
+  O_TSLP -> O_HR
 }

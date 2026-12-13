@@ -1,0 +1,72 @@
+S1   structural No drug (typical patient), 2 y: max relative drift of the 26 non-cumulative states             0 [0, 1e-08] PASS
+S2   structural No drug, 50 heterogeneous patients, 2 y: max relative drift                            4.973e-15 [0, 1e-08] PASS
+S3   structural No drug: expected exacerbations over 1 y equal LAM0 (relative error)                           0 [0, 1e-06] PASS
+S4   structural 14 regimens x 3 extreme patients (eos 20-2500, IgE 10-1500, no/2000 ug ICS), 2 y: non-         0 [0, 0] PASS
+S5   structural Same runs: most negative state value                                                   -1.185e-10 [-1e-06, 0] PASS
+S6   structural Omalizumab 375 mg: (eliminated + remaining) / absorbed, total drug (nM)                        1 [0.99, 1.01] PASS
+S7   structural Dupilumab run: ODE-integrated exacerbations vs trapezoid of captured HR (relative diff 0.0001517 [0, 0.005] PASS
+P1   pk         Mepolizumab 100 mg SC terminal half-life (d)                                               20.91 [16, 22] PASS
+P2   pk         Mepolizumab 100 mg SC Tmax (d)                                                                 6 [4, 8] PASS
+P3   pk         Benralizumab 30 mg SC terminal half-life (d)                                               14.74 [13, 18.5] PASS
+P4   fitted     Dupilumab 600/300 mg q2w trough at steady state, day 350 (mg/L) [FIT P1]                   70.04 [60, 80] PASS
+P5   pk         Dupilumab 400/200 mg q2w trough at steady state (mg/L): nonlinearity held out              39.06 [20, 45] PASS
+P6   pk         Tezepelumab 210 mg SC terminal half-life (d)                                               25.85 [22, 30] PASS
+P7   pk         Omalizumab 300 mg SC terminal half-life, total drug (d)                                    20.54 [18, 30] PASS
+P8   pk         Omalizumab 300 mg SC Tmax (d)                                                                7.5 [5, 10] PASS
+P9   pk         Omalizumab label dosing: median free-IgE suppression at week 16 (%)                        93.64 [96, 100] MISS
+C1   fitted     MENSA: mepolizumab SC blood eosinophil ratio vs baseline at week 32                       0.1391 [0.1, 0.18] PASS
+C2   fitted     MENSA: mepolizumab 100 mg SC exacerbation rate ratio (32 w)                               0.4713 [0.4, 0.55] PASS
+C3   fitted     QUEST: dupilumab 300 mg exacerbation rate ratio (52 w)                                    0.5161 [0.47, 0.61] PASS
+C4   fitted     NAVIGATOR: tezepelumab exacerbation rate ratio (52 w)                                     0.4358 [0.38, 0.5] PASS
+C5   fitted     INNOVATE: omalizumab clinically significant exacerbation rate ratio (28 w)                0.7411 [0.66, 0.82] PASS
+C6   fitted     QUEST: dupilumab 300 mg FEV1 vs placebo at week 12 (mL)                                    130.4 [110, 150] PASS
+H1   held-out   MENSA: mepolizumab 75 mg IV rate ratio                                                     0.471 [0.4, 0.72] PASS
+H2   held-out   DREAM: mepolizumab 75 mg IV rate ratio                                                    0.5318 [0.39, 0.69] PASS
+H3   held-out   DREAM: flat dose-response, rate ratio 750 mg / 75 mg IV                                   0.9944 [0.8, 1.15] PASS
+H4   held-out   SIROCCO: benralizumab q8w rate ratio (eos >= 300)                                         0.3188 [0.37, 0.64] MISS
+H5   held-out   SIROCCO: benralizumab q4w rate ratio                                                      0.3188 [0.42, 0.71] MISS
+H6   held-out   CALIMA: benralizumab q8w rate ratio (eos >= 300)                                          0.3187 [0.54, 0.95] MISS
+H7   held-out   CALIMA: benralizumab q4w rate ratio                                                       0.3186 [0.49, 0.85] MISS
+H8   held-out   DREAM+MENSA pooled: mepolizumab rate ratio, baseline eos >= 500                           0.3357 [0.2, 0.45] PASS
+H9   held-out   DREAM+MENSA pooled: mepolizumab rate ratio, baseline eos < 150                            0.7989 [0.6, 1.1] PASS
+H10  held-out   QUEST: dupilumab 300 mg rate ratio, eos >= 300                                            0.3508 [0.23, 0.45] PASS
+H11  held-out   QUEST: dupilumab 300 mg rate ratio, eos < 150                                              0.771 [0.65, 1.3] PASS
+H12  held-out   NAVIGATOR: tezepelumab rate ratio, eos < 300                                              0.5395 [0.46, 0.75] PASS
+H13  held-out   NAVIGATOR: tezepelumab rate ratio, eos >= 300                                             0.2997 [0.22, 0.4] PASS
+H14  held-out   NAVIGATOR: tezepelumab rate ratio, eos < 150                                               0.642 [0.42, 0.88] PASS
+H15  held-out   PATHWAY: flat dose-response, rate ratio 70 mg / 210 mg q4w                                 1.008 [0.95, 1.6] PASS
+H16  held-out   EXTRA: omalizumab rate ratio, FeNO >= 19.5 ppb                                            0.6925 [0.3, 0.7] PASS
+H17  held-out   EXTRA: omalizumab rate ratio, eos < 260 minus eos >= 260                                  0.1887 [0.05, 0.45] PASS
+H18  held-out   MENSA: mepolizumab SC FEV1 vs placebo at week 32 (mL)                                      65.62 [40, 160] PASS
+H19  held-out   SIROCCO: benralizumab q8w FEV1 vs placebo at week 48 (mL)                                  115.2 [70, 250] PASS
+H20  held-out   CALIMA: benralizumab q8w FEV1 vs placebo at week 56 (mL)                                   115.2 [30, 200] PASS
+H21  held-out   NAVIGATOR: tezepelumab FEV1 vs placebo at week 52 (mL)                                       119 [80, 180] PASS
+H22  held-out   QUEST: dupilumab 200 mg FEV1 vs placebo at week 12 (mL)                                    128.4 [70, 210] PASS
+B1   held-out   Benralizumab: median blood eosinophils at day 28 (% of baseline)                         0.08224 [0, 5] PASS
+B2   held-out   Mepolizumab: airway (mucosal) eosinophil reduction at week 16 (%)                          63.75 [40, 70] PASS
+B3   held-out   Benralizumab: airway eosinophil reduction at week 12 (%)                                    92.8 [85, 100] PASS
+B4   held-out   Dupilumab: peak blood eosinophil ratio vs baseline (geometric mean)                        1.372 [1.1, 2] PASS
+B5   held-out   Dupilumab: blood eosinophil ratio at week 52                                              0.9906 [0.7, 1.3] PASS
+B6   held-out   Dupilumab: FeNO change at week 12 (%)                                                     -58.84 [-60, -30] PASS
+B7   held-out   Dupilumab: total IgE change at week 52 (%)                                                 -78.3 [-85, -55] PASS
+B8   held-out   Mepolizumab: FeNO change at week 32 (%)                                                   -2.091 [-15, 15] PASS
+B9   held-out   Benralizumab: FeNO change at week 48 (%)                                                  -3.367 [-15, 15] PASS
+B10  held-out   Tezepelumab: blood eosinophil change at week 52 (%)                                       -44.41 [-70, -30] PASS
+B11  held-out   Tezepelumab: FeNO change at week 52 (%)                                                   -36.25 [-50, -20] PASS
+B12  held-out   Tezepelumab: airway submucosal eosinophil reduction at week 12 (%)                         65.62 [60, 98] PASS
+B13  held-out   Steroid-naive: budesonide 400 ug/d (FP 200) FeNO change at day 21 (%)                     -64.72 [-70, -40] PASS
+F1   falsifier  Mepolizumab in patients with blood eos 15/uL: rate ratio                                  0.9819 [0.95, 1.0001] PASS
+F2   falsifier  Omalizumab with mast-cell weight MM = 0: rate ratio                                            1 [0.999, 1.0001] PASS
+F3   falsifier  Placebo arm: FEV1 change (mL)                                                          2.942e-14 [-1e-06, 1e-06] PASS
+F4   falsifier  ICS withdrawal raises exacerbation hazard (HR at week 12)                                  1.927 [1.2, 5] PASS
+
+Summary by type:
+            
+             FALSE TRUE
+  falsifier      0    4
+  fitted         0    7
+  held-out       4   31
+  pk             1    7
+  structural     0    7
+
+TOTAL 56/61 checks pass   (elapsed 0.4 min)
