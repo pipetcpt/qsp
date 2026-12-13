@@ -1,0 +1,80 @@
+
+== structural: 9/9 pass
+  [PASS] S1   Euthymic, untreated: max relative drift of 11 mediator/clinical states over 2 y                 model=0          [0, 1e-09]  internal
+  [PASS] S2   Euthymic, untreated: YMRS / MADRS / GAF at 2 y = 2 / 4 / 90 (sum of abs error)                  model=0          [0, 1e-06]  internal
+  [PASS] S3   17 regimens x 3 patient types, 1 y: non-finite values                                           model=0          [0, 0]  internal
+  [PASS] S4   17 regimens x 3 patient types, 1 y: most negative state (26 non-oscillator states)              model=-3.308e-14 [-1e-06, 0]  internal
+  [PASS] S5   Lithium 10 mmol: AUC x CL / dose (mass balance)                                                 model=0.9997     [0.98, 1.01]  internal
+  [PASS] S6   Quetiapine 300 mg: AUC x CL/F / dose (mass balance)                                             model=0.9999     [0.98, 1.01]  internal
+  [PASS] S7   Circadian oscillator, untreated: period (h)                                                     model=24         [23.95, 24.05]  internal
+  [PASS] S8   Lithium 900 mg/d: period lengthening (h) (Li lengthens period; McCarthy 2013 in vitro)          model=0.32       [0.1, 1]  assumption, direction from PMID 24150227
+  [PASS] S9   Untreated full episodes start at YMRS 32 (mania) and MADRS 30 (depression): abs error           model=0          [0, 0.5]  internal
+
+== pk: 14/14 pass
+  [PASS] P1   Lithium carbonate 900 mg/d (bid), CrCl 100: 12-h trough at day 13 (mmol/L)                      model=0.529      [0.5, 0.8]  Grandjean 2009 (PMID 19374461): usual maintenance 0.6-0.8
+  [PASS] P2   Lithium terminal t1/2 after stopping (h)                                                        model=29.65      [18, 36]  Grandjean 2009: 18-36 h
+  [PASS] P3   Lithium 1200 mg/d at CrCl 40 mL/min: day-14 trough (toxic > 1.5)                                model=1.974      [1.5, 4]  Grandjean 2009: renal clearance tracks GFR
+  [PASS] P4   Divalproex 1000 mg/d: total VPA trough day 13 (ug/mL)                                           model=63.56      [50, 100]  Perucca 2002 (PMID 12269862): therapeutic 50-100
+  [PASS] P5   Valproate t1/2 over the first 24 h after the last dose (therapeutic range) (h)                  model=17.54      [9, 18]  Perucca 2002: 9-16 h
+  [PASS] P6   Divalproex 1500 vs 1000 mg/d: total trough ratio (<1.5 = saturable binding)                     model=1.2        [1.1, 1.4]  Perucca 2002: total concentration rises less than dose-proportionally
+  [PASS] P7   Unbound fraction at total VPA ~100 ug/mL (%)                                                    model=10.69      [7, 15]  Perucca 2002: ~10 %, higher above 100
+  [PASS] P8   Quetiapine IR: terminal t1/2 (h)                                                                model=5.99       [5, 8]  DeVane 2001 (PMID 11510628): ~6-7 h
+  [PASS] P9   Quetiapine IR: tmax (h)                                                                         model=1.85       [1, 2]  DeVane 2001: 1-2 h
+  [PASS] P10  Quetiapine 450 mg/d (bid) steady state: D2 occupancy 2.5 h post dose (%)                        model=53.07      [50, 70]  Kapur 2000 (PMID 10839333): 58-64 % at 2-3 h
+  [PASS] P11  Quetiapine 300 mg/d (bid) steady state: D2 occupancy 12 h post dose (%)                         model=20.93      [0, 27]  Kapur 2000: 0-27 % at 12-14 h (held out)
+  [PASS] P12  Lamotrigine 200 mg/d monotherapy: average Css (ug/mL)                                           model=4.899      [2, 5]  Rambeck 1993 (PMID 8119045)
+  [PASS] P13  Lamotrigine monotherapy terminal t1/2 (h)                                                       model=32.62      [22, 37]  Rambeck 1993: ~24-35 h
+  [PASS] P14  Lamotrigine + divalproex 1000: LTG Css ratio vs monotherapy                                     model=1.95       [1.7, 2.6]  Yuen 1992 (PMID 1524964); Rambeck 1993: t1/2 48-59 h with VPA
+
+== fitted: 11/11 pass
+  [PASS] C1   Mania, placebo: YMRS change day 21                                                              model=-6.699     [-7.2, -6.2]  Bowden 2005 (PMID 15669897): -6.7
+  [PASS] C2   Mania, quetiapine ~600 mg/d: YMRS change day 21                                                 model=-14.61     [-15.1, -14.1]  Bowden 2005: -14.6
+  [PASS] C3   Mania, lithium 1200 mg/d: YMRS change day 21                                                    model=-14.6      [-15.6, -13.6]  Bowden 2005: lithium similar to quetiapine
+  [PASS] C4   Mania, divalproex 1500 mg/d vs lithium: YMRS change difference day 21                           model=0.0009826  [-1, 1]  Bowden 1994 (PMID 8120960): divalproex 48 % vs lithium 49 % responders
+  [PASS] C5   Depression, placebo: MADRS change week 8                                                        model=-11.05     [-11.8, -10.3]  BOLDER I -10.3 (PMID 15994719); EMBOLDEN I -11.8 (PMID 20122369)
+  [PASS] C6   Depression, quetiapine 300 vs placebo: MADRS difference week 8                                  model=-4.85      [-6.1, -3.6]  BOLDER I -6.1; EMBOLDEN I -3.6
+  [PASS] C7   Depression, lithium vs placebo: MADRS difference week 8                                         model=-1.793     [-2.5, -1.1]  EMBOLDEN I: -13.6 vs -11.8 (n.s.)
+  [PASS] C8   Depression, lamotrigine 25->200 vs placebo: MADRS difference week 7                             model=-2.995     [-4, -2]  Geddes 2009 IPD meta (PMID 19118318): modest effect (RR response 1.22)
+  [PASS] C9   Maintenance, lithium vs placebo: manic recurrence HR (1 y)                                      model=0.62       [0.57, 0.67]  Geddes 2004 (PMID 14754766): RR 0.62
+  [PASS] C10  Maintenance, lithium vs placebo: depressive recurrence HR (1 y)                                 model=0.7203     [0.67, 0.77]  Geddes 2004: RR 0.72
+  [PASS] C11  Maintenance, placebo: P(depressive episode) at 270 d                                            model=0.5004     [0.45, 0.55]  Goodwin 2004 (PMID 15096085): placebo median 270 d
+
+== held-out: 20/30 pass
+  [MISS] H1   Mania, placebo: YMRS change day 7                                                               model=-1.505     [-6.5, -3.5]  Bowden 2005: -4.89
+  [PASS] H2   Mania, quetiapine: YMRS change day 7                                                            model=-9.348     [-10, -6.5]  Bowden 2005: -8.03
+  [MISS] H3   Mania, quetiapine: YMRS change day 84                                                           model=-26.35     [-24, -17]  Bowden 2005: -20.3
+  [MISS] H4   Mania, placebo: YMRS change day 84 (LOCF, 64 % placebo dropout)                                 model=-20.8      [-12, -6]  Bowden 2005: -9.0
+  [MISS] H5   Mania, quetiapine added to lithium vs lithium alone: YMRS difference day 21                     model=-6.588     [-6.3, -1.3]  Sachs 2004 (PMID 15117400): -13.76 vs -9.93
+  [MISS] H6   Depression, quetiapine 600 vs 300 mg: MADRS difference week 8                                   model=-2.348     [-1.5, 0.5]  EMBOLDEN I -16.1 vs -15.4; BOLDER I -16.7 vs -16.4
+  [PASS] H7   Untreated mania: weeks to YMRS <= 12                                                            model=11.29      [6, 20]  Solomon 2010 (PMID 20368510): median episode 13 weeks
+  [PASS] H8   Untreated depression / mania recovery time ratio                                                model=1.392      [1.1, 2.5]  Solomon 2010: recovery HR mania vs MDE 1.71
+  [PASS] H9   Untreated depression: recovered (MADRS <= 12) within 52 weeks (weeks)                           model=15.71      [0, 52]  Solomon 2010: >75 % recover within 1 year
+  [PASS] H10  Lithium vs placebo: any recurrence HR                                                           model=0.6923     [0.5, 0.84]  Geddes 2004: RR 0.65 (0.50-0.84)
+  [PASS] H11  BALANCE: lithium vs valproate HR                                                                model=0.9092     [0.51, 1]  BALANCE 2010 (PMID 20092882): 0.71 (0.51-1.00)
+  [PASS] H12  BALANCE: combination vs valproate HR                                                            model=0.6898     [0.42, 0.83]  BALANCE 2010: 0.59 (0.42-0.83)
+  [PASS] H13  BALANCE: combination vs lithium HR                                                              model=0.7587     [0.58, 1.17]  BALANCE 2010: 0.82 (0.58-1.17)
+  [PASS] H14a Trial 126: quetiapine added to lithium vs lithium, any recurrence HR                            model=0.3749     [0.182, 0.42]  Vieta 2008 (PMID 18579216): 0.28
+  [MISS] H14m Trial 126: quetiapine added to lithium vs lithium, mania recurrence HR                          model=0.6265     [0.195, 0.45]  Vieta 2008 (PMID 18579216): 0.30
+  [PASS] H14d Trial 126: quetiapine added to lithium vs lithium, depression recurrence HR                     model=0.2907     [0.169, 0.39]  Vieta 2008 (PMID 18579216): 0.26
+  [MISS] H15a Trial 144: quetiapine vs placebo, any recurrence HR                                             model=0.3829     [0.23, 0.38]  Weisler 2011 (PMID 22054050): 0.29 (0.23-0.38)
+  [MISS] H16a Trial 144: lithium vs placebo, any recurrence HR                                                model=0.6923     [0.36, 0.59]  Weisler 2011: 0.46 (0.36-0.59)
+  [MISS] H15m Trial 144: quetiapine vs placebo, mania recurrence HR                                           model=0.6264     [0.21, 0.4]  Weisler 2011 (PMID 22054050): 0.29 (0.21-0.40)
+  [MISS] H16m Trial 144: lithium vs placebo, mania recurrence HR                                              model=0.62       [0.27, 0.53]  Weisler 2011: 0.37 (0.27-0.53)
+  [PASS] H15d Trial 144: quetiapine vs placebo, depression recurrence HR                                      model=0.2881     [0.2, 0.44]  Weisler 2011 (PMID 22054050): 0.30 (0.20-0.44)
+  [PASS] H16d Trial 144: lithium vs placebo, depression recurrence HR                                         model=0.7203     [0.42, 0.84]  Weisler 2011: 0.59 (0.42-0.84)
+  [PASS] H22a Trial 144 within-trial ratio: quetiapine HR / lithium HR, any                                   model=0.5531     [0.441304347826087, 0.882608695652174]  Weisler 2011: 0.29 / 0.46 = 0.63
+  [PASS] H22m Trial 144 within-trial ratio: quetiapine HR / lithium HR, mania                                 model=1.01       [0.548648648648649, 1.0972972972973]  Weisler 2011: 0.29 / 0.37 = 0.78
+  [PASS] H22d Trial 144 within-trial ratio: quetiapine HR / lithium HR, depression                            model=0.4        [0.35593220338983, 0.711864406779661]  Weisler 2011: 0.30 / 0.59 = 0.51
+  [PASS] H17  Lamotrigine maintenance: depressive HR minus manic HR (< 0 = depression-predominant)            model=-0.3697    [-1, -0.05]  Goodwin 2004: lamotrigine more robust against depression; lithium against mania
+  [PASS] H18  Placebo: P(manic episode) at 18 months                                                          model=0.4219     [0, 0.5]  Goodwin 2004: placebo median for mania not reached
+  [PASS] H19  Allen 2006: placebo-adjusted VPA effect, day-21 level 71 vs 90 ug/mL (ratio)                    model=0.6437     [0.3, 0.75]  Allen 2006 (PMID 16449481): 60 % vs 120 % more effective than placebo
+  [PASS] H20  BDNF deficit, mania / depression ratio                                                          model=0.6682     [0.4, 0.9]  Fernandes 2015 (PMID 26621529): g -0.57 mania vs -0.93 depression (ratio 0.61)
+  [PASS] H21  Trial 126 design: weight, continuing vs stopping quetiapine after 24 wk (kg difference at +52 w model=3.187      [1.2, 3.6]  Vieta 2008: +0.5 vs -1.9 kg (2.4)
+
+== falsifier: 4/4 pass
+  [PASS] F1   Lamotrigine 1 y: weight change (kg) (weight-neutral)                                            model=0          [-0.1, 0.5]  Goodwin 2004 / label: weight-neutral
+  [PASS] F2   Depression arms: peak YMRS (no treatment-emergent mania)                                        model=2          [0, 8]  BOLDER I: emergent mania 3.2 % vs 3.9 % placebo
+  [PASS] F3   Mania arms: rise in MADRS above baseline (antimanic drugs do not induce depression)             model=0          [-100, 0.5]  Goodwin 2004: no evidence of affective switch
+  [PASS] F4   Euthymic patient on lithium 1 y: YMRS / MADRS stay at euthymic floor (max deviation)            model=0          [0, 0.5]  internal: drugs cannot push scores below the floor or above it
+
+TOTAL: 58/68 checks pass

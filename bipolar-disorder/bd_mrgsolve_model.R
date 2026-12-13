@@ -1,579 +1,514 @@
-## ============================================================================
-## Bipolar Disorder QSP Model – mrgsolve ODE Implementation
-## ============================================================================
-## Disease    : Bipolar Disorder (BD-I / BD-II)
-## Model Type : Multi-compartment PK/PD with neurotransmitter dynamics,
-##              signal transduction, neuroplasticity, and circadian coupling
-## ODE Compts : 22 (see $CMT block)
-## Scenarios  : 6 (acute mania / mixed / BD depression / maintenance ×2 / clozapine)
-## References : See bd_references.md
-## Calibration: Parameters anchored to BALANCE, EMBOLDEN, STRIDE-BD, CANMAT
-##              and individual PK studies (see inline CALIB: notes)
-## ----------------------------------------------------------------------------
-## Author: QSP Library (auto-generated via Claude Code Routine)
-## Date  : 2026-06-25
-## R pkg : mrgsolve ≥ 1.0.0, dplyr, ggplot2
-## ============================================================================
+## =============================================================================
+##  bd_mrgsolve_model.R — Bipolar Disorder (BD-I) QSP model, v2.0
+##
+##  Rebuilt 2026-12-13 by the scheduled validation routine (see
+##  bd_validation_report.md). v1 never compiled (10 compartments in $CAPTURE,
+##  SOLVERTIME in $MAIN), and once patched it had no steady state: untreated
+##  MADRS rose 30 -> 127,668 in 12 weeks, GSK-3b was 95 % inhibited with no
+##  drug on board, YMRS and MADRS were never initialised (every scenario
+##  "responded" from a score of 0), and quetiapine 300 mg peaked at 0.04 ng/mL.
+##
+##  Time unit: HOUR. Disease rate constants are entered per DAY and divided by
+##  24 in $ODE. Concentrations: lithium mmol/L (= mEq/L), valproate ug/mL
+##  (total and unbound), quetiapine / norquetiapine ng/mL, lamotrigine ug/mL.
+##
+##  Structure (28 ODE states)
+##   1. Drug PK (10): lithium 2-cmt oral (CL = 25 % of CrCl); valproate 1-cmt
+##      with saturable albumin binding (unbound clearance is linear, so total
+##      Css rises less than dose-proportionally); quetiapine 1-cmt (apparent
+##      oral parameters) -> norquetiapine; lamotrigine 1-cmt with valproate
+##      inhibition of glucuronidation.
+##   2. Disease core (12): two episode processes, EPI_M (mania) and EPI_D
+##      (depression), that decay at their natural-history rates; eight
+##      mediator indices (DA tone, PKC/MARCKS, GSK-3b, BDNF, monoamine tone,
+##      glutamate, IL-6, cortisol) that each relax to
+##         target = (1 + a * episode drive) * (drug modulation)
+##      and are exactly 1 with no episode and no drug; and a Stuart-Landau
+##      circadian oscillator (amplitude damped by episodes, period lengthened
+##      by lithium).
+##   3. Clinical (6): YMRS, MADRS and GAF (first-order rating lags), weight
+##      change, and cumulative hazards of manic (HM) and depressive (HD)
+##      recurrence for maintenance trials.
+##
+##   Manic drive  Mdrive = max(0, DA*(1 - gD2*occD2)*PKC - 1) / (Mfull - 1)
+##   Depr. drive  Dlin   = sum_k w_k * (deviation_k / a_k)   (= EPI_D untreated)
+##   YMRS -> Y0 + Yspan*Mdrive ;  MADRS -> M0 + Mspan*max(0, Dlin)
+##   Recurrence hazards (euthymic, maintenance):
+##      hM = h0M * (DA*(1-gD2*occD2)*PKC)^nM ;  hD = h0D * exp(nD * Dlin)
+##
+##  Calibration (sources and every check: bd_validation.R, bd_calibration.csv)
+##   fitted   : kEM  <- Bowden 2005 placebo YMRS change day 21 (-6.7)
+##              kED  <- placebo MADRS change week 8, BOLDER I / EMBOLDEN I
+##              PKC inhibition by Li <- Bowden 2005 (Li similar to QTP, -14.6)
+##              gD2  <- Bowden 2005 quetiapine day 21 (-14.6)
+##              VPA PKC IC50 <- Bowden 1994 (divalproex = lithium) (1500 mg/d)
+##              gMono <- BOLDER I + EMBOLDEN I quetiapine 300 mg vs placebo
+##              ILTG <- modest lamotrigine effect (Geddes 2009 IPD meta)
+##              gGB  <- EMBOLDEN I lithium vs placebo (-1.8, n.s.)
+##              nM, nD <- Geddes 2004 lithium RR mania 0.62, depression 0.72
+##              h0D  <- Goodwin 2004 placebo median time to depressive episode
+##   held out : Bowden 2005 day 7 and day 84, Solomon 2010 episode duration,
+##              BALANCE (3 HRs), Trial 126 (3 HRs), Trial 144 (6 HRs),
+##              Goodwin 2004 polarity of lamotrigine, Kapur 2000 trough D2
+##              occupancy, Allen 2006 VPA level-response, EMBOLDEN/BOLDER
+##              300 vs 600 mg, Vieta 2008 weight, LTG-VPA interaction.
+##
+##  Usage:
+##    source("bd_mrgsolve_model.R")             # builds `bp`, defines helpers
+##    out <- bp_run("li_mania", patient = "mania", days = 21)
+##    bp_trial("qtp_dep300", patient = "depression", day = 56)
+## =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-## ---------------------------------------------------------------------------
-## MODEL CODE (inline mrgsolve specification)
-## ---------------------------------------------------------------------------
-code <- '
-$PROB
-Bipolar Disorder QSP Model
-Lithium / Valproate / Quetiapine / Lamotrigine / Aripiprazole PK-PD
+bp_code <- '
+$PROB Bipolar disorder QSP v2.0 (time = hour)
 
 $PARAM @annotated
-// ---- Lithium PK (2-cmt oral) ----
-// CALIB: Finley et al. J Clin Pharmacol 1995; Sproule 2002
-ka_Li   : 0.80  : Lithium absorption rate constant (h-1)
-Vc_Li   : 30    : Lithium central volume (L)  [0.4 L/kg × 75 kg]
-Vp_Li   : 15    : Lithium peripheral volume (L)
-Q_Li    : 4.0   : Lithium inter-compartment clearance (L/h)
-CL_Li   : 1.80  : Lithium renal clearance (L/h)  [~0.024 L/h/kg]
-F_Li    : 1.0   : Lithium bioavailability
-
-// ---- Valproate PK (1-cmt oral, nonlinear protein binding) ----
-// CALIB: Perucca 2002; Johannessen 2000
-ka_VPA  : 1.50  : VPA absorption rate constant (h-1)
-Vc_VPA  : 14    : VPA apparent central volume (L) at low concentration
-CL_VPA  : 0.55  : VPA total clearance (L/h)  [~7.5 mL/min]
-fu_VPA0 : 0.10  : VPA free fraction at low concentration
-Km_fu   : 50    : VPA concentration (μg/mL) for protein saturation (Km)
-
-// ---- Quetiapine PK (1-cmt oral, extensive first-pass) ----
-// CALIB: DeVane & Nemeroff 2001; Gefvert et al. 2001
-ka_QTP  : 1.10  : Quetiapine absorption rate constant (h-1)
-Vc_QTP  : 900   : Quetiapine apparent Vd (L)
-CL_QTP  : 250   : Quetiapine clearance (L/h) [CYP3A4]
-F_QTP   : 0.09  : Quetiapine bioavailability (9%)
-km_QTP  : 0.25  : Fraction of QTP metabolised to norquetiapine
-CL_NQT  : 80    : Norquetiapine clearance (L/h)
-
-// ---- Lamotrigine PK (1-cmt oral, induction/inhibition by co-meds) ----
-// CALIB: Doose et al. 2003; Calabrese et al. 1999
-ka_LTG  : 0.45  : Lamotrigine absorption rate constant (h-1)
-Vc_LTG  : 105   : Lamotrigine apparent Vd (L)
-CL_LTG  : 1.85  : Lamotrigine baseline clearance (L/h) – monotherapy
-// Note: CL_LTG doubles with VPA co-administration inhibition is captured via
-//       inducer flag (see $MAIN)
-
-// ---- Dopamine PD parameters ----
-// CALIB: Montague et al. 2004; Nestler & Carlezon 2006
-DA_base : 1.0   : Baseline normalized DA neurotransmission index (dimensionless)
-kDA_syn : 0.20  : DA synthesis rate constant (h-1)
-kDA_deg : 0.20  : DA degradation rate constant (h-1)
-EC50_DA_D2 : 0.5  : D2R occupancy for 50% DA reduction (dimensionless)
-Imax_D2    : 0.8  : Maximum D2R-mediated DA suppression
-
-// ---- Serotonin PD parameters ----
-// CALIB: Sprouse & Aghajanian 1987; based on 5-HT1A autoreceptor kinetics
-HT5_base : 1.0   : Baseline 5-HT neurotransmission index
-k5HT_syn : 0.15  : 5-HT synthesis rate constant (h-1)
-k5HT_deg : 0.15  : 5-HT degradation rate constant (h-1)
-
-// ---- GSK-3β pathway (lithium / VPA pharmacodynamics) ----
-// CALIB: Jope & Johnson 2004; Ryves & Harwood 2001; Li IC50 ~2 mM
-GSK3_base  : 1.0   : Baseline GSK-3β activity
-kGSK_syn   : 0.05  : GSK-3β synthesis/activation rate (h-1)
-kGSK_deg   : 0.05  : GSK-3β degradation rate (h-1)
-IC50_Li_GSK: 0.70  : Lithium [mEq/L] for 50% GSK-3β inhibition
-IC50_VPA_GSK: 60   : VPA free [μg/mL] for 50% GSK-3β inhibition
-Emax_GSK   : 0.90  : Maximum GSK-3β inhibition by drugs
-
-// ---- BDNF / Neuroplasticity ----
-// CALIB: Castrén & Rantamäki 2010; Duman & Monteggia 2006
-BDNF_base  : 1.0   : Baseline BDNF index
-kBDNF_syn  : 0.03  : BDNF synthesis rate (h-1)
-kBDNF_deg  : 0.03  : BDNF degradation rate (h-1)
-Emax_BDNF_Li : 0.50 : Max BDNF increase by lithium (at 1 mEq/L)
-EC50_BDNF_Li : 0.40 : Lithium [mEq/L] for 50% max BDNF effect
-kNprot       : 0.01 : Neuroprotection coupling constant (GSK→BDNF)
-
-// ---- Neuroinflammation (IL-6 surrogate) ----
-// CALIB: Goldsmith et al. 2016 meta-analysis of BD inflammatory markers
-IL6_base : 1.0   : Baseline IL-6 index
-kIL6_syn : 0.04  : IL-6 synthesis rate (h-1)
-kIL6_deg : 0.04  : IL-6 degradation rate (h-1)
-Emax_IL6_Li : 0.40 : Max IL-6 reduction by lithium
-EC50_IL6_Li : 0.50 : Li [mEq/L] for half-max IL-6 reduction
-
-// ---- HPA Axis (cortisol index) ----
-// CALIB: Cervantes et al. 2001; Daban et al. 2005
-Cort_base : 1.0  : Baseline cortisol index
-kCort_prod: 0.08 : Cortisol production rate (h-1) [circadian average]
-kCort_deg : 0.08 : Cortisol degradation rate (h-1)
-
-// ---- Circadian oscillator ----
-// CALIB: Berson et al. 2002; Frank et al. 2005 SRM data
-omega      : 0.262 : Circadian angular freq (rad/h) = 2π/24
-Amp_circ   : 0.30  : Circadian amplitude (0-1)
-
-// ---- Mood State PD (YMRS / MADRS) ----
-// CALIB: Keck et al. 2003; Calabrese et al. 2005; CANMAT 2018
-YMRS_base : 25.0  : Baseline YMRS at episode onset (mania)
-MADRS_base: 30.0  : Baseline MADRS at episode onset (depression)
-kYMRS_nat : 0.01  : Natural YMRS improvement rate (h-1) without treatment
-kMADRS_nat: 0.005 : Natural MADRS improvement rate (h-1)
-
-// Effect sizes on YMRS (Li/VPA from controlled trials)
-// CALIB: Bowden et al. 1994 (VPA); Lithium vs placebo meta Cipriani 2013
-Emax_YMRS_Li : 18  : Li max YMRS reduction (points, anchored ~3-week response)
-EC50_YMRS_Li : 0.65 : Li [mEq/L] 50% max YMRS reduction
-Emax_YMRS_VPA: 20  : VPA max YMRS reduction
-EC50_YMRS_VPA: 65  : VPA free [μg/mL] 50% max YMRS reduction
-Emax_YMRS_QTP: 16  : QTP max YMRS reduction (BOLDER)
-EC50_YMRS_QTP: 120 : QTP [ng/mL] 50% max YMRS reduction
-
-// Effect sizes on MADRS (QTP/Li+LTG from EMBOLDEN)
-// CALIB: Young et al. 2010 EMBOLDEN I; Calabrese 2003 LTG depression
-Emax_MADRS_QTP: 15 : QTP max MADRS reduction
-EC50_MADRS_QTP: 80 : QTP [ng/mL] 50% max MADRS reduction
-Emax_MADRS_LTG: 10 : LTG max MADRS reduction
-EC50_MADRS_LTG: 2.5 : LTG [μg/mL] 50% max MADRS reduction
-
-// Combination effect parameter
-ALPHA_combo : 0.4 : Interaction factor Li+QTP on MADRS (CANMAT 2018)
-
-// ---- Body Weight (QTP / sedation metabolic effects) ----
-Wt_base   : 0.0  : Baseline weight change (kg)
-kWt_gain  : 0.003 : QTP-driven weight gain rate (kg/h per ng/mL)
+// ---------- patient
+WT      : 75    : body weight (kg)
+CRCL    : 100   : creatinine clearance (mL/min)
+MAN0    : 0     : initial manic episode intensity (1 = YMRS ~32)
+DEP0    : 0     : initial depressive episode intensity (1 = MADRS ~30)
+// ---------- lithium (Sproule 2002; Ward 1994; Grandjean 2009)
+KA_LI   : 0.9   : absorption (1/h), IR carbonate
+FR_LI   : 0.25  : lithium CL / creatinine CL
+VC_LI   : 25    : central volume (L)
+VP_LI   : 30    : peripheral volume (L)
+Q_LI    : 3.0   : intercompartmental CL (L/h)
+// ---------- valproate (Perucca 2002; Cramer 1986 binding)
+KA_VPA  : 0.6   : absorption (1/h), divalproex DR
+V_VPA   : 9     : volume of total drug (L) (0.12 L/kg)
+CLU_VPA : 5.5   : unbound clearance (L/h)
+BMAX_VPA: 173   : albumin binding capacity (ug/mL) (~2 sites x 0.6 mM albumin)
+KD_VPA  : 10    : binding dissociation constant (ug/mL unbound)
+// ---------- quetiapine / norquetiapine (DeVane 2001; label)
+KA_QTP  : 1.5   : absorption (1/h), IR
+V_QTP   : 700   : apparent volume (L)
+CL_QTP  : 81    : apparent clearance (L/h); t1/2 ~6 h
+FM_NQT  : 0.5   : fraction of CL forming norquetiapine (mass basis)
+V_NQT   : 900   : norquetiapine volume (L)
+CL_NQT  : 62    : norquetiapine CL (L/h); t1/2 ~10 h
+// ---------- lamotrigine (Rambeck 1993; Yuen 1992)
+KA_LTG  : 1.2   : absorption (1/h)
+V_LTG   : 80    : apparent volume (L)
+CL_LTG  : 1.7   : apparent CL, monotherapy (L/h); t1/2 ~33 h
+IMAX_VL : 0.55  : max inhibition of LTG CL by valproate
+IC50_VL : 10    : total VPA (ug/mL) for half-max LTG inhibition
+// ---------- receptor / target engagement
+EC50_D2 : 300   : quetiapine (ng/mL) for 50 % D2 occupancy (Kapur 2000)
+EC50_NET: 190   : norquetiapine (ng/mL) for 50 % NET occupancy (Nyberg 2013)
+EC50_H1 : 15    : quetiapine+norQ (ng/mL) for 50 % H1 effect (assumption)
+IMAX_PKCL: 0.60 : max PKC/MARCKS inhibition by lithium
+IC50_PKCL: 2.21 : lithium (mmol/L) for half-max PKC inhibition (fitted)
+IMAX_PKCV: 0.60 : max PKC/MARCKS inhibition by valproate
+IC50_PKCV: 27.7   : unbound VPA (ug/mL) for half-max PKC inhibition (fitted)
+IMAX_GL : 0.50  : max GSK-3b inhibition by lithium
+IC50_GL : 0.80  : lithium (mmol/L) for half-max GSK-3b inhibition
+IMAX_GV : 0.25  : max GSK-3b inhibition by valproate
+IC50_GV : 10    : unbound VPA (ug/mL) for half-max GSK-3b inhibition
+EMAX_BV : 0.10  : BDNF induction by valproate (HDAC inhibition)
+IMAX_IL : 0.30  : max IL-6 suppression by lithium
+IC50_IL : 0.60  : lithium (mmol/L) for half-max IL-6 suppression
+IMAX_LTG: 0.239  : max glutamate-release inhibition by lamotrigine (fitted)
+IC50_LTG: 3.0   : lamotrigine (ug/mL) for half-max effect
+TAU_LI  : 0.8   : max circadian period lengthening by lithium (h)
+EC50_TAU: 1.0   : lithium (mmol/L) for half-max period lengthening
+// ---------- disease core (rates per day)
+KEM     : 0.01319 : natural decay of manic episode process (1/d) (fitted)
+KED     : 0.01174 : natural decay of depressive episode process (1/d) (fitted)
+A_DA    : 0.5   : DA tone excess at full mania
+A_PKC   : 0.5   : PKC excess at full mania
+A_GSK   : 0.3   : GSK-3b excess per unit episode
+A_BDNF  : 0.35  : BDNF deficit at full depression (mania x 0.6)
+A_HT    : 0.30  : monoamine-tone deficit at full depression
+A_GLU   : 0.30  : glutamate excess at full depression (mania x 0.25)
+A_IL6   : 0.60  : IL-6 excess at full depression (mania x 0.5)
+A_CORT  : 0.30  : cortisol excess at full depression (mania x 0.25)
+K_DA    : 2.0   : DA tone turnover (1/d)
+K_PKC   : 0.20  : PKC/MARCKS turnover (1/d)
+K_GSK   : 0.50  : GSK-3b turnover (1/d)
+K_BDNF  : 0.10  : BDNF turnover (1/d)
+K_HT    : 0.15  : monoamine adaptation (1/d)
+K_GLU   : 0.50  : glutamate turnover (1/d)
+K_IL6   : 0.30  : IL-6 turnover (1/d)
+K_CORT  : 0.30  : HPA turnover (1/d)
+G_GB    : 0.265  : BDNF sensitivity to GSK-3b (BDNF ~ GSK^-G_GB) (fitted)
+GD2     : 0.343  : weight of D2 blockade in manic drive (fitted)
+G_MONO  : 0.654  : monoamine-tone gain per unit NET occupancy (fitted)
+W_BDNF  : 0.25  : weight of BDNF deficit in depressive drive
+W_HT    : 0.30  : weight of monoamine deficit
+W_GLU   : 0.20  : weight of glutamate excess
+W_IL6   : 0.10  : weight of IL-6 excess
+W_CORT  : 0.15  : weight of cortisol excess
+// ---------- circadian (Stuart-Landau)
+LAM_C   : 0.5   : amplitude relaxation (1/h)
+C_EPI   : 0.4   : fractional amplitude loss at full episode
+// ---------- clinical scales
+Y0      : 2     : euthymic YMRS
+YSPAN   : 30    : YMRS added by full manic drive
+M0      : 4     : euthymic MADRS
+MSPAN   : 26    : MADRS added by full depressive drive
+K_Y     : 0.5   : YMRS rating lag (1/d)
+K_M     : 0.5   : MADRS rating lag (1/d)
+K_GAF   : 0.2   : GAF lag (1/d)
+GAF0    : 90    : euthymic GAF
+GAF_Y   : 1.6   : GAF points lost per YMRS point
+GAF_M   : 1.6   : GAF points lost per MADRS point
+// ---------- recurrence (maintenance)
+H0M     : 0.0010 : placebo manic recurrence hazard (1/d)
+H0D     : 0.00257: placebo depressive recurrence hazard (1/d) (fitted)
+NM      : 3.23  : exponent on manic vulnerability (fitted)
+ND      : 4.73   : exponent on depressive vulnerability (fitted)
+// ---------- weight
+K_WT    : 0.0084 : approach to drug weight plateau (1/d)
+WMAX_Q  : 3.5   : quetiapine plateau weight gain (kg)
+WMAX_V  : 3.0   : valproate plateau weight gain (kg)
+WMAX_L  : 1.5   : lithium plateau weight gain (kg)
 
 $CMT @annotated
-// PK compartments
-Li_gut       : Lithium gut (mmol)
-Li_central   : Lithium central (mmol)
-Li_periph    : Lithium peripheral (mmol)
-VPA_gut      : Valproate gut (mg)
-VPA_central  : Valproate central (mg)
-QTP_gut      : Quetiapine gut (mg)
-QTP_central  : Quetiapine central (mg)
-NQT_central  : Norquetiapine central (mg)
-LTG_gut      : Lamotrigine gut (mg)
-LTG_central  : Lamotrigine central (mg)
-// PD compartments
-DA_index     : Dopamine neurotransmission index
-HT5_index    : Serotonin neurotransmission index
-GSK3_activ   : GSK-3beta activity index
-BDNF_level   : BDNF concentration index
-IL6_level    : IL-6 neuroinflammation index
-Cortisol_idx : Cortisol / HPA axis index
-// Mood state
-YMRS_score   : YMRS score (mania)
-MADRS_score  : MADRS score (bipolar depression)
-// Metabolic
-Weight_chg   : Body weight change (kg)
-// Circadian
-Circ_state   : Circadian phase oscillator (dimensionless)
-Circ_deriv   : Circadian derivative state
-// Functioning
-GAF_score    : Global Assessment of Functioning
+LIG   : lithium gut (mmol)
+LIC   : lithium central (mmol)
+LIP   : lithium peripheral (mmol)
+VPAG  : valproate gut (mg)
+VPAC  : valproate body, total (mg)
+QTPG  : quetiapine gut (mg)
+QTPC  : quetiapine central (mg)
+NQTC  : norquetiapine central (mg)
+LTGG  : lamotrigine gut (mg)
+LTGC  : lamotrigine central (mg)
+EPIM  : manic episode process (0-1)
+EPID  : depressive episode process (0-1)
+DA    : striatal dopamine tone index
+PKC   : PKC / MARCKS activity index
+GSK   : GSK-3b activity index
+BDNF  : BDNF index
+HT    : monoamine (5-HT/NE) tone index
+GLU   : glutamate release index
+IL6   : IL-6 index
+CORT  : cortisol (daily mean) index
+CLKX  : circadian oscillator x
+CLKY  : circadian oscillator y
+YMRS  : Young Mania Rating Scale
+MADRS : Montgomery-Asberg Depression Rating Scale
+GAF   : Global Assessment of Functioning
+WTG   : drug-related weight change (kg)
+HM    : cumulative manic recurrence hazard
+HD    : cumulative depressive recurrence hazard
+
+$GLOBAL
+double vpa_unbound(double C, double B, double K) {
+  if (C <= 0) return 0.0;
+  double b = K + B - C;
+  return 0.5 * (-b + sqrt(b * b + 4.0 * K * C));
+}
 
 $MAIN
-// ---- Derived PK concentrations ----
-double Li_conc  = Li_central / Vc_Li;           // mEq/L
-double VPA_conc = VPA_central / Vc_VPA;          // μg/mL total
-double VPA_free = VPA_conc * fu_VPA0 * (1 + VPA_conc / Km_fu); // non-linear fu
-double QTP_conc = QTP_central / (Vc_QTP / 1000.0);  // ng/mL
-double NQT_conc = NQT_central / (Vc_QTP / 1000.0);  // ng/mL (same Vd approx)
-double LTG_conc = LTG_central / Vc_LTG;         // μg/mL
-
-// ---- Drug effect functions (Emax model) ----
-// GSK-3beta inhibition (Li + VPA additive)
-double Inh_GSK_Li  = (Emax_GSK * Li_conc)  / (IC50_Li_GSK  + Li_conc);
-double Inh_GSK_VPA = (Emax_GSK * VPA_free) / (IC50_VPA_GSK + VPA_free);
-double GSK_total_inh = 1.0 - (1.0 - (1.0 - Inh_GSK_Li) * (1.0 - Inh_GSK_VPA));
-if (GSK_total_inh > 0.95) GSK_total_inh = 0.95;
-
-// BDNF upregulation by Li
-double BDNF_stim_Li = (Emax_BDNF_Li * Li_conc) / (EC50_BDNF_Li + Li_conc);
-
-// DA modulation
-double D2_occ_QTP = QTP_conc / (EC50_YMRS_QTP + QTP_conc); // proxy occupancy
-double Inh_DA_QTP = Imax_D2 * D2_occ_QTP;
-
-// IL-6 reduction by Li
-double Inh_IL6_Li = (Emax_IL6_Li * Li_conc) / (EC50_IL6_Li + Li_conc);
-
-// Mood drug effects (YMRS: mania treatment)
-double E_YMRS_Li  = (Emax_YMRS_Li  * Li_conc)  / (EC50_YMRS_Li  + Li_conc);
-double E_YMRS_VPA = (Emax_YMRS_VPA * VPA_free) / (EC50_YMRS_VPA + VPA_free);
-double E_YMRS_QTP = (Emax_YMRS_QTP * QTP_conc) / (EC50_YMRS_QTP + QTP_conc);
-double E_YMRS_total = E_YMRS_Li + E_YMRS_VPA + E_YMRS_QTP;  // additive simplification
-
-// Mood drug effects (MADRS: depression treatment)
-double E_MADRS_QTP = (Emax_MADRS_QTP * QTP_conc) / (EC50_MADRS_QTP + QTP_conc);
-double E_MADRS_LTG = (Emax_MADRS_LTG * LTG_conc) / (EC50_MADRS_LTG + LTG_conc);
-// Li+QTP synergy on MADRS (Geddes 2016 combination)
-double E_MADRS_combo_bonus = ALPHA_combo * ((Li_conc > 0.3 ? 1.0 : 0.0) * (QTP_conc > 50 ? 1.0 : 0.0)) * 4.0;
-double E_MADRS_total = E_MADRS_QTP + E_MADRS_LTG + E_MADRS_combo_bonus;
-
-// Circadian forcing
-double Circ_forcing = Amp_circ * sin(omega * SOLVERTIME);
-
-// Weight gain driver (norquetiapine H1 effect)
-double Wt_gain_rate = kWt_gain * NQT_conc;
-
-// ---- Initial conditions ----
+double MFULL = (1.0 + A_DA) * (1.0 + A_PKC);
+double AMP0  = 1.0;
 if (NEWIND <= 1) {
-  DA_index_0    = DA_base;
-  HT5_index_0   = HT5_base;
-  GSK3_activ_0  = GSK3_base;
-  BDNF_level_0  = BDNF_base;
-  IL6_level_0   = IL6_base;
-  Cortisol_idx_0 = Cort_base;
-  Circ_state_0  = 1.0;
-  Circ_deriv_0  = 0.0;
-  GAF_score_0   = 50.0;  // moderate impairment at episode
+  EPIM_0 = MAN0;
+  EPID_0 = DEP0;
+  DA_0   = 1.0 + A_DA * MAN0;
+  PKC_0  = 1.0 + A_PKC * MAN0;
+  GSK_0  = 1.0 + A_GSK * (MAN0 + DEP0);
+  BDNF_0 = (1.0 - A_BDNF * (DEP0 + 0.6 * MAN0)) * pow(GSK_0, -G_GB);
+  HT_0   = 1.0 - A_HT * DEP0;
+  GLU_0  = 1.0 + A_GLU * (DEP0 + 0.25 * MAN0);
+  IL6_0  = 1.0 + A_IL6 * (DEP0 + 0.5 * MAN0);
+  CORT_0 = 1.0 + A_CORT * (DEP0 + 0.25 * MAN0);
+  double ep0 = MAN0 + DEP0; if (ep0 > 1) ep0 = 1;
+  CLKX_0 = AMP0 * (1.0 - C_EPI * ep0);
+  CLKY_0 = 0.0;
+  double md0 = (DA_0 * PKC_0 - 1.0) / (MFULL - 1.0); if (md0 < 0) md0 = 0;
+  double dl0 = W_BDNF * (1.0 - BDNF_0) / (1.0 - (1.0 - A_BDNF) * pow(1.0 + A_GSK, -G_GB)) + W_HT * (1.0 - HT_0) / A_HT +
+               W_GLU * (GLU_0 - 1.0) / A_GLU + W_IL6 * (IL6_0 - 1.0) / A_IL6 +
+               W_CORT * (CORT_0 - 1.0) / A_CORT;
+  if (dl0 < 0) dl0 = 0;
+  YMRS_0  = Y0 + YSPAN * md0;
+  MADRS_0 = M0 + MSPAN * dl0;
+  double g0 = GAF0 - GAF_Y * (YMRS_0 - Y0) - GAF_M * (MADRS_0 - M0);
+  if (g0 < 1) g0 = 1;
+  GAF_0 = g0;
 }
 
 $ODE
-// === PK ODEs ===
-// Lithium 2-cmt
-dxdt_Li_gut     = -ka_Li  * Li_gut;
-dxdt_Li_central = ka_Li * Li_gut
-                  - (CL_Li/Vc_Li + Q_Li/Vc_Li) * Li_central
-                  + Q_Li/Vp_Li * Li_periph;
-dxdt_Li_periph  = Q_Li/Vc_Li * Li_central - Q_Li/Vp_Li * Li_periph;
+// ---------------- PK
+double CLLI = FR_LI * CRCL * 0.06;                 // L/h
+double Cli  = LIC / VC_LI;                          // mmol/L
+double Cvt  = VPAC / V_VPA;                         // total ug/mL
+double Cvu  = vpa_unbound(Cvt, BMAX_VPA, KD_VPA);   // unbound ug/mL
+double Cq   = QTPC / V_QTP * 1000.0;                // ng/mL
+double Cnq  = NQTC / V_NQT * 1000.0;                // ng/mL
+double Cl   = LTGC / V_LTG;                         // ug/mL
+double inhVL = IMAX_VL * Cvt / (IC50_VL + Cvt);
 
-// Valproate 1-cmt
-dxdt_VPA_gut     = -ka_VPA * VPA_gut;
-dxdt_VPA_central = ka_VPA * VPA_gut - (CL_VPA/Vc_VPA) * VPA_central;
+dxdt_LIG  = -KA_LI * LIG;
+dxdt_LIC  =  KA_LI * LIG - CLLI * Cli - Q_LI * (Cli - LIP / VP_LI);
+dxdt_LIP  =  Q_LI * (Cli - LIP / VP_LI);
+dxdt_VPAG = -KA_VPA * VPAG;
+dxdt_VPAC =  KA_VPA * VPAG - CLU_VPA * Cvu;
+dxdt_QTPG = -KA_QTP * QTPG;
+dxdt_QTPC =  KA_QTP * QTPG - CL_QTP * QTPC / V_QTP;
+dxdt_NQTC =  FM_NQT * CL_QTP * QTPC / V_QTP - CL_NQT * NQTC / V_NQT;
+dxdt_LTGG = -KA_LTG * LTGG;
+dxdt_LTGC =  KA_LTG * LTGG - CL_LTG * (1.0 - inhVL) * Cl;
 
-// Quetiapine + norquetiapine
-dxdt_QTP_gut     = -ka_QTP * QTP_gut;
-dxdt_QTP_central = ka_QTP * F_QTP * QTP_gut
-                   - (CL_QTP / (Vc_QTP/1000.0)) * QTP_central;
-dxdt_NQT_central = km_QTP * (CL_QTP / (Vc_QTP/1000.0)) * QTP_central
-                   - (CL_NQT / (Vc_QTP/1000.0)) * NQT_central;
+// ---------------- target engagement
+double occD2  = Cq / (EC50_D2 + Cq);
+double occNET = Cnq / (EC50_NET + Cnq);
+double iPKC   = 1.0 - (1.0 - IMAX_PKCL * Cli / (IC50_PKCL + Cli)) *
+                      (1.0 - IMAX_PKCV * Cvu / (IC50_PKCV + Cvu));
+double iGSK   = 1.0 - (1.0 - IMAX_GL * Cli / (IC50_GL + Cli)) *
+                      (1.0 - IMAX_GV * Cvu / (IC50_GV + Cvu));
+double eBV    = EMAX_BV * Cvu / (IC50_GV + Cvu);
+double iIL    = IMAX_IL * Cli / (IC50_IL + Cli);
+double iLTG   = IMAX_LTG * Cl / (IC50_LTG + Cl);
 
-// Lamotrigine 1-cmt
-dxdt_LTG_gut     = -ka_LTG * LTG_gut;
-dxdt_LTG_central = ka_LTG * LTG_gut - (CL_LTG/Vc_LTG) * LTG_central;
+// ---------------- disease core (per day -> per hour)
+double em = EPIM; if (em < 0) em = 0;
+double ed = EPID; if (ed < 0) ed = 0;
+dxdt_EPIM = -KEM / 24.0 * EPIM;
+dxdt_EPID = -KED / 24.0 * EPID;
+dxdt_DA   = K_DA   / 24.0 * ((1.0 + A_DA * em) - DA);
+dxdt_PKC  = K_PKC  / 24.0 * ((1.0 + A_PKC * em) * (1.0 - iPKC) - PKC);
+dxdt_GSK  = K_GSK  / 24.0 * ((1.0 + A_GSK * (em + ed)) * (1.0 - iGSK) - GSK);
+double gsk = GSK; if (gsk < 0.05) gsk = 0.05;
+dxdt_BDNF = K_BDNF / 24.0 * ((1.0 - A_BDNF * (ed + 0.6 * em)) * (1.0 + eBV) * pow(gsk, -G_GB) - BDNF);
+dxdt_HT   = K_HT   / 24.0 * ((1.0 - A_HT * ed) * (1.0 + G_MONO * occNET) - HT);
+dxdt_GLU  = K_GLU  / 24.0 * ((1.0 + A_GLU * (ed + 0.25 * em)) * (1.0 - iLTG) - GLU);
+dxdt_IL6  = K_IL6  / 24.0 * ((1.0 + A_IL6 * (ed + 0.5 * em)) * (1.0 - iIL) - IL6);
+dxdt_CORT = K_CORT / 24.0 * ((1.0 + A_CORT * (ed + 0.25 * em)) - CORT);
 
-// === Neurotransmitter PDEs ===
-// Dopamine index (QTP suppresses via D2R)
-dxdt_DA_index = kDA_syn * DA_base - kDA_deg * DA_index
-                - Inh_DA_QTP * DA_index;
+// circadian Stuart-Landau oscillator: amplitude A, period 24 h + lithium
+double ep = em + ed; if (ep > 1) ep = 1;
+double Aamp  = AMP0 * (1.0 - C_EPI * ep);
+double tau   = 24.0 + TAU_LI * Cli / (EC50_TAU + Cli);
+double wc    = 2.0 * 3.14159265358979 / tau;
+double r2    = CLKX * CLKX + CLKY * CLKY;
+double gr    = LAM_C * (1.0 - r2 / (Aamp * Aamp));
+dxdt_CLKX = gr * CLKX - wc * CLKY;
+dxdt_CLKY = gr * CLKY + wc * CLKX;
 
-// Serotonin index (NQT/QTP via SERT/5HT2A rebound)
-dxdt_HT5_index = k5HT_syn * HT5_base * (1.0 + 0.3 * NQT_conc / (80.0 + NQT_conc))
-                 - k5HT_deg * HT5_index;
+// ---------------- drives and clinical scales
+double Mprod  = DA * (1.0 - GD2 * occD2) * PKC;
+double Mdrive = (Mprod - 1.0) / (MFULL - 1.0); if (Mdrive < 0) Mdrive = 0;
+double DBN    = 1.0 - (1.0 - A_BDNF) * pow(1.0 + A_GSK, -G_GB);  // BDNF deficit at full depression
+double Dlin   = W_BDNF * (1.0 - BDNF) / DBN + W_HT * (1.0 - HT) / A_HT +
+                W_GLU * (GLU - 1.0) / A_GLU + W_IL6 * (IL6 - 1.0) / A_IL6 +
+                W_CORT * (CORT - 1.0) / A_CORT;
+double Ddrive = Dlin; if (Ddrive < 0) Ddrive = 0;
+dxdt_YMRS  = K_Y / 24.0 * (Y0 + YSPAN * Mdrive - YMRS);
+dxdt_MADRS = K_M / 24.0 * (M0 + MSPAN * Ddrive - MADRS);
+double gtar = GAF0 - GAF_Y * (YMRS - Y0) - GAF_M * (MADRS - M0);
+if (gtar < 1) gtar = 1;
+dxdt_GAF = K_GAF / 24.0 * (gtar - GAF);
 
-// === Signal transduction ===
-// GSK-3beta activity (reduced by Li + VPA)
-dxdt_GSK3_activ = kGSK_syn * GSK3_base * (1.0 - GSK_total_inh)
-                  - kGSK_deg * GSK3_activ;
+double eH1 = (Cq + Cnq) / (EC50_H1 + Cq + Cnq);
+double eV  = Cvt / (50.0 + Cvt);
+double eL  = Cli / (0.5 + Cli);
+dxdt_WTG = K_WT / 24.0 * (WMAX_Q * eH1 + WMAX_V * eV + WMAX_L * eL - WTG);
 
-// BDNF (upregulated by Li, reduced by active GSK3)
-dxdt_BDNF_level = kBDNF_syn * BDNF_base * (1.0 + BDNF_stim_Li)
-                  * (1.0 - 0.40 * (GSK3_activ / GSK3_base - 1.0) * (GSK3_activ > GSK3_base ? 1.0 : 0.0))
-                  - kBDNF_deg * BDNF_level;
-
-// Neuroinflammation (IL-6 suppressed by Li)
-dxdt_IL6_level = kIL6_syn * IL6_base * (1.0 - Inh_IL6_Li)
-                 + 0.10 * (GSK3_activ / GSK3_base)
-                 - kIL6_deg * IL6_level;
-
-// === HPA axis (cortisol with circadian modulation) ===
-dxdt_Cortisol_idx = kCort_prod * (1.0 + Circ_forcing)
-                    - kCort_deg * Cortisol_idx;
-
-// === Circadian oscillator (van der Pol-like) ===
-dxdt_Circ_state = Circ_deriv;
-dxdt_Circ_deriv = -pow(omega, 2.0) * Circ_state
-                  + omega * (1.0 - pow(Circ_state, 2.0)) * Circ_deriv;
-
-// === Mood State ODEs ===
-// YMRS (mania: driven up by high DA, reduced by drugs)
-dxdt_YMRS_score = YMRS_score * (DA_index / DA_base - 1.0) * 0.05
-                  - kYMRS_nat * YMRS_score
-                  - E_YMRS_total * (YMRS_score / (YMRS_base + 1e-6)) * kYMRS_nat * 50.0;
-
-// MADRS (depression: driven up by high cortisol/IL6, low BDNF)
-dxdt_MADRS_score = MADRS_score * ((IL6_level / IL6_base - 1.0) * 0.05
-                   + (Cortisol_idx / Cort_base - 1.0) * 0.03
-                   + (1.0 - BDNF_level / BDNF_base) * 0.04)
-                   - kMADRS_nat * MADRS_score
-                   - E_MADRS_total * (MADRS_score / (MADRS_base + 1e-6)) * kMADRS_nat * 50.0;
-
-// === Metabolic: Weight change ===
-dxdt_Weight_chg = Wt_gain_rate;
-
-// === Functioning (GAF) – inverse of severity ===
-dxdt_GAF_score = 0.01 * (70.0 - GAF_score)    // natural recovery toward 70
-                 - 0.05 * (YMRS_score + MADRS_score) / 30.0 * GAF_score * 0.01;
+double mprod = Mprod; if (mprod < 1e-6) mprod = 1e-6;
+dxdt_HM = H0M / 24.0 * pow(mprod, NM);
+dxdt_HD = H0D / 24.0 * exp(ND * Dlin);
 
 $TABLE
-// ---- Derived outputs ----
-double Lithium_mEqL = Li_central / Vc_Li;
-double VPA_ugmL     = VPA_central / Vc_VPA;
-double VPA_free_ugmL = VPA_ugmL * fu_VPA0 * (1.0 + VPA_ugmL / Km_fu);
-double QTP_ngmL     = QTP_central / (Vc_QTP / 1000.0);
-double NQT_ngmL     = NQT_central / (Vc_QTP / 1000.0);
-double LTG_ugmL     = LTG_central / Vc_LTG;
+double C_LI   = LIC / VC_LI;
+double C_VPA  = VPAC / V_VPA;
+double C_VPAU = vpa_unbound(C_VPA, BMAX_VPA, KD_VPA);
+double FU_VPA = C_VPA > 1e-9 ? C_VPAU / C_VPA : 0.0;
+double C_QTP  = QTPC / V_QTP * 1000.0;
+double C_NQT  = NQTC / V_NQT * 1000.0;
+double C_LTG  = LTGC / V_LTG;
+double OCC_D2  = 100.0 * C_QTP / (EC50_D2 + C_QTP);
+double OCC_NET = 100.0 * C_NQT / (EC50_NET + C_NQT);
+double MDRIVE = (DA * (1.0 - GD2 * OCC_D2 / 100.0) * PKC - 1.0) / ((1.0 + A_DA) * (1.0 + A_PKC) - 1.0);
+if (MDRIVE < 0) MDRIVE = 0;
+double DDRIVE = W_BDNF * (1.0 - BDNF) / (1.0 - (1.0 - A_BDNF) * pow(1.0 + A_GSK, -G_GB)) + W_HT * (1.0 - HT) / A_HT +
+                W_GLU * (GLU - 1.0) / A_GLU + W_IL6 * (IL6 - 1.0) / A_IL6 +
+                W_CORT * (CORT - 1.0) / A_CORT;
+double CIRC_AMP = sqrt(CLKX * CLKX + CLKY * CLKY);
+double CORT_CIRC = CORT * (1.0 + 0.5 * CLKX);
+double P_MANIA = 1.0 - exp(-HM);
+double P_DEPR  = 1.0 - exp(-HD);
+double P_ANY   = 1.0 - exp(-(HM + HD));
+double LI_TOXIC = C_LI > 1.5 ? 1.0 : 0.0;
+double DAY = TIME / 24.0;
 
-// Safety flags
-double Li_toxic = (Lithium_mEqL > 1.5) ? 1.0 : 0.0;
-double Li_subtherapeutic = (Lithium_mEqL < 0.5 && Lithium_mEqL > 0.0) ? 1.0 : 0.0;
-double VPA_toxic = (VPA_ugmL > 125) ? 1.0 : 0.0;
-
-// Response flags
-double YMRS_response   = (YMRS_score <= YMRS_base * 0.5)  ? 1.0 : 0.0;
-double YMRS_remission  = (YMRS_score <= 12.0)             ? 1.0 : 0.0;
-double MADRS_response  = (MADRS_score <= MADRS_base * 0.5) ? 1.0 : 0.0;
-double MADRS_remission = (MADRS_score <= 12.0)             ? 1.0 : 0.0;
-
-$CAPTURE
-Lithium_mEqL VPA_ugmL VPA_free_ugmL QTP_ngmL NQT_ngmL LTG_ugmL
-DA_index HT5_index GSK3_activ BDNF_level IL6_level Cortisol_idx
-YMRS_score MADRS_score GAF_score Weight_chg
-Li_toxic Li_subtherapeutic VPA_toxic
-YMRS_response YMRS_remission MADRS_response MADRS_remission
+$CAPTURE DAY C_LI C_VPA C_VPAU FU_VPA C_QTP C_NQT C_LTG OCC_D2 OCC_NET
+MDRIVE DDRIVE CIRC_AMP CORT_CIRC P_MANIA P_DEPR P_ANY LI_TOXIC
 '
 
-## ---------------------------------------------------------------------------
-## Compile the model
-## ---------------------------------------------------------------------------
-mod <- mcode("BipolarDisorder_QSP", code, quiet = TRUE)
+bp <- mcode_cache("bd_bipolar_v2", bp_code, quiet = TRUE)
 
-## ---------------------------------------------------------------------------
-## Helper: dosing event builder
-## ---------------------------------------------------------------------------
-make_dosing <- function(drug, dose, interval_h, n_doses, start_time = 0,
-                        cmt_name = NULL) {
-  cmt_map <- list(
-    "Lithium"     = "Li_gut",
-    "Valproate"   = "VPA_gut",
-    "Quetiapine"  = "QTP_gut",
-    "Lamotrigine" = "LTG_gut"
-  )
-  cmt <- if (!is.null(cmt_name)) cmt_name else cmt_map[[drug]]
-  ev(
-    amt  = dose,
-    cmt  = cmt,
-    ii   = interval_h,
-    addl = n_doses - 1,
-    time = start_time
-  )
+## -----------------------------------------------------------------------------
+##  Dosing helpers (all doses in mg of the marketed salt; times in hours)
+## -----------------------------------------------------------------------------
+LI2CO3_MMOL_PER_MG <- 2 / 73.89   # 300 mg lithium carbonate = 8.12 mmol Li+
+
+.cm <- function(nm) which(names(as.list(init(bp))) == nm)
+
+## A daily schedule: `mg_day` split into `n_daily` doses, from day `start` for `days`.
+.daily <- function(cmt, mg_day, n_daily = 1, start = 0, days = 365, scale = 1) {
+  if (days <= 0 || mg_day <= 0) return(NULL)
+  ev(cmt = .cm(cmt), amt = mg_day / n_daily * scale, ii = 24 / n_daily,
+     addl = days * n_daily - 1, time = start * 24)
+}
+## Piecewise titration: steps = list(c(mg_day, days), ...)
+.titrate <- function(cmt, steps, n_daily = 1, start = 0, total_days = 365, scale = 1) {
+  t <- start; out <- NULL
+  for (i in seq_along(steps)) {
+    s <- steps[[i]]
+    d <- if (i == length(steps)) total_days - (t - start) else s[2]
+    if (d > 0) out <- bp_combine(out, .daily(cmt, s[1], n_daily, t, d, scale))
+    t <- t + s[2]
+  }
+  out
+}
+bp_combine <- function(...) {
+  l <- Filter(Negate(is.null), list(...))
+  if (!length(l)) return(NULL)
+  Reduce(function(a, b) a + b, l)
 }
 
-## ---------------------------------------------------------------------------
-## SCENARIO 1: Lithium Monotherapy – Acute Mania (BD-I)
-##   Dose: 300 mg TID (standard carbonate), targeting 0.8–1.2 mEq/L
-##   Duration: 21 days   Reference: Bowden et al. AJP 1994
-## ---------------------------------------------------------------------------
-# Note: 300 mg Li₂CO₃ ≈ 8.1 mmol Li  (MW Li=6.94, Li₂CO₃=73.9; 300 mg gives ~2×8.1 mEq)
-# Simplified: 1 dose unit = 8.1 mmol Li (stored in Li_gut as mmol)
-
-e1 <- make_dosing("Lithium", dose = 8.1, interval_h = 8, n_doses = 63,
-                  start_time = 0)  # 21 days TID
-idata1 <- tibble(ID = 1, YMRS_base = 25, MADRS_base = 5)
-
-out1 <- mod %>%
-  param(YMRS_base = 25, MADRS_base = 5) %>%
-  idata_set(idata1) %>%
-  ev(e1) %>%
-  mrgsim(end = 504, delta = 1) %>%  # 21 days, hourly
-  as_tibble()
-
-cat("\n=== Scenario 1: Lithium Monotherapy – Acute Mania ===\n")
-cat(sprintf("Peak Li: %.2f mEq/L | Day-21 YMRS: %.1f | Response: %s\n",
-            max(out1$Lithium_mEqL),
-            tail(out1$YMRS_score, 1),
-            ifelse(tail(out1$YMRS_response, 1) == 1, "Yes", "No")))
-
-## ---------------------------------------------------------------------------
-## SCENARIO 2: Valproate Monotherapy – Acute Mania (BD-I / Mixed)
-##   Dose: 500 mg BID → 1000 mg/day (target 50–100 μg/mL)
-##   Reference: Bowden 1994; Pope 1991 RCT
-## ---------------------------------------------------------------------------
-e2 <- make_dosing("Valproate", dose = 500, interval_h = 12, n_doses = 42)
-out2 <- mod %>%
-  param(YMRS_base = 25, MADRS_base = 5) %>%
-  ev(e2) %>%
-  mrgsim(end = 504, delta = 1) %>%
-  as_tibble()
-
-cat("\n=== Scenario 2: Valproate Monotherapy – Acute Mania ===\n")
-cat(sprintf("Peak VPA: %.1f μg/mL (free: %.1f) | Day-21 YMRS: %.1f\n",
-            max(out2$VPA_ugmL),
-            max(out2$VPA_free_ugmL),
-            tail(out2$YMRS_score, 1)))
-
-## ---------------------------------------------------------------------------
-## SCENARIO 3: Quetiapine Monotherapy – Bipolar Depression
-##   Dose: 300 mg QD (BOLDER I/II, EMBOLDEN I/II target)
-##   Reference: Calabrese et al. AJP 2005; Young et al. 2010
-## ---------------------------------------------------------------------------
-e3 <- make_dosing("Quetiapine", dose = 300, interval_h = 24, n_doses = 56)
-out3 <- mod %>%
-  param(YMRS_base = 5, MADRS_base = 30) %>%
-  ev(e3) %>%
-  mrgsim(end = 1344, delta = 1) %>%  # 56 days
-  as_tibble()
-
-cat("\n=== Scenario 3: Quetiapine – Bipolar Depression ===\n")
-cat(sprintf("Mean QTP Css: %.0f ng/mL | Day-56 MADRS: %.1f | Response: %s\n",
-            mean(tail(out3$QTP_ngmL, 24)),
-            tail(out3$MADRS_score, 1),
-            ifelse(tail(out3$MADRS_response, 1) == 1, "Yes", "No")))
-
-## ---------------------------------------------------------------------------
-## SCENARIO 4: Lithium + Quetiapine Combination – BD Depression
-##   Li 300 mg TID + QTP 300 mg QD
-##   Reference: CANMAT 2018; Geddes et al. Lancet 2016
-## ---------------------------------------------------------------------------
-e4a <- make_dosing("Lithium",    dose = 8.1, interval_h = 8,  n_doses = 168) # 56d
-e4b <- make_dosing("Quetiapine", dose = 300, interval_h = 24, n_doses = 56)
-
-out4 <- mod %>%
-  param(YMRS_base = 5, MADRS_base = 30) %>%
-  ev(e4a + e4b) %>%
-  mrgsim(end = 1344, delta = 1) %>%
-  as_tibble()
-
-cat("\n=== Scenario 4: Lithium + Quetiapine – BD Depression ===\n")
-cat(sprintf("Li Css: %.2f mEq/L | Day-56 MADRS: %.1f | Remission: %s\n",
-            mean(tail(out4$Lithium_mEqL, 24)),
-            tail(out4$MADRS_score, 1),
-            ifelse(tail(out4$MADRS_remission, 1) == 1, "Yes", "No")))
-
-## ---------------------------------------------------------------------------
-## SCENARIO 5: Lithium Maintenance (1-year prevention)
-##   Li 300 mg TID (0.6–0.8 mEq/L maintenance range)
-##   Reference: Cipriani et al. Lancet 2013 meta-analysis
-## ---------------------------------------------------------------------------
-e5 <- make_dosing("Lithium", dose = 8.1, interval_h = 8, n_doses = 3 * 365)
-out5 <- mod %>%
-  param(YMRS_base = 10, MADRS_base = 10) %>%  # stable residual symptoms
-  ev(e5) %>%
-  mrgsim(end = 8760, delta = 4) %>%   # 1 year, 4-h intervals
-  as_tibble()
-
-cat("\n=== Scenario 5: Lithium Maintenance (1 year) ===\n")
-cat(sprintf("Steady-state Li: %.2f mEq/L | Year-end BDNF: %.2f | GSK3: %.2f\n",
-            mean(tail(out5$Lithium_mEqL, 100)),
-            mean(tail(out5$BDNF_level, 100)),
-            mean(tail(out5$GSK3_activ, 100))))
-
-## ---------------------------------------------------------------------------
-## SCENARIO 6: Lamotrigine Add-on for BD-II Depression
-##   LTG titrated: 25 mg/d wk1-2, 50 mg/d wk3-4, 100 mg/d wk5-6, 200 mg/d
-##   Reference: Calabrese et al. JAMA 1999; STRIDE-BD
-## ---------------------------------------------------------------------------
-# 4-week titration (simplified)
-e6a <- make_dosing("Lamotrigine", dose = 25,  interval_h = 24, n_doses = 14)           # wk1-2
-e6b <- make_dosing("Lamotrigine", dose = 50,  interval_h = 24, n_doses = 14, start_time = 336)  # wk3-4
-e6c <- make_dosing("Lamotrigine", dose = 100, interval_h = 24, n_doses = 14, start_time = 672)  # wk5-6
-e6d <- make_dosing("Lamotrigine", dose = 200, interval_h = 24, n_doses = 56, start_time = 1008) # wk7-14
-
-out6 <- mod %>%
-  param(YMRS_base = 5, MADRS_base = 30) %>%
-  ev(e6a + e6b + e6c + e6d) %>%
-  mrgsim(end = 2688, delta = 2) %>%   # 112 days
-  as_tibble()
-
-cat("\n=== Scenario 6: Lamotrigine Titration – BD-II Depression ===\n")
-cat(sprintf("Steady-state LTG: %.2f μg/mL | Day-112 MADRS: %.1f | Response: %s\n",
-            mean(tail(out6$LTG_ugmL, 48)),
-            tail(out6$MADRS_score, 1),
-            ifelse(tail(out6$MADRS_response, 1) == 1, "Yes", "No")))
-
-## ---------------------------------------------------------------------------
-## PLOTTING: All scenarios comparison
-## ---------------------------------------------------------------------------
-library(ggplot2)
-library(tidyr)
-
-plot_comparison <- function() {
-  # Mania panel: Scenarios 1 & 2
-  d_mania <- bind_rows(
-    out1 %>% select(time, YMRS_score, Lithium_mEqL) %>% mutate(Scenario = "1: Li monotherapy"),
-    out2 %>% select(time, YMRS_score, VPA_ugmL)     %>% mutate(Scenario = "2: VPA monotherapy")
-  )
-
-  p1 <- ggplot(d_mania, aes(time / 24, YMRS_score, color = Scenario)) +
-    geom_line(size = 1.1) +
-    geom_hline(yintercept = 12, linetype = "dashed", color = "gray40") +
-    annotate("text", x = 18, y = 13.5, label = "Remission (YMRS≤12)", size = 3.5) +
-    labs(title = "Acute Mania: YMRS over Time",
-         x = "Day", y = "YMRS Score", color = "Treatment") +
-    theme_bw(base_size = 13) +
-    scale_color_brewer(palette = "Set1")
-
-  # Depression panel: Scenarios 3, 4, 6
-  d_dep <- bind_rows(
-    out3 %>% select(time, MADRS_score) %>% mutate(Scenario = "3: QTP monotherapy"),
-    out4 %>% select(time, MADRS_score) %>% mutate(Scenario = "4: Li + QTP"),
-    out6 %>% select(time, MADRS_score) %>% mutate(Scenario = "6: LTG titration")
-  )
-
-  p2 <- ggplot(d_dep, aes(time / 24, MADRS_score, color = Scenario)) +
-    geom_line(size = 1.1) +
-    geom_hline(yintercept = 12, linetype = "dashed", color = "gray40") +
-    annotate("text", x = 40, y = 13.5, label = "Remission (MADRS≤12)", size = 3.5) +
-    labs(title = "Bipolar Depression: MADRS over Time",
-         x = "Day", y = "MADRS Score", color = "Treatment") +
-    theme_bw(base_size = 13) +
-    scale_color_brewer(palette = "Dark2")
-
-  # PK panel: Lithium concentrations (safety window)
-  p3 <- ggplot(out1, aes(time / 24, Lithium_mEqL)) +
-    geom_line(color = "#e41a1c", size = 1.1) +
-    geom_ribbon(aes(ymin = 0.6, ymax = 1.2), alpha = 0.15, fill = "green4") +
-    geom_hline(yintercept = 1.5, linetype = "dashed", color = "red3") +
-    annotate("text", x = 15, y = 1.55, label = "Toxic threshold (1.5 mEq/L)", color = "red3", size = 3.5) +
-    labs(title = "Lithium PK – Concentration over Time",
-         x = "Day", y = "Serum Li (mEq/L)") +
-    theme_bw(base_size = 13)
-
-  # Biomarker panel: BDNF, GSK-3beta under Li maintenance
-  d_bio <- out5 %>%
-    select(time, BDNF_level, GSK3_activ, IL6_level) %>%
-    pivot_longer(-time, names_to = "Biomarker", values_to = "Value") %>%
-    mutate(time_day = time / 24)
-
-  p4 <- ggplot(d_bio, aes(time_day, Value, color = Biomarker)) +
-    geom_line(size = 0.9) +
-    labs(title = "Biomarker Dynamics – Li Maintenance (1 year)",
-         x = "Day", y = "Normalised Index", color = "Biomarker") +
-    theme_bw(base_size = 13) +
-    scale_color_manual(values = c("BDNF_level" = "green4",
-                                   "GSK3_activ" = "firebrick",
-                                   "IL6_level"  = "steelblue"))
-
-  list(mania = p1, depression = p2, pk_Li = p3, biomarkers = p4)
+dose_lithium <- function(mg_day = 900, n_daily = 2, start = 0, days = 365)
+  .daily("LIG", mg_day, n_daily, start, days, scale = LI2CO3_MMOL_PER_MG)
+dose_valproate <- function(mg_day = 1000, n_daily = 2, start = 0, days = 365)
+  .daily("VPAG", mg_day, n_daily, start, days)
+dose_quetiapine <- function(mg_day = 300, n_daily = 1, start = 0, days = 365,
+                            titration = c(50, 100, 200)) {
+  steps <- c(lapply(titration, function(x) c(x, 1)), list(c(mg_day, days)))
+  .titrate("QTPG", steps, n_daily, start, days)
+}
+dose_lamotrigine <- function(mg_day = 200, start = 0, days = 365,
+                             titration = list(c(25, 14), c(50, 14), c(100, 7))) {
+  .titrate("LTGG", c(titration, list(c(mg_day, days))), 1, start, days)
 }
 
-plots <- plot_comparison()
+## -----------------------------------------------------------------------------
+##  Regimens and patient types
+## -----------------------------------------------------------------------------
+bp_regimens <- data.frame(
+  key = c("none", "li_mania", "vpa_mania", "qtp_mania", "li_qtp_mania",
+          "qtp_dep300", "qtp_dep600", "ltg_dep", "li_dep", "li_qtp_dep",
+          "li_maint", "vpa_maint", "li_vpa_maint", "ltg_maint", "qtp_maint",
+          "li_qtp_maint", "ltg_vpa_maint"),
+  label = c("No treatment (placebo)",
+            "Lithium 1200 mg/d (mania)",
+            "Divalproex 1500 mg/d (mania)",
+            "Quetiapine 600 mg/d (mania)",
+            "Lithium 1200 + quetiapine 600 (mania)",
+            "Quetiapine 300 mg qhs (depression)",
+            "Quetiapine 600 mg qhs (depression)",
+            "Lamotrigine 25->200 mg (depression)",
+            "Lithium 900 mg/d (depression)",
+            "Lithium 900 + quetiapine 300 (depression)",
+            "Lithium 900 mg/d (maintenance)",
+            "Divalproex 1000 mg/d (maintenance)",
+            "Lithium 900 + divalproex 1000 (maintenance)",
+            "Lamotrigine 200 mg/d (maintenance)",
+            "Quetiapine 400 mg/d (maintenance)",
+            "Lithium 900 + quetiapine 400 (maintenance)",
+            "Lamotrigine 200 + divalproex 1000 (maintenance)"),
+  phase = c("any", rep("mania", 4), rep("depression", 5), rep("euthymic", 7)),
+  stringsAsFactors = FALSE)
 
-## Print summary table
-summary_tbl <- tibble(
-  Scenario = c("1: Li mono (mania)", "2: VPA mono (mania)", "3: QTP mono (BDdep)",
-               "4: Li+QTP (BDdep)", "5: Li maintenance", "6: LTG titration (BDdep)"),
-  Duration_days = c(21, 21, 56, 56, 365, 112),
-  Peak_drug = c(
-    round(max(out1$Lithium_mEqL),   2),
-    round(max(out2$VPA_ugmL),       1),
-    round(max(out3$QTP_ngmL),       0),
-    round(mean(tail(out4$Lithium_mEqL, 24)), 2),
-    round(mean(tail(out5$Lithium_mEqL, 100)), 2),
-    round(max(out6$LTG_ugmL),       2)
-  ),
-  Drug_unit = c("mEq/L", "μg/mL", "ng/mL", "mEq/L", "mEq/L", "μg/mL"),
-  End_YMRS  = c(tail(out1$YMRS_score,1), tail(out2$YMRS_score,1), NA, NA,
-                tail(out5$YMRS_score,1), NA),
-  End_MADRS = c(NA, NA, tail(out3$MADRS_score,1), tail(out4$MADRS_score,1),
-                NA, tail(out6$MADRS_score,1)),
-  Response  = c(tail(out1$YMRS_response,1),  tail(out2$YMRS_response,1),
-                tail(out3$MADRS_response,1),  tail(out4$MADRS_remission,1),
-                NA, tail(out6$MADRS_response,1))
-)
+bp_regimen <- function(key, days = 365) {
+  qtp_mania <- function(d) dose_quetiapine(600, 2, days = d, titration = c(100, 200, 300, 400))
+  switch(key,
+    none          = NULL,
+    li_mania      = dose_lithium(1200, 2, days = days),
+    vpa_mania     = dose_valproate(1500, 2, days = days),
+    qtp_mania     = qtp_mania(days),
+    li_qtp_mania  = bp_combine(dose_lithium(1200, 2, days = days), qtp_mania(days)),
+    qtp_dep300    = dose_quetiapine(300, 1, days = days),
+    qtp_dep600    = dose_quetiapine(600, 1, days = days, titration = c(50, 100, 200, 300, 400)),
+    ltg_dep       = dose_lamotrigine(200, days = days),
+    li_dep        = dose_lithium(900, 2, days = days),
+    li_qtp_dep    = bp_combine(dose_lithium(900, 2, days = days), dose_quetiapine(300, 1, days = days)),
+    li_maint      = dose_lithium(900, 2, days = days),
+    vpa_maint     = dose_valproate(1000, 2, days = days),
+    li_vpa_maint  = bp_combine(dose_lithium(900, 2, days = days), dose_valproate(1000, 2, days = days)),
+    ltg_maint     = dose_lamotrigine(200, days = days, titration = list()),
+    qtp_maint     = dose_quetiapine(400, 2, days = days, titration = c()),
+    li_qtp_maint  = bp_combine(dose_lithium(900, 2, days = days), dose_quetiapine(400, 2, days = days, titration = c())),
+    ltg_vpa_maint = bp_combine(dose_lamotrigine(200, days = days, titration = list()),
+                               dose_valproate(1000, 2, days = days)),
+    stop("unknown regimen: ", key))
+}
 
-print(summary_tbl)
-cat("\nModel compiled successfully. Use plots$mania, plots$depression, etc. to view results.\n")
+bp_patient <- function(type = c("mania", "depression", "euthymic")) {
+  type <- match.arg(type)
+  switch(type,
+         mania      = list(MAN0 = 1, DEP0 = 0),
+         depression = list(MAN0 = 0, DEP0 = 1),
+         euthymic   = list(MAN0 = 0, DEP0 = 0))
+}
+
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
+## Simulate one regimen. `regimen` is a key or an ev object (or NULL).
+bp_run <- function(regimen = "none", patient = "mania", days = 84, pars = list(),
+                   delta = 24, end = days * 24) {
+  e <- if (is.character(regimen)) bp_regimen(regimen, days = ceiling(end / 24)) else regimen
+  p <- modifyList(if (is.character(patient)) bp_patient(patient) else patient, pars)
+  m <- param(bp, p)
+  out <- if (is.null(e)) mrgsim(m, end = end, delta = delta, obsonly = TRUE, maxsteps = 1e6)
+         else mrgsim(m, events = e, end = end, delta = delta, obsonly = TRUE, maxsteps = 1e6)
+  as.data.frame(out)
+}
+
+## Trial-style readout: change from baseline at `day` (YMRS for mania, MADRS
+## for depression), for one regimen.
+bp_trial <- function(regimen, patient = "mania", day = 21, pars = list()) {
+  r <- bp_run(regimen, patient, days = day, pars = pars, delta = 24)
+  sc <- if ((if (is.character(patient)) patient else "mania") == "depression") "MADRS" else "YMRS"
+  v <- r[[sc]]
+  c(baseline = v[1], end = v[nrow(r)], change = v[nrow(r)] - v[1])
+}
+
+## Maintenance hazard ratio over `days` (constant-hazard equivalent):
+## cumulative hazard of `regimen` / cumulative hazard of `ref`.
+bp_hr <- function(regimen, ref = "none", days = 365, which = c("any", "mania", "depression"),
+                  pars = list()) {
+  which <- match.arg(which)
+  h <- function(k) {
+    r <- bp_run(k, "euthymic", days = days, pars = pars, delta = 24)
+    z <- r[nrow(r), ]
+    switch(which, any = z$HM + z$HD, mania = z$HM, depression = z$HD)
+  }
+  h(regimen) / h(ref)
+}
+
+bp_cmt_names <- function() names(as.list(init(bp)))
+
+## -----------------------------------------------------------------------------
+##  Console summary when run as a script
+## -----------------------------------------------------------------------------
+if (sys.nframe() == 0L) {
+  cat("Bipolar disorder QSP v2.0 —", length(bp_cmt_names()), "ODE states\n\n")
+  rows <- list()
+  for (k in c("none", "li_mania", "vpa_mania", "qtp_mania", "li_qtp_mania")) {
+    t <- bp_trial(k, "mania", 21)
+    rows[[length(rows) + 1]] <- data.frame(regimen = k, endpoint = "YMRS d21",
+                                           baseline = t[1], change = t[3])
+  }
+  for (k in c("none", "qtp_dep300", "qtp_dep600", "li_dep", "li_qtp_dep", "ltg_dep")) {
+    d <- if (k == "ltg_dep") 49 else 56
+    t <- bp_trial(k, "depression", d)
+    rows[[length(rows) + 1]] <- data.frame(regimen = k, endpoint = paste0("MADRS d", d),
+                                           baseline = t[1], change = t[3])
+  }
+  tab <- do.call(rbind, rows); rownames(tab) <- NULL
+  tab$baseline <- round(tab$baseline, 1); tab$change <- round(tab$change, 1)
+  print(tab)
+  cat("\nMaintenance, 1-year hazard ratio vs placebo (any / mania / depression):\n")
+  for (k in c("li_maint", "vpa_maint", "li_vpa_maint", "ltg_maint", "qtp_maint", "li_qtp_maint")) {
+    cat(sprintf("  %-14s %.2f / %.2f / %.2f\n", k, bp_hr(k, which = "any"),
+                bp_hr(k, which = "mania"), bp_hr(k, which = "depression")))
+  }
+}

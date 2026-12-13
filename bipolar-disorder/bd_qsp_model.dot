@@ -235,9 +235,9 @@ digraph BipolarDisorder_QSP {
         QTP_NET [label="QTP metabolite→\nNET inhibition" shape=parallelogram]
 
         // Aripiprazole
-        ARI_D2 [label="ARI→\nD2R partial agonism" shape=parallelogram]
-        ARI_5HT1A [label="ARI→\n5-HT1A partial agonism" shape=parallelogram]
-        ARI_5HT2A [label="ARI→\n5-HT2A antagonism" shape=parallelogram]
+        ARI_D2 [label="ARI (map only)→\nD2R partial agonism" shape=parallelogram]
+        ARI_5HT1A [label="ARI (map only)→\n5-HT1A partial agonism" shape=parallelogram]
+        ARI_5HT2A [label="ARI (map only)→\n5-HT2A antagonism" shape=parallelogram]
     }
 
     /* ===================================================================
@@ -605,9 +605,61 @@ digraph BipolarDisorder_QSP {
 
     /* Safety biomarkers */
     Li_conc -> Li_serum [color="#e65100"]
-    Li_conc -> Thyroid_TSH [label="↓ TSH" color="#e65100"]
+    Li_conc -> Thyroid_TSH [label="↑ TSH (hypothyroidism)" color="#e65100"]
     Li_conc -> Renal_GFR [label="nephrotoxic" arrowhead=tee color="#e65100"]
     VPA_free -> VPA_serum [color="#e65100"]
     QTP_conc -> QTc_interval [label="↑ QTc risk" color="#e65100"]
-    Weight_gain -> CK_serum [color="#e65100"]
+    Weight_gain -> MetS_risk [label="↑ metabolic risk" color="#e65100"]
+
+    /* ===================================================================
+       CLUSTER 13: v2 ODE model links (added at validation, 2026-12-13)
+       Every node and edge here corresponds to a term in bd_mrgsolve_model.R
+    =================================================================== */
+    subgraph cluster_v2_ode {
+        label="v2 ODE core: episode processes, drives and recurrence"
+        style="rounded,filled" fillcolor="#eef6ff" color="#1565c0" fontsize=13
+        node [shape=box fillcolor="#ffffff" color="#1565c0"]
+        EPI_M [label="Manic episode process\nEPIM (decays, KEM)" shape=ellipse]
+        EPI_D [label="Depressive episode process\nEPID (decays, KED)" shape=ellipse]
+        MARCKS [label="PKC / MARCKS\nactivity (PKC state)"]
+        Mdrive [label="Manic drive\nDA x (1 - g·occD2) x PKC" shape=diamond]
+        Ddrive [label="Depressive drive\nBDNF, monoamine, Glu, IL-6, cortisol" shape=diamond]
+        Hz_M [label="Manic recurrence\nhazard (HM)" shape=octagon]
+        Hz_D [label="Depressive recurrence\nhazard (HD)" shape=octagon]
+        CrCl [label="Creatinine clearance\n(lithium CL = 25 %)"]
+        VPA_bind [label="Albumin binding\n(saturable, Bmax/Kd)"]
+        Circ_period [label="Circadian period\n(Stuart-Landau oscillator)"]
+    }
+    EPI_M -> DA_synaptic [label="↑ DA tone" color="#1565c0"]
+    EPI_M -> MARCKS [label="↑" color="#1565c0"]
+    EPI_D -> BDNF [arrowhead=tee label="↓" color="#1565c0"]
+    EPI_D -> IL6 [label="↑" color="#1565c0"]
+    EPI_D -> Cortisol [label="↑" color="#1565c0"]
+    EPI_D -> Glu_release [label="↑" color="#1565c0"]
+    EPI_D -> NET [label="↓ monoamine tone" color="#1565c0" style=dashed]
+    PKC -> MARCKS [color="#1565c0"]
+    Li_conc -> MARCKS [arrowhead=tee label="inhibit (IC50 fitted)" color="#00695c" penwidth=2]
+    VPA_free -> MARCKS [arrowhead=tee label="inhibit (IC50 fitted)" color="#00695c" penwidth=2]
+    MARCKS -> Mdrive [color="#1565c0"]
+    DA_synaptic -> Mdrive [color="#1565c0"]
+    QTP_D2 -> Mdrive [arrowhead=tee label="D2 block" color="#00695c"]
+    Mdrive -> YMRS [label="YMRS = 2 + 30 x drive" color="#1565c0"]
+    BDNF -> Ddrive [arrowhead=tee color="#1565c0"]
+    IL6 -> Ddrive [color="#1565c0"]
+    Cortisol -> Ddrive [color="#1565c0"]
+    Glu_release -> Ddrive [color="#1565c0"]
+    QTP_NET -> Ddrive [arrowhead=tee label="↑ monoamine tone" color="#00695c"]
+    Ddrive -> MADRS [label="MADRS = 4 + 26 x drive" color="#1565c0"]
+    Mdrive -> Hz_M [label="(vulnerability)^nM" color="#1565c0"]
+    Ddrive -> Hz_D [label="exp(nD x drive)" color="#1565c0"]
+    Hz_M -> Episode_freq [color="#1565c0"]
+    Hz_D -> Episode_freq [color="#1565c0"]
+    CrCl -> Li_conc [arrowhead=tee label="renal elimination" color="#558b2f"]
+    VPA_central -> VPA_bind [color="#558b2f"]
+    VPA_bind -> VPA_free [arrowhead=tee label="bound fraction" color="#558b2f"]
+    VPA_central -> LTG_conc [label="↑ (UGT inhibition, Css x2)" color="#558b2f"]
+    Li_conc -> Circ_period [label="lengthens period" color="#00695c"]
+    EPI_M -> Circ_period [arrowhead=tee label="damps amplitude" color="#1565c0" style=dashed]
+    EPI_D -> Circ_period [arrowhead=tee label="damps amplitude" color="#1565c0" style=dashed]
+    Circ_period -> Cortisol [label="rhythm" color="#4a148c"]
 }

@@ -1,165 +1,84 @@
-# Bipolar Disorder – QSP Model
+# Bipolar Disorder (BD-I) — QSP Model v2.0
 
-> **Category:** Neuropsychiatric Disorders  
-> **Abbreviation:** BD  
-> **Date Added:** 2026-06-25  
+> **Category:** Neuropsychiatric disorders · **Abbreviation:** BD · **Added:** 2026-06-25 · **Validated and rebuilt:** 2026-12-13 (v1 → v2, see [`bd_validation_report.md`](bd_validation_report.md))
 
----
+Bipolar I disorder is a recurrent illness of manic and depressive episodes on a background of euthymia. This model represents both poles, their natural resolution and recurrence, and the four drugs that anchor current guidelines: lithium, valproate, quetiapine and lamotrigine. It has two parts: acute-episode trials (YMRS, MADRS) and maintenance trials (time to recurrence).
 
-## Overview
+## Validation status
 
-Bipolar disorder (BD) is a severe, recurrent psychiatric illness characterised by episodes of mania/hypomania alternating with periods of depression, affecting ~2.4 % of the global population. It is among the top causes of disability in working-age adults, with a lifetime risk of suicide of approximately 15–20 times the general population rate.
+| | |
+|---|---|
+| Verdict | **FAIL → PASS (v2)**. v1 never compiled. Once patched it had no steady state, and no score in it came from a working model. |
+| Checks | **58/68** pass: structural 9/9, PK 14/14, fitted 11/11, held-out 20/30, falsifier 4/4 (`bd_validation.R` → `bd_calibration.csv`) |
+| References | **62/62** PMIDs verified against PubMed (`scripts/validate_refs.py`) |
+| Shiny | 68/68 outputs render in `testServer` under 4 input sets; all 8 tabs open in headless Chromium |
 
-The disease involves dysregulation across multiple neurobiological systems simultaneously:
+## Mechanistic map
 
-- **Monoamine neurotransmission** (dopamine hyperactivity in mania; serotonin/NE deficits in depression)
-- **Signal transduction** (GSK-3β, PKC, cAMP/PKA, PI3K/AKT pathways)
-- **Neuroplasticity** (BDNF ↓, reduced hippocampal volume, synaptic remodelling)
-- **Neuroinflammation** (elevated IL-6, TNF-α, CRP across both phases)
-- **HPA axis dysregulation** (hypercortisolaemia, blunted feedback)
-- **Circadian rhythm disruption** (CLOCK/BMAL1, PER/CRY mutations)
-- **Ion channel abnormalities** (CACNA1C risk allele → L-type Ca²⁺↑)
+[![BD QSP mechanistic map](bd_qsp_model.png)](bd_qsp_model.svg)
 
----
+205 nodes, 240 edges and 13 clusters. Clusters 1–12 are the original neurobiology map: neurotransmitters, signalling, ion channels, HPA/circadian, neuroplasticity, inflammation, drug MOA, PK, endpoints, genetics, circuits and gut–brain/metabolic. Cluster 13 was added at validation. It holds exactly the terms of the ODE model: the episode processes, the manic and depressive drives, the recurrence hazards, renal lithium clearance, saturable valproate binding, the valproate→lamotrigine interaction, and the lithium-lengthened circadian period. Aripiprazole nodes are labelled "map only" because the ODE model does not include it.
 
-## Mechanistic Map
+## mrgsolve model (`bd_mrgsolve_model.R`)
 
-[![BD QSP Mechanistic Map](bd_qsp_model.png)](bd_qsp_model.svg)
+Time unit is the **hour**. Disease rates are entered per day and divided by 24. The model has 28 ODE states:
 
-*Click the image to open the interactive SVG.*
+| Layer | States | Notes |
+|---|---|---|
+| PK (10) | lithium gut/central/peripheral; valproate gut/body; quetiapine gut/central, norquetiapine; lamotrigine gut/central | Lithium CL = 25 % of CrCl. Valproate has saturable albumin binding (unbound CL linear, total Css less than dose-proportional). Quetiapine uses apparent oral parameters (t½ 6 h). Valproate inhibits lamotrigine CL (Css ×1.95). |
+| Disease core (12) | EPIM, EPID (episode processes); DA, PKC/MARCKS, GSK-3β, BDNF, monoamine tone, glutamate, IL-6, cortisol; Stuart–Landau clock x, y | Each mediator relaxes to `(1 + a·episode) × drug modulation` and is **exactly 1 with no episode and no drug**, so the euthymic state is a true fixed point. |
+| Clinical (6) | YMRS, MADRS, GAF, drug weight change, cumulative manic (HM) and depressive (HD) recurrence hazards | `YMRS → 2 + 30·Mdrive`, `MADRS → 4 + 26·Ddrive`, first-order rating lags |
 
-### Map Specifications
+- **Manic drive**: `Mdrive = max(0, DA·(1 − g·occD2)·PKC − 1)/(Mfull − 1)`. Lithium and valproate act through PKC/MARCKS; quetiapine acts through D2 occupancy.
+- **Depressive drive**: a weighted sum of the BDNF deficit, monoamine deficit, glutamate excess, IL-6 and cortisol. Each term is normalised so that an untreated full episode gives 1. Quetiapine acts through norquetiapine NET occupancy, lamotrigine through glutamate release, and lithium through GSK-3β→BDNF and IL-6.
+- **Recurrence** (euthymic, maintenance): `hM = h0M·(DA·(1−g·occD2)·PKC)^nM` and `hD = h0D·exp(nD·Dlin)`. Hazard ratios come from the cumulative hazards.
 
-| Attribute | Value |
-|-----------|-------|
-| Total nodes | 120+ |
-| Clusters | 12 |
-| Drug targets shown | Lithium, Valproate, Quetiapine, Lamotrigine, Aripiprazole |
-| PK compartments | 10 (drug-specific 1- and 2-cmt oral models) |
-| PD pathways | Neurotransmitter, signal transduction, neuroplasticity, HPA, circadian, neuroinflammation, ion channels, gut-brain axis |
+### Calibration (fitted, 11 targets)
+Placebo YMRS change at day 21 (Bowden 2005); quetiapine and lithium at day 21 (Bowden 2005); divalproex = lithium (Bowden 1994); placebo MADRS change at week 8 (BOLDER I / EMBOLDEN I); quetiapine 300 mg and lithium vs placebo in depression (BOLDER I, EMBOLDEN I); modest lamotrigine effect (Geddes 2009); lithium relapse RR for mania 0.62 and depression 0.72 (Geddes 2004); placebo median time to depression 270 days (Goodwin 2004).
 
-### Cluster Summary
+### Held out (30 checks, 20 pass)
+- **Pass**: Solomon 2010 episode durations; all three BALANCE HRs; Geddes 2004 overall RR; Trial 126 any-event and depression HRs; Trial 144 depression HRs and the within-trial quetiapine/lithium ratios; Goodwin 2004 polarity of lamotrigine; Allen 2006 valproate level–response; Fernandes 2015 BDNF pattern; Trial 126 weight; Kapur 2000 trough D2 occupancy.
+- **Miss**, with the reasons in the report:
+  - Trial-shape effects in the 12-week mania trial (day 7 placebo, day 84 LOCF with 64 % placebo dropout).
+  - The add-on quetiapine effect is over-additive (−6.6 vs −3.8).
+  - A flat quetiapine 300-vs-600 mg dose response is not reproduced.
+  - **Mania prophylaxis by quetiapine is under-predicted**: HR 0.63 vs 0.29–0.30 in Trials 126/144. Both are enriched randomised-withdrawal designs, and lithium in Trial 144 is also stronger than in Geddes 2004.
 
-| # | Cluster | Key Nodes |
-|---|---------|-----------|
-| 1 | Neurotransmitter Systems | DA, 5-HT, NE, GABA, Glu synaptic pools & receptors |
-| 2 | Signal Transduction | GSK-3β, PKA/PKC, MAPK/ERK, AKT, mTOR, IP3/DAG |
-| 3 | Ion Channels | Nav1.x, Cav1.2 (CACNA1C), Kv, HCN |
-| 4 | HPA & Circadian | CRH→ACTH→Cortisol, CLOCK/BMAL1, PER/CRY, SCN |
-| 5 | Neuroplasticity | BDNF/TrkB, neurogenesis, dendritic spine density, hippocampal volume |
-| 6 | Neuroinflammation | Microglia, NF-κB, IL-6, TNF-α, NLRP3, IDO/kynurenine, ROS |
-| 7 | Drug MOA | Inhibitor/agonist/antagonist annotations per drug |
-| 8 | Drug PK | Gut → central (→ peripheral for Li) → concentration compartments |
-| 9 | Clinical Endpoints | YMRS, MADRS, HAM-D, CGI-BP, GAF, response/remission thresholds |
-| 10 | Genetic/Epigenetic | CACNA1C, ANK3, CLOCK, BDNF Val66Met, SLC6A4, COMT, miRNA-134/132 |
-| 11 | Brain Circuits | PFC, amygdala, hippocampus, striatum/NAc, VTA, raphe, LC, hypothalamus |
-| 12 | Gut-Brain & Metabolic | Gut microbiome, LPS, SCFA, insulin resistance, weight gain |
-
----
-
-## mrgsolve ODE Model
-
-**File:** `bd_mrgsolve_model.R`
-
-### Compartments (22 ODEs)
-
-| # | Compartment | Units |
-|---|-------------|-------|
-| 1–3 | Lithium gut, central, peripheral | mmol |
-| 4–5 | Valproate gut, central | mg |
-| 6–8 | Quetiapine gut, central + norquetiapine central | mg |
-| 9–10 | Lamotrigine gut, central | mg |
-| 11 | Dopamine neurotransmission index | dimensionless |
-| 12 | Serotonin neurotransmission index | dimensionless |
-| 13 | GSK-3β activity index | dimensionless |
-| 14 | BDNF level index | dimensionless |
-| 15 | IL-6 / neuroinflammation index | dimensionless |
-| 16 | Cortisol / HPA index | dimensionless |
-| 17 | YMRS score | points (0–60) |
-| 18 | MADRS score | points (0–60) |
-| 19 | Body weight change | kg |
-| 20–21 | Circadian oscillator state & derivative | — |
-| 22 | GAF score | points (0–100) |
-
-### Key Parameters (selected)
-
-| Parameter | Value | Source |
-|-----------|-------|--------|
-| Li CL (renal) | 1.80 L/h | Finley et al. 1995 |
-| Li Vc | 30 L (0.4 L/kg) | Sproule 2002 |
-| QTP F (bioavailability) | 9 % | DeVane & Nemeroff 2001 |
-| VPA fu₀ (low Cc) | 10 % | Perucca 2002 |
-| GSK-3β IC₅₀ Li | 0.70 mEq/L | Ryves & Harwood 2001 |
-| BDNF EC₅₀ Li | 0.40 mEq/L | Frey et al. 2007 |
-| YMRS Emax Li | 18 points | Bowden et al. 1994 / Cipriani 2013 |
-| MADRS Emax QTP | 15 points | Young et al. 2010 EMBOLDEN |
-
-### Treatment Scenarios
-
-| # | Scenario | Primary Endpoint |
-|---|----------|-----------------|
-| 1 | Lithium 900 mg/d monotherapy (21 d) | Acute mania – YMRS |
-| 2 | Valproate 1000 mg/d monotherapy (21 d) | Acute mania – YMRS |
-| 3 | Quetiapine 300 mg QD (56 d) | BD depression – MADRS |
-| 4 | Lithium + Quetiapine 300 mg QD (56 d) | BD depression – MADRS remission |
-| 5 | Lithium maintenance (1 year) | BDNF, GSK-3β, long-term mood stability |
-| 6 | Lamotrigine titration 25→50→100→200 mg/d (112 d) | BD-II depression – MADRS |
-
----
-
-## Shiny Dashboard
-
-**File:** `bd_shiny_app.R`
-
-Run with:
+### Regimens (`bp_regimens`, 17)
+- Untreated.
+- Acute mania: lithium 1200, divalproex 1500, quetiapine 600, lithium + quetiapine.
+- Bipolar depression: quetiapine 300/600, lamotrigine 25→200, lithium 900, lithium + quetiapine.
+- Maintenance: lithium, divalproex, lithium + divalproex, lamotrigine, quetiapine, lithium + quetiapine, lamotrigine + divalproex.
 
 ```r
-library(shiny)
-shiny::runApp("bd_shiny_app.R")
+source("bd_mrgsolve_model.R")
+bp_trial("qtp_dep300", "depression", day = 56)      # MADRS change
+bp_hr("li_vpa_maint", ref = "vpa_maint")            # BALANCE-style HR
+Rscript bd_validation.R > bd_validation_output.txt  # all 68 checks
 ```
 
-### Tabs
+## Shiny app (`bd_shiny_app.R`)
 
-| Tab | Content |
-|-----|---------|
-| 1. Patient Profile | Demographics, BD subtype, episode history, pharmacogenomics (CACNA1C / BDNF Val66Met / COMT / CYP3A4), CANMAT recommendations |
-| 2. Pharmacokinetics | PK curves for all drugs, Css summary table, lithium therapeutic window |
-| 3. PD Biomarkers | GSK-3β, BDNF, IL-6, cortisol dynamics; neuroplasticity & neuroinflammation panels |
-| 4. Clinical Endpoints | YMRS + MADRS trajectories, GAF score, response/remission KPI value boxes |
-| 5. Scenario Comparison | Side-by-side comparison of up to 8 predefined CANMAT-aligned scenarios |
-| 6. Safety Monitor | Lithium toxicity alert, VPA monitoring, estimated QTc, weight change, safety checklist |
+`shiny::runApp("bd_shiny_app.R")` from this directory (use `LANG=C.UTF-8` in a C-locale shell). The app sources the model; it does not copy it. It has 8 tabs:
 
----
-
-## References
-
-See [`bd_references.md`](bd_references.md) — 46 citations organised in 14 sections:
-
-- Disease overview & epidemiology (1–4)
-- Neurobiology & pathophysiology (5–9)
-- Signal transduction (10–13)
-- Neuroplasticity / BDNF (14–17)
-- Neuroinflammation & HPA (18–21)
-- Ion channels & circadian (22–25)
-- Lithium PK/PD (26–28)
-- Valproate pharmacology (29–30)
-- Quetiapine & atypicals (31–33)
-- Lamotrigine (34–35)
-- Combination therapies (36–38)
-- Biomarkers & precision medicine (39–41)
-- QSP/computational modelling (42–44)
-- Gut-brain axis & metabolic (45–46)
-
----
+1. Patient profile
+2. Pharmacokinetics, with D2 and NET occupancy
+3. Mechanism (10 mediators and both drives)
+4. Clinical endpoints (YMRS, MADRS, GAF, weight)
+5. Scenario comparison (mania day 21 / depression week 8)
+6. Maintenance (1-year HRs by pole)
+7. Biomarkers and circadian cortisol rhythm
+8. Calibration table
 
 ## Files
 
-| File | Description |
-|------|-------------|
-| `bd_qsp_model.dot` | Graphviz source (120+ nodes, 12 clusters) |
-| `bd_qsp_model.svg` | Scalable vector image (interactive zoom) |
-| `bd_qsp_model.png` | Raster image (150 dpi) |
-| `bd_mrgsolve_model.R` | mrgsolve ODE model + 6 scenarios + plots |
-| `bd_shiny_app.R` | Shiny dashboard (6 tabs, no external mrgsolve dep) |
-| `bd_references.md` | 46 PubMed-curated references |
-| `README.md` | This file |
+| File | Content |
+|---|---|
+| `bd_qsp_model.dot / .svg / .png` | Mechanistic map (150 dpi PNG) |
+| `bd_mrgsolve_model.R` | v2 ODE model, dosing helpers, regimens, trial readouts |
+| `bd_validation.R`, `bd_validation_output.txt`, `bd_calibration.csv` | 68 checks and their results |
+| `bd_shiny_app.R` | Dashboard |
+| `bd_references.md` | 62 verified references, each annotated with what the model uses it for |
+| `bd_validation_report.md` | Validation report (v1 defects, v2 design, misses) |
+
+*Research and teaching model. Not for clinical decisions.*

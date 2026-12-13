@@ -1,155 +1,159 @@
-# Bipolar Disorder QSP Model – References
+# Bipolar Disorder QSP Model — References
 
-> 30+ PubMed-curated references, organised by topic section.
+Rebuilt 2026-12-13 during validation (see `bd_validation_report.md`). Every entry below was generated from its PubMed record (E-utilities), so the author, title, journal and year match the PMID; `python3 scripts/validate_refs.py bipolar-disorder/bd_references.md` checks this. The note after each entry says what the model uses it for; check IDs (C, H, P, F, S) refer to `bd_calibration.csv`.
 
----
+## 1. Disease overview, epidemiology and guidelines
 
-## 1. Disease Overview & Epidemiology
+1. Merikangas KR et al. **Lifetime and 12-month prevalence of bipolar spectrum disorder in the National Comorbidity Survey replication.** *Arch Gen Psychiatry* 2007. <https://pubmed.ncbi.nlm.nih.gov/17485606/> — prevalence
 
-1. Merikangas KR et al. **Lifetime and 12-month prevalence of bipolar spectrum disorder in the National Comorbidity Survey Replication.** *Arch Gen Psychiatry* 2007;64(5):543–552. <https://pubmed.ncbi.nlm.nih.gov/17485606/>
+2. Grande I et al. **Bipolar disorder.** *Lancet* 2016. <https://pubmed.ncbi.nlm.nih.gov/26388529/> — clinical overview
 
-2. Ferrari AJ et al. **Burden of depressive disorders by country, sex, age, and year: findings from the Global Burden of Disease Study 2010.** *PLoS Med* 2013;10(11):e1001547. <https://pubmed.ncbi.nlm.nih.gov/24223526/>
+3. Yatham LN et al. **Canadian Network for Mood and Anxiety Treatments (CANMAT) and International Society for Bipolar Disorders (ISBD) 2018 guidelines for the management of patients with bipolar disorder.** *Bipolar Disord* 2018. <https://pubmed.ncbi.nlm.nih.gov/29536616/> — CANMAT/ISBD 2018 guideline: drug choice in scenarios
 
-3. Grande I et al. **Bipolar disorder.** *Lancet* 2016;387(10027):1561–1572. <https://pubmed.ncbi.nlm.nih.gov/26388529/>
+4. Goodwin GM et al. **Evidence-based guidelines for treating bipolar disorder: Revised third edition recommendations from the British Association for Psychopharmacology.** *J Psychopharmacol* 2016. <https://pubmed.ncbi.nlm.nih.gov/26979387/> — BAP guideline
 
-4. Yatham LN et al. **Canadian Network for Mood and Anxiety Treatments (CANMAT) and International Society for Bipolar Disorders (ISBD) 2018 guidelines for the management of patients with bipolar disorder.** *Bipolar Disord* 2018;20(2):97–170. <https://pubmed.ncbi.nlm.nih.gov/29536616/>
+5. Ferrari AJ et al. **Burden of depressive disorders by country, sex, age, and year: findings from the global burden of disease study 2010.** *PLoS Med* 2013. <https://pubmed.ncbi.nlm.nih.gov/24223526/> — burden context
 
----
+## 2. Natural history (episode duration, recurrence)
 
-## 2. Neurobiology & Pathophysiology
+6. Solomon DA et al. **Longitudinal course of bipolar I disorder: duration of mood episodes.** *Arch Gen Psychiatry* 2010. <https://pubmed.ncbi.nlm.nih.gov/20368510/> — median episode 13 weeks; mania recovers faster than depression (H7-H9)
 
-5. Goodwin GM et al. **Evidence-based guidelines for treating bipolar disorder: Revised third edition.** *J Psychopharmacol* 2016;30(6):495–553. <https://pubmed.ncbi.nlm.nih.gov/27177384/>
+7. Frank E et al. **Two-year outcomes for interpersonal and social rhythm therapy in individuals with bipolar I disorder.** *Arch Gen Psychiatry* 2005. <https://pubmed.ncbi.nlm.nih.gov/16143731/> — recurrence under social-rhythm therapy (circadian rationale)
 
-6. Manji HK, Quiroz JA, Payne JL. **The underlying neurobiology of bipolar disorder.** *World Psychiatry* 2003;2(3):136–146. <https://pubmed.ncbi.nlm.nih.gov/16946919/>
+## 3. Neurobiology and genetics
 
-7. Craddock N, Sklar P. **Genetics of bipolar disorder.** *Lancet* 2013;381(9878):1654–1662. <https://pubmed.ncbi.nlm.nih.gov/23663951/>
+8. Manji HK et al. **The underlying neurobiology of bipolar disorder.** *World Psychiatry* 2003. <https://pubmed.ncbi.nlm.nih.gov/16946919/> — multi-system neurobiology underlying the map
 
-8. Nestler EJ, Carlezon WA Jr. **The mesolimbic dopamine reward circuit in depression.** *Biol Psychiatry* 2006;59(12):1151–1159. <https://pubmed.ncbi.nlm.nih.gov/16566899/>
+9. Craddock N et al. **Genetics of bipolar disorder.** *Lancet* 2013. <https://pubmed.ncbi.nlm.nih.gov/23663951/> — genetics cluster of the map
 
-9. Benes FM. **Amygdalocortical circuitry in schizophrenia: from circuits to molecules.** *Neuropsychopharmacology* 2010;35(1):239–257. <https://pubmed.ncbi.nlm.nih.gov/19890261/>
+10. Lichtenstein P et al. **Common genetic determinants of schizophrenia and bipolar disorder in Swedish families: a population-based study.** *Lancet* 2009. <https://pubmed.ncbi.nlm.nih.gov/19150704/> — shared genetic liability
 
----
+11. Psychiatric GWAS Consortium Bipolar Disorder Working Group. **Large-scale genome-wide association analysis of bipolar disorder identifies a new susceptibility locus near ODZ4.** *Nat Genet* 2011. <https://pubmed.ncbi.nlm.nih.gov/21926972/> — GWAS risk loci (CACNA1C, ODZ4)
 
-## 3. Signal Transduction: GSK-3β, PKC, and cAMP Pathways
+12. Nestler EJ et al. **The mesolimbic dopamine reward circuit in depression.** *Biol Psychiatry* 2006. <https://pubmed.ncbi.nlm.nih.gov/16566899/> — mesolimbic dopamine circuit
 
-10. Jope RS, Johnson GV. **The glamour and gloom of glycogen synthase kinase-3.** *Trends Biochem Sci* 2004;29(2):95–102. <https://pubmed.ncbi.nlm.nih.gov/15102436/>
+## 4. Signal transduction: GSK-3b, PKC, ERK
 
-11. Ryves WJ, Harwood AJ. **Lithium inhibits glycogen synthase kinase-3 by competition for magnesium.** *Biochem Biophys Res Commun* 2001;280(3):720–725. <https://pubmed.ncbi.nlm.nih.gov/11162580/>
+13. Klein PS et al. **A molecular mechanism for the effect of lithium on development.** *Proc Natl Acad Sci U S A* 1996. <https://pubmed.ncbi.nlm.nih.gov/8710892/> — lithium inhibits GSK-3b (GSK module)
 
-12. Bebchuk JM et al. **A preliminary investigation of a protein kinase C inhibitor in the treatment of acute mania.** *Arch Gen Psychiatry* 2000;57(1):95–97. <https://pubmed.ncbi.nlm.nih.gov/10632237/>
+14. Ryves WJ et al. **Lithium inhibits glycogen synthase kinase-3 by competition for magnesium.** *Biochem Biophys Res Commun* 2001. <https://pubmed.ncbi.nlm.nih.gov/11162580/> — lithium competes with Mg2+ at GSK-3b
 
-13. Einat H et al. **The role of the extracellular signal-regulated kinase signaling pathway in mood modulation.** *J Neurosci* 2003;23(19):7311–7316. <https://pubmed.ncbi.nlm.nih.gov/12917362/>
+15. Jope RS et al. **The glamour and gloom of glycogen synthase kinase-3.** *Trends Biochem Sci* 2004. <https://pubmed.ncbi.nlm.nih.gov/15102436/> — GSK-3 biology
 
----
+16. Manji HK et al. **Ziskind-Somerfeld Research Award. Protein kinase C signaling in the brain: molecular transduction of mood stabilization in the treatment of manic-depressive illness.** *Biol Psychiatry* 1999. <https://pubmed.ncbi.nlm.nih.gov/10578449/> — PKC/MARCKS as shared target of lithium and valproate (PKC module)
 
-## 4. Neuroplasticity & BDNF
+17. Bebchuk JM et al. **A preliminary investigation of a protein kinase C inhibitor in the treatment of acute mania.** *Arch Gen Psychiatry* 2000. <https://pubmed.ncbi.nlm.nih.gov/10632242/> — PKC inhibitor tamoxifen is antimanic (PKC -> mania link)
 
-14. Castrén E, Rantamäki T. **The role of BDNF and its receptors in depression and antidepressant drug action: Reactivation of developmental plasticity.** *Dev Neurobiol* 2010;70(5):289–297. <https://pubmed.ncbi.nlm.nih.gov/20186710/>
+18. Einat H et al. **The role of the extracellular signal-regulated kinase signaling pathway in mood modulation.** *J Neurosci* 2003. <https://pubmed.ncbi.nlm.nih.gov/12917364/> — ERK pathway in mood modulation
 
-15. Duman RS, Monteggia LM. **A neurotrophic model for stress-related mood disorders.** *Biol Psychiatry* 2006;59(12):1116–1127. <https://pubmed.ncbi.nlm.nih.gov/16697040/>
+19. Einat H et al. **Possible involvement of the ERK signaling cascade in bipolar disorder: behavioral leads from the study of mutant mice.** *Drug News Perspect* 2003. <https://pubmed.ncbi.nlm.nih.gov/14668941/> — ERK cascade in bipolar disorder
 
-16. Frey BN et al. **Lithium increases BDNF expression in rat prefrontal cortex via ERK1/2 pathway.** *J Psychiatr Res* 2007;41(12):1002–1009. <https://pubmed.ncbi.nlm.nih.gov/17118397/>
+## 5. Neuroplasticity and BDNF
 
-17. Grande I et al. **Reduced BDNF serum levels during acute manic episodes: a meta-analysis.** *Acta Psychiatr Scand* 2012;125(6):485–491. <https://pubmed.ncbi.nlm.nih.gov/22280056/>
+20. Fernandes BS et al. **Peripheral brain-derived neurotrophic factor (BDNF) as a biomarker in bipolar disorder: a meta-analysis of 52 studies.** *BMC Med* 2015. <https://pubmed.ncbi.nlm.nih.gov/26621529/> — BDNF reduced in mania (g -0.57) and depression (g -0.93), normal in euthymia (H20)
 
----
+21. Fukumoto T et al. **Chronic lithium treatment increases the expression of brain-derived neurotrophic factor in the rat brain.** *Psychopharmacology (Berl)* 2001. <https://pubmed.ncbi.nlm.nih.gov/11685390/> — chronic lithium raises brain BDNF (GSK -> BDNF link)
 
-## 5. Neuroinflammation & HPA Axis
+22. Castrén E et al. **The role of BDNF and its receptors in depression and antidepressant drug action: Reactivation of developmental plasticity.** *Dev Neurobiol* 2010. <https://pubmed.ncbi.nlm.nih.gov/20186711/> — BDNF and antidepressant action
 
-18. Goldsmith DR et al. **A meta-analysis of blood cytokine network alterations in psychiatric patients: comparisons between schizophrenia, bipolar disorder and depression.** *Mol Psychiatry* 2016;21(12):1696–1709. <https://pubmed.ncbi.nlm.nih.gov/26903267/>
+23. Duman RS et al. **A neurotrophic model for stress-related mood disorders.** *Biol Psychiatry* 2006. <https://pubmed.ncbi.nlm.nih.gov/16631126/> — neurotrophic model of mood disorders
 
-19. Munkholm K, Brauner JV, Kessing LV. **Cytokines in bipolar disorder vs. healthy control subjects: a systematic review and meta-analysis.** *J Psychiatr Res* 2013;47(9):1119–1133. <https://pubmed.ncbi.nlm.nih.gov/23735190/>
+## 6. Neuroinflammation and HPA axis
 
-20. Daban C et al. **Hypothalamic-pituitary-adrenal axis and bipolar disorder.** *Psychiatr Clin North Am* 2005;28(2):469–480. <https://pubmed.ncbi.nlm.nih.gov/15939125/>
+24. Modabbernia A et al. **Cytokine alterations in bipolar disorder: a meta-analysis of 30 studies.** *Biol Psychiatry* 2013. <https://pubmed.ncbi.nlm.nih.gov/23419545/> — cytokines elevated in mania and depression (IL-6 module)
 
-21. Grassi-Oliveira R et al. **Inflammatory cytokines in patients with childhood maltreatment and bipolar disorder.** *J Affect Disord* 2012;136(1–2):112–116. <https://pubmed.ncbi.nlm.nih.gov/21903273/>
+25. Munkholm K et al. **Cytokines in bipolar disorder: a systematic review and meta-analysis.** *J Affect Disord* 2013. <https://pubmed.ncbi.nlm.nih.gov/22749156/> — cytokine meta-analysis
 
----
+26. Goldsmith DR et al. **A meta-analysis of blood cytokine network alterations in psychiatric patients: comparisons between schizophrenia, bipolar disorder and depression.** *Mol Psychiatry* 2016. <https://pubmed.ncbi.nlm.nih.gov/26903267/> — cytokine network across psychiatric disorders
 
-## 6. Ion Channels & Circadian Biology
+27. Belvederi Murri M et al. **The HPA axis in bipolar disorder: Systematic review and meta-analysis.** *Psychoneuroendocrinology* 2016. <https://pubmed.ncbi.nlm.nih.gov/26547798/> — HPA axis hyperactivity in bipolar disorder (cortisol module)
 
-22. Ferrier D, Lavergne E. **Voltage-gated sodium channels and mood stabilisers.** *CNS Drugs* 2006;20(2):87–105.
+## 7. Circadian system
 
-23. Berson DM, Dunn FA, Takao M. **Phototransduction by retinal ganglion cells that set the circadian clock.** *Science* 2002;295(5557):1070–1073. <https://pubmed.ncbi.nlm.nih.gov/11834835/>
+28. Berson DM et al. **Phototransduction by retinal ganglion cells that set the circadian clock.** *Science* 2002. <https://pubmed.ncbi.nlm.nih.gov/11834835/> — retinal input to the SCN clock
 
-24. Frank E et al. **Two-year outcomes for interpersonal and social rhythm therapy in individuals with bipolar I disorder.** *Arch Gen Psychiatry* 2005;62(9):996–1004. <https://pubmed.ncbi.nlm.nih.gov/16143731/>
+29. Roybal K et al. **Mania-like behavior induced by disruption of CLOCK.** *Proc Natl Acad Sci U S A* 2007. <https://pubmed.ncbi.nlm.nih.gov/17379666/> — CLOCK disruption produces mania-like behaviour, reversed by lithium
 
-25. McCarthy MJ et al. **Genetic disruption of the circadian clock gene CLOCK in bipolar disorder.** *Bipolar Disord* 2012;14(7):727–734. <https://pubmed.ncbi.nlm.nih.gov/23174128/>
+30. McCarthy MJ et al. **Genetic and clinical factors predict lithium's effects on PER2 gene expression rhythms in cells from bipolar disorder patients.** *Transl Psychiatry* 2013. <https://pubmed.ncbi.nlm.nih.gov/24150227/> — lithium lengthens period / changes PER2 rhythm in patient cells (S8)
 
----
+## 8. Lithium: PK, efficacy and safety
 
-## 7. Lithium Pharmacokinetics & Pharmacodynamics
+31. Grandjean EM et al. **Lithium: updated human knowledge using an evidence-based approach. Part II: Clinical pharmacology and therapeutic monitoring.** *CNS Drugs* 2009. <https://pubmed.ncbi.nlm.nih.gov/19374461/> — lithium PK: t1/2 18-36 h, renal handling (P1-P3)
 
-26. Finley PR et al. **Lithium pharmacokinetics: current status.** *J Clin Pharmacol* 1995;35(1):32–35. <https://pubmed.ncbi.nlm.nih.gov/7751418/>
+32. Sproule B. **Lithium in bipolar disorder: can drug concentrations predict therapeutic effect?** *Clin Pharmacokinet* 2002. <https://pubmed.ncbi.nlm.nih.gov/12126457/> — concentration-effect for lithium
 
-27. Sproule B. **Lithium in bipolar disorder: can drug concentrations predict therapeutic effect?** *Clin Pharmacokinet* 2002;41(9):639–660. <https://pubmed.ncbi.nlm.nih.gov/12126455/>
+33. Geddes JR et al. **Long-term lithium therapy for bipolar disorder: systematic review and meta-analysis of randomized controlled trials.** *Am J Psychiatry* 2004. <https://pubmed.ncbi.nlm.nih.gov/14754766/> — maintenance RR 0.65 any, 0.62 mania, 0.72 depression (C9, C10, H10)
 
-28. Cipriani A et al. **Comparative efficacy and acceptability of antimanic drugs in acute mania: a multiple-treatments meta-analysis.** *Lancet* 2011;378(9799):1306–1315. <https://pubmed.ncbi.nlm.nih.gov/21851976/>
+34. McKnight RF et al. **Lithium toxicity profile: a systematic review and meta-analysis.** *Lancet* 2012. <https://pubmed.ncbi.nlm.nih.gov/22265699/> — renal, thyroid and weight toxicity
 
----
+35. Cipriani A et al. **Lithium in the prevention of suicide in mood disorders: updated systematic review and meta-analysis.** *BMJ* 2013. <https://pubmed.ncbi.nlm.nih.gov/23814104/> — anti-suicide effect
 
-## 8. Valproate Pharmacology
+## 9. Valproate
 
-29. Perucca E. **Pharmacological and therapeutic properties of valproate: a summary after 35 years of clinical experience.** *CNS Drugs* 2002;16(10):695–714. <https://pubmed.ncbi.nlm.nih.gov/12269858/>
+36. Perucca E. **Pharmacological and therapeutic properties of valproate: a summary after 35 years of clinical experience.** *CNS Drugs* 2002. <https://pubmed.ncbi.nlm.nih.gov/12269862/> — PK and binding: t1/2 9-16 h, free fraction rises with concentration (P4-P7)
 
-30. Bowden CL et al. **A randomized, placebo-controlled 12-month trial of divalproex and lithium in treatment of outpatients with bipolar I disorder.** *Arch Gen Psychiatry* 2000;57(5):481–489. <https://pubmed.ncbi.nlm.nih.gov/10807488/>
+37. Allen MH et al. **Linear relationship of valproate serum concentration to response and optimal serum levels for acute mania.** *Am J Psychiatry* 2006. <https://pubmed.ncbi.nlm.nih.gov/16449481/> — linear level-response, best above 94 ug/mL (H19)
 
----
+38. Bowden CL et al. **A randomized, placebo-controlled 12-month trial of divalproex and lithium in treatment of outpatients with bipolar I disorder. Divalproex Maintenance Study Group.** *Arch Gen Psychiatry* 2000. <https://pubmed.ncbi.nlm.nih.gov/10807488/> — 12-month divalproex vs lithium vs placebo maintenance
 
-## 9. Quetiapine & Atypical Antipsychotics
+## 10. Quetiapine and receptor occupancy
 
-31. DeVane CL, Nemeroff CB. **Clinical pharmacokinetics of quetiapine: an atypical antipsychotic.** *Clin Pharmacokinet* 2001;40(7):509–522. <https://pubmed.ncbi.nlm.nih.gov/11510626/>
+39. DeVane CL et al. **Clinical pharmacokinetics of quetiapine: an atypical antipsychotic.** *Clin Pharmacokinet* 2001. <https://pubmed.ncbi.nlm.nih.gov/11510628/> — quetiapine PK: t1/2 ~6-7 h, tmax 1-2 h (P8, P9)
 
-32. Calabrese JR et al. **A randomized, double-blind, placebo-controlled trial of quetiapine in the treatment of bipolar I or II depression.** *Am J Psychiatry* 2005;162(7):1351–1360. <https://pubmed.ncbi.nlm.nih.gov/15994719/>
+40. Kapur S et al. **A positron emission tomography study of quetiapine in schizophrenia: a preliminary finding of an antipsychotic effect with only transiently high dopamine D2 receptor occupancy.** *Arch Gen Psychiatry* 2000. <https://pubmed.ncbi.nlm.nih.gov/10839333/> — transient D2 occupancy 58-64 % at 2-3 h, 0-27 % at 12 h (P10, P11)
 
-33. Young AH et al. **A double-blind, placebo-controlled study of quetiapine and lithium monotherapy in adults in the acute phase of bipolar depression (EMBOLDEN I).** *J Clin Psychiatry* 2010;71(2):150–162. <https://pubmed.ncbi.nlm.nih.gov/20122369/>
+41. Gefvert O et al. **D(2) and 5HT(2A) receptor occupancy of different doses of quetiapine in schizophrenia: a PET study.** *Eur Neuropsychopharmacol* 2001. <https://pubmed.ncbi.nlm.nih.gov/11313155/> — D2 and 5-HT2A occupancy by dose (H6 discussion)
 
----
+42. Nyberg S et al. **Norepinephrine transporter occupancy in the human brain after oral administration of quetiapine XR.** *Int J Neuropsychopharmacol* 2013. <https://pubmed.ncbi.nlm.nih.gov/23809226/> — NET occupancy by norquetiapine (NET module)
 
-## 10. Lamotrigine
+## 11. Lamotrigine
 
-34. Calabrese JR et al. **A double-blind placebo-controlled study of lamotrigine monotherapy in outpatients with bipolar I depression.** *J Clin Psychiatry* 1999;60(2):79–88. <https://pubmed.ncbi.nlm.nih.gov/10084633/>
+43. Rambeck B et al. **Lamotrigine clinical pharmacokinetics.** *Clin Pharmacokinet* 1993. <https://pubmed.ncbi.nlm.nih.gov/8119045/> — LTG PK, t1/2 and VPA interaction (P12-P14)
 
-35. Doose DR et al. **Pharmacokinetics of lamotrigine in pediatric patients.** *Epilepsy Res* 2003;53(1–2):11–23.
+44. Yuen AW et al. **Sodium valproate acutely inhibits lamotrigine metabolism.** *Br J Clin Pharmacol* 1992. <https://pubmed.ncbi.nlm.nih.gov/1524964/> — valproate inhibits lamotrigine glucuronidation (P14)
 
----
+45. Ketter TA et al. **Potential mechanisms of action of lamotrigine in the treatment of bipolar disorders.** *J Clin Psychopharmacol* 2003. <https://pubmed.ncbi.nlm.nih.gov/14520126/> — mechanisms: sodium-channel block, glutamate release (GLU module)
 
-## 11. Combination Therapies & Maintenance
+46. Geddes JR et al. **Lamotrigine for treatment of bipolar depression: independent meta-analysis and meta-regression of individual patient data from five randomised trials.** *Br J Psychiatry* 2009. <https://pubmed.ncbi.nlm.nih.gov/19118318/> — IPD meta-analysis of acute bipolar depression (C8)
 
-36. Geddes JR et al. **Lithium plus valproate combination therapy versus monotherapy for relapse prevention in bipolar I disorder (BALANCE).** *Lancet* 2010;375(9712):385–395. <https://pubmed.ncbi.nlm.nih.gov/20092882/>
+47. Calabrese JR et al. **A double-blind placebo-controlled study of lamotrigine monotherapy in outpatients with bipolar I depression. Lamictal 602 Study Group.** *J Clin Psychiatry* 1999. <https://pubmed.ncbi.nlm.nih.gov/10084633/> — lamotrigine monotherapy in bipolar depression
 
-37. Geddes JR et al. **Comparative efficacy and safety of second-generation antipsychotics in bipolar depression: a network meta-analysis.** *Lancet Psychiatry* 2016;3(12):1138–1151. <https://pubmed.ncbi.nlm.nih.gov/27769613/>
+## 12. Acute mania trials (calibration)
 
-38. Bowden CL et al. **Efficacy of divalproex vs lithium and placebo in the treatment of mania.** *JAMA* 1994;271(12):918–924. <https://pubmed.ncbi.nlm.nih.gov/8120960/>
+48. Bowden CL et al. **A randomized, double-blind, placebo-controlled efficacy and safety study of quetiapine or lithium as monotherapy for mania in bipolar disorder.** *J Clin Psychiatry* 2005. <https://pubmed.ncbi.nlm.nih.gov/15669897/> — quetiapine and lithium vs placebo: day 7/21/84 YMRS (C1-C3, H1-H4)
 
----
+49. Bowden CL et al. **Efficacy of divalproex vs lithium and placebo in the treatment of mania. The Depakote Mania Study Group.** *JAMA* 1994. <https://pubmed.ncbi.nlm.nih.gov/8120960/> — divalproex = lithium > placebo (C4)
 
-## 12. Biomarkers & Precision Medicine
+50. Sachs G et al. **Quetiapine with lithium or divalproex for the treatment of bipolar mania: a randomized, double-blind, placebo-controlled study.** *Bipolar Disord* 2004. <https://pubmed.ncbi.nlm.nih.gov/15117400/> — quetiapine added to lithium/divalproex (H5)
 
-39. Bousman CA, Hopwood M. **Commercial pharmacogenetic-based decision-support tools in psychiatry.** *Lancet Psychiatry* 2016;3(6):585–590. <https://pubmed.ncbi.nlm.nih.gov/27133543/>
+51. Cipriani A et al. **Comparative efficacy and acceptability of antimanic drugs in acute mania: a multiple-treatments meta-analysis.** *Lancet* 2011. <https://pubmed.ncbi.nlm.nih.gov/21851976/> — multiple-treatments meta-analysis of antimanic drugs
 
-40. Lichtenstein P et al. **Common genetic determinants of schizophrenia and bipolar disorder in Swedish families: a population-based study.** *Lancet* 2009;373(9659):234–239. <https://pubmed.ncbi.nlm.nih.gov/19150704/>
+## 13. Acute bipolar depression trials (calibration)
 
-41. Sklar P et al. **Large-scale genome-wide association analysis of bipolar disorder identifies a new susceptibility locus near ODZ4.** *Nat Genet* 2011;43(10):977–983. <https://pubmed.ncbi.nlm.nih.gov/21926972/>
+52. Calabrese JR et al. **A randomized, double-blind, placebo-controlled trial of quetiapine in the treatment of bipolar I or II depression.** *Am J Psychiatry* 2005. <https://pubmed.ncbi.nlm.nih.gov/15994719/> — BOLDER I: quetiapine 300/600 vs placebo (C5, C6, H6)
 
----
+53. Young AH et al. **A double-blind, placebo-controlled study of quetiapine and lithium monotherapy in adults in the acute phase of bipolar depression (EMBOLDEN I).** *J Clin Psychiatry* 2010. <https://pubmed.ncbi.nlm.nih.gov/20122369/> — EMBOLDEN I: quetiapine and lithium vs placebo (C5-C7, H6)
 
-## 13. QSP / Computational Modeling
+54. Selle V et al. **Treatments for acute bipolar depression: meta-analyses of placebo-controlled, monotherapy trials of anticonvulsants, lithium and antipsychotics.** *Pharmacopsychiatry* 2014. <https://pubmed.ncbi.nlm.nih.gov/24549862/> — meta-analysis of monotherapy trials in bipolar depression
 
-42. Gadkar K et al. **A six-stage workflow for robust application of systems pharmacology.** *CPT Pharmacometrics Syst Pharmacol* 2016;5(5):235–249. <https://pubmed.ncbi.nlm.nih.gov/27299813/>
+55. Goldberg JF et al. **Adjunctive antidepressant use and symptomatic recovery among bipolar depressed patients with concomitant manic symptoms: findings from the STEP-BD.** *Am J Psychiatry* 2007. <https://pubmed.ncbi.nlm.nih.gov/17728419/> — adjunctive antidepressants do not add benefit (STEP-BD)
 
-43. Zhang XY et al. **A mathematical model of the effects of mood stabilizers on neural activity underlying bipolar disorder.** *J Theor Biol* 2013;337:1–11.
+## 14. Maintenance trials (validation)
 
-44. Bhattacharya A et al. **Toward a systems biology approach to neuropsychiatric disease.** *Neuropsychopharmacology* 2010;35(1):185–197.
+56. Goodwin GM et al. **A pooled analysis of 2 placebo-controlled 18-month trials of lamotrigine and lithium maintenance in bipolar I disorder.** *J Clin Psychiatry* 2004. <https://pubmed.ncbi.nlm.nih.gov/15096085/> — lamotrigine and lithium vs placebo, 18 months (C11, H17, H18, F1)
 
----
+57. BALANCE investigators and collaborators et al. **Lithium plus valproate combination therapy versus monotherapy for relapse prevention in bipolar I disorder (BALANCE): a randomised open-label trial.** *Lancet* 2010. <https://pubmed.ncbi.nlm.nih.gov/20092882/> — BALANCE: lithium, valproate, combination (H11-H13)
 
-## 14. Gut-Brain Axis & Metabolic Effects
+58. Vieta E et al. **Efficacy and safety of quetiapine in combination with lithium or divalproex for maintenance of patients with bipolar I disorder (international trial 126).** *J Affect Disord* 2008. <https://pubmed.ncbi.nlm.nih.gov/18579216/> — Trial 126: quetiapine added to lithium/divalproex (H14, H21)
 
-45. Dinan TG, Borre YE, Cryan JF. **Genomics of schizophrenia: time to consider the gut microbiome?** *Mol Psychiatry* 2014;19(12):1252–1257. <https://pubmed.ncbi.nlm.nih.gov/25092244/>
+59. Weisler RH et al. **Continuation of quetiapine versus switching to placebo or lithium for maintenance treatment of bipolar I disorder (Trial 144: a randomized controlled study).** *J Clin Psychiatry* 2011. <https://pubmed.ncbi.nlm.nih.gov/22054050/> — Trial 144: quetiapine vs lithium vs placebo (H15, H16, H22)
 
-46. McIntyre RS et al. **Bipolar disorder and metabolic syndrome: an international perspective.** *J Affect Disord* 2010;126(3):366–387. <https://pubmed.ncbi.nlm.nih.gov/20303590/>
+## 15. Comorbidity, biomarkers and modelling
 
----
+60. McIntyre RS et al. **Bipolar disorder and metabolic syndrome: an international perspective.** *J Affect Disord* 2010. <https://pubmed.ncbi.nlm.nih.gov/20541810/> — metabolic syndrome in bipolar disorder (weight module)
 
-> *All PubMed links were verified as of June 2026. For research use only.*
+61. Bousman CA et al. **Commercial pharmacogenetic-based decision-support tools in psychiatry.** *Lancet Psychiatry* 2016. <https://pubmed.ncbi.nlm.nih.gov/27133546/> — pharmacogenetic decision-support tools
+
+62. Gadkar K et al. **A Six-Stage Workflow for Robust Application of Systems Pharmacology.** *CPT Pharmacometrics Syst Pharmacol* 2016. <https://pubmed.ncbi.nlm.nih.gov/27299936/> — six-stage QSP workflow followed in this rebuild
+
+Total: 62 references, all PMIDs verified against PubMed on 2026-12-13.
