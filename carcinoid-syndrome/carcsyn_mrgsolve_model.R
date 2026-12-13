@@ -1,418 +1,415 @@
-# =====================================================================
-# Carcinoid Syndrome (Functional Midgut NET) — QSP / mrgsolve model
-# Author: CCR / Claude Code Routine (QSP Disease Model Library)
-# Date  : 2026-06-30
-#
-# Scope :
-#   • Tryptophan → 5-HTP (TPH1) → 5-HT → 5-HIAA pathway with platelet pool
-#   • Tumor burden (hepatic) driving systemic spill of 5-HT, tachykinins,
-#     kallikrein/bradykinin (lumped), histamine (foregut subtype)
-#   • SSTR2/5 binding for octreotide LAR, lanreotide autogel, pasireotide
-#   • TPH1 inhibition by telotristat (active metabolite LP-778902)
-#   • mTORC1 inhibition by everolimus; VEGFR-TKI generic (sunitinib /
-#     surufatinib / cabozantinib) lumped to tumor-growth Hill
-#   • ¹⁷⁷Lu-DOTATATE (PRRT) — SSTR2-mediated cell-kill of tumor
-#   • IFN-α-2b — antiproliferative + anti-angiogenic
-#   • Hepatic artery embolization (HAE) — instantaneous tumor mass step
-#   • Symptomatic dynamics: flushing episodes, bowel movements/day,
-#     bronchospasm index, NT-proBNP from valvular fibrosis (5-HT2B/TGF-β)
-#   • Carcinoid heart disease (CHD) progression via TGF-β/CTGF-driven
-#     valve collagen
-#
-# Compartments / states (≥ 20 ODE):
-#   1  GUT_OCT    Octreotide LAR depot (zero-order release)
-#   2  CENT_OCT   Octreotide central
-#   3  PER_OCT    Octreotide peripheral
-#   4  GUT_LAN    Lanreotide autogel depot
-#   5  CENT_LAN   Lanreotide central
-#   6  GUT_PASIR  Pasireotide LAR depot
-#   7  CENT_PASIR Pasireotide central
-#   8  GUT_TEL    Telotristat ethyl gut depot
-#   9  CENT_TEL   Telotristat active metabolite plasma
-#  10  GUT_EVE    Everolimus depot
-#  11  CENT_EVE   Everolimus plasma
-#  12  GUT_TKI    VEGFR-TKI generic depot
-#  13  CENT_TKI   VEGFR-TKI plasma
-#  14  CENT_IFN   IFN-α central
-#  15  PRRT_AMT   ¹⁷⁷Lu-DOTATATE tumor-delivered activity
-#  16  TUMOR      Hepatic tumor burden (g)
-#  17  TPH1       Functional TPH1 (% of baseline)
-#  18  HTP        5-HTP intratumoral
-#  19  SER_T      Tumor intracellular 5-HT
-#  20  SER_P      Plasma free 5-HT (nmol/L)
-#  21  SER_PLT    Whole-blood platelet 5-HT (ng/mL)
-#  22  HIAA_U     Urinary 24-h 5-HIAA (mg/24h)
-#  23  TGFb       Plasma TGF-β1 (signal)
-#  24  VALVE      Valve collagen / Hassan-equivalent score
-#  25  NTproBNP   NT-proBNP (pg/mL)
-#  26  BM         Bowel movements / day (rolling)
-#  27  FLUSH      Flushing episodes / day
-#
-# References calibrated against:
-#   • Telotristat 250 mg TID — TELESTAR / TELECAST (Kulke 2017,2019)
-#   • Octreotide LAR PK — Astrup 2002 / Lamberts 2000 / PROMID 2009
-#   • Lanreotide autogel — CLARINET (Caplin 2014)
-#   • Pasireotide LAR — Bergsland 2014
-#   • Everolimus — RADIANT-4 (Yao 2016)
-#   • PRRT — NETTER-1 (Strosberg 2017) / NETTER-2 (Singh 2024)
-#   • IFN-α NET — SWOG / Faiss 2003
-#   • Carcinoid heart disease echo progression — Møller 2003 / Bhattacharyya 2011
-# =====================================================================
+## =============================================================================
+## Carcinoid Syndrome (functional well-differentiated midgut NET with liver
+## metastases) — mrgsolve QSP model v2.0
+## 카르시노이드 증후군 (간전이 동반 기능성 중장 신경내분비종양) QSP 모델 v2.0
+##
+## v1 (2026-06-30, CCR) compiled but: untreated tumour grew 300 -> 1,989 g in
+## one year (doubling ~2 months; midgut NETs double over years), platelet 5-HT
+## climbed to 262,000 ng/mL (linear, unsaturable uptake), somatostatin
+## analogues (SSA) occupied 54-77 % of SSTR2 yet changed neither 5-HIAA nor
+## bowel movements (blocked release simply accumulated in a store with no
+## other exit), telotristat, everolimus and the TKI were 1000x under-exposed
+## (mg/L read as ng/mL), PRRT killed ~4 g of tumour, the 500 ug octreotide
+## crisis bolus was dosed as 500 mg, and the scenario runner crashed on
+## unsorted event tables. v2 (2026-12-13) is a rebuild; see
+## carcsyn_validation_report.md.
+##
+## TIME UNIT: hour.  Drug amounts in mg (PRRT in GBq), concentrations in ng/mL.
+## 5-HT pathway amounts in umol; read-outs: urinary 5-HIAA (mg/24 h), plasma
+## free 5-HT (nmol/L), whole-blood 5-HT (ng/mL), plasma 5-HIAA (nmol/L),
+## tryptophan (umol/L), neurokinin A (pg/mL), chromogranin A (ng/mL),
+## NT-proBNP (pg/mL).  VALVE is a 0-1 right-heart valve fibrosis score
+## (0.3 ~ moderate TR, 0.6 ~ severe TR).
+##
+## Parameter tags: [LIT] literature value · [FIT Cn] fitted in carcsyn_trials.R
+## to calibration target Cn · [ASSUMED] structural assumption, not calibrated.
+## =============================================================================
 
 suppressPackageStartupMessages({
   library(mrgsolve)
   library(dplyr)
-  library(tibble)
-  library(ggplot2)
 })
 
 carcsyn_code <- '
 $PROB
-# Carcinoid Syndrome QSP — functional midgut NET
-# 27-state ODE model with SSA, TPH1i, PRRT, mTORi, TKI, IFN-α
+Carcinoid syndrome QSP model v2.0 (hours). 19 PK/effect + 15 disease ODE states.
 
 $PARAM @annotated
-// ------------ Octreotide LAR PK (Astrup 2002; depot zero-order)
-KA_OCT     :  0.012     : Octreotide LAR depot release rate (1/h)
-CL_OCT     :  10.5      : Octreotide CL (L/h)
-V_OCT      :  21.0      : Octreotide central V (L)
-Q_OCT      :   4.0      : Inter-compartmental clearance (L/h)
-VP_OCT     :  15.0      : Peripheral V (L)
-KD_OCT_S2  :   0.40     : Octreotide Kd at SSTR2 (nmol/L)
-// ------------ Lanreotide autogel
-KA_LAN     :  0.010     : Lanreotide release (1/h)
-CL_LAN     :   9.0      : Lanreotide CL (L/h)
-V_LAN      :  18.0      : Lanreotide V (L)
-KD_LAN_S2  :   0.50     : Lanreotide Kd at SSTR2 (nmol/L)
-// ------------ Pasireotide LAR (pan-SSTR)
-KA_PAS     :  0.014     : Pasireotide release (1/h)
-CL_PAS     :   8.5      : Pasireotide CL (L/h)
-V_PAS      :  25.0      : Pasireotide V (L)
-KD_PAS_S5  :   0.40     : Pasireotide Kd at SSTR5 (nmol/L)
-// ------------ Telotristat (LP-778902 active metabolite)
-KA_TEL     :   0.90     : Telotristat absorption (1/h)
-CL_TEL     :  35.0      : Telotristat met CL (L/h)
-V_TEL      : 110.0      : Telotristat met V (L)
-F_TEL      :   0.70     : Bioavailability (LP-778902 formation)
-IC50_TPH1  :   8.0      : LP-778902 IC50 for TPH1 (ng/mL)
-GAMMA_TPH1 :   1.3      : Hill on TPH1 inhibition
-// ------------ Everolimus
-KA_EVE     :   2.5      : Everolimus absorption (1/h)
-CL_EVE     :  18.0      : Everolimus CL (L/h)
-V_EVE      : 195.0      : Everolimus V (L)
-IC50_MTOR  :   12.0     : Everolimus IC50 on tumor growth (ng/mL)
-// ------------ VEGFR-TKI (sunitinib/surufatinib/cabozantinib lumped)
-KA_TKI     :   0.8      : TKI absorption (1/h)
-CL_TKI     :  37.0      : TKI CL (L/h)
-V_TKI      : 1500.0     : TKI V (L)
-IC50_VEGF  :   60.0     : TKI IC50 on tumor angiogenesis (ng/mL)
-// ------------ IFN-α-2b
-CL_IFN     :   8.0      : IFN-α CL (L/h)
-V_IFN      :  15.0      : IFN-α V (L)
-EFF_IFN50  :   2.0      : IFN-α effect EC50 (IU/mL)
-// ------------ Tumor biology
-KGROW      : 0.00080    : Net tumor growth rate (1/h)
-TUMAX      : 2000.0     : Tumor carrying capacity (g)
-DRUG_KILL_PRRT : 0.020   : PRRT cell-kill rate constant (1/h per GBq tumor)
-TUM_BASE   :  300.0     : Baseline hepatic tumor burden (g)
-KGROW_HILL :   1.0      : Hill on growth attenuation by mTORi
-// ------------ Serotonin pathway (per gram tumor)
-KSYN_HTP   :   2.0      : 5-HTP synthesis rate per g tumor (nmol/h/g)
-KCONV_AAD  :  20.0      : AADC conversion 5-HTP -> 5-HT (1/h)
-KREL_SER   :   0.50     : Exocytotic release rate (1/h) (modulated by SSTR)
-KMAOA      :   3.5      : MAO-A clearance of plasma 5-HT (1/h)
-KUPT_PLT   :   0.30     : SERT uptake into platelets (1/h)
-KOUT_PLT   :   0.005    : Platelet 5-HT turnover (1/h)
-F_HIAA     :   0.85     : Fraction of plasma 5-HT to urinary 5-HIAA
-KSER_NORM  :   1.0      : Healthy basal plasma 5-HT (nmol/L)
-// ------------ Symptom dynamics
-KIN_BM     :   1.5      : Bowel movement baseline (BM/day)
-EC50_BM    :   2.5      : Plasma 5-HT EC50 for diarrhea (nmol/L)
-EMAX_BM    :   6.0      : Max BM/day added
-KIN_FL     :   0.5      : Baseline flushing episodes/day
-EC50_FL    :   1.5      : 5-HT (+ tachykinin proxy) EC50 for flushing
-EMAX_FL    :   8.0      : Max flushing episodes/day
-KOUT_SYMP  :   2.0      : Symptom turnover (1/h)
-// ------------ Valve / CHD
-KIN_VAL    :   0.0001   : Valve collagen deposition rate (per nmol/L 5-HT/h)
-KOUT_VAL   :   0.00003  : Valve collagen resorption (1/h)
-HASSAN_MAX :  20.0      : Hassan score ceiling
-KIN_BNP    :   5.0      : NT-proBNP secretion per unit valve score (pg/mL/h)
-KOUT_BNP   :   0.05     : NT-proBNP clearance (1/h)
-KTGFB      :   0.001    : TGF-β1 induction per nmol 5-HT (1/h)
-KOUT_TGFB  :   0.1      : TGF-β1 clearance (1/h)
-// ------------ Symptomatic / supportive
-KOND       :   0.0      : Ondansetron 5-HT3 block factor (set per scenario)
-KLOP       :   0.0      : Loperamide motility factor
+// ---- patient ------------------------------------------------------------------
+TUM0   : 300     : viable tumour mass at t = 0 (g) [ASSUMED typical liver-dominant midgut NET]
+FHEP   : 0.90    : share of secretion bypassing hepatic first pass (liver/extra-portal mets) [ASSUMED]
+KS     : 0.0727  : tumour 5-HT synthesis (umol/h/g at reference Trp; u5-HIAA ~105 mg/d at 300 g) [ASSUMED pop]
+G      : 3.96e-5 : net tumour growth rate (1/h; 3.96e-5 = volume doubling 2 y) [FIT per trial, pop]
+TMAX   : 5000    : tumour carrying capacity (g) [ASSUMED]
+VALVE0 : 0       : valve fibrosis score at t = 0 (0-1)
+RF     : 1       : renal function multiplier on 5-HIAA clearance
+PLAC   : 0       : 1 = enrolled in a blinded trial (placebo/expectation response on)
+
+// ---- serotonin synthesis, storage, release ------------------------------------
+PEC    : 1.09    : gut enterochromaffin 5-HT synthesis (umol/h; u5-HIAA 5 mg/d) [LIT ref range 2-9 mg/d]
+FEC    : 0.10    : share of EC 5-HT escaping portal/hepatic first pass [ASSUMED]
+KREL   : 0.030   : tumour 5-HT exocytotic release (1/h) [ASSUMED; store ~1 d of synthesis]
+KDEG   : 0.013   : intracellular MAO-A degradation of tumour 5-HT (1/h) [ASSUMED]
+CLM    : 200     : MAO-A clearance of free plasma 5-HT, lung + liver (L/h) [ASSUMED ~65 % lung extraction]
+VP     : 3       : plasma volume (L) [LIT]
+CLUP   : 49      : platelet SERT uptake clearance at empty storage (L/h) [ASSUMED; WB 5-HT 1 umol/L healthy]
+PMAX   : 50      : platelet 5-HT storage ceiling (umol in 5 L blood; 10x normal) [ASSUMED; Meijer 2000 range]
+KPLT   : 0.0044  : platelet turnover (1/h; lifespan 9.5 d) [LIT]
+VH     : 40      : 5-HIAA distribution volume (L) [ASSUMED]
+CLR    : 18      : renal 5-HIAA clearance (L/h) [ASSUMED; healthy plasma 5-HIAA ~60 nmol/L]
+ITRP   : 204     : dietary tryptophan intake (umol/h; 1 g/d) [LIT]
+KKYN   : 0.0738  : tryptophan clearance to kynurenine/protein (1/h) [ASSUMED; Trp 55 umol/L healthy]
+VT     : 50      : tryptophan distribution volume (L) [ASSUMED]
+KMT    : 50      : TPH1 Km for tryptophan (umol/L) [ASSUMED]
+TREF   : 55      : reference plasma tryptophan (umol/L) [LIT]
+
+// ---- tachykinin and chromogranin A --------------------------------------------
+NKB    : 10      : baseline plasma neurokinin A (pg/mL) [LIT <50 normal]
+KNK    : 0.33    : NKA per g tumour (pg/mL per g) [ASSUMED]
+KNKE   : 2.0     : NKA turnover (1/h) [ASSUMED]
+CGB    : 50      : baseline chromogranin A (ng/mL) [LIT <100]
+KCG    : 3.2     : CgA per g viable tumour (ng/mL per g) [ASSUMED]
+KCGE   : 0.5     : CgA turnover (1/h) [ASSUMED]
+
+// ---- somatostatin analogue pharmacology ---------------------------------------
+F_OCTSC: 1.0     : octreotide s.c. bioavailability [LIT ~100 %]
+KA_OSC : 3.0     : octreotide s.c. absorption (1/h; Tmax ~0.5 h) [LIT]
+F_LAR  : 0.50    : octreotide LAR bioavailability [ASSUMED; gives Css ~2 ng/mL at 30 mg]
+KA_LAR : 0.0010  : octreotide LAR release (1/h) [FIT trough ~2.2 ng/mL at 30 mg, Woltering 2008]
+LAG_LAR: 96      : octreotide LAR release lag (h) [LIT lag days 2-6, Astruc 2005]
+CL_OCT : 10      : octreotide clearance (L/h) [LIT 160 mL/min]
+V1_OCT : 10      : octreotide central volume (L) [LIT]
+Q_OCT  : 6       : octreotide distributional clearance (L/h) [ASSUMED]
+V2_OCT : 9       : octreotide peripheral volume (L; Vss 19 L) [LIT 0.27 L/kg]
+F_LAN  : 0.73    : lanreotide autogel bioavailability [LIT 69-78 %]
+KA_LAN : 0.00111 : lanreotide autogel release (1/h; apparent t1/2 26 d) [LIT 23-30 d]
+CL_LAN : 23.1    : lanreotide clearance (L/h) [LIT]
+V_LAN  : 15.1    : lanreotide volume (L) [LIT]
+F_PAS  : 1.0     : pasireotide LAR bioavailability (CL is CL/F) [ASSUMED]
+KA_PAS : 0.0012  : pasireotide LAR release (1/h; apparent t1/2 24 d) [FIT day-84 trough, Wolin 2013]
+CL_PAS : 2.8     : pasireotide LAR apparent CL/F (L/h) [FIT day-84 trough 19.7 ng/mL at 60 mg, Wolin 2013]
+V_PAS  : 100     : pasireotide V/F (L) [LIT >100 L]
+K2_OCT : 0.0735  : in vivo SSTR2 EC50, total octreotide (ng/mL) [FIT C1 Kvols 1986]
+K2_LAN : 0.147   : in vivo SSTR2 EC50, total lanreotide (ng/mL) [2 x K2_OCT: affinity 1.3x, fu 0.22 vs 0.35]
+K2_PAS : 0.368   : in vivo SSTR2 EC50, total pasireotide (ng/mL) [5 x K2_OCT: affinity 1.7x, fu 0.12 vs 0.35]
+K5_OCT : 0.588   : in vivo SSTR5 EC50, octreotide (ng/mL) [8 x K2_OCT, ASSUMED]
+K5_LAN : 0.735   : in vivo SSTR5 EC50, lanreotide (ng/mL) [10 x K2_OCT, ASSUMED]
+K5_PAS : 0.0735  : in vivo SSTR5 EC50, pasireotide (ng/mL) [1 x K2_OCT; ~40x octreotide SSTR5 affinity, Bruns 2002]
+W2     : 0.80    : SSTR2 share of SSA signalling in midgut NET [ASSUMED; Reubi]
+IREL   : 0.85    : max inhibition of hormone exocytosis by SSTR signalling [ASSUMED]
+ISYN   : 0.80    : max inhibition of 5-HT synthesis by SSTR signalling [ASSUMED; with K2_OCT fitted to C1]
+EAP    : 0.757   : max antiproliferative effect of SSTR signalling [FIT C4 PROMID]
+KDES   : 1.58e-4 : SSA tachyphylaxis onset (1/h; t1/2 6 months) [ASSUMED]
+DESMAX : 0.35    : max loss of SSA effect from tachyphylaxis [ASSUMED]
+
+// ---- telotristat ethyl -> telotristat (LP-778902) -----------------------------
+KA_TE  : 0.80    : absorption + ester hydrolysis (1/h; Tmax 1-3 h) [LIT]
+F_TE   : 0.951   : molar mass ratio telotristat/telotristat ethyl [LIT]
+CL_TEL : 205     : telotristat CL/F (L/h) [ASSUMED from US label AUC 2320 ng.h/mL after 500 mg; no PubMed PK source]
+V_TEL  : 1480    : telotristat V/F (L; t1/2 5 h) [ASSUMED from label t1/2]
+IC50_TEL: 144     : telotristat total plasma IC50 for TPH1 in vivo (ng/mL) [FIT C2 TELECAST 250 mg]
+
+// ---- everolimus ---------------------------------------------------------------
+KA_EVE : 1.9     : everolimus absorption (1/h) [LIT]
+CL_EVE : 17      : everolimus CL/F (L/h) [LIT]
+V2_EVE : 110     : central V/F (L) [ASSUMED]
+Q_EVE  : 26      : distributional CL/F (L/h) [ASSUMED]
+V3_EVE : 400     : peripheral V/F (L; terminal t1/2 ~30 h) [ASSUMED]
+EC50_EVE: 3      : everolimus EC50 on tumour growth (ng/mL) [ASSUMED; below the 10 mg trough so that RADIANT-4 is reachable]
+EMX_EVE: 0.781   : everolimus max growth inhibition [FIT C6 RADIANT-4]
+FRAC_EVE: -1     : if >= 0, fixed time-averaged C/(EC50+C) used instead of PK (fast tumour trials)
+
+// ---- cabozantinib -------------------------------------------------------------
+KA_CAB : 0.50    : cabozantinib absorption (1/h) [LIT]
+CL_CAB : 2.2     : CL/F (L/h) [LIT]
+V_CAB  : 319     : V/F (L; t1/2 ~100 h) [LIT]
+EC50_CAB: 500    : EC50 on tumour growth (ng/mL) [ASSUMED]
+EMX_CAB: 0.828   : max growth inhibition [FIT C7 CABINET]
+FRAC_CAB: -1     : if >= 0, fixed time-averaged C/(EC50+C) used instead of PK (fast tumour trials)
+
+// ---- 177Lu-DOTATATE and liver-directed therapy --------------------------------
+KLU    : 0.0077  : effective tumour 177Lu decay (1/h; t1/2 90 h) [LIT 60-110 h]
+DGBQ   : 2.5     : tumour absorbed dose per injected GBq (Gy/GBq) [LIT 0.5-5]
+ALPHA  : 0.0173  : radiosensitivity of viable NET cells (1/Gy) [FIT C5 NETTER-1 ORR]
+KCLR   : 4.8e-4  : clearance of lethally damaged tumour (1/h; t1/2 60 d) [ASSUMED]
+KEMB   : 0.916   : log-kill per hepatic embolisation (60 % of tumour) [ASSUMED]
+KEE    : 1.0     : embolisation/trigger pulse decay (1/h) [ASSUMED]
+TRIGAMP: 20      : fold rise in exocytosis during a surgical/anaesthetic trigger [ASSUMED]
+
+// ---- symptoms -----------------------------------------------------------------
+BMB    : 1.2     : bowel movements/day without disease [LIT]
+BMMX   : 9       : max added BM/day [ASSUMED]
+EC50BM : 267     : plasma free 5-HT for half-max diarrhoea (nmol/L, population median) [FIT C3b TELESTAR 250 mg]
+HBM    : 1.5     : Hill coefficient, diarrhoea [ASSUMED]
+KEBM   : 0.012   : BM effect compartment rate (1/h; t1/2 2.4 d) [ASSUMED]
+FLMX   : 10      : max flushes/day [ASSUMED]
+EC50FL : 80      : excess NKA for half-max flushing (pg/mL) [ASSUMED]
+HFL    : 2       : Hill coefficient, flushing [ASSUMED]
+KEFL   : 0.03    : flushing effect compartment rate (1/h) [ASSUMED]
+PLMX   : 0.253   : median placebo/expectation reduction of reported BM (fraction) [FIT C3a TELESTAR placebo]
+KPL    : 0.0021  : placebo onset (1/h; t1/2 2 weeks) [ASSUMED]
+
+// ---- carcinoid heart disease --------------------------------------------------
+KVIC   : 0.0029  : valve interstitial cell activation rate (1/h; t1/2 10 d) [ASSUMED]
+EC50V  : 150     : plasma free 5-HT for half-max 5-HT2B activation (nmol/L) [ASSUMED]
+HV     : 2       : Hill coefficient, 5-HT2B [ASSUMED]
+KVAL   : 2.09e-5 : valve fibrosis rate at full activation (1/h) [FIT C9 CHD prevalence 19.5 %]
+NT0    : 80      : NT-proBNP without CHD (pg/mL) [LIT]
+KNT    : 3.5     : log-fold NT-proBNP per unit valve score [ASSUMED; Bhattacharyya 2008]
+KNTE   : 0.35    : NT-proBNP turnover (1/h) [LIT t1/2 ~2 h]
 
 $CMT @annotated
-GUT_OCT    : Octreotide LAR depot (mg)
-CENT_OCT   : Octreotide central (mg)
-PER_OCT    : Octreotide peripheral (mg)
-GUT_LAN    : Lanreotide depot (mg)
-CENT_LAN   : Lanreotide central (mg)
-GUT_PASIR  : Pasireotide depot (mg)
-CENT_PASIR : Pasireotide central (mg)
-GUT_TEL    : Telotristat parent depot (mg)
-CENT_TEL   : Telotristat active metabolite (ng-equivalent)
-GUT_EVE    : Everolimus depot (mg)
-CENT_EVE   : Everolimus plasma (ng)
-GUT_TKI    : TKI depot (mg)
-CENT_TKI   : TKI plasma (ng)
-CENT_IFN   : IFN-α plasma (IU)
-PRRT_AMT   : PRRT delivered activity (GBq-tumor)
-TUMOR      : Hepatic tumor burden (g)
-TPH1       : Functional TPH1 (fraction)
-HTP        : 5-HTP intratumoral (nmol)
-SER_T      : Tumor 5-HT (nmol)
-SER_P      : Plasma 5-HT (nmol/L equivalent)
-SER_PLT    : Platelet 5-HT (ng/mL)
-HIAA_U     : Urinary 5-HIAA (mg/24h running)
-TGFb       : Plasma TGF-β1 (rel)
-VALVE      : Valve collagen / Hassan equivalent
-NTproBNP   : NT-proBNP (pg/mL)
-BM         : Bowel movements/day (rolling)
-FLUSH      : Flushing episodes/day
+OCT_SC : octreotide s.c. depot (mg)
+OCT_LAR: octreotide LAR depot (mg)
+OCT_C  : octreotide central (mg)
+OCT_P  : octreotide peripheral (mg)
+LAN_D  : lanreotide autogel depot (mg)
+LAN_C  : lanreotide central (mg)
+PAS_D  : pasireotide LAR depot (mg)
+PAS_C  : pasireotide central (mg)
+TE_GUT : telotristat ethyl gut (mg)
+TEL_C  : telotristat central (mg)
+EVE_GUT: everolimus gut (mg)
+EVE_C  : everolimus central (mg)
+EVE_P  : everolimus peripheral (mg)
+CAB_GUT: cabozantinib gut (mg)
+CAB_C  : cabozantinib central (mg)
+LU_T   : 177Lu activity resident in tumour (GBq injected-equivalent)
+EMB    : embolisation pulse (unit)
+TRIG   : surgical/anaesthetic secretagogue trigger (unit)
+DES    : SSA tachyphylaxis (0-DESMAX)
+TUM_V  : viable tumour (g)
+TUM_D  : lethally damaged tumour awaiting clearance (g)
+SER_T  : tumour 5-HT store (umol)
+SER_P  : free plasma 5-HT (umol)
+SER_PLT: platelet 5-HT (umol)
+HIAA   : body 5-HIAA (umol)
+TRP    : plasma tryptophan (umol/L)
+NKA    : plasma neurokinin A (pg/mL)
+CGA    : chromogranin A (ng/mL)
+BM     : bowel movements/day (effect compartment)
+FLUSH  : flushes/day (effect compartment)
+PLR    : placebo response (0-1)
+VIC    : valve interstitial cell activation (0-1)
+VALVE  : valve fibrosis score (0-1)
+NTPRO  : NT-proBNP (pg/mL)
 
 $MAIN
-TPH1_0 = 1.0;
-TUMOR_0 = TUM_BASE;
-SER_P_0 = KSER_NORM;
-SER_PLT_0 = 100.0;
-HIAA_U_0 = 5.0;
-VALVE_0 = 1.0;
-NTproBNP_0 = 80.0;
-BM_0 = KIN_BM;
-FLUSH_0 = KIN_FL;
-TGFb_0 = 1.0;
+if (NEWIND <= 1) {
+  // closed-form quasi-steady state of the fast states for the tumour present at t = 0,
+  // no drug on board. With G = 0 the whole system is then exactly stationary.
+  double qG  = (PEC + KS*TUM0) * (KMT + TREF) / TREF / VT;
+  double qI  = ITRP / VT;
+  double qb  = qI - KKYN*KMT - qG;
+  double qT  = (qb + sqrt(qb*qb + 4.0*KKYN*qI*KMT)) / (2.0*KKYN);
+  double qfT = qT/(KMT + qT) * (KMT + TREF)/TREF;
+  double qFec = PEC*qfT;
+  double qFtu = KS*TUM0*qfT;
+  double qST  = qFtu/(KREL + KDEG);
+  double qR   = KREL*qST;
+  double qIn  = FHEP*qR + FEC*qFec;
+  double qa   = CLUP/PMAX;
+  double qA2  = CLM*qa;
+  double qB2  = CLM*KPLT + KPLT*CLUP - qIn*qa;
+  double qC   = (-qB2 + sqrt(qB2*qB2 + 4.0*qA2*qIn*KPLT)) / (2.0*qA2);   // umol/L
+  double qP   = CLUP*qC/(KPLT + CLUP*qC/PMAX);
+  double qH   = (qFtu + qFec) / (CLR*RF) * VH;
+  double qnm  = qC*1000.0;
+  double qNK  = NKB + KNK*TUM0*FHEP;
+  double qEx  = qNK - NKB;
+  TRP_0   = qT;
+  SER_T_0 = qST;
+  SER_P_0 = qC*VP;
+  SER_PLT_0 = qP;
+  HIAA_0  = qH;
+  NKA_0   = qNK;
+  CGA_0   = CGB + KCG*TUM0;
+  BM_0    = BMB + BMMX*pow(qnm,HBM)/(pow(EC50BM,HBM) + pow(qnm,HBM));
+  FLUSH_0 = FLMX*pow(qEx,HFL)/(pow(EC50FL,HFL) + pow(qEx,HFL));
+  VIC_0   = pow(qnm,HV)/(pow(EC50V,HV) + pow(qnm,HV));
+  VALVE_0 = VALVE0;
+  NTPRO_0 = NT0*exp(KNT*VALVE0);
+  TUM_V_0 = TUM0;
+}
+ALAG_OCT_LAR = LAG_LAR;
+F_OCT_SC  = F_OCTSC;
+F_OCT_LAR = F_LAR;
+F_LAN_D   = F_LAN;
+F_PAS_D   = F_PAS;
+F_TE_GUT  = F_TE;
 
 $ODE
-// ---- PK: octreotide LAR ----
-double C_OCT = CENT_OCT / V_OCT * 1000.0; // ng/mL
-double C_LAN = CENT_LAN / V_LAN * 1000.0;
-double C_PAS = CENT_PASIR / V_PAS * 1000.0;
-double C_TEL = CENT_TEL / V_TEL;          // already ng/mL (mass scaled)
-double C_EVE = CENT_EVE / V_EVE;          // ng/mL
-double C_TKI = CENT_TKI / V_TKI;          // ng/mL
-double C_IFN = CENT_IFN / V_IFN;          // IU/mL
+// ---- drug concentrations (ng/mL) ----
+double cOCT = OCT_C/V1_OCT*1000.0;
+double cLAN = LAN_C/V_LAN*1000.0;
+double cPAS = PAS_C/V_PAS*1000.0;
+double cTEL = TEL_C/V_TEL*1000.0;
+double cEVE = EVE_C/V2_EVE*1000.0;
+double cCAB = CAB_C/V_CAB*1000.0;
 
-// ---- SSTR2/5 occupancy (free-fraction Hill) ----
-double OCC_OCT = C_OCT/(KD_OCT_S2 + C_OCT);
-double OCC_LAN = C_LAN/(KD_LAN_S2 + C_LAN);
-double OCC_PAS = C_PAS/(KD_PAS_S5 + C_PAS);
-double SSTR_TOTAL = OCC_OCT + OCC_LAN + OCC_PAS;
-if (SSTR_TOTAL > 0.99) SSTR_TOTAL = 0.99;
+// ---- competitive SSTR2 / SSTR5 occupancy ----
+double x2 = cOCT/K2_OCT + cLAN/K2_LAN + cPAS/K2_PAS;
+double x5 = cOCT/K5_OCT + cLAN/K5_LAN + cPAS/K5_PAS;
+double sstr = W2*x2/(1.0 + x2) + (1.0 - W2)*x5/(1.0 + x5);
+double sEff = sstr*(1.0 - DES);
 
-// ---- TPH1 inhibition (telotristat) ----
-double INH_TPH1 = pow(C_TEL, GAMMA_TPH1) /
-                  (pow(IC50_TPH1, GAMMA_TPH1) + pow(C_TEL, GAMMA_TPH1));
+// ---- TPH1 inhibition (telotristat, tumour and gut EC alike) ----
+double iTPH = cTEL/(IC50_TEL + cTEL);
+double fTrp = TRP/(KMT + TRP)*(KMT + TREF)/TREF;
 
-// ---- Tumor growth modifiers ----
-double MTORi = C_EVE/(IC50_MTOR + C_EVE);
-double VEGFi = C_TKI/(IC50_VEGF + C_TKI);
-double IFNi  = C_IFN/(EFF_IFN50 + C_IFN);
+// ---- tumour ----
+double eEVE = EMX_EVE*(FRAC_EVE >= 0 ? FRAC_EVE : cEVE/(EC50_EVE + cEVE));
+double eCAB = EMX_CAB*(FRAC_CAB >= 0 ? FRAC_CAB : cCAB/(EC50_CAB + cCAB));
+double doseRate = DGBQ*KLU*LU_T;                 // Gy/h
+double kRad = ALPHA*doseRate;                     // 1/h
+double kEmb = KEMB*KEE*EMB;                       // 1/h
+double grow = G*TUM_V*(1.0 - (TUM_V + TUM_D)/TMAX)*(1.0 - EAP*sEff)*(1.0 - eEVE)*(1.0 - eCAB);
 
-double GROWTH = KGROW * TUMOR *
-                (1 - TUMOR/TUMAX) *
-                (1 - 0.6*MTORi) *
-                (1 - 0.45*VEGFi) *
-                (1 - 0.3*IFNi);
-double KILL_PRRT = DRUG_KILL_PRRT * PRRT_AMT * (TUMOR/TUM_BASE);
+// ---- serotonin fluxes (umol/h) ----
+double synT  = KS*TUM_V*fTrp*(1.0 - iTPH)*(1.0 - ISYN*sEff);
+double synE  = PEC*fTrp*(1.0 - iTPH);
+double kRelE = KREL*(1.0 - IREL*sEff)*(1.0 + TRIGAMP*TRIG);
+double rel   = kRelE*SER_T;
+double lysis = (kRad + kEmb)*SER_T;               // store of killed cells spills
+double cP    = SER_P/VP;                          // umol/L
+double upt   = CLUP*cP*(1.0 - SER_PLT/PMAX);
+double toP   = FHEP*(rel + lysis) + FEC*synE;
+double toH   = KDEG*SER_T + (1.0 - FHEP)*(rel + lysis) + (1.0 - FEC)*synE + CLM*cP + KPLT*SER_PLT;
 
-dxdt_GUT_OCT    = -KA_OCT * GUT_OCT;
-dxdt_CENT_OCT   =  KA_OCT * GUT_OCT
-                  - (CL_OCT/V_OCT) * CENT_OCT
-                  - (Q_OCT/V_OCT)*CENT_OCT + (Q_OCT/VP_OCT)*PER_OCT;
-dxdt_PER_OCT    =  (Q_OCT/V_OCT)*CENT_OCT - (Q_OCT/VP_OCT)*PER_OCT;
-dxdt_GUT_LAN    = -KA_LAN * GUT_LAN;
-dxdt_CENT_LAN   =  KA_LAN * GUT_LAN - (CL_LAN/V_LAN)*CENT_LAN;
-dxdt_GUT_PASIR  = -KA_PAS * GUT_PASIR;
-dxdt_CENT_PASIR =  KA_PAS * GUT_PASIR - (CL_PAS/V_PAS)*CENT_PASIR;
-dxdt_GUT_TEL    = -KA_TEL * GUT_TEL;
-dxdt_CENT_TEL   =  F_TEL * KA_TEL * GUT_TEL - (CL_TEL/V_TEL)*CENT_TEL;
-dxdt_GUT_EVE    = -KA_EVE * GUT_EVE;
-dxdt_CENT_EVE   =  KA_EVE * GUT_EVE - (CL_EVE/V_EVE)*CENT_EVE;
-dxdt_GUT_TKI    = -KA_TKI * GUT_TKI;
-dxdt_CENT_TKI   =  KA_TKI * GUT_TKI - (CL_TKI/V_TKI)*CENT_TKI;
-dxdt_CENT_IFN   = -(CL_IFN/V_IFN)*CENT_IFN;
-dxdt_PRRT_AMT   = -0.04 * PRRT_AMT;        // physical+biological decay (~17h eff half-life proxy)
-dxdt_TUMOR      = GROWTH - KILL_PRRT;
+// ---- secreted peptides ----
+double secr = (1.0 - IREL*sEff)*(1.0 + TRIGAMP*TRIG);
+double nkaT = NKB + KNK*FHEP*TUM_V*secr;
 
-// ---- TPH1 functional pool (modeled as fraction) ----
-dxdt_TPH1       = 0.05*(1 - INH_TPH1 - TPH1);   // turnover toward (1 - inhibition)
+// ---- symptom drivers ----
+double nm5  = cP*1000.0;
+double nkEx = NKA - NKB; if (nkEx < 0) nkEx = 0;
+double bmT  = BMB + BMMX*pow(nm5,HBM)/(pow(EC50BM,HBM) + pow(nm5,HBM));
+double flT  = FLMX*pow(nkEx,HFL)/(pow(EC50FL,HFL) + pow(nkEx,HFL));
+double vStim = pow(nm5,HV)/(pow(EC50V,HV) + pow(nm5,HV));
 
-// ---- 5-HTP / serotonin / 5-HIAA flux per gram tumor ----
-double KREL_EFF = KREL_SER * (1 - 0.75*SSTR_TOTAL);
-dxdt_HTP        = KSYN_HTP * TUMOR * TPH1 - KCONV_AAD * HTP;
-dxdt_SER_T      = KCONV_AAD * HTP - KREL_EFF * SER_T;
-dxdt_SER_P      = KREL_EFF * SER_T / 50.0
-                  - KMAOA * (SER_P - KSER_NORM)
-                  - KUPT_PLT * SER_P;
-dxdt_SER_PLT    = KUPT_PLT * SER_P * 200.0 - KOUT_PLT * SER_PLT;
-dxdt_HIAA_U     = F_HIAA * KMAOA * (SER_P - KSER_NORM) * 0.20
-                  - 0.04 * HIAA_U;
+dxdt_OCT_SC  = -KA_OSC*OCT_SC;
+dxdt_OCT_LAR = -KA_LAR*OCT_LAR;
+dxdt_OCT_C   =  KA_OSC*OCT_SC + KA_LAR*OCT_LAR - CL_OCT/V1_OCT*OCT_C - Q_OCT/V1_OCT*OCT_C + Q_OCT/V2_OCT*OCT_P;
+dxdt_OCT_P   =  Q_OCT/V1_OCT*OCT_C - Q_OCT/V2_OCT*OCT_P;
+dxdt_LAN_D   = -KA_LAN*LAN_D;
+dxdt_LAN_C   =  KA_LAN*LAN_D - CL_LAN/V_LAN*LAN_C;
+dxdt_PAS_D   = -KA_PAS*PAS_D;
+dxdt_PAS_C   =  KA_PAS*PAS_D - CL_PAS/V_PAS*PAS_C;
+dxdt_TE_GUT  = -KA_TE*TE_GUT;
+dxdt_TEL_C   =  KA_TE*TE_GUT - CL_TEL/V_TEL*TEL_C;
+dxdt_EVE_GUT = -KA_EVE*EVE_GUT;
+dxdt_EVE_C   =  KA_EVE*EVE_GUT - CL_EVE/V2_EVE*EVE_C - Q_EVE/V2_EVE*EVE_C + Q_EVE/V3_EVE*EVE_P;
+dxdt_EVE_P   =  Q_EVE/V2_EVE*EVE_C - Q_EVE/V3_EVE*EVE_P;
+dxdt_CAB_GUT = -KA_CAB*CAB_GUT;
+dxdt_CAB_C   =  KA_CAB*CAB_GUT - CL_CAB/V_CAB*CAB_C;
+dxdt_LU_T    = -KLU*LU_T;
+dxdt_EMB     = -KEE*EMB;
+dxdt_TRIG    = -KEE*TRIG;
+dxdt_DES     =  KDES*(DESMAX*sstr - DES);
 
-// ---- Symptoms ----
-double DR_BM    = EMAX_BM * SER_P / (EC50_BM + SER_P);
-double DR_FL    = EMAX_FL * SER_P / (EC50_FL + SER_P);
-dxdt_BM         = KOUT_SYMP * (KIN_BM + DR_BM*(1-KOND)*(1-KLOP) - BM);
-dxdt_FLUSH      = KOUT_SYMP * (KIN_FL + DR_FL*(1-SSTR_TOTAL) - FLUSH);
+dxdt_TUM_V   =  grow - (kRad + kEmb)*TUM_V;
+dxdt_TUM_D   =  (kRad + kEmb)*TUM_V - KCLR*TUM_D;
 
-// ---- TGF-β / valve / NT-proBNP (CHD axis) ----
-dxdt_TGFb       = KTGFB * SER_P - KOUT_TGFB * (TGFb - 1.0);
-dxdt_VALVE      = KIN_VAL * SER_P * TGFb - KOUT_VAL * (VALVE - 1.0);
-dxdt_NTproBNP   = KIN_BNP * (VALVE - 1.0) - KOUT_BNP * (NTproBNP - 80.0);
+dxdt_SER_T   =  synT - rel - KDEG*SER_T - lysis;
+dxdt_SER_P   =  toP - CLM*cP - upt;
+dxdt_SER_PLT =  upt - KPLT*SER_PLT;
+dxdt_HIAA    =  toH - CLR*RF*HIAA/VH;
+dxdt_TRP     =  (ITRP - synT - synE)/VT - KKYN*TRP;
+dxdt_NKA     =  KNKE*(nkaT - NKA);
+dxdt_CGA     =  KCGE*(CGB + KCG*TUM_V*(1.0 - 0.3*sEff) - CGA);
+dxdt_BM      =  KEBM*(bmT - BM);
+dxdt_FLUSH   =  KEFL*(flT - FLUSH);
+dxdt_PLR     =  KPL*(PLAC*PLMX - PLR);
+dxdt_VIC     =  KVIC*(vStim - VIC);
+dxdt_VALVE   =  KVAL*VIC*(1.0 - VALVE);
+dxdt_NTPRO   =  KNTE*(NT0*exp(KNT*VALVE) - NTPRO);
 
-$CAPTURE @annotated
-C_OCT  : Octreotide plasma (ng/mL)
-C_LAN  : Lanreotide plasma (ng/mL)
-C_PAS  : Pasireotide plasma (ng/mL)
-C_TEL  : Telotristat metabolite (ng/mL)
-C_EVE  : Everolimus plasma (ng/mL)
-C_TKI  : VEGFR-TKI plasma (ng/mL)
-C_IFN  : IFN-α (IU/mL)
-SSTR_TOTAL : Combined SSTR2/5 occupancy (0-1)
-INH_TPH1   : Telotristat TPH1 inhibition (0-1)
-MTORi  : mTORC1 inhibition (0-1)
-VEGFi  : VEGFR inhibition (0-1)
-IFNi   : IFN-α effect (0-1)
+$TABLE
+double tcP = SER_P/VP;
+capture C_OCT = OCT_C/V1_OCT*1000.0;
+capture C_LAN = LAN_C/V_LAN*1000.0;
+capture C_PAS = PAS_C/V_PAS*1000.0;
+capture C_TEL = TEL_C/V_TEL*1000.0;
+capture C_EVE = EVE_C/V2_EVE*1000.0;
+capture C_CAB = CAB_C/V_CAB*1000.0;
+double tx2 = C_OCT/K2_OCT + C_LAN/K2_LAN + C_PAS/K2_PAS;
+double tx5 = C_OCT/K5_OCT + C_LAN/K5_LAN + C_PAS/K5_PAS;
+capture SSTR  = W2*tx2/(1.0 + tx2) + (1.0 - W2)*tx5/(1.0 + tx5);
+capture TPHI  = C_TEL/(IC50_TEL + C_TEL);
+capture P5HT  = tcP*1000.0;                       // nmol/L
+capture WB5HT = SER_PLT/5.0*176.2;                // ng/mL whole blood
+capture U5HIAA = CLR*RF*HIAA/VH*24.0*0.19119;      // mg/24 h
+capture P5HIAA = HIAA/VH*1000.0;                  // nmol/L
+capture BMOBS = BM*(1.0 - PLR);
+capture TUMTOT = TUM_V + TUM_D;
+capture SLDREL = pow((TUM_V + TUM_D)/TUM0, 1.0/3.0);
+capture TRGRADE = VALVE < 0.15 ? 0 : (VALVE < 0.3 ? 1 : (VALVE < 0.6 ? 2 : 3));
+capture DOSERATE = DGBQ*KLU*LU_T;
 '
 
-# -------------------------------------------------------------
-# Compile (mrgsolve required). Will skip silently if unavailable.
-# -------------------------------------------------------------
-mod <- tryCatch(mcode("carcsyn", carcsyn_code), error = function(e) {
-  message("mrgsolve compile failed (expected without compiler): ", conditionMessage(e))
-  NULL
-})
+## ---------------------------------------------------------------------------
+## Compile (cached in tempdir; set CARCSYN_QUIET=FALSE to see the build)
+## ---------------------------------------------------------------------------
+carcsyn_model <- function() mcode_cache("carcsyn_v2", carcsyn_code, quiet = TRUE)
+mod <- carcsyn_model()
 
-# =====================================================================
-# Treatment scenarios
-# =====================================================================
-build_scenarios <- function() {
+## ---------------------------------------------------------------------------
+## Dosing helpers (time in h).  Each returns an ev object.
+## ---------------------------------------------------------------------------
+H_DAY <- 24; H_WK <- 168; H_4WK <- 672
+n_doses <- function(days, ii_h) max(1, floor(days*24/ii_h))
+oct_sc_ev  <- function(days, mcg = 150, ii = 8, start = 0) ev(time = start, amt = mcg/1000, cmt = "OCT_SC", ii = ii, addl = n_doses(days, ii) - 1)
+oct_lar_ev <- function(days, mg = 30, ii = H_4WK, start = 0) ev(time = start, amt = mg, cmt = "OCT_LAR", ii = ii, addl = n_doses(days, ii) - 1)
+lan_ev     <- function(days, mg = 120, ii = H_4WK, start = 0) ev(time = start, amt = mg, cmt = "LAN_D", ii = ii, addl = n_doses(days, ii) - 1)
+pas_ev     <- function(days, mg = 60, ii = H_4WK, start = 0) ev(time = start, amt = mg, cmt = "PAS_D", ii = ii, addl = n_doses(days, ii) - 1)
+tel_ev     <- function(days, mg = 250, ii = 8, start = 0) ev(time = start, amt = mg, cmt = "TE_GUT", ii = ii, addl = n_doses(days, ii) - 1)
+eve_ev     <- function(days, mg = 10, start = 0) ev(time = start, amt = mg, cmt = "EVE_GUT", ii = 24, addl = n_doses(days, 24) - 1)
+cab_ev     <- function(days, mg = 60, start = 0) ev(time = start, amt = mg, cmt = "CAB_GUT", ii = 24, addl = n_doses(days, 24) - 1)
+prrt_ev    <- function(cycles = 4, gbq = 7.4, ii_wk = 8, start = 0) ev(time = start, amt = gbq, cmt = "LU_T", ii = ii_wk*H_WK, addl = cycles - 1)
+hae_ev     <- function(time = 0) ev(time = time, amt = 1, cmt = "EMB")
+trigger_ev <- function(time = 0) ev(time = time, amt = 1, cmt = "TRIG")
+oct_iv_ev  <- function(time = 0, mcg = 500) ev(time = time, amt = mcg/1000, cmt = "OCT_C")
+ev_none    <- function() ev(time = 0, amt = 0, cmt = "OCT_SC", evid = 2)
+
+## ---------------------------------------------------------------------------
+## Treatment scenarios (12-month horizon unless noted)
+## ---------------------------------------------------------------------------
+build_scenarios <- function(days = 365) {
   list(
-    "S1_natural_history" = tibble(
-      ID=1, time=0, amt=0, cmt=1, evid=0, ii=0, addl=0,
-      desc="Untreated functional midgut NET, 12 months"
-    ),
-    "S2_octreotide_LAR_30mg" = tibble(
-      ID=2, time=seq(0, 24*28*12, by=24*28),
-      amt=30, cmt=1, evid=1, ii=0, addl=0,
-      desc="Octreotide LAR 30 mg IM q28d × 12"
-    ),
-    "S3_lanreotide_autogel_120mg" = tibble(
-      ID=3, time=seq(0, 24*28*12, by=24*28),
-      amt=120, cmt=4, evid=1, ii=0, addl=0,
-      desc="Lanreotide autogel 120 mg SC q28d × 12 (CLARINET)"
-    ),
-    "S4_octreotide_plus_telotristat" = bind_rows(
-      tibble(ID=4, time=seq(0, 24*28*12, by=24*28), amt=30, cmt=1, evid=1),
-      tibble(ID=4, time=seq(0, 24*28*12, by=8),     amt=250, cmt=8, evid=1)
-    ) %>% mutate(desc="Octreotide LAR 30 mg + Telotristat 250 mg t.i.d. (TELESTAR)"),
-    "S5_pasireotide_LAR" = tibble(
-      ID=5, time=seq(0, 24*28*12, by=24*28),
-      amt=60, cmt=6, evid=1,
-      desc="Pasireotide LAR 60 mg q28d (refractory)"
-    ),
-    "S6_everolimus_10mg" = tibble(
-      ID=6, time=seq(0, 24*12, by=24), amt=10, cmt=10, evid=1,
-      desc="Everolimus 10 mg/day (RADIANT-4) × 12 months"
-    ),
-    "S7_sunitinib_proxy_TKI" = tibble(
-      ID=7, time=seq(0, 24*12, by=24), amt=37.5, cmt=12, evid=1,
-      desc="VEGFR-TKI 37.5 mg/day (sunitinib/surufatinib proxy)"
-    ),
-    "S8_PRRT_177Lu_DOTATATE" = tibble(
-      ID=8, time=c(0, 8*7*24, 16*7*24, 24*7*24),
-      amt=7.4, cmt=15, evid=1,
-      desc="177Lu-DOTATATE 7.4 GBq q8w × 4 cycles (NETTER-1)"
-    ),
-    "S9_IFN_alpha" = tibble(
-      ID=9, time=seq(0, 24*7*52, by=24*48),
-      amt=5e6, cmt=14, evid=1,
-      desc="IFN-α-2b 5 MU SC TIW × 12 months"
-    ),
-    "S10_HAE_then_octreotide" = bind_rows(
-      tibble(ID=10, time=0, amt=-200, cmt=16, evid=1),     # tumor mass debulk
-      tibble(ID=10, time=seq(0, 24*28*12, by=24*28), amt=30, cmt=1, evid=1)
-    ) %>% mutate(desc="Hepatic artery embolization + octreotide LAR 30 mg"),
-    "S11_carcinoid_crisis_prevention" = bind_rows(
-      tibble(ID=11, time=0,  amt=500, cmt=2,  evid=1),    # 500 µg IV bolus pre-procedure
-      tibble(ID=11, time=24, amt=30,  cmt=1,  evid=1)
-    ) %>% mutate(desc="Carcinoid crisis prophylaxis: octreotide IV 500 µg + LAR"),
-    "S12_quad_therapy" = bind_rows(
-      tibble(ID=12, time=seq(0, 24*28*12, by=24*28), amt=30, cmt=1, evid=1),
-      tibble(ID=12, time=seq(0, 24*28*12, by=8),     amt=250, cmt=8, evid=1),
-      tibble(ID=12, time=c(0, 8*7*24, 16*7*24, 24*7*24), amt=7.4, cmt=15, evid=1),
-      tibble(ID=12, time=seq(0, 24*12, by=24),       amt=10,  cmt=10, evid=1)
-    ) %>% mutate(desc="Octreotide + Telotristat + PRRT + Everolimus (refractory CS)")
+    "S01 Untreated"                         = ev_none(),
+    "S02 Octreotide s.c. 150 ug tid"        = oct_sc_ev(days),
+    "S03 Octreotide LAR 30 mg q4w"          = oct_lar_ev(days),
+    "S04 Lanreotide autogel 120 mg q4w"     = lan_ev(days),
+    "S05 Pasireotide LAR 60 mg q4w"         = pas_ev(days),
+    "S06 Octreotide LAR + telotristat 250 mg tid" = oct_lar_ev(days) + tel_ev(days),
+    "S07 Octreotide LAR + telotristat 500 mg tid" = oct_lar_ev(days) + tel_ev(days, mg = 500),
+    "S08 Octreotide LAR + everolimus 10 mg" = oct_lar_ev(days) + eve_ev(days),
+    "S09 Octreotide LAR + cabozantinib 60 mg" = oct_lar_ev(days) + cab_ev(days),
+    "S10 Octreotide LAR + 177Lu-DOTATATE x4" = oct_lar_ev(days) + prrt_ev(),
+    "S11 Hepatic embolisation + octreotide LAR" = oct_lar_ev(days) + hae_ev(24*14),
+    "S12 Lanreotide + telotristat + PRRT"   = lan_ev(days) + tel_ev(days) + prrt_ev()
   )
 }
 
-# =====================================================================
-# Run scenarios (placeholder if mrgsolve compile failed)
-# =====================================================================
-run_scenarios <- function(mod, scen) {
-  if (is.null(mod)) return(invisible(NULL))
-  out <- lapply(names(scen), function(nm) {
-    ev <- scen[[nm]]
-    mod %>% data_set(ev) %>% mrgsim(end = 24*28*12, delta = 12) %>% as_tibble() %>%
-      mutate(scenario = nm)
-  })
-  bind_rows(out)
+run_scenario <- function(e, days = 365, delta = 24, params = list(), m = mod) {
+  if (length(params)) m <- param(m, params)
+  m %>% ev(e) %>% mrgsim(end = days*24, delta = delta, maxsteps = 1e6) %>% as.data.frame()
 }
 
-# =====================================================================
-# Diagnostic ggplot helpers
-# =====================================================================
-plot_serotonin <- function(sim) {
-  ggplot(sim, aes(time/24, SER_P, color = scenario)) +
-    geom_line() +
-    labs(x = "Day", y = "Plasma 5-HT (nmol/L)",
-         title = "Plasma 5-HT trajectory across scenarios") +
-    theme_minimal()
+run_scenarios <- function(days = 365, params = list(), m = mod) {
+  sc <- build_scenarios(days)
+  bind_rows(lapply(names(sc), function(nm) run_scenario(sc[[nm]], days, 24, params, m) %>% mutate(scenario = nm)))
 }
 
-plot_BM_flush <- function(sim) {
-  long <- tidyr::pivot_longer(sim, c(BM, FLUSH))
-  ggplot(long, aes(time/24, value, color = scenario)) +
-    geom_line() + facet_wrap(~ name, scales = "free_y") +
-    labs(x = "Day", y = "Count/day", title = "Diarrhea & flushing dynamics") +
-    theme_minimal()
+summarise_scenarios <- function(sim) {
+  sim %>% group_by(scenario) %>% summarise(
+    tumour_g = last(TUMTOT), SLD_rel = last(SLDREL),
+    u5HIAA = last(U5HIAA), P5HT = last(P5HT), WB5HT = last(WB5HT),
+    BM = last(BM), flush = last(FLUSH), CgA = last(CGA), NKA = last(NKA),
+    Trp = last(TRP), valve = last(VALVE), NTproBNP = last(NTPRO),
+    peak_P5HT = max(P5HT), .groups = "drop")
 }
 
-plot_tumor <- function(sim) {
-  ggplot(sim, aes(time/24, TUMOR, color = scenario)) + geom_line() +
-    labs(x = "Day", y = "Tumor burden (g)", title = "Hepatic tumor mass") +
-    theme_minimal()
+if (sys.nframe() == 0) {
+  print(summarise_scenarios(run_scenarios()), width = 200)
 }
-
-# =====================================================================
-# Pop-PK variability template (Omega, Sigma)
-# =====================================================================
-# $OMEGA (per-subject IIV on CL_OCT, CL_TEL, CL_EVE, KGROW, KIN_BM, KIN_FL)
-omega_skeleton <- list(
-  CL_OCT = 0.20,
-  CL_TEL = 0.30,
-  CL_EVE = 0.25,
-  KGROW  = 0.50,
-  KIN_BM = 0.25,
-  KIN_FL = 0.40
-)
-
-# Proportional residual error: 25% on plasma 5-HT, 20% on tumor, 30% on symptoms
-sigma_skeleton <- list(
-  SER_P = 0.25,
-  TUMOR = 0.20,
-  BM    = 0.30,
-  FLUSH = 0.30
-)
-
-# =====================================================================
-# Quick test (uncomment when mrgsolve available)
-# scen <- build_scenarios()
-# sim  <- run_scenarios(mod, scen)
-# plot_serotonin(sim)
-# plot_BM_flush(sim)
-# plot_tumor(sim)
-# =====================================================================

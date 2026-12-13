@@ -1,101 +1,119 @@
-# Carcinoid Syndrome (Functional Midgut NET) — QSP Model
+# Carcinoid Syndrome (functional midgut NET) — QSP model v2
+# 카르시노이드 증후군 (기능성 중장 신경내분비종양) — QSP 모델 v2
 
-Comprehensive Quantitative Systems Pharmacology (QSP) library entry for
-**functional, well-differentiated midgut neuroendocrine tumor (NET) with
-carcinoid syndrome (CS)** — covering hepatic-metastasis-driven 5-HT
-spillover, SSTR2/5 pharmacology, TPH1 inhibition (telotristat),
-¹⁷⁷Lu-DOTATATE PRRT, mTORC1 (everolimus), VEGFR-TKI, IFN-α, and CHD
-(valvular fibrosis) progression.
+Well-differentiated midgut neuroendocrine tumour with liver metastases. Hepatic
+metastases release serotonin (5-HT), tachykinins and other amines straight into
+the hepatic veins, bypassing hepatic first-pass metabolism. This causes
+flushing, secretory diarrhoea and, through 5-HT2B signalling on right-heart
+valve cells, carcinoid heart disease (CHD). The model covers the
+tryptophan → 5-HT → 5-HIAA pathway, somatostatin-analogue (SSA) pharmacology,
+TPH1 inhibition with telotristat, tumour control with SSAs, everolimus,
+cabozantinib, ¹⁷⁷Lu-DOTATATE and hepatic embolisation, and the biomarkers used
+in the clinic.
+
+간전이가 있는 잘 분화된 중장 신경내분비종양 모델입니다. 세로토닌 경로, 소마토스타틴 유사체(SSA) 약리,
+텔로트리스타트에 의한 TPH1 억제, SSA·에베로리무스·카보잔티닙·¹⁷⁷Lu-DOTATATE·간동맥 색전술에 의한 종양
+조절, 카르시노이드 심장병, 그리고 임상 바이오마커를 다룹니다.
+
+**Status:** validated and rebuilt on 2026-12-13. See
+[carcsyn_validation_report.md](carcsyn_validation_report.md) for what v1 got
+wrong, every calibration target, and every check the model misses.
 
 ## Files
 
 | File | Purpose |
-| ---- | ------- |
-| [`carcsyn_qsp_model.dot`](carcsyn_qsp_model.dot) | Mechanistic map source (130 nodes, 14 clusters) |
-| [`carcsyn_qsp_model.svg`](carcsyn_qsp_model.svg) | Vector render |
-| [`carcsyn_qsp_model.png`](carcsyn_qsp_model.png) | 150-dpi PNG render |
-| [`carcsyn_mrgsolve_model.R`](carcsyn_mrgsolve_model.R) | 27-state mrgsolve ODE model + 12 scenarios |
-| [`carcsyn_shiny_app.R`](carcsyn_shiny_app.R) | 8-tab Shiny dashboard |
-| [`carcsyn_references.md`](carcsyn_references.md) | 70+ PubMed-linked references |
+|------|---------|
+| [`carcsyn_qsp_model.dot`](carcsyn_qsp_model.dot) / [`.svg`](carcsyn_qsp_model.svg) / [`.png`](carcsyn_qsp_model.png) | Mechanistic map: 155 nodes, 16 clusters, including cluster 15 for the ODE states. Inhibitory edges are drawn as tee arrows. |
+| [`carcsyn_mrgsolve_model.R`](carcsyn_mrgsolve_model.R) | mrgsolve model v2 (34 ODEs, hours) with 12 scenarios |
+| [`carcsyn_trials.R`](carcsyn_trials.R) | Virtual population, RECIST-like progression and virtual trials (Kvols, TELESTAR/TELECAST, PROMID, CLARINET, NETTER-1/2, RADIANT-2/4, CABINET, Wolin 2015, CHD cohorts) |
+| [`carcsyn_fit.R`](carcsyn_fit.R) → [`carcsyn_fit.csv`](carcsyn_fit.csv) | Calibration. Each fitted parameter is matched to one target. |
+| [`carcsyn_validation.R`](carcsyn_validation.R) → [`carcsyn_validation_output.txt`](carcsyn_validation_output.txt), [`carcsyn_calibration.csv`](carcsyn_calibration.csv) | Structural, PK, fitted and held-out checks, run on unseen virtual patients |
+| [`carcsyn_shiny_app.R`](carcsyn_shiny_app.R) | Shiny dashboard with 10 tabs |
+| [`carcsyn_shiny_test.R`](carcsyn_shiny_test.R) | Renders every Shiny output with `shiny::testServer` |
+| [`carcsyn_references.md`](carcsyn_references.md) | 100 references, all checked against PubMed |
+| [`carcsyn_validation_report.md`](carcsyn_validation_report.md) | Validation report |
 
-## Mechanistic map (14 clusters)
+## Model structure (34 ODE states, time in hours)
 
-1. Enterochromaffin / midgut NET cell — Trp → TPH1 → 5-HTP → AADC → 5-HT
-2. NET driver biology — Ki-67, CDKN1B, MEN1, DAXX/ATRX, PI3K/AKT/mTOR
-3. Secreted products — 5-HT, CgA, NKA, SP, bradykinin, histamine, PGE2
-4. Serotonin clearance — MAO-A / ALDH → urinary 5-HIAA; SERT → platelets
-5. Flushing & vasomotor — H1, NK1, B2-bradykinin, NO → vasodilation
-6. Secretory diarrhea — 5-HT3/4 → Cl⁻/H₂O secretion + motility
-7. Carcinoid Heart Disease — 5-HT2B → TGF-β1 → valve fibrosis → TR/PS
-8. Bronchospasm — 5-HT2A, H1 airway tone
-9. Carcinoid crisis — anesthesia/PRRT trigger; octreotide prophylaxis
-10. SSTR2/5 axis — Gαi → ↓cAMP → ↓exocytosis + antiproliferation
-11. Drug PK/PD — octreotide LAR, lanreotide, pasireotide, telotristat,
-    PRRT, IFN-α, everolimus, VEGFR-TKI, HAE/TACE/Y90, ondansetron
-12. Clinical endpoints — BM/day, flushing/day, urinary 5-HIAA, PFS, OS,
-    Hassan score, EORTC GI-NET21 QoL
-13. Drug safety — gallstones, hyperglycemia, steatorrhea, cytopenias,
-    pneumonitis, depression
-14. Patient covariates — age, weight, renal/hepatic function, grade,
-    primary site, SSTR PET Krenning, dietary triggers
+* **PK (19 states):**
+  * octreotide s.c. and LAR: 2-compartment, with LAR release starting after a 4-day lag
+  * lanreotide autogel and pasireotide LAR: slow depot release
+  * telotristat ethyl → telotristat
+  * everolimus: 2-compartment
+  * cabozantinib
+  * ¹⁷⁷Lu activity in the tumour, which sets the absorbed dose rate
+  * an embolisation pulse
+  * a surgical or anaesthetic secretagogue trigger
+  * SSA tachyphylaxis
+* **SSA receptor model:** octreotide, lanreotide and pasireotide compete for SSTR2 and SSTR5. The resulting signal is split between three effects:
+  * inhibition of exocytosis (release of 5-HT and neurokinin A)
+  * inhibition of 5-HT synthesis
+  * antiproliferative effect
+* **Tumour:** viable mass grows at a per-patient rate under logistic saturation. SSTR signalling, everolimus and cabozantinib slow growth; they do not kill cells. Radiation (α · dose rate) and embolisation move cells into a damaged pool, which is cleared with a 60-day half-life. The sum of diameters is taken as ∝ (total mass)^⅓.
+* **Serotonin:**
+  * Tryptophan is the TPH1 substrate. It comes from diet and is lost to kynurenine.
+  * Tumour 5-HT is stored, then either released by exocytosis or degraded inside the cell.
+  * Free plasma 5-HT is cleared by lung and liver MAO-A and taken up by platelets through saturable SERT.
+  * The body 5-HIAA pool feeds urinary 5-HIAA.
+  * The healthy gut enterochromaffin source is also blocked by telotristat.
+* **Symptoms and biomarkers:**
+  * diarrhoea (bowel movements/day) driven by plasma 5-HT
+  * flushing driven by neurokinin A
+  * placebo response for blinded trials
+  * chromogranin A
+* **Carcinoid heart disease:** plasma 5-HT activates valve interstitial cells through 5-HT2B. This builds irreversible valve fibrosis (0-1 score), which raises NT-proBNP.
+* **Baseline:** for the tumour present at t = 0, every fast state starts at its exact steady state, computed in closed form in `$MAIN`. With growth switched off, the model is stationary.
 
-## mrgsolve model — 27 ODE compartments
+## Scenarios (`build_scenarios()`)
 
-* PK chains: octreotide LAR (3-cmt), lanreotide, pasireotide, telotristat
-  (parent → active LP-778902), everolimus, VEGFR-TKI lump, IFN-α, PRRT
-* Tumor compartment with Gompertz/logistic growth modulated by mTORi,
-  VEGFi, IFNi and PRRT-mediated kill
-* Serotonin pathway: TPH1 fractional activity → 5-HTP → tumor 5-HT →
-  plasma 5-HT → platelet 5-HT, urinary 5-HIAA
-* Symptom indirect-response: BM/day (Emax on 5-HT), flushing/day
-* CHD axis: 5-HT2B-driven TGF-β1 → valve collagen → NT-proBNP
+| ID | Regimen |
+|----|---------|
+| S01 | Untreated |
+| S02 | Octreotide s.c. 150 µg tid (Kvols 1986) |
+| S03 | Octreotide LAR 30 mg q4w (PROMID) |
+| S04 | Lanreotide autogel 120 mg q4w (CLARINET, ELECT) |
+| S05 | Pasireotide LAR 60 mg q4w (Wolin 2015) |
+| S06 | Octreotide LAR + telotristat 250 mg tid (TELESTAR) |
+| S07 | Octreotide LAR + telotristat 500 mg tid |
+| S08 | Octreotide LAR + everolimus 10 mg (RADIANT-2) |
+| S09 | Octreotide LAR + cabozantinib 60 mg (CABINET) |
+| S10 | Octreotide LAR + ¹⁷⁷Lu-DOTATATE 7.4 GBq × 4 (NETTER-1) |
+| S11 | Hepatic embolisation + octreotide LAR |
+| S12 | Lanreotide + telotristat + ¹⁷⁷Lu-DOTATATE |
 
-### Pre-built scenarios
+## Shiny dashboard (10 tabs)
 
-| ID | Regimen | Source |
-| -- | ------- | ------ |
-| S1 | Natural history (12 mo) | — |
-| S2 | Octreotide LAR 30 mg q28d × 12 | PROMID 2009 |
-| S3 | Lanreotide autogel 120 mg SC q28d × 12 | CLARINET 2014 |
-| S4 | Octreotide LAR + Telotristat 250 mg t.i.d. | TELESTAR/TELECAST |
-| S5 | Pasireotide LAR 60 mg q28d (refractory) | Wolin 2015 |
-| S6 | Everolimus 10 mg/day | RADIANT-4 |
-| S7 | VEGFR-TKI 37.5 mg/day (sunitinib/surufatinib lump) | Raymond 2011 |
-| S8 | ¹⁷⁷Lu-DOTATATE 7.4 GBq q8w × 4 | NETTER-1/2 |
-| S9 | IFN-α-2b 5 MU SC TIW | Faiss 2003 |
-| S10 | Hepatic artery embolization + octreotide | NCCN |
-| S11 | Carcinoid crisis prophylaxis (IV octreotide) | Massimino 2013 |
-| S12 | Quad therapy (octreotide+telotristat+PRRT+everolimus) | composite |
+1. Patient profile
+2. PK & SSTR occupancy
+3. Serotonin pathway
+4. Symptoms
+5. Tumour & RECIST
+6. Carcinoid heart disease
+7. Scenario comparison
+8. Biomarkers
+9. Carcinoid crisis
+10. Calibration table
 
-## Shiny dashboard — 8 tabs
+The sidebar sets tumour mass, secretory activity, doubling time, hepatic bypass,
+baseline valve score, renal function and the regimen.
 
-1. Patient / tumor profile (Ki-67, Krenning, hepatic load, site)
-2. Drug PK & SSTR2/5 occupancy
-3. Tryptophan → 5-HTP → 5-HT → 5-HIAA pathway
-4. Symptoms — bowel movements/day, flushing/day
-5. Tumor burden & growth modulation
-6. Carcinoid heart disease — valve score, NT-proBNP
-7. Scenario comparator
-8. Biomarker panel (5-HT, urinary 5-HIAA, platelet 5-HT)
-
-## How to render
+## Run
 
 ```bash
+Rscript carcsyn_mrgsolve_model.R          # 12 scenarios, summary table
+Rscript carcsyn_validation.R              # all checks (~20 min)
+Rscript -e 'shiny::runApp("carcsyn_shiny_app.R")'
 dot -Tsvg carcsyn_qsp_model.dot -o carcsyn_qsp_model.svg
 dot -Tpng -Gdpi=150 carcsyn_qsp_model.dot -o carcsyn_qsp_model.png
 ```
 
-```r
-source("carcsyn_mrgsolve_model.R")
-shiny::runApp("carcsyn_shiny_app.R")
-```
+Requires R with mrgsolve (≥ 1.0), dplyr, tidyr, ggplot2 and shiny.
 
-## Notes
+## Limitations
 
-* Parameter priors were anchored to published trial-level summaries
-  (TELESTAR, CLARINET, PROMID, NETTER-1/2, RADIANT-4); IIV/RUV ranges
-  reflect typical NET-NLME literature.
-* The 5-HT2B → TGF-β → valve collagen module is exploratory and
-  intentionally slow-evolving (decade time-scale) per Møller/Hassan data.
-* Carcinoid crisis is encoded as an event-driven IV octreotide bolus
-  that pre-suppresses release prior to a procedure (S11).
+The full list of misses is in the validation report. In summary:
+
+* Tumour growth rates are fitted separately to each trial's control arm. Trial populations differ (CLARINET enrolled mostly stable disease; NETTER-1 enrolled patients progressing on SSA), and the model does not predict who enters which trial.
+* Telotristat PK comes from the US label, not a peer-reviewed source.
+* The in vivo SSA potency is fitted. It lies below in vitro SSTR2 affinities, which suggests receptor reserve that the model lumps into one EC50.
+* There is no overall survival, no new-lesion progression, no grade or Ki-67 covariate, and no niacin or pellagra endpoint beyond the tryptophan level.

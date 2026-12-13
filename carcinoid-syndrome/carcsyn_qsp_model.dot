@@ -10,7 +10,10 @@
             carcinoid heart disease) and pharmacological control
             (somatostatin analogs, TPH1 inhibitors, PRRT, IFN-α, mTORi,
             VEGFR-TKI, hepatic-directed therapy).
-   Nodes:   >180 ; Clusters: 14 ; PK/PD edges encoded for 10 agents.
+   Nodes:   >180 ; Clusters: 15 ; PK/PD edges encoded for 10 agents.
+   Validated 2026-12-13 (v2): inhibitory edges drawn as tee arrows, SSTR2 -> Gi
+   sign fixed, antiproliferative and Ca2+ edges added, and cluster 15 maps the
+   34 ODE states of carcsyn_mrgsolve_model.R v2.
    ===================================================================== */
 
 digraph CarcinoidSyndromeQSP {
@@ -45,7 +48,7 @@ digraph CarcinoidSyndromeQSP {
     HTP5 -> AADC -> SerEC;
     SerEC -> VMAT1 -> Vesicle -> Release;
     Trp -> Niacin_def [style=dashed, label="diversion ≥60%"];
-    Telotri -> TPH1 [label="−", color=red, fontcolor=red];
+    Telotri -> TPH1 [arrowhead=tee, label="−", color=red, fontcolor=red];
   }
 
   /* ===================== Tumor biology / drivers ==================== */
@@ -70,7 +73,7 @@ digraph CarcinoidSyndromeQSP {
     Akt_NET -> Ang;
     Ang -> VEGF;
     Hep_met -> Liver_load -> Bypass;
-    Bypass -> SerEC [ltail=cluster_Tumor, lhead=cluster_EC, style=dotted];
+    Bypass -> SerPlasma [label="hepatic first pass\nbypassed", style=dotted];
   }
 
   /* ===================== Hormone repertoire ========================= */
@@ -88,7 +91,7 @@ digraph CarcinoidSyndromeQSP {
     Motilin   [label="Motilin-like\npeptides"];
     Hist_FG   [label="Atypical carcinoid\n(foregut/bronchial)\n→ 5-HTP + histamine", fillcolor="#F48FB1"];
 
-    SerEC -> SerPlasma [ltail=cluster_EC];
+    SerEC -> SerPlasma;
     SerEC -> CgA;
     Vesicle -> NKA;
     Vesicle -> SP;
@@ -207,7 +210,7 @@ digraph CarcinoidSyndromeQSP {
     OCT_pre    [label="Pre-procedural\noctreotide bolus\n(250–500 µg IV)", shape=note];
 
     Trigger -> Surge -> Crisis;
-    OCT_pre -> Crisis [label="−", color=red, fontcolor=red];
+    OCT_pre -> Crisis [arrowhead=tee, label="−", color=red, fontcolor=red];
   }
 
   /* ===================== SSTR pharmacology ========================= */
@@ -224,7 +227,10 @@ digraph CarcinoidSyndromeQSP {
     Antipro  [label="Antiproliferation\n(SHP-1 / p27 / RAS-MAPK ↓)", fillcolor="#4FC3F7"];
 
     SST14 -> SSTR2; SST14 -> SSTR5; SST14 -> SSTR1_3_4;
-    SSTR2 -> Gi -> Release [label="−", color=red, fontcolor=red];
+    SSTR2 -> Gi [label="activates", color=blue, fontcolor=blue];
+    Gi -> Release [arrowhead=tee, label="− cAMP", color=red, fontcolor=red];
+    Ca_block -> Release [arrowhead=tee, label="−", color=red, fontcolor=red];
+    Antipro -> Ki67 [arrowhead=tee, label="− (cytostatic)", color=red, fontcolor=red];
     SSTR2 -> Ca_block;
     SSTR2 -> Antipro;
     SSTR5 -> Gi;
@@ -257,20 +263,20 @@ digraph CarcinoidSyndromeQSP {
     PASIR   -> SSTR5 [label="agonist", color=blue, fontcolor=blue];
     PASIR   -> SSTR2 [color=blue];
     OCT_SC  -> SSTR2 [color=blue];
-    Telot_d -> TPH1  [label="−", color=red, fontcolor=red];
+    Telot_d -> TPH1  [arrowhead=tee, label="−", color=red, fontcolor=red];
     PRRT    -> SSTR2 [label="DOTA-binding\n→ β⁻ DNA damage", color=purple, fontcolor=purple];
-    IFN_a   -> Ki67  [label="−"];
-    IFN_a   -> Ang   [label="−"];
+    IFN_a   -> Ki67  [arrowhead=tee, label="−"];
+    IFN_a   -> Ang   [arrowhead=tee, label="−"];
     Eve     -> Akt_NET [label="mTORC1 −", color=red, fontcolor=red];
-    Sun     -> VEGF  [label="−"];
-    Surufa  -> VEGF  [label="−"];
-    Cabozan -> VEGF  [label="−"];
+    Sun     -> VEGF  [arrowhead=tee, label="−"];
+    Surufa  -> VEGF  [arrowhead=tee, label="−"];
+    Cabozan -> VEGF  [arrowhead=tee, label="−"];
     Belz    -> Akt_NET [label="HIF-2α −"];
-    HAE_TACE-> Liver_load [label="−", color=red, fontcolor=red];
-    Y90     -> Liver_load [label="−"];
-    Surg    -> Liver_load [label="−"];
-    Ondans  -> HT3R  [label="−"];
-    Lopera  -> Motil [label="−"];
+    HAE_TACE-> Liver_load [arrowhead=tee, label="−", color=red, fontcolor=red];
+    Y90     -> Liver_load [arrowhead=tee, label="−"];
+    Surg    -> Liver_load [arrowhead=tee, label="−"];
+    Ondans  -> HT3R  [arrowhead=tee, label="−"];
+    Lopera  -> Motil [arrowhead=tee, label="−"];
   }
 
   /* ===================== Clinical endpoints ======================== */
@@ -343,12 +349,71 @@ digraph CarcinoidSyndromeQSP {
   SerPlasma -> HT2A_sm [constraint=false];
   Vesicle   -> SerPlasma [constraint=false];
 
-  OCT_LAR -> SerPlasma [label="↓ release", color=red, fontcolor=red, constraint=false];
-  LAN_AUT -> SerPlasma [label="↓ release", color=red, fontcolor=red, constraint=false];
-  Telot_d -> SerPlasma [label="↓ synthesis", color=red, fontcolor=red, constraint=false];
-  PRRT    -> Liver_load [label="↓ tumor", color=purple, fontcolor=purple, constraint=false];
-  Eve     -> Liver_load [label="↓ growth", color=red, constraint=false];
-  Sun     -> Liver_load [label="↓ growth", color=red, constraint=false];
+  OCT_LAR -> SerPlasma [arrowhead=tee, label="↓ release", color=red, fontcolor=red, constraint=false];
+  LAN_AUT -> SerPlasma [arrowhead=tee, label="↓ release", color=red, fontcolor=red, constraint=false];
+  Telot_d -> SerPlasma [arrowhead=tee, label="↓ synthesis", color=red, fontcolor=red, constraint=false];
+  PRRT    -> Liver_load [arrowhead=tee, label="↓ tumor", color=purple, fontcolor=purple, constraint=false];
+  Eve     -> Liver_load [arrowhead=tee, label="↓ growth", color=red, constraint=false];
+  Sun     -> Liver_load [arrowhead=tee, label="↓ growth", color=red, constraint=false];
+
+
+  /* ===================== mrgsolve v2 ODE states (cluster 15) ======== */
+  subgraph cluster_ODE {
+    label="⑮ mrgsolve v2 ODE states (34) — carcsyn_mrgsolve_model.R";
+    style=filled; color="#E0F7FA"; fontcolor="#006064";
+    node [shape=box, style="filled", fillcolor="#B2EBF2", fontsize=9];
+    s_OCT [label="OCT_SC · OCT_LAR\nOCT_C · OCT_P"];
+    s_LAN [label="LAN_D · LAN_C"];
+    s_PAS [label="PAS_D · PAS_C"];
+    s_TEL [label="TE_GUT · TEL_C"];
+    s_EVE [label="EVE_GUT · EVE_C · EVE_P"];
+    s_CAB [label="CAB_GUT · CAB_C"];
+    s_LU  [label="LU_T (tumour 177Lu)"];
+    s_EMB [label="EMB (embolisation)\nTRIG (surgical trigger)"];
+    s_DES [label="DES (SSA tachyphylaxis)"];
+    s_SSTR [label="SSTR2/5 competitive\noccupancy (algebraic)", shape=ellipse];
+    s_TUMV [label="TUM_V viable tumour"];
+    s_TUMD [label="TUM_D damaged tumour"];
+    s_TRP [label="TRP plasma tryptophan"];
+    s_SERT [label="SER_T tumour 5-HT store"];
+    s_SERP [label="SER_P free plasma 5-HT"];
+    s_PLT [label="SER_PLT platelet 5-HT\n(saturable SERT)"];
+    s_HIAA [label="HIAA body 5-HIAA\n→ urinary 5-HIAA"];
+    s_NKA [label="NKA neurokinin A"];
+    s_CGA [label="CGA chromogranin A"];
+    s_BM [label="BM bowel movements"];
+    s_FL [label="FLUSH flushes"];
+    s_PLR [label="PLR placebo response"];
+    s_VIC [label="VIC 5-HT2B valve\ncell activation"];
+    s_VAL [label="VALVE fibrosis score"];
+    s_NT [label="NTPRO NT-proBNP"];
+    s_OCT -> s_SSTR; s_LAN -> s_SSTR; s_PAS -> s_SSTR;
+    s_SSTR -> s_DES [label="drives"];
+    s_DES -> s_SSTR [arrowhead=tee, label="−"];
+    s_SSTR -> s_SERT [arrowhead=tee, label="− synthesis\n− release"];
+    s_SSTR -> s_NKA [arrowhead=tee, label="− release"];
+    s_SSTR -> s_TUMV [arrowhead=tee, label="− growth"];
+    s_TEL -> s_SERT [arrowhead=tee, label="− TPH1"];
+    s_EVE -> s_TUMV [arrowhead=tee, label="− growth"];
+    s_CAB -> s_TUMV [arrowhead=tee, label="− growth"];
+    s_LU -> s_TUMV [arrowhead=tee, label="− (α·dose rate)"];
+    s_EMB -> s_TUMV [arrowhead=tee, label="− (log-kill)"];
+    s_TUMV -> s_TUMD; s_TUMV -> s_SERT [label="synthesis ∝ mass"];
+    s_TUMV -> s_NKA; s_TUMV -> s_CGA;
+    s_TRP -> s_SERT [label="TPH1 substrate"];
+    s_SERT -> s_SERP [label="exocytosis\n+ lysis"];
+    s_EMB -> s_SERP [label="trigger ↑ release"];
+    s_SERP -> s_PLT; s_SERP -> s_HIAA [label="MAO-A"];
+    s_SERT -> s_HIAA [label="intracellular MAO"];
+    s_PLT -> s_HIAA;
+    s_SERP -> s_BM; s_NKA -> s_FL; s_PLR -> s_BM [arrowhead=tee, label="− reported"];
+    s_SERP -> s_VIC -> s_VAL -> s_NT;
+  }
+  OCT_LAR -> s_OCT [style=dashed, color="#00838F", constraint=false];
+  Telot_d -> s_TEL [style=dashed, color="#00838F", constraint=false];
+  PRRT -> s_LU [style=dashed, color="#00838F", constraint=false];
+  SerPlasma -> s_SERP [style=dashed, color="#00838F", constraint=false];
+  ECM_dep -> s_VAL [style=dashed, color="#00838F", constraint=false];
 
   /* Legend */
   subgraph cluster_legend {
@@ -357,7 +422,7 @@ digraph CarcinoidSyndromeQSP {
     L2 [label="Drug node", shape=note, fillcolor="#CE93D8"];
     L3 [label="Receptor / signal", shape=box, style="rounded,filled", fillcolor="#81D4FA"];
     L4 [label="Endpoint", shape=box, style="rounded,filled", fillcolor="#90A4AE"];
-    L5 [label="Inhibition →", shape=plain, fontcolor=red];
+    L5 [label="Inhibition ⊣ (tee arrow)", shape=plain, fontcolor=red];
     L6 [label="Activation →", shape=plain, fontcolor=blue];
   }
 }
