@@ -1,0 +1,40 @@
+"id","group","check","source","target","model","pass"
+"S1","structural","compiles; all 12 scenarios run 30 days","-","12/12","12/12",TRUE
+"S2","structural","healthy subject (AAR 0) is an exact fixed point (30 d)","-","< 1e-9","4.7e-13",TRUE
+"S3","structural","healthy set point MAP/CO/PCWP/RAP","physiology","90/5.0/10/5","90.0/5.00/10.0/5.0",TRUE
+"S4","structural","no negative volumes/amounts in the treated scenarios","-",">= 0","-5.33e-15",TRUE
+"S5","structural","ECMO/Impella flows conserve circulating volume","-","|dV| < 1 mL","0.180 mL/6 s",TRUE
+"S6","structural","number of ODE states","CLAUDE.md >= 15",">= 15","30",TRUE
+"P1","PK","NE Css at 0.1 ug/kg/min (CL 1.3 L/min)","Beloeil 2005","~6 ng/mL (0.1x80x60/80)","6.00",TRUE
+"P2","PK","dobutamine t1/2","Kates & Leier 1978","2.37 min","2.42 min",TRUE
+"P3","PK","milrinone t1/2 (normal renal function)","label","2.3 h","2.03 h",TRUE
+"P4","PK","milrinone Css at 0.5 ug/kg/min","label (CL 0.13 L/kg/h)","~230 ng/mL","231",TRUE
+"P5","PK","levosimendan t1/2","Puttonen 2007/2008","0.9 h","0.77 h",TRUE
+"P6","PK","OR-1896 t1/2","Antila 2004","81 h","81 h",TRUE
+"P7","PK","OR-1896 peaks after the 24-h infusion ends","Antila 2004; Kivikko 2003","> 24 h","46 h",TRUE
+"P8","PK","levosimendan Css at 0.1 ug/kg/min","label","~30 ng/mL","33.3",TRUE
+"F1","fitted","IABP-SHOCK II control 30-d mortality","Thiele 2012","41.3 %","44.1 %",TRUE
+"F2","fitted","IABP-SHOCK II control 12-mo mortality","Thiele 2013","51.4 %","53.8 %",TRUE
+"F3","fitted","arrhythmia on NE (SOAP II NE arm)","De Backer 2010","12.4 %","12.5 %",TRUE
+"H1","held-out","milrinone lowers PCWP more than dobutamine (0-3 h)","Karlsberg 1996","-53 % vs -31 %","-24.3 % vs -13.8 %",TRUE
+"H2","held-out","IABP: no meaningful CI change","Prondzinsky 2012","n.s. (< +10 %)","1.2 %",TRUE
+"H3","held-out","Impella CP: PCWP falls and native LV output falls (unloading)","Burkhoff 2015 (physiology)","PCWP down, LV SV down","PCWP 18.5->13.3; LV CO 3.73->0.84",TRUE
+"H4","held-out","VA-ECMO: afterload rises, PCWP not lowered, native LV output falls","Burkhoff 2015 (physiology)","PCWP >=, LV CO down","PCWP 18.5->20.7; LV CO 3.73->1.94",TRUE
+"H5","held-out","IABP-SHOCK II: IABP vs control RR, 30 d","Thiele 2012","0.96 (0.79-1.17)","0.93",TRUE
+"H6","held-out","IABP-SHOCK II: 12-mo RR","Thiele 2013","1.01 (0.86-1.18)","0.96",TRUE
+"H7","held-out","SHOCK: ERV 30-d mortality","Hochman 1999","46.7 %","34.9 %",FALSE
+"H8","held-out","SHOCK: IMS 30-d mortality","Hochman 1999","56.0 %","53.8 %",TRUE
+"H9","held-out","SHOCK: 6-mo mortality ERV vs IMS","Hochman 1999","50.3 vs 63.1 %","40.7 % vs 58.5 %",FALSE
+"H10","held-out","DanGer: control 180-d mortality","Moller 2024","58.5 %","51.3 %",TRUE
+"H11","held-out","DanGer: Impella 180-d mortality","Moller 2024","45.8 %","39.7 %",TRUE
+"H12","held-out","DanGer: Impella vs control (180 d)","Moller 2024","HR 0.74 (0.55-0.99)","RR 0.77",TRUE
+"H13","held-out","ECLS-SHOCK: control 30-d mortality","Thiele 2023","49.0 %","66.2 %",FALSE
+"H14","held-out","ECLS-SHOCK: ECLS vs control RR (30 d)","Thiele 2023","0.98 (0.80-1.18)","0.73",FALSE
+"H15","held-out","DOREMI: milrinone vs dobutamine death RR","Mathew 2021","0.85 (0.60-1.21)","0.81 (24.0 % vs 29.4 %)",TRUE
+"H16","held-out","SOAP II: arrhythmia on dopamine","De Backer 2010","24.1 %","14.3 %",FALSE
+"H17","held-out","SOAP II CS subgroup: dopamine mortality >= NE","De Backer 2010","higher with DA","37.5 % vs 44.1 %",FALSE
+"H18","held-out","Levy 2018: HR at 24 h higher with epinephrine","Levy 2018","EPI > NE","92.6 vs 88.0",TRUE
+"H19","held-out","Levy 2018: lactate at 24 h higher with epinephrine","Levy 2018","EPI > NE","2.77 vs 2.15",TRUE
+"H20","held-out","Levy 2018: refractory shock EPI vs NE","Levy 2018","37 % vs 7 %","16.0 % vs 7.0 %",TRUE
+"H21","held-out","lactate at 8 h >= 3.1: mortality ratio","Fuernau 2020","HR 2.89 (2.10-3.97)","2.56",TRUE
+"H22","held-out","LIDO: levosimendan lowers PCWP more than dobutamine at 24 h","Follath 2002","28 % vs 15 % responders","PCWP 14.2 vs 16.1",TRUE

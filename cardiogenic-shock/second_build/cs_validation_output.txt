@@ -1,0 +1,59 @@
+
+== Structural ==
+[PASS] S1    compiles; all 12 scenarios run 30 days                         target 12/12              model 12/12                 
+[PASS] S2    healthy subject (AAR 0) is an exact fixed point (30 d)         target < 1e-9             model 4.7e-13               
+[PASS] S3    healthy set point MAP/CO/PCWP/RAP                              target 90/5.0/10/5        model 90.0/5.00/10.0/5.0    
+[PASS] S4    no negative volumes/amounts in the treated scenarios           target >= 0               model -5.33e-15             
+[PASS] S5    ECMO/Impella flows conserve circulating volume                 target |dV| < 1 mL        model 0.180 mL/6 s          
+[PASS] S6    number of ODE states                                           target >= 15              model 30                    
+
+== PK ==
+[PASS] P1    NE Css at 0.1 ug/kg/min (CL 1.3 L/min)                         target ~6 ng/mL (0.1x80x60/80) model 6.00                  
+[PASS] P2    dobutamine t1/2                                                target 2.37 min           model 2.42 min              
+[PASS] P3    milrinone t1/2 (normal renal function)                         target 2.3 h              model 2.03 h                
+[PASS] P4    milrinone Css at 0.5 ug/kg/min                                 target ~230 ng/mL         model 231                   
+[PASS] P5    levosimendan t1/2                                              target 0.9 h              model 0.77 h                
+[PASS] P6    OR-1896 t1/2                                                   target 81 h               model 81 h                  
+[PASS] P7    OR-1896 peaks after the 24-h infusion ends                     target > 24 h             model 46 h                  
+[PASS] P8    levosimendan Css at 0.1 ug/kg/min                              target ~30 ng/mL          model 33.3                  
+
+== Fitted (validation population) ==
+validation population n = 400 
+[PASS] F1    IABP-SHOCK II control 30-d mortality                           target 41.3 %             model 44.1 %                
+[PASS] F2    IABP-SHOCK II control 12-mo mortality                          target 51.4 %             model 53.8 %                
+[PASS] F3    arrhythmia on NE (SOAP II NE arm)                              target 12.4 %             model 12.5 %                
+
+== Held-out: haemodynamics ==
+[PASS] H1    milrinone lowers PCWP more than dobutamine (0-3 h)             target -53 % vs -31 %     model -24.3 % vs -13.8 %    
+[PASS] H2    IABP: no meaningful CI change                                  target n.s. (< +10 %)     model 1.2 %                 
+[PASS] H3    Impella CP: PCWP falls and native LV output falls (unloading)  target PCWP down, LV SV down model PCWP 18.5->13.3; LV CO 3.73->0.84
+[PASS] H4    VA-ECMO: afterload rises, PCWP not lowered, native LV output f target PCWP >=, LV CO down model PCWP 18.5->20.7; LV CO 3.73->1.94
+
+== Held-out: trials ==
+[PASS] H5    IABP-SHOCK II: IABP vs control RR, 30 d                        target 0.96 (0.79-1.17)   model 0.93                  
+[PASS] H6    IABP-SHOCK II: 12-mo RR                                        target 1.01 (0.86-1.18)   model 0.96                  
+[MISS] H7    SHOCK: ERV 30-d mortality                                      target 46.7 %             model 34.9 %                
+[PASS] H8    SHOCK: IMS 30-d mortality                                      target 56.0 %             model 53.8 %                
+[MISS] H9    SHOCK: 6-mo mortality ERV vs IMS                               target 50.3 vs 63.1 %     model 40.7 % vs 58.5 %      
+[PASS] H10   DanGer: control 180-d mortality                                target 58.5 %             model 51.3 %                
+[PASS] H11   DanGer: Impella 180-d mortality                                target 45.8 %             model 39.7 %                
+[PASS] H12   DanGer: Impella vs control (180 d)                             target HR 0.74 (0.55-0.99) model RR 0.77               
+[MISS] H13   ECLS-SHOCK: control 30-d mortality                             target 49.0 %             model 66.2 %                
+[MISS] H14   ECLS-SHOCK: ECLS vs control RR (30 d)                          target 0.98 (0.80-1.18)   model 0.73                  
+   ECLS-SHOCK admission lactate median 4.4 (trial median 6.8)
+[PASS] H15   DOREMI: milrinone vs dobutamine death RR                       target 0.85 (0.60-1.21)   model 0.81 (24.0 % vs 29.4 %)
+[MISS] H16   SOAP II: arrhythmia on dopamine                                target 24.1 %             model 14.3 %                
+[MISS] H17   SOAP II CS subgroup: dopamine mortality >= NE                  target higher with DA     model 37.5 % vs 44.1 %      
+[PASS] H18   Levy 2018: HR at 24 h higher with epinephrine                  target EPI > NE           model 92.6 vs 88.0          
+[PASS] H19   Levy 2018: lactate at 24 h higher with epinephrine             target EPI > NE           model 2.77 vs 2.15          
+[PASS] H20   Levy 2018: refractory shock EPI vs NE                          target 37 % vs 7 %        model 16.0 % vs 7.0 %       
+[PASS] H21   lactate at 8 h >= 3.1: mortality ratio                         target HR 2.89 (2.10-3.97) model 2.56                  
+[PASS] H22   LIDO: levosimendan lowers PCWP more than dobutamine at 24 h    target 28 % vs 15 % responders model PCWP 14.2 vs 16.1     
+
+SUMMARY: 33 / 39 checks pass
+            
+             FALSE TRUE
+  PK             0    8
+  fitted         0    3
+  held-out       6   16
+  structural     0    6

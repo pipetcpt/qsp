@@ -111,3 +111,47 @@ Full table: `cs_calibration.csv`. Console log: `cs_validation_output.txt`.
 - **Shiny** (`cs_shiny_app.R`, 10 tabs): patient profile/SCAI, PK, haemodynamics, PV relations, clinical endpoints, myocardium, 12-scenario comparison, biomarkers, on-demand virtual trial and validation tables. `cs_shiny_test.R` renders 102/102 outputs; in Chromium all tabs open with 0 errors.
 - **Map**: 14 edges re-signed as inhibitions (`arrowhead=tee`), plus the trial-number fixes above. Two edges were re-targeted to the correct node (H⁺ → α1 receptor; cooling → encephalopathy). An ODE-state cluster ⑬ was added, and `newrank=true` lets Graphviz 2.43 render the file.
 - **References**: 23 wrong PMIDs corrected or replaced, 3 untraceable entries replaced, 11 physiology/PK/calibration sources added: 74/74 verified by `scripts/validate_refs.py`.
+
+## 7. Independent second build (cross-check) · 독립 2차 빌드 비교
+
+A second scheduled session validated this model on the same day without seeing this build. Its rebuild is kept in [`second_build/`](second_build/), with its own fit, validation, Shiny app (8 tabs, 78/78 outputs, 0 Chromium errors), map and 80 verified references; see [`second_build/cs_validation_report.md`](second_build/cs_validation_report.md). It scores **33/39** (structural 6/6, PK 8/8, fitted 3/3, held-out 16/22).
+
+**Both sessions found the same v1 defects independently:**
+- v1 did not parse or build;
+- its perfusion law gave 37.5 mmHg at a stated MAP of 62;
+- infusion-rate-driven drug effects;
+- devices that added flow without unloading;
+- universal death within a day;
+- 23/63 wrong PMIDs.
+
+**They also converged on the same v2 architecture:**
+- an exact healthy fixed point;
+- a closed-loop stressed-volume circulation with ESPVR/EDPVR ventricles;
+- necrosis/stunning/remote-ischaemia myocardium;
+- a MAP-titrated pressor controller;
+- Impella on its H-Q curve and ECMO as venous→arterial flow;
+- fitting the shock hazard to the IABP-SHOCK II control arm (41.3 % at 30 days, 51.4 % at 12 months).
+
+| Held-out check | Target | Primary (this folder) | Second build |
+|---|---|---|---|
+| IABP-SHOCK II IABP RR (30 d) | 0.96 (0.79–1.17) | 0.81 ✗ | **0.93 ✓** |
+| SHOCK ERV 30-d mortality | 46.7 % | **41.9 % ✓** | 34.9 % ✗ |
+| SHOCK IMS 30-d mortality | 56.0 % | 65.3 % ✗ | **53.8 % ✓** |
+| DanGer Impella vs control | HR 0.74 (0.55–0.99) | HR 0.82 ✓ | RR 0.77 ✓ |
+| DanGer control 180-d mortality | 58.5 % | 49.8 % ✗ | 51.3 % ✓ (±8 pts) |
+| ECLS-SHOCK ECLS vs control RR | 0.98 (0.80–1.18) | **0.96 ✓** | 0.73 ✗ |
+| ECLS-SHOCK control 30-d mortality | 49.0 % | 62.3 % ✗ | 66.2 % ✗ |
+| DOREMI milrinone vs dobutamine RR | 0.85 (0.60–1.21) | 0.88 ✓ | 0.81 ✓ |
+| Levy 2018: epinephrine lactate ↑, refractory shock ↑ | EPI > NE; 37 vs 7 % | ✗ (spiral masks it) | **✓** (2.77 vs 2.15; 16 vs 7 %) |
+| SOAP II dopamine harm | arrhythmia 24 %, mortality ≥ NE | ✗ (no arrhythmia state) | ✗ (arrhythmia 14 %) |
+| Lactate at 8 h ≥ 3.1 mmol/L | HR 2.89 | 3.4 ✓ | 2.56 ✓ |
+
+**What the comparison shows:**
+- **Robust across both builds:** Impella's 180-day benefit, milrinone ≈ dobutamine, lactate at 8 h as a prognostic marker, the device haemodynamics (Impella unloads, ECMO loads the LV), and both builds' failure to reproduce SOAP II's dopamine harm. These conclusions do not depend on one implementation.
+- **Implementation-dependent:**
+  - the IABP null result: it holds in the second build because the IABP effect there is set deliberately small, following the null IABP-SHOCK haemodynamic RCT;
+  - the ECMO null result: it holds in the primary build because its device-mortality term is larger (7 % vs ~4.5 % excess) and its arrest population has a 30 % brain-death fraction;
+  - the size of the revascularisation effect.
+
+  Each build reproduces one of the two device trials and misses the other. **Neither build captures IABP-SHOCK II and ECLS-SHOCK at the same time.** This points to the device-complication and post-arrest terms, which are `[ASM]` in both, as the least constrained part of AMI-CS QSP modelling.
+- **Common miss:** ECLS-SHOCK control mortality is too high in both builds (62–66 % vs 49 %). A high-arrest, high-lactate population is over-penalised in both. As the primary report notes, a time-limited post-arrest lactate source is the most likely missing mechanism.
