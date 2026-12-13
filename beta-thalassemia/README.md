@@ -1,164 +1,69 @@
-# Beta-Thalassemia QSP Model
+# 베타 지중해빈혈 (Beta-thalassaemia) — QSP 모델 v2
 
-**Disease:** Beta-Thalassemia (β-Thalassemia Major / TDT & NTDT)  
-**Category:** Hematologic / Genetic / Hemoglobinopathy  
-**Date Added:** 2026-06-25  
-**Abbreviation:** BTH
+> **QSP 질환 모델 라이브러리** · 상위 라이브러리 → [../README.md](../README.md) · 분류: 혈액
+> **v2.0 (2026-12-13 재검증·재구축)** — 검증 보고서: [bth_validation_report.md](bth_validation_report.md)
 
----
+[![BTH QSP Model](bth_qsp_model.png)](bth_qsp_model.svg)
 
-## Disease Overview
+## 개요 (Overview)
+베타 지중해빈혈은 HBB 유전자 변이로 β-글로빈 생산이 줄거나 없어져 짝을 이루지 못한 α-글로빈이
+적혈모구 안에 침착하는 질환입니다. 그 결과 후기 적혈모구가 대량으로 소실되는 **비효과적
+조혈(ineffective erythropoiesis)**, 적혈구당 혈색소 감소(MCH 30 → 20 pg), 적혈구 수명 단축이
+동시에 일어나 빈혈이 생기고, 빈혈은 EPO 상승 → 골수 5-8배 확장 → **에리스로페론 상승 →
+헵시딘 억제 → 철 과잉흡수**로 이어집니다. 수혈의존형(TDT)에서는 수혈 자체가 더 큰 철 부하원이
+되어 간·심장 철 축적이 예후를 결정합니다.
 
-Beta-thalassemia is a hereditary hemoglobin disorder caused by mutations in the **HBB gene** encoding the β-globin chain of adult hemoglobin (HbA, α₂β₂). The result is a quantitative imbalance between α- and β-globin chains, leading to:
+## v2 모델 구조 (26 ODE, 시간 단위: 일)
+| 블록 | 상태 변수 | 근거 |
+|------|-----------|------|
+| 적혈구 생성 (6) | 전구세포, 후기 적혈모구, 망상적혈구, 내인성 적혈구, 수혈 적혈구, 누적 수혈 단위 | Centis 2000, Libani 2008 |
+| 신호 (3) | EPO, 에리스로페론, 헵시딘 | Kautz 2014·2015, Origa 2007 |
+| 철 (5) | 혈장 트랜스페린철, 대식세포철, 간철, 심장철, 페리틴 | Angelucci 2000, Carpenter 2011, Porter 2017 |
+| 약물 PK (12) | 루스파터셉트(SC 2구획), 데페라시록스, 데페리프론, 데페록사민, 하이드록시우레아 + HbF 효과구획 | Chen 2021, Piga 2006, Fassos 1994, Porter 2001 |
 
-- **Excess free α-chains** precipitating as Heinz bodies inside red cell precursors
-- **Massive ineffective erythropoiesis (IE)** — 60–90% of erythroblasts undergo apoptosis before maturation
-- **Severe anemia** (Hb 3–8 g/dL untreated) → secondary EPO elevation → erythroid hyperplasia
-- **Erythroferrone (ERFE) ↑↑↑** → hepcidin suppression → pathological iron overload
-- **Multi-organ iron toxicity**: liver cirrhosis, cardiac siderosis, endocrine failure
+- 건강인 파라미터(SEV = 0)에서 26개 미분식이 **정확히 0**이 되도록 모든 생성 상수를 `$MAIN`에서
+  유도했고, 질환 상태는 부과한 것이 아니라 EPO 되먹임에서 **창발**합니다.
+- 철은 **닫힌 질량수지**입니다(흡수 + 수혈 − 기저손실 − 킬레이션 = 체내 철 변화, 오차 0.4 %).
+- 수혈은 고정 일정이 아니라 **수혈 전 Hb 목표를 유지하는 제어기**이므로, 수혈량(단위/12주)이
+  모델의 출력이고 루스파터셉트가 이를 줄이는 것이 BELIEVE와 같은 방식으로 재현됩니다.
 
-### Classification
+치료 시나리오 11개: 건강 대조, NTDT 자연경과, NTDT + 루스파터셉트, NTDT + 하이드록시우레아,
+TDT 무수혈, TDT 수혈 단독, 수혈 + 데페라시록스 / 데페리프론 / 데페록사민,
+수혈 + 데페라시록스 + 루스파터셉트, 유전자 치료.
 
-| Type | Genotype | Hb w/o Tx | IE Fraction |
-|------|----------|-----------|-------------|
-| TDT (Transfusion-Dependent) | β⁰/β⁰, β⁰/β⁺severe | <7 g/dL | 0.70–0.90 |
-| NTDT (Non-Transfusion-Dependent) | β⁺/β⁺, HbE/β⁰, β⁰/β⁺mild | 7–10 g/dL | 0.50–0.70 |
-| Thalassemia Minor (Trait) | β/β⁰, β/β⁺ | >11 g/dL | 0.05–0.15 |
+## 검증 결과 요약
+- v1은 **한 번도 실행된 적이 없습니다**(`$PLUGIN autodiff` 미존재). 플러그인 줄을 제거하면
+  컴파일은 되지만 혈색소가 단위 오류로 모든 시나리오에서 0.014 g/dL였고, 정상 상태가 없었으며,
+  루스파터셉트 농도가 1000배 과대(Cmax 4081 µg/mL), 철 질량수지가 없었고, `ev_seq()` 때문에
+  킬레이터 투여가 수혈보다 1년 뒤에 시작되어 "수혈+킬레이션" 시나리오가 실제로는 무치료였습니다.
+- v2는 **67개 검사 전부 통과** (구조 8, PK 11, 보정 14, 외부 검증 28, 반증 6).
+- 참고문헌 **50/50** PubMed 검증 (v1: 11/37).
+- Shiny 8개 탭, `testServer` 85개 출력 전부 렌더, Chromium에서 출력 오류 0.
+- 지도 재작성: 107개 노드, 14개 클러스터, 26개 ODE 상태 모두 이중 테두리 표시.
 
----
+## 파일
+| 파일 | 설명 |
+|------|------|
+| [bth_mrgsolve_model.R](bth_mrgsolve_model.R) | v2 모델, 투여·기저상태 함수, 11개 시나리오, 가상 환자군 |
+| [bth_validation.R](bth_validation.R) · [bth_validation_output.txt](bth_validation_output.txt) · [bth_calibration.csv](bth_calibration.csv) | 67개 검사와 결과 |
+| [bth_shiny_app.R](bth_shiny_app.R) | 8개 탭 대시보드 (모델 파일을 source) |
+| [bth_qsp_model.dot](bth_qsp_model.dot) · [svg](bth_qsp_model.svg) · [png](bth_qsp_model.png) | 기계론적 지도 |
+| [bth_references.md](bth_references.md) | 참고문헌 50편 (전부 PMID 검증) |
+| [bth_validation_report.md](bth_validation_report.md) | 검증 보고서 |
 
-## Mechanistic Map
-
-[![BTH Mechanistic Map](bth_qsp_model.png)](bth_qsp_model.svg)
-
-*Click image to view full interactive SVG.*
-
-**12 Subgraph Clusters · 115+ Nodes:**
-
-| Cluster | Key Nodes |
-|---------|-----------|
-| ① Genetic Basis | HBB mutation → β-globin deficiency → α/β imbalance → excess α-chains → Heinz bodies |
-| ② Bone Marrow Erythropoiesis | HSC → MEP → BFU-E → CFU-E → Pro-EB → Baso-EB → Poly-EB → Ortho-EB → Retic → RBC |
-| ③ Ineffective Erythropoiesis | ROS → apoptosis → splenomegaly → extramedullary hematopoiesis → bone deformity |
-| ④ EPO Axis | HIF-1α/2α → EPO → EPOR → JAK2 → STAT5/PI3K/RAS → erythroid proliferation |
-| ⑤ Iron Metabolism | Dietary Fe → enterocyte → ferroportin → plasma Tf → liver (LIC) → NTBI → cardiac/endocrine |
-| ⑥ Hepcidin/BMP-SMAD | BMP6/HJV → SMAD1/5/8 → HAMP; ERFE inhibits → hepcidin ↓↓ → iron overload |
-| ⑦ End-Organ Damage | LIC → hepatic fibrosis; cardiac T2* ↓ → cardiomyopathy; endocrine failure; osteoporosis |
-| ⑧ Clinical Endpoints | Hb, LIC, ferritin, cardiac T2*, reticulocytes, transfusion burden |
-| ⑨ Luspatercept PK/PD | SC → central/peripheral; ACVR2B binding → GDF11/activin B trap → SMAD2/3 ↓ → late erythropoiesis ↑ |
-| ⑩ Iron Chelation | Deferasirox (oral), Deferoxamine (SC/IV), Deferiprone (oral) mechanisms and Fe removal |
-| ⑪ Other Therapies | Transfusions, Hydroxyurea (HbF induction), Gene therapy (beti-cel, CRISPR), SCT |
-| ⑫ Coagulation/Vascular | PS exposure → microparticles → thrombosis; NO deficiency → pulmonary hypertension |
-
----
-
-## mrgsolve ODE Model
-
-**File:** `bth_mrgsolve_model.R`  
-**22 State Variables | 6 Treatment Scenarios**
-
-### Compartment Groups
-
-| Group | State Variables |
-|-------|----------------|
-| Luspatercept PK (2-cpt SC) | LUSPAT_SC, LUSPAT_C1, LUSPAT_C2 |
-| Deferasirox PK (1-cpt oral) | DFX_GUT, DFX_CENT |
-| Hydroxyurea PK (1-cpt oral) | HU_GUT, HU_CENT |
-| Erythropoiesis cascade | BFU_E, CFU_E, PRO_E, BASO_E, POLY_E, ORTHO_E, RETIC, RBC_MAT |
-| Regulatory | EPO_CMT, ERFE_CMT, HEPC_CMT |
-| Iron compartments | FE_PL, FE_LIV, FERR_CMT, FE_CARD |
-
-### Treatment Scenarios
-
-| # | Scenario | Description |
-|---|----------|-------------|
-| 1 | Natural History | No treatment — severe TDT (ie_frac = 0.80) |
-| 2 | Transfusions Only | q21d, no chelation → progressive iron loading |
-| 3 | Transfusions + DFX | Deferasirox 30 mg/kg/day → LIC reduction |
-| 4 | Luspatercept (NTDT) | 1.0 mg/kg SC q21d → Hb ↑ 1–2 g/dL, TI |
-| 5 | Luspat + Tx + DFX (TDT) | Combined approach per BELIEVE trial |
-| 6 | Gene Therapy | beti-cel engraftment → near-normal IE |
-
-### Clinical Calibration
-
-| Trial | Drug | Endpoint | Observed | Model |
-|-------|------|----------|----------|-------|
-| BELIEVE (Cappellini 2020 NEJM) | Luspatercept 1.0 mg/kg q21d | Tx burden reduction ≥33% at wk 48 | 21.4% vs 4.5% placebo | Modeled ↑Hb +1.4 g/dL |
-| BEYOND (Taher 2022 NEJM) | Luspatercept 1.0 mg/kg q21d (NTDT) | TI ≥12wk (Hb ≥9) | 77.7% vs 0% | ~76% predicted |
-| ESCALATOR (Cappellini 2006 Blood) | Deferasirox 20–30 mg/kg | LIC reduction | −2.8 mg/g at 1yr | ~−2.5 mg/g |
-| Pennell 2006 Blood | Deferiprone 75 mg/kg | Cardiac T2* improvement | T2* ↑ by 27% at 1yr | Modeled T2* ↑ |
-| Thompson 2018 NEJM | beti-cel gene therapy | TI at 2yr | 15/22 patients (68%) | ie_frac → 0.05 model |
-
----
-
-## Shiny Dashboard
-
-**File:** `bth_shiny_app.R`  
-**6 Interactive Tabs:**
-
-| Tab | Content |
-|-----|---------|
-| 1. Patient Profile | Disease severity profile, genotype guide, baseline characteristics table |
-| 2. PK Profiles | Luspatercept, deferasirox, hydroxyurea concentration-time curves; PK parameter table |
-| 3. Erythropoiesis | Progenitor cascade (BFU-E→RBC), Hb time-course, EPO/reticulocyte dynamics, IE rate |
-| 4. Iron Metabolism | LIC, ferritin, hepcidin/ERFE dynamics, cardiac T2* proxy |
-| 5. Clinical Endpoints | 6-scenario Hb/LIC/T2* comparison, endpoint summary DataTable |
-| 6. Biomarker Dashboard | Value boxes (Hb/LIC/ferritin/T2*), Hb–LIC correlation, ERFE–hepcidin scatter |
-
-**Controls:** IE fraction slider, EPO baseline, body weight, therapy doses (luspatercept/deferasirox/hydroxyurea), transfusion interval, simulation duration
-
----
-
-## Key PK/PD Parameters
-
-### Luspatercept
-| Parameter | Value | Source |
-|-----------|-------|--------|
-| F (SC bioavailability) | 60% | Phase 1 data |
-| CL | 0.35 L/day | Platzbecker 2017 |
-| Vc | 8.0 L | Population PK |
-| t½ terminal | ~11 days | Package insert |
-| EC50 (ACVR2B inhibition) | 0.5 µg/mL | Attie 2014 |
-| Emax (IE reduction) | 65% | BELIEVE PD |
-
-### Deferasirox
-| Parameter | Value | Source |
-|-----------|-------|--------|
-| F (oral) | 70% | Phase 1 |
-| t½ | 8–16 h | Package insert |
-| Protein binding | 99% | Label |
-| CL | 14 L/day | Cappellini 2006 |
-
----
-
-## References
-
-See [`bth_references.md`](bth_references.md) for **37 PubMed-linked references** across 8 sections:
-1. Disease Biology & Pathophysiology
-2. Ineffective Erythropoiesis & ERFE Biology
-3. Iron Metabolism & Hepcidin
-4. Clinical Trials — Luspatercept
-5. Clinical Trials — Iron Chelation
-6. Gene Therapy & Curative Treatments
-7. HbF Induction — Hydroxyurea & Molecular Targets
-8. QSP Modeling — Erythropoiesis & Iron
-
----
-
-## Quick Start
-
-```bash
-# Render mechanistic map
-dot -Tsvg bth_qsp_model.dot -o bth_qsp_model.svg
-dot -Tpng -Gdpi=150 bth_qsp_model.dot -o bth_qsp_model.png
-```
-
+## 실행 (How to run)
 ```r
-# Run mrgsolve simulation
-install.packages(c("mrgsolve", "dplyr", "ggplot2", "tidyr"))
+# 모델과 시나리오
 source("bth_mrgsolve_model.R")
+head(bth_scenario("7 TDT transfusion + deferasirox 30", days = 730))
 
-# Launch Shiny dashboard
-install.packages(c("shiny", "shinydashboard", "patchwork", "DT"))
+# 검증 스위트
+# Rscript bth_validation.R
+
+# Shiny 앱
 shiny::runApp("bth_shiny_app.R")
 ```
+
+## 주의 (Scope)
+골수외 조혈, 골질환, 내분비 합병증, 혈전증, 폐고혈압, 동종면역, 간섬유화는 지도에 맥락으로만
+그려져 있고 방정식에는 없습니다. 이 모델은 교육·연구용이며 임상 의사결정에 사용할 수 없습니다.

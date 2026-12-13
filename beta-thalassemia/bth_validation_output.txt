@@ -1,0 +1,103 @@
+Building bth_qsp_v2 ... done.
+
+== Structural ==
+S1   S  PASS  Model compiles; number of ODE states                               target >= 15            model         26
+S2   S  PASS  Healthy parameterisation is an exact fixed point (max drift, 10 y) target 0                model   0.004773
+S3   S  PASS  Iron mass balance closes: d(body iron) = transfused + absorbed - l target 0                model   0.004692
+S4   S  PASS  No negative state in any of 11 scenarios over 4 y (min state)      target >= 0             model -1.842e-08
+S5   S  PASS  Untreated erythron is at steady state while iron keeps loading (%  target 0                model   2.22e-14
+S6   S  PASS  Haemoglobin falls monotonically with severity (max positive step)  target < 0              model     -1.874
+S7   S  PASS  Transfusion programme holds the pre-transfusion Hb at its 9.8 g/dL target 9.8              model      9.623
+S8   S  PASS  Luspatercept exposure dose-proportional (AUC ratio 1.25/0.25 mg/kg target 5.0              model          5
+
+== PK ==
+P1   P  PASS  Luspatercept terminal half-life (d)                                target 11               model      13.25
+P2   P  PASS  Luspatercept 1 mg/kg: time to peak concentration (d)               target 7                model       7.25
+P3   P  PASS  Deferasirox terminal half-life (h)                                 target 8-16             model      12.14
+P4   P  PASS  Deferasirox 20 mg/kg single dose Cmax (umol/L)                     target 20-40            model      19.89
+P5   P  PASS  Deferasirox exposure dose-proportional (AUCss ratio 30/20 mg/kg)   target 1.5              model        1.5
+P6   P  PASS  Deferiprone 75 mg/kg/d: AUC0-24 at steady state (mg.h/L)           target 112.7            model      112.7
+P7   P  PASS  Deferiprone terminal half-life (h)                                 target 1.9              model      1.909
+P8   P  PASS  Deferoxamine 40 mg/kg over 8 h: steady-state plasma concentration  target 3-10             model          5
+P9   P  PASS  Deferoxamine half-life (min)                                       target 20               model       20.2
+P10  P  PASS  Hydroxyurea 20 mg/kg Cmax (mg/L)                                   target 15-30            model      17.33
+P11  P  PASS  Hydroxyurea half-life (h)                                          target 3-4              model      4.228
+
+== Healthy and untreated physiology ==
+F1   F  PASS  Healthy haemoglobin (g/dL)                                         target 14.5             model       14.5
+F2   F  PASS  Healthy serum EPO (IU/L)                                           target 10               model         10
+F3   F  PASS  Healthy serum hepcidin (nM)                                        target 25               model         25
+F4   F  PASS  Healthy transferrin saturation (%)                                 target 30               model         30
+F5   F  PASS  Healthy LIC (mg Fe/g dw)                                           target ~1.2             model      1.226
+H1   H  PASS  Healthy cardiac T2* (ms)                                           target >20              model      39.98
+H2   H  PASS  Healthy reticulocytes (%)                                          target 0.5-2            model     0.8264
+F6   F  PASS  NTDT reference patient baseline Hb (g/dL)                          target 8.2              model      8.162
+H3   H  PASS  Untransfused TDT patient: haemoglobin (g/dL)                       target 3-7              model       5.78
+H4   H  PASS  Untransfused TDT: erythroid marrow expansion (x normal)            target 5-10             model      6.292
+H5   H  PASS  Untransfused TDT: ineffective erythropoiesis (fraction of precurso target 0.7-0.95         model     0.8619
+H6   H  PASS  Untransfused TDT: serum EPO (IU/L)                                 target 300-3000         model      993.1
+H7   H  PASS  Untransfused thalassaemia: hepcidin as a fraction of normal        target < 0.35           model     0.1058
+H8   H  PASS  Untransfused thalassaemia: erythroferrone (x normal)               target > 3              model      20.24
+H9   H  PASS  NTDT transferrin saturation (%)                                    target > 70             model        100
+H10  H  PASS  NTDT reticulocytes (%)                                             target 2-8              model      2.392
+H11  H  PASS  NTDT: LIC increase per year without transfusion (mg Fe/g dw per y) target 0.2-0.8          model     0.4541
+H12  H  PASS  NTDT after 10 y: cardiac T2* stays normal although the liver is lo target > 20             model       30.8
+
+== Transfusion ==
+H13  H  PASS  Transfusion burden on a standard programme (units/12 weeks)        target 6.1              model      7.443
+H14  H  PASS  Haemoglobin rise per transfused unit (g/dL per unit)               target 1.2              model       1.21
+H15  H  PASS  Transfusion without chelation: LIC gain per year (mg Fe/g dw)      target 6-14             model      9.243
+X1   X  PASS  Stopping transfusion returns Hb to the untransfused baseline (g/dL target ~4.9             model      5.764
+
+== Chelation ==
+F7   F  PASS  Deferasirox 20 mg/kg for 1 y: change in LIC (mg Fe/g dw)           target -1.9             model     -2.279
+F8   F  PASS  Deferoxamine 40 mg/kg 5 nights/wk for 1 y: change in LIC           target -2.0             model     -1.334
+F9   F  PASS  Deferiprone 92 mg/kg for 1 y: change in LIC                        target -0.93            model     -1.131
+F10  F  PASS  Deferiprone 92 mg/kg for 1 y: change in myocardial T2* (%)         target +27              model      26.84
+F11  F  PASS  Deferoxamine 43 mg/kg 5.7 nights/wk: change in myocardial T2* (%)  target +13              model      12.53
+H16  H  PASS  Pennell 2006 comparator: deferoxamine arm change in LIC            target -1.54            model     -2.123
+H17  H  PASS  Pennell 2006: deferiprone changes ferritin less than deferoxamine  target ratio ~0.4       model     0.5264
+H18  H  PASS  Deferasirox 30 mg/kg at high LIC for 1 y: change in LIC            target -8.9             model     -9.309
+X2   X  PASS  Deferasirox 10 mg/kg does NOT produce negative iron balance (chang target > 0              model       2.43
+X3   X  PASS  Iron chelation alone does NOT raise haemoglobin (g/dL at 1 y)      target < 0.3            model  2.555e-05
+X4   X  PASS  Luspatercept removes no iron by itself (chelator-bound iron, mg/d) target 0                model  5.406e-09
+
+== Luspatercept and hydroxyurea ==
+F12  F  PASS  BEYOND: mean Hb increase over weeks 13-24, luspatercept (g/dL)     target +1.3             model      1.294
+F13  F  PASS  BEYOND: patients with a >= 1.0 g/dL mean Hb increase (%)           target 77               model         70
+H19  H  PASS  BEYOND placebo arm: mean Hb increase (g/dL)                        target 0                model   -0.02916
+H20  H  PASS  BEYOND placebo arm: patients with >= 1.0 g/dL (%)                  target 0                model          0
+F14  F  PASS  BELIEVE: >= 33 % reduction in transfusion burden, weeks 13-24 (%)  target 21.4             model      23.33
+H21  H  PASS  BELIEVE: >= 50 % reduction in transfusion burden (%)               target 7.6              model      3.333
+H22  H  PASS  BELIEVE placebo arm: >= 33 % reduction (%)                         target 4.5              model          0
+H23  H  PASS  BELIEVE: mean reduction in units transfused (%)                    target ~20 %            model      17.72
+H24  H  PASS  Hydroxyurea 20 mg/kg in NTDT responders: Hb increase at 1 y (g/dL) target +0.6 to +1.6     model     0.7113
+H25  H  PASS  Hydroxyurea: HbF fraction reached in a responder (%)               target 20-60            model       26.4
+X5   X  PASS  Hydroxyurea does nothing in a non-responder (Hb change, g/dL)      target 0                model          0
+X6   X  PASS  Hydroxyurea does NOT make a severe TDT patient transfusion-indepen target < 25 %           model       10.3
+
+== Splenectomy and gene therapy ==
+H26  H  PASS  Splenectomy in NTDT: Hb increase (g/dL)                            target +0.5 to +2       model     0.6791
+H27  H  PASS  Gene therapy (effective severity 0.05): haemoglobin (g/dL)         target > 11             model      13.96
+H28  H  PASS  Gene therapy: transfusion requirement at Hb target 9.8 (units/y)   target 0                model          0
+
+==== 67/67 checks pass ====
+  S: 8/8
+  P: 11/11
+  F: 14/14
+  H: 28/28
+  X: 6/6
+
+== Scenario summary at 2 years ==
+                             scenario    Hb units_per_y   LIC ferritin T2star hepcidin EPO retic_pct
+                    1 Healthy control 14.50         0.0  1.23      135   40.0    25.00  10       0.8
+               2 NTDT natural history  8.16         0.0 16.25     1786   30.5     2.70 283       2.4
+     3 NTDT + luspatercept 1.25 mg/kg  9.51         0.0 15.64     1719   31.6     6.33 139       1.8
+        4 NTDT + hydroxyurea 20 mg/kg  8.87         0.0 15.92     1750   31.2     4.27 194       2.1
+                   5 TDT untransfused  5.78         0.0 29.91     3286   24.8     0.69 993       3.5
+      6 TDT transfusion, no chelation  9.62        33.2 45.91     5011   13.5    10.06 131       0.8
+   7 TDT transfusion + deferasirox 30  9.62        33.2  3.65      413   22.6     4.15 131       0.8
+   8 TDT transfusion + deferiprone 75  9.62        33.2 13.75     1531   20.9     6.60 131       0.8
+  9 TDT transfusion + deferoxamine 40  9.62        33.6 11.34     1265   18.0     6.17 131       0.8
+  10 TDT + deferasirox + luspatercept  9.66        26.5  2.66      301   25.7     3.80 128       1.0
+ 11 Gene therapy / beti-cel engrafted 13.96         0.0  0.80       88   61.6    13.10  13       0.9
