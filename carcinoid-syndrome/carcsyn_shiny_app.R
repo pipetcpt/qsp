@@ -1,228 +1,249 @@
-# =====================================================================
-# Carcinoid Syndrome QSP — Shiny dashboard
-# Date  : 2026-06-30
-#
-# UI :
-#   Tab 1 Patient / Tumor profile (site, grade, Ki-67, SSTR PET, CHD)
-#   Tab 2 Drug PK & SSTR occupancy (octreotide/lanreotide/pasireotide)
-#   Tab 3 Tryptophan→5-HTP→5-HT→5-HIAA pathway viewer
-#   Tab 4 Symptom dynamics (BM/day, flushing/day, bronchospasm)
-#   Tab 5 Tumor burden & PRRT/TKI/mTORi growth modulation
-#   Tab 6 Carcinoid heart disease progression (5-HT2B → valve fibrosis)
-#   Tab 7 Scenario comparator (12 prebuilt regimens)
-#   Tab 8 Biomarkers (CgA, NT-proBNP, 24-h urinary 5-HIAA)
-# =====================================================================
-
-suppressPackageStartupMessages({
-  library(shiny)
-  library(shinydashboard)
-  library(plotly)
-  library(DT)
-  library(dplyr)
-  library(tidyr)
+# =============================================================================
+#  Carcinoid Syndrome QSP v2.0 — Shiny app (sources carcsyn_mrgsolve_model.R)
+#  카르시노이드 증후군 QSP v2.0 — Shiny 앱
+#  Run from carcinoid-syndrome/:  shiny::runApp("carcsyn_shiny_app.R")
+#  Needs: shiny, ggplot2, mrgsolve, dplyr.
+# =============================================================================
+library(shiny)
+library(ggplot2)
+local({
+  here <- tryCatch(dirname(sys.frame(1)$ofile), error = function(e) ".")
+  f <- if (file.exists("carcsyn_mrgsolve_model.R")) "carcsyn_mrgsolve_model.R" else file.path(here, "carcsyn_mrgsolve_model.R")
+  source(f, local = globalenv())
 })
 
-source("carcsyn_mrgsolve_model.R")
+regs <- setNames(cs_regimens$key, cs_regimens$label)
+th <- theme_bw(base_size = 13)
+fit_tab <- if (file.exists("carcsyn_fit.csv")) read.csv("carcsyn_fit.csv") else NULL
+cal_tab <- if (file.exists("carcsyn_calibration.csv")) read.csv("carcsyn_calibration.csv") else NULL
+kg_pop <- function(name, default) {
+  if (!is.null(fit_tab) && name %in% fit_tab$parameter) fit_tab$value[fit_tab$parameter == name] else default
+}
+trials <- c("PROMID (untreated vs octreotide LAR 30)" = "PROMID",
+            "CLARINET (stable disease, lanreotide 120)" = "CLARINET",
+            "NETTER-1 (octreotide 60 vs 177Lu-DOTATATE)" = "NETTER1",
+            "RADIANT-2 (octreotide 30 +/- everolimus)" = "RADIANT2",
+            "Pasireotide phase III (octreotide 40 vs pasireotide 60)" = "PASIR")
+trial_def <- list(
+  PROMID   = list(kg = "KG_PROMID",   arms = c("NONE", "OCT30")),
+  CLARINET = list(kg = "KG_CLARINET", arms = c("NONE", "LAN120")),
+  NETTER1  = list(kg = "KG_NETTER1",  arms = c("OCT60", "OCT30_PRRT")),
+  RADIANT2 = list(kg = "KG_RADIANT2", arms = c("OCT30", "OCT30_EVE10")),
+  PASIR    = list(kg = "KG_PASIR3",   arms = c("OCT40", "PAS60")))
 
-ui <- dashboardPage(
-  dashboardHeader(title = "Carcinoid QSP"),
-  dashboardSidebar(
-    sidebarMenu(
-      menuItem("Patient profile",       tabName = "pt",     icon = icon("user")),
-      menuItem("Drug PK & SSTR",        tabName = "pk",     icon = icon("syringe")),
-      menuItem("Serotonin pathway",     tabName = "ser",    icon = icon("dna")),
-      menuItem("Symptoms (BM / flush)", tabName = "symp",   icon = icon("heart-pulse")),
-      menuItem("Tumor burden",          tabName = "tumor",  icon = icon("circle-radiation")),
-      menuItem("Carcinoid heart dz",    tabName = "chd",    icon = icon("heart")),
-      menuItem("Scenarios (n=12)",      tabName = "scen",   icon = icon("flask")),
-      menuItem("Biomarkers",            tabName = "bio",    icon = icon("vial"))
+ui <- fluidPage(
+  titlePanel("Carcinoid syndrome QSP model v2.0 · 카르시노이드 증후군 QSP 모델"),
+  sidebarLayout(
+    sidebarPanel(width = 3,
+      selectInput("reg", "Regimen", regs, selected = "OCT30_TEL250"),
+      sliderInput("months", "Simulation length (months)", 1, 36, 12),
+      tags$hr(), tags$b("Patient"),
+      sliderInput("tum0", "Viable hepatic tumour burden (g)", 20, 1500, 300, step = 10),
+      sliderInput("hiaa0", "Untreated 24-h urinary 5-HIAA (mg/24 h)", 10, 600, 100, step = 5),
+      sliderInput("dt", "Untreated tumour volume doubling time (months)", 3, 120, 9),
+      selectInput("kren", "SSTR imaging uptake (Krenning)", c("4 (> liver/spleen)" = 1, "3 (> liver)" = 0.7, "2 (= liver)" = 0.4)),
+      sliderInput("bmsens", "Gut sensitivity to 5-HT (x typical)", 0.3, 3, 1, step = 0.05),
+      tags$hr(), tags$b("Virtual trial"),
+      selectInput("trial", "Trial population", trials),
+      numericInput("ntr", "Patients per arm", 100, 20, 400, 10),
+      numericInput("seed", "Seed", 2026),
+      actionButton("go", "Run virtual trial")
     ),
-    hr(),
-    h5("Patient covariates", style = "padding-left:15px;"),
-    sliderInput("age",   "Age (yr)",     30, 90, 63),
-    sliderInput("wt",    "Weight (kg)",  40, 130, 72),
-    sliderInput("ki67",  "Ki-67 (%)",     1, 25, 6),
-    sliderInput("liver", "Liver burden (%)", 5, 90, 35),
-    selectInput("site",  "Primary site",
-                choices = c("Midgut (ileal)", "Foregut/bronchial",
-                            "Hindgut", "Unknown primary")),
-    selectInput("ssta",  "SSTR2 PET Krenning",
-                choices = c("Grade 4 (strong)" = 4,
-                            "Grade 3" = 3,
-                            "Grade 2" = 2,
-                            "Grade <2 (PRRT contraindicated)" = 1))
-  ),
-  dashboardBody(
-    tabItems(
-      tabItem("pt",
-        fluidRow(
-          box(width=6, title="Patient summary", status="primary", solidHeader=TRUE,
-              verbatimTextOutput("ptsummary")),
-          box(width=6, title="Tumor grade & SSTR PET", status="info", solidHeader=TRUE,
-              plotlyOutput("ptplot"))
-        )),
-      tabItem("pk",
-        fluidRow(
-          box(width=6, title="Octreotide / Lanreotide / Pasireotide",
-              plotlyOutput("pk_ssa")),
-          box(width=6, title="SSTR2/5 fractional occupancy",
-              plotlyOutput("pk_occ"))
-        )),
-      tabItem("ser",
-        fluidRow(
-          box(width=12, title="Tryptophan → 5-HTP → 5-HT → 5-HIAA",
-              plotlyOutput("ser_path"))
-        )),
-      tabItem("symp",
-        fluidRow(
-          box(width=6, title="Bowel movements / day", plotlyOutput("bm_plot")),
-          box(width=6, title="Flushing episodes / day", plotlyOutput("flush_plot"))
-        )),
-      tabItem("tumor",
-        fluidRow(
-          box(width=12, title="Hepatic tumor burden under treatment",
-              plotlyOutput("tumor_plot"))
-        )),
-      tabItem("chd",
-        fluidRow(
-          box(width=6, title="Valve collagen / Hassan equivalent",
-              plotlyOutput("valve_plot")),
-          box(width=6, title="NT-proBNP", plotlyOutput("bnp_plot"))
-        )),
-      tabItem("scen",
-        fluidRow(
-          box(width=12, status="primary", solidHeader=TRUE,
-              title="Scenario library (TELESTAR, CLARINET, NETTER-1/2, RADIANT-4)",
-              checkboxGroupInput("scenpick", "Select scenarios to compare",
-                choices = c("S1_natural_history",
-                            "S2_octreotide_LAR_30mg",
-                            "S3_lanreotide_autogel_120mg",
-                            "S4_octreotide_plus_telotristat",
-                            "S5_pasireotide_LAR",
-                            "S6_everolimus_10mg",
-                            "S7_sunitinib_proxy_TKI",
-                            "S8_PRRT_177Lu_DOTATATE",
-                            "S9_IFN_alpha",
-                            "S10_HAE_then_octreotide",
-                            "S11_carcinoid_crisis_prevention",
-                            "S12_quad_therapy"),
-                selected = c("S1_natural_history",
-                             "S2_octreotide_LAR_30mg",
-                             "S4_octreotide_plus_telotristat",
-                             "S8_PRRT_177Lu_DOTATATE"),
-                inline = TRUE)),
-          box(width=12, plotlyOutput("scen_compare"))
-        )),
-      tabItem("bio",
-        fluidRow(
-          box(width=4, title="Plasma 5-HT (nmol/L)",  plotlyOutput("bio_ser")),
-          box(width=4, title="Urinary 5-HIAA (mg/24h)", plotlyOutput("bio_hiaa")),
-          box(width=4, title="Platelet 5-HT (ng/mL)", plotlyOutput("bio_plt"))
-        ),
-        fluidRow(
-          box(width=12, title="Biomarker summary table",
-              DTOutput("bio_table"))
-        ))
+    mainPanel(width = 9,
+      tabsetPanel(id = "tabs",
+        tabPanel("1 Patient profile", br(), tableOutput("ptab"), plotOutput("p_base", height = 320)),
+        tabPanel("2 PK & receptors", plotOutput("p_pk", height = 420), plotOutput("p_occ", height = 300), tableOutput("pk_tab")),
+        tabPanel("3 Serotonin & PD", plotOutput("p_pd", height = 520)),
+        tabPanel("4 Clinical endpoints", plotOutput("p_clin", height = 420), tableOutput("clin_tab")),
+        tabPanel("5 Tumour & PFS", plotOutput("p_tum", height = 320), plotOutput("p_km", height = 360), tableOutput("trial_tab")),
+        tabPanel("6 Carcinoid heart disease", plotOutput("p_chd", height = 420), tableOutput("chd_tab")),
+        tabPanel("7 Scenario comparison", plotOutput("p_cmp", height = 480), tableOutput("cmp_tab")),
+        tabPanel("8 Biomarkers", plotOutput("p_bio", height = 480), tableOutput("bio_tab")),
+        tabPanel("9 Crisis", plotOutput("p_crisis", height = 400), tableOutput("crisis_tab")),
+        tabPanel("10 Calibration", br(), h4("Fitted parameters (carcsyn_fit.R)"), tableOutput("fit_tab"),
+                 h4("Calibration and held-out checks (carcsyn_validation.R)"), tableOutput("cal_tab"))
+      )
     )
   )
 )
 
 server <- function(input, output, session) {
+  pars <- reactive({
+    list(TUM0 = input$tum0, HIAA0 = input$hiaa0, KG = log(2) / (input$dt * 30.4375),
+         SSTRX = as.numeric(input$kren), BMSENS = input$bmsens)
+  })
+  days <- reactive(ceiling(input$months * 30.4375))
+  sim <- reactive(cs_sim(input$reg, days(), pars()))
+  sim_none <- reactive(cs_sim("NONE", days(), pars()))
+  lab <- reactive(names(regs)[regs == input$reg])
 
-  out_sim <- reactive({
-    req(mod)
-    scen <- build_scenarios()
-    pick <- input$scenpick %||% names(scen)[1:4]
-    run_scenarios(mod, scen[pick])
+  output$ptab <- renderTable({
+    o <- sim()[1, ]
+    data.frame(Quantity = c("Viable tumour (g)", "Untreated u5-HIAA (mg/24 h)", "u5-HIAA (umol/24 h)",
+                            "Free plasma 5-HT (ng/mL)", "Whole-blood 5-HT (ng/mL)", "Bowel movements/day",
+                            "Flushing episodes/day", "Chromogranin A (ng/mL)", "Tumour doubling time (months)",
+                            "Krenning factor"),
+               Value = c(o$TUM, o$HIAA, o$HIAA_UMOL, o$FP_NG, o$WB, o$BM, o$FLUSH, o$CGA, input$dt, input$kren))
+  }, digits = 2)
+  output$p_base <- renderPlot({
+    o <- sim()[1, ]
+    d <- data.frame(m = c("u5-HIAA / ULN (10 mg)", "Whole-blood 5-HT / 200", "CgA / 100", "BM / 1.5"),
+                    v = c(o$HIAA / 10, o$WB / 200, o$CGA / 100, o$BM / 1.5))
+    ggplot(d, aes(m, v)) + geom_col(fill = "#4C78A8") + geom_hline(yintercept = 1, linetype = 2) +
+      labs(x = NULL, y = "Fold over upper normal limit") + th
   })
 
-  output$ptsummary <- renderPrint({
-    cat("Age           :", input$age, "yr\n")
-    cat("Weight        :", input$wt, "kg\n")
-    cat("Primary site  :", input$site, "\n")
-    cat("Ki-67         :", input$ki67, "%\n")
-    cat("Hepatic load  :", input$liver, "%\n")
-    cat("SSTR Krenning :", input$ssta, "\n")
-    cat("PRRT eligible :", if (as.numeric(input$ssta) >= 3) "YES" else "NO", "\n")
+  output$p_pk <- renderPlot({
+    o <- sim(); d <- rbind(
+      data.frame(t = o$time, c = o$C_OCT, drug = "Octreotide (ng/mL)"), data.frame(t = o$time, c = o$C_LAN, drug = "Lanreotide (ng/mL)"),
+      data.frame(t = o$time, c = o$C_PAS, drug = "Pasireotide (ng/mL)"), data.frame(t = o$time, c = o$C_TEL, drug = "LP-778902 (ng/mL)"),
+      data.frame(t = o$time, c = o$C_EVE, drug = "Everolimus (ng/mL)"), data.frame(t = o$time, c = o$C_CAB, drug = "Cabozantinib (ng/mL)"),
+      data.frame(t = o$time, c = o$DOSERATE, drug = "177Lu tumour dose rate (Gy/d)"), data.frame(t = o$time, c = o$C_IFN, drug = "IFN-alpha (IU/mL)"))
+    ggplot(d, aes(t, c)) + geom_line(colour = "#E45756") + facet_wrap(~drug, scales = "free_y", ncol = 4) +
+      labs(x = "Day", y = NULL, title = lab()) + th
+  })
+  output$p_occ <- renderPlot({
+    o <- sim(); d <- rbind(data.frame(t = o$time, v = o$OCC2, k = "sst2 occupancy"), data.frame(t = o$time, v = o$OCC5, k = "sst5 occupancy"),
+                           data.frame(t = o$time, v = o$I_SEC, k = "Inhibition of exocytosis"), data.frame(t = o$time, v = o$INH_TEL, k = "TPH1 inhibition"))
+    ggplot(d, aes(t, v, colour = k)) + geom_line(linewidth = 1) + ylim(0, 1) + labs(x = "Day", y = "Fraction", colour = NULL) + th
+  })
+  output$pk_tab <- renderTable({
+    o <- sim(); w <- o$time > max(o$time) - 28
+    data.frame(Drug = c("Octreotide", "Lanreotide", "Pasireotide", "LP-778902", "Everolimus", "Cabozantinib"),
+               `Mean last 28 d (ng/mL)` = sapply(c("C_OCT", "C_LAN", "C_PAS", "C_TEL", "C_EVE", "C_CAB"), function(v) mean(o[w, v])),
+               `Min last 28 d (ng/mL)` = sapply(c("C_OCT", "C_LAN", "C_PAS", "C_TEL", "C_EVE", "C_CAB"), function(v) min(o[w, v])), check.names = FALSE)
+  }, digits = 2)
+
+  output$p_pd <- renderPlot({
+    o <- sim(); d <- rbind(
+      data.frame(t = o$time, v = o$PROD, k = "Tumour 5-HT synthesis (mg/d)"), data.frame(t = o$time, v = o$REL, k = "Tumour 5-HT release (mg/d)"),
+      data.frame(t = o$time, v = o$ST, k = "Tumour 5-HT store (mg)"), data.frame(t = o$time, v = o$FP_NG, k = "Free plasma 5-HT (ng/mL)"),
+      data.frame(t = o$time, v = o$WB, k = "Whole-blood 5-HT (ng/mL)"), data.frame(t = o$time, v = o$HIAA, k = "u5-HIAA (mg/24 h)"),
+      data.frame(t = o$time, v = o$TK, k = "Tachykinin secretion (x normal)"), data.frame(t = o$time, v = o$VIC, k = "Valve 5-HT2B activation"))
+    ggplot(d, aes(t, v)) + geom_line(colour = "#4C78A8") + facet_wrap(~k, scales = "free_y", ncol = 4) + labs(x = "Day", y = NULL) + th
   })
 
-  output$ptplot <- renderPlotly({
-    plot_ly(
-      x = c("Ki-67 (%)", "Liver replacement (%)", "Krenning"),
-      y = c(input$ki67, input$liver, as.numeric(input$ssta)*10),
-      type = "bar", marker = list(color = c("#EF5350","#FFA726","#42A5F5"))
-    ) %>% layout(yaxis = list(title=""))
+  output$p_clin <- renderPlot({
+    o <- sim(); n <- sim_none()
+    d <- rbind(data.frame(t = o$time, v = o$BM, k = "Bowel movements/day", arm = "Selected"),
+               data.frame(t = n$time, v = n$BM, k = "Bowel movements/day", arm = "Untreated"),
+               data.frame(t = o$time, v = o$FLUSH, k = "Flushing episodes/day", arm = "Selected"),
+               data.frame(t = n$time, v = n$FLUSH, k = "Flushing episodes/day", arm = "Untreated"),
+               data.frame(t = o$time, v = o$HIAA, k = "u5-HIAA (mg/24 h)", arm = "Selected"),
+               data.frame(t = n$time, v = n$HIAA, k = "u5-HIAA (mg/24 h)", arm = "Untreated"))
+    ggplot(d, aes(t, v, colour = arm)) + geom_line(linewidth = 1) + facet_wrap(~k, scales = "free_y") +
+      labs(x = "Day", y = NULL, colour = NULL) + th
   })
+  output$clin_tab <- renderTable({
+    o <- sim(); w12 <- which.min(abs(o$time - 84)); e <- nrow(o)
+    data.frame(Endpoint = c("BM/day", "Flushing/day", "u5-HIAA (mg/24 h)"),
+               Baseline = c(o$BM[1], o$FLUSH[1], o$HIAA[1]),
+               `Week 12` = c(o$BM[w12], o$FLUSH[w12], o$HIAA[w12]),
+               End = c(o$BM[e], o$FLUSH[e], o$HIAA[e]),
+               `Change at end (%)` = 100 * (c(o$BM[e], o$FLUSH[e], o$HIAA[e]) / c(o$BM[1], o$FLUSH[1], o$HIAA[1]) - 1), check.names = FALSE)
+  }, digits = 2)
 
-  output$pk_ssa <- renderPlotly({
-    s <- out_sim(); req(nrow(s)>0)
-    plot_ly(s, x = ~time/24, y = ~C_OCT, color = ~scenario, type="scatter", mode="lines",
-            name="Octreotide") %>%
-      add_trace(y = ~C_LAN, name = "Lanreotide") %>%
-      add_trace(y = ~C_PAS, name = "Pasireotide") %>%
-      layout(xaxis=list(title="Day"), yaxis=list(title="Drug (ng/mL)"))
+  output$p_tum <- renderPlot({
+    o <- sim(); n <- sim_none()
+    d <- rbind(data.frame(t = o$time, v = o$VRAD, arm = "Selected: imaged"), data.frame(t = o$time, v = o$TUM, arm = "Selected: viable"),
+               data.frame(t = n$time, v = n$VRAD, arm = "Untreated"))
+    ggplot(d, aes(t / 30.4375, v, colour = arm)) + geom_line(linewidth = 1) +
+      labs(x = "Month", y = "Hepatic tumour (g)", colour = NULL) + th
   })
-
-  output$pk_occ <- renderPlotly({
-    s <- out_sim(); req(nrow(s)>0)
-    plot_ly(s, x=~time/24, y=~SSTR_TOTAL, color=~scenario,
-            type="scatter", mode="lines") %>%
-      layout(xaxis=list(title="Day"), yaxis=list(title="SSTR2/5 occupancy"))
+  trial_res <- eventReactive(input$go, {
+    td <- trial_def[[input$trial]]
+    pop <- cs_population(input$ntr, kg_pop(td$kg, 0.003), seed = input$seed)
+    lapply(td$arms, function(a) { r <- cs_trial(a, pop, months = 30, scan = 84); r$arm <- a; r })
+  }, ignoreNULL = FALSE)
+  output$p_km <- renderPlot({
+    rs <- trial_res()
+    km <- do.call(rbind, lapply(rs, function(r) {
+      tt <- sort(unique(c(0, r$t_mo))); data.frame(arm = r$arm[1], t = tt, s = sapply(tt, function(x) cs_km_at(r, x)))
+    }))
+    ggplot(km, aes(t, s, colour = arm)) + geom_step(linewidth = 1) + ylim(0, 1) +
+      labs(x = "Month", y = "Progression-free", colour = NULL, title = paste("Virtual trial:", input$trial)) + th
   })
+  output$trial_tab <- renderTable({
+    do.call(rbind, lapply(trial_res(), function(r) data.frame(Arm = r$arm[1], N = nrow(r),
+      `Median PFS (mo)` = cs_km_median(r), `PFS at 20 mo` = cs_km_at(r, 20), `PFS at 24 mo` = cs_km_at(r, 24),
+      `ORR (%)` = 100 * mean(r$orr), check.names = FALSE)))
+  }, digits = 2)
 
-  output$ser_path <- renderPlotly({
-    s <- out_sim(); req(nrow(s)>0)
-    plot_ly(s, x=~time/24) %>%
-      add_lines(y=~SER_P,   name="Plasma 5-HT (nmol/L)") %>%
-      add_lines(y=~SER_PLT/100, name="Platelet 5-HT /100 (ng/mL)") %>%
-      add_lines(y=~HIAA_U,  name="Urinary 5-HIAA (mg/24h)") %>%
-      layout(xaxis=list(title="Day"), yaxis=list(title="Marker"))
+  output$p_chd <- renderPlot({
+    o <- cs_sim(input$reg, max(days(), 5 * 365), pars(), delta = 7)
+    n <- cs_sim("NONE", max(days(), 5 * 365), pars(), delta = 7)
+    d <- rbind(data.frame(t = o$time / 365.25, v = o$FIB, k = "Valve fibrosis index", arm = "Selected"),
+               data.frame(t = n$time / 365.25, v = n$FIB, k = "Valve fibrosis index", arm = "Untreated"),
+               data.frame(t = o$time / 365.25, v = o$NTBNP, k = "NT-proBNP (pg/mL)", arm = "Selected"),
+               data.frame(t = n$time / 365.25, v = n$NTBNP, k = "NT-proBNP (pg/mL)", arm = "Untreated"))
+    hl <- data.frame(k = c("Valve fibrosis index", "NT-proBNP (pg/mL)"), y = c(0.30, 260))
+    ggplot(d, aes(t, v, colour = arm)) + geom_line(linewidth = 1) + facet_wrap(~k, scales = "free_y") +
+      geom_hline(data = hl, aes(yintercept = y), linetype = 2) + labs(x = "Year", y = NULL, colour = NULL,
+      title = "5-year horizon; dashed = CHD threshold / NT-proBNP 260 pg/mL") + th
   })
+  output$chd_tab <- renderTable({
+    o <- cs_sim(input$reg, 5 * 365, pars(), delta = 7)
+    yr <- o$time[which(o$FIB > 0.30)[1]] / 365.25
+    data.frame(Quantity = c("Fibrosis index at 5 y", "NT-proBNP at 5 y (pg/mL)", "Years to CHD threshold"),
+               Value = c(tail(o$FIB, 1), tail(o$NTBNP, 1), ifelse(is.na(yr), NA, yr)))
+  }, digits = 2)
 
-  output$bm_plot    <- renderPlotly(plot_ly(out_sim(), x=~time/24, y=~BM,
-                                            color=~scenario, type="scatter", mode="lines"))
-  output$flush_plot <- renderPlotly(plot_ly(out_sim(), x=~time/24, y=~FLUSH,
-                                            color=~scenario, type="scatter", mode="lines"))
-  output$tumor_plot <- renderPlotly(plot_ly(out_sim(), x=~time/24, y=~TUMOR,
-                                            color=~scenario, type="scatter", mode="lines"))
-  output$valve_plot <- renderPlotly(plot_ly(out_sim(), x=~time/24, y=~VALVE,
-                                            color=~scenario, type="scatter", mode="lines"))
-  output$bnp_plot   <- renderPlotly(plot_ly(out_sim(), x=~time/24, y=~NTproBNP,
-                                            color=~scenario, type="scatter", mode="lines"))
-
-  output$scen_compare <- renderPlotly({
-    s <- out_sim(); req(nrow(s)>0)
-    summ <- s %>% group_by(scenario) %>% summarize(
-      delta_BM    = round(mean(BM[time>24*180])    - mean(BM[time<24*30]), 2),
-      delta_FLUSH = round(mean(FLUSH[time>24*180]) - mean(FLUSH[time<24*30]), 2),
-      delta_TUMOR_pct = round(100*(mean(TUMOR[time>24*180]) -
-                                    mean(TUMOR[time<24*30]))/mean(TUMOR[time<24*30]), 1)
-    )
-    plot_ly(summ, x=~scenario, y=~delta_BM, type="bar", name="ΔBM/day") %>%
-      add_trace(y=~delta_FLUSH, name="ΔFlush/day") %>%
-      add_trace(y=~delta_TUMOR_pct, name="ΔTumor (%)")
+  cmp <- reactive({
+    keys <- c("NONE", "OCT30", "LAN120", "PAS60", "OCT30_TEL250", "OCT30_EVE10", "CAB60", "OCT30_PRRT", "OCT30_IFN", "HAE_OCT")
+    do.call(rbind, lapply(keys, function(k) { o <- cs_sim(k, days(), pars(), delta = 7); o$key <- k; o }))
   })
-
-  output$bio_ser  <- renderPlotly(plot_ly(out_sim(), x=~time/24, y=~SER_P,
-                                          color=~scenario, type="scatter", mode="lines"))
-  output$bio_hiaa <- renderPlotly(plot_ly(out_sim(), x=~time/24, y=~HIAA_U,
-                                          color=~scenario, type="scatter", mode="lines"))
-  output$bio_plt  <- renderPlotly(plot_ly(out_sim(), x=~time/24, y=~SER_PLT,
-                                          color=~scenario, type="scatter", mode="lines"))
-  output$bio_table <- renderDT({
-    s <- out_sim()
-    s %>% group_by(scenario) %>% summarize(
-      max_5HT = round(max(SER_P), 2),
-      min_5HT = round(min(SER_P), 2),
-      mean_5HIAA = round(mean(HIAA_U), 2),
-      mean_BM = round(mean(BM), 2),
-      mean_FLUSH = round(mean(FLUSH), 2),
-      end_TUMOR = round(tail(TUMOR,1), 1),
-      end_NTproBNP = round(tail(NTproBNP,1), 1)
-    )
+  output$p_cmp <- renderPlot({
+    o <- cmp(); d <- rbind(data.frame(t = o$time, v = o$VRAD, k = "Imaged tumour (g)", key = o$key),
+                           data.frame(t = o$time, v = o$HIAA, k = "u5-HIAA (mg/24 h)", key = o$key),
+                           data.frame(t = o$time, v = o$BM, k = "BM/day", key = o$key),
+                           data.frame(t = o$time, v = o$FLUSH, k = "Flushing/day", key = o$key))
+    ggplot(d, aes(t / 30.4375, v, colour = key)) + geom_line() + facet_wrap(~k, scales = "free_y") +
+      labs(x = "Month", y = NULL, colour = NULL) + th
   })
+  output$cmp_tab <- renderTable({
+    o <- cmp()
+    do.call(rbind, lapply(split(o, o$key), function(d) data.frame(Regimen = d$key[1],
+      `Tumour change (%)` = 100 * (tail(d$VRAD, 1) / d$VRAD[1] - 1), `u5-HIAA end` = tail(d$HIAA, 1),
+      `BM/day end` = tail(d$BM, 1), `Flushing/day end` = tail(d$FLUSH, 1), check.names = FALSE)))
+  }, digits = 2)
+
+  output$p_bio <- renderPlot({
+    o <- sim(); d <- rbind(data.frame(t = o$time, v = o$HIAA_UMOL, k = "u5-HIAA (umol/24 h)"),
+                           data.frame(t = o$time, v = o$WB, k = "Whole-blood 5-HT (ng/mL)"),
+                           data.frame(t = o$time, v = o$CGA, k = "Chromogranin A (ng/mL)"),
+                           data.frame(t = o$time, v = o$NTBNP, k = "NT-proBNP (pg/mL)"))
+    ggplot(d, aes(t, v)) + geom_line(colour = "#54A24B", linewidth = 1) + facet_wrap(~k, scales = "free_y") + labs(x = "Day", y = NULL) + th
+  })
+  output$bio_tab <- renderTable({
+    o <- sim(); e <- nrow(o)
+    data.frame(Marker = c("u5-HIAA (mg/24 h)", "u5-HIAA (umol/24 h)", "Whole-blood 5-HT (ng/mL)", "Chromogranin A (ng/mL)", "NT-proBNP (pg/mL)"),
+               Baseline = c(o$HIAA[1], o$HIAA_UMOL[1], o$WB[1], o$CGA[1], o$NTBNP[1]),
+               End = c(o$HIAA[e], o$HIAA_UMOL[e], o$WB[e], o$CGA[e], o$NTBNP[e]),
+               `Reference` = c("< 10", "< 50", "50-200", "< 100", "< 260 (CHD screen)"), check.names = FALSE)
+  }, digits = 1)
+
+  crisis <- reactive({
+    p <- pars()
+    a <- cs_sim("CRISIS_NOCOVER", 32, p, delta = 0.01); a$arm <- "No octreotide cover"
+    b <- cs_sim("CRISIS_OCTIV", 32, p, delta = 0.01); b$arm <- "Octreotide LAR + 500 ug i.v."
+    rbind(a, b)
+  })
+  output$p_crisis <- renderPlot({
+    o <- crisis(); o <- o[o$time >= 29.5, ]
+    d <- rbind(data.frame(t = (o$time - 30) * 24, v = o$REL, k = "Tumour 5-HT release (mg/d)", arm = o$arm),
+               data.frame(t = (o$time - 30) * 24, v = o$TK, k = "Tachykinin secretion (x normal)", arm = o$arm))
+    ggplot(d, aes(t, v, colour = arm)) + geom_line(linewidth = 1) + facet_wrap(~k, scales = "free_y") +
+      labs(x = "Hours from induction", y = NULL, colour = NULL,
+           title = "Mechanistic illustration only: the clinical benefit of prophylactic octreotide is unproven") + th
+  })
+  output$crisis_tab <- renderTable({
+    o <- crisis(); do.call(rbind, lapply(split(o, o$arm), function(d) data.frame(Arm = d$arm[1],
+      `Peak release (mg/d)` = max(d$REL[d$time >= 30]), `Pre-procedure release (mg/d)` = d$REL[which.min(abs(d$time - 29.9))],
+      `Peak tachykinin (x normal)` = max(d$TK[d$time >= 30]), check.names = FALSE)))
+  }, digits = 1)
+
+  output$fit_tab <- renderTable(if (is.null(fit_tab)) data.frame(note = "carcsyn_fit.csv not found") else fit_tab, digits = 5)
+  output$cal_tab <- renderTable(if (is.null(cal_tab)) data.frame(note = "carcsyn_calibration.csv not found") else cal_tab, digits = 2)
 }
 
-`%||%` <- function(a,b) if (is.null(a)) b else a
-
-# shinyApp(ui, server)
+shinyApp(ui, server)

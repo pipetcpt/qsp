@@ -10,7 +10,8 @@
             carcinoid heart disease) and pharmacological control
             (somatostatin analogs, TPH1 inhibitors, PRRT, IFN-α, mTORi,
             VEGFR-TKI, hepatic-directed therapy).
-   Nodes:   >180 ; Clusters: 14 ; PK/PD edges encoded for 10 agents.
+   Nodes:   ~130 ; Clusters: 15 ; PK/PD edges encoded for 10 agents.
+   Validated 2026-12-13 against carcsyn_mrgsolve_model.R v2.0 (see carcsyn_validation_report.md).
    ===================================================================== */
 
 digraph CarcinoidSyndromeQSP {
@@ -207,7 +208,7 @@ digraph CarcinoidSyndromeQSP {
     OCT_pre    [label="Pre-procedural\noctreotide bolus\n(250–500 µg IV)", shape=note];
 
     Trigger -> Surge -> Crisis;
-    OCT_pre -> Crisis [label="−", color=red, fontcolor=red];
+    OCT_pre -> Crisis [label="− (weak evidence;\nCondron 2016/2019)", color=red, fontcolor=red, style=dashed];
   }
 
   /* ===================== SSTR pharmacology ========================= */
@@ -225,6 +226,7 @@ digraph CarcinoidSyndromeQSP {
 
     SST14 -> SSTR2; SST14 -> SSTR5; SST14 -> SSTR1_3_4;
     SSTR2 -> Gi -> Release [label="−", color=red, fontcolor=red];
+    Gi -> TPH1 [label="− expression\n(cAMP/CREB)", color=red, fontcolor=red];
     SSTR2 -> Ca_block;
     SSTR2 -> Antipro;
     SSTR5 -> Gi;
@@ -241,11 +243,10 @@ digraph CarcinoidSyndromeQSP {
     Telot_d  [label="Telotristat ethyl\n250 mg t.i.d. PO\n(TELESTAR/TELECAST)", shape=note, fillcolor="#A5D6A7"];
     PRRT     [label="¹⁷⁷Lu-DOTATATE\n7.4 GBq q8w × 4\n(NETTER-1/NETTER-2)", shape=note, fillcolor="#FFAB91"];
     IFN_a    [label="IFN-α-2b\n3–5 MU SC TIW"];
-    Eve      [label="Everolimus\n10 mg/day\n(RADIANT-4)", shape=note];
-    Sun      [label="Sunitinib\n37.5 mg/day pNET", shape=note];
-    Surufa   [label="Surufatinib\n300 mg/day", shape=note];
+    Eve      [label="Everolimus\n10 mg/day\n(RADIANT-2 in CS; RADIANT-4)", shape=note];
+    Sun      [label="Sunitinib\n37.5 mg/day\n(pancreatic NET only)", shape=note];
+    Surufa   [label="Surufatinib\n300 mg/day (SANET-ep)", shape=note];
     Cabozan  [label="Cabozantinib\n60 mg/day (CABINET)", shape=note];
-    Belz     [label="Belzutifan (HIF-2α)\nVHL-associated", shape=note];
     HAE_TACE [label="Hepatic artery\nembolization /\nbland / TACE / DEB"];
     Y90      [label="⁹⁰Y radioembolization"];
     Surg     [label="Cytoreductive\nsurgery / debulking"];
@@ -265,7 +266,6 @@ digraph CarcinoidSyndromeQSP {
     Sun     -> VEGF  [label="−"];
     Surufa  -> VEGF  [label="−"];
     Cabozan -> VEGF  [label="−"];
-    Belz    -> Akt_NET [label="HIF-2α −"];
     HAE_TACE-> Liver_load [label="−", color=red, fontcolor=red];
     Y90     -> Liver_load [label="−"];
     Surg    -> Liver_load [label="−"];
@@ -345,10 +345,10 @@ digraph CarcinoidSyndromeQSP {
 
   OCT_LAR -> SerPlasma [label="↓ release", color=red, fontcolor=red, constraint=false];
   LAN_AUT -> SerPlasma [label="↓ release", color=red, fontcolor=red, constraint=false];
-  Telot_d -> SerPlasma [label="↓ synthesis", color=red, fontcolor=red, constraint=false];
+  Telot_d -> SerPlasma [label="↓ synthesis\n(no effect on flushing)", color=red, fontcolor=red, constraint=false];
   PRRT    -> Liver_load [label="↓ tumor", color=purple, fontcolor=purple, constraint=false];
   Eve     -> Liver_load [label="↓ growth", color=red, constraint=false];
-  Sun     -> Liver_load [label="↓ growth", color=red, constraint=false];
+  Cabozan -> Liver_load [label="↓ growth (model: CAB_C)", color=red, constraint=false];
 
   /* Legend */
   subgraph cluster_legend {

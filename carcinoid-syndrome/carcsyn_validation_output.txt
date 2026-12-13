@@ -1,0 +1,72 @@
+
+== Structural ==
+[PASS] S1   compiles; all 16 regimens run 2 years                          target 16/16                  model 16/16                  
+[PASS] S2   no state goes negative (all regimens, 2 y)                     target >= -1e-9               model -9.9e-17               
+[PASS] S3   tumour-free subject is an exact fixed point (730 d)            target drift < 1e-9           model 0.0e+00                
+[PASS] S4   non-growing tumour: all states except valve fibrosis at rest   target rel. drift < 1e-6      model 1.0e-15                FIB/NT-proBNP accrue by design (irreversible fibrosis)
+[PASS] S5   5-HT mass balance on SSA: mean u5-HIAA = mean turnover over a dosing interval target ratio 1.000            model 1.0000                 
+[PASS] S6   ODE states (>= 15)                                             target >= 15                  model 33                     
+[PASS] S7   tumour-free u5-HIAA and whole-blood 5-HT in reference range    target <10 mg; 50-200 ng/mL   model 4.0 mg; 150 ng/mL      
+
+== Pharmacokinetics ==
+[PASS] P1   octreotide LAR 30 mg: steady state by 3rd injection            target >= 85 % of SS          model 99.8 %                 
+[MISS] P2   octreotide LAR 30 mg trough                                    target 4-6 ng/mL              model 1.46 ng/mL             label F 0.6 and CL 10 L/h give a lower trough; reference values in RADIANT-2 were partly on everolimus (x1.47)
+[PASS] P3   lanreotide 120 mg: Cmax,ss / Cmin,ss                           target 2-4                    model 2.13                   
+[PASS] P4   pasireotide LAR 20 mg day-84 trough (60 mg fitted)             target 4.82 ng/mL             model 4.74 ng/mL             
+[PASS] P5   pasireotide LAR 40 mg day-84 trough (60 mg fitted)             target 12 ng/mL               model 9.49 ng/mL             
+[PASS] P6   LP-778902 half-life                                            target ~5 h                   model 5.0 h                  
+[PASS] P7   everolimus half-life                                           target ~30 h                  model 30.0 h                 
+[PASS] P8   cabozantinib half-life                                         target ~99 h                  model 100.5 h                
+
+== Serotonin, symptoms (typical patient and TELESTAR-like population) ==
+[PASS] F1   TELECAST 250 mg: u5-HIAA change vs placebo (wk 12)             target -54.0 %                model -54.0 %                
+[MISS] H1   TELECAST 500 mg: u5-HIAA change vs placebo                     target -89.7 %                model -68.5 %                single-site Emax: the 500 mg arm cannot exceed ~-70 %
+[PASS] H2   telotristat 500 mg single-arm u5-HIAA fall                     target -74.2 %                model -68.5 %                
+[PASS] F2   TELESTAR 250 mg: BM/day vs placebo (12-wk mean)                target -0.81                  model -0.78                  
+[MISS] H3   TELESTAR 500 mg: BM/day vs placebo (12-wk mean)                target -0.69                  model -1.23                  TELESTAR showed no dose response; the model's is monotone
+[PASS] H4   TELESTAR baseline BM/day in eligible patients (>= 4)           target ~5-6.5                 model 5.97                   266/300 eligible
+[PASS] H5   telotristat does not reduce flushing                           target |change| < 0.2/day     model -0.000                 structural: flushing is driven by tachykinins, not TPH1 output
+[PASS] F0   octreotide LAR 30 mg: >= 50 % fall in flushing or excess stools target 61.9 %                 model 50.2 %                 
+       (information) octreotide LAR 30 mg: median u5-HIAA change at 6 months -23.6 %
+[MISS] H6   pasireotide 60 vs octreotide 40: symptom control not superior  target difference < 10 points model 14.8 pts (flush)       
+
+== Virtual trials (validation population, protocol scans) ==
+[PASS] F3   PROMID placebo TTP (KG fitted)                                 target 6.0 mo                 model 6.0 mo                 
+[PASS] F4   PROMID octreotide LAR 30 mg TTP (EG2 fitted)                   target 14.3 mo                model 14.9 mo                
+[PASS] F5   CLARINET placebo median PFS (KG fitted)                        target 18.0 mo                model 19.3 mo                
+[PASS] H7   CLARINET placebo 24-mo PFS                                     target 33.0 %                 model 38.0 %                 
+[MISS] H8   CLARINET lanreotide 24-mo PFS                                  target 65.1 %                 model 85.8 %                 
+[MISS] H9   CLARINET lanreotide median PFS (OLE)                           target 32.8 mo                model 46.9 mo                
+[PASS] F6   NETTER-1 control median PFS (KG fitted)                        target 8.4 mo                 model 8.3 mo                 
+[PASS] F7   NETTER-1 177Lu 20-mo PFS (ALPHA_LU fitted)                     target 65.2 %                 model 65.5 %                 
+[PASS] H10  NETTER-1 control 20-mo PFS                                     target 10.8 %                 model 10.3 %                 
+[PASS] F7b  NETTER-1 objective response, 177Lu arm (KDEAD fitted)          target 18 %                   model 16.2 %                 
+[PASS] H11  NETTER-1 objective response, control arm                       target 3 %                    model 0.0 %                  
+[PASS] F6b  NETTER-2 control median PFS (KG fitted)                        target 8.5 mo                 model 8.3 mo                 
+[PASS] H12  NETTER-2 177Lu + octreotide median PFS                         target 22.8 mo                model 24.8 mo                
+[PASS] F8   RADIANT-2 control median PFS (KG fitted)                       target 11.3 mo                model 11.0 mo                
+[MISS] H13  RADIANT-2 everolimus + octreotide median PFS                   target 16.4 mo                model 33.1 mo                
+[PASS] F9   RADIANT-4 placebo median PFS (KG fitted)                       target 3.9 mo                 model 3.7 mo                 
+[PASS] F10  RADIANT-4 everolimus median PFS (EC50_EVE fitted)              target 11.0 mo                model 11.0 mo                
+[PASS] F11  CABINET-ep cabozantinib median PFS (EC50_CAB fitted)           target 8.4 mo                 model 8.3 mo                 
+[PASS] F12  pasireotide III octreotide 40 mg median PFS (KG fitted)        target 6.8 mo                 model 8.3 mo                 
+[MISS] H14  pasireotide 60 mg median PFS                                   target 11.8 mo                model 8.3 mo                 receptor-occupancy model cannot separate two near-saturating SSAs
+
+== Carcinoid heart disease ==
+[PASS] H15  no CHD within 5 y below the 300 umol/24 h (57 mg) threshold    target > 5 y                  model > 10 y                 
+[PASS] H16  CHD within 5 y at u5-HIAA 600-900 umol/24 h (115-170 mg)       target < 5 y                  model 4.0 y at 135 mg        
+[PASS] H17  faster CHD at Pellikka's CHD-group u5-HIAA (270 vs 131 mg)     target t(270) < t(131)        model 2.0 vs 4.2 y           
+[PASS] H18  SSA control of 5-HT delays CHD (135 mg untreated)              target later than untreated   model > 5 y                  
+
+== Carcinoid crisis (illustrative, not calibrated) ==
+[PASS] H19  procedure triggers a release surge (crisis physiology)         target peak >> baseline       model x18.9                  
+[PASS] H20  octreotide cover lowers absolute peak release                  target lower peak             model 342.6 vs 1643.6 mg/d   Massimino 2013 / Condron 2016: crises still occur on octreotide
+
+== Summary ==
+            
+             MISS PASS
+  PK            1    7
+  fitted        0   15
+  held-out      7   13
+  structural    0    7
+TOTAL 42/50 checks pass
