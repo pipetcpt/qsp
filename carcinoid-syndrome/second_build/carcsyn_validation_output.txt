@@ -1,0 +1,58 @@
+== Structural ==
+[PASS] S    compiles; number of ODE states                                 target 34                     model 34
+[PASS] S    tumour present, G = 0: fast states stationary 730 d            target rel drift < 1e-6       model 4.4e-16
+[PASS] S    healthy subject (no tumour) stationary, 730 d                  target rel drift < 1e-6       model 1.2e-15
+[PASS] S    healthy subject: valve fibrosis after 10 years                 target < 0.001                model 1.6e-05
+[PASS] S    healthy urinary 5-HIAA                                         target 2-9 mg/24 h            model 5.0
+[PASS] S    healthy whole-blood 5-HT                                       target 100-280 ng/mL          model 159.1
+[PASS] S    healthy plasma 5-HIAA                                          target < 123 nmol/L           model 60.5
+[PASS] S    no negative state under combined stress regimen                target >= -1e-9               model 0
+[PASS] S    platelet 5-HT never exceeds storage ceiling                    target <= 50                  model 49.83
+[PASS] S    5-HT mass balance (synthesis = pools + excretion), 1 y         target < 1 %                  model 0.11 %
+[PASS] S    time-averaged oral-drug shortcut vs full daily dosing (median PFS) target within 0.3 mo          model 11.83 vs 11.83
+[PASS] S    all 12 scenarios run                                           target 12                     model 12
+== Pharmacokinetics ==
+[PASS] P    octreotide 100 ug s.c. Cmax / Tmax                             target 5.2 ng/mL / 0.4 h      model 5.0 / 0.5 h
+[PASS] P    octreotide LAR 30 mg steady-state trough                       target ~2.2 ng/mL             model 1.57
+[PASS] P    lanreotide autogel 120 mg steady-state Cmin                    target 3.6 ng/mL              model 3.80
+[PASS] P    pasireotide LAR 60 mg day-84 trough                            target 19.7 ng/mL             model 19.7
+[PASS] P    everolimus terminal half-life                                  target 30 h (26-38)           model 29.9
+[PASS] P    cabozantinib 60 mg steady-state trough                         target ~1000-1300 ng/mL (label) model 1047.4
+[PASS] P    telotristat AUC after 500 mg (assumed source)                  target 2320 ng.h/mL           model 2319.2
+[PASS] P    177Lu tumour dose per 7.4 GBq cycle                            target 18.5 Gy (2.5 Gy/GBq)   model 18.5
+== Fitted targets, re-run on unseen patients ==
+[PASS] F    C1 Kvols: >=50 % u5-HIAA fall on octreotide s.c.               target 72 %                   model 78 %
+[PASS] F    C2 TELECAST: u5-HIAA vs placebo, 250 mg (HL)                   target -54 %                  model -45 %
+[PASS] F    C3a TELESTAR: placebo BM change wk 12                          target -0.9 /day              model -0.76
+[MISS] F    C3b TELESTAR: 250 mg BM change wk 12                           target -1.7 /day              model -1.92
+[PASS] F    C4 PROMID median TTP placebo / octreotide LAR                  target 6.0 / 14.3 mo          model 6.6 / 15.7
+[MISS] F    C5 NETTER-1: control PFS20 / PRRT ORR                          target 10.8 % / 18 %          model 12 % / 25 %
+[PASS] F    C6 RADIANT-4 median PFS placebo / everolimus                   target 3.9 / 11.0 mo          model 3.9 / 11.0
+[PASS] F    C7 CABINET epNET median PFS cabozantinib                       target 8.4 mo                 model 8.3
+[PASS] F    C9 CHD prevalence at diagnosis                                 target 19.5 %                 model 20 %
+== Held-out checks (not used in fitting) ==
+[PASS] H    Kvols: symptom relief on octreotide s.c.                       target 88 % (22/25)           model 97 %
+[MISS] H    TELESTAR: 500 mg BM change wk 12                               target -2.1 /day              model -2.55
+[MISS] H    TELESTAR durable response placebo / 250 / 500                  target 20 / 44 / 42 %         model 20 / 85 / 100
+[PASS] H    TELECAST: u5-HIAA vs placebo, 500 mg (HL)                      target -89.7 % (CI -113 to -64) model -64 %
+[MISS] H    PROMID stable at 6 months, octreotide / placebo                target 66.7 / 37.2 %          model 85 % / 54 %
+[PASS] H    CLARINET 24-month PFS lanreotide / placebo                     target 65.1 / 33.0 %          model 69 % / 36 %
+[MISS] H    RADIANT-2 median PFS octreotide / + everolimus                 target 11.3 / 16.4 mo         model 11.7 / 31.5
+[MISS] H    NETTER-1 PFS at 20 months, PRRT arm                            target 65.2 %                 model 38 %
+[MISS] H    NETTER-2 median PFS control / PRRT                             target 8.5 / 22.8 mo          model 9.1 / 18.5
+[MISS] H    Wolin 2015 median PFS octreotide 40 / pasireotide 60           target 6.8 / 11.8 mo          model 7.0 / 7.6
+[MISS] H    CHD: median u5-HIAA with / without CHD                         target 270 / 131 mg/24 h (ratio 2.1) model 584 / 158 (ratio 3.7)
+[MISS] H    CHD: NT-proBNP 260 pg/mL sensitivity / specificity             target 0.92 / 0.91            model 0.65 / 1.00
+[MISS] H    CHD: median NT-proBNP with / without CHD                       target 1149 / 101 pg/mL       model 280 / 119
+[MISS] H    Moller: peak u5-HIAA progressors / non-progressors             target 265 / 189 mg/24 h (ratio 1.4) model 487 / 105 (ratio 4.6)
+[MISS] H    Moller: share with CHD progression on SSA                      target 35 %                   model 9 %
+[MISS] H    crisis: octreotide 500 ug i.v. blunting of trigger 5-HT surge  target no protection (Condron 2016) model 88 % smaller surge
+
+Summary by group:
+   
+    MISS PASS
+  F    2    7
+  H   13    3
+  P    0    8
+  S    0   12
+TOTAL 30/45 checks pass
