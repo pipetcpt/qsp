@@ -1,691 +1,526 @@
-## ============================================================
-## Behcet's Disease (BD) — QSP mrgsolve Model
-## ============================================================
-## Description:
-##   Quantitative Systems Pharmacology model for Behcet's Disease
-##   covering drug PK (colchicine, prednisolone, adalimumab,
-##   apremilast, canakinumab) and disease PD dynamics including
-##   neutrophil activation, Th1/Th17 balance, cytokine network,
-##   vascular inflammation, and multi-organ clinical endpoints.
+## =============================================================================
+##  bd_mrgsolve_model.R — Behçet's Disease (BD) QSP model, v2.0
 ##
-## Key References:
-##   - Hatemi G et al. Ann Rheum Dis 2018 (EULAR recommendations)
-##   - Bodaghi B et al. Ophthalmology 2005 (ocular BD model)
-##   - Leccese P et al. Autoimmun Rev 2019 (pathophysiology)
-##   - Yazici Y et al. Nat Rev Rheumatol 2018 (colchicine evidence)
-##   - Hatemi G et al. Ann Rheum Dis 2015 (apremilast RCT)
-##   - Vitale A et al. Front Med 2020 (canakinumab BD)
+##  Rebuilt 2026-12-13 by the scheduled validation routine (see
+##  bd_validation_report.md). v1 never compiled; once patched it had no steady
+##  state (untreated "BDCAF" 8 -> 49 on a 0-12 scale) and every drug was dosed
+##  straight into plasma with hour constants and no bioavailability.
 ##
-## ODE Compartments (20 total):
-##   PK  (8): colchicine gut/central/tissue, pred central/tissue,
-##             adalimumab central/periph, apremilast central
-##   PD (12): neutrophil activation, Th1, Th17, Treg,
-##             TNF-α, IL-1β, IL-6, IL-17A,
-##             endothelial activation, oral ulcer index,
-##             ocular inflammation, BDCAF composite
+##  Time unit: DAY. Concentrations: small molecules ng/mL, antibodies ug/mL
+##  (= mg/L). Lesion states are expected counts per patient.
 ##
-## Author: QSP Auto-generator (Claude Code Routine)
-## Date:   2026-06-17
-## ============================================================
-
-library(mrgsolve)
-library(dplyr)
-library(tidyr)
-library(ggplot2)
-library(patchwork)
-
-## ============================================================
-## Model Code
-## ============================================================
-bd_code <- '
-$PROB
-Behcet Disease QSP Model — PK/PD with Immune Dynamics
-20 ODE compartments (8 PK + 12 PD)
-
-$PARAM @annotated
-// ---- Colchicine PK ----
-ka_col   : 1.2   : Colchicine absorption rate constant (1/h)
-Foral_col: 0.44  : Colchicine oral bioavailability (fraction)
-CL_col   : 17.0  : Colchicine clearance (L/h)
-V1_col   : 28.0  : Colchicine central volume (L)
-V2_col   : 5500  : Colchicine tissue volume (L) — high Vd=21L/kg
-Q_col    : 30.0  : Colchicine inter-compartmental CL (L/h)
-
-// ---- Prednisolone PK ----
-CL_pred  : 8.4   : Prednisolone CL (L/h)
-V1_pred  : 22.0  : Prednisolone central volume (L)
-V2_pred  : 50.0  : Prednisolone tissue volume (L)
-Q_pred   : 10.0  : Prednisolone intercomp CL (L/h)
-Foral_pred: 0.80 : Prednisolone bioavailability
-ka_pred  : 1.0   : Prednisolone absorption rate (1/h)
-
-// ---- Adalimumab (anti-TNF) PK ----
-CL_ada   : 0.012 : Adalimumab CL (L/h) — t1/2 ~2 wk
-V1_ada   : 2.8   : Adalimumab central volume (L)
-V2_ada   : 3.4   : Adalimumab peripheral volume (L)
-Q_ada    : 0.003 : Adalimumab intercomp CL (L/h)
-F_ada    : 0.64  : Adalimumab SC bioavailability
-
-// ---- Apremilast PK ----
-ka_apr   : 0.58  : Apremilast absorption rate (1/h)
-CL_apr   : 10.0  : Apremilast clearance (L/h)
-V1_apr   : 87.0  : Apremilast volume of distribution (L)
-Foral_apr: 0.73  : Apremilast bioavailability
-
-// ---- Canakinumab PK ----
-CL_can   : 0.007 : Canakinumab CL (L/h) — t1/2 ~26 d
-V1_can   : 3.0   : Canakinumab central volume (L)
-V2_can   : 3.2   : Canakinumab peripheral volume (L)
-Q_can    : 0.0015: Canakinumab intercomp CL (L/h)
-F_can    : 0.66  : Canakinumab SC bioavailability
-
-// ---- Disease Baseline Parameters ----
-NEU0     : 1.0   : Baseline neutrophil activation (normalized)
-TH1_0    : 1.0   : Baseline Th1 cells (normalized)
-TH17_0   : 1.0   : Baseline Th17 cells (normalized)
-TREG_0   : 1.0   : Baseline Treg cells (normalized)
-TNFA0    : 1.0   : Baseline TNF-alpha (normalized)
-IL1B0    : 1.0   : Baseline IL-1beta (normalized)
-IL6_0    : 1.0   : Baseline IL-6 (normalized)
-IL17A0   : 1.0   : Baseline IL-17A (normalized)
-EA0      : 0.5   : Baseline endothelial activation (normalized)
-
-// ---- Disease Kinetic Rate Constants ----
-kNEU_in  : 0.05  : Neutrophil activation synthesis rate (1/h)
-kNEU_out : 0.05  : Neutrophil activation decay rate (1/h)
-kTH1_in  : 0.03  : Th1 proliferation/activation rate (1/h)
-kTH1_out : 0.03  : Th1 decay rate (1/h)
-kTH17_in : 0.03  : Th17 proliferation rate (1/h)
-kTH17_out: 0.03  : Th17 decay rate (1/h)
-kTREG_in : 0.02  : Treg generation rate (1/h)
-kTREG_out: 0.02  : Treg decay rate (1/h)
-kTNFA_syn: 0.08  : TNF-alpha synthesis rate (1/h)
-kTNFA_deg: 0.08  : TNF-alpha degradation rate (1/h)
-kIL1B_syn: 0.06  : IL-1beta synthesis rate (1/h)
-kIL1B_deg: 0.06  : IL-1beta degradation rate (1/h)
-kIL6_syn : 0.07  : IL-6 synthesis rate (1/h)
-kIL6_deg : 0.07  : IL-6 degradation rate (1/h)
-kIL17_syn: 0.05  : IL-17A synthesis rate (1/h)
-kIL17_deg: 0.05  : IL-17A decay rate (1/h)
-kEA_on   : 0.04  : Endothelial activation rate (1/h)
-kEA_off  : 0.04  : Endothelial deactivation rate (1/h)
-
-// ---- Cytokine Cross-talk Amplification ----
-a_TNFA_TH1 : 0.3  : TNF-alpha amplification of Th1
-a_TNFA_NEU : 0.4  : TNF-alpha priming of neutrophils
-a_IL17_NEU : 0.3  : IL-17A driving neutrophil recruitment
-a_TH17_IL17: 0.5  : Th17 → IL-17A production
-a_TH1_TNFA : 0.4  : Th1 → TNF-alpha production
-a_NEU_TNFA : 0.3  : Neutrophil → TNF-alpha
-a_NEU_IL1B : 0.3  : Neutrophil → IL-1B
-a_IL1B_IL6 : 0.3  : IL-1beta driving IL-6
-a_TNFA_IL6 : 0.2  : TNF-alpha driving IL-6
-a_IL6_TH17 : 0.2  : IL-6 driving Th17 polarization
-a_TREG_inh : 0.3  : Treg suppression of Th17/Th1
-
-// ---- Organ Manifestation Parameters ----
-kOUL_on  : 0.02  : Oral ulcer onset rate (/h)
-kOUL_off : 0.01  : Oral ulcer healing rate (/h)
-kOCI_on  : 0.015 : Ocular inflammation onset rate (/h)
-kOCI_off : 0.008 : Ocular inflammation resolution (/h)
-kEA_vul  : 0.03  : EA driving vascular/ocular pathology (/h)
-
-// ---- Drug PD Potency Parameters ----
-IC50_col_NEU : 0.8  : Colchicine IC50 on neutrophil migration (ng/mL)
-IC50_col_IL1 : 1.5  : Colchicine IC50 on IL-1B via NLRP3 (ng/mL)
-EC50_pred_TNF: 50.0 : Prednisolone EC50 for TNF-alpha suppression (ng/mL)
-EC50_pred_IL6: 30.0 : Prednisolone EC50 for IL-6 suppression (ng/mL)
-Emax_pred    : 0.80 : Max effect of prednisolone
-EC50_ada_TNF : 1500 : Adalimumab EC50 for TNF neutralization (ng/mL)
-Emax_ada     : 0.90 : Max effect of adalimumab on TNF-alpha
-EC50_apr_TNF : 200  : Apremilast EC50 for TNF-alpha (ng/mL)
-EC50_apr_IL17: 300  : Apremilast EC50 for IL-17A (ng/mL)
-Emax_apr     : 0.65 : Max Emax of apremilast
-EC50_can_IL1 : 800  : Canakinumab EC50 for IL-1beta (ng/mL)
-Emax_can     : 0.92 : Canakinumab max effect on IL-1beta
-
-// ---- Disease Severity (HLA-B51 effect) ----
-HLAB51_factor: 1.4  : HLA-B51 positive multiplier on disease severity
-
-$CMT @annotated
-// PK Compartments
-AGUT_COL : Colchicine gut depot (mg)
-ACOL     : Colchicine central (mg)
-ACOL_T   : Colchicine tissue (mg)
-APRED    : Prednisolone central (mg)
-APRED_T  : Prednisolone tissue (mg)
-AADA     : Adalimumab central (mg)
-AADA_P   : Adalimumab peripheral (mg)
-AAPR     : Apremilast central (mg)
-ACAN     : Canakinumab central (mg)
-ACAN_P   : Canakinumab peripheral (mg)
-
-// PD Compartments — Immune Cells
-NEU      : Neutrophil activation state (normalized)
-TH1      : Th1 cell activity (normalized)
-TH17     : Th17 cell activity (normalized)
-TREG     : Regulatory T cell activity (normalized)
-
-// PD Compartments — Cytokines
-TNFA     : TNF-alpha (normalized)
-IL1B     : IL-1beta (normalized)
-IL6C     : IL-6 (normalized)
-IL17A    : IL-17A (normalized)
-
-// PD Compartments — Organ Manifestations
-EA       : Endothelial activation (normalized)
-OUL      : Oral ulcer activity index
-OCI      : Ocular inflammation index
-BDCAF    : BDCAF composite score
-
-$MAIN
-// --- Colchicine concentration (ng/mL) ---
-double Cp_col = ACOL / V1_col * 1000;
-
-// --- Prednisolone concentration (ng/mL) ---
-double Cp_pred = APRED / V1_pred * 1000;
-
-// --- Adalimumab concentration (ng/mL) ---
-double Cp_ada = AADA / V1_ada * 1000;
-
-// --- Apremilast concentration (ng/mL) ---
-double Cp_apr = AAPR / V1_apr * 1000;
-
-// --- Canakinumab concentration (ng/mL) ---
-double Cp_can = ACAN / V1_can * 1000;
-
-// === Drug Effect Functions (Hill equation) ===
-
-// Colchicine effects
-double Ecol_NEU = (Cp_col / (IC50_col_NEU + Cp_col)); // inhibit neutrophil migration
-double Ecol_IL1 = (Cp_col / (IC50_col_IL1 + Cp_col)); // inhibit NLRP3/IL-1B
-
-// Prednisolone effects
-double Epred_TNF = Emax_pred * (Cp_pred / (EC50_pred_TNF + Cp_pred));
-double Epred_IL6 = Emax_pred * (Cp_pred / (EC50_pred_IL6 + Cp_pred));
-
-// Adalimumab effects (anti-TNF)
-double Eada_TNF  = Emax_ada  * (Cp_ada  / (EC50_ada_TNF + Cp_ada));
-
-// Apremilast effects (PDE4 inhibitor → cAMP ↑)
-double Eapr_TNF  = Emax_apr  * (Cp_apr  / (EC50_apr_TNF  + Cp_apr));
-double Eapr_IL17 = Emax_apr  * (Cp_apr  / (EC50_apr_IL17 + Cp_apr));
-
-// Canakinumab effects (anti-IL-1B)
-double Ecan_IL1  = Emax_can  * (Cp_can  / (EC50_can_IL1  + Cp_can));
-
-// === Baseline disease synthesis rates with HLA-B51 ===
-double DIS = HLAB51_factor; // disease severity multiplier
-
-// Cytokine network drivers
-// TNF-alpha synthesis: from Th1, neutrophils, macrophages
-double TNFA_syn = kTNFA_syn * DIS * (1.0 + a_TH1_TNFA*(TH1 - 1.0) + a_NEU_TNFA*(NEU - 1.0));
-
-// IL-1B synthesis: NLRP3 activation (driven by NEU, EA)
-double IL1B_syn = kIL1B_syn * DIS * (1.0 + a_NEU_IL1B*(NEU - 1.0));
-
-// IL-6 synthesis: driven by IL-1B and TNF-alpha
-double IL6_syn  = kIL6_syn  * DIS * (1.0 + a_IL1B_IL6*(IL1B - 1.0) + a_TNFA_IL6*(TNFA - 1.0));
-
-// IL-17A synthesis: from Th17 cells
-double IL17_syn = kIL17_syn * DIS * (1.0 + a_TH17_IL17*(TH17 - 1.0));
-
-// Neutrophil activation: driven by IL-8 (proxy=TNFA + IL17A), suppressed by colchicine
-double NEU_syn  = kNEU_in * DIS * (1.0 + a_TNFA_NEU*(TNFA - 1.0) + a_IL17_NEU*(IL17A - 1.0));
-
-// Th1 polarization: driven by TNF-alpha, IL-12
-double TH1_syn  = kTH1_in * DIS * (1.0 + a_TNFA_TH1*(TNFA - 1.0));
-
-// Th17 polarization: driven by IL-6, IL-23; suppressed by Treg
-double TH17_syn = kTH17_in * DIS * (1.0 + a_IL6_TH17*(IL6C - 1.0)) / (1.0 + a_TREG_inh*TREG);
-
-// Treg: induced by TGF-beta (inverse of disease inflammation)
-double TREG_syn = kTREG_in / (1.0 + 0.2*(TNFA - 1.0));
-
-// Endothelial activation: driven by TNF-alpha, IL-1B, IL-17A
-double EA_on_rate = kEA_on * DIS * (TNFA + IL1B + IL17A) / 3.0;
-
-// Oral ulcer onset: driven by IL-17A, TNFA, neutrophils
-double OUL_on_rate = kOUL_on * DIS * (IL17A*0.4 + TNFA*0.4 + NEU*0.2);
-
-// Ocular inflammation: driven by endothelial activation
-double OCI_on_rate = kOCI_on * DIS * EA;
-
-$ODE
-// ---- COLCHICINE PK ----
-dxdt_AGUT_COL = -ka_col * AGUT_COL;
-dxdt_ACOL     =  ka_col * AGUT_COL * Foral_col
-                - (CL_col + Q_col) / V1_col * ACOL
-                + Q_col / V2_col * ACOL_T;
-dxdt_ACOL_T   =  Q_col / V1_col * ACOL
-                - Q_col / V2_col * ACOL_T;
-
-// ---- PREDNISOLONE PK (simple 2-CMT with oral depot implicit via RATE dosing) ----
-dxdt_APRED    = -(CL_pred + Q_pred) / V1_pred * APRED
-                + Q_pred / V2_pred * APRED_T;
-dxdt_APRED_T  =  Q_pred / V1_pred * APRED
-                - Q_pred / V2_pred * APRED_T;
-
-// ---- ADALIMUMAB PK ----
-dxdt_AADA     = -(CL_ada + Q_ada) / V1_ada * AADA
-                + Q_ada / V2_ada * AADA_P;
-dxdt_AADA_P   =  Q_ada / V1_ada * AADA
-                - Q_ada / V2_ada * AADA_P;
-
-// ---- APREMILAST PK ----
-dxdt_AAPR     = -CL_apr / V1_apr * AAPR;
-
-// ---- CANAKINUMAB PK ----
-dxdt_ACAN     = -(CL_can + Q_can) / V1_can * ACAN
-                + Q_can / V2_can * ACAN_P;
-dxdt_ACAN_P   =  Q_can / V1_can * ACAN
-                - Q_can / V2_can * ACAN_P;
-
-// ---- NEUTROPHIL ACTIVATION ----
-// Drug effects: colchicine inhibits neutrophil migration
-dxdt_NEU = NEU_syn - kNEU_out * NEU * (1.0 + Ecol_NEU);
-
-// ---- Th1 CELLS ----
-// Drug effects: prednisolone + azathioprine-like via Epred
-dxdt_TH1 = TH1_syn - kTH1_out * TH1 * (1.0 + Epred_TNF*0.5);
-
-// ---- Th17 CELLS ----
-// Drug effects: prednisolone, apremilast (via cAMP)
-dxdt_TH17 = TH17_syn - kTH17_out * TH17 * (1.0 + Epred_TNF*0.3 + Eapr_IL17*0.4);
-
-// ---- TREG CELLS ----
-// Treg induced over time as inflammation resolves
-dxdt_TREG = TREG_syn - kTREG_out * TREG;
-
-// ---- TNF-alpha ----
-// Drug effects: adalimumab neutralizes TNF-alpha; pred reduces synthesis; apremilast PDE4 pathway
-dxdt_TNFA = TNFA_syn * (1.0 - Eada_TNF) * (1.0 - Epred_TNF) * (1.0 - Eapr_TNF*0.6)
-            - kTNFA_deg * TNFA;
-
-// ---- IL-1beta ----
-// Drug effects: colchicine (NLRP3 inhibition), canakinumab (neutralization), prednisolone
-dxdt_IL1B = IL1B_syn * (1.0 - Ecol_IL1) * (1.0 - Ecan_IL1) * (1.0 - Epred_TNF*0.4)
-            - kIL1B_deg * IL1B;
-
-// ---- IL-6 ----
-// Drug effects: prednisolone reduces IL-6 synthesis
-dxdt_IL6C = IL6_syn * (1.0 - Epred_IL6)
-            - kIL6_deg * IL6C;
-
-// ---- IL-17A ----
-// Drug effects: apremilast (PDE4 inh), prednisolone
-dxdt_IL17A = IL17_syn * (1.0 - Eapr_IL17) * (1.0 - Epred_TNF*0.3)
-             - kIL17_deg * IL17A;
-
-// ---- ENDOTHELIAL ACTIVATION ----
-// Driven by TNFA, IL1B, IL17A; suppressed by treatment
-dxdt_EA = EA_on_rate * (1.0 - Eada_TNF*0.5 - Epred_TNF*0.3) - kEA_off * EA;
-
-// ---- ORAL ULCER ACTIVITY INDEX ----
-// Onset driven by cytokines/neutrophils; healing suppressed by high EA
-dxdt_OUL = OUL_on_rate * (1.0 - Epred_TNF*0.4 - Eada_TNF*0.4 - Eapr_TNF*0.3)
-           - kOUL_off * OUL;
-
-// ---- OCULAR INFLAMMATION INDEX ----
-// Driven by endothelial activation; responds well to anti-TNF/steroid
-dxdt_OCI = OCI_on_rate * (1.0 - Eada_TNF*0.6 - Epred_TNF*0.5)
-           - kOCI_off * OCI;
-
-// ---- BDCAF COMPOSITE SCORE ----
-// BDCAF = weighted sum of organ manifestations (dynamic)
-dxdt_BDCAF = 0.25 * OUL + 0.25 * OCI + 0.25 * EA + 0.25 * (TNFA + IL1B + IL6C + IL17A)/4.0
-             - 0.1 * BDCAF;
-
-$TABLE
-double Cp_COL  = ACOL  / V1_col  * 1000;  // ng/mL
-double Cp_PRED = APRED / V1_pred * 1000;  // ng/mL
-double Cp_ADA  = AADA  / V1_ada  * 1000;  // ng/mL
-double Cp_APR  = AAPR  / V1_apr  * 1000;  // ng/mL
-double Cp_CAN  = ACAN  / V1_can  * 1000;  // ng/mL
-
-// Derived biomarkers
-double Oral_Ulcer_Score    = OUL;
-double Ocular_Inflam_Score = OCI;
-double Disease_Activity    = BDCAF;
-double Endoth_Activation   = EA;
-double TNFA_level          = TNFA;
-double IL1B_level          = IL1B;
-double IL6_level           = IL6C;
-double IL17A_level         = IL17A;
-double Neutrophil_Act      = NEU;
-double Th17_Activity       = TH17;
-double Th1_Activity        = TH1;
-
-$CAPTURE @annotated
-Cp_COL  : Colchicine plasma concentration (ng/mL)
-Cp_PRED : Prednisolone plasma concentration (ng/mL)
-Cp_ADA  : Adalimumab plasma concentration (ng/mL)
-Cp_APR  : Apremilast plasma concentration (ng/mL)
-Cp_CAN  : Canakinumab plasma concentration (ng/mL)
-NEU     : Neutrophil activation (normalized)
-TH1     : Th1 cell activity (normalized)
-TH17    : Th17 cell activity (normalized)
-TREG    : Regulatory T cell activity (normalized)
-TNFA    : TNF-alpha (normalized)
-IL1B    : IL-1beta (normalized)
-IL6C    : IL-6 (normalized)
-IL17A   : IL-17A (normalized)
-EA      : Endothelial activation (normalized)
-OUL     : Oral ulcer activity index
-OCI     : Ocular inflammation index
-BDCAF   : BDCAF composite disease activity score
-'
-
-## ============================================================
-## Compile Model
-## ============================================================
-bd_mod <- mcode("BehcetDisease_QSP", bd_code)
-
-## ============================================================
-## Initial Conditions (Active Behcet's Disease, HLA-B51+)
-## ============================================================
-bd_init <- list(
-  AGUT_COL = 0,
-  ACOL = 0, ACOL_T = 0,
-  APRED = 0, APRED_T = 0,
-  AADA = 0, AADA_P = 0,
-  AAPR = 0,
-  ACAN = 0, ACAN_P = 0,
-  NEU   = 2.5,   # Elevated neutrophil activation (active disease)
-  TH1   = 2.0,   # Elevated Th1
-  TH17  = 2.8,   # Markedly elevated Th17 (Th17-dominant BD)
-  TREG  = 0.5,   # Reduced Treg (immune dysregulation)
-  TNFA  = 3.0,   # Elevated TNF-alpha
-  IL1B  = 2.5,   # Elevated IL-1beta
-  IL6C  = 2.0,   # Elevated IL-6
-  IL17A = 2.8,   # Elevated IL-17A
-  EA    = 2.0,   # Elevated endothelial activation
-  OUL   = 3.0,   # Active oral ulcers
-  OCI   = 2.0,   # Active ocular inflammation
-  BDCAF = 8.0    # Moderate-severe BDCAF (scale 0-12)
-)
-
-## ============================================================
-## Treatment Scenarios
-## ============================================================
-time_grid <- seq(0, 2160, by = 4)  # 90 days, 4-hour intervals
-
-## Scenario 1: Untreated (disease natural course)
-ev_untreated <- ev(cmt = 1, amt = 0, time = 0)
-
-## Scenario 2: Colchicine monotherapy (0.5 mg BID = 1 mg/day)
-ev_colch <- ev(
-  data.frame(
-    time = c(seq(0, 2156, by = 12)),
-    cmt  = 1,   # AGUT_COL
-    amt  = 0.5, # mg per dose
-    evid = 1
-  )
-)
-
-## Scenario 3: Prednisolone monotherapy (40 mg/day, oral)
-ev_pred <- ev(
-  data.frame(
-    time = c(seq(0, 2156, by = 24)),
-    cmt  = 4,   # APRED
-    amt  = 40,  # mg/day
-    evid = 1,
-    rate = -2   # immediate absorption (infusion rate flag for oral)
-  )
-)
-
-## Scenario 4: Adalimumab (anti-TNF, SC 40 mg Q2W)
-ev_ada <- ev(
-  data.frame(
-    time = seq(0, 2160, by = 336),  # Q2W = every 14 days = 336 h
-    cmt  = 6,    # AADA
-    amt  = 40,   # mg
-    evid = 1,
-    rate = -2
-  )
-)
-
-## Scenario 5: Apremilast (30 mg BID, oral)
-ev_apremilast <- ev(
-  data.frame(
-    time = c(seq(0, 2156, by = 12)),
-    cmt  = 8,    # AAPR
-    amt  = 30,   # mg per dose
-    evid = 1
-  )
-)
-
-## Scenario 6: Canakinumab (SC 150 mg Q8W)
-ev_can <- ev(
-  data.frame(
-    time = seq(0, 2160, by = 1344),  # Q8W = 8*7*24 = 1344 h
-    cmt  = 9,    # ACAN
-    amt  = 150,  # mg
-    evid = 1,
-    rate = -2
-  )
-)
-
-## Scenario 7: Colchicine + Prednisolone combination
-ev_combo1 <- rbind(
-  as.data.frame(ev_colch),
-  as.data.frame(ev_pred)
-) %>% arrange(time)
-ev_combo1_obj <- as.ev(ev_combo1)
-
-## Scenario 8: Adalimumab + Apremilast combination (for refractory BD)
-ev_combo2 <- rbind(
-  as.data.frame(ev_ada),
-  as.data.frame(ev_apremilast)
-) %>% arrange(time)
-ev_combo2_obj <- as.ev(ev_combo2)
-
-## ============================================================
-## Run Simulations
-## ============================================================
-run_scenario <- function(events, label, n_subj = 1) {
-  bd_mod %>%
-    init(bd_init) %>%
-    mrgsim(events = events, end = 2160, delta = 4, carry_out = "time") %>%
-    as.data.frame() %>%
-    mutate(
-      scenario   = label,
-      time_days  = time / 24
-    )
-}
-
-# Run all scenarios
-cat("Running Behcet's Disease QSP simulations...\n")
-results <- list(
-  run_scenario(ev_untreated,   "1_Untreated"),
-  run_scenario(ev_colch,       "2_Colchicine"),
-  run_scenario(ev_pred,        "3_Prednisolone"),
-  run_scenario(ev_ada,         "4_Adalimumab_anti-TNF"),
-  run_scenario(ev_apremilast,  "5_Apremilast_PDE4i"),
-  run_scenario(ev_can,         "6_Canakinumab_anti-IL1B"),
-  run_scenario(ev_combo1_obj,  "7_Colch+Pred_Combo"),
-  run_scenario(ev_combo2_obj,  "8_Ada+Aprem_Combo_Refractory")
-)
-sim_all <- bind_rows(results)
-cat("Simulations complete. Rows:", nrow(sim_all), "\n")
-
-## ============================================================
-## Visualization
-## ============================================================
-# Color palette
-scen_colors <- c(
-  "1_Untreated"                = "#e63946",
-  "2_Colchicine"               = "#f4a261",
-  "3_Prednisolone"             = "#2a9d8f",
-  "4_Adalimumab_anti-TNF"      = "#457b9d",
-  "5_Apremilast_PDE4i"         = "#52b788",
-  "6_Canakinumab_anti-IL1B"    = "#9d4edd",
-  "7_Colch+Pred_Combo"         = "#f48c06",
-  "8_Ada+Aprem_Combo_Refractory" = "#1d3557"
-)
-
-## Plot 1: Disease Activity (BDCAF) — All Scenarios
-p1 <- ggplot(sim_all, aes(x = time_days, y = BDCAF, color = scenario)) +
-  geom_line(linewidth = 1) +
-  scale_color_manual(values = scen_colors, name = "Treatment") +
-  labs(title = "BDCAF Disease Activity Score",
-       x = "Time (days)", y = "BDCAF Score") +
-  geom_hline(yintercept = 3, linetype = "dashed", color = "gray50", alpha = 0.7) +
-  annotate("text", x = 85, y = 3.3, label = "Remission threshold", size = 2.5, color = "gray50") +
-  theme_minimal(base_size = 11) +
-  theme(legend.position = "right", legend.text = element_text(size = 8))
-
-## Plot 2: TNF-alpha dynamics
-p2 <- ggplot(sim_all, aes(x = time_days, y = TNFA, color = scenario)) +
-  geom_line(linewidth = 1) +
-  scale_color_manual(values = scen_colors, name = "Treatment") +
-  labs(title = "TNF-α (Normalized)", x = "Time (days)", y = "TNF-α") +
-  geom_hline(yintercept = 1, linetype = "dashed", color = "gray50", alpha = 0.7) +
-  theme_minimal(base_size = 11) +
-  theme(legend.position = "none")
-
-## Plot 3: IL-1beta dynamics
-p3 <- ggplot(sim_all, aes(x = time_days, y = IL1B, color = scenario)) +
-  geom_line(linewidth = 1) +
-  scale_color_manual(values = scen_colors, name = "Treatment") +
-  labs(title = "IL-1β (Normalized)", x = "Time (days)", y = "IL-1β") +
-  geom_hline(yintercept = 1, linetype = "dashed", color = "gray50", alpha = 0.7) +
-  theme_minimal(base_size = 11) +
-  theme(legend.position = "none")
-
-## Plot 4: IL-17A dynamics
-p4 <- ggplot(sim_all, aes(x = time_days, y = IL17A, color = scenario)) +
-  geom_line(linewidth = 1) +
-  scale_color_manual(values = scen_colors, name = "Treatment") +
-  labs(title = "IL-17A (Normalized)", x = "Time (days)", y = "IL-17A") +
-  geom_hline(yintercept = 1, linetype = "dashed", color = "gray50", alpha = 0.7) +
-  theme_minimal(base_size = 11) +
-  theme(legend.position = "none")
-
-## Plot 5: Oral Ulcer Activity
-p5 <- ggplot(sim_all, aes(x = time_days, y = OUL, color = scenario)) +
-  geom_line(linewidth = 1) +
-  scale_color_manual(values = scen_colors, name = "Treatment") +
-  labs(title = "Oral Ulcer Activity Index", x = "Time (days)", y = "Oral Ulcer Score") +
-  theme_minimal(base_size = 11) +
-  theme(legend.position = "none")
-
-## Plot 6: Ocular Inflammation
-p6 <- ggplot(sim_all, aes(x = time_days, y = OCI, color = scenario)) +
-  geom_line(linewidth = 1) +
-  scale_color_manual(values = scen_colors, name = "Treatment") +
-  labs(title = "Ocular Inflammation Index", x = "Time (days)", y = "Ocular Score") +
-  theme_minimal(base_size = 11) +
-  theme(legend.position = "none")
-
-## Plot 7: Endothelial Activation
-p7 <- ggplot(sim_all, aes(x = time_days, y = EA, color = scenario)) +
-  geom_line(linewidth = 1) +
-  scale_color_manual(values = scen_colors, name = "Treatment") +
-  labs(title = "Endothelial Activation", x = "Time (days)", y = "EA (normalized)") +
-  theme_minimal(base_size = 11) +
-  theme(legend.position = "none")
-
-## Plot 8: Th17 Activity
-p8 <- ggplot(sim_all, aes(x = time_days, y = TH17, color = scenario)) +
-  geom_line(linewidth = 1) +
-  scale_color_manual(values = scen_colors, name = "Treatment") +
-  labs(title = "Th17 Cell Activity", x = "Time (days)", y = "Th17 (normalized)") +
-  theme_minimal(base_size = 11) +
-  theme(legend.position = "none")
-
-## PK Plot: Adalimumab concentration-time profile
-pk_ada <- sim_all %>% filter(scenario == "4_Adalimumab_anti-TNF")
-p_pk_ada <- ggplot(pk_ada, aes(x = time_days, y = Cp_ADA)) +
-  geom_line(color = "#457b9d", linewidth = 1) +
-  geom_hline(yintercept = 1500, linetype = "dashed", color = "red", alpha = 0.7) +
-  annotate("text", x = 70, y = 1700, label = "EC50 for TNF neutralization", size = 2.5, color = "red") +
-  labs(title = "Adalimumab PK (SC 40 mg Q2W)", x = "Time (days)", y = "Adalimumab (ng/mL)") +
-  theme_minimal(base_size = 11)
-
-## Combined dashboard
-dashboard <- (p1 | p_pk_ada) / (p2 | p3 | p4) / (p5 | p6 | p7 | p8)
-print(dashboard)
-
-## ============================================================
-## Summary Table: Endpoint Reduction at Day 90
-## ============================================================
-summary_tbl <- sim_all %>%
-  filter(time_days >= 88 & time_days <= 90) %>%
-  group_by(scenario) %>%
-  summarise(
-    BDCAF_d90    = mean(BDCAF, na.rm = TRUE),
-    OralUlcer_d90 = mean(OUL,   na.rm = TRUE),
-    Ocular_d90   = mean(OCI,   na.rm = TRUE),
-    TNFA_d90     = mean(TNFA,  na.rm = TRUE),
-    IL1B_d90     = mean(IL1B,  na.rm = TRUE),
-    IL17A_d90    = mean(IL17A, na.rm = TRUE),
-    .groups = "drop"
-  ) %>%
-  mutate(
-    BDCAF_reduce_pct  = (8.0 - BDCAF_d90) / 8.0 * 100,
-    OUL_reduce_pct    = (3.0 - OralUlcer_d90) / 3.0 * 100,
-    Remission         = ifelse(BDCAF_d90 < 3, "Yes", "No")
-  )
-
-cat("\n=== Behcet's Disease QSP: Day-90 Outcomes ===\n")
-print(summary_tbl, n = 20, width = 120)
-
-## ============================================================
-## Virtual Patient Analysis: HLA-B51 Status
-## ============================================================
-cat("\n--- Simulating HLA-B51+ vs HLA-B51- patients under adalimumab ---\n")
-
-# HLA-B51 negative (HLAB51_factor = 1.0)
-bd_neg <- bd_mod %>% param(HLAB51_factor = 1.0) %>%
-  init(bd_init) %>%
-  mrgsim(events = ev_ada, end = 2160, delta = 4) %>%
-  as.data.frame() %>%
-  mutate(HLAB51 = "HLA-B51 Negative", time_days = time / 24)
-
-# HLA-B51 positive (HLAB51_factor = 1.4)
-bd_pos <- bd_mod %>% param(HLAB51_factor = 1.4) %>%
-  init(bd_init) %>%
-  mrgsim(events = ev_ada, end = 2160, delta = 4) %>%
-  as.data.frame() %>%
-  mutate(HLAB51 = "HLA-B51 Positive", time_days = time / 24)
-
-hlab51_sim <- bind_rows(bd_neg, bd_pos)
-
-p_hlab51 <- ggplot(hlab51_sim, aes(x = time_days, y = BDCAF, color = HLAB51)) +
-  geom_line(linewidth = 1.2) +
-  scale_color_manual(values = c("HLA-B51 Positive" = "#e63946", "HLA-B51 Negative" = "#457b9d")) +
-  labs(title = "HLA-B51 Genotype Impact on Adalimumab Response",
-       subtitle = "Behcet's Disease QSP Model",
-       x = "Time (days)", y = "BDCAF Score", color = "Genotype") +
-  geom_hline(yintercept = 3, linetype = "dashed", color = "gray50") +
-  theme_minimal(base_size = 12) +
-  theme(legend.position = "bottom")
-print(p_hlab51)
-
-## ============================================================
-## Dose-Response Analysis: Adalimumab
-## ============================================================
-doses_ada <- c(10, 20, 40, 80)  # mg SC Q2W
-
-dose_response <- purrr::map_dfr(doses_ada, function(d) {
-  ev_d <- ev(data.frame(time = seq(0, 2160, by = 336), cmt = 6, amt = d, evid = 1, rate = -2))
-  bd_mod %>%
-    init(bd_init) %>%
-    mrgsim(events = ev_d, end = 2160, delta = 24) %>%
-    as.data.frame() %>%
-    filter(time == 2160) %>%
-    mutate(dose_mg = d, time_days = time / 24)
+##  Three layers in one ODE system (36 states):
+##   1. Drug PK (21 states): colchicine (2-cmt + leukocyte effect cmt),
+##      apremilast, prednisolone (+ genomic effect cmt), azathioprine -> RBC
+##      6-TGN, adalimumab (SC, 2-cmt), infliximab (IV, 2-cmt), secukinumab
+##      (SC, 2-cmt), canakinumab (SC, 1-cmt).
+##   2. Immune core (8 states): neutrophil activation, IL-1b, TNF, Th1, Th17,
+##      IL-17A, endothelial activation, CRP. Each mediator X relaxes to
+##      h + (1 - h) * S_X, where S_X is a weighted sum of drive and of the
+##      EXCESS of other mediators (e = (X - h)/(1 - h), floored at 0). With
+##      no drug the excess equations are linear, so the untreated fixed point
+##      is exactly e = SEV for every mediator; $MAIN starts the system there.
+##   3. Manifestations (7 states): oral ulcers (OU), genital ulcers (GU),
+##      papulopustular/nodular skin lesions (SK) as expected counts with
+##      new-lesion rate = lambda0 * Fm * M^n and first-order healing; ocular
+##      inflammation (OCI) driven by an attack hazard; cumulative ocular
+##      attacks (ATT); oral-ulcer AUC (OUAUC, the RELIEF primary endpoint);
+##      cumulative visual damage (VD; P(loss of useful vision) = 1-exp(-VD)).
+##
+##  Calibration (details and sources in bd_validation_report.md and
+##  bd_calibration.csv; the full run is bd_validation.R):
+##   - PK: Ferron 1996 (colchicine), Hoffmann 2011 (apremilast), Frey 1990
+##     (prednisolone), den Broeder 2002 (adalimumab), Fasanmade 2009
+##     (infliximab), Bruin 2017 (secukinumab), Chakraborty 2012 (canakinumab).
+##   - Oral ulcers: apremilast phase 2 (Hatemi 2015) week-12 counts fitted;
+##     RELIEF (Hatemi 2019) AUC and complete response held out.
+##   - Uveitis: infliximab 5 vs 10 mg/kg (Ohno 2004) fitted; long-term
+##     infliximab (Takeuchi 2014), azathioprine (Yazici 1990) held out;
+##     secukinumab (SHIELD, Dick 2013) and IL-1b blockade (EYEGUARD,
+##     Tugal-Tutkun 2018) are falsifiers that must show no benefit.
+##   - Vision: Tugal-Tutkun 2004 (male 5/10-y, female 5-y fitted; female 10-y
+##     held out).
+##   - Colchicine (Yurdakul 2001; Davatchi 2009) and azathioprine
+##     mucocutaneous effects are directional checks.
+##
+##  Usage:
+##    source("bd_mrgsolve_model.R")          # builds `bd`, defines helpers
+##    out <- bd_run("apremilast", days = 84)
+##    bd_trial_oral(bd_regimen("apremilast"))  # RELIEF-style trial readout
+## =============================================================================
+
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
 })
 
-cat("\n=== Adalimumab Dose-Response (Day 90) ===\n")
-print(dose_response %>% select(dose_mg, BDCAF, OUL, OCI, TNFA))
+bd_eff <- '
+double Ccol = COLC / V1_COL * 1000;               // ng/mL
 
-cat("\nBehcet's Disease QSP Model — Analysis Complete\n")
-cat("Key insights:\n")
-cat("  1. Anti-TNF (adalimumab) shows strong effect on ocular BD\n")
-cat("  2. Colchicine primarily controls mucocutaneous flares\n")
-cat("  3. Canakinumab (anti-IL-1B) effective for refractory oral ulcers\n")
-cat("  4. Apremilast achieves good oral ulcer control without immunosuppression\n")
-cat("  5. HLA-B51+ patients require more aggressive therapy\n")
-cat("  6. Combination therapy (adalimumab + apremilast) superior for multi-organ BD\n")
+double Capr = APRC / V1_APR * 1000;                // ng/mL
+
+double Cpre = PREC / V_PRE * 1000;                // ng/mL
+
+
+
+// ---------- drug effects ----------
+double Ce_col = COLE < 0 ? 0 : COLE;
+double Icol = EMAX_COL * Ce_col / (Ce_col + EC50_COL);
+double Cu_apr = (Capr < 0 ? 0 : Capr) * FU_APR;
+double Iapr = IMAX_APR * Cu_apr / (Cu_apr + IC50_APR);
+double Ce_pre = PREE < 0 ? 0 : PREE;
+double Egc  = EMAX_GC * Ce_pre / (Ce_pre + EC50_GC);
+double tgn  = TGN < 0 ? 0 : TGN;
+double Eaza = EMAX_AZA * tgn / (tgn + EC50_TGN);
+double Cab  = (ADAC / V1_ADA + IFXC / V1_IFX); Cab = Cab < 0 ? 0 : Cab;   // ug/mL
+double Itnf = Cab / (Cab + IC50_TNF);
+double Csec = SECC / V1_SEC; Csec = Csec < 0 ? 0 : Csec;
+double Isec = Csec / (Csec + IC50_SEC);
+double Ccan = CANC / V_CAN; Ccan = Ccan < 0 ? 0 : Ccan;
+double Ican = Ccan / (Ccan + IC50_CAN);
+
+// ---------- excess of each (free, bioactive) mediator ----------
+double eNEU  = (NEU - H) / (1 - H);                if (eNEU < 0) eNEU = 0;
+double eIL1  = (IL1 * (1 - Ican) - H) / (1 - H);   if (eIL1 < 0) eIL1 = 0;
+double eTNF  = (TNF * (1 - Itnf) - H) / (1 - H);   if (eTNF < 0) eTNF = 0;
+double eTH1  = (TH1 - H) / (1 - H);                if (eTH1 < 0) eTH1 = 0;
+double eTH17 = (TH17 - H) / (1 - H);               if (eTH17 < 0) eTH17 = 0;
+double eIL17 = (IL17 * (1 - Isec) - H) / (1 - H);  if (eIL17 < 0) eIL17 = 0;
+
+double D = SEV;     // innate drive (HLA-B51/ERAP1, microbial and stress triggers)
+double DA = SEV;    // adaptive drive (antigen presentation, IL-12/IL-23 tone)
+
+double S_NEU = (0.50 * D + 0.25 * eTNF + 0.15 * eIL17 + 0.10 * eIL1) *
+               (1 - Icol) * (1 - 0.5 * Iapr) * (1 - 0.5 * Egc) * (1 - 0.3 * Eaza);
+double S_IL1 = (0.50 * D + 0.50 * eNEU) * (1 - 0.67 * Icol) * (1 - 0.7 * Egc);
+double S_TNF = (0.40 * D + 0.40 * eTH1 + 0.15 * eNEU + 0.05 * eIL1) *
+               (1 - 0.6 * Iapr) * (1 - 0.8 * Egc);
+double S_TH1 = (0.50 * DA + 0.45 * eTNF + 0.05 * eIL1) *
+               (1 - Eaza) * (1 - 0.8 * Egc) * (1 - 0.2 * Iapr);
+double S_TH17 = (0.55 * DA + 0.25 * eIL1 + 0.20 * eTNF) *
+               (1 - Eaza) * (1 - 0.8 * Egc) * (1 - Iapr);
+double S_ENDO = (0.35 * eNEU + 0.35 * eTNF + 0.15 * eIL1 + 0.15 * eTH1) * (1 - 0.5 * Egc);
+
+
+// ---------- manifestations ----------
+double burn = exp(-kBURN * TNOW);
+double M_OU  = 0.25 * eTNF + 0.35 * eIL17 + 0.30 * eNEU + 0.10 * eTH1;
+double M_GU  = 0.45 * eNEU + 0.25 * eTNF + 0.15 * eIL1 + 0.15 * eIL17;
+double M_SK  = 0.50 * eNEU + 0.20 * eTNF + 0.15 * eIL1 + 0.15 * eIL17;
+double M_EYE = 0.60 * eTH1 + 0.35 * eTNF + 0.05 * eNEU;
+double feye = EYE * FE * (1 + FEMALE * (RR_FEM - 1)) * (1 + (HLAB51 > 0.5 ? RR_B51 - 1 : 0));
+double lamOU = K_OU * MU_OU * FM * pow(M_OU, NH_OU) * burn;
+double lamGU = K_GU * MU_GU * FM * pow(M_GU, NH_OU) * burn;
+double lamSK = K_SK * MU_SK * FM * pow(M_SK, NH_OU) * burn;
+double hEYE  = H_EYE * feye * pow(M_EYE, NH_EYE) * burn;
+'
+
+bd_code <- paste0('
+$PROB
+Behcet disease QSP model v2.0 (time in days). Drug PK, immune core with an
+exact untreated fixed point, and lesion/attack manifestations.
+
+$PARAM
+// ---------------- patient ----------------
+BW      = 70     // body weight (kg)
+SEV     = 1      // disease activity (excess of every mediator at the untreated fixed point; 0 = healthy, 1 = reference active BD)
+FM      = 1      // mucocutaneous propensity (multiplies new-lesion rates; population frailty)
+EYE     = 0      // ocular involvement (0/1)
+FEMALE  = 0      // 1 = female (lower ocular attack hazard)
+HLAB51  = 1      // 1 = HLA-B51 carrier
+FE      = 1      // ocular attack frailty
+OUX     = -1     // oral ulcers present at t=0 (-1 = steady state)
+OCIX    = -1     // ocular inflammation at t=0 (-1 = steady state)
+kBURN   = 0      // disease burn-out rate (1/day); 0 = stationary disease (default). KBURN_NH = 2.96e-4 (t1/2 6.4 y) reproduces Tugal-Tutkun 2004 10-y vision loss
+
+// ---------------- colchicine (Ferron 1996) ----------------
+KA_COL  = 46.5   // absorption (1/day; fitted, Tmax ~1 h)
+F_COL   = 0.47   // bioavailability
+CL_COL  = 204    // clearance (L/day = 8.5 L/h)
+V1_COL  = 48.5   // central volume (L; fitted to Cmax 6.5 ng/mL after 1 mg)
+V2_COL  = 370.5  // peripheral volume (L; Vss 419 L)
+Q_COL   = 243    // intercompartmental clearance (L/day; fitted to terminal t1/2 57.8 h)
+KEO_COL = 0.35   // leukocyte effect-compartment rate (1/day; assumption)
+EMAX_COL = 0.4   // max inhibition of neutrophil activation (assumption)
+EC50_COL = 1.5   // leukocyte-compartment EC50 (ng/mL plasma-equivalent; assumption)
+
+// ---------------- apremilast (Hoffmann 2011; Schafer 2010) ----------------
+KA_APR  = 46     // absorption (1/day; fitted, Tmax 1.5 h)
+F_APR   = 0.73   // bioavailability
+CL_APR  = 178    // clearance (L/day = 7.4 L/h; CL/F 10.2 L/h)
+V1_APR  = 32.2   // central volume (L; fitted to Cmax 333 ng/mL after 20 mg)
+V2_APR  = 22.2   // peripheral volume (L; fitted, t1/2 ~8 h; Vss/F 75 L vs label 87 L)
+Q_APR   = 80     // intercompartmental clearance (L/day; fitted)
+FU_APR  = 0.32   // unbound fraction (68 % bound)
+IC50_APR = 50.7  // unbound IC50 for TNF release (ng/mL = 110 nM, Schafer 2010)
+IMAX_APR = 0.94  // max inhibition of cytokine production (fitted jointly: phase 2 + RELIEF)
+
+// ---------------- prednisolone (Frey 1990) ----------------
+KA_PRE  = 30     // absorption (1/day)
+F_PRE   = 0.85   // bioavailability
+CL_PRE  = 260    // clearance (L/day ~ 11 L/h)
+V_PRE   = 50     // volume (L)
+KEO_PRE = 1.0    // genomic effect compartment (1/day; assumption)
+EMAX_GC = 0.9    // max glucocorticoid suppression (assumption)
+EC50_GC = 150    // effect-compartment EC50 (ng/mL total; assumption)
+
+// ---------------- azathioprine -> 6-TGN ----------------
+KA_AZA  = 24     // absorption (1/day)
+KF_TGN  = 0.11   // 6-TGN formed per mg absorbed (pmol/8e8 RBC per mg; 175 mg/day -> ~250 at steady state; assumption)
+KE_TGN  = 0.077  // 6-TGN elimination (1/day; t1/2 9 d; assumption)
+EMAX_AZA = 0.8   // max inhibition of T-cell proliferation
+EC50_TGN = 150   // 6-TGN EC50 (pmol/8e8 RBC; assumption)
+
+// ---------------- adalimumab (den Broeder 2002) ----------------
+KA_ADA  = 0.30   // SC absorption (1/day)
+F_ADA   = 0.64   // SC bioavailability
+CL_ADA  = 0.33   // clearance (L/day; 0.012-0.017 L/h)
+V1_ADA  = 3.0    // central volume (L)
+V2_ADA  = 2.0    // peripheral volume (L; Vss 5 L)
+Q_ADA   = 0.5    // intercompartmental clearance (L/day)
+
+// ---------------- infliximab (Fasanmade 2009) ----------------
+CL_IFX  = 0.407
+V1_IFX  = 3.29
+V2_IFX  = 4.13
+Q_IFX   = 7.14
+IC50_TNF = 2.0   // serum anti-TNF mAb for 50 % TNF neutralisation (ug/mL; set below adalimumab/infliximab troughs so both near-saturate, as Atienza-Mateo 2019 found them equivalent)
+
+// ---------------- secukinumab (Bruin 2017) ----------------
+KA_SEC  = 0.18
+F_SEC   = 0.73
+CL_SEC  = 0.19
+V1_SEC  = 3.61
+V2_SEC  = 2.87
+Q_SEC   = 0.39   // assumption
+IC50_SEC = 0.5   // ug/mL (assumption)
+
+// ---------------- canakinumab (Chakraborty 2012) ----------------
+KA_CAN  = 0.15
+F_CAN   = 0.70
+CL_CAN  = 0.174
+V_CAN   = 6.0
+IC50_CAN = 0.16  // ug/mL (= in vivo KD 1.07 nM x 150 kDa)
+
+// ---------------- immune core ----------------
+H       = 0.33   // healthy level of each mediator, as a fraction of reference active BD (assumption)
+K_NEU   = 1.0    // neutrophil activation turnover (1/day)
+K_IL1   = 5.0
+K_TNF   = 5.0
+K_TH    = 0.05   // Th1/Th17 effector pool turnover (1/day; t1/2 ~14 d)
+K_IL17  = 3.0
+K_ENDO  = 0.14   // endothelial activation (1/day; t1/2 5 d)
+K_CRP   = 0.87   // CRP (1/day; t1/2 19 h, Pepys 2003)
+CRP_H   = 1.0    // CRP at healthy level (mg/L)
+CRP_REF = 8.0    // CRP in reference active BD (mg/L; assumption)
+
+// ---------------- manifestations ----------------
+K_OU    = 0.10   // oral-ulcer healing (1/day; mean lifetime 10 d)
+MU_OU   = 1.26   // steady mean oral-ulcer count, reference patient (fitted jointly: phase 2 + RELIEF)
+NH_OU    = 2.0    // cooperativity of mucosal drive
+K_GU    = 0.05   // genital-ulcer healing (1/day)
+MU_GU   = 0.4    // steady mean genital-ulcer count, reference (assumption)
+K_SK    = 0.10   // papulopustular / nodular lesion turnover (1/day)
+MU_SK   = 2.0    // steady mean lesion count, reference (assumption)
+H_EYE   = 0.011  // ocular attack hazard, reference male with eye involvement (1/day = 4 per year)
+NH_EYE   = 1.7    // cooperativity of ocular drive (fitted to Takeuchi 2014 infliximab year-1 attack ratio)
+RR_FEM  = 0.42   // female ocular hazard ratio (fitted, Tugal-Tutkun 2004 female 5-y vision loss)
+RR_B51  = 1.13   // HLA-B51 ocular RR (Maldini 2012)
+K_OCI   = 0.05   // attack resolution (1/day; t1/2 14 d)
+R_TNF_OCI = 8    // acceleration of resolution by full TNF blockade (fitted, Sfikakis 2001)
+R_GC_OCI  = 3    // acceleration of resolution by full glucocorticoid effect (assumption)
+K_DAM   = 0.00073 // visual damage per unit ocular inflammation (1/day; fitted, Tugal-Tutkun 2004 male 5-y)
+
+$CMT
+COLG COLC COLP COLE APRG APRC APRP PREG PREC PREE AZAG TGN
+ADAD ADAC ADAP IFXC IFXP SECD SECC SECP CAND CANC
+NEU IL1 TNF TH1 TH17 IL17 ENDO CRP
+OU GU SK OCI ATT OUAUC VD
+
+$MAIN
+F_COLG = F_COL;
+F_APRG = F_APR;
+F_PREG = F_PRE;
+F_ADAD = F_ADA;
+F_SECD = F_SEC;
+F_CAND = F_CAN;
+
+double x0 = SEV;
+NEU_0  = H + (1 - H) * x0;
+IL1_0  = H + (1 - H) * x0;
+TNF_0  = H + (1 - H) * x0;
+TH1_0  = H + (1 - H) * x0;
+TH17_0 = H + (1 - H) * x0;
+IL17_0 = H + (1 - H) * x0;
+ENDO_0 = H + (1 - H) * x0;
+CRP_0  = CRP_H + (CRP_REF - CRP_H) * x0;
+double feye0 = EYE * FE * (1 + FEMALE * (RR_FEM - 1)) * (1 + (HLAB51 > 0.5 ? RR_B51 - 1 : 0));
+double m0 = pow(x0, NH_OU);
+OU_0  = (OUX >= 0) ? OUX : MU_OU * FM * m0;
+GU_0  = MU_GU * FM * m0;
+SK_0  = MU_SK * FM * m0;
+OCI_0 = (OCIX >= 0) ? OCIX : H_EYE * feye0 * pow(x0, NH_EYE) / K_OCI;
+
+$ODE
+' , gsub("TNOW", "SOLVERTIME", bd_eff, fixed = TRUE), '
+// ---------- derivatives ----------
+dxdt_COLG = -KA_COL * COLG;
+dxdt_COLC =  KA_COL * COLG - (CL_COL + Q_COL) / V1_COL * COLC + Q_COL / V2_COL * COLP;
+dxdt_COLP =  Q_COL / V1_COL * COLC - Q_COL / V2_COL * COLP;
+dxdt_COLE =  KEO_COL * (Ccol - COLE);
+dxdt_APRG = -KA_APR * APRG;
+dxdt_APRC =  KA_APR * APRG - (CL_APR + Q_APR) / V1_APR * APRC + Q_APR / V2_APR * APRP;
+dxdt_APRP =  Q_APR / V1_APR * APRC - Q_APR / V2_APR * APRP;
+dxdt_PREG = -KA_PRE * PREG;
+dxdt_PREC =  KA_PRE * PREG - CL_PRE / V_PRE * PREC;
+dxdt_PREE =  KEO_PRE * (Cpre - PREE);
+dxdt_AZAG = -KA_AZA * AZAG;
+dxdt_TGN  =  KF_TGN * KA_AZA * AZAG - KE_TGN * TGN;
+dxdt_ADAD = -KA_ADA * ADAD;
+dxdt_ADAC =  KA_ADA * ADAD - (CL_ADA + Q_ADA) / V1_ADA * ADAC + Q_ADA / V2_ADA * ADAP;
+dxdt_ADAP =  Q_ADA / V1_ADA * ADAC - Q_ADA / V2_ADA * ADAP;
+dxdt_IFXC = -(CL_IFX + Q_IFX) / V1_IFX * IFXC + Q_IFX / V2_IFX * IFXP;
+dxdt_IFXP =  Q_IFX / V1_IFX * IFXC - Q_IFX / V2_IFX * IFXP;
+dxdt_SECD = -KA_SEC * SECD;
+dxdt_SECC =  KA_SEC * SECD - (CL_SEC + Q_SEC) / V1_SEC * SECC + Q_SEC / V2_SEC * SECP;
+dxdt_SECP =  Q_SEC / V1_SEC * SECC - Q_SEC / V2_SEC * SECP;
+dxdt_CAND = -KA_CAN * CAND;
+dxdt_CANC =  KA_CAN * CAND - CL_CAN / V_CAN * CANC;
+dxdt_NEU  = K_NEU  * (H + (1 - H) * S_NEU  - NEU);
+dxdt_IL1  = K_IL1  * (H + (1 - H) * S_IL1  - IL1);
+dxdt_TNF  = K_TNF  * (H + (1 - H) * S_TNF  - TNF);
+dxdt_TH1  = K_TH   * (H + (1 - H) * S_TH1  - TH1);
+dxdt_TH17 = K_TH   * (H + (1 - H) * S_TH17 - TH17);
+dxdt_IL17 = K_IL17 * (H + (1 - H) * eTH17  - IL17);
+dxdt_ENDO = K_ENDO * (H + (1 - H) * S_ENDO - ENDO);
+dxdt_CRP  = K_CRP  * (CRP_H + (CRP_REF - CRP_H) * (0.5 * eIL1 + 0.5 * eTNF) - CRP);
+dxdt_OU    = lamOU - K_OU * OU;
+dxdt_GU    = lamGU - K_GU * GU;
+dxdt_SK    = lamSK - K_SK * SK;
+dxdt_OCI   = hEYE - K_OCI * (1 + R_TNF_OCI * Itnf + R_GC_OCI * Egc) * OCI;
+dxdt_ATT   = hEYE;
+dxdt_OUAUC = OU;
+dxdt_VD    = K_DAM * OCI;
+$TABLE
+' , gsub("TNOW", "TIME", gsub("double ", "", bd_eff, fixed = TRUE), fixed = TRUE), '
+double C_COL = COLC / V1_COL * 1000;
+double C_APR = APRC / V1_APR * 1000;
+double C_PRE = PREC / V_PRE * 1000;
+double C_ADA = ADAC / V1_ADA;
+double C_IFX = IFXC / V1_IFX;
+double C_SEC = SECC / V1_SEC;
+double C_CAN = CANC / V_CAN;
+double I_COL = Icol;
+double I_APR = Iapr;
+double E_GC = Egc;
+double E_AZA = Eaza;
+double I_TNF = Itnf;
+double I_IL17 = Isec;
+double I_IL1 = Ican;
+double ATT_RATE = hEYE * 365;                       // ocular attacks per year
+double P_VISLOSS = 1 - exp(-VD);
+// BDCAF-like expected item count over 4 weeks (5 of the 12 BDCAF items:
+// oral ulcer, genital ulcer, skin pustules, erythema nodosum, eye)
+double P_OU28  = 1 - exp(-(OU + lamOU * 28));
+double P_GU28  = 1 - exp(-(GU + lamGU * 28));
+double P_PP28  = 1 - exp(-0.6 * (SK + lamSK * 28));
+double P_EN28  = 1 - exp(-0.4 * (SK + lamSK * 28));
+double P_EYE28 = 1 - exp(-hEYE * 28);
+double BDCAF5 = P_OU28 + P_GU28 + P_PP28 + P_EN28 + P_EYE28;
+double MOU = M_OU;
+double MGU = M_GU;
+double MSK = M_SK;
+double MEYE = M_EYE;
+
+$CAPTURE C_COL C_APR C_PRE C_ADA C_IFX C_SEC C_CAN I_COL I_APR E_GC E_AZA I_TNF I_IL17 I_IL1
+ATT_RATE P_VISLOSS BDCAF5 MOU MGU MSK MEYE
+')
+
+bd <- mcode("bd_v2", bd_code, quiet = TRUE)
+
+## -----------------------------------------------------------------------------
+## Dosing helpers (time in days; amounts in mg)
+## -----------------------------------------------------------------------------
+.cm <- function(nm) which(names(as.list(init(bd))) == nm)
+
+dose_colchicine <- function(mg_day = 1, n_daily = 2, start = 0, days = 365)
+  ev(cmt = .cm("COLG"), amt = mg_day / n_daily, ii = 1 / n_daily,
+     addl = round(days * n_daily) - 1, time = start)
+dose_apremilast <- function(mg = 30, n_daily = 2, start = 0, days = 365, titrate = TRUE) {
+  if (!titrate) return(ev(cmt = .cm("APRG"), amt = mg, ii = 1 / n_daily,
+                          addl = round(days * n_daily) - 1, time = start))
+  # label titration: 10 mg day 1, 10 BID day 2, 10/20 day 3, 20 BID day 4, 20/30 day 5, 30 BID from day 6
+  t0 <- c(0, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5); a0 <- c(10, 10, 10, 10, 20, 20, 20, 20, 30)
+  e1 <- ev(cmt = .cm("APRG"), amt = a0, time = start + t0)
+  e2 <- ev(cmt = .cm("APRG"), amt = mg, ii = 0.5, addl = round((days - 5) * 2) - 1, time = start + 5)
+  bd_combine(e1, e2)
+}
+dose_prednisolone <- function(mg_start = 60, taper = c(60, 40, 30, 20, 15, 10, 7.5, 5),
+                              weeks_each = 2, start = 0, days = 365) {
+  d <- seq(0, days - 1)
+  step <- pmin(floor(d / (7 * weeks_each)) + 1, length(taper))
+  mg <- taper[step]
+  ev(cmt = .cm("PREG"), amt = mg, time = start + d)
+}
+dose_azathioprine <- function(mg_kg = 2.5, bw = 70, start = 0, days = 730)
+  ev(cmt = .cm("AZAG"), amt = mg_kg * bw, ii = 1, addl = days - 1, time = start)
+dose_adalimumab <- function(mg = 40, every = 14, load = FALSE, start = 0, days = 365) {
+  if (!load) return(ev(cmt = .cm("ADAD"), amt = mg, ii = every,
+                       addl = floor((days - 1) / every), time = start))
+  if (days <= 28) return(bd_combine(ev(cmt = .cm("ADAD"), amt = 160, time = start),
+                                    if (days > 14) ev(cmt = .cm("ADAD"), amt = 80, time = start + 14)))
+  bd_combine(ev(cmt = .cm("ADAD"), amt = 160, time = start),
+             ev(cmt = .cm("ADAD"), amt = 80, time = start + 14),
+             ev(cmt = .cm("ADAD"), amt = mg, ii = every,
+                addl = floor((days - 29) / every), time = start + 28))
+}
+dose_infliximab <- function(mg_kg = 5, bw = 70, weeks = c(0, 2, 6), q_weeks = 8,
+                            start = 0, days = 365) {
+  t <- weeks * 7
+  if (!is.na(q_weeks)) {
+    last <- max(t)
+    if (last + q_weeks * 7 <= days - 1) t <- c(t, seq(last + q_weeks * 7, days - 1, by = q_weeks * 7))
+  }
+  t <- t[t < days]
+  amt <- mg_kg * bw
+  ev(cmt = .cm("IFXC"), amt = amt, rate = amt / (2 / 24), time = start + t)
+}
+dose_secukinumab <- function(mg = 300, every = 14, load = TRUE, start = 0, days = 365) {
+  t <- if (load) c(0, 7, 14, 21, 28, if (28 + every <= days - 1) seq(28 + every, days - 1, by = every)) else seq(0, days - 1, by = every)
+  ev(cmt = .cm("SECD"), amt = mg, time = start + t[t < days])
+}
+dose_canakinumab <- function(mg = 150, every = 28, start = 0, days = 365)
+  ev(cmt = .cm("CAND"), amt = mg, ii = every, addl = floor((days - 1) / every), time = start)
+
+bd_combine <- function(...) {
+  l <- Filter(Negate(is.null), list(...))
+  if (!length(l)) return(NULL)
+  df <- do.call(rbind, lapply(l, function(e) {
+    d <- as.data.frame(e)
+    for (nm in c("rate", "ii", "addl", "evid", "ss")) if (!nm %in% names(d)) d[[nm]] <- 0
+    d$evid[d$evid == 0] <- 1
+    d[, c("time", "cmt", "amt", "rate", "ii", "addl", "evid", "ss")]
+  }))
+  as.ev(df[order(df$time), ])
+}
+
+## -----------------------------------------------------------------------------
+## Regimens and scenarios
+## -----------------------------------------------------------------------------
+bd_regimen <- function(key, days = 365, bw = 70) {
+  switch(key,
+    none          = NULL,
+    colchicine    = dose_colchicine(1, 2, days = days),
+    apremilast    = dose_apremilast(30, days = days),
+    colch_apr     = bd_combine(dose_colchicine(1, 2, days = days), dose_apremilast(30, days = days)),
+    prednisolone  = dose_prednisolone(days = days),
+    azathioprine  = dose_azathioprine(2.5, bw, days = days),
+    aza_pred      = bd_combine(dose_azathioprine(2.5, bw, days = days), dose_prednisolone(days = days)),
+    infliximab    = dose_infliximab(5, bw, days = days),
+    ifx_aza       = bd_combine(dose_infliximab(5, bw, days = days), dose_azathioprine(2.5, bw, days = days)),
+    adalimumab    = dose_adalimumab(40, 14, days = days),
+    secukinumab   = dose_secukinumab(300, 14, days = days),
+    canakinumab   = dose_canakinumab(150, 28, days = days),
+    stop("unknown regimen: ", key))
+}
+
+bd_scenarios <- function() {
+  data.frame(
+    key = c("none", "colchicine", "apremilast", "colch_apr", "prednisolone",
+            "azathioprine", "aza_pred", "infliximab", "ifx_aza", "adalimumab",
+            "secukinumab", "canakinumab"),
+    label = c("Untreated", "Colchicine 0.5 mg BID", "Apremilast 30 mg BID",
+              "Colchicine + apremilast", "Prednisolone 60 mg taper",
+              "Azathioprine 2.5 mg/kg/d", "Azathioprine + prednisolone",
+              "Infliximab 5 mg/kg wk 0,2,6 q8w", "Infliximab + azathioprine",
+              "Adalimumab 40 mg q2w", "Secukinumab 300 mg q2w (SHIELD)",
+              "Canakinumab 150 mg q4w (IL-1b)"),
+    target = c("-", "mucocutaneous", "oral ulcers", "mucocutaneous", "acute attack",
+               "eye (prevention)", "eye", "eye (refractory)", "eye (refractory)",
+               "eye / mucocutaneous", "falsifier: eye", "falsifier: eye"),
+    stringsAsFactors = FALSE)
+}
+
+## Patient phenotypes
+bd_patient <- function(type = c("mucocutaneous", "ocular_male", "ocular_female")) {
+  type <- match.arg(type)
+  switch(type,
+    mucocutaneous = list(EYE = 0, FEMALE = 0),
+    ocular_male   = list(EYE = 1, FEMALE = 0),
+    ocular_female = list(EYE = 1, FEMALE = 1))
+}
+
+bd_run <- function(regimen = "none", days = 365, pars = list(), delta = 1, end = days,
+                   patient = "ocular_male") {
+  ev <- if (is.character(regimen)) bd_regimen(regimen, days = days, bw = pars$BW %||% 70) else regimen
+  p <- modifyList(bd_patient(patient), pars)
+  m <- param(bd, p)
+  out <- if (is.null(ev)) mrgsim(m, end = end, delta = delta, maxsteps = 1e6, obsonly = TRUE)
+         else mrgsim(m, events = ev, end = end, delta = delta, maxsteps = 1e6, obsonly = TRUE)
+  as.data.frame(out)
+}
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
+bd_run_all <- function(days = 365, patient = "ocular_male", pars = list(), delta = 1) {
+  sc <- bd_scenarios()
+  bind_rows(lapply(seq_len(nrow(sc)), function(i)
+    bd_run(sc$key[i], days, pars, delta, patient = patient) %>%
+      mutate(key = sc$key[i], scenario = sc$label[i])))
+}
+
+## -----------------------------------------------------------------------------
+## Trial / population readouts
+## -----------------------------------------------------------------------------
+## Oral-ulcer trial (phase 2 / RELIEF design). Each virtual patient has
+## propensity Fm ~ lognormal(mean 1, SIGMA_M); ulcer count is Poisson. Entry
+## requires >= min_entry ulcers on the day of randomisation, so enrolled
+## patients sit above their own long-run mean (regression to the mean). The
+## model is linear in OU, so OU_i(t) = n0_i exp(-K_OU t) + Fm_i G(t), where
+## G is the reference new-ulcer trajectory started from zero ulcers.
+SIGMA_M <- 0.87   # fitted jointly to phase 2 and RELIEF (placebo and apremilast arms)
+bd_trial_oral <- function(ev = NULL, weeks = 12, min_entry = 2, n = 40000, seed = 1,
+                          sigma = SIGMA_M, pars = list()) {
+  days <- weeks * 7
+  p <- modifyList(list(EYE = 0, OUX = 0), pars)
+  m <- param(bd, p)
+  g <- as.data.frame(if (is.null(ev)) mrgsim(m, end = days, delta = 1, obsonly = TRUE)
+                     else mrgsim(m, events = ev, end = days, delta = 1, obsonly = TRUE))
+  mu_ref <- as.numeric(param(bd)$MU_OU) * (p$SEV %||% 1)^as.numeric(param(bd)$NH_OU)
+  k <- as.numeric(param(bd)$K_OU)
+  set.seed(seed)
+  fm <- rlnorm(n, -sigma^2 / 2, sigma)
+  n0 <- rpois(n, fm * mu_ref)
+  keep <- n0 >= min_entry
+  fm <- fm[keep]; n0 <- n0[keep]
+  G <- g$OU; tt <- g$time
+  S <- exp(-k * tt)
+  mean_t <- mean(n0) * S + mean(fm) * G
+  i12 <- which(tt == days)
+  cr <- mean((1 - S[i12])^n0 * exp(-fm * G[i12]))
+  auc <- sum(diff(tt) * (head(mean_t, -1) + tail(mean_t, -1)) / 2)
+  list(time = tt, mean = mean_t, baseline = mean(n0), wk_end = mean_t[i12],
+       cr = cr, auc = auc, frac_enrolled = mean(keep))
+}
+
+## Ocular attack rate over a window (attacks/year), reference ocular male.
+bd_attack_rate <- function(ev = NULL, from = 0, to = 365, pars = list()) {
+  r <- bd_run(ev, days = to, pars = modifyList(list(EYE = 1), pars), delta = 1)
+  a <- r$ATT[r$time == to] - r$ATT[r$time == from]
+  a / (to - from) * 365
+}
+
+## Loss of useful vision in an ocular cohort (Tugal-Tutkun 2004 design).
+## Attack frailty FE ~ lognormal(mean 1, SIGMA_E); VD is linear in FE.
+SIGMA_E  <- 0.8       # assumption
+KBURN_NH <- 2.96e-4   # fitted burn-out (1/day) for natural-history runs
+bd_vision <- function(ev = NULL, years = c(5, 10), female = 0, n = 20000, seed = 2,
+                      kburn = KBURN_NH, pars = list()) {
+  p <- modifyList(list(EYE = 1, FEMALE = female, kBURN = kburn), pars)
+  end <- max(years) * 365
+  r <- as.data.frame(if (is.null(ev)) mrgsim(param(bd, p), end = end, delta = 365, obsonly = TRUE)
+                     else mrgsim(param(bd, p), events = ev, end = end, delta = 365, obsonly = TRUE, maxsteps = 1e6))
+  set.seed(seed); fe <- rlnorm(n, -SIGMA_E^2 / 2, SIGMA_E)
+  sapply(years, function(y) mean(1 - exp(-fe * r$VD[r$time == y * 365])))
+}
+
+bd_cmt_names <- function() names(as.list(init(bd)))

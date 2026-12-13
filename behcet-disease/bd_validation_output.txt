@@ -1,0 +1,80 @@
+Behcet disease QSP v2 validation — 2026-12-13 00:37 UTC 
+
+        type pass.n pass.pass
+1  falsifier      2         2
+2     fitted     12        11
+3   held-out     15        14
+4         pk     11        11
+5 structural      8         8
+
+TOTAL: 46 / 48 checks pass
+
+  id       type                                                                         check      model         lo         hi  pass
+  S1 structural Untreated reference patient: max relative drift of 12 disease states over 2 y  2.220e-16  0.000e+00  1.000e-06  TRUE
+  S2 structural                         Milder patient (SEV 0.5): max relative drift over 2 y  2.174e-13  0.000e+00  1.000e-06  TRUE
+  S3 structural                            Healthy limit (SEV 0): lesions + attacks after 1 y  0.000e+00  0.000e+00  1.000e-09  TRUE
+  S4 structural                            12 regimens x 3 phenotypes, 2 y: non-finite values  0.000e+00  0.000e+00  0.000e+00  TRUE
+  S5 structural                          12 regimens x 3 phenotypes, 2 y: most negative state -1.904e-09 -1.000e-06  0.000e+00  TRUE
+  S6 structural                          Colchicine IV 0.5 mg: AUC x CL / dose (mass balance)  9.766e-01  9.700e-01  1.010e+00  TRUE
+  S7 structural                                    Adalimumab SC 40 mg: AUC x CL / (F x dose)  9.998e-01  9.700e-01  1.010e+00  TRUE
+  S8 structural Apremilast stopped at week 12: oral ulcers at 2 y / untreated (reversibility)  1.000e+00  9.800e-01  1.020e+00  TRUE
+  P1         pk                                            Colchicine 1 mg oral: Cmax (ng/mL)  6.500e+00  5.850e+00  7.150e+00  TRUE
+  P2         pk                                                  Colchicine terminal t1/2 (h)  5.780e+01  5.000e+01  6.600e+01  TRUE
+  P3         pk                                           Colchicine IV 0.5 mg: AUC (ng h/mL)  5.745e+01  5.200e+01  7.000e+01  TRUE
+  P4         pk                                                Apremilast 20 mg: Cmax (ng/mL)  3.137e+02  2.830e+02  3.830e+02  TRUE
+  P5         pk                                               Apremilast 20 mg: AUC (ng h/mL)  1.962e+03  1.770e+03  2.170e+03  TRUE
+  P6         pk                                                    Apremilast 20 mg: tmax (h)  1.250e+00  1.000e+00  2.500e+00  TRUE
+  P7         pk                                              Adalimumab IV: terminal t1/2 (d)  1.179e+01  1.000e+01  1.360e+01  TRUE
+  P8         pk                                                           Adalimumab: Vss (L)  5.000e+00  4.700e+00  5.500e+00  TRUE
+  P9         pk                                                 Infliximab: terminal t1/2 (d)  1.286e+01  1.200e+01  1.600e+01  TRUE
+ P10         pk                      Secukinumab 300 mg q4w steady state: tmax after dose (d)  6.000e+00  4.500e+00  7.500e+00  TRUE
+ P11         pk                                                 Canakinumab terminal t1/2 (d)  2.390e+01  2.200e+01  3.000e+01  TRUE
+  F1     fitted                                Phase 2: placebo oral ulcers at week 12 (mean)  2.310e+00  1.420e+00  2.780e+00  TRUE
+  F2     fitted                             Phase 2: apremilast oral ulcers at week 12 (mean)  6.589e-01  2.400e-01  7.600e-01  TRUE
+  F3     fitted                                  RELIEF: placebo complete response at week 12  2.105e-01  1.430e-01  3.030e-01  TRUE
+  F4     fitted                               RELIEF: apremilast complete response at week 12  5.707e-01  4.490e-01  6.090e-01  TRUE
+  F5     fitted                                     RELIEF: placebo oral-ulcer AUC weeks 0-12  2.034e+02  1.777e+02  2.665e+02  TRUE
+  F6     fitted                                  RELIEF: apremilast oral-ulcer AUC weeks 0-12  9.879e+01  1.036e+02  1.554e+02 FALSE
+  F7     fitted                                   RELIEF: AUC difference apremilast - placebo -1.046e+02 -1.306e+02 -5.460e+01  TRUE
+  F8     fitted        Infliximab 5 mg/kg wk 0,2,6 then q8w: year-1 attack ratio vs untreated  1.921e-01  1.500e-01  3.000e-01  TRUE
+  F9     fitted   Single infliximab at attack onset: ocular inflammation on day 7 (onset = 1)  4.926e-02  0.000e+00  2.000e-01  TRUE
+  H1   held-out                    Untreated attack: ocular inflammation on day 7 (onset = 1)  7.047e-01  5.000e-01  1.000e+00  TRUE
+  H2   held-out                       Infliximab 5 mg/kg wk 0,2,6,10: attack ratio weeks 0-14  2.295e-01  1.200e-01  4.000e-01  TRUE
+  H3   held-out                      Infliximab 10 mg/kg wk 0,2,6,10: attack ratio weeks 0-14  2.295e-01  0.000e+00  1.200e-01 FALSE
+  H4   held-out            Adalimumab 40 mg q2w / infliximab 5 mg/kg q8w: year-1 attack ratio  1.009e+00  0.000e+00  1.250e+00  TRUE
+  H5   held-out                  Azathioprine 2.5 mg/kg/d: 2-y ocular attack ratio vs placebo  3.833e-01  2.000e-02  4.500e-01  TRUE
+  H6   held-out          Azathioprine: attack ratio months 0-3 minus months 9-12 (slow onset)  1.808e-01  1.000e-01  1.000e+00  TRUE
+  X1  falsifier                        Secukinumab 300 mg q2w: year-1 attack ratio vs placebo  9.443e-01  7.000e-01  1.050e+00  TRUE
+  X2  falsifier                  IL-1b blockade (canakinumab 150 mg q4w): year-1 attack ratio  8.283e-01  7.000e-01  1.050e+00  TRUE
+ F10     fitted                                            Loss of useful vision at 5 y, male  2.096e-01  1.800e-01  2.400e-01  TRUE
+ F11     fitted                                           Loss of useful vision at 10 y, male  2.994e-01  2.700e-01  3.300e-01  TRUE
+ F12     fitted                                          Loss of useful vision at 5 y, female  9.887e-02  7.000e-02  1.300e-01  TRUE
+  H7   held-out                                         Loss of useful vision at 10 y, female  1.487e-01  1.300e-01  2.100e-01  TRUE
+  H8   held-out                              Colchicine 1 mg/d, 2 y: reduction in oral ulcers  2.615e-01  5.000e-02  3.500e-01  TRUE
+  H9   held-out                Colchicine: genital-ulcer reduction minus oral-ulcer reduction  1.052e-01  0.000e+00  1.000e+00  TRUE
+ H10   held-out                       Colchicine: reduction in nodular/papulopustular lesions  3.834e-01  2.500e-01  8.000e-01  TRUE
+ H11   held-out                                   Azathioprine, 2 y: reduction in oral ulcers  6.451e-01  1.000e-01  9.000e-01  TRUE
+ H12   held-out                                Azathioprine, 2 y: reduction in genital ulcers  5.155e-01  1.000e-01  9.000e-01  TRUE
+ H13   held-out                    Anti-TNF (adalimumab), week 4: oral ulcer ratio vs placebo  4.011e-01  0.000e+00  8.000e-01  TRUE
+ H14   held-out        Anti-TNF (adalimumab), week 4: nodular/papulopustular ratio vs placebo  4.301e-01  0.000e+00  8.000e-01  TRUE
+ H15   held-out                       IL-1b blockade, week 12: oral ulcer reduction (partial)  3.286e-01  1.000e-01  7.000e-01  TRUE
+
+FAILING CHECKS
+ id     type                                                    check   model    lo     hi  pass                                   source
+ F6   fitted             RELIEF: apremilast oral-ulcer AUC weeks 0-12 98.7900 103.6 155.40 FALSE             Hatemi 2019: 129.5 (+/-20 %)
+ H3 held-out Infliximab 10 mg/kg wk 0,2,6,10: attack ratio weeks 0-14  0.2295   0.0   0.12 FALSE Ohno 2004: 3.79 -> 0.16 per 14 wk (0.04)
+
+Scenario summary at 1 year
+                        scenario oral genital skin attacks_y1 CRP BDCAF5
+                       Untreated 1.26    0.40 2.00       4.54 8.0   3.84
+           Colchicine 0.5 mg BID 0.93    0.25 1.23       4.03 6.7   3.48
+            Apremilast 30 mg BID 0.34    0.13 0.66       2.25 5.7   2.61
+         Colchicine + apremilast 0.26    0.09 0.42       2.08 4.9   2.10
+        Prednisolone 60 mg taper 0.97    0.31 1.56       3.15 7.1   3.62
+        Azathioprine 2.5 mg/kg/d 0.45    0.19 0.97       1.84 6.5   2.97
+     Azathioprine + prednisolone 0.36    0.16 0.79       1.33 5.9   2.70
+ Infliximab 5 mg/kg wk 0,2,6 q8w 0.36    0.12 0.70       0.87 4.0   2.51
+       Infliximab + azathioprine 0.13    0.07 0.39       0.36 3.7   1.59
+            Adalimumab 40 mg q2w 0.36    0.12 0.70       0.88 4.0   2.51
+ Secukinumab 300 mg q2w (SHIELD) 0.44    0.23 1.11       4.28 7.6   3.24
+  Canakinumab 150 mg q4w (IL-1b) 0.83    0.20 0.98       3.76 4.1   3.25
