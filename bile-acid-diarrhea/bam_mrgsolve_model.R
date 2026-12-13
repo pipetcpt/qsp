@@ -69,7 +69,7 @@ library(dplyr)
 code <- '
 $PROB
 # Bile Acid Diarrhoea / Malabsorption QSP model
-- 51 ODE compartments (enterohepatic bile acid, FXR-FGF19-CYP7A1 axis,
+- 52 ODE compartments (enterohepatic bile acid, FXR-FGF19-CYP7A1 axis,
   colonic microbial transformation, colonic secretion/motility, five
   drug classes, organ-system endpoints, SeHCAT tracer)
 - Two lesion axes: phi (ileal ASBT capacity) and kappa (FGF19 gain)
@@ -216,8 +216,10 @@ kseq3out  : 0.05   : /h resin colon -> stool (residence ~20 h)
 ka_oca    : 0.55   : /h obeticholic acid gut absorption
 foca_pass : 0.40   : fraction of OCA uptake independent of ASBT
 kOCAep    : 1.10   : /h OCA enterocyte -> plasma
-kOCAout   : 0.055  : /h OCA systemic elimination
-kOCAgo    : 0.15   : /h OCA luminal transit loss
+kOCAout   : 0.010  : /h OCA true systemic elimination (renal/metabolic)
+kOCAgo    : 0.15   : /h OCA luminal transit loss to stool
+kOCAhep   : 1.50   : /h OCA plasma -> hepatocyte (NTCP/OATP, high extraction)
+kOCAbil   : 0.120  : /h OCA biliary secretion (conjugated) back to the gut
 IC50_elo  : 0.35   : uM luminal elobixibat (ASBT inhibition)
 kelo_out  : 0.55   : /h elobixibat luminal clearance
 ka_tro    : 0.75   : /h tropifexor absorption
@@ -272,6 +274,7 @@ SEQ3    : sequestrant, colon (mg)
 OCAg    : obeticholic acid, gut lumen (umol)
 OCAe    : obeticholic acid, ileal enterocyte (umol)
 OCAp    : obeticholic acid, plasma (umol)
+OCAh    : obeticholic acid, hepatic + biliary pool (umol)
 ELOg    : elobixibat, ileal lumen (umol)
 LOPg    : loperamide, gut depot (mg)
 LOPe    : loperamide, myenteric effect site (mg)
@@ -368,8 +371,8 @@ double Ja3 = Vmax_eff * C3/(Km_asbt + C3);
 double Jasbt = Ja1 + Ja2 + Ja3;
 
 double kt  = kile * (1.0 + 0.6*M);
-double J12 = kt*ILE1, J23 = kt*ILE2, J3c = kile*TRANS*ILE3;
-double fb1 = ILE1/ILEtot, fb2 = ILE2/ILEtot, fb3 = ILE3/ILEtot;
+double J12 = kt*ILE1; double J23 = kt*ILE2; double J3c = kile*TRANS*ILE3;
+double fb1 = ILE1/ILEtot; double fb2 = ILE2/ILEtot; double fb3 = ILE3/ILEtot;
 if (ILEtot < 1e-9) { fb1 = fb2 = fb3 = 0.0; }
 dxdt_ILE1 = Jj2i - Ja1 - J12 - Jbind_ile*fb1;
 dxdt_ILE2 = J12  - Ja2 - J23 - Jbind_ile*fb2;
@@ -412,8 +415,8 @@ if (cap_free > 0.0 && SEQtot > 1e-9 && tot_col > 1e-9) {
   Jbind_col = kbind * cap_free * (SEQ3/SEQtot) * (tot_col/V_col);
   if (Jbind_col > 0.60*tot_col) Jbind_col = 0.60*tot_col;
 }
-double fc1 = CCA/tot_col, fc2 = CCDCA/tot_col;
-double fc3 = CDCA/tot_col, fc4 = CLCA/tot_col;
+double fc1 = CCA/tot_col; double fc2 = CCDCA/tot_col;
+double fc3 = CDCA/tot_col; double fc4 = CLCA/tot_col;
 if (tot_col < 1e-9) { fc1 = fc2 = fc3 = fc4 = 0.0; }
 
 double kfe = kfec * TRANS;
@@ -506,9 +509,17 @@ dxdt_SEQ2 =  kseq12*SEQ1 - kseq23*SEQ2;
 dxdt_SEQ3 =  kseq23*SEQ2 - kseq3out*SEQ3;
 double oca_asbt = (1.0 - foca_pass)*phi*ASBTx*ENTMASS;
 double kaO = ka_oca*(foca_pass + oca_asbt);
-dxdt_OCAg = -(kaO + kOCAgo)*OCAg;
+// Obeticholic acid IS a bile acid: the liver takes it up, conjugates it and
+// secretes it in bile, so it recycles with the endogenous pool.  v1 had no
+// such cycle, so the drug was cleared from the ileum between doses and
+// FASTING FGF19 FELL (84 -> 65 pg/mL) -- the opposite of what is measured
+// in patients (Walters 2015, PMID 25329562: 133 -> 237 pg/mL).  Biliary
+// return follows the same meal-driven bile flow as the endogenous pool.
+double Jbil_oca = kOCAbil*(0.35 + 1.3*M)*OCAh;
+dxdt_OCAg = Jbil_oca - (kaO + kOCAgo)*OCAg;
 dxdt_OCAe =  kaO*OCAg - kOCAep*OCAe;
-dxdt_OCAp =  kOCAep*OCAe - kOCAout*OCAp;
+dxdt_OCAp =  kOCAep*OCAe - (kOCAhep + kOCAout)*OCAp;
+dxdt_OCAh =  kOCAhep*OCAp - Jbil_oca;
 dxdt_ELOg = -kelo_out*ELOg;
 dxdt_LOPg = -ka_lop*LOPg;
 dxdt_LOPe =  ka_lop*LOPg - ke_lop*LOPe;

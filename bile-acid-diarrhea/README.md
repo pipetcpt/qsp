@@ -16,10 +16,12 @@
 | 산출물 | 파일 | 규모 |
 |---|---|---|
 | 기계론적 지도 | [`bam_qsp_model.dot`](bam_qsp_model.dot) · [SVG](bam_qsp_model.svg) · [PNG](bam_qsp_model.png) | 137 노드 · 12 클러스터 · 152 간선 |
-| mrgsolve ODE 모델 | [`bam_mrgsolve_model.R`](bam_mrgsolve_model.R) | **51 ODE** · 2 병변축 · 5 약물 계열 · 14 시나리오 |
+| mrgsolve ODE 모델 | [`bam_mrgsolve_model.R`](bam_mrgsolve_model.R) | **52 ODE** · 2 병변축 · 5 약물 계열 · 14 시나리오 |
 | Shiny 앱 | [`bam_shiny_app.R`](bam_shiny_app.R) | 10 탭 |
 | 참고문헌 | [`bam_references.md`](bam_references.md) | 134 편 (PubMed 링크 134개, 전부 E-utilities로 검증) |
 | 독립 검증 | [`bam_verify_python.py`](bam_verify_python.py) → [`bam_verification_output.txt`](bam_verification_output.txt) | 아래 모든 수치의 출처 |
+| 검증 스위트 | [`bam_validation.R`](bam_validation.R) → [`bam_calibration.csv`](bam_calibration.csv) · [출력](bam_validation_output.txt) | 55개 검정 (구조 5 · 보정 5 · 보류 40 · 반증 5) |
+| 검증 보고서 | [`bam_validation_report.md`](bam_validation_report.md) | 2026-12-13 재검증 기록 |
 
 **이 README의 모든 숫자는 `bam_verify_python.py`가 생성한 것이며, R 모델과 동일한
 방정식·동일한 파라미터를 씁니다.** 문헌에서 온 것(📖)과 모델이 유도한 것(⚙)을
@@ -138,25 +140,27 @@
 | **A** colesevelam 1.875 g BID | 387 | −29.6 | 3.46 | 2.40 | 59.9 | +0.7 | 83 | 2064 | 83 |
 | **A** colesevelam 3.75 g BID | 257 | −53.3 | 2.25 | 1.92 | 60.2 | +1.2 | 83 | 2074 | 83 |
 | **A** colestyramine 4 g TID | 268 | −51.2 | 2.35 | 1.96 | 60.2 | +1.2 | 83 | 2073 | 83 |
-| **B** obeticholic acid 25 mg | 366 | −33.4 | 3.26 | 2.33 | **41.0** | **−31.0** | 65 | 1404 | 95 |
+| **B** obeticholic acid 25 mg | 98 | −82.2 | 0.82 | 0.78 | **13.8** | **−76.8** | 407 | 474 | 137 |
 | **B** tropifexor 90 µg | 100 | −81.7 | 0.84 | 0.83 | **14.4** | **−75.8** | 386 | 497 | 135 |
 | **D** loperamide 2 mg BID | 412 | −25.1 | 3.69 | 3.72 | 55.8 | −6.1 | 91 | 1924 | 85 |
 | **D** ondansetron 4 mg BID | 521 | −5.3 | 4.73 | 2.98 | 59.2 | −0.4 | 84 | 2040 | 83 |
 | **E** rifaximin 550 mg TID | 540 | −1.9 | 4.90 | 2.90 | 59.5 | +0.1 | 84 | 2050 | 83 |
 | **C** elobixibat 10 mg | 794 | **+44.4** | 7.36 | 3.81 | 89.1 | +49.8 | 86 | 3087 | 73 |
-| **A+B** colesevelam + OCA | **229** | **−58.3** | 2.00 | 1.79 | 41.4 | −30.4 | 64 | 1417 | 95 |
+| **A+B** colesevelam + OCA | **85** | **−84.5** | 0.71 | 0.47 | 13.8 | −76.7 | 406 | 475 | 137 |
 | A+D colesevelam + loperamide | 282 | −48.7 | 2.48 | 2.94 | 56.6 | −4.9 | 89 | 1950 | 85 |
 
-**병용은 상승적이다:** 관찰 −58.3 % vs Bliss 독립 기대 −53.1 %.
-⚙ FXR 작용제가 결합수지가 없애버린 신호를 되돌려주기 때문이다.
+**병용은 Bliss 독립에 가깝다:** 관찰 −84.5 % vs Bliss 독립 기대 −87.5 %.
+(2026-12-13 검증 이전 버전은 이 조합을 "상승적"이라고 적었으나, 그것은
+obeticholic acid의 장간순환이 빠져 있어 약효가 과소평가된 결과였다. OCA 단독이
+이미 바닥에 가까우므로 조합에서 더 얻을 여지가 없다 — §검증기록 참조.)
 
-**FXR 작용제만이 유일하게 `S` 자체를 낮춘다** (대변 BA 2048 → 1404 → 497).
+**FXR 작용제만이 유일하게 `S` 자체를 낮춘다** (대변 BA 2048 → 474 → 497).
 결합수지는 대변 BA를 **올린다**(2048 → 2074): 증상은 좋아지지만 구동력은 커진다.
 
 ⚙ **검정 가능한 예측:** FXR 작용제는 `φ`를 전혀 고치지 않고도 SeHCAT 수치를
-올린다 (0.14 → 0.24 %, tropifexor 0.38 %). 풀 회전율 `S/P`가 떨어지기 때문이다.
-대가는 LDL-C 상승(83 → 95 → 135 mg/dL)이며, 이는 OCA의 알려진 지질 효과와
-같은 방향이다.
+올린다 (0.14 → 0.37 %, tropifexor 0.38 %). 풀 회전율 `S/P`가 떨어지기 때문이다.
+대가는 LDL-C 상승(83 → 137 → 135 mg/dL)이며, 이는 OCA의 알려진 지질 효과와
+같은 방향이다 (Walters 2015에서도 총·LDL 콜레스테롤이 올랐다).
 
 ### 4-1. 거울상 — ASBT 억제제는 의도적인 `φ` 병변
 
@@ -333,8 +337,12 @@ SeHCAT 7.3 % · C4 53.4 · FGF19 80으로 실제 환자군과 겹친다.
    전환된다. 유효 CMC를 1.1 mM로 낮추면 맞지만 그건 맞추기다.
 2. **약효 크기가 전반적으로 과대예측이다.** tropifexor 90 µg는 C4를 −75.8 %로
    낮추는데 이는 실측과 비슷하지만, 대변 수분 −81.7 %는 임상시험에서 관찰된
-   배변 개선보다 훨씬 크다. elobixibat도 마찬가지다(§4-1). 방향과 순위는
-   신뢰할 만하지만 **절대 효과 크기는 신뢰하지 말 것.**
+   배변 개선보다 훨씬 크다. elobixibat도 마찬가지다(§4-1). OCA도 2026-12-13
+   장간순환 수정 이후 중증 1형 기준환자에서 −82 %가 되어 Walters 2015의
+   배변 횟수 −24 %보다 훨씬 크다 (2형 환자에서는 −35 %로 실측에 가깝다).
+   방향·순위·바이오마커는 신뢰할 만하지만 **절대 효과 크기는 신뢰하지 말 것.**
+   이것은 OCA만의 문제가 아니라 `S`를 낮추는 모든 개입에 공통인
+   고리 이득(loop gain) 과대추정이다.
 3. **결합수지의 "구조적 탈출"이 이 환자에서는 거의 안 보인다** (C4 +0.7 %).
    `φ` = 0.20에서는 CYP7A1이 이미 천장 근처라 올라갈 여지가 없기 때문이다.
    모델은 **탈출이 경증에서 가장 크게 보일 것**이라고 예측한다 — 검정 대상.
@@ -343,7 +351,9 @@ SeHCAT 7.3 % · C4 53.4 · FGF19 80으로 실제 환자군과 겹친다.
    순수 순환 풀만 센다.
 5. **미생물총·면역·담즙산 신호의 대사 효과**(TGR5–GLP-1, 간 지질)는 지도에는
    있으나 ODE에는 최소한으로만 들어가 있다.
-6. 교육·연구용 반정량 모델이다. **임상 의사결정에 쓰지 말 것.**
+6. **Shiny 앱은 UTF-8 로케일에서 실행해야 한다** (`LANG=C.UTF-8`). 한글 UI 문자열
+   때문에 C 로케일에서는 파싱 단계에서 멈춘다.
+7. 교육·연구용 반정량 모델이다. **임상 의사결정에 쓰지 말 것.**
 
 ---
 
@@ -354,14 +364,17 @@ SeHCAT 7.3 % · C4 53.4 · FGF19 80으로 실제 환자군과 겹친다.
 dot -Tsvg bam_qsp_model.dot -o bam_qsp_model.svg
 dot -Tpng -Gdpi=150 bam_qsp_model.dot -o bam_qsp_model.png
 
-# 이 README의 모든 숫자를 다시 생성 (numpy + scipy 필요, ~12분)
+# 이 README의 모든 숫자를 다시 생성 (numpy + scipy 필요, ~10분)
 python3 bam_verify_python.py     # -> bam_verification_output.txt
+
+# 검증 스위트 (55개 검정, R, ~15분)
+Rscript bam_validation.R         # -> bam_calibration.csv
 
 # mrgsolve 모델 (R)
 Rscript -e 'source("bam_mrgsolve_model.R"); print(as.data.frame(bam_scenarios()))'
 
 # Shiny 대시보드
-Rscript -e 'shiny::runApp("bam_shiny_app.R")'
+LANG=C.UTF-8 Rscript -e 'shiny::runApp("bam_shiny_app.R")'
 ```
 
 ---

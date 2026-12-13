@@ -84,7 +84,7 @@ NAMES = [
     "SEQ3",     # 33 sequestrant, colon (mg)            <- binds here
     "OCAg",     # 34 obeticholic acid, gut lumen (umol)
     "OCAe",     # 35 obeticholic acid, ileal enterocyte (umol)
-    "OCAp",     # 36 obeticholic acid, plasma/liver (umol)
+    "OCAp",     # 36 obeticholic acid, plasma (umol)
     "ELOg",     # 37 elobixibat, ileal lumen (umol)
     "LOPg",     # 38 loperamide, gut depot (mg)
     "LOPe",     # 39 loperamide, myenteric effect site (mg)
@@ -101,6 +101,7 @@ NAMES = [
     # --- diagnostic tracer ------------------------------------------------------
     "SEH",      # 49 SeHCAT tracer remaining in body (fraction of dose)
     "FATF",     # 50 faecal fat appearance rate, slow filter (g/day)
+    "OCAh",     # 51 obeticholic acid, hepatic + biliary pool (umol)
 ]
 IX = {n: i for i, n in enumerate(NAMES)}
 NS = len(NAMES)
@@ -239,8 +240,10 @@ def default_params():
     p["ka_oca"]   = 0.55     # /h OCA gut absorption
     p["foca_pass"] = 0.40    # fraction of OCA uptake independent of ASBT
     p["kOCAep"]   = 1.10     # /h enterocyte -> plasma
-    p["kOCAout"]  = 0.055    # /h systemic elimination
-    p["kOCAgo"]   = 0.15     # /h luminal transit loss
+    p["kOCAout"]  = 0.010    # /h true systemic elimination (renal/metabolic)
+    p["kOCAgo"]   = 0.15     # /h luminal transit loss to stool
+    p["kOCAhep"]  = 1.50     # /h plasma -> hepatocyte (NTCP/OATP)
+    p["kOCAbil"]  = 0.120    # /h biliary secretion (conjugated) back to gut
     p["V_ocap"]   = 12.0     # L
     p["IC50_elo"] = 0.35     # uM luminal elobixibat
     p["kelo_out"] = 0.55     # /h
@@ -317,7 +320,7 @@ def rhs(t, y, p):
     WCOL, TRANS, HT5, PERM = g("WCOL"), g("TRANS"), g("HT5"), g("PERM")
     BAI = g("BAI")
     SEQ1, SEQ2, SEQ3 = g("SEQ1"), g("SEQ2"), g("SEQ3")
-    OCAg, OCAe, OCAp = g("OCAg"), g("OCAe"), g("OCAp")
+    OCAg, OCAe, OCAp, OCAh = g("OCAg"), g("OCAe"), g("OCAp"), g("OCAh")
     ELOg, LOPg, LOPe, RIFg, ONDc = g("ELOg"), g("LOPg"), g("LOPe"), g("RIFg"), g("ONDc")
     TROg, TROp = g("TROg"), g("TROp")
     HCHOL, LDLC, PERMv = g("HCHOL"), g("LDLC"), PERM
@@ -519,9 +522,15 @@ def rhs(t, y, p):
     d[IX["SEQ3"]] = p["kseq23"] * SEQ2 - p["kseq3out"] * SEQ3
     oca_asbt = (1.0 - p["foca_pass"]) * p["phi"] * ASBT * p["ENTMASS"]
     kaO = p["ka_oca"] * (p["foca_pass"] + oca_asbt)
-    d[IX["OCAg"]] = -(kaO + p["kOCAgo"]) * OCAg
+    # OCA is a bile acid: hepatic uptake -> conjugation -> biliary secretion ->
+    # re-absorption.  Without that cycle the drug leaves the ileum between
+    # doses and FASTING FGF19 FALLS, the opposite of Walters 2015 (PMID
+    # 25329562: 133 -> 237 pg/mL).  Biliary return follows the meal signal.
+    Jbil_oca = p["kOCAbil"] * (0.35 + 1.3 * M) * OCAh
+    d[IX["OCAg"]] = Jbil_oca - (kaO + p["kOCAgo"]) * OCAg
     d[IX["OCAe"]] = kaO * OCAg - p["kOCAep"] * OCAe
-    d[IX["OCAp"]] = p["kOCAep"] * OCAe - p["kOCAout"] * OCAp
+    d[IX["OCAp"]] = p["kOCAep"] * OCAe - (p["kOCAhep"] + p["kOCAout"]) * OCAp
+    d[IX["OCAh"]] = p["kOCAhep"] * OCAp - Jbil_oca
     d[IX["ELOg"]] = -p["kelo_out"] * ELOg
     d[IX["LOPg"]] = -p["ka_lop"] * LOPg
     d[IX["LOPe"]] = p["ka_lop"] * LOPg - p["ke_lop"] * LOPe

@@ -300,6 +300,8 @@ digraph BAM_QSP {
     CHOLESTY [label="COLESTYRAMINE 4 g TID\ncapacity ≈ 2.2 µmol/mg\ngritty, poor adherence"];
     COLESTIP [label="COLESTIPOL 5 g BID"];
     OCA      [label="OBETICHOLIC ACID 25 mg QD\n6α-ethyl-CDCA\nFXR EC50 ≈ 0.16 µM (≈100× CDCA)\npartly ASBT-dependent uptake"];
+    OCAEHC   [label="OCA enterohepatic cycle\nhepatic uptake → conjugation →\nbiliary secretion → re-absorption\nthis is what keeps FASTING FGF19 UP\n(Walters 2015: 133 → 237 pg/mL)",
+              fillcolor="#dcecff", shape=note];
     TROPI    [label="TROPIFEXOR 90 µg QD\nnon-steroidal FXR agonist\nsystemically delivered →\nileal FXR WITHOUT ASBT"];
     ELOBI    [label="ELOBIXIBAT 10 mg QD\nluminal ASBT INHIBITOR\n= pharmacological φ lesion\n(licensed for constipation)"];
     ODEVIX   [label="ODEVIXIBAT · MARALIXIBAT\nIBAT inhibitors for cholestatic\npruritus — same lesion, on purpose"];
@@ -311,6 +313,7 @@ digraph BAM_QSP {
     GLP1     [label="GLP-1 RA (liraglutide)\nslows transit, alters BA pool"];
     COLESEV -> BINDLUM; CHOLESTY -> BINDLUM; COLESTIP -> BINDLUM;
     OCA -> FXRAG; TROPI -> FXRAG;
+    OCA -> OCAEHC [style=dashed]; OCAEHC -> OCA [style=dashed, label=" recycles"];
     ELOBI -> ASBTBLK; ODEVIX -> ASBTBLK;
     LOPER -> TRANSBLK; ONDAN -> TRANSBLK; ALOSE -> TRANSBLK; GLP1 -> TRANSBLK;
     RIFAX -> POTBLK; UDCAd -> POTBLK;

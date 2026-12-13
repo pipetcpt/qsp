@@ -1,0 +1,74 @@
+Building bam_qsp ... done.
+
+== Structural ==
+S1   S  PASS  Model compiles in mrgsolve and runs end to end; ODE states             target >= 15              model         52
+S2   S  PASS  Healthy baseline is a steady state (max relative drift, day 150 vs 200 target 0                  model  7.781e-08
+S3   S  PASS  Bile acid mass balance: synthesis = faecal loss (relative difference)  target 0                  model  1.188e-07
+S4   S  PASS  No negative state in any of 10 runs over 56 days (minimum state)       target >= 0               model -1.114e-21
+S5   S  PASS  SeHCAT 7-day retention equals exp(-7 * fractional pool turnover)       target 0                  model          0
+
+== Healthy physiology (C = one of the 7 calibrated parameters points here) ==
+C1   C  PASS  Total circulating bile acid pool (g)                                   target 2.5-4.0            model        3.1
+C2   C  PASS  Fasting plasma FGF19 (pg/mL)                                           target 150-300            model      246.8
+C3   C  PASS  Fasting serum C4 (ng/mL)                                               target 10-30              model      17.53
+C4   C  PASS  Stool water (mL/day)                                                   target 100-150            model      128.5
+C5   C  PASS  Colonic secretory drive below the 3 mM threshold (mM-eq)               target < 3                model      1.158
+H1   H  PASS  Hepatic bile acid synthesis (g/day)                                    target 0.2-0.6            model     0.3032
+H2   H  PASS  Faecal bile acid excretion (g/day)                                     target 0.2-0.6            model     0.3032
+H3   H  PASS  Enterohepatic cycles per day                                           target 4-12               model      4.059
+H4   H  PASS  Per-pass ileal conservation f                                          target 0.95-0.99          model     0.9759
+H5   H  PASS  SeHCAT 7-day retention in health (%)                                   target > 15 (30-50)       model      50.43
+H6   H  PASS  Peak postprandial duodenal bile acid (mM)                              target 5-15               model      7.884
+H7   H  PASS  Stool frequency (BM/day)                                               target 1-2                model      1.086
+H8   H  PASS  Faecal fat on a 100 g/day fat intake (g/day)                           target < 7                model      3.586
+H9   H  PASS  Urinary oxalate (mg/day)                                               target < 45               model       32.6
+
+== The two lesion axes (held out: nothing was fitted to disease data) ==
+H10  H  PASS  phi 0.35 (type 1): SeHCAT in the severe band (< 5 %)                   target < 5                model      2.746
+H11  H  PASS  phi 0.35 (type 1): serum C4 above the 48 ng/mL BAD cut-off             target > 40               model      41.71
+H12  H  PASS  phi 0.60 (mild type 1): diarrhoea present (BM/day)                     target > 1.5              model      1.943
+H13  H  PASS  Pure sensor lesion (kappa 0.25) leaves SeHCAT normal (> 15 %)          target > 15               model      27.71
+H14  H  PASS  Pure sensor lesion raises C4 while SeHCAT stays normal (ng/mL)         target > 40               model      47.41
+H15  H  PASS  FGF19 and C4 move in opposite directions across lesions (Spearman rho) target < -0.9             model         -1
+
+== Falsifiers ==
+X1   X  PASS  Feedback FROZEN: phi 1.00 -> 0.05 moves colonic load < 2 % (%)         target ~0                 model    0.01119
+X2   X  PASS  Feedback FROZEN: the same lesion moves stool water < 2 % (%)           target ~0                 model     0.2581
+X3   X  PASS  Feedback FROZEN: SeHCAT still collapses (the malabsorption is real) (% target < 1                model   0.003524
+X4   X  PASS  Feedback LIVE: the same lesion multiplies the colonic load (x)         target > 4                model      5.558
+X5   X  PASS  No hysteresis: a 120-day run returns to the same stool water (rel. dif target ~0                 model  3.495e-05
+
+== Pharmacology (held out: no drug effect was fitted) ==
+H16  H  PASS  OCA 25 mg: fasting FGF19 RISES (Walters: 133 -> 237 pg/mL, +78 %) (%)  target +78                model      78.59
+H17  H  PASS  OCA 25 mg: fasting C4 falls                                            target fall               model     -29.56
+H18  H  PASS  OCA 25 mg: stool frequency falls (trial -24 %) (%)                     target -24                model     -35.35
+H19  H  PASS  OCA 25 mg: plasma LDL-C rises                                          target rise               model      12.91
+H20  H  PASS  Tropifexor 90 ug: fasting (trough) C4 falls (trial: fall for up to 8 h target fall               model     -23.91
+H21  H  PASS  Tropifexor 90 ug: FGF19 rises (%)                                      target rise               model      52.95
+H22  H  PASS  An FXR agonist raises SeHCAT without repairing the ileum (ratio)       target > 1                model       1.09
+H23  H  PASS  Colesevelam: stool water falls                                         target fall               model     -29.62
+H24  H  PASS  Colesevelam: serum C4 does NOT fall (structural escape) (%)            target >= 0               model      0.734
+H25  H  PASS  Colesevelam: faecal bile acid delivery rises                           target rise               model     0.7412
+H26  H  PASS  Colesevelam: no increase in faecal fat                                 target <= +10 %           model      4.782
+H27  H  PASS  Doubling the sequestrant dose gives less than double the effect (ratio target < 2                model      1.798
+H28  H  PASS  Elobixibat 10 mg in a normal gut: stool water rises (x)                target > 2x               model       4.23
+H29  H  PASS  Elobixibat 10 mg: faecal bile acid rises (x)                           target > 2x               model      3.518
+H30  H  PASS  Elobixibat 10 mg: SeHCAT collapses (pharmacological phi lesion, %)     target < 5                model     0.3015
+H31  H  PASS  Loperamide: stool water falls and faecal bile acid also falls (%)      target both fall          model     -6.082
+H32  H  PASS  Rifaximin: colonic secretory drive falls without changing faecal BA (% target small fall         model     -1.154
+H33  H  PASS  Rifaximin: faecal bile acid essentially unchanged (%)                  target ~0                 model    0.09351
+H34  H  PASS  Sequestrant + FXR agonist is Bliss-independent (observed - Bliss)      target ~0                 model   -0.02995
+H35  H  PASS  Steatorrhoea appears only beyond a resection threshold (cm)            target 100 (clinical)     model         40
+H36  H  PASS  Faecal fat rises monotonically with resection length (Spearman rho)    target 1                  model          1
+H37  H  PASS  LDL-C falls as synthesis rises with resection length (mg/dL at 150 cm) target < baseline         model      73.35
+H38  H  PASS  Cholecystectomy alone does not produce diarrhoea (BM/day)              target < 1.5              model      1.039
+H39  H  PASS  Cholecystectomy raises the number of enterohepatic cycles (x healthy)  target > 1                model      1.137
+H40  H  PASS  Cholecystectomy worsens an existing phi lesion (stool mL/day)          target > phi 0.60 alone   model     -10.08
+
+==== 55 / 55 checks pass ====
+   
+    PASS
+  C    5
+  H   40
+  S    5
+  X    5
