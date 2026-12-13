@@ -1,0 +1,55 @@
+"type","id","check","source","target","range","model","pass"
+"structural","S1","Untreated presenting state drift over 30 d (max rel. change)","steady state",NA,"0-0.05",0.0187,TRUE
+"structural","S2","No autoimmunity (A0 ~ 0): new blisters/day at 1 y","healthy skin",NA,"0-0.001",3.58e-23,TRUE
+"structural","S3","Untreated BP persists at 1 y (NB / NB0)","chronic course (Langan 2008)",NA,"0.3-1.2",0.0822,FALSE
+"structural","S4","Untreated BP remits slowly: NB(3 y) < NB(1 y)","self-limited over years",NA,"1-1",1,TRUE
+"structural","S5","Doxycycline does not change anti-BP180 IgG (ratio d60)","no immunomodulation assumed",NA,"0.99-1.01",1,TRUE
+"structural","S6","Presenting population: extensive (>10 new blisters/day)","Joly 2002: 188/341",0.55,"0.4-0.7",0.555,TRUE
+"structural","S7","Of >=3 blisters, moderate-severe (>=10 blisters)","BLISTER 68 %",0.68,"0.55-0.8",0.806,FALSE
+"structural","S8","Blood eosinophilia (>0.5 x10^9/L) at presentation","~50-60 % (Jones 2021)",NA,"0.4-0.75",0.644,TRUE
+"structural","S9","Correlation anti-BP180 IgG vs activity at presentation (Spearman)","Schmidt 2000",NA,"0.3-1",0.637,TRUE
+"PK","P1","Prednisone 20 mg: prednisolone Cmax (ng/mL)","total prednisolone",NA,"200-600",275,TRUE
+"PK","P2","Prednisolone t1/2 (h)","2-4 h",NA,"2-4",3.23,TRUE
+"PK","P3","Doxycycline 200 mg/d steady-state Cmax (mg/L)","Saivin 1988",NA,"3-7",5.11,TRUE
+"PK","P4","Doxycycline t1/2 (h)","Saivin 1988: 15-25 h",NA,"15-25",20.8,TRUE
+"PK","P5","Dupilumab 300 mg q2w trough at week 30 (mg/L) [fitted C0]","Kamal 2022: 73",73,"60-90",73,TRUE
+"PK","P6","Omalizumab terminal t1/2 (d)","~26 d",NA,"19-30",22.7,TRUE
+"PK","P7","Omalizumab 300 mg q4w: free IgE suppression at steady state","Lowe 2009: >95 %",NA,"0.93-0.995",0.971,TRUE
+"PK","P8","Rituximab 1 g x2: Cmax (mg/L)","Ng 2005",NA,"250-550",304,TRUE
+"PK","P9","CD20+ B cells < 5 % by day 14","complete depletion",NA,"1-1",1,TRUE
+"PK","P10","Day B cells return to 50 %","Thiel 2017: ~6-12 months",NA,"180-365",256,TRUE
+"fitted","C1a","Joly 2002 extensive: oral prednisone 1 mg/kg control d21","91 %",0.91,"0.86-0.96",0.9,TRUE
+"fitted","C2","Joly 2002 extensive: clobetasol 40 g/d control d21","99 %",0.99,"0.96-1",0.98,TRUE
+"fitted","C6a","Joly 2002 extensive: 1-year survival, topical","76 %",0.76,"0.7-0.82",0.771,TRUE
+"fitted","C6b","Joly 2002 extensive: 1-year survival, oral","58 %",0.58,"0.52-0.64",0.589,TRUE
+"fitted","C1b","BLISTER prednisolone: <=3 blisters at week 6","91 %",0.91,"0.86-0.96",0.935,TRUE
+"fitted","C3","BLISTER doxycycline: <=3 blisters at week 6","74 %",0.74,"0.68-0.8",0.665,FALSE
+"fitted","C7a","BLISTER related grade 3-5 AEs at 52 wk, prednisolone","36 %",0.36,"0.3-0.42",0.36,TRUE
+"fitted","C7b","BLISTER related grade 3-5 AEs at 52 wk, doxycycline","18 %",0.18,"0.13-0.23",0.177,TRUE
+"fitted","C5","Bernard 2009: relapse within 12 mo after stopping","45/96 = 47 %",0.47,"0.37-0.57",0.468,TRUE
+"held-out","H1","BLISTER difference pred - doxy (<=3 blisters)","18.6 % (90 % CI 11-26)",0.186,"0.11-0.26",0.27,FALSE
+"held-out","H2","Joly 2002 extensive: severe complications oral / topical ratio","54 % / 29 % = 1.86",1.86,"1.4-2.6",3.72,FALSE
+"held-out","H3","Joly 2002 moderate: control d21 difference (oral - topical)","no significant difference",0,"-0.06-0.06",-0.025,TRUE
+"held-out","H4","Joly 2002 moderate: 1-y survival difference (topical - oral)","no significant difference",0,"-0.08-0.08",0.14,FALSE
+"held-out","H5","1-y mortality, top vs bottom tertile anti-BP180 IgG (ratio)","Holtsche 2018: higher IgG, higher mortality",NA,"1.05-3",1,FALSE
+"held-out","H6","Joly 2009: standard regimen control d21","100 %",1,"0.96-1",0.985,TRUE
+"held-out","H7","Joly 2009: mild regimen control d21","98 %",0.98,"0.93-1",0.97,TRUE
+"held-out","H8","Joly 2009: reduction in cumulative cream, mild vs standard","70 %",0.7,"0.55-0.85",0.449,FALSE
+"held-out","H9","Bernard 2009: mean time to relapse (months)","3.2",3.2,"1.5-5",0.199,FALSE
+"held-out","H10","Bernard 2009: anti-BP180 ELISA positive (>=9 U/mL) at stop","34/57 = 60 %",0.6,"0.45-0.75",0.991,FALSE
+"held-out","H11","Bernard 2009: relapse odds ratio, ELISA >=27 vs <27 U/mL","OR 11 (1.3-94)",11,"1.3-1000",30.4,TRUE
+"held-out","H12","LIBERTY-BP: sustained remission wk36, dupilumab","20.0 % (sponsor)",0.2,"0.12-0.3",0.21,TRUE
+"held-out","H13","LIBERTY-BP: sustained remission wk36, placebo","4.0 % (sponsor)",0.04,"0-0.1",0,TRUE
+"held-out","H14","LIBERTY-BP: itch >=4-point reduction wk16, dupilumab","38.3 % (sponsor)",0.383,"0.25-0.52",0.96,FALSE
+"held-out","H15","LIBERTY-BP: itch >=4-point reduction wk16, placebo","10.5 % (sponsor)",0.105,"0-0.22",0.305,FALSE
+"held-out","H16","Dupilumab + OCS: disease control by week 4","Zhao 2023: 87 %",0.87,"0.8-0.98",0.928,TRUE
+"held-out","H17","Refractory BP + omalizumab: CR within 12 months","Chebani 2024: 77 %",0.77,"0.65-0.87",0.218,FALSE
+"held-out","H18","Omalizumab: median time to CR (months)","Chebani 2024: 3.9 (<=300 mg)",3.9,"2-6",0.559,FALSE
+"held-out","H19","Omalizumab >300 mg faster: median time-to-CR ratio hi/std","2.4 / 3.9 = 0.62",0.62,"0.4-0.85",1,FALSE
+"held-out","H20","Refractory BP + rituximab: remission","Polansky 2019: 75 %",0.75,"0.6-0.9",0.808,TRUE
+"held-out","H21","Rituximab: mean time to remission (days)","Polansky 2019: 169",169,"100-250",46.8,FALSE
+"falsifier","F1","Add-on agent beats background therapy alone (omalizumab CR - none)","any benefit",NA,"0.01-1",0.112,TRUE
+"falsifier","F2","Add-on agent beats background therapy alone (rituximab CR - none)","any benefit",NA,"0.01-1",0.702,TRUE
+"falsifier","F3","Dupilumab improves itch vs placebo","direction",NA,"0.01-1",0.655,TRUE
+"falsifier","F4","Oral 1 mg/kg costs survival vs topical (extensive)","direction",NA,"0.01-1",0.182,TRUE
+"falsifier","F5","Higher prednisone dose -> more cumulative steroid and AE risk","direction",NA,"0.001-1",0.179,TRUE

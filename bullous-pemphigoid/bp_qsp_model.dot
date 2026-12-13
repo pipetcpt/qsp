@@ -1,11 +1,11 @@
 digraph bullous_pemphigoid_qsp {
     graph [
-        label="Bullous Pemphigoid — Quantitative Systems Pharmacology Model\n(Mechanistic Map v1.0)",
+        label="Bullous Pemphigoid — Quantitative Systems Pharmacology Model\n(Mechanistic Map v2.0, validated 2026-12-13; blunt arrows = inhibition)",
         labelloc=t,
         fontname="Helvetica",
         fontsize=18,
         bgcolor="#F8F9FA",
-        splines=ortho,
+        splines=true,
         nodesep=0.3,
         ranksep=0.5,
         compound=true
@@ -259,7 +259,7 @@ digraph bullous_pemphigoid_qsp {
         fontsize=11;
 
         pred_oral_dose [label="Prednisolone Oral\nDose (0.5-1 mg/kg/d)", fillcolor="#80DEEA"];
-        pred_gut       [label="GI Absorption\n(F≈0.82)", fillcolor="#80DEEA"];
+        pred_gut       [label="GI Absorption\n(F≈0.8 as prednisolone)", fillcolor="#80DEEA"];
         pred_central   [label="Prednisolone\nCentral (Plasma)", fillcolor="#4DD0E1"];
         pred_peripheral[label="Prednisolone\nPeripheral Tissue", fillcolor="#80DEEA"];
         GR_alpha       [label="Glucocorticoid\nReceptor-α (GRα)", fillcolor="#4DD0E1"];
@@ -311,7 +311,7 @@ digraph bullous_pemphigoid_qsp {
         ritu_central   [label="Rituximab\nCentral Compartment", fillcolor="#EF9A9A"];
         CD20_target    [label="CD20 Target\n(B Cells)", fillcolor="#E57373"];
         Bcell_depletion[label="B Cell Depletion\n(>95%)", fillcolor="#C62828", fontcolor="#FFFFFF"];
-        Bcell_recovery [label="B Cell Recovery\n(12-18 months)", fillcolor="#FFCDD2"];
+        Bcell_recovery [label="B Cell Recovery\n(6-12 months)", fillcolor="#FFCDD2"];
         doxy_dose      [label="Doxycycline Dose\n(200 mg/d PO)", fillcolor="#FFCDD2"];
         doxy_central   [label="Doxycycline\nCentral (Plasma)", fillcolor="#EF9A9A"];
         MMP_inhibition_doxy [label="MMP-9 Inhibition\n(Doxycycline)", fillcolor="#E57373"];
@@ -334,9 +334,9 @@ digraph bullous_pemphigoid_qsp {
         DLQI_score     [label="DLQI\n(Quality of Life, 0-30)", fillcolor="#AED581"];
         complete_remission [label="Complete Remission\n(off therapy)", fillcolor="#558B2F", fontcolor="#FFFFFF"];
         partial_remission  [label="Partial Remission\n(on minimal therapy)", fillcolor="#7CB342", fontcolor="#FFFFFF"];
-        relapse_event  [label="Relapse Event\n(≥3 new blisters/day)", fillcolor="#F57F17", fontcolor="#FFFFFF"];
+        relapse_event  [label="Relapse Event\n(≥3 new lesions/month)", fillcolor="#F57F17", fontcolor="#FFFFFF"];
         steroid_sparing[label="Cumulative Steroid\nExposure (Steroid-sparing)", fillcolor="#AED581"];
-        mortality_risk [label="Mortality Risk\n(Zegarnik score)", fillcolor="#BF360C", fontcolor="#FFFFFF"];
+        mortality_risk [label="Mortality Risk\n(age, activity, systemic GC dose)", fillcolor="#BF360C", fontcolor="#FFFFFF"];
         anti_BP180_titer [label="Anti-BP180 NC16A\nAntibody Titer (U/mL)", fillcolor="#AED581"];
     }
 
@@ -347,7 +347,7 @@ digraph bullous_pemphigoid_qsp {
     immune_dysreg   -> plasmacytoid_DC [label="activates"];
     neuro_comorbid  -> drug_triggers  [label="may require"];
     drug_triggers   -> antigen_processing [label="induces aberrant\nBP180 exposure"];
-    checkpoint_inh  -> PD1_check      [label="blocks", color="#E53935"];
+    checkpoint_inh  -> PD1_check      [label="blocks", arrowhead=tee, color="#E53935"];
     gliptins        -> antigen_processing [label="alter DPP-4\npeptide epitopes"];
     skin_trauma     -> TSLP_epid      [label="induces", color="#FF6F00"];
     skin_trauma     -> IL_33_src      [label="releases", color="#FF6F00"];
@@ -513,7 +513,7 @@ digraph bullous_pemphigoid_qsp {
     anti_BP180_titer -> relapse_event    [label="elevation\npredicts"];
 
     /* Corticosteroid PK/PD */
-    pred_oral_dose  -> pred_gut          [label="absorbed\n(F=0.82)"];
+    pred_oral_dose  -> pred_gut          [label="absorbed\n(F≈0.8)"];
     pred_gut        -> pred_central      [label="first-pass\nmetabolism"];
     pred_central    -> pred_peripheral   [label="distribution"];
     pred_central    -> GR_alpha          [label="binds"];
@@ -526,9 +526,10 @@ digraph bullous_pemphigoid_qsp {
     NF_kB_repression -> eotaxin_CCL11    [label="suppresses", arrowhead=tee, color="#00BCD4"];
     NF_kB_repression -> CXCL8           [label="suppresses", arrowhead=tee, color="#00BCD4"];
     NF_kB_repression -> IL_5_Th2         [label="suppresses", arrowhead=tee, color="#00BCD4"];
-    GRE_transact    -> eosinophils_blood  [label="reduces\napoptosis ↑", arrowhead=tee, color="#00BCD4"];
+    GRE_transact    -> eosinophils_blood  [label="eosinopenia\n(apoptosis, redistribution)", arrowhead=tee, color="#00BCD4"];
     pred_central    -> cortisol_suppression [label="suppresses\nHPA axis"];
     clobetasol_topical -> GR_alpha        [label="topical\nbinding"];
+    clobetasol_topical -> pred_central    [label="systemic absorption\n(~10 mg pred-eq/d at 40 g/d)", style=dashed];
     pred_central    -> steroid_sparing    [label="cumulative\nexposure"];
 
     /* Dupilumab PK/PD */
@@ -561,7 +562,7 @@ digraph bullous_pemphigoid_qsp {
     CD20_target     -> Bcell_depletion   [label="ADCC/CDC\ndepletion"];
     Bcell_depletion -> activated_B       [label="depletes", arrowhead=tee, color="#C62828"];
     Bcell_depletion -> memory_B          [label="depletes", arrowhead=tee, color="#C62828"];
-    Bcell_depletion -> short_plasma      [label="partial depletion", arrowhead=tee, color="#C62828"];
+    Bcell_depletion -> short_plasma      [label="removes CD20+\nprecursors", arrowhead=tee, color="#C62828"];
     Bcell_depletion -> anti_BP180_IgG    [label="reduces production", arrowhead=tee, color="#C62828"];
     Bcell_recovery  -> naive_B           [label="→ reconstitution"];
 
@@ -586,4 +587,35 @@ digraph bullous_pemphigoid_qsp {
     /* Anti-BP180 feedback */
     BP180_shed_ectodomain -> BCR_activation [label="provides antigen"];
     DEJ_disruption -> BP180_shed_ectodomain [label="increases\nshedding"];
+
+    /* =====================================================================
+       CLUSTER 14: v2 ODE model states (bp_mrgsolve_model.R) and their map nodes
+    ===================================================================== */
+    subgraph cluster_ode_v2 {
+        label="v2 ODE model (30 states, days)\nbp_mrgsolve_model.R";
+        style="filled,dashed";
+        fillcolor="#FAFAFA";
+        color="#424242";
+        fontsize=11;
+        node [fillcolor="#ECEFF1", fontsize=8];
+        ode_pk   [label="PK (13): PRED_GUT, PRED_C, GCE (effect site)\nTOP_SK (clobetasol on skin)\nDOX_GUT, DOX_C · DUP_SC, DUP_C, DUP_P\nOMA_SC, OMA_C · RTX_C, RTX_P"];
+        ode_aset [label="ASET: autoimmune set-point\n(declines as tolerance returns, KA)"];
+        ode_auto [label="AUTO: autoreactive T/B drive\n(relaxes to ASET; held down by GC)"];
+        ode_th2  [label="TH2: IL-4/IL-13 output\n(blocked at IL-4Ra by dupilumab)"];
+        ode_b    [label="BCELL (CD20+) · PB · LLPC"];
+        ode_ab   [label="IGG anti-BP180 (U/mL) · IGE anti-BP180\nFCER (IgE on mast-cell FcERI)"];
+        ode_eos  [label="EOS: blood eosinophils"];
+        ode_inf  [label="INF: lesional inflammation\n= complement-neutrophil + IgE-mast + eosinophil paths"];
+        ode_les  [label="LES (erosions/blisters) · URT (urticaria)\nITCH (NRS) · new blisters/day (Hill 4)"];
+        ode_haz  [label="CUMGC · HDEATH · HSAE"];
+        ode_aset -> ode_auto -> ode_th2 -> ode_b -> ode_ab -> ode_inf -> ode_les;
+        ode_th2 -> ode_eos -> ode_inf;
+        ode_les -> ode_haz;
+        ode_pk -> ode_auto [label="GC: holds below set-point", arrowhead=tee, color="#00838F"];
+        ode_pk -> ode_inf  [label="GC (systemic + topical),\ndoxycycline (protease step)", arrowhead=tee, color="#00838F"];
+    }
+    ode_ab  -> anti_BP180_IgG   [style=dotted, arrowhead=none, color="#9E9E9E"];
+    ode_eos -> eosinophils_blood [style=dotted, arrowhead=none, color="#9E9E9E"];
+    ode_les -> new_blister_rate  [style=dotted, arrowhead=none, color="#9E9E9E"];
+    ode_haz -> mortality_risk    [style=dotted, arrowhead=none, color="#9E9E9E"];
 }

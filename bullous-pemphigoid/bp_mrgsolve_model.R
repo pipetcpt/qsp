@@ -1,567 +1,400 @@
 ## =============================================================================
-## Bullous Pemphigoid — mrgsolve QSP Model
-## Author: Claude Code Routine (CCR)
-## Date: 2026-06-19
+## Bullous Pemphigoid (BP) — mrgsolve QSP model, v2.0
+## 수포성 유천포창 QSP 모델 v2.0
 ##
-## Model structure:
-##   PK:  Prednisolone (2-CMT oral), Dupilumab (1-CMT SC),
-##        Omalizumab (1-CMT SC), Rituximab (1-CMT IV),
-##        Doxycycline (1-CMT oral)
-##   PD:  B cells (naive → activated → plasma cells [short/long])
-##        Th2 cells, IL-4/IL-13, IL-31 (itch)
-##        Anti-BP180 IgG & IgE autoantibodies
-##        Eosinophils (blood & skin), Mast cells (skin)
-##        Complement C5a, DEJ disruption
-##        BPDAI activity, Itch NRS
+## v1 (2026-06-19, CCR) did not compile and, once patched, its untreated
+## disease resolved by itself within a year while prednisolone added nothing.
+## v2 (2026-12-13) is a rebuild; see bp_validation_report.md.
 ##
-## Reference parameters calibrated to:
-##   - Amber et al. J Allergy Clin Immunol 2018 (dupilumab BP)
-##   - Joly et al. NEJM 2002, 2009 (prednisolone BP trials)
-##   - Fairley et al. J Invest Dermatol 2020 (rituximab BP)
-##   - Moriuchi et al. J Dermatol 2020 (omalizumab BP)
-##   - Joly et al. NEJM 2002 (doxycycline + niacinamide BP trial)
+## TIME UNIT: day.  Drug amounts in mg (clobetasol: grams of 0.05 % cream).
+## Disease states are relative to a typical presenting patient (drive A = 1),
+## except: anti-BP180 IgG (ELISA U/mL), blood eosinophils (x10^9/L),
+## BPDAI components (points), itch (NRS 0-10), new blisters (per day).
+##
+## Parameter tags:  [LIT] literature value · [FIT Cn] fitted in bp_fit.R to
+## calibration target Cn · [ASSUMED] structural assumption, not calibrated.
 ## =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-## ── Model Definition ──────────────────────────────────────────────────────────
-bp_model_code <- '
+bp_code <- '
 $PROB
-Bullous Pemphigoid QSP Model
-Compartments: 23 (5 drug PK + 18 disease biology)
+Bullous pemphigoid QSP model v2.0 (days). 13 PK + 17 disease ODE states.
 
-$PARAM
-// ── Prednisolone PK ──────────────────────────────────────────────────────────
-// 1-compartment oral; Vd, CL from Lew et al. Br J Clin Pharmacol 1993
-ka_pred   = 2.4     // absorption rate constant (1/h)
-F_pred    = 0.82    // oral bioavailability
-Vd_pred   = 45.0    // volume of distribution (L)
-CL_pred   = 6.5     // clearance (L/h)
-Vp_pred   = 15.0    // peripheral volume (L)
-Q_pred    = 1.2     // inter-compartmental CL (L/h)
+$PARAM @annotated
+// ---- patient --------------------------------------------------------------
+WT    : 65   : body weight (kg)
+AGE   : 78   : age (years) [LIT BLISTER mean 77.7]
+A0    : 1    : presenting autoimmune drive (1 = typical)
+G0    : 110  : anti-BP180 IgG ELISA per unit drive (U/mL) [ASSUMED]
+WE    : 0.5  : weight of the IgE-mast-cell path in lesional drive [ASSUMED]
+EB    : 0.45 : eosinophilia per unit Th2 (x10^9/L) [ASSUMED]
+GCS   : 1    : glucocorticoid sensitivity multiplier (on potency)
+KA    : 0.003 : tolerance recovery: decay rate of the set-point (1/d) [FIT C5]
+KAM   : 1    : between-patient multiplier on KA
+KR    : 0.02 : re-expansion rate of the autoreactive response toward its set-point (1/d) [ASSUMED]
+FTA   : 0.6  : share of the topical effect that reaches the autoreactive response (skin-draining nodes) [ASSUMED]
+FGA   : 0.8  : share of the drive that glucocorticoids can hold below its set-point [ASSUMED]
 
-// ── Dupilumab PK (SC, 2-weekly) ──────────────────────────────────────────────
-// Regeneron/Sanofi: Tmax~7d, t1/2~21d (Type IgG4 mAb)
-ka_dup    = 0.022   // absorption rate (1/h; SC depot)
-F_dup     = 0.64    // bioavailability (SC)
-Vd_dup    = 4.8     // central Vd (L)
-CL_dup    = 0.0064  // clearance (L/h)
+// ---- prednisolone (oral prednisone/prednisolone) --------------------------
+KA_P  : 36   : absorption (1/d) [LIT]
+F_P   : 0.8  : bioavailability as prednisolone [LIT]
+CL_P  : 216  : clearance (L/d; 9 L/h) [LIT]
+V_P   : 42   : volume (L) [LIT]
+KE0   : 1.0  : genomic effect-site equilibration (1/d) [ASSUMED]
+EC50_GC : 0.060 : effect-site prednisolone for half-max effect (mg/L) [FIT C1]
+EMAX_GC : 0.97  : maximal systemic GC suppression [FIT C1]
+HGC   : 1.5  : Hill coefficient [ASSUMED]
 
-// ── Omalizumab PK (SC, 4-weekly) ─────────────────────────────────────────────
-ka_oma    = 0.010   // absorption rate (1/h; SC depot)
-F_oma     = 0.62    // bioavailability (SC)
-Vd_oma    = 7.7     // central Vd (L)
-CL_oma    = 0.0112  // clearance (L/h)
+// ---- topical clobetasol propionate 0.05 % cream ----------------------------
+K_TOP   : 1.5  : loss from skin (1/d) [ASSUMED]
+EC50_TOP: 1    : skin cream amount for half-max local effect (g) [ASSUMED]
+EMAX_TOP: 0.95 : maximal local suppression [FIT C2]
+PEQ_TOP : 0.25 : systemic prednisolone-equivalent per g absorbed (mg/g) [ASSUMED]
 
-// ── Rituximab PK (IV, 1g Q2W x2, then Q6M) ───────────────────────────────────
-// 2-CMT IV; Berinstein et al.
-Vd_ritu   = 3.6     // central Vd (L)
-CL_ritu   = 0.0162  // clearance (L/h)
-Vp_ritu   = 4.5     // peripheral Vd (L)
-Q_ritu    = 0.2     // inter-compartmental CL
+// ---- doxycycline ------------------------------------------------------------
+KA_D  : 24   : absorption (1/d) [LIT Saivin 1988]
+F_D   : 0.93 : bioavailability [LIT]
+CL_D  : 48   : clearance (L/d) [LIT]
+V_D   : 60   : volume (L) [LIT]
+EC50_DOX: 0.5: protease/neutrophil inhibition EC50 (mg/L; sub-antimicrobial doxycycline inhibits MMPs) [ASSUMED]
+EMAX_DOX: 0.60 : maximal inhibition of DEJ cleavage [FIT C3]
 
-// ── Doxycycline PK (PO, 200 mg/d) ────────────────────────────────────────────
-ka_doxy   = 0.58    // absorption rate (1/h)
-F_doxy    = 0.93    // bioavailability
-Vd_doxy   = 150.0   // Vd (L; widely distributed)
-CL_doxy   = 1.8     // clearance (L/h; renal + biliary)
+// ---- dupilumab (Kovalenko 2020 popPK, 2-cmt + Michaelis-Menten) -----------
+KA_U  : 0.307 : (1/d) [LIT]
+F_U   : 0.643 : [LIT]
+VC_U  : 2.48  : (L) [LIT]
+VP_U  : 1.47  : (L) [LIT]
+Q_U   : 0.213 : (L/d) [LIT]
+CL_U  : 0.12  : linear clearance (L/d) [FIT C0; Kovalenko 2020 structure]
+VM_U  : 1.07  : (mg/L/d) [LIT]
+KM_U  : 0.01  : (mg/L) [LIT]
+EC50_DUP: 2.0 : IL-4Ra blockade EC50 (mg/L) [ASSUMED]
 
-// ── B Cell Dynamics ───────────────────────────────────────────────────────────
-kBn_prod  = 0.006   // naive B cell production (cells/µL/h)
-kBn_die   = 0.0012  // naive B cell death (1/h)
-kBact     = 0.0003  // naive→activated (Ag-driven; 1/h base)
-kGC       = 0.0008  // activated→GC B cell (1/h)
-kMem      = 0.0004  // GC→memory B (1/h)
-kSLPC     = 0.0005  // GC→short-lived plasma cell (1/h)
-kLLPC     = 0.00004 // SLPC→long-lived plasma cell (1/h)
-kBact_die = 0.004   // activated B cell death (1/h)
-kMem_die  = 0.00005 // memory B cell death (1/h)
-kSLPC_die = 0.012   // SLPC death (1/h; t1/2 ~ 2.4 d)
-kLLPC_die = 0.00014 // LLPC death (1/h; t1/2 ~ 300 d)
+// ---- omalizumab ---------------------------------------------------------------
+KA_O  : 0.45  : (1/d) [LIT]
+F_O   : 0.62  : [LIT]
+V_O   : 5.9   : (L; 78 mL/kg x 75 kg) [LIT]
+CL_O  : 0.18  : (L/d) [LIT]
+KD_O  : 5     : effective in vivo omalizumab:IgE KD (nM) [ASSUMED]
+KFC   : 0.0476: FcERI-bound IgE turnover on mast cells (1/d; t1/2 ~ 2 wk) [LIT approx]
 
-// ── Th2 Cell Dynamics ─────────────────────────────────────────────────────────
-kTh2_prod = 0.0008  // naive→Th2 polarisation base rate (1/h)
-kTh2_die  = 0.002   // Th2 apoptosis (1/h)
-Th2_0     = 80.0    // steady-state Th2 cells (AU)
+// ---- rituximab (Ng 2005 popPK) -----------------------------------------------
+VC_R  : 3.1   : (L) [LIT]
+VP_R  : 2.8   : (L) [ASSUMED]
+Q_R   : 0.6   : (L/d) [ASSUMED]
+CL_R  : 0.335 : (L/d) [LIT]
+KRTX  : 3     : max CD20 B-cell kill (1/d) [ASSUMED]
+EC50_R: 1     : (mg/L) [ASSUMED]
+KB    : 0.016 : CD20 B-cell repopulation (1/d) [ASSUMED]
 
-// ── Autoantibody Production & Clearance ──────────────────────────────────────
-kIgG_prod = 0.00018 // IgG anti-BP180 production (AU/h per LLPC)
-kIgG_deg  = 0.0013  // IgG catabolism (1/h; t1/2 ~ 21 d)
-kIgE_prod = 0.00006 // IgE anti-BP180 production (AU/h per SLPC)
-kIgE_deg  = 0.0046  // IgE catabolism (1/h; t1/2 ~ 6 d)
-IgG_0     = 1.0     // initial anti-BP180 IgG (normalised)
-IgE_0     = 0.5     // initial anti-BP180 IgE (normalised)
+// ---- immune and tissue kinetics ------------------------------------------------
+KT    : 0.2   : Th2 turnover (1/d) [ASSUMED]
+WBT   : 0.5   : share of Th2 drive that needs B-cell antigen presentation [ASSUMED]
+WH    : 0.5   : Th2-help share of plasmablast generation [ASSUMED]
+FGCB  : 0.5   : GC effect on plasmablast generation relative to Th2 [ASSUMED]
+KPB   : 0.25  : plasmablast turnover (1/d) [LIT approx 3-5 d]
+KLL   : 0.0019: long-lived plasma cell turnover (1/d; t1/2 1 y) [ASSUMED]
+WLL   : 0.15  : share of anti-BP180 IgG made by LLPC at presentation [ASSUMED]
+KGD   : 0.033 : IgG catabolism (1/d; t1/2 21 d) [LIT]
+KED   : 0.277 : serum IgE catabolism (1/d; t1/2 2.5 d) [LIT]
+KEO   : 0.33  : blood eosinophil turnover (1/d) [ASSUMED]
+EOS_N : 0.15  : eosinophils without Th2 drive (x10^9/L) [LIT]
+KI    : 0.5   : lesional inflammation turnover (1/d) [ASSUMED]
+KG50  : 60    : anti-BP180 IgG for half-max complement activation (U/mL) [ASSUMED]
+WC    : 1.0   : weight of complement-neutrophil path [ASSUMED]
+WEO   : 0.4   : weight of eosinophil path [ASSUMED]
+NBMAX : 60    : max new blisters per day [ASSUMED]
+I50   : 2.2   : inflammation giving half-max blister formation [ASSUMED]
+NH    : 4     : Hill for blister formation (threshold IgG dose in passive transfer) [ASSUMED]
+LIFE  : 2     : intact-blister lifetime (d) [ASSUMED]
+KL    : 0.14  : erosion/blister BPDAI healing (1/d) [ASSUMED]
+LMAX  : 100   : max BPDAI erosion/blister activity [ASSUMED]
+KU    : 0.25  : urticaria/erythema turnover (1/d) [ASSUMED]
+UMAX  : 60    : max BPDAI urticaria/erythema [ASSUMED]
+U50   : 1.0   : [ASSUMED]
+KIT   : 0.33  : itch turnover (1/d) [ASSUMED]
+IT50  : 0.9   : itch drive at NRS 5 [ASSUMED]
 
-// ── Eosinophil Dynamics ───────────────────────────────────────────────────────
-kEos_prod = 0.0004  // eosinophil BM production (cells/µL/h)
-kEos_die  = 0.0017  // peripheral eosinophil apoptosis (1/h; t1/2~17h)
-kEos_skin = 0.0008  // blood→skin migration (1/h; driven by IgG)
-kEos_sk_die = 0.004 // skin eosinophil death (1/h)
-Eos_0     = 0.25    // baseline eosinophils (×10^9/L)
+// ---- outcome hazards (per day) -------------------------------------------------
+H0    : 0.0002  : background death hazard at 78 y (1/d; ~7 %/y) [LIT Persson 2021]
+HD    : 0.00030 : death hazard per unit relative lesional activity [FIT C6]
+HGC_D : 0.0020  : death hazard per mg/kg/d systemic prednisolone-eq [FIT C6]
+S0    : 0.00045 : background related-SAE hazard (1/d) [FIT C7]
+SGC   : 0.0040  : related-SAE hazard per mg/kg/d prednisolone-eq [FIT C7]
 
-// ── Mast Cell / C5a / DEJ ────────────────────────────────────────────────────
-kMast_act = 0.0030  // mast cell activation rate (IgE-driven; 1/h)
-kMast_base = 0.0005 // baseline mast cell activation
-kMast_die  = 0.0050 // activated mast-cell return to resting (1/h)
-kC5a_prod  = 0.0020 // C5a generation (IgG-complement driven)
-kC5a_deg   = 0.030  // C5a degradation (1/h; t1/2 ~1.4 min → lumped 30/h for model)
-kDEJ_dam   = 0.0015 // DEJ damage rate (per eos-skin + C5a)
-kDEJ_repair= 0.0006 // DEJ repair rate (1/h)
-DEJ_0      = 1.0    // DEJ integrity (1=normal, 0=completely disrupted)
+$CMT @annotated
+PRED_GUT : prednisolone gut (mg)
+PRED_C   : prednisolone plasma (mg)
+GCE      : GC effect-site concentration (mg/L)
+TOP_SK   : clobetasol cream on skin (g)
+DOX_GUT  : doxycycline gut (mg)
+DOX_C    : doxycycline central (mg)
+DUP_SC   : dupilumab SC depot (mg)
+DUP_C    : dupilumab central (mg)
+DUP_P    : dupilumab peripheral (mg)
+OMA_SC   : omalizumab SC depot (mg)
+OMA_C    : omalizumab central (mg)
+RTX_C    : rituximab central (mg)
+RTX_P    : rituximab peripheral (mg)
+ASET     : autoimmune set-point (rel.)
+AUTO     : autoimmune drive (rel.)
+TH2      : Th2 / IL-4-IL-13 output (rel.)
+BCELL    : circulating CD20+ B cells (fraction of normal)
+PB       : autoreactive plasmablasts (rel.)
+LLPC     : autoreactive long-lived plasma cells (rel.)
+IGG      : anti-BP180 NC16A IgG (U/mL)
+IGE      : anti-BP180 IgE (rel.)
+FCER     : autoreactive IgE on mast-cell FcERI (rel.)
+EOS      : blood eosinophils (x10^9/L)
+INF      : lesional inflammation (rel.)
+LES      : BPDAI erosion/blister activity (points)
+URT      : BPDAI urticaria/erythema activity (points)
+ITCH     : pruritus NRS (0-10)
+CUMGC    : cumulative systemic prednisolone-equivalent (mg)
+HDEATH   : cumulative death hazard
+HSAE     : cumulative related grade 3-5 adverse-event hazard
 
-// ── BPDAI & Itch ─────────────────────────────────────────────────────────────
-kBPDAI_rise = 0.0040  // BPDAI rise from DEJ disruption (1/h)
-kBPDAI_fall = 0.0010  // BPDAI natural fall/healing (1/h)
-kItch_rise  = 0.0050  // itch NRS rise (IL-31, histamine driven)
-kItch_fall  = 0.0015  // itch NRS fall (1/h)
-BPDAI_0     = 30.0    // baseline BPDAI activity score (0-90)
-Itch_0      = 6.0     // baseline itch NRS (0-10)
-
-// ── PD Potency (EC50 for drug effects) ───────────────────────────────────────
-EC50_pred_IL4  = 0.015  // prednisolone EC50 for IL-4 suppression (mg/L)
-EC50_pred_Eos  = 0.010  // prednisolone EC50 for eosinophil suppression (mg/L)
-EC50_dup_IL4   = 0.008  // dupilumab EC50 for IL-4/IL-13 suppression (mg/L)
-EC50_oma_IgE   = 0.030  // omalizumab EC50 for IgE neutralisation (mg/L)
-EC50_ritu_B    = 0.015  // rituximab EC50 for B cell depletion (mg/L)
-EC50_doxy_MMP  = 2.00   // doxycycline EC50 for MMP-9 inhibition (mg/L)
-Emax           = 0.90   // maximal drug effect (fraction)
-
-// ── Baseline disease activity modifiers ──────────────────────────────────────
-BP180_Ag_level = 1.0   // baseline antigen presentation (1=BP patient)
-IL4_stim       = 1.5   // baseline IL-4/IL-13 stimulation factor (disease)
-Th2_bias       = 2.0   // Th2 polarisation bias factor (disease vs. healthy)
-
-$CMT
-// Drug PK compartments
-PRED_GUT      // prednisolone GI compartment
-PRED_C        // prednisolone central (plasma)
-PRED_P        // prednisolone peripheral
-DUP_DEPOT     // dupilumab SC depot
-DUP_C         // dupilumab central
-OMA_DEPOT     // omalizumab SC depot
-OMA_C         // omalizumab central
-RITU_C        // rituximab central
-DOXY_GUT      // doxycycline GI
-DOXY_C        // doxycycline central
-
-// Disease PD compartments
-B_NAIVE       // naive B cells (×10^3/µL)
-B_ACT         // activated B cells
-B_MEM         // memory B cells
-SLPC          // short-lived plasma cells
-LLPC          // long-lived plasma cells
-TH2           // Th2 cells (AU)
-IGG_BP180     // anti-BP180 IgG (normalised)
-IGE_BP180     // anti-BP180 IgE (normalised)
-EOS_BLOOD     // blood eosinophils (×10^9/L)
-EOS_SKIN      // skin eosinophils (AU)
-MAST_ACT      // activated mast cells (AU)
-C5A           // complement C5a (AU)
-DEJ           // DEJ integrity (1=normal)
-
-$INIT
-PRED_GUT  = 0
-PRED_C    = 0
-PRED_P    = 0
-DUP_DEPOT = 0
-DUP_C     = 0
-OMA_DEPOT = 0
-OMA_C     = 0
-RITU_C    = 0
-DOXY_GUT  = 0
-DOXY_C    = 0
-B_NAIVE   = 200.0
-B_ACT     = 10.0
-B_MEM     = 20.0
-SLPC      = 5.0
-LLPC      = 2.0
-TH2       = 80.0
-IGG_BP180 = 1.0
-IGE_BP180 = 0.5
-EOS_BLOOD = 0.35
-EOS_SKIN  = 0.20
-MAST_ACT  = 0.10
-C5A       = 0.05
-DEJ       = 0.50   // 50% DEJ integrity at disease onset
+$MAIN
+// ---- presenting quasi-steady state for drive A0 (no drug) ----
+double IGE0 = A0 * A0;
+double EOS0 = EOS_N + EB * A0;
+double D0   = WC * (G0*A0) / ((G0*A0) + KG50) + WE * IGE0 + WEO * A0 * (EOS0/0.6);  // mast factor = 1 at presentation
+AUTO_0 = A0; ASET_0 = A0; TH2_0 = A0; BCELL_0 = 1; PB_0 = A0; LLPC_0 = A0;
+IGG_0 = G0 * A0; IGE_0 = IGE0; FCER_0 = IGE0; EOS_0 = EOS0; INF_0 = D0;
+double g0 = pow(D0, NH) / (pow(I50, NH) + pow(D0, NH));
+LES_0 = LMAX * g0;
+URT_0 = UMAX * D0 * D0 / (U50 * U50 + D0 * D0);
+double it0 = 0.5 * A0 + 0.3 * IGE0 + 0.4 * D0;
+ITCH_0 = 10 * it0 * it0 / (IT50 * IT50 + it0 * it0);
 
 $ODE
-// ── DRUG PK ──────────────────────────────────────────────────────────────────
+// ---------------- PK ----------------
+double Cp   = PRED_C / V_P;                 // mg/L prednisolone
+double topsys = PEQ_TOP * K_TOP * TOP_SK;   // mg/d pred-eq absorbed
+dxdt_PRED_GUT = -KA_P * PRED_GUT;
+dxdt_PRED_C   =  KA_P * F_P * PRED_GUT + topsys - CL_P * Cp;
+dxdt_GCE      =  KE0 * (Cp - GCE);
+dxdt_TOP_SK   = -K_TOP * TOP_SK;
+dxdt_DOX_GUT  = -KA_D * DOX_GUT;
+dxdt_DOX_C    =  KA_D * F_D * DOX_GUT - CL_D / V_D * DOX_C;
+double Cu = DUP_C / VC_U;
+dxdt_DUP_SC = -KA_U * DUP_SC;
+dxdt_DUP_C  =  KA_U * F_U * DUP_SC - CL_U * Cu - Q_U * Cu + Q_U * DUP_P / VP_U
+               - VM_U * Cu / (KM_U + Cu) * VC_U;
+dxdt_DUP_P  =  Q_U * Cu - Q_U * DUP_P / VP_U;
+dxdt_OMA_SC = -KA_O * OMA_SC;
+dxdt_OMA_C  =  KA_O * F_O * OMA_SC - CL_O / V_O * OMA_C;
+double Cr = RTX_C / VC_R;
+dxdt_RTX_C = -CL_R * Cr - Q_R * Cr + Q_R * RTX_P / VP_R;
+dxdt_RTX_P =  Q_R * Cr - Q_R * RTX_P / VP_R;
 
-// Prednisolone
-dxdt_PRED_GUT = -ka_pred * PRED_GUT;
-dxdt_PRED_C   =  ka_pred * F_pred * PRED_GUT
-                 - (CL_pred/Vd_pred + Q_pred/Vd_pred)*PRED_C
-                 + (Q_pred/Vp_pred)*PRED_P;
-dxdt_PRED_P   =  (Q_pred/Vd_pred)*PRED_C - (Q_pred/Vp_pred)*PRED_P;
+// ---------------- drug effects ----------------
+double ge   = GCS * (GCE > 0 ? GCE : 0);
+double E_GC = EMAX_GC * pow(ge, HGC) / (pow(EC50_GC, HGC) + pow(ge, HGC));
+double E_TOP = EMAX_TOP * TOP_SK / (EC50_TOP * GCS + TOP_SK);
+double Cd   = DOX_C / V_D;
+double E_DOX = EMAX_DOX * Cd / (EC50_DOX + Cd);
+double E_DUP = Cu / (EC50_DUP + Cu);
+double Co_nM = (OMA_C / V_O) * 6.7;        // 1 mg/L = 6.7 nM
+double FFREE = 1.0 / (1.0 + Co_nM / KD_O);  // free fraction of IgE
+double E_RTX = Cr / (EC50_R + Cr);
 
-// Dupilumab
-dxdt_DUP_DEPOT = -ka_dup * DUP_DEPOT;
-dxdt_DUP_C     =  ka_dup * F_dup * DUP_DEPOT - (CL_dup/Vd_dup)*DUP_C;
+// ---------------- immune layer ----------------
+double S4 = TH2 * (1 - E_DUP);              // effective IL-4/IL-13 signalling
+double help = (1 - WH) * AUTO + WH * S4;
+dxdt_TH2   = KT * (AUTO * (1 - E_GC) - TH2);
+dxdt_BCELL = KB * (1 - BCELL) - KRTX * E_RTX * BCELL;
+dxdt_PB    = KPB * (BCELL * help * (1 - FGCB * E_GC) - PB);
+dxdt_LLPC  = KLL * (PB - LLPC);
+dxdt_IGG   = KGD * (G0 * ((1 - WLL) * PB + WLL * LLPC) - IGG);
+dxdt_IGE   = KED * (PB * S4 - IGE);
+dxdt_FCER  = KFC * (IGE * FFREE - FCER);
+dxdt_EOS   = KEO * (EOS_N * (1 - 0.6 * E_GC) + EB * TH2 * (1 - E_GC) - EOS);
 
-// Omalizumab
-dxdt_OMA_DEPOT = -ka_oma * OMA_DEPOT;
-dxdt_OMA_C     =  ka_oma * F_oma * OMA_DEPOT - (CL_oma/Vd_oma)*OMA_C;
+// ---------------- tissue layer ----------------
+double dC = WC * IGG / (IGG + KG50);
+double dM = WE * FCER;
+double MAST = FCER / (IGE0 > 0 ? IGE0 : 1);          // mast-cell activation relative to presentation
+double dE = WEO * S4 * (EOS / 0.6) * (0.4 + 0.6 * MAST);  // eotaxin/IL-5 from mast cells
+double DRV = (dC + dM + dE) * (1 - E_GC) * (1 - E_TOP);
+dxdt_INF = KI * (DRV - INF);
+double ie = (INF > 0 ? INF : 0) * (1 - E_DOX);       // protease step
+double gB = pow(ie, NH) / (pow(I50, NH) + pow(ie, NH));
+dxdt_LES = KL * (LMAX * gB - LES);
+double infp = (INF > 0 ? INF : 0);
+dxdt_URT = KU * (UMAX * infp * infp / (U50 * U50 + infp * infp) - URT);
+double it = (0.5 * S4 + 0.3 * FCER + 0.4 * infp) * (1 - 0.7 * E_TOP);
+dxdt_ITCH = KIT * (10 * it * it / (IT50 * IT50 + it * it) - ITCH);
 
-// Rituximab
-dxdt_RITU_C = -(CL_ritu/Vd_ritu)*RITU_C;
+// ---------------- autoimmune drive ----------------
+// The autoreactive T/B response (AUTO) relaxes toward a set-point (ASET) that
+// falls slowly as tolerance returns (BP is self-limited over years).
+// Glucocorticoids hold AUTO below the set-point; when they are withdrawn the
+// response re-expands with time constant 1/KR, so relapse follows months later
+// if the set-point is still above the blistering threshold.
+double act = INF / (D0 > 0 ? D0 : 1);
+if (act < 0) act = 0;
+dxdt_ASET = -KA * KAM * ASET;
+double E_SUP = 1 - (1 - E_GC) * (1 - FTA * E_TOP);   // systemic + skin-local immunosuppression
+dxdt_AUTO = KR * (ASET * (1 - FGA * E_SUP) * (1 - WBT + WBT * BCELL) - AUTO);
 
-// Doxycycline
-dxdt_DOXY_GUT = -ka_doxy * DOXY_GUT;
-dxdt_DOXY_C   =  ka_doxy * F_doxy * DOXY_GUT - (CL_doxy/Vd_doxy)*DOXY_C;
-
-// ── DRUG EFFECTS (Hill function) ─────────────────────────────────────────────
-double Cpred   = PRED_C / Vd_pred;  // mg/L
-double Cdup    = DUP_C  / Vd_dup;
-double Coma    = OMA_C  / Vd_oma;
-double Critu   = RITU_C / Vd_ritu;
-double Cdoxy   = DOXY_C / Vd_doxy;
-
-// Drug inhibition functions (Imax models)
-double E_pred_IL4  = Emax * Cpred / (EC50_pred_IL4 + Cpred);
-double E_pred_Eos  = Emax * Cpred / (EC50_pred_Eos + Cpred);
-double E_dup_IL4   = Emax * Cdup  / (EC50_dup_IL4  + Cdup);
-double E_oma_IgE   = Emax * Coma  / (EC50_oma_IgE  + Coma);
-double E_ritu_B    = Emax * Critu / (EC50_ritu_B   + Critu);
-double E_doxy_MMP  = Emax * Cdoxy / (EC50_doxy_MMP + Cdoxy);
-
-// Combined Th2/IL-4 suppression
-double E_Th2_total = 1.0 - (1.0 - E_pred_IL4) * (1.0 - E_dup_IL4);
-
-// ── TH2 CELL DYNAMICS ────────────────────────────────────────────────────────
-double Th2_drive = kTh2_prod * Th2_bias * IL4_stim * BP180_Ag_level
-                   * (1.0 - E_Th2_total);
-dxdt_TH2 = Th2_drive * B_NAIVE/(B_NAIVE + 50.0)
-            - kTh2_die * TH2;
-
-// ── B CELL DYNAMICS ───────────────────────────────────────────────────────────
-double BCR_stim = IGG_BP180 * BP180_Ag_level; // antigen-driven activation
-double Bcell_dep = E_ritu_B;                   // rituximab depletion
-
-dxdt_B_NAIVE =  kBn_prod - kBn_die * B_NAIVE
-                - kBact * BCR_stim * B_NAIVE * (1.0 - Bcell_dep);
-dxdt_B_ACT   =  kBact * BCR_stim * B_NAIVE * (1.0 - Bcell_dep)
-                - (kGC + kBact_die) * B_ACT * (1.0 - Bcell_dep);
-dxdt_B_MEM   =  kMem * B_ACT - kMem_die * B_MEM * (1.0 - Bcell_dep);
-dxdt_SLPC    =  kSLPC * B_ACT - (kSLPC_die + kLLPC) * SLPC;
-dxdt_LLPC    =  kLLPC * SLPC  - kLLPC_die * LLPC;
-
-// ── AUTOANTIBODIES ───────────────────────────────────────────────────────────
-// IgG anti-BP180 (produced by LLPC + SLPC, suppressed by rituximab)
-double IgG_prod_rate = kIgG_prod * (LLPC + 0.3*SLPC) * (1.0 - 0.6*E_ritu_B);
-dxdt_IGG_BP180 = IgG_prod_rate - kIgG_deg * IGG_BP180;
-
-// IgE anti-BP180 (produced by SLPC under Th2/IL-4; neutralised by omalizumab)
-double IgE_prod_rate = kIgE_prod * SLPC * (1.0 - E_Th2_total);
-double IgE_neutralise = E_oma_IgE * 0.8 * IGE_BP180; // omalizumab neutralises
-dxdt_IGE_BP180 = IgE_prod_rate - kIgE_deg * IGE_BP180 - IgE_neutralise;
-
-// ── EOSINOPHILS ──────────────────────────────────────────────────────────────
-// Blood eosinophils: driven by IL-5 (Th2), suppressed by pred
-double Eos_stim = (TH2/Th2_0) * IL4_stim * (1.0 - E_pred_Eos);
-dxdt_EOS_BLOOD = kEos_prod * Eos_stim - kEos_die * EOS_BLOOD
-                 - kEos_skin * IGG_BP180 * EOS_BLOOD;
-
-// Skin eosinophils: migrate from blood, driven by IgG/complement
-double Skin_recruit = kEos_skin * IGG_BP180 * EOS_BLOOD * (1.0 - E_dup_IL4*0.5);
-dxdt_EOS_SKIN  = Skin_recruit - kEos_sk_die * EOS_SKIN;
-
-// ── MAST CELLS ────────────────────────────────────────────────────────────────
-// Activated by IgE cross-linking (suppressed by omalizumab)
-double Mast_drive = kMast_act * IGE_BP180 * (1.0 - E_oma_IgE)
-                    + kMast_base;
-dxdt_MAST_ACT  = Mast_drive - kMast_die * MAST_ACT;
-
-// ── COMPLEMENT C5a ───────────────────────────────────────────────────────────
-double C5a_drive = kC5a_prod * IGG_BP180 * (1.0 - E_pred_IL4*0.3);
-dxdt_C5A = C5a_drive - kC5a_deg * C5A;
-
-// ── DEJ INTEGRITY ────────────────────────────────────────────────────────────
-// Damaged by: eosinophils (skin), C5a, MAST_ACT
-// Repaired by: absence of inflammation
-double DEJ_damage_rate = kDEJ_dam * (EOS_SKIN + 0.5*C5A + 0.3*MAST_ACT)
-                         * (1.0 - E_doxy_MMP);
-double DEJ_repair_rate = kDEJ_repair * (1.0 - DEJ); // repair tendency
-// DEJ is integrity 0-1; damage brings it down, repair brings it up
-dxdt_DEJ = DEJ_repair_rate - DEJ_damage_rate * DEJ;
-
-// ── BPDAI & ITCH ─────────────────────────────────────────────────────────────
-// (handled in $TABLE as outputs; BPDAI driven by 1-DEJ)
+// ---------------- exposure and hazards ----------------
+double pdose = CL_P * (GCE > 0 ? GCE : 0) / F_P / WT;  // mg/kg/d pred-eq
+dxdt_CUMGC  = CL_P * Cp / F_P;
+double hage = exp(0.08 * (AGE - 78));
+dxdt_HDEATH = H0 * hage + HD * act * hage + HGC_D * pdose * hage;
+dxdt_HSAE   = S0 + SGC * pdose;
 
 $TABLE
-// Drug concentrations (ng/mL scale for report)
-double Cpred_ngml  = PRED_C/Vd_pred * 1000.0;  // µg/L ≈ ng/mL for pred (MW~360)
-double Cdup_mcg    = DUP_C/Vd_dup;              // mg/L → µg/mL *1000 not needed; reported as mg/L
-double Coma_mcg    = OMA_C/Vd_oma;
-double Critu_mcg   = RITU_C/Vd_ritu;
-double Cdoxy_mcg   = DOXY_C/Vd_doxy * 1000.0;  // µg/mL
+double Cpred_ngmL = PRED_C / V_P * 1000;
+double Cdox_mgL   = DOX_C / V_D;
+double Cdup_mgL   = DUP_C / VC_U;
+double Coma_mgL   = OMA_C / V_O;
+double Crtx_mgL   = RTX_C / VC_R;
+double ie2 = (INF > 0 ? INF : 0) * (1 - EMAX_DOX * Cdox_mgL / (EC50_DOX + Cdox_mgL));
+double NB  = NBMAX * pow(ie2, NH) / (pow(I50, NH) + pow(ie2, NH));
+double BLISTERS = NB * LIFE;
+double BPDAI = LES + URT;
+double PDOSE = CL_P * (GCE > 0 ? GCE : 0) / F_P / WT;
+double SURV = exp(-HDEATH);
+double PSAE = 1 - exp(-HSAE);
+double FREE_IGE = 1.0 / (1.0 + Coma_mgL * 6.7 / KD_O);
 
-// Disease biomarkers
-double anti_BP180_AU = IGG_BP180;   // normalised anti-BP180 IgG (AU)
-double anti_BP180_IgE_AU = IGE_BP180;
-double eos_blood_09L = EOS_BLOOD;   // ×10^9/L
-double eos_skin_AU   = EOS_SKIN;
-
-// Efficacy readouts
-// BPDAI_activity: inversely related to DEJ integrity (scale 0-90)
-double BPDAI = BPDAI_0 * (1.0 - DEJ) * (IGG_BP180/(IGG_BP180 + 0.5));
-double BPDAI_act = (BPDAI < 0) ? 0 : (BPDAI > 90 ? 90 : BPDAI);
-
-// Itch NRS (0-10): driven by MAST_ACT, EOS_SKIN, and IGE_BP180
-double itch_NRS = Itch_0 * MAST_ACT/0.10 * IGE_BP180/0.5 * (1.0/
-                  (1.0 + (DUP_C/Vd_dup)/EC50_dup_IL4));
-double Itch = (itch_NRS < 0) ? 0 : (itch_NRS > 10 ? 10 : itch_NRS);
-
-// Blister count approximation (blisters/day)
-double new_blisters = BPDAI_act / 10.0;  // approximate clinical mapping
-
-// New blister rate = 0 criterion for remission
-double in_remission = (new_blisters < 0.3) ? 1.0 : 0.0;
-
-// BSA affected (%)
-double BSA = 20.0 * (1.0 - DEJ) * (IGG_BP180/(IGG_BP180 + 1.0));
-
-// Cumulative steroid dose (handled externally in R)
-double Cpred_mgL   = PRED_C/Vd_pred;
-
-$CAPTURE
-Cpred_ngml Cdup_mcg Coma_mcg Critu_mcg Cdoxy_mcg
-anti_BP180_AU anti_BP180_IgE_AU
-eos_blood_09L eos_skin_AU MAST_ACT C5A DEJ
-BPDAI_act Itch new_blisters BSA in_remission
-B_NAIVE B_ACT LLPC TH2 IGG_BP180 IGE_BP180
+$CAPTURE Cpred_ngmL Cdox_mgL Cdup_mgL Coma_mgL Crtx_mgL NB BLISTERS BPDAI PDOSE SURV PSAE FREE_IGE
 '
 
-## ── Compile Model ─────────────────────────────────────────────────────────────
-mod <- mread_cache(model = "bp_model", code = bp_model_code)
-
-## ── Helper: Dosing Regimens ───────────────────────────────────────────────────
-
-#' Build prednisolone dosing events
-#' @param dose_mg_kg  starting dose in mg/kg
-#' @param bw_kg       body weight (kg)
-#' @param start_h     start hour
-#' @param taper_weeks number of weeks before dose reduction steps
-pred_dose_events <- function(dose_mg_kg = 0.5, bw_kg = 65,
-                              start_h = 0, taper_weeks = 4) {
-  dose_mg <- dose_mg_kg * bw_kg
-  # Initial dose for taper_weeks, then 50% reduction steps every 4 weeks
-  # Until 0.1 mg/kg/d maintenance
-  ev <- c()
-  d <- dose_mg
-  t <- start_h
-  while (d > 0.1 * bw_kg) {
-    ev <- c(ev, ev(cmt = "PRED_GUT", amt = d, ii = 24, addl = 7*taper_weeks - 1,
-                   time = t))
-    t <- t + 7 * taper_weeks * 24
-    d <- d * 0.5
+## Fitted values (bp_fit.R writes bp_fit.csv; the model reads it when present)
+bp_dir <- local({
+  d <- tryCatch(dirname(normalizePath(sys.frame(1)$ofile)), error = function(e) NULL)
+  if (is.null(d) || !file.exists(file.path(d, "bp_mrgsolve_model.R"))) {
+    d <- if (file.exists("bp_mrgsolve_model.R")) "." else "bullous-pemphigoid"
   }
-  # Maintenance
-  ev <- c(ev, ev(cmt = "PRED_GUT", amt = 0.1 * bw_kg, ii = 24, addl = 365,
-                 time = t))
-  do.call(ev, ev)
-}
-
-#' Dupilumab 300 mg SC Q2W dosing
-dup_events <- function(n_doses = 26, start_h = 0) {
-  # Loading dose 600 mg at week 0, then 300 mg Q2W
-  ev_load <- ev(cmt = "DUP_DEPOT", amt = 600, time = start_h)
-  ev_maint <- ev(cmt = "DUP_DEPOT", amt = 300, ii = 14*24,
-                 addl = n_doses - 1, time = start_h + 14*24)
-  ev_load + ev_maint
-}
-
-#' Omalizumab 300 mg SC Q4W dosing
-oma_events <- function(n_doses = 12, start_h = 0) {
-  ev(cmt = "OMA_DEPOT", amt = 300, ii = 28*24, addl = n_doses - 1,
-     time = start_h)
-}
-
-#' Rituximab 1g IV x2, then 1g Q6M
-ritu_events <- function(start_h = 0) {
-  ev1 <- ev(cmt = "RITU_C", amt = 1000, time = start_h)
-  ev2 <- ev(cmt = "RITU_C", amt = 1000, time = start_h + 14*24)
-  ev3 <- ev(cmt = "RITU_C", amt = 1000, time = start_h + 26*7*24)
-  ev1 + ev2 + ev3
-}
-
-#' Doxycycline 200 mg/d PO
-doxy_events <- function(n_weeks = 52, start_h = 0) {
-  ev(cmt = "DOXY_GUT", amt = 200, ii = 24, addl = 7*n_weeks - 1,
-     time = start_h)
-}
-
-## ── Simulation Time Grid ──────────────────────────────────────────────────────
-t_end <- 52 * 7 * 24  # 52 weeks in hours
-t_obs <- seq(0, t_end, by = 24)  # daily observations
-
-## ── Scenario Definitions ──────────────────────────────────────────────────────
-
-scenarios <- list(
-  "1_No_Treatment" = list(
-    label = "Untreated BP",
-    color = "#E53935",
-    events = ev(cmt = "PRED_GUT", amt = 0, time = 0)  # placeholder
-  ),
-  "2_High_Dose_Pred" = list(
-    label = "High-dose Prednisolone (0.75 mg/kg/d taper)",
-    color = "#FF7043",
-    events = pred_dose_events(dose_mg_kg = 0.75, bw_kg = 65, taper_weeks = 4)
-  ),
-  "3_Low_Dose_Pred_Doxy" = list(
-    label = "Low-dose Pred (0.3 mg/kg) + Doxycycline 200mg/d",
-    color = "#FFA726",
-    events = pred_dose_events(dose_mg_kg = 0.30, bw_kg = 65, taper_weeks = 8) +
-             doxy_events(n_weeks = 52)
-  ),
-  "4_Dupilumab" = list(
-    label = "Dupilumab 300mg SC Q2W + Low-dose Pred",
-    color = "#42A5F5",
-    events = dup_events(n_doses = 26) +
-             pred_dose_events(dose_mg_kg = 0.25, bw_kg = 65, taper_weeks = 12)
-  ),
-  "5_Omalizumab" = list(
-    label = "Omalizumab 300mg SC Q4W + Low-dose Pred",
-    color = "#26C6DA",
-    events = oma_events(n_doses = 12) +
-             pred_dose_events(dose_mg_kg = 0.30, bw_kg = 65, taper_weeks = 8)
-  ),
-  "6_Rituximab" = list(
-    label = "Rituximab 1g IV ×2 then Q6M + Short Pred",
-    color = "#AB47BC",
-    events = ritu_events() +
-             pred_dose_events(dose_mg_kg = 0.50, bw_kg = 65, taper_weeks = 4)
-  )
-)
-
-## ── Run Simulations ──────────────────────────────────────────────────────────
-run_scenario <- function(scenario_id, scenario) {
-  out <- mod %>%
-    mrgsim_df(events = scenario$events, end = t_end, delta = 24, hmax = 1) %>%
-    mutate(
-      scenario = scenario_id,
-      label    = scenario$label,
-      time_weeks = time / (7 * 24)
-    )
-  return(out)
-}
-
-# Run all scenarios
-results <- lapply(names(scenarios), function(s) {
-  run_scenario(s, scenarios[[s]])
+  d
 })
-df_all <- bind_rows(results)
 
-## ── Plots ─────────────────────────────────────────────────────────────────────
+bp_build <- function() {
+  m <- mcode_cache("bp_v2", bp_code, quiet = TRUE)
+  m <- update(m, rtol = 1e-5, atol = 1e-6)   # checked: max change in new blisters/day < 1e-4
+  f <- file.path(bp_dir, "bp_fit.csv")
+  if (file.exists(f)) {
+    fit <- read.csv(f)
+    p <- setNames(as.list(fit$value), fit$param)
+    m <- param(m, p)
+  }
+  m
+}
+mod <- bp_build()
 
-colors_vec <- sapply(scenarios, function(x) x$color)
-names(colors_vec) <- sapply(scenarios, function(x) x$label)
+## ---------------------------------------------------------------------------
+## Dosing helpers (time in days)
+## ---------------------------------------------------------------------------
+daily_ev <- function(cmt, amts, start = 0) {
+  ## amts: vector of daily amounts from day `start`; zeros skipped
+  d <- data.frame(time = start + seq_along(amts) - 1, amt = amts)
+  d <- d[d$amt > 0, ]
+  if (!nrow(d)) return(NULL)
+  as.ev(data.frame(time = d$time, amt = d$amt, cmt = cmt, evid = 1))
+}
 
-# Map label to color
-df_all <- df_all %>%
-  mutate(color = colors_vec[label])
+## Oral prednisone/prednisolone: full dose to day `full`, then cut by `cut`
+## every `step` days to `floor` mg/kg, held to `stop` days.
+pred_schedule <- function(mgkg, wt = 65, full = 36, cut = 0.15, step = 21,
+                          floor = 0.1, stop = 365, horizon = stop) {
+  d <- numeric(horizon); dose <- mgkg
+  for (t in seq_len(horizon)) {
+    if (t > full && ((t - full) %% step == 1)) dose <- max(floor, dose * (1 - cut))
+    if (t > stop) dose <- 0
+    d[t] <- dose * wt
+  }
+  round(d / 2.5) * 2.5                       # tablets of 2.5 mg
+}
+## Linear taper: full dose to `full`, then linear to 0 at `end`
+pred_linear <- function(mgkg, wt = 65, full = 28, end = 112, horizon = end) {
+  t <- seq_len(horizon)
+  f <- ifelse(t <= full, 1, pmax(0, (end - t) / (end - full)))
+  round(mgkg * wt * f / 2.5) * 2.5
+}
+## Topical clobetasol propionate 0.05 % (g/day). Joly 2009 standard regimen:
+## g0 until 15 days after control (day 36), then 20 g/d (month 1), 10 g/d
+## (month 2), 10 g every 2 days (month 3), 10 g twice weekly (month 4),
+## 10 g weekly to month 12. Mild regimen: the same halving compressed into
+## 4 months from g0 = 10-30 g/d.
+top_schedule <- function(g0 = 40, mild = FALSE, stop = if (mild) 120 else 365, horizon = stop) {
+  t <- seq_len(horizon)
+  if (!mild) {
+    g <- ifelse(t <= 36, g0, ifelse(t <= 66, g0 / 2, ifelse(t <= 96, g0 / 4,
+         ifelse(t <= 126, g0 / 8, ifelse(t <= 156, g0 * 2 / 7 / 4, g0 / 7 / 4)))))
+  } else {
+    g <- ifelse(t <= 36, g0, ifelse(t <= 66, g0 / 2, ifelse(t <= 96, g0 / 4, g0 / 8)))
+  }
+  g[t > stop] <- 0
+  g
+}
+dox_ev  <- function(days = 364, start = 0) ev(cmt = "DOX_GUT", amt = 200, ii = 1, addl = days - 1, time = start)
+dup_ev  <- function(weeks = 52, start = 0)
+  ev(cmt = "DUP_SC", amt = 600, time = start) +
+  ev(cmt = "DUP_SC", amt = 300, ii = 14, addl = weeks / 2 - 1, time = start + 14)
+oma_ev  <- function(dose = 300, ii = 28, n = 13, start = 0) ev(cmt = "OMA_SC", amt = dose, ii = ii, addl = n - 1, time = start)
+rtx_ev  <- function(start = 0, second = TRUE)
+  if (second) ev(cmt = "RTX_C", amt = 1000, time = start) + ev(cmt = "RTX_C", amt = 1000, time = start + 14) else
+    ev(cmt = "RTX_C", amt = 1000, time = start)
 
-# Plot 1: BPDAI Activity Score over Time
-p1 <- ggplot(df_all, aes(x = time_weeks, y = BPDAI_act, color = label)) +
-  geom_line(linewidth = 1.1) +
-  scale_color_manual(values = colors_vec) +
-  labs(title = "Bullous Pemphigoid Disease Activity (BPDAI) Over 52 Weeks",
-       x = "Time (weeks)", y = "BPDAI Activity Score (0–90)",
-       color = "Treatment Scenario") +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "bottom", legend.text = element_text(size = 8)) +
-  guides(color = guide_legend(nrow = 3))
+combine_ev <- function(...) {
+  l <- Filter(Negate(is.null), list(...))
+  Reduce(`+`, l)
+}
 
-# Plot 2: Anti-BP180 IgG Antibody Titers
-p2 <- ggplot(df_all, aes(x = time_weeks, y = anti_BP180_AU * 100, color = label)) +
-  geom_line(linewidth = 1.1) +
-  scale_color_manual(values = colors_vec) +
-  labs(title = "Anti-BP180 IgG Antibody Titer",
-       x = "Time (weeks)", y = "Anti-BP180 IgG (AU/mL, normalised × 100)",
-       color = "Treatment Scenario") +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "bottom", legend.text = element_text(size = 8))
-
-# Plot 3: Itch NRS Score
-p3 <- ggplot(df_all, aes(x = time_weeks, y = Itch, color = label)) +
-  geom_line(linewidth = 1.1) +
-  scale_color_manual(values = colors_vec) +
-  ylim(0, 10) +
-  labs(title = "Itch NRS Score Over 52 Weeks",
-       x = "Time (weeks)", y = "Itch NRS (0–10)",
-       color = "Treatment Scenario") +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "bottom", legend.text = element_text(size = 8))
-
-# Plot 4: DEJ Integrity
-p4 <- ggplot(df_all, aes(x = time_weeks, y = DEJ, color = label)) +
-  geom_line(linewidth = 1.1) +
-  scale_color_manual(values = colors_vec) +
-  ylim(0, 1) +
-  labs(title = "Dermal-Epidermal Junction (DEJ) Integrity",
-       x = "Time (weeks)", y = "DEJ Integrity (0=disrupted, 1=normal)",
-       color = "Treatment Scenario") +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "bottom", legend.text = element_text(size = 8))
-
-# Plot 5: Drug PK — Prednisolone concentration
-df_pred_sc2 <- df_all %>% filter(label == scenarios[["2_High_Dose_Pred"]]$label)
-p5 <- ggplot(df_pred_sc2, aes(x = time_weeks, y = Cpred_ngml)) +
-  geom_line(color = "#FF7043", linewidth = 1.2) +
-  labs(title = "Prednisolone Plasma Concentration (Scenario 2: High-dose Taper)",
-       x = "Time (weeks)", y = "Prednisolone (ng/mL)") +
-  theme_bw(base_size = 12)
-
-# Plot 6: B Cell Dynamics under Rituximab
-df_ritu_sc <- df_all %>% filter(label == scenarios[["6_Rituximab"]]$label)
-p6_data <- df_ritu_sc %>%
-  select(time_weeks, B_NAIVE, B_ACT, LLPC) %>%
-  pivot_longer(-time_weeks, names_to = "Cell_Type", values_to = "Count")
-p6 <- ggplot(p6_data, aes(x = time_weeks, y = Count, color = Cell_Type)) +
-  geom_line(linewidth = 1.1) +
-  labs(title = "B Cell Dynamics Under Rituximab Treatment",
-       x = "Time (weeks)", y = "Cell Count (AU)",
-       color = "Cell Subset") +
-  scale_color_manual(values = c(B_NAIVE = "#42A5F5", B_ACT = "#EF5350",
-                                LLPC = "#AB47BC")) +
-  theme_bw(base_size = 12)
-
-## ── Summary Table ─────────────────────────────────────────────────────────────
-summary_table <- df_all %>%
-  group_by(label) %>%
-  summarise(
-    BPDAI_week4   = round(BPDAI_act[which.min(abs(time_weeks - 4))], 1),
-    BPDAI_week12  = round(BPDAI_act[which.min(abs(time_weeks - 12))], 1),
-    BPDAI_week52  = round(BPDAI_act[which.min(abs(time_weeks - 52))], 1),
-    Itch_week4    = round(Itch[which.min(abs(time_weeks - 4))], 1),
-    Itch_week52   = round(Itch[which.min(abs(time_weeks - 52))], 1),
-    Anti_BP180_w52 = round(anti_BP180_AU[which.min(abs(time_weeks - 52))]*100, 0),
-    Remission_rate = round(mean(in_remission[time_weeks > 12]) * 100, 0),
-    .groups = "drop"
-  ) %>%
-  rename(
-    "Treatment" = label,
-    "BPDAI Wk4"  = BPDAI_week4,
-    "BPDAI Wk12" = BPDAI_week12,
-    "BPDAI Wk52" = BPDAI_week52,
-    "Itch Wk4"   = Itch_week4,
-    "Itch Wk52"  = Itch_week52,
-    "Anti-BP180 Wk52" = Anti_BP180_w52,
-    "Remission >Wk12 (%)" = Remission_rate
+## ---------------------------------------------------------------------------
+## Virtual population (presenting BP)
+## ---------------------------------------------------------------------------
+bp_population <- function(n, seed = 1) {
+  set.seed(seed)
+  data.frame(
+    ID  = seq_len(n),
+    A0  = exp(rnorm(n, log(1.0), 0.45)),
+    G0  = exp(rnorm(n, log(110), 0.6)),
+    WE  = exp(rnorm(n, log(0.5), 0.7)),
+    EB  = exp(rnorm(n, log(0.45), 0.5)),
+    GCS = exp(rnorm(n, 0, 0.6)),
+    KAM = exp(rnorm(n, 0, 0.4)),
+    AGE = pmin(98, pmax(55, rnorm(n, 78, 9))),
+    WT  = pmin(100, pmax(40, rnorm(n, 65, 12)))
   )
+}
 
-print(summary_table)
+## ---------------------------------------------------------------------------
+## Named scenarios (single typical patient, 1 year)
+## ---------------------------------------------------------------------------
+bp_scenarios <- function(wt = 65) {
+  list(
+    "Untreated"                         = NULL,
+    "Oral prednisone 0.5 mg/kg, taper"  = daily_ev("PRED_GUT", pred_schedule(0.5, wt)),
+    "Oral prednisone 1 mg/kg, taper"    = daily_ev("PRED_GUT", pred_schedule(1.0, wt)),
+    "Clobetasol 40 g/d (Joly 2002)"     = daily_ev("TOP_SK", top_schedule(40)),
+    "Clobetasol mild 10-30 g/d (Joly 2009)" =
+      daily_ev("TOP_SK", top_schedule(30, mild = TRUE)),
+    "Doxycycline 200 mg/d (BLISTER)"    = dox_ev(),
+    "Dupilumab + OCS taper (LIBERTY-BP)" = combine_ev(dup_ev(52), daily_ev("PRED_GUT", pred_linear(0.5, wt))),
+    "Placebo + OCS taper (LIBERTY-BP)"   = daily_ev("PRED_GUT", pred_linear(0.5, wt)),
+    "Omalizumab 300 mg q4w + low OCS"    = combine_ev(oma_ev(), daily_ev("PRED_GUT", pred_linear(0.3, wt, full = 28, end = 120))),
+    "Rituximab 1 g x2 + short OCS"       = combine_ev(rtx_ev(), daily_ev("PRED_GUT", pred_linear(0.5, wt, full = 28, end = 90)))
+  )
+}
 
-## ── Save Plots ────────────────────────────────────────────────────────────────
-if (!dir.exists("plots")) dir.create("plots")
-ggsave("plots/bp_bpdai_scenarios.png",   p1, width = 10, height = 6, dpi = 150)
-ggsave("plots/bp_antibody_scenarios.png",p2, width = 10, height = 6, dpi = 150)
-ggsave("plots/bp_itch_scenarios.png",    p3, width = 10, height = 6, dpi = 150)
-ggsave("plots/bp_dej_scenarios.png",     p4, width = 10, height = 6, dpi = 150)
-ggsave("plots/bp_pk_prednisolone.png",   p5, width = 9,  height = 5, dpi = 150)
-ggsave("plots/bp_bcell_rituximab.png",   p6, width = 9,  height = 5, dpi = 150)
+run_bp <- function(events = NULL, end = 365, delta = 1, m = mod, ...) {
+  p <- list(...); if (length(p)) m <- param(m, p)
+  if (is.null(events)) mrgsim_df(m, end = end, delta = delta, obsonly = TRUE)
+  else mrgsim_df(m, events = events, end = end, delta = delta, obsonly = TRUE)
+}
 
-cat("\n=== Bullous Pemphigoid QSP Model — Simulation Complete ===\n")
-cat("Plots saved to: bullous-pemphigoid/plots/\n")
+if (sys.nframe() == 0) {
+  sc <- bp_scenarios()
+  res <- bind_rows(lapply(names(sc), function(s) run_bp(sc[[s]]) %>% mutate(scenario = s)))
+  print(res %>% filter(time %in% c(0, 21, 42, 112, 252, 365)) %>%
+          select(scenario, time, NB, BPDAI, ITCH, IGG, EOS, PDOSE, SURV) %>%
+          mutate(across(where(is.numeric), ~ round(.x, 3))) %>% as.data.frame())
+}

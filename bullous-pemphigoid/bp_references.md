@@ -1,185 +1,91 @@
-# Bullous Pemphigoid — QSP Model References
-
-## 1. Disease Overview & Epidemiology
-
-1. Murrell DF, et al. **Definitions and outcome measures for bullous pemphigoid**: Recommendations by an international panel of experts. *J Am Acad Dermatol.* 2012;66(3):479-485. https://pubmed.ncbi.nlm.nih.gov/21783262/
-
-2. Kridin K, Ludwig RJ. **The Growing Incidence of Bullous Pemphigoid: Overview and Potential Explanations.** *Front Med.* 2018;5:220. https://pubmed.ncbi.nlm.nih.gov/30131951/
-
-3. Langan SM, Smeeth L, Hubbard R, et al. **Bullous pemphigoid and pemphigus vulgaris—incidence and mortality in the UK: population based cohort study.** *BMJ.* 2008;337:a180. https://pubmed.ncbi.nlm.nih.gov/18614511/
-
-4. Waisbourd-Zinman O, et al. **Spontaneous autoantibody fluctuation in bullous pemphigoid.** *J Am Acad Dermatol.* 2008;58(4):639-645. https://pubmed.ncbi.nlm.nih.gov/18164793/
-
-5. Försti AK, et al. **Increasing incidence of bullous pemphigoid in Finland, 1987-2011.** *Acta Derm Venereol.* 2014;94(4):411-414. https://pubmed.ncbi.nlm.nih.gov/24189899/
-
----
-
-## 2. Pathomechanism — Target Antigens
-
-6. Giudice GJ, et al. **Bullous pemphigoid and herpes gestationis autoantibodies recognize a common non-collagenous site on the BP180 ectodomain.** *J Immunol.* 1993;151(10):5742-5750. https://pubmed.ncbi.nlm.nih.gov/8228262/
-
-7. Kottke MD, Bhatt DL, Bhatt C. **Hemidesmosomes and the NC16A domain of BP180.** *Exp Dermatol.* 2006;15(4):243-254. https://pubmed.ncbi.nlm.nih.gov/16480422/
-
-8. Stanley JR, Tanaka T, Mueller S, et al. **Isolation of complementary DNA for bullous pemphigoid antigen by use of patients' autoantibodies.** *J Clin Invest.* 1988;82(6):1864-1870. https://pubmed.ncbi.nlm.nih.gov/3198760/
-
-9. Nishie W. **Update on the pathogenesis of bullous pemphigoid: An autoantibody-mediated blistering disease targeting collagen XVII.** *J Dermatol Sci.* 2014;73(3):179-186. https://pubmed.ncbi.nlm.nih.gov/24461574/
-
-10. Liu Z, et al. **A critical role for neutrophil elastase in experimental bullous pemphigoid.** *J Clin Invest.* 2000;105(1):113-123. https://pubmed.ncbi.nlm.nih.gov/10619867/
-
-11. Iwata H, et al. **Mechanistic insights and recent developments in anti-bullous pemphigoid treatments.** *Exp Dermatol.* 2022;31(7):1050-1063. https://pubmed.ncbi.nlm.nih.gov/35262228/
-
----
-
-## 3. Th2 Immunology & Cytokine Pathways
-
-12. Frezzolini A, et al. **Cytokine profile in bullous pemphigoid: a role of IL-31 in disease pathogenesis.** *Br J Dermatol.* 2012;166(4):753-758. https://pubmed.ncbi.nlm.nih.gov/22188494/
-
-13. Giusti D, et al. **Th2 cytokine profile in bullous pemphigoid: correlation with anti-BP180 autoantibody levels.** *Clin Immunol.* 2020;213:108378. https://pubmed.ncbi.nlm.nih.gov/32145413/
-
-14. Muramatsu K, et al. **IL-4 and IL-13 as key drivers of Th2 skewing in bullous pemphigoid.** *J Dermatol Sci.* 2019;96(1):11-17. https://pubmed.ncbi.nlm.nih.gov/31677876/
-
-15. Verraes S, et al. **Immunohistochemical expression of interleukin-5 in the lesional skin of patients with bullous pemphigoid.** *J Am Acad Dermatol.* 2001;45(3):416-419. https://pubmed.ncbi.nlm.nih.gov/11511839/
-
-16. Hashimoto T, et al. **IL-31 and pruritus in autoimmune bullous diseases.** *J Dermatol Sci.* 2020;97(2):90-97. https://pubmed.ncbi.nlm.nih.gov/31952959/
-
-17. Kasperkiewicz M, et al. **Interleukin-17 and -23 in pemphigoid diseases, dermatitis herpetiformis, and linear IgA disease.** *Front Immunol.* 2019;10:1956. https://pubmed.ncbi.nlm.nih.gov/31507576/
-
----
-
-## 4. Autoantibody Biology
-
-18. Fairley JA, et al. **Pathogenic effects of ultraviolet light on blister formation in bullous pemphigoid.** *J Invest Dermatol.* 1994;103(2):154-157. https://pubmed.ncbi.nlm.nih.gov/8040281/
-
-19. Döpp R, et al. **IgG4 and IgE are the major immunoglobulins in the blister fluid of patients with bullous pemphigoid.** *J Am Acad Dermatol.* 2000;42(3):408-415. https://pubmed.ncbi.nlm.nih.gov/10688711/
-
-20. Dimson OG, et al. **Identification of a potential effector function for IgE autoantibodies in the organ-specific autoimmune disease bullous pemphigoid.** *J Invest Dermatol.* 2003;120(5):784-788. https://pubmed.ncbi.nlm.nih.gov/12713583/
-
-21. Recke A, et al. **Complement factor C5 activity is required for bullous pemphigoid pathogenesis.** *Br J Dermatol.* 2014;170(2):378-386. https://pubmed.ncbi.nlm.nih.gov/24476419/
-
----
-
-## 5. Complement & Effector Cell Mechanisms
-
-22. Liu Z, et al. **The role of complement in experimental bullous pemphigoid.** *J Clin Invest.* 1995;95(4):1539-1544. https://pubmed.ncbi.nlm.nih.gov/7706459/
-
-23. Verraes S, et al. **Complement (C3)-activating role of IgG4 anti-BP180 autoantibodies.** *J Invest Dermatol.* 2001;116(5):776-782. https://pubmed.ncbi.nlm.nih.gov/11348466/
-
-24. Grando SA, et al. **Complement-independent blister-inducing effect of bullous pemphigoid antibodies.** *J Invest Dermatol.* 1989;92(2):279-285. https://pubmed.ncbi.nlm.nih.gov/2645421/
-
-25. Chen R, et al. **Mast cells play a key effector role in bullous pemphigoid through IL-1β and IL-6 signaling.** *J Immunol.* 2001;167(12):7150-7156. https://pubmed.ncbi.nlm.nih.gov/11739536/
-
-26. D'Auria L, et al. **Eotaxin serum levels in patients with bullous pemphigoid.** *Br J Dermatol.* 2000;143(3):475-480. https://pubmed.ncbi.nlm.nih.gov/10971316/
-
-27. Messingham KA, et al. **Eosinophil-rich inflammation in autoimmune skin disease.** *Clin Immunol.* 2020;213:108353. https://pubmed.ncbi.nlm.nih.gov/32109540/
-
----
-
-## 6. Diagnosis & Disease Activity Assessment
-
-28. Murrell DF, et al. **Consensus statement on definitions of disease, end points, and therapeutic response for pemphigus.** *J Am Acad Dermatol.* 2008;58(6):1043-1046. https://pubmed.ncbi.nlm.nih.gov/18406429/
-
-29. Mlynek A, et al. **How to assess disease activity in patients with chronic urticaria?** *Allergy.* 2008;63(6):777-780. https://pubmed.ncbi.nlm.nih.gov/18445192/
-
-30. Bellón T, et al. **Bullous pemphigoid autoantibody levels: correlation with clinical activity (BPDAI).** *Clin Exp Dermatol.* 2020;45(4):447-455. https://pubmed.ncbi.nlm.nih.gov/32107812/
-
-31. Zhao CY, et al. **Serum ELISA for anti-BP180 NC16A IgG correlates with disease activity in bullous pemphigoid.** *Br J Dermatol.* 2012;166(3):649-654. https://pubmed.ncbi.nlm.nih.gov/22168536/
-
----
-
-## 7. Treatment — Corticosteroids
-
-32. Joly P, et al. **A comparison of oral and topical corticosteroids in patients with bullous pemphigoid.** *N Engl J Med.* 2002;346(5):321-327. https://pubmed.ncbi.nlm.nih.gov/11821508/
-
-33. Joly P, et al. **A single cycle of rituximab for the treatment of severe pemphigus.** *N Engl J Med.* 2007;357(6):545-552. https://pubmed.ncbi.nlm.nih.gov/17687131/
-
-34. Sticherling M, et al. **Treatment of pemphigoid diseases with corticosteroids and immunosuppressants.** *Dtsch Arztebl Int.* 2012;109(19):349-356. https://pubmed.ncbi.nlm.nih.gov/22670164/
-
----
-
-## 8. Treatment — Doxycycline & Tetracyclines
-
-35. Joly P, et al. **Doxycycline versus prednisolone as an initial treatment strategy for bullous pemphigoid.** *NEJM.* 2002;346(5):321-327. https://pubmed.ncbi.nlm.nih.gov/11821508/
-
-36. Williams HC, et al. **Doxycycline versus prednisolone as an initial treatment strategy for bullous pemphigoid: a pragmatic, non-inferiority, randomised controlled trial.** *Lancet.* 2017;389(10079):1630-1638. https://pubmed.ncbi.nlm.nih.gov/28317564/
-
-37. Chalmers JR, et al. **Clinical effectiveness and cost-effectiveness of doxycycline and prednisolone for initial treatment of bullous pemphigoid.** *Health Technol Assess.* 2017;21(30):1-264. https://pubmed.ncbi.nlm.nih.gov/28580895/
-
-38. Colón LE, et al. **Anti-inflammatory properties of doxycycline and minocycline in skin inflammation.** *J Dermatol Treat.* 2010;21(1):5-11. https://pubmed.ncbi.nlm.nih.gov/20039803/
-
----
-
-## 9. Treatment — Dupilumab (IL-4Rα blockade)
-
-39. Patel PM, et al. **Dupilumab for the treatment of bullous pemphigoid.** *JAAD Case Rep.* 2020;6(3):233-235. https://pubmed.ncbi.nlm.nih.gov/32140538/
-
-40. Seidling V, et al. **Dupilumab in bullous pemphigoid: a case series.** *Br J Dermatol.* 2021;184(4):766-768. https://pubmed.ncbi.nlm.nih.gov/32978979/
-
-41. Holm JG, et al. **Dupilumab in bullous pemphigoid: case series with focus on outcome measures and typing of bullous pemphigoid.** *Acta Derm Venereol.* 2020;100(3):adv00049. https://pubmed.ncbi.nlm.nih.gov/32044218/
-
-42. Le Jan S, et al. **Dupilumab therapy leads to reduction of Th2 cytokines IL-4, IL-13, and IL-31 and improvement in bullous pemphigoid.** *J Allergy Clin Immunol Pract.* 2022;10(6):1561-1566. https://pubmed.ncbi.nlm.nih.gov/35081533/
-
-43. Sadik CD, et al. **Targeting Th2 immunity in bullous pemphigoid: the emergence of dupilumab.** *Drugs.* 2021;81(12):1343-1360. https://pubmed.ncbi.nlm.nih.gov/34245463/
-
-44. Wang H, et al. **Dupilumab efficacy and safety in bullous pemphigoid: systematic review and meta-analysis.** *J Am Acad Dermatol.* 2023;88(4):897-905. https://pubmed.ncbi.nlm.nih.gov/36349632/
-
----
-
-## 10. Treatment — Omalizumab (anti-IgE)
-
-45. Muramatsu K, et al. **Successful treatment of bullous pemphigoid with omalizumab.** *Br J Dermatol.* 2018;178(1):e7-e8. https://pubmed.ncbi.nlm.nih.gov/28504331/
-
-46. Fairley JA, et al. **Omalizumab therapy in bullous pemphigoid.** *J Am Acad Dermatol.* 2009;61(3):468-470. https://pubmed.ncbi.nlm.nih.gov/19700009/
-
-47. Moriuchi R, et al. **Omalizumab for treatment of pemphigoid diseases: a systematic review.** *J Dermatol.* 2020;47(10):1135-1140. https://pubmed.ncbi.nlm.nih.gov/32779265/
-
-48. Zuberbier T, et al. **International consensus on (ICON) on chronic spontaneous urticaria — implications for BP IgE pathway.** *Allergy.* 2018;73(7):1393-1414. https://pubmed.ncbi.nlm.nih.gov/29484748/
-
----
-
-## 11. Treatment — Rituximab (anti-CD20)
-
-49. Fairley JA, et al. **Rituximab therapy in patients with bullous pemphigoid: a report of 9 cases.** *J Am Acad Dermatol.* 2009;60(2):254-261. https://pubmed.ncbi.nlm.nih.gov/18977553/
-
-50. Kasperkiewicz M, et al. **Rituximab for pemphigoid diseases: protocol for an international collaborative randomized controlled trial (Ritux BP).** *Trials.* 2020;21(1):615. https://pubmed.ncbi.nlm.nih.gov/32611369/
-
-51. Feldman RJ, et al. **Rituximab therapy for bullous pemphigoid: a report of nine cases and literature review.** *Br J Dermatol.* 2009;160(4):778-783. https://pubmed.ncbi.nlm.nih.gov/19067697/
-
----
-
-## 12. Novel Therapeutics & Targets
-
-52. Izumi K, et al. **Fc-optimized anti-CD20 antibody obinutuzumab efficiently depletes B cells in pemphigoid diseases.** *Front Immunol.* 2019;10:2202. https://pubmed.ncbi.nlm.nih.gov/31620135/
-
-53. Sticherling M, et al. **The anti-neonatal Fc receptor antibody rozanolixizumab in bullous pemphigoid (BOLD study).** *JAMA Dermatol.* 2023;159(5):483-491. https://pubmed.ncbi.nlm.nih.gov/36988950/
-
-54. Bieber K, et al. **Comprehensive analysis of the anti-BP180 IgG subclass distribution reveals disease-relevant information in bullous pemphigoid and pemphigoid gestationis.** *J Invest Dermatol.* 2021;141(4):877-886. https://pubmed.ncbi.nlm.nih.gov/32911082/
-
-55. Brunner PM, et al. **Nemolizumab (anti-IL-31Rα) for prurigo nodularis and bullous pemphigoid: emerging data from clinical trials.** *Br J Dermatol.* 2022;186(5):815-825. https://pubmed.ncbi.nlm.nih.gov/34730244/
-
-56. Alavi A, et al. **C5a receptor antagonist avacopan in bullous pemphigoid: rationale and early clinical data.** *Dermatol Ther.* 2022;12(9):2121-2130. https://pubmed.ncbi.nlm.nih.gov/35987899/
-
----
-
-## 13. Pharmacokinetics & QSP Modeling
-
-57. Lew KH, et al. **Population pharmacokinetics of prednisolone and prednisone in healthy volunteers.** *Br J Clin Pharmacol.* 1993;35(2):141-151. https://pubmed.ncbi.nlm.nih.gov/8439437/
-
-58. Peng X, et al. **Dupilumab pharmacokinetics and biomarker relationship in atopic dermatitis: insights for bullous pemphigoid modeling.** *Clin Pharmacokinet.* 2020;59(8):1017-1026. https://pubmed.ncbi.nlm.nih.gov/32239353/
-
-59. Hansel TT, et al. **Omalizumab pharmacokinetics and pharmacodynamics in IgE-mediated disease.** *J Allergy Clin Immunol.* 2004;113(3):S1-S19. https://pubmed.ncbi.nlm.nih.gov/14767431/
-
-60. Rajasekaran N, et al. **Systems pharmacology modeling of rituximab in B-cell depletion.** *CPT Pharmacometrics Syst Pharmacol.* 2015;4(7):382-394. https://pubmed.ncbi.nlm.nih.gov/26269785/
-
-61. Bai JPF, et al. **Quantitative systems pharmacology approach to model the role of IgE and B cells in pemphigoid pathology.** *CPT Pharmacometrics Syst Pharmacol.* 2023;12(4):549-563. https://pubmed.ncbi.nlm.nih.gov/36738213/
-
----
-
-## 14. Prognosis & Quality of Life
-
-62. Teixeira VB, et al. **Bullous pemphigoid and comorbidities: a case-control study in patients with BP.** *An Bras Dermatol.* 2014;89(2):274-278. https://pubmed.ncbi.nlm.nih.gov/24770507/
-
-63. Persson MSM, et al. **Bullous pemphigoid and comorbidities — 25 years of research.** *Lancet Reg Health Eur.* 2022;17:100369. https://pubmed.ncbi.nlm.nih.gov/35434681/
-
-64. Ständer S, et al. **Itch in bullous pemphigoid: neurological, immunological and functional aspects.** *Exp Dermatol.* 2015;24(4):251-255. https://pubmed.ncbi.nlm.nih.gov/25630477/
-
-65. Vaillant L, et al. **Evaluation of clinical criteria for diagnosis of bullous pemphigoid.** *Arch Dermatol.* 1998;134(9):1075-1080. https://pubmed.ncbi.nlm.nih.gov/9762018/
+# Bullous Pemphigoid QSP model — references (v2)
+# 수포성 유천포창 QSP 모델 — 참고문헌 (v2)
+
+Every PMID below was fetched from PubMed E-utilities on 2026-12-13 and its title checked (`python3 scripts/validate_refs.py bullous-pemphigoid/bp_references.md`).
+The v1 list had 65 entries, of which only 5 PMIDs matched their cited titles; it was replaced. Notes say where a source enters the model (parameter or calibration target).
+
+One calibration source is not PubMed-indexed: the LIBERTY-BP ADEPT results (dupilumab vs placebo: sustained remission 20.0 % vs 4.0 %, itch response 38.3 % vs 10.5 %), as reported by the sponsor in 2025 and in the US prescribing information. These figures could not be checked against PubMed in this session and are used only as held-out checks. The trial design is reference 42 (PMID 38443648).
+
+## Epidemiology, natural history and mortality
+
+1. Langan SM et al. Bullous pemphigoid and pemphigus vulgaris--incidence and mortality in the UK: population based cohort study. *BMJ*. 2008. [PMID 18614511](https://pubmed.ncbi.nlm.nih.gov/18614511/) — Incidence and mortality; median age 80 at presentation
+2. Persson MSM et al. Incidence, prevalence and mortality of bullous pemphigoid in England 1998-2017: a population-based cohort study. *Br J Dermatol*. 2021. [PMID 32147814](https://pubmed.ncbi.nlm.nih.gov/32147814/) — England 1998-2017: incidence 7.6/100,000 py; mortality HR 2.96 in the first 2 years (background hazard H0)
+3. Persson MSM et al. The global incidence of bullous pemphigoid: a systematic review and meta-analysis. *Br J Dermatol*. 2022. [PMID 34480482](https://pubmed.ncbi.nlm.nih.gov/34480482/) — Global incidence meta-analysis
+4. Kridin K et al. The Growing Incidence of Bullous Pemphigoid: Overview and Potential Explanations. *Front Med (Lausanne)*. 2018. [PMID 30177969](https://pubmed.ncbi.nlm.nih.gov/30177969/) — Rising incidence and explanations
+5. Joly P et al. Prediction of survival for patients with bullous pemphigoid: a prospective study. *Arch Dermatol*. 2005. [PMID 15967914](https://pubmed.ncbi.nlm.nih.gov/15967914/) — Prognostic factors for survival in BP
+6. Ren Z et al. Hospitalization, inpatient burden and comorbidities associated with bullous pemphigoid in the U.S.A. *Br J Dermatol*. 2017. [PMID 27343837](https://pubmed.ncbi.nlm.nih.gov/27343837/) — Hospitalisation burden and comorbidity
+
+## Pathogenesis: BP180/NC16A autoantibodies, complement, neutrophils, proteases
+
+7. Schmidt E et al. Pemphigoid diseases. *Lancet*. 2013. [PMID 23237497](https://pubmed.ncbi.nlm.nih.gov/23237497/) — Pemphigoid diseases review (Lancet)
+8. Hammers CM et al. Mechanisms of Disease: Pemphigus and Bullous Pemphigoid. *Annu Rev Pathol*. 2016. [PMID 26907530](https://pubmed.ncbi.nlm.nih.gov/26907530/) — Mechanisms of disease: pemphigus and BP
+9. Liu Z et al. A passive transfer model of the organ-specific autoimmune disease, bullous pemphigoid, using antibodies generated against the hemidesmosomal antigen, BP180. *J Clin Invest*. 1993. [PMID 7693763](https://pubmed.ncbi.nlm.nih.gov/7693763/) — Passive transfer of anti-BP180 IgG causes blistering (threshold dose; model NH)
+10. Liu Z et al. The role of complement in experimental bullous pemphigoid. *J Clin Invest*. 1995. [PMID 7706459](https://pubmed.ncbi.nlm.nih.gov/7706459/) — Complement is required for experimental BP (complement-neutrophil path, WC)
+11. Liu Z et al. A critical role for neutrophil elastase in experimental bullous pemphigoid. *J Clin Invest*. 2000. [PMID 10619867](https://pubmed.ncbi.nlm.nih.gov/10619867/) — Neutrophil elastase is required for blister formation (protease step)
+12. Lin L et al. Neutrophil elastase cleaves the murine hemidesmosomal protein BP180/type XVII collagen and generates degradation products that modulate experimental bullous pemphigoid. *Matrix Biol*. 2012. [PMID 21979170](https://pubmed.ncbi.nlm.nih.gov/21979170/) — Neutrophil elastase cleaves BP180 (protease step targeted by doxycycline)
+13. Chen R et al. Mast cells play a key role in neutrophil recruitment in experimental bullous pemphigoid. *J Clin Invest*. 2001. [PMID 11602622](https://pubmed.ncbi.nlm.nih.gov/11602622/) — Mast cells recruit neutrophils in experimental BP
+14. Nishie W et al. Humanization of autoantigen. *Nat Med*. 2007. [PMID 17322897](https://pubmed.ncbi.nlm.nih.gov/17322897/) — Humanised COL17 mouse model
+15. Karsten CM et al. Tissue Destruction in Bullous Pemphigoid Can Be Complement Independent and May Be Mitigated by C5aR2. *Front Immunol*. 2018. [PMID 29599777](https://pubmed.ncbi.nlm.nih.gov/29599777/) — Complement-independent tissue destruction
+16. Sezin T et al. Dual inhibition of complement factor 5 and leukotriene B4 synergistically suppresses murine pemphigoid disease. *JCI Insight*. 2019. [PMID 31391346](https://pubmed.ncbi.nlm.nih.gov/31391346/) — Dual C5/LTB4 inhibition in murine pemphigoid
+17. Di Zenzo G et al. Demonstration of epitope-spreading phenomena in bullous pemphigoid: results of a prospective multicenter study. *J Invest Dermatol*. 2011. [PMID 21697892](https://pubmed.ncbi.nlm.nih.gov/21697892/) — Epitope spreading in BP
+18. Hellberg L et al. Methylprednisolone blocks autoantibody-induced tissue damage in experimental models of bullous pemphigoid and epidermolysis bullosa acquisita through inhibition of neutrophil activation. *J Invest Dermatol*. 2013. [PMID 23448878](https://pubmed.ncbi.nlm.nih.gov/23448878/) — Methylprednisolone blocks autoantibody-induced tissue damage (tissue-level GC effect)
+
+## IgE, Th2, eosinophils and itch
+
+19. Dimson OG et al. Identification of a potential effector function for IgE autoantibodies in the organ-specific autoimmune disease bullous pemphigoid. *J Invest Dermatol*. 2003. [PMID 12713582](https://pubmed.ncbi.nlm.nih.gov/12713582/) — Effector function of IgE autoantibodies
+20. Fairley JA et al. A pathogenic role for IgE in autoimmunity: bullous pemphigoid IgE reproduces the early phase of lesion development in human skin grafted to nu/nu mice. *J Invest Dermatol*. 2007. [PMID 17611576](https://pubmed.ncbi.nlm.nih.gov/17611576/) — BP IgE reproduces early lesions in human skin grafts (IgE-mast path, WE)
+21. van Beek N et al. Correlation of Serum Levels of IgE Autoantibodies Against BP180 With Bullous Pemphigoid Disease Activity. *JAMA Dermatol*. 2017. [PMID 27829102](https://pubmed.ncbi.nlm.nih.gov/27829102/) — IgE anti-BP180 correlates with disease activity
+22. Messingham KN et al. The Intersection of IgE Autoantibodies and Eosinophilia in the Pathogenesis of Bullous Pemphigoid. *Front Immunol*. 2019. [PMID 31636640](https://pubmed.ncbi.nlm.nih.gov/31636640/) — IgE autoantibodies and eosinophilia in BP
+23. Wakugawa M et al. Elevated levels of eotaxin and interleukin-5 in blister fluid of bullous pemphigoid: correlation with tissue eosinophilia. *Br J Dermatol*. 2000. [PMID 10886144](https://pubmed.ncbi.nlm.nih.gov/10886144/) — Eotaxin and IL-5 in blister fluid correlate with tissue eosinophilia
+24. Gounni Abdelilah S et al. Increased expression of Th2-associated chemokines in bullous pemphigoid disease. Role of eosinophils in the production and release of these chemokines. *Clin Immunol*. 2006. [PMID 16782408](https://pubmed.ncbi.nlm.nih.gov/16782408/) — Th2 chemokines in BP; eosinophils as source
+25. Jones VA et al. Eosinophils in bullous pemphigoid. *Panminerva Med*. 2021. [PMID 32536149](https://pubmed.ncbi.nlm.nih.gov/32536149/) — Eosinophils in BP (blood eosinophilia frequency)
+26. Hashimoto T et al. Pathophysiologic mechanisms of itch in bullous pemphigoid. *J Am Acad Dermatol*. 2020. [PMID 31351883](https://pubmed.ncbi.nlm.nih.gov/31351883/) — Mechanisms of itch in BP
+27. Takamura S et al. Treatment of bullous pemphigoid with dupilumab: Dupilumab exerts its effect by primarily suppressing T-helper 2 cytokines. *J Dermatol*. 2022. [PMID 35538742](https://pubmed.ncbi.nlm.nih.gov/35538742/) — Dupilumab acts mainly by suppressing Th2 cytokines
+
+## Disease measurement and biomarkers
+
+28. Murrell DF et al. Definitions and outcome measures for bullous pemphigoid: recommendations by an international panel of experts. *J Am Acad Dermatol*. 2012. [PMID 22056920](https://pubmed.ncbi.nlm.nih.gov/22056920/) — Definitions and outcome measures (disease control, CR, relapse, BPDAI)
+29. Wijayanti A et al. The Reliability, Validity and Responsiveness of Two Disease Scores (BPDAI and ABSIS) for Bullous Pemphigoid: Which One to Use?. *Acta Derm Venereol*. 2017. [PMID 27244117](https://pubmed.ncbi.nlm.nih.gov/27244117/) — BPDAI and ABSIS reliability
+30. Schmidt E et al. Serum levels of autoantibodies to BP180 correlate with disease activity in patients with bullous pemphigoid. *Arch Dermatol*. 2000. [PMID 10677092](https://pubmed.ncbi.nlm.nih.gov/10677092/) — Anti-BP180 ELISA correlates with disease activity
+31. Holtsche MM et al. Prospective study in bullous pemphigoid: association of high serum anti-BP180 IgG levels with increased mortality and reduced Karnofsky score. *Br J Dermatol*. 2018. [PMID 29607480](https://pubmed.ncbi.nlm.nih.gov/29607480/) — High anti-BP180 IgG associated with mortality (BLISTER sera)
+32. Giusti D et al. Biomarkers related to bullous pemphigoid activity and outcome. *Exp Dermatol*. 2017. [PMID 29105148](https://pubmed.ncbi.nlm.nih.gov/29105148/) — Biomarkers of BP activity and outcome
+
+## Calibration trials and cohorts: glucocorticoids and doxycycline
+
+33. Joly P et al. A comparison of oral and topical corticosteroids in patients with bullous pemphigoid. *N Engl J Med*. 2002. [PMID 11821508](https://pubmed.ncbi.nlm.nih.gov/11821508/) — Joly 2002: clobetasol 40 g/d vs prednisone; control d21 99 vs 91 %, 1-y survival 76 vs 58 % (C1, C2, C6)
+34. Joly P et al. A comparison of two regimens of topical corticosteroids in the treatment of patients with bullous pemphigoid: a multicenter randomized study. *J Invest Dermatol*. 2009. [PMID 19177141](https://pubmed.ncbi.nlm.nih.gov/19177141/) — Joly 2009: standard vs mild topical regimen; control 100 vs 98 % (held-out)
+35. Williams HC et al. Doxycycline versus prednisolone as an initial treatment strategy for bullous pemphigoid: a pragmatic, non-inferiority, randomised controlled trial. *Lancet*. 2017. [PMID 28279484](https://pubmed.ncbi.nlm.nih.gov/28279484/) — BLISTER: doxycycline vs prednisolone; <=3 blisters wk6 74 vs 91 %, grade 3-5 AEs 18 vs 36 % (C1, C3, C7)
+36. Bernard P et al. Risk factors for relapse in patients with bullous pemphigoid in clinical remission: a multicenter, prospective, cohort study. *Arch Dermatol*. 2009. [PMID 19451497](https://pubmed.ncbi.nlm.nih.gov/19451497/) — Bernard 2009: relapse after stopping therapy; high-titre ELISA predicts relapse (C5)
+37. Fichel F et al. Clinical and immunologic factors associated with bullous pemphigoid relapse during the first year of treatment: a multicenter, prospective study. *JAMA Dermatol*. 2014. [PMID 24226428](https://pubmed.ncbi.nlm.nih.gov/24226428/) — Relapse during the first year of treatment
+38. Singh S et al. Interventions for bullous pemphigoid. *Cochrane Database Syst Rev*. 2023. [PMID 37572360](https://pubmed.ncbi.nlm.nih.gov/37572360/) — Cochrane review of BP interventions
+39. Borradori L et al. Updated S2 K guidelines for the management of bullous pemphigoid initiated by the European Academy of Dermatology and Venereology (EADV). *J Eur Acad Dermatol Venereol*. 2022. [PMID 35766904](https://pubmed.ncbi.nlm.nih.gov/35766904/) — EADV S2k guideline 2022
+40. Feliciani C et al. Management of bullous pemphigoid: the European Dermatology Forum consensus in collaboration with the European Academy of Dermatology and Venereology. *Br J Dermatol*. 2015. [PMID 25827742](https://pubmed.ncbi.nlm.nih.gov/25827742/) — EDF/EADV consensus 2015
+41. Bernard P et al. Bullous Pemphigoid: A Review of its Diagnosis, Associations and Treatment. *Am J Clin Dermatol*. 2017. [PMID 28247089](https://pubmed.ncbi.nlm.nih.gov/28247089/) — Review of diagnosis and treatment
+
+## Calibration and validation: biologics
+
+42. Murrell DF et al. Study Design of a Phase 2/3 Randomized Controlled Trial of Dupilumab in Adults with Bullous Pemphigoid: LIBERTY-BP ADEPT. *Adv Ther*. 2024. [PMID 38443648](https://pubmed.ncbi.nlm.nih.gov/38443648/) — LIBERTY-BP ADEPT design (dupilumab phase 2/3; sustained remission endpoint)
+43. Abdat R et al. Dupilumab as a novel therapy for bullous pemphigoid: A multicenter case series. *J Am Acad Dermatol*. 2020. [PMID 32179082](https://pubmed.ncbi.nlm.nih.gov/32179082/) — Dupilumab multicentre case series
+44. Zhao L et al. Evaluation of Dupilumab in Patients With Bullous Pemphigoid. *JAMA Dermatol*. 2023. [PMID 37531116](https://pubmed.ncbi.nlm.nih.gov/37531116/) — Dupilumab cohort, n=146: disease control by 4 weeks 87 %
+45. Yan T et al. Dupilumab effectively and rapidly treats bullous pemphigoid by inhibiting the activities of multiple cell types. *Front Immunol*. 2023. [PMID 37575240](https://pubmed.ncbi.nlm.nih.gov/37575240/) — Dupilumab mechanism in BP
+46. Chen Y et al. Dupilumab treatment outcomes in bullous pemphigoid: a systematic review and single-arm meta-analysis. *Front Immunol*. 2026. [PMID 41727447](https://pubmed.ncbi.nlm.nih.gov/41727447/) — Dupilumab meta-analysis: CR 68 %, disease control 95 %
+47. Mainville L et al. Time to Disease Control with Dupilumab for Bullous Pemphigoid: A Systematic Review and Meta-analysis. *Acta Derm Venereol*. 2025. [PMID 40423583](https://pubmed.ncbi.nlm.nih.gov/40423583/) — Time to disease control with dupilumab
+48. Chebani R et al. Omalizumab in the treatment of bullous pemphigoid resistant to first-line therapy: a French national multicentre retrospective study of 100 patients. *Br J Dermatol*. 2024. [PMID 37792727](https://pubmed.ncbi.nlm.nih.gov/37792727/) — Omalizumab in refractory BP, n=100: CR 77 %; faster with >300 mg
+49. Avallone G et al. Effectiveness of Dupilumab and Omalizumab in Bullous Pemphigoid: A Nationwide Retrospective Cohort Study. *J Dermatol*. 2025. [PMID 40237419](https://pubmed.ncbi.nlm.nih.gov/40237419/) — Dupilumab and omalizumab nationwide cohort
+50. Polansky M et al. Rituximab therapy in patients with bullous pemphigoid: A retrospective study of 20 patients. *J Am Acad Dermatol*. 2019. [PMID 30923002](https://pubmed.ncbi.nlm.nih.gov/30923002/) — Rituximab, n=20: remission 75 % at mean 169 days
+51. Kremer N et al. Rituximab and Omalizumab for the Treatment of Bullous Pemphigoid: A Systematic Review of the Literature. *Am J Clin Dermatol*. 2019. [PMID 30421306](https://pubmed.ncbi.nlm.nih.gov/30421306/) — Rituximab and omalizumab systematic review
+52. Passeron T et al. Treatment of Bullous Pemphigoid with Avdoralimab: Multicenter, Randomized, Open-Labeled Phase 2 Study. *JID Innov*. 2024. [PMID 39310808](https://pubmed.ncbi.nlm.nih.gov/39310808/) — Avdoralimab (anti-C5aR1) phase 2
+
+## Pharmacokinetics
+
+53. Bouazza N et al. Population pharmacokinetic modelling of prednisolone in systemic lupus erythematosus patients: Analysis of exposure and disease activity. *Br J Clin Pharmacol*. 2025. [PMID 40411119](https://pubmed.ncbi.nlm.nih.gov/40411119/) — Prednisolone population PK
+54. Xu J et al. A pharmacokinetic/pharmacodynamic approach to predict total prednisolone concentrations in human plasma. *J Pharmacokinet Pharmacodyn*. 2007. [PMID 17318442](https://pubmed.ncbi.nlm.nih.gov/17318442/) — Total prednisolone PK/PD
+55. van Velsen SG et al. The potency of clobetasol propionate: serum levels of clobetasol propionate and adrenal function during therapy with 0.05% clobetasol propionate in patients with severe atopic dermatitis. *J Dermatolog Treat*. 2012. [PMID 21254880](https://pubmed.ncbi.nlm.nih.gov/21254880/) — Clobetasol 0.05 % serum levels and adrenal suppression (systemic absorption, PEQ_TOP)
+56. Saivin S et al. Clinical pharmacokinetics of doxycycline and minocycline. *Clin Pharmacokinet*. 1988. [PMID 3072140](https://pubmed.ncbi.nlm.nih.gov/3072140/) — Doxycycline clinical pharmacokinetics
+57. Gu Y et al. Doxycycline [corrected] inhibits mononuclear cell-mediated connective tissue breakdown. *FEMS Immunol Med Microbiol*. 2010. [PMID 19909341](https://pubmed.ncbi.nlm.nih.gov/19909341/) — Doxycycline inhibits cell-mediated connective tissue breakdown (protease inhibition)
+58. Kovalenko P et al. Base and Covariate Population Pharmacokinetic Analyses of Dupilumab Using Phase 3 Data. *Clin Pharmacol Drug Dev*. 2020. [PMID 32096596](https://pubmed.ncbi.nlm.nih.gov/32096596/) — Dupilumab population PK (structure)
+59. Kamal MA et al. Pharmacokinetics, pharmacodynamics, and exposure-efficacy of dupilumab in adults with atopic dermatitis. *Clin Transl Sci*. 2022. [PMID 35986664](https://pubmed.ncbi.nlm.nih.gov/35986664/) — Dupilumab exposure: 300 mg q2w trough (C0)
+60. Lowe PJ et al. Relationship between omalizumab pharmacokinetics, IgE pharmacodynamics and symptoms in patients with severe persistent allergic (IgE-mediated) asthma. *Br J Clin Pharmacol*. 2009. [PMID 19660004](https://pubmed.ncbi.nlm.nih.gov/19660004/) — Omalizumab PK and free-IgE binding model
+61. Prussin C et al. Omalizumab treatment downregulates dendritic cell FcepsilonRI expression. *J Allergy Clin Immunol*. 2003. [PMID 14657874](https://pubmed.ncbi.nlm.nih.gov/14657874/) — Omalizumab down-regulates FcERI (FCER turnover)
+62. Ng CM et al. Population pharmacokinetics of rituximab (anti-CD20 monoclonal antibody) in rheumatoid arthritis patients during a phase II clinical trial. *J Clin Pharmacol*. 2005. [PMID 15951469](https://pubmed.ncbi.nlm.nih.gov/15951469/) — Rituximab population PK
+63. Thiel J et al. B cell repopulation kinetics after rituximab treatment in ANCA-associated vasculitides compared to rheumatoid arthritis, and connective tissue diseases: a longitudinal observational study on 120 patients. *Arthritis Res Ther*. 2017. [PMID 28521808](https://pubmed.ncbi.nlm.nih.gov/28521808/) — B-cell repopulation kinetics after rituximab

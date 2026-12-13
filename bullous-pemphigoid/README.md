@@ -19,46 +19,53 @@
 | 장기지속 형질세포 | 골수 LLPC → 지속적 자가항체 생성 | 재발 및 불완전 관해 |
 
 ## 주요 약물 표적 (Drug Targets)
-- **프레드니솔론 (고용량 taper)**: 광범위 항염 → 급속 수포 억제 — 표준 1차 치료 (BLISTER 시험)
-- **저용량 프레드니솔론+독시사이클린**: MMP 억제, 항염 — 고령 환자 코르티코스테로이드 절약
+- **프레드니솔론 (0.5–1 mg/kg/d, 감량)**: 광범위 항염 → 급속 수포 억제 (Joly 2002, BLISTER)
+- **독시사이클린 200 mg/d**: MMP-9·호중구 엘라스타제 억제 — 스테로이드 절약 (BLISTER: 74 % vs 91 %, 중증 이상반응 18 % vs 36 %)
 - **두필루맙 (항-IL-4Rα)**: IL-4/IL-13 차단 → Th2·IgE 감소 — 생물학제제 옵션 (여러 사례 보고)
+- **국소 클로베타솔 (40 g/d 또는 10–30 g/d)**: 1차 표준 치료 (Joly 2002, 2009)
 - **오말리주맙 (항-IgE)**: 유리 IgE 중화 → 비만세포·호산구 활성화 억제 — IgE 고가 BP
 - **리툭시맙 (항-CD20)**: B세포·형질세포 고갈 → 자가항체 감소 — 난치성/재발성 BP
+
+## 검증 상태 (Validation status, 2026-12-13)
+v1은 컴파일되지 않았고, 패치하면 치료하지 않아도 1년 안에 저절로 낫는 모델이었습니다. v2로 재구축했습니다 — 상세: [bp_validation_report.md](bp_validation_report.md).
+v1 did not compile and, once patched, cured itself without treatment. v2 is a rebuild: **38/54 checks** pass on unseen virtual patients (PK 10/10, fitted 8/9, held-out 8/21, falsifiers 5/5); references 63/63 PMID-verified; Shiny 85/85 outputs.
 
 ## 모델 구성 파일 (Model Files)
 | 파일 | 설명 |
 |------|------|
-| [bp_qsp_model.dot](bp_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 162 노드 / 13 클러스터) |
-| [bp_qsp_model.svg](bp_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [bp_qsp_model.png](bp_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [bp_mrgsolve_model.R](bp_mrgsolve_model.R) | mrgsolve ODE 모델 (약 23 구획 / 6개 치료 시나리오) |
-| [bp_shiny_app.R](bp_shiny_app.R) | Shiny 대시보드 |
-| [bp_references.md](bp_references.md) | 참고문헌 (약 65편, PubMed 링크) |
+| [bp_qsp_model.dot](bp_qsp_model.dot) / [.svg](bp_qsp_model.svg) / [.png](bp_qsp_model.png) | 기계론적 지도 (169 노드 / 14 클러스터, v2 ODE 클러스터 포함) |
+| [bp_mrgsolve_model.R](bp_mrgsolve_model.R) | mrgsolve ODE 모델 v2 (30 상태, 일 단위; 10개 시나리오, 가상 집단) |
+| [bp_trials.R](bp_trials.R) | 가상 임상시험: Joly 2002/2009, BLISTER, Bernard 2009, LIBERTY-BP, 난치성 BP의 오말리주맙·리툭시맙 |
+| [bp_fit.R](bp_fit.R) · [bp_fit.csv](bp_fit.csv) | 9개 파라미터 보정 (C0–C7) |
+| [bp_validation.R](bp_validation.R) · [bp_calibration.csv](bp_calibration.csv) | 54개 검증 항목 |
+| [bp_shiny_app.R](bp_shiny_app.R) · [bp_shiny_test.R](bp_shiny_test.R) | Shiny 대시보드 (9개 탭) 및 testServer 검사 |
+| [bp_references.md](bp_references.md) | 참고문헌 63편 (모두 PubMed 확인) |
 
-## mrgsolve 모델 (ODE Model)
-- **구획 구조**: 약물 PK(프레드니솔론 3구획, 두필루맙 SC 2구획, 오말리주맙 SC 2구획, 리툭시맙, 독시사이클린 2구획), 면역 PD(B세포 naïve/활성/기억/SLPC/LLPC, Th2, 항-BP180 IgG/IgE, 혈액 호산구, 피부 호산구, 비만세포, 보체 C5a, DEJ 완전성)
-- **주요 치료 시나리오**: ① 비치료, ② 고용량 프레드니솔론 감량, ③ 저용량 프레드니솔론+독시사이클린, ④ 두필루맙+저용량 프레드니솔론, ⑤ 오말리주맙+저용량 프레드니솔론, ⑥ 리툭시맙 1g×2+단기 스테로이드
-- **보정/근거**: BLISTER 시험(독시사이클린), MVP(베르탈리주맙) 등 주요 BP 임상시험 및 항체 역가·BPDAI 점수 데이터 참고
+## mrgsolve 모델 v2 (ODE Model)
+- **약동학 (13)**: 프레드니솔론(경구, 유전체 효과 구획), 클로베타솔 국소(피부 저장소 + 전신 흡수), 독시사이클린, 두필루맙(2구획 + 표적 매개 소실), 오말리주맙(유리 IgE 결합, 비만세포 FcεRI 결합 IgE), 리툭시맙(2구획, CD20 B세포 제거)
+- **질환 (17)**: 자가면역 설정점(관용 회복으로 감소) → 자가반응 구동력(스테로이드가 억제, 중단 시 재확장) → Th2(IL-4/IL-13) · CD20 B세포 · 형질모세포 · 장수명 형질세포 → 항-BP180 IgG(U/mL)·IgE → 혈중 호산구 → 병변 염증(보체–호중구, IgE–비만세포, 호산구 경로) → 신규 수포/일(Hill 4, 독시사이클린 단백분해효소 억제) · BPDAI 미란/수포 · 두드러기 · 가려움 NRS · 누적 스테로이드 · 사망·중증 이상반응 위험
+- **보정**: Joly 2002 (질환 조절 91/99 %, 1년 생존 58/76 %), BLISTER (≤3 수포 91/74 %, 중증 이상반응 36/18 %), Bernard 2009 (중단 후 재발 47 %), 두필루맙 트로프 73 mg/L
+- **기록된 한계**: 재발 시점이 너무 빠름(0.2 vs 3.2개월), 오말리주맙 효과 과소, 가려움 반응 과대 — 보고서 §4
 
 ## Shiny 대시보드 (Dashboard)
-환자 프로파일(연령·기저 IgE·호산구·BPDAI), 약동학(각 약물 혈장 농도), 면역 PD 탭(B세포 분획·IgG/IgE 항체 역가·호산구), 피부 손상 탭(DEJ 완전성·수포 형성·BPDAI), 치료 시나리오 비교(6개), 재발 예측 바이오마커 탭으로 구성됩니다.
+환자 프로파일 · 약동학 · 면역 PD · 임상 엔드포인트 · 시나리오 비교 · 바이오마커 · 안전성/생존 · 가상 임상시험 · 보정 결과의 9개 탭. 모델 파일을 직접 `source`합니다.
 
 ## 실행 방법 (Usage)
 ```r
-library(mrgsolve)
-mod <- mread("bp_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
+setwd("bullous-pemphigoid")
+source("bp_mrgsolve_model.R")                  # mod, dosing helpers, bp_scenarios()
+out <- run_bp(bp_scenarios()[["Oral prednisone 0.5 mg/kg, taper"]], end = 365)
+source("bp_trials.R"); trial_blister(200)      # virtual BLISTER trial
 shiny::runApp("bp_shiny_app.R")
 ```
 ```bash
-# 기계론적 지도 렌더링
-dot -Tsvg bp_qsp_model.dot -o bp_qsp_model.svg
+Rscript bp_fit.R > bp_fit_output.txt          # ~7 min (4 cores)
+Rscript bp_validation.R > bp_validation_output.txt
+dot -Tsvg bp_qsp_model.dot -o bp_qsp_model.svg && dot -Tpng -Gdpi=150 bp_qsp_model.dot -o bp_qsp_model.png
 ```
 
 ## 참고문헌 (References)
-자세한 인용은 [bp_references.md](bp_references.md) 참조 (약 65편).
+자세한 인용은 [bp_references.md](bp_references.md) 참조 (63편, PMID 확인).
 
 ---
 *본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*
