@@ -38,9 +38,10 @@
    Axis C is why this map exists. It is the mechanistic explanation for the
    single most reproducible result in cachexia drug development:
 
-       anamorelin (ROMANA 1/2) and enobosarm (POWER 1/2) BOTH met their
-       lean-body-mass endpoints and BOTH missed their function endpoints
-       (handgrip strength, stair-climb power).
+       anamorelin (ROMANA 1/2) met its lean-body-mass co-primary endpoint
+       and missed its handgrip co-primary (Temel 2016); enobosarm raised
+       lean body mass in phase 2 (Dobs 2013). (v1.1 note: the phase 3
+       POWER results have no peer-reviewed PubMed record.)
 
    Every intervention on this map is placed by WHICH ARM IT CUTS, because
    that is what determines which endpoint it can possibly move:
@@ -443,7 +444,7 @@ digraph CACS_QSP {
         PK_OLZD [label = "Olanzapine depot\n2.5-5 mg PO qhs", peripheries = 2, fillcolor = "#c8dfea"];
         PK_OLZC [label = "Olanzapine plasma\nt1/2 ~ 33 h · CYP1A2", peripheries = 2, fillcolor = "#c8dfea"];
         PK_ENOD [label = "Enobosarm depot (3 mg PO qd)", peripheries = 2, fillcolor = "#c8dfea"];
-        PK_ENOC [label = "Enobosarm plasma (t1/2 ~ 20 h)", peripheries = 2, fillcolor = "#c8dfea"];
+        PK_ENOC [label = "Enobosarm plasma (t1/2 ~ 24 h, assumed)", peripheries = 2, fillcolor = "#c8dfea"];
         PK_ESPD [label = "Espindolol depot (10 mg PO bid)", peripheries = 2, fillcolor = "#c8dfea"];
         PK_ESPC [label = "Espindolol plasma (t1/2 ~ 4-6 h)", peripheries = 2, fillcolor = "#c8dfea"];
         PK_EPAD [label = "EPA depot (2 g/d)", peripheries = 2, fillcolor = "#c8dfea"];
@@ -463,7 +464,7 @@ digraph CACS_QSP {
         node [fillcolor = "#eee3cf", color = "#bda478"];
 
         PK_PONSD [label = "Ponsegromab SC depot\n100 / 200 / 400 mg q4w · F ~ 0.6-0.7", peripheries = 2, fillcolor = "#e4d5ba"];
-        PK_PONSC [label = "Ponsegromab central (IgG1 mAb)\nt1/2 ~ 3 weeks", peripheries = 2, fillcolor = "#e4d5ba"];
+        PK_PONSC [label = "Ponsegromab central (IgG1 mAb)\nt1/2 ~ 18 d (model, assumed)", peripheries = 2, fillcolor = "#e4d5ba"];
         PK_PONSP [label = "Ponsegromab peripheral", peripheries = 2, fillcolor = "#e4d5ba"];
         PK_TCZD  [label = "Tocilizumab SC depot (162 mg q1-2w)", peripheries = 2, fillcolor = "#e4d5ba"];
         PK_TCZC  [label = "Tocilizumab central\nTMDD: CL falls as IL-6R saturates", peripheries = 2, fillcolor = "#e4d5ba"];
@@ -484,9 +485,9 @@ digraph CACS_QSP {
         node [shape = octagon, fillcolor = "#cdead9", color = "#6cae8a"];
 
         DR_ANAM [label = "ANAMORELIN\nGHSR-1a agonist\nARM A appetite + GH/IGF-1 mass"];
-        DR_PONS [label = "PONSEGROMAB\nanti-GDF-15 mAb\nARM A at its source"];
+        DR_PONS [label = "PONSEGROMAB\nanti-GDF-15 mAb\nARM A at its source\n100/200/400 mg q4w: +1.22/+1.92/+2.81 kg"];
         DR_MEG  [label = "MEGESTROL ACETATE\nprogestin: NPY up, cytokines down\nbut glucocorticoid-like on muscle"];
-        DR_DEX  [label = "DEXAMETHASONE\nappetite now, myopathy later"];
+        DR_DEX  [label = "DEXAMETHASONE\nappetite now, myopathy later\n(tolerance builds with exposure)"];
         DR_OLZ  [label = "OLANZAPINE\nH1 / 5-HT2C / D2 / M-receptor\nappetite + antiemetic"];
         DR_ENO  [label = "ENOBOSARM\nselective androgen receptor modulator\nARM B synthesis"];
         DR_BIM  [label = "BIMAGRUMAB\nanti-ActRIIB mAb\nARM B SMAD blockade"];
@@ -834,6 +835,7 @@ digraph CACS_QSP {
     EN_ACT   -> EN_AEE   [penwidth = 1.3];
     FN_ECOG  -> EN_ACT   [color = "#b04a4a", arrowhead = tee, penwidth = 1.4];
     EN_TEE   -> EN_BAL   [color = "#b04a4a", arrowhead = tee, penwidth = 1.6];
+    AD_LIPO  -> EN_TEE   [color = "#c2568b", style = dashed, label = "futile lipolysis heat\n(v1.1: now charged to TEE)"];
     EN_BAL   -> AD_FAT   [penwidth = 1.8, label = "residual balance\npartitioned to fat"];
     BC_MUSC  -> EN_PREE;
     BC_MUSC  -> EN_REE   [label = "lean mass is the\nmain REE determinant"];
@@ -1038,6 +1040,7 @@ digraph CACS_QSP {
             <tr><td align="left"><b>ARM A</b></td><td align="left">intake / anorexia (GDF-15 &#8594; GFRAL &#8594; melanocortin)</td></tr>
             <tr><td align="left"><b>ARM B</b></td><td align="left">catabolism + hypermetabolism (STAT3 / SMAD &#8594; FoxO)</td></tr>
             <tr><td align="left"><b>AXIS C</b></td><td align="left">muscle quality — force per kilogram</td></tr>
+            <tr><td align="left"><b>v1.1</b></td><td align="left">validated 2026-12-13: 23/32 checks; see cacs_validation_report.md</td></tr>
             </table>>];
     }
 }

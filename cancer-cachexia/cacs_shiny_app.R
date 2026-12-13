@@ -19,6 +19,13 @@
 ##    8  시나리오 비교   Compare       run several arms side by side
 ##    9  바이오마커      Biomarkers    CRP, albumin, mGPS, IGF-1, cytokines
 ##   10  해리 & 이력현상 Dissociation  the LBM-vs-function grid, and timing
+##   11  검증            Validation    v1.1 checks vs trials (cacs_calibration.csv)
+##
+##  v1.1 (2026-12-13): runs the corrected model (oral concentrations, PK
+##  volumes, exposure-driven dexamethasone tolerance, ponsegromab dose-
+##  response, energy closure) with the fitted parameters in its $PARAM.
+##  Archetypes here start tumour-free and become cachectic; the trial
+##  comparisons with enrolment criteria are in cacs_trials.R.
 ##
 ##  Run:
 ##    setwd("cancer-cachexia"); shiny::runApp("cacs_shiny_app.R")
@@ -38,7 +45,7 @@ suppressPackageStartupMessages({
 model_env <- new.env()
 local({
   src <- readLines("cacs_mrgsolve_model.R")
-  cut <- grep("^if \\(identical\\(environment\\(\\), globalenv\\(\\)\\)\\)", src)
+  cut <- grep("^if \\(identical\\(environment\\(\\), globalenv\\(\\)\\)", src)
   if (length(cut)) src <- src[seq_len(cut[1] - 1)]
   eval(parse(text = paste(src, collapse = "\n")), envir = model_env)
 })
@@ -226,7 +233,9 @@ ui <- fluidPage(
                  hr(), h4("돌아올 수 없는 지점 (the point of no return)"),
                  helpText("동일한 완치적 항암치료를 점점 늦게 시작했을 때 ",
                           "540일째 회복되는 근육량."),
-                 plotOutput("p_hyst", height = "340px"))
+                 plotOutput("p_hyst", height = "340px")),
+        tabPanel("11. 검증 (validation)",
+                 br(), htmlOutput("val_note"), DTOutput("t_val"))
       )
     )
   )
@@ -456,7 +465,7 @@ server <- function(input, output, session) {
   )
 
   cmp_runs <- reactive({
-    req(length(input$cmp) > 0)
+    shiny::req(length(input$cmp) > 0)
     base <- pars()
     do.call(rbind, lapply(input$cmp, function(k) {
       cd <- cmp_defs[[k]]
@@ -548,11 +557,11 @@ server <- function(input, output, session) {
   output$p_dissoc <- renderPlot({
     d <- dissoc()
     ggplot(d, aes(dLBM, dGrip, label = Intervention)) +
-      geom_abline(slope = 40 / 25, intercept = 0, linetype = "dashed", colour = "#999") +
+      geom_abline(slope = 40 / 25, intercept = 0, linetype = "dashed", colour = "#999999") +
       annotate("text", x = Inf, y = Inf, hjust = 1.05, vjust = 1.6, size = 3.4,
-               colour = "#777", label = "점선 = 늘어난 질량이 모두 정상 근육일 때의 기대선") +
-      geom_hline(yintercept = 0, colour = "#ccc") +
-      geom_vline(xintercept = 0, colour = "#ccc") +
+               colour = "#777777", label = "점선 = 늘어난 질량이 모두 정상 근육일 때의 기대선") +
+      geom_hline(yintercept = 0, colour = "#cccccc") +
+      geom_vline(xintercept = 0, colour = "#cccccc") +
       geom_point(size = 3.4, colour = PAL[1]) +
       geom_text(vjust = -0.9, size = 3.6) +
       labs(x = "12주 제지방량 변화, 무치료 대비 (kg)",
@@ -562,6 +571,23 @@ server <- function(input, output, session) {
 
   output$t_dissoc <- renderDT(
     datatable(dissoc(), rownames = FALSE, options = list(dom = "t", pageLength = 10)))
+
+  ## ---- 11. validation -------------------------------------------------------
+  val <- if (file.exists("cacs_calibration.csv")) read.csv("cacs_calibration.csv") else NULL
+  output$val_note <- renderUI({
+    if (is.null(val)) return(HTML("<i>cacs_calibration.csv not found: run Rscript cacs_validation.R</i>"))
+    tab <- aggregate(pass ~ group, val, function(x) sprintf("%d/%d", sum(x), length(x)))
+    HTML(sprintf("<p><b>v1.1 validation (2026-12-13): %d/%d checks pass.</b> %s. Misses are listed, not hidden: the
+                  trial placebo arms lose weight 3-4 kg faster than ROMANA placebo (no adaptive energy-balance
+                  compensation in the model), espindolol and olanzapine under-shoot, and anamorelin's grip effect is
+                  slightly too large. See cacs_validation_report.md.</p>",
+                 sum(val$pass), nrow(val), paste(tab$group, tab$pass, collapse = " · ")))
+  })
+  output$t_val <- renderDT({
+    shiny::req(val)
+    datatable(transform(val, pass = ifelse(pass, "PASS", "MISS")), rownames = FALSE,
+              options = list(dom = "t", pageLength = 50))
+  })
 
   output$p_hyst <- renderPlot({
     base <- pars()
@@ -577,7 +603,7 @@ server <- function(input, output, session) {
       geom_line(linewidth = 1, colour = PAL[2]) +
       geom_point(size = 3, colour = PAL[2]) +
       geom_text(aes(label = sprintf("SATC %.2f", satc)), vjust = -1.1, size = 3.3,
-                colour = "#666") +
+                colour = "#666666") +
       labs(x = "완치적 항암치료 시작일 (day)",
            y = "540일째 근육량 (발병 전 대비 %)",
            title = "같은 치료, 다른 시점 — 위성세포 풀이 고갈되면 되돌릴 수 없습니다") +

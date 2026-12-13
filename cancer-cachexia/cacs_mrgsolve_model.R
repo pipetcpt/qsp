@@ -1,6 +1,26 @@
 ## =====================================================================
-##  Cancer Anorexia-Cachexia Syndrome (CACS) — mrgsolve QSP model
+##  Cancer Anorexia-Cachexia Syndrome (CACS) — mrgsolve QSP model v1.1
 ##  cacs_mrgsolve_model.R
+## ---------------------------------------------------------------------
+##  v1.1 (2026-12-13 validation; see cacs_validation_report.md)
+##   * Oral-drug concentration macros multiplied mg/L by 1e6 instead of 1e3,
+##     so every oral drug ran at 1000x its concentration and sat at Emax.
+##   * Six oral volumes gave half-lives of days (anamorelin 7 d, megestrol
+##     16 d, olanzapine 18 d, enobosarm 20 d, celecoxib 11.5 d, espindolol
+##     4 d); volumes corrected to published half-lives.
+##   * Dexamethasone appetite tachyphylaxis was exp(-(SOLVERTIME-3)/16), i.e.
+##     tied to the simulation clock; now an exposure-driven state (DXTOL).
+##   * Ponsegromab 100 mg and 400 mg gave identical results; GFRAL-side
+##     neutralisation now uses an apparent in-vivo Kd (KDAPP, fitted).
+##   * Futile-lipolysis heat was not charged to energy expenditure (27 % of
+##     6-month fat loss had no energy source); now part of TEE and of
+##     measured REE (MREE).
+##   * Tumour-free "healthy control" carried the advanced-cancer hazard
+##     (12 % 6-month mortality); now a background hazard HAZH.
+##   * Four parameters fitted in cacs_fit.R (tags [FIT Cn]); trials with
+##     enrolment from natural history in cacs_trials.R; checks in
+##     cacs_validation.R. The demonstration block below is the v1 tour
+##     and uses healthy-start patients, not the trial layer.
 ## ---------------------------------------------------------------------
 ##  THE PREMISE
 ##
@@ -41,7 +61,7 @@
 ##
 ##  Both add mass quickly through anabolic signalling while the
 ##  inflammatory drive — and therefore quality — is untouched. The
-##  dilution term (FDIL) reproduces this. FDIL is the single parameter
+##  dilution term (QNEW) reproduces this. QNEW is the single parameter
 ##  that carries the dissociation and it is called out as such in the
 ##  sensitivity diagnostic; everything else is anchored independently.
 ##
@@ -95,17 +115,21 @@
 ##               %WL x BMI survival grid; untreated advanced NSCLC loses
 ##               roughly 5% of body weight per 3 months, accelerating.
 ##   ROMANA 1/2  anamorelin 100 mg qd x 12 wk: LBM +0.99 / +0.65 kg vs
-##               -0.47 / -0.98 kg placebo (difference ~ +1.1 to +1.6 kg);
-##               body weight ~ +2.2 kg vs placebo; HANDGRIP NO DIFFERENCE
+##               -0.47 / -0.98 kg placebo (difference +1.46 / +1.63 kg);
+##               body weight +2.20 / +0.95 vs +0.14 / -0.57 kg; handgrip
+##               -1.10 vs -1.58 and -1.49 vs -0.95 kg, NO DIFFERENCE
 ##               (Temel 2016 Lancet Oncol).
-##   Ponsegromab Groarke 2024 NEJM phase 2, 12 wk: 400 mg q4w +5.6% body
-##               weight over placebo; appetite, cachexia symptoms and
-##               actigraphy-measured physical activity all improved; free
-##               GDF-15 driven below the limit of quantification.
-##   POWER 1/2   enobosarm 3 mg: LBM co-primary met, stair-climb power
-##               co-primary missed (Dobs 2013 Lancet Oncol; Crawford 2016).
-##   ACT-ONE     espindolol 10 mg bid x 16 wk: weight +0.9 kg vs -1.2 kg
-##               placebo AND handgrip improved (Stewart Coats 2016 JCSM).
+##   Ponsegromab Groarke 2024 NEJM phase 2, 12 wk, GDF-15 >= 1.5 ng/mL:
+##               body weight vs placebo +1.22 / +1.92 / +2.81 kg at
+##               100 / 200 / 400 mg q4w; appetite and activity improved at
+##               400 mg. Phase 1b (Crawford 2024): unbound GDF-15 below LLOQ
+##               (0.0424 ng/mL) from day 1 to week 15 on 200 mg q3w.
+##   Enobosarm   phase 2 (Dobs 2013 Lancet Oncol), 3 mg: LBM +1.0 kg at day
+##               113 vs +0.02 kg placebo. The phase 3 POWER results are not
+##               in a peer-reviewed PubMed record (Crawford 2016 = design).
+##   ACT-ONE     espindolol 10 mg bid x 16 wk: weight +0.54 vs -0.21 kg per
+##               4 weeks, LBM up, fat neutral, handgrip better than
+##               placebo (Stewart Coats 2016 JCSM).
 ##   Megestrol   weight gain that is fat and fluid, no lean-mass or QoL
 ##               benefit, oedema/VTE and adrenal suppression
 ##               (Ruiz-Garcia 2013 Cochrane).
@@ -328,7 +352,7 @@ SQROS   : 0.28  : Maximal ROS-driven loss of contractile quality
 ECROS   :  1.4  : ROS excess for half-maximal contractile damage
 QNEW    : 0.30  : Contractile fraction of UNLOADED pharmacological hypertrophy
 KLNW    : 0.15  : Turnover of GH-driven lean body water (1/d)
-SLNW    :  2.8  : Maximal GH-driven lean body water (kg) - DXA scores this as lean mass
+SLNW    :  3.89 : Maximal GH-driven lean body water (kg) - DXA scores this as lean mass [FIT C2: ROMANA LBM +1.55 kg; v1 2.8]
 EC50LNW :  1.0  : GH tone above baseline giving half-maximal water retention
 SQEX    : 0.06  : Direct resistance-training gain in contractile quality
 
@@ -364,7 +388,8 @@ SECOG   :  4.0  : Maximal ECOG contribution from loss of muscle function
 SECOGN  : 0.09  : ECOG contribution per nausea unit
 SECOGT  :  1.4  : Maximal ECOG contribution from tumour burden itself
 ECT50   :  400  : Tumour burden for half-maximal ECOG contribution (g)
-HAZB    : 0.00075: Baseline daily hazard in advanced cancer
+HAZB    : 0.00075: Baseline daily hazard in advanced cancer (applies when TVOL0 > 0)
+HAZH    : 0.00003: Background daily hazard without cancer (~1 %/y; v1.1)
 HZWL    : 0.055 : Log-hazard per 1% weight loss
 HZMGPS  : 0.33  : Log-hazard per mGPS point
 HZECOG  : 0.30  : Log-hazard per ECOG point
@@ -384,9 +409,9 @@ MYOTOX  :  0.0  : Direct chemotherapy myotoxicity (0-1)
 // ---------------- anamorelin PK/PD --------------------------------------
 KAANA   : 24.0  : Anamorelin absorption rate (1/d; Tmax ~1 h)
 CLANA   :  770  : Anamorelin clearance (L/d)
-VANA    : 7800  : Anamorelin volume of distribution (L)
+VANA    :  324  : Anamorelin apparent volume (L) [v1.1: was 7800 L = t1/2 7 DAYS; 324 L gives t1/2 7 h, Leese 2015]
 FANA    : 0.35  : Anamorelin oral bioavailability (fasted)
-EMXANAG : 0.90  : Anamorelin Emax on GHSR-1a signalling
+EMXANAG : 0.203 : Anamorelin Emax on GHSR-1a signalling [FIT C1: ROMANA BW +1.79 kg; v1 0.90]
 EC50ANA :  6.5  : Anamorelin for half-maximal GHSR effect (ng/mL)
 EMXANAH : 0.55  : Anamorelin Emax on GH secretory tone
 EC50ANH :  9.0  : Anamorelin for half-maximal GH effect (ng/mL)
@@ -395,7 +420,7 @@ EMXANAP : 0.35  : Anamorelin prokinetic relief of the GI barrier
 // ---------------- megestrol acetate PK/PD -------------------------------
 KAMEG   :  6.0  : Megestrol absorption rate (1/d)
 CLMEG   :  240  : Megestrol clearance (L/d)
-VMEG    : 5400  : Megestrol volume (L)
+VMEG    :  490  : Megestrol apparent volume (L) [v1.1: was 5400 L = t1/2 16 d; 490 L gives t1/2 34 h]
 FMEG    : 0.30  : Megestrol bioavailability
 EMXMEGA : 0.55  : Megestrol Emax on AgRP/NPY orexigenic tone
 EC50MEG :  180  : Megestrol for half-maximal effect (ng/mL)
@@ -411,14 +436,14 @@ VDEX    :  60   : Dexamethasone volume (L)
 FDEX    : 0.80  : Dexamethasone bioavailability
 EMXDEXA : 0.55  : Dexamethasone Emax on appetite (transient)
 EC50DEX :  4.0  : Dexamethasone for half-maximal effect (ng/mL)
-TAUDEXA :  16   : Time constant of appetite tachyphylaxis (d)
+TAUDEXA :  16   : Time constant of appetite tachyphylaxis (d); v1.1: driven by exposure (state DXTOL), not by simulation time
 EMXDEXG : 0.45  : Dexamethasone Emax as a glucocorticoid-receptor agonist
 EMXDEXI : 0.55  : Dexamethasone Emax on cytokine production
 
 // ---------------- olanzapine PK/PD --------------------------------------
 KAOLZ   :  4.0  : Olanzapine absorption rate (1/d)
 CLOLZ   :  620  : Olanzapine clearance (L/d)
-VOLZ    : 16000 : Olanzapine volume (L)
+VOLZ    : 1120  : Olanzapine apparent volume (L) [v1.1: was 16000 L = t1/2 18 d; 1120 L gives t1/2 30 h]
 FOLZ    : 0.60  : Olanzapine bioavailability
 EMXOLZA : 0.75  : Olanzapine Emax on appetite (H1 / 5-HT2C)
 EC50OLZ :  3.0  : Olanzapine for half-maximal effect (ng/mL)
@@ -428,7 +453,7 @@ EMXOLZI : 0.10  : Olanzapine-driven insulin resistance
 // ---------------- enobosarm PK/PD ---------------------------------------
 KAENO   :  6.0  : Enobosarm absorption rate (1/d)
 CLENO   :  100  : Enobosarm clearance (L/d)
-VENO    : 2900  : Enobosarm volume (L)
+VENO    :  144  : Enobosarm apparent volume (L) [v1.1: was 2900 L = t1/2 20 d; 144 L gives t1/2 24 h, ASSUMED]
 FENO    : 0.60  : Enobosarm bioavailability
 EMXENO  : 0.85  : Enobosarm Emax on androgen-receptor anabolic drive
 EC50ENO :  35   : Enobosarm for half-maximal effect (ng/mL)
@@ -436,11 +461,11 @@ EC50ENO :  35   : Enobosarm for half-maximal effect (ng/mL)
 // ---------------- espindolol PK/PD --------------------------------------
 KAESP   : 12.0  : Espindolol absorption rate (1/d)
 CLESP   :  580  : Espindolol clearance (L/d)
-VESP    : 3600  : Espindolol volume (L)
+VESP    :  140  : Espindolol apparent volume (L) [v1.1: was 3600 L = t1/2 4.3 d; 140 L gives t1/2 4 h as pindolol, ASSUMED]
 FESP    : 0.85  : Espindolol bioavailability
 EMXESPR : 0.70  : Espindolol Emax on the sympathetic/browning component of REE
 EC50ESP :  3.5  : Espindolol for half-maximal effect (ng/mL)
-EMXESPU : 0.40  : Espindolol Emax on proteasome flux (anti-catabolic)
+EMXESPU : 1.00  : Espindolol Emax on proteasome flux (anti-catabolic) [FIT C4 at its bound: ACT-ONE +3.0 kg not reached; v1 0.40]
 
 // ---------------- EPA and celecoxib PK/PD -------------------------------
 KAEPA   :  1.0  : EPA absorption rate (1/d)
@@ -450,7 +475,7 @@ EMXEPA  : 0.32  : EPA Emax on NF-kB-driven cytokine production
 EC50EPA :  55   : EPA for half-maximal effect (ug/mL)
 KACEL   : 12.0  : Celecoxib absorption rate (1/d)
 CLCEL   :  660  : Celecoxib clearance (L/d)
-VCEL    : 11000 : Celecoxib volume (L)
+VCEL    :  436  : Celecoxib apparent volume (L) [v1.1: was 11000 L = t1/2 11.5 d; 436 L gives t1/2 11 h]
 FCEL    : 0.40  : Celecoxib bioavailability
 EMXCEL  : 0.30  : Celecoxib Emax on PGE2-driven central anorexia and IL-6
 EC50CEL :  180  : Celecoxib for half-maximal effect (ng/mL)
@@ -466,6 +491,7 @@ KONPON  :  190  : Ponsegromab-GDF15 association (1/(nM*d))
 KOFFPON : 0.06  : Ponsegromab-GDF15 dissociation (1/d)
 KDEGCPX : 0.10  : Ponsegromab-GDF15 complex elimination rate (1/d)
 KCPXEQ  :  24   : Equilibration rate of the reported complex state (1/d)
+KDAPP   :  81.2 : Apparent in-vivo Kd (nM) for GFRAL-side neutralisation (dose-response; v1.1) [FIT C3: ponsegromab 100 mg +1.22 kg]
 MWGDF   : 25000 : GDF-15 dimer molecular weight (g/mol)
 FCRNALB : 0.35  : Fractional rise in mAb clearance at severe hypoalbuminaemia
 
@@ -542,6 +568,7 @@ UCP1   : WAT browning / UCP1 (relative)
 ATGL   : Adipose lipolytic tone (1 = baseline)
 ECOG   : ECOG performance status (0-4)
 CHZ    : Cumulative mortality hazard
+DXTOL  : Dexamethasone appetite tolerance (0-1; v1.1)
 ANAD   : Anamorelin gut depot (mg)
 ANAC   : Anamorelin central (mg)
 MEGD   : Megestrol gut depot (mg)
@@ -568,14 +595,16 @@ BIMC   : Bimagrumab central (mg)
 BIMP   : Bimagrumab peripheral (mg)
 
 $GLOBAL
-#define CP_ANA   (ANAC/VANA*1e6)        // ng/mL
-#define CP_MEG   (MEGC/VMEG*1e6)        // ng/mL
-#define CP_DEX   (DEXC/VDEX*1e6)        // ng/mL
-#define CP_OLZ   (OLZC/VOLZ*1e6)        // ng/mL
-#define CP_ENO   (ENOC/VENO*1e6)        // ng/mL
-#define CP_ESP   (ESPC/VESP*1e6)        // ng/mL
+// v1.1: mg/L x 1e3 = ng/mL. v1 used x 1e6, so every oral drug ran at 1000x its
+// true concentration and every oral PD effect sat at its Emax.
+#define CP_ANA   (ANAC/VANA*1e3)        // ng/mL
+#define CP_MEG   (MEGC/VMEG*1e3)        // ng/mL
+#define CP_DEX   (DEXC/VDEX*1e3)        // ng/mL
+#define CP_OLZ   (OLZC/VOLZ*1e3)        // ng/mL
+#define CP_ENO   (ENOC/VENO*1e3)        // ng/mL
+#define CP_ESP   (ESPC/VESP*1e3)        // ng/mL
 #define CP_EPA   (EPAC/VEPA)            // ug/mL
-#define CP_CEL   (CELC/VCEL*1e6)        // ng/mL
+#define CP_CEL   (CELC/VCEL*1e3)        // ng/mL
 #define CP_TCZ   (TCZC/VTCZ)            // mg/L
 #define CP_BIM   (BIMC/VBIM)            // mg/L
 #define CP_PON   (PONC/VPON)            // nM
@@ -708,8 +737,9 @@ double E_MEG_C = emaxf(CP_MEG, EMXMEGC, EC50MEG);
 double E_MEG_G = emaxf(CP_MEG, EMXMEGG, EC50MEG);
 double E_MEG_T = emaxf(CP_MEG, EMXMEGT, EC50MEG);
 double E_MEG_E = emaxf(CP_MEG, EMXMEGE, EC50MEG);
-double TACHY   = exp(-POS(SOLVERTIME - 3.0) / TAUDEXA);
-double E_DEX_A = emaxf(CP_DEX, EMXDEXA, EC50DEX) * TACHY;
+// v1.1: tolerance is built by exposure (DXTOL), so a course started on day 60
+// is as effective on its day 1 as one started on day 0 (v1 used SOLVERTIME).
+double E_DEX_A = emaxf(CP_DEX, EMXDEXA, EC50DEX) * (1.0 - DXTOL);
 double E_DEX_G = emaxf(CP_DEX, EMXDEXG, EC50DEX);
 double E_DEX_I = emaxf(CP_DEX, EMXDEXI, EC50DEX);
 double E_OLZ_A = emaxf(CP_OLZ, EMXOLZA, EC50OLZ);
@@ -765,7 +795,18 @@ dxdt_ACTA = KOUTACT * ACTB + SACT * TUMD           - KOUTACT * ACTA;
 double GDFTOTNM = GDF15 * 1000.0 / MWGDF;             // ng/mL -> nM
 double KDPON    = KOFFPON / KONPON;                   // nM
 double FREEFR   = KDPON / (KDPON + CP_PON);           // free fraction
-double GDFREE   = GDF15 * FREEFR;                     // ng/mL, the ligand GFRAL sees
+// v1.1: serum binding (sub-pM Kd) leaves free serum GDF-15 below the assay LLOQ
+// at every dose, yet the phase 2 weight effect was dose-dependent (1.22/1.92/
+// 2.81 kg at 100/200/400 mg). Neutralisation at the area postrema is therefore
+// described with an apparent in-vivo Kd (KDAPP, fitted), while the serum free
+// fraction (FREEFR) still governs clearance and the reported free GDF-15.
+// The AP-side ligand is the production-implied level (what serum GDF-15 would
+// be without antibody; GDF-15 turnover is fast, t1/2 ~30 h) times the
+// neutralised fraction. Using total serum GDF-15 here instead would let the
+// antibody-bound pool, which accumulates 5-fold, feed back onto GFRAL.
+double FREEAP   = KDAPP / (KDAPP + CP_PON);
+double GDFNA    = GDFB + SGDF * TUMD / KOUTGDF;       // ng/mL, no-antibody level
+double GDFREE   = (CP_PON > 0.0 ? GDFNA * FREEAP : GDF15); // ng/mL, the ligand GFRAL sees
 dxdt_GDF15 = KOUTGDF * GDFB + SGDF * TUMD
              - KOUTGDF * GDF15 * FREEFR               // free ligand cleared normally
              - KDEGCPX * GDF15 * (1.0 - FREEFR);      // bound ligand cleared with the mAb
@@ -851,7 +892,13 @@ double ACTTGT = POS(PACTREF * (1.0 - 0.24 * ECOG) / (1.0 - 0.24 * ECOGREF)
 if (ACTTGT < 60.0) ACTTGT = 60.0;
 dxdt_PACT = KPACT * ACTTGT - KPACT * PACT;
 
-double TEE  = REE + PACT + DITF * INTK;
+// v1.1: futile lipolysis (ATGL/ZAG-driven, section 13) dissipates its energy as
+// heat. v1 removed that fat without charging the energy anywhere, so ~20 % of the
+// fat lost in a 6-month run had no energy source. It is now part of TEE (and of
+// measured REE in $TABLE); the fat trajectory itself is unchanged.
+double LIPEX   = KLIPEX * POS(ATGL - 1.0) * POS(FATM - FATMIN);
+double LIPHEAT = LIPEX * KCALFAT;                       // kcal/d
+double TEE  = REE + PACT + DITF * INTK + LIPHEAT;
 double EBAL = INTK - TEE;
 
 // =======================================================================
@@ -1016,8 +1063,7 @@ dxdt_UCP1 = KUCP1 * SUCP1 * (TUMOR / (EC50UCP + TUMOR)) * (1.0 - E_ESP_R)
 // is partitioned to fat, plus a directly cytokine/ZAG-driven lipolysis.
 double DEMUS   = (KSFLX - KDRATE * MUSC) * KCALMUS;
 double FATFLUX = (EBAL - DEMUS) * FPARTF / KCALFAT;
-double LIPEX   = KLIPEX * POS(ATGL - 1.0) * POS(FATM - FATMIN);
-dxdt_FATM = FATFLUX - LIPEX;
+dxdt_FATM = FATFLUX;                      // LIPEX is inside EBAL (v1.1)
 if (FATM <= FATMIN && dxdt_FATM < 0.0) dxdt_FATM = 0.0;
 
 dxdt_OLBM = KOLBM * (OLBMREF * (1.0 - SOLBM * clampd(FDEV, 0.0, 1.0)) - OLBM);
@@ -1039,7 +1085,10 @@ double ECOGTGT  = clampd(SECOG * pow(FUNCLOSS, 1.25) + SECOGN * NAUS
                          + SECOGT * TUMOR / (ECT50 + TUMOR), 0.0, 4.0);
 dxdt_ECOG = KECOG * ECOGTGT - KECOG * ECOG;
 
-dxdt_CHZ = HAZB * exp(HZWL * POS(PCTWL) + HZMGPS * MGPS
+dxdt_DXTOL = (emaxf(CP_DEX, 1.0, EC50DEX) - DXTOL) / TAUDEXA;
+
+double HAZ0 = (TVOL0 > 0.0) ? HAZB : HAZH;
+dxdt_CHZ = HAZ0 * exp(HZWL * POS(PCTWL) + HZMGPS * MGPS
                       + HZECOG * ECOG + HZTUM * TUMOR);
 
 // =======================================================================
@@ -1091,9 +1140,10 @@ PCTWL          = 100.0 * (BWL3 - BW) / (BWL3 > 1.0 ? BWL3 : 1.0);
 double GRIP    = GRIPB * (SEXM > 0.5 ? 1.0 : 0.60) * (MUSCC / MUSC_0) * MYOQ;
 double SMI     = SMIREF * (SEXM > 0.5 ? 1.0 : 0.80) * (MUSC / MUSC_0);  // L3 SMI (cm2/m2)
 MGPS           = (CRP > 10.0 ? 1.0 : 0.0) + ((CRP > 10.0 && ALB < 35.0) ? 1.0 : 0.0);
-TEE            = REE + PACT + DITF * INTK;
+TEE            = REE + PACT + DITF * INTK + LIPHEAT;
 double PREE    = REEB * pow(MUSC / MUSC_0, SREEMUS);
-double RQREE   = REE / PREE;
+double MREE    = REE + LIPHEAT;              // measured REE includes futile-cycle heat (v1.1)
+double RQREE   = MREE / PREE;
 double SURV    = exp(-CHZ);
 double EBALO   = INTK - TEE;
 double KDOUT   = KDMUSB * clampd(0.72 * UPS + 0.28 * AUTOP, KDMIN, KDMAX);
@@ -1138,6 +1188,7 @@ SMI    : L3 skeletal muscle index (cm2/m2)
 MGPS   : modified Glasgow Prognostic Score (0-2)
 TEE    : Total energy expenditure (kcal/d)
 PREE   : Predicted resting energy expenditure (kcal/d)
+MREE   : Measured resting energy expenditure incl. futile lipolysis heat (kcal/d)
 RQREE  : Measured/predicted REE ratio (>1.10 = hypermetabolic)
 EBALO  : Net energy balance (kcal/d)
 KDOUT  : Muscle protein degradation rate constant (1/d)
@@ -1414,20 +1465,20 @@ validate_trials <- function() {
                dGRIP_model = round(pl84[["GRIP"]], 2),
                published = "ROMANA placebo: BW +0.14, LBM -0.47, grip -1.58"),
     row("ROMANA 1/2 anamorelin 100 mg qd", d(list(), ev_anamorelin()),
-        "LBM +1.1 to +1.6 kg, BW ~ +2.2 kg, GRIP no difference"),
-    row("POWER 1/2 enobosarm 3 mg qd", d(list(), ev_enobosarm()),
-        "LBM endpoint met (~+1.3 kg), stair-climb power MISSED"),
+        "LBM +1.46/+1.63, BW +2.06/+1.52, grip +0.48/-0.54 kg"),
+    row("Enobosarm 3 mg qd", d(list(), ev_enobosarm()),
+        "phase 2 (Dobs 2013): LBM +1.0 vs +0.02 kg at day 113"),
     data.frame(trial = "Ponsegromab 400 mg q4w (GDF-15-high population)", week = 12,
                dBW_model   = round(pg[["BW"]]   - plg84[["BW"]], 2),
                dLBM_model  = round(pg[["LBM"]]  - plg84[["LBM"]], 2),
                dGRIP_model = round(pg[["GRIP"]] - plg84[["GRIP"]], 2),
-               published   = "BW +5.6% over placebo (~+2.8 kg), appetite and activity up"),
+               published   = "BW +2.81 kg vs placebo at 400 mg (1.22 / 1.92 at 100 / 200 mg)"),
     row("Megestrol acetate 800 mg/d", d(list(), ev_megestrol()),
         "weight gain (fat and fluid), NO lean-mass or QoL benefit"),
     row("Olanzapine 2.5 mg qhs", d(list(), ev_olanzapine()),
         ">5% weight gain in ~60% vs ~9% placebo"),
     row("ACT-ONE espindolol 10 mg bid", d(list(), ev_espindolol(), 112),
-        "BW +0.9 vs -1.2 kg placebo AND handgrip improved", 16),
+        "BW +0.54 vs -0.21 kg per 4 wk; LBM up, grip better", 16),
     row("Dexamethasone 4 mg/d", d(list(), ev_dexamethasone()),
         "appetite up for 2-4 wk, then tachyphylaxis and myopathy")
   )
@@ -1489,7 +1540,7 @@ check_pons_te <- function() {
 ## =====================================================================
 ##  MAIN
 ## =====================================================================
-if (identical(environment(), globalenv())) {
+if (identical(environment(), globalenv()) && !isTRUE(getOption("cacs.no_main"))) {
 
   message("\n=== 1. Baseline stability (TVOL0 = 0, 365 days, % drift) ========")
   print(check_baseline(), row.names = FALSE)

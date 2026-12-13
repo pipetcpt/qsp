@@ -1,0 +1,41 @@
+Building cacs ... done.
+[structural] PASS Tumour-free host is a steady state (365 d, 10 states)              obs drift < 0.01 %             model max 0.00e+00 %
+[structural] PASS Tumour-free host: 6-month survival (v1: 88 %)                      obs >= 98 %                    model 99.5 %
+[structural] PASS Energy closure, untreated NSCLC 168 d (v1 gap 27 %)                obs gap < 0.5 %                model 0.000 %
+[structural] PASS Dexamethasone tolerance follows exposure, not clock (start d60 vs d0) obs ratio 1 (v1: ~0.02)        model 1.000
+[structural] PASS Ponsegromab dose-response is monotone (v1: 100 mg = 400 mg)        obs 100 < 200 < 400 mg         model 1.22 / 1.83 / 2.41
+[structural] PASS Later curative therapy leaves a larger permanent muscle deficit    obs monotone                   model 0.35 / 2.46 / 5.83
+[structural] PASS Pancreatic archetype wastes faster than NSCLC (24 wk)              obs panc > NSCLC               model 21.4 vs 14.4 %
+[PK        ] PASS Anamorelin terminal t1/2 (Leese 2015)                              obs 6-7 h                      model 7.0 h (v1: days)
+[PK        ] PASS Megestrol t1/2 (label; mean ~34 h)                                 obs 20-50 h                    model 34.1 h (v1: days)
+[PK        ] PASS Olanzapine t1/2 (label 21-54 h)                                    obs 21-54 h                    model 31.0 h (v1: days)
+[PK        ] PASS Dexamethasone t1/2 (~3-5 h)                                        obs 3-5 h                      model 4.4 h (v1: days)
+[PK        ] PASS Celecoxib t1/2 (label ~11 h)                                       obs 8-15 h                     model 11.0 h (v1: days)
+[PK        ] PASS Ponsegromab 200 mg q3w: free serum GDF-15 below LLOQ d1-wk15 (Crawford 2024) obs < 0.0424 ng/mL             model max 0.0001
+[PK        ] MISS Tocilizumab: serum IL-6 rises while CRP normalises (Nishimoto 2008) obs IL-6 >= 2x, CRP < 5        model IL-6 x2.2, CRP 6.6
+[fitted    ] PASS ROMANA 1/2: anamorelin BW vs placebo, 12 wk (C1)                   obs +1.79 (2.06 / 1.52)        model +1.78
+[fitted    ] PASS ROMANA 1/2: anamorelin LBM vs placebo, 12 wk (C2)                  obs +1.55 (1.46 / 1.63)        model +1.54
+[fitted    ] PASS Ponsegromab 100 mg q4w BW vs placebo, 12 wk (C3)                   obs +1.22 (0.37-2.25)          model +1.22
+[fitted    ] MISS ACT-ONE espindolol 10 mg bid BW vs placebo, 16 wk (C4; bound hit)  obs +3.0 (2.4-3.6)             model +1.67
+[held-out  ] MISS ROMANA 1/2: handgrip vs placebo (co-primary, missed)               obs +0.48 / -0.54              model +0.71
+[held-out  ] MISS ROMANA placebo arm: BW change, 12 wk                               obs +0.14 / -0.57              model -3.91
+[held-out  ] MISS ROMANA placebo arm: LBM change, 12 wk                              obs -0.47 / -0.98              model -1.79
+[held-out  ] MISS ROMANA placebo arm: handgrip change, 12 wk                         obs -1.58 / -0.95              model -3.19
+[held-out  ] PASS Ponsegromab 200 mg q4w BW vs placebo, 12 wk                        obs +1.92 (0.92-2.97)          model +1.83
+[held-out  ] PASS Ponsegromab 400 mg q4w BW vs placebo, 12 wk                        obs +2.81 (1.55-4.08)          model +2.41
+[held-out  ] PASS Ponsegromab 400 mg improves appetite (FAACT) vs placebo            obs improved                   model FAACT +4.3
+[held-out  ] MISS Ponsegromab phase 1b 200 mg q3w: absolute BW change, 12 wk         obs +4.63 (SE 1.98)            model -2.04
+[held-out  ] PASS Enobosarm 3 mg: LBM vs placebo at day 113                          obs +1.0 vs +0.02 (diff ~1.0)  model +0.95
+[held-out  ] PASS ACT-ONE: LBM up, fat neutral, grip better than placebo             obs LBM>0, |fat|<1, grip>0     model LBM +0.87, fat +0.80, grip +1.32
+[held-out  ] PASS Megestrol 800 mg/d: weight up, lean mass not up                    obs BW>0, LBM<=0               model BW +2.55, LBM -0.33
+[held-out  ] MISS Olanzapine 2.5 mg: BW vs placebo, 12 wk (from 60 % vs 9 % gaining >5 %) obs >= +3 kg (SD 2-3 kg assumed) model +1.08
+[held-out  ] MISS Dexamethasone 4 mg: intake gain wanes (wk 8 < 1/3 of wk 1)         obs transient (2-4 wk)         model +115 -> +56 kcal/d
+[held-out  ] PASS Dexamethasone 4 mg: LBM below placebo at 12 wk (myopathy)          obs < 0                        model -0.79
+
+Summary by group:
+       group pass
+1         PK  6/7
+2     fitted  3/4
+3   held-out 7/14
+4 structural  7/7
+TOTAL 23/32

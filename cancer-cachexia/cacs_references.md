@@ -15,11 +15,12 @@ that the gaps in the evidence base are visible rather than hidden.
 
 | | |
 |---|---|
-| 검증된 인용 수 / verified citations | **125** |
-| 섹션 수 / sections | 19 |
+| 검증된 인용 수 / verified citations | **132** |
+| 섹션 수 / sections | 20 |
 | 검증 방법 / method | `esearch[Title]` → `esummary` → 제목 토큰 중첩도 ≥ 0.85 |
-| 검증 일자 / verified on | 2026-07-27 |
+| 검증 일자 / verified on | 2026-07-27; re-verified 2026-12-13 (v1.1) |
 | 미해결(탈락) 질의 / unresolved queries | 33 |
+| v1.1 재검증 / v1.1 re-check | all 125 v1 titles matched their PMIDs, but 9 were the wrong paper for the stated use (an erratum, a correspondence reply, a commentary reprint and six off-topic papers); replaced. Entries 85, 97, 99 updated with trial numbers. 7 sources added (§20). |
 
 ---
 
@@ -29,8 +30,8 @@ that the gaps in the evidence base are visible rather than hidden.
    <br><sub>모델에서의 용도 / used for: Fearon 2011 staging; the STAGE variable in $TABLE</sub>
 2. **Martin L et al. (2013).** *Cancer cachexia in the age of obesity: skeletal muscle depletion is a powerful prognostic factor, independent of body mass index.* J Clin Oncol. PMID [23530101](https://pubmed.ncbi.nlm.nih.gov/23530101/)
    <br><sub>모델에서의 용도 / used for: Martin grade 0-4 (%WL x BMI grid), MGRADE</sub>
-3. **Olumoyin KD et al. (2026).** *MoCaPS: a machine learning model for stratification of cancer-associated cachexia based on blood biomarkers.* NPJ Syst Biol Appl. PMID [42463688](https://pubmed.ncbi.nlm.nih.gov/42463688/)
-   <br><sub>모델에서의 용도 / used for: overall disease architecture, Nature Reviews Disease Primers</sub>
+3. **Baracos VE et al. (2018).** *Cancer-associated cachexia.* Nat Rev Dis Primers. PMID [29345251](https://pubmed.ncbi.nlm.nih.gov/29345251/)
+   <br><sub>모델에서의 용도 / used for: overall disease architecture (v1.1: v1 cited an unrelated 2026 machine-learning stratification paper, PMID 42463688, for this)</sub>
 4. **Yeom E et al. (2022).** *Understanding the molecular basis of anorexia and tissue wasting in cancer cachexia.* Exp Mol Med. PMID [35388147](https://pubmed.ncbi.nlm.nih.gov/35388147/)
    <br><sub>모델에서의 용도 / used for: mediator map, arms A and B</sub>
 5. **Prado CM et al. (2008).** *Prevalence and clinical implications of sarcopenic obesity in patients with solid tumours of the respiratory and gastrointestinal tracts: a population-based study.* Lancet Oncol. PMID [18539529](https://pubmed.ncbi.nlm.nih.gov/18539529/)
@@ -41,8 +42,8 @@ that the gaps in the evidence base are visible rather than hidden.
    <br><sub>모델에서의 용도 / used for: canonical mediator/signalling review</sub>
 8. **MacDonald N et al. (2003).** *Understanding and managing cancer cachexia.* J Am Coll Surg. PMID [12831935](https://pubmed.ncbi.nlm.nih.gov/12831935/)
    <br><sub>모델에서의 용도 / used for: clinical framing of the syndrome</sub>
-9. **Noda T et al. (2024).** *Prevalence and Prognostic Value of Cachexia Diagnosed by New Definition for Asian People in Older Patients With Heart Failure.* J Cachexia Sarcopenia Muscle. PMID [39500719](https://pubmed.ncbi.nlm.nih.gov/39500719/)
-   <br><sub>모델에서의 용도 / used for: consensus definition of cachexia across diseases</sub>
+9. **Martin L et al. (2015).** *Diagnostic criteria for the classification of cancer-associated weight loss.* J Clin Oncol. PMID [25422490](https://pubmed.ncbi.nlm.nih.gov/25422490/)
+   <br><sub>모델에서의 용도 / used for: the %WL x BMI grade grid (MGRADE) and its survival gradient (v1.1: replaces a heart-failure cachexia paper, PMID 39500719; the code cited Martin 2015 but the list did not)</sub>
 
 ## 2. Body composition, CT morphometry and outcome
 
@@ -59,8 +60,8 @@ that the gaps in the evidence base are visible rather than hidden.
 
 ## 3. GDF-15 and the GFRAL brainstem axis (ARM A-i)
 
-15. **Hsu JY et al. (2017).** *Erratum: Non-homeostatic body weight regulation through a brainstem-restricted receptor for GDF15.* Nature. PMID [29144449](https://pubmed.ncbi.nlm.nih.gov/29144449/)
-   <br><sub>모델에서의 용도 / used for: GFRAL as the exclusive GDF-15 receptor, area postrema restriction</sub>
+15. **Hsu JY et al. (2017).** *Non-homeostatic body weight regulation through a brainstem-restricted receptor for GDF15.* Nature. PMID [28953886](https://pubmed.ncbi.nlm.nih.gov/28953886/)
+   <br><sub>모델에서의 용도 / used for: GFRAL as the GDF-15 receptor, area postrema restriction (v1.1: v1 linked the erratum, PMID 29144449)</sub>
 16. **Mullican SE et al. (2017).** *GFRAL is the receptor for GDF15 and the ligand promotes weight loss in mice and nonhuman primates.* Nat Med. PMID [28846097](https://pubmed.ncbi.nlm.nih.gov/28846097/)
    <br><sub>모델에서의 용도 / used for: GFRAL-RET signalling</sub>
 17. **Emmerson PJ et al. (2017).** *The metabolic effects of GDF15 are mediated by the orphan receptor GFRAL.* Nat Med. PMID [28846098](https://pubmed.ncbi.nlm.nih.gov/28846098/)
@@ -75,8 +76,8 @@ that the gaps in the evidence base are visible rather than hidden.
    <br><sub>모델에서의 용도 / used for: nausea and conditioned taste aversion, BS_NAUS and BS_CTA</sub>
 22. **Zhang C et al. (2021).** *Area Postrema Cell Types that Mediate Nausea-Associated Behaviors.* Neuron. PMID [33278342](https://pubmed.ncbi.nlm.nih.gov/33278342/)
    <br><sub>모델에서의 용도 / used for: CALCR and DBH neuron populations in the area postrema</sub>
-23. **Liu M et al. (2026).** *Serum growth differentiation factor 15 as a candidate biomarker associated with interstitial lung disease in primary Sjögren's syndrome: a clinical cross-sectional study.* Clin Rheumatol. PMID [42446618](https://pubmed.ncbi.nlm.nih.gov/42446618/)
-   <br><sub>모델에서의 용도 / used for: GDF-15 as a prognostic biomarker</sub>
+23. **Johnen H et al. (2007).** *Tumor-induced anorexia and weight loss are mediated by the TGF-beta superfamily cytokine MIC-1.* Nat Med. PMID [17982462](https://pubmed.ncbi.nlm.nih.gov/17982462/)
+   <br><sub>모델에서의 용도 / used for: tumour-derived GDF-15 (MIC-1) causes anorexia: tumour -> GDF15 secretion SGDF (v1.1: replaces a Sjögren interstitial lung disease paper, PMID 42446618)</sub>
 
 ## 4. Hypothalamic melanocortin control (ARM A-ii)
 
@@ -109,8 +110,8 @@ that the gaps in the evidence base are visible rather than hidden.
    <br><sub>모델에서의 용도 / used for: mGPS, albumin, survival</sub>
 36. **Shaw JH et al. (1987).** *Whole body protein kinetics in severely septic patients. The response to glucose infusion and total parenteral nutrition.* Ann Surg. PMID [3103555](https://pubmed.ncbi.nlm.nih.gov/3103555/)
    <br><sub>모델에서의 용도 / used for: acute-phase protein synthesis draws on muscle nitrogen</sub>
-37. **Nemeth E et al. (2005).** *Hepcidin-The Culprit Explaining Disturbed Iron Homeostasis in Chronic Renal Disease?: IL-6 Mediates Hypoferremia of Inflammation by Inducing the Synthesis of the Iron Regulatory Hormone Hepcidin. J Clin Invest 113:1271-1276, 2004.* J Am Soc Nephrol. PMID [36996433](https://pubmed.ncbi.nlm.nih.gov/36996433/)
-   <br><sub>모델에서의 용도 / used for: hepcidin, anaemia of inflammation</sub>
+37. **Nemeth E et al. (2004).** *IL-6 mediates hypoferremia of inflammation by inducing the synthesis of the iron regulatory hormone hepcidin.* J Clin Invest. PMID [15124018](https://pubmed.ncbi.nlm.nih.gov/15124018/)
+   <br><sub>모델에서의 용도 / used for: hepcidin, anaemia of inflammation (v1.1: v1 linked a 2005 commentary reprint, PMID 36996433)</sub>
 38. **Tsoli M et al. (2013).** *Cancer cachexia: malignant inflammation, tumorkines, and metabolic mayhem.* Trends Endocrinol Metab. PMID [23201432](https://pubmed.ncbi.nlm.nih.gov/23201432/)
    <br><sub>모델에서의 용도 / used for: tumorkine framing of arm B</sub>
 39. **Falconer JS et al. (1995).** *Acute-phase protein response and survival duration of patients with pancreatic cancer.* Cancer. PMID [7535184](https://pubmed.ncbi.nlm.nih.gov/7535184/)
@@ -166,8 +167,8 @@ that the gaps in the evidence base are visible rather than hidden.
    <br><sub>모델에서의 용도 / used for: molecular leucine sensing</sub>
 60. **Laplante M et al. (2012).** *mTOR signaling in growth control and disease.* Cell. PMID [22500797](https://pubmed.ncbi.nlm.nih.gov/22500797/)
    <br><sub>모델에서의 용도 / used for: mTORC1 to S6K1 and 4E-BP1</sub>
-61. **Larson KR et al. (2024).** *FGF21 Induces Skeletal Muscle Atrophy and Increases Amino Acids in Female Mice: A Potential Role for Glucocorticoids.* Endocrinology. PMID [38244215](https://pubmed.ncbi.nlm.nih.gov/38244215/)
-   <br><sub>모델에서의 용도 / used for: GR to KLF15/REDD1/FoxO, the megestrol and dexamethasone off-target arm</sub>
+61. **Shimizu N et al. (2011).** *Crosstalk between glucocorticoid receptor and nutritional sensor mTOR in skeletal muscle.* Cell Metab. PMID [21284984](https://pubmed.ncbi.nlm.nih.gov/21284984/)
+   <br><sub>모델에서의 용도 / used for: GR -> REDD1/KLF15 -> mTORC1 brake and FoxO: the megestrol and dexamethasone off-target arm, SREDD1 and WFXGR (v1.1: replaces an FGF21 mouse paper, PMID 38244215)</sub>
 62. **Tamiya T et al. (2011).** *Suppressors of cytokine signaling (SOCS) proteins and JAK/STAT pathways: regulation of T-cell inflammation by SOCS1 and SOCS3.* Arterioscler Thromb Vasc Biol. PMID [21508344](https://pubmed.ncbi.nlm.nih.gov/21508344/)
    <br><sub>모델에서의 용도 / used for: SOCS3 mechanism of GH resistance</sub>
 63. **Deutz NE et al. (2011).** *Muscle protein synthesis in cancer patients can be stimulated with a specially formulated medical food.* Clin Nutr. PMID [21683485](https://pubmed.ncbi.nlm.nih.gov/21683485/)
@@ -198,8 +199,8 @@ that the gaps in the evidence base are visible rather than hidden.
    <br><sub>모델에서의 용도 / used for: ZAG/LMF beta3-adrenergic-like lipolysis, TU_ZAG</sub>
 73. **Bing C et al. (2006).** *Adipose atrophy in cancer cachexia: morphologic and molecular analysis of adipose tissue in tumour-bearing mice.* Br J Cancer. PMID [17047651](https://pubmed.ncbi.nlm.nih.gov/17047651/)
    <br><sub>모델에서의 용도 / used for: adipose remodelling and fibrosis, AD_FIBR</sub>
-74. **Wei L et al. (2022).** *Creatine modulates cellular energy metabolism and protects against cancer cachexia-associated muscle wasting.* Front Pharmacol. PMID [36569317](https://pubmed.ncbi.nlm.nih.gov/36569317/)
-   <br><sub>모델에서의 용도 / used for: futile cycles and hypermetabolism</sub>
+74. **Holroyde CP et al. (1984).** *Glucose metabolism in cachectic patients with colorectal cancer.* Cancer Res. PMID [6388829](https://pubmed.ncbi.nlm.nih.gov/6388829/)
+   <br><sub>모델에서의 용도 / used for: Cori-cycle futile flux and hypermetabolism, SCORI (v1.1: replaces a creatine mouse paper, PMID 36569317)</sub>
 75. **Hall KD et al. (2012).** *Energy balance and its components: implications for body weight regulation.* Am J Clin Nutr. PMID [22434603](https://pubmed.ncbi.nlm.nih.gov/22434603/)
    <br><sub>모델에서의 용도 / used for: energy partitioning between fat and lean, FPARTF</sub>
 76. **Yoshikawa T et al. (2001).** *Insulin resistance in patients with cancer: relationships with tumor site, tumor stage, body-weight loss, acute-phase response, and energy expenditure.* Nutrition. PMID [11448578](https://pubmed.ncbi.nlm.nih.gov/11448578/)
@@ -227,7 +228,7 @@ that the gaps in the evidence base are visible rather than hidden.
 ## 12. Anamorelin and ghrelin-receptor agonism
 
 85. **Temel JS et al. (2016).** *Anamorelin in patients with non-small-cell lung cancer and cachexia (ROMANA 1 and ROMANA 2): results from two randomised, double-blind, phase 3 trials.* Lancet Oncol. PMID [26906526](https://pubmed.ncbi.nlm.nih.gov/26906526/)
-   <br><sub>모델에서의 용도 / used for: THE key anchor: LBM endpoint met, handgrip endpoint missed</sub>
+   <br><sub>모델에서의 용도 / used for: THE key anchor: LBM +0.99/+0.65 vs -0.47/-0.98 kg, handgrip -1.10/-1.49 vs -1.58/-0.95 kg (no difference); BW and LBM differences are fit targets C1-C2, handgrip and placebo arms are held out</sub>
 86. **Katakami N et al. (2018).** *Anamorelin (ONO-7643) for the treatment of patients with non-small cell lung cancer and cachexia: Results from a randomized, double-blind, placebo-controlled, multicenter study of Japanese patients (ONO-7643-04).* Cancer. PMID [29205286](https://pubmed.ncbi.nlm.nih.gov/29205286/)
    <br><sub>모델에서의 용도 / used for: ONO-7643-04 confirmation in Japanese patients</sub>
 87. **Garcia JM et al. (2015).** *Anamorelin for patients with cancer cachexia: an integrated analysis of two phase 2, randomised, placebo-controlled, double-blind trials.* Lancet Oncol. PMID [25524795](https://pubmed.ncbi.nlm.nih.gov/25524795/)
@@ -239,8 +240,8 @@ that the gaps in the evidence base are visible rather than hidden.
 
 ## 13. Ponsegromab and GDF-15 blockade
 
-90. **Groarke JD et al. (2025).** *Ponsegromab for the Treatment of Cancer Cachexia. Reply.* N Engl J Med. PMID [40043245](https://pubmed.ncbi.nlm.nih.gov/40043245/)
-   <br><sub>모델에서의 용도 / used for: phase 2 anchor: +5.6% weight at 400 mg, appetite and activity</sub>
+90. **Groarke JD et al. (2024).** *Ponsegromab for the Treatment of Cancer Cachexia.* N Engl J Med. PMID [39282907](https://pubmed.ncbi.nlm.nih.gov/39282907/)
+   <br><sub>모델에서의 용도 / used for: phase 2 anchor: weight vs placebo +1.22 / +1.92 / +2.81 kg at 100 / 200 / 400 mg q4w; 100 mg is fit target C3, 200 and 400 mg are held out (v1.1: v1 linked the authors' 2025 correspondence reply, PMID 40043245)</sub>
 
 ## 14. Progestins, corticosteroids and appetite stimulants
 
@@ -260,11 +261,11 @@ that the gaps in the evidence base are visible rather than hidden.
 ## 15. SARMs, beta-blockade and other pharmacology
 
 97. **Dobs AS et al. (2013).** *Effects of enobosarm on muscle wasting and physical function in patients with cancer: a double-blind, randomised controlled phase 2 trial.* Lancet Oncol. PMID [23499390](https://pubmed.ncbi.nlm.nih.gov/23499390/)
-   <br><sub>모델에서의 용도 / used for: POWER precursor: LBM up, stair-climb power not met</sub>
+   <br><sub>모델에서의 용도 / used for: enobosarm 3 mg: LBM +1.0 kg vs +0.02 kg placebo at day 113 (held-out check)</sub>
 98. **Crawford J et al. (2016).** *Study Design and Rationale for the Phase 3 Clinical Development Program of Enobosarm, a Selective Androgen Receptor Modulator, for the Prevention and Treatment of Muscle Wasting in Cancer Patients (POWER Trials).* Curr Oncol Rep. PMID [27138015](https://pubmed.ncbi.nlm.nih.gov/27138015/)
    <br><sub>모델에서의 용도 / used for: POWER trial design and co-primary endpoints</sub>
 99. **Stewart Coats AJ et al. (2016).** *Espindolol for the treatment and prevention of cachexia in patients with stage III/IV non-small cell lung cancer or colorectal cancer: a randomized, double-blind, placebo-controlled, international multicentre phase II study (the ACT-ONE trial).* J Cachexia Sarcopenia Muscle. PMID [27386169](https://pubmed.ncbi.nlm.nih.gov/27386169/)
-   <br><sub>모델에서의 용도 / used for: ACT-ONE: weight AND handgrip both improved</sub>
+   <br><sub>모델에서의 용도 / used for: ACT-ONE: weight +0.54 vs -0.21 kg per 4 weeks (fit target C4, not reached), LBM up, fat neutral, handgrip -1.15 vs -3.51 kg per 4 weeks</sub>
 100. **Fearon KC et al. (2003).** *Effect of a protein and energy dense N-3 fatty acid enriched oral supplement on loss of weight and lean tissue in cancer cachexia: a randomised double blind trial.* Gut. PMID [12970142](https://pubmed.ncbi.nlm.nih.gov/12970142/)
    <br><sub>모델에서의 용도 / used for: EPA-enriched supplement trial</sub>
 101. **Koch A et al. (2011).** *Effect of celecoxib on survival in patients with advanced non-small cell lung cancer: a double blind randomised clinical phase III trial (CYCLUS study) by the Swedish Lung Cancer Study Group.* Eur J Cancer. PMID [21565487](https://pubmed.ncbi.nlm.nih.gov/21565487/)
@@ -275,8 +276,8 @@ that the gaps in the evidence base are visible rather than hidden.
    <br><sub>모델에서의 용도 / used for: tocilizumab PK, target-mediated clearance, VMTCZ and KMTCZ</sub>
 104. **Falconer JS et al. (1994).** *Effect of eicosapentaenoic acid and other fatty acids on the growth in vitro of human pancreatic cancer cell lines.* Br J Cancer. PMID [8180010](https://pubmed.ncbi.nlm.nih.gov/8180010/)
    <br><sub>모델에서의 용도 / used for: EPA anti-tumour and anti-cachexia rationale</sub>
-105. **Harada M et al. (2025).** *Tocilizumab, a Humanized Anti-interleukin-6 Receptor Antibody, Induces Hepatic Iron Overload in a Susceptible Patient.* Intern Med. PMID [39401912](https://pubmed.ncbi.nlm.nih.gov/39401912/)
-   <br><sub>모델에서의 용도 / used for: IL-6R blockade normalises CRP and stabilises weight</sub>
+105. **Nishimoto N et al. (2008).** *Mechanisms and pathologic significances in increase in serum interleukin-6 (IL-6) and soluble IL-6 receptor after administration of an anti-IL-6 receptor antibody, tocilizumab, in patients with rheumatoid arthritis and Castleman disease.* Blood. PMID [18784373](https://pubmed.ncbi.nlm.nih.gov/18784373/)
+   <br><sub>모델에서의 용도 / used for: serum IL-6 RISES on IL-6R blockade while CRP falls: FRMED6 and the tocilizumab check (v1.1: replaces a hepatic iron-overload case report, PMID 39401912)</sub>
 
 ## 16. Nutrition, exercise and multimodal therapy
 
@@ -331,6 +332,23 @@ that the gaps in the evidence base are visible rather than hidden.
    <br><sub>모델에서의 용도 / used for: model-informed development framing</sub>
 
 ---
+
+## 20. v1.1 calibration and validation sources (added 2026-12-13)
+
+126. **Crawford J et al. (2024).** *A Phase Ib First-In-Patient Study Assessing the Safety, Tolerability, Pharmacokinetics, and Pharmacodynamics of Ponsegromab in Participants with Cancer and Cachexia.* Clin Cancer Res. PMID [37982848](https://pubmed.ncbi.nlm.nih.gov/37982848/)
+   <br><sub>모델에서의 용도 / used for: unbound GDF-15 below LLOQ 0.0424 ng/mL from day 1 to week 15 on 200 mg q3w; +4.63 kg at week 12 (held-out checks)</sub>
+127. **Groarke JD et al. (2024).** *Phase 2 study of the efficacy and safety of ponsegromab in patients with cancer cachexia: PROACC-1 study design.* J Cachexia Sarcopenia Muscle. PMID [38500292](https://pubmed.ncbi.nlm.nih.gov/38500292/)
+   <br><sub>모델에서의 용도 / used for: ponsegromab phase 2 entry criteria (GDF-15 >= 1.5 ng/mL, cachexia) used for enrolment in cacs_trials.R</sub>
+128. **Leese PT et al. (2015).** *An open-label clinical trial of the effects of age and gender on the pharmacodynamics, pharmacokinetics and safety of the ghrelin receptor agonist anamorelin.* Clin Pharmacol Drug Dev. PMID [26640742](https://pubmed.ncbi.nlm.nih.gov/26640742/)
+   <br><sub>모델에서의 용도 / used for: anamorelin terminal t1/2 6-7 h (VANA corrected from 7800 to 324 L)</sub>
+129. **Pietra C et al. (2014).** *Anamorelin HCl (ONO-7643), a novel ghrelin receptor agonist, for the treatment of cancer anorexia-cachexia syndrome: preclinical profile.* J Cachexia Sarcopenia Muscle. PMID [25267366](https://pubmed.ncbi.nlm.nih.gov/25267366/)
+   <br><sub>모델에서의 용도 / used for: anamorelin GHSR-1a agonism, food intake and GH/IGF-1 effects (EMXANAG, EMXANAH)</sub>
+130. **Currow D et al. (2017).** *ROMANA 3: a phase 3 safety extension study of anamorelin in advanced non-small-cell lung cancer (NSCLC) patients with cachexia.* Ann Oncol. PMID [28472437](https://pubmed.ncbi.nlm.nih.gov/28472437/)
+   <br><sub>모델에서의 용도 / used for: longer-term anamorelin weight effect (context for 24-week scenarios)</sub>
+131. **Suriben R et al. (2020).** *Antibody-mediated inhibition of GDF15-GFRAL activity reverses cancer cachexia in mice.* Nat Med. PMID [32661391](https://pubmed.ncbi.nlm.nih.gov/32661391/)
+   <br><sub>모델에서의 용도 / used for: GDF-15/GFRAL blockade reverses cachexia (ponsegromab mechanism)</sub>
+132. **Breen DM et al. (2020).** *GDF-15 Neutralization Alleviates Platinum-Based Chemotherapy-Induced Emesis, Anorexia, and Weight Loss in Mice and Nonhuman Primates.* Cell Metab. PMID [33207247](https://pubmed.ncbi.nlm.nih.gov/33207247/)
+   <br><sub>모델에서의 용도 / used for: GDF-15 drives nausea/emesis and anorexia (BSSIG -> NAUS)</sub>
 
 ## 미해결 항목 (unresolved queries)
 
