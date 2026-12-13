@@ -82,9 +82,25 @@
 ##            mrgsim(end = 45*1440, delta = 5) %>% plot(COHb_pct + CcOb + MBPad + Cog ~ time)
 ##
 ##  Every equation in this file has been independently re-implemented in
-##  Python/scipy (copoison.py) and the reference output is committed as
-##  co_reference_output.txt.  That cross-check found and fixed six defects; they
-##  are listed in README.md.
+##  Python/scipy (co_python_reference.py) and the reference output is committed
+##  as co_reference_output.txt.  That cross-check found and fixed six defects;
+##  they are listed in README.md.
+##
+##  VERSION 1.1 (2026-12-13 scheduled validation; see co_validation_report.md)
+##  -------------------------------------------------------------------------
+##   * v1 had never been compiled in R: four C++ errors (duplicate `i`/`t0` and
+##     `CaO2` between $ODE and $TABLE, and comma-separated declarations whose
+##     second name mrgsolve does not hoist).  Fixed, no equation changed.
+##   * The five DNS-engine rates (Tprol, Tdeath, kDemy, kDemyDir, kRepair) were
+##     each one THIRD of the calibrated values in the Python reference, so in
+##     the R file normobaric oxygen prevented DNS outright -- the opposite of
+##     this model's central claim.  Restored.  The threshold, which depends only
+##     on Tdeath/Tprol, is unchanged.
+##   * The healthy subject is now an exact fixed point in fact as well as in
+##     this comment: CcOb, CcOh, MbHt and MbMu start at the occupancies that
+##     endogenous CO alone produces, and the ATP supply terms are normalised
+##     against the subject's own baseline rather than hard-coded constants.
+##   * Cerebral oedema saturates, which caps ICP at ICP0 + kICP = 52 mmHg.
 ## =============================================================================
 
 $PROB
@@ -142,7 +158,7 @@ Kc        : 0.55   : CO dissociation constant at reduced haem a3 (mmHg)
 Ko        : 0.55   : O2 tension that half-protects haem a3 by oxidising it (mmHg)
 kon_cco   : 0.10   : CO on-rate onto reduced haem a3 (1/min)
 koff_cco  : 0.0022 : CO off-rate from haem a3, tau ~455 min (1/min)
-CcO_base  : 0.0095 : Baseline haem a3 occupancy from endogenous CO (-)
+CcO_base  : 0.0095 : Legacy baseline haem a3 occupancy; v1.1 computes it in $MAIN (-)
 hbo_koff  : 2.6    : Fractional increase in CcO off-rate inside the chamber (-)
 Kc_cn     : 6.0    : Cyanide concentration half-inhibiting cytochrome c oxidase (uM)
 
@@ -159,7 +175,7 @@ CBFmax    : 2.4    : Maximum autoregulatory flow reserve, multiple of baseline (
 // ---------------- energetics ----------------------------------------------
 tau_atp   : 6      : Energy charge equilibration time constant (min)
 Km_o2     : 12.0   : TISSUE-level O2 constant at the diffusion field edge (mmHg)
-PtO2ref   : 33.6   : Reference healthy cerebral tissue PO2 (mmHg)
+PtO2ref   : 33.6   : Legacy reference cerebral tissue PO2; v1.1 computes it in $MAIN (mmHg)
 ATPthr    : 0.92   : Energy reserve before the oxidative cascade ignites (-)
 f_wshed   : 0.55   : Watershed tissue PO2 as a fraction of mean cerebral (-)
 kLac      : 0.55   : Lactate production gain (mM/min)
@@ -195,15 +211,15 @@ kSpread   : 0.00040: Epitope spreading, antigen released by demyelination (1/min
 kAdClr    : 4.0e-5 : Adduct clearance on the myelin turnover timescale (1/min)
 theta     : 0.450  : Adduct burden at half-maximal clonal proliferation (-)
 nT        : 6.0    : Hill coefficient of the tolerance threshold (-)
-Tprol     : 0.00040: Autoreactive clone proliferation rate (1/min)
-Tdeath    : 0.00019: Autoreactive clone contraction rate (1/min)
+Tprol     : 0.00120: Autoreactive clone proliferation rate (1/min)
+Tdeath    : 0.00057: Autoreactive clone contraction rate (1/min)
 Tmax      : 1.0    : Clone carrying capacity (-)
 T0        : 0.004  : Naive autoreactive clone frequency (-)
 kMicro    : 0.0010 : Microglial activation gain (1/min)
 kMicroEl  : 0.0012 : Microglial deactivation rate (1/min)
-kDemy     : 2.2e-5 : Demyelination rate per unit clone (1/min)
-kDemyDir  : 8.0e-6 : Direct microglial demyelination rate (1/min)
-kRepair   : 1.5e-5 : Remyelination rate (1/min)
+kDemy     : 6.6e-5 : Demyelination rate per unit clone (1/min)
+kDemyDir  : 2.4e-5 : Direct microglial demyelination rate (1/min)
+kRepair   : 4.5e-5 : Remyelination rate (1/min)
 
 // ---------------- adaptive protective -------------------------------------
 kHO1      : 0.0016 : Haem oxygenase-1 induction gain (1/min)
@@ -361,6 +377,37 @@ Cog_0   = 1.0;
 GSH_0   = 1.0;
 FetCO_0 = fet_ratio*F0;
 
+// -------------------------------------------------------------------------
+// v1.1 (2026-12-13 validation).  The healthy subject was NOT a fixed point in
+// v1: CcOb, CcOh, MbHt and MbMu all started at zero and then climbed to the
+// occupancies that endogenous CO alone produces (haem a3 0.0144, not the
+// hard-coded CcO_base = 0.0095).  Brain ATP therefore sagged to 0.990, NOx was
+// driven by CcOb - CcO_base > 0 for ever, and a never-exposed subject idled his
+// way to MBPad 0.024 and a steadily accruing DNS hazard.  The baseline is now
+// computed in closed form from the same equations the $ODE block uses, and both
+// the initial conditions and the supply normalisers are taken from it, so every
+// one of the 45 states is stationary in health.  The reference is always ROOM
+// AIR (0.21), whatever FiO2 the scenario starts from.
+double PaO2b0 = 0.21*(760.0-PH2O) - PaCO2b/0.8 - 10.0;
+double SaO2b0 = sat_o2(PaO2b0, P50, nHill);
+double CaO2b0 = 1.34*Hb*SaO2b0*(1.0 - F0) + 0.003*PaO2b0;
+double P50eb0 = P50*(1.0 - alphaCO2*F0);
+double CvO2b0 = CaO2b0 - CMRO2*100.0/CBF0;
+double Svb0   = dmin(dmax((CvO2b0 - 0.003*40.0)/dmax(1.34*Hb*(1.0 - F0), 1e-6), 1e-6), 1.0-1e-6);
+double PtO2_0 = dmax(po2_of_sat(Svb0, P50eb0, nHill), 0.05);
+
+double drb0   = (kappa*F0*1e-3)/(Kc*(1.0 + PtO2_0/Ko));
+double drh0   = (kappa*F0*1e-3)/(Kc*(1.0 + 40.0/Ko));
+double CcOb0  = kon_cco*drb0/(kon_cco*drb0 + koff_cco);
+double CcOh0  = kon_cco*drh0/(kon_cco*drh0 + koff_cco);
+double MbHt0  = 1.0/(1.0 + PtO2_0/dmax(Mmb*kappa*F0*1e-3, 1e-9));
+double MbMu0  = 1.0/(1.0 + 40.0   /dmax(Mmb*kappa*F0*1e-3, 1e-9));
+
+CcOb_0 = CcOb0;
+CcOh_0 = CcOh0;
+MbHt_0 = MbHt0;
+MbMu_0 = MbMu0;
+
 $ODE
 // =========================================================================
 // therapy state: which gas, at what pressure, with what ventilation
@@ -432,14 +479,14 @@ dxdt_Prest  = (Ptgt - Prest)/tau_rest;
 // =========================================================================
 double PaO2 = FiO2_c*(760.0*ata - PH2O) - PaCO2/0.8 - 10.0;
 double SaO2 = sat_o2(PaO2, P50, nHill);
-double CaO2 = 1.34*Hb*SaO2*(1.0 - FCOHb) + 0.003*dmax(PaO2, 0.0);   // hit 1
+double CaO2a = 1.34*Hb*SaO2*(1.0 - FCOHb) + 0.003*dmax(PaO2, 0.0);   // hit 1
 double P50e = P50*(1.0 - alphaCO2*FCOHb);                            // hit 2
 
 // cerebral flow: CO2 reactivity times a delivery-defending autoregulatory term
 double fc  = 0.28 + 0.72/(1.0 + exp(-(PaCO2   - 32.0)/6.0));
 double fc0 = 0.28 + 0.72/(1.0 + exp(-(PaCO2b - 32.0)/6.0));
 double fco2 = fc/fc0;
-double DO2n = CBF*CaO2/(CBF0*1.34*Hb*0.97);
+double DO2n = CBF*CaO2a/(CBF0*1.34*Hb*0.97);
 double CBFss = dmin(CBF0*fco2*(1.0 + 1.25*dmax(0.0, 1.0 - DO2n)), CBFmax*CBF0);
 dxdt_CBF = (CBFss - CBF)/tau_cbf;
 
@@ -447,7 +494,7 @@ dxdt_CBF = (CBFss - CBF)/tau_cbf;
 double CMRO2d = CMRO2*(1.0 - 0.35*hypotherm);
 double cn_inh = hillf(CNtis, Kc_cn, 1.0);
 double CcOtb  = 1.0 - (1.0 - CcOb)*(1.0 - cn_inh);   // one axis, two ligands
-double CvO2   = CaO2 - CMRO2d*100.0/dmax(CBF, 1.0);
+double CvO2   = CaO2a - CMRO2d*100.0/dmax(CBF, 1.0);
 double Sv     = (CvO2 - 0.003*40.0)/dmax(1.34*Hb*(1.0 - FCOHb), 1e-6);
 Sv = dmin(dmax(Sv, 1e-6), 1.0-1e-6);
 double PtO2 = dmax(po2_of_sat(Sv, P50e, nHill), 0.05);
@@ -476,20 +523,20 @@ dxdt_CcOh = kon_cco*drive_h*(1.0 - CcOh) - koff_cco*(1.0 + hbo_koff*chamber)*CcO
 //    at the edge of the field long before the enzyme runs out of substrate.
 //    Supplies are normalised so the healthy state is EXACTLY 1.
 // =========================================================================
-double fo2_ref = PtO2ref/(PtO2ref + Km_o2);
+double fo2_ref = PtO2_0/(PtO2_0 + Km_o2);                 // v1.1: self-consistent
 double fo2     = PtO2/(PtO2 + Km_o2);
-double supply_b = dmin((1.0 - CcOtb)/(1.0 - CcO_base)*dmin(1.0, fo2/fo2_ref), 1.0);
+double supply_b = dmin((1.0 - CcOtb)/(1.0 - CcOb0)*dmin(1.0, fo2/fo2_ref), 1.0);
 dxdt_ATPb = (supply_b - ATPb)/tau_atp;
 
 // the watershed is not handicapped at baseline; it is STEEPER, because it sits
 // lower on its own supply curve, so the same fractional fall in PtO2 costs more
-double fo2_gp     = (f_wshed*PtO2)   /(f_wshed*PtO2    + Km_o2);
-double fo2_gp_ref = (f_wshed*PtO2ref)/(f_wshed*PtO2ref + Km_o2);
-double supply_gp  = dmin((1.0 - CcOtb)/(1.0 - CcO_base)*dmin(1.0, fo2_gp/fo2_gp_ref), 1.0);
+double fo2_gp     = (f_wshed*PtO2)  /(f_wshed*PtO2   + Km_o2);
+double fo2_gp_ref = (f_wshed*PtO2_0)/(f_wshed*PtO2_0 + Km_o2);
+double supply_gp  = dmin((1.0 - CcOtb)/(1.0 - CcOb0)*dmin(1.0, fo2_gp/fo2_gp_ref), 1.0);
 dxdt_ATPgp = (supply_gp - ATPgp)/tau_atp;
 
 double CcOth = 1.0 - (1.0 - CcOh)*(1.0 - cn_inh);
-double supply_h = dmin((1.0 - CcOth)/(1.0 - CcO_base)*(1.0 - 0.55*MbHt), 1.0);
+double supply_h = dmin((1.0 - CcOth)/(1.0 - CcOh0)*(1.0 - 0.55*MbHt)/(1.0 - 0.55*MbHt0), 1.0);
 dxdt_ATPh = (supply_h - ATPh)/tau_atp;
 
 dxdt_Lac = kLac*(dmax(0.0, ATPthr - supply_b) + dmax(0.0, ATPthr - supply_h))
@@ -506,7 +553,7 @@ dxdt_XO = kXOon*Edef*(1.0 - XO) - kXOoff*XO;
 double o2avail = PtO2/(PtO2 + 8.0) + 0.55*chamber;
 double I_oxy   = 1.0 - Oxy/(Oxy + IC50_oxy);
 dxdt_ROS = kROS*XO*o2avail*I_oxy*(2.0 - GSH) - kROSel*ROS;
-dxdt_NOx = kNO*(dmax(0.0, FCOHb - 0.01) + 0.5*dmax(0.0, CcOb - CcO_base)) - kNOel*NOx;
+dxdt_NOx = kNO*(dmax(0.0, FCOHb - 0.01) + 0.5*dmax(0.0, CcOb - CcOb0)) - kNOel*NOx;
 
 // =========================================================================
 // 9. innate immune amplification.  HBO blocks beta-2 integrin adhesion
@@ -548,7 +595,11 @@ dxdt_HIF = kHIF*Edef - kHIFel*HIF;
 // 12. organ injury
 // =========================================================================
 dxdt_Necb  = kNec*dmax(0.0, ATPcrit - ATPgp)*(1.0 - Necb);
-dxdt_Edema = kEdema*(Necb + 0.35*dmax(0.0, ATPcrit - ATPgp)) - kEdemaEl*Edema;
+// v1.1: oedema is a fraction and now saturates.  Unbounded, it drove ICP to
+// 215 mmHg in an Hb 6 subject and 74 mmHg in the fire-smoke arm -- pressures
+// no circulation supports.  The ceiling is ICP0 + kICP = 52 mmHg.
+dxdt_Edema = kEdema*(Necb + 0.35*dmax(0.0, ATPcrit - ATPgp))*(1.0 - Edema)
+             - kEdemaEl*Edema;
 dxdt_ICP   = (ICP0 + kICP*Edema - ICP)/8.0;
 
 dxdt_TnI = kTrop*dmax(0.0, ATPcrit_h - ATPh) - kTropEl*TnI;
@@ -601,9 +652,9 @@ capture FetCO_pct = 100.0*FetCO;
 int    inO2T   = (TIME >= to2_start && TIME < to2_stop) ? 1 : 0;
 double FiO2_t  = inO2T ? FiO2_trt : FiO2;
 double ataT    = 1.0;
-for (int i = 0; i < (int) nhbo; ++i) {
-  double t0 = thbo_start + i*hbo_gap;
-  if (TIME >= t0 && TIME < t0 + thbo_dur) { ataT = ATA; FiO2_t = 1.0; }
+for (int iT = 0; iT < (int) nhbo; ++iT) {
+  double t0T = thbo_start + iT*hbo_gap;
+  if (TIME >= t0T && TIME < t0T + thbo_dur) { ataT = ATA; FiO2_t = 1.0; }
 }
 double PaO2T = FiO2_t*(760.0*ataT - PH2O) - PaCO2/0.8 - 10.0;
 double SaO2T = sat_o2(PaO2T, P50, nHill);
@@ -622,9 +673,12 @@ capture PtO2_mmHg = dmax(po2_of_sat(SvT, P50_eff, nHill), 0.05);
 // COHb absorbs at 660 nm almost exactly as O2Hb does and is invisible at 940,
 // so the ratio-of-ratios inversion attributes the CO-occupied fraction to
 // oxygenated haemoglobin.  SpO2 therefore reports (O2Hb + COHb).
-double e660_O2 = 0.081, e940_O2 = 0.290;
-double e660_HH = 0.845, e940_HH = 0.170;
-double e660_CO = 0.083, e940_CO = 0.010;
+double e660_O2 = 0.081;
+double e940_O2 = 0.290;
+double e660_HH = 0.845;
+double e940_HH = 0.170;
+double e660_CO = 0.083;
+double e940_CO = 0.010;
 double fO2 = (1.0 - FCOHbT)*SaO2T;
 double fHH = (1.0 - FCOHbT)*(1.0 - SaO2T);
 double A660 = fO2*e660_O2 + fHH*e660_HH + FCOHbT*e660_CO;

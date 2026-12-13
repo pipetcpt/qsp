@@ -162,6 +162,7 @@ def P(**kw):
         raise KeyError(f"unknown parameter(s): {bad}")   # silent typos are how the
         # fire-smoke scenario once ran with no cyanide in it at all
     p.update(kw)
+    p['_base'] = baseline_of(p)   # recomputed whenever a parameter changes
     return p
 
 def cap_of(p):   return 1.34*p['Hb']/100.0      # mL O2 per mL blood at full saturation
@@ -277,19 +278,21 @@ def rhs(t, y, p):
     d[9] = p['kon_cco']*drive_h*(1.0 - CcOh) - p['koff_cco']*(1.0 + 2.6*chamber)*CcOh
 
     # ---- 10-12. energetics --------------------------------------------------
-    fo2_ref  = p['PtO2ref']/(p['PtO2ref'] + p['Km_o2'])
+    bl       = p['_base']
+    fo2_ref  = bl['PtO2']/(bl['PtO2'] + p['Km_o2'])
     fo2      = PtO2/(PtO2 + p['Km_o2'])
-    supply_b = (1.0 - CcO_tot_b)/(1.0 - p['CcO_base'])*min(1.0, fo2/fo2_ref)
+    supply_b = (1.0 - CcO_tot_b)/(1.0 - bl['CcOb'])*min(1.0, fo2/fo2_ref)
     supply_b = min(supply_b, 1.0)
     d[10] = (supply_b - ATPb)/p['tau_atp']
     # the watershed is not handicapped at baseline; it is STEEPER, because it sits
     # lower on its own O2 supply curve, so the same fractional fall in PtO2 costs more
     fo2_gp     = (p['f_wshed']*PtO2)/(p['f_wshed']*PtO2 + p['Km_o2'])
-    fo2_gp_ref = (p['f_wshed']*p['PtO2ref'])/(p['f_wshed']*p['PtO2ref'] + p['Km_o2'])
-    supply_gp  = min(1.0, (1.0 - CcO_tot_b)/(1.0 - p['CcO_base'])*min(1.0, fo2_gp/fo2_gp_ref))
+    fo2_gp_ref = (p['f_wshed']*bl['PtO2'])/(p['f_wshed']*bl['PtO2'] + p['Km_o2'])
+    supply_gp  = min(1.0, (1.0 - CcO_tot_b)/(1.0 - bl['CcOb'])*min(1.0, fo2_gp/fo2_gp_ref))
     d[44] = (supply_gp - ATPgp)/p['tau_atp']
     CcO_tot_h = 1.0 - (1.0-CcOh)*(1.0 - hill(CNtis, p['Kc_cn'], 1.0))
-    supply_h  = min(1.0, (1.0 - CcO_tot_h)/(1.0 - p['CcO_base'])*(1.0 - 0.55*MbHt))
+    supply_h  = min(1.0, (1.0 - CcO_tot_h)/(1.0 - bl['CcOh'])
+                    *(1.0 - 0.55*MbHt)/(1.0 - 0.55*bl['MbHt']))
     d[11] = (supply_h - ATPh)/p['tau_atp']
     d[12] = p['kLac']*(max(0.0, p['ATPthr']-supply_b) + max(0.0, p['ATPthr']-supply_h)) \
             - p['kLacEl']*(Lac - p['Lac0'])
@@ -301,7 +304,7 @@ def rhs(t, y, p):
     o2avail = PtO2/(PtO2 + 8.0) + 0.55*chamber
     I_oxy   = 1.0 - Oxy/(Oxy + p['IC50_oxy'])
     d[16] = p['kROS']*XO*o2avail*I_oxy*(2.0-GSH) - p['kROSel']*ROS
-    d[17] = p['kNO']*(max(0.0, FCOHb-0.01) + 0.5*max(0.0, CcOb-p['CcO_base'])) \
+    d[17] = p['kNO']*(max(0.0, FCOHb-0.01) + 0.5*max(0.0, CcOb-bl['CcOb'])) \
             - p['kNOel']*NOx
 
     # ---- 18-20. neutrophil -> myeloperoxidase -> lipid peroxidation ---------
@@ -329,7 +332,9 @@ def rhs(t, y, p):
 
     # ---- 27-29. necrosis, oedema, ICP --------------------------------------
     d[27] = p['kNec']*max(0.0, p['ATPcrit']-ATPgp)*(1.0-Necb)
-    d[28] = p['kEdema']*(Necb + 0.35*max(0.0, p['ATPcrit']-ATPgp)) - p['kEdemaEl']*Edema
+    # v1.1: oedema saturates, so ICP has a ceiling of ICP0 + kICP = 52 mmHg
+    d[28] = p['kEdema']*(Necb + 0.35*max(0.0, p['ATPcrit']-ATPgp))*(1.0 - Edema) \
+            - p['kEdemaEl']*Edema
     d[29] = (p['ICP0'] + p['kICP']*Edema - ICP)/8.0
 
     # ---- 30-31. heart -------------------------------------------------------
@@ -377,9 +382,41 @@ def cohb_equilibrium(p):
     f   = lambda F: p['Vco_endo'] - (100.0*F/(p['MHald']*(1.0-F)) - PIa)/B
     return brentq(f, 1e-9, 0.5)
 
+def baseline_of(p):
+    """Closed-form healthy (room-air) baseline, added by the 2026-12-13 validation.
+
+    v1 started CcOb, CcOh, MbHt and MbMu at zero and normalised the ATP supply
+    terms against hard-coded constants (CcO_base = 0.0095, PtO2ref = 33.6), so
+    the unexposed subject was not a fixed point: haem a3 climbed to 0.0144,
+    brain ATP sagged to 0.990 and a never-exposed subject accumulated myelin
+    adducts and DNS hazard for ever.  The reference is computed here from the
+    same equations the RHS uses, always on room air.
+    """
+    F0    = cohb_equilibrium(p)
+    PaO2  = 0.21*(760.0-PH2O) - p['PaCO2_0']/0.8 - 10.0
+    SaO2  = sat_o2(PaO2, p['P50'], p['nHill'])
+    CaO2  = 1.34*p['Hb']*SaO2*(1.0-F0) + 0.003*PaO2
+    P50e  = p['P50']*(1.0 - p['alphaCO2']*F0)
+    CvO2  = CaO2 - p['CMRO2']*100.0/p['CBF0']
+    Sv    = min(max((CvO2 - 0.003*40.0)/max(1.34*p['Hb']*(1.0-F0), 1e-6), 1e-6), 1-1e-6)
+    PtO2  = max(po2_of_sat(Sv, P50e, p['nHill']), 0.05)
+    drb   = (p['kappa']*F0*1e-3)/(p['Kc']*(1.0 + PtO2/p['Ko']))
+    drh   = (p['kappa']*F0*1e-3)/(p['Kc']*(1.0 + 40.0 /p['Ko']))
+    return dict(
+        F0=F0, PtO2=PtO2,
+        CcOb=p['kon_cco']*drb/(p['kon_cco']*drb + p['koff_cco']),
+        CcOh=p['kon_cco']*drh/(p['kon_cco']*drh + p['koff_cco']),
+        MbHt=1.0/(1.0 + PtO2/max(p['Mmb']*p['kappa']*F0*1e-3, 1e-9)),
+        MbMu=1.0/(1.0 + 40.0 /max(p['Mmb']*p['kappa']*F0*1e-3, 1e-9)))
+
 def y0_of(p):
     y = np.zeros(NS)
-    y[1]  = cohb_equilibrium(p)*cap_of(p)*p['Vb']
+    b = baseline_of(p)
+    y[1]  = b['F0']*cap_of(p)*p['Vb']
+    y[2] = y[3] = y[4] = y[5] = p['kappa']*b['F0']
+    y[6], y[7]  = b['MbHt'], b['MbMu']
+    y[8], y[9]  = b['CcOb'], b['CcOh']
+    y[43] = p['fet_ratio']*b['F0']
     y[10] = y[11] = y[44] = 1.0          # ATP
     y[12] = p['Lac0']
     y[13] = p['CBF0']

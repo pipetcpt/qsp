@@ -1,10 +1,19 @@
 ################################################################################
 #  CARBON MONOXIDE POISONING QSP MODEL -- reference output
 #  45 ODEs, independent Python/scipy implementation
-#  Re-run after three analysis-pipeline fixes: a uniform output grid that
-#  undersampled every acute peak, `shunt` promoted from a function default to a
-#  real parameter, and a CN_rate/CN_dose name mismatch that had been silently
-#  running the fire-smoke scenario with no cyanide in it.
+#
+#  Regenerated 2026-12-13 by the scheduled validation routine (model v1.1).
+#  Two changes since the previous reference output:
+#    1. the healthy unexposed subject is now an EXACT fixed point of all 45
+#       states -- haem a3, myoglobin and the ATP supply normalisers are computed
+#       in closed form from the same equations the RHS uses, instead of starting
+#       at zero and being normalised against hard-coded constants; and
+#    2. the whole file was re-run, including the virtual-population block, which
+#       in the previous version had been carried over from an earlier run.
+#  Every number below is from one run of
+#      python3 co_python_reference.py > co_reference_output.txt
+#  and the R/mrgsolve deliverable reproduces the 14-arm scenario table to three
+#  significant figures (see co_validation_report.md).
 ################################################################################
 
 ================================================================================
@@ -104,91 +113,91 @@ TREATMENT SCENARIOS
 ================================================================================
 scenario                          COHb%  CcO%  ATPb ATPgp   Lac   LPO  MBPad   Demy   Nec   TnI     CK   Cog  DNS
 -----------------------------------------------------------------------------------------------------------------
-01 severe, no treatment            40.0  35.0 0.616 0.597  11.8  3.49  0.946  0.495 0.000  17.4   7458 0.693  YES
-02 severe, nasal cannula           40.0  27.9 0.708 0.695   9.1  2.88  0.896  0.495 0.000   5.0   2353 0.693  YES
-03 severe, O2 mask 6 h             40.0  22.0 0.762 0.714   6.8  1.77  0.833  0.495 0.000   0.0    100 0.693  YES
-04 severe, O2 mask 24 h            40.0  22.0 0.762 0.714   6.8  1.70  0.833  0.495 0.000   0.0    100 0.693  YES
-05 severe, intubated+hypervent     40.0  22.7 0.705 0.656   8.3  1.77  0.833  0.495 0.000   1.3    100 0.693  YES
-06 severe, carbogen 5% CO2         40.0  19.9 0.757 0.708   6.1  1.27  0.833  0.495 0.000   0.0    100 0.693  YES
-07 severe, HBO x1 @2h 3ATA         40.0  18.3 0.762 0.714   5.9  0.49  0.300  0.000 0.000   0.0    100 1.000    .
-08 severe, HBO x3 @2h (Weaver)     40.0  18.3 0.762 0.714   5.9  0.54  0.292  0.000 0.000   0.0    100 1.000    .
-09 severe, HBO x3 @20h             40.0  22.0 0.762 0.714   6.8  1.70  0.833  0.495 0.000   0.0    100 0.693  YES
-10 severe, HBO x3 @2h 2.0ATA       40.0  18.3 0.762 0.714   5.9  0.73  0.378  0.000 0.000   0.0    100 1.000    .
-11 critical, O2 mask               55.0  26.8 0.691 0.621   8.4  2.13  0.833  0.495 0.000   2.8    761 0.693  YES
-12 critical, HBO x3 early          55.0  21.4 0.691 0.621   6.9  0.85  0.423  0.000 0.000   0.5    267 1.000    .
-13 severe + anaemia Hb 9           60.8  47.7 0.350 0.286  14.9  3.72  0.981  0.623 0.040  13.3    925 0.592  YES
-14 severe + NAC 150 mg/kg          40.0  22.0 0.762 0.714   6.8  1.77  0.833  0.495 0.000   0.0    100 0.693  YES
+01 severe, no treatment            40.0  35.3 0.619 0.600  11.7  3.46  0.940  0.495 0.000  16.9   7684 0.693  YES
+02 severe, nasal cannula           40.0  28.4 0.709 0.698   9.0  2.83  0.884  0.495 0.000   4.9   2581 0.693  YES
+03 severe, O2 mask 6 h             40.0  22.7 0.760 0.714   6.8  1.73  0.832  0.495 0.000   0.0    152 0.693  YES
+04 severe, O2 mask 24 h            40.0  22.7 0.760 0.714   6.8  1.70  0.832  0.495 0.000   0.0    152 0.693  YES
+05 severe, intubated+hypervent     40.0  23.4 0.704 0.656   8.3  1.74  0.832  0.495 0.000   1.3    100 0.693  YES
+06 severe, carbogen 5% CO2         40.0  20.7 0.755 0.708   6.1  1.26  0.832  0.494 0.000   0.0    100 0.694  YES
+07 severe, HBO x1 @2h 3ATA         40.0  19.2 0.760 0.714   6.0  0.49  0.293  0.000 0.000   0.0    100 1.000    .
+08 severe, HBO x3 @2h (Weaver)     40.0  19.2 0.760 0.714   6.0  0.54  0.292  0.000 0.000   0.0    100 1.000    .
+09 severe, HBO x3 @20h             40.0  22.7 0.760 0.714   6.8  1.70  0.832  0.495 0.000   0.0    152 0.693  YES
+10 severe, HBO x3 @2h 2.0ATA       40.0  19.2 0.760 0.714   6.0  0.73  0.376  0.000 0.000   0.0    100 1.000    .
+11 critical, O2 mask               55.0  27.4 0.689 0.621   8.4  2.12  0.832  0.495 0.000   2.9    956 0.693  YES
+12 critical, HBO x3 early          55.0  22.3 0.689 0.621   7.0  0.85  0.420  0.000 0.000   0.6    412 1.000    .
+13 severe + anaemia Hb 9           60.8  48.3 0.386 0.330  14.1  2.61  0.836  0.495 0.021  13.2   1117 0.682  YES
+14 severe + NAC 150 mg/kg          40.0  22.7 0.760 0.714   6.8  1.73  0.832  0.495 0.000   0.0    152 0.693  YES
 
 ================================================================================
 RESULT A.  Two occupancies, two clocks -- COHb is the one that is measured
 ================================================================================
   COHb (blood, measured)       peak    0.4001  t(50%)   153.0 min  t(10%)    366.0 min
   brain tissue CO              peak       667  t(50%)   168.0 min  t(10%)    382.5 min
-  cardiac myoglobin-CO         peak    0.4437  t(50%)   237.0 min  t(10%)    532.5 min
-  skeletal muscle CO           peak     197.4  t(50%)   619.5 min  t(10%)   6075.1 min
-  brain cytochrome c oxidase   peak    0.2205  t(50%)   750.0 min  t(10%)   7579.5 min
+  cardiac myoglobin-CO         peak    0.4446  t(50%)   237.0 min  t(10%)    531.0 min
+  skeletal muscle CO           peak     202.8  t(50%)   615.0 min  t(10%)   5824.4 min
+  brain cytochrome c oxidase   peak     0.227  t(50%)   735.0 min  t(10%)   7161.6 min
   -> COHb reaches the 'normal' 5% at 333 min (5.5 h); brain cytochrome c
-     oxidase is still 20.3% inhibited at that moment, and reaches 10% of
-     its own peak only at 7579 min -- 20.7x later than COHb does.
+     oxidase is still 20.8% inhibited at that moment, and reaches 10% of
+     its own peak only at 7162 min -- 19.6x later than COHb does.
 
 ================================================================================
 RESULT B.  DNS is a bistable switch with a computable threshold
 ================================================================================
   expands iff Tprol*H(MBPad) > Tdeath => H > 0.4750;  MBPad_crit = 0.44256
     ppm   peak COHb   peak LPO   peak MBPad   /crit   Tcell   Demy   Cog    DNS
-    700      12.8%       0.02       0.024    0.05x   0.004  0.000  1.000     no
-   1100      19.7%       0.11       0.078    0.18x   0.004  0.000  1.000     no
-   1500      26.6%       0.66       0.368    0.83x   0.006  0.000  1.000     no
-   1700      30.0%       0.98       0.492    1.11x   0.025  0.000  1.000     no
-   1900      33.3%       1.28       0.833    1.88x   0.517  0.495  0.693    YES
-   2300      40.0%       1.77       0.833    1.88x   0.517  0.495  0.693    YES
-   3200      54.7%       2.49       0.833    1.88x   0.517  0.495  0.693    YES
-   4000      67.0%       2.86       0.869    1.96x   0.517  0.495  0.693    YES
+    700      12.8%       0.02       0.014    0.03x   0.004  0.000  1.000     no
+   1100      19.7%       0.13       0.088    0.20x   0.004  0.000  1.000     no
+   1500      26.6%       0.65       0.362    0.82x   0.006  0.000  1.000     no
+   1700      30.0%       0.96       0.481    1.09x   0.021  0.000  1.000     no
+   1900      33.3%       1.25       0.832    1.88x   0.517  0.495  0.693    YES
+   2300      40.0%       1.73       0.832    1.88x   0.517  0.495  0.693    YES
+   3200      54.7%       2.44       0.832    1.88x   0.517  0.495  0.693    YES
+   4000      67.0%       2.82       0.860    1.94x   0.517  0.495  0.693    YES
 
 ================================================================================
 RESULT C.  Virtual population: the clinical incidence curve is a threshold DISTRIBUTION
 ================================================================================
    exposure           n    DNS incidence   mean cognitive score at 90 d
-   mild  (COHb 10%)      150        8.7%        0.967
-   moderate (COHb 25%)   150       28.7%        0.903
-   severe  (COHb 40%)    150       75.3%        0.754
-   critical (COHb 55%)   150       96.0%        0.669
+   mild  (COHb 10%)      150        0.0%        1.000
+   moderate (COHb 25%)   150       12.0%        0.962
+   severe  (COHb 40%)    150       71.3%        0.784
+   critical (COHb 55%)   150       94.7%        0.700
   observed: DNS in 10-40% of symptomatic patients (Weaver 2007; Pepe 2011; Choi 1983)
 
    same populations, with early HBO x3:
-   moderate (COHb 25%)   150        5.3%        0.980
-   severe  (COHb 40%)    150       23.3%        0.921
-   critical (COHb 55%)   150       63.3%        0.788
+   moderate (COHb 25%)   150        0.7%        0.998
+   severe  (COHb 40%)    150       14.7%        0.953
+   critical (COHb 55%)   150       59.3%        0.809
 
 ================================================================================
 RESULT D.  The HBO window is set by the adduct, not the carboxyhaemoglobin
 ================================================================================
      HBO start  COHb then  peak MBPad    Demy     Cog
-          none          -       0.833   0.495   0.693
+          none          -       0.832   0.495   0.693
          65 min      48.3%       0.282   0.000   1.000
-         90 min      35.8%       0.423   0.000   1.000
-        120 min      26.4%       0.493   0.000   1.000
-        150 min      20.1%       0.535   0.001   1.000
-        180 min      15.6%       0.563   0.002   0.999
-        210 min      12.2%       0.833   0.495   0.693
-        240 min       9.7%       0.833   0.495   0.693
-        300 min       6.2%       0.833   0.495   0.693
-        360 min       4.1%       0.833   0.495   0.693
-        480 min       1.9%       0.833   0.495   0.693
-        720 min       0.7%       0.833   0.495   0.693
-       1440 min       0.5%       0.833   0.495   0.693
+         90 min      35.8%       0.420   0.000   1.000
+        120 min      26.4%       0.490   0.000   1.000
+        150 min      20.1%       0.531   0.000   1.000
+        180 min      15.6%       0.560   0.001   0.999
+        210 min      12.2%       0.832   0.495   0.693
+        240 min       9.7%       0.832   0.495   0.693
+        300 min       6.2%       0.832   0.495   0.693
+        360 min       4.1%       0.832   0.495   0.693
+        480 min       1.9%       0.832   0.495   0.693
+        720 min       0.7%       0.832   0.495   0.693
+       1440 min       0.5%       0.832   0.495   0.693
 
 ================================================================================
 RESULT E.  HBO's actions are REDUNDANT, not additive
 ================================================================================
-   normobaric oxygen only                        Cog 0.693  MBPad 0.833
-   full HBO x3 at 3.0 ATA                        Cog 1.000  MBPad 0.423
-   3.0 ATA, anti-adhesion action REMOVED         Cog 1.000  MBPad 0.513
-   1.35 ATA, anti-adhesion KEPT                  Cog 0.999  MBPad 0.542
-   1.35 ATA AND no anti-adhesion                 Cog 0.693  MBPad 0.833
-   2.0 ATA                                       Cog 1.000  MBPad 0.509
-   x1 session instead of x3                      Cog 1.000  MBPad 0.424
-   x6 sessions instead of x3                     Cog 1.000  MBPad 0.423
+   normobaric oxygen only                        Cog 0.693  MBPad 0.832
+   full HBO x3 at 3.0 ATA                        Cog 1.000  MBPad 0.420
+   3.0 ATA, anti-adhesion action REMOVED         Cog 1.000  MBPad 0.511
+   1.35 ATA, anti-adhesion KEPT                  Cog 1.000  MBPad 0.539
+   1.35 ATA AND no anti-adhesion                 Cog 0.693  MBPad 0.832
+   2.0 ATA                                       Cog 1.000  MBPad 0.506
+   x1 session instead of x3                      Cog 1.000  MBPad 0.421
+   x6 sessions instead of x3                     Cog 1.000  MBPad 0.421
   -> either action alone is SUFFICIENT; only removing both loses the benefit.
      Session number is irrelevant in the model: x1 = x3 = x6.
 
@@ -196,13 +205,13 @@ RESULT E.  HBO's actions are REDUNDANT, not additive
 RESULT F.  Fire smoke: CO and cyanide converge on the SAME enzyme
 ================================================================================
    arm                                      CcO_CO% CcO_tot% ATPb   Lac   MBPad   Cog
-   CO alone (COHb ~30%)                        16.3     16.3 0.835   4.6  0.467  1.000
-   CN alone (2 uM/min x 25 min)                 3.1     66.8 0.351  18.1  0.833  0.684
-   CO + CN (fire smoke)                        16.3     71.3 0.318  20.0  0.833  0.669
-   CO + CN + OHCbl 5 g at 5 min                16.3     24.0 0.819   4.8  0.495  1.000
-   CO + CN + OHCbl 5 g at 25 min               16.3     65.6 0.439  13.8  0.833  0.693
-   CO + CN + OHCbl 5 g at 50 min               16.3     71.3 0.320  18.5  0.833  0.677
-   CO + CN + early HBO x3 (no OHCbl)           12.8     70.1 0.318  20.0  0.833  0.669
+   CO alone (COHb ~30%)                        17.0     17.0 0.833   4.7  0.471  1.000
+   CN alone (2 uM/min x 25 min)                 3.1     66.8 0.350  18.1  0.832  0.684
+   CO + CN (fire smoke)                        17.0     71.6 0.317  20.1  0.832  0.669
+   CO + CN + OHCbl 5 g at 5 min                17.0     24.6 0.816   4.8  0.500  1.000
+   CO + CN + OHCbl 5 g at 25 min               17.0     65.9 0.437  13.9  0.832  0.693
+   CO + CN + OHCbl 5 g at 50 min               17.0     71.6 0.319  18.6  0.832  0.677
+   CO + CN + early HBO x3 (no OHCbl)           13.7     70.4 0.317  20.1  0.832  0.669
   -> the occupancies compose on ONE axis, 1-(1-fCO)(1-fCN).  Oxygen cannot displace
      cyanide and cobalamin cannot displace CO, and the antidote's value collapses
      with delay: full at 5 min, none by 50.
@@ -211,39 +220,33 @@ RESULT F.  Fire smoke: CO and cyanide converge on the SAME enzyme
 RESULT G.  Sensitivity of the 90-day cognitive score (severe, O2 mask)
 ================================================================================
    parameter     |dCog|/Cog      -20%    +25%
-   ATPthr            0.5735     1.000   0.602
-   theta             0.4457     0.690   0.999
-   Hb                0.4420     0.693   0.999
+   ATPthr            0.5732     1.000   0.603
+   theta             0.4460     0.691   1.000
    kRepair           0.1005     0.658   0.728
-   Tprol             0.0991     0.735   0.666
-   Tdeath            0.0989     0.666   0.735
-   kDemy             0.0772     0.719   0.666
+   Tprol             0.0993     0.735   0.666
+   Tdeath            0.0990     0.666   0.735
+   kDemy             0.0773     0.719   0.666
    kAdClr            0.0024     0.692   0.694
    kSpread           0.0024     0.694   0.692
-   kon_cco           0.0002     0.693   0.693
-   Kc                0.0002     0.693   0.693
-   kappa             0.0002     0.693   0.693
-   Ko                0.0002     0.693   0.693
-   MHald             0.0002     0.693   0.693
-   koff_cco          0.0001     0.693   0.693
-   CMRO2             0.0001     0.693   0.693
-   CBF0              0.0001     0.693   0.693
-   kLPO              0.0001     0.693   0.693
+   kappa             0.0001     0.693   0.693
+   Kc                0.0001     0.693   0.693
+   kon_cco           0.0001     0.693   0.693
+   Hb                0.0001     0.693   0.693
+   Ko                0.0001     0.693   0.693
+   kROS              0.0001     0.693   0.693
+   MHald             0.0000     0.693   0.693
+   kLPO              0.0000     0.693   0.693
+   kAd               0.0000     0.693   0.693
+   koff_cco          0.0000     0.693   0.693
    (reference Cog = 0.693)
    no influence on the 90-day score: f_wshed, hbo_adh
 
 
 ################################################################################
-#  NOTE ON RESULT C
-#  The virtual-population block was computed in an earlier run of this same file.
-#  Every statistic in it is an endpoint value (demyelination and cognitive score
-#  at 90 days), not a peak, so it is unaffected by the output-grid fix that the
-#  other blocks were re-run for.  It is also unaffected by the other two late
-#  fixes: the block passes no FiO2 override (so it used the same 0.85 that
-#  FiO2_trt now defaults to) and it contains no cyanide arm.
-#
 #  REPRODUCING THIS FILE
 #      python3 co_python_reference.py > co_reference_output.txt
-#  The virtual-population block dominates the runtime (150 subjects x 90-day
-#  horizon per arm).
+#  takes about 20 minutes; the virtual-population block (150 subjects x 90-day
+#  horizon x 7 arms) dominates the runtime.  Unlike the previous version of this
+#  file, every block above -- the population included -- comes from that single
+#  run.
 ################################################################################

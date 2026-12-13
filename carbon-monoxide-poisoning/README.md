@@ -19,7 +19,10 @@ that reached opposite conclusions.
 The model is 45 ODEs coupling a Coburn–Forster–Kane pulmonary mass balance to a
 bistable autoimmune demyelination switch. Every equation was implemented twice —
 once in `co_mrgsolve_model.R` and once, independently, in Python/scipy — and the
-cross-check found and fixed nine defects, listed at the end.
+cross-check found and fixed nine defects, listed at the end. A scheduled
+re-validation on 2026-12-13 ran the R model in R for the first time and found
+five more; the model here is **v1.1**, and
+[`co_validation_report.md`](co_validation_report.md) records what changed.
 
 ---
 
@@ -33,6 +36,7 @@ cross-check found and fixed nine defects, listed at the end.
 | [`co_references.md`](co_references.md) | 132 references, every PMID resolved against PubMed programmatically |
 | [`co_reference_output.txt`](co_reference_output.txt) | verbatim output of the independent Python implementation — the source of every number below |
 | [`co_python_reference.py`](co_python_reference.py) | that independent implementation |
+| [`co_validation_report.md`](co_validation_report.md) | 2026-12-13 validation: what was wrong in v1, what v1.1 changed, and what still misses |
 
 ---
 
@@ -181,7 +185,7 @@ clone contracts to its naive frequency.
 
 The dose-response within one patient is consequently a **step**, and the model
 puts it between COHb 30% and 33% for a 1-hour exposure treated promptly with a
-mask. Note the 1700 ppm row: the adduct peak is 1.11× the threshold and there is
+mask. Note the 1700 ppm row: the adduct peak is 1.09× the threshold and there is
 still no DNS — so it is not the *peak* that decides but the **time spent above
 the threshold**, i.e. whether the primed clone can outrun antigen clearance. The
 separatrix lives in the (peak × duration) plane, and `MBPad_crit` is a necessary
@@ -189,13 +193,13 @@ but not sufficient condition:
 
 | ambient CO | peak COHb | peak MBPad | ÷ threshold | clone | demyelination | cognitive | DNS |
 |---|---|---|---|---|---|---|---|
-| 700 ppm | 12.8% | 0.024 | 0.05× | 0.004 | 0.000 | 1.000 | no |
-| 1100 | 19.7% | 0.078 | 0.18× | 0.004 | 0.000 | 1.000 | no |
-| 1500 | 26.6% | 0.368 | 0.83× | 0.006 | 0.000 | 1.000 | no |
-| 1700 | 30.0% | 0.492 | 1.11× | 0.025 | 0.000 | 1.000 | no |
-| **1900** | **33.3%** | **0.833** | **1.88×** | **0.517** | **0.495** | **0.693** | **YES** |
-| 2300 | 40.0% | 0.833 | 1.88× | 0.517 | 0.495 | 0.693 | YES |
-| 3200 | 54.7% | 0.833 | 1.88× | 0.517 | 0.495 | 0.693 | YES |
+| 700 ppm | 12.8% | 0.014 | 0.03× | 0.004 | 0.000 | 1.000 | no |
+| 1100 | 19.7% | 0.088 | 0.20× | 0.004 | 0.000 | 1.000 | no |
+| 1500 | 26.6% | 0.362 | 0.82× | 0.006 | 0.000 | 1.000 | no |
+| 1700 | 30.0% | 0.481 | 1.09× | 0.021 | 0.000 | 1.000 | no |
+| **1900** | **33.3%** | **0.832** | **1.88×** | **0.517** | **0.495** | **0.693** | **YES** |
+| 2300 | 40.0% | 0.832 | 1.88× | 0.517 | 0.495 | 0.693 | YES |
+| 3200 | 54.7% | 0.832 | 1.88× | 0.517 | 0.495 | 0.693 | YES |
 
 Note that every latched arm lands on the *same* attractor — 0.495 demyelination,
 0.693 cognitive score — regardless of how much CO was inhaled. Severity above the
@@ -204,8 +208,9 @@ threshold is set by the switch, not by the dose.
 The two things clinicians find most distinctive about DNS are consequences of
 this structure rather than assumptions written into it:
 
-- **the lucid interval** is the time the switch takes to climb (demyelination
-  0.195 at 21 days, 0.466 at 42 days, plateau by 90);
+- **the lucid interval** is the time the switch takes to climb (on a mask after
+  a severe exposure: demyelination 0.074 at 7 days, 0.386 at 21, 0.487 at 42,
+  plateau by 60; cognitive score 0.978 → 0.792 → 0.701);
 - **the all-or-none character** is bistability.
 
 The treatment implication is sharp and appears in the scenario table: oxygen by
@@ -232,33 +237,35 @@ cerebral flow reserve and xanthine oxidase conversion), all treated with a mask:
 
 | exposure | DNS incidence | mean cognitive score at 90 d |
 |---|---|---|
-| mild (COHb 10%) | 8.7% | 0.967 |
-| moderate (COHb 25%) | **28.7%** | 0.903 |
-| severe (COHb 40%) | 75.3% | 0.754 |
-| critical (COHb 55%) | 96.0% | 0.669 |
+| mild (COHb 10%) | 0.0% | 1.000 |
+| moderate (COHb 25%) | **12.0%** | 0.962 |
+| severe (COHb 40%) | 71.3% | 0.784 |
+| critical (COHb 55%) | 94.7% | 0.700 |
 
 The same populations given early hyperbaric oxygen:
 
 | exposure | DNS, mask only | DNS, early HBO ×3 | mean cognitive score |
 |---|---|---|---|
-| moderate (COHb 25%) | 28.7% | **5.3%** | 0.980 |
-| severe (COHb 40%) | 75.3% | **23.3%** | 0.921 |
-| critical (COHb 55%) | 96.0% | **63.3%** | 0.788 |
+| moderate (COHb 25%) | 12.0% | **0.7%** | 0.998 |
+| severe (COHb 40%) | 71.3% | **14.7%** | 0.953 |
+| critical (COHb 55%) | 94.7% | **59.3%** | 0.809 |
 
 **This is a partial calibration success, and the pattern of the miss is
 informative.** Against Weaver 2002 — 46% cognitive sequelae at six weeks with
-normobaric oxygen, 25% with hyperbaric — the model's **treated** arm is nearly
-exact (23.3% against 25%) while its **untreated** arm badly over-predicts (75.3%
-against 46%). So the model is not simply over-sensitive everywhere: it gets the
-floor right and the ceiling wrong. **The switch is too easy to cross at high dose
-in the absence of treatment**, which inflates the apparent treatment effect (69%
-relative reduction against an observed 46%) even though the post-treatment rate
-is right.
+normobaric oxygen, 25% with hyperbaric — the model's **mask-treated** severe arm
+over-predicts (71.3% against 46%) and its **hyperbaric** arm under-predicts
+(14.7% against 25%), so the modelled relative reduction, 79%, is roughly twice
+the observed 46%. **The switch is too easy to cross at high dose and too
+completely closed by an early chamber**, and both errors push in the same
+direction. (In the v1 parameterisation, before the baseline of the unexposed
+subject was made a true fixed point, the same two arms read 75.3% and 23.3%; the
+hyperbaric figure was closer to Weaver's, but part of what crossed the threshold
+there was the spurious adduct a never-exposed subject accumulated.)
 
-The mild arm (8.7%) and moderate arm (28.7%) both sit inside the reported 10–40%
-band; the critical arm's 96% is not credible. Note too that hyperbaric oxygen's
-effect *decays with severity* in the model — 82% relative reduction at moderate
-exposure, 69% at severe, 34% at critical — which is the opposite of the intuition
+The moderate arm (12.0%) sits inside the reported 10–40% band; the mild arm is
+now 0%, and the critical arm's 94.7% is not credible. Note too that hyperbaric
+oxygen's effect *decays with severity* in the model — 94% relative reduction at
+moderate exposure, 79% at severe, 37% at critical — which is the opposite of the intuition
 that the sickest patients have the most to gain, and follows from the same
 too-easily-crossed switch. No attempt has been made to tune any of this away by
 widening the population variability until the numbers matched.
@@ -270,13 +277,13 @@ formation, and because the outcome is bistable the decay presents as a **cliff**
 
 | first session at | COHb then | peak MBPad | demyelination | cognitive |
 |---|---|---|---|---|
-| none | – | 0.833 | 0.495 | 0.693 |
+| none | – | 0.832 | 0.495 | 0.693 |
 | 65 min | 48.3% | 0.282 | 0.000 | **1.000** |
-| 120 min | 26.4% | 0.493 | 0.000 | **1.000** |
-| 180 min | 15.6% | 0.563 | 0.002 | **0.999** |
-| **210 min** | **12.2%** | **0.833** | **0.495** | **0.693** |
-| 360 min | 4.1% | 0.833 | 0.495 | 0.693 |
-| 1440 min | 0.5% | 0.833 | 0.495 | 0.693 |
+| 120 min | 26.4% | 0.490 | 0.000 | **1.000** |
+| 180 min | 15.6% | 0.560 | 0.001 | **0.999** |
+| **210 min** | **12.2%** | **0.832** | **0.495** | **0.693** |
+| 360 min | 4.1% | 0.832 | 0.495 | 0.693 |
+| 1440 min | 0.5% | 0.832 | 0.495 | 0.693 |
 
 Full benefit up to about 3 hours, none at all from 3.5 hours onward. Two things
 about that table matter more than the cliff's exact position. First, **the COHb
@@ -305,9 +312,9 @@ Knocking these out one at a time gives a result that **contradicted what the
 author expected**, and the expectation was wrong rather than the model:
 **the actions are redundant, not additive.** At 3.0 ATA, deleting the
 anti-adhesion action entirely still prevents delayed sequelae (adduct peak rises
-from 0.423 to 0.513, outcome unchanged). At 1.35 ATA — barely any extra dissolved
-oxygen — keeping the anti-adhesion action still prevents them (0.542). Only
-removing *both* fails (0.833, full latch). Either mechanism alone is sufficient,
+from 0.420 to 0.511, outcome unchanged). At 1.35 ATA — barely any extra dissolved
+oxygen — keeping the anti-adhesion action still prevents them (0.539). Only
+removing *both* fails (0.832, full latch). Either mechanism alone is sufficient,
 which is why 2.0 ATA works as well as 3.0 and why the effect is robust to which
 of the two you believe in.
 
@@ -363,18 +370,18 @@ single axis, `f_total = 1 − (1 − f_CO)(1 − f_CN)`:
 
 | arm | CcO from CO | CcO total | ATP brain | lactate | MBPad | cognitive |
 |---|---|---|---|---|---|---|
-| CO alone (COHb 30%) | 16.3% | 16.3% | 0.835 | 4.6 | 0.467 | **1.000** |
-| CN alone | 3.1% | 66.8% | 0.351 | 18.1 | 0.833 | 0.684 |
-| **CO + CN (fire smoke)** | 16.3% | **71.3%** | 0.318 | 20.0 | 0.833 | 0.669 |
-| + hydroxocobalamin at 5 min | 16.3% | **24.0%** | 0.819 | 4.8 | 0.495 | **1.000** |
-| + hydroxocobalamin at 25 min | 16.3% | 65.6% | 0.439 | 13.8 | 0.833 | 0.693 |
-| + hydroxocobalamin at 50 min | 16.3% | 71.3% | 0.320 | 18.5 | 0.833 | 0.677 |
-| **+ early HBO ×3, no cobalamin** | 12.8% | **70.1%** | 0.318 | 20.0 | 0.833 | **0.669** |
+| CO alone (COHb 30%) | 17.0% | 17.0% | 0.833 | 4.7 | 0.471 | **1.000** |
+| CN alone | 3.1% | 66.8% | 0.350 | 18.1 | 0.832 | 0.684 |
+| **CO + CN (fire smoke)** | 17.0% | **71.6%** | 0.317 | 20.1 | 0.832 | 0.669 |
+| + hydroxocobalamin at 5 min | 17.0% | **24.6%** | 0.816 | 4.8 | 0.500 | **1.000** |
+| + hydroxocobalamin at 25 min | 17.0% | 65.9% | 0.437 | 13.9 | 0.832 | 0.693 |
+| + hydroxocobalamin at 50 min | 17.0% | 71.6% | 0.319 | 18.6 | 0.832 | 0.677 |
+| **+ early HBO ×3, no cobalamin** | 13.7% | **70.4%** | 0.317 | 20.1 | 0.832 | **0.669** |
 
 The last row is the one that matters. **Early hyperbaric oxygen — the
 intervention that prevents delayed sequelae in every pure-CO arm in this
 model — does nothing at all here** (0.669, identical to no treatment), because it
-addresses the 16% of the enzyme that CO is holding and cannot touch the 67% that
+addresses the 17% of the enzyme that CO is holding and cannot touch the 67% that
 cyanide is. Conversely cobalamin, which rescues completely at 5 minutes, cannot
 displace carbon monoxide. The two antidotes are not interchangeable and not
 additive; each is useless against the other's ligand, while the bedside picture
@@ -400,20 +407,22 @@ Perturbing each parameter by ±20/25% and reading the 90-day cognitive score:
 
 | parameter | \|ΔCog\|/Cog | −20% | +25% | what it is |
 |---|---|---|---|---|
-| `ATPthr` | **0.574** | 1.000 | 0.602 | energy reserve before the cascade ignites |
-| `theta` | **0.446** | 0.690 | 0.999 | tolerance threshold for clonal expansion |
-| `Hb` | **0.442** | 0.693 | 0.999 | haemoglobin |
+| `ATPthr` | **0.573** | 1.000 | 0.603 | energy reserve before the cascade ignites |
+| `theta` | **0.446** | 0.691 | 1.000 | tolerance threshold for clonal expansion |
 | `kRepair` | 0.101 | 0.658 | 0.728 | remyelination |
 | `Tprol` / `Tdeath` | 0.099 | — | — | clone kinetics |
 | `kDemy` | 0.077 | 0.719 | 0.666 | demyelination rate |
 | `kAdClr`, `kSpread` | 0.002 | — | — | adduct clearance, epitope spreading |
-| `kon_cco`, `Kc`, `Ko`, `kappa`, `MHald`, `koff_cco` | **0.0002** | 0.693 | 0.693 | **the entire CO pharmacokinetic block** |
+| `kon_cco`, `Kc`, `Ko`, `kappa`, `MHald`, `koff_cco`, `Hb` | **≤0.0001** | 0.693 | 0.693 | **the entire CO pharmacokinetic block** |
 | `f_wshed`, `hbo_adh` | **0** | — | — | no influence at all |
 
 Every parameter governing how carbon monoxide is taken up, distributed, bound and
 eliminated — including the Haldane ratio itself — moves the 90-day cognitive
-score by 0.02%. The parameters that matter are the energy-failure threshold, the
-immunological tolerance threshold, and haemoglobin.
+score by 0.01%. The parameters that matter are the energy-failure threshold and
+the immunological tolerance threshold. Haemoglobin, which ranked third in v1,
+drops out entirely in v1.1: each subject's energy supply is now normalised
+against *their own* healthy steady state, so chronic anaemia no longer shifts the
+switch, although it still worsens every acute marker (scenario 13).
 
 This needs one honest caveat: because the outcome is bistable, these derivatives
 mostly measure *whether a parameter flips the switch*, and the reference arm is
@@ -435,27 +444,27 @@ and the critical one 4198 ppm × 45 min; both reproduce their calibration target
 
 | scenario | COHb | CcO peak | ATP brain | ATP watershed | lactate | MBPad | demyel. | troponin | CK | cognitive | DNS |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 01 severe, no treatment | 40.0% | 35.0% | 0.616 | 0.597 | 11.8 | 0.946 | 0.495 | 17.4 | 7458 | 0.693 | **YES** |
-| 02 severe, nasal cannula | 40.0% | 27.9% | 0.708 | 0.695 | 9.1 | 0.896 | 0.495 | 5.0 | 2353 | 0.693 | **YES** |
-| 03 severe, O₂ mask 6 h | 40.0% | 22.0% | 0.762 | 0.714 | 6.8 | 0.833 | 0.495 | 0.0 | 100 | 0.693 | **YES** |
-| 04 severe, O₂ mask 24 h | 40.0% | 22.0% | 0.762 | 0.714 | 6.8 | 0.833 | 0.495 | 0.0 | 100 | 0.693 | **YES** |
-| 05 severe, intubated + hyperventilation | 40.0% | 22.7% | 0.705 | 0.656 | 8.3 | 0.833 | 0.495 | 1.3 | 100 | 0.693 | **YES** |
-| 06 severe, carbogen 95/5 | 40.0% | 19.9% | 0.757 | 0.708 | 6.1 | 0.833 | 0.495 | 0.0 | 100 | 0.693 | **YES** |
-| 07 severe, HBO ×1 at 2 h, 3.0 ATA | 40.0% | 18.3% | 0.762 | 0.714 | 5.9 | **0.300** | **0.000** | 0.0 | 100 | **1.000** | – |
-| 08 severe, HBO ×3 at 2 h (Weaver) | 40.0% | 18.3% | 0.762 | 0.714 | 5.9 | **0.292** | **0.000** | 0.0 | 100 | **1.000** | – |
-| 09 severe, HBO ×3 delayed to 20 h | 40.0% | 22.0% | 0.762 | 0.714 | 6.8 | 0.833 | 0.495 | 0.0 | 100 | 0.693 | **YES** |
-| 10 severe, HBO ×3 at 2.0 ATA | 40.0% | 18.3% | 0.762 | 0.714 | 5.9 | **0.378** | **0.000** | 0.0 | 100 | **1.000** | – |
-| 11 critical, O₂ mask | 55.0% | 26.8% | 0.691 | 0.621 | 8.4 | 0.833 | 0.495 | 2.8 | 761 | 0.693 | **YES** |
-| 12 critical, HBO ×3 early | 55.0% | 21.4% | 0.691 | 0.621 | 6.9 | **0.423** | **0.000** | 0.5 | 267 | **1.000** | – |
-| 13 severe **+ anaemia Hb 9** | **60.8%** | **47.7%** | **0.350** | **0.286** | **14.9** | 0.981 | **0.623** | 13.3 | 925 | **0.592** | **YES** |
-| 14 severe + N-acetylcysteine | 40.0% | 22.0% | 0.762 | 0.714 | 6.8 | 0.833 | 0.495 | 0.0 | 100 | 0.693 | **YES** |
+| 01 severe, no treatment | 40.0% | 35.3% | 0.619 | 0.600 | 11.7 | 0.940 | 0.495 | 16.9 | 7684 | 0.693 | **YES** |
+| 02 severe, nasal cannula | 40.0% | 28.4% | 0.709 | 0.698 | 9.0 | 0.884 | 0.495 | 4.9 | 2581 | 0.693 | **YES** |
+| 03 severe, O₂ mask 6 h | 40.0% | 22.7% | 0.760 | 0.714 | 6.8 | 0.832 | 0.495 | 0.0 | 152 | 0.693 | **YES** |
+| 04 severe, O₂ mask 24 h | 40.0% | 22.7% | 0.760 | 0.714 | 6.8 | 0.832 | 0.495 | 0.0 | 152 | 0.693 | **YES** |
+| 05 severe, intubated + hyperventilation | 40.0% | 23.4% | 0.704 | 0.656 | 8.3 | 0.832 | 0.495 | 1.3 | 100 | 0.693 | **YES** |
+| 06 severe, carbogen 95/5 | 40.0% | 20.7% | 0.755 | 0.708 | 6.1 | 0.832 | 0.494 | 0.0 | 100 | 0.694 | **YES** |
+| 07 severe, HBO ×1 at 2 h, 3.0 ATA | 40.0% | 19.2% | 0.760 | 0.714 | 6.0 | **0.293** | **0.000** | 0.0 | 100 | **1.000** | – |
+| 08 severe, HBO ×3 at 2 h (Weaver) | 40.0% | 19.2% | 0.760 | 0.714 | 6.0 | **0.292** | **0.000** | 0.0 | 100 | **1.000** | – |
+| 09 severe, HBO ×3 delayed to 20 h | 40.0% | 22.7% | 0.760 | 0.714 | 6.8 | 0.832 | 0.495 | 0.0 | 152 | 0.693 | **YES** |
+| 10 severe, HBO ×3 at 2.0 ATA | 40.0% | 19.2% | 0.760 | 0.714 | 6.0 | **0.376** | **0.000** | 0.0 | 100 | **1.000** | – |
+| 11 critical, O₂ mask | 55.0% | 27.4% | 0.689 | 0.621 | 8.4 | 0.832 | 0.495 | 2.9 | 956 | 0.693 | **YES** |
+| 12 critical, HBO ×3 early | 55.0% | 22.3% | 0.689 | 0.621 | 7.0 | **0.420** | **0.000** | 0.6 | 412 | **1.000** | – |
+| 13 severe **+ anaemia Hb 9** | **60.8%** | **48.3%** | **0.386** | **0.330** | **14.1** | 0.836 | 0.495 | 13.2 | 1117 | **0.682** | **YES** |
+| 14 severe + N-acetylcysteine | 40.0% | 22.7% | 0.760 | 0.714 | 6.8 | 0.832 | 0.495 | 0.0 | 152 | 0.693 | **YES** |
 
 Five things in this table are worth reading carefully.
 
 - **Oxygen is graded on the acute markers and useless on the neurological one.**
   Going from nothing (01) to cannula (02) to mask (03) walks CcO inhibition down
-  35.0 → 27.9 → 22.0%, abolishes the troponin rise (17.4 → 5.0 → 0.0) and the
-  rhabdomyolysis (7458 → 2353 → 100), and moves the neurological outcome not at
+  35.3 → 28.4 → 22.7%, abolishes the troponin rise (16.9 → 4.9 → 0.0) and the
+  rhabdomyolysis (7684 → 2581 → 152), and moves the neurological outcome not at
   all. Every one of those arms latches to the same 0.693. **That dissociation is
   the whole model in three rows.**
 - **Arms 03 and 04 are identical.** Extending normobaric oxygen from 6 to 24
@@ -521,7 +530,11 @@ Two modelling choices are worth flagging because they are not the obvious ones:
   garage exceeds 30 000 ppm.
 - DNS incidence anchored on Weaver 2002 (46% with normobaric oxygen, 25% with
   hyperbaric).
-- **The healthy unexposed subject is an exact fixed point of all 45 states.**
+- **The healthy unexposed subject is an exact fixed point of all 45 states** —
+  true of v1.1, not of v1. See the validation report: in v1 four occupancy states
+  started at zero and the ATP supply terms were normalised against hard-coded
+  constants, so an unexposed subject drifted for 45 days and accumulated myelin
+  adducts and DNS hazard he had no reason to have.
 
 ---
 
@@ -608,17 +621,18 @@ before the simulations were run, and both were wrong.
 - **The model's two most influential parameters are its two least constrained.**
   The sensitivity analysis puts `ATPthr` (the energy reserve before the oxidative
   cascade ignites) and `theta` (the immunological tolerance threshold) at the top
-  of the list, ahead of haemoglobin and far ahead of every CO pharmacokinetic
-  parameter. Neither has direct experimental support; the Hill exponent of 6 was
+  of the list, far ahead of every CO pharmacokinetic parameter and of
+  haemoglobin. Neither has direct experimental support; the Hill exponent of 6 was
   chosen because it gives bistability, not because the shape is known. Results
   5–7 and 11 should be read as conditional on these two numbers.
-- **DNS incidence is over-predicted at high dose.** 75.3% at COHb 40% against
-  Weaver's observed 46%, and 96% at COHb 55%. The switch is too easy to cross.
-  The moderate-exposure arm (28.7%) is well calibrated; the severe one is not.
-- **The HBO benefit is over-stated, but only through the control arm.** The
-  treated rate at severe exposure (23.3%) nearly matches Weaver's 25%; the
-  untreated rate (75.3%) over-predicts his 46%, which inflates the relative
-  effect to 69% against an observed 46%.
+- **DNS incidence is over-predicted at high dose.** 71.3% at COHb 40% on a mask
+  against Weaver's observed 46%, and 94.7% at COHb 55%. The switch is too easy to
+  cross. The moderate-exposure arm (12.0%) sits inside the reported band; the
+  severe one does not, and the mild arm is now 0%.
+- **The HBO benefit is over-stated at both ends.** The severe arm reads 71.3% on
+  a mask and 14.7% with an early chamber, against Weaver's 46% and 25%: the
+  control arm is too high and the treated arm too low, so the modelled relative
+  reduction (79%) is about twice the observed 46%.
 - **The therapeutic window is too sharp.** Bistable systems give cliff edges, and
   the model's is at ~3.5 h against the ~6 h in practice guidelines. The real edge
   is presumably blurred by between-patient variation the single-subject runs do

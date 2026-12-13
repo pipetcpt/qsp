@@ -651,7 +651,9 @@ server <- function(input, output, session) {
   ## ---- tab 9 -------------------------------------------------------------
   comparison <- reactive({
     e <- expo()
-    req(length(input$arms) > 0)
+    ## shiny::req must be qualified: library(mrgsolve) masks shiny::req, so a
+    ## bare req() here called mrgsolve's and tab 9 could never render (v1.1).
+    shiny::req(length(input$arms) > 0)
     lapply(input$arms, function(a) {
       simulate_arm(e$ppm, e$dur, a, input$t_arrive, input$o2_hours,
                    input$Hb, input$WT, cn_rate = input$cn_rate,
