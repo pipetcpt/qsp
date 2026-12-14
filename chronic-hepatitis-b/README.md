@@ -31,43 +31,62 @@
 
 ## 모델 구성 파일 (Model Files)
 
+> **v2 (2026-12-14 재검증).** v1 모델은 컴파일되지 않았고, 패치 후에도 무치료 환자가 28일 만에
+> HBV를 제거했으며 6개 시나리오가 모두 동일했습니다. 상세 내용은
+> [chb_validation_report.md](chb_validation_report.md) 참조.
+
 | 파일 | 설명 |
 |------|------|
-| [chb_qsp_model.dot](chb_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 438 노드 / 10 클러스터) |
+| [chb_qsp_model.dot](chb_qsp_model.dot) | Graphviz 기계론적 지도 소스 (129 노드 / 11 클러스터 / 43개 억제 엣지) |
 | [chb_qsp_model.svg](chb_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
 | [chb_qsp_model.png](chb_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [chb_mrgsolve_model.R](chb_mrgsolve_model.R) | mrgsolve ODE 모델 (약 22 구획 / 6개 치료 시나리오) |
-| [chb_shiny_app.R](chb_shiny_app.R) | Shiny 대시보드 |
-| [chb_references.md](chb_references.md) | 참고문헌 (약 54편, PubMed 링크) |
+| [chb_mrgsolve_model.R](chb_mrgsolve_model.R) | mrgsolve ODE 모델 v2 (26 구획, 단위 = 일, 가상환자 생성기 포함) |
+| [chb_calibrate.R](chb_calibrate.R) | 전역 파라미터 보정 (출력: `chb_calibration_output.txt`) |
+| [chb_validate.R](chb_validate.R) | 검증 실행 (출력: `chb_validation_output.txt`, `chb_validation_anchors.csv`) |
+| [chb_shiny_app.R](chb_shiny_app.R) | Shiny 대시보드 (8개 탭, 모델 파일을 직접 source) |
+| [chb_references.md](chb_references.md) | 참고문헌 57편 (전부 PubMed 기록에서 생성·검증) |
+| [chb_validation_report.md](chb_validation_report.md) | v1 결함 목록과 v2 검증 결과 |
 
 ## mrgsolve 모델 (ODE Model)
 
-- **구획 구조**: ETV/TDF PK (gut·plasma·인트라셀룰러 삼인산) + Peg-IFN SC·plasma + 표적세포(T), 감염세포(I), HBV DNA(V), cccDNA, HBsAg, CTL 반응, T세포 소진, 선천IFN, ALT, HSC 활성, 간섬유화, HCC 누적 위험 PD 구획
-- **주요 치료 시나리오**: (1) 무치료, (2) 엔테카비르 0.5 mg QD, (3) TDF 300 mg QD, (4) Peg-IFN-α2a 48주, (5) ETV + Peg-IFN 병용, (6) ETV + siRNA 병용
-- **보정/근거**: 엔테카비르 및 테노포비르 바이러스 억제 동태는 Perelson AS 등의 바이러스동태 모델(Hepatology 2012), HCC 위험 보정은 PAGE-B 점수 데이터 기반
+- **시간 단위**: 모든 상태가 **일(day)** 단위 (v1은 시간/일 혼용으로 용량이 24일마다 투여됨).
+- **PK (13 구획)**: 엔테카비르(ETV 중심·말초·간세포 ETV-TP), 테노포비르(TDF/TAF → TFV 중심·말초·TFV-DP),
+  페그인터페론 알파-2a(SC·중심), 전사체 억제제(siRNA/ASO, SC·간).
+- **바이러스·숙주 (10 구획)**: 비감염 간세포 H, 감염 간세포 I, 세포당 cccDNA C, 캡시드 rcDNA R,
+  혈청 HBV DNA V, HBsAg S, 통합 DNA 유래 HBsAg 풀 Z, HBeAg, 효과 T세포 E, 소진 X.
+- **임상 (3 구획)**: ALT, METAVIR 섬유화, 누적 HCC 위험.
+- **정확한 정상상태**: 환자별 설정값(V0·I0·S0·FZ·EA0·E0·X0)으로부터 감염·생산·면역 상수를
+  `$MAIN`에서 해석적으로 풀기 때문에, 무치료 환자는 10년간 표류가 0입니다. 비감염 간도 고정점입니다.
+- **약물 작용**: 핵산유사체는 역전사만 차단(cccDNA·HBsAg에 직접 작용하지 않음), Peg-IFN은 cccDNA 전사
+  억제 + cccDNA 분해 + 효과세포 증식 자극, 전사체 억제제는 cccDNA와 통합 DNA 유래 전사체를 모두 분해.
+- **보정**: Chang 2006 / Lai 2006(ETV), Lau 2005(Peg-IFN), Hou 2024(xalnesiran), Tsiang 1999(동역학),
+  Zoutendijk 2011(HBsAg 감소), REVEAL(Chen 2006 / Iloeje 2006). 보정에 쓰지 않은 검증 앵커는
+  `chb_validate.R`에서 비교합니다.
 
 ## Shiny 대시보드 (Dashboard)
 
-6개 탭으로 구성: (1) 환자 프로파일 — 면역 단계·기저 바이러스량·간섬유화 단계 설정; (2) PK 탭 — ETV/TDF/Peg-IFN 농도 시계열; (3) PD 주요지표 — HBV DNA(log10), cccDNA, HBsAg, CTL; (4) 임상 엔드포인트 — ALT 정상화, 간섬유화, HCC 위험 누적; (5) 시나리오 비교 — 6가지 치료 전략의 5년 결과; (6) 바이오마커 — HBsAg 정량, HBeAg, 혈소판(간경변 대리지표)
+8개 탭: (1) 환자 프로파일 — 표현형·설정값·치료 레지멘; (2) PK — 실제 투여 간격의 약물 농도와 라벨 비교표;
+(3) 바이러스·항원 동태 — HBV DNA·HBsAg·HBeAg·cccDNA; (4) 면역·간 — 효과세포·소진·ALT·감염세포·통합 풀;
+(5) 임상 엔드포인트 — 섬유화·HCC 위험(무치료 대조 포함); (6) 시나리오 비교 — 가상 임상시험;
+(7) 바이오마커 — 정량 HBsAg 변화와 Peg-IFN 반응 예측; (8) 검증 — 앵커 표.
 
 ## 실행 방법 (Usage)
 
 ```r
-library(mrgsolve)
-mod <- mread("chb_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
-shiny::runApp("chb_shiny_app.R")
+source("chb_mrgsolve_model.R")                 # 모델 + 가상환자 생성기
+vp  <- chb_screen(chb_vp(200, "eplus"))        # HBeAg 양성 가상집단
+out <- chb_run(vp, chb_dose("ETV", 0, 336), end = 336)
+shiny::runApp("chb_shiny_app.R")               # 대시보드
 ```
 ```bash
-# 기계론적 지도 렌더링
+Rscript chb_validate.R          # 검증 앵커 재계산
 dot -Tsvg chb_qsp_model.dot -o chb_qsp_model.svg
+dot -Tpng -Gdpi=150 chb_qsp_model.dot -o chb_qsp_model.png
 ```
 
 ## 참고문헌 (References)
 
-자세한 인용은 [chb_references.md](chb_references.md) 참조 (약 54편).
+[chb_references.md](chb_references.md) — 57편, 전부 PubMed E-utilities로 확인 (v1은 55편 중 9편만 일치).
 
 ---
 *본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*
