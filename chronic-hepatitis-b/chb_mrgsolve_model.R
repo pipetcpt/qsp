@@ -372,7 +372,11 @@ chb_dose <- function(drug, start = 0, dur = 336, dose = NULL, smooth = FALSE) {
   ## have t1/2 15-60 h, so outcomes agree with true daily dosing — checked in
   ## chb_validate.R). Injectables are always given as bolus doses.
   if (smooth && ii == 1) {
-    tot <- amt*n; rt <- amt
+    ## With a rate-based infusion mrgsolve sets duration = amt*F/rate, so the
+    ## rate must carry the same bioavailability as the dose or the infusion
+    ## ends early (this silently truncated TDF arms to 38 of 336 days).
+    f   <- if (drug == "TDF") as.numeric(param(chb_mod)$TDF_F) else 1
+    tot <- amt*n; rt <- amt*f
     return(ev(cmt = cmt, amt = tot, rate = rt, time = start))
   }
   ev(cmt = cmt, amt = amt, ii = ii, addl = n - 1, time = start)
