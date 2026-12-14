@@ -2,7 +2,7 @@
 
 > **약어 (Abbreviations):** HPV = Human Papillomavirus, CIN = Cervical Intraepithelial Neoplasia, SCC = Squamous Cell Carcinoma, CCRT = Concurrent Chemoradiation Therapy, EBRT = External Beam Radiation Therapy, ADC = Antibody-Drug Conjugate, MMAE = Monomethyl Auristatin E, ICI = Immune Checkpoint Inhibitor, PFS = Progression-Free Survival, OS = Overall Survival, R/M = Recurrent/Metastatic, LACC = Locally Advanced Cervical Cancer
 >
-> **참고:** 아래 PMID는 작성 시점 기준 가능한 한 정확하게 기재하였으나, 실제 임상/모델링에 활용 전 PubMed에서 재확인(spot-check)할 것을 권장합니다.
+> **검증 (2026-12-14):** 모든 PMID를 PubMed E-utilities로 제목 대조 검증함 (v2 validation). 보정·구조 근거는 16절에 정리.
 
 ---
 
@@ -22,7 +22,7 @@
 
 7. **Moody CA, Laimins LA.** Human papillomavirus oncoproteins: pathways to transformation. *Nat Rev Cancer.* 2010;10(8):550-560. https://pubmed.ncbi.nlm.nih.gov/20592731
 
-8. **Klingelhutz AJ, Foster SA, McDougall JK.** Telomerase activation by the E6 gene product of human papillomavirus type 16. *Nature.* 1996;380(6569):79-82. https://pubmed.ncbi.nlm.nih.gov/8598911
+8. **Klingelhutz AJ, Foster SA, McDougall JK.** Telomerase activation by the E6 gene product of human papillomavirus type 16. *Nature.* 1996;380(6569):79-82. https://pubmed.ncbi.nlm.nih.gov/8598912
 
 9. **Doorbar J, Egawa N, Griffin H, Kranjec C, Murakami I.** Human papillomavirus molecular biology and disease association. *Rev Med Virol.* 2015;25(Suppl 1):2-23. https://pubmed.ncbi.nlm.nih.gov/25752814
 
@@ -34,7 +34,7 @@
 
 11. **Klaes R, Friedrich T, Spitkovsky D, et al.** Overexpression of p16INK4A as a specific marker for dysplastic and neoplastic epithelial cells of the cervix uteri. *Int J Cancer.* 2001;92(2):276-284. https://pubmed.ncbi.nlm.nih.gov/11291057
 
-12. **Wentzensen N, von Knebel Doeberitz M.** Biomarkers in cervical cancer screening. *Dis Markers.* 2007;23(4):315-330. https://pubmed.ncbi.nlm.nih.gov/17627064
+12. **Wentzensen N, von Knebel Doeberitz M.** Biomarkers in cervical cancer screening. *Dis Markers.* 2007;23(4):315-330. https://pubmed.ncbi.nlm.nih.gov/17627065
 
 13. **Darragh TM, Colgan TJ, Cox JT, et al.** The Lower Anogenital Squamous Terminology Standardization Project for HPV-Associated Lesions. *Arch Pathol Lab Med.* 2012;136(10):1266-1297. https://pubmed.ncbi.nlm.nih.gov/22742517
 
@@ -70,15 +70,15 @@
 
 23. **Bhatla N, Aoki D, Sharma DN, Sankaranarayanan R.** Cancer of the cervix uteri: 2021 update. *Int J Gynaecol Obstet.* 2021;155(Suppl 1):28-44. https://pubmed.ncbi.nlm.nih.gov/34669203
 
-24. **Salib MY, Russell JHB, Stewart VR, et al.** 2018 FIGO Staging Classification for Cervical Cancer: Added Benefits of Imaging. *Radiographics.* 2020;40(6):1807-1822. https://pubmed.ncbi.nlm.nih.gov/33001789
+24. **Salib MY, Russell JHB, Stewart VR, et al.** 2018 FIGO Staging Classification for Cervical Cancer: Added Benefits of Imaging. *Radiographics.* 2020;40(6):1807-1822. https://pubmed.ncbi.nlm.nih.gov/32946322
 
 ---
 
 ## 6. 백금 기반 동시화학방사선 (Cisplatin-based Concurrent Chemoradiation)
 
-25. **Rose PG, Bundy BN, Watkins EB, et al.** Concurrent cisplatin-based radiotherapy and chemotherapy for locally advanced cervical cancer (GOG-120). *N Engl J Med.* 1999;340(15):1144-1153. https://pubmed.ncbi.nlm.nih.gov/10202164
+25. **Rose PG, Bundy BN, Watkins EB, et al.** Concurrent cisplatin-based radiotherapy and chemotherapy for locally advanced cervical cancer (GOG-120). *N Engl J Med.* 1999;340(15):1144-1153. https://pubmed.ncbi.nlm.nih.gov/10202165
 
-26. **Morris M, Eifel PJ, Lu J, et al.** Pelvic radiation with concurrent chemotherapy compared with pelvic and para-aortic radiation for high-risk cervical cancer (RTOG-90-01). *N Engl J Med.* 1999;340(15):1137-1143. https://pubmed.ncbi.nlm.nih.gov/10202163
+26. **Morris M, Eifel PJ, Lu J, et al.** Pelvic radiation with concurrent chemotherapy compared with pelvic and para-aortic radiation for high-risk cervical cancer (RTOG-90-01). *N Engl J Med.* 1999;340(15):1137-1143. https://pubmed.ncbi.nlm.nih.gov/10202164
 
 27. **Eifel PJ, Winter K, Morris M, et al.** Pelvic irradiation with concurrent chemotherapy versus pelvic and para-aortic irradiation for high-risk cervical cancer: an update of radiation therapy oncology group trial (RTOG) 90-01. *J Clin Oncol.* 2004;22(5):872-880. https://pubmed.ncbi.nlm.nih.gov/14990643
 
@@ -98,7 +98,7 @@
 
 33. **Haie-Meder C, Pötter R, Van Limbergen E, et al.** Recommendations from Gynaecological (GYN) GEC-ESTRO Working Group on 3D image-based treatment planning in cervix cancer brachytherapy. *Radiother Oncol.* 2005;74(3):235-245. https://pubmed.ncbi.nlm.nih.gov/15763303
 
-34. **Han K, Milosevic M, Fyles A, Pintilie M, Viswanathan AN.** Trends in the utilization of brachytherapy in cervical cancer in the United States. *Int J Radiat Oncol Biol Phys.* 2013;87(1):111-119. https://pubmed.ncbi.nlm.nih.gov/23920393
+34. **Han K, Milosevic M, Fyles A, Pintilie M, Viswanathan AN.** Trends in the utilization of brachytherapy in cervical cancer in the United States. *Int J Radiat Oncol Biol Phys.* 2013;87(1):111-119. https://pubmed.ncbi.nlm.nih.gov/23849695
 
 ---
 
@@ -114,13 +114,13 @@
 
 37. **Colombo N, Dubot C, Lorusso D, et al.** Pembrolizumab for Persistent, Recurrent, or Metastatic Cervical Cancer (KEYNOTE-826). *N Engl J Med.* 2021;385(20):1856-1867. https://pubmed.ncbi.nlm.nih.gov/34534429
 
-38. **Lorusso D, Xiang Y, Hasegawa K, et al.** Pembrolizumab or placebo with chemoradiotherapy followed by pembrolizumab or placebo for newly diagnosed, high-risk, locally advanced cervical cancer (ENGOT-cx11/GOG-3047/KEYNOTE-A18). *Lancet.* 2024;403(10434):1341-1350. https://pubmed.ncbi.nlm.nih.gov/38403366
+38. **Lorusso D, Xiang Y, Hasegawa K, et al.** Pembrolizumab or placebo with chemoradiotherapy followed by pembrolizumab or placebo for newly diagnosed, high-risk, locally advanced cervical cancer (ENGOT-cx11/GOG-3047/KEYNOTE-A18). *Lancet.* 2024;403(10434):1341-1350. https://pubmed.ncbi.nlm.nih.gov/38521086
 
-39. **Monk BJ, Toita T, Wu X, et al.** Pembrolizumab plus chemoradiotherapy for high-risk locally advanced cervical cancer (KEYNOTE-A18): a randomised, double-blind, phase 3 trial. *Lancet.* 2024;403(10434):1341-1350. (KEYNOTE-A18 primary publication companion) https://pubmed.ncbi.nlm.nih.gov/38403366
+39. **Lorusso D, Xiang Y, Hasegawa K, et al.** Pembrolizumab or placebo with chemoradiotherapy followed by pembrolizumab or placebo for newly diagnosed, high-risk, locally advanced cervical cancer (ENGOT-cx11/GOG-3047/KEYNOTE-A18): overall survival results from a randomised, double-blind, placebo-controlled, phase 3 trial. *Lancet.* 2024;404(10460):1321-1332. https://pubmed.ncbi.nlm.nih.gov/39288779
 
 40. **Chung HC, Ros W, Delord JP, et al.** Efficacy and Safety of Pembrolizumab in Previously Treated Advanced Cervical Cancer: Results from the Phase II KEYNOTE-158 Study. *J Clin Oncol.* 2019;37(17):1470-1478. https://pubmed.ncbi.nlm.nih.gov/30943124
 
-41. **Frenel JS, Le Tourneau C, O'Neil B, et al.** Safety and Efficacy of Pembrolizumab in Advanced, Programmed Death Ligand 1-Positive Cervical Cancer: Results From the Phase Ib KEYNOTE-028 Trial. *J Clin Oncol.* 2017;35(36):4035-4041. https://pubmed.ncbi.nlm.nih.gov/28820633
+41. **Frenel JS, Le Tourneau C, O'Neil B, et al.** Safety and Efficacy of Pembrolizumab in Advanced, Programmed Death Ligand 1-Positive Cervical Cancer: Results From the Phase Ib KEYNOTE-028 Trial. *J Clin Oncol.* 2017;35(36):4035-4041. https://pubmed.ncbi.nlm.nih.gov/29095678
 
 ---
 
@@ -128,9 +128,9 @@
 
 42. **Coleman RL, Lorusso D, Gennigens C, et al.** Efficacy and safety of tisotumab vedotin in previously treated recurrent or metastatic cervical cancer (innovaTV 204/GOG-3023/ENGOT-cx6). *Lancet Oncol.* 2021;22(5):609-619. https://pubmed.ncbi.nlm.nih.gov/33845034
 
-43. **Vergote I, Gonzalez-Martin A, Fujiwara K, et al.** Tisotumab Vedotin as Second- or Third-Line Therapy for Recurrent Cervical Cancer (innovaTV 301). *N Engl J Med.* 2024;391(1):44-55. https://pubmed.ncbi.nlm.nih.gov/38804512
+43. **Vergote I, Gonzalez-Martin A, Fujiwara K, et al.** Tisotumab Vedotin as Second- or Third-Line Therapy for Recurrent Cervical Cancer (innovaTV 301). *N Engl J Med.* 2024;391(1):44-55. https://pubmed.ncbi.nlm.nih.gov/38959480
 
-44. **de Bono JS, Concin N, Hong DS, et al.** Tisotumab vedotin in patients with advanced or metastatic solid tumours (InnovaTV 201): a first-in-human, multicentre, phase 1-2 trial. *Lancet Oncol.* 2019;20(3):383-393. https://pubmed.ncbi.nlm.nih.gov/30686617
+44. **de Bono JS, Concin N, Hong DS, et al.** Tisotumab vedotin in patients with advanced or metastatic solid tumours (InnovaTV 201): a first-in-human, multicentre, phase 1-2 trial. *Lancet Oncol.* 2019;20(3):383-393. https://pubmed.ncbi.nlm.nih.gov/30745090
 
 45. **Alley SC, Okeley NM, Senter PD.** Antibody-drug conjugates: targeted drug delivery for cancer. *Curr Opin Chem Biol.* 2010;14(4):529-537. https://pubmed.ncbi.nlm.nih.gov/20643572
 
@@ -138,58 +138,89 @@
 
 ## 11. 종양 미세환경 / 면역회피 기전 (Tumor Microenvironment & Immune Evasion)
 
-46. **Mezache L, Paniccia B, Nyinawabera A, Nuovo GJ.** Enhanced expression of PD L1 in cervical intraepithelial neoplasia and cervical cancers. *Mod Pathol.* 2015;28(12):1594-1602. https://pubmed.ncbi.nlm.nih.gov/26449765
+46. **Mezache L, Paniccia B, Nyinawabera A, Nuovo GJ.** Enhanced expression of PD L1 in cervical intraepithelial neoplasia and cervical cancers. *Mod Pathol.* 2015;28(12):1594-1602. https://pubmed.ncbi.nlm.nih.gov/26403783
 
-47. **Heeren AM, Punt S, Bleeker MC, et al.** Prognostic effect of different PD-L1 expression patterns in squamous cell carcinoma and adenocarcinoma of the cervix. *Mod Pathol.* 2016;29(7):753-763. https://pubmed.ncbi.nlm.nih.gov/27080976
+47. **Heeren AM, Punt S, Bleeker MC, et al.** Prognostic effect of different PD-L1 expression patterns in squamous cell carcinoma and adenocarcinoma of the cervix. *Mod Pathol.* 2016;29(7):753-763. https://pubmed.ncbi.nlm.nih.gov/27056074
 
 48. **Chen J.** Signaling pathways in HPV-associated cancers and therapeutic implications. *Rev Med Virol.* 2015;25(Suppl 1):24-53. https://pubmed.ncbi.nlm.nih.gov/25752815
 
-49. **Nakagawa M, Stites DP, Farhat S, et al.** Cytokine profiles of cervical mucus from women with human papillomavirus-associated cervical intraepithelial neoplasia. *Clin Diagn Lab Immunol.* 2003;10(2):309-313. https://pubmed.ncbi.nlm.nih.gov/12626460
 
 ---
 
 ## 12. 백금 화학요법 PK (Platinum Chemotherapy Pharmacokinetics)
 
-50. **Reece PA, Stafford I, Russell J, Khan M, Gill PG.** Creatinine clearance as a predictor of ultrafilterable platinum disposition in cancer patients treated with cisplatin. *J Clin Oncol.* 1987;5(2):304-309. https://pubmed.ncbi.nlm.nih.gov/3819810
+49. **Reece PA, Stafford I, Russell J, Khan M, Gill PG.** Creatinine clearance as a predictor of ultrafilterable platinum disposition in cancer patients treated with cisplatin. *J Clin Oncol.* 1987;5(2):304-309. https://pubmed.ncbi.nlm.nih.gov/3806171
 
-51. **Go RS, Adjei AA.** Review of the comparative pharmacology and clinical activity of cisplatin and carboplatin. *J Clin Oncol.* 1999;17(1):409-422. https://pubmed.ncbi.nlm.nih.gov/10458260
+50. **Go RS, Adjei AA.** Review of the comparative pharmacology and clinical activity of cisplatin and carboplatin. *J Clin Oncol.* 1999;17(1):409-422. https://pubmed.ncbi.nlm.nih.gov/10458260
 
-52. **Duan X, He C, Kron SJ, Lin W.** Nanoparticle formulations of cisplatin for cancer therapy. *Wiley Interdiscip Rev Nanomed Nanobiotechnol.* 2016;8(5):776-791. https://pubmed.ncbi.nlm.nih.gov/26934735
+51. **Duan X, He C, Kron SJ, Lin W.** Nanoparticle formulations of cisplatin for cancer therapy. *Wiley Interdiscip Rev Nanomed Nanobiotechnol.* 2016;8(5):776-791. https://pubmed.ncbi.nlm.nih.gov/26848041
 
 ---
 
 ## 13. 항체 PK / mAb 약동학 (Monoclonal Antibody & mAb PK)
 
-53. **Lu JF, Bruno R, Eppler S, Novotny W, Lum B, Gaudreault J.** Clinical pharmacokinetics of bevacizumab in patients with solid tumors. *Cancer Chemother Pharmacol.* 2008;62(5):779-786. https://pubmed.ncbi.nlm.nih.gov/18219486
+52. **Lu JF, Bruno R, Eppler S, Novotny W, Lum B, Gaudreault J.** Clinical pharmacokinetics of bevacizumab in patients with solid tumors. *Cancer Chemother Pharmacol.* 2008;62(5):779-786. https://pubmed.ncbi.nlm.nih.gov/18205003
 
-54. **Ahamadi M, Freshwater T, Prohn M, et al.** Model-Based Characterization of the Pharmacokinetics of Pembrolizumab in Patients With Solid Tumors. *CPT Pharmacometrics Syst Pharmacol.* 2017;6(1):49-57. https://pubmed.ncbi.nlm.nih.gov/27863186
+53. **Ahamadi M, Freshwater T, Prohn M, et al.** Model-Based Characterization of the Pharmacokinetics of Pembrolizumab in Patients With Solid Tumors. *CPT Pharmacometrics Syst Pharmacol.* 2017;6(1):49-57. https://pubmed.ncbi.nlm.nih.gov/27863186
 
-55. **Ratain MJ, Cohen EE.** The value meal: how to save $1,700 per month or more on lapatinib. *J Clin Oncol.* 2007;25(23):3397-3398. (dosing/exposure PK-PD context for oncology mAbs) https://pubmed.ncbi.nlm.nih.gov/17635947
 
 ---
 
 ## 14. 임상 바이오마커 (SCC-Ag, HPV DNA)
 
-56. **Gaarenstroom KN, Bonfrer JM, Kenter GG, et al.** Clinical value of squamous cell carcinoma antigen, carcinoembryonic antigen, and CA-125 in cervical cancer. *Int J Gynecol Cancer.* 2000;10(1):70-77. https://pubmed.ncbi.nlm.nih.gov/10760619
+54. **Gaarenstroom KN, Bonfrer JM, Kenter GG, et al.** Clinical value of pretreatment serum Cyfra 21-1, tissue polypeptide antigen, and squamous cell carcinoma antigen levels in patients with cervical cancer. *Cancer.* 1995;76(5):807-813. https://pubmed.ncbi.nlm.nih.gov/8625184
 
-57. **Yeh CJ, Chen CA, Chang MC, et al.** Serial serum squamous cell carcinoma antigen levels can predict prognosis and treatment response in cervical cancer. *Int J Gynecol Cancer.* 2005;15(6):1131-1137. https://pubmed.ncbi.nlm.nih.gov/16343197
 
-58. **Kang WD, Kim CH, Cho MK, et al.** Two-year survival and cost-effectiveness of adjuvant chemotherapy compared with concurrent chemoradiation in early cervical cancer with intermediate risk factors. *Cancer.* 2016 (SCC-Ag surveillance context). https://pubmed.ncbi.nlm.nih.gov/26264893
 
-59. **Cattani P, Siddu A, D'Onghia S, et al.** RNA (E6 and E7) assays versus DNA (E6 and E7) assays for risk evaluation for women infected with human papillomavirus. *J Clin Microbiol.* 2009;47(8):2136-2141. https://pubmed.ncbi.nlm.nih.gov/19553578
+55. **Cattani P, Siddu A, D'Onghia S, et al.** RNA (E6 and E7) assays versus DNA (E6 and E7) assays for risk evaluation for women infected with human papillomavirus. *J Clin Microbiol.* 2009;47(8):2136-2141. https://pubmed.ncbi.nlm.nih.gov/19403762
 
 ---
 
 ## 15. QSP / PK-PD 종양성장 모델링 (QSP & Tumor Growth Modeling)
 
-60. **Simeoni M, Magni P, Cammia C, et al.** Predictive pharmacokinetic-pharmacodynamic modeling of tumor growth kinetics in xenograft models after administration of anticancer agents. *Cancer Res.* 2004;64(3):1094-1101. https://pubmed.ncbi.nlm.nih.gov/14871843
+56. **Simeoni M, Magni P, Cammia C, et al.** Predictive pharmacokinetic-pharmacodynamic modeling of tumor growth kinetics in xenograft models after administration of anticancer agents. *Cancer Res.* 2004;64(3):1094-1101. https://pubmed.ncbi.nlm.nih.gov/14871843
 
-61. **Benzekry S, Lamont C, Beheshti A, et al.** Classical Mathematical Models for Description and Prediction of Experimental Tumor Growth. *PLoS Comput Biol.* 2014;10(8):e1003800. https://pubmed.ncbi.nlm.nih.gov/25167199
+57. **Benzekry S, Lamont C, Beheshti A, et al.** Classical Mathematical Models for Description and Prediction of Experimental Tumor Growth. *PLoS Comput Biol.* 2014;10(8):e1003800. https://pubmed.ncbi.nlm.nih.gov/25167199
 
-62. **Yin A, Moes DJAR, van Hasselt JGC, Swen JJ, Guchelaar HJ.** A Review of Mathematical Models for Tumor Dynamics and Treatment Resistance Evolution of Solid Tumors. *CPT Pharmacometrics Syst Pharmacol.* 2019;8(10):720-737. https://pubmed.ncbi.nlm.nih.gov/31197960
+58. **Yin A, Moes DJAR, van Hasselt JGC, Swen JJ, Guchelaar HJ.** A Review of Mathematical Models for Tumor Dynamics and Treatment Resistance Evolution of Solid Tumors. *CPT Pharmacometrics Syst Pharmacol.* 2019;8(10):720-737. https://pubmed.ncbi.nlm.nih.gov/31250989
 
-63. **Jumbe NL, Xin Y, Leipold DD, et al.** Modeling the efficacy of trastuzumab-DM1, an antibody drug conjugate, in mice. *J Pharmacokinet Pharmacodyn.* 2010;37(3):221-242. https://pubmed.ncbi.nlm.nih.gov/20437144
+59. **Jumbe NL, Xin Y, Leipold DD, et al.** Modeling the efficacy of trastuzumab-DM1, an antibody drug conjugate, in mice. *J Pharmacokinet Pharmacodyn.* 2010;37(3):221-242. https://pubmed.ncbi.nlm.nih.gov/20424896
+
+
+## 16. v2 보정·구조 근거 (v2 calibration and model-structure sources, added 2026-12-14)
+
+60. **Monk BJ, Colombo N, Tewari KS, et al.** First-Line Pembrolizumab + Chemotherapy Versus Placebo + Chemotherapy for Persistent, Recurrent, or Metastatic Cervical Cancer: Final Overall Survival Results of KEYNOTE-826. *J Clin Oncol.* 2023;41(36):5505-5511. https://pubmed.ncbi.nlm.nih.gov/37910822 — *KEYNOTE-826 final OS — held-out OS check*
+
+61. **Lorusso D, Colombo N, Dubot C, et al.** Pembrolizumab plus chemotherapy for advanced and recurrent cervical cancer: final analysis according to bevacizumab use in the randomized KEYNOTE-826 study. *Ann Oncol.* 2025;36(1):65-75. https://pubmed.ncbi.nlm.nih.gov/39393777 — *KEYNOTE-826 by bevacizumab use — supports 63 % bev mix in the KEYNOTE-826 arm*
+
+62. **Gibiansky L, Passey C, Voellinger J, et al.** Population pharmacokinetic analysis for tisotumab vedotin in patients with locally advanced and/or metastatic solid tumors. *CPT Pharmacometrics Syst Pharmacol.* 2022;11(10):1358-1370. https://pubmed.ncbi.nlm.nih.gov/35932175 — *Tisotumab vedotin ADC PK (CL 1.42 L/d, Vc 3.10 L, t1/2 4.04 d; MMAE delay t1/2 2.56 d) — ADC1/ADC2/MMAE compartments*
+
+63. **Yoshimasu T, Maebeya S, Suzuma T, et al.** Disappearance curves for tumor markers after resection of intrathoracic malignancies. *Int J Biol Markers.* 1999;14(2):99-105. https://pubmed.ncbi.nlm.nih.gov/10399629 — *SCC-Ag serum half-life 2.2 h — KDEG_SCC (v1 used 2.8 days)*
+
+64. **Huang Z, Mayr NA, Yuh WT, et al.** Predicting outcomes in cervical cancer: a kinetic model of tumor regression during radiation therapy. *Cancer Res.* 2010;70(2):463-70. https://pubmed.ncbi.nlm.nih.gov/20068180 — *Dead-cell resolving half-life and radiosensitivity vs local control — K_CLR, ALPHA*
+
+65. **Huang Z, Mayr NA, Gao M, et al.** Onset time of tumor repopulation for cervical cancer: first evidence from clinical data. *Int J Radiat Oncol Biol Phys.* 2012;84(2):478-84. https://pubmed.ncbi.nlm.nih.gov/22386374 — *Accelerated repopulation onset T_k = 19 d — K_RG/K_RGO*
+
+66. **Mayr NA, Wang JZ, Lo SS, et al.** Translating response during therapy into ultimate treatment outcome: a personalized 4-dimensional MRI tumor volumetric regression approach in cervical cancer. *Int J Radiat Oncol Biol Phys.* 2010;76(3):719-27. https://pubmed.ncbi.nlm.nih.gov/19632061 — *Residual volume at 40-50 Gy vs local control — held-out regression check*
+
+67. **Wang JZ, Mayr NA, Zhang D, et al.** Sequential magnetic resonance imaging of cervical cancer: the predictive value of absolute tumor volume and regression ratio measured before, during, and after radiation therapy. *Cancer.* 2010;116(21):5093-101. https://pubmed.ncbi.nlm.nih.gov/20629080 — *Serial MRI regression ratios (V3/V1 > 20 %) — held-out regression check*
+
+68. **Mayr NA, Taoka T, Yuh WT, et al.** Method and timing of tumor volume measurement for outcome prediction in cervical cancer using magnetic resonance imaging. *Int J Radiat Oncol Biol Phys.* 2002;52(1):14-22. https://pubmed.ncbi.nlm.nih.gov/11777618 — *Mid-RT regression rate as outcome predictor — held-out regression check*
+
+69. **Petereit DG, Sarkaria JN, Chappell R, et al.** The adverse effect of treatment prolongation in cervical carcinoma. *Int J Radiat Oncol Biol Phys.* 1995;32(5):1301-7. https://pubmed.ncbi.nlm.nih.gov/7635769 — *Pelvic control falls 0.7 %/day beyond 55 days — held-out OTT check*
+
+70. **Fyles A, Keane TJ, Barton M, et al.** The effect of treatment duration in the local control of cervix cancer. *Radiother Oncol.* 1992;25(4):273-9. https://pubmed.ncbi.nlm.nih.gov/1480773 — *Treatment duration and local control — OTT context*
+
+71. **Withers HR, Taylor JM, Maciejewski B.** The hazard of accelerated tumor clonogen repopulation during radiotherapy. *Acta Oncol.* 1988;27(2):131-46. https://pubmed.ncbi.nlm.nih.gov/3390344 — *Accelerated clonogen repopulation (~0.6 Gy/day) — D_PROLIF*
+
+72. **Webb S, Nahum AE.** A model for calculating tumour control probability in radiotherapy including the effects of inhomogeneous distributions of dose and clonogenic cell density. *Phys Med Biol.* 1993;38(6):653-66. https://pubmed.ncbi.nlm.nih.gov/8346278 — *Poisson TCP with inter-patient radiosensitivity heterogeneity — TCP rule*
+
+73. **Dale RG.** The application of the linear-quadratic dose-effect equation to fractionated and protracted radiotherapy. *Br J Radiol.* 1985;58(690):515-28. https://pubmed.ncbi.nlm.nih.gov/4063711 — *LQ with incomplete repair (Lea-Catcheside) — FXD compartment*
+
+74. **Han K, Zou J, Zhao Z, et al.** Clinical Validation of Human Papilloma Virus Circulating Tumor DNA for Early Detection of Residual Disease After Chemoradiation in Cervical Cancer. *J Clin Oncol.* 2024;42(4):431-440. https://pubmed.ncbi.nlm.nih.gov/37972346 — *ctHPV after CRT and PFS — held-out biomarker check*
+
+75. **Seo A, Xiao W, Gjyshi O, et al.** Human Papilloma Virus Circulating Cell-Free DNA Kinetics in Patients with Cervical Cancer Undergoing Definitive Chemoradiation. *Clin Cancer Res.* 2025;31(4):697-706. https://pubmed.ncbi.nlm.nih.gov/39680029 — *ctHPV kinetics during CRT (peak in week 1) — held-out biomarker check*
 
 ---
 
-*총 63개 참고문헌 | PubMed 링크 포함 | 2026-07-01 기준 | PMID 재확인(spot-check) 권장*
+*v2 (2026-12-14): every PMID checked against PubMed E-utilities with `python3 ../scripts/validate_refs.py cc_references.md`. 4 v1 entries without a verifiable PubMed record or off-topic were removed; 18 wrong PMIDs were corrected; 16 calibration sources were added.*

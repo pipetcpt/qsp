@@ -2,7 +2,7 @@ digraph CervicalCancer_QSP {
   graph [
     layout=fdp, K=1.2, splines=true, overlap=false,
     fontname="Helvetica", fontsize=11, bgcolor="#FAFAFA",
-    label="자궁경부암 (Cervical Cancer) QSP 기계론적 지도\nHPV-driven Cervical Carcinoma · v1.0 · 2026-07-01\n11 clusters · 190+ nodes · CCRT / Bevacizumab / Pembrolizumab / Tisotumab Vedotin",
+    label="자궁경부암 (Cervical Cancer) QSP 기계론적 지도\nHPV-driven Cervical Carcinoma · v2 · validated 2026-12-14\n11 clusters · 190+ nodes · CCRT / Bevacizumab / Pembrolizumab / Tisotumab Vedotin",
     labelloc=t, labeljust=c
   ];
   node [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=8, margin="0.05,0.03"];
@@ -146,7 +146,7 @@ digraph CervicalCancer_QSP {
     bladder_rectum [label="Bladder/Rectum Invasion\n(FIGO IVA)", fillcolor="#00695C", fontcolor=white];
     distant_mets [label="Distant Metastasis\n(lung/bone/liver, FIGO IVB)", fillcolor="#004D40", fontcolor=white];
     FIGO_stage_c [label="FIGO 2018 Stage\n(I–IV)", fillcolor="#00695C", fontcolor=white];
-    tumor_size_c [label="Primary Tumor Diameter\n(cm)", fillcolor="#80CBC4"];
+    tumor_size_c [label="Tumour burden (site A)\n(cm³; RECIST D ∝ V^(1/3))", fillcolor="#80CBC4"];
     hydronephrosis [label="Hydronephrosis\n(ureteral obstruction)", fillcolor="#4DB6AC"];
   }
 
@@ -161,8 +161,8 @@ digraph CervicalCancer_QSP {
     Cisp_dose  [label="Cisplatin\n(40mg/m² weekly IV ×5-6)", fillcolor="#FFE082", shape=diamond];
     Carbo_dose_c [label="Carboplatin\n(AUC2 weekly, cisplatin-intolerant)", fillcolor="#FFE082", shape=diamond];
     Pacli_dose_c [label="Paclitaxel\n(interval CT, recurrent setting)", fillcolor="#FFE082", shape=diamond];
-    CIS_C1     [label="Cisplatin\n(central PK)", fillcolor="#FFC107"];
-    CIS_C2     [label="Cisplatin\n(peripheral PK)", fillcolor="#FFC107"];
+    CIS_C1     [label="Free cisplatin\n(ultrafilterable, 1-cmt, t½ ≈ 24 min)", fillcolor="#FFC107"];
+    CIS_C2     [label="Protein-bound Pt\n(inactive; not an ODE state)", fillcolor="#FFE0B2"];
     CTR1_cc    [label="CTR1\n(copper transporter, Pt uptake)", fillcolor="#FFCA28"];
     Pt_DNA_c   [label="Pt-DNA Adducts\n(intra-strand cross-links)", fillcolor="#E65100", fontcolor=white];
     NER_c      [label="NER\n(nucleotide excision repair)", fillcolor="#FFCCBC"];
@@ -204,7 +204,7 @@ digraph CervicalCancer_QSP {
     fontsize=9; fontcolor="#880E4F";
 
     Pembro_dose [label="Pembrolizumab\n(200mg q3w or 400mg q6w IV)", fillcolor="#F48FB1", shape=diamond];
-    PEMBRO_C1  [label="Pembrolizumab\n(central PK)", fillcolor="#E91E63"];
+    PEMBRO_C1  [label="Pembrolizumab\n(central PK; CL 0.22 L/d)", fillcolor="#E91E63"];
     PEMBRO_C2  [label="Pembrolizumab\n(peripheral PK)", fillcolor="#C2185B", fontcolor=white];
     PD1_block  [label="PD-1 Receptor Occupancy\n(saturating >95%)", fillcolor="#880E4F", fontcolor=white];
     Tcell_reinvig [label="T Cell Reinvigoration", fillcolor="#AD1457", fontcolor=white];
@@ -223,7 +223,7 @@ digraph CervicalCancer_QSP {
 
     TF_antigen [label="Tissue Factor (TF)\n(target antigen, overexpressed)", fillcolor="#9575CD"];
     TV_dose    [label="Tisotumab Vedotin\n(2.0mg/kg q3w IV)", fillcolor="#7E57C2", fontcolor=white, shape=diamond];
-    TV_ADC_C1  [label="TV-ADC\n(central PK, conjugate)", fillcolor="#5E35B1", fontcolor=white];
+    TV_ADC_C1  [label="TV-ADC\n(central PK; CL 1.42 L/d, t½ 4 d)", fillcolor="#5E35B1", fontcolor=white];
     TV_ADC_C2  [label="TV-ADC\n(peripheral PK)", fillcolor="#5E35B1", fontcolor=white];
     ADC_internalize [label="TF-Mediated Internalization\n(receptor-mediated endocytosis)", fillcolor="#7E57C2", fontcolor=white];
     MMAE_release [label="MMAE Payload Release\n(protease-cleavable linker)", fillcolor="#4527A0", fontcolor=white];
@@ -242,8 +242,8 @@ digraph CervicalCancer_QSP {
     style=filled; fillcolor="#F9FBE7"; color="#33691E";
     fontsize=9; fontcolor="#33691E";
 
-    SCCAg_s    [label="SCC-Ag Serum\n(squamous cell carcinoma antigen)", fillcolor="#AED581"];
-    HPV_DNA_s  [label="HPV DNA/Viral Load\n(serum/cervical swab)", fillcolor="#AED581"];
+    SCCAg_s    [label="SCC-Ag Serum\n(SERPINB3/4; serum t½ 2.2 h)", fillcolor="#AED581"];
+    HPV_DNA_s  [label="Circulating HPV DNA (ctHPV)\n(t½ ~2 h; residual-disease marker)", fillcolor="#AED581"];
     TumorVol_ep [label="Tumor Volume/RECIST 1.1\n(CR/PR/SD/PD)", fillcolor="#8BC34A"];
     PFS_ep_c   [label="PFS\n(progression-free survival)", fillcolor="#8BC34A"];
     OS_ep_c    [label="OS\n(overall survival)", fillcolor="#33691E", fontcolor=white];
@@ -332,7 +332,7 @@ digraph CervicalCancer_QSP {
   genome_instab -> prolif_rate [label="clonal selection"];
   E2F_release -> genome_instab [label="replication stress"];
   prolif_rate -> tumor_size_c [label="drive growth"];
-  apop_rate   -> tumor_size_c [label="reduce", color="#27AE60"];
+  apop_rate   -> tumor_size_c [label="reduce", color="#27AE60", arrowhead=tee];
 
   // ============================================================
   // EDGES — Cluster 3: TME / Immune Evasion
@@ -411,18 +411,17 @@ digraph CervicalCancer_QSP {
   // EDGES — Cluster 6: CCRT Platinum PK/PD
   // ============================================================
   Cisp_dose   -> CIS_C1      [label="IV weekly infusion"];
-  CIS_C1      -> CIS_C2      [label="distribute (k12)"];
-  CIS_C2      -> CIS_C1      [label="return (k21)"];
+  CIS_C1      -> CIS_C2      [label="irreversible protein binding"];
   CTR1_cc     -> CIS_C1      [label="intracellular uptake"];
   CIS_C1      -> Pt_DNA_c    [label="form intra-strand adducts"];
   Pt_DNA_c    -> chemo_apop_c [label="trigger apoptosis"];
-  NER_c       -> Pt_DNA_c    [label="repair adducts", style=dashed, color="#27AE60"];
+  NER_c       -> Pt_DNA_c    [label="repair adducts (t½ ~2 d)", style=dashed, arrowhead=tee, color="#27AE60"];
   GST_pi_c    -> Pt_DNA_c    [label="detoxify/prevent", arrowhead=tee];
   Cisp_dose   -> radiosensit [label="radiosensitize (DNA repair inhibition)"];
   radiosensit -> DNA_dsb_rt  [label="potentiate RT damage"];
   Carbo_dose_c -> CIS_C1     [label="alternative regimen"];
   Pacli_dose_c -> chemo_apop_c [label="microtubule stabilize, recurrent"];
-  chemo_apop_c -> tumor_size_c [label="reduce tumor", color="#27AE60"];
+  chemo_apop_c -> tumor_size_c [label="reduce tumor", color="#27AE60", arrowhead=tee];
   Cisp_dose   -> nephrotox_c [label="renal toxicity"];
   Cisp_dose   -> myelosupp_c [label="bone marrow suppression"];
   Pacli_dose_c -> neurotox_c [label="sensory neuropathy"];
@@ -434,15 +433,15 @@ digraph CervicalCancer_QSP {
   brachy_dose -> DNA_dsb_rt  [label="dose-escalate tumor bed"];
   DNA_dsb_rt  -> LQ_model    [label="quantify (α, β)"];
   LQ_model    -> surviving_frac [label="SF=exp(-αD-βD²)"];
-  SLD_repair  -> surviving_frac [label="repair between fx", style=dashed, color="#27AE60"];
-  reoxygenation -> surviving_frac [label="improve radiosensitivity", style=dashed, color="#27AE60"];
-  repopulation -> surviving_frac [label="counteract (prolonged tx)", arrowhead=tee, color="#C0392B"];
+  SLD_repair  -> surviving_frac [label="repair (t½ 1.5 h; Lea-Catcheside)", style=dashed, color="#27AE60"];
+  reoxygenation -> surviving_frac [label="lower SF (not in ODE)", style=dashed, arrowhead=tee, color="#27AE60"];
+  repopulation -> surviving_frac [label="add clonogens (onset ~19 d, 0.6 Gy/d)", color="#C0392B"];
   EBRT_dose   -> EQD2_c      [label="convert fractionation"];
   brachy_dose -> EQD2_c      [label="convert fractionation"];
   EQD2_c      -> TCP_model   [label="predict local control"];
   surviving_frac -> TCP_model [label="tumor cell kill"];
-  TCP_model   -> tumor_size_c [label="reduce tumor", color="#27AE60"];
-  hypoxia_c   -> surviving_frac [label="increase SF (resistance)", arrowhead=tee, color="#C0392B"];
+  TCP_model   -> localrecur  [label="1 - TCP = local failure (Poisson)", arrowhead=tee, color="#C0392B"];
+  hypoxia_c   -> surviving_frac [label="increase SF (resistance; in ODE via alpha spread)", color="#C0392B"];
   EBRT_dose   -> OAR_tox     [label="pelvic organ dose"];
   brachy_dose -> OAR_tox     [label="high local dose"];
   pelvic_LN   -> EBRT_dose   [label="extend field (nodal)"];
@@ -459,7 +458,7 @@ digraph CervicalCancer_QSP {
   PD1_block   -> Tcell_reinvig [label="restore effector function"];
   Tcell_reinvig -> CD8T_c    [label="reactivate"];
   Tcell_reinvig -> ICI_apop  [label="enhance tumor killing"];
-  ICI_apop    -> tumor_size_c [label="reduce tumor", color="#27AE60"];
+  ICI_apop    -> tumor_size_c [label="reduce tumor", color="#27AE60", arrowhead=tee];
   CPS_score   -> PDL1_c      [label="quantify expression"];
   CPS_score   -> Pembro_dose [label="patient selection (CPS≥1)"];
   Pembro_dose -> irAE_c      [label="immune-related AE risk"];
@@ -477,7 +476,7 @@ digraph CervicalCancer_QSP {
   microtub_disrupt -> ADC_apop [label="G2/M arrest → apoptosis"];
   MMAE_release -> bystander_kill [label="diffuse to neighbor cells"];
   bystander_kill -> ADC_apop  [label="TF-low cell killing"];
-  ADC_apop    -> tumor_size_c [label="reduce tumor", color="#27AE60"];
+  ADC_apop    -> tumor_size_c [label="reduce tumor", color="#27AE60", arrowhead=tee];
   TV_dose     -> ocular_tox   [label="conjunctivitis/keratitis AE"];
   TV_dose     -> bleeding_tox [label="TF pathway-related AE"];
 
@@ -522,9 +521,9 @@ digraph CervicalCancer_QSP {
   E6_onco     -> p16INK4a    [label="indirect via pRb pathway"];
   hypoxia_c   -> EMT_c       [label="promote"];
   MMP9_c      -> tumor_vasc_c [label="remodel/angiogenesis"];
-  CD8T_c      -> tumor_size_c [label="kill tumor", color="#27AE60"];
+  CD8T_c      -> tumor_size_c [label="kill tumor", color="#27AE60", arrowhead=tee];
   VEGFA_c     -> tumor_vasc_c [label="drive formation"];
-  IL6_cc      -> SCCAg_s     [label="upregulate acute phase-like"];
+  tumor_size_c -> SCCAg_s    [label="secreted ∝ tumour mass"];
   TAM_c       -> tumor_vasc_c [label="pro-angiogenic support"];
   genome_instab -> Pt_DNA_c  [label="sensitize to platinum"];
   p53_degrade -> radiosensit [label="impaired DNA damage response"];
@@ -535,4 +534,40 @@ digraph CervicalCancer_QSP {
   distant_mets -> Pembro_dose [label="recurrent/metastatic indication"];
   distant_mets -> Bevacizumab [label="recurrent/metastatic indication (GOG-240)"];
   viral_persist -> genome_instab [label="chronic E6/E7 drive"];
+
+  // ============================================================
+  // Cluster 12: v2 ODE states not drawn elsewhere (2026-12-14)
+  // ============================================================
+  subgraph cluster_v2 {
+    label="⑫ v2 ODE 상태 (states added in the 2026-12-14 rebuild)";
+    style=filled; fillcolor="#FFFDE7"; color="#F57F17";
+    fontsize=9; fontcolor="#F57F17";
+    v2_AS  [label="AS: chemo-sensitive\nviable cells", fillcolor="#FFF59D"];
+    v2_AR  [label="AR: chemo-resistant clone\n(10 % chemo sensitivity)", fillcolor="#FFF59D"];
+    v2_AD  [label="AD: lethally damaged cells\n(cleared t½ ~15 d)", fillcolor="#FFF59D"];
+    v2_OB  [label="OB: occult micrometastases\n(not irradiated)", fillcolor="#FFF59D"];
+    v2_FXD [label="FXD: unrepaired\nwithin-fraction dose", fillcolor="#FFF59D"];
+    v2_REG [label="REG: repopulation signal", fillcolor="#FFF59D"];
+    v2_EFF [label="EFF: CD8 effector activity\n(boosted by immunogenic death)", fillcolor="#FFF59D"];
+    v2_BEV [label="Bevacizumab PK\n(2-cmt, t½ ≈ 20 d)", fillcolor="#FFF59D"];
+    v2_VT  [label="Total VEGF-A\n(free + bev-bound)", fillcolor="#FFF59D"];
+    v2_ICX [label="Investigator-choice 2L chemo\n(topotecan/vinorelbine/...)", fillcolor="#FFF59D", shape=diamond];
+  }
+  v2_AS  -> v2_AD   [label="RT, Pt, taxane, MMAE, ICI kill"];
+  v2_AR  -> v2_AD   [label="RT, MMAE, ICI kill (chemo x0.1)"];
+  v2_AD  -> HPV_DNA_s [label="DNA release on clearance"];
+  v2_AD  -> v2_EFF  [label="antigen release (ICD)"];
+  v2_EFF -> ICI_apop [label="effector supply"];
+  v2_AS  -> tumor_size_c [label="sum"];
+  v2_AR  -> tumor_size_c [label="sum"];
+  v2_AD  -> tumor_size_c [label="sum (still measured)"];
+  v2_OB  -> distantrecur [label="> 0.5 cm³"];
+  v2_FXD -> surviving_frac [label="2βD·Ḋ term"];
+  EBRT_dose -> v2_REG [label="dose-driven"];
+  v2_REG -> repopulation [label="Hill n=4"];
+  Bevacizumab -> v2_BEV [label="IV q3w"];
+  v2_BEV -> v2_VT [label="bound VEGF accumulates"];
+  v2_BEV -> prolif_rate [label="growth inhibition (I_BEV)", arrowhead=tee, color="#C0392B"];
+  v2_ICX -> v2_AS [label="kill (sensitive only)", arrowhead=tee, color="#C0392B"];
+  chemo_apop_c -> v2_AR [label="selects resistant clone"];
 }

@@ -1,0 +1,61 @@
+"id","group","check","model","target","accept_lo","accept_hi","role","source","pass"
+"S1","structure","Untreated, no growth: every state constant over 365 d (max drift)",0,"0",0,1e-08,"structural","construction",TRUE
+"S2","structure","Mass balance (G=0, no repopulation, all therapies): cells conserved",1.439e-14,"0",0,1e-05,"structural","construction",TRUE
+"S3","structure","No negative state in the all-therapy run (min state)",-2.189e-13,">= 0",-1e-09,Inf,"structural","construction",TRUE
+"S4","structure","Single 2 Gy fraction: surviving fraction / analytic LQ",1.002,"1",0.99,1.01,"structural","Fowler 1989; Dale 1985",TRUE
+"S5","structure","Single 7 Gy HDR fraction: surviving fraction / analytic LQ",1.028,"1",0.98,1.03,"structural","Dale 1985 (incomplete repair over minutes)",TRUE
+"S6","structure","Lea-Catcheside: protracted 7 Gy/24 h SF / acute 7 Gy SF (>1)",4.12,"> 1",1.2,Inf,"structural","Dale 1985",TRUE
+"S7","structure","Standard CCRT physical dose (EBRT 45/25 + HDR 4x7), Gy",73,"73",72.9,73.1,"structural","EMBRACE-I protocol",TRUE
+"S8","structure","EQD2 (alpha/beta 10) of the standard schedule, Gy",83.92,"84-90",82,92,"structural","Potter 2021 EMBRACE-I (D90 85-94 Gy)",TRUE
+"S9","structure","Accelerated repopulation onset (f_rep = 0.5), day",17.25,"19 (11-22)",11,22,"structural","Huang 2012",TRUE
+"S10","code","Regimen truncated at PD (last dose day < stop day 100)",84,"< 100",0,99.9,"structural","construction",TRUE
+"P1","PK","Bevacizumab terminal half-life, d",20.77,"~20",17,23,"held-out","Lu 2008",TRUE
+"P2","PK","Pembrolizumab terminal half-life, d",25.79,"22-27",20,30,"held-out","Ahamadi 2017",TRUE
+"P3","PK","Tisotumab vedotin ADC terminal half-life, d",4.21,"4.04",3.4,5,"held-out","Gibiansky 2022",TRUE
+"P4","PK","Free cisplatin half-life, min",23.77,"20-40",15,45,"held-out","Reece 1987",TRUE
+"P5","PK","Paclitaxel 175 mg/m2 3-h AUC, mg*h/L",16.53,"~15",10,25,"held-out","Go & Adjei 1999 (context)",TRUE
+"P6","PK","Paclitaxel time above 0.05 uM, h",34.75,"~20-30",15,40,"held-out","context",TRUE
+"P7","PK","Pembrolizumab 200 mg q3w steady-state trough, mg/L",29.49,"~20-30",15,40,"held-out","Ahamadi 2017",TRUE
+"P8","PK","Tumour PD-1 occupancy at steady-state trough",0.9833,">0.95",0.95,1,"held-out","construction",TRUE
+"P9","PK","Free VEGF-A at bev trough, fraction of baseline",0.02165,"<0.05",0,0.05,"held-out","mechanism",TRUE
+"P10","PK","Total (free+bound) VEGF-A rises on bevacizumab (ratio)",39.21,">1",1.01,Inf,"held-out","mechanism (antibody-bound VEGF accumulates)",TRUE
+"F1","R/M","GOG-240 cis-pac ORR, %",29.6,"36",30,42,"fitted","Tewari 2014",FALSE
+"F2","R/M","GOG-240 cis-pac: fraction progression-free at 5.9 mo",0.428,"0.50 (median 5.9 mo)",0.4,0.6,"fitted","Tewari 2014",TRUE
+"F3","R/M","GOG-240 cis-pac: fraction death-free at 13.3 mo",0.408,"0.50 (median 13.3 mo)",0.4,0.6,"fitted","Tewari 2017",TRUE
+"F4","R/M","GOG-240 chemo+bev ORR, %",41.6,"48",42,54,"fitted","Tewari 2014",FALSE
+"F5","R/M","GOG-240 chemo+bev: fraction progression-free at 8.2 mo",0.4,"0.50 (median 8.2 mo)",0.4,0.6,"fitted","Tewari 2014",FALSE
+"F6","R/M","KEYNOTE-826 pembro+chemo ORR (CPS>=1, confirmed), %",57.4,"68.1",62,74,"fitted","Colombo 2021",FALSE
+"F7","R/M","KEYNOTE-826 pembro+chemo: fraction progression-free at 10.4 mo",0.51,"0.50 (median 10.4 mo)",0.4,0.6,"fitted","Colombo 2021",TRUE
+"F8","R/M","innovaTV 301 tisotumab vedotin ORR (confirmed), %",13,"17.8",12,24,"fitted","Vergote 2024",TRUE
+"F9","R/M","innovaTV 301 tisotumab vedotin: fraction progression-free at 4.2 mo",0.524,"0.50 (median 4.2 mo)",0.4,0.6,"fitted","Vergote 2024",TRUE
+"F10","R/M","innovaTV 301 investigator-choice chemo ORR, %",0,"5.2",2,9,"fitted","Vergote 2024",FALSE
+"F11","R/M","innovaTV 301 investigator-choice chemo: fraction progression-free at 2.9 mo",0.45,"0.50 (median 2.9 mo)",0.4,0.6,"fitted","Vergote 2024",TRUE
+"F14","R/M","KEYNOTE-826 placebo+chemo (+/-bev) ORR (confirmed), %",30,"50.2",44,56,"fitted","Colombo 2021",FALSE
+"F15","R/M","KEYNOTE-826 placebo+chemo: fraction progression-free at 8.2 mo",0.406,"0.50 (median 8.2 mo)",0.4,0.6,"fitted","Colombo 2021",TRUE
+"H3","R/M","KEYNOTE-826 PFS HR pembro vs placebo",0.2875,"0.62 (0.50-0.77)",0.5,0.77,"held-out","Colombo 2021",FALSE
+"H4","R/M","KEYNOTE-826 24-mo OS, pembro arm, %",52.2,"53.0",45,61,"held-out","Colombo 2021",TRUE
+"H5","R/M","KEYNOTE-826 24-mo OS, placebo arm, %",25.6,"41.7",34,50,"held-out","Colombo 2021",FALSE
+"H6","R/M","KEYNOTE-826 OS HR",0.4004,"0.64 (0.50-0.81)",0.5,0.81,"held-out","Colombo 2021; Monk 2023",FALSE
+"H7","R/M","GOG-240 chemo+bev: fraction death-free at 16.8 mo",0.522,"0.50 (median 16.8 mo)",0.4,0.6,"held-out","Tewari 2017",TRUE
+"H8","R/M","GOG-240 OS HR bev vs chemo",0.6173,"0.77 (0.62-0.95)",0.62,0.95,"held-out","Tewari 2017",FALSE
+"H9","R/M","innovaTV 301 tisotumab vedotin: fraction death-free at 11.5 mo",0.448,"0.50 (median 11.5 mo)",0.4,0.6,"held-out","Vergote 2024",TRUE
+"H10","R/M","innovaTV 301 investigator-choice chemo: fraction death-free at 9.5 mo",0.394,"0.50 (median 9.5 mo)",0.4,0.6,"held-out","Vergote 2024",FALSE
+"H11","R/M","innovaTV 301 OS HR",0.5135,"0.70 (0.54-0.89)",0.54,0.89,"held-out","Vergote 2024",FALSE
+"H12","R/M","innovaTV 301 PFS HR",0.4217,"0.67 (0.54-0.82)",0.54,0.82,"held-out","Vergote 2024",FALSE
+"H13","R/M","KEYNOTE-158 pembrolizumab monotherapy ORR (CPS>=1), %",18.4,"14.6 (7.8-24.2)",7.8,24.2,"held-out","Chung 2019",TRUE
+"H14","R/M","innovaTV 204 tisotumab vedotin ORR (2nd vpop), %",13,"24 (16-33)",16,33,"held-out","Coleman 2021",FALSE
+"F12","LACC","KEYNOTE-A18 placebo-CCRT 24-mo PFS, %",53.4,"57",52,62,"fitted","Lorusso 2024a",TRUE
+"F13","LACC","CCRT 5-y local control, %",89.4,"92 (90-93)",87,96,"fitted","Potter 2021 EMBRACE-I",TRUE
+"H15","LACC","KEYNOTE-A18 pembro-CCRT 24-mo PFS, %",74.8,"68",62,74,"held-out","Lorusso 2024a",FALSE
+"H16","LACC","KEYNOTE-A18 PFS HR",0.5856,"0.70 (0.55-0.89)",0.55,0.89,"held-out","Lorusso 2024a",TRUE
+"H17","LACC","KEYNOTE-A18 placebo-CCRT 36-mo OS, %",63.8,"74.8",68,82,"held-out","Lorusso 2024b",FALSE
+"H18","LACC","KEYNOTE-A18 pembro-CCRT 36-mo OS, %",81.8,"82.6",76,89,"held-out","Lorusso 2024b",TRUE
+"H19","LACC","KEYNOTE-A18 OS HR",0.6034,"0.67 (0.50-0.90)",0.5,0.9,"held-out","Lorusso 2024b",TRUE
+"H20","LACC","RT alone vs CCRT: OS HR (CCRT/RT)",0.771,"0.81 (meta) - 0.52 (RTOG 90-01)",0.45,0.9,"held-out","CCCMAC 2010; Morris 1999",TRUE
+"H21","LACC","RT alone vs CCRT: absolute 5-y PFS gain, % points",4.6,"+8 (meta) to +27 (RTOG 90-01)",4,30,"held-out","CCCMAC 2010; Morris 1999",TRUE
+"H22","LACC","Loss of 5-y local control per day of OTT prolongation, %/d",0.2057,"0.7",0.3,1.2,"held-out","Petereit 1995; Fyles 1992",FALSE
+"H23","LACC","Local control, residual >=20% at 40-50 Gy, %",86.46,"53",35,75,"held-out","Mayr 2010",FALSE
+"H24","LACC","Local control, residual <20% at 40-50 Gy, %",91.88,"97",90,100,"held-out","Mayr 2010",TRUE
+"H25","LACC","ctHPV peak during CRT, median day",7,"week 1 (<= 14)",0,14,"held-out","Seo 2025",TRUE
+"H26","LACC","2-y PFS gap, ctHPV undetectable minus detectable at 3 mo, % pts",14.96,"82-24 = 58",30,80,"held-out","Han 2024",FALSE
+"H27","LACC","SCC-Ag < 1.5 ng/mL at 3 mo in progression-free patients, %",98.48,">90",90,100,"held-out","Gaarenstroom 1995 (normal < 1.5)",TRUE

@@ -1,6 +1,6 @@
 # 자궁경부암 (Cervical Cancer) QSP 모델
 
-> **분류**: 부인종양학(Gynecologic Oncology) | **약어**: CC | **날짜**: 2026-07-01
+> **분류**: 부인종양학(Gynecologic Oncology) | **약어**: CC | **날짜**: 2026-07-01 · **v2 재구축·검증 2026-12-14** ([검증 보고서](cc_validation_report.md))
 
 [![QSP 기계론적 지도](cc_qsp_model.png)](cc_qsp_model.svg)
 
@@ -40,102 +40,82 @@
 
 ---
 
-## 19구획 ODE 모델
+## v2 (2026-12-14) — 왜 다시 만들었나
 
-| # | 구획 (기호) | 설명 |
-|---|-----------|------|
-| 1 | `CIS_C1` | 시스플라틴 중심 구획 |
-| 2 | `CIS_C2` | 시스플라틴 말초 구획 |
-| 3 | `PAC_C1` | 파클리탁셀 중심 구획 (재발/전이성 간헐 화학요법) |
-| 4 | `PAC_C2` | 파클리탁셀 말초 구획 |
-| 5 | `BEV_C1` | 베바시주맙 중심 구획 |
-| 6 | `BEV_C2` | 베바시주맙 말초 구획 |
-| 7 | `PEMBRO_C1` | 펨브롤리주맙 중심 구획 |
-| 8 | `PEMBRO_C2` | 펨브롤리주맙 말초 구획 |
-| 9 | `TV_ADC_C1` | 티소투맙 베도틴(ADC) 중심 구획 |
-| 10 | `TV_ADC_C2` | 티소투맙 베도틴(ADC) 말초 구획 |
-| 11 | `MMAE_free` | 유리 종양내 MMAE 페이로드 (상대값) |
-| 12 | `VEGF` | 유리 VEGF-A 농도 (ng/mL) |
-| 13 | `Pt_DNA` | 백금-DNA 부가물 (상대값, 0-1) |
-| 14 | `RT_SF` | 누적 방사선 손상 (LQ 모델, 상대값) |
-| 15 | `TV` | 종양 부피 (cm³, Gompertz 모델) |
-| 16 | `SCCAg` | SCC-Ag 혈청 (ng/mL) |
-| 17 | `HPVload` | HPV 바이러스 부하 (상대 log10 copies) |
-| 18 | `CD8T` | CD8+ T세포 (상대값) |
-| 19 | `PDL1_exp` | 종양 PD-L1 발현 (상대값, CPS 유사) |
+v1은 R에서 **컴파일되지 않았습니다** ($CMT와 $INIT에 구획 이중 선언, `SCCAg_0` 등 파라미터 이름이 초기값 이름과 충돌, $ODE 안에서 상태변수에 대입). 이를 고쳐 돌려 보면 시간당 PK 상수를 일 단위 시계로 사용했고, 방사선이 730일 내내 "켜진" 상태였으며, CCRT에서 종양이 1e-15 cm³로 붕괴한 뒤 NaN이 되었고, 1차 화학+베바시주맙+펨브롤리주맙 군에서 종양이 40 → 1,165 cm³로 자랐습니다. SCC-Ag 반감기(2.8일)도 문헌값(2.2시간)과 달랐고 참고문헌 63개 중 24개의 PMID가 틀렸습니다. v2는 처음부터 다시 작성했고 자세한 내용은 [cc_validation_report.md](cc_validation_report.md)에 있습니다.
 
----
+## 25구획 ODE 모델 (시간 단위: 일, 종양 단위: cm³)
 
-## 6가지 치료 시나리오 — 2년 시뮬레이션
+| # | 구획 | 설명 |
+|---|------|------|
+| 1–2 | `CIS`, `ADD` | 유리(초여과성) 시스플라틴 (t½ ≈ 24분) · Pt-DNA 부가물 (복구 t½ ≈ 2일) |
+| 3–4 | `PAC1`, `PAC2` | 파클리탁셀 2구획 (175 mg/m² 3시간, AUC ≈ 15 mg·h/L) |
+| 5–6 | `BEV1`, `BEV2` | 베바시주맙 2구획 (Lu 2008, t½ ≈ 20일) |
+| 7–8 | `PEM1`, `PEM2` | 펨브롤리주맙 2구획 (Ahamadi 2017) → 종양 PD-1 점유율 |
+| 9–11 | `ADC1`, `ADC2`, `MMAE` | 티소투맙 베도틴 2구획 (Gibiansky 2022, t½ ≈ 4일) + 종양내 MMAE 지연 구획 (t½ 2.56일) |
+| 12 | `ICX` | 2차 연구자 선택 화학요법 (토포테칸·비노렐빈 등, 일반화) |
+| 13–16 | `RTX`, `FXD`, `CUMD`, `REG` | 방사선: 분할선량 전달, 분할 내 미복구 선량 (Lea–Catcheside, 복구 t½ 1.5 h), 누적 선량, 가속 재증식 신호 (개시 ≈ 19일) |
+| 17–20 | `AS`, `AR`, `AD`, `OB` | 화학 감수성 생존세포 · 화학 내성 클론 · 치사 손상(사멸 중) 세포 · 잠재 원격 미세전이 |
+| 21 | `EFF` | CD8 효과기 활성 (면역원성 세포사로 증폭) |
+| 22–24 | `VEGFT`, `SCC`, `CTH` | 총 VEGF-A · 혈청 SCC-Ag (t½ 2.2 h) · 순환 HPV DNA |
+| 25 | `DTH` | 누적 사멸 세포 (질량보존 점검용) |
 
-| # | 시나리오 | 약물/방사선 | 근거 임상시험 | 적응증 |
-|---|---------|------|------------|--------|
-| **S1** | 무치료 | — | 자연 경과 | — |
-| **S2** | 시스플라틴 동시화학방사선(CCRT) | Cisplatin 40mg/m² 주간×6 + EBRT/근접치료 | **RTOG-90-01** (Morris 1999/Eifel 2004 NEJM/JCO) | 국소진행성 표준 |
-| **S3** | CCRT + 펨브롤리주맙 (동시+유지) | +Pembro 200mg q3w | **KEYNOTE-A18** (Lorusso 2024 Lancet) | 국소진행성 고위험 |
-| **S4** | 백금+파클리탁셀+베바시주맙 | Cis/Carbo+Pacli+Bev 15mg/kg q3w | **GOG-240** (Tewari 2014 NEJM) | 재발/전이성 1차 |
-| **S5** | 티소투맙 베도틴 단독 | TV-ADC 2.0mg/kg q3w | **innovaTV 301** (Vergote 2024 NEJM) | 재발/전이성 2차 이상 |
-| **S6** | 백금+파클리탁셀+베바시주맙+펨브롤리주맙 | 4제 병용 | **KEYNOTE-826** (Colombo 2021 NEJM) | 재발/전이성 1차, CPS≥1 |
+방사선은 LQ 모델로 각 분할을 순간적으로 전달하고(위험률 = Ḋ·(α + 2β·FXD)), 시스플라틴 부가물은 α를 최대 35 % 높입니다. 국소 조절은 최저 생존 클론원 수에 대한 Poisson TCP로, 원격 재발은 잠재 미세전이의 재성장으로 판정합니다. 재발/전이성(R/M) 질환에서는 구 등가 직경으로 RECIST 1.1 반응과 진행을 판정하며, 진행 시 모든 치료를 중단하고 다시 시뮬레이션해 OS를 계산합니다.
 
----
+## 가상 임상시험 시나리오
 
-## 주요 파라미터 보정
+| # | 시나리오 | 근거 시험 |
+|---|---------|----------|
+| S1 | LACC: 방사선 단독 (EBRT 45 Gy/25 + HDR 7 Gy×4) | Morris 1999, CCCMAC 2010 |
+| S2 | LACC: 시스플라틴 40 mg/m² 주간×5 CCRT | KEYNOTE-A18 대조군, EMBRACE-I |
+| S3 | LACC: CCRT + 펨브롤리주맙 200 mg q3w×5 → 400 mg q6w×15 | KEYNOTE-A18 |
+| S4 | R/M 1차: 시스플라틴 50 + 파클리탁셀 175 q3w×6 | GOG-240 |
+| S5 | R/M 1차: + 베바시주맙 15 mg/kg q3w (진행까지) | GOG-240 |
+| S6 | R/M 1차: + 펨브롤리주맙 (63 % 베바시주맙 병용) | KEYNOTE-826 |
+| S7 | R/M 2차: 티소투맙 베도틴 2 mg/kg q3w | innovaTV 301 / 204 |
+| S8 | R/M 2차: 연구자 선택 화학요법 | innovaTV 301 대조군 |
+| S9 | R/M 2차: 펨브롤리주맙 단독 (CPS ≥ 1) | KEYNOTE-158 |
 
-| 파라미터 | 값 | 출처 |
-|---------|-----|------|
-| 시스플라틴 표준 용량 | 40mg/m² 주간 IV ×5-6 (CCRT 동시) | Rose 1999 NEJM (GOG-120) |
-| 시스플라틴 CL | ~30 L/h (총 백금 기준) | Reece 1987 J Clin Oncol |
-| 방사선 LQ α/β | 10 Gy (자궁경부 편평상피암) | Fowler 1989 Br J Radiol |
-| EBRT + 근접치료 총선량 | EQD2 ≥85Gy (HR-CTV) | Pötter 2018/2021 (EMBRACE-I/II) |
-| 베바시주맙 t½ | ~20일 (IgG1) | Lu 2008 Cancer Chemother Pharmacol |
-| 펨브롤리주맙 t½ | ~22일, 선형 PK | Ahamadi 2017 CPT:PSP |
-| 티소투맙 베도틴 용량 | 2.0mg/kg q3w IV | Coleman 2021 Lancet Oncol (innovaTV 204) |
-| SCC-Ag t½ | ~2.8일 | Gaarenstroom 2000 Int J Gynecol Cancer |
-| RTOG-90-01 결과 | 동시화학방사선 OS 우위 | Eifel 2004 J Clin Oncol |
-| GOG-240 mOS | 16.8 vs 13.3개월 (HR 0.71) | Tewari 2014 NEJM |
-| KEYNOTE-826 결과 | mOS 개선, CPS≥1군 최대 이득 | Colombo 2021 NEJM |
-| KEYNOTE-A18 mPFS | HR 0.70 (고위험 국소진행성) | Lorusso 2024 Lancet |
-| innovaTV 301 mOS | 11.5 vs 9.5개월 (HR 0.70) | Vergote 2024 NEJM |
+## 보정과 검증
 
----
+`cc_fit.R`이 13개 집단 파라미터를 단계적으로 보정하고 (`cc_fit.csv`), `cc_validation.R`이 구조·PK·보정·비보정(held-out) 점검을 수행합니다 (`cc_calibration.csv`, `cc_validation_output.txt`). 결과 요약과 미달 항목은 [cc_validation_report.md](cc_validation_report.md)를 참고하세요.
 
-## Shiny 앱 탭 구성
+## Shiny 앱 (7탭)
 
 | 탭 | 내용 |
 |----|------|
-| **① 환자 프로파일** | FIGO 병기, PD-L1 CPS 상태, 초기 SCC-Ag, CCRT 여부, 치료 적합성 매트릭스 |
-| **② 약물 PK** | 시스플라틴·파클리탁셀·펨브롤리주맙·티소투맙 베도틴·베바시주맙 시간-농도 곡선 |
-| **③ PD 주요지표** | 백금-DNA 부가물, 누적 방사선 손상(LQ), CD8+ T세포, 종양 PD-L1 발현 |
-| **④ 임상 엔드포인트** | 종양 부피 Gompertz 곡선, RECIST 분류, 최선 반응%, 추정 PFS |
-| **⑤ 시나리오 비교** | 6가지 치료 시나리오 종양·SCC-Ag 비교, 요약 테이블 |
-| **⑥ 바이오마커** | 종합 바이오마커 6개 패널, 병기별 치료 알고리즘, 임상시험 참조 수치 |
+| ① 환자 프로파일 | 치료 상황, 종양 부피·성장·내성·방사선 감수성·면역 파라미터, 투여 일정, Poisson TCP |
+| ② 약물 PK | 유리 시스플라틴·Pt-DNA 부가물, 파클리탁셀, 단클론항체 3종, 누적 방사선량·재증식 신호 |
+| ③ PD 주요지표 | 감수성/내성/사멸 중 세포, 내성 분획, PD-1 점유율·CD8 효과기 |
+| ④ 임상 엔드포인트 | RECIST 직경비, 반응·진행·TCP 요약, 부위별 부피 |
+| ⑤ 시나리오 비교 | 가상 환자 집단으로 치료군 비교 (PFS·OS Kaplan-Meier, ORR·중앙값) |
+| ⑥ 바이오마커 | SCC-Ag, ctHPV, 유리/총 VEGF-A |
+| ⑦ 검증 결과 | `cc_calibration.csv` 표 |
 
----
+## 파일
 
-## QSP 모델 파일
+| 구성요소 | 파일 |
+|---------|------|
+| 기계론적 지도 | [`cc_qsp_model.dot`](cc_qsp_model.dot) · [SVG](cc_qsp_model.svg) · [PNG](cc_qsp_model.png) |
+| mrgsolve 모델 (v2) | [`cc_mrgsolve_model.R`](cc_mrgsolve_model.R) |
+| 보정 | [`cc_fit.R`](cc_fit.R) → [`cc_fit.csv`](cc_fit.csv), [`cc_fit_output.txt`](cc_fit_output.txt) |
+| 검증 | [`cc_validation.R`](cc_validation.R) → [`cc_calibration.csv`](cc_calibration.csv), [`cc_validation_output.txt`](cc_validation_output.txt), [`cc_validation_report.md`](cc_validation_report.md) |
+| Shiny | [`cc_shiny_app.R`](cc_shiny_app.R), 테스트 [`cc_shiny_test.R`](cc_shiny_test.R) |
+| 참고문헌 | [`cc_references.md`](cc_references.md) (PubMed 검증) |
 
-| 구성요소 | 파일 | 사양 |
-|---------|------|------|
-| 🗺️ 기계론적 지도 (DOT) | [`cc_qsp_model.dot`](cc_qsp_model.dot) | **150+ 노드, 11클러스터** (fdp 레이아웃) |
-| 🖼️ 기계론적 지도 (SVG) | [`cc_qsp_model.svg`](cc_qsp_model.svg) | 벡터 이미지 |
-| 🖼️ 기계론적 지도 (PNG) | [`cc_qsp_model.png`](cc_qsp_model.png) | 150 dpi 래스터 이미지 |
-| ⚙️ mrgsolve ODE 모델 | [`cc_mrgsolve_model.R`](cc_mrgsolve_model.R) | **19구획 ODE**, **6치료 시나리오**, RTOG-90-01/GOG-240/KEYNOTE-A18/826/innovaTV 301 보정 |
-| 📊 Shiny 대시보드 | [`cc_shiny_app.R`](cc_shiny_app.R) | **6탭** 인터랙티브 대시보드 |
-| 📚 참고문헌 | [`cc_references.md`](cc_references.md) | **63개 PubMed 인용** (15개 섹션) |
+## 실행
 
----
-
-## Shiny 앱 실행 방법
-
-```r
-# 필수 패키지 설치
-install.packages(c("shiny", "shinydashboard", "mrgsolve", "dplyr",
-                   "ggplot2", "tidyr", "DT", "plotly", "patchwork"))
-
-# 앱 실행
-shiny::runApp("cervical-cancer/cc_shiny_app.R")
+```bash
+cd cervical-cancer
+Rscript cc_mrgsolve_model.R            # 9개 시나리오 요약 (~1분)
+Rscript cc_fit.R > cc_fit_output.txt   # 재보정 (선택, 시간 소요)
+Rscript cc_validation.R > cc_validation_output.txt
+LANG=C.UTF-8 Rscript cc_shiny_test.R
+LANG=C.UTF-8 Rscript -e 'shiny::runApp("cc_shiny_app.R")'
 ```
 
+필요 패키지: `mrgsolve`, `dplyr`, `survival`, `shiny`, `shinydashboard`.
+
 ---
 
-*자궁경부암 QSP 모델 | Cervical Cancer (HPV-driven) QSP | 2026-07-01 | Claude Code Routine*
+*자궁경부암 QSP 모델 | v1 2026-07-01 · v2 재구축 및 검증 2026-12-14 | Claude Code Routine*

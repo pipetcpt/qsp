@@ -1,0 +1,83 @@
+
+== Structure / code ==
+[PASS] S1   Untreated, no growth: every state constant over 365 d (max dri model=0         target=0 [0, 1e-08]
+[PASS] S2   Mass balance (G=0, no repopulation, all therapies): cells cons model=1.439e-14 target=0 [0, 1e-05]
+[PASS] S3   No negative state in the all-therapy run (min state)           model=-2.189e-13 target=>= 0 [-1e-09, Inf]
+[PASS] S4   Single 2 Gy fraction: surviving fraction / analytic LQ         model=1.002     target=1 [0.99, 1.01]
+[PASS] S5   Single 7 Gy HDR fraction: surviving fraction / analytic LQ     model=1.028     target=1 [0.98, 1.03]
+[PASS] S6   Lea-Catcheside: protracted 7 Gy/24 h SF / acute 7 Gy SF (>1)   model=4.12      target=> 1 [1.2, Inf]
+[PASS] S7   Standard CCRT physical dose (EBRT 45/25 + HDR 4x7), Gy         model=73        target=73 [72.9, 73.1]
+[PASS] S8   EQD2 (alpha/beta 10) of the standard schedule, Gy              model=83.92     target=84-90 [82, 92]
+[PASS] S9   Accelerated repopulation onset (f_rep = 0.5), day              model=17.25     target=19 (11-22) [11, 22]
+[PASS] S10  Regimen truncated at PD (last dose day < stop day 100)         model=84        target=< 100 [0, 99.9]
+
+== Pharmacokinetics ==
+[PASS] P1   Bevacizumab terminal half-life, d                              model=20.77     target=~20 [17, 23]
+[PASS] P2   Pembrolizumab terminal half-life, d                            model=25.79     target=22-27 [20, 30]
+[PASS] P3   Tisotumab vedotin ADC terminal half-life, d                    model=4.21      target=4.04 [3.4, 5]
+[PASS] P4   Free cisplatin half-life, min                                  model=23.77     target=20-40 [15, 45]
+[PASS] P5   Paclitaxel 175 mg/m2 3-h AUC, mg*h/L                           model=16.53     target=~15 [10, 25]
+[PASS] P6   Paclitaxel time above 0.05 uM, h                               model=34.75     target=~20-30 [15, 40]
+[PASS] P7   Pembrolizumab 200 mg q3w steady-state trough, mg/L             model=29.49     target=~20-30 [15, 40]
+[PASS] P8   Tumour PD-1 occupancy at steady-state trough                   model=0.9833    target=>0.95 [0.95, 1]
+[PASS] P9   Free VEGF-A at bev trough, fraction of baseline                model=0.02165   target=<0.05 [0, 0.05]
+[PASS] P10  Total (free+bound) VEGF-A rises on bevacizumab (ratio)         model=39.21     target=>1 [1.01, Inf]
+
+== Recurrent / metastatic trials ==
+[MISS] F1   GOG-240 cis-pac ORR, %                                         model=29.6      target=36 [30, 42]
+        (F2 KM median 5.64 mo)
+[PASS] F2   GOG-240 cis-pac: fraction progression-free at 5.9 mo           model=0.428     target=0.50 (median 5.9 mo) [0.4, 0.6]
+        (F3 KM median 11.27 mo)
+[PASS] F3   GOG-240 cis-pac: fraction death-free at 13.3 mo                model=0.408     target=0.50 (median 13.3 mo) [0.4, 0.6]
+[MISS] F4   GOG-240 chemo+bev ORR, %                                       model=41.6      target=48 [42, 54]
+        (F5 KM median 7.10 mo)
+[MISS] F5   GOG-240 chemo+bev: fraction progression-free at 8.2 mo         model=0.4       target=0.50 (median 8.2 mo) [0.4, 0.6]
+[MISS] F6   KEYNOTE-826 pembro+chemo ORR (CPS>=1, confirmed), %            model=57.4      target=68.1 [62, 74]
+        (F7 KM median 10.44 mo)
+[PASS] F7   KEYNOTE-826 pembro+chemo: fraction progression-free at 10.4 mo model=0.51      target=0.50 (median 10.4 mo) [0.4, 0.6]
+[PASS] F8   innovaTV 301 tisotumab vedotin ORR (confirmed), %              model=13        target=17.8 [12, 24]
+        (F9 KM median 4.32 mo)
+[PASS] F9   innovaTV 301 tisotumab vedotin: fraction progression-free at 4 model=0.524     target=0.50 (median 4.2 mo) [0.4, 0.6]
+[MISS] F10  innovaTV 301 investigator-choice chemo ORR, %                  model=0         target=5.2 [2, 9]
+        (F11 KM median 2.85 mo)
+[PASS] F11  innovaTV 301 investigator-choice chemo: fraction progression-f model=0.45      target=0.50 (median 2.9 mo) [0.4, 0.6]
+[MISS] F14  KEYNOTE-826 placebo+chemo (+/-bev) ORR (confirmed), %          model=30        target=50.2 [44, 56]
+        (F15 KM median 7.24 mo)
+[PASS] F15  KEYNOTE-826 placebo+chemo: fraction progression-free at 8.2 mo model=0.406     target=0.50 (median 8.2 mo) [0.4, 0.6]
+[MISS] H3   KEYNOTE-826 PFS HR pembro vs placebo                           model=0.2875    target=0.62 (0.50-0.77) [0.5, 0.77]
+[PASS] H4   KEYNOTE-826 24-mo OS, pembro arm, %                            model=52.2      target=53.0 [45, 61]
+[MISS] H5   KEYNOTE-826 24-mo OS, placebo arm, %                           model=25.6      target=41.7 [34, 50]
+[MISS] H6   KEYNOTE-826 OS HR                                              model=0.4004    target=0.64 (0.50-0.81) [0.5, 0.81]
+        (H7 KM median 17.48 mo)
+[PASS] H7   GOG-240 chemo+bev: fraction death-free at 16.8 mo              model=0.522     target=0.50 (median 16.8 mo) [0.4, 0.6]
+[MISS] H8   GOG-240 OS HR bev vs chemo                                     model=0.6173    target=0.77 (0.62-0.95) [0.62, 0.95]
+        (H9 KM median 10.00 mo)
+[PASS] H9   innovaTV 301 tisotumab vedotin: fraction death-free at 11.5 mo model=0.448     target=0.50 (median 11.5 mo) [0.4, 0.6]
+        (H10 KM median 7.36 mo)
+[MISS] H10  innovaTV 301 investigator-choice chemo: fraction death-free at model=0.394     target=0.50 (median 9.5 mo) [0.4, 0.6]
+[MISS] H11  innovaTV 301 OS HR                                             model=0.5135    target=0.70 (0.54-0.89) [0.54, 0.89]
+[MISS] H12  innovaTV 301 PFS HR                                            model=0.4217    target=0.67 (0.54-0.82) [0.54, 0.82]
+[PASS] H13  KEYNOTE-158 pembrolizumab monotherapy ORR (CPS>=1), %          model=18.4      target=14.6 (7.8-24.2) [7.8, 24.2]
+[MISS] H14  innovaTV 204 tisotumab vedotin ORR (2nd vpop), %               model=13        target=24 (16-33) [16, 33]
+
+== Locally advanced disease (CCRT) ==
+[PASS] F12  KEYNOTE-A18 placebo-CCRT 24-mo PFS, %                          model=53.4      target=57 [52, 62]
+[PASS] F13  CCRT 5-y local control, %                                      model=89.4      target=92 (90-93) [87, 96]
+[MISS] H15  KEYNOTE-A18 pembro-CCRT 24-mo PFS, %                           model=74.8      target=68 [62, 74]
+[PASS] H16  KEYNOTE-A18 PFS HR                                             model=0.5856    target=0.70 (0.55-0.89) [0.55, 0.89]
+[MISS] H17  KEYNOTE-A18 placebo-CCRT 36-mo OS, %                           model=63.8      target=74.8 [68, 82]
+[PASS] H18  KEYNOTE-A18 pembro-CCRT 36-mo OS, %                            model=81.8      target=82.6 [76, 89]
+[PASS] H19  KEYNOTE-A18 OS HR                                              model=0.6034    target=0.67 (0.50-0.90) [0.5, 0.9]
+[PASS] H20  RT alone vs CCRT: OS HR (CCRT/RT)                              model=0.771     target=0.81 (meta) - 0.52 (RTOG 90-01) [0.45, 0.9]
+[PASS] H21  RT alone vs CCRT: absolute 5-y PFS gain, % points              model=4.6       target=+8 (meta) to +27 (RTOG 90-01) [4, 30]
+   OTT (d): 46 56 63 70  5-y local control (%): 89.4 86.2 84.8 84.6 
+[MISS] H22  Loss of 5-y local control per day of OTT prolongation, %/d     model=0.2057    target=0.7 [0.3, 1.2]
+   residual volume at day 31 (~41 Gy): median 0.18; >=20%: n=229 LC 86%; <20%: n=271 LC 92%
+[MISS] H23  Local control, residual >=20% at 40-50 Gy, %                   model=86.46     target=53 [35, 75]
+[PASS] H24  Local control, residual <20% at 40-50 Gy, %                    model=91.88     target=97 [90, 100]
+[PASS] H25  ctHPV peak during CRT, median day                              model=7         target=week 1 (<= 14) [0, 14]
+   ctHPV detectable (>0.5% of baseline) 3 mo post-CRT: 34%; 2-y PFS 44% vs 58% undetectable
+[MISS] H26  2-y PFS gap, ctHPV undetectable minus detectable at 3 mo, % pt model=14.96     target=82-24 = 58 [30, 80]
+[PASS] H27  SCC-Ag < 1.5 ng/mL at 3 mo in progression-free patients, %     model=98.48     target=>90 [90, 100]
+
+41/60 checks pass (structural 10/10, fitted 9/15, held-out 22/35); runtime 2.3 min
