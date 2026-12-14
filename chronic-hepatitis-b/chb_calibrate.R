@@ -63,7 +63,7 @@ scale  <- c(etvp_lloq = 5, etvp_eloss = 4, etvp_sloss = 2, etvp_alt = 6, etvp_dl
 ## theta -> (model parameters, population parameters)
 th_names <- c("ks", "EM", "KA", "WZ", "THZ", "KS", "R0Gm1", "E_MED", "E_SD",
               "X_EPLUS", "X_ENEG", "PEG_IM", "PEG_TX", "KD_EC", "ALTN_SD", "LAMC",
-              "KAB", "SAB", "FEC")
+              "KAB", "SAB", "FEC", "KZ0", "NFE")
 unpack <- function(th) {
   v <- exp(th); names(v) <- th_names
   v["X_EPLUS"] <- plogis(th[10]); v["X_ENEG"] <- plogis(th[11]); v["PEG_TX"] <- plogis(th[13])
@@ -71,7 +71,8 @@ unpack <- function(th) {
               ETV_EM = v[["EM"]], TFV_EM = v[["EM"]], KA = v[["KA"]], WZ = v[["WZ"]],
               THZ = v[["THZ"]], KS = v[["KS"]], R0G = 1 + v[["R0Gm1"]],
               PEG_IM = v[["PEG_IM"]], PEG_TX = v[["PEG_TX"]], KD_EC = v[["KD_EC"]],
-              LAMC = v[["LAMC"]], KAB = v[["KAB"]], SAB = v[["SAB"]], FEC = v[["FEC"]])
+              LAMC = v[["LAMC"]], KAB = v[["KAB"]], SAB = v[["SAB"]], FEC = v[["FEC"]],
+              KZ0 = v[["KZ0"]], NFE = v[["NFE"]])
   pp <- chb_pop_par
   pp$E_MED <- v[["E_MED"]]; pp$E_SD <- v[["E_SD"]]; pp$X_EPLUS <- v[["X_EPLUS"]]
   pp$X_ENEG <- v[["X_ENEG"]]; pp$ALTN_SD <- v[["ALTN_SD"]]
@@ -79,7 +80,7 @@ unpack <- function(th) {
 }
 th0 <- c(log(1), log(4.3), log(0.10), log(0.05), log(0.5), log(300), log(1.0),
          log(0.8), log(0.55), qlogis(0.85), qlogis(0.85), log(1.6), qlogis(0.75),
-         log(8), log(0.40), log(0.0019), log(0.5), log(100), log(2))
+         log(8), log(0.40), log(0.0019), log(0.5), log(100), log(2), log(3e-4), log(3))
 if (file.exists("chb_theta_start.rds")) th0 <- readRDS("chb_theta_start.rds")
 
 LOG <- file("chb_calibration_output.txt", open = "wt")
