@@ -1,7 +1,7 @@
 digraph CholelithiasisQSP {
     graph [label="Cholelithiasis (Gallstone Disease) QSP Mechanistic Map\nBile Acid Metabolism · Biliary Transport · Gallbladder Physiology · Drug PK/PD",
            labelloc=t, fontsize=22, fontname="Helvetica-Bold",
-           bgcolor="#FAFAFA", rankdir=LR, splines=ortho,
+           bgcolor="#FAFAFA", rankdir=LR, splines=spline,
            nodesep=0.4, ranksep=0.8, pad=0.5,
            tooltip="QSP Model: Cholelithiasis"];
     node [fontname="Helvetica", fontsize=10, style=filled, shape=box, margin="0.15,0.06"];
@@ -100,6 +100,9 @@ digraph CholelithiasisQSP {
         GB_emptying [label="GB Emptying\n(Volume → Duodenum)", fillcolor="#EC407A"];
         GB_filling [label="GB Filling\n(Hepatic bile)", fillcolor="#F48FB1"];
         GB_stasis [label="Gallbladder Stasis\n(Risk factor)", fillcolor="#C2185B", fontcolor=white];
+        GB_wall_chol [label="GB Wall Cholesterol Load\n(sarcolemma; impairs CCK\nresponse; ↓ by UDCA in weeks)", fillcolor="#FFCC80"];
+        Microlith_exp [label="Microlith Expulsion\n(stones < 1 mm emptied\nwith each contraction)", fillcolor="#C5E1A5"];
+        VLCD [label="Rapid Weight Loss / VLCD\n(↑ biliary cholesterol,\n↓ fat-stimulated emptying)", fillcolor="#FFAB91"];
         Mucin_secret [label="Mucin Secretion\n(MUC5B, MUC5AC)", fillcolor="#E91E63", fontcolor=white];
         Mucin_gel [label="Mucin Gel Layer\n(Nucleation scaffold)", fillcolor="#F48FB1"];
         Water_absorb [label="Water Absorption\n(Bile concentration ↑)", fillcolor="#F8BBD9"];
@@ -125,8 +128,10 @@ digraph CholelithiasisQSP {
         Mono_crystal [label="Cholesterol\nMonohydrate Crystal", fillcolor="#7B1FA2", fontcolor=white];
         Crystal_growth_rate [label="Crystal Growth Rate", fillcolor="#9C27B0", fontcolor=white];
         Crystal_aggregation [label="Crystal Aggregation\n(gel-mucin scaffold)", fillcolor="#AB47BC"];
+        Denovo_hazard [label="De-novo Stone Formation\n(hazard ∝ crystal\naggregation flux)", fillcolor="#FFE082"];
+        Rimmed_stone [label="Dense / Rimmed (calcified)\nStone Surface\n(~30 %; resists dissolution)", fillcolor="#BCAAA4"];
         Stone [label="Gallstone\n(Cholesterol >70%)", fillcolor="#4A148C", fontcolor=white, shape=ellipse];
-        Stone_vol [label="Stone Volume\n(mL)", fillcolor="#6A1B9A", fontcolor=white];
+        Stone_vol [label="Stone mass / diameter\n(visible ≥ 2 mm)", fillcolor="#6A1B9A", fontcolor=white];
         Stone_dissolution [label="Stone Dissolution\n(UDCA-mediated)", fillcolor="#7E57C2", fontcolor=white];
         Pigment_stone [label="Pigment Stone\n(Bilirubin type)", fillcolor="#CE93D8"];
         Black_pigment [label="Black Pigment Stone\n(Hemolysis, cirrhosis)", fillcolor="#BA68C8"];
@@ -195,7 +200,7 @@ digraph CholelithiasisQSP {
         UDCA_abs [label="UDCA Absorption\n(Gut → Portal)", fillcolor="#5C6BC0", fontcolor=white];
         UDCA_portal [label="UDCA Portal Vein\n(First-pass uptake)", fillcolor="#7986CB"];
         UDCA_liver_pk [label="UDCA Hepatic\nConcentration", fillcolor="#3F51B5", fontcolor=white];
-        UDCA_biliary [label="UDCA Biliary\nConcentration\n(30-40% of BA pool)", fillcolor="#3949AB", fontcolor=white];
+        UDCA_biliary [label="Biliary UDCA fraction\n(30-60 % at 8-10 mg/kg;\nmodel 48 % at 10 mg/kg)", fillcolor="#3949AB", fontcolor=white];
         UDCA_plasma [label="UDCA Plasma\nConcentration (Css)", fillcolor="#7986CB"];
         UDCA_EHC [label="UDCA Enterohepatic\nRecycling", fillcolor="#5C6BC0", fontcolor=white];
         UDCA_fecal [label="UDCA Fecal\nElimination", fillcolor="#7986CB"];
@@ -211,8 +216,8 @@ digraph CholelithiasisQSP {
         Ezet_gluc [label="Ezetimibe Glucuronide\n(Active metabolite)", fillcolor="#5C6BC0", fontcolor=white];
 
         UDCA_effect_CSI [label="UDCA Effect on CSI\n(↓biliary CHOL secretion\n↑hydrophilicity)", fillcolor="#1A237E", fontcolor=white];
-        UDCA_effect_stone [label="Stone Dissolution\nRate (UDCA)\n(mm/month)", fillcolor="#283593", fontcolor=white];
-        Statin_effect_CHOL [label="Statin Effect on\nBiliary Cholesterol\n(↓~25%)", fillcolor="#3F51B5", fontcolor=white];
+        UDCA_effect_stone [label="Stone Dissolution Velocity\n(KSD x [undersaturation +\nliquid-crystal x UDCA])", fillcolor="#283593", fontcolor=white];
+        Statin_effect_CHOL [label="Statin Effect on\nBiliary Cholesterol\n(model −14 / −19 %\nat 20 / 40 mg)", fillcolor="#3F51B5", fontcolor=white];
         UDCA_effect_FXR [label="UDCA-FXR\nSignaling\n(Partial agonist)", fillcolor="#5C6BC0", fontcolor=white];
         UDCA_effect_TGR5 [label="UDCA-TGR5\nSignaling\n(Intestinal + GB)", fillcolor="#5C6BC0", fontcolor=white];
     }
@@ -250,8 +255,8 @@ digraph CholelithiasisQSP {
         Asymptomatic [label="Asymptomatic\nGallstones (70-80%)", fillcolor="#26C6DA"];
         Mirizzi [label="Mirizzi Syndrome\n(Extrinsic CBD\ncompression)", fillcolor="#00838F", fontcolor=white];
         GB_cancer [label="Gallbladder Cancer\n(Rare, chronic inflam.)", fillcolor="#004D40", fontcolor=white];
-        Stone_recurrence [label="Stone Recurrence\n(after UDCA Rx)", fillcolor="#00838F", fontcolor=white];
-        UDCA_dissolution [label="UDCA Stone Dissolution\n(Radiolucent <5mm:\n~50% at 6 months)", fillcolor="#00897B", fontcolor=white];
+        Stone_recurrence [label="Stone Recurrence\n(12.5 % at 1 y, 61 % at 11 y)", fillcolor="#00838F", fontcolor=white];
+        UDCA_dissolution [label="UDCA Complete Dissolution\n(8.4 mg/kg, 1 y: 29 %;\nstones <5 mm respond most)", fillcolor="#00897B", fontcolor=white];
         Pain_score [label="Pain VAS Score", fillcolor="#26C6DA"];
         ERCP_interv [label="ERCP Intervention\n(Stone extraction)", fillcolor="#00838F", fontcolor=white];
         Cholecystectomy [label="Cholecystectomy\n(Laparoscopic)", fillcolor="#004D40", fontcolor=white];
@@ -342,7 +347,7 @@ digraph CholelithiasisQSP {
     Somatostatin -> CCK_R [label="Inhibits", color=red, arrowhead=tee];
     GB_filling -> GB_vol [label="↑ volume"];
     Bile_duct -> GB_filling;
-    GB_stasis -> Nucleation_time [label="↓ nucleation time", color=red];
+    GB_stasis -> Nucleation_time [label="↓ nucleation time", color=red, arrowhead=tee];
     Mucin_secret -> Mucin_gel;
     Mucin_gel -> Nucleation_promo;
     GB_epithelium -> Mucin_secret [label="Stimulated by\nstones/crystals"];
@@ -362,7 +367,7 @@ digraph CholelithiasisQSP {
     Bile_triangle -> Vesicles [label="CSI>1"];
     Vesicles -> Liquid_crystals [label="Supersaturation"];
     Liquid_crystals -> Mono_crystal [label="Nucleation"];
-    Nucleation_promo -> Nucleation_time [label="↓ nucleation time", color=red];
+    Nucleation_promo -> Nucleation_time [label="↓ nucleation time", color=red, arrowhead=tee];
     Nucleation_inhib -> Nucleation_time [label="↑ nucleation time", color=green];
     Mucin_gel -> Nucleation_promo;
     Mono_crystal -> Crystal_growth_rate;
@@ -419,7 +424,7 @@ digraph CholelithiasisQSP {
     Crohn_RF -> Fecal_BA [label="↑ fecal loss"];
     Cirrhosis_RF -> CYP7A1 [label="↓ synthesis", color=red, arrowhead=tee];
     Gene_ABCG5 -> ABCG5_hep [label="↑ function"];
-    Gene_CYP7A1 -> CYP7A1 [label="↓ expression"];
+    Gene_CYP7A1 -> CYP7A1 [label="↓ expression", color=red, arrowhead=tee];
     Gene_ABCB4 -> MDR3 [label="↓ PL secretion", color=red, arrowhead=tee];
     Gene_ABCB11 -> BSEP [label="↓ BA secretion", color=red, arrowhead=tee];
     Western_diet -> Obesity_RF;
@@ -443,13 +448,13 @@ digraph CholelithiasisQSP {
     Statin_plasma_pk -> Statin_liver_pk [label="OATP1B1/1B3"];
     Statin_liver_pk -> Statin_HMGCR_inh;
     Statin_HMGCR_inh -> HMGCR [label="Competitive\ninhibition", color=red, arrowhead=tee];
-    HMGCR -> Statin_effect_CHOL [label="↓ synthesis"];
+    HMGCR -> Statin_effect_CHOL [label="less hepatic\ncholesterol (SREBP2\ncompensates)"];
     Statin_effect_CHOL -> Bile_CHOL [label="↓ biliary\ncholesterol", color=green, arrowhead=tee];
 
     Ezet_oral -> Ezet_gluc [label="Intestinal\nconjugation"];
     Ezet_gluc -> Ezet_NPC1L1 [label="Brush border\nbinding"];
     Ezet_NPC1L1 -> NPC1L1 [label="Inhibition", color=red, arrowhead=tee];
-    NPC1L1 -> Intestinal_CHOL [label="↓ absorption"];
+    NPC1L1 -> Intestinal_CHOL [label="Absorption\n(50 %; −54 % on\nezetimibe)"];
 
     UDCA_biliary -> UDCA_effect_CSI [label="Hydrophilic BA\n→ ↓ CSI"];
     UDCA_effect_CSI -> CSI [label="↓ cholesterol\nsaturation", color=green, arrowhead=tee];
@@ -493,6 +498,19 @@ digraph CholelithiasisQSP {
     Stone_dissolution -> UDCA_dissolution;
     Stone_recurrence -> Stone_vol [label="After cessation"];
     Cholangitis -> ERCP_interv [label="Stone extraction"];
-    GB_cancer -> Stone [label="Chronic\nirritation risk"];
+    Stone -> GB_cancer [label="Chronic\nirritation risk"];
     Acute_cholecyst -> Bacterial_infect [label="Secondary infection"];
+
+    /* ===== v2 model links (chol_mrgsolve_model.R) ===== */
+    CSI -> GB_wall_chol [label="Supersaturated bile\nloads wall cholesterol"];
+    GB_wall_chol -> GB_contraction [label="↓ ejection fraction", color=red, arrowhead=tee];
+    UDCA_effect_CSI -> GB_wall_chol [label="Desaturation\nunloads wall", color=green, arrowhead=tee];
+    GB_contraction -> Microlith_exp [label="Per meal"];
+    Microlith_exp -> Mono_crystal [label="Evacuates crystals\nand microliths", color=green, arrowhead=tee];
+    Crystal_aggregation -> Denovo_hazard;
+    Denovo_hazard -> Stone [label="New / recurrent stone"];
+    Rimmed_stone -> Stone_dissolution [label="Blocks", color=red, arrowhead=tee];
+    VLCD -> Bile_CHOL [label="Adipose cholesterol\nmobilised"];
+    VLCD -> GB_contraction [label="Low-fat diet,\nless CCK", color=red, arrowhead=tee];
+    Stone_recurrence -> Denovo_hazard [style=dashed, label="same process"];
 }

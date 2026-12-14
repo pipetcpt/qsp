@@ -1,0 +1,106 @@
+=== 1. Code and numerics ===
+mrgsolve 2.0.1 | compartments: 24 | parameters: 95 
+Untreated stone-free host drift over 10 y (max abs):
+     BAE      CHH     LDLR      LDL     CSIG      GBW 
+0.00e+00 1.78e-15 2.22e-16 8.88e-16 2.22e-16 2.22e-16 
+Baseline CSI for LITH 0.7/1/1.3/1.6: 0.922 1.3 1.669 2.028 
+Baseline EF (%): 65.1 54.1 47.5 44.4 
+rtol 1e-10 vs default, max |dD| at 1 y (mm): 4.39e-06 
+Minimum state value (UDCA run): 0 
+Biliary UDCA %, TID boluses vs zero-order input: 44.3 vs 46.8 | complete-dissolution agreement 1 
+
+=== 2. PK ===
+UDCA   2.1 mg/kg/d: biliary UDCA 16.6 % | plasma UDCA   3.5 umol/L | CSI 0.99
+UDCA   4.2 mg/kg/d: biliary UDCA 28.3 % | plasma UDCA   6.8 umol/L | CSI 0.86
+UDCA   8.4 mg/kg/d: biliary UDCA 43.7 % | plasma UDCA  13.0 umol/L | CSI 0.72
+UDCA  10.0 mg/kg/d: biliary UDCA 47.8 % | plasma UDCA  15.2 umol/L | CSI 0.69
+UDCA  12.0 mg/kg/d: biliary UDCA 52.0 % | plasma UDCA  17.7 umol/L | CSI 0.66
+UDCA  16.2 mg/kg/d: biliary UDCA 58.4 % | plasma UDCA  22.5 umol/L | CSI 0.60
+UDCA pool elimination t1/2 after stopping: 4.3 d
+Simvastatin 40 mg day 10: acid Cmax 5.15 ng/mL, Tmax 1.2 h | Ezetimibe 10 mg total Cmax 69, Cavg 53 ng/mL
+
+=== 3. Cholesterol and lipid pharmacology (single typical patient) ===
+Simvastatin 40: LDL -41 %, synthesis -12 %, biliary Ch output -19 %, CSI 1.30 -> 1.06
+Simvastatin 20: LDL -32 %, biliary Ch output -14 %
+Ezetimibe 10: absorption 50.0 -> 23.0 %, LDL -22 %, synthesis +35 %, BA synthesis +0 %, CSI 1.18
+UDCA 24 mg/kg: absorption -34 %, LDL -13 %, biliary Ch output -22 %, synthesis +18 %
+UDCA 10 mg/kg: CSI 1.30 -> 0.69, BA synthesis +8 %
+
+=== 4. Dissolution (radiolucent stones, functioning gallbladder) ===
+Erlinger arm  0.0 mg/kg: complete 1 y  2.3 % | >50 % volume or complete  8.7 %
+Erlinger arm  2.1 mg/kg: complete 1 y 10.0 % | >50 % volume or complete 27.3 %
+Erlinger arm  4.2 mg/kg: complete 1 y 19.0 % | >50 % volume or complete 44.0 %
+Erlinger arm  8.4 mg/kg: complete 1 y 29.7 % | >50 % volume or complete 59.3 %
+  by size: <5 mm 52.5 %, 5-15 mm 27.6 %, >15 mm  0.0 % (Erlinger: small stones dissolve more)
+Erlinger arm 16.2 mg/kg: complete 1 y 41.7 % | >50 % volume or complete 64.0 %
+May: <10 mm 46.0 % vs >=10 mm  6.0 % complete (May: smaller stones dissolve more)
+Calcified rim (CAL0 > 0.3): complete at 24 mo  1.1 % (n = 92) vs 74.5 % otherwise (Petroni 1995 CT: rimmed 0 %)
+UDCA 750 mg +/- simvastatin 20 mg: complete 6 mo 21.7 vs 16.7 % (Sackmann 1995: 4/9 vs 4/9, no added benefit)
+simva40 alone: complete 1 y  6.3 %, median CSI 1.33 -> 1.09
+ezet10 alone: complete 1 y  4.3 %, median CSI 1.33 -> 1.21
+
+=== 5. Prevention during rapid weight loss ===
+
+=== 6. Recurrence after dissolution (no maintenance therapy) ===
+Expected EF in later recurrers vs non-recurrers: 46 vs 58 % (Pauletzki: 47 vs 63 %)
+Maintenance UDCA 300 mg/d: 3-y recurrence  2.5 % vs 24.2 % untreated (Villanova: maintenance reduced recurrence)
+
+=== 7. Natural history and symptoms ===
+Untreated stone growth: median diameter 7.4 -> 23.7 mm over 15 y
+5-y new stones in stone formers: 26.6 % untreated vs 12.0 % on simvastatin 40 mg
+
+=== 8. Treatment scenarios (dissolution population, n = 200, 24 mo) ===
+      scenario                             label complete_6m complete_12m complete_24m vol_red_12m CSI_12m EF_12m LDL_12m UDCA_pct
+    S1_natural    No treatment (natural history)       0.010        0.015        0.045      -1.330   1.283   54.7   131.5      0.0
+   S2_udca_low                    UDCA 5 mg/kg/d       0.090        0.235        0.390       0.438   0.813   67.7   125.3     31.9
+   S3_udca_std        UDCA 10 mg/kg/d (standard)       0.165        0.395        0.555       0.618   0.689   71.2   121.6     47.7
+  S4_udca_high                   UDCA 15 mg/kg/d       0.220        0.445        0.635       0.669   0.615   72.4   118.5     56.7
+ S5_udca_simva UDCA 10 mg/kg + simvastatin 40 mg       0.245        0.485        0.650       0.682   0.558   73.5    71.1     47.7
+  S6_udca_ezet   UDCA 10 mg/kg + ezetimibe 10 mg       0.165        0.420        0.575       0.642   0.651   72.0   105.4     47.7
+      S7_simva           Simvastatin 40 mg alone       0.025        0.055        0.150      -0.412   1.047   60.8    77.5      0.0
+       S8_ezet             Ezetimibe 10 mg alone       0.020        0.045        0.080      -0.794   1.166   57.4   102.5      0.0
+
+=== 9. Anchor summary ===
+ anchor                                                   observed model verdict     source                
+ Biliary UDCA % at 11 mg/kg (Tint plateau 50-60 %)         50.0     50.0 fitted      Tint 1982             
+ Biliary UDCA % at 8-10 mg/kg (Hofmann 30-60 %)            45.0     45.2 HIT (in CI) Hofmann 1994          
+ Simvastatin 40 mg LDL-C change (%)                       -41.0    -41.0 fitted      label                 
+ Simvastatin 20 mg LDL-C change (%)                       -42.0    -32.2 HIT         Smith 2000            
+ Simvastatin 40 mg LDL-C change at 1 y (%)                -55.0    -41.0 HIT         Miettinen 1998        
+ Simvastatin 20 mg gallbladder-bile cholesterol (%)       -41.0    -14.2 MISS        Smith 2000            
+ Ezetimibe absorption change (%)                          -54.0    -54.0 fitted      Sudhop 2002           
+ Ezetimibe LDL-C change (%)                               -20.4    -22.1 HIT         Sudhop 2002           
+ Ezetimibe cholesterol synthesis change (%)                89.0     34.7 MISS        Sudhop 2002           
+ UDCA 23-25 mg/kg absorption change (%)                   -35.0    -34.3 HIT         Miettinen 1998        
+ UDCA 23-25 mg/kg LDL-C change (%)                         -9.0    -12.7 HIT         Miettinen 1998        
+ Erlinger 2.1 mg/kg complete 1 y (%)                        5.9     10.0 MISS        Erlinger 1984         
+ Erlinger 4.2 mg/kg complete 1 y (%)                       18.9     19.0 fitted      Erlinger 1984         
+ Erlinger 8.4 mg/kg complete 1 y (%)                       28.9     29.7 fitted      Erlinger 1984         
+ Erlinger 8.4 mg/kg >50 % or complete (%)                  55.2     59.3 HIT         Erlinger 1984         
+ Erlinger 16.2 mg/kg complete 1 y (%)                      14.6     41.7 MISS        Erlinger 1984         
+ May meta-analysis high-dose UDCA complete (%)             37.3     32.7 MISS        May 1993              
+ May meta-analysis low-dose UDCA complete (%)              20.6     20.7 HIT         May 1993              
+ Petroni UDCA 10 mg/kg complete 24 mo, ITT (%)             28.0     52.0 MISS        Petroni 2001          
+ Petroni mean volume reduction 6 mo (%)                    47.0     49.5 HIT         Petroni 2001          
+ Petroni mean volume reduction 12 mo (%)                   59.0     62.4 HIT         Petroni 2001          
+ Shiffman placebo new stones 16 wk (%)                     28.0     28.0 fitted      Shiffman 1995         
+ Shiffman placebo, independent population (%)              28.0     28.2 HIT (in CI) Shiffman 1995         
+ Shiffman UDCA 300 mg/d (%)                                 8.0      6.0 HIT (in CI) Shiffman 1995         
+ Shiffman UDCA 600 mg/d (%)                                 3.0      3.1 HIT (in CI) Shiffman 1995         
+ Shiffman UDCA 1200 mg/d (%)                                2.0      1.7 HIT (in CI) Shiffman 1995         
+ Sugerman gastric bypass 6 mo, UDCA 0 mg (%)               32.0     33.8 HIT         Sugerman 1995         
+ Sugerman gastric bypass 6 mo, UDCA 300 mg (%)             13.0      5.8 MISS        Sugerman 1995         
+ Sugerman gastric bypass 6 mo, UDCA 600 mg (%)              2.0      2.5 HIT         Sugerman 1995         
+ Sugerman gastric bypass 6 mo, UDCA 1200 mg (%)             6.0      1.2 MISS        Sugerman 1995         
+ Villanova recurrence 1 y (%)                              12.5     12.5 fitted      Villanova 1989        
+ Villanova recurrence 1 y, independent population (%)      12.5     13.6 HIT         Villanova 1989        
+ Villanova recurrence 11 y (%)                             61.0     38.6 MISS        Villanova 1989        
+ Pauletzki 3-y recurrence, EF < 60 % (%)                   53.0     34.8 MISS        Pauletzki 1996        
+ Pauletzki 3-y recurrence, EF >= 60 % (%)                  13.0      1.2 MISS        Pauletzki 1996        
+ Gracie biliary pain 15 y (%)                              18.0     18.0 fitted      Gracie 1982           
+ Tomida asymptomatic, untreated, biliary pain 10 y (%)     12.0     11.6 HIT         Tomida 1999           
+ Tomida asymptomatic, UDCA 600 mg, biliary pain 10 y (%)    6.0      4.7 HIT         Tomida 1999           
+ Long-term statin: relative risk of new gallstones (x100)  64.0     45.0 MISS        Bodmer 2009 (AOR 0.64)
+
+Fitted anchors: 8 | test anchors hit: 19/31
+Elapsed 197 s

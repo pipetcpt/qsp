@@ -1,491 +1,461 @@
 ## =============================================================================
-## Cholelithiasis (Gallstone Disease) — QSP Model
-## mrgsolve ODE-based PK/PD Simulation
-## =============================================================================
-## Reference parameters calibrated from:
-##   - Bachrach WH & Hofmann AF (1982) Ursodeoxycholic acid in the treatment
-##     of cholesterol cholelithiasis. Dig Dis Sci 27:737-761
-##   - Paumgartner G & Beuers U (2002) Ursodeoxycholic acid in cholestatic
-##     liver disease. Hepatology 36:525-531
-##   - Jazrawi RP et al (1992) Gut 33:381-386
+## Cholelithiasis (cholesterol gallstone disease) — QSP model, v2
+## mrgsolve ODE model: UDCA / simvastatin / ezetimibe PK + bile-acid pool,
+## hepatic cholesterol, biliary saturation, gallbladder motility, crystals,
+## stone dissolution/formation, inflammation and biliary pain.
+##
+## v2 (2026-12-14) replaces v1, which never compiled (see
+## chol_validation_report.md). Time unit: DAY throughout. Amounts: mg (drugs,
+## crystals, stone), mmol (bile acids, cholesterol), concentrations as noted.
+##
+## Every untreated patient starts at a steady state of the host subsystem
+## (bile-acid pool, hepatic cholesterol, LDL receptor, LDL-C): hepatic
+## cholesterol synthesis is solved per patient in $MAIN so that the fluxes
+## balance. Biliary saturation, gallbladder wall load, mucin, crystals and
+## inflammation start at their quasi-steady values for the given stone.
+##
+## Calibration (fitted, chol_calibrate.R)            Test anchors (not fitted)
+##   Erlinger 1984 UDCA 4.2 / 8.4 mg/kg 1-y complete    Erlinger 2.1 mg/kg; May 1993 meta
+##   dissolution (18.9 / 28.9 %)                        (high 37.3 %, low 20.6 %);
+##   Shiffman 1995 placebo new stones on VLCD (28 %)     Petroni 2001; Shiffman UDCA
+##   Villanova 1989 recurrence year 1 (12.5 %)          300/600/1200; Sugerman 1995;
+##   Gracie 1982 biliary pain 15 y (18 %)               Villanova 11 y; Pauletzki 1996;
+##   Sudhop 2002 ezetimibe absorption −54 %             Tomida 1999; Sudhop LDL/synthesis;
+##   simvastatin 40 mg LDL-C −41 % (label)              Smith 2000; Miettinen 1998;
+##   Tint 1982 biliary UDCA 50–60 % at 10–12 mg/kg      Sackmann 1995; Bodmer 2009
+## Results: chol_validation_output.txt (Rscript chol_validate.R).
 ## =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-## ---- mrgsolve model code block ----------------------------------------------
-code <- '
-$PROB Cholelithiasis QSP Model - UDCA/Statin PK/PD + Gallstone Dynamics
+chol_code <- '
+$PROB Cholelithiasis QSP v2 (time = day)
+
+$GLOBAL
+static inline double posp(double x) { return 0.5 * (x + sqrt(x * x + 1e-6)); }
 
 $PARAM
-// ---- UDCA PK Parameters ----
-DOSE_UDCA   = 750,   // total daily UDCA dose (mg/day), split TID
-BWT         = 70,    // body weight (kg)
-ka_UDCA     = 0.80,  // absorption rate constant UDCA (h^-1)
-F_UDCA      = 0.50,  // oral bioavailability UDCA (fraction)
-Vd_UDCA     = 12.0,  // volume of distribution UDCA (L/kg) → 840 L for 70 kg
-CL_UDCA     = 40.0,  // total clearance UDCA (L/h)
-kEHC_UDCA   = 0.35,  // enterohepatic cycling rate constant (h^-1)
-f_hep       = 0.70,  // hepatic first-pass extraction fraction
-f_bile      = 0.80,  // fraction of hepatic UDCA secreted into bile
-
-// ---- Statin PK Parameters (Simvastatin) ----
-DOSE_STAT   = 0,     // statin daily dose (mg), 0 = off; 40 = typical
-ka_STAT     = 0.60,  // absorption rate constant statin (h^-1)
-F_STAT      = 0.05,  // oral bioavailability statin (first-pass ~95% extraction)
-Vd_STAT     = 3.2,   // volume of distribution statin (L/kg)
-CL_STAT     = 70.0,  // total clearance statin (L/h)
-Km_STAT     = 0.008, // Km for HMGCR inhibition (mg/L)
-Emax_STAT   = 0.85,  // maximum HMGCR inhibition by statin (fraction)
-
-// ---- Ezetimibe PK Parameters ----
-DOSE_EZET   = 0,     // ezetimibe daily dose (mg), 0 = off; 10 = typical
-ka_EZET     = 0.50,
-F_EZET      = 0.35,
-Vd_EZET     = 4.0,
-CL_EZET     = 8.0,
-Km_EZET     = 0.006, // Km for NPC1L1 inhibition (mg/L)
-Emax_EZET   = 0.80,  // maximum intestinal cholesterol absorption inhibition
-
-// ---- Bile Acid Pool Dynamics ----
-BA_synth0   = 0.52,  // baseline bile acid synthesis rate (g/day ≈ 0.022 g/h)
-BA_pool0    = 3.5,   // baseline total BA pool (g)
-kBA_EHC     = 0.42,  // BA enterohepatic cycling rate (h^-1; ~6-10 cycles/day)
-kBA_fecal   = 0.014, // BA fecal loss rate constant (h^-1)
-E_UDCA_BA   = 0.25,  // fractional increase in BA pool by UDCA (at full dose)
-KD_FXR      = 8.0,   // FXR activation concentration for BA feedback (µmol/L)
-
-// ---- Hepatic Cholesterol ----
-CHOL_h0     = 15.0,  // baseline hepatic free cholesterol pool (mmol)
-k_CHOL_syn  = 1.50,  // hepatic cholesterol synthesis rate (mmol/h)
-k_CHOL_deg  = 0.10,  // hepatic cholesterol utilization/degradation (h^-1)
-E_STAT_CHOL = 0.60,  // fractional reduction in cholesterol synthesis by statin
-E_FXR_CHOL  = 0.20,  // FXR-mediated reduction in biliary cholesterol secretion
-
-// ---- Biliary Composition & Saturation ----
-k_CHOL_bil  = 0.080, // rate of biliary cholesterol secretion (mmol/h)
-k_PL_bil    = 0.18,  // rate of biliary phospholipid secretion (mmol/h)
-PL_bil0     = 12.0,  // baseline biliary PL (mmol/L in GB bile)
-BA_bil0     = 35.0,  // baseline biliary BA concentration (mmol/L in GB bile)
-CHOL_bil0   = 4.2,   // baseline biliary cholesterol (mmol/L)
-// CSI = CHOL_bil / (0.1875*BA_bil + 0.1429*PL_bil)
-
-// ---- Gallbladder Volume & Motility ----
-GB_vol0     = 30.0,  // fasting gallbladder volume (mL)
-GB_vol_min  = 5.0,   // minimum GB volume (emptied, mL)
-k_GB_fill   = 0.025, // GB filling rate constant (h^-1)
-CCK_peak    = 1.0,   // normalized peak CCK (post-prandial)
-k_GB_empty  = 0.30,  // GB emptying rate constant (h^-1)
-
-// ---- Gallstone Dynamics ----
-CSI_thresh  = 1.05,  // CSI threshold for nucleation
-k_nucleat   = 0.0005,// crystal nucleation rate constant (mL/h per CSI unit above threshold)
-k_grow      = 0.012, // stone growth rate constant (mL/h)
-k_dissol    = 0.0,   // stone dissolution rate constant (mL/h) — set by UDCA effect
-E_UDCA_dis  = 0.025, // UDCA dissolution effect coefficient (/mmol/L UDCA in bile)
-Stone_vol0  = 0.0,   // initial stone volume (mL), 0=prevention, >0=dissolution
-Stone_max   = 5.0,   // maximum stone volume (mL, for Emax model of growth)
-
-// ---- Inflammatory Markers ----
-IL6_base    = 2.0,   // baseline IL-6 (pg/mL)
-CRP_base    = 0.5,   // baseline CRP (mg/L)
-k_IL6_prod  = 0.05,  // IL-6 production rate per stone volume unit
-k_IL6_elim  = 0.15,  // IL-6 elimination rate (h^-1)
-k_CRP_prod  = 0.30,  // CRP production stimulated by IL-6
-k_CRP_elim  = 0.035, // CRP elimination rate (h^-1)
-
-// ---- Simulation Flags ----
-WLOSS       = 0,     // weight loss intervention (1=yes)
-k_WL        = 0.002  // weight loss rate (fraction/h, ~1.5 kg/week)
+// ---- patient -------------------------------------------------------------
+BW      = 70     // body weight (kg)
+LITH    = 1.0    // lithogenic phenotype: biliary cholesterol hypersecretion factor (1 = typical stone former)
+MUCS    = 1.0    // mucin / pro-nucleating propensity factor
+EFMAX   = 0.75   // maximal postprandial gallbladder ejection fraction (no wall cholesterol load)
+D0      = 0      // initial stone diameter (mm); 0 = stone-free
+CAL0    = 0      // initial calcified fraction of stone surface (0-1)
+FUNC    = 1      // 1 = functioning (opacifying) gallbladder, patent cystic duct
+UABS    = 1      // individual UDCA absorption factor (multiplies U_VMA)
+// ---- UDCA PK -------------------------------------------------------------
+U_VMA   = 1520   // max intestinal UDCA absorption rate (mg/d), solubility-limited (fitted: Tint 1982)
+U_KMA   = 150    // gut amount at half-max absorption (mg)
+U_KTR   = 4      // small-intestinal transit loss of unabsorbed UDCA (1/d)
+U_EH    = 0.6    // hepatic extraction of portal UDCA (first pass and each cycle)
+U_V     = 15     // distribution volume of systemic UDCA (L)
+U_KH    = 67     // hepatic re-uptake rate of systemic UDCA (1/d; ~1000 L/d)
+U_FRE   = 0.97   // fraction of secreted UDCA reabsorbed per enterohepatic cycle
+U_MW    = 392.6  // UDCA molecular weight (g/mol)
+// ---- simvastatin (active acid) PK --------------------------------------
+S_KA    = 36     // absorption rate (1/d; tmax ~1.4 h)
+S_F     = 0.05   // oral bioavailability as simvastatin acid
+S_V     = 250    // apparent volume (L)
+S_K     = 8.3    // elimination rate (1/d; t1/2 ~2 h)
+S_KE0   = 0.5    // effect-compartment rate (1/d): HMGCR inhibition integrates daily exposure
+S_EMAX  = 0.70   // max inhibition of hepatic cholesterol synthesis (flat 20-80 mg LDL response)
+S_EC50  = 0.000307 // effect-site EC50 (mg/L), fitted to LDL-C -41 % at 40 mg
+// ---- ezetimibe (total) PK -----------------------------------------------
+E_KA    = 24     // absorption (1/d)
+E_V     = 250    // apparent volume (L)
+E_K     = 0.756  // elimination (1/d; t1/2 22 h)
+E_EMAX  = 0.614   // max inhibition of fractional cholesterol absorption (fitted: Sudhop 2002)
+E_EC50  = 0.005  // EC50 (mg/L)
+// ---- bile-acid pool ------------------------------------------------------
+BAE0    = 7.5    // endogenous bile-acid pool (mmol, ~3 g)
+BAS0    = 1.25   // bile-acid synthesis = faecal loss (mmol/d, ~0.5 g/d)
+NF      = 1.0    // FXR feedback exponent on CYP7A1
+U_CMP   = 0.2    // ileal competition of UDCA with endogenous bile acids
+NCYC    = 6      // enterohepatic cycles per day
+// ---- hepatic cholesterol / LDL ------------------------------------------
+CHH0    = 10     // hepatic free cholesterol pool (mmol)
+DIET    = 0.78   // dietary cholesterol (mmol/d, 300 mg)
+FA0     = 0.50   // fractional cholesterol absorption
+BCH0    = 2.6    // biliary cholesterol secretion at LITH = 1 (mmol/d)
+VS0     = 3.57   // VLDL/LDL cholesterol output (mmol/d)
+LDL0    = 3.4    // baseline LDL-C (mmol/L)
+VP      = 3.0    // plasma volume (L)
+NS      = 3.0    // SREBP2 feedback exponent on synthesis
+NR      = 2.0    // SREBP2 feedback exponent on LDL receptor
+KR      = 0.5    // LDL-receptor turnover (1/d)
+NC      = 1.0    // biliary cholesterol secretion vs hepatic free cholesterol (LXR-ABCG5/8); between Smith 2000 and Miettinen 1998
+NV      = 0.5    // VLDL output vs hepatic free cholesterol
+// ---- UDCA pharmacodynamics ---------------------------------------------
+UA_EMAX = 0.50   // max reduction of cholesterol absorption (Hardison 1984; Miettinen 1998 -35 %)
+UA_EC50 = 0.30   // biliary UDCA fraction for half effect
+US_EMAX = 0.55   // max reduction of biliary cholesterol secretion (assumed; Hofmann 1994, Miettinen 1998)
+US_EC50 = 0.30
+U_PHI   = 0.25   // lower micellar cholesterol-solubilising capacity of UDCA conjugates
+LCU     = 0.358   // liquid-crystalline dissolution term per unit biliary UDCA fraction (fitted: Erlinger 1984)
+// ---- bile composition ----------------------------------------------------
+BPL0    = 13     // biliary phospholipid secretion (mmol/d)
+PL_EXP  = 0.7    // PL coupling to bile-acid secretion
+BA_EXP  = 0.3    // cholesterol coupling to bile-acid secretion
+RP      = 0.25   // PL/(PL+BA) ratio of maximal cholesterol solubility
+CSI_REF = 1.30   // CSI of the reference stone former (LITH = 1, no drug)
+// ---- gallbladder ---------------------------------------------------------
+MEALS   = 3      // meal-driven emptying episodes per day
+EDYS    = 0.45   // max loss of ejection fraction from wall cholesterol load
+W50     = 1.15   // wall load (CSI units) for half dysmotility
+HW      = 4
+KW      = 0.033  // wall cholesterol equilibration (1/d; Guarino 2007: weeks)
+// ---- crystals and stones -------------------------------------------------
+KN      = 0.05   // nucleation (mg/d per SS^2)
+KF      = 0.0638    // de-novo stone hazard per mg of aggregating crystals, fitted: Villanova 1989 year 1
+KGC     = 0.2    // crystal growth (1/d per unit SS)
+KDC     = 1.0    // crystal dissolution (1/d per unit undersaturation)
+FEV     = 0.5    // fraction of crystals evacuated per emptying
+KAGG    = 0.05   // aggregation of crystals into stones (1/d per mucin unit)
+KMUC    = 0.1    // mucin gel turnover (1/d)
+AMS     = 2.0    // mucin response to supersaturation
+AMI     = 0.5    // mucin response to wall inflammation
+RHO     = 1.05   // stone density (mg/mm3)
+KS      = 0.009  // stone surface growth (mm diameter/d per unit SS)
+KSD     = 0.0414  // stone dissolution velocity (mm diameter/d per unit drive), fitted: Erlinger 1984
+CALC    = 0.20   // calcified fraction blocking half of dissolution
+KCAL    = 0.00014// surface calcification rate while a stone is present (1/d)
+DDET    = 2.0    // ultrasound detection limit (mm)
+KEV     = 0.01   // microlith expulsion velocity per unit bile turnover (mm/d per 1/d)
+DEV     = 1.0    // diameter (mm) above which stones are no longer expelled
+// ---- inflammation, biomarkers, symptoms ---------------------------------
+KI      = 0.1    // wall inflammation turnover (1/d)
+AIS     = 0.5    // inflammation per 10 mm stone
+AIC     = 0.5    // inflammation per CRYREF crystals
+CRYREF  = 5      // mg
+IL6B    = 2.0    // baseline IL-6 (pg/mL)
+KIL6    = 2.0
+CRPB    = 1.0    // baseline CRP (mg/L)
+KCRP    = 0.87   // CRP turnover (1/d; t1/2 19 h)
+NCRP    = 1.5
+HPAIN   = 2.04e-5 // biliary-pain hazard per day with a stone at INF = 1, fitted: Gracie 1982
+// ---- rapid weight loss (VLCD / bariatric) -------------------------------
+VL      = 0      // 1 = very-low-calorie diet or post-bariatric weight loss
+VL_T0   = 0
+VL_DUR  = 112    // days
+VL_LITH = 0.288   // fractional increase of biliary cholesterol secretion (adipose mobilisation), fitted: Shiffman 1995 placebo
+VL_NCYC = 0.15   // fractional fall in enterohepatic cycling (fasting-like liquid diet)
+VL_CCK  = 0.75   // meal-emptying factor during low-fat VLCD (assumed)
+VL_KWL  = 0.0017 // weight-loss rate (1/d)
 
 $CMT
-// PK compartments - UDCA
-A_gut_UDCA   // gut (absorption) compartment for UDCA [mg]
-A_plas_UDCA  // plasma UDCA [mg]
-A_hep_UDCA   // hepatic UDCA [mg]
-A_bile_UDCA  // biliary UDCA [mg]
-A_gb_UDCA    // gallbladder UDCA [mg]
-
-// PK compartments - Statin
-A_gut_STAT   // gut statin [mg]
-A_plas_STAT  // plasma statin [mg]
-
-// PK compartments - Ezetimibe
-A_gut_EZET   // gut ezetimibe [mg]
-A_plas_EZET  // plasma ezetimibe [mg]
-
-// Bile acid & cholesterol dynamics
-BA_pool      // total bile acid pool [g]
-CHOL_h       // hepatic free cholesterol [mmol]
-CHOL_bil     // biliary cholesterol [mmol/L equivalent]
-PL_bil       // biliary phospholipid [mmol/L equivalent]
-
-// Gallbladder & stone
-GB_vol       // gallbladder volume [mL]
-Crystal_mass // cholesterol crystal mass [mg]
-Stone_V      // gallstone volume [mL]
-
-// Inflammatory markers
-IL6          // IL-6 [pg/mL]
-CRP_plas     // CRP [mg/L]
+UGUT UPL UPOOL
+SGUT SPL SCE
+EGUT EPL
+BAE CHH LDLR LDL
+CSIG GBW MUC CRY STN CAL INF IL6 CRP CUMP CUMF BWT
 
 $MAIN
-// Derived PK volumes
-double Vd_UDCA_L = Vd_UDCA * BWT;
-double Vd_STAT_L = Vd_STAT * BWT;
-double Vd_EZET_L = Vd_EZET * BWT;
+// ---- baseline (drug-free) host fluxes: synthesis solved for steady state ----
+double BCHb  = BCH0 * LITH;
+double ABSb  = FA0 * (DIET + BCHb);
+double LUb   = VS0;
+double HS0   = BCHb + BAS0 + VS0 - ABSb - LUb;
+double KLU   = VS0 / (LDL0 * VP);
+double BASb  = BAE0 * NCYC;
+double rb    = BPL0 / (BPL0 + BASb);
+double Sb    = (rb / RP) * exp(1.0 - rb / RP);
+double XREF  = BCH0 / (BCH0 + BPL0 + BASb) / Sb;   // reference x_ch / S(r)
+double CSIh0 = (BCHb / (BCHb + BPL0 + BASb)) / Sb / XREF * CSI_REF;   // = CSI_REF at LITH = 1
 
-// UDCA concentration in plasma (mg/L)
-double C_UDCA_plas = A_plas_UDCA / Vd_UDCA_L;
-
-// UDCA concentration in bile (µmol/L, MW UDCA = 392.6)
-double C_UDCA_bile = (A_bile_UDCA / 392.6) * 1000.0;  // µmol/L
-
-// Statin plasma concentration (mg/L)
-double C_STAT_plas = A_plas_STAT / Vd_STAT_L;
-
-// Ezetimibe plasma concentration (mg/L)
-double C_EZET_plas = A_plas_EZET / Vd_EZET_L;
-
-// Statin effect on HMGCR (Hill function, inhibition)
-double E_STAT = (Emax_STAT * C_STAT_plas) / (Km_STAT + C_STAT_plas);
-
-// Ezetimibe effect on intestinal cholesterol absorption
-double E_EZET = (Emax_EZET * C_EZET_plas) / (Km_EZET + C_EZET_plas);
-
-// FXR activation fraction (by BA pool via enterohepatic-delivered BAs)
-double BA_conc_portal = (BA_pool / 3.5) * 40.0;  // µmol/L proxy
-double FXR_act = BA_conc_portal / (KD_FXR + BA_conc_portal);
-
-// Weight during weight loss (if enabled)
-double BWT_t = BWT * (1.0 - WLOSS * k_WL * SOLVERTIME);
-if(BWT_t < BWT * 0.75) BWT_t = BWT * 0.75;
-
-// Cholesterol synthesis rate (inhibited by statin and SREBP2 feedback)
-double k_CHOL_syn_eff = k_CHOL_syn * (1.0 - E_STAT) * (1.0 + 0.3*(1.0 - CHOL_h/CHOL_h0));
-
-// Biliary cholesterol secretion rate (reduced by FXR, UDCA effect in bile)
-double C_UDCA_bile_norm = C_UDCA_bile / 500.0;  // normalize to typical biliary UDCA
-double E_UDCA_CSI = E_FXR_CHOL + E_UDCA_dis * C_UDCA_bile_norm;
-if(E_UDCA_CSI > 0.70) E_UDCA_CSI = 0.70;
-double k_CHOL_bil_eff = k_CHOL_bil * (1.0 - E_UDCA_CSI) * (1.0 - E_STAT * 0.3);
-
-// Compute CSI (Cholesterol Saturation Index)
-// CSI = CHOL_bil / (0.1875 * BA_bil + 0.1429 * PL_bil) from Admirand-Small diagram
-double BA_bil = BA_pool / 0.10;  // rough [BA]_bile from pool size
-double CSI = CHOL_bil / (0.1875 * BA_bil + 0.1429 * PL_bil + 1e-6);
-
-// Stone dissolution rate (UDCA-enhanced)
-double k_dissol_eff = E_UDCA_dis * C_UDCA_bile_norm * 0.5;
-
-// Crystal nucleation (occurs above CSI threshold)
-double delta_CSI = (CSI > CSI_thresh) ? (CSI - CSI_thresh) : 0.0;
-double nucleat_rate = k_nucleat * delta_CSI * GB_vol;
-
-// Stone growth (sigmoidal inhibition by bile capacity)
-double growth_rate = k_grow * delta_CSI * Stone_V * (1.0 - Stone_V / Stone_max);
-
-// IL-6 production from stone-induced inflammation
-double k_IL6_stim = k_IL6_prod * Stone_V * (Stone_V > 0.1 ? 1.0 : 0.0);
-
-// Initial conditions
-double Stone_V_IC = Stone_vol0;
-if(NEWIND <= 1) {
-    _INIT(Stone_V)      = Stone_vol0;
-    _INIT(Crystal_mass) = Stone_vol0 * 100.0;  // mg per mL stone
-    _INIT(BA_pool)      = BA_pool0;
-    _INIT(CHOL_h)       = CHOL_h0;
-    _INIT(CHOL_bil)     = CHOL_bil0;
-    _INIT(PL_bil)       = PL_bil0;
-    _INIT(GB_vol)       = GB_vol0;
-    _INIT(IL6)          = IL6_base;
-    _INIT(CRP_plas)     = CRP_base;
+// ---- quasi-steady initial gallbladder state for the given stone ----------
+double ssb   = posp(CSIh0 - 1.0);
+double efb   = EFMAX * (1.0 - EDYS * pow(CSIh0, HW) / (pow(CSIh0, HW) + pow(W50, HW)));
+double kgbb  = MEALS * efb;
+double infb = 1.0;
+double mucb = 1.0;
+double cryb = 0.0;
+double ipb  = pow(D0, 4) / (pow(D0, 4) + 1.0);
+for (int it = 0; it < 30; ++it) {
+  mucb = MUCS * (1.0 + AMS * ssb + AMI * (infb - 1.0));
+  double den = kgbb * FEV + KAGG * mucb + KDC * posp(1.0 - CSIh0) - KGC * ssb;
+  cryb = KN * mucb * ssb * ssb / den;
+  infb = 1.0 + AIS * (D0 / 10.0) * ipb + AIC * cryb / CRYREF;
 }
+
+UGUT_0 = 0; UPL_0 = 0; UPOOL_0 = 0;
+BAE_0  = BAE0; CHH_0 = CHH0; LDLR_0 = 1.0; LDL_0 = LDL0;
+CSIG_0 = CSIh0; GBW_0 = CSIh0; MUC_0 = mucb; CRY_0 = cryb;
+STN_0  = RHO * 3.14159265 / 6.0 * pow(D0, 3);
+CAL_0  = CAL0; INF_0 = infb;
+IL6_0  = IL6B * infb; CRP_0 = CRPB * pow(infb, NCRP);
+CUMP_0 = 0; CUMF_0 = 0; BWT_0 = BW;
 
 $ODE
-// ---- UDCA PK ----
-double dose_UDCA_per = DOSE_UDCA / 3.0;  // TID dosing handled via event table
+// ---------------- rapid-weight-loss window (smooth, 1-day ramps) ----------
+double vlon = VL / (1.0 + exp(-(SOLVERTIME - VL_T0) * 4.0)) /
+                   (1.0 + exp((SOLVERTIME - VL_T0 - VL_DUR) * 4.0));
 
-// Gut → Plasma (with first-pass hepatic extraction)
-dxdt_A_gut_UDCA  = -ka_UDCA * A_gut_UDCA;
-double UDCA_absorbed = ka_UDCA * A_gut_UDCA;
-double UDCA_systemic = UDCA_absorbed * (1.0 - f_hep);
-double UDCA_liver_in = UDCA_absorbed * f_hep;
+// ---------------- UDCA ----------------------------------------------------
+double uabs   = UABS * U_VMA * UGUT / (U_KMA + UGUT);
+double ncyc   = NCYC * (1.0 - VL_NCYC * vlon);
+double usec   = UPOOL * ncyc;                     // mg/d secreted in bile
+double uret   = usec * U_FRE;                     // returned to portal blood
+double uspill = (1.0 - U_EH) * (uabs + uret);     // escapes hepatic extraction
+dxdt_UGUT  = -uabs - U_KTR * UGUT;
+dxdt_UPL   = uspill - U_KH * UPL;
+dxdt_UPOOL = uabs + uret - uspill + U_KH * UPL - usec;   // net loss usec*(1-U_FRE)
+double UMM = UPOOL / U_MW;                        // mmol
+double ENR = UMM / (UMM + BAE);                   // biliary UDCA fraction
 
-// Plasma ↔ Peripheral (simplified 1-cpt for plasma)
-dxdt_A_plas_UDCA = UDCA_systemic - (CL_UDCA / Vd_UDCA_L) * A_plas_UDCA;
+// ---------------- simvastatin -------------------------------------------
+dxdt_SGUT = -S_KA * SGUT;
+dxdt_SPL  = S_KA * S_F * SGUT - S_K * SPL;
+double CS = SPL / S_V;                            // mg/L
+dxdt_SCE  = S_KE0 * (CS - SCE);
+double EST = S_EMAX * SCE / (S_EC50 + SCE);
 
-// Hepatic UDCA
-double UDCA_bile_out = f_bile * kEHC_UDCA * A_hep_UDCA;
-dxdt_A_hep_UDCA  = UDCA_liver_in - kEHC_UDCA * A_hep_UDCA;
+// ---------------- ezetimibe ---------------------------------------------
+dxdt_EGUT = -E_KA * EGUT;
+dxdt_EPL  = E_KA * EGUT - E_K * EPL;
+double CE  = EPL / E_V;
+double EEZ = E_EMAX * CE / (E_EC50 + CE);
 
-// Biliary UDCA (in bile ducts + GB)
-double UDCA_gb_in = 0.40 * UDCA_bile_out;  // fraction going to GB during fasting
-dxdt_A_bile_UDCA = UDCA_bile_out - 0.50 * kEHC_UDCA * A_bile_UDCA;
+// ---------------- bile-acid pool -----------------------------------------
+double BAS = BAS0 * pow(BAE / BAE0, -NF);
+double kfe = (BAS0 / BAE0) * (1.0 + U_CMP * UMM / BAE0);
+dxdt_BAE = BAS - kfe * BAE;
+double BASEC = (BAE + UMM) * ncyc;                // mmol/d
 
-// GB UDCA (concentration during fasting)
-dxdt_A_gb_UDCA   = UDCA_gb_in - kEHC_UDCA * A_gb_UDCA;
+// ---------------- hepatic cholesterol, LDL -------------------------------
+double rch  = CHH / CHH0;
+double EUA  = UA_EMAX * ENR / (UA_EC50 + ENR);
+double EUS  = US_EMAX * ENR / (US_EC50 + ENR);
+double HS   = HS0 * (1.0 - EST) * pow(rch, -NS);
+double BCH  = BCH0 * LITH * (1.0 + VL_LITH * vlon) * pow(rch, NC) *
+              pow(BASEC / BASb, BA_EXP) * (1.0 - EUS);
+double FA   = FA0 * (1.0 - EEZ) * (1.0 - EUA);
+double ABSC = FA * (DIET + BCH);
+double LU   = KLU * LDLR * LDL * VP;
+double VS   = VS0 * pow(rch, NV);
+dxdt_CHH  = HS + ABSC + LU - BAS - BCH - VS;
+dxdt_LDLR = KR * (pow(rch, -NR) - LDLR);
+dxdt_LDL  = (VS - LU) / VP;
 
-// ---- Statin PK ----
-dxdt_A_gut_STAT  = -ka_STAT * A_gut_STAT;
-dxdt_A_plas_STAT = ka_STAT * A_gut_STAT * F_STAT - (CL_STAT / Vd_STAT_L) * A_plas_STAT;
+// ---------------- hepatic bile saturation --------------------------------
+double BPL  = BPL0 * pow(BASEC / BASb, PL_EXP);
+double xch  = BCH / (BCH + BPL + BASEC);
+double rr   = BPL / (BPL + BASEC);
+double Sr   = (rr / RP) * exp(1.0 - rr / RP) * (1.0 - U_PHI * ENR);
+double CSIH = xch / Sr / XREF * CSI_REF;
 
-// ---- Ezetimibe PK ----
-dxdt_A_gut_EZET  = -ka_EZET * A_gut_EZET;
-dxdt_A_plas_EZET = ka_EZET * A_gut_EZET * F_EZET - (CL_EZET / Vd_EZET_L) * A_plas_EZET;
+// ---------------- gallbladder motility -----------------------------------
+double EF  = EFMAX * (1.0 - EDYS * pow(GBW, HW) / (pow(GBW, HW) + pow(W50, HW))) *
+             (1.0 - (1.0 - VL_CCK) * vlon);
+double KGB = MEALS * EF;                          // bile turnover (1/d)
+dxdt_CSIG  = KGB * (CSIH - CSIG);
+dxdt_GBW   = KW * (CSIG - GBW);
 
-// ---- Bile Acid Pool ----
-// BA synthesis (suppressed by FXR feedback from UDCA/BAs)
-double BA_syn_rate = (BA_synth0 / 24.0) * (1.0 - 0.50 * FXR_act) * (1.0 + E_UDCA_BA * C_UDCA_bile_norm);
-// BA fecal loss
-double BA_fecal = kBA_fecal * BA_pool;
-// Net BA pool dynamics
-dxdt_BA_pool = BA_syn_rate - BA_fecal;
+// ---------------- crystals and stone -------------------------------------
+double SS   = posp(CSIG - 1.0);
+double US   = posp(1.0 - CSIG);
+double STP  = STN > 0.0 ? STN : 0.0;
+double D    = pow(6.0 * STP / (RHO * 3.14159265), 1.0 / 3.0);
+double IP   = pow(D, 4) / (pow(D, 4) + 1.0);
+dxdt_MUC = KMUC * (MUCS * (1.0 + AMS * SS + AMI * (INF - 1.0)) - MUC);
+double JN   = KN * MUC * SS * SS;
+double AGG  = KAGG * MUC * CRY;
+dxdt_CRY = JN + KGC * SS * CRY - KDC * US * CRY - KGB * FEV * CRY - AGG;
+double BLK  = 1.0 / (1.0 + pow(CAL / CALC, 4));
+double VGR  = KS * SS;
+double VDS  = KSD * (US + LCU * ENR) * BLK * FUNC;
+double AREA = RHO * 3.14159265 / 2.0 * D * D;     // dM/dD
+double VEV  = KEV * KGB / (1.0 + pow(D / DEV, 4));  // microlith expulsion with emptying
+// existing stones accrete aggregating crystals; de-novo formation is a
+// stochastic event whose hazard is proportional to the aggregation flux
+dxdt_STN = AGG * IP + AREA * (VGR - (VDS + VEV) * STP / (STP + 0.001));
+dxdt_CUMF = KF * AGG * (1.0 - IP);
+dxdt_CAL = KCAL * IP * (1.0 - CAL);
 
-// ---- Hepatic Cholesterol ----
-// Synthesis inhibited by statin, LDLR-mediated uptake adds
-double CHOL_uptake = 0.20 * (1.0 + E_STAT * 0.8);  // LDLR upregulated by statin
-dxdt_CHOL_h = k_CHOL_syn_eff + CHOL_uptake - k_CHOL_deg * CHOL_h - k_CHOL_bil_eff;
-
-// ---- Biliary Cholesterol & Phospholipids ----
-dxdt_CHOL_bil = k_CHOL_bil_eff - 0.08 * CHOL_bil;  // secretion minus removal/dilution
-dxdt_PL_bil   = k_PL_bil - 0.06 * PL_bil;           // PL secretion vs removal
-
-// ---- Gallbladder Volume ----
-// Fasting: fills slowly; post-prandial: CCK → empties
-dxdt_GB_vol = k_GB_fill * (GB_vol0 - GB_vol) - k_GB_empty * CCK_peak * GB_vol;
-if(GB_vol < GB_vol_min) dxdt_GB_vol = 0.0;
-
-// ---- Crystal & Stone Dynamics ----
-// Crystal nucleation and growth
-dxdt_Crystal_mass = nucleat_rate * 50.0 + growth_rate * 80.0 - k_dissol_eff * Crystal_mass;
-if(Crystal_mass < 0.0) dxdt_Crystal_mass = 0.0;
-
-// Stone volume
-dxdt_Stone_V = growth_rate - k_dissol_eff * Stone_V;
-if(Stone_V < 0.0) dxdt_Stone_V = 0.0;
-
-// ---- Inflammatory Markers ----
-dxdt_IL6     = IL6_base * k_IL6_elim + k_IL6_stim - k_IL6_elim * IL6;
-dxdt_CRP_plas = k_CRP_prod * IL6 / (IL6_base + 1.0) * CRP_base - k_CRP_elim * CRP_plas;
+// ---------------- inflammation, biomarkers, symptoms ---------------------
+dxdt_INF  = KI * (1.0 + AIS * (D / 10.0) * IP + AIC * CRY / CRYREF - INF);
+dxdt_IL6  = KIL6 * (IL6B * INF - IL6);
+dxdt_CRP  = KCRP * (CRPB * pow(IL6 / IL6B, NCRP) - CRP);
+dxdt_CUMP = HPAIN * IP * INF;
+dxdt_BWT  = -VL_KWL * vlon * BWT;
 
 $TABLE
-double CSI_out = CHOL_bil / (0.1875 * (BA_pool / 0.10) + 0.1429 * PL_bil + 1e-6);
-double UDCA_plas_conc = A_plas_UDCA / (Vd_UDCA * BWT);   // mg/L
-double UDCA_bile_conc_umol = (A_bile_UDCA / 392.6) * 1000.0; // µmol/L
-double STAT_plas_conc = A_plas_STAT / (Vd_STAT * BWT);   // mg/L
-double EZET_plas_conc = A_plas_EZET / (Vd_EZET * BWT);   // mg/L
-double Stone_mm = pow(Stone_V * 6.0 / 3.14159, 1.0/3.0) * 10.0; // approx diameter mm (sphere)
-double BA_pool_g = BA_pool;
-double CHOL_sat_pct = CSI_out * 100.0;
+double D_MM   = pow(6.0 * (STN > 0.0 ? STN : 0.0) / (RHO * 3.14159265), 1.0 / 3.0);
+double VIS    = D_MM >= DDET ? 1.0 : 0.0;
+double U_PLASMA = UPL / U_V / U_MW * 1000.0;     // umol/L
+double UDCA_PCT = 100.0 * ENR;
+double STAT_NGML = CS * 1000.0;
+double EZE_NGML  = CE * 1000.0;
+double EF_PCT = 100.0 * EF;
+double PFREE  = exp(-CUMP);
+double PNEW   = 1.0 - exp(-CUMF);                // probability a new stone has formed
+double BCH_MG = BCH * 386.65;                      // mg/d
+double FA_PCT = 100.0 * FA;
+double HS_MG  = HS * 386.65;
+double BAS_MG = BAS * 400.0;
+double LDL_MGDL = LDL * 38.67;
 
-capture CSI_out UDCA_plas_conc UDCA_bile_conc_umol STAT_plas_conc Stone_V
-capture Stone_mm BA_pool_g CHOL_sat_pct IL6 CRP_plas CHOL_bil PL_bil CHOL_h
+$CAPTURE D_MM VIS PNEW U_PLASMA UDCA_PCT STAT_NGML EZE_NGML EF_PCT PFREE BCH_MG FA_PCT
+HS_MG BAS_MG LDL_MGDL CSIH SS EST EEZ BASEC
 '
 
-## ---- Compile model ----------------------------------------------------------
-mod <- mcode("cholelithiasis_qsp", code)
+## ---------------------------------------------------------------------------
+## Model loader (compiled once per session)
+## ---------------------------------------------------------------------------
+.chol_env <- new.env()
+chol_model <- function() {
+  if (is.null(.chol_env$mod)) {
+    .chol_env$mod <- mcode("chol_qsp_v2", chol_code, quiet = TRUE,
+                           soloc = file.path(tempdir(), "chol_v2_build"))
+  }
+  .chol_env$mod
+}
 
-## ---- Helper: create dosing events -------------------------------------------
-make_events <- function(dose_UDCA = 750, dose_STAT = 0, dose_EZET = 0,
-                        dur_days = 365, freq_UDCA = "TID") {
-  per_UDCA <- if(freq_UDCA == "TID") dose_UDCA / 3 else dose_UDCA
-  int_UDCA <- if(freq_UDCA == "TID") 8 else 24   # hours between doses
-
+## ---------------------------------------------------------------------------
+## Dosing.  udca: mg/kg/d (split TID unless bid = TRUE); stat, ezet: mg qd.
+## start/stop in days.
+## ---------------------------------------------------------------------------
+chol_events <- function(udca_mgkg = 0, stat = 0, ezet = 0, bw = 70,
+                        start = 0, days = 365, udca_mg = NULL,
+                        udca_mode = c("infusion", "tid")) {
+  udca_mode <- match.arg(udca_mode)
   ev_list <- list()
-
-  if(dose_UDCA > 0)
-    ev_list$udca  <- ev(amt = per_UDCA, cmt = "A_gut_UDCA",
-                        ii = int_UDCA, addl = dur_days * (24 / int_UDCA) - 1)
-  if(dose_STAT > 0)
-    ev_list$stat  <- ev(amt = dose_STAT,   cmt = "A_gut_STAT",
-                        ii = 24, addl = dur_days - 1)
-  if(dose_EZET > 0)
-    ev_list$ezet  <- ev(amt = dose_EZET,   cmt = "A_gut_EZET",
-                        ii = 24, addl = dur_days - 1)
-
-  if(length(ev_list) == 0) return(ev(time = 0, amt = 0, cmt = 1))
-  Reduce(ev_seq, ev_list)
+  udose <- if (!is.null(udca_mg)) udca_mg else udca_mgkg * bw
+  n <- max(1, round(days))
+  ## Chronic UDCA is given as an equivalent zero-order input by default: the
+  ## UDCA pool turns over in ~4 d, so TID doses (8 h apart) are smoothed; the
+  ## TID form is kept for the PK display (difference reported in chol_validate.R).
+  if (udose > 0 && udca_mode == "infusion")
+    ev_list[["u"]] <- ev(time = start, amt = udose * n, rate = udose, cmt = "UGUT")
+  if (udose > 0 && udca_mode == "tid")
+    ev_list[["u"]] <- ev(time = start, amt = udose / 3, cmt = "UGUT", ii = 1 / 3, addl = 3 * n - 1)
+  if (stat > 0)
+    ev_list[["s"]] <- ev(time = start + 0.9, amt = stat, cmt = "SGUT", ii = 1, addl = n - 1)
+  if (ezet > 0)
+    ev_list[["e"]] <- ev(time = start, amt = ezet, cmt = "EGUT", ii = 1, addl = n - 1)
+  if (length(ev_list) == 0) return(NULL)
+  as.data.frame(Reduce(c, ev_list))
 }
 
-## ---- Treatment Scenarios -----------------------------------------------------
-scenarios <- list(
-  "Scenario 1: No Treatment (Natural History)" = list(
-    DOSE_UDCA = 0, DOSE_STAT = 0, DOSE_EZET = 0,
-    Stone_vol0 = 0.5, WLOSS = 0
-  ),
-  "Scenario 2: UDCA 750 mg/day (Standard)" = list(
-    DOSE_UDCA = 750, DOSE_STAT = 0, DOSE_EZET = 0,
-    Stone_vol0 = 0.5, WLOSS = 0
-  ),
-  "Scenario 3: UDCA 1050 mg/day (High Dose)" = list(
-    DOSE_UDCA = 1050, DOSE_STAT = 0, DOSE_EZET = 0,
-    Stone_vol0 = 0.5, WLOSS = 0
-  ),
-  "Scenario 4: UDCA + Simvastatin 40 mg" = list(
-    DOSE_UDCA = 750, DOSE_STAT = 40, DOSE_EZET = 0,
-    Stone_vol0 = 0.5, WLOSS = 0
-  ),
-  "Scenario 5: Ezetimibe 10 mg Prevention" = list(
-    DOSE_UDCA = 0, DOSE_STAT = 0, DOSE_EZET = 10,
-    Stone_vol0 = 0.0, WLOSS = 0
-  ),
-  "Scenario 6: Lifestyle (Weight Loss) + UDCA" = list(
-    DOSE_UDCA = 750, DOSE_STAT = 0, DOSE_EZET = 0,
-    Stone_vol0 = 0.5, WLOSS = 1
-  )
-)
-
-## ---- Run simulations ---------------------------------------------------------
-sim_duration  <- 365     # days
-sim_delta     <- 1       # hourly resolution? No, daily output: every 24h
-sim_end_h     <- sim_duration * 24
-sim_times     <- seq(0, sim_end_h, by = 24)  # daily output
-
-run_scenario <- function(sc_name, params) {
-  ev_data <- make_events(
-    dose_UDCA = params$DOSE_UDCA,
-    dose_STAT = params$DOSE_STAT,
-    dose_EZET = params$DOSE_EZET,
-    dur_days  = sim_duration
-  )
-
-  out <- mod %>%
-    param(DOSE_UDCA = params$DOSE_UDCA,
-          DOSE_STAT  = params$DOSE_STAT,
-          DOSE_EZET  = params$DOSE_EZET,
-          Stone_vol0 = params$Stone_vol0,
-          WLOSS      = params$WLOSS) %>%
-    mrgsim(events = ev_data,
-           end    = sim_end_h,
-           delta  = 24,
-           obsonly = TRUE) %>%
-    as_tibble() %>%
-    mutate(Scenario = sc_name,
-           Day = time / 24)
-
-  return(out)
+## ---------------------------------------------------------------------------
+## Virtual population.  Covariates are independent (seeded RNG).
+##   type = "dissolution": radiolucent stones in functioning gallbladders
+##   type = "stonefree"  : stone-free subjects at risk (D0 = 0)
+## ---------------------------------------------------------------------------
+chol_vpop <- function(n = 300, seed = 1, type = c("dissolution", "stonefree"),
+                      d_med = 8, d_cv = 0.6, d_min = 2.5, d_max = 25,
+                      lith_med = 1.0, lith_cv = 0.35, uabs_cv = 0.4,
+                      p_resist = 0.30, cal_mean = 0.05,
+                      ef_mean = 0.75, ef_sd = 0.10, bw = 70) {
+  ## lith_cv   : between-patient spread of biliary cholesterol secretion
+  ## uabs_cv   : between-patient spread of UDCA absorption (biliary enrichment)
+  ## p_resist  : fraction of radiolucent stones that resist dissolution
+  ##             (dense / laminated / rimmed on CT; Petroni 1995): calcified
+  ##             surface fraction 0.3-0.9; the rest have a thin random rim.
+  type <- match.arg(type)
+  set.seed(seed)
+  lnorm <- function(cv) exp(rnorm(n, 0, sqrt(log(1 + cv^2))))
+  LITH <- lith_med * lnorm(lith_cv)
+  UABS <- lnorm(uabs_cv)
+  MUCS <- lnorm(0.3)
+  EFMAX <- pmin(0.95, pmax(0.35, rnorm(n, ef_mean, ef_sd)))
+  if (type == "dissolution") {
+    sdd <- sqrt(log(1 + d_cv^2))
+    D0 <- d_med * exp(rnorm(n, 0, sdd))
+    while (any(bad <- D0 < d_min | D0 > d_max)) D0[bad] <- d_med * exp(rnorm(sum(bad), 0, sdd))
+    resist <- runif(n) < p_resist
+    CAL0 <- ifelse(resist, runif(n, 0.3, 0.9), rexp(n, 1 / cal_mean))
+  } else {
+    D0 <- rep(0, n); CAL0 <- rep(0, n)
+  }
+  data.frame(ID = seq_len(n), LITH = LITH, UABS = UABS, MUCS = MUCS, EFMAX = EFMAX,
+             D0 = D0, CAL0 = pmin(CAL0, 0.95), BW = bw)
 }
 
-results <- bind_rows(
-  mapply(run_scenario, names(scenarios), scenarios, SIMPLIFY = FALSE)
+## ---------------------------------------------------------------------------
+## Population simulation: returns one row per ID per output time.
+## ---------------------------------------------------------------------------
+chol_sim <- function(pop, udca_mgkg = 0, stat = 0, ezet = 0, days = 365,
+                     treat_days = days, times = NULL, param = list(), udca_mg = NULL,
+                     udca_mode = "infusion", mod = chol_model()) {
+  if (is.null(times)) times <- sort(unique(c(0, seq(30, days, by = 30), days)))
+  e <- chol_events(udca_mgkg, stat, ezet, bw = pop$BW[1], days = treat_days,
+                   udca_mg = udca_mg, udca_mode = udca_mode)
+  m <- mod
+  if (length(param)) m <- param(m, param)
+  if (!is.null(e)) {
+    data <- do.call(rbind, lapply(pop$ID, function(i) transform(e, ID = i)))
+    data <- data[order(data$ID, data$time), ]
+    out <- mrgsim(m, data = data, idata = pop, tgrid = times, obsonly = TRUE,
+                  maxsteps = 1e6, end = days)
+  } else {
+    out <- mrgsim(m, idata = pop, tgrid = times, obsonly = TRUE,
+                  maxsteps = 1e6, end = days)
+  }
+  as.data.frame(out)
+}
+
+## complete dissolution = stone no longer detectable (< DDET) at time t
+chol_dissolved <- function(out, t) mean(out$D_MM[out$time == t] < 2)
+## new-stone incidence by time t in a stone-free population: mean probability
+## of de-novo formation (hazard model) or a detectable stone
+chol_newstone <- function(out, t) {
+  o <- out[out$time == t, ]
+  mean(pmax(o$PNEW, as.numeric(o$D_MM >= 2)))
+}
+
+## ---------------------------------------------------------------------------
+## Treatment scenarios (dissolution population, 24 months)
+## ---------------------------------------------------------------------------
+chol_scenarios <- list(
+  S1_natural      = list(label = "No treatment (natural history)", udca = 0,  stat = 0,  ezet = 0),
+  S2_udca_low     = list(label = "UDCA 5 mg/kg/d",                  udca = 5,  stat = 0,  ezet = 0),
+  S3_udca_std     = list(label = "UDCA 10 mg/kg/d (standard)",      udca = 10, stat = 0,  ezet = 0),
+  S4_udca_high    = list(label = "UDCA 15 mg/kg/d",                 udca = 15, stat = 0,  ezet = 0),
+  S5_udca_simva   = list(label = "UDCA 10 mg/kg + simvastatin 40 mg", udca = 10, stat = 40, ezet = 0),
+  S6_udca_ezet    = list(label = "UDCA 10 mg/kg + ezetimibe 10 mg", udca = 10, stat = 0,  ezet = 10),
+  S7_simva        = list(label = "Simvastatin 40 mg alone",         udca = 0,  stat = 40, ezet = 0),
+  S8_ezet         = list(label = "Ezetimibe 10 mg alone",           udca = 0,  stat = 0,  ezet = 10)
 )
 
-## ---- Plot 1: Stone Volume Dissolution / Progression -------------------------
-p1 <- results %>%
-  ggplot(aes(x = Day, y = Stone_V, color = Scenario, linetype = Scenario)) +
-  geom_line(linewidth = 1.1) +
-  labs(title    = "Gallstone Volume Over Time",
-       subtitle = "Scenarios 1–4: Stone Volume (mL) — Dissolution vs. Growth",
-       x = "Time (days)", y = "Stone Volume (mL)",
-       color = "Treatment", linetype = "Treatment") +
-  scale_color_manual(values = c("#D32F2F","#1565C0","#2E7D32","#6A1B9A",
-                                "#F57F17","#00695C")) +
-  theme_classic(base_size = 13) +
-  theme(legend.position = "bottom",
-        legend.text = element_text(size = 8)) +
-  guides(color = guide_legend(nrow = 3))
+chol_run_scenarios <- function(n = 200, days = 730, seed = 11) {
+  pop <- chol_vpop(n, seed = seed, type = "dissolution")
+  times <- c(0, 90, 180, 365, 545, 730)
+  res <- lapply(names(chol_scenarios), function(k) {
+    s <- chol_scenarios[[k]]
+    o <- chol_sim(pop, s$udca, s$stat, s$ezet, days = days, times = times)
+    data.frame(scenario = k, label = s$label,
+               complete_6m = chol_dissolved(o, 180),
+               complete_12m = chol_dissolved(o, 365),
+               complete_24m = chol_dissolved(o, 730),
+               vol_red_12m = 1 - mean((o$D_MM[o$time == 365] / o$D_MM[o$time == 0])^3),
+               CSI_12m = median(o$CSIG[o$time == 365]),
+               EF_12m = median(o$EF_PCT[o$time == 365]),
+               LDL_12m = median(o$LDL_MGDL[o$time == 365]),
+               UDCA_pct = median(o$UDCA_PCT[o$time == 365]))
+  })
+  do.call(rbind, res)
+}
 
-## ---- Plot 2: Cholesterol Saturation Index -----------------------------------
-p2 <- results %>%
-  ggplot(aes(x = Day, y = CHOL_sat_pct, color = Scenario)) +
-  geom_hline(yintercept = 100, linetype = "dashed", color = "red", linewidth = 0.8) +
-  annotate("text", x = 20, y = 102, label = "CSI = 1.0 (Saturation threshold)",
-           color = "red", size = 3.5) +
-  geom_line(linewidth = 1.0) +
-  labs(title    = "Biliary Cholesterol Saturation Index (%)",
-       subtitle = "CSI > 100% = lithogenic bile",
-       x = "Time (days)", y = "CSI (%)") +
-  scale_color_manual(values = c("#D32F2F","#1565C0","#2E7D32","#6A1B9A",
-                                "#F57F17","#00695C")) +
-  theme_classic(base_size = 13)
+## ---------------------------------------------------------------------------
+## Prevention scenario: VLCD 16 weeks (Shiffman 1995 design)
+## ---------------------------------------------------------------------------
+chol_run_vlcd <- function(udca_mg = 0, n = 300, seed = 21, days = 112) {
+  pop <- chol_vpop(n, seed = seed, type = "stonefree", bw = 128)
+  o <- chol_sim(pop, udca_mg = udca_mg, days = days, times = c(0, 56, 112),
+                param = list(VL = 1, VL_DUR = days))
+  chol_newstone(o, days)
+}
 
-## ---- Plot 3: Bile Acid Pool Dynamics ----------------------------------------
-p3 <- results %>%
-  ggplot(aes(x = Day, y = BA_pool_g, color = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  labs(title = "Total Bile Acid Pool (g)",
-       x = "Time (days)", y = "BA Pool (g)") +
-  scale_color_manual(values = c("#D32F2F","#1565C0","#2E7D32","#6A1B9A",
-                                "#F57F17","#00695C")) +
-  theme_classic(base_size = 13)
-
-## ---- Plot 4: UDCA Biliary Concentration (Scenarios with UDCA) ---------------
-p4 <- results %>%
-  filter(grepl("UDCA", Scenario)) %>%
-  ggplot(aes(x = Day, y = UDCA_bile_conc_umol, color = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  labs(title    = "UDCA Biliary Concentration",
-       subtitle = "Steady-state biliary UDCA (µmol/L)",
-       x = "Time (days)", y = "UDCA in Bile (µmol/L)") +
-  theme_classic(base_size = 13)
-
-## ---- Plot 5: Inflammatory Markers -------------------------------------------
-p5 <- results %>%
-  ggplot(aes(x = Day, y = CRP_plas, color = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  labs(title = "Plasma CRP Over Time",
-       x = "Time (days)", y = "CRP (mg/L)") +
-  scale_color_manual(values = c("#D32F2F","#1565C0","#2E7D32","#6A1B9A",
-                                "#F57F17","#00695C")) +
-  theme_classic(base_size = 13)
-
-## ---- Plot 6: Hepatic Cholesterol Over Time ----------------------------------
-p6 <- results %>%
-  ggplot(aes(x = Day, y = CHOL_h, color = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  labs(title = "Hepatic Cholesterol Pool (mmol)",
-       x = "Time (days)", y = "Hepatic Cholesterol (mmol)") +
-  scale_color_manual(values = c("#D32F2F","#1565C0","#2E7D32","#6A1B9A",
-                                "#F57F17","#00695C")) +
-  theme_classic(base_size = 13)
-
-## ---- Summary Table: Key Endpoints at 6 months and 12 months ----------------
-endpoint_summary <- results %>%
-  filter(Day %in% c(0, 180, 365)) %>%
-  group_by(Scenario, Day) %>%
-  summarise(
-    Stone_Vol_mL    = round(mean(Stone_V), 3),
-    Stone_Diam_mm   = round(mean(Stone_mm), 1),
-    CSI_pct         = round(mean(CHOL_sat_pct), 1),
-    BA_pool_g       = round(mean(BA_pool_g), 2),
-    UDCA_bile_uM    = round(mean(UDCA_bile_conc_umol), 0),
-    CRP_mgL         = round(mean(CRP_plas), 2),
-    .groups = "drop"
-  ) %>%
-  arrange(Scenario, Day)
-
-print(endpoint_summary)
-
-## ---- Sensitivity Analysis: UDCA dose vs dissolution rate at Day 365 --------
-udca_doses <- seq(250, 1500, by = 250)
-dose_response <- lapply(udca_doses, function(d) {
-  ev_d <- make_events(dose_UDCA = d, dur_days = 365)
-  out  <- mod %>%
-    param(DOSE_UDCA = d, Stone_vol0 = 0.5) %>%
-    mrgsim(events = ev_d, end = 365*24, delta = 24, obsonly = TRUE) %>%
-    as_tibble() %>%
-    filter(time == 365*24) %>%
-    mutate(Dose_UDCA = d,
-           Pct_dissolv = (1 - Stone_V / 0.5) * 100)
-  out
-}) %>% bind_rows()
-
-p_dose_resp <- dose_response %>%
-  ggplot(aes(x = Dose_UDCA, y = Pct_dissolv)) +
-  geom_point(size = 3, color = "#1565C0") +
-  geom_line(color = "#1565C0", linewidth = 1.1) +
-  geom_hline(yintercept = 50, linetype = "dashed", color = "gray50") +
-  labs(title    = "UDCA Dose-Response: Stone Dissolution at 12 Months",
-       subtitle = "% stone dissolved from initial volume (0.5 mL)",
-       x = "UDCA Daily Dose (mg/day)", y = "Stone Dissolution (%)") +
-  theme_classic(base_size = 13)
-
-cat("\n=== Cholelithiasis QSP Model — Simulation Complete ===\n")
-cat("Scenarios simulated:", length(scenarios), "\n")
-cat("Simulation duration:", sim_duration, "days\n")
-cat("\nPlots generated: p1 (stone volume), p2 (CSI), p3 (BA pool),\n")
-cat("  p4 (UDCA bile conc), p5 (CRP), p6 (hepatic CHOL), p_dose_resp\n")
-cat("\nEndpoint summary table printed above.\n")
+if (sys.nframe() == 0L) {
+  t0 <- Sys.time()
+  sc <- chol_run_scenarios(n = 150)
+  print(sc, digits = 3)
+  cat("\nVLCD 16 wk new gallstones: placebo",
+      round(100 * chol_run_vlcd(0)), "%, UDCA 600 mg",
+      round(100 * chol_run_vlcd(600)), "%\n")
+  cat("Elapsed", round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1), "s\n")
+}
