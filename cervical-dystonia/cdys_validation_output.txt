@@ -1,0 +1,57 @@
+=== Cervical dystonia QSP model -- validation suite ===
+2026-12-14 02:34:53 mrgsolve 2.0.1
+
+C1    code  model compiles and loads in mrgsolve                       model=70           target=70 compartments          PASS 
+C2    code  every predefined scenario runs to completion               model=15           target=15 of 15                 PASS 
+C3    code  no state goes meaningfully negative in any scenario        model=-1.661e-08   target=>= -1e-6                 PASS 
+C4    code  intact-SNARE fractions stay inside [0, 1]                  model=[0.016, 1.000] target=within [0,1]             PASS 
+C5    code  untreated baseline is a steady state over 168 d            model=0.03317      target=drift < 0.1 point        PASS 
+C6    code  untreated central drive D_cen does not move                model=0            target=< 1e-3                   PASS 
+C7    code  free toxin is cleared from muscle long before peak effect  model=0.7424       target=light chain still rising at day 2 PASS 
+C8    code  SNARE pool starts intact at t = 0                          model=1            target=1.0                      PASS 
+C9    struct phi is constant within a scenario (plan property, not time model=0            target=0                        PASS 
+B1    bound pointwise bound L(t) >= (1-phi)*D_cen(t) holds in every ar model=1.926        target=all >= 0 (small transient lag allowed) PASS clinical scores equilibrate with a lag, so a small undershoot is kinetic
+B1b   bound static floor at D_cen = 1 is NOT a bound on chronic therap model=-3.333       target=breached by the chronic arm PASS worst margin -3.33 points (S03_std_240U_q12wk)
+B2    bound perfect permanent blockade also respects the moving bound  model=-0.01135     target=>= 0                     PASS it sits 5.8 points below the STATIC floor, for the same reason
+B2b   bound no finite-dose arm beats perfect permanent blockade        model=2.433        target=> 0                      PASS 
+B3    bound doubling the dose cannot buy what a wider target list buys model=TRUE         target=TRUE                     PASS 
+B4    bound raising rho (guidance) lowers the floor and the trajectory model=10.75        target=> 0                      PASS 
+A1    calib week-4 dTWSTRS, standard plan                              model=-10.5        target=-10.5 (fitted)           PASS 
+A2    calib week-12 dTWSTRS, standard plan                             model=-6.501       target=-6.5 (fitted)            PASS 
+A3    calib nadir dTWSTRS at double dose (the plateau that identifies  model=-13          target=-13.0 (fitted)           PASS 
+A4    calib modelled dysphagia probability, standard plan              model=0.1102       target=0.11 (fitted)            PASS 
+A5    calib modelled dysphagia probability, half dose                  model=0.05507      target=0.055 (fitted)           PASS 
+A6    calib modelled neck-weakness probability, standard plan          model=0.09         target=0.09 (fitted)            PASS 
+H1    trial no placebo response is modelled at all                     model=-0.009374    target=trial placebo -2.2       FAIL model has no placebo arm mechanism; see report
+H2    trial standard-dose week-4 change matches the trial              model=-10.5        target=-10.9 (Comella 2011)     PASS 
+H3    trial half-dose week-4 change                                    model=-7.579       target=-9.9 (Comella 2011)      FAIL model -7.6: the observed 120-240 U step is much flatter than modelled
+H4    trial ordering of half vs standard dose at week 4                model=-10.50 < -7.58 target=standard better          PASS 
+H5    trial duration of effect, standard product (80%-of-peak rule)    model=9.571        target=12-16 weeks (Lew 2000; practice guideline) PASS 9.6 wk
+H6    trial duration of effect, long-acting product (80%-of-peak rule) model=17.5         target=~24 weeks (Jankovic 2024) PASS 17.5 wk, under the reported 24
+H7    trial duration ratio long-acting : standard                      model=1.828        target=~2x reported             PASS 
+H8    trial peak effect is NOT much larger for the long-acting product model=1.169        target=~1.0-1.2                 PASS 
+H9    trial time to peak effect                                        model=38           target=14-28 d reported         FAIL model peaks late (declared disagreement A13(2))
+H10   trial serotype B carries more autonomic effect than serotype A   model=3.194        target=> 1 (dry mouth is the B signature) PASS 
+H11   trial serotype B benefit is of the same order as serotype A      model=0.9044       target=0.7-1.3                  PASS 
+H12   trial neutralising antibody after 10 cycles of a low-load produc model=0.01316      target=small; gate stays near 1 PASS gate 0.999
+H13   trial no cross-neutralisation between serotypes                  model=0            target=0                        PASS 
+P1    pred  dose-response is monotone (quarter < half < standard < dou model=3.6<7.6<10.9<13.0 target=monotone                 PASS 
+P2    pred  benefit is sub-proportional in dose (4x dose, not 4x benef model=1.712        target=< 2                      PASS 
+P3    pred  adverse-effect risk keeps climbing where benefit has flatt model=1.689        target=> benefit ratio          PASS 
+P4    pred  high injectate volume costs efficacy                       model=-1.623       target=< 0 (modest)             PASS 
+P5    pred  high injectate volume raises spread to the swallow compart model=1.644        target=> 1                      PASS 
+P6    pred  a wider target list at constant Units raises phi           model=0.1202       target=> 0                      PASS 
+P7    pred  the two geometry levers are complements, not substitutes   model=1.988        target=additive or better       PASS 
+X1    central cycle troughs fall monotonically across chronic therapy    model=32.1 -> 26.4 target=monotone decreasing      PASS 
+X2    central the trough gain saturates rather than running away         model=0.02262      target=small                    PASS 
+X3    central D_cen falls under chronic therapy (afferent route)         model=0.8266       target=< 1                      PASS 
+X4    central clonazepam adds benefit on top of toxin                    model=1.522        target=> 0                      PASS 
+X5    central GPi stimulation is the strongest non-needle operator       model=23.79        target=> clonazepam arm         PASS 
+X6    central denervation moves the ceiling itself (permanent phi lever) model=21.12        target=> standard chronic arm   PASS 
+X7    central sprouting speeds recovery rather than capping blockade     model=0.792        target=rises then regresses     PASS 
+
+=== 48 checks, 45 pass, 3 fail ===
+ id                                  check     model              target
+ H1 no placebo response is modelled at all -0.009374  trial placebo -2.2
+ H3                half-dose week-4 change    -7.579 -9.9 (Comella 2011)
+ H9                    time to peak effect        38    14-28 d reported

@@ -25,7 +25,13 @@
 ##  ------------------------------------------
 ##      L(t) >= L_min = (1 - phi) * DCEN ,    phi = RHO * sum(w_m over injected)
 ##  No dose, potency, serotype or dilution term appears on the right.  phi is a
-##  property of the injection PLAN and of the patient's anatomy.  RHO -- the
+##  property of the injection PLAN and of the patient's anatomy.
+##
+##  READ THE RIGHT-HAND SIDE CAREFULLY: DCEN is on it.  The bound MOVES.
+##  Evaluating it at the untreated drive DCEN = 1 gives a floor for ONE cycle,
+##  not for chronic therapy: the afferent route lowers DCEN across cycles, and
+##  the q12wk arm ends 3.3 TWSTRS points BELOW that static floor without
+##  violating anything (validation check B1b).  RHO -- the
 ##  share of a targeted muscle the injectate actually reaches -- is identified by
 ##  the PLATEAU of the clinical dose-response curve, which is therefore a
 ##  measurement of geometry and not of pharmacology.  See A2 in the Python port.
@@ -367,8 +373,12 @@ double S[8] = {SM1,SM2,SM3,SM4,SM5,SM6,SM7,SM8};
 double Q[8] = {QM1,QM2,QM3,QM4,QM5,QM6,QM7,QM8};
 
 double dA[8], dB[8], dC[8], dS[8], dQ[8];
-double fluxsw = 0.0, fluxau = 0.0;
-double Lsum = 0.0, affsum = 0.0, postnum = 0.0, postden = 0.0;
+double fluxsw = 0.0;
+double fluxau = 0.0;
+double Lsum = 0.0;
+double affsum = 0.0;
+double postnum = 0.0;
+double postden = 0.0;
 
 for (int i = 0; i < 8; ++i) {
   double Si = fmin(fmax(S[i], 0.0), 1.0);
@@ -529,21 +539,23 @@ double DEF_SW = 1.0 - EEFF(fmin(fmax(SSW,0.0),1.0));
 double DEF_AU = 1.0 - EEFF(fmin(fmax(SAU,0.0),1.0));
 
 // posterior (head-extensor) deficit -> neck weakness / head drop
-double pn_ = 0.0, pd_ = 0.0;
+double pn_ = 0.0;
+double pd_ = 0.0;
 {
   double w_[8]  = {W1,W2,W3,W4,W5,W6,W7,W8};
   double po_[8] = {P1,P2,P3,P4,P5,P6,P7,P8};
   double dn_[8] = {D1,D2,D3,D4,D5,D6,D7,D8};
   double S_[8]  = {SM1,SM2,SM3,SM4,SM5,SM6,SM7,SM8};
   double Q_[8]  = {QM1,QM2,QM3,QM4,QM5,QM6,QM7,QM8};
-  for (int i = 0; i < 8; ++i) {
-    double Si = fmin(fmax(S_[i],0.0),1.0), Qi = fmin(fmax(Q_[i],0.0),1.0);
-    double blk = (BLOCK > 0.5 && dn_[i] > 0.0) ? 1.0 : 0.0;
-    double Em = EEFF(Si) * (1.0 - blk);
-    double Tm = 1.0 - (1.0 - Em) * (1.0 - WQ * Qi * RCAP(Si) * (1.0 - blk));
-    double Tef = 1.0 - rho_o * (1.0 - Tm);
-    pn_ += w_[i] * po_[i] * (1.0 - Tef);
-    pd_ += w_[i] * po_[i];
+  for (int k_ = 0; k_ < 8; ++k_) {
+    double Sk_ = fmin(fmax(S_[k_],0.0),1.0);
+    double Qk_ = fmin(fmax(Q_[k_],0.0),1.0);
+    double bk_ = (BLOCK > 0.5 && dn_[k_] > 0.0) ? 1.0 : 0.0;
+    double Ek_ = EEFF(Sk_) * (1.0 - bk_);
+    double Tmk_ = 1.0 - (1.0 - Ek_) * (1.0 - WQ * Qk_ * RCAP(Sk_) * (1.0 - bk_));
+    double Tek_ = 1.0 - rho_o * (1.0 - Tmk_);
+    pn_ += w_[k_] * po_[k_] * (1.0 - Tek_);
+    pd_ += w_[k_] * po_[k_];
   }
 }
 double POST_DEF = (pd_ > 0.0) ? pn_ / pd_ : 0.0;
@@ -556,16 +568,16 @@ double P_DRYMOUTH  = 1.0 / (1.0 + exp(-(DEF_AU   - DYSD50) / DYSK));
 double GATE_A = 1.0 / (1.0 + pow(NABA / NAB50, HN));
 double GATE_B = 1.0 / (1.0 + pow(NABB / NAB50, HN));
 
-double S_SCM = SM1, S_SPLEN = SM2, Q_SCM = QM1, C_SCM = CM1;
+double S_SCM = SM1;
+double S_SPLEN = SM2;
+double Q_SCM = QM1;
+double C_SCM = CM1;
 double E_SCM = EEFF(fmin(fmax(SM1,0.0),1.0));
 
 $CAPTURE @annotated
 TWSTRS_TOTAL : TWSTRS total score, 0-85 (points)
-SEV          : TWSTRS severity subscale, 0-35 (points)
-DISAB        : TWSTRS disability subscale, 0-30 (points)
 TWSTRS_PAIN  : TWSTRS pain subscale, 0-20 (points)
 GAIN         : TWSTRS improvement vs untreated baseline (points)
-DCEN         : Central dystonic drive (-)
 phi_o        : phi = rho * sum(w) over injected muscles (-)
 S_SCM        : Intact SNARE fraction, sternocleidomastoid (-)
 E_SCM        : Parent-terminal transmission efficacy, SCM (-)
@@ -577,12 +589,8 @@ POST_DEF     : Posterior (head-extensor) transmission deficit (-)
 P_DYSPHAGIA  : Modelled probability of dysphagia (-)
 P_NECKWEAK   : Modelled probability of neck weakness (-)
 P_DRYMOUTH   : Modelled probability of dry mouth (-)
-NABA         : Neutralising IgG, serotype A (-)
-NABB         : Neutralising IgG, serotype B (-)
 GATE_A       : Fraction of injected serotype-A potency surviving antibody (-)
 GATE_B       : Fraction of injected serotype-B potency surviving antibody (-)
-AUCBEN       : Cumulative benefit-time (point.d)
-AUCDYS       : Cumulative swallow-deficit burden (deficit.d)
 
 ## =====================================================================
 $ENV
@@ -638,13 +646,13 @@ build_dosing <- function(pattern, product = "incobotulinumtoxinA",
   ev <- NULL
   for (k in seq_len(n_inj)) {
     for (i in which(pattern > 0)) {
-      e <- data.frame(time = times[k], cmt = CMT_A[i],
+      e <- data.frame(ID = 1, time = times[k], cmt = CMT_A[i],
                       amt = pattern[i] * pr$unit_scale * gates[k],
                       evid = 1)
       ev <- rbind(ev, e)
     }
     agcmt <- if (pr$serotype == "A") "AGA" else "AGB"
-    ev <- rbind(ev, data.frame(time = times[k], cmt = agcmt,
+    ev <- rbind(ev, data.frame(ID = 1, time = times[k], cmt = agcmt,
                                amt = sum(pattern) * pr$load, evid = 1))
   }
   attr(ev, "params") <- c(
@@ -851,8 +859,7 @@ tw_floor <- function(phi, p = list(SEVMAX=35, HS=1.6, L50=0.8347, PAINMAX=20,
 
 ## Convenience accessor: mrgsolve exposes the $ENV block via env_get().
 model_env <- function(mod) {
-  if (exists("env_get", asNamespace("mrgsolve"))) return(mrgsolve::env_get(mod))
-  mod@envir
+  as.list(mod@envir)
 }
 
 run_all_scenarios <- function(mod, delta = 1) {

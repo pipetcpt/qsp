@@ -79,10 +79,10 @@ digraph cervical_dystonia_qsp {
                    fillcolor="#ffe4d0"];
         LTD_LOSS [label="corticostriatal LTD lost /\nbidirectional plasticity failure",
                    fillcolor="#ffe4d0"];
-        SNc -> DA; DA -> D1 [label="D1 +"]; DA -> D2 [label="D2 −"];
-        DA -> ChIN [label="D2 −"]; ChIN -> ACh_STR; ACh_STR -> M1R;
+        SNc -> DA; DA -> D1 [label="D1 +"]; DA -> D2 [label="D2 −", arrowhead=tee];
+        DA -> ChIN [label="D2 −", arrowhead=tee]; ChIN -> ACh_STR; ACh_STR -> M1R;
         M1R -> LTD_LOSS; DA -> LTD_LOSS [label="deficient"];
-        D1 -> GPi [label="−"]; D2 -> GPe [label="−"]; GPe -> STN [label="−"];
+        D1 -> GPi [label="−", arrowhead=tee]; D2 -> GPe [label="−", arrowhead=tee]; GPe -> STN [label="−", arrowhead=tee];
         STN -> GPi [label="+"]; GPi -> GPI_OUT;
         LTD_LOSS -> GPI_OUT;
     }
@@ -101,7 +101,7 @@ digraph cervical_dystonia_qsp {
         EBCC     [label="eyeblink conditioning ↓\n(cerebellar marker)", shape=note,
                    fillcolor="#e8f7ec"];
         CB_GAIN  [label="aberrant cerebellar gain\n(Cbll state)", fillcolor="#d8f3e2"];
-        IO -> CF; CF -> PC; PC -> DN [label="−"]; DN -> DTC;
+        IO -> CF; CF -> PC; PC -> DN [label="−", arrowhead=tee]; DN -> DTC;
         PC -> EBCC; DTC -> CB_GAIN; DN -> CB_GAIN;
     }
 
@@ -123,7 +123,7 @@ digraph cervical_dystonia_qsp {
         MOTOROVER[label="motor overflow /\nloss of movement selectivity"];
         VL -> M1; VL -> SMA; VL -> PMC; S1 -> M1; S1 -> SMA;
         M1 -> SICI [label="deficient"]; SICI -> SURR; SURR -> MOTOROVER;
-        PLAST -> SURR [label="−"]; PLAST -> MOTOROVER;
+        PLAST -> SURR [label="−", arrowhead=tee]; PLAST -> MOTOROVER;
         SMA -> M1; PMC -> M1;
     }
 
@@ -144,7 +144,7 @@ digraph cervical_dystonia_qsp {
         GESTE    [label="sensory trick\n(geste antagoniste)", shape=note, fillcolor="#f3e8fa"];
         GAMMA -> SPINDLE; SPINDLE -> IA_AFF; IA_AFF -> DORSAL; CUT -> DORSAL;
         DORSAL -> S1; IA_AFF -> AFF_ABN; CUT -> AFF_ABN; AFF_ABN -> TDT;
-        GESTE -> AFF_ABN [label="− transient", style=dashed];
+        GESTE -> AFF_ABN [label="− transient", style=dashed, arrowhead=tee];
     }
 
     /* ================================================================
@@ -161,7 +161,7 @@ digraph cervical_dystonia_qsp {
         COCON    [label="antagonist CO-CONTRACTION"];
         RETIC    [label="reticulospinal /\nvestibulospinal drive"];
         IA_AFF -> IA_IN; IA_IN -> RECIP; RECIP -> COCON [label="loss →"];
-        RENSHAW -> ALPHA [label="−"]; PRESYN -> ALPHA;
+        RENSHAW -> ALPHA [label="−", arrowhead=tee]; PRESYN -> ALPHA [arrowhead=tee];
         ALPHA -> COCON; RETIC -> ALPHA;
     }
 
@@ -239,9 +239,9 @@ digraph cervical_dystonia_qsp {
         A_FREE -> HC; HC -> PSG; HC -> SV2; HC -> SYT;
         PSG -> B_ENDO; SV2 -> B_ENDO; SYT -> B_ENDO;
         B_ENDO -> ACIDIF; ACIDIF -> HN; HN -> LC_DOM; LC_DOM -> C_ACT;
-        C_ACT -> SNAP25 [label="cleave (A)"];
-        C_ACT -> VAMP [label="cleave (B)"];
-        C_ACT -> SYNTAX [label="cleave (C)", style=dashed];
+        C_ACT -> SNAP25 [label="cleave (A)", arrowhead=tee];
+        C_ACT -> VAMP [label="cleave (B)", arrowhead=tee];
+        C_ACT -> SYNTAX [label="cleave (C)", style=dashed, arrowhead=tee];
         SNAP25 -> S_INTACT; VAMP -> S_INTACT; SYNTAX -> S_INTACT;
         S_INTACT -> SNARE_C; SNARE_C -> QUANT; QUANT -> SAFETY;
         SAFETY -> E_TRANS; QUANT -> ACHR; ACHR -> MEPP; E_TRANS -> MEPP;
@@ -320,9 +320,9 @@ digraph cervical_dystonia_qsp {
         LONGINT  [label="longer interval\n→ memory decays between doses", fillcolor="wheat"];
         AGLOAD -> DC; DC -> CD4; CD4 -> GC; GC -> BMEM; BMEM -> PLASMA;
         PLASMA -> NAB; BMEM -> GC [label="recall ×(1+β·B)"];
-        NAB -> GATE; GATE -> NONRESP; GATE -> A_FREE [label="× gate", style=bold];
-        NOCROSS -> SWITCH; SWITCH -> NONRESP [label="−"];
-        LOWLOAD -> AGLOAD [label="−"]; LONGINT -> BMEM [label="−"];
+        NAB -> GATE; GATE -> NONRESP; GATE -> A_FREE [label="× gate (potency lost)", style=bold, arrowhead=tee];
+        NOCROSS -> SWITCH; SWITCH -> NONRESP [label="−", arrowhead=tee];
+        LOWLOAD -> AGLOAD [label="−", arrowhead=tee]; LONGINT -> BMEM [label="−", arrowhead=tee];
         INTERVAL -> BMEM;
     }
 
@@ -365,7 +365,7 @@ digraph cervical_dystonia_qsp {
                    fillcolor="lightgrey"];
         SUSTAIN -> ISCHEM; ISCHEM -> ASIC; ASIC -> CGRP; CGRP -> DH;
         NGF -> ASIC; DH -> CENTSENS; COCON -> SUSTAIN;
-        BONT_AN -> CGRP [label="−"];
+        BONT_AN -> CGRP [label="−", arrowhead=tee];
         C_ACT -> BONT_AN [label="same LC", style=dashed];
     }
 
@@ -386,13 +386,13 @@ digraph cervical_dystonia_qsp {
         PHYSIO   [label="sensorimotor retraining,\nphysiotherapy", fillcolor="plum"];
         SPLINT   [label="sensory-trick training,\nbiofeedback", fillcolor="plum"];
         ANALG    [label="NSAID / duloxetine /\ngabapentinoid", fillcolor="lightgrey"];
-        THP -> GCEN [label="−"]; BAC -> GCEN [label="−"]; TBZ -> DA [label="−"];
-        DBS -> GPI_OUT [label="−"]; DBS -> GCEN [label="−"];
+        THP -> GCEN [label="−", arrowhead=tee]; BAC -> GCEN [label="−", arrowhead=tee]; TBZ -> DA [label="−", arrowhead=tee];
+        DBS -> GPI_OUT [label="−", arrowhead=tee]; DBS -> GCEN [label="−", arrowhead=tee];
         CLZ -> RECIP [label="+"]; CLZ -> SURR [label="+"];
         DENERV -> PHI [label="↑ (permanent)"];
-        PHYSIO -> AFF_ABN [label="−"]; SPLINT -> AFF_ABN [label="−"];
-        ANALG -> CENTSENS [label="−"];
-        THP -> M1R [label="−"];
+        PHYSIO -> AFF_ABN [label="−", arrowhead=tee]; SPLINT -> AFF_ABN [label="−", arrowhead=tee];
+        ANALG -> CENTSENS [label="−", arrowhead=tee];
+        THP -> M1R [label="−", arrowhead=tee];
     }
 
     /* ================================================================
@@ -445,10 +445,10 @@ digraph cervical_dystonia_qsp {
     E_TRANS -> LEVSC [style=bold];
     SPROUT -> E_TRANS [label="+ partial, S-gated"];
     S_INTACT -> SPROUT [label="gates sprout release", style=dashed];
-    E_TRANS -> SPROUT [label="recovery → regression", style=dashed];
-    C_ACT -> GAMMA [label="intrafusal block", style=bold];
+    E_TRANS -> SPROUT [label="recovery → regression", style=dashed, arrowhead=tee];
+    C_ACT -> GAMMA [label="intrafusal block", style=bold, arrowhead=tee];
     GAMMA -> AFF_ABN [label="− (this is how a PERIPHERAL\ninjection reaches the CENTRE)",
-             style=bold, color="#8a2be2"];
+             style=bold, color="#8a2be2", arrowhead=tee];
 
     TORQUE -> TW_SEV [style=bold];
     TORQUE -> SUSTAIN;

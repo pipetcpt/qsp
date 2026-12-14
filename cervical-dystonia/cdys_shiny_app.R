@@ -30,10 +30,10 @@ library(shiny)
 library(mrgsolve)
 
 MODEL_FILE <- "cdys_mrgsolve_model.R"
-mod <- mread_cache("cdys", MODEL_FILE)
+mod <- mread_cache(MODEL_FILE)
 
 ## $ENV holds the scenario list and helpers defined in the model file.
-MENV <- if (exists("env_get", asNamespace("mrgsolve"))) mrgsolve::env_get(mod) else mod@envir
+MENV <- as.list(mod@envir)
 
 ## --- fixed reference values, matching the calibrated model -------------
 TW0        <- 42.94
@@ -51,6 +51,16 @@ PROD_NAMES <- c("incobotulinumtoxinA", "onabotulinumtoxinA",
 ANCHORS <- data.frame(week = c(4, 12), dTW = c(-10.5, -6.5))
 
 phi_of <- function(pattern, rho) rho * sum(W_DEFAULT[pattern > 0])
+
+## the clinical map evaluated at an arbitrary torque load L, so the bound can be
+## drawn as the moving line it actually is
+twfl_L <- function(L) {
+  L <- pmax(L, 0)
+  sev <- 35 * L^1.6 / (L^1.6 + 0.8347^1.6)
+  a <- 0.03 * L^1.5
+  pn <- a / (a + 0.03)
+  sev + 30 * 0.8 * (0.55 * sev / 35 + 0.45 * pn) + 20 * pn
+}
 
 tw_floor <- function(phi) {
   L <- pmax(1 - phi, 0)
@@ -129,7 +139,11 @@ ui <- fluidPage(
             p(strong("There is no drug parameter on the right-hand side."),
               "Not dose, not potency, not serotype, not dilution, not interval.",
               "φ is a property of the injection plan and of this patient's",
-              "anatomy. Try to beat the dashed line with the dose slider.")),
+              "anatomy. Try to beat the purple line with the dose slider."),
+            p("D_cen is on the right-hand side, so the bound MOVES: chronic",
+              "therapy lowers the central drive through the afferent route",
+              "(tab 8) and legitimately goes below the horizontal line, which",
+              "is only the floor at the untreated D_cen = 1.")),
           htmlOutput("boundtext"),
           plotOutput("boundplot", height = "380px"),
           h4("The ceiling as a function of φ"),
@@ -248,9 +262,9 @@ server <- function(input, output, session) {
     ev <- do.call(rbind, lapply(times, function(t0) {
       rbind(
         do.call(rbind, lapply(which(pat > 0), function(i)
-          data.frame(time = t0, cmt = cmtA[i],
+          data.frame(ID = 1, time = t0, cmt = cmtA[i],
                      amt = pat[i] * pr$unit_scale, evid = 1))),
-        data.frame(time = t0,
+        data.frame(ID = 1, time = t0,
                    cmt = if (pr$serotype == "A") "AGA" else "AGB",
                    amt = sum(pat) * pr$load, evid = 1))
     }))
@@ -316,20 +330,29 @@ server <- function(input, output, session) {
 
   output$boundplot <- renderPlot({
     d <- sim(); b <- simB()
-    fl <- tw_floor(phi_now())["total"]
-    yl <- range(c(d$TWSTRS_TOTAL, b$TWSTRS_TOTAL, fl, TW0)) + c(-2, 2)
+    ph <- phi_now()
+    fl <- tw_floor(ph)["total"]
+    ## The theorem is L(t) >= (1 - phi) * D_cen(t), with D_cen ON THE RIGHT.
+    ## The horizontal line evaluates it at the UNTREATED drive D_cen = 1, so it
+    ## is a bound on a single cycle only.  Chronic therapy lowers D_cen through
+    ## the afferent route (tab 8) and therefore goes BELOW it legitimately --
+    ## the realised bound is the moving line.
+    flt <- twfl_L((1 - ph) * d$DCEN)
+    yl <- range(c(d$TWSTRS_TOTAL, b$TWSTRS_TOTAL, fl, flt, TW0)) + c(-2, 2)
     plot(d$time, d$TWSTRS_TOTAL, type = "l", lwd = 2.5, col = "#2b6cb0",
          ylim = yl, xlab = "day", ylab = "TWSTRS total (0–85)",
-         main = "you cannot get below the dashed lines with any dose")
+         main = "no dose gets below the moving bound")
     lines(b$time, b$TWSTRS_TOTAL, lwd = 2, col = "#c05621", lty = 1)
+    lines(d$time, flt, col = "#8a2be2", lty = 2, lwd = 2)
     abline(h = TW0, col = "grey60", lty = 3)
     abline(h = fl, col = "#b7791f", lty = 2, lwd = 2)
     legend("topright", bty = "n", cex = 0.85,
            legend = c("this plan", "perfect blockade (the integrated bound)",
-                      "asymptotic floor (1−φ), held forever",
+                      "realised bound (1−φ)·D_cen(t)",
+                      "floor at the UNTREATED drive, D_cen = 1",
                       "untreated baseline"),
-           col = c("#2b6cb0", "#c05621", "#b7791f", "grey60"),
-           lty = c(1, 1, 2, 3), lwd = c(2.5, 2, 2, 1))
+           col = c("#2b6cb0", "#c05621", "#8a2be2", "#b7791f", "grey60"),
+           lty = c(1, 1, 2, 2, 3), lwd = c(2.5, 2, 2, 2, 1))
   })
 
   output$phicurve <- renderPlot({
@@ -510,6 +533,14 @@ server <- function(input, output, session) {
 
   output$dr <- renderPlot({
     r <- dr_data(); ph <- phi_now()
+    ## with an empty target list every dose is 0, and a log axis has no
+    ## finite range; say so instead of failing
+    if (!any(is.finite(r$dose) & r$dose > 0)) {
+      plot.new()
+      text(0.5, 0.5, "No muscle is on the target list:\nthere is no dose-response to draw.",
+           cex = 1.1)
+      return(invisible(NULL))
+    }
     par(mar = c(4, 4, 3, 4))
     plot(r$dose, r$nadir, type = "b", pch = 19, lwd = 2.5, col = "#2b6cb0",
          log = "x", xlab = "total dose (U, log scale)",
@@ -538,6 +569,10 @@ server <- function(input, output, session) {
 
   output$drlog <- renderPlot({
     r <- dr_data()
+    if (!any(is.finite(r$mult) & r$mult > 0)) {
+      plot.new(); text(0.5, 0.5, "No muscle is on the target list.", cex = 1.1)
+      return(invisible(NULL))
+    }
     par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
     plot(r$mult, r$duration, type = "b", pch = 19, log = "x", lwd = 2,
          col = "#2f855a", xlab = "dose multiple (log)", ylab = "duration (d)",
