@@ -1,0 +1,79 @@
+== 1. BUILD ==============================================================
+Building hdv_mrgsolve_model_R ... done.
+   compiled in 0.9 s, 34 compartments, 126 parameters
+
+== 2. UNTREATED BASELINE IS A STEADY STATE ================================
+   worst |relative d/dt| at t = 0 : 0.000e+00 per day
+   worst 2-year drift           : 8.179e-13 (IDH)
+   fibrosis progression         : 0.150 Ishak/year (lit. 0.15-0.25)
+
+== 3. BULEVIRTIDE EXPOSURE AND NTCP OCCUPANCY =============================
+    2 mg: mean C   1.75 nM | NTCP occupancy 0.623 | TBA x 3.13 (obs x3.2)
+   10 mg: mean C  30.16 nM | NTCP occupancy 0.890 | TBA x12.72 (obs x13.0)
+
+== 4. VIRTUAL POPULATION ==================================================
+   400 patients; baseline HDV RNA median 5.45 log10, ALT median 109 U/L,
+   HDAg+ hepatocytes median 10.1%, Ishak median 2.6
+   running arms ...
+
+== 5. ANCHORS =============================================================
+          id                                          endpoint observed model
+        BA-2                   total bile acid fold-rise, 2 mg     3.20  3.13
+       BA-10                  total bile acid fold-rise, 10 mg    13.00 12.72
+    M301-VR2                      virologic response, 2 mg (%)    71.00 70.25
+   M301-ALT2                       ALT normalisation, 2 mg (%)    51.00 53.75
+  M301-COMB2                       combined response, 2 mg (%)    45.00 38.00
+   M301-UND2                    undetectable HDV RNA, 2 mg (%)    12.00  8.25
+   M301-VR10                     virologic response, 10 mg (%)    76.00 91.00
+  M301-ALT10                      ALT normalisation, 10 mg (%)    56.00 53.75
+ M301-COMB10                      combined response, 10 mg (%)    48.00 50.00
+  M301-UND10                   undetectable HDV RNA, 10 mg (%)    20.00 24.25
+    M301-CVR              virologic response, no treatment (%)     4.00  0.00
+   M301-CALT               ALT normalisation, no treatment (%)    12.00  0.25
+  M301-CCOMB               combined response, no treatment (%)     2.00  0.00
+    M301-HBS           HBsAg fall >=1 log10 on bulevirtide (%)     0.00  0.00
+     M301-96                 combined response, 2 mg, wk96 (%)    55.00 55.50
+      HIDIT1 HDV RNA undetectable 24 wk post peg-IFN 48 wk (%)    27.00 17.75
+      HIDIT2 HDV RNA undetectable 24 wk post peg-IFN 96 wk (%)    31.00 91.00
+    MYR204-C  undetectable 24 wk after BLV 10 mg + peg-IFN (%)    45.00 64.00
+       LIMT1         HDV RNA response 24 wk post-treatment (%)    36.00 17.75
+     DLIVR-1              composite response wk48, LNF/RTV (%)    10.00 47.75
+     DLIVR-2    composite response wk48, LNF/RTV + peg-IFN (%)    19.00 54.25
+      NH-FIB       fibrosis progression untreated (Ishak/year)     0.20  0.15
+      NH-HCC              HCC incidence untreated, 5 years (%)     3.75  4.15
+   SHAPE-BLV                  week-1 slope on 2 mg (log10/day)       NA  0.00
+   SHAPE-IFN               week-1 slope on peg-IFN (log10/day)       NA -0.06
+ LNF-PARADOX     intracellular HDV RNA fold at wk48 on LNF/RTV       NA  1.52
+ verdict        kind
+     HIT CALIBRATION
+     HIT CALIBRATION
+     HIT CALIBRATION
+     HIT CALIBRATION
+     HIT    HELD-OUT
+     HIT    HELD-OUT
+    MISS    HELD-OUT
+     HIT    HELD-OUT
+     HIT    HELD-OUT
+     HIT    HELD-OUT
+     HIT    HELD-OUT
+    MISS    HELD-OUT
+     HIT    HELD-OUT
+     HIT    HELD-OUT
+     HIT    HELD-OUT
+     HIT    HELD-OUT
+    MISS    HELD-OUT
+    MISS    HELD-OUT
+    MISS    HELD-OUT
+    MISS    HELD-OUT
+    MISS    HELD-OUT
+     HIT    HELD-OUT
+     HIT    HELD-OUT
+    INFO        INFO
+    INFO        INFO
+    INFO        INFO
+
+   steady state: PASS
+   anchors hit : 16 / 23  (calibration 4/4, held-out 12/19)
+   misses:  M301-VR10, M301-CALT, HIDIT2, MYR204-C, LIMT1, DLIVR-1, DLIVR-2 
+
+   wrote hdv_validation_anchors.csv

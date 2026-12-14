@@ -18,7 +18,7 @@
 1. Yan H, Zhong G, Xu G, et al. **Sodium taurocholate cotransporting polypeptide is a functional receptor for human hepatitis B and D virus.** *eLife* 2012;1:e00049. — HDV/HBV 수용체가 NTCP(SLC10A1)임을 규명한 논문. 본 모델의 진입 항 전체가 여기에 근거합니다. [PMID 23150796](https://pubmed.ncbi.nlm.nih.gov/23150796/)
 2. Urban S, Neumann-Haefelin C, Lampertico P. **Hepatitis D virus in 2021: virology, immunology and new treatment approaches for a difficult-to-treat disease.** *Gut* 2021;70:1782-1794. — 진입·복제·조립·면역을 통합한 표준 리뷰. [PMID 34103404](https://pubmed.ncbi.nlm.nih.gov/34103404/)
 3. Mentha N, Clément S, Negro F, Alfaiate D. **A review on hepatitis D: From virology to new therapies.** *J Adv Res* 2019;17:3-15. [PMID 31193285](https://pubmed.ncbi.nlm.nih.gov/31193285/)
-4. Ni Y, Lempp FA, Mehrle S, et al. **Hepatitis B and D viruses exploit sodium taurocholate co-transporting polypeptide for species-specific entry into hepatocytes.** *Gastroenterology* 2014. — myrcludex B(불레비티드 전신)의 preS1 모방 기전. [PubMed 검색](https://pubmed.ncbi.nlm.nih.gov/?term=Ni+Lempp+hepatitis+B+D+sodium+taurocholate+species-specific+entry+hepatocytes)
+4. Ni Y, Lempp FA, Mehrle S, et al. **Hepatitis B and D viruses exploit sodium taurocholate co-transporting polypeptide for species-specific entry into hepatocytes.** *Gastroenterology* 2014. — myrcludex B(불레비티드 전신)의 preS1 모방 기전. [PMID 24361467](https://pubmed.ncbi.nlm.nih.gov/24361467/)
 
 ## 2. 세포내 복제, RNA 편집(ADAR1), L-HDAg
 
@@ -65,7 +65,7 @@
 33. Lampertico P, Anolli MP, Roulot D, Wedemeyer H. **Antiviral therapy for chronic hepatitis delta: new insights from clinical trials and real-life studies.** *Gut* 2025. — 실제 진료 코호트에서 장기 불레비티드 반응이 시간에 따라 계속 증가한다는 관찰. 모델이 고원(plateau)보다 완만한 지속 감소를 예측하는 근거. [PMID 39663120](https://pubmed.ncbi.nlm.nih.gov/39663120/)
 34. Sandmann L, et al. **Treatment response to bulevirtide is linked to amelioration of portal hypertension in patients with chronic hepatitis D.** *JHEP Rep* 2025. — 반응이 문맥압/혈소판으로 이어진다는 임상 근거(모델의 `PLT`·`Fib` 축). [PMID 41674894](https://pubmed.ncbi.nlm.nih.gov/41674894/)
 35. Zhu V, et al. **Evaluation of the drug-drug interaction potential of the novel hepatitis B and D virus entry inhibitor bulevirtide at OATP1B in healthy volunteers.** *Front Pharmacol* 2023;14:1128547. — 불레비티드가 OATP1B를 약하게만 억제한다는 데이터. 모델에서 담즙산 보조 흡수 경로 `r_oatp`를 별도 항으로 둔 근거. [PMID 37089922](https://pubmed.ncbi.nlm.nih.gov/37089922/)
-36. Bogomolov P, Alexandrov A, Voronkova N, et al. **Treatment of chronic hepatitis D with the entry inhibitor myrcludex B: First results of a phase Ib/IIa study.** *J Hepatol* 2016;65:490-498. — 최초의 개념 증명. [PubMed 검색](https://pubmed.ncbi.nlm.nih.gov/?term=Bogomolov+chronic+hepatitis+D+entry+inhibitor+myrcludex+B+phase+Ib%2FIIa)
+36. Bogomolov P, Alexandrov A, Voronkova N, et al. **Treatment of chronic hepatitis D with the entry inhibitor myrcludex B: First results of a phase Ib/IIa study.** *J Hepatol* 2016;65:490-498. — 최초의 개념 증명. [PMID 27132170](https://pubmed.ncbi.nlm.nih.gov/27132170/)
 37. Blank A, Meier K, Urban S, Haefeli WE, Blank A. **Clinical pharmacology of the HBV/HDV entry inhibitor myrcludex B / bulevirtide — pharmacokinetics and bile acid changes.** — 2 mg vs 10 mg에서 총담즙산 상승 폭. 모델 A1의 두 앵커. [PubMed 검색](https://pubmed.ncbi.nlm.nih.gov/?term=Blank+myrcludex+B+bulevirtide+pharmacokinetics+bile+acids)
 38. European Medicines Agency. **Hepcludex (bulevirtide) — EPAR product information.** — 2 mg SC 1일 1회 승인 용법, 용량 초비례적(more than dose-proportional) 노출. [EMA](https://www.ema.europa.eu/en/medicines/human/EPAR/hepcludex)
 
@@ -77,7 +77,7 @@
 42. Grabowski J, Yurdaydìn C, Zachou K, et al. **Hepatitis D virus-specific cytokine responses in patients with chronic hepatitis delta before and during interferon alfa-treatment.** *Liver Int* 2011;31:1395-1405. — IFN 치료 중 HDV 특이 면역반응의 변화. 모델의 탈진 회복 항. [PMID 21762356](https://pubmed.ncbi.nlm.nih.gov/21762356/)
 43. Mederacke I, Yurdaydin C, Grosshennig A, et al. **Renal function during treatment with adefovir plus peginterferon alfa-2a vs either drug alone in hepatitis B/D co-infection.** *J Viral Hepat* 2012;19:387-395. [PMID 22571900](https://pubmed.ncbi.nlm.nih.gov/22571900/)
 44. Mederacke I, Bremer B, Heidrich B, et al. **Anti-HDV immunoglobulin M testing in hepatitis delta revisited: correlations with disease activity and response to pegylated interferon-alpha2a treatment.** *Antivir Ther* 2012;17:305-312. — 모델의 anti-HD IgM 활성 지표. [PMID 22293066](https://pubmed.ncbi.nlm.nih.gov/22293066/)
-45. Wedemeyer H, Yurdaydin C, Hardtke S, et al. **Peginterferon alfa-2a plus tenofovir disoproxil fumarate for hepatitis D (HIDIT-II): a randomised, placebo-controlled, phase 2 trial.** *Lancet Infect Dis* 2019;19:275-286. — **HIDIT-2.** 96주로 늘려도 치료 종료 후 반응은 크게 개선되지 않음. [PubMed 검색](https://pubmed.ncbi.nlm.nih.gov/?term=HIDIT-II+peginterferon+alfa-2a+tenofovir+hepatitis+D+randomised)
+45. Wedemeyer H, Yurdaydin C, Hardtke S, et al. **Peginterferon alfa-2a plus tenofovir disoproxil fumarate for hepatitis D (HIDIT-II): a randomised, placebo-controlled, phase 2 trial.** *Lancet Infect Dis* 2019;19:275-286. — **HIDIT-2.** 96주로 늘려도 치료 종료 후 반응은 크게 개선되지 않음. [PMID 30833068](https://pubmed.ncbi.nlm.nih.gov/30833068/)
 
 ## 8. 로나파닙 / 리토나비르
 
@@ -98,11 +98,11 @@
 57. Degasperi E, Anolli MP, Lampertico P, et al. **Hepatitis D Virus Infection: Pathophysiology, Epidemiology and Treatment. Report From the Third Delta Cure Meeting 2024.** *Liver Int* 2025. — 최신 개발 파이프라인 요약(siRNA, NAP, HBsAg 표적). [PMID 40540405](https://pubmed.ncbi.nlm.nih.gov/40540405/)
 58. Rizzetto M. **Chronic Hepatitis D; at a Standstill?** *Dig Dis* 2016;34:303-307. — HDV를 처음 기술한 저자의 관점. [PMID 27170382](https://pubmed.ncbi.nlm.nih.gov/27170382/)
 59. Abbas Z, Abbas M. **Management of hepatitis delta: Need for novel therapeutic options.** *World J Gastroenterol* 2015;21:9461-9465. [PMID 26327754](https://pubmed.ncbi.nlm.nih.gov/26327754/)
-60. Alfaiate D, Clément S, Gomes D, Goossens N, Negro F. **Chronic hepatitis D and hepatocellular carcinoma: A systematic review and meta-analysis of observational studies.** *J Hepatol* 2020;73:533-539. — HDV의 HCC 위험 증가. 모델 `bF_hcc`·`bV_hcc`의 근거. [PubMed 검색](https://pubmed.ncbi.nlm.nih.gov/?term=Alfaiate+chronic+hepatitis+D+hepatocellular+carcinoma+systematic+review+meta-analysis)
+60. Alfaiate D, Clément S, Gomes D, Goossens N, Negro F. **Chronic hepatitis D and hepatocellular carcinoma: A systematic review and meta-analysis of observational studies.** *J Hepatol* 2020;73:533-539. — HDV의 HCC 위험 증가. 모델 `bF_hcc`·`bV_hcc`의 근거. [PMID 32151618](https://pubmed.ncbi.nlm.nih.gov/32151618/)
 
 ## 10. HBsAg 표적 치료 (외피 공급 차단)
 
-61. Bazinet M, Pântea V, Cebotarescu V, et al. **Safety and efficacy of REP 2139 and pegylated interferon alfa-2a for treatment-naive patients with chronic hepatitis B virus and hepatitis D virus co-infection (REP 301 and REP 301-LTF).** *Lancet Gastroenterol Hepatol* 2017. — 핵산 폴리머(NAP)로 HBsAg를 낮추는 전략. [PubMed 검색](https://pubmed.ncbi.nlm.nih.gov/?term=Bazinet+REP+2139+pegylated+interferon+hepatitis+B+D+co-infection+REP+301)
+61. Bazinet M, Pântea V, Cebotarescu V, et al. **Safety and efficacy of REP 2139 and pegylated interferon alfa-2a for treatment-naive patients with chronic hepatitis B virus and hepatitis D virus co-infection (REP 301 and REP 301-LTF).** *Lancet Gastroenterol Hepatol* 2017. — 핵산 폴리머(NAP)로 HBsAg를 낮추는 전략. [PMID 28964701](https://pubmed.ncbi.nlm.nih.gov/28964701/)
 62. **Elebsiran (VIR-2218) / bepirovirsen 등 HBsAg 표적제제의 HDV 적용.** — siRNA·ASO로 HBsAg를 낮추어 HDV 외피 공급을 끊는 접근. 본 모델 A9의 `siRNA` arm. [PubMed 검색](https://pubmed.ncbi.nlm.nih.gov/?term=elebsiran+OR+VIR-2218+OR+bepirovirsen+hepatitis+delta+HBsAg)
 
 ---

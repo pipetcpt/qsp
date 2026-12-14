@@ -128,18 +128,27 @@ MWBLV   : 5398.9  : bulevirtide molecular weight (Da)
 KABLV   : 20.0    : SC absorption rate constant (1/day)
 FBLV    : 0.85    : SC bioavailability (-)
 VCBLV   : 8.0     : central volume (L)
-CLBLV   : 90.0    : linear clearance (L/day)
+// v1.1: CLBLV is FITTED with the two bile-acid anchors (t1/2 ~6.7 h).  v1's
+// 90 L/day (t1/2 1.5 h) leaves the drug absent for most of the dosing
+// interval, and then NO (KDNTCP, ROATP) pair reaches x3.2 and x13.0 at once.
+CLBLV   : 20.0    : linear clearance (L/day), v1.1 fitted
 VMBLV   : 300.0   : saturable target-mediated clearance Vmax (nmol/day)
 KMBLV   : 1.5     : saturable clearance Km (nM)
 KOUTLIV : 2.0     : degradation of internalised drug (1/day)
-KDNTCP  : 0.700652 : FITTED NTCP dissociation constant (nM)
+KDNTCP  : 2.944   : FITTED NTCP dissociation constant (nM), v1.1
+KOFFN   : 1.0     : FITTED NTCP off-rate (1/day), residence time 1/KOFFN
+// v1.1: NTCP occupancy is a STATE, not an instantaneous equilibrium with the
+// plasma concentration.  With a plasma half-life of ~1.5 h and once-daily
+// dosing an instantaneous equilibrium leaves the receptor free for most of the
+// day, and the model then misses BOTH published bile-acid anchors (v1 gave
+// x1.39 and x1.73 against the observed x3.2 and x13.0).  A slow off-rate is
+// also what lets a peptide with a short plasma half-life be dosed once daily.
 OCCFIX  : -1.0    : if >=0, override occupancy (use 1.0 for a perfect blocker)
 
 // ------------------------------------------------ bile acids = occupancy read-out
 TBA0    : 5.0     : baseline total serum bile acids (umol/L)
 CLNTCPB : 1.0     : NTCP-mediated bile acid uptake clearance (1/day, normalised)
-ROATP   : 0.0333097 : FITTED OATP1B residual uptake capacity, CL_OATP/CL_NTCP (-)
-INBA    : 5.16655 : bile acid synthesis + ileal return (umol/L/day)
+ROATP   : 0.01150 : FITTED OATP1B residual uptake capacity, CL_OATP/CL_NTCP (-)
 
 // ------------------------------------------------------- peg-interferon alfa/lambda
 KAIFN   : 1.44    : SC absorption rate constant (1/day)
@@ -155,7 +164,6 @@ KDSOCS  : 0.5     : SOCS1 loss rate constant (1/day)
 KSSOCS  : 1.0     : SOCS1 level that halves ISG production (-)
 STIMEND : 0.25    : maximal endogenous MDA5-driven ISG drive (-)
 KENDO   : 0.05    : infected fraction giving half the endogenous drive (-)
-ISG0    : 0.145497 : endogenous ISG tone at baseline; ZERO of all drug effect
 EMAXREP : 0.75    : max block of intracellular HDV replication (-)
 EC50REP : 0.25    : replication block EC50 on the ISG increment (-)
 EMAXPRD : 0.90    : max block of virion PRODUCTION/export; makes the first phase
@@ -199,58 +207,46 @@ DINN    : 0.0040  : innate (non-CTL) loss of infected cells (1/day)
 DIMM    : 0.02636 : FITTED baseline immune killing of infected cells (1/day)
 KCURE   : 0.0020  : non-cytolytic intracellular HDV clearance (1/day)
 PHINT   : 0.50    : NTCP-DEPENDENT fraction of cell-to-cell spread (-)
-LOCREN  : 0.999   : regeneration locality within HBsAg+ / HBsAg- classes (-)
-BETAD   : 1.73924e-08 : HDV de-novo infection rate constant (mL/IU/day)
 BETAB   : 2.0e-09 : HBV de-novo infection rate constant (mL/IU/day)
-KCC     : 0.0137499 : cell-to-cell spread rate constant (1/day)
 GAMMAX  : 0.15    : killing gain per unit of REVERSED exhaustion (-)
 NHEP    : 2.0e11  : hepatocytes in an adult liver (-)
 
 // --------------------------------------- intracellular replication / assembly
-ALPHAR  : 2.816   : rolling-circle replication rate constant (1/day)
+// (ALPHAR, KEX, CONVSER, MUS, MUL, MULP, MUCCC, KCC, BETAD, LOCREN, KHBS, KHBV,
+//  AE, DX, KAPPAF, KALT, AH, INBA and ISG0 were PARAMETERS in v1, carrying the
+//  values Python had back-solved for one median patient.  In v1.1 they are
+//  computed in $MAIN from the baseline targets, so they can no longer disagree
+//  with the patient actually being simulated.)
 RMAX    : 6000.0  : intracellular HDV RNA carrying capacity (copies/cell)
 MUR     : 0.30    : intracellular HDV RNA turnover (1/day)
 KSS     : 100.0   : S-HDAg support of replication (a.u.)
 KIL     : 3000.0  : L-HDAg trans-dominant repression constant (a.u.)
 KTL     : 1.00    : HDAg translation scale (1/day)
 FEDIT0  : 0.25    : baseline amber/W editing fraction (-)
-MUS     : 1.50    : S-HDAg turnover (1/day)
 KPREN   : 2.00    : farnesylation of L-HDAg (1/day)
-MUL     : 0.50    : unprenylated L-HDAg turnover (1/day)
-MULP    : 1.50    : prenylated L-HDAg turnover (1/day)
-KEX     : 2.57142 : per-cell export rate constant (1/day)
 KPLP    : 400.0   : prenyl-L-HDAg half-saturation for envelopment (a.u.)
 KSENV   : 3034.0  : serum HBsAg half-saturation for envelopment (IU/mL)
-CONVSER : 644.168 : copies/cell/day -> IU/mL/day conversion (-)
 CD      : 0.55    : serum HDV RNA clearance (1/day), t1/2 ~ 30 h
 
 // ------------------------------------------------ HBV side = envelope factory
 CCCMAX  : 20.0    : cccDNA carrying capacity (copies/cell)
 RCCC    : 0.050   : cccDNA replenishment rate constant (1/day)
-MUCCC   : 0.025   : cccDNA loss rate constant (1/day)
-KHBS    : 550.624 : HBsAg production rate constant (IU/mL/day per cccDNA)
 CS      : 0.35    : serum HBsAg clearance (1/day), t1/2 ~ 2 d
-KHBV    : 26.6667 : HBV DNA production rate constant (IU/mL/day per cccDNA)
 CB      : 0.60    : serum HBV DNA clearance (1/day)
 KSUP    : 0.10    : HDV suppression of HBV replication (-)
 EPSNUC  : 0.999   : NUC block of HBV DNA production (-)
 NUC     : 1.0     : 1 = on a nucleos(t)ide analogue, 0 = off
 
 // ---------------------------------------------------------------- immunity
-AE      : 0.060   : effector production rate constant (a.u./day)
 KEHALF  : 0.020   : infected fraction giving half effector drive (-)
 DE      : 0.050   : effector loss rate constant (1/day)
 AX      : 0.030   : exhaustion accumulation rate constant (1/day)
 KXHALF  : 0.0005  : infected fraction giving half exhaustion drive (-)
-DX      : 0.0199005 : exhaustion reversal rate constant (1/day)
 
 // -------------------------------------------- injury, fibrosis, organ, outcome
-KAPPAF  : 1.05144 : injury per unit ENTRY flux -- the ALT/RNA decoupling term
 ALTBASE : 42.0    : FITTED median NON-HDV component of ALT (U/L)
 KELALT  : 0.35    : ALT elimination rate constant (1/day), t1/2 ~ 47 h
-KALT    : 4703.56 : ALT gain per unit killing flux (U/L per fraction/day)
 ULNALT  : 40.0    : ALT upper limit of normal used by the trials (U/L)
-AH      : 0.00595041 : stellate cell activation rate constant (1/day)
 DH      : 0.020   : stellate cell deactivation rate constant (1/day)
 ALTREF  : 40.0    : ALT reference for stellate activation (U/L)
 KF      : 0.001795 : fibrogenesis rate constant (Ishak/day)
@@ -267,11 +263,40 @@ H0HCC   : 1.36986e-05 : HCC hazard at Ishak 2 (1/day)
 BFHCC   : 0.4302  : HCC log-hazard per Ishak stage (-)
 BVHCC   : 0.15    : HCC log-hazard per log10 HDV RNA (-)
 
+// ----------------------------------- v1.1: OBSERVED BASELINE TARGETS
+// The untreated chronic state is an INPUT; every parameter that can be pinned
+// by requiring d/dt = 0 there is now pinned that way in $MAIN (the back-solve
+// that v1 ran only in Python and then hard-coded for one median patient).
+// Because the back-solve runs inside the model, a virtual population built by
+// perturbing DIMM / DHEP / KCURE / baselines is a population of EXACT steady
+// states, which v1's R file could not represent.
+TGT     : 0.55    : target HBsAg-negative hepatocyte fraction (-)
+TGIB    : 0.35    : target HBsAg+ HDV-negative fraction (-)
+TGID    : 0.10    : target HDAg+ (infected) hepatocyte fraction (-)
+TGRG    : 3000.0  : target intracellular HDV RNA (copies/cell)
+TGSAG   : 1500.0  : target S-HDAg (a.u./cell)
+TGLAG   : 300.0   : target unprenylated L-HDAg (a.u./cell)
+TGLAGP  : 400.0   : target prenylated L-HDAg (a.u./cell)
+TGVD    : 316228.0 : target serum HDV RNA (IU/mL)
+TGCCC   : 10.0    : target cccDNA per HBsAg+ cell (copies/cell)
+TGS     : 7079.46 : target serum HBsAg (IU/mL)
+TGVB    : 100.0   : target serum HBV DNA on a NUC (IU/mL)
+TGE     : 1.0     : target effector activity (a.u.)
+TGEX    : 0.60    : target exhaustion level (-)
+TGALT   : 110.0   : target serum ALT (U/L)
+TGHSCA  : 0.45    : target activated stellate fraction (-)
+TGFIB   : 2.0     : target fibrosis stage (Ishak)
+FRACEXP : 0.75    : share of intracellular HDV RNA drain that is EXPORT (-)
+FRACCC  : 0.20    : share of baseline infected-cell inflow that is cell-to-cell
+FRACFRS : 0.40    : share of baseline ALT injury from FRESH infection (-)
+DHBSYR  : 0.0     : observed spontaneous HBsAg decline (log10 IU/mL per year)
+
 $CMT @annotated
 // ---- drug PK / PD (13) ----
 ASC     : bulevirtide SC depot (nmol)
 ACEN    : bulevirtide central (nmol)
 ALIV    : bulevirtide internalised hepatic pool (nmol)
+RNTCP   : fraction of hepatic NTCP occupied by bulevirtide (-)
 ISC     : peg-IFN SC depot (ug)
 ICEN    : peg-IFN central (ug)
 ISG     : interferon-stimulated-gene activity (-)
@@ -285,7 +310,7 @@ QEFF    : siRNA hepatic effect site (a.u.)
 // ---- hepatocyte pools (3) ----
 T       : HBsAg-negative hepatocytes (fraction)
 IB      : HBsAg+ HDV-negative hepatocytes, the ENVELOPE DONOR pool (fraction)
-ID      : HBsAg+ HDV+ hepatocytes, productively co-infected (fraction)
+IDH      : HBsAg+ HDV+ hepatocytes, productively co-infected (fraction)
 // ---- intracellular HDV (4) ----
 RG      : intracellular HDV genomic RNA (copies/cell)
 SAG     : S-HDAg (a.u./cell)
@@ -308,29 +333,117 @@ NEU     : neutrophils (10^9/L)
 TBA     : total serum bile acids (umol/L)
 CH      : cumulative HCC hazard (-)
 
+$GLOBAL
+// Back-solved at every run start in $MAIN; used in $ODE.  Names begin with bs_
+// so that nothing here can be confused with a parameter the user can set.
+double bs_INBA, bs_KHBS, bs_KHBV, bs_KEX, bs_CONVSER, bs_ALPHAR;
+double bs_MUS, bs_MUL, bs_MULP, bs_MUCCC, bs_AE, bs_DX, bs_LOCREN;
+double bs_KCC, bs_BETAD, bs_KAPPAF, bs_KALT, bs_AH, bs_ISG0, bs_ALTBASE;
+// the three fluxes that maintain the infected pool, reported every step
+double FENTR, FCCS, FDIVS;
+
 $MAIN
-// ---- baseline hepatocyte pools and the observed chronic steady state -------
-T_0    = 0.55;
-IB_0   = 0.35;
-ID_0   = 0.10;
-RG_0   = 3000.0;
-SAG_0  = 1500.0;
-LAG_0  = 300.0;
-LAGP_0 = 400.0;
-VD_0   = 316228.0;      // 10^5.5 IU/mL
-CCC_0  = 10.0;
-SSER_0 = 7079.46;       // 10^3.85 IU/mL
-VB_0   = 100.0;
-EC_0   = 1.0;
-EXH_0  = 0.60;
-ALT_0  = 110.0;
-HSCA_0 = 0.45;
-FIB_0  = 2.0;
-PLT_0  = PLT0 * (1.0 - GPLT * 2.0 / 6.0);
+// ===========================================================================
+//  v1.1 BACK-SOLVE.  Every parameter that can be pinned by requiring d/dt = 0
+//  at the OBSERVED untreated chronic state is pinned here, so the untreated
+//  arm is a steady state BY CONSTRUCTION for THIS patient's parameters -- not
+//  only for the one median patient whose back-solved values v1 hard-coded.
+// ===========================================================================
+// ---- endogenous ISG tone: solves ISG*(1+ISG) = stim with SOCS_ss = ISG ----
+double stim0 = STIMEND * TGID / (TGID + KENDO);
+if (stim0 > 1.0) stim0 = 1.0;
+bs_ISG0 = (-1.0 + sqrt(1.0 + 4.0 * stim0)) / 2.0;
+
+// ---- bile acids ------------------------------------------------------------
+bs_INBA = CLNTCPB * (1.0 + ROATP) * TBA0;
+
+// ---- HBsAg / HBV DNA production -------------------------------------------
+double Hb0 = TGIB + TGID;
+bs_KHBS = CS * TGS / (TGCCC * Hb0);
+double sup0 = 1.0 / (1.0 + TGID / KSUP);
+double nucf0 = (NUC > 0.5) ? (1.0 - EPSNUC) : 1.0;
+bs_KHBV = CB * TGVB / (TGCCC * Hb0 * sup0 * nucf0);
+
+// ---- envelopment / export / replication ------------------------------------
+double gLP0  = TGLAGP / (TGLAGP + KPLP);
+double gS0   = TGS / (TGS + KSENV);
+double drain = MUR * TGRG;
+double ex0   = FRACEXP * drain / (1.0 - FRACEXP);
+bs_KEX     = ex0 / (TGRG * gLP0 * gS0);
+bs_CONVSER = CD * TGVD / (ex0 * TGID);
+double gsup0 = TGSAG / (TGSAG + KSS);
+double grep0 = 1.0 / (1.0 + TGLAG / KIL);
+bs_ALPHAR  = (drain + ex0) / (TGRG * (1.0 - TGRG / RMAX) * gsup0 * grep0);
+bs_MUS     = KTL * TGRG * (1.0 - FEDIT0) / TGSAG;
+bs_MUL     = KTL * TGRG * FEDIT0 / TGLAG - KPREN;
+bs_MULP    = KPREN * TGLAG / TGLAGP;
+bs_MUCCC   = RCCC * (1.0 - TGCCC / CCCMAX);
+
+// ---- immunity --------------------------------------------------------------
+bs_AE = DE * TGE / (TGID / (TGID + KEHALF));
+bs_DX = AX * (TGID / (TGID + KXHALF)) * (1.0 - TGEX) / TGEX;
+
+// ---- the three maintenance fluxes and the regeneration locality ------------
+double dthT0  = DHEP;
+double dthIb0 = DHEP + DHBV;
+double dthId0 = DHEP + DINN + DIMM;          // fx = 1 at baseline by design
+double N0  = TGT + TGIB + TGID;
+double H0  = dthIb0 * TGIB + dthId0 * TGID;  // deaths in the HBsAg+ class
+double Dt0 = dthT0 * TGT;
+double h0  = Hb0 / N0;
+double tgdHb = DHBSYR * log(10.0) / 365.0 * Hb0;
+// v1.1: the HBsAg+ pool also GAINS cells by de-novo HBV infection of T cells
+// (Fhbv).  v1 left that flux out of the locality back-solve, so T and IB
+// exchanged cells at ~3.5e-6/day and the untreated arm drifted -2.5% in HDV
+// RNA over two years.  With Fhbv carried here, d(T)/dt = d(IB+IDH)/dt = 0.
+double Fhbv0 = BETAB * TGVB * TGT;
+double den0  = (Dt0 + H0) * h0 - H0;
+double oml   = (fabs(den0) > 1e-15) ? (tgdHb - Fhbv0) / den0 : 0.05;
+// v1.1: the lower clip was 0.001 in v1 and was ACTIVE at the default
+// baseline (the balance needs 5.4e-5), which is what left the T <-> IB
+// exchange above.  It is now only a non-negativity guard.
+if (oml > 0.999) oml = 0.999;
+if (oml < 0.0) oml = 0.0;
+bs_LOCREN = 1.0 - oml;
+double poolR0  = oml * (Dt0 + H0);
+double renIdpc = (1.0 - oml) * H0 / Hb0 + poolR0 / N0;   // per-capita division
+double need    = dthId0 + KCURE - renIdpc;               // per-capita inflow
+if (need < 1e-6) need = 1e-6;
+bs_KCC   = FRACCC * need / TGIB;
+bs_BETAD = (1.0 - FRACCC) * need * TGID / (TGVD * TGIB);
+
+// ---- injury ----------------------------------------------------------------
+double killc0 = (DINN + DIMM) * TGID;
+double fresh0 = FRACFRS / (1.0 - FRACFRS) * killc0;
+double entry0 = (1.0 - FRACCC) * need * TGID;
+bs_KAPPAF  = fresh0 / entry0;
+bs_ALTBASE = (ALTBASE < 0.80 * TGALT) ? ALTBASE : 0.80 * TGALT;
+bs_KALT    = KELALT * (TGALT - bs_ALTBASE) / (killc0 + fresh0);
+bs_AH      = DH * TGHSCA / ((TGALT / ALTREF) * (1.0 - TGHSCA));
+
+// ---- initial conditions = the observed chronic state ------------------------
+T_0    = TGT;
+IB_0   = TGIB;
+IDH_0  = TGID;
+RG_0   = TGRG;
+SAG_0  = TGSAG;
+LAG_0  = TGLAG;
+LAGP_0 = TGLAGP;
+VD_0   = TGVD;
+CCC_0  = TGCCC;
+SSER_0 = TGS;
+VB_0   = TGVB;
+EC_0   = TGE;
+EXH_0  = TGEX;
+ALT_0  = TGALT;
+HSCA_0 = TGHSCA;
+FIB_0  = TGFIB;
+PLT_0  = PLT0 * (1.0 - GPLT * TGFIB / 6.0);
 NEU_0  = NEU0;
 TBA_0  = TBA0;
-ISG_0  = ISG0;
-SOCS_0 = ISG0;
+RNTCP_0 = 0.0;
+ISG_0  = bs_ISG0;
+SOCS_0 = bs_ISG0;
 
 $ODE
 // ===========================================================================
@@ -348,7 +461,12 @@ dxdt_ASC  = -KABLV * ASC;
 dxdt_ACEN = FBLV * KABLV * ASC - CLBLV * Cblv - upt;
 dxdt_ALIV = upt - KOUTLIV * ALIV;
 
-double OCC = Cblv / (Cblv + KDNTCP);
+// Target engagement is a STATE with its own kinetics (v1.1).  kon is written
+// as KOFFN / KDNTCP so that the equilibrium of this ODE is exactly the
+// Hill-1 occupancy curve KDNTCP describes; what the ODE adds is the TIME the
+// receptor needs to let go of the drug between daily doses.
+dxdt_RNTCP = (KOFFN / KDNTCP) * Cblv * (1.0 - RNTCP) - KOFFN * RNTCP;
+double OCC = RNTCP; if (OCC < 0.0) OCC = 0.0; if (OCC > 1.0) OCC = 1.0;
 if (OCCFIX >= 0.0) OCC = OCCFIX;      // hypothetical perfect entry blocker
 
 // ===========================================================================
@@ -365,12 +483,12 @@ dxdt_ICEN = FIFN * KAIFN * ISC - CLIFN * Cifn;
 
 double stimD = (Cifn > 0.0)
   ? pow(Cifn, HIFN) / (pow(Cifn, HIFN) + pow(EC50IFN, HIFN)) : 0.0;
-double stimE = STIMEND * ID / (ID + KENDO);
+double stimE = STIMEND * IDH / (IDH + KENDO);
 double stim  = stimD + stimE; if (stim > 1.0) stim = 1.0;
 dxdt_ISG  = KINISG * stim / (1.0 + SOCS / KSSOCS) - KOUTISG * ISG;
 dxdt_SOCS = KASOCS * ISG - KDSOCS * SOCS;
 
-double dis     = ISG - ISG0; if (dis < 0.0) dis = 0.0;   // the drug increment
+double dis     = ISG - bs_ISG0; if (dis < 0.0) dis = 0.0;   // the drug increment
 double epsRep  = EMAXREP * dis / (EC50REP + dis);
 double epsProd = EMAXPRD * dis / (EC50PRD + dis);        // -> the first phase
 double dltIfn  = DMAXIFN * dis / (EC50DIF + dis);        // -> durability
@@ -412,13 +530,13 @@ double grepr = 1.0 / (1.0 + LAG / KIL);
 double gLP   = LAGP / (LAGP + KPLP);
 double gS    = SSER / (SSER + KSENV);
 double grow  = 1.0 - RG / RMAX; if (grow < 0.0) grow = 0.0;
-double expo  = KEX * RG * gLP * gS * (1.0 - IFT) * (1.0 - epsProd);
+double expo  = bs_KEX * RG * gLP * gS * (1.0 - IFT) * (1.0 - epsProd);
 
-dxdt_RG   = ALPHAR * RG * grow * gsupp * grepr * (1.0 - epsRep)
+dxdt_RG   = bs_ALPHAR * RG * grow * gsupp * grepr * (1.0 - epsRep)
             - MUR * RG - expo;
-dxdt_SAG  = KTL * RG * (1.0 - fEdit) - MUS * SAG;
-dxdt_LAG  = KTL * RG * fEdit - KPREN * (1.0 - IFT) * LAG - MUL * LAG;
-dxdt_LAGP = KPREN * (1.0 - IFT) * LAG - MULP * LAGP;
+dxdt_SAG  = KTL * RG * (1.0 - fEdit) - bs_MUS * SAG;
+dxdt_LAG  = KTL * RG * fEdit - KPREN * (1.0 - IFT) * LAG - bs_MUL * LAG;
+dxdt_LAGP = KPREN * (1.0 - IFT) * LAG - bs_MULP * LAGP;
 
 // ===========================================================================
 //  6.  HEPATOCYTE POOLS -- the three maintenance fluxes and the FLOOR
@@ -435,11 +553,11 @@ dxdt_LAGP = KPREN * (1.0 - IFT) * LAG - MULP * LAGP;
 //      by hepatocyte turnover.  Without it the whole HBsAg+ compartment drains
 //      within a year, which patients plainly do not do.
 // ===========================================================================
-double N  = T + IB + ID;   if (N  < 1e-9)  N  = 1e-9;
-double Hb = IB + ID;       if (Hb < 1e-12) Hb = 1e-12;
+double N  = T + IB + IDH;   if (N  < 1e-9)  N  = 1e-9;
+double Hb = IB + IDH;       if (Hb < 1e-12) Hb = 1e-12;
 
-double Fentry = BETAD * VD * IB * (1.0 - OCC);
-double Fcc    = KCC * ID * IB * (1.0 - PHINT * OCC);
+double Fentry = bs_BETAD * VD * IB * (1.0 - OCC);
+double Fcc    = bs_KCC * IDH * IB * (1.0 - PHINT * OCC);
 double Fhbv   = BETAB * VB * T * (1.0 - OCC);
 
 // exhaustion REVERSED below baseline is what keeps killing capacity up after
@@ -447,30 +565,33 @@ double Fhbv   = BETAB * VB * T * (1.0 - OCC);
 double revx = (0.60 - EXH) / 0.60; if (revx < 0.0) revx = 0.0;
 double fx   = 1.0 + GAMMAX * revx;
 
+FENTR = Fentry; FCCS = Fcc;        // reported in $TABLE (v1.1)
+
 double dthT  = DHEP;
 double dthIb = DHEP + DHBV;
 double dthId = DHEP + DINN + DIMM * fx + dltIfn;
 
-double Hd    = dthIb * IB + dthId * ID;      // deaths in the HBsAg+ class
+double Hd    = dthIb * IB + dthId * IDH;      // deaths in the HBsAg+ class
 double Dt    = dthT * T;                     // deaths in the HBsAg- class
-double poolR = (1.0 - LOCREN) * (Dt + Hd);
-double renT  = LOCREN * Dt + poolR * T  / N;
-double renIb = LOCREN * Hd * IB / Hb + poolR * IB / N;
-double renId = LOCREN * Hd * ID / Hb + poolR * ID / N;   // (D) UNBLOCKABLE
+double poolR = (1.0 - bs_LOCREN) * (Dt + Hd);
+double renT  = bs_LOCREN * Dt + poolR * T  / N;
+double renIb = bs_LOCREN * Hd * IB / Hb + poolR * IB / N;
+double renId = bs_LOCREN * Hd * IDH / Hb + poolR * IDH / N;   // (D) UNBLOCKABLE
+FDIVS = renId;
 
 dxdt_T  = renT  - dthT  * T  - Fhbv;
-dxdt_IB = renIb - dthIb * IB + Fhbv - Fentry - Fcc + kCure * ID;
-dxdt_ID = renId - dthId * ID         + Fentry + Fcc - kCure * ID;
+dxdt_IB = renIb - dthIb * IB + Fhbv - Fentry - Fcc + kCure * IDH;
+dxdt_IDH = renId - dthId * IDH         + Fentry + Fcc - kCure * IDH;
 
 // ===========================================================================
 //  7.  SERUM VIROLOGY
 // ===========================================================================
-dxdt_VD   = CONVSER * expo * ID - CD * VD;
+dxdt_VD   = bs_CONVSER * expo * IDH - CD * VD;
 double cgrow = 1.0 - CCC / CCCMAX; if (cgrow < 0.0) cgrow = 0.0;
-dxdt_CCC  = RCCC * CCC * cgrow - MUCCC * CCC * (1.0 + 0.6 * dis);
-dxdt_SSER = KHBS * CCC * Hb * (1.0 - epsS) * (1.0 - epsHbs) - CS * SSER;
+dxdt_CCC  = RCCC * CCC * cgrow - bs_MUCCC * CCC * (1.0 + 0.6 * dis);
+dxdt_SSER = bs_KHBS * CCC * Hb * (1.0 - epsS) * (1.0 - epsHbs) - CS * SSER;
 double nucf = (NUC > 0.5) ? (1.0 - EPSNUC) : 1.0;
-dxdt_VB   = KHBV * CCC * Hb * nucf / (1.0 + ID / KSUP) - CB * VB;
+dxdt_VB   = bs_KHBV * CCC * Hb * nucf / (1.0 + IDH / KSUP) - CB * VB;
 
 // ===========================================================================
 //  8.  IMMUNITY.  EC and EXH are reported biomarkers; only the REVERSAL of
@@ -480,9 +601,9 @@ dxdt_VB   = KHBV * CCC * Hb * nucf / (1.0 + ID / KSUP) - CB * VB;
 //      interferon reverses exhaustion, an entry inhibitor does not, even
 //      though both lower antigen.
 // ===========================================================================
-dxdt_EC  = AE * (ID / (ID + KEHALF)) * (1.0 + BIFNE * dis) - DE * EC;
-dxdt_EXH = AX * (ID / (ID + KXHALF)) * (1.0 - EXH)
-           - DX * EXH * (1.0 + CIFNX * dis);
+dxdt_EC  = bs_AE * (IDH / (IDH + KEHALF)) * (1.0 + BIFNE * dis) - DE * EC;
+dxdt_EXH = AX * (IDH / (IDH + KXHALF)) * (1.0 - EXH)
+           - bs_DX * EXH * (1.0 + CIFNX * dis);
 
 // ===========================================================================
 //  9.  INJURY -> FIBROSIS -> OUTCOME
@@ -493,11 +614,11 @@ dxdt_EXH = AX * (ID / (ID + KXHALF)) * (1.0 - EXH)
 //      in virologic non-responders, and it is a HYPOTHESIS: the falsifier is
 //      in hdv_model_report.txt A13.
 // ===========================================================================
-double kill = (DINN + DIMM * fx + dltIfn) * ID + KAPPAF * Fentry;
+double kill = (DINN + DIMM * fx + dltIfn) * IDH + bs_KAPPAF * Fentry;
 double altTox = (LAMBDA > 0.5) ? ALTTOXL * dis : 0.0;
-dxdt_ALT = KALT * kill + KELALT * ALTBASE + altTox - KELALT * ALT;
+dxdt_ALT = bs_KALT * kill + KELALT * bs_ALTBASE + altTox - KELALT * ALT;
 
-dxdt_HSCA = AH * (ALT / ALTREF) * (1.0 - HSCA) - DH * HSCA;
+dxdt_HSCA = bs_AH * (ALT / ALTREF) * (1.0 - HSCA) - DH * HSCA;
 double fgrow = 1.0 - FIB / 6.0; if (fgrow < 0.0) fgrow = 0.0;
 dxdt_FIB  = KF * HSCA * fgrow - KREV * FIB / (1.0 + HSCA / KHREV);
 
@@ -508,14 +629,15 @@ dxdt_NEU = KNEU * (neuT - NEU);
 
 // bile acids: the same NTCP, read as an occupancy biomarker
 double CLupt = CLNTCPB * (1.0 - OCC) + CLNTCPB * ROATP;
-dxdt_TBA = INBA - CLupt * TBA;
+dxdt_TBA = bs_INBA - CLupt * TBA;
 
 double lgVD = log10(VD > 1e-12 ? VD : 1e-12);
 dxdt_CH = H0HCC * exp(BFHCC * (FIB - 2.0) + BVHCC * (lgVD - 5.5));
 
 $TABLE
 double Cblv_o = ACEN / VCBLV;
-double OCC_o  = (OCCFIX >= 0.0) ? OCCFIX : Cblv_o / (Cblv_o + KDNTCP);
+double OCC_o  = (OCCFIX >= 0.0) ? OCCFIX : RNTCP;
+if (OCC_o < 0.0) OCC_o = 0.0; if (OCC_o > 1.0) OCC_o = 1.0;
 capture CBLV   = Cblv_o;
 capture OCCUP  = OCC_o;                       // DERIVED NTCP occupancy
 capture FREENT = 1.0 - OCC_o;                 // residual free NTCP
@@ -526,17 +648,21 @@ capture IFTC   = (LCEN / VCLNF) / ((LCEN / VCLNF) + IC50FT);
 capture LGVD   = log10(VD > 1e-12 ? VD : 1e-12);
 capture LGSAG  = log10(SSER > 1e-12 ? SSER : 1e-12);
 capture LGVB   = log10(VB > 1e-12 ? VB : 1e-12);
-capture DLGVD  = log10(VD > 1e-12 ? VD : 1e-12) - 5.5;
-// NOTE: DLGVD is referenced to the DEFAULT baseline of 5.5 log10 IU/mL.  If you
-// override VD_0 (e.g. from the Shiny sidebar), compute LGVD minus your own
-// baseline instead -- the app does exactly that.
+capture DLGVD  = log10(VD > 1e-12 ? VD : 1e-12) - log10(TGVD);
+// v1.1: DLGVD is referenced to THIS patient's own baseline TGVD, so it stays
+// correct when the baseline is changed from the Shiny sidebar or by a virtual
+// population (in v1 it was hard-wired to 5.5 log10 IU/mL).
 capture TBAFLD = TBA / TBA0;                  // fold rise = occupancy read-out
 capture ALTN   = (ALT <= ULNALT) ? 1.0 : 0.0; // ALT normalised
 capture VR     = ((VD < 6.0) || (LGVD <= 3.5)) ? 1.0 : 0.0;  // >=2 log or <LOD
 capture COMB   = (((VD < 6.0) || (LGVD <= 3.5)) && (ALT <= ULNALT)) ? 1.0 : 0.0;
-capture HDAGPC = 100.0 * ID;                  // % of hepatocytes HDAg-positive
+capture HDAGPC = 100.0 * IDH;                  // % of hepatocytes HDAg-positive
+capture ISGD   = ISG - bs_ISG0;
+capture FENTRY = FENTR;                       // (E) entry / re-infection flux
+capture FCC    = FCCS;                        // (C) cell-to-cell spread flux
+capture FDIV   = FDIVS;                       // (D) division-mediated, UNBLOCKABLE
 capture HCCINC = 100.0 * (1.0 - exp(-CH));    // cumulative HCC incidence (%)
-capture RGFOLD = RG / 3000.0;                 // intracellular RNA vs baseline
+capture RGFOLD = RG / TGRG;                 // intracellular RNA vs baseline
 
 ## =============================================================================
 ##  R-SIDE HELPERS -- 13 THERAPEUTIC SCENARIOS

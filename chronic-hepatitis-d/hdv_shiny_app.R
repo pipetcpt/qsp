@@ -3,8 +3,9 @@
 ##  hdv_shiny_app.R      companion to hdv_mrgsolve_model.R
 ## =============================================================================
 ##
-##  RUN
-##      install.packages(c("shiny", "mrgsolve", "ggplot2", "dplyr", "tidyr", "DT"))
+##  RUN  (a UTF-8 locale is required -- the tab labels are Korean)
+##      install.packages(c("shiny", "mrgsolve", "ggplot2", "dplyr", "tidyr"))
+##      Sys.setlocale("LC_ALL", "C.UTF-8")
 ##      shiny::runApp("hdv_shiny_app.R")
 ##
 ##  WHAT THIS APP IS FOR
@@ -35,7 +36,10 @@ library(dplyr)
 library(tidyr)
 
 MODEL_FILE <- "hdv_mrgsolve_model.R"
-mod0 <- mread_cache("hdv", MODEL_FILE)
+## v1.1: mread_cache("hdv", MODEL_FILE) reads argument 2 as a PROJECT
+## DIRECTORY, so v1 failed here with "the model file hdv.cpp does not exist"
+## and the app could never start.
+mod0 <- mread_cache(MODEL_FILE)
 
 MW_BLV <- 5398.9
 
@@ -82,7 +86,7 @@ patient_pars <- function(input) {
   list(
     DIMM  = input$dimm,
     DHEP  = input$dhep,
-    KCC   = 0.0137499 * input$ccmult,
+    FRACCC = min(0.75, 0.20 * input$ccmult),   # v1.1: k_cc is back-solved
     PHINT = input$phint,
     KCURE = input$kcure,
     ALTBASE = input$altbase,
@@ -90,10 +94,18 @@ patient_pars <- function(input) {
   )
 }
 
-## initial conditions from the sidebar (baseline severity)
+## baseline severity from the sidebar.
+## v1.1: the untreated chronic state is set through the TARGET parameters, not
+## through init().  The model back-solves itself onto whatever baseline is
+## given, so every sidebar patient is an exact steady state; v1 overrode the
+## initial conditions only, which left the patient off its own fixed point.
 patient_init <- function(m, input) {
-  init(m, list(VD = 10^input$lgvd0, SSER = 10^input$lgsag0,
-               ID = input$id0, ALT = input$alt0, FIB = input$fib0))
+  r  <- 0.35 / 0.55
+  id <- input$id0
+  param(m, list(TGVD = 10^input$lgvd0, TGS = 10^input$lgsag0,
+                TGID = id, TGIB = (1 - id) * r / (1 + r),
+                TGT  = (1 - id) / (1 + r),
+                TGALT = input$alt0, TGFIB = input$fib0))
 }
 
 simulate_full <- function(input, blv, ifn, lam, lnf, rtv, sir, tx_wk,
@@ -143,7 +155,7 @@ ui <- fluidPage(
                     "표적 친화도가 아니다.</small>")),
       sliderInput("dimm", "감염세포 살해율 DIMM (1/day)", 0.005, 0.08, 0.02636, 0.001),
       sliderInput("dhep", "간세포 전환율 DHEP (1/day)", 0.001, 0.012, 0.004, 0.0005),
-      sliderInput("ccmult", "세포간 전파 배수 (× KCC)", 0.0, 3.0, 1.0, 0.1),
+      sliderInput("ccmult", "세포간 전파 배수 (기준 = 유입의 20%)", 0.0, 3.0, 1.0, 0.1),
       sliderInput("phint", "세포간 전파의 NTCP 의존 분율", 0.0, 1.0, 0.5, 0.05),
       sliderInput("kcure", "비세포용해성 세포내 제거 (1/day)", 0.0, 0.01, 0.002, 0.0005),
 
@@ -200,7 +212,7 @@ ui <- fluidPage(
           hr(), h5("바닥 파라미터 민감도 (48주 log10 감소량)"),
           tableOutput("sens_tab"),
           helpText(HTML("<b>이 모델의 반증 가능한 핵심 주장:</b> 48주 반응은 ",
-                        "표적 친화도(KDNTCP)보다 숙주 세포생물학(DHEP, KCC, PHINT)에 ",
+                        "표적 친화도(KDNTCP)보다 숙주 세포생물학(DHEP, FRACCC, PHINT)에 ",
                         "더 민감하다."))),
 
         tabPanel("7 · 담즙산 = 점유율 계측기", br(),
@@ -273,20 +285,20 @@ server <- function(input, output, session) {
 
   ## ---- 1. patient & floor ----
   output$floorbar <- renderPlot({
-    d <- cur()
-    p <- unlist(param(mod0))
-    ID <- input$id0; IB <- 0.35
-    occ <- d$OCCUP[which.min(abs(d$week - min(input$txwk, input$horiz)))]
-    fentry <- p[["BETAD"]] * 10^input$lgvd0 * IB
-    fcc    <- 0.0137499 * input$ccmult * ID * IB
-    dthId  <- input$dhep + p[["DINN"]] + input$dimm
-    Hd     <- (input$dhep + p[["DHBV"]]) * IB + dthId * ID
-    fdiv   <- p[["LOCREN"]] * Hd * ID / (IB + ID)
+    ## v1.1: the three fluxes are captured by the model itself (FENTRY, FCC,
+    ## FDIV), so this tab can no longer drift away from the ODEs -- v1
+    ## recomputed them here by hand from parameters that no longer exist.
+    d  <- cur()
+    u  <- untx()
+    i0 <- 1
+    it <- which.min(abs(d$week - min(input$txwk, input$horiz)))
+    occ    <- d$OCCUP[it]
+    fentry <- u$FENTRY[i0]; fcc <- u$FCC[i0]; fdiv <- u$FDIV[i0]
     df <- data.frame(
       flux = factor(c("(E) 진입/재감염", "(C) 세포간 전파", "(D) 분열매개 전파"),
                     levels = c("(E) 진입/재감염", "(C) 세포간 전파", "(D) 분열매개 전파")),
       untreated = c(fentry, fcc, fdiv),
-      treated = c(fentry * (1 - occ), fcc * (1 - input$phint * occ), fdiv)) %>%
+      treated = c(d$FENTRY[it], d$FCC[it], d$FDIV[it])) %>%
       pivot_longer(-flux, names_to = "state", values_to = "v")
     df$state <- factor(df$state, levels = c("untreated", "treated"),
                        labels = c("무치료", sprintf("치료 중 (점유율 %.2f)", occ)))
@@ -300,9 +312,9 @@ server <- function(input, output, session) {
   })
 
   output$pools <- renderPlot({
-    d <- cur() %>% select(week, T, IB, ID) %>%
+    d <- cur() %>% select(week, T, IB, IDH) %>%
       pivot_longer(-week, names_to = "pool", values_to = "v")
-    d$pool <- factor(d$pool, levels = c("T", "IB", "ID"),
+    d$pool <- factor(d$pool, levels = c("T", "IB", "IDH"),
                      labels = c("T · HBsAg 음성", "Ib · HBsAg+ HDV−(외피 공급)",
                                 "Id · HBsAg+ HDV+"))
     ggplot(d, aes(week, v, colour = pool)) + geom_line(linewidth = .8) +
@@ -436,7 +448,7 @@ server <- function(input, output, session) {
     wks <- unique(wks[wks <= input$horiz])
     do.call(rbind, lapply(wks, function(wk) {
       i <- which.min(abs(d$week - wk))
-      data.frame(주 = wk,
+      data.frame(`주` = wk,
                  `Δlog10 HDV` = sprintf("%+.2f", d$dlog[i]),
                  `ALT (U/L)` = sprintf("%.0f", d$ALT[i]),
                  `HDAg+ (%)` = sprintf("%.2f", d$HDAGPC[i]),
@@ -512,7 +524,7 @@ server <- function(input, output, session) {
   })
   output$sens_tab <- renderTable({
     base <- tail(simulate_full(input, 2, 0, FALSE, 0, 0, 0, 48, 48)$dlog, 1)
-    pars <- c(DIMM = "dimm", DHEP = "dhep", KCC = "ccmult",
+    pars <- c(DIMM = "dimm", DHEP = "dhep", FRACCC = "ccmult",
               PHINT = "phint", KCURE = "kcure")
     rows <- lapply(names(pars), function(pn) {
       key <- pars[[pn]]

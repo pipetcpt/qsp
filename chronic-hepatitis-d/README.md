@@ -9,6 +9,20 @@
   <a href="hdv_qsp_model.svg"><img src="hdv_qsp_model.png" width="880" alt="HDV QSP mechanistic map"></a>
 </p>
 
+> ### 🔁 2026-12-14 검증 (v1.1) — 아래 수치를 읽기 전에
+> 이 디렉토리는 2026-12-14에 재검증되었습니다(`claude-opus-5-5`). v1의 R 모델은
+> **단 한 번도 컴파일된 적이 없고**(`ID`는 mrgsolve 예약어), Shiny 앱도 실행되지
+> 않았으며, 담즙산 앵커 두 개를 각각 2.3배·7.5배 빗나갔습니다(평균 농도에서의
+> 점유율을 평균 점유율로 착각한 결과). v1.1에서 NTCP 점유율은 결합 동역학을 가진
+> **상태 변수**가 되었고, 역산(back-solve)은 `$MAIN` 안으로 들어왔으며, 무치료
+> 기저선은 **기계 정밀도의 정상상태**(2년 표류 8e-13)가 되었습니다.
+> 아래 본문의 일부 수치(특히 §2.1의 점유율·Kd, §3.2의 반응률)는 **v1 파이썬 값**이며
+> 갱신된 값과 검증 결과는 **[`HDV_validation_report.md`](HDV_validation_report.md)**,
+> `hdv_validation_anchors.csv`에 있습니다. 두 값이 다르면 **R 모델이 기준**입니다.
+> 바닥(floor) 분해 — 진입 52.9% / 세포간 13.2% / 분열매개 33.8% — 는 재구축 후에도
+> 그대로입니다.
+
+
 ---
 
 ## 1. 이 모델의 한 가지 생각
@@ -197,19 +211,24 @@ MYR301에서 바이러스학적 무반응자도 ALT가 정상화된 이유에 �
 | [`hdv_reference_model.py`](hdv_reference_model.py) | **의존성 없는** 파이썬 참조 구현 + 가상 집단(n = 300) + 적합 루틴 |
 | [`hdv_model_report.txt`](hdv_model_report.txt) | 위 모든 수치의 계산 결과 (A0–A14). `python3 hdv_reference_model.py`로 재생성 |
 | [`hdv_shiny_app.R`](hdv_shiny_app.R) | Shiny 대시보드 — **9개 탭** (환자·바닥 / PK와 점유율 / 바이러스학 / 엔드포인트 / ALT-RNA 해리 / 바닥과 천장 / 담즙산 / 시나리오 비교 / 장기 결과) |
-| [`hdv_references.md`](hdv_references.md) | **62개** 문헌. PubMed에서 직접 확인한 PMID와 미확인 항목의 검색 링크를 구분 표시 |
+| [`hdv_references.md`](hdv_references.md) | **62개** 문헌. PubMed 직접 확인 PMID 58개 + PMID가 없는 4개(EPAR·학회 발표 등) |
+| [`HDV_validation_report.md`](HDV_validation_report.md) | **2026-12-14 검증 보고서** — v1의 결함, v1.1의 변경, 앵커 16/23 |
+| [`hdv_validate.R`](hdv_validate.R) · [`hdv_validation_anchors.csv`](hdv_validation_anchors.csv) | 정상상태·앵커 검증 하네스(R 가상 집단 400명)와 그 결과 |
+| [`hdv_shiny_test.R`](hdv_shiny_test.R) | `shiny::testServer`로 27개 출력 × 4개 입력 조합 = 108회 렌더 검사 |
 
 ### 재현
 
 ```bash
-python3 hdv_reference_model.py                          # -> hdv_model_report.txt (약 25분)
+Rscript hdv_validate.R        # 정상상태 + 임상 앵커 (권장 시작점)
+Rscript hdv_shiny_test.R      # Shiny 출력 전수 검사
+python3 hdv_reference_model.py                          # v1 파이썬 참조 (약 25분)
 dot -Tsvg hdv_qsp_model.dot -o hdv_qsp_model.svg
 dot -Tpng -Gdpi=150 hdv_qsp_model.dot -o hdv_qsp_model.png
 ```
 ```r
 library(mrgsolve); mod <- mread("hdv_mrgsolve_model.R")
 print(scenario_summary(mod)); print(blv_dose_response(mod)); print(floor_sensitivity(mod))
-shiny::runApp("hdv_shiny_app.R")
+Sys.setlocale("LC_ALL", "C.UTF-8"); shiny::runApp("hdv_shiny_app.R")
 ```
 
 ---
