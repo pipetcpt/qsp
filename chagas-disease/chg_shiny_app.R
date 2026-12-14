@@ -1,6 +1,6 @@
 ## ============================================================================
 ##  Chagas disease / Chronic Chagas Cardiomyopathy — Shiny dashboard
-##  14 tabs over the 68-ODE mrgsolve model in chg_mrgsolve_model.R
+##  14 tabs over the 66-ODE mrgsolve model in chg_mrgsolve_model.R
 ## ----------------------------------------------------------------------------
 ##  The app is organised around the four things the model is FOR, not around
 ##  the compartments it happens to contain:
@@ -39,7 +39,7 @@ PAL <- c("#1F5C99", "#B03030", "#2E8B57", "#CC7700", "#7A4FA3", "#008B8B", "#999
 ui <- fluidPage(
   titlePanel("Chagas disease / chronic Chagas cardiomyopathy — QSP dashboard"),
   tags$p(style = "color:#555;margin-top:-8px",
-         "68-ODE mrgsolve model. Three time-scales: killing (days), the dormant reservoir (months), ",
+         "66-ODE mrgsolve model. Three time-scales: killing (days), the dormant reservoir (months), ",
          "myocardial remodelling (decades). Every trial anchor is in chg_references.md."),
   sidebarLayout(
     sidebarPanel(
@@ -140,11 +140,14 @@ server <- function(input, output, session) {
   sim_pair <- reactive({
     end <- input$horizon * YEAR
     dlt <- max(3, end/1500)
-    cvev <- NULL
-    if (input$carv) cvev <- c(cvev, ev_carv(input$tstart*YEAR, 25, end))
-    if (input$amio) cvev <- c(cvev, ev_amio(input$tstart*YEAR, 200, end))
-    evt <- ev_treat()
-    evb <- if (is.null(evt)) cvev else if (is.null(cvev)) evt else c(evt, cvev)
+    ## v1.1: v1 wrote c(NULL, ev(...)), which returns a plain list rather than
+    ## an mrgsolve event object, so ticking carvedilol or amiodarone crashed
+    ## eight tabs. Collect the event objects first, then combine them.
+    evl <- list(ev_treat())
+    if (input$carv) evl <- c(evl, list(ev_carv(input$tstart*YEAR, 25, end)))
+    if (input$amio) evl <- c(evl, list(ev_amio(input$tstart*YEAR, 200, end)))
+    evl <- Filter(Negate(is.null), evl)
+    evb <- if (length(evl)) Reduce(c, evl) else NULL
     trt <- chg_run(MOD, evb, end = end, delta = dlt,
                    param = c(base_par(), extra_par()))
     unt <- chg_run(MOD, NULL, end = end, delta = dlt, param = base_par())
@@ -181,8 +184,10 @@ server <- function(input, output, session) {
   ## 1 patient profile --------------------------------------------------------
   output$p_profile <- renderPlot({
     d <- sim_pair()$both
-    lineplot(d, c("EFout","LGE","EDV","BNP","RASSI","AGE"),
-             c("EF (%)","LGE (g)","LVEDV (mL)","NT-proBNP (rel)","Rassi score","age"),
+    ## v1.1: v1 listed AGE as a plotted series as well as the x axis, so the
+    ## pivot removed the x variable and the tab never rendered.
+    lineplot(d, c("EFout","LGE","EDV","BNP","RASSI","MORT"),
+             c("EF (%)","LGE (g)","LVEDV (mL)","NT-proBNP (rel)","Rassi score","cumulative mortality"),
              "Patient profile over the whole natural history",
              "dashed = the same patient never treated", "value") +
       facet_wrap(~v, scales = "free_y")
@@ -289,11 +294,16 @@ server <- function(input, output, session) {
   output$p_pcr <- renderPlot({
     t0 <- input$tstart*YEAR
     arms <- list(benznidazole = ev_bzn(t0, 400, 60), posaconazole = ev_azl(t0, 400, 60))
+    ## v1.1: benznidazole is shown on the sterilised branch (P(cure) ~ 1); v1 ran
+    ## both arms with STERILE = 0, so the benznidazole curve relapsed too and the
+    ## plot contradicted its own subtitle.
+    ster <- c(benznidazole = 1, posaconazole = 0)
     dd <- do.call(rbind, lapply(names(arms), function(a) {
       d <- chg_run(MOD, arms[[a]], end = t0 + 1.5*YEAR, delta = 1,
-                   param = c(base_par(), list(ONDRUG = 1, STERILE = 0)))
+                   param = c(base_par(), list(ONDRUG = 1, STERILE = ster[[a]])))
       data.frame(t = d$time - t0, PBLD = pmax(1e-9, d$PBLD), arm = a)
     }))
+    dd <- dd[dd$t >= -30, ]   # v1.1: v1 plotted the whole pre-treatment history
     ggplot(dd, aes(t, PBLD, colour = arm)) + geom_line(linewidth = 0.85) +
       geom_hline(yintercept = param(MOD)$LOD_PCR, linetype = "33", colour = "grey30") +
       annotate("text", x = 350, y = param(MOD)$LOD_PCR*1.6, label = "qPCR limit of detection",
@@ -404,7 +414,7 @@ server <- function(input, output, session) {
       xlim(0, 1.05) + ylim(0, 1.05) +
       scale_colour_manual(values = PAL[c(1,2)], name = NULL) +
       labs(title = "Observed versus predicted, two independent randomised trials",
-           subtitle = "points on the dashed line are exact; the model was not refitted per trial",
+           subtitle = "placebo, 8-wk and 2-wk BENDITA arms set the cure constants; the other points are predictions",
            x = "observed sustained parasitological clearance",
            y = "model prediction") + theme_chg()
   })

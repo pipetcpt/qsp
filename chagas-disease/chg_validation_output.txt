@@ -1,0 +1,91 @@
+
+============================================================================
+ CHAGAS QSP MODEL - VALIDATION AGAINST PUBLISHED ANCHORS
+============================================================================
+ anchor quantity                                                     observed
+ A6     BENDITA placebo, sustained clearance                         0.03    
+ A6     BENDITA benznidazole 300 mg x 8 wk                           0.89    
+ A6     BENDITA benznidazole 300 mg x 4 wk                           0.89    
+ A6     BENDITA benznidazole 300 mg x 2 wk                           0.83    
+ A6     BENDITA benznidazole 150 mg x 4 wk                           0.83    
+ A6     BENDITA BZN 300 mg weekly x 8 wk (+E1224 in trial)           0.83    
+ A8     STOP-CHAGAS benznidazole, PCR negative day 30                0.897   
+ A8     STOP-CHAGAS posaconazole, PCR negative day 30                0.933   
+ A9     STOP-CHAGAS benznidazole, sustained day 180                  0.867   
+ A9     STOP-CHAGAS posaconazole, sustained day 180                  0.133   
+ A10    STOP-CHAGAS posaconazole, PCR positive day 360               0.84    
+ A4     BENEFIT composite, placebo arm, 5.4 y                        0.291   
+ A4     BENEFIT composite, benznidazole arm                          0.275   
+ A4     BENEFIT hazard ratio                                         0.93    
+ A1     BENEFIT PCR conversion, placebo (EOT)                        0.335   
+ A5     BENEFIT baseline PCR positivity                              0.605   
+ A13    LGE mass in established CCC (g)                              15.2    
+ --     parasite-attributable fraction at age 55                       --    
+ --     parasite-attributable fraction at age 32                       --    
+ --     EF of the severe-CCC anchor patient at year 25                 --    
+ A14    annual all-cause mortality, severe CCC                       0.079   
+ A14    annual sudden-death mortality                                0.026   
+ A14    annual pump-failure mortality                                0.035   
+ A14    annual stroke mortality                                      0.004   
+ A7     BENDITA 2-week arm, treatment discontinuation                   0    
+ A11    STOP-CHAGAS BZN 400 mg x 60 d, discontinuation               0.317   
+ A18    fraction with cardiomyopathy (EF<50) after 40 y of infection  0.3    
+ A16    incident cardiomyopathy per 1000 py (years 20-30)            13.8    
+ A17    mortality in established cardiomyopathy per 1000 py          80.9    
+ --     EF change over 40 y at SUSC = 0 (should be ~0)                 --    
+ predicted ratio  kind       source       
+ 0.03      1.00   assumed    PMID 33836161
+  0.9      1.01   calibrated PMID 33836161
+ 0.897     1.01   test       PMID 33836161
+ 0.835     1.01   calibrated PMID 33836161
+ 0.893     1.08   test       PMID 33836161
+ 0.899     1.08   test       PMID 33836161
+  0.9      1.00   assumed    PMID 28231946
+ 0.93      1.00   assumed    PMID 28231946
+  0.9      1.04   test       PMID 28231946
+  0.1      0.75   test       PMID 28231946
+    1      1.19   test       PMID 28231946
+ 0.291     1.00   calibrated PMID 26323937
+ 0.266     0.97   test       PMID 26323937
+  0.9      0.97   test       PMID 26323937
+ 0.335     1.00   assumed    PMID 26323937
+ 0.665     1.10   assumed    PMID 26323937
+ 3.14      0.21   test       PMID 30466515
+ 0.319       --   test       model output 
+ 0.76        --   test       model output 
+ 39.3        --   test       model output 
+ 0.081     1.03   test       PMID 34716744
+ 0.0202    0.78   test       PMID 34716744
+ 0.0316    0.90   test       PMID 34716744
+ 0.00223   0.56   test       PMID 34716744
+ 0.0416    Inf    test       PMID 33836161
+ 0.314     0.99   calibrated PMID 28231946
+  0.3      1.00   calibrated PMID 20399979
+ 11.6      0.84   test       PMID 34565171
+  121      1.50   test       PMID 34565171
+ -0.65       --   test       homeostasis  
+
+ median |log10 ratio|, test       anchors (n = 15) : 0.044   within 0.67-1.5x: 13/15
+ median |log10 ratio|, calibrated anchors (n =  5) : 0.003   within 0.67-1.5x: 5/5
+ 'assumed' rows (n = 5) cannot fail and are excluded.
+
+----------------------------------------------------------------------------
+ WHAT THE STRUCTURE SAYS ABOUT THE TRIAL THAT WAS RUN
+----------------------------------------------------------------------------
+ f = fraction of patients sterilised. The model's own value for an
+ 8-week benznidazole course is ~1.0; BENEFIT's >=5-year PCR conversion
+ implies f ~ 0.20 in that population (TcI strains, 13.4% discontinuation,
+ re-infection in endemic settings). Both are shown.
+
+ age 32 (indeterminate)     PAF 0.760  f 1.00  achievable HR 0.240  n needed           53
+ age 32 (indeterminate)     PAF 0.760  f 0.20  achievable HR 0.848  n needed        3,986
+ age 55 (established CCC)   PAF 0.319  f 1.00  achievable HR 0.681  n needed          735
+ age 55 (established CCC)   PAF 0.319  f 0.20  achievable HR 0.936  n needed       24,956
+
+ BENEFIT actually randomised 2,854 patients and reported HR 0.93 (0.81-1.07).
+ The model's reading: at that stage, with f = 0.20, the trial was ~9-fold
+ too small to detect the effect its own hypothesis predicts. (v1 printed a fixed
+ '~30-fold'; that figure came from the v1 baseline defect and is no longer used.)
+ Simulated 5.4-y composite HR with the patient STERILISED at age 55: 0.900
+ (vs 1 - PAF = 0.681 from the heuristic): over a trial-length horizon the null
+ is carried by irreversible substrate, not only by the small PAF.

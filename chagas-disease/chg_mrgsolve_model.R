@@ -1,6 +1,6 @@
 ## ============================================================================
 ##  Chagas disease / Chronic Chagas Cardiomyopathy (CCC) — QSP model in mrgsolve
-##  68 ODEs · trypanocidal + cardiovascular PK/PD · competing risks · 28 scenarios
+##  66 ODEs · trypanocidal + cardiovascular PK/PD · competing risks · 28 scenarios
 ## ============================================================================
 ##
 ##  WHY THIS MODEL IS BUILT THE WAY IT IS
@@ -142,12 +142,33 @@
 ##     modelled. This matters and is flagged in the README as a known gap.
 ## ============================================================================
 
+## ---------------------------------------------------------------------------
+##  v1.1 (2026-12-14, re-validation) — see chg_validation_report.md
+## ---------------------------------------------------------------------------
+##   * Healthy-heart homeostasis restored: in v1 the myofibroblast autocrine
+##     gain equalled its deactivation rate and NORMAL angiotensin/aldosterone
+##     drove fibrosis, so an uninfected heart (SUSC = 0) fell from EF 66 to 42%
+##     and SUSC barely separated progressors from non-progressors. Fibrosis is
+##     now driven by SUSC x TGF-beta and by neurohormones ABOVE normal only;
+##     ET-1 has a healthy level of 1 and only its SUSC-weighted excess injures
+##     the microvasculature; neurohormone formation = elimination.
+##   * Treatment time / neuropathy hazard come from drug exposure (ONDRUG was a
+##     constant and kept accruing hazard for years after the last dose).
+##   * Harness: BENEFIT treated arm on the sterilised branch (v1 compared
+##     placebo with a relapsing copy of placebo); anchors labelled test /
+##     calibrated / assumed; A7, A11, A16, A17, A18 and a virtual population
+##     over SUSC (chg_vpop) added.
+##   * Recalibrated: KM_TGF, KNEU (A11), H0PPM/H0NHF/H0VT x3.78 (A4 placebo).
+##   * With the repair, PAF in the SUSC 0.55 patient is 0.81 -> 0.32 at year 25
+##     (v1: 0.86 -> 0.18), not "a few per cent"; the AXIS 4 text below is v1's.
+## ---------------------------------------------------------------------------
+
 suppressPackageStartupMessages({
   library(mrgsolve)
 })
 
 CHG_CODE <- '
-$PROB Chagas disease / chronic Chagas cardiomyopathy QSP model (68 ODEs)
+$PROB Chagas disease / chronic Chagas cardiomyopathy QSP model (66 ODEs)
 
 $PARAM @annotated
 // ---- benznidazole (and nitro class) PK, time unit = DAYS -------------------
@@ -276,7 +297,7 @@ CARV_CV : 0.35  : fractional reduction of stress/adrenergic injury by carvedilol
 ACEI_CV : 0.30  : fractional reduction of stress-driven injury by ACEI
 
 // ---- fibrosis --------------------------------------------------------------
-KM_TGF  : 1.5e-5: myofibroblast activation by TGF-beta (1/day)
+KM_TGF  : 3.7e-5: myofibroblast activation by SUSC x TGF-beta (1/day) [v1.1: 1.5e-5 -> 3.7e-5 to carry the drive v1 took from normal ANGII/ALDO]
 KM_ANG  : 1.0e-5: myofibroblast activation by angiotensin II (1/day)
 KM_STR  : 4.0e-5: myofibroblast activation by wall stress (1/day)
 KM_AUTO : 1.25e-4: myofibroblast autocrine self-activation (1/day) [LOOP+]
@@ -316,13 +337,13 @@ KCOND   : 10.9  : conduction tissue loss per unit focal injury rate
 KSAN    : 5.25  : sinus node loss per unit focal injury rate
 
 // ---- neurohormonal ---------------------------------------------------------
-KANG    : 0.30  : angiotensin II formation (1/day)
+KANG    : 0.35  : angiotensin II formation (1/day) [v1.1: = KDANG so healthy ANGII = 1]
 KDANG   : 0.35  : angiotensin II elimination (1/day)
-KALD    : 0.25  : aldosterone formation (1/day)
+KALD    : 0.30  : aldosterone formation (1/day) [v1.1: = KDALD]
 KDALD   : 0.30  : aldosterone elimination (1/day)
-KNE     : 0.40  : norepinephrine tone formation (1/day)
+KNE     : 0.45  : norepinephrine tone formation (1/day) [v1.1: = KDNE]
 KDNE    : 0.45  : norepinephrine tone elimination (1/day)
-KBNP    : 0.35  : NT-proBNP formation (1/day)
+KBNP    : 0.40  : NT-proBNP formation (1/day) [v1.1: = KDBNP]
 KDBNP   : 0.40  : NT-proBNP elimination (1/day)
 
 // ---- digestive form --------------------------------------------------------
@@ -335,9 +356,9 @@ GITROP  : 1.00  : digestive tropism multiplier (TcII/V/VI > TcI)
 H0SCD   : 9.6e-6: baseline sudden cardiac death hazard
 H0HF    : 5.4e-6: baseline pump-failure death hazard
 H0STK   : 2.1e-6: baseline stroke / thromboembolic death hazard
-H0PPM   : 4.3e-6: baseline pacemaker / ICD insertion hazard
-H0NHF   : 3.1e-6: baseline new heart failure hazard
-H0VT    : 8.3e-6: baseline sustained ventricular tachycardia hazard
+H0PPM   : 1.63e-5: baseline pacemaker / ICD insertion hazard [v1.1 x3.78, composite-only]
+H0NHF   : 1.17e-5: baseline new heart failure hazard [v1.1 x3.78, composite-only]
+H0VT    : 3.14e-5: baseline sustained ventricular tachycardia hazard [v1.1 x3.78, composite-only]
 BS_SH   : 1.90  : log-hazard weight of scar heterogeneity on sudden death
 BS_SD   : 1.30  : log-hazard weight of sympathetic denervation on sudden death
 BS_EF   : 0.35  : log-hazard weight per 10 EF points below 60 on sudden death
@@ -354,13 +375,13 @@ AMIO_INO: 0.06  : amiodarone negative inotropic fraction at full effect
 KRASH   : 0.0075: benznidazole cutaneous reaction hazard scale (1/day)
 TRASH   : 16.0  : day of treatment at which the rash hazard peaks
 WRASH   : 6.0   : width of the rash hazard window (days)
-KNEU    : 1.4e-6: neuropathy hazard per unit cumulative benznidazole AUC
+KNEU    : 2.4e-5: neuropathy hazard per unit cumulative benznidazole AUC [v1.1: refit to STOP-CHAGAS 31.7% once post-treatment accrual was removed]
 AUCTHR  : 60.0  : cumulative AUC (mg*day/L) below which neuropathy is negligible
 KLEUK   : 0.0011: leukopenia / hepatic discontinuation hazard scale (1/day)
 KAMITOX : 2.2e-6: amiodarone organ toxicity hazard per unit tissue burden
 
 // ---- bookkeeping -----------------------------------------------------------
-ONDRUG  : 0     : 1 while trypanocidal therapy is being administered
+ONDRUG  : 1     : master switch for the drug-safety hazards (v1.1: timing now comes from exposure)
 STERILE : 0     : 1 = follow the STERILISED branch of the cure lottery (see note)
 EXT_THR : 1.0   : burden below which a sterilised patient is declared extinct
 AGE0    : 30    : age at the start of the simulation (years)
@@ -477,12 +498,12 @@ ABIG_0  = KABG*AGD0/KDABG;
 AAB_0   = 0.03;
 
 CMYO_0  = 1.0;
-MFB_0   = 0.05;
+MFB_0   = 0.0;    // v1.1: healthy heart has no activated myofibroblasts
 COL_0   = COL0;
-SCARH_0 = 0.02;
+SCARH_0 = 0.0;
 APEX_0  = 0.0;
-MVD_0   = 0.02;
-ET1_0   = 1.0;
+MVD_0   = 0.0;
+ET1_0   = 1.0 + KET1/KDET1*(0.5*TNFA_0 + 0.5*(1.0 - FD));  // v1.1: healthy 1 + infection excess
 EDV_0   = EDV0;
 ESV_0   = EDV0 * (1.0 - EFMAX/100.0);
 HYPM_0  = 0.0;
@@ -664,18 +685,27 @@ dxdt_AAB = KAAB*(agdrv + EPS_MYO*myorel)*(AABMAX - AAB) - KDAAB*AAB;
 // ===========================================================================
 //  5.  fibrosis, microvascular, geometry
 // ===========================================================================
-double angeff = ANGII*(1.0 - ACEI_E*ACEI_ON);
-double aldeff = ALDO *(1.0 - MRA_E*MRA_ON);
 
-dxdt_MFB = (KM_TGF*TGFB + KM_ANG*angeff + KM_STR*STRn + KM_AUTO*MFB
-            + 0.30*KM_ANG*aldeff)*(1.0 - MFB) - KDMFB*MFB;
+// v1.1: only EXCESS angiotensin/aldosterone (above the healthy level of 1)
+// and SUSC-weighted TGF-beta activate fibroblasts. In v1 the normal
+// neurohormonal tone alone drove MFB to ~0.3 (autocrine gain = deactivation),
+// so an UNINFECTED heart fell to EF ~42% and SUSC barely mattered.
+double angx = (ANGII - 1.0) > 0.0 ? (ANGII - 1.0) : 0.0;
+double aldx = (ALDO  - 1.0) > 0.0 ? (ALDO  - 1.0) : 0.0;
+angx *= (1.0 - ACEI_E*ACEI_ON);
+aldx *= (1.0 - MRA_E*MRA_ON);
+dxdt_MFB = (KM_TGF*SUSC*TGFB + KM_ANG*angx + KM_STR*STRn + KM_AUTO*MFB
+            + 0.30*KM_ANG*aldx)*(1.0 - MFB) - KDMFB*MFB;
 dxdt_COL = KCOL*MFB - KDCOL*(COL - COL0);
 
 double focal = INJ_ISC + INJ_PAR;                  // patchy, not diffuse, injury
 dxdt_SCARH = KSH*focal*(1.0 - SCARH) - KDSH*SCARH;
 
-dxdt_ET1 = KET1*(0.5*TNFA + 0.5*PRHn) - KDET1*ET1;
-dxdt_MVD = KMVD*ET1*(1.0 - MVD) - KDMVD*MVD;
+// v1.1: healthy ET-1 = 1; infection adds an excess; only the excess, weighted
+// by host susceptibility, produces microvascular dysfunction.
+dxdt_ET1 = KDET1*(1.0 - ET1) + KET1*(0.5*TNFA + 0.5*PRHn);
+double et1x = (ET1 - 1.0) > 0.0 ? (ET1 - 1.0) : 0.0;
+dxdt_MVD = KMVD*SUSC*et1x*(1.0 - MVD) - KDMVD*MVD;
 
 double CONTR = CMYO*(1.0 - KC_COL*(COL - COL0))*(1.0 - KC_MVD*MVD)
                *(1.0 - AMIO_INO*emx(1.0, CM, AMIO_C50))
@@ -757,13 +787,19 @@ dxdt_CIFVT  = h_vt *(1.0 - CIFVT);
 //  9.  drug safety
 // ===========================================================================
 dxdt_BZNCUM = CB;
-dxdt_TAUD   = ONDRUG;
+// v1.1: ONDRUG was a constant parameter, so TAUD kept counting and the
+// neuropathy hazard kept accruing for years after the last dose (and a course
+// started at year 25 met the rash window 9,000 days too late). Time on therapy
+// is now read from trypanocide exposure itself.
+double expo = CB/EC50_B + CN/EC50_N + CF/EC50_F + CA/EC50_A;
+double onrx = expo/(expo + 0.05);
+dxdt_TAUD   = ONDRUG*onrx;
 double rashk = exp(-(TAUD - TRASH)*(TAUD - TRASH)/(2.0*WRASH*WRASH));
 dxdt_HRASH  = KRASH*ONDRUG*rashk*emx(1.0, CB, EC50_B)
               + KLEUK*ONDRUG*emx(1.0, CB, 4.0*EC50_B);
 double aucx = BZNCUM - AUCTHR;
 if (aucx < 0.0) aucx = 0.0;
-dxdt_HNEU   = KNEU*aucx*ONDRUG;
+dxdt_HNEU   = KNEU*aucx*ONDRUG*CB/(CB + 0.1);
 dxdt_AMITIS = CM*V1_M*0.001 - 0.004*AMITIS;
 
 $TABLE
@@ -899,6 +935,21 @@ p_cure <- function(mod, d, from = 0) {
 ##  false-negative rate that also produces the placebo "conversion" rate
 p_reported <- function(pc, p_max = 0.90, q_false = 0.03) p_max*pc + q_false*(1 - pc)
 
+##  v1.1 virtual population over host susceptibility. SUSC is lognormal with
+##  median SUSC_MED and log-SD SUSC_OMEGA, discretised at n equal-probability
+##  quantiles (each weight 1/n). SUSC_MED was set so that ~30% of the infected
+##  develop cardiomyopathy within 40 years (Rassi 2010); everything else the
+##  population produces (incidence, mortality in CCC) is a prediction.
+SUSC_MED   <- 0.28
+SUSC_OMEGA <- 0.80
+chg_vpop <- function(mod, end, events = NULL, param = list(), n = 40,
+                     med = SUSC_MED, omega = SUSC_OMEGA, delta = 30.4375) {
+  s <- med*exp(omega*qnorm((seq_len(n) - 0.5)/n))
+  runs <- lapply(s, function(si) chg_run(mod, events, end = end, delta = delta,
+                                         param = c(param, list(SUSC = si))))
+  list(susc = s, w = rep(1/n, n), runs = runs)
+}
+
 ## ===========================================================================
 ##  SCENARIO LIBRARY (28 scenarios)
 ## ===========================================================================
@@ -908,7 +959,7 @@ p_reported <- function(pc, p_max = 0.90, q_false = 0.03) p_max*pc + q_false*(1 -
 chg_scenarios <- function() list(
 
   ## --- family A: natural history --------------------------------------------
-  S01 = list(label = "Untreated indeterminate, low susceptibility (never progresses)",
+  S01 = list(label = "Untreated indeterminate, low susceptibility (minimal progression)",
              family = "natural history", param = list(SUSC = 0.15), ev = NULL, end = 50*YEAR),
   S02 = list(label = "Untreated, moderate susceptibility (BENEFIT-like phenotype)",
              family = "natural history", param = list(SUSC = 0.55), ev = NULL, end = 50*YEAR),
@@ -1019,10 +1070,13 @@ chg_run_all <- function(mod = build_chg(), delta = 30.4) {
 chg_validate <- function(mod = build_chg(), verbose = TRUE) {
   P  <- mrgsolve::param(mod)
   rows <- list()
-  add <- function(anchor, quantity, observed, predicted, source) {
+  ## kind (v1.1): "test" = a genuine model prediction; "calibrated" = the anchor
+  ## was used to set a parameter; "assumed" = the predicted value is a parameter
+  ## read-out or is multiplied by the observed value, so it cannot fail.
+  add <- function(anchor, quantity, observed, predicted, source, kind = "test") {
     rows[[length(rows)+1]] <<- data.frame(
       anchor = anchor, quantity = quantity, observed = observed,
-      predicted = predicted, ratio = predicted/observed, source = source,
+      predicted = predicted, ratio = predicted/observed, kind = kind, source = source,
       stringsAsFactors = FALSE)
   }
 
@@ -1033,20 +1087,22 @@ chg_validate <- function(mod = build_chg(), verbose = TRUE) {
     p_reported(p_cure(mod, d), q_false = 0.03)
   }
   dpb <- chg_run(mod, NULL, end = 2*YEAR, delta = 7, param = list(SUSC = 0.55))
-  add("A6", "BENDITA placebo, sustained clearance",        0.03, p_reported(p_cure(mod, dpb), q_false = 0.03), "PMID 33836161")
-  add("A6", "BENDITA benznidazole 300 mg x 8 wk",          0.89, bend(300, 56), "PMID 33836161")
+  add("A6", "BENDITA placebo, sustained clearance",        0.03, p_reported(p_cure(mod, dpb), q_false = 0.03), "PMID 33836161", "assumed")
+  add("A6", "BENDITA benznidazole 300 mg x 8 wk",          0.89, bend(300, 56), "PMID 33836161", "calibrated")
   add("A6", "BENDITA benznidazole 300 mg x 4 wk",          0.89, bend(300, 28), "PMID 33836161")
-  add("A6", "BENDITA benznidazole 300 mg x 2 wk",          0.83, bend(300, 14), "PMID 33836161")
+  add("A6", "BENDITA benznidazole 300 mg x 2 wk",          0.83, bend(300, 14), "PMID 33836161", "calibrated")
   add("A6", "BENDITA benznidazole 150 mg x 4 wk",          0.83, bend(150, 28), "PMID 33836161")
-  add("A6", "BENDITA benznidazole 300 mg weekly x 8 wk",   0.83, bend(300, 56, ii = 7), "PMID 33836161")
+  ## NB: BENDITA's weekly arm was benznidazole 300 mg weekly x 8 wk PLUS
+  ## fosravuconazole; the model runs it as monotherapy.
+  add("A6", "BENDITA BZN 300 mg weekly x 8 wk (+E1224 in trial)", 0.83, bend(300, 56, ii = 7), "PMID 33836161")
 
   ## ---- STOP-CHAGAS: static versus cidal ------------------------------------
   dB <- chg_run(mod, ev_bzn(0, 400, 60), end = 2*YEAR, delta = 1, param = list(SUSC = 0.55, ONDRUG = 1))
   dA <- chg_run(mod, ev_azl(0, 400, 60), end = 2*YEAR, delta = 1, param = list(SUSC = 0.55, ONDRUG = 1))
   lod <- P$LOD_PCR
   pcr_neg <- function(d, t) as.numeric(d$PBLD[which.min(abs(d$time - t))] < lod)
-  add("A8",  "STOP-CHAGAS benznidazole, PCR negative day 30", 0.897, 0.90*pcr_neg(dB, 30), "PMID 28231946")
-  add("A8",  "STOP-CHAGAS posaconazole, PCR negative day 30", 0.933, 0.93*pcr_neg(dA, 30), "PMID 28231946")
+  add("A8",  "STOP-CHAGAS benznidazole, PCR negative day 30", 0.897, 0.90*pcr_neg(dB, 30), "PMID 28231946", "assumed")
+  add("A8",  "STOP-CHAGAS posaconazole, PCR negative day 30", 0.933, 0.93*pcr_neg(dA, 30), "PMID 28231946", "assumed")
   add("A9",  "STOP-CHAGAS benznidazole, sustained day 180",   0.867, p_reported(p_cure(mod, dB), q_false = 0.10), "PMID 28231946")
   add("A9",  "STOP-CHAGAS posaconazole, sustained day 180",   0.133, p_reported(p_cure(mod, dA), q_false = 0.10), "PMID 28231946")
   add("A10", "STOP-CHAGAS posaconazole, PCR positive day 360",0.840, 1 - pcr_neg(dA, 360), "PMID 28231946")
@@ -1054,17 +1110,22 @@ chg_validate <- function(mod = build_chg(), verbose = TRUE) {
   ## ---- BENEFIT: the clinical null ------------------------------------------
   T0 <- 25*YEAR; TE <- T0 + 5.4*YEAR
   pb <- chg_run(mod, NULL,                 end = TE, delta = 30.4, param = list(SUSC = 0.55))
-  bz <- chg_run(mod, ev_bzn(T0, 300, 60),  end = TE, delta = 30.4, param = list(SUSC = 0.55, ONDRUG = 1))
+  ## v1.1: the cure probability is read from the deterministic (relapsing)
+  ## trajectory's nadir, but the OUTCOME of a cured patient must come from the
+  ## sterilised branch. v1 used the relapsing trajectory for both, so its
+  ## "treated" arm was the placebo arm and HR ~0.98 was guaranteed.
+  bzr <- chg_run(mod, ev_bzn(T0, 300, 60), end = TE, delta = 1,    param = list(SUSC = 0.55))
+  bz  <- chg_run(mod, ev_bzn(T0, 300, 60), end = TE, delta = 30.4, param = list(SUSC = 0.55, STERILE = 1))
   i0 <- which.min(abs(pb$time - T0)); i1 <- nrow(pb)
   cmp <- function(d) (d$CIFCMP[i1] - d$CIFCMP[i0])/(1 - d$CIFCMP[i0])
-  pc  <- p_cure(mod, bz, from = T0)
+  pc  <- p_cure(mod, bzr, from = T0)
   cmp_bz <- pc*cmp(bz) + (1 - pc)*cmp(pb)
   hr  <- log(1 - cmp_bz)/log(1 - cmp(pb))
-  add("A4", "BENEFIT composite, placebo arm, 5.4 y",   0.291, cmp(pb), "PMID 26323937")
+  add("A4", "BENEFIT composite, placebo arm, 5.4 y",   0.291, cmp(pb), "PMID 26323937", "calibrated")
   add("A4", "BENEFIT composite, benznidazole arm",     0.275, cmp_bz,  "PMID 26323937")
   add("A4", "BENEFIT hazard ratio",                    0.93,  hr,      "PMID 26323937")
-  add("A1", "BENEFIT PCR conversion, placebo (EOT)",   0.335, 1 - P$PDET, "PMID 26323937")
-  add("A5", "BENEFIT baseline PCR positivity",         0.605, P$PDET,     "PMID 26323937")
+  add("A1", "BENEFIT PCR conversion, placebo (EOT)",   0.335, 1 - P$PDET, "PMID 26323937", "assumed")
+  add("A5", "BENEFIT baseline PCR positivity",         0.605, P$PDET,     "PMID 26323937", "assumed")
 
   ## ---- structure of the disease at the moment of randomisation -------------
   add("A13", "LGE mass in established CCC (g)",        15.2, pb$LGE[i0],   "PMID 30466515")
@@ -1081,6 +1142,34 @@ chg_validate <- function(mod = build_chg(), verbose = TRUE) {
   add("A14", "annual pump-failure mortality",          0.035, ann(sv$CIFHF),  "PMID 34716744")
   add("A14", "annual stroke mortality",                0.004, ann(sv$CIFSTK), "PMID 34716744")
 
+  ## ---- v1.1: safety anchors listed in v1 but never computed -------------------
+  disc <- function(dose, days) {
+    d <- chg_run(mod, ev_bzn(0, dose, days), end = 1*YEAR, delta = 1, param = list(SUSC = 0.55))
+    1 - exp(-(d$HRASH[nrow(d)] + d$HNEU[nrow(d)]))
+  }
+  add("A7",  "BENDITA 2-week arm, treatment discontinuation", 0.00,  disc(300, 14), "PMID 33836161")
+  add("A11", "STOP-CHAGAS BZN 400 mg x 60 d, discontinuation", 0.317, disc(400, 60), "PMID 28231946", "calibrated")
+
+  ## ---- v1.1: the virtual population v1 described but never built --------------
+  vp <- chg_vpop(mod, end = 40*YEAR, delta = 91.3125)
+  onset <- sapply(vp$runs, function(d) { k <- which(d$EFout < 50); if (length(k)) d$time[k[1]] else Inf })
+  add("A18", "fraction with cardiomyopathy (EF<50) after 40 y of infection", 0.30,
+      sum(vp$w*(onset <= 40*YEAR)), "PMID 20399979", "calibrated")
+  ## incidence of new cardiomyopathy, years 20-30 of infection, among the free
+  free <- onset > 20*YEAR
+  py   <- sum(vp$w[free]*(pmin(onset[free], 30*YEAR) - 20*YEAR))/YEAR
+  inc  <- sum(vp$w[free]*(onset[free] <= 30*YEAR))/py
+  add("A16", "incident cardiomyopathy per 1000 py (years 20-30)", 13.8, 1000*inc, "PMID 34565171")
+  ## mortality once cardiomyopathy is established (years 25-30, EF<50 at year 25)
+  k25 <- which.min(abs(vp$runs[[1]]$time - 25*YEAR)); k30 <- which.min(abs(vp$runs[[1]]$time - 30*YEAR))
+  ccc <- sapply(vp$runs, function(d) d$EFout[k25] < 50)
+  m5  <- sapply(vp$runs, function(d) (d$MORT[k30] - d$MORT[k25])/(1 - d$MORT[k25]))
+  add("A17", "mortality in established cardiomyopathy per 1000 py", 80.9,
+      1000*(-log(1 - sum(vp$w[ccc]*m5[ccc])/sum(vp$w[ccc]))/5), "PMID 34565171")
+  ## healthy-heart homeostasis (v1 FAILED this: EF 66 -> 42% in an uninfected heart)
+  h0 <- chg_run(mod, NULL, end = 40*YEAR, delta = 365.25, param = list(SUSC = 0))
+  add("--", "EF change over 40 y at SUSC = 0 (should be ~0)", NA, h0$EFout[nrow(h0)] - h0$EFout[1], "homeostasis")
+
   out <- do.call(rbind, rows)
   if (verbose) {
     cat("\n============================================================================\n")
@@ -1091,9 +1180,12 @@ chg_validate <- function(mod = build_chg(), verbose = TRUE) {
     fm$predicted <- formatC(fm$predicted, format = "g", digits = 3)
     fm$ratio     <- ifelse(is.na(out$ratio), "  --  ", formatC(out$ratio, format = "f", digits = 2))
     print(fm, row.names = FALSE, right = FALSE)
-    r <- out$ratio[is.finite(out$ratio) & out$ratio > 0]
-    cat(sprintf("\n median |log10 ratio| over %d comparable anchors : %.3f\n",
-                length(r), median(abs(log10(r)))))
+    for (k in c("test", "calibrated")) {
+      r <- out$ratio[out$kind == k & is.finite(out$ratio) & out$ratio > 0]
+      cat(sprintf("\n median |log10 ratio|, %-10s anchors (n = %2d) : %.3f   within 0.67-1.5x: %d/%d",
+                  k, length(r), median(abs(log10(r))), sum(r > 0.67 & r < 1.5), length(r)))
+    }
+    cat(sprintf("\n 'assumed' rows (n = %d) cannot fail and are excluded.\n", sum(out$kind == "assumed")))
   }
   invisible(out)
 }
@@ -1149,9 +1241,21 @@ if (.chg_is_main()) {
                   nm, paf, f, hr, format(round(pw$n), big.mark = ",")))
     }
   }
+  n_old <- chg_power(1 - 0.20*paf_old, 0.29)$n
   cat("\n BENEFIT actually randomised 2,854 patients and reported HR 0.93 (0.81-1.07).\n")
-  cat(" The model's reading: at that stage, with that sterilisation fraction, the\n")
-  cat(" trial was ~30-fold too small to detect the effect its own hypothesis\n")
-  cat(" predicts -- and it would have been adequately powered for the SAME drug\n")
-  cat(" and the SAME disease if it had enrolled 20 years earlier.\n")
+  cat(sprintf(" The model's reading: at that stage, with f = 0.20, the trial was ~%.0f-fold\n", n_old/2854))
+  cat(" too small to detect the effect its own hypothesis predicts. (v1 printed a fixed\n")
+  cat(" '~30-fold'; that figure came from the v1 baseline defect and is no longer used.)\n")
+  ## v1.1: the heuristic 1 - f*PAF is an upper bound on the INJURY-rate ratio.
+  ## The event hazard over a 5.4-year trial is carried mostly by substrate that
+  ## already exists (scar, denervation, low EF), which cure does not reverse.
+  bz <- chg_run(mod, ev_bzn(T0, 300, 60), end = T0 + 5.4*YEAR, delta = 30.4,
+                param = list(SUSC = 0.55, STERILE = 1))
+  i0 <- which.min(abs(pb$time - T0)); i1 <- nrow(pb)
+  c5 <- function(d) (d$CIFCMP[i1] - d$CIFCMP[i0])/(1 - d$CIFCMP[i0])
+  cat(sprintf(" Simulated 5.4-y composite HR with the patient STERILISED at age 55: %.3f\n",
+              log(1 - c5(bz))/log(1 - c5(pb))))
+  cat(sprintf(" (vs 1 - PAF = %.3f from the heuristic): over a trial-length horizon the null\n",
+              1 - paf_old))
+  cat(" is carried by irreversible substrate, not only by the small PAF.\n")
 }

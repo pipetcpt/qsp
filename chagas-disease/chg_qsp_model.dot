@@ -559,13 +559,14 @@ digraph CHAGAS_QSP {
     MAL_G    [label="MAL / TIRAP S180L\n(TLR adaptor)"];
     BAT1_G   [label="BAT1 / MICA / MICB\nMHC class III region"];
     SEX_M    [label="Male sex\n(Rassi 2 points; worse\nprogression and mortality)"];
-    HOSTRISK [label="HOST_RISK\ncomposite progression\npropensity", fillcolor="#DECDF2", penwidth=2.0];
+    HOSTRISK [label="HOST_RISK = SUSC\ncomposite progression\npropensity\n(lognormal, median 0.28)", fillcolor="#DECDF2", penwidth=2.0];
     HLA_DR->HOSTRISK; HLA_B->HOSTRISK; CCR5_G->HOSTRISK; TNF_G->HOSTRISK;
     IL10_G->HOSTRISK; MAL_G->HOSTRISK; BAT1_G->HOSTRISK; SEX_M->HOSTRISK;
     HLA_DR->MIMIC [style=dashed, label="mimicry epitope\navailability"];
     IL10_G->IL10 [arrowhead=odiamond, style=dashed];
     CCR5_G->CCR5 [style=dashed]; TNF_G->TNFA [style=dashed];
-    HOSTRISK->TH1 [style=dashed]; HOSTRISK->MFB [style=dashed];
+    HOSTRISK->TH1 [style=dashed]; HOSTRISK->MFB [style=dashed, label="gates TGF-b drive"];
+    HOSTRISK->SPASM [style=dashed, label="gates ET-1 excess"];
   }
 
   /* ---------- 28. ELECTRICAL REMODELLING AT THE CELL LEVEL ---------------- */
@@ -626,7 +627,7 @@ digraph CHAGAS_QSP {
   /* ---------- cross-cluster edges ---------------------------------------- */
   INOC->ACUTE;
   CONTROL->INDET;
-  ANG_II->MFB;
+  ANG_II->MFB [label="excess over\nnormal tone only"];
   WALL_STRESS->MFB [color="#CC7700", penwidth=1.8, label="LOOP+ mechanotransduction"];
   ISCH->APEX_THIN;
   AAB_M2->PSYM_DEN_L [style=dashed];
