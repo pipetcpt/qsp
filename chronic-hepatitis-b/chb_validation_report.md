@@ -113,3 +113,44 @@ Rebuilt: **46 entries**, every author/title/journal/year generated from the PubM
 ## 6. Files
 New: `chb_calibrate.R`, `chb_calibrate_liver.R`, `chb_calibration_output.txt`, `chb_validate.R`, `chb_validation_output.txt`, `chb_validation_anchors.csv`, `chb_shiny_test.R`, `chb_shiny_test_output.txt`, this report.
 Rewritten: `chb_mrgsolve_model.R`, `chb_shiny_app.R`, `chb_references.md`, `README.md`. Fixed and re-rendered: `chb_qsp_model.dot/.svg/.png`.
+
+## 5. Independent second build (cross-check) · 독립 2차 빌드
+
+A second run of the validation routine on the same day rebuilt the model from v1 in parallel,
+without seeing this build. It is kept in [second_build/](second_build/) as a cross-check; this
+canonical model is unchanged. See
+[second_build/chb_validation_report.md](second_build/chb_validation_report.md).
+
+| | Canonical v2 (this report) | Second build |
+|---|---|---|
+| Structure | 26 ODEs in days; PK fitted to label exposure | 26 compartments in days; each virtual patient's chronic set point solved in closed form in `$MAIN` (exact fixed point, 10-y drift ≤ 0.03 log10) with the uninfected liver as a second fixed point; HBsAg split between cccDNA transcription and an integrated-DNA pool `Z`; HBsAg-driven reversible exhaustion with all killing by `FE = E(1−X)/(1−XREF)`; TAF loads hepatic TFV-DP directly; siRNA (q4w) and ASO (weekly) variants |
+| Fitted | 8 parameters, one target each | 19 virological/immune parameters (Nelder-Mead) plus 6 natural-history parameters fitted separately to the two REVEAL extremes |
+| Anchors | 28/42, held-out 10/23 | 52/65, held-out 27/38 |
+| References | 46/46 | 57/57 |
+| Shiny | own app | 8 tabs, 65/65 `testServer` outputs over 5 regimens |
+| Map | 154 nodes, 10 clusters | 129 nodes, 11 clusters, 43 inhibition edges |
+
+**Agreement.** Both builds independently found the same v1 failures: the model never compiled
+(`capture` redefinition), PK was per hour on a day clock so nucleos(t)ides were dosed every 24 days
+and Peg-IFN every 168, the untreated patient cleared HBV by himself, every arm gave identical
+output, and most of the references were wrong. Both rebuilt in days, both reproduce the entecavir
+and tenofovir virological arms, and both treat HBsAg as largely integrant-derived in HBeAg-negative
+disease.
+
+**Same structural miss.** Neither build reproduces functional cure. In the second build HBsAg loss
+is 0 % in every arm (siRNA 0 vs 7 %, siRNA + Peg-IFN 0.5 vs 23 %, ASO 0 vs 19.5 %, TDF + Peg-IFN
+0 vs 9.1 %), because transcript knock-down is bounded and the integrant-bearing pool clears by at
+most ~2 logs over 48 weeks. Both builds also over-predict the HCC benefit of nucleos(t)ides and
+ALT normalisation on Peg-IFN.
+
+**Differences.** The second build hits all 10 PK anchors and the held-out TDF, TAF and REVEAL
+anchors (including the middle viral-load strata, which were not fitted), but its second-phase viral
+decline is about ten times too fast (-0.19 vs -0.017 log10/day), so only 34.8 % of its patients
+relapse after stopping a nucleos(t)ide at 5 years, where essentially all should. This build's
+long-term HBsAg decline and Peg-IFN off-treatment control are the weaker points instead.
+
+**A further mrgsolve trap found by the second build.** When a dose is given as a rate-based
+infusion, mrgsolve derives the duration as `amt × F / rate`. Any compartment with `F < 1` therefore
+ends its infusion early: every TDF arm silently received drug for 38 of 336 days and looked like a
+treatment failure (1 % suppression) until the rate was scaled by the same bioavailability.
+

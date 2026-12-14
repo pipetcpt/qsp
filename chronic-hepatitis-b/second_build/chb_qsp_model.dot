@@ -1,0 +1,440 @@
+digraph CHB_QSP_v2 {
+
+  graph [
+    rankdir=TB
+    compound=true
+    newrank=true
+    fontname="Helvetica-Bold"
+    fontsize=20
+    label="Chronic hepatitis B — QSP mechanistic map (v2, validated 2026-12-14)\nbold border = ODE state in chb_mrgsolve_model.R (26 compartments, time in days)"
+    labelloc=t
+    nodesep=0.30
+    ranksep=0.55
+    bgcolor="white"
+    splines=true
+    concentrate=false
+  ]
+  node [fontname="Helvetica" fontsize=10 style=filled shape=box
+        color="#546E7A" fillcolor="#FFFFFF" fontcolor="#212121"
+        margin="0.08,0.05"]
+  edge [fontname="Helvetica" fontsize=8 arrowsize=0.7 color="#424242"]
+
+  /* ===================== 1. ENTRY & cccDNA ===================== */
+  subgraph cluster_entry {
+    label="1. Viral entry, cccDNA establishment & integration"
+    style=filled fillcolor="#FFFDE7" color="#C0A800" fontcolor="#5D4037" fontsize=13
+
+    HSPG      [label="HSPG\nlow-affinity attachment" fillcolor="#FFF9C4"]
+    PreS1     [label="PreS1 myristoyl domain\n(L-HBsAg)" fillcolor="#FFF9C4"]
+    NTCP      [label="NTCP / SLC10A1\nentry receptor" fillcolor="#FFF9C4"]
+    ENDOCYT   [label="Endocytosis &\nnucleocapsid release" fillcolor="#FFF9C4"]
+    NUCIMP    [label="Capsid transport\nto nuclear pore" fillcolor="#FFF9C4"]
+    RCDNA_NUC [label="Nuclear rcDNA\n(relaxed circular)" fillcolor="#FFF9C4"]
+    REPAIR    [label="Host DNA repair\n(TDP2, POLK, LIG1/3)" fillcolor="#FFF9C4"]
+    CCCDNA    [label="cccDNA per infected cell\n[C]" fillcolor="#FFF176" penwidth=2.5]
+    SMC56     [label="Smc5/6 restriction\nof cccDNA transcription" fillcolor="#FFF9C4"]
+    HBX       [label="HBx protein" fillcolor="#FFF9C4"]
+    DDB1      [label="DDB1–CUL4 E3 ligase" fillcolor="#FFF9C4"]
+    INTEG     [label="HBV DNA integration\n(dslDNA, at infection)" fillcolor="#FFF9C4"]
+    ZPOOL     [label="Integrated-DNA HBsAg pool\n[Z]" fillcolor="#FFF176" penwidth=2.5]
+    RECYC     [label="Capsid recycling\nto nucleus (KAMP)" fillcolor="#FFF9C4"]
+    CMAXN     [label="cccDNA pool capacity\nCMAX = 3x set point" fillcolor="#FFFFFF" shape=note]
+  }
+
+  /* ============ 2. TRANSCRIPTION & REPLICATION ============ */
+  subgraph cluster_repl {
+    label="2. Transcription & genome replication"
+    style=filled fillcolor="#E8F5E9" color="#2E7D32" fontcolor="#1B5E20" fontsize=13
+
+    PGRNA   [label="pgRNA / 3.5 kb" fillcolor="#C8E6C9"]
+    PCRNA   [label="precore mRNA\n(3.5 kb)" fillcolor="#C8E6C9"]
+    PRESS   [label="preS1 / preS2-S mRNAs\n(2.4 / 2.1 kb)" fillcolor="#C8E6C9"]
+    XRNA    [label="HBx mRNA (0.7 kb)" fillcolor="#C8E6C9"]
+    CORE    [label="Core protein (HBcAg)" fillcolor="#C8E6C9"]
+    POL     [label="HBV polymerase\n(RT domain)" fillcolor="#C8E6C9"]
+    ASSEM   [label="Capsid assembly\n(pgRNA + Pol encapsidation)" fillcolor="#C8E6C9"]
+    RT      [label="Reverse transcription\npgRNA to minus-strand DNA" fillcolor="#A5D6A7"]
+    RCAPS   [label="Capsid rcDNA per cell\n[R]" fillcolor="#81C784" penwidth=2.5]
+    ENVEL   [label="Envelopment at ER /\nMVB budding" fillcolor="#C8E6C9"]
+    SVP     [label="Subviral particles\n(22 nm spheres/filaments)" fillcolor="#C8E6C9"]
+    PCMUT   [label="Precore G1896A /\nBCP A1762T-G1764A\n(HBeAg-negative phenotype)" fillcolor="#C8E6C9" shape=note]
+  }
+
+  /* ================= 3. INFECTED CELLS ================= */
+  subgraph cluster_cells {
+    label="3. Hepatocyte pools, injury & regeneration"
+    style=filled fillcolor="#FFF3E0" color="#EF6C00" fontcolor="#E65100" fontsize=13
+
+    HUNINF  [label="Uninfected hepatocytes\n[H]" fillcolor="#FFE0B2" penwidth=2.5]
+    IINF    [label="Infected hepatocytes\n[I]" fillcolor="#FFCC80" penwidth=2.5]
+    BETAINF [label="de novo infection\nBETA x V x H" fillcolor="#FFE0B2"]
+    DIVIS   [label="Logistic regeneration\nRPRO x (1 - H - I)" fillcolor="#FFE0B2"]
+    DILUT   [label="cccDNA dilution on\ncell division (PSI)" fillcolor="#FFE0B2"]
+    BASD    [label="Basal hepatocyte death\nD0" fillcolor="#FFE0B2"]
+    CYTOL   [label="CTL cytolysis\nKK x FE x I" fillcolor="#FFAB91"]
+    NONCYT  [label="Non-cytolytic cure\nKC x FE (I to H)" fillcolor="#FFE0B2"]
+    APOPT   [label="Apoptosis / necroptosis\nof infected hepatocyte" fillcolor="#FFE0B2"]
+    ALTREL  [label="Cytosolic ALT release" fillcolor="#FFE0B2"]
+    ALTS    [label="Serum ALT\n[ALT]" fillcolor="#FFAB91" penwidth=2.5]
+  }
+
+  /* ================= 4. SERUM MARKERS ================= */
+  subgraph cluster_serum {
+    label="4. Serum virological markers"
+    style=filled fillcolor="#E3F2FD" color="#1565C0" fontcolor="#0D47A1" fontsize=13
+
+    VDNA  [label="Serum HBV DNA (virions)\n[V]  IU/mL, t½ 1.1 d" fillcolor="#90CAF9" penwidth=2.5]
+    HBSAG [label="Serum HBsAg\n[S]  IU/mL" fillcolor="#90CAF9" penwidth=2.5]
+    HBEAG [label="Serum HBeAg\n[EAG]  PEIU/mL" fillcolor="#90CAF9" penwidth=2.5]
+    ANTIH [label="anti-HBe / anti-HBs\nseroconversion (readout)" fillcolor="#BBDEFB"]
+    HBCRA [label="HBcrAg, HBV RNA\n(context markers)" fillcolor="#BBDEFB" shape=note]
+  }
+
+  /* ================= 5. INNATE IMMUNITY ================= */
+  subgraph cluster_innate {
+    label="5. Innate immunity & viral evasion (context)"
+    style=filled fillcolor="#F3E5F5" color="#6A1B9A" fontcolor="#4A148C" fontsize=13
+
+    TLR     [label="TLR2/3/7/9 sensing" fillcolor="#E1BEE7"]
+    RIGI    [label="RIG-I / MDA5" fillcolor="#E1BEE7"]
+    CGAS    [label="cGAS–STING" fillcolor="#E1BEE7"]
+    IFNI    [label="Endogenous type I IFN\n(IFN-alpha/beta)" fillcolor="#E1BEE7"]
+    ISG     [label="ISGs (MxA, OAS, PKR)" fillcolor="#E1BEE7"]
+    APOBEC  [label="APOBEC3A/3B\ncccDNA deamination" fillcolor="#E1BEE7"]
+    KUPF    [label="Kupffer cells" fillcolor="#E1BEE7"]
+    NKCELL  [label="NK / NKT cells" fillcolor="#E1BEE7"]
+    PDC     [label="Plasmacytoid DC" fillcolor="#E1BEE7"]
+    IL10    [label="IL-10, TGF-beta\n(tolerogenic milieu)" fillcolor="#E1BEE7"]
+    EVADE   [label="HBV evasion: HBx, HBeAg,\nHBsAg blunt PRR signalling" fillcolor="#D1C4E9"]
+  }
+
+  /* ========= 6. ADAPTIVE IMMUNITY & EXHAUSTION ========= */
+  subgraph cluster_adapt {
+    label="6. Adaptive immunity & T-cell exhaustion"
+    style=filled fillcolor="#E0F7FA" color="#00838F" fontcolor="#006064" fontsize=13
+
+    ANTIGEN [label="Antigen load\nANT = I·C + WZ·Z" fillcolor="#B2EBF2"]
+    APC     [label="MHC-I presentation /\ncross-priming by DC" fillcolor="#B2EBF2"]
+    EFFT    [label="HBV-specific effector T cells\n[E]" fillcolor="#80DEEA" penwidth=2.5]
+    EXPAN   [label="Saturable clonal expansion\nKPE·E/(1+E/EK)·ANT/(ANT+KA)" fillcolor="#B2EBF2"]
+    EMEMN   [label="Memory baseline\nEMEM" fillcolor="#B2EBF2"]
+    EDECAY  [label="Effector decay DE" fillcolor="#B2EBF2"]
+    EXH     [label="T-cell exhaustion\n[X]  (0–1)" fillcolor="#80DEEA" penwidth=2.5]
+    FEFF    [label="Functional effector\nFE = E(1-X)/(1-XREF)" fillcolor="#4DD0E1"]
+    PD1     [label="PD-1 / PD-L1" fillcolor="#B2EBF2"]
+    TIM3    [label="TIM-3, LAG-3, CTLA-4" fillcolor="#B2EBF2"]
+    TREG    [label="Regulatory T cells" fillcolor="#B2EBF2"]
+    RECOV   [label="Exhaustion recovery\nRX" fillcolor="#B2EBF2"]
+    PERF    [label="Perforin / granzyme B" fillcolor="#B2EBF2"]
+    FASL    [label="Fas / FasL, TRAIL" fillcolor="#B2EBF2"]
+    IFNG    [label="IFN-gamma / TNF-alpha\n(non-cytolytic)" fillcolor="#B2EBF2"]
+    BCELL   [label="B cells / anti-HBs\n(context)" fillcolor="#B2EBF2"]
+  }
+
+  /* ================= 7. FIBROSIS / HSC ================= */
+  subgraph cluster_fib {
+    label="7. Necroinflammation, HSC activation & fibrosis"
+    style=filled fillcolor="#FBE9E7" color="#BF360C" fontcolor="#BF360C" fontsize=13
+
+    NECRO  [label="Necroinflammatory drive\n(ALT - ALTN)/ALTN" fillcolor="#FFCCBC"]
+    VDRIVE [label="Viral replication drive\nWVF x (log10 V - 2)" fillcolor="#FFCCBC"]
+    HSC    [label="Hepatic stellate cell\nactivation (context)" fillcolor="#FFCCBC"]
+    TGFB   [label="TGF-beta1" fillcolor="#FFCCBC"]
+    PDGF   [label="PDGF-BB, CTGF" fillcolor="#FFCCBC"]
+    COLL   [label="Collagen I/III deposition" fillcolor="#FFCCBC"]
+    MMP    [label="MMP / TIMP-1 balance" fillcolor="#FFCCBC"]
+    FIBN   [label="Fibrosis METAVIR\n[FIB]  0–4" fillcolor="#FFAB91" penwidth=2.5]
+    REGR   [label="Fibrosis regression\nKREG/(1+drive)" fillcolor="#FFCCBC"]
+    CIRRH  [label="Cirrhosis  F ≥ 3.5\nportal hypertension" fillcolor="#FFAB91"]
+  }
+
+  /* ================= 8. HCC & OUTCOMES ================= */
+  subgraph cluster_hcc {
+    label="8. HCC risk & clinical endpoints"
+    style=filled fillcolor="#EDE7F6" color="#4527A0" fontcolor="#311B92" fontsize=13
+
+    AGEC   [label="Age (BAGE)" fillcolor="#D1C4E9"]
+    INSMUT [label="Integration-driven insertional\nmutagenesis (TERT, MLL4)" fillcolor="#D1C4E9"]
+    HBXONC [label="HBx-driven oncogenesis\n(p53, beta-catenin)" fillcolor="#D1C4E9"]
+    HCCH   [label="Cumulative HCC hazard\n[CHCC]" fillcolor="#B39DDB" penwidth=2.5]
+    HCCP   [label="P(HCC) = 1 - exp(-CHCC)" fillcolor="#D1C4E9"]
+    PAGEB  [label="PAGE-B covariates\n(age, sex, platelets)" fillcolor="#D1C4E9" shape=note]
+    EP_DNA [label="Endpoint: HBV DNA < LLOQ" fillcolor="#D1C4E9" shape=octagon]
+    EP_E   [label="Endpoint: HBeAg loss /\nseroconversion" fillcolor="#D1C4E9" shape=octagon]
+    EP_S   [label="Endpoint: HBsAg loss\n< 0.05 IU/mL (functional cure)" fillcolor="#D1C4E9" shape=octagon]
+    EP_ALT [label="Endpoint: ALT normalisation" fillcolor="#D1C4E9" shape=octagon]
+    EP_FIB [label="Endpoint: fibrosis regression" fillcolor="#D1C4E9" shape=octagon]
+    EP_HCC [label="Endpoint: HCC occurrence" fillcolor="#D1C4E9" shape=octagon]
+  }
+
+  /* ================= 9. DRUG PK ================= */
+  subgraph cluster_pk {
+    label="9. Drug PK compartments"
+    style=filled fillcolor="#ECEFF1" color="#37474F" fontcolor="#263238" fontsize=13
+
+    ETV_GUT [label="Entecavir 0.5 mg PO qd\n[ETV_GUT]" fillcolor="#CFD8DC" penwidth=2.5]
+    ETV_C   [label="ETV central\n[ETV_C]  CL 600 L/d, Vc 95 L" fillcolor="#CFD8DC" penwidth=2.5]
+    ETV_P   [label="ETV peripheral\n[ETV_P]  Vp 900 L" fillcolor="#CFD8DC" penwidth=2.5]
+    ETV_E   [label="Hepatocyte ETV-TP\n[ETV_E]  t½ 15 h" fillcolor="#B0BEC5" penwidth=2.5]
+    TFV_GUT [label="TDF 300 mg PO qd\n[TFV_GUT]" fillcolor="#CFD8DC" penwidth=2.5]
+    TAF_GUT [label="TAF 25 mg PO qd\n[TAF_GUT]" fillcolor="#CFD8DC" penwidth=2.5]
+    TFV_C   [label="TFV central\n[TFV_C]  CL 355 L/d, Vc 80 L" fillcolor="#CFD8DC" penwidth=2.5]
+    TFV_P   [label="TFV peripheral\n[TFV_P]  Vp 260 L" fillcolor="#CFD8DC" penwidth=2.5]
+    TFV_E   [label="Hepatocyte TFV-DP\n[TFV_E]  t½ 60 h" fillcolor="#B0BEC5" penwidth=2.5]
+    PEG_SC  [label="Peg-IFN alfa-2a 180 µg SC qw\n[PEG_SC]" fillcolor="#CFD8DC" penwidth=2.5]
+    PEG_C   [label="Peg-IFN central\n[PEG_C]  CL 1.1 L/d, V 5.5 L" fillcolor="#CFD8DC" penwidth=2.5]
+    KD_SC   [label="Knock-down agent SC depot\n[KD_SC]  siRNA q4w / ASO qw" fillcolor="#CFD8DC" penwidth=2.5]
+    KD_LIV  [label="Knock-down agent in liver\n[KD_LIV]  t½ ~30 d" fillcolor="#B0BEC5" penwidth=2.5]
+    ASGPR   [label="ASGPR-mediated GalNAc\nhepatic uptake" fillcolor="#CFD8DC"]
+    RENAL   [label="Renal elimination\n(ETV, TFV)" fillcolor="#CFD8DC"]
+    IFNAR   [label="IFNAR1/2 on hepatocytes\n& lymphocytes" fillcolor="#CFD8DC"]
+    PEGTRO  [label="Peg-IFN steady-state\ntrough ~16 ng/mL" fillcolor="#FFFFFF" shape=note]
+    ETVSS   [label="ETV Cmax,ss ~4.2 ng/mL" fillcolor="#FFFFFF" shape=note]
+    TFVHL   [label="TFV plasma t½ 17 h;\nTAF gives ~90% lower plasma TFV" fillcolor="#FFFFFF" shape=note]
+  }
+
+  /* ================= 10. DRUG PD ================= */
+  subgraph cluster_pd {
+    label="10. Drug PD / target engagement"
+    style=filled fillcolor="#FCE4EC" color="#AD1457" fontcolor="#880E4F" fontsize=13
+
+    NUCEFF  [label="NUC efficacy (Bliss)\n10^-(LRE+LRT)" fillcolor="#F8BBD0"]
+    LRE_N   [label="ETV log10 reduction\nEmax 4.3, EC50 0.012" fillcolor="#F8BBD0"]
+    LRT_N   [label="TFV log10 reduction\nEmax 4.3, EC50 2.0" fillcolor="#F8BBD0"]
+    TXBLK   [label="Peg-IFN cccDNA transcription\nblock TX (max 0.75)" fillcolor="#F8BBD0"]
+    DGN     [label="Peg-IFN cccDNA degradation\nDG (max 0.012 /d)" fillcolor="#F8BBD0"]
+    IMSTIM  [label="Immune stimulation IM\n(Peg-IFN 1.6; ASO partial)" fillcolor="#F8BBD0"]
+    KDFN    [label="Transcript knock-down KDF\n(max 0.995)" fillcolor="#F8BBD0"]
+    RESIST  [label="Resistance barrier\n(rtM204V/I; high for ETV/TFV)" fillcolor="#F8BBD0" shape=note]
+  }
+
+  /* ================= 11. LEGEND ================= */
+  subgraph cluster_legend {
+    label="11. Legend"
+    style=filled fillcolor="#FAFAFA" color="#9E9E9E" fontcolor="#212121" fontsize=13
+
+    L1 [label="ODE state of the mrgsolve model" penwidth=2.5 fillcolor="#FFFFFF"]
+    L2 [label="Context node (not an ODE state)" fillcolor="#FFFFFF"]
+    LA1 [label="source" fillcolor="#FFFFFF"] LA2 [label="activation / production" fillcolor="#FFFFFF"]
+    LB1 [label="source" fillcolor="#FFFFFF"] LB2 [label="inhibition / killing / degradation" fillcolor="#FFFFFF"]
+    LC1 [label="source" fillcolor="#FFFFFF"] LC2 [label="transport / PK flow" fillcolor="#FFFFFF"]
+    LD1 [label="source" fillcolor="#FFFFFF"] LD2 [label="indirect / feedback (dashed)" fillcolor="#FFFFFF"]
+    LA1 -> LA2 [color="#2E7D32"]
+    LB1 -> LB2 [arrowhead=tee color="#B71C1C"]
+    LC1 -> LC2 [color="#546E7A" style=bold]
+    LD1 -> LD2 [style=dashed color="#6A1B9A"]
+    L1 -> L2 [style=invis]
+  }
+
+  /* ================= EDGES: entry ================= */
+  VDNA -> HSPG [label="attach" color="#1565C0"]
+  HSPG -> PreS1 [label="hand-off"]
+  PreS1 -> NTCP [label="bind"]
+  NTCP -> ENDOCYT
+  ENDOCYT -> NUCIMP
+  NUCIMP -> RCDNA_NUC
+  RCDNA_NUC -> REPAIR
+  REPAIR -> CCCDNA [label="cccDNA formation"]
+  RCAPS -> RECYC [label="intracellular recycling"]
+  RECYC -> CCCDNA [label="KAMP·R·(1-C/CMAX)"]
+  CMAXN -> RECYC [label="capacity limit" arrowhead=tee color="#B71C1C" style=dashed]
+  HBX -> DDB1 [label="recruit"]
+  DDB1 -> SMC56 [label="degrade" arrowhead=tee color="#B71C1C"]
+  SMC56 -> PGRNA [label="restrict" arrowhead=tee color="#B71C1C"]
+  SMC56 -> PRESS [label="restrict" arrowhead=tee color="#B71C1C"]
+  CCCDNA -> XRNA
+  XRNA -> HBX
+  ENDOCYT -> INTEG [label="dslDNA" style=dashed]
+  INTEG -> ZPOOL [label="PHIZ·BETA·V·H"]
+  BETAINF -> INTEG [style=dashed label="at infection"]
+
+  /* ============ EDGES: transcription / replication ============ */
+  CCCDNA -> PGRNA [label="transcription"]
+  CCCDNA -> PCRNA [label="transcription"]
+  CCCDNA -> PRESS [label="transcription"]
+  PGRNA -> CORE
+  PGRNA -> POL
+  CORE -> ASSEM
+  POL -> ASSEM
+  PGRNA -> ASSEM [label="encapsidation"]
+  ASSEM -> RT
+  POL -> RT [label="RT activity"]
+  RT -> RCAPS [label="KRP·C·(1-eff)"]
+  RCAPS -> ENVEL
+  PRESS -> ENVEL [label="HBsAg envelope"]
+  PRESS -> SVP [label="SVP (HBsAg excess)"]
+  ENVEL -> VDNA [label="PV·I·R  virion secretion"]
+  SVP -> HBSAG [label="AC·I·C (dominant mass)"]
+  PCRNA -> HBEAG [label="AE·I·C"]
+  PCMUT -> PCRNA [label="precore stop / BCP" arrowhead=tee color="#B71C1C" style=dashed]
+  ZPOOL -> HBSAG [label="AZ·Z (integrant HBsAg)"]
+  HBSAG -> ANTIH [style=dashed label="loss then anti-HBs"]
+  HBEAG -> ANTIH [style=dashed label="loss then anti-HBe"]
+  CCCDNA -> HBCRA [style=dashed]
+
+  /* ================= EDGES: cells ================= */
+  VDNA -> BETAINF [label="V" color="#1565C0"]
+  HUNINF -> BETAINF [label="H"]
+  BETAINF -> IINF [label="new infected cells"]
+  BETAINF -> HUNINF [label="loss of H" arrowhead=tee color="#B71C1C"]
+  IINF -> CCCDNA [label="host cell" style=dashed]
+  CCCDNA -> IINF [style=dashed label="infected phenotype"]
+  DIVIS -> HUNINF [label="RPRO·(1-H-I)"]
+  DIVIS -> IINF
+  DIVIS -> DILUT
+  DILUT -> CCCDNA [label="PSI·DIV·C loss" arrowhead=tee color="#B71C1C"]
+  BASD -> HUNINF [label="D0" arrowhead=tee color="#B71C1C"]
+  BASD -> IINF [label="D0" arrowhead=tee color="#B71C1C"]
+  CYTOL -> IINF [label="KK·FE·I" arrowhead=tee color="#B71C1C"]
+  CYTOL -> APOPT
+  APOPT -> ALTREL
+  ALTREL -> ALTS [label="AALT·KK·FE·I"]
+  NONCYT -> IINF [label="cure of I" arrowhead=tee color="#B71C1C"]
+  NONCYT -> HUNINF [label="I returns to H"]
+  IINF -> DIVIS [style=dashed label="crowding (H+I)" arrowhead=tee color="#B71C1C"]
+  HUNINF -> DIVIS [style=dashed label="crowding" arrowhead=tee color="#B71C1C"]
+  IINF -> VDNA [label="virion source" style=dashed]
+  IINF -> HBSAG [style=dashed]
+  IINF -> HBEAG [style=dashed]
+
+  /* ================= EDGES: innate ================= */
+  PGRNA -> RIGI [label="viral RNA" style=dashed]
+  RCDNA_NUC -> CGAS [style=dashed]
+  SVP -> TLR [style=dashed]
+  TLR -> IFNI
+  RIGI -> IFNI
+  CGAS -> IFNI
+  PDC -> IFNI
+  IFNI -> ISG
+  ISG -> APOBEC
+  APOBEC -> CCCDNA [label="deamination / decay" arrowhead=tee color="#B71C1C"]
+  IFNI -> NKCELL
+  KUPF -> IL10
+  NKCELL -> CYTOL [label="innate killing" style=dashed]
+  HBX -> EVADE
+  HBEAG -> EVADE [style=dashed label="tolerogenic"]
+  HBSAG -> EVADE [style=dashed]
+  EVADE -> TLR [arrowhead=tee color="#B71C1C"]
+  EVADE -> RIGI [arrowhead=tee color="#B71C1C"]
+  EVADE -> CGAS [arrowhead=tee color="#B71C1C"]
+  IL10 -> EFFT [arrowhead=tee color="#B71C1C" style=dashed]
+  TREG -> EFFT [arrowhead=tee color="#B71C1C" style=dashed]
+  IL10 -> TREG
+
+  /* ================= EDGES: adaptive ================= */
+  IINF -> ANTIGEN [label="I·C"]
+  CCCDNA -> ANTIGEN [label="I·C"]
+  ZPOOL -> ANTIGEN [label="WZ·Z"]
+  ANTIGEN -> APC
+  APC -> EXPAN
+  ANTIGEN -> EXPAN [label="ANT/(ANT+KA)"]
+  EXPAN -> EFFT [label="clonal expansion"]
+  EMEMN -> EFFT [label="DE·EMEM"]
+  EDECAY -> EFFT [label="DE·E" arrowhead=tee color="#B71C1C"]
+  EFFT -> EXPAN [style=dashed label="E/(1+E/EK) saturation"]
+  HBSAG -> EXH [label="KX·S^n/(S^n+KS^n)"]
+  PD1 -> EXH
+  TIM3 -> EXH
+  HBSAG -> PD1 [style=dashed label="antigen excess"]
+  RECOV -> EXH [label="RX·X" arrowhead=tee color="#B71C1C"]
+  EXH -> EXPAN [label="(1-X)" arrowhead=tee color="#B71C1C"]
+  EXH -> FEFF [label="(1-X)" arrowhead=tee color="#B71C1C"]
+  EFFT -> FEFF [label="E"]
+  FEFF -> PERF
+  FEFF -> FASL
+  FEFF -> IFNG
+  PERF -> CYTOL
+  FASL -> CYTOL
+  IFNG -> NONCYT [label="KC·FE"]
+  FEFF -> ZPOOL [label="THZ·KK·FE kill" arrowhead=tee color="#B71C1C"]
+  EFFT -> BCELL [style=dashed]
+  BCELL -> ANTIH [style=dashed]
+
+  /* ================= EDGES: fibrosis ================= */
+  ALTS -> NECRO [label="ALT excess"]
+  VDNA -> VDRIVE [label="log10 V - 2"]
+  NECRO -> HSC
+  VDRIVE -> HSC [style=dashed]
+  HSC -> TGFB
+  HSC -> PDGF
+  TGFB -> COLL
+  PDGF -> HSC [style=dashed label="proliferation"]
+  TGFB -> MMP [label="TIMP up / MMP down" arrowhead=tee color="#B71C1C"]
+  MMP -> COLL [label="matrix degradation" arrowhead=tee color="#B71C1C"]
+  COLL -> FIBN [label="KFIB·drive·(4-FIB)"]
+  NECRO -> FIBN [label="drive"]
+  VDRIVE -> FIBN [label="WVF·drive"]
+  REGR -> FIBN [label="KREG·FIB/(1+drive)" arrowhead=tee color="#B71C1C"]
+  NECRO -> REGR [arrowhead=tee color="#B71C1C" style=dashed label="drive blocks regression"]
+  FIBN -> CIRRH [label="F >= 3.5"]
+  TGFB -> EFFT [arrowhead=tee color="#B71C1C" style=dashed]
+
+  /* ================= EDGES: HCC / endpoints ================= */
+  FIBN -> HCCH [label="BF per stage"]
+  VDRIVE -> HCCH [label="BV per log10"]
+  AGEC -> HCCH [label="BAGE per year"]
+  INTEG -> INSMUT [style=dashed]
+  INSMUT -> HCCH [style=dashed]
+  HBX -> HBXONC [style=dashed]
+  HBXONC -> HCCH [style=dashed]
+  CIRRH -> HCCH [style=dashed]
+  HCCH -> HCCP
+  HCCP -> EP_HCC
+  VDNA -> EP_DNA
+  HBEAG -> EP_E
+  ANTIH -> EP_E [style=dashed]
+  HBSAG -> EP_S
+  ALTS -> EP_ALT
+  FIBN -> EP_FIB
+  PAGEB -> EP_HCC [style=dashed label="risk score context"]
+
+  /* ================= EDGES: PK ================= */
+  ETV_GUT -> ETV_C [label="KA 60 /d" color="#546E7A" style=bold]
+  ETV_C -> ETV_P [label="Q 170 L/d" color="#546E7A" style=bold dir=both]
+  ETV_C -> ETV_E [label="KE0 1.11 /d" color="#546E7A" style=bold]
+  ETV_C -> RENAL [label="CL" color="#546E7A"]
+  ETVSS -> ETV_C [style=dashed color="#546E7A"]
+  TFV_GUT -> TFV_C [label="TDF_F 0.113" color="#546E7A" style=bold]
+  TAF_GUT -> TFV_C [label="TAF_FP 0.136" color="#546E7A" style=bold]
+  TAF_GUT -> TFV_E [label="TAF_GL direct hepatic loading" color="#546E7A" style=bold]
+  TFV_C -> TFV_P [label="Q 600 L/d" color="#546E7A" style=bold dir=both]
+  TFV_C -> TFV_E [label="KE0 0.28 /d" color="#546E7A" style=bold]
+  TFV_C -> RENAL [label="CL" color="#546E7A"]
+  TFVHL -> TFV_C [style=dashed color="#546E7A"]
+  PEG_SC -> PEG_C [label="KA 0.30 /d (abs-limited)" color="#546E7A" style=bold]
+  PEGTRO -> PEG_C [style=dashed color="#546E7A"]
+  PEG_C -> IFNAR [label="CPEG/(CPEG+EC50 8)"]
+  KD_SC -> KD_LIV [label="KA 3.0 /d" color="#546E7A" style=bold]
+  ASGPR -> KD_LIV [label="GalNAc uptake" color="#546E7A"]
+  KD_LIV -> ASGPR [style=dashed color="#546E7A"]
+
+  /* ================= EDGES: PD ================= */
+  ETV_E -> LRE_N [label="Emax/EC50"]
+  TFV_E -> LRT_N [label="Emax/EC50"]
+  LRE_N -> NUCEFF
+  LRT_N -> NUCEFF
+  NUCEFF -> RT [label="block reverse transcription" arrowhead=tee color="#B71C1C" penwidth=1.6]
+  NUCEFF -> RCAPS [label="rcDNA synthesis down" arrowhead=tee color="#B71C1C"]
+  RESIST -> NUCEFF [style=dashed arrowhead=tee color="#B71C1C"]
+  IFNAR -> TXBLK
+  IFNAR -> DGN
+  IFNAR -> IMSTIM
+  IFNAR -> ISG [style=dashed label="exogenous IFN"]
+  TXBLK -> PGRNA [label="(1-TX)" arrowhead=tee color="#B71C1C"]
+  TXBLK -> PCRNA [label="(1-TX)" arrowhead=tee color="#B71C1C"]
+  TXBLK -> PRESS [label="(1-TX)" arrowhead=tee color="#B71C1C"]
+  DGN -> CCCDNA [label="DG·C degradation" arrowhead=tee color="#B71C1C"]
+  IMSTIM -> EXPAN [label="(1+IM)"]
+  KD_LIV -> KDFN [label="KD_LIV/(KD_LIV+EC50)"]
+  KDFN -> PGRNA [label="transcript knock-down" arrowhead=tee color="#B71C1C"]
+  KDFN -> PCRNA [arrowhead=tee color="#B71C1C"]
+  KDFN -> PRESS [arrowhead=tee color="#B71C1C"]
+  KDFN -> HBSAG [label="(1-KDF) on cccDNA + Z output" arrowhead=tee color="#B71C1C"]
+  KDFN -> HBEAG [label="(1-KDF)" arrowhead=tee color="#B71C1C"]
+  KDFN -> RCAPS [label="(1-KDF)" arrowhead=tee color="#B71C1C"]
+  KDFN -> IMSTIM [label="ASO: KD_IMM" style=dashed]
+
+  /* ============ cross-links: treatment to outcomes ============ */
+  HBSAG -> EXH [style=invis]
+  VDNA -> HBCRA [style=invis]
+}

@@ -1,0 +1,108 @@
+CHB QSP v2 validation — 2026-12-14 15:23 UTC 
+mrgsolve 2.0.1 | R 4.3.3 
+Virtual populations: HBeAg+ n=400, HBeAg- n=391 (stability-screened) 
+
+== 1. Numerics and steady state == 
+  [CAL] Untreated 10-y drift, max |dlog10 HBV DNA| (eplus)         model     0.00  target     0.00 (+-0.05)  HIT 
+  [CAL] Untreated 10-y drift, max |dlog10 HBsAg| (eplus)           model     0.00  target     0.00 (+-0.05)  HIT 
+  [CAL] Untreated 10-y drift, max |dlog10 HBV DNA| (eneg)          model     0.03  target     0.00 (+-0.05)  HIT 
+  [CAL] Untreated 10-y drift, max |dlog10 HBsAg| (eneg)            model     0.02  target     0.00 (+-0.05)  HIT 
+  [CAL] Untreated 10-y drift, max |dlog10 HBV DNA| (reveal)        model     0.02  target     0.00 (+-0.05)  HIT 
+  [CAL] Untreated 10-y drift, max |dlog10 HBsAg| (reveal)          model     0.01  target     0.00 (+-0.05)  HIT 
+  [CAL] Uninfected liver: hepatocyte mass drift over 10 y          model     0.00  target     0.00 (+-0.00)  HIT 
+  [CAL] Uninfected liver: ALT at 10 y (IU/L)                       model    22.00  target    22.00 (+-0.50)  HIT 
+  [CAL] Smoothed vs true daily ETV dosing: max |dlog10 HBV DNA| at wk48 model     0.00  target     0.00 (+-0.02)  HIT 
+
+== 2. Pharmacokinetics == 
+  [TEST] Entecavir 0.5 mg: Cmax,ss (ng/mL)                          model     3.99  target     4.20 (+-1.20)  HIT 
+  [TEST] Entecavir 0.5 mg: Cmin,ss (ng/mL)                          model     0.15  target     0.30 (+-0.25)  HIT 
+  [TEST] TDF 300 mg: TFV Cmax,ss (ng/mL)                            model   259.71  target   300.00 (+-90.00)  HIT 
+  [TEST] TDF 300 mg: TFV AUC0-24 (ng.h/mL)                          model  2259.37  target  2290.00 (+-700.00)  HIT 
+  [TEST] TFV terminal half-life (h)                                 model    21.91  target    17.00 (+-6.00)  HIT 
+  [TEST] TAF 25 mg: plasma TFV AUC as % of TDF 300 mg               model    10.03  target    10.00 (+-7.00)  HIT 
+  [TEST] TAF 25 mg: intrahepatic TFV-DP as % of TDF 300 mg          model   110.75  target   100.00 (+-35.00)  HIT 
+  [TEST] Peg-IFN alfa-2a 180 ug: steady-state trough (ng/mL)        model    15.49  target    16.00 (+-6.00)  HIT 
+  [TEST] Peg-IFN alfa-2a: steady-state peak:trough ratio            model     1.42  target     1.75 (+-0.60)  HIT 
+  [TEST] Peg-IFN alfa-2a: time to peak after first dose (h)         model    97.00  target    80.00 (+-40.00)  HIT 
+
+== 3. Viral kinetics under potent NUC == 
+  [TEST] First-phase slope day 0-1 (log10/d)                        model    -0.05  target    -0.26 (+-0.20)  MISS 
+  [TEST] Second-phase slope day 7-28 (log10/d)                      model    -0.19  target    -0.02 (+-0.01)  MISS 
+  [TEST] Median log10 drop at week 4                                model    -4.95  target    -4.30 (+-1.00)  HIT 
+
+== 4. Nucleos(t)ide analogue trials == 
+  [CAL] ETV HBeAg+ wk48: HBV DNA <300 copies/mL (%)                model    66.80  target    67.00 (+-8.00)  HIT 
+  [CAL] ETV HBeAg+ wk48: mean change (log10 copies/mL)             model    -6.97  target    -6.90 (+-0.60)  HIT 
+  [CAL] ETV HBeAg+ wk48: ALT normalisation (%)                     model    75.50  target    68.00 (+-9.00)  HIT 
+  [CAL] ETV HBeAg+ wk48: HBeAg loss (%)                            model    24.50  target    22.00 (+-8.00)  HIT 
+  [CAL] ETV HBeAg+ wk48: HBsAg loss (%)                            model     0.00  target     2.00 (+-3.00)  HIT 
+  [CAL] ETV HBeAg- wk48: HBV DNA <300 copies/mL (%)                model    86.40  target    90.00 (+-8.00)  HIT 
+  [CAL] ETV HBeAg- wk48: mean change (log10 copies/mL)             model    -5.34  target    -5.00 (+-0.60)  HIT 
+  [CAL] ETV HBeAg- wk48: ALT normalisation (%)                     model    75.20  target    78.00 (+-9.00)  HIT 
+  [TEST] TDF HBeAg+ wk48: HBV DNA <400 copies/mL (%)                model    68.50  target    76.00 (+-10.00)  HIT 
+  [TEST] TDF HBeAg+ wk48: ALT normalisation (%)                     model    75.50  target    68.00 (+-10.00)  HIT 
+  [TEST] TDF HBeAg+ wk48: HBsAg loss (%)                            model     0.00  target     3.00 (+-3.50)  HIT 
+  [TEST] TDF HBeAg- wk48: HBV DNA <400 copies/mL (%)                model    89.50  target    93.00 (+-7.00)  HIT 
+  [TEST] TAF HBeAg+ wk48: HBV DNA <29 IU/mL (%)                     model    57.50  target    64.00 (+-12.00)  HIT 
+  [TEST] TAF HBeAg- wk48: HBV DNA <29 IU/mL (%)                     model    81.10  target    94.00 (+-8.00)  MISS 
+  [TEST] ETV 0.5 vs 0.1 mg at wk22: extra log10 drop                model    -0.28  target    -0.31 (+-0.50)  HIT 
+  [CAL] HBsAg decline on NUC, y1-y3 (log10/year)                   model    -0.08  target    -0.12 (+-0.10)  HIT 
+
+== 5. Peginterferon alfa-2a == 
+  [CAL] Peg-IFN HBeAg+ wk72: HBeAg loss (%)                        model    32.80  target    32.00 (+-8.00)  HIT 
+  [CAL] Peg-IFN HBeAg+ wk72: HBV DNA <1e5 copies/mL (%)            model    24.00  target    32.00 (+-9.00)  HIT 
+  [CAL] Peg-IFN HBeAg+ wk72: HBsAg loss (%)                        model     0.00  target     3.00 (+-3.00)  HIT 
+  [TEST] Peg-IFN HBeAg- wk72: HBV DNA <20,000 copies/mL (%)         model    41.40  target    43.00 (+-12.00)  HIT 
+  [TEST] Peg-IFN HBeAg- wk72: HBV DNA <400 copies/mL (%)            model    19.20  target    19.00 (+-10.00)  HIT 
+  [TEST] Peg-IFN HBeAg- wk72: ALT normalisation (%)                 model    76.00  target    59.00 (+-14.00)  MISS 
+  [TEST] TDF + Peg-IFN 48 wk: HBsAg loss at wk72 (%)                model     0.00  target     9.10 (+-6.00)  MISS 
+  [TEST] TDF alone: HBsAg loss at wk72 (%)                          model     0.00  target     0.00 (+-2.00)  HIT 
+
+== 6. Transcript knock-down (siRNA / ASO) == 
+  [CAL] NA alone: HBsAg loss 24 wk after wk48 (%)                  model     0.00  target     0.00 (+-1.50)  HIT 
+  [CAL] siRNA 100 mg q4w 48 wk + NA: HBsAg loss 24 wk after EOT (%) model     0.00  target     7.00 (+-6.00)  MISS 
+  [TEST] siRNA 100 mg: median HBsAg drop at EOT (log10)             model    -2.81  target    -1.80 (+-1.00)  MISS 
+  [TEST] siRNA 100 mg: patients with >=1 log10 HBsAg drop at EOT (%) model   100.00  target    97.50 (+-15.00)  HIT 
+  [TEST] siRNA 200 mg + Peg-IFN 48 wk: HBsAg loss 24 wk after EOT (%) model     0.50  target    23.00 (+-14.00)  MISS 
+  [TEST] ASO 300 mg weekly 24 wk, HBsAg 100-3000 IU/mL: HBsAg loss 24 wk after EOT (%) model     0.00  target    19.50 (+-14.00)  MISS 
+
+== 7. Natural history (REVEAL) == 
+  [CAL] REVEAL cirrhosis, HBV DNA <300 copies/mL (% at 11 y)       model    11.32  target     4.50 (+-4.00)  MISS 
+  [CAL] REVEAL cirrhosis, HBV DNA >=1e6 copies/mL (% at 11 y)      model    38.98  target    36.20 (+-14.00)  HIT 
+  [TEST] REVEAL cirrhosis, 1e4-1e5 copies/mL (% at 11 y)            model    16.04  target     9.80 (+-8.00)  HIT 
+  [TEST] REVEAL cirrhosis, 1e5-1e6 copies/mL (% at 11 y)            model    28.48  target    23.50 (+-12.00)  HIT 
+  [CAL] REVEAL HCC, HBV DNA <300 copies/mL (% at 11.4 y)           model     2.30  target     1.30 (+-1.50)  HIT 
+  [CAL] REVEAL HCC, HBV DNA >=1e6 copies/mL (% at 11.4 y)          model    14.43  target    14.90 (+-7.00)  HIT 
+  [TEST] REVEAL HCC, 1e4-1e5 copies/mL (% at 11.4 y)                model     6.56  target     3.60 (+-3.00)  HIT 
+  [TEST] REVEAL HCC, 1e5-1e6 copies/mL (% at 11.4 y)                model     9.71  target    12.20 (+-7.00)  HIT 
+  [TEST] Advanced fibrosis, 32 mo: HCC risk ratio NUC vs untreated  model     0.19  target     0.53 (+-0.30)  MISS 
+  [TEST] TDF 5 y in cirrhosis (F>=3.5 at baseline): no longer cirrhotic (%) model   100.00  target    74.00 (+-25.00)  MISS 
+  [TEST] TDF 5 y: fibrosis regression >=1 stage (%)                 model    72.60  target    51.00 (+-25.00)  HIT 
+  [TEST] Untreated HBeAg+ : HBeAg loss within 1 y (%)               model     0.00  target     6.00 (+-6.00)  HIT 
+
+== 8. Stopping therapy == 
+  [TEST] Stop NUC after 5 y: virological relapse >2000 IU/mL by 6 mo (%) model    34.80  target   100.00 (+-15.00)  MISS 
+
+== Summary == 
+      
+       HIT MISS
+  CAL   25    2
+  TEST  27   11 
+
+Held-out (TEST) anchors: 27/38 HIT 
+All anchors: 52/65 HIT 
+
+Misses: 
+  [TEST] First-phase slope day 0-1 (log10/d): model -0.05 vs target -0.26 (virion t1/2 1.1 d, eff 0.993 (Tsiang 1999)) 
+  [TEST] Second-phase slope day 7-28 (log10/d): model -0.19 vs target -0.02 (infected-cell t1/2 18 d (Tsiang 1999, 10347131)) 
+  [TEST] TAF HBeAg- wk48: HBV DNA <29 IU/mL (%): model 81.10 vs target 94.00 (Buti 2016 (28404092)) 
+  [TEST] Peg-IFN HBeAg- wk72: ALT normalisation (%): model 76.00 vs target 59.00 (Marcellin 2004) 
+  [TEST] TDF + Peg-IFN 48 wk: HBsAg loss at wk72 (%): model 0.00 vs target 9.10 (Marcellin 2016 (26453773)) 
+  [CAL] siRNA 100 mg q4w 48 wk + NA: HBsAg loss 24 wk after EOT (%): model 0.00 vs target 7.00 (Hou 2024 group 1) 
+  [TEST] siRNA 100 mg: median HBsAg drop at EOT (log10): model -2.81 vs target -1.80 (Yuen 2022 (35870702): >=1 log in 97.5 %) 
+  [TEST] siRNA 200 mg + Peg-IFN 48 wk: HBsAg loss 24 wk after EOT (%): model 0.50 vs target 23.00 (Hou 2024 group 4) 
+  [TEST] ASO 300 mg weekly 24 wk, HBsAg 100-3000 IU/mL: HBsAg loss 24 wk after EOT (%): model 0.00 vs target 19.50 (Hou 2026 B-Well 1/2 (42206582); Yuen 2022 (36346079) 9-10 %) 
+  [CAL] REVEAL cirrhosis, HBV DNA <300 copies/mL (% at 11 y): model 11.32 vs target 4.50 (Iloeje 2006 (16530509)) 
+  [TEST] Advanced fibrosis, 32 mo: HCC risk ratio NUC vs untreated: model 0.19 vs target 0.53 (Liaw 2004 (15470215): 3.9 % vs 7.4 %) 
+  [TEST] TDF 5 y in cirrhosis (F>=3.5 at baseline): no longer cirrhotic (%): model 100.00 vs target 74.00 (Marcellin 2013 (23234725)) 
+  [TEST] Stop NUC after 5 y: virological relapse >2000 IU/mL by 6 mo (%): model 34.80 vs target 100.00 (Hadziyannis 2012 (22659218): all relapsed) 
