@@ -1,73 +1,62 @@
-# 만성 B형 간염 (Chronic Hepatitis B, CHB) — QSP 모델
+# 만성 B형 간염 (Chronic Hepatitis B, CHB) — QSP 모델 v2
 
-> **QSP 질환 모델 라이브러리** · Claude Code Routine으로 자동 생성된 정량적 시스템 약리학(QSP) 모델입니다.
-> 상위 라이브러리 → [../README.md](../README.md) · 분류: 소화기·간담도
+> **QSP 질환 모델 라이브러리** · 상위 라이브러리 → [../README.md](../README.md) · 분류: 소화기·간담도
+> **v2 — 2026-12-14 재검증·재구축** (Claude Code, `claude-opus-5-5`). 상세: [chb_validation_report.md](chb_validation_report.md)
 
 [![CHB QSP Model](chb_qsp_model.png)](chb_qsp_model.svg)
 
 ## 개요 (Overview)
 
-만성 B형 간염(CHB)은 전 세계 약 2억 9,600만 명이 감염된 공중보건 문제로, 간경변 및 간세포암(HCC)의 주요 원인이다. HBV는 감염 간세포 핵 내에 cccDNA(공유결합 폐환형 DNA)를 형성하여 항바이러스제 치료 후에도 지속되며, 면역 관용기·면역 활성기·비활성기 등 자연경과가 복잡하다. 뉴클레오시드/뉴클레오타이드 유사체(엔테카비르·테노포비르)는 바이러스 복제를 억제하여 간섬유화 진행을 늦추고, 페그인터페론-α2a는 면역 조절과 직접 항바이러스 작용을 병행한다.
+만성 B형 간염은 전 세계 약 2억 5천만~3억 명이 감염된 질환으로, 간경변과 간세포암(HCC)의 주요 원인입니다. HBV는 간세포 핵 안에 cccDNA를 형성하고, 숙주 유전체에 통합(integration)되어 HBsAg를 계속 만듭니다. 뉴클레오(티)드 유사체(NUC: 엔테카비르·테노포비르)는 역전사를 막아 혈중 HBV DNA를 5~7 log 낮추지만, cccDNA는 1년에 약 1 log, HBsAg는 약 0.2 log만 줄어듭니다 (Wong 2013). 그래서 기능적 완치(HBsAg 소실)는 드뭅니다. 이 모델은 이 세 가지 반응 속도의 차이를 하나의 ODE 시스템(단위: 일)으로 재현하고, 페그인터페론과 HBV RNA 녹다운(bepirovirsen)을 추가할 때 무엇이 바뀌는지 보여 줍니다.
 
-## 핵심 병태생리 경로 (Key Pathways)
+Chronic HBV infection persists because cccDNA and integrated HBV DNA outlast reverse-transcriptase blockade. The model reproduces the three very different response speeds on NUC therapy: serum HBV DNA falls 5–7 log, cccDNA ~1 log/y and HBsAg ~0.2 log/y. It then links viral control to ALT, fibrosis and HCC risk.
 
-| 경로 | 핵심 분자/기전 | 임상 결과 |
-|------|----------------|-----------|
-| cccDNA 지속·전사 | 핵내 cccDNA → pgRNA → HBV DNA 복제 사이클 | 바이러스 지속, 면역 회피 |
-| 면역 관용·T세포 소진 | CTL 소진, 면역 관문(PD-1/Tim-3) 발현 증가 | 만성화, 면역 활성기 전환 지연 |
-| 선천 면역 억제 | HBV의 IFN 신호 차단(cGAS-STING) | 초기 바이러스 제거 실패 |
-| 간세포 손상 | CTL 매개 세포용해, ALT 상승 | 간염 급성 악화 위험 |
-| 간성상세포(HSC) 활성화 | TGF-β, TNF-α → HSC → 콜라겐 합성 | 간섬유화(F0→F4) 진행 |
-| HCC 발생 위험 | 고바이러스혈증, 간경변, HBsAg 지속 | 연간 HCC 위험 0.5~3% |
-| HBsAg 생산·분비 | cccDNA 전사 + 통합 HBV DNA | 혈청 HBsAg 양성 지속 |
+## 모델 구조 (26 ODE states, time in days)
 
-## 주요 약물 표적 (Drug Targets)
+| Block | States | Mechanism |
+|---|---|---|
+| NUC PK | `ETVGUT ETVC ETVP ETVE` · `TDFGUT TFVC TFVP TFVE` | Two-compartment oral PK fitted to label exposure (ETV SS Cmax 4.2 / Cmin 0.3 ng/mL; TFV Cmax 300 / Cmin 64 ng/mL), each with an effect site for the intracellular triphosphate/diphosphate. NUC effect is a log-suppression Emax: log10 block of new rcDNA synthesis = LSMAX·f(Ce). |
+| Peg-IFN PK/PD | `IFNSC IFNC` | SC absorption-limited PK (single-dose Cmax 14 ng/mL at 3.5 d; SS 25/16). Inhibits cccDNA transcription (Emax 0.9) and boosts immune killing ×(1+GIFN·f). |
+| ASO (bepirovirsen) | `ASOSC ASOL` | Kinetic-PD liver depot (t½ 24 d) that knocks down all HBV RNAs (Emax 2 log): pgRNA, HBsAg mRNA (cccDNA and integrant) and HBeAg mRNA. |
+| Hepatocytes | `T I` | Target-cell model with regeneration (T+I ≤ 1). Infected cells are lost by turnover and immune killing. |
+| Replication | `CC R1 R2 V` | cccDNA per infected cell is replenished by recycling of rcDNA. Two replicative pools (t½ 1 d and 18 d) feed virion output (virion t½ 4 h). This gives the multiphasic HBV DNA decline without an equal fall in cccDNA. |
+| Antigens | `S E Z` | HBsAg = cccDNA-derived (FC 0.23 in HBeAg+, 0.10 in HBeAg−) + integrant-derived (Z cells). HBeAg comes only from cccDNA. Serum HBV RNA (pgRNA) is an output. |
+| Immunity | `X` | CD8 exhaustion is driven by HBV DNA and HBsAg and recovers when antigen falls (Boni 2001). It sets both cytolytic killing and non-cytolytic cccDNA purging. |
+| Liver injury | `ALT HSC FIB HCCH` | ALT = killing flux + replication-linked bystander inflammation. HSC activation drives Metavir fibrosis, which regresses when inflammation stops. HCC hazard follows the REVEAL HBV DNA gradient × exp(BF·fibrosis). |
 
-- **엔테카비르(ETV)**: dNTP 경쟁 → HBV 역전사효소 억제, 내성 장벽 높음
-- **테노포비르 디소프록실(TDF) / TAF**: 뉴클레오타이드 유사체 → HBV DNA 중합효소 억제
-- **페그인터페론-α2a(Peg-IFN)**: 선천·적응 면역 활성화 + 직접 항바이러스, HBsAg 소실 가능성
-- **siRNA/ASO (연구 중)**: HBsAg mRNA 분해 → HBsAg 혈청 농도 감소 → 면역 회복 유도
-- **캡시드 조립 억제제(CAM)**: 새로운 기전, cccDNA 보충 차단
+**Untreated steady state.** Every derived rate is solved from each virtual patient's own baseline, so an untreated patient is exactly stationary (10-y drift ~10⁻⁷). Only fibrosis and the cumulative HCC hazard evolve.
 
-## 모델 구성 파일 (Model Files)
+**Population.** `chb_pop()` draws trial-like cohorts (HBeAg+/− from the ETV and TDF phase 3 trials, and a cirrhosis cohort). Baseline HBV DNA, HBsAg, HBeAg and fibrosis vary, as do immune killing (log-SD 1.5), NUC suppression capacity (SD 0.7 log) and fibrosis regression.
+
+## 보정과 검증 (Calibration and validation)
+
+Fitted parameters (each to one target; `chb_calibrate.R`, `chb_calibrate_liver.R`): LSMU (ETV 67 % <300 copies), KAPMED (cccDNA −1 log/y), FC (HBsAg −0.2 log/y), HBeAg-loss threshold THE (ETV 21 %), GIFN (Peg-IFN 32 %), KFP (REVEAL cirrhosis), KFR (long-term ETV fibrosis regression), BF (Liaw 2004 placebo HCC). Every other trial number is a held-out test in `chb_validate.R`. **Result: 28/42 anchors hit (numerics 3/3, PK 6/6, calibration 9/10, held-out tests 10/23).** NUC virology, HBsAg-loss rates and untreated HCC incidence are reproduced. The recorded misses are Peg-IFN off-treatment virological control, ALT normalisation (over-predicted), the TDF HBeAg+ response, long-term HBsAg decline (too slow) and the HCC benefit of NUCs (over-predicted). See [chb_validation_report.md](chb_validation_report.md) and [chb_validation_anchors.csv](chb_validation_anchors.csv).
+
+## 시나리오 (8)
+
+무치료 · 엔테카비르 0.5 mg · TDF 300 mg · 페그인터페론 48주 · ETV + 페그인터페론 · ETV + bepirovirsen 24주 · 엔테카비르 0.1 mg (용량-반응) · ETV 48주 후 중단 (재발)
+
+## 파일 (Files)
 
 | 파일 | 설명 |
-|------|------|
-| [chb_qsp_model.dot](chb_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 438 노드 / 10 클러스터) |
-| [chb_qsp_model.svg](chb_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [chb_qsp_model.png](chb_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [chb_mrgsolve_model.R](chb_mrgsolve_model.R) | mrgsolve ODE 모델 (약 22 구획 / 6개 치료 시나리오) |
-| [chb_shiny_app.R](chb_shiny_app.R) | Shiny 대시보드 |
-| [chb_references.md](chb_references.md) | 참고문헌 (약 54편, PubMed 링크) |
-
-## mrgsolve 모델 (ODE Model)
-
-- **구획 구조**: ETV/TDF PK (gut·plasma·인트라셀룰러 삼인산) + Peg-IFN SC·plasma + 표적세포(T), 감염세포(I), HBV DNA(V), cccDNA, HBsAg, CTL 반응, T세포 소진, 선천IFN, ALT, HSC 활성, 간섬유화, HCC 누적 위험 PD 구획
-- **주요 치료 시나리오**: (1) 무치료, (2) 엔테카비르 0.5 mg QD, (3) TDF 300 mg QD, (4) Peg-IFN-α2a 48주, (5) ETV + Peg-IFN 병용, (6) ETV + siRNA 병용
-- **보정/근거**: 엔테카비르 및 테노포비르 바이러스 억제 동태는 Perelson AS 등의 바이러스동태 모델(Hepatology 2012), HCC 위험 보정은 PAGE-B 점수 데이터 기반
-
-## Shiny 대시보드 (Dashboard)
-
-6개 탭으로 구성: (1) 환자 프로파일 — 면역 단계·기저 바이러스량·간섬유화 단계 설정; (2) PK 탭 — ETV/TDF/Peg-IFN 농도 시계열; (3) PD 주요지표 — HBV DNA(log10), cccDNA, HBsAg, CTL; (4) 임상 엔드포인트 — ALT 정상화, 간섬유화, HCC 위험 누적; (5) 시나리오 비교 — 6가지 치료 전략의 5년 결과; (6) 바이오마커 — HBsAg 정량, HBeAg, 혈소판(간경변 대리지표)
+|---|---|
+| [chb_mrgsolve_model.R](chb_mrgsolve_model.R) | mrgsolve model (sourceable): `chb_mod`, `chb_pop()`, `chb_regimen()`, `chb_run()`, `chb_endpoints()`, `chb_scenarios()` |
+| [chb_calibrate.R](chb_calibrate.R) · [chb_calibrate_liver.R](chb_calibrate_liver.R) | Calibration (output: [chb_calibration_output.txt](chb_calibration_output.txt)) |
+| [chb_validate.R](chb_validate.R) | Numerics, PK and trial anchors → [chb_validation_output.txt](chb_validation_output.txt), [chb_validation_anchors.csv](chb_validation_anchors.csv) |
+| [chb_shiny_app.R](chb_shiny_app.R) · [chb_shiny_test.R](chb_shiny_test.R) | 8-tab Shiny dashboard and its `testServer` check |
+| [chb_qsp_model.dot](chb_qsp_model.dot) / .svg / .png | Mechanistic map (154 nodes, 10 clusters, tee = inhibition) |
+| [chb_references.md](chb_references.md) | 46 references, all PMIDs verified, with each one's role (calibration / test / PK / background) |
 
 ## 실행 방법 (Usage)
 
 ```r
-library(mrgsolve)
-mod <- mread("chb_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
+setwd("chronic-hepatitis-b")
+source("chb_mrgsolve_model.R")
+pop <- chb_pop(200, "eplus")
+out <- chb_run(pop, chb_regimen("ETV"), end = 336)
+chb_endpoints(out, 336)
 shiny::runApp("chb_shiny_app.R")
 ```
-```bash
-# 기계론적 지도 렌더링
-dot -Tsvg chb_qsp_model.dot -o chb_qsp_model.svg
-```
-
-## 참고문헌 (References)
-
-자세한 인용은 [chb_references.md](chb_references.md) 참조 (약 54편).
 
 ---
-*본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*
+*본 모델은 교육·연구 목적의 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*

@@ -1,0 +1,87 @@
+CHB QSP v2 validation — 2026-12-14 14:30 UTC 
+mrgsolve 2.0.1 | R R version 4.3.3 (2024-02-29) | N = 400 per arm
+
+== Numerics
+[HIT ] N1   Untreated 10-y max relative drift, 12 disease states           model 3.25e-09 target <1e-5      exact SS
+[HIT ] N2   Solver tolerance sensitivity, wk-48 log10 HBV DNA (max abs)    model 7.81e-07 target <0.01      rtol 1e-8 vs 1e-6
+[HIT ] N3   Hepatocyte occupancy T+I never exceeds 1 (max)                 model 0.998    target <=1        bounded
+
+== PK (single typical patient, days 28-29)
+[HIT ] P1   ETV 0.5 mg SS Cmax (ng/mL)                                     model 4.2      target 4.2        label / Yan 2006
+[HIT ] P2   ETV SS AUCtau (ng.h/mL)                                        model 14.7     target 14.8       label
+[HIT ] P3   TFV SS Cmax (ng/mL)                                            model 300      target 300        label (Kearney 2004)
+[HIT ] P4   TFV SS AUCtau (ng.h/mL)                                        model 2290     target 2290       label
+[HIT ] P5   Peg-IFN first-dose Cmax (ng/mL)                                model 14.1     target 14         label
+[HIT ] P6   Peg-IFN wk-48 trough (ng/mL)                                   model 16.1     target 16         label
+
+== ETV HBeAg+ (Chang 2006; Wong 2013)
+[HIT ] C1   ETV HBeAg+ wk48 HBV DNA <300 copies                            model 0.68     target 0.67       Chang 2006
+[HIT ] C2   ETV HBeAg+ wk48 HBeAg loss                                     model 0.208    target 0.21       Chang 2006
+[HIT ] C3   1-y NUC change in total cccDNA (log10)                         model -0.802   target -1.0       Wong 2013
+[HIT ] C4   1-y NUC change in HBsAg (log10)                                model -0.155   target -0.2       Wong 2013
+[HIT ] T1   ETV HBeAg+ wk48 mean HBV DNA fall (log10 copies, LLOQ-censored) model 6.94     target 6.9        Chang 2006
+[MISS] T2   ETV HBeAg+ wk48 ALT normalisation (<40 U/L)                    model 0.988    target 0.68       Chang 2006
+[MISS] T3   1-y NUC serum HBV DNA fall (log10 IU/mL, censored at 12 IU/mL) model 7.4      target 5          Wong 2013
+[MISS] T3b  1-y NUC HBV DNA undetectable (<12 IU/mL)                       model 0.542    target 0.75       Wong 2013 (88/117)
+
+== ETV HBeAg- (Lai 2006)
+[HIT ] T4   ETV HBeAg- wk48 HBV DNA <300 copies                            model 0.978    target 0.90       Lai 2006
+[HIT ] T5   ETV HBeAg- wk48 mean HBV DNA fall (log10 copies, censored)     model 5.05     target 5.0        Lai 2006
+
+== TDF (Marcellin 2008)
+[MISS] T6   TDF HBeAg+ wk48 HBV DNA <400 copies                            model 0.955    target 0.76       Marcellin 2008
+[HIT ] T7   TDF HBeAg- wk48 HBV DNA <400 copies                            model 1        target 0.93       Marcellin 2008
+[HIT ] T8   TDF HBeAg+ wk48 HBsAg loss                                     model 0.0025   target 0.03       Marcellin 2008
+
+== Peg-IFN (Lau 2005; Marcellin 2004)
+[HIT ] C5   Peg-IFN HBeAg+ wk72 HBeAg loss (24 wk post)                    model 0.308    target 0.32       Lau 2005
+[MISS] T9   Peg-IFN HBeAg+ wk72 HBV DNA <1e5 copies                        model 0.025    target 0.32       Lau 2005
+[HIT ] T10  Peg-IFN HBeAg+ wk72 HBsAg loss                                 model 0.0075   target 0.03       Lau 2005 (16/542 seroconv.)
+[MISS] T11  Peg-IFN HBeAg- wk72 HBV DNA <20,000 copies                     model 0.0725   target 0.43       Marcellin 2004
+[MISS] T12  Peg-IFN HBeAg- wk72 HBV DNA <400 copies                        model 0.0425   target 0.19       Marcellin 2004
+[HIT ] T13  Peg-IFN HBeAg- wk72 HBsAg loss                                 model 0.015    target 0.034      Marcellin 2004 (12/356)
+
+== Long-term HBsAg kinetics on NUC (Zoutendijk 2011)
+[MISS] T14  Median predicted time to HBsAg loss on NUC, HBeAg+ (y)         model 76.6     target 36         Zoutendijk 2011
+[MISS] T15  Median predicted time to HBsAg loss on NUC, HBeAg- (y)         model 99.4     target 39         Zoutendijk 2011
+
+== Bepirovirsen on NA (B-Clear group 1)
+     (EOT HBsAg <0.05 & DNA <LLOQ: 0.020; mean HBsAg fall at EOT 0.58 log)
+[HIT ] T16  Sustained HBsAg + HBV DNA loss 24 wk after 24-wk bepirovirsen  model 0.0225   target 0.09       Yuen 2022
+
+== Fibrosis (REVEAL natural history; Chang 2010; Marcellin 2013)
+[HIT ] C6   REVEAL >=1e6 copies: 11-y cirrhosis (F>=3.5)                   model 0.36     target 0.362      Iloeje 2006
+[HIT ] T17  REVEAL <300 copies: 11-y cirrhosis (F>=3.5)                    model 0.095    target 0.045      Iloeje 2006
+[MISS] C7   REVEAL >=1e6 copies: 13-y cumulative HCC                       model 0.241    target 0.149      Chen 2006
+[HIT ] C8   REVEAL <300 copies: 13-y cumulative HCC                        model 0.0149   target 0.013      Chen 2006
+[HIT ] C9   ETV ~6 y: >=1 Ishak pt (>=0.67 Metavir) improvement, baseline F>=1 model 0.786    target 0.88       Chang 2010
+[MISS] T18  TDF 5 y: cirrhotics no longer cirrhotic (fall >=0.67 Metavir)  model 1        target 0.74       Marcellin 2013
+
+== HCC under treatment (Liaw 2004; Hosaka 2013)
+[HIT ] C10  Advanced fibrosis, untreated: HCC by 32.4 mo                   model 0.073    target 0.074      Liaw 2004 placebo
+[MISS] T19  Advanced fibrosis: HCC hazard ratio NUC vs placebo (ETV in model) model 0.12     target 0.49       Liaw 2004
+[HIT ] T20  Mixed cohort untreated 5-y HCC                                 model 0.146    target 0.137      Hosaka 2013 control
+[MISS] T21  Mixed cohort ETV 5-y HCC                                       model 0.0148   target 0.037      Hosaka 2013
+[MISS] T22  HCC hazard ratio ETV vs untreated (5 y)                        model 0.094    target 0.37       Hosaka 2013 (95% CI 0.15-0.91)
+
+== Scenario summary (HBeAg+ cohort, N = 200, wk 48 / wk 72)
+                    Scenario und300_w48 eloss_w48 sloss_w48 und300_w72
+                   Untreated      0.000      0.00     0.000       0.00
+         Entecavir 0.5 mg QD      0.610      0.20     0.000       0.78
+      Tenofovir DF 300 mg QD      0.620      0.20     0.000       0.78
+   Peg-IFN-a2a 180 ug QW x48      0.015      0.76     0.000       0.01
+ ETV + Peg-IFN add-on (wk 0)      0.775      0.92     0.005       0.83
+    ETV + bepirovirsen 24 wk      0.615      0.20     0.000       0.78
+         Entecavir 0.1 mg QD      0.200      0.20     0.000       0.28
+         ETV 48 wk then stop      0.610      0.20     0.000       0.00
+ eloss_w72 sloss_w72 ALTnorm_w48
+      0.00     0.000       0.005
+      0.32     0.000       0.985
+      0.32     0.000       0.985
+      0.27     0.005       0.060
+      0.57     0.005       0.980
+      0.32     0.000       0.985
+      0.32     0.000       0.835
+      0.15     0.000       0.985
+
+SUMMARY: 28 / 42 anchors hit; held-out tests (T): 10 / 23 ; calibration (C): 9 / 10 

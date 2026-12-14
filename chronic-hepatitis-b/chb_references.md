@@ -1,221 +1,162 @@
-# Chronic Hepatitis B (CHB) — QSP Model References
+# Chronic Hepatitis B (CHB) — QSP model references
 
-> Compiled for the CHB QSP Model (2026-06-18). Organized by topic.  
-> All PubMed links: https://pubmed.ncbi.nlm.nih.gov/PMID/
+> Rebuilt 2026-12-14 during validation (v2). Every author/title/journal/year field below was generated from the PubMed
+> `esummary` record of the linked PMID; `python3 scripts/validate_refs.py chronic-hepatitis-b/chb_references.md` verifies all of them.
+> Role: **Calibration** = used to fit a parameter (chb_calibrate.R); **Test anchor** = held-out comparison in chb_validate.R;
+> **PK** = PK parameter source; **Background** = structure/narrative. v1's list (55 entries) had 46 wrong or missing PMIDs — see the validation report.
 
----
+## 1. Epidemiology, natural history and guidelines
 
-## 1. Epidemiology & Global Burden
+1. Polaris Observatory Collaborators. Global prevalence, treatment, and prevention of hepatitis B virus infection in 2016: a modelling study. *Lancet Gastroenterol Hepatol*. 2018. [PMID: 29599078](https://pubmed.ncbi.nlm.nih.gov/29599078/)  
+   **Background** — Global prevalence and treatment coverage of HBV
 
-1. **Polaris Observatory Collaborators** (2018). Global prevalence, treatment, and prevention of hepatitis B virus infection in 2016: a modelling study. *Lancet Gastroenterol Hepatol*, 3(6):383–403.  
-   [PMID: 29599078](https://pubmed.ncbi.nlm.nih.gov/29599078/)
+2. Terrault NA et al. Update on prevention, diagnosis, and treatment of chronic hepatitis B: AASLD 2018 hepatitis B guidance. *Hepatology*. 2018. [PMID: 29405329](https://pubmed.ncbi.nlm.nih.gov/29405329/)  
+   **Background** — AASLD 2018 guidance: treatment indications, NUC/Peg-IFN endpoints
 
-2. **GBD 2019 Diseases and Injuries Collaborators** (2020). Global burden of 369 diseases and injuries in 204 countries. *Lancet*, 396(10258):1204–1222.  
-   [PMID: 33069326](https://pubmed.ncbi.nlm.nih.gov/33069326/)
+3. European Association for the Study of the Liver. EASL 2017 Clinical Practice Guidelines on the management of hepatitis B virus infection. *J Hepatol*. 2017. [PMID: 28427875](https://pubmed.ncbi.nlm.nih.gov/28427875/)  
+   **Background** — EASL 2017 guideline: phases of infection, endpoints, HBsAg loss <0.05 IU/mL
 
-3. **Lok AS, McMahon BJ** (2009). Chronic hepatitis B: update 2009. *Hepatology*, 50(3):661–662.  
-   [PMID: 19714720](https://pubmed.ncbi.nlm.nih.gov/19714720/)
+4. Chen CJ et al. Hepatitis B virus DNA levels and outcomes in chronic hepatitis B. *Hepatology*. 2009. [PMID: 19399801](https://pubmed.ncbi.nlm.nih.gov/19399801/)  
+   **Background** — HBV DNA level as a driver of outcomes (REVEAL synthesis)
 
-4. **Terrault NA et al.** (2018). AASLD guidelines for treatment of chronic hepatitis B. *Hepatology*, 67(4):1560–1599.  
-   [PMID: 29405329](https://pubmed.ncbi.nlm.nih.gov/29405329/)
+5. Revill PA et al. A global scientific strategy to cure hepatitis B. *Lancet Gastroenterol Hepatol*. 2019. [PMID: 30981686](https://pubmed.ncbi.nlm.nih.gov/30981686/)  
+   **Background** — Functional-cure definitions and the cure strategy
 
----
+## 2. HBV virology: entry, cccDNA, integration, HBV RNA
 
-## 2. HBV Virology & cccDNA Biology
+6. Yan H et al. Sodium taurocholate cotransporting polypeptide is a functional receptor for human hepatitis B and D virus. *Elife*. 2012. [PMID: 23150796](https://pubmed.ncbi.nlm.nih.gov/23150796/)  
+   **Background** — NTCP is the entry receptor (map: entry cluster)
 
-5. **Seeger C, Mason WS** (2015). Molecular biology of hepatitis B virus infection. *Virology*, 479–480:672–686.  
-   [PMID: 25759099](https://pubmed.ncbi.nlm.nih.gov/25759099/)
+7. Seeger C et al. Molecular biology of hepatitis B virus infection. *Virology*. 2015. [PMID: 25759099](https://pubmed.ncbi.nlm.nih.gov/25759099/)  
+   **Background** — HBV life cycle: cccDNA, pgRNA, reverse transcription, capsid recycling
 
-6. **Lucifora J et al.** (2014). Specific and nonhepatotoxic degradation of nuclear hepatitis B virus cccDNA. *Science*, 343(6176):1221–1228.  
-   [PMID: 24557838](https://pubmed.ncbi.nlm.nih.gov/24557838/)
+8. Nassal M. HBV cccDNA: viral persistence reservoir and key obstacle for a cure of chronic hepatitis B. *Gut*. 2015. [PMID: 26048673](https://pubmed.ncbi.nlm.nih.gov/26048673/)  
+   **Background** — cccDNA as the persistence reservoir
 
-7. **Werle-Lapostolle B et al.** (2004). Persistence of cccDNA during the natural history of chronic hepatitis B and decline during adefovir dipivoxil therapy. *Gastroenterology*, 126(7):1750–1758.  
-   [PMID: 15188175](https://pubmed.ncbi.nlm.nih.gov/15188175/)
+9. Lucifora J et al. Specific and nonhepatotoxic degradation of nuclear hepatitis B virus cccDNA. *Science*. 2014. [PMID: 24557838](https://pubmed.ncbi.nlm.nih.gov/24557838/)  
+   **Background** — Non-cytolytic cccDNA degradation by IFN-a/LTbR (map: IFN effect on cccDNA)
 
-8. **Yan H et al.** (2012). Sodium taurocholate cotransporting polypeptide is a functional receptor for human hepatitis B and D virus. *eLife*, 1:e00049.  
-   [PMID: 23150796](https://pubmed.ncbi.nlm.nih.gov/23150796/)
+10. Allweiss L et al. Proliferation of primary human hepatocytes and prevention of hepatitis B virus reinfection efficiently deplete nuclear cccDNA in vivo. *Gut*. 2018. [PMID: 28428345](https://pubmed.ncbi.nlm.nih.gov/28428345/)  
+   **Background** — Hepatocyte proliferation depletes cccDNA (structure: per-cell cccDNA loss)
 
-9. **Nassal M** (2015). HBV cccDNA: viral persistence reservoir and key obstacle for a cure of chronic hepatitis B. *Gut*, 64(12):1972–1984.  
-   [PMID: 26048673](https://pubmed.ncbi.nlm.nih.gov/26048673/)
+11. Wooddell CI et al. RNAi-based treatment of chronically infected patients and chimpanzees reveals that integrated hepatitis B virus DNA is a source of HBsAg. *Sci Transl Med*. 2017. [PMID: 28954926](https://pubmed.ncbi.nlm.nih.gov/28954926/)  
+   **Calibration** — Integrated HBV DNA is a major HBsAg source, esp. HBeAg-negative (FC split; FC=0.10 for HBeAg-)
 
-10. **Ko C et al.** (2014). NTCP-mediated viral entry and cccDNA delivery. *J Virol*, 88(17):10220–10228.  
-    [PMID: 24965460](https://pubmed.ncbi.nlm.nih.gov/24965460/)
+12. Volz T et al. Impaired intrahepatic hepatitis B virus productivity contributes to low viremia in most HBeAg-negative patients. *Gastroenterology*. 2007. [PMID: 17854594](https://pubmed.ncbi.nlm.nih.gov/17854594/)  
+   **Background** — Lower intrahepatic productivity in HBeAg-negative CHB (cohort I0, LV0)
 
-11. **Decorsiere A et al.** (2016). Hepatitis B virus X protein identifies the Smc5/6 complex as a host restriction factor. *Nature*, 531(7594):386–389.  
-    [PMID: 26983541](https://pubmed.ncbi.nlm.nih.gov/26983541/)
+13. Wang J et al. Serum hepatitis B virus RNA is encapsidated pregenome RNA that may be associated with persistence of viral infection and rebound. *J Hepatol*. 2016. [PMID: 27245431](https://pubmed.ncbi.nlm.nih.gov/27245431/)  
+   **Background** — Serum HBV RNA is encapsidated pgRNA; persists on NUC (output LOGRNA)
 
----
+14. Werle-Lapostolle B et al. Persistence of cccDNA during the natural history of chronic hepatitis B and decline during adefovir dipivoxil therapy. *Gastroenterology*. 2004. [PMID: 15188170](https://pubmed.ncbi.nlm.nih.gov/15188170/)  
+   **Test anchor** — cccDNA declines ~0.8 log in 48 wk of adefovir (qualitative check)
 
-## 3. Innate Immunity & IFN Signaling
+15. Wong DK et al. Reduction of hepatitis B surface antigen and covalently closed circular DNA by nucleos(t)ide analogues of different potency. *Clin Gastroenterol Hepatol*. 2013. [PMID: 23376799](https://pubmed.ncbi.nlm.nih.gov/23376799/)  
+   **Calibration** — 1 y NUC: serum HBV DNA -5 log, cccDNA -1 log, HBsAg -0.2 log (KC, FC)
 
-12. **Wieland SF, Chisari FV** (2005). Stealth and cunning: hepatitis B and hepatitis C viruses. *J Virol*, 79(15):9369–9380.  
-    [PMID: 16014899](https://pubmed.ncbi.nlm.nih.gov/16014899/)
+## 3. Viral kinetics and modelling
 
-13. **Bai L et al.** (2019). Activation of innate immune response via cGAS-STING pathway in HBV infection. *Front Immunol*, 10:1578.  
-    [PMID: 31379829](https://pubmed.ncbi.nlm.nih.gov/31379829/)
+16. Nowak MA et al. Viral dynamics in hepatitis B virus infection. *Proc Natl Acad Sci U S A*. 1996. [PMID: 8633078](https://pubmed.ncbi.nlm.nih.gov/8633078/)  
+   **Background** — Basic HBV viral-dynamics model (target cells, infected cells, virions)
 
-14. **Bertoletti A, Ferrari C** (2016). Innate and adaptive immune responses in chronic hepatitis B virus infection. *Gut*, 65(12):1981–1993.  
-    [PMID: 27698038](https://pubmed.ncbi.nlm.nih.gov/27698038/)
+17. Tsiang M et al. Biphasic clearance kinetics of hepatitis B virus from patients during adefovir dipivoxil therapy. *Hepatology*. 1999. [PMID: 10347131](https://pubmed.ncbi.nlm.nih.gov/10347131/)  
+   **Calibration** — Adefovir biphasic kinetics: virion t1/2 ~1 d, second phase t1/2 18 d (KR2)
 
-15. **Xia M et al.** (2019). HBV evasion of innate immune responses. *Cell Mol Immunol*, 16(10):1–12.  
-    [PMID: 30988492](https://pubmed.ncbi.nlm.nih.gov/30988492/)
+18. Lewin SR et al. Analysis of hepatitis B viral load decline under potent therapy: complex decay profiles observed. *Hepatology*. 2001. [PMID: 11679973](https://pubmed.ncbi.nlm.nih.gov/11679973/)  
+   **Background** — Multiphasic/staircase HBV DNA decline under potent therapy (two replicative pools)
 
----
+19. Murray JM et al. The half-life of hepatitis B virions. *Hepatology*. 2006. [PMID: 17058221](https://pubmed.ncbi.nlm.nih.gov/17058221/)  
+   **Calibration** — Virion t1/2 ~4 h; export from preformed intracellular capsids (CV, KR1)
 
-## 4. Adaptive Immunity & T-cell Exhaustion
+20. Ciupe SM et al. The role of cells refractory to productive infection in acute hepatitis B viral dynamics. *Proc Natl Acad Sci U S A*. 2007. [PMID: 17360406](https://pubmed.ncbi.nlm.nih.gov/17360406/)  
+   **Background** — Refractory/cured cells and non-cytolytic clearance in HBV dynamics
 
-16. **Chisari FV et al.** (2010). Pathogenesis of hepatitis B virus infection. *Pathol Biol*, 58(4):258–266.  
-    [PMID: 20466186](https://pubmed.ncbi.nlm.nih.gov/20466186/)
+## 4. Immunology
 
-17. **Fisicaro P et al.** (2017). Targeting mitochondrial dysfunction can restore antiviral activity of exhausted HBV-specific CD8 T cells in chronic hepatitis B. *Nat Med*, 23(3):327–336.  
-    [PMID: 28134929](https://pubmed.ncbi.nlm.nih.gov/28134929/)
+21. Guidotti LG et al. Viral clearance without destruction of infected cells during acute HBV infection. *Science*. 1999. [PMID: 10221919](https://pubmed.ncbi.nlm.nih.gov/10221919/)  
+   **Background** — Non-cytolytic viral clearance by cytokines (PHI term)
 
-18. **Rehermann B, Nascimbeni M** (2005). Immunology of hepatitis B virus and hepatitis C virus infection. *Nat Rev Immunol*, 5(3):215–229.  
-    [PMID: 15738952](https://pubmed.ncbi.nlm.nih.gov/15738952/)
+22. Thimme R et al. CD8(+) T cells mediate viral clearance and disease pathogenesis during acute hepatitis B virus infection. *J Virol*. 2003. [PMID: 12477811](https://pubmed.ncbi.nlm.nih.gov/12477811/)  
+   **Background** — CD8 T cells mediate clearance and liver injury (killing -> ALT)
 
-19. **Boni C et al.** (2007). Characterization of hepatitis B virus (HBV)-specific T-cell dysfunction in chronic HBV infection. *J Virol*, 81(8):4215–4225.  
-    [PMID: 17267495](https://pubmed.ncbi.nlm.nih.gov/17267495/)
+23. Boni C et al. Lamivudine treatment can overcome cytotoxic T-cell hyporesponsiveness in chronic hepatitis B: new perspectives for immune therapy. *Hepatology*. 2001. [PMID: 11283861](https://pubmed.ncbi.nlm.nih.gov/11283861/)  
+   **Background** — NUC-induced viral suppression restores CD8 T-cell function (exhaustion X relaxes with antigen)
 
-20. **Raziorrouh B et al.** (2014). Inhibitory phenotype of HBV-specific CD4+ T-cells is characterized by high PD-1 expression but absent coregulation of multiple inhibitory molecules. *PLoS ONE*, 9(8):e105703.  
-    [PMID: 25148254](https://pubmed.ncbi.nlm.nih.gov/25148254/)
+24. Boni C et al. Characterization of hepatitis B virus (HBV)-specific T-cell dysfunction in chronic HBV infection. *J Virol*. 2007. [PMID: 17287266](https://pubmed.ncbi.nlm.nih.gov/17287266/)  
+   **Background** — HBV-specific T-cell dysfunction/PD-1 in chronic infection (X state)
 
----
+25. Bertoletti A et al. Adaptive immunity in HBV infection. *J Hepatol*. 2016. [PMID: 27084039](https://pubmed.ncbi.nlm.nih.gov/27084039/)  
+   **Background** — Adaptive immunity in HBV: review
 
-## 5. Viral Dynamics & Mathematical Models
+## 5. Nucleos(t)ide analogue trials
 
-21. **Neumann AU et al.** (1998). Hepatitis C viral dynamics in vivo and the antiviral efficacy of interferon-alpha therapy. *Science*, 282(5386):103–107.  
-    [PMID: 9756471](https://pubmed.ncbi.nlm.nih.gov/9756471/)
+26. Chang TT et al. A comparison of entecavir and lamivudine for HBeAg-positive chronic hepatitis B. *N Engl J Med*. 2006. [PMID: 16525137](https://pubmed.ncbi.nlm.nih.gov/16525137/)  
+   **Calibration** — ETV HBeAg+ wk 48: 67% <300 copies (LSMU), 21% HBeAg seroconversion (KAPMED); test: mean -6.9 log, ALT normalisation 68%
 
-22. **Nowak MA et al.** (1996). Viral dynamics in hepatitis B virus infection. *Proc Natl Acad Sci*, 93(9):4398–4402.  
-    [PMID: 8633078](https://pubmed.ncbi.nlm.nih.gov/8633078/)
+27. Lai CL et al. Entecavir versus lamivudine for patients with HBeAg-negative chronic hepatitis B. *N Engl J Med*. 2006. [PMID: 16525138](https://pubmed.ncbi.nlm.nih.gov/16525138/)  
+   **Test anchor** — ETV HBeAg- wk 48: 90% <300 copies, mean -5.0 log copies/mL
 
-23. **Dahari H et al.** (2007). Mathematical modeling of primary hepatitis C infection: noncytolytic clearance and early blockage of virion production. *Gastroenterology*, 133(2):616–625.  
-    [PMID: 17681184](https://pubmed.ncbi.nlm.nih.gov/17681184/)
+28. Marcellin P et al. Tenofovir disoproxil fumarate versus adefovir dipivoxil for chronic hepatitis B. *N Engl J Med*. 2008. [PMID: 19052126](https://pubmed.ncbi.nlm.nih.gov/19052126/)  
+   **Test anchor** — TDF wk 48: 76% (HBeAg+) and 93% (HBeAg-) <400 copies; HBsAg loss 3% HBeAg+
 
-24. **Guedj J et al.** (2013). Modeling shows that the NS5A inhibitor daclatasvir has two modes of action and yields a shorter estimated half-life of hepatitis C-infected cells. *Antimicrob Agents Chemother*, 57(1):458–465.  
-    [PMID: 23114751](https://pubmed.ncbi.nlm.nih.gov/23114751/)
+29. Gish RG et al. Entecavir therapy for up to 96 weeks in patients with HBeAg-positive chronic hepatitis B. *Gastroenterology*. 2007. [PMID: 17983800](https://pubmed.ncbi.nlm.nih.gov/17983800/)  
+   **Background** — ETV HBeAg+ to 96 weeks
 
-25. **Volz T et al.** (2007). The entry inhibitor Myrcludex-B efficiently blocks intrahepatic virus spreading in humanized mice previously infected with hepatitis B virus. *J Hepatol*, 48(1):74–80.  
-    [PMID: 17466402](https://pubmed.ncbi.nlm.nih.gov/17466402/)
+30. Zoutendijk R et al. Serum HBsAg decline during long-term potent nucleos(t)ide analogue therapy for chronic hepatitis B and prediction of HBsAg loss. *J Infect Dis*. 2011. [PMID: 21742840](https://pubmed.ncbi.nlm.nih.gov/21742840/)  
+   **Test anchor** — HBsAg decline on ETV/TDF: predicted median time to HBsAg loss 36 y (HBeAg+) / 39 y (HBeAg-)
 
-26. **Mak LY et al.** (2017). Mathematical modeling of HBV dynamics and clinical outcomes: a review. *J Viral Hepat*, 24(3):183–192.  
-    [PMID: 27973739](https://pubmed.ncbi.nlm.nih.gov/27973739/)
+31. Chang TT et al. Long-term entecavir therapy results in the reversal of fibrosis/cirrhosis and continued histological improvement in patients with chronic hepatitis B. *Hepatology*. 2010. [PMID: 20683932](https://pubmed.ncbi.nlm.nih.gov/20683932/)  
+   **Calibration** — Long-term ETV: >=1-point Ishak improvement in 88% at median 6 y (KFR)
 
----
+32. Marcellin P et al. Regression of cirrhosis during treatment with tenofovir disoproxil fumarate for chronic hepatitis B: a 5-year open-label follow-up study. *Lancet*. 2013. [PMID: 23234725](https://pubmed.ncbi.nlm.nih.gov/23234725/)  
+   **Test anchor** — TDF 5 y: 74% of cirrhotic patients no longer cirrhotic
 
-## 6. Nucleos(t)ide Analogue Trials (ETV, TDF, TAF)
+33. Hadziyannis SJ et al. Long-term therapy with adefovir dipivoxil for HBeAg-negative chronic hepatitis B for up to 5 years. *Gastroenterology*. 2006. [PMID: 17087951](https://pubmed.ncbi.nlm.nih.gov/17087951/)  
+   **Background** — Long-term NUC (adefovir) in HBeAg-negative CHB
 
-27. **Chang TT et al.** (2006). Entecavir treatment for up to 5 years in patients with hepatitis B e antigen–positive chronic hepatitis B. *N Engl J Med*, 354(10):1001–1010.  
-    [PMID: 16525138](https://pubmed.ncbi.nlm.nih.gov/16525138/)
+## 6. Interferon
 
-28. **Marcellin P et al.** (2008). Tenofovir disoproxil fumarate versus adefovir dipivoxil for chronic hepatitis B. *N Engl J Med*, 359(23):2442–2455.  
-    [PMID: 19052126](https://pubmed.ncbi.nlm.nih.gov/19052126/)
+34. Lau GK et al. Peginterferon Alfa-2a, lamivudine, and the combination for HBeAg-positive chronic hepatitis B. *N Engl J Med*. 2005. [PMID: 15987917](https://pubmed.ncbi.nlm.nih.gov/15987917/)  
+   **Calibration** — Peg-IFN HBeAg+: 32% HBeAg seroconversion wk 72 (GIFN); test: 32% <1e5 copies, ~3% HBsAg seroconversion
 
-29. **Chan HLY et al.** (2016). Tenofovir alafenamide versus tenofovir disoproxil fumarate for the treatment of HBeAg-positive chronic hepatitis B virus infection. *Lancet Gastroenterol Hepatol*, 1(3):185–195.  
-    [PMID: 28404073](https://pubmed.ncbi.nlm.nih.gov/28404073/)
+35. Marcellin P et al. Peginterferon alfa-2a alone, lamivudine alone, and the two in combination in patients with HBeAg-negative chronic hepatitis B. *N Engl J Med*. 2004. [PMID: 15371578](https://pubmed.ncbi.nlm.nih.gov/15371578/)  
+   **Test anchor** — Peg-IFN HBeAg-: 43% <20,000 copies and 19% <400 copies at wk 72; HBsAg loss 12/356
 
-30. **Colonno RJ et al.** (2006). Assessment at three years shows high barrier to resistance is maintained in entecavir-treated nucleoside naive patients while resistance emergence increases over time in lamivudine refractory patients. *Hepatology*, 44(6):1656–1665.  
-    [PMID: 17133475](https://pubmed.ncbi.nlm.nih.gov/17133475/)
+36. Brennan BJ et al. Evaluation of the absolute bioavailability of pegylated interferon alfa-2a after subcutaneous administration to healthy male volunteers: an open-label, randomized, parallel-group study. *Clin Ther*. 2012. [PMID: 22858176](https://pubmed.ncbi.nlm.nih.gov/22858176/)  
+   **PK** — Peg-IFN-a2a SC absolute bioavailability / PK in healthy volunteers
 
-31. **Tsiang M et al.** (2008). Antiviral activity of the nucleotide analogue GS-9148 and its orally bioavailable phosphonoamidate prodrug, GS-9131. *Antimicrob Agents Chemother*, 52(8):2856–2865.  
-    [PMID: 18519730](https://pubmed.ncbi.nlm.nih.gov/18519730/)
+## 7. Novel agents (functional cure)
 
----
+37. Yuen MF et al. Efficacy and Safety of Bepirovirsen in Chronic Hepatitis B Infection. *N Engl J Med*. 2022. [PMID: 36346079](https://pubmed.ncbi.nlm.nih.gov/36346079/)  
+   **Test anchor** — Bepirovirsen 300 mg 24 wk on NA: sustained HBsAg + HBV DNA loss 9%
 
-## 7. Pegylated Interferon-α Trials
+38. Hou J et al. Xalnesiran with or without an Immunomodulator in Chronic Hepatitis B. *N Engl J Med*. 2024. [PMID: 39774313](https://pubmed.ncbi.nlm.nih.gov/39774313/)  
+   **Background** — Xalnesiran +/- immunomodulator: HBsAg loss 7-23%, only if HBsAg <1000 IU/mL
 
-32. **Lau GKK et al.** (2005). Peginterferon alfa-2a, lamivudine, and the combination for HBeAg-positive chronic hepatitis B. *N Engl J Med*, 352(26):2682–2695.  
-    [PMID: 15987917](https://pubmed.ncbi.nlm.nih.gov/15987917/)
+39. Fanning GC et al. Therapeutic strategies for hepatitis B virus infection: towards a cure. *Nat Rev Drug Discov*. 2019. [PMID: 31455905](https://pubmed.ncbi.nlm.nih.gov/31455905/)  
+   **Background** — Therapeutic strategies towards an HBV cure (map: novel-agent cluster)
 
-33. **Marcellin P et al.** (2004). Peginterferon alfa-2a alone, lamivudine alone, and the two in combination in patients with HBeAg-negative chronic hepatitis B. *N Engl J Med*, 351(12):1206–1217.  
-    [PMID: 15371578](https://pubmed.ncbi.nlm.nih.gov/15371578/)
+## 8. Fibrosis, cirrhosis and HCC
 
-34. **Wursthorn K et al.** (2010). Peginterferon alpha-2b plus adefovir versus either drug alone for HBeAg-positive chronic hepatitis B. *Hepatology*, 52(3):815–823.  
-    [PMID: 20626649](https://pubmed.ncbi.nlm.nih.gov/20626649/)
+40. Chen CJ et al. Risk of hepatocellular carcinoma across a biological gradient of serum hepatitis B virus DNA level. *JAMA*. 2006. [PMID: 16391218](https://pubmed.ncbi.nlm.nih.gov/16391218/)  
+   **Calibration** — REVEAL: HCC 108 to 1152 per 1e5 py across HBV DNA strata (H0HCC, AV, LV50, SV)
 
----
+41. Iloeje UH et al. Predicting cirrhosis risk based on the level of circulating hepatitis B viral load. *Gastroenterology*. 2006. [PMID: 16530509](https://pubmed.ncbi.nlm.nih.gov/16530509/)  
+   **Calibration** — REVEAL: cirrhosis 4.5% to 36.2% over 11 y across HBV DNA strata (KFP)
 
-## 8. Novel Agents: NTCP Inhibitors, siRNA, Capsid Modulators
+42. Liaw YF et al. Lamivudine for patients with chronic hepatitis B and advanced liver disease. *N Engl J Med*. 2004. [PMID: 15470215](https://pubmed.ncbi.nlm.nih.gov/15470215/)  
+   **Calibration** — Lamivudine in advanced fibrosis: HCC 7.4% placebo vs 3.9% (BF from placebo; HR 0.49 as test)
 
-35. **Wedemeyer H et al.** (2019). MYR202 study: bulevirtide as entry inhibitor in HBV/HDV coinfection. *Lancet Infect Dis*, 19(5):486–499.  
-    [PMID: 30926324](https://pubmed.ncbi.nlm.nih.gov/30926324/)
+43. Hosaka T et al. Long-term entecavir treatment reduces hepatocellular carcinoma incidence in patients with hepatitis B virus infection. *Hepatology*. 2013. [PMID: 23213040](https://pubmed.ncbi.nlm.nih.gov/23213040/)  
+   **Test anchor** — ETV vs untreated: 5-y HCC 3.7% vs 13.7%, HR 0.37
 
-36. **Yuen MF et al.** (2020). A randomised study of JNJ-3989 (ARO-HBV) in patients with chronic hepatitis B infection. *J Hepatol*, 72(6):1024–1034.  
-    [PMID: 32171498](https://pubmed.ncbi.nlm.nih.gov/32171498/)
+44. Papatheodoridis GV et al. Incidence of hepatocellular carcinoma in chronic hepatitis B patients receiving nucleos(t)ide therapy: a systematic review. *J Hepatol*. 2010. [PMID: 20483498](https://pubmed.ncbi.nlm.nih.gov/20483498/)  
+   **Background** — HCC incidence on NUC therapy: systematic review
 
-37. **Janssen HL et al.** (2013). Treatment of HCV infection by targeting microRNA. *N Engl J Med*, 368(18):1685–1694.  
-    [PMID: 23534542](https://pubmed.ncbi.nlm.nih.gov/23534542/)
+## 9. Pharmacokinetics
 
-38. **Gane E et al.** (2020). Efficacy and safety of the capsid assembly modulator JNJ-56136379 in patients with chronic HBV infection. *J Hepatol*, 73(6):1337–1347.  
-    [PMID: 32579978](https://pubmed.ncbi.nlm.nih.gov/32579978/)
+45. Yan JH et al. Entecavir pharmacokinetics, safety, and tolerability after multiple ascending doses in healthy subjects. *J Clin Pharmacol*. 2006. [PMID: 17050790](https://pubmed.ncbi.nlm.nih.gov/17050790/)  
+   **PK** — ETV multiple-dose PK: Tmax <1 h, effective t1/2 ~24 h, terminal 128-149 h
 
-39. **Perni RB et al.** (2006). Preclinical profile of BMS-790052, a highly potent hepatitis C virus NS5A replication complex inhibitor. *Antimicrob Agents Chemother*, 50(3):899–909.  
-    [PMID: 16495254](https://pubmed.ncbi.nlm.nih.gov/16495254/)
-
----
-
-## 9. HBsAg Kinetics & Functional Cure
-
-40. **Volz T et al.** (2013). Physiologically normal and abnormal HBsAg kinetics and structure. *J Hepatol*, 59(2):248–255.  
-    [PMID: 23538326](https://pubmed.ncbi.nlm.nih.gov/23538326/)
-
-41. **Liaw YF et al.** (2011). Hepatitis B surface antigen seroclearance: complete or incomplete resolution of hepatitis B. *J Gastroenterol Hepatol*, 26(5):737–742.  
-    [PMID: 21303399](https://pubmed.ncbi.nlm.nih.gov/21303399/)
-
-42. **Martinot-Peignoux M et al.** (2010). Serum hepatitis B surface antigen levels help predict disease progression in patients with low hepatitis B virus load. *Hepatology*, 52(4):1172–1180.  
-    [PMID: 20706994](https://pubmed.ncbi.nlm.nih.gov/20706994/)
-
-43. **Cornberg M et al.** (2021). EASL position paper on an expanded HBsAg nomenclature. *J Hepatol*, 75(5):1163–1175.  
-    [PMID: 33940106](https://pubmed.ncbi.nlm.nih.gov/33940106/)
-
----
-
-## 10. Fibrosis, Cirrhosis, and HCC
-
-44. **Bataller R, Brenner DA** (2005). Liver fibrosis. *J Clin Invest*, 115(2):209–218.  
-    [PMID: 15690074](https://pubmed.ncbi.nlm.nih.gov/15690074/)
-
-45. **Parkin DM** (2006). The global health burden of infection-associated cancers in the year 2002. *Int J Cancer*, 118(12):3030–3044.  
-    [PMID: 16404738](https://pubmed.ncbi.nlm.nih.gov/16404738/)
-
-46. **Llovet JM et al.** (2016). Hepatocellular carcinoma. *Nat Rev Dis Primers*, 2:16018.  
-    [PMID: 27158749](https://pubmed.ncbi.nlm.nih.gov/27158749/)
-
-47. **Marcellin P et al.** (2013). Regression of cirrhosis during treatment with tenofovir disoproxil fumarate for chronic hepatitis B. *N Engl J Med*, 368(16):1513–1521.  
-    [PMID: 23596049](https://pubmed.ncbi.nlm.nih.gov/23596059/)
-
-48. **Papatheodoridis GV et al.** (2015). Incidence of hepatocellular carcinoma in chronic hepatitis B patients receiving nucleos(t)ide analogue therapy. *Hepatology*, 62(2):573–584.  
-    [PMID: 25907327](https://pubmed.ncbi.nlm.nih.gov/25907327/)
-
----
-
-## 11. QSP / PKPD Modeling of HBV
-
-49. **Dahari H et al.** (2009). HCV kinetic and modeling analyses indicate similar time to cure among sofosbuvir combination regimens with or without ribavirin. *J Infect Dis*, 200(10):1540–1549.  
-    [PMID: 19827970](https://pubmed.ncbi.nlm.nih.gov/19827970/)
-
-50. **Perelson AS, Nelson PW** (1999). Mathematical analysis of HIV-1 dynamics in vivo. *SIAM Rev*, 41(1):3–44.  
-    [PMID: N/A — doi:10.1137/S0036144598335107](https://doi.org/10.1137/S0036144598335107)
-
-51. **Komatsu H et al.** (2013). Mathematical model of hepatitis B virus (HBV) dynamics. *J Med Virol*, 85(2):272–278.  
-    [PMID: 23161515](https://pubmed.ncbi.nlm.nih.gov/23161515/)
-
-52. **Rong L, Perelson AS** (2010). Modeling latently infected cell activation: viral and latent reservoir persistence, and viral rebound. *PLoS Comput Biol*, 5(10):e1000533.  
-    [PMID: 19834550](https://pubmed.ncbi.nlm.nih.gov/19834550/)
-
----
-
-## 12. Clinical Guidelines
-
-53. **EASL Clinical Practice Guidelines** (2017). Management of Hepatitis B Virus Infection. *J Hepatol*, 67(2):370–398.  
-    [PMID: 28427875](https://pubmed.ncbi.nlm.nih.gov/28427875/)
-
-54. **WHO** (2015). Guidelines for the Prevention, Care and Treatment of Persons with Chronic Hepatitis B Infection. Geneva: World Health Organization.  
-    [Available at WHO](https://www.who.int/publications/i/item/9789241549059)
-
-55. **Sarin SK et al.** (2016). Asian-Pacific clinical practice guidelines on the management of hepatitis B: 2015 update. *Hepatol Int*, 10(1):1–98.  
-    [PMID: 26563120](https://pubmed.ncbi.nlm.nih.gov/26563120/)
-
----
-
-*Total references: 55 | Sections: 12 | Last updated: 2026-06-18*
+46. Kearney BP et al. Tenofovir disoproxil fumarate: clinical pharmacology and pharmacokinetics. *Clin Pharmacokinet*. 2004. [PMID: 15217303](https://pubmed.ncbi.nlm.nih.gov/15217303/)  
+   **PK** — TDF clinical pharmacology/PK (TFV Cmax, AUC, t1/2)

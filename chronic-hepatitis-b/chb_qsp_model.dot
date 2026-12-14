@@ -3,14 +3,15 @@ digraph CHB_QSP_Model {
   graph [
     rankdir=LR
     compound=true
+    newrank=true
     fontname="Helvetica-Bold"
     fontsize=16
-    label="Chronic Hepatitis B (CHB) — QSP Mechanistic Map\nHBV Virology · Innate & Adaptive Immunity · Liver Pathology · Fibrosis · Drug PK/PD · Clinical Endpoints"
+    label="Chronic Hepatitis B (CHB) — QSP Mechanistic Map (v2, validated 2026-12-14)\nHBV Virology · Innate & Adaptive Immunity · Liver Pathology · Fibrosis · Drug PK/PD · Clinical Endpoints\nArrow = activation/flow · tee (⊣) = inhibition · dashed = map-only context (not an ODE term)"
     labelloc=t
     nodesep=0.35
     ranksep=0.55
     bgcolor="white"
-    splines=ortho
+    splines=true
   ]
   node [fontname="Helvetica" fontsize=9 style=filled shape=ellipse width=1.1 height=0.4]
   edge [fontname="Helvetica" fontsize=8 arrowsize=0.7]
@@ -219,31 +220,31 @@ digraph CHB_QSP_Model {
     fontsize=12
 
     /* Entecavir (ETV) */
-    ETV_dose           [label="Entecavir\n0.5 mg PO QD\n(naïve)\n1.0 mg (LamivR)" fillcolor="#C5CAE9" shape=box]
+    ETV_dose           [label="Entecavir\n0.5 mg PO QD\n(naïve; 1.0 mg if\nlamivudine-refractory)" fillcolor="#C5CAE9" shape=box]
     ETV_gut            [label="ETV\nGut (A1)" fillcolor="#9FA8DA"]
-    ETV_plasma         [label="ETV Plasma\n(Cmax ~4 ng/mL)" fillcolor="#7986CB"]
+    ETV_plasma         [label="ETV Plasma (2-cmt)\nSS Cmax 4.2, Cmin 0.3 ng/mL\nCL/F 811 L/d" fillcolor="#7986CB"]
     ETV_liver          [label="ETV Liver\nUptake" fillcolor="#5C6BC0"]
-    ETV_TP             [label="ETV-TP\n(Active Triphosphate\nIC50 0.004 µM)" fillcolor="#3949AB" fontcolor="white"]
+    ETV_TP             [label="ETV-TP\n(effect site, t½ ~15 h)\nEC50 0.05 ng/mL (in vivo, fitted)" fillcolor="#3949AB" fontcolor="white"]
     ETV_RT_inhib       [label="RT Inhibition\n(ETV): Priming\nReverse Trans\nDNA-dep DNA syn" fillcolor="#1A237E" fontcolor="white"]
 
     /* Tenofovir DF / TAF */
     TDF_dose           [label="TDF 300 mg\nor TAF 25 mg\nPO QD" fillcolor="#C5CAE9" shape=box]
     TDF_gut            [label="TDF/TAF\nGut (A2)" fillcolor="#9FA8DA"]
-    TDF_plasma         [label="TFV Plasma\n(Cmax 300 ng/mL)" fillcolor="#7986CB"]
-    TFV_DP             [label="TFV-DP\n(Active Diphosphate\nIC50 0.5 µM)" fillcolor="#3949AB" fontcolor="white"]
+    TDF_plasma         [label="TFV Plasma (2-cmt)\nCmax 300, Cmin 64 ng/mL" fillcolor="#7986CB"]
+    TFV_DP             [label="TFV-DP\n(effect site, t½ 4 d)\nequipotent to ETV at label dose" fillcolor="#3949AB" fontcolor="white"]
     TDF_RT_inhib       [label="RT Inhibition\n(TFV): Chain\nTerminator" fillcolor="#1A237E" fontcolor="white"]
 
     /* Peg-IFN-α2a */
     PegIFN_dose        [label="Peg-IFNα-2a\n180 µg SC\nQW × 48 wks" fillcolor="#B39DDB" shape=box]
     PegIFN_SC          [label="PegIFN SC\nDepot (A3)" fillcolor="#9575CD"]
-    PegIFN_plasma      [label="PegIFN Plasma\n(t½ ~70-140 h)" fillcolor="#7E57C2"]
+    PegIFN_plasma      [label="PegIFN Plasma\nCmax1 14; SS 25/16 ng/mL\n(absorption-limited t½ ~1.5 d)" fillcolor="#7E57C2"]
     IFN_JAKSTAT        [label="JAK-STAT\nActivation\n(IFNAR→ISGs)" fillcolor="#673AB7" fontcolor="white"]
     IFN_antiHBV        [label="IFN Antiviral\nEffect on cccDNA\n& viral replication" fillcolor="#4527A0" fontcolor="white"]
     IFN_immuno         [label="IFN Immune\nModulation\n(NK, CTL boost)" fillcolor="#512DA8" fontcolor="white"]
 
     /* Novel Agents */
     Bulevirtide        [label="Bulevirtide\n(2 mg SC QD)\nNTCP Inhibitor" fillcolor="#B3E5FC" shape=box]
-    siRNA_GalNAc       [label="GalNAc-siRNA\n(JNJ-3989,\nVIR-2218)\nHBsAg knockdown" fillcolor="#B3E5FC" shape=box]
+    siRNA_GalNAc       [label="HBV-RNA knockdown\nASO bepirovirsen 300 mg QW\n(modelled) · GalNAc-siRNA\n(map only)" fillcolor="#B3E5FC" shape=box]
     CpAM               [label="CpAM\n(Capsid Assembly\nModulator\nJNJ-56136379)" fillcolor="#B3E5FC" shape=box]
   }
 
@@ -314,12 +315,12 @@ digraph CHB_QSP_Model {
   cccDNA_minichr -> Histone_mod [label="chromatin\nremodeling"]
   HBx_protein -> cccDNA_minichr [label="transactivates\n(DDB1-CRL4)" color="orange" penwidth=1.5]
   cccDNA_minichr -> cccDNA_pool [label="accumulates"]
-  APOBEC3 -> cccDNA_minichr [label="deaminates\n(restriction)" color="blue"]
+  APOBEC3 -> cccDNA_minichr [label="deaminates\n(restriction)" color="blue" arrowhead=tee style=dashed]
   cccDNA_pool -> HBx_protein [label="encodes"]
 
   /* Cluster 1 → Cluster 2 */
   cccDNA_pool -> RNA_Pol_II [label="template\nfor transcription"]
-  CpG_methylation -> cccDNA_pool [label="silences\n(epigenetic)" color="blue"]
+  CpG_methylation -> cccDNA_pool [label="silences\n(epigenetic)" color="blue" arrowhead=tee style=dashed]
   cccDNA_pool -> pgRNA_3kb [label="transcribes" color="red" penwidth=2]
   cccDNA_pool -> preS1_RNA [label="transcribes"]
   cccDNA_pool -> preS2_RNA [label="transcribes"]
@@ -339,7 +340,7 @@ digraph CHB_QSP_Model {
   HBV_secretion -> HBV_Particle [label="new virion"]
   preS2_RNA -> SHBsAg [label="encodes"]
   SHBsAg -> HBV_SVP [label="excess\nSVPs" color="orange"]
-  HBV_SVP -> HBsAg_excess [style=dashed lhead=cluster_evasion]
+  HBV_SVP -> HBsAg_excess [style=dashed]
 
   /* Cluster 1 → Cluster 3 (Innate) */
   HBV_Particle -> TLR2 [label="HBsAg\ntrigger" style=dashed color="#2E7D32"]
@@ -361,7 +362,7 @@ digraph CHB_QSP_Model {
   IFN_alpha -> JAK_STAT_innate [color="#2E7D32"]
   IFN_beta -> JAK_STAT_innate [color="#2E7D32"]
   JAK_STAT_innate -> ISGs [color="#2E7D32" penwidth=2]
-  ISGs -> RT_polymerase [label="inhibit\nreplication" color="blue" style=dashed]
+  ISGs -> RT_polymerase [label="inhibit\nreplication" color="blue" style=dashed arrowhead=tee]
   HBx_protein -> IFN_evasion_HBx [label="suppresses\nIRF3" color="red"]
   IFN_evasion_HBx -> IRF3 [label="degrades" color="red" arrowhead=tee]
   HBx_protein -> NF_kB_innate [label="activates\n(pro-survival)" color="orange"]
@@ -388,8 +389,8 @@ digraph CHB_QSP_Model {
   IFN_gamma -> HBV_Particle [label="suppresses\nreplication" color="blue" style=dashed arrowhead=tee]
 
   /* T cell Exhaustion */
-  HBsAg_excess -> PD1 [label="chronic\nantigen → PD-1↑" color="#78909C"]
-  HBeAg_tolerogen -> Treg [label="tolerization" color="orange" lhead=cluster_evasion]
+  HBsAg_excess -> PD1 [label="chronic antigen → PD-1↑\n(exhaustion X driven by\nHBV DNA + HBsAg)" color="#78909C"]
+  HBe_tolerogen -> Treg [label="tolerization" color="orange"]
   PD1 -> PDL1 [label="PD-1/PD-L1\ninteraction" color="#78909C"]
   PDL1 -> CD8_activated [label="inhibits" color="red" arrowhead=tee]
   TIM3 -> CD8_activated [label="coinhibitory" color="red" arrowhead=tee]
@@ -459,7 +460,7 @@ digraph CHB_QSP_Model {
   /* Viral evasion → persistence connections */
   cccDNA_pool -> cccDNA_persist [label="nuclear\nstability"]
   cccDNA_minichr -> Epigenetic_sil [label="methylation\nsilences"]
-  HBe_precursor -> HBe_tolerogen [lhead=cluster_evasion]
+  HBe_precursor -> HBe_tolerogen
   RT_polymerase -> Viral_mutants [label="error-prone\nreplication"]
   SHBsAg -> sAg_escape [label="mutation\npressure"]
   HBx_protein -> HBx_NFkB_stim [lhead=cluster_evasion]
@@ -471,33 +472,36 @@ digraph CHB_QSP_Model {
   Clearance_phase -> HBeAg_status [style=dashed lhead=cluster_endpoints]
 
   /* Drug PK/PD connections */
-  ETV_dose -> ETV_gut [label="oral\nabsorption\nF~37%"]
-  ETV_gut -> ETV_plasma [label="ka=0.9/h\nVc=73 L" color="#1A237E"]
+  ETV_dose -> ETV_gut [label="oral\n(apparent CL/F, V/F)"]
+  ETV_gut -> ETV_plasma [label="ka 1.5/h\nVc/F 41 L" color="#1A237E"]
   ETV_plasma -> ETV_liver [label="hepatic\nuptake" color="#1A237E"]
   ETV_liver -> ETV_TP [label="phosphorylation\n(kinases)" color="#1A237E" penwidth=2]
-  ETV_TP -> ETV_RT_inhib [label="competitive\ninhibition\nIC50=0.004 µM" color="#1A237E" penwidth=2]
+  ETV_TP -> ETV_RT_inhib [label="log10 suppression\n= LSMAX·Ce/(Ce+EC50)\n(LSMAX ~6, fitted)" color="#1A237E" penwidth=2]
   ETV_RT_inhib -> RT_polymerase [label="inhibits RT\n(priming + rev. trans.)" color="blue" arrowhead=tee penwidth=2]
   ETV_RT_inhib -> rcDNA_recycling [label="reduces\ncccDNA\nreplenishment" color="blue" arrowhead=tee style=dashed]
 
-  TDF_dose -> TDF_gut [label="oral\nF~25%(TDF)\n~80%(TAF)"]
-  TDF_gut -> TDF_plasma [label="ka=0.5/h" color="#1A237E"]
+  TDF_dose -> TDF_gut [label="oral\n(apparent CL/F)"]
+  TDF_gut -> TDF_plasma [label="ka 1/h" color="#1A237E"]
   TDF_plasma -> TFV_DP [label="intracellular\nphosphorylation" color="#1A237E" penwidth=2]
-  TFV_DP -> TDF_RT_inhib [label="chain\ntermination\nIC50=0.5 µM" color="#1A237E" penwidth=2]
+  TFV_DP -> TDF_RT_inhib [label="chain termination\n(same LSMAX)" color="#1A237E" penwidth=2]
   TDF_RT_inhib -> RT_polymerase [label="inhibits" color="blue" arrowhead=tee penwidth=2]
   TDF_RT_inhib -> Minus_strand_DNA [label="terminates" color="blue" arrowhead=tee]
 
   PegIFN_dose -> PegIFN_SC [label="SC injection\nDepot"]
-  PegIFN_SC -> PegIFN_plasma [label="absorption\nt½=10-20h\nka=0.04/h" color="#4527A0"]
+  PegIFN_SC -> PegIFN_plasma [label="absorption\nka 0.455/d" color="#4527A0"]
   PegIFN_plasma -> IFN_JAKSTAT [label="IFNAR\nbinding" color="#4527A0" penwidth=2]
   IFN_JAKSTAT -> IFN_antiHBV [label="ISGs→\nantiviral state" color="#4527A0" penwidth=2]
   IFN_JAKSTAT -> IFN_immuno [label="NK/CTL\nactivation" color="#4527A0"]
-  IFN_antiHBV -> cccDNA_pool [label="reduces\ncccDNA" color="blue" arrowhead=tee penwidth=2]
-  IFN_antiHBV -> pgRNA_3kb [label="reduces\ntranscription" color="blue" arrowhead=tee]
-  IFN_immuno -> CD8_activated [label="enhances\nCTL" color="blue"]
-  IFN_immuno -> CD8_exhausted [label="may reverse\nexhaustion" color="blue" style=dashed]
+  IFN_antiHBV -> cccDNA_pool [label="non-cytolytic\ncccDNA purge\n(via killing term)" color="blue" arrowhead=tee penwidth=2]
+  IFN_antiHBV -> pgRNA_3kb [label="transcription ⊣\nEmax 0.9, EC50 5 ng/mL" color="blue" arrowhead=tee]
+  IFN_immuno -> CD8_activated [label="killing ×(1+GIFN·f)\nGIFN fitted (Lau 2005)" color="#4527A0"]
+  IFN_immuno -> CD8_exhausted [label="may reverse\nexhaustion" color="blue" style=dashed arrowhead=tee]
 
   Bulevirtide -> NTCP_receptor [label="competitive\nblockade\nIC50~0.3 nM" color="blue" arrowhead=tee penwidth=2]
-  siRNA_GalNAc -> HBsAg_excess [label="HBsAg\nknockdown\n>90%" color="blue" arrowhead=tee penwidth=2]
+  siRNA_GalNAc -> HBsAg_excess [label="HBsAg ⊣\n(Emax 2 log)" color="blue" arrowhead=tee penwidth=2]
+  siRNA_GalNAc -> pgRNA_3kb [label="all HBV RNAs ⊣\n(incl. pgRNA)" color="blue" arrowhead=tee]
+  Integrated_HBV -> SHBsAg [label="HBsAg from integrants\n(1−FC; dominant in\nHBeAg−, Wooddell 2017)" color="orange" penwidth=1.5]
+  HBsAg_excess -> Extrahepatic [label="immune-complex\ndisease" style=dashed color="#6D4C41"]
   siRNA_GalNAc -> HBV_SVP [label="reduces\nSVP" color="blue" arrowhead=tee]
   CpAM -> Mature_nucleocap [label="incorrect\nassembly\n(empty capsids)" color="blue" arrowhead=tee]
   CpAM -> pgRNA_3kb [label="misdirects\npgRNA" color="blue" arrowhead=tee style=dashed]
@@ -505,7 +509,7 @@ digraph CHB_QSP_Model {
   /* Endpoints connections */
   HBV_Particle -> HBV_DNA_monitor [label="serum\nviremia" style=dashed]
   HBV_SVP -> HBsAg_monitor [label="dominant\nHBsAg source" style=dashed]
-  HBeAg_precursor -> HBeAg_status [style=dashed lhead=cluster_endpoints]
+  HBe_precursor -> HBeAg_status [label="serum HBeAg\n(cccDNA-derived only)" style=dashed]
   HBsAb -> Functional_cure [label="anti-HBs\nappears"]
   HBsAg_monitor -> Functional_cure [label="HBsAg\nloss (<0.05 IU/mL)" color="green" penwidth=2]
   ALT_release -> ALT_norm [style=dashed]
