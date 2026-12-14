@@ -1,538 +1,355 @@
-digraph ChronicHypothyroidism_QSP {
-    graph [rankdir=LR, compound=true, fontname="Helvetica", fontsize=10,
-           bgcolor="#f8f9fa",
-           label="Chronic Hypothyroidism QSP Model\n만성 갑상선 기능 저하증 정량적 시스템 약리학 모델",
-           labelloc=top, labeljust=center, fontsize=14, nodesep=0.4, ranksep=0.8]
-    node [style=filled, fontname="Helvetica", fontsize=8, margin="0.1,0.05", height=0.4]
-    edge [fontname="Helvetica", fontsize=7, arrowsize=0.6]
+// =============================================================================
+//  Chronic hypothyroidism QSP v2 -- mechanistic map
+//  Mirrors hypo_mrgsolve_model.R: every [ODE] node is one state; every edge
+//  between states is a term in an equation.  Context nodes (grey) are biology
+//  that the model does not integrate.
+//
+//  LEGEND
+//    solid arrow, black       mass flux / production
+//    solid arrow, green       stimulation
+//    red edge, tee head       inhibition / loss
+//    dashed arrow, blue       information (feedback signal, no mass moved)
+//    box, thick border        ODE state (24 in the model)
+//    ellipse                  algebraic quantity computed from states
+//    hexagon, green           drug / intervention
+//    note, orange             calibration anchor (fit or held-out)
+// =============================================================================
+digraph HYPO_QSP_v2 {
+  graph [rankdir=LR, compound=true, newrank=true, fontname="Helvetica", fontsize=12,
+         bgcolor="white", nodesep=0.25, ranksep=0.55, splines=true,
+         label="Chronic hypothyroidism QSP v2 — HPT axis, deiodinases, LT4/LT3 and tissue read-outs\n24 ODE states · 12 fitted parameters · 25 held-out checks (hypo_validate.R)",
+         labelloc=t];
+  node  [fontname="Helvetica", fontsize=9, style="filled", fillcolor="white", shape=ellipse];
+  edge  [fontname="Helvetica", fontsize=7, color="black", arrowsize=0.6];
 
-    // =====================================================================
-    // CLUSTER 1: HYPOTHALAMUS
-    // =====================================================================
-    subgraph cluster_hypothalamus {
-        label="시상하부 (Hypothalamus)"
-        style=filled; fillcolor="#e8f5e9"; color="#2e7d32"; penwidth=2
+  // ---------------------------------------------------------------- hypothalamus
+  subgraph cluster_hyp {
+    label="1  Hypothalamus (PVN, tanycytes)"; style="rounded,filled"; fillcolor="#eef7ee"; color="#2e7d32";
+    TRH        [label="TRH drive\n[ODE] TRH", shape=box, penwidth=2.2, fillcolor="#c8e6c9"];
+    TRHceil    [label="TRH ceiling\n(1+CTRH)/CTRH = 3x"];
+    tanyD2     [label="tanycyte D2\n(ubiquitination-resistant)"];
+    hypT3      [label="hypothalamic T3"];
+    cold       [label="cold exposure", fillcolor="#eeeeee"];
+    fasting    [label="fasting / leptin ↓", fillcolor="#eeeeee"];
+    illness    [label="critical illness\n(NTI)", fillcolor="#eeeeee"];
+    dopamine   [label="dopamine", fillcolor="#eeeeee"];
+    somatost   [label="somatostatin", fillcolor="#eeeeee"];
+    glucocort  [label="glucocorticoids", fillcolor="#eeeeee"];
+  }
 
-        TRH         [label="TRH\n(Thyrotropin-Releasing\nHormone)", shape=oval, fillcolor="#a5d6a7"]
-        TRH_syn     [label="TRH 합성\nKsyn_TRH", shape=box, fillcolor="#c8e6c9"]
-        TRH_neurons [label="TRH 신경세포\n(PVN, Paraventricular\nNucleus)", shape=box, fillcolor="#c8e6c9"]
-        TRH_portal  [label="문맥 혈류\n(Portal Blood)", shape=diamond, fillcolor="#dcedc8"]
-        Cold_stim   [label="한랭 자극\n(Cold Exposure)", shape=box, fillcolor="#b2dfdb"]
-        Fasting     [label="공복 억제\n(Fasting → TRH ↓)", shape=box, fillcolor="#b2dfdb"]
-        Stress      [label="스트레스/코르티솔\n(Stress/Cortisol → TRH ↓)", shape=box, fillcolor="#ffcdd2"]
-        DA_hypo     [label="도파민\n(Dopamine → TRH ↓)", shape=oval, fillcolor="#b2dfdb"]
-        SST_hypo    [label="소마토스타틴\n(Somatostatin → TRH ↓)", shape=oval, fillcolor="#b2dfdb"]
-        TRH_deg     [label="TRH 분해\n(kdeg, t½ ≈ 40 min)", shape=box, fillcolor="#dcedc8"]
-    }
+  // ---------------------------------------------------------------- pituitary
+  subgraph cluster_pit {
+    label="2  Anterior pituitary"; style="rounded,filled"; fillcolor="#e8f1fb"; color="#1565c0";
+    PSIG       [label="central T3 signal\n[ODE] PSIG\n(1-AT4)·FT3 + AT4·FT4", shape=box, penwidth=2.2, fillcolor="#bbdefb"];
+    CAPT       [label="thyrotroph capacity\n[ODE] CAPT\n(hyperplasia ↔ atrophy, t½ ~20 d)", shape=box, penwidth=2.2, fillcolor="#bbdefb"];
+    TSH        [label="serum TSH\n[ODE] TSH (mIU/L)", shape=box, penwidth=2.2, fillcolor="#90caf9"];
+    acuteInh   [label="acute inhibition\n(1+RP)/(1+RP·PSIG^NP)"];
+    chronInh   [label="capacity target\n(1+RC)/(1+RC·PSIG^NP)"];
+    trhR       [label="TRH receptor\n(Gq / PLC)"];
+    tshClear   [label="TSH clearance\nt½ ~1 h (kidney/liver)"];
+    pitD2      [label="thyrotroph D2"];
+    tshGlyc    [label="TSH glycosylation\n(bioactivity)", fillcolor="#eeeeee"];
+    prl        [label="prolactin ↑\n(TRH co-stimulation)", fillcolor="#eeeeee"];
+  }
 
-    // =====================================================================
-    // CLUSTER 2: ANTERIOR PITUITARY
-    // =====================================================================
-    subgraph cluster_pituitary {
-        label="뇌하수체 전엽 (Anterior Pituitary)"
-        style=filled; fillcolor="#e3f2fd"; color="#1565c0"; penwidth=2
+  // ---------------------------------------------------------------- thyroid gland
+  subgraph cluster_thy {
+    label="3  Thyroid gland"; style="rounded,filled"; fillcolor="#fdeef4"; color="#ad1457";
+    HTHY       [label="functional thyrocyte mass\n[ODE] HTHY", shape=box, penwidth=2.2, fillcolor="#f8bbd0"];
+    GHYP       [label="TSH-driven hypertrophy\n[ODE] GHYP (goitre)", shape=box, penwidth=2.2, fillcolor="#f8bbd0"];
+    tshr       [label="TSH receptor\n(Gs / cAMP)"];
+    fsec       [label="secretion fraction\nTSH/(TSH+DT), DT 2.75"];
+    sec4       [label="T4 secretion\n(~80 µg/d euthyroid)"];
+    sec3       [label="T3 secretion\n(20.6 % of T3 production)"];
+    nis        [label="NIS iodide uptake", fillcolor="#eeeeee"];
+    tpo        [label="TPO / DUOX\norganification", fillcolor="#eeeeee"];
+    tg         [label="thyroglobulin\n(MIT, DIT coupling)", fillcolor="#eeeeee"];
+    iodine     [label="dietary iodine", fillcolor="#eeeeee"];
+    wolff      [label="Wolff-Chaikoff\n(iodide excess)", fillcolor="#eeeeee"];
+  }
 
-        TSH           [label="TSH\n(Thyroid Stimulating\nHormone)", shape=oval, fillcolor="#90caf9"]
-        Thyrotroph    [label="갑상선자극세포\n(Thyrotroph Cells)", shape=box, fillcolor="#bbdefb"]
-        TSH_syn       [label="TSH 합성\n(Glycoprotein)", shape=box, fillcolor="#bbdefb"]
-        TSH_glycos    [label="TSH 당화\n(N-glycosylation\n생물활성 결정)", shape=box, fillcolor="#b3e5fc"]
-        TSH_bio       [label="TSH 생물활성\n(Bioactive TSH)", shape=box, fillcolor="#b3e5fc"]
-        TSH_sec       [label="TSH 분비\n(Pulsatile, 밤에 최대)", shape=box, fillcolor="#bbdefb"]
-        TRH_R         [label="TRH 수용체\n(TRH-R, Gq/IP3/PKC)", shape=box, fillcolor="#b3e5fc"]
-        fT4_fb_pit    [label="T4 음성 피드백\n(fT4 → TSH ↓\nHill EC50≈15 pmol/L)", shape=diamond, fillcolor="#bbdefb"]
-        fT3_fb_pit    [label="T3 음성 피드백\n(D2 변환 → pit. T3 ↑\n→ TSH ↓)", shape=diamond, fillcolor="#bbdefb"]
-        TSH_deg       [label="TSH 분해\n(t½ ≈ 1 hour)", shape=box, fillcolor="#ddeeff"]
-        Prolactin     [label="프로락틴\n(Prolactin ↑\nTRH 자극)", shape=oval, fillcolor="#c5cae9"]
-    }
+  // ---------------------------------------------------------------- aetiology
+  subgraph cluster_aet {
+    label="4  Aetiology of thyroid failure"; style="rounded,filled"; fillcolor="#fff4e5"; color="#e65100";
+    TPOAB      [label="anti-TPO antibody\n[ODE] TPOAB (IU/mL)", shape=box, penwidth=2.2, fillcolor="#ffe0b2"];
+    dest       [label="autoimmune destruction\nKDES·TPOAb/(TPOAb+TPO50)"];
+    cd8        [label="CD8+ cytotoxic T cells", fillcolor="#eeeeee"];
+    th1        [label="Th1 / IFN-γ", fillcolor="#eeeeee"];
+    bcell      [label="B cells / plasma cells", fillcolor="#eeeeee"];
+    genes      [label="HLA-DR3, CTLA4, PTPN22", fillcolor="#eeeeee"];
+    thyroidect [label="total thyroidectomy\n(HTHY0 = 0)", shape=hexagon, fillcolor="#c8e6c9"];
+    rai        [label="radioiodine ablation", shape=hexagon, fillcolor="#c8e6c9"];
+    drugsInd   [label="amiodarone / lithium /\ncheckpoint inhibitors", fillcolor="#eeeeee"];
+    central    [label="central (secondary)\nhypothyroidism", fillcolor="#eeeeee"];
+  }
 
-    // =====================================================================
-    // CLUSTER 3: THYROID GLAND
-    // =====================================================================
-    subgraph cluster_thyroid {
-        label="갑상선 (Thyroid Gland)"
-        style=filled; fillcolor="#fce4ec"; color="#880e4f"; penwidth=2
+  // ---------------------------------------------------------------- binding
+  subgraph cluster_bind {
+    label="5  Plasma binding (free-hormone hypothesis)"; style="rounded,filled"; fillcolor="#f3f0fa"; color="#4527a0";
+    FT4        [label="FT4 (pmol/L)\n= 16 · (TT4/100) / TBG_REL"];
+    FT3        [label="FT3 (pmol/L)\n= 4.9 · (TT3/1.8) / TBG_REL"];
+    TBG        [label="TBG (x normal)\nTBG_REL"];
+    ttr        [label="transthyretin", fillcolor="#eeeeee"];
+    alb        [label="albumin", fillcolor="#eeeeee"];
+    estrogen   [label="oral estrogen,\npregnancy", shape=hexagon, fillcolor="#c8e6c9"];
+    androgen   [label="androgens", fillcolor="#eeeeee"];
+  }
 
-        TSHR          [label="TSH 수용체\n(TSHR, GPCR\nGαs/cAMP/PKA)", shape=box, fillcolor="#f48fb1"]
-        cAMP_thy      [label="cAMP\n(TSH→AC→PKA 신호)", shape=oval, fillcolor="#f8bbd9"]
-        NIS           [label="NIS\n(Na⁺/I⁻ Symporter\nSLC5A5)", shape=box, fillcolor="#f48fb1"]
-        Iodide_up     [label="요오드 능동 섭취\n(Active I⁻ Uptake\n농도 기울기 역방향)", shape=box, fillcolor="#f8bbd9"]
-        Pendrin       [label="펜드린\n(Pendrin SLC26A4\nI⁻ → 여포강)", shape=box, fillcolor="#f8bbd9"]
-        DUOX          [label="DUOX1/2\n(H₂O₂ 생성효소\n산화요오드에 필수)", shape=box, fillcolor="#f8bbd9"]
-        TPO           [label="TPO\n(Thyroid Peroxidase\n요오드 유기화·결합)", shape=oval, fillcolor="#f48fb1"]
-        Tg            [label="티로글로불린\n(Thyroglobulin, Tg\n갑상선 호르몬 전구체)", shape=box, fillcolor="#f8bbd9"]
-        MIT           [label="MIT\n(Monoiodotyrosine)", shape=box, fillcolor="#f8bbd9"]
-        DIT           [label="DIT\n(Diiodotyrosine)", shape=box, fillcolor="#f8bbd9"]
-        T4_syn        [label="T4 합성\n(DIT + DIT → T4)", shape=box, fillcolor="#f48fb1"]
-        T3_syn        [label="T3 합성\n(MIT + DIT → T3)", shape=box, fillcolor="#f48fb1"]
-        Follicle      [label="갑상선 여포\n(Thyroid Follicle\n콜로이드 저장)", shape=box, fillcolor="#f8bbd9"]
-        Endocytosis   [label="내세포 작용\n(Endocytosis of Tg\nTSH 자극 시 ↑)", shape=box, fillcolor="#f8bbd9"]
-        T4_sec        [label="T4 분비\n(80-90% of output\n~110 μg/day)", shape=box, fillcolor="#f48fb1"]
-        T3_sec        [label="T3 분비\n(10-20% of output\n~10 μg/day)", shape=box, fillcolor="#f48fb1"]
-        Wolff         [label="Wolff-Chaikoff\n(과잉 I⁻ → 자체 억제\n단기 방어)", shape=diamond, fillcolor="#e91e63", fontcolor=white]
-        Iodine_sup    [label="요오드 공급\n(Dietary Iodine\n권장: 150 μg/day)", shape=box, fillcolor="#f8bbd9"]
-        T4_intrathy   [label="갑상선 내 T4\n(Intraglandular T4\n저장풀)", shape=oval, fillcolor="#f48fb1"]
-    }
+  // ---------------------------------------------------------------- hormone pools
+  subgraph cluster_pools {
+    label="6  Extrathyroidal hormone pools (nmol)"; style="rounded,filled"; fillcolor="#eef6f7"; color="#00695c";
+    T4C        [label="T4 fast pool\n[ODE] T4C (plasma + liver/kidney, 7 L)", shape=box, penwidth=2.2, fillcolor="#b2dfdb"];
+    T4P        [label="T4 slow pool\n[ODE] T4P (muscle/skin)", shape=box, penwidth=2.2, fillcolor="#b2dfdb"];
+    T3C        [label="T3 fast pool\n[ODE] T3C (12 L)", shape=box, penwidth=2.2, fillcolor="#b2dfdb"];
+    T3T        [label="T3 tissue pool\n[ODE] T3T (38.4 L total space)", shape=box, penwidth=2.2, fillcolor="#b2dfdb"];
+    RT3        [label="reverse T3\n[ODE] RT3", shape=box, penwidth=2.2, fillcolor="#b2dfdb"];
+    TT4        [label="total T4 (nmol/L)"];
+    TT3        [label="total T3 (nmol/L)"];
+    conj       [label="glucuronidation /\nsulfation → bile"];
+    t3clear    [label="T3 inactivation\nkT3 ∝ (T3 rel)^GT3"];
+    rt3clear   [label="rT3 clearance\n(t½ ~4 h)"];
+    t2         [label="3,3'-T2 / T1", fillcolor="#eeeeee"];
+    entero     [label="enterohepatic\nrecirculation", fillcolor="#eeeeee"];
+  }
 
-    // =====================================================================
-    // CLUSTER 4: PATHOLOGICAL CAUSES
-    // =====================================================================
-    subgraph cluster_etiology {
-        label="발병 원인 (Etiology / Pathological Causes)"
-        style=filled; fillcolor="#eceff1"; color="#37474f"; penwidth=2
+  // ---------------------------------------------------------------- deiodinases
+  subgraph cluster_deio {
+    label="7  Deiodinases"; style="rounded,filled"; fillcolor="#fffde7"; color="#f9a825";
+    D2         [label="peripheral D2 activity\n[ODE] D2", shape=box, penwidth=2.2, fillcolor="#fff59d"];
+    d2ub       [label="T4-induced D2\nubiquitination (KUB)"];
+    D1         [label="D1 (liver, kidney)\ninduced by T3"];
+    D3         [label="D3 (skin, brain,\nplacenta)"];
+    conv       [label="T4 → T3\n(36 % of T4 disposal)"];
+    se         [label="selenium status", fillcolor="#eeeeee"];
+    thr92      [label="DIO2 Thr92Ala\n(D2CAP < 1)", fillcolor="#eeeeee"];
+    ptu        [label="propylthiouracil\n(D1 block)", fillcolor="#eeeeee"];
+    bileacid   [label="bile acids → TGR5\n→ D2 ↑ (BAT)", fillcolor="#eeeeee"];
+  }
 
-        Hashimoto     [label="하시모토 갑상선염\n(Hashimoto's Thyroiditis)\n가장 흔한 원인 (HLA-DR3/5)", shape=box, fillcolor="#b0bec5"]
-        Post_Tx       [label="갑상선 절제술 후\n(Post-Thyroidectomy\n부분/전절제)", shape=box, fillcolor="#cfd8dc"]
-        Post_RAI      [label="방사성 요오드 치료 후\n(Post-RAI Ablation\nI-131)", shape=box, fillcolor="#cfd8dc"]
-        Drug_ind      [label="약물 유발\n(Drug-Induced)\nAmiodarone · Lithium\nIFN-α · Anti-PD1", shape=box, fillcolor="#cfd8dc"]
-        Central_hypo  [label="중추성 갑저\n(Central Hypothyroidism\n뇌하수체/시상하부)", shape=box, fillcolor="#cfd8dc"]
-        Iodine_def    [label="요오드 결핍\n(Iodine Deficiency\n전 세계 가장 흔한 원인)", shape=box, fillcolor="#cfd8dc"]
-        Congenital    [label="선천성 갑저\n(Congenital Hypothyroidism\nNIS/TPO 돌연변이)", shape=box, fillcolor="#cfd8dc"]
-        Transient     [label="일시적 갑저\n(Transient\n산후/아급성 갑상선염)", shape=box, fillcolor="#cfd8dc"]
-        Infiltrative  [label="침윤성 질환\n(Infiltrative Disease\n아밀로이드/림프종)", shape=box, fillcolor="#cfd8dc"]
-        Anti_TPO_Ab   [label="항TPO 항체\n(Anti-TPO Ab ↑\n>500 IU/mL)", shape=oval, fillcolor="#90a4ae"]
-        Anti_Tg_Ab    [label="항Tg 항체\n(Anti-Tg Ab ↑)", shape=oval, fillcolor="#90a4ae"]
-        CD8_T         [label="세포독성 T세포\n(CD8+ T-cell\n갑상선 세포 파괴)", shape=oval, fillcolor="#b0bec5"]
-        CD4_Th1       [label="Th1 림프구\n(IFN-γ, TNF-α\n여포 손상)", shape=oval, fillcolor="#b0bec5"]
-        B_cell        [label="B세포·자가항체\n(B-cell Autoimmunity)", shape=oval, fillcolor="#b0bec5"]
-    }
+  // ---------------------------------------------------------------- drug PK
+  subgraph cluster_pk {
+    label="8  Replacement therapy (oral)"; style="rounded,filled"; fillcolor="#eef8ec"; color="#33691e";
+    LT4        [label="levothyroxine sodium\n(µg × 0.9725 → T4)", shape=hexagon, fillcolor="#c5e1a5"];
+    LT3        [label="liothyronine sodium\n(µg × 0.967 → T3)", shape=hexagon, fillcolor="#c5e1a5"];
+    GUT4       [label="LT4 in gut\n[ODE] GUT4", shape=box, penwidth=2.2, fillcolor="#dcedc8"];
+    GUT3       [label="LT3 in gut\n[ODE] GUT3", shape=box, penwidth=2.2, fillcolor="#dcedc8"];
+    F4         [label="F 0.81 (fasting)\nKA4 1.2/h"];
+    F3         [label="F 0.95\nKA3 0.61/h"];
+    calcium    [label="calcium carbonate\nFABS 0.96", shape=hexagon, fillcolor="#c5e1a5"];
+    gastritis  [label="atrophic gastritis / PPI /\nH. pylori: FABS 0.78", fillcolor="#eeeeee"];
+    food       [label="breakfast with dose\nFABS 0.81", fillcolor="#eeeeee"];
+    inducers   [label="rifampicin / carbamazepine\nCLMULT > 1", shape=hexagon, fillcolor="#c5e1a5"];
+    weekly     [label="once-weekly LT4\n(adherence)", shape=hexagon, fillcolor="#c5e1a5"];
+    titr       [label="TSH-guided titration\n(q6wk, ±25 µg)", shape=hexagon, fillcolor="#c5e1a5"];
+    loss       [label="unabsorbed → faeces"];
+  }
 
-    // =====================================================================
-    // CLUSTER 5: HORMONE BINDING & DISTRIBUTION
-    // =====================================================================
-    subgraph cluster_binding {
-        label="갑상선 호르몬 결합·수송 (Hormone Binding & Distribution)"
-        style=filled; fillcolor="#ede7f6"; color="#4527a0"; penwidth=2
+  // ---------------------------------------------------------------- receptor
+  subgraph cluster_rec {
+    label="9  Nuclear receptor occupancy"; style="rounded,filled"; fillcolor="#f1f8ff"; color="#283593";
+    occc       [label="cardiac / hepatic occupancy\n(FT3 + 0.3·FT4)/1.3"];
+    occt       [label="tissue occupancy\n(T3T + 0.3·FT4)/1.3"];
+    tra        [label="TRα (heart, bone, brain)", fillcolor="#eeeeee"];
+    trb        [label="TRβ (liver, pituitary)", fillcolor="#eeeeee"];
+    mct8       [label="MCT8 / OATP1C1\ntransport", fillcolor="#eeeeee"];
+  }
 
-        TBG           [label="TBG\n(Thyroxine Binding Globulin\n75% of T4 binding)", shape=oval, fillcolor="#b39ddb"]
-        TTR           [label="트랜스티레틴\n(Transthyretin/TTR\n10% of T4 binding)", shape=oval, fillcolor="#b39ddb"]
-        ALB_bind      [label="알부민 결합\n(Albumin\n15% of T4 binding)", shape=oval, fillcolor="#b39ddb"]
-        TT4           [label="총 T4\n(Total T4\n~100 nmol/L)", shape=oval, fillcolor="#9575cd"]
-        TT3           [label="총 T3\n(Total T3\n~1.8 nmol/L)", shape=oval, fillcolor="#9575cd"]
-        FT4           [label="유리 T4\n(Free T4\n~15–20 pmol/L\n0.02% free)", shape=oval, fillcolor="#7e57c2", fontcolor=white]
-        FT3           [label="유리 T3\n(Free T3\n~5 pmol/L\n0.3% free)", shape=oval, fillcolor="#7e57c2", fontcolor=white]
-        rT3           [label="역-T3\n(Reverse T3\n~0.4 nmol/L\n비활성)", shape=oval, fillcolor="#ce93d8"]
-        TBG_syn       [label="TBG 간 합성\n(Hepatic TBG Synthesis)", shape=box, fillcolor="#d1c4e9"]
-        Estrogen_TBG  [label="에스트로겐 → TBG ↑\n(임신·경구피임약)", shape=box, fillcolor="#d1c4e9"]
-        Androgens_TBG [label="안드로겐 → TBG ↓\n(테스토스테론)", shape=box, fillcolor="#d1c4e9"]
-        TR_alpha      [label="갑상선 수용체 α\n(TRα1/TRα2\n심장·골격근)", shape=box, fillcolor="#9575cd", fontcolor=white]
-        TR_beta       [label="갑상선 수용체 β\n(TRβ1/TRβ2\n간·뇌·갑상선)", shape=box, fillcolor="#9575cd", fontcolor=white]
-        TR_nuclear    [label="핵 전사 인자\n(Nuclear Transcription\nTRE 결합 → 유전자 발현)", shape=box, fillcolor="#b39ddb"]
-    }
+  // ---------------------------------------------------------------- cardiometabolic
+  subgraph cluster_cv {
+    label="10  Cardiovascular and lipid"; style="rounded,filled"; fillcolor="#fdecea"; color="#b71c1c";
+    HR         [label="heart rate\n[ODE] HR (bpm)", shape=box, penwidth=2.2, fillcolor="#ffcdd2"];
+    LDL        [label="LDL-C\n[ODE] LDL (mmol/L)", shape=box, penwidth=2.2, fillcolor="#ffcdd2"];
+    AFCUM      [label="cumulative AF hazard\n[ODE] AFCUM", shape=box, penwidth=2.2, fillcolor="#ffcdd2"];
+    ldlr       [label="hepatic LDL receptor\n(SREBP2)"];
+    hcn        [label="HCN2 / SERCA2a / α-MHC", fillcolor="#eeeeee"];
+    svr        [label="systemic vascular\nresistance", fillcolor="#eeeeee"];
+    pcsk9      [label="PCSK9", fillcolor="#eeeeee"];
+  }
 
-    // =====================================================================
-    // CLUSTER 6: PERIPHERAL METABOLISM (DEIODINASES)
-    // =====================================================================
-    subgraph cluster_deiodinase {
-        label="말초 대사 (Deiodinases & Peripheral Metabolism)"
-        style=filled; fillcolor="#fff8e1"; color="#f57f17"; penwidth=2
+  // ---------------------------------------------------------------- metabolism & symptoms
+  subgraph cluster_met {
+    label="11  Energy, symptoms and body weight"; style="rounded,filled"; fillcolor="#f4f1ec"; color="#5d4037";
+    REE        [label="resting energy expenditure\n[ODE] REE (x)", shape=box, penwidth=2.2, fillcolor="#d7ccc8"];
+    SYM        [label="hypothyroid symptoms\n[ODE] SYM (0-100, ThyPRO-like)", shape=box, penwidth=2.2, fillcolor="#d7ccc8"];
+    WT         [label="body-weight change\n[ODE] WT (kg)", shape=box, penwidth=2.2, fillcolor="#d7ccc8"];
+    TSHAUC     [label="days with TSH > 4.5\n[ODE] TSHAUC", shape=box, penwidth=2.2, fillcolor="#d7ccc8"];
+    nakatpase  [label="Na/K-ATPase,\nUCP thermogenesis", fillcolor="#eeeeee"];
+    gag        [label="glycosaminoglycan\n(myxoedema, fluid)", fillcolor="#eeeeee"];
+    mood       [label="mood / cognition", fillcolor="#eeeeee"];
+  }
 
-        D1            [label="D1\n(Deiodinase Type 1\n간·신장·갑상선\nT4→T3 & T4→rT3)", shape=box, fillcolor="#ffe082"]
-        D2            [label="D2\n(Deiodinase Type 2\n뇌·뇌하수체·갑상선\nT4→T3 우선)", shape=box, fillcolor="#ffe082"]
-        D3            [label="D3\n(Deiodinase Type 3\n태반·뇌·피부\nT3·T4→rT3·T2)", shape=box, fillcolor="#ffe082"]
-        T4_to_T3      [label="T4 → T3 변환\n(outer ring\n5'-탈요오드화\n80%의 T3 공급원)", shape=box, fillcolor="#ffd54f"]
-        T4_to_rT3     [label="T4 → rT3 변환\n(inner ring\n5-탈요오드화\n비활성)", shape=box, fillcolor="#ffd54f"]
-        T3_to_T2      [label="T3 → T2\n(불활성 대사물)", shape=box, fillcolor="#ffe0b2"]
-        Selenium      [label="셀레늄\n(Selenium\n탈요오드화효소\n셀레노시스테인)", shape=box, fillcolor="#ffe0b2"]
-        Hepatic_conj  [label="간 결합·배설\n(Glucuronidation\nSulfation\nBiliary excretion)", shape=box, fillcolor="#ffcc80"]
-        Enterohepatic [label="장간 순환\n(Enterohepatic\nCirculation\n10-15% 재흡수)", shape=box, fillcolor="#ffcc80"]
-        Renal_excr    [label="신장 배설\n(Renal Excretion\n소변 T4/T3)", shape=box, fillcolor="#ffcc80"]
-        T4_halflife   [label="T4 반감기\n(t½ = 6-7일\nkel = 0.0041 h⁻¹)", shape=diamond, fillcolor="#ffe082"]
-        T3_halflife   [label="T3 반감기\n(t½ = 24시간\nkel = 0.029 h⁻¹)", shape=diamond, fillcolor="#ffe082"]
-        rT3_halflife  [label="rT3 반감기\n(t½ = 4-5시간\nkel = 0.145 h⁻¹)", shape=diamond, fillcolor="#ffe082"]
-    }
+  // ---------------------------------------------------------------- bone
+  subgraph cluster_bone {
+    label="12  Bone"; style="rounded,filled"; fillcolor="#eceff1"; color="#37474f";
+    CTX        [label="bone resorption marker\n[ODE] CTX (x)", shape=box, penwidth=2.2, fillcolor="#cfd8dc"];
+    BMD        [label="BMD change\n[ODE] BMD (%)", shape=box, penwidth=2.2, fillcolor="#cfd8dc"];
+    ocl        [label="osteoclast activity\n(TRα)", fillcolor="#eeeeee"];
+    fracture   [label="fracture risk\n(TSH ≤ 0.03)", fillcolor="#eeeeee"];
+  }
 
-    // =====================================================================
-    // CLUSTER 7: DRUG PK — LEVOTHYROXINE & LIOTHYRONINE
-    // =====================================================================
-    subgraph cluster_drug_pk {
-        label="약물 PK — 레보티록신 / 리오티로닌 (Drug PK: LT4 / LT3)"
-        style=filled; fillcolor="#e0f7fa"; color="#006064"; penwidth=2
+  // ---------------------------------------------------------------- anchors
+  subgraph cluster_anchor {
+    label="13  Calibration anchors (orange = fitted, yellow = held-out)"; style="rounded,filled"; fillcolor="#fffaf0"; color="#ef6c00";
+    aJonk   [label="Jonklaas 2008\nFT4 ×1.34, T3 ×0.98 → KUB", shape=note, fillcolor="#ffcc80"];
+    aFish   [label="Fish 1987\nTT4 ×1.29 at normal TSH → AT4", shape=note, fillcolor="#ffcc80"];
+    aBiondi [label="Biondi 1993\n163 µg: TSH undetectable,\nHR 84 → NP, GHR", shape=note, fillcolor="#ffcc80"];
+    aLeb    [label="Leboeuf 2007\nTSH > 30 at 17 d → KCAP;\nLT3 bridge 32 d (held-out)", shape=note, fillcolor="#ffcc80"];
+    aNic    [label="Nicoloff 1972\nkT3 0.50/d → GT3;\n1.10/d thyrotoxic (held-out)", shape=note, fillcolor="#ffcc80"];
+    aSingh  [label="Singh 2000\nCa: TSH 1.6 → 2.7 → FCA", shape=note, fillcolor="#ffcc80"];
+    aDanese [label="Danese 2000\nLDL −0.26 → GLDL", shape=note, fillcolor="#ffcc80"];
+    aAdsani [label="al-Adsani 1997\nREE −15 % → GREE", shape=note, fillcolor="#ffcc80"];
+    aSawin  [label="Sawin 1994\nAF RR 3.1 → BAF", shape=note, fillcolor="#ffcc80"];
+    aVdp    [label="Vanderpump 1995\n4.3 %/y → KDES", shape=note, fillcolor="#ffcc80"];
+    aTrust  [label="TRUST 2017 (held-out)\nTSH ratio MISS; symptoms ≈ 0", shape=note, fillcolor="#fff59d"];
+    aBun    [label="Bunevicius 1999 (held-out)\nFT4 ↓, T3 ↑, TSH ≈", shape=note, fillcolor="#fff59d"];
+    aGullo  [label="Gullo 2011 (held-out)\nFT4 ↑, FT3 ↓ at normal TSH", shape=note, fillcolor="#fff59d"];
+    aArafah [label="Arafah 2001 (held-out)\nTT4 ↑ HIT; FT4 ↓ MISS", shape=note, fillcolor="#fff59d"];
+  }
 
-        LT4_dose      [label="레보티록신 용량\n(Levothyroxine, LT4)\n25–200 μg/일\n표준: 1.6 μg/kg/day", shape=box, fillcolor="#80deea"]
-        LT3_dose      [label="리오티로닌 용량\n(Liothyronine, LT3)\n5–25 μg/일\n2×/day 분할투여", shape=box, fillcolor="#80deea"]
-        LT4_gut       [label="LT4 위장관\n(Gut Compartment)\n흡수 지연부위", shape=box, fillcolor="#b2ebf2"]
-        LT4_central   [label="LT4 중앙 구획\n(Central Compartment)\nV1 ≈ 15 L", shape=box, fillcolor="#80deea"]
-        LT4_periph    [label="LT4 말초 구획\n(Peripheral Compartment)\nVss ≈ 700 L", shape=box, fillcolor="#80deea"]
-        LT3_gut       [label="LT3 위장관\n(LT3 Gut)", shape=box, fillcolor="#b2ebf2"]
-        LT3_central   [label="LT3 중앙 구획\n(LT3 Central\nV1 ≈ 15 L)", shape=box, fillcolor="#80deea"]
-        Ka_LT4        [label="Ka = 0.35 h⁻¹\n(T½abs ≈ 2h)", shape=diamond, fillcolor="#b2ebf2"]
-        F_LT4         [label="F = 0.65–0.80\n(생체이용률\n공복 투여 권장)", shape=diamond, fillcolor="#b2ebf2"]
-        Vd_LT4        [label="Vd = 10 L/kg\n(70kg: Vd≈700L\nTBG 결합 포함)", shape=diamond, fillcolor="#b2ebf2"]
-        CL_LT4        [label="CL = 1.2 L/h\n(t½ ≈ 7일\n주로 D1 대사)", shape=diamond, fillcolor="#b2ebf2"]
-        F_LT3         [label="F = 0.95\n(LT3 거의 완전 흡수)", shape=diamond, fillcolor="#b2ebf2"]
-        CL_LT3        [label="CL_LT3 = 2.5 L/h\n(t½ LT3 ≈ 24h)", shape=diamond, fillcolor="#b2ebf2"]
-        Drug_int      [label="약물 상호작용\n(Drug Interactions)\nCa²⁺ · Fe²⁺ · PPI\n콜레스티라민 · 수크랄페이트", shape=box, fillcolor="#e0f7fa"]
-        Food_effect   [label="식이 영향\n(Food Effect\n공복 흡수 F ↑\n식후 F 20% ↓)", shape=box, fillcolor="#e0f7fa"]
-        Combo_tx      [label="T4+T3 병용요법\n(Combination Therapy\n일부 증상 잔존 환자)", shape=box, fillcolor="#80deea"]
-        LT4_Tmax      [label="Tmax ≈ 2-4 h\n(단일 용량)", shape=diamond, fillcolor="#b2ebf2"]
-        LT4_SS        [label="SS 달성: 6-8주\n(5 × t½ 후)", shape=diamond, fillcolor="#b2ebf2"]
-    }
+  // ============================== edges: axis ==============================
+  cold -> TRH [color="#2e7d32"];
+  fasting -> TRH [color="#c62828", arrowhead=tee];
+  illness -> TRH [color="#c62828", arrowhead=tee];
+  glucocort -> TRH [color="#c62828", arrowhead=tee];
+  dopamine -> TSH [color="#c62828", arrowhead=tee];
+  somatost -> TSH [color="#c62828", arrowhead=tee];
+  TRHceil -> TRH [style=dashed, color="#1565c0"];
+  FT4 -> tanyD2 [style=dashed, color="#1565c0", label="local T4→T3"];
+  tanyD2 -> hypT3;
+  FT3 -> hypT3 [style=dashed, color="#1565c0"];
+  hypT3 -> PSIG [style=dashed, color="#1565c0"];
+  FT4 -> pitD2 [style=dashed, color="#1565c0"];
+  pitD2 -> PSIG [style=dashed, color="#1565c0", label="AT4 0.13"];
+  FT3 -> PSIG [style=dashed, color="#1565c0", label="1−AT4"];
+  PSIG -> TRH [color="#c62828", arrowhead=tee, label="TRH target 1.5/(0.5+PSIG)"];
+  PSIG -> acuteInh [style=dashed, color="#1565c0"];
+  PSIG -> chronInh [style=dashed, color="#1565c0"];
+  chronInh -> CAPT [color="#2e7d32", label="KCAP"];
+  TRH -> trhR [color="#2e7d32"];
+  trhR -> TSH [color="#2e7d32", label="secretion"];
+  acuteInh -> TSH [color="#c62828", arrowhead=tee];
+  CAPT -> TSH [color="#2e7d32", label="× capacity"];
+  TSH -> tshClear [color="#c62828", arrowhead=tee];
+  TRH -> prl [style=dotted];
+  tshGlyc -> TSH [style=dotted];
 
-    // =====================================================================
-    // CLUSTER 8: CARDIOVASCULAR EFFECTS
-    // =====================================================================
-    subgraph cluster_cvs {
-        label="심혈관계 효과 (Cardiovascular Effects)"
-        style=filled; fillcolor="#ffebee"; color="#b71c1c"; penwidth=2
+  // ============================== edges: gland ==============================
+  TSH -> tshr [color="#2e7d32"];
+  tshr -> fsec [color="#2e7d32"];
+  fsec -> sec4; fsec -> sec3;
+  HTHY -> sec4 [label="× mass"]; HTHY -> sec3;
+  GHYP -> sec4 [label="× hypertrophy"]; GHYP -> sec3;
+  TSH -> GHYP [color="#2e7d32", label="TSH excess, slow"];
+  sec4 -> T4C [label="T4"];
+  sec3 -> T3C [label="T3"];
+  iodine -> nis [style=dotted]; nis -> tpo [style=dotted]; tpo -> tg [style=dotted];
+  tg -> sec4 [style=dotted]; tshr -> nis [style=dotted, color="#2e7d32"];
+  wolff -> tpo [color="#c62828", arrowhead=tee, style=dotted];
 
-        HR_eff        [label="심박수\n(Heart Rate\n갑저: ↓40-60 bpm\n정상: 60-100 bpm)", shape=oval, fillcolor="#ef9a9a"]
-        CO_eff        [label="심박출량\n(Cardiac Output\n갑저: 20-30% ↓)", shape=oval, fillcolor="#ef9a9a"]
-        SV_eff        [label="일회박출량\n(Stroke Volume ↓)", shape=oval, fillcolor="#ffcdd2"]
-        SVR_eff       [label="말초혈관저항\n(SVR ↑ 30-60%\n이완기 고혈압)", shape=oval, fillcolor="#ef9a9a"]
-        BP_eff        [label="혈압\n(Blood Pressure\n이완기 고혈압 30%)", shape=oval, fillcolor="#ef9a9a"]
-        LDL_eff       [label="LDL 콜레스테롤\n(LDL ↑ 25-35%\nLDL-R 발현 ↓)", shape=oval, fillcolor="#ffcdd2"]
-        TC_eff        [label="총 콜레스테롤\n(Total Cholesterol\n↑ 30-40%)", shape=oval, fillcolor="#ffcdd2"]
-        TG_eff        [label="중성지방\n(Triglycerides ↑\nLPL 활성 ↓)", shape=oval, fillcolor="#ffcdd2"]
-        HDL_eff       [label="HDL 콜레스테롤\n(HDL ↓\nCETP 활성 ↓)", shape=oval, fillcolor="#ffcdd2"]
-        Contractility [label="심근 수축력\n(Myocardial Contractility ↓\nMHC-α → MHC-β 전환)", shape=oval, fillcolor="#ef9a9a"]
-        Pericardial   [label="심낭 삼출\n(Pericardial Effusion\n점액성 GAG 축적)", shape=box, fillcolor="#ffcdd2"]
-        QT_prolong    [label="QT 연장\n(QT Prolongation\n서맥 연관)", shape=box, fillcolor="#ffcdd2"]
-        LDLR_expr     [label="LDL 수용체 발현\n(LDLR mRNA ↓\nSREBP 조절)", shape=box, fillcolor="#ffcdd2"]
-        CV_risk       [label="심혈관 위험도\n(CV Risk ↑\n죽상동맥경화 가속)", shape=oval, fillcolor="#ef9a9a"]
-        Beta_AR       [label="베타-아드레날린 수용체\n(β-AR 발현 ↓\nT3에 의해 조절)", shape=box, fillcolor="#ffcdd2"]
-    }
+  // ============================== edges: aetiology ==========================
+  genes -> th1 [style=dotted]; th1 -> cd8 [style=dotted]; th1 -> bcell [style=dotted];
+  bcell -> TPOAB [color="#2e7d32", label="TPO_SET"];
+  TPOAB -> dest [color="#2e7d32"];
+  cd8 -> dest [style=dotted];
+  dest -> HTHY [color="#c62828", arrowhead=tee, label="loss"];
+  thyroidect -> HTHY [color="#c62828", arrowhead=tee];
+  rai -> HTHY [color="#c62828", arrowhead=tee];
+  drugsInd -> tpo [color="#c62828", arrowhead=tee, style=dotted];
+  central -> TSH [color="#c62828", arrowhead=tee, style=dotted];
 
-    // =====================================================================
-    // CLUSTER 9: METABOLIC EFFECTS
-    // =====================================================================
-    subgraph cluster_metab {
-        label="대사 효과 (Metabolic Effects)"
-        style=filled; fillcolor="#f3e5f5"; color="#6a1b9a"; penwidth=2
+  // ============================== edges: pools =============================
+  T4C -> TT4 [style=dashed, color="#1565c0"];
+  T3C -> TT3 [style=dashed, color="#1565c0"];
+  TT4 -> FT4 [style=dashed, color="#1565c0"];
+  TT3 -> FT3 [style=dashed, color="#1565c0"];
+  TBG -> FT4 [color="#c62828", arrowhead=tee];
+  TBG -> FT3 [color="#c62828", arrowhead=tee];
+  estrogen -> TBG [color="#2e7d32"];
+  androgen -> TBG [color="#c62828", arrowhead=tee];
+  ttr -> FT4 [style=dotted, arrowhead=tee, color="#c62828"];
+  alb -> FT4 [style=dotted, arrowhead=tee, color="#c62828"];
+  T4C -> T4P [label="uptake ∝ FT4"];
+  T4P -> T4C [label="KPC4"];
+  T3C -> T3T [label="uptake ∝ FT3"];
+  T3T -> T3C [label="KTC3"];
+  T4C -> conv [label="∝ FT4"];
+  conv -> T3C [label="T3"];
+  T4C -> conj [label="∝ FT4 · CLMULT"];
+  conj -> entero [style=dotted];
+  T4P -> D3 [label="D3 flux"];
+  D3 -> RT3 [label="rT3"];
+  RT3 -> rt3clear;
+  T3T -> t3clear;
+  t3clear -> t2 [style=dotted];
 
-        BMR_eff       [label="기초대사율\n(BMR ↓ 15-30%\nUCP2/3 발현 ↓)", shape=oval, fillcolor="#ce93d8"]
-        Weight_gain   [label="체중 증가\n(Weight Gain 2-10 kg\nGAG·수분 축적)", shape=oval, fillcolor="#ce93d8"]
-        Thermogen     [label="열 생산 감소\n(Thermogenesis ↓\n추위 불내성)", shape=oval, fillcolor="#ce93d8"]
-        Glucose_metab [label="포도당 대사\n(Glucose Metabolism ↓\nGLUT4 발현 ↓)", shape=oval, fillcolor="#e1bee7"]
-        Insulin_sens  [label="인슐린 감수성\n(Insulin Resistance ↑\n당뇨 위험)", shape=box, fillcolor="#e1bee7"]
-        FA_ox         [label="지방산 산화\n(FA Oxidation ↓\nβ-oxidation 효소 ↓)", shape=box, fillcolor="#e1bee7"]
-        Lipogenesis   [label="지방 합성 ↑\n(Adipogenesis ↑\n중심성 비만)", shape=box, fillcolor="#e1bee7"]
-        Na_retention  [label="나트륨 저류\n(Na⁺ Retention\nAVP 증가)", shape=box, fillcolor="#e1bee7"]
-        Hyponatremia  [label="저나트륨혈증\n(Hyponatremia\n중증 갑저)", shape=box, fillcolor="#e1bee7"]
-        Carotenemia   [label="카로테네미아\n(Carotenemia\n피부 황색 띰)", shape=box, fillcolor="#e1bee7"]
-        SHBG_eff      [label="SHBG 감소\n(SHBG ↓\n유리 테스토스테론 ↑)", shape=box, fillcolor="#e1bee7"]
-        Homocysteine  [label="호모시스테인 ↑\n(Hyperhomocysteinemia\nCV 위험 인자)", shape=box, fillcolor="#e1bee7"]
-    }
+  // ============================== edges: deiodinases =======================
+  FT4 -> d2ub [color="#2e7d32"];
+  d2ub -> D2 [color="#c62828", arrowhead=tee, label="(1+KUB)/(1+KUB·FT4)"];
+  thr92 -> D2 [color="#c62828", arrowhead=tee];
+  se -> D2 [style=dotted]; se -> D1 [style=dotted];
+  bileacid -> D2 [style=dotted, color="#2e7d32"];
+  ptu -> D1 [style=dotted, color="#c62828", arrowhead=tee];
+  D2 -> conv [color="#2e7d32", label="FD2 0.6"];
+  D1 -> conv [color="#2e7d32", label="1−FD2"];
+  FT3 -> D1 [color="#2e7d32", label="induces"];
+  T3T -> t3clear [style=dashed, color="#1565c0", label="self-induced"];
 
-    // =====================================================================
-    // CLUSTER 10: NEUROLOGICAL / PSYCHIATRIC EFFECTS
-    // =====================================================================
-    subgraph cluster_neuro {
-        label="신경·정신계 효과 (Neurological & Psychiatric Effects)"
-        style=filled; fillcolor="#e8f5e9"; color="#1b5e20"; penwidth=2
+  // ============================== edges: PK ================================
+  LT4 -> GUT4;
+  LT3 -> GUT3;
+  F4 -> GUT4 [style=dashed, color="#1565c0"];
+  F3 -> GUT3 [style=dashed, color="#1565c0"];
+  GUT4 -> T4C [label="absorbed T4 joins\nthe endogenous pool"];
+  GUT3 -> T3C [label="absorbed T3"];
+  GUT4 -> loss [color="#c62828", arrowhead=tee, label="1−F"];
+  calcium -> GUT4 [color="#c62828", arrowhead=tee];
+  gastritis -> GUT4 [color="#c62828", arrowhead=tee];
+  food -> GUT4 [color="#c62828", arrowhead=tee];
+  inducers -> conj [color="#2e7d32"];
+  weekly -> LT4 [style=dotted];
+  TSH -> titr [style=dashed, color="#1565c0", label="clinician reads TSH"];
+  titr -> LT4 [style=dashed, color="#1565c0", label="dose ±"];
 
-        Cognition     [label="인지 기능 저하\n(Cognitive Impairment\n기억력·처리속도 ↓)", shape=oval, fillcolor="#a5d6a7"]
-        Depression    [label="우울증\n(Depression\n세로토닌 저하)", shape=oval, fillcolor="#a5d6a7"]
-        Fatigue       [label="만성 피로\n(Fatigue/Lethargy\nATP 합성 ↓)", shape=oval, fillcolor="#a5d6a7"]
-        DTR_relax     [label="심건반사 이완 지연\n(Delayed DTR Relaxation\n진단적 지표)", shape=oval, fillcolor="#c8e6c9"]
-        Periph_neuro  [label="말초신경병증\n(Peripheral Neuropathy\n감각이상)", shape=box, fillcolor="#c8e6c9"]
-        Cerebellar    [label="소뇌 운동실조\n(Cerebellar Ataxia\n심각한 갑저)", shape=box, fillcolor="#c8e6c9"]
-        Hearing       [label="청력 저하\n(Sensorineural\nHearing Loss)", shape=box, fillcolor="#c8e6c9"]
-        Sleep_dist    [label="수면 장애\n(Sleep Disturbance\n수면 무호흡증 위험)", shape=box, fillcolor="#c8e6c9"]
-        Myx_coma      [label="점액수종 혼수\n(Myxedema Coma)\n[생명 위협 중증]", shape=box, fillcolor="#f44336", fontcolor=white]
-        Psychosis     [label="갑상선 정신증\n(Myxedema Psychosis\n망상·환각)", shape=box, fillcolor="#c8e6c9"]
-        Serotoni      [label="세로토닌 감소\n(Serotonin ↓\nT3 → TPH 발현 ↑)", shape=box, fillcolor="#c8e6c9"]
-        Dopamine_CNS  [label="도파민 결핍\n(Dopamine ↓\n운동 기능 저하)", shape=box, fillcolor="#c8e6c9"]
-    }
+  // ============================== edges: receptors & read-outs =============
+  FT3 -> occc [style=dashed, color="#1565c0"];
+  FT4 -> occc [style=dashed, color="#1565c0", label="T4 agonism 0.3"];
+  T3T -> occt [style=dashed, color="#1565c0"];
+  FT4 -> occt [style=dashed, color="#1565c0"];
+  mct8 -> occt [style=dotted];
+  occc -> tra [style=dotted]; occc -> trb [style=dotted];
+  occc -> HR [color="#2e7d32", label="GHR"];
+  hcn -> HR [style=dotted];
+  occc -> ldlr [color="#2e7d32", label="GLDL"];
+  ldlr -> LDL [color="#c62828", arrowhead=tee, label="clearance"];
+  pcsk9 -> ldlr [style=dotted, color="#c62828", arrowhead=tee];
+  occc -> AFCUM [color="#2e7d32", label="exp(BAF·(occ−1))"];
+  occc -> svr [style=dotted, color="#c62828", arrowhead=tee];
+  occt -> REE [color="#2e7d32", label="GREE"];
+  nakatpase -> REE [style=dotted];
+  occt -> SYM [color="#c62828", arrowhead=tee, label="deficit → symptoms"];
+  mood -> SYM [style=dotted];
+  REE -> WT [color="#c62828", arrowhead=tee, label="REE deficit → gain"];
+  gag -> WT [style=dotted];
+  TSH -> TSHAUC [style=dashed, color="#1565c0"];
+  occt -> CTX [color="#2e7d32", label="GCTX"];
+  ocl -> CTX [style=dotted];
+  CTX -> BMD [color="#c62828", arrowhead=tee, label="excess resorption"];
+  BMD -> fracture [style=dotted, color="#c62828", arrowhead=tee];
 
-    // =====================================================================
-    // CLUSTER 11: BONE & MUSCULOSKELETAL EFFECTS
-    // =====================================================================
-    subgraph cluster_bone {
-        label="골격·근육계 효과 (Bone & Musculoskeletal Effects)"
-        style=filled; fillcolor="#e0f2f1"; color="#004d40"; penwidth=2
-
-        Bone_turn     [label="골 교체율 감소\n(Bone Turnover ↓\nOPG/RANKL 변화)", shape=oval, fillcolor="#80cbc4"]
-        BMD_eff       [label="골밀도\n(BMD 변화\n과치료 시 ↓\n갑저 시 느린 교체)", shape=oval, fillcolor="#80cbc4"]
-        Osteocalcin   [label="오스테오칼신\n(Osteocalcin ↓\n골형성 마커)", shape=box, fillcolor="#b2dfdb"]
-        CTX           [label="CTX ↓\n(골흡수 감소\nCollagen crosslinks)", shape=box, fillcolor="#b2dfdb"]
-        CK_elev       [label="CK 상승\n(Creatine Kinase ↑\n근육 손상 마커)", shape=box, fillcolor="#b2dfdb"]
-        Myopathy      [label="갑상선 근병증\n(Hypothyroid Myopathy\n근력 저하·경련)", shape=oval, fillcolor="#80cbc4"]
-        Arthralgia    [label="관절통\n(Arthralgia/Joint Pain\n관절강 삼출)", shape=box, fillcolor="#b2dfdb"]
-        Carpal_tun    [label="수근관 증후군\n(Carpal Tunnel Syndrome\nGAG 침착)", shape=box, fillcolor="#b2dfdb"]
-        Growth_delay  [label="성장 지연\n(소아 성장 지연\n골화 지연\nIGF-1 감소)", shape=box, fillcolor="#b2dfdb"]
-    }
-
-    // =====================================================================
-    // CLUSTER 12: GI, SKIN & REPRODUCTIVE EFFECTS
-    // =====================================================================
-    subgraph cluster_gi_skin_repro {
-        label="소화기·피부·생식계 효과 (GI, Skin & Reproductive Effects)"
-        style=filled; fillcolor="#fff3e0"; color="#e65100"; penwidth=2
-
-        GI_mot        [label="위장관 운동 저하\n(GI Motility ↓\nACh 방출 ↓)", shape=oval, fillcolor="#ffcc80"]
-        Constipation  [label="변비\n(Constipation\n환자의 ~60%)", shape=oval, fillcolor="#ffcc80"]
-        Macroglossia  [label="거대 혀\n(Macroglossia\nGAG 침착)", shape=box, fillcolor="#ffe0b2"]
-        Ascites       [label="복수\n(Ascites·흉수\n심한 점액수종)", shape=box, fillcolor="#ffe0b2"]
-        Dry_skin      [label="건조한 피부\n(Dry/Rough Skin\n피지·땀샘 ↓)", shape=oval, fillcolor="#ffcc80"]
-        Hair_loss     [label="탈모·건조 모발\n(Hair Loss/Dry Hair\n모발 주기 교란)", shape=oval, fillcolor="#ffcc80"]
-        Brittle_nails [label="부서진 손발톱\n(Brittle Nails)", shape=box, fillcolor="#ffe0b2"]
-        Myxedema_skin [label="점액수종성 피부\n(Non-pitting Edema\nGAG 피하 축적)", shape=box, fillcolor="#ffcc80"]
-        Periorbital   [label="안주위 부종\n(Periorbital Edema\n특징적 외모)", shape=box, fillcolor="#ffe0b2"]
-        Menstrual_irr [label="월경 이상\n(Menstrual Irregularity\n과다·희발·무월경)", shape=oval, fillcolor="#ffcc80"]
-        Infertility   [label="불임\n(Infertility\n습관성 유산)", shape=oval, fillcolor="#ffcc80"]
-        Galactorrhea  [label="유즙 분비\n(Galactorrhea\nProlactin 상승)", shape=box, fillcolor="#ffe0b2"]
-        Libido_dec    [label="성욕 감소\n(Decreased Libido\nSHBG·안드로겐 변화)", shape=box, fillcolor="#ffe0b2"]
-    }
-
-    // =====================================================================
-    // CLUSTER 13: CLINICAL ENDPOINTS & MONITORING
-    // =====================================================================
-    subgraph cluster_endpoints {
-        label="임상 지표 & 모니터링 (Clinical Endpoints & Monitoring)"
-        style=filled; fillcolor="#e8eaf6"; color="#1a237e"; penwidth=2
-
-        TSH_lab       [label="혈청 TSH\n(Serum TSH)\n목표: 0.5–2.5 mIU/L\n갑저: >10 mIU/L", shape=oval, fillcolor="#7986cb"]
-        FT4_lab       [label="유리 T4\n(Free T4)\n목표: 12–22 pmol/L\n갑저: <10 pmol/L", shape=oval, fillcolor="#7986cb"]
-        FT3_lab       [label="유리 T3\n(Free T3)\n참고: 3.5–6.5 pmol/L", shape=oval, fillcolor="#9fa8da"]
-        TT4_lab       [label="총 T4\n(Total T4)\n참고: 58–161 nmol/L", shape=oval, fillcolor="#9fa8da"]
-        TT3_lab       [label="총 T3\n(Total T3)\n참고: 1.2–2.7 nmol/L", shape=oval, fillcolor="#9fa8da"]
-        Symptom_sc    [label="증상 점수\n(Hypothyroid Symptom Scale\nBillewicz/HYST Score)", shape=oval, fillcolor="#7986cb"]
-        LDL_lab       [label="LDL 콜레스테롤\n(목표 <100 mg/dL\n이차성 이상지질혈증)", shape=oval, fillcolor="#9fa8da"]
-        BMD_score     [label="골밀도 T점수\n(BMD T-score\n과치료 모니터링)", shape=oval, fillcolor="#9fa8da"]
-        QoL_sc        [label="삶의 질\n(ThyDQoL\n치료 만족도)", shape=oval, fillcolor="#7986cb"]
-        Anti_TPO_t    [label="항TPO 역가\n(Anti-TPO Titer\n추적 검사)", shape=oval, fillcolor="#9fa8da"]
-        Tg_level      [label="티로글로불린\n(Thyroglobulin Level\n갑상선 잔존 조직)", shape=oval, fillcolor="#9fa8da"]
-        Dose_adj      [label="용량 조정\n(Dose Adjustment\n4-6주마다 재평가\n0.5 mIU < TSH < 2.5)", shape=box, fillcolor="#5c6bc0", fontcolor=white]
-        Subclinical   [label="준임상적 갑저\n(Subclinical Hypothyroidism\nTSH 4.5-10, 정상 T4)", shape=oval, fillcolor="#9fa8da"]
-    }
-
-    // =====================================================================
-    // EDGES
-    // =====================================================================
-
-    // — Hypothalamus internal —
-    TRH_neurons -> TRH_syn -> TRH
-    TRH -> TRH_portal
-    TRH -> TRH_deg [style=dashed, label="분해"]
-    Cold_stim -> TRH_neurons [color="#1565c0", label="+"]
-    Fasting -> TRH_neurons [color=red, arrowhead=tee, label="−"]
-    Stress -> TRH_neurons [color=red, arrowhead=tee, label="−"]
-    DA_hypo -> TRH_neurons [color=red, arrowhead=tee, label="−"]
-    SST_hypo -> TRH_neurons [color=red, arrowhead=tee, label="−"]
-
-    // — Hypothalamus → Pituitary —
-    TRH_portal -> TRH_R [lhead=cluster_pituitary, label="문맥 전달"]
-
-    // — Pituitary internal —
-    TRH_R -> Thyrotroph -> TSH_syn -> TSH_glycos -> TSH_bio -> TSH_sec -> TSH
-    TSH -> TSH_deg [style=dashed, label="t½≈1h"]
-    fT4_fb_pit -> TSH_syn [color=red, arrowhead=tee, label="−"]
-    fT3_fb_pit -> TSH_syn [color=red, arrowhead=tee, label="−"]
-    FT4 -> fT4_fb_pit
-    FT3 -> fT3_fb_pit
-    D2 -> fT3_fb_pit [style=dashed, label="pit. T4→T3"]
-    TRH -> Prolactin [style=dashed, label="부수 자극"]
-
-    // — Pituitary → Thyroid —
-    TSH -> TSHR [label="TSHR 활성화"]
-
-    // — Thyroid internal —
-    TSHR -> cAMP_thy [label="Gαs/AC/PKA"]
-    cAMP_thy -> NIS [label="발현 ↑"]
-    cAMP_thy -> TPO [label="활성 ↑"]
-    cAMP_thy -> Tg [label="합성 ↑"]
-    cAMP_thy -> Endocytosis [label="Tg 내재화 ↑"]
-    Iodine_sup -> Iodide_up
-    NIS -> Iodide_up [label="능동 수송"]
-    Iodide_up -> Pendrin [label="여포강 방출"]
-    DUOX -> TPO [label="H₂O₂ 공급"]
-    Pendrin -> TPO [label="I⁻ 유기화"]
-    TPO -> MIT [label="Tg-Tyr 요오드화"]
-    TPO -> DIT
-    MIT -> T3_syn [label="MIT+DIT → T3"]
-    DIT -> T4_syn [label="DIT+DIT → T4"]
-    Tg -> T4_syn [label="지지체"]
-    Tg -> T3_syn [label="지지체"]
-    T4_syn -> Follicle
-    T3_syn -> Follicle
-    Follicle -> Endocytosis
-    Endocytosis -> T4_intrathy
-    T4_intrathy -> T4_sec
-    T4_intrathy -> T3_sec
-    Wolff -> NIS [color=red, arrowhead=tee, label="과잉 I⁻ 자동조절"]
-
-    // — Etiology → Thyroid —
-    Anti_TPO_Ab -> Hashimoto
-    Anti_Tg_Ab -> Hashimoto
-    CD8_T -> Hashimoto
-    CD4_Th1 -> Hashimoto
-    B_cell -> Anti_TPO_Ab
-    B_cell -> Anti_Tg_Ab
-    Hashimoto -> Follicle [color=red, arrowhead=tee, label="림프구 침윤\n여포 파괴"]
-    Hashimoto -> TPO [color=red, arrowhead=tee, label="TPO 억제"]
-    Post_Tx -> T4_sec [color=red, arrowhead=tee, style=dashed, label="갑상선 소실"]
-    Post_RAI -> Follicle [color=red, arrowhead=tee, style=dashed, label="I-131 파괴"]
-    Drug_ind -> TPO [color=red, arrowhead=tee, label="Amiodarone\nLithium"]
-    Drug_ind -> NIS [color=red, arrowhead=tee, label="Lithium → I⁻\n방출 억제"]
-    Iodine_def -> Iodide_up [color=red, arrowhead=tee, label="요오드 부족"]
-    Central_hypo -> TSH [color=red, arrowhead=tee, style=dashed, label="TSH 결핍"]
-    Infiltrative -> Follicle [color=red, arrowhead=tee, style=dashed]
-
-    // — Thyroid → Hormone Pool —
-    T4_sec -> TT4
-    T3_sec -> TT3
-
-    // — Hormone Binding —
-    TT4 -> TBG [style=dashed, label="75% bound"]
-    TT4 -> TTR [style=dashed, label="10% bound"]
-    TT4 -> ALB_bind [style=dashed, label="15% bound"]
-    TT4 -> FT4 [label="0.02% free"]
-    TT3 -> FT3 [label="0.3% free"]
-    TBG_syn -> TBG
-    Estrogen_TBG -> TBG_syn [label="↑"]
-    Androgens_TBG -> TBG_syn [color=red, arrowhead=tee, label="↓"]
-    FT4 -> TR_alpha [label="핵 수용체 결합"]
-    FT4 -> TR_beta
-    FT3 -> TR_alpha [label="더 강한 결합"]
-    FT3 -> TR_beta
-    TR_alpha -> TR_nuclear
-    TR_beta -> TR_nuclear
-
-    // — Drug PK —
-    LT4_dose -> LT4_gut [label="경구 투여"]
-    Drug_int -> Ka_LT4 [color=red, arrowhead=tee, label="흡수 ↓"]
-    Food_effect -> F_LT4 [label="식이 영향"]
-    Ka_LT4 -> LT4_gut
-    F_LT4 -> LT4_gut
-    LT4_Tmax -> LT4_gut
-    LT4_gut -> LT4_central [label="Ka·F 흡수"]
-    LT4_central -> LT4_periph [label="k12 (조직 분포)"]
-    LT4_periph -> LT4_central [label="k21 (재순환)"]
-    Vd_LT4 -> LT4_central
-    CL_LT4 -> LT4_central [label="대사·배설"]
-    LT4_SS -> LT4_central [style=dashed]
-    LT4_central -> TT4 [label="외인성 T4 기여\n(mol. wt 776.9)"]
-    LT3_dose -> LT3_gut [label="경구 투여"]
-    F_LT3 -> LT3_gut
-    CL_LT3 -> LT3_central
-    LT3_gut -> LT3_central [label="Ka_LT3 흡수"]
-    LT3_central -> TT3 [label="외인성 T3 기여\n(mol. wt 650.9)"]
-    Combo_tx -> LT4_dose
-    Combo_tx -> LT3_dose
-
-    // — Peripheral Metabolism —
-    FT4 -> D1
-    FT4 -> D2
-    FT4 -> D3
-    D1 -> T4_to_T3
-    D2 -> T4_to_T3
-    D3 -> T4_to_rT3
-    T4_to_T3 -> TT3 [label="80%의 T3 공급"]
-    T4_to_rT3 -> rT3
-    FT3 -> D3 [label="T3→T2"]
-    D3 -> T3_to_T2
-    Selenium -> D1 [style=dashed]
-    Selenium -> D2 [style=dashed]
-    Selenium -> D3 [style=dashed]
-    T4_halflife -> D1 [style=dashed]
-    T3_halflife -> D1 [style=dashed]
-    rT3_halflife -> D3 [style=dashed]
-    FT4 -> Hepatic_conj -> Enterohepatic
-    FT3 -> Hepatic_conj
-    TT4 -> Renal_excr [style=dashed]
-
-    // — Cardiovascular Effects —
-    TR_nuclear -> Beta_AR [label="β-AR 발현 조절"]
-    FT3 -> HR_eff [label="T3 → β-AR\nCa²⁺ 핸들링 ↑"]
-    FT3 -> Contractility [label="T3 → MHC-α\nSERCA2 ↑"]
-    Beta_AR -> HR_eff
-    Contractility -> CO_eff
-    HR_eff -> CO_eff
-    SV_eff -> CO_eff
-    Contractility -> SV_eff
-    FT3 -> SVR_eff [color=red, arrowhead=tee, label="T3 → NO ↑\n혈관 이완"]
-    SVR_eff -> BP_eff
-    FT4 -> LDLR_expr [label="LDLR 전사 ↑"]
-    LDLR_expr -> LDL_eff [color=red, arrowhead=tee, label="LDLR ↓ → LDL ↑"]
-    LDL_eff -> TC_eff
-    TT3 -> TG_eff [color=red, arrowhead=tee, label="LPL 활성 ↓"]
-    TT3 -> HDL_eff [color=red, arrowhead=tee]
-    LDL_eff -> CV_risk
-    TG_eff -> CV_risk
-    CO_eff -> Pericardial [style=dashed]
-    HR_eff -> QT_prolong [style=dashed, label="서맥 연관"]
-    LDL_eff -> LDL_lab
-    Homocysteine -> CV_risk
-
-    // — Metabolic Effects —
-    TR_nuclear -> BMR_eff [label="UCP 유전자 발현"]
-    FT3 -> BMR_eff [label="미토콘드리아\n산화적 인산화 ↑"]
-    BMR_eff -> Thermogen
-    BMR_eff -> Weight_gain [color=red, arrowhead=tee, label="BMR ↓ → 체중 ↑"]
-    FT3 -> Glucose_metab [label="GLUT4 발현"]
-    Glucose_metab -> Insulin_sens
-    FT3 -> FA_ox [label="β-산화 효소 ↑"]
-    FT3 -> Lipogenesis [color=red, arrowhead=tee]
-    FT3 -> Na_retention [color=red, arrowhead=tee, label="AVP 증가"]
-    Na_retention -> Hyponatremia [style=dashed]
-    FT4 -> Carotenemia [style=dashed, label="카로텐 변환 ↓"]
-    FT3 -> SHBG_eff
-    FT3 -> Homocysteine [color=red, arrowhead=tee, label="메티오닌대사 ↓"]
-
-    // — Neuro Effects —
-    TR_nuclear -> Serotoni [label="TPH 발현 조절"]
-    TR_nuclear -> Dopamine_CNS [label="TH 발현 조절"]
-    FT3 -> Cognition [label="신경 연접\n가소성 ↑"]
-    Serotoni -> Depression [color=red, arrowhead=tee]
-    Dopamine_CNS -> Depression [color=red, arrowhead=tee]
-    FT3 -> Depression [color=red, arrowhead=tee, label="T3 ↓ → 기분 ↓"]
-    FT3 -> Fatigue [color=red, arrowhead=tee, label="ATP ↓"]
-    FT3 -> DTR_relax [color=red, arrowhead=tee, label="근육 이완 지연"]
-    FT3 -> Periph_neuro [style=dashed]
-    FT3 -> Sleep_dist [style=dashed]
-    FT3 -> Psychosis [color=red, arrowhead=tee, style=dashed]
-    Fatigue -> Myx_coma [style=dashed, color=red, label="중증"]
-    Myopathy -> Myx_coma [style=dashed, color=red]
-
-    // — Bone & Musculoskeletal —
-    TR_nuclear -> Bone_turn [label="OPG/RANKL\n전사 조절"]
-    FT3 -> Bone_turn [label="골세포 T3 수용체"]
-    Bone_turn -> BMD_eff
-    Bone_turn -> Osteocalcin
-    Bone_turn -> CTX
-    FT3 -> CK_elev [color=red, arrowhead=tee, label="근육 대사 ↓"]
-    CK_elev -> Myopathy
-    FT3 -> Arthralgia [style=dashed]
-    FT3 -> Carpal_tun [style=dashed, label="GAG 침착"]
-    FT3 -> Growth_delay [style=dashed]
-    BMD_eff -> BMD_score
-
-    // — GI/Skin/Repro —
-    FT3 -> GI_mot [label="평활근 수축"]
-    GI_mot -> Constipation [color=red, arrowhead=tee]
-    FT3 -> Dry_skin [color=red, arrowhead=tee, label="피지·땀샘 ↓"]
-    FT3 -> Hair_loss [color=red, arrowhead=tee, label="모발 주기 ↓"]
-    FT3 -> Myxedema_skin [color=red, arrowhead=tee, label="GAG 축적"]
-    Myxedema_skin -> Periorbital
-    Myxedema_skin -> Weight_gain [style=dashed]
-    GI_mot -> Ascites [style=dashed]
-    Prolactin -> Galactorrhea
-    Prolactin -> Menstrual_irr [color=red, arrowhead=tee]
-    FT3 -> Menstrual_irr [color=red, arrowhead=tee]
-    Menstrual_irr -> Infertility
-    FT3 -> Libido_dec [color=red, arrowhead=tee]
-
-    // — Clinical Endpoints Aggregation —
-    TSH -> TSH_lab
-    FT4 -> FT4_lab
-    FT3 -> FT3_lab
-    TT4 -> TT4_lab
-    TT3 -> TT3_lab
-    Anti_TPO_Ab -> Anti_TPO_t
-    Tg -> Tg_level
-    Fatigue -> Symptom_sc
-    Weight_gain -> Symptom_sc
-    Constipation -> Symptom_sc
-    Depression -> Symptom_sc
-    Dry_skin -> Symptom_sc
-    Hair_loss -> Symptom_sc
-    Myopathy -> Symptom_sc
-    DTR_relax -> Symptom_sc
-    Symptom_sc -> QoL_sc
-    TSH_lab -> Subclinical [style=dashed]
-
-    // — Treatment Feedback Loop (constraint=false to avoid rank cycle) —
-    TSH_lab -> Dose_adj [style=dashed, color=purple, constraint=false]
-    FT4_lab -> Dose_adj [style=dashed, color=purple, constraint=false]
-    Dose_adj -> LT4_dose [color=purple, constraint=false]
+  // ============================== edges: anchors ===========================
+  aJonk -> d2ub [style=dotted, color="#ef6c00"];
+  aFish -> PSIG [style=dotted, color="#ef6c00"];
+  aBiondi -> acuteInh [style=dotted, color="#ef6c00"];
+  aBiondi -> HR [style=dotted, color="#ef6c00"];
+  aLeb -> CAPT [style=dotted, color="#ef6c00"];
+  aNic -> t3clear [style=dotted, color="#ef6c00"];
+  aSingh -> calcium [style=dotted, color="#ef6c00"];
+  aDanese -> LDL [style=dotted, color="#ef6c00"];
+  aAdsani -> REE [style=dotted, color="#ef6c00"];
+  aSawin -> AFCUM [style=dotted, color="#ef6c00"];
+  aVdp -> dest [style=dotted, color="#ef6c00"];
+  aTrust -> SYM [style=dotted, color="#f9a825"];
+  aBun -> LT3 [style=dotted, color="#f9a825"];
+  aGullo -> FT3 [style=dotted, color="#f9a825"];
+  aArafah -> TBG [style=dotted, color="#f9a825"];
 }
