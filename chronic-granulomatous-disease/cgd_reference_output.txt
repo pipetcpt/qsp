@@ -235,37 +235,41 @@ targets fix two fungal ones.  That is the entire whole-body calibration.
     log10 N_crit fungal,    healthy control        7.281
     lambda_b = 9.217 exposures/patient-year, mean inoculum 10^2.864 CFU
     lambda_f = 0.202 exposures/patient-year, mean inoculum 10^4.471 conidia
+    k_gran = 0.14370, k_COL = 0.60755  (solved: untreated X-CGD null at 1 y -> granuloma 1.0, colitis 5.0)
 
 Drug effects taken from the simulated steady-state PK, not assumed:
-    free trimethoprim   0.567 mg/L  -> bacterial kill 3.189/d
-    itraconazole+OH-ITZ 0.764 mg/L  -> hyphal kill    1.808/d
+    free trimethoprim   0.901 mg/L  -> bacterial kill 3.859/d
+    itraconazole+OH-ITZ 0.415 mg/L  -> hyphal kill    1.497/d
     interferon gamma-1b 0.212 ng/mL -> non-oxidative arm x1.786
 
 PREDICTED TRIALS.  None of the following was fitted.
 
   1. Co-trimoxazole prophylaxis (Margolis 1990)
-       model  1.900 -> 0.752 bacterial infections/patient-year (60% reduction)
+       model  1.900 -> 0.626 bacterial infections/patient-year (67% reduction)
        trial  1.90 -> 0.83                                    (56% reduction)
-       ERROR on the treated arm: -0.078/patient-year
+       ERROR on the treated arm: -0.204/patient-year
 
   2. Itraconazole prophylaxis (Gallin 2003)
-       model  0.190 -> 0.090 fungal infections/patient-year (52% reduction)
+       model  0.190 -> 0.102 fungal infections/patient-year (46% reduction)
        trial  7 events on placebo vs 1 on itraconazole        (86% reduction)
 
   3. Interferon gamma-1b (International CGD Cooperative Study 1991)
        model  2.090 -> 0.581 serious infections/patient-year (72% reduction)
        trial  30/65 vs 14/63 patients with a serious infection (67% reduction)
+       v1.1 like-for-like (most trial patients were already on co-trimoxazole):
+       model on co-trimoxazole background 0.816 -> 0.252/patient-year (69% reduction)
+       trial total serious infections 56 placebo vs 20 interferon     (64% fewer)
        and the model was NOT allowed to let interferon touch phi, because
        the trial found no reproducible rise in superoxide production.
 
   4. Modern triple prophylaxis (co-trimoxazole + itraconazole + interferon)
-       model  0.196 bacterial + 0.044 fungal = 0.240 serious infections/patient-year
+       model  0.163 bacterial + 0.049 fungal = 0.212 serious infections/patient-year
        registry era (Marciano 2015, van den Berg 2009): 0.2-0.4/patient-year
 
   Predicted mortality, untreated X-CGD null, using FIXED case-fatality
   rates (1.0% bacterial, 20% invasive aspergillosis):
        0.0570/patient-year   (pre-prophylaxis literature ~0.05)
-  On triple prophylaxis: 0.0107/patient-year (modern series 0.01-0.02)
+  On triple prophylaxis: 0.0114/patient-year (modern series 0.01-0.02)
 
 ==============================================================================
 SECTION F — HOW MUCH CORRECTED MYELOPOIESIS IS ENOUGH?
@@ -325,13 +329,13 @@ it.  If that is right, a drug's usefulness should also depend on where the
 patient sits on that axis — but not every drug the same way.
 
      residual  no proph  +TMP-SMX    +itra   +IFN-g  IFN rel.benefit
-         0.00    0.0570    0.0455   0.0371   0.0227           60.3%
-         0.02    0.0511    0.0397   0.0349   0.0189           63.1%
-         0.05    0.0446    0.0332   0.0319   0.0149           66.6%
-         0.10    0.0359    0.0254   0.0271   0.0104           70.9%
-         0.20    0.0207    0.0142   0.0160   0.0050           76.0%
-         0.30    0.0097    0.0067   0.0072   0.0023           76.6%
-         0.50    0.0017    0.0010   0.0013   0.0007           60.7%
+         0.00    0.0570    0.0443   0.0394   0.0227           60.3%
+         0.02    0.0511    0.0384   0.0368   0.0189           63.1%
+         0.05    0.0446    0.0320   0.0335   0.0149           66.6%
+         0.10    0.0359    0.0243   0.0282   0.0104           70.9%
+         0.20    0.0207    0.0135   0.0166   0.0050           76.0%
+         0.30    0.0097    0.0064   0.0075   0.0023           76.6%
+         0.50    0.0017    0.0009   0.0013   0.0007           60.7%
 
     The interferon column is close to FLAT in relative terms, exactly as it
     must be if interferon acts on the oxidase-independent arm — which is
@@ -348,13 +352,13 @@ inoculated with anything at all, for a year.
 
 
     arm                              IL-1b  IL-10  apoptotic  granuloma  colitis    CRP
-    healthy control                   2.35   4.46        9.2      0.079     0.45   1.06
-    X-CGD null, no therapy            7.21   4.46       36.7      0.998     5.58   1.12
-    X-CGD, co-trimox+itra             7.21   4.46       36.7      0.998     5.58   1.12
-    X-CGD, prednisolone 1 mg/kg       6.46   4.46       36.7      0.236     1.09   1.04
-    X-CGD, anakinra 2 mg/kg           7.21   4.46       36.7      0.039     0.17   1.06
-    X-CGD, HSCT 95% chimerism         2.44   4.46        9.5      0.097     0.55   1.06
-    X-CGD, gene therapy 20%           4.94   4.46       23.0      0.603     3.41   1.09
+    healthy control                   2.00   4.00        9.2      0.000     0.00   1.00
+    X-CGD null, no therapy            6.85   4.00       36.7      1.000     5.00   1.06
+    X-CGD, co-trimox+itra             6.85   4.00       36.7      1.000     5.00   1.06
+    X-CGD, prednisolone 1 mg/kg       6.11   4.00       36.7      0.215     1.53   0.98
+    X-CGD, anakinra 2 mg/kg           6.85   4.00       36.7      0.035     0.26   1.00
+    X-CGD, HSCT 95% chimerism         2.08   4.00        9.5      0.020     0.20   1.00
+    X-CGD, gene therapy 20%           4.59   4.00       23.0      0.571     3.66   1.03
 
     Antimicrobial prophylaxis does not touch the granuloma, because there
     was never an organism in it.  Anakinra and transplant both abolish it,
@@ -374,8 +378,8 @@ inoculated with anything at all, for a year.
 
     A DHR-MEAN CHECK.  The mosaic and uniform patients of Section D, whose
     infection risks differ, have IDENTICAL inflammatory phenotypes:
-        X-CGD carrier 20%      IL-1b   4.93  granuloma  0.600  colitis  3.40
-        X-CGD hypomorph 20%    IL-1b   4.93  granuloma  0.600  colitis  3.40
+        X-CGD carrier 20%      IL-1b   4.58  granuloma  0.568  colitis  3.65
+        X-CGD hypomorph 20%    IL-1b   4.58  granuloma  0.568  colitis  3.65
         The DHR mean IS a sufficient statistic for the inflammatory
         phenotype and is NOT one for the infectious phenotype, because
         efferocytosis and inflammasome restraint average over the
@@ -397,7 +401,7 @@ replicate.  Rather than argue, switch each one off and report the cost.
     Romani 2008 'NADPH oxidase is required for IDO' (did not replicate,
     De Ravin 2010) — carried as a switchable arm, default OFF:
         kynurenine with the arm ON  0.00 uM, tryptophan 55.00 uM
-        kynurenine with the arm OFF 0.85 uM, tryptophan 52.46 uM
+        kynurenine with the arm OFF 0.80 uM, tryptophan 52.60 uM
         Nothing else in the model reads either variable, which is the
         honest statement of how much work the hypothesis is doing here:
         none.  It is instrumented so that it CAN be tested, not asserted.
@@ -412,23 +416,23 @@ Population mortality — the number that should be compared with a registry
 — comes from the exposure model of Section E and is not this column.
 
     scenario                                  ANC    CRP   IL-1b    gran colitis  log10 B  log10 H    ALT    surv
-    1  healthy control                       4000   1.06    2.35   0.079    0.45     0.00     0.00   25.0  0.9985
-    2  X-CGD null, no prophylaxis            4000   1.12    7.21   0.998    5.58     0.00     0.00   25.0  0.9906
-    3  X-CGD null + co-trimoxazole           4000   1.12    7.21   0.998    5.58     0.00     0.00   28.1  0.9906
-    4  X-CGD null + cotrim + itra            4000   1.12    7.21   0.998    5.58     0.00     0.00   36.0  0.9906
-    5  X-CGD null + triple prophylaxis       4000   1.12    7.21   0.998    5.58     0.00     0.00   36.0  0.9906
-    6  p47phox AR + triple                   4000   1.10    5.61   0.725    4.09     0.00     0.00   36.0  0.9930
-    7  X-CGD hypomorph 20%                   4000   1.09    4.93   0.600    3.40     0.00     0.00   25.0  0.9940
-    8  X-CGD carrier 20% (same DHR)          4000   1.09    4.93   0.600    3.40     0.00     0.00   25.0  0.9940
-    9  staph inoculum 1e4, no rx             3690   2.81  154.25 324.284   45.17    10.00     0.00   25.0  0.9422
-    10 staph inoculum 1e4 + co-trimox        3949   1.14    8.03  60.123   13.91     0.00     0.00   28.1  0.9759
-    10b established abscess 1e6 + same       3690   2.81  154.24 329.344   45.50     9.98     0.00   28.1  0.9385
-    11 invasive aspergillosis, no rx         3690   2.80  153.54 305.862   43.98     0.00     8.98   25.0  0.9282
-    12 same + voriconazole + IFN-g           4000   1.12    7.21   1.105    5.60     0.00     0.00   35.9  0.9992
-    13 granulomatous colitis + steroid       4029   1.04    6.46   0.236    1.09     0.00     0.00   25.0  0.9969
-    14 granulomatous colitis + anakinra      4000   1.06    7.21   0.039    0.17     0.00     0.00   25.0  0.9988
-    15 HSCT, 95% donor chimerism             4000   1.06    2.44   0.097    0.55     0.00     0.00   25.0  0.9687
-    16 lentiviral gene therapy, 20%          4000   1.09    4.94   0.603    3.41     0.00     0.00   25.0  0.9939
+    1  healthy control                       4000   1.00    2.00   0.000    0.00     0.00     0.00   25.0  0.9992
+    2  X-CGD null, no prophylaxis            4000   1.06    6.85   1.000    5.00     0.00     0.00   25.0  0.9906
+    3  X-CGD null + co-trimoxazole           4000   1.06    6.85   1.000    5.00     0.00     0.00   28.1  0.9906
+    4  X-CGD null + cotrim + itra            4000   1.06    6.85   1.000    5.00     0.00     0.00   32.0  0.9906
+    5  X-CGD null + triple prophylaxis       4000   1.06    6.85   1.000    5.00     0.00     0.00   32.0  0.9906
+    6  p47phox AR + triple                   4000   1.04    5.26   0.703    4.15     0.00     0.00   32.0  0.9931
+    7  X-CGD hypomorph 20%                   4000   1.03    4.58   0.568    3.65     0.00     0.00   25.0  0.9943
+    8  X-CGD carrier 20% (same DHR)          4000   1.03    4.58   0.568    3.65     0.00     0.00   25.0  0.9943
+    9  staph inoculum 1e4, no rx             3690   2.69  148.88 320.899    9.00    10.00     0.00   25.0  0.9424
+    10 staph inoculum 1e4 + co-trimox        3940   1.07    7.67  60.324    6.67     0.00     0.00   28.1  0.9758
+    10b established abscess 1e6 + same       3690   2.69  148.87 325.345    9.01     9.98     0.00   28.1  0.9390
+    11 invasive aspergillosis, no rx         3690   2.68  148.21 324.501    9.01     0.00     8.98   25.0  0.9019
+    12 same + voriconazole + IFN-g           4000   1.06    6.86   1.359    5.01     0.00     0.00   35.9  0.9990
+    13 granulomatous colitis + steroid       4026   0.98    6.11   0.215    1.53     0.00     0.00   25.0  0.9971
+    14 granulomatous colitis + anakinra      4000   1.00    6.85   0.035    0.26     0.00     0.00   25.0  0.9989
+    15 HSCT, 95% donor chimerism             4000   1.00    2.08   0.020    0.20     0.00     0.00   25.0  0.9693
+    16 lentiviral gene therapy, 20%          4000   1.03    4.59   0.571    3.66     0.00     0.00   25.0  0.9941
 
 ==============================================================================
 SECTION K — VIRTUAL POPULATION
@@ -438,12 +442,12 @@ SECTION K — VIRTUAL POPULATION
 residual oxidase activity into quartiles, in the manner of Kuhns 2010:
 
      quartile     residual ROS range   bact/yr   fung/yr  deaths/yr  rel. risk
-    Q1           0.0004 - 0.0039        0.752     0.089     0.0253       1.00
-    Q2           0.0039 - 0.0145        0.752     0.086     0.0247       0.98
-    Q3           0.0145 - 0.0712        0.745     0.071     0.0217       0.86
-    Q4           0.0712 - 0.4000        0.537     0.037     0.0128       0.50
+    Q1           0.0004 - 0.0039        0.626     0.100     0.0263       1.00
+    Q2           0.0039 - 0.0145        0.626     0.097     0.0256       0.97
+    Q3           0.0145 - 0.0712        0.620     0.080     0.0222       0.84
+    Q4           0.0712 - 0.4000        0.447     0.041     0.0127       0.48
 
-    Mortality falls 2.0-fold from the
+    Mortality falls 2.1-fold from the
     lowest to the highest residual-ROS quartile.  Kuhns 2010 reported a
     comparable, continuous gradient and showed that genotype adds nothing
     once residual ROS is known.  In this model the second half of that is
@@ -456,10 +460,10 @@ residual oxidase activity into quartiles, in the manner of Kuhns 2010:
     so three of the four quartiles are effectively the same patient.
 
     Predicted survival to age 30 (constant hazard):
-        Q1: 46.8%
-        Q2: 47.7%
-        Q3: 52.1%
-        Q4: 68.2%
+        Q1: 45.4%
+        Q2: 46.4%
+        Q3: 51.3%
+        Q4: 68.3%
 
 ==============================================================================
 SECTION L — WHAT THIS MODEL GETS WRONG, AND WHAT IT NEVER TESTED
@@ -512,8 +516,7 @@ SECTION L — WHAT THIS MODEL GETS WRONG, AND WHAT IT NEVER TESTED
     that is represented ONLY by giving it a higher phi_res.  If any part of the
     AR/XL difference is not residual ROS, this model cannot see it.
 
-10. NO R TOOLCHAIN was available in this environment, so cgd_mrgsolve_model.R
-    and cgd_shiny_app.R mirror the equations executed here but have not
-    themselves been run.  Parameters are injected into them mechanically by
-    sync_r_params.py from cgd_calibration.json, so they cannot drift, but the
-    R syntax has not been exercised by an interpreter.
+10. R TOOLCHAIN (v1.1, 2026-12-14 validation).  v1 shipped an R model that had
+    never been run and did not compile.  cgd_mrgsolve_model.R now compiles,
+    carries Layers 2 and 3 in full (the focus models and critical-inoculum
+    bisection included), and cgd_validate.R checks it against this file.

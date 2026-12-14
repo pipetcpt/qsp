@@ -16,13 +16,17 @@
 #    9  Infection rates  — exposure crossing that boundary; the trial arms
 #   10  Inflammation     — granuloma and colitis WITHOUT an organism
 #   11  Correction       — chimerism / gene therapy threshold
-#   12  Scenarios        — sixteen side-by-side comparisons
+#   12  Scenarios        — seventeen side-by-side comparisons
 #
 # Calibrated constants are machine-written by sync_r_params.py from
 # cgd_calibration.json; do not edit them by hand.
 #
-# NOTE: no R toolchain was available where this file was written, so it has not
-# been run.  It mirrors cgd_python_reference.py, which has been.
+# v1.1 (2026-12-14 validation): v1 had never been run and loaded the model with
+# mread() on a file that did not compile.  The app now sources
+# cgd_mrgsolve_model.R, computes critical inocula and infection rates LIVE by
+# bisecting the R focus models (v1 interpolated with hard-coded offsets), and
+# reads trial predictions from cgd_rates_table.csv (written by cgd_validate.R).
+# Tested with shiny::testServer (cgd_shiny_test.R) and in headless Chromium.
 #
 #   library(shiny); library(mrgsolve); library(dplyr); library(ggplot2)
 #   shiny::runApp("cgd_shiny_app.R")
@@ -39,7 +43,7 @@ CAL <- list(
   K0        = 0.221849,   # log10 kill at phi = 0 (the whole non-oxidative arm)
   Kmax      = 1.301030,   # log10 kill at phi = 1
   phi50     = 0.544822,   # Hill midpoint: NOT a threshold, it is above 0.5
-  hillK     = 2.735060,
+  hillK     = 2.735059,
   lambda_b  = 9.216740,   # bacterial exposures / patient-year
   muN_b     = 2.863577,   # log10 mean bacterial inoculum
   lambda_f  = 0.201803,   # fungal exposures / patient-year
@@ -49,14 +53,17 @@ CAL <- list(
   CFR_F     = 0.200000,   # case fatality, invasive aspergillosis (FIXED)
   Ncrit_cgd = 3.683441,   # log10, untreated X-CGD null
   Ncrit_hlt = 5.715912,   # log10, healthy control
-  E_TMP     = 3.188810,   # /d bacterial kill at steady-state co-trimoxazole
-  E_ITZ     = 1.808111,   # /d hyphal kill at steady-state itraconazole
+  E_TMP     = 3.859003,   # /d bacterial kill at steady-state co-trimoxazole
+  E_ITZ     = 1.497355,   # /d hyphal kill at steady-state itraconazole
   E_IFN     = 1.785696,   # fold boost of the oxidase-independent arm
   dhr_xover = 0.238099    # DHR mean where mosaic/uniform ordering flips
 )
 # ---- END AUTO-SYNC -------------------------------------------------------
 
-mod <- mread("cgd_mrgsolve_model", ".", quiet = TRUE)
+source("cgd_mrgsolve_model.R")
+mod <- cgd_load()
+RT  <- read.csv("cgd_rates_table.csv", stringsAsFactors = FALSE)
+EXPO <- setNames(RT$model[RT$table == "exposure"], RT$key[RT$table == "exposure"])
 
 # ---------------------------------------------------------------- helpers
 K_hill <- function(phi) {
@@ -87,35 +94,10 @@ GENOTYPES <- data.frame(
   stringsAsFactors = FALSE
 )
 
-cgd_regimen <- function(days = 365, wt = 30, bsa = 1.1, tmpsmx = FALSE,
-                        itra = FALSE, vori = FALSE, ifng = FALSE,
-                        pred = FALSE, pred_dose = 1.0, anakinra = FALSE) {
-  evs <- list()
-  add <- function(cmt, amt, ii, n, start = 0) {
-    evs[[length(evs) + 1]] <<- ev(time = start, cmt = cmt, amt = amt,
-                                  ii = ii, addl = max(n - 1, 0))
-  }
-  if (tmpsmx) { add("TMP_g", 5 * wt / 2, 0.5, days * 2)
-                add("SMX_g", 25 * wt / 2, 0.5, days * 2) }
-  if (itra)   add("ITZ_g", if (wt < 40) 100 else 200, 0.5, days * 2)
-  if (vori)   add("VOR_g", 9 * wt, 0.5, days * 2)
-  if (ifng) for (w in 0:floor(days / 7)) for (off in c(0, 2, 4)) {
-    tt <- w * 7 + off
-    if (tt <= days) add("IFN_sc", 50 * bsa, 1e9, 1, start = tt)
-  }
-  if (pred)     add("PRED_g", pred_dose * wt, 1, days)
-  if (anakinra) add("ANA_sc", 2 * wt, 1, days)
-  if (!length(evs)) return(ev(time = 0, cmt = "TMP_g", amt = 0))
-  Reduce(`+`, evs)
-}
-
 run_patient <- function(f, r, days, regimen, chim = 0, vcn = 0,
                         seedB = 0, seedC = 0, extra_hz = 0, ido_nox = 0) {
-  m <- mod %>% param(f_normal = f, phi_res = r, chim_tgt = chim,
-                     vcn_tgt = vcn, extra_hz = extra_hz, ido_nox = ido_nox)
-  if (seedB > 0) m <- m %>% init(BACT = seedB)
-  if (seedC > 0) m <- m %>% init(CONID = seedC)
-  m %>% ev(regimen) %>% mrgsim(end = days, delta = 1) %>% as.data.frame()
+  cgd_run(f, r, days = days, regimen = regimen, seed_bact = seedB, seed_conid = seedC,
+          chim_tgt = chim, vcn_tgt = vcn, extra_hz = extra_hz, ido_nox = ido_nox)
 }
 
 THEME <- theme_bw(base_size = 12) +
@@ -151,7 +133,7 @@ ui <- fluidPage(
       hr(),
       h4("약물 (Therapy)"),
       checkboxInput("tmpsmx", "Co-trimoxazole 5 mg/kg/d (TMP)", FALSE),
-      checkboxInput("itra", "Itraconazole 200 mg BID", FALSE),
+      checkboxInput("itra", "Itraconazole 100 mg QD (<50 kg; Gallin 2003)", FALSE),
       checkboxInput("vori", "Voriconazole 9 mg/kg BID", FALSE),
       checkboxInput("ifng", "Interferon gamma-1b 50 ug/m2 3x/wk", FALSE),
       checkboxInput("pred", "Prednisolone 1 mg/kg/d", FALSE),
@@ -221,7 +203,7 @@ ui <- fluidPage(
                  plotOutput("threshold", height = "420px"),
                  htmlOutput("threshold_text")),
         tabPanel("12 · 시나리오 비교",
-                 h4("Sixteen scenarios side by side"),
+                 h4("Seventeen scenarios side by side"),
                  tableOutput("scen_tbl"),
                  plotOutput("scen_plot", height = "420px"))
       )
@@ -240,10 +222,8 @@ server <- function(input, output, session) {
     updateSliderInput(session, "phi_res", value = g$phi_res)
   })
 
-  regimen <- reactive(cgd_regimen(days = input$days, tmpsmx = input$tmpsmx,
-                                  itra = input$itra, vori = input$vori,
-                                  ifng = input$ifng, pred = input$pred,
-                                  anakinra = input$anak))
+  regimen <- reactive(list(tmpsmx = input$tmpsmx, itra = input$itra, vori = input$vori,
+                           ifng = input$ifng, pred = input$pred, anakinra = input$anak))
 
   sim <- reactive({
     run_patient(input$f_normal, input$phi_res, input$days, regimen(),
@@ -441,27 +421,19 @@ server <- function(input, output, session) {
     data.frame(genotype = g$name,
                DHR = sprintf("%.2f", dhr_mean(g$f_normal, g$phi_res)),
                s_enc = sprintf("%.4f", s_enc(g$f_normal, g$phi_res)),
-               `log10 N_crit (from the Python reference)` =
-                 c("5.69", "3.68", "3.69", "4.06", "3.71", "3.68",
-                   "4.69", "4.14", "3.81"), check.names = FALSE)
+               `log10 N_crit bacterial` = sprintf("%.2f", RT$model[RT$table == "genotype"]),
+               `log10 N_crit fungal` = sprintf("%.2f", RT$observed[RT$table == "genotype"]),
+               check.names = FALSE)
   })
 
   # ---- 9 -------------------------------------------------------------------
   rate_tbl <- reactive({
-    # N_crit is computed by the Python reference (it needs the focus ODE solved
-    # by bisection); the app interpolates from s_enc, which is monotone in it.
-    ncrit <- function(f, r, drug = 0) {
-      base <- CAL$Ncrit_cgd +
-        (CAL$Ncrit_hlt - CAL$Ncrit_cgd) *
-        (-log10(s_enc(f, r, boost())) + log10(s_enc(0, 0, 1))) /
-        (-log10(s_enc(1, 1, 1)) + log10(s_enc(0, 0, 1)))
-      base + drug
-    }
-    dB <- if (input$tmpsmx) 0.69 else 0
-    dF <- if (input$itra || input$vori) 0.98 else 0
-    rb <- infection_rate(ncrit(fx(), input$phi_res, dB), CAL$lambda_b, CAL$muN_b)
-    rf <- infection_rate(ncrit(fx(), input$phi_res, dF) - 0.78,
-                         CAL$lambda_f, CAL$muN_f)
+    # LIVE: bisect the R focus ODEs for this patient (about 1 s)
+    dB <- if (input$tmpsmx) EXPO[["E_TMP"]] else 0
+    dF <- (if (input$itra) EXPO[["E_ITZ"]] else 0) +
+          (if (input$vori) 3.4 * 1.7 / (0.5 + 1.7) else 0)   # VOR Emax at ~1.7 mg/L mean
+    rb <- infection_rate(cgd_ncrit_b(fx(), input$phi_res, dB, boost()), EXPO[["lambda_b"]], EXPO[["muN_b"]])
+    rf <- infection_rate(cgd_ncrit_f(fx(), input$phi_res, dF, boost()), EXPO[["lambda_f"]], EXPO[["muN_f"]])
     data.frame(Endpoint = c("serious bacterial infections / patient-year",
                             "invasive fungal infections / patient-year",
                             "predicted deaths / patient-year"),
@@ -472,9 +444,10 @@ server <- function(input, output, session) {
     df <- data.frame(
       trial = rep(c("co-trimoxazole\n(Margolis 1990)",
                     "itraconazole\n(Gallin 2003)",
-                    "interferon gamma-1b\n(ICGDCSG 1991)"), each = 2),
-      source = rep(c("model (predicted)", "trial (observed)"), 3),
-      reduction = c(0.61, 0.56, 0.53, 0.86, 0.73, 0.67))
+                    "interferon gamma-1b\n(ICGDCSG 1991)",
+                    "IFN-g on co-trimoxazole\n(ICGDCSG 1991)"), each = 2),
+      source = rep(c("model (predicted)", "trial (observed)"), 4),
+      reduction = c(rbind(RT$model[RT$table == "trial"], RT$observed[RT$table == "trial"])))
     ggplot(df, aes(trial, reduction, fill = source)) +
       geom_col(position = "dodge") +
       scale_y_continuous(labels = scales::percent) +
@@ -485,10 +458,12 @@ server <- function(input, output, session) {
     "<p>Only FOUR numbers were fitted at the whole-body level: two bacterial
      and two fungal exposure parameters, calibrated on the untreated X-CGD
      rate and the healthy-control rate. Every drug effect above is a
-     prediction from the simulated steady-state PK. The itraconazole arm is
-     the poor one (53% against 86%), and the direction is informative: the
-     model gives azoles an effect on hyphal extension only, and not on
-     germination.</p>"))
+     prediction from the simulated steady-state PK (v1.1 values from
+     cgd_validate.R). The itraconazole arm is the poor one (46% against 86%,
+     at the trial dose of 100 mg once daily; Gallin's own P was 0.10), and the
+     direction is informative: the model gives azoles an effect on hyphal
+     extension only, and not on germination. Co-trimoxazole is over-predicted
+     (67% against 56%) at mean steady-state exposure.</p>"))
 
   # ---- 10 ------------------------------------------------------------------
   output$inflam <- renderPlot({
@@ -505,17 +480,19 @@ server <- function(input, output, session) {
      and the corpse is simultaneously an IL-1beta stimulus and the missing
      source of the IL-10 that would have switched the lesion off. That is why
      anakinra abolishes the colitis and co-trimoxazole does not: there was
-     never an organism in it. Note that IL-10 does not FALL in CGD; it rises,
-     because there are more corpses. What fails is IL-10 per corpse.</p>"))
+     never an organism in it. Note that IL-10 does not change: at steady state
+     the efferocytosis flux equals the apoptosis flux whatever the clearance
+     efficiency, so the corpse-derived IL-10 is the same in CGD and health;
+     the extra corpses are the IL-1beta stimulus.</p>"))
 
   # ---- 11 ------------------------------------------------------------------
   output$threshold <- renderPlot({
-    f <- seq(0, 1, by = 0.01)
-    lk <- -log10(sapply(f, function(x) s_enc(x, input$phi_res, boost())))
-    lk0 <- lk[1]; lk1 <- tail(lk, 1)
-    ncrit <- CAL$Ncrit_cgd + (CAL$Ncrit_hlt - CAL$Ncrit_cgd) * (lk - lk0) / (lk1 - lk0)
-    rb <- sapply(ncrit, infection_rate, lambda = CAL$lambda_b, muN = CAL$muN_b)
-    rf <- sapply(ncrit - 0.78, infection_rate, lambda = CAL$lambda_f, muN = CAL$muN_f)
+    # LIVE bisection of both focus models across the correction axis
+    f <- c(0, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.7, 1)
+    rb <- sapply(f, function(x) infection_rate(cgd_ncrit_b(x, input$phi_res, 0, boost()),
+                                               EXPO[["lambda_b"]], EXPO[["muN_b"]]))
+    rf <- sapply(f, function(x) infection_rate(cgd_ncrit_f(x, input$phi_res, 0, boost()),
+                                               EXPO[["lambda_f"]], EXPO[["muN_f"]]))
     df <- data.frame(corrected = rep(f, 3),
                      value = c(rb, rf, rb * CAL$CFR_B + rf * CAL$CFR_F),
                      what = rep(c("bacterial infections/yr", "fungal infections/yr",
@@ -530,8 +507,9 @@ server <- function(input, output, session) {
       THEME
   })
   output$threshold_text <- renderUI(HTML(
-    "<p>The Python reference solves this properly, by bisecting the focus ODE
-     for N_crit at every value of f; it finds that ~12% corrected myelopoiesis
+    "<p>The curve bisects the focus ODEs for N_crit at every value of f
+     (residual activity r of the uncorrected cells as set in the sidebar). At r = 0
+     the model finds that ~12% corrected myelopoiesis
      halves the untreated mortality and ~44% removes 90% of it. Published
      experience puts the actionable threshold above 20% donor myeloid
      chimerism, with recurrence below 10% (Guengoer 2014, Marciano 2018), and
@@ -560,12 +538,12 @@ server <- function(input, output, session) {
          list(vori = TRUE, ifng = TRUE), 0, 0, 0, 1e4, 90),
     list("14 colitis + prednisolone", 0, 0, list(pred = TRUE), 0, 0, 0, 0, 365),
     list("15 colitis + anakinra", 0, 0, list(anakinra = TRUE), 0, 0, 0, 0, 365),
-    list("16 HSCT 95% / gene therapy 20%", 0, 0, list(), 0.95, 0, 0, 0, 365)
+    list("16 HSCT 95% donor chimerism", 0, 0, list(), 0.95, 0, 0, 0, 365),
+    list("17 lentiviral gene therapy 20%", 0, 0, list(), 0, 0.20, 0, 0, 365)
   )
   scen_run <- reactive({
     do.call(rbind, lapply(SCEN, function(s) {
-      rg <- do.call(cgd_regimen, c(list(days = s[[9]]), s[[4]]))
-      out <- run_patient(s[[2]], s[[3]], s[[9]], rg, chim = s[[5]],
+      out <- run_patient(s[[2]], s[[3]], s[[9]], s[[4]], chim = s[[5]],
                          vcn = s[[6]], seedB = s[[7]], seedC = s[[8]])
       last <- tail(out, 1)
       data.frame(scenario = s[[1]], ANC = last$ANC, CRP = last$CRP,

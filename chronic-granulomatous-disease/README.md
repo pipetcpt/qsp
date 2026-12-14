@@ -9,31 +9,40 @@
 > 갖는 보인자(모자이크)와 hypomorph(균일)는 감염 위험이 다르고, 그 우열은 DHR 평균
 > 0.238에서 **부호가 바뀐다**.
 
+> **검증 (2026-12-14, v1.1)** — [`cgd_validation_report.md`](cgd_validation_report.md).
+> v1의 R 모델은 한 번도 컴파일되지 않았고(Shiny 앱도 실행 불가), 건강 대조군이 정상상태가
+> 아니어서 감염 없이도 육아종 0.079·대장염 0.45가 생겼으며, 대장염 지수(0–10)가 45까지
+> 올라갔고, 이트라코나졸이 시험 용량의 2배(100 mg BID)로 투여되었습니다. 참고문헌 95편 중
+> 31편이 주제 불일치/중복이었습니다. v1.1은 이를 수정했고, R 툴체인이 Python 구현과 독립적으로
+> 같은 숫자(N_crit, 노출 보정, 시험 예측)를 재현합니다. 아래 숫자는 모두 v1.1 값입니다.
+
 ---
 
 ## 이 디렉토리가 담고 있는 것
 
 | 파일 | 내용 |
 |---|---|
-| [`cgd_qsp_model.dot`](cgd_qsp_model.dot) · [`.svg`](cgd_qsp_model.svg) · [`.png`](cgd_qsp_model.png) | 기계론적 지도. **152개 노드, 17개 클러스터, 228개 엣지** |
+| [`cgd_qsp_model.dot`](cgd_qsp_model.dot) · [`.svg`](cgd_qsp_model.svg) · [`.png`](cgd_qsp_model.png) | 기계론적 지도. **152개 노드, 17개 클러스터**, 억제 엣지는 평평한 화살촉(tee) |
 | [`cgd_kernel.py`](cgd_kernel.py) | **Layer 1** — 식포 산화 화학 16-상태 커널. 정상 호중구에만 보정 |
 | [`cgd_python_reference.py`](cgd_python_reference.py) | **Layer 2·3** — 감염 병소 + 환자 전신 **53개 ODE**. 실제로 실행된 구현 |
 | [`cgd_analysis.py`](cgd_analysis.py) | 전체 보정·검증·시나리오 실행기 (섹션 A–L) |
 | [`cgd_reference_output.txt`](cgd_reference_output.txt) | 위 실행 결과 전문. README의 모든 숫자의 출처 |
 | [`cgd_calibration.json`](cgd_calibration.json) | 보정된 상수 (R 파일로 기계 주입됨) |
-| [`cgd_mrgsolve_model.R`](cgd_mrgsolve_model.R) | mrgsolve 53-ODE 모델 (Python 구현의 방정식 단위 미러) |
-| [`cgd_shiny_app.R`](cgd_shiny_app.R) | Shiny 대시보드 **12개 탭** |
+| [`cgd_mrgsolve_model.R`](cgd_mrgsolve_model.R) | `source()` 가능한 R 스크립트: mrgsolve 53-ODE 환자 모델 + 세균/진균 병소 모델 + N_crit 이분법·감염률 함수 |
+| [`cgd_validate.R`](cgd_validate.R) · [`cgd_validation_output.txt`](cgd_validation_output.txt) | v1.1 검증 (정상상태, R↔Python 교차검증, PK, 시험 예측, 21개 앵커) |
+| [`cgd_crosscheck_export.py`](cgd_crosscheck_export.py) | R 교차검증용 Python 궤적 내보내기 |
+| [`cgd_shiny_app.R`](cgd_shiny_app.R) · [`cgd_shiny_test.R`](cgd_shiny_test.R) | Shiny 대시보드 **12개 탭** (testServer 162/162 렌더) |
 | [`sync_r_params.py`](sync_r_params.py) | JSON → R 파라미터 기계 주입 (`--check`로 드리프트 검증) |
-| [`cgd_references.md`](cgd_references.md) | **95편**, 전부 PubMed E-utilities로 실시간 조회 |
-| [`mkrefs.py`](mkrefs.py) | 참고문헌 생성기 |
+| [`cgd_references.md`](cgd_references.md) | **70편**, PubMed 기록에서 생성, `scripts/validate_refs.py` 70/70 |
 
 재현:
 
 ```bash
 python3 cgd_analysis.py            # 커널 보정 → 노출 보정 → 섹션 A-L (약 4분)
-python3 sync_r_params.py --check   # R 파일이 JSON과 동기 상태인지 확인
+python3 sync_r_params.py           # 보정값을 R 파일에 주입 (--check: 드리프트 검증)
+python3 cgd_crosscheck_export.py   # 교차검증용 Python 궤적
+Rscript cgd_validate.R > cgd_validation_output.txt
 dot -Tsvg cgd_qsp_model.dot -o cgd_qsp_model.svg
-python3 mkrefs.py --refresh        # 참고문헌 재조회
 ```
 
 ---
@@ -68,13 +77,16 @@ python3 mkrefs.py --refresh        # 참고문헌 재조회
 | | 모델 | 실제 |
 |---|---|---|
 | HOCl 분자수 / 삼킨 세균 1마리 | **7.3 × 10⁷** | ~10⁸ (Winterbourn 2006, 전혀 다른 경로로) |
-| 코트리목사졸 예방 | 1.90 → **0.752**/환자-년 (**60% 감소**) | 1.90 → 0.83 (56%) — Margolis 1990 |
-| 이트라코나졸 예방 | **52% 감소** | 86% — Gallin 2003 |
-| 인터페론 감마-1b | **72% 감소** | 67% — ICGDCSG 1991 |
-| 3제 예방요법 | **0.240** 중증감염/환자-년 | 0.2–0.4 (레지스트리) |
+| 코트리목사졸 예방 | 1.90 → **0.632**/환자-년 (**67% 감소**) | 1.90 → 0.83 (56%) — Margolis 1990 |
+| 이트라코나졸 예방 (100 mg 1일 1회) | **46% 감소** | 86% (7 대 1건, P=0.10) — Gallin 2003 |
+| 인터페론 감마-1b | **72% 감소** (코트리목사졸 배경 위 **69%**) | 67% 환자 비율 / 총 감염 56→20건 (64%) — ICGDCSG 1991 |
+| 3제 예방요법 | **0.215** 중증감염/환자-년 | 0.2–0.4 (레지스트리) |
 | 미치료 사망률 | **0.057**/환자-년 | ~0.05 (예방요법 이전 시대) |
-| 3제 예방요법 사망률 | **0.0107**/환자-년 | 0.01–0.02 (현대 코호트) |
-| 교정 역치 | **11.9%** 로 사망률 절반, **44.0%** 로 90% 제거 | >20% 키메리즘에서 관해, <10%에서 재발 |
+| 3제 예방요법 사망률 | **0.0115**/환자-년 | 0.01–0.02 (현대 코호트) |
+| 교정 역치 | **11.9%** 로 사망률 절반, **44.6%** 로 90% 제거 | >20% 키메리즘에서 관해, <10%에서 재발 |
+
+v1의 "코트리목사졸 60%"는 정상상태 노출을 투여 직전 최저농도(trough) 한 점으로 읽은 결과였다.
+v1.1은 세 약물 모두 마지막 24시간 평균 노출을 쓰며, 그러면 코트리목사졸은 과대예측(67% 대 56%)된다.
 
 인터페론 감마는 **φ를 건드리는 것이 금지되어 있다** — 1991년 시험이 superoxide 회복을
 재현성 있게 보이지 못했기 때문이다. 그런데도 72% 감소가 나온다. 이것은 그 약이
@@ -153,7 +165,7 @@ f = 정상 산화효소를 가진 호중구의 비율, r = 나머지 세포의 �
 아니다. 이게 중요한 이유는 임상이 그 아래에서 작동하기 때문이다 — 보인자, RIC 이식 후
 혼합 키메리즘, 유전자치료 표지율은 모두 5–25% 대역에 있다. 병소 수준에서는 차이가 더
 커진다: DHR 평균 0.20에서 모자이크 환자는 균일 환자의 **1.21배** 접종량을 견딘다
-(log₁₀ N_crit 4.06 대 3.84).
+(log₁₀ N_crit 4.14 대 4.06).
 
 **그러므로 flow 보고서의 "정상의 20%"는 어느 환자인지 말해주지 않는다.**
 히스토그램의 모양 — 이봉성이냐 균일 이동이냐 — 을 함께 읽어야 한다.
@@ -163,8 +175,8 @@ f = 정상 산화효소를 가진 호중구의 비율, r = 나머지 세포의 �
 같은 두 환자를 1년 돌리면:
 
 ```
-        X-CGD carrier 20%      IL-1b   4.93  granuloma  0.600  colitis  3.40
-        X-CGD hypomorph 20%    IL-1b   4.93  granuloma  0.600  colitis  3.40
+        X-CGD carrier 20%      IL-1b   4.58  granuloma  0.568  colitis  3.65
+        X-CGD hypomorph 20%    IL-1b   4.58  granuloma  0.568  colitis  3.65
 ```
 
 완전히 동일하다. 이유는 구조적이다: **efferocytosis와 인플라마좀 억제는 집단에 대해
@@ -177,13 +189,13 @@ f = 정상 산화효소를 가진 호중구의 비율, r = 나머지 세포의 �
 
 ```
     arm                              IL-1b  IL-10  apoptotic  granuloma  colitis
-    healthy control                   2.35   4.46        9.2      0.079     0.45
-    X-CGD null, no therapy            7.21   4.46       36.7      0.998     5.58
-    X-CGD, co-trimox+itra             7.21   4.46       36.7      0.998     5.58   ← 변화 없음
-    X-CGD, prednisolone 1 mg/kg       6.46   4.46       36.7      0.236     1.09
-    X-CGD, anakinra 2 mg/kg           7.21   4.46       36.7      0.039     0.17
-    X-CGD, HSCT 95% chimerism         2.44   4.46        9.5      0.097     0.55
-    X-CGD, gene therapy 20%           4.94   4.46       23.0      0.603     3.41
+    healthy control                   2.00   4.00        9.2      0.000     0.00   ← v1.1: 정확한 정상상태
+    X-CGD null, no therapy            6.85   4.00       36.7      1.000     5.00
+    X-CGD, co-trimox+itra             6.85   4.00       36.7      1.000     5.00   ← 변화 없음
+    X-CGD, prednisolone 1 mg/kg       6.11   4.00       36.7      0.215     1.53
+    X-CGD, anakinra 2 mg/kg           6.85   4.00       36.7      0.035     0.26
+    X-CGD, HSCT 95% chimerism         2.08   4.00        9.5      0.020     0.20
+    X-CGD, gene therapy 20%           4.59   4.00       23.0      0.571     3.66
 ```
 
 기전은 수치(level)가 아니라 **고리(loop)** 다. CGD 호중구는 자신을 제거 대상으로
@@ -192,8 +204,10 @@ f = 정상 산화효소를 가진 호중구의 비율, r = 나머지 세포의 �
 사라진 공급원이다. 그래서 아나킨라는 대장염을 없애고 코트리목사졸은 못 없앤다 — 애초에
 그 안에 균이 없었다.
 
-IL-10 열을 보라: CGD에서 **떨어지지 않고 올라간다** — 시체가 훨씬 많기 때문이다.
-실패하는 것은 *시체당* IL-10이고, 모델은 그 부족분만으로는 부족하다는 것을 보여준다.
+IL-10 열을 보라: **모든 군에서 같다.** v1은 "CGD에서 IL-10이 올라간다"고 썼지만 v1 자신의 표도
+모든 군에서 4.46이었다. 정상상태에서 efferocytosis 유량은 효율과 무관하게 아폽토시스 유량과
+같으므로(eff·APOP = k_apop·N/k_effero) 시체 유래 IL-10은 변하지 않는다. 이 모델에서 염증을
+만드는 것은 IL-10 부족이 아니라 늘어난 시체가 주는 IL-1β 자극이다.
 
 ---
 
@@ -277,7 +291,7 @@ IL-10 열을 보라: CGD에서 **떨어지지 않고 올라간다** — 시체�
   싱크가 MPO인지 자발적 dismutation인지에 대해 실제로 의견이 다르다. 이 모델의 하류
   어디에서도 [O2•−]를 읽지 않고 전부 HOCl 플럭스를 읽으므로 오차는 봉쇄되어 있지만,
   반올림 차이가 아니라 진짜 불일치다.
-- **이트라코나졸 예측이 크게 빗나간다: 52% 대 실제 86%.** 네 개의 예측 시험 중 유일하게
+- **이트라코나졸 예측이 크게 빗나간다: 46% 대 실제 86%** (v1의 52%는 시험 용량의 2배를 준 결과). 네 개의 예측 시험 중 유일하게
   나쁜 것이고, 방향이 시사적이다 — 모델은 아졸에 균사 신장 억제만 주고 발아 차단은
   주지 않았다. 발아 차단 팔을 넣으면 거의 확실히 맞겠지만, 그러면 그것은 예측이 아니라
   적합이 된다.
@@ -297,18 +311,18 @@ IL-10 열을 보라: CGD에서 **떨어지지 않고 올라간다** — 시체�
 - **상염색체 열성 유전형을 별개 실체로 검정하지 않았다.** p47phox 결핍이 모든 레지스트리에서
   더 경하다는 사실이 이 모델에서는 오직 "더 높은 φ_res"로만 표현된다. AR/XL 차이 중
   잔여 ROS가 아닌 부분이 있다면 이 모델은 그것을 볼 수 없다.
-- **R 툴체인이 없었다.** `cgd_mrgsolve_model.R`과 `cgd_shiny_app.R`은 실행된 Python
-  구현을 방정식 단위로 미러링하며 파라미터는 `sync_r_params.py`가 기계적으로 주입하므로
-  드리프트할 수 없지만, R 문법 자체는 인터프리터로 검증되지 않았다.
+- **R 툴체인 (v1.1에서 해결).** v1의 R 모델·Shiny 앱은 실행된 적이 없었고 컴파일되지 않았다.
+  v1.1에서 R 모델은 병소 모델과 N_crit 이분법까지 포함해 Python과 독립적으로 같은 숫자를 낸다
+  (궤적 차이 ≤3×10⁻⁴, N_crit 차이 <0.001 log).
+- **IL-10 → IL-1β 억제**는 지도에만 있고 ODE에는 없다 (지도에 점선으로 표시).
 
 ---
 
 ## 참고문헌
 
-[`cgd_references.md`](cgd_references.md) — **95편**, 12개 섹션. 제목·저널·연도·저자·PMID
-중 어느 것도 기억에서 작성되지 않았고 전부 NCBI E-utilities로 실시간 조회되었다. 각 항목에는
-**모델이 그 문헌에서 무엇을 가져왔는지**가 함께 적혀 있어, 검색 결과가 의도와 어긋나는
-경우가 숨지 않고 드러난다.
+[`cgd_references.md`](cgd_references.md) — **70편**, 12개 섹션, PubMed 기록에서 생성,
+`scripts/validate_refs.py` 70/70. v1의 95편은 관련도 검색 최상위 결과를 그대로 쓴 것이라
+31편이 주제 불일치·중복이었다 ([`refs_audit.md`](refs_audit.md)).
 
 핵심 문헌: Winkelstein 2000 (368명 레지스트리) · Kuhns 2010 (잔여 ROS와 생존) ·
 Winterbourn 2006 (식포 화학) · Segal 1981 (식포 pH) · Reeves 2002 (K⁺/단백분해효소) ·

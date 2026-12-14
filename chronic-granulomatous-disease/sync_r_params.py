@@ -48,6 +48,9 @@ def build_blocks(cal):
     r.append(f"Kmax    : {hp['Kmax']:.5f} : log10 kill at phi=1, from the phagosome kernel")
     r.append(f"phi50   : {hp['phi50']:.5f} : Hill midpoint of K(phi)")
     r.append(f"hillK   : {hp['hill']:.5f} : Hill coefficient of K(phi)")
+    r.append(f"amp_IL1 : {wb['amp_IL1']:.5f} : fold amplification of IL-1b per unit lost oxidase")
+    r.append(f"k_gran  : {wb['k_gran']:.5f} : granuloma gain (solved: X-CGD null 1 y -> 1.0)")
+    r.append(f"k_COL   : {wb['k_COL']:.5f} : colitis gain (solved: X-CGD null 1 y -> 5.0 of 10)")
     r.append(END)
 
     s = [SH_BEGIN]

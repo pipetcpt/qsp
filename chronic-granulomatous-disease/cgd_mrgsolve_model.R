@@ -1,69 +1,60 @@
-# =============================================================================
-# cgd_mrgsolve_model.R
-# Chronic Granulomatous Disease (만성 육아종병) — QSP model, mrgsolve
-#
-# WHAT THIS FILE IS
-# -----------------
-# A mirror, equation for equation, of cgd_python_reference.py, which is the
-# implementation that has actually been executed.  Where the two disagree, the
-# Python file is right.  Numeric parameters are NOT hand-copied: they are
-# injected into the $PARAM block below by
-#
-#     python3 sync_r_params.py
-#
-# from cgd_calibration.json, which cgd_analysis.py writes.  Everything between
-# the AUTO-SYNC markers is machine-written.
-#
-# THE ONE IDEA
-# ------------
-# CGD is a disease of one number: the electron flux phi through NOX2.  The
-# phagosomal chemistry that turns that flux into a dead bacterium lives in
-# cgd_kernel.py and is NOT reproduced here — it is summarised by the single
-# function K(phi), the log10 kill of one ingested organism in 60 minutes,
-# fitted as a Hill curve.  That curve, plus the rule for averaging it over a
-# MIXED neutrophil population, is the entire interface.
-#
-#   s(phi)  = 10^-K(phi)                     survival of one ingested organism
-#   s_enc   = f*s(1) + (1-f)*s(r)            f  = fraction of oxidase-competent
-#                                            r  = residual activity of the rest
-#
-# The averaging happens in SURVIVAL space, not in log-kill space.  Averaging
-# log kills is the arithmetic error that makes an X-linked carrier and a
-# hypomorphic hemizygote — who report the same DHR mean — look like the same
-# patient.  They are not; see cgd_reference_output.txt, Section D.
-#
-# WHAT THE MODEL COMPUTES THAT MATTERS
-# ------------------------------------
-#   * a bacterial focus with a SHELTERED compartment (BACTi): organisms that
-#     were ingested by a phagocyte which failed to kill them, are hidden from
-#     every competent neutrophil in the lesion, divide, and are released alive.
-#     This term is where the clinical correction threshold comes from — NOT
-#     from K(phi), which has no threshold at all.
-#   * a NECROSIS compartment that walls the focus off from both neutrophils and
-#     antibiotic once it outruns recruitment.  Without it the outcome does not
-#     depend on inoculum size and there is no critical inoculum to find.
-#   * an inflammatory arm driven by UNCLEARED APOPTOTIC NEUTROPHILS, which
-#     produces granuloma and colitis in a patient who has never been infected
-#     with anything — and which antimicrobials therefore cannot touch.
-#
-# USAGE
-#   library(mrgsolve); library(dplyr)
-#   mod <- mread("cgd_mrgsolve_model", ".", quiet = TRUE)
-#   # X-CGD null on triple prophylaxis for a year
-#   mod %>% param(f_normal = 0, phi_res = 0) %>%
-#     ev(cgd_regimen(tmpsmx = TRUE, itra = TRUE, ifng = TRUE, days = 365)) %>%
-#     mrgsim(end = 365, delta = 1) %>% plot()
-#
-# NOTE ON EXECUTION: no R toolchain was available in the environment where this
-# model was built, so this file has not been run.  Its equations mirror a
-# Python implementation that has been run extensively; its R syntax has not
-# been exercised by an interpreter.
-# =============================================================================
+## =============================================================================
+## cgd_mrgsolve_model.R
+## Chronic Granulomatous Disease (만성 육아종병) - QSP model, mrgsolve, v1.1
+##
+## v1.1 (2026-12-14 validation, see cgd_validation_report.md)
+## ---------------------------------------------------------
+## v1 was a bare mrgsolve spec with R helper code commented out inside the
+## $CAPTURE block, so it never compiled ("improper annotation format"), and its
+## header said it had never been run.  v1.1 is a sourceable R script:
+##
+##   source("cgd_mrgsolve_model.R")
+##   mod  <- cgd_load()                       # 53-ODE patient model
+##   out  <- mod %>% param(f_normal = 0, phi_res = 0) %>%
+##           ev(cgd_regimen(mod, tmpsmx = TRUE, itra = TRUE, ifng = TRUE)) %>%
+##           mrgsim(end = 365, delta = 1)
+##   cgd_ncrit_b(f_normal = 0, phi_res = 0)   # log10 critical inoculum (Layer 2)
+##   cgd_rates(f_normal = 0, phi_res = 0)     # infections / patient-year
+##
+## Layer 2 (the bacterial and fungal infection FOCUS, which yields the critical
+## inoculum and hence every infection rate and trial prediction) was Python-only
+## in v1.  It is now implemented here as two small mrgsolve models, so the R
+## toolchain reproduces the clinical numbers on its own.  cgd_validate.R checks
+## R against the Python reference (cgd_python_reference.py) equation by
+## equation.
+##
+## Model fixes in v1.1 (applied identically to cgd_python_reference.py):
+##   * Healthy baseline is an exact steady state (constitutive rates derived in
+##     $MAIN; G-CSF input and monocyte production normalised; APOP/TRP/KYN start
+##     at their healthy values).  v1 drifted: healthy granuloma 0.079, colitis 0.45.
+##   * Colitis index bounded on 0-10 (v1 reached 45 with an abscess).
+##   * k_gran / k_COL re-solved so untreated X-CGD null at 1 y -> 1.0 / 5.0.
+##   * Itraconazole dosed ONCE daily, 100 mg (<50 kg) or 200 mg (Gallin 2003);
+##     v1 gave 100 mg every 12 h.
+##   * Python patient model: ingested-but-unkilled conidia germinate (as in the
+##     fungal focus model and in this file); v1 Python discarded them.
+##
+## THE ONE IDEA
+## CGD is a disease of one number: the electron flux phi through NOX2.  The
+## phagosomal chemistry (cgd_kernel.py, Layer 1) is summarised by K(phi), the
+## log10 kill of one ingested organism in 60 min, fitted as a Hill curve.
+##   s(phi)  = 10^-K(phi)                  survival of one ingested organism
+##   s_enc   = f*s(1) + (1-f)*s(r)         f = fraction oxidase-competent,
+##                                         r = residual activity of the rest
+## Averaged in SURVIVAL space, not log-kill space: an X-linked carrier and a
+## hypomorph with the same DHR mean are different patients.
+##
+## Units: time d; drug amounts mg (IFN-gamma ug); volumes L; concentrations
+## mg/L (IFN-gamma ng/mL); cells/uL; cytokines pg/mL; CRP mg/L.
+## =============================================================================
 
+suppressPackageStartupMessages({ library(mrgsolve) })
+
+cgd_code <- r"--(
 $PROB
-# Chronic Granulomatous Disease QSP model — 53 ODEs
-# Layer 1 (phagosome chemistry) enters only as the Hill parameters K0/Kmax/
-# phi50/hill.  Layers 2 and 3 are here in full.
+Chronic Granulomatous Disease QSP model v1.1 - 53 ODEs (time in days)
+Layer 1 (phagosome chemistry) enters only as the Hill parameters K0/Kmax/
+phi50/hill.  Layers 2 and 3 are here in full.
 
 $PARAM @annotated
 // ---- BEGIN AUTO-SYNC (written by sync_r_params.py) ------------------------
@@ -71,6 +62,9 @@ K0      : 0.22185 : log10 kill at phi=0, from the phagosome kernel
 Kmax    : 1.30103 : log10 kill at phi=1, from the phagosome kernel
 phi50   : 0.54482 : Hill midpoint of K(phi)
 hillK   : 2.73506 : Hill coefficient of K(phi)
+amp_IL1 : 4.00000 : fold amplification of IL-1b per unit lost oxidase
+k_gran  : 0.14370 : granuloma gain (solved: X-CGD null 1 y -> 1.0)
+k_COL   : 0.60755 : colitis gain (solved: X-CGD null 1 y -> 5.0 of 10)
 // ---- END AUTO-SYNC ---------------------------------------------------------
 
 // ---- patient descriptors ---------------------------------------------------
@@ -88,7 +82,6 @@ tau_res    : 5.0    : d, marrow post-mitotic reserve transit
 kout_ANC   : 2.3765 : /d, log(2)/(7 h)
 ANC0       : 4000   : cells/uL
 GCSF0      : 0.025  : ng/mL
-kin_GCSF   : 1.0    : /d
 kout_GCSF  : 24.0   : /d
 GCSF_EC50  : 0.20   : ng/mL
 GCSF_Emax  : 6.0    : -
@@ -148,7 +141,6 @@ k_IL6_IL1  : 0.55  : -
 k_IL17_IL1 : 0.020 : -
 k_IL10_eff : 0.40  : -
 k_IFNg_IL18 : 0.010 : -
-amp_IL1 : 4.0 : fold amplification of IL-1b per unit lost oxidase
 
 // ---- resolution failure --------------------------------------------------------
 k_apop     : 0.55 : /d
@@ -160,12 +152,10 @@ k_NET      : 0.30 : /d
 kout_NET   : 1.0  : /d
 
 // ---- granuloma / colitis --------------------------------------------------------
-k_gran        : 0.135 : granuloma formation gain (normalisation)
 kout_GRAN     : 0.020 : /d
 IL1_gran_EC50 : 30    : pg/mL above baseline
 k_fib         : 0.010 : /d
 kout_FIB      : 0.0015 : /d
-k_COL         : 0.286 : colitis gain (normalisation)
 kout_COL      : 0.10  : /d
 
 // ---- tryptophan / kynurenine ------------------------------------------------------
@@ -309,6 +299,23 @@ $MAIN
 double rel0 = 1.0 + GCSF_Emax * GCSF0 / (GCSF_EC50 + GCSF0);
 double prod0 = ANC0 * kout_ANC;
 
+// v1.1: constitutive production rates are DERIVED so that the healthy,
+// uninfected, untreated person is an exact steady state at the stated
+// baselines (v1 added the healthy drive on top of the baseline, so a healthy
+// control drifted to IL-1b 2.35, granuloma 0.079 and colitis 0.45).
+double APOP_h = k_apop * N_tissue0 / k_effero;
+double b_IL1B = IL1B0 * kout_IL1B - (k_IL1_stim * gut_stim * 100.0 + k_IL1_apop * APOP_h);
+double b_IL18 = IL180 * kout_IL18 - k_IL1_stim * gut_stim * 120.0;
+double b_TNF  = TNF0 * kout_TNF - k_TNF_stim * gut_stim * 100.0;
+double b_IL6  = IL60 * kout_IL6 - (k_IL6_TNF * TNF0 + k_IL6_IL1 * IL1B0);
+double b_IL17 = IL170 * kout_IL17 - k_IL17_IL1 * IL1B0 * 100.0;
+double b_IL10 = IL100 * kout_IL10 - k_IL10_eff * k_effero * APOP_h;
+double b_IFNg = IFNg0 * kout_IFNg - k_IFNg_IL18 * IL180 * 10.0;
+double kinG   = GCSF0 * (kout_GCSF + kcl_GCSF_N * ANC0) / (1.0 + 3.0 * SAT(IL1B0 + TNF0, 40.0));
+double MONOn  = 1.0 + 1.5 * SAT(IL60, 50.0);
+double ido_h  = k_IDO * SAT(IFNg0, IDO_IFNg_EC50);
+double TRP_h  = kin_TRP / (kout_TRP + ido_h);
+
 PROG_0 = prod0 * tau_prog;
 RES_0  = prod0 * tau_res;
 ANC_0  = ANC0;
@@ -322,7 +329,9 @@ IL17_0 = IL170;
 IL10_0 = IL100;
 IFNg_0 = IFNg0;
 CRP_0  = CRP0;
-TRP_0  = TRP0;
+TRP_0  = TRP_h;
+KYN_0  = ido_h * TRP_h / kout_KYN;
+APOP_0 = APOP_h;
 SURV_0 = 1.0;
 ALT_0  = ALT0;
 
@@ -392,9 +401,9 @@ double recruit = k_rec * E_IFNr * (1.0 - I_PMIG) * SAT(burden, Krec)
 dxdt_PROG = ANC0 * kout_ANC - PROG / tau_prog;
 dxdt_RES  = PROG / tau_prog - RES / tau_res * relx / rel0b;
 dxdt_ANC  = RES / tau_res * relx / rel0b - kout_ANC * ANC - recruit;
-dxdt_GCSF = kin_GCSF * (1.0 + 3.0 * SAT(POS(IL1B) + POS(TNF), 40.0))
+dxdt_GCSF = kinG * (1.0 + 3.0 * SAT(POS(IL1B) + POS(TNF), 40.0))
           - kout_GCSF * GCSF - kcl_GCSF_N * GCSF * POS(ANC);
-dxdt_MONO = MONO0 * kout_MONO * (1.0 + 1.5 * SAT(POS(IL6), 50.0))
+dxdt_MONO = MONO0 * kout_MONO * (1.0 + 1.5 * SAT(POS(IL6), 50.0)) / MONOn
           - kout_MONO * MONO;
 
 // --------------------------------------------------------------- the focus
@@ -435,22 +444,22 @@ dxdt_NET  = k_NET * POS(NEUT_T) * (0.25 + 0.75 * phi_eff) - kout_NET * NET;
 // ------------------------------------------------------------------ cytokines
 double amp = 1.0 + amp_IL1 * (1.0 - phi_eff);
 double stim = log10(1.0 + burden + POS(CONID)) + gut_stim;
-dxdt_IL1B = IL1B0 * kout_IL1B
+dxdt_IL1B = b_IL1B
           + amp * (k_IL1_stim * stim * 100.0 + k_IL1_apop * POS(APOP)) * (1.0 - I_PRED)
           - kout_IL1B * IL1B;
-dxdt_IL18 = IL180 * kout_IL18
+dxdt_IL18 = b_IL18
           + amp * k_IL1_stim * stim * 120.0 * (1.0 - I_PRED) - kout_IL18 * IL18;
-dxdt_TNF  = TNF0 * kout_TNF + k_TNF_stim * stim * 100.0 * (1.0 - I_PRED)
+dxdt_TNF  = b_TNF + k_TNF_stim * stim * 100.0 * (1.0 - I_PRED)
           - kout_TNF * TNF;
 double IL1free = POS(IL1B) * (1.0 - I_ANA);
-dxdt_IL6  = IL60 * kout_IL6
+dxdt_IL6  = b_IL6
           + (k_IL6_TNF * POS(TNF) + k_IL6_IL1 * IL1free) * (1.0 - I_PRED)
           - kout_IL6 * IL6;
-dxdt_IL17 = IL170 * kout_IL17 + k_IL17_IL1 * IL1free * 100.0 * (1.0 - I_PRED)
+dxdt_IL17 = b_IL17 + k_IL17_IL1 * IL1free * 100.0 * (1.0 - I_PRED)
           - kout_IL17 * IL17;
-dxdt_IL10 = IL100 * kout_IL10 + k_IL10_eff * k_effero * eff * POS(APOP)
+dxdt_IL10 = b_IL10 + k_IL10_eff * k_effero * eff * POS(APOP)
           - kout_IL10 * IL10;
-dxdt_IFNg = IFNg0 * kout_IFNg + k_IFNg_IL18 * POS(IL18) * 10.0 - kout_IFNg * IFNg;
+dxdt_IFNg = b_IFNg + k_IFNg_IL18 * POS(IL18) * 10.0 - kout_IFNg * IFNg;
 dxdt_CRP  = k_CRP_IL6 * POS(IL6) - kout_CRP * CRP;
 
 // ------------------------------------------------------- granuloma and colitis
@@ -463,7 +472,8 @@ dxdt_EPI  = 0.35 * SAT(dIL1 + dIL17x, 60.0) * POS(MAC) - 0.02 * EPI;
 dxdt_GRAN = k_gran * SAT(dIL1, IL1_gran_EC50) * (1.0 + 0.01 * POS(EPI))
           - kout_GRAN * GRAN * (1.0 + 2.0 * I_PRED + 2.0 * I_ANA);
 dxdt_FIB  = k_fib * POS(GRAN) - kout_FIB * FIB;
-dxdt_COL  = k_COL * (SAT(dIL1, 25.0) * 10.0 + 0.02 * POS(GRAN))
+// v1.1: the colitis index is bounded on its 0-10 scale (v1 reached 45).
+dxdt_COL  = k_COL * (SAT(dIL1, 25.0) * 10.0 + 0.02 * POS(GRAN)) * POS(1.0 - COL / 10.0)
           - kout_COL * COL * (1.0 + 3.0 * I_PRED + 3.5 * I_ANA);
 
 // ------------------------------------------------ tryptophan (switchable arm)
@@ -531,40 +541,177 @@ CVORo   : voriconazole (mg/L)
 CIFNo   : interferon gamma-1b (ng/mL)
 CANAo   : anakinra (ng/mL)
 CPREDo  : prednisolone (ng/mL)
+)--"
 
-# =============================================================================
-# HELPERS — source this file's companion below, or paste into your session.
-# =============================================================================
-# cgd_regimen <- function(days = 365, wt = 30, bsa = 1.1,
-#                         tmpsmx = FALSE, itra = FALSE, vori = FALSE,
-#                         ifng = FALSE, pred = FALSE, pred_dose = 1.0,
-#                         anakinra = FALSE) {
-#   ev_list <- list()
-#   add <- function(cmt, amt, ii, n, start = 0) {
-#     ev_list[[length(ev_list) + 1]] <<-
-#       mrgsolve::ev(time = start, cmt = cmt, amt = amt, ii = ii, addl = n - 1)
-#   }
-#   if (tmpsmx) { add("TMP_g", 5 * wt / 2, 0.5, days * 2)
-#                 add("SMX_g", 25 * wt / 2, 0.5, days * 2) }
-#   if (itra)   add("ITZ_g", if (wt < 40) 100 else 200, 0.5, days * 2)
-#   if (vori)   add("VOR_g", 9 * wt, 0.5, days * 2)
-#   if (ifng) {                       # 50 ug/m2 SC on days 0, 2, 4 of each week
-#     for (w in 0:floor(days / 7)) for (off in c(0, 2, 4)) {
-#       tt <- w * 7 + off
-#       if (tt <= days) add("IFN_sc", 50 * bsa, 1e9, 1, start = tt)
-#     }
-#   }
-#   if (pred)     add("PRED_g", pred_dose * wt, 1, days)
-#   if (anakinra) add("ANA_sc", 2 * wt, 1, days)
-#   Reduce(function(a, b) a + b, ev_list)
-# }
-#
-# GENOTYPES <- data.frame(
-#   name    = c("healthy", "X-CGD null", "X-CGD hypomorph 5%",
-#               "X-CGD hypomorph 20%", "p47phox AR", "p67phox AR",
-#               "X-CGD carrier 50%", "X-CGD carrier 20%", "X-CGD carrier 5%"),
-#   f_normal = c(1.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.50, 0.20, 0.05),
-#   phi_res  = c(1.00, 0.00, 0.05, 0.20, 0.12, 0.03, 0.00, 0.00, 0.00))
-#
-# NOTE that rows 4 and 8 have the SAME DHR mean (0.20) and are different
-# patients.  That is the point of the model.
+## -----------------------------------------------------------------------------
+## Layer 2: one bacterial focus (B, Bi, N, NEC) - mirror of focus_rhs()
+## -----------------------------------------------------------------------------
+cgd_focus_code <- r"--(
+$PARAM s_enc = 0.6, drug = 0, rec_gain = 1, ANCr = 1,
+       mu_b = 4.0, Bmax = 1e10, k_up = 0.03, Km_up = 1e7, k_release = 0.5,
+       mu_bi = 0.10, N_resident = 200, k_rec = 40, Krec = 50, kout_NEUT = 1.2,
+       k_nec = 3.0, Knec = 1e5, kout_nec = 0.15
+$CMT B Bi N NEC
+$GLOBAL
+#define POS(x) ((x) > 0.0 ? (x) : 0.0)
+$ODE
+double b = POS(B);
+double bi = POS(Bi);
+double nec = POS(NEC);
+double pen = 1.0 / (1.0 + nec);
+double NT = (POS(N) + N_resident) * pen;
+double upt = k_up * NT * b / (1.0 + b / Km_up);
+dxdt_B   = mu_b * b * (b / (b + 1.0)) * (1.0 - b / Bmax) - upt + k_release * bi - drug * pen * b;
+dxdt_Bi  = upt * s_enc + mu_bi * bi * (bi / (bi + 1.0)) - k_release * bi;
+dxdt_N   = k_rec * rec_gain * (b + bi) / (b + bi + Krec) * ANCr * 20.0 - kout_NEUT * N;
+dxdt_NEC = k_nec * (b + bi) / (b + bi + Knec) - kout_nec * NEC;
+$TABLE
+double tot = B + Bi;
+$CAPTURE tot
+)--"
+
+## Layer 2: one fungal focus (C, H, N, M, NEC) - mirror of fungal_focus_rhs()
+cgd_ffocus_code <- r"--(
+$PARAM s_conid = 0.6, hyph = 0.1, drug = 0, rec_gain = 1, ANCr = 1, MONOr = 1,
+       k_germ = 0.35, mu_h = 2.2, Hmax = 1e9, k_up_c = 0.25, k_dam_h = 0.03,
+       N_resident = 200, k_rec = 40, Krec = 50, kout_NEUT = 1.2,
+       k_rec_mono = 4.0, kout_MAC = 0.10, k_nec = 3.0, Knec = 1e5, kout_nec = 0.15
+$CMT C H N M NEC
+$GLOBAL
+#define POS(x) ((x) > 0.0 ? (x) : 0.0)
+$ODE
+double c = POS(C);
+double h = POS(H);
+double m = POS(M);
+double pen = 1.0 / (1.0 + POS(NEC));
+double NT = (POS(N) + N_resident) * pen;
+double ing = k_up_c * m * pen;
+dxdt_C = -(ing + k_germ) * c;
+dxdt_H = (ing * s_conid + k_germ) * c + mu_h * h * (h / (h + 1.0)) * (1.0 - h / Hmax)
+         - k_dam_h * NT * h * hyph - drug * pen * h;
+dxdt_N = k_rec * rec_gain * (h + c) / (h + c + Krec) * ANCr * 20.0 - kout_NEUT * N;
+dxdt_M = k_rec_mono * (c + h) / (c + h + Krec) * MONOr * 20.0 - kout_MAC * m;
+dxdt_NEC = k_nec * h / (h + Knec) - kout_nec * NEC;
+)--"
+
+## -----------------------------------------------------------------------------
+## Loaders (compiled once per session and cached)
+## -----------------------------------------------------------------------------
+.cgd_env <- new.env()
+cgd_load <- function() {
+  if (is.null(.cgd_env$mod)) .cgd_env$mod <- mcode_cache("cgd_patient_v11", cgd_code, quiet = TRUE)
+  .cgd_env$mod
+}
+cgd_load_focus <- function() {
+  if (is.null(.cgd_env$foc)) {
+    .cgd_env$foc  <- mcode_cache("cgd_focus_v11", cgd_focus_code, quiet = TRUE)
+    .cgd_env$ffoc <- mcode_cache("cgd_ffocus_v11", cgd_ffocus_code, quiet = TRUE)
+  }
+  list(b = .cgd_env$foc, f = .cgd_env$ffoc)
+}
+
+## -----------------------------------------------------------------------------
+## Genotypes: every one of them is a way of writing (f_normal, phi_res)
+## Rows 4 and 8 have the SAME DHR mean (0.20) and are different patients.
+## -----------------------------------------------------------------------------
+CGD_GENOTYPES <- data.frame(
+  name     = c("healthy", "X-CGD null", "X-CGD hypomorph 5%", "X-CGD hypomorph 20%",
+               "p47phox AR", "p67phox AR", "X-CGD carrier 50%", "X-CGD carrier 20%",
+               "X-CGD carrier 5%"),
+  f_normal = c(1.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.50, 0.20, 0.05),
+  phi_res  = c(1.00, 0.00, 0.05, 0.20, 0.12, 0.03, 0.00, 0.00, 0.00),
+  stringsAsFactors = FALSE)
+
+## Dosing events (data.frame -> ev).  Doses: TMP-SMX 5/25 mg/kg/d split q12h;
+## itraconazole 100 mg (<50 kg) or 200 mg ONCE daily (Gallin 2003);
+## voriconazole 9 mg/kg q12h; IFN-gamma-1b 50 ug/m2 SC Mon/Wed/Fri;
+## prednisolone pred_dose mg/kg/d; anakinra 2 mg/kg/d SC.
+cgd_regimen <- function(mod, days = 365, wt = 30, bsa = 1.1,
+                        tmpsmx = FALSE, itra = FALSE, vori = FALSE, ifng = FALSE,
+                        pred = FALSE, pred_dose = 1.0, anakinra = FALSE) {
+  cm <- names(init(mod))
+  rows <- list()
+  add <- function(cmt, amt, times) rows[[length(rows) + 1]] <<-
+    data.frame(time = times, cmt = match(cmt, cm), amt = amt, evid = 1)
+  q12 <- seq(0, days - 0.5, by = 0.5); q24 <- seq(0, days - 1, by = 1)
+  if (tmpsmx) { add("TMP_g", 5 * wt / 2, q12); add("SMX_g", 25 * wt / 2, q12) }
+  if (itra)   add("ITZ_g", if (wt < 50) 100 else 200, q24)
+  if (vori)   add("VOR_g", 9 * wt, q12)
+  if (ifng) { tt <- sort(c(outer(c(0, 2, 4), 7 * (0:floor(days / 7)), "+")))
+              add("IFN_sc", 50 * bsa, tt[tt <= days]) }
+  if (pred)     add("PRED_g", pred_dose * wt, q24)
+  if (anakinra) add("ANA_sc", 2 * wt, q24)
+  if (!length(rows)) return(NULL)
+  df <- do.call(rbind, rows); df <- df[order(df$time), ]
+  as.ev(df)
+}
+
+## Run one patient: genotype or (f, r), regimen list, optional seeds
+cgd_run <- function(f_normal = 0, phi_res = 0, days = 365, regimen = list(),
+                    seed_bact = 0, seed_conid = 0, chim_tgt = 0, vcn_tgt = 0,
+                    extra_hz = 0, delta = 1, ...) {
+  mod <- cgd_load()
+  mod <- param(mod, f_normal = f_normal, phi_res = phi_res, chim_tgt = chim_tgt,
+               vcn_tgt = vcn_tgt, extra_hz = extra_hz, ...)
+  mod <- init(mod, BACT = seed_bact, CONID = seed_conid)
+  e <- do.call(cgd_regimen, c(list(mod = mod, days = days), regimen))
+  out <- if (is.null(e)) mrgsim(mod, end = days, delta = delta)
+         else mrgsim(mod, events = e, end = days, delta = delta)
+  as.data.frame(out)
+}
+
+## -----------------------------------------------------------------------------
+## Layer 2 helpers: kill curve, survival mixture, critical inoculum, rates
+## -----------------------------------------------------------------------------
+cgd_K <- function(phi, p = param(cgd_load())) {
+  p <- as.list(p)
+  p$K0 + (p$Kmax - p$K0) * phi^p$hillK / (p$phi50^p$hillK + phi^p$hillK)
+}
+cgd_s_enc <- function(f_normal, phi_res, nonox = 1) {
+  p <- as.list(param(cgd_load())); extra <- (max(nonox, 0) - 1) * p$K0
+  s1 <- min(max(10^-(cgd_K(1, p) + extra), 1e-12), 1)
+  sr <- min(max(10^-(cgd_K(phi_res, p) + extra), 1e-12), 1)
+  min(max(f_normal * s1 + (1 - f_normal) * sr, 1e-12), 1)
+}
+cgd_dhr <- function(f_normal, phi_res) f_normal + (1 - f_normal) * phi_res
+
+.serious_B <- 1e7; .serious_H <- 1e6
+.bisect <- function(cleared, lo = 1, hi = 1e9) {
+  if (cleared(hi)) return(Inf)
+  if (!cleared(lo)) return(-Inf)
+  a <- log10(lo); b <- log10(hi)
+  for (i in 1:40) { m <- (a + b) / 2; if (cleared(10^m)) a <- m else b <- m; if (b - a < 1e-3) break }
+  (a + b) / 2
+}
+cgd_ncrit_b <- function(f_normal, phi_res, drug = 0, nonox = 1, rec_gain = 1, days = 45) {
+  foc <- param(cgd_load_focus()$b, s_enc = cgd_s_enc(f_normal, phi_res, nonox),
+               drug = drug, rec_gain = rec_gain)
+  cleared <- function(N0) {
+    o <- mrgsim(init(foc, B = N0, Bi = 0, N = 0, NEC = 0), end = days, delta = days / 180,
+                rtol = 1e-7, atol = 1e-6, maxsteps = 1e6)
+    max(o$tot) < .serious_B
+  }
+  .bisect(cleared)
+}
+cgd_ncrit_f <- function(f_normal, phi_res, drug = 0, nonox = 1, rec_gain = 1, days = 45) {
+  hy <- (f_normal + (1 - f_normal) * (0.10 + 0.90 * phi_res)) * nonox
+  foc <- param(cgd_load_focus()$f, s_conid = cgd_s_enc(f_normal, phi_res, nonox),
+               hyph = hy, drug = drug, rec_gain = rec_gain)
+  cleared <- function(N0) {
+    o <- mrgsim(init(foc, C = N0, H = 0, N = 0, M = 20, NEC = 0), end = days,
+                delta = days / 180, rtol = 1e-7, atol = 1e-6, maxsteps = 1e6)
+    max(o$H) < .serious_H
+  }
+  .bisect(cleared)
+}
+cgd_rate <- function(logNcrit, lam, muN, sdn = 1) {
+  if (!is.finite(logNcrit)) return(if (logNcrit > 0) 0 else lam)
+  lam * pnorm((logNcrit - muN) / sdn, lower.tail = FALSE)
+}
+## Exposure calibration: two targets (untreated X-CGD null, healthy) per arm
+cgd_calibrate_exposure <- function(nc_cgd, nc_hlt, rate_cgd, rate_hlt, sdn = 1) {
+  lamf <- function(mu) rate_cgd / pnorm((nc_cgd - mu) / sdn, lower.tail = FALSE)
+  mu <- uniroot(function(mu) lamf(mu) * pnorm((nc_hlt - mu) / sdn, lower.tail = FALSE) - rate_hlt,
+                c(-2, nc_hlt - 0.1), tol = 1e-10)$root
+  c(lambda = lamf(mu), muN = mu)
+}

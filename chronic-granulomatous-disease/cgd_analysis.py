@@ -319,13 +319,30 @@ def main():
     M.CALW.update(dict(lambda_b=lam_b, muN_b=muN_b, lambda_f=lam_f, muN_f=muN_f,
                        k_h_bact=2.0e-5, k_h_fung=1.0e-4, amp_IL1=4.0, k_gran=0.135))
 
+    # v1.1: k_gran and k_COL are SOLVED (not hand-set) so that an untreated,
+    # never-inoculated X-CGD null patient sits at the two normalisation
+    # targets after one year (granuloma index 1.0, colitis index 5.0 of 10).
+    # GRAN is linear in k_gran; COL is solved by root-finding.
+    r_n = M.simulate(genotype="X-CGD null (gp91phox-)", days=365, hp=hp)
+    M.CALW["k_gran"] *= M.WHOLE_TARGETS["gran_index_cgd"] / M.get(r_n, "GRAN")[-1]
+
+    def _colres(k):
+        M.P["k_COL"] = k
+        return (M.get(M.simulate(genotype="X-CGD null (gp91phox-)", days=365, hp=hp), "COL")[-1]
+                - M.WHOLE_TARGETS["colitis_index_cgd"])
+    M.P["k_COL"] = brentq(_colres, 0.01, 2.0, xtol=1e-6)
+    w(f"    k_gran = {M.CALW['k_gran']:.5f}, k_COL = {M.P['k_COL']:.5f}  "
+      f"(solved: untreated X-CGD null at 1 y -> granuloma 1.0, colitis 5.0)")
+
     # steady-state drug effects computed from the PK, not assumed
-    r_tmp = M.simulate(genotype="healthy", days=30, hp=hp, regimen=dict(tmpsmx=1))
-    TMPss = M.get(r_tmp, "TMP_c")[-1] / M.P["TMP_Vc"] * M.P["TMP_fu"]
+    # v1.1: steady-state exposure = mean over the last 24 h of a 30-day course
+    # (v1 read the single end-of-run value, i.e. a trough for a QD drug).
+    r_tmp = M.simulate(genotype="healthy", days=30, hp=hp, regimen=dict(tmpsmx=1), n_out=721)
+    TMPss = float(np.mean(M.get(r_tmp, "TMP_c")[-25:-1])) / M.P["TMP_Vc"] * M.P["TMP_fu"]
     E_TMP = M.P["TMP_Emax"] * TMPss / (M.P["TMP_EC50"] + TMPss)
-    r_itz = M.simulate(genotype="healthy", days=30, hp=hp, regimen=dict(itra=1))
-    ITZss = (M.get(r_itz, "ITZ_c")[-1] / M.P["ITZ_Vc"]
-             + 0.6 * M.get(r_itz, "OHITZ")[-1] / M.P["OHITZ_V"])
+    r_itz = M.simulate(genotype="healthy", days=30, hp=hp, regimen=dict(itra=1), n_out=721)
+    ITZss = float(np.mean(M.get(r_itz, "ITZ_c")[-25:-1] / M.P["ITZ_Vc"]
+                          + 0.6 * M.get(r_itz, "OHITZ")[-25:-1] / M.P["OHITZ_V"]))
     E_ITZ = M.P["ITZ_Emax"] * ITZss / (M.P["ITZ_EC50"] + ITZss)
     r_ifn = M.simulate(genotype="healthy", days=30, hp=hp, regimen=dict(ifng=1), n_out=721)
     IFNav = float(np.mean(M.get(r_ifn, "IFN_c")[-168:]) / M.P["IFN_V"])
@@ -368,6 +385,12 @@ def main():
     w(f"       model  {i0:.3f} -> {i1:.3f} serious infections/patient-year "
       f"({1 - i1 / i0:.0%} reduction)")
     w(f"       trial  30/65 vs 14/63 patients with a serious infection (67% reduction)")
+    ib0 = rate_b(0.0, 0.0, drug=E_TMP) + f0
+    ib1 = rate_b(0.0, 0.0, drug=E_TMP, nonox=E_IFN) + rate_f(0.0, 0.0, nonox=E_IFN)
+    w(f"       v1.1 like-for-like (most trial patients were already on co-trimoxazole):")
+    w(f"       model on co-trimoxazole background {ib0:.3f} -> {ib1:.3f}/patient-year "
+      f"({1 - ib1 / ib0:.0%} reduction)")
+    w(f"       trial total serious infections 56 placebo vs 20 interferon     (64% fewer)")
     w("       and the model was NOT allowed to let interferon touch phi, because")
     w("       the trial found no reproducible rise in superoxide production.")
     w("")
@@ -709,11 +732,10 @@ def main():
     that is represented ONLY by giving it a higher phi_res.  If any part of the
     AR/XL difference is not residual ROS, this model cannot see it.
 
-10. NO R TOOLCHAIN was available in this environment, so cgd_mrgsolve_model.R
-    and cgd_shiny_app.R mirror the equations executed here but have not
-    themselves been run.  Parameters are injected into them mechanically by
-    sync_r_params.py from cgd_calibration.json, so they cannot drift, but the
-    R syntax has not been exercised by an interpreter.
+10. R TOOLCHAIN (v1.1, 2026-12-14 validation).  v1 shipped an R model that had
+    never been run and did not compile.  cgd_mrgsolve_model.R now compiles,
+    carries Layers 2 and 3 in full (the focus models and critical-inoculum
+    bisection included), and cgd_validate.R checks it against this file.
 """.rstrip())
 
     # ------------------------------------------------------------------
@@ -724,7 +746,7 @@ def main():
         Kphi_hill=hp,
         whole_body=dict(lambda_b=lam_b, muN_b=muN_b, lambda_f=lam_f, muN_f=muN_f,
                         sdN=M.SDN, CFR_B=CFR_B, CFR_F=CFR_F,
-                        amp_IL1=4.0, k_gran=0.135, k_COL=M.P["k_COL"]),
+                        amp_IL1=4.0, k_gran=M.CALW["k_gran"], k_COL=M.P["k_COL"]),
         derived=dict(logNcrit_cgd_null=nc_cgd, logNcrit_healthy=nc_hlt,
                      E_TMP=E_TMP, E_ITZ=E_ITZ, E_IFN=E_IFN,
                      TMP_ss_free_mgL=TMPss, ITZ_ss_mgL=ITZss, IFN_avg_ngmL=IFNav,

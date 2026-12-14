@@ -1,0 +1,150 @@
+
+==============================================================================
+1. NUMERICS
+==============================================================================
+compartments: 53 
+healthy, 10 y, max relative drift over 21 host states: 1.53e-16 (RES)
+healthy 1-y granuloma -3.54e-24, colitis -4.29e-23 (v1: 0.079, 0.45)
+X-CGD + staph 1e4 untreated: max colitis index 9.32 (bounded 0-10; v1 45.2), min of all states -5.42e-08
+
+==============================================================================
+2. R vs PYTHON REFERENCE (equation-by-equation mirror)
+==============================================================================
+  healthy              worst state GCSF    max rel diff 2.18e-10
+  xcgd_null            worst state PRED_c  max rel diff 4.73e-04
+  carrier20            worst state FIB     max rel diff 3.36e-05
+  hypo20               worst state FIB     max rel diff 3.36e-05
+  xcgd_triple          worst state FIB     max rel diff 2.97e-05
+  xcgd_pred            worst state FIB     max rel diff 3.03e-05
+  xcgd_anakinra        worst state GRAN    max rel diff 3.89e-05
+  staph1e4_cotrim      worst state NEUT_T  max rel diff 2.55e-04
+  asperg1e4_vori_ifn   worst state GRAN    max rel diff 3.06e-05
+  hsct95               worst state GRAN    max rel diff 7.28e-05
+worst non-PK state across scenarios: 2.89e-04
+
+==============================================================================
+3. PHARMACOKINETICS (30-kg child, steady state, day 29-30 mean / trough)
+==============================================================================
+TMP total  mean 1.60  trough 1.03  peak 2.13 mg/L
+SMX        mean 59.6  trough 46.3  peak 70.0 mg/L
+ITZ        mean 0.248 trough 0.160 peak 0.320 mg/L ; OH-ITZ mean 0.275 mg/L
+VOR        mean 1.73  trough 1.17  peak 2.14 mg/L
+IFN-g-1b   peak 0.793 ng/mL (week 4)
+
+==============================================================================
+4. LAYER 2: CRITICAL INOCULA (R bisection of the focus ODEs)
+==============================================================================
+                name f_normal phi_res  dhr   s_enc Ncrit_b Ncrit_f
+             healthy     1.00    1.00 1.00 0.07434   5.716   7.281
+          X-CGD null     0.00    0.00 0.00 0.60000   3.683   2.903
+  X-CGD hypomorph 5%     0.00    0.05 0.05 0.59784   3.694   4.113
+ X-CGD hypomorph 20%     0.00    0.20 0.20 0.51612   4.055   5.160
+          p47phox AR     0.00    0.12 0.12 0.57704   3.792   4.707
+          p67phox AR     0.00    0.03 0.03 0.59946   3.686   3.832
+   X-CGD carrier 50%     0.50    0.00 0.50 0.33717   4.693   6.421
+   X-CGD carrier 20%     0.20    0.00 0.20 0.49487   4.139   5.176
+    X-CGD carrier 5%     0.05    0.00 0.05 0.57372   3.808   4.129
+Python reference: bacterial 3.683 / 5.716, fungal NA / NA
+DHR mean at which mosaic and uniform per-encounter survival cross: 0.2381 (Python 0.2381)
+
+==============================================================================
+5. EXPOSURE CALIBRATION (4 parameters, 4 targets) AND HELD-OUT TRIALS
+==============================================================================
+bacterial lambda 9.217 /y, muN 2.864 ; fungal lambda 0.202 /y, muN 4.471
+Python:   bacterial lambda 9.217 /y, muN 2.864 ; fungal lambda 0.202 /y, muN 4.471
+steady-state drug effects: E_TMP 3.824 /d, E_ITZ 1.495 /d (azole 0.413 mg/L), E_IFN x1.783 (mean 0.210 ng/mL)
+Margolis 1990 (X-linked): model 1.900 -> 0.632 /pt-y (67%); trial 1.90 -> 0.83 (56%)
+Gallin 2003: model 0.190 -> 0.102 fungal /pt-y (46%); trial 7 vs 1 events (86%, P=0.10)
+ICGDCSG 1991, no background: model 2.090 -> 0.583 (72%); trial 67% RR reduction
+ICGDCSG 1991, on co-trimoxazole background: model 0.822 -> 0.255 (69%); trial 56 -> 20 events (64%)
+triple prophylaxis: 0.166 bact + 0.049 fungal = 0.215 /pt-y
+mortality untreated 0.0570 /pt-y, triple 0.0115 /pt-y
+
+==============================================================================
+6. CORRECTION THRESHOLD (chimerism / gene therapy, r = 0)
+==============================================================================
+    f Ncrit_b Ncrit_f   bact      fung    deaths
+ 0.00   3.683   2.903 1.9000 0.1900000 0.0570000
+ 0.02   3.734   3.648 1.7700 0.1603971 0.0497793
+ 0.05   3.808   4.129 1.5906 0.1278703 0.0414805
+ 0.08   3.878   4.436 1.4294 0.1037178 0.0350372
+ 0.10   3.924   4.596 1.3315 0.0908312 0.0314813
+ 0.12   3.969   4.736 1.2394 0.0798188 0.0283575
+ 0.15   4.034   4.918 1.1136 0.0660951 0.0243551
+ 0.20   4.139   5.176 0.9319 0.0484836 0.0190158
+ 0.25   4.239   5.403 0.7791 0.0354603 0.0148831
+ 0.30   4.334   5.612 0.6514 0.0256347 0.0116406
+ 0.40   4.517   6.011 0.4530 0.0124563 0.0070210
+ 0.50   4.693   6.421 0.3106 0.0051608 0.0041385
+ 0.70   5.044   6.842 0.1348 0.0017899 0.0017064
+ 0.90   5.448   7.105 0.0449 0.0008511 0.0006192
+ 1.00   5.716   7.281 0.0200 0.0005000 0.0003000
+50% of untreated mortality removed at 11.9% correction; 90% at 44.6%
+
+==============================================================================
+7. INFLAMMATORY ARM, NO ORGANISM, 1 YEAR
+==============================================================================
+              arm  IL1B IL10   APOP       GRAN        COL    CRP
+          healthy 2.000    4  9.167 -3.535e-24 -4.287e-23 1.0000
+             xcgd 6.854    4 36.667  1.000e+00  5.000e+00 1.0556
+ xcgd_cotrim_itra 6.854    4 36.667  1.000e+00  5.000e+00 1.0556
+        xcgd_pred 6.106    4 36.667  2.154e-01  1.528e+00 0.9828
+    xcgd_anakinra 6.854    4 36.667  3.461e-02  2.623e-01 1.0018
+           hsct95 2.082    4  9.524  1.953e-02  1.960e-01 1.0009
+        carrier20 4.577    4 22.917  5.680e-01  3.649e+00 1.0295
+           hypo20 4.577    4 22.917  5.680e-01  3.649e+00 1.0295
+NOTE: IL-10 is identical in every arm because at steady state eff*APOP = k_apop*N/k_effero
+      does not depend on efferocytic efficiency; v1's narrative that IL-10 'rises in CGD' is
+      not what its own equations produce (v1 table: 4.46 in every arm).
+
+==============================================================================
+8. ANCHOR SUMMARY
+==============================================================================
+ id quantity                                                               
+ N1 healthy 10-y max relative drift                                        
+ N2 colitis index max with untreated abscess (0-10 scale)                  
+ X1 R vs Python, worst relative difference (non-PK states, 10 scenarios)   
+ P1 voriconazole trough, 9 mg/kg q12h (mg/L)                               
+ P2 SMX mean at 25 mg/kg/d (mg/L)                                          
+ X2 log10 Ncrit X-CGD null, R minus Python                                 
+ T1 Margolis 1990 co-trimoxazole arm, bacterial infections/pt-y            
+ T2 Margolis 1990 relative reduction                                       
+ T3 Gallin 2003 itraconazole relative reduction in serious fungal infection
+ T4 ICGDCSG 1991 IFN-g relative reduction (no background)                  
+ T5 ICGDCSG 1991 IFN-g reduction on co-trimoxazole background              
+ T6 Fungal rate on co-trimoxazole unchanged (Margolis 1990)                
+ T7 Serious infections on triple prophylaxis, /pt-y                        
+ T8 Untreated X-CGD mortality /pt-y (CFR fixed a priori)                   
+ T9 Mortality on triple prophylaxis /pt-y                                  
+ C1 correction removing 50% of mortality                                   
+ C2 residual X-CGD fungal rate at 20% correction vs untreated              
+ I1 X-CGD null 1-y granuloma index (normalisation)                         
+ I2 X-CGD null 1-y colitis index (normalisation)                           
+ I3 anakinra colitis index vs untreated (de Luca 2014: improvement)        
+ I4 antimicrobial prophylaxis leaves colitis unchanged                     
+ model     target                                                     result
+ 1.531e-16 0                                                          HIT   
+ 9.316e+00 <=10                                                       HIT   
+ 2.887e-04 ~0                                                         HIT   
+ 1.170e+00 1-5.5 (TDM target)                                         HIT   
+ 5.957e+01 ~20-60 (prophylaxis)                                       HIT   
+ 0.000e+00 0                                                          HIT   
+ 6.324e-01 0.83                                                       HIT   
+ 6.672e-01 0.56                                                       HIT   
+ 4.627e-01 0.86 (7 vs 1, P=0.10)                                      MISS  
+ 7.211e-01 0.67                                                       HIT   
+ 6.905e-01 0.64 (56 vs 20 events)                                     HIT   
+ 0.000e+00 no change                                                  HIT   
+ 2.149e-01 0.2-0.4                                                    HIT   
+ 5.700e-02 ~0.05                                                      HIT   
+ 1.151e-02 0.01-0.02                                                  HIT   
+ 1.191e-01 10-20% (Gungor 2014; >20% chimerism resolves, <10% recurs) HIT   
+ 2.552e-01 <0.5 (clinical resolution)                                 HIT   
+ 1.000e+00 1.0                                                        HIT   
+ 5.000e+00 5.0                                                        HIT   
+ 5.247e-02 <0.5                                                       HIT   
+ 1.000e+00 ~1                                                         HIT   
+
+20/21 anchors hit (11 held-out trial/registry/threshold anchors: 10 hit)
+
+run time 5 s

@@ -83,7 +83,7 @@ P = dict(
     kout_ANC   = math.log(2) / (7.0 / 24.0),   # /d, blood disappearance
     ANC0       = 4000.0,     # /uL
     GCSF0      = 0.025,      # ng/mL basal
-    kin_GCSF   = 1.0,        # /d
+    kin_GCSF   = 1.0,        # /d  (v1.1: UNUSED - derived in healthy_basal() for an exact steady state)
     kout_GCSF  = 24.0,       # /d
     GCSF_EC50  = 0.20,       # ng/mL, effect on marrow release
     GCSF_Emax  = 6.0,
@@ -529,6 +529,35 @@ NS = len(SV)
 assert NS == 53, NS
 
 
+def healthy_basal(p):
+    """v1.1 (2026-12-14 validation): every constitutive production rate is
+    DERIVED so that the healthy, uninfected, untreated person is an exact
+    steady state at the stated baselines.  v1 added the healthy drive (gut
+    stimulus, normal apoptotic turnover, cytokine cross-talk) ON TOP of the
+    baseline, so a healthy control drifted to IL-1b 2.35, granuloma 0.079 and
+    colitis 0.45 within a year."""
+    APOP_h = p["k_apop"] * p["N_tissue0"] / p["k_effero"]
+    b = dict(APOP_h=APOP_h)
+    b["IL1B"] = p["IL1B0"] * p["kout_IL1B"] - (p["k_IL1_stim"] * p["gut_stim"] * 100.0
+                                               + p["k_IL1_apop"] * APOP_h)
+    b["IL18"] = p["IL180"] * p["kout_IL18"] - p["k_IL1_stim"] * p["gut_stim"] * 120.0
+    b["TNF"] = p["TNF0"] * p["kout_TNF"] - p["k_TNF_stim"] * p["gut_stim"] * 100.0
+    b["IL6"] = p["IL60"] * p["kout_IL6"] - (p["k_IL6_TNF"] * p["TNF0"]
+                                            + p["k_IL6_IL1"] * p["IL1B0"])
+    b["IL17"] = p["IL170"] * p["kout_IL17"] - p["k_IL17_IL1"] * p["IL1B0"] * 100.0
+    b["IL10"] = p["IL100"] * p["kout_IL10"] - p["k_IL10_eff"] * p["k_effero"] * APOP_h
+    b["IFNg"] = p["IFNg0"] * p["kout_IFNg"] - p["k_IFNg_IL18"] * p["IL180"] * 10.0
+    b["kinG"] = (p["GCSF0"] * (p["kout_GCSF"] + p["kcl_GCSF_N"] * p["ANC0"])
+                 / (1.0 + 3.0 * _sat(p["IL1B0"] + p["TNF0"], 40.0)))
+    b["MONOn"] = 1.0 + 1.5 * _sat(p["IL60"], 50.0)
+    ido_h = p["k_IDO"] * _sat(p["IFNg0"], p["IDO_IFNg_EC50"])
+    b["TRP"] = p["kin_TRP"] / (p["kout_TRP"] + ido_h)
+    b["KYN"] = ido_h * b["TRP"] / p["kout_KYN"]
+    for k in ("IL1B", "IL18", "TNF", "IL6", "IL17", "IL10", "IFNg"):
+        assert b[k] > 0.0, k
+    return b
+
+
 def patient_rhs(t, y, R):
     p = R["P"]
     c = R["CAL"]
@@ -582,9 +611,10 @@ def patient_rhs(t, y, R):
     dANC  = (g("RES") / p["tau_res"] * rel / R["rel0"] - p["kout_ANC"] * g("ANC")
              - p["k_rec"] * E_IFNr * (1.0 - I_PMIG)
              * _sat(g("BACT") + g("BACT_i") + g("HYPH"), p["Krec"]) * g("ANC") / p["ANC0"] * 20.0)
-    dGCSF = (p["kin_GCSF"] * (1.0 + 3.0 * _sat(g("IL1B") + g("TNF"), 40.0))
+    B0 = R["basal"]
+    dGCSF = (B0["kinG"] * (1.0 + 3.0 * _sat(g("IL1B") + g("TNF"), 40.0))
              - p["kout_GCSF"] * GCSF - p["kcl_GCSF_N"] * GCSF * g("ANC"))
-    dMONO = p["MONO0"] * p["kout_MONO"] * (1.0 + 1.5 * _sat(g("IL6"), 50.0)) \
+    dMONO = p["MONO0"] * p["kout_MONO"] * (1.0 + 1.5 * _sat(g("IL6"), 50.0)) / B0["MONOn"] \
         - p["kout_MONO"] * g("MONO")
 
     # ---------------- the focus ---------------------------------------------
@@ -601,7 +631,7 @@ def patient_rhs(t, y, R):
     hyph_comp = (f_norm + (1.0 - f_norm) * (0.10 + 0.90 * phi_res)) * E_IFNn
     s_conid = s_enc
     dCONID = -p["k_up_c"] * g("MAC") * pen * g("CONID") - p["k_germ"] * g("CONID")
-    dHYPH = (p["k_germ"] * g("CONID") * s_conid
+    dHYPH = ((p["k_up_c"] * g("MAC") * pen * s_conid + p["k_germ"]) * g("CONID")
              + p["mu_h"] * g("HYPH") * _alive(g("HYPH")) * (1.0 - g("HYPH") / p["Hmax"])
              - p["k_dam_h"] * NT * g("HYPH") * hyph_comp - E_AZOL * pen * g("HYPH"))
     dGM = p["k_GM"] * g("HYPH") - p["kout_GM"] * g("GM")
@@ -627,22 +657,22 @@ def patient_rhs(t, y, R):
     amp = 1.0 + c["amp_IL1"] * (1.0 - phi_eff)
     stim = (math.log10(1.0 + g("BACT") + g("BACT_i") + g("HYPH") + g("CONID"))
             + p["gut_stim"])
-    dIL1B = (p["IL1B0"] * p["kout_IL1B"]
+    dIL1B = (B0["IL1B"]
              + amp * (p["k_IL1_stim"] * stim * 100.0 + p["k_IL1_apop"] * g("APOP"))
              * (1.0 - I_PRED) - p["kout_IL1B"] * g("IL1B"))
-    dIL18 = (p["IL180"] * p["kout_IL18"] + amp * p["k_IL1_stim"] * stim * 120.0
+    dIL18 = (B0["IL18"] + amp * p["k_IL1_stim"] * stim * 120.0
              * (1.0 - I_PRED) - p["kout_IL18"] * g("IL18"))
-    dTNF = (p["TNF0"] * p["kout_TNF"] + p["k_TNF_stim"] * stim * 100.0 * (1.0 - I_PRED)
+    dTNF = (B0["TNF"] + p["k_TNF_stim"] * stim * 100.0 * (1.0 - I_PRED)
             - p["kout_TNF"] * g("TNF"))
     IL1_free = g("IL1B") * (1.0 - I_ANA)
-    dIL6 = (p["IL60"] * p["kout_IL6"] + (p["k_IL6_TNF"] * g("TNF")
+    dIL6 = (B0["IL6"] + (p["k_IL6_TNF"] * g("TNF")
             + p["k_IL6_IL1"] * IL1_free) * (1.0 - I_PRED) - p["kout_IL6"] * g("IL6"))
-    dIL17 = (p["IL170"] * p["kout_IL17"] + p["k_IL17_IL1"] * IL1_free * 100.0
+    dIL17 = (B0["IL17"] + p["k_IL17_IL1"] * IL1_free * 100.0
              * (1.0 - I_PRED) - p["kout_IL17"] * g("IL17"))
-    dIL10 = (p["IL100"] * p["kout_IL10"]
+    dIL10 = (B0["IL10"]
              + p["k_IL10_eff"] * p["k_effero"] * eff * g("APOP")
              - p["kout_IL10"] * g("IL10"))
-    dIFNg = (p["IFNg0"] * p["kout_IFNg"] + p["k_IFNg_IL18"] * g("IL18") * 10.0
+    dIFNg = (B0["IFNg"] + p["k_IFNg_IL18"] * g("IL18") * 10.0
              - p["kout_IFNg"] * g("IFNg"))
     dCRP = p["k_CRP_IL6"] * g("IL6") - p["kout_CRP"] * g("CRP")
 
@@ -654,6 +684,7 @@ def patient_rhs(t, y, R):
              - p["kout_GRAN"] * g("GRAN") * (1.0 + 2.0 * I_PRED + 2.0 * I_ANA))
     dFIB = p["k_fib"] * g("GRAN") - p["kout_FIB"] * g("FIB")
     dCOL = (p["k_COL"] * (_sat(dIL1, 25.0) * 10.0 + 0.02 * g("GRAN"))
+            * max(1.0 - g("COL") / 10.0, 0.0)
             - p["kout_COL"] * g("COL") * (1.0 + 3.0 * I_PRED + 3.5 * I_ANA))
 
     # ---------------- tryptophan / kynurenine (switchable arm) ---------------
@@ -740,7 +771,10 @@ def initial_state(P_=None):
     y[S["TNF"]]  = p["TNF0"];  y[S["IL6"]]  = p["IL60"]
     y[S["IL17"]] = p["IL170"]; y[S["IL10"]] = p["IL100"]
     y[S["IFNg"]] = p["IFNg0"]; y[S["CRP"]]  = p["CRP0"]
-    y[S["TRP"]]  = p["TRP0"]
+    hb = healthy_basal(p)
+    y[S["TRP"]]  = hb["TRP"]
+    y[S["KYN"]]  = hb["KYN"]
+    y[S["APOP"]] = hb["APOP_h"]
     y[S["SURV"]] = 1.0
     y[S["ALT"]]  = 25.0
     return y
@@ -758,9 +792,11 @@ def build_doses(regimen, days, wt=30.0, bsa=1.1):
         rep(0.0, 0.5, nd * 2, "TMP_g", 5.0 * wt / 2.0)
         rep(0.0, 0.5, nd * 2, "SMX_g", 25.0 * wt / 2.0)
     if regimen.get("itra"):
-        rep(0.0, 0.5, nd * 2, "ITZ_g", 100.0 if wt < 40 else 200.0)
+        # Gallin 2003: ONE daily dose, 100 mg if <13 y or <50 kg, else 200 mg.
+        # v1 gave 100 mg every 12 h (2x the trial dose).
+        rep(0.0, 1.0, nd, "ITZ_g", 100.0 if wt < 50 else 200.0)
     if regimen.get("vori"):
-        rep(0.0, 0.5, nd * 2, "VOR_g", 9.0 * wt / 2.0 * 2)
+        rep(0.0, 0.5, nd * 2, "VOR_g", 9.0 * wt)      # 9 mg/kg every 12 h
     if regimen.get("ifng"):
         # 50 ug/m2 SC three times weekly, on days 0, 2, 4 of each week
         for w in range(int(days / 7) + 1):
@@ -793,7 +829,7 @@ def simulate(genotype="X-CGD null (gp91phox-)", days=365.0, regimen=None,
     R = dict(P=p, CAL=cal, hp=hp, f_normal=f_normal, phi_res=phi_res,
              chim_target=chim_target, vcn_target=vcn_target,
              extra_hazard=extra_hazard, arm_ido_needs_nox=arm_ido_needs_nox,
-             rel0=rel0)
+             rel0=rel0, basal=healthy_basal(p))
 
     y = initial_state(p)
     y[S["BACT"]] = seed_bact

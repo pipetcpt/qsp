@@ -14,7 +14,8 @@
 
    Solid black  = mass flow / conversion
    Blue         = activation, stimulation
-   Red          = inhibition, blockade, destruction
+   Red, flat head = inhibition, blockade, destruction
+   Red, arrow     = harm (mortality, toxicity, adverse effect)
    Dashed green = drug action
    Dotted grey  = the paths that FAIL in CGD (drawn, so their absence is visible)
 
@@ -297,9 +298,9 @@ digraph CGD_QSP {
         fontsize = 13; fontcolor = "#1E5B1E";
         node [fillcolor="#D6EED6", color="#3C8C3C"];
 
-        TMPSMX  [label="co-trimoxazole\nTMP 5 mg/kg/d\nCss free 0.57 mg/L"];
-        TMPPD   [label="folate pathway block\nDHFR + DHPS\nkill 3.2/d"];
-        ITRA    [label="itraconazole 200 mg BID\n+ OH-itraconazole\nCss 0.76 mg/L"];
+        TMPSMX  [label="co-trimoxazole\nTMP 5 mg/kg/d\nCss free 0.88 mg/L"];
+        TMPPD   [label="folate pathway block\nDHFR + DHPS\nkill 3.8/d"];
+        ITRA    [label="itraconazole 100 mg QD (<50 kg)\n+ OH-itraconazole\nCss 0.41 mg/L (ITZ + 0.6 OH)"];
         VORI    [label="voriconazole\nSATURABLE CYP2C19\nMichaelis-Menten"];
         AZOLPD  [label="14-alpha-demethylase\nERG11 block\nhyphal extension arrest"];
         IFNB    [label="interferon gamma-1b\n50 ug/m2 SC 3x/week"];
@@ -398,8 +399,8 @@ digraph CGD_QSP {
     MPO  -> CPD1;
     CPD1 -> HOCL     [label="+ Cl−, k2 2.5e4"];
     CL   -> HOCL;
-    CPD1 -> CPD2     [label="+ AH, k3 2.0e7", color="#C0504D"];
-    AH   -> CPD2     [color="#C0504D"];
+    CPD1 -> CPD2     [label="+ AH, k3 2.0e7"];
+    AH   -> CPD2    ;
     CPD2 -> MPO      [label="rescued by O2•−\nk4 1.2e6"];
     SUPEROX -> CPD2  [style=dotted];
     MPO -> CPD3      [label="k6"];
@@ -407,9 +408,9 @@ digraph CGD_QSP {
     HOCL -> CHLORAM;
     HOCL -> PROTOX;
     HOCL -> SINGLET;
-    HOCL -> BACT     [label="~7e7 molecules", penwidth=2.2, color="#C0504D"];
-    PROTOX -> BACT   [color="#C0504D"];
-    CHLORAM -> BACT  [color="#C0504D"];
+    HOCL -> BACT     [label="~7e7 molecules", penwidth=2.2, color="#C0504D", arrowhead=tee];
+    PROTOX -> BACT   [color="#C0504D", arrowhead=tee];
+    CHLORAM -> BACT  [color="#C0504D", arrowhead=tee];
 
     /* ===================== ions and pH =================================== */
     ELECTRON -> HVCN1 [label="charge must be\ncompensated", color="#2E8B57"];
@@ -417,7 +418,7 @@ digraph CGD_QSP {
     KCHAN -> KPHAG;
     DISMUT -> PHPHAG  [label="2 H+ consumed\nper H2O2", color="#2E8B57"];
     MPOSOD -> PHPHAG  [color="#2E8B57"];
-    VATP -> PHPHAG    [label="pumps H+ in", color="#C0504D"];
+    VATP -> PHPHAG    [label="pumps H+ in", color="#C0504D", arrowhead=tee];
     HVCN1 -> PHPHAG;
     SEGAL -> PHPHAG   [style=dotted, color="#BF8F00"];
     KPHAG -> MATRIX   [label="displaces cationic\nproteases", color="#2E8B57"];
@@ -433,27 +434,27 @@ digraph CGD_QSP {
     NONOXK -> BACT [penwidth=1.8, color="#9B4F96"];
 
     /* ===================== organism defences ============================= */
-    CATALASE -> H2O2 [label="captures <5%", color="#C0504D", style=dotted];
-    AHPC -> H2O2     [color="#C0504D", style=dotted];
-    SODB -> SUPEROX  [label="NO luminal access", color="#C0504D", style=dotted];
+    CATALASE -> H2O2 [label="captures <5%", color="#C0504D", style=dotted, arrowhead=tee];
+    AHPC -> H2O2     [color="#C0504D", style=dotted, arrowhead=tee];
+    SODB -> SUPEROX  [label="NO luminal access", color="#C0504D", style=dotted, arrowhead=tee];
     BACT -> CATALASE; BACT -> AHPC; BACT -> SODB;
     MESSINA -> CATALASE [style=dotted, color="#BF8F00"];
     PEROXG -> H2O2   [label="4.6 mM/s:\nMORE than NOX2", penwidth=2.2, color="#2E75B6"];
     PEROXG -> MPO    [label="arms MPO even at phi = 0", color="#2E75B6"];
     BACT -> SURV     [penwidth=2.0];
-    SURV -> SHELTER  [label="the survivors", penwidth=2.0, color="#C0504D"];
-    SHELTER -> BACT  [label="released alive\nwhen the host cell dies", color="#C0504D"];
+    SURV -> SHELTER  [label="the survivors", penwidth=2.0];
+    SHELTER -> BACT  [label="released alive\nwhen the host cell dies"];
 
     /* ===================== NETs and Aspergillus ========================== */
     SUPEROX -> NETFORM [label="ROS-dependent", color="#2E75B6"];
     PADI4 -> NETFORM;
     NETFORM -> NETDNA;
-    NETDNA -> HYPHA [label="the only reachable\nweapon", color="#C0504D"];
+    NETDNA -> HYPHA [label="the only reachable\nweapon", color="#C0504D", arrowhead=tee];
     HYPHNET -> NETDNA [style=dotted, color="#BF8F00"];
     MULCH -> CONID;
     CONID -> SWELL -> GERM -> HYPHA;
     MACRO -> CONID  [label="ingest;\nfate = s(phi)", color="#7F9F2F"];
-    SURV -> GERM    [label="survivors germinate", color="#C0504D"];
+    SURV -> GERM    [label="survivors germinate"];
     HYPHA -> ANGIO; HYPHA -> GALACT; HYPHA -> OSTEO;
     NEUTT -> HYPHA  [label="hyphal damage\nfrom outside only", color="#7F9F2F"];
     HYPHA -> LUNG;
@@ -462,7 +463,7 @@ digraph CGD_QSP {
     /* ===================== granulopoiesis ================================ */
     HSC -> PROG -> RES -> ANC;
     GCSF -> RES [label="accelerates release", color="#2E75B6"];
-    ANC -> GCSF [label="receptor-mediated\nclearance", color="#C0504D"];
+    ANC -> GCSF [label="receptor-mediated\nclearance", color="#C0504D", arrowhead=tee];
     ANC -> MARG; ANC -> NEUTT;
     MONO -> MACRO -> EPI;
     IL1B -> GCSF [color="#2E75B6"];
@@ -477,16 +478,17 @@ digraph CGD_QSP {
     PSEXT -> EFFERO  [color="#2E75B6"];
     EFFERO -> IL10   [label="the brake", color="#2E75B6"];
     APOPT -> CORPSE  [label="when PS is not\nexternalised", color="#B03060", penwidth=1.8];
-    EFFERO -> CORPSE [label="clears", color="#C0504D"];
+    EFFERO -> CORPSE [label="clears", color="#C0504D", arrowhead=tee];
     CORPSE -> SECOND -> NLRP3 [color="#B03060"];
     CORPSE -> NLRP3  [penwidth=1.8, color="#B03060"];
     SUPEROX -> LAP   [color="#2E75B6"];
-    LAP -> AUTOPH -> NLRP3 [label="restrains", color="#C0504D"];
+    LAP -> AUTOPH;
+    AUTOPH -> NLRP3 [label="restrains", color="#C0504D", arrowhead=tee];
 
     /* ===================== cytokines ===================================== */
-    SUPEROX -> NLRP3 [label="RESTRAINS\n(absent in CGD)", color="#C0504D", penwidth=1.8];
+    SUPEROX -> NLRP3 [label="RESTRAINS\n(absent in CGD)", color="#C0504D", penwidth=1.8, arrowhead=tee];
     SUPEROX -> NRF2  [color="#2E75B6"];
-    NRF2 -> NLRP3    [color="#C0504D"];
+    NRF2 -> NLRP3    [color="#C0504D", arrowhead=tee];
     NLRP3 -> CASP1 -> IL1B;
     CASP1 -> IL18;
     BACT -> TNF [color="#2E75B6"];
@@ -496,7 +498,7 @@ digraph CGD_QSP {
     IL6  -> CRP;
     IL1B -> IL17 [color="#2E75B6"];
     IL18 -> IFNG [color="#2E75B6"];
-    IL10 -> IL1B [label="brake", color="#C0504D"];
+    IL10 -> IL1B [label="brake (map only:\nnot an ODE term in v1.1)", color="#C0504D", style=dashed, arrowhead=tee];
     IFNG -> IDO  [color="#2E75B6"];
     TRP -> IDO;
 
@@ -510,7 +512,7 @@ digraph CGD_QSP {
     GRANULOMA -> FIBROSIS;
     FIBROSIS -> MORTAL [color="#C0504D"];
     BACT -> LIVERAB; BACT -> LYMPH; BACT -> SKINAB; BACT -> LUNG;
-    IL1B -> GROWTH; PRED -> GROWTH [style=dashed, color="#C0504D"];
+    IL1B -> GROWTH; PRED -> GROWTH [style=dashed, color="#C0504D", arrowhead=tee];
     LUNG -> MORTAL [color="#C0504D"];
     LIVERAB -> MORTAL [color="#C0504D"];
 
@@ -539,12 +541,12 @@ digraph CGD_QSP {
     IFNPD -> NEUTT  [style=dashed, color="#3C8C3C", label="recruitment"];
     IFNB -> ELECTRON [style=dotted, color="#C0504D", label="NOT this route\n(1991 trial)"];
     PRED -> PREDPD  [style=dashed, color="#3C8C3C"];
-    PREDPD -> IL1B  [style=dashed, color="#C0504D"];
-    PREDPD -> NEUTT [style=dashed, color="#C0504D", label="impairs migration"];
-    PREDPD -> GRANULOMA [style=dashed, color="#C0504D"];
+    PREDPD -> IL1B  [style=dashed, color="#C0504D", arrowhead=tee];
+    PREDPD -> NEUTT [style=dashed, color="#C0504D", label="impairs migration", arrowhead=tee];
+    PREDPD -> GRANULOMA [style=dashed, color="#C0504D", arrowhead=tee];
     ANAK -> ANAKPD  [style=dashed, color="#3C8C3C"];
-    ANAKPD -> IL1B  [style=dashed, color="#C0504D", penwidth=1.8, label="receptor blockade"];
-    ANAKPD -> COLITIS [style=dashed, color="#C0504D", penwidth=1.8];
+    ANAKPD -> IL1B  [style=dashed, color="#C0504D", penwidth=1.8, label="receptor blockade", arrowhead=tee];
+    ANAKPD -> COLITIS [style=dashed, color="#C0504D", penwidth=1.8, arrowhead=tee];
     HEPTOX -> MORTAL [style=dotted];
 
     /* ===================== HSCT and gene therapy ========================= */
@@ -556,7 +558,7 @@ digraph CGD_QSP {
     CHIM -> HSC   [label="donor myelopoiesis", penwidth=2.0, color="#6A4C93"];
     CHIM -> SENC  [label="raises f", penwidth=2.0, color="#6A4C93"];
     CHIM -> RESOLVE;
-    RESOLVE -> GRANULOMA [color="#C0504D", penwidth=1.6];
+    RESOLVE -> GRANULOMA [color="#C0504D", penwidth=1.6, arrowhead=tee];
     LENTI -> VCN [style=dashed, color="#B5179E"];
     GRV -> INSMUT [style=dashed, color="#C0504D"];
     VCN -> DHRPOS [style=dashed, color="#B5179E"];
