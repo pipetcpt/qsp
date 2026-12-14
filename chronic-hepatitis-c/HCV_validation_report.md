@@ -104,3 +104,26 @@ Rebuilt: **76 entries in 13 sections**, with roles tagged **[C]**, **[T]** and *
 - Rewritten: `HCV_mrgsolve_model.R`, `HCV_shiny_app.R`, `HCV_references.md`, `README.md`.
 - Fixed and re-rendered: `HCV_qsp_model.dot/.svg/.png`.
 - Reproduce with `Rscript HCV_validate.R`, which uses the fitted values in `$PARAM`. `--fit=ALL` re-fits everything (~40 min on 4 cores).
+
+
+## 8. Independent second build (cross-check) · 독립 2차 빌드
+
+A second run of the validation routine on the same day rebuilt the model from v1 in parallel, without seeing this build. It is kept in [second_build/](second_build/) as a cross-check (its own report: [second_build/HCV_validation_report.md](second_build/HCV_validation_report.md)). This build remains the primary model.
+
+| | Primary build (this directory) | Second build (`second_build/`) |
+|---|---|---|
+| v1 diagnosis | Never compiled (compartments in `$CMT` and `$INIT`); patched, HCV cleared untreated within 48 h; 4/6 DAA arms NaN | Same compile error; patched, untreated HCV cleared within a week, ALT 5.4 million U/L, 4/7 arms NaN. 37/65 PMIDs correct |
+| Structure | 24 ODEs in days | 24 ODEs in days: T, I (RNA-positive cells per liver), W (intracellular RNA), V; logistic intracellular replication, non-cytolytic cure by Poisson loss of the last RNA copy, cure boundary at <1 infected cell (Snoeck 2010); 16 PK states matched to label AUCs; replicon EC50s with genotype/RAS shifts |
+| Fitted | 11 parameters | 9 parameters (RNA decay μ, SOF-TP EC50, GT3 SOF shift, IFN Emax mean and GT2/3 shift, RBV Emax, KFP, KFR, H0) |
+| Anchors | 33/43 (held-out 12/21) | 39/46 (held-out 21/28) |
+| References | 76/76 | 62/62 |
+| Shiny | see section 4 | 8 tabs, 84/84 testServer renders, 0 Chromium errors |
+
+**Where the builds agree:** v1 was unusable as written. With DAA kinetics in days and a cure boundary, both reproduce the 12-week SVR plateau of ION-1, ASTRAL-1/3 and EXPEDITION-1, the van der Meer HCC incidence after SVR (3.5 % and 2.2 % vs 5.1 %), and the Fried/Manns Peg-IFN GT1 rates.
+
+**Where they disagree, each fills the other's gap:**
+- *Treatment-duration sensitivity.* The primary build is too duration-sensitive: 24-wk arms give 98–100 % vs 80–86 %, and GLE/PIB 8 wk gives 90.5 % vs 99 %. The second build hits ASTRAL-3 SOF+RBV 24 wk (76 vs 80 %), ENDURANCE-1 8 wk (97 vs 99.1 %) and ENDURANCE-3 8 wk (97 vs 95 %). Its cure rate is set by intracellular RNA decay (μ ≈ 0.56/d) plus δ, and ledipasvir/velpatasvir/pibrentasvir activity continues for days after EOT.
+- *Peg-IFN in GT2/3.* The primary build over-predicts 48-wk GT2/3 (93.5 vs 76 %). The second build fits Manns (≈80 %) and then hits FISSION PR 24 wk (67 vs 67 %).
+- *Second-build misses that the primary build does not share:* ledipasvir in GT3 (26 vs 64 %; with RBV 58 vs 100 %), because it applies the full replicon fold-shift; NEUTRINO SOF+PR (99 vs 90 %); the LDV 30 mg monotherapy plateau (4.2 vs 3.3 log; no de novo resistance); the slow tail of fibrosis progression (median time to cirrhosis 39 vs 30 y); and the SVR/no-SVR HCC ratio (0.09 vs 0.23).
+
+**Recommendation for the next revision:** take the second build's intracellular-RNA cure mechanism to fix the primary build's duration sensitivity, and keep the primary build's genotype-3 NS5A potency and residual post-SVR HCC risk.

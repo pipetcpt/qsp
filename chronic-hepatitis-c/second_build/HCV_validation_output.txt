@@ -1,0 +1,84 @@
+CHC QSP v2 validation — 2026-12-14 17:10 UTC 
+mrgsolve 2.0.1 | R version 4.3.3 (2024-02-29) | N = 400 per arm (seed 7, not the calibration seed)
+
+== Numerics
+[HIT ] N1   Untreated 10-y max relative drift, 6 disease states              model 1.19e-13  target <1e-5     exact SS
+[HIT ] N2   Tolerance sensitivity: SVR12 difference (rtol 1e-8 vs 1e-6)      model 0         target <=0.02    solver
+[HIT ] N3   Hepatocyte occupancy T + I/NHEP never exceeds 1 (max)            model 0.996     target <=1       bounded
+
+== PK (steady state, day 83-84)
+[HIT ] P1   GS-331007 AUCtau (ng.h/mL)                                       model 13000     target 13000     Kirby 2015 / label
+[HIT ] P2   Ledipasvir AUCtau (ng.h/mL)                                      model 7300      target 7290      German 2016 / label
+[HIT ] P3   Velpatasvir AUCtau (ng.h/mL)                                     model 2970      target 2970      Mogalian 2018 / label
+[HIT ] P4   Glecaprevir AUC24 (ng.h/mL)                                      model 4800      target 4800      Gane 2019 / label
+[HIT ] P5   Pibrentasvir AUC24 (ng.h/mL)                                     model 1430      target 1430      Gane 2019 / label
+[HIT ] P6   Ribavirin Css (ug/mL), 1100 mg/d                                 model 2.48      target 2.5       Jen 2000 CL/F
+
+== Calibration targets (re-simulated with a new seed)
+[HIT ] C1   ION-3 LDV/SOF 8 wk SVR12                                         model 0.905     target 0.94      Kowdley 2014
+[HIT ] T0   ELECTRON LDV/SOF+RBV 6 wk SVR12 (17/25; 95 % CI ~46-85 %)        model 0.812     target 0.68      Gane 2014
+[HIT ] C3   FISSION SOF+RBV 12 wk GT2 SVR12                                  model 0.96      target 0.97      Lawitz 2013
+[HIT ] C4   FISSION SOF+RBV 12 wk GT3 SVR12                                  model 0.545     target 0.56      Lawitz 2013
+[HIT ] C5   Peg-IFN-a2a + RBV 48 wk GT1 SVR                                  model 0.39      target 0.46      Fried 2002
+[HIT ] C6   Peg-IFN-a2a alone 48 wk GT1 SVR                                  model 0.175     target 0.21      Fried 2002
+[HIT ] C7   Peg-IFN + RBV 48 wk GT2/3 SVR                                    model 0.735     target 0.8       Manns 2001
+
+== Held-out SVR anchors
+[HIT ] T1   ION-1 LDV/SOF 12 wk SVR12 (16 % cirrhosis)                       model 0.98      target 0.99      Afdhal 2014
+[HIT ] T2   ION-3 LDV/SOF 12 wk SVR12                                        model 0.975     target 0.95      Kowdley 2014
+[HIT ] T3   ELECTRON LDV/SOF+RBV 12 wk SVR12 (25/25)                         model 0.995     target 1         Gane 2014
+[HIT ] T4   ASTRAL-1 SOF/VEL 12 wk SVR12                                     model 0.978     target 0.99      Feld 2015
+[HIT ] T5   ASTRAL-2 SOF/VEL 12 wk GT2 SVR12                                 model 0.978     target 0.99      Foster 2015
+[HIT ] T6   ASTRAL-2 SOF+RBV 12 wk GT2 SVR12                                 model 0.96      target 0.94      Foster 2015
+[HIT ] T7   ASTRAL-3 SOF/VEL 12 wk GT3 SVR12                                 model 0.962     target 0.95      Foster 2015
+[HIT ] T8   ASTRAL-3 SOF+RBV 24 wk GT3 SVR12                                 model 0.762     target 0.8       Foster 2015
+[HIT ] T9   ENDURANCE-1 G/P 8 wk GT1 SVR12                                   model 0.97      target 0.991     Zeuzem 2018
+[HIT ] T10  ENDURANCE-3 G/P 12 wk GT3 SVR12                                  model 0.998     target 0.95      Zeuzem 2018
+[HIT ] T11  ENDURANCE-3 G/P 8 wk GT3 SVR12                                   model 0.97      target 0.95      Zeuzem 2018
+[HIT ] T12  EXPEDITION-1 G/P 12 wk, compensated cirrhosis                    model 0.998     target 0.99      Forns 2017
+[MISS] T13  LDV/SOF 12 wk GT3 naive SVR12 (16/25)                            model 0.26      target 0.64      Gane 2015
+[MISS] T14  LDV/SOF+RBV 12 wk GT3 naive SVR12 (26/26)                        model 0.578     target 1         Gane 2015
+[MISS] T15  NEUTRINO SOF+Peg-IFN+RBV 12 wk SVR12                             model 0.99      target 0.9       Lawitz 2013
+[HIT ] T16  FISSION Peg-IFN+RBV 24 wk GT2/3 SVR12                            model 0.67      target 0.67      Lawitz 2013
+[HIT ] T17  Peg-IFN-a2b + RBV 48 wk GT1 SVR                                  model 0.39      target 0.42      Manns 2001
+[HIT ] T18  Peg-IFN-a2a + RBV GT1 high viral load SVR                        model 0.39      target 0.41      Fried 2002
+[HIT ] T19  ASTRAL-3 SOF/VEL GT3: SVR with minus without NS5A RAS (pts)      model -0.03     target -0.05     Hezode 2018
+
+== Monotherapy 3-day dose ranging (median maximal decline, days 0-14)
+[MISS] T20  Ledipasvir 30 mg x3 d: max HCV RNA decline (log10)               model 4.23      target 3.3       Lawitz 2012
+[HIT ] T21  Ledipasvir 1 mg x3 d: max HCV RNA decline (log10)                model 2.4       target 2.3       Lawitz 2012
+[HIT ] T22  Velpatasvir 150 mg x3 d: max decline GT1 (log10)                 model 3.62      target >=3.3     Lawitz 2016
+
+== Fibrosis and HCC
+[HIT ] C8   Median fibrosis progression (Metavir units/y, 20 y from F0)      model 0.137     target 0.133     Poynard 1997
+[HIT ] T23  Cirrhosis (F >= 4) within 20 y of infection                      model 0.285     target 0.33      Poynard 1997
+[MISS] T24  No cirrhosis by 50 y                                             model 0.43      target 0.31      Poynard 1997
+[MISS] T25  Median time to cirrhosis (y)                                     model 39        target 30        Poynard 1997
+[HIT ] C9   Cirrhosis regression (F < 3.5) 61 months after SVR               model 0.639     target 0.61      DAmbrosio 2012
+[HIT ] C10  10-y HCC, advanced fibrosis, no SVR                              model 0.232     target 0.218     van der Meer 2012
+[HIT ] T26  10-y HCC, advanced fibrosis, after SVR                           model 0.0215    target 0.051     van der Meer 2012
+[MISS] T27  HCC risk ratio SVR vs no SVR (10-y cumulative), advanced         model 0.0926    target 0.23      Morgan 2013
+
+== Scenario summary (N = 200 each)
+                     Scenario     Cohort RNA_lt15_wk4 Cured_EOT SVR12
+                    Untreated       ion1        0.000     0.000 0.000
+          LDV/SOF 12 wk (GT1)       ion1        0.985     0.970 0.990
+ LDV/SOF 8 wk (GT1, non-cirr)       ion3        0.985     0.770 0.910
+ SOF/VEL 12 wk (pangenotypic)    astral1        1.000     0.975 0.995
+ GLE/PIB 8 wk (GT1, non-cirr) endurance1        1.000     0.950 0.970
+          SOF/VEL 12 wk (GT3)        gt3        0.995     0.955 0.960
+          SOF+RBV 24 wk (GT3)        gt3        0.430     0.785 0.785
+      Peg-IFN+RBV 48 wk (GT1)     gt1_pr        0.145     0.385 0.385
+       LDV/SOF+RBV 6 wk (GT1)   electron        0.995     0.530 0.820
+ ALT_norm_EOT median_ALT_wk12_post
+        0.065                 64.7
+        1.000                 25.0
+        1.000                 25.0
+        1.000                 25.0
+        1.000                 25.0
+        1.000                 25.0
+        0.990                 25.0
+        0.860                 25.0
+        1.000                 25.0
+
+Overall 39/46 | numerics+PK 9/9 | calibration 9/9 | held-out 21/28
