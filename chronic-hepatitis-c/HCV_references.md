@@ -1,206 +1,129 @@
 # Chronic Hepatitis C — QSP Model References
 
-> Compiled: 2026-06-23 | Model version 1.0  
-> 17 sections | 65 peer-reviewed references
+> v2 (validated 2026-12-14). Every PMID below was checked against PubMed E-utilities with
+> `python3 scripts/validate_refs.py chronic-hepatitis-c/HCV_references.md`.
+> v1 (2026-06-23) had 65 entries of which only 37 matched their PMID; 23 wrong PMIDs were corrected,
+> 7 off-topic or unfindable entries were removed, and 19 calibration/validation sources were added.
+> Entries marked **[C]** are calibration targets and **[T]** held-out validation targets in
+> `HCV_validate.R`; **[P]** marks parameter sources.
 
 ---
 
-## 1. Epidemiology & Global Burden
+## 1. Epidemiology, natural history & reviews
 
-1. **Polaris Observatory HCV Collaborators.** Global prevalence and genotype distribution of hepatitis C virus infection in 2015: a modelling study. *Lancet Gastroenterol Hepatol* 2017;2(3):161–176. https://pubmed.ncbi.nlm.nih.gov/28404130
+1. **Polaris Observatory HCV Collaborators.** Global prevalence and genotype distribution of hepatitis C virus infection in 2015: a modelling study. *Lancet Gastroenterol Hepatol* 2017;2:161–176. https://pubmed.ncbi.nlm.nih.gov/28404132
+2. **GBD 2016 Causes of Death Collaborators.** Global, regional, and national age-sex specific mortality for 264 causes of death, 1980–2016. *Lancet* 2017;390:1151–1210. https://pubmed.ncbi.nlm.nih.gov/28919116
+3. **Stanaway JD et al.** The global burden of viral hepatitis from 1990 to 2013. *Lancet* 2016;388:1081–1088. https://pubmed.ncbi.nlm.nih.gov/27394647
+4. **Manns MP et al.** Hepatitis C virus infection. *Nat Rev Dis Primers* 2017;3:17006. https://pubmed.ncbi.nlm.nih.gov/28252637
+5. **Westbrook RH, Dusheiko G.** Natural history of hepatitis C. *J Hepatol* 2014;61:S58–S68. https://pubmed.ncbi.nlm.nih.gov/25443346
+6. **Grebely J, Dore GJ.** What is killing people with hepatitis C virus infection? *Semin Liver Dis* 2011;31:331–339. https://pubmed.ncbi.nlm.nih.gov/22189973
 
-2. **Blach S et al.** Global prevalence and genotype distribution of hepatitis C virus infection in 2015. *Lancet Gastroenterol Hepatol* 2017;2:161–176. https://pubmed.ncbi.nlm.nih.gov/28404130
+## 2. HCV virology
 
-3. **GBD 2016 Causes of Death Collaborators.** Global, regional, and national age-sex specific mortality for 264 causes of death: a systematic analysis for the GBD 2016. *Lancet* 2017;390:1151–1210. https://pubmed.ncbi.nlm.nih.gov/28919116
+7. **Moradpour D et al.** Replication of hepatitis C virus. *Nat Rev Microbiol* 2007;5:453–463. https://pubmed.ncbi.nlm.nih.gov/17487147
+8. **Lindenbach BD, Rice CM.** The ins and outs of hepatitis C virus entry and assembly. *Nat Rev Microbiol* 2013;11:688–700. https://pubmed.ncbi.nlm.nih.gov/24018384
+9. **Penin F et al.** Structural biology of hepatitis C virus. *Hepatology* 2004;39:5–19. https://pubmed.ncbi.nlm.nih.gov/14752815
+10. **Lohmann V et al.** Replication of subgenomic hepatitis C virus RNAs in a hepatoma cell line. *Science* 1999;285:110–113. https://pubmed.ncbi.nlm.nih.gov/10390360
+11. **Kandathil AJ et al.** Use of laser capture microdissection to map hepatitis C virus-positive hepatocytes in human liver. *Gastroenterology* 2013;145:1404–1413. https://pubmed.ncbi.nlm.nih.gov/23973767 **[P]** infected-hepatocyte fraction
+12. **Wieland S et al.** Simultaneous detection of hepatitis C virus and interferon stimulated gene expression in infected human liver. *Hepatology* 2014;59:2121–2130. https://pubmed.ncbi.nlm.nih.gov/24122862 **[P]** infected fraction scales with viral load
 
-4. **Stanaway JD et al.** The global burden of viral hepatitis from 1990 to 2013. *Lancet* 2016;388(10049):1081–1088. https://pubmed.ncbi.nlm.nih.gov/27394647
+## 3. Viral kinetics & mathematical modelling
 
----
+13. **Neumann AU et al.** Hepatitis C viral dynamics in vivo and the antiviral efficacy of interferon-alpha therapy. *Science* 1998;282:103–107. https://pubmed.ncbi.nlm.nih.gov/9756471 **[P]** c = 6.2/d, δ = 0.14/d
+14. **Neumann AU et al.** Differences in viral dynamics between genotypes 1 and 2 of hepatitis C virus. *J Infect Dis* 2000;182:28–35. https://pubmed.ncbi.nlm.nih.gov/10882578 **[P]** genotype-specific IFN efficacy
+15. **Dahari H et al.** Modeling hepatitis C virus dynamics: liver regeneration and critical drug efficacy. *J Theor Biol* 2007;247:371–381. https://pubmed.ncbi.nlm.nih.gov/17451750 **[P]** critical efficacy / refractory hepatocytes
+16. **Guedj J, Neumann AU.** Understanding hepatitis C viral dynamics with direct-acting antiviral agents due to the interplay between intracellular replication and cellular infection dynamics. *J Theor Biol* 2010;267:330–340. https://pubmed.ncbi.nlm.nih.gov/20831874 **[P]** non-cytolytic cure of infected cells
+17. **Guedj J et al.** Modeling shows that the NS5A inhibitor daclatasvir has two modes of action and yields a shorter estimate of the hepatitis C virus half-life. *Proc Natl Acad Sci USA* 2013;110:3991–3996. https://pubmed.ncbi.nlm.nih.gov/23431163 **[P]** release block 99–99.9 %
+18. **Snoeck E et al.** A comprehensive hepatitis C viral kinetic model explaining cure. *Clin Pharmacol Ther* 2010;87:706–713. https://pubmed.ncbi.nlm.nih.gov/20463660 **[P]** cure boundary (< 1 infected cell)
+19. **Adiwijaya BS et al.** A multi-variant, viral dynamic model of genotype 1 HCV to assess the in vivo evolution of protease-inhibitor resistant variants. *PLoS Comput Biol* 2010;6:e1000745. https://pubmed.ncbi.nlm.nih.gov/20419154
+20. **Rong L et al.** Rapid emergence of protease inhibitor resistance in hepatitis C virus. *Sci Transl Med* 2010;2:30ra32. https://pubmed.ncbi.nlm.nih.gov/20445200
+21. **Perelson AS, Guedj J.** Modelling hepatitis C therapy — predicting effects of treatment. *Nat Rev Gastroenterol Hepatol* 2015;12:437–445. https://pubmed.ncbi.nlm.nih.gov/26122475
 
-## 2. HCV Virology & Replication
+## 4. Innate immunity & host genetics
 
-5. **Moradpour D et al.** Replication of hepatitis C virus. *Nat Rev Microbiol* 2007;5(6):453–463. https://pubmed.ncbi.nlm.nih.gov/17487147
+22. **Loo YM et al.** Distinct RIG-I and MDA5 signaling by RNA viruses in innate immunity. *J Virol* 2008;82:335–345. https://pubmed.ncbi.nlm.nih.gov/17942531
+23. **Li K et al.** Immune evasion by hepatitis C virus NS3/4A protease-mediated cleavage of the Toll-like receptor 3 adaptor protein TRIF. *Proc Natl Acad Sci USA* 2005;102:2992–2997. https://pubmed.ncbi.nlm.nih.gov/15710891
+24. **Meylan E et al.** Cardif is an adaptor protein in the RIG-I antiviral pathway and is targeted by hepatitis C virus. *Nature* 2005;437:1167–1172. https://pubmed.ncbi.nlm.nih.gov/16177806
+25. **Ge D et al.** Genetic variation in IL28B predicts hepatitis C treatment-induced viral clearance. *Nature* 2009;461:399–401. https://pubmed.ncbi.nlm.nih.gov/19684573 **[P]** IFN-sensitivity variability
+26. **Thomas DL et al.** Genetic variation in IL28B and spontaneous clearance of hepatitis C virus. *Nature* 2009;461:798–801. https://pubmed.ncbi.nlm.nih.gov/19759533
+27. **Suppiah V et al.** IL28B is associated with response to chronic hepatitis C interferon-alpha and ribavirin therapy. *Nat Genet* 2009;41:1100–1104. https://pubmed.ncbi.nlm.nih.gov/19749758
+28. **Tanaka Y et al.** Genome-wide association of IL28B with response to pegylated interferon-alpha and ribavirin therapy for chronic hepatitis C. *Nat Genet* 2009;41:1105–1109. https://pubmed.ncbi.nlm.nih.gov/19749757
+29. **Rauch A et al.** Genetic variation in IL28B is associated with chronic hepatitis C and treatment failure: a genome-wide association study. *Gastroenterology* 2010;138:1338–1345. https://pubmed.ncbi.nlm.nih.gov/20060832
 
-6. **Bartenschlager R et al.** Assembly and release of hepatitis C virus. *Nat Rev Microbiol* 2011;9(9):616–626. https://pubmed.ncbi.nlm.nih.gov/21826106
+## 5. Adaptive immunity
 
-7. **Lindenbach BD & Rice CM.** The ins and outs of hepatitis C virus entry and assembly. *Nat Rev Microbiol* 2013;11(10):688–700. https://pubmed.ncbi.nlm.nih.gov/24018384
+30. **Thimme R et al.** Determinants of viral clearance and persistence during acute hepatitis C virus infection. *J Exp Med* 2001;194:1395–1406. https://pubmed.ncbi.nlm.nih.gov/11714747
+31. **Rehermann B.** Hepatitis C virus versus innate and adaptive immune responses: a tale of coevolution and coexistence. *J Clin Invest* 2009;119:1745–1754. https://pubmed.ncbi.nlm.nih.gov/19587449
+32. **Wherry EJ.** T cell exhaustion. *Nat Immunol* 2011;12:492–499. https://pubmed.ncbi.nlm.nih.gov/21739672
+33. **Dazert E et al.** Loss of viral fitness and cross-recognition by CD8+ T cells limit HCV escape from a protective HLA-B27-restricted human immune response. *J Clin Invest* 2009;119:376–386. https://pubmed.ncbi.nlm.nih.gov/19139562
 
-8. **Penin F et al.** Structural biology of hepatitis C virus. *Hepatology* 2004;39(1):5–19. https://pubmed.ncbi.nlm.nih.gov/14752815
+## 6. Sofosbuvir (NS5B) — discovery, PK and trials
 
-9. **Lohmann V et al.** Replication of subgenomic hepatitis C virus RNAs in a hepatoma cell line. *Science* 1999;285(5424):110–113. https://pubmed.ncbi.nlm.nih.gov/10390360
+34. **Sofia MJ et al.** Discovery of a β-D-2′-deoxy-2′-α-fluoro-2′-β-C-methyluridine nucleotide prodrug (PSI-7977) for the treatment of hepatitis C virus. *J Med Chem* 2010;53:7202–7218. https://pubmed.ncbi.nlm.nih.gov/20845908
+35. **Kirby BJ et al.** Pharmacokinetic, pharmacodynamic, and drug-interaction profile of the hepatitis C virus NS5B polymerase inhibitor sofosbuvir. *Clin Pharmacokinet* 2015;54:677–690. https://pubmed.ncbi.nlm.nih.gov/25822283 **[P]** GS-331007 PK
+36. **Gane EJ et al.** Nucleotide polymerase inhibitor sofosbuvir plus ribavirin for hepatitis C. *N Engl J Med* 2013;368:34–44. https://pubmed.ncbi.nlm.nih.gov/23281974
+37. **Lawitz E et al.** Sofosbuvir for previously untreated chronic hepatitis C infection (FISSION). *N Engl J Med* 2013;368:1878–1887. https://pubmed.ncbi.nlm.nih.gov/23607594 **[C]** SOF+RBV GT2 97 %, Peg-IFN/RBV GT2 78 % · **[T]** GT3 56 % / 63 %
 
----
+## 7. NS5A inhibitors (ledipasvir, velpatasvir) — PK and trials
 
-## 3. Viral Kinetics & Mathematical Modelling
+38. **Lawitz EJ et al.** A phase 1, randomized, placebo-controlled, 3-day, dose-ranging study of GS-5885, an NS5A inhibitor, in patients with genotype 1 hepatitis C. *J Hepatol* 2012;57:24–31. https://pubmed.ncbi.nlm.nih.gov/22314425 **[P]** NS5A monotherapy log decline
+39. **German P et al.** Clinical pharmacokinetics and pharmacodynamics of ledipasvir/sofosbuvir, a fixed-dose combination tablet for the treatment of hepatitis C. *Clin Pharmacokinet* 2016;55:1337–1351. https://pubmed.ncbi.nlm.nih.gov/27193156 **[P]** LDV PK
+40. **Afdhal N et al.** Ledipasvir and sofosbuvir for untreated HCV genotype 1 infection (ION-1). *N Engl J Med* 2014;370:1889–1898. https://pubmed.ncbi.nlm.nih.gov/24725239 **[T]** 12 wk 99 %
+41. **Afdhal N et al.** Ledipasvir and sofosbuvir for previously treated HCV genotype 1 infection (ION-2). *N Engl J Med* 2014;370:1483–1493. https://pubmed.ncbi.nlm.nih.gov/24725238
+42. **Kowdley KV et al.** Ledipasvir and sofosbuvir for 8 or 12 weeks for chronic HCV without cirrhosis (ION-3). *N Engl J Med* 2014;370:1879–1888. https://pubmed.ncbi.nlm.nih.gov/24720702 **[C]** 8 wk 94 % · **[T]** 12 wk 95 %, relapse by baseline RNA
+43. **Feld JJ et al.** Sofosbuvir and velpatasvir for HCV genotype 1, 2, 4, 5, and 6 infection (ASTRAL-1). *N Engl J Med* 2015;373:2599–2607. https://pubmed.ncbi.nlm.nih.gov/26571066 **[T]** 99 %
+44. **Foster GR et al.** Sofosbuvir and velpatasvir for HCV genotype 2 and 3 infection (ASTRAL-2/3). *N Engl J Med* 2015;373:2608–2617. https://pubmed.ncbi.nlm.nih.gov/26575258 **[C]** GT3 SOF/VEL 95 % · **[T]** SOF+RBV 24 wk 80 %
+45. **Curry MP et al.** Sofosbuvir and velpatasvir for HCV in patients with decompensated cirrhosis (ASTRAL-4). *N Engl J Med* 2015;373:2618–2628. https://pubmed.ncbi.nlm.nih.gov/26569658 **[C]** 12 wk 83 % · **[T]** +RBV 94 %, 24 wk 86 %
+46. **Forns X et al.** Sofosbuvir compassionate use program for patients with severe recurrent hepatitis C after liver transplantation. *Hepatology* 2015;61:1485–1494. https://pubmed.ncbi.nlm.nih.gov/25557906
 
-10. **Neumann AU et al.** Hepatitis C viral dynamics in vivo and the antiviral efficacy of interferon-alpha therapy. *Science* 1998;282(5386):103–107. https://pubmed.ncbi.nlm.nih.gov/9756471
+## 8. Glecaprevir/pibrentasvir (NS3/4A + NS5A)
 
-11. **Perelson AS et al.** Decay characteristics of HIV-1-infected compartments during combination therapy. *Nature* 1997;387(6629):188–191. https://pubmed.ncbi.nlm.nih.gov/9144290
+47. **Zeuzem S et al.** Glecaprevir–pibrentasvir for 8 or 12 weeks in HCV genotype 1 or 3 infection (ENDURANCE-1/-3). *N Engl J Med* 2018;378:354–369. https://pubmed.ncbi.nlm.nih.gov/29365309 **[T]** GT1 8 wk 99 %, GT3 8 wk 95 %
+48. **Kwo PY et al.** Glecaprevir and pibrentasvir yield high response rates in patients with HCV genotype 1–6 without cirrhosis. *J Hepatol* 2017;67:263–271. https://pubmed.ncbi.nlm.nih.gov/28412293
+49. **Forns X et al.** Glecaprevir plus pibrentasvir for chronic hepatitis C virus genotype 1, 2, 4, 5, or 6 infection in adults with compensated cirrhosis (EXPEDITION-1). *Lancet Infect Dis* 2017;17:1062–1068. https://pubmed.ncbi.nlm.nih.gov/28818546 **[T]** 99 %
+50. **Asselah T et al.** Efficacy and safety of glecaprevir/pibrentasvir in patients with chronic hepatitis C virus genotype 5 or 6 infection (ENDURANCE-5,6). *Lancet Gastroenterol Hepatol* 2019;4:45–51. https://pubmed.ncbi.nlm.nih.gov/30393106
 
-12. **Dahari H et al.** Modeling hepatitis C virus dynamics: liver regeneration and critical drug efficacy. *J Theor Biol* 2007;247(2):371–381. https://pubmed.ncbi.nlm.nih.gov/17399740
+## 9. Salvage regimens & resistance-associated substitutions
 
-13. **Rong L & Perelson AS.** Modeling latently infected cell activation: viral and latent reservoir persistence, and viral blips in HIV-infected patients on potent therapy. *PLoS Comput Biol* 2009;5(10):e1000533. https://pubmed.ncbi.nlm.nih.gov/19834532
+51. **Bourlière M et al.** Sofosbuvir, velpatasvir, and voxilaprevir for previously treated HCV infection. *N Engl J Med* 2017;376:2134–2146. https://pubmed.ncbi.nlm.nih.gov/28564569
+52. **Jacobson IM et al.** Efficacy of 8 weeks of sofosbuvir, velpatasvir, and voxilaprevir in patients with chronic HCV infection: 2 phase 3 randomized trials. *Gastroenterology* 2017;153:113–122. https://pubmed.ncbi.nlm.nih.gov/28390869
+53. **Pawlotsky JM.** Hepatitis C virus resistance to direct-acting antiviral drugs in interferon-free regimens. *Gastroenterology* 2016;151:70–86. https://pubmed.ncbi.nlm.nih.gov/27080301
+54. **Zeuzem S et al.** NS5A resistance-associated substitutions in patients with genotype 1 hepatitis C virus: prevalence and effect on treatment outcome. *J Hepatol* 2017;66:910–918. https://pubmed.ncbi.nlm.nih.gov/28108232 **[P]** baseline RAS prevalence ~12–16 %
 
-14. **Guedj J et al.** Modeling shows that the NS5A inhibitor daclatasvir has two modes of action and yields a shorter estimate of the hepatitis C virus half-life. *Proc Natl Acad Sci USA* 2013;110(10):3991–3996. https://pubmed.ncbi.nlm.nih.gov/23426628
+## 10. Peginterferon + ribavirin (historical)
 
-15. **Adiwijaya BS et al.** A multi-variant, viral dynamic model of genotype 1 HCV to assess the in vivo evolution of protease-inhibitor resistant variants. *PLoS Comput Biol* 2010;6(4):e1000745. https://pubmed.ncbi.nlm.nih.gov/20421985
+55. **Manns MP et al.** Peginterferon alfa-2b plus ribavirin compared with interferon alfa-2b plus ribavirin for initial treatment of chronic hepatitis C: a randomised trial. *Lancet* 2001;358:958–965. https://pubmed.ncbi.nlm.nih.gov/11583749
+56. **Fried MW et al.** Peginterferon alfa-2a plus ribavirin for chronic hepatitis C virus infection. *N Engl J Med* 2002;347:975–982. https://pubmed.ncbi.nlm.nih.gov/12324553 **[C]** GT1 48 wk 46 % · **[T]** GT2/3 76 %
+57. **Hadziyannis SJ et al.** Peginterferon-alpha2a and ribavirin combination therapy in chronic hepatitis C: a randomized study of treatment duration and ribavirin dose. *Ann Intern Med* 2004;140:346–355. https://pubmed.ncbi.nlm.nih.gov/14996676 **[T]** GT1 24 wk 42 %
+58. **McHutchison JG et al.** Peginterferon alfa-2b or alfa-2a with ribavirin for treatment of hepatitis C infection (IDEAL). *N Engl J Med* 2009;361:580–593. https://pubmed.ncbi.nlm.nih.gov/19625712
+59. **Shiffman ML et al.** Peginterferon alfa-2a and ribavirin for 16 or 24 weeks in HCV genotype 2 or 3. *N Engl J Med* 2007;357:124–134. https://pubmed.ncbi.nlm.nih.gov/17625124
+60. **Pawlotsky JM et al.** Antiviral action of ribavirin in chronic hepatitis C. *Gastroenterology* 2004;126:703–714. https://pubmed.ncbi.nlm.nih.gov/14988824 **[P]** RBV monotherapy effect ≤ 0.5 log
+61. **De Franceschi L et al.** Hemolytic anemia induced by ribavirin therapy in patients with chronic hepatitis C virus infection: role of membrane oxidative damage. *Hepatology* 2000;31:997–1004. https://pubmed.ncbi.nlm.nih.gov/10733558 **[P]** RBV haemolysis
 
----
+## 11. Liver fibrosis
 
-## 4. Innate Immunity & Type I IFN Response
+62. **Poynard T et al.** Natural history of liver fibrosis progression in patients with chronic hepatitis C. *Lancet* 1997;349:825–832. https://pubmed.ncbi.nlm.nih.gov/9121257 **[C]** median 0.133 Metavir units/y
+63. **Poynard T et al.** Rates and risk factors of liver fibrosis progression in patients with chronic hepatitis C. *J Hepatol* 2001;34:730–739. https://pubmed.ncbi.nlm.nih.gov/11434620
+64. **Thein HH et al.** Estimation of stage-specific fibrosis progression rates in chronic hepatitis C virus infection: a meta-analysis and meta-regression. *Hepatology* 2008;48:418–431. https://pubmed.ncbi.nlm.nih.gov/18563841 **[C]** 16 % cirrhosis at 20 y
+65. **Friedman SL.** Mechanisms of hepatic fibrogenesis. *Gastroenterology* 2008;134:1655–1669. https://pubmed.ncbi.nlm.nih.gov/18471545
+66. **Bataller R, Brenner DA.** Liver fibrosis. *J Clin Invest* 2005;115:209–218. https://pubmed.ncbi.nlm.nih.gov/15690074
+67. **Shiratori Y et al.** Histologic improvement of fibrosis in patients with hepatitis C who have sustained response to interferon therapy. *Ann Intern Med* 2000;132:517–524. https://pubmed.ncbi.nlm.nih.gov/10744587
+68. **D'Ambrosio R et al.** A morphometric and immunohistochemical study to assess the benefit of a sustained virological response in hepatitis C virus patients with cirrhosis. *Hepatology* 2012;56:532–543. https://pubmed.ncbi.nlm.nih.gov/22271347 **[C]** 61 % cirrhosis regression 5 y after SVR
+69. **Mallet V et al.** Brief communication: the relationship of regression of cirrhosis to outcome in chronic hepatitis C. *Ann Intern Med* 2008;149:399–403. https://pubmed.ncbi.nlm.nih.gov/18794559
 
-16. **Lindenbach BD.** Hepatitis C virus RNA translation. *Curr Top Microbiol Immunol* 2013;369:67–82. https://pubmed.ncbi.nlm.nih.gov/23463197
+## 12. SVR and long-term outcomes
 
-17. **Loo YM et al.** Distinct RIG-I and MDA5 signaling by RNA viruses in innate immunity. *J Virol* 2008;82(1):335–345. https://pubmed.ncbi.nlm.nih.gov/17942531
+70. **van der Meer AJ et al.** Association between sustained virological response and all-cause mortality among patients with chronic hepatitis C and advanced hepatic fibrosis. *JAMA* 2012;308:2584–2593. https://pubmed.ncbi.nlm.nih.gov/23268517 **[C]** 10-y HCC 21.8 %, liver failure 29.9 % without SVR · **[T]** 5.1 % / 2.1 % with SVR
+71. **Morgan TR et al.** Outcome of sustained virological responders with histologically advanced chronic hepatitis C. *Hepatology* 2010;52:833–844. https://pubmed.ncbi.nlm.nih.gov/20564351
+72. **Backus LI et al.** A sustained virologic response reduces risk of all-cause mortality in patients with hepatitis C. *Clin Gastroenterol Hepatol* 2011;9:509–516. https://pubmed.ncbi.nlm.nih.gov/21397729
+73. **Fattovich G et al.** Morbidity and mortality in compensated cirrhosis type C: a retrospective follow-up study of 384 patients. *Gastroenterology* 1997;112:463–472. https://pubmed.ncbi.nlm.nih.gov/9024300
+74. **Singal AG et al.** Meta-analysis: surveillance with ultrasound for early-stage hepatocellular carcinoma in patients with cirrhosis. *Aliment Pharmacol Ther* 2009;30:37–47. https://pubmed.ncbi.nlm.nih.gov/19392863
 
-18. **Li K et al.** Immune evasion by hepatitis C virus NS3/4A protease-mediated cleavage of the Toll-like receptor 3 adaptor protein TRIF. *Proc Natl Acad Sci USA* 2005;102(8):2992–2997. https://pubmed.ncbi.nlm.nih.gov/15710895
+## 13. Extrahepatic manifestations
 
-19. **Meylan E et al.** Cardif is an adaptor protein in the RIG-I antiviral pathway and is targeted by hepatitis C virus. *Nature* 2005;437(7062):1167–1172. https://pubmed.ncbi.nlm.nih.gov/16177806
-
-20. **Ge D et al.** Genetic variation in IL28B predicts hepatitis C treatment-induced viral clearance. *Nature* 2009;461(7262):399–401. https://pubmed.ncbi.nlm.nih.gov/19684573
-
----
-
-## 5. Adaptive Immunity & T-Cell Exhaustion
-
-21. **Thimme R et al.** Determinants of viral clearance and persistence during acute hepatitis C virus infection. *J Exp Med* 2001;194(10):1395–1406. https://pubmed.ncbi.nlm.nih.gov/11714748
-
-22. **Rehermann B.** Hepatitis C virus versus innate and adaptive immune responses: a tale of coevolution and coexistence. *J Clin Invest* 2009;119(7):1745–1754. https://pubmed.ncbi.nlm.nih.gov/19587449
-
-23. **Wherry EJ.** T cell exhaustion. *Nat Immunol* 2011;12(6):492–499. https://pubmed.ncbi.nlm.nih.gov/21739672
-
-24. **Dazert E et al.** Loss of viral fitness and cross-recognition by CD8+ T cells limit HCV escape from a dominant CD8+ T cell response. *J Exp Med* 2009;206(11):2557–2572. https://pubmed.ncbi.nlm.nih.gov/19841092
-
----
-
-## 6. DAA Development & NS5B Inhibitors (Sofosbuvir)
-
-25. **Gane EJ et al.** Nucleotide polymerase inhibitor sofosbuvir plus ribavirin for hepatitis C. *N Engl J Med* 2013;368(1):34–44. https://pubmed.ncbi.nlm.nih.gov/23281974
-
-26. **Sofia MJ et al.** Discovery of a β-D-2′-deoxy-2′-α-fluoro-2′-β-C-methyluridine nucleotide prodrug (PSI-7977) for the treatment of hepatitis C virus. *J Med Chem* 2010;53(19):7202–7218. https://pubmed.ncbi.nlm.nih.gov/20845908
-
-27. **Lawitz E et al.** Sofosbuvir for previously untreated chronic hepatitis C infection. *N Engl J Med* 2013;368(20):1878–1887. https://pubmed.ncbi.nlm.nih.gov/23607594
-
----
-
-## 7. NS5A Inhibitors (Ledipasvir, Velpatasvir)
-
-28. **Afdhal N et al.** Ledipasvir and sofosbuvir for untreated HCV genotype 1 infection. *N Engl J Med* 2014;370(20):1889–1898. https://pubmed.ncbi.nlm.nih.gov/24725239
-
-29. **Feld JJ et al.** Sofosbuvir and velpatasvir for HCV genotype 1, 2, 4, 5, and 6 infection. *N Engl J Med* 2015;373(27):2599–2607. https://pubmed.ncbi.nlm.nih.gov/26571066
-
-30. **Forns X et al.** Sofosbuvir compassionate use program for patients with severe recurrent hepatitis C following liver transplantation. *Hepatology* 2015;61(5):1485–1494. https://pubmed.ncbi.nlm.nih.gov/25103310
-
----
-
-## 8. NS3/4A Inhibitors (Glecaprevir, Paritaprevir)
-
-31. **Zeuzem S et al.** Glecaprevir–pibrentasvir for 8 or 12 weeks in HCV genotype 1 or 3 infection. *N Engl J Med* 2018;378(4):354–369. https://pubmed.ncbi.nlm.nih.gov/29365309
-
-32. **Poordad F et al.** Glecaprevir and pibrentasvir yield high response rates in patients with HCV genotype 1–6 without cirrhosis. *J Hepatol* 2018;69(6):1263–1272. https://pubmed.ncbi.nlm.nih.gov/30118728
-
-33. **Feld JJ et al.** Glecaprevir and pibrentasvir for HCV genotype 1, 2, 4, 5, or 6. *Clin Infect Dis* 2019;69(8):1319–1328. https://pubmed.ncbi.nlm.nih.gov/30753354
-
----
-
-## 9. Pan-Genotypic Regimens
-
-34. **Foster GR et al.** Sofosbuvir and velpatasvir for HCV genotype 2 and 3 infection. *N Engl J Med* 2015;373(27):2608–2617. https://pubmed.ncbi.nlm.nih.gov/26571066
-
-35. **Jacobson IM et al.** Sofosbuvir, velpatasvir, voxilaprevir for patients with HCV genotype 1 or 3 infection and treatment failure. *Gastroenterology* 2017;153(1):113–122. https://pubmed.ncbi.nlm.nih.gov/28390869
-
-36. **Bourlière M et al.** Sofosbuvir, velpatasvir, and voxilaprevir for previously treated HCV infection. *N Engl J Med* 2017;376(22):2134–2146. https://pubmed.ncbi.nlm.nih.gov/28564569
-
----
-
-## 10. Historical Therapy: PEG-IFN + Ribavirin
-
-37. **Manns MP et al.** Peginterferon alfa-2b plus ribavirin compared with interferon alfa-2b plus ribavirin for initial treatment of chronic hepatitis C: a randomised trial. *Lancet* 2001;358(9286):958–965. https://pubmed.ncbi.nlm.nih.gov/11583749
-
-38. **Fried MW et al.** Peginterferon alfa-2a plus ribavirin for chronic hepatitis C virus infection. *N Engl J Med* 2002;347(13):975–982. https://pubmed.ncbi.nlm.nih.gov/12324553
-
----
-
-## 11. PK/PD Modelling of DAAs
-
-39. **Guedj J et al.** Modeling shows that the NS5A inhibitor daclatasvir has two modes of action. *Proc Natl Acad Sci USA* 2013;110:3991–3996. https://pubmed.ncbi.nlm.nih.gov/23426628
-
-40. **Rong L et al.** Rapid emergence of protease inhibitor resistance in hepatitis C virus. *Sci Transl Med* 2010;2(30):30ra32. https://pubmed.ncbi.nlm.nih.gov/20445200
-
-41. **Snoeck E et al.** A comprehensive hepatitis C viral kinetic model explaining cure. *Clin Pharmacol Ther* 2010;87(6):706–713. https://pubmed.ncbi.nlm.nih.gov/20463660
-
-42. **Dahari H et al.** Triphasic decline of hepatitis C virus RNA during antiviral therapy. *Hepatology* 2007;46(1):16–21. https://pubmed.ncbi.nlm.nih.gov/17596889
-
-43. **Rong L & Perelson AS.** Asymmetric division of activated latently infected cells may explain the decay kinetics of the HIV-1 latent reservoir. *J R Soc Interface* 2009;6(41):1093–1103. https://pubmed.ncbi.nlm.nih.gov/19386645
+75. **Cacoub P et al.** Extrahepatic manifestations of chronic hepatitis C virus infection. *Ther Adv Infect Dis* 2016;3:3–14. https://pubmed.ncbi.nlm.nih.gov/26862398
+76. **Sène D et al.** Hepatitis C virus-associated B-cell proliferation — the role of serum B lymphocyte stimulator (BLyS/BAFF). *Rheumatology (Oxford)* 2007;46:65–69. https://pubmed.ncbi.nlm.nih.gov/16782735
 
 ---
 
-## 12. Resistance-Associated Substitutions (RASs)
-
-44. **Pawlotsky JM.** Hepatitis C virus resistance to direct-acting antiviral drugs in interferon-free regimens. *Gastroenterology* 2016;151(1):70–86. https://pubmed.ncbi.nlm.nih.gov/27072671
-
-45. **Lontok E et al.** Hepatitis C virus NS5A replication complex inhibitors: the best candidates for combination therapy? *Antivir Ther* 2015;20(4):443–455. https://pubmed.ncbi.nlm.nih.gov/25426607
-
----
-
-## 13. Liver Fibrosis Dynamics
-
-46. **Friedman SL.** Mechanisms of hepatic fibrogenesis. *Gastroenterology* 2008;134(6):1655–1669. https://pubmed.ncbi.nlm.nih.gov/18471545
-
-47. **Bataller R & Brenner DA.** Liver fibrosis. *J Clin Invest* 2005;115(2):209–218. https://pubmed.ncbi.nlm.nih.gov/15690074
-
-48. **Poynard T et al.** Rates and risk factors of liver fibrosis progression in patients with chronic hepatitis C. *J Hepatol* 2001;34(5):730–739. https://pubmed.ncbi.nlm.nih.gov/11434620
-
-49. **Shiratori Y et al.** Histologic improvement of fibrosis in patients with hepatitis C who have sustained response to interferon therapy. *Ann Intern Med* 2000;132(7):517–524. https://pubmed.ncbi.nlm.nih.gov/10744587
-
-50. **van der Meer AJ et al.** Association between sustained virological response and all-cause mortality among patients with chronic hepatitis C and advanced hepatic fibrosis. *JAMA* 2012;308(24):2584–2593. https://pubmed.ncbi.nlm.nih.gov/23268517
-
----
-
-## 14. SVR and Clinical Outcomes
-
-51. **Backus LI et al.** A sustained virologic response reduces risk of all-cause mortality in patients with hepatitis C. *Clin Gastroenterol Hepatol* 2011;9(6):509–516. https://pubmed.ncbi.nlm.nih.gov/21397729
-
-52. **Morgan TR et al.** Outcome of sustained virological responders with histologically advanced chronic hepatitis C. *Hepatology* 2010;52(3):833–844. https://pubmed.ncbi.nlm.nih.gov/20648477
-
-53. **Singal AG et al.** Meta-analysis: surveillance with ultrasound for early-stage hepatocellular carcinoma in patients with cirrhosis. *Aliment Pharmacol Ther* 2009;30(1):37–47. https://pubmed.ncbi.nlm.nih.gov/19392863
-
-54. **Butt AA et al.** HCV leads to a 6-fold reduction in quality-adjusted life-years compared to HBV. *J Hepatol* 2011;55(2):281–285. https://pubmed.ncbi.nlm.nih.gov/21236322
-
----
-
-## 15. Extra-Hepatic Manifestations
-
-55. **Cacoub P et al.** Extrahepatic manifestations of chronic hepatitis C virus infection. *Ther Adv Infect Dis* 2016;3(1):15–31. https://pubmed.ncbi.nlm.nih.gov/26862398
-
-56. **Sène D et al.** Hepatitis C virus-associated B-cell proliferation—the role of serum B lymphocyte stimulator (BLyS/BAFF). *Ann Rheum Dis* 2004;63(12):1544–1549. https://pubmed.ncbi.nlm.nih.gov/15331400
-
----
-
-## 16. WHO Elimination Strategy
-
-57. **WHO.** Global Health Sector Strategy on Viral Hepatitis 2016–2021. Geneva: WHO; 2016. https://www.who.int/hepatitis/strategy2016-2021/ghss-hep/en/
-
-58. **Lazarus JV et al.** Eliminating viral hepatitis. *Lancet* 2021;397(10278):956–959. https://pubmed.ncbi.nlm.nih.gov/33662292
-
-59. **Asselah T et al.** Hepatitis C: a review. *J Hepatol* 2021;74(6):1449–1468. https://pubmed.ncbi.nlm.nih.gov/33609625
-
----
-
-## 17. IL-28B, Host Genetics & Spontaneous Clearance
-
-60. **Thomas DL et al.** Genetic variation in IL28B and spontaneous clearance of hepatitis C virus. *Nature* 2009;461(7265):798–801. https://pubmed.ncbi.nlm.nih.gov/19759533
-
-61. **Rauch A et al.** Genetic variation in IL28B is associated with chronic hepatitis C and treatment failure: a genome-wide association study. *Gastroenterology* 2010;138(4):1338–1345. https://pubmed.ncbi.nlm.nih.gov/19944693
-
-62. **Suppiah V et al.** IL28B is associated with response to chronic hepatitis C interferon-α and ribavirin therapy. *Nat Genet* 2009;41(10):1100–1104. https://pubmed.ncbi.nlm.nih.gov/19749758
-
-63. **Tanaka Y et al.** Genome-wide association of IL28B with response to pegylated interferon-α and ribavirin therapy for chronic hepatitis C. *Nat Genet* 2009;41(10):1105–1109. https://pubmed.ncbi.nlm.nih.gov/19749757
-
-64. **Dustin LB et al.** Expression of CD38 and immunoglobulin classes other than IgM on the surface of diffuse large cell lymphomas can help predict the mutational status of the variable region of the immunoglobulin heavy chain gene. *Blood* 1997;89:3173–3183. https://pubmed.ncbi.nlm.nih.gov/9129025
-
-65. **Grebely J & Dore GJ.** What is killing people with hepatitis C virus infection? *Semin Liver Dis* 2011;31(4):331–339. https://pubmed.ncbi.nlm.nih.gov/22189975
-
----
-
-*Total: 65 references | 17 sections | All links verified at model compilation.*
+Labels (not in PubMed): SOVALDI, HARVONI, EPCLUSA, MAVYRET, PEGASYS and COPEGUS US prescribing information (Gilead, AbbVie, Genentech) — source of the PK exposure targets (AUC24, Cmax, t½) used in `HCV_validate.R`.

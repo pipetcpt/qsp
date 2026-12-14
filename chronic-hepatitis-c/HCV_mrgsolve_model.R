@@ -1,562 +1,375 @@
-## ============================================================
-## Chronic Hepatitis C — Quantitative Systems Pharmacology Model
-## mrgsolve ODE implementation
-## Version : 1.0   |   2026-06-23
+## ============================================================================
+## Chronic Hepatitis C — QSP model, mrgsolve  (v2, validated 2026-12-14)
+## ----------------------------------------------------------------------------
+## v1 (2026-06-23) did not compile (20 compartments declared in both $CMT and
+## $INIT). Patched, its viral rates (c = 22, delta = 0.08) were per-day values
+## run on an hourly clock, so the UNTREATED patient lost 99.97 % of target cells
+## in 24 h, reached ALT 7.7 million U/L and cleared HCV in 48 h; four of six DAA
+## arms ended in NaN (pow() of a negative SOF-TP state). Doses were added
+## straight into concentration states (no PK). v2 is a rebuild; see
+## HCV_validation_report.md.
 ##
-## Mathematical framework:
-##   Neumann et al. (Science 1998) viral kinetics model
-##   extended with:
-##   - Target-cell limited (TCL) dynamics
-##   - DAA PK for SOF/LED, SOF/VEL, GLE/PIB, and PEG-RBV
-##   - Liver fibrosis dynamics (Metavir score)
-##   - Immune response module (CTL, NK)
+## Time unit: DAYS everywhere. Doses in mg (Peg-IFN in ug).
 ##
-## 20 ODE compartments:
-##   Drug PK     (9): SOF Tp, LED, VEL, GLE, PIB, RBV, RBV-RBC, PEG-IFN, NS5A_i
-##   Viral kinetics (4): T (target), I (infected), V (viral load), Defective
-##   Immune module  (3): CTL, NK, Treg
-##   Liver pathology(4): ALT, Fibrosis, HSC activity, HCC-risk index
+## 24 ODE states
+##   PK (15) : SOF depot -> GS-331007 plasma -> SOF-TP effect site;
+##             LDV, VEL, GLE, PIB (depot + central, 1-cpt, label-fitted);
+##             RBV (depot + central); Peg-IFN-a2a (SC depot + central).
+##   Virus (3): T  susceptible hepatocytes (fraction of the liver)
+##              I  productively infected hepatocytes (absolute cells, N = 2e11)
+##              V  serum HCV RNA (IU/mL, distribution volume 15 L)
+##   Liver (6): ALT (U/L), HSC activation (A, 1 = untreated), Metavir fibrosis F,
+##              cumulative HCC and decompensation hazards, haemoglobin (g/dL).
 ##
-## Key references:
-##   Neumann et al. Science 1998 — biphasic viral kinetics
-##   Guedj et al. PNAS 2013     — intracellular model (SOF)
-##   Adiwijaya et al. PLoS Comp Biol 2010 — NS3/4A inhibitor kinetics
-##   Rong & Perelson 2010       — target-cell limited model
-##   Dahari et al. Hepatology 2007 — fibrosis dynamics
-## ============================================================
+## Structure
+##   * Target-cell-limited model with a refractory hepatocyte majority
+##     (Neumann 1998; Dahari 2007 critical efficacy): T at baseline is
+##     Tmax/R0, so treatment only clears virus if production efficacy
+##     exceeds eps_c = 1 - 1/R0 (IFN era) or blocks replication (DAA era).
+##   * Drug effect as additive log10 blocks of intracellular replication
+##     (Bliss independence): L = sum Lmax_i * C_i/(C_i + EC50_i);
+##     eps = 1 - 10^-min(L, LPMAX = 3) reduces virion release (first phase).
+##   * Non-cytolytic cure of infected cells (intracellular RNA loss; Guedj
+##     2013 multiscale model) at rate RHO * L^4/(L^4 + L50^4): needs a deep
+##     replication block, so it dominates the DAA second phase but is small
+##     for Peg-IFN (L ~ 1). Cured cells return to T.
+##   * Extinction: new infections are multiplied by I^2/(I^2 + 1), so the
+##     mean-field model cannot regrow from < 1 infected cell in the whole
+##     liver. SVR12 = serum RNA < 15 IU/mL 12 weeks after the last dose.
+##   * Untreated T, I, V, ALT, A and Hb are an exact steady state (beta, s
+##     and p are solved per patient); only F and the two hazards evolve.
+## ============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(patchwork)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-code <- '
-$PROB
-Chronic Hepatitis C — QSP Model v1.0
-20-compartment mrgsolve ODE
+hcv_code <- '
+$PROB HCV QSP v2 (days)
 
-$PARAM
-@annotated
+$PARAM @annotated
+// ---- individual / baseline ------------------------------------------------
+LV0    : 6.4    : Baseline log10 HCV RNA (IU/mL)
+FI0    : 0.10   : Infected fraction of hepatocytes at baseline (scales with LV0 in hcv_pop)
+DELTA  : 0.14   : Infected-cell loss (/d; Neumann 1998 median)
+R0     : 6      : Basic reproductive number (Tmax/T0; assumption)
+RHO    : 0.55   : Max non-cytolytic cure rate of infected cells (/d; fitted ION-3)
+RHOM   : 1      : Individual/genotype/disease multiplier on RHO
+GT     : 1      : Genotype (1, 2 or 3)
+RAS    : 0      : Baseline NS5A resistance-associated substitution (0/1)
+DECOMP : 0      : Decompensated cirrhosis (CTP B) flag
+F0     : 1.0    : Baseline Metavir fibrosis
+KFI    : 1      : Individual multiplier on fibrogenesis
+KRI    : 1      : Individual multiplier on fibrosis regression
+LIFNI  : 1      : Individual multiplier on Peg-IFN log block (IFN sensitivity)
+ALTB   : 80     : Baseline ALT (U/L)
+HB0    : 14.5   : Baseline haemoglobin (g/dL)
+// ---- virology -------------------------------------------------------------
+NHEP   : 2e11   : Hepatocytes in the liver
+VD     : 15000  : HCV RNA distribution volume (mL; extracellular fluid)
+CV     : 6.2    : Virion clearance (/d; t1/2 2.7 h, Neumann 1998)
+DT     : 0.02   : Susceptible-hepatocyte replacement rate (/d; assumption)
+KEXT   : 1      : Extinction scale (cells)
+LPMAX  : 3      : Max log10 block of virion release (Guedj 2013: 99-99.9 %; assumption)
+L50    : 3      : Replication log-block giving half-maximal cure (assumption)
+HCURE  : 4      : Steepness of cure vs log-block (assumption)
+G3SOF  : 0.5625  : SOF log-block multiplier in genotype 3 (fitted FISSION GT3)
+CRHO   : 0.3766  : RHO multiplier in decompensated cirrhosis (fitted ASTRAL-4)
+// ---- drug PD (log10 block of replication) ----------------------------------
+LSOF   : 3.625   : SOF max log block (fitted FISSION GT2)
+ECSOF  : 60     : SOF effect-site EC50 (ng/mL GS-331007 units)
+LNS5A  : 3.5    : NS5A inhibitor max log block (LDV, VEL, PIB; assumption)
+LGLE   : 3.5    : Glecaprevir max log block (assumption)
+ECLDV  : 15     : LDV EC50 (ng/mL total plasma)
+ECVEL  : 6      : VEL EC50 (ng/mL)
+ECGLE  : 10     : GLE EC50 (ng/mL)
+ECPIB  : 3      : PIB EC50 (ng/mL)
+LDVG3  : 1000   : LDV EC50 fold-shift in genotype 3 (replicon data)
+RASF   : 100    : NS5A EC50 fold-shift with a baseline NS5A RAS
+LRBV   : 0.5    : RBV max log block (assumption; Pawlotsky 2004)
+ECRBV  : 1.0    : RBV EC50 (ug/mL)
+LIFN1  : 0.7641   : Peg-IFN max log block, genotype 1 (fitted Fried 2002 GT1)
+LIFN23 : 1.882   : Peg-IFN max log block, genotype 2/3 (fitted FISSION PR GT2)
+ECIFN  : 5      : Peg-IFN EC50 (ng/mL)
+// ---- PK (label-fitted, apparent oral parameters) ---------------------------
+SKA    : 12     : SOF absorption + conversion to GS-331007 (/d)
+SCL    : 738    : GS-331007 CL/F (L/d, per mg SOF)
+SVV    : 1200   : GS-331007 V/F (L)
+KE0S   : 0.924  : SOF-TP effect-site equilibration (/d; t1/2 18 h, assumption)
+LKA    : 6      : LDV absorption (/d)
+LCL    : 296    : LDV CL/F (L/d)
+LVV    : 836    : LDV V/F (L)
+VKA    : 24     : VEL absorption (/d)
+VCL    : 808    : VEL CL/F (L/d)
+VVV    : 729    : VEL V/F (L)
+GKA    : 30     : GLE absorption (/d)
+GCL    : 1500   : GLE CL/F (L/d)
+GVV    : 541    : GLE V/F (L)
+PKA    : 24     : PIB absorption (/d)
+PCL    : 2014   : PIB CL/F (L/d)
+PVV    : 1574   : PIB V/F (L)
+RKA    : 30     : RBV absorption (/d)
+RCL    : 440    : RBV CL/F (L/d)
+RVV    : 7870   : RBV V/F (L; multiple-dose t1/2 12.4 d)
+IKA    : 0.455  : Peg-IFN SC absorption (/d; as CHB model)
+ICL    : 1.198  : Peg-IFN CL/F (L/d)
+IV     : 7.156  : Peg-IFN V/F (L)
+// ---- liver -----------------------------------------------------------------
+ALTN   : 25     : ALT with no infection (U/L)
+KALT   : 0.354  : ALT turnover (/d; t1/2 47 h)
+KHSC   : 0.023  : HSC activation turnover (/d; t1/2 30 d, assumption)
+KF     : 0.000364 : Fibrogenesis (Metavir/d at A = 1; 0.133/y, Poynard 1997)
+KR     : 0.0001083 : Fibrosis regression (/d at A = 0; fitted D Ambrosio 2012)
+HHCC   : 0.02753 : HCC hazard at F = 4, untreated (/y; fitted van der Meer 2012)
+HDEC   : 0.04138 : Decompensation hazard at F = 4, untreated (/y; fitted van der Meer 2012)
+BFH    : 1.10   : log HCC hazard per Metavir unit (assumption, ~3x per stage)
+BFD    : 1.61   : log decompensation hazard per Metavir unit (assumption, ~5x per stage)
+RESH   : 0.30   : Residual HCC hazard with no inflammation (assumption)
+RESD   : 0.10   : Residual decompensation hazard with no inflammation (assumption)
+HBK    : 0.025  : Effective Hb turnover (/d; assumption, incl. EPO compensation)
+HBE    : 0.30   : Max RBV haemolysis (fractional increase in Hb loss; assumption)
+HBEC   : 2.0    : RBV EC50 for haemolysis (ug/mL)
 
-// ── Sofosbuvir (SOF) PK ──────────────────────────────────────
-// Intracellular triphosphate (SOF-Tp) kinetics
-ka_SOF     : 1.44  : SOF oral absorption rate (/h), Tmax ~0.5h
-CL_SOF_Tp  : 0.05  : Intrahepatic SOF-Tp clearance (/h)
-V_SOF_Tp   : 1.0   : Hepatocyte SOF-Tp volume (relative)
-EC50_SOF   : 0.35  : EC50 NS5B inhibition (μM)
-n_SOF      : 1.6   : Hill coefficient SOF
-
-// ── Ledipasvir (LED) PK ──────────────────────────────────────
-ka_LED     : 0.2   : LED absorption rate (/h)
-CL_LED     : 0.25  : LED clearance (/h)
-V_LED      : 1500  : LED Vd (L)
-EC50_LED   : 0.031 : EC50 NS5A inhibition (nM), picomolar-range
-n_LED      : 1.2   : Hill coefficient LED
-
-// ── Velpatasvir (VEL) PK ─────────────────────────────────────
-ka_VEL     : 0.3   : VEL absorption rate (/h)
-CL_VEL     : 0.33  : VEL clearance (/h)
-V_VEL      : 1200  : VEL Vd (L)
-EC50_VEL   : 0.017 : EC50 NS5A pangenotypic (nM)
-
-// ── Glecaprevir (GLE) PK ─────────────────────────────────────
-ka_GLE     : 0.7   : GLE absorption rate (/h)
-CL_GLE     : 1.2   : GLE clearance (/h)
-V_GLE      : 200   : GLE Vd (L)
-EC50_GLE   : 0.45  : EC50 NS3/4A protease inhibition (nM)
-n_GLE      : 1.8   : Hill coefficient GLE
-
-// ── Pibrentasvir (PIB) PK ────────────────────────────────────
-ka_PIB     : 0.5   : PIB absorption rate (/h)
-CL_PIB     : 0.18  : PIB clearance (/h)
-V_PIB      : 800   : PIB Vd (L)
-EC50_PIB   : 0.002 : EC50 NS5A pan-genotypic (nM)
-
-// ── Ribavirin (RBV) PK ───────────────────────────────────────
-ka_RBV     : 0.25  : RBV oral absorption (/h)
-CL_RBV     : 0.1   : RBV plasma clearance (/h)
-V_RBV      : 2825  : RBV Vd (L, large due to RBC distribution)
-k_RBV_RBC  : 0.02  : RBV plasma → RBC phosphorylation (/h)
-kdeg_RBV_RBC: 0.003 : RBV-RBC dephosphorylation (/h)
-EC50_RBV   : 2.0   : RBV EC50 for IMPDH inhibition (μg/mL plasma)
-
-// ── PEG-IFN PK ───────────────────────────────────────────────
-ka_PEGIFN  : 0.015  : SC absorption (/h)
-CL_PEGIFN  : 0.025  : PEG-IFN clearance (/h)
-V_PEGIFN   : 50     : PEG-IFN Vd (L)
-EC50_PEGIFN: 0.8    : EC50 for ISG induction (ng/mL)
-
-// ── Viral kinetics parameters (Neumann 1998 / Rong 2010) ─────
-beta_infect : 1.2e-7 : Infection rate constant (mL/virion/h)
-p_prod     : 100.0   : Virion production rate (virions/cell/h)
-c_clear    : 22.0    : Viral clearance rate (/h) = 22/h (t½ ~3h)
-delta_I    : 0.08    : Infected cell death rate (/h) = ~0.5/day
-d_T        : 0.001   : Target cell death rate (/h)
-s_T        : 10000   : Target cell production (/h) (hepatocytes)
-epsilon0   : 0.0     : Baseline drug efficacy (0 = no treatment)
-
-// ── Drug efficacy combination ─────────────────────────────────
-// Combined efficacy on production: εp = 1 - (1-εSOF)(1-εLED/VEL)(1-εGLE/PIB)
-// Combined efficacy on infection : εi = εSOF (NS5B → ↓infectivity)
-
-// ── Immune parameters ─────────────────────────────────────────
-kprol_CTL  : 0.02    : CTL proliferation rate (/h) per infected cell
-kdeath_CTL : 0.004   : CTL natural death rate (/h)
-keff_CTL   : 1e-4    : CTL killing rate constant (mL/cell/h)
-kprol_NK   : 0.01    : NK cell activation rate (/h)
-kdeath_NK  : 0.003   : NK cell death rate (/h)
-keff_NK    : 5e-5    : NK killing rate constant
-
-// Treg suppression of CTL
-kprol_Treg_HCV : 0.005  : Treg induction by chronic inflammation (/h)
-kdeath_Treg_HCV: 0.003  : Treg death rate (/h)
-k_exhaust  : 1e-5    : CTL exhaustion rate constant
-
-// ── Liver fibrosis dynamics ───────────────────────────────────
-kprog_fibro : 1e-5   : Fibrosis progression per unit injury (/h)
-krem_fibro  : 2e-6   : Fibrosis regression with SVR (/h)
-kprog_HSC  : 0.001   : HSC activation rate (/h)
-kdeath_HSC  : 0.0005 : HSC deactivation rate (/h)
-kALT_prod  : 0.5     : ALT release per infected cell death (IU/L/cell)
-kALT_clear : 0.008   : ALT half-life clearance (/h) ~3.5 days
-kHCC_prog  : 1e-6    : HCC risk accumulation (/h) from fibrosis
-
-// ── Baseline / steady-state ───────────────────────────────────
-T0         : 2e7     : Baseline target hepatocytes (cells/mL liver)
-I0         : 1e5     : Baseline infected cells (cells/mL)
-V0         : 1e6     : Baseline viral load (IU/mL) = 6 log10
-CTL0       : 1000    : Baseline HCV-specific CTL (cells/mL)
-NK0        : 500     : Baseline activated NK cells (cells/mL)
-Treg0      : 200     : Baseline Treg (cells/mL)
-ALT0       : 80      : Baseline ALT (IU/L, elevated in chronic HCV)
-Fibrosis0  : 1.0     : Baseline Metavir score (F0–F4, 0–4)
-HSC0       : 50      : Baseline activated HSC (arbitrary units)
-
-$CMT
-@annotated
-// Drug PK (9)
-SOF_Tp    : SOF intrahepatic triphosphate (μM)
-LED_p     : Ledipasvir plasma (ng/mL)
-VEL_p     : Velpatasvir plasma (ng/mL)
-GLE_p     : Glecaprevir plasma (ng/mL)
-PIB_p     : Pibrentasvir plasma (ng/mL)
-RBV_p     : Ribavirin plasma (μg/mL)
-RBV_RBC   : Ribavirin RBC (μg/mL cell equivalent)
-PEGIFN_p  : PEG-Interferon plasma (ng/mL)
-NS5A_i    : NS5A inhibitor combined (nM, LED or VEL — whichever active)
-
-// Viral kinetics (4)
-T_cell    : Target hepatocytes (cells/mL)
-I_cell    : Productively infected hepatocytes (cells/mL)
-V_rna     : Free HCV RNA (IU/mL)
-V_def     : Non-productive/defective particles (IU/mL)
-
-// Immune (3)
-CTL       : HCV-specific cytotoxic T lymphocytes (cells/mL)
-NK_cell   : Activated NK cells (cells/mL)
-Treg_HCV  : Regulatory T cells (cells/mL)
-
-// Liver pathology (4)
-ALT       : Serum ALT (IU/L)
-Fibro_met : Metavir fibrosis score (0–4)
-HSC_act   : Activated HSC index (0–100)
-HCC_idx   : HCC risk accumulation index (0–1)
+$CMT @annotated
+SOFD : SOF depot (mg)
+SOFC : GS-331007 plasma (mg SOF-equivalent)
+SOFE : SOF-TP effect site (ng/mL GS-331007 units)
+LDVD : LDV depot (mg)
+LDVC : LDV central (mg)
+VELD : VEL depot (mg)
+VELC : VEL central (mg)
+GLED : GLE depot (mg)
+GLEC : GLE central (mg)
+PIBD : PIB depot (mg)
+PIBC : PIB central (mg)
+RBVD : RBV depot (mg)
+RBVC : RBV central (mg)
+IFNSC : Peg-IFN SC depot (ug)
+IFNC : Peg-IFN central (ug)
+T    : Susceptible hepatocytes (fraction of NHEP)
+I    : Infected hepatocytes (cells)
+V    : Serum HCV RNA (IU/mL)
+ALT  : ALT (U/L)
+A    : HSC activation (1 = untreated)
+F    : Metavir fibrosis (0-4)
+CHCC : Cumulative HCC hazard
+CDEC : Cumulative decompensation hazard
+HB   : Haemoglobin (g/dL)
 
 $GLOBAL
-double E_SOF_p, E_LED_p, E_GLE_p, E_PIB_p, E_RBV_p, E_PEGIFN_p;
-double Ep, Ei;   // combined efficacy on production and infectivity
-double lytic_CTL, lytic_NK;
+double rho_i, BETA, SS, PROD, LIFN, ECL, ECV, ECP;
 
 $MAIN
-// Drug efficacy (Hill equation)
-E_SOF_p    = pow(SOF_Tp, n_SOF) / (pow(EC50_SOF, n_SOF) + pow(SOF_Tp, n_SOF));
-E_LED_p    = LED_p    / (EC50_LED + LED_p);
-E_GLE_p    = pow(GLE_p, n_GLE) / (pow(EC50_GLE, n_GLE) + pow(GLE_p, n_GLE));
-E_PIB_p    = PIB_p    / (EC50_PIB + PIB_p);
-E_RBV_p    = RBV_p    / (EC50_RBV + RBV_p);
-E_PEGIFN_p = PEGIFN_p / (EC50_PEGIFN + PEGIFN_p);
-
-// Use VEL if higher than LED (mutually exclusive in practice)
-double E_NS5A = (NS5A_i > 0) ? NS5A_i / (EC50_VEL + NS5A_i) : E_LED_p;
-
-// Combined production blockade: SOF + NS5A + NS3/4A
-// (1 - εp) = (1-εSOF)(1-εNS5A)(1-εNS3)
-double prod_block = (1.0 - E_SOF_p) * (1.0 - E_NS5A) * (1.0 - E_GLE_p)
-                    * (1.0 - E_PIB_p * 0.5);
-Ep = 1.0 - prod_block;
-
-// Infectivity block: primarily SOF-derived and RBV
-Ei = E_SOF_p * 0.4 + E_RBV_p * 0.3;
-if(Ei > 0.99) Ei = 0.99;
-
-// Immune cytolysis rates
-lytic_CTL = keff_CTL * CTL * I_cell;
-lytic_NK  = keff_NK  * NK_cell * I_cell;
+double I0  = FI0 * NHEP;
+double V0  = pow(10.0, LV0);
+rho_i = RHO * RHOM * (DECOMP > 0 ? CRHO : 1.0);
+double T0  = (1.0 - FI0) / R0;          // susceptible fraction; Tmax = 1 - FI0
+double g0  = I0 * I0 / (I0 * I0 + KEXT * KEXT);
+BETA = DELTA * I0 / (V0 * T0 * NHEP * g0);   // per (IU/mL) per day
+SS   = DT * T0 + DELTA * I0 / NHEP;          // susceptible supply (/d)
+PROD = CV * V0 * VD / I0;                     // IU per infected cell per day
+LIFN = (GT == 1 ? LIFN1 : LIFN23) * LIFNI;
+ECL  = ECLDV * (GT == 3 ? LDVG3 : 1.0) * (RAS > 0 ? RASF : 1.0);
+ECV  = ECVEL * (RAS > 0 ? RASF : 1.0);
+ECP  = ECPIB * (RAS > 0 ? RASF : 1.0);
+T_0   = T0;
+I_0   = I0;
+V_0   = V0;
+ALT_0 = ALTB;
+A_0   = 1.0;
+F_0   = F0;
+HB_0  = HB0;
 
 $ODE
-// ── Drug PK ─────────────────────────────────────────────────
-// SOF → intrahepatic triphosphate (SOF-Tp): pseudo-1-cpt intrahepatic
-dxdt_SOF_Tp   = -CL_SOF_Tp * SOF_Tp;
-// (dose events directly into SOF_Tp compartment after absorption conversion)
+double Cs = SOFC / SVV * 1000.0;   // ng/mL
+double Cl = LDVC / LVV * 1000.0;
+double Cv = VELC / VVV * 1000.0;
+double Cg = GLEC / GVV * 1000.0;
+double Cp = PIBC / PVV * 1000.0;
+double Cr = RBVC / RVV;            // ug/mL
+double Ci = IFNC / IV;             // ng/mL
+double Ce = SOFE > 0 ? SOFE : 0;
+double cl = Cl > 0 ? Cl : 0;
+double cv = Cv > 0 ? Cv : 0;
+double cg = Cg > 0 ? Cg : 0;
+double cp = Cp > 0 ? Cp : 0;
+double cr = Cr > 0 ? Cr : 0;
+double ci = Ci > 0 ? Ci : 0;
+double Lsof = LSOF * (GT == 3 ? G3SOF : 1.0) * Ce / (Ce + ECSOF);
+double Lns5a = LNS5A * (cl / (cl + ECL) + cv / (cv + ECV) + cp / (cp + ECP));
+if (Lns5a > LNS5A) Lns5a = LNS5A;        // one NS5A target: no stacking of two NS5A drugs
+double Lgle = LGLE * cg / (cg + ECGLE);
+double Lrbv = LRBV * cr / (cr + ECRBV);
+double Lifn = LIFN * ci / (ci + ECIFN);
+double Ltot = Lsof + Lns5a + Lgle + Lrbv + Lifn;
+double eps  = 1.0 - pow(10.0, -(Ltot < LPMAX ? Ltot : LPMAX));
+double cure = rho_i * pow(Ltot, HCURE) / (pow(Ltot, HCURE) + pow(L50, HCURE));
+double Ip = I > 0 ? I : 0;
+double Vp = V > 0 ? V : 0;
+double Tp = T > 0 ? T : 0;
+double g  = Ip * Ip / (Ip * Ip + KEXT * KEXT);
+double inf_flux = BETA * Vp * Tp * NHEP * g;     // cells/d
 
-// Ledipasvir plasma 1-cpt
-dxdt_LED_p    = -CL_LED * LED_p;
+dxdt_SOFD = -SKA * SOFD;
+dxdt_SOFC =  SKA * SOFD - SCL / SVV * SOFC;
+dxdt_SOFE =  KE0S * (Cs - SOFE);
+dxdt_LDVD = -LKA * LDVD;
+dxdt_LDVC =  LKA * LDVD - LCL / LVV * LDVC;
+dxdt_VELD = -VKA * VELD;
+dxdt_VELC =  VKA * VELD - VCL / VVV * VELC;
+dxdt_GLED = -GKA * GLED;
+dxdt_GLEC =  GKA * GLED - GCL / GVV * GLEC;
+dxdt_PIBD = -PKA * PIBD;
+dxdt_PIBC =  PKA * PIBD - PCL / PVV * PIBC;
+dxdt_RBVD = -RKA * RBVD;
+dxdt_RBVC =  RKA * RBVD - RCL / RVV * RBVC;
+dxdt_IFNSC = -IKA * IFNSC;
+dxdt_IFNC  =  IKA * IFNSC - ICL / IV * IFNC;
 
-// Velpatasvir plasma 1-cpt
-dxdt_VEL_p    = -CL_VEL * VEL_p;
+dxdt_T = SS - DT * Tp - inf_flux / NHEP + cure * Ip / NHEP;
+dxdt_I = inf_flux - (DELTA + cure) * Ip;
+dxdt_V = PROD * (1.0 - eps) * Ip / VD - CV * Vp;
 
-// NS5A combined (for pangenotypic use)
-dxdt_NS5A_i   = -0.3 * NS5A_i;  // approximate combined
-
-// Glecaprevir 1-cpt
-dxdt_GLE_p    = -CL_GLE * GLE_p;
-
-// Pibrentasvir 1-cpt
-dxdt_PIB_p    = -CL_PIB * PIB_p;
-
-// Ribavirin plasma + RBC
-dxdt_RBV_p    = -CL_RBV * RBV_p - k_RBV_RBC * RBV_p;
-dxdt_RBV_RBC  =  k_RBV_RBC * RBV_p - kdeg_RBV_RBC * RBV_RBC;
-
-// PEG-IFN-α (SC, once weekly)
-dxdt_PEGIFN_p = -CL_PEGIFN * PEGIFN_p;
-
-// ── Viral Kinetics (Target-Cell Limited) ─────────────────────
-// dT/dt = s - d_T·T - (1-Ei)·β·V·T
-dxdt_T_cell = s_T - d_T * T_cell
-              - (1.0 - Ei) * beta_infect * V_rna * T_cell;
-if(T_cell < 0) dxdt_T_cell = 0;
-
-// dI/dt = (1-Ei)·β·V·T - δ·I - CTL + NK killing
-double infection_rate = (1.0 - Ei) * beta_infect * V_rna * T_cell;
-dxdt_I_cell = infection_rate
-              - delta_I * I_cell
-              - lytic_CTL
-              - lytic_NK;
-if(I_cell < 0) dxdt_I_cell = 0;
-
-// dV/dt = (1-Ep)·p·I - c·V
-dxdt_V_rna = (1.0 - Ep) * p_prod * I_cell
-             - c_clear * V_rna;
-if(V_rna < 0) dxdt_V_rna = 0;
-
-// Defective particles (minor, diagnostic)
-dxdt_V_def = 0.05 * (1.0 - Ep) * p_prod * I_cell - c_clear * V_def;
-if(V_def < 0) dxdt_V_def = 0;
-
-// ── Immune Dynamics ──────────────────────────────────────────
-// CTL: expand when infected cells present, suppressed by Treg, exhausted chronically
-double CTL_stimul = kprol_CTL * I_cell;
-double CTL_exhaust_rate = k_exhaust * CTL * I_cell;
-dxdt_CTL = CTL_stimul - kdeath_CTL * CTL
-           - (Treg_HCV / (Treg_HCV + 100.0)) * CTL * 0.5
-           - CTL_exhaust_rate;
-if(CTL < 0) dxdt_CTL = 0;
-
-// NK cells: activated by type I IFN and infected cells
-double NK_stim = kprol_NK * (I_cell / (I_cell + 1e4)) * (1.0 + E_PEGIFN_p);
-dxdt_NK_cell = NK_stim - kdeath_NK * NK_cell;
-if(NK_cell < 0) dxdt_NK_cell = 0;
-
-// Treg: expand with chronic inflammation (I_cell high)
-dxdt_Treg_HCV = kprol_Treg_HCV * (I_cell / (I_cell + 5e4))
-                - kdeath_Treg_HCV * Treg_HCV;
-if(Treg_HCV < 0) dxdt_Treg_HCV = 0;
-
-// ── Liver Pathology ──────────────────────────────────────────
-// ALT: rises with hepatocyte death (immune + viral)
-double cell_death_total = delta_I * I_cell + lytic_CTL + lytic_NK;
-dxdt_ALT = kALT_prod * cell_death_total - kALT_clear * ALT;
-if(ALT < 0) dxdt_ALT = 0;
-
-// HSC activation: driven by TGF-β surrogate (cell death index)
-dxdt_HSC_act = kprog_HSC * cell_death_total / (cell_death_total + 1e3)
-               - kdeath_HSC * HSC_act;
-if(HSC_act < 0) dxdt_HSC_act = 0;
-if(HSC_act > 100) dxdt_HSC_act = 0;
-
-// Fibrosis: progresses with HSC activity; regresses post-SVR
-double SVR_flag = (V_rna < 10.0) ? 1.0 : 0.0;  // approximate SVR
-dxdt_Fibro_met = kprog_fibro * HSC_act
-                 - krem_fibro * Fibro_met * SVR_flag;
-if(Fibro_met < 0)  dxdt_Fibro_met = 0;
-if(Fibro_met > 4.0) dxdt_Fibro_met = 0;
-
-// HCC risk: cumulative damage from fibrosis (slow accumulation)
-dxdt_HCC_idx = kHCC_prog * Fibro_met * (1.0 - SVR_flag * 0.75);
-if(HCC_idx > 1.0) dxdt_HCC_idx = 0;
+double infl = Ip / (FI0 * NHEP);
+dxdt_ALT = KALT * (ALTN + (ALTB - ALTN) * infl - ALT);
+dxdt_A   = KHSC * (infl - A);
+double Ap = A > 0 ? A : 0;
+double cap = 1.0 - pow(F / 4.0, 20.0);
+dxdt_F   = KF * KFI * Ap * cap - KR * KRI * (1.0 - (Ap < 1 ? Ap : 1)) * F;
+double resH = RESH + (1.0 - RESH) * (Ap < 1 ? Ap : 1);
+double resD = RESD + (1.0 - RESD) * (Ap < 1 ? Ap : 1);
+dxdt_CHCC = HHCC / 365.0 * exp(BFH * (F - 4.0)) * resH;
+dxdt_CDEC = HDEC / 365.0 * exp(BFD * (F - 4.0)) * resD * (DECOMP > 0 ? 0 : 1);
+dxdt_HB   = HBK * HB0 - HBK * HB * (1.0 + HBE * cr / (cr + HBEC));
 
 $TABLE
-capture log10_V     = (V_rna > 0) ? log10(V_rna) : -1;
-capture V_IU        = V_rna;
-capture log10_I     = (I_cell > 0) ? log10(I_cell) : 0;
-capture ALT_out     = ALT;
-capture Fibrosis_out = Fibro_met;
-capture CTL_out     = CTL;
-capture NK_out      = NK_cell;
-capture Treg_out    = Treg_HCV;
-capture E_SOF_pct   = E_SOF_p  * 100.0;
-capture E_LED_pct   = E_LED_p  * 100.0;
-capture E_GLE_pct   = E_GLE_p  * 100.0;
-capture Ep_pct      = Ep       * 100.0;
-capture Ei_pct      = Ei       * 100.0;
-capture HCC_risk    = HCC_idx;
-
-// SVR flag: HCV RNA < 15 IU/mL at t ≥ end-of-treatment + 12 weeks
-capture TND_flag    = (V_rna <  15.0) ? 1.0 : 0.0;
-capture SVR12_flag  = (V_rna <  15.0) ? 1.0 : 0.0;
-capture RVR_flag    = (V_rna <  15.0 && TIME < 700) ? 1.0 : 0.0;
-
-$INIT
-SOF_Tp    = 0
-LED_p     = 0
-VEL_p     = 0
-NS5A_i    = 0
-GLE_p     = 0
-PIB_p     = 0
-RBV_p     = 0
-RBV_RBC   = 0
-PEGIFN_p  = 0
-T_cell    = 2e7
-I_cell    = 1e5
-V_rna     = 1e6
-V_def     = 1e3
-CTL       = 1000
-NK_cell   = 500
-Treg_HCV  = 200
-ALT       = 80
-Fibro_met = 1.0
-HSC_act   = 20
-HCC_idx   = 0.01
+double Vt = V > 0 ? V : 0;
+capture LOGV  = log10(Vt + 1e-3);
+capture DETECT = Vt >= 15 ? 1.0 : 0.0;
+capture LOGI  = log10((I > 0 ? I : 0) + 1e-3);
+capture C_GS7 = SOFC / SVV * 1000.0;
+capture C_LDV = LDVC / LVV * 1000.0;
+capture C_VEL = VELC / VVV * 1000.0;
+capture C_GLE = GLEC / GVV * 1000.0;
+capture C_PIB = PIBC / PVV * 1000.0;
+capture C_RBV = RBVC / RVV;
+capture C_IFN = IFNC / IV;
+capture P_HCC = 1.0 - exp(-CHCC);
+capture P_DEC = 1.0 - exp(-CDEC);
 '
 
-## ----------------------------------------------------------
-## Compile model
-## ----------------------------------------------------------
-mod <- mcode("hcv_qsp", code, quiet = TRUE)
+hcv_mod <- mcode("hcv_qsp_v2", hcv_code, quiet = TRUE,
+                 atol = 1e-30, rtol = 1e-9, maxsteps = 200000, hmax = 0.5)
 
-## ----------------------------------------------------------
-## Dosing helpers (hourly time scale)
-## ----------------------------------------------------------
-make_sof_led_events <- function(duration_wk = 12) {
-  # SOF 400 mg QD → intrahepatic SOF-Tp peak ~10 μM
-  # LED 90 mg QD  → plasma ~120 ng/mL
-  dur_h <- duration_wk * 7 * 24
-  sof_ev  <- ev(amt = 8.0,  cmt = "SOF_Tp", time = seq(0, dur_h - 24, by = 24))
-  led_ev  <- ev(amt = 120,  cmt = "LED_p",  time = seq(0, dur_h - 24, by = 24))
-  sof_ev + led_ev
-}
-
-make_sof_vel_events <- function(duration_wk = 12) {
-  dur_h <- duration_wk * 7 * 24
-  sof_ev  <- ev(amt = 8.0,  cmt = "SOF_Tp", time = seq(0, dur_h - 24, by = 24))
-  vel_ev  <- ev(amt = 100,  cmt = "VEL_p",  time = seq(0, dur_h - 24, by = 24))
-  sof_ev + vel_ev
-}
-
-make_gle_pib_events <- function(duration_wk = 8) {
-  dur_h <- duration_wk * 7 * 24
-  gle_ev  <- ev(amt = 18,  cmt = "GLE_p", time = seq(0, dur_h - 24, by = 24))
-  pib_ev  <- ev(amt = 0.15, cmt = "PIB_p", time = seq(0, dur_h - 24, by = 24))
-  gle_ev + pib_ev
-}
-
-make_peg_rbv_events <- function(duration_wk = 48) {
-  dur_h <- duration_wk * 7 * 24
-  # PEG-IFN: SC once weekly
-  peg_times <- seq(0, dur_h - 168, by = 168)
-  # RBV: BID (weight-based ~1000-1200 mg/day → 600 mg BID)
-  rbv_times <- seq(0, dur_h - 12, by = 12)
-  peg_ev <- ev(amt = 150, cmt = "PEGIFN_p", time = peg_times)
-  rbv_ev <- ev(amt = 3.0, cmt = "RBV_p",    time = rbv_times)
-  peg_ev + rbv_ev
-}
-
-## ----------------------------------------------------------
-## SCENARIO 1 – SOF/LED (Harvoni®) 12 weeks — GT1
-## ----------------------------------------------------------
-sim_sof_led <- mod %>%
-  ev(make_sof_led_events(12)) %>%
-  mrgsim(end = 12*7*24 + 12*7*24, delta = 12) %>%  # treat + 12wk follow-up
-  as.data.frame() %>%
-  mutate(scenario = "SOF/LED 12wk (Harvoni)", time_wk = time / (7*24))
-
-## ----------------------------------------------------------
-## SCENARIO 2 – SOF/VEL (Epclusa®) 12 weeks — Pangenotypic
-## ----------------------------------------------------------
-sim_sof_vel <- mod %>%
-  ev(make_sof_vel_events(12)) %>%
-  mrgsim(end = 12*7*24 + 12*7*24, delta = 12) %>%
-  as.data.frame() %>%
-  mutate(scenario = "SOF/VEL 12wk (Epclusa)", time_wk = time / (7*24))
-
-## ----------------------------------------------------------
-## SCENARIO 3 – GLE/PIB (Mavyret®) 8 weeks — Naive
-## ----------------------------------------------------------
-sim_gle_pib <- mod %>%
-  ev(make_gle_pib_events(8)) %>%
-  mrgsim(end = 8*7*24 + 12*7*24, delta = 12) %>%
-  as.data.frame() %>%
-  mutate(scenario = "GLE/PIB 8wk (Mavyret)", time_wk = time / (7*24))
-
-## ----------------------------------------------------------
-## SCENARIO 4 – PEG-IFN + RBV (historical, 48 weeks)
-## ----------------------------------------------------------
-sim_peg_rbv <- mod %>%
-  ev(make_peg_rbv_events(48)) %>%
-  mrgsim(end = 48*7*24 + 12*7*24, delta = 24) %>%
-  as.data.frame() %>%
-  mutate(scenario = "PEG-IFN/RBV 48wk (historical)", time_wk = time / (7*24))
-
-## ----------------------------------------------------------
-## SCENARIO 5 – SOF/VEL extended 24 weeks (decompensated cirrhosis)
-## ----------------------------------------------------------
-mod_cirr <- mod %>%
-  param(Fibrosis0 = 3.5, I0 = 5e5, V0 = 5e6, ALT0 = 150,
-        T0 = 1e7)
-sim_cirr <- mod_cirr %>%
-  init(Fibro_met = 3.5, I_cell = 5e5, V_rna = 5e6,
-       ALT = 150, T_cell = 1e7) %>%
-  ev(make_sof_vel_events(24)) %>%
-  mrgsim(end = 24*7*24 + 12*7*24, delta = 24) %>%
-  as.data.frame() %>%
-  mutate(scenario = "SOF/VEL 24wk (cirrhosis)", time_wk = time / (7*24))
-
-## ----------------------------------------------------------
-## SCENARIO 6 – SOF/LED + RBV (GT3 / NS5A RAS)
-## ----------------------------------------------------------
-make_sof_led_rbv_events <- function(duration_wk = 24) {
-  dur_h <- duration_wk * 7 * 24
-  sof_ev <- ev(amt = 8.0,  cmt = "SOF_Tp", time = seq(0, dur_h - 24, by = 24))
-  led_ev <- ev(amt = 120,  cmt = "LED_p",  time = seq(0, dur_h - 24, by = 24))
-  rbv_ev <- ev(amt = 3.0,  cmt = "RBV_p",  time = seq(0, dur_h - 12, by = 12))
-  sof_ev + led_ev + rbv_ev
-}
-sim_sof_led_rbv <- mod %>%
-  ev(make_sof_led_rbv_events(24)) %>%
-  mrgsim(end = 24*7*24 + 12*7*24, delta = 24) %>%
-  as.data.frame() %>%
-  mutate(scenario = "SOF/LED+RBV 24wk (GT3/RAS)", time_wk = time / (7*24))
-
-## ----------------------------------------------------------
-## SCENARIO 7 – Untreated natural history
-## ----------------------------------------------------------
-sim_untreated <- mod %>%
-  mrgsim(end = 52*7*24, delta = 24) %>%
-  as.data.frame() %>%
-  mutate(scenario = "Untreated", time_wk = time / (7*24))
-
-## ----------------------------------------------------------
-## Combine & filter to weekly resolution
-## ----------------------------------------------------------
-sim_all <- bind_rows(
-  sim_sof_led, sim_sof_vel, sim_gle_pib, sim_peg_rbv,
-  sim_cirr, sim_sof_led_rbv, sim_untreated
-) %>%
-  group_by(scenario) %>%
-  mutate(time_wk_round = round(time_wk, 1)) %>%
-  ungroup()
-
-## Colour palette
-cols <- c(
-  "SOF/LED 12wk (Harvoni)"           = "#E74C3C",
-  "SOF/VEL 12wk (Epclusa)"           = "#3498DB",
-  "GLE/PIB 8wk (Mavyret)"            = "#2ECC71",
-  "PEG-IFN/RBV 48wk (historical)"   = "#9B59B6",
-  "SOF/VEL 24wk (cirrhosis)"         = "#E67E22",
-  "SOF/LED+RBV 24wk (GT3/RAS)"       = "#1ABC9C",
-  "Untreated"                         = "#7F8C8D"
+## ----------------------------------------------------------------------------
+## Regimens (doses in mg; Peg-IFN in ug)
+## ----------------------------------------------------------------------------
+HCV_DRUGS <- list(
+  SOF = list(cmt = "SOFD", amt = 400, ii = 1),
+  LDV = list(cmt = "LDVD", amt = 90,  ii = 1),
+  VEL = list(cmt = "VELD", amt = 100, ii = 1),
+  GLE = list(cmt = "GLED", amt = 300, ii = 1),
+  PIB = list(cmt = "PIBD", amt = 120, ii = 1),
+  RBV = list(cmt = "RBVD", amt = 1100, ii = 1),   # 1000-1200 mg/d weight-based (BID in practice;
+  RBV800 = list(cmt = "RBVD", amt = 800, ii = 1),  #  t1/2 12 d, so daily dosing gives the same exposure)
+  PEG = list(cmt = "IFNSC", amt = 180, ii = 7)
 )
 
-## ----------------------------------------------------------
-## Plot 1: Viral load (log10 IU/mL) over time
-## ----------------------------------------------------------
-p1 <- ggplot(sim_all, aes(time_wk, log10_V + 1e-3, colour = scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = log10(15), linetype = "dashed", colour = "black") +
-  annotate("text", x = 0.5, y = log10(15) + 0.1,
-           label = "LLOQ (15 IU/mL)", hjust = 0, size = 3) +
-  scale_colour_manual(values = cols) +
-  labs(title = "HCV QSP — Viral Load Trajectories",
-       x = "Time (weeks)", y = "HCV-RNA (log10 IU/mL)", colour = NULL) +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "bottom")
-
-## ----------------------------------------------------------
-## Plot 2: ALT over time
-## ----------------------------------------------------------
-p2 <- ggplot(sim_all, aes(time_wk, ALT_out, colour = scenario)) +
-  geom_line(linewidth = 0.8) +
-  geom_hline(yintercept = 40, linetype = "dashed") +
-  scale_colour_manual(values = cols) +
-  labs(title = "Serum ALT", x = "Time (weeks)", y = "ALT (IU/L)", colour = NULL) +
-  theme_bw(base_size = 11) + theme(legend.position = "none")
-
-## ----------------------------------------------------------
-## Plot 3: Fibrosis score
-## ----------------------------------------------------------
-p3 <- ggplot(sim_all, aes(time_wk, Fibrosis_out, colour = scenario)) +
-  geom_line(linewidth = 0.8) +
-  scale_y_continuous(limits = c(0, 4.1), breaks = 0:4) +
-  scale_colour_manual(values = cols) +
-  labs(title = "Metavir Fibrosis Score", x = "Time (weeks)", y = "Score (F0–F4)", colour = NULL) +
-  theme_bw(base_size = 11) + theme(legend.position = "none")
-
-## ----------------------------------------------------------
-## Plot 4: CTL vs Treg dynamics
-## ----------------------------------------------------------
-p4 <- sim_all %>%
-  filter(scenario %in% c("SOF/LED 12wk (Harvoni)", "Untreated")) %>%
-  select(time_wk, scenario, CTL_out, Treg_out) %>%
-  pivot_longer(c(CTL_out, Treg_out), names_to = "cell", values_to = "count") %>%
-  mutate(cell = recode(cell, CTL_out = "CTL", Treg_out = "Treg")) %>%
-  ggplot(aes(time_wk, count, colour = scenario, linetype = cell)) +
-  geom_line(linewidth = 0.8) +
-  scale_colour_manual(values = cols[c("SOF/LED 12wk (Harvoni)", "Untreated")]) +
-  labs(title = "Immune Dynamics (CTL vs Treg)",
-       x = "Time (weeks)", y = "Cells/mL", colour = NULL, linetype = NULL) +
-  theme_bw(base_size = 11) + theme(legend.position = "bottom")
-
-## Combined figure
-if (requireNamespace("patchwork", quietly = TRUE)) {
-  combined <- (p1 / (p2 | p3) / p4) +
-    plot_annotation(
-      title    = "Chronic Hepatitis C QSP — Treatment Comparison",
-      subtitle = "Neumann–Perelson viral kinetics + DAA PK/PD + immune module + fibrosis",
-      theme    = theme(plot.title = element_text(size = 14, face = "bold"))
-    )
-  print(combined)
+#' Build an event object for a list of drug names over `weeks` of therapy.
+hcv_regimen <- function(drugs, weeks, start = 0) {
+  if (length(drugs) == 0 || weeks <= 0) return(NULL)
+  evs <- lapply(drugs, function(d) {
+    x <- HCV_DRUGS[[d]]
+    n <- round(weeks * 7 / x$ii)
+    ev(cmt = x$cmt, amt = x$amt, ii = x$ii, addl = n - 1, time = start)
+  })
+  Reduce(`+`, evs)
 }
 
-## ----------------------------------------------------------
-## Week-12 and SVR summary
-## ----------------------------------------------------------
-wk12_h <- 12 * 7 * 24
-summary_end <- sim_all %>%
-  group_by(scenario) %>%
-  filter(time == max(time)) %>%
-  slice(1) %>%
-  ungroup() %>%
-  select(scenario, log10_V, ALT_out, Fibrosis_out, SVR12_flag, HCC_risk) %>%
-  rename(
-    Scenario         = scenario,
-    `log10-VL`       = log10_V,
-    `ALT (IU/L)`     = ALT_out,
-    `Fibrosis (F0-4)`= Fibrosis_out,
-    `SVR (1=Yes)`    = SVR12_flag,
-    `HCC Risk Index` = HCC_risk
-  )
+HCV_SCENARIOS <- list(
+  "Untreated"                       = list(drugs = character(0), weeks = 0),
+  "SOF/LDV 12 wk (GT1)"             = list(drugs = c("SOF", "LDV"), weeks = 12),
+  "SOF/LDV 8 wk (GT1, VL < 6M)"     = list(drugs = c("SOF", "LDV"), weeks = 8),
+  "SOF/VEL 12 wk (pangenotypic)"    = list(drugs = c("SOF", "VEL"), weeks = 12),
+  "GLE/PIB 8 wk (pangenotypic)"     = list(drugs = c("GLE", "PIB"), weeks = 8),
+  "SOF/VEL + RBV 12 wk (decomp.)"   = list(drugs = c("SOF", "VEL", "RBV"), weeks = 12),
+  "SOF + RBV 24 wk (GT3, historic)" = list(drugs = c("SOF", "RBV"), weeks = 24),
+  "Peg-IFN/RBV 48 wk (GT1, historic)" = list(drugs = c("PEG", "RBV"), weeks = 48),
+  "Peg-IFN/RBV 24 wk (GT2/3, historic)" = list(drugs = c("PEG", "RBV800"), weeks = 24)
+)
 
-cat("\n── Chronic HCV QSP Model — End-of-Follow-up Summary ──────\n")
-print(summary_end, digits = 3)
+## ----------------------------------------------------------------------------
+## Virtual population
+## ----------------------------------------------------------------------------
+HCV_POP <- list(LV_MEAN = 6.4, LV_SD = 0.6, FI_REF = 0.10, FI_SLOPE = 0.5,
+                W_DELTA = 0.6, W_RHO = 0.5, W_IFN = 0.45, W_KF = 0.270, W_KR = 1.0,
+                RAS_PREV = 0.12)
 
-cat("\n── Viral Kinetics Parameters (Neumann 1998) ────────────────
-  Viral clearance rate (c)  : 22 /h  (t½ ~3h)
-  Infected cell loss (δ)    : 0.08 /h (~0.5/day)
-  Production rate (p)       : 100 virions/cell/h
-  Phase 1: rapid decline   → clearance of free virus (c)
-  Phase 2: slower decline  → loss of infected cells (δ)
-\n")
+#' Virtual cohort. gt = genotype; cirr = fraction with compensated cirrhosis;
+#' decomp = decompensated (CTP B) cohort; lv_mean = mean baseline log10 RNA.
+hcv_pop <- function(n, gt = 1, cirr = 0.15, decomp = FALSE, lv_mean = HCV_POP$LV_MEAN,
+                    lv_sd = HCV_POP$LV_SD, ras_prev = HCV_POP$RAS_PREV, seed = 1) {
+  set.seed(seed)
+  P <- HCV_POP
+  lv <- rnorm(n, lv_mean, lv_sd)
+  fi <- pmin(0.5, P$FI_REF * 10^(P$FI_SLOPE * (lv - 6.4)))
+  cz <- runif(n) < cirr | decomp
+  f0 <- ifelse(cz, 4, sample(c(0, 1, 2, 3), n, TRUE, c(0.15, 0.4, 0.3, 0.15)))
+  data.frame(ID = seq_len(n), LV0 = lv, FI0 = fi, GT = gt,
+             DELTA = 0.14 * exp(rnorm(n, 0, P$W_DELTA)),
+             RHOM = exp(rnorm(n, 0, P$W_RHO)),
+             LIFNI = exp(rnorm(n, 0, P$W_IFN)),
+             RAS = as.numeric(runif(n) < ras_prev),
+             DECOMP = as.numeric(decomp), F0 = f0,
+             KFI = exp(rnorm(n, 0, P$W_KF)), KRI = exp(rnorm(n, 0, P$W_KR)),
+             ALTB = pmin(300, 80 * exp(rnorm(n, 0, 0.5))))
+}
 
-message("Chronic Hepatitis C QSP model compiled and simulated successfully.")
+#' Run a regimen for a data frame of patients; returns the simulation output.
+hcv_run <- function(pat, drugs, weeks, follow_wk = 12, delta = 1, end = NULL, mod = hcv_mod) {
+  if (is.null(end)) end <- (weeks + follow_wk) * 7
+  reg <- hcv_regimen(drugs, weeks)
+  if (is.null(reg)) {
+    out <- mrgsim(mod, idata = pat, end = end, delta = delta, obsonly = TRUE)
+  } else {
+    out <- mrgsim(mod, idata = pat, events = reg, end = end, delta = delta, obsonly = TRUE)
+  }
+  as.data.frame(out)
+}
+
+#' SVR12 per patient: serum RNA < 15 IU/mL 12 weeks after the last dose.
+hcv_svr <- function(pat, drugs, weeks, mod = hcv_mod, cores = getOption("hcv.cores", 1)) {
+  tend <- (weeks + 12) * 7
+  if (cores > 1 && nrow(pat) >= 40) {
+    sp <- split(pat, cut(seq_len(nrow(pat)), cores, labels = FALSE))
+    return(do.call(rbind, parallel::mclapply(sp, hcv_svr, drugs = drugs, weeks = weeks, mod = mod,
+                                             cores = 1, mc.cores = cores)))
+  }
+  out <- hcv_run(pat, drugs, weeks, end = tend, delta = tend / 4, mod = mod)
+  last <- out[out$time == tend, ]
+  last <- last[!duplicated(last$ID, fromLast = TRUE), ]
+  data.frame(ID = last$ID, SVR = as.numeric(last$V < 15), LOGV = last$LOGV)
+}
+
+hcv_untreated_drift <- function(years = 10, mod = hcv_mod) {
+  p <- hcv_pop(20, cirr = 0.2)
+  out <- hcv_run(p, character(0), 0, end = 365 * years, delta = 365 * years / 2, mod = mod)
+  ini <- out[out$time == 0, ]; fin <- out[out$time == 365 * years, ]
+  rel <- function(a, b) max(abs(a - b) / pmax(abs(a), 1e-12))
+  c(T = rel(ini$T, fin$T), I = rel(ini$I, fin$I), V = rel(ini$V, fin$V),
+    ALT = rel(ini$ALT, fin$ALT), A = rel(ini$A, fin$A), HB = rel(ini$HB, fin$HB))
+}
+
+if (sys.nframe() == 0) {
+  cat("HCV QSP v2 compiled:", length(names(init(hcv_mod))), "ODE states\n")
+  print(signif(hcv_untreated_drift(), 3))
+  p1 <- data.frame(ID = 1, LV0 = 6.4, FI0 = 0.1)
+  for (nm in names(HCV_SCENARIOS)[-1]) {
+    s <- HCV_SCENARIOS[[nm]]
+    p1$GT <- if (grepl("GT3", nm)) 3 else if (grepl("GT2/3", nm)) 2 else 1
+    p1$DECOMP <- as.numeric(grepl("decomp", nm))
+    r <- hcv_svr(p1, s$drugs, s$weeks)
+    cat(sprintf("%-38s typical patient (GT%g): log10 RNA at SVR12 visit %6.2f  SVR=%d\n", nm, p1$GT, r$LOGV, r$SVR))
+  }
+}

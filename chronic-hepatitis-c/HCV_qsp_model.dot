@@ -5,11 +5,11 @@ digraph ChronicHepC_QSP {
         fontname="Helvetica",
         fontsize=11,
         compound=true,
-        label="Chronic Hepatitis C — QSP Mechanistic Map\nVersion 1.0  |  2026-06-23",
+        label="Chronic Hepatitis C — QSP Mechanistic Map\nv2 (validated 2026-12-14): tee arrows = inhibition; cluster ⑬ = ODE states of HCV_mrgsolve_model.R",
         labelloc=t,
         labelfontsize=18,
         bgcolor="#F8F9FA",
-        splines=ortho,
+        splines=true,
         nodesep=0.4,
         ranksep=0.65,
         pad=0.5
@@ -152,12 +152,12 @@ digraph ChronicHepC_QSP {
         label="⑦ Direct-Acting Antiviral (DAA) Drug PK";
         style=filled; bgcolor="#EDE7F6"; color="#4527A0"; penwidth=2;
 
-        SOF_dose    [label="Sofosbuvir (SOF)\n400 mg QD oral\n(NS5B NNI pro-drug)", shape=hexagon, fillcolor="#B39DDB"];
+        SOF_dose    [label="Sofosbuvir (SOF)\n400 mg QD oral\n(NS5B nucleotide prodrug)", shape=hexagon, fillcolor="#B39DDB"];
         LED_dose    [label="Ledipasvir (LED)\n90 mg QD oral\n(NS5A inhibitor)",     shape=hexagon, fillcolor="#B39DDB"];
         VEL_dose    [label="Velpatasvir (VEL)\n100 mg QD oral\n(pangenotypic NS5A)", shape=hexagon, fillcolor="#9575CD"];
         GLE_dose    [label="Glecaprevir (GLE)\n300 mg QD oral\n(NS3/4A PI)",        shape=hexagon, fillcolor="#7E57C2"];
         PIB_dose    [label="Pibrentasvir (PIB)\n120 mg QD oral\n(NS5A inhibitor)",  shape=hexagon, fillcolor="#7E57C2"];
-        RBV_dose    [label="Ribavirin (RBV)\nWeight-based BID\n(NS5B NI, antiviral)", shape=hexagon, fillcolor="#CE93D8"];
+        RBV_dose    [label="Ribavirin (RBV)\n1000–1200 mg/d BID\n(guanosine analogue; IMPDH)", shape=hexagon, fillcolor="#CE93D8"];
 
         SOF_GS331   [label="GS-331007\n(SOF Active Nucleotide\nTp metabolite)",     shape=box,     fillcolor="#D1C4E9"];
         LED_plasma  [label="Ledipasvir\nPlasma Cp (ng/mL)",                        shape=box,     fillcolor="#D1C4E9"];
@@ -240,10 +240,10 @@ digraph ChronicHepC_QSP {
         GT2         [label="Genotype 2\n(SOF-sensitive)",                      shape=ellipse, fillcolor="#CFD8DC"];
         GT3         [label="Genotype 3\n(Steatosis, harder\nto treat NS5A)",   shape=ellipse, fillcolor="#CFD8DC"];
         GT4         [label="Genotype 4\n(MENA region)",                        shape=ellipse, fillcolor="#CFD8DC"];
-        c_clearance [label="Viral Clearance\nRate c = 22 /day",                shape=ellipse, fillcolor="#B0BEC5"];
-        delta_inf   [label="Infected Cell Loss\nδ = 1.0 /day",                 shape=ellipse, fillcolor="#B0BEC5"];
+        c_clearance [label="Viral Clearance\nc = 6.2 /day (t½ 2.7 h)",                shape=ellipse, fillcolor="#B0BEC5"];
+        delta_inf   [label="Infected Cell Loss\nδ = 0.14 /day (median)",                 shape=ellipse, fillcolor="#B0BEC5"];
         R0_HCV      [label="Basic Reproduction\nNumber R₀ >> 1\n(chronic infection)", shape=diamond, fillcolor="#78909C", fontcolor=white];
-        viral_load  [label="Baseline Viral Load\n(106–10⁸ IU/mL)",           shape=ellipse, fillcolor="#90A4AE"];
+        viral_load  [label="Baseline Viral Load\n(10⁵–10⁷ IU/mL)",           shape=ellipse, fillcolor="#90A4AE"];
         rapid_VR    [label="Rapid Virological\nResponse (RVR)\n(wk4 TND)",    shape=ellipse, fillcolor="#CFD8DC"];
         EOT_resp    [label="End-of-Treatment\nResponse (EOTR)",                shape=ellipse, fillcolor="#CFD8DC"];
     }
@@ -325,8 +325,8 @@ digraph ChronicHepC_QSP {
     ISGs        -> PKR          [color="#1B5E20"];
     ISGs        -> OAS_RNaseL   [color="#1B5E20"];
     PKR         -> plus_RNA     [color="#27AE60", label="PKR→eIF2α\n→↓translation"];
-    OAS_RNaseL  -> plus_RNA     [color="#27AE60", label="RNA cleavage"];
-    NS3_4A      -> MAVS         [color="#C0392B", label="protease cleavage\n(immune evasion)"];
+    OAS_RNaseL  -> plus_RNA     [arrowhead=tee, color="#27AE60", label="RNA cleavage"];
+    NS3_4A      -> MAVS         [arrowhead=tee, color="#C0392B", label="protease cleavage\n(immune evasion)"];
     NS3_4A_cut  -> MAVS         [color="#C0392B", label="evasion"];
     NS3_4A      -> NS3_4A_cut   [color="#C0392B"];
     CXCL10      -> CD8_CTL      [color="#1E88E5", label="recruit"];
@@ -354,7 +354,7 @@ digraph ChronicHepC_QSP {
     CD8_CTL     -> hepatocyte_death [color="#C0392B"];
     I_cells     -> hepatocyte_death [color="#C0392B", label="virus-induced"];
     hepatocyte_death -> ALT_level [color="#E67E22"];
-    ALT_level   -> liver_inflam  [color="#E67E22"];
+    hepatocyte_death -> liver_inflam [color="#E67E22", label="DAMPs"];
     liver_inflam -> TGF_b_liver  [color="#E67E22"];
     TGF_b_liver -> HSC_act       [color="#BF360C"];
     HSC         -> HSC_act       [color="#BF360C"];
@@ -363,7 +363,7 @@ digraph ChronicHepC_QSP {
     fibrosis    -> cirrhosis     [color="#8D1A0A", label="F4"];
     cirrhosis   -> HCC_risk      [color="#8D1A0A"];
     MMP_liver   -> collagen      [color="#27AE60", label="degrade"];
-    TIMP_liver  -> MMP_liver     [color="#C0392B", label="inhibit"];
+    TIMP_liver  -> MMP_liver     [arrowhead=tee, color="#C0392B", label="inhibit"];
     TGF_b_liver -> TIMP_liver    [color="#E67E22"];
     steatosis   -> liver_inflam  [color="#E67E22"];
     HCV_RNA_in  -> steatosis     [color="#E67E22", style=dashed, label="GT3 direct"];
@@ -384,33 +384,35 @@ digraph ChronicHepC_QSP {
     LED_plasma  -> E_LED        [color="#388E3C"];
     VEL_plasma  -> E_LED        [color="#388E3C"];
     GLE_plasma  -> E_GLE        [color="#388E3C"];
-    PIB_plasma  -> E_LED        [color="#388E3C"];
+    PIB_plasma  -> E_PIB        [color="#388E3C"];
+    E_PIB       -> NS5A         [color="#C0392B", arrowhead=tee, label="inhibit NS5A"];
+    E_PIB       -> epsilon_prod [color="#27AE60"];
     RBV_RBC     -> E_RBV        [color="#388E3C"];
-    E_SOF       -> NS5B         [color="#27AE60", label="inhibit RdRp"];
-    E_LED       -> NS5A         [color="#27AE60", label="inhibit NS5A"];
-    E_GLE       -> NS3_4A       [color="#27AE60", label="inhibit protease"];
+    E_SOF       -> NS5B         [color="#C0392B", arrowhead=tee, label="inhibit RdRp"];
+    E_LED       -> NS5A         [color="#C0392B", arrowhead=tee, label="inhibit NS5A"];
+    E_GLE       -> NS3_4A       [color="#C0392B", arrowhead=tee, label="inhibit protease"];
     E_SOF       -> epsilon_prod [color="#27AE60"];
     E_LED       -> epsilon_prod [color="#27AE60"];
     E_GLE       -> epsilon_prod [color="#27AE60"];
-    E_RBV       -> epsilon_infect [color="#27AE60"];
-    E_SOF       -> epsilon_infect [color="#27AE60", style=dashed];
-    epsilon_prod    -> viral_prod_rate [color="#27AE60", label="↓production"];
-    epsilon_infect  -> T_cells        [color="#27AE60", label="↓new infections"];
-    barrier_resist  -> RAS            [dir=back, color="#E74C3C", label="selects"];
+    E_RBV       -> epsilon_prod [color="#27AE60", style=dashed, label="≤0.5 log"];
+    E_SOF       -> epsilon_infect [color="#27AE60", style=dashed, label="minor"];
+    epsilon_prod    -> viral_prod_rate [color="#C0392B", arrowhead=tee, label="↓release"];
+    epsilon_infect  -> I_cells        [color="#C0392B", arrowhead=tee, label="↓new infections\n(not in v2 ODEs)"];
+    barrier_resist  -> RAS            [color="#C0392B", arrowhead=tee, label="limits selection"];
 
     /* Viral Kinetics */
     T_cells     -> I_cells      [color="#880E4F", label="β·V·T (infection)"];
     I_cells     -> V_free       [color="#880E4F", label="p (production)"];
     V_free      -> V_defective  [style=dashed, color="#999999"];
-    V_free      -> T_cells      [color="#880E4F", label="infection\n(−δI)"];
+    V_free      -> I_cells      [color="#880E4F", label="drives infection\nβ·V·T"];
     viral_prod_rate -> V_free   [color="#880E4F"];
-    viral_clear_rate -> V_free  [color="#27AE60", label="clearance c·V"];
+    viral_clear_rate -> V_free  [color="#C0392B", arrowhead=tee, label="clearance c·V"];
     infected_death -> I_cells   [color="#C0392B", dir=back, label="δ·I"];
     phase1      -> V_free       [color="#6A1B9A", dir=back, label="rapid"];
     phase2      -> I_cells      [color="#6A1B9A", dir=back, label="slow"];
     V_free      -> SVR12        [color="#6A1B9A", style=dashed, label="→ TND → SVR"];
     TND         -> SVR12        [color="#27AE60"];
-    SVR12       -> relapse      [dir=back, color="#27AE60"];
+    relapse     -> SVR12        [color="#C0392B", arrowhead=tee, label="prevents"];
     rapid_VR    -> SVR12        [color="#27AE60", style=dashed, label="predictor"];
     EOT_resp    -> SVR12        [color="#27AE60", style=dashed];
 
@@ -446,4 +448,58 @@ digraph ChronicHepC_QSP {
     Macrophage_HCV [label="Kupffer Cell\n(Hepatic Macrophage)", shape=ellipse, fillcolor="#A5D6A7", style=filled];
     Macrophage_HCV -> liver_inflam [color="#E67E22"];
     Macrophage_HCV -> TGF_b_liver  [color="#E67E22"];
+
+    /* v2: connect previously isolated nodes */
+    GT2         -> SVR12        [style=dashed, color="#999999", label="SOF+RBV 97 %"];
+    GT4         -> viral_load   [style=dashed, color="#999999"];
+    elbasvir_graz -> E_LED      [style=dashed, color="#BF360C", label="NS5A + PI"];
+    ombitasvir  -> E_LED        [style=dashed, color="#BF360C", label="NS5A + PI"];
+    SOF_VEL_VOX -> SOF_dose     [style=dashed, color="#BF360C"];
+    SOF_VEL_VOX -> VEL_dose     [style=dashed, color="#BF360C"];
+    T_memory    -> reinfection  [color="#C0392B", arrowhead=tee, label="partial protection"];
+    reinfection -> V_free       [style=dashed, color="#999999", label="new infection\nafter SVR"];
+    PEG_RBV     -> PEG_dose_v2  [color="#BF360C", style=dashed];
+
+    /* =========================================================
+       CLUSTER 13 – v2 ODE model states (HCV_mrgsolve_model.R)
+       ========================================================= */
+    subgraph cluster_ode {
+        label="⑬ v2 ODE model (24 states, days) — HCV_mrgsolve_model.R";
+        style=filled; bgcolor="#EEF5FB"; color="#1F618D"; penwidth=2;
+        PEG_dose_v2 [label="Peg-IFN-α2a 180 µg QW\nSC depot → central\n(Cmax1 14 ng/mL)", shape=hexagon, fillcolor="#D7BDE2"];
+        ode_PK   [label="PK states (15)\nSOF→GS-331007→SOF-TP\nLDV · VEL · GLE · PIB · RBV · Peg-IFN", shape=box, fillcolor="#D6EAF8"];
+        ode_L    [label="Replication log-block\nL = Σ Lmax·C/(C+EC50)", shape=ellipse, fillcolor="#AED6F1"];
+        ode_eps  [label="Release block\nε = 1 − 10^−min(L,3)", shape=diamond, fillcolor="#AED6F1"];
+        ode_cure [label="Non-cytolytic cure\nρ·L⁴/(L⁴+3⁴)", shape=diamond, fillcolor="#AED6F1"];
+        ode_T    [label="T  susceptible\nhepatocytes (T0 = Tmax/R0)", shape=box, fillcolor="#FFFFFF"];
+        ode_I    [label="I  infected hepatocytes\n(absolute cells)", shape=box, fillcolor="#FFFFFF"];
+        ode_V    [label="V  serum HCV RNA\n(IU/mL; c = 6.2/d)", shape=box, fillcolor="#FFFFFF"];
+        ode_ext  [label="Extinction\ng = I²/(I²+1)\nSVR if I < 1 at EOT", shape=octagon, fillcolor="#F9E79F"];
+        ode_ALT  [label="ALT (t½ 47 h)", shape=box, fillcolor="#FFFFFF"];
+        ode_A    [label="HSC activation A\n(t½ 30 d)", shape=box, fillcolor="#FFFFFF"];
+        ode_F    [label="Metavir F\n(0.133/y untreated)", shape=box, fillcolor="#FFFFFF"];
+        ode_HCC  [label="Cumulative HCC\nhazard", shape=box, fillcolor="#FFFFFF"];
+        ode_DEC  [label="Cumulative\ndecompensation hazard", shape=box, fillcolor="#FFFFFF"];
+        ode_HB   [label="Haemoglobin\n(RBV haemolysis)", shape=box, fillcolor="#FFFFFF"];
+    }
+    PEG_dose_v2 -> ode_PK  [color="#1F618D"];
+    ode_PK  -> ode_L       [color="#1F618D", label="C(t)"];
+    ode_L   -> ode_eps     [color="#1F618D"];
+    ode_L   -> ode_cure    [color="#1F618D"];
+    ode_eps -> ode_V       [color="#C0392B", arrowhead=tee, label="↓release"];
+    ode_cure -> ode_I      [color="#C0392B", arrowhead=tee, label="cure → T"];
+    ode_T   -> ode_I       [color="#1F618D", label="β·V·T·g"];
+    ode_V   -> ode_I       [color="#1F618D", style=dashed, label="infects"];
+    ode_I   -> ode_V       [color="#1F618D", label="p·(1−ε)·I"];
+    ode_ext -> ode_I       [color="#C0392B", arrowhead=tee, label="no regrowth\nfrom < 1 cell"];
+    ode_I   -> ode_ALT     [color="#E67E22", label="I/I0"];
+    ode_I   -> ode_A       [color="#E67E22", label="I/I0"];
+    ode_A   -> ode_F       [color="#8D1A0A", label="fibrogenesis\n(regression when A→0)"];
+    ode_F   -> ode_HCC     [color="#8D1A0A", label="×3 per stage"];
+    ode_F   -> ode_DEC     [color="#8D1A0A", label="×5 per stage"];
+    ode_A   -> ode_HCC     [color="#8D1A0A", style=dashed, label="inflammation\n(residual 0.3)"];
+    ode_PK  -> ode_HB      [color="#C0392B", arrowhead=tee, label="RBV"];
+    ode_V   -> SVR12       [color="#6A1B9A", style=dashed, label="< 15 IU/mL\nat EOT + 12 wk"];
+    RBV_dose -> ode_PK     [color="#1F618D", style=dashed];
+    SOF_dose -> ode_PK     [color="#1F618D", style=dashed];
 }
