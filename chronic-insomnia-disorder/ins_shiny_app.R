@@ -75,6 +75,15 @@ DRUGS <- list(
   "트라조돈 Trazodone"          = list(cmt = "TRZD", dose = 50)
 )
 
+## This file is UTF-8 and its labels are Korean. R replaces non-representable
+## characters with <U+XXXX> escapes AT PARSE TIME when the session runs in a
+## non-UTF-8 locale, which is what reaches the browser in the dropdown labels.
+## Nothing inside the app can undo that, so warn instead of displaying rubbish.
+if (!grepl("UTF-?8", Sys.getlocale("LC_CTYPE"), ignore.case = TRUE))
+  warning("Run this app in a UTF-8 locale (e.g. LC_ALL=C.UTF-8 Rscript -e ",
+          "'shiny::runApp(\"ins_shiny_app.R\")'); otherwise the Korean ",
+          "labels appear as <U+XXXX> escapes.", call. = FALSE)
+
 theme_ins <- function() {
   theme_minimal(base_size = 12) +
     theme(panel.grid.minor = element_blank(),
@@ -104,7 +113,7 @@ ui <- fluidPage(
       h4("① 환자 / Patient"),
       selectInput("pheno", "표현형 Phenotype", choices = PHENOS,
                   selected = "chronic_insomnia"),
-      sliderInput("A0", "구성적 과각성 A0", 0.20, 1.20, 0.74, step = 0.02),
+      sliderInput("A0", "구성적 과각성 A0", 0.20, 1.20, 0.85, step = 0.02),
       sliderInput("TIB0", "습관적 침상시간 TIB (h)", 5.0, 10.0, 8.8, step = 0.1),
       sliderInput("WAKET", "기상 시각 (clock h)", 4, 11, 7, step = 0.25),
       sliderInput("TSTNEED", "개인 수면 요구량 (min)", 360, 540, 450, step = 10),

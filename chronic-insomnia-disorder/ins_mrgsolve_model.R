@@ -36,14 +36,16 @@
 ##  Engine   : mrgsolve (>= 1.0; developed and validated under the version
 ##             reported by the header printed when this file is sourced)
 ##
-##  Scope    : 61 ODE compartments —
+##  Scope    : 63 ODE compartments —
 ##             * PK (23): zolpidem, eszopiclone, suvorexant, lemborexant,
 ##                     daridorexant, ramelteon (+ active metabolite M-II),
 ##                     exogenous melatonin, low-dose doxepin, trazodone,
 ##                     caffeine, ethanol (Michaelis-Menten).
-##             * Circadian (5): endogenous pineal melatonin, circadian phase
-##                     shift PHI, core body temperature deviation, plus the
-##                     light/PRC machinery driving them.
+##             * Circadian (3): endogenous pineal melatonin, circadian phase
+##                     shift PHI, core body temperature deviation (the light/PRC
+##                     machinery driving them is algebraic).
+##             * Ultradian oscillator (2): ULTA, ULTB, phase-advanced only
+##                     during sleep.
 ##             * Two-process core (2): Process S, extracellular adenosine.
 ##             * Flip-flop (3): LC noradrenaline tone, TMN histamine tone,
 ##                     orexin-A tone.
@@ -53,12 +55,14 @@
 ##                     dysfunctional beliefs (DBAS), time-in-bed.
 ##             * Drug adaptation (3): BzRA tolerance, withdrawal/rebound,
 ##                     ethanol second-half rebound.
-##             * Sleep measurement (10): onset flag, and running estimates of
-##                     SOL, WASO, TST, SE, %N3, %REM, daytime sedation.
-##             * Consequences (6): sleep-state misperception, ISI, depressive
-##                     load, IL-6, glymphatic clearance debt, cumulative
-##                     residual-sedation exposure.
-##             * Cumulative counters (4): SOL, WASO, TST, awakenings.
+##             * Sleep measurement (8): onset flag, and running estimates of
+##                     SOL, WASO, TST, SE, N3, REM, daytime sedation. SOL, WASO
+##                     and in-bed TST partition time in bed exactly, and are
+##                     read off a THRESHOLDED sleep state, as PSG scores epochs.
+##             * Consequences (5): sleep-state misperception, ISI, depressive
+##                     load, IL-6, glymphatic clearance debt.
+##             * Cumulative counters (5): SOL, WASO, TST, awakenings, residual
+##                     sedation.
 ##
 ##  Time     : HOURS. Clock time of day = TIME mod 24, so TIME = 0 is midnight
 ##             on day 1. Default horizon 24 h * 84 d = 2016 h (12 weeks), the
@@ -82,7 +86,7 @@ suppressPackageStartupMessages({
 
 ins_code <- '
 $PROB
-# Chronic Insomnia Disorder QSP model (61 ODEs)
+# Chronic Insomnia Disorder QSP model (63 ODEs)
 Two-process core x flip-flop switch x 24-h hyperarousal x 3-P perpetuating loop,
 with PK/PD for BzRA, DORA, melatonergic, H1-antagonist and serotonergic
 hypnotics, plus caffeine, ethanol, light and CBT-I.
@@ -132,10 +136,14 @@ KADOOUT : 0.35  : Adenosine clearance rate constant (1/h)
 KICAF   : 5.0   : Caffeine concentration halving adenosine action (mg/L)
 WS      : 3.00  : Weight of Process S in the sleep drive (-)
 WADO    : 0.55  : Weight of effective adenosine in the sleep drive (-)
+GADOW   : 0.55  : Maximal inhibition of the ascending arousal system by adenosine (-)
+KADOW   : 1.45  : Effective adenosine giving half that inhibition (-)
 WCBT    : 1.00  : Weight of falling core temperature in the sleep drive (-)
 PULT    : 1.55  : Period of the NREM-REM ultradian cycle (h)
-AULT    : 0.30  : Amplitude of the ultradian dip in sleep drive (-)
+AULT    : 0.50  : Amplitude of the ultradian dip in sleep drive (-)
 SLPMAX  : 0.965 : Ceiling on sleep probability, brief EEG arousals never scored asleep (-)
+SCTH    : 0.50  : Sleep probability above which an epoch is SCORED as sleep (-)
+SCK     : 0.04  : Steepness of the epoch-scoring sigmoid (-)
 SWTH   : 0.50  : Sleep-switch threshold (-)
 KSHARP  : 0.13  : Steepness of the sleep-switch sigmoid (-)
 
@@ -156,11 +164,12 @@ WHA     : 0.34  : Weight of histaminergic tone in the wake drive (-)
 WOX     : 0.42  : Weight of orexin tone in the wake drive (-)
 
 // ---------------------------------------------------------- hyperarousal ---
-A0      : 0.30  : Constitutive arousal of a good sleeper (-)
+A0      : 0.58  : Constitutive arousal of a good sleeper (-)
 TAUAR   : 0.8   : Time constant of the arousal state (h)
-GCOND   : 0.34  : Gain of conditioned arousal on arousal, in bed only (-)
-GSEFF   : 0.24  : Gain of sleep effort on arousal, in bed only (-)
-GDBAS   : 0.20  : Gain of dysfunctional beliefs on arousal (-)
+GCOND   : 0.289 : Gain of conditioned arousal on arousal, in bed only (-)
+GSEFF   : 0.204 : Gain of sleep effort on arousal, in bed only (-)
+FONSX   : 0.55  : Fraction of the conditioned-arousal and sleep-effort drive that is lost once sleep is established (-)
+GDBAS   : 0.170 : Gain of dysfunctional beliefs on arousal (-)
 GCORT   : 0.30  : Gain of relative cortisol on arousal (-)
 GSTR    : 0.65  : Gain of the precipitating stressor on arousal (-)
 GREB    : 0.55  : Gain of BzRA withdrawal on arousal (-)
@@ -271,11 +280,10 @@ KAMEL   : 3.00  : Exogenous melatonin absorption rate constant, IR (1/h)
 FMEL    : 0.10  : Exogenous melatonin bioavailability (-)
 VMEL    : 350.0 : Exogenous melatonin apparent volume V/F (L)
 CLMEL   : 323.0 : Exogenous melatonin apparent clearance CL/F (L/h)
-EC50MLE : 45.0  : Endogenous melatonin at half-maximal MT effect (pg/mL)
-EC50MLX : 280.0  : Exogenous melatonin at half-maximal MT effect (pg/mL)
+EC50MEL : 25.0  : Melatonin at half-maximal MT1/MT2 effect, any route (pg/mL)
 EC50RAM : 1.5e-3: Ramelteon at half-maximal MT effect (mg/L)
 EC50RM2 : 0.0500: M-II at half-maximal MT effect (mg/L)
-EMAXMT  : 0.62  : Maximal melatonergic sleep-drive effect (-)
+EMAXMT  : 0.30  : Maximal melatonergic sleep-drive effect (-)
 KADOX   : 0.35  : Doxepin absorption rate constant (1/h)
 FDOX    : 0.30  : Doxepin bioavailability (-)
 VDOX    : 4667  : Doxepin apparent central volume V/F (L)
@@ -526,7 +534,12 @@ double Ebz      = EMAXBZ*occBZ/(1.0 + TOLB);
 double occOXraw = CSUV/EC50SUV + CLEM/EC50LEM + CDAR/EC50DAR;
 double oxBlk    = occOXraw/(1.0 + occOXraw);
 
-double occMTraw = MELP/EC50MLE + CMLX/EC50MLX + CRAM/EC50RAM + CRM2/EC50RM2;
+// Endogenous and exogenous melatonin are the SAME molecule at the same
+// receptor, so they share one EC50 and are summed before the Hill term.
+// Nocturnal pineal output already occupies most of the receptor, which is
+// why an MT agonist adds drive mainly around sleep onset (before DLMO has
+// raised endogenous melatonin) and little during the rest of the night.
+double occMTraw = (MELP + CMLX)/EC50MEL + CRAM/EC50RAM + CRM2/EC50RM2;
 double occMT    = occMTraw/(1.0 + occMTraw);
 double Emt      = EMAXMT*occMT;
 
@@ -546,18 +559,29 @@ double relax = CBTI*WRELAX;
 double mindf = CBTI*WMINDF;
 
 // -------------------------------------------------------- wake drive -------
+// Adenosine does not only add sleep drive: acting at A1 receptors it directly
+// inhibits the wake-promoting LC, TMN and orexin neurons. Without that term
+// nothing bounds hyperarousal, and a patient whose arousal exceeds the maximum
+// of Process S can never sleep again - which no patient does.
+double adoEff = ADO/(1.0 + CCAF/KICAF);
+double adoInh = 1.0 - GADOW*adoEff/(adoEff + KADOW);
 double oxEff = OXA*(1.0 - oxBlk);
 double haEff = HA*(1.0 - h1blk);
-double Wdrv  = WNE*(NE/NE0)*(1.0 - 0.55*a1blk)
+double Wdrv  = (WNE*(NE/NE0)*(1.0 - 0.55*a1blk)
              + WHA*(haEff/HA0)
-             + WOX*(oxEff/OX0);
+             + WOX*(oxEff/OX0))*adoInh;
 
 // ---------------------------------------------------------- arousal --------
 double Adrug = GADESZ*(CESZ/EC50ESZ)/(1.0 + CESZ/EC50ESZ)
              + GADTRZ*e5ht + GADDOX*h1blk;
+// Conditioned arousal and sleep effort are cued by being in bed AWAKE: both
+// are strongest while the patient is trying to fall asleep and fade once sleep
+// is established, which is why they lengthen latency more than they fragment
+// the rest of the night.
+double cueAw = inBed*(1.0 - FONSX*ONS);
 double Atgt  = A0
-             + GCOND*COND*inBed
-             + GSEFF*SEFF*inBed
+             + GCOND*COND*cueAw
+             + GSEFF*SEFF*cueAw
              + GDBAS*DBAS
              + GCORT*(CORT/CORT0 - 1.0)
              + GSTR*STR
@@ -579,12 +603,20 @@ dxdt_AROU = (Atgt - AROU)/TAUAR;
 // the switch threshold has already been eroded by arousal.
 double ultgain = 0.55 + 0.90*(KSREM/(S + KSREM));
 double ultra   = AULT*0.5*(ULTA + 1.0)*ultgain;
-double adoEff = ADO/(1.0 + CCAF/KICAF);
 double drive  = WS*S + WADO*adoEff + Emt + Ebz + E5HT*e5ht
               - WCBT*CBTD - Cwake - AROU - Wdrv - ultra - SWTH;
 double opp    = inBed + (1.0 - inBed)*napwin;
 if (opp > 1.0) opp = 1.0;
-double SLP    = opp*SLPMAX/(1.0 + exp(-drive/KSHARP));
+double sig    = 1.0/(1.0 + exp(-drive/KSHARP));
+double SLP    = opp*SLPMAX*sig;   // continuous sleep probability, drives physiology
+// Measurement model. PSG scores an epoch as sleep or wake, it does not score a
+// probability, so the reported metrics use a thresholded version of the same
+// variable. The physiology above keeps the continuous form.
+// SLPMAX is kept as a factor here: even perfectly consolidated sleep carries
+// brief EEG arousals that PSG scores as wake (~3-4 % of the night).
+double scored = SLPMAX/(1.0 + exp(-(sig - SCTH)/SCK));
+double slpBed = inBed*scored;     // epochs scored asleep in bed
+double slpAll = opp*scored;       // + any scored nap sleep
 
 // ------------------------------------------------------ two-process core ---
 double taudEff = TAUD*(1.0 + GN3BZ*occBZ)/(1.0 + GN35HT*e5ht + GN3GBP*GBPON);
@@ -690,9 +722,12 @@ dxdt_ETHC =  KAETH*ETHD - VMETH*ETHC/(KMETH*VETH + ETHC);
 // ----------------------------------------------- sleep measurement ---------
 dxdt_ONS = 6.0*SLP*inBed*(1.0 - ONS) - 3.0*(1.0 - inBed)*ONS;
 
-double rSOL  = 60.0*inBed*(1.0 - ONS);
-double rWASO = 60.0*inBed*ONS*(1.0 - SLP);
-double rTST  = 60.0*SLP;
+// SOL, WASO and in-bed TST partition time in bed exactly:
+//   (inBed - slpBed) is wake in bed, split by ONS into before/after onset,
+//   and slpBed is sleep in bed, so rSOL + rWASO + 60*slpBed = 60*inBed.
+double rSOL  = 60.0*(inBed - slpBed)*(1.0 - ONS);
+double rWASO = 60.0*(inBed - slpBed)*ONS;
+double rTST  = 60.0*slpAll;
 double rNAW  = inBed*ONS*(1.0 - SLP)/MAWD;
 
 // sleep architecture -------------------------------------------------------
@@ -721,9 +756,9 @@ dxdt_RESCUM = 60.0*(1.0 - inBed)*sedIdx;
 dxdt_SOLBAR = (rSOL *24.0 - SOLBAR)/TAUEW;
 dxdt_WASOBR = (rWASO*24.0 - WASOBR)/TAUEW;
 dxdt_TSTBAR = (rTST *24.0 - TSTBAR)/TAUEW;
-dxdt_SEBAR  = (SLP*inBed*24.0/TIBS - SEBAR)/TAUEW;
-dxdt_N3BAR  = (60.0*SLP*pN3 *24.0 - N3BAR )/TAUEW;
-dxdt_REMBAR = (60.0*SLP*pREM*24.0 - REMBAR)/TAUEW;
+dxdt_SEBAR  = (slpBed*24.0/TIBS - SEBAR)/TAUEW;
+dxdt_N3BAR  = (60.0*slpAll*pN3 *24.0 - N3BAR )/TAUEW;
+dxdt_REMBAR = (60.0*slpAll*pREM*24.0 - REMBAR)/TAUEW;
 dxdt_RESBAR = ((1.0 - inBed)*sedIdx*24.0/(24.0 - TIBS) - RESBAR)/TAUEW;
 
 // ------------------------------------------------------- consequences ------
@@ -788,7 +823,7 @@ occBZ    = occBZraw/(1.0 + occBZraw);
 Ebz      = EMAXBZ*occBZ/(1.0 + TOLB);
 occOXraw = CSUV/EC50SUV + CLEM/EC50LEM + CDAR/EC50DAR;
 oxBlk    = occOXraw/(1.0 + occOXraw);
-occMTraw = MELP/EC50MLE + CMLX/EC50MLX + CRAM/EC50RAM + CRM2/EC50RM2;
+occMTraw = (MELP + CMLX)/EC50MEL + CRAM/EC50RAM + CRM2/EC50RM2;
 occMT    = occMTraw/(1.0 + occMTraw);
 Emt      = EMAXMT*occMT;
 h1raw = CDOX/EC50DOX + CTRZ/EC50TZH;
@@ -796,17 +831,23 @@ h1blk = h1raw/(1.0 + h1raw);
 e5ht  = (CTRZ/EC50TZ5)/(1.0 + CTRZ/EC50TZ5);
 a1blk = (CTRZ/EC50TZA)/(1.0 + CTRZ/EC50TZA);
 
+adoEff = ADO/(1.0 + CCAF/KICAF);
+adoInh = 1.0 - GADOW*adoEff/(adoEff + KADOW);
 oxEff = OXA*(1.0 - oxBlk);
 haEff = HA*(1.0 - h1blk);
-Wdrv  = WNE*(NE/NE0)*(1.0 - 0.55*a1blk) + WHA*(haEff/HA0) + WOX*(oxEff/OX0);
+Wdrv  = (WNE*(NE/NE0)*(1.0 - 0.55*a1blk) + WHA*(haEff/HA0)
+      + WOX*(oxEff/OX0))*adoInh;
 ultgain = 0.55 + 0.90*(KSREM/(S + KSREM));
 ultra   = AULT*0.5*(ULTA + 1.0)*ultgain;
-adoEff = ADO/(1.0 + CCAF/KICAF);
 drive  = WS*S + WADO*adoEff + Emt + Ebz + E5HT*e5ht
        - WCBT*CBTD - Cwake - AROU - Wdrv - ultra - SWTH;
 opp    = inBed + (1.0 - inBed)*napwin;
 if (opp > 1.0) opp = 1.0;
-SLP    = opp*SLPMAX/(1.0 + exp(-drive/KSHARP));
+sig    = 1.0/(1.0 + exp(-drive/KSHARP));
+SLP    = opp*SLPMAX*sig;
+scored = SLPMAX/(1.0 + exp(-(sig - SCTH)/SCK));
+slpBed = inBed*scored;
+slpAll = opp*scored;
 
 sedIdx = Ebz + Emt + E5HT*e5ht + WOX*oxBlk + WHA*h1blk;
 sSOL  = SOLBAR*(1.0 + MISPS*MISP);
@@ -888,27 +929,27 @@ ins_phenotype <- function(who = c("good_sleeper", "chronic_insomnia",
   switch(who,
     good_sleeper = list(),
     chronic_insomnia = list(
-      A0 = 0.74, DBAS0 = 0.55, SEFF0 = 0.40, TIB0 = 8.8, GMIAR = 0.24),
+      A0 = 0.86, DBAS0 = 0.55, SEFF0 = 0.40, TIB0 = 8.8, GMIAR = 0.24),
     severe_insomnia = list(
-      A0 = 0.80, DBAS0 = 0.72, SEFF0 = 0.55, TIB0 = 9.4, GMIAR = 0.28,
+      A0 = 0.82, DBAS0 = 0.72, SEFF0 = 0.55, TIB0 = 9.4, GMIAR = 0.28,
       MISP0 = 0.12),
     elderly = list(
-      A0 = 0.60, DBAS0 = 0.50, SEFF0 = 0.35, TIB0 = 9.2,
+      A0 = 0.72, DBAS0 = 0.50, SEFF0 = 0.35, TIB0 = 9.2,
       FMELAGE = 0.35, FN3AGE = 0.45, TAUR = 21.0, TPKC = 17.5,
       CLZOL = 8.1, CLESZ = 6.9, TSTNEED = 420),
     sleep_onset = list(
-      A0 = 0.76, DBAS0 = 0.58, SEFF0 = 0.55, TIB0 = 8.8, TPKC = 19.4),
+      A0 = 0.72, DBAS0 = 0.58, SEFF0 = 0.55, TIB0 = 8.8, TPKC = 19.4),
     sleep_maintenance = list(
-      A0 = 0.70, DBAS0 = 0.52, SEFF0 = 0.25, TIB0 = 9.0, GCORT = 0.50,
+      A0 = 0.86, DBAS0 = 0.52, SEFF0 = 0.25, TIB0 = 9.0, GCORT = 0.50,
       FN3AGE = 0.70),
     comorbid_depression = list(
-      A0 = 0.78, DBAS0 = 0.62, SEFF0 = 0.42, TIB0 = 9.2, DEP0 = 0.55,
+      A0 = 0.70, DBAS0 = 0.62, SEFF0 = 0.42, TIB0 = 9.2, DEP0 = 0.55,
       GDEPISI = 0.85, KSREM = 0.55),
     delayed_phase = list(
-      A0 = 0.58, DBAS0 = 0.45, SEFF0 = 0.35, TIB0 = 8.5, TAUINT = 24.42,
+      A0 = 0.52, DBAS0 = 0.45, SEFF0 = 0.35, TIB0 = 8.5, TAUINT = 24.42,
       LUXEVE = 300, LUXDAY = 250),
     shift_worker = list(
-      A0 = 0.70, DBAS0 = 0.50, SEFF0 = 0.35, TIB0 = 8.0,
+      A0 = 0.92, DBAS0 = 0.50, SEFF0 = 0.35, TIB0 = 8.0,
       WAKET = 15.0, LUXDAY = 350, LUXEVE = 300)
   )
 }
@@ -946,10 +987,13 @@ ev_daily <- function(cmt, amt, days, start_day = 1, hour = 8) {
 
 ## ============================================================================
 ##  SIMULATION DRIVER
-##  A 21-day unmedicated lead-in is always simulated first so that the
-##  perpetuating loop (COND, DBAS, SEFF, TIB, ISI, MISP) reaches the state that
-##  actually corresponds to the phenotype. Only the post-lead-in window is
-##  returned, with TIME re-zeroed at randomisation.
+##  A long unmedicated lead-in is always simulated first so that the
+##  perpetuating loop (COND, DBAS, SEFF, TIB, ISI, MISP) is at its FIXED POINT
+##  at randomisation, not mid-transient: the untreated arm then does not drift
+##  over the observation window and every "change from control" is measured
+##  against a stationary control. 150 days is not enough (v1 used it, and its
+##  untreated arm went on deteriorating for another year). Only the
+##  post-lead-in window is returned, with TIME re-zeroed at randomisation.
 ## ============================================================================
 
 ins_simulate <- function(phenotype = "chronic_insomnia",
@@ -958,7 +1002,7 @@ ins_simulate <- function(phenotype = "chronic_insomnia",
                          treat = list(),
                          events = NULL,
                          cbti_start_day = NA_real_,
-                         leadin_days = 150,
+                         leadin_days = 400,
                          delta = 0.25) {
 
   pheno <- if (is.character(phenotype)) ins_phenotype(phenotype) else phenotype
@@ -1189,137 +1233,166 @@ if (identical(environment(), globalenv()) &&
 }
 
 ##  ---------------------------------------------------------------------------
-##  VALIDATION  (produced by ins_run_all(); mrgsolve 2.0.1, R 4.3.3)
-##  Each arm is a 150-day untreated lead-in in the stated phenotype, then
-##  12 weeks of the intervention. Sleep quantities are PSG-equivalent minutes.
+##  VALIDATION  (v1.1, 2026-12-14; reproduce with Rscript ins_validate.R)
+##  mrgsolve 2.0.1, R 4.3.3. Each arm is a 400-day untreated lead-in in the
+##  stated phenotype, then 12 weeks of the intervention. Sleep quantities are
+##  PSG-equivalent minutes read off the THRESHOLDED sleep state, and
+##  SOL + WASO + in-bed TST = TIB to within 0.02 min on every night.
 ##  ---------------------------------------------------------------------------
 ##
-##  Scenario                                        wk1  SOL WASO  TST   SE  ISI   wk4  SOL WASO  TST   SE  ISI
-##  1  Untreated chronic insomnia                        47  100  399 74.6 18.3        47  104  395 73.8 18.8
-##  2  Zolpidem 10 mg, stopped at week 4                 24   58  467 87.3 16.7        26   52  465 87.6 12.3
-##  3  Zolpidem 10 mg, 3 nights/week                     40   80  427 79.9 17.6        53   81  412 77.1 17.3
-##  4  Eszopiclone 3 mg nightly                          27   33  490 91.8 16.3        27   32  487 91.8 10.2
-##  5  Suvorexant 20 mg nightly                          26   59  465 86.9 17.0        24   56  465 87.6 12.5
-##  6  Lemborexant 10 mg nightly                         24   61  466 87.1 17.0        22   60  465 87.6 12.8
-##  7  Daridorexant 50 mg nightly                        25   59  465 87.0 16.9        24   57  465 87.6 12.4
-##  8  Daridorexant 25 mg nightly                        27   72  450 84.1 17.3        26   53  465 87.6 12.7
-##  9  Ramelteon 8 mg nightly                            32   78  438 81.8 17.4        29   50  466 87.7 12.8
-##  10 Melatonin 2 mg 21:00, elderly                     21  167  388 69.5 21.6        21  168  387 69.3 21.3
-##  11 Doxepin 6 mg nightly (maintenance phenotype)      23   42  495 91.4 10.9        21   36  505 93.4  8.4
-##  12 Trazodone 50 mg nightly                           32   50  465 87.0 16.8        30   48  465 87.6 11.4
-##  13 CBT-I alone                                       24   57  423 87.0 16.4        20   27  441 94.5  6.4
-##  14 CBT-I + zolpidem, drug stopped at week 6          20   34  466 93.0 15.6        20   29  469 94.2  6.1
-##  15 Caffeine 200 mg at 16:00                          87   86  373 69.7 19.0        92   84  372 69.2 22.1
-##  16 Alcohol 40 g at 22:00                             24  149  376 70.2 18.6        32  146  372 69.1 22.2
-##  17 Morning bright light, delayed phase              181   30  332 63.1 27.9       132   35  373 71.3 23.3
-##  18 Untreated elderly insomnia   (control for 10)     33  165  373 66.8 21.9        35  163  372 66.6 22.8
-##  19 Untreated maintenance insomnia (control for 11)   34   55  465 85.8 11.4        34   55  465 85.8 11.4
+##  Scenario                                        wk1  SOL WASO  TST   SE  ISI | wk12 SOL WASO  TST   SE  ISI
+##  1  Untreated chronic insomnia                        42  124  372 69.1 20.0 |      42  124  372 69.1 20.0
+##  2  Zolpidem 10 mg, stopped at week 4                 11   60  467 86.8 15.8 |      40  126  372 69.2 19.9
+##  3  Zolpidem 10 mg, 3 nights/week                     31   81  427 79.3 17.0 |      32   72  428 80.5 14.1
+##  4  Eszopiclone 3 mg nightly                          16   40  481 89.5 15.0 |      13   51  465 87.9  9.5
+##  5  Suvorexant 20 mg nightly                          14   85  439 81.5 17.0 |       6   40  483 91.4  7.8
+##  6  Lemborexant 10 mg nightly                         10   76  452 84.1 16.6 |       5   45  479 90.6  8.5
+##  7  Daridorexant 50 mg nightly                        14   83  441 81.9 16.9 |       7   41  481 90.9  8.0
+##  8  Daridorexant 25 mg nightly                        14  100  424 78.7 17.6 |       7   56  466 88.0  9.9
+##  9  Ramelteon 8 mg nightly                            28  136  375 69.6 19.6 |      25  116  395 73.7 16.5
+##  10 Melatonin 2 mg 21:00, elderly                      4  141  413 74.1 17.3 |       4  150  404 72.4 16.4
+##  11 Doxepin 6 mg nightly (maintenance phenotype)      13   57  479 87.3 16.0 |       6   65  471 86.9  9.4
+##  12 Trazodone 50 mg nightly                           23   71  444 82.5 16.9 |      13   43  472 89.3  8.1
+##  13 CBT-I alone                                        7   87  372 80.3 17.7 |       4   22  481 95.0  3.4
+##  14 CBT-I + zolpidem, drug stopped at week 6           3   31  453 93.1 15.1 |       2   25  437 94.0  4.2
+##  15 Caffeine 200 mg at 16:00                          85   81  373 69.2 20.2 |      85   77  376 69.9 20.2
+##  16 Alcohol 40 g at 22:00                             13  149  376 69.8 19.6 |      20  168  353 65.4 23.0
+##  17 Morning bright light, delayed phase              106   37  376 72.4 19.1 |      30   26  455 89.0  8.3
+##  18 Untreated elderly insomnia   (control for 10)     13  155  390 69.9 17.6 |      12  142  405 72.5 17.6
+##  19 Untreated maintenance insomnia (control for 11)   26  122  400 73.0 17.6 |      30  128  391 71.2 17.6
 ##
-##  Week-4 change from the MATCHED untreated control (arm 1 unless noted):
-##                                        dSOL  dWASO   dTST   dISI     literature (placebo-subtracted)
-##    zolpidem 10 mg                       -21    -51    +70   -6.6     LPS -20 to -30, WASO -20, TST +30 to +50
-##    eszopiclone 3 mg                     -20    -71    +91   -8.6     LPS -15 to -20, WASO -25, TST +45 to +60
-##    suvorexant 20 mg                     -23    -47    +70   -6.3     LPS -10 to -20, WASO -20 to -25
-##    lemborexant 10 mg                    -25    -44    +70   -6.0     LPS -20,        WASO -25, TST +40 to +60
-##    daridorexant 50 mg                   -24    -47    +70   -6.5     LPS -11,        WASO -18, sTST +22
-##    daridorexant 25 mg                   -21    -50    +70   -6.1     dose-ordered below 50 mg in the trials
-##    ramelteon 8 mg                       -18    -53    +71   -6.0     LPS -9 to -13, no WASO/TST effect
-##    melatonin 2 mg (vs arm 18)           -14     +5    +15   -1.5     sSOL -20, no objective WASO effect
-##    doxepin 6 mg  (vs arm 19)            -13    -19    +40   -3.0     WASO -20 to -25, TST +25 to +30, no SOL
-##    trazodone 50 mg                      -17    -56    +70   -7.4     small and poorly characterised
-##    CBT-I alone                          -27    -76    +46  -12.5     SOL -20, WASO -25, SE +10, ISI -8 to -10
-##    caffeine 200 mg at 16:00             +44    -19    -24   +3.2     400 mg 6 h pre-bed costs ~1 h of TST
-##    alcohol 40 g at 22:00                -16    +42    -24   +3.4     shorter SOL, second-half fragmentation
+##  Week-4 change from the MATCHED untreated control (arm 1 unless noted). The
+##  model has NO placebo response, so these are compared with the WITHIN-ARM
+##  changes reported in the trials, not with placebo-subtracted deltas (which
+##  are roughly half of them).
+##                                        dSOL  dWASO   dTST   dISI   trials (within-arm)
+##    zolpidem 10 mg                       -30    -80   +103  -10.1   LPS -25 to -35, WASO -40 to -60
+##    eszopiclone 3 mg                     -21    -80    +94   -9.5   WASO -40 to -60, TST +60 to +90
+##    suvorexant 20 mg                     -34    -69    +97   -8.2   WASO -35 to -55
+##    lemborexant 10 mg                    -35    -87   +115   -9.4   LPS -25 to -35 (SUNRISE-1)
+##    daridorexant 50 mg                   -34    -73   +100   -8.6   WASO -40 to -50 (Mignot 2022)
+##    daridorexant 25 mg                   -28    -54    +76   -6.7   dose-ordered below 50 mg
+##    ramelteon 8 mg                       -13     -9    +19   -2.9   LPS -9 to -16, NO WASO/TST effect
+##    melatonin 2 mg (vs arm 18)            -8    +11     -3   -0.7   sSOL shorter, no objective WASO effect
+##    doxepin 6 mg  (vs arm 19)            -18    -58    +71   -7.3   WASO -20 to -35 (Krystal 2010)
+##    trazodone 50 mg                      -24    -91   +109  -10.7   small and poorly characterised
+##    CBT-I alone                          -38   -105    +31  -13.0   ISI -7 to -11
+##    caffeine 200 mg at 16:00             +45    -49     +4   +0.4   latency lengthens; TST should fall
+##    alcohol 40 g at 22:00                -23    +14     +8   -1.0   shorter latency, second-half wake
 ##
-##  Sleep architecture at week 4 (nightly minutes): the qualitative ordering the
-##  model is asked to reproduce is that DORAs raise REM (130-137 vs 88 untreated),
-##  ethanol suppresses it (56), trazodone raises N3 (97 vs 86) and BzRA suppress
-##  it slightly, and the elderly phenotype has roughly 40% of the young N3 (37).
-##  All of these come out in the right direction and rough magnitude.
+##  34 of 41 checks in ins_validate.R pass; the misses are listed below and in
+##  ins_validation_report.md. Full scorecard: ins_validation_anchors.csv.
+##
+##  ---------------------------------------------------------------------------
+##  What v1.1 changed, and why (the 2026-12-14 validation)
+##  ---------------------------------------------------------------------------
+##  * SLEEP-TIME ACCOUNTING. v1 integrated SOL as 60*inBed*(1-ONS) and TST as
+##    60*SLP, so a patient accrued latency and sleep AT THE SAME TIME: SOL +
+##    WASO + TST exceeded time in bed by 5 % (good sleeper 536 min in a 510-min
+##    night). Most of v1's reported WASO was not wake at all but the fractional
+##    part of a sleep PROBABILITY. SOL, WASO and in-bed TST now partition the
+##    in-bed window exactly, and they are read off a thresholded sleep state,
+##    because PSG scores an epoch as sleep or wake, not as a probability. The
+##    continuous SLP still drives the physiology.
+##
+##  * ADENOSINE INHIBITS THE ASCENDING AROUSAL SYSTEM. Once the measurement
+##    model was honest, v1's parameterisation had no realistic insomnia at all:
+##    patients either slept at SE 96 % or collapsed to SE ~50 % with ISI pinned
+##    at 28, because nothing bounded arousal. Adenosine acting at A1 receptors
+##    inhibits LC, TMN and orexin neurons; adding that term (GADOW, KADOW) makes
+##    severity GRADED in A0, and means a sleep-deprived patient eventually
+##    sleeps, which is what patients do.
+##
+##  * ONE MELATONIN RECEPTOR. v1 gave endogenous melatonin EC50 45 pg/mL and
+##    exogenous melatonin EC50 280 pg/mL - the same molecule at the same
+##    receptor in the same units. They now share EC50MEL and are summed before
+##    the Hill term. Because nocturnal pineal output already occupies most of
+##    the receptor, an MT agonist adds drive mainly around sleep onset: this is
+##    what stops ramelteon behaving like a maintenance hypnotic (v1: WASO -53
+##    min, against trials that find no WASO or TST effect; now -9).
+##
+##  * THE PERPETUATING LOOP IS CUED BY LYING AWAKE. Conditioned arousal and
+##    sleep effort now fade once sleep is established (FONSX), so they lengthen
+##    latency more than they fragment the rest of the night.
+##
+##  * THE BASELINE IS NOW A FIXED POINT. v1 ran a 150-day lead-in and called the
+##    result the chronic equilibrium; it was a transient. Run on, v1's untreated
+##    patient went from ISI 18.3 to 22.2 and SOL 47 to 63 over the next year, so
+##    every "change from control" was measured against a deteriorating control
+##    and the published baseline depended on how long the lead-in was. With the
+##    400-day lead-in the untreated arm is stationary: week 12 and week 104 agree
+##    to 0.1 min of SOL and 0.0 ISI.
+##
+##  * REFITTED, one parameter per anchor: AULT 0.50 and the loop gains GCOND /
+##    GSEFF / GDBAS (x0.85) to normal and Phase-3 entry WASO; EMAXMT 0.30 to the
+##    ramelteon/melatonin latency effects; TPKC 18.9 to insomnia latency; and A0
+##    for each of the 9 phenotypes to its own PSG/ISI target.
 ##
 ##  ---------------------------------------------------------------------------
 ##  Calibration notes, and where the model is honest about missing
 ##  ---------------------------------------------------------------------------
 ##  * NOTHING in the sleep block is fitted to a sleep metric directly. SOL,
-##    WASO, TST and SE are all read out of one continuous sleep-probability
-##    variable, and the only knobs used to place a phenotype are A0 (the
-##    constitutive arousal of that patient) and the circadian phase peak TPKC.
-##    The chronic-insomnia phenotype was placed by matching the LONG-RUN
-##    equilibrium (150+ days) of SOL 47 / WASO 100 / TST 399 / SE 74.6% /
-##    ISI 18.8 to the pooled baselines of the recent Phase 3 hypnotic
-##    programmes, not by matching a 4-week transient.
+##    WASO, TST and SE are read out of one continuous sleep variable, and the
+##    only knob used to place a phenotype is A0 (plus, where the phenotype is
+##    about the clock, TPKC and the intrinsic period).
 ##
-##  * The 3-P loop is genuinely bistable, and this is deliberate rather than
-##    incidental. Below roughly A0 = 0.65 the model settles into a good-sleeper
-##    basin; above it, conditioned arousal, sleep effort and time-in-bed
-##    extension reinforce each other into a chronic basin. That is Spielman's
-##    model taken literally: an acute stressor that raises arousal past the
-##    threshold does not have to persist for the insomnia to persist.
-##    Consequence to be aware of: outcomes are STEEP in A0 near the threshold,
-##    so small covariate changes there produce large predicted differences.
+##  * THE NORMAL SLEEPER IS TOO GOOD (recorded miss). At the fitted A0 the good
+##    sleeper falls asleep in 1.5 min and reaches SE 96 %, against 10-20 min and
+##    90-95 % on PSG. Normal latency comes from the evening wake-maintenance
+##    zone and from brief arousals that are not deterministic; the model has no
+##    noise, and its circadian alerting signal has already fallen by bedtime.
 ##
-##  * The untreated arm has NO placebo response. Real trial placebo arms improve
-##    LPS by 10-20 min and WASO by 15-25 min, so every "change from control"
-##    number above is larger than the corresponding placebo-subtracted trial
-##    delta by roughly that amount. The WASO column is where this matters most.
-##    Comparisons BETWEEN active arms are the ones this model is built to make.
+##  * THE INSOMNIA PATIENT IS MAINTENANCE-WEIGHTED (recorded miss). At the
+##    Phase-3 WASO and ISI targets the fitted LPS is 42 min against the 45-65
+##    min of the trial populations, and the sleep-onset phenotype does not come
+##    out latency-dominant (SOL 48 vs WASO 61). Severity in this model expresses
+##    itself as fragmentation before it expresses itself as latency.
 ##
-##  * There is a ceiling artefact that must not be over-read. Total sleep time
-##    cannot exceed SLPMAX x TIB, so once a hypnotic consolidates sleep to near
-##    continuity every effective drug converges on TST 465 min and SE 87.6% at
-##    a fixed 8.85 h time in bed. The model therefore CANNOT rank suvorexant,
-##    lemborexant, daridorexant 50 mg and zolpidem on total sleep time; it can
-##    only rank them on latency, on the shape of the night, on residual
-##    sedation and on what happens when the drug is stopped. Those are the
-##    comparisons the arms are designed for.
+##  * NO PLACEBO RESPONSE. Real placebo arms improve LPS by 10-20 min and WASO
+##    by 15-25 min. Every "change from control" above is therefore larger than
+##    the placebo-subtracted trial delta by roughly that amount, which is why
+##    the anchors are the within-arm changes. Comparisons BETWEEN active arms
+##    are the ones this model is built to make.
 ##
-##  * Awakenings are not stochastic. WASO emerges from an ultradian oscillator
-##    whose phase advances only during sleep meeting a sleep drive whose margin
-##    over the switch threshold has been eroded by arousal. This reproduces the
-##    clinical observation that fragmentation is concentrated in the last third
-##    of the night (Process S has dissipated, cortisol is rising, and the
-##    ultradian troughs deepen), but it means the model produces the same
-##    awakening pattern every night for a given patient.
+##  * CAFFEINE DOES NOT COST TOTAL SLEEP TIME (recorded miss). 200 mg at 16:00
+##    lengthens latency by 45 min, but the model then consolidates the rest of
+##    the night and TST ends unchanged (+4 min); trials lose roughly an hour.
 ##
-##  * Tolerance is modelled only for the GABA-A benzodiazepine site, because
-##    that is the only one of these mechanisms with a consistent tolerance and
-##    rebound signal. Scenario 2 shows the intended behaviour: 4 weeks of
-##    nightly zolpidem builds TOLB to 0.55, the ISI benefit is already eroding
-##    by week 4, and stopping produces a rebound overshoot that leaves the
-##    patient at week 12 slightly WORSE than the untreated arm (ISI 22.0 vs
-##    19.7), because the rebound nights re-condition the bed. That last part is
-##    a model prediction, not a fitted result.
+##  * FRAGMENTATION IS NOT CONCENTRATED IN THE LAST THIRD. With the arousal cue
+##    strongest before sleep is established, the model's awakenings now fall in
+##    the first half of the night, the opposite of the clinical pattern.
 ##
-##  * The single most important claim the model makes is the CBT-I / hypnotic
-##    asymmetry, and it is structural rather than tuned. Both classes produce a
-##    similar ISI drop at week 4. CBT-I does it by removing terms from the
-##    arousal equation (COND, SEFF, DBAS) and by compressing TIB, so its effect
-##    is still there at week 12 with nothing being taken. Zolpidem does it by
-##    adding a term that is proportional to a concentration, so its effect is
-##    gone the night the concentration is. No parameter in the model was set to
-##    make that happen; it follows from where the two act.
+##  * AWAKENINGS ARE NOT STOCHASTIC: they come from an ultradian oscillator
+##    whose phase advances only during sleep, so the same patient has the same
+##    awakening pattern every night, and the number of awakenings is WASO
+##    divided by a mean awakening duration rather than a count of events.
 ##
-##  * CBT-I is, if anything, still too good here (ISI 6.4 at week 4, 4.9 at week
-##    12, i.e. a full responder). Real CBT-I trials report roughly 60-70%
-##    response and 40-50% remission, which a single deterministic patient
-##    cannot represent. Read arm 13 as "the trajectory of a CBT-I responder",
-##    not as the average of a trial arm.
+##  * TOLERANCE is modelled only for the GABA-A benzodiazepine site. Scenario 2
+##    behaves as intended: 4 weeks of nightly zolpidem builds TOLB, and by week
+##    12 - eight weeks after the last dose - the patient is back on the
+##    untreated trajectory (ISI 19.9 vs 20.0). v1 claimed the rebound left them
+##    WORSE than untreated; with the corrected accounting it does not.
 ##
-##  * The circadian block entrains rather than being imposed. PHI is a state
-##    driven by an intrinsic period of 24.18 h against a sinusoidal light PRC,
-##    so the entrained phase angle is an OUTPUT. This is why the bright-light
-##    arm works at all (scenario 17 advances the delayed-phase patient and cuts
-##    SOL from 181 to 116 min over 12 weeks without any sedative effect) and
-##    why the delayed-phase phenotype is produced by changing the intrinsic
-##    period and the evening light, not by moving the sleep metrics.
+##  * THE HEADLINE CLAIM SURVIVES THE REBUILD. CBT-I and zolpidem give a similar
+##    ISI benefit at week 4 (7.0 vs 9.8); at week 12, with nothing being taken,
+##    CBT-I holds at 3.4 and zolpidem is back at 19.9. No parameter was set to
+##    make that happen: CBT-I removes terms from the arousal equation (COND,
+##    SEFF, DBAS) and compresses TIB, which are states that persist, while the
+##    drug adds a term proportional to a concentration.
 ##
-##  * Melatonin is carried in pg/mL and shares one receptor pool between the
-##    endogenous pineal signal (nocturnal peak ~60 pg/mL), exogenous melatonin
-##    and ramelteon plus its M-II metabolite. This is what makes the elderly
-##    melatonin arm behave correctly: replacing a pineal output that is 35% of
-##    young shortens latency by 14 min and does nothing at all to WASO, which
-##    is exactly the shape of the clinical evidence.
+##  * CBT-I is still a full responder (ISI 3.4 at week 12), where trials report
+##    60-70 % response and 40-50 % remission. Read arm 13 as the trajectory of a
+##    CBT-I responder, not as a trial average.
 ##
-##  * All volumes and clearances are APPARENT (V/F, CL/F). The F parameters are
-##    retained for documentation only and are not applied a second time.
+##  * The circadian block entrains rather than being imposed: PHI is a state
+##    driven by an intrinsic period of 24.18 h against a light PRC, so the
+##    entrained phase angle is an OUTPUT. That is why the bright-light arm works
+##    at all (arm 17 advances the delayed-phase patient from SOL 106 to 30 min
+##    over 12 weeks with no sedative effect).
+##
+##  * All volumes and clearances are APPARENT (V/F, CL/F); the F parameters are
+##    documentation only and are not applied a second time. PK half-lives:
+##    zolpidem 2.5 h, eszopiclone 6.0 h, suvorexant 12.0 h, lemborexant 17.0 h,
+##    daridorexant 7.9 h, ramelteon 1.5 h with M-II 3.0 h, doxepin 15.0 h,
+##    trazodone 7.0 h, caffeine 5.0 h - each within the published range.
 ##  ============================================================================

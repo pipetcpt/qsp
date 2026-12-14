@@ -20,9 +20,16 @@
 | 📊 Shiny dashboard        | [`ins_shiny_app.R`](ins_shiny_app.R) |
 | 📚 References             | [`ins_references.md`](ins_references.md) |
 
-**Scale:** 217 nodes · 19 clusters · 329 edges in the map · 63 ODE compartments ·
+**Scale:** 217 nodes · 19 clusters · 323 edges in the map · 63 ODE compartments ·
 19 prebuilt scenarios (17 interventions + 2 matched untreated controls) ·
 9 dashboard tabs · 105 PubMed-verified references.
+
+> **검증 상태 / Validation status (2026-12-14, v1.1):** 모델·앱·지도·문헌을 모두
+> 재검증했습니다. v1의 수면시간 집계 오류(SOL·WASO·TST 합이 침상시간을 5 % 초과),
+> 동일 분자에 서로 다른 EC50을 쓴 멜라토닌 수용체, 각성을 제한하는 기전의 부재,
+> 그리고 "평형"이 아니었던 기저선을 수정했습니다. 자세한 내용은
+> [`ins_validation_report.md`](ins_validation_report.md), 재현은
+> `Rscript ins_validate.R` (41개 점검 중 34개 통과).
 
 ---
 
@@ -69,7 +76,7 @@ self-sustaining.
 
 [![CID QSP map](ins_qsp_model.png)](ins_qsp_model.svg)
 
-19 clusters, 217 nodes, 329 edges. Click the image for the full-detail SVG.
+19 clusters, 217 nodes, 323 edges. Click the image for the full-detail SVG.
 
 | # | Cluster | What it contains |
 |---|---|---|
@@ -106,10 +113,13 @@ Everything reported by the model — SOL, WASO, TST, sleep efficiency, N3 and RE
 minutes, awakening count — is read out of **one** continuous variable:
 
 ```
+W_ascending = (wNE·NE + wHA·HA_eff + wOX·OX_eff) × (1 − gA·ADO_eff/(ADO_eff + KA))
+
 drive = wS·S + wA·adenosine_eff + E_BzRA + E_melatonergic + E_5HT2A
         − wT·ΔcoreTemp − C(t) − AROUSAL − W_ascending − ultradian − θ
 
-SLP   = opportunity × SLPmax / (1 + exp(−drive / k))
+SLP   = opportunity × SLPmax / (1 + exp(−drive / k))     (physiology)
+scored = SLPmax / (1 + exp(−(SLP/opportunity − 0.5)/0.04))   (what PSG scores)
 ```
 
 `W_ascending` is itself driven by `1 − SLP`, so the noradrenergic, histaminergic
@@ -117,6 +127,17 @@ and orexinergic tones collapse once sleep begins and rise once it ends. That
 feedback makes the switch **bistable**, which is the point: sleep onset and
 awakening are transitions, not gradual slides, and the model shows genuine
 hysteresis.
+
+Two details matter for reading the numbers. First, adenosine does not only add
+sleep drive: at A1 receptors it **inhibits** the wake-promoting LC, TMN and
+orexin neurons, and that term is what bounds hyperarousal — without it a
+patient whose arousal exceeds the maximum of Process S can never sleep again,
+which no patient does. Second, the reported metrics are read off a
+**thresholded** sleep state, because polysomnography scores an epoch as sleep
+or wake rather than as a probability; `SLPmax` is kept as a factor so that even
+perfectly consolidated sleep carries the few per cent of brief arousals that are
+scored as wake. SOL, WASO and in-bed TST therefore partition time in bed
+exactly (to < 0.02 min/night).
 
 ### 3.2 Where WASO comes from
 
@@ -177,9 +198,11 @@ ins_nightly(sim)
 ins_run_all()
 ```
 
-Every simulation runs a **150-day untreated lead-in first**, so the patient is
-at their chronic equilibrium at randomisation rather than mid-transient. Only
-the post-lead-in window is returned, with time re-zeroed.
+Every simulation runs a **400-day untreated lead-in first**, so the patient is
+at the fixed point of the perpetuating loop at randomisation rather than
+mid-transient; the untreated arm then does not drift over the observation
+window (week 12 and week 104 agree to 0.1 min of SOL, 0.0 ISI). Only the
+post-lead-in window is returned, with time re-zeroed.
 
 ---
 
@@ -207,62 +230,80 @@ the post-lead-in window is returned, with time re-zeroed.
 
 ## 5. Validation
 
-Full numbers, including week-1/4/12 tables and the change from each arm's
-matched control, are in the calibration block at the end of
-[`ins_mrgsolve_model.R`](ins_mrgsolve_model.R). The headline comparison,
-week 4, change from the matched untreated control:
+Reproduce with `Rscript ins_validate.R` (41 checks, scorecard in
+[`ins_validation_anchors.csv`](ins_validation_anchors.csv)); the full
+week-1/4/12 tables are in the calibration block at the end of
+[`ins_mrgsolve_model.R`](ins_mrgsolve_model.R), and what the 2026-12-14
+validation changed is in [`ins_validation_report.md`](ins_validation_report.md).
 
-| Intervention | ΔSOL | ΔWASO | ΔTST | ΔISI | Literature (placebo-subtracted) |
+The headline comparison, week 4, change from each arm's matched untreated
+control. **The model has no placebo response, so the comparison is with the
+within-arm change reported in the trials, not with the placebo-subtracted
+delta** (which is roughly half of it).
+
+| Intervention | ΔSOL | ΔWASO | ΔTST | ΔISI | Trials (within-arm change) |
 |---|---:|---:|---:|---:|---|
-| Zolpidem 10 mg | −21 | −51 | +70 | −6.6 | LPS −20…−30, WASO −20, TST +30…+50 |
-| Eszopiclone 3 mg | −20 | −71 | +91 | −8.6 | LPS −15…−20, WASO −25, TST +45…+60 |
-| Suvorexant 20 mg | −23 | −47 | +70 | −6.3 | LPS −10…−20, WASO −20…−25 |
-| Lemborexant 10 mg | −25 | −44 | +70 | −6.0 | LPS −20, WASO −25, TST +40…+60 |
-| Daridorexant 50 mg | −24 | −47 | +70 | −6.5 | LPS −11, WASO −18, sTST +22 |
-| Ramelteon 8 mg | −18 | −53 | +71 | −6.0 | LPS −9…−13, no WASO/TST effect |
-| Melatonin 2 mg (elderly) | −14 | **+5** | +15 | −1.5 | sSOL −20, **no** objective WASO effect |
-| Doxepin 6 mg | −13 | −19 | +40 | −3.0 | WASO −20…−25, TST +25…+30, no SOL effect |
-| CBT-I | −27 | −76 | +46 | −12.5 | SOL −20, WASO −25, SE +10, ISI −8…−10 |
-| Caffeine 200 mg 16:00 | **+44** | −19 | −24 | +3.2 | 400 mg 6 h pre-bed costs ~1 h of TST |
-| Alcohol 40 g | −16 | **+42** | −24 | +3.4 | shorter latency, second-half fragmentation |
+| Zolpidem 10 mg | −30 | −80 | +103 | −10.1 | LPS −25…−35, WASO −40…−60 |
+| Eszopiclone 3 mg | −21 | −80 | +94 | −9.5 | WASO −40…−60, TST +60…+90 |
+| Suvorexant 20 mg | −34 | −69 | +97 | −8.2 | WASO −35…−55 |
+| Lemborexant 10 mg | −35 | −87 | +115 | −9.4 | LPS −25…−35 (SUNRISE-1) |
+| Daridorexant 50 mg | −34 | −73 | +100 | −8.6 | WASO −40…−50 (Mignot 2022) |
+| Daridorexant 25 mg | −28 | −54 | +76 | −6.7 | dose-ordered below 50 mg |
+| Ramelteon 8 mg | −13 | **−9** | +19 | −2.9 | LPS −9…−16, **no** WASO/TST effect |
+| Melatonin 2 mg (elderly) | −8 | **+11** | −3 | −0.7 | shorter subjective SOL, **no** objective WASO effect |
+| Doxepin 6 mg | −18 | −58 | +71 | −7.3 | WASO −20…−35 (Krystal 2010) |
+| Trazodone 50 mg | −24 | −91 | +109 | −10.7 | small, poorly characterised |
+| CBT-I | −38 | −105 | +31 | −13.0 | ISI −7…−11 |
+| Caffeine 200 mg 16:00 | **+45** | −49 | +4 | +0.4 | 400 mg 6 h pre-bed costs ~1 h of TST |
+| Alcohol 40 g | −23 | **+14** | +8 | −1.0 | shorter latency, second-half fragmentation |
 
-The untreated baseline the model settles on for the chronic-insomnia phenotype
-— SOL 47 min, WASO 100 min, TST 399 min, SE 74.6%, ISI 18.8, subjective TST
-292 min — matches the pooled entry criteria and baselines of the recent Phase 3
-hypnotic programmes. Sleep architecture comes out in the right direction too:
-DORAs raise REM (130–137 min vs 88 untreated), ethanol suppresses it (56),
-trazodone raises N3 (97 vs 86), BzRA suppress N3 slightly, and the elderly
-phenotype retains about 40% of young N3 (37 min).
+The untreated chronic-insomnia phenotype settles at SOL 42 min, WASO 124 min,
+TST 372 min, SE 69.1%, ISI 20.0 — and **stays there**: week 12 and week 104 of
+an untreated run agree to 0.1 min of SOL and 0.0 ISI, so every Δ above is
+measured against a stationary control. A good sleeper in the same model is at
+SE 96%, WASO 19 min, ISI 2.5. Sleep architecture comes out in the right
+direction: DORAs raise REM (127–141 min vs 81 untreated), ethanol suppresses it
+(57), trazodone raises N3 (100 vs 83 min), BzRA suppress it slightly, and the
+elderly phenotype retains about 40% of young N3 (37 vs 94 min).
 
 ### Where the model is honest about missing
 
-- **There is no placebo response.** Real placebo arms improve LPS by 10–20 min
-  and WASO by 15–25 min, so every Δ above is larger than the corresponding
-  placebo-subtracted trial delta by roughly that amount. Comparisons *between
-  active arms* are the ones this model is built to make.
-- **There is a TST ceiling.** Total sleep time cannot exceed `SLPMAX × TIB`, so
-  once a hypnotic consolidates sleep to near continuity, every effective drug
-  converges on the same TST at a fixed time in bed. The model therefore
-  **cannot** rank suvorexant, lemborexant, daridorexant 50 mg and zolpidem on
-  total sleep time — only on latency, on the shape of the night, on residual
-  sedation, and on what happens when the drug stops.
-- **CBT-I is a responder, not an average.** Arm 13 reaches ISI 6.4 at week 4
-  and 4.9 at week 12. Real CBT-I trials report ~60–70% response and ~40–50%
+Seven of the 41 checks fail, and they are recorded rather than tuned away:
+
+- **The normal sleeper is too good.** SOL 1.5 min and SE 96% against 10–20 min
+  and 90–95% on PSG. Normal latency comes from the evening wake-maintenance
+  zone and from brief arousals that are not deterministic; this model has no
+  noise and its alerting signal has already fallen by bedtime.
+- **Severity is maintenance-weighted.** At the Phase-3 WASO and ISI targets the
+  fitted latency is 42 min against the 45–65 min of the trial populations, and
+  the sleep-onset phenotype does not come out latency-dominant (SOL 48 vs
+  WASO 61). Fragmentation responds to arousal before latency does.
+- **Fragmentation falls in the first half of the night**, the opposite of the
+  clinical pattern, because the arousal cue is strongest before sleep is
+  established.
+- **Caffeine costs no total sleep time.** 200 mg at 16:00 lengthens latency by
+  45 min, but the model consolidates the rest of the night and TST ends
+  unchanged; trials lose roughly an hour.
+- **There is no placebo response** (see above), so Δ against the untreated
+  control is not a placebo-subtracted effect size. Comparisons *between active
+  arms* are the ones this model is built to make.
+- **CBT-I is a responder, not an average.** Arm 13 reaches ISI 7.0 at week 4
+  and 3.4 at week 12. Real CBT-I trials report ~60–70% response and ~40–50%
   remission; a single deterministic patient cannot represent that spread.
 - **Awakenings repeat.** The ultradian mechanism gives the same patient the
-  same awakening pattern every night.
-- **The loop is genuinely bistable**, which is deliberate (it *is* Spielman's
-  model taken literally) but means outcomes are steep in `A0` near the
-  threshold — small covariate changes there produce large predicted differences.
+  same awakening pattern every night, and the awakening count is WASO divided
+  by a mean awakening duration rather than a count of events.
 
 ---
 
 ## 6. The claim the model exists to test
 
-Both CBT-I and a hypnotic drop ISI by a similar amount at week 4. At week 12,
-with nothing being taken, CBT-I has held and zolpidem has not — and arm 2 ends
-*worse* than the untreated arm (ISI 22.0 vs 19.7) because the rebound nights
-re-conditioned the bed.
+Both CBT-I and a hypnotic drop ISI by a similar amount at week 4 (7.0 and 9.8
+from an untreated 20.0). At week 12, eight weeks after the last tablet, CBT-I
+has held at 3.4 and zolpidem is back on the untreated trajectory (19.9 vs
+20.0): the benefit is gone completely, leaving the patient no better off than
+if they had taken nothing. (v1 of this model claimed the rebound left them
+*worse* than untreated; with the corrected sleep-time accounting it does not.)
 
 No parameter was set to produce that. It follows from **where the two act**:
 CBT-I removes terms from the arousal equation (`COND`, `SEFF`, `DBAS`) and
@@ -275,9 +316,14 @@ wrong about what insomnia is.
 
 ## 7. Shiny dashboard
 
-```r
-shiny::runApp("ins_shiny_app.R")
+```bash
+LC_ALL=C.UTF-8 Rscript -e 'shiny::runApp("ins_shiny_app.R")'
 ```
+
+A UTF-8 locale is required: R replaces characters it cannot represent with
+`<U+XXXX>` escapes **at parse time**, so under a C locale the Korean dropdown
+labels reach the browser as escapes (the app warns if it sees one). Every
+output of all nine tabs is exercised by `Rscript ins_shiny_test.R`.
 
 Nine tabs: patient profile and arousal decomposition · two-process core and the
 switch (with the hysteresis loop) · circadian phase, light and melatonin · drug
@@ -298,6 +344,10 @@ chronic-insomnia-disorder/
 ├── ins_qsp_model.png          지도 (150 dpi)
 ├── ins_mrgsolve_model.R       63-ODE QSP 모델 + 19개 시나리오 + 검증 블록
 ├── ins_shiny_app.R            9-탭 인터랙티브 대시보드
+├── ins_validate.R             41개 검증 점검 (구조·표현형·치료·지속성)
+├── ins_validation_anchors.csv 검증 점검 결과표
+├── ins_validation_report.md   2026-12-14 검증 보고서
+├── ins_shiny_test.R           Shiny 출력 전수 렌더링 테스트
 └── ins_references.md          105편 (PubMed 검증 완료)
 ```
 

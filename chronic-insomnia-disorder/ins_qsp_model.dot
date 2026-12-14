@@ -560,7 +560,10 @@ digraph InsomniaQSP {
   SPRESS -> ONSETP; CPROC -> ONSETP [label="−C(t)"]; AROU -> ONSETP [arrowhead=tee, color="#c62828", penwidth=1.8];
   GABAAR -> ONSETP [color="#7b1fa2", penwidth=1.6];
   OXOCC  -> ONSETP [color="#ad1457", penwidth=1.6];
-  MT1R   -> ONSETP [color="#5e35b1"];
+  /* One receptor pool: endogenous melatonin, exogenous melatonin and ramelteon
+     share the same MT1/MT2 occupancy term, and nocturnal pineal output already
+     occupies most of it, so an agonist adds drive mainly at sleep onset. */
+  MT1R   -> ONSETP [color="#5e35b1", label="입면 선택적"];
   H1R    -> ONSETP [arrowhead=tee, color="#5e35b1"];
   COND   -> ONSETP [arrowhead=tee, color="#f9a825"];
   SEFF   -> ONSETP [arrowhead=tee, color="#f9a825"];
@@ -573,6 +576,16 @@ digraph InsomniaQSP {
   ZOLc   -> GABAAR [color="#7b1fa2", penwidth=1.8, label="α1 PAM"];
   ESZc   -> GABAAR [color="#7b1fa2", penwidth=1.8, label="α1/α2/α3 PAM"];
   TOLB   -> GABAAR [arrowhead=tee, label="효과 감쇠", color="#d84315"];
+  /* Adenosine does not only add sleep drive: at A1 receptors it inhibits the
+     wake-promoting LC, TMN and orexin neurons, which is what bounds
+     hyperarousal in a sleep-deprived insomniac (ODE: Wdrv x adoInh). */
+  A1R -> LC    [arrowhead=tee, color="#00838f", penwidth=1.6, label="A1 억제"];
+  A1R -> TMN   [arrowhead=tee, color="#00838f", penwidth=1.6];
+  A1R -> LHOX  [arrowhead=tee, color="#00838f", penwidth=1.4];
+  /* Conditioned arousal and sleep effort are cued by lying in bed AWAKE and
+     fade once sleep is established (ODE: cueAw = inBed x (1 - FONSX x ONS)),
+     which is why they lengthen latency more than they fragment the night. */
+  SOL_ep -> COND [style=dashed, color="#f9a825", label="깨어 있는 침상시간이 조건화를 강화"];
   ISI_ep -> DBAS [style=dashed, label="증상 → 신념 강화", color="#c62828"];
   CBTI   -> ISI_ep [color="#2e7d32", penwidth=1.8, label="지속 효과 (>12개월)"];
   ZOLdose -> ISI_ep [color="#7b1fa2", style=dashed, label="즉효 · 중단 시 소실"];
