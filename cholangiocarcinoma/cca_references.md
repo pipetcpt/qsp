@@ -81,7 +81,8 @@ Trial-level anchors used to calibrate or to test the model are marked
     FGFR2-rearranged intrahepatic cholangiocarcinoma (FOENIX-CCA2).**
     *N Engl J Med* 2023;388:228-39.
     PMID [36652354](https://pubmed.ncbi.nlm.nih.gov/36652354/) — **[TEST]**
-    the covalent inhibitor. Sets `COVAL = 1` and `RHO = RHO_FUT`.
+    ORR 42%, median PFS 9.0 mo, median
+    OS 21.7 mo. The covalent inhibitor. Sets `COVAL = 1` and `RHO = RHO_FUT`.
 16. Javle M, Roychowdhury S, Kelley RK, et al. **Infigratinib (BGJ398) in
     previously treated patients with advanced or metastatic
     cholangiocarcinoma with FGFR2 fusions or rearrangements.**
@@ -386,8 +387,8 @@ Trial-level anchors used to calibrate or to test the model are marked
     2014;6:224ra24. PMID [24553385](https://pubmed.ncbi.nlm.nih.gov/24553385/)
     — the shedding-versus-burden relation behind the `CTDNA` compartment.
 83. Cowzer D, et al. **Clinical utility and prognostic implications of
-    circulating cell-free DNA in biliary tract cancer.** *JCO Precis Oncol*
-    2025. PMID [40956997](https://pubmed.ncbi.nlm.nih.gov/40956997/)
+    circulating cell-free DNA in biliary tract cancer.** *JCO Precis Oncol* 2025.
+    PMID [40956997](https://pubmed.ncbi.nlm.nih.gov/40956997/)
 
 ## 10. Guidelines and reviews used for regimen definitions
 

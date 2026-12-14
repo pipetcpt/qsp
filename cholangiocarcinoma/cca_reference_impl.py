@@ -2,8 +2,14 @@
 # =============================================================================
 #  cca_reference_impl.py
 #  Cholangiocarcinoma (biliary tract cancer) QSP model
-#  Dependency-free reference implementation
+#  Dependency-free reference implementation  —  HISTORICAL v1 (kept for record)
 # =============================================================================
+#
+#  2026-12-14 validation: the model of record is now cca_mrgsolve_model.R v1.1
+#  (see cca_validation_report.md).  This file is unchanged v1 and still differs
+#  from v1.1 in: ivosidenib CL/F (6.5 L/d here, 146 L/d in v1.1), futibatinib PK
+#  (pemigatinib PK here), unbounded metastatic growth, ORR counted after
+#  progression, and re-used Halton dimensions in the virtual population.
 #
 #  This file is the EXECUTABLE TWIN of cca_mrgsolve_model.R: same 54 states,
 #  same parameter names, same equations, same dose gate.  It exists so that

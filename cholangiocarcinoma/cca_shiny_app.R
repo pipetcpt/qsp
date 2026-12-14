@@ -21,8 +21,11 @@
 #    Tab 13 FALSIFIERS         — one switch each.  Turning the gate off must
 #                                make drainage timing stop mattering.
 #
-#  Run:  shiny::runApp("cca_shiny_app.R")
-#  Requires: shiny, mrgsolve, ggplot2, dplyr, tidyr, DT
+#  Run:  shiny::runApp("cca_shiny_app.R")   (from this directory)
+#  Requires: shiny, mrgsolve (>= 1.5), ggplot2, dplyr, tidyr, DT
+#  v1.1 (2026-12-14): uses the v1.1 model API — stent placement, exchange and
+#  progression are handled inside the model ($EVENT); the falsifier table shows
+#  the v1.1 virtual-trial numbers from cca_validation_output.txt.
 # =============================================================================
 
 library(shiny)
@@ -33,8 +36,9 @@ library(tidyr)
 library(DT)
 
 # The model definition lives in cca_mrgsolve_model.R; sourcing it compiles the
-# model and exposes `mod`, `stent_events()` and the scenario drivers.
-source("cca_mrgsolve_model.R")
+# model and exposes `mod`, `sim_patient()`, SCENARIOS and the regimen lists.
+CCA_NO_DEMO <- TRUE
+source("cca_mrgsolve_model.R", local = TRUE)
 
 PAL <- c(Sensitive = "#4527A0", Persister = "#00838F", Resistant = "#C62828",
          Total = "#212121", Metastatic = "#EF6C00")
@@ -253,26 +257,23 @@ server <- function(input, output, session) {
       CAP_DAYS = if (input$cape) 180 else 0,
       K_2L     = input$k2l,
       KOCC     = if (input$stent == "plastic") 0.0077 else 0.0029,
+      # drainage: none -> never drained; delay > 0 -> jaundiced until STENT_DAY
+      PATN0     = if (input$stent != "none" && input$stent_delay == 0) 1 else 0,
+      STENT_DAY = if (input$stent == "none") -1 else input$stent_delay,
       GATE_ON  = if (input$f1) 0 else 1,
       MU_RES   = if (input$f2) 0 else 1e-6,
       FPEN_MIN = if (input$f4) 1.0 else 0.30
     )
     p <- c(p, switch(input$fgi,
       none    = list(FGI_MG = 0),
-      pem     = list(FGI_MG = 13.5, FGI_ON = 14, FGI_OFF = 7, COVAL = 0, RHO = 0.05),
-      pemcont = list(FGI_MG = 13.5, FGI_ON = 1,  FGI_OFF = 0, COVAL = 0, RHO = 0.05),
-      fut     = list(FGI_MG = 20,   FGI_ON = 1,  FGI_OFF = 0, COVAL = 1, RHO = 0.45)))
+      pem     = PEMIGATINIB,
+      pemcont = PEMI_CONT,
+      fut     = FUTIBATINIB))
     p
   })
 
-  sim <- reactive({
-    m <- param(mod, par_list())
-    if (input$stent_delay > 0) m <- init(m, PATN = 0)
-    ev <- stent_events(input$stent, input$stent_delay, input$tend)
-    out <- if (is.null(ev)) mrgsim(m, end = input$tend, delta = 1)
-           else             mrgsim(m, events = ev, end = input$tend, delta = 1)
-    as.data.frame(out)
-  })
+  # integer-day grid: every administration day must be a record ($EVENT)
+  sim <- reactive(sim_patient(par_list(), tend = input$tend, delta = 1))
 
   long <- function(d, cols, key = "var")
     d %>% select(time, all_of(cols)) %>% pivot_longer(-time, names_to = key)
@@ -309,9 +310,9 @@ server <- function(input, output, session) {
 
   # ---- 2 --------------------------------------------------------------------
   output$p_pk <- renderPlot({
-    d <- sim() %>% mutate(Cgem = GEM_C / 22, Ccis = CIS_C / 18,
-                          Cdur = DUR_C / 5.6, Cfgi = FGI_C / 235,
-                          Civo = IVO_C / 180)
+    P <- as.list(param(param(mod, par_list())))
+    d <- sim() %>% mutate(Cgem = GEM_C / P$V1_GEM, Ccis = CIS_C / P$V1_CIS,
+                          Cdur = DUR_C / P$V1_DUR, Cfgi = CFGI, Civo = CIVO)
     long(d, c("Cgem", "DFDCTP", "Ccis", "PTDNA", "Cdur", "Cfgi", "Civo", "COV")) %>%
       mutate(var = factor(var,
         c("Cgem", "DFDCTP", "Ccis", "PTDNA", "Cdur", "Cfgi", "Civo", "COV"),
@@ -366,7 +367,7 @@ server <- function(input, output, session) {
     d <- sim()
     ggplot(d, aes(time, RDI_PC)) +
       geom_line(linewidth = 1, colour = "#C62828") +
-      geom_hline(yintercept = 100, linetype = 2, colour = "#999") +
+      geom_hline(yintercept = 100, linetype = 2, colour = "#999999") +
       ylim(0, 105) +
       labs(x = "시간 (일)", y = "누적 전달 상대 용량 강도 (%)",
            title = "처방된 것이 아니라 실제로 들어간 것") + thm
@@ -469,8 +470,10 @@ server <- function(input, output, session) {
     tprog <- if (length(prog)) d$time[prog[1]] else NA
     paste0("최저 상대 직경합 = ", sprintf("%.3f", min(d$SLD)),
            "  (부분관해 = ≤ 0.70)\n",
-           "진행 시점 = ", ifelse(is.na(tprog), "관찰 기간 내 없음",
-                                  paste0(round(tprog), " 일 (", round(tprog/30.44, 1), " 개월)")), "\n",
+           "진행 시점 (모델 내 RECIST 래치) = ", ifelse(tail(d$TPROG, 1) < 0, "관찰 기간 내 없음",
+                                  paste0(round(tail(d$TPROG, 1)), " 일 (", round(tail(d$TPROG, 1)/30.44, 1), " 개월)")), "\n",
+           "진행 전 최고 반응 상대 직경합 = ", sprintf("%.3f", tail(d$BEST, 1)), "\n",
+           "스텐트 교체 횟수 = ", tail(d$NREV, 1), "\n",
            "최종 생존확률 S(t) = ", sprintf("%.3f", tail(d$SURV, 1)), "\n",
            "12개월 S = ", sprintf("%.3f", approx(d$time, d$SURV, 365)$y),
            " · 24개월 S = ", sprintf("%.3f", approx(d$time, d$SURV, 730)$y))
@@ -493,48 +496,28 @@ server <- function(input, output, session) {
     d <- sim()
     ggplot(d, aes(time, SURV)) + geom_line(linewidth = 1) +
       geom_line(aes(y = HAZFR), linetype = 2, colour = "#C62828") +
-      geom_vline(xintercept = c(365, 730), linetype = 3, colour = "#999") +
+      geom_vline(xintercept = c(365, 730), linetype = 3, colour = "#999999") +
       ylim(0, 1) +
       labs(x = "시간 (일)", y = "S(t) (실선) · 담도 위험 분율 (점선)") + thm
   })
 
   # ---- 12 -------------------------------------------------------------------
   scen <- eventReactive(input$run_scen, {
-    base <- list(TT0 = input$tt0, LAM0 = input$lam0, K_2L = input$k2l)
-    defs <- list(
-      list(n = "S1 배액만",            p = c(base, list(FHILAR = .72)), st = "sems", dl = 0),
-      list(n = "S2 gem/cis",           p = c(base, list(FHILAR = .72, GEM_MGM2 = 1000,
-                                                        CIS_MGM2 = 25, NCYCLE = 8)), st = "sems", dl = 0),
-      list(n = "S3 +durvalumab",       p = c(base, list(FHILAR = .72, GEM_MGM2 = 1000,
-                                                        CIS_MGM2 = 25, NCYCLE = 8,
-                                                        DUR_MG = 1500, IMMENG = 1)), st = "sems", dl = 0),
-      list(n = "S4 배액 60일 지연",    p = c(base, list(FHILAR = .72, GEM_MGM2 = 1000,
-                                                        CIS_MGM2 = 25, NCYCLE = 8,
-                                                        DUR_MG = 1500)), st = "sems", dl = 60),
-      list(n = "S5 플라스틱 스텐트",   p = c(base, list(FHILAR = .72, GEM_MGM2 = 1000,
-                                                        CIS_MGM2 = 25, NCYCLE = 8,
-                                                        KOCC = 0.0077)), st = "plastic", dl = 0),
-      list(n = "S6 페미가티닙",        p = c(base, list(FHILAR = .16, FGFR2 = 1, FGI_MG = 13.5)),
-           st = "sems", dl = 0),
-      list(n = "S7 푸티바티닙",        p = c(base, list(FHILAR = .16, FGFR2 = 1, FGI_MG = 20,
-                                                        FGI_ON = 1, FGI_OFF = 0, COVAL = 1,
-                                                        RHO = 0.45)), st = "sems", dl = 0),
-      list(n = "S8 아이보시데닙",      p = c(base, list(FHILAR = .16, IDH1 = 1, IVO_MG = 500)),
-           st = "sems", dl = 0))
-    bind_rows(lapply(defs, function(s) {
-      m <- param(mod, s$p)
-      if (s$dl > 0) m <- init(m, PATN = 0)
-      o <- as.data.frame(mrgsim(m, events = stent_events(s$st, s$dl, input$tend),
-                                end = input$tend, delta = 7))
-      o$scenario <- s$n
+    base <- list(TT0 = input$tt0, LAM0 = input$lam0)
+    keys <- c("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8")
+    bind_rows(lapply(keys, function(k) {
+      s <- SCENARIOS[[k]]
+      p <- modifyList(modifyList(base, s$over), s$reg)
+      if (k == "S3") p$IMMENG <- 1          # representative immune-engaged patient
+      o <- sim_patient(p, tend = input$tend, delta = 1) %>% filter(time %% 7 == 0)
+      o$scenario <- s$name
       o
     }))
   })
-
   output$p_scen <- renderPlot({
     ggplot(scen(), aes(time, SURV, colour = scenario)) +
       geom_line(linewidth = 1) +
-      geom_vline(xintercept = c(365, 730), linetype = 3, colour = "#aaa") +
+      geom_vline(xintercept = c(365, 730), linetype = 3, colour = "#AAAAAA") +
       labs(x = "시간 (일)", y = "S(t)", colour = NULL,
            title = "시나리오별 생존 곡선 (단일 대표 환자)") + thm
   })
@@ -553,17 +536,17 @@ server <- function(input, output, session) {
   # ---- 13 -------------------------------------------------------------------
   output$t_fals <- renderTable({
     data.frame(
-      스위치 = c("F1 GATE_ON = 0", "F2 MU_RES = 0", "F3 PI_IMMUNE = 1",
+      "스위치" = c("F1 GATE_ON = 0", "F2 MU_RES = 0", "F3 PI_IMMUNE = 1",
                  "F4 FPEN_MIN = 1"),
-      예측 = c("배액 지연의 생존 손실이 사라진다",
+      "예측" = c("배액 지연의 생존 손실이 사라진다",
                "FGFR 억제제 PFS가 길어져야 한다",
                "더발루맙이 중앙 생존을 움직여야 한다",
                "gem/cis 반응률이 과녁을 넘는다"),
       `가상시험 결과` = c(
-        "통과 — 지연군 mOS 10.2 → 13.1개월, RDI 68% → 100%",
-        "음성 결과(보고됨) — 관찰 기간 내 변화 없음",
-        "통과 — 중앙 생존이 시야 밖으로, 24개월 생존 76.9%",
-        "통과 — 반응률 31.7% → 86.7%"),
+        "통과 — 지연군 mOS 10.3 → 13.1개월, RDI 68% → 100% (v1.1)",
+        "음성 결과(보고됨) — mPFS 6.3 → 6.3개월, 관찰 기간 내 변화 없음",
+        "통과 — 중앙 생존이 관찰 지평 밖으로, 24개월 생존 22.0% → 77.4%",
+        "통과 — 반응률 34.2% → 85.8%, mOS 11.3 → 17.6개월"),
       check.names = FALSE)
   }, striped = TRUE, bordered = TRUE, width = "100%")
 }

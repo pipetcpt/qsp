@@ -251,7 +251,7 @@ digraph CCA_QSP {
         TUM_D1    [label="damaged cell — transit 1"];
         TUM_D2    [label="damaged cell — transit 2"];
         TUM_D3    [label="damaged cell — transit 3 (cell loss)"];
-        TUM_MET   [label="Extrahepatic metastatic burden\nperitoneum · lung · bone · distant nodes"];
+        TUM_MET   [label="Extrahepatic metastatic burden\nperitoneum · lung · bone · distant nodes\nexponential, then linear (Simeoni ceiling)"];
         TUM_SEED  [label="SEEDING RULE (Goldie-Coldman)\nT_R(0) = T_total(0) x mu x g\nno 'resistance onset time' parameter exists",
                    fillcolor="#FFCC80", shape=octagon];
         TUM_CROSS [label="Cross-resistance matrix\ngatekeeper V564F: pemigatinib RESISTANT,\nfutibatinib (covalent, C491) PARTLY retained;\nN550K molecular-brake: futibatinib retained"];
@@ -269,7 +269,7 @@ digraph CCA_QSP {
         BIL_OBS   [label="BILIARY OBSTRUCTION FRACTION (OBS)\nfraction of liver whose drainage is blocked", fillcolor="#EF9A9A"];
         BIL_SECT  [label="Sectoral / segmental isolation\n(Bismuth-Corlette III-IV)\ndrained volume matters more than stent count"];
         BIL_STENT [label="Stent (plastic vs uncovered SEMS)\nendoscopic (ERCP) vs percutaneous (PTBD)", fillcolor="#EF9A9A"];
-        BIL_PAT   [label="STENT PATENCY (decaying state)\nbiofilm + sludge + tumour ingrowth\nplastic ~3 mo, SEMS ~6-9 mo"];
+        BIL_PAT   [label="STENT PATENCY (decaying state)\nbiofilm + sludge + tumour ingrowth\nplastic ~3 mo, SEMS ~6-9 mo\nexchanged when patency < 0.25 (model event)"];
         BIL_CHOL  [label="Ascending cholangitis\n(recurrent, each episode a hazard event)", fillcolor="#EF9A9A"];
         BIL_SEP   [label="Biliary sepsis / septic shock\nthe commonest terminal event in pCCA"];
         BIL_BA    [label="Serum bile acids UP -> pruritus (MRGPRX4)"];
@@ -306,7 +306,7 @@ digraph CCA_QSP {
         node [fillcolor="#B3E5FC"];
 
         GEM_IV    [label="Gemcitabine 1000 mg/m2 IV\nd1, d8 q21d (ABC-02 schedule)"];
-        GEM_PL    [label="Plasma dFdC\nt1/2 ~ 8-17 min, saturable"];
+        GEM_PL    [label="Plasma dFdC\nmodel t1/2 ~6 min (alpha phase);\nlabel terminal t1/2 42-94 min not modelled"];
         GEM_CDA   [label="Cytidine deaminase (CDA)\n-> dFdU (inactive), the main sink"];
         GEM_HENT  [label="hENT1 / hCNT3 membrane transport\n(low hENT1 = resistance)"];
         GEM_DCK   [label="Deoxycytidine kinase (dCK) — rate limiting"];
@@ -347,9 +347,9 @@ digraph CCA_QSP {
         style = "filled"; fillcolor = "#E8EAF6"; color = "#283593"; fontsize = 14; penwidth = 2;
         node [fillcolor="#C5CAE9"];
 
-        DRG_PEMI  [label="Pemigatinib 13.5 mg PO\n2 weeks on / 1 week off\nreversible ATP-competitive", fillcolor="#9FA8DA"];
+        DRG_PEMI  [label="Pemigatinib 13.5 mg PO\n2 weeks on / 1 week off\nreversible ATP-competitive\nCL/F 10.6 L/h, V/F 235 L, t1/2 ~15 h", fillcolor="#9FA8DA"];
         DRG_INFI  [label="Infigratinib 125 mg PO 21/28"];
-        DRG_FUTI  [label="Futibatinib 20 mg PO daily\nIRREVERSIBLE covalent (C491)", fillcolor="#9FA8DA"];
+        DRG_FUTI  [label="Futibatinib 20 mg PO daily\nIRREVERSIBLE covalent (C491)\nCL/F 20 L/h, t1/2 2.9 h: occupancy outlasts plasma", fillcolor="#9FA8DA"];
         DRG_DERA  [label="Derazantinib · RLY-4008 (FGFR2-selective)"];
         DRG_PEMPK [label="Oral absorption -> plasma\nCYP3A4 clearance (cholestasis-sensitive)"];
         DRG_OCC   [label="FGFR2 kinase occupancy\n(reversible: Cp/(Cp+Ki); covalent: cumulative)"];
@@ -366,7 +366,7 @@ digraph CCA_QSP {
         node [fillcolor="#FFECB3"];
 
         DRG_IVO   [label="Ivosidenib 500 mg PO daily\n(ClarIDHy)", fillcolor="#FFD54F"];
-        DRG_IVOPK [label="Plasma ivosidenib (CYP3A4, autoinduction)"];
+        DRG_IVOPK [label="Plasma ivosidenib (CYP3A4, autoinduction)\nCL/F ~6 L/h, V/F 234 L: Css ~3.4 mg/L\n(v1 used 6.5 L/DAY: 22-fold over-exposure)"];
         DRG_2HG   [label="Plasma 2-HG suppressed >90%\n(PD biomarker, achieved in nearly everyone)"];
         DRG_CYTO  [label="Growth rate REDUCED, kill rate ~ 0\n=> PFS gain WITHOUT response\nthis is the model's stated prediction", fillcolor="#FFCC80", shape=octagon];
     }
@@ -479,8 +479,8 @@ digraph CCA_QSP {
         style = "filled"; fillcolor = "#ECEFF1"; color = "#263238"; fontsize = 15; penwidth = 3;
         node [fillcolor="#CFD8DC"];
 
-        END_ORR   [label="Objective response rate (RECIST 1.1)"];
-        END_PFS   [label="Progression-free survival"];
+        END_ORR   [label="Objective response rate (RECIST 1.1)\nbest response BEFORE progression"];
+        END_PFS   [label="Progression-free survival\nprogression is latched in the model and\nopens second-line therapy 21 d later"];
         END_HAZT  [label="h_tumour — SLOW CLOCK\nliver replacement fraction + metastatic burden\n+ cachexia", fillcolor="#B0BEC5"];
         END_HAZB  [label="h_biliary — FAST CLOCK\ncholangitis episodes x obstruction x ALBI\nrecurrent, and largely preventable", fillcolor="#B0BEC5"];
         END_OS    [label="Overall survival\nS(t) = exp(-INT[h_tumour + h_biliary])", fillcolor="#90A4AE"];

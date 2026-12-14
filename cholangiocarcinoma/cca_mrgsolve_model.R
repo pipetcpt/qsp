@@ -1,9 +1,10 @@
 # =============================================================================
-#  cca_mrgsolve_model.R
+#  cca_mrgsolve_model.R   (v1.1 — validated 2026-12-14, see cca_validation_report.md)
 #  Cholangiocarcinoma (biliary tract cancer) — QSP model for mrgsolve
 # =============================================================================
 #
 #  54 ODE compartments.  TIME IS DAYS FROM THE START OF SYSTEMIC THERAPY.
+#  Requires mrgsolve >= 1.5 (the $EVENT block and the evtools plugin).
 #
 #  ---------------------------------------------------------------------------
 #  WHAT THIS MODEL IS FOR
@@ -13,22 +14,19 @@
 #  longer or does not.  That cascade cannot survive seven observations:
 #
 #   (A) Response and survival are only loosely coupled.  ABC-02 gemcitabine/
-#       cisplatin: ORR ~26%, mPFS 8.0 mo, mOS 11.7 mo.  Three quarters of the
-#       patients who benefit never meet a RECIST response.
-#       [Valle 2010 PMID 20375404]
+#       cisplatin: mPFS 8.0 mo, mOS 11.7 mo.  [Valle 2010 PMID 20375404]
 #   (B) The commonest terminal event is biliary, not bulk.  Cholangitis and
 #       obstructive liver failure arrive long before tumour volume alone would
 #       be lethal, especially in perihilar and distal disease.
 #   (C) Biliary drainage has ZERO antitumour activity and is nonetheless the
 #       intervention without which nothing else can be given at dose — both
 #       gemcitabine and cisplatin are held or reduced on bilirubin.
-#   (D) FGFR2-fusion tumours nearly always progress on pemigatinib through
-#       POLYCLONAL kinase-domain mutations (V564F, N550K, E566A, K660M) that
-#       are detectable in ctDNA before the imaging changes.
-#       [Goyal 2017 PMID 28034880; Goyal 2019 PMID 31575540]
+#   (D) FGFR2-fusion tumours progress on pemigatinib through POLYCLONAL
+#       kinase-domain mutations (V564F, N550K, E566A, K660M) that are
+#       detectable in ctDNA.  [Goyal 2017 PMID 28034880; Goyal 2019 PMID 31109923]
 #   (E) TOPAZ-1 moved median OS from 11.5 to 12.8 months — barely — while
 #       moving 24-month OS from 10.4% to 24.9%.  A model that tracks a mean
-#       tumour size cannot separate tails.  [Oh 2022 PMID 36406756]
+#       tumour size cannot separate tails.  [Oh 2022 PMID 38319896]
 #   (F) Ivosidenib in IDH1-mutant iCCA: ORR ~2%, yet mPFS 2.7 vs 1.4 mo,
 #       HR 0.37.  Benefit with essentially no shrinkage.
 #       [Abou-Alfa 2020 PMID 32416072; Zhu 2021 PMID 34554208]
@@ -40,90 +38,83 @@
 #  THREE STRUCTURAL COMMITMENTS
 #  ---------------------------------------------------------------------------
 #  1. THE DELIVERED DOSE IS AN OUTPUT, NOT AN INPUT.
-#     Every trial protocol writes gemcitabine 1000 mg/m2 on days 1 and 8, and
-#     every trial then reports a relative dose intensity well below 100%.  In
-#     this model the prescribed dose enters as an intention and is multiplied,
-#     at the moment of administration, by four gates computed from the state:
-#
-#        RULE 1  bilirubin      GATE = 1 / (1 + (BILI/BILI50)^6),  BILI50 2.6
+#     The prescribed dose enters as an intention.  At the moment of
+#     administration ($EVENT block) it is multiplied by four gates computed
+#     from the current state, and only the gated amount is infused:
+#        RULE 1  bilirubin      GATE = 1 / (1 + (BILI/2.6)^6)
 #        RULE 2  neutrophils    GATE = 1 / (1 + (1.0/ANC)^8)
 #        RULE 3  creat. clear.  GATE = 1 / (1 + (45/CRCL)^8)   [cisplatin only]
 #        RULE 4  performance    GATE = 1 / (1 + (PS/2.6)^8)
-#
-#     Because tumour at the hilum produces obstruction, obstruction produces
-#     bilirubin, and bilirubin closes rule 1, the model contains a CLOSED
-#     POSITIVE-FEEDBACK LOOP: growth -> obstruction -> held dose -> growth.
-#     Biliary drainage is the only edge that cuts it, and drainage kills no
-#     tumour cells anywhere in this file.  That is the point.
-#
-#     THE FALSIFIER IS ONE PARAMETER.  GATE_ON = 0 removes all four rules.
-#     Then delaying drainage by 60 days must stop mattering.
+#     growth -> obstruction -> bilirubin -> held dose -> growth is a closed
+#     positive-feedback loop that only biliary drainage cuts.
+#     FALSIFIER: GATE_ON = 0 removes all four rules.
 #
 #  2. RESISTANCE IS SELECTED, NOT INDUCED.
-#     The FGFR2 kinase-domain-mutant clone T_R is seeded at t = 0 at
-#     frequency MU_RES * ln(N_cells) — Goldie-Coldman — and nothing in this
-#     file ever converts a sensitive cell into a mutant one.  There is no
-#     "time to resistance" parameter.
-#     THIS COMMITMENT PRODUCED A NEGATIVE RESULT AND IT IS REPORTED, NOT
-#     HIDDEN: at a defensible seeding frequency (~2.5e-5) the clone cannot
-#     reach clinical dominance inside a 7-month PFS — the arithmetic forbids
-#     it, ln(0.2/2.5e-5)/0.026 per day is about 11 months.  So the model
-#     assigns median PFS on an FGFR inhibitor to DRUG TOLERANCE (T_P) and
-#     assigns the clone to the later events it can actually explain: loss of
-#     an established response at around a year, ctDNA rising before imaging,
-#     and the cross-resistance pattern between a reversible and a covalent
-#     inhibitor.  Setting MU_RES = 0 therefore changes almost nothing in the
-#     first year, and the model says so.
+#     The FGFR2 kinase-domain-mutant clone T_R is seeded at t = 0 at frequency
+#     MU_RES * ln(N_cells) (Goldie-Coldman); nothing converts a sensitive cell
+#     into a mutant one.  At ~2.5e-5 the clone cannot dominate inside a
+#     7-month PFS, so median PFS on an FGFR inhibitor is carried by the
+#     drug-tolerant persister pool T_P, and MU_RES = 0 changes almost nothing
+#     in the first year.  This negative result is reported, not hidden.
 #
 #  3. SURVIVAL IS TWO COMPETING HAZARDS ON DIFFERENT CLOCKS.
 #        h_tumour  slow, burden-driven:  volume/liver + reserve loss + cachexia
 #        h_biliary fast, recurrent:      cholangitis burden + ALBI
 #     S(t) = exp(-INT(h_tumour + h_biliary)).  Population survival is the MEAN
-#     of individual S(t), which is why the model can report a median and a
-#     24-month tail from the same run — and why immunotherapy, which acts on
-#     a MIXTURE fraction PI_IMMUNE of tumours rather than on everybody a
-#     little, moves the tail without moving the median.
+#     of individual S(t), so one run gives a median and a 24-month tail.
+#     Immunotherapy acts on a MIXTURE fraction PI_IMMUNE of tumours.
 #
 #  ---------------------------------------------------------------------------
-#  WHAT WAS FITTED
+#  WHAT WAS FITTED (v1, kept in v1.1)
 #  ---------------------------------------------------------------------------
-#  Eight parameters, marked [FIT] below:
 #     K_GEM, K_CIS      cytotoxic potency
 #     KSP0, ALPHA_P     drug-tolerant persister entry and residual killing
-#     KFGFR_KILL        FGFR-inhibitor cytotoxic component
+#     KFGF_K            FGFR-inhibitor cytotoxic component
 #     KIMM              immune kill scale
 #     HT_T, HB_CH       the two hazard slopes
-#  Everything else is a published PK parameter, a label-derived dose, a
-#  physiological constant, or a structural choice fixed a priori (PSI = 20,
-#  the Friberg transit count = 3, the Goldie-Coldman seeding rule).
+#  Fitted (in v1, by the Python twin) to ABC-02 OS/PFS and to the TOPAZ-1
+#  control arm; FIGHT-202, FOENIX-CCA2, ClarIDHy and BILCAP were not fitted.
 #
 #  ---------------------------------------------------------------------------
-#  RELATIONSHIP TO cca_reference_impl.py
+#  v1 -> v1.1 (2026-12-14 validation)
 #  ---------------------------------------------------------------------------
-#  The Python file in this directory is an exact twin of the equations below
-#  (same 54 states, same names, same numbers) and it RUNS WITHOUT ANY
-#  DEPENDENCIES.  Every number in README.md was produced by that file.  The
-#  two differ in exactly two mechanical respects, both documented here:
-#    * stent exchange.  Python re-stents when patency falls below 0.25 (a
-#      state-triggered event).  mrgsolve has no state-triggered events, so the
-#      R driver below schedules exchanges at fixed intervals instead.
-#    * integrator.  Python uses fixed-step RK4 with substepping around the
-#      infusions because gemcitabine has a 6-minute plasma half-life; mrgsolve
-#      uses LSODA and needs none of that.
+#  * v1 never compiled (comma-separated double declarations are rewritten by
+#    mrgsolve into undeclared globals; `ph` declared twice).  Every README
+#    number came from cca_reference_impl.py.
+#  * v1 drivers called init(PATN = 0) and init(TS = 0.01), which $MAIN
+#    silently overwrote: the delayed-drainage arm started drained and the
+#    "resected" arms started with the full 100 cm3 tumour.  Initial patency
+#    and resection are now parameters (PATN0, RESECT) read by $MAIN.
+#  * v1 scheduled stent exchanges every 240/90 d and never set the
+#    progression time, so second-line therapy (K_2L) never started in R.
+#    v1.1 does both from state, as the twin does: $EVENT re-stents when
+#    patency < 0.25 and latches RECIST progression, which opens second line.
+#  * v1 delivered chemotherapy as 30-min rectangular pulses inside $ODE;
+#    LSODA can step over such a pulse.  v1.1 pushes gated infusions from
+#    $EVENT (evtools) at the scheduled days.
+#  * Ivosidenib CL/F was entered in L/h but used as L/d (6.5 vs ~146 L/d),
+#    a 22-fold over-exposure.  Corrected to the label (CL/F 6.1 L/h,
+#    V/F 234 L) with IC50_IVO 0.15 mg/L (total plasma, ~96% bound).
+#  * Futibatinib was simulated with pemigatinib PK.  Its own label PK is used
+#    (CL/F 20 L/h, V/F 66 L, ka 24 /d).
 #
 #  Render / run:
-#     library(mrgsolve); mod <- mread("cca_mrgsolve_model.R")
-#     source("cca_mrgsolve_model.R")   # then e.g. run_topaz1()
+#     source("cca_mrgsolve_model.R")
+#     run_population(SCENARIOS$S2$over, SCENARIOS$S2$reg)   # virtual trial
 # =============================================================================
 
-library(mrgsolve)
-library(dplyr)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
 code <- '
 $PROB
-# Cholangiocarcinoma QSP model
+# Cholangiocarcinoma QSP model v1.1
 # 54 ODEs. Delivered dose is an output; resistance is a pre-existing clone;
 # survival is two competing hazards on different clocks.
+
+$PLUGIN evtools N_CMT
 
 $PARAM @annotated
 // ---------------- patient / anatomy ----------------
@@ -133,7 +124,8 @@ FHILAR   : 0.72   : Hilar-position fraction (pCCA/dCCA high, iCCA low)
 IMMENG   : 0      : Immune-engaged tumour indicator (mixture member, 0/1)
 FGFR2    : 0      : FGFR2 fusion present (0/1)
 IDH1     : 0      : IDH1 R132 mutation present (0/1)
-TT0      : 100    : Baseline tumour volume for RECIST reference (cm3)
+TT0      : 100    : Tumour volume at diagnosis and RECIST reference (cm3)
+RESECT   : 0      : Fraction of the tumour removed at t = 0 (R0 = 0.9999)
 
 // ---------------- gemcitabine PK ----------------
 CL_GEM   : 3800   : Gemcitabine clearance (L/d)
@@ -159,7 +151,7 @@ Q_DUR    : 0.68   : Durvalumab intercompartmental clearance (L/d)
 V2_DUR   : 3.9    : Durvalumab peripheral volume (L)
 IC50_DUR : 0.35   : PD-L1 occupancy EC50 (mg/L)
 
-// ---------------- FGFR inhibitor PK ----------------
+// ---------------- FGFR inhibitor PK (defaults = pemigatinib label) ----------
 KA_FGI   : 12     : Oral absorption rate (1/d)
 CL_FGI   : 254    : Apparent clearance CL/F (L/d)
 V_FGI    : 235    : Apparent volume V/F (L)
@@ -169,10 +161,10 @@ KCOV_OFF : 0.10   : FGFR2 receptor resynthesis (1/d)
 RHO      : 0.05   : Residual activity vs gatekeeper (0.05 reversible 0.45 covalent)
 COVAL    : 0      : Inhibitor is covalent (0/1)
 
-// ---------------- ivosidenib ----------------
-CL_IVO   : 6.5    : Ivosidenib apparent clearance (L/d)
-V_IVO    : 180    : Ivosidenib apparent volume (L)
-IC50_IVO : 0.9    : 2-HG suppression EC50 (mg/L)
+// ---------------- ivosidenib (label) ----------------
+CL_IVO   : 146    : Ivosidenib apparent clearance CL/F (L/d; 6.1 L/h)
+V_IVO    : 234    : Ivosidenib apparent volume V/F (L)
+IC50_IVO : 0.15   : 2-HG suppression EC50, total plasma (mg/L)
 EMAX_IDH : 0.62   : Fractional growth-rate reduction at full 2-HG block
 
 // ---------------- capecitabine / 5-FU ----------------
@@ -183,7 +175,7 @@ FCONV    : 0.030  : Capecitabine to systemic 5-FU conversion fraction
 // ---------------- tumour ----------------
 LAM0     : 0.0100 : Exponential growth rate (1/d)
 LAM1     : 2.4    : Linear-phase growth ceiling (cm3/d)
-PSI      : 20     : Simeoni exponential-to-linear switch sharpness (fixed a priori)
+PSI      : 20     : Simeoni exponential-to-linear switch sharpness
 GP       : 0.55   : Persister growth rate relative to sensitive
 KSP0     : 3.50   : Drug-driven entry into persistence [FIT]
 KPS0     : 0.008  : Reversion out of persistence (1/d)
@@ -197,13 +189,14 @@ KFGF_K   : 0.018  : Direct kill at full FGFR block (1/d) [FIT]
 KIMM     : 0.055  : Immune kill scale (1/d) [FIT]
 KIMM50   : 180    : Immune kill saturation volume (cm3)
 KTR_D    : 0.55   : Damaged-cell transit rate (1/d)
-MU_RES   : 1e-6   : Per-division rate to ANY FGFR2 kinase-domain mutation
+MU_RES   : 1e-6   : Per-division rate to any FGFR2 kinase-domain mutation
 KMET     : 8e-5   : Extrahepatic seeding rate (1/d per cm3)
 LAMMET   : 0.020  : Metastatic growth rate (1/d)
+TMET_NEW : 15     : Extrahepatic burden counted as a new lesion (cm3)
+RELAPSE_VOL : 1.0 : Detectable recurrence after resection (cm3)
 K_2L     : 0      : Second-line cytotoxic kill after progression (1/d)
 SL_LAG   : 21     : Days from progression to second line
 SL_DUR   : 168    : Duration of second line (d)
-T_PROG   : -1     : Progression time supplied by the driver (d; -1 = none yet)
 
 // ---------------- stroma ----------------
 KCAF     : 0.05   : CAF activation (1/d)
@@ -232,6 +225,9 @@ KOBS     : 110    : Tumour volume for half-maximal duct occlusion (cm3)
 DR_EFF   : 0.88   : Fraction of obstruction relieved by a patent stent
 KOCC     : 0.0029 : Stent patency loss (1/d; 0.0029 SEMS 0.0077 plastic)
 KING     : 0.9    : Tumour ingrowth acceleration of stent occlusion
+PATN0    : 1      : Stent patency at t = 0 (1 = drained before enrolment)
+STENT_DAY : 0     : Day the first stent is placed when PATN0 = 0 (-1 = never)
+REVISE   : 1      : Exchange an occluded stent (patency < 0.25) (0/1)
 KIN_BIL  : 0.15   : Bilirubin equilibration (1/d)
 BILI0    : 0.6    : Unobstructed bilirubin (mg/dL)
 EMAX_BIL : 24     : Maximal obstruction-driven bilirubin (mg/dL)
@@ -278,7 +274,7 @@ KPS      : 0.10   : Performance-status equilibration (1/d)
 // ---------------- biomarkers ----------------
 KCA      : 0.20   : CA 19-9 equilibration (1/d)
 CA_TUM   : 6.2    : CA 19-9 per cm3 tumour (U/mL)
-CA_BILI  : 140    : CA 19-9 from cholestasis (U/mL) — the confound
+CA_BILI  : 140    : CA 19-9 from cholestasis (U/mL), the confound
 CA0      : 22     : Baseline CA 19-9 (U/mL)
 KCT      : 1.6    : ctDNA equilibration (1/d)
 CT_SHED  : 0.020  : ctDNA shedding per cm3
@@ -298,7 +294,7 @@ FLRCRIT  : 0.55   : Functional reserve below which hazard rises
 HT_CACH  : 0.0038 : Hazard per unit fractional lean-mass loss (1/d)
 HB0      : 6.4e-5 : Baseline biliary hazard (1/d)
 HB_CH    : 0.0132 : Hazard per unit cholangitis burden (1/d) [FIT]
-HB_ALBI  : 0.00053: Hazard per unit ALBI excess (1/d)
+HB_ALBI  : 0.00053 : Hazard per unit ALBI excess (1/d)
 ALBI_REF : -2.60  : ALBI grade 1 upper bound
 
 // ---------------- THE GATE ----------------
@@ -385,48 +381,129 @@ IRAE    : Immune-related adverse event burden (AU)
 CUMHT   : Cumulative tumour hazard
 CUMHB   : Cumulative biliary hazard
 SURV    : Survival probability
-CUMCIS  : Cumulative cisplatin dose (mg)
-RDI     : Delivered dose accumulator
-NDOSE   : Prescribed dose accumulator
+CUMCIS  : Cumulative delivered cisplatin (mg)
+RDI     : Delivered dose accumulator (gated administrations)
+NDOSE   : Prescribed dose accumulator (scheduled administrations)
 
 $GLOBAL
 #define INFW  (0.5/24.0)      // 30-minute chemotherapy infusion
 #define DURW  (1.0/24.0)      // 1-hour durvalumab infusion
 double _pos(double x){ return x > 0.0 ? x : 0.0; }
 double _flr(double x, double lo){ return x < lo ? lo : x; }
+// per-individual latches, reset at the first record of each ID
+double best_g  = 1.0;     // best (lowest) relative SLD so far
+double tprog_g = -1.0;    // RECIST progression / relapse time (-1 = none)
+int    stent_in = 0;      // a stent is in place
+int    nrev_g   = 0;      // number of stent exchanges
+// the gate, as one function, used by $EVENT and $TABLE alike
+double gate_chem(double on, double bili, double anc, double ps,
+                 double b50, double hb, double a50, double ha,
+                 double p50, double hp) {
+  if (on < 0.5) return 1.0;
+  double gb = 1.0 / (1.0 + pow(_flr(bili, 0.10) / b50, hb));
+  double ga = 1.0 / (1.0 + pow(a50 / _flr(anc, 0.02), ha));
+  double gp = 1.0 / (1.0 + pow(_pos(ps) / p50, hp));
+  return gb * ga * gp;
+}
+double gate_ps(double on, double ps, double p50, double hp) {
+  if (on < 0.5) return 1.0;
+  return 1.0 / (1.0 + pow(_pos(ps) / p50, hp));
+}
+double gate_cr(double on, double crcl, double c50, double hc) {
+  if (on < 0.5) return 1.0;
+  return 1.0 / (1.0 + pow(c50 / _flr(crcl, 3.0), hc));
+}
 
 $MAIN
-if (NEWIND < 2) {
-  // Goldie-Coldman seeding.  The resistant clone is PRESENT AT DIAGNOSIS.
-  double frac_R = MU_RES * log(TT0 * 1e9);
-  double tr0    = TT0 * frac_R;
-  TS_0    = TT0 - tr0;
-  TR_0    = tr0;
-  NADIR_0 = 1.0;
-  CAF_0   = 0.9;
-  ECM_0   = 2.2;
-  // A patient enrolled on a systemic-therapy trial has ALREADY been drained.
-  // The driver sets PATN_0 = 0 for the delayed-drainage scenario.
-  double obs0 = FHILAR * TT0 / (KOBS + TT0) * (1.0 - DR_EFF);
-  PATN_0  = 1.0;
-  OBSR_0  = obs0;
-  BILI_0  = BILI0 + EMAX_BIL * pow(obs0, HBIL) / (pow(OBS50, HBIL) + pow(obs0, HBIL));
-  ALP_0   = ALP0 + EMAX_ALP * obs0;
-  FLR_0   = _flr((1.0 - TT0 / LIVVOL) * (1.0 - FOBS_FLR * obs0), FLR_MIN);
-  ALB_0   = ALB_MAX * (ALB_FLR + (1.0 - ALB_FLR) * FLR_0);
-  PROL_0  = CIRC0;  TRN1_0 = CIRC0;  TRN2_0 = CIRC0;  TRN3_0 = CIRC0;
-  ANC_0   = CIRC0;  PLT_0  = PLT0;   CRCL_0 = CRCL0;  LBM_0  = LBM0;
-  PS_0    = 1.0;
-  CA199_0 = CA0 + CA_TUM * TT0 + CA_BILI * obs0 * obs0;
-  CTDNA_0 = CT_SHED * TT0;
-  HG2_0   = HG0 * (1.0 + 9.0 * IDH1);
-  PHOS_0  = PHOS0;
-  SURV_0  = 1.0;
+// Goldie-Coldman seeding.  The resistant clone is PRESENT AT DIAGNOSIS.
+double frac_R = MU_RES * log((TT0 > 1.0 ? TT0 : 1.0) * 1e9);
+double tr0    = TT0 * frac_R;
+double keep   = 1.0 - RESECT;
+TS_0    = (TT0 - tr0) * keep;
+TR_0    = tr0 * keep;
+NADIR_0 = pow((TS_0 + TR_0) / TT0, 1.0 / 3.0);
+CAF_0   = 0.9;
+ECM_0   = 2.2;
+// A patient enrolled on a systemic-therapy trial has ALREADY been drained
+// (PATN0 = 1).  PATN0 = 0 starts the patient jaundiced (delayed drainage).
+double obs0 = FHILAR * TT0 / (KOBS + TT0);
+if (PATN0 > 0.5) obs0 = obs0 * (1.0 - DR_EFF);
+PATN_0  = PATN0;
+OBSR_0  = obs0;
+BILI_0  = BILI0 + EMAX_BIL * pow(obs0, HBIL) / (pow(OBS50, HBIL) + pow(obs0, HBIL));
+ALP_0   = ALP0 + EMAX_ALP * obs0;
+FLR_0   = _flr((1.0 - TT0 / LIVVOL) * (1.0 - FOBS_FLR * obs0), FLR_MIN);
+ALB_0   = ALB_MAX * (ALB_FLR + (1.0 - ALB_FLR) * FLR_0);
+PROL_0  = CIRC0;  TRN1_0 = CIRC0;  TRN2_0 = CIRC0;  TRN3_0 = CIRC0;
+ANC_0   = CIRC0;  PLT_0  = PLT0;   CRCL_0 = CRCL0;  LBM_0  = LBM0;
+PS_0    = 1.0;
+CA199_0 = CA0 + CA_TUM * TT0 + CA_BILI * obs0 * obs0;
+CTDNA_0 = CT_SHED * TT0;
+HG2_0   = HG0 * (1.0 + 9.0 * IDH1);
+PHOS_0  = PHOS0;
+SURV_0  = 1.0;
+if (NEWIND <= 1) {
+  best_g   = NADIR_0;
+  tprog_g  = -1.0;
+  stent_in = (PATN0 > 0.5) ? 1 : 0;
+  nrev_g   = 0;
+}
+
+$EVENT
+// Runs at every record, with the state advanced to TIME.  Simulate on an
+// integer-day grid (delta = 1) so that every administration day is a record.
+double ev_tt  = _pos(TS) + _pos(TP) + _pos(TR);
+double ev_sld = pow((ev_tt > 1e-9 ? ev_tt : 1e-9) / TT0, 1.0 / 3.0);
+
+// ---- drainage: first placement, then state-triggered exchange ------------
+if (stent_in == 0 && STENT_DAY >= 0.0 && TIME >= STENT_DAY - 1e-9) {
+  self.push(evt::replace(1.0, N_PATN));
+  stent_in = 1;
+} else if (stent_in == 1 && REVISE > 0.5 && PATN < 0.25 && PS < 3.0 && SURV > 0.02) {
+  self.push(evt::replace(1.0, N_PATN));
+  nrev_g = nrev_g + 1;
+}
+
+// ---- RECIST progression / relapse latch (opens second line) --------------
+// best overall response is assessed only until progression (RECIST 1.1);
+// v1 (and the twin) kept updating it after progression.
+if (tprog_g < 0.0 && ev_sld < best_g) best_g = ev_sld;
+if (tprog_g < 0.0 && TIME > 0.0) {
+  if (RESECT > 0.5) {
+    if (ev_tt + _pos(TMET) > RELAPSE_VOL) tprog_g = TIME;
+  } else if ((ev_sld >= 1.20 * NADIR && ev_sld > 1.05 * best_g) || TMET > TMET_NEW) {
+    tprog_g = TIME;
+  }
+}
+
+// ---- gated administrations ------------------------------------------------
+double g_c = gate_chem(GATE_ON, BILI, ANC, PS, BILI50, HB_GATE, ANC50, HA_GATE, PS50, HP_GATE);
+double g_r = gate_cr(GATE_ON, CRCL, CRCL50, HC_GATE);
+double g_p = gate_ps(GATE_ON, PS, PS50, HP_GATE);
+if (NCYCLE > 0.0 && TIME < NCYCLE * 21.0 - 1e-6) {
+  double phc = fmod(TIME + 1e-7, 21.0);
+  if (phc < 1e-6 || fabs(phc - 8.0) < 1e-6) {
+    double agem = GEM_MGM2 * BSA * g_c;
+    double acis = CIS_MGM2 * BSA * g_c * g_r;
+    if (agem > 1e-9) self.push(evt::infuse(agem, N_GEM_C, agem / INFW));
+    if (acis > 1e-9) self.push(evt::infuse(acis, N_CIS_C, acis / INFW));
+    self.push(evt::bolus(g_c * ((CIS_MGM2 > 0.0) ? g_r : 1.0), N_RDI));
+    self.push(evt::bolus(1.0, N_NDOSE));
+  }
+}
+if (DUR_MG > 0.0 && TIME < DUR_DAYS - 1e-6) {
+  double chend = NCYCLE * 21.0;
+  double phd = (TIME < chend - 1e-6 || NCYCLE <= 0.0) ? fmod(TIME + 1e-7, 21.0)
+                                                    : fmod(TIME - chend + 1e-7, 28.0);
+  double adur = DUR_MG * g_p;
+  if (phd < 1e-6 && adur > 1e-9) self.push(evt::infuse(adur, N_DUR_C, adur / DURW));
 }
 
 $ODE
 double t   = SOLVERTIME;
-double vTS = _pos(TS), vTP = _pos(TP), vTR = _pos(TR);
+double vTS = _pos(TS);
+double vTP = _pos(TP);
+double vTR = _pos(TR);
 double TT  = vTS + vTP + vTR;
 double TTs = TT > 1e-9 ? TT : 1e-9;
 double vTM = _pos(TMET);
@@ -436,8 +513,6 @@ double fpen  = FPEN_MIN + (1.0 - FPEN_MIN) / (1.0 + vECM / ECM50);
 double vBILI = _flr(BILI, 0.10);
 double vALB  = _flr(ALB, 1.0);
 double vANC  = _flr(ANC, 0.02);
-double vPS   = _pos(PS);
-double vCRCL = _flr(CRCL, 3.0);
 double vFLR  = _flr(FLR, FLR_MIN);
 double vPATN = _pos(PATN);
 double vCHOL = _pos(CHOLI);
@@ -446,33 +521,10 @@ double vIL6  = _pos(IL6);
 double vSUPP = _pos(SUPP);
 double vTEFF = _pos(TEFF);
 double albi  = 0.66 * log10(vBILI * 17.1) - 0.085 * (vALB * 10.0);
+// continuous gate, used only by second-line therapy (a kill rate, not a dose)
+double g_chem = gate_chem(GATE_ON, BILI, ANC, PS, BILI50, HB_GATE, ANC50, HA_GATE, PS50, HP_GATE);
 
-// ================= THE GATE — rules 1 to 4 ==================================
-double g_chem = 1.0, g_cr = 1.0, g_ps = 1.0;
-if (GATE_ON > 0.5) {
-  double g_bil = 1.0 / (1.0 + pow(vBILI / BILI50, HB_GATE));
-  double g_anc = 1.0 / (1.0 + pow(ANC50 / vANC,  HA_GATE));
-  g_ps         = 1.0 / (1.0 + pow(vPS  / PS50,   HP_GATE));
-  g_cr         = 1.0 / (1.0 + pow(CRCL50 / vCRCL, HC_GATE));
-  g_chem = g_bil * g_anc * g_ps;
-}
-
-// ================= scheduled INTENTIONS =====================================
-double pulse = 0.0, gem_rate = 0.0, cis_rate = 0.0;
-if (NCYCLE > 0 && t < NCYCLE * 21.0) {
-  double ph = fmod(t, 21.0);
-  if (ph < INFW || (ph >= 8.0 && ph < 8.0 + INFW)) {
-    pulse    = 1.0 / INFW;
-    gem_rate = GEM_MGM2 * BSA * pulse * g_chem;          // DELIVERED, not prescribed
-    cis_rate = CIS_MGM2 * BSA * pulse * g_chem * g_cr;
-  }
-}
-double dur_rate = 0.0;
-if (DUR_MG > 0.0 && t < DUR_DAYS) {
-  double chend = NCYCLE * 21.0;
-  double ph = (t < chend || NCYCLE == 0) ? fmod(t, 21.0) : fmod(t - chend, 28.0);
-  if (ph < DURW) dur_rate = DUR_MG * (1.0 / DURW) * g_ps;
-}
+// ================= oral / continuous inputs =================================
 double fgi_in = 0.0;
 if (FGI_MG > 0.0 && t >= FGI_ST) {
   if (fmod(t - FGI_ST, FGI_ON + FGI_OFF) < FGI_ON) fgi_in = FGI_MG;
@@ -482,40 +534,46 @@ if (CAP_MGM2 > 0.0 && t < CAP_DAYS && fmod(t, 21.0) < 14.0)
   fu_in = CAP_MGM2 * BSA * 2.0 * FCONV;
 
 // ================= PK =======================================================
-double Cg  = GEM_C / V1_GEM,  Cgp = GEM_P / V2_GEM;
-dxdt_GEM_C = gem_rate - (CL_GEM / V1_GEM) * GEM_C - Q_GEM * (Cg - Cgp);
+double Cg  = GEM_C / V1_GEM;
+double Cgp = GEM_P / V2_GEM;
+dxdt_GEM_C = - (CL_GEM / V1_GEM) * GEM_C - Q_GEM * (Cg - Cgp);
 dxdt_GEM_P = Q_GEM * (Cg - Cgp);
-dxdt_DFDCTP = VMAX_TP * fpen * Cg / (KM_TP + Cg) - KOUT_TP * DFDCTP;
+double Cgv = _pos(Cg);
+dxdt_DFDCTP = VMAX_TP * fpen * Cgv / (KM_TP + Cgv) - KOUT_TP * DFDCTP;
 
-double Cc  = CIS_C / V1_CIS,  Ccp = CIS_P / V2_CIS;
-dxdt_CIS_C = cis_rate - (CL_CIS / V1_CIS) * CIS_C - Q_CIS * (Cc - Ccp);
+double Cc  = CIS_C / V1_CIS;
+double Ccp = CIS_P / V2_CIS;
+dxdt_CIS_C = - (CL_CIS / V1_CIS) * CIS_C - Q_CIS * (Cc - Ccp);
 dxdt_CIS_P = Q_CIS * (Cc - Ccp);
 double tp_c = _pos(DFDCTP);
 double krep = KREP_PT / (1.0 + K_SYN * tp_c / (1.0 + tp_c));   // gem blocks NER
 dxdt_PTDNA = KFORM_PT * fpen * Cc - krep * PTDNA;
 
-double Cd = DUR_C / V1_DUR, Cdp = DUR_P / V2_DUR;
-dxdt_DUR_C = dur_rate - (CL_DUR / V1_DUR) * DUR_C - Q_DUR * (Cd - Cdp);
+double Cd  = DUR_C / V1_DUR;
+double Cdp = DUR_P / V2_DUR;
+dxdt_DUR_C = - (CL_DUR / V1_DUR) * DUR_C - Q_DUR * (Cd - Cdp);
 dxdt_DUR_P = Q_DUR * (Cd - Cdp);
-double durocc = Cd / (Cd + IC50_DUR);
+double Cdv = _pos(Cd);
+double durocc = Cdv / (Cdv + IC50_DUR);
 
 dxdt_FGI_A = fgi_in - KA_FGI * FGI_A;
-double Cf = FGI_C / V_FGI;
+double Cf = _pos(FGI_C / V_FGI);
 dxdt_FGI_C = KA_FGI * FGI_A - (CL_FGI / V_FGI) * FGI_C;
 double occ_rev = Cf / (Cf + IC50_FGI);
 dxdt_COV = KCOV * occ_rev * (1.0 - COV) - KCOV_OFF * COV;
 double occ_S = (COVAL > 0.5) ? _pos(COV) : occ_rev;
 double occ_R = occ_S * RHO;                 // the gatekeeper mutation lives here
 
-double Ci = IVO_C / V_IVO;
+double Ci = _pos(IVO_C / V_IVO);
 dxdt_IVO_C = IVO_MG - (CL_IVO / V_IVO) * IVO_C;
 double occ_ivo = Ci / (Ci + IC50_IVO);
 
-double Cu = FU_C / V_FU;
+double Cu = _pos(FU_C / V_FU);
 dxdt_FU_C = fu_in - (CL_FU / V_FU) * FU_C;
 
 // ================= tumour ===================================================
-double lam_mod = 1.0, lam_modR = 1.0;
+double lam_mod  = 1.0;
+double lam_modR = 1.0;
 if (FGFR2 > 0.5) { lam_mod *= (1.0 - EFGFR * occ_S); lam_modR *= (1.0 - EFGFR * occ_R); }
 if (IDH1  > 0.5) { lam_mod *= (1.0 - EMAX_IDH * occ_ivo);
                    lam_modR *= (1.0 - EMAX_IDH * occ_ivo); }
@@ -527,9 +585,9 @@ double gP = LAM0 * GP       * vTP / denom;
 double gR = LAM0 * lam_modR * vTR / denom;
 
 double chemo_hit = K_GEM * tp_c + K_CIS * _pos(PTDNA) + K_FU * Cu;
-// Second line is not a scheduled input either: it starts a fixed lag after the
-// progression the driver detected, and it passes through the same gate.
-if (K_2L > 0.0 && T_PROG >= 0.0 && t >= T_PROG + SL_LAG && t < T_PROG + SL_LAG + SL_DUR)
+// Second line is not a scheduled input: it starts SL_LAG days after the
+// progression that $EVENT latched, and passes through the same gate.
+if (K_2L > 0.0 && tprog_g >= 0.0 && t >= tprog_g + SL_LAG && t < tprog_g + SL_LAG + SL_DUR)
   chemo_hit += K_2L * g_chem;
 
 double fg_S = (FGFR2 > 0.5) ? KFGF_K * occ_S : 0.0;
@@ -547,7 +605,11 @@ dxdt_TR = gR - killR;
 dxdt_TD1 = killS + killP + killR - KTR_D * TD1;
 dxdt_TD2 = KTR_D * (TD1 - TD2);
 dxdt_TD3 = KTR_D * (TD2 - TD3);
-dxdt_TMET = KMET * TT + LAMMET * vTM - (chemo_hit + imm_hit) * vTM;
+// v1.1: metastatic growth has the same Simeoni linear-phase ceiling (LAM1) as
+// the primary; v1 grew it exponentially without bound (5e14 cm3 by day 2300).
+double rm     = LAMMET * vTM / LAM1;
+double denomM = (rm > 4.0) ? rm : pow(1.0 + pow(rm, PSI), 1.0 / PSI);
+dxdt_TMET = KMET * TT + LAMMET * vTM / denomM - (chemo_hit + imm_hit) * vTM;
 
 double sld = pow(TTs / TT0, 1.0 / 3.0);
 dxdt_NADIR = (NADIR > sld) ? -4.0 * (NADIR - sld) : 0.0;
@@ -567,7 +629,9 @@ dxdt_SUPP = KSUPP_ON * (vCAF + vIL6) - KSUPP_OF * vSUPP;
 // ================= biliary ==================================================
 double obs_raw = FHILAR * TT / (KOBS + TT);
 double obs_tgt = obs_raw * (1.0 - DR_EFF * vPATN);
-double obsr = OBSR; if (obsr < 0.0) obsr = 0.0; if (obsr > 0.999) obsr = 0.999;
+double obsr = OBSR;
+if (obsr < 0.0) obsr = 0.0;
+if (obsr > 0.999) obsr = 0.999;
 dxdt_OBSR = KOBS_EQ * (obs_tgt - OBSR);
 dxdt_PATN = -KOCC * vPATN * (1.0 + KING * TT / (KOBS + TT));
 
@@ -581,7 +645,7 @@ double neutropenic = 1.0 / (1.0 + pow(vANC / 0.5, 6.0));
 dxdt_CHOLI = KCH_ON * obsr * obsr * (1.0 + INF_STEN * (1.0 - vPATN))
              * (1.0 + 0.6 * neutropenic) - KCH_OFF * vCHOL;
 
-// ================= liver reserve (a FRACTION that is chased, not integrated) =
+// ================= liver reserve (a FRACTION that is chased) =================
 double flr_tgt = (1.0 - TT / LIVVOL) * (1.0 - FOBS_FLR * obsr);
 if (flr_tgt < FLR_MIN) flr_tgt = FLR_MIN;
 dxdt_FLR = KFLR * (flr_tgt - FLR);
@@ -599,13 +663,14 @@ dxdt_TRN1 = ktr * (PROL - TRN1);
 dxdt_TRN2 = ktr * (TRN1 - TRN2);
 dxdt_TRN3 = ktr * (TRN2 - TRN3);
 dxdt_ANC  = ktr * (TRN3 - ANC);
-double plt_sup = SLOPE_PL * tp_c; if (plt_sup > 0.9) plt_sup = 0.9;
+double plt_sup = SLOPE_PL * tp_c;
+if (plt_sup > 0.9) plt_sup = 0.9;
 dxdt_PLT = KPLT * (PLT0 * (1.0 - plt_sup) - PLT);
 
 // ================= renal / neuro / host =====================================
-dxdt_CRCL   = -KNEPH * Cc * CRCL0 + KCRCL_RE * (CRCL0 - CRCL);
-dxdt_NEURO  = KNEURO * Cc - KNEURO_O * NEURO;
-dxdt_CUMCIS = cis_rate;
+dxdt_CRCL   = -KNEPH * _pos(Cc) * CRCL0 + KCRCL_RE * (CRCL0 - CRCL);
+dxdt_NEURO  = KNEURO * _pos(Cc) - KNEURO_O * NEURO;
+dxdt_CUMCIS = (CL_CIS / V1_CIS) * CIS_C;          // eliminated = delivered, in the limit
 dxdt_LBM    = -KCACH * vIL6 / (vIL6 + KIL6C) * LBM + KLBM_REC * (LBM0 - LBM);
 
 double bx = _pos(vBILI - 1.2);
@@ -629,10 +694,10 @@ double ht = HT0 + HT_T * (TT + vTM) / LIVVOL + HT_FLR * _pos(FLRCRIT - vFLR)
 double hb = HB0 + HB_CH * vCHOL + HB_ALBI * _pos(albi - ALBI_REF);
 dxdt_CUMHT = ht;
 dxdt_CUMHB = hb;
-dxdt_SURV  = -(ht + hb) * SURV;
+dxdt_SURV  = -(ht + hb) * _pos(SURV);
 
-dxdt_RDI   = pulse * g_chem * ((CIS_MGM2 > 0.0) ? g_cr : 1.0);
-dxdt_NDOSE = pulse;
+dxdt_RDI   = 0.0;     // filled by $EVENT boluses
+dxdt_NDOSE = 0.0;
 
 $TABLE
 double TTOT   = _pos(TS) + _pos(TP) + _pos(TR);
@@ -648,10 +713,15 @@ double HAZB   = HB0 + HB_CH * _pos(CHOLI) + HB_ALBI * _pos(ALBI - ALBI_REF);
 double HAZFR  = (HAZT + HAZB) > 0 ? HAZB / (HAZT + HAZB) : 0.0;
 double GBILI  = (GATE_ON > 0.5) ? 1.0 / (1.0 + pow(_flr(BILI,0.10) / BILI50, HB_GATE)) : 1.0;
 double GANC   = (GATE_ON > 0.5) ? 1.0 / (1.0 + pow(ANC50 / _flr(ANC,0.02), HA_GATE)) : 1.0;
-double GPS    = (GATE_ON > 0.5) ? 1.0 / (1.0 + pow(_pos(PS) / PS50, HP_GATE)) : 1.0;
-double GCRCL  = (GATE_ON > 0.5) ? 1.0 / (1.0 + pow(CRCL50 / _flr(CRCL,3.0), HC_GATE)) : 1.0;
+double GPS    = gate_ps(GATE_ON, PS, PS50, HP_GATE);
+double GCRCL  = gate_cr(GATE_ON, CRCL, CRCL50, HC_GATE);
 double GATE   = GBILI * GANC * GPS;
 double RDI_PC = (NDOSE > 1e-9) ? 100.0 * RDI / NDOSE : 100.0;
+double TPROG  = tprog_g;
+double BEST   = best_g;
+double NREV   = nrev_g;
+double CIVO   = IVO_C / V_IVO;
+double CFGI   = FGI_C / V_FGI;
 
 $CAPTURE @annotated
 TTOT   : Total tumour volume (cm3)
@@ -669,179 +739,172 @@ GPS    : Rule 4 gate (performance status)
 GCRCL  : Rule 3 gate (renal, cisplatin only)
 GATE   : Combined chemotherapy gate
 RDI_PC : Delivered relative dose intensity (%)
+TPROG  : Progression or relapse day (-1 = none yet)
+BEST   : Best relative SLD so far
+NREV   : Number of stent exchanges
+CIVO   : Ivosidenib plasma concentration (mg/L)
+CFGI   : FGFR inhibitor plasma concentration (mg/L)
 '
 
-mod <- mcode_cache("cca_qsp", code)
+mod <- mcode_cache("cca_qsp_v11", code)
 
 # =============================================================================
-#  SCENARIO DRIVERS
-#  Each driver builds an event object for the DISCRETE interventions only
-#  (stent placement and exchange).  The cytotoxic, oral and antibody schedules
-#  live inside $ODE because they must be multiplied by the gate at the exact
-#  moment of administration — which is the whole argument of this model.
+#  REGIMENS AND SCENARIOS
+#  Every administration is scheduled and gated inside the model ($EVENT), so a
+#  scenario is only a parameter list.  Simulate on an integer-day grid.
 # =============================================================================
+STENT_SEMS    <- list(KOCC = 0.0029)          # uncovered SEMS, t1/2 ~ 240 d
+STENT_PLASTIC <- list(KOCC = 0.0077)          # plastic,        t1/2 ~  90 d
+GEMCIS        <- list(GEM_MGM2 = 1000, CIS_MGM2 = 25, NCYCLE = 8, K_2L = 0.010)
+PEMIGATINIB   <- list(FGI_MG = 13.5, FGI_ON = 14, FGI_OFF = 7, COVAL = 0, RHO = 0.05,
+                      KA_FGI = 12, CL_FGI = 254, V_FGI = 235)
+PEMI_CONT     <- modifyList(PEMIGATINIB, list(FGI_ON = 1, FGI_OFF = 0))
+# futibatinib label: CL/F 20 L/h, V/F 66 L, tmax ~1-1.2 h, t1/2 ~2.9 h
+FUTIBATINIB   <- list(FGI_MG = 20, FGI_ON = 1, FGI_OFF = 0, COVAL = 1, RHO = 0.45,
+                      KA_FGI = 24, CL_FGI = 480, V_FGI = 66)
+ADV           <- list(FHILAR = 0.72)
+ICCA_FGFR     <- list(FHILAR = 0.16, FGFR2 = 1)
+ICCA_IDH      <- list(FHILAR = 0.16, IDH1 = 1)
 
-# --- stent events -----------------------------------------------------------
-# mrgsolve has no state-triggered events, so exchanges are scheduled here at
-# the interval at which the corresponding stent type actually occludes.
-# The Python twin instead re-stents when patency crosses 0.25; the two agree
-# to within a few percent on every endpoint in README.md.
-stent_events <- function(kind = c("sems", "plastic", "none"),
-                         first_day = 0, tend = 1100) {
-  kind <- match.arg(kind)
-  if (kind == "none") return(NULL)
-  every <- if (kind == "sems") 240 else 90
-  days  <- seq(first_day, tend, by = every)
-  ev(time = days, cmt = "PATN", amt = 1, evid = 8)   # evid 8 = replace state
+sc <- function(...) do.call(c, list(...))
+SCENARIOS <- list(
+  S1  = list(name = "S1  Best supportive care + biliary drainage",
+             over = ADV, reg = STENT_SEMS),
+  S2  = list(name = "S2  Gemcitabine/cisplatin (ABC-02)",
+             over = ADV, reg = sc(STENT_SEMS, GEMCIS)),
+  S3  = list(name = "S3  Gem/cis + durvalumab (TOPAZ-1)",
+             over = ADV, reg = sc(STENT_SEMS, GEMCIS, list(DUR_MG = 1500))),
+  S4  = list(name = "S4  Gem/cis + durva, drainage delayed 60 d, no exchange",
+             over = ADV, reg = sc(STENT_SEMS, GEMCIS, list(DUR_MG = 1500, PATN0 = 0,
+                                                     STENT_DAY = 60, REVISE = 0))),
+  S5  = list(name = "S5  Gem/cis, plastic stent instead of metal",
+             over = ADV, reg = sc(STENT_PLASTIC, GEMCIS)),
+  S6  = list(name = "S6  Pemigatinib 13.5 mg 14/7 (FGFR2 fusion)",
+             over = ICCA_FGFR, reg = sc(STENT_SEMS, PEMIGATINIB)),
+  S7  = list(name = "S7  Futibatinib 20 mg continuous (FGFR2 fusion)",
+             over = ICCA_FGFR, reg = sc(STENT_SEMS, FUTIBATINIB)),
+  S8  = list(name = "S8  Ivosidenib 500 mg (IDH1 mutant)",
+             over = ICCA_IDH, reg = sc(STENT_SEMS, list(IVO_MG = 500))),
+  S8P = list(name = "S8P Placebo (IDH1 mutant, ClarIDHy control)",
+             over = ICCA_IDH, reg = STENT_SEMS),
+  S11 = list(name = "S11 Pemigatinib continuous (no 1-week break), a prediction",
+             over = ICCA_FGFR, reg = sc(STENT_SEMS, PEMI_CONT)),
+  S9  = list(name = "S9  R0 resection + adjuvant capecitabine (BILCAP)",
+             over = ADV, reg = sc(STENT_SEMS, list(RESECT = 0.9999, CAP_MGM2 = 1250,
+                                                  CAP_DAYS = 180)), tend = 2400),
+  S10 = list(name = "S10 R0 resection, observation (BILCAP control)",
+             over = ADV, reg = sc(STENT_SEMS, list(RESECT = 0.9999)), tend = 2400)
+)
+FALSIFIERS <- list(
+  F1 = list(name = "F1  GATE_ON = 0 on S4",
+            over = c(ADV, list(GATE_ON = 0)), reg = SCENARIOS$S4$reg),
+  F2 = list(name = "F2  MU_RES = 0 on S6",
+            over = c(ICCA_FGFR, list(MU_RES = 0)), reg = SCENARIOS$S6$reg),
+  F3 = list(name = "F3  PI_IMMUNE = 1 on S3",
+            over = ADV, reg = SCENARIOS$S3$reg, pi_immune = 1),
+  F4 = list(name = "F4  FPEN_MIN = 1 on S2",
+            over = c(ADV, list(FPEN_MIN = 1)), reg = SCENARIOS$S2$reg)
+)
+
+# single representative patient
+sim_patient <- function(par = list(), tend = 1100, delta = 1, ...) {
+  m <- param(mod, par)
+  as.data.frame(mrgsim(m, end = tend, delta = delta, ...))
 }
-
-sim_arm <- function(par = list(), stent = "sems", stent_day = 0,
-                    tend = 1100, delta = 1, ...) {
-  m <- mod
-  if (length(par)) m <- param(m, par)
-  if (stent_day > 0) m <- init(m, PATN = 0)   # start jaundiced (S4)
-  e <- stent_events(stent, stent_day, tend)
-  if (is.null(e)) mrgsim(m, end = tend, delta = delta, ...)
-  else            mrgsim(m, events = e, end = tend, delta = delta, ...)
-}
-
-# --- S1  best supportive care + drainage ------------------------------------
-run_bsc <- function(tend = 1100)
-  sim_arm(list(FHILAR = 0.72), stent = "sems", tend = tend)
-
-# --- S2  gemcitabine/cisplatin (ABC-02) -------------------------------------
-run_gemcis <- function(tend = 1100)
-  sim_arm(list(FHILAR = 0.72, GEM_MGM2 = 1000, CIS_MGM2 = 25, NCYCLE = 8,
-               K_2L = 0.010), stent = "sems", tend = tend)
-
-# --- S3  gem/cis + durvalumab (TOPAZ-1) -------------------------------------
-# IMMENG is a MIXTURE INDICATOR, not a dose.  Run the arm twice — engaged and
-# not engaged — and weight by PI_IMMUNE.  Averaging the two S(t) curves is
-# what produces a tail separation with almost no median separation.
-run_topaz1 <- function(pi_immune = 0.22, tend = 1100) {
-  p <- list(FHILAR = 0.72, GEM_MGM2 = 1000, CIS_MGM2 = 25, NCYCLE = 8,
-            DUR_MG = 1500, K_2L = 0.010)
-  hot  <- sim_arm(c(p, list(IMMENG = 1)), tend = tend)
-  cold <- sim_arm(c(p, list(IMMENG = 0)), tend = tend)
-  list(hot = hot, cold = cold, pi = pi_immune,
-       surv = pi_immune * hot$SURV + (1 - pi_immune) * cold$SURV)
-}
-
-# --- S4  the same regimen with drainage delayed 60 days ---------------------
-#     The ONLY difference from S3 is when the stent goes in.  No antitumour
-#     parameter changes anywhere.
-run_delayed_drainage <- function(delay = 60, tend = 1100)
-  sim_arm(list(FHILAR = 0.72, GEM_MGM2 = 1000, CIS_MGM2 = 25, NCYCLE = 8,
-               DUR_MG = 1500, K_2L = 0.010),
-          stent = "sems", stent_day = delay, tend = tend)
-
-# --- S6/S7  FGFR inhibitors --------------------------------------------------
-run_pemigatinib <- function(tend = 1100)
-  sim_arm(list(FHILAR = 0.16, FGFR2 = 1, FGI_MG = 13.5, FGI_ON = 14,
-               FGI_OFF = 7, COVAL = 0, RHO = 0.05), tend = tend)
-
-run_futibatinib <- function(tend = 1100)
-  sim_arm(list(FHILAR = 0.16, FGFR2 = 1, FGI_MG = 20, FGI_ON = 1, FGI_OFF = 0,
-               COVAL = 1, RHO = 0.45), tend = tend)
-
-# --- S11  a PREDICTION: what the 1-week pemigatinib holiday costs ------------
-run_pemigatinib_continuous <- function(tend = 1100)
-  sim_arm(list(FHILAR = 0.16, FGFR2 = 1, FGI_MG = 13.5, FGI_ON = 1, FGI_OFF = 0,
-               COVAL = 0, RHO = 0.05), tend = tend)
-
-# --- S8  ivosidenib ---------------------------------------------------------
-run_ivosidenib <- function(tend = 1100)
-  sim_arm(list(FHILAR = 0.16, IDH1 = 1, IVO_MG = 500), tend = tend)
-
-# --- S9/S10  adjuvant --------------------------------------------------------
-run_bilcap <- function(cape = TRUE, tend = 2400) {
-  p <- list(FHILAR = 0.72, TT0 = 100)
-  s <- sim_arm(if (cape) c(p, list(CAP_MGM2 = 1250, CAP_DAYS = 180)) else p,
-               stent = "sems", tend = tend)
-  # resection is an initial condition, not a rate: 99.99% of the burden is gone
-  s
-}
-run_resected <- function(cape = TRUE, tend = 2400) {
-  m <- param(mod, list(FHILAR = 0.72,
-                       CAP_MGM2 = if (cape) 1250 else 0,
-                       CAP_DAYS = if (cape) 180 else 0))
-  m <- init(m, TS = 0.01, TR = 0)     # microscopic residual disease
-  mrgsim(m, events = stent_events("sems", 0, tend), end = tend, delta = 7)
-}
-
-# =============================================================================
-#  FALSIFIERS — one parameter each, nothing else refitted
-# =============================================================================
-# F1  the gate is the mechanism by which drainage matters.  Switch it off and
-#     delaying drainage by 60 days must stop costing survival.
-run_F1 <- function(tend = 1100)
-  sim_arm(list(FHILAR = 0.72, GEM_MGM2 = 1000, CIS_MGM2 = 25, NCYCLE = 8,
-               DUR_MG = 1500, K_2L = 0.010, GATE_ON = 0),
-          stent = "sems", stent_day = 60, tend = tend)
-
-# F2  remove the pre-existing resistant clone entirely.
-run_F2 <- function(tend = 1100)
-  sim_arm(list(FHILAR = 0.16, FGFR2 = 1, FGI_MG = 13.5, MU_RES = 0,
-               COVAL = 0, RHO = 0.05), tend = tend)
-
-# F3  make every tumour immune-engaged: durvalumab must then move the MEDIAN,
-#     which TOPAZ-1 says it does not.
-run_F3 <- function(tend = 1100)
-  sim_arm(list(FHILAR = 0.72, GEM_MGM2 = 1000, CIS_MGM2 = 25, NCYCLE = 8,
-               DUR_MG = 1500, IMMENG = 1, K_2L = 0.010), tend = tend)
-
-# F4  delete the stromal penetration barrier: gem/cis ORR must overshoot.
-run_F4 <- function(tend = 1100)
-  sim_arm(list(FHILAR = 0.72, GEM_MGM2 = 1000, CIS_MGM2 = 25, NCYCLE = 8,
-               FPEN_MIN = 1.0, K_2L = 0.010), tend = tend)
 
 # =============================================================================
 #  VIRTUAL POPULATION
-#  Population survival is the MEAN of individual S(t).  Median OS is where the
-#  mean curve crosses 0.5; the 24-month tail is that same curve at t = 730.
-#  Both come out of one simulation, which is the point of commitment 3.
+#  Deterministic quasi-random (Halton) covariates, as in the Python twin.
+#  layout = "v1"   reproduces the twin exactly, including its re-use of the
+#                  same Halton dimension for unrelated covariates
+#                  (CIRC0 with FHILAR, CRCL0 with KOBS, TT0 with HT_T).
+#  layout = "v1.1" gives every covariate its own dimension (default).
+#  Population survival is the MEAN of individual S(t); median OS is where the
+#  mean curve crosses 0.5.  PFS is the mean of S(t) x 1(t < progression).
+#  ORR: best relative SLD <= 0.70 among patients alive (S > 0.5) at day 42.
 # =============================================================================
-run_population <- function(base = list(), n = 120, pi_immune = 0.22,
-                           tend = 1100, seed = 1104) {
-  set.seed(seed)
-  ln <- function(cv) exp(rnorm(n, -0.5 * log(1 + cv^2), sqrt(log(1 + cv^2))))
-  idata <- data.frame(
-    ID     = seq_len(n),
-    LAM0   = mod@param$LAM0   * ln(0.30),
-    FHILAR = pmin(0.97, pmax(0.04, (base$FHILAR %||% mod@param$FHILAR) * ln(0.22))),
-    KOBS   = mod@param$KOBS   * ln(0.30),
-    HT_T   = mod@param$HT_T   * ln(0.35),
-    HB_CH  = mod@param$HB_CH  * ln(0.40),
-    K_GEM  = mod@param$K_GEM  * ln(0.42),
-    K_CIS  = mod@param$K_CIS  * ln(0.42),
-    KFGF_K = mod@param$KFGF_K * ln(0.42),
-    CIRC0  = mod@param$CIRC0  * ln(0.20),
-    CRCL0  = mod@param$CRCL0  * ln(0.22),
-    IMMENG = as.numeric(runif(n) < pi_immune),
-    TT0    = 100 * ln(0.55)
+halton <- function(i, b) {
+  vapply(i, function(k) { f <- 1; r <- 0
+    while (k > 0) { f <- f / b; r <- r + f * (k %% b); k <- k %/% b }
+    r }, numeric(1))
+}
+lnf <- function(z, cv) { s <- sqrt(log(1 + cv^2)); exp(-0.5 * s^2 + s * z) }
+
+make_idata <- function(n = 120, over = list(), pi_immune = 0.22, layout = "v1.1") {
+  i <- seq_len(n)
+  z <- function(b) qnorm(halton(i, b))
+  P <- modifyList(as.list(param(mod)), over)
+  if (layout == "v1") {
+    z1 <- z(2); z2 <- z(3); z3 <- z(5); z4 <- z(7); z5 <- z(11); z6 <- z(13)
+    zc <- z2; zr <- z3; zt <- z4; uim <- halton(i, 17)
+  } else {
+    z1 <- z(2); z2 <- z(3); z3 <- z(5); z4 <- z(7); z5 <- z(11); z6 <- z(13)
+    zc <- z(19); zr <- z(23); zt <- z(29); uim <- halton(i, 17)
+  }
+  data.frame(
+    ID     = i,
+    LAM0   = P$LAM0 * lnf(z1, 0.30),
+    FHILAR = pmin(0.97, pmax(0.04, P$FHILAR * lnf(z2, 0.22))),
+    KOBS   = P$KOBS * lnf(z3, 0.30),
+    HT_T   = P$HT_T * lnf(z4, 0.35),
+    HB_CH  = P$HB_CH * lnf(z5, 0.40),
+    K_GEM  = P$K_GEM * lnf(z6, 0.42),
+    K_CIS  = P$K_CIS * lnf(z6, 0.42),
+    KFGF_K = P$KFGF_K * lnf(z6, 0.42),
+    CIRC0  = P$CIRC0 * lnf(zc, 0.20),
+    CRCL0  = P$CRCL0 * lnf(zr, 0.22),
+    IMMENG = as.numeric(uim < pi_immune),
+    TT0    = 100 * lnf(zt, 0.55)
   )
-  m <- param(mod, base[setdiff(names(base), "FHILAR")])
-  out <- mrgsim(m, idata = idata, events = stent_events("sems", 0, tend),
-                end = tend, delta = 7)
-  as.data.frame(out) %>%
-    group_by(time) %>%
-    summarise(S = mean(SURV), TT = median(TTOT), RDI = mean(RDI_PC),
-              .groups = "drop")
+}
+
+curve_cross <- function(time, y, level = 0.5) {
+  k <- which(y <= level)[1]
+  if (is.na(k) || k == 1) return(NA_real_)
+  time[k - 1] + (y[k - 1] - level) / (y[k - 1] - y[k]) * (time[k] - time[k - 1])
+}
+
+run_population <- function(over = list(), reg = list(), n = 120, pi_immune = 0.22,
+                           tend = 1100, layout = "v1.1", par = list(),
+                           keep_curves = FALSE) {
+  idata <- make_idata(n, over, pi_immune, layout)
+  m <- param(mod, modifyList(modifyList(over[setdiff(names(over), names(idata))], reg), par))
+  out <- mrgsim(m, idata = idata, end = tend, delta = 1,
+                Req = c("SURV", "TPROG", "BEST", "RDI_PC", "ANC", "NREV"),
+                output = "df")
+  per <- out %>% group_by(ID) %>%
+    summarise(tprog = { tp <- TPROG[TPROG >= 0]; if (length(tp)) min(tp) else Inf },
+              best = min(BEST), s42 = SURV[time == 42], rdi = last(RDI_PC),
+              nrev = max(NREV), .groups = "drop")
+  out <- left_join(out, per[, c("ID", "tprog")], by = "ID")
+  cur <- out %>% group_by(time) %>%
+    summarise(OS = mean(SURV), PFS = mean(SURV * (time < tprog)), .groups = "drop")
+  resected <- isTRUE((reg$RESECT %||% 0) > 0.5)
+  ev <- per$s42 > 0.5
+  res <- list(
+    mOS  = curve_cross(cur$time, cur$OS) / 30.44,
+    mPFS = curve_cross(cur$time, cur$PFS) / 30.44,
+    ORR  = if (!resected && any(ev)) 100 * mean(per$best[ev] <= 0.70) else NA_real_,
+    OS6  = 100 * cur$OS[cur$time == 183],
+    OS12 = 100 * cur$OS[cur$time == 365],
+    OS24 = 100 * cur$OS[cur$time == 730],
+    RDI  = if (!is.null(reg$NCYCLE) && reg$NCYCLE > 0) mean(per$rdi) else NA_real_,
+    NREV = mean(per$nrev))
+  if (keep_curves) res$curves <- cur
+  res
 }
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
-median_os <- function(pop) {
-  i <- which(pop$S <= 0.5)[1]
-  if (is.na(i)) return(NA_real_)
-  x0 <- pop$time[i - 1]; y0 <- pop$S[i - 1]; y1 <- pop$S[i]
-  (x0 + (y0 - 0.5) / (y0 - y1) * (pop$time[i] - x0)) / 30.44
-}
-os_at <- function(pop, days) approx(pop$time, pop$S, days)$y * 100
+run_scenario <- function(s, n = 120, layout = "v1.1", par = list(), ...)
+  run_population(s$over, s$reg, n = n, pi_immune = s$pi_immune %||% 0.22,
+                 tend = s$tend %||% 1100, layout = layout, par = par, ...)
 
-if (interactive()) {
-  message("Cholangiocarcinoma QSP model — 54 ODEs")
-  message("Virtual trials: source cca_reference_impl.py for the calibrated numbers.")
-  ctrl <- run_population(list(GEM_MGM2 = 1000, CIS_MGM2 = 25, NCYCLE = 8, K_2L = 0.010))
-  message(sprintf("gem/cis  median OS %.1f mo   24-mo OS %.1f%%",
-                  median_os(ctrl), os_at(ctrl, 730)))
+fmt_row <- function(name, r)
+  sprintf("%-60s mOS %5.1f | mPFS %5.1f | ORR %5.1f%% | 12m %5.1f%% | 24m %5.1f%% | RDI %s",
+          name, r$mOS, r$mPFS, r$ORR, r$OS12, r$OS24,
+          ifelse(is.na(r$RDI), "  --", sprintf("%3.0f%%", r$RDI)))
+
+if (interactive() && !exists("CCA_NO_DEMO")) {
+  message("Cholangiocarcinoma QSP model v1.1 — 54 ODEs")
+  message(fmt_row(SCENARIOS$S2$name, run_scenario(SCENARIOS$S2)))
 }

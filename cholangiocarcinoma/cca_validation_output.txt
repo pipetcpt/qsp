@@ -1,0 +1,108 @@
+Building cca_qsp_v11 ... done.
+mrgsolve 2.0.1 | R version 4.3.3 (2024-02-29) 
+compartments: 54  parameters: 169 
+
+====================================================================================================
+1. Numerics: host steady state, mass balance, solver tolerance
+====================================================================================================
+max |x(t) - x(0)| over 1000 d (LBM/ALB: transient from the CAF/IL-6 initial condition):
+  ANC   PLT  CRCL   LBM   ALB  BILI  PROL  TRN3 
+0.000 0.000 0.000 0.949 0.186 0.000 0.000 0.000 
+|x(1000) - x(0)| (return to baseline):
+  ANC   PLT  CRCL   LBM   ALB  BILI  PROL  TRN3 
+0.000 0.000 0.000 0.245 0.186 0.000 0.000 0.000 
+micro-environment at t = 0 vs its quasi-steady state for TT0 = 100: CAF 0.90 vs 1.04, IL6 0 vs 0.60, SUPP 0 vs 2.05
+cisplatin delivered (eliminated + in body) 681.64 mg vs prescribed 16 x 25 x 1.72 = 688.0 mg x RDI 0.991
+min state over S2 (should be >= -1e-6): -3.09e-09
+S(365) default tol 0.413964 vs rtol 1e-10 0.413964
+
+====================================================================================================
+2. PK checks against labels / literature
+====================================================================================================
+gemcitabine 1000 mg/m2 30 min: Cmax 20.8 mg/L at 0.48 h; plasma t1/2 (central) 5.8 min
+free platinum 25 mg/m2: Cmax 1.79 mg/L
+ivosidenib 500 mg QD day 30: Css 3.42 mg/L (label Cmax,ss 4.8; Cavg ~3.6); 2-HG 17.2% of untreated IDH1 level
+pemigatinib 13.5 mg day 14: Cmax 0.053 mg/L (label 0.115), Cavg 0.053 mg/L (label 0.053), phosphate 5.95 mg/dL
+futibatinib 20 mg day 14: Cmax 0.042 mg/L (label 0.144), Cavg 0.042 (label 0.033), covalent occupancy 0.95
+durvalumab 1500 mg: Cmax 266 mg/L, C(21 d) 86 mg/L
+
+====================================================================================================
+3. R v1.1 vs the Python twin (v1 covariate layout, v1 ivosidenib/futibatinib PK, n = 60)
+====================================================================================================
+Python numbers: README v1 / cca_reference_output_v1.txt.  R differs from the twin by
+(i) the metastatic-growth ceiling and (ii) ORR assessed only before progression;
+the R rows below include both, so ORR and 24-month OS are expected to differ.
+ arm py_mOS R_mOS py_mPFS R_mPFS py_ORR R_ORR py_OS12 R_OS12 py_OS24 R_OS24
+  S1    5.8   5.8     1.7    1.9    0.0   0.0     6.6    6.8     0.0    0.0
+  S2   11.0  11.1     7.4    7.7   31.7  33.3    45.5   46.0     4.0    7.7
+  S3   13.1  13.3     7.6    7.8   45.0  46.7    54.0   54.3    20.3   23.2
+  S4   10.2  10.2     6.0    6.2   28.3  28.3    43.7   43.8    18.4   19.9
+  S5   10.9  11.0     7.4    7.6   30.0  31.7    45.6   46.1     4.0    7.7
+  S6   10.9  10.9     6.2    6.4   40.0  13.3    43.1   44.0     0.0    4.0
+  S7   11.8  12.0     6.4    6.7   80.0  40.0    49.2   50.2     0.1    5.5
+  S8    8.1   8.1     4.4    4.6    0.0   0.0    25.1   25.9     0.0    0.7
+ S11   11.6  11.7     6.4    6.6   65.0  31.7    47.6   48.6     0.1    5.1
+  S9   31.2  32.4    19.5   19.7     NA    NA    92.0   91.9    84.1   84.0
+ S10   27.0  28.0    14.8   15.0     NA    NA    91.9   91.9    72.9   72.8
+
+====================================================================================================
+4. v1.1 virtual trials (n = 120 per arm, independent covariate dimensions)
+====================================================================================================
+S1  Best supportive care + biliary drainage                  mOS   5.9 | mPFS   1.9 | ORR   0.0% | 12m   6.1% | 24m   0.0% | RDI   -- | stent exchanges 0.03
+S2  Gemcitabine/cisplatin (ABC-02)                           mOS  11.3 | mPFS   7.6 | ORR  34.2% | 12m  46.4% | 24m   7.6% | RDI  94% | stent exchanges 0.89
+S3  Gem/cis + durvalumab (TOPAZ-1)                           mOS  13.0 | mPFS   7.8 | ORR  46.7% | 12m  53.9% | 24m  22.0% | RDI  94% | stent exchanges 1.05
+S4  Gem/cis + durva, drainage delayed 60 d, no exchange      mOS  10.3 | mPFS   6.1 | ORR  30.0% | 12m  43.5% | 24m  19.1% | RDI  68% | stent exchanges 0.00
+S5  Gem/cis, plastic stent instead of metal                  mOS  11.1 | mPFS   7.5 | ORR  30.8% | 12m  46.0% | 24m   7.5% | RDI  88% | stent exchanges 3.43
+S6  Pemigatinib 13.5 mg 14/7 (FGFR2 fusion)                  mOS  11.1 | mPFS   6.3 | ORR  15.8% | 12m  45.0% | 24m   3.4% | RDI   -- | stent exchanges 1.27
+S7  Futibatinib 20 mg continuous (FGFR2 fusion)              mOS  12.2 | mPFS   6.6 | ORR  43.3% | 12m  51.5% | 24m   4.8% | RDI   -- | stent exchanges 1.28
+S8  Ivosidenib 500 mg (IDH1 mutant)                          mOS   8.2 | mPFS   4.5 | ORR   0.0% | 12m  24.9% | 24m   0.5% | RDI   -- | stent exchanges 1.09
+S8P Placebo (IDH1 mutant, ClarIDHy control)                  mOS   6.3 | mPFS   1.9 | ORR   0.0% | 12m   9.3% | 24m   0.0% | RDI   -- | stent exchanges 1.00
+S11 Pemigatinib continuous (no 1-week break), a prediction   mOS  12.0 | mPFS   6.5 | ORR  34.2% | 12m  49.8% | 24m   4.4% | RDI   -- | stent exchanges 1.29
+S9  R0 resection + adjuvant capecitabine (BILCAP)            mOS  32.4 | mPFS  19.6 | ORR    NA% | 12m  91.9% | 24m  84.1% | RDI   -- | stent exchanges 2.33
+S10 R0 resection, observation (BILCAP control)               mOS  27.9 | mPFS  14.8 | ORR    NA% | 12m  91.9% | 24m  73.4% | RDI   -- | stent exchanges 2.09
+F1  GATE_ON = 0 on S4                                        mOS  13.1 | mPFS   7.8 | ORR  49.2% | 12m  53.6% | 24m  21.0% | RDI 100% | stent exchanges 0.00
+F2  MU_RES = 0 on S6                                         mOS  11.2 | mPFS   6.3 | ORR  16.7% | 12m  45.0% | 24m   3.4% | RDI   -- | stent exchanges 1.27
+F3  PI_IMMUNE = 1 on S3                                      mOS    NA | mPFS    NA | ORR 100.0% | 12m  85.8% | 24m  77.4% | RDI  95% | stent exchanges 2.00
+F4  FPEN_MIN = 1 on S2                                       mOS  17.6 | mPFS   8.0 | ORR  85.8% | 12m  66.2% | 24m  24.4% | RDI  91% | stent exchanges 1.35
+
+====================================================================================================
+5. Clinical anchors (HIT = model/observed within 1.5x; an ORR counts as HIT if both observed and model are < 5%)
+====================================================================================================
+                         trial     endpoint observed model                  role ratio verdict
+                ABC-02 gem/cis     mOS (mo)     11.7  11.3                   FIT  0.97     HIT
+                ABC-02 gem/cis    mPFS (mo)      8.0   7.6                   FIT  0.95     HIT
+                ABC-02 gem/cis      ORR (%)     26.1  34.2                   FIT  1.31     HIT
+            TOPAZ-1 durvalumab     mOS (mo)     12.8  13.0 FIT (KIMM, PI_IMMUNE)  1.02     HIT
+            TOPAZ-1 durvalumab 24-mo OS (%)     24.9  22.0 FIT (KIMM, PI_IMMUNE)  0.88     HIT
+               TOPAZ-1 placebo     mOS (mo)     11.5  11.3                  TEST  0.98     HIT
+               TOPAZ-1 placebo 24-mo OS (%)     10.4   7.6                  TEST  0.73     HIT
+               TOPAZ-1 placebo    mPFS (mo)      5.7   7.6                  TEST  1.33     HIT
+               TOPAZ-1 placebo      ORR (%)     18.7  34.2                  TEST  1.83    MISS
+            TOPAZ-1 durvalumab    mPFS (mo)      7.2   7.8                  TEST  1.08     HIT
+            TOPAZ-1 durvalumab      ORR (%)     26.7  46.7                  TEST  1.75    MISS
+         FIGHT-202 pemigatinib      ORR (%)     35.5  15.8                  TEST  0.45    MISS
+         FIGHT-202 pemigatinib    mPFS (mo)      6.9   6.3                  TEST  0.91     HIT
+         FIGHT-202 pemigatinib     mOS (mo)     21.1  11.1                  TEST  0.53    MISS
+       FOENIX-CCA2 futibatinib      ORR (%)     42.0  43.3                  TEST  1.03     HIT
+       FOENIX-CCA2 futibatinib    mPFS (mo)      9.0   6.6                  TEST  0.73     HIT
+       FOENIX-CCA2 futibatinib     mOS (mo)     21.7  12.2                  TEST  0.56    MISS
+           ClarIDHy ivosidenib      ORR (%)      2.4   0.0                  TEST  0.00     HIT
+           ClarIDHy ivosidenib    mPFS (mo)      2.7   4.5                  TEST  1.67    MISS
+              ClarIDHy placebo    mPFS (mo)      1.4   1.9                  TEST  1.36     HIT
+           ClarIDHy ivosidenib     mOS (mo)     10.3   8.2                  TEST  0.80     HIT
+      ClarIDHy placebo (RPSFT)     mOS (mo)      5.1   6.3                  TEST  1.24     HIT
+     BILCAP capecitabine (ITT)     mOS (mo)     51.1  32.4                  TEST  0.63    MISS
+      BILCAP observation (ITT)     mOS (mo)     36.4  27.9                  TEST  0.77     HIT
+     BILCAP capecitabine (ITT)    mRFS (mo)     24.4  19.6                  TEST  0.80     HIT
+      BILCAP observation (ITT)    mRFS (mo)     17.5  14.8                  TEST  0.85     HIT
+ ABC-06 active symptom control     mOS (mo)      5.3   5.9   TEST (2nd-line BSC)  1.11     HIT
+
+TEST anchors hit: 15 / 22    FIT anchors reproduced: 5 / 5
+
+====================================================================================================
+6. Falsifiers
+====================================================================================================
+F1 GATE_ON = 0 on delayed drainage: mOS 10.3 -> 13.1 mo, RDI 68% -> 100%  (S3 with drainage at entry: 13.0 mo)
+F2 MU_RES = 0 on pemigatinib: mPFS 6.3 -> 6.3 mo, mOS 11.1 -> 11.2 mo (negative result, as v1 reported)
+F3 PI_IMMUNE = 1: 24-mo OS 22.0% -> 77.4%; median beyond the 1100-d horizon
+F4 FPEN_MIN = 1: ORR 34.2% -> 85.8%, mOS 11.3 -> 17.6 mo
