@@ -18,7 +18,8 @@
 ##  12  Calibration & validation— what was fitted vs what was predicted
 ##
 ## Run with:  shiny::runApp("cipn_shiny_app.R")
-## Requires:  cipn_mrgsolve_model.R in the same directory.
+## Requires:  cipn_mrgsolve_model.R in the same directory (v1.1, 2026-12-14).
+## Test:      Rscript cipn_shiny_test.R
 ## =============================================================================
 
 library(shiny)
@@ -229,7 +230,7 @@ ui <- fluidPage(
 
         tabPanel(
           "12 · 보정·검증",
-          h4("Fitted parameters (6) vs trial observations (6)"),
+          h4("Fitted parameters (7) vs trial observations (7) — re-derived in R by cipn_calibrate.R (v1.1)"),
           tableOutput("calib_tbl"),
           h4("Out-of-sample predictions"),
           tableOutput("valid_tbl"),
@@ -553,31 +554,36 @@ server <- function(input, output, session) {
     pp <- param(mod)
     tibble(
       Parameter = c("PHI_RELIEF", "SIGMA_S", "KDAM_PT", "KDAM_TAX",
-                    "KDAM_BTZ", "BTZ_JH"),
+                    "KDAM_BTZ", "BTZ_JH", "KCS_DUL"),
       Value = sprintf("%.4f", c(pp$PHI_RELIEF, pp$SIGMA_S, pp$KDAM_PT,
-                                pp$KDAM_TAX, pp$KDAM_BTZ, pp$BTZ_JH)),
+                                pp$KDAM_TAX, pp$KDAM_BTZ, pp$BTZ_JH, pp$KCS_DUL)),
       `Fitted to` = c("IDEA FOLFOX 3 months grade>=2 = 16.6%",
                       "MOSAIC FOLFOX 6 months grade>=3 = 12.4%",
                       "IDEA FOLFOX 6 months grade>=2 = 47.7%",
                       "ECOG 1199 weekly paclitaxel grade>=2 = 27%",
                       "MMY-3021 bortezomib IV grade>=2 = 41%",
-                      "MMY-3021 bortezomib SC grade>=2 = 24%"))
+                      "MMY-3021 bortezomib SC grade>=2 = 24%",
+                      "Smith 2013 JAMA duloxetine net -0.73 BPI over 5 weeks"))
   })
 
   output$valid_tbl <- renderTable({
     tibble(
       Prediction = c("FOLFOX 3 months grade>=3",
                      "CAPOX 3 months / 6 months grade>=2",
+                     "CAPOX 3 months / 6 months grade>=3",
                      "Paclitaxel q3w 175 x4 grade>=2",
-                     "Bortezomib IV weekly schedule grade>=2",
+                     "Bortezomib IV / SC grade>=3",
+                     "Bortezomib once-weekly grade 3-4",
                      "MOSAIC grade 3 at 12 / 48 months",
                      "IDEA 3-year DFS, low and high risk",
-                     "Duloxetine change in BPI over 5 weeks",
                      "Coasting: peak severity after last dose"),
-      Observed = c("2.7%", "~15% / ~45%", "20%", "~24%", "1.1% / 0.7%",
-                   "83.1/83.3% and 62.7/64.4%", "-0.73 net", "4-12 weeks"),
-      Source = c("IDEA 2018", "IDEA 2018", "ECOG 1199", "Bringhen 2010",
-                 "MOSAIC 2009", "IDEA 2018", "Smith 2013 JAMA",
+      Model = c("0.8%", "18.5% / 50.1%", "0.9% / 13.7%", "14.5%", "7.1% / 2.6%",
+                "0.2%", "0.0% / 0.0%", "82.4/83.3% and 62.7/64.4% (fitted)",
+                "+33 d (FOLFOX 6 mo), +65 d (3 mo)"),
+      Observed = c("2.5%", "14.2% / 44.9%", "2.6% / 8.9%", "20%", "16% / 6%", "8%",
+                   "1.1% / 0.7%", "83.1/83.3% and 62.7/64.4%", "4-12 weeks"),
+      Source = c("IDEA 2018 Table 3", "IDEA 2018", "IDEA 2018 Table 3", "ECOG 1199",
+                 "MMY-3021", "Bringhen 2010", "MOSAIC 2009", "IDEA 2018",
                  "Pachman 2015 / Briani 2014"))
   })
 }

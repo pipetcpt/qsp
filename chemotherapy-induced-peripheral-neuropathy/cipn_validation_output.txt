@@ -1,0 +1,172 @@
+
+==============================================================================
+1. CODE AND NUMERICS
+==============================================================================
+mrgsolve 2.0.1; 34 compartments; 109 parameters
+Drug-free run, 3000 d: max |state(t) - state(0)| = 0.00e+00
+All 18 scenarios: 0.3 s; non-finite values: 0; min state value -1.3e-08 (solver noise)
+FOLFOX 6 mo peak CS: default 0.239504 ; rtol 1e-11 + hmax 0.01 0.239504
+Dose conservation: CUMPT FOLFOX x12 = 1020.0000 mg/m2 (expected 1020)
+
+Python twin (v1) vs exact solution, v1 oxaliplatin PK, one 85 mg/m2 dose:
+  deep compartment at day 14: exact (matrix exponential) 6.0659 mg, R/lsoda 6.0659 mg,
+  Python operator-split 6.3363 mg (+4.5 %). The v1 fits were made on the Python twin.
+
+==============================================================================
+2. PK CHECKS (model vs source)
+==============================================================================
+Oxaliplatin 85 mg/m2/2 h (UF Pt): Cmax 0.814 mg/L [label 0.814]; AUC0-48 4.90 mg.h/L [no adult value in label; paediatric 7.5]; Vss 440 L [label 440]
+Paclitaxel weekly 80 mg/m2/1 h  Cmax 3.81 umol/L; AUC 9.2 umol.h/L; T>0.05 umol/L 18.1 h
+Paclitaxel q3w 175 mg/m2/3 h    Cmax 3.78 umol/L; AUC 20.7 umol.h/L; T>0.05 umol/L 40.4 h
+  [published: weekly ~3.4 / ~8.5 / 12-16 h; q3w 175 mg/m2 ~4.3 / ~17.5 / 25-32 h]
+Bortezomib 1.3 mg/m2 IV, day 11: Cmax (SC) / C at 5 min (IV) 223.0 ng/mL; AUC0-72 151 ng.h/mL
+Bortezomib 1.3 mg/m2 SC, day 11: Cmax (SC) / C at 5 min (IV) 20.4 ng/mL; AUC0-72 154 ng.h/mL
+  [MMY-3021 day 11: IV 223 / 151, SC 20.4 / 155]
+Duloxetine 60 mg QD steady state: Cmax 42.7, Cavg 24.5 ng/mL [label: t1/2 ~12 h, CL/F ~101 L/h]
+
+==============================================================================
+3. FITTED vs PREDICTED (exact incidence, lognormal S)
+==============================================================================
+                    arm model_g2 model_g3 observed_g2 observed_g3               status
+1       FOLFOX 6 months     47.7     12.4        47.7        12.4         FIT (g2, g3)
+2       FOLFOX 3 months     16.6      0.8        16.6         2.5 FIT (g2) / PRED (g3)
+3        CAPOX 3 months     18.5      0.9        14.2         2.6           PREDICTION
+4        CAPOX 6 months     50.1     13.7        44.9         8.9           PREDICTION
+5 Paclitaxel weekly x12     27.0      1.3        27.0          NA                  FIT
+6     Paclitaxel q3w x4     14.5      0.3        20.0          NA           PREDICTION
+7         Bortezomib IV     41.0      7.1        41.0        16.0 FIT (g2) / PRED (g3)
+8         Bortezomib SC     24.0      2.6        24.0         6.0 FIT (g2) / PRED (g3)
+9  Bortezomib IV weekly      4.3      0.2          NA         8.0      PREDICTION (g3)
+
+==============================================================================
+4. SCENARIOS (typical patient, S = 1)
+==============================================================================
+                                                scenario cum_Pt cum_taxane peak_CS day_peak_CS peak_CIPN20 peak_BPI
+1       FOLFOX 6 months, DIABETIC host (reduced reserve)   1020          0   0.357         193      37.214    4.515
+2         FOLFOX 6 months, age 75 (reduced regeneration)   1020          0   0.346         191      35.690    4.113
+3         CAPOX 6 months (8 x 130 mg/m2 q3w, 1040 mg/m2)   1040          0   0.250         184      27.510    3.548
+4            FOLFOX 6 mo, then duloxetine 60 mg d250-285   1020          0   0.240         187      25.817    3.342
+5           FOLFOX 6 mo, then pregabalin 300 mg d250-285   1020          0   0.240         187      25.817    3.342
+6        FOLFOX 6 months (12 x 85 mg/m2 q2w, 1020 mg/m2)   1020          0   0.240         187      25.817    3.342
+7    Bortezomib 1.3 mg/m2 IV bolus, d1/4/8/11 x 8 cycles      0          0   0.216         168      22.789    2.982
+8            Paclitaxel weekly 80 mg/m2 x 12 (960 mg/m2)      0        960   0.169         120      17.848    2.400
+9       Bortezomib 1.3 mg/m2 SUBCUTANEOUS, d1/4/8/11 x 8      0          0   0.149         170      15.994    2.245
+10   FOLFOX stop-and-go / OPTIMOX (6 on, 8 wk off, 6 on)   1020          0   0.133         264      15.683    2.462
+11         FOLFOX 6 months, 20% dose reduction (12 x 68)    816          0   0.131         190      14.958    2.238
+12         CAPOX 3 months (4 x 130 mg/m2 q3w, 520 mg/m2)    520          0   0.121         132      12.878    1.798
+13              Paclitaxel q3w 175 mg/m2 x 4 (700 mg/m2)      0        700   0.114         115      12.161    1.729
+14         FOLFOX 3 months (6 x 85 mg/m2 q2w, 510 mg/m2)    510          0   0.111         135      11.915    1.682
+15     FOLFOX 6 months + compression therapy (25% block)   1020          0   0.105         158      13.082    2.097
+16      FOLFOX 1020 mg/m2 spread q3w (12 x 85, 9 months)   1020          0   0.089         235      11.489    1.965
+17         Bortezomib 1.3 mg/m2 IV WEEKLY d1/8/15/22 x 8      0          0   0.054         278       5.947    0.956
+18 FOLFOX 6 months + cryotherapy every cycle (45% block)   1020          0   0.036         158       5.974    1.307
+   nadir_IENFD CIPN20_d365  DFS3
+1        3.492      14.700 0.644
+2        4.744      13.547 0.644
+3        5.481       6.989 0.644
+4        5.557       6.788 0.644
+5        5.557       6.788 0.644
+6        5.557       6.788 0.644
+7        5.690       3.582 0.532
+8        5.960       1.409 0.532
+9        6.145       2.468 0.532
+10       6.273       7.672 0.644
+11       6.282       3.676 0.639
+12       6.316       2.040 0.627
+13       6.330       0.864 0.532
+14       6.376       1.920 0.627
+15       6.463       2.917 0.644
+16       6.684       3.736 0.644
+17       6.735       3.177 0.532
+18       7.000       0.102 0.644
+
+==============================================================================
+5. COASTING (peak of the severity index after the last dose)
+==============================================================================
+FOLFOX 6 months        last dose d154  peak CS d187 (+ 33 d)  AXON nadir d184 (+ 30 d)  SARM at last dose 0.097  AXON 82.0 -> 79.4
+FOLFOX 3 months        last dose d 70  peak CS d135 (+ 65 d)  AXON nadir d128 (+ 58 d)  SARM at last dose 0.044  AXON 98.7 -> 91.1
+Paclitaxel weekly x12  last dose d 77  peak CS d120 (+ 43 d)  AXON nadir d112 (+ 35 d)  SARM at last dose 0.104  AXON 90.1 -> 85.1
+Bortezomib IV x8       last dose d157  peak CS d168 (+ 11 d)  AXON nadir d167 (+ 10 d)  SARM at last dose 0.066  AXON 81.6 -> 81.3
+
+==============================================================================
+6. IDEA 3-YEAR DFS (saturating log-kill)
+==============================================================================
+cumulative    0 mg/m2: high risk 53.2 %, low risk 76.9 %
+cumulative  510 mg/m2: high risk 62.7 %, low risk 82.4 %
+cumulative 1020 mg/m2: high risk 64.4 %, low risk 83.3 %
+  [IDEA observed 3 vs 6 months: high risk 62.7 / 64.4 %, low risk 83.1 / 83.3 %]
+
+==============================================================================
+7. BORTEZOMIB ROUTE (one cycle, d1/4/8/11)
+==============================================================================
+IV: peak C 290.5 ng/mL  AUC 609 ng.h/mL  peak occupancy 0.516  occupancy AUC 0.1543 d  injury-flux AUC 0.05590 d
+SC: peak C 20.4 ng/mL  AUC 648 ng.h/mL  peak occupancy 0.116  occupancy AUC 0.1747 d  injury-flux AUC 0.04751 d
+
+==============================================================================
+8. LONG-TERM RECOVERY (exact incidence at fixed times, FOLFOX 6 months)
+==============================================================================
+grade >= 1 at day  168:  78.2 %
+grade >= 1 at day  519:   9.0 %
+grade >= 1 at day  884:   7.3 %
+grade >= 1 at day 1614:   7.3 %
+grade >= 3 at day  168:  10.0 %
+grade >= 3 at day  519:   0.0 %
+grade >= 3 at day  884:   0.0 %
+grade >= 3 at day 1614:   0.0 %
+  [MOSAIC grade 3: 12.4 % on treatment, 1.1 % at 12 mo, 0.7 % at 48 mo]
+
+==============================================================================
+9. SCHEDULE, CRYOTHERAPY AND HOST LEVERAGE (grade >= 2, FOLFOX 1020 mg/m2)
+==============================================================================
+12 x 85 mg/m2 every 14 d: 47.7 %
+12 x 85 mg/m2 every 21 d: 15.5 %
+12 x 85 mg/m2 every 28 d: 3.5 %
+CRYO 0.25 every cycle: 19.7 %
+CRYO 0.45 every cycle: 4.4 %
+RESERVE 0.94                                   69.2 %
+RESERVE 0.90                                   82.8 %
+REGEN 0.55                                     52.1 %
+AXON0 70                                       35.4 %
+diabetic (AXON0 82, RESERVE 0.90, REGEN 0.70)  79.3 %
+
+==============================================================================
+10. SYMPTOMATIC TREATMENT FROM DAY 250 FOR 5 WEEKS (Smith 2013 design)
+==============================================================================
+placebo            BPI 2.64 -> 2.06 (-0.58)   IENFD 6.12 -> 6.40
+duloxetine 60 mg   BPI 2.64 -> 1.33 (-1.31)   IENFD 6.12 -> 6.40
+pregabalin 300 mg  BPI 2.64 -> 1.34 (-1.30)   IENFD 6.12 -> 6.40
+  [Smith 2013: duloxetine -1.06 vs placebo -0.34, net -0.73 (FITTED). Pregabalin is not
+   fitted; KCS_PGB is an assumption and RCT evidence for pregabalin in CIPN is negative/weak.]
+
+==============================================================================
+11. PLASMA NfL vs CTCAE GRADE (FOLFOX 6 months, S = 1 and S = 1.5)
+==============================================================================
+S = 1.0: NfL 10.0 -> peak 40.7 pg/mL (x4.1); NfL doubles d79; grade 1 d100; grade 2 dNA
+S = 1.5: NfL 10.0 -> peak 59.1 pg/mL (x5.9); NfL doubles d55; grade 1 d72; grade 2 d108
+
+==============================================================================
+12. THERAPEUTIC INDEX (w = 0.15) and optimum vs CIPN weight
+==============================================================================
+  cycles cum_Pt grade2_pct DFS_high DFS_low utility_high utility_low
+1      2    170       0.02    59.06   80.36         5.88        3.42
+2      4    340       3.41    61.41   81.67         7.72        4.23
+3      6    510      16.60    62.67   82.36         7.01        2.94
+4      8    680      31.29    63.46   82.79         5.59        1.17
+5     10    850      41.65    63.99   83.08         4.57       -0.10
+6     12   1020      47.70    64.38   83.29         4.05       -0.80
+7     14   1190      51.65    64.68   83.44         3.75       -1.23
+w = 0.05: optimum high risk 14 cycles, low risk 6 cycles
+w = 0.10: optimum high risk 4 cycles, low risk 4 cycles
+w = 0.15: optimum high risk 4 cycles, low risk 4 cycles
+w = 0.30: optimum high risk 4 cycles, low risk 4 cycles
+
+==============================================================================
+13. VIRTUAL POPULATION (n = 300, FOLFOX 6 months)
+==============================================================================
+        g2       g3
+1 55.66667 11.33333
+  diabetes   n       g2        g3
+1    FALSE 238 48.73950  9.243697
+2     TRUE  62 82.25806 19.354839
+
+Done.

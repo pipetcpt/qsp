@@ -24,12 +24,12 @@ Each entry notes which model structure or parameter it supports.
    <https://pubmed.ncbi.nlm.nih.gov/32663120/>
    — 듀록세틴만이 권고되는 치료. 예방 실패 약제 목록(클러스터 13)의 근거.
 
-5. Bonhof CS, et al. **Course of chemotherapy-induced peripheral neuropathy and its impact on health-related quality of life among colorectal cancer patients.** *Int J Cancer.* 2019;145(9):2482-2491.
-   <https://pubmed.ncbi.nlm.nih.gov/30721528/>
+5. Bonhof CS, et al. **Course of chemotherapy-induced peripheral neuropathy and its impact on health-related quality of life among ovarian cancer patients: a longitudinal study.** *Gynecol Oncol.* 2018;149(3):455-463. *(v1.1: v1 cited an Int J Cancer 2019 colorectal paper by this group that could not be found in PubMed; replaced by the group's verified longitudinal CIPN20/QoL study.)*
+   <https://pubmed.ncbi.nlm.nih.gov/29605500/>
    — CIPN20 궤적과 QoL 연결(클러스터 15).
 
 6. Selvy M, et al. **Long-Term Prevalence of Sensory Chemotherapy-Induced Peripheral Neuropathy for 5 Years after Adjuvant FOLFOX Chemotherapy.** *J Clin Med.* 2020;9(8):2400.
-   <https://pubmed.ncbi.nlm.nih.gov/32727063/>
+   <https://pubmed.ncbi.nlm.nih.gov/32727095/>
    — 5년 후 잔존 CIPN. 비가역적 뉴런 소실 floor(NEURON 구획)의 근거.
 
 7. Kerckhove N, et al. **Long-Term Effects, Pathophysiological Mechanisms, and Risk Factors of Chemotherapy-Induced Peripheral Neuropathies: A Comprehensive Literature Review.** *Front Pharmacol.* 2017;8:86.
@@ -47,12 +47,12 @@ Each entry notes which model structure or parameter it supports.
    <https://pubmed.ncbi.nlm.nih.gov/23776246/>
    — OCT2 매개 DRG 옥살리플라틴 흡수. 모델의 `OCT2` 공변량.
 
-10. Ip V, et al. **Quantification of platinum-DNA adducts in dorsal root ganglia and peripheral blood in a rat model.** *Anticancer Res.* 2012;32(3):995-1002.
-    <https://pubmed.ncbi.nlm.nih.gov/22399623/>
+10. Ta LE, Espeset L, Podratz J, Windebank AJ. **Neurotoxicity of oxaliplatin and cisplatin for dorsal root ganglion neurons correlates with platinum-DNA binding.** *Neurotoxicology.* 2006;27(6):992-1002. *(v1.1: replaces an unverifiable "Ip V 2012 Anticancer Res" citation.)*
+    <https://pubmed.ncbi.nlm.nih.gov/16797073/>
     — DRG 백금-DNA 부가체 정량. `ADDUCT` 구획.
 
 11. Ceresa C, Cavaletti G. **Drug transporters in chemotherapy induced peripheral neurotoxicity: current knowledge and clinical implications.** *Curr Med Chem.* 2011;18(3):329-341.
-    <https://pubmed.ncbi.nlm.nih.gov/21174632/>
+    <https://pubmed.ncbi.nlm.nih.gov/21143122/>
 
 12. Cavaletti G, et al. **Distribution of paclitaxel within the nervous system of the rat after repeated intravenous administration.** *Neurotoxicology.* 2000;21(3):389-393.
     <https://pubmed.ncbi.nlm.nih.gov/10894128/>
@@ -62,8 +62,8 @@ Each entry notes which model structure or parameter it supports.
 
 ## 3. 백금 기전: 부가체·핵소체 스트레스 (Platinum: Adducts & Nucleolar Stress)
 
-13. McDonald ES, Randon KR, Knight A, Windebank AJ. **Cisplatin preferentially binds to DNA in dorsal root ganglion neurons in vitro and in vivo: a X-ray fluorescence microscopy study.** *Neurobiol Dis.* 2005;18(2):305-313.
-    <https://pubmed.ncbi.nlm.nih.gov/15686960/>
+13. McDonald ES, Randon KR, Knight A, Windebank AJ. **Cisplatin preferentially binds to DNA in dorsal root ganglion neurons in vitro and in vivo: a potential mechanism for neurotoxicity.** *Neurobiol Dis.* 2005;18(2):305-313.
+    <https://pubmed.ncbi.nlm.nih.gov/15686959/>
 
 14. Gill JS, Windebank AJ. **Cisplatin-induced apoptosis in rat dorsal root ganglion neurons is associated with attempted entry into the cell cycle.** *J Clin Invest.* 1998;101(12):2842-2850.
     <https://pubmed.ncbi.nlm.nih.gov/9637718/>
@@ -80,7 +80,7 @@ Each entry notes which model structure or parameter it supports.
     <https://pubmed.ncbi.nlm.nih.gov/20188093/>
 
 18. Screnci D, et al. **Relationships between hydrophobicity, reactivity, accumulation and peripheral nerve toxicity of a series of platinum drugs.** *Br J Cancer.* 2000;82(4):966-972.
-    <https://pubmed.ncbi.nlm.nih.gov/10732772/>
+    <https://pubmed.ncbi.nlm.nih.gov/10732773/>
     — 신경 내 백금 축적량이 신경독성을 결정. `CE_PT` 축적 구조.
 
 ---
@@ -92,17 +92,17 @@ Each entry notes which model structure or parameter it supports.
     — 탁산 신경독성의 수송 가설. `ATRANS` 구획의 핵심 근거.
 
 20. Bobylev I, et al. **Paclitaxel inhibits mRNA transport in axons.** *Neurobiol Dis.* 2015;82:321-331.
-    <https://pubmed.ncbi.nlm.nih.gov/26183709/>
+    <https://pubmed.ncbi.nlm.nih.gov/26188177/>
 
 21. LaPointe NE, et al. **Effects of eribulin, vincristine, paclitaxel and ixabepilone on fast axonal transport and kinesin-1 driven microtubule gliding: implications for chemotherapy-induced peripheral neuropathy.** *Neurotoxicology.* 2013;37:231-239.
     <https://pubmed.ncbi.nlm.nih.gov/23711742/>
     — 약물별 수송 억제 강도 차이. 클래스별 `KDAM` 스케일러의 근거.
 
-22. Smith JA, et al. **Tubulin-dependent changes in the L-type calcium channel: implications for CIPN.** *Neurotoxicology.* 2016;. (review)
-    <https://pubmed.ncbi.nlm.nih.gov/27036088/>
+22. Gornstein E, Schwarz TL. **The paradox of paclitaxel neurotoxicity: mechanisms and unanswered questions.** *Neuropharmacology.* 2014;76 Pt A:175-183. *(v1.1: replaces a citation, "Smith JA 2016 Neurotoxicology", that does not exist in PubMed.)*
+    <https://pubmed.ncbi.nlm.nih.gov/23978385/>
 
 23. Pease-Raissi SE, et al. **Paclitaxel Reduces Axonal Bclw to Initiate IP3R1-Dependent Axon Degeneration.** *Neuron.* 2017;96(2):373-386.e6.
-    <https://pubmed.ncbi.nlm.nih.gov/29024662/>
+    <https://pubmed.ncbi.nlm.nih.gov/29024661/>
 
 ---
 
@@ -135,11 +135,11 @@ Each entry notes which model structure or parameter it supports.
 
 ## 6. Coasting(투여 종료 후 악화) (The Coasting Phenomenon)
 
-30. Argyriou AA, et al. **Either called 'chemobrain' or 'chemofog', the long-term chemotherapy-induced cognitive decline in cancer survivors is real.** — 관련 리뷰 중 coasting 기술: Argyriou AA, et al. **Chemotherapy-induced peripheral neurotoxicity (CIPN): an update.** *Crit Rev Oncol Hematol.* 2012;82(1):51-77.
+30. Argyriou AA, et al. **Chemotherapy-induced peripheral neurotoxicity (CIPN): an update.** *Crit Rev Oncol Hematol.* 2012;82(1):51-77. *(v1.1: v1 prefixed an unrelated "chemobrain" title.)*
     <https://pubmed.ncbi.nlm.nih.gov/21908200/>
 
 31. Briani C, et al. **Long-term course of oxaliplatin-induced polyneuropathy: a prospective 2-year follow-up study.** *J Peripher Nerv Syst.* 2014;19(4):299-306.
-    <https://pubmed.ncbi.nlm.nih.gov/25583063/>
+    <https://pubmed.ncbi.nlm.nih.gov/25582667/>
     — 종료 후 악화 후 부분 회복. `KS_OFF`(t½ 23 d)와 `KREGEN_GATE` 보정 근거.
 
 32. Pachman DR, et al. **Clinical Course of Oxaliplatin-Induced Neuropathy: Results From the Randomized Phase III Trial N08CB (Alliance).** *J Clin Oncol.* 2015;33(30):3416-3422.
@@ -147,7 +147,7 @@ Each entry notes which model structure or parameter it supports.
     — Coasting의 전향적 정량화 및 급성/만성 증상의 분리.
 
 33. Bennedsgaard K, et al. **Oxaliplatin- and docetaxel-induced polyneuropathy: clinical and neurophysiological characteristics.** *J Peripher Nerv Syst.* 2020;25(4):377-387.
-    <https://pubmed.ncbi.nlm.nih.gov/32902895/>
+    <https://pubmed.ncbi.nlm.nih.gov/32902058/>
 
 ---
 
@@ -170,14 +170,14 @@ Each entry notes which model structure or parameter it supports.
     — 흥분성 변화가 신경병증에 선행. `EXCITC`가 구조 손상보다 앞선다는 모델 구조.
 
 38. Deuis JR, et al. **An animal model of oxaliplatin-induced cold allodynia reveals a crucial role for Nav1.6 in peripheral pain pathways.** *Pain.* 2013;154(9):1749-1757.
-    <https://pubmed.ncbi.nlm.nih.gov/23711482/>
+    <https://pubmed.ncbi.nlm.nih.gov/23711479/>
 
 ---
 
 ## 8. 신경염증 (Neuroinflammation)
 
 39. Zhang H, Li Y, de Carvalho-Barbosa M, et al. **Dorsal Root Ganglion Infiltration by Macrophages Contributes to Paclitaxel Chemotherapy-Induced Peripheral Neuropathy.** *J Pain.* 2016;17(7):775-786.
-    <https://pubmed.ncbi.nlm.nih.gov/27063781/>
+    <https://pubmed.ncbi.nlm.nih.gov/26979998/>
     — `MAC` 구획.
 
 40. Makker PGS, et al. **Characterisation of Immune and Neuroinflammatory Changes Associated with Chemotherapy-Induced Peripheral Neuropathy.** *PLoS One.* 2017;12(1):e0170814.
@@ -191,7 +191,7 @@ Each entry notes which model structure or parameter it supports.
     <https://pubmed.ncbi.nlm.nih.gov/31270160/>
 
 43. Old EA, et al. **Monocytes expressing CX3CR1 orchestrate the development of vincristine-induced pain.** *J Clin Invest.* 2014;124(5):2023-2036.
-    <https://pubmed.ncbi.nlm.nih.gov/24743151/>
+    <https://pubmed.ncbi.nlm.nih.gov/24743146/>
 
 ---
 
@@ -201,11 +201,11 @@ Each entry notes which model structure or parameter it supports.
     <https://pubmed.ncbi.nlm.nih.gov/26087973/>
 
 45. Robinson CR, Dougherty PM. **Spinal astrocyte gap junction and glutamate transporter expression contributes to a rat model of bortezomib-induced peripheral neuropathy.** *Neuroscience.* 2015;285:1-10.
-    <https://pubmed.ncbi.nlm.nih.gov/25446351/>
+    <https://pubmed.ncbi.nlm.nih.gov/25446343/>
     — GLT-1 감소 → `CENTS` 이득 증가.
 
 46. Nashawi H, Masocha W, Edafiogho IO, Kombian SB. **Paclitaxel Causes Electrophysiological Changes in the Anterior Cingulate Cortex via Modulation of the γ-Aminobutyric Acid-ergic System.** *Med Princ Pract.* 2016;25(5):423-428.
-    <https://pubmed.ncbi.nlm.nih.gov/27285838/>
+    <https://pubmed.ncbi.nlm.nih.gov/27336416/>
 
 47. Ossipov MH, Morimura K, Porreca F. **Descending pain modulation and chronification of pain.** *Curr Opin Support Palliat Care.* 2014;8(2):143-151.
     <https://pubmed.ncbi.nlm.nih.gov/24752199/>
@@ -220,7 +220,7 @@ Each entry notes which model structure or parameter it supports.
     — 초여과 백금 Cmax ~0.81 µg/mL(85 mg/m², 2 h), CL 13.3 L/h, t½α 0.43 h, t½γ 391 h. 옥살리플라틴 3-구획 PK의 직접 근거.
 
 49. Gamelin E, et al. **Cumulative pharmacokinetic study of oxaliplatin, administered every three weeks, combined with 5-fluorouracil in colorectal cancer patients.** *Clin Cancer Res.* 1997;3(6):891-899.
-    <https://pubmed.ncbi.nlm.nih.gov/9815763/>
+    <https://pubmed.ncbi.nlm.nih.gov/9815764/>
     — 조직 결합 백금의 장기 축적. 깊은 구획(t½ ≈ 14 d).
 
 50. Henningsson A, et al. **Mechanism-based pharmacokinetic model for paclitaxel.** *J Clin Oncol.* 2001;19(20):4065-4073.
@@ -240,7 +240,7 @@ Each entry notes which model structure or parameter it supports.
     — **모델의 핵심 검증 근거.** SC vs IV: Cmax 20.4 vs 223 ng/mL, AUC 155 vs 151 ng·h/mL(동등), 말초신경병증 grade ≥2 24% vs 41%, 반응률 동일.
 
 54. Reece DE, et al. **Pharmacokinetic and pharmacodynamic study of two doses of bortezomib in patients with relapsed multiple myeloma.** *Cancer Chemother Pharmacol.* 2011;67(1):57-67.
-    <https://pubmed.ncbi.nlm.nih.gov/20074322/>
+    <https://pubmed.ncbi.nlm.nih.gov/20306195/>
     — 전혈 20S 프로테아좀 억제 시간경과(가역적, t½ ≈ 110 min).
 
 55. Lantz RJ, et al. **Metabolism, excretion, and pharmacokinetics of duloxetine in healthy human subjects.** *Drug Metab Dispos.* 2003;31(9):1142-1150.
@@ -291,21 +291,21 @@ Each entry notes which model structure or parameter it supports.
     <https://pubmed.ncbi.nlm.nih.gov/29924336/>
     — 냉각요법의 예방 효과. 모델의 `CRYO`(전달 차단 비율).
 
-66. Michel P, et al. / Sundar R, et al. **Limb Hypothermia for Preventing Paclitaxel-Induced Peripheral Neuropathy in Breast Cancer Patients: A Pilot Study.** *Front Oncol.* 2017;6:274.
-    <https://pubmed.ncbi.nlm.nih.gov/28123993/>
+66. Sundar R, et al. **Limb Hypothermia for Preventing Paclitaxel-Induced Peripheral Neuropathy in Breast Cancer Patients: A Pilot Study.** *Front Oncol.* 2016;6:274.
+    <https://pubmed.ncbi.nlm.nih.gov/28119855/>
 
-67. Kanbayashi Y, et al. **Effects of compression therapy for prevention of taxane-induced peripheral neuropathy.** — Tsuyuki S, et al. **Evaluation of the effect of compression therapy using surgical gloves on nanoparticle albumin-bound paclitaxel-induced peripheral neuropathy: a phase II multicenter study.** *Breast Cancer Res Treat.* 2016;160(1):61-67.
+67. Tsuyuki S, et al. **Evaluation of the effect of compression therapy using surgical gloves on nanoparticle albumin-bound paclitaxel-induced peripheral neuropathy: a phase II multicenter study.** *Breast Cancer Res Treat.* 2016;160(1):61-67.
     <https://pubmed.ncbi.nlm.nih.gov/27620884/>
 
 68. Kleckner IR, et al. **Effects of exercise during chemotherapy on chemotherapy-induced peripheral neuropathy: a multicenter, randomized controlled trial.** *Support Care Cancer.* 2018;26(4):1019-1028.
-    <https://pubmed.ncbi.nlm.nih.gov/29028095/>
+    <https://pubmed.ncbi.nlm.nih.gov/29243164/>
 
 ---
 
 ## 12. 위험인자·약물유전체 (Risk Factors & Pharmacogenomics)
 
-69. Argyriou AA, et al. **Diabetes mellitus as a risk factor for chemotherapy-induced peripheral neuropathy.** — Uwah AN, et al. **The effect of diabetes on oxaliplatin-induced peripheral neuropathy.** *Clin Colorectal Cancer.* 2012;11(4):275-279.
-    <https://pubmed.ncbi.nlm.nih.gov/22682697/>
+69. Uwah AN, et al. **The effect of diabetes on oxaliplatin-induced peripheral neuropathy.** *Clin Colorectal Cancer.* 2012;11(4):275-279.
+    <https://pubmed.ncbi.nlm.nih.gov/22682776/>
     — 당뇨 환자의 기저 축삭 예비력 감소. 모델의 `AXON0`·`RESERVE` 공변량.
 
 70. Baldwin RM, et al. **A genome-wide association study identifies novel loci for paclitaxel-induced sensory peripheral neuropathy in CALGB 40101.** *Clin Cancer Res.* 2012;18(18):5099-5109.
@@ -315,11 +315,11 @@ Each entry notes which model structure or parameter it supports.
 71. Hertz DL, et al. **CYP2C8*3 increases risk of neuropathy in breast cancer patients treated with paclitaxel.** *Ann Oncol.* 2013;24(6):1472-1478.
     <https://pubmed.ncbi.nlm.nih.gov/23413280/>
 
-72. Chua KC, et al. **Genetic variants of CYP3A4 and CIPN risk.** — Marcath LA, et al. **Comprehensive assessment of cytochromes P450 and transporter genetics with endocrine treatment and taxane neuropathy.** *Pharmacogenet Genomics.* 2019;29(4):79-86.
-    <https://pubmed.ncbi.nlm.nih.gov/30920425/>
+72. Marcath LA, et al. **Patients carrying CYP2C8\*3 have shorter systemic paclitaxel exposure.** *Pharmacogenomics.* 2019;20(2):95-104. *(v1.1: v1 spliced two citations under an unrelated PMID.)*
+    <https://pubmed.ncbi.nlm.nih.gov/30520341/>
 
 73. Chaudhry V, Chaudhry M, Crawford TO, Simmons-O'Brien E, Griffin JW. **Toxic neuropathy in patients with pre-existing neuropathy.** *Neurology.* 2003;60(2):337-340.
-    <https://pubmed.ncbi.nlm.nih.gov/12552056/>
+    <https://pubmed.ncbi.nlm.nih.gov/12552058/>
     — CMT 등 기저 신경병증 보유자의 취약성. `CMT1A carrier` 시나리오.
 
 74. Lee JJ, Swain SM. **Peripheral neuropathy induced by microtubule-stabilizing agents.** *J Clin Oncol.* 2006;24(10):1633-1642.
@@ -330,7 +330,7 @@ Each entry notes which model structure or parameter it supports.
 ## 13. 바이오마커·객관적 지표 (Biomarkers & Objective Measures)
 
 75. Karteri S, et al. **Prospectively Assessing Serum Neurofilament Light Chain Levels As A Biomarker Of Paclitaxel-Induced Peripheral Neurotoxicity In Breast Cancer Patients.** *J Peripher Nerv Syst.* 2022;27(1):166-174.
-    <https://pubmed.ncbi.nlm.nih.gov/35112433/>
+    <https://pubmed.ncbi.nlm.nih.gov/35384143/>
     — **`NFL` 구획의 직접 근거.** 임상 척도 변화에 선행하는 NfL 상승.
 
 76. Huehnchen P, et al. **Neurofilament proteins as a potential biomarker in chemotherapy-induced polyneuropathy.** *JCI Insight.* 2022;7(6):e154395.
@@ -338,7 +338,7 @@ Each entry notes which model structure or parameter it supports.
     — NfL이 CIPN을 조기 예측. 모델의 lead-time 분석 근거.
 
 77. Meregalli C, et al. **Neurofilament light chain as disease biomarker in a rodent model of chemotherapy induced peripheral neuropathy.** *Exp Neurol.* 2018;307:129-132.
-    <https://pubmed.ncbi.nlm.nih.gov/29908886/>
+    <https://pubmed.ncbi.nlm.nih.gov/29908147/>
 
 78. Lauria G, et al. **European Federation of Neurological Societies/Peripheral Nerve Society Guideline on the use of skin biopsy in the diagnosis of small fiber neuropathy.** *Eur J Neurol.* 2010;17(7):903-912.
     <https://pubmed.ncbi.nlm.nih.gov/20642627/>
@@ -353,29 +353,29 @@ Each entry notes which model structure or parameter it supports.
     — TNSc vs CTCAE 등급 관계 — 모델의 등급 임계값 매핑.
 
 81. Alberti P, et al. **Physician-assessed and patient-reported outcome measures in chemotherapy-induced sensory peripheral neurotoxicity: two sides of the same coin.** *Ann Oncol.* 2014;25(1):257-264.
-    <https://pubmed.ncbi.nlm.nih.gov/24356636/>
+    <https://pubmed.ncbi.nlm.nih.gov/24256846/>
     — 의사 등급과 환자 보고의 불일치 — 모델이 CTCAE(구조 위주)와 CIPN20(증상 포함)을 분리하는 이유.
 
 ---
 
 ## 14. QSP·모델링 방법론 (QSP & Modelling Methodology)
 
-82. Elmeliegy M, et al. **Towards better understanding of CIPN: mechanistic modelling.** — Ballesta A, et al. **A mixed-effects model of the dynamics of chemotherapy-induced peripheral neuropathy.** *CPT Pharmacometrics Syst Pharmacol.* 2019;. (methodology comparator)
-    <https://pubmed.ncbi.nlm.nih.gov/31215775/>
+82. Kobuchi S, et al. **Translational PK-PD/TD modeling of antitumor effects and peripheral neuropathy in gemcitabine and nab-paclitaxel chemotherapy from xenograft mice to patients.** *Cancer Chemother Pharmacol.* 2024;93(4):365-379. (methodology comparator; v1.1 replaces an unverifiable citation)
+    <https://pubmed.ncbi.nlm.nih.gov/38117301/>
 
 83. Baaz M, Cardilin T, Jirstrand M. **Model-Based Prediction of Progression-Free Survival for Combination Therapies in Oncology.** *CPT Pharmacometrics Syst Pharmacol.* 2023;12(9):1227-1237.
-    <https://pubmed.ncbi.nlm.nih.gov/37448175/>
+    <https://pubmed.ncbi.nlm.nih.gov/37300376/>
     — 종양 부담 → 생존 엔드포인트 변환(모델의 Poisson zero-clonogen DFS 매핑).
 
 84. Norton L, Simon R. **Tumor size, sensitivity to therapy, and design of treatment schedules.** *Cancer Treat Rep.* 1977;61(7):1307-1317.
     <https://pubmed.ncbi.nlm.nih.gov/589597/>
     — log-kill 이론 — 종양 축의 근거.
 
-85. Baker SD, et al. **Relationship of systemic exposure to unbound paclitaxel and neutropenia.** *Clin Pharmacol Ther.* 2006;80(1):72-83.
-    <https://pubmed.ncbi.nlm.nih.gov/16815320/>
+85. Gelderblom H, et al. **Comparative pharmacokinetics of unbound paclitaxel during 1- and 3-hour infusions.** *J Clin Oncol.* 2002;20(2):574-581. *(v1.1: replaces a citation whose PMID belonged to an unrelated paper.)*
+    <https://pubmed.ncbi.nlm.nih.gov/11786588/>
 
-86. Elharrar X, et al. / Cavaletti G, Marmiroli P. **Management of oxaliplatin-induced peripheral sensory neuropathy.** *Cancers (Basel).* 2020;12(6):1370.
-    <https://pubmed.ncbi.nlm.nih.gov/32471249/>
+86. Cavaletti G, Marmiroli P. **Management of Oxaliplatin-Induced Peripheral Sensory Neuropathy.** *Cancers (Basel).* 2020;12(6):1370.
+    <https://pubmed.ncbi.nlm.nih.gov/32471028/>
 
 87. Gewandter JS, et al. **Trial designs for chemotherapy-induced peripheral neuropathy prevention: ACTTION recommendations.** *Neurology.* 2018;91(9):403-413.
     <https://pubmed.ncbi.nlm.nih.gov/30054438/>
@@ -389,24 +389,24 @@ Each entry notes which model structure or parameter it supports.
     <https://pubmed.ncbi.nlm.nih.gov/28586243/>
 
 90. Timmins HC, et al. **Taxane-induced peripheral neuropathy: differences in patient report and objective assessment.** *Support Care Cancer.* 2020;28(9):4459-4466.
-    <https://pubmed.ncbi.nlm.nih.gov/31925533/>
+    <https://pubmed.ncbi.nlm.nih.gov/31925531/>
 
 ---
 
 ## 15. 치료 전략·미래 방향 (Therapeutic Strategies & Future Directions)
 
 91. Kim JH, et al. **HDAC6 inhibitors rescued the defective axonal mitochondrial movement in motor neurons.** — Krukowski K, et al. **HDAC6 inhibition effectively reverses chemotherapy-induced peripheral neuropathy.** *Pain.* 2017;158(6):1126-1137.
-    <https://pubmed.ncbi.nlm.nih.gov/28267067/>
+    <https://pubmed.ncbi.nlm.nih.gov/28105056/>
     — HDAC6 억제로 축삭 수송 회복 — 클러스터 13 investigational 노드.
 
-92. Chen Y, et al. **S1PR1 antagonist as a novel target for CIPN.** — Stockstill K, et al. **Dysregulation of sphingolipid metabolism contributes to bortezomib-induced neuropathic pain.** *J Exp Med.* 2018;215(5):1301-1313.
+92. Stockstill K, et al. **Dysregulation of sphingolipid metabolism contributes to bortezomib-induced neuropathic pain.** *J Exp Med.* 2018;215(5):1301-1313.
     <https://pubmed.ncbi.nlm.nih.gov/29703731/>
 
-93. Smith EML, et al. **Patient-reported outcome measures in CIPN trials.** — Hershman DL, et al. **Comparison of physician- and patient-reported symptoms of neuropathy.** *Breast Cancer Res Treat.* 2011;125(3):767-774.
+93. Hershman DL, et al. **Association between patient reported outcomes and quantitative sensory tests for measuring long-term neurotoxicity in breast cancer survivors treated with adjuvant paclitaxel chemotherapy.** *Breast Cancer Res Treat.* 2011;125(3):767-774.
     <https://pubmed.ncbi.nlm.nih.gov/21128110/>
 
 94. Pachman DR, et al. **Scrambler therapy for chemotherapy neuropathy: a randomized phase II pilot trial.** *Support Care Cancer.* 2019;27(11):4123-4131.
-    <https://pubmed.ncbi.nlm.nih.gov/30822010/>
+    <https://pubmed.ncbi.nlm.nih.gov/31209630/>
 
 95. Molassiotis A, et al. **Acupuncture for chemotherapy-induced peripheral neuropathy: a pilot randomised controlled trial.** *Clin Trials Regul Sci Cancer.* 2019. / Lu W, et al. **Acupuncture for Chemotherapy-Induced Peripheral Neuropathy in Breast Cancer Survivors: A Randomized Controlled Pilot Trial.** *Oncologist.* 2020;25(4):310-318.
     <https://pubmed.ncbi.nlm.nih.gov/32297442/>
@@ -415,13 +415,13 @@ Each entry notes which model structure or parameter it supports.
     <https://pubmed.ncbi.nlm.nih.gov/30715378/>
 
 97. Cavaletti G, Marmiroli P. **Chemotherapy-induced peripheral neurotoxicity: A multifaceted, still unsolved issue.** *J Peripher Nerv Syst.* 2019;24 Suppl 2:S6-S12.
-    <https://pubmed.ncbi.nlm.nih.gov/31647153/>
+    <https://pubmed.ncbi.nlm.nih.gov/31647155/>
 
 98. Tofthagen C, et al. **Falls in persons with chemotherapy-induced peripheral neuropathy.** *Support Care Cancer.* 2012;20(3):583-589.
     <https://pubmed.ncbi.nlm.nih.gov/21380613/>
 
 99. Beijers AJM, et al. **Chemotherapy-induced peripheral neuropathy and impact on quality of life 6 months after treatment with chemotherapy.** *J Community Support Oncol.* 2014;12(11):401-406.
-    <https://pubmed.ncbi.nlm.nih.gov/25844425/>
+    <https://pubmed.ncbi.nlm.nih.gov/25856013/>
 
 100. Grothey A. **Clinical management of oxaliplatin-associated neurotoxicity.** *Clin Colorectal Cancer.* 2005;5 Suppl 1:S38-46.
      <https://pubmed.ncbi.nlm.nih.gov/15871765/>
@@ -432,11 +432,24 @@ Each entry notes which model structure or parameter it supports.
 ## 16. 도구 (Tools)
 
 101. Elmokadem A, Riggs MM, Baron KT. **Quantitative Systems Pharmacology and Physiologically-Based Pharmacokinetic Modeling With mrgsolve: A Hands-On Tutorial.** *CPT Pharmacometrics Syst Pharmacol.* 2019;8(12):883-893.
-     <https://pubmed.ncbi.nlm.nih.gov/31654500/>
+     <https://pubmed.ncbi.nlm.nih.gov/31652028/>
 
 102. Baron KT. **mrgsolve: Simulate from ODE-Based Models.** <https://mrgsolve.org/>
 
 ---
 
-**총 102개 문헌** (PubMed 링크 포함). 모델 파라미터의 출처는 `cipn_mrgsolve_model.R`
-의 `$PARAM` 블록 주석과 `cipn_reference_model.py` 의 보정 섹션에도 병기되어 있습니다.
+## 17. v1.1 검증에서 추가 (Added in the 2026-12-14 validation)
+
+103. Bringhen S, et al. **Efficacy and safety of once-weekly bortezomib in multiple myeloma patients.** *Blood.* 2010;116(23):4745-4753. — once-weekly vs twice-weekly grade 3/4 PN 8 % vs 28 % (out-of-sample check of the weekly schedule).
+     <https://pubmed.ncbi.nlm.nih.gov/20807892/>
+
+104. Oxaliplatin injection, US prescribing information (Hospira; DailyMed setid e51a62ba-d163-4c57-835c-8c86cf097e40), §12.3. — UF-platinum Cmax 0.814 µg/mL after 85 mg/m² over 2 h, Vd 440 L, t½ 0.43 / 16.8 / 391 h, CL 10–17 L/h. Basis of the v1.1 oxaliplatin PK fit.
+     <https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=e51a62ba-d163-4c57-835c-8c86cf097e40>
+
+105. Grothey A, et al. IDEA full text, Table 3 (PMC6426127). — grade ≥3 peripheral sensory neurotoxicity FOLFOX 2.5 % vs 15.9 %, CAPOX 2.6 % vs 8.9 % (3 vs 6 months); grade ≥2 CAPOX 14.2 % vs 44.9 %. Same paper as #56; listed for the exact numbers used in v1.1.
+     <https://pmc.ncbi.nlm.nih.gov/articles/PMC6426127/>
+
+---
+
+**총 105개 문헌** (PubMed 링크 101개; v1.1 검증에서 PMID 40개 수정, 3개 추가). 모델 파라미터의 출처는 `cipn_mrgsolve_model.R`
+의 `$PARAM` 블록 주석과 `cipn_calibrate.R` 에도 병기되어 있습니다.

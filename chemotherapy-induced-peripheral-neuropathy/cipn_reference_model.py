@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
+*** HISTORICAL v1 TWIN — NOT UPDATED TO v1.1 (validation of 2026-12-14) ***
+The R file cipn_mrgsolve_model.R (v1.1) is the model of record. This script
+keeps the v1 PK (oxaliplatin dosed as oxaliplatin mass, bortezomib first-dose
+clearance, duloxetine F applied twice) and v1 fitted values, and its
+operator-split PK step over-predicts the oxaliplatin deep compartment by
+~4.5 % against the exact solution. README numbers now come from
+cipn_validate.R. See cipn_validation_report.md.
+
 cipn_reference_model.py
 =======================
 Dependency-free (stdlib-only) reference implementation of the CIPN QSP model.

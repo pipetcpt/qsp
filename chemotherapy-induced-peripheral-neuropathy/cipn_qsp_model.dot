@@ -32,7 +32,7 @@ digraph CIPN_QSP {
     Cycle_interval [label="Cycle interval\n(q1w / q2w / q3w →\nrecovery time between hits)", fillcolor="#f5d5a8"];
     Infusion_duration [label="Infusion duration\n(2 h vs 3 h vs bolus vs SC)"];
     Treatment_duration [label="Planned duration\n(3 vs 6 months — IDEA)", fillcolor="#f5d5a8"];
-    Route_SC_vs_IV [label="Route: SC vs IV bolus\n(same AUC, ~½ Cmax)", fillcolor="#bfe3f5"];
+    Route_SC_vs_IV [label="Route: SC vs IV bolus\n(same AUC, ~1/11 Cmax:\n20.4 vs 223 ng/mL)", fillcolor="#bfe3f5"];
     Cmax_metric [label="Peak concentration\nCmax", fillcolor="#f5c6c6"];
     AUC_metric [label="Exposure\nAUC", fillcolor="#cfe8cf"];
   }
@@ -43,9 +43,9 @@ digraph CIPN_QSP {
   subgraph cluster_pk {
     label="2. Systemic Pharmacokinetics (plasma → tissue distribution)";
     style=filled; color="#cddff0"; fillcolor="#e7f0fa";
-    PK_oxa_central [label="Oxaliplatin ultrafilterable Pt\ncentral cmt (Vc ≈ 13 L)"];
-    PK_oxa_periph [label="Peripheral cmt\n(Vp ≈ 260 L)"];
-    PK_pt_tissue [label="Long-lived tissue-bound Pt\n(t½ ≈ 273 days)", fillcolor="#f5c6c6"];
+    PK_oxa_central [label="Oxaliplatin ultrafilterable Pt\ncentral cmt (V1 32 L; Cmax 0.81 µg/mL;\nCL 13 L/h; dosed as Pt = 0.49 × oxaliplatin)"];
+    PK_oxa_periph [label="Shallow peripheral cmt\n(V2 220 L; t½β 16.8 h)"];
+    PK_pt_tissue [label="Long-lived tissue-bound Pt\n(V3 188 L; t½γ ≈ 391 h)", fillcolor="#f5c6c6"];
     PK_pt_erythrocyte [label="Erythrocyte-bound Pt\n(irreversible, t½ = RBC lifespan)"];
     Plasma_protein_binding [label="Plasma protein binding\n(Pt >85% irreversible)"];
     PK_pac_central [label="Paclitaxel central cmt\n(Cremophor EL micelles)"];
@@ -53,8 +53,8 @@ digraph CIPN_QSP {
     PK_pac_p2 [label="Deep peripheral\ncompartment"];
     Saturable_pac [label="Saturable distribution &\nelimination (Michaelis–Menten)", fillcolor="#bfd8f0"];
     Time_above_thresh [label="Time above 0.05 µmol/L\n(Tc>0.05 — taxane PD driver)", fillcolor="#f5d5a8"];
-    PK_btz_central [label="Bortezomib central cmt"];
-    PK_btz_periph [label="Very large Vd\n(≈ 500–1900 L)"];
+    PK_btz_central [label="Bortezomib central cmt\n(repeated-dose CL 14 L/h)"];
+    PK_btz_periph [label="Very large Vd\n(≈ 500–1900 L/m²; t½ 40–193 h)"];
     CYP3A4 [label="CYP3A4/5 metabolism\n(paclitaxel 6α-OH, bortezomib)"];
     CYP2C8 [label="CYP2C8 metabolism\n(paclitaxel — *3 variant)"];
     Biliary_excretion [label="Biliary / faecal\nexcretion"];
@@ -433,7 +433,7 @@ digraph CIPN_QSP {
   TDXd_ADC -> MT_depolymerization [label="MMAE"];
   Dose_per_cycle -> Cmax_metric;
   Infusion_duration -> Cmax_metric [label="↓ with longer"];
-  Route_SC_vs_IV -> Cmax_metric [label="SC halves Cmax"];
+  Route_SC_vs_IV -> Cmax_metric [label="SC: Cmax ÷11"];
   Route_SC_vs_IV -> AUC_metric [label="AUC preserved"];
   Dose_per_cycle -> AUC_metric;
   Cycle_interval -> Cumulative_dose;
