@@ -1,0 +1,90 @@
+== Structural / code ==
+[PASS] S1   all 14 scenarios x 400 patients run; no NaN / negative state   model=TRUE               target=TRUE
+[PASS] S2   frozen tumour: every non-drug state stays at its initial value model=0                  target=< 1e-6
+[PASS] S3   PK mass balance CL*AUC/dose (cis, pembro, bev)                 model=1/0.999/1          target=1 +/- 0.01
+[PASS] P6   carboplatin AUC after Calvert AUC5 dose (mg*min/mL)            model=5                  target=5.0 +/- 0.05
+[PASS] S4   one 2 Gy fraction: ln-kill equals alpha*d + beta*d^2 (OMF)     model=0.61               target=0.61 +/- 0.5%
+[PASS] S5   physical dose of the standard schedule (Gy)                    model=73                 target=45 + 28 = 73
+[PASS] S6   floored local volume stays >= one clonogen (ln cm3)            model=-6.63              target=> -18.92
+[PASS] S7   pembrolizumab present on day 1 of CCRT + pembro                model=44                 target=> 30 mg/L
+== Pharmacokinetics / toxicity ==
+[PASS] P1   paclitaxel 175 mg/m2/3 h Cmax (uM)                             model=2.96               target=2-5
+[PASS] P2   paclitaxel time above 0.05 uM (h)                              model=31.7               target=15-35
+[PASS] P3   ANC nadir after paclitaxel 175 + 0 cis (10^9/L)                model=1.63               target=0.8-2.0
+[PASS] P4   day of ANC nadir                                               model=10.5               target=8-12
+[PASS] P5   pembrolizumab 200 mg q3w trough at cycle 12 (mg/L)             model=29.5               target=15-40
+[PASS] P7   PD-1 occupancy at that trough                                  model=0.983              target=> 0.95
+[PASS] P8   bevacizumab 15 mg/kg q3w trough at cycle 12 (mg/L)             model=129                target=80-250
+[PASS] P9   free VEGF-A suppression at bevacizumab trough                  model=0.852              target=> 0.8
+[PASS] P10  tisotumab vedotin ADC Cmax (mg/L)                              model=41.4               target=30-60
+[PASS] P11  free MMAE Cmax (ng/mL)                                         model=4.07               target=2-10
+[PASS] P12  ultrafiltrable platinum half-life after 40 mg/m2 (h)           model=0.768              target=0.3-1.5
+== Natural history ==
+[PASS] N1   untreated typical tumour 40 -> 80 cm3 (days)                   model=64.5               target=45-80
+[PASS] N2   untreated LACC: 1-year PFS (%)                                 model=0                  target=< 5
+[PASS] N3   median pretreatment SCC-Ag (ng/mL)                             model=6.16               target=3-10
+== Locally advanced disease ==
+[PASS] L1   median relative tumour volume after 27 Gy (day 21)             model=0.522              target=0.35-0.70
+[PASS] L2   median relative volume at end of EBRT (day 35)                 model=0.32               target=0.15-0.45
+[PASS] L3   complete response 3-4 months after CCRT (%)                    model=84.2               target=70-92
+[PASS] L4   RT alone: local/pelvic failure (%)                             model=34.5               target=28-42 (35)
+[PASS] L5   CCRT: local/pelvic failure (%)                                 model=13.2               target=12-24 (18)
+[PASS] L6   5-y PFS gain CCRT vs RT (points)                               model=14.2               target=5-27 (CCCMAC 8; RTOG 27)
+[PASS] L7   5-y PFS after CCRT, RTOG-like population (%)                   model=61                 target=55-70
+[MISS] L8   distant failure reduction CCRT vs RT (points)                  model=0                  target=>= 8 (RTOG 35 -> 20)
+[PASS] L9   pelvic-control loss per day of prolongation (%/d)              model=0.518              target=0.4-1.5
+[PASS] L10  KEYNOTE-A18 CCRT arm 24-mo PFS (%)                             model=54.8               target=52-62 (57)
+[PASS] L11  KEYNOTE-A18 CCRT + pembro 24-mo PFS (%)                        model=68.8               target=63-73 (68)
+[PASS] L12  KEYNOTE-A18 PFS hazard ratio (to 24 mo)                        model=0.604              target=0.55-0.85 (0.70)
+[PASS] L13  INTERLACE 5-y PFS gain (points)                                model=8.5                target=3-15 (9)
+[PASS] L14  SCC-Ag < 1.5 ng/mL 3 months after CCRT (non-progressors, %)    model=95.5               target=> 80
+[PASS] L15  median ctHPV-DNA at end of CCRT / baseline                     model=0.0937             target=< 0.1
+== Recurrent / metastatic disease ==
+[PASS] R1   GOG-240 TP: confirmed ORR (%)                                  model=30.2               target=28-44 (36)
+[PASS] R2   GOG-240 TP: median PFS (mo)                                    model=6.9                target=4.5-7.5 (5.9)
+[MISS] R3   GOG-240 TP + bev: ORR (%)                                      model=58.5               target=40-56 (48)
+[MISS] R4   GOG-240 TP + bev: median PFS (mo)                              model=6.9                target=7-9.5 (8.2)
+[MISS] R5   GOG-240 PFS hazard ratio bev vs none                           model=0.84               target=0.55-0.80 (0.67)
+[MISS] R6   KEYNOTE-826 control (CPS>=1): ORR (%)                          model=36                 target=42-58 (50.8)
+[PASS] R7   KEYNOTE-826 pembro arm (CPS>=1): ORR (%)                       model=71.1               target=60-76 (68.1)
+[MISS] R8   KEYNOTE-826 control (CPS>=1): median PFS (mo)                  model=6.21               target=6.5-10 (8.2)
+[MISS] R9   KEYNOTE-826 pembro arm (CPS>=1): median PFS (mo)               model=8.28               target=8.5-12.5 (10.4)
+[PASS] R10  KEYNOTE-826 PFS HR, CPS>=1                                     model=0.668              target=0.50-0.75 (0.62)
+[PASS] R11  pembrolizumab benefit smaller when CPS<1 (HR CPS<1 > HR CPS>=1) model=0.912 > 0.668      target=TRUE
+[PASS] R12  KEYNOTE-158 pembro 2L, CPS>=1: ORR (%)                         model=18.1               target=8-20 (14.3)
+[PASS] R13  KEYNOTE-158: median PFS (mo)                                   model=2.07               target=1.5-3 (2.1)
+[PASS] R14  innovaTV 301 tisotumab: ORR (%)                                model=14.2               target=12-24 (17.8)
+[PASS] R15  innovaTV 301 tisotumab: median PFS (mo)                        model=5.52               target=3-5.6 (4.2)
+[PASS] R16  innovaTV 301 chemo: ORR (%)                                    model=0.5                target=0-10 (5.2)
+[PASS] R17  innovaTV 301 chemo: median PFS (mo)                            model=2.76               target=2-4 (2.9)
+[MISS] R18  innovaTV 301 PFS HR                                            model=0.475              target=0.5-0.85 (0.67)
+[PASS] R19  tisotumab ORR TF-high vs TF-low half (%)                       model=22.5 vs 6          target=high > low
+
+48/56 checks pass
+           
+            FALSE TRUE
+  LACC          1   12
+  PD            0    1
+  PK            0    9
+  R/M           7   12
+  biomarker     0    3
+  code          0    7
+  natural       0    2
+  tox           0    2
+
+== Scenario summary ==
+   scenario                                                                       PFS_2y PFS_3y PFS_5y local_fail distant CR   ORR  mPFS_mo
+1  S1 Untreated natural history (LACC)                                             0.0    0.0    0.0   100.0      28.5     0.0   NA  NA    
+2  S2 RT alone: EBRT 45 Gy + HDR 4x7 Gy                                           46.8   46.8   46.8    34.5      29.0    83.2   NA  NA    
+3  S3 CCRT: RT + weekly cisplatin 40 mg/m2 x6 (GOG-120/RTOG 90-01)                61.8   61.0   61.0    13.2      29.0    84.2   NA  NA    
+4  S4 CCRT + pembrolizumab (KEYNOTE-A18)                                          76.8   69.2   63.7    10.8      28.0    84.2   NA  NA    
+5  S3b CCRT in the KEYNOTE-A18 high-risk population                               54.8   54.8   54.8    17.5      33.5    67.5   NA  NA    
+6  S4b CCRT + pembrolizumab in the KEYNOTE-A18 population                         68.8   61.3   57.5    14.8      32.2    67.5   NA  NA    
+7  S5 CCRT with a 14-day break (OTT ~61 d)                                        56.2   55.8   55.8    20.5      29.0    84.2   NA  NA    
+8  S6 Induction carboplatin AUC2 + paclitaxel 80 weekly x6, then CCRT (INTERLACE) 70.8   69.5   69.5     2.8      28.5    96.5   NA  NA    
+9  S7 Paclitaxel 175 + cisplatin 50 q3w x6 (GOG-240 control)                       0.2     NA     NA      NA        NA      NA 30.2 6.9    
+10 S8 TP + bevacizumab 15 mg/kg q3w (GOG-240)                                      0.8     NA     NA      NA        NA      NA 58.5 6.9    
+11 S9 TP + bevacizumab + pembrolizumab (KEYNOTE-826)                              12.0     NA     NA      NA        NA      NA 77.8 8.3    
+12 S10 Pembrolizumab monotherapy, 2L (KEYNOTE-158)                                30.0     NA     NA      NA        NA      NA 18.2 2.1    
+13 S11 Tisotumab vedotin 2 mg/kg q3w, 2L (innovaTV 301)                            4.5     NA     NA      NA        NA      NA 14.2 5.5    
+14 S12 Investigator-choice chemotherapy, 2L (innovaTV 301 control)                 1.2     NA     NA      NA        NA      NA  0.5 2.8    

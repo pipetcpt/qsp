@@ -107,3 +107,11 @@ Full table: `cc_calibration.csv`; console log: `cc_validation_output.txt`. Valid
 
 Typical-era trial populations are pooled into one 1L and one 2L distribution; carboplatin is treated as cisplatin; topotecan-paclitaxel (half of GOG-240) is treated as cisplatin-paclitaxel; investigator-choice chemotherapy is one generic agent; there is no toxicity, dose reduction or neutropenia model; new lesions are not modelled in R/M disease (progression is by target-lesion growth only); post-progression therapy is not modelled; PD-L1 CPS enters only as a fixed multiplier. Inter-patient variability parameters (σ) were fixed, not estimated.
 
+## 8. Independent second build · 독립 2차 구축
+
+A second scheduled session validated this model on the same day without seeing this report. Its rebuild is kept in [`second_build/`](second_build/cc_validation_report.md): 37 ODEs, hand-calibrated, **48/56** of its own checks, 85/85 references, Shiny 172/172.
+
+- **It independently confirmed every v1 defect listed in §1**: build errors, RT on for 730 days, NaN under CCRT, sequential `ev_seq()` combinations, unit mixing, the fabricated KEYNOTE-A18 citation and inverted map edges.
+- **It hit the same three walls**: a KEYNOTE-826 control arm that is too weak (36 % ORR vs 50.8), a bevacizumab effect that cannot match GOG-240's ORR and PFS at once (it tried a Hahnfeldt vascular-capacity state as well), and hazard ratios that are too strong (KEYNOTE-A18 0.60, innovaTV 301 0.48). Two differently built models failing the same way points at the shared assumptions (one chemotherapy-sensitivity distribution across eras, deterministic responders), not at either implementation.
+- **It reproduces the overall-treatment-time effect that this build misses** (H22). It gets 0.57 %/day against Petereit's ~1 %/day by combining a wider radiosensitivity spread with a hypoxic fraction that grows with tumour volume (OER 2.5). That is the structural change suggested in the H22 interpretation above.
+- **It adopted this build's SCC-Ag half-life (2.2 h)** after comparison; its draft had used 2 days.
