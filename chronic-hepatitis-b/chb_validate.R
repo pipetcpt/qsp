@@ -25,7 +25,7 @@ pp  <- chb_pop_par
 ep  <- chb_screen(chb_vp(N, "eplus", 101))
 en  <- chb_screen(chb_vp(N, "eneg",  202))
 say("CHB QSP v2 validation —", format(Sys.time(), "%Y-%m-%d %H:%M UTC", tz = "UTC"))
-say("mrgsolve", as.character(packageVersion("mrgsolve")), "| R", getRversion())
+say("mrgsolve", as.character(packageVersion("mrgsolve")), "| R", as.character(getRversion()))
 say(sprintf("Virtual populations: HBeAg+ n=%d, HBeAg- n=%d (stability-screened)", nrow(ep), nrow(en)))
 
 ## ---------------------------------------------------------------- 1. numerics

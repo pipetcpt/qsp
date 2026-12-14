@@ -1,0 +1,38 @@
+CHB QSP v2 validation — 2026-12-14 15:18 UTC 
+mrgsolve 2.0.1 | R 4.3.3 
+Virtual populations: HBeAg+ n=400, HBeAg- n=391 (stability-screened) 
+
+== 1. Numerics and steady state == 
+  [CAL] Untreated 10-y drift, max |dlog10 HBV DNA| (eplus)         model     0.00  target     0.00 (+-0.05)  HIT 
+  [CAL] Untreated 10-y drift, max |dlog10 HBsAg| (eplus)           model     0.00  target     0.00 (+-0.05)  HIT 
+  [CAL] Untreated 10-y drift, max |dlog10 HBV DNA| (eneg)          model     0.03  target     0.00 (+-0.05)  HIT 
+  [CAL] Untreated 10-y drift, max |dlog10 HBsAg| (eneg)            model     0.02  target     0.00 (+-0.05)  HIT 
+  [CAL] Untreated 10-y drift, max |dlog10 HBV DNA| (reveal)        model     0.02  target     0.00 (+-0.05)  HIT 
+  [CAL] Untreated 10-y drift, max |dlog10 HBsAg| (reveal)          model     0.01  target     0.00 (+-0.05)  HIT 
+  [CAL] Uninfected liver: hepatocyte mass drift over 10 y          model     0.00  target     0.00 (+-0.00)  HIT 
+  [CAL] Uninfected liver: ALT at 10 y (IU/L)                       model    22.00  target    22.00 (+-0.50)  HIT 
+  [CAL] Smoothed vs true daily ETV dosing: max |dlog10 HBV DNA| at wk48 model     0.00  target     0.00 (+-0.02)  HIT 
+
+== 2. Pharmacokinetics == 
+  [TEST] Entecavir 0.5 mg: Cmax,ss (ng/mL)                          model     3.99  target     4.20 (+-1.20)  HIT 
+  [TEST] Entecavir 0.5 mg: Cmin,ss (ng/mL)                          model     0.15  target     0.30 (+-0.25)  HIT 
+  [TEST] TDF 300 mg: TFV Cmax,ss (ng/mL)                            model   259.71  target   300.00 (+-90.00)  HIT 
+  [TEST] TDF 300 mg: TFV AUC0-24 (ng.h/mL)                          model  2259.37  target  2290.00 (+-700.00)  HIT 
+  [TEST] TFV terminal half-life (h)                                 model    21.91  target    17.00 (+-6.00)  HIT 
+  [TEST] TAF 25 mg: plasma TFV AUC as % of TDF 300 mg               model    10.03  target    10.00 (+-7.00)  HIT 
+  [TEST] TAF 25 mg: intrahepatic TFV-DP as % of TDF 300 mg          model   110.75  target   100.00 (+-35.00)  HIT 
+  [TEST] Peg-IFN alfa-2a 180 ug: steady-state trough (ng/mL)        model    15.49  target    16.00 (+-6.00)  HIT 
+  [TEST] Peg-IFN alfa-2a: steady-state peak:trough ratio            model     1.42  target     1.75 (+-0.60)  HIT 
+  [TEST] Peg-IFN alfa-2a: time to peak after first dose (h)         model    97.00  target    80.00 (+-40.00)  HIT 
+
+== 3. Viral kinetics under potent NUC == 
+  [TEST] First-phase slope day 0-1 (log10/d)                        model    -0.05  target    -0.26 (+-0.20)  MISS 
+  [TEST] Second-phase slope day 7-28 (log10/d)                      model    -0.19  target    -0.02 (+-0.01)  MISS 
+  [TEST] Median log10 drop at week 4                                model    -4.95  target    -4.30 (+-1.00)  HIT 
+
+== 4. Nucleos(t)ide analogue trials == 
+  [CAL] ETV HBeAg+ wk48: HBV DNA <300 copies/mL (%)                model    66.80  target    67.00 (+-8.00)  HIT 
+  [CAL] ETV HBeAg+ wk48: mean change (log10 copies/mL)             model    -6.97  target    -6.90 (+-0.60)  HIT 
+  [CAL] ETV HBeAg+ wk48: ALT normalisation (%)                     model    75.50  target    68.00 (+-9.00)  HIT 
+  [CAL] ETV HBeAg+ wk48: HBeAg loss (%)                            model    24.50  target    22.00 (+-8.00)  HIT 
+  [CAL] ETV HBeAg+ wk48: HBsAg loss (%)                            model     0.00  target     2.00 (+-3.00)  HIT 

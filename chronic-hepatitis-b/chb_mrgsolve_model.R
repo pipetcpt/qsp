@@ -57,37 +57,37 @@ FIB0  : 1.5    : METAVIR fibrosis at time 0 (0-4, continuous)
 // ---- hepatocytes ----
 RPRO  : 0.5    : Max hepatocyte proliferation (1/d)
 D0    : 0.003  : Basal hepatocyte death (1/d)
-KK    : 0.022  : CTL cytolysis per unit functional E (1/d)
-KC    : 0.016  : Non-cytolytic cure per unit functional E (1/d)
+KK    : 0.021875 : CTL cytolysis per unit functional E (1/d)
+KC    : 0.015909 : Non-cytolytic cure per unit functional E (1/d)
 XREF  : 0.85   : Reference exhaustion (functional E = E*(1-X)/(1-XREF))
 NXS   : 2.0    : Hill coefficient of HBsAg-driven exhaustion
 // ---- intracellular replication / virions ----
 CV    : 0.63   : Virion clearance (1/d; t1/2 1.1 d, Tsiang 1999)
 KRO   : 0.45   : Capsid rcDNA turnover (1/d)
-LAMC  : 0.0019 : cccDNA decay in non-dividing cells (1/d; t1/2 ~1 y)
+LAMC  : 0.0015893 : cccDNA decay in non-dividing cells (1/d; t1/2 ~1 y)
 CMAX  : 3      : cccDNA per-cell capacity relative to set point
 CNEW  : 0.3    : cccDNA of a newly infected cell (rel.)
 PSI   : 0.5    : cccDNA fraction lost per division
 // ---- antigens ----
 CS    : 0.099  : HBsAg clearance (1/d; t1/2 7 d)
 CE    : 0.139  : HBeAg clearance (1/d; t1/2 5 d)
-KZ0   : 0.0003 : Integrant HBsAg pool turnover (1/d)
-THZ   : 0.5    : CTL kill of integrant-bearing cells relative to infected cells
-FEC   : 2.0    : Functional effector giving half-max clearance of integrant cells
-NFE   : 3.0    : Hill coefficient of that help threshold
+KZ0   : 0.00042845 : Integrant HBsAg pool turnover (1/d)
+THZ   : 0.1837 : CTL kill of integrant-bearing cells relative to infected cells
+FEC   : 1.9971 : Functional effector giving half-max clearance of integrant cells
+NFE   : 2.8749 : Hill coefficient of that help threshold
 // ---- adaptive immunity ----
 DE    : 0.05   : Effector decay (1/d)
 EMEM  : 0.03   : Memory/baseline effector level (rel.)
-KA    : 0.10   : Antigen (I*C + WZ*Z) giving half-max expansion
-R0G   : 2.0    : Expansion gain at set point (saturable clonal expansion; >1)
-WZ    : 0.05   : Antigen weight of the integrant pool
-KS    : 300    : HBsAg giving half-max exhaustion drive (IU/mL)
+KA    : 0.099002 : Antigen (I*C + WZ*Z) giving half-max expansion
+R0G   : 2.141  : Expansion gain at set point (saturable clonal expansion; >1)
+WZ    : 0.054985 : Antigen weight of the integrant pool
+KS    : 374.61 : HBsAg giving half-max exhaustion drive (IU/mL)
 RX    : 0.02   : Exhaustion recovery (1/d)
-KAB   : 0      : Anti-HBs seroconversion gain (extra HBsAg clearance per unit FE)
-SAB   : 100    : HBsAg (IU/mL) above which free antigen still neutralises anti-HBs
+KAB   : 0.61697 : Anti-HBs seroconversion gain (extra HBsAg clearance per unit FE)
+SAB   : 106.03 : HBsAg (IU/mL) above which free antigen still neutralises anti-HBs
 // ---- ALT / fibrosis / HCC ----
 ALTN  : 22     : Normal ALT (IU/L)
-AALT  : 9000   : ALT rise per unit cytolysis rate (IU/L per 1/d)
+AALT  : 9051.3 : ALT rise per unit cytolysis rate (IU/L per 1/d)
 KALT  : 0.35   : ALT clearance (1/d; t1/2 47 h)
 KFIB  : 3.2e-4 : Fibrosis progression per unit drive (1/d)
 WVF   : 0.6    : Weight of viral replication in fibrosis drive
@@ -105,7 +105,7 @@ ETV_Q  : 170   : Intercompartmental clearance (L/d)
 ETV_VP : 900   : Peripheral volume (L)
 ETV_KE0: 1.11  : Hepatocyte ETV-TP equilibration (1/d; t1/2 15 h)
 ETV_EC : 0.012 : Effect-site EC50 (ng/mL plasma equivalent)
-ETV_EM : 4.3   : Max log10 reduction of reverse transcription
+ETV_EM: 5.2506 : Max log10 reduction of reverse transcription
 // ---- tenofovir (Kearney 2004: TDF Cmax 300 ng/mL, t1/2 17 h, TFV-DP >=60 h) ----
 TFV_KA : 24    : Absorption (1/d)
 TDF_F  : 0.113 : Systemic TFV (mg) per mg TDF (0.452 TFV fraction x F 0.25)
@@ -115,7 +115,7 @@ TFV_Q  : 600   : Intercompartmental clearance (L/d)
 TFV_VP : 260   : Peripheral volume (L)
 TFV_KE0: 0.28  : TFV-DP equilibration (1/d; t1/2 60 h)
 TFV_EC : 2.0   : Effect-site EC50 (ng/mL plasma equivalent)
-TFV_EM : 4.3   : Max log10 reduction of reverse transcription
+TFV_EM: 5.2506 : Max log10 reduction of reverse transcription
 TAF_FP : 0.136 : Systemic TFV (mg) per mg TAF (~10 % of TDF exposure at 25 mg)
 TAF_GL : 1.07  : Hepatic TFV-DP loading per mg TAF (effect-site ng/mL)
 // ---- peginterferon alfa-2a (label: steady-state trough ~16 ng/mL, P:T 1.5-2) ----
@@ -124,13 +124,13 @@ PEG_F  : 0.84  : Bioavailability
 PEG_CL : 1.10  : Clearance (L/d)
 PEG_V  : 5.5   : Volume (L)
 PEG_EC : 8.0   : EC50 (ng/mL)
-PEG_TX : 0.75  : Max inhibition of cccDNA transcription
-PEG_IM : 1.6   : Max stimulation of effector expansion
+PEG_TX: 0.73763 : Max inhibition of cccDNA transcription
+PEG_IM: 1.919  : Max stimulation of effector expansion
 PEG_DG : 0.012 : Max cccDNA degradation (1/d)
 // ---- transcript knock-down agent (GalNAc-siRNA default; ASO via overrides) ----
 KD_KA  : 3.0   : SC depot to liver (1/d)
 KD_KEL : 0.023 : Liver loss (1/d; t1/2 ~30 d)
-KD_EC  : 8.0   : Liver amount for half-max knock-down (mg)
+KD_EC : 10.679 : Liver amount for half-max knock-down (mg)
 KD_IM  : 0.995 : Max knock-down of HBV transcripts
 KD_IMM : 0.0   : Immune stimulation by the agent (fraction of PEG_IM)
 // ---- switches ----
@@ -310,9 +310,9 @@ HBSAG_LOSS    <- 0.05    # IU/mL
 ##        "eneg"   HBeAg-negative chronic hepatitis (Lai 2006 / Marcellin 2004 like)
 ##        "reveal" community cohort, mostly HBeAg-negative, mixed viral load
 chb_pop_par <- list(
-  E_MED = 0.80,  E_SD = 0.55,    # effector activity (lognormal; fitted)
-  X_EPLUS = 0.85, X_ENEG = 0.85, # exhaustion set point medians (fitted)
-  ALTN_SD = 0.40                 # spread of the non-HBV ALT floor
+  E_MED = 0.7851,  E_SD = 0.6389,    # effector activity (lognormal; fitted)
+  X_EPLUS = 0.8635, X_ENEG = 0.9608, # exhaustion set point medians (fitted)
+  ALTN_SD = 0.8552                 # spread of the non-HBV ALT floor
 )
 
 chb_vp <- function(n, pheno = c("eplus", "eneg", "reveal"), seed = 1,

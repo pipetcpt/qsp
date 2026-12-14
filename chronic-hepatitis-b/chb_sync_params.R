@@ -7,6 +7,9 @@
 setwd(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))))
 stopifnot(file.exists("chb_theta_best.rds"))
 
+## unpack() needs chb_pop_par and the model helpers
+source("chb_mrgsolve_model.R")
+
 ## unpack() lives in chb_calibrate.R; read it without running the fit
 src <- readLines("chb_calibrate.R")
 i <- grep("^th_names <- ", src)[1]; j <- grep("^th0 <- ", src)[1]
