@@ -389,6 +389,11 @@ subgraph cluster_plt {
                  label="same target-mediated trick,\none lineage over"];
     ROMI -> MPL; PLTTX -> PLTC;
     APOP -> MKPROG [arrowhead=tee, color="#cc0000"];
+    node [fillcolor="#fbd5d5"];
+    MKD    [label="Megakaryocyte-progenitor\ndamage (model state MKD,\nrecovers t½ ≈ 11 d; v1.1)"];
+    APOP -> MKD [color="#cc0000"];
+    MKD -> MEP [arrowhead=tee, color="#cc0000",
+                label="throttles platelet influx;\nsets the day 14–21 nadir"];
     PLTC -> BLEED [arrowhead=tee, color="#cc0000"];
     CARBO -> PLTDLT [style=dashed]; GEM -> PLTDLT [style=dashed];
     PLTDLT -> PLTC [style=dashed];

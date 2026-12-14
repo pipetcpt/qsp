@@ -30,148 +30,31 @@ library(tidyr)
 MOD <- mread("cin_mrgsolve_model.R")
 
 ## ---------------------------------------------------------------------------
-## Agent and regimen library (mirrors cin_mrgsolve_model.R's usage block)
+## Agent and regimen library: ONE copy, shared with the validation script.
+## (v1 kept its own agent table here, which disagreed with the model file's
+## defaults and with the reference implementation -- e.g. carboplatin's
+## platelet slope was 0.94 here, 4.42 in the model file and 6.10 in Python.)
 ## ---------------------------------------------------------------------------
-CIN_AGENTS <- list(
-  docetaxel = list(slot="A", mw=807.9, per_bsa=TRUE, tinf=1.0,
-                   CL=21.6, V1=7.4, V2=25, V3=42, Q2=45, Q3=5,
-                   slope=108.7, slopeP=0.020, slopeE=0.35,
-                   fcyc=0.90, hsc=0.55, muc=0.85, cthr=0, taxane=TRUE),
-  paclitaxel = list(slot="A", mw=853.9, per_bsa=TRUE, tinf=3.0,
-                   CL=14, V1=10, V2=30, V3=180, Q2=40, Q3=8,
-                   slope=4.468, slopeP=0.018, slopeE=0.30,
-                   fcyc=0.90, hsc=0.35, muc=0.55, cthr=0.05, taxane=TRUE),
-  doxorubicin = list(slot="B", mw=543.5, per_bsa=TRUE, tinf=0.25,
-                   CL=50, V1=12, V2=700, Q2=38,
-                   slope=25.52, slopeP=0.055, slopeE=0.55,
-                   fcyc=0.60, hsc=0.75, muc=1.00, cthr=0),
-  gemcitabine = list(slot="B", mw=263.2, per_bsa=TRUE, tinf=0.5,
-                   CL=92, V1=14, V2=6, Q2=8,
-                   slope=0.5853, slopeP=0.360, slopeE=0.60,
-                   fcyc=0.95, hsc=0.30, muc=0.35, cthr=0),
-  cyclophosphamide = list(slot="C", mw=261.1, per_bsa=FALSE, tinf=0.5,
-                   CL=5.6, V1=32, V2=18, Q2=6,
-                   slope=0.0463, slopeP=0.070, slopeE=0.60,
-                   fcyc=0.40, hsc=1.00, muc=0.55, cthr=0),
-  carboplatin = list(slot="C", mw=371.3, per_bsa=FALSE, tinf=0.5,
-                   CL=NA, V1=16, V2=8, Q2=3,
-                   slope=0.1046, slopeP=0.9375, slopeE=0.70,
-                   fcyc=0.35, hsc=0.85, muc=0.40, cthr=0, auc_dosed=TRUE),
-  etoposide = list(slot="D", mw=588.6, per_bsa=TRUE, tinf=1.0,
-                   CL=1.35, V1=8, V2=10, Q2=2.2,
-                   slope=0.1449, slopeP=0.060, slopeE=0.35,
-                   fcyc=0.92, hsc=0.40, muc=0.60, cthr=0),
-  topotecan = list(slot="A", mw=421.4, per_bsa=TRUE, tinf=0.5,
-                   CL=26, V1=17, V2=30, V3=60, Q2=18, Q3=3,
-                   slope=555.2, slopeP=0.090, slopeE=0.55,
-                   fcyc=0.95, hsc=0.55, muc=0.65, cthr=0)
-)
-
-CIN_REGIMENS <- list(
-  "Docetaxel 100 mg/m2 q3w (Vogel 2005)" = list(cycle=504, drugs=list(
-      list(agent="docetaxel", dose=100, days=0))),
-  "Docetaxel 75 mg/m2 q3w" = list(cycle=504, drugs=list(
-      list(agent="docetaxel", dose=75, days=0))),
-  "AT: doxorubicin 60 + docetaxel 75 (Green 2003)" = list(cycle=504, drugs=list(
-      list(agent="docetaxel", dose=75, days=0),
-      list(agent="doxorubicin", dose=60, days=0))),
-  "CAE: cyclo 1000 + doxo 45 + etop 100 d1-3 (Crawford 1991)" =
-    list(cycle=504, drugs=list(
-      list(agent="cyclophosphamide", dose=1000, days=0),
-      list(agent="doxorubicin", dose=45, days=0),
-      list(agent="etoposide", dose=100, days=c(0,24,48)))),
-  "TAC: docetaxel 75 + doxo 50 + cyclo 500" = list(cycle=504, drugs=list(
-      list(agent="docetaxel", dose=75, days=0),
-      list(agent="doxorubicin", dose=50, days=0),
-      list(agent="cyclophosphamide", dose=500, days=0))),
-  "AC: doxorubicin 60 + cyclophosphamide 600 q3w" = list(cycle=504, drugs=list(
-      list(agent="doxorubicin", dose=60, days=0),
-      list(agent="cyclophosphamide", dose=600, days=0))),
-  "Dose-dense AC q2w" = list(cycle=336, drugs=list(
-      list(agent="doxorubicin", dose=60, days=0),
-      list(agent="cyclophosphamide", dose=600, days=0))),
-  "EP: carboplatin AUC5 + etoposide 100 d1-3 (SCLC)" = list(cycle=504, drugs=list(
-      list(agent="carboplatin", dose=5, days=0, auc=TRUE),
-      list(agent="etoposide", dose=100, days=c(0,24,48)))),
-  "Gemcitabine 1000 d1,8 + carboplatin AUC5" = list(cycle=504, drugs=list(
-      list(agent="gemcitabine", dose=1000, days=c(0,168)),
-      list(agent="carboplatin", dose=5, days=0, auc=TRUE))),
-  "Topotecan 1.5 mg/m2 d1-5 q3w" = list(cycle=504, drugs=list(
-      list(agent="topotecan", dose=1.5, days=c(0,24,48,72,96)))),
-  "Paclitaxel 175 mg/m2 q3w (3 h)" = list(cycle=504, drugs=list(
-      list(agent="paclitaxel", dose=175, days=0))),
-  "Paclitaxel 80 mg/m2 weekly" = list(cycle=504, drugs=list(
-      list(agent="paclitaxel", dose=80, days=c(0,168,336))))
-)
-SLOT_CMT <- c(A = 1, B = 4, C = 6, D = 8)
-
-slot_params <- function(a, bsa, gfr) {
-  s <- a$slot; scl <- if (isTRUE(a$per_bsa)) bsa else 1
-  CL <- if (isTRUE(a$auc_dosed)) (gfr + 25) * 60/1000 else a$CL * scl
-  p <- list()
-  p[[paste0(s,"_CL")]] <- CL
-  p[[paste0(s,"_V1")]] <- a$V1 * scl
-  p[[paste0(s,"_V2")]] <- a$V2 * scl
-  p[[paste0(s,"_Q2")]] <- a$Q2 * scl
-  if (s == "A") { p$A_V3 <- a$V3 * scl; p$A_Q3 <- a$Q3 * scl }
-  p[[paste0(s,"_SLOPE")]]  <- a$slope
-  p[[paste0(s,"_SLOPEP")]] <- a$slopeP
-  p[[paste0(s,"_SLOPEE")]] <- a$slopeE
-  p[[paste0(s,"_FCYC")]]   <- a$fcyc
-  p[[paste0(s,"_HSC")]]    <- a$hsc
-  p[[paste0(s,"_MUC")]]    <- a$muc
-  p[[paste0(s,"_CTHR")]]   <- a$cthr
-  p
-}
+source("cin_scenarios.R")
+REG_CHOICES <- setNames(names(CIN_REGIMENS), vapply(CIN_REGIMENS, `[[`, "", "label"))
+REG_CHOICES <- REG_CHOICES[!REG_CHOICES %in% c("carbo_mono", "gem_mono")]
 
 build_run <- function(reg_name, n_cycles, bsa, wt, gfr, anc0, plt0, hb0,
                       reserve, sens, mttmult, gammult,
                       gcsf, gcsf_start, gcsf_days, tril, dex, abx, dose_mult,
                       delta = 2) {
-  reg <- CIN_REGIMENS[[reg_name]]
-  pars <- list(BSA = bsa, WT = wt, GFR = gfr, ANC0 = anc0, PLT0 = plt0,
-               HB0 = hb0, RESERVE = reserve, SENS = sens,
-               MTTMULT = mttmult, GAMMULT = gammult)
-  ev <- NULL
-  add <- function(e) ev <<- if (is.null(ev)) e else rbind(ev, e)
-  has_taxane <- FALSE
-  for (d in reg$drugs) {
-    a <- CIN_AGENTS[[d$agent]]
-    if (isTRUE(a$taxane)) has_taxane <- TRUE
-    pars <- modifyList(pars, slot_params(a, bsa, gfr))
-    dose_mg <- if (isTRUE(d$auc)) d$dose * (gfr + 25) else d$dose * bsa
-    amt <- dose_mg * 1000 / a$mw * dose_mult
-    for (ci in seq_len(n_cycles) - 1) for (dd in d$days)
-      add(data.frame(ID=1, time=ci*reg$cycle + dd, cmt=SLOT_CMT[[a$slot]],
-                     amt=amt, rate=amt/a$tinf, evid=1))
-  }
-  if (!has_taxane) pars$SENS_TAXANE <- 1
-  if (gcsf != "none") {
-    pars$GTYPE <- if (gcsf == "filgrastim") 1 else 2
-    amt <- if (gcsf == "filgrastim") 5 * wt * 1000 else 6e6
-    nd  <- if (gcsf == "filgrastim") gcsf_days else 1
-    for (ci in seq_len(n_cycles) - 1) for (k in seq_len(nd) - 1)
-      add(data.frame(ID=1, time=ci*reg$cycle + gcsf_start + 24*k, cmt=10,
-                     amt=amt, rate=0, evid=1))
-  }
-  if (tril) for (d in reg$drugs) for (ci in seq_len(n_cycles) - 1)
-    for (dd in unique(d$days))
-      add(data.frame(ID=1, time=ci*reg$cycle + dd - 0.5, cmt=14,
-                     amt=240*bsa, rate=240*bsa/0.5, evid=1))
-  if (dex) for (ci in seq_len(n_cycles) - 1) for (h in c(0,12,24,36,48))
-    add(data.frame(ID=1, time=ci*reg$cycle + h, cmt=16, amt=8, rate=0, evid=1))
-  if (abx) for (ci in seq_len(n_cycles) - 1) for (k in 0:10)
-    add(data.frame(ID=1, time=ci*reg$cycle + 120 + 24*k, cmt=17, amt=500,
-                   rate=0, evid=1))
-  ev <- ev[ev$time >= 0, ]
-  ev <- ev[order(ev$time), ]
-  end <- (n_cycles - 1) * reg$cycle + reg$cycle
-  MOD %>% param(pars) %>% data_set(ev) %>%
-    mrgsim(end = end, delta = delta, hmax = 0.25) %>% as.data.frame()
+  CIN_run(MOD, reg_name, n_cycles = n_cycles, bsa = bsa, gfr = gfr, wt = wt,
+          gcsf = gcsf, gcsf_start = gcsf_start,
+          gcsf_days = if (gcsf == "filgrastim") gcsf_days else 1,
+          trilaciclib = tril, dex = dex, abx = abx, dose_mult = dose_mult,
+          patient = list(ANC0 = anc0, PLT0 = plt0, HB0 = hb0, RESERVE = reserve,
+                         SENS = sens, MTTMULT = mttmult, GAMMULT = gammult),
+          delta = delta)
 }
 
 summarise_cycle <- function(df, cycle_h) {
-  df %>% mutate(cyc = floor(time / cycle_h) + 1) %>%
+  n_cyc <- max(1, round(max(df$time) / cycle_h))
+  df %>% mutate(cyc = pmin(floor(time / cycle_h) + 1, n_cyc)) %>%
     group_by(cyc) %>%
     summarise(`nadir ANC` = round(min(ANC), 3),
               `nadir day` = round(time[which.min(ANC)] %% cycle_h / 24, 1),
@@ -200,8 +83,7 @@ ui <- fluidPage(
   sidebarLayout(
     sidebarPanel(
       width = 3,
-      selectInput("regimen", "Regimen", names(CIN_REGIMENS),
-                  selected = names(CIN_REGIMENS)[4]),
+      selectInput("regimen", "Regimen", REG_CHOICES, selected = "CAE"),
       sliderInput("n_cycles", "Cycles", 1, 6, 1, step = 1),
       sliderInput("dose_mult", "Delivered dose (fraction of planned)",
                   0.5, 1.2, 1.0, step = 0.05),
@@ -351,7 +233,7 @@ server <- function(input, output, session) {
                    "marrow reserve at end", "tumour burden at end",
                    "delivered dose intensity"),
       value = c(round(max(df$DSN_D), 2),
-                round(1 - exp(-max(df$CUMHAZ)), 3),
+                round(max(df$P_FN), 3),
                 round(min(df$ANC), 3), round(min(df$PLT), 0),
                 round(tail(df$HB, 1), 1),
                 round(tail(df$RESERVE_N, 1), 3),
@@ -429,13 +311,15 @@ server <- function(input, output, session) {
 
   output$output_plot <- renderPlot({
     df <- sim()
-    ## marrow OUTPUT proxy: the flux leaving the storage pool
-    d <- df %>% mutate(`measured ANC` = ANC,
-                       `marrow output (storage pool)` = TR3) %>%
-      select(time, `measured ANC`, `marrow output (storage pool)`) %>%
+    ## v1 plotted the storage-pool SIZE (TR3) under the label "output"; v1.1
+    ## plots the flux leaving the marrow (MOUT), relative to baseline, next to
+    ## the measured ANC relative to baseline
+    d <- df %>% mutate(`measured ANC / baseline` = ANC / input$anc0,
+                       `marrow output flux / baseline` = MOUT_REL) %>%
+      select(time, `measured ANC / baseline`, `marrow output flux / baseline`) %>%
       pivot_longer(-time)
     ggplot(d, aes(time/24, value, colour = name)) + geom_line(linewidth = 0.9) +
-      labs(x = "days", y = "10^9/L", colour = NULL,
+      labs(x = "days", y = "relative to baseline", colour = NULL,
            subtitle = "on a growth factor the count can rise while the marrow is still empty") +
       theme_bw() + theme(legend.position = "top")
   })
@@ -546,7 +430,7 @@ server <- function(input, output, session) {
       summarise(`nadir ANC` = round(min(ANC), 3),
                 `nadir day` = round(time[which.min(ANC)]/24, 1),
                 `DSN (d)` = round(max(DSN_D), 2),
-                `P(FN)` = round(1 - exp(-max(CUMHAZ)), 3),
+                `P(FN)` = round(max(P_FN), 3),
                 `nadir plt` = round(min(PLT), 0),
                 `final Hb` = round(last(HB), 1),
                 `reserve` = round(last(RESERVE_N), 3),

@@ -30,6 +30,18 @@ pure-stdlib re-implementation of `cin_mrgsolve_model.R`. Its full 742-line
 output is committed as [`cin_numerical_report.txt`](cin_numerical_report.txt).
 Reproduce with `python3 cin_reference_impl.py`.
 
+> **Validation 2026-12-14 (v1.1) — read [`cin_validation_report.md`](cin_validation_report.md).**
+> v1's R model never parsed, and once patched it carried a different,
+> pre-calibration parameter set (P(FN) 0.9% on docetaxel 100 instead of 17%).
+> v1.1 brings the R model onto the calibrated set — it now reproduces the
+> Python A3 table (11 regimens, DSN within 0.3 d) — and fixes negative platelet
+> counts, trilaciclib PK (label CL 158 L/h; v1 had 32) and a dropped cycle-1
+> trilaciclib dose (in both R and Python), the unimplemented tumour kill and
+> the Shiny app's divergent agent table. Section 7 below is recomputed in R;
+> other sections are still the Python report, which v1.1 matches except for
+> the platelet nadirs (now from a progenitor-damage state). It hits 12 of
+> 16 clinical anchors (`cin_validation_output.txt`).
+
 ---
 
 ## Deliverables
@@ -37,9 +49,12 @@ Reproduce with `python3 cin_reference_impl.py`.
 | File | What it is |
 |------|-----------|
 | [`cin_qsp_model.dot`](cin_qsp_model.dot) · [`.svg`](cin_qsp_model.svg) · [`.png`](cin_qsp_model.png) | Mechanistic map — **227 nodes, 323 edges, 19 clusters** |
-| [`cin_mrgsolve_model.R`](cin_mrgsolve_model.R) | **53-compartment** mrgsolve model, 8 agents, 13 regimens, `mread()`-ready |
+| [`cin_mrgsolve_model.R`](cin_mrgsolve_model.R) | **54-compartment** mrgsolve model (v1.1), `mread()`-ready |
+| [`cin_scenarios.R`](cin_scenarios.R) | 8 agents, 14 regimens, event builder, 21 prebuilt scenarios (shared by the app and the validation) |
+| [`cin_validate.R`](cin_validate.R) · [`cin_validation_output.txt`](cin_validation_output.txt) · [`cin_validation_report.md`](cin_validation_report.md) | 2026-12-14 validation: steady state, PK, 16 clinical anchors, solver check, Python cross-check |
+| [`cin_shiny_test.R`](cin_shiny_test.R) · [`cin_shiny_test_output.txt`](cin_shiny_test_output.txt) | `shiny::testServer` render test of all 17 outputs |
 | [`cin_shiny_app.R`](cin_shiny_app.R) | **9-tab** dashboard, arranged so the ANC is never shown alone |
-| [`cin_references.md`](cin_references.md) | **114 references**, every PMID resolved through the PubMed API |
+| [`cin_references.md`](cin_references.md) | **116 references** (115 PubMed; all PMIDs re-checked 2026-12-14) |
 | [`cin_reference_impl.py`](cin_reference_impl.py) | Pure-stdlib reference implementation + calibration + 15 analyses |
 | [`cin_numerical_report.txt`](cin_numerical_report.txt) | Committed output — the source of every number here |
 
@@ -237,12 +252,15 @@ exactly why it moved from 40% to 20% without any change in the biology
 
 ### 7. Trilaciclib — and a prediction that corrected my expectation
 
-| regimen | cycle-dep | DSN alone | DSN + trilaciclib | DSN saved |
+*Recomputed in R v1.1 (label PK, IC50 fitted to Daniel 2021's EP arm, cycle-1 dose
+no longer dropped). The v1 table had GCb 2.64 / EP 0.50 / topotecan 0.05 / AC 0.00 d saved.*
+
+| regimen | DSN alone | DSN + trilaciclib | DSN saved | nadir ANC |
 |---|---|---|---|---|
-| GCb | 0.75 | 6.53 | 3.90 | **2.64** |
-| EP | 0.75 | 4.48 | 3.97 | 0.50 |
-| topotecan | **0.95** | 5.35 | 5.31 | **0.05** |
-| AC | 0.53 | 4.29 | 4.29 | 0.00 |
+| GCb | 6.22 | 0.00 | **6.22** | 0.243 → 1.175 |
+| EP | 4.40 | 0.00 | 4.40 (fitted: Daniel 2021 0 vs 4 d) | 0.197 → 0.529 |
+| topotecan | 5.35 | 4.99 | **0.36** | 0.099 → 0.141 |
+| AC | 4.25 | 3.65 | 0.60 | 0.215 → 0.276 |
 
 I expected the saving to rise monotonically with cell-cycle dependence. It does
 not. Topotecan has the highest cycle dependence of any regimen here and gains
@@ -256,7 +274,7 @@ while relapsed topotecan, where the drug is also used, sits outside it.
 
 Trilaciclib is also the **only** intervention here that improves the cumulative
 column: six cycles of EP end with marrow reserve 0.9958 versus 0.9934, because
-the arrest protects the cycling stem fraction. A growth factor cannot do that —
+the arrest protects the cycling stem fraction (v1.1: 0.9967 vs 0.9934). A growth factor cannot do that —
 it accelerates the pipeline downstream of the damage.
 
 ### 8. One insult, three lineages, three clocks
@@ -429,11 +447,12 @@ dot -Tpng -Gdpi=150 cin_qsp_model.dot -o cin_qsp_model.png
 ```
 
 ```r
-library(mrgsolve)
+library(mrgsolve); library(dplyr)
 mod <- mread("cin_mrgsolve_model.R")
-# agent/regimen tables and 18 prebuilt scenarios are in the usage block
-# at the foot of the model file
+source("cin_scenarios.R")           # agents, regimens, 21 scenarios
+CIN_summary(CIN_simulate_scenarios(mod))
 shiny::runApp("cin_shiny_app.R")
+# validation:  Rscript cin_validate.R ; Rscript cin_shiny_test.R
 ```
 
 ---
