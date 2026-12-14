@@ -5,7 +5,7 @@
 |------|--------|
 | Validation date | 2026-12-13 (UTC) |
 | Validated by | Claude Code (Anthropic), model `claude-opus-5-5` (Claude Opus 5.5), scheduled validation routine |
-| Toolchain | R 4.3.3 + mrgsolve 2.0.1 (compiled and run), shiny 1.8.0 `testServer`, Graphviz 2.43, Python 3 + numpy (independent RK4 transcription), PubMed E-utilities |
+| Toolchain | R 4.3.3 + mrgsolve 2.0.1 (compiled and run), shiny 1.8.0 `testServer`, headless Chromium (Playwright), Graphviz 2.43, Python 3 + numpy (independent RK4 transcription), PubMed E-utilities |
 | Model version | v1 (44 ODEs; **never ran to completion in R**) → **v1.1** (same 44 ODEs, three corrections) |
 | Verdict | **FAIL → PASS (v1.1).** **45/46 checks** pass (16 structural/code, 30 held-out; 1 recorded miss, already declared by the model). References **97/97** PMIDs verified. Shiny **120/120** outputs render over 8 input sets. Map re-rendered (196 nodes, 280 edges, 20 clusters). |
 
@@ -68,7 +68,7 @@ Full table: `cpp_calibration.csv`; console log: `cpp_validation_output.txt`.
 
 ## 5. Shiny and map
 
-- `cpp_shiny_app.R` (10 tabs) renders **120/120** outputs over 8 input sets covering both sexes, all 9 formulations, the McCune-Albright and hypothalamic-lesion phenotypes, every add-on, and non-default height/bone age. Note: `renderTable` rows are labelled in Korean, so the app must be run under a UTF-8 locale (`LANG=C.UTF-8`); under the POSIX locale `tbl_endpoints` fails with "input string 1 is invalid UTF-8". That is an environment requirement, not an app bug.
+- `cpp_shiny_app.R` (10 tabs) renders **120/120** outputs over 8 input sets covering both sexes, all 9 formulations, the McCune-Albright and hypothalamic-lesion phenotypes, every add-on, and non-default height/bone age. Note: `renderTable` rows are labelled in Korean, so the app must be run under a UTF-8 locale (`LANG=C.UTF-8`); under the POSIX locale `tbl_endpoints` fails with "input string 1 is invalid UTF-8". That is an environment requirement, not an app bug. In headless Chromium all **10 tabs** opened with **0 visible output errors** and no page errors (the only console entry is a 404 for the favicon).
 - `cpp_qsp_model.dot` needed only one correction (the histrelin node now says the implant is replaced and explanted). Re-rendered to SVG and 150 dpi PNG.
 
 ## 6. Limitations
