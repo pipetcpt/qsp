@@ -73,6 +73,8 @@ CS    : 0.099  : HBsAg clearance (1/d; t1/2 7 d)
 CE    : 0.139  : HBeAg clearance (1/d; t1/2 5 d)
 KZ0   : 0.0003 : Integrant HBsAg pool turnover (1/d)
 THZ   : 0.5    : CTL kill of integrant-bearing cells relative to infected cells
+FEC   : 2.0    : Functional effector giving half-max clearance of integrant cells
+NFE   : 3.0    : Hill coefficient of that help threshold
 // ---- adaptive immunity ----
 DE    : 0.05   : Effector decay (1/d)
 EMEM  : 0.03   : Memory/baseline effector level (rel.)
@@ -185,7 +187,11 @@ double ABC0 = KAB*FE0*SAB/(S0 + SAB);         // anti-HBs activity at set point
 double CSE0 = CS*(1.0 + ABC0);
 double AC   = INFD*(1.0-FZ)*CSE0*S0/(I0 + 1e-300);
 double AZ   = INFD*FZ*CSE0*S0;
-double PHIZ = INFD*(KZ0 + THZ*KK*FE0)/(BETA*V0*HS + 1e-300);
+// Clearance of integrant-bearing hepatocytes needs recovered T-cell help, so it
+// is a threshold function of the functional effector level. This makes HBsAg
+// loss all-or-none, as it is clinically (Hadziyannis 2012, Yuen 2022).
+double ZK0  = KZ0 + THZ*KK*FE0*pow(FE0, NFE)/(pow(FE0, NFE) + pow(FEC, NFE));
+double PHIZ = INFD*ZK0/(BETA*V0*HS + 1e-300);
 double AE   = INFD*CE*EA0/(I0 + 1e-300);
 double FS0  = pow(S0, NXS)/(pow(S0, NXS) + pow(KS, NXS));
 double KX   = INFD*RX*X0/(FS0*(1.0-X0) + 1e-300);
@@ -254,7 +260,8 @@ dxdt_V   = PV*I*R - CV*V;
 // clearance then accelerates HBsAg disappearance.
 double ABC  = KAB*FE*SAB/(S + SAB);
 dxdt_S   = (AC*I*C*(1.0-TX) + AZ*Z)*(1.0-KDF) - CS*(1.0 + ABC)*S;
-dxdt_Z   = PHIZ*NEWI - (KZ0 + THZ*KK*FE)*Z;
+double ZKILL = KZ0 + THZ*KK*FE*pow(FE, NFE)/(pow(FE, NFE) + pow(FEC, NFE));
+dxdt_Z   = PHIZ*NEWI - ZKILL*Z;
 dxdt_EAG = AE*I*C*(1.0-TX)*(1.0-KDF) - CE*EAG;
 
 // ---------- adaptive immunity ----------
