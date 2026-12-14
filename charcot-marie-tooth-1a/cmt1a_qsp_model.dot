@@ -193,6 +193,9 @@ digraph CMT1A_QSP {
     XBP1       [label = "IRE1 / XBP1s\nadaptive UPR branch"];
     TransBlock [label = "Global translation attenuation\nmyelin protein synthesis falls with it"];
     Chaperone  [label = "HSP70 / HSP90 / small HSPs\nfolding capacity"];
+    Cliff      [label = "VALIDATION 2026-12-14: the ODE model places CMT1A on a cliff\nmRNA 1.45x -> CMTNS 8, 1.55x -> 27 at age 40.\nKatona 2009 found PMP22 mRNA/protein highly variable\nand NOT correlated with CMTNS: this steepness is contradicted",
+                shape = note, fillcolor = "#fde2c8", color = "#c0392b", fontcolor = "#7a1f12"];
+    Aggreg -> Cliff [style = dashed, arrowhead = none, color = "#c0392b"];
 
     Translate -> Fold_ok; Translate -> Fold_bad;
     Fold_bad -> Calnexin; Fold_bad -> ERAD -> Proteas;
@@ -616,14 +619,15 @@ digraph CMT1A_QSP {
     SOR_pk     [label = "Sorbitol PK\nosmotic, poorly absorbed"];
     Synergy    [label = "Claimed multi-target synergy\non PMP22 transcription (P1 promoter)"];
     PXT_effect [label = "PMP22 mRNA reduction\n~15-25% in preclinical models"];
-    PLEO       [label = "PLEO-CMT phase 3\nONLS -0.37 vs placebo at high dose;\n1.5x arm stopped (sorbitol crystallisation)", fillcolor = "#f0bcd4"];
+    PLEO       [label = "PLEO-CMT phase 3 (6/0.70/210 mg bid)\nONLS -0.37 vs placebo at high dose;\nHD arm stopped early (crystal formation)\nmodel v1.1: -0.08 (under-predicts ~4.8x)", fillcolor = "#f0bcd4"];
     PREMIER    [label = "PREMIER phase 3 (2024)\nFAILED primary endpoint", fillcolor = "#e5a1c2"];
-    Formul     [label = "Formulation instability\nthe 1.5x arm lost mid-trial", fillcolor = "#e5a1c2"];
+    CHINA3     [label = "China phase 3 (Liu 2026)\nONLS -0.249 vs placebo at 15 mo", fillcolor = "#f0bcd4"];
+    Formul     [label = "Formulation instability\nthe high-dose arm lost mid-trial", fillcolor = "#e5a1c2"];
 
     BAC_dose -> BAC_pk; NTX_dose -> NTX_pk; SOR_dose -> SOR_pk;
     BAC_pk -> Synergy; NTX_pk -> Synergy; SOR_pk -> Synergy;
     Synergy -> PXT_effect; PXT_effect -> PMP22mRNA [arrowhead = tee];
-    PXT_effect -> PLEO; PLEO -> PREMIER; Formul -> PLEO;
+    PXT_effect -> PLEO; PLEO -> PREMIER; PLEO -> CHINA3; Formul -> PLEO;
   }
 
   /* ================================================================
@@ -635,7 +639,7 @@ digraph CMT1A_QSP {
     node [fillcolor = "#fadeeb", color = "#b8477e"];
 
     AA_dose    [label = "Oral ascorbic acid\n1.0 / 1.5 / 3.0 / 4.0 g per day in trials"];
-    SVCT1gut   [label = "SVCT1 intestinal transporter\nSATURATES: F falls from ~0.9 to ~0.16",
+    SVCT1gut   [label = "SVCT1 intestinal transporter\nSATURATES: F ~0.95 at 200 mg, 0.49 at 1250 mg per dose\n(Levine 1996; implemented in v1.1)",
                 shape = box, style = "filled,bold", fillcolor = "#f0bcd4"];
     AA_plasma  [label = "PLASMA ASCORBATE\nPLATEAUS near 70-80 uM regardless of dose",
                 shape = box, style = "filled,bold", fillcolor = "#f0bcd4"];
@@ -754,7 +758,7 @@ digraph CMT1A_QSP {
                 shape = box, style = "filled,bold", fillcolor = "#c6d9f1"];
     PregWorse  [label = "Documented worsening in ~1/3 of pregnancies\noften incomplete recovery"];
     Growth     [label = "Childhood growth\naxons lengthen faster than they can be supplied"];
-    Ageing     [label = "Ageing: baseline motor unit attrition\nadds to the disease slope after 60"];
+    Ageing     [label = "Ageing: baseline motor unit attrition\nrate ~ (age/70)^4 (v1.1), adds to the\ndisease slope after 60"];
     Diabetes   [label = "Comorbid diabetes / CIDP overlap\nsuperimposed second hit"];
     Immob      [label = "Immobilisation / illness\nreserve loss not recovered"];
     B6         [label = "Pyridoxine excess, alcohol, B12 deficiency\nadditive axonal insults"];

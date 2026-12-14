@@ -242,6 +242,30 @@ not added as a warning.*
 
 ---
 
+## 16. Calibration and test anchors added in validation v1.1 (2026-12-14)
+
+*Added when the model was re-validated. Each was fetched from PubMed
+E-utilities (title, first author, year checked) and is used in
+`cmt1a_validation()` or in a corrected parameter.*
+
+153. Katona I, 2009, *Brain* — PMP22 expression in dermal nerve myelin from patients with CMT1A. [PMID 19447823](https://pubmed.ncbi.nlm.nih.gov/19447823/)
+154. Fridman V, 2020, *Neurology* — A longitudinal study of CMT1A using Rasch analysis based CMT neuropathy and examination scores. [PMID 32047073](https://pubmed.ncbi.nlm.nih.gov/32047073/)
+155. Sandelius Å, 2018, *Neurology* — Plasma neurofilament light chain concentration in the inherited peripheral neuropathies. [PMID 29321234](https://pubmed.ncbi.nlm.nih.gov/29321234/)
+156. Graf WD, 1996, *Cancer* — Severe vincristine neuropathy in Charcot-Marie-Tooth disease type 1A. [PMID 8608515](https://pubmed.ncbi.nlm.nih.gov/8608515/)
+157. Mouton P, 1999, *Neurology* — Spectrum of clinical and electrophysiologic features in HNPP patients with the 17p11.2 deletion. [PMID 10227632](https://pubmed.ncbi.nlm.nih.gov/10227632/)
+158. Wuis EW, 1989, *Eur J Clin Pharmacol* — Plasma and urinary excretion kinetics of oral baclofen in healthy subjects. [PMID 2792173](https://pubmed.ncbi.nlm.nih.gov/2792173/)
+159. Liu X, 2026, *iScience* — A phase III clinical trial of PXT3003 in Chinese patients with Charcot-Marie-Tooth disease type 1A. [PMID 42699772](https://pubmed.ncbi.nlm.nih.gov/42699772/)
+
+| Ref | How it is used in v1.1 |
+|---|---|
+| 153 | PMP22 mRNA and protein highly variable in CMT1A and **not** correlated with CMTNS (anchor A21; contradicts the model's steep dosage-severity relation). |
+| 154 | CMTES-R +0.59 over 2 years, n = 321 (anchor A03). |
+| 155 | NfL CMT median 26.0 vs control 14.6 pg/mL (anchors A07, A08). |
+| 156 | Duplication carriers developed rapid, severe neuropathy after initial vincristine doses (anchor A20). |
+| 157 | 14/99 deletion carriers asymptomatic; NCV normal or moderately reduced (anchors A11, A12; PPHAZ coefficient). |
+| 158 | t½ 6.8 h, renal CL = CrCl (CL_BAC, V_BAC). |
+| 159 | ONLS −0.249 vs placebo at 15 months (anchor A18). |
+
 ## Claims in the model with NO verified source
 
 These are honest gaps. Each is used in the model and each is flagged as an

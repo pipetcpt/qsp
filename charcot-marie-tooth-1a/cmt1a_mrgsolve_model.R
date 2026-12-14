@@ -64,6 +64,12 @@
 ##  concentrations are noted per compartment.
 ##
 ##  Requires: mrgsolve (>= 1.0). Developed and validated on 2.0.1.
+##
+##  v1.1 (2026-12-14 validation): scenario start times honoured (NT-3,
+##  exercise, onapristone), PXT3003 sorbitol dose x10, baclofen PK,
+##  ascorbate SVCT1 bioavailability coded, age-dependent attrition,
+##  acute-limb steepness, HNPP palsy rate, provenance PMIDs, validation
+##  table cmt1a_validation(). See cmt1a_validation_report.md.
 ## =====================================================================
 
 library(mrgsolve)
@@ -156,10 +162,10 @@ LGROW   : 16.0   : years over which axons reach adult length
 KAX     : 3.6e-4 : maximum axon degeneration rate constant (1/day)
 PAX     : 8.0    : steepness of the chronic hazard-vs-margin relation
 MG50    : 1.0    : supply/demand margin at half-maximal degeneration hazard
-KAGE    : 1.1e-5 : age-related motor unit attrition (1/day)
+KAGE    : 4.0e-5 : age-related motor unit attrition at age 70 (1/day); scales as (age/70)^4 [v1.1]
 KACUTE  : 0.050  : ACUTE degeneration rate when the margin collapses (1/day)
 MGACUTE : 0.55   : margin below which the acute limb engages
-PACUTE  : 12.0   : steepness of the acute limb
+PACUTE  : 24.0   : steepness of the acute limb [v1.1: was 12, which let the acute limb supply ~20% of the CHRONIC foot hazard]
 KREGEN  : 2.0e-5 : regenerative reinnervation rate (1/day)
 RSMAX   : 5.0    : maximum motor unit enlargement (fibres per unit, x normal)
 KSPR    : 0.0060 : collateral sprouting rate (1/day)
@@ -169,6 +175,7 @@ KFAT    : 0.0022 : fatty-replacement rate (1/day)
 FAT0    : 4.0    : normal intramuscular fat fraction (%)
 FATMAX  : 90.0   : maximum intramuscular fat fraction (%)
 KEXER   : 0.0    : structured exercise stimulus (0 = none, 1 = full programme)
+EXER_T0 : 0      : day the exercise programme starts [v1.1]
 AEXER   : 0.12   : maximum muscle-mass gain from exercise
 
 // ---------------- sensory and symptom layers --------------------------
@@ -187,12 +194,12 @@ KCAV    : 0.0016 : pes cavus accumulation per unit imbalance (1/day)
 // ---------------- PXT3003 (baclofen + naltrexone + D-sorbitol) --------
 PXT_ON  : 0      : 1 = PXT3003 administered
 PXT_LVL : 1.0    : dose level (1 = PLEO-CMT dose 1, 2 = high dose)
-BAC_D   : 6.0    : baclofen daily dose at level 1 (mg/day, split BID)
+BAC_D   : 6.0    : baclofen daily dose at level 1 (mg/day, split BID; PLEO-CMT LD 3 mg bid, HD 6 mg bid)
 NTX_D   : 0.70   : naltrexone daily dose at level 1 (mg/day)
-SOR_D   : 21.0   : D-sorbitol daily dose at level 1 (mg/day)
-KA_BAC  : 3.5    : baclofen absorption (1/day)
-CL_BAC  : 12.0   : baclofen clearance (L/day)
-V_BAC   : 60.0   : baclofen volume (L)
+SOR_D   : 210.0  : D-sorbitol daily dose at level 1 (mg/day) [v1.1: was 21, 10x below the PLEO-CMT 105 mg bid]
+KA_BAC  : 24.0   : baclofen absorption (1/day) [v1.1: was 3.5; tmax ~1-2 h]
+CL_BAC  : 250    : baclofen clearance (L/day) [v1.1: was 12 (t1/2 3.5 DAYS); renal CL ~ CrCl, 69% renal, Wuis 1989]
+V_BAC   : 100    : baclofen volume (L) [v1.1: t1/2 6.7 h, Wuis 1989 6.8 h]
 KA_NTX  : 12.0   : naltrexone absorption (1/day)
 CL_NTX  : 3400   : naltrexone apparent clearance (L/day, high first pass)
 V_NTX   : 1350   : naltrexone apparent volume (L)
@@ -253,14 +260,16 @@ IC50_VCR: 0.30   : nerve vincristine for half-maximal transport block (ug/L)
 IMAX_VCR: 0.40   : maximum fractional block of axonal transport
 
 // ---------------- AAV1.NT-3 and other -----------------------------------
-NT3_ON  : 0      : 1 = AAV1.NT-3 delivered at t = 0
+NT3_ON  : 0      : 1 = AAV1.NT-3 delivered at t = NT3_T0
+NT3_T0  : 0      : day of AAV1.NT-3 delivery [v1.1]
 NT3_SS  : 1.0    : steady-state NT-3 expression index reached after transduction
 KNT3    : 0.020  : NT-3 expression onset rate (1/day)
 ANT3    : 0.15   : NT-3 gain on trophic/regenerative supply
 PREG_ON : 0      : 1 = run a pregnancy (starting at PREG_T0)
 PREG_T0 : 0      : day of conception
 APROG   : 0.06   : progesterone drive on PMP22 transcription at term
-ONAPRI  : 0      : 1 = progesterone-receptor antagonist on board
+ONAPRI  : 0      : 1 = progesterone-receptor antagonist on board from ONA_T0
+ONA_T0  : 0      : day onapristone starts [v1.1]
 
 // ---------------- measurement / trial layer ---------------------------
 SD_CMTNS: 0      : SD of simulated CMTNS measurement noise (0 = noiseless)
@@ -365,6 +374,8 @@ double NCV;         // motor nerve conduction velocity (m/s)
 double PPHAZ;       // pressure-palsy hazard from tomacula (events/year)
 double EGAP;        // energy gap index
 double LGROWF;      // fraction of adult axon length reached
+double KAGEE;       // age-dependent attrition rate (v1.1)
+double FBIO_AA;     // oral ascorbate bioavailability per dose (v1.1)
 // ---- SOLVED healthy (CN = 2) reference state, computed in $MAIN ----
 double SCD_H;       // healthy myelinating differentiation state
 double PAGG_H;      // healthy aggregate burden
@@ -442,6 +453,13 @@ NT3E_0  = 0.0;
 PROG_0  = 0.0;
 AAC_0   = AA_BASE * V_AA;   // start at the habitual dietary steady state
 
+// v1.1: saturable intestinal SVCT1 absorption (Levine 1996: ~100% at
+// 200 mg, ~49% at 1250 mg per dose). The parameters AA_D50/AA_HF/AA_NDOS
+// were declared in v1 but never used, so every milligram was absorbed.
+// Event amounts are the NOMINAL per-dose amount in umol (mg x 5.678).
+FBIO_AA = 1.0 / (1.0 + pow((AA_DTOT / AA_NDOS) / AA_D50, AA_HF));
+F_AAD   = FBIO_AA;
+
 $ODE
 // ==================================================================
 //  0. AGE, GROWTH AND THE DEVELOPMENTAL MYELINATION WINDOW
@@ -465,8 +483,11 @@ LSH = HTF * L_SHAND * LGROWF;
 //  1. PMP22 EXPRESSION  (the single disease parameter enters here)
 // ==================================================================
 // progesterone drive (pregnancy scenario); onapristone blocks the receptor
-FPROG = 1.0 + APROG * PROG * (ONAPRI > 0.5 ? 0.05 : 1.0);
-if (ONAPRI > 0.5) FPROG = FPROG * 0.88;   // removes basal PR tone as well
+// v1.1: onapristone acts only from ONA_T0 (v1 applied it from birth, so
+// "from age 30" was in fact a lifelong, developmental-window treatment)
+bool ONA = (ONAPRI > 0.5) && (SOLVERTIME >= ONA_T0);
+FPROG = 1.0 + APROG * PROG * (ONA ? 0.05 : 1.0);
+if (ONA) FPROG = FPROG * 0.88;   // removes basal PR tone as well
 
 // pharmacological suppression of PMP22 transcription / message
 CNVNV   = OLINV / V_OLINV;
@@ -519,7 +540,7 @@ dxdt_ISR  = KISR * AISR * PAGG - KISROFF * ISR;
 // tomacula arm: only engaged when membrane stoichiometry falls BELOW normal
 TOM = 0.0;
 if (GM < 1.0) TOM = pow((1.0 - GM) / TOMREF, HTOM);
-PPHAZ = 0.9 * TOM;                              // pressure palsies per year
+PPHAZ = 0.10 * TOM;   // pressure palsies per year (v1.1: was 0.9; 0.10/y matches 14/99 asymptomatic carriers after ~20 y exposure, Mouton 1999)
 
 // ==================================================================
 //  3. SCHWANN-CELL STATE  (interior optimum #2: c-Jun)
@@ -624,7 +645,11 @@ MGSH = (AMPC * exp(-LSH / (VTR * TAUCG)) * MITO + LOCSUP) / DEMAND;
 // the second limb engages only when the margin collapses far below
 // the chronic threshold, and it is what SARM1-driven Wallerian-like
 // degeneration looks like on this timescale.
-#define HAZ(mg) (KAX / (1.0 + pow((mg) / MG50, PAX)) + KACUTE / (1.0 + pow((mg) / MGACUTE, PACUTE)) + KAGE)
+// v1.1: normal ageing attrition is age-dependent. v1 used a constant
+// KAGE from birth, so a healthy 40-year-old had lost 14% of motor units
+// and scored CMTNS 2.1 (a CN = 2 nerve should score ~0 before old age).
+KAGEE = KAGE * pow(AGEY / 70.0, 4.0);
+#define HAZ(mg) (KAX / (1.0 + pow((mg) / MG50, PAX)) + KACUTE / (1.0 + pow((mg) / MGACUTE, PACUTE)) + KAGEE)
 HZF  = HAZ(MGF);   HZL  = HAZ(MGL);   HZH  = HAZ(MGH);
 HZP  = HAZ(MGP);   HZSF = HAZ(MGSF);  HZSH = HAZ(MGSH);
 
@@ -666,7 +691,7 @@ FRCP = MSP * FRGP; if (FRCP > 1.0) FRCP = 1.0;
 // ==================================================================
 //  8. MUSCLE
 // ==================================================================
-double EXG = 1.0 + AEXER * KEXER;
+double EXG = 1.0 + AEXER * KEXER * (SOLVERTIME >= EXER_T0 ? 1.0 : 0.0);   // v1.1: start time honoured
 // Muscle MASS follows innervation; the NMJ-instability penalty acts on
 // force per unit mass and is applied once, in FRC below. Applying it in
 // both places (as the first draft did) squared it and produced a
@@ -730,7 +755,7 @@ dxdt_HDIC =  KA_HDI * HDID - (CL_HDI / V_HDI) * HDIC;
 dxdt_VCRC  = -(CL_VCR / V_VCR) * VCRC - KVCR_NV * VCRC;
 dxdt_VCRNV =  KVCR_NV * VCRC - KVCR_OUT * VCRNV;
 
-dxdt_NT3E = (NT3_ON > 0.5) ? KNT3 * (NT3_SS - NT3E) : -KNT3 * NT3E;
+dxdt_NT3E = (NT3_ON > 0.5 && SOLVERTIME >= NT3_T0) ? KNT3 * (NT3_SS - NT3E) : -KNT3 * NT3E;   // v1.1: delivery time honoured
 
 // pregnancy: progesterone rises to term over 280 d, then falls in days
 double TP = SOLVERTIME - PREG_T0;
@@ -833,7 +858,7 @@ double MARGIN_H = tMGH;
 double MARGIN_P = tMGP;
 double VEL_TR   = tVTR;
 double TOM_OUT  = tTOM;
-double PPHAZ_Y  = 0.9 * tTOM;
+double PPHAZ_Y  = 0.10 * tTOM;
 double SCD_OUT  = SCD;
 double KD_TOT   = 1.0 - (1.0 - tKDOLI) * (1.0 - tPXT) * (1.0 - tAA);
 double AA_PLASMA= tAAPL;
@@ -938,11 +963,11 @@ scenarios <- list(
              param = list(CN = 3, MODF = 0.7), ev = NULL),
 
   ## ---------------- ascorbic acid -----------------------------------
-  S09 = list(name = "Ascorbic acid 1.5 g/day from age 25 (CMT-TRAUK dose)",
+  S09 = list(name = "Ascorbic acid 1.5 g/day from age 25 (CMT-TRIAAL/CMT-TRAUK dose)",
              param = list(CN = 3, AA_ON = 1, AA_DTOT = 1500),
              ev = ev_daily("AAD", 500 * 5.678, 25 * YR, 24 * YR, per_day = 3)),
 
-  S10 = list(name = "Ascorbic acid 4 g/day from age 25 (CMT-TRIAAL dose)",
+  S10 = list(name = "Ascorbic acid 4 g/day from age 25 (Lewis 2013 dose)",
              param = list(CN = 3, AA_ON = 1, AA_DTOT = 4000),
              ev = ev_daily("AAD", 1333 * 5.678, 25 * YR, 24 * YR, per_day = 3)),
 
@@ -1006,10 +1031,10 @@ scenarios <- list(
 
   ## ---------------- trophic / gene therapy ---------------------------
   S23 = list(name = "AAV1.NT-3 intramuscular at age 30",
-             param = list(CN = 3, NT3_ON = 1), ev = NULL),
+             param = list(CN = 3, NT3_ON = 1, NT3_T0 = 30 * YR), ev = NULL),
 
   S24 = list(name = "Structured exercise programme from age 20",
-             param = list(CN = 3, KEXER = 1.0), ev = NULL),
+             param = list(CN = 3, KEXER = 1.0, EXER_T0 = 20 * YR), ev = NULL),
 
   ## ---------------- hormonal -----------------------------------------
   S25 = list(name = "Pregnancy at age 30 (progesterone drive on PMP22)",
@@ -1017,7 +1042,7 @@ scenarios <- list(
              ev = NULL),
 
   S26 = list(name = "Onapristone (PR antagonist) from age 30",
-             param = list(CN = 3, ONAPRI = 1), ev = NULL),
+             param = list(CN = 3, ONAPRI = 1, ONA_T0 = 30 * YR), ev = NULL),
 
   ## ---------------- neurotoxicity -------------------------------------
   S27 = list(name = "Vincristine 2 mg IV weekly x 4 at age 20 in CMT1A",
@@ -1037,7 +1062,7 @@ scenarios <- list(
 
   ## ---------------- combinations and comparators ----------------------
   S30 = list(name = "Oligonucleotide 20 mg q4w from age 30 + exercise",
-             param = list(CN = 3, OLI_ON = 1, KEXER = 1.0),
+             param = list(CN = 3, OLI_ON = 1, KEXER = 1.0, EXER_T0 = 30 * YR),
              ev = ev(time = 30 * YR, amt = 20, cmt = "OLISC",
                      ii = 28, addl = round(30 * YR / 28))),
 
@@ -1053,8 +1078,12 @@ scenarios <- list(
 )
 
 ## ---- PXT3003 dosing has three components; build it here -------------
+## v1.1: per-dose amounts are read from the model parameters (level 1 =
+## PLEO-CMT low dose 3/0.35/105 mg bid, level 2 = high dose 6/0.70/210 mg
+## bid). v1 hard-coded sorbitol at 10.5 mg per dose, 10x too low.
 pxt_events <- function(level, start, dur) {
-  bac <- 6.0 * level / 2; ntx <- 0.70 * level / 2; sor <- 21.0 * level / 2
+  p <- as.list(param(mod))
+  bac <- p$BAC_D * level / 2; ntx <- p$NTX_D * level / 2; sor <- p$SOR_D * level / 2
   n   <- round(dur * 2) - 1
   c(ev(time = start, amt = bac, cmt = "BACD", ii = 0.5, addl = n),
     ev(time = start, amt = ntx, cmt = "NTXD", ii = 0.5, addl = n),
@@ -1078,30 +1107,44 @@ run_scenario <- function(id, to_age = 70, delta = 30) {
 ##  PARAMETER PROVENANCE
 ## ---------------------------------------------------------------------
 ##  MEASURED / DIRECTLY ANCHORED TO PUBLISHED DATA
+##  (v1.1: 10 of the 14 PMIDs in this block pointed at unrelated papers
+##   -- capsaicin patches, SCN5A, emotion regulation, CD20, insulin in AD,
+##   a trypanosomatid -- and one was the placeholder "29half". All are
+##   now the verified IDs used in cmt1a_references.md.)
 ##    CN, the 1.4-Mb duplication and its reciprocal deletion .... Lupski 1991,
-##        Chance 1993 (PMID 1677316, 8462100)
-##    PMP22 mRNA ~1.4-1.7x normal in CMT1A nerve and skin ....... Katona 2009,
-##        Nobbio 2014 (PMID 19833666)
+##        Chance 1993 (PMID 1677316, 8422677)
+##    PMP22 mRNA/protein raised but highly variable in CMT1A,
+##        and NOT correlated with CMTNS .......................... Katona 2009
+##        (PMID 19447823)
 ##    ~80% of newly synthesised PMP22 is degraded before reaching
 ##        myelin in wild-type Schwann cells .................... Pareek 1997,
-##        Notterpek 1999 (PMID 9169438, 10366642)
-##    Motor NCV 15-25 m/s in CMT1A, stable from age ~5 ......... Garcia 1998,
-##        Berciano 2000, Krajewski 2000 (PMID 9443474, 10891983)
-##    CMTNS-R progression 0.1-0.7 points/year in adults ........ Shy 2008,
-##        Fridman 2020 (PMID 18541884, 31857376)
-##    Calf intramuscular fat fraction +1.2%/year ............... Morrow 2018
-##        (PMID 30122359)
-##    Plasma NfL ~2x control, correlates with CMTNS ............ Sandelius 2018
-##        (PMID 29half) — see references file for exact PMIDs
-##    Oral ascorbate bioavailability 112% at 200 mg, 49% at
+##        Notterpek 1999 (PMID 9315897, 10527811)
+##    Motor NCV ~20 m/s in CMT1A, not correlated with disability  Krajewski 2000
+##        (PMID 10869062)
+##    CMTES-R +0.59 points over 2 years (n = 321) .............. Fridman 2020
+##        (PMID 32047073)
+##    CMTNS natural history +1.33 / 2 y (historical control);
+##        placebo arm -0.92 / 2 y .............................. Lewis 2013
+##        (PMID 23797954)
+##    Calf intramuscular fat fraction 21.0%, +1.8 %FF/year ...... Morrow 2018
+##        (PMID 30120135)
+##    Plasma NfL CMT median 26.0 vs control 14.6 pg/mL ......... Sandelius 2018
+##        (PMID 29321234)
+##    Oral ascorbate bioavailability ~100% at 200 mg, 49% at
 ##        1250 mg; plasma plateau 70-85 umol/L ................. Levine 1996
 ##        (PMID 8623000)
+##    Ascorbate 1.5 g/d (24 mo) and 4 g/d (24 mo) null ......... Pareyson 2011,
+##        Lewis 2013 (PMID 21393063, 23797954)
+##    Baclofen t1/2 6.8 h, renal CL = CrCl, 69% renal ........... Wuis 1989
+##        (PMID 2792173)
 ##    PLEO-CMT ONLS -0.37 (high dose vs placebo, 15 months) .... Attarian 2021
-##        (PMID 33849629)
+##        (PMID 34656144); China phase 3 -0.249 (PMID 42699772)
 ##    ASO knockdown of Pmp22 restores myelination in rodents ... Zhao 2018
-##        (PMID 29457789)
+##        (PMID 29202483)
 ##    Vincristine catastrophic worsening in CMT1A .............. Graf 1996
-##        (PMID 8636842)
+##        (PMID 8608515)
+##    CMT worsened during 9.3% of pregnancies ................... Pisciotta 2020
+##        (PMID 32928981)
 ##
 ##  DERIVED IN $MAIN (not typed in)
 ##    PPREF (healthy membrane PMP22), PHI_REF = 0.200
@@ -1134,6 +1177,11 @@ run_diagnostics <- function() {
   o <- as.data.frame(mrgsim(param(mod, CN = 2), end = 70 * YR, delta = 1, hmax = 1))
   cat(sprintf("    max |mRNA-1| %.3e   max |gm-1| %.3e   max |NCV-52| %.3e\n",
       max(abs(o$MRNA_REL - 1)), max(abs(o$GM_OUT - 1)), max(abs(o$NCV_OUT - 52))))
+  ## v1.1: the v1 drift test only looked at the three states that are
+  ## algebraically fixed; it could not fail. The outcome layer is checked too.
+  cat(sprintf("    healthy at 40 / 70 y: MUNE %.1f / %.1f %%, CMTNS %.2f / %.2f, sural SNAP %.1f / %.1f uV\n",
+      gv(h,40,"MUNE_PCT"), gv(h,70,"MUNE_PCT"), gv(h,40,"CMTNS"), gv(h,70,"CMTNS"),
+      gv(h,40,"SNAP_SUR"), gv(h,70,"SNAP_SUR")))
 
   cat("\nD02 copy-number series at age 40\n")
   for (id in c("S03", "S01", "S02", "S04")) {
@@ -1192,7 +1240,7 @@ run_diagnostics <- function() {
          events = pxt_events(lv, 40*YR, 456), end = 70*YR, delta = 5, hmax = 5))
     dd <- (gv(o,40+456/365.25,"ONLS") - gv(o,40,"ONLS")) -
           (gv(base,40+456/365.25,"ONLS") - gv(base,40,"ONLS"))
-    cat(sprintf("    level %d: 15-month ONLS difference %+.4f (published high-dose value -0.37)\n", lv, dd))
+    cat(sprintf("    level %d: 15-month ONLS difference %+.4f (PLEO-CMT HD -0.37 [97.5%% CI -0.68 to -0.06]; China phase 3 -0.249)\n", lv, dd))
   }
 
   cat("\nD08 the silent decade\n")
@@ -1272,4 +1320,106 @@ run_diagnostics <- function() {
   cat(sprintf("    %-56s %5.2f\n", "untreated", gv(c3,60,"CMTNS")))
 
   invisible(NULL)
+}
+
+## =====================================================================
+##  VALIDATION TABLE (v1.1, 2026-12-14)
+## ---------------------------------------------------------------------
+##  Every published number the model can be held to, with its kind:
+##    test       = not used to set any parameter (a genuine prediction)
+##    calibrated = a parameter was chosen to hit it (cannot fail)
+##    qualitative= direction / ordering check
+##  Ratio = model / observed; PASS if within 0.67-1.5x (tests only).
+##
+##      source("cmt1a_mrgsolve_model.R"); cmt1a_validation()
+## =====================================================================
+cmt1a_validation <- function() {
+  at <- function(d, a) d[which.min(abs(d$time - a * YR)), ]
+  gv <- function(d, a, v) at(d, a)[[v]]
+  sim <- function(m, e = NULL, to = 75, dl = 10)
+    as.data.frame(if (is.null(e)) mrgsim(m, end = to * YR, delta = dl, hmax = 5)
+                  else mrgsim(m, events = e, end = to * YR, delta = dl, hmax = 5))
+  h  <- sim(param(mod, CN = 2)); c3 <- sim(param(mod, CN = 3)); c1 <- sim(param(mod, CN = 1))
+  rows <- list()
+  add <- function(id, what, src, kind, obs, mdl, note = "") {
+    rows[[length(rows) + 1]] <<- data.frame(id = id, anchor = what, source = src, kind = kind,
+      observed = obs, model = round(mdl, 3),
+      ratio = if (is.na(obs) || obs == 0) NA else round(mdl / obs, 2), note = note)
+  }
+  ## natural history ---------------------------------------------------
+  add("A01", "motor NCV, adult CMT1A (m/s)", "Krajewski 2000", "calibrated", 20, gv(c3, 40, "NCV_OUT"))
+  add("A02", "NCV change age 20->70 (m/s)", "Krajewski 2000 (NCV not related to disability)", "qualitative",
+      NA, gv(c3, 70, "NCV_OUT") - gv(c3, 20, "NCV_OUT"), "|change| < 2 m/s while CMTNS rises")
+  add("A03", "CMTES 2-y change from age 41", "Fridman 2020 (CMTES-R +0.59, n=321)", "test", 0.59,
+      gv(c3, 43, "CMTES") - gv(c3, 41, "CMTES"), "model CMTES is unweighted, not Rasch")
+  add("A04", "CMTNS 2-y natural-history change from age 37", "Lewis 2013 (historical control +1.33)", "test", 1.33,
+      gv(c3, 39, "CMTNS") - gv(c3, 37, "CMTNS"))
+  add("A05", "calf fat fraction, adult CMT1A (%)", "Morrow 2018 (mean 21.0%)", "test", 21.0, gv(c3, 40, "FFL"))
+  add("A06", "calf fat fraction slope (%FF/y)", "Morrow 2018 (+1.8/y)", "test", 1.8,
+      gv(c3, 41, "FFL") - gv(c3, 40, "FFL"))
+  add("A07", "plasma NfL ratio CMT1A / healthy at 40", "Sandelius 2018 (26.0/14.6)", "test", 26.0 / 14.6,
+      gv(c3, 40, "NFL") / gv(h, 40, "NFL"))
+  add("A08", "healthy plasma NfL at 40 (pg/mL)", "Sandelius 2018 (controls 14.6)", "test", 14.6, gv(h, 40, "NFL"))
+  add("A09", "MUNE distal (hand) < proximal at 40", "Lewis 2003", "qualitative", NA,
+      gv(c3, 40, "AXH") - gv(c3, 40, "AXP"), "negative = distal loss larger")
+  add("A10", "healthy CMTNS at 40 (homeostasis)", "construction", "qualitative", NA, gv(h, 40, "CMTNS"), "should be < 1")
+  add("A11", "HNPP motor NCV at 40 (m/s)", "Mouton 1999 (normal or moderately reduced)", "qualitative", NA,
+      gv(c1, 40, "NCV_OUT"), "> 40 m/s")
+  add("A12", "HNPP pressure palsies (events/y)", "Mouton 1999 (14/99 asymptomatic)", "calibrated", 0.10,
+      gv(c1, 40, "PPHAZ_Y"))
+  ## ascorbic acid ------------------------------------------------------
+  aa_trial <- function(dt, a0) {
+    m <- param(mod, CN = 3, AA_ON = 1, AA_DTOT = dt)
+    e <- ev(time = a0 * YR, amt = (dt / 3) * 5.678, cmt = "AAD", ii = 1/3, addl = 3 * 730 - 1)
+    o <- sim(m, e, to = a0 + 2.1, dl = 5)
+    (gv(o, a0 + 2, "CMTNS") - gv(o, a0, "CMTNS")) - (gv(c3, a0 + 2, "CMTNS") - gv(c3, a0, "CMTNS"))
+  }
+  add("A13", "ascorbate 1.5 g/d x 24 mo, CMTNS vs placebo", "Pareyson 2011 (null)", "qualitative", NA,
+      aa_trial(1500, 41), "|diff| < 0.3 = null")
+  add("A14", "ascorbate 4 g/d x 24 mo, CMTNS vs placebo", "Lewis 2013 (null)", "qualitative", NA,
+      aa_trial(4000, 37), "|diff| < 0.3 = null")
+  aapl <- function(dt) { m <- param(mod, CN = 3, AA_ON = 1, AA_DTOT = dt)
+    e <- ev(time = 0, amt = (dt / 3) * 5.678, cmt = "AAD", ii = 1/3, addl = 3 * 60 - 1)
+    o <- as.data.frame(mrgsim(m, events = e, end = 60, delta = 0.25, hmax = 0.05)); mean(o$AA_PLASMA[o$time > 50]) }
+  add("A15", "plasma ascorbate at 1 g/d (umol/L)", "Levine 1996 (~70)", "test", 70, aapl(1000))
+  add("A16", "plasma ascorbate at 2.5 g/d (umol/L)", "Levine 1996 (plateau ~80)", "test", 80, aapl(2500))
+  ## PXT3003 --------------------------------------------------------------
+  pxt <- function(lv, a0 = 37) {
+    o <- sim(param(mod, CN = 3, PXT_ON = 1), pxt_events(lv, a0 * YR, 456), to = a0 + 1.5, dl = 5)
+    (gv(o, a0 + 456 / 365.25, "ONLS") - gv(o, a0, "ONLS")) - (gv(c3, a0 + 456 / 365.25, "ONLS") - gv(c3, a0, "ONLS"))
+  }
+  p2 <- pxt(2); p1 <- pxt(1)
+  add("A17", "PXT3003 HD, 15-mo ONLS vs placebo", "Attarian 2021 PLEO-CMT (-0.37)", "test", -0.37, p2)
+  add("A18", "PXT3003 HD, 15-mo ONLS vs placebo", "Liu 2026 China phase 3 (-0.249)", "test", -0.249, p2)
+  add("A19", "PXT3003 LD/HD effect ratio", "PLEO-CMT (LD not significant)", "qualitative", NA, p1 / p2,
+      "trial implies clearly < 1")
+  ## vincristine ------------------------------------------------------------
+  vc <- function(cn) { o <- sim(param(mod, CN = cn, VCR_ON = 1),
+      ev(time = 20 * YR, amt = 2000, cmt = "VCRC", ii = 7, addl = 3), to = 20.7, dl = 2)
+      100 * (gv(o, 20.6, "AXF") / gv(o, 20, "AXF") - 1) }
+  add("A20", "vincristine x4: foot axon change CMT1A vs healthy (%)", "Graf 1996 (severe in CMT1A only)",
+      "qualitative", NA, vc(3) - vc(2), "strongly negative")
+  ## gene-dosage sensitivity (Katona 2009) ------------------------------------
+  s <- sapply(c(2.9, 3.1), function(cn) gv(sim(param(mod, CN = cn), to = 41, dl = 60), 40, "CMTNS"))
+  add("A21", "CMTNS at 40 across mRNA 1.45-1.55x", "Katona 2009 (mRNA NOT related to CMTNS)", "qualitative",
+      NA, s[2] - s[1], "large spread = model contradicts Katona")
+  ## pregnancy -----------------------------------------------------------------
+  pg <- sim(param(mod, CN = 3, SEXF = 1, PREG_ON = 1, PREG_T0 = 30 * YR), to = 32, dl = 5)
+  add("A22", "excess CMTNS over a pregnancy year", "Pisciotta 2020 (worsening in 9.3% of pregnancies)",
+      "qualitative", NA, (gv(pg, 31, "CMTNS") - gv(pg, 30, "CMTNS")) - (gv(c3, 31, "CMTNS") - gv(c3, 30, "CMTNS")),
+      "deterministic mean; small and positive")
+  tab <- do.call(rbind, rows)
+  tab$verdict <- ifelse(tab$kind == "test",
+                        ifelse(!is.na(tab$ratio) & tab$ratio >= 0.67 & tab$ratio <= 1.5, "PASS", "MISS"), "")
+  op <- options(width = 250); on.exit(options(op))
+  print(tab, row.names = FALSE, right = FALSE)
+  t <- tab[tab$kind == "test", ]
+  cat(sprintf("\nTest anchors within 0.67-1.5x: %d/%d\n", sum(t$verdict == "PASS"), nrow(t)))
+  invisible(tab)
+}
+
+if (sys.nframe() == 0L) {   # Rscript cmt1a_mrgsolve_model.R
+  run_diagnostics()
+  cat("\n\n=========================== VALIDATION TABLE ===========================\n")
+  cmt1a_validation()
 }

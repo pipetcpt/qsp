@@ -28,6 +28,7 @@ library(ggplot2)
 library(dplyr)
 library(tidyr)
 library(DT)
+library(gridExtra)   # tab 4 (v1.1: was used via gridExtra:: without being listed)
 
 source("cmt1a_mrgsolve_model.R")
 
@@ -110,7 +111,7 @@ ui <- fluidPage(
 )
 
 ## ---------------------------------------------------------------------
-build_run <- function(input, cn = NULL, drug = NULL) {
+build_run <- function(input, cn = NULL, drug = NULL, delta = 20, out_from = 0) {
   cn   <- if (is.null(cn)) input$cn else cn
   drug <- if (is.null(drug)) input$drug else drug
   p <- list(CN = cn, HTF = input$htf, MODF = input$modf)
@@ -133,17 +134,18 @@ build_run <- function(input, cn = NULL, drug = NULL) {
     e <- ev(time = t0, amt = input$hdidose, cmt = "HDID",
             ii = 1, addl = max(0, round(dur) - 1))
   } else if (drug == "nt3") {
-    p$NT3_ON <- 1
+    p$NT3_ON <- 1; p$NT3_T0 <- t0          # v1.1: delivered at the start age, not at birth
   } else if (drug == "ex") {
-    p$KEXER <- 1
+    p$KEXER <- 1;  p$EXER_T0 <- t0         # v1.1: programme starts at the start age
   } else if (drug == "vcr") {
     p$VCR_ON <- 1
     e <- ev(time = t0, amt = 2000, cmt = "VCRC", ii = 7, addl = 3)
   }
   if (isTRUE(input$preg)) { p$PREG_ON <- 1; p$PREG_T0 <- 30 * YRD; p$SEXF <- 1 }
   m <- param(mod, p)
-  out <- if (is.null(e)) mrgsim(m, end = input$maxage * YRD, delta = 20, hmax = 5)
-         else mrgsim(m, events = e, end = input$maxage * YRD, delta = 20, hmax = 5)
+  hm <- if (delta < 1) delta else 5
+  out <- if (is.null(e)) mrgsim(m, start = out_from, end = input$maxage * YRD, delta = delta, hmax = hm)
+         else mrgsim(m, events = e, start = out_from, end = input$maxage * YRD, delta = delta, hmax = hm)
   as.data.frame(out)
 }
 
@@ -323,6 +325,23 @@ server <- function(input, output, session) {
   })
 
   ## ---- 9 PK ----
+  ## v1.1: v1 plotted oral PK sampled every 20 days across the whole life
+  ## course, so a twice-daily drug appeared as random aliasing. The tab now
+  ## runs a dedicated 21-day simulation from the treatment start at
+  ## 0.02-day resolution (mechanism read-outs keep the life-course view).
+  pkrun <- eventReactive(input$go, {
+    if (!(input$drug %in% c("aa", "oli", "pxt", "hdi", "vcr"))) return(NULL)
+    i2 <- reactiveValuesToList(input); i2$maxage <- input$tstart + 0.6
+    tryCatch({
+      t0 <- input$tstart * YRD
+      i2$maxage <- (t0 + 21) / YRD
+      o <- build_run(i2, delta = 0.02, out_from = t0)
+      o <- o[o$time >= t0 & o$time <= t0 + 21, ]
+      o$day <- o$time - t0
+      o
+    }, error = function(e) NULL)
+  }, ignoreNULL = FALSE)
+
   output$p_pk <- renderPlot({
     s <- sims()
     v <- switch(input$drug,
@@ -332,6 +351,15 @@ server <- function(input, output, session) {
       hdi = c("VEL_TR","MARGIN_F"),
       vcr = c("VEL_TR","MARGIN_F"),
       c("KD_TOT","MRNA_REL"))
+    pk <- pkrun()
+    if (!is.null(pk) && nrow(pk) > 2) {
+      d <- pk %>% select(day, all_of(v)) %>% pivot_longer(-day)
+      return(ggplot(d, aes(day, value)) + geom_line(linewidth = 0.9, colour = "#2c7fb8") +
+        facet_wrap(~name, scales = "free_y", ncol = 1) +
+        labs(title = paste("Pharmacokinetics / pharmacodynamics:", input$drug),
+             subtitle = "first 21 days after the treatment start, 0.02-day resolution",
+             x = "Days from first dose", y = NULL) + theme_cmt)
+    }
     d <- s$pat %>% select(AGE_Y, all_of(v)) %>% pivot_longer(-AGE_Y)
     ggplot(d, aes(AGE_Y, value)) + geom_line(linewidth = 0.9, colour = "#2c7fb8") +
       facet_wrap(~name, scales = "free_y", ncol = 1) +
