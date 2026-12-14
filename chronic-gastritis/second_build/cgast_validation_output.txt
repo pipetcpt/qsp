@@ -1,0 +1,172 @@
+=== 1. Code and numerics ===
+mrgsolve 2.0.1 | compartments: 28 | parameters: 99 
+Max relative drift over 5 y with the Correa block frozen (6 phenotypes):
+    PUMP      HPL      IL8      ACT     IL1B     TREG      TH1      MNC      GAS      PGI     PGII      ATR       IM 
+0.00e+00 0.00e+00 0.00e+00 0.00e+00 0.00e+00 0.00e+00 0.00e+00 0.00e+00 2.00e-16 2.01e-16 1.61e-16 0.00e+00 0.00e+00 
+Baseline (Hp-, Hp+ cagA+, Hp+ cagA-, Hp+ IL1B-high, Hp+ ATR 0.4/IM 0.1, Hp+ ATR 0.6/IM 0.3):
+   ID  IL8   ACT IL1B   MNC     GAS   ACID   PHM  HTR4    PGI   PGII   PGR
+1   1  1.0 0.000  1.0 0.100  60.000  5.500 1.600 0.023 50.000  8.000 6.250
+3   2 10.0 0.670 10.0 0.500 142.285 16.921 1.101 0.008 82.061 22.113 3.711
+5   3  6.4 0.402  6.4 0.377 109.066 12.725 1.211 0.010 70.861 16.197 4.375
+7   4 10.0 0.670 19.0 0.500 142.588 14.844 1.153 0.009 82.113 22.127 3.711
+9   5 10.0 0.670 10.0 0.500 143.589 10.267 1.288 0.012 49.371 22.174 2.227
+11  6 10.0 0.670 10.0 0.500 145.184  6.937 1.442 0.017 33.023 22.247 1.484
+rtol 1e-8 vs 1e-11, max |dHPL| (log10): 4.6e-07  max |dGAS| (pg/mL): 1.5e-06 
+
+=== 2. Pharmacokinetics (typical adult) ===
+  Amoxicillin 1 g Cmax (mg/L)                                              obs   13.00  model   14.89  HIT
+  Amoxicillin 1 g Tmax (h)                                                 obs    2.00  model    1.15  MISS
+  Amoxicillin 1 g AUC (mg.h/L)                                             obs   46.00  model   49.99  HIT
+  Amoxicillin t1/2 (h)                                                     obs    1.50  model    1.17  HIT
+  Vonoprazan Tmax (h), <= 2                                                obs    2.00  model    2.50  MISS
+  Vonoprazan t1/2 (h), 'up to 9'                                           obs    9.00  model    7.71  HIT (in CI)
+  (vonoprazan 20 mg qd day 7: Cmax 18.2 ng/mL, AUC24 225 ng.h/mL; clarithromycin 500 bid Css,max 1.96 mg/L)
+
+=== 3. Acid suppression, Hp-negative Japanese, day 7 (Kagami 2016; Jenkins 2015) ===
+  pH>=4 HTR esomeprazole 20 bid (%)                                        obs   91.00  model   91.00  fitted
+  pH>=4 HTR vonoprazan 20 qd (%)                                           obs   95.00  model   95.00  fitted
+  pH>=4 HTR esomeprazole 20 qd (%)                                         obs   68.00  model   64.96  HIT
+  pH>=4 HTR vonoprazan 20 bid (%)                                          obs  100.00  model   98.64  HIT
+  pH>=5 HTR vonoprazan 20 bid (%)                                          obs   99.00  model   91.53  HIT
+  pH>=5 HTR vonoprazan 20 qd (%)                                           obs   91.00  model   79.51  HIT
+  pH>=5 HTR esomeprazole 20 bid (%)                                        obs   84.00  model   77.77  HIT
+  pH>=5 HTR esomeprazole 20 qd (%)                                         obs   54.00  model   49.66  HIT
+  pH>4 HTR vonoprazan 40 qd, Japan (%)                                     obs  100.00  model   98.52  HIT
+  esomeprazole qd by genotype EM/IM/PM: 52 / 65 / 91 %;  vonoprazan qd EM/PM: 95 / 95 %
+  Esomeprazole qd genotype-dependent, vonoprazan not                       obs      NA  model      NA  HIT (qualitative)
+  untreated Hp-negative: mean pH 1.60, pH>=4 HTR 2.3 %
+
+=== 4. Gastrin and acid (el-Omar 1993) ===
+  Gastrin Hp+ / Hp- ratio                                                  obs    2.15  model    2.15  fitted
+  Acid output Hp+ / Hp- ratio (15.1 / 5.5 mmol/h)                          obs    2.75  model    2.77  HIT
+  Acid output Hp- (mmol/h)                                                 obs    5.50  model    5.50  HIT
+  Gastrin 1 month after eradication / Hp- level                            obs    1.00  model    1.00  HIT
+  gastrin day 7, vonoprazan 10/20/40 mg qd: 162 / 178 / 187 pg/mL
+  Gastrin rises with vonoprazan dose                                       obs      NA  model      NA  HIT (qualitative)
+
+=== 5. Eradication (virtual trials, n = 400 per arm) ===
+  Furuta 1998 OME+AMX dual, RM (%)                                         obs   28.60  model   29.50  fitted
+  Furuta 1998 OME+AMX dual, IM (%)                                         obs   60.00  model   58.50  fitted
+  Furuta 1998 OME+AMX dual, PM (%) [95% CI 66.4-100]                       obs  100.00  model   84.75  HIT (in CI)
+  Furuta 2001 1-wk triple, HomEM (%) [CLR-R 12 % assumed]                  obs   72.70  model   35.75  MISS
+  Furuta 2001 1-wk triple, HetEM (%) [CLR-R 12 % assumed]                  obs   92.10  model   68.25  MISS
+  Furuta 2001 1-wk triple, PM (%) [CLR-R 12 % assumed]                     obs   97.80  model   78.50  MISS
+  PHALCON-HP LPZ triple, non-resistant (%)                                 obs   78.80  model   78.85  fitted
+  PHALCON-HP VPZ triple, non-resistant (%)                                 obs   84.70  model   87.64  HIT
+  PHALCON-HP VPZ dual, non-resistant (%)                                   obs   78.50  model   76.24  HIT
+  PHALCON-HP LPZ triple, CLR-resistant (%)                                 obs   31.90  model   52.49  MISS
+  PHALCON-HP VPZ triple, CLR-resistant (%)                                 obs   65.80  model   65.31  HIT
+  PHALCON-HP VPZ dual, CLR-resistant (%)                                   obs   69.60  model   75.52  HIT
+  Murakami 2016 LPZ triple 7 d, CLR-resistant (%)                          obs   40.00  model   29.59  HIT
+  Murakami 2016 VPZ triple 7 d, CLR-resistant (%)                          obs   82.00  model   41.47  MISS
+  Malfertheiner 2011 Pylera 10 d, per protocol (%)                         obs   93.00  model   93.00  fitted
+  Malfertheiner 2011 OAC 7 d, ITT (%) [PP x 80/93]                         obs   55.00  model   40.43  HIT
+  Fischbach 2007: MTZ-R lowers PPI+bismuth+MTZ+TET by (points)             obs   14.00  model    4.25  MISS
+  Kawano 1996: lansoprazole monotherapy (%)                                obs    0.00  model    0.00  HIT
+  OME-AMX-CLR 14 d: CLR-S 84.5 %, CLR-R 56.0 %;  OME-CLR-MTZ 14 d: MTZ-S 89.8 %, MTZ-R 71.0 %
+  Fischbach 2007: CLR resistance hurts triple more than MTZ resistance     obs      NA  model      NA  HIT (qualitative)
+
+=== 6. Natural history, regression and cancer ===
+  Kuipers 1995: new atrophy/IM in infected over 11.5 y (%)                 obs   28.00  model   27.72  fitted
+  Kuipers 1995: new atrophy/IM in uninfected over 11.5 y (%)               obs    4.00  model    0.00  MISS
+  Kuipers 1995: spontaneous regression of atrophy in infected (%)          obs    7.00  model    0.00  MISS
+  West infected, age 25: mean ATR 0.025 (OLGA 0.07), atrophy (>=1/6) 0 %, mean IM 0.003, IM>=0.05 0 %, PG I/II 3.91
+  West infected, age 45: mean ATR 0.086 (OLGA 0.26), atrophy (>=1/6) 11 %, mean IM 0.017, IM>=0.05 8 %, PG I/II 3.67
+  West infected, age 65: mean ATR 0.221 (OLGA 0.66), atrophy (>=1/6) 55 %, mean IM 0.053, IM>=0.05 34 %, PG I/II 3.14
+  Uemura 2001: gastric cancer in infected over 7.8 y (%)                   obs    2.90  model    0.42  MISS
+  Uemura 2001: gastric cancer in uninfected (%)                            obs    0.00  model    0.00  HIT
+  Ford 2014: gastric cancer RR with eradication therapy [0.46-0.95]        obs    0.66  model    0.46  MISS
+  RR by baseline lesion: none 0.45 (n=335), atrophy 0.45 (n=19), IM 0.48 (n=46)
+  Rokkas 2017 / Wong 2004: benefit larger without IM than with IM          obs      NA  model      NA  HIT (qualitative)
+  Rokkas 2017: RR successfully eradicated vs controls [0.48-0.66]          obs    0.56  model    0.33  MISS
+  Kodama 2012: atrophy score ratio at 8.6 y (1.02/1.60)                    obs    0.64  model    0.65  fitted
+  baseline atrophy score 1.31 (Kodama antrum 1.60), IM score 0.49 (Kodama antrum 0.60), n = 68
+  Kodama 2012: IM score change at 8.6 y (0.60 -> 0.43, NS)                 obs   -0.17  model   -0.00  MISS
+  Wang 2011 / Liang 2024: atrophy score decrease after eradication (~3 y)  obs    0.35  model    0.21  MISS
+  Liang 2024: IM score decrease after eradication (~3 y)                   obs    0.18  model   -0.00  MISS
+  Choi 2018: atrophy grade improved at 3 y, treatment arm (%)              obs   48.40  model    8.82  MISS
+  Choi 2018: atrophy grade improved at 3 y, placebo arm (%)                obs   15.00  model    0.00  MISS
+  de Vries 2008: GC incidence, atrophic gastritis (%/y)                    obs    0.10  model      NA  fitted
+  de Vries 2008: GC incidence, intestinal metaplasia (%/y)                 obs    0.25  model      NA  fitted
+
+=== 7. Serum biomarkers after eradication ===
+  success: PG I/II 3.71 -> 6.85 (1 mo); PG II 22.1 -> 8.9 / 8.3 / 8.1 (1/6/12 mo); PG I 82.1 -> 61.2 / 53.6 / 50.9; gastrin 142 -> 60 / 60
+  Furuta 1997: PG I/II rise 1 mo after success, baseline 3-5 (> +25 %)     obs   25.00  model   84.69  HIT (in CI)
+  Furuta 1997: PG I/II change after failure (< +10 %)                      obs    0.00  model    0.23  HIT (in CI)
+  fraction of 12-month fall reached at 1 mo: PG II 0.94, gastrin 1.00, PG I 0.67; at 6 mo: PG I 0.91
+  Gisbert 1999: gastrin and PG II fall by 1 mo then flat; PG I progressive to 6 mo obs      NA  model      NA  MISS (qualitative)
+  Gisbert 1999: histology improves by 1 mo (activity index falls > 80 %)   obs      NA  model      NA  HIT (qualitative)
+
+=== 8. Scenario table (typical patient + West population) ===
+  1. Untreated natural history                            eradication (per protocol, CLR-R 18 %, MTZ-R 35 %):   0.0 %
+  2. PPI monotherapy (OME 20 bid, 8 wk)                   eradication (per protocol, CLR-R 18 %, MTZ-R 35 %):   0.0 %
+  3. Standard triple (OME+AMX+CLR, 14 d)                  eradication (per protocol, CLR-R 18 %, MTZ-R 35 %):  78.8 %
+  4. Bismuth quadruple (OME+BIS+MTZ+TET, 10 d)            eradication (per protocol, CLR-R 18 %, MTZ-R 35 %):  96.2 %
+  5. Concomitant (OME+AMX+CLR+MTZ, 14 d)                  eradication (per protocol, CLR-R 18 %, MTZ-R 35 %):  98.5 %
+  6. Vonoprazan triple (VPZ+AMX+CLR, 14 d)                eradication (per protocol, CLR-R 18 %, MTZ-R 35 %):  89.5 %
+  7. Vonoprazan dual (VPZ 20 bid + AMX 1 g tid, 14 d)     eradication (per protocol, CLR-R 18 %, MTZ-R 35 %):  81.8 %
+
+=== Summary ===
+Test anchors: 30/49 HIT (11 fitted anchors not counted)
+ anchor                                                                           observed   model verdict           
+ Amoxicillin 1 g Cmax (mg/L)                                                       13.000000 14.89 HIT               
+ Amoxicillin 1 g Tmax (h)                                                           2.000000  1.15 MISS              
+ Amoxicillin 1 g AUC (mg.h/L)                                                      46.000000 49.99 HIT               
+ Amoxicillin t1/2 (h)                                                               1.500000  1.17 HIT               
+ Vonoprazan Tmax (h), <= 2                                                          2.000000  2.50 MISS              
+ Vonoprazan t1/2 (h), 'up to 9'                                                     9.000000  7.71 HIT (in CI)       
+ pH>=4 HTR esomeprazole 20 bid (%)                                                 91.000000 91.00 fitted            
+ pH>=4 HTR vonoprazan 20 qd (%)                                                    95.000000 95.00 fitted            
+ pH>=4 HTR esomeprazole 20 qd (%)                                                  68.000000 64.96 HIT               
+ pH>=4 HTR vonoprazan 20 bid (%)                                                  100.000000 98.64 HIT               
+ pH>=5 HTR vonoprazan 20 bid (%)                                                   99.000000 91.53 HIT               
+ pH>=5 HTR vonoprazan 20 qd (%)                                                    91.000000 79.51 HIT               
+ pH>=5 HTR esomeprazole 20 bid (%)                                                 84.000000 77.77 HIT               
+ pH>=5 HTR esomeprazole 20 qd (%)                                                  54.000000 49.66 HIT               
+ pH>4 HTR vonoprazan 40 qd, Japan (%)                                             100.000000 98.52 HIT               
+ Esomeprazole qd genotype-dependent, vonoprazan not                                       NA    NA HIT (qualitative) 
+ Gastrin Hp+ / Hp- ratio                                                            2.150000  2.15 fitted            
+ Acid output Hp+ / Hp- ratio (15.1 / 5.5 mmol/h)                                    2.745455  2.77 HIT               
+ Acid output Hp- (mmol/h)                                                           5.500000  5.50 HIT               
+ Gastrin 1 month after eradication / Hp- level                                      1.000000  1.00 HIT               
+ Gastrin rises with vonoprazan dose                                                       NA    NA HIT (qualitative) 
+ Furuta 1998 OME+AMX dual, RM (%)                                                  28.600000 29.50 fitted            
+ Furuta 1998 OME+AMX dual, IM (%)                                                  60.000000 58.50 fitted            
+ Furuta 1998 OME+AMX dual, PM (%) [95% CI 66.4-100]                               100.000000 84.75 HIT (in CI)       
+ Furuta 2001 1-wk triple, HomEM (%) [CLR-R 12 % assumed]                           72.700000 35.75 MISS              
+ Furuta 2001 1-wk triple, HetEM (%) [CLR-R 12 % assumed]                           92.100000 68.25 MISS              
+ Furuta 2001 1-wk triple, PM (%) [CLR-R 12 % assumed]                              97.800000 78.50 MISS              
+ PHALCON-HP LPZ triple, non-resistant (%)                                          78.800000 78.85 fitted            
+ PHALCON-HP VPZ triple, non-resistant (%)                                          84.700000 87.64 HIT               
+ PHALCON-HP VPZ dual, non-resistant (%)                                            78.500000 76.24 HIT               
+ PHALCON-HP LPZ triple, CLR-resistant (%)                                          31.900000 52.49 MISS              
+ PHALCON-HP VPZ triple, CLR-resistant (%)                                          65.800000 65.31 HIT               
+ PHALCON-HP VPZ dual, CLR-resistant (%)                                            69.600000 75.52 HIT               
+ Murakami 2016 LPZ triple 7 d, CLR-resistant (%)                                   40.000000 29.59 HIT               
+ Murakami 2016 VPZ triple 7 d, CLR-resistant (%)                                   82.000000 41.47 MISS              
+ Malfertheiner 2011 Pylera 10 d, per protocol (%)                                  93.000000 93.00 fitted            
+ Malfertheiner 2011 OAC 7 d, ITT (%) [PP x 80/93]                                  55.000000 40.43 HIT               
+ Fischbach 2007: MTZ-R lowers PPI+bismuth+MTZ+TET by (points)                      14.000000  4.25 MISS              
+ Kawano 1996: lansoprazole monotherapy (%)                                          0.000000  0.00 HIT               
+ Fischbach 2007: CLR resistance hurts triple more than MTZ resistance                     NA    NA HIT (qualitative) 
+ Kuipers 1995: new atrophy/IM in infected over 11.5 y (%)                          28.000000 27.72 fitted            
+ Kuipers 1995: new atrophy/IM in uninfected over 11.5 y (%)                         4.000000  0.00 MISS              
+ Kuipers 1995: spontaneous regression of atrophy in infected (%)                    7.000000  0.00 MISS              
+ Uemura 2001: gastric cancer in infected over 7.8 y (%)                             2.900000  0.42 MISS              
+ Uemura 2001: gastric cancer in uninfected (%)                                      0.000000  0.00 HIT               
+ Ford 2014: gastric cancer RR with eradication therapy [0.46-0.95]                  0.660000  0.46 MISS              
+ Rokkas 2017 / Wong 2004: benefit larger without IM than with IM                          NA    NA HIT (qualitative) 
+ Rokkas 2017: RR successfully eradicated vs controls [0.48-0.66]                    0.560000  0.33 MISS              
+ Kodama 2012: atrophy score ratio at 8.6 y (1.02/1.60)                              0.637500  0.65 fitted            
+ Kodama 2012: IM score change at 8.6 y (0.60 -> 0.43, NS)                          -0.170000  0.00 MISS              
+ Wang 2011 / Liang 2024: atrophy score decrease after eradication (~3 y)            0.350000  0.21 MISS              
+ Liang 2024: IM score decrease after eradication (~3 y)                             0.180000  0.00 MISS              
+ Choi 2018: atrophy grade improved at 3 y, treatment arm (%)                       48.400000  8.82 MISS              
+ Choi 2018: atrophy grade improved at 3 y, placebo arm (%)                         15.000000  0.00 MISS              
+ de Vries 2008: GC incidence, atrophic gastritis (%/y)                              0.100000    NA fitted            
+ de Vries 2008: GC incidence, intestinal metaplasia (%/y)                           0.250000    NA fitted            
+ Furuta 1997: PG I/II rise 1 mo after success, baseline 3-5 (> +25 %)              25.000000 84.69 HIT (in CI)       
+ Furuta 1997: PG I/II change after failure (< +10 %)                                0.000000  0.23 HIT (in CI)       
+ Gisbert 1999: gastrin and PG II fall by 1 mo then flat; PG I progressive to 6 mo         NA    NA MISS (qualitative)
+ Gisbert 1999: histology improves by 1 mo (activity index falls > 80 %)                   NA    NA HIT (qualitative) 
+Run time: 2 min

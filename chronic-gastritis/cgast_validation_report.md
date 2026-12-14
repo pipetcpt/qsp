@@ -172,3 +172,22 @@ Each calibration and test entry quotes the number that was used.
 - `cgast_references.md` (rebuilt)
 - `cgast_qsp_model.dot/.svg/.png` (fixed, re-rendered)
 - `README.md` (rewritten)
+
+## 5. Independent second build (cross-check) · 독립 2차 빌드
+
+A second run of the validation routine on the same day rebuilt the model from v1 in parallel, without seeing this build. It is kept in [second_build/](second_build/) as a cross-check; this canonical model is unchanged. See [second_build/cgast_validation_report.md](second_build/cgast_validation_report.md).
+
+| | Canonical v2 (this report) | Second build |
+|---|---|---|
+| Structure | 24 ODEs in days; per-genotype cure tables | 28 ODEs in hours; explicit PK for PPI (CYP2C19), vonoprazan effect compartment, 5 antimicrobials; pH-dependent replication with growth-dependent kill; IL-8/Th1/Treg mucosa; gastrin–pH feedback; PG I/II; age-accelerated atrophy → IM → cancer hazard |
+| Fitted | 17 fitted or solved | 11, one source each (Kagami, el-Omar, Furuta 1998, PHALCON-HP, Pylera, Kuipers, Kodama, de Vries) |
+| Held-out | 23/35 | 30/49 (all 7 pH-HTR tests; acid output 2.77 vs 2.75; PHALCON vonoprazan arms; PG ratio cut-offs) |
+| References | 71/71 | 87/87 |
+| Shiny | own app | 7 tabs, 142/142 `testServer`, 0 Chromium errors |
+
+**Agreement.** Both builds found the same v1 failures: no compile, 0 % eradication from log-load regrowth, and a Correa cascade that completes in about a year. Both reproduce the PHALCON-HP vonoprazan arms and the 0 % PPI-monotherapy cure.
+
+**Same structural miss.** Both under-predict 7-day Japanese regimens. In the second build, Murakami's vonoprazan arm in CLR-R infection is 41 vs 82 %, and Furuta 2001 HomEM is 36 vs 73 %. Both builds trace this to deterministic kill-to-extinction. The second build's sensitivity scan found no setting of susceptibility spread, replication floor, PHREP, effective load or background atrophy that fits both Furuta 1998 (RM 28.6 %) and ≥70 % for the 7-day regimens. Both also over-predict PPI + amoxicillin cure of CLR-R infection (PHALCON-HP LPZ triple: 62 % and 52 % vs 32 %).
+
+**Differences.** The second build's cancer-prevention RR is stronger than observed (0.46 vs Ford 0.66; this build: 0.56, HIT). It also under-predicts Uemura's Japanese incidence (0.4 vs 2.9 %) and early atrophy regression (Choi 2018: 9 vs 48 %; this build: 37 %, HIT). It does better on intragastric pH (pH ≥4 and ≥5 HTRs from Kagami 2016, 7/7) and on acid/gastrin coupling.
+

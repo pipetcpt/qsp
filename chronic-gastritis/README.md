@@ -83,6 +83,8 @@ Untreated natural history from infection at age 5:
 
 The Shiny "Age at eradication" tab shows the age-dependent preventive effect: in an East Asian-scaled cohort, relative risk to age 85 is 0.14 when eradicated at 20 and 0.58 at 70.
 
+An independent second build ([second_build/](second_build/), 30/49 held-out anchors) was written in a parallel session without seeing this one. It adds explicit pH-dependent antibiotic killing, a vonoprazan effect compartment and gastrin–pH feedback, and it misses the same 7-day Japanese regimens. See report §5.
+
 ## 실행 방법 (Usage)
 
 ```r
