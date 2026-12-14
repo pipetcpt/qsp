@@ -89,12 +89,13 @@ SAB   : 106.03 : HBsAg (IU/mL) above which free antigen still neutralises anti-H
 ALTN  : 22     : Normal ALT (IU/L)
 AALT  : 9051.3 : ALT rise per unit cytolysis rate (IU/L per 1/d)
 KALT  : 0.35   : ALT clearance (1/d; t1/2 47 h)
-KFIB  : 3.2e-4 : Fibrosis progression per unit drive (1/d)
-WVF   : 0.6    : Weight of viral replication in fibrosis drive
-KREG  : 2.2e-4 : Fibrosis regression (1/d)
-H0    : 1.2e-6 : HCC baseline hazard at age 40, F0, HBV DNA <=100 IU/mL (1/d)
-BF    : 0.9    : HCC log-hazard per METAVIR stage
-BV    : 0.35   : HCC log-hazard per log10 HBV DNA above 2
+FPROP : 1      : Individual fibrosis susceptibility (lognormal, median 1)
+KFIB  : 0.00083713 : Fibrosis progression per unit drive (1/d)
+WVF   : 0.32028 : Weight of viral replication in fibrosis drive
+KREG  : 0.00096003 : Fibrosis regression (1/d)
+H0    : 0.00000064847 : HCC baseline hazard at age 40, F0, HBV DNA <=100 IU/mL (1/d)
+BF    : 0.79571 : HCC log-hazard per METAVIR stage
+BV    : 0.2029 : HCC log-hazard per log10 HBV DNA above 2
 BAGE  : 0.07   : HCC log-hazard per year of age
 // ---- entecavir (Yan 2006: Cmax,ss 4.2 ng/mL, Cmin,ss 0.3, effective t1/2 24 h) ----
 ETV_KA : 60    : Absorption (1/d)
@@ -274,7 +275,7 @@ double LV    = log10(V + 1.0);
 double VEX   = LV > 2.0 ? LV - 2.0 : 0.0;
 dxdt_ALT = KALT*(ALTN + AALT*KK*FE*I - ALT);
 double DRV   = (ALT > ALTN ? (ALT - ALTN)/ALTN : 0.0) + WVF*VEX;
-dxdt_FIB  = (1.0-FREEZE)*(KFIB*DRV*(4.0 - FIB) - KREG*FIB/(1.0 + DRV));
+dxdt_FIB  = (1.0-FREEZE)*(FPROP*KFIB*DRV*(4.0 - FIB) - KREG*FIB/(1.0 + DRV));
 double AGEN  = AGE + SOLVERTIME/365.25;
 dxdt_CHCC = (1.0-FREEZE)*H0*exp(BAGE*(AGEN-40.0) + BF*FIB + BV*VEX);
 
@@ -312,7 +313,8 @@ HBSAG_LOSS    <- 0.05    # IU/mL
 chb_pop_par <- list(
   E_MED = 0.7851,  E_SD = 0.6389,    # effector activity (lognormal; fitted)
   X_EPLUS = 0.8635, X_ENEG = 0.9608, # exhaustion set point medians (fitted)
-  ALTN_SD = 0.8552                 # spread of the non-HBV ALT floor
+  ALTN_SD = 0.8552,                # spread of the non-HBV ALT floor
+  FPROP_SD = 2.084                  # spread of fibrosis susceptibility
 )
 
 chb_vp <- function(n, pheno = c("eplus", "eneg", "reveal"), seed = 1,
@@ -341,6 +343,8 @@ chb_vp <- function(n, pheno = c("eplus", "eneg", "reveal"), seed = 1,
   d$E0 <- exp(log(pp$E_MED) + rnorm(n, 0, pp$E_SD))
   ## non-HBV ALT floor (steatosis, alcohol, assay ULN): lognormal around 22 IU/L
   d$ALTN <- 22*exp(rnorm(n, 0, pp$ALTN_SD))
+  ## fibrosis susceptibility (alcohol, steatosis, genetics, immune pattern)
+  d$FPROP <- exp(rnorm(n, 0, pp$FPROP_SD))
   d$ID <- seq_len(n)
   d[, c("ID", setdiff(names(d), "ID"))]
 }
