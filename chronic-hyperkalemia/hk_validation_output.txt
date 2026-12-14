@@ -1,0 +1,104 @@
+Building hk_mrgsolve_model_R ... done.
+
+==============================================================================
+ 1.  STRUCTURE, MASS BALANCE AND STEADY STATE
+==============================================================================
+  compartments: 30   parameters: 121   captured outputs: 26 
+  1.1  mass balance: intake - renal - colonic vs d(K_total) obs -0.0000                model -0.0000    HIT
+  1.2  2-year drift in serum K from the run-in state (mmol/ obs < 0.01                 model 5.46e-11   HIT
+  1.3  2-year drift, all therapies on, eGFR 15, diet 120    obs < 0.01                 model 7.84e-12   HIT
+  1.4  init() is honoured when SEED_IC = 0 (ECF K raised 20 obs 6.494                  model 6.494      HIT
+
+==============================================================================
+ 2.  CALIBRATION ANCHORS (fitted -- these must be hit, they are not tests)
+==============================================================================
+  2.100 steady-state serum K at eGFR 100 (FITTED)            obs 4.20                   model 4.20       HIT
+  2.20 steady-state serum K at eGFR 20 (FITTED)             obs 5.00                   model 5.00       HIT
+  2.12 steady-state serum K at eGFR 12 (FITTED)             obs 5.30                   model 5.30       HIT
+  2.M  RALES: spironolactone 25 mg on an ACEi raises K (FIT obs +0.30                  model +0.30      HIT
+  2.A  alkali: correcting HCO3 18 -> 24 lowers K (FITTED)   obs -0.30                  model -0.28      HIT
+
+==============================================================================
+ 3.  HELD-OUT eGFR-POTASSIUM CURVE (predictions)
+==============================================================================
+  3.60 serum K at eGFR 60 (HELD OUT)                        obs 4.40                   model 4.47       HIT
+  3.45 serum K at eGFR 45 (HELD OUT)                        obs 4.55                   model 4.61       HIT
+  3.30 serum K at eGFR 30 (HELD OUT)                        obs 4.75                   model 4.80       HIT
+
+  mean |error| over the held-out eGFRs: 0.059 mmol/L
+  3.F  fractional excretion of K rises as eGFR falls (10 -> obs 10 % -> 40-60 %        model 10 -> 51 % HIT
+
+==============================================================================
+ 4.  EXTERNAL TRIAL ANCHORS (nothing below was fitted)
+==============================================================================
+  4.1  OPAL-HK: patiromer 16.8 g/d, 4-week change from K 5. obs -1.01 (overall)        model -0.95      HIT
+  4.2a HARMONIZE: SZC 5 g/d, maintenance K (days 8-29)      obs 4.8                    model 4.88       HIT
+  4.2b HARMONIZE: SZC 10 g/d, maintenance K (days 8-29)     obs 4.5                    model 4.62       HIT
+  4.2c HARMONIZE: SZC 15 g/d, maintenance K (days 8-29)     obs 4.4                    model 4.48       HIT
+  4.3  HARMONIZE open label: SZC 10 g TID, 48-h fall        obs -1.1                   model -0.90      HIT
+  4.4  insulin 10 U + D50: nadir fall within 2 h (mmol/L)   obs -0.6 to -1.0 at 30-60 min model -0.93 at 50 min HIT
+  4.5  salbutamol 20 mg nebulised: maximum fall             obs -0.6 to -1.0           model -0.72      HIT
+  4.6  calcium / insulin / salbutamol remove ZERO potassium obs 0                      model 0.0        HIT
+  4.7  calcium 1 g restores part of the excitability gap at obs partial, within ~1 min model 29 %       HIT
+  4.8  QRS widening from K 4.2 to 8.0 (ms)                  obs 90 -> 120-150          model 90 -> 132  HIT
+  4.9  deficit nomogram: whole-body deficit at a stable ser obs 200-400 mmol           model 302        HIT
+  4.10 acute buffer capacity (mmol per mmol/L, fast pool on obs ~50-70                 model 67         HIT
+  4.11 ACE inhibitor alone raises serum K                   obs +0.1 to +0.4           model +0.23      HIT
+  4.12 FIDELIO-DKD: finerenone 20 mg potassium cost         obs +0.23                  model +0.12      MISS
+  4.13 MRA potassium cost across eGFR 90 -> 15              obs prior: steepens        model +0.30 to +0.29 MISS
+
+==============================================================================
+ 5.  STRUCTURAL RESULTS
+==============================================================================
+       arm threshold_eGFR
+      none      11.333893
+      acei      12.026513
+  acei_mra      20.574483
+ plus_bind       6.697086
+  5.1  an MRA raises the eGFR at which K crosses 5.5 (mL/mi obs clinically: MRAs are avoided below ~30 model 12.0 -> 20.6 HIT
+  5.2  a binder buys the threshold back                     obs qualitative            model 6.7        HIT
+
+      arm eGFR max_intake
+     none   60     104.58
+     none   45      99.54
+     none   30      93.63
+     none   20      88.75
+     none   15      85.76
+ acei_mra   60      94.62
+ acei_mra   45      89.82
+ acei_mra   30      84.25
+ acei_mra   20      79.71
+ acei_mra   15      76.97
+ plus_szc   60     132.76
+ plus_szc   45     127.07
+ plus_szc   30     120.34
+ plus_szc   20     114.77
+ plus_szc   15     111.34
+
+  two patients with the same laboratory number:
+                           patient serumK  LAMrel   KTOT vs_normal
+ A: mass balance (CKD 5, ACEi+MRA) 6.8000 0.99864 4069.4    481.92
+                B: partition (DKA) 4.8636 0.85234 3187.5   -400.00
+  5.3  DKA patient: presenting K is normal although the poo obs normal or high presenting K, -400 mmol pool model 4.86 presenting, 2.67 after correction HIT
+
+==============================================================================
+ 6.  AGREEMENT WITH THE PYTHON REFERENCE (hk_model_report.txt)
+==============================================================================
+  6.90 none R vs Python: B 90 none                               obs 4.26                   model 4.26       HIT
+  6.12 none R vs Python: B 12 none                               obs 5.30                   model 5.30       HIT
+
+==============================================================================
+ SUMMARY
+==============================================================================
+        kind  n hit
+ calibration  5   5
+ cross-check  2   2
+ discrepancy  1   0
+    external 14  13
+    held-out  4   4
+  structural  7   7
+
+  TOTAL 31/33 anchors hit (held-out and external: 19/20)
+  misses:
+   - 4.12 FIDELIO-DKD: finerenone 20 mg potassium cost 
+   - 4.13 MRA potassium cost across eGFR 90 -> 15 

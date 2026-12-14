@@ -854,8 +854,11 @@ def D_binder_trials():
                 hi = mid
         return 0.5 * (lo + hi)
 
-    say("  OPAL-HK (Weir 2015 NEJM, n=237): CKD on RAASi, baseline K 5.58 in the")
-    say("  higher stratum, patiromer 8.4-16.8 g BID, 4-week change -1.01 mmol/L.")
+    say("  OPAL-HK (Weir 2015 NEJM, n=237): CKD on RAASi, mean baseline K 5.58")
+    say("  OVERALL (not the severe stratum), patiromer 8.4-16.8 g BID, 4-week")
+    say("  change -1.01 mmol/L overall; by stratum NICE TA623 lists -0.65 for")
+    say("  baseline 5.1-5.5 and -1.23 for 5.5-6.5, which the single simulated")
+    say("  patient below cannot separate.")
     g = gfr_for_K(5.58, cace=css_ace, cmra=css_spiro)
     base = steady_state(g, cace=css_ace, cmra=css_spiro)
     say("     virtual patient reproducing baseline: eGFR %.1f, K %.2f" % (g, base["Ce"]))

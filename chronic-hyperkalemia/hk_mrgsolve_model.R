@@ -242,6 +242,7 @@ BIC_RATE :  0.0   : Oral alkali dose rate (mmol/day)
 KCL_RATE :  0.0   : Exogenous IV/oral KCl load (mmol/day)
 GFR_SET  : 25.0   : Baseline eGFR (mL/min/1.73)
 HCO3_SET :  0.0   : Override serum HCO3 (mmol/L; 0 = let the model set it)
+SEED_IC  :  1.0   : Seed the initial conditions in $MAIN (0 = honour init())
 
 $CMT @annotated
 KE     : ECF potassium (mmol)
@@ -285,11 +286,17 @@ $MAIN
 // ---- initial conditions -----------------------------------------------------
 // Seeded near the eGFR-appropriate steady state; run the model in for 200 days
 // (see the scenarios at the bottom) before reading anything off it.
+// An assignment to X_0 in $MAIN OVERRIDES anything passed to init(), so the
+// seeding has to be switchable: SEED_IC = 0 hands the whole state back to the
+// caller.  Every scenario that perturbs the body potassium (acute rescue, the
+// two-patient comparison, the ECG sweep) runs that way, from a complete state
+// vector taken off a converged run -- see state_of() below.
 double gfr_0   = GFR_SET;
 double hco3_ss = (HCO3_SET > 0) ? HCO3_SET
                  : HCO3_0 + (NEAP*pow(gfr_0/GFR0, NAE_EXP) - NEAP)/(K_BUF*V_ECF);
 double ce_0    = CE0 + 0.9*(GFR0 - gfr_0)/GFR0;      // crude seed, refined by run-in
 
+if (SEED_IC > 0.5) {
 KE_0    = ce_0 * V_ECF;
 KIF_0   = CI0 * pow(ce_0/CE0, ALPHA) * V_IF;
 KIS_0   = CI0 * pow(ce_0/CE0, ALPHA) * V_IS;
@@ -303,6 +310,7 @@ INSE_0  = INS_BASE;
 GLU_0   = GLU_BASE;
 GFR_0   = gfr_0;
 RD_0    = RD_FIX;
+}
 
 $ODE
 // =============================================================================
@@ -311,7 +319,11 @@ $ODE
 double Ce   = KE/V_ECF;
 double Cif  = KIF/V_IF;
 double Cis  = KIS/V_IS;
-double hco3 = HCO3A/V_ECF;
+// HCO3_SET > 0 CLAMPS serum bicarbonate for the whole run (the alkali-therapy
+// and DKA scenarios prescribe a bicarbonate rather than letting the acid-base
+// sub-model find it).  It must be honoured here, not only in the initial
+// condition, or the clamp decays back to the model-derived value within hours.
+double hco3 = (HCO3_SET > 0.0) ? HCO3_SET : HCO3A/V_ECF;
 double gfr  = (GFR < 3.0) ? 3.0 : GFR;
 
 // ---- acid-base: Winter's respiratory compensation ---------------------------
@@ -389,8 +401,9 @@ dxdt_KIS   = J_s;
 dxdt_GUTK  = INTAKE - KA_GUT*GUTK - KT_GUT*GUTK;
 dxdt_COLK  = KT_GUT*GUTK + E_col - KST_COL*COLK;
 
-dxdt_HCO3A = NEAP*pow(gfr_rel, NAE_EXP) - NEAP
-             + F_BIC*KA_BIC*BICG + K_BUF*V_ECF*(HCO3_0 - hco3);
+dxdt_HCO3A = (HCO3_SET > 0.0) ? 0.0
+             : NEAP*pow(gfr_rel, NAE_EXP) - NEAP
+               + F_BIC*KA_BIC*BICG + K_BUF*V_ECF*(HCO3_0 - hco3);
 dxdt_BICG  = BIC_RATE - KA_BIC*BICG;
 
 double f_ace   = 1.0 - EMAX_ACE*CACE/(EC50_ACE + CACE);
@@ -431,7 +444,11 @@ dxdt_RD  = (TITRATE > 0.5) ? (-K_DOWN*dn*rd + K_UP*up*(1.0 - rd)) : 0.0;
 // ---- trackers ---------------------------------------------------------------
 double hz_K = (Ce > 5.0) ? exp(BK_HI*pow(Ce - 5.0, PK_HI))
             : ((Ce < 4.0) ? exp(BK_LO*pow(4.0 - Ce, PK_LO)) : 1.0);
-dxdt_T55  = (Ce > 5.5) ? 1.0 : 0.0;
+// A hard indicator here makes lsoda chatter (and fail with "excess work") in
+// exactly the runs that matter -- any patient whose steady state sits on 5.5,
+// which is where every threshold and dietary-ceiling bisection lands.  The
+// logistic is the same tracker with a 0.02 mmol/L transition.
+dxdt_T55  = 1.0/(1.0 + exp(-(Ce - 5.5)/0.02));
 dxdt_CHAZ = hz_K*exp(LNHR_RD*rd)*exp(LNHR_MRA*mra_on);
 dxdt_KREM = phi*KA_GUT*GUTK + phi*R_COL*col_gr;
 
@@ -440,7 +457,7 @@ double K       = KE/V_ECF;
 double KI_F    = KIF/V_IF;
 double KI_S    = KIS/V_IS;
 double KTOT    = KE + KIF + KIS;
-double HCO3ser = HCO3A/V_ECF;
+double HCO3ser = (HCO3_SET > 0.0) ? HCO3_SET : HCO3A/V_ECF;
 double PCO2    = PCO2_0 - 1.2*(HCO3_0 - HCO3ser);
 if (PCO2 < 15.0) PCO2 = 15.0;
 double PHA     = 6.10 + log10((HCO3ser < 1e-6 ? 1e-6 : HCO3ser)/(0.03*PCO2));
@@ -468,7 +485,7 @@ double FB2     = 1.0 + EMAX_B2*B2E/(EC50_B2 + B2E);
 double FPH     = exp(K_PH*(PHA - 7.40));
 double FGLU    = 1.0/(1.0 + K_GLU*((GLU > GLU_BASE) ? (GLU - GLU_BASE) : 0.0));
 double FALD    = 1.0 + EMAX_ALDC*(MROCC - OCC0)/OCC0;
-double LAMrel  = FINS*FB2*FPH*FGLU*FALD;
+LAMrel         = FINS*FB2*FPH*FGLU*FALD;
 
 double RATEP   = KEL_PAT*PATC;
 double RATES   = KT_SZC*SZCP;
@@ -563,12 +580,25 @@ REGIMENS <- list(
 ## sim_steady(): run a regimen to steady state and return the last row.
 ## ---------------------------------------------------------------------------
 sim_steady <- function(mod, pars = list(), tend = RUN_IN) {
+  if (length(pars)) mod <- param(mod, pars)
   mod %>%
-    param(pars) %>%
     mrgsim(end = tend, delta = 1, atol = 1e-8, rtol = 1e-8) %>%
     as.data.frame() %>%
     dplyr::filter(time == max(time))
 }
+
+## ---------------------------------------------------------------------------
+## state_of(): the COMPLETE 30-compartment state from a simulated row, ready to
+## hand back through init().  Any scenario that perturbs the body potassium has
+## to restart from a full state vector and set SEED_IC = 0, because $MAIN would
+## otherwise overwrite the perturbation with the generic seed.
+## ---------------------------------------------------------------------------
+CMT_NAMES <- c("KE","KIF","KIS","HCO3A","ALDO","RASDN","GUTK","COLK",
+               "AACE","CACE","AMRA","CMRA","PATP","PATC","SZCP","SZCC",
+               "INS","INSE","GLU","B2C","B2E","AFUR","CFUR","CAE",
+               "GFR","RD","BICG","T55","CHAZ","KREM")
+
+state_of <- function(row) as.list(row[1, CMT_NAMES])
 
 ## ---------------------------------------------------------------------------
 ## SCENARIO 1-3.  The eGFR-potassium curve and the kaliuresis reserve.
@@ -617,15 +647,22 @@ scenario_binder <- function(mod, gfr = 17) {
 scenario_acute <- function(mod, gfr = 12, target_K = 6.8) {
   base <- mod %>% param(GFR_SET = gfr, ACE_TGT = 20, MRA_TGT = 25, HCO3_SET = 19)
   ss   <- sim_steady(base)
-  # load the patient up to target_K by adding potassium to the body
-  buf  <- ss$BUF_CHR
-  dK   <- (target_K - ss$K) * buf
-  init0 <- list(KE = ss$KE + dK*(0.20*70)/buf,
-                KIF = ss$KIF + dK*(1 - (0.20*70)/buf)*0.25,
-                KIS = ss$KIS + dK*(1 - (0.20*70)/buf)*0.75)
+  # load the patient up to target_K by adding potassium to the body.  The whole
+  # converged state is carried over (SEED_IC = 0), not just the three potassium
+  # compartments: aldosterone, RASDN and the drug concentrations have to start
+  # where the run-in left them or the "rescue" is applied to a different patient.
+  v_ecf <- 0.20*param(base)$BW
+  buf   <- ss$BUF_CHR
+  dK    <- (target_K - ss$K) * buf
+  fE    <- v_ecf/buf
+  init0 <- state_of(ss)
+  init0$KE  <- ss$KE  + dK*fE
+  init0$KIF <- ss$KIF + dK*(1 - fE)*0.25
+  init0$KIS <- ss$KIS + dK*(1 - fE)*0.75
+  init0$T55 <- 0; init0$CHAZ <- 0; init0$KREM <- 0   # trackers restart at t = 0
 
   run <- function(lab, ev = NULL, pars = list()) {
-    m <- base %>% param(pars) %>% init(init0)
+    m <- base %>% param(c(pars, list(SEED_IC = 0))) %>% init(init0)
     o <- if (is.null(ev)) mrgsim(m, end = 2, delta = 1/288)
          else mrgsim(m, ev, end = 2, delta = 1/288)
     as.data.frame(o) %>% dplyr::mutate(arm = lab)
@@ -732,17 +769,49 @@ scenario_alkali <- function(mod, gfr = 20) {
 ##   partition hyperkalaemia.  This is the scenario to run before believing a
 ##   potassium result.
 ## ---------------------------------------------------------------------------
-scenario_two_patients <- function(mod) {
+## ktot_from_K() / K_from_ktot() are the model's OWN partition algebra, in R.
+## Serum potassium is the solution of K_total = Ce*V_ECF + Ci0*LAM*(Ce/Ce0)^a*V_ICF,
+## so going from a whole-body pool to a laboratory number -- the entire point of
+## this scenario -- is an inversion, not a simulation.
+ktot_from_K <- function(mod, Ce, lam = 1.0) {
+  p <- param(mod)
+  Ce*p$FV_ECF*p$BW + p$CI0*lam*(Ce/p$CE0)^p$ALPHA*p$FV_ICF*p$BW
+}
+K_from_ktot <- function(mod, ktot, lam = 1.0) {
+  f <- function(k) ktot_from_K(mod, k, lam) - ktot
+  stats::uniroot(f, c(0.5, 15), tol = 1e-10)$root
+}
+
+scenario_two_patients <- function(mod, K_A = 6.80, deficit_B = 400) {
   normal <- sim_steady(mod, .p(GFR_SET = 100, ACE_TGT = 0, MRA_TGT = 0))
   A <- sim_steady(mod, .p(GFR_SET = 12, ACE_TGT = 20, MRA_TGT = 25, HCO3_SET = 19))
-  # patient B: DKA -- collapse LAMrel via pH, glucose and insulinopenia, and
-  # carry the whole-body deficit DKA always has
-  B <- mod %>%
-    param(GFR_SET = 60, ACE_TGT = 0, MRA_TGT = 0, HCO3_SET = 5,
-          INS_BASE = 0.5, GLU_BASE = 40) %>%
-    init(KE = (normal$KE + normal$KIF + normal$KIS - 400) * 0.016) %>%
-    mrgsim(end = 0.02, delta = 0.001) %>% as.data.frame()
-  list(normal = normal, mass_balance_patient = A, partition_patient = B)
+  # Patient B: DKA -- acidosis, hyperglycaemia and insulinopenia collapse LAMrel.
+  # LAMrel does not depend on the potassium pool, so it can be read off a run
+  # with those three parameters set, and the presenting number is then the
+  # inversion of the DEPLETED pool through that collapsed partition.
+  # NOTE the insulin is set as a STATE, not by moving INS_BASE: INS_BASE is the
+  # reference the insulin effect is measured against (f_ins = 1 at INS_BASE), so
+  # lowering it would model a patient whose normal is 0.5 uU/mL -- no
+  # insulinopenia at all -- instead of a patient who has lost their insulin.
+  ref  <- sim_steady(mod, .p(GFR_SET = 60, ACE_TGT = 0, MRA_TGT = 0))
+  sB   <- state_of(ref)
+  sB$INS <- 0.5; sB$INSE <- 0.5; sB$GLU <- 40
+  Bss  <- mod %>% param(.p(GFR_SET = 60, ACE_TGT = 0, MRA_TGT = 0,
+                           HCO3_SET = 5, SEED_IC = 0)) %>%
+    init(sB) %>% mrgsim(end = 0, delta = 1) %>% as.data.frame()
+  lamB <- Bss$LAMrel[1]
+  ktotB <- normal$KTOT - deficit_B
+  B <- data.frame(LAMrel = lamB, KTOT = ktotB,
+                  K_presenting = K_from_ktot(mod, ktotB, lamB),
+                  K_after_correction = K_from_ktot(mod, ktotB, 1.0))
+  list(normal = normal, mass_balance_patient = A, partition_patient = B,
+       summary = data.frame(
+         patient = c("A: mass balance (CKD 5, ACEi+MRA)", "B: partition (DKA)"),
+         serumK  = c(K_A, B$K_presenting),
+         LAMrel  = c(A$LAMrel, lamB),
+         KTOT    = c(ktot_from_K(mod, K_A, A$LAMrel), ktotB),
+         vs_normal = c(ktot_from_K(mod, K_A, A$LAMrel) - normal$KTOT,
+                       -deficit_B)))
 }
 
 ## ---------------------------------------------------------------------------
@@ -767,11 +836,23 @@ scenario_population <- function(mod, n_gfr = 10, n_diet = 10, n_hco3 = 6) {
 ##   and without calcium.  Calcium restores ~29% of the lost excitability gap
 ##   and removes exactly nothing.
 ## ---------------------------------------------------------------------------
-scenario_ecg <- function(mod, ks = seq(3.0, 8.0, by = 0.25)) {
+## Intracellular K is held at CI0 across the sweep (as in the reference
+## implementation): the point is the Em-Vth arithmetic at a given serum number,
+## not the partition.  SEED_IC = 0 is essential -- with the $MAIN seed active,
+## every row of this table comes back identical.
+scenario_ecg <- function(mod, ks = seq(3.0, 8.0, by = 0.25), ca_g = 0) {
+  p  <- param(mod)
+  ss <- sim_steady(mod)
   do.call(rbind, lapply(ks, function(k) {
-    m <- mod %>% init(KE = k*0.20*70, KIF = 140*0.25*0.36*70, KIS = 140*0.75*0.36*70)
-    o <- as.data.frame(mrgsim(m, end = 0, delta = 1))
-    data.frame(K = k, EM = o$EM[1], GAP = o$GAP[1], QRS = o$QRS[1],
+    s <- state_of(ss)
+    s$KE  <- k*p$FV_ECF*p$BW
+    s$KIF <- p$CI0*p$F_FAST*p$FV_ICF*p$BW
+    s$KIS <- p$CI0*(1 - p$F_FAST)*p$FV_ICF*p$BW
+    s$CAE <- ca_g*p$CA_GAIN
+    o <- mod %>% param(SEED_IC = 0) %>% init(s) %>%
+      mrgsim(end = 0, delta = 1) %>% as.data.frame()
+    data.frame(K = k, EM = o$EM[1], VTH = o$VTH[1], GAP = o$GAP[1],
+               HAVAIL = o$HAVAIL[1], QRS = o$QRS[1],
                TWAVE = o$TWAVE[1], HZK = o$HZK[1])
   }))
 }

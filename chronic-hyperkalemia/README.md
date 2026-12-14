@@ -35,7 +35,7 @@ K_total  =  Ce·V_ECF  +  Ci0 · LAMrel · (Ce/Ce0)^α · V_ICF
 
 | 파일 | 내용 |
 |---|---|
-| [`hk_qsp_model.dot`](hk_qsp_model.dot) · [`.svg`](hk_qsp_model.svg) · [`.png`](hk_qsp_model.png) | 기계론적 지도 — **134 노드 / 15 클러스터 / 229 엣지** |
+| [`hk_qsp_model.dot`](hk_qsp_model.dot) · [`.svg`](hk_qsp_model.svg) · [`.png`](hk_qsp_model.png) | 기계론적 지도 — **134 노드 / 15 클러스터 / 202 엣지** |
 | [`hk_mrgsolve_model.R`](hk_mrgsolve_model.R) | mrgsolve ODE 모델 — **30 구획**, 12 시나리오 함수 |
 | [`hk_reference_model.py`](hk_reference_model.py) | 순수 파이썬 참조 구현 (의존성 0) — 아래 모든 숫자를 **계산**함 |
 | [`hk_model_report.txt`](hk_model_report.txt) | 위 스크립트의 전체 출력 (346줄) — 보정·검증·불일치 |
@@ -47,13 +47,22 @@ python3 hk_reference_model.py      # 보고서 재생성 (~2분 30초, 의존성
 dot -Tsvg hk_qsp_model.dot -o hk_qsp_model.svg
 R -e 'library(mrgsolve); mod <- mread("hk_mrgsolve_model.R"); scenario_all(mod)'
 R -e 'shiny::runApp("hk_shiny_app.R")'
+Rscript hk_validate.R              # 33개 앵커 재현 (31 HIT, 2 기록된 불일치)
+Rscript hk_shiny_test.R            # Shiny 출력 66/66 렌더링
 ```
 
-> **정직성에 관한 주의.** 이 컨테이너에는 R 이 설치되어 있지 않았습니다.
-> `hk_mrgsolve_model.R` 와 `hk_shiny_app.R` 는 **실행 검증되지 않았습니다.**
-> 아래의 모든 수치는 동일한 방정식을 담은 `hk_reference_model.py` 를 실제로
-> 돌려서 얻은 것이며, mrgsolve 파일은 그 파이썬 구현을 1:1로 옮긴 것입니다.
-> 두 구현이 일치한다는 것은 **검증된 사실이 아니라 저자의 주장**입니다.
+> **2026-12-14 검증 (v1.1).** 최초 작성 시에는 컨테이너에 R 이 없어
+> `hk_mrgsolve_model.R` 와 `hk_shiny_app.R` 가 **실행된 적이 없었고**, 아래
+> 수치는 전부 `hk_reference_model.py` 에서 나온 것이었습니다. 이제 R 에서
+> 실제로 돌렸습니다. v1 은 **컴파일조차 되지 않았고**(`LAMrel` 이중 선언),
+> 패치한 뒤에도 네 가지 결함이 있었습니다 — `HCO3_SET` 이 초기값에만
+> 적용되어 알칼리 시나리오가 평평했고, `$MAIN` 의 초기값 시딩이 `init()` 을
+> 덮어써서 급성·ECG·두 환자 시나리오가 전부 무의미한 값을 냈으며,
+> `T55` 의 불연속 지시함수가 역치 탐색마다 lsoda 를 터뜨렸고, Shiny 앱은
+> `mread_cache()` 인자 오류로 **아예 뜨지 않았습니다**. 전부 수정했고
+> 아래 숫자는 R 과 파이썬 양쪽에서 재현됩니다.
+> 상세: [`hk_validation_report.md`](hk_validation_report.md),
+> 재현: `Rscript hk_validate.R` · `Rscript hk_shiny_test.R`.
 
 ---
 
@@ -294,7 +303,10 @@ eGFR 15–60 × 식이 K 40–140 mmol/일 × HCO3 16–26 의 격자, 전원 AC
 `scenario_reserve()` `scenario_binder()` `scenario_acute()` `scenario_dilemma()`
 `scenario_threshold()` `scenario_diet()` `scenario_alkali()`
 `scenario_two_patients()` `scenario_population()` `scenario_ecg()`
-`sim_steady()` `scenario_all()`
+`sim_steady()` `scenario_all()` — 그리고 v1.1 에서 추가된 `state_of()`
+(수렴된 30-구획 상태를 그대로 `init()` 에 되돌려 주는 헬퍼; `SEED_IC = 0`
+과 함께 써야 `$MAIN` 의 시딩이 섭동을 덮어쓰지 않습니다),
+`ktot_from_K()` / `K_from_ktot()` (분배 대수의 정/역변환).
 
 ---
 

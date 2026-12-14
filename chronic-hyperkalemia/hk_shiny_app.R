@@ -36,8 +36,18 @@ library(dplyr)
 library(tidyr)
 library(ggplot2)
 library(DT)
+library(gridExtra)
 
-mod <- mread_cache("hk", "hk_mrgsolve_model.R")
+
+# mread_cache()'s second argument is a PROJECT DIRECTORY, not a file, so
+# mread_cache("hk", "hk_mrgsolve_model.R") dies at load with "the model file
+# hk.cpp does not exist".  Point it at the directory the file lives in.
+MODEL_FILE <- "hk_mrgsolve_model.R"
+mod <- mread_cache(MODEL_FILE)
+
+## CMT_NAMES comes from the model file's $ENV block (mread attaches it), so the
+## app and the model can never disagree about the state vector.
+CMT_NAMES <- mod@envir$CMT_NAMES
 
 RUN_IN <- 250
 
@@ -413,11 +423,18 @@ server <- function(input, output, session) {
     s <- ss()
     dK <- (input$acuteK - s$K)*s$BUF_CHR
     v_e <- 0.20*input$bw
-    i0 <- list(KE = s$KE + dK*v_e/s$BUF_CHR,
-               KIF = s$KIF + dK*(1 - v_e/s$BUF_CHR)*0.25,
-               KIS = s$KIS + dK*(1 - v_e/s$BUF_CHR)*0.75)
+    # The WHOLE converged state is carried over and SEED_IC = 0 switches off the
+    # $MAIN seeding; without that, init() is overwritten and every rescue arm
+    # silently starts from the chronic steady state instead of the acute one.
+    i0 <- as.list(s[1, CMT_NAMES])
+    i0$KE  <- s$KE  + dK*v_e/s$BUF_CHR
+    i0$KIF <- s$KIF + dK*(1 - v_e/s$BUF_CHR)*0.25
+    i0$KIS <- s$KIS + dK*(1 - v_e/s$BUF_CHR)*0.75
+    i0$T55 <- 0; i0$CHAZ <- 0; i0$KREM <- 0   # the trackers restart at the event
     run <- function(lab, ev_ = NULL, extra = list()) {
-      m <- mod %>% param(c(p, extra)) %>% init(i0)
+      # modifyList, NOT c(): c(p, extra) leaves TWO entries called SZC_RATE and
+      # param() keeps the first, so the binder arm would silently run at 0 g/day.
+      m <- mod %>% param(modifyList(p, c(extra, list(SEED_IC = 0)))) %>% init(i0)
       o <- if (is.null(ev_)) mrgsim(m, end = 2, delta = 1/288)
            else mrgsim(m, ev_, end = 2, delta = 1/288)
       as.data.frame(o) %>% mutate(arm = lab)
@@ -460,6 +477,8 @@ server <- function(input, output, session) {
 
   long_run <- reactive({
     sel <- if (input$tabs == "6. RAASi 딜레마") names(SCEN) else input$scen
+    # unchecking every box on tab 7 otherwise propagates a NULL into select()
+    validate(need(length(sel) > 0, "비교할 처방을 하나 이상 선택하십시오."))
     do.call(rbind, lapply(sel, function(a) {
       pp <- base_pars()
       pp$PAT_RATE <- 0; pp$SZC_RATE <- 0
