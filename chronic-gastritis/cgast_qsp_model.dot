@@ -1,9 +1,9 @@
 digraph ChrGastritis_QSP {
 
   graph [
-    label = "Chronic Gastritis QSP Model\nH. pylori Colonization → Virulence → Inflammation → Correa Cascade → Eradication Therapy",
+    label = "Chronic Gastritis QSP Model (v2, validated 2026-12-14)\nH. pylori Colonization → Virulence → Inflammation → Correa Cascade → Eradication Therapy",
     labelloc = t, fontsize = 20, fontname = "Helvetica-Bold",
-    splines = ortho, rankdir = LR, nodesep = 0.38, ranksep = 0.80,
+    splines = spline, newrank = true, rankdir = LR, nodesep = 0.38, ranksep = 0.80,
     bgcolor = "#FAFAFA", compound = true
   ]
   node [fontname = "Helvetica", fontsize = 9, style = "filled,rounded", shape = box]
@@ -14,7 +14,7 @@ digraph ChrGastritis_QSP {
      ============================================================ */
   subgraph cluster_Hp {
     label = "H. pylori Colonization"
-    style = filled; color = "#388E3C"; bgcolor = "#E8F5E9"
+    style = "filled,rounded"; color = "#388E3C"; fillcolor = "#E8F5E9"; penwidth = 2
 
     Hp_luminal     [label = "H. pylori\n(Luminal)", fillcolor = "#A5D6A7"]
     Hp_mucosal     [label = "H. pylori\n(Mucosal)",  fillcolor = "#66BB6A"]
@@ -33,7 +33,7 @@ digraph ChrGastritis_QSP {
      ============================================================ */
   subgraph cluster_VF {
     label = "Virulence Factors (CagA / VacA / OipA / HopQ)"
-    style = filled; color = "#1565C0"; bgcolor = "#E3F2FD"
+    style = "filled,rounded"; color = "#1565C0"; fillcolor = "#E3F2FD"; penwidth = 2
 
     cagPAI       [label = "cag Pathogenicity\nIsland (cagPAI)",   fillcolor = "#90CAF9"]
     CagA_T4SS    [label = "CagA Injection\nvia T4SS",             fillcolor = "#90CAF9"]
@@ -59,7 +59,7 @@ digraph ChrGastritis_QSP {
      ============================================================ */
   subgraph cluster_innate {
     label = "Innate Immune Response"
-    style = filled; color = "#880E4F"; bgcolor = "#FCE4EC"
+    style = "filled,rounded"; color = "#880E4F"; fillcolor = "#FCE4EC"; penwidth = 2
 
     TLR4_ep       [label = "TLR4 (Epithelial)",      fillcolor = "#F48FB1"]
     TLR5_ep       [label = "TLR5 (Epithelial)",      fillcolor = "#F48FB1"]
@@ -94,7 +94,7 @@ digraph ChrGastritis_QSP {
      ============================================================ */
   subgraph cluster_adaptive {
     label = "Adaptive Immune Response"
-    style = filled; color = "#4527A0"; bgcolor = "#EDE7F6"
+    style = "filled,rounded"; color = "#4527A0"; fillcolor = "#EDE7F6"; penwidth = 2
 
     IL12_23   [label = "IL-12 / IL-23",          fillcolor = "#B39DDB"]
     IL10      [label = "IL-10\n(Anti-inflam)",    fillcolor = "#CE93D8"]
@@ -118,7 +118,7 @@ digraph ChrGastritis_QSP {
      ============================================================ */
   subgraph cluster_gastric {
     label = "Gastric Physiology"
-    style = filled; color = "#F57F17"; bgcolor = "#FFFDE7"
+    style = "filled,rounded"; color = "#F57F17"; fillcolor = "#FFFDE7"; penwidth = 2
 
     PariCell     [label = "Parietal Cells\n(Corpus)",        fillcolor = "#FFF176"]
     HKATPase     [label = "H⁺/K⁺-ATPase\n(Proton Pump)",    fillcolor = "#FDD835"]
@@ -147,7 +147,7 @@ digraph ChrGastritis_QSP {
      ============================================================ */
   subgraph cluster_correa {
     label = "Correa Cascade (Gastric Disease Progression)"
-    style = filled; color = "#BF360C"; bgcolor = "#FBE9E7"
+    style = "filled,rounded"; color = "#BF360C"; fillcolor = "#FBE9E7"; penwidth = 2
 
     Normal_mucosa    [label = "Normal Gastric\nMucosa",             fillcolor = "#FFCCBC"]
     Superficial_G    [label = "Superficial / Non-atrophic\nGastritis (NAG)", fillcolor = "#FFAB91"]
@@ -176,7 +176,7 @@ digraph ChrGastritis_QSP {
      ============================================================ */
   subgraph cluster_PK {
     label = "Drug Pharmacokinetics (PK)"
-    style = filled; color = "#37474F"; bgcolor = "#ECEFF1"
+    style = "filled,rounded"; color = "#37474F"; fillcolor = "#ECEFF1"; penwidth = 2
 
     PPI_oral    [label = "PPI Oral Dose\n(omeprazole 20mg)", fillcolor = "#B0BEC5"]
     PPI_gut     [label = "PPI (GI Lumen)",                   fillcolor = "#90A4AE"]
@@ -203,7 +203,7 @@ digraph ChrGastritis_QSP {
      ============================================================ */
   subgraph cluster_PD {
     label = "Drug Pharmacodynamics (PD)"
-    style = filled; color = "#0277BD"; bgcolor = "#E1F5FE"
+    style = "filled,rounded"; color = "#0277BD"; fillcolor = "#E1F5FE"; penwidth = 2
 
     PPI_effect    [label = "PPI → Irreversible\nH+/K+-ATPase Inhibition",  fillcolor = "#81D4FA"]
     VPZ_effect    [label = "VPZ → K+-competitive\nAcid Blocker (fast)",     fillcolor = "#4FC3F7"]
@@ -227,7 +227,7 @@ digraph ChrGastritis_QSP {
      ============================================================ */
   subgraph cluster_endpoints {
     label = "Clinical Endpoints & Biomarkers"
-    style = filled; color = "#2E7D32"; bgcolor = "#F1F8E9"
+    style = "filled,rounded"; color = "#2E7D32"; fillcolor = "#F1F8E9"; penwidth = 2
 
     symptom_score  [label = "Global Symptom Score\n(GIS 0-16)",        fillcolor = "#A5D6A7"]
     epigastric_pain[label = "Epigastric Pain\n(NRS 0-10)",             fillcolor = "#81C784"]
@@ -252,7 +252,7 @@ digraph ChrGastritis_QSP {
      ============================================================ */
   subgraph cluster_systemic {
     label = "Systemic / Extra-gastric Effects"
-    style = filled; color = "#E65100"; bgcolor = "#FFF3E0"
+    style = "filled,rounded"; color = "#E65100"; fillcolor = "#FFF3E0"; penwidth = 2
 
     iron_def     [label = "Iron Deficiency\n(IDA – achlorhydria)",    fillcolor = "#FFCC80"]
     vitB12_def   [label = "Vitamin B12\nDeficiency (IF loss)",        fillcolor = "#FFCC80"]
@@ -270,253 +270,264 @@ digraph ChrGastritis_QSP {
   /* ============================================================
      EDGES – Colonization
      ============================================================ */
-  Hp_luminal  -> Hp_adhesion    [label = "BabA/HopQ"]
-  Hp_motility -> mucus_pen      [label = "enables"]
-  mucus_pen   -> Hp_adhesion    [label = "penetrates"]
-  Hp_adhesion -> Hp_mucosal     [label = "establishes"]
-  Hp_urease   -> NH3_local      [label = "generates"]
-  NH3_local   -> gastric_pH     [label = "alkalinizes"]
-  gastric_pH  -> Hp_growth_rate [label = "pH 6-7 optimal"]
-  Hp_growth_rate -> Hp_mucosal  [label = "proliferates"]
-  Hp_mucosal  -> Hp_density     [label = "quantified as"]
-  babA        -> Hp_adhesion    [label = "Lewis b bond"]
-  sabA        -> Hp_adhesion    [label = "sialyl-Lex bond"]
+  Hp_luminal -> Hp_adhesion [label = "BabA/HopQ"]
+  Hp_motility -> mucus_pen [label = "enables"]
+  mucus_pen -> Hp_adhesion [label = "penetrates"]
+  Hp_adhesion -> Hp_mucosal [label = "establishes"]
+  Hp_urease -> NH3_local [label = "generates"]
+  NH3_local -> gastric_pH [label = "alkalinizes"]
+  gastric_pH -> Hp_growth_rate [label = "pH 6-7 optimal"]
+  Hp_growth_rate -> Hp_mucosal [label = "proliferates"]
+  Hp_mucosal -> Hp_density [label = "quantified as"]
+  babA -> Hp_adhesion [label = "Lewis b bond"]
+  sabA -> Hp_adhesion [label = "sialyl-Lex bond"]
 
   /* ============================================================
      EDGES – Virulence Factors
      ============================================================ */
-  Hp_mucosal -> cagPAI         [label = "expresses"]
-  cagPAI     -> CagA_T4SS      [label = "encodes T4SS"]
-  CagA_T4SS  -> CagA_cell      [label = "injects CagA"]
-  CagA_cell  -> EPIYA          [label = "phosphorylates"]
-  EPIYA      -> CagA_SHP2      [label = "binds SHP2"]
-  CagA_SHP2  -> MAPK_ERK       [label = "activates"]
-  CagA_cell  -> CagA_EGFR      [label = "transactivates"]
-  CagA_EGFR  -> MAPK_ERK       [label = "activates"]
-  Hp_mucosal -> VacA_s1m1      [label = "secretes"]
-  VacA_s1m1  -> VacA_vacuole   [label = "vacuolation"]
-  VacA_s1m1  -> VacA_pore      [label = "pore formation"]
-  VacA_vacuole -> VacA_mito    [label = "targets mitochond"]
-  VacA_mito  -> ROS_ep         [label = "generates ROS"]
-  VacA_pore  -> NLRP3          [label = "activates"]
-  Hp_mucosal -> OipA           [label = "expresses"]
-  OipA       -> NFkB           [label = "direct activation"]
-  Hp_mucosal -> HopQ           [label = "expresses"]
-  HopQ       -> Hp_adhesion    [label = "CEA mediated"]
-  Hp_mucosal -> LPS_Hp         [label = "releases"]
-  LPS_Hp     -> TLR4_ep        [label = "agonist"]
-  Hp_mucosal -> flagellin_Hp   [label = "releases"]
-  flagellin_Hp -> TLR5_ep      [label = "agonist"]
-  Hp_mucosal -> PG_fragment    [label = "releases"]
-  PG_fragment -> NOD1          [label = "activates"]
+  Hp_mucosal -> cagPAI [label = "expresses"]
+  cagPAI -> CagA_T4SS [label = "encodes T4SS"]
+  CagA_T4SS -> CagA_cell [label = "injects CagA"]
+  CagA_cell -> EPIYA [label = "phosphorylates"]
+  EPIYA -> CagA_SHP2 [label = "binds SHP2"]
+  CagA_SHP2 -> MAPK_ERK [label = "activates"]
+  CagA_cell -> CagA_EGFR [label = "transactivates"]
+  CagA_EGFR -> MAPK_ERK [label = "activates"]
+  Hp_mucosal -> VacA_s1m1 [label = "secretes"]
+  VacA_s1m1 -> VacA_vacuole [label = "vacuolation"]
+  VacA_s1m1 -> VacA_pore [label = "pore formation"]
+  VacA_vacuole -> VacA_mito [label = "targets mitochond"]
+  VacA_mito -> ROS_ep [label = "generates ROS"]
+  VacA_pore -> NLRP3 [label = "activates"]
+  Hp_mucosal -> OipA [label = "expresses"]
+  OipA -> NFkB [label = "direct activation"]
+  Hp_mucosal -> HopQ [label = "expresses"]
+  HopQ -> Hp_adhesion [label = "CEA mediated"]
+  Hp_mucosal -> LPS_Hp [label = "releases"]
+  LPS_Hp -> TLR4_ep [label = "agonist"]
+  Hp_mucosal -> flagellin_Hp [label = "releases"]
+  flagellin_Hp -> TLR5_ep [label = "agonist"]
+  Hp_mucosal -> PG_fragment [label = "releases"]
+  PG_fragment -> NOD1 [label = "activates"]
 
   /* ============================================================
      EDGES – Innate Immunity
      ============================================================ */
-  TLR4_ep  -> NFkB        [label = "MyD88"]
-  TLR5_ep  -> NFkB        [label = "TRIF"]
-  TLR9_ep  -> NFkB        [label = "CpG DNA"]
-  NOD1     -> NFkB        [label = "RIPK2"]
-  MAPK_ERK -> AP1         [label = "activates"]
-  NFkB     -> IL8_ep      [label = "transcribes"]
-  NFkB     -> TNFa        [label = "transcribes"]
-  NFkB     -> IL6         [label = "transcribes"]
-  NFkB     -> IL1b_pro    [label = "transcribes"]
-  NFkB     -> iNOS        [label = "transcribes"]
-  NFkB     -> COX2_ep     [label = "transcribes"]
-  AP1      -> IL8_ep      [label = "co-transcribes"]
-  AP1      -> COX2_ep     [label = "co-transcribes"]
-  COX2_ep  -> PGE2_inflam [label = "produces"]
-  NLRP3    -> Caspase1    [label = "activates"]
-  Caspase1 -> IL1b        [label = "cleaves pro-IL1β"]
-  Caspase1 -> IL18        [label = "cleaves pro-IL18"]
-  IL1b_pro -> IL1b        [label = "via Caspase-1"]
-  IL8_ep   -> Neutrophil  [label = "chemotaxis"]
-  Neutrophil -> ROS_ep    [label = "NADPH oxidase"]
-  Neutrophil -> NET_form  [label = "NETosis"]
-  Neutrophil -> elastase  [label = "releases"]
-  Neutrophil -> MPO       [label = "releases"]
-  MPO      -> ROS_ep      [label = "HOCl generation"]
-  ROS_ep   -> NFkB        [label = "amplifies (loop)"]
-  iNOS     -> ROS_ep      [label = "NO + RNS"]
-  TNFa     -> Macrophage_M1 [label = "activates"]
-  IL6      -> DC          [label = "matures"]
-  DC       -> Th1         [label = "IL-12-dependent"]
-  DC       -> Th17        [label = "IL-23-dependent"]
-  Macrophage_M1 -> IL12_23  [label = "secretes"]
-  Macrophage_M1 -> TNFa     [label = "amplifies"]
-  Macrophage_M2 -> IL10     [label = "secretes"]
-  Macrophage_M2 -> TGFb     [label = "secretes"]
+  TLR4_ep -> NFkB [label = "MyD88 (Hp LPS\nweak agonist)"]
+  TLR5_ep -> NFkB [label = "MyD88 (Hp flagellin\nlargely evades TLR5)"]
+  TLR9_ep -> NFkB [label = "CpG DNA"]
+  NOD1 -> NFkB [label = "RIPK2"]
+  MAPK_ERK -> AP1 [label = "activates"]
+  NFkB -> IL8_ep [label = "transcribes"]
+  NFkB -> TNFa [label = "transcribes"]
+  NFkB -> IL6 [label = "transcribes"]
+  NFkB -> IL1b_pro [label = "transcribes"]
+  NFkB -> iNOS [label = "transcribes"]
+  NFkB -> COX2_ep [label = "transcribes"]
+  AP1 -> IL8_ep [label = "co-transcribes"]
+  AP1 -> COX2_ep [label = "co-transcribes"]
+  COX2_ep -> PGE2_inflam [label = "produces"]
+  NLRP3 -> Caspase1 [label = "activates"]
+  Caspase1 -> IL1b [label = "cleaves pro-IL1β"]
+  Caspase1 -> IL18 [label = "cleaves pro-IL18"]
+  IL1b_pro -> IL1b [label = "via Caspase-1"]
+  IL8_ep -> Neutrophil [label = "chemotaxis"]
+  Neutrophil -> ROS_ep [label = "NADPH oxidase"]
+  Neutrophil -> NET_form [label = "NETosis"]
+  Neutrophil -> elastase [label = "releases"]
+  Neutrophil -> MPO [label = "releases"]
+  MPO -> ROS_ep [label = "HOCl generation"]
+  ROS_ep -> NFkB [label = "amplifies (loop)"]
+  iNOS -> ROS_ep [label = "NO + RNS"]
+  TNFa -> Macrophage_M1 [label = "activates"]
+  IL6 -> DC [label = "matures"]
+  DC -> Th1 [label = "IL-12-dependent"]
+  DC -> Th17 [label = "IL-23-dependent"]
+  Macrophage_M1 -> IL12_23 [label = "secretes"]
+  Macrophage_M1 -> TNFa [label = "amplifies"]
+  Macrophage_M2 -> IL10 [label = "secretes"]
+  Macrophage_M2 -> TGFb [label = "secretes"]
 
   /* ============================================================
      EDGES – Adaptive Immunity
      ============================================================ */
-  IL12_23 -> Th1         [label = "IL-12 polarizes"]
-  Th1     -> IFNg        [label = "secretes"]
-  IFNg    -> Macrophage_M1 [label = "activates M1"]
-  IFNg    -> CD8_T       [label = "activates CTL"]
-  CD8_T   -> MALT_lymph  [label = "populates"]
-  Th2     -> IL4_IL13    [label = "secretes"]
-  IL4_IL13 -> B_cell     [label = "class switch IgA"]
-  B_cell  -> IgA_HP      [label = "secretory IgA"]
-  B_cell  -> IgG_HP      [label = "systemic IgG"]
-  B_cell  -> MALT_lymph  [label = "forms follicles"]
-  IgA_HP  -> Hp_mucosal  [label = "opsonizes"]
-  Th17    -> IL17A       [label = "secretes"]
-  IL17A   -> NFkB        [label = "amplifies"]
-  TGFb    -> Treg        [label = "induces FoxP3"]
-  Treg    -> Th1         [label = "suppresses (IL-10)"]
-  Treg    -> Th17        [label = "suppresses"]
-  IL10    -> NFkB        [label = "inhibits"]
-  IL12_23 -> Th17        [label = "IL-23 stabilizes"]
+  IL12_23 -> Th1 [label = "IL-12 polarizes"]
+  Th1 -> IFNg [label = "secretes"]
+  IFNg -> Macrophage_M1 [label = "activates M1"]
+  IFNg -> CD8_T [label = "activates CTL"]
+  CD8_T -> MALT_lymph [label = "populates"]
+  Th2 -> IL4_IL13 [label = "secretes"]
+  IL4_IL13 -> B_cell [label = "B-cell help"]
+  B_cell -> IgA_HP [label = "secretory IgA"]
+  B_cell -> IgG_HP [label = "systemic IgG"]
+  B_cell -> MALT_lymph [label = "forms follicles"]
+  IgA_HP -> Hp_mucosal [label = "opsonizes", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  Th17 -> IL17A [label = "secretes"]
+  IL17A -> NFkB [label = "amplifies"]
+  TGFb -> Treg [label = "induces FoxP3"]
+  Treg -> Th1 [label = "suppresses (IL-10)", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  Treg -> Th17 [label = "suppresses", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  IL10 -> NFkB [label = "inhibits", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  IL12_23 -> Th17 [label = "IL-23 stabilizes"]
 
   /* ============================================================
      EDGES – Gastric Physiology
      ============================================================ */
-  Hp_mucosal  -> Gcell        [label = "antral HP → G-cell↑"]
-  Gcell       -> Gastrin       [label = "secretes G17"]
-  Gastrin     -> CCK2R         [label = "binds CCK-2R"]
-  CCK2R       -> PariCell      [label = "stimulates"]
-  CCK2R       -> ECL_cell      [label = "stimulates"]
-  ECL_cell    -> Histamine_E   [label = "releases"]
-  Histamine_E -> H2R           [label = "binds H2R"]
-  H2R         -> PariCell      [label = "stimulates"]
-  PariCell    -> HKATPase      [label = "expresses"]
-  HKATPase    -> HCl_output    [label = "pumps H⁺"]
-  HCl_output  -> gastric_pH    [label = "acidifies lumen"]
-  Dcell       -> Somatostatin  [label = "secretes SST"]
-  Somatostatin -> Gcell        [label = "inhibits"]
-  Somatostatin -> ECL_cell     [label = "inhibits"]
-  Hp_mucosal  -> Somatostatin  [label = "inhibits D-cell"]
-  mucus_layer -> MUC5AC        [label = "key component"]
-  mucus_layer -> MUC6          [label = "deep layer"]
-  PGE2_mucosal -> mucus_layer  [label = "stimulates"]
-  PGE2_mucosal -> HCO3_sec     [label = "stimulates"]
-  EGF_mucosa  -> mucus_layer   [label = "repairs"]
-  Pepsinogen  -> Pepsin        [label = "HCl activation"]
-  HCl_output  -> Pepsin        [label = "activates"]
-  IL1b        -> PariCell      [label = "inhibits (potent)"]
-  TNFa        -> PariCell      [label = "inhibits"]
-  IFNg        -> PariCell      [label = "inhibits"]
-  ROS_ep      -> mucus_layer   [label = "degrades"]
-  elastase    -> mucus_layer   [label = "degrades"]
+  Hp_mucosal -> Gcell [label = "antral HP → G-cell↑"]
+  Gcell -> Gastrin [label = "secretes G17"]
+  Gastrin -> CCK2R [label = "binds CCK-2R"]
+  CCK2R -> PariCell [label = "stimulates"]
+  CCK2R -> ECL_cell [label = "stimulates"]
+  ECL_cell -> Histamine_E [label = "releases"]
+  Histamine_E -> H2R [label = "binds H2R"]
+  H2R -> PariCell [label = "stimulates"]
+  PariCell -> HKATPase [label = "expresses"]
+  HKATPase -> HCl_output [label = "pumps H⁺"]
+  HCl_output -> gastric_pH [label = "acidifies lumen"]
+  Dcell -> Somatostatin [label = "secretes SST"]
+  Somatostatin -> Gcell [label = "inhibits", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  Somatostatin -> ECL_cell [label = "inhibits", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  Hp_mucosal -> Somatostatin [label = "inhibits D-cell", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  mucus_layer -> MUC5AC [label = "key component"]
+  mucus_layer -> MUC6 [label = "deep layer"]
+  PGE2_mucosal -> mucus_layer [label = "stimulates"]
+  PGE2_mucosal -> HCO3_sec [label = "stimulates"]
+  EGF_mucosa -> mucus_layer [label = "repairs"]
+  Pepsinogen -> Pepsin [label = "HCl activation"]
+  HCl_output -> Pepsin [label = "activates"]
+  IL1b -> PariCell [label = "inhibits (potent)", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  TNFa -> PariCell [label = "inhibits", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  IFNg -> PariCell [label = "inhibits", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  ROS_ep -> mucus_layer [label = "degrades", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  elastase -> mucus_layer [label = "degrades", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
 
   /* ============================================================
      EDGES – Correa Cascade
      ============================================================ */
   Normal_mucosa -> Superficial_G [label = "Hp + inflammation"]
-  Superficial_G -> Atrophic_G   [label = "chronic inflam\n(years–decades)"]
-  Atrophic_G    -> IM_complete  [label = "intestinal\nmetaplasia"]
-  IM_complete   -> IM_incomplete [label = "type switch\n(incomplete IM)"]
-  IM_incomplete -> LGD           [label = "dysplasia"]
-  LGD           -> HGD           [label = "progression"]
-  HGD           -> EGC           [label = "carcinoma"]
-  IL1b          -> Atrophic_G    [label = "drives atrophy"]
-  TNFa          -> Atrophic_G    [label = "drives"]
-  IFNg          -> Atrophic_G    [label = "drives"]
-  ROS_ep        -> p53_mut       [label = "DNA damage"]
-  ROS_ep        -> CDH1_loss     [label = "oxidative silencing"]
-  MMP_ecm       -> Atrophic_G    [label = "ECM destruction"]
-  CDH1_loss     -> LGD           [label = "loss of polarity"]
-  RUNX3_loss    -> IM_incomplete [label = "epigenetic silencing"]
-  p53_mut       -> HGD           [label = "clonal expansion"]
-  COX2_up       -> EGC           [label = "promotes survival"]
-  Wnt_path      -> LGD           [label = "Wnt activation"]
-  EGFR_amp      -> EGC           [label = "growth signal"]
-  PCNA_prolif   -> LGD           [label = "proliferation"]
-  NFkB          -> COX2_up       [label = "transcribes"]
-  Atrophic_G    -> PG_I_level    [label = "corpus damage\n→ PGI↓"]
-  IL8_ep        -> PG_II_level   [label = "inflammation\n→ PGII↑"]
-  PG_I_level    -> PG_ratio_val  [label = "numerator"]
-  PG_II_level   -> PG_ratio_val  [label = "denominator"]
-  PG_ratio_val  -> OLGA_stage    [label = "correlates (<3)"]
-  MALT_lymph    -> MALT_lymph2   [label = "rare progression"]
-  EGC           -> GC_lifetime   [label = "represents"]
+  Superficial_G -> Atrophic_G [label = "chronic inflam\n(years–decades)"]
+  Atrophic_G -> IM_complete [label = "intestinal\nmetaplasia"]
+  IM_complete -> IM_incomplete [label = "type switch\n(incomplete IM)"]
+  IM_incomplete -> LGD [label = "dysplasia"]
+  LGD -> HGD [label = "progression"]
+  HGD -> EGC [label = "carcinoma"]
+  IL1b -> Atrophic_G [label = "drives atrophy"]
+  TNFa -> Atrophic_G [label = "drives"]
+  IFNg -> Atrophic_G [label = "drives"]
+  ROS_ep -> p53_mut [label = "DNA damage"]
+  ROS_ep -> CDH1_loss [label = "oxidative silencing"]
+  MMP_ecm -> Atrophic_G [label = "ECM destruction"]
+  CDH1_loss -> LGD [label = "loss of polarity"]
+  RUNX3_loss -> IM_incomplete [label = "epigenetic silencing"]
+  p53_mut -> HGD [label = "clonal expansion"]
+  COX2_up -> EGC [label = "promotes survival"]
+  Wnt_path -> LGD [label = "Wnt activation"]
+  EGFR_amp -> EGC [label = "growth signal"]
+  PCNA_prolif -> LGD [label = "proliferation"]
+  NFkB -> COX2_up [label = "transcribes"]
+  Atrophic_G -> PG_I_level [label = "corpus damage\n→ PGI↓"]
+  IL8_ep -> PG_II_level [label = "inflammation\n→ PGII↑"]
+  PG_I_level -> PG_ratio_val [label = "numerator"]
+  PG_II_level -> PG_ratio_val [label = "denominator"]
+  PG_ratio_val -> OLGA_stage [label = "correlates (<3)"]
+  MALT_lymph -> MALT_lymph2 [label = "rare progression"]
+  EGC -> GC_lifetime [label = "represents"]
 
   /* ============================================================
      EDGES – Drug PK
      ============================================================ */
-  PPI_oral   -> PPI_gut     [label = "dissolution\nF=0.65"]
-  PPI_gut    -> PPI_plasma  [label = "absorption\nKa=0.50/h"]
-  PPI_plasma -> PPI_acid    [label = "canalicular uptake\nthen activated"]
-  AMX_oral   -> AMX_plasma  [label = "F=0.90 Ka=1.0/h"]
+  PPI_oral -> PPI_gut [label = "enteric-coated;\nomeprazole-equivalent dose"]
+  PPI_gut -> PPI_plasma [label = "ka 1.5/h; CL by CYP2C19\nEM 1 · IM 0.40 · PM 0.12"]
+  PPI_plasma -> PPI_acid [label = "acid-activated in canaliculus\n(pump t½ ~42 h)"]
+  AMX_oral -> AMX_plasma [label = "F 0.8, ka 2/h, t½ 1.3 h"]
   AMX_plasma -> AMX_gastric [label = "Kd distribution"]
-  CLR_oral   -> CLR_plasma  [label = "F=0.55 Ka=0.6/h"]
+  CLR_oral -> CLR_plasma [label = "F 0.55, t½ 5.7 h"]
   CLR_plasma -> CLR_gastric [label = "8-12× tissue conc"]
-  MTZ_oral   -> MTZ_plasma  [label = "F=0.99 Ka=0.8/h"]
-  BSS_oral   -> BSS_mucosa  [label = "local action"]
-  VPZ_oral   -> VPZ_plasma  [label = "F=0.80 Ka=1.2/h"]
-  TET_oral   -> TET_gastric [label = "F=0.75 Ka=0.7/h"]
+  MTZ_oral -> MTZ_plasma [label = "F 1.0, t½ 7.8 h"]
+  BSS_oral -> BSS_mucosa [label = "local action"]
+  VPZ_oral -> VPZ_plasma [label = "V/F 1000 L, t½ 7.9 h"]
+  TET_oral -> TET_gastric [label = "F 0.7, t½ 7.5 h"]
 
   /* ============================================================
      EDGES – Drug PD
      ============================================================ */
-  PPI_acid    -> PPI_effect  [label = "irreversible bind"]
-  PPI_effect  -> HKATPase    [label = "covalent inhibit"]
-  VPZ_plasma  -> VPZ_effect  [label = "K+-competitive"]
-  VPZ_effect  -> HKATPase    [label = "fast reversible block"]
-  HKATPase    -> HCl_output  [label = "inhibited → pH↑"]
-  HCl_output  -> pH_ABX_stab [label = "pH 5-6 → stable AMX"]
-  PPI_effect  -> pH_ABX_stab [label = "raises pH"]
-  AMX_gastric -> AMX_PD      [label = "MIC > 0.016-0.5 mg/L"]
-  CLR_gastric -> CLR_PD      [label = "MIC > 0.016-64 mg/L"]
-  MTZ_plasma  -> MTZ_PD      [label = "MIC > 0.25-32 mg/L"]
-  BSS_mucosa  -> BSS_PD      [label = "local barrier"]
-  TET_gastric -> TET_PD      [label = "ribosome block"]
-  CLR_resist  -> CLR_PD      [label = "reduces efficacy"]
-  MTZ_resist  -> MTZ_PD      [label = "reduces efficacy"]
-  CLR_resist  -> dual_resist [label = "component"]
-  MTZ_resist  -> dual_resist [label = "component"]
-  AMX_PD      -> kill_rate_Hp [label = "contributes"]
-  CLR_PD      -> kill_rate_Hp [label = "contributes (major)"]
-  MTZ_PD      -> kill_rate_Hp [label = "contributes"]
-  BSS_PD      -> kill_rate_Hp [label = "reduces adhesion"]
-  TET_PD      -> kill_rate_Hp [label = "contributes"]
-  pH_ABX_stab -> AMX_PD      [label = "enhances efficacy"]
-  kill_rate_Hp -> eradication [label = "outcome (14 days)"]
-  eradication -> Hp_mucosal   [label = "clears bacteria"]
-  Hp_mucosal  -> reinfection  [label = "rare adult re-infect"]
+  PPI_acid -> PPI_effect [label = "irreversible bind"]
+  PPI_effect -> HKATPase [label = "covalent inhibit", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  VPZ_plasma -> VPZ_effect [label = "K+-competitive"]
+  VPZ_effect -> HKATPase [label = "K+-competitive,\nslow dissociation", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  HCl_output -> pH_ABX_stab [label = "low secretion → pH>4\nholding time ↑", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  PPI_effect -> pH_ABX_stab [label = "raises pH"]
+  AMX_gastric -> AMX_PD [label = "time-dependent\n(Hill 3)"]
+  CLR_gastric -> CLR_PD [label = "MIC > 0.016-64 mg/L"]
+  MTZ_plasma -> MTZ_PD [label = "MIC > 0.25-32 mg/L"]
+  BSS_mucosa -> BSS_PD [label = "local barrier"]
+  TET_gastric -> TET_PD [label = "ribosome block"]
+  CLR_resist -> CLR_PD [label = "reduces efficacy", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  MTZ_resist -> MTZ_PD [label = "reduces efficacy", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  CLR_resist -> dual_resist [label = "component"]
+  MTZ_resist -> dual_resist [label = "component"]
+  AMX_PD -> kill_rate_Hp [label = "contributes"]
+  CLR_PD -> kill_rate_Hp [label = "contributes (major)"]
+  MTZ_PD -> kill_rate_Hp [label = "contributes"]
+  BSS_PD -> kill_rate_Hp [label = "reduces adhesion"]
+  TET_PD -> kill_rate_Hp [label = "contributes"]
+  pH_ABX_stab -> AMX_PD [label = "replicating Hp:\nAMX active"]
+  kill_rate_Hp -> eradication [label = "load < 1 CFU\n(absorbing)"]
+  eradication -> Hp_mucosal [label = "clears bacteria", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  Hp_mucosal -> reinfection [label = "rare adult re-infection\n(not modelled)"]
 
   /* ============================================================
      EDGES – Clinical Endpoints
      ============================================================ */
-  Hp_mucosal  -> UBT_result    [label = "detected 13C-CO2"]
-  Hp_mucosal  -> HpSA_stool    [label = "antigen shed"]
-  IgG_HP      -> Hp_serology   [label = "detected"]
-  IgG_HP      -> CagA_sero     [label = "CagA+ subgroup"]
-  Gastrin     -> G17_serum     [label = "measured"]
-  PG_I_level  -> PGI_serum     [label = "measured"]
-  PG_II_level -> PGII_serum    [label = "measured"]
+  Hp_mucosal -> UBT_result [label = "detected 13C-CO2"]
+  Hp_mucosal -> HpSA_stool [label = "antigen shed"]
+  IgG_HP -> Hp_serology [label = "detected"]
+  IgG_HP -> CagA_sero [label = "CagA+ subgroup"]
+  Gastrin -> G17_serum [label = "measured"]
+  PG_I_level -> PGI_serum [label = "measured"]
+  PG_II_level -> PGII_serum [label = "measured"]
   PG_ratio_val -> PGratio_serum [label = "calculated"]
-  PGI_serum   -> GastroPanel   [label = "component"]
-  PGII_serum  -> GastroPanel   [label = "component"]
-  G17_serum   -> GastroPanel   [label = "component"]
-  Hp_serology -> GastroPanel   [label = "component"]
-  OLGA_stage  -> endoscopy_score [label = "defines"]
-  IM_complete -> histology_upd   [label = "scored"]
+  PGI_serum -> GastroPanel [label = "component"]
+  PGII_serum -> GastroPanel [label = "component"]
+  G17_serum -> GastroPanel [label = "component"]
+  Hp_serology -> GastroPanel [label = "component"]
+  OLGA_stage -> endoscopy_score [label = "defines"]
+  IM_complete -> histology_upd [label = "scored"]
   IM_incomplete -> histology_upd [label = "scored"]
-  NFkB        -> symptom_score   [label = "via inflammation"]
-  TNFa        -> epigastric_pain [label = "sensitizes nociceptors"]
-  IL1b        -> nausea_bloat    [label = "CNS / motility"]
-  HCl_output  -> epigastric_pain [label = "mucosal irritation"]
+  NFkB -> symptom_score [label = "via inflammation"]
+  TNFa -> epigastric_pain [label = "sensitizes nociceptors"]
+  IL1b -> nausea_bloat [label = "CNS / motility"]
+  HCl_output -> epigastric_pain [label = "mucosal irritation"]
   Superficial_G -> functional_dysp [label = "overlaps Rome IV"]
   epigastric_pain -> symptom_score [label = "component"]
-  nausea_bloat    -> symptom_score [label = "component"]
-  early_satiety   -> symptom_score [label = "component"]
+  nausea_bloat -> symptom_score [label = "component"]
+  early_satiety -> symptom_score [label = "component"]
 
   /* ============================================================
      EDGES – Systemic / Extra-gastric
      ============================================================ */
-  Atrophic_G   -> iron_def    [label = "achlorhydria → Fe2+↓"]
-  Atrophic_G   -> vitB12_def  [label = "IF loss → B12↓"]
-  Hp_mucosal   -> ITP_Hp      [label = "molecular mimicry\n→ anti-GPIIb/IIIa"]
-  IgG_HP       -> IHD_Hp      [label = "cross-reactive\n→ endothelial damage"]
-  MALT_lymph2  -> GC_lifetime [label = "lymphoma risk"]
-  NSAID_risk   -> PGE2_mucosal [label = "COX-1 block → PGE2↓"]
-  PGE2_mucosal -> mucus_layer  [label = "protects mucosa"]
-  NSAID_risk   -> stress_muc   [label = "NSAID gastropathy"]
-  portal_hyp   -> mucus_layer  [label = "congestion → fragile"]
-  bile_reflux  -> mucus_layer  [label = "detergent effect"]
-  bile_reflux  -> Atrophic_G   [label = "contributes"]
-  HCl_output   -> proton_alkal [label = "blood pH response"]
+  Atrophic_G -> iron_def [label = "achlorhydria → Fe2+↓"]
+  Atrophic_G -> vitB12_def [label = "IF loss → B12↓"]
+  Hp_mucosal -> ITP_Hp [label = "molecular mimicry\n→ anti-GPIIb/IIIa"]
+  IgG_HP -> IHD_Hp [label = "proposed (unproven)", style = dashed]
+  MALT_lymph2 -> GC_lifetime [label = "lymphoma risk"]
+  NSAID_risk -> PGE2_mucosal [label = "COX-1 block → PGE2↓", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  PGE2_mucosal -> mucus_layer [label = "protects mucosa"]
+  NSAID_risk -> stress_muc [label = "NSAID gastropathy"]
+  portal_hyp -> mucus_layer [label = "congestion → fragile"]
+  bile_reflux -> mucus_layer [label = "detergent effect", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  bile_reflux -> Atrophic_G [label = "contributes"]
+  HCl_output -> proton_alkal [label = "blood pH response"]
+
+  /* ============================================================
+     v2 (2026-12-14 validation): mechanisms implemented in the ODE model
+     ============================================================ */
+  pH_ABX_stab -> CLR_PD [label = "replicating Hp:\nCLR active"]
+  HCl_output -> Dcell [label = "luminal acid\nstimulates SST"]
+  Atrophic_G -> PariCell [label = "parietal-cell loss", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  Atrophic_G -> Hp_mucosal [label = "habitat loss\n(IM uninhabitable)", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  eradication -> Atrophic_G [label = "regression (t½ ~6 mo)\nnot IM", arrowhead = tee, color = "#C62828", fontcolor = "#C62828"]
+  Atrophic_G -> GC_lifetime [label = "hazard ×1"]
+  IM_complete -> GC_lifetime [label = "hazard ×3"]
+  Superficial_G -> GC_lifetime [label = "inflammation\nhazard ×0.075"]
 }

@@ -1,74 +1,97 @@
-# 만성 위염 (Chronic Gastritis, CGAST) — QSP 모델
+# 만성 위염 (Chronic Gastritis, CGAST) — QSP 모델 v2
 
-> **QSP 질환 모델 라이브러리** · Claude Code Routine으로 자동 생성된 정량적 시스템 약리학(QSP) 모델입니다.
-> 상위 라이브러리 → [../README.md](../README.md) · 분류: 소화기·간담도
+> **QSP 질환 모델 라이브러리** · 상위 라이브러리 → [../README.md](../README.md) · 분류: 소화기·간담도
+> **v2 — 2026-12-14 재검증·재구축** (Claude Code, `claude-opus-5-5`). 상세: [cgast_validation_report.md](cgast_validation_report.md)
 
 [![CGAST QSP Model](cgast_qsp_model.png)](cgast_qsp_model.svg)
 
 ## 개요 (Overview)
 
-만성 위염은 *Helicobacter pylori* 감염이 가장 흔한 원인으로, 전 세계 인구의 약 44%가 감염된 것으로 추정된다. Correa 연쇄(Cascade)에 따라 만성 위염 → 위축성 위염 → 장상피화생 → 이형성 → 위암 순으로 진행하며, NF-κB 경로를 통한 IL-8·IL-1β·TNF-α 등의 사이토카인 폭포가 점막 손상을 주도한다. PPI 기반 제균 3제·4제요법은 H. pylori를 박멸하여 점막 염증을 해소하고 Correa 연쇄를 차단하는 핵심 치료 전략이다.
+*H. pylori* 감염은 평생 지속되는 활동성(호중구) + 만성(단핵구) 위염을 일으키고, 수십 년에 걸쳐 위축 → 장상피화생(IM) → 위암으로 진행합니다 (Correa 연쇄). 이 모델은 (1) 제균요법의 PK/PD — PPI/보노프라잔의 위산 억제, CYP2C19 유전형, 클래리트로마이신·메트로니다졸 내성 — 와 (2) 감염의 자연경과와 제균 후 회복 — 펩시노겐·가스트린, 위축의 부분 회복, IM의 비가역성, 위암 위험 — 을 하나의 ODE 시스템(단위: 일)으로 연결합니다.
 
-## 핵심 병태생리 경로 (Key Pathways)
+H. pylori infection causes lifelong active (neutrophilic) and chronic (mononuclear) gastritis that progresses over decades through atrophy and intestinal metaplasia to cancer. The model links eradication PK/PD (acid suppression, CYP2C19, antibiotic resistance) to the natural history and to what eradication can and cannot reverse.
 
-| 경로 | 핵심 분자/기전 | 임상 결과 |
-|------|----------------|-----------|
-| H. pylori 감염·NF-κB 활성화 | CagA/VacA 독소 → NF-κB → IL-8 분비 | 호중구 침윤, 점막 손상 |
-| Th1/Treg 불균형 | IFN-γ ↑, IL-10 저하 | 만성 염증 지속, 위선 손실 |
-| 위산 조절 이상 | 가스트린 ↑ (체부 위염), 위산 분비 ↑ | 소화성 궤양 위험 |
-| 산화 스트레스 | ROS 생성, 점막 방어막(뮤신) 손상 | 세포 손상, 위축 촉진 |
-| Correa 연쇄 — 위축 | 벽세포·주세포 소실, PG I/II 비 저하 | 위산 분비 감소, 세균 과증식 |
-| 장상피화생 진행 | CDX2 발현, 장형 상피 치환 | 악성 전환 위험 |
-| 제균 후 회복 | 염증 해소, 위축 부분 역전(조기 단계) | 암 위험 감소 |
+## 모델 구조 (24 ODE states, time in days)
 
-## 주요 약물 표적 (Drug Targets)
+| Block | States | Mechanism |
+|---|---|---|
+| Acid blockers | `PPIG PPIC PUMP` · `VPZG VPZC VPZE` | PPI (omeprazole-equivalent dose; CYP2C19 CL ×1 / 0.40 / 0.12) irreversibly inactivates H⁺/K⁺-ATPase, which is resynthesised with t½ ~42 h. Vonoprazan blocks the pump reversibly through a slow effect site. Secretion S = normal glands × active pumps × (1 − vonoprazan inhibition) × (1 − IL-1β-type inhibition). pH > 4 holding time = 1/(1 + (S/S50)^nH). |
+| Antibiotics | `AMXG/C CLRG/C MTZG/C TETG/C BIS` | Oral one-compartment PK. Amoxicillin kills in a time-dependent way (Hill 3), so it is more effective tid than bid. Amoxicillin and clarithromycin act only on replicating bacteria, so their effect scales with pH > 4 holding time (FMIN 0.03 at full acidity). Resistance shifts EC50 (CLR ×100, MTZ ×8). Bismuth acts topically. |
+| H. pylori | `LH` | ln(load / 1e8 CFU). Logistic growth with an Allee term: below 1 CFU, host clearance wins and the bacteria go extinct (cure is an absorbing state). Atrophic mucosa is half as habitable as normal mucosa, and IM is uninhabitable. |
+| Inflammation | `ACT CHR` | Neutrophilic activity t½ 7 d, mononuclear infiltrate t½ 90 d (Ohkusa: activity resolves in 1–3 mo, chronic changes in 12–15 mo). |
+| Serum markers | `GAS PG1 PG2` | Gastrin rises with chronic inflammation and with low acid (feedback), so PPIs and vonoprazan raise it. PG I comes from normal corpus glands; PG II from all glands. Both rise with inflammation. Calibrated to Ohkusa 2004 Hp−/Hp+ means. |
+| Correa cascade | `ATR IM` | Inflammation-driven atrophy. Atrophic glands regenerate (t½ 6 mo) once inflammation abates. IM is fed by atrophic glands with an inflammation-independent component (point of no return) and does not regress (Rokkas 2007). |
+| Cancer | `CUMH` | Hazard = HC·e^{0.04(age−50)}·(0.661·inflammation·normal glands + atrophy + 3·IM) × individual risk. |
 
-- **PPI (프로톤 펌프 억제제)**: 오메프라졸·에소메프라졸 — H⁺/K⁺-ATPase 억제, 위산 분비 차단 → 항생제 효능 보조
-- **Vonoprazan(P-CAB)**: 칼륨 경쟁적 위산 차단제, PPI보다 빠르고 강력한 산 억제
-- **아목시실린**: 세포벽 합성 억제, H. pylori 1차 살균
-- **클래리트로마이신**: 리보솜 50S 소단위 억제, 제균 3제요법의 핵심
-- **메트로니다졸**: 항혐기성 항균, 클래리트로마이신 내성 대체제
-- **비스무트(BSS)**: 점막 보호, 항 H. pylori 작용 → 4제요법 구성
+**Population layer (R).** Cure probability is computed semi-analytically: within each CYP2C19 × CLR-R × MTZ-R stratum, cure is monotone in an individual kill multiplier (log-SD 0.48), so the critical multiplier is found by bisection (`cgast_cure_table`, `cgast_cure_prob`). For long-term outcomes, virtual cohorts infected at age 5 with log-normal atrophy propensity (SD 0.9) are run through `cgast_longterm()`, with eradication applied at any age.
 
-## 모델 구성 파일 (Model Files)
+## 보정과 검증 (Calibration and validation)
 
-| 파일 | 설명 |
-|------|------|
-| [cgast_qsp_model.dot](cgast_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 439 노드 / 10 클러스터) |
-| [cgast_qsp_model.svg](cgast_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [cgast_qsp_model.png](cgast_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [cgast_mrgsolve_model.R](cgast_mrgsolve_model.R) | mrgsolve ODE 모델 (약 22 구획 / 7개 치료 시나리오) |
-| [cgast_shiny_app.R](cgast_shiny_app.R) | Shiny 대시보드 |
-| [cgast_references.md](cgast_references.md) | 참고문헌 (약 61편, PubMed 링크) |
+17 calibration targets, 35 held-out tests: **23/35 HIT** (`cgast_validation_output.txt`, `cgast_validation_anchors.csv`).
 
-## mrgsolve 모델 (ODE Model)
+- **Fitted:** pH > 4 holding time (Kagami 2016); cure by CYP2C19 (Furuta 2001); PHALCON-HP non-resistant and CLR-resistant arms (Chey 2022); bismuth-containing regimens (Zhang 2015, Malfertheiner 2011); serum markers (Ohkusa 2004); atrophy incidence (Kuipers 1995); cancer incidence (Uemura 2001) and the atrophy gradient (Ohata 2004).
+- **Hit (examples):**
+  - Chey 2022 vonoprazan arms in CLR-resistant infection and in all patients.
+  - Malfertheiner 2011 7-day triple therapy (55 vs 54 %).
+  - Zhang 2015 MTZ arm.
+  - Fischbach MTZ-resistance penalty.
+  - Ohkusa PG and gastrin normalisation.
+  - Cancer prevention: Ford 2014 RR 0.56 (0.66, CI 0.46–0.95); Li 2019 22-y OR 0.58 (0.48, CI 0.32–0.71); Choi 2020 HR 0.65 (0.45, CI 0.21–0.94); Choi 2018 HR 0.88 (0.50, CI 0.26–0.94).
+  - Atrophy improves but IM does not.
+- **Missed (recorded):**
+  - 7-day regimens in Japan are under-predicted (Murakami 2016: 63 vs 93 %), and the model is too sensitive to duration (Yuan persistence RR 0.31 vs 0.65).
+  - Lansoprazole triple in CLR-resistant infection: 62 vs 32 %.
+  - Early PG-ratio and gastrin changes are too slow (Osumi, Park).
+  - Kuipers 28 % atrophy development is not attainable (max 21 %), and spontaneous regression is too common.
+  - The severe-atrophy hazard ratio is too low (Ohata D).
+  - Absolute cancer incidence in Korean relatives is too high.
+  - Vonoprazan 40 mg in UK subjects: 99.5 vs 93 %.
 
-- **구획 구조**: PPI·아목시실린·클래리트로마이신·메트로니다졸 PK 구획 + H. pylori 균량, NF-κB, IL-8, IL-1β, TNF-α, IFN-γ, IL-10, 호중구, Th1, Treg, 가스트린, 위산, 점막, 위축 점수, 장상피화생 점수, 증상 PD 구획
-- **주요 치료 시나리오**: (1) 무치료 자연경과, (2) PPI 단독, (3) 표준 3제요법(PPI+AMX+CLR), (4) 비스무트 4제요법, (5) 메트로니다졸 4제요법, (6) Vonoprazan 3제요법, (7) 제균 후 5년 추적
-- **보정/근거**: 각 시나리오의 H. pylori 제균율은 Malfertheiner et al. (Gut 2017) 등 주요 가이드라인 데이터에 기반
+The cancer hazard is scaled to a Japanese symptomatic cohort (Uemura), so absolute risks apply to high-incidence East Asian populations. Use the cancer-risk multiplier (`HRISK`) for others.
 
-## Shiny 대시보드 (Dashboard)
+## 파일 (Files)
 
-6개 이상의 탭으로 구성: (1) 환자 프로파일 — 감염 단계·항생제 내성 설정; (2) PK 탭 — PPI·항생제 혈장 농도; (3) PD 주요지표 — H. pylori 균량, 사이토카인(IL-8·IL-1β·TNF-α), 가스트린·위산; (4) 임상 엔드포인트 — 위축/장상피화생 점수, 증상 점수; (5) 시나리오 비교 — 7가지 제균 요법 결과; (6) 바이오마커 — PGI/PGII 비율(위축 지표), CagA 상태
+| File | Description |
+|---|---|
+| [cgast_mrgsolve_model.R](cgast_mrgsolve_model.R) | v2 mrgsolve model, regimens, virtual-population and long-term helpers; `Rscript` prints the scenario summary |
+| [cgast_calibrate.R](cgast_calibrate.R) · [output](cgast_calibration_output.txt) | Re-derives every fitted parameter (3 stages) |
+| [cgast_validate.R](cgast_validate.R) · [output](cgast_validation_output.txt) · [anchors](cgast_validation_anchors.csv) | Numerics, PK, acid, eradication, biomarkers, natural history, prevention trials |
+| [cgast_shiny_app.R](cgast_shiny_app.R) · [test](cgast_shiny_test.R) · [output](cgast_shiny_test_output.txt) | 8-tab dashboard (sources the model) and `testServer` check (114/114 outputs) |
+| [cgast_qsp_model.dot](cgast_qsp_model.dot) / [.svg](cgast_qsp_model.svg) / [.png](cgast_qsp_model.png) | Mechanistic map: 168 nodes, 10 clusters, 220 edges (23 inhibitory) |
+| [cgast_references.md](cgast_references.md) | 71 references, all PMIDs verified |
+| [cgast_validation_report.md](cgast_validation_report.md) | Validation report |
+
+## 시나리오 (Scenarios; `Rscript cgast_mrgsolve_model.R`, Western population, CLR-R 20 %, MTZ-R 30 %, per protocol)
+
+| Regimen | Cure (CLR-S / CLR-R) |
+|---|---|
+| PPI triple 14 d (LPZ 30 + AMX 1 g + CLR 500 bid) | 94.5 % (98.2 / 78.7) |
+| PPI triple 7 d (OME 20 + AMX + CLR) | 64.8 % (74.2 / 24.0) |
+| Bismuth quadruple 10 d (OME + Bi/MTZ/TET qid) | 93.8 % |
+| Bismuth + LPZ + AMX + MTZ 14 d | 99.2 % |
+| Vonoprazan triple 14 d | 96.5 % (99.1 / 85.3) |
+| Vonoprazan dual 14 d (AMX tid) | 97.2 % |
+| PPI monotherapy 8 wk | 0 % (gastrin ↑, no eradication) |
+
+Untreated natural history from infection at age 5:
+
+| Age | Atrophy ≥ 20 % | PG-test positive | Cumulative gastric cancer |
+|---|---|---|---|
+| 30 | 41 % | 17 % | 1.4 % |
+| 50 | 64 % | 33 % | 4.9 % |
+| 70 | 74 % | 43 % | 13.4 % |
+
+The Shiny "Age at eradication" tab shows the age-dependent preventive effect: in an East Asian-scaled cohort, relative risk to age 85 is 0.14 when eradicated at 20 and 0.58 at 70.
 
 ## 실행 방법 (Usage)
 
 ```r
-library(mrgsolve)
-mod <- mread("cgast_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
+setwd("chronic-gastritis")
+source("cgast_mrgsolve_model.R")
+tb <- cgast_cure_table(cgast_regimens[["Vonoprazan dual 14 d (VPZ20 bid + AMX1g tid)"]])
+cgast_cure_prob(tb, geno = c(0.70, 0.27, 0.03), resC = 0.2, resM = 0.35)
 shiny::runApp("cgast_shiny_app.R")
 ```
-```bash
-# 기계론적 지도 렌더링
-dot -Tsvg cgast_qsp_model.dot -o cgast_qsp_model.svg
-```
-
-## 참고문헌 (References)
-
-자세한 인용은 [cgast_references.md](cgast_references.md) 참조 (약 61편).
 
 ---
-*본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*
+*교육·연구용 QSP 모델이며 임상 의사결정에 직접 사용할 수 없습니다. For research and education only.*

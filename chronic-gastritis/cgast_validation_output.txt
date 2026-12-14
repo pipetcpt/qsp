@@ -1,0 +1,88 @@
+=== 1. Numerics ===
+  Uninfected 30-y drift (max abs):
+PUMP   LH  ACT  CHR  GAS  PG1  PG2  ATR   IM CUMH 
+   0    0    0    0    0    0    0    0    0    0 
+  Infected fast subsystem: |dLH| over 60 d 7.45e-04, ACT 0.9898, CHR 0.9962, GAS 113.56 -> 113.33, PG1 111.04 -> 110.35
+  rtol 1e-10: max change in critical log-kill multiplier 0.0000
+  Minimum ATR / IM / GLC over population: 1.69e-03 / 2.14e-04 / 0.014
+
+=== 2. PK (typical adult) ===
+  AMX 1 g Cmax 18.3 mg/L | CLR 500 bid Cmax,ss 2.95 Cmin,ss 0.92 | VPZ 20 qd Cmax,ss 18.3 ug/L
+  Clarithromycin 500 mg bid Cmax,ss (mg/L; review 2-3)                   obs    2.500  model    2.946  HIT
+  Metronidazole t1/2 (h)                                                 obs    8.000  model    7.796  HIT
+  Vonoprazan t1/2 (h; up to 9)                                           obs    8.000  model    7.920  HIT
+
+=== 3. Acid suppression (day-7 pH>4 holding time) ===
+  Esomeprazole 20 mg bid HTR (Kagami mix)                                obs    0.910  model    0.910  fitted
+    by genotype homEM/hetEM/PM: 0.78 / 0.98 / 1.00
+  Esomeprazole 20 mg qd HTR (Kagami mix)                                 obs    0.680  model    0.680  fitted
+    by genotype homEM/hetEM/PM: 0.37 / 0.76 / 0.99
+  Vonoprazan 20 mg bid HTR                                               obs    1.000  model    0.995  fitted
+  Vonoprazan 20 mg qd HTR                                                obs    0.950  model    0.950  fitted
+  Vonoprazan 40 mg qd HTR (UK)                                           obs    0.932  model    0.995  MISS
+  Untreated HTR (healthy, no infection): 0.007
+
+=== 4. Eradication ===
+  Furuta 2001 RPZ+AMX homEM                                              obs   60.600  model   55.913  fitted
+  hetEM                                                                  obs   91.700  model   89.527  fitted
+  PM                                                                     obs   93.800  model   92.000  fitted
+  Chey 2022 LPZ triple, non-resistant (mITT)                             obs   78.800  model   78.868  fitted
+  Chey 2022 LPZ triple, CLR-resistant                                    obs   31.900  model   62.210  fitted
+  Chey 2022 VPZ dual, non-resistant                                      obs   78.500  model   77.430  fitted
+  Chey 2022 VPZ triple, non-resistant                                    obs   84.700  model   79.952  fitted
+  Chey 2022 VPZ triple, CLR-resistant                                    obs   65.800  model   68.745  HIT
+  Chey 2022 VPZ dual, CLR-resistant                                      obs   69.600  model   77.430  HIT
+  Chey 2022 all patients, LPZ triple (CLR-R 20 % assumed)                obs   68.500  model   75.537  HIT
+  Chey 2022 all patients, VPZ triple (CLR-R 20 % assumed)                obs   80.800  model   77.711  HIT
+  Chey 2022 all patients, VPZ dual (CLR-R 20 % assumed)                  obs   77.200  model   77.430  HIT
+  Zhang 2015 Bi+LPZ+AMX+CLR, CLR-susceptible (PP)                        obs   98.600  model   98.657  fitted
+  Zhang 2015 Bi+LPZ+AMX+CLR, CLR-resistant (PP)                          obs   76.900  model   83.192  fitted
+  Zhang 2015 Bi+LPZ+AMX+MTZ, MTZ-R 45.5 % (PP)                           obs   96.900  model   98.952  HIT
+  Malfertheiner 2011 Bi/MTZ/TET + OME 10 d (ITT)                         obs   80.000  model   73.602  fitted
+  Malfertheiner 2011 OME+AMX+CLR 7 d (ITT)                               obs   55.000  model   54.418  HIT
+  Murakami 2016 VPZ triple 7 d (Japan, CLR-R 31 % assumed)               obs   92.600  model   62.739  MISS
+  Murakami 2016 LPZ triple 7 d                                           obs   75.900  model   59.188  MISS
+  Yuan 2013 RR of persistence 14 vs 7 d (PCA)                            obs    0.650  model    0.310  MISS
+  Fischbach 2007 MTZ-R reduction, Bi quadruple + acid inhibitor (points) obs   14.000  model   20.273  HIT
+  Savoldi 2018 OR of failure, CLR-R vs S (CLR regimens)                  obs    6.970  model   13.461  MISS
+  Furuta 1998 OME+AMX dual (assumed OME 20 qd + AMX 500 qid): 15 / 86 / 97 % (obs 28.6 / 60 / 100) -> gradient reproduced
+
+=== 5. Biomarkers after eradication (median patient, age 50) ===
+  Ohkusa 2004 PG I at 2 mo (Hp-neg level)                                obs   52.600  model   44.629  HIT
+  Ohkusa 2004 PG II at 2 mo (Hp-neg level)                               obs    9.200  model   10.961  HIT
+  Ohkusa 2004 PG I/II at 13.5 mo (Hp-neg level)                          obs    6.000  model    5.056  HIT
+  Ohkusa 2004 gastrin at 13.5 mo (Hp-neg level)                          obs   53.500  model   60.643  HIT
+  Osumi 2017 PG I/II rise after success (%)                              obs  108.200  model   29.733  MISS
+  Osumi 2017 PG I/II change after failure (%)                            obs    6.800  model   -0.057  HIT (within SD)
+  Park 1993 gastrin change 1 mo after eradication (%)                    obs  -41.000  model  -16.361  MISS
+  Gastrin after 4 wk (uninfected): none 54, OME 20 bid 106, VPZ 20 bid 185 pg/mL (Jenkins 2015: rises with acid suppression) -> ordered
+
+=== 6. Natural history ===
+  Kuipers 1995 atrophy/IM developed in 11.5 y, infected (%)              obs   28.000  model   21.489  fitted (best attainable)
+  Kuipers 1995 regression of atrophy, infected (%)                       obs    7.000  model   16.445  MISS
+  Kuipers 1995 atrophy developed, uninfected (%)                         obs    4.000  model    0.000  MISS (no Hp-independent pathway)
+   AGE lesion_ge20 IM_ge10 PGpos  cumGC
+1 30.0       0.421   0.253 0.168 0.0145
+2 45.0       0.589   0.426 0.296 0.0374
+3 50.0       0.628   0.469 0.330 0.0494
+4 56.5       0.669   0.533 0.370 0.0696
+5 70.0       0.734   0.617 0.435 0.1337
+  Ohata 2004 HR Hp+/CAG+ vs Hp+/CAG- (14.85/7.13)                        obs    2.080  model    2.083  fitted
+  Ohata 2004 HR severe CAG vs Hp+/CAG- (61.85/7.13; model: PG I<=30 & ratio<=2) obs    8.670  model    3.104  MISS
+  (severe-CAG subgroup n = 77 of 1500)
+  Uemura 2001 gastric cancer in infected, 7.8 y (%)                      obs    2.900  model    2.900  fitted
+
+=== 7. Eradication and cancer prevention (arms simulated on the same virtual cohort) ===
+  Ford 2014 RR, healthy Asian, 10 y (cure 78 %)                          obs    0.660  model    0.559  HIT (in CI)
+  Li 2019 Shandong OR, 22 y (OME+AMX 2 wk, model cure 72 %)              obs    0.480  model    0.575  HIT (in CI)
+  Choi 2020 HR, first-degree relatives, 9.2 y (cure 66 %; obs 608/832 = 73 %) obs    0.450  model    0.645  HIT (in CI)
+  Choi 2020 placebo cancer incidence 9.2 y (%; HRISK 2 assumed)          obs    2.700  model    6.033  MISS
+  Choi 2018 HR metachronous, high-atrophy quartile, 5.9 y                obs    0.500  model    0.884  HIT (in CI)
+  Choi 2018 corpus atrophy improved at 3 y, treated (%; >=20 % lesion fall) obs   48.400  model   36.800  HIT
+  Choi 2018 corpus atrophy improved at 3 y, placebo (%)                  obs   15.000  model    0.000  MISS (no measurement noise)
+  Wong 2004 (Fujian, 7.5 y): overall RR 0.45 (obs 7/11 = 0.64, n.s.); no precancerous lesion RR 0.17 vs with lesion RR 0.58 (obs 0/6 vs 7/5)
+  Wong 2004 RR without precancerous lesions < with lesions               obs    1.000  model    1.000  HIT (direction)
+  Rokkas 2007: 5 y after eradication (ETAA 2): atrophy 0.185 -> 0.000, IM 0.299 -> 0.302 (atrophy regresses, IM does not)
+  Rokkas 2007 atrophy regresses, IM does not                             obs    1.000  model    1.000  HIT (direction)
+
+SUMMARY: 52 anchors (17 fitted, 35 held-out tests); held-out HIT 23 / 35
