@@ -8,7 +8,7 @@
      EXPONENTIAL OF AN INTEGRAL OF A HAZARD, and the hazard is driven by a SUM:
 
          DRIVE(t) = SUM_j  w_j * A_j(t)          (additive, receptor-specific)
-         lambda(t) = HMAX * (DRIVE - DRIVE0)^n / (THR^n + (DRIVE - DRIVE0)^n)
+         lambda(t) = HMAX * EBS^n / (THR^n + EBS^n),  EBS = drive EXCESS over tonic
          CR(window) = E_S[ exp( -S * INTEGRAL lambda dt ) ]
 
      Every antiemetic ever licensed removes ONE TERM A_j from that sum.  None
@@ -47,7 +47,8 @@
      input WAP*(FG + WAPD*FZ) that is downstream of NO receptor in the map.
      It has an ACUTE part (FG, the mucosal burst) and a DELAYED part (FZ, the
      transit signal), and the delayed part is why complete response in the
-     24-120 h window caps below 80% even on a four-drug regimen.  No
+     24-120 h window never reaches 100% even on a four-drug regimen (v1.1:
+     ~93% delayed CR for the guideline quadruplet).  No
      combination of antagonists can remove it; only the gain terms
      (glucocorticoid, GABA-A, CB1) attenuate it.
 
@@ -275,7 +276,7 @@ digraph CINV {
     label="11 · 5-HT3 receptor antagonists (PK)";
     style="rounded,filled"; fillcolor="#eafaf1"; color="#157347"; fontcolor="#157347"; fontsize=13;
     OND      [label="ONDANSETRON 8–16 mg\nt½ 4 h · CYP3A4/1A2/2D6", fillcolor="#c9f0da"];
-    GRA      [label="GRANISETRON 1–2 mg\nt½ 6–9 h · CYP3A4", fillcolor="#c9f0da"];
+    GRA      [label="GRANISETRON 1 mg (10 µg/kg)\nt½ ~8 h (v1.1: CL 18 L/h) · CYP3A4", fillcolor="#c9f0da"];
     GRAER    [label="GRANISETRON ER-SC 10 mg\npolymer depot, ka 0.0115 /h ⇒ ≥5 d", fillcolor="#c9f0da"];
     PAL      [label="PALONOSETRON 0.25 mg IV\nt½ 40 h · ALLOSTERIC, slow koff", fillcolor="#9fe3bd", penwidth=2];
     TROP     [label="tropisetron / dolasetron /\nramosetron / azasetron"];
@@ -422,7 +423,8 @@ digraph CINV {
     FRAILTY  [label="S ~ lognormal(0, ω²)\ninter-patient susceptibility", fillcolor="#dcc8f5"];
     CREQ     [label="CR = E_S[ exp(−S·I) ]\nGauss-Hermite quadrature", fillcolor="#c3a0f0", penwidth=3];
     ADDLOG   [label="ADDITIVE in log(CR)\nMULTIPLICATIVE in CR\nNEVER additive in CR%", fillcolor="#b088ea", penwidth=3];
-    OMEGAID  [label="CR(0–120) > CR(0–24)·CR(24–120)\n⇒ THE PUBLISHED GAP IDENTIFIES ω", fillcolor="#c3a0f0", penwidth=2];
+    OMEGAID  [label="CR(0–120) > CR(0–24)·CR(24–120)\nω DERIVED = 0.59 (6 episodes ⇔ CR 2 %)\nthe published gap alone would need ω ≈ 2\n(open tension, recorded)", fillcolor="#c3a0f0", penwidth=2];
+    VALID11  [label="v1.1 VALIDATION (2026-12-14)\nHesketh 2003 arms re-dosed: ondansetron 32 mg IV\n9 parameters re-fitted (cinv_fit.R) · 11/11 calibrated\n9/14 TEST anchors within 10 pp / 1.5×\nMISSES: NK1 triplet over-predicted in\nJ-FORCE, Navari 2016, Warr 2005 AC (+19–23 pp);\noral palonosetron + dex under (−23 pp)", shape=note, fillcolor="#fff4d6", color="#a04a00", fontcolor="#5a2a00", penwidth=2];
     NONMONO  [label="absolute benefit of the 4th agent\nis NON-MONOTONIC in baseline risk", fillcolor="#b088ea", penwidth=2];
     MEANEP   [label="E[episodes] = I  (same integral)\none equation, two endpoints", fillcolor="#dcc8f5"];
   }
@@ -571,7 +573,7 @@ digraph CINV {
   FG -> DA_AP [color="#2c5aa0"]; DA_AP -> OCCD2 [color="#2c5aa0"];
   DRD2 -> OCCD2; AP -> NTS [color="#2c5aa0", penwidth=2];
   FG -> WAPTERM [color="#2c5aa0", penwidth=3];
-  Z2 -> WAPTERM [color="#2c5aa0", penwidth=3, label="delayed floor:\nwhy CR(delayed) caps\nbelow 80%"];
+  Z2 -> WAPTERM [color="#2c5aa0", penwidth=3, label="delayed floor:\nwhy CR(delayed) never\nreaches 100%"];
   AP -> WAPTERM;
   SHT_P -> AP [color="#2c5aa0"];
   MOR -> AP [color="#2c5aa0"];
@@ -586,6 +588,7 @@ digraph CINV {
   OCCD2 -> DRIVE [color="#2c5aa0", label="WD2"];
   SHT_P -> DRIVE [color="#2c5aa0", label="WBLD"];
   WAPTERM -> DRIVE [color="#2c5aa0", penwidth=3, label="WAP"];
+  CREQ -> VALID11 [style=dotted, color="#a04a00", arrowhead=none];
   ANTIC -> DRIVE [color="#2c5aa0", label="WANT"];
   GAINBS -> DRIVE [color="#5a1c9a"];
   OCCGABA -> GAINBS [color="#a02c2c", arrowhead=tee];

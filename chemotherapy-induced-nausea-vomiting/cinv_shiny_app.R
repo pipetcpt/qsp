@@ -145,7 +145,7 @@ ui <- fluidPage(
       hr(),
       sliderInput("cycles", "Cycles to simulate", 1, 6, 1, step = 1),
       sliderInput("omega", "Population susceptibility SD (omega)",
-                  0.2, 1.6, 0.86, step = 0.02),
+                  0.2, 1.6, round(as.numeric(param(mod)$OMEGA), 2), step = 0.01),
       helpText("omega is what makes CR(0-120) exceed CR(0-24)xCR(24-120).")
     ),
 
@@ -357,7 +357,10 @@ server <- function(input, output, session) {
       mutate(pool = "NK1 receptor pool")
     ggplot(rbind(a, b), aes(time, frac, fill = state)) +
       geom_area(position = "stack") + facet_wrap(~pool, ncol = 1) +
-      scale_fill_brewer(palette = "Set2") + ylim(0, 1) +
+      scale_fill_manual(values = c(R3S = "#c0392b", R3O = "#2c5aa0", R3G = "#1c6a7a",
+                                   R3P = "#1c7a4a", R3I = "#8fbf9f", N1S = "#a0306a",
+                                   N1A = "#c07a10", N1N = "#8a5cc0", N1R = "#5a5a5a")) +
+      coord_cartesian(ylim = c(0, 1)) +
       labs(x = "time (h)", y = "fraction of receptor pool", fill = NULL)
   })
 
@@ -426,7 +429,7 @@ server <- function(input, output, session) {
     i <- which.max(d$CTX)
     p <- param(mod)
     terms <- c(
-      "vagal" = as.numeric(p$NVAG) * d$VAG[i],
+      "vagal (absolute, incl. tonic)" = as.numeric(p$NVAG) * d$VAG[i],
       "central NK1" = as.numeric(p$NNK) * d$N1S[i],
       "vasopressin" = as.numeric(p$NAVP) * d$AVP[i] / as.numeric(p$KAVP),
       "gastric dysrhythmia" = as.numeric(p$NSW) * max(0, 1 - d$SWC[i]),
@@ -625,14 +628,20 @@ server <- function(input, output, session) {
 
   output$t_prov <- renderTable({
     data.frame(
-      Parameter = c("KRE", "EPPT", "WNKC", "WAP", "THR", "EDEXBS", "OMEGA",
-                    "NK50", "NN50", "tonic reference values", "everything else"),
-      Status = c(rep("FITTED", 9), "ANALYTIC functions of the parameters (self-test = 0)",
+      Parameter = c("EPPT, WNKC, WAP, WAPD, THR, HMAX", "NAP, NK50, NN50", "OMEGA",
+                    "EMETO (AC)", "KI3A_APR", "tonic reference values",
+                    "everything else"),
+      Status = c("FITTED (cinv_fit.R, v1.1)", "FITTED (cinv_fit.R, v1.1)",
+                 "DERIVED: frailty_CR(6, OMEGA) = 0.02",
+                 "CALIBRATED (one scale factor, v1.1)", "CALIBRATED (v1.1)",
+                 "ANALYTIC functions of the parameters (self-test = 0)",
                  "literature prior (PK, Ki, koff, physiology)"),
       `Anchored to` = c(
-        rep("Hesketh 2003 JCO both arms x 3 windows + untreated natural history", 7),
-        "Navari 2016 NEJM CONTROL arm no-nausea + untreated natural history",
-        "Navari 2016 NEJM CONTROL arm no-nausea + untreated natural history",
+        "Hesketh 2003 JCO both arms (ondansetron 32 mg IV) x 3 windows + untreated 24-h emesis",
+        "Navari 2016 NEJM CONTROL arm no-nausea + untreated no-nausea",
+        "untreated cisplatin: ~6 episodes/24 h, CR ~2 %",
+        "Warr 2005 JCO AC control arm, CR overall 42.5 %",
+        "McCrea 2003: oral dexamethasone AUC x2.2 with aprepitant",
         "-", "-"),
       check.names = FALSE)
   }, rownames = FALSE)

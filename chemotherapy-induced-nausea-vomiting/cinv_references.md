@@ -256,10 +256,21 @@
 158. **Takawira HT, et al. Beyond the Cox model: a log-logistic accelerated failure time frailty model for analysing first-event times.** *BMC Med Res Methodol* 2026. — [PMID 42332583](https://pubmed.ncbi.nlm.nih.gov/42332583/)
      *CR = E_S[exp(−S·I)] 의 lognormal frailty 구조에 대한 방법론적 근거.*
 159. Wu H, et al. **Proportional likelihood ratio mixed model for discrete longitudinal data.** *Stat Med* 2021. — [PMID 33588517](https://pubmed.ncbi.nlm.nih.gov/33588517/)
-160. Bender G, et al. **Pharmacokinetic-pharmacodynamic analysis of a drug response using a mechanistic model.** *J Pharmacol Exp Ther* 2010. — [PMID 20444880](https://pubmed.ncbi.nlm.nih.gov/20444880/)
+160. Bender G, et al. **Pharmacokinetic-pharmacodynamic analysis of the static allodynia response to pregabalin and sildenafil in a rat model of neuropathic pain.** *J Pharmacol Exp Ther* 2010. — [PMID 20444880](https://pubmed.ncbi.nlm.nih.gov/20444880/)
+    *v1.1: title corrected (v1 gave a generic, non-existent title). Cited only as a methodological example of mechanistic PK-PD; not CINV-specific.*
 161. Dogné JM, et al. **From animal testing to model-informed drug development: building on ICH M15 and EMA initiatives.** *Front Pharmacol* 2026. — [PMID 42499501](https://pubmed.ncbi.nlm.nih.gov/42499501/)
 162. Choi Y, et al. **Integrating Real-World Data and Pharmacometrics to Bridge Evidence Gaps in Special Populations.** *Pharmaceutics* 2026. — [PMID 42514883](https://pubmed.ncbi.nlm.nih.gov/42514883/)
 163. Roila F. **[Research on antiemetics: an Italian model of success].** *Tumori* 1998. — [PMID 9617377](https://pubmed.ncbi.nlm.nih.gov/9617377/)
+
+---
+
+## 22. v1.1 검증에 추가한 앵커 (2026-12-14 validation)
+
+164. ⊕ Warr DG, et al. **Efficacy and tolerability of aprepitant for the prevention of chemotherapy-induced nausea and vomiting in patients with breast cancer after moderately emetogenic chemotherapy.** *J Clin Oncol* 2005. — [PMID 15837996](https://pubmed.ncbi.nlm.nih.gov/15837996/)
+    *AC 요법: 대조군 CR 전체 42.5%(AC 구토유발성 척도 보정, C10), 아프레피탄트군 50.8%(test T11). 참고문헌 5번(Warr 2005 Eur J Cancer)은 시스플라틴 통합분석으로 다른 논문입니다.*
+
+그 밖의 v1.1 test 앵커는 이미 목록에 있는 문헌을 사용합니다: Hesketh 2014 NEPA (8), Rapoport 2015 HEC-1 (9), Hashimoto 2020 J-FORCE (11), Navari 2016 (2), McCrea 2003 (83), Zuo 2014 (131), Cubeddu 1996 (미치료 자연경과).
+**Hesketh 2003 (1)의 두 군은 모두 ondansetron 32 mg IV를 1일째 투여했습니다** — v1은 이 앵커를 8 mg으로 시뮬레이션했으며 v1.1에서 바로잡았습니다.
 
 ---
 
@@ -267,7 +278,7 @@
 
 | # | 앵커 | 값 | 출처 | PMID |
 |---|------|-----|------|------|
-| 1 | CR 급성 (0–24 h), ondansetron + dexamethasone | 78.1% | Hesketh 2003 대조군 | 14559886 |
+| 1 | CR 급성 (0–24 h), ondansetron 32 mg IV + dexamethasone | 78.1% | Hesketh 2003 대조군 | 14559886 |
 | 2 | CR 지연 (24–120 h), 동일 군 | 55.8% | Hesketh 2003 대조군 | 14559886 |
 | 3 | CR 전체 (0–120 h), 동일 군 | 52.3% | Hesketh 2003 대조군 | 14559886 |
 | 4 | CR 급성, + aprepitant | 89.2% | Hesketh 2003 시험군 | 14559886 |
@@ -276,6 +287,8 @@
 | 7 | 미치료 시스플라틴 24시간 구토 횟수 | ≈6회 | Cubeddu 1996 | 8692546 |
 | 8 | 미치료 구역 없음 (0–120 h) | ≈2% | 자연경과 | 8692546 |
 | 9 | 3제 병용 구역 없음 (0–120 h) | 22% | Navari 2016 **대조군** | 27705262 |
+| 10 (v1.1) | AC 대조군 CR 전체 | 42.5% | Warr 2005 JCO | 15837996 |
+| 11 (v1.1) | 경구 덱사메타손 AUC 비 (+ aprepitant) | ×2.2 | McCrea 2003 | 12844131 |
 
 **적합에 사용하지 않은 것 (전부 held-out):** 팔로노세트론·NEPA·롤라피탄트·올란자핀의
 모든 효능 수치, AC/카보플라틴/옥살리플라틴 요법, 덱사메타손 AUC 비, NK1 PET 점유율,
@@ -290,7 +303,7 @@
 curl -s "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=<PMID>"
 ```
 
-레코드가 조회되지 않은 인용은 이 파일에서 제외했습니다. 따라서 위 163개 항목의
+레코드가 조회되지 않은 인용은 이 파일에서 제외했습니다. 따라서 위 164개 항목의
 저자·연도·저널·제목은 모두 PubMed에서 확인된 실제 문헌입니다. 다만 **본문의 세부
 수치를 그 문헌에 귀속시킬 때는** 제목 수준의 확인을 넘어서는 검토가 필요하며,
 이 모델이 앵커로 사용한 9개 숫자(부록 A)만이 원문에서 직접 대조된 값입니다.

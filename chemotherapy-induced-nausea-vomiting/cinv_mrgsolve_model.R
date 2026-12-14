@@ -57,7 +57,13 @@
 ##  UNITS:  time = h, drug amounts = mg, volumes = L, receptor states = FRACTION
 ##          of the receptor pool, 5-HT / substance P = nM, QTc = ms.
 ##
-##  CALIBRATION (9 parameters, 10 anchors) — see cinv_references.md and README.md
+##  v1.1 (2026-12-14 validation): the two Hesketh 2003 arms now receive the trial's
+##  ondansetron 32 mg IV (v1 simulated 8 mg); the 9 FITTED parameters were re-fitted
+##  with cinv_fit.R; granisetron CL/V, FOSEQ, KI3A_APR and the AC emetogenicity were
+##  corrected; cinv_validation() prints 11 calibrated + 14 test anchors.
+##  See cinv_validation_report.md.
+##
+##  CALIBRATION (9 parameters, 9 anchors) — see cinv_references.md and README.md
 ##  Emesis anchors come from ONE randomised trial (Hesketh 2003 JCO, PMID
 ##  14559886; both arms x all three windows) so the fit cannot be assembled out
 ##  of whichever cohort is convenient.  Nausea scale from the CONTROL arm of
@@ -92,9 +98,9 @@ FM2D6_OND: 0.25   : fraction of ondansetron clearance via CYP2D6 (-)
 F_GRA    : 0.60   : granisetron oral bioavailability (-)
 KA_GRA   : 1.5    : granisetron absorption rate (1/h)
 V1_GRA   : 60     : granisetron central volume (L)
-V2_GRA   : 120    : granisetron peripheral volume (L)
+V2_GRA   : 150    : granisetron peripheral volume (L) [v1.1: 120 -> 150, Vss ~3 L/kg]
 Q_GRA    : 20     : granisetron intercompartmental clearance (L/h)
-CL_GRA   : 30     : granisetron clearance (L/h)
+CL_GRA   : 18     : granisetron clearance (L/h) [v1.1: 30 -> 18, t1/2 ~8 h in cancer patients]
 KA_GRAER : 0.0115 : granisetron extended-release SC depot rate (1/h)
 F_PAL    : 1.00   : palonosetron availability from depot cmt (-)
 KA_PAL   : 1.0    : palonosetron absorption rate (1/h)
@@ -110,7 +116,7 @@ V2_APR   : 25     : aprepitant peripheral volume (L)
 Q_APR    : 6      : aprepitant intercompartmental clearance (L/h)
 CL_APR   : 4.5    : aprepitant clearance (L/h)
 KFOS     : 8.0    : fosaprepitant to aprepitant conversion rate (1/h)
-FOSEQ    : 0.77   : fosaprepitant to aprepitant molar equivalence (-)
+FOSEQ    : 0.87   : fosaprepitant to aprepitant mass equivalence, MW 534.4/614.4 (-) [v1.1: 0.77 -> 0.87]
 F_NET    : 0.70   : netupitant oral bioavailability (-)
 KA_NET   : 0.30   : netupitant absorption rate (1/h)
 V1_NET   : 100    : netupitant central volume (L)
@@ -167,7 +173,7 @@ TINF     : 2.0    : chemotherapy infusion duration (h)
 CYCLEN   : 504    : cycle length (h)
 // ---------------- CYP pools ----------------
 KDEG3A   : 0.0289 : CYP3A4 turnover (1/h)
-KI3A_APR : 180    : aprepitant CYP3A4 inhibition constant (nM)
+KI3A_APR : 450    : aprepitant CYP3A4 inhibition constant (nM) [v1.1: 180 -> 450, oral dex AUC x2.2 per McCrea 2003]
 KI3A_NET : 120    : netupitant CYP3A4 inhibition constant (nM)
 KDEG2D   : 0.0289 : CYP2D6 activity turnover (1/h)
 KI2D6_ROL: 95     : rolapitant CYP2D6 inhibition constant (nM)
@@ -175,7 +181,7 @@ EMAXIND  : 0.45   : maximal CYP3A4 induction by dexamethasone (-)
 EC50IND  : 1.0    : dexamethasone genomic effect for half-max induction (-)
 // ---------------- enterochromaffin cell / serotonin ----------------
 KSYN_EC  : 0.12   : EC-cell 5-HT store repletion rate (1/h)
-KRE      : 1.30   : FITTED maximal EC-cell 5-HT release rate (1/h)
+KRE      : 1.30   : prior (fixed by 5-HIAA burst shape, not fitted) maximal EC-cell 5-HT release rate (1/h)
 KG50     : 1.50   : mucosal platinum signal for half-max release (-)
 HG       : 2.5    : Hill coefficient for mucosal release (-)
 SCALE_G  : 900    : gut 5-HT scale factor (nM per unit release)
@@ -200,7 +206,7 @@ KREC     : 0.012  : internalised receptor recycling (1/h)
 // ---------------- substance P / NK1 ----------------
 KSYN_PPT : 0.0289 : preprotachykinin capacity formation (1/h)
 KDEG_PPT : 0.0289 : preprotachykinin capacity loss (1/h)
-EPPT     : 0.301762 : FITTED maximal TAC1 induction (-)
+EPPT     : 0.210646 : FITTED [v1.1 refit; v1 0.301762] maximal TAC1 induction (-)
 KZ50     : 0.035  : delayed signal for half-max TAC1 induction (-)
 EDEXPPT  : 0.40   : maximal dexamethasone suppression of TAC1 induction (-)
 KDP      : 0.60   : dexamethasone genomic effect for half-max TAC1 suppression (-)
@@ -246,17 +252,17 @@ EVMECH   : 0.30   : mechanoreceptor gain on vagal firing (-)
 TAU_VAG  : 0.35   : vagal afferent time constant (h)
 // ---------------- brainstem drive ----------------
 WVAG     : 1.55   : vagal weight in the emetic sum (-)
-WNKC     : 0.200982 : FITTED central NK1 weight in the emetic sum (-)
+WNKC     : 0.128706 : FITTED [v1.1 refit; v1 0.200982] central NK1 weight in the emetic sum (-)
 WD2      : 0.85   : D2 weight in the emetic sum (-)
 WBLD     : 0.45   : blood-borne 5-HT weight in the emetic sum (-)
-WAP      : 1.29189 : FITTED receptor-INDEPENDENT area postrema weight (-)
-WAPD     : 1.38485 : FITTED delayed share of the receptor-independent drive (-)
+WAP      : 0.424322 : FITTED [v1.1 refit; v1 1.29189] receptor-INDEPENDENT area postrema weight (-)
+WAPD     : 2.91893 : FITTED [v1.1 refit; v1 1.38485] delayed share of the receptor-independent drive (-)
 WANT     : 0.60   : anticipatory weight in the emetic sum (-)
 K5P      : 140    : plasma 5-HT for half-max area postrema drive (nM)
 TAU_BS   : 0.50   : brainstem integration time constant (h)
 EGABA    : 0.30   : maximal GABA-A gain reduction, brainstem (-)
 ECB1     : 0.28   : maximal CB1 gain reduction, brainstem (-)
-EDEXBS   : 0.34   : FITTED maximal glucocorticoid gain reduction (-)
+EDEXBS   : 0.34   : prior (not fitted) maximal glucocorticoid gain reduction (-)
 KDB      : 0.60   : dexamethasone genomic effect for half-max gain reduction (-)
 // ---------------- cortical (nausea) drive ----------------
 NVAG     : 0.85   : vagal weight in the nausea sum (-)
@@ -269,23 +275,23 @@ NAVP     : 0.35   : vasopressin weight in the nausea sum (-)
 KAVP     : 6.0    : vasopressin scale (pg/mL)
 NANT     : 0.80   : anticipatory / anxiety weight in the nausea sum (-)
 NSW      : 0.70   : gastric dysrhythmia weight in the nausea sum (-)
-NAP      : 0.861906 : FITTED receptor-independent weight in the nausea sum (-)
+NAP      : 1.64322 : FITTED [v1.1 refit; v1 0.861906] receptor-independent weight in the nausea sum (-)
 EGABA_C  : 0.35   : maximal GABA-A gain reduction, cortical (-)
 ECB1_C   : 0.30   : maximal CB1 gain reduction, cortical (-)
-NK50     : 2.3613 : FITTED cortical drive for half-max nausea (-)
+NK50     : 5.31266 : FITTED [v1.1 refit; v1 2.3613] cortical drive for half-max nausea (-)
 HN       : 2.2    : Hill coefficient for nausea (-)
 TAU_N    : 1.2    : nausea time constant (h)
 // ---------------- hazards ----------------
-HMAX     : 1.25544 : FITTED maximal emetic hazard (episodes/h)
-THR      : 8.12534 : FITTED emetic threshold on the drive EXCESS (-)
+HMAX     : 0.967351 : FITTED [v1.1 refit; v1 1.25544] maximal emetic hazard (episodes/h)
+THR      : 5.31909 : FITTED [v1.1 refit; v1 8.12534] emetic threshold on the drive EXCESS (-)
 NE       : 2.6    : Hill coefficient of the emetic hazard (-)
 RMAX     : 0.075  : maximal rescue-medication hazard (1/h)
 NR50     : 6.0    : nausea for half-max rescue hazard (0-10)
 NRH      : 3.0    : Hill coefficient for rescue (-)
 KNAU     : 0.145  : nausea-occurrence hazard scale (1/h)
-NN50     : 2.06492 : FITTED nausea for half-max nausea hazard (0-10)
+NN50     : 3.37106 : FITTED [v1.1 refit; v1 2.06492] nausea for half-max nausea hazard (0-10)
 NNH      : 3.0    : Hill coefficient for the nausea hazard (-)
-OMEGA    : 0.59149 : FITTED lognormal SD of susceptibility frailty (-)
+OMEGA    : 0.59149 : DERIVED from frailty_CR(6, OMEGA) = 0.02, not fitted; lognormal SD of susceptibility frailty (-)
 // ---------------- gastric ----------------
 GVOL0    : 250    : reference gastric volume (mL)
 KSEC     : 42     : gastric secretion rate (mL/h)
@@ -781,7 +787,11 @@ tonic_selftest <- function(m = mod, pars = list()) {
 ## =============================================================================
 EMETO <- list(
   cisplatin   = c(P = 1.00, C = 1.00, rate = 60.0),
-  AC          = c(P = 0.74, C = 0.88, rate = 50.0),
+  ## v1.1: AC re-scaled x1.56 (v1 P 0.74, C 0.88) so the Warr 2005 CONTROL arm
+  ## (ond 8 mg PO bid + dex 20 mg; CR overall 42.5 %) is reproduced; the
+  ## aprepitant arm of the same trial is kept as a TEST anchor.
+  ## carboplatin / oxaliplatin / MEC / LEC remain UNCALIBRATED priors.
+  AC          = c(P = 1.154, C = 1.373, rate = 50.0),
   carboplatin = c(P = 0.60, C = 0.72, rate = 37.5),
   oxaliplatin = c(P = 0.44, C = 0.40, rate = 30.0),
   MEC         = c(P = 0.50, C = 0.45, rate = 30.0),
@@ -829,11 +839,11 @@ SCEN <- list(
   S02_ond_alone = list(chemo = "cisplatin",
     ev = rbind(dose_ond_iv(), dose_ond_po(8, c(8, 24, 32, 48, 56))),
     note = "removes the acute term only"),
-  S03_ond_dex = list(chemo = "cisplatin", ev = rbind(dose_ond_iv(), DEX_STD()),
-    note = "CALIBRATION ARM (Hesketh 2003 control)"),
+  S03_ond_dex = list(chemo = "cisplatin", ev = rbind(dose_ond_iv(32), DEX_STD()),
+    note = "CALIBRATION ARM (Hesketh 2003 control: ondansetron 32 mg IV d1)"),
   S04_ond_dex_apr = list(chemo = "cisplatin",
-    ev = rbind(dose_ond_iv(), DEX_NK1(), APR_STD()),
-    note = "CALIBRATION ARM (Hesketh 2003 aprepitant)"),
+    ev = rbind(dose_ond_iv(32), DEX_NK1(), APR_STD()),
+    note = "CALIBRATION ARM (Hesketh 2003 aprepitant: ondansetron 32 mg IV d1)"),
   S05_pal_dex = list(chemo = "cisplatin", ev = rbind(dose_pal_iv(), DEX_STD()),
     note = "HELD OUT: slow off-rate + internalisation vs ondansetron"),
   S06_pal_dex_apr = list(chemo = "cisplatin",
@@ -845,9 +855,17 @@ SCEN <- list(
   S08_nepa_dex = list(chemo = "cisplatin",
     ev = rbind(dose_pal_po(), dose_net(), DEX_NK1()),
     note = "HELD OUT: NEPA fixed combination"),
+  S05b_palpo_dex = list(chemo = "cisplatin", ev = rbind(dose_pal_po(), DEX_STD()),
+    note = "HELD OUT: oral palonosetron 0.5 mg + dex 20/8 bid (Hesketh 2014 NEPA-trial control)"),
   S09_rol_pal_dex = list(chemo = "cisplatin",
     ev = rbind(dose_pal_iv(), dose_rol(), DEX_STD()),
     note = "HELD OUT: 180 h NK1 half-life, NO CYP3A4 effect so dex stays 20 mg"),
+  S09r_rol_gra_dex = list(chemo = "cisplatin",
+    ev = rbind(dose_gra_iv(0.7), dose_rol(), DEX_STD()),
+    note = "HELD OUT: Rapoport 2015 HEC-1 rolapitant arm (granisetron 10 ug/kg)"),
+  S09c_gra_dex = list(chemo = "cisplatin",
+    ev = rbind(dose_gra_iv(0.7), DEX_STD()),
+    note = "HELD OUT: Rapoport 2015 HEC-1 control arm"),
   S10_gra_dex = list(chemo = "cisplatin", ev = rbind(dose_gra_iv(), DEX_STD()),
     note = "HELD OUT: granisetron"),
   S11_graER_dex = list(chemo = "cisplatin", ev = rbind(dose_graER(), DEX_STD()),
@@ -855,6 +873,9 @@ SCEN <- list(
   S12_quadruplet = list(chemo = "cisplatin",
     ev = rbind(dose_pal_iv(), DEX_NK1(), APR_STD(), dose_ola()),
     note = "HELD OUT: guideline HEC quadruplet"),
+  S13c_navari_control = list(chemo = "cisplatin",
+    ev = rbind(dose_ond_iv(), DEX_NK1(), APR_STD()),
+    note = "NAUSEA ANCHOR: Navari 2016 control arm (5-HT3 RA + NK1 RA + dex)"),
   S13_quad_ond = list(chemo = "cisplatin",
     ev = rbind(dose_ond_iv(), DEX_NK1(), APR_STD(), dose_ola()),
     note = "HELD OUT: Navari 2016 olanzapine arm"),
@@ -882,9 +903,9 @@ SCEN <- list(
     ev = rbind(dose_ond_iv(), DEX_STD(),
                dose_dro(5, c(-1, 6, 12, 24, 36, 48, 60, 72))),
     note = "HELD OUT: CB1 gain reduction"),
-  S22_ond32_dex = list(chemo = "cisplatin",
-    ev = rbind(dose_ond_iv(32), DEX_STD()),
-    note = "HELD OUT: the 32 mg IV dose withdrawn for QTc in 2012"),
+  S22_ond8_dex = list(chemo = "cisplatin",
+    ev = rbind(dose_ond_iv(8), DEX_STD()),
+    note = "HELD OUT: post-2012 ondansetron 8 mg IV dose (32 mg withdrawn for QTc)"),
   S23_apr_dex20_UNCORRECTED = list(chemo = "cisplatin",
     ev = rbind(dose_ond_iv(), DEX_STD(), APR_STD()),
     note = "HELD OUT: 20 mg dex WITH aprepitant = the DDI overexposure"),
@@ -900,6 +921,12 @@ SCEN <- list(
   S27_AC_quadruplet = list(chemo = "AC",
     ev = rbind(dose_pal_iv(), DEX_NK1(), APR_STD(), dose_ola()),
     note = "HELD OUT: AC + olanzapine"),
+  S26w_AC_warr_apr = list(chemo = "AC",
+    ev = rbind(dose_ond_po(8, c(-0.5, 8)), dose_dex(12, -0.5), APR_STD()),
+    note = "HELD OUT: Warr 2005 AC aprepitant arm (ond 8 mg PO bid d1, dex 12 d1)"),
+  S26c_AC_warr_ctrl = list(chemo = "AC",
+    ev = rbind(dose_ond_po(8, c(-0.5, 8, 24, 36, 48, 60)), dose_dex(20, -0.5)),
+    note = "HELD OUT: Warr 2005 AC control arm (ond 8 mg PO bid d1-3, dex 20 d1)"),
   S28_carbo_doublet = list(chemo = "carboplatin",
     ev = rbind(dose_pal_iv(), dose_dex(20, -0.5)),
     note = "HELD OUT (paired with S29): is an NK1 RA needed for carboplatin?"),
@@ -1067,6 +1094,62 @@ log_additivity_check <- function() {
              dI_vs_none = as.numeric(I["none"] - I))
 }
 
+## =============================================================================
+##  v1.1 VALIDATION TABLE (2026-12-14).  kind = calibrated (used in cinv_fit.R
+##  or tuned to this number) / test (never used to set any parameter).
+##  A test anchor "passes" when the ratio predicted/observed is within 0.67-1.5.
+## =============================================================================
+dex_auc_ratio <- function() {
+  auc <- function(d) { d <- d[!duplicated(d$time, fromLast = TRUE), ]
+                       sum(diff(d$time) * head(d$cDEX_o, -1)) }
+  auc(run_scenario("S23_apr_dex20_UNCORRECTED")) / auc(run_scenario("S03_ond_dex"))
+}
+
+cinv_validation <- function() {
+  A <- data.frame(rbind(
+    c("C01", "S03_ond_dex", "CR_acute", 0.781, "Hesketh 2003 control", "calibrated"),
+    c("C02", "S03_ond_dex", "CR_delayed", 0.558, "Hesketh 2003 control", "calibrated"),
+    c("C03", "S03_ond_dex", "CR_overall", 0.523, "Hesketh 2003 control", "calibrated"),
+    c("C04", "S04_ond_dex_apr", "CR_acute", 0.892, "Hesketh 2003 aprepitant", "calibrated"),
+    c("C05", "S04_ond_dex_apr", "CR_delayed", 0.754, "Hesketh 2003 aprepitant", "calibrated"),
+    c("C06", "S04_ond_dex_apr", "CR_overall", 0.727, "Hesketh 2003 aprepitant", "calibrated"),
+    c("C07", "S00_natural_history", "emesis_24", 6.0, "Cubeddu 1996 untreated", "calibrated"),
+    c("C08", "S00_natural_history", "NN_overall", 0.02, "untreated natural history", "calibrated"),
+    c("C09", "S13c_navari_control", "NN_overall", 0.22, "Navari 2016 control", "calibrated"),
+    c("C10", "S26c_AC_warr_ctrl", "CR_overall", 0.425, "Warr 2005 AC control", "calibrated"),
+    c("C11", "DDI", "dex_AUC_ratio", 2.2, "McCrea 2003 (oral dex + aprepitant)", "calibrated"),
+    c("T01", "S08_nepa_dex", "CR_overall", 0.896, "Hesketh 2014 NEPA300", "test"),
+    c("T02", "S08_nepa_dex", "CR_delayed", 0.904, "Hesketh 2014 NEPA300", "test"),
+    c("T03", "S05b_palpo_dex", "CR_overall", 0.765, "Hesketh 2014 oral palonosetron", "test"),
+    c("T04", "S09r_rol_gra_dex", "CR_delayed", 0.727, "Rapoport 2015 HEC-1 rolapitant", "test"),
+    c("T05", "S09c_gra_dex", "CR_delayed", 0.584, "Rapoport 2015 HEC-1 control", "test"),
+    c("T06", "S15_ola5_quad", "CR_delayed", 0.790, "Hashimoto 2020 J-FORCE olanzapine 5 mg", "test"),
+    c("T07", "S06_pal_dex_apr", "CR_delayed", 0.656, "Hashimoto 2020 J-FORCE placebo", "test"),
+    c("T08", "S13_quad_ond", "CR_overall", 0.64, "Navari 2016 olanzapine", "test"),
+    c("T09", "S13_quad_ond", "NN_overall", 0.37, "Navari 2016 olanzapine", "test"),
+    c("T10", "S13c_navari_control", "CR_overall", 0.41, "Navari 2016 control", "test"),
+    c("T11", "S26w_AC_warr_apr", "CR_overall", 0.508, "Warr 2005 AC aprepitant", "test"),
+    c("T12", "S04_ond_dex_apr", "NK1occ_24", 0.90, "aprepitant NK1 PET occupancy >=90 %", "test"),
+    c("T13", "S03_ond_dex", "peak_QTc", 20, "Zuo 2014 ondansetron 32 mg IV dQTcF ~20 ms", "test"),
+    c("T14", "GRA_OND", "acute_CR_ratio", 1.0, "granisetron 1 mg = ondansetron 8 mg (equivalence)", "test")
+  ), stringsAsFactors = FALSE)
+  names(A) <- c("id", "scen", "metric", "obs", "source", "kind")
+  A$obs <- as.numeric(A$obs)
+  cache <- list()
+  ep <- function(n) { if (is.null(cache[[n]])) cache[[n]] <<- endpoints(run_scenario(n)); cache[[n]] }
+  A$pred <- mapply(function(n, k) {
+    if (n == "DDI") return(dex_auc_ratio())
+    if (n == "GRA_OND") return(ep("S10_gra_dex")$CR_acute / ep("S22_ond8_dex")$CR_acute)
+    ep(n)[[k]] }, A$scen, A$metric)
+  A$ratio <- A$pred / A$obs
+  A$within_1.5x <- A$ratio >= 1 / 1.5 & A$ratio <= 1.5
+  ## for response PROBABILITIES a 1.5x window is lenient (0.53 vs 0.77 passes),
+  ## so the stricter test is an absolute error of at most 10 percentage points
+  A$abs_err_pp <- ifelse(grepl("^(CR|NN)_", A$metric), 100 * (A$pred - A$obs), NA)
+  A$within_10pp <- ifelse(is.na(A$abs_err_pp), A$within_1.5x, abs(A$abs_err_pp) <= 10)
+  A
+}
+
 if (sys.nframe() == 0L && !interactive()) {
   cat("== tonic self-test (must be ~0) ==\n"); print(tonic_selftest())
   cat("\n== all scenarios ==\n")
@@ -1074,4 +1157,13 @@ if (sys.nframe() == 0L && !interactive()) {
   print(tab[, c("scenario", "CR_acute", "CR_delayed", "CR_overall",
                 "NN_overall", "emesis_24", "peak_nausea", "peak_QTc")],
         digits = 3, row.names = FALSE)
+  cat("\n== v1.1 validation table ==\n")
+  v <- cinv_validation()
+  print(v[, c("id", "kind", "scen", "metric", "obs", "pred", "ratio", "abs_err_pp",
+              "within_1.5x", "within_10pp")], digits = 3, row.names = FALSE)
+  tt <- v[v$kind == "test", ]
+  cat(sprintf("\ncalibrated anchors within 1.5x: %d/%d ; TEST anchors within 1.5x: %d/%d ; TEST within 10 pp (probabilities) or 1.5x (others): %d/%d\n",
+              sum(v$within_1.5x[v$kind == "calibrated"]), sum(v$kind == "calibrated"),
+              sum(tt$within_1.5x), nrow(tt), sum(tt$within_10pp), nrow(tt)))
+  cat("\n== log-additivity ==\n"); print(log_additivity_check(), digits = 3)
 }
