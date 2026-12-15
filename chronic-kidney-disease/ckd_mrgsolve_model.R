@@ -1,793 +1,513 @@
 ################################################################################
-# Chronic Kidney Disease (CKD) — Quantitative Systems Pharmacology Model
-# mrgsolve ODE-based PK/PD Model
-#
-# Disease Subsystems:
-#   1. Kidney pathophysiology (nephron loss, eGFR, proteinuria)
-#   2. RAAS cascade (Ang II, Aldosterone, MR activation)
-#   3. Inflammation (NF-κB, IL-6, TNF-α, macrophage infiltration)
-#   4. Fibrosis (TGF-β1, Smad2/3, collagen deposition)
-#   5. CKD-Mineral Bone Disease (FGF-23, Klotho, PTH, Vitamin D)
-#   6. Anemia (EPO, HIF-PHI, hepcidin, hemoglobin)
-#   7. Cardiovascular (endothelial dysfunction, LVH)
-#
-# Drug PK: ACE inhibitors, ARBs, finerenone, SGLT2 inhibitors,
-#          ESAs (epoetin/darbepoetin), HIF-PHI (roxadustat),
-#          phosphate binders, calcimimetics
-#
-# Key References:
-#   - Heerspink HJL et al. DAPA-CKD. NEJM 2020;383:1436-1446.
-#   - Bakris GL et al. FIDELIO-DKD. NEJM 2020;383:2219-2229.
-#   - Perkovic V et al. CREDENCE. NEJM 2019;380:2295-2306.
-#   - Provenzano R et al. DOLOMITES. JASN 2021;32:2021-2032.
-#   - Remuzzi G et al. Lancet 2002;359:1309-1315.
-################################################################################
+##  Chronic Kidney Disease (CKD) — QSP / PK-PD model, v2
+##  ============================================================================
+##  v2 replaces v1, which never compiled (10 compartments listed in $CAPTURE)
+##  and, once patched, could not be integrated past t = 8.8 h of the untreated
+##  run (a 1/(1 + 0.02*(FGF23-100)) term went singular because every
+##  production rate was 100x too small for its stated steady state). See
+##  ckd_validation_report.md for the full audit.
+##
+##  Organising idea
+##  ---------------
+##  CKD progression is modelled as the classic hyperfiltration loop:
+##
+##      fewer nephrons N  ->  each survivor hyperfiltrates (SNGFR ~ N^-a)
+##        -> glomerular stress G = SNGFR x pressure transmission
+##        -> nephron loss ~ (G - 1)^nG, amplified by inflammation and fibrosis
+##        -> fewer nephrons ...
+##
+##  Diabetes enters where it does physiologically: enhanced proximal
+##  SGLT2-mediated Na-glucose reabsorption lowers macula-densa NaCl delivery,
+##  tubuloglomerular feedback (TGF) dilates the afferent arteriole, and SNGFR
+##  rises. Each drug class acts on a different arm of the loop:
+##
+##      ACEi / ARB   efferent Ang II tone (H), systemic BP, MR-independent
+##                   inflammation; reactive renin rise and Ang II escape
+##      SGLT2i       restores TGF (afferent constriction) + tubular O2 demand
+##      finerenone   MR-driven inflammation/fibrosis; small hemodynamic share;
+##                   raises potassium
+##
+##  The acute eGFR dip and the slower chronic slope are therefore the SAME
+##  mechanism seen twice, which is the model's main falsifiable claim: every
+##  drug that lowers glomerular stress dips eGFR in week 1-2 and flattens the
+##  chronic slope afterwards.
+##
+##  Fixed points
+##  ------------
+##  * Healthy kidney (N = 1, DM = 0, SBP 120, no drug): every derivative is
+##    exactly zero (G = 1, injury = 0, UACR 10, MAC/TGF 1, fibrosis 0, Hb 14,
+##    EPO 10, PTH 40, FGF23 60, phosphate 3.5, calcitriol 40). Age-related
+##    nephron loss (kAge) defaults to 0 so that this is a true fixed point.
+##  * CKD patient: ckd_patient() solves N0 analytically for the requested
+##    baseline eGFR, then ckd_equilibrate() runs the model with progression
+##    frozen (FREEZE = 1) so that every fast and intermediate state starts at
+##    its equilibrium for that nephron mass. Only N, VC and the cumulative
+##    counters then move; progression is the disease, not a transient.
+##
+##  Time  : DAYS. PK rates converted from per-hour literature values (x24).
+##  Units : drug amounts mg (epoetin IU), concentrations mg/L; eGFR
+##          mL/min/1.73 m2; UACR mg/g; SBP mmHg; K mmol/L; phosphate mg/dL;
+##          PTH pg/mL; FGF23 RU/mL (C-terminal); calcitriol pg/mL; EPO mIU/mL;
+##          hepcidin ng/mL; Hb g/dL; LVMI g/m2; CAC Agatston units.
+##
+##  ODE states (34)
+##  ---------------
+##  PK (12): RAM_gut, RAMT (ramiprilat), LOS_gut, EXP (EXP3174), FIN_gut, FIN,
+##           FINe (MR effect site), DAPA_gut, DAPA, ESA_sc, ROX_gut, ROX;
+##           ramiprilat and finerenone CL scale with eGFR
+##  RAAS/BP (4): PRA (renin activity), ALDO, SBP, K
+##  Kidney (6): N (nephron fraction), H (single-nephron GFR, relative),
+##           UACR, MAC (macrophage/inflammation), TGFB, FIB (interstitial
+##           fibrosis fraction)
+##  CKD-MBD (6): PHOS, FGF23, PTH, CALC (calcitriol), KL (renal klotho), VC
+##  Anemia (4): EPO, HEPC, RET (marrow/reticulocyte Hb pipeline), HB
+##  Heart (1): LVMI
+##  Counter (1): TESKD (days spent with eGFR < 15)
+##
+##  Calibration (see ckd_validate.R; tolerances in ckd_validation_anchors.csv)
+##  -----------------------------------------------------------------------
+##  Fitted   : DAPA-CKD T2D (acute dip -2.61, chronic slope +2.26 /y;
+##             Heerspink 2021 PMID 34619108); FIDELIO-DKD (acute month-4
+##             -2.45 vs placebo, chronic +1.31 /y, UACR -31 %, K +0.23;
+##             Bakris 2020 PMID 33264825); ARTS-DN UACR ratios 0.79/0.76/
+##             0.67/0.62 at 7.5/10/15/20 mg (Bakris 2015 PMID 26325557);
+##             RENAAL UACR -35 % (Brenner 2001 PMID 11565518); roxadustat NDD
+##             Hb +1.9 vs -0.4 g/dL at week 8 (Chen 2019 PMID 31340089).
+##  Held out : CKD-MBD and Hb gradients across eGFR (Levin 2007 PMID 17021266;
+##             Isakova 2011 PMID 21346724; Astor 2002 PMID 11853544), the
+##             RENAAL risk reduction, natural-history slope, PK half-lives.
+##  ============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(patchwork)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-# ─────────────────────────────────────────────────────────────
-# MODEL DEFINITION
-# ─────────────────────────────────────────────────────────────
-ckd_model_code <- '
-$PROB
-CKD QSP Model — RAAS, Inflammation, Fibrosis, CKD-MBD, Anemia, CV
+ckd_code <- '
+$PROB CKD QSP v2 - hyperfiltration loop, RAAS/MR, SGLT2-TGF, CKD-MBD, anemia (time = days)
+
+$SET rtol = 1e-7, atol = 1e-10, maxsteps = 1000000
 
 $PARAM @annotated
-// ── Patient Characteristics ──────────────────────────────
-eGFR0       : 45     : Baseline eGFR (mL/min/1.73m2)
-UACR0       : 300    : Baseline UACR (mg/g Cr)
-Hb0         : 11.0   : Baseline hemoglobin (g/dL)
-SBP0        : 150    : Baseline systolic BP (mmHg)
-Age         : 65     : Patient age (yr)
-T2DM_flag   : 1      : Type 2 diabetes (0=no, 1=yes)
+// ---- patient ------------------------------------------------------------
+N0      : 0.30  : initial nephron fraction (set by ckd_patient)
+DM      : 1     : type 2 diabetes (1) or not (0)
+SBP0    : 145   : untreated systolic BP set point (mmHg)
+Us      : 10    : UACR scale (mg/g at N=1, G=1; set by ckd_patient)
+EPOcap  : 1     : renal EPO-producing capacity multiplier (fibroblast health)
+PLOAD   : 1     : dietary phosphate load (relative)
+PB      : 0     : phosphate binder: fraction of absorbed phosphate removed
+FREEZE  : 0     : 1 = freeze nephron loss (used only to equilibrate)
+kAge    : 0     : age-related nephron loss (/day); 0 keeps healthy fixed point
 
-// ── Disease Progression Parameters ──────────────────────────
-kGS         : 0.0003 : Rate of glomerulosclerosis progression (/day)
-kTA         : 0.0002 : Rate of tubular atrophy (/day)
-kNephron    : 0.0004 : Nephron loss rate constant (/day)
-kFib        : 0.0008 : Fibrosis rate constant (/day)
-kEGFR_loss  : 0.0006 : eGFR decline rate constant (/day)
-kPU_eGFR    : 0.01   : Proteinuria → eGFR injury coupling
+// ---- glomerular hemodynamics -------------------------------------------
+GFRn    : 100   : GFR of a full nephron complement at G = 1 (mL/min/1.73m2)
+a_hf    : 0.30  : compensatory hyperfiltration exponent, SNGFR ~ N^-a
+dDM     : 0.15  : diabetic SNGFR rise via SGLT2 / TGF (fraction)
+gP      : 0.35  : pressure transmission to SNGFR (impaired autoregulation)
+gE      : 0.05  : efferent Ang II exponent on SNGFR
+dTGF    : 0.0806 : [fit] SGLT2i: maximal SNGFR fall by restored TGF
+gMh     : 0.1589 : [fit] MR blockade: SNGFR fall at full blockade
+kH      : 0.30  : SNGFR adaptation rate (/day)
+Hmax    : 4.0   : ceiling on SNGFR (x normal); reached only below eGFR ~10
 
-// ── RAAS Parameters ───────────────────────────────────────
-AngII_ss    : 1.0    : Angiotensin II at steady-state (normalized)
-Aldo_ss     : 1.0    : Aldosterone at steady-state (normalized)
-kAngII_prod : 0.5    : Ang II production rate constant (/h)
-kAngII_deg  : 0.5    : Ang II degradation rate constant (/h)
-kAldo_prod  : 0.3    : Aldosterone production rate from Ang II
-kAldo_deg   : 0.3    : Aldosterone degradation rate (/h)
+// ---- nephron loss -------------------------------------------------------
+kN      : 3.905e-05: [fit] nephron loss rate at (G-1)=1 (/day)
+nG      : 1.00  : stress exponent
+wI      : 0.1583  : [fit] inflammation amplification of injury (MAC^wI)
+wD      : 5.103   : [fit] metabolic (hyperglycaemic) tubular injury in diabetes
+wF      : 1.00  : fibrosis amplification of injury
+dHyp    : 0.7916  : [fit] SGLT2i relief of tubular O2 demand (fraction)
 
-// ── Inflammation Parameters ───────────────────────────────
-IL6_ss      : 1.0    : Baseline IL-6 (normalized)
-TNFa_ss     : 1.0    : Baseline TNF-α (normalized)
-kIL6_prod   : 0.1    : IL-6 production rate constant (/h)
-kIL6_deg    : 0.15   : IL-6 degradation rate constant (/h)
-kTNFa_prod  : 0.08   : TNF-α production rate constant (/h)
-kTNFa_deg   : 0.12   : TNF-α degradation rate constant (/h)
-kMacro      : 0.05   : Macrophage infiltration rate (/h)
-kMacro_out  : 0.08   : Macrophage clearance rate (/h)
-NF_kB_base  : 1.0    : Baseline NF-κB activity
+// ---- albuminuria --------------------------------------------------------
+bU      : 0.80  : UACR rise with nephron loss (N^-bU)
+nUG     : 3.00  : UACR sensitivity to glomerular stress G
+uA      : 0.1173  : [fit] direct AT1 effect on permselectivity
+uS      : 0.242   : [fit] SGLT2i direct UACR effect
+uM      : 0.6892  : [fit] MR blockade direct UACR effect
+kU      : 0.10  : UACR equilibration (/day)
 
-// ── TGF-β/Fibrosis Parameters ────────────────────────────
-TGFb1_ss    : 1.0    : Baseline TGF-β1 (normalized)
-kTGF_prod   : 0.06   : TGF-β1 production rate (/h)
-kTGF_deg    : 0.08   : TGF-β1 degradation rate (/h)
-kCol_prod   : 0.04   : Collagen deposition rate
-kCol_deg    : 0.01   : Collagen degradation rate (/h)
-Smad7_inh   : 0.3    : Smad7 inhibitory coefficient
-kEMT        : 0.02   : EMT rate constant
+// ---- RAAS / BP / K ------------------------------------------------------
+kR      : 4.0   : renin equilibration (/day)
+gR      : 0.70  : AT1 negative feedback on renin
+fchy    : 0.15  : non-ACE (chymase) Ang II generation
+kAl     : 4.0   : aldosterone equilibration (/day)
+gAA     : 0.25  : AT1 drive of aldosterone (weak: aldosterone escape on chronic ACEi/ARB)
+gAK     : 1.00  : potassium drive of aldosterone
+mrDM    : 0.30  : MR over-activation in diabetes (Rac1 etc.)
+gA      : 15.0  : SBP change per unit AT1 signal (mmHg)
+gMRb    : 5.0   : SBP fall at full MR blockade (mmHg)
+dS      : 3.8   : SBP fall at full SGLT2 inhibition (mmHg)
+kBP     : 0.20  : SBP equilibration (/day)
+Kn      : 4.20  : normal serum potassium (mmol/L)
+gKG     : 0.40  : K rise from 100 to 0 eGFR (per (60-eGFR)/60)
+gKm     : 0.8324  : [fit] K rise per unit loss of tubular MR signal
+gKS     : 0.05  : SGLT2i K-lowering
+kK      : 1.0   : K equilibration (/day)
 
-// ── CKD-MBD Parameters ───────────────────────────────────
-FGF23_ss    : 100    : Baseline FGF-23 (pg/mL)
-PTH_ss      : 65     : Baseline PTH (pg/mL)
-Klotho_ss   : 1.0    : Baseline Klotho (normalized)
-Phos_ss     : 3.8    : Baseline serum phosphate (mg/dL)
-Ca_ss       : 9.2    : Baseline serum calcium (mg/dL)
-kFGF23_prod : 0.08   : FGF-23 production rate
-kFGF23_deg  : 0.08   : FGF-23 degradation rate (/h)
-kPTH_prod   : 0.12   : PTH production rate
-kPTH_deg    : 0.15   : PTH degradation rate (/h)
-kKlotho_deg : 0.05   : Klotho degradation rate
-kKlotho_syn : 0.05   : Klotho synthesis rate
-kPhos_retent: 0.02   : Phosphate retention rate with eGFR loss
-kVitD_prod  : 0.04   : Active Vitamin D production rate
-kVitD_deg   : 0.06   : Active Vitamin D degradation (/h)
+// ---- inflammation / fibrosis -------------------------------------------
+kM      : 0.10  : macrophage equilibration (/day)
+cDMi    : 0.20  : diabetic inflammatory drive
+mMR     : 2.1355  : [fit] MR drive of macrophage recruitment
+kT      : 0.20  : TGF-b equilibration (/day)
+kF      : 0.0010: fibrogenesis per unit excess TGF-b (/day)
+kFd     : 0.0020: fibrosis resolution (/day)
 
-// ── Anemia Parameters ────────────────────────────────────
-EPO_ss      : 12     : Baseline EPO (mIU/mL)
-Hep_ss      : 25     : Baseline Hepcidin (ng/mL)
-kEPO_prod   : 0.10   : EPO production rate
-kEPO_deg    : 0.30   : EPO degradation (/h)
-kHb_prod    : 0.15   : Hemoglobin production rate (g/dL/day)
-kHb_deg     : 0.008  : Hemoglobin degradation rate (/day)
-kHep_prod   : 0.08   : Hepcidin production rate (IL-6 driven)
-kHep_deg    : 0.05   : Hepcidin degradation (/h)
+// ---- CKD-MBD ------------------------------------------------------------
+kP      : 1.0   : phosphate equilibration (/day)
+fF      : 0.80  : FGF23 x per-nephron klotho phosphaturic exponent
+fP      : 0.30  : PTH phosphaturic exponent
+Fn      : 60    : normal FGF23 (RU/mL)
+gFL     : 1.10  : FGF23 response to phosphate load per filtered volume
+gFP     : 2.20  : FGF23 response to serum phosphate
+gFC     : 0.30  : FGF23 response to calcitriol
+kFG     : 0.5   : FGF23 equilibration (/day)
+Pn      : 40    : normal intact PTH (pg/mL)
+gPP     : 2.0   : PTH response to phosphate
+gPC     : 1.0   : PTH suppression by calcitriol
+kPT     : 1.0   : PTH equilibration (/day)
+Cn      : 40    : normal calcitriol (pg/mL)
+gCN     : 0.2   : 1a-hydroxylase mass ~ N^gCN
+gCF     : 0.2   : FGF23 suppression of 1a-hydroxylase
+gCP     : 0.30  : PTH stimulation of 1a-hydroxylase
+kC      : 0.5   : calcitriol equilibration (/day)
+gKL     : 1.15  : total renal klotho ~ N^gKL (per nephron ~ N^(gKL-1))
+kKL     : 0.05  : klotho equilibration (/day)
+kVC     : 0.05  : CAC accrual at normal mineral milieu (AU/day)
+cVP     : 3.0   : phosphate exponent on CAC accrual
 
-// ── Cardiovascular Parameters ─────────────────────────────
-LVH_ss      : 1.0    : Baseline LVH index (normalized)
-kLVH_prod   : 0.001  : LVH progression rate (/day)
-kLVH_reg    : 0.0005 : LVH regression rate (/day)
-kVC         : 0.002  : Vascular calcification rate (/day)
+// ---- anemia -------------------------------------------------------------
+EPOn    : 10    : normal EPO (mIU/mL)
+kE      : 2.4   : EPO elimination (/day; t1/2 ~7 h)
+gO      : 3.5   : O2-sensing gain (EPO ~ (14/Hb)^gO)
+fHepE   : 0.10  : hepatic share of EPO production
+gEN     : 0.20  : renal EPO capacity ~ N^gEN
+EC50E   : 60    : EPO EC50 for erythroid production (mIU/mL)
+LS0     : 120   : RBC lifespan, normal (day)
+dLS     : 0.15  : lifespan shortening at maximal uremia
+tauR    : 5     : marrow + reticulocyte maturation (day)
+Hn      : 15    : normal hepcidin (ng/mL)
+H50     : 100   : hepcidin for half-maximal iron restriction (ng/mL)
+gHM     : 0.50  : inflammation drive of hepcidin
+gHG     : 0.40  : reduced renal hepcidin clearance
+gHE     : 0.30  : erythroferrone suppression of hepcidin by EPO
+kHe     : 1.0   : hepcidin equilibration (/day)
 
-// ── Drug PK Parameters (ACE inhibitor — Ramipril) ────────
-F_ACEi      : 0.28   : Bioavailability ramipril
-ka_ACEi     : 0.8    : Absorption rate constant (/h)
-CL_ACEi     : 2.5    : Clearance ramiprilat (L/h)
-V_ACEi      : 12     : Volume of distribution (L)
-IC50_ACEi   : 0.5    : IC50 for ACE inhibition (normalized)
-Imax_ACEi   : 0.90   : Maximum ACE inhibition
+// ---- heart --------------------------------------------------------------
+LVn     : 85    : normal LV mass index (g/m2)
+kLV     : 0.008 : LVMI equilibration (/day)
 
-// ── Drug PK Parameters (ARB — Losartan/EXP-3174) ─────────
-F_ARB       : 0.33   : Bioavailability losartan
-ka_ARB      : 0.9    : Absorption rate (/h)
-CL_ARB      : 7.0    : Clearance EXP-3174 (L/h)
-V_ARB       : 34     : Volume of distribution (L)
-IC50_ARB    : 0.3    : IC50 AT1R blockade (normalized)
-Imax_ARB    : 0.85   : Maximum AT1R blockade
-
-// ── Drug PK Parameters (Finerenone — nsMRA) ──────────────
-F_Fin       : 0.44   : Bioavailability finerenone
-ka_Fin      : 1.2    : Absorption rate (/h)
-CL_Fin      : 5.0    : Total clearance (L/h)
-V1_Fin      : 22     : Central volume (L)
-V2_Fin      : 18     : Peripheral volume (L)
-Q_Fin       : 3.0    : Intercompartmental clearance (L/h)
-IC50_Fin    : 0.8    : IC50 MR blockade (normalized)
-Imax_Fin    : 0.90   : Maximum MR blockade
-
-// ── Drug PK Parameters (SGLT2i — Dapagliflozin) ──────────
-F_SGLT2     : 0.78   : Bioavailability dapagliflozin
-ka_SGLT2    : 1.5    : Absorption rate (/h)
-CL_SGLT2    : 7.2    : Total clearance (L/h)
-V_SGLT2     : 22     : Volume of distribution (L)
-IC50_SGLT2  : 0.6    : IC50 SGLT2 inhibition (normalized)
-Imax_SGLT2  : 0.88   : Maximum SGLT2 inhibition
-
-// ── Drug PK Parameters (ESA — Epoetin alfa) ──────────────
-F_ESA       : 0.62   : Bioavailability epoetin SC
-ka_ESA      : 0.016  : Absorption rate SC (/h)
-CL_ESA      : 0.12   : Total clearance (L/h)
-V_ESA       : 8.0    : Volume of distribution (L)
-Emax_ESA    : 3.0    : Maximum EPO stimulation factor
-EC50_ESA    : 10     : EC50 epoetin (mIU/mL)
-
-// ── Drug PK Parameters (HIF-PHI — Roxadustat) ────────────
-F_PHI       : 0.88   : Bioavailability roxadustat
-ka_PHI      : 1.1    : Absorption rate (/h)
-CL_PHI      : 3.5    : Total clearance (L/h)
-V_PHI       : 16     : Volume of distribution (L)
-Imax_PHI    : 0.80   : Maximum PHD inhibition
-IC50_PHI    : 1.5    : IC50 PHD inhibition (normalized)
-
-// ── Drug Doses (default = 0, set via event table) ────────
-DOSE_ACEi   : 0      : Ramipril dose (mg)
-DOSE_ARB    : 0      : Losartan dose (mg)
-DOSE_Fin    : 0      : Finerenone dose (mg)
-DOSE_SGLT2  : 0      : Dapagliflozin dose (mg)
-DOSE_ESA    : 0      : Epoetin alfa dose (IU)
-DOSE_PHI    : 0      : Roxadustat dose (mg)
+// ---- PK: ramipril -> ramiprilat ----------------------------------------
+kaRAM   : 12    : absorption + conversion (/day)
+FRAM    : 0.44  : fraction of dose appearing as ramiprilat
+VRAM    : 150   : ramiprilat apparent volume (L)
+CLRAM   : 166   : ramiprilat CL at eGFR 100 (L/day; t1/2 ~15 h)
+fRenRAM : 0.80  : renal share of ramiprilat CL
+IC50RAM : 0.0015: ramiprilat IC50 for ACE (mg/L = 1.5 ng/mL)
+// ---- PK: losartan -> EXP3174 -------------------------------------------
+kaLOS   : 24    : absorption + conversion (/day)
+FLOS    : 0.14  : fraction of dose appearing as EXP3174
+VEXP    : 12    : EXP3174 volume (L)
+CLEXP   : 29    : EXP3174 CL (L/day; t1/2 ~6.9 h)
+IC50EXP : 0.05  : EXP3174 IC50 for AT1 (mg/L, total)
+// ---- PK: finerenone -----------------------------------------------------
+kaFIN   : 48    : absorption (/day)
+FFIN    : 0.44  : bioavailability
+VFIN    : 52.6  : volume (L)
+CLFIN   : 432   : CL (L/day; t1/2 ~2.0 h)
+IC50FIN : 0.03854 : [fit] MR blockade IC50 at the effect site (mg/L, total)
+ke0FIN  : 2.4   : MR effect-site equilibration (/day; t1/2 ~7 h, receptor/gene-expression lag)
+// ---- PK: dapagliflozin --------------------------------------------------
+kaDAPA  : 36    : absorption (/day)
+FDAPA   : 0.78  : bioavailability
+VDAPA   : 118   : volume (L)
+CLDAPA  : 374   : CL (L/day; 15.6 L/h)
+EC50DAPA: 0.005 : SGLT2 inhibition EC50 (mg/L)
+// ---- PK: epoetin alfa SC -------------------------------------------------
+kaESA   : 0.72  : SC absorption (/day; flip-flop t1/2 ~24 h)
+FESA    : 0.30  : SC bioavailability
+VEPO    : 3.5   : EPO distribution volume (L)
+// ---- PK: roxadustat -------------------------------------------------------
+kaROX   : 12    : absorption (/day)
+VROX    : 22    : volume (L)
+CLROX   : 28    : CL (L/day; t1/2 ~13 h)
+EmaxROX : 9.0   : maximal fold-stimulation of HIF-driven EPO production
+EC50ROX : 3.0   : roxadustat EC50 (mg/L)
 
 $CMT @annotated
-// Drug PK compartments
-ACEi_gut   : Ramipril gut compartment (mg)
-ACEi_c     : Ramiprilat central (mg/L equiv)
-ARB_gut    : Losartan gut compartment (mg)
-ARB_c      : EXP-3174 central (mg/L)
-Fin_gut    : Finerenone gut (mg)
-Fin_c      : Finerenone central (mg/L)
-Fin_p      : Finerenone peripheral (mg/L)
-SGLT2_gut  : Dapagliflozin gut (mg)
-SGLT2_c    : Dapagliflozin central (mg/L)
-ESA_sc     : Epoetin SC depot (IU)
-ESA_c      : Epoetin plasma (mIU/mL equiv)
-PHI_gut    : Roxadustat gut (mg)
-PHI_c      : Roxadustat central (mg/L)
-
-// Disease state compartments
-Nephron    : Remaining nephrons (fraction 0–1)
-eGFR       : Estimated GFR (mL/min/1.73m2)
-UACR_st    : UACR state (mg/g)
-AngII      : Angiotensin II (normalized)
-Aldo       : Aldosterone (normalized)
-IL6        : IL-6 (normalized)
-TNFa       : TNF-alpha (normalized)
-Macro      : Infiltrating macrophages (normalized)
-TGFb       : TGF-β1 (normalized)
-Collagen   : Collagen/fibrosis index (0–1)
-FGF23      : FGF-23 (pg/mL)
-Klotho     : Alpha-Klotho (normalized)
-Phos       : Serum phosphate (mg/dL)
-PTH        : Intact PTH (pg/mL)
-VitD       : Active Vitamin D / Calcitriol (pg/mL)
-EPO        : Plasma EPO (mIU/mL)
-Hepcidin   : Hepcidin (ng/mL)
-Hemoglobin : Hemoglobin (g/dL)
-LVH_idx    : LVH index (normalized)
-VC_idx     : Vascular calcification index (0–1)
-BP         : Systolic blood pressure (mmHg)
+RAM_gut  : ramipril gut (mg)
+RAMT     : ramiprilat (mg)
+LOS_gut  : losartan gut (mg)
+EXP      : EXP3174 (mg)
+FIN_gut  : finerenone gut (mg)
+FIN      : finerenone central (mg)
+FINe     : finerenone MR effect-site concentration (mg/L)
+DAPA_gut : dapagliflozin gut (mg)
+DAPA     : dapagliflozin central (mg)
+ESA_sc   : epoetin SC depot (IU)
+ROX_gut  : roxadustat gut (mg)
+ROX      : roxadustat central (mg)
+PRA      : plasma renin activity (relative)
+ALDO     : aldosterone (relative)
+SBP      : systolic BP (mmHg)
+K        : serum potassium (mmol/L)
+N        : functional nephron fraction
+H        : single-nephron GFR (relative)
+UACR     : urine albumin/creatinine (mg/g)
+MAC      : renal macrophage / inflammation index (relative)
+TGFB     : TGF-beta1 activity (relative)
+FIB      : interstitial fibrosis fraction
+PHOS     : serum phosphate (mg/dL)
+FGF23    : FGF23 (RU/mL)
+PTH      : intact PTH (pg/mL)
+CALC     : calcitriol (pg/mL)
+KL       : renal alpha-klotho (relative)
+VC       : coronary artery calcium (AU)
+EPO      : plasma EPO (mIU/mL)
+HEPC     : hepcidin (ng/mL)
+RET      : erythroid pipeline (g/dL Hb in maturation)
+HB       : hemoglobin (g/dL)
+LVMI     : LV mass index (g/m2)
+TESKD    : days with eGFR < 15
 
 $MAIN
-// Normalize Ang II and Aldo at baseline
-double AngII_norm = AngII / AngII_ss;
-double Aldo_norm  = Aldo  / Aldo_ss;
-double IL6_norm   = IL6   / IL6_ss;
-double TGFb_norm  = TGFb  / TGFb1_ss;
-double FGF23_norm = FGF23 / FGF23_ss;
-double PTH_norm   = PTH   / PTH_ss;
-
-// ── Drug concentrations ──────────────────────────────────────
-double C_ACEi  = ACEi_c  / V_ACEi;
-double C_ARB   = ARB_c   / V_ARB;
-double C_Fin   = Fin_c   / V1_Fin;
-double C_SGLT2 = SGLT2_c / V_SGLT2;
-double C_ESA   = ESA_c;
-double C_PHI   = PHI_c   / V_PHI;
-
-// ── Drug effects (Emax/Imax Hill functions) ──────────────────
-double E_ACEi  = Imax_ACEi  * C_ACEi  / (IC50_ACEi  + C_ACEi);
-double E_ARB   = Imax_ARB   * C_ARB   / (IC50_ARB   + C_ARB);
-double E_Fin   = Imax_Fin   * C_Fin   / (IC50_Fin   + C_Fin);
-double E_SGLT2 = Imax_SGLT2 * C_SGLT2 / (IC50_SGLT2 + C_SGLT2);
-double E_ESA   = Emax_ESA   * C_ESA   / (EC50_ESA   + C_ESA);
-double E_PHI   = Imax_PHI   * C_PHI   / (IC50_PHI   + C_PHI);
-
-// Combined RAS blockade (ACEi OR ARB)
-double E_RAS   = 1.0 - (1.0 - E_ACEi) * (1.0 - E_ARB);
-
-// ── Glomerular filtration pressure effect ────────────────────
-double GFP_effect = 1.0 + 0.5 * AngII_norm * (1.0 - E_RAS);
-
-// SGLT2i reduces glomerular hypertension via TGF
-double SGLT2_GH_red = 0.3 * E_SGLT2;
-
-// ── NF-κB activation (from AngII, Aldo, uremia) ─────────────
-double Uremia_tox  = (1.0 - eGFR / eGFR0);
-double NF_kB_act   = NF_kB_base * (1.0 + 0.5 * AngII_norm + 0.3 * Aldo_norm
-                                   + 0.4 * Uremia_tox)
-                                * (1.0 - 0.5 * E_RAS) * (1.0 - 0.3 * E_Fin);
-
-// ── HIF-PHI effect on EPO ────────────────────────────────────
-double HIF_stim = 1.0 + 2.5 * E_PHI;
-
-// ── Smad2/3 activity (inhibited by Smad7 ~30%) ───────────────
-double Smad23_act = TGFb_norm * (1.0 - Smad7_inh) * (1.0 - 0.4 * E_Fin);
+F_RAM_gut = FRAM;
+F_LOS_gut = FLOS;
+F_FIN_gut = FFIN;
+F_DAPA_gut = FDAPA;
+F_ESA_sc  = FESA;
 
 $ODE
-// ── DRUG PK ODEs ─────────────────────────────────────────────
-// ACE inhibitor (Ramipril → Ramiprilat)
-dxdt_ACEi_gut = -ka_ACEi * ACEi_gut;
-dxdt_ACEi_c   = F_ACEi * ka_ACEi * ACEi_gut - CL_ACEi * C_ACEi;
+// ---- drug concentrations and effects -----------------------------------
+double eGFR = GFRn * N * H;
+double gfrR = eGFR / 100.0; if (gfrR < 0.02) gfrR = 0.02;
+double Cram = RAMT / VRAM;
+double Cexp = EXP / VEXP;
+double Cfin = FIN / VFIN;
+double Cdap = DAPA / VDAPA;
+double Crox = ROX / VROX;
+double I_ACE = Cram / (IC50RAM + Cram);
+double B_AT1 = Cexp / (IC50EXP + Cexp);
+double B_MR  = FINe / (IC50FIN + FINe);
+double E_S   = Cdap / (EC50DAPA + Cdap);
+double HIF   = 1.0 + EmaxROX * Crox / (EC50ROX + Crox);
 
-// ARB (Losartan → EXP-3174)
-dxdt_ARB_gut  = -ka_ARB * ARB_gut;
-dxdt_ARB_c    = F_ARB * ka_ARB * ARB_gut - CL_ARB * C_ARB;
+dxdt_RAM_gut = -kaRAM * RAM_gut;
+dxdt_RAMT    =  kaRAM * RAM_gut - CLRAM * (1.0 - fRenRAM + fRenRAM * gfrR) * Cram;
+dxdt_LOS_gut = -kaLOS * LOS_gut;
+dxdt_EXP     =  kaLOS * LOS_gut - CLEXP * Cexp;
+dxdt_FIN_gut = -kaFIN * FIN_gut;
+dxdt_FIN     =  kaFIN * FIN_gut - CLFIN * (0.75 + 0.25 * gfrR) * Cfin;
+dxdt_FINe    =  ke0FIN * (Cfin - FINe);
+dxdt_DAPA_gut= -kaDAPA * DAPA_gut;
+dxdt_DAPA    =  kaDAPA * DAPA_gut - CLDAPA * Cdap;
+dxdt_ESA_sc  = -kaESA * ESA_sc;
+dxdt_ROX_gut = -kaROX * ROX_gut;
+dxdt_ROX     =  kaROX * ROX_gut - CLROX * Crox;
 
-// Finerenone (2-compartment)
-dxdt_Fin_gut  = -ka_Fin * Fin_gut;
-dxdt_Fin_c    = F_Fin * ka_Fin * Fin_gut - (CL_Fin + Q_Fin) * C_Fin + Q_Fin * (Fin_p / V2_Fin);
-dxdt_Fin_p    = Q_Fin * C_Fin * V1_Fin   - Q_Fin * (Fin_p / V2_Fin);
+// ---- RAAS ---------------------------------------------------------------
+double ANG2 = PRA * ((1.0 - fchy) * (1.0 - I_ACE) + fchy);
+double AT1  = ANG2 * (1.0 - B_AT1);
+dxdt_PRA  = kR * (pow(AT1 + 1e-6, -gR) - PRA);
+dxdt_ALDO = kAl * (pow(AT1 + 1e-6, gAA) * pow(K / Kn, gAK) - ALDO);
+double MRtub = ALDO * (1.0 - B_MR);
+double MRact = MRtub * (1.0 + mrDM * DM);
+double SBPt = SBP0 + gA * (AT1 - 1.0) - gMRb * B_MR - dS * E_S;
+dxdt_SBP = kBP * (SBPt - SBP);
+double Kt = Kn + gKG * fmax(0.0, (60.0 - eGFR) / 60.0) + gKm * (1.0 - MRtub) - gKS * E_S;
+dxdt_K = kK * (Kt - K);
 
-// SGLT2 inhibitor (Dapagliflozin)
-dxdt_SGLT2_gut = -ka_SGLT2 * SGLT2_gut;
-dxdt_SGLT2_c   = F_SGLT2 * ka_SGLT2 * SGLT2_gut - CL_SGLT2 * C_SGLT2;
+// ---- glomerular hemodynamics and nephron loss ---------------------------
+double Nf = fmax(N, 1e-4);
+double Ht = pow(Nf, -a_hf) * (1.0 + dDM * DM) * (1.0 - dTGF * E_S)
+          * pow(AT1 + 1e-6, gE) * (1.0 - gMh * B_MR) * pow(SBP / 120.0, gP);
+if (Ht > Hmax) Ht = Hmax;   // structural ceiling on single-nephron hyperfiltration
+dxdt_H = kH * (Ht - H);
+double G = H;
+double stress = fmax(G - 1.0, 0.0);
+double J = (pow(stress, nG) + wD * DM) * pow(MAC, wI) * (1.0 + wF * FIB) * (1.0 - dHyp * E_S);
+dxdt_N = -(1.0 - FREEZE) * N * (kN * J + kAge);
 
-// ESA (Epoetin alfa SC)
-dxdt_ESA_sc   = -ka_ESA * ESA_sc;
-dxdt_ESA_c    = F_ESA * ka_ESA * ESA_sc - CL_ESA * C_ESA;
+double UACRt = Us * pow(Nf, -bU) * pow(G, nUG) * pow(AT1 + 1e-6, uA)
+             * (1.0 - uS * E_S) * (1.0 - uM * B_MR);
+dxdt_UACR = kU * (UACRt - UACR);
 
-// HIF-PHI (Roxadustat)
-dxdt_PHI_gut  = -ka_PHI * PHI_gut;
-dxdt_PHI_c    = F_PHI * ka_PHI * PHI_gut - CL_PHI * C_PHI;
+// ---- inflammation / fibrosis ---------------------------------------------
+double MACt = pow(UACR / 10.0, 0.25) * pow(AT1 + 1e-6, 0.1) * pow(MRact, mMR) * (1.0 + cDMi * DM);
+dxdt_MAC = kM * (MACt - MAC);
+double TGFt = pow(MAC, 0.5) * pow(AT1 + 1e-6, 0.15) * pow(MRact, 0.3);
+dxdt_TGFB = kT * (TGFt - TGFB);
+dxdt_FIB = kF * fmax(TGFB - 1.0, 0.0) * (1.0 - FIB) - kFd * FIB;
 
-// ── NEPHRON MASS & eGFR ───────────────────────────────────────
-// Nephron loss driven by glomerulosclerosis + fibrosis
-double nephron_loss = kNephron * Nephron * (GFP_effect - SGLT2_GH_red)
-                    * (1.0 + 0.5 * Collagen);
-dxdt_Nephron  = -nephron_loss;
+// ---- CKD-MBD -------------------------------------------------------------
+double load = PLOAD * (1.0 - PB);
+double FE = pow(FGF23 / Fn * KL / Nf, fF) * pow(PTH / Pn, fP);
+dxdt_PHOS = kP * 3.5 * (load - gfrR * (PHOS / 3.5) * FE);
+double FGFt = Fn * pow(load / gfrR, gFL) * pow(PHOS / 3.5, gFP) * pow(CALC / Cn, gFC);
+dxdt_FGF23 = kFG * (FGFt - FGF23);
+double PTHt = Pn * pow(PHOS / 3.5, gPP) * pow(CALC / Cn, -gPC);
+dxdt_PTH = kPT * (PTHt - PTH);
+double CALCt = Cn * pow(Nf, gCN) * pow(FGF23 / Fn, -gCF) * pow(PTH / Pn, gCP);
+dxdt_CALC = kC * (CALCt - CALC);
+dxdt_KL = kKL * (pow(Nf, gKL) - KL);
+dxdt_VC = kVC * pow(PHOS / 3.5, cVP) * (1.0 + 0.5 * DM);
 
-// eGFR proportional to nephron mass, modified by drug effects
-double eGFR_target = eGFR0 * Nephron * (1.0 + 0.12 * E_SGLT2 + 0.08 * E_RAS);
-dxdt_eGFR     = 0.05 * (eGFR_target - eGFR);
+// ---- anemia ---------------------------------------------------------------
+double Pend = kE * EPOn * ((1.0 - fHepE) * EPOcap * pow(Nf, gEN) + fHepE)
+            * pow(14.0 / HB, gO) * HIF;
+dxdt_EPO = Pend - kE * EPO + kaESA * ESA_sc / VEPO;
+double HEPt = Hn * pow(MAC, gHM) * pow(1.0 / gfrR, gHG) * pow(EPO / EPOn, -gHE);
+dxdt_HEPC = kHe * (HEPt - HEPC);
+double FeF = (1.0 + Hn / H50) / (1.0 + HEPC / H50);
+double S   = (EPO / (EC50E + EPO)) / (EPOn / (EC50E + EPOn));
+double U   = fmax(0.0, 1.0 - eGFR / 90.0);
+double LS  = LS0 * (1.0 - dLS * U);
+double Pr0 = 14.0 / LS0;
+dxdt_RET = Pr0 * S * FeF - RET / tauR;
+dxdt_HB  = RET / tauR - HB / LS;
 
-// UACR — proteinuria driven by GFP and reduced by RAS blockade
-double UACR_ss_cur = UACR0 * (GFP_effect - SGLT2_GH_red)
-                   * (1.0 - 0.45 * E_RAS) * (1.0 - 0.30 * E_SGLT2)
-                   * (1.0 - 0.25 * E_Fin);
-dxdt_UACR_st  = 0.02 * (UACR_ss_cur - UACR_st);
-
-// ── RAAS CASCADE ─────────────────────────────────────────────
-// Ang II: produced from renin/ACE activity, cleared; ACEi/ARB reduce
-double AngII_ss_new = AngII_ss * (1.0 - E_RAS);
-dxdt_AngII = kAngII_prod * AngII_ss_new - kAngII_deg * AngII;
-
-// Aldosterone: driven by Ang II; MRA/nsMRA block MR not Aldo production
-double Aldo_drive = Aldo_ss * AngII_norm * (1.0 - 0.5 * E_ACEi);
-dxdt_Aldo  = kAldo_prod * Aldo_drive - kAldo_deg * Aldo;
-
-// Blood pressure
-double BP_ss_target = SBP0 - 18.0 * E_RAS - 5.0 * E_SGLT2 - 3.0 * E_Fin
-                    + 20.0 * (AngII_norm - 1.0) + 5.0 * Uremia_tox;
-dxdt_BP    = 0.005 * (BP_ss_target - BP);
-
-// ── INFLAMMATION ─────────────────────────────────────────────
-// Macrophage infiltration driven by MCP-1 (AngII, uremia)
-double Mac_drive = kMacro * (1.0 + 0.5 * AngII_norm + 0.5 * Uremia_tox);
-dxdt_Macro = Mac_drive - kMacro_out * Macro;
-
-// IL-6: driven by NF-κB + macrophages
-double IL6_prod = kIL6_prod * NF_kB_act * (1.0 + 0.3 * Macro);
-dxdt_IL6   = IL6_prod - kIL6_deg * IL6;
-
-// TNF-α: driven by macrophages, NF-κB
-double TNFa_prod = kTNFa_prod * NF_kB_act * (1.0 + 0.4 * Macro);
-dxdt_TNFa  = TNFa_prod - kTNFa_deg * TNFa;
-
-// ── TGF-β1 / FIBROSIS ────────────────────────────────────────
-// TGF-β1: driven by Ang II, M2 macrophages, IL-1β (IL6 proxy); MRA reduces
-double TGFb_prod = kTGF_prod * (AngII_norm + 0.3 * IL6_norm + 0.2 * Macro)
-                 * (1.0 - 0.35 * E_Fin) * (1.0 - 0.15 * E_RAS);
-dxdt_TGFb  = TGFb_prod - kTGF_deg * TGFb;
-
-// Collagen/fibrosis — driven by Smad2/3 activity, cleared slowly
-double Col_prod = kCol_prod * Smad23_act;
-double Col_deg  = kCol_deg  * Collagen;
-dxdt_Collagen = Col_prod - Col_deg;
-
-// ── CKD-MBD ──────────────────────────────────────────────────
-// Phosphate rises as eGFR falls
-double Phos_target = Phos_ss * (1.0 + kPhos_retent * (eGFR0 / (eGFR + 1.0) - 1.0));
-dxdt_Phos  = 0.01 * (Phos_target - Phos);
-
-// Klotho falls with CKD progression; FGF23 co-receptor
-double Klotho_target = Klotho_ss * (eGFR / eGFR0);
-dxdt_Klotho = kKlotho_syn * Klotho_target - kKlotho_deg * Klotho;
-
-// FGF-23: rises with phosphate and CKD; Klotho required for signaling
-double FGF23_drive = kFGF23_prod * (Phos / Phos_ss) * (eGFR0 / (eGFR + 0.1));
-dxdt_FGF23 = FGF23_drive - kFGF23_deg * FGF23;
-
-// Active Vitamin D: reduced by FGF-23 and low eGFR
-double VitD_ss_cur = 30.0 * (eGFR / eGFR0) / (1.0 + 0.02 * (FGF23 - FGF23_ss));
-dxdt_VitD  = kVitD_prod * VitD_ss_cur - kVitD_deg * VitD;
-
-// PTH: driven by low Ca (simplified), high Phos, low Vit D; Klotho modulates
-double VitD_norm   = VitD / 30.0;
-double PTH_stim    = kPTH_prod * (1.0 + 0.5 * (Phos / Phos_ss - 1.0))
-                               / (1.0 + 0.5 * VitD_norm)
-                               / (1.0 + 0.3 * Klotho);
-dxdt_PTH   = PTH_stim - kPTH_deg * PTH;
-
-// ── ANEMIA ───────────────────────────────────────────────────
-// EPO: production falls with eGFR loss; HIF-PHI restores
-double EPO_prod = kEPO_prod * EPO_ss * (eGFR / eGFR0) * HIF_stim
-                + E_ESA * kEPO_prod * EPO_ss;
-dxdt_EPO   = EPO_prod - kEPO_deg * EPO;
-
-// Hepcidin: driven by IL-6 (inflammation); sequesters iron
-double Hep_prod = kHep_prod * (1.0 + 1.5 * IL6_norm);
-dxdt_Hepcidin = Hep_prod - kHep_deg * Hepcidin;
-
-// Hemoglobin: driven by EPO (erythropoiesis); lost via uremia
-double EPO_stim = (EPO / EPO_ss) + E_ESA + 0.8 * E_PHI;
-double Hb_prod  = kHb_prod * EPO_stim / (1.0 + 0.2 * (Hepcidin / Hep_ss));
-double Hb_loss  = kHb_deg  * Hemoglobin * (1.0 + 0.3 * Uremia_tox);
-dxdt_Hemoglobin = Hb_prod - Hb_loss;
-
-// ── CARDIOVASCULAR ────────────────────────────────────────────
-// LVH: driven by BP and Aldo; reversed partially by treatment
-double LVH_drive = kLVH_prod * (BP / SBP0) * Aldo_norm * (1.0 - 0.4 * E_Fin);
-dxdt_LVH_idx = LVH_drive - kLVH_reg * LVH_idx * (E_RAS + 0.5 * E_Fin + 0.3 * E_SGLT2);
-
-// Vascular calcification: driven by Phos, PTH, uremia
-double VC_drive = kVC * (Phos / Phos_ss) * PTH_norm * (1.0 + 0.5 * Uremia_tox);
-dxdt_VC_idx = VC_drive * (1.0 - VC_idx);
+// ---- heart / counters -------------------------------------------------------
+double LVt = LVn * pow(SBP / 120.0, 1.2) * pow(14.0 / HB, 0.4) * pow(FGF23 / Fn, 0.05);
+dxdt_LVMI = kLV * (LVt - LVMI);
+dxdt_TESKD = (eGFR < 15.0) ? 1.0 : 0.0;
 
 $TABLE
-// Output variables
-double UACR_out    = UACR_st;
-double eGFR_out    = eGFR;
-double Hb_out      = Hemoglobin;
-double PTH_out     = PTH;
-double SBP_out     = BP;
-double FGF23_out   = FGF23;
-double Phos_out    = Phos;
-double Collagen_out = Collagen;
-double LVH_out     = LVH_idx;
-double Nephron_out = Nephron;
+double eGFRo = GFRn * N * H;
+double Cram_ngmL = RAMT / VRAM * 1000.0;
+double Cexp_ngmL = EXP  / VEXP * 1000.0;
+double Cfin_ngmL = FIN  / VFIN * 1000.0;
+double Cdap_ngmL = DAPA / VDAPA * 1000.0;
+double Crox_ugmL = ROX  / VROX;
+double ACEinh = (RAMT / VRAM) / (IC50RAM + RAMT / VRAM);
+double AT1blk = (EXP / VEXP) / (IC50EXP + EXP / VEXP);
+double MRblk  = FINe / (IC50FIN + FINe);
+double SGLT2inh = (DAPA / VDAPA) / (EC50DAPA + DAPA / VDAPA);
+double ANG2o = PRA * ((1.0 - fchy) * (1.0 - ACEinh) + fchy);
+double AT1sig = ANG2o * (1.0 - AT1blk);
+double stage = eGFRo >= 90 ? 1 : (eGFRo >= 60 ? 2 : (eGFRo >= 45 ? 3.1 : (eGFRo >= 30 ? 3.2 : (eGFRo >= 15 ? 4 : 5))));
 
-// CKD Stage classification
-double CKD_stage;
-if      (eGFR >= 90)  CKD_stage = 1;
-else if (eGFR >= 60)  CKD_stage = 2;
-else if (eGFR >= 45)  CKD_stage = 3;
-else if (eGFR >= 30)  CKD_stage = 3;
-else if (eGFR >= 15)  CKD_stage = 4;
-else                  CKD_stage = 5;
-
-// Anemia classification
-double Anemia_grade;
-if      (Hemoglobin >= 12) Anemia_grade = 0;
-else if (Hemoglobin >= 10) Anemia_grade = 1;
-else if (Hemoglobin >= 8)  Anemia_grade = 2;
-else                        Anemia_grade = 3;
-
-// CV risk composite
-double CV_risk = 0.3 * (BP / SBP0 - 0.5) + 0.3 * (VC_idx) + 0.2 * (LVH_idx - 0.5)
-               + 0.2 * (UACR_out / UACR0);
-
-$CAPTURE
-eGFR_out UACR_out Hb_out PTH_out SBP_out FGF23_out Phos_out
-Collagen_out LVH_out VC_idx Nephron_out CKD_stage Anemia_grade CV_risk
-AngII Aldo IL6 TNFa TGFb Klotho VitD EPO Hepcidin
+$CAPTURE eGFRo Cram_ngmL Cexp_ngmL Cfin_ngmL Cdap_ngmL Crox_ugmL ACEinh AT1blk MRblk SGLT2inh ANG2o AT1sig stage
 '
 
-# ─────────────────────────────────────────────────────────────
-# COMPILE MODEL
-# ─────────────────────────────────────────────────────────────
-ckd_mod <- mrgsolve::mcode("CKD_QSP", ckd_model_code)
-
-# ─────────────────────────────────────────────────────────────
-# INITIAL CONDITIONS FUNCTION
-# ─────────────────────────────────────────────────────────────
-ckd_init <- function(egfr0 = 45, uacr0 = 300, hb0 = 11.0, sbp0 = 150) {
-  list(
-    Nephron   = 1.0,
-    eGFR      = egfr0,
-    UACR_st   = uacr0,
-    AngII     = 1.0,
-    Aldo      = 1.0,
-    IL6       = 1.0,
-    TNFa      = 1.0,
-    Macro     = 1.0,
-    TGFb      = 1.0,
-    Collagen  = 0.2,
-    FGF23     = 100,
-    Klotho    = 1.0,
-    Phos      = 3.8,
-    PTH       = 65,
-    VitD      = 30.0,
-    EPO       = 12,
-    Hepcidin  = 25,
-    Hemoglobin = hb0,
-    LVH_idx   = 1.0,
-    VC_idx    = 0.05,
-    BP        = sbp0
-  )
+# ---------------------------------------------------------------------------
+# build (cached in a per-user temp dir so the Shiny app can source this file)
+# ---------------------------------------------------------------------------
+ckd_build <- function() {
+  mrgsolve::mcode_cache("ckd_qsp_v2", ckd_code, quiet = TRUE)
 }
 
-# ─────────────────────────────────────────────────────────────
-# EVENT TABLES (dosing regimens)
-# ─────────────────────────────────────────────────────────────
-sim_duration <- 365 * 3  # 3 years in days
-sim_step     <- 1        # daily output
-
-# Helper: create dosing event table
-make_events <- function(drug, dose_mg, freq_h, start_day = 0, duration_days = sim_duration) {
-  cmt_map <- list(
-    ACEi  = "ACEi_gut",
-    ARB   = "ARB_gut",
-    Fin   = "Fin_gut",
-    SGLT2 = "SGLT2_gut",
-    PHI   = "PHI_gut"
-  )
-  ev_start  <- start_day * 24
-  ev_end    <- (start_day + duration_days) * 24
-  mrgsolve::ev(amt = dose_mg,
-               cmt = cmt_map[[drug]],
-               ii  = freq_h,
-               addl = floor((ev_end - ev_start) / freq_h),
-               time = ev_start)
+# ---------------------------------------------------------------------------
+# patient: solve N0 and the UACR scale for a requested untreated baseline
+# ---------------------------------------------------------------------------
+ckd_patient <- function(mod, egfr = 50, uacr = 1700, sbp = 145, dm = 1,
+                        epocap = 1, pload = 1) {
+  p <- as.list(mrgsolve::param(mod))
+  # untreated equilibrium: AT1 = 1 (PRA = 1), H = N^-a (1+dDM DM) (SBP/120)^gP
+  hfac <- (1 + p$dDM * dm) * (sbp / 120)^p$gP
+  N0 <- (egfr / (p$GFRn * hfac))^(1 / (1 - p$a_hf))
+  H0 <- N0^(-p$a_hf) * hfac
+  Us <- uacr / (N0^(-p$bU) * H0^p$nUG)
+  mrgsolve::param(mod, N0 = N0, DM = dm, SBP0 = sbp, Us = Us,
+                  EPOcap = epocap, PLOAD = pload)
 }
 
-# ─────────────────────────────────────────────────────────────
-# SCENARIO DEFINITIONS (5 clinical scenarios)
-# ─────────────────────────────────────────────────────────────
-# Scenario parameters: DKD patient, CKD G3a, T2DM
-base_params <- list(
-  eGFR0 = 45, UACR0 = 300, Hb0 = 11.0, SBP0 = 150, T2DM_flag = 1
-)
-
-scenarios <- list(
-
-  # 1. Untreated (natural history)
-  Natural_History = list(
-    label  = "Natural History (No Treatment)",
-    events = mrgsolve::ev(amt = 0, cmt = "ACEi_gut", time = 0),
-    color  = "#E74C3C"
-  ),
-
-  # 2. Standard of care: ACEi + ARB (not recommended together long-term, but historical)
-  ACEi_Monotherapy = list(
-    label  = "ACEi Monotherapy (Ramipril 10mg/day)",
-    events = make_events("ACEi", dose_mg = 10, freq_h = 24),
-    color  = "#3498DB"
-  ),
-
-  # 3. Standard of care: ACEi + Finerenone
-  ACEi_Finerenone = list(
-    label  = "ACEi + Finerenone (Ramipril + Finerenone 20mg)",
-    events = mrgsolve::ev_c(
-      make_events("ACEi", dose_mg = 10, freq_h = 24),
-      make_events("Fin",  dose_mg = 20, freq_h = 24)
-    ),
-    color  = "#9B59B6"
-  ),
-
-  # 4. ACEi + SGLT2i (DAPA-CKD regimen)
-  ACEi_SGLT2i = list(
-    label  = "ACEi + Dapagliflozin 10mg (DAPA-CKD)",
-    events = mrgsolve::ev_c(
-      make_events("ACEi",  dose_mg = 10, freq_h = 24),
-      make_events("SGLT2", dose_mg = 10, freq_h = 24)
-    ),
-    color  = "#27AE60"
-  ),
-
-  # 5. Triple therapy: ACEi + SGLT2i + Finerenone
-  Triple_Therapy = list(
-    label  = "Triple Therapy (ACEi + Dapa + Finerenone)",
-    events = mrgsolve::ev_c(
-      make_events("ACEi",  dose_mg = 10, freq_h = 24),
-      make_events("SGLT2", dose_mg = 10, freq_h = 24),
-      make_events("Fin",   dose_mg = 20, freq_h = 24)
-    ),
-    color  = "#F39C12"
-  )
-)
-
-# ─────────────────────────────────────────────────────────────
-# RUN SIMULATIONS
-# ─────────────────────────────────────────────────────────────
-run_scenario <- function(scen_name, scen) {
-  init_vals <- ckd_init(egfr0 = base_params$eGFR0,
-                        uacr0 = base_params$UACR0,
-                        hb0   = base_params$Hb0,
-                        sbp0  = base_params$SBP0)
-
-  tobs <- seq(0, sim_duration * 24, by = 24)  # hourly time, daily output
-
-  out <- ckd_mod %>%
-    mrgsolve::init(init_vals) %>%
-    mrgsolve::ev(scen$events) %>%
-    mrgsolve::mrgsim(end = sim_duration * 24, delta = 24, obsonly = TRUE) %>%
-    as.data.frame() %>%
-    mutate(
-      Day      = time / 24,
-      Year     = Day / 365,
-      Scenario = scen$label,
-      Color    = scen$color
-    )
-  out
+ckd_healthy <- function(mod) {
+  mrgsolve::param(mod, N0 = 1, DM = 0, SBP0 = 120, Us = 10, EPOcap = 1, PLOAD = 1)
 }
 
-cat("Running CKD QSP simulations...\n")
-results_list <- lapply(names(scenarios), function(sn) {
-  cat("  Scenario:", sn, "\n")
-  run_scenario(sn, scenarios[[sn]])
-})
-results <- bind_rows(results_list)
-
-# ─────────────────────────────────────────────────────────────
-# ANEMIA SCENARIO: ESA vs HIF-PHI vs Natural
-# ─────────────────────────────────────────────────────────────
-anemia_scenarios <- list(
-  No_Anemia_Tx = list(
-    label  = "No Anemia Treatment",
-    events = mrgsolve::ev(amt = 0, cmt = "ACEi_gut", time = 0),
-    color  = "#E74C3C"
-  ),
-  ESA_TIW = list(
-    label  = "Epoetin alfa 4000 IU TIW (SC)",
-    events = {
-      doses_per_week <- 3
-      ev_sc <- mrgsolve::ev(
-        amt  = 4000,
-        cmt  = "ESA_sc",
-        ii   = 24 * 7 / doses_per_week,
-        addl = floor(sim_duration / (7 / doses_per_week)) - 1,
-        time = 0
-      )
-      ev_sc
-    },
-    color  = "#3498DB"
-  ),
-  HIF_PHI_TIW = list(
-    label  = "Roxadustat 100mg TIW (oral)",
-    events = mrgsolve::ev(
-      amt  = 100,
-      cmt  = "PHI_gut",
-      ii   = 24 * 7 / 3,
-      addl = floor(sim_duration / (7/3)) - 1,
-      time = 0
-    ),
-    color  = "#27AE60"
-  )
-)
-
-anemia_results <- bind_rows(lapply(names(anemia_scenarios), function(sn) {
-  cat("  Anemia Scenario:", sn, "\n")
-  init_vals <- ckd_init()
-  out <- ckd_mod %>%
-    mrgsolve::init(init_vals) %>%
-    mrgsolve::ev(anemia_scenarios[[sn]]$events) %>%
-    mrgsolve::mrgsim(end = sim_duration * 24, delta = 24, obsonly = TRUE) %>%
-    as.data.frame() %>%
-    mutate(
-      Day      = time / 24,
-      Scenario = anemia_scenarios[[sn]]$label,
-      Color    = anemia_scenarios[[sn]]$color
-    )
-  out
-}))
-
-# ─────────────────────────────────────────────────────────────
-# VISUALIZATION
-# ─────────────────────────────────────────────────────────────
-theme_ckd <- function() {
-  theme_bw(base_size = 11) +
-    theme(
-      legend.position   = "bottom",
-      legend.text       = element_text(size = 8),
-      legend.title      = element_blank(),
-      strip.background  = element_rect(fill = "#2C3E50"),
-      strip.text        = element_text(color = "white", face = "bold"),
-      panel.grid.minor  = element_blank(),
-      plot.title        = element_text(face = "bold", size = 12),
-      plot.subtitle     = element_text(size = 9, color = "gray40")
-    )
+# naive initial state (healthy values scaled by N0); refined by equilibration
+ckd_init_naive <- function(mod) {
+  p <- as.list(mrgsolve::param(mod))
+  list(FINe = 0, PRA = 1, ALDO = 1, SBP = p$SBP0, K = p$Kn, N = p$N0,
+       H = p$N0^(-p$a_hf), UACR = p$Us, MAC = 1, TGFB = 1, FIB = 0,
+       PHOS = 3.5, FGF23 = p$Fn, PTH = p$Pn, CALC = p$Cn, KL = p$N0^p$gKL,
+       VC = 0, EPO = p$EPOn, HEPC = p$Hn, RET = 14 / p$LS0 * p$tauR, HB = 14,
+       LVMI = p$LVn, TESKD = 0)
 }
 
-scenario_colors <- setNames(
-  sapply(scenarios, `[[`, "color"),
-  sapply(scenarios, `[[`, "label")
-)
+# run with nephron loss frozen until every other state sits at equilibrium
+ckd_equilibrate <- function(mod, days = 6000) {
+  m0 <- mrgsolve::init(mod, ckd_init_naive(mod))
+  out <- mrgsolve::mrgsim(mrgsolve::param(m0, FREEZE = 1), end = days, delta = days,
+                          maxsteps = 1e6)
+  last <- as.data.frame(out)[2, ]
+  st <- names(mrgsolve::init(mod))
+  ini <- as.list(last[st])
+  ini$VC <- 0; ini$TESKD <- 0
+  mrgsolve::init(mrgsolve::param(mod, FREEZE = 0), ini)
+}
 
-# Helper function for scenario plots
-plot_var <- function(data, yvar, ylabel, title, hline = NULL) {
-  p <- ggplot(data, aes(x = Day, y = .data[[yvar]],
-                        color = Scenario, group = Scenario)) +
-    geom_line(linewidth = 0.9) +
-    scale_color_manual(values = scenario_colors) +
-    labs(title = title, x = "Day", y = ylabel) +
-    theme_ckd()
-  if (!is.null(hline)) {
-    p <- p + geom_hline(yintercept = hline$val, linetype = hline$lty, color = hline$col)
+# ---------------------------------------------------------------------------
+# regimens (time in days; all doses once daily unless stated)
+# ---------------------------------------------------------------------------
+ckd_dose <- function(drug, amt, start = 0, end = 3 * 365, ii = 1) {
+  cmt <- c(ramipril = "RAM_gut", losartan = "LOS_gut", finerenone = "FIN_gut",
+           dapagliflozin = "DAPA_gut", epoetin = "ESA_sc", roxadustat = "ROX_gut")[[drug]]
+  n <- max(0, floor((end - start) / ii) - 1)
+  mrgsolve::ev(time = start, amt = amt, cmt = cmt, ii = ii, addl = n)
+}
+
+ckd_regimen <- function(drugs = list(), start = 0, end = 3 * 365) {
+  evs <- list()
+  for (d in names(drugs)) {
+    x <- drugs[[d]]
+    if (is.null(x) || x$amt <= 0) next
+    evs[[length(evs) + 1]] <- ckd_dose(d, x$amt, start = x$start %||% start,
+                                       end = end, ii = x$ii %||% 1)
   }
-  p
+  if (!length(evs)) return(NULL)
+  as.data.frame(do.call(c, evs)) %>% mutate(ID = 1) %>% arrange(time)
 }
 
-# Main outcome plots
-p_eGFR <- plot_var(results, "eGFR_out", "eGFR (mL/min/1.73m²)",
-                   "A. eGFR Trajectory", hline = list(val = 15, lty = "dashed", col = "#E74C3C"))
+`%||%` <- function(a, b) if (is.null(a)) b else a
 
-p_UACR <- plot_var(results, "UACR_out", "UACR (mg/g Cr)",
-                   "B. Proteinuria (UACR)") +
-  geom_hline(yintercept = 300, linetype = "dashed", color = "gray50") +
-  scale_y_log10()
+ckd_sim <- function(mod, drugs = list(), end = 3 * 365, delta = 1, PB = 0) {
+  reg <- ckd_regimen(drugs, end = end)
+  m <- mrgsolve::param(mod, PB = PB)
+  out <- if (is.null(reg)) mrgsolve::mrgsim(m, end = end, delta = delta, maxsteps = 1e6)
+         else mrgsolve::mrgsim_d(m, reg, end = end, delta = delta, maxsteps = 1e6)
+  as.data.frame(out)
+}
 
-p_BP   <- plot_var(results, "SBP_out", "SBP (mmHg)", "C. Systolic Blood Pressure") +
-  geom_hline(yintercept = 130, linetype = "dashed", color = "gray50")
-
-p_PTH  <- plot_var(results, "PTH_out", "Intact PTH (pg/mL)", "D. PTH (CKD-MBD)")
-
-p_Phos <- plot_var(results, "Phos_out", "Phosphate (mg/dL)", "E. Serum Phosphate") +
-  geom_hline(yintercept = 5.5, linetype = "dashed", color = "#E74C3C")
-
-p_LVH  <- plot_var(results, "LVH_out", "LVH Index (normalized)", "F. Left Ventricular Hypertrophy")
-
-p_Fib  <- plot_var(results, "Collagen_out", "Fibrosis Index (0–1)", "G. Renal Fibrosis (Collagen)")
-
-p_CV   <- plot_var(results, "CV_risk", "CV Risk Score (composite)", "H. Cardiovascular Risk")
-
-# Anemia plots
-anemia_colors <- setNames(
-  sapply(anemia_scenarios, `[[`, "color"),
-  sapply(anemia_scenarios, `[[`, "label")
+# ---------------------------------------------------------------------------
+# scenarios (virtual DKD patient, untreated baseline eGFR 50, UACR 1700 mg/g,
+# SBP 145; on ramipril the patient settles near DAPA-CKD/FIDELIO baseline:
+# eGFR ~44, UACR ~950)
+# ---------------------------------------------------------------------------
+ckd_scenarios <- list(
+  "Natural history (no therapy)"             = list(),
+  "Ramipril 10 mg"                           = list(ramipril = list(amt = 10)),
+  "Losartan 100 mg"                          = list(losartan = list(amt = 100)),
+  "Ramipril + dapagliflozin 10 mg"           = list(ramipril = list(amt = 10), dapagliflozin = list(amt = 10)),
+  "Ramipril + finerenone 20 mg"              = list(ramipril = list(amt = 10), finerenone = list(amt = 20)),
+  "Ramipril + dapagliflozin + finerenone"    = list(ramipril = list(amt = 10), dapagliflozin = list(amt = 10),
+                                                    finerenone = list(amt = 20))
 )
 
-p_Hb <- ggplot(anemia_results, aes(x = Day, y = Hb_out, color = Scenario, group = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = anemia_colors) +
-  geom_hline(yintercept = 10, linetype = "dashed", color = "gray50") +
-  geom_hline(yintercept = 12, linetype = "dashed", color = "#27AE60") +
-  labs(title = "I. Hemoglobin Response: ESA vs. HIF-PHI",
-       x = "Day", y = "Hemoglobin (g/dL)") +
-  theme_ckd()
+ckd_run_all <- function(mod = NULL, years = 5) {
+  if (is.null(mod)) mod <- ckd_equilibrate(ckd_patient(ckd_build()))
+  bind_rows(lapply(names(ckd_scenarios), function(s) {
+    ckd_sim(mod, ckd_scenarios[[s]], end = years * 365, delta = 7) %>% mutate(scenario = s)
+  }))
+}
 
-p_EPO <- ggplot(anemia_results, aes(x = Day, y = EPO, color = Scenario, group = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = anemia_colors) +
-  labs(title = "J. Plasma EPO Dynamics", x = "Day", y = "EPO (mIU/mL)") +
-  theme_ckd()
+ckd_summary <- function(res) {
+  res %>% distinct(scenario, time, .keep_all = TRUE) %>% group_by(scenario) %>%
+    summarise(eGFR_0 = round(eGFRo[time == 0], 1),
+              eGFR_2wk = round(eGFRo[time == 14], 1),
+              eGFR_1y = round(eGFRo[which.min(abs(time - 364))], 1),
+              eGFR_end = round(eGFRo[which.max(time)], 1),
+              slope_chronic = round((eGFRo[which.max(time)] - eGFRo[which.min(abs(time - 112))]) /
+                                      ((max(time) - 112) / 365), 2),
+              UACR_4mo = round(UACR[which.min(abs(time - 119))]),
+              SBP_4mo = round(SBP[which.min(abs(time - 119))], 1),
+              K_4mo = round(K[which.min(abs(time - 119))], 2),
+              ESKD_year = ifelse(any(eGFRo < 15), round(min(time[eGFRo < 15]) / 365, 1), NA),
+              .groups = "drop")
+}
 
-# CKD-MBD plots
-p_FGF23 <- plot_var(results, "FGF23_out", "FGF-23 (pg/mL)", "K. FGF-23 Progression")
-p_Klotho <- plot_var(results, "Klotho", "Klotho (normalized)", "L. Klotho Decline")
-
-# Combine main figure
-main_fig <- (p_eGFR | p_UACR | p_BP | p_PTH) /
-            (p_Phos | p_LVH | p_Fib | p_CV) /
-            (p_Hb   | p_EPO | p_FGF23 | p_Klotho) +
-  plot_annotation(
-    title    = "Chronic Kidney Disease QSP Model — Treatment Scenario Simulation",
-    subtitle = paste0("Patient: eGFR₀=45 mL/min/1.73m², UACR₀=300 mg/g, T2DM, SBP₀=150 mmHg ",
-                      "| Duration: 3 years"),
-    theme = theme(plot.title    = element_text(face = "bold", size = 14),
-                  plot.subtitle = element_text(size = 10))
-  )
-
-# ─────────────────────────────────────────────────────────────
-# DOSE-RESPONSE: finerenone dose vs UACR reduction at 12 months
-# ─────────────────────────────────────────────────────────────
-fin_doses <- c(5, 10, 20, 40)
-fin_dr <- lapply(fin_doses, function(d) {
-  ev_d <- mrgsolve::ev_c(
-    make_events("ACEi", dose_mg = 10, freq_h = 24),
-    mrgsolve::ev(amt = d, cmt = "Fin_gut", ii = 24,
-                 addl = 365 - 1, time = 0)
-  )
-  out <- ckd_mod %>%
-    mrgsolve::init(ckd_init()) %>%
-    mrgsolve::ev(ev_d) %>%
-    mrgsolve::mrgsim(end = 365 * 24, delta = 24, obsonly = TRUE) %>%
-    as.data.frame() %>%
-    filter(abs(time - 365 * 24) < 1) %>%
-    summarise(
-      Dose     = d,
-      UACR_pct = 100 * (UACR0 - UACR_out) / UACR0,
-      eGFR_ch  = eGFR_out - eGFR0,
-      PTH_ch   = PTH_out  - PTH_ss
-    )
-  out
-})
-fin_dr_df <- bind_rows(fin_dr)
-
-p_dr_fin <- ggplot(fin_dr_df, aes(x = Dose, y = UACR_pct)) +
-  geom_line(color = "#9B59B6", linewidth = 1.2) +
-  geom_point(color = "#9B59B6", size = 3) +
-  labs(title = "Finerenone Dose–Response: % UACR Reduction at 12 Months",
-       x = "Finerenone Dose (mg/day)", y = "% UACR Reduction vs Baseline") +
-  theme_ckd()
-
-# ─────────────────────────────────────────────────────────────
-# SUMMARY TABLE: 2-year outcomes
-# ─────────────────────────────────────────────────────────────
-summary_2yr <- results %>%
-  filter(abs(Day - 730) < 2) %>%
-  group_by(Scenario) %>%
-  summarise(
-    eGFR_2yr    = round(mean(eGFR_out), 1),
-    UACR_2yr    = round(mean(UACR_out), 0),
-    SBP_2yr     = round(mean(SBP_out),  1),
-    Hb_2yr      = round(mean(Hb_out),   1),
-    PTH_2yr     = round(mean(PTH_out),  0),
-    CKD_Stage   = round(mean(CKD_stage), 1),
-    CV_risk_2yr = round(mean(CV_risk),  3),
-    .groups     = "drop"
-  )
-
-cat("\n═══════════════════════════════════════════════════════\n")
-cat("CKD QSP Model — 2-Year Outcome Summary\n")
-cat("═══════════════════════════════════════════════════════\n")
-print(summary_2yr, n = Inf)
-
-cat("\n─────────────────────────────────────────────────────\n")
-cat("Finerenone Dose–Response (vs ACEi background, 12 months)\n")
-cat("─────────────────────────────────────────────────────\n")
-print(fin_dr_df)
-
-# ─────────────────────────────────────────────────────────────
-# SAVE OUTPUTS
-# ─────────────────────────────────────────────────────────────
-if (!dir.exists("output")) dir.create("output", recursive = TRUE)
-
-ggsave("output/ckd_qsp_main_panel.pdf", plot = main_fig,
-       width = 18, height = 14, dpi = 150)
-ggsave("output/ckd_dose_response_finerenone.pdf", plot = p_dr_fin,
-       width = 7, height = 5)
-
-cat("\nSimulation complete. Plots saved to output/.\n")
+if (sys.nframe() == 0) {
+  mod <- ckd_equilibrate(ckd_patient(ckd_build()))
+  res <- ckd_run_all(mod)
+  print(as.data.frame(ckd_summary(res)))
+}
