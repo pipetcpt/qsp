@@ -113,16 +113,43 @@
 ##
 ## VERIFICATION
 ## ------------
-## This build environment has no R toolchain, so the same 50-ODE system has
-## been INDEPENDENTLY re-implemented in `csdh_verify.py` (numpy/scipy LSODA)
-## and integrated there.  Every number quoted in the comments below and in
-## README.md is produced by that file.  The two transcriptions are meant to be
-## the same system with the same parameter block; if they disagree, one of them
-## is wrong.  Doing this exposed nine defects, listed in README.md — including
-## a protein–oncotic loop with gain >1 that drove cavity protein to 739 g/dL,
-## an absorption term with no driving force that cleared a 3 mL collection in a
-## day, and hazard clocks that were left running through the run-in so that
-## every arm began with a 58% reoperation probability at t = 0.
+## The system was first written here and INDEPENDENTLY re-implemented in
+## `csdh_verify.py` (numpy/scipy LSODA), because the build environment had no
+## R toolchain at the time.  That exposed nine defects, listed in README.md --
+## including a protein-oncotic loop with gain >1 that drove cavity protein to
+## 739 g/dL, an absorption term with no driving force that cleared a 3 mL
+## collection in a day, and hazard clocks left running through the run-in so
+## that every arm began with a 58% reoperation probability at t = 0.
+##
+## On 2026-12-15 the R side was finally built and run (mrgsolve 2.0.1,
+## R 4.3.3) and four more defects came out, every one of them on the R side
+## only -- which is exactly why the scipy run had never seen them:
+##
+##   1. IT DID NOT COMPILE.  `double ncap = ..., nmat = ...;`  mrgsolve hoists
+##      declarations by stripping the type and keeping the FIRST name, so nmat
+##      was never declared.  Nothing in this file had ever been run.
+##   2. BIOAVAILABILITY SHORTENED EVERY COURSE.  F was set in $MAIN, but for a
+##      dose given with an explicit `rate` mrgsolve applies F to the DURATION.
+##      The 8-week atorvastatin arm was infused in 7.8 days, the 90-day TXA
+##      arm in 31 days, the 2-week dexamethasone taper in 11 days.
+##   3. EVERY COMBINED ARM LOST ITS DRUG AFTER 2 DAYS.  Surgery is applied by
+##      splitting the integration, and an mrgsolve infusion does not survive
+##      the restart.  "Surgery + tranexamic acid" was bit-identical to plain
+##      surgery.  Regimens are infusion WINDOWS now, re-issued per segment.
+##   4. PRESENTATION WAS READ OFF THE DRAINED CAVITY.  The trajectory starts
+##      after the operation, so midline shift "at presentation" came back as
+##      0.00 mm in every row of the atrophy table -- the table whose whole
+##      point is that shift at presentation rises with reserve.  The
+##      presentation state is kept separately now, in attr(, "presentation").
+##
+## With those fixed the two implementations agree: the natural history matches
+## to the printed digit, 15 of the 16 scenarios agree to within 0.002 on
+## P(reop), the atrophy table is identical and the sensitivity ranking is the
+## same.  The one arm that still differs is surgery + drain + MMAE, where the
+## cavity falls to ~3 mL and the two LSODA implementations part company:
+## P(reop) at 180 d is 0.047 in R against 0.044 in scipy (EMBOLISE reports
+## 0.041).  That difference is grid- and step-independent in R and is not
+## caused by negative states; it is recorded, not tuned away.
 ##
 ## Usage:
 ##   source("csdh_mrgsolve_model.R")
@@ -387,10 +414,17 @@ HDTH    : Cumulative mortality hazard (-)
 AEXT    : Membrane extent, fraction of convexity (-)
 
 $MAIN
-F_DEXD = 0.80;    // dexamethasone oral bioavailability
-F_ATVD = 0.14;    // atorvastatin oral bioavailability
-F_TXAC = 0.34;    // TXA oral bioavailability (dosed straight into central)
-F_DOACC= 0.50;    // apixaban oral bioavailability
+// Bioavailability is NOT set here.  Every regimen in this file is a
+// zero-order infusion given with an explicit `rate`, and for a rate-specified
+// dose mrgsolve applies F to the DURATION (duration = F*amt/rate), not to the
+// rate.  Setting F here therefore delivered the whole course at full rate over
+// a fraction of its length: the 8-week ATOCH atorvastatin arm was infused in
+// 7.8 days, the 90-day tranexamic acid arm in 31 days, and the 2-week
+// dexamethasone taper in 11 days.  F is folded into the infusion RATE in the
+// ev_* helpers below instead, which is what the scipy reference does
+// (the atv rate is multiplied by ATV_F there) and what keeps the two
+// implementations identical.  NB: this block is an R single-quoted string,
+// so no apostrophes or quotes may appear anywhere in the model code.
 
 $ODE
 // =====================================================================
@@ -419,7 +453,11 @@ double f_dex_vegf = 1.0 / (1.0 + E_DEXV);
 double f_dex_lp   = 1.0 / (1.0 + DEX_LP * E_DEXV);
 
 // ---- vessel population ----------------------------------------------
-double ncap = fmax(NCAP, 0.0), nmat = fmax(NMAT, 0.0);
+// One variable per declaration.  mrgsolve hoists `double x = ...` lines into
+// its own local block by stripping the type and declaring the FIRST name only,
+// so `double a = ..., b = ...;` leaves b undeclared and the build fails.
+double ncap = fmax(NCAP, 0.0);
+double nmat = fmax(NMAT, 0.0);
 double ntot = ncap + nmat + 1e-9;
 double fmat = nmat / ntot;
 double pc   = fmin(1.0, fmax(NPC, 0.0));
@@ -772,21 +810,35 @@ csdh_embolise <- function(y, residual_perf = 0.05) {
   y
 }
 
-## Dosing regimens as zero-order inputs, so that the R and the Python
+## Dosing regimens as INFUSION WINDOWS, so that the R and the Python
 ## reference receive numerically identical drug input.
-ev_dex <- function(t0 = 0, days = 14, dose = 16, taper = TRUE) {
-  if (!taper) return(ev(time = t0, amt = dose * days, rate = dose, cmt = "DEXD"))
-  c(ev(time = t0,      amt = dose * 8,          rate = dose,        cmt = "DEXD"),
-    ev(time = t0 + 8,  amt = dose * 0.50 * 3,   rate = dose * 0.50, cmt = "DEXD"),
-    ev(time = t0 + 11, amt = dose * 0.25 * (days - 11),
-       rate = dose * 0.25, cmt = "DEXD"))
+##
+## A regimen is a data frame of (t0, t1, rate, cmt) rows, exactly the
+## `windows` list of csdh_verify.py.  It is NOT an mrgsolve event object,
+## because surgery, drain removal and embolisation are applied by splitting
+## the integration (see csdh_sim) and an mrgsolve infusion does not survive
+## that split: the dose record lives in one segment and the integration is
+## restarted at the next break with the infusion silently switched off.  Every
+## combined arm was therefore getting ~2 days of its drug.  "Surgery +
+## tranexamic acid" was bit-identical to plain surgery for that reason.
+##
+## `rate` already carries the oral bioavailability (see $MAIN).
+csdh_window <- function(t0, t1, rate, cmt)
+  data.frame(t0 = t0, t1 = t1, rate = rate, cmt = cmt,
+             stringsAsFactors = FALSE)
+
+ev_dex <- function(t0 = 0, days = 14, dose = 16, taper = TRUE, F = 0.80) {
+  if (!taper) return(csdh_window(t0, t0 + days, dose * F, "DEXD"))
+  rbind(csdh_window(t0,      t0 + 8,    dose * F,        "DEXD"),
+        csdh_window(t0 + 8,  t0 + 11,   dose * 0.50 * F, "DEXD"),
+        csdh_window(t0 + 11, t0 + days, dose * 0.25 * F, "DEXD"))
 }
-ev_atv  <- function(t0 = 0, days = 56, dose = 20)
-  ev(time = t0, amt = dose * days, rate = dose, cmt = "ATVD")
-ev_txa  <- function(t0 = 0, days = 90, dose = 750)
-  ev(time = t0, amt = dose * days, rate = dose, cmt = "TXAC")
-ev_doac <- function(t0 = 0, days = 90, dose = 10)
-  ev(time = t0, amt = dose * days, rate = dose, cmt = "DOACC")
+ev_atv  <- function(t0 = 0, days = 56, dose = 20,  F = 0.14)
+  csdh_window(t0, t0 + days, dose * F, "ATVD")
+ev_txa  <- function(t0 = 0, days = 90, dose = 750, F = 0.34)
+  csdh_window(t0, t0 + days, dose * F, "TXAC")
+ev_doac <- function(t0 = 0, days = 90, dose = 10,  F = 0.50)
+  csdh_window(t0, t0 + days, dose * F, "DOACC")
 
 ##############################################################################
 ## SCENARIO ENGINE
@@ -803,12 +855,26 @@ csdh_sim <- function(name, tend = 180,
   if (is.null(ri)) stop(sprintf("%s: run-in never reached V_pres", name))
   y <- ri$y
 
+  ## The state AT PRESENTATION, before any operation is applied.  It has to be
+  ## kept separately: the first row of the returned trajectory is the state
+  ## AFTER surgery, so reading thickness or midline shift at t = 0 off the
+  ## trajectory reports the drained cavity and calls it the presentation.
+  ## That is why the atrophy table printed a midline shift of 0.00 mm in every
+  ## row of an analysis whose entire point is that shift at presentation rises
+  ## with reserve.
+  pres <- csdh_at_presentation(m, y)
+
   ## events that alter the STATE (surgery, embolisation, drain removal) are
-  ## applied by splitting the integration at those times
+  ## applied by splitting the integration at those times.  The EDGES of every
+  ## infusion window are breaks too, so that each segment lies either wholly
+  ## inside a window or wholly outside it and the infusion can be re-issued
+  ## segment by segment at a constant rate.
+  if (!is.null(doses)) doses <- as.data.frame(doses)
   brk <- sort(unique(c(0, tend,
                        if (!is.na(surgery)) surgery,
                        if (!is.na(surgery) && drain_days > 0) surgery + drain_days,
-                       if (!is.na(embolise_at)) embolise_at)))
+                       if (!is.na(embolise_at)) embolise_at,
+                       if (!is.null(doses)) c(doses$t0, doses$t1))))
   brk <- brk[brk >= 0 & brk <= tend]
 
   res <- NULL
@@ -821,21 +887,40 @@ csdh_sim <- function(name, tend = 180,
     if (!is.na(surgery) && drain_days > 0 &&
         isTRUE(all.equal(t0, surgery + drain_days)))
       y["FDRN"] <- 0
-    dd <- if (is.null(doses)) NULL else
-      filter(as.data.frame(doses), .data$time >= t0, .data$time < t1)
+    ## every window that CONTAINS this whole segment contributes a constant
+    ## infusion over it -- re-issued here, because the previous segment's
+    ## infusion did not survive the restart
+    dd <- NULL
+    if (!is.null(doses) && nrow(doses)) {
+      w <- doses[doses$t0 <= t0 + 1e-9 & t1 <= doses$t1 + 1e-9, , drop = FALSE]
+      if (nrow(w))
+        dd <- data.frame(ID = 1, time = 0, cmt = w$cmt, rate = w$rate,
+                         amt = w$rate * (t1 - t0), evid = 1,
+                         stringsAsFactors = FALSE)
+    }
     mm <- m %>% init(y)
-    o <- (if (!is.null(dd) && nrow(dd))
-            mm %>% data_set(mutate(dd, ID = 1, time = .data$time - t0))
-          else mm) %>%
+    o <- (if (!is.null(dd) && nrow(dd)) mm %>% data_set(dd) else mm) %>%
       mrgsim(start = 0, end = t1 - t0, delta = delta, recsort = 3) %>%
       as_tibble() %>% mutate(time = .data$time + t0)
     st <- names(init(m))
     y <- as.numeric(o[nrow(o), st]); names(y) <- st
     res <- bind_rows(res, if (k == 1) o else o[-1, ])
   }
+  ## mrgsolve emits an extra observation row at each dose time, so a segment
+  ## that starts with an infusion record carries a duplicated t.  The rows are
+  ## identical, but approx() in .at() warns on every call; drop them.
+  res <- res[!duplicated(res$time), ]
   attr(res, "latency") <- ri$latency
   attr(res, "name") <- name
+  attr(res, "presentation") <- pres
   res
+}
+
+## One row of model output for a state vector, with every $CAPTURE quantity
+## evaluated, and nothing integrated.
+csdh_at_presentation <- function(m, y) {
+  o <- m %>% init(y) %>% mrgsim(start = 0, end = 0, delta = 1) %>% as_tibble()
+  o[1, ]
 }
 
 ## ---------------------------------------------------------------------------
@@ -862,7 +947,7 @@ CSDH_SCENARIOS <- list(
   S10_atorva            = function() csdh_sim("10 아토르바스타틴 20 mg x 8주", 180,
                               doses = ev_atv()),
   S11_atorva_dex        = function() csdh_sim("11 아토르바스타틴 + 저용량 dex", 180,
-                              doses = c(ev_atv(), ev_dex(dose = 2.25, days = 35))),
+                              doses = rbind(ev_atv(), ev_dex(dose = 2.25, days = 35))),
   S12_txa               = function() csdh_sim("12 트라넥삼산 750 mg x 90일", 180,
                               doses = ev_txa()),
   S13_surg_txa          = function() csdh_sim("13 수술 + 트라넥삼산", 180,
@@ -959,20 +1044,34 @@ CSDH_bistability <- function() {
 ## V_RES protects the patient before the operation and condemns them after.
 CSDH_atrophy_two_signs <- function() {
   cat("\n=== 위축의 두 부호 (V_RES appears twice, opposite signs) ===\n")
-  cat("같은 파라미터가 (1) 발현 시 부피를 키우고 (2) 재발률을 올린다.\n\n")
-  cat(sprintf("%8s %10s %10s %10s %11s %10s %9s\n", "V_RES", "latency",
-              "MLS@78mL", "k_reexp", "Vcomp(30d)", "V(90d)", "P(reop)"))
+  cat("같은 파라미터가 (1) 발현 시 부피를 키우고 (2) 재발률을 올린다.\n")
+  ## Presentation is defined by SYMPTOMS, so the threshold has to be a midline
+  ## SHIFT, not a volume.  Holding V_pres at 78 mL for every V_RES throws away
+  ## the protective half of the claim -- the whole point is that an atrophic
+  ## patient carries a LARGER haematoma before presenting.
+  cat("발현 기준은 부피가 아니라 정중선 전위 8 mm이다.\n\n")
+  cat(sprintf("%8s %9s %11s %10s %10s %11s %9s %9s\n", "V_RES", "latency",
+              "V@present", "MLS@pres", "k_reexp", "Vcomp(30d)", "V(90d)",
+              "P(reop)"))
+  p0 <- as.list(param(mod))
   for (vr in c(5, 12, 20, 30, 40, 50, 60)) {
     p <- list(V_RES = vr)
-    ri <- csdh_runin(78, pars = p)
+    m <- param(mod, p)
+    tr <- m %>% init(csdh_fresh(12, as.list(param(m)))) %>%
+      mrgsim(end = 400, delta = 0.25) %>% as_tibble()
+    j <- which(tr$MLS_ >= 8.0)
+    j <- if (length(j)) j[1] else nrow(tr)
+    vpres <- max(tr$VHEM[j], 20.0)
     d  <- csdh_sim(sprintf("V_RES %g", vr), 180, surgery = 0,
-                   drain_days = 2, pars = p)
-    kr <- as.list(param(mod))$K_REEXP0 * exp(-vr / as.list(param(mod))$LAM_ATR)
-    cat(sprintf("%8.0f %10.1f %10.2f %10.4f %11.1f %10.2f %9.3f\n",
-        vr, ri$latency, .at(d,"MLS_",0), kr,
+                   drain_days = 2, pars = p, V_pres = vpres)
+    pres <- attr(d, "presentation")
+    kr <- p0$K_REEXP0 * exp(-vr / p0$LAM_ATR)
+    cat(sprintf("%8.0f %9.1f %11.1f %10.2f %10.4f %11.1f %9.1f %9.3f\n",
+        vr, attr(d, "latency"), vpres, pres$MLS_, kr,
         .at(d,"VCOMP",30), .at(d,"VHEM",90), .at(d,"P_REOP",180)))
   }
-  cat("\n  두 열(MLS와 P(reop))이 반대 방향으로 움직이는 것이 요점이다.\n")
+  cat("\n  두 열(V@present와 P(reop))이 함께 오르는 것이 요점이다:\n")
+  cat("  위축은 발현을 늦추고 더 큰 혈종을 견디게 하지만, 그 대가로 재발한다.\n")
   invisible(NULL)
 }
 
@@ -1121,5 +1220,5 @@ CSDH_run_all <- function() {
 
 message("csdh_mrgsolve_model.R loaded: 50 ODEs, 16 scenarios, 12 analyses.")
 message("Start with CSDH_natural_history(), CSDH_flux_ledger(), CSDH_bistability().")
-message("Every reference number in the comments comes from csdh_verify.py, ",
-        "which integrates the same 50-ODE system in scipy.")
+message("Cross-checked against csdh_verify.py, the independent scipy ",
+        "transcription of the same 50-ODE system (2026-12-15, mrgsolve 2.0.1).")

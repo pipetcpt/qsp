@@ -22,6 +22,11 @@ library(tidyr)
 library(ggplot2)
 library(DT)
 
+## mrgsolve exports req() (compartment selection) and is attached after shiny,
+## so a bare req() in a render block resolves to mrgsolve::req and fails with
+## "no applicable method for 'req'".  Shiny's req() is therefore called with
+## its namespace below.
+
 source("csdh_mrgsolve_model.R")   # defines mod, csdh_sim, ev_* , CSDH_* helpers
 
 THEME <- theme_bw(base_size = 12) +
@@ -48,6 +53,9 @@ ui <- fluidPage(
 
       h4("① 환자 (Patient)"),
       sliderInput("age", "연령 Age (yr)", 45, 95, 76, 1),
+      helpText(tags$small(
+        "연령은 기록용이다: AGE는 파라미터 목록에만 있고 어떤 방정식에도 ",
+        "들어가지 않는다. 연령의 효과는 V_RES(위축)를 통해서만 모델에 들어온다.")),
       sliderInput("vres", "두개내 예비공간 V_RES (mL) — 위축",
                   0, 60, 30, 1),
       helpText(tags$small(
@@ -253,11 +261,12 @@ server <- function(input, output, session) {
   ## ---- build the requested scenario --------------------------------
   sim <- eventReactive(input$go, {
     doses <- NULL
-    if (input$dex)  doses <- c(doses, ev_dex())
-    if (input$atv)  doses <- c(doses, ev_atv())
-    if (input$txa)  doses <- c(doses, ev_txa(days = input$tend))
-    if (input$doac) doses <- c(doses, ev_doac(t0 = input$doac_t,
-                                              days = input$tend - input$doac_t))
+    ## regimens are infusion-window data frames, so they combine with rbind
+    if (input$dex)  doses <- rbind(doses, ev_dex())
+    if (input$atv)  doses <- rbind(doses, ev_atv())
+    if (input$txa)  doses <- rbind(doses, ev_txa(days = input$tend))
+    if (input$doac) doses <- rbind(doses, ev_doac(t0 = input$doac_t,
+                                                  days = input$tend - input$doac_t))
     surg <- switch(input$surg, none = NA, bh = 0, bhd = 0, crani = 0)
     dd   <- if (identical(input$surg, "bhd")) 2 else 0
     pars <- list(V_RES = input$vres, AGE = input$age)
@@ -308,8 +317,11 @@ server <- function(input, output, session) {
                "발현 시 정중선 전위 (mm)", "관찰 종료 시 부피 (mL)",
                "관찰 종료 시 두께 (mm)", "재수술 확률",
                "양호한 결과 확률", "최대 혈당 (mmol/L)"),
+      ## presentation values come from the state BEFORE the operation is
+      ## applied; d[1, ] is already the drained cavity
       값 = c(sprintf("%.1f", if (is.na(i)) NA else r$time[i]),
-             sprintf("%.1f", d$dmax_[1]), sprintf("%.2f", d$MLS_[1]),
+             sprintf("%.1f", attr(d, "presentation")$dmax_),
+             sprintf("%.2f", attr(d, "presentation")$MLS_),
              sprintf("%.1f", tail(d$VHEM, 1)), sprintf("%.1f", tail(d$dmax_, 1)),
              sprintf("%.3f", tail(d$P_REOP, 1)),
              sprintf("%.3f", tail(d$P_FAV, 1)), sprintf("%.1f", max(d$GLU))))
@@ -320,7 +332,9 @@ server <- function(input, output, session) {
     rows <- lapply(vs, function(vr) {
       p <- list(V_RES = vr)
       d <- csdh_sim("s", 180, surgery = 0, drain_days = 2, pars = p)
-      data.frame(V_RES = vr, MLS = d$MLS_[1],
+      ## MLS AT PRESENTATION, i.e. before the burr-hole; d$MLS_[1] is the
+      ## drained cavity and is ~0 for every V_RES, which flattened this curve
+      data.frame(V_RES = vr, MLS = attr(d, "presentation")$MLS_,
                  reop = tail(d$P_REOP, 1))
     })
     dd <- bind_rows(rows)
@@ -477,7 +491,7 @@ server <- function(input, output, session) {
   })
 
   output$p_scn <- renderPlot({
-    dd <- scn_data(); req(dd)
+    dd <- scn_data(); shiny::req(dd)
     ggplot(dd, aes(time, V, colour = scenario)) + geom_line(linewidth = 0.9) +
       scale_colour_manual(values = rep(PAL, 3), name = NULL) +
       labs(x = "시간 (일)", y = "혈종 부피 (mL)") + THEME +
@@ -485,7 +499,7 @@ server <- function(input, output, session) {
   })
 
   output$t_scn <- renderDT({
-    dd <- scn_data(); req(dd)
+    dd <- scn_data(); shiny::req(dd)
     dd %>% group_by(scenario) %>%
       summarise(`V 90일` = round(approx(time, V, 90, rule=2)$y, 1),
                 `V 180일` = round(approx(time, V, 180, rule=2)$y, 1),
