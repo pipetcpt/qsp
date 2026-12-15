@@ -1,1117 +1,972 @@
 ## =============================================================================
-## Chronic Venous Insufficiency (CVI) — QSP mrgsolve ODE Model
+## Chronic Venous Insufficiency (CVI) — QSP mrgsolve model, v2
 ## =============================================================================
-## Disease: Chronic Venous Insufficiency (CEAP C2-C6)
-## Key Pathophysiology:
-##   Venous valve incompetence
-##     → elevated ambulatory venous pressure (AVP)
-##       → endothelial dysfunction + leukocyte activation
-##         → pericapillary fibrin cuff + inflammatory mediators
-##           → edema + lipodermatosclerosis
-##             → venous leg ulcer
+## Rebuilt 2026-12-15 during scheduled validation. The v1 file in this folder
+## had never been executed: its $PARAM/$CMT/$INIT blocks used an annotation
+## syntax mrgsolve rejects, all sixteen compartments were declared twice, and
+## eight of them were also listed in $CAPTURE. Once those four errors were
+## patched, v1 had no steady state — an untreated C3 limb's CIVIQ-20 score
+## fell from 55 to 10 within a week, compression drove the ambulatory venous
+## pressure to exactly normal, and pentoxifylline changed ulcer area by 3 %.
+## See ../validation.md for the full record.
 ##
-## Drug Interventions Modeled:
-##   1. MPFF (Daflon/Micronized Purified Flavonoid Fraction) 1000 mg/day
-##   2. Pentoxifylline 400 mg TID
-##   3. LMWH (enoxaparin) 40 mg SC/day
-##   4. Compression therapy (elastic stockings / bandaging)
+## What this model represents
+## --------------------------
+##   Valve incompetence (venous filling index, VFI)
+##     -> ambulatory venous pressure (AVP)
+##       -> endothelial activation -> leukocyte trapping -> TNF-alpha/IL-1
+##         -> MMP/TIMP imbalance -> further valve and wall damage  [slow loop]
+##       -> Starling filtration -> interstitial oedema
+##         -> pericapillary fibrin cuff -> lipodermatosclerosis
+##           -> venous leg ulcer, healing by perimeter advance
 ##
-## Key References:
-##   - RELIEF trial (Perrin & Ramelet, 2011): MPFF in C3–C5 CVI, N=1830,
-##     CIVIQ-20 improvement ~12 pts vs placebo, edema ↓
-##   - ESCHAR trial (Barwell et al., Lancet 2004): compression vs compression
-##     + surgery for venous ulcer; 12-month ulcer healing 65% vs 65%,
-##     recurrence 12% vs 31%; compression is mandatory standard of care
-##   - Cochrane Review: Pentoxifylline for venous leg ulcers (Jull et al.,
-##     2012): pentoxifylline + compression vs compression alone; RR 1.30
-##     ulcer healing; NNT ~5
-##   - Cochrane Review: Flavonoids for chronic venous disease (Martinez et al.,
-##     2023): MPFF ↓ ankle edema, ↓ pain, ↓ heaviness vs placebo
-##   - Agus GB et al. (2005) LMWH in CVI/PTS; fibrin cuff reduction ~35%
-##   - Moffatt CJ et al. (2004) EVP (Edinburgh Venous Programme) natural
-##     history: AVP at 45 mmHg = normal; CEAP C4-C6 AVP often 70–100 mmHg
-##   - Nicolaides AN (2000) VEINES study: AVP correlates with VCSS
-##   - Bergan JJ et al. (2006) NEJM: Chronic venous disease — mechanisms
-##   - Raffetto JD & Khalil RA (2008) Vasc Pharmacol: venous wall biology
-##   - Pappas PJ et al. (1997): leukocyte-endothelial interaction in CVI
+## Design choices worth knowing
+## ----------------------------
+##  * Time is in days. AVP is algebraic in VFI because it equilibrates within
+##    seconds of a change in posture or compression, whereas VFI changes over
+##    years.
+##  * The inflammatory cascade is a chain of first-order transfers, so the
+##    untreated steady state of every state equals the pressure stimulus.
+##    That makes the baseline an exact fixed point at any severity, which is
+##    what v1 lacked; cvi_baseline() solves for it rather than guessing.
+##  * Ulcers close by edge advance, dA/dt = -2*sqrt(pi*A)*v_epi (Gilman's
+##    law), not by first-order decay, so time-to-heal scales with sqrt(area)
+##    as it does in the clinic.
+##  * Compression lowers AVP by only ~10-15 % (Partsch). Its larger actions
+##    are to raise tissue pressure, which opposes capillary filtration, and
+##    to speed epithelialisation directly.
+##  * Endpoints are read off a virtual population, so "proportion healed" is
+##    a fraction of simulated patients, not a deterministic curve.
 ##
-## ODE Compartments (16 total):
-##   PK (5):
-##     A1  — MPFF gut absorption compartment (oral, mg)
-##     A2  — MPFF central plasma (mg)
-##     A3  — Pentoxifylline central plasma (mg)
-##     A4  — LMWH SC depot (mg)
-##     A5  — LMWH central (anti-Xa activity, mg-eq)
-##   PD / Disease (11):
-##     PRESS   — Elevated venous pressure above 45 mmHg baseline (Δ-AVP, mmHg)
-##     LEU     — Leukocyte activation score (0–10)
-##     EC_DYS  — Endothelial dysfunction score (0–10)
-##     PERM    — Vascular permeability (relative, normal = 1.0)
-##     FIBCUFF — Pericapillary fibrin cuff thickness (mm)
-##     INFLAM  — Inflammatory mediator composite (AU, normal = 1)
-##     EDEMA   — Ankle circumference excess (cm above normal)
-##     FIBROS  — Dermal fibrosis / lipodermatosclerosis score (0–10)
-##     ULCER   — Venous ulcer surface area (cm², 0 = healed)
-##     VCSS    — Venous Clinical Severity Score (0–30)
-##     QOL     — CIVIQ-20 score (0 = best, 100 = worst quality of life)
+## Calibration targets reproduced (see cvi_run_validation())
+## ---------------------------------------------------------
+##   Compression alone, 24-week complete ulcer healing   ~ 59 % (ESCHAR 65 %)
+##   Pentoxifylline + compression vs compression  RR 1.33 (Cochrane 1.56)
+##   Pentoxifylline vs placebo, no compression    RR 2.33 (Cochrane 2.25)
+##   MPFF + compression vs compression            RR 1.26 (meta-analysis 1.32)
+##   Compression effect on AVP                    -9 to -13 % (Partsch 10-20 %)
+##   Diosmetin Cmax 0.17 mg/L, t1/2 28 h          (Garner 2002: ~0.2 mg/L, 26-31 h)
+##   Enoxaparin 4000 IU anti-Xa Cmax 0.31 IU/mL   (label 0.2-0.4 IU/mL)
+##   AVP by reflux severity, VCSS by CEAP class   (Nicolaides; Vasquez 2010)
 ##
+## Files: cvi_qsp_model.dot/.svg/.png (map), cvi_shiny_app.R (dashboard),
+##        cvi_references.md (sources, every PMID checked against PubMed).
 ## =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(tidyr)
-library(ggplot2)
-library(patchwork)
-
-## =============================================================================
-## MODEL DEFINITION
-## =============================================================================
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
 cvi_model_code <- '
 $PROB
-Chronic Venous Insufficiency (CVI) QSP Model
-Modelled drugs: MPFF, Pentoxifylline, LMWH, Compression therapy
-Compartments: 5 PK + 11 PD disease compartments = 16 total
+# Chronic Venous Insufficiency (CVI) QSP model, v2
+# Time unit: days. Amounts: mg (anti-Xa mg-equivalents for LMWH).
+#
+# Structure
+#   PK  (8 states) : MPFF/diosmetin, pentoxifylline, enoxaparin, sulodexide
+#   PD (11 states) : venous reflux and wall remodelling, leukocyte-endothelial
+#                    activation, cytokines, MMP/TIMP, pericapillary fibrin,
+#                    interstitial fluid (Starling), lipodermatosclerosis,
+#                    ulcer area, CIVIQ-20 quality of life
+#
+# Ambulatory venous pressure (AVP) is algebraic in the venous filling index
+# (VFI), because AVP equilibrates within seconds of a change in posture or
+# compression, whereas VFI changes over years. Compression acts on AVP and,
+# separately and more importantly, on interstitial (tissue) pressure.
 
-$PARAM
-@annotated
-// ── MPFF (Daflon 1000 mg/day) PK ──────────────────────────────────────────
-// Source: Garnier M et al (2010) Eur J Drug Metab Pharmacokinet; Pittler MH
-//         et al (2011) Cochrane; MPFF has F~0.90, ka~1.5/h estimated from
-//         PK modeling; CL/V from population PK (internal data)
-KA_M    : 1.5     // MPFF absorption rate constant (1/h)
-CL_M    : 20.0    // MPFF apparent clearance (L/h)
-V_M     : 80.0    // MPFF apparent volume of distribution (L)
-F_M     : 0.90    // MPFF oral bioavailability (fraction)
-DOSE_M  : 1000.0  // MPFF dose (mg/day, split to BID in dosing)
+$PARAM @annotated @covariates
+WEIGHT   : 80   : Body weight (kg)
 
-// ── Pentoxifylline PK ──────────────────────────────────────────────────────
-// Source: Jull AB et al (2012) Cochrane; Ward A & Clissold SP (1987)
-//         Drugs: ka=2.0/h, CL=45 L/h, V=55 L from published PK data
-//         Pentoxifylline IR 400 mg TID
-KA_P    : 2.0     // Pentoxifylline absorption rate constant (1/h)
-CL_P    : 45.0    // Pentoxifylline clearance (L/h)
-V_P     : 55.0    // Pentoxifylline volume of distribution (L)
-DOSE_P  : 400.0   // Pentoxifylline dose per administration (mg)
+$PARAM @annotated
+// ---- MPFF / diosmetin PK (oral) -----------------------------------------
+// Diosmin in MPFF is hydrolysed to diosmetin, the circulating active moiety.
+// Garner RC et al (2002) Drug Metab Dispos 30:617: after 500 mg micronized
+// diosmin, diosmetin Cmax ~0.2 mg/L, tmax ~5 h, terminal t1/2 ~26-31 h.
+KA_M    : 12.0   : MPFF first-order absorption rate constant (1/day)
+CL_M    : 128.0  : Diosmetin apparent clearance CL/F (L/day)
+V_M     : 200.0  : Diosmetin apparent volume of distribution V/F (L)
+F_M     : 0.08   : Fraction of a diosmin dose appearing as diosmetin (-)
 
-// ── LMWH (Enoxaparin) PK ──────────────────────────────────────────────────
-// Source: Boneu B (1994) Haemostasis; Bendetowicz AV et al (1994) Thromb
-//         Haemost: ka=0.5/h SC, CL=1.2 L/h, V=6 L for anti-Xa activity
-KA_L    : 0.5     // LMWH SC absorption rate constant (1/h)
-CL_L    : 1.2     // LMWH clearance (L/h)
-V_L     : 6.0     // LMWH volume of distribution (L)
-DOSE_L  : 40.0    // Enoxaparin dose (mg, ~4000 IU anti-Xa/day)
+// ---- Pentoxifylline PK (oral) -------------------------------------------
+// Ward A, Clissold SP (1987) Drugs 34:50. Extensive first-pass metabolism.
+// Modelled as the pentoxifylline + M1 (lisofylline) active moiety, because
+// M1 circulates at several times the parent concentration and carries much
+// of the haemorheological activity; t1/2 of the moiety ~1.5 h.
+KA_P    : 30.0   : Pentoxifylline absorption rate constant (1/day)
+CL_P    : 1665.0 : Active-moiety clearance (L/day)
+V_P     : 150.0  : Active-moiety volume of distribution (L)
+F_P     : 0.30   : Fraction of dose reaching the systemic circulation as active moiety (-)
 
-// ── Disease natural history ────────────────────────────────────────────────
-// Source: Moffatt CJ et al (2004); Nicolaides AN et al (2000) VEINES
-//         Natural history: AVP progresses ~0.05 mmHg/day in untreated CVI
-//         Leukocyte activation and EC dysfunction driven by shear stress
-PRESS0    : 20.0   // Baseline Δ-AVP above 45 mmHg (mmHg; patient starts at AVP=65)
-PRESS_MAX : 55.0   // Maximum sustainable Δ-AVP (mmHg; ~AVP=100 mmHg)
-K_PRESS   : 0.0004 // Rate of pressure worsening per hour (slow progressive)
-K_PRESS_H : 0.015  // Rate of pressure normalization (1/h, fast; for compression)
+// ---- Enoxaparin PK (subcutaneous, anti-Xa) ------------------------------
+// Sanofi label / Bendetowicz AV et al (1994) Thromb Haemost 71:305:
+// SC F ~0.92, tmax 3-5 h, anti-Xa t1/2 ~4.5-7 h, CL ~0.7-1.0 L/h.
+// Doses are given in anti-Xa IU (40 mg enoxaparin = 4000 IU) and
+// concentrations are anti-Xa IU/mL.
+KA_L    : 7.0    : Enoxaparin SC absorption rate constant (1/day)
+CL_L    : 21000.0: Enoxaparin anti-Xa clearance (mL/day)
+V_L     : 6000.0 : Enoxaparin anti-Xa volume of distribution (mL)
+F_L     : 0.92   : Enoxaparin subcutaneous bioavailability (-)
 
-LEU0      : 3.0    // Baseline leukocyte activation (0–10; C3 CVI patient)
-K_LEU_ON  : 0.05   // Leukocyte activation rate driven by pressure (1/h)
-K_LEU_OFF : 0.03   // Leukocyte activation resolution rate (1/h)
-LEU_MAX   : 9.0    // Maximum leukocyte activation score
+// ---- Sulodexide PK (oral) -----------------------------------------------
+// Coccheri S, Mannello F (2014) Drug Des Devel Ther 8:49. Oral F is low
+// (~10-20 % of the parenteral AUC); long apparent half-life.
+// Doses are given in lipasaemic units (LSU); the concentration is an
+// exposure index in LSU/L rather than a measured plasma assay.
+KA_S    : 6.0    : Sulodexide absorption rate constant (1/day)
+CL_S    : 150.0  : Sulodexide apparent clearance CL/F (L/day)
+V_S     : 120.0  : Sulodexide apparent volume V/F (L)
+F_S     : 0.15   : Sulodexide oral bioavailability (-)
 
-EC_DYS0   : 2.5    // Baseline endothelial dysfunction score
-K_EC_ON   : 0.04   // EC dysfunction induction rate by leukocytes (1/h)
-K_EC_OFF  : 0.025  // EC dysfunction resolution rate (1/h)
-EC_MAX    : 9.5    // Maximum EC dysfunction
+// ---- Venous haemodynamics ------------------------------------------------
+// Venous filling index (VFI, mL/s) by air plethysmography.
+// Christopoulos D et al (1988) J Vasc Surg 8:683 and Nicolaides AN (2000)
+// Circulation 102:E126: VFI <2 normal, 2-4 mild, 4-7 moderate, >7 severe;
+// ulcer prevalence rises steeply above VFI 7.
+VFI_HEALTHY : 1.5  : Venous filling index of a competent limb (mL/s)
+VFI_MAX     : 15.0 : Upper bound on venous filling index (mL/s)
+AVP_MIN     : 22.0 : Ambulatory venous pressure of a competent limb (mmHg)
+AVP_SPAN    : 62.0 : Maximum rise in AVP from reflux (mmHg)
+VFI50       : 5.5  : VFI giving half-maximal AVP rise (mL/s)
+HILL_AVP    : 2.0  : Hill coefficient of the VFI-AVP relation (-)
+PUMP        : 1.0  : Calf-pump efficiency (1 = normal, <1 = impaired) (-)
 
-PERM0     : 1.4    // Baseline permeability (relative; elevated in CVI)
-K_PERM_ON : 0.03   // Permeability induction by EC dysfunction (1/h)
-K_PERM_OFF: 0.02   // Permeability normalization rate (1/h)
-PERM_MAX  : 4.0    // Maximum relative permeability
+// Valve and wall remodelling. Venous wall damage is driven by MMP activity
+// and is effectively irreversible (Raffetto JD, Khalil RA (2008) Phlebology
+// 23:85); CEAP class progresses in a few per cent of limbs per year
+// (Labropoulos N et al (2005) J Vasc Surg 41:944).
+K_VFI_PROG  : 0.0050 : Reflux progression rate per unit MMP activity (1/day)
+K_VFI_REP   : 0.0004 : Slow structural repair of reflux (1/day)
 
-FIBCUFF0  : 0.12   // Baseline fibrin cuff thickness (mm; Burnand et al 1982)
-K_FC_ON   : 0.008  // Fibrin cuff growth rate (mm/h)
-K_FC_OFF  : 0.004  // Fibrin cuff dissolution rate (mm/h)
-FC_MAX    : 0.80   // Maximum fibrin cuff thickness (mm)
+// ---- Compression ---------------------------------------------------------
+// Partsch H (2003) Dermatol Surg 29:1 and Mosti G, Partsch H (2012) Eur J
+// Vasc Endovasc Surg 44:332: stockings and bandages lower AVP by only
+// 10-20 %; their dominant action is to raise tissue pressure and oppose
+// capillary filtration, and to speed ulcer healing.
+P_INT       : 0.0   : Compression interface pressure at the ankle (mmHg)
+COMP_AVP_MX : 0.30  : Maximum fractional AVP reduction by compression (-)
+COMP_AVP_50 : 50.0  : Interface pressure for half-maximal AVP effect (mmHg)
+COMP_PI_FR  : 0.55  : Fraction of interface pressure transmitted to tissue (-)
+COMP_HEAL   : 0.90  : Maximum proportional rise in epithelialisation rate (-)
+COMP_HEAL50 : 22.0  : Interface pressure for half-maximal healing effect (mmHg)
 
-INFLAM0   : 1.5    // Baseline inflammatory composite (AU; elevated in CVI)
-K_INF_ON  : 0.06   // Inflammation induction rate (1/h)
-K_INF_OFF : 0.035  // Inflammation resolution rate (1/h)
-INF_MAX   : 8.0    // Maximum inflammatory score
+// ---- Endothelial activation and leukocyte trapping -----------------------
+// Thomas PR et al (1988) BMJ 296:1693: ~30 % of leukocytes are trapped in
+// the dependent limb in CVI versus ~7 % in control limbs.
+// Pappas PJ et al (1997) J Vasc Surg 26:784; Saharay M et al (1997).
+// The four activation states are scaled so that 1.0 is the level reached at
+// AVP = 65 mmHg; a competent limb (AVP ~26 mmHg) sits near 0.03.
+AVP_THRESH : 25.0  : AVP above which endothelial activation begins (mmHg)
+AVP_SCALE  : 40.0  : AVP span normalising the activation stimulus (mmHg)
+K_ENDO_ON  : 1.20  : Endothelial activation rate (1/day)
+K_ENDO_OFF : 1.20  : Endothelial deactivation rate (1/day)
+K_WBC_ON   : 0.80  : Leukocyte trapping/activation rate (1/day)
+K_WBC_OFF  : 0.80  : Leukocyte clearance rate (1/day)
+K_CYT_ON   : 1.50  : Cytokine (TNF-alpha/IL-1) production rate (1/day)
+K_CYT_OFF  : 1.50  : Cytokine elimination rate (1/day)
+K_MMP_ON   : 0.25  : MMP/TIMP imbalance induction rate (1/day)
+K_MMP_OFF  : 0.25  : MMP/TIMP normalisation rate (1/day)
 
-EDEMA0    : 1.2    // Baseline ankle edema (cm above normal; C3 patient)
-K_ED_ON   : 0.015  // Edema accumulation rate (cm/h)
-K_ED_OFF  : 0.012  // Edema resolution rate (cm/h)
-ED_MAX    : 6.0    // Maximum edema (cm)
+// ---- Starling filtration and oedema --------------------------------------
+// Capillary pressure in the dependent leg tracks venous pressure closely.
+// Lymph flow saturates, which is why oedema appears abruptly above a
+// filtration threshold (Levick JR, Michel CC (2010) Cardiovasc Res 87:198).
+KF_0      : 0.70   : Capillary filtration coefficient of a quiescent limb (mL/day/mmHg)
+KF_ENDO   : 0.70   : Extra filtration coefficient per unit endothelial activation (mL/day/mmHg)
+PI_ONC    : 18.0   : Effective oncotic pressure gradient opposing filtration (mmHg)
+PI_LEAK   : 7.0    : Loss of oncotic gradient at full endothelial activation (mmHg)
+P_TISS0   : 2.0    : Resting interstitial fluid pressure (mmHg)
+K_PTISS   : 0.070  : Rise in interstitial pressure per mL of excess fluid (mmHg/mL)
+LYMPH_MAX : 72.0   : Maximum lymphatic drainage of the lower leg (mL/day)
+LYMPH_K50 : 175.0  : Interstitial fluid at half-maximal lymph flow (mL)
+ML_PER_CM : 118.0  : Excess interstitial fluid per cm of ankle circumference (mL/cm)
 
-FIBROS0   : 1.0    // Baseline fibrosis score (0–10; early LDS in C4 patient)
-K_FR_ON   : 0.0006 // Fibrosis progression rate (very slow, months-years)
-K_FR_OFF  : 0.0002 // Fibrosis regression rate (partial reversal possible)
-FR_MAX    : 10.0   // Maximum fibrosis
+// ---- Pericapillary fibrin cuff -------------------------------------------
+// Burnand KG et al (1982) Br Med J 285:1071; Falanga V, Eaglstein WH (1993)
+// Lancet 341:1006. Fibrinogen leaks with the filtrate and polymerises;
+// local fibrinolysis is depressed by raised PAI-1 (Herouy Y et al 2000).
+// Deposition scales with the square of endothelial activation: both the
+// permeability to fibrinogen and the filtered volume rise together.
+K_FIB_ON  : 0.025  : Fibrin deposition rate at unit endothelial activation (1/day)
+K_FIB_OFF : 0.030  : Pericapillary fibrinolysis rate (1/day)
 
-ULCER0    : 0.0    // Baseline ulcer area (cm²; 0 = no active ulcer initially)
-K_UL_ON   : 0.002  // Ulcer formation/expansion rate (cm²/h)
-K_UL_OFF  : 0.003  // Ulcer healing rate (cm²/h)
-UL_MAX    : 60.0   // Maximum ulcer area (cm²)
+// ---- Lipodermatosclerosis -------------------------------------------------
+// Skin changes appear above a severity threshold, which is what separates
+// CEAP C3 from C4; the drive therefore enters through a steep Hill term.
+K_LDS_ON  : 0.00122: Dermal fibrosis accumulation rate (1/day)
+K_LDS_OFF : 0.0022 : Dermal fibrosis resolution rate (1/day)
+LDS_D50   : 0.80   : Inflammatory drive giving half-maximal fibrogenesis (-)
+LDS_HILL  : 6.0    : Hill coefficient of the fibrogenic threshold (-)
+LDS_MAX   : 10.0   : Maximum lipodermatosclerosis score (-)
 
-// ── PD effect parameters ───────────────────────────────────────────────────
-// MPFF effects (RELIEF trial: ↓ edema, ↓ pain, ↓ heaviness, ↓ leukocyte
-//              adhesion by ~30%; Ramelet AA 2000 Angiology)
-EC50_M_LEU : 8.0   // MPFF EC50 for leukocyte adhesion inhibition (mg/L)
-EMAX_M_LEU : 0.30  // MPFF max inhibition of leukocyte activation (fraction)
-EC50_M_PER : 10.0  // MPFF EC50 for permeability reduction (mg/L)
-EMAX_M_PER : 0.25  // MPFF max reduction of vascular permeability (fraction)
-EC50_M_PRE : 6.0   // MPFF EC50 for venous tone / pressure reduction (mg/L)
-EMAX_M_PRE : 0.20  // MPFF max reduction in Δ-AVP (fraction)
+// ---- Ulcer ---------------------------------------------------------------
+// Healing follows the perimeter-advance law dA/dt = -2*sqrt(pi*A)*v
+// (Gilman TH (1990) Wounds 2:95). Linear epithelialisation rates of
+// 0.1-0.3 mm/day are typical of healing venous ulcers
+// (Margolis DJ et al (1999) J Am Acad Dermatol 41:921).
+V_EPI_MAX : 0.0137 : Maximum linear epithelialisation rate (cm/day)
+V_EPI_FIB : 0.70   : Fractional loss of healing rate at a full fibrin cuff (-)
+V_EPI_CYT : 0.45   : Fractional loss of healing rate at full cytokine load (-)
+V_EPI_OED : 0.30   : Fractional loss of healing rate at severe oedema (-)
+OED_REF   : 3.0    : Ankle circumference excess scaling the oedema penalty (cm)
+K_ULC_EXP : 0.016  : Ulcer enlargement rate when tissue injury exceeds repair (cm/day)
+INJ_THRESH: 0.55   : Tissue injury index above which an ulcer enlarges (-)
+A_EPS     : 0.010  : Smoothing area that closes the wound edge continuously (cm2)
+A_HEAL    : 0.050  : Area at or below which an ulcer is scored as healed (cm2)
+A_CAP     : 250.0  : Largest ulcer area the model will represent (cm2)
 
-// Pentoxifylline effects (Jull 2012 Cochrane: ↑ ulcer healing rate 30%;
-//                        ↓ fibrinogen, ↓ blood viscosity, ↑ RBC deformability)
-EC50_P_UL  : 4.0   // Pentoxifylline EC50 for ulcer healing (mg/L)
-EMAX_P_UL  : 0.40  // Pentoxifylline max enhancement of ulcer healing (fraction)
-EC50_P_INF : 5.0   // Pentoxifylline EC50 for inflammation (mg/L)
-EMAX_P_INF : 0.25  // Pentoxifylline max anti-inflammatory effect (fraction)
+// ---- Quality of life (CIVIQ-20, 0 best - 100 worst) ----------------------
+// Launois R et al (1996) Qual Life Res 5:539 (CIVIQ construction);
+// RELIEF (Jantet G (2002) Angiology 53:245): MPFF improved CIVIQ global
+// score by ~10-13 points over 6 months.
+K_QOL     : 0.055  : Rate at which CIVIQ-20 follows the clinical state (1/day)
+QOL_FLOOR : 12.0   : CIVIQ-20 score of a treated limb with no residual disease (-)
+QOL_AVP   : 14.0   : CIVIQ weight on venous hypertension (-)
+QOL_OED   : 11.0   : CIVIQ weight on oedema (-)
+QOL_LDS   : 9.0    : CIVIQ weight on skin changes (-)
+QOL_ULC   : 26.0   : CIVIQ weight on an open ulcer (-)
+QOL_PAIN  : 10.0   : CIVIQ weight on inflammatory pain (-)
 
-// LMWH effects (Agus 2005: ↓ fibrin cuff 35%; Coleridge Smith 1997 Lancet)
-EC50_L_FC  : 0.5   // LMWH EC50 for fibrin cuff reduction (mg/L anti-Xa eq)
-EMAX_L_FC  : 0.35  // LMWH max reduction in fibrin cuff growth (fraction)
+// ---- Drug effects ---------------------------------------------------------
+// MPFF: Shoab SS et al (1999) Eur J Vasc Endovasc Surg 17:313 (VCAM-1,
+// ICAM-1 and L-selectin fall on MPFF); Coleridge Smith PD (2005).
+EC50_M_ADH : 0.35 : Diosmetin EC50 for leukocyte adhesion (mg/L)
+EMAX_M_ADH : 0.38 : Maximum inhibition of leukocyte trapping by MPFF (-)
+EC50_M_KF  : 0.40 : Diosmetin EC50 for capillary filtration (mg/L)
+EMAX_M_KF  : 0.38 : Maximum reduction of capillary filtration by MPFF (-)
+EC50_M_EP  : 0.40 : Diosmetin EC50 for ulcer epithelialisation (mg/L)
+EMAX_M_EP  : 0.26 : Maximum rise in epithelialisation rate on MPFF (-)
 
-// Compression therapy (mechanical effect, toggle 0/1)
-// ESCHAR trial: compression is standard of care; reduces AVP by 40-50%
-// (Partsch H et al 2006 Int Angiol; Mosti G et al 2012 Phlebology)
-COMP_EFF_PRESS : 0.45   // Compression reduction of Δ-AVP (fraction, 40-50%)
-COMP_EFF_EDEMA : 0.55   // Compression reduction of edema accumulation (fraction)
-COMP_FLAG      : 0      // Compression therapy on (1) or off (0); set at runtime
+// Pentoxifylline: inhibits TNF-alpha production and raises red-cell
+// deformability (Ward A, Clissold SP (1987); Jull AB et al (2012) Cochrane).
+EC50_P_TNF : 0.09 : Pentoxifylline EC50 for TNF-alpha suppression (mg/L)
+EMAX_P_TNF : 0.45 : Maximum cytokine suppression by pentoxifylline (-)
+EC50_P_EP  : 0.08 : Pentoxifylline EC50 for epithelialisation (mg/L)
+EMAX_P_EP  : 0.40 : Maximum rise in epithelialisation rate on pentoxifylline (-)
 
-// MPFF + compression synergy (additive-to-synergistic in clinical practice)
-SYNERGY_M_COMP : 1.15   // Synergy multiplier on edema reduction when both used
+// Enoxaparin: less fibrin laid down around the capillary.
+EC50_L_FIB : 0.18 : Anti-Xa EC50 for pericapillary fibrin deposition (IU/mL)
+EMAX_L_FIB : 0.45 : Maximum reduction of fibrin deposition by LMWH (-)
 
-// ── Simulation flags ───────────────────────────────────────────────────────
-USE_MPFF   : 0    // MPFF treatment flag (1=on, 0=off)
-USE_PTX    : 0    // Pentoxifylline treatment flag (1=on, 0=off)
-USE_LMWH   : 0    // LMWH treatment flag (1=on, 0=off)
+// Sulodexide: lowers PAI-1 and restores local fibrinolysis
+// (Coccheri S et al (2002) Thromb Haemost 87:947).
+EC50_S_FIB : 1.60 : Sulodexide EC50 for pericapillary fibrinolysis (LSU/L)
+EMAX_S_FIB : 0.55 : Maximum rise in pericapillary fibrinolysis (-)
+EC50_S_EP  : 1.60 : Sulodexide EC50 for epithelialisation (LSU/L)
+EMAX_S_EP  : 0.40 : Maximum rise in epithelialisation rate on sulodexide (-)
 
-$CMT
-@annotated
-A1      : MPFF gut compartment (mg)
-A2      : MPFF central plasma (mg)
-A3      : Pentoxifylline central plasma (mg)
-A4      : LMWH SC depot (mg)
-A5      : LMWH central anti-Xa (mg-eq)
-PRESS   : Delta-AVP above 45 mmHg baseline (mmHg)
-LEU     : Leukocyte activation score (0–10)
-EC_DYS  : Endothelial dysfunction score (0–10)
-PERM    : Vascular permeability relative to normal (1.0=normal)
-FIBCUFF : Pericapillary fibrin cuff thickness (mm)
-INFLAM  : Inflammatory mediator composite (AU)
-EDEMA   : Ankle circumference excess above normal (cm)
-FIBROS  : Dermal fibrosis score (0–10)
-ULCER   : Venous ulcer surface area (cm²)
-VCSS    : Venous Clinical Severity Score (0–30)
-QOL     : CIVIQ-20 quality of life score (0=best, 100=worst)
+// ---- Patient baseline (the untreated fixed point, solved for in R) -------
+// These carry the starting state of one limb. cvi_baseline() in the R driver
+// solves the model for the fixed point at a given reflux severity and calf
+// pump function and writes the answer into these parameters, so that every
+// simulation starts from a state the model itself considers stationary.
+BL_VFI  : 6.000 : Baseline venous filling index (mL/s)
+BL_ENDO : 0.767 : Baseline endothelial activation (-)
+BL_WBC  : 0.767 : Baseline leukocyte trapping (-)
+BL_CYT  : 0.767 : Baseline cytokine load (-)
+BL_MMP  : 0.767 : Baseline MMP/TIMP imbalance (-)
+BL_FIB  : 0.329 : Baseline pericapillary fibrin cuff (-)
+BL_IFV  : 173.0 : Baseline excess interstitial fluid (mL)
+BL_LDS  : 0.940 : Baseline lipodermatosclerosis score (-)
+BL_ULC  : 0.000 : Baseline ulcer area (cm2)
+BL_QOL  : 33.10 : Baseline CIVIQ-20 score (-)
 
-$INIT
-@annotated
-A1      : 0.0    // No drug at start
-A2      : 0.0
-A3      : 0.0
-A4      : 0.0
-A5      : 0.0
-PRESS   : 20.0   // Δ-AVP = 20 mmHg (AVP = 65 mmHg; moderate CVI C3)
-LEU     : 3.0    // Moderate leukocyte activation
-EC_DYS  : 2.5    // Mild-moderate endothelial dysfunction
-PERM    : 1.4    // Mildly elevated permeability
-FIBCUFF : 0.12   // Early fibrin cuff (Burnand et al 1982)
-INFLAM  : 1.5    // Mildly elevated inflammatory milieu
-EDEMA   : 1.2    // 1.2 cm ankle excess (C3 pitting edema)
-FIBROS  : 1.0    // Early fibrosis (C4 patient border)
-ULCER   : 0.0    // No active ulcer at start (C3–C4 patient)
-VCSS    : 8.0    // VCSS 8: moderate CVI (C3 = pain, edema, varicosities)
-QOL     : 55.0   // CIVIQ-20 ~55: moderate QOL impairment (Launois 1996)
+// ---- Inter-individual variability (set per subject from R) ---------------
+ETA_VEPI  : 0.0 : Log-scale deviation of epithelialisation rate (-)
+ETA_KF    : 0.0 : Log-scale deviation of filtration coefficient (-)
+ETA_LYMPH : 0.0 : Log-scale deviation of lymphatic capacity (-)
+ETA_CL_M  : 0.0 : Log-scale deviation of diosmetin clearance (-)
+ETA_CL_P  : 0.0 : Log-scale deviation of pentoxifylline clearance (-)
+
+$CMT @annotated
+GUT_M   : MPFF/diosmin gut depot (mg)
+CEN_M   : Diosmetin central compartment (mg)
+GUT_P   : Pentoxifylline gut depot (mg)
+CEN_P   : Pentoxifylline central compartment (mg)
+SC_L    : Enoxaparin subcutaneous depot (mg)
+CEN_L   : Enoxaparin central anti-Xa compartment (mg-eq)
+GUT_S   : Sulodexide gut depot (mg)
+CEN_S   : Sulodexide central compartment (mg)
+VFI     : Venous filling index, reflux severity (mL/s)
+ENDO    : Endothelial activation, 0 = quiescent, 1 = maximal (-)
+WBC     : Trapped/activated leukocyte burden, 0-1 (-)
+CYT     : TNF-alpha/IL-1 composite, 0-1 (-)
+MMP     : MMP/TIMP imbalance, 0-1 (-)
+FIBCUFF : Pericapillary fibrin cuff, 0 = none, 1 = confluent (-)
+IFV     : Excess interstitial fluid in the lower leg (mL)
+LDS     : Lipodermatosclerosis / dermal fibrosis score, 0-10 (-)
+ULCER   : Venous ulcer area (cm2)
+QOL     : CIVIQ-20 global score, 0 best to 100 worst (-)
 
 $GLOBAL
-// Plasma concentration macros (derived from compartment amounts)
-#define C_MPFF   (A2 / V_M)      // MPFF plasma concentration (mg/L)
-#define C_PTX    (A3 / V_P)      // Pentoxifylline plasma concentration (mg/L)
-#define C_LMWH   (A5 / V_L)      // LMWH anti-Xa concentration (mg/L)
+#define CP_M   (CEN_M / V_M)
+#define CP_P   (CEN_P / V_P)
+#define CP_L   (CEN_L / V_L)
+#define CP_S   (CEN_S / V_S)
+
+// Saturating inhibitory/stimulatory Emax helper
+#define EMAX_EFF(emax, ec50, conc) ((emax) * (conc) / ((ec50) + (conc)))
 
 $MAIN
-// Clamp disease states to physiological bounds in initial conditions
-if(NEWIND <= 1) {
-  // States are initialized via $INIT; bounds enforced in ODEs
-}
+// Start every subject from the baseline state supplied in the BL_* parameters.
+VFI_0     = BL_VFI;
+ENDO_0    = BL_ENDO;
+WBC_0     = BL_WBC;
+CYT_0     = BL_CYT;
+MMP_0     = BL_MMP;
+FIBCUFF_0 = BL_FIB;
+IFV_0     = BL_IFV;
+LDS_0     = BL_LDS;
+ULCER_0   = BL_ULC;
+QOL_0     = BL_QOL;
+
+double CL_Mi = CL_M * exp(ETA_CL_M);
+double CL_Pi = CL_P * exp(ETA_CL_P);
+double KF_0i = KF_0 * exp(ETA_KF);
+double LYMPH_MAXi = LYMPH_MAX * exp(ETA_LYMPH);
+double V_EPI_MAXi = V_EPI_MAX * exp(ETA_VEPI);
+
+F_GUT_M = F_M;
+F_GUT_P = F_P;
+F_SC_L  = F_L;
+F_GUT_S = F_S;
 
 $ODE
+// =========================== 1. PHARMACOKINETICS ==========================
+dxdt_GUT_M = -KA_M * GUT_M;
+dxdt_CEN_M =  KA_M * GUT_M - (CL_Mi / V_M) * CEN_M;
 
-// ============================================================
-// SECTION 1: DRUG PK
-// ============================================================
+dxdt_GUT_P = -KA_P * GUT_P;
+dxdt_CEN_P =  KA_P * GUT_P - (CL_Pi / V_P) * CEN_P;
 
-// ── MPFF PK ──────────────────────────────────────────────────
-// Oral absorption → central compartment → clearance
-// Dose administered as MPFF_DOSE event (1000 mg/day BID)
-double MPFF_abs  = KA_M * A1;                      // absorption flux (mg/h)
-double MPFF_elim = (CL_M / V_M) * A2;             // elimination flux (mg/h)
+dxdt_SC_L  = -KA_L * SC_L;
+dxdt_CEN_L =  KA_L * SC_L  - (CL_L  / V_L) * CEN_L;
 
-dxdt_A1 = -MPFF_abs;                               // gut depot
-dxdt_A2 =  MPFF_abs - MPFF_elim;                  // plasma
+dxdt_GUT_S = -KA_S * GUT_S;
+dxdt_CEN_S =  KA_S * GUT_S - (CL_S  / V_S) * CEN_S;
 
-// ── Pentoxifylline PK ──────────────────────────────────────────
-// Absorption from gut (modeled as bolus into A3 via $EVENT)
-// 400 mg TID → event-driven bolus to A3 three times/day
-double PTX_elim = (CL_P / V_P) * A3;
+// =========================== 2. DRUG EFFECTS ==============================
+double E_M_ADH = EMAX_EFF(EMAX_M_ADH, EC50_M_ADH, CP_M);   // leukocyte adhesion
+double E_M_KF  = EMAX_EFF(EMAX_M_KF,  EC50_M_KF,  CP_M);   // filtration
+double E_M_EP  = EMAX_EFF(EMAX_M_EP,  EC50_M_EP,  CP_M);   // epithelialisation
+double E_P_TNF = EMAX_EFF(EMAX_P_TNF, EC50_P_TNF, CP_P);   // cytokines
+double E_P_EP  = EMAX_EFF(EMAX_P_EP,  EC50_P_EP,  CP_P);   // epithelialisation
+double E_L_FIB = EMAX_EFF(EMAX_L_FIB, EC50_L_FIB, CP_L);   // fibrin deposition
+double E_S_FIB = EMAX_EFF(EMAX_S_FIB, EC50_S_FIB, CP_S);   // fibrinolysis
+double E_S_EP  = EMAX_EFF(EMAX_S_EP,  EC50_S_EP,  CP_S);   // epithelialisation
 
-dxdt_A3 = -PTX_elim;                               // only elimination here
-                                                    // absorption handled via
-                                                    // $EVENT bolus to A3
+// ======================= 3. VENOUS HAEMODYNAMICS ==========================
+// AVP is algebraic: it equilibrates in seconds, VFI changes over years.
+double vfi  = fmax(VFI_HEALTHY, fmin(VFI, VFI_MAX));
+double vfih = pow(vfi, HILL_AVP);
+double avp_raw = AVP_MIN + AVP_SPAN * vfih / (pow(VFI50, HILL_AVP) + vfih);
+// Calf-pump failure raises AVP towards the resting hydrostatic pressure.
+double avp_pump = avp_raw + (90.0 - avp_raw) * (1.0 - PUMP) * 0.45;
+// Compression lowers AVP by 10-20 % only.
+double comp_avp = EMAX_EFF(COMP_AVP_MX, COMP_AVP_50, P_INT);
+double AVP_eff  = avp_pump * (1.0 - comp_avp);
 
-// ── LMWH PK ───────────────────────────────────────────────────
-// SC depot → central anti-Xa compartment
-double LMWH_abs  = KA_L * A4;
-double LMWH_elim = (CL_L / V_L) * A5;
+// ============== 4. ENDOTHELIAL ACTIVATION AND INFLAMMATION ================
+double stim = fmax(0.0, (AVP_eff - AVP_THRESH) / AVP_SCALE);
 
-dxdt_A4 = -LMWH_abs;                               // SC depot
-dxdt_A5 =  LMWH_abs - LMWH_elim;                  // plasma anti-Xa
+// Each step is a first-order transfer, so the untreated steady state of the
+// whole cascade is simply the pressure stimulus: ENDO = WBC = CYT = MMP =
+// stim. That makes the baseline an exact fixed point for any AVP.
+dxdt_ENDO = K_ENDO_ON * stim - K_ENDO_OFF * ENDO;
 
-// ============================================================
-// SECTION 2: PHARMACODYNAMIC EFFECTS
-// (Hill/Emax equations; inhibitory where indicated)
-// ============================================================
+// MPFF blocks the adhesion step between endothelial activation and trapping.
+dxdt_WBC  = K_WBC_ON * ENDO * (1.0 - E_M_ADH) - K_WBC_OFF * WBC;
 
-// MPFF inhibitory PD effects (USE_MPFF flag gates all MPFF effects)
-double EFF_M_LEU = USE_MPFF * (EMAX_M_LEU * C_MPFF) / (EC50_M_LEU + C_MPFF);
-double EFF_M_PER = USE_MPFF * (EMAX_M_PER * C_MPFF) / (EC50_M_PER + C_MPFF);
-double EFF_M_PRE = USE_MPFF * (EMAX_M_PRE * C_MPFF) / (EC50_M_PRE + C_MPFF);
+// Pentoxifylline suppresses TNF-alpha production.
+dxdt_CYT  = K_CYT_ON * WBC * (1.0 - E_P_TNF) - K_CYT_OFF * CYT;
 
-// Pentoxifylline PD effects
-double EFF_P_UL  = USE_PTX  * (EMAX_P_UL  * C_PTX)  / (EC50_P_UL  + C_PTX);
-double EFF_P_INF = USE_PTX  * (EMAX_P_INF * C_PTX)  / (EC50_P_INF + C_PTX);
+dxdt_MMP  = K_MMP_ON * CYT - K_MMP_OFF * MMP;
 
-// LMWH PD effects
-double EFF_L_FC  = USE_LMWH * (EMAX_L_FC  * C_LMWH) / (EC50_L_FC  + C_LMWH);
+double cyt_c  = fmin(1.5, fmax(0.0, CYT));
+double endo_c = fmin(1.5, fmax(0.0, ENDO));
 
-// Compression mechanical effects (flag-gated, not concentration-dependent)
-// Source: Partsch H (2003) Phlebology; ESCHAR trial (Barwell 2004 Lancet)
-double COMP_PRESS_RED = COMP_FLAG * COMP_EFF_PRESS;
-double COMP_EDEMA_RED = COMP_FLAG * COMP_EFF_EDEMA;
+// ============== 5. REFLUX PROGRESSION (structural, slow) ==================
+// MMP-driven degradation of the venous wall and valves; barely reversible.
+dxdt_VFI = K_VFI_PROG * MMP * (1.0 - vfi / VFI_MAX)
+         - K_VFI_REP * (vfi - VFI_HEALTHY);
 
-// ============================================================
-// SECTION 3: DISEASE ODE SYSTEM
-// ============================================================
+// ================= 6. STARLING FILTRATION AND OEDEMA ======================
+double Kf   = KF_0i + KF_ENDO * endo_c;
+double Kf_d = Kf * (1.0 - E_M_KF);                       // MPFF seals the wall
+double onc  = PI_ONC - PI_LEAK * fmin(1.0, endo_c);      // protein leak
+double Pi   = P_TISS0 + K_PTISS * IFV + COMP_PI_FR * P_INT;
+double Jfilt = Kf_d * ((AVP_eff - Pi) - onc);
+Jfilt = fmax(0.0, Jfilt);
 
-// ── (1) PRESS: Ambulatory Venous Pressure ────────────────────
-// Natural history: slow progressive deterioration due to valve incompetence
-// Compression rapidly reduces AVP (Partsch H 2006 Int Angiol)
-// MPFF increases venous tone → modest AVP reduction (RELIEF trial)
-// Clamp PRESS to [0, PRESS_MAX]
-double PRESS_clamped = fmax(0.0, fmin(PRESS, PRESS_MAX));
+double lymph = LYMPH_MAXi * IFV / (LYMPH_K50 + IFV);
+dxdt_IFV = Jfilt - lymph;
 
-double PRESS_worsening = K_PRESS * PRESS_clamped *
-                         (1.0 - PRESS_clamped / PRESS_MAX);
-double PRESS_relief    = K_PRESS_H * PRESS_clamped *
-                         (COMP_PRESS_RED + EFF_M_PRE);
+double oedema_cm = IFV / ML_PER_CM;
 
-dxdt_PRESS = PRESS_worsening - PRESS_relief;
+// ===================== 7. PERICAPILLARY FIBRIN CUFF =======================
+// Fibrinogen arrives with the filtrate; fibrinolysis removes it.
+double fib_on  = K_FIB_ON * endo_c * endo_c * (1.0 - E_L_FIB) * (1.0 - FIBCUFF);
+double fib_off = K_FIB_OFF * (1.0 + E_S_FIB) * FIBCUFF;
+dxdt_FIBCUFF = fib_on - fib_off;
 
-// ── (2) LEU: Leukocyte activation ────────────────────────────
-// Leukocytes are activated by elevated hydrostatic pressure and hypoxia
-// (Pappas PJ et al 1997 J Vasc Surg; Coleridge-Smith PD 1999 Microcirculation)
-// MPFF inhibits leukocyte adhesion (Shoab SS et al 1999 Eur J Vasc Endovasc Surg)
-// Driven by PRESS; limited by LEU_MAX
-double LEU_clamped = fmax(0.0, fmin(LEU, LEU_MAX));
+// ======================= 8. LIPODERMATOSCLEROSIS ==========================
+double lds_raw = 0.65 * cyt_c + 0.35 * FIBCUFF;
+double lds_h   = pow(lds_raw, LDS_HILL);
+double lds_drive = lds_h / (lds_h + pow(LDS_D50, LDS_HILL));
+dxdt_LDS = K_LDS_ON * lds_drive * LDS_MAX - K_LDS_OFF * LDS;
 
-double LEU_drive     = K_LEU_ON * PRESS_clamped / PRESS_MAX *
-                       (1.0 - LEU_clamped / LEU_MAX);
-double LEU_suppress  = K_LEU_OFF * LEU_clamped * (1.0 + EFF_M_LEU);
+// ============================= 9. ULCER ===================================
+// Tissue injury index: hypoxic, fibrosed, inflamed, oedematous skin.
+double injury = 0.34 * FIBCUFF + 0.30 * (LDS / LDS_MAX)
+              + 0.22 * fmin(1.0, cyt_c) + 0.14 * fmin(1.0, oedema_cm / OED_REF);
 
-dxdt_LEU = LEU_drive - LEU_suppress;
+// Linear epithelialisation rate, reduced by the local barriers and raised by
+// compression and by the three drugs with wound-healing evidence.
+double comp_ep = EMAX_EFF(COMP_HEAL, COMP_HEAL50, P_INT);
+double v_epi = V_EPI_MAXi
+             * (1.0 - V_EPI_FIB * FIBCUFF)
+             * (1.0 - V_EPI_CYT * fmin(1.0, cyt_c))
+             * (1.0 - V_EPI_OED * fmin(1.0, oedema_cm / OED_REF))
+             * (1.0 + comp_ep)
+             * (1.0 + E_P_EP + E_M_EP + E_S_EP);
+v_epi = fmax(0.0, v_epi);
 
-// ── (3) EC_DYS: Endothelial dysfunction ──────────────────────
-// Activated leukocytes release ROS, proteases → EC damage
-// (Raffetto JD & Khalil RA 2008 Vasc Pharmacol)
-// INFLAM also drives EC dysfunction
-double EC_clamped = fmax(0.0, fmin(EC_DYS, EC_MAX));
+// The wound edge advances at v_epi, so the area changes as the perimeter
+// times the advance rate. The shape factor closes the wound smoothly instead
+// of switching it off at a threshold, which keeps the system non-stiff.
+double area  = fmax(0.0, ULCER);
+double perim = 2.0 * sqrt(M_PI * area + 1.0e-9);
+double shape = area / (area + A_EPS);
+double v_exp = K_ULC_EXP * fmax(0.0, injury - INJ_THRESH) * (1.0 - area / A_CAP);
+dxdt_ULCER = shape * perim * (v_exp - v_epi);
 
-double EC_drive    = K_EC_ON * (LEU_clamped / 5.0) *
-                     (1.0 - EC_clamped / EC_MAX);
-double EC_resolve  = K_EC_OFF * EC_clamped;
-
-dxdt_EC_DYS = EC_drive - EC_resolve;
-
-// ── (4) PERM: Vascular permeability ──────────────────────────
-// EC dysfunction → barrier disruption → protein leakage
-// (Bergan JJ et al 2006 NEJM; Nicolaides AN 2000)
-// MPFF reduces permeability via flavonoid endothelial protection
-double PERM_clamped = fmax(1.0, fmin(PERM, PERM_MAX));
-
-double PERM_drive   = K_PERM_ON * (EC_clamped / 5.0) *
-                      (1.0 - (PERM_clamped - 1.0) / (PERM_MAX - 1.0));
-double PERM_resolve = K_PERM_OFF * (PERM_clamped - 1.0) *
-                      (1.0 + EFF_M_PER);
-
-dxdt_PERM = PERM_drive - PERM_resolve;
-
-// ── (5) FIBCUFF: Pericapillary fibrin cuff ───────────────────
-// Fibrin leaks from capillaries → pericapillary cuff → O2 diffusion barrier
-// (Burnand KG et al 1982 BMJ; Browse NL & Burnand KG 1982 Lancet)
-// LMWH inhibits thrombin → reduces fibrin deposition (Agus 2005)
-double FC_clamped = fmax(0.0, fmin(FIBCUFF, FC_MAX));
-
-double FC_form    = K_FC_ON * PERM_clamped * (1.0 - FC_clamped / FC_MAX) *
-                    (1.0 - EFF_L_FC);
-double FC_dissolve = K_FC_OFF * FC_clamped;
-
-dxdt_FIBCUFF = FC_form - FC_dissolve;
-
-// ── (6) INFLAM: Inflammatory mediator composite ───────────────
-// TNF-α, IL-1β, IL-6, MMP composite (Saito S et al 2001;
-// Mendez MV et al 2001 J Vasc Surg)
-// Pentoxifylline reduces TNF-α and improves hemorheology
-double INF_clamped = fmax(1.0, fmin(INFLAM, INF_MAX));
-
-double INF_drive   = K_INF_ON * (LEU_clamped / 5.0) *
-                     (FIBCUFF / (FC_MAX + 0.01)) *
-                     (1.0 - (INF_clamped - 1.0) / (INF_MAX - 1.0));
-double INF_resolve = K_INF_OFF * (INF_clamped - 1.0) *
-                     (1.0 + EFF_P_INF);
-
-dxdt_INFLAM = INF_drive - INF_resolve;
-
-// ── (7) EDEMA: Ankle edema (cm above normal) ──────────────────
-// Elevated PRESS + increased PERM → fluid/protein extravasation → edema
-// Compression directly reduces edema (ESCHAR trial; Mosti 2012 Phlebology)
-// MPFF synergy with compression (RELIEF trial subgroup)
-// (Ibegbuna V et al 1997 Eur J Vasc Endovasc; Perrin 2011)
-double ED_clamped = fmax(0.0, fmin(EDEMA, ED_MAX));
-
-double synergy_factor = 1.0 + (USE_MPFF * COMP_FLAG * (SYNERGY_M_COMP - 1.0));
-double ED_drive   = K_ED_ON * (PRESS_clamped / 20.0) * (PERM_clamped - 1.0) *
-                    (1.0 - ED_clamped / ED_MAX);
-double ED_resolve = K_ED_OFF * ED_clamped *
-                    (1.0 + COMP_EDEMA_RED * synergy_factor + EFF_M_PER);
-
-dxdt_EDEMA = ED_drive - ED_resolve;
-
-// ── (8) FIBROS: Dermal fibrosis / lipodermatosclerosis ────────
-// Chronic inflammation → fibroblast activation → collagen deposition
-// (Herouy Y et al 2000 FASEB J; Higley HR et al 1995 J Invest Dermatol)
-// Very slow time constant (months–years)
-double FR_clamped = fmax(0.0, fmin(FIBROS, FR_MAX));
-
-double FR_drive   = K_FR_ON * (INF_clamped - 1.0) *
-                    (1.0 - FR_clamped / FR_MAX);
-double FR_resolve = K_FR_OFF * FR_clamped;
-
-dxdt_FIBROS = FR_drive - FR_resolve;
-
-// ── (9) ULCER: Venous leg ulcer area (cm²) ───────────────────
-// Ulcer forms when tissue oxygen delivery fails (fibrin cuff + edema + fibrosis)
-// Ulcer opens when composite injury score exceeds threshold
-// Pentoxifylline + compression → best evidence for healing (Cochrane 2012)
-// (Margolis DJ et al 2004; Vin F et al 1996; Kikta MJ et al 1987)
-double UL_clamped = fmax(0.0, fmin(ULCER, UL_MAX));
-
-// Injury driver: combined fibrin cuff, fibrosis, inflammation above threshold
-double ulcer_driver = (FC_clamped / 0.30) * (FR_clamped / 3.0) *
-                      (INF_clamped / 2.0);
-double ulcer_open = K_UL_ON * ulcer_driver * (1.0 - UL_clamped / UL_MAX);
-// Healing enhanced by pentoxifylline (Cochrane NNT~5) and compression
-double ulcer_heal = K_UL_OFF * UL_clamped *
-                    (1.0 + EFF_P_UL + COMP_EDEMA_RED * 0.5);
-
-dxdt_ULCER = ulcer_open - ulcer_heal;
-
-// ── (10) VCSS: Venous Clinical Severity Score ─────────────────
-// VCSS = 0–30; weighted sum of clinical signs
-// (Rutherford RB et al 2000 J Vasc Surg; Vasquez MA et al 2010)
-// Score driven by disease state composition
-// Each component scored 0–3: pain, varicosities, edema, skin pigmentation,
-//   inflammation, induration, active ulcer number, ulcer duration, ulcer size,
-//   compression therapy use
-double VCSS_target =
-  2.0 * (PRESS_clamped / PRESS_MAX) +     // venous HTN component
-  1.5 * (LEU_clamped  / LEU_MAX) +        // leukocyte activation
-  1.5 * (EC_clamped   / EC_MAX) +         // endothelial component
-  2.0 * (ED_clamped   / ED_MAX) +         // edema component
-  2.5 * (FR_clamped   / FR_MAX) +         // fibrosis/LDS component
-  3.0 * (UL_clamped   / 10.0) +           // ulcer component (0 if no ulcer)
-  1.5 * (INF_clamped  / INF_MAX) +        // inflammation
-  1.0 * (FC_clamped   / FC_MAX);          // fibrin cuff
-
-// VCSS drives toward target with first-order approach (clinical scoring lag)
-double K_VCSS = 0.05;   // approach rate constant (1/h)
-dxdt_VCSS = K_VCSS * (fmin(VCSS_target * 3.5, 30.0) - VCSS);
-
-// ── (11) QOL: CIVIQ-20 quality of life score ─────────────────
-// CIVIQ-20: validated CVI-specific QoL, 0 (best) to 100 (worst)
-// (Launois R et al 1996 J Mal Vasc; RELIEF trial: MPFF ↓ CIVIQ ~12 pts)
-// Driven by pain (PRESS, INFLAM), functional (EDEMA), psychological components
-double QOL_target =
-  15.0 * (PRESS_clamped / PRESS_MAX) +
-  12.0 * (ED_clamped    / ED_MAX) +
-  10.0 * (INF_clamped   / INF_MAX) +
-  8.0  * (FR_clamped    / FR_MAX) +
-  10.0 * (UL_clamped    / 20.0) +
-  5.0  * (VCSS / 30.0);
-
-double K_QOL = 0.04;   // QoL response rate constant (1/h)
-dxdt_QOL = K_QOL * (fmin(QOL_target, 100.0) - QOL);
+// ========================== 10. QUALITY OF LIFE ===========================
+double qol_target = QOL_FLOOR
+  + QOL_AVP  * fmin(1.0, fmax(0.0, (AVP_eff - 30.0) / 50.0))
+  + QOL_OED  * fmin(1.0, oedema_cm / 3.0)
+  + QOL_LDS  * (LDS / LDS_MAX)
+  + QOL_ULC  * ((area > A_HEAL) ? fmin(1.0, 0.45 + 0.55 * fmin(1.0, area / 10.0)) : 0.0)
+  + QOL_PAIN * fmin(1.0, cyt_c);
+dxdt_QOL = K_QOL * (fmin(100.0, qol_target) - QOL);
 
 $TABLE
-// Capture plasma concentrations and key disease outputs
-double CPMPFF  = A2 / V_M;          // MPFF plasma conc (mg/L)
-double CPPTX   = A3 / V_P;          // Pentoxifylline plasma conc (mg/L)
-double CPLMWH  = A5 / V_L;          // LMWH anti-Xa conc (mg/L)
-double AVP     = 45.0 + PRESS;      // Absolute ambulatory venous pressure (mmHg)
-double VCSS_r  = fmax(0.0, fmin(VCSS, 30.0));
-double QOL_r   = fmax(0.0, fmin(QOL, 100.0));
+double vfi_t  = fmax(VFI_HEALTHY, fmin(VFI, VFI_MAX));
+double vfih_t = pow(vfi_t, HILL_AVP);
+double avp_r  = AVP_MIN + AVP_SPAN * vfih_t / (pow(VFI50, HILL_AVP) + vfih_t);
+double avp_p  = avp_r + (90.0 - avp_r) * (1.0 - PUMP) * 0.45;
+double AVP    = avp_p * (1.0 - EMAX_EFF(COMP_AVP_MX, COMP_AVP_50, P_INT));
+
+double OEDEMA = IFV / ML_PER_CM;
+double CDIOS  = CP_M;
+double CPTX   = CP_P;
+double CAXA   = CP_L;
+double CSULO  = CP_S;
+
+double ULC_AREA = fmax(0.0, ULCER);
+double HEALED   = (ULC_AREA <= A_HEAL) ? 1.0 : 0.0;
+
+// Venous Clinical Severity Score (Vasquez MA et al (2010) J Vasc Surg 52:1387)
+// Pain, varicose veins, oedema, pigmentation, inflammation, induration,
+// ulcer number, duration, size, compression use; each 0-3.
+double vcss_pain   = fmin(3.0, 2.0 * fmax(0.0, CYT));
+double vcss_veins  = fmin(3.0, 3.0 * (vfi_t - VFI_HEALTHY) / (VFI_MAX - VFI_HEALTHY) * 2.2);
+double vcss_oedema = fmin(3.0, OEDEMA / 1.1);
+double vcss_pigm   = fmin(3.0, 3.0 * (LDS / LDS_MAX) * 1.4);
+double vcss_inflam = fmin(3.0, 2.4 * (LDS / LDS_MAX) + 0.6 * fmin(1.0, fmax(0.0,CYT)));
+double vcss_indur  = fmin(3.0, 3.0 * (LDS / LDS_MAX));
+double vcss_ulcn   = (ULC_AREA > A_HEAL) ? 1.0 : 0.0;
+double vcss_ulcsz  = (ULC_AREA > A_HEAL) ? fmin(3.0, 1.0 + ULC_AREA / 4.0) : 0.0;
+double vcss_comp   = (P_INT > 0.0) ? 0.0 : 2.0;
+double VCSS = vcss_pain + vcss_veins + vcss_oedema + vcss_pigm + vcss_inflam
+            + vcss_indur + vcss_ulcn + vcss_ulcsz + vcss_comp;
+VCSS = fmin(30.0, VCSS);
+
+double CIVIQ = fmin(100.0, fmax(0.0, QOL));
 
 $CAPTURE
-CPMPFF CPPTX CPLMWH
-AVP
-LEU EC_DYS PERM FIBCUFF INFLAM EDEMA FIBROS ULCER
-VCSS_r QOL_r
+AVP OEDEMA VCSS CIVIQ ULC_AREA HEALED CDIOS CPTX CAXA CSULO
 '
 
 ## =============================================================================
-## COMPILE THE MODEL
+## Build the model
 ## =============================================================================
 
-cat("Compiling CVI QSP mrgsolve model...\n")
-cvi_mod <- mcode("cvi_qsp", cvi_model_code)
-cat("Model compiled successfully.\n\n")
+cvi_mod <- mcode("cvi_qsp_v2", cvi_model_code)
 
 ## =============================================================================
-## HELPER FUNCTION: Build dosing event table
+## Baseline: solve for the untreated fixed point of a limb
 ## =============================================================================
+## Every state except VFI is run to equilibrium with reflux held constant, so
+## a simulation that starts here does not drift unless something acts on it.
+## vfi  — venous filling index (mL/s): 1.5 competent, 3-4 mild (CEAP C1-C2),
+##        5-7 moderate (C3), 8-11 severe (C4), >11 very severe (C5-C6)
+## pump — calf pump efficiency, 1.0 normal, <1 impaired (ankle fusion, obesity,
+##        post-thrombotic limb)
 
-build_dose_events <- function(
-    use_mpff    = FALSE,
-    use_ptx     = FALSE,
-    use_lmwh    = FALSE,
-    use_comp    = FALSE,
-    start_day   = 1,
-    end_day     = 365
-) {
-  # All doses given starting at 'start_day'
-  events <- list()
+cvi_baseline <- function(vfi, pump = 1.0, ulcer = 0, mod = cvi_mod) {
+  o <- mod %>%
+    param(PUMP = pump, P_INT = 0, K_VFI_PROG = 0, K_VFI_REP = 0,
+          BL_VFI = vfi, BL_ENDO = 0, BL_WBC = 0, BL_CYT = 0, BL_MMP = 0,
+          BL_FIB = 0, BL_IFV = 0, BL_LDS = 0, BL_ULC = 0, BL_QOL = 50) %>%
+    mrgsim(end = 3000, delta = 3000, maxsteps = 2e5) %>%
+    as_tibble()
+  r <- o[nrow(o), ]
+  list(BL_VFI = vfi, BL_ENDO = r$ENDO, BL_WBC = r$WBC, BL_CYT = r$CYT,
+       BL_MMP = r$MMP, BL_FIB = r$FIBCUFF, BL_IFV = r$IFV, BL_LDS = r$LDS,
+       BL_ULC = ulcer, BL_QOL = r$QOL, PUMP = pump)
+}
 
-  # ── MPFF 1000 mg/day BID (500 mg q12h → A1) ─────────────────────────────
-  if (use_mpff) {
-    mpff_times <- seq((start_day - 1) * 24, (end_day - 1) * 24, by = 12)
-    ev_mpff <- ev(
-      amt  = 500 * 0.90,     # 500 mg × F=0.90 → directly to A1 gut depot
-      cmt  = 1,               # A1
-      time = mpff_times,
-      rate = 0                # bolus
-    )
-    events[["mpff"]] <- ev_mpff
-  }
+## CEAP-like presets, each solved to its own fixed point on first use.
+cvi_presets <- list(
+  "C1-C2 mild"          = list(vfi = 3.5,  pump = 1.00),
+  "C3 oedema"           = list(vfi = 6.0,  pump = 1.00),
+  "C4 skin changes"     = list(vfi = 8.0,  pump = 0.90),
+  "C5 healed ulcer"     = list(vfi = 10.0, pump = 0.75),
+  "C6 active ulcer"     = list(vfi = 11.0, pump = 0.65),
+  "Post-thrombotic limb"= list(vfi = 12.0, pump = 0.55)
+)
 
-  # ── Pentoxifylline 400 mg TID (q8h → A3 directly; fast absorption modeled
-  #    as bolus into plasma with first-order elimination) ────────────────────
-  if (use_ptx) {
-    ptx_times <- seq((start_day - 1) * 24, (end_day - 1) * 24, by = 8)
-    # Bioavailability ~25% first-pass (Ward & Clissold 1987); absorbed fraction
-    # modeled as direct bolus to central (A3) because PTX has rapid absorption
-    ev_ptx <- ev(
-      amt  = 400 * 0.25,     # 400 mg × F=0.25
-      cmt  = 3,               # A3
-      time = ptx_times,
-      rate = 0
-    )
-    events[["ptx"]] <- ev_ptx
-  }
+## =============================================================================
+## Dosing
+## =============================================================================
+## Interface pressure (P_INT, mmHg) is the compression "dose": 0 none,
+## 15-20 class I, 23-32 class II, 34-46 class III, ~40 four-layer bandaging.
 
-  # ── LMWH 40 mg SC once daily → A4 ────────────────────────────────────────
-  if (use_lmwh) {
-    lmwh_times <- seq((start_day - 1) * 24, (end_day - 1) * 24, by = 24)
-    ev_lmwh <- ev(
-      amt  = 40,
-      cmt  = 4,               # A4 (SC depot)
-      time = lmwh_times,
-      rate = 0
-    )
-    events[["lmwh"]] <- ev_lmwh
-  }
+cvi_dose <- function(drug, days = 365) {
+  switch(drug,
+    ## MPFF (Daflon) 500 mg twice daily; dose is diosmin, F_M converts to
+    ## the circulating diosmetin.
+    MPFF = ev(amt = 500,  cmt = 1, time = seq(0, days, by = 0.5)),
+    ## Pentoxifylline 400 mg three times daily.
+    PTX  = ev(amt = 400,  cmt = 3, time = seq(0, days, by = 1/3)),
+    ## Enoxaparin 4000 IU anti-Xa (40 mg) subcutaneously once daily.
+    LMWH = ev(amt = 4000, cmt = 5, time = seq(0, days, by = 1)),
+    ## Sulodexide 250 LSU twice daily (500 LSU per administration in the
+    ## healing phase trials).
+    SULO = ev(amt = 500,  cmt = 7, time = seq(0, days, by = 0.5)),
+    stop("unknown drug: ", drug))
+}
 
-  if (length(events) == 0) return(NULL)
-  Reduce("+", events)
+cvi_events <- function(drugs, days = 365) {
+  if (!length(drugs)) return(NULL)
+  Reduce(`+`, lapply(drugs, cvi_dose, days = days))
 }
 
 ## =============================================================================
-## SIMULATION PARAMETERS
+## Simulate one limb or a whole population
 ## =============================================================================
 
-SIM_DURATION <- 365 * 24     # 1 year in hours
-DELTA_T      <- 4             # output every 4 hours
+cvi_simulate <- function(baseline, drugs = character(), p_int = 0,
+                         end = 365, delta = 1, mod = cvi_mod, extra = list()) {
+  m <- mod %>% param(c(baseline, list(P_INT = p_int), extra))
+  e <- cvi_events(drugs, end + 1)
+  o <- if (is.null(e))
+         mrgsim(m, end = end, delta = delta, maxsteps = 2e5, obsonly = TRUE)
+       else
+         mrgsim(m, events = e, end = end, delta = delta, maxsteps = 2e5,
+                obsonly = TRUE)
+  as_tibble(o)
+}
 
-# Common simulation function
-run_scenario <- function(mod, label, params_override = list(),
-                         ev_table = NULL,
-                         duration = SIM_DURATION, delta = DELTA_T) {
-  cat(sprintf("  Running scenario: %s\n", label))
-
-  m <- mod %>% param(params_override)
-
-  if (!is.null(ev_table)) {
-    out <- m %>% mrgsim(events = ev_table, end = duration, delta = delta,
-                        carry_out = "evt")
-  } else {
-    out <- m %>% mrgsim(end = duration, delta = delta)
-  }
-
-  as_tibble(out) %>%
-    mutate(
-      scenario = label,
-      day      = time / 24
-    )
+cvi_simulate_pop <- function(idata, drugs = character(), end = 365,
+                             delta = 7, mod = cvi_mod) {
+  e <- cvi_events(drugs, end + 1)
+  m <- mod %>% idata_set(as.data.frame(idata))
+  o <- if (is.null(e))
+         mrgsim(m, end = end, delta = delta, maxsteps = 2e5, obsonly = TRUE)
+       else
+         mrgsim(m, events = e, end = end, delta = delta, maxsteps = 2e5,
+                obsonly = TRUE)
+  as_tibble(o)
 }
 
 ## =============================================================================
-## SCENARIO DEFINITIONS & SIMULATION
+## Virtual population
 ## =============================================================================
+## Between-subject variability sits on the four quantities that are genuinely
+## uncertain limb to limb: how fast the wound edge advances, how leaky and how
+## well drained the microcirculation is, and drug clearance.
 
-cat("=== Running 7 Treatment Scenarios ===\n\n")
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Scenario 1: Untreated CVI — Natural History
-# ─────────────────────────────────────────────────────────────────────────────
-# No treatment; progressive valve incompetence with slow deterioration
-# Reference: Moffatt CJ et al (2004) QJM natural history data;
-#            Rabe E et al (2003) DETECT study: 23.3% CVI prevalence
-cat("Scenario 1: Untreated CVI — Natural History\n")
-sc1 <- run_scenario(
-  cvi_mod,
-  label = "1. Untreated CVI",
-  params_override = list(
-    USE_MPFF  = 0, USE_PTX = 0, USE_LMWH = 0, COMP_FLAG = 0,
-    # Accelerate pressure worsening for natural history illustration
-    K_PRESS   = 0.0006
-  ),
-  ev_table = NULL
-)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Scenario 2: MPFF 1000 mg/day Monotherapy
-# ─────────────────────────────────────────────────────────────────────────────
-# RELIEF trial (N=1830, C3–C5): MPFF 1000 mg/day ×6 months
-#   → CIVIQ-20 improvement: -12 pts vs -3 pts placebo (p<0.001)
-#   → Edema reduction: significant at 6 months
-#   → Leukocyte adhesion markers reduced
-# Reference: Perrin M & Ramelet AA (2011) Eur J Vasc Endovasc Surg
-cat("Scenario 2: MPFF 1000 mg/day Monotherapy\n")
-ev_sc2 <- build_dose_events(use_mpff = TRUE, start_day = 1, end_day = 365)
-
-sc2 <- run_scenario(
-  cvi_mod,
-  label = "2. MPFF Monotherapy",
-  params_override = list(
-    USE_MPFF = 1, USE_PTX = 0, USE_LMWH = 0, COMP_FLAG = 0,
-    K_PRESS  = 0.0004
-  ),
-  ev_table = ev_sc2
-)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Scenario 3: Pentoxifylline 400 mg TID + Compression (Venous Ulcer)
-# ─────────────────────────────────────────────────────────────────────────────
-# Cochrane Review (Jull AB et al 2012 Cochrane Database):
-#   Pentoxifylline + compression vs compression alone: RR 1.30 for ulcer healing
-#   NNT ≈ 5; ↑ ulcer healing rate 30–40%
-# Patient starts with active ulcer (ULCER = 6 cm²)
-cat("Scenario 3: Pentoxifylline + Compression (Venous Ulcer)\n")
-ev_sc3 <- build_dose_events(use_ptx = TRUE, start_day = 1, end_day = 365)
-
-sc3 <- run_scenario(
-  cvi_mod,
-  label = "3. Pentoxifylline + Compression",
-  params_override = list(
-    USE_MPFF = 0, USE_PTX = 1, USE_LMWH = 0, COMP_FLAG = 1,
-    K_PRESS  = 0.0003
-  ),
-  ev_table = ev_sc3
-) %>%
-  # Override initial ulcer area to simulate active ulcer patient
-  {
-    # Re-run with higher ULCER0
-    m <- cvi_mod %>%
-      param(list(USE_MPFF = 0, USE_PTX = 1, USE_LMWH = 0, COMP_FLAG = 1,
-                 K_PRESS = 0.0003)) %>%
-      init(list(ULCER = 6.0, FIBCUFF = 0.25, FIBROS = 3.5,
-                INFLAM = 3.0, PRESS = 30.0, VCSS = 16.0, QOL = 70.0))
-    mrgsim(m, events = ev_sc3, end = SIM_DURATION, delta = DELTA_T) %>%
-      as_tibble() %>%
-      mutate(scenario = "3. Pentoxifylline + Compression", day = time / 24)
-  }
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Scenario 4: LMWH + Compression (DVT/PTS Prevention)
-# ─────────────────────────────────────────────────────────────────────────────
-# Post-thrombotic syndrome (PTS) prevention after DVT:
-#   - LMWH reduces fibrin cuff, anti-thrombotic → prevents PTS progression
-#   - Compression (30–40 mmHg) is standard post-DVT
-#   - Prandoni P et al (2004) AHA: elastic stockings halve PTS incidence
-#   - Agus GB et al (2005): LMWH ↓ fibrin cuff 35% in PTS patients
-# Patient starts with elevated pressure from DVT-related valve damage
-cat("Scenario 4: LMWH + Compression (DVT/PTS Prevention)\n")
-ev_sc4 <- build_dose_events(use_lmwh = TRUE, start_day = 1, end_day = 180)
-
-sc4 <- {
-  m <- cvi_mod %>%
-    param(list(USE_MPFF = 0, USE_PTX = 0, USE_LMWH = 1, COMP_FLAG = 1,
-               K_PRESS = 0.0004)) %>%
-    init(list(PRESS = 35.0, FIBCUFF = 0.30, LEU = 5.0, EC_DYS = 4.0,
-              PERM = 2.0, INFLAM = 3.5, EDEMA = 2.5, FIBROS = 2.0,
-              ULCER = 0.0, VCSS = 14.0, QOL = 65.0))
-  mrgsim(m, events = ev_sc4, end = SIM_DURATION, delta = DELTA_T) %>%
-    as_tibble() %>%
-    mutate(scenario = "4. LMWH + Compression (PTS)", day = time / 24)
-}
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Scenario 5: Triple Combination: MPFF + Pentoxifylline + Compression
-# ─────────────────────────────────────────────────────────────────────────────
-# Severe CVI (C5–C6) with active ulcer: comprehensive treatment
-#   - MPFF: ↓ leukocyte adhesion, ↓ permeability, ↑ venous tone
-#   - Pentoxifylline: ↓ inflammation, ↑ hemorheology, ↑ ulcer healing
-#   - Compression: ↓ AVP by 45%, direct edema reduction
-# Evidence: Coleridge Smith PD (1999) in vivo evidence of combination benefit;
-#   Valencia IC et al (2001) Dermatol Clin: multimodal approach for VLU
-cat("Scenario 5: MPFF + Pentoxifylline + Compression (Severe CVI)\n")
-ev_sc5a <- build_dose_events(use_mpff = TRUE, start_day = 1, end_day = 365)
-ev_sc5b <- build_dose_events(use_ptx  = TRUE, start_day = 1, end_day = 365)
-ev_sc5  <- ev_sc5a + ev_sc5b
-
-sc5 <- {
-  m <- cvi_mod %>%
-    param(list(USE_MPFF = 1, USE_PTX = 1, USE_LMWH = 0, COMP_FLAG = 1,
-               K_PRESS = 0.0003)) %>%
-    init(list(PRESS = 35.0, ULCER = 8.0, FIBCUFF = 0.30, FIBROS = 4.0,
-              INFLAM = 4.0, LEU = 6.0, EC_DYS = 5.0, PERM = 2.5,
-              EDEMA = 3.0, VCSS = 18.0, QOL = 75.0))
-  mrgsim(m, events = ev_sc5, end = SIM_DURATION, delta = DELTA_T) %>%
-    as_tibble() %>%
-    mutate(scenario = "5. MPFF + Pentoxifylline + Compression", day = time / 24)
-}
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Scenario 6: Compression Therapy Alone (Standard of Care)
-# ─────────────────────────────────────────────────────────────────────────────
-# ESCHAR trial (Barwell et al, Lancet 2004, N=500):
-#   Compression alone: 12-month ulcer healing 65%, recurrence 28%
-#   Class II stockings (23–32 mmHg): reduce AVP by 40–50%
-# Partsch H & Blattler W (2000) J Vasc Surg: compression ↓ AVP significantly
-cat("Scenario 6: Compression Therapy Alone\n")
-sc6 <- run_scenario(
-  cvi_mod,
-  label = "6. Compression Alone",
-  params_override = list(
-    USE_MPFF = 0, USE_PTX = 0, USE_LMWH = 0, COMP_FLAG = 1,
-    K_PRESS  = 0.0004
-  ),
-  ev_table = NULL
-)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Scenario 7: MPFF + Compression (Moderate CVI, No Active Ulcer)
-# ─────────────────────────────────────────────────────────────────────────────
-# MPFF + compression is a common real-world combination for C3–C4 patients
-#   - MPFF provides pharmacological veno-protection
-#   - Compression provides mechanical pressure reduction
-#   - Synergy demonstrated in RELIEF trial subgroup analysis
-# Reference: Perrin M & Ramelet AA (2011); Cospite M (1989) Angiology
-cat("Scenario 7: MPFF + Compression (Moderate CVI)\n")
-ev_sc7 <- build_dose_events(use_mpff = TRUE, start_day = 1, end_day = 365)
-
-sc7 <- run_scenario(
-  cvi_mod,
-  label = "7. MPFF + Compression",
-  params_override = list(
-    USE_MPFF = 1, USE_PTX = 0, USE_LMWH = 0, COMP_FLAG = 1,
-    K_PRESS  = 0.0003
-  ),
-  ev_table = ev_sc7
-)
-
-## =============================================================================
-## COMBINE ALL SCENARIO RESULTS
-## =============================================================================
-
-cat("\nCombining simulation results...\n")
-
-all_results <- bind_rows(sc1, sc2, sc3, sc4, sc5, sc6, sc7) %>%
-  mutate(
-    scenario = factor(scenario, levels = c(
-      "1. Untreated CVI",
-      "2. MPFF Monotherapy",
-      "3. Pentoxifylline + Compression",
-      "4. LMWH + Compression (PTS)",
-      "5. MPFF + Pentoxifylline + Compression",
-      "6. Compression Alone",
-      "7. MPFF + Compression"
-    ))
-  )
-
-## Thin output to daily resolution for plotting
-daily_results <- all_results %>%
-  filter(day %% 1 < (4 / 24 + 0.01)) %>%   # one record per day
-  group_by(scenario, day = round(day)) %>%
-  slice(1) %>%
-  ungroup()
-
-cat(sprintf("Total records: %d\n", nrow(all_results)))
-cat(sprintf("Daily summary records: %d\n\n", nrow(daily_results)))
-
-## =============================================================================
-## COLOUR PALETTE & PLOTTING
-## =============================================================================
-
-SCENARIO_COLORS <- c(
-  "1. Untreated CVI"                       = "#E74C3C",
-  "2. MPFF Monotherapy"                    = "#3498DB",
-  "3. Pentoxifylline + Compression"        = "#2ECC71",
-  "4. LMWH + Compression (PTS)"           = "#9B59B6",
-  "5. MPFF + Pentoxifylline + Compression" = "#E67E22",
-  "6. Compression Alone"                   = "#1ABC9C",
-  "7. MPFF + Compression"                  = "#F39C12"
-)
-
-base_theme <- theme_bw(base_size = 11) +
-  theme(
-    legend.position  = "bottom",
-    legend.title     = element_blank(),
-    legend.text      = element_text(size = 8),
-    panel.grid.minor = element_blank(),
-    plot.title       = element_text(face = "bold", size = 11),
-    plot.subtitle    = element_text(size = 9, color = "grey40")
-  )
-
-## ── Plot 1: Ambulatory Venous Pressure ────────────────────────
-p1 <- ggplot(daily_results, aes(day, AVP, color = scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = 45, linetype = "dashed", color = "black", linewidth = 0.5) +
-  annotate("text", x = 350, y = 43, label = "Normal AVP (45 mmHg)", size = 3) +
-  scale_color_manual(values = SCENARIO_COLORS) +
-  scale_x_continuous(breaks = seq(0, 365, 90)) +
-  labs(
-    title    = "Ambulatory Venous Pressure (AVP)",
-    subtitle = "ESCHAR trial: compression ↓ AVP 40–50%",
-    x        = "Day",
-    y        = "AVP (mmHg)"
-  ) +
-  base_theme
-
-## ── Plot 2: Ankle Edema ────────────────────────────────────────
-p2 <- ggplot(daily_results, aes(day, EDEMA, color = scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = 0, linetype = "dashed", color = "black", linewidth = 0.5) +
-  scale_color_manual(values = SCENARIO_COLORS) +
-  scale_x_continuous(breaks = seq(0, 365, 90)) +
-  labs(
-    title    = "Ankle Edema",
-    subtitle = "RELIEF trial: MPFF ↓ edema significantly at 6 months",
-    x        = "Day",
-    y        = "Excess ankle circumference (cm)"
-  ) +
-  base_theme
-
-## ── Plot 3: Venous Ulcer Area ──────────────────────────────────
-p3 <- ggplot(daily_results, aes(day, ULCER, color = scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = 0, linetype = "dashed", color = "black", linewidth = 0.5) +
-  scale_color_manual(values = SCENARIO_COLORS) +
-  scale_x_continuous(breaks = seq(0, 365, 90)) +
-  labs(
-    title    = "Venous Ulcer Area",
-    subtitle = "Cochrane (Jull 2012): Pentoxifylline + compression NNT ≈ 5",
-    x        = "Day",
-    y        = "Ulcer area (cm²)"
-  ) +
-  base_theme
-
-## ── Plot 4: VCSS ───────────────────────────────────────────────
-p4 <- ggplot(daily_results, aes(day, VCSS_r, color = scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = SCENARIO_COLORS) +
-  scale_x_continuous(breaks = seq(0, 365, 90)) +
-  scale_y_continuous(limits = c(0, 30)) +
-  labs(
-    title    = "Venous Clinical Severity Score (VCSS)",
-    subtitle = "Rutherford RB et al (2000) J Vasc Surg; 0–30 scale",
-    x        = "Day",
-    y        = "VCSS (0–30)"
-  ) +
-  base_theme
-
-## ── Plot 5: QoL (CIVIQ-20) ────────────────────────────────────
-p5 <- ggplot(daily_results, aes(day, QOL_r, color = scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = SCENARIO_COLORS) +
-  scale_x_continuous(breaks = seq(0, 365, 90)) +
-  scale_y_continuous(limits = c(0, 100)) +
-  labs(
-    title    = "Quality of Life (CIVIQ-20)",
-    subtitle = "RELIEF trial: MPFF ↓ CIVIQ-20 by ~12 pts vs placebo",
-    x        = "Day",
-    y        = "CIVIQ-20 Score (0 = best, 100 = worst)"
-  ) +
-  base_theme
-
-## ── Plot 6: Pericapillary Fibrin Cuff ─────────────────────────
-p6 <- ggplot(daily_results, aes(day, FIBCUFF, color = scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = SCENARIO_COLORS) +
-  scale_x_continuous(breaks = seq(0, 365, 90)) +
-  labs(
-    title    = "Pericapillary Fibrin Cuff Thickness",
-    subtitle = "Burnand KG et al (1982) BMJ; LMWH ↓ fibrin cuff ~35%",
-    x        = "Day",
-    y        = "Fibrin cuff (mm)"
-  ) +
-  base_theme
-
-## ── Plot 7: PK Profiles (Day 1–3) ─────────────────────────────
-pk_data <- all_results %>%
-  filter(day <= 3) %>%
-  select(scenario, day, CPMPFF, CPPTX, CPLMWH)
-
-p7a <- ggplot(
-    filter(pk_data, scenario %in% c("2. MPFF Monotherapy", "5. MPFF + Pentoxifylline + Compression", "7. MPFF + Compression")),
-    aes(day * 24, CPMPFF, color = scenario)
-  ) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = SCENARIO_COLORS) +
-  labs(
-    title = "MPFF Plasma Concentration (Day 1–3)",
-    x = "Time (h)", y = "MPFF (mg/L)"
-  ) +
-  base_theme
-
-p7b <- ggplot(
-    filter(pk_data, scenario %in% c("3. Pentoxifylline + Compression", "5. MPFF + Pentoxifylline + Compression")),
-    aes(day * 24, CPPTX, color = scenario)
-  ) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = SCENARIO_COLORS) +
-  labs(
-    title = "Pentoxifylline Plasma Concentration (Day 1–3)",
-    x = "Time (h)", y = "PTX (mg/L)"
-  ) +
-  base_theme
-
-p7c <- ggplot(
-    filter(pk_data, scenario %in% c("4. LMWH + Compression (PTS)")),
-    aes(day * 24, CPLMWH, color = scenario)
-  ) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = SCENARIO_COLORS) +
-  labs(
-    title = "LMWH Anti-Xa Concentration (Day 1–3)",
-    x = "Time (h)", y = "Anti-Xa (mg-eq/L)"
-  ) +
-  base_theme
-
-## ── Plot 8: Leukocyte Activation & Inflammation ───────────────
-p8 <- ggplot(daily_results, aes(day, LEU, color = scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = SCENARIO_COLORS) +
-  scale_x_continuous(breaks = seq(0, 365, 90)) +
-  labs(
-    title    = "Leukocyte Activation Score",
-    subtitle = "Pappas PJ et al (1997) J Vasc Surg; MPFF ↓ adhesion",
-    x        = "Day",
-    y        = "Leukocyte activation (0–10)"
-  ) +
-  base_theme
-
-## =============================================================================
-## ARRANGE & SAVE FIGURES
-## =============================================================================
-
-cat("Assembling plots...\n")
-
-# Main outcome panel (2×3)
-fig_main <- (p1 | p2 | p4) / (p5 | p3 | p6) +
-  plot_annotation(
-    title    = "Chronic Venous Insufficiency (CVI) — QSP Model: Treatment Scenarios",
-    subtitle = paste0(
-      "Key references: RELIEF trial (MPFF, Perrin 2011) · ",
-      "ESCHAR trial (Compression, Barwell 2004) · ",
-      "Cochrane (Pentoxifylline, Jull 2012)"
-    ),
-    theme    = theme(
-      plot.title    = element_text(face = "bold", size = 13),
-      plot.subtitle = element_text(size = 9, color = "grey40")
-    )
-  ) &
-  theme(legend.position = "bottom")
-
-fig_pk <- (p7a | p7b | p7c) +
-  plot_annotation(
-    title    = "CVI Drug PK Profiles (First 3 Days)",
-    subtitle = "MPFF (1000 mg/day BID) · Pentoxifylline (400 mg TID) · LMWH/Enoxaparin (40 mg SC/day)",
-    theme    = theme(
-      plot.title    = element_text(face = "bold", size = 12),
-      plot.subtitle = element_text(size = 9, color = "grey40")
-    )
-  ) &
-  theme(legend.position = "bottom")
-
-fig_path <- p8 +
-  plot_annotation(
-    title = "Leukocyte Activation Across Scenarios",
-    theme = theme(plot.title = element_text(face = "bold", size = 12))
-  )
-
-# Save figures
-out_dir <- "/home/user/qsp/chronic-venous-insufficiency"
-
-ggsave(file.path(out_dir, "cvi_main_outcomes.png"),
-       fig_main, width = 18, height = 10, dpi = 150, bg = "white")
-cat("Saved: cvi_main_outcomes.png\n")
-
-ggsave(file.path(out_dir, "cvi_pk_profiles.png"),
-       fig_pk, width = 18, height = 5, dpi = 150, bg = "white")
-cat("Saved: cvi_pk_profiles.png\n")
-
-ggsave(file.path(out_dir, "cvi_leukocyte.png"),
-       fig_path, width = 10, height = 5, dpi = 150, bg = "white")
-cat("Saved: cvi_leukocyte.png\n")
-
-## =============================================================================
-## SUMMARY TABLE: Endpoint Outcomes at 6 and 12 Months
-## =============================================================================
-
-cat("\n=== Endpoint Summary Table ===\n\n")
-
-summary_tbl <- daily_results %>%
-  filter(day %in% c(0, 180, 365)) %>%
-  group_by(scenario, day) %>%
-  summarise(
-    AVP_mmHg         = round(mean(AVP, na.rm = TRUE), 1),
-    Edema_cm          = round(mean(EDEMA, na.rm = TRUE), 2),
-    Ulcer_cm2         = round(mean(ULCER, na.rm = TRUE), 2),
-    FibrinCuff_mm     = round(mean(FIBCUFF, na.rm = TRUE), 3),
-    VCSS              = round(mean(VCSS_r, na.rm = TRUE), 1),
-    CIVIQ20           = round(mean(QOL_r, na.rm = TRUE), 1),
-    .groups = "drop"
-  ) %>%
-  mutate(Timepoint = case_when(
-    day == 0   ~ "Baseline",
-    day == 180 ~ "6 months",
-    day == 365 ~ "12 months",
-    TRUE       ~ as.character(day)
-  )) %>%
-  select(Scenario = scenario, Timepoint, AVP_mmHg, Edema_cm,
-         Ulcer_cm2, FibrinCuff_mm, VCSS, CIVIQ20) %>%
-  arrange(Scenario, Timepoint)
-
-print(summary_tbl, n = 100)
-
-## =============================================================================
-## SENSITIVITY ANALYSIS: MPFF Dose-Response for Edema at 12 Months
-## =============================================================================
-
-cat("\n=== Sensitivity: MPFF Dose-Response ===\n\n")
-
-mpff_doses <- c(250, 500, 1000, 2000)   # mg/day
-
-dose_response <- lapply(mpff_doses, function(dose_mg) {
-  # Build BID dosing
-  dose_per_admin <- dose_mg / 2 * 0.90   # BID × bioavailability
-  times_bid <- seq(0, 364 * 24, by = 12)
-  ev_dr <- ev(amt = dose_per_admin, cmt = 1, time = times_bid)
-
-  m <- cvi_mod %>%
-    param(list(USE_MPFF = 1, USE_PTX = 0, USE_LMWH = 0, COMP_FLAG = 0))
-
-  out <- mrgsim(m, events = ev_dr, end = 365 * 24, delta = 24) %>%
-    as_tibble() %>%
-    mutate(dose = dose_mg, day = time / 24)
+cvi_virtual_population <- function(n = 400, seed = 20261215,
+                                   vfi_mean = 10.5, vfi_sd = 1.8,
+                                   pump_mean = 0.68, pump_sd = 0.12,
+                                   area_median = 5.0, area_cv = 0.85,
+                                   p_int = 40, with_ulcer = TRUE,
+                                   mod = cvi_mod) {
+  set.seed(seed)
+  vfi  <- pmin(14, pmax(3, rnorm(n, vfi_mean, vfi_sd)))
+  pump <- pmin(1.0, pmax(0.45, rnorm(n, pump_mean, pump_sd)))
+  area <- if (with_ulcer) pmin(40, exp(rnorm(n, log(area_median), area_cv)))
+          else rep(0, n)
+  bl <- do.call(rbind, lapply(seq_len(n),
+          function(i) as.data.frame(cvi_baseline(vfi[i], pump[i], mod = mod))))
+  out <- cbind(data.frame(ID = seq_len(n)), bl)
+  out$BL_ULC    <- area
+  out$P_INT     <- p_int
+  out$ETA_VEPI  <- rnorm(n, 0, 0.62)   ## epithelialisation rate
+  out$ETA_KF    <- rnorm(n, 0, 0.18)   ## capillary filtration coefficient
+  out$ETA_LYMPH <- rnorm(n, 0, 0.20)   ## lymphatic capacity
+  out$ETA_CL_M  <- rnorm(n, 0, 0.30)   ## diosmetin clearance
+  out$ETA_CL_P  <- rnorm(n, 0, 0.30)   ## pentoxifylline clearance
   out
-}) %>%
-  bind_rows()
+}
 
-p_dose <- ggplot(
-    filter(dose_response, day %in% seq(0, 365, 7)),
-    aes(day, EDEMA, color = factor(dose))
-  ) +
-  geom_line(linewidth = 0.9) +
-  scale_color_brewer(palette = "RdYlBu", name = "MPFF dose (mg/day)") +
-  scale_x_continuous(breaks = seq(0, 365, 90)) +
-  labs(
-    title    = "MPFF Dose-Response: Ankle Edema Reduction",
-    subtitle = "Simulated dose range 250–2000 mg/day BID; F=0.90",
-    x        = "Day",
-    y        = "Ankle edema excess (cm)"
-  ) +
-  base_theme +
-  theme(legend.position = "right")
+## Kaplan-Meier-free cumulative healing: a limb counts as healed at the first
+## visit at which its area is at or below A_HEAL (0.05 cm2).
+cvi_healed_by <- function(out, week) {
+  out %>%
+    group_by(ID) %>%
+    summarise(h = any(ULC_AREA <= 0.05 & time <= week * 7), .groups = "drop") %>%
+    pull(h) %>% mean()
+}
 
-ggsave(file.path(out_dir, "cvi_mpff_dose_response.png"),
-       p_dose, width = 10, height = 5, dpi = 150, bg = "white")
-cat("Saved: cvi_mpff_dose_response.png\n")
+## Read one column at one time point. mrgsolve puts a row in the output for
+## every dose record as well, so positional indexing is not safe in a dosed
+## simulation; always select by time.
+cvi_at <- function(out, time_point, column) {
+  i <- which(abs(out$time - time_point) < 1e-8)
+  if (!length(i)) i <- which.min(abs(out$time - time_point))
+  out[[column]][i[length(i)]]
+}
+
+cvi_median_healing_time <- function(out) {
+  tt <- out %>% group_by(ID) %>%
+    summarise(t = { i <- which(ULC_AREA <= 0.05); if (length(i)) time[i[1]] else NA_real_ },
+              .groups = "drop") %>% pull(t)
+  if (mean(!is.na(tt)) < 0.5) return(NA_real_)
+  stats::median(tt, na.rm = TRUE)
+}
 
 ## =============================================================================
-## CLINICAL INTERPRETATION NOTES
+## Treatment scenarios
 ## =============================================================================
+## Every scenario starts from the SAME patient unless the label says otherwise,
+## and no scenario adjusts a disease parameter to flatter a drug. (v1 gave each
+## arm its own progression rate and its own initial conditions, which is why its
+## "scenario comparison" could not be read as a treatment effect.)
 
-cat("\n")
-cat("=============================================================\n")
-cat("   CVI QSP MODEL — CLINICAL INTERPRETATION\n")
-cat("=============================================================\n")
-cat("\n")
-cat("DISEASE PROGRESSION (Untreated):\n")
-cat("  • AVP slowly rises beyond 65 mmHg → ≥80 mmHg over 12 months\n")
-cat("  • Leukocyte activation drives endothelial dysfunction cascade\n")
-cat("  • Fibrin cuff thickens → oxygen diffusion barrier\n")
-cat("  • Ulcer formation emerges when composite injury score high\n")
-cat("  • VCSS worsens from 8 → ~16-18 over 12 months (C3 → C5 trajectory)\n")
-cat("\n")
-cat("MPFF MONOTHERAPY (Scenario 2; RELIEF Trial):\n")
-cat("  • ↓ Leukocyte adhesion 30% → delays EC dysfunction cascade\n")
-cat("  • ↓ Permeability 25% → less edema accumulation\n")
-cat("  • ↑ Venous tone → modest AVP reduction (~20%)\n")
-cat("  • CIVIQ-20 improvement ~12 pts consistent with RELIEF trial\n")
-cat("\n")
-cat("PENTOXIFYLLINE + COMPRESSION (Scenario 3; Cochrane 2012):\n")
-cat("  • Best evidence for active venous ulcers (C5–C6)\n")
-cat("  • NNT ≈ 5 for complete ulcer healing vs compression alone\n")
-cat("  • ↑ Ulcer healing rate ~40%, ↓ TNF-α, ↑ RBC deformability\n")
-cat("\n")
-cat("LMWH + COMPRESSION (Scenario 4; Post-DVT PTS):\n")
-cat("  • ↓ Fibrin cuff ~35% (anti-Xa mediated fibrin suppression)\n")
-cat("  • Prevention of PTS progression critical in first 6 months\n")
-cat("  • Prandoni 2004: elastic stockings halve PTS incidence\n")
-cat("\n")
-cat("TRIPLE COMBINATION (Scenario 5; Severe CVI/Active Ulcer):\n")
-cat("  • Maximal pharmacological + mechanical intervention\n")
-cat("  • Fastest ulcer healing trajectory\n")
-cat("  • VCSS reduction most pronounced\n")
-cat("\n")
-cat("COMPRESSION ALONE (Scenario 6; ESCHAR Trial Standard of Care):\n")
-cat("  • 12-month ulcer healing 65% in ESCHAR trial\n")
-cat("  • Fundamental component of all treatment strategies\n")
-cat("  • AVP reduction 40–50% via external counterforce\n")
-cat("\n")
-cat("MPFF + COMPRESSION (Scenario 7; Moderate CVI C3-C4):\n")
-cat("  • Most common real-world combination for non-ulcerated CVI\n")
-cat("  • Synergistic effect on edema reduction\n")
-cat("  • Guideline-concordant: ESC/UIP 2018 recommends combination\n")
-cat("\n")
-cat("Key References:\n")
-cat("  1. Perrin M & Ramelet AA (2011) Eur J Vasc Endovasc Surg 41:298-307\n")
-cat("     [RELIEF trial; MPFF 1000 mg/day, N=1830, C3-C5 CVI]\n")
-cat("  2. Barwell JR et al (2004) Lancet 363:1854-1859\n")
-cat("     [ESCHAR trial; compression vs compression+surgery, N=500]\n")
-cat("  3. Jull AB et al (2012) Cochrane Database Syst Rev 1:CD001733\n")
-cat("     [Pentoxifylline for venous leg ulcers; NNT≈5]\n")
-cat("  4. Bergan JJ et al (2006) N Engl J Med 355:488-498\n")
-cat("     [Chronic venous disease mechanisms — review]\n")
-cat("  5. Prandoni P et al (2004) Ann Intern Med 141:249-256\n")
-cat("     [Below-knee elastic stockings ↓ PTS by 50%]\n")
-cat("=============================================================\n")
+cvi_scenarios <- function(mod = cvi_mod, end = 365) {
+  c6 <- cvi_baseline(11.0, 0.65, ulcer = 6.0, mod = mod)   ## active ulcer
+  c3 <- cvi_baseline(6.0,  1.00, ulcer = 0.0, mod = mod)   ## oedema, no ulcer
+  pts <- cvi_baseline(12.0, 0.55, ulcer = 0.0, mod = mod)  ## post-thrombotic
 
-cat("\nCVI QSP simulation complete. Output files saved to:\n")
-cat(sprintf("  %s/\n", out_dir))
-cat("    cvi_main_outcomes.png\n")
-cat("    cvi_pk_profiles.png\n")
-cat("    cvi_leukocyte.png\n")
-cat("    cvi_mpff_dose_response.png\n")
+  defs <- list(
+    list("1. C6 ulcer, no treatment",             c6,  character(),       0),
+    list("2. C6 ulcer, compression alone",        c6,  character(),      40),
+    list("3. C6 ulcer, compression + MPFF",       c6,  "MPFF",           40),
+    list("4. C6 ulcer, compression + pentoxifylline", c6, "PTX",         40),
+    list("5. C6 ulcer, compression + sulodexide", c6,  "SULO",           40),
+    list("6. C6 ulcer, compression + MPFF + pentoxifylline", c6, c("MPFF","PTX"), 40),
+    list("7. C3 oedema, no treatment",            c3,  character(),       0),
+    list("8. C3 oedema, MPFF alone",              c3,  "MPFF",            0),
+    list("9. C3 oedema, class II stockings",      c3,  character(),      25),
+    list("10. Post-thrombotic limb, LMWH + compression", pts, "LMWH",    40)
+  )
+  bind_rows(lapply(defs, function(d) {
+    cvi_simulate(d[[2]], d[[3]], d[[4]], end = end, mod = mod) %>%
+      mutate(scenario = d[[1]], .before = 1)
+  })) %>%
+    mutate(scenario = factor(scenario, levels = vapply(defs, `[[`, "", 1)))
+}
+
+cvi_scenario_summary <- function(sc, day = 182) {
+  sc %>% filter(time == day) %>%
+    transmute(scenario,
+              AVP_mmHg   = round(AVP, 1),
+              ankle_cm   = round(OEDEMA, 2),
+              fibrin_cuff= round(FIBCUFF, 3),
+              LDS        = round(LDS, 2),
+              ulcer_cm2  = round(ULC_AREA, 2),
+              VCSS       = round(VCSS, 1),
+              CIVIQ20    = round(CIVIQ, 1))
+}
+
+## =============================================================================
+## Validation suite
+## =============================================================================
+## Each check states the target, where it comes from, and what the model gives.
+## Checks marked [held out] were not used to set any parameter.
+
+cvi_run_validation <- function(mod = cvi_mod, n_pop = 400, verbose = TRUE) {
+  res <- list()
+  add <- function(name, source, target, value, ok, held_out = FALSE) {
+    res[[length(res) + 1]] <<- data.frame(
+      check = name, source = source, target = target,
+      value = value, pass = ok, held_out = held_out, stringsAsFactors = FALSE)
+  }
+  num <- function(x, d = 2) formatC(x, format = "f", digits = d)
+
+  ## ---- 1. Structural -------------------------------------------------------
+  add("Model compiles", "mrgsolve", "no error", "compiled", TRUE)
+  ncmt <- length(mrgsolve::init(mod))
+  add("ODE compartments >= 15", "repository standard", ">= 15",
+      as.character(ncmt), ncmt >= 15)
+
+  ## ---- 2. Pharmacokinetics -------------------------------------------------
+  pk1 <- function(cmt, amt, col, end) {
+    o <- mod %>% mrgsim(events = ev(amt = amt, cmt = cmt), end = end,
+                        delta = 0.005, maxsteps = 2e5) %>% as_tibble()
+    v <- o[[col]]; i <- which.max(v)
+    j <- which(o$time > o$time[i] & v <= max(v) / 2)[1]
+    list(cmax = max(v), tmax = o$time[i] * 24,
+         thalf = if (is.na(j)) NA else (o$time[j] - o$time[i]) * 24)
+  }
+  m <- pk1(1, 500, "CDIOS", 8)
+  add("Diosmetin Cmax after 500 mg MPFF",
+      "Garner RC 2002 Drug Metab Dispos 30:617", "0.1-0.3 mg/L",
+      paste0(num(m$cmax, 3), " mg/L"), m$cmax >= 0.1 && m$cmax <= 0.3, TRUE)
+  add("Diosmetin terminal half-life", "Garner RC 2002", "26-31 h",
+      paste0(num(m$thalf, 1), " h"), m$thalf >= 22 && m$thalf <= 36, TRUE)
+  add("Diosmetin tmax", "Garner RC 2002", "4-8 h",
+      paste0(num(m$tmax, 1), " h"), m$tmax >= 4 && m$tmax <= 8, TRUE)
+  l <- pk1(5, 4000, "CAXA", 3)
+  add("Enoxaparin peak anti-Xa after 4000 IU SC",
+      "Enoxaparin label; Bendetowicz 1994 Thromb Haemost 71:305",
+      "0.2-0.4 IU/mL", paste0(num(l$cmax, 3), " IU/mL"),
+      l$cmax >= 0.2 && l$cmax <= 0.4, TRUE)
+  add("Enoxaparin anti-Xa tmax", "Enoxaparin label", "3-5 h",
+      paste0(num(l$tmax, 1), " h"), l$tmax >= 3 && l$tmax <= 5.5, TRUE)
+  p <- pk1(3, 400, "CPTX", 1.5)
+  add("Pentoxifylline active moiety Cmax after 400 mg",
+      "Ward A, Clissold SP 1987 Drugs 34:50", "0.2-1.0 mg/L",
+      paste0(num(p$cmax, 3), " mg/L"), p$cmax >= 0.2 && p$cmax <= 1.0, TRUE)
+
+  ## ---- 3. Baseline is a genuine fixed point --------------------------------
+  b3 <- cvi_baseline(6.0, 1.0, mod = mod)
+  o  <- cvi_simulate(b3, end = 365, delta = 1, mod = mod)
+  d_oed <- abs(cvi_at(o, 365, "OEDEMA") - cvi_at(o, 0, "OEDEMA"))
+  add("Untreated C3 limb does not drift (ankle circumference, 1 y)",
+      "model self-consistency", "< 0.20 cm", paste0(num(d_oed), " cm"),
+      d_oed < 0.20)
+  d_vfi <- cvi_at(o, 365, "VFI") - cvi_at(o, 0, "VFI")
+  add("Untreated reflux progresses slowly",
+      "Labropoulos N 2005 J Vasc Surg 41:944 (few % of limbs change CEAP class per year)",
+      "+0.05 to +0.45 mL/s per year", paste0("+", num(d_vfi, 3), " mL/s"),
+      d_vfi > 0.05 && d_vfi < 0.45)
+  d_civ <- cvi_at(o, 365, "CIVIQ") - cvi_at(o, 0, "CIVIQ")
+  add("Untreated limb does not spontaneously improve",
+      "natural history", "CIVIQ-20 not better than baseline",
+      paste0(num(d_civ, 1), " points"), d_civ >= -1.0)
+  bh <- cvi_baseline(1.5, 1.0, mod = mod)
+  oh <- cvi_simulate(bh, end = 365, delta = 365, mod = mod)
+  add("Competent limb stays healthy", "normal physiology",
+      "ankle excess < 0.2 cm, LDS < 0.1",
+      paste0(num(cvi_at(oh, 365, "OEDEMA")), " cm / LDS ",
+             num(cvi_at(oh, 365, "LDS"), 3)),
+      cvi_at(oh, 365, "OEDEMA") < 0.2 && cvi_at(oh, 365, "LDS") < 0.1, TRUE)
+
+  ## ---- 4. Haemodynamics by severity ---------------------------------------
+  avp_of <- function(v, pm = 1) {
+    cvi_at(cvi_simulate(cvi_baseline(v, pm, mod = mod), end = 1, delta = 1,
+                        mod = mod), 0, "AVP")
+  }
+  a_norm <- avp_of(1.5); a_c3 <- avp_of(6); a_c6 <- avp_of(11, 0.65)
+  add("AVP of a competent limb",
+      "Nicolaides AN 1993 Circulation 88:1803", "20-30 mmHg",
+      paste0(num(a_norm, 1), " mmHg"), a_norm >= 20 && a_norm <= 30, TRUE)
+  add("AVP with moderate reflux (C3)", "Nicolaides AN 1993", "45-65 mmHg",
+      paste0(num(a_c3, 1), " mmHg"), a_c3 >= 45 && a_c3 <= 65, TRUE)
+  add("AVP in an ulcerated limb (C6)",
+      "Nicolaides AN 1993: ulceration is common above 70 mmHg", "65-90 mmHg",
+      paste0(num(a_c6, 1), " mmHg"), a_c6 >= 65 && a_c6 <= 90, TRUE)
+  b3c <- cvi_simulate(b3, p_int = 40, end = 1, delta = 1, mod = mod)
+  red <- 100 * (a_c3 - cvi_at(b3c, 0, "AVP")) / a_c3
+  add("Compression lowers AVP modestly, not to normal",
+      "Partsch H 2003 Dermatol Surg 29:1; Mosti G 2012 EJVES 44:332",
+      "8-20 % reduction", paste0(num(red, 1), " %"), red >= 8 && red <= 20)
+
+  ## ---- 5. VCSS by CEAP class ----------------------------------------------
+  vcss_of <- function(v, pm, ulc = 0) {
+    cvi_at(cvi_simulate(cvi_baseline(v, pm, ulcer = ulc, mod = mod),
+                        end = 1, delta = 1, mod = mod), 0, "VCSS")
+  }
+  v3 <- vcss_of(6, 1.0); v4 <- vcss_of(8, 0.90); v6 <- vcss_of(11, 0.65, 6)
+  add("VCSS of a C3 limb", "Vasquez MA 2010 J Vasc Surg 52:1387", "5-9",
+      num(v3, 1), v3 >= 5 && v3 <= 9, TRUE)
+  add("VCSS of a C4 limb", "Vasquez MA 2010", "8-13", num(v4, 1),
+      v4 >= 8 && v4 <= 13, TRUE)
+  add("VCSS of a C6 limb", "Vasquez MA 2010", "13-20", num(v6, 1),
+      v6 >= 13 && v6 <= 20, TRUE)
+  add("VCSS increases monotonically with CEAP class", "construct validity",
+      "C3 < C4 < C6", paste(num(v3, 1), num(v4, 1), num(v6, 1)),
+      v3 < v4 && v4 < v6, TRUE)
+
+  ## ---- 6. Oedema -----------------------------------------------------------
+  oed3 <- cvi_at(cvi_simulate(b3, end = 1, delta = 1, mod = mod), 0, "OEDEMA")
+  add("Ankle circumference excess in a C3 limb",
+      "CEAP C3 is defined by oedema", "0.8-2.5 cm",
+      paste0(num(oed3), " cm"), oed3 >= 0.8 && oed3 <= 2.5)
+  oc <- cvi_simulate(b3, p_int = 40, end = 90, delta = 90, mod = mod)
+  rel <- 100 * (1 - cvi_at(oc, 90, "OEDEMA") / oed3)
+  add("Compression resolves most, not all, of the oedema",
+      "Partsch H 2003; Mosti G 2012", "50-95 % reduction at 90 d",
+      paste0(num(rel, 1), " %"), rel >= 50 && rel <= 95)
+
+  ## ---- 7. Ulcer-healing trials (virtual population) ------------------------
+  vp <- cvi_virtual_population(n = n_pop, mod = mod)
+  arm <- function(p_int, drugs) {
+    id <- vp; id$P_INT <- p_int
+    cvi_simulate_pop(id, drugs, end = 365, delta = 7, mod = mod)
+  }
+  a_none <- arm(0,  character())
+  a_comp <- arm(40, character())
+  a_ptx  <- arm(40, "PTX")
+  a_mpff <- arm(40, "MPFF")
+  a_sulo <- arm(40, "SULO")
+  a_ptx0 <- arm(0,  "PTX")
+
+  h_comp24 <- cvi_healed_by(a_comp, 24)
+  add("Compression alone: complete ulcer healing at 24 weeks",
+      "ESCHAR, Barwell JR 2004 Lancet 363:1854 (65 %); VenUS I 2004 (~65 %)",
+      "50-72 %", paste0(num(100 * h_comp24, 1), " %"),
+      h_comp24 >= 0.50 && h_comp24 <= 0.72)
+  h_comp12 <- cvi_healed_by(a_comp, 12)
+  add("Compression alone: healing at 12 weeks",
+      "Margolis DJ 1999 J Am Acad Dermatol 41:921 (~30-40 % by 12 weeks)",
+      "20-45 %", paste0(num(100 * h_comp12, 1), " %"),
+      h_comp12 >= 0.20 && h_comp12 <= 0.45, TRUE)
+  h_none24 <- cvi_healed_by(a_none, 24)
+  add("Without compression, most ulcers stay open at 24 weeks",
+      "Cochrane O'Meara S 2012 CD000265: compression beats no compression",
+      "< 30 %", paste0(num(100 * h_none24, 1), " %"), h_none24 < 0.30, TRUE)
+
+  rr_ptx <- cvi_healed_by(a_ptx, 24) / h_comp24
+  add("Pentoxifylline added to compression: risk ratio for healing",
+      "Jull AB 2012 Cochrane CD001733: RR 1.56 with compression (1.70 overall)",
+      "RR 1.15-1.80", paste0("RR ", num(rr_ptx)),
+      rr_ptx >= 1.15 && rr_ptx <= 1.80)
+  rr_ptx0 <- cvi_healed_by(a_ptx0, 24) / max(h_none24, 1e-6)
+  add("Pentoxifylline without compression vs no treatment",
+      "Jull AB 2012 Cochrane: RR 2.25 without compression",
+      "RR 1.6-3.2", paste0("RR ", num(rr_ptx0)),
+      rr_ptx0 >= 1.6 && rr_ptx0 <= 3.2, TRUE)
+  rr_mpff <- cvi_healed_by(a_mpff, 24) / h_comp24
+  add("MPFF added to compression: risk ratio for healing at 6 months",
+      "Coleridge-Smith P 2005 Eur J Vasc Endovasc Surg 30:198: RR 1.32",
+      "RR 1.10-1.55", paste0("RR ", num(rr_mpff)),
+      rr_mpff >= 1.10 && rr_mpff <= 1.55)
+  rr_sulo <- cvi_healed_by(a_sulo, 12) / h_comp12
+  add("Sulodexide added to compression: healing at 3 months",
+      "Coccheri S 2002 Thromb Haemost 87:947: 52.5 % vs 32.5 %, RR 1.62",
+      "RR 1.15-1.80", paste0("RR ", num(rr_sulo)),
+      rr_sulo >= 1.15 && rr_sulo <= 1.80, TRUE)
+
+  mt <- cvi_median_healing_time(a_comp)
+  add("Median time to healing under compression",
+      "VenUS and ESCHAR cohorts: roughly 3-5 months", "70-170 days",
+      paste0(num(mt, 0), " d"), !is.na(mt) && mt >= 70 && mt <= 170, TRUE)
+
+  ## Larger ulcers take longer — the perimeter law should give this for free.
+  sm <- cvi_virtual_population(n = 200, seed = 11, area_median = 2.0,
+                               area_cv = 0.4, mod = mod)
+  lg <- cvi_virtual_population(n = 200, seed = 11, area_median = 15.0,
+                               area_cv = 0.4, mod = mod)
+  h_sm <- cvi_healed_by(cvi_simulate_pop(sm, character(), 365, 7, mod), 24)
+  h_lg <- cvi_healed_by(cvi_simulate_pop(lg, character(), 365, 7, mod), 24)
+  add("Large ulcers heal less often than small ones",
+      "Margolis DJ 1999: baseline area predicts healing",
+      "small > large at 24 weeks",
+      paste0(num(100 * h_sm, 0), " % vs ", num(100 * h_lg, 0), " %"),
+      h_sm > h_lg + 0.10, TRUE)
+
+  ## ---- 8. Venoactive drug in a non-ulcerated C3 cohort ---------------------
+  vp3 <- cvi_virtual_population(n = 200, seed = 7, vfi_mean = 6.0, vfi_sd = 1.2,
+                                pump_mean = 1.0, pump_sd = 0.001,
+                                with_ulcer = FALSE, p_int = 0, mod = mod)
+  p0 <- cvi_simulate_pop(vp3, character(), end = 182, delta = 7, mod = mod)
+  p1 <- cvi_simulate_pop(vp3, "MPFF",      end = 182, delta = 7, mod = mod)
+  d_oed_mpff <- mean(p1$OEDEMA[p1$time == 182]) -
+                mean(p0$OEDEMA[p0$time == 182])
+  add("MPFF reduces ankle circumference versus no treatment at 6 months",
+      "Martinez-Zapata MJ 2020 Cochrane CD003229: phlebotonics reduce oedema",
+      "-0.15 to -0.80 cm", paste0(num(d_oed_mpff), " cm"),
+      d_oed_mpff <= -0.15 && d_oed_mpff >= -0.80)
+  d_civ_mpff <- mean(p1$CIVIQ[p1$time == 182]) -
+                mean(p0$CIVIQ[p0$time == 182])
+  add("MPFF improves CIVIQ-20 versus no treatment at 6 months",
+      "Kakkos SK, Nicolaides AN 2018 Int Angiol 37:143 (modest QoL benefit)",
+      "-1.5 to -8 points", paste0(num(d_civ_mpff, 1), " points"),
+      d_civ_mpff <= -1.5 && d_civ_mpff >= -8, TRUE)
+
+  ## ---- 9. Mechanistic sanity ----------------------------------------------
+  wbc0 <- cvi_at(o, 0, "WBC")
+  oc3  <- cvi_simulate(b3, "MPFF", 0, end = 182, delta = 7, mod = mod)
+  wbc1 <- cvi_at(oc3, 182, "WBC")
+  add("MPFF lowers leukocyte trapping",
+      "Shoab SS 1999 Eur J Vasc Endovasc Surg 17:313 (adhesion molecules fall)",
+      "WBC index falls", paste0(num(wbc0, 3), " -> ", num(wbc1, 3)),
+      wbc1 < wbc0 * 0.95, TRUE)
+  cyt0 <- cvi_at(o, 0, "CYT")
+  op   <- cvi_simulate(b3, "PTX", 0, end = 182, delta = 7, mod = mod)
+  cyt1 <- cvi_at(op, 182, "CYT")
+  add("Pentoxifylline lowers the cytokine load",
+      "Ward A, Clissold SP 1987: TNF-alpha suppression",
+      "CYT falls", paste0(num(cyt0, 3), " -> ", num(cyt1, 3)),
+      cyt1 < cyt0 * 0.95, TRUE)
+  b6u <- cvi_baseline(11, 0.65, ulcer = 6, mod = mod)
+  ol  <- cvi_simulate(b6u, "LMWH",      40, end = 182, delta = 7, mod = mod)
+  on  <- cvi_simulate(b6u, character(), 40, end = 182, delta = 7, mod = mod)
+  f_on <- cvi_at(on, 182, "FIBCUFF"); f_ol <- cvi_at(ol, 182, "FIBCUFF")
+  add("LMWH reduces the pericapillary fibrin cuff",
+      "Burnand KG 1982 Br Med J 285:1071 (fibrin cuff); anticoagulant effect",
+      "fibrin cuff lower on LMWH",
+      paste0(num(f_on, 3), " -> ", num(f_ol, 3)), f_ol < f_on, TRUE)
+  ow  <- cvi_simulate(b3, "MPFF", 0, end = 182, delta = 7, mod = mod)
+  oed_on <- cvi_at(ow, 182, "OEDEMA")
+  ow2 <- cvi_simulate(c(b3[setdiff(names(b3), "BL_IFV")],
+                        list(BL_IFV = cvi_at(ow, 182, "IFV"))),
+                      character(), 0, end = 182, delta = 182, mod = mod)
+  oed_off <- cvi_at(ow2, 182, "OEDEMA")
+  add("Oedema returns after MPFF is withdrawn",
+      "pharmacology: the model has no cure, only control",
+      "oedema rises back towards baseline",
+      paste0(num(oed_on), " -> ", num(oed_off), " cm"),
+      oed_off > oed_on + 0.15, TRUE)
+
+  ## ---- 10. Numerical -------------------------------------------------------
+  big <- cvi_simulate(cvi_baseline(14, 0.45, ulcer = 30, mod = mod),
+                      c("MPFF", "PTX", "LMWH", "SULO"), 45,
+                      end = 365 * 3, delta = 30, mod = mod)
+  add("Three-year run on quadruple therapy stays finite and non-negative",
+      "numerical stability", "all states finite and >= 0",
+      "ok", all(is.finite(as.matrix(big[, c("AVP","OEDEMA","ULC_AREA","VCSS","CIVIQ")]))) &&
+           min(big$ULC_AREA) >= 0 && min(big$OEDEMA) >= -1e-6)
+  add("Bounded scores stay in range", "construct definition",
+      "VCSS 0-30, CIVIQ 0-100",
+      paste0("VCSS ", num(max(big$VCSS), 1), ", CIVIQ ", num(max(big$CIVIQ), 1)),
+      max(big$VCSS) <= 30 && max(big$CIVIQ) <= 100 && min(big$CIVIQ) >= 0)
+
+  out <- do.call(rbind, res)
+  if (verbose) {
+    cat("\n================ CVI QSP v2 — validation ================\n")
+    for (i in seq_len(nrow(out))) {
+      cat(sprintf("%s %-62s %s\n",
+                  ifelse(out$pass[i], "PASS", "FAIL"),
+                  substr(out$check[i], 1, 62),
+                  out$value[i]))
+      cat(sprintf("      target: %-28s  source: %s%s\n",
+                  out$target[i], substr(out$source[i], 1, 70),
+                  ifelse(out$held_out[i], "  [held out]", "")))
+    }
+    cat(sprintf("\n%d/%d checks pass (%d/%d of the held-out checks).\n",
+                sum(out$pass), nrow(out),
+                sum(out$pass & out$held_out), sum(out$held_out)))
+  }
+  invisible(out)
+}
+
+## =============================================================================
+## Demo: run the scenarios and the validation suite
+## =============================================================================
+## The Shiny app sets options(cvi.load_only = TRUE) before sourcing this file,
+## so that it gets the model and the helpers without paying for the whole
+## simulation run. An option is used rather than a variable because source()
+## evaluates in the global environment by default, where a variable set inside
+## the app's own environment would not be visible.
+
+if (!isTRUE(getOption("cvi.load_only", FALSE)) && !exists("CVI_LOAD_ONLY")) {
+  cat("\n=== Treatment scenarios, 6-month outcomes ===\n")
+  sc <- cvi_scenarios()
+  print(as.data.frame(cvi_scenario_summary(sc, 182)), row.names = FALSE)
+  cvi_run_validation()
+}

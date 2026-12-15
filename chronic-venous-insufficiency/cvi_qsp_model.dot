@@ -4,6 +4,7 @@
 
 digraph CVI_QSP {
     rankdir=LR;
+
     graph [
         fontname="Helvetica",
         fontsize=11,
@@ -233,6 +234,7 @@ digraph CVI_QSP {
         cap_hypert   [label="Capillary\nHypertension\n(mmHg↑)", fillcolor="#F0F4C3", color="#827717", penwidth=2];
         interst_edema [label="Interstitial\nEdema\n(protein-rich)", fillcolor="#E6EE9C", color="#827717", penwidth=2];
         lymph_over   [label="Lymphatic\nOverload\n(insufficiency)", fillcolor="#F0F4C3", color="#827717"];
+        interst_press [label="Interstitial\nPressure\n(opposes filtration)", fillcolor="#F0F4C3", color="#827717"];
         hemosiderin  [label="Hemosiderin\nDeposition\n(RBC extravasat.)", fillcolor="#F0F4C3", color="#827717"];
         melanocyte   [label="Melanocyte\nActivation\n(hyperpigmentation)", fillcolor="#F0F4C3", color="#827717"];
         stasis_derm  [label="Stasis\nDermatitis\n(eczema)", fillcolor="#E6EE9C", color="#827717"];
@@ -281,29 +283,29 @@ digraph CVI_QSP {
         fontname="Helvetica-Bold";
 
         // MPFF (Micronized Purified Flavonoid Fraction - Daflon)
-        MPFF_oral    [label="MPFF\nOral Dose\n(500mg tablet)", fillcolor="#D1C4E9", color="#4527A0", shape=diamond];
-        MPFF_gut     [label="MPFF\nGut\n(absorption 70%)", fillcolor="#D1C4E9", color="#4527A0"];
-        MPFF_plasma  [label="MPFF\nPlasma\n(Cmax ~1.5μg/mL)", fillcolor="#B39DDB", color="#4527A0", penwidth=2];
+        MPFF_oral    [label="MPFF (Daflon)\n500 mg bid", fillcolor="#D1C4E9", color="#4527A0", shape=diamond];
+        MPFF_gut     [label="Diosmin\ngut depot\n(F=8% as diosmetin)", fillcolor="#D1C4E9", color="#4527A0"];
+        MPFF_plasma  [label="Diosmetin\nplasma\n(Cmax 0.17 mg/L,\nt½ 28 h)", fillcolor="#B39DDB", color="#4527A0", penwidth=2];
         MPFF_PD      [label="MPFF PD\n(venotonic,\nanti-inflam)", fillcolor="#9575CD", color="#4527A0", penwidth=2];
 
         // Pentoxifylline
-        PTX_oral     [label="Pentoxifylline\nOral Dose\n(400mg)", fillcolor="#D1C4E9", color="#4527A0", shape=diamond];
-        PTX_plasma   [label="PTX Plasma\n(Cmax ~0.5μg/mL\nt½ ~1h)", fillcolor="#D1C4E9", color="#4527A0"];
+        PTX_oral     [label="Pentoxifylline\n400 mg tid", fillcolor="#D1C4E9", color="#4527A0", shape=diamond];
+        PTX_plasma   [label="PTX + M1\nactive moiety\n(Cmax 0.45 mg/L,\nt½ 1.5 h)", fillcolor="#D1C4E9", color="#4527A0"];
         PTX_PD       [label="PTX PD\n(hemorheology,\nanti-TNFα)", fillcolor="#B39DDB", color="#4527A0", penwidth=2];
 
         // LMWH
         LMWH_SC      [label="LMWH\nSC Depot\n(enoxaparin)", fillcolor="#D1C4E9", color="#4527A0", shape=diamond];
-        LMWH_central [label="LMWH\nCentral\n(anti-Xa 0.5-1.2)", fillcolor="#D1C4E9", color="#4527A0"];
+        LMWH_central [label="Enoxaparin\nanti-Xa\n(Cmax 0.31 IU/mL,\nt½ 5 h)", fillcolor="#D1C4E9", color="#4527A0"];
         LMWH_PD      [label="LMWH PD\n(anti-Xa,\nanti-thrombin)", fillcolor="#B39DDB", color="#4527A0", penwidth=2];
 
-        // Rutosides
-        ruto_oral    [label="Rutosides\nOral Dose\n(hydroxyethyl)", fillcolor="#D1C4E9", color="#4527A0", shape=diamond];
-        ruto_plasma  [label="Rutoside\nPlasma\n(Cmax ~1μg/mL)", fillcolor="#D1C4E9", color="#4527A0"];
-        ruto_PD      [label="Rutoside PD\n(capillary protect.,\nanti-edema)", fillcolor="#B39DDB", color="#4527A0", penwidth=2];
+        // Sulodexide (the fourth drug in the v2 ODE model)
+        sulo_oral    [label="Sulodexide\n500 LSU bid", fillcolor="#D1C4E9", color="#4527A0", shape=diamond];
+        sulo_plasma  [label="Sulodexide\nexposure index\n(LSU/L)", fillcolor="#D1C4E9", color="#4527A0"];
+        sulo_PD      [label="Sulodexide PD\n(PAI-1↓, local\nfibrinolysis↑)", fillcolor="#B39DDB", color="#4527A0", penwidth=2];
 
         // Compression therapy
-        compression  [label="Compression\nTherapy\n(20-40 mmHg)", fillcolor="#D1C4E9", color="#4527A0", shape=parallelogram];
-        compress_PD  [label="Compression\nPD\n(AVP↓, edema↓)", fillcolor="#9575CD", color="#4527A0", penwidth=2];
+        compression  [label="Compression\ninterface pressure\n18-40 mmHg", fillcolor="#D1C4E9", color="#4527A0", shape=parallelogram];
+        compress_PD  [label="Compression PD\n(AVP −10-15%,\ntissue pressure↑,\nhealing↑)", fillcolor="#9575CD", color="#4527A0", penwidth=2];
 
         // Wound care
         wound_care   [label="Wound Care\n(dressings,\ndebridement)", fillcolor="#D1C4E9", color="#4527A0", shape=parallelogram];
@@ -392,7 +394,7 @@ digraph CVI_QSP {
     VCAM1        -> WBC_marg        [label="firm\nadhesion", style=bold, color="#E65100"];
     E_selectin   -> WBC_marg        [label="rolling\ncapture", color="#E65100"];
     P_selectin   -> WBC_marg        [label="platelet\nadhesion", color="#E65100"];
-    P_selectin   -> platelets       [label="platelet\nactivation", color="#BF360C"];
+    P_selectin   -> platelets       [constraint=false, label="platelet\nactivation", color="#BF360C"];
 
     // =========================================================
     // EDGES: Capillary Pressure → Microcirculation
@@ -413,7 +415,7 @@ digraph CVI_QSP {
     WBC_marg     -> macro_act       [label="transmig-\nration", color="#E65100"];
     neutro_act   -> neutro_elast    [label="degranulation", color="#E65100"];
     neutro_act   -> NETs            [label="NET release", color="#E65100"];
-    neutro_act   -> ROS             [label="NADPH\noxidase", color="#2E7D32"];
+    neutro_act   -> ROS             [constraint=false, label="NADPH\noxidase", color="#2E7D32"];
     mast_degran  -> histamine       [label="release", style=bold, color="#6A1B9A"];
     mast_degran  -> serotonin       [label="release", color="#6A1B9A"];
     macro_act    -> TNFa            [label="secretion↑", style=bold, color="#6A1B9A", penwidth=2];
@@ -421,16 +423,16 @@ digraph CVI_QSP {
     macro_act    -> MCP1            [label="secretion↑", color="#6A1B9A"];
     T_cell_infil -> IL4_IL13        [label="Th2\ncytokines", color="#6A1B9A"];
     T_cell_infil -> RANTES          [label="CCL5\nsecretion", color="#6A1B9A"];
-    leuko_trap   -> tissue_hypox    [label="O2\nconsumption↑", color="#2E7D32"];
+    leuko_trap   -> tissue_hypox    [constraint=false, label="O2\nconsumption↑", color="#2E7D32"];
     phagocytosis -> hemosiderin     [label="RBC\ndegradation", color="#827717"];
 
     // =========================================================
     // EDGES: Inflammatory Mediators
     // =========================================================
-    TNFa         -> ICAM1           [label="NF-κB\nupregulation", style=bold, color="#6A1B9A", penwidth=2];
-    TNFa         -> VCAM1           [label="expression↑", style=bold, color="#6A1B9A"];
+    TNFa         -> ICAM1           [constraint=false, label="NF-κB\nupregulation", style=bold, color="#6A1B9A", penwidth=2];
+    TNFa         -> VCAM1           [constraint=false, label="expression↑", style=bold, color="#6A1B9A"];
     TNFa         -> MMP9            [label="MMP↑", style=bold, color="#1B5E20", penwidth=2];
-    TNFa         -> E_selectin      [label="expression↑", color="#2E7D32"];
+    TNFa         -> E_selectin      [constraint=false, label="expression↑", color="#2E7D32"];
     IL1b         -> IL6             [label="amplification", color="#6A1B9A"];
     IL1b         -> MMP1            [label="MMP↑", color="#1B5E20"];
     IL1b         -> MMP3            [label="MMP↑", color="#1B5E20"];
@@ -443,13 +445,13 @@ digraph CVI_QSP {
     TGFb         -> collagen_I      [label="synthesis↑", style=bold, color="#1B5E20"];
     IL10         -> TNFa            [label="feedback\ninhibition", style=dashed, color="#6A1B9A", arrowhead=tee];
     IL10         -> IL1b            [label="inhibition", style=dashed, color="#6A1B9A", arrowhead=tee];
-    MCP1         -> macro_act       [label="chemotaxis", color="#E65100"];
-    MCP1         -> T_cell_infil    [label="recruitment", color="#E65100"];
-    RANTES       -> T_cell_infil    [label="migration", color="#E65100"];
-    histamine    -> vasc_perm       [label="H1 receptor\npermeability↑", color="#2E7D32"];
-    bradykinin   -> vasc_perm       [label="BK2 receptor\npermeability↑", color="#2E7D32"];
+    MCP1         -> macro_act       [constraint=false, label="chemotaxis", color="#E65100"];
+    MCP1         -> T_cell_infil    [constraint=false, label="recruitment", color="#E65100"];
+    RANTES       -> T_cell_infil    [constraint=false, label="migration", color="#E65100"];
+    histamine    -> vasc_perm       [constraint=false, label="H1 receptor\npermeability↑", color="#2E7D32"];
+    bradykinin   -> vasc_perm       [constraint=false, label="BK2 receptor\npermeability↑", color="#2E7D32"];
     bradykinin   -> wound_pain      [label="pain\nnociception", color="#37474F"];
-    substance_P  -> mast_degran     [label="neurogenic\nstimulation", color="#E65100"];
+    substance_P  -> mast_degran     [constraint=false, label="neurogenic\nstimulation", color="#E65100"];
     substance_P  -> wound_pain      [label="pain\nsignaling", color="#37474F"];
 
     // Hidden COX2 node for pathway completeness
@@ -460,7 +462,7 @@ digraph CVI_QSP {
     // EDGES: Coagulation Cascade
     // =========================================================
     tissue_factor -> thrombin       [label="extrinsic\nactivation", style=bold, color="#BF360C", penwidth=2];
-    fibrinogen    -> fibrin         [label="thrombin\ncleavage", color="#BF360C"];
+    fibrinogen    -> fibrin         [constraint=false, label="thrombin\ncleavage", color="#BF360C"];
     thrombin      -> fibrin         [label="polymerization", style=bold, color="#BF360C", penwidth=2];
     thrombin      -> platelets      [label="PAR1\nactivation", color="#BF360C"];
     vWF          -> platelets       [label="Ib/IX/V\nbinding", color="#BF360C"];
@@ -471,8 +473,8 @@ digraph CVI_QSP {
     plasmin       -> fibrin_cuff    [label="dissolution", style=dashed, color="#BF360C", arrowhead=tee];
     fibrin_cuff   -> tissue_hypox   [label="O2 diffusion\nbarrier", style=bold, color="#2E7D32", penwidth=2];
     DVT           -> PTS            [label="sequela", style=bold, color="#BF360C"];
-    TNFa          -> PAI1           [label="PAI-1↑\n(fibrinolysis↓)", color="#BF360C"];
-    IL6           -> tissue_factor  [label="TF expression↑", color="#BF360C"];
+    TNFa          -> PAI1           [constraint=false, label="PAI-1↑\n(fibrinolysis↓)", color="#BF360C"];
+    IL6           -> tissue_factor  [constraint=false, label="TF expression↑", color="#BF360C"];
 
     // =========================================================
     // EDGES: ECM Remodeling
@@ -513,8 +515,8 @@ digraph CVI_QSP {
     pericyte_loss -> cap_hypert     [label="capillary\ndysregulation", color="#827717"];
     pericyte_loss -> telangiect     [label="vascular\ndilation", color="#827717"];
     lymph_over   -> interst_edema   [label="lymph\nfailure", color="#827717"];
-    stasis_derm  -> skin_breakdown  [label="chronic\nchange", style=bold, color="#37474F", penwidth=2];
-    atrophie_bl  -> skin_breakdown  [label="atrophic\nulceration", color="#37474F"];
+    stasis_derm  -> skin_breakdown  [constraint=false, label="chronic\nchange", style=bold, color="#37474F", penwidth=2];
+    atrophie_bl  -> skin_breakdown  [constraint=false, label="atrophic\nulceration", color="#37474F"];
     microthrombi -> atrophie_bl     [label="ischemic\nsclerosis", color="#827717"];
 
     // =========================================================
@@ -523,10 +525,10 @@ digraph CVI_QSP {
     skin_breakdown -> ulcer_area    [label="wound\nestablishment", style=bold, color="#37474F", penwidth=2];
     ulcer_area   -> biofilm         [label="infection\nrisk↑", color="#37474F"];
     biofilm      -> wound_infect    [label="bacterial\nburden", style=bold, color="#37474F"];
-    wound_infect -> TNFa            [label="systemic\ninflammation", color="#6A1B9A"];
-    wound_infect -> IL1b            [label="local\ncytokines", color="#6A1B9A"];
+    wound_infect -> TNFa            [constraint=false, label="systemic\ninflammation", color="#6A1B9A"];
+    wound_infect -> IL1b            [constraint=false, label="local\ncytokines", color="#6A1B9A"];
     EGF_KGF      -> keratino_mig    [label="keratinocyte\nstimulation", color="#37474F"];
-    PDGF_BB      -> fibroblasts     [label="fibroblast\nrecruitment", color="#1B5E20"];
+    PDGF_BB      -> fibroblasts     [constraint=false, label="fibroblast\nrecruitment", color="#1B5E20"];
     PDGF_BB      -> granulation     [label="angiogenesis\n& matrix", color="#37474F"];
     keratino_mig -> re_epithel      [label="migration\nrate", color="#37474F"];
     granulation  -> re_epithel      [label="scaffold\nprovision", color="#37474F"];
@@ -541,44 +543,46 @@ digraph CVI_QSP {
     // EDGES: Drug PK/PD Pathways
     // =========================================================
     // MPFF PK
-    MPFF_oral    -> MPFF_gut        [label="ka=0.8 h⁻¹\nF=70%", color="#4527A0"];
+    MPFF_oral    -> MPFF_gut        [label="ka=12 d⁻¹\nF=8%", color="#4527A0"];
     MPFF_gut     -> MPFF_plasma     [label="absorption\ndistribution", color="#4527A0"];
     // MPFF PD effects
-    MPFF_plasma  -> MPFF_PD         [label="EC50=0.4μg/mL", style=bold, color="#4527A0", penwidth=2];
+    MPFF_plasma  -> MPFF_PD         [label="EC50 0.35-0.40 mg/L", style=bold, color="#4527A0", penwidth=2];
     MPFF_PD      -> ET1             [label="ET-1↓", style=dashed, color="#4527A0", arrowhead=tee];
     MPFF_PD      -> vasc_perm       [label="perm↓", style=dashed, color="#4527A0", arrowhead=tee];
     MPFF_PD      -> WBC_marg        [label="adhesion↓", style=dashed, color="#4527A0", arrowhead=tee];
     MPFF_PD      -> TNFa            [label="TNF-α↓", style=dashed, color="#4527A0", arrowhead=tee];
-    MPFF_PD      -> AVP             [label="venotonus↑\nAVP↓", style=dashed, color="#4527A0", arrowhead=tee];
+    MPFF_PD      -> ulcer_area      [label="healing↑", style=dashed, color="#4527A0", arrowhead=tee];
 
     // PTX PK/PD
-    PTX_oral     -> PTX_plasma      [label="ka=1.2 h⁻¹\nt½=1h", color="#4527A0"];
-    PTX_plasma   -> PTX_PD          [label="EC50=0.3μg/mL", style=bold, color="#4527A0"];
+    PTX_oral     -> PTX_plasma      [label="ka=30 d⁻¹\nF=30%", color="#4527A0"];
+    PTX_plasma   -> PTX_PD          [label="EC50 0.08-0.09 mg/L", style=bold, color="#4527A0"];
     PTX_PD       -> TNFa            [label="TNF-α↓\n(PDE4 inhib)", style=dashed, color="#4527A0", arrowhead=tee];
     PTX_PD       -> WBC_marg        [label="deformability↑\nadhesion↓", style=dashed, color="#4527A0", arrowhead=tee];
     PTX_PD       -> fibrin_cuff     [label="fibrinolysis↑\ncuff↓", style=dashed, color="#4527A0", arrowhead=tee];
     PTX_PD       -> ulcer_area      [label="healing↑", style=dashed, color="#4527A0", arrowhead=tee];
 
     // LMWH PK/PD
-    LMWH_SC      -> LMWH_central    [label="ka=0.5 h⁻¹\nF=92%", color="#4527A0"];
-    LMWH_central -> LMWH_PD        [label="anti-Xa\nEC50", style=bold, color="#4527A0"];
+    LMWH_SC      -> LMWH_central    [label="ka=7 d⁻¹\nF=92%", color="#4527A0"];
+    LMWH_central -> LMWH_PD        [label="EC50 0.18 IU/mL", style=bold, color="#4527A0"];
     LMWH_PD     -> thrombin         [label="thrombin↓", style=dashed, color="#4527A0", arrowhead=tee];
     LMWH_PD     -> fibrin           [label="fibrin↓", style=dashed, color="#4527A0", arrowhead=tee];
     LMWH_PD     -> DVT              [label="DVT\nprevention", style=dashed, color="#4527A0", arrowhead=tee];
 
-    // Rutosides PK/PD
-    ruto_oral    -> ruto_plasma     [label="ka=0.6 h⁻¹\nF=50%", color="#4527A0"];
-    ruto_plasma  -> ruto_PD         [label="EC50=0.8μg/mL", style=bold, color="#4527A0"];
-    ruto_PD      -> vasc_perm       [label="capillary\nprotection", style=dashed, color="#4527A0", arrowhead=tee];
-    ruto_PD      -> interst_edema   [label="edema↓", style=dashed, color="#4527A0", arrowhead=tee];
-    ruto_PD      -> ROS             [label="antioxidant", style=dashed, color="#4527A0", arrowhead=tee];
+    // Sulodexide PK/PD
+    sulo_oral    -> sulo_plasma     [label="ka=6 d⁻¹\nF=15%", color="#4527A0"];
+    sulo_plasma  -> sulo_PD         [label="EC50 1.6 LSU/L", style=bold, color="#4527A0"];
+    sulo_PD      -> PAI1            [label="PAI-1↓", style=dashed, color="#4527A0", arrowhead=tee];
+    sulo_PD      -> fibrin_cuff     [label="fibrinolysis↑\ncuff↓", style=dashed, color="#4527A0", arrowhead=tee];
+    sulo_PD      -> ulcer_area      [label="healing↑", style=dashed, color="#4527A0", arrowhead=tee];
 
     // Compression therapy
     compression  -> compress_PD     [label="gradient\npressure", style=bold, color="#4527A0", penwidth=2];
-    compress_PD  -> AVP             [label="AVP↓", style=dashed, color="#4527A0", arrowhead=tee, penwidth=2];
+    compress_PD  -> AVP             [label="AVP −10-15%\n(not normalised)", style=dashed, color="#4527A0", arrowhead=tee, penwidth=2];
     compress_PD  -> interst_edema   [label="edema↓", style=dashed, color="#4527A0", arrowhead=tee];
     compress_PD  -> calf_pump       [label="pump\nassist", style=dashed, color="#4527A0"];
-    compress_PD  -> retro_flow      [label="reflux↓", style=dashed, color="#4527A0", arrowhead=tee];
+    compress_PD  -> interst_press   [label="tissue\npressure↑", style=dashed, color="#4527A0"];
+    interst_edema -> interst_press  [label="fluid accumulates\n0.07 mmHg/mL", color="#827717"];
+    interst_press -> interst_edema  [label="filtration↓\n(negative feedback)", style=dashed, color="#827717", arrowhead=tee];
     compress_PD  -> ulcer_heal      [label="healing↑", style=dashed, color="#4527A0", arrowhead=tee];
 
     // Wound care and antibiotics
@@ -616,8 +620,8 @@ digraph CVI_QSP {
     // ADDITIONAL CROSS-CLUSTER CONNECTIONS
     // =========================================================
     // PTS → valve incompetence (feedback)
-    PTS          -> valve_incomp    [label="post-thrombotic\nvalve damage", style=bold, color="#BF360C", penwidth=2];
-    PTS          -> deep_veins      [label="obstruction", color="#BF360C"];
+    PTS          -> valve_incomp    [constraint=false, label="post-thrombotic\nvalve damage", style=bold, color="#BF360C", penwidth=2];
+    PTS          -> deep_veins      [constraint=false, label="obstruction", color="#BF360C"];
 
     // Fibrin cuff impacts microcirculation
     fibrin_cuff  -> cap_hypert      [label="capillary\nocclusion", color="#827717"];
@@ -628,8 +632,8 @@ digraph CVI_QSP {
     hyaluronic   -> granulation     [label="HA matrix\nsupport", color="#37474F"];
 
     // Endothelial dysfunction → coagulation
-    EC_apoptosis -> tissue_factor   [label="TF exposure\non apoptosis", color="#BF360C"];
-    vasc_perm    -> fibrin_cuff     [label="plasma\nprotein leak", color="#BF360C"];
+    EC_apoptosis -> tissue_factor   [constraint=false, label="TF exposure\non apoptosis", color="#BF360C"];
+    vasc_perm    -> fibrin_cuff     [constraint=false, label="plasma\nprotein leak", color="#BF360C"];
 
     // Inflammatory mediators ↔ ECM
     IL1b         -> MMP1            [label="MMP1↑", color="#1B5E20"];
@@ -638,7 +642,7 @@ digraph CVI_QSP {
     IL4_IL13     -> TIMP1           [label="Th2 fibrosis\nTIMP↑", color="#1B5E20"];
 
     // Skin changes → ulceration
-    hemosiderin  -> skin_breakdown  [label="iron-induced\ntoxicity", color="#37474F"];
+    hemosiderin  -> skin_breakdown  [constraint=false, label="iron-induced\ntoxicity", color="#37474F"];
 
     // Wound healing ↔ inflammatory mediators
     EGF_KGF      -> re_epithel      [label="epithelial\ngrowth↑", color="#37474F"];
@@ -649,8 +653,8 @@ digraph CVI_QSP {
     compress_PD  -> venous_vol      [label="venous\nvolume↓", style=dashed, color="#4527A0", arrowhead=tee];
 
     // DUS measures reflux
-    duplex_US    -> reflux_index    [label="measures\nreflux index", color="#880E4F"];
-    duplex_US    -> valve_incomp    [label="diagnoses\nincompetence", color="#880E4F"];
+    duplex_US    -> reflux_index    [constraint=false, label="measures\nreflux index", color="#880E4F"];
+    duplex_US    -> valve_incomp    [constraint=false, label="diagnoses\nincompetence", color="#880E4F"];
 
     // Gravity / functional aspects
     prolong_stand -> calf_pump      [label="fatigue →\nEF↓", color="#C62828"];

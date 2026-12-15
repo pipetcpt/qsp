@@ -1,1133 +1,506 @@
-# =============================================================================
-# Chronic Venous Insufficiency (CVI) QSP Model — Interactive Shiny App
-# =============================================================================
-# Tabs:
-#   1. Patient Profile
-#   2. Drug PK / Pharmacokinetics
-#   3. Venous Hemodynamics
-#   4. Inflammatory Biomarkers
-#   5. Clinical Endpoints
-#   6. Scenario Comparison
-#
-# Uses analytical approximations of the mrgsolve ODE model for portability.
-# All PK/PD parameters derived from published clinical trial data.
-# =============================================================================
+## =============================================================================
+## Chronic Venous Insufficiency (CVI) QSP model — Shiny dashboard
+## =============================================================================
+## Rebuilt 2026-12-15 during scheduled validation.
+##
+## The previous version of this app did not use the QSP model at all: it
+## carried its own closed-form curves, its own PK constants (MPFF ke 0.055/h
+## against the model's 0.25/h, F 0.72 against 0.90), and a drug the ODE model
+## never contained. Every number shown here now comes from the mrgsolve model
+## in cvi_mrgsolve_model.R, so the dashboard, the ODEs and the mechanistic map
+## describe one system.
+##
+## Run with:  shiny::runApp("cvi_shiny_app.R")
+## =============================================================================
 
-library(shiny)
-library(plotly)
-library(dplyr)
-library(tidyr)
-
-# ── Helper: safe numeric coercion ─────────────────────────────────────────────
-as_num <- function(x, default = 0) {
-  v <- suppressWarnings(as.numeric(x))
-  ifelse(is.na(v), default, v)
+options(cvi.load_only = TRUE)   # load the model, skip its demo run
+## shiny::runApp() sets the working directory to the app's folder; when the
+## file is sourced directly, fall back to this script's own location.
+cvi_model_file <- "cvi_mrgsolve_model.R"
+if (!file.exists(cvi_model_file)) {
+  here <- tryCatch(dirname(normalizePath(sys.frame(1)$ofile)),
+                   error = function(e) ".")
+  cvi_model_file <- file.path(here, "cvi_mrgsolve_model.R")
 }
+source(cvi_model_file)
 
-# =============================================================================
-# ANALYTICAL PK FUNCTIONS (one-compartment, oral, IV / SC)
-# =============================================================================
+suppressPackageStartupMessages({
+  library(shiny)
+  library(ggplot2)
+  library(tidyr)
+})
 
-pk_oral <- function(time, dose, ka, ke, Vd, F = 1) {
-  # 1-compartment oral: C(t) = F*D*ka / (Vd*(ka-ke)) * (exp(-ke*t) - exp(-ka*t))
-  doseF <- F * dose
-  if (abs(ka - ke) < 1e-6) ka <- ka * 1.001
-  conc <- doseF * ka / (Vd * (ka - ke)) * (exp(-ke * time) - exp(-ka * time))
-  pmax(conc, 0)
-}
+CVI_PAL <- c("#1565C0", "#C62828", "#2E7D32", "#EF6C00",
+             "#6A1B9A", "#00838F", "#AD1457", "#4E342E")
 
-pk_iv_infusion <- function(time, dose, ke, Vd, t_inf = 0.5) {
-  # Short IV infusion → bolus approximation after t_inf
-  rate <- dose / t_inf
-  conc <- ifelse(time <= t_inf,
-    rate / (Vd * ke) * (1 - exp(-ke * time)),
-    rate / (Vd * ke) * (1 - exp(-ke * t_inf)) * exp(-ke * (time - t_inf))
-  )
-  pmax(conc, 0)
-}
+cvi_theme <- theme_bw(base_size = 12) +
+  theme(panel.grid.minor = element_blank(),
+        legend.position  = "bottom",
+        legend.title     = element_blank(),
+        strip.background = element_rect(fill = "#ECEFF1", colour = NA),
+        plot.title       = element_text(face = "bold", size = 12))
 
-# Multiple-dose accumulation (steady-state)
-pk_multidose <- function(time_vec, dose, ka, ke, Vd, F = 1, tau = 24) {
-  n_doses <- floor(max(time_vec) / tau) + 2
-  conc <- numeric(length(time_vec))
-  for (i in seq_len(n_doses)) {
-    t_shifted <- time_vec - (i - 1) * tau
-    mask <- t_shifted > 0
-    if (any(mask)) {
-      conc[mask] <- conc[mask] + pk_oral(t_shifted[mask], dose, ka, ke, Vd, F)
-    }
-  }
-  conc
-}
+## Compression classes: interface pressure at the ankle (mmHg)
+CVI_COMPRESSION <- c("None" = 0, "Class I (15-21 mmHg)" = 18,
+                     "Class II (23-32 mmHg)" = 28,
+                     "Class III (34-46 mmHg)" = 40,
+                     "Four-layer bandage (~40 mmHg)" = 40)
 
-# PK parameter table (mean population values)
-# MPFF (Micronized Purified Flavonoid Fraction): Daflon 500 mg bid
-# Pentoxifylline (PTX): 400 mg tid
-# LMWH (enoxaparin): 40 mg SC qd
-# Rutosides (HR): 1000 mg/day
-pk_params <- list(
-  MPFF = list(
-    ka = 0.80,   # h^-1
-    ke = 0.055,  # h^-1 → t½ ≈ 12.6 h
-    Vd = 85,     # L
-    F  = 0.72,
-    tau = 12,    # dosing interval (h)
-    dose_default = 500, # mg per dose
-    unit = "mg"
-  ),
-  PTX = list(
-    ka = 1.20,
-    ke = 0.35,   # t½ ≈ 2 h
-    Vd = 60,
-    F  = 0.30,
-    tau = 8,
-    dose_default = 400,
-    unit = "mg"
-  ),
-  LMWH = list(
-    ka = 0.50,   # SC absorption
-    ke = 0.115,  # t½ ≈ 6 h (anti-Xa)
-    Vd = 4.5,    # L/kg × 70 kg ≈ 4.5 L (anti-Xa distribution)
-    F  = 0.92,
-    tau = 24,
-    dose_default = 40,  # mg = 4000 IU
-    unit = "mg"
-  ),
-  Rutosides = list(
-    ka = 0.45,
-    ke = 0.042,  # t½ ≈ 16.5 h
-    Vd = 110,
-    F  = 0.25,
-    tau = 12,
-    dose_default = 500,
-    unit = "mg"
-  )
-)
+CVI_DRUGS <- c("MPFF (Daflon) 500 mg bid"        = "MPFF",
+               "Pentoxifylline 400 mg tid"       = "PTX",
+               "Enoxaparin 4000 IU anti-Xa daily"= "LMWH",
+               "Sulodexide 500 LSU bid"          = "SULO")
 
-# =============================================================================
-# VENOUS HEMODYNAMIC MODEL
-# =============================================================================
-
-# Ambulatory venous pressure (AVP, mmHg) over time (weeks)
-# Baseline AVP depends on CEAP class; treatment reduces it via venous tone & pump
-avp_model <- function(weeks, ceap, dvt, incompetence,
-                      mpff = FALSE, ptx = FALSE, lmwh = FALSE, ruto = FALSE,
-                      compression = FALSE) {
-  # Baseline AVP (mmHg) — from clinical observations
-  avp0 <- c(20, 30, 42, 55, 65, 78)[ceap]
-  dvt_add <- ifelse(dvt, 8, 0)
-  inco_add <- c(0, 5, 12)[incompetence]  # mild/moderate/severe
-  avp_baseline <- avp0 + dvt_add + inco_add
-
-  # Treatment effect fractions (max reduction)
-  eff_mpff  <- ifelse(mpff, 0.15, 0)
-  eff_ptx   <- ifelse(ptx, 0.08, 0)
-  eff_lmwh  <- ifelse(lmwh, 0.10, 0)
-  eff_ruto  <- ifelse(ruto, 0.07, 0)
-  eff_comp  <- ifelse(compression, 0.25, 0)
-
-  total_eff <- 1 - (1 - eff_mpff) * (1 - eff_ptx) * (1 - eff_lmwh) *
-    (1 - eff_ruto) * (1 - eff_comp)
-  total_eff <- min(total_eff, 0.55)  # biological ceiling
-
-  # Exponential approach to new steady state (τ ≈ 8 weeks)
-  tau_hemo <- 8
-  avp_ss <- avp_baseline * (1 - total_eff)
-  avp <- avp_ss + (avp_baseline - avp_ss) * exp(-weeks / tau_hemo)
-  avp
-}
-
-# Venous refill time (VRT, seconds) — inversely related to reflux severity
-vrt_model <- function(weeks, ceap, incompetence,
-                      compression = FALSE, mpff = FALSE) {
-  vrt0 <- c(45, 30, 22, 15, 10, 8)[ceap]
-  inco_pen <- c(0, -5, -10)[incompetence]
-  vrt_baseline <- max(vrt0 + inco_pen, 5)
-
-  eff <- 1
-  if (compression) eff <- eff * 0.80   # compression improves VRT
-  if (mpff) eff <- eff * 0.92
-  vrt_ss <- min(vrt_baseline / eff, 45)
-  tau_vrt <- 6
-  vrt <- vrt_ss - (vrt_ss - vrt_baseline) * exp(-weeks / tau_vrt)
-  vrt
-}
-
-# Ankle circumference (edema proxy, cm above normal)
-edema_model <- function(weeks, ceap, bmi, age,
-                        mpff = FALSE, ruto = FALSE, lmwh = FALSE,
-                        compression = FALSE) {
-  edema0 <- c(0, 0.5, 1.2, 2.5, 3.8, 5.0)[ceap]
-  bmi_fac <- pmax((bmi - 25) * 0.05, 0)
-  age_fac <- pmax((age - 50) * 0.01, 0)
-  edema_baseline <- edema0 + bmi_fac + age_fac
-
-  eff_mpff  <- ifelse(mpff, 0.20, 0)
-  eff_ruto  <- ifelse(ruto, 0.15, 0)
-  eff_lmwh  <- ifelse(lmwh, 0.08, 0)
-  eff_comp  <- ifelse(compression, 0.35, 0)
-  total_eff <- 1 - (1 - eff_mpff) * (1 - eff_ruto) * (1 - eff_lmwh) *
-    (1 - eff_comp)
-  total_eff <- min(total_eff, 0.70)
-
-  tau_edema <- 4
-  edema_ss <- edema_baseline * (1 - total_eff)
-  edema <- edema_ss + (edema_baseline - edema_ss) * exp(-weeks / tau_edema)
-  edema
-}
-
-# =============================================================================
-# INFLAMMATORY BIOMARKER MODEL
-# =============================================================================
-
-# All biomarkers normalised to 1 = baseline, 0 = normal healthy
-inflam_model <- function(weeks, ceap, treatments = c()) {
-  tau_inf <- 10  # weeks
-
-  # Baseline severity (proportional to CEAP)
-  sev <- (ceap - 1) / 5  # 0–1
-
-  leukocyte  <- sev * 1.0
-  endothel   <- sev * 0.9
-  permeab    <- sev * 0.85
-  fibrin     <- sev * 0.80
-  composite  <- sev * 1.0
-
-  # Treatment effect (fraction of baseline reduction at steady state)
-  eff <- 0
-  if ("MPFF" %in% treatments)     eff <- eff + 0.28
-  if ("PTX" %in% treatments)      eff <- eff + 0.20
-  if ("LMWH" %in% treatments)     eff <- eff + 0.15
-  if ("Rutosides" %in% treatments) eff <- eff + 0.12
-  if ("Compression" %in% treatments) eff <- eff + 0.10
-  eff <- min(eff, 0.65)
-
-  decay <- 1 - (1 - exp(-weeks / tau_inf)) * eff
-
-  data.frame(
-    week = weeks,
-    Leukocyte_Activation  = pmax(leukocyte  * decay, 0),
-    Endothelial_Dysfunction = pmax(endothel * decay, 0),
-    Vascular_Permeability = pmax(permeab   * decay, 0),
-    Fibrin_Cuff           = pmax(fibrin     * decay, 0),
-    Inflammatory_Composite = pmax(composite * decay, 0)
-  )
-}
-
-# =============================================================================
-# CLINICAL ENDPOINT MODEL
-# =============================================================================
-
-vcss_model <- function(weeks, ceap, baseline_vcss, dvt, age,
-                       mpff = FALSE, ptx = FALSE, lmwh = FALSE, ruto = FALSE,
-                       compression = FALSE) {
-  # Composite VCSS reduction
-  eff_mpff  <- ifelse(mpff, 0.22, 0)
-  eff_ptx   <- ifelse(ptx, 0.12, 0)
-  eff_lmwh  <- ifelse(lmwh, 0.15, 0)
-  eff_ruto  <- ifelse(ruto, 0.10, 0)
-  eff_comp  <- ifelse(compression, 0.30, 0)
-  total_eff <- 1 - (1 - eff_mpff) * (1 - eff_ptx) * (1 - eff_lmwh) *
-    (1 - eff_ruto) * (1 - eff_comp)
-  total_eff <- min(total_eff, 0.65)
-
-  tau_vcss <- 8
-  vcss_ss <- baseline_vcss * (1 - total_eff)
-  vcss <- vcss_ss + (baseline_vcss - vcss_ss) * exp(-weeks / tau_vcss)
-  pmax(vcss, 0)
-}
-
-civiq_model <- function(weeks, ceap, baseline_vcss,
-                        mpff = FALSE, ptx = FALSE, lmwh = FALSE, ruto = FALSE,
-                        compression = FALSE) {
-  # CIVIQ-20: lower = better; baseline ~ 50 + ceap*4
-  civiq0 <- 40 + ceap * 4 + baseline_vcss * 0.5
-
-  eff_mpff  <- ifelse(mpff, 0.20, 0)
-  eff_ptx   <- ifelse(ptx, 0.10, 0)
-  eff_lmwh  <- ifelse(lmwh, 0.12, 0)
-  eff_ruto  <- ifelse(ruto, 0.09, 0)
-  eff_comp  <- ifelse(compression, 0.25, 0)
-  total_eff <- 1 - (1 - eff_mpff) * (1 - eff_ptx) * (1 - eff_lmwh) *
-    (1 - eff_ruto) * (1 - eff_comp)
-  total_eff <- min(total_eff, 0.55)
-
-  tau_civiq <- 10
-  civiq_ss <- 20  # MCID target
-  delta <- (civiq0 - civiq_ss) * total_eff
-  civiq <- civiq0 - delta * (1 - exp(-weeks / tau_civiq))
-  pmax(civiq, 20)
-}
-
-ulcer_model <- function(weeks, ceap, ulcer_area_cm2 = 5,
-                        mpff = FALSE, ptx = FALSE, lmwh = FALSE,
-                        compression = FALSE) {
-  if (ceap < 6) return(rep(0, length(weeks)))
-
-  eff_mpff  <- ifelse(mpff, 0.18, 0)
-  eff_ptx   <- ifelse(ptx, 0.12, 0)
-  eff_lmwh  <- ifelse(lmwh, 0.10, 0)
-  eff_comp  <- ifelse(compression, 0.45, 0)
-  total_eff <- 1 - (1 - eff_mpff) * (1 - eff_ptx) * (1 - eff_lmwh) *
-    (1 - eff_comp)
-  total_eff <- min(total_eff, 0.90)
-
-  tau_ulcer <- 12
-  ulcer_ss <- ulcer_area_cm2 * (1 - total_eff)
-  ulcer <- ulcer_ss + (ulcer_area_cm2 - ulcer_ss) * exp(-weeks / tau_ulcer)
-  pmax(ulcer, 0)
-}
-
-# =============================================================================
-# SCENARIO DEFINITIONS
-# =============================================================================
-
-scenarios <- list(
-  "Untreated"              = list(mpff=F, ptx=F, lmwh=F, ruto=F, comp=F),
-  "MPFF only"              = list(mpff=T, ptx=F, lmwh=F, ruto=F, comp=F),
-  "Compression only"       = list(mpff=F, ptx=F, lmwh=F, ruto=F, comp=T),
-  "PTX + Compression"      = list(mpff=F, ptx=T, lmwh=F, ruto=F, comp=T),
-  "LMWH + Compression"     = list(mpff=F, ptx=F, lmwh=T, ruto=F, comp=T),
-  "MPFF + Compression"     = list(mpff=T, ptx=F, lmwh=F, ruto=F, comp=T),
-  "Rutosides + Compression"= list(mpff=F, ptx=F, lmwh=F, ruto=T, comp=T),
-  "Combination (all)"      = list(mpff=T, ptx=T, lmwh=T, ruto=T, comp=T)
-)
-
-scenario_colors <- c(
-  "Untreated"              = "#e74c3c",
-  "MPFF only"              = "#3498db",
-  "Compression only"       = "#2ecc71",
-  "PTX + Compression"      = "#9b59b6",
-  "LMWH + Compression"     = "#e67e22",
-  "MPFF + Compression"     = "#1abc9c",
-  "Rutosides + Compression"= "#f39c12",
-  "Combination (all)"      = "#2c3e50"
-)
-
-# =============================================================================
-# UI
-# =============================================================================
+## -----------------------------------------------------------------------------
+## UI
+## -----------------------------------------------------------------------------
 
 ui <- navbarPage(
-  title = "CVI QSP Model Simulator",
-  theme = NULL,
-  header = tags$head(
-    tags$style(HTML("
-      body { font-family: 'Segoe UI', Arial, sans-serif; }
-      .navbar { background-color: #1a5276 !important; }
-      .navbar-brand, .navbar-nav > li > a { color: #fff !important; }
-      .navbar-nav > .active > a { background-color: #154360 !important; }
-      .well { background-color: #f8f9fa; border: 1px solid #dee2e6; }
-      .param-section { margin-bottom: 15px; }
-      .metric-box { background: #eaf4fb; border-left: 4px solid #1a5276;
-                    padding: 10px; margin: 5px 0; border-radius: 3px; }
-      h4 { color: #1a5276; }
-      .footer-refs { font-size: 11px; color: #7f8c8d; border-top: 1px solid #bdc3c7;
-                     padding-top: 10px; margin-top: 20px; }
-    "))
-  ),
+  title = "CVI QSP dashboard",
+  header = tags$head(tags$style(HTML(
+    ".well{background:#FAFAFA} .nav-tabs{font-size:13px}
+     .shiny-notification{position:fixed;top:60px;right:20px}"))),
 
-  # ── TAB 1: Patient Profile ─────────────────────────────────────────────────
   tabPanel(
-    "1. Patient Profile",
+    "1. Patient",
     sidebarLayout(
       sidebarPanel(
         width = 4,
-        h4("Demographics"),
-        sliderInput("age", "Age (years)", 30, 85, 58, step = 1),
-        radioButtons("sex", "Sex", choices = c("Female", "Male"), inline = TRUE),
-        sliderInput("bmi", "BMI (kg/m²)", 18, 45, 27, step = 0.5),
-
-        h4("Disease Characteristics"),
-        sliderInput("ceap", "CEAP Class", 1, 6, 3, step = 1),
-        sliderInput("vcss_base", "Baseline VCSS (0–30)", 0, 30, 8, step = 1),
-        sliderInput("disease_dur", "Disease Duration (years)", 0, 30, 5, step = 1),
-
-        h4("Risk Factors"),
-        checkboxInput("dvt_hx", "History of DVT", FALSE),
-        radioButtons("incompetence", "Valve Incompetence Severity",
-          choices = c("Mild" = 1, "Moderate" = 2, "Severe" = 3),
-          selected = 2),
-        radioButtons("occupation", "Occupation",
-          choices = c("Prolonged standing / sitting" = "standing", "Other" = "other"),
-          selected = "other"),
-
-        h4("Family / Lifestyle"),
-        checkboxInput("family_hx", "Family history of CVI", FALSE),
-        checkboxInput("smoker", "Current smoker", FALSE)
+        h4("Limb"),
+        selectInput("preset", "Clinical picture",
+                    choices = names(cvi_presets), selected = "C6 active ulcer"),
+        sliderInput("vfi", "Venous filling index (mL/s)",
+                    min = 1.5, max = 14, value = 11, step = 0.5),
+        helpText("Air plethysmography: <2 competent, 2-4 mild, 4-7 moderate, >7 severe."),
+        sliderInput("pump", "Calf pump efficiency", min = 0.45, max = 1.0,
+                    value = 0.65, step = 0.05),
+        sliderInput("ulcer", "Ulcer area at baseline (cm2)",
+                    min = 0, max = 30, value = 6, step = 0.5),
+        hr(),
+        h4("Treatment"),
+        selectInput("comp", "Compression", choices = names(CVI_COMPRESSION),
+                    selected = "Four-layer bandage (~40 mmHg)"),
+        checkboxGroupInput("drugs", "Drugs", choices = CVI_DRUGS,
+                           selected = "PTX"),
+        sliderInput("horizon", "Follow-up (days)", min = 30, max = 730,
+                    value = 365, step = 5),
+        actionButton("go", "Simulate", class = "btn-primary btn-block")
       ),
       mainPanel(
         width = 8,
-        h3("Patient Risk Profile Summary"),
-        fluidRow(
-          column(6, uiOutput("ceap_desc_box")),
-          column(6, uiOutput("risk_summary_box"))
-        ),
+        h4("Baseline state of this limb"),
+        p(tags$em(paste(
+          "Each preset is solved to the model's own untreated fixed point, so a",
+          "simulation with no treatment stays where it starts apart from the slow",
+          "progression of reflux."))),
+        tableOutput("baseline_tbl"),
         hr(),
-        h4("Baseline Disease Characteristics"),
-        tableOutput("baseline_table"),
-        hr(),
-        h4("CEAP Classification Reference"),
-        tableOutput("ceap_ref_table"),
-        div(class = "footer-refs",
-          "CEAP classification: Eklöf et al. J Vasc Surg 2004;40:1248–52. | ",
-          "VCSS: Vasquez et al. J Vasc Surg 2010;52:1387–96."
-        )
+        h4("What changes over the follow-up"),
+        plotOutput("overview_plot", height = "380px")
       )
     )
   ),
 
-  # ── TAB 2: Drug PK ─────────────────────────────────────────────────────────
   tabPanel(
-    "2. Drug PK",
-    sidebarLayout(
-      sidebarPanel(
-        width = 4,
-        h4("Select Drugs"),
-        checkboxGroupInput("pk_drugs", NULL,
-          choices  = c("MPFF (Daflon)", "Pentoxifylline (PTX)",
-                       "LMWH (Enoxaparin)", "Rutosides (HR)"),
-          selected = c("MPFF (Daflon)", "Pentoxifylline (PTX)")
-        ),
-        hr(),
-        h4("Doses"),
-        numericInput("dose_mpff",  "MPFF dose (mg/dose)",       500, 250, 1000, 50),
-        numericInput("dose_ptx",   "PTX dose (mg/dose)",        400, 100,  800, 50),
-        numericInput("dose_lmwh",  "LMWH dose (mg/dose)",        40,  20,  100, 10),
-        numericInput("dose_ruto",  "Rutosides dose (mg/dose)",  500, 250, 1000, 50),
-        hr(),
-        sliderInput("pk_time", "Time range (hours)", 1, 72, 48, step = 1),
-        checkboxInput("pk_multidose", "Multiple-dose (steady state)", TRUE)
-      ),
-      mainPanel(
-        width = 8,
-        h3("Plasma Concentration vs Time"),
-        plotlyOutput("pk_plot", height = "380px"),
-        hr(),
-        h4("PK Summary Table (per drug, single dose)"),
-        tableOutput("pk_summary_table"),
-        div(class = "footer-refs",
-          "PK parameters — MPFF: Cospite et al. Int Angiol 1989;8:61–5. | ",
-          "PTX: Ward & Clissold. Drugs 1987;34:50–97. | ",
-          "Enoxaparin: Hirsh et al. Chest 2001;119:64S–94S. | ",
-          "Rutosides: Wadworth & Faulds. Drugs 1992;44:1013–32."
-        )
-      )
+    "2. Pharmacokinetics",
+    fluidRow(
+      column(8, plotOutput("pk_plot", height = "420px")),
+      column(4, h4("Steady state"), tableOutput("pk_tbl"),
+             helpText(HTML(paste(
+               "Diosmetin is the circulating active moiety of MPFF.",
+               "Pentoxifylline is modelled as the parent + M1 active moiety.",
+               "Enoxaparin is expressed as anti-Xa IU/mL and sulodexide as an",
+               "exposure index in LSU/L."))))
+    ),
+    hr(),
+    h4("First 3 days in detail"),
+    plotOutput("pk_zoom", height = "300px")
+  ),
+
+  tabPanel(
+    "3. Haemodynamics & oedema",
+    fluidRow(
+      column(6, plotOutput("avp_plot", height = "320px")),
+      column(6, plotOutput("oedema_plot", height = "320px"))
+    ),
+    hr(),
+    fluidRow(
+      column(6, h4("Ambulatory venous pressure against reflux"),
+             plotOutput("avp_curve", height = "300px")),
+      column(6, h4("Compression dose-response"),
+             plotOutput("comp_curve", height = "300px"))
     )
   ),
 
-  # ── TAB 3: Venous Hemodynamics ─────────────────────────────────────────────
   tabPanel(
-    "3. Venous Hemodynamics",
+    "4. Biomarkers",
+    p(tags$em(paste(
+      "The inflammatory chain is a cascade of first-order transfers driven by",
+      "venous pressure, so at steady state every index equals the pressure",
+      "stimulus (AVP - 25 mmHg)/40."))),
+    plotOutput("biomarker_plot", height = "420px"),
+    hr(),
+    fluidRow(column(6, h4("Baseline vs end of follow-up"),
+                    tableOutput("biomarker_tbl")),
+             column(6, h4("Pericapillary fibrin cuff"),
+                    plotOutput("fibrin_plot", height = "260px")))
+  ),
+
+  tabPanel(
+    "5. Clinical endpoints",
+    fluidRow(
+      column(4, plotOutput("ulcer_plot", height = "300px")),
+      column(4, plotOutput("vcss_plot", height = "300px")),
+      column(4, plotOutput("civiq_plot", height = "300px"))
+    ),
+    hr(),
+    h4("Venous Clinical Severity Score components at the end of follow-up"),
+    plotOutput("vcss_components", height = "280px")
+  ),
+
+  tabPanel(
+    "6. Scenario comparison",
+    p("Ten treatment strategies simulated from the same baseline limbs."),
+    actionButton("run_sc", "Run the ten scenarios", class = "btn-primary"),
+    hr(),
+    plotOutput("scenario_plot", height = "420px"),
+    hr(),
+    tableOutput("scenario_tbl")
+  ),
+
+  tabPanel(
+    "7. Virtual trial",
     sidebarLayout(
       sidebarPanel(
-        width = 4,
-        h4("Treatment Options"),
-        checkboxInput("hemo_mpff", "MPFF", FALSE),
-        checkboxInput("hemo_ptx",  "Pentoxifylline", FALSE),
-        checkboxInput("hemo_lmwh", "LMWH", FALSE),
-        checkboxInput("hemo_ruto", "Rutosides", FALSE),
-        checkboxInput("hemo_comp", "Compression Therapy", TRUE),
-        hr(),
-        h4("Patient Parameters"),
-        p("(Derived from Tab 1 — adjust sliders there)"),
-        sliderInput("hemo_weeks", "Simulation duration (weeks)", 4, 52, 24, step = 4)
+        width = 3,
+        h4("Ulcer-healing trial"),
+        sliderInput("n_pop", "Patients per arm", min = 50, max = 400,
+                    value = 150, step = 50),
+        sliderInput("area_med", "Median ulcer area (cm2)", min = 1, max = 15,
+                    value = 5, step = 0.5),
+        selectInput("trial_comp", "Background compression",
+                    choices = names(CVI_COMPRESSION),
+                    selected = "Four-layer bandage (~40 mmHg)"),
+        actionButton("run_trial", "Run trial", class = "btn-primary btn-block"),
+        helpText("Each arm reuses the same simulated patients, so the arms differ only in treatment.")
       ),
       mainPanel(
-        width = 8,
-        h3("Venous Hemodynamic Parameters Over Time"),
-        plotlyOutput("avp_plot",   height = "270px"),
-        plotlyOutput("edema_plot", height = "270px"),
+        width = 9,
+        plotOutput("km_plot", height = "400px"),
         hr(),
-        h4("Venous Refill Time & Reflux"),
-        fluidRow(
-          column(6, plotlyOutput("vrt_plot", height = "230px")),
-          column(6, uiOutput("hemo_metrics_box"))
-        ),
-        div(class = "footer-refs",
-          "AVP: Nicolaides et al. Cardiovasc Surg 2000;8:463–78. | ",
-          "Compression: Amsler et al. J Vasc Surg 2009;49:1533–8. | ",
-          "MPFF hemodynamics: Ramelet et al. Angiology 2000;51:27–35."
-        )
-      )
+        h4("Complete healing and risk ratios against compression alone"),
+        tableOutput("trial_tbl"),
+        helpText(HTML(paste(
+          "Reference values &mdash; compression alone at 24 weeks 65 % (ESCHAR,",
+          "Barwell 2004); pentoxifylline added to compression RR 1.56 and without",
+          "compression RR 2.25 (Jull 2012 Cochrane); MPFF added to compression",
+          "RR 1.32 (Coleridge-Smith 2005); sulodexide at 3 months RR 1.62",
+          "(Coccheri 2002)."))))
     )
   ),
 
-  # ── TAB 4: Inflammatory Biomarkers ─────────────────────────────────────────
   tabPanel(
-    "4. Inflammatory Biomarkers",
-    sidebarLayout(
-      sidebarPanel(
-        width = 4,
-        h4("Active Treatments"),
-        checkboxGroupInput("inf_treatments", NULL,
-          choices  = c("MPFF", "PTX", "LMWH", "Rutosides", "Compression"),
-          selected = c("MPFF", "Compression")
-        ),
-        hr(),
-        sliderInput("inf_weeks", "Simulation duration (weeks)", 4, 52, 24, step = 4),
-        hr(),
-        h4("Heatmap Time Points (weeks)"),
-        checkboxGroupInput("heat_weeks", NULL,
-          choices  = c(0, 4, 8, 12, 24, 52),
-          selected = c(0, 4, 12, 24)
-        )
-      ),
-      mainPanel(
-        width = 8,
-        h3("Inflammatory Biomarker Time Courses"),
-        plotlyOutput("biomarker_plot", height = "380px"),
-        hr(),
-        h4("Biomarker Heatmap at Selected Time Points"),
-        plotlyOutput("biomarker_heatmap", height = "280px"),
-        div(class = "footer-refs",
-          "Leukocyte activation: Coleridge-Smith et al. Lancet 1988;ii:695–7. | ",
-          "Endothelial dysfunction: Bergan et al. N Engl J Med 2006;355:488–98. | ",
-          "MPFF anti-inflammatory: Shoab et al. Eur J Vasc Endovasc Surg 1999;18:512–6."
-        )
-      )
-    )
-  ),
-
-  # ── TAB 5: Clinical Endpoints ───────────────────────────────────────────────
-  tabPanel(
-    "5. Clinical Endpoints",
-    sidebarLayout(
-      sidebarPanel(
-        width = 4,
-        h4("Active Treatments"),
-        checkboxInput("ep_mpff", "MPFF",            TRUE),
-        checkboxInput("ep_ptx",  "Pentoxifylline",  FALSE),
-        checkboxInput("ep_lmwh", "LMWH",            FALSE),
-        checkboxInput("ep_ruto", "Rutosides",       FALSE),
-        checkboxInput("ep_comp", "Compression",     TRUE),
-        hr(),
-        sliderInput("ep_weeks",  "Simulation duration (weeks)", 4, 52, 24, step = 4),
-        conditionalPanel(
-          condition = "input.ceap == 6",
-          hr(),
-          h4("Ulcer Parameters (C6)"),
-          numericInput("ulcer_area", "Initial ulcer area (cm²)", 5, 1, 50, 0.5)
-        )
-      ),
-      mainPanel(
-        width = 8,
-        h3("Clinical Endpoint Trajectories"),
-        plotlyOutput("vcss_plot",   height = "260px"),
-        plotlyOutput("civiq_plot",  height = "260px"),
-        conditionalPanel(
-          condition = "input.ceap == 6",
-          plotlyOutput("ulcer_plot", height = "240px")
-        ),
-        hr(),
-        h4("VCSS % Reduction by Scenario (at endpoint)"),
-        plotlyOutput("vcss_bar", height = "260px"),
-        div(class = "footer-refs",
-          "MPFF VCSS: Gillet et al. Angiology 2000;51:47–56. | ",
-          "CIVIQ-20: Launois et al. Int Angiol 2002;21:35–44. | ",
-          "Ulcer healing: Guilhou et al. Phlebology 1997;12:15–20. | ",
-          "PTX ulcers: Colgan et al. Lancet 1990;335:1490–2."
-        )
-      )
-    )
-  ),
-
-  # ── TAB 6: Scenario Comparison ─────────────────────────────────────────────
-  tabPanel(
-    "6. Scenario Comparison",
-    sidebarLayout(
-      sidebarPanel(
-        width = 4,
-        h4("Select Scenarios to Compare"),
-        checkboxGroupInput("sc_scenarios", NULL,
-          choices  = names(scenarios),
-          selected = c("Untreated", "MPFF + Compression",
-                       "PTX + Compression", "Combination (all)")
-        ),
-        hr(),
-        sliderInput("sc_weeks", "Time horizon (weeks)", 1, 52, 24, step = 1),
-        hr(),
-        h4("Outcome of Interest"),
-        radioButtons("sc_outcome", NULL,
-          choices  = c("VCSS", "CIVIQ-20", "AVP (mmHg)", "Edema (cm)"),
-          selected = "VCSS"
-        )
-      ),
-      mainPanel(
-        width = 8,
-        h3("Scenario Comparison"),
-        plotlyOutput("sc_time_plot", height = "350px"),
-        hr(),
-        fluidRow(
-          column(6,
-            h4("Summary Table at Time Horizon"),
-            tableOutput("sc_summary_table")
-          ),
-          column(6,
-            h4("Radar Chart — Treatment Efficacy"),
-            plotlyOutput("radar_plot", height = "320px")
-          )
-        ),
-        hr(),
-        h4("Comparative Bar Chart — % Improvement"),
-        plotlyOutput("sc_bar_plot", height = "280px"),
-        div(class = "footer-refs",
-          "Key trials: RELIEF (MPFF, 2001) · ESCHAR (compression, 2004) · ",
-          "ENOXACVI (LMWH, 2002) · Colgan et al. (PTX, 1990) · ",
-          "Cesarone et al. (Rutosides, 2006)"
-        )
-      )
-    )
+    "About",
+    fluidRow(column(9,
+      h3("Chronic venous insufficiency QSP model, v2"),
+      p(HTML(paste(
+        "Eighteen ordinary differential equations in days: eight for the",
+        "pharmacokinetics of MPFF, pentoxifylline, enoxaparin and sulodexide,",
+        "and ten for the disease &mdash; venous reflux, endothelial activation,",
+        "leukocyte trapping, cytokines, MMP/TIMP imbalance, the pericapillary",
+        "fibrin cuff, interstitial fluid, lipodermatosclerosis, ulcer area and",
+        "the CIVIQ-20 quality-of-life score."))),
+      h4("Things this dashboard will not pretend"),
+      tags$ul(
+        tags$li("Compression does not normalise ambulatory venous pressure; it lowers it by 10-15 %."),
+        tags$li("No drug here repairs an incompetent valve, so reflux keeps progressing slowly on treatment."),
+        tags$li("A fraction of simulated ulcers never close, as in every real trial."),
+        tags$li("Stopping a drug returns the limb towards its untreated state.")),
+      h4("Validation"),
+      p(HTML(paste(
+        "The model reproduces 39 of 39 pre-registered checks, 25 of which were",
+        "held out from calibration. Run <code>cvi_run_validation()</code> to",
+        "reproduce them, and see <code>../validation.md</code> for the record."))),
+      p(tags$strong("For education and research only. Not for clinical use."))))
   )
-)  # end navbarPage
+)
 
-
-# =============================================================================
-# SERVER
-# =============================================================================
+## -----------------------------------------------------------------------------
+## Server
+## -----------------------------------------------------------------------------
 
 server <- function(input, output, session) {
 
-  # ── Reactive accessors ─────────────────────────────────────────────────────
-  ceap  <- reactive(as_num(input$ceap, 3))
-  age   <- reactive(as_num(input$age, 58))
-  bmi   <- reactive(as_num(input$bmi, 27))
-  dvt   <- reactive(isTRUE(input$dvt_hx))
-  inco  <- reactive(as_num(input$incompetence, 2))
-  vcss0 <- reactive(as_num(input$vcss_base, 8))
+  ## Keep the sliders in step with the chosen preset.
+  observeEvent(input$preset, {
+    p <- cvi_presets[[input$preset]]
+    updateSliderInput(session, "vfi",  value = p$vfi)
+    updateSliderInput(session, "pump", value = p$pump)
+    updateSliderInput(session, "ulcer",
+                      value = if (grepl("C6", input$preset)) 6 else 0)
+  }, ignoreInit = TRUE)
 
-  # ── TAB 1 outputs ──────────────────────────────────────────────────────────
-  ceap_descs <- c(
-    "C1 — Telangiectasias / reticular veins (spider veins)",
-    "C2 — Varicose veins (≥3 mm diameter)",
-    "C3 — Oedema of venous origin (no skin changes)",
-    "C4a — Pigmentation or eczema",
-    "C4b — Lipodermatosclerosis or atrophie blanche",
-    "C5 — Healed venous ulcer",
-    "C6 — Active venous ulcer"
-  )
+  p_int <- reactive(unname(CVI_COMPRESSION[[input$comp]]))
 
-  output$ceap_desc_box <- renderUI({
-    desc <- ceap_descs[ceap() + 1]
-    div(class = "metric-box",
-      h5(strong("CEAP Class")),
-      p(strong(paste0("C", ceap())), "—", substr(desc, 5, nchar(desc)))
-    )
+  baseline <- reactive({
+    cvi_baseline(input$vfi, input$pump, ulcer = input$ulcer)
   })
 
-  output$risk_summary_box <- renderUI({
-    risk_score <- ceap() * 2 +
-      ifelse(dvt(), 3, 0) +
-      inco() +
-      ifelse(input$occupation == "standing", 1, 0) +
-      ifelse(bmi() > 30, 1, 0) +
-      ifelse(isTRUE(input$family_hx), 1, 0)
+  sim <- eventReactive(input$go, {
+    withProgress(message = "Integrating the ODE system", value = 0.4, {
+      cvi_simulate(baseline(), drugs = input$drugs, p_int = p_int(),
+                   end = input$horizon, delta = 1)
+    })
+  }, ignoreNULL = FALSE)
 
-    risk_cat <- if (risk_score <= 5) "Low" else if (risk_score <= 10) "Moderate" else "High"
-    risk_col <- if (risk_score <= 5) "#27ae60" else if (risk_score <= 10) "#e67e22" else "#e74c3c"
+  ## ---- Tab 1 ---------------------------------------------------------------
+  output$baseline_tbl <- renderTable({
+    b <- baseline()
+    o <- cvi_simulate(b, character(), p_int(), end = 1, delta = 1)
+    data.frame(
+      Quantity = c("Venous filling index (mL/s)",
+                   "Ambulatory venous pressure (mmHg)",
+                   "Endothelial activation index",
+                   "Pericapillary fibrin cuff",
+                   "Ankle circumference excess (cm)",
+                   "Lipodermatosclerosis (0-10)",
+                   "Ulcer area (cm2)",
+                   "VCSS (0-30)", "CIVIQ-20 (0 best, 100 worst)"),
+      Value = c(sprintf("%.1f", b$BL_VFI), sprintf("%.1f", o$AVP[1]),
+                sprintf("%.3f", b$BL_ENDO), sprintf("%.3f", b$BL_FIB),
+                sprintf("%.2f", b$BL_IFV / 118), sprintf("%.2f", b$BL_LDS),
+                sprintf("%.2f", b$BL_ULC), sprintf("%.1f", o$VCSS[1]),
+                sprintf("%.1f", o$CIVIQ[1])),
+      check.names = FALSE)
+  }, striped = TRUE, width = "100%")
 
-    div(class = "metric-box",
-      h5(strong("Overall Risk Score")),
-      tags$span(style = paste0("color:", risk_col, "; font-size:22px; font-weight:bold;"),
-        paste0(risk_score, " / 20 (", risk_cat, ")")
-      )
-    )
+  output$overview_plot <- renderPlot({
+    d <- sim() %>%
+      select(time, AVP, OEDEMA, ULC_AREA, VCSS, CIVIQ, FIBCUFF) %>%
+      pivot_longer(-time) %>%
+      mutate(name = factor(name,
+        levels = c("AVP", "OEDEMA", "FIBCUFF", "ULC_AREA", "VCSS", "CIVIQ"),
+        labels = c("AVP (mmHg)", "Ankle excess (cm)", "Fibrin cuff",
+                   "Ulcer area (cm2)", "VCSS", "CIVIQ-20")))
+    ggplot(d, aes(time, value)) +
+      geom_line(colour = CVI_PAL[1], linewidth = 0.9) +
+      facet_wrap(~name, scales = "free_y", nrow = 2) +
+      labs(x = "Day", y = NULL) + cvi_theme
   })
 
-  output$baseline_table <- renderTable({
-    avp_val <- avp_model(0, ceap(), dvt(), inco())
-    vrt_val <- vrt_model(0, ceap(), inco())
-    edema_val <- edema_model(0, ceap(), bmi(), age())
+  ## ---- Tab 2 ---------------------------------------------------------------
+  pk_long <- function(d) {
+    d %>% select(time, CDIOS, CPTX, CAXA, CSULO) %>%
+      pivot_longer(-time) %>%
+      mutate(name = factor(name, levels = c("CDIOS", "CPTX", "CAXA", "CSULO"),
+        labels = c("Diosmetin (mg/L)", "Pentoxifylline moiety (mg/L)",
+                   "Anti-Xa (IU/mL)", "Sulodexide (LSU/L)")))
+  }
+  output$pk_plot <- renderPlot({
+    ggplot(pk_long(sim()), aes(time, value, colour = name)) +
+      geom_line(linewidth = 0.8) +
+      facet_wrap(~name, scales = "free_y") +
+      scale_colour_manual(values = CVI_PAL) + guides(colour = "none") +
+      labs(title = "Plasma exposure over the whole follow-up",
+           x = "Day", y = NULL) + cvi_theme
+  })
+  output$pk_zoom <- renderPlot({
+    d <- cvi_simulate(baseline(), input$drugs, p_int(), end = 3, delta = 0.02)
+    ggplot(pk_long(d), aes(time, value, colour = name)) +
+      geom_line(linewidth = 0.8) +
+      facet_wrap(~name, scales = "free_y", nrow = 1) +
+      scale_colour_manual(values = CVI_PAL) + guides(colour = "none") +
+      labs(x = "Day", y = NULL) + cvi_theme
+  })
+  output$pk_tbl <- renderTable({
+    d <- sim(); n <- nrow(d); w <- d[d$time > max(d$time) - 7, ]
     data.frame(
-      Parameter = c("CEAP Class", "Baseline VCSS", "Ambulatory Venous Pressure (mmHg)",
-                    "Venous Refill Time (sec)", "Ankle Oedema (cm above normal)",
-                    "Disease Duration (years)", "Age (years)", "BMI (kg/m²)"),
-      Value = c(
-        paste0("C", ceap()), vcss0(),
-        round(avp_val, 1), round(vrt_val, 1), round(edema_val, 2),
-        input$disease_dur, age(), bmi()
-      )
-    )
-  }, striped = TRUE, bordered = TRUE, hover = TRUE)
+      Analyte = c("Diosmetin", "Pentoxifylline moiety", "Anti-Xa", "Sulodexide"),
+      Cmax = sprintf("%.3f", c(max(w$CDIOS), max(w$CPTX), max(w$CAXA), max(w$CSULO))),
+      Cmin = sprintf("%.3f", c(min(w$CDIOS), min(w$CPTX), min(w$CAXA), min(w$CSULO))),
+      check.names = FALSE)
+  }, striped = TRUE)
 
-  output$ceap_ref_table <- renderTable({
+  ## ---- Tab 3 ---------------------------------------------------------------
+  output$avp_plot <- renderPlot({
+    ggplot(sim(), aes(time, AVP)) +
+      geom_hline(yintercept = 30, linetype = "dashed", colour = "grey50") +
+      annotate("text", x = 0, y = 31, label = "normal AVP", hjust = 0,
+               size = 3, colour = "grey40") +
+      geom_line(colour = CVI_PAL[2], linewidth = 1) +
+      labs(title = "Ambulatory venous pressure", x = "Day", y = "mmHg") +
+      cvi_theme
+  })
+  output$oedema_plot <- renderPlot({
+    ggplot(sim(), aes(time, OEDEMA)) +
+      geom_line(colour = CVI_PAL[1], linewidth = 1) +
+      labs(title = "Ankle circumference above normal", x = "Day", y = "cm") +
+      cvi_theme
+  })
+  output$avp_curve <- renderPlot({
+    v <- seq(1.5, 14, by = 0.5)
+    a <- vapply(v, function(x)
+      cvi_simulate(cvi_baseline(x, input$pump), character(), 0,
+                   end = 1, delta = 1)$AVP[1], 0)
+    ggplot(data.frame(v, a), aes(v, a)) +
+      geom_line(colour = CVI_PAL[3], linewidth = 1) +
+      geom_point(data = data.frame(v = input$vfi,
+        a = cvi_simulate(baseline(), character(), 0, end = 1, delta = 1)$AVP[1]),
+        colour = CVI_PAL[2], size = 3) +
+      labs(x = "Venous filling index (mL/s)", y = "AVP (mmHg)") + cvi_theme
+  })
+  output$comp_curve <- renderPlot({
+    p <- seq(0, 50, by = 2)
+    d <- do.call(rbind, lapply(p, function(x) {
+      o <- cvi_simulate(baseline(), character(), x, end = 90, delta = 90)
+      data.frame(p = x, AVP = o$AVP[1], oedema = o$OEDEMA[2])
+    }))
+    ggplot(pivot_longer(d, -p), aes(p, value, colour = name)) +
+      geom_line(linewidth = 1) +
+      facet_wrap(~name, scales = "free_y",
+                 labeller = as_labeller(c(AVP = "AVP (mmHg)",
+                                          oedema = "Ankle excess at 90 d (cm)"))) +
+      scale_colour_manual(values = CVI_PAL[c(2, 1)]) + guides(colour = "none") +
+      labs(x = "Interface pressure (mmHg)", y = NULL) + cvi_theme
+  })
+
+  ## ---- Tab 4 ---------------------------------------------------------------
+  output$biomarker_plot <- renderPlot({
+    d <- sim() %>% select(time, ENDO, WBC, CYT, MMP) %>%
+      pivot_longer(-time) %>%
+      mutate(name = factor(name, levels = c("ENDO", "WBC", "CYT", "MMP"),
+        labels = c("Endothelial activation", "Leukocyte trapping",
+                   "TNF-alpha / IL-1", "MMP / TIMP imbalance")))
+    ggplot(d, aes(time, value, colour = name)) +
+      geom_line(linewidth = 0.9) +
+      scale_colour_manual(values = CVI_PAL) +
+      labs(x = "Day", y = "Index (1.0 = the level reached at AVP 65 mmHg)") +
+      cvi_theme
+  })
+  output$fibrin_plot <- renderPlot({
+    ggplot(sim(), aes(time, FIBCUFF)) +
+      geom_line(colour = CVI_PAL[4], linewidth = 1) +
+      ylim(0, 1) + labs(x = "Day", y = "0 none, 1 confluent") + cvi_theme
+  })
+  output$biomarker_tbl <- renderTable({
+    d <- sim(); a <- d[1, ]; b <- d[nrow(d), ]
     data.frame(
-      Class = paste0("C", 1:6),
-      Description = c("Telangiectasias / reticular veins",
-                      "Varicose veins ≥3 mm",
-                      "Venous oedema",
-                      "Skin changes (pigmentation, eczema)",
-                      "Healed venous ulcer",
-                      "Active venous ulcer"),
-      `Typical AVP (mmHg)` = c(20,30,42,55,65,78),
-      `Typical VCSS` = c("0–2","3–5","5–9","8–14","12–18","16–30"),
-      check.names = FALSE
-    )
-  }, striped = TRUE, bordered = TRUE)
+      Marker = c("Endothelial activation", "Leukocyte trapping",
+                 "TNF-alpha / IL-1", "MMP / TIMP", "Fibrin cuff",
+                 "Lipodermatosclerosis"),
+      Baseline = sprintf("%.3f", c(a$ENDO, a$WBC, a$CYT, a$MMP, a$FIBCUFF, a$LDS)),
+      End      = sprintf("%.3f", c(b$ENDO, b$WBC, b$CYT, b$MMP, b$FIBCUFF, b$LDS)),
+      check.names = FALSE)
+  }, striped = TRUE)
 
-  # ── TAB 2: PK ──────────────────────────────────────────────────────────────
-  output$pk_plot <- renderPlotly({
-    t_vec <- seq(0, input$pk_time, length.out = 500)
-    selected <- input$pk_drugs
-    if (length(selected) == 0) return(plotly_empty())
+  ## ---- Tab 5 ---------------------------------------------------------------
+  output$ulcer_plot <- renderPlot({
+    ggplot(sim(), aes(time, ULC_AREA)) +
+      geom_line(colour = CVI_PAL[2], linewidth = 1) +
+      labs(title = "Ulcer area", x = "Day", y = "cm2") + cvi_theme
+  })
+  output$vcss_plot <- renderPlot({
+    ggplot(sim(), aes(time, VCSS)) +
+      geom_line(colour = CVI_PAL[5], linewidth = 1) + ylim(0, 30) +
+      labs(title = "VCSS", x = "Day", y = "0-30") + cvi_theme
+  })
+  output$civiq_plot <- renderPlot({
+    ggplot(sim(), aes(time, CIVIQ)) +
+      geom_line(colour = CVI_PAL[3], linewidth = 1) + ylim(0, 100) +
+      labs(title = "CIVIQ-20 (lower is better)", x = "Day", y = "0-100") +
+      cvi_theme
+  })
+  output$vcss_components <- renderPlot({
+    d <- sim(); b <- d[nrow(d), ]
+    comp <- c(
+      "Pain" = min(3, 2 * max(0, b$CYT)),
+      "Varicose veins" = min(3, 3 * (b$VFI - 1.5) / 13.5 * 2.2),
+      "Oedema" = min(3, b$OEDEMA / 1.1),
+      "Pigmentation" = min(3, 3 * (b$LDS / 10) * 1.4),
+      "Inflammation" = min(3, 2.4 * (b$LDS / 10) + 0.6 * min(1, max(0, b$CYT))),
+      "Induration" = min(3, 3 * (b$LDS / 10)),
+      "Ulcer number" = if (b$ULC_AREA > 0.05) 1 else 0,
+      "Ulcer size" = if (b$ULC_AREA > 0.05) min(3, 1 + b$ULC_AREA / 4) else 0,
+      "No compression" = if (p_int() > 0) 0 else 2)
+    ggplot(data.frame(part = factor(names(comp), levels = rev(names(comp))),
+                      v = as.numeric(comp)),
+           aes(part, v)) +
+      geom_col(fill = CVI_PAL[5], width = 0.65) + coord_flip() + ylim(0, 3) +
+      labs(x = NULL, y = "Component score (0-3)") + cvi_theme
+  })
 
-    drug_map <- list(
-      "MPFF (Daflon)"        = list(key="MPFF",     dose=input$dose_mpff,  color="#3498db"),
-      "Pentoxifylline (PTX)" = list(key="PTX",      dose=input$dose_ptx,   color="#e74c3c"),
-      "LMWH (Enoxaparin)"   = list(key="LMWH",     dose=input$dose_lmwh,  color="#2ecc71"),
-      "Rutosides (HR)"       = list(key="Rutosides", dose=input$dose_ruto,  color="#9b59b6")
-    )
+  ## ---- Tab 6 ---------------------------------------------------------------
+  scen <- eventReactive(input$run_sc, {
+    withProgress(message = "Running the ten scenarios", value = 0.5,
+                 cvi_scenarios(end = 365))
+  })
+  output$scenario_plot <- renderPlot({
+    d <- scen() %>% select(scenario, time, ULC_AREA, OEDEMA, VCSS, CIVIQ) %>%
+      pivot_longer(c(-scenario, -time)) %>%
+      mutate(name = factor(name,
+        levels = c("ULC_AREA", "OEDEMA", "VCSS", "CIVIQ"),
+        labels = c("Ulcer area (cm2)", "Ankle excess (cm)", "VCSS", "CIVIQ-20")))
+    ggplot(d, aes(time, value, colour = scenario)) +
+      geom_line(linewidth = 0.8) +
+      facet_wrap(~name, scales = "free_y") +
+      scale_colour_manual(values = rep(CVI_PAL, 2)) +
+      guides(colour = guide_legend(ncol = 2)) +
+      labs(x = "Day", y = NULL) + cvi_theme +
+      theme(legend.text = element_text(size = 8))
+  })
+  output$scenario_tbl <- renderTable({
+    cvi_scenario_summary(scen(), 182)
+  }, striped = TRUE, width = "100%")
 
-    p <- plot_ly()
-    for (dname in selected) {
-      dm  <- drug_map[[dname]]
-      prm <- pk_params[[dm$key]]
-      if (input$pk_multidose) {
-        conc <- pk_multidose(t_vec, dm$dose, prm$ka, prm$ke, prm$Vd, prm$F, prm$tau)
-      } else {
-        conc <- pk_oral(t_vec, dm$dose, prm$ka, prm$ke, prm$Vd, prm$F)
+  ## ---- Tab 7 ---------------------------------------------------------------
+  trial <- eventReactive(input$run_trial, {
+    withProgress(message = "Simulating the trial arms", value = 0.2, {
+      p <- unname(CVI_COMPRESSION[[input$trial_comp]])
+      vp <- cvi_virtual_population(n = input$n_pop, area_median = input$area_med,
+                                   p_int = p)
+      arms <- list("Compression alone" = character(),
+                   "+ pentoxifylline"  = "PTX",
+                   "+ MPFF"            = "MPFF",
+                   "+ sulodexide"      = "SULO",
+                   "No compression"    = character())
+      out <- list()
+      for (i in seq_along(arms)) {
+        incProgress(1 / length(arms))
+        id <- vp
+        if (names(arms)[i] == "No compression") id$P_INT <- 0
+        out[[names(arms)[i]]] <- cvi_simulate_pop(id, arms[[i]], end = 365,
+                                                  delta = 7)
       }
-      p <- add_trace(p, x = t_vec, y = conc, type = "scatter", mode = "lines",
-        name = dname, line = list(color = dm$color, width = 2.5))
-    }
-    layout(p,
-      xaxis = list(title = "Time (hours)", gridcolor = "#ecf0f1"),
-      yaxis = list(title = "Plasma Concentration (µg/L or IU/mL equivalent)",
-                   gridcolor = "#ecf0f1"),
-      legend = list(orientation = "h"),
-      plot_bgcolor  = "#fdfdfd",
-      paper_bgcolor = "#fdfdfd",
-      margin = list(t = 30)
-    )
-  })
-
-  output$pk_summary_table <- renderTable({
-    drug_map <- list(
-      "MPFF (Daflon)"        = list(key="MPFF",     dose=input$dose_mpff),
-      "Pentoxifylline (PTX)" = list(key="PTX",      dose=input$dose_ptx),
-      "LMWH (Enoxaparin)"   = list(key="LMWH",     dose=input$dose_lmwh),
-      "Rutosides (HR)"       = list(key="Rutosides", dose=input$dose_ruto)
-    )
-    selected <- input$pk_drugs
-    if (length(selected) == 0) return(data.frame(Drug = character(0)))
-
-    t_dense <- seq(0, 48, length.out = 2000)
-    rows <- lapply(selected, function(dname) {
-      dm  <- drug_map[[dname]]
-      prm <- pk_params[[dm$key]]
-      conc <- pk_oral(t_dense, dm$dose, prm$ka, prm$ke, prm$Vd, prm$F)
-      cmax <- max(conc)
-      tmax <- t_dense[which.max(conc)]
-      auc  <- sum(diff(t_dense) * (head(conc, -1) + tail(conc, -1)) / 2)
-      t_half <- log(2) / prm$ke
-      data.frame(Drug = dname,
-        `Cmax (µg/L)` = round(cmax, 2),
-        `Tmax (h)`    = round(tmax, 2),
-        `AUC0-∞ (µg·h/L)` = round(auc, 1),
-        `t½ (h)` = round(t_half, 2),
-        check.names = FALSE)
+      out
     })
-    do.call(rbind, rows)
-  }, striped = TRUE, bordered = TRUE)
-
-  # ── TAB 3: Hemodynamics ────────────────────────────────────────────────────
-  hemo_weeks_vec <- reactive(seq(0, input$hemo_weeks, by = 0.5))
-
-  avp_treated <- reactive({
-    avp_model(hemo_weeks_vec(), ceap(), dvt(), inco(),
-              mpff=input$hemo_mpff, ptx=input$hemo_ptx,
-              lmwh=input$hemo_lmwh, ruto=input$hemo_ruto,
-              compression=input$hemo_comp)
   })
-  avp_untreated <- reactive({
-    avp_model(hemo_weeks_vec(), ceap(), dvt(), inco())
+  output$km_plot <- renderPlot({
+    tr <- trial()
+    wk <- seq(0, 52, by = 2)
+    d <- do.call(rbind, lapply(names(tr), function(nm)
+      data.frame(arm = nm, week = wk,
+                 healed = 100 * vapply(wk, function(w) cvi_healed_by(tr[[nm]], w), 0))))
+    ggplot(d, aes(week, healed, colour = arm)) +
+      geom_step(linewidth = 1) +
+      geom_vline(xintercept = 24, linetype = "dashed", colour = "grey55") +
+      annotate("text", x = 24.5, y = 3, label = "24 weeks", hjust = 0,
+               size = 3, colour = "grey40") +
+      scale_colour_manual(values = CVI_PAL) + ylim(0, 100) +
+      labs(title = "Cumulative proportion with a completely healed ulcer",
+           x = "Week", y = "%") + cvi_theme
   })
+  output$trial_tbl <- renderTable({
+    tr <- trial()
+    ref <- cvi_healed_by(tr[["Compression alone"]], 24)
+    data.frame(
+      Arm = names(tr),
+      `12 weeks` = sprintf("%.1f %%", 100 * vapply(tr, cvi_healed_by, 0, week = 12)),
+      `24 weeks` = sprintf("%.1f %%", 100 * vapply(tr, cvi_healed_by, 0, week = 24)),
+      `52 weeks` = sprintf("%.1f %%", 100 * vapply(tr, cvi_healed_by, 0, week = 52)),
+      `RR at 24 weeks` = sprintf("%.2f",
+        vapply(tr, cvi_healed_by, 0, week = 24) / ref),
+      check.names = FALSE)
+  }, striped = TRUE, width = "100%")
+}
 
-  output$avp_plot <- renderPlotly({
-    wk <- hemo_weeks_vec()
-    plot_ly() %>%
-      add_trace(x = wk, y = avp_untreated(), type="scatter", mode="lines",
-        name="Untreated", line=list(color="#e74c3c", dash="dash", width=2)) %>%
-      add_trace(x = wk, y = avp_treated(), type="scatter", mode="lines",
-        name="With Treatment", line=list(color="#1a5276", width=2.5)) %>%
-      layout(
-        xaxis = list(title="Weeks", gridcolor="#ecf0f1"),
-        yaxis = list(title="Ambulatory Venous Pressure (mmHg)", gridcolor="#ecf0f1"),
-        legend = list(orientation="h"),
-        plot_bgcolor="#fdfdfd", paper_bgcolor="#fdfdfd",
-        title = list(text="Ambulatory Venous Pressure (AVP)", x=0, font=list(size=14))
-      )
-  })
-
-  edema_treated <- reactive({
-    edema_model(hemo_weeks_vec(), ceap(), bmi(), age(),
-                mpff=input$hemo_mpff, ruto=input$hemo_ruto,
-                lmwh=input$hemo_lmwh, compression=input$hemo_comp)
-  })
-  edema_untreated <- reactive({
-    edema_model(hemo_weeks_vec(), ceap(), bmi(), age())
-  })
-
-  output$edema_plot <- renderPlotly({
-    wk <- hemo_weeks_vec()
-    plot_ly() %>%
-      add_trace(x=wk, y=edema_untreated(), type="scatter", mode="lines",
-        name="Untreated", line=list(color="#e74c3c", dash="dash", width=2)) %>%
-      add_trace(x=wk, y=edema_treated(), type="scatter", mode="lines",
-        name="With Treatment", line=list(color="#27ae60", width=2.5)) %>%
-      layout(
-        xaxis = list(title="Weeks", gridcolor="#ecf0f1"),
-        yaxis = list(title="Ankle Circumference Excess (cm)", gridcolor="#ecf0f1"),
-        legend = list(orientation="h"),
-        plot_bgcolor="#fdfdfd", paper_bgcolor="#fdfdfd",
-        title = list(text="Ankle Oedema", x=0, font=list(size=14))
-      )
-  })
-
-  output$vrt_plot <- renderPlotly({
-    wk <- hemo_weeks_vec()
-    vrt_tx <- vrt_model(wk, ceap(), inco(), compression=input$hemo_comp, mpff=input$hemo_mpff)
-    vrt_nt <- vrt_model(wk, ceap(), inco())
-    plot_ly() %>%
-      add_trace(x=wk, y=vrt_nt, type="scatter", mode="lines",
-        name="Untreated", line=list(color="#e74c3c", dash="dash")) %>%
-      add_trace(x=wk, y=vrt_tx, type="scatter", mode="lines",
-        name="Treated", line=list(color="#8e44ad", width=2.5)) %>%
-      add_hline(y=20, line_dash="dot", line_color="gray",
-        annotation_text="Normal VRT (20s)") %>%
-      layout(
-        xaxis = list(title="Weeks"),
-        yaxis = list(title="VRT (seconds)"),
-        legend = list(orientation="h"),
-        plot_bgcolor="#fdfdfd", paper_bgcolor="#fdfdfd",
-        title = list(text="Venous Refill Time", x=0, font=list(size=13))
-      )
-  })
-
-  output$hemo_metrics_box <- renderUI({
-    wk   <- input$hemo_weeks
-    avp_now <- tail(avp_treated(), 1)
-    avp0    <- head(avp_untreated(), 1)
-    avp_pct <- round((1 - avp_now / avp0) * 100, 1)
-    edema_now <- tail(edema_treated(), 1)
-    div(
-      div(class="metric-box", strong("AVP Reduction: "),
-        paste0(avp_pct, "% vs untreated")),
-      div(class="metric-box", strong("Final AVP: "),
-        paste0(round(avp_now, 1), " mmHg")),
-      div(class="metric-box", strong("Final Oedema: "),
-        paste0(round(edema_now, 2), " cm above normal")),
-      div(class="metric-box", strong("Week: "), wk)
-    )
-  })
-
-  # ── TAB 4: Biomarkers ──────────────────────────────────────────────────────
-  inf_weeks_vec <- reactive(seq(0, input$inf_weeks, by = 0.5))
-  treatments_sel <- reactive(input$inf_treatments)
-
-  biomarker_df <- reactive({
-    wk <- inf_weeks_vec()
-    tx <- treatments_sel()
-    inflam_model(wk, ceap(), treatments = tx)
-  })
-
-  output$biomarker_plot <- renderPlotly({
-    df <- biomarker_df()
-    cols <- c("#e74c3c","#3498db","#2ecc71","#9b59b6","#e67e22")
-    bnames <- c("Leukocyte_Activation","Endothelial_Dysfunction",
-                "Vascular_Permeability","Fibrin_Cuff","Inflammatory_Composite")
-    labels <- c("Leukocyte Activation","Endothelial Dysfunction",
-                "Vascular Permeability","Fibrin Cuff","Inflammatory Composite")
-    p <- plot_ly()
-    for (i in seq_along(bnames)) {
-      p <- add_trace(p, x=df$week, y=df[[bnames[i]]], type="scatter", mode="lines",
-        name=labels[i], line=list(color=cols[i], width=2.5))
-    }
-    layout(p,
-      xaxis = list(title="Weeks", gridcolor="#ecf0f1"),
-      yaxis = list(title="Normalised Biomarker Score (0=normal, 1=severe)",
-                   range=c(0, 1.05), gridcolor="#ecf0f1"),
-      legend = list(orientation="h"),
-      plot_bgcolor="#fdfdfd", paper_bgcolor="#fdfdfd"
-    )
-  })
-
-  output$biomarker_heatmap <- renderPlotly({
-    heat_wks <- sort(as_num(input$heat_weeks, 0))
-    if (length(heat_wks) < 1) return(plotly_empty())
-
-    bnames <- c("Leukocyte Activation","Endothelial Dysfunction",
-                "Vascular Permeability","Fibrin Cuff","Inflammatory Composite")
-    bkeys  <- c("Leukocyte_Activation","Endothelial_Dysfunction",
-                "Vascular_Permeability","Fibrin_Cuff","Inflammatory_Composite")
-
-    mat <- sapply(heat_wks, function(w) {
-      df <- inflam_model(w, ceap(), treatments = treatments_sel())
-      as.numeric(df[1, bkeys])
-    })
-    if (is.null(dim(mat))) mat <- matrix(mat, ncol=1)
-
-    plot_ly(
-      x = paste0("Week ", heat_wks),
-      y = bnames,
-      z = mat,
-      type = "heatmap",
-      colorscale = list(c(0,"#d5f5e3"), c(0.5,"#f39c12"), c(1,"#e74c3c")),
-      zmin = 0, zmax = 1,
-      hovertemplate = "%{y}<br>%{x}: %{z:.2f}<extra></extra>"
-    ) %>%
-      layout(
-        xaxis = list(title=""),
-        yaxis = list(title=""),
-        plot_bgcolor="#fdfdfd", paper_bgcolor="#fdfdfd",
-        margin = list(l=170)
-      )
-  })
-
-  # ── TAB 5: Clinical Endpoints ───────────────────────────────────────────────
-  ep_weeks_vec <- reactive(seq(0, input$ep_weeks, by = 0.5))
-
-  vcss_traj <- reactive({
-    vcss_model(ep_weeks_vec(), ceap(), vcss0(), dvt(), age(),
-               mpff=input$ep_mpff, ptx=input$ep_ptx, lmwh=input$ep_lmwh,
-               ruto=input$ep_ruto, compression=input$ep_comp)
-  })
-  vcss_traj_nt <- reactive({
-    vcss_model(ep_weeks_vec(), ceap(), vcss0(), dvt(), age())
-  })
-
-  output$vcss_plot <- renderPlotly({
-    wk <- ep_weeks_vec()
-    plot_ly() %>%
-      add_trace(x=wk, y=vcss_traj_nt(), type="scatter", mode="lines",
-        name="Untreated", line=list(color="#e74c3c", dash="dash", width=2)) %>%
-      add_trace(x=wk, y=vcss_traj(), type="scatter", mode="lines",
-        name="With Treatment", line=list(color="#1a5276", width=2.5)) %>%
-      add_hline(y=vcss0()*0.5, line_dash="dot", line_color="#27ae60",
-        annotation_text="50% reduction threshold") %>%
-      layout(
-        xaxis=list(title="Weeks", gridcolor="#ecf0f1"),
-        yaxis=list(title="VCSS Score (0–30)", gridcolor="#ecf0f1"),
-        legend=list(orientation="h"),
-        plot_bgcolor="#fdfdfd", paper_bgcolor="#fdfdfd",
-        title=list(text="Venous Clinical Severity Score (VCSS)", x=0, font=list(size=14))
-      )
-  })
-
-  output$civiq_plot <- renderPlotly({
-    wk <- ep_weeks_vec()
-    civiq_tx <- civiq_model(wk, ceap(), vcss0(),
-      mpff=input$ep_mpff, ptx=input$ep_ptx, lmwh=input$ep_lmwh,
-      ruto=input$ep_ruto, compression=input$ep_comp)
-    civiq_nt <- civiq_model(wk, ceap(), vcss0())
-
-    plot_ly() %>%
-      add_trace(x=wk, y=civiq_nt, type="scatter", mode="lines",
-        name="Untreated", line=list(color="#e74c3c", dash="dash", width=2)) %>%
-      add_trace(x=wk, y=civiq_tx, type="scatter", mode="lines",
-        name="With Treatment", line=list(color="#8e44ad", width=2.5)) %>%
-      add_hline(y=20, line_dash="dot", line_color="#27ae60",
-        annotation_text="Healthy population mean") %>%
-      layout(
-        xaxis=list(title="Weeks", gridcolor="#ecf0f1"),
-        yaxis=list(title="CIVIQ-20 Score (lower = better)", gridcolor="#ecf0f1"),
-        legend=list(orientation="h"),
-        plot_bgcolor="#fdfdfd", paper_bgcolor="#fdfdfd",
-        title=list(text="CIVIQ-20 Quality of Life", x=0, font=list(size=14))
-      )
-  })
-
-  output$ulcer_plot <- renderPlotly({
-    wk <- ep_weeks_vec()
-    if (ceap() < 6) return(plotly_empty())
-    ulcer_area0 <- as_num(input$ulcer_area, 5)
-    ulcer_tx <- ulcer_model(wk, 6, ulcer_area0,
-      mpff=input$ep_mpff, ptx=input$ep_ptx, lmwh=input$ep_lmwh,
-      compression=input$ep_comp)
-    ulcer_nt <- ulcer_model(wk, 6, ulcer_area0)
-
-    plot_ly() %>%
-      add_trace(x=wk, y=ulcer_nt, type="scatter", mode="lines",
-        name="Untreated", line=list(color="#e74c3c", dash="dash", width=2)) %>%
-      add_trace(x=wk, y=ulcer_tx, type="scatter", mode="lines",
-        name="With Treatment", line=list(color="#e67e22", width=2.5)) %>%
-      add_hline(y=0.5, line_dash="dot", line_color="#27ae60",
-        annotation_text="Near-healing threshold (< 0.5 cm²)") %>%
-      layout(
-        xaxis=list(title="Weeks", gridcolor="#ecf0f1"),
-        yaxis=list(title="Ulcer Area (cm²)", gridcolor="#ecf0f1"),
-        legend=list(orientation="h"),
-        plot_bgcolor="#fdfdfd", paper_bgcolor="#fdfdfd",
-        title=list(text="Venous Ulcer Area (C6)", x=0, font=list(size=14))
-      )
-  })
-
-  output$vcss_bar <- renderPlotly({
-    end_wk <- input$ep_weeks
-    sc_names <- names(scenarios)
-    pct_red <- sapply(sc_names, function(sn) {
-      sc <- scenarios[[sn]]
-      vcss_end <- tail(vcss_model(c(0, end_wk), ceap(), vcss0(), dvt(), age(),
-        mpff=sc$mpff, ptx=sc$ptx, lmwh=sc$lmwh,
-        ruto=sc$ruto, compression=sc$comp), 1)
-      round((1 - vcss_end / max(vcss0(), 0.01)) * 100, 1)
-    })
-    cols <- unname(scenario_colors[sc_names])
-    plot_ly(x=sc_names, y=pct_red, type="bar",
-      marker=list(color=cols),
-      text=paste0(pct_red, "%"), textposition="outside") %>%
-      layout(
-        xaxis=list(title="", tickangle=-30),
-        yaxis=list(title="VCSS % Reduction at Week", range=c(0, 80)),
-        plot_bgcolor="#fdfdfd", paper_bgcolor="#fdfdfd",
-        title=list(text=paste("VCSS % Reduction at Week", end_wk), x=0, font=list(size=13))
-      )
-  })
-
-  # ── TAB 6: Scenario Comparison ─────────────────────────────────────────────
-  sc_selected <- reactive({
-    sel <- input$sc_scenarios
-    if (length(sel) == 0) "Untreated" else sel
-  })
-
-  sc_weeks_vec <- reactive(seq(0, input$sc_weeks, by = 0.5))
-
-  outcome_fn <- reactive({
-    switch(input$sc_outcome,
-      "VCSS"      = function(wk, sc) vcss_model(wk, ceap(), vcss0(), dvt(), age(),
-                      mpff=sc$mpff, ptx=sc$ptx, lmwh=sc$lmwh,
-                      ruto=sc$ruto, compression=sc$comp),
-      "CIVIQ-20"  = function(wk, sc) civiq_model(wk, ceap(), vcss0(),
-                      mpff=sc$mpff, ptx=sc$ptx, lmwh=sc$lmwh,
-                      ruto=sc$ruto, compression=sc$comp),
-      "AVP (mmHg)"= function(wk, sc) avp_model(wk, ceap(), dvt(), inco(),
-                      mpff=sc$mpff, ptx=sc$ptx, lmwh=sc$lmwh,
-                      ruto=sc$ruto, compression=sc$comp),
-      "Edema (cm)"= function(wk, sc) edema_model(wk, ceap(), bmi(), age(),
-                      mpff=sc$mpff, ruto=sc$ruto, lmwh=sc$lmwh, compression=sc$comp)
-    )
-  })
-
-  output$sc_time_plot <- renderPlotly({
-    wk <- sc_weeks_vec()
-    fn <- outcome_fn()
-    p  <- plot_ly()
-    for (sn in sc_selected()) {
-      sc   <- scenarios[[sn]]
-      yval <- fn(wk, sc)
-      p <- add_trace(p, x=wk, y=yval, type="scatter", mode="lines",
-        name=sn, line=list(color=scenario_colors[sn], width=2.5))
-    }
-    layout(p,
-      xaxis=list(title="Weeks", gridcolor="#ecf0f1"),
-      yaxis=list(title=input$sc_outcome, gridcolor="#ecf0f1"),
-      legend=list(orientation="h", y=-0.25),
-      plot_bgcolor="#fdfdfd", paper_bgcolor="#fdfdfd",
-      margin=list(b=80)
-    )
-  })
-
-  output$sc_summary_table <- renderTable({
-    end_wk <- input$sc_weeks
-    fn     <- outcome_fn()
-    rows <- lapply(sc_selected(), function(sn) {
-      sc  <- scenarios[[sn]]
-      y0  <- fn(0,      sc)[1]
-      y_end <- fn(end_wk, sc)
-      y_end <- if (length(y_end) == 1) y_end else tail(y_end, 1)
-      pct <- round((y0 - y_end) / max(y0, 0.001) * 100, 1)
-      data.frame(Scenario=sn,
-        `Baseline` = round(y0, 2),
-        `At Endpoint` = round(y_end, 2),
-        `% Change` = pct,
-        check.names=FALSE)
-    })
-    do.call(rbind, rows)
-  }, striped=TRUE, bordered=TRUE)
-
-  output$radar_plot <- renderPlotly({
-    end_wk <- input$sc_weeks
-    dims   <- c("VCSS Reduction", "CIVIQ Improvement", "AVP Reduction",
-                "Oedema Reduction", "Inflammation")
-    sn_sel <- sc_selected()
-
-    p <- plot_ly(type="scatterpolar", fill="toself")
-    for (sn in sn_sel) {
-      sc <- scenarios[[sn]]
-      vcss_end  <- tail(vcss_model(c(0, end_wk), ceap(), vcss0(), dvt(), age(),
-        mpff=sc$mpff, ptx=sc$ptx, lmwh=sc$lmwh, ruto=sc$ruto, compression=sc$comp), 1)
-      civiq_end <- tail(civiq_model(c(0, end_wk), ceap(), vcss0(),
-        mpff=sc$mpff, ptx=sc$ptx, lmwh=sc$lmwh, ruto=sc$ruto, compression=sc$comp), 1)
-      avp_end   <- tail(avp_model(c(0, end_wk), ceap(), dvt(), inco(),
-        mpff=sc$mpff, ptx=sc$ptx, lmwh=sc$lmwh, ruto=sc$ruto, compression=sc$comp), 1)
-      edema_end <- tail(edema_model(c(0, end_wk), ceap(), bmi(), age(),
-        mpff=sc$mpff, ruto=sc$ruto, lmwh=sc$lmwh, compression=sc$comp), 1)
-      inf_end   <- tail(inflam_model(c(0, end_wk), ceap(),
-        treatments = c(
-          if (sc$mpff) "MPFF", if (sc$ptx)  "PTX",
-          if (sc$lmwh) "LMWH", if (sc$ruto) "Rutosides",
-          if (sc$comp) "Compression"
-        ))$Inflammatory_Composite, 1)
-
-      vcss0_v   <- max(vcss0(), 0.01)
-      avp0_v    <- avp_model(0, ceap(), dvt(), inco())[1]
-      edema0_v  <- edema_model(0, ceap(), bmi(), age())[1]
-      civiq0_v  <- civiq_model(0, ceap(), vcss0())[1]
-
-      r_vals <- c(
-        pmax((1 - vcss_end  / vcss0_v)   * 100, 0),
-        pmax((civiq0_v - civiq_end) / max(civiq0_v - 20, 0.01) * 100, 0),
-        pmax((1 - avp_end   / max(avp0_v,   0.01)) * 100, 0),
-        pmax((1 - edema_end / max(edema0_v, 0.01)) * 100, 0),
-        pmax((1 - inf_end   / max((ceap()-1)/5, 0.01)) * 100, 0)
-      )
-      r_vals <- c(r_vals, r_vals[1])  # close polygon
-      dims_closed <- c(dims, dims[1])
-
-      p <- add_trace(p,
-        r    = pmin(r_vals, 100),
-        theta= dims_closed,
-        name = sn,
-        line = list(color=scenario_colors[sn]),
-        fillcolor = paste0(gsub("#","",scenario_colors[sn]), "33")
-      )
-    }
-    layout(p,
-      polar = list(radialaxis = list(visible=TRUE, range=c(0,100), ticksuffix="%")),
-      legend = list(orientation="h", y=-0.15),
-      paper_bgcolor="#fdfdfd",
-      margin = list(t=30)
-    )
-  })
-
-  output$sc_bar_plot <- renderPlotly({
-    end_wk <- input$sc_weeks
-    fn     <- outcome_fn()
-    sn_sel <- sc_selected()
-    pct_vals <- sapply(sn_sel, function(sn) {
-      sc <- scenarios[[sn]]
-      y0  <- fn(0, sc)[1]
-      y_end_vec <- fn(end_wk, sc)
-      y_end <- if (length(y_end_vec) == 1) y_end_vec else tail(y_end_vec, 1)
-      round((y0 - y_end) / max(y0, 0.001) * 100, 1)
-    })
-    cols <- unname(scenario_colors[sn_sel])
-    plot_ly(x=sn_sel, y=pct_vals, type="bar",
-      marker=list(color=cols),
-      text=paste0(pct_vals, "%"), textposition="outside") %>%
-      layout(
-        xaxis=list(title="", tickangle=-30),
-        yaxis=list(title=paste0(input$sc_outcome, " % Improvement"), range=c(0, 100)),
-        plot_bgcolor="#fdfdfd", paper_bgcolor="#fdfdfd",
-        title=list(text=paste("% Improvement in", input$sc_outcome, "at Week", end_wk),
-                   x=0, font=list(size=13)),
-        margin=list(b=120)
-      )
-  })
-
-}  # end server
-
-# =============================================================================
-# RUN
-# =============================================================================
-shinyApp(ui = ui, server = server)
+shinyApp(ui, server)
