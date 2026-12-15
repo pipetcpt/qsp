@@ -92,16 +92,26 @@ def parse_refs(text):
     for b in blocks:
         t = b["text"]
         pm = PMID_RE.search(t)
-        plain = re.sub(r"\[[^\]]*\]\([^)]*\)", "", t).replace("**", "").replace("*", "")
-        # Drop "et al." before the sentence split below: the period in "al."
+        nolink = re.sub(r"\[[^\]]*\]\([^)]*\)", "", t)
+        # The library writes the title inside **bold** markers.  When that is
+        # present it is far more reliable than splitting the citation on
+        # sentence boundaries, which trips over "Clinical practice.", "[The ...]"
+        # and abbreviated journal names.
+        bold = re.search(r"\*\*(.+?)\*\*", nolink, re.S)
+        plain = nolink.replace("**", "").replace("*", "")
+        # Collapse "et al." before the sentence split below: the period in "al."
         # creates a spurious chunk, so the title is read as "(2012)" and every
         # multi-author citation is reported as a mismatch even when its PMID is
         # correct.  (Found during the 2026-12-15 chronic-pyelonephritis
         # validation, where 27 of 60 correct references were flagged this way.)
-        plain = re.sub(r",?\s+et\s+al\.", "", plain)
+        # It must become a period, not nothing: "Humbert M, et al. Title." would
+        # otherwise collapse to "Humbert M Title." and the *journal* would be
+        # read as the title.  (Found during the 2026-12-15 CTEPH validation,
+        # where this flagged 20 of 60 correct references.)
+        plain = re.sub(r",?\s+et\s+al\.", ".", plain)
         # "Authors. Title. Journal. Year;..." -> title is the 2nd sentence-ish chunk
         parts = [p.strip() for p in re.split(r"\.\s+", plain) if p.strip()]
-        title = parts[1] if len(parts) > 1 else plain
+        title = bold.group(1).strip() if bold else (parts[1] if len(parts) > 1 else plain)
         first_author = re.split(r"[ ,]", parts[0].strip())[0] if parts else ""
         year = re.search(r"\b(19|20)\d{2}\b", plain)
         refs.append({"num": b["num"], "pmid": pm.group(1) if pm else None, "title": title,

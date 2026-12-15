@@ -1,11 +1,11 @@
 digraph CTEPH_QSP {
     graph [
-        label="Chronic Thromboembolic Pulmonary Hypertension (CTEPH)\nQuantitative Systems Pharmacology Model\nPipetcpt QSP Library — 2026",
+        label="Chronic Thromboembolic Pulmonary Hypertension (CTEPH)\nQuantitative Systems Pharmacology Model v2\nPipetcpt QSP Library — rebuilt and validated 2026-12-15",
         labelloc="t",
         fontsize=22,
         fontname="Helvetica-Bold",
         rankdir=TB,
-        splines=ortho,
+        splines=spline,
         nodesep=0.4,
         ranksep=0.6,
         bgcolor="#F8F9FA",
@@ -458,7 +458,6 @@ digraph CTEPH_QSP {
     cgmp_pka -> rio_vasodilation [color="#AED6F1", penwidth=2]
     cgmp_pka -> rio_antiproliferative [color="#AED6F1"]
     rio_vasodilation -> pvr_variable [color="#1A5276", penwidth=2, arrowhead=tee]
-    rio_vasodilation -> endothelin1 [color="#8E44AD", arrowhead=tee]
     rio_antiproliferative -> smc_prolif [color="#8E44AD", arrowhead=tee]
 
     /* Macitentan PK */
@@ -560,6 +559,42 @@ digraph CTEPH_QSP {
     /* ================================================================
        LEGEND
     ================================================================ */
+
+    /* ================================================================
+       CLUSTER 13: Implemented mrgsolve system (v2)
+       What the 24 ODEs actually are, and how resistance is computed.
+    ================================================================ */
+    subgraph cluster_v2 {
+        label="Implemented mrgsolve model (v2): 24 ODE compartments"
+        style=filled
+        color="#145A32"
+        fillcolor="#E8F6EF"
+        fontsize=13
+        fontname="Helvetica-Bold"
+
+        v2_pk [label="Drug PK (10)\nDEP/CEN/PER/M1_RIO\nDEP/CEN/PER/ACT_MAC\nDEP/CEN_TRE\nug and L, so ng/mL", fillcolor="#A9DFBF", shape=note]
+        v2_obs [label="CLOT -> OBS\nfresh thrombus organises into\nfibrotic obstruction (KRES = 0:\nit does not resolve by itself)", fillcolor="#F5B7B1", shape=note]
+        v2_vessel [label="REM + TONE\nstructural narrowing and\nreversible vasoconstriction\nof the vessels still open", fillcolor="#D4E6F1", shape=note]
+        v2_law [label="PVR = 80 / (patent x radius^4)\npatent = 1 - CLOT - OBS\nradius = 1 - REM - TONE", fillcolor="#1A5276", fontcolor=white, shape=box3d]
+        v2_rv [label="RV: SV, RVF, RVH, RVFIB\nSV = SVmax x RVF / (1 + (PVR/PVR50)^1.6)\nwall stress = mPAP / (20 x (RVH/RVH0)^0.5)", fillcolor="#FAD7A0", shape=note]
+        v2_out [label="Read-outs: SaO2, NT-proBNP, 6MWD\nESC/ERS risk score, WHO FC", fillcolor="#D2B4DE", shape=note]
+        v2_fit [label="7 fitted parameters\nCHEST-1, MERIT-1, CTREPH\neverything else literature-fixed;\nbaseline is an exact fixed point", fillcolor="#FCF3CF", shape=note]
+
+        v2_pk -> v2_vessel [label="cGMP / cAMP / ET-receptor", color="#145A32"]
+        v2_obs -> v2_law [label="patency", color="#C0392B"]
+        v2_vessel -> v2_law [label="radius", color="#2980B9"]
+        v2_law -> v2_rv [label="afterload", color="#1A5276", penwidth=2]
+        v2_rv -> v2_out [color="#7D3C98"]
+        v2_rv -> v2_law [label="flow (mPAP = CO x PVR/80 + PCWP)", color="#B8860B", style=dashed, constraint=false]
+        v2_fit -> v2_out [style=dotted, color="#7F8C8D"]
+    }
+
+    /* interventions act on two different places in the law */
+    pea_surgery -> v2_obs [label="restores patency", color="#C0392B", style=dashed, penwidth=2]
+    bpa_procedure -> v2_obs [label="restores patency", color="#C0392B", style=dashed]
+    riociguat_dose -> v2_vessel [label="restores radius", color="#2980B9", style=dashed]
+    macitentan_dose -> v2_vessel [label="restores radius", color="#8E44AD", style=dashed]
+
     subgraph cluster_legend {
         label="Legend"
         style=filled
