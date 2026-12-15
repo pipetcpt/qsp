@@ -387,7 +387,11 @@ server <- function(input, output, session) {
     paste0(
       "Symptomatic: ", e$symptomatic,
       if (!is.na(e$onset_day)) paste0(" (onset day ", e$onset_day, ")") else "",
-      ". Days with ≥3 unformed stools: ", e$sick_days,
+      # ASCII ">=" on purpose: renderText() emits plain text, and under a
+      # non-UTF-8 locale (containers often run LC_CTYPE=C) Shiny escapes a
+      # multibyte character to the literal "<U+2265>" in the browser.  The
+      # same symbol inside HTML and plot labels is fine and is left alone.
+      ". Days with >=3 unformed stools: ", e$sick_days,
       ". Days meeting IDSA severity: ", e$severe_days,
       ". Nadir viable colonocyte fraction: ", sprintf("%.2f", e$min_EPI),
       ". Recurrence risk index at assessment (day ", e$assess_day, "): ",

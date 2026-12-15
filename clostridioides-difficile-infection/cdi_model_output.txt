@@ -1,0 +1,192 @@
+Building cdi ... done.
+
+=====================================================================
+ Clostridioides difficile infection QSP model
+  61 compartments | 241 parameters
+=====================================================================
+
+--- Healthy steady state (day 90 vs day 0, self-calibrated) ---
+    state     d0    d90  drift_pct
+   MB_SBA   0.10   0.10  5.001e-05
+   BA_TCA  12.00  12.00  0.000e+00
+    BA_CA  51.47  51.47 -5.813e-05
+  BA_CDCA  35.00  35.00 -5.602e-05
+   BA_DCA 449.79 449.79  1.164e-05
+   BA_LCA 300.02 300.02  8.520e-06
+  NUT_SIA   0.05   0.05 -4.012e-05
+   NUT_AA   1.00   1.00 -3.756e-05
+ SCFA_BUT  15.00  15.00  4.001e-05
+      EPI   1.00   1.00  0.000e+00
+    STOOL   0.80   0.80  0.000e+00
+      WBC   7.00   7.00  0.000e+00
+      ALB   4.20   4.20  0.000e+00
+      CRE   0.90   0.90  0.000e+00
+
+Max |drift| over 90 drug-free days: 0.000%
+
+--- Acute-phase severity ---
+                           scenario symptomatic onset_day peak_stool
+                S01 healthy control       FALSE        NA       0.80
+         S02 dysbiosis, no exposure       FALSE        NA       0.80
+                  S03 untreated CDI        TRUE        10       7.91
+          S04 asymptomatic carriage        TRUE        11       6.27
+     S05 metronidazole 500 tid x10d        TRUE        10       4.43
+        S06 vancomycin 125 qid x10d        TRUE        10       4.12
+       S07 fidaxomicin 200 bid x10d        TRUE        10       4.00
+    S08 fidaxomicin extended-pulsed        TRUE        10       4.00
+      S09 vancomycin + bezlotoxumab        TRUE        10       4.10
+     S10 fidaxomicin + bezlotoxumab        TRUE        10       4.00
+            S11 vancomycin then FMT        TRUE        10       4.12
+        S12 vancomycin then SER-109        TRUE        10       4.12
+        S13 vancomycin then RBX2660        TRUE        10       4.12
+      S14 ridinilazole 200 bid x10d        TRUE        10       4.01
+  S15 vancomycin + rifaximin chaser        TRUE        10       4.12
+         S16 vancomycin taper/pulse        TRUE        10       4.12
+    S17 RT027 fulminant, delayed rx        TRUE        10       9.40
+ S18 index antibiotic never stopped        TRUE        10       4.33
+ peak_stool_90 peak_WBC max_CRE min_ALB min_EPI peak_toxin severe_days
+          0.80      7.0    0.90    4.20   1.000          0           0
+          0.80      7.0    0.90    4.20   1.000          0           0
+          7.91     14.4    1.52    3.81   0.752        169           3
+          6.27     12.7    1.44    3.94   0.847        137           0
+          4.51     11.3    1.32    4.02   0.901        111           0
+          7.18     13.7    1.48    3.90   0.799        157           0
+          4.00     10.9    1.25    4.13   0.918        111           0
+          4.00     10.9    1.25    4.13   0.918        111           0
+          4.55     11.1    1.32    4.00   0.906        111           0
+          4.00     10.9    1.25    4.13   0.918        111           0
+          4.12     11.1    1.26    4.12   0.912        111           0
+          4.12     11.1    1.26    4.12   0.912        111           0
+          4.12     11.1    1.26    4.12   0.912        111           0
+          4.01     10.9    1.25    4.13   0.918        111           0
+          4.12     11.1    1.26    4.12   0.912        111           0
+          4.12     11.1    1.26    4.12   0.912        111           0
+          9.40     16.2    1.58    3.78   0.519        232           6
+          9.28     16.3    1.58    3.05   0.519        353          31
+
+--- Response, relapse trajectory, and mapped 8-week recurrence rate ---
+                           scenario cure_day ttrod sick_days recurred recur_day
+                S01 healthy control       NA    NA         0    FALSE        NA
+         S02 dysbiosis, no exposure       NA    NA         0    FALSE        NA
+                  S03 untreated CDI       21    12        11    FALSE        NA
+          S04 asymptomatic carriage       19    10         8    FALSE        NA
+     S05 metronidazole 500 tid x10d       13     4         7     TRUE        24
+        S06 vancomycin 125 qid x10d       12     3        10     TRUE        25
+       S07 fidaxomicin 200 bid x10d       12     3         2    FALSE        NA
+    S08 fidaxomicin extended-pulsed       12     3         2    FALSE        NA
+      S09 vancomycin + bezlotoxumab       12     3         7     TRUE        25
+     S10 fidaxomicin + bezlotoxumab       12     3         2    FALSE        NA
+            S11 vancomycin then FMT       12     3         2    FALSE        NA
+        S12 vancomycin then SER-109       12     3         2    FALSE        NA
+        S13 vancomycin then RBX2660       12     3         2    FALSE        NA
+      S14 ridinilazole 200 bid x10d       12     3         2    FALSE        NA
+  S15 vancomycin + rifaximin chaser       12     3         2    FALSE        NA
+         S16 vancomycin taper/pulse       12     3         2    FALSE        NA
+    S17 RT027 fulminant, delayed rx       19    10        13     TRUE        35
+ S18 index antibiotic never stopped       13     4        40     TRUE        24
+   RRI_rx p_recur
+ 0.00e+00  0.0929
+ 0.00e+00  0.0929
+ 1.25e-01  0.1267
+ 6.86e-02  0.1104
+ 3.56e-01  0.2168
+ 3.13e-01  0.1970
+ 2.59e-01  0.1742
+ 1.89e-02  0.0975
+ 2.64e-01  0.1765
+ 2.16e-01  0.1577
+ 1.50e-01  0.1348
+ 1.83e-04  0.0930
+ 1.95e-01  0.1502
+ 1.56e-01  0.1367
+ 1.13e-02  0.0956
+ 1.02e-05  0.0930
+ 1.26e-01  0.1271
+ 2.84e-01  0.1847
+
+--- Ecology at the end of therapy (the state that decides the sequel) ---
+                           scenario rx_end sba_frac_rx dca_rx tca_rx shan_rx
+                S01 healthy control     NA      1.0000 449.79   12.0   1.217
+         S02 dysbiosis, no exposure     NA      0.8124 417.93   12.3   1.264
+                  S03 untreated CDI     NA      0.3605 256.93   13.8   1.327
+          S04 asymptomatic carriage     NA      0.4937 318.32   13.0   1.347
+     S05 metronidazole 500 tid x10d   18.7      0.1312  75.06   15.4   1.453
+        S06 vancomycin 125 qid x10d   18.8      0.0258   9.53   22.1   0.753
+       S07 fidaxomicin 200 bid x10d   18.5      0.0682  63.25   15.5   1.095
+    S08 fidaxomicin extended-pulsed   33.0      0.0778  72.20   15.3   1.121
+      S09 vancomycin + bezlotoxumab   18.8      0.0258   9.53   22.1   0.753
+     S10 fidaxomicin + bezlotoxumab   18.5      0.0683  63.30   15.5   1.095
+            S11 vancomycin then FMT   19.5      0.2117 101.42   16.9   1.005
+        S12 vancomycin then SER-109   22.5      0.9968 410.29   12.5   1.256
+        S13 vancomycin then RBX2660   19.5      0.1339  63.86   18.6   0.946
+      S14 ridinilazole 200 bid x10d   18.5      0.1985 157.13   14.2   1.236
+  S15 vancomycin + rifaximin chaser   32.7      0.1549 106.68   13.8   1.372
+         S16 vancomycin taper/pulse   64.0      0.0310  12.89   18.4   0.898
+    S17 RT027 fulminant, delayed rx   27.8      0.0100   3.96   68.8   0.642
+ S18 index antibiotic never stopped   18.8      0.0103   4.56   42.3   0.808
+ spb_rx igg_rx sba_frac_d40 dca_d40
+ -2.000  0.845      1.00000  449.79
+ -2.000  0.845      0.99809  449.54
+  6.429  2.069      0.98585  447.90
+  6.202  3.136      0.99227  448.77
+  6.139  1.218      0.92721  439.30
+  5.122  1.087      0.80333  416.34
+  5.275  1.085      0.92063  438.24
+  3.815  0.963      0.18986  131.84
+  5.122  1.085      0.87359  430.24
+  5.275  1.084      0.92063  438.24
+  5.102  1.087      0.98767  448.15
+  4.818  1.062      1.00760  450.72
+  5.098  1.087      0.97820  446.85
+  5.305  1.086      0.97946  447.03
+  3.691  0.972      0.44877  285.14
+  0.336  0.758      0.00274    2.56
+  4.445  0.594      0.38385  265.29
+  5.010  1.095      0.00612    5.98
+
+--- Calibration of the RRI -> recurrence-probability mapping ---
+  logit(p) = -2.278 + 2.792 * RRI    (n = 6 anchors, R2 = 0.605)
+                       scenario   RRI_rx observed predicted
+ S05 metronidazole 500 tid x10d 0.355926    0.230     0.217
+    S06 vancomycin 125 qid x10d 0.312751    0.253     0.197
+   S07 fidaxomicin 200 bid x10d 0.258581    0.154     0.174
+  S09 vancomycin + bezlotoxumab 0.264321    0.165     0.177
+        S11 vancomycin then FMT 0.150123    0.090     0.135
+    S12 vancomycin then SER-109 0.000183    0.120     0.093
+                      source
+     Johnson 2014 CID pooled
+   Louie 2011 / Cornely 2012
+   Louie 2011 / Cornely 2012
+     Wilcox 2017 MODIFY I/II
+  van Nood 2013 / Kelly 2016
+ Feuerstadt 2022 ECOSPOR III
+
+--- Faecal / plasma drug exposure check ---
+                          scenario van_ugg fdx_ugg op_ugg mtz_fec mtz_plas
+       S06 vancomycin 125 qid x10d    1041       0      0    0.00      0.0
+      S07 fidaxomicin 200 bid x10d       0    1358    853    0.00      0.0
+    S05 metronidazole 500 tid x10d       0       0      0    2.77     14.3
+     S14 ridinilazole 200 bid x10d       0       0      0    0.00      0.0
+     S09 vancomycin + bezlotoxumab    1044       0      0    0.00      0.0
+ S15 vancomycin + rifaximin chaser    1041       0      0    0.00      0.0
+ rid_ugg rfx_ugg bez_mgL
+       0       0     0.0
+       0       0     0.0
+       0       0     0.0
+     872       0     0.0
+       0       0    88.9
+       0       0     0.0
+
+--- Metronidazole: faecal drug follows mucosal inflammation, not dose ---
+ time EPI_PERM CMTZFo CMTZSo LGVEG
+    7  0.00139   0.00    0.0  5.29
+    8  0.02016   0.00    0.0  6.56
+   10  0.29429   9.25   10.4  4.21
+   12  0.09986   5.48   11.8  3.85
+   14  0.01576   2.45   11.9  3.89
+   16  0.00287   1.84   11.9  3.85
+
+=====================================================================
+ Reference targets: vancomycin recurrence ~25%, fidaxomicin ~15%,
+ bezlotoxumab add-on ~16%, FMT/SER-109 ~10-12%, metronidazole ~27%.
+=====================================================================

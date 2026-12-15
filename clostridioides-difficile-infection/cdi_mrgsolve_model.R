@@ -305,10 +305,10 @@ KEXV    : 2.20  : Vancomycin faecal elimination (1/d)
 VCOLG   : 200   : Mass of colonic content used for faecal concentration (g)
 KWASH   : 0.15  : Extra drug washout per excess stool/day
 KTRF    : 6.00  : Oral fidaxomicin transit (1/d)
-KEXF    : 2.00  : Fidaxomicin faecal elimination (1/d)
-KMETF   : 1.00  : Fidaxomicin -> OP-1118 hydrolysis (1/d)
+KEXF    : 0.70  : Fidaxomicin faecal elimination (1/d)
+KMETF   : 0.70  : Fidaxomicin -> OP-1118 hydrolysis (1/d)
 FMET    : 0.90  : Molar yield of OP-1118
-KEXOP   : 1.80  : OP-1118 faecal elimination (1/d)
+KEXOP   : 0.87  : OP-1118 faecal elimination (1/d)
 WOP     : 0.50  : Relative potency of OP-1118
 KAM     : 12.0  : Metronidazole absorption (1/d)
 FMTZ    : 0.9995: Metronidazole oral bioavailability (essentially complete)
@@ -340,18 +340,19 @@ FE_BAC  : 0.00  : Fraction of the dose that is Bacteroidetes
 FE_BIF  : 0.00  : Fraction of the dose that is Bifidobacterium/Actinobacteria
 
 // ---------------- drug PD (kill and collateral damage) -------------------
-EMAXV   : 14.0  : Vancomycin maximal kill of C. difficile (1/d)
+EMAXV   : 30.0  : Vancomycin maximal kill of C. difficile (1/d)
 EC50V   : 45    : Vancomycin faecal EC50 vs C. difficile (ug/g)
-EMAXF   : 13.0  : Fidaxomicin maximal kill of C. difficile (1/d)
+EMAXF   : 28.0  : Fidaxomicin maximal kill of C. difficile (1/d)
 EC50F   : 18    : Fidaxomicin faecal EC50 vs C. difficile (ug/g)
-EMAXM   : 12.0  : Metronidazole maximal kill of C. difficile (1/d)
+EMAXM   : 22.0  : Metronidazole maximal kill of C. difficile (1/d)
 EC50M   : 4.00  : Metronidazole faecal EC50 vs C. difficile (ug/g)
-EMAXD   : 13.0  : Ridinilazole maximal kill of C. difficile (1/d)
+EC50MS  : 8.00  : Metronidazole PLASMA EC50 vs gut anaerobes (mg/L)
+EMAXD   : 28.0  : Ridinilazole maximal kill of C. difficile (1/d)
 EC50D   : 22    : Ridinilazole faecal EC50 vs C. difficile (ug/g)
-EMAXR   : 6.00  : Rifaximin maximal kill of C. difficile (1/d)
+EMAXR   : 12.0  : Rifaximin maximal kill of C. difficile (1/d)
 EC50R   : 350   : Rifaximin faecal EC50 vs C. difficile (ug/g)
 EMAXT   : 1.10  : Tigecycline systemic contribution to kill (1/d)
-FMUCPEN : 0.65  : Penetration of luminal drug to the mucosal population
+FMUCPEN : 0.85  : Penetration of luminal drug to the mucosal population
 KV_SBA  : 3.40  : Vancomycin kill of MB_SBA (1/d)
 KV_BUT  : 2.70  : Vancomycin kill of MB_BUT (1/d)
 KV_BAC  : 0.10  : Vancomycin kill of MB_BAC (1/d)
@@ -472,11 +473,19 @@ $GLOBAL
 #define CRID   (1000.0 * RID_COL / VCOLG)
 #define CFDXE  (CFDX + WOP * COP)
 #define CBEZP  (BEZ_C / VCB)
+#define CMTZS  (MTZ_C / VMTZ)
 
 // fractional target engagement of each agent (0-1)
 #define FV     (CVAN  / (EC50V + CVAN))
 #define FF     (CFDXE / (EC50F + CFDXE))
 #define FM     (CMTZ  / (EC50M + CMTZ))
+// Metronidazole acts on C. difficile only from the LUMEN (FM), but it is a
+// systemic anaerobicide: absorbed drug reaches the mucosa-associated and
+// biliary-recycled anaerobes, so the guilds see FMG >= FM.  This asymmetry
+// is the mechanistic reason metronidazole damages the microbiota about as
+// much as vancomycin while killing the organism less well.
+#define FMS    (CMTZS / (EC50MS + CMTZS))
+#define FMG    (1.0 - (1.0 - FM)*(1.0 - FMS))
 #define FD     (CRID  / (EC50D + CRID))
 #define FR     (CRFX  / (EC50R + CRFX))
 #define FX     (ABX_COL / (EC50X + ABX_COL))
@@ -556,10 +565,10 @@ double FERM  = sba + but + bif;
 double fFERM = FERM / (SBA0 + BUT0 + BIF0);
 
 double fVRE = (1.0 - VRE);
-double KILL_SBA = KV_SBA*FV + KF_SBA*FF + KM_SBA*FM + KD_SBA*FD + KR_SBA*FR + KX_SBA*FX;
-double KILL_BUT = KV_BUT*FV + KF_BUT*FF + KM_BUT*FM + KD_BUT*FD + KR_BUT*FR + KX_BUT*FX;
-double KILL_BAC = KV_BAC*FV + KF_BAC*FF + KM_BAC*FM + KD_BAC*FD + KR_BAC*FR + KX_BAC*FX;
-double KILL_BIF = KV_BIF*FV + KF_BIF*FF + KM_BIF*FM + KD_BIF*FD + KR_BIF*FR + KX_BIF*FX;
+double KILL_SBA = KV_SBA*FV + KF_SBA*FF + KM_SBA*FMG + KD_SBA*FD + KR_SBA*FR + KX_SBA*FX;
+double KILL_BUT = KV_BUT*FV + KF_BUT*FF + KM_BUT*FMG + KD_BUT*FD + KR_BUT*FR + KX_BUT*FX;
+double KILL_BAC = KV_BAC*FV + KF_BAC*FF + KM_BAC*FMG + KD_BAC*FD + KR_BAC*FR + KX_BAC*FX;
+double KILL_BIF = KV_BIF*FV + KF_BIF*FF + KM_BIF*FMG + KD_BIF*FD + KR_BIF*FR + KX_BIF*FX;
 double KILL_ENC = KV_ENC*FV*fVRE + KF_ENC*FF + KD_ENC*FD;
 
 // engraftment of an administered consortium, blocked while antibiotics persist
@@ -632,9 +641,14 @@ dxdt_SCFA_BUT= KBUTP*FIBER*(but/BUT0) - KABSBUT*SCFA_BUT;
 // ===========================================================================
 // germination: taurocholate agonist, CDCA/UDCA competitive antagonists,
 // secondary bile acids non-competitively damping the whole step
-double GERMR = KGERM * pos(BA_TCA) /
-               (KTCA*(1.0 + pos(BA_CDCA)/KICDCA + UDCA/KIUDCA) + pos(BA_TCA)) /
-               (1.0 + SBA2/KI2GERM);
+// GERMSIG is the dimensionless germination permissiveness of the lumen (0-1);
+// GERMR is the luminal germination rate it produces.  Keeping the two apart
+// matters because the mucosal reservoir re-germinates on the SIGNAL, and
+// writing that as GERMR/KGERM would be undefined at KGERM = 0.
+double GERMSIG = pos(BA_TCA) /
+                 (KTCA*(1.0 + pos(BA_CDCA)/KICDCA + UDCA/KIUDCA) + pos(BA_TCA)) /
+                 (1.0 + SBA2/KI2GERM);
+double GERMR = KGERM * GERMSIG;
 
 // colonization resistance is mostly, but not only, a fermenter-guild property
 double KCD_EFF = KCDMAX * exp(-LAMNICHE * ((1.0-WNICHEF)*fANA + WNICHEF*fFERM));
@@ -664,10 +678,10 @@ dxdt_CD_MUC = ADH*veg - KDET*muc + MUMUCE*muc*(1.0 - muc/KMUCMAX)
               - 0.20*pos(AB_IGG)*muc;
 
 dxdt_CD_SPORE_B = SPORF*FSPORB*veg + SPORF*muc
-                  - KGERMB*GERMR/KGERM*pos(CD_SPORE_B) - KCLRB*pos(CD_SPORE_B);
+                  - KGERMB*GERMSIG*pos(CD_SPORE_B) - KCLRB*pos(CD_SPORE_B);
 
 // the reservoir re-seeds the lumen when germination conditions return
-double RESEED = KGERMB*GERMR/KGERM*pos(CD_SPORE_B);
+double RESEED = KGERMB*GERMSIG*pos(CD_SPORE_B);
 dxdt_CD_VEG += RESEED;
 
 // ===========================================================================
@@ -852,6 +866,9 @@ double SYMPT    = (STOOL >= 3.0) ? 1.0 : 0.0;
 // Recurrence risk index: the three things that actually predict relapse —
 // a surviving spore reservoir, an unrecovered restoring guild, and no
 // neutralising antibody.  Mapped to a probability in the R driver.
+// Antibody available at the mucosa.  Using the LUMINAL pool (rather than the
+// circulating one) is deliberate: bezlotoxumab protects by being present where
+// the toxin is, and it gets there by transudation across a leaky mucosa.
 double ABTOT = pos(AB_IGG) + WBEZ*pos(BEZ_GUT);
 double RRI = (pos(CD_SPORE_B)/(0.15 + pos(CD_SPORE_B)))
              * pos(1.0 - pos(MB_SBA)/SBA0)

@@ -678,6 +678,11 @@ digraph CDI_QSP {
     DR_KILL -> CD_MUC [color = "#c0392b", arrowhead = tee, penwidth = 1.6];
     DR_KILL -> CD_SPORE_L [color = "#c0392b", arrowhead = tee, style = dashed, label = "spores unaffected", penwidth = 0.7];
     DR_VAN_COL -> DR_COLLAT [penwidth = 2.0]; DR_MTZ_COL -> DR_COLLAT [penwidth = 1.4];
+    // Metronidazole is a SYSTEMIC anaerobicide: absorbed drug reaches the
+    // mucosa-associated and biliary-recycled anaerobes, so the guilds are hit
+    // even when faecal drug is low.  This is why it damages the microbiota
+    // about as much as vancomycin while killing C. difficile less well.
+    DR_MTZ_SYS -> DR_COLLAT [penwidth = 1.6, label = "systemic\nanaerobicide"];
     DR_FDX_COL -> DR_COLLAT [penwidth = 0.8, label = "narrow"];
     DR_RID_COL -> DR_COLLAT [penwidth = 0.6, style = dashed];
     DR_COLLAT -> MB_SBA [color = "#c0392b", arrowhead = tee, penwidth = 2.0];
