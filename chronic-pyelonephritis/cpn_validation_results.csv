@@ -1,0 +1,65 @@
+"id","area","check","target","value","pass"
+"S1","str","model compiles and has 28 compartments","28","28",TRUE
+"S2","str","uninfected kidney is an exact fixed point over 50 years","< 1e-6","0",TRUE
+"S3","str","a sterile bladder/kidney never regrows bacteria (50 y)","both at -2","BB -2.00 BK -2.00",TRUE
+"S4","str","fixed point holds with VUR grade IV, diabetes and obstruction","< 1e-6","0",TRUE
+"S5","str","an explicit init() is not overwritten by $MAIN","5.5","5.5",TRUE
+"S6","str","no compartment appears in $CAPTURE","0","0",TRUE
+"S7","str","every scenario runs to 730 d with finite states","0 non-finite","0",TRUE
+"S8","str","scar is monotone non-decreasing in every scenario",">= 0","4.45e-12",TRUE
+"S9","str","functional nephron mass never increases","<= 0","-4.45e-12",TRUE
+"S10","str","collagen stays below its cap and scar below SCARMX","within caps","COL 1.19 SCAR 0.10",TRUE
+"S11","str","no negative state in any scenario",">= 0","-3.45845952088873e-323",TRUE
+"S12","str","the untreated arm is never exposed to drug","0 mg/L","0",TRUE
+"S13","str","log10 growth equals mu/ln(10) (time-unit consistency)","3.909","3.9087",TRUE
+"S14","str","antireflux surgery lowers the recurrence hazard","lower","4.1% -> 1.9%",TRUE
+"S15","str","selected resistance reverts after prophylaxis stops","rises then reverts to RES0","peak 0.21 -> 0.020",TRUE
+"P1","pk","ciprofloxacin 500 mg bid Cmax,ss (obs 2.1-3.0 mg/L)","2.1-3.0","2.14",TRUE
+"P2","pk","ciprofloxacin AUC0-24,ss (obs 23-33 mg*h/L)","23-33","23.3",TRUE
+"P3","pk","ciprofloxacin apparent half-life (obs 3-6 h)","3-6 h","3.9",TRUE
+"P4","pk","ciprofloxacin urinary concentration (obs 100-400 mg/L)","100-400","278",TRUE
+"P5","pk","kidney tissue:plasma ratio of free ciprofloxacin","KPCIP*FUCIP = 2.1","2.1",TRUE
+"P6","pk","trimethoprim 160 mg bid Cmax,ss (obs 1.5-2.5 mg/L)","1.5-2.5","2.05",TRUE
+"P7","pk","trimethoprim half-life (obs 8-12 h)","8-14 h","10.6",TRUE
+"P8","pk","trimethoprim urinary concentration (obs 30-200 mg/L)","30-200","131",TRUE
+"P9","pk","nitrofurantoin urinary concentration (obs 30-200 mg/L)","30-200","90",TRUE
+"P10","pk","dose proportionality 250 vs 500 mg","0.50","0.5",TRUE
+"P11","pk","bioavailability applied exactly once (AUC = F*D/CL)","within 5 %","23.3 vs 23.3",TRUE
+"C1","clin","untreated acute pyelonephritis: CRP peak 100-250 mg/L","100-250","172",TRUE
+"C2","clin","untreated fever lasts at least 5 days",">= 5 d","9",TRUE
+"C3","clin","ciprofloxacin: afebrile within 72 h","<= 3 d","2",TRUE
+"C4","clin","ciprofloxacin 7 d eradicates the kidney by day 7","<= 7 d","3",TRUE
+"C5","clin","TMP-SMX eradicates a susceptible strain","yes","4",TRUE
+"C6","clin","TMP-SMX fails against a resistant strain (no eradication on therapy)","not eradicated","not eradicated",TRUE
+"C7","clin","a 4-day delay in therapy increases scarring","more scar","2.5% -> 7.6%",TRUE
+"C8","clin","14 days is not better than 7 days (Sandberg 2012)","equal within 1 % cortex","2.51% vs 2.51%",TRUE
+"C9","clin","resistant-strain failure leaves more scar than a cured episode","more scar","8.6% vs 2.5%",TRUE
+"C10","clin","VUR grade IV raises the 2-year recurrence risk","higher","28.1% vs 11.8%",TRUE
+"C11","clin","prophylaxis lowers recurrence in reflux","lower","28.1% -> 20.4%",TRUE
+"C12","clin","ureteric reimplantation lowers recurrence in reflux","lower","28.1% -> 12.1%",TRUE
+"C13","clin","nitrofurantoin prophylaxis lowers recurrence","lower","11.8% -> 10.9%",TRUE
+"C14","clin","prophylaxis selects resistance (RIVUR direction)","higher on prophylaxis","47% vs 2%",TRUE
+"C15","clin","pyuria during the acute episode (> 50 WBC/HPF)","> 50/HPF","208",TRUE
+"C16","clin","GFR falls acutely then recovers after eradication","recovers","nadir 78 -> 101",TRUE
+"C17","clin","ACE inhibition lowers MAP and proteinuria","lower","MAP 82 vs 93",TRUE
+"C18","clin","reflux nephropathy with 50 % scar: GFR slope 3-8 mL/min/year","3-8","4.8",TRUE
+"C19","clin","ACE inhibition slows the GFR slope by 25-60 %","25-60 %","40 %",TRUE
+"C20","clin","obstructed pyelonephritis is not cured by antibiotics alone","persistent","persistent",TRUE
+"T1","fit","RIVUR 2014 (NEJM 370:2367) - recurrent febrile/symptomatic UTI","25.4","27.3 vs 25.4",TRUE
+"T2","hold","RIVUR 2014 (NEJM 370:2367) - recurrent febrile/symptomatic UTI","12.8","15.3 vs 12.8",TRUE
+"T3","fit","RIVUR 2014 (NEJM 370:2367) - TMP-SMX-resistant isolate at recu","63.0","59.7 vs 63.0",TRUE
+"T4","fit","Shaikh 2010 (Pediatrics 126:1084) - renal scarring after a fir","15.0","17.5 vs 15.0",TRUE
+"T5","hold","RIVUR 2014 (NEJM 370:2367) - new renal scarring, 2 y, placebo ","11.9","9.7 vs 11.9",TRUE
+"T6","hold","RIVUR 2014 (NEJM 370:2367) - new renal scarring, 2 y, TMP-SMX ","8.2","5.0 vs 8.2",FALSE
+"T7","hold","RIVUR 2014 (NEJM 370:2367) - TMP-SMX-resistant isolate at recu","19.0","18.5 vs 19.0",TRUE
+"T8","hold","Craig 2009 PRIVENT (NEJM 361:1748) - symptomatic UTI at 12 mon","13.0","6.6 vs 13.0",FALSE
+"T9","hold","Craig 2009 PRIVENT (NEJM 361:1748) - symptomatic UTI at 12 mon","19.0","14.5 vs 19.0",TRUE
+"T10","hold","Brandstrom 2010 (J Urol 184:286) - new scarring at 2 y, grade ","8.0","7.1 vs 8.0",TRUE
+"T11","hold","Brandstrom 2010 (J Urol 184:286) - new scarring at 2 y, grade ","19.0","12.6 vs 19.0",FALSE
+"T12","hold","Talan 2000 (JAMA 283:1583) - bacteriological cure, ciprofloxac","99.0","100.0 vs 99.0",TRUE
+"T13","hold","Talan 2000 (JAMA 283:1583) - bacteriological cure, TMP-SMX 14 ","89.0","87.5 vs 89.0",TRUE
+"T14","hold","Talan 2000 (JAMA 283:1583) - bacteriological cure, TMP-SMX 14 ","50.0","37.0 vs 50.0",TRUE
+"T15","hold","Sandberg 2012 (Lancet 380:484) - clinical cure, ciprofloxacin ","97.0","100.0 vs 97.0",TRUE
+"T16","hold","Sandberg 2012 (Lancet 380:484) - clinical cure, ciprofloxacin ","96.0","100.0 vs 96.0",TRUE
+"T17","hold","Behr 1996 / Talan 2000 - afebrile within 72 h on effective the","90.0","100.0 vs 90.0",TRUE
+"T18","hold","Albert 2004 (Cochrane CD001209) - rate ratio of recurrence, an","0.2","0.7 vs 0.2",FALSE

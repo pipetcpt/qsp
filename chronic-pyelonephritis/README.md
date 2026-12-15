@@ -1,100 +1,97 @@
-# 만성 신우신염 (Chronic Pyelonephritis) — QSP Model
+# 만성 신우신염 (Chronic Pyelonephritis / Reflux Nephropathy) — QSP Model
 
-> **분류**: 만성질환 / 신장-요로계  
-> **날짜**: 2026-06-20  
-> **약어**: CPN
+> **분류**: 신장·비뇨 / 만성 감염성 신손상
+> **약어**: CPN · **최초 작성**: 2026-06-20 · **v2 재구축(검증)**: 2026-12-15
+> **검증 보고서**: [`cpn_validation_report.md`](cpn_validation_report.md) — FAIL → PASS (64개 검사 중 60개 통과)
 
 ---
 
 ## 개요 (Overview)
 
-만성 신우신염은 **반복적인 상부 요로 세균 감염** 또는 **방광요관역류(VUR)**로 인해 신장 실질 및 신배(renal calyx)에 영구적인 반흔(scar)이 형성되는 만성 신장 질환입니다. 최종적으로 만성 신부전(CKD)으로 진행할 수 있습니다.
+반복적인 상부 요로 감염 또는 방광요관역류(VUR)가 신피질에 비가역적 반흔을 남기고,
+남은 네프론의 과여과·단백뇨·고혈압을 거쳐 만성 신부전으로 진행하는 과정을 모델링합니다.
+v2는 **급성 신우신염 한 번의 경과**와 **수년에 걸친 재발·반흔·신기능 소실**을 같은
+방정식계(단위: 일)에서 다룹니다.
 
 | 항목 | 내용 |
 |------|------|
-| 주요 원인균 | *E. coli* (UPEC, 75%), *Klebsiella*, *Proteus*, *Pseudomonas* |
-| 발병 기전 | VUR → 세균 역류 → TLR4/NFκB 활성화 → 염증 → TGF-β1 → 섬유화 → 신장 반흔 |
-| 주요 위험인자 | VUR, 당뇨병, 면역억제, 임신, 요로폐색, 신경인성방광 |
-| 임상 양상 | 고열, 옆구리 통증, 농뇨/혈뇨, 만성 고혈압, 단백뇨, GFR 저하 |
-| 재발률 | 5년 재발 ~50%(위험인자 있는 경우) |
+| 주요 원인균 | *E. coli* (UPEC, ~75 %), *Klebsiella*, *Proteus* |
+| 발병 기전 | 방광 집락화 → (역류) 상행 감염 → 호중구 침윤 → 산화 손상 → TGF-β1/근섬유모세포 → 피질 반흔 → 과여과·단백뇨 → CKD |
+| 주요 위험인자 | VUR 등급, 잔뇨, 폐색/결석, 당뇨병, 치료 지연, 내성균 |
+| 핵심 치료 | 조기 항생제, 예방적 항생제, 역류 교정 수술, 단백뇨 단계의 RAAS 차단 |
 
 ---
 
-## 주요 병태생리 경로 (Key Pathophysiological Pathways)
-
-| 경로 | 핵심 분자 | 임상 결과 |
-|------|----------|----------|
-| UPEC 부착 & 침입 | Type I Fimbriae(FimH), P-Fimbriae(PapG), α-Hemolysin | 신우 집락화 → 신실질 침입 |
-| VUR 매개 역류 | Grade I–V VUR, 복합 유두 | 신내 역류 → 반복 감염 |
-| TLR4/NFκB 활성화 | LPS → TLR4 → MyD88 → IKK → NFκB | IL-1β, IL-6, IL-8, TNF-α 과다 생성 |
-| NLRP3 인플라마좀 | HlyA → K⁺ efflux → NLRP3 → Caspase-1 → IL-1β, Pyroptosis | 세뇨관 상피 괴사 |
-| 보체 활성화 | LPS → C3 → C5a, MAC | 세포 용해, 호중구 동원 |
-| EMT & TGF-β1 섬유화 | TGF-β1 → EMT → 근섬유모세포 → Collagen I/III | 신장 간질 섬유화, DMSA 흡수 감소 |
-| 레닌-안지오텐신 | Scar → RAAS 활성화 → Ang II → TGF-β1 | 이차성 고혈압, GFR 저하 |
-
----
-
-## 항생제 PK/PD 파라미터
-
-| 항생제 | 용법 | 생체이용률 | t₁/₂ | PK/PD 지표 | 임상 목표 |
-|-------|------|----------|------|------------|----------|
-| Ciprofloxacin | 500 mg PO BID | 70% | ~4 h | fAUC/MIC | > 125 |
-| TMP-SMX | 160/800 mg PO BID | 95% / 85% | ~10 h | T>MIC | > 40% |
-| Nitrofurantoin (예방) | 100 mg PO QD | 75% | 0.3–1 h | 요중 Cmax/MIC | > 4× |
-| Fosfomycin | 3 g PO 단회 | ~40%(요중) | 4–8 h | Cmax/MIC (요중) | > 8× |
-| Gentamicin (중증) | 5 mg/kg IV QD | — (IV) | ~2 h | Cmax/MIC | > 10 |
-
----
-
-## 모델 파일 목록
+## 모델 파일 (Files)
 
 | 파일 | 설명 |
 |------|------|
-| [`cpn_qsp_model.dot`](cpn_qsp_model.dot) | Graphviz 기계론적 지도 소스 (10 클러스터, 140+ 노드) |
-| [`cpn_qsp_model.svg`](cpn_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [`cpn_qsp_model.png`](cpn_qsp_model.png) | PNG 래스터 이미지 (150 dpi) |
-| [`cpn_mrgsolve_model.R`](cpn_mrgsolve_model.R) | mrgsolve ODE 모델 (18 구획, 7 시나리오) |
-| [`cpn_shiny_app.R`](cpn_shiny_app.R) | Shiny 대시보드 (7탭: 환자/PK/세균/신기능/시나리오/바이오마커/참고문헌) |
-| [`cpn_references.md`](cpn_references.md) | 참고문헌 38편 (PubMed 링크 포함) |
+| [`cpn_qsp_model.dot`](cpn_qsp_model.dot) / [`.svg`](cpn_qsp_model.svg) / [`.png`](cpn_qsp_model.png) | 기계론적 지도 (11 클러스터, 220 엣지, 억제는 `arrowhead=tee`) |
+| [`cpn_mrgsolve_model.R`](cpn_mrgsolve_model.R) | mrgsolve ODE 모델 **28 구획**, 12개 치료 시나리오 |
+| [`cpn_vp.R`](cpn_vp.R) | 가상 환자군 · 파라미터 3개 보정 · 임상시험 18개 재현 |
+| [`cpn_validate.R`](cpn_validate.R) | 구조/PK/임상/시험 검사 64개 → `cpn_validation_results.csv` |
+| [`cpn_shiny_app.R`](cpn_shiny_app.R) | Shiny 대시보드 8탭 (모델 파일을 `source` 하여 동일 모델 사용) |
+| [`cpn_shiny_test.R`](cpn_shiny_test.R) | `testServer` 스모크 테스트 (66/66 출력) |
+| [`cpn_references.md`](cpn_references.md) | 참고문헌 **65편, PMID 전수 검증** |
+| [`cpn_validation_report.md`](cpn_validation_report.md) | v1 결함·v2 설계·보정·미달 항목 기록 |
 
 ---
 
-## mrgsolve ODE 구획 구조 (18 compartments)
+## ODE 구조 (28 compartments, time = days)
 
 ```
-PK  : Cipro_gut → Cipro_C ↔ Cipro_P → [renal conc.]
-      TMP_gut   → TMP_C
-      NIT_gut   → NIT_urine
-
-Disease :
-  Bacteria   (log₁₀ CFU/g)       — 세균 부하 (성장/사멸/면역)
-  Biofilm    (0–1)                — 생물막 분율
-  Neutrophil (normalised)        — 호중구 (급성 염증)
-  Macrophage (normalised)        — 대식세포 (만성 염증)
-  IL6        (normalised)        — 사이토카인 (급성기)
-  TGFb1      (normalised)        — 섬유화 구동인자
-  Collagen   (normalised)        — 간질 콜라겐
-  RenalScar  (0–1)               — 신장 반흔 (비가역)
-  GFR        (mL/min/1.73m²)     — 신사구체 여과율
+PK (9)        CGUT CCEN CPER CURI | TGUT TCEN TURI | NGUT NURI
+              (혈장·신조직·방광뇨 농도를 각각 계산)
+Infection (3) BB  방광 세균뇨 (log10 CFU/mL)
+              BK  신실질 세균 부하 (log10 CFU/g)
+              BIO 세포내/생물막 저장고 (항생제 보호)
+Host (6)      NEU MAC IL6 CRP · RES 내성 분율 · IMM 점막 면역
+Fibrosis (4)  TGFB → MYO → COL → SCAR (비가역)
+Kidney (4)    FM 기능 네프론 질량 · UPR 단백뇨 · MAP · CUMAKI
+Risk (2)      SURV 무재발 확률 · CUMEP 기대 재발 횟수
 ```
 
----
-
-## 치료 시나리오 (7가지)
-
-| # | 시나리오 | 결과 요약 |
-|---|---------|----------|
-| S1 | 미치료 (No Antibiotics) | 세균 부하 지속 → 빠른 GFR 저하, 반흔 형성 |
-| S2 | Ciprofloxacin 500 mg BID × 14일 | 7–10일 내 세균 청소, GFR 보존 |
-| S3 | TMP-SMX 160/800 mg BID × 14일 | 감수성 균주에서 S2와 유사한 효과 |
-| S4 | Ciprofloxacin 500 mg BID × 7일 | 14일 대비 효과 약간 감소, 내성 선택압 낮음 |
-| S5 | Nitrofurantoin 100 mg QD × 6개월 예방 | 재발률 60% 감소, GFR 보존 효과 |
-| S6 | Cipro 14일 → Nitrofurantoin 6개월 | 가장 우수한 GFR 보존 및 반흔 억제 |
-| S7 | TMP-SMX + 내성균 (MIC × 4) | 치료 실패 시뮬레이션 → 세균 지속, 빠른 섬유화 |
+감염이 없는 신장은 **모든 상태가 정확한 고정점**이며(50년 drift = 0), 멸균된 구획은
+흡수상태(absorbing)여서 세균이 저절로 다시 자라지 않습니다. 반흔과 네프론 소실은
+비가역이고, 콜라겐 분해는 MMP 포화형입니다.
 
 ---
 
-## 기계론적 지도 미리보기
+## 치료 시나리오 (12)
+
+| # | 시나리오 | 2년 후 반흔 | 2년 후 GFR | 2년 재발위험 |
+|---|---------|-----------|-----------|-----------|
+| 1 | 미치료 | 9.9 % | 101 | 11.4 % |
+| 2 | Ciprofloxacin 500 mg bid × 7일 | 2.5 % | 101 | 11.8 % |
+| 3 | Ciprofloxacin × 14일 | 2.5 % | 101 | 11.7 % |
+| 4 | TMP-SMX 160/800 bid × 14일 | 3.5 % | 101 | 11.7 % |
+| 5 | TMP-SMX × 14일, 내성균 (제균 실패) | 8.6 % | 101 | 10.2 % |
+| 6 | Cipro × 7일, 4일 지연 투여 | 7.6 % | 102 | 11.4 % |
+| 7 | Cipro 7일 + 니트로푸란토인 예방 6개월 | 2.5 % | 101 | 10.9 % |
+| 8 | Cipro 7일 + TMP-SMX 예방 12개월 | 2.5 % | 101 | 8.3 % |
+| 9 | VUR 4등급, Cipro 7일만 | 5.3 % | 102 | 28.1 % |
+| 10 | VUR 4등급 + TMP-SMX 예방 12개월 | 5.3 % | 102 | 20.4 % |
+| 11 | VUR 4등급 + 요관 재이식술 | 5.3 % | 102 | 12.1 % |
+| 12 | Cipro 7일 + ACE 억제제 | 2.5 % | 101 | 11.8 % |
+
+(값은 기본 가상환자 1명의 결정론적 경과입니다. 모집단 수준 결과는 `cpn_vp.R` 참조.)
+
+별도로 `run_progression()` 은 이미 반흔이 있는 신장의 장기 경과를 계산합니다:
+피질 50 % 반흔 → 연 4.8 mL/min 감소, ACE 억제 시 40 % 둔화.
+
+---
+
+## 보정과 검증 (Calibration)
+
+보정 파라미터는 **3개**뿐이며 각각 하나의 임상 앵커에 대응합니다 (H0 ← RIVUR 위약군
+재발 25.4 %, KSEL ← RIVUR 내성 분리주 63 %, KSA ← Shaikh 2010 반흔 15 %).
+나머지 15개 시험 지표는 전부 held-out이며 그중 11개가 관측값의 1.5배 이내입니다.
+맞지 않은 4개(Cochrane 예방 rate ratio, PRIVENT 예방군, RIVUR 예방군 반흔, 스웨덴
+역류시험 관찰군)는 보고서에 원인과 함께 기록해 두었습니다.
+
+---
+
+## 기계론적 지도
 
 [![CPN QSP Mechanistic Map](cpn_qsp_model.png)](cpn_qsp_model.svg)
 
@@ -102,14 +99,8 @@ Disease :
 
 ---
 
-## Shiny 앱 탭 구성 (7탭)
+## Shiny 앱 탭 (8)
 
-| 탭 | 내용 |
-|----|------|
-| ① 환자 프로파일 | GFR, VUR 등급, 동반질환, 항생제 선택 |
-| ② PK 모니터링 | Cipro/TMP/NIT 혈중 농도, fAUC/MIC |
-| ③ 세균 동태 | log₁₀ CFU, 생물막, Kill Rate, 면역세포 |
-| ④ 신기능 (GFR) | GFR 추이, 크레아티닌, 반흔, CKD 단계 전환 |
-| ⑤ 시나리오 비교 | 5가지 항생제 전략 동시 비교 |
-| ⑥ 바이오마커 | IL-6, TGF-β1, 콜라겐, 요로패혈증 위험 |
-| ⑦ 참고문헌 | 섹션별 분류 PubMed 링크 |
+① 환자 프로파일 · ② 항생제 PK(혈장·신조직·요중) · ③ 감염과 숙주반응 ·
+④ 신기능 엔드포인트 · ⑤ 시나리오 비교 · ⑥ 바이오마커 · ⑦ 재발과 내성 ·
+⑧ 검증 결과 표
