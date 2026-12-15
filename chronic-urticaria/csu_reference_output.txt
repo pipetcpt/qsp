@@ -1,0 +1,62 @@
+# csu_validation.R — saved output of the 2026-12-15 validation run
+# R 4.3.3, mrgsolve 2.0.1, g++ 13.3.0
+
+=== 1. Build ===
+Building csu_validation ... done.
+[PASS] model compiles                                       
+[PASS] compartment count >= 15                              30 compartments
+=== 2. Untreated steady state ===
+[PASS] all states stationary over 52 weeks (rel. drift < 1e-6) worst = Rfree (2.146e-11)
+[PASS] baseline UAS7 is the severe untreated state (36-39)  UAS7 = 37.8
+[PASS] baseline free IgE = 103 IU/mL (= 1.30 nM)            103.2 IU/mL
+[PASS] baseline FcepsilonRI expression = 100%               100.0000 %
+=== 3. Mass balance ===
+[PASS] IgE pool balance: d(free+complex)/dt = in - out      max rel. residual 0.0006735
+[PASS] FcepsilonRI synthesis balances degradation at baseline ksyn_R = 0.008423
+=== 4. Scenarios: positivity and score bounds ===
+[PASS] no state goes negative in any scenario               min state = -1.443e-09
+[PASS] ISS and HSS stay inside the 0-3 daily range          
+[PASS] UAS7 stays inside 0-42                               
+[PASS] BTK occupancy stays inside 0-1                       
+=== 5. Every drug does something ===
+[PASS] AHup lowers UAS7 vs antihistamine alone              -4.3 points at week 12
+[PASS] OMA150 lowers UAS7 vs antihistamine alone            -12.1 points at week 12
+[PASS] OMA300 lowers UAS7 vs antihistamine alone            -12.9 points at week 12
+[PASS] DUP lowers UAS7 vs antihistamine alone               -8.5 points at week 12
+[PASS] BTK lowers UAS7 vs antihistamine alone               -11.8 points at week 12
+[PASS] CSA lowers UAS7 vs antihistamine alone               -9.6 points at week 12
+[PASS] omalizumab suppresses free IgE by > 90%              93.7 %
+[PASS] omalizumab raises total IgE 2-5x (complex accumulation) 3.07x
+[PASS] omalizumab downregulates FcepsilonRI to < 20% of baseline 13.6 %
+[PASS] remibrutinib reaches > 80% BTK occupancy             0.83
+[PASS] basophil count recovers on omalizumab (basopenia reverses) 33% -> 64% of healthy
+=== 6. PK sanity ===
+[PASS] cetirizine 10 mg: Cmax 0.2-0.45 mg/L                 0.259 mg/L
+[PASS] cetirizine t1/2 6-10 h                               6.4 h
+[PASS] omalizumab 300 mg q4w: average Css 25-50 mg/L        36.9 mg/L
+[PASS] omalizumab terminal t1/2 18-32 days                  29.5 days
+[PASS] dupilumab 300 mg q2w: average Css 40-90 mg/L         58.3 mg/L
+[PASS] omalizumab PK is dose proportional (no TMDD by construction) ratio 2.000
+=== 7. Monotonicity and reversibility ===
+[PASS] UAS7 falls monotonically with omalizumab dose        11.3 > 10.0 > 9.3 > 8.9
+[PASS] disease relapses after omalizumab withdrawal         UAS7 7.9 (wk24, on drug) -> 12.9 (wk56, off drug)
+[PASS] free IgE returns to the untreated trajectory after withdrawal 71.1 vs 74.8 IU/mL (off drug vs antihistamine only)
+=== 8. Calibration against the pivotal trials ===
+[PASS] AH week 0 UAS7 ~ 31.0                                model 31.2 (+0.2) | ASTERIA I/II, GLACIAL, REMIX entry UAS7
+[PASS] AH week 12 UAS7 ~ 23.0                               model 22.2 (-0.8) | ASTERIA II placebo arm (PMID 23432142)
+[PASS] OMA300 week 12 UAS7 ~ 9.3                            model 9.3 (+0.0) | ASTERIA II omalizumab 300 mg, -21.7 (PMID 23432142)
+[PASS] OMA300 week 24 UAS7 ~ 8.0                            model 7.9 (-0.1) | GLACIAL 23810097 / ASTERIA I 25046337, wk24
+[PASS] DUP week 24 UAS7 ~ 10.5                              model 11.4 (+0.9) | CUPID A dupilumab, -20.5 (PMID 38431226)
+[PASS] BTK week 12 UAS7 ~ 10.5                              model 10.4 (-0.1) | REMIX-1/2 remibrutinib, -20.0 (PMID 40043237)
+[PASS] CSA week 12 UAS7 ~ 12.0                              model 12.6 (+0.6) | Ciclosporin meta-analysis (PMID 28916431)
+--- held-out target the model does NOT reproduce ---
+       omalizumab 150 mg q4w, week 12: target 16.4 (ASTERIA II -14.6), model 10.0
+       A mean-patient model with linear omalizumab PK cannot separate
+       150 from 300 mg: free IgE is already >89% suppressed at 150 mg.
+       The clinical 150-vs-300 gap is a responder-fraction effect driven
+       by baseline-IgE heterogeneity, which needs a population model.
+==== ALL STRUCTURAL CHECKS PASSED ====
+
+# --- references ---
+
+60/60 references verified; 0 need attention

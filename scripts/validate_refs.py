@@ -71,6 +71,40 @@ def sim(a, b):
     return max(ratio, cont if min(len(wa), len(wb)) >= 3 else 0.0)
 
 
+AUTHOR_RE = re.compile(r"^[A-ZÀ-Ý][\w'’\-]+(?:\s+[A-ZÀ-Ý]{1,3})?$")
+
+
+def _looks_like_authors(s):
+    """True when a bolded chunk is an author list rather than a title."""
+    s = s.strip().rstrip(".")
+    if re.search(r"\bet\s+al\.?$", s):
+        return True
+    names = [n.strip() for n in s.split(",") if n.strip()]
+    if len(names) < 2:
+        return False
+    return sum(bool(AUTHOR_RE.match(n)) for n in names) >= max(2, len(names) - 1)
+
+
+def _pick_title(parts, plain):
+    """Choose the sentence-chunk that is the title.
+
+    "Authors. Title. Journal. Year;vol:pages" normally puts the title second,
+    but a citation written as "Authors (Year). Title." or one whose author
+    chunk splits oddly leaves parts[1] as "(1990)" or a bare journal name,
+    which is a useless search key.  Prefer the first chunk that is not an
+    author list, not a bare year or volume string, and long enough to be a
+    title; fall back to the old behaviour.
+    """
+    for p in parts[1:]:
+        if _looks_like_authors(p):
+            continue
+        words = re.findall(r"[A-Za-z]{3,}", p)
+        if len(words) < 3:
+            continue           # "(1990)", "92:34-48", "Allergy"
+        return p
+    return parts[1] if len(parts) > 1 else plain
+
+
 def parse_refs(text):
     """Split the markdown into reference blocks that start with 'N. '."""
     blocks, cur = [], None
@@ -93,11 +127,24 @@ def parse_refs(text):
         t = b["text"]
         pm = PMID_RE.search(t)
         nolink = re.sub(r"\[[^\]]*\]\([^)]*\)", "", t)
+        # Some files write the link bare rather than as [text](url); left in,
+        # the URL survives the sentence split and is picked as the title.
+        nolink = re.sub(r"<?https?://\S+", "", nolink)
         # The library writes the title inside **bold** markers.  When that is
         # present it is far more reliable than splitting the citation on
         # sentence boundaries, which trips over "Clinical practice.", "[The ...]"
         # and abbreviated journal names.
         bold = re.search(r"\*\*(.+?)\*\*", nolink, re.S)
+        # ...but a few files bold the *author list* instead of the title
+        # ("**Zuberbier T, Abuzakouk M, et al.** The international ...").
+        # Taking that as the title compares an author list with a PubMed
+        # title and flags every reference in the file.  (Found during the
+        # 2026-12-15 chronic-urticaria validation, where all 45 correct
+        # references were reported as mismatches.)  An author list is
+        # recognised by ending in "et al." or by being a run of
+        # "Surname AB" initial-groups.
+        if bold and _looks_like_authors(bold.group(1).strip()):
+            bold = None
         plain = nolink.replace("**", "").replace("*", "")
         # Collapse "et al." before the sentence split below: the period in "al."
         # creates a spurious chunk, so the title is read as "(2012)" and every
@@ -111,7 +158,7 @@ def parse_refs(text):
         plain = re.sub(r",?\s+et\s+al\.", ".", plain)
         # "Authors. Title. Journal. Year;..." -> title is the 2nd sentence-ish chunk
         parts = [p.strip() for p in re.split(r"\.\s+", plain) if p.strip()]
-        title = bold.group(1).strip() if bold else (parts[1] if len(parts) > 1 else plain)
+        title = bold.group(1).strip() if bold else _pick_title(parts, plain)
         first_author = re.split(r"[ ,]", parts[0].strip())[0] if parts else ""
         year = re.search(r"\b(19|20)\d{2}\b", plain)
         refs.append({"num": b["num"], "pmid": pm.group(1) if pm else None, "title": title,
