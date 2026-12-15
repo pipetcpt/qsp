@@ -134,7 +134,7 @@ digraph COM_QSP {
     B_bfa  [label="B_bfa — 바이오필름 활성 변연\nBiofilm active rim\nmu ≈ 0.2–0.4 mu_max\n【약감수성: 중간】", fillcolor="#fb923c", penwidth=1.8];
     B_bfp  [label="B_bfp — 바이오필름 지속체 심부\nBiofilm persisters / dormant core\nmu ≈ 0 · 대사 정지\n【성장의존 항생제: 감수성 0】", fillcolor="#ea580c", fontcolor="white", penwidth=2.6, shape=box3d];
     B_ic   [label="B_ic — 세포내 세균 · SCV\nIntracellular in osteoblast/osteocyte\nSmall colony variant · hemB/menD\n【세포투과 약만 도달】", fillcolor="#fb923c", penwidth=1.8, shape=box3d];
-    B_res  [label="B_res — rpoB 내성 아집단\nRifampicin-resistant mutants\nf_mut ≈ 1e-8/division\n【리팜핀 감수성: 0】", fillcolor="#dc2626", fontcolor="white", penwidth=2.2];
+    B_res  [label="B_res — rpoB 내성 아집단 (바이오필름 내)\nRifampicin-resistant mutants\nf_mut ≈ 1e-8/division · 치료 전 ~2 CFU\n【리팜핀 감수성: 0】", fillcolor="#dc2626", fontcolor="white", penwidth=2.2];
 
     mu_growth [label="mu(구획) — 국소 성장속도\n영양(포도당·아미노산)·산소장력\n·pH·세균밀도(QS)의 함수", fillcolor="#fed7aa", shape=ellipse];
     nutrient  [label="영양·산소 구배\nO2 tension 격리골 심부 ≈ 0\n혐기 대사 전환", fillcolor="#fed7aa", shape=ellipse];
@@ -148,7 +148,7 @@ digraph COM_QSP {
     B_bfp -> B_bfa [label="k_wake — 각성\n0.01–0.05 /d\n★멸균 시간의 유일한 결정자★", penwidth=2.4, color="#b91c1c", fontcolor="#b91c1c", weight=6];
     B_pl  -> B_ic  [label="osteoblast 내재화\nFnBP-integrin·Hsp60", style=dashed, weight=6];
     B_ic  -> B_pl  [label="세포사멸 후 방출\n(재발의 씨앗)", style=dashed, color="#b91c1c", weight=6];
-    B_bfa -> B_res [label="f_mut x mu\n돌연변이 공급", color="#dc2626", weight=6];
+    B_bfa -> B_res [label="f_mut x mu\n돌연변이 공급 (주 공급원)\n바이오필름 수용력 공유", color="#dc2626", weight=6, penwidth=1.8];
     B_pl  -> B_res [label="f_mut x mu", color="#dc2626", weight=6];
 
     nutrient  -> mu_growth [style=dashed, weight=6];
@@ -517,8 +517,8 @@ digraph COM_QSP {
   agr_qs -> im_evade [style=dashed];
 
   /* 세균 → 면역 */
-  B_pl -> im_pamp [penwidth=1.6];
-  B_bfa -> im_pamp;
+  B_pl -> im_pamp [penwidth=2.2, label="주된 PAMP 신호\n(저등급 CRP ~25)"];   /* v1.1 */
+  B_bfa -> im_pamp [style=dashed, label="면역 은폐\n(가시성 5 %, EPS)", color="#7c3aed"];   /* v1.1 */
   B_pl -> im_neut [label="탐식 살균", color="#16a34a", penwidth=1.6, dir=back];   /* 되먹임: 화살표 방향 유지, 랭킹만 정방향 */
   B_bfa -> im_neut [label="바이오필름엔 비효율", style=dashed, color="#16a34a", dir=back];   /* 되먹임: 화살표 방향 유지, 랭킹만 정방향 */
   B_ic -> im_evade [style=dashed, label="세포내 은닉"];
@@ -652,6 +652,10 @@ digraph COM_QSP {
   pd_eq -> eq_2 [style=dotted, color="#b45309", dir=back];   /* 되먹임: 화살표 방향 유지, 랭킹만 정방향 */
   pd_rster -> eq_3 [style=dotted, color="#b45309", dir=back];   /* 되먹임: 화살표 방향 유지, 랭킹만 정방향 */
   pd_tster -> eq_4 [style=dotted, color="#b45309", dir=back];   /* 되먹임: 화살표 방향 유지, 랭킹만 정방향 */
+  /* v1.1 validation: implant-associated local granulocyte defect (AIMP50 fitted) */
+  im_fbdef [label="이물질 국소 과립구 결손\nLocal granulocyte defect (foreign body)\ndefect = A_imp / (A_imp + 40 cm2)\nAIMP50 은 Zimmerli 1998 무리팜핀군에만 적합", shape=box, style="rounded,filled", fillcolor="#fecaca", penwidth=1.8];
+  inoc_implant -> im_fbdef [color="#b91c1c"];
+  im_fbdef -> im_neut [arrowhead=tee, color="#b91c1c", label="바이오필름 접근 차단\n(DAIR 시 임플란트 잔존)"];
   B_res -> eq_5 [style=dotted, color="#b45309", dir=back];   /* 되먹임: 화살표 방향 유지, 랭킹만 정방향 */
   pk_ind -> eq_6 [style=dotted, color="#b45309", dir=back];   /* 되먹임: 화살표 방향 유지, 랭킹만 정방향 */
   bn_thromb -> eq_7 [style=dotted, color="#b45309", dir=back];   /* 되먹임: 화살표 방향 유지, 랭킹만 정방향 */

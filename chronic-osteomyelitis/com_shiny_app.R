@@ -70,9 +70,9 @@ ui <- fluidPage(
     sidebarPanel(
       width = 3,
       h4("① 병소 · 숙주"),
-      sliderInput("seq0", "초기 격리골 부피 SEQ (cm3)", 0.2, 20, 2.0, 0.2),
+      sliderInput("seq0", "초기 격리골 부피 SEQ (cm3)", 0.1, 20, 1.5, 0.1),
       sliderInput("aimp0", "임플란트 표면적 (cm2) — 0 = 이물질 없음", 0, 80, 30, 5),
-      sliderInput("perf0", "초기 관류 분율 PERF", 0.05, 1.0, 0.37, 0.01),
+      sliderInput("perf0", "초기 관류 분율 PERF", 0.05, 1.0, 0.61, 0.01),
       sliderInput("padsev", "PAD 중증도 (당뇨발)", 0, 0.9, 0, 0.05),
       sliderInput("hostf", "숙주 면역 능력 (1 = 정상)", 0.3, 1.2, 1.0, 0.05),
       sliderInput("egfr0", "eGFR (mL/min/1.73m2)", 20, 120, 90, 5),

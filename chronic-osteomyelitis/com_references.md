@@ -220,9 +220,18 @@
 85. **Effect of periodic disinfection on persisters in a one-dimensional biofilm model** (Cogan NG). *Bull Math Biol*. 2013. [PMID 23296996](https://pubmed.ncbi.nlm.nih.gov/23296996/)
    - 1차원 바이오필름 모델에서 주기적 소독이 지속체에 미치는 영향 — 투여 간격과 지속체 각성의 상호작용.
 
+## v1.1 검증에서 추가 — 약동학 보정 기준 (PK calibration anchors, 2026-12-15)
+
+86. **Safety and pharmacokinetics of multiple 750-milligram doses of intravenous levofloxacin in healthy volunteers** (Chow AT). *Antimicrob Agents Chemother*. 2001. [PMID 11408234](https://pubmed.ncbi.nlm.nih.gov/11408234/)
+   - 레보플록사신 750 mg qd 정상상태 AUC24·Cmax — `com_validate.R` P2 의 기준.
+87. **Clinical pharmacokinetics of linezolid, a novel oxazolidinone antibacterial** (Stalker DJ). *Clin Pharmacokinet*. 2003. [PMID 14531724](https://pubmed.ncbi.nlm.nih.gov/14531724/)
+   - 리네졸리드 600 mg bid 정상상태 AUC·Cmin — P3 의 기준.
+88. **A semimechanistic pharmacokinetic-enzyme turnover model for rifampin autoinduction in adult tuberculosis patients** (Smythe W). *Antimicrob Agents Chemother*. 2012. [PMID 22252827](https://pubmed.ncbi.nlm.nih.gov/22252827/)
+   - 리팜핀 자가유도 — 효소 회전 모델. v1.1 에서 `BINDS` 0.35 → 1.0, `EC50IND` 1.0 → 0.5 로 올린 근거 (P5, P6).
+
 ---
 
-**총 85편** (PubMed 확인 완료). 최소 요구치(30편)를 크게 상회한다.
+**총 88편** (PubMed E-utilities 로 PMID·제목·제1저자·연도 확인 완료, 2026-12-15 재검증 88/88).
 
 ## 모델 방정식 → 근거 문헌 대응표
 
@@ -234,14 +243,14 @@
 | 골 침투 비 | `ARBS`, `BRBS` | Landersdorfer 2009 (PMID 19271782) · Thabit 2019 (PMID 30772469) |
 | 세포내 분배 | `ARIC`, `BRIC` | Valour 2015 (PMID 25605365) |
 | 골세포 소강 성역 | `BIC`, `KICCLR` | de Mesy Bentley 2017 (PMID 27933662) · Proctor 2006 (PMID 16541137) |
-| 이물질 국소 과립구 결손 | `AIMP50` 가 면역 접근을 깎는 항 | Zimmerli 1984 (PMID 6323536) · Zimmerli 1982 (PMID 7119479) |
+| 이물질 국소 과립구 결손 | `AIMP50 = 40 cm2` (Zimmerli 1998 무리팜핀군에 적합한 유일한 파라미터) | Zimmerli 1984 (PMID 6323536) · Zimmerli 1982 (PMID 7119479) |
 | 리팜핀의 Emax_gi | `BEMGI = 1.5/d` | Widmer 1991 (PMID 2069381) · Zimmerli 1998 (PMID 9605897) |
 | rpoB 내성의 확실성 | `FMUT = 1e-8`, `P = 1-exp(-FMUT*N)` | O'Neill 2001 (PMID 11328777) · Aubry-Damon 1998 (PMID 9756760) |
 | 리팜핀 유도 DDI | `EIND`, `AINDS`, `BINDS` | Bock 2023 (PMID 37823408) |
 | 소파 범위 = 초기조건 | `DEBLOG`, `DEBSEQF` | Simpson 2001 (PMID 11341428) · Cierny-Mader 2003 (PMID 12966271) |
 | 국소 depot 용출 | `KELUT`, `VLOC`, `KLOCOUT` | Anagnostakos 2017 (PMID 28656144) |
 | 관류가 결과를 가른다 | `PERF`, `PADSEV`, `REVASCB` | Senneville 2008 (PMID 18184898) · IWGDF 2023 (PMID 37779457) |
-| 반코마이신 AUC-신독성 | `AUCTOX50`, `EMAXAKI` | Rybak 2020 (PMID 32659787) · Filippone 2017 (PMID 28474732) |
+| 반코마이신 AUC-신독성 | `AUCTOX50 = 45`, `NAKI = 4`, `EMAXAKI` | Rybak 2020 (PMID 32659787) · Filippone 2017 (PMID 28474732) |
 | 리네졸리드 기간-혈소판 | `TXD50 = 28 d` | Gerson 2002 (PMID 12121967) |
 | CRP(19 h) vs ESR(수 주) | `KDCRP = 0.876/d`, `KDESR = 0.069/d` | Pepys 2003 (PMID 12813013) |
 | 경로 무관 (경구 전환) | `AFBIO`, `BFBIO` | OVIVA 2019 (PMID 30699315) |

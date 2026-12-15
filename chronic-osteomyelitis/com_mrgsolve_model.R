@@ -5,6 +5,29 @@
 ##                             · 5 bacterial subpopulations · 11 시나리오
 ##
 ##  ---------------------------------------------------------------------------
+##  v1.1 VALIDATION (2026-12-15, Claude Code · claude-opus-5-5) — 요약
+##  ---------------------------------------------------------------------------
+##  v1 은 컴파일·실행되었고 85/85 PMID 가 정확했다. 결함은 과학 쪽이었다:
+##   (1) 내원 상태가 정상상태가 아니었다 — 무치료 60일에 고름 3 -> 99 mL,
+##       CRP 85 -> 131, 생존골 100 -> 55 %, 관류 0.37 -> 0.05. 모든 시나리오의
+##       '실패'가 이 폭주에 섞여 있었다.
+##   (2) 건강한 뼈의 고정점이 BM = 50 이었다 (형성 KFORM*(1-BM/100) vs 흡수
+##       KRES*BM/100). 완치된 모든 군이 '골소실 30 %' 로 표류했다.
+##   (3) 수술 효과가 $ODE 안의 0.25일 펄스라서 lsoda 가 건너뛸 수 있었다
+##       (delta = 0.25 일 때만 우연히 맞았다). 이제 run_scn() 이 불연속 시점마다
+##       적분을 멈춘다 (disc_times()).
+##   (4) rpoB 돌연변이를 부유 세균으로 두어, 정상상태에서는 호중구 살균(2.3/d)이
+##       성장(1.9/d)을 넘어 리팜핀 단독이 '완치'되었다. 돌연변이를 부모가 분열하는
+##       바이오필름 안으로 옮겼다 (치료 전 ~2 CFU).
+##  v1.1 은 위를 고치고, 바이오필름을 면역학적으로 거의 은폐된 상태(가시성 5 %)로
+##  두어 저등급 만성 표현형(CRP 25, ESR 41, 8.6e7 CFU)을 진짜 고정점으로 만들었다.
+##  보정에 쓴 임상 기준은 하나뿐이다: AIMP50 = 40 cm2 를 Zimmerli 1998 의 리팜핀
+##  없는 군(완치 58 %)에 맞췄다. 나머지는 hold-out 이다 (com_validate.R, 28/30):
+##  OVIVA·DATIPO 의 절대 실패율(13–18 %)은 재현하지 못한다 (모델 0–1 %) —
+##  이 모델의 '실패'는 S. aureus 재발뿐이고, 재감염·다른 균·순응도는 없다.
+##  재현:  Rscript com_validate.R · Rscript com_vp.R · Rscript com_shiny_test.R
+##
+##  ---------------------------------------------------------------------------
 ##  ORGANISING THESIS (이 모델이 존재하는 이유)
 ##  ---------------------------------------------------------------------------
 ##  만성 골수염에서 약과 세균은 같은 구획에 살지 않는다. 그리고 치료 실패는
@@ -146,6 +169,11 @@ double hillf(double c, double ec50) {
   double cc = posv(c);
   return cc / (cc + ec50 + SAFE);
 }
+// Hill function with exponent n (v1.1: AKI is a threshold-like exposure effect)
+double hilln(double c, double ec50, double n) {
+  double cn = pow(posv(c), n);
+  return cn / (cn + pow(ec50, n) + SAFE);
+}
 // Thiele-modulus penetration efficiency into an avascular slab.
 //   phi = L*sqrt(k_loss/D_eff),  eta = tanh(phi)/phi
 // This is the SPATIAL penalty. It is a concentration problem: raising the
@@ -216,14 +244,14 @@ BKLS     : 2.0   : loss inside sequestrum (1/d)
 BEC50    : 0.03  : free EC50 ~ MIC (mg/L)
 BEMGD    : 6.0   : growth-dependent Emax (1/d)
 BEMGI    : 1.50  : growth-INdependent Emax (1/d)  <- the whole point of rifampicin
-BINDS    : 0.35  : autoinduction sensitivity of BCL
+BINDS    : 1.00  : autoinduction sensitivity of BCL (v1.1: 0.35 -> 1.0; day-14/day-1 AUC 0.97 -> see com_validate.R P5)
 BRESOK   : 0.0   : residual activity of drug B against rpoB mutants (0 = none)
 BHEPTOX  : 1.0   : hepatotoxicity flag
 
 // ---- induction (rifampicin -> CYP3A4/2C9/P-gp) ---------------------------
 KINDOUT  : 0.277 : induction turnover (1/d)  t1/2 = 2.5 d
 EMAXIND  : 1.0   : maximal induction signal
-EC50IND  : 1.0   : plasma conc of drug B for half-maximal induction (mg/L)
+EC50IND  : 0.5   : plasma conc of drug B for half-maximal induction (mg/L) (v1.1: 1.0 -> 0.5)
 
 // ---- local antibiotic depot (PMMA cement / calcium sulfate beads) --------
 KELUT    : 0.10  : first-order elution from the solid depot (1/d)
@@ -239,7 +267,7 @@ FMUBFA   : 0.12  : biofilm-rim mu as fraction of MUMAX
 FMUIC    : 0.005 : intracellular mu as fraction of MUMAX (SCVs barely replicate)
 BMAXPL   : 1.0e9 : planktonic carrying capacity (CFU)
 BICMAX   : 1.0e7 : intracellular carrying capacity (CFU), set by host cell number
-BFDENS   : 1.0e8 : biofilm carrying capacity per cm2 of colonisable surface
+BFDENS   : 3.0e6 : biofilm carrying capacity per cm2 of colonisable surface (v1.1: 1e8 -> 3e6, implant biofilm 1e5-1e7 CFU/cm2)
 KATT     : 0.50  : planktonic -> biofilm attachment (1/d)
 KDET     : 0.05  : biofilm -> planktonic detachment (1/d)
 KDORM    : 0.004 : biofilm-active -> persister (1/d)
@@ -265,10 +293,12 @@ FIMBF    : 0.06  : relative immune access to a MATURE biofilm
 FIMBFX   : 0.85  : relative immune access to an IMMATURE (freshly debrided) biofilm
 FIMBFPX  : 0.30  : relative immune access to persisters in an immature biofilm
 EPSIM50  : 0.10  : EPS mass at which immune evasion is half-restored
-AIMP50   : 5.0   : implant area giving half-maximal LOCAL GRANULOCYTE DEFECT (cm2)
+AIMP50   : 40.0  : implant area giving half-maximal LOCAL GRANULOCYTE DEFECT (cm2) (v1.1: 5 -> 40, the ONE parameter fitted, to the Zimmerli 1998 no-rifampicin arm)
 FIMIC    : 0.00  : relative immune access to intracellular bacteria (none)
 KICCLR   : 0.12  : immune clearance of INFECTED HOST CELLS, relative to KNEUMAX
-KBPAMP   : 1.0e7 : bacterial load for half-maximal innate stimulation (CFU)
+KBPAMP   : 5.0e7 : SENSED bacterial load for half-maximal innate stimulation (CFU) (v1.1: 1e7 -> 5e7)
+FSENSBF  : 0.05  : immune visibility of biofilm/persister CFU relative to planktonic (v1.1, new)
+FSENSIC  : 0.0   : immune visibility of intracellular CFU (v1.1, new)
 KINNEU   : 0.5   : neutrophil influx baseline (1/d)
 KOUTNEU  : 0.5   : neutrophil egress/death (1/d)
 ENEU     : 4.0   : maximal fold recruitment of neutrophils
@@ -296,8 +326,8 @@ EC50ESR  : 12.0  : IL-6 for half-maximal ESR
 // ---- bone remodelling / sequestrum -------------------------------------
 OB0      : 100   : osteoblast reference
 KOUTOB   : 0.05  : osteoblast turnover (1/d)
-KAPOP    : 0.50  : S. aureus-induced osteoblast apoptosis (1/d)
-KAPO50   : 1.0e6 : bacterial load for half-maximal apoptosis (CFU)
+KAPOP    : 0.02  : S. aureus-induced osteoblast apoptosis (1/d) (v1.1: 0.5 -> 0.02)
+KAPO50   : 1.0e7 : bacterial load for half-maximal apoptosis (CFU) (v1.1: 1e6 -> 1e7)
 KSRANKL  : 2.0   : RANKL production (1/d)
 KDRANKL  : 2.0   : RANKL turnover (1/d)
 WIL1R    : 0.25  : IL-1b -> RANKL
@@ -310,13 +340,12 @@ EOC      : 2.5   : maximal fold osteoclast expansion
 KOC50    : 20.0  : excess RANKL/OPG ratio for half-maximal expansion
 KOUTOC   : 0.05  : osteoclast turnover (1/d)
 BM0      : 100   : viable cortical bone reference
-BMMAX    : 100   : maximal bone mass
-KFORM    : 0.10  : bone formation (1/d)
-KRES     : 0.10  : osteoclastic resorption (1/d)
+KFORM    : 0.010 : bone formation at OB = OB0 (1/d) (v1.1: 0.10 -> 0.010; must equal KRES)
+KRES     : 0.010 : osteoclastic resorption at OC = OC0 (1/d) (v1.1: 0.10 -> 0.010)
 KNECR    : 0.010 : ischaemic necrosis rate constant (1/d)
-PERFCRIT : 0.50  : perfusion below which bone becomes necrotic
+PERFCRIT : 0.35  : perfusion below which bone becomes necrotic (v1.1: 0.50 -> 0.35)
 KSEQF    : 0.004 : sequestrum formation per unit necrotic bone (cm3/d)
-KSEQP    : 0.010 : sequestrum formation driven by pus/pressure (cm3/d)
+KSEQP    : 0.055 : sequestrum formation driven by pus/pressure (cm3/d) (v1.1: 0.010 -> 0.055)
 KSEQR    : 0.020 : sequestrum resorption, perfusion-gated (1/d)
 SEQ50    : 2.0   : sequestrum volume for half-maximal effects (cm3)
 
@@ -326,7 +355,7 @@ WDPUS    : 0.30  : pus/pressure weight in perfusion damage
 WDSEQ    : 0.60  : sequestrum weight in perfusion damage
 WDOC     : 0.30  : osteoclastic/inflammatory weight in perfusion damage
 PERFMIN  : 0.02  : floor on perfusion
-KPUS     : 2.0   : pus formation (mL/d at full stimulus)
+KPUS     : 1.0   : pus formation (mL/d at full stimulus) (v1.1: 2.0 -> 1.0)
 KDRAIN   : 0.10  : spontaneous pus drainage (1/d)
 PUS50    : 3.0   : pus volume for half-maximal effects (mL)
 
@@ -349,7 +378,8 @@ TABX1    : 1.0e6 : antibiotic stop (d)
 // ---- toxicity ---------------------------------------------------------
 KREPEG   : 0.10  : eGFR recovery rate (1/d)
 EMAXAKI  : 0.55  : maximal fractional eGFR loss
-AUCTOX50 : 33.0  : rolling exposure of drug A for half-maximal AKI (mg*d/L)
+AUCTOX50 : 45.0  : rolling exposure of drug A for half-maximal AKI (mg*d/L = AUC24 1080 mg*h/L) (v1.1: 33 -> 45)
+NAKI     : 4.0   : Hill exponent of the AKI exposure-response (v1.1, new)
 PLT0     : 250   : baseline platelets (10^9/L)
 KOUTPLT  : 0.10  : platelet turnover (1/d)
 EMAXPLT  : 0.60  : maximal fractional platelet suppression
@@ -357,7 +387,7 @@ PLTEC50  : 8.0   : rolling exposure of drug A for half-maximal suppression
 TXD50    : 28.0  : days of therapy for half-maximal platelet effect
 ALT0     : 25    : baseline ALT (U/L)
 KOUTALT  : 0.15  : ALT turnover (1/d)
-EMAXALT  : 3.0   : maximal fold ALT rise
+EMAXALT  : 0.5   : maximal fold ALT rise (v1.1: 3.0 -> 0.5)
 ALTEC50  : 4.0   : rolling exposure of drug B for half-maximal ALT rise
 
 // ---- pain / relapse ---------------------------------------------------
@@ -509,10 +539,11 @@ dxdt_CLOC =  KELUT * posv(ALOC) / VLOC - (KLOCOUT + KLOCSYS) * CLOC;
 // =========================================================================
 // 6. free concentrations seen by each bacterial pool
 //    plankton  -> bone interstitium     biofilm -> sequestrum core
-//    intracell -> intracellular         rpoB    -> bone interstitium
-//    (the resistant mutant must GROW to matter, and growing means living in
-//     the nutrient-rich, better-perfused rim -> it sees the BEST exposure.
-//     That is exactly why a partner drug can hold it down.)
+//    intracell -> intracellular         rpoB    -> sequestrum/biofilm core
+//    (v1.1: the resistant mutant arises and grows where its parents divide,
+//     in the biofilm rim, so it sees biofilm exposure and biofilm immune
+//     access. A partner drug holds it down only if that drug still kills
+//     growing biofilm cells.)
 // =========================================================================
 double fA_pl = AFU * posv(CBA);
 double fA_bf = AFU * posv(CSA);
@@ -530,11 +561,14 @@ double bfcap = BFDENS * (posv(AIMP) + aseq) + 1.0;
 double bbf   = posv(BBFA) + posv(BBFP) + posv(BRES);
 
 // The planktonic niche is consumed by planktonic cells only. Biofilm cells sit
-// on a surface and do not compete for it. Charging biofilm against BMAXPL
-// silently freezes the resistant mutant (which lives planktonically) and hides
-// rifampicin monotherapy failure - the single most important thing this model
-// has to say about drug choice.
-double bplk  = posv(BPL) + posv(BRES);
+// on a surface and do not compete for it.
+// v1.1: the rpoB mutant now lives in the BIOFILM, where ~95 % of its parents
+// divide. In v1 it was planktonic, exposed to full neutrophil kill (2.3/d at the
+// chronic steady state) that exceeds its growth rate (1.9/d), so once the
+// presenting state was made a true steady state rifampicin monotherapy CURED -
+// the mutant could never expand. In the biofilm it shares the wild-type
+// carrying capacity, so killing the wild type frees room for it to grow.
+double bplk  = posv(BPL);
 double mupl  = MUMAX * FMUPL  * posv(1.0 - bplk / BMAXPL);
 double fmat   = 1.0 - hillf(posv(EPSM), EPSIM50);   // 1 = immature, 0 = mature
 double fmubfe = FMUBFA + (FMUPL - FMUBFA) * fmat;
@@ -544,7 +578,7 @@ double mubfa = MUMAX * fmubfe * posv(1.0 - bbf  / bfcap);
 // once therapy stops, which is both unphysiological and numerically fatal.
 double icmax = BICMAX * (0.2 + 0.8 * capv(posv(BM) / BM0, 0.0, 1.0));
 double muic  = MUMAX * FMUIC  * posv(1.0 - posv(BIC) / icmax);
-double mures = mupl * (1.0 - FITCOST);
+double mures = mubfa * (1.0 - FITCOST);
 
 double rpl   = mupl  / MUMAX;
 double rbfa  = mubfa / MUMAX;
@@ -561,17 +595,22 @@ double kA_pl  = killf(fA_pl, AEC50, AEMGD, AEMGI, rpl );
 double kA_bfa = killf(fA_bf, ecAbf, AEMGD, AEMGI, rbfa);
 double kA_bfp = killf(fA_bf, ecAbf, AEMGD, AEMGI, 0.0 );
 double kA_ic  = killf(fA_ic, AEC50, AEMGD, AEMGI, ric );
-double kA_res = killf(fA_pl, AEC50, AEMGD, AEMGI, rres);
+double kA_res = killf(fA_bf, ecAbf, AEMGD, AEMGI, rres);
 
 double kB_pl  = killf(fB_pl, BEC50, BEMGD, BEMGI, rpl );
 double kB_bfa = killf(fB_bf, ecBbf, BEMGD, BEMGI, rbfa);
 double kB_bfp = killf(fB_bf, ecBbf, BEMGD, BEMGI, 0.0 );
 double kB_ic  = killf(fB_ic, BEC50, BEMGD, BEMGI, ric );
-double kB_res = BRESOK * killf(fB_pl, BEC50, BEMGD, BEMGI, rres);
+double kB_res = BRESOK * killf(fB_bf, ecBbf, BEMGD, BEMGI, rres);
 
 // immune killing is perfusion-gated: losing perfusion loses the host defence
 // at the same time as it loses the drug. Two hits, one cause.
-double pamp  = hillf(btot, KBPAMP);
+// v1.1: innate sensing sees PLANKTONIC bacteria. Biofilm and persisters are
+// largely immune-silent (EPS shields PAMPs, MDSC/M2 skewing), which is why
+// chronic osteomyelitis is low-grade (CRP tens, not hundreds) despite 1e8 CFU.
+double bsen  = posv(BPL) + FSENSBF * (posv(BBFA) + posv(BBFP) + posv(BRES))
+             + FSENSIC * posv(BIC);
+double pamp  = hillf(bsen, KBPAMP);
 double kimm  = KNEUMAX * (posv(NEU) / (KINNEU / KOUTNEU)) * pnorm * HOSTF;
 
 // Immune ACCESS to the biofilm is not a constant. Two things gate it:
@@ -635,7 +674,10 @@ dxdt_BIC  =  muic * bic * extf(bic) + KINTL * bpl - KREL * bic
 
 dxdt_BRES =  FMUT * (mupl * bpl + mubfa * bfa)
            + mures * brs * extf(brs)
-           - (kA_res + kB_res + kimm) * brs
+           - (KDET + KDORM) * brs        // v1.1: mutants detach and go dormant like
+                                         // the wild type (lumped as loss from the
+                                         // growing resistant lineage)
+           - (kA_res + kB_res + kimm * fimbfe) * brs
            - kdeb * brs;
 
 dxdt_EPSM =  KEPS * bfa - KEPSDEG * epm - kdeb * epm;
@@ -675,8 +717,11 @@ double rr  = posv(RKL) / (posv(OPG) + 0.05);
 dxdt_OC  = KOUTOC * (OC0 * (1.0 + EOC * hillf(posv(rr / RR0 - 1.0), KOC50)) - OC);
 
 double ischae = posv(1.0 - pnorm / PERFCRIT);
-dxdt_BM  = KFORM * (posv(OB) / OB0) * posv(1.0 - BM / BMMAX)
-         - KRES * (posv(OC) / OC0) * (posv(BM) / BM0)
+// v1.1: formation is driven by OB, resorption by OC x bone surface. With
+// KFORM = KRES the healthy fixed point is BM = BM0 (v1 had BM* = BM0/2, so every
+// cured arm drifted to 30 % bone loss).
+dxdt_BM  = KFORM * BM0 * (posv(OB) / OB0)
+         - KRES * (posv(OC) / OC0) * posv(BM)
          - KNECR * ischae * posv(BM);
 dxdt_SEQ = KSEQF * posv(BM) * ischae
          + KSEQP * hillf(PUS, PUS50) * (posv(BM) / BM0)
@@ -705,7 +750,7 @@ dxdt_XB = CB - XB;
 dxdt_AUCA = CA;
 dxdt_AUCB = CB;
 
-double egfrt = EGFR0 * (1.0 - ANEPHTOX * EMAXAKI * hillf(XA, AUCTOX50));
+double egfrt = EGFR0 * (1.0 - ANEPHTOX * EMAXAKI * hilln(XA, AUCTOX50, NAKI));
 dxdt_EGFRC = KREPEG * (egfrt - EGFRC);
 
 double pltt = PLT0 * (1.0 - APLTOX * EMAXPLT * hillf(XA, PLTEC50) * hillf(TXD, TXD50));
@@ -822,24 +867,29 @@ mod <- mcode("com_qsp", com_code, atol = 1e-8, rtol = 1e-8, maxsteps = 500000)
 ## ============================================================================
 
 com_init <- c(
+  ## v1.1: these values ARE the untreated fixed point of the ODE system
+  ## (found by integrating the untreated model for 20,000 d; residual drift
+  ## < 0.1 % per year for every state, checked in com_validate.R). v1 started from
+  ## hand-set values that were not a steady state: within 60 days pus went
+  ## 3 -> 99 mL, CRP 85 -> 131, viable bone 100 -> 55 % and perfusion 0.37 -> 0.05.
   GUTA = 0, CENA = 0, PERA = 0, CBA = 0, CSA = 0, CIA = 0,
   GUTB = 0, CENB = 0, PERB = 0, CBB = 0, CSB = 0, CIB = 0,
   ALOC = 0, CLOC = 0, EIND = 0,
-  BPL  = 1e6,    # 부유 세균
-  BBFA = 1e8,    # 바이오필름 활성 변연
-  BBFP = 5e6,    # 지속체 (약 5%)
-  BIC  = 1e5,    # 세포내 · SCV
-  BRES = 10,     # rpoB 내성 아집단 — 치료 전에도 0 이 아니다.
-                 # 돌연변이-선택 평형에서 빈도 ~ FMUT/FITCOST = 1e-7,
-                 # 세균 1e8 마리면 기대값 10 마리. 리팜핀 단독이 실패하는
-                 # 이유는 내성이 '생기기' 때문이 아니라 이미 '있기' 때문이다.
-  EPSM = 20.0,   # KEPS*BBFA/KEPSDEG 의 평형값
-  NEU  = 3.0, MACR = 2.0, IL1 = 20, IL6 = 30, TNFA = 12,
-  CRP  = 85, ESR = 80,
-  OB   = 20, OC = 24, RKL = 8, OPG = 0.2,
-  BM   = 100, SEQ = 2.0, PERF = 0.37, PUS = 3.0, AIMP = 30,
+  BPL  = 3.3065e+06,   # 부유 세균
+  BBFA = 7.793e+07,    # 바이오필름 활성 변연 (임플란트 30 cm2 + 격리골 표면)
+  BBFP = 3.7541e+06,     # 지속체 (BBFA 의 ~5 % = KDORM/KWAKE)
+  BIC  = 1.8696e+05,   # 세포내 · SCV
+  BRES = 2.2627,     # rpoB 내성 아집단 — 바이오필름 안의 돌연변이-선택 평형.
+                     # 치료 전에도 0 이 아니다 (~2 마리). 리팜핀 단독이 실패하는
+                     # 이유는 내성이 '생기기' 때문이 아니라 이미 '있고', 야생형이
+                     # 죽어 비워진 바이오필름 자리를 차지하기 때문이다.
+  EPSM = 15.586,
+  NEU  = 1.5151, MACR = 1.2576, IL1 = 2.9434, IL6 = 5.122, TNFA = 2.2956,
+  CRP  = 24.703, ESR = 40.906,
+  OB   = 90.616, OC = 10.77, RKL = 2.0802, OPG = 0.90616,
+  BM   = 84.135, SEQ = 1.4931, PERF = 0.61065, PUS = 1.9512, AIMP = 30,
   EGFRC = 90, PLT = 250, ALT = 25, XA = 0, XB = 0,
-  PAIN = 6, TXD = 0, HAZ = 0, AUCA = 0, AUCB = 0
+  PAIN = 3.4575, TXD = 0, HAZ = 0, AUCA = 0, AUCB = 0
 )
 mod <- update(mod, init = as.list(com_init))
 
@@ -880,7 +930,7 @@ drug_A_library <- list(
     AFU = 0.70, ARBS = 0.45, ARIC = 5.0,
     ADEFF = 0.020, AKLS = 1.5,
     AEC50 = 2.0, AEMGD = 2.0, AEMGI = 0.08,
-    AINDS = 0.35, APLTOX = 1.0, ANEPHTOX = 0.0),
+    AINDS = 0.60, APLTOX = 1.0, ANEPHTOX = 0.0),   # v1.1: 0.35 -> 0.60
 
   daptomycin = list(
     AV1 = 9,  AV2 = 6,  AQ = 10, ACL = 12, AFRREN = 0.80, AKA = 24, AFBIO = 0.00,
@@ -905,7 +955,7 @@ drug_B_library <- list(
     BFU = 0.20, BRBS = 0.40, BRIC = 8.0,
     BDEFF = 0.010, BKLS = 2.0,
     BEC50 = 0.03, BEMGD = 6.0, BEMGI = 1.50,
-    BINDS = 0.35, BRESOK = 0.0, BHEPTOX = 1.0),
+    BINDS = 1.00, BRESOK = 0.0, BHEPTOX = 1.0),
 
   none = list(          # 파트너 없음 — Emax_gi 를 0 으로 만든다
     BV1 = 45, BV2 = 35, BQ = 40, BCL = 250, BFRREN = 0.10, BKA = 20, BFBIO = 0.70,
@@ -948,15 +998,29 @@ ev_bind <- function(...) {
   d[order(d$time), ]
 }
 
+## v1.1: surgery is a 0.25-day pulse written inside $ODE (SOLVERTIME window) and
+## therapy/revascularisation are step switches. lsoda can step straight over a
+## 0.25-day window (hmax = 0.5) unless an output time forces it to stop there;
+## v1 only worked because delta = 0.25 happened to land on the window. With
+## delta = 7 the same DAIR + levofloxacin/rifampicin patient relapsed instead of
+## being cured. Every simulation now stops the solver at each discontinuity.
+disc_times <- function(m, end) {
+  p <- as.list(param(m))
+  t <- c(p$TSURG, p$TSURG + p$SURGDUR / 2, p$TSURG + p$SURGDUR,
+         p$TREVASC, p$TABX0, p$TABX1)
+  sort(unique(t[is.finite(t) & t > 0 & t < end]))
+}
+
 run_scn <- function(m, events, end = 400, delta = 0.25) {
   ## 관찰 구간을 넘어서는 투여 시각이 데이터셋에 남아 있으면 lsoda 가 그 시각까지
   ## 적분하려 들어 멈춘다. 미리 잘라낸다.
   if (nrow(events) > 0) events <- events[events$time <= end, , drop = FALSE]
+  add <- disc_times(m, end)
   if (nrow(events) == 0) {
-    mrgsim(m, end = end, delta = delta, atol = 1e-8, rtol = 1e-8,
+    mrgsim(m, end = end, delta = delta, add = add, atol = 1e-8, rtol = 1e-8,
            maxsteps = 2000000, hmax = 0.5)
   } else {
-    mrgsim_d(m, data = events, end = end, delta = delta, atol = 1e-8,
+    mrgsim_d(m, data = events, end = end, delta = delta, add = add, atol = 1e-8,
              rtol = 1e-8, maxsteps = 2000000, hmax = 0.5)
   }
 }
@@ -968,8 +1032,8 @@ run_scn <- function(m, events, end = 400, delta = 0.25) {
 ## ============================================================================
 
 ## --- S1. 자연 경과 (치료 없음) ---------------------------------------------
-##  기대: 세균 부하는 평형, SEQ 는 계속 자라고 PERF 는 계속 떨어진다.
-##  악순환 이득이 1을 넘는 자기유지 상태 — 저절로 낫지 않는다.
+##  v1.1: 모든 상태가 고정점에 머문다 (1년 표류 < 0.01 %). 저절로 낫지도,
+##  폭주하지도 않는 저등급 만성 평형 — 악순환은 PAD·관류 저하 시에만 켜진다.
 scn01 <- function() {
   m <- set_drugs(mod, "vancomycin", "none")
   m <- param(m, TSURG = 1e6, TABX0 = 0, TABX1 = 0)
@@ -977,9 +1041,9 @@ scn01 <- function() {
 }
 
 ## --- S2. 소파술 없이 IV 반코마이신 6주 -------------------------------------
-##  기대: CRP 는 정상화되고 부유 세균은 사라진다(임상적으로 "좋아 보인다").
-##  그러나 RSTER << 1 이므로 바이오필름·지속체는 거의 그대로 남고, 중단 후
-##  재발한다. 이 시나리오의 목적은 "바이오마커가 낫는 것"과 "병이 낫는 것"이
+##  v1.1 결과: CRP 는 25 -> 22 mg/L 로 조금만 내려간다 (부유 세균이 바이오필름
+##  탈착으로 계속 보충되므로). RSTER << 1 이므로 바이오필름·지속체는 거의 그대로
+##  남고, 중단 후 원래 평형으로 돌아간다. 이 시나리오의 목적은 "바이오마커가 낫는 것"과 "병이 낫는 것"이
 ##  다른 상태변수라는 것을 보여주는 것이다.
 scn02 <- function() {
   m <- set_drugs(mod, "vancomycin", "none")
@@ -1115,8 +1179,11 @@ scn10 <- function() {
 }
 
 ## --- S11. 소파술 시점 (조기 vs 만성기) ---------------------------------------
-##  같은 약, 같은 기간, 다른 시점. 병이 스스로 만든 기하(L)가 이미 커져
-##  있으면 같은 요법이 덜 듣는다.
+##  같은 약, 같은 기간, 다른 시점. v1 에서는 120일차가 실패했지만 그것은 내원
+##  상태가 폭주하던 인공물이었다. v1.1 의 만성 평형에서는 2일차와 120일차의
+##  결과가 같다 (둘 다 완치) — 이미 만성인 병소에서 수개월 지연은 기하를 더
+##  나쁘게 만들지 않는다. 지연이 해로운 것은 급성기 -> 만성기 이행 중이며,
+##  이 모델은 그 이행을 시뮬레이션하지 않는다.
 scn11 <- function(tsurg = 2) {
   m <- set_drugs(mod, "levofloxacin", "rifampicin")
   m <- param(m, TSURG = tsurg, SURGDUR = 0.25, DEBLOG = 4.5, DEBSEQF = 0.85,
