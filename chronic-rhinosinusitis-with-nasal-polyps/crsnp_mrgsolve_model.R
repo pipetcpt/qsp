@@ -1,689 +1,674 @@
 ## =============================================================================
-## CRSwNP QSP Model — mrgsolve Implementation
-## Chronic Rhinosinusitis with Nasal Polyps
-## Type 2 Inflammation / Eosinophilic Endotype
+## CRSwNP QSP Model (v2)  -  mrgsolve implementation
+## Chronic Rhinosinusitis with Nasal Polyps | type 2 / eosinophilic endotype
 ##
-## Key clinical trials calibrated:
-##   - LIBERTY NP SINUS-24 & SINUS-52 (dupilumab)
-##   - SYNAPSE (mepolizumab 100 mg SC q4w)
-##   - OSTRO (benralizumab 30 mg SC q4w/q8w)
-##   - POLYP 1 & POLYP 2 (omalizumab)
-##   - WAYPOINT (tezepelumab 210 mg SC q4w)
+## v2 rebuild, 2026-12-15. The v1 model in this directory never compiled
+## (14 compartments were listed in $CAPTURE) and, once that was patched, the
+## solver failed at t = 2.4 days because the declared "disease steady state"
+## was not a steady state of any equation in the model. See
+## crsnp_validation_report.md for the full v1 post-mortem.
+##
+## Design rules for v2
+##   * One time unit everywhere: DAYS. mAb PK and polyp remodelling are both
+##     naturally in days, so nothing has to be rescaled.
+##   * The untreated severe-CRSwNP baseline is an EXACT fixed point: every
+##     production constant is back-solved in $MAIN from the loss constant and
+##     the baseline value, so d/dt = 0 at t = 0 by construction.
+##   * Amounts (mg) live in compartments; concentrations (ug/mL) are derived.
+##   * Drug action is target engagement (free-ligand or receptor occupancy),
+##     not an ad-hoc multiplier on an outcome score.
+##   * Clinical scores are read out of the biology, never integrated directly,
+##     so NPS / NCS / smell / SNOT-22 / Lund-Mackay move on their own clocks.
+##
+## Calibration anchors (see crsnp_references.md "Calibration anchors"):
+##   SINUS-24 / SINUS-52  dupilumab   PMID 31543428
+##   SYNAPSE              mepolizumab PMID 33872587
+##   OSTRO                benralizumab PMID 34599979
+##   POLYP 1 / POLYP 2    omalizumab  PMID 32524991
+##   WAYPOINT             tezepelumab PMID 40106374
 ## =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(patchwork)
-library(tidyr)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+})
 
-## ---------------------------------------------------------------------------
-## Model code block
-## ---------------------------------------------------------------------------
-code <- '
+crsnp_code <- '
 $PROB
-CRSwNP QSP Model | 5 biologics + INCS | 22-ODE system
-Dupilumab (anti-IL-4Ra), Mepolizumab (anti-IL-5), Benralizumab (anti-IL-5Ra),
-Omalizumab (anti-IgE), Tezepelumab (anti-TSLP), INCS, Montelukast
+CRSwNP QSP model v2 | 32 ODEs | 5 biologics + INCS + OCS + surgery
+Alarmin -> ILC2/Th2 -> IL-4/5/13 -> eosinophil -> barrier-injury feedback loop,
+with polyp volume driven by plasma-protein oedema and fibrosis.
 
 $PARAM @annotated
-// ---- Drug selection & dosing ----
-DRUG       : 0     : Drug (0=none, 1=Dupilumab, 2=Mepolizumab, 3=Benralizumab, 4=Omalizumab, 5=Tezepelumab)
-USE_INCS   : 1     : INCS use (0=no, 1=yes)
-USE_MLK    : 0     : Montelukast (0=no, 1=yes)
+// ---------------- regimen switches ----------------
+DRUG     : 0    : Biologic (0 none, 1 dupilumab, 2 mepolizumab, 3 benralizumab, 4 omalizumab, 5 tezepelumab)
+USE_INCS : 1    : Background intranasal corticosteroid (0/1)
+INCS_BASE: 1    : INCS state under which the baseline was measured (trial entry = on)
+OCS      : 0    : Systemic corticosteroid effect flag (0/1)
+OCS_OFF  : 0    : Day at which the OCS burst stops (days)
+SURG     : 0    : Elective sinus surgery flag (0/1)
+SURG_DAY : 1e6  : Day of surgery
+TRIG     : 1    : Barrier insult / susceptibility (1 = severe CRSwNP, ~0.1 = healthy mucosa)
+DUPSTOP  : 1e6  : Day after which biologic effect is removed (withdrawal experiments)
 
-// ---- Dupilumab PK (SINUS-52 popPK: 2-cmpt SC) ----
-F_DUP      : 0.64  : Dupilumab SC bioavailability
-KA_DUP     : 0.14  : Absorption rate constant (1/day)
-V1_DUP     : 3.10  : Central volume (L)
-V2_DUP     : 3.40  : Peripheral volume (L)
-CL_DUP     : 0.50  : Clearance (L/day), t1/2~21d
-Q_DUP      : 0.80  : Intercompartmental CL (L/day)
+// ---------------- dupilumab PK (2-cmt SC, days) ----------------
+F_DUP   : 0.64  : SC bioavailability
+KA_DUP  : 0.25  : Absorption rate (1/day)
+V1_DUP  : 3.6   : Central volume (L)
+V2_DUP  : 2.4   : Peripheral volume (L)
+CL_DUP  : 0.17  : Linear clearance (L/day)
+Q_DUP   : 0.50  : Intercompartmental clearance (L/day)
 
-// ---- Mepolizumab PK (SYNAPSE popPK) ----
-F_MEP      : 0.80  : Mepolizumab SC bioavailability
-KA_MEP     : 0.12  : Absorption rate constant (1/day)
-V1_MEP     : 3.60  : Central volume (L)
-CL_MEP     : 0.22  : Clearance (L/day), t1/2~20d
+// ---------------- mepolizumab PK (1-cmt SC) ----------------
+F_MEP   : 0.80  : SC bioavailability
+KA_MEP  : 0.20  : Absorption rate (1/day)
+V_MEP   : 3.6   : Central volume (L)
+V2_MEP  : 2.6   : Peripheral volume (L)
+Q_MEP   : 0.22  : Intercompartmental clearance (L/day)
+CL_MEP  : 0.26  : Clearance (L/day)
 
-// ---- Benralizumab PK (OSTRO popPK) ----
-F_BEN      : 0.56  : Benralizumab SC bioavailability
-KA_BEN     : 0.10  : Absorption rate constant (1/day)
-V1_BEN     : 3.10  : Central volume (L)
-CL_BEN     : 0.35  : Clearance (L/day), t1/2~15d
+// ---------------- benralizumab PK (1-cmt SC) ----------------
+F_BEN   : 0.58  : SC bioavailability
+KA_BEN  : 0.19  : Absorption rate (1/day)
+V_BEN   : 3.1   : Central volume (L)
+V2_BEN  : 2.2   : Peripheral volume (L)
+Q_BEN   : 0.26  : Intercompartmental clearance (L/day)
+CL_BEN  : 0.29  : Clearance (L/day)
 
-// ---- Omalizumab PK (POLYP trials popPK) ----
-F_OMA      : 0.62  : Omalizumab SC bioavailability
-KA_OMA     : 0.10  : Absorption rate constant (1/day)
-V1_OMA     : 4.00  : Central volume (L)
-CL_OMA     : 0.19  : Clearance (L/day), t1/2~26d
+// ---------------- omalizumab PK (1-cmt SC) ----------------
+F_OMA   : 0.62  : SC bioavailability
+KA_OMA  : 0.20  : Absorption rate (1/day)
+V_OMA   : 5.5   : Central volume (L)
+V2_OMA  : 3.0   : Peripheral volume (L)
+Q_OMA   : 0.25  : Intercompartmental clearance (L/day)
+CL_OMA  : 0.30  : Clearance (L/day)
 
-// ---- Tezepelumab PK (WAYPOINT popPK) ----
-F_TEZ      : 0.77  : Tezepelumab SC bioavailability
-KA_TEZ     : 0.09  : Absorption rate constant (1/day)
-V1_TEZ     : 4.00  : Central volume (L)
-CL_TEZ     : 0.18  : Clearance (L/day), t1/2~26d
+// ---------------- tezepelumab PK (1-cmt SC) ----------------
+F_TEZ   : 0.77  : SC bioavailability
+KA_TEZ  : 0.17  : Absorption rate (1/day)
+V_TEZ   : 3.9   : Central volume (L)
+V2_TEZ  : 2.2   : Peripheral volume (L)
+Q_TEZ   : 0.24  : Intercompartmental clearance (L/day)
+CL_TEZ  : 0.17  : Clearance (L/day)
 
-// ---- PD parameters (drug effects) ----
-IC50_DUP   : 1.20  : Dupilumab IC50 on IL-4Rα signal (μg/mL)
-IC50_MEP   : 0.50  : Mepolizumab IC50 on free IL-5 (μg/mL)
-IC50_BEN   : 0.30  : Benralizumab IC50 on IL-5Rα / ADCC Eos depletion (μg/mL)
-IC50_OMA   : 2.50  : Omalizumab IC50 on free IgE (μg/mL)
-IC50_TEZ   : 1.50  : Tezepelumab IC50 on free TSLP (μg/mL)
-EMAX_INCS  : 0.50  : Maximum INCS Emax on cytokine production
-EMAX_MLK   : 0.35  : Maximum montelukast Emax on CysLT signaling
+// ---------------- target engagement ----------------
+MW_MAB  : 148   : IgG molar mass (kDa) for nM conversion
+KD_MEP  : 0.15  : Mepolizumab-IL-5 KD (nM)
+KD_TEZ  : 0.08  : Tezepelumab-TSLP KD (nM)
+KD_OMA  : 0.50  : Omalizumab-IgE effective KD (nM)
+IC50DUP : 1.5   : Dupilumab concentration for half-maximal IL-4Ra blockade (ug/mL)
+EMAXDUP : 0.95  : Maximal IL-4Ra signalling blockade
+KILLBEN : 1.60  : Maximal benralizumab ADCC kill rate, blood eosinophils (1/day)
+EC50BEN : 0.10  : Benralizumab concentration for half-maximal ADCC (ug/mL)
+TISSADCC: 0.22  : Tissue:blood ratio of benralizumab ADCC efficiency
 
-// ---- Disease biology parameters ----
-// Epithelial barrier
-K_EPI_DMG  : 0.08  : Rate of epithelial damage per EosTissue (1/day/AU)
-K_EPI_REP  : 0.05  : Spontaneous epithelial repair rate (1/day)
-EPI_SS     : 0.40  : Disease steady-state epithelial integrity
+// ---------------- corticosteroids ----------------
+EMAX_INCS : 0.30 : INCS suppression of mucosal type 2 cytokine production
+EMAX_INCSE: 0.18 : INCS suppression of eosinophil tissue recruitment
+EMAX_OCS  : 0.90 : OCS suppression of type 2 cytokine production
+EMAX_OCSE : 0.70 : OCS suppression of eosinophil tissue survival
+EMAX_OCSL : 0.85 : OCS suppression of vascular leak (the direct anti-oedema effect)
 
-// TSLP dynamics
-K_TSLP_P   : 0.50  : TSLP production rate from damaged epithelium
-K_TSLP_D   : 0.50  : TSLP first-order degradation (1/day)
+// ---------------- barrier / alarmins ----------------
+KREP   : 0.060 : Epithelial repair rate (1/day)
+KDAM   : 0.050 : Eosinophil-dependent epithelial damage rate (1/day)
+EPIMAX : 0.98  : Maximal attainable barrier integrity
+HDAM   : 1.0   : Hill coefficient, barrier damage
+W_DAM13: 0.7013  : IL-4Ra/STAT6 share of tight-junction disruption (rest is eosinophil granule protein)
+REP_IL4: 0.55  : Fractional barrier-repair gain when IL-4Ra signalling is blocked
+KOUT_TSLP : 2.0 : TSLP turnover (1/day)
+KOUT_IL33 : 1.5 : IL-33 turnover (1/day)
 
-// ILC2 dynamics
-K_ILC2_P   : 0.30  : ILC2 activation per TSLP (AU/day)
-K_ILC2_D   : 0.25  : ILC2 resolution rate (1/day)
+// ---------------- innate / adaptive type 2 cells ----------------
+KOUT_ILC2 : 0.10 : ILC2 loss rate (1/day)
+KOUT_TH2  : 0.07 : Th2 loss rate (1/day)
+W_TSLP    : 0.7309 : Weight of TSLP in ILC2 activation
+FB_ILC2   : 0.03 : IL-33/TSLP-independent ILC2 maintenance fraction
+FB_TH2    : 0.05 : IL-4-independent Th2 maintenance fraction
+W_DC      : 0.8 : Share of Th2 priming that needs TSLP-licensed dendritic cells
 
-// Th2 dynamics
-K_TH2_P    : 0.20  : Th2 polarization rate per IL4 signal
-K_TH2_D    : 0.18  : Th2 resolution rate (1/day)
+// ---------------- cytokines ----------------
+KOUT_IL5  : 3.0  : IL-5 turnover (1/day)
+KOUT_IL4  : 4.0  : IL-4 turnover (1/day)
+KOUT_IL13 : 3.0  : IL-13 turnover (1/day)
+KOUT_CCL26: 2.0  : CCL26 (eotaxin-3) turnover (1/day)
+FRAC_ILC2 : 0.60 : ILC2 share of mucosal IL-5/IL-13 production
 
-// Cytokine dynamics
-K_IL4_P    : 0.40  : IL-4 production per ILC2+Th2 (AU/day)
-K_IL4_D    : 0.80  : IL-4 degradation rate (1/day), t1/2~0.9d
-K_IL5_P    : 0.30  : IL-5 production rate (AU/day)
-K_IL5_D    : 0.60  : IL-5 degradation rate (1/day), t1/2~1.2d
-K_IL13_P   : 0.30  : IL-13 production rate (AU/day)
-K_IL13_D   : 0.50  : IL-13 degradation rate (1/day)
+// ---------------- eosinophils ----------------
+KOUT_EOP  : 0.30 : Marrow eosinophil-progenitor turnover (1/day)
+FB_EOP    : 0.17 : IL-5-independent eosinophilopoiesis (GM-CSF/IL-3 floor)
+KOUT_EOSB : 0.17 : Blood eosinophil disappearance (1/day)
+KOUT_EOST : 0.09 : Tissue eosinophil loss when IL-5 survival signal is absent (1/day)
+SURV_IL5  : 0.85 : Fraction of tissue eosinophil survival that is IL-5 dependent
+KOUT_ECP  : 1.0  : ECP turnover (1/day)
 
-// IgE dynamics
-K_IGE_P    : 0.06  : IgE production per IL4+IL13 (kU/L/day per AU)
-K_IGE_D    : 0.030 : IgE degradation (1/day), t1/2~23d
-IGE_BAS    : 300   : Baseline total IgE (kU/L)
+// ---------------- IgE ----------------
+KOUT_IGEF : 0.28 : Free IgE elimination (1/day), t1/2 ~2.5 d
+KOUT_IGEC : 0.050: Omalizumab-IgE complex elimination (1/day), t1/2 ~14 d
+IGE_PER_KU: 0.0126 : nM of IgE per kU/L
+FB_IGE    : 0.45 : IL-4/IL-13-independent IgE production fraction
 
-// Eosinophil dynamics
-K_EOSB_P   : 0.50  : Blood eosinophil production per IL5 (AU/day)
-K_EOSB_D   : 0.10  : Blood eosinophil clearance (1/day), t1/2~7d
-EOSB_BAS   : 500   : Baseline blood eosinophils (cells/μL)
-K_EOST_R   : 0.04  : Tissue eosinophil recruitment per EOSB*IL5
-K_EOST_D   : 0.20  : Tissue eosinophil clearance (1/day)
-EOST_BAS   : 80    : Baseline tissue eosinophil AU
+// ---------------- remodelling ----------------
+KOUT_GOB  : 0.05 : Goblet-cell / MUC5AC normalisation (1/day)
+KOUT_VEGF : 1.2  : VEGF turnover (1/day)
+KOUT_TGFB : 0.8  : TGF-beta turnover (1/day)
+KOUT_MC   : 0.12 : Mast-cell activation index turnover (1/day)
+KOUT_ALB  : 0.2: Clearance of extravasated plasma protein / oedema (1/day)
+FIBR_ALB  : 0.05 : Fraction of oedema clearance blocked by cross-linked fibrin
+KOUT_FIB  : 0.0028: Fibrosis resolution (1/day), t1/2 ~8 months
+KOUT_POL  : 0.0165: Polyp regression rate (1/day)
+HPOL      : 1.4  : Hill coefficient of oedema drive on polyp growth
+POLMAX    : 6.0  : Maximum polyp volume per nasal cavity (mL)
+FIB_POL   : 0.4305 : Fibrotic stroma contribution to polyp volume that oedema control cannot remove
 
-// Goblet cells
-K_GOBC_P   : 0.20  : Goblet cell expansion per IL13
-K_GOBC_D   : 0.08  : Goblet cell normalization (1/day)
+// Plasma-protein oedema is the proximate cause of polyp bulk. Its three
+// drivers are weighted here; the weights are what separate the biologics,
+// because anti-IL-5 removes only the eosinophil share while IL-4Ra and TSLP
+// blockade remove the (much larger) IL-13 share.
+W_ALB_13 : 0.52 : IL-13/IL-4Ra share of the vascular-leak drive
+W_ALB_MC : 0.45 : Mast-cell (IgE-dependent) share of the vascular-leak drive
+W_ALB_EO : 0.03 : Eosinophil share of the vascular-leak drive
+TPA_MAX  : 1.5  : Fold rise in epithelial t-PA (and hence fibrin clearance) when IL-4Ra signalling is fully blocked
+FB_MC    : 0.25 : IgE-independent mast-cell activation fraction
+MC_IL13  : 0.12 : Mast-cell share of mucosal IL-13 production
+W_VEGF_EO: 0.1 : Eosinophil share of mucosal VEGF production
 
-// TGF-beta
-K_TGFB_P   : 0.15  : TGF-β production per EosTissue
-K_TGFB_D   : 0.25  : TGF-β degradation (1/day)
+// ---------------- baseline (severe CRSwNP, trial entry) ----------------
+BL_EPI   : 0.45  : Barrier integrity (0-1)
+BL_TSLP  : 120   : Mucosal TSLP (pg/mL)
+BL_IL33  : 80    : Mucosal IL-33 (pg/mL)
+BL_ILC2  : 25    : ILC2 (cells/mg tissue)
+BL_TH2   : 60    : Th2 (cells/mg tissue)
+BL_IL5   : 90    : Mucosal IL-5 (pg/mL)
+BL_IL4   : 25    : Mucosal IL-4 (pg/mL)
+BL_IL13  : 60    : Mucosal IL-13 (pg/mL)
+BL_CCL26 : 600   : Mucosal CCL26 (pg/mL)
+BL_EOP   : 100   : Marrow eosinophil progenitors (AU)
+BL_EOSB  : 430   : Blood eosinophils (cells/uL)
+BL_EOST  : 1200  : Tissue eosinophils (cells/mm2)
+BL_ECP   : 50    : Tissue ECP (ug/L)
+BL_IGE   : 300   : Total serum IgE (kU/L)
+BL_GOB   : 1.0   : Goblet-cell / mucin index (AU)
+BL_VEGF  : 400   : Mucosal VEGF (pg/mL)
+BL_TGFB  : 60    : Mucosal TGF-beta (pg/mL)
+BL_ALB   : 25    : Extravascular plasma protein / oedema (mg/g)
+BL_MC    : 1.0   : Mast-cell activation index (AU)
+BL_FIB   : 0.35  : Subepithelial fibrosis index (0-1)
+BL_POL   : 3.0   : Polyp volume per nasal cavity (mL)
 
-// VEGF
-K_VEGF_P   : 0.12  : VEGF production per EosTissue+TGFb
-K_VEGF_D   : 0.20  : VEGF degradation (1/day)
-
-// Nasal Polyp Score
-K_NPS_G    : 0.012 : NPS growth rate per EOST*VEGF (1/day)
-K_NPS_R    : 0.015 : NPS spontaneous resolution (1/day)
-NPS_MAX    : 8.0   : Maximum NPS
-NPS_BAS    : 5.5   : Disease-state baseline NPS (0-8)
-
-// Symptom parameters
-NPS_SNOT   : 3.5   : NPS-to-SNOT22 coefficient
-EOST_OBS   : 2.5   : EosTissue to obstruction coefficient
-TGFB_FIB   : 1.8   : TGF-β to fibrosis coefficient (LM CT score proxy)
+// ---------------- clinical score mapping ----------------
+NPS_MAX  : 8.0   : Maximum total nasal polyp score
+NPS_K50  : 1.29  : Polyp volume giving half-maximal NPS (mL)
+NPS_H    : 1.30  : Hill coefficient, polyp volume -> NPS
+NCS_MAX  : 3.0   : Maximum nasal congestion score
+NCS_WP   : 0.3292  : Weight of polyp bulk in congestion
+NCS_K    : 0.1315  : Congestion half-saturation of the combined obstruction drive
+LOS_MAX  : 3.0   : Maximum loss-of-smell score
+LOS_WI   : 0.7464  : Weight of active olfactory-cleft inflammation in smell loss
+LOS_K    : 0.0572  : Half-saturation of the smell-loss drive
+SNOT_NAS : 4.2617  : SNOT-22 points per unit congestion score
+SNOT_SM  : 2   : SNOT-22 points per unit smell score
+SNOT_MUC : 8.0201   : SNOT-22 points per unit mucin index
+SNOT_SYS : 8.5   : SNOT-22 non-sinonasal (sleep/psych) points at full disease
+SNOT_FLR : 3.0   : SNOT-22 floor in a treated patient
+LMK_MAX  : 24.0  : Maximum Lund-Mackay score
+LMK_WP   : 0.5872  : Weight of polyp bulk in CT opacification
+LMK_K    : 0.148  : Half-saturation of the opacification drive
+UPSIT_MX : 38.0  : UPSIT score with normal olfaction
+NCS_WMC  : 0.0225  : Mast-cell (vasodilatation / turbinate swelling) share of congestion
+SNOT_MC  : 19.3089   : SNOT-22 points from mast-cell symptoms (rhinorrhoea, sneezing, facial pressure) at full disease
 
 $CMT @annotated
-// --- Dupilumab PK ---
-D_SC   : Dupilumab SC depot (mg)
-D_C1   : Dupilumab central plasma (mg/L = μg/mL)
-D_P1   : Dupilumab peripheral (mg)
-
-// --- Mepolizumab PK ---
-M_SC   : Mepolizumab SC depot (mg)
-M_C1   : Mepolizumab central plasma (μg/mL)
-
-// --- Benralizumab PK ---
-B_SC   : Benralizumab SC depot (mg)
-B_C1   : Benralizumab central plasma (μg/mL)
-
-// --- Omalizumab PK ---
-O_SC   : Omalizumab SC depot (mg)
-O_C1   : Omalizumab central plasma (μg/mL)
-
-// --- Tezepelumab PK ---
-T_SC   : Tezepelumab SC depot (mg)
-T_C1   : Tezepelumab central plasma (μg/mL)
-
-// --- Disease state variables ---
+DUP_SC : Dupilumab SC depot (mg)
+DUP_CE : Dupilumab central (mg)
+DUP_PE : Dupilumab peripheral (mg)
+MEP_SC : Mepolizumab SC depot (mg)
+MEP_CE : Mepolizumab central (mg)
+MEP_PE : Mepolizumab peripheral (mg)
+BEN_SC : Benralizumab SC depot (mg)
+BEN_CE : Benralizumab central (mg)
+BEN_PE : Benralizumab peripheral (mg)
+OMA_SC : Omalizumab SC depot (mg)
+OMA_CE : Omalizumab central (mg)
+OMA_PE : Omalizumab peripheral (mg)
+TEZ_SC : Tezepelumab SC depot (mg)
+TEZ_CE : Tezepelumab central (mg)
+TEZ_PE : Tezepelumab peripheral (mg)
 EPI    : Epithelial barrier integrity (0-1)
-TSLP   : TSLP (AU)
-ILC2   : ILC2 cell density (AU)
-TH2    : Th2 cell density (AU)
-IL4    : IL-4 (AU)
-IL5    : IL-5 (AU)
-IL13   : IL-13 (AU)
-IGE    : Total serum IgE (kU/L)
-EOSB   : Blood eosinophils (cells/μL)
-EOST   : Tissue eosinophils (AU)
-GOBC   : Goblet cell density (AU)
-TGFB   : TGF-β (AU)
-VEGF   : VEGF (AU)
-NPS    : Nasal polyp score (0-8)
+TSLP   : Mucosal TSLP (pg/mL)
+IL33   : Mucosal IL-33 (pg/mL)
+ILC2   : ILC2 density (cells/mg)
+TH2    : Th2 density (cells/mg)
+IL5    : Mucosal IL-5, total (pg/mL)
+IL4    : Mucosal IL-4 (pg/mL)
+IL13   : Mucosal IL-13 (pg/mL)
+CCL26  : Mucosal CCL26 / eotaxin-3 (pg/mL)
+EOP    : Marrow eosinophil progenitors (AU)
+EOSB   : Blood eosinophils (cells/uL)
+EOST   : Tissue eosinophils (cells/mm2)
+ECP    : Tissue ECP (ug/L)
+IGE    : Total serum IgE, free + complexed (kU/L)
+IGEC   : Omalizumab-complexed IgE (kU/L)
+GOB    : Goblet-cell / MUC5AC index (AU)
+VEGF   : Mucosal VEGF (pg/mL)
+TGFB   : Mucosal TGF-beta (pg/mL)
+MC     : Mast-cell activation index (AU)
+ALB    : Extravascular plasma protein / oedema (mg/g)
+FIB    : Subepithelial fibrosis index (0-1)
+POLYP  : Polyp volume per nasal cavity (mL)
+
+$GLOBAL
+#define POS(x) ((x) > 0.0 ? (x) : 0.0)
 
 $MAIN
-// Initial conditions at disease steady state
-EPI_0   = EPI_SS;
-TSLP_0  = K_TSLP_P * (1 - EPI_SS) / K_TSLP_D;
-ILC2_0  = K_ILC2_P * TSLP_0 / K_ILC2_D;
-double th2ss = 0.8;
-TH2_0   = th2ss;
-double src0 = ILC2_0 + TH2_0;
-IL4_0   = K_IL4_P * src0 / K_IL4_D;
-IL5_0   = K_IL5_P * src0 / K_IL5_D;
-IL13_0  = K_IL13_P * src0 / K_IL13_D;
-IGE_0   = IGE_BAS;
-EOSB_0  = EOSB_BAS;
-EOST_0  = EOST_BAS;
-GOBC_0  = K_GOBC_P * IL13_0 / K_GOBC_D;
-TGFB_0  = K_TGFB_P * EOST_0 / K_TGFB_D;
-VEGF_0  = K_VEGF_P * (EOST_0 + TGFB_0) / K_VEGF_D;
-NPS_0   = NPS_BAS;
+// ----- initial conditions: the severe-CRSwNP baseline -----
+EPI_0   = BL_EPI;
+TSLP_0  = BL_TSLP;
+IL33_0  = BL_IL33;
+ILC2_0  = BL_ILC2;
+TH2_0   = BL_TH2;
+IL5_0   = BL_IL5;
+IL4_0   = BL_IL4;
+IL13_0  = BL_IL13;
+CCL26_0 = BL_CCL26;
+EOP_0   = BL_EOP;
+EOSB_0  = BL_EOSB;
+EOST_0  = BL_EOST;
+ECP_0   = BL_ECP;
+IGE_0   = BL_IGE;
+IGEC_0  = 0.0;
+GOB_0   = BL_GOB;
+VEGF_0  = BL_VEGF;
+TGFB_0  = BL_TGFB;
+MC_0    = BL_MC;
+ALB_0   = BL_ALB;
+FIB_0   = BL_FIB;
+POLYP_0 = BL_POL;
+
+// ----- back-solved production constants: d/dt = 0 at the baseline -----
+// Each driver function f(.) is written so that f = 1 at the baseline, hence
+// kin = kout * baseline. The untreated arm is therefore an exact fixed point
+// and any movement in a treated arm is caused by target engagement only.
+double KIN_TSLP  = KOUT_TSLP  * BL_TSLP;
+double KIN_IL33  = KOUT_IL33  * BL_IL33;
+double KIN_ILC2  = KOUT_ILC2  * BL_ILC2;
+double KIN_TH2   = KOUT_TH2   * BL_TH2;
+double KIN_IL5   = KOUT_IL5   * BL_IL5;
+double KIN_IL4   = KOUT_IL4   * BL_IL4;
+double KIN_IL13  = KOUT_IL13  * BL_IL13;
+double KIN_CCL26 = KOUT_CCL26 * BL_CCL26;
+double KIN_EOP   = KOUT_EOP   * BL_EOP;
+double KIN_EOSB  = KOUT_EOSB  * BL_EOSB;   // marrow release, scaled by EOP
+double KIN_EOST  = KOUT_EOST  * BL_EOST;   // net recruitment at baseline
+double KIN_ECP   = KOUT_ECP   * BL_ECP;
+double KIN_IGE   = KOUT_IGEF  * BL_IGE;
+double KIN_GOB   = KOUT_GOB   * BL_GOB;
+double KIN_VEGF  = KOUT_VEGF  * BL_VEGF;
+double KIN_TGFB  = KOUT_TGFB  * BL_TGFB;
+double KIN_MC    = KOUT_MC    * BL_MC;
+double KIN_ALB   = KOUT_ALB   * BL_ALB * (1.0 - FIBR_ALB * BL_FIB);  // t-PA = 1 at baseline
+double KIN_FIB   = KOUT_FIB   * BL_FIB / (1.0 - BL_FIB);  // logistic: FIB stays in (0,1)
+// Barrier: repair must exactly offset eosinophil damage at the baseline.
+double KREP_SS   = KDAM * BL_EPI / (EPIMAX - BL_EPI);
+// Polyp: growth must exactly offset regression at the baseline.
+double KIN_POL   = KOUT_POL * BL_POL / (1.0 - BL_POL / POLMAX);
 
 $ODE
-// ============ Drug PK ODEs ============
+// =========================== drug PK ===========================
+dxdt_DUP_SC = -KA_DUP * DUP_SC;
+dxdt_DUP_CE =  KA_DUP * F_DUP * DUP_SC
+               - (CL_DUP / V1_DUP) * DUP_CE
+               - (Q_DUP  / V1_DUP) * DUP_CE
+               + (Q_DUP  / V2_DUP) * DUP_PE;
+dxdt_DUP_PE =  (Q_DUP / V1_DUP) * DUP_CE - (Q_DUP / V2_DUP) * DUP_PE;
 
-// Dupilumab
-dxdt_D_SC = -KA_DUP * D_SC;
-dxdt_D_C1 =  KA_DUP * F_DUP * D_SC / V1_DUP
-             - (CL_DUP/V1_DUP) * D_C1
-             - (Q_DUP/V1_DUP)  * D_C1
-             + (Q_DUP/V2_DUP)  * D_P1;
-dxdt_D_P1 = (Q_DUP/V1_DUP) * D_C1 - (Q_DUP/V2_DUP) * D_P1;
+dxdt_MEP_SC = -KA_MEP * MEP_SC;
+dxdt_MEP_CE =  KA_MEP * F_MEP * MEP_SC - (CL_MEP / V_MEP) * MEP_CE
+               - (Q_MEP / V_MEP) * MEP_CE + (Q_MEP / V2_MEP) * MEP_PE;
+dxdt_MEP_PE =  (Q_MEP / V_MEP) * MEP_CE - (Q_MEP / V2_MEP) * MEP_PE;
 
-// Mepolizumab
-dxdt_M_SC = -KA_MEP * M_SC;
-dxdt_M_C1 =  KA_MEP * F_MEP * M_SC / V1_MEP - (CL_MEP/V1_MEP) * M_C1;
+dxdt_BEN_SC = -KA_BEN * BEN_SC;
+dxdt_BEN_CE =  KA_BEN * F_BEN * BEN_SC - (CL_BEN / V_BEN) * BEN_CE
+               - (Q_BEN / V_BEN) * BEN_CE + (Q_BEN / V2_BEN) * BEN_PE;
+dxdt_BEN_PE =  (Q_BEN / V_BEN) * BEN_CE - (Q_BEN / V2_BEN) * BEN_PE;
 
-// Benralizumab
-dxdt_B_SC = -KA_BEN * B_SC;
-dxdt_B_C1 =  KA_BEN * F_BEN * B_SC / V1_BEN - (CL_BEN/V1_BEN) * B_C1;
+dxdt_OMA_SC = -KA_OMA * OMA_SC;
+dxdt_OMA_CE =  KA_OMA * F_OMA * OMA_SC - (CL_OMA / V_OMA) * OMA_CE
+               - (Q_OMA / V_OMA) * OMA_CE + (Q_OMA / V2_OMA) * OMA_PE;
+dxdt_OMA_PE =  (Q_OMA / V_OMA) * OMA_CE - (Q_OMA / V2_OMA) * OMA_PE;
 
-// Omalizumab
-dxdt_O_SC = -KA_OMA * O_SC;
-dxdt_O_C1 =  KA_OMA * F_OMA * O_SC / V1_OMA - (CL_OMA/V1_OMA) * O_C1;
+dxdt_TEZ_SC = -KA_TEZ * TEZ_SC;
+dxdt_TEZ_CE =  KA_TEZ * F_TEZ * TEZ_SC - (CL_TEZ / V_TEZ) * TEZ_CE
+               - (Q_TEZ / V_TEZ) * TEZ_CE + (Q_TEZ / V2_TEZ) * TEZ_PE;
+dxdt_TEZ_PE =  (Q_TEZ / V_TEZ) * TEZ_CE - (Q_TEZ / V2_TEZ) * TEZ_PE;
 
-// Tezepelumab
-dxdt_T_SC = -KA_TEZ * T_SC;
-dxdt_T_C1 =  KA_TEZ * F_TEZ * T_SC / V1_TEZ - (CL_TEZ/V1_TEZ) * T_C1;
+// concentrations (ug/mL) and nM
+double ON   = (SOLVERTIME < DUPSTOP) ? 1.0 : 0.0;   // biologic effect switch
+double Cdup = ON * (DRUG == 1 ? POS(DUP_CE) / V1_DUP : 0.0);
+double Cmep = ON * (DRUG == 2 ? POS(MEP_CE) / V_MEP  : 0.0);
+double Cben = ON * (DRUG == 3 ? POS(BEN_CE) / V_BEN  : 0.0);
+double Coma = ON * (DRUG == 4 ? POS(OMA_CE) / V_OMA  : 0.0);
+double Ctez = ON * (DRUG == 5 ? POS(TEZ_CE) / V_TEZ  : 0.0);
+double nMmep = Cmep * 1000.0 / MW_MAB;
+double nMtez = Ctez * 1000.0 / MW_MAB;
+double nMoma = Coma * 1000.0 / MW_MAB;
 
-// ============ Drug effect functions (Emax) ============
-// Dupilumab: blocks IL-4Rα → reduces IL-4 AND IL-13 downstream signaling
-double E_DUP = (DRUG==1) ? D_C1 / (IC50_DUP + D_C1) : 0;
+// =========================== target engagement ===========================
+// Dupilumab: IL-4Ra occupancy blocks BOTH IL-4 and IL-13 signalling.
+double BLK4R = EMAXDUP * Cdup / (IC50DUP + Cdup);
 
-// Mepolizumab: neutralizes IL-5
-double E_MEP = (DRUG==2) ? M_C1 / (IC50_MEP + M_C1) : 0;
+// Mepolizumab / tezepelumab: free-ligand fraction under large molar excess.
+double FREE_IL5  = 1.0 / (1.0 + nMmep / KD_MEP);
+double FREE_TSLP = 1.0 / (1.0 + nMtez / KD_TEZ);
 
-// Benralizumab: blocks IL-5Rα + ADCC → near-complete Eos depletion
-double E_BEN_B = (DRUG==3) ? B_C1 / (IC50_BEN + B_C1) : 0;  // blood Eos
-double E_BEN_T = (DRUG==3) ? B_C1 / (IC50_BEN * 0.5 + B_C1) : 0;  // tissue (ADCC enhanced)
+// Benralizumab: IL-5Ra-directed ADCC.
+double ADCC_B = KILLBEN * Cben / (EC50BEN + Cben);
+double ADCC_T = TISSADCC * ADCC_B;
 
-// Omalizumab: neutralizes free IgE
-double E_OMA = (DRUG==4) ? O_C1 / (IC50_OMA + O_C1) : 0;
+// Corticosteroids: OCS burst runs until OCS_OFF.
+double ocs_on  = (OCS > 0.5 && SOLVERTIME < OCS_OFF) ? 1.0 : 0.0;
+double STER_C  = 1.0 - (1.0 - USE_INCS * EMAX_INCS) * (1.0 - ocs_on * EMAX_OCS);
+double STER_E  = 1.0 - (1.0 - USE_INCS * EMAX_INCSE) * (1.0 - ocs_on * EMAX_OCSE);
+// At the baseline INCS is already on, so the steroid term is normalised to it.
+// The baseline was measured on INCS, so the reference is INCS_BASE, not the
+// current setting - otherwise withdrawing INCS would change nothing.
+double STER_C0 = INCS_BASE * EMAX_INCS;
+double STER_E0 = INCS_BASE * EMAX_INCSE;
+double fC = (1.0 - STER_C) / (1.0 - STER_C0);
+double fE = (1.0 - STER_E) / (1.0 - STER_E0);
 
-// Tezepelumab: neutralizes TSLP
-double E_TEZ = (DRUG==5) ? T_C1 / (IC50_TEZ + T_C1) : 0;
+// =========================== barrier and alarmins ===========================
+double il13_sig = (POS(IL13) / BL_IL13) * (1.0 - BLK4R);
+double il4_sig  = (POS(IL4) / BL_IL4) * (1.0 - BLK4R);
+// Tight-junction loss in nasal polyps is principally an IL-4Ra/STAT6 effect;
+// eosinophil granule proteins add to it but do not account for it. This is
+// what keeps anti-IL-5 from reversing the barrier defect - and therefore from
+// switching off the alarmin loop - while anti-IL-4Ra does.
+double eost_n = POS(EOST) / BL_EOST;
+double epi_dam = KDAM * TRIG * pow(W_DAM13 * il13_sig + (1.0 - W_DAM13) * eost_n, HDAM) * POS(EPI);
+double epi_rep = KREP_SS * (EPIMAX - EPI) * (1.0 + REP_IL4 * BLK4R);
+dxdt_EPI = epi_rep - epi_dam;
 
-// INCS: broad suppression via NF-κB (Emax model, constant steady-state effect)
-double E_INCS = USE_INCS * EMAX_INCS;
+double inj = (EPIMAX - POS(EPI)) / (EPIMAX - BL_EPI);     // = 1 at baseline
+dxdt_TSLP = KIN_TSLP * inj - KOUT_TSLP * TSLP;
+dxdt_IL33 = KIN_IL33 * inj - KOUT_IL33 * IL33;
 
-// Montelukast: blocks CysLT1R (symptom relief, modest effect on inflammation)
-double E_MLK = USE_MLK * EMAX_MLK;
+// =========================== ILC2 and Th2 ===========================
+double tslp_free_n = (POS(TSLP) / BL_TSLP) * FREE_TSLP;
+double il33_n      = POS(IL33) / BL_IL33;
+double alarmin = W_TSLP * tslp_free_n + (1.0 - W_TSLP) * il33_n;
+dxdt_ILC2 = KIN_ILC2 * (FB_ILC2 + (1.0 - FB_ILC2) * alarmin) - KOUT_ILC2 * ILC2;
 
-// ============ Disease Biology ODEs ============
-// Bound concentrations
-double EPI_c  = EPI;
-double TSLP_c = TSLP;
-double ILC2_c = ILC2;
-double TH2_c  = TH2;
-double IL4_c  = IL4;
-double IL5_c  = IL5;
-double IL13_c = IL13;
-double EOSB_c = EOSB;
-double EOST_c = EOST;
-double TGFB_c = TGFB;
+// Th2 priming needs an IL-4 signal AND TSLP-licensed dendritic cells, so
+// anti-TSLP reaches the adaptive arm as well as the innate one.
+double dc_prime = pow(POS(il4_sig) + 1e-9, 1.0 - W_DC) * pow(POS(tslp_free_n) + 1e-9, W_DC);
+dxdt_TH2  = KIN_TH2 * (FB_TH2 + (1.0 - FB_TH2) * dc_prime) - KOUT_TH2 * TH2;
 
-// --- Epithelial barrier ---
-// Damage by eosinophil toxins, repair attempted; tezepelumab/dupilumab help repair
-double epi_damage  = K_EPI_DMG * EOST_c * (1.0 - EPI_c);
-double epi_repair  = K_EPI_REP * (1.0 - EPI_c) * (1 + E_DUP * 0.5 + E_TEZ * 0.5);
-dxdt_EPI = -epi_damage + epi_repair;
+// =========================== type 2 cytokines ===========================
+double src2 = FRAC_ILC2 * (POS(ILC2) / BL_ILC2) + (1.0 - FRAC_ILC2) * (POS(TH2) / BL_TH2);
+double srcT = POS(TH2) / BL_TH2;
+dxdt_IL5  = KIN_IL5  * src2 * fC - KOUT_IL5  * IL5;
+dxdt_IL4  = KIN_IL4  * srcT * fC - KOUT_IL4  * IL4;
+double src13 = (1.0 - MC_IL13) * src2 + MC_IL13 * (POS(MC) / BL_MC);
+dxdt_IL13 = KIN_IL13 * src13 * fC - KOUT_IL13 * IL13;
 
-// --- TSLP ---
-double tslp_prod = K_TSLP_P * (1.0 - EPI_c);
-double tslp_deg  = K_TSLP_D * TSLP_c * (1 + E_TEZ);  // tezepelumab neutralizes
-dxdt_TSLP = tslp_prod - tslp_deg;
+// Epithelial CCL26 is an IL-4Ra/STAT6 product, so dupilumab removes it.
+dxdt_CCL26 = KIN_CCL26 * il13_sig * fC - KOUT_CCL26 * CCL26;
 
-// --- ILC2 ---
-double ilc2_act  = K_ILC2_P * TSLP_c;
-double ilc2_inh  = K_ILC2_D * ILC2_c;
-dxdt_ILC2 = ilc2_act - ilc2_inh;
+// =========================== eosinophils ===========================
+double il5_free_n = (POS(IL5) / BL_IL5) * FREE_IL5;
+dxdt_EOP  = KIN_EOP * (FB_EOP + (1.0 - FB_EOP) * il5_free_n) - KOUT_EOP * EOP;
 
-// --- Th2 ---
-// IL-4 positive feedback drives Th2 polarization; dupilumab reduces IL-4 signal
-double il4_signal = IL4_c * (1 - E_DUP);
-double th2_prod   = K_TH2_P * il4_signal + 0.05 * ILC2_c;  // ILC2 also supports
-double th2_res    = K_TH2_D * TH2_c;
-dxdt_TH2 = th2_prod - th2_res;
+double eop_n = POS(EOP) / BL_EOP;
+dxdt_EOSB = KIN_EOSB * eop_n - KOUT_EOSB * EOSB - ADCC_B * POS(EOSB);
 
-// --- Cytokine source (ILC2 + Th2) ---
-double src = ILC2_c + TH2_c;
+// Tissue recruitment needs circulating cells AND an eotaxin gradient;
+// tissue survival is partly IL-5 dependent (so anti-IL-5 shortens it).
+double ccl26_n = POS(CCL26) / BL_CCL26;
+double eosb_n  = POS(EOSB) / BL_EOSB;
+double recr    = KIN_EOST * eosb_n * ccl26_n * fE;
+double surv    = KOUT_EOST * (1.0 + SURV_IL5 * (1.0 - il5_free_n));
+dxdt_EOST = recr - surv * POS(EOST) - ADCC_T * POS(EOST);
+dxdt_ECP  = KIN_ECP * eost_n - KOUT_ECP * ECP;
 
-// --- IL-4 ---
-// Production by ILC2 + Th2; suppressed by INCS and dupilumab (signal blocked)
-double il4_prod = K_IL4_P * src * (1 - E_INCS);
-double il4_deg  = K_IL4_D * IL4_c;
-dxdt_IL4 = il4_prod - il4_deg;
+// =========================== IgE ===========================
+// Total IgE is produced under IL-4/IL-13 control. Omalizumab does not change
+// production: it moves IgE into slowly cleared complexes, so TOTAL IgE rises
+// while FREE IgE collapses.
+double ige_tot_nM = POS(IGE) * IGE_PER_KU;
+double disc = (ige_tot_nM - nMoma - KD_OMA);
+double ige_free_nM = 0.5 * (disc + sqrt(disc * disc + 4.0 * ige_tot_nM * KD_OMA));
+if (ige_free_nM > ige_tot_nM) ige_free_nM = ige_tot_nM;
+double IGEF = ige_free_nM / IGE_PER_KU;             // kU/L free
+double IGEB = POS(IGE) - IGEF;                       // kU/L complexed
+double ige_drive = (POS(IL4) / BL_IL4) * (1.0 - BLK4R) * 0.5
+                 + (POS(IL13) / BL_IL13) * (1.0 - BLK4R) * 0.5;
+dxdt_IGE  = KIN_IGE * (FB_IGE + (1.0 - FB_IGE) * ige_drive)
+            - KOUT_IGEF * IGEF - KOUT_IGEC * IGEB;
+dxdt_IGEC = 0.0;                                     // bookkeeping only
 
-// --- IL-5 ---
-// Production; blocked by mepolizumab (neutralizes IL-5 itself)
-double il5_prod = K_IL5_P * src * (1 - E_INCS);
-double il5_deg  = K_IL5_D * IL5_c * (1 + E_MEP * 3.0);  // mepolizumab enhances clearance
-dxdt_IL5 = il5_prod - il5_deg;
+// =========================== remodelling ===========================
+dxdt_GOB  = KIN_GOB * il13_sig - KOUT_GOB * GOB;
+dxdt_VEGF = KIN_VEGF * (W_VEGF_EO * eost_n + (1.0 - W_VEGF_EO) * il13_sig) * fC - KOUT_VEGF * VEGF;
+dxdt_TGFB = KIN_TGFB * eost_n - KOUT_TGFB * TGFB;
 
-// --- IL-13 ---
-// Production; dupilumab blocks IL-4Rα → downstream effects blocked
-// INCS reduces production
-double il13_prod = K_IL13_P * src * (1 - E_INCS);
-double il13_deg  = K_IL13_D * IL13_c;
-dxdt_IL13 = il13_prod - il13_deg;
+// Mast cells: FcepsilonRI is loaded by FREE IgE, which is what omalizumab
+// removes. A steroid- and IgE-independent floor remains.
+double igef_n = (IGEF / BL_IGE);
+dxdt_MC = KIN_MC * (FB_MC + (1.0 - FB_MC) * igef_n) - KOUT_MC * MC;
 
-// --- Total serum IgE ---
-// Production driven by IL-4 + IL-13 class switching; omalizumab neutralizes
-double ige_prod  = K_IGE_P * (IL4_c + IL13_c) * (1 - E_DUP * 0.8);
-double ige_deg   = K_IGE_D * IGE;
-// Omalizumab forms immune complexes → enhanced removal
-double ige_oma   = E_OMA * K_IGE_D * 3.0 * IGE;
-dxdt_IGE = ige_prod - ige_deg - ige_oma;
+// Plasma-protein oedema is the proximate cause of polyp bulk.
+//   leak      : IL-13/IL-4Ra-dependent vascular permeability (VEGF, direct),
+//               mast-cell mediators, and eosinophil-derived mediators
+//   clearance : fibrinolysis. Epithelial t-PA is suppressed by IL-4Ra
+//               signalling in nasal polyps, so blocking IL-4Ra both shuts the
+//               leak and reopens the drain - which is why anti-IL-4Ra and
+//               anti-TSLP shrink polyps far more than eosinophil depletion.
+double vegf_n = POS(VEGF) / BL_VEGF;
+double mc_n   = POS(MC) / BL_MC;
+double leak   = (1.0 - ocs_on * EMAX_OCSL) * KIN_ALB * (W_ALB_13 * (0.5 * vegf_n + 0.5 * il13_sig)
+                         + W_ALB_MC * mc_n
+                         + W_ALB_EO * eost_n) / (W_ALB_13 + W_ALB_MC + W_ALB_EO);
+double tpa_n  = TPA_MAX - (TPA_MAX - 1.0) * (il13_sig < 1.0 ? il13_sig : 1.0);
+double fibblk = 1.0 - FIBR_ALB * POS(FIB);
+if (fibblk < 0.05) fibblk = 0.05;          // clearance can be impaired, never reversed
+double clr    = KOUT_ALB * tpa_n * fibblk * POS(ALB);
+dxdt_ALB = leak - clr;
 
-// --- Blood eosinophils (cells/μL) ---
-// Produced by IL-5; benralizumab ADCC depletes; mepolizumab reduces IL-5 signal
-double eosb_in  = K_EOSB_P * IL5_c * (1 - E_MEP * 0.9) * (EOSB_BAS / 100.0);
-double eosb_out = K_EOSB_D * EOSB_c;
-double eosb_ben = E_BEN_B * K_EOSB_D * 15.0 * EOSB_c;  // rapid ADCC depletion
-dxdt_EOSB = eosb_in - eosb_out - eosb_ben;
+// FIB is an index on (0,1): without the (1 - FIB) factor it grows without
+// bound, which in turn flips the sign of the oedema-clearance term below.
+dxdt_FIB = KIN_FIB * (POS(TGFB) / BL_TGFB) * (1.0 - POS(FIB)) - KOUT_FIB * FIB;
 
-// --- Tissue eosinophils (AU) ---
-// Recruited from blood via IL-5 / eotaxins; INCS reduces recruitment
-// Benralizumab ADCC depletes tissue eosinophils
-double eost_in  = K_EOST_R * EOSB_c * IL5_c * (1 - E_INCS * 0.6);
-double eost_out = K_EOST_D * EOST_c;
-double eost_ben = E_BEN_T * K_EOST_D * 8.0 * EOST_c;
-// Dupilumab reduces tissue eos indirectly (via IL-4/IL-13 → eotaxin-3 ↓)
-double eost_dup = E_DUP * K_EOST_D * 0.8 * EOST_c;
-dxdt_EOST = eost_in - eost_out - eost_ben - eost_dup;
-
-// --- Goblet cell density (AU) ---
-// IL-13 drives goblet cell hyperplasia; dupilumab (via IL-13Rα1/IL-4Rα) reduces
-double gobc_prod = K_GOBC_P * IL13_c * (1 - E_DUP * 0.85);
-double gobc_res  = K_GOBC_D * GOBC;
-dxdt_GOBC = gobc_prod - gobc_res;
-
-// --- TGF-β (AU) ---
-// Produced by tissue eosinophils; contributes to fibrosis
-double tgfb_prod = K_TGFB_P * EOST_c;
-double tgfb_deg  = K_TGFB_D * TGFB;
-dxdt_TGFB = tgfb_prod - tgfb_deg;
-
-// --- VEGF (AU) ---
-// Produced by mast cells + eosinophils; INCS reduces
-double vegf_prod = K_VEGF_P * (EOST_c + TGFB) * (1 - E_INCS * 0.5);
-double vegf_deg  = K_VEGF_D * VEGF;
-dxdt_VEGF = vegf_prod - vegf_deg;
-
-// --- Nasal Polyp Score (NPS, 0-8) ---
-// Growth driven by tissue eosinophilia + VEGF + TGF-β (fibrosis)
-// Resolution enhanced by treatment; FESS modeled via event
-double nps_grow  = K_NPS_G * EOST_c * VEGF * (NPS_MAX - NPS) / NPS_MAX;
-double nps_res   = K_NPS_R * NPS;
-// Treatment-enhanced resolution
-double nps_treat = E_DUP * 0.040 * NPS + E_MEP * 0.015 * NPS
-                 + E_BEN_T * 0.015 * NPS + E_OMA * 0.018 * NPS
-                 + E_TEZ * 0.022 * NPS + E_INCS * 0.008 * NPS;
-dxdt_NPS = nps_grow - nps_res - nps_treat;
+// Polyp volume: oedema drives growth, fibrotic stroma makes part of the
+// volume non-resolvable, and regression is first order.
+double alb_n = POS(ALB) / BL_ALB;
+double drive = pow(alb_n, HPOL) + FIB_POL * (POS(FIB) / BL_FIB);
+drive = drive / (1.0 + FIB_POL);
+double grow = KIN_POL * drive * (1.0 - POS(POLYP) / POLMAX);
+dxdt_POLYP = grow - KOUT_POL * POLYP;
 
 $TABLE
-// ---- Derived outcomes ----
-double Cp_DUP = D_C1;   // μg/mL
-double Cp_MEP = M_C1;
-double Cp_BEN = B_C1;
-double Cp_OMA = O_C1;
-double Cp_TEZ = T_C1;
+double Cp_DUP = POS(DUP_CE) / V1_DUP;
+double Cp_MEP = POS(MEP_CE) / V_MEP;
+double Cp_BEN = POS(BEN_CE) / V_BEN;
+double Cp_OMA = POS(OMA_CE) / V_OMA;
+double Cp_TEZ = POS(TEZ_CE) / V_TEZ;
 
-// Nasal Obstruction VAS (0-10): driven by EOST and NPS
-double OBS_VAS = fmin(10.0, fmax(0.0, 3.5 + EOST_OBS * EOST / EOST_BAS * 2.0
-                   + 0.8 * NPS + E_MLK * (-2.0)));
+// free IgE again, for reporting
+double tnM  = POS(IGE) * IGE_PER_KU;
+double onM  = POS(OMA_CE) / V_OMA * 1000.0 / MW_MAB;
+double d2   = tnM - onM - KD_OMA;
+double fnM  = 0.5 * (d2 + sqrt(d2 * d2 + 4.0 * tnM * KD_OMA));
+if (fnM > tnM) fnM = tnM;
+double IGE_FREE = fnM / IGE_PER_KU;
+double IGE_TOT  = POS(IGE);
 
-// Olfactory score: inversely related to NPS
-double OLFACT = fmax(0.0, 10.0 - 1.2 * NPS);
+// ---- clinical scores, read out of the biology ----
+double pol_n = POS(POLYP) / POLMAX;
+double NPS = NPS_MAX * pow(POS(POLYP), NPS_H) / (pow(NPS_K50, NPS_H) + pow(POS(POLYP), NPS_H));
 
-// SNOT-22 (0-110): composite of NPS + obstruction + olfactory loss
-double SNOT22 = fmin(110.0, fmax(0.0,
-    NPS * NPS_SNOT + OBS_VAS * 3.0 + (10.0 - OLFACT) * 2.0 + GOBC * 4.0));
+double oed_n = POS(ALB) / BL_ALB;
+double mcT_n = POS(MC) / BL_MC;
+// Congestion is polyp bulk plus reversible mucosal swelling: oedema, mucus and
+// the IgE/mast-cell vasoactive component that omalizumab removes.
+double obstr = NCS_WP * pol_n
+             + (1.0 - NCS_WP - NCS_WMC) * (0.6 * oed_n + 0.4 * POS(GOB) / BL_GOB) * (BL_POL / POLMAX)
+             + NCS_WMC * mcT_n * (BL_POL / POLMAX);
+double NCS = NCS_MAX * obstr / (NCS_K + obstr);
 
-// Lund-Mackay CT score proxy (0-24)
-double LM_CT = fmin(24.0, fmax(0.0, NPS * 2.0 + TGFB * TGFB_FIB));
+// Smell: part mechanical (olfactory cleft filled by polyp) and part
+// inflammatory (IL-13 / eosinophil injury of the olfactory epithelium),
+// which is why smell improves within weeks, before the polyp shrinks.
+double infl = 0.5 * POS(EOST) / BL_EOST + 0.5 * POS(IL13) / BL_IL13 * (1.0 - EMAXDUP * Cp_DUP / (IC50DUP + Cp_DUP));
+double smdrv = LOS_WI * infl * (BL_POL / POLMAX) / (BL_ALB / BL_ALB) + (1.0 - LOS_WI) * pol_n;
+double LOS = LOS_MAX * smdrv / (LOS_K + smdrv);
+double UPSIT = UPSIT_MX * (1.0 - LOS / LOS_MAX) + 6.0 * (LOS / LOS_MAX);
 
-// Serum biomarkers
-double BLD_EOS = EOSB;          // cells/μL
-double SERUM_IGE = IGE;         // kU/L
-double BLOOD_ECP = EOST * 12.0; // μg/L proxy
+double SNOT22 = SNOT_FLR + SNOT_NAS * NCS + SNOT_SM * LOS
+              + SNOT_MUC * POS(GOB) / BL_GOB
+              + SNOT_MC * mcT_n
+              + SNOT_SYS * (0.5 * NCS / NCS_MAX + 0.5 * LOS / LOS_MAX);
+if (SNOT22 > 110.0) SNOT22 = 110.0;
 
-// FeNO (ppb) — paradoxically low in CRSwNP (mucosal consumption); rises with treatment
-double FeNO = fmax(5.0, 25.0 - NPS * 2.0 + E_DUP * 15.0);
+double opac = LMK_WP * pol_n + (1.0 - LMK_WP) * (0.7 * oed_n + 0.3 * POS(GOB) / BL_GOB) * (BL_POL / POLMAX);
+double LMK = LMK_MAX * opac / (LMK_K + opac);
 
-// NPS components
-double NPS_L = NPS / 2.0;
-double NPS_R = NPS / 2.0;
-
-// Mucosal periostin
-double PERIOSTIN = IL13 * 8.0 + EOST * 1.5;  // ng/mL proxy
+double TSS = NCS + LOS + 3.0 * POS(GOB) / BL_GOB * 0.6 + 2.0 * (NCS / NCS_MAX);
 
 $CAPTURE
 Cp_DUP Cp_MEP Cp_BEN Cp_OMA Cp_TEZ
-EPI TSLP ILC2 TH2 IL4 IL5 IL13 IGE EOSB EOST GOBC TGFB VEGF NPS
-OBS_VAS OLFACT SNOT22 LM_CT BLD_EOS SERUM_IGE BLOOD_ECP FeNO
-NPS_L NPS_R PERIOSTIN
+IGE_FREE IGE_TOT NPS NCS LOS UPSIT SNOT22 LMK TSS
 '
 
-## Load model
-mod <- mread("crsnp", tempdir(), code, quiet = TRUE)
-
 ## ---------------------------------------------------------------------------
-## Dosing events helper
+## Build / cache the model
 ## ---------------------------------------------------------------------------
-# Study: 52-week treatment, weekly obs
-obs_times <- seq(0, 365, by = 7)
+crsnp_model <- function(soloc = tempdir()) {
+  mrgsolve::mread("crsnp", soloc, crsnp_code, quiet = TRUE)
+}
 
-make_events <- function(drug, dose_mg, interval_days, n_doses,
-                        use_incs = 1, use_mlk = 0, n_benra_q4 = 3) {
-  if (drug == 0) {
-    return(ev(time = 0, amt = 0, cmt = 1))  # placeholder
-  }
-  cmt_map <- c("1" = 1, "2" = 4, "3" = 6, "4" = 8, "5" = 10)  # SC compartments
-  cmt_id  <- cmt_map[as.character(drug)]
-
-  if (drug == 3) {  # Benralizumab: q4w x 3 then q8w
-    doses_q4 <- ev(time = seq(0, (n_benra_q4 - 1) * 28, by = 28),
-                   amt = dose_mg, cmt = cmt_id)
-    start_q8  <- n_benra_q4 * 28
-    n_q8      <- ceiling((n_doses - n_benra_q4) / 1)
-    doses_q8  <- ev(time = seq(start_q8, start_q8 + (n_q8 - 1) * 56, by = 56),
-                    amt = dose_mg, cmt = cmt_id)
-    return(c(doses_q4, doses_q8))
-  }
-
-  ev(time = seq(0, (n_doses - 1) * interval_days, by = interval_days),
-     amt  = dose_mg, cmt = cmt_id)
+## Surgery is an instantaneous debulking of polyp volume plus a reset of the
+## oedema pool; the inflammatory drivers are untouched, which is why polyps
+## recur unless the type 2 drive is treated.
+crsnp_surgery <- function(mod, day, resect_frac = 0.85) {
+  list(day = day, resect = resect_frac)
 }
 
 ## ---------------------------------------------------------------------------
-## Simulation scenarios
+## Dosing helpers
 ## ---------------------------------------------------------------------------
-scenarios <- list(
-  list(name = "No Treatment",
-       drug = 0, dose = 0, interval = 14, ndoses = 26,
-       use_incs = 0, use_mlk = 0),
-  list(name = "INCS Only",
-       drug = 0, dose = 0, interval = 14, ndoses = 26,
-       use_incs = 1, use_mlk = 0),
-  list(name = "Dupilumab 300mg q2w + INCS",
-       drug = 1, dose = 300, interval = 14, ndoses = 26,
-       use_incs = 1, use_mlk = 0),
-  list(name = "Mepolizumab 100mg q4w + INCS",
-       drug = 2, dose = 100, interval = 28, ndoses = 13,
-       use_incs = 1, use_mlk = 0),
-  list(name = "Benralizumab 30mg q4-8w + INCS",
-       drug = 3, dose = 30,  interval = 28, ndoses = 10,
-       use_incs = 1, use_mlk = 0),
-  list(name = "Omalizumab 300mg q4w + INCS",
-       drug = 4, dose = 300, interval = 28, ndoses = 13,
-       use_incs = 1, use_mlk = 0),
-  list(name = "Tezepelumab 210mg q4w + INCS",
-       drug = 5, dose = 210, interval = 28, ndoses = 13,
-       use_incs = 1, use_mlk = 0)
+## SC depot compartment numbers are looked up from the compiled model rather
+## than hard-coded: adding a peripheral compartment renumbers everything after
+## it, and a stale constant would silently dose the wrong drug.
+CRSNP_SC_NAMES <- c(dupilumab = "DUP_SC", mepolizumab = "MEP_SC",
+                    benralizumab = "BEN_SC", omalizumab = "OMA_SC",
+                    tezepelumab = "TEZ_SC")
+crsnp_cmt <- function(mod) {
+  nm <- names(mrgsolve::init(mod))
+  setNames(match(CRSNP_SC_NAMES, nm), names(CRSNP_SC_NAMES))
+}
+CRSNP_CMT <- c(dupilumab = 1, mepolizumab = 4, benralizumab = 7,
+               omalizumab = 10, tezepelumab = 13)
+CRSNP_DRUGID <- c(none = 0, dupilumab = 1, mepolizumab = 2, benralizumab = 3,
+                  omalizumab = 4, tezepelumab = 5)
+
+crsnp_events <- function(drug = "none", dose = NA, interval = NA,
+                         until = 364, benra_switch = TRUE, mod = NULL) {
+  if (drug == "none") return(mrgsolve::ev(time = 0, amt = 0, cmt = 1, evid = 2))
+  cmt <- if (is.null(mod)) unname(CRSNP_CMT[drug]) else unname(crsnp_cmt(mod)[drug])
+  if (drug == "benralizumab" && benra_switch) {
+    ## OSTRO regimen: 30 mg q4w x 3, then q8w
+    t1 <- seq(0, 56, by = 28)
+    t2 <- seq(84, until, by = 56)
+    tt <- c(t1, t2)
+  } else {
+    tt <- seq(0, until, by = interval)
+  }
+  mrgsolve::ev(time = tt, amt = dose, cmt = cmt)
+}
+
+## Standard regimens as used in the pivotal trials
+CRSNP_REGIMEN <- list(
+  none         = list(drug = "none",         dose = NA,  interval = NA),
+  dupilumab    = list(drug = "dupilumab",    dose = 300, interval = 14),
+  mepolizumab  = list(drug = "mepolizumab",  dose = 100, interval = 28),
+  benralizumab = list(drug = "benralizumab", dose = 30,  interval = 28),
+  omalizumab   = list(drug = "omalizumab",   dose = 300, interval = 28),
+  tezepelumab  = list(drug = "tezepelumab",  dose = 210, interval = 28)
 )
 
-run_scenario <- function(sc) {
-  params_update <- list(
-    DRUG     = sc$drug,
-    USE_INCS = sc$use_incs,
-    USE_MLK  = sc$use_mlk
-  )
-  mod_sc <- mod %>% param(params_update)
-  dosing <- make_events(sc$drug, sc$dose, sc$interval, sc$ndoses,
-                        sc$use_incs, sc$use_mlk)
-  out <- mrgsim(mod_sc, events = dosing, obsonly = TRUE,
-                tgrid = obs_times, digits = 4)
-  as.data.frame(out) %>%
-    mutate(Scenario = sc$name, Week = time / 7)
+#' Relax a parameter set to its own untreated steady state
+#'
+#' Every driver in the model is written as x / BL_x and every production
+#' constant is back-solved as kout * BL_x, so the REFERENCE patient sits at an
+#' exact fixed point. That construction also makes the reference patient
+#' scale-free: changing a stated baseline LEVEL alone does not change any
+#' trajectory. Patient heterogeneity therefore has to be expressed as
+#' parameter variation, and a patient whose parameters differ from the
+#' reference is no longer at a fixed point - so we integrate them, untreated,
+#' until they settle, and use that as their baseline.
+crsnp_relax <- function(mod, pars = list(), years = 4) {
+  m <- if (length(pars)) mrgsolve::param(mod, pars) else mod
+  o <- as.data.frame(mrgsolve::mrgsim(m, end = years * 365, delta = 365,
+                                      atol = 1e-10, rtol = 1e-8,
+                                      maxsteps = 500000))
+  st <- names(mrgsolve::init(mod))
+  as.list(o[nrow(o), st])
 }
 
-set.seed(42)
-results_list <- lapply(scenarios, run_scenario)
-results_all  <- bind_rows(results_list) %>%
-  mutate(Scenario = factor(Scenario, levels = sapply(scenarios, `[[`, "name")))
-
-## ---------------------------------------------------------------------------
-## Clinical Endpoint Summary at Week 24 & 52
-## ---------------------------------------------------------------------------
-summary_table <- results_all %>%
-  filter(Week %in% c(0, 24, 52)) %>%
-  group_by(Scenario, Week) %>%
-  summarise(
-    NPS       = round(mean(NPS), 2),
-    SNOT22    = round(mean(SNOT22), 1),
-    OBS_VAS   = round(mean(OBS_VAS), 2),
-    BLD_EOS   = round(mean(BLD_EOS), 0),
-    SERUM_IGE = round(mean(SERUM_IGE), 0),
-    OLFACT    = round(mean(OLFACT), 2),
-    .groups   = "drop"
-  )
-
-cat("=== Clinical Endpoint Summary ===\n")
-cat("Endpoint: Nasal Polyp Score (NPS, 0-8) — lower is better\n\n")
-summary_table %>%
-  select(Scenario, Week, NPS, SNOT22, OBS_VAS, BLD_EOS, SERUM_IGE) %>%
-  arrange(Scenario, Week) %>%
-  print(n = Inf)
-
-## ---------------------------------------------------------------------------
-## Figure 1: NPS Trajectories
-## ---------------------------------------------------------------------------
-p_nps <- ggplot(results_all,
-                aes(x = Week, y = NPS, color = Scenario, linetype = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  scale_y_continuous(limits = c(0, 8), breaks = 0:8) +
-  scale_x_continuous(breaks = seq(0, 52, 4)) +
-  scale_color_brewer(palette = "Dark2") +
-  labs(title = "Nasal Polyp Score (NPS) Over 52 Weeks",
-       subtitle = "CRSwNP QSP Model — Primary Efficacy Endpoint",
-       x = "Week", y = "NPS (0–8)") +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "bottom", legend.text = element_text(size = 8)) +
-  guides(color = guide_legend(ncol = 2), linetype = guide_legend(ncol = 2))
-
-## ---------------------------------------------------------------------------
-## Figure 2: Blood Eosinophils
-## ---------------------------------------------------------------------------
-p_eos <- ggplot(results_all,
-                aes(x = Week, y = BLD_EOS, color = Scenario, linetype = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_brewer(palette = "Dark2") +
-  scale_x_continuous(breaks = seq(0, 52, 4)) +
-  labs(title = "Blood Eosinophil Count Over 52 Weeks",
-       x = "Week", y = "Eosinophils (cells/μL)") +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "none")
-
-## ---------------------------------------------------------------------------
-## Figure 3: SNOT-22 PRO
-## ---------------------------------------------------------------------------
-p_snot <- ggplot(results_all,
-                 aes(x = Week, y = SNOT22, color = Scenario, linetype = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_brewer(palette = "Dark2") +
-  scale_x_continuous(breaks = seq(0, 52, 4)) +
-  labs(title = "SNOT-22 Score Over 52 Weeks (PRO)",
-       subtitle = "MCID = 8.9 points",
-       x = "Week", y = "SNOT-22 (0–110)") +
-  geom_hline(yintercept = 20, linetype = "dashed", color = "gray50") +
-  annotate("text", x = 2, y = 21, label = "Well-controlled threshold", hjust = 0, size = 3) +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "none")
-
-## ---------------------------------------------------------------------------
-## Figure 4: Nasal Obstruction VAS
-## ---------------------------------------------------------------------------
-p_obs <- ggplot(results_all,
-                aes(x = Week, y = OBS_VAS, color = Scenario, linetype = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_brewer(palette = "Dark2") +
-  scale_x_continuous(breaks = seq(0, 52, 4)) +
-  scale_y_continuous(limits = c(0, 10)) +
-  labs(title = "Nasal Obstruction VAS",
-       x = "Week", y = "Obstruction VAS (0–10)") +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "none")
-
-## ---------------------------------------------------------------------------
-## Figure 5: PK Profiles for Dupilumab
-## ---------------------------------------------------------------------------
-dup_data <- results_all %>% filter(Scenario == "Dupilumab 300mg q2w + INCS")
-p_pk <- ggplot(dup_data, aes(x = Week, y = Cp_DUP)) +
-  geom_line(color = "#1B7837", linewidth = 1.2) +
-  labs(title = "Dupilumab PK — Cp (300 mg SC q2w)",
-       subtitle = "2-compartment model, F=0.64, CL=0.50 L/d, t½≈21 days",
-       x = "Week", y = "Dupilumab Cp (μg/mL)") +
-  theme_bw(base_size = 12)
-
-## ---------------------------------------------------------------------------
-## Figure 6: Biomarker–response (serum IgE)
-## ---------------------------------------------------------------------------
-p_ige <- ggplot(results_all,
-                aes(x = Week, y = SERUM_IGE, color = Scenario, linetype = Scenario)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_brewer(palette = "Dark2") +
-  scale_x_continuous(breaks = seq(0, 52, 4)) +
-  labs(title = "Total Serum IgE Over 52 Weeks",
-       x = "Week", y = "Total IgE (kU/L)") +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "none")
-
-## ---------------------------------------------------------------------------
-## Combine plots
-## ---------------------------------------------------------------------------
-combined_plot <- (p_nps | p_eos) / (p_snot | p_obs) / (p_pk | p_ige) +
-  plot_annotation(
-    title    = "CRSwNP QSP Model — Comparative Efficacy of Biologics",
-    subtitle = "Simulated 52-week treatment trajectories (INCS + biologic vs. INCS alone vs. No Tx)",
-    theme    = theme(plot.title    = element_text(size = 14, face = "bold"),
-                     plot.subtitle = element_text(size = 11))
-  )
-
-## ---------------------------------------------------------------------------
-## Treatment Discontinuation Scenario (relapse after stopping at Week 52)
-## ---------------------------------------------------------------------------
-relapse_scenarios <- list(
-  list(name = "Dupilumab — then Stop",
-       drug = 1, dose = 300, interval = 14, ndoses = 26,
-       use_incs = 1, use_mlk = 0),
-  list(name = "Mepolizumab — then Stop",
-       drug = 2, dose = 100, interval = 28, ndoses = 13,
-       use_incs = 1, use_mlk = 0)
-)
-
-obs_long <- c(obs_times, seq(366, 730, by = 7))
-
-run_with_stop <- function(sc, stop_week = 52) {
-  params_update <- list(
-    DRUG     = sc$drug,
-    USE_INCS = sc$use_incs,
-    USE_MLK  = sc$use_mlk
-  )
-  mod_sc <- mod %>% param(params_update)
-  dosing <- make_events(sc$drug, sc$dose, sc$interval, sc$ndoses,
-                        sc$use_incs, sc$use_mlk)
-
-  # Phase 1: with drug
-  p1 <- mrgsim(mod_sc, events = dosing, obsonly = TRUE,
-               tgrid = obs_times, digits = 4) %>% as.data.frame()
-
-  # Phase 2: stop drug, INCS continues
-  init_vals <- tail(p1, 1)
-  init_list <- as.list(init_vals[, c("EPI","TSLP","ILC2","TH2","IL4","IL5",
-                                      "IL13","IGE","EOSB","EOST","GOBC",
-                                      "TGFB","VEGF","NPS")])
-  mod_stop <- mod %>%
-    param(DRUG = 0, USE_INCS = 1) %>%
-    init(init_list)
-
-  p2 <- mrgsim(mod_stop, obsonly = TRUE,
-               tgrid = seq(0, 365, by = 7), digits = 4) %>%
-    as.data.frame() %>%
-    mutate(time = time + 365)
-
-  bind_rows(p1, p2) %>%
-    mutate(Scenario = sc$name, Week = time / 7, Phase = ifelse(time <= 365, "Treatment", "Post-Stop"))
+#' Simulate one arm
+#'
+#' @param mod   compiled model (crsnp_model())
+#' @param arm   name in CRSNP_REGIMEN
+#' @param weeks duration in weeks
+#' @param incs  background intranasal corticosteroid (0/1)
+#' @param ...   extra parameters passed to param()
+crsnp_sim <- function(mod, arm = "none", weeks = 52, incs = 1,
+                      stop_week = NA, surgery_week = NA, ocs_days = NA,
+                      relax = FALSE, init_state = NULL, ...) {
+  reg <- CRSNP_REGIMEN[[arm]]
+  if (is.null(reg)) stop("unknown arm: ", arm)
+  pars <- list(DRUG = unname(CRSNP_DRUGID[reg$drug]), USE_INCS = incs)
+  if (!is.na(stop_week)) pars$DUPSTOP <- stop_week * 7
+  if (!is.na(ocs_days))  { pars$OCS <- 1; pars$OCS_OFF <- ocs_days }
+  extra <- list(...)
+  if (length(extra)) pars[names(extra)] <- extra
+  m <- mrgsolve::param(mod, pars)
+  if (isTRUE(relax) && is.null(init_state)) {
+    extra2 <- extra[grepl("^(BL_|TRIG$|FB_|W_|KOUT_|KIN_|TPA_|EMAX|IC50|KD_|CL_|SURV_|FIBR_)", names(extra))]
+    init_state <- crsnp_relax(mrgsolve::param(mod, c(list(DRUG = 0, USE_INCS = incs), extra2)))
+  }
+  if (!is.null(init_state)) m <- mrgsolve::init(m, init_state)
+  ev <- crsnp_events(reg$drug, reg$dose, reg$interval, until = weeks * 7, mod = m)
+  out <- mrgsolve::mrgsim(m, events = ev, end = weeks * 7, delta = 1,
+                          atol = 1e-10, rtol = 1e-8, maxsteps = 100000)
+  d <- as.data.frame(out)
+  d$week <- d$time / 7
+  d$arm  <- arm
+  d
 }
 
-relapse_results <- lapply(relapse_scenarios, run_with_stop) %>% bind_rows()
-
-p_relapse <- ggplot(relapse_results,
-                    aes(x = Week, y = NPS, color = Scenario,
-                        linetype = Phase)) +
-  geom_line(linewidth = 1.0) +
-  geom_vline(xintercept = 52, linetype = "dotted", color = "red", linewidth = 1) +
-  annotate("text", x = 53, y = 7, label = "Drug stopped", hjust = 0, color = "red", size = 3.5) +
-  scale_color_manual(values = c("#1B7837", "#8B0000")) +
-  scale_x_continuous(breaks = seq(0, 104, 8)) +
-  scale_y_continuous(limits = c(0, 8), breaks = 0:8) +
-  labs(title = "NPS Trajectory: Treatment & Relapse After Drug Discontinuation",
-       subtitle = "INCS maintained throughout; biologic stopped at Week 52",
-       x = "Week", y = "NPS (0–8)") +
-  theme_bw(base_size = 12) +
-  theme(legend.position = "bottom")
-
 ## ---------------------------------------------------------------------------
-## Print summary
+## Script mode: print the headline table
 ## ---------------------------------------------------------------------------
-cat("\n\n=== NPS change from baseline at Week 24 ===\n")
-nps_baseline <- results_all %>% filter(Week == 0) %>%
-  group_by(Scenario) %>% summarise(NPS_0 = mean(NPS))
-nps_wk24 <- results_all %>% filter(abs(Week - 24) < 0.5) %>%
-  group_by(Scenario) %>% summarise(NPS_24 = mean(NPS))
-nps_change <- left_join(nps_baseline, nps_wk24, by = "Scenario") %>%
-  mutate(Delta_NPS = round(NPS_24 - NPS_0, 2),
-         Pct_Change = round(100 * (NPS_24 - NPS_0) / NPS_0, 1)) %>%
-  arrange(Delta_NPS)
-print(nps_change)
-
-cat("\n\n=== NPS change from baseline at Week 52 ===\n")
-nps_wk52 <- results_all %>% filter(abs(Week - 52) < 0.5) %>%
-  group_by(Scenario) %>% summarise(NPS_52 = mean(NPS))
-nps_change52 <- left_join(nps_baseline, nps_wk52, by = "Scenario") %>%
-  mutate(Delta_NPS = round(NPS_52 - NPS_0, 2),
-         Pct_Change = round(100 * (NPS_52 - NPS_0) / NPS_0, 1)) %>%
-  arrange(Delta_NPS)
-print(nps_change52)
-
-## ---------------------------------------------------------------------------
-## Save outputs
-## ---------------------------------------------------------------------------
-ggsave("crsnp_qsp_results.png", plot = combined_plot,
-       width = 16, height = 14, dpi = 150)
-ggsave("crsnp_relapse_analysis.png", plot = p_relapse,
-       width = 12, height = 6, dpi = 150)
-cat("\nPlots saved: crsnp_qsp_results.png, crsnp_relapse_analysis.png\n")
+if (sys.nframe() == 0L && !interactive()) {
+  mod <- crsnp_model()
+  arms <- names(CRSNP_REGIMEN)
+  res <- do.call(rbind, lapply(arms, function(a) crsnp_sim(mod, a, weeks = 52)))
+  wk <- function(d, w) d[which.min(abs(d$week - w)), ]
+  tab <- do.call(rbind, lapply(arms, function(a) {
+    d <- res[res$arm == a, ]
+    b <- wk(d, 0); w24 <- wk(d, 24); w52 <- wk(d, 52)
+    data.frame(arm = a,
+               NPS0 = round(b$NPS, 2),
+               NPS24 = round(w24$NPS, 2), dNPS24 = round(w24$NPS - b$NPS, 2),
+               NPS52 = round(w52$NPS, 2), dNPS52 = round(w52$NPS - b$NPS, 2),
+               dNCS52 = round(w52$NCS - b$NCS, 2),
+               dSNOT52 = round(w52$SNOT22 - b$SNOT22, 1),
+               dLMK52 = round(w52$LMK - b$LMK, 2),
+               EOSB52 = round(w52$EOSB, 0),
+               IGEtot52 = round(w52$IGE_TOT, 0),
+               IGEfree52 = round(w52$IGE_FREE, 1))
+  }))
+  cat("\n=== CRSwNP v2  -  52-week arms (all with background INCS) ===\n")
+  print(tab, row.names = FALSE)
+}

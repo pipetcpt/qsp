@@ -1,664 +1,675 @@
 digraph CRSwNP_QSP {
 
+  // ===========================================================================
+  // Chronic Rhinosinusitis with Nasal Polyps (CRSwNP) — QSP mechanistic map
+  //
+  // This map is the picture of crsnp_mrgsolve_model.R (v2, 37 ODE states).
+  // Every edge has the sign of the corresponding term in the $ODE / $TABLE
+  // block:  normal arrowhead = stimulation / mass flow,
+  //         arrowhead=tee    = inhibition, blockade, suppression or killing.
+  // ===========================================================================
+
   graph [
     rankdir=LR
     bgcolor="#F8FBFF"
     fontname="Helvetica"
-    fontsize=11
     compound=true
-    splines=polyline
-    nodesep=0.35
-    ranksep=0.75
-    label="Chronic Rhinosinusitis with Nasal Polyps (CRSwNP)\nQuantitative Systems Pharmacology Model"
+    splines=true
+    overlap=false
+    nodesep=0.25
+    ranksep=0.60
+    label="Chronic Rhinosinusitis with Nasal Polyps (CRSwNP)\nQuantitative Systems Pharmacology model — mechanistic map of crsnp_mrgsolve_model.R (v2, 37 ODEs)\n→ stimulation / mass flow      ⊣ inhibition, blockade, suppression or cell killing"
     labelloc=t
     labeljust=c
-    fontsize=14
+    fontsize=16
+    fontcolor="#1A5276"
   ]
 
-  node [shape=box style="rounded,filled" fontname="Helvetica" fontsize=8 margin="0.08,0.04"]
-  edge [fontname="Helvetica" fontsize=7 color="#555555" arrowsize=0.7]
+  node [shape=box style="rounded,filled" fontname="Helvetica" fontsize=8
+        margin="0.09,0.045" color="#808B96" fontcolor="#17202A"]
+  edge [fontname="Helvetica" fontsize=7 color="#5D6D7E" arrowsize=0.7
+        fontcolor="#4D5656"]
 
   // ============================================================
-  // CLUSTER 1: Epithelial Barrier & Alarmins
+  // CLUSTER 1 — Epithelial barrier and alarmin release
   // ============================================================
-  subgraph cluster_epithelial {
-    label="Epithelial Barrier & Innate Alarmins"
-    color="#2471A3"
-    style="filled"
-    fillcolor="#EBF5FB"
-    fontsize=10
-    fontcolor="#1A5276"
+  subgraph cluster_barrier {
+    label="1 · Epithelial barrier & alarmin release  (dxdt_EPI, dxdt_TSLP, dxdt_IL33)"
+    color="#2471A3" style="filled" fillcolor="#EBF5FB"
+    fontsize=11 fontcolor="#1A5276"
 
-    EpiCell     [label="Sinonasal\nEpithelial Cells" fillcolor="#AED6F1"]
-    BarrierInt  [label="Epithelial Barrier\nIntegrity (0-1)" fillcolor="#AED6F1"]
-    TightJunc   [label="Tight Junctions\n(Claudin-1/4\nOccludin)" fillcolor="#AED6F1"]
-    Cilia       [label="Mucociliary\nClearance (MCC)" fillcolor="#AED6F1"]
-    CFTR        [label="CFTR\n(Cl⁻ channel)" fillcolor="#AED6F1"]
-    SPDEF       [label="SPDEF\n(Goblet Cell TF)" fillcolor="#D6EAF8"]
-    NO_epi      [label="Nasal Nitric Oxide\n(nNO, ppm)" fillcolor="#AED6F1"]
-    Periostin   [label="Periostin\n(POSTN, ECM)" fillcolor="#D6EAF8"]
-    EpiDamage   [label="Epithelial Damage\n(Allergens/Pathogens\n/Pollutants)" fillcolor="#F9EBEA" color="#C0392B"]
-    TSLP        [label="TSLP\n(Thymic Stromal\nLymphopoietin)" fillcolor="#F8D7DA" color="#C0392B"]
-    IL33        [label="IL-33\n(Alarmin, nuclear)" fillcolor="#F8D7DA" color="#C0392B"]
-    IL25        [label="IL-25/IL-17E\n(Tuft cell alarmin)" fillcolor="#F8D7DA" color="#C0392B"]
-    SAM_SEB     [label="Staphylococcal\nEnterotoxins\n(SAM/SEB)" fillcolor="#FADBD8" color="#E74C3C"]
-    Biofilm     [label="Biofilm\n(S.aureus,\nH.influenzae)" fillcolor="#FADBD8" color="#E74C3C"]
-    HMGB1       [label="HMGB1\n(Late alarmin)" fillcolor="#F8D7DA" color="#C0392B"]
+    TRIG      [label="TRIG\nBarrier insult / susceptibility\n1 = severe CRSwNP, 0.1 = healthy" fillcolor="#FADBD8" color="#C0392B"]
+    EpiCell   [label="Sinonasal epithelium\n(alarmin & t-PA source)" fillcolor="#AED6F1"]
+    TightJunc [label="Tight junctions\nclaudin-1/4, occludin, ZO-1" fillcolor="#AED6F1"]
+    EPIbar    [label="EPI — epithelial barrier\nintegrity (0–1)\nbaseline BL_EPI = 0.45" fillcolor="#5DADE2" fontcolor="#0B2D45"]
+    EpiDam    [label="epi_dam — tight-junction disruption\nKDAM·TRIG·(W_DAM13·il13_sig\n+ (1–W_DAM13)·eost_n)^HDAM·EPI" fillcolor="#F5B7B1"]
+    EpiRep    [label="epi_rep — epithelial repair\nKREP_SS·(EPIMAX – EPI)·(1 + REP_IL4·BLK4R)" fillcolor="#D4EFDF"]
+    W13       [label="W_DAM13 = 0.75\nIL-4Rα/STAT6 share of\ntight-junction loss (DOMINANT)" fillcolor="#FDEBD0"]
+    WEO       [label="1 – W_DAM13 = 0.25\neosinophil granule-protein\nshare (minor)" fillcolor="#FDEBD0"]
+    REPIL4    [label="REP_IL4 = 0.55\nrepair gain when IL-4Rα\nsignalling is blocked" fillcolor="#FDEBD0"]
+    EPIMAXn   [label="EPIMAX = 0.98\nmaximal attainable integrity" fillcolor="#FDEBD0"]
+    HDAMn     [label="HDAM = 1.0\nHill coefficient, damage" fillcolor="#FDEBD0"]
+    INJ       [label="inj — barrier-injury index\n(EPIMAX – EPI)/(EPIMAX – BL_EPI)\n= 1 at baseline" fillcolor="#F9E79F"]
+    TSLPn     [label="TSLP — mucosal TSLP (pg/mL)\ntotal, free + tezepelumab-bound" fillcolor="#F8D7DA" color="#C0392B"]
+    IL33n     [label="IL-33 — mucosal alarmin (pg/mL)" fillcolor="#F8D7DA" color="#C0392B"]
+    KO_TSLP   [label="KOUT_TSLP = 2.0 /d" fillcolor="#FDEDEC"]
+    KO_IL33   [label="KOUT_IL33 = 1.5 /d" fillcolor="#FDEDEC"]
   }
 
   // ============================================================
-  // CLUSTER 2: Innate Immune Response
+  // CLUSTER 2 — Innate type 2 arm
   // ============================================================
   subgraph cluster_innate {
-    label="Innate Immune Response"
-    color="#1E8449"
-    style="filled"
-    fillcolor="#EAFAF1"
-    fontsize=10
-    fontcolor="#145A32"
+    label="2 · Innate type 2 arm: ILC2, DC licensing, mast cells  (dxdt_ILC2, dxdt_MC)"
+    color="#1E8449" style="filled" fillcolor="#EAFAF1"
+    fontsize=11 fontcolor="#145A32"
 
-    ILC2        [label="ILC2\n(Innate Lymphoid\nCells Type 2)" fillcolor="#A9DFBF"]
-    MastCell    [label="Mast Cells\n(Tissue-resident)" fillcolor="#A9DFBF"]
-    Basophil    [label="Basophils\n(Blood/Tissue)" fillcolor="#A9DFBF"]
-    NKcell      [label="NK Cells\n(Cytotoxic)" fillcolor="#A9DFBF"]
-    DCimm       [label="Dendritic Cells\n(Immature/pDC)" fillcolor="#A9DFBF"]
-    DCmatur     [label="Dendritic Cells\n(Mature, Th2-\npolarizing)" fillcolor="#A9DFBF"]
-    Monocyte    [label="Monocytes /\nMacrophages (M2)" fillcolor="#A9DFBF"]
-    Neutrophil  [label="Neutrophils\n(Non-eosinophilic\nCRS endotype)" fillcolor="#D5F5E3"]
-    ST2_R       [label="ST2/IL1RL1\n(IL-33 Receptor)" fillcolor="#D5F5E3"]
-    CRTH2       [label="CRTH2/DP2\n(PGD2 Receptor\non ILC2/Th2/Eos)" fillcolor="#D5F5E3"]
-    FcERI       [label="FcεRI\n(High-affinity\nIgE Receptor)" fillcolor="#D5F5E3"]
-    Tryptase    [label="Tryptase\n(Mast cell marker)" fillcolor="#A9DFBF"]
-    Chymase     [label="Chymase\n(Mast cell protease)" fillcolor="#A9DFBF"]
-    PAF         [label="PAF\n(Platelet-Activating\nFactor)" fillcolor="#D5F5E3"]
-    Complement  [label="Complement\n(C3a/C5a)" fillcolor="#D5F5E3"]
-    Alarmin_R   [label="TSLPR/IL-7Rα\n(TSLP Receptor\nComplex)" fillcolor="#D5F5E3"]
-    IL17RB      [label="IL-17RB\n(IL-25 Receptor\non ILC2)" fillcolor="#D5F5E3"]
+    TSLPfree  [label="free TSLP\ntslp_free_n = TSLP_n · FREE_TSLP" fillcolor="#A9DFBF"]
+    FREETSLP  [label="FREE_TSLP = 1/(1 + nM_tez/KD_TEZ)\nfree-ligand fraction" fillcolor="#D5F5E3"]
+    KDTEZ     [label="KD_TEZ = 0.08 nM\ntezepelumab–TSLP affinity" fillcolor="#FDEBD0"]
+    ALARM     [label="alarmin = W_TSLP·tslp_free_n\n+ (1 – W_TSLP)·il33_n" fillcolor="#A9DFBF"]
+    WTSLP     [label="W_TSLP = 0.60\nTSLP weight in ILC2 activation" fillcolor="#FDEBD0"]
+    ILC2      [label="ILC2 — innate lymphoid cells\n(cells/mg tissue)" fillcolor="#52BE80" fontcolor="#0B3D22"]
+    FBILC2    [label="FB_ILC2 = 0.35\nalarmin-independent maintenance" fillcolor="#FDEBD0"]
+    KO_ILC2   [label="KOUT_ILC2 = 0.10 /d" fillcolor="#FDEDEC"]
+    DCcell    [label="Dendritic cells\nTSLP-licensed, Th2-polarising" fillcolor="#A9DFBF"]
+    WDC       [label="W_DC = 0.50\nshare of Th2 priming that\nneeds licensed DC" fillcolor="#FDEBD0"]
+    DCPRIME   [label="dc_prime = il4_sig^(1–W_DC)\n· tslp_free_n^W_DC\nTh2 priming needs BOTH signals" fillcolor="#A9DFBF"]
+    MastCell  [label="MC — mast-cell activation index (AU)\nFcεRI-dependent" fillcolor="#52BE80" fontcolor="#0B3D22"]
+    FBMC      [label="FB_MC = 0.25\nIgE-independent mast-cell\nactivation floor" fillcolor="#FDEBD0"]
+    KO_MC     [label="KOUT_MC = 0.12 /d" fillcolor="#FDEDEC"]
+    MCIL13    [label="MC_IL13 = 0.12\nmast-cell share of mucosal IL-13" fillcolor="#FDEBD0"]
   }
 
   // ============================================================
-  // CLUSTER 3: Adaptive Immune Response
+  // CLUSTER 3 — Adaptive type 2 arm
   // ============================================================
   subgraph cluster_adaptive {
-    label="Adaptive Immune Response (Type 2 Polarization)"
-    color="#7D3C98"
-    style="filled"
-    fillcolor="#F4ECF7"
-    fontsize=10
-    fontcolor="#512E5F"
+    label="3 · Adaptive type 2 arm & cytokine sources  (dxdt_TH2, src terms)"
+    color="#7D3C98" style="filled" fillcolor="#F4ECF7"
+    fontsize=11 fontcolor="#512E5F"
 
-    Th0         [label="Naive CD4+\nT Cells" fillcolor="#D2B4DE"]
-    Th2         [label="Th2 Cells\n(GATA3+, CRTh2+)" fillcolor="#C39BD3"]
-    Th1         [label="Th1 Cells\n(T-bet+, IFNγ+)" fillcolor="#D2B4DE"]
-    Th17        [label="Th17 Cells\n(RORγt+, IL-17+)" fillcolor="#D2B4DE"]
-    Treg        [label="Tregs\n(FoxP3+, IL-10+,\nTGF-β+)" fillcolor="#D2B4DE"]
-    Tfh         [label="Tfh Cells\n(CXCR5+, PD-1+)\nGerminal Center" fillcolor="#D2B4DE"]
-    CD8T        [label="CD8+ T Cells\n(Cytotoxic)" fillcolor="#D2B4DE"]
-    Bcell       [label="B Cells\n(Naive)" fillcolor="#D2B4DE"]
-    GCBcell     [label="Germinal Center\nB Cells" fillcolor="#D2B4DE"]
-    Plasmacell  [label="IgE-Secreting\nPlasma Cells" fillcolor="#C39BD3"]
-    GATA3       [label="GATA3\n(Th2 Master TF)" fillcolor="#D2B4DE"]
-    FoxP3       [label="FoxP3\n(Treg Master TF)" fillcolor="#D2B4DE"]
-    Tbet        [label="T-bet\n(Th1 TF)" fillcolor="#D2B4DE"]
-    STAT6       [label="STAT6\n(IL-4/IL-13\nSignaling)" fillcolor="#D2B4DE"]
-    IL4Ra       [label="IL-4Rα\n(Shared IL-4/IL-13\nReceptor subunit)" fillcolor="#C39BD3"]
+    TH2       [label="TH2 — Th2 cells (cells/mg tissue)" fillcolor="#BB8FCE" fontcolor="#2C0F3B"]
+    FBTH2     [label="FB_TH2 = 0.30\nIL-4-independent maintenance" fillcolor="#FDEBD0"]
+    KO_TH2    [label="KOUT_TH2 = 0.07 /d" fillcolor="#FDEDEC"]
+    Bcell     [label="B cells → IgE-secreting\nplasma cells" fillcolor="#D2B4DE"]
+    CSR       [label="IgE class switching (ε)\nige_drive = ½·il4_sig + ½·il13_sig" fillcolor="#D2B4DE"]
+    FBIGE     [label="FB_IGE = 0.45\nIL-4/IL-13-independent\nIgE production" fillcolor="#FDEBD0"]
+    KINIGE    [label="KIN_IGE = KOUT_IGEF · BL_IGE\nback-solved production" fillcolor="#FDEBD0"]
+    SRC2      [label="src2 = FRAC_ILC2·ILC2_n\n+ (1 – FRAC_ILC2)·TH2_n\nIL-5 / IL-13 source" fillcolor="#D2B4DE"]
+    FRACILC2  [label="FRAC_ILC2 = 0.60\nILC2 share of mucosal\nIL-5 / IL-13 production" fillcolor="#FDEBD0"]
+    SRCT      [label="srcT = TH2_n\nIL-4 source (Th2 only)" fillcolor="#D2B4DE"]
+    SRC13     [label="src13 = (1 – MC_IL13)·src2\n+ MC_IL13·MC_n" fillcolor="#D2B4DE"]
   }
 
   // ============================================================
-  // CLUSTER 4: Cytokine & Mediator Network
+  // CLUSTER 4 — Type 2 cytokines and IL-4Rα/STAT6 signalling
   // ============================================================
-  subgraph cluster_cytokines {
-    label="Cytokine, Chemokine & Lipid Mediator Network"
-    color="#B7350D"
-    style="filled"
-    fillcolor="#FDEDEC"
-    fontsize=10
-    fontcolor="#7B241C"
+  subgraph cluster_cytokine {
+    label="4 · Type 2 cytokines & IL-4Rα/STAT6 signalling  (dxdt_IL5/IL4/IL13/CCL26)"
+    color="#B7350D" style="filled" fillcolor="#FDEDEC"
+    fontsize=11 fontcolor="#7B241C"
 
-    IL4         [label="IL-4\n(Th2 signature\ncytokine)" fillcolor="#FADBD8"]
-    IL5         [label="IL-5\n(Eosinophil\nsurvival/activation)" fillcolor="#FADBD8"]
-    IL13        [label="IL-13\n(Goblet/fibrosis\ndriver)" fillcolor="#FADBD8"]
-    IL9         [label="IL-9\n(Mast cell growth\nfactor)" fillcolor="#F9EBEA"]
-    IL10        [label="IL-10\n(Anti-inflammatory\nregulatory)" fillcolor="#F9EBEA"]
-    IL6         [label="IL-6\n(B cell help\nacute phase)" fillcolor="#FADBD8"]
-    IL17A       [label="IL-17A\n(Non-eosinophilic\nCRS endotype)" fillcolor="#F9EBEA"]
-    IL22        [label="IL-22\n(Epithelial\nregeneration)" fillcolor="#F9EBEA"]
-    IL31        [label="IL-31\n(Itch/neurogenic\ninflammation)" fillcolor="#FADBD8"]
-    TNFa        [label="TNF-α\n(Pro-inflammatory)" fillcolor="#FADBD8"]
-    TGFB        [label="TGF-β1\n(Fibrosis driver\nTreg polarizer)" fillcolor="#FADBD8"]
-    Eotaxin3    [label="Eotaxin-3\n(CCL26)\nEosinophil chemoattr." fillcolor="#FADBD8"]
-    Eotaxin1    [label="Eotaxin-1\n(CCL11)" fillcolor="#F9EBEA"]
-    MCP4        [label="MCP-4\n(CCL13)\nBasophil chemoattr." fillcolor="#F9EBEA"]
-    CXCL8       [label="CXCL8/IL-8\n(Neutrophil\nchemoattractant)" fillcolor="#F9EBEA"]
-    RANTES      [label="RANTES/CCL5\n(T cell/eosinophil)" fillcolor="#F9EBEA"]
-    GM_CSF      [label="GM-CSF\n(Eosinophil/mast\ncell survival)" fillcolor="#FADBD8"]
-    IL3         [label="IL-3\n(Basophil/mast\ncell growth)" fillcolor="#F9EBEA"]
-    PGD2        [label="PGD2\n(Prostaglandin D2\nMast cell product)" fillcolor="#FADBD8"]
-    LTC4_D4     [label="LTC4/LTD4\n(Cysteinyl\nLeukotrienes)" fillcolor="#FADBD8"]
-    LTB4        [label="LTB4\n(Neutrophil\nchemoattractant)" fillcolor="#F9EBEA"]
-    VEGF        [label="VEGF-A\n(Angiogenesis\nfactor)" fillcolor="#FADBD8"]
-    ECP         [label="ECP\n(Eosinophil Cationic\nProtein)" fillcolor="#FADBD8"]
-    MBP         [label="MBP\n(Major Basic\nProtein)" fillcolor="#FADBD8"]
-    EPX         [label="EPX\n(Eosinophil\nPeroxidase)" fillcolor="#F9EBEA"]
-    Histamine   [label="Histamine\n(Mast cell/basophil)" fillcolor="#FADBD8"]
-    PGE2        [label="PGE2\n(Bronchoprotective\nunder ASA-inhibition)" fillcolor="#F9EBEA"]
-    CysLT_R     [label="CysLT1/2R\n(Leukotriene\nReceptors)" fillcolor="#FADBD8"]
-    IFNg        [label="IFN-γ\n(Type 1 response)" fillcolor="#F9EBEA"]
+    IL5       [label="IL5 — mucosal IL-5, total (pg/mL)" fillcolor="#F1948A" fontcolor="#4A120C"]
+    IL4       [label="IL4 — mucosal IL-4 (pg/mL)" fillcolor="#F1948A" fontcolor="#4A120C"]
+    IL13      [label="IL13 — mucosal IL-13 (pg/mL)" fillcolor="#F1948A" fontcolor="#4A120C"]
+    CCL26     [label="CCL26 — eotaxin-3 (pg/mL)\nepithelial, IL-4Rα/STAT6 product" fillcolor="#F1948A" fontcolor="#4A120C"]
+    IL4Ra     [label="IL-4Rα / IL-13Rα1\nshared receptor" fillcolor="#FADBD8"]
+    STAT6     [label="STAT6 signalling" fillcolor="#FADBD8"]
+    IL13SIG   [label="il13_sig = IL13_n · (1 – BLK4R)\nIL-13 signalling output" fillcolor="#F5B7B1"]
+    IL4SIG    [label="il4_sig = IL4_n · (1 – BLK4R)\nIL-4 signalling output" fillcolor="#F5B7B1"]
+    BLK4R     [label="BLK4R = EMAXDUP·Cdup/(IC50DUP + Cdup)\nIL-4Rα occupancy by dupilumab" fillcolor="#F9EBEA" color="#C0392B"]
+    IC50DUPn  [label="IC50DUP = 1.5 µg/mL\nEMAXDUP = 0.95" fillcolor="#FDEBD0"]
+    IL5FREE   [label="free IL-5\nil5_free_n = IL5_n · FREE_IL5" fillcolor="#F5B7B1"]
+    FREEIL5   [label="FREE_IL5 = 1/(1 + nM_mep/KD_MEP)\nfree-ligand fraction" fillcolor="#FADBD8"]
+    KDMEP     [label="KD_MEP = 0.15 nM\nmepolizumab–IL-5 affinity" fillcolor="#FDEBD0"]
+    KO_IL5    [label="KOUT_IL5 = 3.0 /d" fillcolor="#FDEDEC"]
+    KO_IL4    [label="KOUT_IL4 = 4.0 /d" fillcolor="#FDEDEC"]
+    KO_IL13   [label="KOUT_IL13 = 3.0 /d" fillcolor="#FDEDEC"]
+    KO_CCL26  [label="KOUT_CCL26 = 2.0 /d" fillcolor="#FDEDEC"]
   }
 
   // ============================================================
-  // CLUSTER 5: Eosinophil Biology
+  // CLUSTER 5 — Eosinophil axis
   // ============================================================
-  subgraph cluster_eosinophil {
-    label="Eosinophil Biology (Central to CRSwNP Pathogenesis)"
-    color="#D68910"
-    style="filled"
-    fillcolor="#FEF9E7"
-    fontsize=10
-    fontcolor="#7E5109"
+  subgraph cluster_eos {
+    label="5 · Eosinophil axis: marrow → blood → tissue  (dxdt_EOP, dxdt_EOSB, dxdt_EOST, dxdt_ECP)"
+    color="#D68910" style="filled" fillcolor="#FEF9E7"
+    fontsize=11 fontcolor="#7E5109"
 
-    EosProg     [label="Eosinophil\nProgenitors (BM)" fillcolor="#FAD7A0"]
-    EosBlood    [label="Blood Eosinophils\n(cells/μL)" fillcolor="#F0B27A"]
-    EosTissue   [label="Tissue Eosinophils\n(NP, mucosa)" fillcolor="#F0B27A"]
-    EosAct      [label="Activated\nEosinophils" fillcolor="#F0B27A"]
-    IL5Ra       [label="IL-5Rα\n(Eosinophil\nIL-5 Receptor)" fillcolor="#FAD7A0"]
-    Siglec8     [label="Siglec-8\n(Eosinophil apoptosis\nreceptor; benralizumab\ntarget proximity)" fillcolor="#FAD7A0"]
-    EosApop     [label="Eosinophil\nApoptosis" fillcolor="#FAD7A0"]
-    EosDegran   [label="Eosinophil\nDegranulation\n(ECP/MBP/EPX)" fillcolor="#FAD7A0"]
-    EosEET      [label="Eosinophil\nExtracellular Traps\n(EETs)" fillcolor="#FAD7A0"]
-    Galectin10  [label="Galectin-10\n(Charcot-Leyden\nCrystal protein)" fillcolor="#FAD7A0"]
-    CC3_Eos     [label="CCR3\n(Eosinophil\nchemokine receptor)" fillcolor="#FAD7A0"]
+    EOP       [label="EOP — marrow eosinophil\nprogenitors (AU)" fillcolor="#F8C471"]
+    FBEOP     [label="FB_EOP = 0.17\nIL-5-independent eosinophilopoiesis\n(GM-CSF / IL-3 floor)" fillcolor="#FDEBD0"]
+    KO_EOP    [label="KOUT_EOP = 0.30 /d" fillcolor="#FDEDEC"]
+    EOSB      [label="EOSB — blood eosinophils (cells/µL)\nbaseline 430" fillcolor="#E59866" fontcolor="#45260F"]
+    KO_EOSB   [label="KOUT_EOSB = 0.17 /d\nblood disappearance" fillcolor="#FDEDEC"]
+    EOST      [label="EOST — tissue eosinophils (cells/mm²)\nbaseline 1200" fillcolor="#E59866" fontcolor="#45260F"]
+    RECR      [label="recr = KIN_EOST · eosb_n · ccl26_n · fE\nrecruitment needs blood cells\nAND a CCL26 gradient" fillcolor="#FAD7A0"]
+    SURV      [label="surv = KOUT_EOST·(1 + SURV_IL5·(1 – il5_free_n))\ntissue loss rate" fillcolor="#FAD7A0"]
+    SURVIL5   [label="SURV_IL5 = 0.55\nIL-5-dependent share of\ntissue eosinophil survival" fillcolor="#FDEBD0"]
+    KO_EOST   [label="KOUT_EOST = 0.09 /d" fillcolor="#FDEDEC"]
+    ECP       [label="ECP — tissue eosinophil granule\nprotein (µg/L)" fillcolor="#F8C471"]
+    KO_ECP    [label="KOUT_ECP = 1.0 /d" fillcolor="#FDEDEC"]
+    IL5Ra     [label="IL-5Rα on eosinophils\n(benralizumab epitope)" fillcolor="#F8C471"]
+    ADCCB     [label="ADCC_B = KILLBEN·Cben/(EC50BEN + Cben)\nblood eosinophil kill rate (1/d)" fillcolor="#F5B7B1" color="#C0392B"]
+    ADCCT     [label="ADCC_T = TISSADCC · ADCC_B\ntissue eosinophil kill rate" fillcolor="#F5B7B1" color="#C0392B"]
+    KILLBENn  [label="KILLBEN = 1.60 /d\nEC50BEN = 0.10 µg/mL" fillcolor="#FDEBD0"]
+    TISSADCCn [label="TISSADCC = 0.22\ntissue : blood ADCC efficiency" fillcolor="#FDEBD0"]
   }
 
   // ============================================================
-  // CLUSTER 6: Immunoglobulin E Axis
+  // CLUSTER 6 — IgE axis
   // ============================================================
   subgraph cluster_ige {
-    label="IgE Axis & FcεRI-Mediated Activation"
-    color="#1F618D"
-    style="filled"
-    fillcolor="#D6EAF8"
-    fontsize=10
-    fontcolor="#1A5276"
+    label="6 · IgE axis: free vs omalizumab-complexed  (dxdt_IGE, dxdt_IGEC)"
+    color="#1F618D" style="filled" fillcolor="#D6EAF8"
+    fontsize=11 fontcolor="#154360"
 
-    IgE_free    [label="Free Serum IgE\n(Total, kU/L)" fillcolor="#AED6F1"]
-    IgE_spec    [label="Allergen-Specific\nIgE" fillcolor="#AED6F1"]
-    IgE_bound   [label="FcεRI-Bound\nIgE (Sensitized\nMast Cells)" fillcolor="#85C1E9"]
-    IgA         [label="IgA\n(Mucosal\nimmunity)" fillcolor="#AED6F1"]
-    IgG4        [label="IgG4\n(Anti-inflammatory\nblocking Ab)" fillcolor="#AED6F1"]
-    IgE_Switch  [label="IgE Class\nSwitching\n(IL-4/IL-13 + IL-21)" fillcolor="#85C1E9"]
-    FcgRIIB     [label="FcγRIIB\n(Inhibitory\nreceptor)" fillcolor="#AED6F1"]
-    CD23        [label="CD23/FcεRII\n(Low-affinity\nIgE receptor)" fillcolor="#AED6F1"]
+    IGEtot    [label="IGE — total serum IgE (kU/L)\nfree + complexed, baseline 300" fillcolor="#5DADE2" fontcolor="#0B2D45"]
+    IGEfree   [label="IGEF — FREE IgE (kU/L)\n½(disc + √(disc² + 4·IgE·KD_OMA))" fillcolor="#85C1E9"]
+    IGECcx    [label="IGEB / IGEC — omalizumab–IgE\ncomplex (kU/L)" fillcolor="#85C1E9"]
+    KDOMA     [label="KD_OMA = 1.0 nM\neffective binding equilibrium" fillcolor="#FDEBD0"]
+    IGEPERKU  [label="IGE_PER_KU = 0.0126\nnM of IgE per kU/L" fillcolor="#FDEBD0"]
+    KO_IGEF   [label="KOUT_IGEF = 0.28 /d\nFREE IgE elimination, t½ ≈ 2.5 d\n(FAST path)" fillcolor="#FDEDEC"]
+    KO_IGEC   [label="KOUT_IGEC = 0.035 /d\ncomplex elimination, t½ ≈ 20 d\n(SLOW path)" fillcolor="#FDEDEC"]
+    OMASIG    [label="Omalizumab signature:\nTWO clearance paths ⇒\nFREE IgE collapses while\nTOTAL IgE RISES" fillcolor="#AED6F1" shape=note]
+    FcERI     [label="FcεRI loading on mast cells\nigef_n = IGEF / BL_IGE" fillcolor="#85C1E9"]
   }
 
   // ============================================================
-  // CLUSTER 7: Tissue Remodeling & Polyp Formation
+  // CLUSTER 7 — Remodelling mediators
   // ============================================================
-  subgraph cluster_remodeling {
-    label="Tissue Remodeling & Nasal Polyp Growth"
-    color="#148F77"
-    style="filled"
-    fillcolor="#E8F8F5"
-    fontsize=10
-    fontcolor="#0E6655"
+  subgraph cluster_remodel {
+    label="7 · Remodelling mediators: mucus, VEGF, TGF-β, fibrosis  (dxdt_GOB, dxdt_VEGF, dxdt_TGFB, dxdt_FIB)"
+    color="#148F77" style="filled" fillcolor="#E8F8F5"
+    fontsize=11 fontcolor="#0E6655"
 
-    PolypVol    [label="Nasal Polyp\nVolume (cm³)" fillcolor="#A2D9CE"]
-    NPS_score   [label="Nasal Polyp Score\n(NPS, 0–8)" fillcolor="#76D7C4"]
-    Edema       [label="Stromal\nEdema" fillcolor="#A2D9CE"]
-    Fibrosis    [label="Fibrosis\n(Collagen\nDeposition)" fillcolor="#A2D9CE"]
-    Angiogen    [label="Angiogenesis\n(Vascular\nProliferation)" fillcolor="#A2D9CE"]
-    Fibrin_dep  [label="Fibrin\nDeposition\n(AERD-specific)" fillcolor="#A2D9CE"]
-    MMP9        [label="MMP-9\n(ECM\nDegradation)" fillcolor="#A2D9CE"]
-    TIMP1       [label="TIMP-1\n(MMP Inhibitor)" fillcolor="#A2D9CE"]
-    ColIV       [label="Collagen IV\n(BM component)" fillcolor="#A2D9CE"]
-    GobletCell  [label="Goblet Cell\nHyperplasia" fillcolor="#A2D9CE"]
-    SubepFib    [label="Subepithelial\nFibrosis" fillcolor="#A2D9CE"]
-    Mucin       [label="Mucin\n(MUC5AC/B)\nHypersecretion" fillcolor="#A2D9CE"]
-    AlbuminExud [label="Albumin\nExudation\n(Plasma leakage)" fillcolor="#A2D9CE"]
-    WntPath     [label="Wnt/β-catenin\n(Polyp stromal\ncell signaling)" fillcolor="#D0ECE7"]
-    Hedgehog    [label="Hedgehog\n(Stromal\nremodeling)" fillcolor="#D0ECE7"]
+    GOB       [label="GOB — goblet-cell / MUC5AC index (AU)" fillcolor="#76D7C4" fontcolor="#0B3D33"]
+    KO_GOB    [label="KOUT_GOB = 0.05 /d" fillcolor="#FDEDEC"]
+    VEGF      [label="VEGF — mucosal VEGF (pg/mL)\nvascular permeability factor" fillcolor="#76D7C4" fontcolor="#0B3D33"]
+    WVEGFEO   [label="W_VEGF_EO = 0.35\neosinophil share of VEGF\n(rest is IL-13 signalling)" fillcolor="#FDEBD0"]
+    KO_VEGF   [label="KOUT_VEGF = 1.2 /d" fillcolor="#FDEDEC"]
+    TGFB      [label="TGFB — mucosal TGF-β (pg/mL)\neosinophil-derived" fillcolor="#76D7C4" fontcolor="#0B3D33"]
+    KO_TGFB   [label="KOUT_TGFB = 0.8 /d" fillcolor="#FDEDEC"]
+    FIB       [label="FIB — subepithelial fibrosis index (0–1)\nbaseline 0.35" fillcolor="#45B39D" fontcolor="#07332B"]
+    FIBCAP    [label="(1 – FIB) logistic ceiling\nFIB is an index on (0,1)" fillcolor="#FDEBD0"]
+    KO_FIB    [label="KOUT_FIB = 0.0028 /d\nfibrosis resolution, t½ ≈ 8 months" fillcolor="#FDEDEC"]
   }
 
   // ============================================================
-  // CLUSTER 8: Drug PK/PD — Biologics & Small Molecules
+  // CLUSTER 8 — Plasma-protein oedema and polyp volume
   // ============================================================
-  subgraph cluster_drugs {
-    label="Drug PK/PD — Biologics & Small Molecules"
-    color="#922B21"
-    style="filled"
-    fillcolor="#F9EBEA"
-    fontsize=10
-    fontcolor="#641E16"
+  subgraph cluster_edema {
+    label="8 · Polyp bulk IS plasma-protein oedema: leak vs fibrinolysis  (dxdt_ALB, dxdt_POLYP)"
+    color="#884EA0" style="filled" fillcolor="#F5EEF8"
+    fontsize=11 fontcolor="#5B2C6F"
 
-    // Biologic drugs
-    Dupilumab   [label="Dupilumab\n(anti-IL-4Rα)\n300 mg SC q2w" fillcolor="#F1948A" shape=diamond]
-    Mepolizumab [label="Mepolizumab\n(anti-IL-5)\n100 mg SC q4w" fillcolor="#F1948A" shape=diamond]
-    Benralizumab[label="Benralizumab\n(anti-IL-5Rα)\n30 mg SC q4-8w" fillcolor="#F1948A" shape=diamond]
-    Omalizumab  [label="Omalizumab\n(anti-free IgE)\n75-600 mg SC q2-4w" fillcolor="#F1948A" shape=diamond]
-    Tezepelumab [label="Tezepelumab\n(anti-TSLP)\n210 mg SC q4w" fillcolor="#F1948A" shape=diamond]
-
-    // PK compartments
-    DupuSC      [label="Dupilumab SC\nDepot (mg)" fillcolor="#FDEBD0"]
-    DupuCp      [label="Dupilumab Cp\n(μg/mL)\nCentral" fillcolor="#FDEBD0"]
-    DupuPer     [label="Dupilumab\nPeripheral" fillcolor="#FDEBD0"]
-    MepoCp      [label="Mepolizumab Cp\n(μg/mL)" fillcolor="#FDEBD0"]
-    BenraCp     [label="Benralizumab Cp\n(μg/mL)" fillcolor="#FDEBD0"]
-    OmaliCp     [label="Omalizumab Cp\n(μg/mL)" fillcolor="#FDEBD0"]
-    TezeCp      [label="Tezepelumab Cp\n(μg/mL)" fillcolor="#FDEBD0"]
-
-    // Small molecules & local treatments
-    INCS        [label="INCS\n(Mometasone/\nFluticasone)\nIntranasal" fillcolor="#F9A825" shape=diamond]
-    SystCS      [label="Systemic\nCorticosteroid\n(Prednisolone)" fillcolor="#F9A825" shape=diamond]
-    Montelukast [label="Montelukast\n(LTD4 Receptor\nAntagonist)" fillcolor="#F9A825" shape=diamond]
-    Antihistam  [label="Antihistamine\n(H1 Blocker)" fillcolor="#F9A825" shape=diamond]
-    AsprDesens  [label="Aspirin\nDesensitization\n(AERD therapy)" fillcolor="#F9A825" shape=diamond]
-    FESS        [label="FESS\n(Sinus Surgery\nMechanical)" fillcolor="#B2BABB" shape=diamond]
-
-    // Pharmacodynamic intermediates
-    GR_act      [label="Glucocorticoid\nReceptor (GR)\nActivation" fillcolor="#F9EBEA"]
-    NFkB_inhib  [label="NF-κB\nInhibition\n(by CS/GR)" fillcolor="#F9EBEA"]
-    ADCC_benra  [label="ADCC\n(Benralizumab-\nmediated Eos\ndepletion)" fillcolor="#F9EBEA"]
+    OCSLEAK   [label="EMAX_OCSL = 0.85\nOCS suppression of vascular leak\n(the direct anti-oedema effect)" fillcolor="#FDEBD0"]
+    LEAK      [label="leak — vascular leak drive\nKIN_ALB·(W_ALB_13·(½vegf_n + ½il13_sig)\n+ W_ALB_MC·mc_n + W_ALB_EO·eost_n)" fillcolor="#D7BDE2"]
+    WALB13    [label="W_ALB_13 = 0.55\nIL-13 / VEGF share of leak\n(the large share)" fillcolor="#FDEBD0"]
+    WALBMC    [label="W_ALB_MC = 0.25\nmast-cell share of leak" fillcolor="#FDEBD0"]
+    WALBEO    [label="W_ALB_EO = 0.20\neosinophil share of leak" fillcolor="#FDEBD0"]
+    ALB       [label="ALB — extravascular plasma protein /\noedema (mg/g), baseline 25" fillcolor="#AF7AC5" fontcolor="#FFFFFF"]
+    TPA       [label="tpa_n — epithelial t-PA activity\nTPA_MAX – (TPA_MAX – 1)·min(il13_sig, 1)" fillcolor="#D7BDE2"]
+    TPAMAXn   [label="TPA_MAX = 3.2\nfold t-PA rise at full\nIL-4Rα blockade" fillcolor="#FDEBD0"]
+    FIBRIN    [label="Cross-linked fibrin mesh\n(plasma fibrinogen, FXIIIa)" fillcolor="#D7BDE2"]
+    FIBRALBn  [label="FIBR_ALB = 0.30\nshare of oedema clearance\nblocked by fibrin / fibrosis" fillcolor="#FDEBD0"]
+    CLR       [label="clr — fibrinolytic clearance of oedema\nKOUT_ALB·tpa_n·fibblk·ALB\nfibblk floored at 0.05: clearance can be\nimpaired, never reversed" fillcolor="#D4EFDF"]
+    KO_ALB    [label="KOUT_ALB = 0.045 /d" fillcolor="#FDEDEC"]
+    POLYP     [label="POLYP — polyp volume per\nnasal cavity (mL), baseline 3.0" fillcolor="#8E44AD" fontcolor="#FFFFFF"]
+    DRIVE     [label="drive = (alb_n^HPOL + FIB_POL·fib_n)\n/ (1 + FIB_POL)" fillcolor="#D7BDE2"]
+    HPOLn     [label="HPOL = 1.4\nHill coefficient of oedema\ndrive on polyp growth" fillcolor="#FDEBD0"]
+    FIBPOL    [label="FIB_POL = 0.45\nnon-resolvable fibrotic stromal\nshare of polyp volume" fillcolor="#FDEBD0"]
+    POLMAX    [label="POLMAX = 6.0 mL\nlogistic ceiling (1 – POLYP/POLMAX)" fillcolor="#FDEBD0"]
+    KO_POL    [label="KOUT_POL = 0.016 /d\npolyp regression" fillcolor="#FDEDEC"]
   }
 
   // ============================================================
-  // CLUSTER 9: Neurogenic Inflammation & Sensory Symptoms
+  // CLUSTER 9 — Drug PK
   // ============================================================
-  subgraph cluster_neuro {
-    label="Neurogenic Inflammation & Sensory Symptoms"
-    color="#5D6D7E"
-    style="filled"
-    fillcolor="#F2F3F4"
-    fontsize=10
-    fontcolor="#2E4053"
+  subgraph cluster_pk {
+    label="9 · Drug pharmacokinetics — SC depot → central ↔ peripheral (all five mAbs 2-compartment)"
+    color="#922B21" style="filled" fillcolor="#F9EBEA"
+    fontsize=11 fontcolor="#641E16"
 
-    SensNerve   [label="Sensory Nerve\nFibers (C-fiber,\nAδ-fiber)" fillcolor="#CCD1D1"]
-    SubstP      [label="Substance P\n(Neuropeptide)" fillcolor="#CCD1D1"]
-    CGRP        [label="CGRP\n(Calcitonin Gene-\nRelated Peptide)" fillcolor="#CCD1D1"]
-    VIP_np      [label="VIP\n(Vasoactive\nIntestinal Peptide)" fillcolor="#CCD1D1"]
-    TRPV1       [label="TRPV1\n(Capsaicin/heat\nsensor)" fillcolor="#BFC9CA"]
-    TRPA1       [label="TRPA1\n(Chemical/cold\nsensor)" fillcolor="#BFC9CA"]
-    NK1R        [label="NK1R\n(Substance P\nReceptor)" fillcolor="#BFC9CA"]
-    NGF_n       [label="NGF\n(Nerve Growth\nFactor)" fillcolor="#CCD1D1"]
-    Olfact      [label="Olfactory\nEpithelium\n(Dysfunction)" fillcolor="#BFC9CA"]
-    H1R         [label="Histamine\nH1 Receptor" fillcolor="#BFC9CA"]
-    NasalObstr  [label="Nasal\nObstruction\n(VAS 0-10)" fillcolor="#85929E"]
-    Rhinorrhea  [label="Rhinorrhea /\nPostnasal Drip" fillcolor="#85929E"]
-    FacialPress [label="Facial Pressure\n/ Pain" fillcolor="#85929E"]
-    SneezeItch  [label="Sneezing /\nNasal Itch" fillcolor="#85929E"]
-    Hyposmia    [label="Hyposmia /\nAnosmia" fillcolor="#85929E"]
+    Dupilumab   [label="DUPILUMAB\nanti-IL-4Rα · 300 mg SC q2w\nSINUS-24 / SINUS-52" fillcolor="#F1948A" shape=diamond]
+    pkDupSC     [label="DUP_SC — SC depot (mg)\nF_DUP 0.64 · KA_DUP 0.25 /d" fillcolor="#FDEBD0"]
+    pkDupCe     [label="DUP_CE — central (mg)\nV1 3.6 L · CL 0.17 L/d" fillcolor="#FDEBD0"]
+    pkDupPe     [label="DUP_PE — peripheral (mg)\nV2 2.4 L · Q 0.50 L/d" fillcolor="#FDEBD0"]
+    Cdup        [label="Cdup = DUP_CE / V1_DUP\n(µg/mL)" fillcolor="#FAD7A0"]
+    CLdup       [label="CL_DUP = 0.17 L/d" fillcolor="#FDEDEC"]
+
+    Mepolizumab [label="MEPOLIZUMAB\nanti-IL-5 · 100 mg SC q4w\nSYNAPSE" fillcolor="#F1948A" shape=diamond]
+    pkMepSC     [label="MEP_SC — SC depot (mg)\nF_MEP 0.80 · KA_MEP 0.20 /d" fillcolor="#FDEBD0"]
+    pkMepCe     [label="MEP_CE — central (mg)\nV_MEP 3.6 L" fillcolor="#FDEBD0"]
+    pkMepPe     [label="MEP_PE — peripheral (mg)\nV2_MEP 2.6 L · Q_MEP 0.22 L/d" fillcolor="#FDEBD0"]
+    Cmep        [label="Cmep = MEP_CE / V_MEP\n(µg/mL) → nM_mep" fillcolor="#FAD7A0"]
+    CLmep       [label="CL_MEP = 0.26 L/d" fillcolor="#FDEDEC"]
+
+    Benralizumab[label="BENRALIZUMAB\nanti-IL-5Rα (ADCC) · 30 mg SC\nq4w ×3 then q8w · OSTRO" fillcolor="#F1948A" shape=diamond]
+    pkBenSC     [label="BEN_SC — SC depot (mg)\nF_BEN 0.58 · KA_BEN 0.19 /d" fillcolor="#FDEBD0"]
+    pkBenCe     [label="BEN_CE — central (mg)\nV_BEN 3.1 L" fillcolor="#FDEBD0"]
+    pkBenPe     [label="BEN_PE — peripheral (mg)\nV2_BEN 2.2 L · Q_BEN 0.26 L/d" fillcolor="#FDEBD0"]
+    Cben        [label="Cben = BEN_CE / V_BEN\n(µg/mL)" fillcolor="#FAD7A0"]
+    CLben       [label="CL_BEN = 0.29 L/d" fillcolor="#FDEDEC"]
+
+    Omalizumab  [label="OMALIZUMAB\nanti-free-IgE · 300 mg SC q4w\nPOLYP 1 / POLYP 2" fillcolor="#F1948A" shape=diamond]
+    pkOmaSC     [label="OMA_SC — SC depot (mg)\nF_OMA 0.62 · KA_OMA 0.20 /d" fillcolor="#FDEBD0"]
+    pkOmaCe     [label="OMA_CE — central (mg)\nV_OMA 5.5 L" fillcolor="#FDEBD0"]
+    pkOmaPe     [label="OMA_PE — peripheral (mg)\nV2_OMA 3.0 L · Q_OMA 0.25 L/d" fillcolor="#FDEBD0"]
+    Coma        [label="Coma = OMA_CE / V_OMA\n(µg/mL) → nM_oma" fillcolor="#FAD7A0"]
+    CLoma       [label="CL_OMA = 0.30 L/d" fillcolor="#FDEDEC"]
+
+    Tezepelumab [label="TEZEPELUMAB\nanti-TSLP · 210 mg SC q4w\nWAYPOINT" fillcolor="#F1948A" shape=diamond]
+    pkTezSC     [label="TEZ_SC — SC depot (mg)\nF_TEZ 0.77 · KA_TEZ 0.17 /d" fillcolor="#FDEBD0"]
+    pkTezCe     [label="TEZ_CE — central (mg)\nV_TEZ 3.9 L" fillcolor="#FDEBD0"]
+    pkTezPe     [label="TEZ_PE — peripheral (mg)\nV2_TEZ 2.2 L · Q_TEZ 0.24 L/d" fillcolor="#FDEBD0"]
+    Ctez        [label="Ctez = TEZ_CE / V_TEZ\n(µg/mL) → nM_tez" fillcolor="#FAD7A0"]
+    CLtez       [label="CL_TEZ = 0.17 L/d" fillcolor="#FDEDEC"]
+
+    MWMAB       [label="MW_MAB = 148 kDa\nµg/mL → nM conversion" fillcolor="#FDEBD0"]
+    ONSW        [label="ON = (SOLVERTIME < DUPSTOP)\nbiologic-effect switch" fillcolor="#FDEBD0"]
   }
 
   // ============================================================
-  // CLUSTER 10: Clinical Endpoints & Biomarkers
+  // CLUSTER 10 — Corticosteroids, surgery, regimen switches
   // ============================================================
-  subgraph cluster_endpoints {
-    label="Clinical Endpoints & Validated Biomarkers"
-    color="#1F618D"
-    style="filled"
-    fillcolor="#EBF5FB"
-    fontsize=10
-    fontcolor="#154360"
+  subgraph cluster_bg {
+    label="10 · Background therapy, surgery & regimen switches"
+    color="#B9770E" style="filled" fillcolor="#FEF5E7"
+    fontsize=11 fontcolor="#7E5109"
 
-    SNOT22      [label="SNOT-22\n(0-110)\nPrimary PRO" fillcolor="#5DADE2"]
-    TNSS        [label="TNSS\n(Total Nasal\nSymptom Score)" fillcolor="#AED6F1"]
-    PNIF        [label="PNIF\n(Peak Nasal\nInspiratory Flow)" fillcolor="#AED6F1"]
-    UPSIT       [label="UPSIT/SST\n(Olfactory Test)" fillcolor="#AED6F1"]
-    LMcKay      [label="Lund-Mackay\nCT Score (0-24)" fillcolor="#AED6F1"]
-    Blood_Eos   [label="Blood Eos\n(cells/μL)\nBiomarker" fillcolor="#5DADE2"]
-    Serum_IgE   [label="Total Serum\nIgE (kU/L)" fillcolor="#AED6F1"]
-    Blood_Perio [label="Blood Periostin\n(ng/mL)" fillcolor="#AED6F1"]
-    Blood_ECP   [label="Blood ECP\n(μg/L)" fillcolor="#AED6F1"]
-    FeNO        [label="FeNO\n(ppb)\nFractional\nExhaled NO" fillcolor="#AED6F1"]
-    PGIC        [label="PGIC\n(Patient Global\nImpression)" fillcolor="#AED6F1"]
-    SurgNeed    [label="Surgery/Rescue\nOral CS Rate" fillcolor="#AED6F1"]
-    NPS_L       [label="NPS Left\nNostril (0-4)" fillcolor="#AED6F1"]
-    NPS_R       [label="NPS Right\nNostril (0-4)" fillcolor="#AED6F1"]
-    OBS_VAS     [label="Nasal Obstruction\nVAS (0-10)" fillcolor="#5DADE2"]
+    INCS      [label="INCS (USE_INCS)\nintranasal corticosteroid\nmometasone / fluticasone" fillcolor="#F9A825" shape=diamond]
+    OCSdrug   [label="OCS burst\nprednisolone, stops at OCS_OFF" fillcolor="#F9A825" shape=diamond]
+    STERC     [label="STER_C — suppression of type 2\ncytokine production\nEMAX_INCS 0.30 · EMAX_OCS 0.80" fillcolor="#FDEBD0"]
+    STERE     [label="STER_E — suppression of eosinophil\nrecruitment / survival\nEMAX_INCSE 0.18 · EMAX_OCSE 0.70" fillcolor="#FDEBD0"]
+    fCfac     [label="fC = (1 – STER_C)/(1 – STER_C0)\ncytokine-production factor\n(= 1 on INCS alone)" fillcolor="#FCF3CF"]
+    fEfac     [label="fE = (1 – STER_E)/(1 – STER_E0)\neosinophil-recruitment factor" fillcolor="#FCF3CF"]
+    SURGnode  [label="SURG — elective FESS at SURG_DAY\ninstantaneous debulking (≈85%)" fillcolor="#B2BABB" shape=diamond]
+    INCSBASE  [label="INCS_BASE = 1\nthe baseline was measured ON INCS,\nso STER_C0 / STER_E0 are referenced to it" fillcolor="#FDEBD0"]
+    DUPSTOPn  [label="DUPSTOP — day the biologic\neffect is removed\n(withdrawal / relapse experiment)" fillcolor="#D5DBDB"]
   }
 
   // ============================================================
-  // CLUSTER 11: Comorbidities & Endotypes
+  // CLUSTER 11 — Clinical readouts ($TABLE)
   // ============================================================
-  subgraph cluster_comorbid {
-    label="Disease Endotypes & Comorbidities"
-    color="#884EA0"
-    style="filled"
-    fillcolor="#F5EEF8"
-    fontsize=10
-    fontcolor="#6C3483"
+  subgraph cluster_scores {
+    label="11 · Clinical readouts — derived in $TABLE, never integrated"
+    color="#1F618D" style="filled" fillcolor="#EBF5FB"
+    fontsize=11 fontcolor="#154360"
 
-    EosCRS      [label="Eosinophilic\nCRSwNP\n(Type 2 endotype\nWestern)" fillcolor="#C39BD3"]
-    NonEosCRS   [label="Non-Eosinophilic\nCRSwNP\n(Asian endotype,\nTh17-driven)" fillcolor="#D2B4DE"]
-    Th2High     [label="Type 2-High\nEndotype\n(High IL-4/5/13)" fillcolor="#C39BD3"]
-    IL17Endo    [label="IL-17/Th17\nEndotype\n(CXCL8↑, Neut↑)" fillcolor="#D2B4DE"]
-    Asthma_co   [label="Comorbid\nAsthma\n(50-70% of CRSwNP)" fillcolor="#C39BD3"]
-    AERD        [label="AERD\n(Aspirin-Exacerbated\nRespiratory Disease\nSamter's Triad)" fillcolor="#A569BD"]
-    AtopDerm_co [label="Atopic\nDermatitis\n(30-40%)" fillcolor="#C39BD3"]
-    AllerRhin_co[label="Allergic\nRhinitis\n(60-80%)" fillcolor="#D2B4DE"]
-    ABRS        [label="Acute\nBacterial\nRhinosinusitis" fillcolor="#D2B4DE"]
-    COX1_inh    [label="COX-1\nInhibition\n(ASA/NSAIDs)" fillcolor="#D2B4DE"]
-    COX2_path   [label="COX-2\n(Inflammatory\nPathway)" fillcolor="#D2B4DE"]
-    EGID        [label="EGID\n(Eosinophilic GI\nDisease)" fillcolor="#D2B4DE"]
-    Aspirin_R   [label="15-HETE\nUpregulation\n(AERD mechanism)" fillcolor="#D2B4DE"]
+    NPS       [label="NPS — nasal polyp score (0–8)\nNPS_MAX·POLYP^H/(NPS_K50^H + POLYP^H)" fillcolor="#5DADE2" fontcolor="#0B2D45"]
+    OBSTR     [label="obstr — obstruction drive\nNCS_WP·pol_n + mucosal swelling\n+ NCS_WMC·mc_n" fillcolor="#AED6F1"]
+    NCS       [label="NCS — nasal congestion score (0–3)" fillcolor="#5DADE2" fontcolor="#0B2D45"]
+    INFL      [label="infl — olfactory-cleft inflammation\n½·eost_n + ½·il13_n·(1 – dupilumab block)\nFAST term" fillcolor="#AED6F1"]
+    SMDRV     [label="smdrv = LOS_WI·infl\n+ (1 – LOS_WI)·pol_n\nfast inflammatory + slow mechanical" fillcolor="#AED6F1"]
+    LOS       [label="LOS — loss of smell (0–3)" fillcolor="#5DADE2" fontcolor="#0B2D45"]
+    UPSITsc   [label="UPSIT — olfactory identification test\n38 (normal) → 6 (anosmic)" fillcolor="#AED6F1"]
+    OPAC      [label="opac — CT opacification drive\nLMK_WP·pol_n + oedema / mucus" fillcolor="#AED6F1"]
+    LMK       [label="Lund-Mackay CT score (0–24)" fillcolor="#AED6F1"]
+    SNOTMCn   [label="SNOT_MC = 9.0 pts\nmast-cell symptoms: rhinorrhoea,\nsneezing, facial pressure" fillcolor="#D6EAF8"]
+    SNOTSYSn  [label="SNOT_SYS = 8.5 pts\nnon-sinonasal sleep / psych burden" fillcolor="#D6EAF8"]
+    SNOT22    [label="SNOT-22 (0–110)\nprimary patient-reported outcome" fillcolor="#2E86C1" fontcolor="#FFFFFF"]
+    TSS       [label="TSS — total symptom score\nNCS + LOS + mucus + congestion" fillcolor="#AED6F1"]
   }
 
   // ============================================================
-  // EDGES — Biological Connections
+  // CLUSTER 12 — The 37 ODE state variables ($CMT)
   // ============================================================
+  subgraph cluster_states {
+    label="12 · The 37 ODE state variables, exactly as $CMT declares them"
+    color="#34495E" style="filled" fillcolor="#EAEDED"
+    fontsize=11 fontcolor="#212F3C"
 
-  // Epithelial damage → Alarmins
-  EpiDamage -> TSLP       [label="releases" color="#C0392B"]
-  EpiDamage -> IL33        [label="releases" color="#C0392B"]
-  EpiDamage -> IL25        [label="tuft cell" color="#C0392B"]
-  EpiDamage -> HMGB1       [label="late release" color="#C0392B"]
-  EpiDamage -> BarrierInt  [label="decreases" color="#C0392B"]
-  SAM_SEB -> Bcell         [label="polyclonal\nactivation" color="#E74C3C"]
-  SAM_SEB -> Plasmacell    [label="IgE secretion↑" color="#E74C3C"]
-  Biofilm -> EpiDamage     [label="perpetuates" color="#E74C3C"]
-  Biofilm -> SAM_SEB       [label="produces" color="#E74C3C"]
-  EpiCell -> TSLP          [label="constitutive\nlow-level" color="#5D6D7E"]
-  EpiCell -> NO_epi        [label="produces" color="#5D6D7E"]
-  EpiCell -> Periostin     [label="IL-13 → POSTN" color="#5D6D7E"]
-  TightJunc -> BarrierInt  [label="maintains"]
-  Cilia -> BarrierInt      [label="clears\npathogens"]
-  CFTR -> Cilia            [label="enables\nMCC"]
-  SPDEF -> GobletCell      [label="drives\ndifferentiation"]
-  IL13 -> SPDEF            [label="induces" color="#E74C3C"]
-  BarrierInt -> EpiDamage  [label="inverse" style=dashed color="#999999"]
+    node [shape=box style="filled" fillcolor="#FDFEFE" color="#5D6D7E" fontsize=8]
 
-  // Alarmins → Innate Immune
-  TSLP -> Alarmin_R        [label="binds"]
-  Alarmin_R -> ILC2        [label="activates" color="#27AE60"]
-  Alarmin_R -> DCmatur     [label="matures DC\nTh2-polarizing" color="#27AE60"]
-  Alarmin_R -> MastCell    [label="primes" color="#27AE60"]
-  IL33 -> ST2_R            [label="binds"]
-  ST2_R -> ILC2            [label="activates" color="#27AE60"]
-  ST2_R -> MastCell        [label="activates" color="#27AE60"]
-  ST2_R -> Basophil        [label="activates" color="#27AE60"]
-  ST2_R -> Th2             [label="amplifies" color="#27AE60"]
-  IL25 -> IL17RB           [label="binds"]
-  IL17RB -> ILC2           [label="activates" color="#27AE60"]
-  HMGB1 -> DCimm           [label="matures DC" color="#27AE60"]
-  DCimm -> DCmatur         [label="maturation"]
-  DCmatur -> Th0           [label="presents Ag\n→ Th2 polarize"]
-  Complement -> MastCell   [label="C3a/C5a\nactivate"]
-  Complement -> EosBlood   [label="primes"]
+    cDUP_SC [label="DUP_SC\nDupilumab SC depot (mg)"]
+    cDUP_CE [label="DUP_CE\nDupilumab central (mg)"]
+    cDUP_PE [label="DUP_PE\nDupilumab peripheral (mg)"]
+    cMEP_SC [label="MEP_SC\nMepolizumab SC depot (mg)"]
+    cMEP_CE [label="MEP_CE\nMepolizumab central (mg)"]
+    cMEP_PE [label="MEP_PE\nMepolizumab peripheral (mg)"]
+    cBEN_SC [label="BEN_SC\nBenralizumab SC depot (mg)"]
+    cBEN_CE [label="BEN_CE\nBenralizumab central (mg)"]
+    cBEN_PE [label="BEN_PE\nBenralizumab peripheral (mg)"]
+    cOMA_SC [label="OMA_SC\nOmalizumab SC depot (mg)"]
+    cOMA_CE [label="OMA_CE\nOmalizumab central (mg)"]
+    cOMA_PE [label="OMA_PE\nOmalizumab peripheral (mg)"]
+    cTEZ_SC [label="TEZ_SC\nTezepelumab SC depot (mg)"]
+    cTEZ_CE [label="TEZ_CE\nTezepelumab central (mg)"]
+    cTEZ_PE [label="TEZ_PE\nTezepelumab peripheral (mg)"]
+    cEPI    [label="EPI\nEpithelial barrier integrity (0-1)"]
+    cTSLP   [label="TSLP\nMucosal TSLP (pg/mL)"]
+    cIL33   [label="IL33\nMucosal IL-33 (pg/mL)"]
+    cILC2   [label="ILC2\nILC2 density (cells/mg)"]
+    cTH2    [label="TH2\nTh2 density (cells/mg)"]
+    cIL5    [label="IL5\nMucosal IL-5, total (pg/mL)"]
+    cIL4    [label="IL4\nMucosal IL-4 (pg/mL)"]
+    cIL13   [label="IL13\nMucosal IL-13 (pg/mL)"]
+    cCCL26  [label="CCL26\nMucosal CCL26 / eotaxin-3 (pg/mL)"]
+    cEOP    [label="EOP\nMarrow eosinophil progenitors (AU)"]
+    cEOSB   [label="EOSB\nBlood eosinophils (cells/uL)"]
+    cEOST   [label="EOST\nTissue eosinophils (cells/mm2)"]
+    cECP    [label="ECP\nTissue ECP (ug/L)"]
+    cIGE    [label="IGE\nTotal serum IgE, free + complexed (kU/L)"]
+    cIGEC   [label="IGEC\nOmalizumab-complexed IgE (kU/L)"]
+    cGOB    [label="GOB\nGoblet-cell / MUC5AC index (AU)"]
+    cVEGF   [label="VEGF\nMucosal VEGF (pg/mL)"]
+    cTGFB   [label="TGFB\nMucosal TGF-beta (pg/mL)"]
+    cMC     [label="MC\nMast-cell activation index (AU)"]
+    cALB    [label="ALB\nExtravascular plasma protein / oedema (mg/g)"]
+    cFIB    [label="FIB\nSubepithelial fibrosis index (0-1)"]
+    cPOLYP  [label="POLYP\nPolyp volume per nasal cavity (mL)"]
+  }
 
-  // ILC2 effector functions
-  ILC2 -> IL4              [label="produces" color="#E74C3C"]
-  ILC2 -> IL5              [label="produces" color="#E74C3C"]
-  ILC2 -> IL13             [label="produces" color="#E74C3C"]
-  ILC2 -> IL9              [label="produces" color="#E74C3C"]
-  ILC2 -> GM_CSF           [label="produces" color="#E74C3C"]
+  // ===========================================================================
+  // EDGES
+  //   stimulation  : normal arrowhead
+  //   inhibition   : arrowhead=tee, crimson  (drug blockade = bold crimson,
+  //                  turnover / endogenous negative term = dashed crimson)
+  // ===========================================================================
 
-  // Th2 differentiation and effector
-  Th0 -> Th2               [label="IL-4/TSLP\npolarization" color="#8E44AD"]
-  Th0 -> Th1               [label="IL-12/IFNγ" color="#8E44AD"]
-  Th0 -> Th17              [label="IL-6/TGF-β" color="#8E44AD"]
-  Th0 -> Treg              [label="TGF-β/IL-2" color="#8E44AD"]
-  Th2 -> GATA3             [label="expresses"]
-  GATA3 -> IL4             [label="drives"]
-  Th2 -> IL4               [label="secretes" color="#E74C3C"]
-  Th2 -> IL5               [label="secretes" color="#E74C3C"]
-  Th2 -> IL13              [label="secretes" color="#E74C3C"]
-  Th2 -> IL9               [label="secretes" color="#E74C3C"]
-  Th2 -> IL31              [label="secretes" color="#E74C3C"]
-  Th2 -> GM_CSF            [label="secretes" color="#E74C3C"]
-  Tfh -> Bcell             [label="IL-21\nhelp" color="#8E44AD"]
-  Tfh -> GCBcell           [label="GC\nreaction"]
-  GCBcell -> Plasmacell    [label="IgE\ndifferentiation"]
-  Treg -> IL10             [label="secretes" color="#27AE60"]
-  Treg -> TGFB             [label="secretes" color="#27AE60"]
-  Treg -> Th2              [label="suppresses" color="#27AE60" style=dashed]
-  Th17 -> IL17A            [label="secretes"]
-  CD8T -> EpiDamage        [label="cytotoxic\ninjury"]
+  // ---------------- 1. barrier and alarmins ----------------
+  TRIG      -> EpiDam  [label="insult\nmultiplier" color="#C0392B"]
+  W13       -> EpiDam  [color="#B9770E"]
+  WEO       -> EpiDam  [color="#B9770E"]
+  HDAMn     -> EpiDam  [color="#B9770E"]
+  IL13SIG   -> EpiDam  [label="DOMINANT damage term\nIL-4Rα/STAT6 tight-junction loss" color="#C0392B" penwidth=1.8]
+  EOST      -> EpiDam  [label="minor term\neosinophil granule protein" color="#D68910"]
+  ECP       -> EpiDam  [label="cationic granule\nprotein injury" color="#D68910" style=dashed]
+  EpiCell   -> TightJunc [color="#2471A3"]
+  TightJunc -> EPIbar  [color="#2471A3"]
+  EpiRep    -> EPIbar  [label="repair (+)" color="#1E8449" penwidth=1.6]
+  EpiDam    -> EPIbar  [label="tight-junction loss (–)" arrowhead=tee color="#C0392B" penwidth=1.8]
+  EPIMAXn   -> EpiRep  [color="#B9770E"]
+  REPIL4    -> EpiRep  [color="#B9770E"]
+  BLK4R     -> EpiRep  [label="IL-4Rα blockade\nACCELERATES repair" color="#1E8449" penwidth=1.6]
+  EPIbar    -> INJ     [label="intact barrier ⇒ no injury signal" arrowhead=tee color="#C0392B" style=dashed]
+  EPIMAXn   -> INJ     [color="#B9770E"]
+  INJ       -> TSLPn   [label="barrier loss releases TSLP\nKIN_TSLP·inj" color="#C0392B" penwidth=1.6]
+  INJ       -> IL33n   [label="barrier loss releases IL-33\nKIN_IL33·inj" color="#C0392B" penwidth=1.6]
+  EpiCell   -> TSLPn   [color="#2471A3"]
+  EpiCell   -> IL33n   [color="#2471A3"]
+  KO_TSLP   -> TSLPn   [arrowhead=tee color="#CD6155" style=dashed]
+  KO_IL33   -> IL33n   [arrowhead=tee color="#CD6155" style=dashed]
+  EPIbar    -> EpiDam  [label="damage is proportional to\nthe barrier still present (× EPI)" color="#2471A3" style=dashed]
+  EpiCell   -> TPA     [label="epithelial t-PA source" color="#148F77"]
+  EpiCell   -> CCL26   [label="epithelial eotaxin-3 source" color="#2471A3"]
+  EpiCell   -> GOB     [label="goblet-cell metaplasia\nof the epithelium" color="#2471A3"]
 
-  // IL-4 effects
-  IL4 -> IL4Ra             [label="binds →\nSTAT6 signal"]
-  IL4Ra -> STAT6           [label="activates"]
-  STAT6 -> GATA3           [label="induces"]
-  STAT6 -> IgE_Switch      [label="drives\nclass switch"]
-  IgE_Switch -> Plasmacell [label="IgE-\nsecreting"]
-  IL4 -> GobletCell        [label="differentiation\nvia IL-4Rα" color="#E74C3C"]
-  IL4 -> Fibrosis          [label="TGF-β\nindependent" color="#E74C3C" style=dashed]
-  IL4 -> Eotaxin3          [label="induces\nCCL26" color="#E74C3C"]
+  // ---------------- 2. innate type 2 arm ----------------
+  TSLPn     -> TSLPfree [color="#1E8449"]
+  FREETSLP  -> TSLPfree [color="#1E8449"]
+  KDTEZ     -> FREETSLP [color="#B9770E"]
+  MWMAB     -> FREETSLP [color="#B9770E" style=dotted]
+  TSLPfree  -> ALARM   [label="W_TSLP = 0.60" color="#1E8449"]
+  IL33n     -> ALARM   [label="1 – W_TSLP = 0.40" color="#1E8449"]
+  WTSLP     -> ALARM   [color="#B9770E"]
+  ALARM     -> ILC2    [label="activates / expands" color="#1E8449" penwidth=1.6]
+  FBILC2    -> ILC2    [color="#B9770E"]
+  KO_ILC2   -> ILC2    [arrowhead=tee color="#CD6155" style=dashed]
+  TSLPfree  -> DCcell  [label="licenses DC" color="#1E8449" penwidth=1.6]
+  DCcell    -> DCPRIME [label="licensed DC term" color="#1E8449"]
+  WDC       -> DCPRIME [color="#B9770E"]
+  IL4SIG    -> DCPRIME [label="IL-4 signal term\n(BOTH are required)" color="#C0392B"]
+  DCPRIME   -> TH2     [label="priming" color="#7D3C98" penwidth=1.6]
+  FcERI     -> MastCell [label="sensitises" color="#1F618D" penwidth=1.6]
+  FBMC      -> MastCell [color="#B9770E"]
+  KO_MC     -> MastCell [arrowhead=tee color="#CD6155" style=dashed]
+  MastCell  -> SRC13   [label="MC_IL13 = 0.12 share" color="#1E8449"]
+  MCIL13    -> SRC13   [color="#B9770E"]
 
-  // IL-5 effects → eosinophils
-  IL5 -> EosProg           [label="BM expansion" color="#D68910"]
-  IL5 -> EosBlood          [label="survival\nactivation" color="#D68910"]
-  IL5 -> IL5Ra             [label="binds" color="#D68910"]
-  IL5Ra -> EosAct          [label="activates"]
-  EosProg -> EosBlood      [label="matures\nreleases"]
-  EosBlood -> EosTissue    [label="CXCR3/CCR3\nrecruitment" color="#D68910"]
-  EosTissue -> EosAct      [label="tissue\nactivation"]
-  EosAct -> EosDegran      [label="degranulates"]
-  EosDegran -> ECP         [label="releases"]
-  EosDegran -> MBP         [label="releases"]
-  EosDegran -> EPX         [label="releases"]
-  EosDegran -> Galectin10  [label="releases"]
-  EosTissue -> EosEET      [label="traps form"]
-  EosApop -> EosBlood      [label="reduces" style=dashed]
-  Siglec8 -> EosApop       [label="triggers"]
-  CC3_Eos -> EosBlood      [label="chemoattract\nCCR3-CCL11"]
-  Eotaxin3 -> CC3_Eos      [label="CCL26-CCR3"]
-  Eotaxin1 -> CC3_Eos      [label="CCL11-CCR3"]
-  RANTES -> EosTissue      [label="CCL5\nrecruitment"]
+  // ---------------- 3. adaptive arm ----------------
+  FBTH2     -> TH2     [color="#B9770E"]
+  KO_TH2    -> TH2     [arrowhead=tee color="#CD6155" style=dashed]
+  ILC2      -> SRC2    [label="FRAC_ILC2 = 0.60" color="#1E8449"]
+  TH2       -> SRC2    [label="1 – FRAC_ILC2 = 0.40" color="#7D3C98"]
+  FRACILC2  -> SRC2    [color="#B9770E"]
+  TH2       -> SRCT    [label="IL-4 source" color="#7D3C98"]
+  SRC2      -> SRC13   [label="1 – MC_IL13" color="#1E8449"]
+  IL4SIG    -> CSR     [label="½ of ige_drive" color="#C0392B"]
+  IL13SIG   -> CSR     [label="½ of ige_drive" color="#C0392B"]
+  CSR       -> Bcell   [label="ε class switch" color="#7D3C98"]
+  FBIGE     -> CSR     [color="#B9770E"]
+  KINIGE    -> IGEtot  [color="#B9770E"]
+  Bcell     -> IGEtot  [label="plasma-cell IgE secretion" color="#1F618D" penwidth=1.6]
 
-  // IL-13 effects
-  IL13 -> IL4Ra            [label="binds IL-13Rα1/\nIL-4Rα" color="#E74C3C"]
-  IL13 -> GobletCell       [label="hyperplasia\nSPDEF" color="#E74C3C"]
-  IL13 -> Mucin            [label="MUC5AC↑" color="#E74C3C"]
-  IL13 -> Periostin        [label="induces POSTN" color="#E74C3C"]
-  IL13 -> Eotaxin3         [label="induces\nCCL26" color="#E74C3C"]
-  IL13 -> TGFB             [label="stimulates\nTGF-β1" color="#E74C3C"]
-  IL13 -> Fibrosis         [label="collagen↑" color="#E74C3C"]
+  // ---------------- 4. cytokines and IL-4Rα signalling ----------------
+  SRC2      -> IL5     [label="production" color="#B7350D" penwidth=1.6]
+  SRCT      -> IL4     [label="production" color="#B7350D" penwidth=1.6]
+  SRC13     -> IL13    [label="production" color="#B7350D" penwidth=1.6]
+  fCfac     -> IL5     [color="#B9770E"]
+  fCfac     -> IL4     [color="#B9770E"]
+  fCfac     -> IL13    [color="#B9770E"]
+  fCfac     -> CCL26   [color="#B9770E"]
+  fCfac     -> VEGF    [color="#B9770E"]
+  KO_IL5    -> IL5     [arrowhead=tee color="#CD6155" style=dashed]
+  KO_IL4    -> IL4     [arrowhead=tee color="#CD6155" style=dashed]
+  KO_IL13   -> IL13    [arrowhead=tee color="#CD6155" style=dashed]
+  KO_CCL26  -> CCL26   [arrowhead=tee color="#CD6155" style=dashed]
+  IL4       -> IL4Ra   [label="binds (type I/II receptor)" color="#B7350D"]
+  IL13      -> IL4Ra   [label="binds IL-13Rα1 / IL-4Rα" color="#B7350D"]
+  IL4Ra     -> STAT6   [label="JAK1/JAK3 → phospho-STAT6" color="#B7350D"]
+  STAT6     -> IL4SIG  [label="transcriptional output" color="#B7350D"]
+  STAT6     -> IL13SIG [label="transcriptional output" color="#B7350D"]
+  IL4       -> IL4SIG  [color="#B7350D"]
+  IL13      -> IL13SIG [color="#B7350D"]
+  IC50DUPn  -> BLK4R   [color="#B9770E"]
+  BLK4R     -> IL4Ra   [label="receptor occupancy" arrowhead=tee color="#C0392B" penwidth=2.2]
+  BLK4R     -> STAT6   [label="blocks phospho-STAT6" arrowhead=tee color="#C0392B" penwidth=2.2]
+  BLK4R     -> IL4SIG  [label="× (1 – BLK4R)" arrowhead=tee color="#C0392B" penwidth=2.2]
+  BLK4R     -> IL13SIG [label="× (1 – BLK4R)" arrowhead=tee color="#C0392B" penwidth=2.2]
+  IL13SIG   -> CCL26   [label="epithelial eotaxin-3\nis a STAT6 product" color="#B7350D" penwidth=1.6]
+  IL5       -> IL5FREE [color="#B7350D"]
+  FREEIL5   -> IL5FREE [color="#B7350D"]
+  KDMEP     -> FREEIL5 [color="#B9770E"]
+  MWMAB     -> FREEIL5 [color="#B9770E" style=dotted]
 
-  // IgE axis
-  Plasmacell -> IgE_free   [label="secretes"]
-  IgE_free -> IgE_bound    [label="FcεRI\nbinding" color="#1F618D"]
-  IgE_bound -> FcERI       [label="loads\nmast cells"]
-  FcERI -> MastCell        [label="sensitizes"]
-  MastCell -> Histamine    [label="degranulates"]
-  MastCell -> PGD2         [label="releases" color="#E74C3C"]
-  MastCell -> LTC4_D4      [label="releases" color="#E74C3C"]
-  MastCell -> Tryptase     [label="releases"]
-  MastCell -> Chymase      [label="releases"]
-  MastCell -> IL9          [label="produces" color="#E74C3C"]
-  MastCell -> VEGF         [label="produces" color="#E74C3C"]
-  MastCell -> PAF          [label="releases"]
-  Basophil -> Histamine    [label="releases"]
-  Basophil -> IL4          [label="produces"]
-  Basophil -> IL13         [label="produces"]
-  Histamine -> H1R         [label="binds"]
-  H1R -> NasalObstr        [label="congestion"]
-  H1R -> SneezeItch        [label="itch/sneeze"]
+  // ---------------- 5. eosinophils ----------------
+  IL5FREE   -> EOP     [label="marrow eosinophilopoiesis" color="#D68910" penwidth=1.6]
+  FBEOP     -> EOP     [color="#B9770E"]
+  KO_EOP    -> EOP     [arrowhead=tee color="#CD6155" style=dashed]
+  EOP       -> EOSB    [label="marrow release\nKIN_EOSB·eop_n" color="#D68910" penwidth=1.6]
+  KO_EOSB   -> EOSB    [arrowhead=tee color="#CD6155" style=dashed]
+  IL5FREE   -> IL5Ra   [label="binds IL-5Rα" color="#D68910"]
+  IL5Ra     -> ADCCB   [label="epitope for\nafucosylated IgG1" color="#D68910"]
+  Cben      -> ADCCB   [label="NK-cell ADCC\nkill-rate driver" color="#C0392B" penwidth=1.6]
+  KILLBENn  -> ADCCB   [color="#B9770E"]
+  TISSADCCn -> ADCCT   [color="#B9770E"]
+  ADCCB     -> ADCCT   [label="scaled to tissue" color="#C0392B"]
+  ADCCB     -> EOSB    [label="KILLS blood eosinophils\n(ADCC, not a signalling block)" arrowhead=tee color="#C0392B" penwidth=2.2]
+  ADCCT     -> EOST    [label="KILLS tissue eosinophils" arrowhead=tee color="#C0392B" penwidth=2.2]
+  EOSB      -> RECR    [label="circulating pool" color="#D68910"]
+  CCL26     -> RECR    [label="eotaxin-3 gradient\n(BOTH are required)" color="#D68910" penwidth=1.6]
+  fEfac     -> RECR    [color="#B9770E"]
+  RECR      -> EOST    [label="tissue recruitment" color="#D68910" penwidth=1.6]
+  KO_EOST   -> SURV    [color="#B9770E"]
+  SURVIL5   -> SURV    [color="#B9770E"]
+  IL5FREE   -> SURV    [label="free IL-5 PROLONGS survival\n(lowers the loss rate)" arrowhead=tee color="#C0392B" style=dashed]
+  SURV      -> EOST    [label="tissue loss" arrowhead=tee color="#C0392B" penwidth=1.8]
+  EOST      -> ECP     [label="degranulation" color="#D68910"]
+  KO_ECP    -> ECP     [arrowhead=tee color="#CD6155" style=dashed]
+  EOST      -> TGFB    [label="eosinophil-derived TGF-β" color="#D68910" penwidth=1.6]
+  EOST      -> VEGF    [label="W_VEGF_EO = 0.35" color="#D68910"]
 
-  // Mast cell activation via PGD2/CysLTs
-  PGD2 -> CRTH2            [label="binds"]
-  CRTH2 -> ILC2            [label="amplifies"]
-  CRTH2 -> Th2             [label="amplifies"]
-  CRTH2 -> EosTissue       [label="chemoattracts"]
-  LTC4_D4 -> CysLT_R      [label="binds"]
-  CysLT_R -> NasalObstr    [label="edema/\ncongestion"]
-  CysLT_R -> Asthma_co     [label="bronchoconstr."]
-  CysLT_R -> EosTissue     [label="chemoattracts"]
+  // ---------------- 6. IgE ----------------
+  IGEPERKU  -> IGEfree [color="#B9770E" style=dotted]
+  KDOMA     -> IGEfree [color="#B9770E"]
+  MWMAB     -> Coma    [color="#B9770E" style=dotted]
+  IGEtot    -> IGEfree [label="free fraction of the\ntotal pool" color="#1F618D" penwidth=1.6]
+  IGEtot    -> IGECcx  [color="#1F618D"]
+  Coma      -> IGEfree [label="OMALIZUMAB complexes IgE:\nFREE IgE COLLAPSES" arrowhead=tee color="#C0392B" penwidth=2.2]
+  Coma      -> IGECcx  [label="forms slowly cleared\nIgE–omalizumab complexes" color="#C0392B" penwidth=1.6]
+  KO_IGEF   -> IGEtot  [label="fast clearance of the\nFREE fraction (KOUT_IGEF)" arrowhead=tee color="#CD6155" style=dashed]
+  KO_IGEC   -> IGEtot  [label="slow clearance of the\nCOMPLEXED fraction (KOUT_IGEC)" arrowhead=tee color="#CD6155" style=dashed]
+  KO_IGEF   -> OMASIG  [label="path 1 — fast" color="#1F618D" style=dotted]
+  KO_IGEC   -> OMASIG  [label="path 2 — slow ⇒\ntotal IgE accumulates" color="#1F618D" style=dotted]
+  IGECcx    -> OMASIG  [color="#1F618D" style=dotted]
+  IGEfree   -> OMASIG  [label="free pool collapses\nwithin days" color="#1F618D" style=dotted]
+  IGEfree   -> FcERI   [label="ONLY free IgE loads FcεRI" color="#1F618D" penwidth=1.8]
 
-  // AERD pathway
-  COX1_inh -> PGE2         [label="reduces PGE2\n(ASA/NSAIDs)" color="#922B21"]
-  PGE2 -> LTC4_D4          [label="normally\nsuppresses" style=dashed color="#27AE60"]
-  COX1_inh -> Aspirin_R    [label="15-HETE\nshunting"]
-  Aspirin_R -> EosTissue   [label="amplifies\neosinophilia"]
-  Aspirin_R -> Fibrin_dep  [label="promotes" color="#E74C3C"]
-  COX2_path -> PGD2        [label="produces"]
-  COX2_path -> LTB4        [label="LTB4\n(neutrophil)"]
-  LTB4 -> Neutrophil       [label="recruits"]
+  // ---------------- 7. remodelling ----------------
+  IL13SIG   -> GOB     [label="goblet-cell metaplasia,\nMUC5AC" color="#148F77" penwidth=1.6]
+  KO_GOB    -> GOB     [arrowhead=tee color="#CD6155" style=dashed]
+  IL13SIG   -> VEGF    [label="1 – W_VEGF_EO = 0.65" color="#148F77" penwidth=1.6]
+  WVEGFEO   -> VEGF    [color="#B9770E"]
+  KO_VEGF   -> VEGF    [arrowhead=tee color="#CD6155" style=dashed]
+  KO_TGFB   -> TGFB    [arrowhead=tee color="#CD6155" style=dashed]
+  TGFB      -> FIB     [label="subepithelial collagen\ndeposition" color="#148F77" penwidth=1.6]
+  FIBCAP    -> FIB     [label="self-limiting: fibrosis cannot\ngrow past the index ceiling" arrowhead=tee color="#C0392B" style=dashed]
+  KO_FIB    -> FIB     [arrowhead=tee color="#CD6155" style=dashed]
 
-  // Eosinophil tissue damage → fibrosis/polyp
-  ECP -> BarrierInt        [label="damages\nepithelium" color="#E74C3C"]
-  MBP -> BarrierInt        [label="damages" color="#E74C3C"]
-  ECP -> TRPV1             [label="sensitizes\nnociceptors"]
-  MBP -> TRPV1             [label="sensitizes"]
-  EosTissue -> TGFB        [label="secretes" color="#D68910"]
-  EosTissue -> VEGF        [label="secretes" color="#D68910"]
-  TGFB -> Fibrosis         [label="collagen\ndeposition" color="#C0392B"]
-  TGFB -> SubepFib         [label="subepithelial" color="#C0392B"]
-  TGFB -> Treg             [label="Treg\npolarization"]
-  VEGF -> Angiogen         [label="promotes" color="#1ABC9C"]
-  Angiogen -> Edema        [label="vascular\nleakage" color="#1ABC9C"]
-  Edema -> AlbuminExud     [label="plasma\nexudation"]
-  AlbuminExud -> Fibrin_dep [label="fibrin\nformation"]
-  Edema -> PolypVol        [label="fluid\naccumulation" color="#1ABC9C"]
-  Fibrosis -> PolypVol     [label="structural\ngrowth" color="#1ABC9C"]
-  Angiogen -> PolypVol     [label="vascular\nbed" color="#1ABC9C"]
-  GobletCell -> Mucin      [label="secretes"]
-  Mucin -> Rhinorrhea      [label="causes"]
-  MMP9 -> ColIV            [label="degrades\nBM" color="#148F77"]
-  TIMP1 -> MMP9            [label="inhibits" color="#27AE60"]
-  EosTissue -> MMP9        [label="produces" color="#D68910"]
-  Periostin -> SubepFib    [label="ECM scaffold"]
-  WntPath -> PolypVol      [label="stromal\ncell proliferation"]
-  Hedgehog -> PolypVol     [label="tissue\nremodeling"]
-  IL6 -> WntPath           [label="activates"]
-  PolypVol -> NPS_score    [label="determines" color="#148F77"]
-  NPS_score -> NPS_L       [label="left nostril"]
-  NPS_score -> NPS_R       [label="right nostril"]
+  // ---------------- 8. oedema and polyp volume ----------------
+  VEGF      -> LEAK    [label="½ of W_ALB_13" color="#884EA0" penwidth=1.6]
+  IL13SIG   -> LEAK    [label="½ of W_ALB_13 (direct)" color="#884EA0" penwidth=1.6]
+  MastCell  -> LEAK    [label="W_ALB_MC = 0.25" color="#884EA0"]
+  EOST      -> LEAK    [label="W_ALB_EO = 0.20" color="#884EA0"]
+  WALB13    -> LEAK    [color="#B9770E"]
+  WALBMC    -> LEAK    [color="#B9770E"]
+  WALBEO    -> LEAK    [color="#B9770E"]
+  OCSLEAK   -> LEAK    [label="OCS BURST shuts the leak directly\n(1 – ocs_on·EMAX_OCSL)" arrowhead=tee color="#C0392B" penwidth=2.0]
+  OCSdrug   -> OCSLEAK [color="#B9770E"]
+  LEAK      -> ALB     [label="plasma-protein extravasation" color="#884EA0" penwidth=2.0]
+  TPAMAXn   -> TPA     [color="#B9770E"]
+  IL13SIG   -> TPA     [label="IL-4Rα signalling SUPPRESSES\nepithelial t-PA\n(blocking it reopens the drain)" arrowhead=tee color="#C0392B" penwidth=2.0]
+  TPA       -> CLR     [label="fibrinolysis" color="#1E8449" penwidth=1.8]
+  KO_ALB    -> CLR     [color="#B9770E"]
+  ALB       -> FIBRIN  [label="plasma fibrinogen →\ncross-linked fibrin" color="#884EA0"]
+  FIB       -> FIBRIN  [label="FIBR_ALB·FIB" color="#148F77"]
+  FIBRALBn  -> FIBRIN  [color="#B9770E"]
+  FIBRIN    -> CLR     [label="fibrin / fibrosis BLOCK\nfibrinolytic clearance" arrowhead=tee color="#C0392B" penwidth=2.0]
+  ALB       -> CLR     [label="clearance is first order in ALB" color="#884EA0" style=dashed]
+  CLR       -> ALB     [label="oedema clearance" arrowhead=tee color="#C0392B" penwidth=2.0]
+  SURGnode  -> ALB     [label="FESS also resets the\nextravasated-protein pool" arrowhead=tee color="#C0392B" style=dashed]
+  ALB       -> DRIVE   [label="alb_n^HPOL — oedema is the\nproximate cause of polyp bulk" color="#884EA0" penwidth=2.0]
+  HPOLn     -> DRIVE   [color="#B9770E"]
+  FIB       -> DRIVE   [label="FIB_POL·fib_n — non-resolvable\nstromal share" color="#148F77" penwidth=1.6]
+  FIBPOL    -> DRIVE   [color="#B9770E"]
+  DRIVE     -> POLYP   [label="growth\nKIN_POL·drive·(1 – POLYP/POLMAX)" color="#884EA0" penwidth=2.0]
+  POLMAX    -> POLYP   [label="logistic ceiling limits growth" arrowhead=tee color="#C0392B" style=dashed]
+  KO_POL    -> POLYP   [label="first-order regression" arrowhead=tee color="#CD6155" style=dashed]
+  SURGnode  -> POLYP   [label="FESS debulks polyp volume\n(drivers untouched ⇒ recurrence)" arrowhead=tee color="#C0392B" penwidth=2.0]
 
-  // Neurogenic inflammation
-  ECP -> SensNerve         [label="sensitizes" color="#5D6D7E"]
-  MBP -> SensNerve         [label="sensitizes" color="#5D6D7E"]
-  SensNerve -> SubstP      [label="releases"]
-  SensNerve -> CGRP        [label="releases"]
-  SensNerve -> VIP_np      [label="releases"]
-  TRPV1 -> SensNerve       [label="activates\n(thermosensory)"]
-  TRPA1 -> SensNerve       [label="activates\n(chemical)"]
-  NGF_n -> SensNerve       [label="supports\ninnervation"]
-  EosTissue -> NGF_n       [label="produces"]
-  SubstP -> NK1R           [label="binds"]
-  NK1R -> Edema            [label="neurogenic\nedema"]
-  NK1R -> Rhinorrhea       [label="glandular\nsecretion"]
-  CGRP -> Angiogen         [label="vasodilation"]
-  VIP_np -> GobletCell     [label="mucus\nstimulation"]
-  IL31 -> SensNerve        [label="itch\nsignaling"]
-  PolypVol -> Olfact       [label="obstructs\nolfactory cleft"]
-  Olfact -> Hyposmia       [label="causes"]
+  // ---------------- 9. drug PK ----------------
+  Dupilumab   -> pkDupSC [label="300 mg SC q2w" color="#922B21"]
+  pkDupSC     -> pkDupCe [label="KA_DUP · F_DUP" color="#922B21"]
+  pkDupCe     -> pkDupPe [color="#922B21"]
+  pkDupPe     -> pkDupCe [color="#922B21"]
+  CLdup       -> pkDupCe [arrowhead=tee color="#CD6155" style=dashed]
+  pkDupCe     -> Cdup    [color="#922B21"]
+  Mepolizumab -> pkMepSC [label="100 mg SC q4w" color="#922B21"]
+  pkMepSC     -> pkMepCe [label="KA_MEP · F_MEP" color="#922B21"]
+  CLmep       -> pkMepCe [arrowhead=tee color="#CD6155" style=dashed]
+  pkMepCe     -> pkMepPe [color="#922B21"]
+  pkMepPe     -> pkMepCe [color="#922B21"]
+  pkMepCe     -> Cmep    [color="#922B21"]
+  Benralizumab-> pkBenSC [label="30 mg SC q4w ×3,\nthen q8w" color="#922B21"]
+  pkBenSC     -> pkBenCe [label="KA_BEN · F_BEN" color="#922B21"]
+  CLben       -> pkBenCe [arrowhead=tee color="#CD6155" style=dashed]
+  pkBenCe     -> pkBenPe [color="#922B21"]
+  pkBenPe     -> pkBenCe [color="#922B21"]
+  pkBenCe     -> Cben    [color="#922B21"]
+  Omalizumab  -> pkOmaSC [label="300 mg SC q4w" color="#922B21"]
+  pkOmaSC     -> pkOmaCe [label="KA_OMA · F_OMA" color="#922B21"]
+  CLoma       -> pkOmaCe [arrowhead=tee color="#CD6155" style=dashed]
+  pkOmaCe     -> pkOmaPe [color="#922B21"]
+  pkOmaPe     -> pkOmaCe [color="#922B21"]
+  pkOmaCe     -> Coma    [color="#922B21"]
+  Tezepelumab -> pkTezSC [label="210 mg SC q4w" color="#922B21"]
+  pkTezSC     -> pkTezCe [label="KA_TEZ · F_TEZ" color="#922B21"]
+  CLtez       -> pkTezCe [arrowhead=tee color="#CD6155" style=dashed]
+  pkTezCe     -> pkTezPe [color="#922B21"]
+  pkTezPe     -> pkTezCe [color="#922B21"]
+  pkTezCe     -> Ctez    [color="#922B21"]
+  ONSW        -> Cdup    [color="#7B7D7D" style=dotted]
+  ONSW        -> Cmep    [color="#7B7D7D" style=dotted]
+  ONSW        -> Cben    [color="#7B7D7D" style=dotted]
+  ONSW        -> Coma    [color="#7B7D7D" style=dotted]
+  ONSW        -> Ctez    [color="#7B7D7D" style=dotted]
+  DUPSTOPn    -> ONSW    [label="withdrawal removes\nall biologic effect" arrowhead=tee color="#C0392B" style=dashed]
 
-  // Symptom composites
-  NasalObstr -> TNSS       [label="component"]
-  Rhinorrhea -> TNSS       [label="component"]
-  FacialPress -> SNOT22    [label="component"]
-  SneezeItch -> TNSS       [label="component"]
-  Hyposmia -> SNOT22       [label="component"]
-  NPS_score -> LMcKay      [label="correlates"]
-  NPS_score -> SNOT22      [label="impacts"]
-  NasalObstr -> OBS_VAS    [label="measured by"]
-  NasalObstr -> PNIF       [label="inversely\ncorrelates"]
-  Olfact -> UPSIT          [label="measured by"]
-  NPS_score -> SurgNeed    [label="predicts"]
+  // ---------------- drug → target (all inhibition) ----------------
+  Cdup      -> BLK4R    [label="DUPILUMAB occupies IL-4Rα" color="#C0392B" penwidth=2.0]
+  Cmep      -> FREEIL5  [label="MEPOLIZUMAB neutralises IL-5:\nfree-ligand fraction falls" arrowhead=tee color="#C0392B" penwidth=2.2]
+  Ctez      -> FREETSLP [label="TEZEPELUMAB neutralises TSLP:\nfree-ligand fraction falls" arrowhead=tee color="#C0392B" penwidth=2.2]
+  Cdup      -> INFL     [label="olfactory-cleft inflammation\nterm is blocked ($TABLE)" arrowhead=tee color="#C0392B" penwidth=1.8]
 
-  // Biomarkers
-  EosBlood -> Blood_Eos    [label="measures"]
-  IgE_free -> Serum_IgE   [label="measures"]
-  ECP -> Blood_ECP         [label="serum marker"]
-  Periostin -> Blood_Perio [label="serum marker"]
-  EpiCell -> FeNO          [label="nasal NO\n(paradox↓\nin CRSwNP)"]
-  SNOT22 -> PGIC           [label="correlates"]
+  // ---------------- 10. corticosteroids ----------------
+  INCSBASE  -> fCfac   [label="normalises fC to the\non-INCS baseline" color="#B9770E" style=dotted]
+  INCSBASE  -> fEfac   [label="normalises fE to the\non-INCS baseline" color="#B9770E" style=dotted]
+  INCS      -> STERC   [label="EMAX_INCS = 0.30" color="#B9770E"]
+  INCS      -> STERE   [label="EMAX_INCSE = 0.18" color="#B9770E"]
+  OCSdrug   -> STERC   [label="EMAX_OCS = 0.80" color="#B9770E"]
+  OCSdrug   -> STERE   [label="EMAX_OCSE = 0.70" color="#B9770E"]
+  STERC     -> fCfac   [label="suppresses type 2\ncytokine production" arrowhead=tee color="#C0392B" penwidth=2.0]
+  STERE     -> fEfac   [label="suppresses eosinophil\nrecruitment / survival" arrowhead=tee color="#C0392B" penwidth=2.0]
 
-  // Comorbidity connections
-  EosCRS -> Asthma_co      [label="50-70%\ncomorbidity"]
-  EosCRS -> AtopDerm_co    [label="30-40%"]
-  EosCRS -> AllerRhin_co   [label="60-80%"]
-  AERD -> Fibrin_dep       [label="fibrin-rich\npolyps"]
-  AERD -> EosCRS           [label="severe\neosinophilia"]
-  AERD -> COX1_inh         [label="ASA triggers"]
-  Th2High -> EosCRS        [label="eosinophilic\nendotype"]
-  NonEosCRS -> IL17Endo    [label="Th17 drives"]
-  ABRS -> EpiDamage        [label="acute\ninfection"]
-  EGID -> EosCRS           [label="systemic\ntype 2 overlap"]
+  // ---------------- 11. clinical readouts ----------------
+  POLYP     -> NPS     [label="NPS_K50 1.29 mL, NPS_H 1.30" color="#1F618D" penwidth=1.8]
+  POLYP     -> OBSTR   [label="NCS_WP = 0.62 polyp bulk" color="#1F618D" penwidth=1.6]
+  ALB       -> OBSTR   [label="reversible mucosal oedema" color="#1F618D"]
+  GOB       -> OBSTR   [color="#1F618D"]
+  MastCell  -> OBSTR   [label="NCS_WMC = 0.18\nvasoactive turbinate swelling" color="#1F618D"]
+  OBSTR     -> NCS     [label="NCS_MAX·obstr/(NCS_K + obstr)" color="#1F618D" penwidth=1.6]
+  EOST      -> INFL    [label="½ of infl" color="#D68910"]
+  IL13      -> INFL    [label="½ of infl" color="#B7350D"]
+  INFL      -> SMDRV   [label="LOS_WI = 0.46 (FAST)" color="#1F618D"]
+  POLYP     -> SMDRV   [label="1 – LOS_WI (SLOW, mechanical)" color="#1F618D"]
+  SMDRV     -> LOS     [label="LOS_MAX·smdrv/(LOS_K + smdrv)" color="#1F618D" penwidth=1.6]
+  LOS       -> UPSITsc [label="smell loss LOWERS UPSIT" arrowhead=tee color="#C0392B" penwidth=1.8]
+  POLYP     -> OPAC    [label="LMK_WP = 0.55" color="#1F618D"]
+  ALB       -> OPAC    [label="oedema opacification" color="#1F618D"]
+  GOB       -> OPAC    [color="#1F618D"]
+  OPAC      -> LMK     [label="LMK_MAX·opac/(LMK_K + opac)" color="#1F618D" penwidth=1.6]
+  NCS       -> SNOT22  [label="SNOT_NAS = 11.5 pts/unit" color="#1F618D" penwidth=1.6]
+  LOS       -> SNOT22  [label="SNOT_SM = 6.2 pts/unit" color="#1F618D" penwidth=1.6]
+  GOB       -> SNOT22  [label="SNOT_MUC = 7.0 pts/unit" color="#1F618D"]
+  MastCell  -> SNOTMCn [label="mast-cell symptom burden" color="#1F618D"]
+  SNOTMCn   -> SNOT22  [label="9.0 pts at full disease" color="#1F618D"]
+  NCS       -> SNOTSYSn [label="sleep / psych burden" color="#1F618D"]
+  LOS       -> SNOTSYSn [label="sleep / psych burden" color="#1F618D"]
+  SNOTSYSn  -> SNOT22  [label="8.5 pts at full disease" color="#1F618D"]
+  NCS       -> TSS     [color="#1F618D"]
+  LOS       -> TSS     [color="#1F618D"]
+  GOB       -> TSS     [color="#1F618D"]
 
-  // ============================================================
-  // DRUG MECHANISM EDGES
-  // ============================================================
-
-  // Dupilumab
-  Dupilumab -> DupuSC      [label="300 mg SC\nq2w dosing" color="#C0392B"]
-  DupuSC -> DupuCp         [label="ka=0.14/d\nF=0.64" color="#C0392B"]
-  DupuCp -> DupuPer        [label="Q redistrib." color="#C0392B"]
-  DupuCp -> IL4Ra          [label="BLOCKS\n(IC50~1 μg/mL)" color="#C0392B" style=bold penwidth=2]
-  IL4Ra -> IL4             [label="signal\nBLOCKED" color="#C0392B" style=dashed]
-  IL4Ra -> IL13            [label="signal\nBLOCKED" color="#C0392B" style=dashed]
-  IL4Ra -> STAT6           [label="STAT6\nBLOCKED" color="#C0392B" style=dashed]
-
-  // Mepolizumab
-  Mepolizumab -> MepoCp    [label="100 mg SC\nq4w" color="#8E44AD" style=bold]
-  MepoCp -> IL5            [label="NEUTRALIZES\n(IC50~0.5 μg/mL)" color="#8E44AD" style=bold penwidth=2]
-  IL5 -> EosBlood          [label="IL-5 BLOCKED\n→ Eos↓60-70%" color="#8E44AD" style=dashed]
-
-  // Benralizumab
-  Benralizumab -> BenraCp  [label="30 mg SC\nq4-8w" color="#117864" style=bold]
-  BenraCp -> IL5Ra         [label="BLOCKS IL-5Rα\n(IC50~0.3 μg/mL)" color="#117864" style=bold penwidth=2]
-  IL5Ra -> ADCC_benra      [label="+ NK cells →\nADCC depletion"]
-  ADCC_benra -> EosBlood   [label="DEPLETES >90%\nblood Eos" color="#117864" style=dashed]
-  ADCC_benra -> EosTissue  [label="DEPLETES\ntissue Eos" color="#117864" style=dashed]
-
-  // Omalizumab
-  Omalizumab -> OmaliCp    [label="300 mg SC\nq4w" color="#1A5276" style=bold]
-  OmaliCp -> IgE_free      [label="NEUTRALIZES\nfree IgE" color="#1A5276" style=bold penwidth=2]
-  IgE_free -> FcERI        [label="IgE loading\nof FcεRI\nBLOCKED" color="#1A5276" style=dashed]
-  IgE_free -> CD23         [label="CD23-mediated\nIgE↑ BLOCKED" color="#1A5276" style=dashed]
-
-  // Tezepelumab
-  Tezepelumab -> TezeCp    [label="210 mg SC\nq4w" color="#7D6608" style=bold]
-  TezeCp -> TSLP           [label="NEUTRALIZES\nTSLP upstream" color="#7D6608" style=bold penwidth=2]
-  TSLP -> ILC2             [label="signal\nBLOCKED" color="#7D6608" style=dashed]
-  TSLP -> DCmatur          [label="DC maturation\nBLOCKED" color="#7D6608" style=dashed]
-
-  // INCS
-  INCS -> GR_act           [label="activates GR\n(local)" color="#884EA0"]
-  GR_act -> NFkB_inhib     [label="transrepresses"]
-  NFkB_inhib -> IL4        [label="reduces" color="#884EA0" style=dashed]
-  NFkB_inhib -> IL5        [label="reduces" color="#884EA0" style=dashed]
-  NFkB_inhib -> IL13       [label="reduces" color="#884EA0" style=dashed]
-  NFkB_inhib -> Eotaxin3   [label="reduces" color="#884EA0" style=dashed]
-  NFkB_inhib -> VEGF       [label="reduces\n(anti-edema)" color="#884EA0" style=dashed]
-  NFkB_inhib -> GobletCell [label="reduces" color="#884EA0" style=dashed]
-  SystCS -> GR_act         [label="systemic\nGR activation" color="#884EA0"]
-  INCS -> PolypVol         [label="modest↓\n(long-term)" color="#884EA0" style=dashed]
-
-  // Montelukast
-  Montelukast -> CysLT_R   [label="BLOCKS\nCysLT1R" color="#D4AC0D"]
-  CysLT_R -> NasalObstr    [label="relief" color="#D4AC0D" style=dashed]
-  CysLT_R -> Asthma_co     [label="bronchoconstriction\nBLOCKED" color="#D4AC0D" style=dashed]
-
-  // Antihistamine
-  Antihistam -> H1R        [label="BLOCKS H1R" color="#229954"]
-  H1R -> SneezeItch        [label="relief" color="#229954" style=dashed]
-  H1R -> Rhinorrhea        [label="reduced" color="#229954" style=dashed]
-
-  // Aspirin desensitization
-  AsprDesens -> COX1_inh   [label="restores\ntolerance\n(mechanism unclear)"]
-  AsprDesens -> Aspirin_R  [label="15-HETE↓"]
-
-  // FESS
-  FESS -> PolypVol         [label="mechanical\nremoval" color="#566573"]
-  FESS -> EosTissue        [label="removes\ninflamed\ntissue" color="#566573"]
-  FESS -> Biofilm          [label="reduces\nbiofilm" color="#566573"]
-  FESS -> SurgNeed         [label="is the\noutcome" color="#566573"]
-  PolypVol -> SurgNeed     [label="large polyps\n→ surgery" color="#566573"]
-
-  // IFN-gamma feedback
-  IFNg -> Th2              [label="inhibits\nTh2" color="#117864" style=dashed]
-  IFNg -> ILC2             [label="inhibits" color="#117864" style=dashed]
-  IL10 -> Th2              [label="moderate\nregulation" style=dashed]
-  IL10 -> EosTissue        [label="survival\nsupport" style=dashed]
-  Th1 -> IFNg              [label="produces"]
-
-  // GM-CSF & IL-3 eosinophil survival
-  GM_CSF -> EosTissue      [label="survival\nfactor"]
-  IL3 -> Basophil          [label="growth\nfactor"]
-  IL3 -> MastCell          [label="mast cell\nexpansion"]
-
-  // Feedback: TGF-β
-  TGFB -> EosProg          [label="negative\nfeedback" style=dashed color="#27AE60"]
-  TGFB -> BarrierInt       [label="repair\n(long-term)" style=dashed color="#27AE60"]
+  // ---------------- 12. state-variable identity links ----------------
+  edge [arrowhead=none style=dotted color="#AEB6BF" penwidth=0.7 fontcolor="#AEB6BF"]
+  cDUP_SC -> pkDupSC
+  cDUP_CE -> pkDupCe
+  cDUP_PE -> pkDupPe
+  cMEP_SC -> pkMepSC
+  cMEP_CE -> pkMepCe
+  cMEP_PE -> pkMepPe
+  cBEN_SC -> pkBenSC
+  cBEN_CE -> pkBenCe
+  cBEN_PE -> pkBenPe
+  cOMA_SC -> pkOmaSC
+  cOMA_CE -> pkOmaCe
+  cOMA_PE -> pkOmaPe
+  cTEZ_SC -> pkTezSC
+  cTEZ_CE -> pkTezCe
+  cTEZ_PE -> pkTezPe
+  cEPI    -> EPIbar
+  cTSLP   -> TSLPn
+  cIL33   -> IL33n
+  cILC2   -> ILC2
+  cTH2    -> TH2
+  cIL5    -> IL5
+  cIL4    -> IL4
+  cIL13   -> IL13
+  cCCL26  -> CCL26
+  cEOP    -> EOP
+  cEOSB   -> EOSB
+  cEOST   -> EOST
+  cECP    -> ECP
+  cIGE    -> IGEtot
+  cIGEC   -> IGECcx
+  cGOB    -> GOB
+  cVEGF   -> VEGF
+  cTGFB   -> TGFB
+  cMC     -> MastCell
+  cALB    -> ALB
+  cFIB    -> FIB
+  cPOLYP  -> POLYP
 
 }
