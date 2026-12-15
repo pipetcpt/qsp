@@ -1,4 +1,7 @@
 /*
+ * Revised 2026-12-15 (validation): inhibitory edges drawn as tee, PK labels
+ * aligned with the v2 ODE model, model-structure cluster added.
+ *
  * Cluster Headache (CH) — Quantitative Systems Pharmacology (QSP) mechanistic map
  * Trigeminal Autonomic Cephalalgia · Hypothalamus → Trigeminovascular → CGRP/PACAP/VIP
  * Pharmacology: O2, SC sumatriptan, zolmitriptan nasal, octreotide,
@@ -124,14 +127,14 @@ digraph cluster_headache_qsp {
         Zolmi_IN[label="Zolmitriptan 5/10 mg IN\nF≈40%", fillcolor="#CCFFFF"];
         Lido_IN [label="Intranasal lidocaine 4%", fillcolor="#CCFFFF"];
         Octreo  [label="Octreotide 100 µg SC", fillcolor="#CCFFFF"];
-        Pred    [label="Prednisone 60 mg→taper\n(bridge ≤2 wk)", fillcolor="#CCFFFF"];
-        GON     [label="GON block\nmethylprednisolone + lidocaine", fillcolor="#CCFFFF"];
-        Vera    [label="Verapamil 240-960 mg/d\nPR mandatory", fillcolor="#CCFFFF", penwidth=2];
-        Li      [label="Lithium 600-1200 mg/d\ntrough 0.6-0.8 mEq/L", fillcolor="#CCFFFF"];
+        Pred    [label="Prednisone 100 mg × 5 d\n→ taper 20 mg/3 d (PredCH)", fillcolor="#CCFFFF"];
+        GON     [label="Suboccipital steroid (GON)\ncortivazol × 3 (Leroux 2011)", fillcolor="#CCFFFF"];
+        Vera    [label="Verapamil 360-960 mg/d\nIR tid, ECG on titration", fillcolor="#CCFFFF", penwidth=2];
+        Li      [label="Lithium 600-1200 mg/d\ntarget 0.6-1.0 mmol/L", fillcolor="#CCFFFF"];
         Topi    [label="Topiramate 25-200 mg/d", fillcolor="#CCFFFF"];
         Melat   [label="Melatonin 10 mg HS", fillcolor="#CCFFFF"];
-        Galca   [label="Galcanezumab 300 mg SC\nCGRP-IgG4 mAb", fillcolor="#CCFFFF", penwidth=2];
-        Erenu   [label="Erenumab\nCGRP-R mAb (off-label)", fillcolor="#CCFFFF"];
+        Galca   [label="Galcanezumab 300 mg SC q30d\nanti-CGRP IgG4 (ECH only)", fillcolor="#CCFFFF", penwidth=2];
+        Erenu   [label="Erenumab\nCGRP-R mAb (CCH RCT negative)", fillcolor="#CCFFFF"];
         Civamide[label="Civamide IN\nTRPV1 modulator", fillcolor="#CCFFFF"];
         SPG_stim[label="SPG stimulator\nPathway-CH-1 trial", fillcolor="#CCFFFF"];
         VNS_nc  [label="nVNS gammaCore\nACT-1/ACT-2/PREVA", fillcolor="#CCFFFF"];
@@ -143,13 +146,13 @@ digraph cluster_headache_qsp {
     subgraph cluster_pk {
         label="9) Pharmacokinetics";
         style="rounded,filled"; fillcolor="#F0F0F0"; color="#5D6D7E";
-        Suma_PK [label="Sumatriptan SC\nCL 18 L/h, V 9 L,\nt½ ≈2 h", fillcolor="#E0E0E0"];
-        Zol_PK  [label="Zolmitriptan IN\nCL 9 L/h, t½ 2.5 h\nN-desmethyl active", fillcolor="#E0E0E0"];
-        Vera_PK [label="Verapamil PR\nCYP3A4, t½ 5-12 h\nactive norverapamil", fillcolor="#E0E0E0"];
-        Li_PK   [label="Lithium\n100% renal CL ≈25 mL/min\nTI narrow", fillcolor="#E0E0E0"];
-        Topi_PK [label="Topiramate\nCL 1.2 L/h, t½ 21 h\n70% renal", fillcolor="#E0E0E0"];
-        Galca_PK[label="Galcanezumab\nCL 0.008 L/h, t½ 27 d\nlinear, FcRn recycled", fillcolor="#E0E0E0"];
-        Pred_PK [label="Prednisolone\nactive, t½ 3 h\nbiologic 18-36 h", fillcolor="#E0E0E0"];
+        Suma_PK [label="Sumatriptan SC (2-cmt)\nF 0.97, CL 70 L/h, Vss 140 L\ntmax 11 min, Cmax 74 ng/mL, t½ 2 h", fillcolor="#E0E0E0"];
+        Zol_PK  [label="Zolmitriptan IN\n30% nasal + 70% GI absorption\nCL/F 180 L/h, t½ 2.7 h", fillcolor="#E0E0E0"];
+        Vera_PK [label="Verapamil IR tid\nCL/F 120 L/h (chronic), t½ 6 h\neffect-site t½ 3 d", fillcolor="#E0E0E0"];
+        Li_PK   [label="Lithium (mmol)\nrenal CL 1.5 L/h × CrCL/100\nV 0.7 L/kg, t½ 25 h", fillcolor="#E0E0E0"];
+        Topi_PK [label="Topiramate\nCL/F 1.4 L/h, V 0.7 L/kg\nt½ ≈27 h, 70% renal", fillcolor="#E0E0E0"];
+        Galca_PK[label="Galcanezumab SC\nCL/F 0.008 L/h, V/F 7.3 L\ntmax 6 d, t½ 26 d", fillcolor="#E0E0E0"];
+        Pred_PK [label="Prednisone → prednisolone\nCL 10 L/h, t½ 3.5 h\ngenomic effect t½ 12 h", fillcolor="#E0E0E0"];
     }
 
     /* ===== 10. PD / clinical endpoints ===== */
@@ -159,7 +162,7 @@ digraph cluster_headache_qsp {
         Attack_freq [label="Attacks/week\nprimary endpoint", fillcolor="#F5B7B1", penwidth=2];
         Duration_min[label="Attack duration min", fillcolor="#F5B7B1"];
         VAS_pain[label="VAS pain 0-10", fillcolor="#F5B7B1"];
-        Pain_free15 [label="Pain-free 15 min\n(triptan trials)", fillcolor="#F5B7B1"];
+        Pain_free15 [label="Relief at 15 min\n(O2 / triptan trials)", fillcolor="#F5B7B1"];
         Mean_red[label="Mean weekly attack\nreduction (CGRP mAb wk1-3 = 8.7 vs 5.2 placebo)", fillcolor="#F5B7B1"];
         Resp50  [label="≥50% responder rate", fillcolor="#F5B7B1"];
         CGRP_ser[label="Serum CGRP\n(jugular sample peak)", fillcolor="#F5B7B1"];
@@ -214,7 +217,7 @@ digraph cluster_headache_qsp {
     Heat -> Pial; Naps -> Hypo_post;
 
     SCN -> Hypo_post; PVN -> Hypo_post; ARC -> Hypo_post;
-    Orexin -> Hypo_post; Melat_sec -> Hypo_post [label="trough", style=dashed];
+    Orexin -> Hypo_post; Melat_sec -> Hypo_post [label="nocturnal trough\n= disinhibition", style=dashed, arrowhead=tee, color="#C0392B"];
     Cortisol_circ -> Hypo_post; Testos -> Hypo_post;
     Hypo_post -> Cluster_bout; Cluster_bout -> Remission [style=dotted];
 
@@ -241,26 +244,26 @@ digraph cluster_headache_qsp {
     /* ===== EDGES — drugs to receptors ===== */
     Suma_SC -> HT1B; Suma_SC -> HT1D; Suma_SC -> HT1F;
     Zolmi_IN -> HT1B; Zolmi_IN -> HT1D;
-    Galca -> CGRP [label="binds α/β", color="#138D75", penwidth=1.5];
-    Erenu -> CGRP_R [color="#138D75"];
-    Vera -> CaV; Vera -> PR_QT;
-    Li -> GSK3; Li -> Hypo_post [label="stabilise", style=dashed];
-    Topi -> Glu_TNC [label="↓AMPA"]; Topi -> CaV;
-    O2_high -> Pial [label="vasoconstr.", color="#138D75"];
-    O2_high -> SPG [label="↓parasymp", color="#138D75"];
-    Octreo -> SSTR; SSTR -> CGRP [label="↓release", color="#138D75"];
-    Lido_IN -> SPG;
-    Pred -> NeuroInflam [label="↓", color="#138D75"];
-    GON -> TNC [label="↓afferent"];
-    Melat -> SCN; Melat -> Hypo_post;
-    Civamide -> TRPV1; TRPV1 -> TG;
-    SPG_stim -> SPG [label="modulate"]; VNS_nc -> TNC; DBS -> Hypo_post;
+    Galca -> CGRP [label="neutralises α/β\n(free CGRP <1%)", penwidth=1.5, arrowhead=tee, color="#C0392B"];
+    Erenu -> CGRP_R [arrowhead=tee, color="#C0392B"];
+    Vera -> CaV [arrowhead=tee, color="#C0392B"]; Vera -> PR_QT;
+    Li -> GSK3; Li -> Hypo_post [label="stabilise (slow,\neffect t½ 7 d)", style=dashed, arrowhead=tee, color="#C0392B"];
+    Topi -> Glu_TNC [label="AMPA/kainate", arrowhead=tee, color="#C0392B"]; Topi -> CaV [arrowhead=tee, color="#C0392B"];
+    O2_high -> Pial [label="vasoconstriction", arrowhead=tee, color="#C0392B"];
+    O2_high -> SPG [label="parasympathetic\noutflow", arrowhead=tee, color="#C0392B"];
+    Octreo -> SSTR; SSTR -> CGRP [label="release", arrowhead=tee, color="#C0392B"];
+    Lido_IN -> SPG [label="Na+ channel block", arrowhead=tee, color="#C0392B"];
+    Pred -> NeuroInflam [arrowhead=tee, color="#C0392B"];
+    GON -> TNC [label="occipital afferent\nconvergence", arrowhead=tee, color="#C0392B"];
+    Melat -> SCN; Melat -> Hypo_post [arrowhead=tee, color="#C0392B"];
+    Civamide -> TRPV1 [label="desensitise", arrowhead=tee, color="#C0392B"]; TRPV1 -> TG;
+    SPG_stim -> SPG [label="modulate"]; VNS_nc -> TNC; DBS -> Hypo_post [label="modulate"];
     Psilo_lsd -> SCN [label="phase reset?"];
 
     /* ===== Receptors → physiology (acute abortion) ===== */
-    HT1B -> Pial [label="vasoconstr.", color="#1F77B4"];
-    HT1D -> CGRP [label="↓ release", color="#1F77B4"];
-    HT1F -> TG  [label="↓ neurogenic", color="#1F77B4"];
+    HT1B -> Pial [label="vasoconstriction", arrowhead=tee, color="#C0392B"];
+    HT1D -> CGRP [label="presynaptic\nrelease", arrowhead=tee, color="#C0392B"];
+    HT1F -> TG  [label="neuronal firing", arrowhead=tee, color="#C0392B"];
 
     /* ===== PK to drug nodes ===== */
     Suma_PK -> Suma_SC; Zol_PK -> Zolmi_IN; Vera_PK -> Vera;
@@ -269,14 +272,14 @@ digraph cluster_headache_qsp {
     /* ===== Clinical endpoints ===== */
     Pain_attack -> VAS_pain; Pain_attack -> Duration_min;
     Cluster_bout -> Attack_freq;
-    Suma_SC -> Pain_free15 [label="74% @15 min", color="#138D75"];
-    O2_high -> Pain_free15 [label="78% @15 min", color="#138D75"];
-    Galca -> Mean_red [label="ECH (Goadsby NEJM 2019)", color="#138D75"];
-    Vera -> Attack_freq [label="↓", color="#138D75"];
-    Li -> Attack_freq [label="↓ (chronic)", color="#138D75"];
-    Topi -> Attack_freq [label="↓"];
-    GON -> Attack_freq [label="bridge ↓"];
-    SPG_stim -> Attack_freq [label="device"];
+    Suma_SC -> Pain_free15 [label="74% vs 26%", color="#138D75"];
+    O2_high -> Pain_free15 [label="78% vs 20%", color="#138D75"];
+    Galca -> Mean_red [label="ECH −8.7 vs −5.2/wk", color="#138D75"];
+    Vera -> Attack_freq [label="−50% vs placebo wk 2", arrowhead=tee, color="#C0392B"];
+    Li -> Attack_freq [label="chronic CH; none in\nECH at 1 wk", arrowhead=tee, color="#C0392B"];
+    Topi -> Attack_freq [label="open-label only", arrowhead=tee, color="#C0392B"];
+    GON -> Attack_freq [label="bridge: 15-d attacks\n10.6 vs 30.3", arrowhead=tee, color="#C0392B"];
+    SPG_stim -> Attack_freq [label="device", arrowhead=tee, color="#C0392B"];
 
     /* ===== AE/safety ===== */
     Vera -> PR_QT; Li -> Li_tox; Topi -> Cog_topi; Galca -> Inj_site;
@@ -297,8 +300,29 @@ digraph cluster_headache_qsp {
     MastTry -> NeuroInflam; MastTry -> Pial;
     Cluster_bout -> EpCH; EpCH -> ChCH [style=dotted, label="evolution 10-15%"];
     Hypo_post -> HypoVol [style=dashed];
-    Indo_neg -> Pain_attack [style=dotted, color="#999999"];
     ONS -> TNC [label="modulate"];
-    Pred -> PGE2 [label="↓", color="#138D75"];
-    Pred -> MastTry [label="↓ stabilise", color="#138D75"];
+    Pred -> PGE2 [arrowhead=tee, color="#C0392B"];
+    Pred -> MastTry [label="stabilise", arrowhead=tee, color="#C0392B"];
+
+    /* ===== v2 ODE model structure (added at validation 2026-12-15) ===== */
+    subgraph cluster_model {
+        label="13) ODE model v2 — how the map is simulated";
+        style="rounded,filled"; fillcolor="#FEF9E7"; color="#B7950B";
+        Gate_G   [label="Bout gate G(t)\nlogistic on/off (episodic)\nG = 1 (chronic)", fillcolor="#FCF3CF"];
+        GEN_n    [label="Generator GEN\ndGEN/dt = k(G·(1−I_hyp) − GEN)", fillcolor="#FCF3CF"];
+        Ihyp     [label="I_hyp = 1 − Π(1 − E_i)\nverapamil · lithium · prednisolone · topiramate", fillcolor="#FCF3CF"];
+        Lambda_n [label="Attack rate λ(t) = LAM·circ(t)·(1−E_GON)·\n[W·CGRP_free + (1−W)·PACAP]\nW = 0.30 episodic, 0.06 chronic", fillcolor="#FCF3CF", penwidth=2];
+        Hz_end   [label="Attack termination hazard\nh = H0 + Hmax·E_triptan + Hmax·O2\n(acute drugs end attacks, never prevent them)", fillcolor="#FCF3CF", penwidth=2];
+        CCH_fail [label="Galcanezumab CCH\n−5.4 vs −4.6/wk (NS)\nDodick 2020", fillcolor="#FCF3CF"];
+        Placebo  [label="Placebo / regression\nto the mean (25%)", fillcolor="#FCF3CF"];
+    }
+    Gate_G -> GEN_n; Ihyp -> GEN_n [arrowhead=tee, color="#C0392B"];
+    Vera -> Ihyp; Li -> Ihyp; Pred -> Ihyp; Topi -> Ihyp;
+    GEN_n -> CGRP; GEN_n -> PACAP; Cluster_bout -> Gate_G [style=dashed];
+    CGRP_R -> Lambda_n; PACAP -> Lambda_n; GON -> Lambda_n [arrowhead=tee, color="#C0392B"];
+    Placebo -> Lambda_n [arrowhead=tee, color="#C0392B", style=dashed];
+    Lambda_n -> Attack_freq [penwidth=1.6];
+    HT1B -> Hz_end; HT1D -> Hz_end; O2_high -> Hz_end [label="O2 15 min"];
+    Hz_end -> Pain_free15; Hz_end -> Duration_min [label="shortens", arrowhead=tee, color="#C0392B"];
+    Galca -> CCH_fail [style=dashed]; ChCH -> CCH_fail [label="W_CGRP 0.06", style=dashed];
 }

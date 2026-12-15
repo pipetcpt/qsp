@@ -1,365 +1,397 @@
 # =============================================================================
-# Cluster Headache (CH) — Quantitative Systems Pharmacology (QSP) ODE model
-# mrgsolve format
+# Cluster Headache (CH) — QSP model, v2 (rebuilt 2026-12-15 during validation)
+# mrgsolve, time unit = HOURS throughout
 #
-# Scope
-#   - Hypothalamic generator (circadian gate) driving trigeminovascular attacks
-#   - Attack-rate state controlled by CGRP & PACAP tone; modulated by treatments
-#   - PK/PD of 7 drugs : sumatriptan SC, zolmitriptan IN, verapamil PR,
-#                        lithium, topiramate, galcanezumab (CGRP mAb), prednisone
-#   - Devices/non-PK : O2 (effect compartment), GON block (decaying effect)
-#   - Clinical endpoints : attacks/week, mean weekly attack rate, response
+# Why v2: v1 never parsed (unannotated @annotated parameters), and patched to
+# run it had (i) no bout structure (BOUT_LEN/REMISSION/BOUT_TIMER were never
+# used, so an "episodic" bout never ended), (ii) acute abortives (O2, triptans)
+# acting by suppressing the *generation* of new attacks rather than ending the
+# attack in progress, so pain-free-at-15-min could not be computed, (iii)
+# lithium in mg read as mEq/L (≈7x error), (iv) galcanezumab equally effective
+# in chronic CH although the phase-3 CCH trial failed, and (v) a baseline that
+# started from zero and took ~1 week to reach its own bout state.
 #
-# Citations used to anchor parameters (see ch_references.md)
-#   - Goadsby et al. NEJM 2019 (galcanezumab eCH) -- mean attack reduction 8.7 vs 5.2
-#   - Cohen et al. JAMA 2009 (high-flow O2) -- 78% pain-free @15 min
-#   - Ekbom et al. NEJM 1991 (SC sumatriptan) -- 74% relief @15 min
-#   - Leone et al. Neurology 2000 (verapamil RCT) -- 240 mg/d efficacy
-#   - Steiner et al. Cephalalgia 1997 (lithium vs verapamil)
-#   - Wei DY, Goadsby PJ. Curr Pain Headache Rep 2021 (pharmacology review)
+# Structure (26 ODE states)
+#   PK (20): sumatriptan SC 2-cmt (3), zolmitriptan IN dual nasal/GI absorption
+#            (3), verapamil + effect site (3), lithium + effect site (3, mmol),
+#            topiramate (2), galcanezumab SC (2), prednisone->prednisolone +
+#            effect site (3), suboccipital steroid (GON) local depot (1)
+#   Disease (6): hypothalamic generator GEN, trigeminal CGRP release, PACAP
+#            release, O2 effect site, attack survival ATK_S, cumulative attacks
 #
-# Compartments (23 main ODE + auxiliary):
-#   1  SUMA_DEPOT     sumatriptan SC depot                        (mg)
-#   2  SUMA_CENT      sumatriptan central                         (mg)
-#   3  ZOL_DEPOT      zolmitriptan IN depot                        (mg)
-#   4  ZOL_CENT       zolmitriptan central                         (mg)
-#   5  ZOL_PER        zolmitriptan peripheral                      (mg)
-#   6  VERA_DEPOT     verapamil PR depot                           (mg)
-#   7  VERA_CENT      verapamil central                            (mg)
-#   8  VERA_PER       verapamil peripheral                         (mg)
-#   9  LI_DEPOT       lithium depot                                (mg)
-#   10 LI_CENT        lithium central                              (mg)
-#   11 TOPI_DEPOT     topiramate depot                             (mg)
-#   12 TOPI_CENT      topiramate central                           (mg)
-#   13 GALCA_SC       galcanezumab SC depot                        (mg)
-#   14 GALCA_CENT     galcanezumab central                         (mg)
-#   15 PRED_DEPOT     prednisone PO depot                          (mg)
-#   16 PRED_CENT      prednisolone central                         (mg)
-#   17 HYPO_DRIVE     hypothalamic excitability (0=quiet 1=active)
-#   18 CGRP           trigeminal CGRP tone (a.u., reference 1.0)
-#   19 PACAP          PACAP / VIP tone (a.u.)
-#   20 PIAL           pial vasodilation effect site (a.u.)
-#   21 ATTACK_HZ      instantaneous attack hazard /h
-#   22 CUM_ATTACKS    cumulative attacks count
-#   23 BOUT_TIMER     within-bout time (d) for episodic CH gate
-#   24 O2_EFFECT      bolus O2 effect compartment (transient)
-#   25 GON_EFF        GON block effect compartment (decays over weeks)
+# Two layers, deliberately separated
+#   1. ATTACK FREQUENCY (preventive layer, days-weeks)
+#      lambda(t) [attacks/day] = LAM * circ(t) * (1 - E_GON) * placebo(t) *
+#                 [ W_CGRP * S_cgrp * f_free(galcanezumab) + (1 - W_CGRP) * S_pacap ]
+#      GEN relaxes to G(t) * (1 - I_hyp), where G(t) is the bout gate (logistic
+#      on/off for episodic CH, 1 for chronic CH) and I_hyp combines verapamil,
+#      lithium, prednisolone and topiramate effect-site actions.
+#   2. ATTACK TERMINATION (acute layer, minutes)
+#      An attack starts with ATK_S = 1 (bolus). dATK_S/dt = -h(t) * ATK_S with
+#      h = H0 + HMAX_TRIP * E_triptan(C) + HMAX_O2 * O2_E. "Relief" (pain
+#      reduced to none/mild, the endpoint of the acute trials) by time t is
+#      1 - ATK_S(t). H0 is the spontaneous end of an untreated attack.
 #
-# Five+ scenarios (see "events" examples at bottom):
-#   S0 No treatment
-#   S1 O2 + sumatriptan abortive
-#   S2 Verapamil 240->480 mg/d preventive
-#   S3 Verapamil + lithium (chronic CH)
-#   S4 Galcanezumab 300 mg SC monthly
-#   S5 Prednisone bridge + verapamil (induction)
-#   S6 GON block + verapamil
+# Calibration anchors (see ch_references.md and ch_validation_report.md)
+#   Cohen 2009 JAMA (O2 78% vs air 20% @15 min); Sumatriptan CH Study Group
+#   1991 NEJM (6 mg SC relief 74% vs 26% @15 min); Cittadini 2006 / Rapoport
+#   2007 (zolmitriptan IN 5/10 mg relief @30 min 40-50% / 62-63% vs 21-30%);
+#   Goadsby 2019 NEJM (galcanezumab ECH: -8.7 vs -5.2 attacks/wk, wk 1-3);
+#   Dodick 2020 Cephalalgia (galcanezumab CCH: -5.4 vs -4.6, failed);
+#   Obermann 2021 Lancet Neurol (prednisone + verapamil, wk-1 attacks 7.1 vs
+#   9.5); Leroux 2011 Lancet Neurol (suboccipital cortivazol x3, attacks in
+#   15 d 10.6 vs 30.3); Steiner 1997 (lithium ECH 1 wk, no effect);
+#   Leone 2000 Neurology (verapamil 120 mg tid, 14 d, effective).
 # =============================================================================
 
-library(mrgsolve)
-library(tidyverse)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
 ch_code <- '
-$PROB Cluster Headache QSP — hypothalamic-trigeminovascular axis with 7 drugs
+$PROB Cluster headache QSP v2 - bout gate, hypothalamic generator, CGRP/PACAP, attack termination
 
 $PARAM @annotated
-// ---- sumatriptan SC PK
-KA_SUMA   :  2.5   : SC absorption rate /h
-CL_SUMA   :  18    : Sumatriptan CL (L/h)
-V_SUMA    :  9     : Central V (L)
-EC50_SUMA :  20    : Conc giving 50% acute abortive effect (ng/mL)
-EMAX_SUMA :  0.92  : Max fraction of attack hazard reduction
-
-// ---- zolmitriptan IN PK
-KA_ZOL    :  1.5   : IN absorption /h
-CL_ZOL    :  9     : CL (L/h)
-V_ZOL     :  90    : Central V (L)
-Q_ZOL     :  6     : intercompartmental (L/h)
-VP_ZOL    :  60    : peripheral V (L)
-EMAX_ZOL  :  0.80  : abortive Emax
-EC50_ZOL  :  6     : ng/mL
-
-// ---- verapamil PR PK (extended release, racemic)
-KA_VERA   :  0.20  : absorption /h
-CL_VERA   :  60    : apparent CL (L/h)
-V_VERA    :  300   : central V (L)
-Q_VERA    :  35    : intercompartmental (L/h)
-VP_VERA   :  500   : peripheral V (L)
-EC50_VERA :  90    : ng/mL effective for prevention
-EMAX_VERA :  0.55  : max fractional attack-rate reduction
-
-// ---- lithium PK (single compartment, renal)
-KA_LI     :  1.5   : absorption /h
-CL_LI     :  1.5   : CL (L/h, ≈25 mL/min)
-V_LI      :  45    : V (L)
-EC50_LI   :  0.6   : mEq/L
-EMAX_LI   :  0.50  : preventive
-
-// ---- topiramate PK
-KA_TOPI   :  0.6   : /h
-CL_TOPI   :  1.2   : L/h
-V_TOPI    :  60    : L
-EC50_TOPI :  5     : µg/mL
-EMAX_TOPI :  0.35
-
-// ---- galcanezumab PK (SC mAb, FcRn recycled, linear)
-KA_GALCA  :  0.012 : SC absorption /h (≈ F 0.75 t_abs days)
-CL_GALCA  :  0.008 : L/h ≈ 0.19 L/d
-V_GALCA   :  7.5   : L
-EC50_GALCA:  1.5   : µg/mL drug at site, IC50 of CGRP binding
-EMAX_GALCA:  0.65  : max attack-rate reduction (eCH ECH trial scale)
-
-// ---- prednisolone PK (active form from prednisone)
-KA_PRED   :  2.5   : /h (rapid)
-CL_PRED   :  6     : L/h
-V_PRED    :  40    : L
-EC50_PRED :  20    : ng/mL
-EMAX_PRED :  0.70  : transitional bridge
-
-// ---- disease parameters (hypothalamic generator)
-BASE_HYPO :  0.05  : tonic hypothalamic drive baseline (quiet remission)
-BOUT_AMP  :  0.95  : in-bout drive amplitude
-KIN_HYPO  :  0.020 : drive build-up /h
-KOUT_HYPO :  0.010 : drive decay /h
-KIN_CGRP  :  0.15  : CGRP production rate driven by hypothalamus
-KOUT_CGRP :  0.30  : CGRP elimination /h
-KIN_PACAP :  0.08  : PACAP production /h
-KOUT_PACAP:  0.20  : PACAP elimination /h
-PIAL_HALF :  3     : pial response half-time (h)
-ATTACK_K0 :  0.001 : baseline attack hazard /h (~ 0.024 /d ~ no attacks)
-ATTACK_KSAT:  0.18 : max hazard /h ( ≈ 4 attacks/day cap )
-CGRP_SET  :  1.0   : reference CGRP tone (mAb at this point ≈50% effect)
-PACAP_SET :  1.0   : reference PACAP tone
-KO2_ON    :  3.0   : O2 effect time-constant on (/h)
-KO2_OFF   :  6.0   : O2 effect decay /h
-GON_HL    :  336   : GON-block effect half-life (h ~ 2 weeks)
-
-// ---- circadian / bout gate
-CIRC_AMP  :  0.35  : 24-h amplitude on hazard
-CIRC_PHASE:  3     : night peak (~03:00 hr-of-day)
-BOUT_LEN  :  42    : days in bout
-REMISSION :  240   : days in remission
-BOUT_ON   :  1     : start in active bout (1) or not (0)
-
-// ---- patient covariates
-CrCL      :  100   : creatinine clearance (mL/min)
-WT        :  78    : body weight (kg)
-SEX       :  1     : 1=M 0=F
-SMOKER    :  1     : 1 active 0 no
-CHRONIC   :  0     : 1 chronic CH (no remission)
+// ---------------- sumatriptan SC (Fowler 1991; Dixon 1993)
+KA_SUMA   : 8.0    : SC absorption (1/h); tmax ~10-12 min
+F_SUMA    : 0.97   : SC bioavailability (-)
+CL_SUMA   : 70     : clearance (L/h; ~1160 mL/min)
+VC_SUMA   : 40     : central volume (L)
+Q_SUMA    : 90     : intercompartmental CL (L/h)
+VP_SUMA   : 100    : peripheral volume (L); Vss ~140 L
+EC50_SUMA : 40     : plasma conc for 50% 5-HT1B/1D effect (ng/mL), calibrated
+// ---------------- zolmitriptan IN (Yates 2002)
+FN_ZOL    : 0.30   : fraction absorbed across nasal mucosa (-)
+KAN_ZOL   : 3.0    : nasal absorption (1/h)
+KAG_ZOL   : 0.8    : swallowed fraction GI absorption (1/h)
+CL_ZOL    : 180    : CL/F (L/h)
+V_ZOL     : 700    : V/F (L); t1/2 ~2.7 h
+EC50_ZOL  : 25     : ng/mL incl. N-desmethyl metabolite potency, calibrated
+// ---------------- triptan / O2 attack-termination PD
+H0        : 0.80   : spontaneous attack-termination hazard (1/h); median attack 52 min
+HMAX_TRIP : 9.0    : max added termination hazard at full 5-HT1B/1D effect (1/h)
+HMAX_O2   : 6.5    : added termination hazard at full O2 effect (1/h)
+KE0_O2    : 20     : O2 effect-site rate (1/h); t1/2 ~2 min
+O2_START  : -1     : O2 start time (h); <0 = not given
+O2_DUR    : 0.25   : O2 duration (h); 15 min at 12 L/min
+// ---------------- verapamil (IR, chronic dosing; Maeda 2011)
+KA_VERA   : 1.0    : absorption (1/h)
+CL_VERA   : 120    : CL/F at steady state (L/h)
+V_VERA    : 1100   : V/F (L); t1/2 ~6.4 h
+KE0_VERA  : 0.0096 : effect-site rate (1/h); t1/2 3 d (clinical onset 1-2 wk)
+EC50_VERA : 70     : effect-site conc (ng/mL)
+EMAX_VERA : 0.85   : max generator suppression (-)
+// ---------------- lithium (mmol; Li2CO3 mg x 0.02707 = mmol Li)
+F_LI      : 0.02707 : mg Li2CO3 -> mmol Li (bioavailability ~1)
+KA_LI     : 0.8    : absorption (1/h)
+CL_LI     : 1.5    : renal CL at CrCL 100 (L/h; ~25 mL/min)
+VKG_LI    : 0.7    : V (L/kg)
+KE0_LI    : 0.0041 : effect-site rate (1/h); t1/2 7 d
+EC50_LI   : 0.5    : mmol/L
+EMAX_LI   : 0.65   : max generator suppression (-)
+// ---------------- topiramate (Doose 2003)
+KA_TOPI   : 1.5    : absorption (1/h)
+CL_TOPI   : 1.4    : CL/F (L/h)
+VKG_TOPI  : 0.7    : V/F (L/kg)
+EC50_TOPI : 6      : mg/L
+EMAX_TOPI : 0.40   : max generator suppression (open-label evidence only)
+// ---------------- galcanezumab (Kielbasa 2020 popPK)
+KA_GAL    : 0.020  : SC absorption (1/h); tmax ~6 d
+CL_GAL    : 0.008  : CL/F (L/h)
+V_GAL     : 7.3    : V/F (L)
+KD_GAL    : 0.05   : apparent in-vivo KD for CGRP neutralisation (ug/mL)
+// ---------------- prednisone -> prednisolone
+F_PRED    : 0.80   : prednisone -> prednisolone conversion x F (-)
+KA_PRED   : 1.5    : absorption (1/h)
+CL_PRED   : 10     : CL (L/h)
+V_PRED    : 50     : V (L); t1/2 ~3.5 h
+KE0_PRED  : 0.058  : genomic effect-site rate (1/h); t1/2 12 h
+EC50_PRED : 150    : effect-site conc (ng/mL)
+EMAX_PRED : 0.70   : max generator suppression (-)
+// ---------------- suboccipital steroid (GON) injection, local depot
+K_GON     : 0.0041 : local steroid effect decay (1/h); t1/2 7 d
+ED50_GON  : 0.4    : depot (injection units) for 50% effect
+EMAX_GON  : 0.85   : max suppression of trigeminocervical attack generation
+// ---------------- generator, neuropeptides, attack rate
+LAM       : 2.55   : in-bout attack rate at GEN = 1 (attacks/day; ECH ~17.5/wk)
+LAM_CCH   : 2.7    : chronic CH in-bout rate (attacks/day; ~19/wk)
+KGEN      : 0.025  : generator relaxation (1/h); t1/2 28 h
+KCG       : 0.10   : CGRP release turnover (1/h)
+KPA       : 0.10   : PACAP release turnover (1/h)
+CG_REM    : 0.40   : CGRP release in remission (fraction of in-bout)
+PA_REM    : 0.40   : PACAP release in remission (fraction of in-bout)
+W_CGRP_E  : 0.30   : CGRP-dependent fraction of attack generation, episodic
+W_CGRP_C  : 0.06   : CGRP-dependent fraction, chronic (calibrated to CCH failure)
+CIRC_AMP  : 0.50   : 24-h amplitude of attack propensity
+CIRC_PEAK : 2      : clock hour of peak propensity (02:00)
+// ---------------- bout gate (days from t = 0)
+T_ON      : -60    : bout onset midpoint (d); <0 = already in bout at t = 0
+S_ON      : 2      : onset steepness (d)
+T_REM     : 24     : bout end midpoint (d)
+S_REM     : 7      : remission steepness (d)
+CHRONIC   : 0      : 1 = chronic CH (no remission gate)
+// ---------------- trial context
+PLAC      : 0      : placebo/regression-to-mean fraction (trial simulations)
+T_PLAC    : 72     : placebo onset (h)
+// ---------------- covariates
+WT        : 78     : body weight (kg)
+CrCL      : 100    : creatinine clearance (mL/min)
 
 $CMT @annotated
-SUMA_DEPOT  : sumatriptan SC depot
-SUMA_CENT   : sumatriptan central
-ZOL_DEPOT   : zolmitriptan IN depot
-ZOL_CENT    : zolmitriptan central
-ZOL_PER     : zolmitriptan peripheral
-VERA_DEPOT  : verapamil PR depot
-VERA_CENT   : verapamil central
-VERA_PER    : verapamil peripheral
-LI_DEPOT    : lithium depot
-LI_CENT     : lithium central
-TOPI_DEPOT  : topiramate depot
-TOPI_CENT   : topiramate central
-GALCA_SC    : galcanezumab SC depot
-GALCA_CENT  : galcanezumab central
-PRED_DEPOT  : prednisone depot
-PRED_CENT   : prednisolone central
-HYPO_DRIVE  : hypothalamic excitability
-CGRP        : trigeminal CGRP tone (a.u.)
-PACAP       : PACAP tone (a.u.)
-PIAL        : pial vasodilation effect site
-ATTACK_HZ   : instantaneous attack hazard /h
-CUM_ATTACKS : cumulative attacks
-BOUT_TIMER  : days within current bout
-O2_EFFECT   : O2 effect site
-GON_EFF     : GON block effect site
+SUMA_SC   : sumatriptan SC depot (mg)
+SUMA_C    : sumatriptan central (mg)
+SUMA_P    : sumatriptan peripheral (mg)
+ZOL_N     : zolmitriptan nasal depot (mg)
+ZOL_G     : zolmitriptan swallowed/GI depot (mg)
+ZOL_C     : zolmitriptan central (mg)
+VERA_G    : verapamil gut (mg)
+VERA_C    : verapamil central (mg)
+VERA_E    : verapamil effect site (ng/mL)
+LI_G      : lithium gut (mmol)
+LI_C      : lithium central (mmol)
+LI_E      : lithium effect site (mmol/L)
+TOPI_G    : topiramate gut (mg)
+TOPI_C    : topiramate central (mg)
+GAL_SC    : galcanezumab SC depot (mg)
+GAL_C     : galcanezumab central (mg)
+PRED_G    : prednisone gut (mg)
+PRED_C    : prednisolone central (mg)
+PRED_E    : prednisolone effect site (ng/mL)
+GON_D     : suboccipital steroid depot (injection units)
+GEN       : hypothalamic generator activity (0-1)
+CGRP      : trigeminal CGRP release (in-bout = 1)
+PACAP     : PACAP/VIP release (in-bout = 1)
+O2_E      : O2 effect site (0-1)
+ATK_S     : probability the index attack is still moderate/severe
+CUM_ATK   : cumulative attacks
+
+$GLOBAL
+double gate(double tday, double ton, double son, double trem, double srem, double chronic) {
+  if (chronic > 0.5) return 1.0;
+  double on  = 1.0 / (1.0 + exp(-(tday - ton) / son));
+  double off = 1.0 / (1.0 + exp( (tday - trem) / srem));
+  return on * off;
+}
 
 $MAIN
-double cl_li = CL_LI * (CrCL/100);   // renal scaling for lithium
-double bout_drive = BOUT_ON * BOUT_AMP;
-// chronic CH never enters remission gate
-if(CHRONIC == 1) bout_drive = BOUT_AMP;
+F_SUMA_SC = F_SUMA;
+F_ZOL_N   = FN_ZOL;
+F_ZOL_G   = 1.0 - FN_ZOL;
+F_LI_G    = F_LI;
+F_PRED_G  = F_PRED;
+
+double V_LI   = VKG_LI * WT;
+double V_TOPI = VKG_TOPI * WT;
+double cl_li  = CL_LI * CrCL / 100.0;
+double W_CGRP = (CHRONIC > 0.5) ? W_CGRP_C : W_CGRP_E;
+double LAMx   = (CHRONIC > 0.5) ? LAM_CCH  : LAM;
+
+// exact in-bout state at t = 0 (no drug)
+double G0 = gate(0.0, T_ON, S_ON, T_REM, S_REM, CHRONIC);
+GEN_0   = G0;
+CGRP_0  = CG_REM + (1.0 - CG_REM) * G0;
+PACAP_0 = PA_REM + (1.0 - PA_REM) * G0;
 
 $ODE
-// concentrations
-double CP_SUMA  = SUMA_CENT * 1000 / V_SUMA;          // ng/mL (mg->µg & ng adj.)
-double CP_ZOL   = ZOL_CENT  * 1000 / V_ZOL;           // ng/mL
-double CP_VERA  = VERA_CENT * 1000 / V_VERA;          // ng/mL
-double CP_LI    = LI_CENT   / V_LI;                   // mEq/L (mg -> mEq approx)
-double CP_TOPI  = TOPI_CENT / V_TOPI;                 // µg/mL
-double CP_GALCA = GALCA_CENT / V_GALCA;               // µg/mL
-double CP_PRED  = PRED_CENT * 1000 / V_PRED;          // ng/mL
+double tday = SOLVERTIME / 24.0;
 
-// ---- PK ODEs
-dxdt_SUMA_DEPOT = -KA_SUMA  * SUMA_DEPOT;
-dxdt_SUMA_CENT  =  KA_SUMA  * SUMA_DEPOT - (CL_SUMA / V_SUMA) * SUMA_CENT;
+// ---------- concentrations
+double C_SUMA = SUMA_C / VC_SUMA * 1000.0;   // ng/mL
+double C_ZOL  = ZOL_C  / V_ZOL   * 1000.0;   // ng/mL
+double C_VERA = VERA_C / V_VERA  * 1000.0;   // ng/mL
+double C_LI   = LI_C   / V_LI;               // mmol/L
+double C_TOPI = TOPI_C / V_TOPI;             // mg/L
+double C_GAL  = GAL_C  / V_GAL;              // ug/mL (mg/L)
+double C_PRED = PRED_C / V_PRED  * 1000.0;   // ng/mL
 
-dxdt_ZOL_DEPOT  = -KA_ZOL  * ZOL_DEPOT;
-dxdt_ZOL_CENT   =  KA_ZOL  * ZOL_DEPOT
-                  - (CL_ZOL / V_ZOL) * ZOL_CENT
-                  - (Q_ZOL  / V_ZOL) * ZOL_CENT
-                  + (Q_ZOL  / VP_ZOL) * ZOL_PER;
-dxdt_ZOL_PER    =  (Q_ZOL / V_ZOL) * ZOL_CENT - (Q_ZOL / VP_ZOL) * ZOL_PER;
+// ---------- PK
+dxdt_SUMA_SC = -KA_SUMA * SUMA_SC;
+dxdt_SUMA_C  =  KA_SUMA * SUMA_SC - (CL_SUMA + Q_SUMA) / VC_SUMA * SUMA_C + Q_SUMA / VP_SUMA * SUMA_P;
+dxdt_SUMA_P  =  Q_SUMA / VC_SUMA * SUMA_C - Q_SUMA / VP_SUMA * SUMA_P;
 
-dxdt_VERA_DEPOT = -KA_VERA * VERA_DEPOT;
-dxdt_VERA_CENT  =  KA_VERA * VERA_DEPOT
-                  - (CL_VERA / V_VERA) * VERA_CENT
-                  - (Q_VERA  / V_VERA) * VERA_CENT
-                  + (Q_VERA  / VP_VERA) * VERA_PER;
-dxdt_VERA_PER   =  (Q_VERA / V_VERA) * VERA_CENT - (Q_VERA / VP_VERA) * VERA_PER;
+dxdt_ZOL_N = -KAN_ZOL * ZOL_N;
+dxdt_ZOL_G = -KAG_ZOL * ZOL_G;
+dxdt_ZOL_C =  KAN_ZOL * ZOL_N + KAG_ZOL * ZOL_G - CL_ZOL / V_ZOL * ZOL_C;
 
-dxdt_LI_DEPOT   = -KA_LI * LI_DEPOT;
-dxdt_LI_CENT    =  KA_LI * LI_DEPOT - (cl_li / V_LI) * LI_CENT;
+dxdt_VERA_G = -KA_VERA * VERA_G;
+dxdt_VERA_C =  KA_VERA * VERA_G - CL_VERA / V_VERA * VERA_C;
+dxdt_VERA_E =  KE0_VERA * (C_VERA - VERA_E);
 
-dxdt_TOPI_DEPOT = -KA_TOPI * TOPI_DEPOT;
-dxdt_TOPI_CENT  =  KA_TOPI * TOPI_DEPOT - (CL_TOPI / V_TOPI) * TOPI_CENT;
+dxdt_LI_G = -KA_LI * LI_G;
+dxdt_LI_C =  KA_LI * LI_G - cl_li / V_LI * LI_C;
+dxdt_LI_E =  KE0_LI * (C_LI - LI_E);
 
-dxdt_GALCA_SC   = -KA_GALCA * GALCA_SC;
-dxdt_GALCA_CENT =  KA_GALCA * GALCA_SC - (CL_GALCA / V_GALCA) * GALCA_CENT;
+dxdt_TOPI_G = -KA_TOPI * TOPI_G;
+dxdt_TOPI_C =  KA_TOPI * TOPI_G - CL_TOPI / V_TOPI * TOPI_C;
 
-dxdt_PRED_DEPOT = -KA_PRED * PRED_DEPOT;
-dxdt_PRED_CENT  =  KA_PRED * PRED_DEPOT - (CL_PRED / V_PRED) * PRED_CENT;
+dxdt_GAL_SC = -KA_GAL * GAL_SC;
+dxdt_GAL_C  =  KA_GAL * GAL_SC - CL_GAL / V_GAL * GAL_C;
 
-// ---- circadian modulation (24-h cycle, fits peak in early hours)
-double hr     = fmod(SOLVERTIME, 24.0);
-double circ   = 1.0 + CIRC_AMP * cos(2*M_PI*(hr - CIRC_PHASE) / 24.0);
+dxdt_PRED_G = -KA_PRED * PRED_G;
+dxdt_PRED_C =  KA_PRED * PRED_G - CL_PRED / V_PRED * PRED_C;
+dxdt_PRED_E =  KE0_PRED * (C_PRED - PRED_E);
 
-// ---- bout timer (episodic vs chronic)
-dxdt_BOUT_TIMER = 1.0/24.0;   // accrue days; reset via $TABLE if needed (here simple)
+dxdt_GON_D = -K_GON * GON_D;
 
-// ---- hypothalamic drive (target circ * bout_drive)
-double hypo_target = BASE_HYPO + circ * bout_drive;
-dxdt_HYPO_DRIVE = KIN_HYPO * (hypo_target - HYPO_DRIVE);
+// ---------- preventive pharmacodynamics
+double E_VERA = EMAX_VERA * VERA_E / (VERA_E + EC50_VERA);
+double E_LI   = EMAX_LI   * LI_E   / (LI_E   + EC50_LI);
+double E_TOPI = EMAX_TOPI * C_TOPI / (C_TOPI + EC50_TOPI);
+double E_PRED = EMAX_PRED * PRED_E / (PRED_E + EC50_PRED);
+double I_HYP  = 1.0 - (1.0 - E_VERA) * (1.0 - E_LI) * (1.0 - E_TOPI) * (1.0 - E_PRED);
+double E_GON  = EMAX_GON * GON_D / (GON_D + ED50_GON);
+double F_FREE = 1.0 / (1.0 + C_GAL / KD_GAL);           // free CGRP fraction
 
-// ---- drug effects on hypothalamic drive (preventive)
-double E_vera   = EMAX_VERA  * CP_VERA  / (CP_VERA  + EC50_VERA);
-double E_li     = EMAX_LI    * CP_LI    / (CP_LI    + EC50_LI);
-double E_topi   = EMAX_TOPI  * CP_TOPI  / (CP_TOPI  + EC50_TOPI);
-double E_galca  = EMAX_GALCA * CP_GALCA / (CP_GALCA + EC50_GALCA);
-double E_pred   = EMAX_PRED  * CP_PRED  / (CP_PRED  + EC50_PRED);
-double E_gon    = GON_EFF;                                // 0..1 fraction
-double preventive = 1 - (1-E_vera)*(1-E_li)*(1-E_topi)*(1-E_galca)*(1-E_pred)*(1-E_gon);
-if(preventive > 0.95) preventive = 0.95;
+// ---------- hypothalamic generator & neuropeptides
+double G = gate(tday, T_ON, S_ON, T_REM, S_REM, CHRONIC);
+dxdt_GEN   = KGEN * (G * (1.0 - I_HYP) - GEN);
+dxdt_CGRP  = KCG  * (CG_REM + (1.0 - CG_REM) * GEN - CGRP);
+dxdt_PACAP = KPA  * (PA_REM + (1.0 - PA_REM) * GEN - PACAP);
 
-// ---- trigeminovascular tone driven by hypothalamus, dampened by preventive
-double drive_eff = HYPO_DRIVE * (1 - preventive);
-dxdt_CGRP  = KIN_CGRP  * drive_eff - KOUT_CGRP  * CGRP;
-dxdt_PACAP = KIN_PACAP * drive_eff - KOUT_PACAP * PACAP;
+double S_CGRP  = (CGRP  - CG_REM) / (1.0 - CG_REM);
+double S_PACAP = (PACAP - PA_REM) / (1.0 - PA_REM);
+if (S_CGRP  < 0) S_CGRP  = 0;
+if (S_PACAP < 0) S_PACAP = 0;
 
-// ---- pial response (effect compartment of CGRP+PACAP)
-double pial_drive = 0.6*CGRP + 0.4*PACAP;
-dxdt_PIAL  = (log(2)/PIAL_HALF) * (pial_drive - PIAL);
+double hr    = fmod(SOLVERTIME, 24.0);
+double circ  = 1.0 + CIRC_AMP * cos(2.0 * M_PI * (hr - CIRC_PEAK) / 24.0);
+double plac  = 1.0 - PLAC * (1.0 - exp(-SOLVERTIME / T_PLAC));
+double drive = W_CGRP * S_CGRP * F_FREE + (1.0 - W_CGRP) * S_PACAP;
+double LAMBDA = LAMx * drive * (1.0 - E_GON) * plac;   // attacks/day, daily mean
+dxdt_CUM_ATK = LAMBDA * circ / 24.0;
 
-// ---- O2 effect decay
-dxdt_O2_EFFECT = -KO2_OFF * O2_EFFECT;
-
-// ---- GON block decay (single exponential, k = ln2/HL)
-dxdt_GON_EFF = -(log(2)/GON_HL) * GON_EFF;
-
-// ---- attack hazard (CGRP-driven, capped, acute abortive abates)
-double E_suma_acute = EMAX_SUMA * CP_SUMA / (CP_SUMA + EC50_SUMA);
-double E_zol_acute  = EMAX_ZOL  * CP_ZOL  / (CP_ZOL  + EC50_ZOL);
-double E_O2_acute   = O2_EFFECT;                          // 0..1
-double acute_abort  = 1 - (1 - E_suma_acute)*(1 - E_zol_acute)*(1 - E_O2_acute);
-if(acute_abort > 0.99) acute_abort = 0.99;
-
-double hz_raw = ATTACK_KSAT * (PIAL / (PIAL + 1.0));
-double hz_now = (ATTACK_K0 + hz_raw) * (1 - acute_abort);
-dxdt_ATTACK_HZ = (hz_now - ATTACK_HZ) * 5.0;   // smoothing
-
-dxdt_CUM_ATTACKS = ATTACK_HZ;                  // integrate hazard
+// ---------- acute attack termination
+double O2ON = (O2_START >= 0 && SOLVERTIME >= O2_START && SOLVERTIME < O2_START + O2_DUR) ? 1.0 : 0.0;
+dxdt_O2_E = KE0_O2 * (O2ON - O2_E);
+double occ_t  = C_SUMA / EC50_SUMA + C_ZOL / EC50_ZOL;
+double E_TRIP = occ_t / (1.0 + occ_t);
+double HZ_END = H0 + HMAX_TRIP * E_TRIP + HMAX_O2 * O2_E;
+dxdt_ATK_S = -HZ_END * ATK_S;
 
 $TABLE
-capture ConcSuma    = CP_SUMA;
-capture ConcZol     = CP_ZOL;
-capture ConcVera    = CP_VERA;
-capture ConcLi      = CP_LI;
-capture ConcTopi    = CP_TOPI;
-capture ConcGalca   = CP_GALCA;
-capture ConcPred    = CP_PRED;
-capture HypoDrive   = HYPO_DRIVE;
-capture CGRPtone    = CGRP;
-capture PACAPtone   = PACAP;
-capture Pialtone    = PIAL;
-capture HazardPerH  = ATTACK_HZ;
-capture AttacksWeek = ATTACK_HZ * 168.0;
-capture Preventive  = preventive;
-capture AcuteAbort  = acute_abort;
+double Gt = gate(TIME / 24.0, T_ON, S_ON, T_REM, S_REM, CHRONIC);
+capture Gate = Gt;
+capture ConcSuma = C_SUMA;
+capture ConcZol  = C_ZOL;
+capture ConcVera = C_VERA;
+capture ConcLi   = C_LI;
+capture ConcTopi = C_TOPI;
+capture ConcGal  = C_GAL;
+capture ConcPred = C_PRED;
+capture EVera = E_VERA;
+capture ELi   = E_LI;
+capture ETopi = E_TOPI;
+capture EPred = E_PRED;
+capture EGon  = E_GON;
+capture IHyp  = I_HYP;
+capture FreeCGRP = CGRP * F_FREE;
+capture AttacksDay  = LAMBDA;
+capture AttacksWeek = LAMBDA * 7.0;
+capture ETrip  = E_TRIP;
+capture HzEnd  = HZ_END;
+capture Relief = 1.0 - ATK_S;
 '
 
-# ---- compile ----------------------------------------------------------------
-ch_mod <- mcode("cluster_headache_qsp", ch_code)
+ch_mod <- mcode_cache("ch_qsp_v2", ch_code, quiet = TRUE) %>%
+  update(maxsteps = 1e6, hmax = 0.05)
 
-# ============================================================================
-# Helper builders for the 6 standard scenarios
-# ============================================================================
+# =============================================================================
+# Scenario builders
+# =============================================================================
+d2h <- function(d) d * 24
 
-build_scenario <- function(scenario = "S0") {
-  ev <- ev(amt = 0, cmt = 1, time = 0)   # placeholder
+# Verapamil tid regimen with optional titration (list of c(start_day, mg_per_dose))
+vera_tid <- function(steps = list(c(0, 120)), days = 84) {
+  evs <- NULL
+  for (i in seq_along(steps)) {
+    s0 <- steps[[i]][1]; mg <- steps[[i]][2]
+    s1 <- if (i < length(steps)) steps[[i + 1]][1] else days
+    n  <- round((s1 - s0) * 3)
+    if (n > 0) {
+      e <- ev(time = d2h(s0), amt = mg, cmt = "VERA_G", ii = 8, addl = n - 1)
+      evs <- if (is.null(evs)) e else c(evs, e)
+    }
+  }
+  evs
+}
+pred_taper <- function(start = 0, d100 = 5, step = 3, levels = c(80, 60, 40, 20), first = 100) {
+  e <- ev(time = d2h(start), amt = first, cmt = "PRED_G", ii = 24, addl = d100 - 1)
+  t <- start + d100
+  for (l in levels) { e <- c(e, ev(time = d2h(t), amt = l, cmt = "PRED_G", ii = 24, addl = step - 1)); t <- t + step }
+  e
+}
+gal_monthly <- function(n = 3, mg = 300) ev(time = 0, amt = mg, cmt = "GAL_SC", ii = d2h(30), addl = n - 1)
+gon_inj     <- function(times_d = c(0, 2.5, 5)) {
+  e <- NULL
+  for (t in times_d) { x <- ev(time = d2h(t), amt = 1, cmt = "GON_D"); e <- if (is.null(e)) x else c(e, x) }
+  e
+}
+attack_at <- function(t_h) ev(time = t_h, amt = 1, cmt = "ATK_S")
 
-  if (scenario == "S0") {
-    # no drug
-    return(ev)
-  }
-  if (scenario == "S1") {
-    # 1 attack at day 1 morning: 6 mg sumatriptan SC + O2 bolus (set effect to 0.78)
-    e1 <- ev(time = 24 + 4,  amt = 6,    cmt = "SUMA_DEPOT")
-    e2 <- ev(time = 24 + 4,  amt = 0.78, cmt = "O2_EFFECT", evid = 1)  # bolus
-    return(c(e1, e2))
-  }
-  if (scenario == "S2") {
-    # verapamil 240 mg PR BID for 14 d, then 480 mg/d (i.e. 240 BID)
-    e1 <- ev(amt = 240, cmt = "VERA_DEPOT", ii = 12, addl = 27, time = 0)
-    return(e1)
-  }
-  if (scenario == "S3") {
-    # verapamil + lithium 600 mg/d split BID
-    e1 <- ev(amt = 240, cmt = "VERA_DEPOT", ii = 12, addl = 55, time = 0)
-    e2 <- ev(amt = 300, cmt = "LI_DEPOT",   ii = 12, addl = 55, time = 0)
-    return(c(e1, e2))
-  }
-  if (scenario == "S4") {
-    # galcanezumab 300 mg SC monthly x 3
-    e1 <- ev(amt = 300, cmt = "GALCA_SC", ii = 24*28, addl = 2, time = 0)
-    return(e1)
-  }
-  if (scenario == "S5") {
-    # prednisone 60 mg/d x 5 d -> taper -> verapamil 240 mg BID
-    e1 <- ev(amt = 60, cmt = "PRED_DEPOT", ii = 24, addl = 4, time = 0)
-    e2 <- ev(amt = 40, cmt = "PRED_DEPOT", ii = 24, addl = 2, time = 24*5)
-    e3 <- ev(amt = 20, cmt = "PRED_DEPOT", ii = 24, addl = 2, time = 24*8)
-    e4 <- ev(amt = 240, cmt = "VERA_DEPOT", ii = 12, addl = 50, time = 0)
-    return(c(e1, e2, e3, e4))
-  }
-  if (scenario == "S6") {
-    # GON block (one-shot effect 0.65) + verapamil
-    e1 <- ev(time = 0, amt = 0.65, cmt = "GON_EFF", evid = 1)
-    e2 <- ev(amt = 240, cmt = "VERA_DEPOT", ii = 12, addl = 27, time = 0)
-    return(c(e1, e2))
-  }
-  ev
+# Preventive scenarios (12-week horizon). Each returns list(ev, param).
+scenario_list <- function() list(
+  S0 = list(lab = "S0: Untreated episodic bout",              ev = NULL, p = list()),
+  S1 = list(lab = "S1: Verapamil 120 mg tid",                 ev = vera_tid(list(c(0, 120))), p = list()),
+  S2 = list(lab = "S2: Prednisone 100 mg taper + verapamil",  ev = c(pred_taper(), vera_tid(list(c(0, 40), c(7, 80), c(14, 120)))), p = list()),
+  S3 = list(lab = "S3: Galcanezumab 300 mg q30d (ECH)",       ev = gal_monthly(), p = list()),
+  S4 = list(lab = "S4: Suboccipital steroid x3 + verapamil",  ev = c(gon_inj(), vera_tid(list(c(0, 120)))), p = list()),
+  S5 = list(lab = "S5: Lithium 300 mg tid (CCH)",             ev = ev(amt = 300, cmt = "LI_G", ii = 8, addl = 251), p = list(CHRONIC = 1)),
+  S6 = list(lab = "S6: Galcanezumab 300 mg q30d (CCH)",       ev = gal_monthly(), p = list(CHRONIC = 1)),
+  S7 = list(lab = "S7: Topiramate 50 mg bid",                 ev = ev(amt = 50, cmt = "TOPI_G", ii = 12, addl = 167), p = list()),
+  S8 = list(lab = "S8: Untreated chronic CH",                 ev = NULL, p = list(CHRONIC = 1))
+)
+
+run_scenario <- function(sc, weeks = 12, delta = 1, mod = ch_mod, extra = list()) {
+  pp <- c(sc$p, extra)
+  m <- if (length(pp)) mod %>% param(pp) else mod
+  if (!is.null(sc$ev)) m <- m %>% ev(sc$ev)
+  m %>% mrgsim(end = d2h(7 * weeks), delta = delta, obsonly = TRUE) %>% as.data.frame()
 }
 
-# ============================================================================
-# Example simulation: run all six scenarios (12-week horizon)
-# ============================================================================
-
-simulate_all <- function(weeks = 12) {
-  scenarios <- c("S0","S1","S2","S3","S4","S5","S6")
-  out_list <- list()
-  for (sc in scenarios) {
-    ev_sc <- build_scenario(sc)
-    out <- ch_mod %>%
-      ev(ev_sc) %>%
-      mrgsim(end = 24*7*weeks, delta = 1) %>%
-      as_tibble() %>%
-      mutate(scenario = sc)
-    out_list[[sc]] <- out
-  }
-  bind_rows(out_list)
+simulate_all <- function(weeks = 12, delta = 1, extra = list()) {
+  sl <- scenario_list()
+  bind_rows(lapply(names(sl), function(k) {
+    out <- run_scenario(sl[[k]], weeks, delta, extra = extra)
+    out$scenario <- k; out$label <- sl[[k]]$lab; out
+  }))
 }
 
-# ============================================================================
-# Quick sanity helpers ---------------------------------------------------------
-# (run with: source("ch_mrgsolve_model.R"); simulate_all() %>% ...)
-# ============================================================================
+# Weekly attack counts from cumulative attacks
+weekly_attacks <- function(out, weeks = 12) {
+  sapply(seq_len(weeks), function(w) {
+    a <- approx(out$time, out$CUM_ATK, xout = d2h(7 * w), ties = "ordered")$y
+    b <- approx(out$time, out$CUM_ATK, xout = d2h(7 * (w - 1)), ties = "ordered")$y
+    a - b
+  })
+}
+
+# Acute attack: relief probability curve after treatment at attack onset (t = 0)
+acute_attack <- function(treat = c("placebo", "O2", "suma6", "zol5", "zol10", "suma6+O2"),
+                         horizon_min = 60, mod = ch_mod) {
+  treat <- match.arg(treat)
+  e <- attack_at(0)
+  p <- list(O2_START = -1)
+  if (treat %in% c("O2", "suma6+O2")) p$O2_START <- 0
+  if (treat %in% c("suma6", "suma6+O2")) e <- c(e, ev(time = 0, amt = 6, cmt = "SUMA_SC"))
+  if (treat == "zol5")  e <- c(e, ev(time = 0, amt = 5,  cmt = "ZOL_N"), ev(time = 0, amt = 5,  cmt = "ZOL_G"))
+  if (treat == "zol10") e <- c(e, ev(time = 0, amt = 10, cmt = "ZOL_N"), ev(time = 0, amt = 10, cmt = "ZOL_G"))
+  # F_ZOL_N / F_ZOL_G split the same nominal dose between nasal and GI routes
+  out <- mod %>% param(p) %>% ev(e) %>%
+    mrgsim(end = horizon_min / 60, delta = 1 / 60, obsonly = TRUE, hmax = 0.005, recsort = 3) %>% as.data.frame()
+  out$minute <- round(out$time * 60)
+  out$treat <- treat
+  out
+}
+
+if (sys.nframe() == 0) {
+  s <- simulate_all()
+  print(s %>% group_by(scenario) %>%
+          summarise(wk1 = sum(AttacksDay[time < 168]) / 24, wk12 = sum(AttacksDay[time >= 168 * 11]) / 24,
+                    total = max(CUM_ATK)))
+  for (tr in c("placebo", "O2", "suma6", "zol5", "zol10")) {
+    a <- acute_attack(tr)
+    cat(sprintf("%-8s relief @15 min %.0f%%  @30 min %.0f%%\n", tr,
+                100 * a$Relief[a$minute == 15], 100 * a$Relief[a$minute == 30]))
+  }
+}

@@ -1,0 +1,51 @@
+"id","group","check","value","target","pass"
+"A1","structure","ODE states","26",">= 15",TRUE
+"A2","structure","Preventive scenarios defined","9",">= 5",TRUE
+"A3","structure","All scenarios finite and non-negative states","TRUE","TRUE",TRUE
+"A4","steady state","Untreated chronic CH: max drift of GEN/CGRP/PACAP over 12 wk","0","< 1e-6",TRUE
+"A5","steady state","Untreated chronic CH weekly attacks wk1 vs wk12","18.9 18.9","equal within 0.1",TRUE
+"A6","steady state","Episodic CH starts on its in-bout state (GEN(0)=G(0))","0.000000","0",TRUE
+"A7","mass balance","Sumatriptan CL*AUC / (F*dose)","1.000","1.000 +/- 0.01",TRUE
+"B1","PK","Sumatriptan 6 mg SC Cmax (ng/mL)","73.8","72 (Fowler 1991) +/-15%",TRUE
+"B2","PK","Sumatriptan SC tmax (min)","11","5-20",TRUE
+"B3","PK","Sumatriptan terminal t1/2 (h)","2.0","~2 (1.5-2.5)",TRUE
+"B4","PK","Zolmitriptan 5 mg IN detectable at 5 min (ng/mL)","0.49","> 0.2",TRUE
+"B5","PK","Verapamil 120 mg tid Css,avg (ng/mL)","124.6","80-250",TRUE
+"B6","PK","Lithium carbonate 900 mg/d Css (mmol/L)","0.63","0.6-1.0 (therapeutic)",TRUE
+"B7","PK","Lithium Css doubles when CrCL halves","2.08","~2",TRUE
+"B8","PK","Galcanezumab 300 mg tmax (d)","6.4","5-7 (Kielbasa 2020)",TRUE
+"B9","PK","Galcanezumab elimination t1/2 (d)","26.4","~27",TRUE
+"B10","PK","Prednisolone Cmax after prednisone 100 mg (ng/mL)","1174","700-1500",TRUE
+"C1","acute","Placebo/air relief @15 min","18%","20-26% +/-5 pts (Cohen 2009 air; SCHSG 1991 placebo)",TRUE
+"C2","acute","High-flow O2 relief @15 min","78%","78% (71-85) Cohen 2009",TRUE
+"C3","acute","Sumatriptan 6 mg SC relief @15 min","77%","74% SCHSG 1991 (+/-8)",TRUE
+"C4","acute","Zolmitriptan 5 mg IN relief @30 min","50%","40-50% (Cittadini 2006; Rapoport 2007)",TRUE
+"C5","acute","Zolmitriptan 10 mg IN relief @30 min","62%","62-63%",TRUE
+"C6","acute","Placebo relief @30 min","33%","21-30% +/-5 pts (zolmitriptan trials)",TRUE
+"C7","acute","Untreated attack median duration (min)","52","15-180 (ICHD-3)",TRUE
+"C8","acute","Sumatriptan beats placebo already @10 min","61% vs 12%","suma > 2x placebo",TRUE
+"D1","calibration","ECH baseline attacks/week","17.3","17.3-17.8 (Goadsby 2019)",TRUE
+"D2","calibration","Goadsby 2019 placebo change wk1-3","-5.0","-5.2 (+/-1)",TRUE
+"D3","calibration","Goadsby 2019 galcanezumab change wk1-3","-8.7","-8.7 (+/-1)",TRUE
+"D4","calibration","Goadsby 2019 drug-placebo difference","3.7","3.5 (CI 0.2-6.7)",TRUE
+"D5","calibration","CCH baseline attacks/week","18.9","~19 (Dodick 2020; 21.5 erenumab CCH)",TRUE
+"D6","calibration","Dodick 2020 placebo change wk1-12","-4.6","-4.6 (+/-1)",TRUE
+"D7","falsifier","Dodick 2020 galcanezumab CCH difference (trial failed)","0.9","0.8, < 2 attacks/wk",TRUE
+"D8","calibration","Obermann 2021 wk-1 attacks ratio prednisone/placebo","0.71","0.75 (7.1/9.5) +/-0.1",TRUE
+"D9","calibration","Obermann 2021 wk-1 absolute difference","3.8","2.4 (CI 0.03-4.8)",TRUE
+"D10","calibration","Leone 2000 verapamil 120 mg tid: wk-2 attacks vs placebo","0.50","<= 0.6 (significant reduction)",TRUE
+"D11","calibration","Leroux 2011 15-d attacks ratio cortivazol/placebo","0.35","0.35 (10.6/30.3) +/-0.1",TRUE
+"D12","falsifier","Steiner 1997 lithium 800 mg/d ECH wk-1 vs placebo","0.94","> 0.85 (no effect)",TRUE
+"E1","behaviour","Untreated episodic bout remits by week 10 (attacks wk10)","0.06","< 1/week",TRUE
+"E2","behaviour","Remaining bout after enrolment with >= 1 attack/2 d (weeks)","5","4-12 (enrolled mid-bout; bouts 6-12 wk)",TRUE
+"E3","falsifier","Abortives (O2 + sumatriptan) do not change attack frequency","9.5e-09","0 (acute drugs are not preventives)",TRUE
+"E4","behaviour","Circadian peak of attack propensity (clock h)","2","01:00-03:00 (nocturnal)",TRUE
+"E5","mechanism","Galcanezumab: free CGRP on day 14 (fraction of in-bout)","0.002","< 0.01",TRUE
+"E6","mechanism","Galcanezumab ECH: residual attacks (PACAP/non-CGRP route) wk2","11.2","> 0 (partial efficacy)",TRUE
+"E7","behaviour","CCH: days to half-maximal effect, verapamil vs lithium","4 vs 8","verapamil < lithium (Bussone 1990)",TRUE
+"E8","behaviour","CCH: lithium 900 mg/d reduces attacks at wk 8","37%","25-60% (Bussone 1990)",TRUE
+"E9","behaviour","In remission (before bout onset) attack rate ~0","0.00","< 0.1/week",TRUE
+"E10","behaviour","Chronic CH no spontaneous remission (wk12/wk1)","1.00","1.00",TRUE
+"E11","behaviour","GON effect wanes: steroid effect day 28 < 25% of day 6","0.45","< 0.6",TRUE
+"E12","behaviour","Combined O2+sumatriptan >= either alone @15 min","94",">= 78",TRUE
+"F1","sensitivity","CCH failure requires W_CGRP_C << W_CGRP_E","see table above","difference rises with W",TRUE

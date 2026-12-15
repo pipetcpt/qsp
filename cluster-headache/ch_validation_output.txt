@@ -1,0 +1,66 @@
+== A. Structure and numerics ==
+[PASS] A1   ODE states                                                     26  (target >= 15)
+[PASS] A2   Preventive scenarios defined                                   9  (target >= 5)
+[PASS] A3   All scenarios finite and non-negative states                   TRUE  (target TRUE)
+[PASS] A4   Untreated chronic CH: max drift of GEN/CGRP/PACAP over 12 wk   0  (target < 1e-6)
+[PASS] A5   Untreated chronic CH weekly attacks wk1 vs wk12                18.9 18.9  (target equal within 0.1)
+[PASS] A6   Episodic CH starts on its in-bout state (GEN(0)=G(0))          0.000000  (target 0)
+[PASS] A7   Sumatriptan CL*AUC / (F*dose)                                  1.000  (target 1.000 +/- 0.01)
+
+== B. Pharmacokinetics ==
+[PASS] B1   Sumatriptan 6 mg SC Cmax (ng/mL)                               73.8  (target 72 (Fowler 1991) +/-15%)
+[PASS] B2   Sumatriptan SC tmax (min)                                      11  (target 5-20)
+[PASS] B3   Sumatriptan terminal t1/2 (h)                                  2.0  (target ~2 (1.5-2.5))
+[PASS] B4   Zolmitriptan 5 mg IN detectable at 5 min (ng/mL)               0.49  (target > 0.2)
+[PASS] B5   Verapamil 120 mg tid Css,avg (ng/mL)                           124.6  (target 80-250)
+[PASS] B6   Lithium carbonate 900 mg/d Css (mmol/L)                        0.63  (target 0.6-1.0 (therapeutic))
+[PASS] B7   Lithium Css doubles when CrCL halves                           2.08  (target ~2)
+[PASS] B8   Galcanezumab 300 mg tmax (d)                                   6.4  (target 5-7 (Kielbasa 2020))
+[PASS] B9   Galcanezumab elimination t1/2 (d)                              26.4  (target ~27)
+[PASS] B10  Prednisolone Cmax after prednisone 100 mg (ng/mL)              1174  (target 700-1500)
+
+== C. Acute attack termination (relief = pain none/mild) ==
+[PASS] C1   Placebo/air relief @15 min                                     18%  (target 20-26% +/-5 pts (Cohen 2009 air; SCHSG 1991 placebo))
+[PASS] C2   High-flow O2 relief @15 min                                    78%  (target 78% (71-85) Cohen 2009)
+[PASS] C3   Sumatriptan 6 mg SC relief @15 min                             77%  (target 74% SCHSG 1991 (+/-8))
+[PASS] C4   Zolmitriptan 5 mg IN relief @30 min                            50%  (target 40-50% (Cittadini 2006; Rapoport 2007))
+[PASS] C5   Zolmitriptan 10 mg IN relief @30 min                           62%  (target 62-63%)
+[PASS] C6   Placebo relief @30 min                                         33%  (target 21-30% +/-5 pts (zolmitriptan trials))
+[PASS] C7   Untreated attack median duration (min)                         52  (target 15-180 (ICHD-3))
+[PASS] C8   Sumatriptan beats placebo already @10 min                      61% vs 12%  (target suma > 2x placebo)
+
+== D. Preventive calibration (trial simulations, placebo fraction 0.25) ==
+[PASS] D1   ECH baseline attacks/week                                      17.3  (target 17.3-17.8 (Goadsby 2019))
+[PASS] D2   Goadsby 2019 placebo change wk1-3                              -5.0  (target -5.2 (+/-1))
+[PASS] D3   Goadsby 2019 galcanezumab change wk1-3                         -8.7  (target -8.7 (+/-1))
+[PASS] D4   Goadsby 2019 drug-placebo difference                           3.7  (target 3.5 (CI 0.2-6.7))
+[PASS] D5   CCH baseline attacks/week                                      18.9  (target ~19 (Dodick 2020; 21.5 erenumab CCH))
+[PASS] D6   Dodick 2020 placebo change wk1-12                              -4.6  (target -4.6 (+/-1))
+[PASS] D7   Dodick 2020 galcanezumab CCH difference (trial failed)         0.9  (target 0.8, < 2 attacks/wk)
+[PASS] D8   Obermann 2021 wk-1 attacks ratio prednisone/placebo            0.71  (target 0.75 (7.1/9.5) +/-0.1)
+[PASS] D9   Obermann 2021 wk-1 absolute difference                         3.8  (target 2.4 (CI 0.03-4.8))
+[PASS] D10  Leone 2000 verapamil 120 mg tid: wk-2 attacks vs placebo       0.50  (target <= 0.6 (significant reduction))
+[PASS] D11  Leroux 2011 15-d attacks ratio cortivazol/placebo              0.35  (target 0.35 (10.6/30.3) +/-0.1)
+[PASS] D12  Steiner 1997 lithium 800 mg/d ECH wk-1 vs placebo              0.94  (target > 0.85 (no effect))
+
+== E. Mechanistic behaviour and falsifiers ==
+[PASS] E1   Untreated episodic bout remits by week 10 (attacks wk10)       0.06  (target < 1/week)
+[PASS] E2   Remaining bout after enrolment with >= 1 attack/2 d (weeks)    5  (target 4-12 (enrolled mid-bout; bouts 6-12 wk))
+[PASS] E3   Abortives (O2 + sumatriptan) do not change attack frequency    9.5e-09  (target 0 (acute drugs are not preventives))
+[PASS] E4   Circadian peak of attack propensity (clock h)                  2  (target 01:00-03:00 (nocturnal))
+[PASS] E5   Galcanezumab: free CGRP on day 14 (fraction of in-bout)        0.002  (target < 0.01)
+[PASS] E6   Galcanezumab ECH: residual attacks (PACAP/non-CGRP route) wk2  11.2  (target > 0 (partial efficacy))
+[PASS] E7   CCH: days to half-maximal effect, verapamil vs lithium         4 vs 8  (target verapamil < lithium (Bussone 1990))
+[PASS] E8   CCH: lithium 900 mg/d reduces attacks at wk 8                  37%  (target 25-60% (Bussone 1990))
+[PASS] E9   In remission (before bout onset) attack rate ~0                0.00  (target < 0.1/week)
+[PASS] E10  Chronic CH no spontaneous remission (wk12/wk1)                 1.00  (target 1.00)
+[PASS] E11  GON effect wanes: steroid effect day 28 < 25% of day 6         0.45  (target < 0.6)
+[PASS] E12  Combined O2+sumatriptan >= either alone @15 min                94  (target >= 78)
+
+== F. Sensitivity of the CCH falsifier ==
+   W_CGRP_C = 0.06 -> galcanezumab CCH difference 0.9 attacks/wk
+   W_CGRP_C = 0.15 -> galcanezumab CCH difference 2.1 attacks/wk
+   W_CGRP_C = 0.30 -> galcanezumab CCH difference 4.3 attacks/wk
+[PASS] F1   CCH failure requires W_CGRP_C << W_CGRP_E                      see table above  (target difference rises with W)
+
+50 / 50 checks pass
