@@ -71,6 +71,25 @@ def sim(a, b):
     return max(ratio, cont if min(len(wa), len(wb)) >= 3 else 0.0)
 
 
+def _is_author_list(s):
+    """True when a bolded citation chunk is an author list rather than a title."""
+    s = re.sub(r"<[^>]+>", "", s or "").strip().rstrip(".")
+    if not s:
+        return False
+    if re.search(r"\bet\s+al\b", s):
+        return True
+    # Collective/group authorship ("EVAR Trial Participants.", "... Study Group")
+    if re.search(r"\b(Investigators|Participants|Collaborators|Collaboration|Group|Consortium|Committee|Network|Trialists)$", s):
+        return True
+    chunks = [c.strip() for c in s.split(",") if c.strip()]
+    if len(chunks) < 1:
+        return False
+    # "Surname AB" / "Surname van der AB" / "Surname A-B"
+    pat = re.compile(r"^[A-Z][\w'\-\u00C0-\u024F]+(?:\s+[a-z]{2,4})*\s+[A-Z][A-Za-z\-]{0,3}$")
+    hits = sum(1 for c in chunks if pat.match(c))
+    return hits >= max(1, int(0.6 * len(chunks)))
+
+
 def parse_refs(text):
     """Split the markdown into reference blocks that start with 'N. '."""
     blocks, cur = [], None
@@ -98,6 +117,21 @@ def parse_refs(text):
         # sentence boundaries, which trips over "Clinical practice.", "[The ...]"
         # and abbreviated journal names.
         bold = re.search(r"\*\*(.+?)\*\*", nolink, re.S)
+        # Two conventions live side by side in this library: some files bold the
+        # TITLE, others bold the AUTHOR LIST ("**Kent KC.** Abdominal aortic
+        # aneurysms. *N Engl J Med*. 2014;...").  Taking the bold group blindly
+        # made the author list the "cited title", so every reference in an
+        # author-bold file was reported as a mismatch (0/55 on the already
+        # verified abdominal-aortic-aneurysm file).  (Found during the
+        # 2026-12-15 chronic-urticaria validation.)  When the bold group looks
+        # like an author list, the title is the text between it and the
+        # italicised journal name.
+        if bold and _is_author_list(bold.group(1)):
+            after = nolink[bold.end():]
+            jm = re.search(r"\*[^*]+\*", after)
+            cand = (after[:jm.start()] if jm else after).replace("**", "").strip()
+            cand = cand.strip(" .;,")
+            bold = None if not cand else re.match(r"(?s)(.+)", cand)
         plain = nolink.replace("**", "").replace("*", "")
         # Collapse "et al." before the sentence split below: the period in "al."
         # creates a spurious chunk, so the title is read as "(2012)" and every

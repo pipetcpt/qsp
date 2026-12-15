@@ -4,7 +4,7 @@ digraph CSU_QSP {
     label="Chronic Spontaneous Urticaria (CSU) — Quantitative Systems Pharmacology Map\nMast Cell Biology · IgE/FcεRI · Cytokines · Drug PK/PD · Clinical Endpoints"
     fontsize=22 fontname="Helvetica-Bold"
     bgcolor="#FDFCFA"
-    pad=1.0 splines=ortho nodesep=0.30 ranksep=0.50
+    pad=1.0 splines=true nodesep=0.34 ranksep=0.55
     compound=true
   ]
 
@@ -213,7 +213,7 @@ digraph CSU_QSP {
     Ligelizumab_C  [label="Ligelizumab\nPlasma" fillcolor="#2E86C1" fontcolor=white]
     Dupilumab_dep  [label="Dupilumab\nSC Depot" fillcolor="#8E44AD" fontcolor=white]
     Dupilumab_C    [label="Dupilumab\nPlasma (central)" fillcolor="#6C3483" fontcolor=white]
-    BTKi_GI        [label="BTK inhibitor (exptl)\nGI" fillcolor="#D5D8DC"]
+    BTKi_GI        [label="Remibrutinib (BTKi)\nGI (oral, BID)" fillcolor="#D5D8DC"]
     BTKi_C         [label="BTK inhibitor\nPlasma" fillcolor="#AAB7B8"]
     Cyclosporine_GI[label="Cyclosporine\nGI" fillcolor="#D5D8DC"]
     Cyclosporine_C [label="Cyclosporine\nPlasma" fillcolor="#808B96"]
@@ -223,7 +223,7 @@ digraph CSU_QSP {
     Omalizumab_MoA  [label="Omalizumab\n→ binds free IgE\n(prevents FcεRI loading)" fillcolor="#1F618D" fontcolor=white]
     Ligelizumab_MoA [label="Ligelizumab\n→ higher affinity\nanti-IgE mAb" fillcolor="#2E86C1" fontcolor=white]
     Dupilumab_MoA   [label="Dupilumab\n→ IL-4Rα blockade\n(↓IL-4 & IL-13 signal)" fillcolor="#6C3483" fontcolor=white]
-    BTKi_MoA        [label="BTK inhibitor\n→ ↓ Syk/BTK\n(mast cell signal)" fillcolor="#85929E"]
+    BTKi_MoA        [label="Remibrutinib\n→ covalent BTK block\n(occupancy outlasts PK)" fillcolor="#85929E"]
     Cyclosporine_MoA[label="Cyclosporine\n→ calcineurin inhib\n(↓ NFAT, mast cell)" fillcolor="#717D7E"]
     NSAIDs_urticaria[label="NSAIDs\n(may exacerbate CSU\nvia COX-1 inhib)" fillcolor="#F39C12"]
   }
@@ -257,11 +257,49 @@ digraph CSU_QSP {
   }
 
   /* ═══════════════════════════════════════════════════
+     CLUSTER 10: Implemented ODE system (csu_model_code.R v2)
+     The 26 states that are actually integrated.  Everything
+     else on this map is mechanistic context that the ODE
+     model lumps into one of these states.
+     ═══════════════════════════════════════════════════ */
+  subgraph cluster_ODE {
+    label="Implemented ODE system - 26 states (csu_model_code.R v2)"
+    style="filled,rounded" color="#512E5F" fillcolor="#F4ECF7" fontcolor="#512E5F" fontsize=13 fontname="Helvetica-Bold"
+
+    ODE_PK_AH   [label="AH_gut, AH_c\ncetirizine 1-cpt oral" shape=box fillcolor="#D7BDE2"]
+    ODE_PK_OMA  [label="OMA_sc, OMA_c, OMA_p\nomalizumab 2-cpt SC" shape=box fillcolor="#D7BDE2"]
+    ODE_PK_DUP  [label="DUP_sc, DUP_c, DUP_p\ndupilumab 2-cpt SC" shape=box fillcolor="#D7BDE2"]
+    ODE_PK_REM  [label="REM_gut, REM_c\nremibrutinib 1-cpt oral" shape=box fillcolor="#D7BDE2"]
+    ODE_PK_CSA  [label="CSA_gut, CSA_c\nciclosporin 1-cpt oral" shape=box fillcolor="#D7BDE2"]
+    ODE_IgE     [label="IgE_f, IgE_cpx\nfree IgE and the\nomalizumab complex (KD 1 nM)" shape=box fillcolor="#C39BD3"]
+    ODE_R       [label="FceRI\nIgE-stabilised receptor,\nt1/2 ~ 6.7 d (slow arm)" shape=box fillcolor="#C39BD3"]
+    ODE_BTK     [label="BTKa\nactive BTK; covalent\ninactivation + resynthesis" shape=box fillcolor="#C39BD3"]
+    ODE_GRAN    [label="Gran\nmast-cell granule content\n(release is self-limiting)" shape=box fillcolor="#C39BD3"]
+    ODE_MED     [label="Hskin, Hplas, LTskin, IL31\nmediator pools" shape=box fillcolor="#BB8FCE"]
+    ODE_DRIVE   [label="T2, AutoD\ntype-2 tone and the\nautoreactive drive" shape=box fillcolor="#BB8FCE"]
+    ODE_SYMP    [label="Wheal, Itch\nsymptom burden states\n→ ISS7 / HSS7 / UAS7" shape=box fillcolor="#A569BD" fontcolor=white]
+    ODE_BASO    [label="Baso\nblood basophil count\n(basopenia biomarker)" shape=box fillcolor="#BB8FCE"]
+
+    ODE_PK_AH  -> ODE_SYMP  [label="H1 blockade of the\nsymptom signal only" color="#512E5F" arrowhead=tee]
+    ODE_PK_OMA -> ODE_IgE   [label="1:1 binding" color="#512E5F" arrowhead=tee]
+    ODE_PK_DUP -> ODE_DRIVE [label="IL-4Ra blockade" color="#512E5F" arrowhead=tee]
+    ODE_PK_REM -> ODE_BTK   [label="covalent" color="#512E5F" arrowhead=tee]
+    ODE_PK_CSA -> ODE_GRAN  [label="↓ release" color="#512E5F" arrowhead=tee]
+    ODE_IgE    -> ODE_R     [label="stabilises" color="#512E5F"]
+    ODE_DRIVE  -> ODE_IgE   [label="IgE synthesis" color="#512E5F"]
+    ODE_R      -> ODE_GRAN  [label="cross-linking\nsignal" color="#512E5F"]
+    ODE_BTK    -> ODE_GRAN  [label="signal\ntransduction" color="#512E5F"]
+    ODE_GRAN   -> ODE_MED   [label="degranulation\nflux" color="#512E5F"]
+    ODE_GRAN   -> ODE_BASO  [label="activation →\nbasopenia" color="#512E5F" arrowhead=tee]
+    ODE_MED    -> ODE_SYMP  [label="wheal and itch\nsignals" color="#512E5F"]
+  }
+
+  /* ═══════════════════════════════════════════════════
      EDGES: Triggers → IgE / FcεRI
      ═══════════════════════════════════════════════════ */
   Autoantigen   -> Anti_IgE_Ab    [label="generates" color="#E74C3C"]
   Autoantigen   -> Anti_FceRI_Ab  [label="generates" color="#E74C3C"]
-  Anti_IgE_Ab   -> IgE_free       [label="cross-links via\nIgE receptor" color="#E74C3C"]
+  Anti_IgE_Ab   -> IgE_bound      [label="cross-links\nreceptor-bound IgE" color="#E74C3C"]
   Anti_FceRI_Ab -> FceRI          [label="binds & activates" color="#E74C3C"]
   Anti_IgE_Ab   -> IgG_Complement [label="activates" color="#E74C3C"]
   Anti_FceRI_Ab -> IgG_Complement [label="activates" color="#E74C3C"]
@@ -440,29 +478,29 @@ digraph CSU_QSP {
      ═══════════════════════════════════════════════════ */
   Cetirizine_C   -> Cetirizine_MoA [label="drives"]
   Bilastine_C    -> Cetirizine_MoA [label="drives"]
-  Cetirizine_MoA -> H1R_skin       [label="inverse agonist\nblocks histamine" color="#27AE60" style=bold]
-  Cetirizine_MoA -> H1R_skin       [label="↓ itch & wheal" color="#27AE60" style=dashed]
+  Cetirizine_MoA -> H1R_skin       [label="inverse agonist\nblocks histamine" color="#27AE60" style=bold arrowhead=tee]
+  Cetirizine_MoA -> H1R_skin       [label="↓ itch & wheal" color="#27AE60" style=dashed arrowhead=tee]
 
   Omalizumab_C   -> Omalizumab_MoA [label="drives"]
-  Omalizumab_MoA -> IgE_free       [label="binds & sequesters\nfree IgE (ε-Fc)" color="#27AE60" style=bold]
-  Omalizumab_MoA -> FceRI          [label="↓ FcεRI loading\n(downregulates receptor)" color="#27AE60" style=dashed]
-  Omalizumab_IgE -> IgE_free       [label="complex\n(cleared)" color="#27AE60"]
+  Omalizumab_MoA -> IgE_free       [label="binds & sequesters\nfree IgE (ε-Fc)" color="#27AE60" style=bold arrowhead=tee]
+  Omalizumab_MoA -> FceRI          [label="↓ FcεRI loading\n(downregulates receptor)" color="#27AE60" style=dashed arrowhead=tee]
+  Omalizumab_IgE -> Drug_Clearance [label="complex cleared\n(t1/2 ~ 2-3 wk)" color="#5D6D7E"]
 
   Ligelizumab_C  -> Ligelizumab_MoA [label="drives"]
-  Ligelizumab_MoA -> IgE_free       [label="higher affinity anti-IgE" color="#27AE60" style=bold]
+  Ligelizumab_MoA -> IgE_free       [label="higher affinity anti-IgE" color="#27AE60" style=bold arrowhead=tee]
 
   Dupilumab_C    -> Dupilumab_MoA  [label="drives"]
-  Dupilumab_MoA  -> IL4Ra          [label="blocks IL-4Rα\n(↓ IL-4 & IL-13 signal)" color="#27AE60" style=bold]
-  Dupilumab_MoA  -> STAT6_skin     [label="↓ pSTAT6\n(↓ IgE production)" color="#27AE60" style=dashed]
-  Dupilumab_MoA  -> IL13           [label="↓ IL-13 pathway" color="#27AE60" style=dashed]
+  Dupilumab_MoA  -> IL4Ra          [label="blocks IL-4Rα\n(↓ IL-4 & IL-13 signal)" color="#27AE60" style=bold arrowhead=tee]
+  Dupilumab_MoA  -> STAT6_skin     [label="↓ pSTAT6\n(↓ IgE production)" color="#27AE60" style=dashed arrowhead=tee]
+  Dupilumab_MoA  -> IL13           [label="↓ IL-13 pathway" color="#27AE60" style=dashed arrowhead=tee]
 
   BTKi_C        -> BTKi_MoA        [label="drives"]
-  BTKi_MoA      -> BTK             [label="inhibits\n(mast cell signal)" color="#27AE60" style=bold]
-  BTKi_MoA      -> Syk_kinase      [label="↓ degranulation" color="#27AE60" style=dashed]
+  BTKi_MoA      -> BTK             [label="inhibits\n(mast cell signal)" color="#27AE60" style=bold arrowhead=tee]
+  BTKi_MoA      -> Degranulation   [label="↓ degranulation\n(Syk is upstream, not a target)" color="#27AE60" style=dashed arrowhead=tee]
 
   Cyclosporine_C -> Cyclosporine_MoA [label="drives"]
-  Cyclosporine_MoA -> NFAT          [label="calcineurin → ↓NFAT" color="#27AE60" style=bold]
-  Cyclosporine_MoA -> MC_activated  [label="↓ mast cell\nactivation" color="#27AE60" style=dashed]
+  Cyclosporine_MoA -> NFAT          [label="calcineurin → ↓NFAT" color="#27AE60" style=bold arrowhead=tee]
+  Cyclosporine_MoA -> MC_activated  [label="↓ mast cell\nactivation" color="#27AE60" style=dashed arrowhead=tee]
 
   NSAIDs_urticaria -> COX1_MC      [label="inhibits COX-1\n→ LTC4 shunting" color="#E74C3C" style=dashed]
 

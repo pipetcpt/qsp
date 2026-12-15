@@ -1,0 +1,65 @@
+================================================================
+CSU QSP model v2 - reference output     2026-12-15
+================================================================
+
+Structure: 26 compartments, 85 parameters
+
+---- Scenario summary (typical patient) ------------------------
+scenario                          UAS7_0    wk12    wk24    wk52
+1. No treatment                       36      30      30      28
+2. Cetirizine 10 mg QD                36      21      21      19
+3. Cetirizine 40 mg/day (4x)          36      20      18      18
+4. Omalizumab 150 mg q4w + AH         36       5       3       3
+5. Omalizumab 300 mg q4w + AH         36       3       3       3
+6. Omalizumab 300 mg, stop wk24       36       3       3      19
+7. Remibrutinib 25 mg BID + AH        36       8       7       7
+8. Dupilumab 300 mg q2w + AH          36      15      13      13
+9. Ciclosporin 150 mg BID + AH        36      17      15      15
+
+---- Untreated steady state (k_remit = 0) ----------------------
+  maximum relative drift over 52 weeks: 2.10e-16 (Itch)
+  baseline UAS7 36, free IgE 127 IU/mL, basophils 26.0 /uL
+
+---- Pharmacokinetics -----------------------------------------
+  cetirizine 10 mg QD      Cmax 0.220 mg/L at 2.5 h, trough 0.105 mg/L
+  omalizumab 300 mg q4w    wk1 12.4, wk12 23.4, wk24 28.5 mg/L
+  dupilumab 300 mg q2w     wk12 trough 54.2 mg/L
+  remibrutinib 25 mg BID   Cmax 0.0237 mg/L, active BTK at wk2 0.148
+
+---- Virtual trial, week 12 (n screened to UAS7 >= 16 on AH) ---
+  n = 373 of 400 screened in (31 % type IIb)
+  placebo + AH               base 35.5  dUAS7  -12.5  UAS7<=6   8.8 %  UAS7=0   1.6 %
+  AH 4x updosing             base 35.5  dUAS7  -14.4  UAS7<=6  11.0 %  UAS7=0   1.9 %
+  omalizumab 150 mg          base 35.5  dUAS7  -25.1  UAS7<=6  47.2 %  UAS7=0  15.0 %
+  omalizumab 300 mg          base 35.5  dUAS7  -27.1  UAS7<=6  55.0 %  UAS7=0  22.3 %
+  remibrutinib 25 BID        base 35.5  dUAS7  -24.5  UAS7<=6  30.3 %  UAS7=0   6.4 %
+  dupilumab 300 q2w          base 35.5  dUAS7  -17.3  UAS7<=6  16.1 %  UAS7=0   4.3 %
+  ciclosporin                base 35.5  dUAS7  -16.3  UAS7<=6  12.6 %  UAS7=0   2.4 %
+
+---- Checks against the published trials -----------------------
+  baseline severity 29.4-31.1 (PEARL)            FAIL  (35.5)
+  untreated baseline is a steady state           PASS  (max drift 2.1e-16)
+  placebo UAS7<=6 ~11.3 % (ASTERIA I)            PASS  (8.8 %)
+  placebo UAS7=0 ~8.8 % (ASTERIA I)              FAIL  (1.6 %)
+  omalizumab 300 UAS7<=6 ~51.9 % (ASTERIA I)     PASS  (55.0 %)
+  omalizumab 300 UAS7=0 ~35.8 % (ASTERIA I)      FAIL  (22.3 %)
+  omalizumab 150 is worse than 300 (ASTERIA II)  PASS  (dUAS7 -25.1 vs -27.1)
+  omalizumab 150 beats placebo (ASTERIA II)      PASS  (dUAS7 -25.1 vs -12.5)
+  remibrutinib dUAS7 ~-19.7 (REMIX-1/2)          FAIL  (-24.5)
+  remibrutinib UAS7<=6 ~48.3 % (REMIX-1/2)       FAIL  (30.3 %)
+  remibrutinib UAS7=0 ~29.5 % (REMIX-1/2)        FAIL  (6.4 %)
+  dupilumab beats placebo by ~8.5 (CUPID A)      FAIL  (-4.8)
+  AH updosing beats standard dose (EAACI)        PASS  (dUAS7 -14.4 vs -12.5)
+  ciclosporin beats placebo                      PASS  (dUAS7 -16.3 vs -12.5)
+  free IgE suppressed >90 % on omalizumab 300    PASS  (97.1 %)
+  FceRI falls on omalizumab, slower than free IgE PASS  (IgE wk1 97 %, FceRI wk1 0.67 -> wk8 0.34)
+  relapse after stopping omalizumab at wk24      PASS  (UAS7 3 -> 19)
+  remibrutinib separates from placebo by week 1  PASS  (wk1 UAS7 14 vs 29)
+  covalent BTK block outlasts the plasma drug    PASS  (BTK 0.15 at Cmax 0.024 mg/L)
+  basopenia at baseline, resolving on treatment  PASS  (26.0 -> 35.2 /uL)
+  antihistamine does not stop degranulation      PASS  (skin histamine 10.78 vs 10.78 nM)
+  type IIb responds to omalizumab less than type I PASS  (UAS7 10 vs 3)
+  high baseline IgE needs the 300 mg dose        PASS  (UAS7 17 (150 mg) vs 10 (300 mg))
+  omalizumab dose-response is monotone           PASS  (21 >= 8 >= 5 >= 3)
+  UAS7 stays inside its 0-42 range everywhere    PASS  (2 to 36)
+  no NaN anywhere in any scenario                PASS  (13113 rows)

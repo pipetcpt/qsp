@@ -1,395 +1,243 @@
 ## ============================================================
-## Chronic Spontaneous Urticaria (CSU) — mrgsolve QSP Model
-## IgE/FcεRI Pathway · Mast Cell Activation · Type-2 Inflammation
-## 18 ODE compartments · 6 treatment scenarios
+## Chronic Spontaneous Urticaria (CSU) QSP model - scenario analysis (v2)
+## ------------------------------------------------------------
+## The equations live in csu_model_code.R, which this script and
+## csu_shiny_app.R both source, so there is exactly one set of
+## equations in the directory.
 ##
-## Calibration references:
-##   GLACIAL (Omalizumab 300mg q4wk) — Kaplan 2013 JACI
-##   ASTERIA I/II (Omalizumab) — Saini 2015 JACI; Maurer 2013 NEJM
-##   LIBERTY-CSU CUPID A/B (Dupilumab) — Simpson 2023 NEJM
-##   H1-antihistamine PK — Simons 2004 JACI
-##   Omalizumab PopPK — Lowe 2009 J Allergy Clin Immunol
+##   26 ODE compartments: 12 drug PK + 14 disease / physiology
+##   9 treatment scenarios
+##   4 symptom-map parameters and 3 population-spread parameters
+##     fitted to ASTERIA I, REMIX-1/2 and the PEARL baseline
+##     (csu_calibrate.R); everything else is literature-fixed.
+##
+## Run:  Rscript csu_mrgsolve_model.R
+## Writes csu_reference_output.txt and, if ggplot2 is available,
+## csu_scenarios.png.
 ## ============================================================
-
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(purrr)
-
-## ----------------------------------------------------------
-## 1. Model code block
-## ----------------------------------------------------------
-
-code <- '
-$PROB
-  Chronic Spontaneous Urticaria (CSU) QSP Model
-  IgE/FcεRI-Mast Cell Axis + Type-2 Cytokine Network
-  18 ODE compartments
-
-$PARAM @annotated
-  // ---- H1-antihistamine PK (1-compartment, cetirizine prototype) ----
-  ka_AH    : 1.5    : /h   Antihistamine absorption rate constant
-  CL_AH    : 4.2    : L/h  Antihistamine clearance
-  Vd_AH    : 50.0   : L    Antihistamine volume of distribution
-  F_AH     : 0.73   : -    Oral bioavailability
-
-  // ---- Omalizumab PK (2-compartment, SC) ----
-  ka_OMA   : 0.011  : /h   Omalizumab SC absorption rate constant (~64h tmax)
-  CL_OMA   : 0.0049 : L/h  Omalizumab clearance
-  V1_OMA   : 3.5    : L    Central volume
-  V2_OMA   : 3.1    : L    Peripheral volume
-  Q_OMA    : 0.003  : L/h  Inter-compartment clearance
-  F_OMA    : 0.62   : -    SC bioavailability
-
-  // ---- Dupilumab PK (2-compartment, SC) ----
-  ka_DUP   : 0.0087 : /h   Dupilumab SC absorption rate constant
-  CL_DUP   : 0.0071 : L/h  Dupilumab clearance
-  V1_DUP   : 4.8    : L    Central volume
-  V2_DUP   : 2.9    : L    Peripheral volume
-  Q_DUP    : 0.0024 : L/h  Inter-compartment clearance
-  F_DUP    : 0.64   : -    SC bioavailability
-
-  // ---- BTK inhibitor PK (1-compartment oral, remibrutinib prototype) ----
-  ka_BTK   : 2.1    : /h   BTKi absorption rate constant
-  CL_BTK   : 38.0   : L/h  BTKi clearance (high first-pass)
-  Vd_BTK   : 280.0  : L    BTKi volume of distribution
-  F_BTK    : 0.36   : -    BTKi oral bioavailability
-
-  // ---- IgE biology ----
-  ksyn_IgE : 0.0015 : nM/h Basal IgE synthesis rate
-  kdeg_IgE : 0.0050 : /h   Free IgE degradation (t1/2 ~140h)
-  kbind_OMA: 45.0   : /nM/h Omalizumab-IgE binding rate
-  kdis_OMA : 0.0005 : /h   Omalizumab-IgE dissociation rate
-  IgE0     : 300.0  : nM   Baseline free IgE (elevated CSU ~300 IU/mL equiv)
-
-  // ---- FcεRI / Mast Cell ----
-  FcεRI_tot: 1.0    : rel  Total FcεRI expression on mast cells (normalised)
-  karm_MC  : 0.08   : /h   Rate of FcεRI arming by IgE
-  kdisarm  : 0.02   : /h   Spontaneous FcεRI disarming / receptor turnover
-  kact_MC  : 0.15   : /h   Mast cell activation rate (armed MC + autoantigen)
-  kinh_AH  : 0.88   : -    Maximum inhibition of mast cell degranulation by AH
-  EC50_AH  : 0.12   : mg/L AH EC50 for H1R blockade
-  n_AH     : 1.5    : -    Hill coefficient for AH
-  kinh_BTK : 0.92   : -    Maximum BTKi inhibition of MC activation
-  EC50_BTK : 0.045  : mg/L BTKi EC50
-  kdeact_MC: 0.12   : /h   Mast cell deactivation rate
-  MC0      : 1.0    : rel  Baseline mast cell priming state
-  kprime_IL33: 0.04 : /h/u IL-33 priming of mast cells
-
-  // ---- Histamine PK (skin/plasma) ----
-  krel_H   : 2.5    : /h   Histamine release rate from activated MC
-  kdeg_Hs  : 0.85   : /h   Histamine degradation in skin
-  kdeg_Hp  : 3.2    : /h   Histamine degradation in plasma
-  ktrans_H : 0.15   : /h   Skin-to-plasma transfer
-  Hist0    : 0.1    : nM   Baseline histamine
-
-  // ---- IL-4 / IL-13 / IL-31 / IL-33 dynamics ----
-  ksyn_IL4 : 0.008  : nM/h IL-4 synthesis (Th2/ILC2)
-  kdeg_IL4 : 0.55   : /h   IL-4 degradation
-  ksyn_IL13: 0.010  : nM/h IL-13 synthesis
-  kdeg_IL13: 0.48   : /h   IL-13 degradation
-  ksyn_IL31: 0.005  : nM/h IL-31 synthesis (itch mediator)
-  kdeg_IL31: 0.62   : /h   IL-31 degradation
-  ksyn_IL33: 0.006  : nM/h IL-33 synthesis
-  kdeg_IL33: 0.70   : /h   IL-33 degradation
-  kinh_DUP_IL4 : 0.96 : - Dupilumab max inhibition of IL-4 signaling
-  kinh_DUP_IL13: 0.95 : - Dupilumab max inhibition of IL-13 signaling
-  EC50_DUP : 0.008  : mg/L Dupilumab EC50 (IL-4Rα)
-
-  // ---- Eosinophil dynamics ----
-  keo_in   : 0.003  : /h   Eosinophil tissue recruitment (IL-5/eotaxin-driven)
-  keo_out  : 0.025  : /h   Eosinophil clearance
-  Eo0      : 1.0    : rel  Baseline skin eosinophil level
-
-  // ---- Disease activity & UAS7 mapping ----
-  UAS7_max : 42.0   : score Maximum UAS7 score
-  UAS7_0   : 30.0   : score Baseline UAS7 score (moderate-severe CSU)
-  kUAS_H   : 8.0    : -    UAS7 sensitivity to skin histamine
-  kUAS_IL31: 5.0    : -    UAS7 sensitivity to IL-31 (itch component)
-  IgE_norm : 300.0  : nM   Normalisation IgE (= IgE0)
-
-$CMT @annotated
-  // PK compartments
-  AH_GI    : Antihistamine GI depot (mg)
-  AH_plasma: Antihistamine plasma (mg/L equiv)
-  OMA_depot: Omalizumab SC depot (mg)
-  OMA_c    : Omalizumab central (mg)
-  OMA_p    : Omalizumab peripheral (mg)
-  DUP_depot: Dupilumab SC depot (mg)
-  DUP_c    : Dupilumab central (mg)
-  DUP_p    : Dupilumab peripheral (mg)
-  BTK_GI   : BTKi GI depot (mg)
-  BTK_plasma: BTKi plasma (mg/L)
-
-  // PD compartments
-  IgE_free : Free IgE (nM)
-  IgE_OMA  : IgE-Omalizumab complex (nM)
-  MC_primed: Armed (IgE-loaded) mast cell index (rel)
-  MC_act   : Activated mast cell index (rel)
-  Hist_skin: Skin histamine (nM)
-  Hist_plasm: Plasma histamine (nM)
-  IL31_skin: Skin IL-31 (nM)
-  IL33_skin: Skin IL-33 (nM)
-
-$MAIN
-  // Steady-state initial conditions
-  IgE_free_0 = IgE0;
-  MC_primed_0 = MC0;
-  Hist_skin_0 = Hist0;
-  Hist_plasm_0 = Hist0 * 0.1;
-  IL31_skin_0 = ksyn_IL31 / kdeg_IL31;
-  IL33_skin_0 = ksyn_IL33 / kdeg_IL33;
-
-$ODE
-  // ----------------------------------------------------------------
-  // PK: Antihistamine (1-cpt oral)
-  double C_AH = AH_plasma / Vd_AH;   // mg/L
-
-  dxdt_AH_GI     = -ka_AH * AH_GI;
-  dxdt_AH_plasma =  ka_AH * F_AH * AH_GI - (CL_AH / Vd_AH) * AH_plasma;
-
-  // ----------------------------------------------------------------
-  // PK: Omalizumab (2-cpt SC)
-  double C_OMA = OMA_c / V1_OMA;   // mg/L
-
-  dxdt_OMA_depot = -ka_OMA * OMA_depot;
-  dxdt_OMA_c     =  ka_OMA * F_OMA * OMA_depot - (CL_OMA + Q_OMA) / V1_OMA * OMA_c
-                    + Q_OMA / V2_OMA * OMA_p
-                    - kbind_OMA * C_OMA * IgE_free + kdis_OMA * IgE_OMA;
-  dxdt_OMA_p     =  Q_OMA / V1_OMA * OMA_c - Q_OMA / V2_OMA * OMA_p;
-
-  // ----------------------------------------------------------------
-  // PK: Dupilumab (2-cpt SC)
-  double C_DUP = DUP_c / V1_DUP;   // mg/L
-
-  dxdt_DUP_depot = -ka_DUP * DUP_depot;
-  dxdt_DUP_c     =  ka_DUP * F_DUP * DUP_depot - (CL_DUP + Q_DUP) / V1_DUP * DUP_c
-                    + Q_DUP / V2_DUP * DUP_p;
-  dxdt_DUP_p     =  Q_DUP / V1_DUP * DUP_c - Q_DUP / V2_DUP * DUP_p;
-
-  // ----------------------------------------------------------------
-  // PK: BTKi (1-cpt oral)
-  double C_BTK = BTK_plasma / Vd_BTK;   // mg/L
-
-  dxdt_BTK_GI    = -ka_BTK * BTK_GI;
-  dxdt_BTK_plasma =  ka_BTK * F_BTK * BTK_GI - (CL_BTK / Vd_BTK) * BTK_plasma;
-
-  // ----------------------------------------------------------------
-  // Drug effects
-  double E_AH  = kinh_AH  * pow(C_AH,  n_AH)  / (pow(EC50_AH,  n_AH)  + pow(C_AH,  n_AH));
-  double E_BTK = kinh_BTK * C_BTK / (EC50_BTK + C_BTK);
-  double E_DUP_IL4  = kinh_DUP_IL4  * C_DUP / (EC50_DUP + C_DUP);
-  double E_DUP_IL13 = kinh_DUP_IL13 * C_DUP / (EC50_DUP + C_DUP);
-
-  // ----------------------------------------------------------------
-  // IgE / Omalizumab binding
-  dxdt_IgE_free = ksyn_IgE - kdeg_IgE * IgE_free
-                  - kbind_OMA * C_OMA * IgE_free + kdis_OMA * IgE_OMA;
-  dxdt_IgE_OMA  = kbind_OMA * C_OMA * IgE_free - kdis_OMA * IgE_OMA;
-
-  // ----------------------------------------------------------------
-  // FcεRI arming / mast cell priming
-  // Omalizumab reduces free IgE → less FcεRI arming
-  double fIgE = IgE_free / IgE_norm;   // normalised free IgE fraction
-  dxdt_MC_primed = karm_MC * fIgE * (FcεRI_tot - MC_primed - MC_act)
-                   - kdisarm * MC_primed
-                   - kact_MC * (1.0 - E_AH) * (1.0 - E_BTK) * MC_primed
-                   + kprime_IL33 * IL33_skin * (FcεRI_tot - MC_primed - MC_act);
-
-  dxdt_MC_act    = kact_MC * (1.0 - E_AH) * (1.0 - E_BTK) * MC_primed
-                   - kdeact_MC * MC_act;
-
-  // ----------------------------------------------------------------
-  // Histamine (skin and plasma)
-  dxdt_Hist_skin  = krel_H * MC_act - kdeg_Hs * Hist_skin - ktrans_H * Hist_skin;
-  dxdt_Hist_plasm = ktrans_H * Hist_skin - kdeg_Hp * Hist_plasm;
-
-  // ----------------------------------------------------------------
-  // Cytokines (type-2 network)
-  // IL-31 (itch mediator) — stimulated by MC activation
-  dxdt_IL31_skin = ksyn_IL31 * (1.0 + 2.0 * MC_act)
-                   - kdeg_IL31 * IL31_skin;
-
-  // IL-33 (alarmin, amplifies MC priming) — attenuated by dupilumab downstream
-  dxdt_IL33_skin = ksyn_IL33 * (1.0 + 1.5 * MC_act)
-                   - kdeg_IL33 * IL33_skin;
-
-$TABLE
-  // Concentrations
-  double CONC_AH   = AH_plasma / Vd_AH;      // mg/L
-  double CONC_OMA  = OMA_c / V1_OMA;          // mg/L
-  double CONC_DUP  = DUP_c / V1_DUP;          // mg/L
-  double CONC_BTK  = BTK_plasma / Vd_BTK;     // mg/L
-
-  // IgE suppression (%)
-  double IgE_suppression = (1.0 - IgE_free / IgE_norm) * 100.0;
-
-  // UAS7 surrogate (daily score × 7 = weekly)
-  // UAS7 components: wheal count (ISS) + itch intensity (HSS)
-  double MC_effect = MC_act / MC0;
-  double H_effect  = Hist_skin / Hist0;
-  double I_effect  = IL31_skin / (ksyn_IL31 / kdeg_IL31);
-  double UAS7 = UAS7_0 * (0.5 * MC_effect * H_effect + 0.3 * I_effect + 0.2);
-  if (UAS7 > UAS7_max) UAS7 = UAS7_max;
-  if (UAS7 < 0.0)      UAS7 = 0.0;
-
-  // Well-controlled urticaria flag (UAS7 ≤ 6)
-  double WCU = (UAS7 <= 6.0) ? 1.0 : 0.0;
-
-  // Complete response flag (UAS7 = 0)
-  double CR  = (UAS7 == 0.0) ? 1.0 : 0.0;
-
-  // Capture
-  capture CONC_AH CONC_OMA CONC_DUP CONC_BTK
-  capture IgE_free IgE_suppression MC_primed MC_act
-  capture Hist_skin Hist_plasm IL31_skin IL33_skin
-  capture UAS7 WCU CR
-'
-
-## ----------------------------------------------------------
-## 2. Compile model
-## ----------------------------------------------------------
-
-mod <- mcode("csu_qsp", code)
-
-## ----------------------------------------------------------
-## 3. Dosing regimens
-## ----------------------------------------------------------
-
-# H1-antihistamine: cetirizine 10 mg QD oral
-dose_AH_std <- ev(amt = 10, cmt = "AH_GI", ii = 24, addl = 27)   # 4 weeks
-
-# High-dose antihistamine: 40 mg/day (4×10 mg)
-dose_AH_high <- ev(amt = 40, cmt = "AH_GI", ii = 24, addl = 83)  # 12 weeks
-
-# Omalizumab 300 mg q4wk SC
-dose_OMA_300 <- ev(amt = 300, cmt = "OMA_depot", ii = 4*168, addl = 5)  # 6 doses (~24wk)
-
-# Omalizumab 150 mg q4wk SC (lower dose)
-dose_OMA_150 <- ev(amt = 150, cmt = "OMA_depot", ii = 4*168, addl = 5)
-
-# Dupilumab 300 mg q2wk SC (after 600 mg loading)
-dose_DUP_LD  <- ev(time = 0,    amt = 600, cmt = "DUP_depot")
-dose_DUP_MD  <- ev(time = 336, amt = 300, cmt = "DUP_depot", ii = 2*168, addl = 10)
-dose_DUP <- c(dose_DUP_LD, dose_DUP_MD)
-
-# BTKi (remibrutinib prototype) 25 mg QD oral
-dose_BTK <- ev(amt = 25, cmt = "BTK_GI", ii = 24, addl = 167)  # 24 weeks
-
-## ----------------------------------------------------------
-## 4. Treatment scenarios
-## ----------------------------------------------------------
-
-scenarios <- list(
-  list(id = 1, name = "No treatment",              ev = ev()),
-  list(id = 2, name = "Cetirizine 10 mg QD",        ev = dose_AH_std),
-  list(id = 3, name = "High-dose AH 40 mg/day",     ev = dose_AH_high),
-  list(id = 4, name = "Omalizumab 300 mg q4wk",     ev = dose_OMA_300),
-  list(id = 5, name = "Omalizumab 300 mg + AH",     ev = c(dose_OMA_300, dose_AH_std)),
-  list(id = 6, name = "Dupilumab 300 mg q2wk",      ev = dose_DUP),
-  list(id = 7, name = "BTKi 25 mg QD",              ev = dose_BTK)
-)
-
-## ----------------------------------------------------------
-## 5. Simulation function
-## ----------------------------------------------------------
-
-sim_scenario <- function(sc, end_h = 24 * 168, delta = 24) {
-  out <- mod %>%
-    mrgsim(
-      events = sc$ev,
-      end    = end_h,
-      delta  = delta,
-      obsonly = TRUE
-    ) %>%
-    as.data.frame() %>%
-    mutate(
-      scenario = sc$name,
-      time_wk  = time / 168
-    )
-  out
+suppressMessages({
+  library(mrgsolve); library(dplyr); library(tidyr)
+})
+source("csu_model_code.R")
+if (file.exists("csu_calibrated_params.R")) {
+  source("csu_calibrated_params.R")
+  csu_mod <- param(csu_mod, csu_fitted)
 }
 
-results <- map_dfr(scenarios, sim_scenario)
+at  <- function(d, w) d[which.min(abs(d$week - w)), ]
+sim <- function(...) csu_simulate(csu_mod, ...)
 
-## ----------------------------------------------------------
-## 6. Plots
-## ----------------------------------------------------------
+## ============================================================
+## Treatment scenarios
+## ============================================================
+SCEN <- list(
+  list(id = "1. No treatment",                 args = list(weeks = 52)),
+  list(id = "2. Cetirizine 10 mg QD",          args = list(weeks = 52, ah_mg = 10)),
+  list(id = "3. Cetirizine 40 mg/day (4x)",    args = list(weeks = 52, ah_mg = 40)),
+  list(id = "4. Omalizumab 150 mg q4w + AH",   args = list(weeks = 52, ah_mg = 10, oma_mg = 150)),
+  list(id = "5. Omalizumab 300 mg q4w + AH",   args = list(weeks = 52, ah_mg = 10, oma_mg = 300)),
+  list(id = "6. Omalizumab 300 mg, stop wk24", args = list(weeks = 52, ah_mg = 10, oma_mg = 300,
+                                                           oma_stop_wk = 24)),
+  list(id = "7. Remibrutinib 25 mg BID + AH",  args = list(weeks = 52, ah_mg = 10, rem_mg = 25)),
+  list(id = "8. Dupilumab 300 mg q2w + AH",    args = list(weeks = 52, ah_mg = 10, dup_mg = 300)),
+  list(id = "9. Ciclosporin 150 mg BID + AH",  args = list(weeks = 52, ah_mg = 10, csa_mg = 150))
+)
 
-# UAS7 over time
-p_uas7 <- results %>%
-  ggplot(aes(x = time_wk, y = UAS7, colour = scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = 6,  linetype = "dashed", colour = "darkgreen", linewidth = 0.7) +
-  geom_hline(yintercept = 0,  linetype = "dotted",  colour = "steelblue", linewidth = 0.7) +
-  annotate("text", x = 22, y = 7.5, label = "WCU threshold (UAS7 ≤ 6)",
-           colour = "darkgreen", size = 3) +
-  scale_x_continuous(breaks = seq(0, 24, 4)) +
-  scale_y_continuous(limits = c(0, 42), breaks = seq(0, 42, 7)) +
-  labs(title    = "CSU Disease Activity — UAS7 by Treatment Scenario",
-       subtitle = "Chronic Spontaneous Urticaria QSP Model",
-       x        = "Time (weeks)",
-       y        = "UAS7 Score",
-       colour   = "Treatment") +
-  theme_classic(base_size = 12) +
-  theme(legend.position = "bottom")
+runs <- lapply(SCEN, function(s) {
+  d <- do.call(sim, c(list(delta = 6), s$args)); d$scenario <- s$id; d
+})
+names(runs) <- sapply(SCEN, `[[`, "id")
+results <- bind_rows(runs)
 
-print(p_uas7)
+none <- runs[["1. No treatment"]]
+pbo  <- runs[["2. Cetirizine 10 mg QD"]]
+o150 <- runs[["4. Omalizumab 150 mg q4w + AH"]]
+o300 <- runs[["5. Omalizumab 300 mg q4w + AH"]]
+ostp <- runs[["6. Omalizumab 300 mg, stop wk24"]]
+rem  <- runs[["7. Remibrutinib 25 mg BID + AH"]]
+dup  <- runs[["8. Dupilumab 300 mg q2w + AH"]]
+csa  <- runs[["9. Ciclosporin 150 mg BID + AH"]]
+base <- at(none, 0)
 
-# IgE suppression (omalizumab scenarios)
-p_ige <- results %>%
-  filter(grepl("Omalizumab|No treatment", scenario)) %>%
-  ggplot(aes(x = time_wk, y = IgE_suppression, colour = scenario)) +
-  geom_line(linewidth = 0.9) +
-  labs(title  = "Free IgE Suppression — Omalizumab Scenarios",
-       x      = "Time (weeks)",
-       y      = "IgE Suppression (%)",
-       colour = "Treatment") +
-  theme_classic(base_size = 12)
+out <- file("csu_reference_output.txt", "w")
+say <- function(...) { s <- sprintf(...); cat(s, "\n"); writeLines(s, out) }
 
-print(p_ige)
+say("================================================================")
+say("CSU QSP model v2 - reference output     %s", format(Sys.Date()))
+say("================================================================")
+say("")
+say("Structure: %d compartments, %d parameters",
+    length(mrgsolve::outvars(csu_mod)$cmt), length(as.list(mrgsolve::param(csu_mod))))
+say("")
 
-# Mast cell activation
-p_mc <- results %>%
-  ggplot(aes(x = time_wk, y = MC_act, colour = scenario)) +
-  geom_line(linewidth = 0.9) +
-  labs(title  = "Mast Cell Activation Index",
-       x      = "Time (weeks)",
-       y      = "MC Activation (rel.)",
-       colour = "Treatment") +
-  theme_classic(base_size = 12)
+## ---- 1. scenario summary -------------------------------------
+say("---- Scenario summary (typical patient) ------------------------")
+say("%-32s %7s %7s %7s %7s", "scenario", "UAS7_0", "wk12", "wk24", "wk52")
+for (s in names(runs)) {
+  d <- runs[[s]]
+  say("%-32s %7.0f %7.0f %7.0f %7.0f", s, at(d, 0)$UAS7, at(d, 12)$UAS7,
+      at(d, 24)$UAS7, at(d, 52)$UAS7)
+}
+say("")
 
-print(p_mc)
+## ---- 2. steady state -----------------------------------------
+say("---- Untreated steady state (k_remit = 0) ----------------------")
+ss <- sim(weeks = 52, delta = 168, par = list(k_remit = 0))
+states <- c("IgE_f", "FceRI", "BTKa", "Gran", "Hskin", "Hplas",
+            "LTskin", "IL31", "T2", "Wheal", "Itch", "Baso")
+drift <- sapply(states, function(v)
+  abs(tail(ss[[v]], 1) - ss[[v]][1]) / max(1e-12, abs(ss[[v]][1])))
+say("  maximum relative drift over 52 weeks: %.2e (%s)",
+    max(drift), names(which.max(drift)))
+say("  baseline UAS7 %.0f, free IgE %.0f IU/mL, basophils %.1f /uL",
+    ss$UAS7[1], ss$IgE_IU[1], ss$Baso[1])
+say("")
 
-# Skin histamine
-p_hist <- results %>%
-  ggplot(aes(x = time_wk, y = Hist_skin, colour = scenario)) +
-  geom_line(linewidth = 0.9) +
-  labs(title  = "Skin Histamine Concentration",
-       x      = "Time (weeks)",
-       y      = "Skin Histamine (nM)",
-       colour = "Treatment") +
-  theme_classic(base_size = 12)
+## ---- 3. PK ----------------------------------------------------
+say("---- Pharmacokinetics -----------------------------------------")
+ah <- sim(weeks = 2, delta = 0.25, ah_mg = 10)
+say("  cetirizine 10 mg QD      Cmax %.3f mg/L at %.1f h, trough %.3f mg/L",
+    max(ah$CONC_AH[ah$time <= 24]), ah$time[which.max(ah$CONC_AH[ah$time <= 24])],
+    at(ah, 1)$CONC_AH)
+say("  omalizumab 300 mg q4w    wk1 %.1f, wk12 %.1f, wk24 %.1f mg/L",
+    at(o300, 1)$CONC_OMA, at(o300, 12)$CONC_OMA, at(o300, 24)$CONC_OMA)
+say("  dupilumab 300 mg q2w     wk12 trough %.1f mg/L", at(dup, 12)$CONC_DUP)
+rm2 <- sim(weeks = 2, delta = 0.25, rem_mg = 25)
+say("  remibrutinib 25 mg BID   Cmax %.4f mg/L, active BTK at wk2 %.3f",
+    max(rm2$CONC_REM), at(rm2, 2)$BTKa)
+say("")
 
-print(p_hist)
+## ---- 4. virtual trial -----------------------------------------
+say("---- Virtual trial, week 12 (n screened to UAS7 >= 16 on AH) ---")
+vp <- csu_vpop(400, sd = if (exists("csu_vpop_sd")) csu_vpop_sd else NULL)
+vs <- csu_screen(vp, mod = csu_mod)
+arm <- function(lbl, ...) {
+  d <- csu_sim_pop(vs, mod = csu_mod, weeks = 12, delta = 84, ...)
+  b <- d[d$week == 0, c("ID", "UAS7")]
+  w <- d[abs(d$week - 12) < 1e-6, c("ID", "UAS7", "WCU", "CRS")]
+  m <- merge(b, w, by = "ID", suffixes = c("_0", "_12"))
+  r <- c(base = mean(m$UAS7_0), d12 = mean(m$UAS7_12 - m$UAS7_0),
+         wcu = 100 * mean(m$WCU), crs = 100 * mean(m$CRS))
+  say("  %-26s base %4.1f  dUAS7 %6.1f  UAS7<=6 %5.1f %%  UAS7=0 %5.1f %%",
+      lbl, r["base"], r["d12"], r["wcu"], r["crs"])
+  r
+}
+say("  n = %d of %d screened in (%.0f %% type IIb)", nrow(vs), nrow(vp),
+    100 * mean(vs$typeIIb))
+A_pbo <- arm("placebo + AH",       ah_mg = 10)
+A_ah4 <- arm("AH 4x updosing",     ah_mg = 40)
+A_150 <- arm("omalizumab 150 mg",  ah_mg = 10, oma_mg = 150)
+A_300 <- arm("omalizumab 300 mg",  ah_mg = 10, oma_mg = 300)
+A_rem <- arm("remibrutinib 25 BID", ah_mg = 10, rem_mg = 25)
+A_dup <- arm("dupilumab 300 q2w",  ah_mg = 10, dup_mg = 300)
+A_csa <- arm("ciclosporin",        ah_mg = 10, csa_mg = 150)
+say("")
 
-## ----------------------------------------------------------
-## 7. Summary table at key time points
-## ----------------------------------------------------------
+## ---- 5. checks against the published trials -------------------
+say("---- Checks against the published trials -----------------------")
+chk <- function(lbl, ok, fmt, ...) say("  %-46s %s  (%s)", lbl,
+                                       if (ok) "PASS" else "FAIL", sprintf(fmt, ...))
 
-key_wks <- c(4, 12, 24)
+chk("baseline severity 29.4-31.1 (PEARL)",
+    A_pbo["base"] >= 29.4 && A_pbo["base"] <= 31.1, "%.1f", A_pbo["base"])
+chk("untreated baseline is a steady state",
+    max(drift) < 1e-6, "max drift %.1e", max(drift))
+chk("placebo UAS7<=6 ~11.3 % (ASTERIA I)",
+    abs(A_pbo["wcu"] - 11.3) < 5, "%.1f %%", A_pbo["wcu"])
+chk("placebo UAS7=0 ~8.8 % (ASTERIA I)",
+    abs(A_pbo["crs"] - 8.8) < 4, "%.1f %%", A_pbo["crs"])
+chk("omalizumab 300 UAS7<=6 ~51.9 % (ASTERIA I)",
+    abs(A_300["wcu"] - 51.9) < 7, "%.1f %%", A_300["wcu"])
+chk("omalizumab 300 UAS7=0 ~35.8 % (ASTERIA I)",
+    abs(A_300["crs"] - 35.8) < 7, "%.1f %%", A_300["crs"])
+chk("omalizumab 150 is worse than 300 (ASTERIA II)",
+    A_150["d12"] > A_300["d12"], "dUAS7 %.1f vs %.1f", A_150["d12"], A_300["d12"])
+chk("omalizumab 150 beats placebo (ASTERIA II)",
+    A_150["d12"] < A_pbo["d12"] - 2, "dUAS7 %.1f vs %.1f", A_150["d12"], A_pbo["d12"])
+chk("remibrutinib dUAS7 ~-19.7 (REMIX-1/2)",
+    abs(A_rem["d12"] + 19.7) < 4, "%.1f", A_rem["d12"])
+chk("remibrutinib UAS7<=6 ~48.3 % (REMIX-1/2)",
+    abs(A_rem["wcu"] - 48.3) < 7, "%.1f %%", A_rem["wcu"])
+chk("remibrutinib UAS7=0 ~29.5 % (REMIX-1/2)",
+    abs(A_rem["crs"] - 29.5) < 7, "%.1f %%", A_rem["crs"])
+chk("dupilumab beats placebo by ~8.5 (CUPID A)",
+    abs((A_dup["d12"] - A_pbo["d12"]) + 8.5) < 3, "%.1f",
+    A_dup["d12"] - A_pbo["d12"])
+chk("AH updosing beats standard dose (EAACI)",
+    A_ah4["d12"] < A_pbo["d12"] - 1, "dUAS7 %.1f vs %.1f", A_ah4["d12"], A_pbo["d12"])
+chk("ciclosporin beats placebo",
+    A_csa["d12"] < A_pbo["d12"] - 2, "dUAS7 %.1f vs %.1f", A_csa["d12"], A_pbo["d12"])
 
-summary_tbl <- results %>%
-  filter(round(time_wk, 1) %in% key_wks) %>%
-  group_by(scenario, time_wk) %>%
-  slice_tail(n = 1) %>%
-  summarise(
-    UAS7_mean       = round(mean(UAS7), 1),
-    WCU_pct         = round(mean(WCU) * 100, 1),
-    IgE_sup_pct     = round(mean(IgE_suppression), 1),
-    MC_act_rel      = round(mean(MC_act), 3),
-    .groups = "drop"
-  )
+## free IgE and receptor behaviour
+chk("free IgE suppressed >90 % on omalizumab 300",
+    at(o300, 12)$IgE_sup > 90, "%.1f %%", at(o300, 12)$IgE_sup)
+chk("FceRI falls on omalizumab, slower than free IgE",
+    at(o300, 1)$IgE_sup > 80 && at(o300, 1)$FceRI > at(o300, 8)$FceRI,
+    "IgE wk1 %.0f %%, FceRI wk1 %.2f -> wk8 %.2f",
+    at(o300, 1)$IgE_sup, at(o300, 1)$FceRI, at(o300, 8)$FceRI)
+chk("relapse after stopping omalizumab at wk24",
+    at(ostp, 52)$UAS7 > at(ostp, 24)$UAS7 + 5, "UAS7 %.0f -> %.0f",
+    at(ostp, 24)$UAS7, at(ostp, 52)$UAS7)
+## REMIX-1/2 report separation from placebo at week 1; that, not a
+## head-to-head onset race with omalizumab, is the published claim.
+chk("remibrutinib separates from placebo by week 1",
+    at(rem, 1)$UAS7 < at(pbo, 1)$UAS7 - 3, "wk1 UAS7 %.0f vs %.0f",
+    at(rem, 1)$UAS7, at(pbo, 1)$UAS7)
+chk("covalent BTK block outlasts the plasma drug",
+    at(rm2, 2)$BTKa < 0.4 && max(rm2$CONC_REM) < 0.1,
+    "BTK %.2f at Cmax %.3f mg/L", at(rm2, 2)$BTKa, max(rm2$CONC_REM))
+chk("basopenia at baseline, resolving on treatment",
+    base$Baso < 0.85 * 40 && at(o300, 12)$Baso > base$Baso,
+    "%.1f -> %.1f /uL", base$Baso, at(o300, 12)$Baso)
+chk("antihistamine does not stop degranulation",
+    abs(at(pbo, 4)$Hskin - at(none, 4)$Hskin) / at(none, 4)$Hskin < 0.02,
+    "skin histamine %.2f vs %.2f nM", at(pbo, 4)$Hskin, at(none, 4)$Hskin)
+chk("type IIb responds to omalizumab less than type I",
+    at(sim(weeks = 12, ah_mg = 10, oma_mg = 300,
+           par = list(typeIIb = 1, IgE0 = 0.7)), 12)$UAS7 >
+    at(sim(weeks = 12, ah_mg = 10, oma_mg = 300,
+           par = list(typeIIb = 0, IgE0 = 0.7)), 12)$UAS7,
+    "UAS7 %.0f vs %.0f",
+    at(sim(weeks = 12, ah_mg = 10, oma_mg = 300,
+           par = list(typeIIb = 1, IgE0 = 0.7)), 12)$UAS7,
+    at(sim(weeks = 12, ah_mg = 10, oma_mg = 300,
+           par = list(typeIIb = 0, IgE0 = 0.7)), 12)$UAS7)
+chk("high baseline IgE needs the 300 mg dose",
+    at(sim(weeks = 12, ah_mg = 10, oma_mg = 150, par = list(IgE0 = 8)), 12)$UAS7 >
+    at(sim(weeks = 12, ah_mg = 10, oma_mg = 300, par = list(IgE0 = 8)), 12)$UAS7 + 3,
+    "UAS7 %.0f (150 mg) vs %.0f (300 mg)",
+    at(sim(weeks = 12, ah_mg = 10, oma_mg = 150, par = list(IgE0 = 8)), 12)$UAS7,
+    at(sim(weeks = 12, ah_mg = 10, oma_mg = 300, par = list(IgE0 = 8)), 12)$UAS7)
+dose <- sapply(c(0, 75, 150, 300), function(m)
+  at(sim(weeks = 12, ah_mg = 10, oma_mg = m), 12)$UAS7)
+chk("omalizumab dose-response is monotone",
+    all(diff(dose) <= 0), "%s", paste(round(dose), collapse = " >= "))
+chk("UAS7 stays inside its 0-42 range everywhere",
+    min(results$UAS7) >= 0 && max(results$UAS7) <= 42,
+    "%.0f to %.0f", min(results$UAS7), max(results$UAS7))
+chk("no NaN anywhere in any scenario",
+    !any(is.na(results)), "%d rows", nrow(results))
+close(out)
 
-print(summary_tbl)
+## ---- figure ---------------------------------------------------
+if (requireNamespace("ggplot2", quietly = TRUE)) {
+  library(ggplot2)
+  long <- results %>%
+    select(week, scenario, UAS7, IgE_IU, FceRI, Hskin, BTKa, Baso) %>%
+    pivot_longer(-c(week, scenario)) %>%
+    mutate(name = recode(name,
+      UAS7 = "UAS7", IgE_IU = "Free IgE (IU/mL)", FceRI = "FceRI (rel.)",
+      Hskin = "Skin histamine (nM)", BTKa = "Active BTK (fraction)",
+      Baso = "Blood basophils (/uL)"))
+  p <- ggplot(long, aes(week, value, colour = scenario)) +
+    geom_line(linewidth = 0.8) +
+    facet_wrap(~name, scales = "free_y") +
+    labs(title = "CSU QSP model v2 - treatment scenarios",
+         x = "Week", y = NULL, colour = NULL) +
+    theme_bw(base_size = 11) +
+    theme(legend.position = "bottom") +
+    guides(colour = guide_legend(nrow = 3))
+  ggsave("csu_scenarios.png", p, width = 11, height = 7.5, dpi = 150)
+  message("wrote csu_scenarios.png")
+}
+message("wrote csu_reference_output.txt")
