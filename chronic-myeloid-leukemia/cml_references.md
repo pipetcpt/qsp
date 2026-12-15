@@ -1,224 +1,106 @@
-# CML QSP Model — References
-
-Chronic Myeloid Leukemia: Quantitative Systems Pharmacology Model  
-Compiled: 2026-06-20
-
----
-
-## 1. 기초 생물학 — BCR-ABL & 필라델피아 염색체 (Foundational Biology)
-
-1. **Rowley JD** (1973). A new consistent chromosomal abnormality in chronic myelogenous leukaemia identified by quinacrine fluorescence and Giemsa staining. *Nature*, 243(5405), 290–293.  
-   https://pubmed.ncbi.nlm.nih.gov/4126434/
-
-2. **de Klein A, van Kessel AG, Grosveld G, et al.** (1982). A cellular oncogene is translocated to the Philadelphia chromosome in chronic myelocytic leukaemia. *Nature*, 300(5894), 765–767.  
-   https://pubmed.ncbi.nlm.nih.gov/6960256/
-
-3. **Lugo TG, Pendergast AM, Muller AJ, Witte ON** (1990). Tyrosine kinase activity and transformation potency of bcr-abl oncogene products. *Science*, 247(4946), 1079–1082.  
-   https://pubmed.ncbi.nlm.nih.gov/2408149/
-
-4. **Druker BJ, Tamura S, Buchdunger E, et al.** (1996). Effects of a selective inhibitor of the Abl tyrosine kinase on the growth of Bcr-Abl positive cells. *Nature Medicine*, 2(5), 561–566.  
-   https://pubmed.ncbi.nlm.nih.gov/8616716/
-
-5. **Nagar B, Bornmann WG, Pellicena P, et al.** (2002). Crystal structures of the kinase domain of c-Abl in complex with the small molecule inhibitors PD173955 and imatinib (STI-571). *Cancer Research*, 62(15), 4236–4243.  
-   https://pubmed.ncbi.nlm.nih.gov/12154025/
-
-6. **Quintas-Cardama A, Cortes JE** (2009). Molecular biology of bcr-abl1-positive chronic myeloid leukemia. *Blood*, 113(8), 1619–1630.  
-   https://pubmed.ncbi.nlm.nih.gov/18827183/
-
-7. **Huang X, Cortes J, Kantarjian H** (2012). Estimations of the increasing prevalence and plateau prevalence of chronic myeloid leukemia in the era of tyrosine kinase inhibitor therapy. *Cancer*, 118(12), 3123–3127.  
-   https://pubmed.ncbi.nlm.nih.gov/22294282/
-
-8. **Daley GQ, Van Etten RA, Baltimore D** (1990). Induction of chronic myelogenous leukemia in mice by the P210bcr/abl gene of the Philadelphia chromosome. *Science*, 247(4944), 824–830.  
-   https://pubmed.ncbi.nlm.nih.gov/2406902/
-
----
-
-## 2. 수학적/QSP 모델 (Mathematical & QSP Models)
-
-9. **Michor F, Hughes TP, Iwasa Y, et al.** (2005). Dynamics of chronic myeloid leukaemia. *Nature*, 435(7046), 1267–1270. **[Primary model framework]**  
-   https://pubmed.ncbi.nlm.nih.gov/15988530/
-
-10. **Roeder I, Horn M, Glauche I, et al.** (2006). Dynamic modeling of imatinib-treated chronic myeloid leukemia: functional insights and clinical implications. *Nature Medicine*, 12(10), 1181–1184.  
-    https://pubmed.ncbi.nlm.nih.gov/16998484/
-
-11. **Glauche I, Kugler R, Roeder I** (2014). Bifurcation analysis of continuous biochemical network models. *Journal of Mathematical Biology*, 68(1-2), 317–360.  
-    https://pubmed.ncbi.nlm.nih.gov/23239049/
-
-12. **Horn M, Glauche I, Müller MC, et al.** (2013). Model-based decision rules reduce the risk of molecular relapse after cessation of tyrosine kinase inhibitor therapy in chronic myeloid leukemia. *Blood*, 121(2), 378–384.  
-    https://pubmed.ncbi.nlm.nih.gov/23175685/
-
-13. **Wodarz D, Komarova NL** (2007). Can loss of apoptosis protect against cancer? *Trends in Genetics*, 23(5), 232–237.  
-    https://pubmed.ncbi.nlm.nih.gov/17368828/
-
-14. **Leder K, Foo J, Skaggs B, et al.** (2011). Fitness conferred by BCR-ABL kinase domain mutations determines the risk of pre-existing resistance in chronic phase CML. *PLoS ONE*, 6(11), e27682.  
-    https://pubmed.ncbi.nlm.nih.gov/22132126/
-
-15. **Foo J, Michor F** (2009). Evolution of resistance to targeted anti-cancer therapies during continuous and pulsed administration strategies. *PLoS Computational Biology*, 5(11), e1000557.  
-    https://pubmed.ncbi.nlm.nih.gov/19893626/
-
-16. **Stein AM, Bottino D, Modur V, et al.** (2011). BCR-ABL transcript dynamics support the hypothesis that leukemic stem cells are reduced during imatinib treatment. *Clinical Cancer Research*, 17(21), 6812–6821.  
-    https://pubmed.ncbi.nlm.nih.gov/21948236/
-
-17. **Tang M, Gonen M, Quintas-Cardama A, et al.** (2011). Dynamics of chronic myeloid leukemia response to long-term targeted therapy reveal treatment effects on leukemic stem cells. *Blood*, 118(6), 1622–1631.  
-    https://pubmed.ncbi.nlm.nih.gov/21613256/
-
----
-
-## 3. 임상시험 (Clinical Trials)
-
-18. **Druker BJ, Guilhot F, O'Brien SG, et al. (IRIS)** (2006). Five-year follow-up of patients receiving imatinib for chronic myeloid leukemia. *New England Journal of Medicine*, 355(23), 2408–2417. **[IRIS Trial 5yr]**  
-    https://pubmed.ncbi.nlm.nih.gov/17151364/
-
-19. **O'Brien SG, Guilhot F, Larson RA, et al. (IRIS)** (2003). Imatinib compared with interferon and low-dose cytarabine for newly diagnosed chronic-phase chronic myeloid leukemia. *NEJM*, 348(11), 994–1004. **[IRIS Trial — landmark]**  
-    https://pubmed.ncbi.nlm.nih.gov/12637609/
-
-20. **Saglio G, Kim DW, Issaragrisil S, et al. (ENESTnd)** (2010). Nilotinib versus imatinib for newly diagnosed chronic myeloid leukemia. *NEJM*, 362(24), 2251–2259. **[ENESTnd Trial]**  
-    https://pubmed.ncbi.nlm.nih.gov/20525993/
-
-21. **Kantarjian H, Shah NP, Hochhaus A, et al. (DASISION)** (2010). Dasatinib versus imatinib in newly diagnosed chronic-phase chronic myeloid leukemia. *NEJM*, 362(24), 2260–2270. **[DASISION Trial]**  
-    https://pubmed.ncbi.nlm.nih.gov/20525994/
-
-22. **Hochhaus A, Saglio G, Hughes TP, et al.** (2016). Long-term benefits and risks of frontline nilotinib vs imatinib for chronic myeloid leukemia in chronic phase: 5-year update of the randomized ENESTnd trial. *Leukemia*, 30(5), 1044–1054.  
-    https://pubmed.ncbi.nlm.nih.gov/26914255/
-
-23. **Cortes JE, Gambacorti-Passerini C, Deininger MW, et al. (ASCEMBL)** (2021). Bosutinib versus dasatinib as initial therapy for chronic myeloid leukemia in chronic phase. *Journal of Clinical Oncology*, 39(18), 1949–1960.  
-    https://pubmed.ncbi.nlm.nih.gov/33755531/
-
-24. **Réa D, Mauro MJ, Boquimpani C, et al. (ASCEMBL)** (2021). A phase 3, open-label, randomized study of asciminib, a STAMP inhibitor, vs bosutinib in CML after 2 or more prior TKIs. *Blood*, 138(21), 2031–2041. **[ASCEMBL Trial]**  
-    https://pubmed.ncbi.nlm.nih.gov/34407542/
-
-25. **Cortes JE, Kim DW, Pinilla-Ibarz J, et al. (OPTIC)** (2021). Ponatinib efficacy and safety in Philadelphia chromosome-positive leukemia: Final 5-year results of the phase 2 OPTIC trial. *Journal of Clinical Oncology*, 40(23), 2565–2576.  
-    https://pubmed.ncbi.nlm.nih.gov/35533700/
-
-26. **Hochhaus A, Larson RA, Guilhot F, et al.** (2017). Long-term outcomes of imatinib treatment for chronic myeloid leukemia. *NEJM*, 376(10), 917–927. **[IRIS 10yr]**  
-    https://pubmed.ncbi.nlm.nih.gov/28273028/
-
----
-
-## 4. TKI 약동학/약력학 (TKI PK/PD)
-
-27. **Peng B, Hayes M, Resta D, et al.** (2004). Pharmacokinetics and pharmacodynamics of imatinib in a phase I trial with chronic myeloid leukemia patients. *Journal of Clinical Oncology*, 22(5), 935–942.  
-    https://pubmed.ncbi.nlm.nih.gov/14990648/
-
-28. **Larson RA, Druker BJ, Guilhot F, et al.** (2008). Imatinib pharmacokinetics and its correlation with response and safety in chronic-phase chronic myeloid leukemia. *Blood*, 111(8), 4022–4028.  
-    https://pubmed.ncbi.nlm.nih.gov/18256322/
-
-29. **Wang X, Roy A, Hochhaus A, et al.** (2014). Differential effects of dosing regimen on the safety and efficacy of dasatinib: retrospective exposure-response analysis of a Phase III study. *Clinical Pharmacology*, 6, 85–97.  
-    https://pubmed.ncbi.nlm.nih.gov/24648766/
-
-30. **Tanaka C, Yin OQP, Sethuraman V, et al.** (2010). Clinical pharmacokinetics of the BCR-ABL tyrosine kinase inhibitor nilotinib. *Clinical Pharmacology & Therapeutics*, 87(2), 197–203.  
-    https://pubmed.ncbi.nlm.nih.gov/19924122/
-
-31. **White DL, Saunders VA, Dang P, et al.** (2006). OCT-1-mediated influx is a key determinant of the intracellular uptake of imatinib but not nilotinib (AMN107). *Blood*, 108(2), 697–704. **[OCT1 pharmacology]**  
-    https://pubmed.ncbi.nlm.nih.gov/16537806/
-
-32. **Schenone S, Brullo C, Musumeci F, Botta M** (2010). ATP-competitive inhibitors of ABL kinase: new agents for CML treatment. *Current Medicinal Chemistry*, 17(23), 2496–2519.  
-    https://pubmed.ncbi.nlm.nih.gov/20491647/
-
-33. **Wylie AA, Schoepfer J, Jahnke W, et al.** (2017). The allosteric inhibitor ABL001 enables dual targeting of BCR-ABL1. *Nature*, 543(7647), 733–737. **[Asciminib mechanism — STAMP]**  
-    https://pubmed.ncbi.nlm.nih.gov/28329763/
-
----
-
-## 5. 내성 기전 (Resistance Mechanisms)
-
-34. **Gorre ME, Mohammed M, Ellwood K, et al.** (2001). Clinical resistance to STI-571 cancer therapy caused by BCR-ABL gene mutation or amplification. *Science*, 293(5531), 876–880.  
-    https://pubmed.ncbi.nlm.nih.gov/11423618/
-
-35. **Shah NP, Nicoll JM, Nagar B, et al.** (2002). Multiple BCR-ABL kinase domain mutations confer polyclonal resistance to the tyrosine kinase inhibitor imatinib (STI571) in chronic phase and blast crisis chronic myeloid leukemia. *Cancer Cell*, 2(2), 117–125.  
-    https://pubmed.ncbi.nlm.nih.gov/12204532/
-
-36. **O'Hare T, Walters DK, Deininger MWN, Druker BJ** (2005). AMN107: tightening the grip of imatinib. *Cancer Cell*, 7(2), 117–119.  
-    https://pubmed.ncbi.nlm.nih.gov/15710325/
-
-37. **Corbin AS, La Rosée P, Stoffregen EP, et al.** (2003). Several Bcr-Abl kinase domain mutants associated with imatinib mesylate resistance remain sensitive to imatinib. *Blood*, 101(11), 4611–4614.  
-    https://pubmed.ncbi.nlm.nih.gov/12576315/
-
-38. **Cortes JE, Kim DW, Kantarjian HM, et al.** (2012). Bosutinib versus imatinib in newly diagnosed chronic-phase chronic myeloid leukemia: results from the BELA trial. *Journal of Clinical Oncology*, 30(28), 3486–3492.  
-    https://pubmed.ncbi.nlm.nih.gov/22949154/
-
-39. **Konig H, Holyoake TL, Bhatt B, et al.** (2008). Effective and selective inhibition of chronic myeloid leukemia primitive hematopoietic progenitors by the dual Src/Abl kinase inhibitor SKI-606. *Blood*, 111(4), 2329–2338.  
-    https://pubmed.ncbi.nlm.nih.gov/18040010/
-
-40. **Holyoake TL, Vetrie D** (2017). The chronic myeloid leukemia stem cell: stemming the tide of persistence. *Blood*, 129(12), 1595–1606.  
-    https://pubmed.ncbi.nlm.nih.gov/28159736/
-
----
-
-## 6. 치료 없는 관해 (Treatment-Free Remission — TFR)
-
-41. **Mahon FX, Réa D, Guilhot J, et al. (STIM)** (2010). Discontinuation of imatinib in patients with chronic myeloid leukaemia who have maintained complete molecular remission for at least 2 years: the prospective, multicentre Stop Imatinib (STIM) trial. *Lancet Oncology*, 11(11), 1029–1035.  
-    https://pubmed.ncbi.nlm.nih.gov/20965785/
-
-42. **Ross DM, Branford S, Seymour JF, et al.** (2013). Safety and efficacy of imatinib cessation for CML patients with stable undetectable minimal residual disease: results from the TWISTER study. *Blood*, 122(4), 515–522.  
-    https://pubmed.ncbi.nlm.nih.gov/23704093/
-
-43. **Hochhaus A, Masszi T, Giles FJ, et al. (ENESTfreedom)** (2017). Treatment-free remission following frontline nilotinib in patients with chronic myeloid leukemia in chronic phase: results from the ENESTfreedom study. *Leukemia*, 31(7), 1525–1531.  
-    https://pubmed.ncbi.nlm.nih.gov/28218237/
-
-44. **Imagawa J, Tanaka H, Okada M, et al. (DADI)** (2015). Discontinuation of dasatinib in patients with chronic myeloid leukaemia who have maintained excellent molecular responses for more than 2 years: a prospective, multicentre, phase 2 trial. *Lancet Haematology*, 2(12), e528–e535.  
-    https://pubmed.ncbi.nlm.nih.gov/26686044/
-
-45. **Saussele S, Richter J, Guilhot J, et al. (EURO-SKI)** (2018). Discontinuation of tyrosine kinase inhibitor therapy in chronic myeloid leukaemia (EURO-SKI): a prespecified interim analysis of a prospective, multicentre, non-randomised, trial. *Lancet Oncology*, 19(6), 747–757.  
-    https://pubmed.ncbi.nlm.nih.gov/29735299/
-
-46. **Etienne G, Guilhot J, Rea D, et al. (STIM2)** (2017). Long-term follow-up of the French stop imatinib (STIM1) study in patients with chronic myeloid leukemia. *Journal of Clinical Oncology*, 35(3), 298–305.  
-    https://pubmed.ncbi.nlm.nih.gov/27870564/
-
----
-
-## 7. 면역 감시 (Immune Surveillance in CML)
-
-47. **Jiang Q, Crews LA, Holm F, Jamieson C** (2017). RNA editing-dependent epitranscriptome diversity in cancer stem cells. *Nature Reviews Cancer*, 17(6), 381–392.  
-    https://pubmed.ncbi.nlm.nih.gov/28496143/
-
-48. **Ilander M, Olsson-Strömberg U, Schlums H, et al.** (2017). Increased proportion of mature NK cells is associated with successful imatinib discontinuation in chronic myeloid leukemia. *Leukemia*, 31(6), 1258–1266.  
-    https://pubmed.ncbi.nlm.nih.gov/28042845/
-
-49. **Hjorth-Hansen H, Stentoft J, Richter J, et al.** (2014). Safety and efficacy of the combination of pegylated interferon-α2b and dasatinib in newly diagnosed chronic-phase chronic myeloid leukemia patients. *Leukemia*, 28(12), 2249–2254.  
-    https://pubmed.ncbi.nlm.nih.gov/24781015/
-
-50. **Hughes TP, Saglio G, Kantarjian HM, et al.** (2014). Early molecular response predicts outcomes in patients with chronic myeloid leukemia in chronic phase treated with frontline nilotinib or imatinib. *Blood*, 123(9), 1353–1360.  
-    https://pubmed.ncbi.nlm.nih.gov/24307720/
-
----
-
-## 8. 분자 모니터링 (Molecular Monitoring)
-
-51. **Cross NC, Hochhaus A, Müller MC** (2013). Molecular monitoring of chronic myeloid leukemia: standard of care, challenges and new approaches. *EJHaem*, ahead of print.  
-    https://pubmed.ncbi.nlm.nih.gov/23721417/
-
-52. **Hochhaus A, Baccarani M, Silver RT, et al. (ELN 2020)** (2020). European LeukemiaNet 2020 recommendations for treating chronic myeloid leukemia. *Leukemia*, 34(4), 966–984. **[ELN 2020 guidelines]**  
-    https://pubmed.ncbi.nlm.nih.gov/32127639/
-
-53. **Branford S, Kim DW, Soverini S, et al.** (2017). Initial molecular response at 3 months may predict both response and event-free survival at 24 months in imatinib-resistant or -intolerant patients with Philadelphia chromosome-positive chronic myeloid leukemia in chronic phase treated with nilotinib. *Journal of Clinical Oncology*, 30(28), 3486–3492.  
-    https://pubmed.ncbi.nlm.nih.gov/22734025/
-
-54. **Müller MC, Cross NCP, Erben P, et al.** (2009). Harmonization of molecular monitoring of CML therapy in Europe. *Leukemia*, 23(11), 1957–1963.  
-    https://pubmed.ncbi.nlm.nih.gov/19675581/
-
-55. **Sokal JE, Cox EB, Baccarani M, et al.** (1984). Prognostic discrimination in "good-risk" chronic granulocytic leukemia. *Blood*, 63(4), 789–799. **[Sokal risk score]**  
-    https://pubmed.ncbi.nlm.nih.gov/6584184/
-
-56. **Hasford J, Baccarani M, Hoffmann V, et al.** (2011). Predicting complete cytogenetic remission and subsequent progression-free survival in 2060 patients with CML on imatinib treatment: the EUTOS score. *Blood*, 118(3), 686–692. **[EUTOS score]**  
-    https://pubmed.ncbi.nlm.nih.gov/21536864/
-
----
-
-## 9. 백혈병 줄기세포 및 미세환경 (LSC & Microenvironment)
-
-57. **Holyoake T, Jiang X, Eaves C, Eaves A** (1999). Isolation of a highly quiescent subpopulation of primitive leukemic cells in chronic myeloid leukemia. *Blood*, 94(6), 2056–2064.  
-    https://pubmed.ncbi.nlm.nih.gov/10485092/
-
-58. **Corbin AS, Agarwal A, Loriaux M, et al.** (2011). Human chronic myeloid leukemia stem cells are insensitive to imatinib despite inhibiting BCR-ABL activity. *Journal of Clinical Investigation*, 121(1), 396–409.  
-    https://pubmed.ncbi.nlm.nih.gov/21157039/
-
-59. **Dierks C, Beigi R, Guo GR, et al.** (2008). Expansion of Bcr-Abl-positive leukemic stem cells is dependent on Hedgehog pathway activation. *Cancer Cell*, 14(3), 238–249.  
-    https://pubmed.ncbi.nlm.nih.gov/18772113/
-
-60. **Hamilton A, Helgason GV, Schemionek M, et al.** (2012). Chronic myeloid leukemia stem cells are not dependent on Bcr-Abl kinase activity for their survival. *Blood*, 119(6), 1501–1510.  
-    https://pubmed.ncbi.nlm.nih.gov/22184404/
-
----
-
-*Note: All PubMed links are provided in PMID format. References 1–60 cover the primary literature used to parameterize and validate the CML QSP model. For the most current guidelines, refer to the European LeukemiaNet (ELN) 2020 recommendations (Reference 52).*
+# CML QSP Model — References (v2, verified 2026-12-15)
+
+Every PMID below was retrieved and checked against PubMed E-utilities with
+`python3 ../scripts/validate_refs.py cml_references.md` (titles are PubMed's own).
+Tags: **[fit]** = target used to fit one parameter in `cml_calibrate.R`, **[held-out]** = used only
+to test the model in `cml_validate.R`, **[input]** = measured value used directly as a parameter,
+**[structure]** = source of a model mechanism. The anchor-by-anchor list is in `cml_validation_anchors.csv`.
+
+## 1. Disease biology, BCR-ABL1 and response monitoring
+
+1. Rowley JD. **Letter: A new consistent chromosomal abnormality in chronic myelogenous leukaemia identified by quinacrine fluorescence and Giemsa staining.** *Nature.* 1973;243(5405):290-3. https://pubmed.ncbi.nlm.nih.gov/4126434/
+2. de Klein A, et al. **A cellular oncogene is translocated to the Philadelphia chromosome in chronic myelocytic leukaemia.** *Nature.* 1982;300(5894):765-7. https://pubmed.ncbi.nlm.nih.gov/6960256/
+3. Lugo TG, et al. **Tyrosine kinase activity and transformation potency of bcr-abl oncogene products.** *Science.* 1990;247(4946):1079-82. https://pubmed.ncbi.nlm.nih.gov/2408149/
+4. Daley GQ, et al. **Induction of chronic myelogenous leukemia in mice by the P210bcr/abl gene of the Philadelphia chromosome.** *Science.* 1990;247(4944):824-30. https://pubmed.ncbi.nlm.nih.gov/2406902/ — CML-like disease from P210 BCR-ABL alone: BCR-ABL drives the leukaemic clone in the model.
+5. Quintás-Cardama A, et al. **Molecular biology of bcr-abl1-positive chronic myeloid leukemia.** *Blood.* 2009;113(8):1619-30. https://pubmed.ncbi.nlm.nih.gov/18827185/
+6. Hehlmann R, et al. **Chronic myeloid leukaemia.** *Lancet.* 2007;370(9584):342-50. https://pubmed.ncbi.nlm.nih.gov/17662883/
+7. Huang X, et al. **Estimations of the increasing prevalence and plateau prevalence of chronic myeloid leukemia in the era of tyrosine kinase inhibitor therapy.** *Cancer.* 2012;118(12):3123-7. https://pubmed.ncbi.nlm.nih.gov/22294282/
+8. Sokal JE, et al. **Prognostic discrimination in "good-risk" chronic granulocytic leukemia.** *Blood.* 1984;63(4):789-99. https://pubmed.ncbi.nlm.nih.gov/6584184/ — Sokal risk (map only).
+9. Hochhaus A, et al. **European LeukemiaNet 2020 recommendations for treating chronic myeloid leukemia.** *Leukemia.* 2020;34(4):966-984. https://pubmed.ncbi.nlm.nih.gov/32127639/ — ELN 2020 milestones: EMR <=10 % at 3 mo, MMR <=0.1 %, MR4 <=0.01 %, MR4.5 <=0.0032 % used as model readouts.
+10. Apperley JF, et al. **2025 European LeukemiaNet recommendations for the management of chronic myeloid leukemia.** *Leukemia.* 2025;39(8):1797-1813. https://pubmed.ncbi.nlm.nih.gov/40646132/
+11. Jabbour E, et al. **Chronic myeloid leukemia: 2025 update on diagnosis, therapy, and monitoring.** *Am J Hematol.* 2024;99(11):2191-2212. https://pubmed.ncbi.nlm.nih.gov/39093014/
+12. Hughes T, et al. **Monitoring CML patients responding to treatment with tyrosine kinase inhibitors: review and recommendations for harmonizing current methodology for detecting BCR-ABL transcripts and kinase domain mutations and for expressing results.** *Blood.* 2006;108(1):28-37. https://pubmed.ncbi.nlm.nih.gov/16522812/ — International Scale: IS% = BCR-ABL1/ABL1 normalised to the standardised baseline (100 %).
+13. Branford S, et al. **Desirable performance characteristics for BCR-ABL measurement on an international reporting scale to allow consistent interpretation of individual patient response and comparison of response rates between clinical trials.** *Blood.* 2008;112(8):3330-8. https://pubmed.ncbi.nlm.nih.gov/18684859/
+
+## 2. Leukaemic stem cells, quiescence and persistence
+
+14. Holyoake T, et al. **Isolation of a highly quiescent subpopulation of primitive leukemic cells in chronic myeloid leukemia.** *Blood.* 1999;94(6):2056-64. https://pubmed.ncbi.nlm.nih.gov/10477735/ — Quiescent CML stem cells exist at diagnosis -> LQ compartment.
+15. Graham SM, et al. **Primitive, quiescent, Philadelphia-positive stem cells from patients with chronic myeloid leukemia are insensitive to STI571 in vitro.** *Blood.* 2002;99(1):319-25. https://pubmed.ncbi.nlm.nih.gov/11756187/ — Quiescent Ph+ stem cells insensitive to imatinib -> TKIs act on cycling LSC only.
+16. Corbin AS, et al. **Human chronic myeloid leukemia stem cells are insensitive to imatinib despite inhibition of BCR-ABL activity.** *J Clin Invest.* 2011;121(1):396-409. https://pubmed.ncbi.nlm.nih.gov/21157039/ — LSC survive despite BCR-ABL inhibition.
+17. Bhatia R, et al. **Persistence of malignant hematopoietic progenitors in chronic myelogenous leukemia patients in complete cytogenetic remission following imatinib mesylate treatment.** *Blood.* 2003;101(12):4701-7. https://pubmed.ncbi.nlm.nih.gov/12576334/ — Persistence of BCR-ABL+ progenitors in CCyR.
+18. Chu S, et al. **Persistence of leukemia stem cells in chronic myelogenous leukemia patients in prolonged remission with imatinib treatment.** *Blood.* 2011;118(20):5565-72. https://pubmed.ncbi.nlm.nih.gov/21931114/ — LSC persist in prolonged remission -> third (slow) decline phase, KQ/FD.
+19. Holyoake TL, et al. **The chronic myeloid leukemia stem cell: stemming the tide of persistence.** *Blood.* 2017;129(12):1595-1606. https://pubmed.ncbi.nlm.nih.gov/28159740/
+20. Zhang B, et al. **Effective targeting of quiescent chronic myelogenous leukemia stem cells by histone deacetylase inhibitors in combination with imatinib mesylate.** *Cancer Cell.* 2010;17(5):427-42. https://pubmed.ncbi.nlm.nih.gov/20478526/
+21. Catlin SN, et al. **The replication rate of human hematopoietic stem cells in vivo.** *Blood.* 2011;117(17):4460-6. https://pubmed.ncbi.nlm.nih.gov/21343613/ — Human HSC replicate about once every 40 weeks (context for RH; RH is an effective rate including MPP).
+
+## 3. Mathematical models of CML treatment response (structural basis)
+
+22. Michor F, et al. **Dynamics of chronic myeloid leukaemia.** *Nature.* 2005;435(7046):1267-70. https://pubmed.ncbi.nlm.nih.gov/15988530/ — [held-out] bi-phasic decline, slopes 0.05 and 0.008 /day.
+23. Roeder I, et al. **Dynamic modeling of imatinib-treated chronic myeloid leukemia: functional insights and clinical implications.** *Nat Med.* 2006;12(10):1181-4. https://pubmed.ncbi.nlm.nih.gov/17013383/ — Quiescent/cycling stem-cell exchange under imatinib (structure).
+24. Tang M, et al. **Dynamics of chronic myeloid leukemia response to long-term targeted therapy reveal treatment effects on leukemic stem cells.** *Blood.* 2011;118(6):1622-31. https://pubmed.ncbi.nlm.nih.gov/21653938/ — [input] slope variability (1st 0.052 +/- 0.018, 2nd 0.0057 +/- 0.0038 /day, imatinib) used as between-patient CVs of KTP and PQA; [input] PQA = 0.0057 /day; [held-out] 1st-slope magnitude.
+25. Glauche I, et al. **Therapy of chronic myeloid leukaemia can benefit from the activation of stem cells: simulation studies of different treatment combinations.** *Br J Cancer.* 2012;106(11):1742-52. https://pubmed.ncbi.nlm.nih.gov/22538973/
+26. Horn M, et al. **Model-based decision rules reduce the risk of molecular relapse after cessation of tyrosine kinase inhibitor therapy in chronic myeloid leukemia.** *Blood.* 2013;121(2):378-84. https://pubmed.ncbi.nlm.nih.gov/23175686/
+27. Leder K, et al. **Fitness conferred by BCR-ABL kinase domain mutations determines the risk of pre-existing resistance in chronic myeloid leukemia.** *PLoS One.* 2011;6(11):e27682. https://pubmed.ncbi.nlm.nih.gov/22140458/ — Pre-existing resistant clone probability (T315I scenario).
+28. Fassoni AC, et al. **Reduced tyrosine kinase inhibitor dose is predicted to be as effective as standard dose in chronic myeloid leukemia: a simulation study based on phase III trial data.** *Haematologica.* 2018;103(11):1825-1834. https://pubmed.ncbi.nlm.nih.gov/29954936/ — Dose-reduction predictions (DESTINY check).
+29. Hähnel T, et al. **Model-Based Inference and Classification of Immunologic Control Mechanisms from TKI Cessation and Dose Reduction in Patients with CML.** *Cancer Res.* 2020;80(11):2394-2406. https://pubmed.ncbi.nlm.nih.gov/32041835/ — [structure] immune window (antigen-stimulated effector expansion that is suppressed at high leukaemic load); TFR needs immune control.
+30. Karg E, et al. **Modelling of immune response in chronic myeloid leukemia patients suggests potential for treatment reduction prior to cessation.** *Front Oncol.* 2022;12:1028871. https://pubmed.ncbi.nlm.nih.gov/36568156/
+31. Besse A, et al. **Stability Analysis of a Model of Interaction Between the Immune System and Cancer Cells in Chronic Myelogenous Leukemia.** *Bull Math Biol.* 2018;80(5):1084-1110. https://pubmed.ncbi.nlm.nih.gov/28536994/
+
+## 4. First-line randomised trials (calibration and held-out targets)
+
+32. Druker BJ, et al. **Efficacy and safety of a specific inhibitor of the BCR-ABL tyrosine kinase in chronic myeloid leukemia.** *N Engl J Med.* 2001;344(14):1031-7. https://pubmed.ncbi.nlm.nih.gov/11287972/
+33. O'Brien SG, et al. **Imatinib compared with interferon and low-dose cytarabine for newly diagnosed chronic-phase chronic myeloid leukemia.** *N Engl J Med.* 2003;348(11):994-1004. https://pubmed.ncbi.nlm.nih.gov/12637609/
+34. Hughes TP, et al. **Frequency of major molecular responses to imatinib or interferon alfa plus cytarabine in newly diagnosed chronic myeloid leukemia.** *N Engl J Med.* 2003;349(15):1423-32. https://pubmed.ncbi.nlm.nih.gov/14534335/
+35. Hochhaus A, et al. **Long-Term Outcomes of Imatinib Treatment for Chronic Myeloid Leukemia.** *N Engl J Med.* 2017;376(10):917-927. https://pubmed.ncbi.nlm.nih.gov/28273028/
+36. Saglio G, et al. **Nilotinib versus imatinib for newly diagnosed chronic myeloid leukemia.** *N Engl J Med.* 2010;362(24):2251-9. https://pubmed.ncbi.nlm.nih.gov/20525993/ — [fit] ENESTnd MMR at 12 mo: imatinib 22 %, nilotinib 300 BID 44 %; [fit] imatinib CCyR by 12 mo 65 % (IS <= 1 % proxy); [held-out] nilotinib 400 BID MMR 43 %, nilotinib CCyR 80 %.
+37. Hochhaus A, et al. **Long-term benefits and risks of frontline nilotinib vs imatinib for chronic myeloid leukemia in chronic phase: 5-year update of the randomized ENESTnd trial.** *Leukemia.* 2016;30(5):1044-54. https://pubmed.ncbi.nlm.nih.gov/26837842/ — [fit] ENESTnd imatinib MR4.5 by 5 y 31 %; [held-out] imatinib MMR by 5 y 60 %, nilotinib 300 BID MR4.5 by 5 y 54 % and MMR by 5 y 77 %; on-treatment fractions at 5 y used for the discontinuation hazard.
+38. Hughes TP, et al. **Early molecular response predicts outcomes in patients with chronic myeloid leukemia in chronic phase treated with frontline nilotinib or imatinib.** *Blood.* 2014;123(9):1353-60. https://pubmed.ncbi.nlm.nih.gov/24335106/ — [fit] ENESTnd imatinib BCR-ABL <=10 % at 3 mo 67 %; [held-out] nilotinib 300 BID 91 %.
+39. Kantarjian H, et al. **Dasatinib versus imatinib in newly diagnosed chronic-phase chronic myeloid leukemia.** *N Engl J Med.* 2010;362(24):2260-70. https://pubmed.ncbi.nlm.nih.gov/20525995/ — [fit] DASISION dasatinib MMR by 12 mo 46 %; [held-out] imatinib 28 %, confirmed CCyR 77 % vs 66 %.
+40. Cortes JE, et al. **Final 5-Year Study Results of DASISION: The Dasatinib Versus Imatinib Study in Treatment-Naïve Chronic Myeloid Leukemia Patients Trial.** *J Clin Oncol.* 2016;34(20):2333-40. https://pubmed.ncbi.nlm.nih.gov/27217448/ — [held-out] DASISION 5-y MMR 76 % vs 64 %, MR4.5 42 % vs 33 %.
+41. Hochhaus A, et al. **Asciminib in Newly Diagnosed Chronic Myeloid Leukemia.** *N Engl J Med.* 2024;391(10):885-898. https://pubmed.ncbi.nlm.nih.gov/38820078/ — [fit] ASC4FIRST asciminib 80 mg QD MMR at week 48 67.7 %; [held-out] imatinib stratum 40.2 %.
+42. Cortes JE, et al. **Phase III, randomized, open-label study of daily imatinib mesylate 400 mg versus 800 mg in patients with newly diagnosed, previously untreated chronic myeloid leukemia in chronic phase using molecular end points: tyrosine kinase inhibitor optimization and selectivity study.** *J Clin Oncol.* 2010;28(3):424-30. https://pubmed.ncbi.nlm.nih.gov/20008622/ — [held-out] TOPS imatinib 800 vs 400 mg/d: MMR at 12 mo 46 % vs 40 %.
+43. Baccarani M, et al. **Long-term response to imatinib is not affected by the initial dose in patients with Philadelphia chromosome-positive chronic myeloid leukemia in chronic phase: final update from the Tyrosine Kinase Inhibitor Optimization and Selectivity (TOPS) study.** *Int J Hematol.* 2014;99(5):616-24. https://pubmed.ncbi.nlm.nih.gov/24658916/ — [held-out] TOPS 42-mo MMR by 79.0 % vs 75.8 %.
+44. Hehlmann R, et al. **Deep molecular response is reached by the majority of patients treated with imatinib, predicts survival, and is achieved more quickly by optimized high-dose imatinib: results from the randomized CML-study IV.** *J Clin Oncol.* 2014;32(5):415-23. https://pubmed.ncbi.nlm.nih.gov/24297946/
+45. Marin D, et al. **Assessment of BCR-ABL1 transcript levels at 3 months is the only requirement for predicting outcome for patients with chronic myeloid leukemia treated with tyrosine kinase inhibitors.** *J Clin Oncol.* 2012;30(3):232-8. https://pubmed.ncbi.nlm.nih.gov/22067393/
+
+## 5. Resistance and later-line therapy
+
+46. Gorre ME, et al. **Clinical resistance to STI-571 cancer therapy caused by BCR-ABL gene mutation or amplification.** *Science.* 2001;293(5531):876-80. https://pubmed.ncbi.nlm.nih.gov/11423618/ — T315I-type kinase-domain resistance.
+47. Shah NP, et al. **Multiple BCR-ABL kinase domain mutations confer polyclonal resistance to the tyrosine kinase inhibitor imatinib (STI571) in chronic phase and blast crisis chronic myeloid leukemia.** *Cancer Cell.* 2002;2(2):117-25. https://pubmed.ncbi.nlm.nih.gov/12204532/
+48. Hochhaus A, et al. **Nilotinib is associated with a reduced incidence of BCR-ABL mutations vs imatinib in patients with newly diagnosed chronic myeloid leukemia in chronic phase.** *Blood.* 2013;121(18):3703-8. https://pubmed.ncbi.nlm.nih.gov/23502220/
+49. Cortes JE, et al. **A phase 2 trial of ponatinib in Philadelphia chromosome-positive leukemias.** *N Engl J Med.* 2013;369(19):1783-96. https://pubmed.ncbi.nlm.nih.gov/24180494/
+50. Hughes TP, et al. **Asciminib in Chronic Myeloid Leukemia after ABL Kinase Inhibitor Failure.** *N Engl J Med.* 2019;381(24):2315-2326. https://pubmed.ncbi.nlm.nih.gov/31826340/
+51. Réa D, et al. **A phase 3, open-label, randomized study of asciminib, a STAMP inhibitor, vs bosutinib in CML after 2 or more prior TKIs.** *Blood.* 2021;138(21):2031-2041. https://pubmed.ncbi.nlm.nih.gov/34407542/
+52. Cortes JE, et al. **Asciminib monotherapy in patients with chronic-phase chronic myeloid leukemia with the T315I mutation after ≥1 prior tyrosine kinase inhibitor: 2-year follow-up results.** *Leukemia.* 2024;38(7):1522-1533. https://pubmed.ncbi.nlm.nih.gov/38755421/ — [held-out, qualitative] asciminib 200 mg BID active in T315I.
+53. Wylie AA, et al. **The allosteric inhibitor ABL001 enables dual targeting of BCR-ABL1.** *Nature.* 2017;543(7647):733-737. https://pubmed.ncbi.nlm.nih.gov/28329763/ — Allosteric (myristoyl-pocket) mechanism; T315I potency shift (ASC_T315I).
+
+## 6. Treatment-free remission and dose de-escalation
+
+54. Mahon FX, et al. **Discontinuation of imatinib in patients with chronic myeloid leukaemia who have maintained complete molecular remission for at least 2 years: the prospective, multicentre Stop Imatinib (STIM) trial.** *Lancet Oncol.* 2010;11(11):1029-35. https://pubmed.ncbi.nlm.nih.gov/20965785/ — [held-out] STIM: 40 of 42 relapses within 6 mo.
+55. Etienne G, et al. **Long-Term Follow-Up of the French Stop Imatinib (STIM1) Study in Patients With Chronic Myeloid Leukemia.** *J Clin Oncol.* 2017;35(3):298-305. https://pubmed.ncbi.nlm.nih.gov/28095277/
+56. Ross DM, et al. **Safety and efficacy of imatinib cessation for CML patients with stable undetectable minimal residual disease: results from the TWISTER study.** *Blood.* 2013;122(4):515-22. https://pubmed.ncbi.nlm.nih.gov/23704092/
+57. Saussele S, et al. **Discontinuation of tyrosine kinase inhibitor therapy in chronic myeloid leukaemia (EURO-SKI): a prespecified interim analysis of a prospective, multicentre, non-randomised, trial.** *Lancet Oncol.* 2018;19(6):747-757. https://pubmed.ncbi.nlm.nih.gov/29735299/ — [fit] EURO-SKI molecular relapse-free survival 61 % at 6 mo and 50 % at 24 mo.
+58. Hochhaus A, et al. **Treatment-free remission following frontline nilotinib in patients with chronic myeloid leukemia in chronic phase: results from the ENESTfreedom study.** *Leukemia.* 2017;31(7):1525-1531. https://pubmed.ncbi.nlm.nih.gov/28218239/
+59. Shah NP, et al. **Dasatinib discontinuation in patients with chronic-phase chronic myeloid leukemia and stable deep molecular response: the DASFREE study.** *Leuk Lymphoma.* 2020;61(3):650-659. https://pubmed.ncbi.nlm.nih.gov/31647335/
+60. Clark RE, et al. **De-escalation of tyrosine kinase inhibitor dose in patients with chronic myeloid leukaemia with stable major molecular response (DESTINY): an interim analysis of a non-randomised, phase 2 trial.** *Lancet Haematol.* 2017;4(7):e310-e316. https://pubmed.ncbi.nlm.nih.gov/28566209/ — [held-out] DESTINY half-dose 12 mo: recurrence 2 % (MR4 cohort) vs 19 % (MMR-not-MR4).
+61. Clark RE, et al. **De-escalation of tyrosine kinase inhibitor therapy before complete treatment discontinuation in patients with chronic myeloid leukaemia (DESTINY): a non-randomised, phase 2 trial.** *Lancet Haematol.* 2019;6(7):e375-e383. https://pubmed.ncbi.nlm.nih.gov/31201085/
+62. Ilander M, et al. **Increased proportion of mature NK cells is associated with successful imatinib discontinuation in chronic myeloid leukemia.** *Leukemia.* 2017;31(5):1108-1116. https://pubmed.ncbi.nlm.nih.gov/27890936/ — NK-cell maturity associates with TFR (immune effector rationale).
+63. Hughes A, et al. **CML patients with deep molecular responses to TKI have restored immune effectors and decreased PD-1 and immune suppressors.** *Blood.* 2017;129(9):1166-1176. https://pubmed.ncbi.nlm.nih.gov/28049640/
+
+## 7. Pharmacokinetics and exposure-response
+
+64. Widmer N, et al. **Population pharmacokinetics of imatinib and the role of alpha-acid glycoprotein.** *Br J Clin Pharmacol.* 2006;62(1):97-112. https://pubmed.ncbi.nlm.nih.gov/16842382/ — [input] imatinib CL/F 14.3 L/h, V/F 347 L, CL IIV 36 %.
+65. Peng B, et al. **Pharmacokinetics and pharmacodynamics of imatinib in a phase I trial with chronic myeloid leukemia patients.** *J Clin Oncol.* 2004;22(5):935-42. https://pubmed.ncbi.nlm.nih.gov/14990650/
+66. Picard S, et al. **Trough imatinib plasma levels are associated with both cytogenetic and molecular responses to standard-dose imatinib in chronic myeloid leukemia.** *Blood.* 2007;109(8):3496-9. https://pubmed.ncbi.nlm.nih.gov/17192396/ — [held-out] imatinib trough ~1000 ng/mL (869-1452 by response group).
+67. Larson RA, et al. **Imatinib pharmacokinetics and its correlation with response and safety in chronic-phase chronic myeloid leukemia: a subanalysis of the IRIS study.** *Blood.* 2008;111(8):4022-8. https://pubmed.ncbi.nlm.nih.gov/18256322/ — [held-out] IRIS day-29 imatinib trough 979 ng/mL.
+68. White DL, et al. **OCT-1-mediated influx is a key determinant of the intracellular uptake of imatinib but not nilotinib (AMN107): reduced OCT-1 activity is the cause of low in vitro sensitivity to imatinib.** *Blood.* 2006;108(2):697-704. https://pubmed.ncbi.nlm.nih.gov/16597591/
+69. Tanaka C, et al. **Clinical pharmacokinetics of the BCR-ABL tyrosine kinase inhibitor nilotinib.** *Clin Pharmacol Ther.* 2010;87(2):197-203. https://pubmed.ncbi.nlm.nih.gov/19924121/ — Nilotinib solubility-limited absorption.
+70. Zhou L, et al. **Nilotinib for imatinib-resistant or -intolerant chronic myeloid leukemia in chronic phase, accelerated phase, or blast crisis: a single- and multiple-dose, open-label pharmacokinetic study in Chinese patients.** *Clin Ther.* 2009;31(7):1568-75. https://pubmed.ncbi.nlm.nih.gov/19695406/ — [input] nilotinib 400 mg BID: Cmin 1025, Cmax 2161 ng/mL, CL/F 0.39 L/h/kg.
+71. Larson RA, et al. **Population pharmacokinetic and exposure-response analysis of nilotinib in patients with newly diagnosed Ph+ chronic myeloid leukemia in chronic phase.** *Eur J Clin Pharmacol.* 2012;68(5):723-33. https://pubmed.ncbi.nlm.nih.gov/22207416/ — [input] 400 BID exposure 11.5 % above 300 BID -> FEXP_NIL.
+72. Levêque D, et al. **Clinical Pharmacokinetics and Pharmacodynamics of Dasatinib.** *Clin Pharmacokinet.* 2020;59(7):849-856. https://pubmed.ncbi.nlm.nih.gov/32112275/ — [input] dasatinib terminal half-life 3-4 h.
+73. Dai G, et al. **Importance of characterizing determinants of variability in exposure: application to dasatinib in subjects with chronic myeloid leukemia.** *J Clin Pharmacol.* 2008;48(11):1254-69. https://pubmed.ncbi.nlm.nih.gov/18779376/ — Dasatinib exposure variability (IIV CL 25 %, F 32 %).
+74. Wang X, et al. **Differential effects of dosing regimen on the safety and efficacy of dasatinib: retrospective exposure-response analysis of a Phase III study.** *Clin Pharmacol.* 2013;5:85-97. https://pubmed.ncbi.nlm.nih.gov/23788844/
+75. Shah NP, et al. **Transient potent BCR-ABL inhibition is sufficient to commit chronic myeloid leukemia cells irreversibly to apoptosis.** *Cancer Cell.* 2008;14(6):485-93. https://pubmed.ncbi.nlm.nih.gov/19061839/ — Transient potent inhibition is sufficient (justifies time-averaged kill for dasatinib).
+76. Hoch M, et al. **Clinical Pharmacology of Asciminib: A Review.** *Clin Pharmacokinet.* 2024;63(11):1513-1528. https://pubmed.ncbi.nlm.nih.gov/39467980/ — [input] asciminib CL 6.31 L/h, V 111 L, F 73 %, t1/2 7-15 h.
+77. Li YF, et al. **Population Pharmacokinetics of Asciminib in Tyrosine Kinase Inhibitor-Treated Patients with Philadelphia Chromosome-Positive Chronic Myeloid Leukemia in Chronic and Acute Phases.** *Clin Pharmacokinet.* 2022;61(10):1393-1403. https://pubmed.ncbi.nlm.nih.gov/35764773/
+78. Combes FP, et al. **Dose Justification for Asciminib in Patients with Philadelphia Chromosome-Positive Chronic Myeloid Leukemia with and Without the T315I Mutation.** *Clin Pharmacokinet.* 2024;63(9):1301-1312. https://pubmed.ncbi.nlm.nih.gov/39243304/

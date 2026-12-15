@@ -8,7 +8,9 @@ digraph CML_QSP {
     fontsize=18
     rankdir=LR
     bgcolor="#F8F9FA"
-    splines=ortho
+    fillcolor="#F8F9FA"
+    splines=spline
+    newrank=true
     nodesep=0.4
     ranksep=0.8
     pad=0.5
@@ -24,6 +26,7 @@ digraph CML_QSP {
     label="① Philadelphia Chromosome & BCR-ABL Oncogenesis"
     style="filled,rounded"
     bgcolor="#FFE8E8"
+    fillcolor="#FFE8E8"
     color="#CC0000"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -51,6 +54,7 @@ digraph CML_QSP {
     label="② BCR-ABL Downstream Signaling"
     style="filled,rounded"
     bgcolor="#FFF0D0"
+    fillcolor="#FFF0D0"
     color="#CC6600"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -95,6 +99,7 @@ digraph CML_QSP {
     label="③ Normal Hematopoietic Hierarchy"
     style="filled,rounded"
     bgcolor="#E8F4E8"
+    fillcolor="#E8F4E8"
     color="#006600"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -123,6 +128,7 @@ digraph CML_QSP {
     label="④ CML Leukemic Hierarchy (Michor 2005 framework)"
     style="filled,rounded"
     bgcolor="#E8E0F8"
+    fillcolor="#E8E0F8"
     color="#6600CC"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -148,6 +154,7 @@ digraph CML_QSP {
     label="⑤ TKI Pharmacokinetics (6 Agents)"
     style="filled,rounded"
     bgcolor="#E0EFFF"
+    fillcolor="#E0EFFF"
     color="#003388"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -184,6 +191,7 @@ digraph CML_QSP {
     label="⑥ TKI Pharmacodynamics & Kinase Inhibition"
     style="filled,rounded"
     bgcolor="#FFF8E0"
+    fillcolor="#FFF8E0"
     color="#886600"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -209,6 +217,7 @@ digraph CML_QSP {
     label="⑦ Resistance Mechanisms"
     style="filled,rounded"
     bgcolor="#FFE8F8"
+    fillcolor="#FFE8F8"
     color="#990066"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -244,6 +253,7 @@ digraph CML_QSP {
     label="⑧ Immune Surveillance & Escape"
     style="filled,rounded"
     bgcolor="#E8F8E8"
+    fillcolor="#E8F8E8"
     color="#006633"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -274,6 +284,7 @@ digraph CML_QSP {
     label="⑨ CML Phase Progression & Clonal Evolution"
     style="filled,rounded"
     bgcolor="#F0E8FF"
+    fillcolor="#F0E8FF"
     color="#440088"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -300,6 +311,7 @@ digraph CML_QSP {
     label="⑩ Molecular Monitoring & Response Assessment"
     style="filled,rounded"
     bgcolor="#FFF8F0"
+    fillcolor="#FFF8F0"
     color="#884400"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -323,6 +335,7 @@ digraph CML_QSP {
     label="⑪ Clinical Response Milestones & ELN Recommendations"
     style="filled,rounded"
     bgcolor="#E0F0FF"
+    fillcolor="#E0F0FF"
     color="#002288"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -351,6 +364,7 @@ digraph CML_QSP {
     label="⑫ Organ Effects & Bone Marrow Microenvironment"
     style="filled,rounded"
     bgcolor="#F0FFF0"
+    fillcolor="#F0FFF0"
     color="#004400"
     fontname="Helvetica-Bold"
     fontsize=12
@@ -391,7 +405,7 @@ digraph CML_QSP {
   ABL_kinase -> ATP_site [color="#CC0000"]
   ABL_kinase -> SH2_dom [color="#CC0000"]
   BCR_ABL1 -> coiled_coil [color="#CC0000"]
-  SH3_dom -> ABL_kinase [label="auto-inhibits\n(lost)" color="#999999" style=dashed]
+  SH3_dom -> ABL_kinase [label="auto-inhibition\n(lost in fusion)" color="#999999" style=dashed arrowhead=tee]
 
   // BCR-ABL → Downstream Signaling
   p210 -> GRB2 [label="recruits" color="#FF6600"]
@@ -411,7 +425,7 @@ digraph CML_QSP {
   PTEN -> PIP3 [label="inhibits\ndephospho" color="#006600" arrowhead=tee]
   PIP3 -> AKT [color="#CC6600"]
   AKT -> mTORC1 [color="#CC6600"]
-  AKT -> FoxO3a [label="phospho\ninactivates" color="#CC6600"]
+  AKT -> FoxO3a [label="phospho-\ninactivates" color="#CC6600" arrowhead=tee]
   mTORC1 -> S6K1 [color="#CC6600"]
   mTORC2 -> AKT [color="#CC6600"]
   STAT5 -> BCL2 [label="transcription" color="#886600"]
@@ -429,7 +443,7 @@ digraph CML_QSP {
   BCL2 -> LSC_q [label="survival\nG0 phase" color="#9933CC"]
   BCLxL -> LSC_p [label="anti-apoptosis" color="#9933CC"]
   STAT5 -> LSC_p [label="self-renewal" color="#9933CC" penwidth=2]
-  FoxO3a -> LSC_q [label="quiescence\n(when inactive)" color="#9933CC"]
+  FoxO3a -> LSC_q [label="maintains\nquiescence" color="#9933CC"]
   CDK4_6 -> LSC_p [label="proliferation" color="#9933CC"]
   MYC -> LPC1 [label="expansion" color="#9933CC"]
 
@@ -449,8 +463,8 @@ digraph CML_QSP {
   CXCL12 -> HSC [label="BM retention" color="#006666"]
 
   // Leukemic Hierarchy internal
-  LSC_q -> LSC_p [label="activation\n(rare)" color="#6600CC"]
-  LSC_p -> LSC_q [label="quiescence\n(TKI pressure)" color="#6600CC"]
+  LSC_q -> LSC_p [label="activation pqa\n(slows at low burden)" color="#6600CC"]
+  LSC_p -> LSC_q [label="return to G0\n(paq)" color="#6600CC"]
   LSC_p -> LPC1 [label="asymmetric\ndivision" color="#6600CC" penwidth=2]
   LSC_p -> LSC_sens [label="sensitive\nclone" color="#006600"]
   LSC_p -> LSC_resist [label="mutation\nT315I" color="#CC0000"]
@@ -464,12 +478,12 @@ digraph CML_QSP {
   ICAM1 -> LSC_q [label="anchor" color="#6600CC"]
 
   // PK compartments
-  GI_abs -> Cimt [label="F=98%\nTmax=2-4h" color="#003388"]
-  GI_abs -> Cdas [label="F=14-34%\nTmax=0.5-1h" color="#003388"]
-  GI_abs -> Cnil [label="F=30-40%\nfasting" color="#003388"]
+  GI_abs -> Cimt [label="F 98%, CL/F 14.3 L/h\nt½ ~17 h" color="#003388"]
+  GI_abs -> Cdas [label="CL/F 250 L/h\nt½ 3-4 h" color="#003388"]
+  GI_abs -> Cnil [label="solubility-limited\nCL/F 27 L/h" color="#003388"]
   GI_abs -> Cbos [label="F=34%\nfood↑" color="#003388"]
   GI_abs -> Cpon [label="F~54%\nTmax=6h" color="#003388"]
-  GI_abs -> Casc [label="F=~72%\nfasting" color="#003388"]
+  GI_abs -> Casc [label="F 73%, CL 6.3 L/h\nfasted" color="#003388"]
   food_imt -> GI_abs [style=dashed color="#666666"]
   OCT1 -> Cimt_ic [label="influx\ntransport" color="#003388" penwidth=2]
   Cimt -> Cimt_ic [label="passive\ndiffusion" color="#003388"]
@@ -481,22 +495,22 @@ digraph CML_QSP {
   CYP3A4 -> Cnil [label="elimination" color="#440088" arrowhead=tee]
 
   // PK → PD
-  Cimt_ic -> BCR_ABL_act [label="DFG-out\nbinding" color="#886600" penwidth=2]
-  Cdas_ic -> BCR_ABL_act [label="DFG-in\nbinding" color="#886600" penwidth=2]
-  Cnil_ic -> BCR_ABL_act [label="DFG-in\nbinding" color="#886600" penwidth=2]
-  Cbos -> BCR_ABL_act [label="DFG-in\nbinding" color="#886600"]
-  Cpon -> BCR_ABL_act [label="pan-BCR-ABL\n+T315I" color="#886600" penwidth=2]
-  Casc -> BCR_ABL_act [label="STAMP\nmechanism" color="#886600" penwidth=2]
+  Cimt_ic -> BCR_ABL_act [label="type II\n(DFG-out) block" color="#886600" penwidth=2 arrowhead=tee]
+  Cdas_ic -> BCR_ABL_act [label="type I\n(DFG-in) block" color="#886600" penwidth=2 arrowhead=tee]
+  Cnil_ic -> BCR_ABL_act [label="type II\n(DFG-out) block" color="#886600" penwidth=2 arrowhead=tee]
+  Cbos -> BCR_ABL_act [label="type I block" color="#886600" arrowhead=tee]
+  Cpon -> BCR_ABL_act [label="pan-BCR-ABL\n+T315I block" color="#886600" penwidth=2 arrowhead=tee]
+  Casc -> BCR_ABL_act [label="STAMP\n(allosteric) block" color="#886600" penwidth=2 arrowhead=tee]
   BCR_ABL_act -> DFG_in [color="#886600"]
   BCR_ABL_act -> DFG_out [color="#886600"]
   DFG_in -> BCR_ABL_inh [label="inh complex" color="#886600"]
   DFG_out -> BCR_ABL_inh [label="inh complex" color="#886600"]
   Casc -> STAMP_bind [label="allosteric" color="#886600"]
   STAMP_bind -> BCR_ABL_inh [color="#886600"]
-  BCR_ABL_act -> Emax_imt [color="#886600"]
-  BCR_ABL_act -> Emax_das [color="#886600"]
-  BCR_ABL_act -> Emax_nil [color="#886600"]
-  BCR_ABL_act -> Emax_asc [color="#886600"]
+  Cimt_ic -> Emax_imt [label="I = C/(C+EC50)" color="#886600"]
+  Cdas_ic -> Emax_das [color="#886600"]
+  Cnil_ic -> Emax_nil [color="#886600"]
+  Casc -> Emax_asc [color="#886600"]
   Emax_imt -> kill_rate [color="#886600"]
   Emax_das -> kill_rate [color="#886600"]
   Emax_nil -> kill_rate [color="#886600"]
@@ -505,16 +519,16 @@ digraph CML_QSP {
   kill_rate -> apop_induct [color="#886600"]
 
   // PD → Cell Killing
-  prolif_inh -> LSC_p [label="inhibits\ncycling" color="#CC6600" arrowhead=tee]
+  prolif_inh -> LSC_p [label="kills cycling LSC\n(KT·I); G0 spared" color="#CC6600" arrowhead=tee]
   apop_induct -> LPC1 [label="kills\nprogenitors" color="#CC6600" arrowhead=tee]
   apop_induct -> LPC2 [label="kills" color="#CC6600" arrowhead=tee]
   apop_induct -> LBC [label="kills\nblasts" color="#CC6600" arrowhead=tee penwidth=2]
   BCR_ABL_inh -> p210 [label="inhibits\nkinase" color="#CC0000" arrowhead=tee penwidth=2]
 
   // Resistance
-  T315I -> BCR_ABL_act [label="resistant\nconformation" color="#CC0066"]
-  E255K -> BCR_ABL_act [label="P-loop\nresistance" color="#CC0066"]
-  Y253H -> BCR_ABL_act [label="P-loop\nresistance" color="#CC0066"]
+  T315I -> Cimt_ic [label="gatekeeper: blocks\nimatinib/nilotinib/dasatinib" color="#CC0066" arrowhead=tee]
+  E255K -> Cimt_ic [label="P-loop: reduces\nimatinib binding" color="#CC0066" arrowhead=tee]
+  Y253H -> Cnil_ic [label="P-loop: reduces\nnilotinib binding" color="#CC0066" arrowhead=tee]
   F317L -> Cdas_ic [label="inhibits\nbinding" color="#CC0066" arrowhead=tee]
   E459K -> STAMP_bind [label="inhibits\nasciminib" color="#CC0066" arrowhead=tee]
   BCR_ABL_amp -> p210 [label="overexpression" color="#CC0066" penwidth=2]
@@ -531,17 +545,17 @@ digraph CML_QSP {
   clone_evol -> E255K [label="generates" color="#CC0066"]
 
   // Immune
-  NK_cell -> LBC [label="cytotoxicity\nperforin" color="#006633" penwidth=2]
-  NK_cell -> LSC_p [label="surveillance" color="#006633"]
-  CTL -> LBC [label="MHC-I\nrestricted" color="#006633" penwidth=2]
-  CTL -> LSC_p [label="cytotoxic" color="#006633"]
+  NK_cell -> LBC [label="cytotoxicity\nperforin" color="#006633" penwidth=2 arrowhead=tee]
+  NK_cell -> LSC_p [label="kills (MZ·Z)" color="#006633" arrowhead=tee]
+  CTL -> LBC [label="MHC-I\nrestricted kill" color="#006633" penwidth=2 arrowhead=tee]
+  CTL -> LSC_p [label="cytotoxic" color="#006633" arrowhead=tee]
   Thelper -> CTL [label="IL-2\nsupport" color="#006633"]
   Treg -> CTL [label="suppresses" color="#CC0000" arrowhead=tee]
   Treg -> NK_cell [label="suppresses" color="#CC0000" arrowhead=tee]
   DNAM1 -> NK_cell [label="activates" color="#006633"]
   MICA_MICB -> DNAM1 [label="ligands" color="#006633"]
   LBC -> MICA_MICB [label="expresses" color="#006633"]
-  perforin -> LBC [label="kills" color="#006633"]
+  perforin -> LBC [label="kills" color="#006633" arrowhead=tee]
   PD_L1 -> PD1 [label="checkpoint\nengagement" color="#CC0000"]
   LBC -> PD_L1 [label="expresses" color="#CC0000"]
   PD1 -> CTL [label="exhaustion" color="#CC0000" arrowhead=tee]
@@ -554,7 +568,7 @@ digraph CML_QSP {
 
   // Phase progression
   LBC -> CP_phase [label="accumulation\nCP" color="#440088" penwidth=2]
-  CP_phase -> AP_phase [label="progression\n(5-10%/yr)" color="#440088" penwidth=2]
+  CP_phase -> AP_phase [label="untreated ~5-10 %/y\non TKI <1 %/y (not in ODEs)" color="#440088" penwidth=2]
   AP_phase -> BC_phase [label="progression" color="#440088" penwidth=2]
   clone_evol -> AP_phase [label="drives" color="#440088"]
   add_mut8 -> AP_phase [label="+8 trisomy" color="#440088"]
@@ -590,13 +604,13 @@ digraph CML_QSP {
   BCR_ABL_IS -> MMR [label="≤0.1% IS\n12-18mo" color="#002288" penwidth=2]
   BCR_ABL_IS -> MR4 [label="≤0.01% IS" color="#002288"]
   BCR_ABL_IS -> MR4_5 [label="≤0.0032%\nIS" color="#002288"]
-  MR4_5 -> TFR [label="≥2yr → TKI\ndiscontinuation" color="#002288" penwidth=2]
-  MR4 -> TFR [label="sustained\n≥2yr" color="#002288"]
+  MR4_5 -> TFR [label="deep response → stop\n(MRFS ~50 % at 2 y)" color="#002288" penwidth=2]
+  MR4 -> TFR [label="MR4 ≥2 y\n(ELN 2020)" color="#002288"]
   CHR -> warn_3mo [label="not achieved\n= warning" color="#CC6600" style=dashed]
-  MMR -> fail_6mo [label="not achieved\n= failure" color="#CC0000" style=dashed]
-  CCyR -> fail_12mo [label="not achieved\n= failure" color="#CC0000" style=dashed]
+  BCR_ABL_IS -> fail_6mo [label="IS >10 % at 6 mo\n= failure (ELN 2020)" color="#CC0000" style=dashed]
+  CCyR -> fail_12mo [label="IS >1 % at 12 mo\n= failure" color="#CC0000" style=dashed]
   MMR -> OS_EP [label="predicts" color="#002288"]
-  TFR -> PFS_EP [label="TFR=PFS" color="#002288"]
+  TFR -> PFS_EP [label="relapse → restart TKI\n(MMR regained)" color="#002288"]
   CHR -> EFS_EP [color="#002288"]
 
   // Organ effects
@@ -611,13 +625,54 @@ digraph CML_QSP {
   VCAM1 -> LSC_q [label="CAM-DR\nadhesion" color="#006600"]
   spleen -> LBC [label="extramedullary\nhematopoiesis" color="#006600"]
   liver_met -> CYP3A4 [color="#006600"]
-  QTc_nil -> Cnil [label="cardiac\nAE" color="#884444" style=dashed]
-  pleural_das -> Cdas [label="pulmonary\nAE" color="#884444" style=dashed]
-  PAOD_pon -> Cpon [label="vascular\nAE" color="#884444" style=dashed]
+  Cnil -> QTc_nil [label="cardiac\nAE" color="#884444" style=dashed]
+  Cdas -> pleural_das [label="pulmonary\nAE" color="#884444" style=dashed]
+  Cpon -> PAOD_pon [label="vascular\nAE" color="#884444" style=dashed]
   hepatotox -> liver_met [label="AE\nmonitoring" color="#884444" style=dashed]
 
   // NK TFR
   NK_TFR -> NK_cell [color="#006633"]
   IFNg -> NK_TFR [label="IFN-γ\nrestore" color="#006633"]
 
+
+  // ============================================================
+  // CLUSTER: v2 ODE model (what is actually simulated in cml_mrgsolve_model.R)
+  // ============================================================
+  subgraph cluster_v2_ode {
+    label="⑬ v2 ODE model — 20 states (days)"
+    style="filled,rounded" bgcolor="#EEF6FF" fillcolor="#EEF6FF" color="#1F4E79" fontname="Helvetica-Bold" fontsize=12
+    ode_PK   [label="PK ×4 drugs\ndepot + central (8 ODEs)" fillcolor="#BBD7F0"]
+    ode_I    [label="Inhibition I(t)\nBliss over drugs\nEC50 × patient SENS" fillcolor="#BBD7F0"]
+    ode_LQ   [label="LQ  quiescent LSC" fillcolor="#D9C2F0"]
+    ode_LA   [label="LA  cycling LSC\ngrowth RL(1−S/KL)" fillcolor="#D9C2F0"]
+    ode_LP   [label="LP  leukaemic progenitors" fillcolor="#D9C2F0"]
+    ode_LM   [label="LM  leukaemic granulocytes" fillcolor="#D9C2F0"]
+    ode_R    [label="RQ/RA/RP/RM\nT315I subclone" fillcolor="#F4B6B6"]
+    ode_H    [label="H  normal HSC\n(shared niche)" fillcolor="#C6EBC9"]
+    ode_PN   [label="PN → MN  normal\ngranulopoiesis" fillcolor="#C6EBC9"]
+    ode_G    [label="G-CSF-like feedback\n(MN+LM+RM)^−3" fillcolor="#C6EBC9"]
+    ode_Z    [label="Z  immune effector\nwindow (Hähnel 2020)" fillcolor="#FFE9A8"]
+    ode_IS   [label="IS % = LM+RM over\nall granulocytes" fillcolor="#FFFFFF"]
+  }
+  ode_PK -> ode_I [color="#1F4E79"]
+  ode_I -> ode_LA [label="kill KT·I" color="#CC0000" arrowhead=tee]
+  ode_I -> ode_LP [label="kill KTP·I;\nblock output EP·I" color="#CC0000" arrowhead=tee]
+  ode_LQ -> ode_LA [label="pqa" color="#1F4E79"]
+  ode_LA -> ode_LQ [label="paq" color="#1F4E79"]
+  ode_LA -> ode_LP [color="#1F4E79"]
+  ode_LP -> ode_LM [color="#1F4E79"]
+  ode_LA -> ode_H [label="niche competition" color="#CC0000" arrowhead=tee]
+  ode_H -> ode_PN [color="#1F4E79"]
+  ode_G -> ode_PN [label="boosts output" color="#1F4E79"]
+  ode_LM -> ode_G [label="suppresses" color="#CC0000" arrowhead=tee]
+  ode_LA -> ode_Z [label="stimulates at\nlow burden" color="#1F4E79"]
+  ode_Z -> ode_LA [label="kill MZ·Z" color="#CC0000" arrowhead=tee]
+  ode_Z -> ode_R [label="kill" color="#CC0000" arrowhead=tee]
+  ode_LM -> ode_IS [color="#1F4E79"]
+  ode_PN -> ode_IS [label="denominator" color="#1F4E79"]
+  ode_R -> ode_IS [color="#1F4E79"]
+  ode_I -> ode_R [label="asciminib only\n(EC50 ×15)" color="#CC0000" arrowhead=tee style=dashed]
+
+  myristoyl -> STAMP_bind [label="asciminib\nbinding site" color="#886600"]
+  BM_micro -> BM_niche [color="#006600"]
 }

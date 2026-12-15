@@ -1,231 +1,110 @@
-# Chronic Myeloid Leukemia (CML) — QSP Model
+# Chronic Myeloid Leukemia (CML) — QSP Model (v2)
 
-> **First Oncology Model** in the QSP Disease Library — 2026-06-20
+> Originally added 2026-06-20 · **re-validated and rebuilt 2026-12-15** (Claude Code · `claude-opus-5-5`).
+> Verdict FAIL → PARTIAL: 38/51 checks pass. See [`cml_validation_report.md`](cml_validation_report.md).
 
 [![CML QSP Model Map](cml_qsp_model.png)](cml_qsp_model.svg)
 
----
+## Disease in one paragraph
 
-## Disease Overview
+CML is a clonal myeloproliferative neoplasm defined by the Philadelphia chromosome, t(9;22)(q34;q11). The translocation produces the *BCR::ABL1* fusion, and the p210 tyrosine kinase it encodes drives expansion of the myeloid compartment (WBC often 50–200 ×10⁹/L at diagnosis). ABL tyrosine-kinase inhibitors (TKIs) changed the prognosis. Response is tracked by BCR::ABL1 transcripts on the International Scale (IS), with these ELN 2020 milestones:
 
-**Chronic Myeloid Leukemia (CML)** is a clonal myeloproliferative neoplasm defined by the **Philadelphia chromosome** — a t(9;22)(q34;q11) translocation generating the *BCR-ABL1* fusion oncogene. The resulting **p210 BCR-ABL** oncoprotein is a constitutively active tyrosine kinase that drives uncontrolled proliferation and survival of myeloid progenitors.
+- IS ≤ 10 % at 3 months
+- MMR, IS ≤ 0.1 %
+- MR4, IS ≤ 0.01 %
+- MR4.5, IS ≤ 0.0032 %
 
-### Epidemiology
-| Parameter | Value |
-|-----------|-------|
-| Incidence | ~1-2 per 100,000 / year |
-| Prevalence | ~70,000 in US (rising due to TKI success) |
-| Median age at diagnosis | 57 years |
-| Male:Female ratio | 1.4:1 |
-| 10-year OS (imatinib era) | ~85% |
-| Phase distribution | CP 90% · AP 5% · BC 5% |
+Quiescent leukaemic stem cells (LSC) are not killed by TKIs and persist even in deep remission. About half of patients with a sustained deep response can nevertheless stop treatment (treatment-free remission, TFR). This is thought to depend on immune control of the residual LSC.
 
-### CML Phase Criteria (EWI 2022)
-| Phase | Blast % | Key Features |
-|-------|---------|--------------|
-| Chronic (CP) | <10% | Splenomegaly, WBC ↑, Ph+ |
-| Accelerated (AP) | 10–19% | Basophils ≥20%, Plt <100×10⁹/L |
-| Blast Crisis (BC) | ≥20% | Lymphoid (30%) or Myeloid (70%) |
+## Files
 
----
+| file | content |
+|---|---|
+| `cml_mrgsolve_model.R` | v2 model: 20 ODEs in days, dosing helper `tki()`, 9 regimens, `run_cml()` |
+| `cml_vp.R` | virtual-population helpers: VP generation, ITT metrics, TFR (`vp_tfr`) and DESTINY (`vp_destiny`) designs |
+| `cml_calibrate.R` → `cml_calibrated_params.rds` | 9 one-target fits on a 400-patient VP |
+| `cml_validate.R` → `cml_validation_results.csv` | 51 checks: 8 structural, 8 PK, 9 fitted, 26 held-out |
+| `cml_validation_anchors.csv` | every input, fit and held-out number, with its source PMID |
+| `cml_shiny_app.R`, `cml_shiny_test.R` | 8-tab dashboard that sources the model; smoke test (95/95 outputs) |
+| `cml_qsp_model.dot/.svg/.png` | mechanistic map: 183 nodes, 13 clusters, including the v2 ODE layer |
+| `cml_references.md` | 78 references, all PMIDs verified against PubMed |
 
-## Pathophysiology
-
-```
-t(9;22) Translocation
-    ↓
-BCR-ABL1 Fusion Gene → p210 Protein (tyrosine kinase)
-    ↓
-Constitutive Signaling: RAS-MAPK · PI3K-AKT-mTOR · JAK-STAT · MYC
-    ↓
-Leukemic Stem Cell (LSC) Self-Renewal ↑ · Apoptosis ↓ · Quiescence ↑
-    ↓
-Clonal Expansion: LSC → LPC → Leukemic Blasts → WBC ↑↑
-    ↓
-Clinical Manifestations: Splenomegaly · Fatigue · Elevated WBC
+```bash
+Rscript cml_mrgsolve_model.R                               # typical-patient table, 9 regimens
+Rscript cml_validate.R                                     # ~3 min
+LC_ALL=C.UTF-8 Rscript -e 'shiny::runApp("cml_shiny_app.R")'
 ```
 
----
+## Model structure
 
-## Key Signaling Pathways
+- **PK.** Imatinib 400 mg QD, nilotinib 300 mg BID, dasatinib 100 mg QD and asciminib 80 mg QD (or 200 mg BID for T315I) are each a one-compartment model with first-order absorption. CL/F and V/F come from population PK. Nilotinib bioavailability is solubility-limited and falls with dose.
+- **PD.** Inhibition is I = C/(C + EC50·SENS) per drug, combined by Bliss independence. TKIs kill cycling LSC and progenitors and block progenitor output. Quiescent LSC are spared.
+- **Stem cells.** Quiescent and cycling LSC share a niche with normal HSC. Activation of quiescent LSC slows at low burden, which gives the triphasic decline (Michor 2005; Tang 2011). Untreated chronic phase and healthy haematopoiesis are both **exact fixed points**.
+- **Normal granulopoiesis.** It has G-CSF-like feedback, so normal cells re-emerge as the leukaemic mass falls. IS % = leukaemic / all mature granulocytes.
+- **T315I subclone.** It has the same kinetics as the main clone and responds only to asciminib (assumed 15× EC50 shift).
+- **Immune window.** Effectors expand when residual LSC sit in an intermediate range and kill cycling LSC (Hähnel 2020). This is what makes TFR possible.
 
-| Pathway | Effectors | Oncogenic Effect |
-|---------|-----------|-----------------|
-| RAS-MAPK | GRB2 → SOS1 → RAS → RAF → MEK → ERK | Proliferation, MYC activation |
-| PI3K-AKT-mTOR | PI3K → PIP3 → AKT → mTORC1/2 | Survival, protein synthesis |
-| JAK-STAT | JAK2 → STAT5 | BCL-2/BCL-xL anti-apoptosis |
-| MYC/Cyclin | MYC → CDK4/6 → Cyclin D1 | Cell cycle G1/S progression |
+## What the model reproduces, and what it does not
 
----
+Fitted, one target per parameter (all within ±4 pp):
 
-## Leukemic Hierarchy (Michor 2005 Framework)
+| endpoint | target | model |
+|---|---|---|
+| ENESTnd imatinib IS ≤ 10 % at 3 mo | 67 % | 65.5 % |
+| ENESTnd imatinib MMR at 12 mo | 22 % | 22.5 % |
+| ENESTnd imatinib CCyR by 12 mo | 65 % | 66 % |
+| ENESTnd imatinib MR4.5 by 5 y | 31 % | 32 % |
+| ENESTnd nilotinib MMR at 12 mo | 44 % | 44.5 % |
+| DASISION dasatinib MMR by 12 mo | 46 % | 46 % |
+| ASC4FIRST asciminib MMR at wk 48 | 67.7 % | 68.2 % |
+| EURO-SKI MRFS at 6 / 24 mo | 61 / 50 % | 57.6 / 49.8 % |
 
-```
-Quiescent LSC (x0q) ←→ Cycling LSC (x0p)
-                              ↓ differentiation
-                    Leukemic Progenitor 1 (x1)
-                              ↓
-                    Leukemic Progenitor 2 (x2)
-                              ↓
-                    Leukemic WBC/Blasts (x3)   ← BCR-ABL IS% numerator
-```
+**Held-out, passing (14/26):**
 
-**TKI sensitivity by compartment:**
-- x0q (quiescent LSC): TKI-REFRACTORY (primary resistance mechanism)
-- x0p (cycling LSC): TKI-sensitive
-- x1, x2 (LPC): partially sensitive
-- x3 (WBC): highly sensitive → rapid clearance
+- second-phase slope (0.0053 /d vs Tang 0.0057)
+- nilotinib EMR, CCyR and 400 BID MMR
+- DASISION imatinib MMR
+- MR4.5 by 5 y for nilotinib, dasatinib and imatinib
+- TOPS 800 mg MMR at 12 mo
+- CHR at 3 mo
+- DESTINY MR4 cohort on half dose
+- TFR failing without immune control
+- T315I insensitivity to imatinib
 
----
+**Held-out, missing.** Details are in the report.
 
-## TKI Drug Parameters
+- Cumulative MMR by 5 y is 12–18 pp too high for every drug: there is no adherence, no response-linked discontinuation and no BCR-ABL-independent resistance in the virtual population.
+- The imatinib dose effect is too steep (TOPS).
+- Half-dose recurrence in the DESTINY MMR-not-MR4 cohort is under-predicted.
+- STIM TFR is over-predicted, and relapses are too slow.
+- Imatinib neutropenia is absent: there is no off-target myelosuppression in the model.
+- ASC4FIRST imatinib-stratum MMR is 40 % in the trial vs 22 % in ENESTnd; the model matches ENESTnd.
+- T315I response to asciminib 200 mg BID is over-predicted against a pre-treated population.
 
-| TKI | Generation | Standard Dose | IC50 (BCR-ABL) | Bioavailability | t½ | T315I |
-|-----|-----------|--------------|----------------|-----------------|-----|-------|
-| Imatinib | 1st | 400 mg/day | 0.25 µM | 98% | 18h | Resistant |
-| Dasatinib | 2nd | 100 mg/day | 0.025 µM | 14-34% | 5-6h | Resistant |
-| Nilotinib | 2nd | 300 mg BID | 0.020 µM | 30-40% | 17h | Resistant |
-| Bosutinib | 2nd | 400 mg/day | 0.10 µM | ~34% | 22-27h | Resistant |
-| Ponatinib | 3rd | 15-45 mg/day | 0.37 nM | ~54% | 24h | **Sensitive** |
-| Asciminib | 3rd STAMP | 40 mg BID | 0.5 nM | ~72% | 8.7h | 200mg BID |
+**Use it for:** 12-month landmarks, relative comparisons between TKIs, the shape of the response curve, and TFR in EURO-SKI-like populations.
+**Do not use it for:** absolute 5-year cumulative rates, dose-reduction decisions in MMR-level responders, or TFR in cohorts deeper than EURO-SKI.
 
-**OCT1 pharmacology (imatinib-specific):**
-- OCT1 (SLC22A1) mediates ~80% of intracellular imatinib uptake
-- Low OCT1 activity → reduced IC → inferior response
-- Dasatinib, nilotinib: OCT1-independent (passive diffusion)
+## Scenarios (`cml_regimens`)
 
----
+Untreated · imatinib 400 mg QD · imatinib 800 mg/d · nilotinib 300 mg BID · dasatinib 100 mg QD · asciminib 80 mg QD · asciminib 200 mg BID (T315I) · imatinib 5 y then stop (TFR) · imatinib 4 y then half dose (DESTINY).
 
-## Clinical Response Milestones (ELN 2020)
+Typical patient (WBC 80, SENS 1):
 
-| Timepoint | Optimal Response | Warning | Failure |
-|-----------|-----------------|---------|---------|
-| 3 months | BCR-ABL ≤10% | BCR-ABL >10% | BCR-ABL >10% + Ph >95% |
-| 6 months | BCR-ABL ≤10% | — | BCR-ABL >10%, Ph >35% |
-| 12 months | BCR-ABL ≤1% (CCyR) | BCR-ABL 1-10% | BCR-ABL >1%, Ph >0% |
-| Any time | MMR (≤0.1%) | — | Loss of CCyR/CHR |
+| regimen | IS 3 mo | IS 12 mo | IS 5 y |
+|---|---|---|---|
+| imatinib 400 | 3.5 % | 0.37 % | 0.004 % |
+| nilotinib 300 BID | 0.88 % | 0.13 % | 0.0015 % |
+| dasatinib 100 | 0.82 % | 0.13 % | 0.0015 % |
+| asciminib 80 QD | 0.25 % | 0.041 % | 0.0005 % |
 
-### Molecular Response Definitions
-- **CHR**: Complete Hematologic Response — WBC <10×10⁹/L, no immature cells
-- **CCyR**: Complete Cytogenetic Response — 0% Ph+ metaphases
-- **MMR/MR3**: BCR-ABL IS ≤0.1%
-- **MR4**: BCR-ABL IS ≤0.01%
-- **MR4.5**: BCR-ABL IS ≤0.0032% (TFR prerequisite)
+## v1 → v2
 
----
+v1 (2026-06-20) did not parse. Patched, it was not physiological:
 
-## Treatment-Free Remission (TFR)
+- Rates taken from per-day sources were run as per-hour rates.
+- An Emax fraction was used as a per-hour kill rate.
+- Leukaemia reached 10¹⁴¹ cells and then NaN.
+- IS was 100 % on every TKI.
+- 34 of 60 reference PMIDs were wrong or could not be matched.
 
-**Prerequisites (ELN 2020):**
-- CP CML, no history of AP/BC
-- Frontline TKI treatment ≥ 5 years
-- Sustained MR4.5 for ≥ 2 years (or MR4 ≥ 3 years)
-- BCR-ABL IS quantifiable assay (sensitivity ≥MR4.5)
-
-**TFR Success Rates (Clinical Trials):**
-| Trial | TKI | TFR Rate @ 12mo |
-|-------|-----|----------------|
-| STIM1 (Mahon 2010) | Imatinib | 38% |
-| EURO-SKI (Saussele 2018) | Mixed | 43% |
-| ENESTfreedom (Hochhaus 2017) | Nilotinib | 51% |
-| DADI (Imagawa 2015) | Dasatinib | 49% |
-
-**Molecular relapse after TFR:** ~50-60%; >90% respond to TKI re-initiation
-
----
-
-## Resistance Mechanisms
-
-| Mechanism | Frequency | Implications |
-|-----------|-----------|--------------|
-| BCR-ABL kinase domain mutations | ~50% | T315I (gatekeeper): all 1st/2nd-gen TKIs |
-| T315I | ~15% of mutations | Ponatinib or asciminib 200mg BID |
-| BCR-ABL amplification/overexpression | ~10% | Dose escalation, switch TKI |
-| LSC quiescence (primary resistance) | All patients | Combination strategies |
-| OCT1 downregulation | Variable (imatinib) | Switch to dasatinib/nilotinib |
-| ABCB1/MDR1 overexpression | ~10% | Switch TKI |
-| Bypass pathways (LYN, FGF2) | Rare | Src inhibitor (dasatinib) |
-
----
-
-## Model Files
-
-| File | Description |
-|------|-------------|
-| [`cml_qsp_model.dot`](cml_qsp_model.dot) | Graphviz mechanistic map (100+ nodes, 12 clusters) |
-| [`cml_qsp_model.svg`](cml_qsp_model.svg) | SVG vector graphic (interactive) |
-| [`cml_qsp_model.png`](cml_qsp_model.png) | PNG thumbnail (150 dpi) |
-| [`cml_mrgsolve_model.R`](cml_mrgsolve_model.R) | mrgsolve ODE model (22 compartments, 7 scenarios) |
-| [`cml_shiny_app.R`](cml_shiny_app.R) | Shiny interactive dashboard (6 tabs) |
-| [`cml_references.md`](cml_references.md) | 60 PubMed-linked references |
-
----
-
-## ODE Model Structure (mrgsolve)
-
-**22 Compartments:**
-
-| Compartment | Symbol | Description |
-|-------------|--------|-------------|
-| y0 | HSC | Normal hematopoietic stem cells |
-| y1 | CMP | Common myeloid progenitor |
-| y2 | GMP | Granulocyte-macrophage progenitor |
-| y3 | Neutrophil | Mature normal WBC |
-| x0q | LSC_q | Quiescent CML stem cells (TKI-refractory) |
-| x0p | LSC_p | Cycling CML stem cells (TKI-sensitive) |
-| x1 | LPC1 | Leukemic progenitor committed |
-| x2 | LPC2 | Leukemic progenitor differentiated |
-| x3 | WBC_leuk | Mature leukemic cells/blasts |
-| xs | LSC_sens | TKI-sensitive LSC clone (BCR-ABL WT) |
-| xsp | LPC_sens | Sensitive progenitors |
-| xr | LSC_res | T315I-resistant LSC clone |
-| xrp | LPC_res | Resistant progenitors |
-| Gut_imt | — | Imatinib GI absorption |
-| Cp_imt | — | Imatinib plasma (µM) |
-| Cic_imt | — | Imatinib intracellular (OCT1-dependent, µM) |
-| Cp_das | — | Dasatinib plasma (µM) |
-| Cic_das | — | Dasatinib intracellular (µM) |
-| Gut_nil | — | Nilotinib GI absorption |
-| Cp_nil | — | Nilotinib plasma (µM) |
-| Cic_nil | — | Nilotinib intracellular (µM) |
-| Cp_asc | — | Asciminib plasma (µM) |
-
----
-
-## Clinical Trial Calibration
-
-| Trial | TKI | Key Endpoint | Observed | Model (12mo) |
-|-------|-----|--------------|----------|--------------|
-| IRIS | Imatinib 400mg | MMR @ 12mo | 28% | ~25-32% |
-| IRIS | Imatinib 400mg | MMR @ 18mo | 39% | ~35-42% |
-| ENESTnd | Nilotinib 300mg BID | MMR @ 12mo | 44% | ~40-48% |
-| DASISION | Dasatinib 100mg | MMR @ 12mo | 46% | ~42-50% |
-| ASCEMBL | Asciminib 40mg BID | MMR @ 24mo | 25% | ~22-28% |
-
----
-
-## Shiny App Features
-
-| Tab | Contents |
-|-----|---------|
-| 환자 프로파일 | Sokal/EUTOS score calculator, ELN treatment recommendation |
-| 약동학 (PK) | Plasma & intracellular TKI concentration profiles |
-| 분자반응 | BCR-ABL IS% trajectory, ELN milestone checker |
-| 세포역학 | Normal vs leukemic cell population dynamics |
-| 시나리오 비교 | Head-to-head TKI comparison (MMR/MR4/MR4.5 rates) |
-| 내성/TFR 평가 | T315I clone kinetics, TFR simulation, mutation table |
-
----
-
-## Key References
-
-1. Michor F, et al. (2005). **Dynamics of chronic myeloid leukaemia.** *Nature* 435:1267. [PMID: 15988530]
-2. O'Brien SG, et al. (2003). **IRIS trial.** *NEJM* 348:994. [PMID: 12637609]
-3. Saglio G, et al. (2010). **ENESTnd trial.** *NEJM* 362:2251. [PMID: 20525993]
-4. Kantarjian H, et al. (2010). **DASISION trial.** *NEJM* 362:2260. [PMID: 20525994]
-5. Réa D, et al. (2021). **ASCEMBL trial.** *Blood* 138:2031. [PMID: 34407542]
-6. Wylie AA, et al. (2017). **Asciminib mechanism.** *Nature* 543:733. [PMID: 28329763]
-7. Mahon FX, et al. (2010). **STIM trial (TFR).** *Lancet Oncol* 11:1029. [PMID: 20965785]
-8. Hochhaus A, et al. (2020). **ELN 2020 Guidelines.** *Leukemia* 34:966. [PMID: 32127639]
-
-See [`cml_references.md`](cml_references.md) for complete 60-reference bibliography.
+See section 2 of the validation report.

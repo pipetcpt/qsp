@@ -1,0 +1,37 @@
+role,id,quantity,value,source,pmid
+input,I1,imatinib CL/F (L/h); V/F (L); CL IIV,14.3; 347; 36 %,Widmer 2006,16842382
+input,I2,nilotinib CL/F (L/h/kg) and 400 BID Cmin/Cmax (ng/mL),0.39; 1025/2161,Chinese PK study 2009,19695406
+input,I3,nilotinib 400 BID vs 300 BID exposure,+11.5 %,Larson 2012,22207416
+input,I4,dasatinib terminal t1/2 (h),3-4,Leveque 2020 review,32112275
+input,I5,asciminib CL (L/h); V (L); F,6.31; 111; 0.73,Hoch 2024 review,39467980
+input,I6,1st/2nd-slope between-patient CV (imatinib),0.35 / 0.67 (0.052+/-0.018; 0.0057+/-0.0038 /day),Tang 2011,21653938
+input,I7,quiescent-LSC activation PQA (/day),0.0057 (2nd slope),Tang 2011,21653938
+input,I8,mature granulocyte turnover KM (/day),1.0,Michor 2005,15988530
+fit,A1,ENESTnd imatinib BCR-ABL <=10 % at 3 mo (-> KTP),67 %,Hughes 2014,24335106
+fit,A2,ENESTnd imatinib MMR at 12 mo (-> EC50_IM),22 %,Saglio 2010,20525993
+fit,A3,ENESTnd imatinib MR4.5 by 5 y (-> KQ),31 %,Hochhaus 2016,26837842
+fit,A4,ENESTnd imatinib CCyR by 12 mo (-> omega SENS),65 %,Saglio 2010,20525993
+fit,A5,ENESTnd nilotinib 300 BID MMR at 12 mo (-> EC50_NIL),44 %,Saglio 2010,20525993
+fit,A6,DASISION dasatinib MMR by 12 mo (-> EC50_DAS),46 %,Kantarjian 2010,20525995
+fit,A7,ASC4FIRST asciminib 80 QD MMR at wk 48 (-> EC50_ASC),67.7 %,Hochhaus 2024,38820078
+fit,A8,EURO-SKI MRFS 6 mo (-> RZ median),61 %,Saussele 2018,29735299
+fit,A9,EURO-SKI MRFS 24 mo (-> omega RZ),50 %,Saussele 2018,29735299
+held-out,H1,1st slope of ln IS (/day),0.05 / 0.052+/-0.018,Michor 2005; Tang 2011,15988530; 21653938
+held-out,H2,2nd slope of ln IS (/day),0.008 / 0.0057+/-0.0038,Michor 2005; Tang 2011,15988530; 21653938
+held-out,H3,nilotinib 2nd slope slower than imatinib,0.0019 vs 0.0057,Tang 2011,21653938
+held-out,H4,ENESTnd nilotinib EMR at 3 mo,91 %,Hughes 2014,24335106
+held-out,H5,ENESTnd nilotinib CCyR by 12 mo,80 %,Saglio 2010,20525993
+held-out,H6,ENESTnd nilotinib 400 BID MMR 12 mo,43 %,Saglio 2010,20525993
+held-out,H7,DASISION imatinib MMR by 12 mo,28 %,Kantarjian 2010,20525995
+held-out,H8,DASISION dasatinib confirmed CCyR,77 %,Kantarjian 2010,20525995
+held-out,H9-H11,ENESTnd 5 y: imatinib MMR 60 %; nilotinib MMR 77 %; nilotinib MR4.5 54 %,see value,Hochhaus 2016,26837842
+held-out,H12-H14,DASISION 5 y: dasatinib MMR 76 %; dasatinib MR4.5 42 %; imatinib MR4.5 33 %,see value,Cortes 2016,27217448
+held-out,H15,ASC4FIRST imatinib stratum MMR wk 48,40.2 %,Hochhaus 2024,38820078
+held-out,H16-H17,TOPS imatinib 800 vs 400 MMR 12 mo,46 % vs 40 %,Cortes 2010,20008622
+held-out,H18,CHR at 3 mo on imatinib,~95 %,O'Brien 2003,12637609
+held-out,H19,imatinib grade 3-4 neutropenia,14-20 %,O'Brien 2003; Kantarjian 2010,12637609; 20525995
+held-out,H20-H21,DESTINY recurrence on half dose: MR4 vs MMR cohort,2 % vs 19 %,Clark 2017,28566209
+held-out,H22-H23,STIM MRFS 12 mo; relapses by 6 mo,41 %; 40 of 41,Mahon 2010,20965785
+held-out,H24,TFR requires immune control,qualitative,Hahnel 2020,32041835
+held-out,H25,T315I: asciminib 200 BID MMR by 96 wk,~48 %,Cortes 2024,38755421
+held-out,P1,imatinib day-29 trough (ng/mL),979,Larson 2008,18256322

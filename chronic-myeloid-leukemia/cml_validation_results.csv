@@ -1,0 +1,52 @@
+"group","id","check","model","target","pass"
+"Structural","S1","untreated chronic phase is a fixed point (10 y drift)","4.03e-11","< 1e-6",TRUE
+"Structural","S2","CP fixed point for WBC0 12/400, H0, FQ0, FR0, RZ variants","1.53e-10","< 1e-6",TRUE
+"Structural","S3","healthy haematopoiesis is a fixed point (no CML)","1.08e-11","< 1e-6",TRUE
+"Structural","S4","one-in-a-million cycling LSC re-invades a healthy marrow (untreated)","IS 100 % at 10 y","> 50 %",TRUE
+"Structural","S5","all 9 regimens: no negative state, no NaN (8 y)","0",">= -1e-12",TRUE
+"Structural","S6","PK mass balance: AUC x CL / (F x dose) for 4 drugs","1/1/0.998/1","1 +/- 0.01",TRUE
+"Structural","S7","imatinib dose-response monotone (IS at 12 mo, 200-800 mg)","1.1 > 0.373 > 0.197 > 0.13","strictly decreasing",TRUE
+"Structural","S8","T315I subclone (1 % of LSC) selected by imatinib","T315I share 2 y 0.884, IS 5 y 100 %","share > 0.5 and IS > 10 % at 5 y",TRUE
+"PK","P1","imatinib 400 mg QD trough at steady state (ng/mL)","732","979 +/- 30 % (IRIS day-29 mean, Larson 2008)",TRUE
+"PK","P2","imatinib terminal t1/2 (h)","16.8","~18 h (12-22)",TRUE
+"PK","P3","nilotinib 400 mg BID Cmin (ng/mL)","1060","1025 +/- 30 %",TRUE
+"PK","P4","nilotinib 400 mg BID Cmax (ng/mL)","1320","2161 +/- 30 %",FALSE
+"PK","P5","nilotinib exposure 400 BID / 300 BID","1.11","1.115 +/- 0.05 (Larson 2012)",TRUE
+"PK","P6","dasatinib terminal t1/2 (h)","3.49","3-4 h (+/-0.5)",TRUE
+"PK","P7","asciminib terminal t1/2 (h)","12.3","7-15 h",TRUE
+"PK","P8","asciminib 40 BID vs 80 QD daily AUC ratio","1","~1 (Combes 2022)",TRUE
+"Fitted","A1","ENESTnd imatinib BCR-ABL <=10 % at 3 mo","65.5 %","67.0 % +/- 4 pp",TRUE
+"Fitted","A2","ENESTnd imatinib MMR at 12 mo","22.5 %","22.0 % +/- 4 pp",TRUE
+"Fitted","A3","ENESTnd imatinib MR4.5 by 5 y","32.0 %","31.0 % +/- 4 pp",TRUE
+"Fitted","A4","ENESTnd imatinib CCyR by 12 mo (IS <= 1 % proxy)","66.0 %","65.0 % +/- 4 pp",TRUE
+"Fitted","A5","ENESTnd nilotinib 300 BID MMR at 12 mo","44.5 %","44.0 % +/- 4 pp",TRUE
+"Fitted","A6","DASISION dasatinib MMR by 12 mo","46.0 %","46.0 % +/- 4 pp",TRUE
+"Fitted","A7","ASC4FIRST asciminib 80 QD MMR at week 48","68.2 %","67.7 % +/- 4 pp",TRUE
+"Fitted","A8","EURO-SKI molecular relapse-free survival 6 mo","57.6 %","61.0 % +/- 4 pp",TRUE
+"Fitted","A9","EURO-SKI molecular relapse-free survival 24 mo","49.8 %","50.0 % +/- 4 pp",TRUE
+"Held-out","H1","typical imatinib 1st slope, ln IS 3->6 mo (/day)","0.0125","0.034-0.070 (Tang 0.052+/-0.018; Michor 0.05)",FALSE
+"Held-out","H2","typical imatinib 2nd slope, ln IS 12->24 mo (/day)","0.00532","0.0019-0.0095 (Tang 0.0057+/-0.0038; Michor 0.008)",TRUE
+"Held-out","H3","nilotinib 2nd slope slower than imatinib (Tang 0.0019 vs 0.0057)","0.0051 vs 0.00532","nilotinib < imatinib",TRUE
+"Held-out","H4","ENESTnd nilotinib BCR-ABL <=10 % at 3 mo","85.5 %","91.0 % +/- 7 pp",TRUE
+"Held-out","H5","ENESTnd nilotinib CCyR by 12 mo (IS <= 1 % proxy)","82.5 %","80.0 % +/- 8 pp",TRUE
+"Held-out","H6","ENESTnd nilotinib 400 BID MMR at 12 mo","49.0 %","43.0 % +/- 8 pp",TRUE
+"Held-out","H7","DASISION imatinib MMR by 12 mo","23.8 %","28.0 % +/- 8 pp",TRUE
+"Held-out","H8","DASISION dasatinib confirmed CCyR (IS <= 1 % at 12 mo)","86.2 %","77.0 % +/- 8 pp",FALSE
+"Held-out","H9","ENESTnd imatinib MMR by 5 y","78.0 %","60.0 % +/- 10 pp",FALSE
+"Held-out","H10","ENESTnd nilotinib MMR by 5 y","88.5 %","77.0 % +/- 10 pp",FALSE
+"Held-out","H11","ENESTnd nilotinib MR4.5 by 5 y","49.2 %","54.0 % +/- 10 pp",TRUE
+"Held-out","H12","DASISION dasatinib MMR by 5 y","90.2 %","76.0 % +/- 10 pp",FALSE
+"Held-out","H13","DASISION dasatinib MR4.5 by 5 y","49.2 %","42.0 % +/- 10 pp",TRUE
+"Held-out","H14","DASISION imatinib MR4.5 by 5 y","35.0 %","33.0 % +/- 10 pp",TRUE
+"Held-out","H15","ASC4FIRST imatinib stratum MMR at week 48","20.5 %","40.2 % +/- 10 pp",FALSE
+"Held-out","H16","TOPS imatinib 800 mg/d MMR at 12 mo","43.2 %","46.0 % +/- 10 pp",TRUE
+"Held-out","H17","TOPS 800 minus 400 mg MMR at 12 mo (46 vs 40 %, NS)","20.8 pp","0 to +15 pp",FALSE
+"Held-out","H18","complete haematologic response (WBC < 10) at 3 mo, imatinib","96.2 %",">= 90 % (IRIS CHR 95 %)",TRUE
+"Held-out","H19","imatinib grade 3-4 neutropenia (ANC < 1.0, first 6 mo)","0.0 %","5-30 % (IRIS 14 %, DASISION 20 %)",FALSE
+"Held-out","H20","DESTINY half dose 12 mo, recurrence in MR4 cohort","0.0 %","2 % (90 % CI 0.2-4.8; band 0-8 %)",TRUE
+"Held-out","H21","DESTINY half dose 12 mo, recurrence in MMR-not-MR4 cohort","1.3 %","19 % (90 % CI 9.5-28)",FALSE
+"Held-out","H22","STIM: imatinib stop after >= 2 y undetectable (IS <= 0.001 %), MRFS 12 mo","72.1 %","41 % (95 % CI 29-52)",FALSE
+"Held-out","H23","STIM: share of 12-mo relapses occurring by 6 mo","52.6 %",">= 85 % (40 of 41)",FALSE
+"Held-out","H24","without immune control, TFR fails (Hahnel 2020)","5.0 %","< 15 % MRFS at 24 mo",TRUE
+"Held-out","H25","T315I (all LSC mutant): asciminib 200 BID MMR by 96 wk","74.2 %","~48 % (Cortes 2024; band 30-65 %)",FALSE
+"Held-out","H26","T315I (all LSC mutant): imatinib gives no EMR within 1 y","0.0 %","< 5 %",TRUE
