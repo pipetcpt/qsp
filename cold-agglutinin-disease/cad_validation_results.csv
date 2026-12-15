@@ -1,0 +1,52 @@
+"id","group","check","value","target","pass"
+"A1","structure","ODE states","25",">= 15",TRUE
+"A2","structure","Scenarios defined","12",">= 5",TRUE
+"A3","structure","All scenarios: states finite and non-negative","TRUE","TRUE",TRUE
+"A4","steady state","Untreated typical patient: max relative drift of 25 states over 2 y","1.2e-11","< 1e-6",TRUE
+"A5","steady state","40 virtual untreated patients: max Hb drift over 1 y","6.5e-12","< 1e-5",TRUE
+"A6","baseline","Typical patient Hb / bilirubin / LDH at diagnosis","9.3 37.5 420","9.3 / 35 umol/L / 420 U/L (CADENZA B)",TRUE
+"A7","baseline","Haptoglobin depressed; CP activity; C4 at diagnosis","0.31 g/L; 27.0 %; 0.054 g/L","< 0.5; ~25 %; low",TRUE
+"B1","PK","Rituximab weekly x4 (1.85 m2): Cmax after 4th infusion (ug/mL)","369","486 (Rituxan label, NHL)",TRUE
+"B2","PK","Rituximab terminal t1/2 (d)","19.6","~22 (label median, range 6-52)",TRUE
+"B3","PK","Sutimlimab 6.5 g: accumulation ratio AUC(ss q2w)/AUC(dose 1)","1.71","< 2 (label)",TRUE
+"B4","PK","Sutimlimab pre-dose trough wk 8 / wk 50 (ug/mL)","608 520","steady state by wk 7 (label): within 20 %",TRUE
+"B5","PK","Sutimlimab minimum concentration during dosing (ug/mL)","520",">= 100 (label: >90 % CP inhibition)",TRUE
+"B6","PK","Sutimlimab Vss (L)","5.8","5.8 (label)",TRUE
+"B7","PK","Pegcetacoplan single SC dose Tmax (d)","5.7","4.5-6 (EMPAVELI label)",TRUE
+"B8","PK","Pegcetacoplan 270 / 360 mg/d steady state (ug/mL)","569 758","PNH 1080 mg 2x/wk (~308 mg/d) trough 706-744",TRUE
+"B9","PK","Bendamustine 90 mg/m2: AUC (ng.h/mL) = dose/CL","3953","166 mg / 700 mL/min = 3952",TRUE
+"C1","PD","CP inhibition at 100 ug/mL (%)","90.8","> 90 (label)",TRUE
+"C2","PD","C4 at day 7 (g/L)","0.188",">= 0.18 (label: normal 0.2 within 1 wk)",TRUE
+"C3","PD","CP activity at week 1 (%)","1.0","2.3 (CADENZA)",TRUE
+"C4","PD","Bilirubin at week 1 (umol/L)","15.1","<= ULN 20.5 (CADENZA: normal by wk 1)",TRUE
+"C5","PD","Hb at weeks 3 / 26 (g/dL), CADENZA-like baseline 9.3","11.0 11.6","> 11 from wk 3 (CARDINAL); >= 11 on drug (CADENZA B)",FALSE
+"C6","PD","CARDINAL-like (Hb0 8.6): Hb change, mean of wk 23/25/26 (g/dL)","2.65","LS mean +2.6 (CARDINAL)",TRUE
+"C7","PD","LDH at diagnosis -> on drug, wk 26 (U/L)","420 298","420 -> 295 (CADENZA B: only modest fall)",TRUE
+"C8","PD","Bilirubin on drug, wk 26 (umol/L)","18.5","<= 20 (CADENZA B)",TRUE
+"C9","PD","FACIT-Fatigue change at wk 26","7.6","+10.8 vs placebo +1.9 (CADENZA): +6 to +12",TRUE
+"C10","PD","Sutimlimab leaves the clone and IgM unchanged (IgM wk 52, g/L)","4.00","4.00 (mechanism)",TRUE
+"C11","washout","9 wk after last dose: CP activity (%)","26.9",">= 50 % of baseline 27 % (CADENZA B: reversed)",TRUE
+"C12","washout","9 wk after last dose: Hb fall from last on-drug value (g/dL)","1.79",">= 1.0 (CADENZA B: Hb back to ~9 from >= 11)",TRUE
+"C13","washout","9 wk after last dose: Hb (g/dL)","9.8","~9.x (CADENZA B, single visit)",TRUE
+"D1","rituximab","Typical patient: response status","PR","median patient at the PR/NR boundary (ORR 54 %)",TRUE
+"D2","rituximab","Typical patient: Hb gain at 6 months (g/dL)","2.3","> 0 (boundary responder)",TRUE
+"D3","rituximab","Typical patient: nadir clone (%) / IgM fraction","20.7 0.208","clone not eradicated (CD20-dim cells); 1 CR in 37 courses",TRUE
+"D4","BR","Typical patient: Hb, clone, IgM fraction at 12 months","13.5 0.73 0.007","response (CR 40 %, ORR 71 %)",TRUE
+"D5","BR","Typical patient: response duration (years)","6.8","> 2.7 (10th pct not reached at 32 mo)",TRUE
+"E1","vpop","Rituximab ORR, ITT / PD-only (%); CR (%)","47 / 53 ; 2.8","54; CR 3 (1/37) (Berentsen 2004)",TRUE
+"E2","vpop","Rituximab responders: median Hb gain (g/dL)","3.2","+4.0 (Berentsen 2004)",TRUE
+"E3","vpop","Rituximab responders: median time to response / response duration (months)","2.5 / 14.5","1.5 / 11 (Berentsen 2004)",FALSE
+"E4","vpop","BR ORR, ITT / PD-only (%); CR (%)","85 / 97 ; 54","78 / CR 53 long-term (2020); 71 / 40 at trial close (2017)",TRUE
+"E5","vpop","BR median Hb gain, whole cohort (g/dL)","3.8","+3.7 (Berentsen 2017)",TRUE
+"E6","vpop","BR responders still in remission at 5 years (%)","59","77 (Berentsen 2020)",FALSE
+"E7","vpop","CADENZA-like (Hb0 <= 10): composite response, ITT / PD-only (%)","80 / 90","73 (CADENZA)",TRUE
+"E8","vpop","CARDINAL-like (Hb0 <= 9): composite response, ITT / PD-only (%)","70 / 77","54 (CARDINAL)",FALSE
+"E9","vpop","CADENZA placebo composite response (%)","0","15 (CADENZA)",FALSE
+"E10","vpop","Pegcetacoplan 270/360 mg/d: median Hb change at wk 48 (g/dL)","1.9","+2.4 (IQR 0.9-3.0; Roman 2025)",TRUE
+"F1","disease","Febrile illness: Hb nadir fall (g/dL)","1.75",">= 0.8 (exacerbation in 74 %, Berentsen 2006)",TRUE
+"F2","disease","Febrile illness: transient LDH and C4 rise","1470 0.117","> 420 and > 0.054",TRUE
+"F3","disease","Cold pulse d60 untreated: LDH rise (U/L) and Hb dip (g/dL)","58 0.06","LDH rises (agglutination); Hb dip < 0.3 as C4 depletion limits complement (Ulvestad 1999)",TRUE
+"F3b","disease","Cold pulse on sutimlimab: LDH rise (U/L) and Hb dip (g/dL)","31 0.04","smaller LDH rise; no complement-mediated Hb dip",TRUE
+"F4","disease","Cold avoidance raises Hb; winter Hb < summer Hb","9.75 | 8.96 9.74","Hb up; seasonal swing",TRUE
+"F5","disease","Pegcetacoplan blocks downstream: C4 stays low (g/L) while Hb rises","0.054 11.4","C4 ~0.054; Hb up",TRUE
+"F6","disease","Sutimlimab bridge + BR: Hb at wk 3 and 1 y after stopping sutimlimab","11.2 13.5","fast rise, durable after stop",TRUE

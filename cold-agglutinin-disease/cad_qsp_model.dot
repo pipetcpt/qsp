@@ -1,8 +1,9 @@
 digraph CAD_QSP {
   rankdir=LR;
+  newrank=true;
   fontname="Helvetica";
   labelloc="t";
-  label="Cold Agglutinin Disease (CAD) — Mechanistic QSP Map\nClonal IgM Cold Agglutinin → Classical Complement Activation → Hemolysis";
+  label="Cold Agglutinin Disease (CAD) — Mechanistic QSP Map (v2, validated 2026-12-15)\nClonal IgM cold agglutinin → classical complement (C4-limited) → C3b extravascular + MAC intravascular hemolysis; agglutination; drugs\nRed tee = inhibition · bold blue border = ODE state in cad_mrgsolve_model.R";
   node [style=filled, fontname="Helvetica", fontsize=10, shape=box];
   edge [fontname="Helvetica", fontsize=8];
 
@@ -138,11 +139,11 @@ digraph CAD_QSP {
     label="11. Drug PK/PD — Bendamustine"; style=filled; color="#d8e0ee" fillcolor="#e9eef8";
     Bendamustine_dose [label="Bendamustine\nIV dose", shape=ellipse, fillcolor="#b9c6e8"];
     Bendamustine_central [label="Bendamustine\ncentral compartment", shape=ellipse, fillcolor="#b9c6e8"];
-    Bendamustine_peripheral [label="Bendamustine\nperipheral compartment", shape=ellipse, fillcolor="#b9c6e8"];
+    Bendamustine_peripheral [label="Elimination\nCL ~700 mL/min, t1/2 ~40 min", shape=ellipse, fillcolor="#b9c6e8"];
     DNA_crosslinking [label="Alkylation /\nDNA cross-linking"];
     Clonal_apoptosis [label="Clonal\nlymphocyte apoptosis"];
     Marrow_suppression [label="Marrow\nsuppression"];
-    Combination_synergy [label="Synergy with\nrituximab (RB regimen)"];
+    Combination_synergy [label="Combined with rituximab:\nindependent kills multiply\n(no synergy term in v2)"];
     Cytopenia_risk [label="Cytopenia /\ninfection risk"];
   }
 
@@ -171,7 +172,7 @@ digraph CAD_QSP {
   subgraph cluster_endpt {
     label="14. Clinical Endpoints & Management"; style=filled; color="#e5e5e5" fillcolor="#f2f2f2";
     Transfusion_requirement [label="RBC transfusion\nrequirement"];
-    Hb_response_criteria [label="Hb response\n(≥1.5 g/dL rise)"];
+    Hb_response_criteria [label="Hb response\n(+1.5 CADENZA / +2 g/dL CARDINAL)"];
     Steroid_refractory [label="Steroid-refractory\nstatus (hallmark of CAD)"];
     Cold_avoidance [label="Behavioral cold\navoidance"];
     Folate_supplementation [label="Folate\nsupplementation"];
@@ -179,9 +180,9 @@ digraph CAD_QSP {
   }
 
   /* ---- Genetic/clonal -> B-cell clone ---- */
-  MYD88_WT -> Clonal_LPL;
+  MYD88_WT -> Clonal_LPL [style=dashed, label="distinguishes from WM"];
   KMT2D_mut -> Clonal_LPL;
-  CXCR4_variant -> Clonal_LPL;
+  CXCR4_variant -> Clonal_LPL [style=dashed];
   Trisomy3 -> Clonal_LPL;
   Age_immunosenescence -> Clonal_LPL;
   Infection_trigger_Mycoplasma -> Cold_agglutinin_syndrome;
@@ -216,7 +217,7 @@ digraph CAD_QSP {
   Microvascular_sludging -> Raynaud_like;
   Microvascular_sludging -> Livedo_reticularis;
   Core_temp_gradient -> Rewarming_dissociation;
-  Rewarming_dissociation -> IgM_RBC_binding [style=dashed, label="dissociates on rewarming"];
+  Rewarming_dissociation -> IgM_RBC_binding [style=dashed, label="dissociates on rewarming", arrowhead=tee, color="#c62828"];
 
   /* ---- Classical complement activation ---- */
   IgM_RBC_binding -> C1q_binding;
@@ -230,8 +231,8 @@ digraph CAD_QSP {
   C3_cleavage -> C3b_deposition;
   C3b_deposition -> iC3b_formation;
   iC3b_formation -> C3d_deposition;
-  Complement_regulators -> C3b_deposition [style=dashed, label="down-regulates"];
-  Complement_regulators -> C5b9_MAC [style=dashed, label="down-regulates"];
+  Complement_regulators -> C3b_deposition [style=dashed, label="down-regulates", arrowhead=tee, color="#c62828"];
+  Complement_regulators -> C5b9_MAC [style=dashed, label="overwhelmed only at high C3b density (kIV ∝ OPS²)", arrowhead=tee, color="#c62828"];
 
   /* ---- Terminal complement ---- */
   C3_convertase -> C5_convertase;
@@ -258,8 +259,8 @@ digraph CAD_QSP {
   Extravascular_hemolysis_rate -> Liver_iron_recycling;
 
   /* ---- Hemolysis consequences ---- */
-  Intravascular_hemolysis -> Hemoglobin_level [label="-"];
-  Extravascular_hemolysis_rate -> Hemoglobin_level [label="-"];
+  Intravascular_hemolysis -> Hemoglobin_level [label="~10 % at Dx", arrowhead=tee, color="#c62828"];
+  Extravascular_hemolysis_rate -> Hemoglobin_level [label="dominant", arrowhead=tee, color="#c62828"];
   Hemoglobin_level -> Anemia_severity;
   Anemia_severity -> EPO_response;
   EPO_response -> Compensatory_erythropoiesis;
@@ -287,9 +288,9 @@ digraph CAD_QSP {
   Anemia_severity -> Transfusion_requirement;
   Hemoglobin_level -> Hb_response_criteria;
   Steroid_refractory -> Rituximab_dose [style=dashed, label="prompts B-cell-directed therapy"];
-  Cold_avoidance -> Peripheral_cooling [style=dashed, label="mitigates"];
+  Cold_avoidance -> Peripheral_cooling [style=dashed, label="-30 % exposure", arrowhead=tee, color="#c62828"];
   Folate_supplementation -> Compensatory_erythropoiesis [style=dashed, label="supports"];
-  Thromboprophylaxis -> Thrombosis_risk [style=dashed, label="mitigates"];
+  Thromboprophylaxis -> Thrombosis_risk [style=dashed, label="mitigates", arrowhead=tee, color="#c62828"];
 
   /* ---- Rituximab PK/PD ---- */
   Rituximab_dose -> Rituximab_central;
@@ -297,18 +298,19 @@ digraph CAD_QSP {
   Rituximab_central -> CD20_binding;
   CD20_binding -> ADCC_CDC_lysis;
   ADCC_CDC_lysis -> Bcell_depletion;
-  Bcell_depletion -> Clonal_burden [label="-", color="#2e7d32"];
+  Bcell_depletion -> Clonal_burden [label="CD20-bright cells only", arrowhead=tee, color="#c62828"];
   Bcell_depletion -> IgM_titer_decline;
-  IgM_titer_decline -> Monoclonal_IgM_secretion [label="-", color="#2e7d32"];
+  IgM_titer_decline -> IgM_RBC_binding [label="Hill in IgM (KIG)", arrowhead=tee, color="#c62828"];
   Bcell_depletion -> Bcell_repopulation [style=dashed];
   Bcell_repopulation -> Clonal_burden [style=dashed, label="relapse"];
 
   /* ---- Bendamustine PK/PD ---- */
   Bendamustine_dose -> Bendamustine_central;
-  Bendamustine_central -> Bendamustine_peripheral [dir=both];
+  Bendamustine_central -> Bendamustine_peripheral [label="1-cmt"];
   Bendamustine_central -> DNA_crosslinking;
   DNA_crosslinking -> Clonal_apoptosis;
-  Clonal_apoptosis -> Clonal_burden [label="-", color="#2e7d32"];
+  Clonal_apoptosis -> Clonal_burden [label="both subclones", arrowhead=tee, color="#c62828"];
+  Clonal_apoptosis -> Plasmacytoid_differentiation [label="IgM-secreting LPC", arrowhead=tee, color="#c62828"];
   Bendamustine_central -> Marrow_suppression;
   Marrow_suppression -> Cytopenia_risk;
   Combination_synergy -> Clonal_apoptosis [style=dashed];
@@ -321,7 +323,7 @@ digraph CAD_QSP {
   Sutimlimab_central -> C1s_target_binding;
   C1s_target_binding -> TMDD_saturation;
   TMDD_saturation -> Classical_pathway_blockade;
-  Classical_pathway_blockade -> C1s_activation [label="-", color="#c62828"];
+  Classical_pathway_blockade -> C1s_activation [label="IC50 ~30 ug/mL; >90 % at 100", arrowhead=tee, color="#c62828"];
   Classical_pathway_blockade -> Rapid_Hb_response;
   Rapid_Hb_response -> Hemoglobin_level [label="+", color="#2e7d32"];
   Sutimlimab_central -> Infusion_reaction_risk;
@@ -330,8 +332,60 @@ digraph CAD_QSP {
   Pegcetacoplan_depot -> Pegcetacoplan_central;
   Pegcetacoplan_central -> C3_binding;
   C3_binding -> C3_convertase_blockade;
-  C3_convertase_blockade -> C3_cleavage [label="-", color="#c62828"];
+  C3_convertase_blockade -> C3_cleavage [label="Ki ~100 ug/mL", arrowhead=tee, color="#c62828"];
   C3_convertase_blockade -> Dual_pathway_inhibition;
-  Dual_pathway_inhibition -> C5_convertase [label="-", color="#c62828"];
+  Dual_pathway_inhibition -> C5_convertase [arrowhead=tee, color="#c62828"];
   Dual_pathway_inhibition -> Breakthrough_hemolysis_risk [style=dashed];
+
+  subgraph cluster_v2 {
+    label="15. v2 model feedbacks and states (validation 2026-12-15)"; style=filled; color="#cfd8dc"; fillcolor="#eceff1";
+    C4_pool [label="Serum C4 pool (C4 state)\n~27 % of normal at Dx", penwidth=2.5, color="#1565c0", fillcolor="#e3f2fd"];
+    C3_pool [label="Serum C3 pool (C3 state)", penwidth=2.5, color="#1565c0", fillcolor="#e3f2fd"];
+    C4_consumption [label="C4 consumption by\nclassical pathway"];
+    Acute_phase [label="Febrile illness / acute-phase\nresponse (APR state)", penwidth=2.5, color="#1565c0", fillcolor="#e3f2fd"];
+    Complement_synthesis [label="Hepatic C3/C4\nsynthesis"];
+    Cold_pulse [label="Acute cold exposure\n(COLD state)", penwidth=2.5, color="#1565c0", fillcolor="#e3f2fd"];
+    Seasonal_cold [label="Seasonal cold\n(winter peak)"];
+    CD20dim_subclone [label="CD20-dim rituximab-resistant\nsubclone (CBR, 3 %)", penwidth=2.5, color="#1565c0", fillcolor="#e3f2fd"];
+    LPC_pool [label="IgM-secreting lymphoplasmacytic\ncells (CP, t1/2 ~9 d)", penwidth=2.5, color="#1565c0", fillcolor="#e3f2fd"];
+    Immune_control_MRD [label="Low-density immune control\nof residual clone (assumption)"];
+    Agglutination_hemolysis [label="Complement-independent\nagglutination damage (~30 %)"];
+    Haptoglobin_consumption [label="Haptoglobin consumed by\nfree Hb (HP state)", penwidth=2.5, color="#1565c0", fillcolor="#e3f2fd"];
+    Bilirubin_uptake [label="Saturable hepatic\nbilirubin uptake (UCB state)", penwidth=2.5, color="#1565c0", fillcolor="#e3f2fd"];
+    Marrow_precursors [label="Marrow precursors -> reticulocytes\n-> RBC (PRE1, PRE2, RET, RBC)", penwidth=2.5, color="#1565c0", fillcolor="#e3f2fd"];
+    EPO_state [label="Serum EPO\n(EPO state)", penwidth=2.5, color="#1565c0", fillcolor="#e3f2fd"];
+    Sutimlimab_washout [label="Sutimlimab washout:\nrecurrence within 9 wk"];
+  }
+
+  /* ---- v2 feedback edges ---- */
+  C4_cleavage -> C4_consumption;
+  C4_consumption -> C4_pool [arrowhead=tee, color="#c62828", label="depletes"];
+  C4_pool -> C3_convertase [label="rate-limiting (CVF ∝ C4)"];
+  C3_pool -> C3b_deposition;
+  Complement_synthesis -> C4_pool;
+  Complement_synthesis -> C3_pool;
+  Acute_phase -> Complement_synthesis [label="x(1+APR)"];
+  Acute_phase -> Cold_crisis [label="exacerbation (74 %)"];
+  Cold_pulse -> Peripheral_cooling;
+  Seasonal_cold -> Peripheral_cooling [style=dashed];
+  CD20dim_subclone -> Clonal_burden;
+  Bcell_depletion -> CD20dim_subclone [style=dotted, label="spared"];
+  Clonal_apoptosis -> CD20dim_subclone [arrowhead=tee, color="#c62828"];
+  Clonal_burden -> LPC_pool;
+  LPC_pool -> Monoclonal_IgM_secretion;
+  Immune_control_MRD -> Bcell_repopulation [arrowhead=tee, color="#c62828", label="slows regrowth below ~10 %"];
+  Agglutination -> Agglutination_hemolysis;
+  Agglutination_hemolysis -> LDH_release [label="LDH stays ~300 on sutimlimab"];
+  Agglutination_hemolysis -> Hemoglobin_level [arrowhead=tee, color="#c62828"];
+  Classical_pathway_blockade -> Agglutination_hemolysis [style=dotted, label="not blocked"];
+  Free_hemoglobin_plasma -> Haptoglobin_consumption;
+  Haptoglobin_consumption -> Haptoglobin_depletion;
+  Erythrophagocytosis -> Bilirubin_uptake;
+  Bilirubin_uptake -> Indirect_bilirubin;
+  EPO_response -> EPO_state;
+  EPO_state -> Marrow_precursors;
+  Marrow_precursors -> Hemoglobin_level;
+  Marrow_precursors -> Reticulocyte_count;
+  Sutimlimab_central -> Sutimlimab_washout [style=dashed, label="saturable CL"];
+  Classical_pathway_blockade -> C4_pool [label="C4 normal in 1 wk"];
 }

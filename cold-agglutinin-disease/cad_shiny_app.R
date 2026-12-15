@@ -1,347 +1,239 @@
-## ============================================================================
-## Cold Agglutinin Disease (CAD) QSP — Shiny Dashboard
-## ----------------------------------------------------------------------------
-## 8 tabs: Patient profile · Drug PK · Complement pathway PD · Hemolysis
-##         biomarkers · Clinical endpoints · Scenario comparison ·
-##         Cold-exposure challenge · References
-## Dependencies: shiny, shinydashboard, mrgsolve, dplyr, tidyr, ggplot2, DT
-## ----------------------------------------------------------------------------
+# =============================================================================
+# Cold Agglutinin Disease QSP v2 — Shiny dashboard
+#   Run:  Rscript -e 'shiny::runApp("cad_shiny_app.R")'   (from this directory)
+# Tabs: 1 Patient profile · 2 PK · 3 Complement & clone PD · 4 Clinical endpoints ·
+#       5 Scenario comparison · 6 Biomarkers · 7 Exacerbations · 8 Virtual trial ·
+#       9 References
+# Requires: shiny, mrgsolve, dplyr, ggplot2 (markdown optional for the reference tab)
+# =============================================================================
 suppressPackageStartupMessages({
-  library(shiny)
-  library(shinydashboard)
-  library(mrgsolve)
-  library(dplyr)
-  library(tidyr)
-  library(ggplot2)
-  library(DT)
+  library(shiny); library(mrgsolve); library(dplyr); library(ggplot2)
 })
+if (!exists("cad_mod")) source("cad_mrgsolve_model.R")
+theme_set(theme_minimal(base_size = 13))
 
-## ---------- Lazy model load ----------
-get_model <- function() {
-  if (!exists(".CAD_MOD", envir = .GlobalEnv) || is.null(.GlobalEnv$.CAD_MOD)) {
-    assign(".CAD_MOD", mread_cache("cad", project = "."), envir = .GlobalEnv)
-  }
-  .GlobalEnv$.CAD_MOD
+REGIMENS <- c("None (natural history)" = "none",
+              "Rituximab 375 mg/m2 weekly x4" = "rtx",
+              "Bendamustine-rituximab x4 cycles" = "br",
+              "Sutimlimab 6.5/7.5 g d0, d7, q2w" = "sut",
+              "Pegcetacoplan SC daily" = "peg",
+              "Sutimlimab bridge 6 mo + BR" = "sutbr")
+
+build_ev <- function(reg, bw, horizon, sut_stop, peg_mg, cold_day, cold_size, fever_day, fever_size, tx_day, tx_units) {
+  bsa <- bsa_of(bw)
+  e <- switch(reg,
+    none  = NULL,
+    rtx   = rtx_weekly4(bsa),
+    br    = br_4cycles(bsa),
+    sut   = sutimlimab(bw, 0, min(sut_stop, horizon)),
+    peg   = pegcetacoplan(peg_mg, 0, horizon),
+    sutbr = c(sutimlimab(bw, 0, min(182, horizon)), br_4cycles(bsa)))
+  add <- function(a, b) if (is.null(a)) b else c(a, b)
+  if (cold_day > 0 && cold_day < horizon)  e <- add(e, cold_pulse(cold_day, cold_size))
+  if (fever_day > 0 && fever_day < horizon) e <- add(e, febrile(fever_day, fever_size))
+  if (tx_day > 0 && tx_day < horizon)       e <- add(e, transfuse(tx_day, tx_units))
+  e
 }
 
-## ---------- Scenario builders ----------
-build_events <- function(scenario, horizon) {
-  if (scenario == "Untreated natural history") {
-    ev(amt = 0, cmt = "RTX_CENT")
-  } else if (scenario == "Rituximab monotherapy (weekly x4)") {
-    ev(amt = 1.0, cmt = "RTX_CENT", ii = 7, addl = 3)
-  } else if (scenario == "Rituximab + Bendamustine (RB, q28d x4)") {
-    seq(ev(amt = 1.0, cmt = "RTX_CENT", ii = 7, addl = 3),
-        ev(amt = 1.0, cmt = "BEN_CENT", ii = 28, addl = 3, time = 0))
-  } else if (scenario == "Sutimlimab (load d0/d7 + biweekly)") {
-    ev(amt = 1.3, cmt = "SUT_CENT", time = 0, ii = 7, addl = 1) +
-      ev(amt = 1.1, cmt = "SUT_CENT", time = 14, ii = 14, addl = max(floor((horizon - 14) / 14), 0))
-  } else if (scenario == "Pegcetacoplan SC (biweekly, investigational)") {
-    ev(amt = 1.2, cmt = "PEG_DEPOT", ii = 14, addl = max(floor(horizon / 14), 0))
-  } else if (scenario == "Sutimlimab discontinued at day 90 (relapse)") {
-    ev(amt = 1.3, cmt = "SUT_CENT", time = 0, ii = 7, addl = 1) +
-      ev(amt = 1.1, cmt = "SUT_CENT", time = 14, ii = 14, addl = max(floor((min(90, horizon) - 14) / 14), 0))
-  } else if (scenario == "Acute cold-exposure crisis (on sutimlimab)") {
-    ev(amt = 1.3, cmt = "SUT_CENT", time = 0, ii = 7, addl = 1) +
-      ev(amt = 1.1, cmt = "SUT_CENT", time = 14, ii = 14, addl = max(floor((horizon - 14) / 14), 0)) +
-      ev(amt = 3.0, cmt = "COLD_PULSE", time = min(60, horizon / 2))
-  } else {
-    ev(amt = 0, cmt = "RTX_CENT")
-  }
-}
+ui <- navbarPage(
+  "Cold agglutinin disease QSP v2", id = "nav",
 
-run_sim <- function(scenario, horizon, params) {
-  mod <- get_model()
-  ev_set <- build_events(scenario, horizon)
-  par <- list(
-    SEV            = params$sev,
-    SECONDARY      = ifelse(params$secondary, 1, 0),
-    AMB_COLD       = params$amb_cold,
-    COLD_AVOIDANCE = ifelse(scenario == "Untreated natural history" && params$cold_avoidance, 1,
-                             ifelse(params$cold_avoidance, 1, 0)),
-    BASE_HB        = params$base_hb
-  )
-  mod %>% param(par) %>% mrgsim(events = ev_set, end = horizon, delta = 0.5) %>%
-    as_tibble() %>% mutate(scenario = scenario)
-}
+  tabPanel("1. Patient profile",
+    sidebarLayout(
+      sidebarPanel(width = 4,
+        sliderInput("hb0", "Presenting Hb at steady state (g/dL)", 5.5, 12.5, 9.3, 0.1),
+        sliderInput("igm0", "Monoclonal IgM (g/L)", 0.5, 20, 4, 0.5),
+        sliderInput("kig", "IgM for half-maximal RBC binding (thermal amplitude, g/L)", 0.5, 8, 2.4, 0.1),
+        numericInput("bw", "Body weight (kg)", 70, 40, 140),
+        sliderInput("f_ag", "Complement-independent agglutination share of hemolysis", 0.05, 0.6, 0.30, 0.05),
+        sliderInput("smax", "Marrow reserve (max fold erythropoiesis)", 1, 5, 3, 0.1),
+        checkboxInput("avoid", "Cold-avoidance counselling", FALSE),
+        sliderInput("seas", "Seasonal cold amplitude (winter at day 0)", 0, 0.5, 0, 0.05),
+        selectInput("reg", "Treatment", REGIMENS, "sut"),
+        sliderInput("horizon", "Horizon (days)", 90, 1825, 365, 5)
+      ),
+      mainPanel(
+        h4("Diagnosis steady state"), tableOutput("tbl_profile"),
+        h4("Hemolysis partition at diagnosis"), plotOutput("p_partition", height = 260),
+        verbatimTextOutput("txt_note")
+      ))),
 
-SCENARIO_LIST <- c(
-  "Untreated natural history", "Rituximab monotherapy (weekly x4)",
-  "Rituximab + Bendamustine (RB, q28d x4)", "Sutimlimab (load d0/d7 + biweekly)",
-  "Pegcetacoplan SC (biweekly, investigational)",
-  "Sutimlimab discontinued at day 90 (relapse)",
-  "Acute cold-exposure crisis (on sutimlimab)"
+  tabPanel("2. Drug PK",
+    sidebarLayout(
+      sidebarPanel(width = 3,
+        sliderInput("sut_stop", "Stop sutimlimab after (days)", 28, 1825, 1825, 7),
+        radioButtons("peg_mg", "Pegcetacoplan dose (mg/day)", c(270, 360), 360, inline = TRUE)),
+      mainPanel(plotOutput("p_pk", height = 420), tableOutput("tbl_pk")))),
+
+  tabPanel("3. Complement & clone PD",
+    fluidRow(column(6, plotOutput("p_comp", height = 330)), column(6, plotOutput("p_cp", height = 330))),
+    fluidRow(column(6, plotOutput("p_clone", height = 330)), column(6, plotOutput("p_igm", height = 330)))),
+
+  tabPanel("4. Clinical endpoints",
+    fluidRow(column(8, plotOutput("p_hb", height = 380)), column(4, tableOutput("tbl_end"))),
+    fluidRow(column(8, plotOutput("p_facit", height = 280)), column(4, verbatimTextOutput("txt_resp"))))
+  ,
+
+  tabPanel("5. Scenario comparison",
+    plotOutput("p_scen", height = 460), tableOutput("tbl_scen")),
+
+  tabPanel("6. Biomarkers",
+    fluidRow(column(6, plotOutput("p_bili", height = 300)), column(6, plotOutput("p_ldh", height = 300))),
+    fluidRow(column(6, plotOutput("p_hp", height = 300)), column(6, plotOutput("p_retic", height = 300)))),
+
+  tabPanel("7. Exacerbations",
+    sidebarLayout(
+      sidebarPanel(width = 3,
+        numericInput("cold_day", "Cold pulse on day (0 = none)", 60, 0, 1825),
+        sliderInput("cold_size", "Cold pulse size (x habitual exposure)", 0.5, 4, 1.5, 0.1),
+        numericInput("fever_day", "Febrile illness on day (0 = none)", 0, 0, 1825),
+        sliderInput("fever_size", "Acute-phase stimulus (fold C3/C4 synthesis - 1)", 0.5, 3, 1.5, 0.1),
+        numericInput("tx_day", "Transfusion on day (0 = none)", 0, 0, 1825),
+        sliderInput("tx_units", "RBC units", 1, 4, 2, 1)),
+      mainPanel(plotOutput("p_exac", height = 460), verbatimTextOutput("txt_exac")))),
+
+  tabPanel("8. Virtual trial",
+    sidebarLayout(
+      sidebarPanel(width = 3,
+        selectInput("vt_reg", "Regimen", c("Rituximab" = "RTX", "Bendamustine-rituximab" = "BR",
+                                           "Sutimlimab" = "SUT", "Pegcetacoplan" = "PEG")),
+        sliderInput("vt_n", "Virtual patients", 50, 400, 100, 50),
+        actionButton("vt_go", "Run virtual trial")),
+      mainPanel(plotOutput("p_vt", height = 380), tableOutput("tbl_vt")))),
+
+  tabPanel("9. References", uiOutput("refs"))
 )
 
-## ---------- UI ----------
-ui <- dashboardPage(
-  dashboardHeader(title = "Cold Agglutinin Disease QSP"),
-  dashboardSidebar(
-    sidebarMenu(
-      menuItem("1. Patient profile",       tabName = "patient", icon = icon("user")),
-      menuItem("2. Drug PK",               tabName = "pk",      icon = icon("pills")),
-      menuItem("3. Complement pathway PD", tabName = "pd",      icon = icon("dna")),
-      menuItem("4. Hemolysis biomarkers",  tabName = "bio",     icon = icon("vial")),
-      menuItem("5. Clinical endpoints",    tabName = "clin",    icon = icon("notes-medical")),
-      menuItem("6. Scenario comparison",   tabName = "compare", icon = icon("chart-line")),
-      menuItem("7. Cold-exposure challenge", tabName = "cold",  icon = icon("temperature-low")),
-      menuItem("8. References",            tabName = "refs",   icon = icon("book"))
-    ),
-    hr(),
-    selectInput("scenario", "Scenario:", SCENARIO_LIST,
-                selected = "Sutimlimab (load d0/d7 + biweekly)"),
-    sliderInput("horizon", "Simulation horizon (days):", 14, 365, 180, step = 1),
-    sliderInput("sev", "Clonal disease severity (0-1):", 0, 1, 0.65, step = 0.05),
-    checkboxInput("secondary", "Secondary CAD (infection-triggered clone)", FALSE),
-    sliderInput("base_hb", "Presenting hemoglobin (g/dL):", 5, 13, 9, step = 0.5),
-    sliderInput("amb_cold", "Ambient cold-exposure level (0-1):", 0, 1, 0.5, step = 0.05),
-    checkboxInput("cold_avoidance", "Behavioral cold avoidance counseling", FALSE),
-    actionButton("run", "Run simulation", icon = icon("play"),
-                 style = "color:#fff;background:#1f6feb")
-  ),
-  dashboardBody(
-    tabItems(
-      tabItem("patient",
-        fluidRow(
-          box(width = 12, title = "Patient profile summary", status = "primary",
-              solidHeader = TRUE,
-              DTOutput("patient_table"),
-              br(),
-              p(strong("Note:"), "Cold Agglutinin Disease (CAD) is characteristically",
-                strong(" steroid-refractory"), "— unlike warm autoimmune hemolytic anemia,",
-                "corticosteroids are not an effective treatment arm and are intentionally",
-                "omitted from this model's scenarios.")
-          )
-        ),
-        fluidRow(
-          box(width = 12, title = "About this dashboard", status = "info",
-              p("This dashboard runs the mrgsolve QSP model for Cold Agglutinin Disease,",
-                "linking clonal marrow B-cell/lymphoplasmacytic IgM cold-agglutinin",
-                "production, cold-dependent RBC binding, classical complement pathway",
-                "activation (C1s-C4-C3), C3b-mediated extravascular (Kupffer-cell)",
-                "hemolysis, C5b-9 (MAC)-mediated intravascular hemolysis, and downstream",
-                "hemolysis biomarkers."),
-              p("Pick a treatment scenario in the left panel, adjust patient severity,",
-                "then press ", strong("Run simulation"), " to update plots.")
-          )
-        )
-      ),
-
-      tabItem("pk",
-        fluidRow(
-          box(width = 12, title = "Drug PD-effect trajectories (selected scenario)",
-              status = "primary", solidHeader = TRUE, plotOutput("pk_plot", height = 480))
-        )
-      ),
-
-      tabItem("pd",
-        fluidRow(
-          box(width = 6, title = "Classical pathway: C1s activity, C4, C3", plotOutput("cp_plot", height = 360)),
-          box(width = 6, title = "C3b opsonization & C5b-9 MAC", plotOutput("mac_plot", height = 360))
-        ),
-        fluidRow(
-          box(width = 12, title = "Clonal burden & IgM cold-agglutinin titer", plotOutput("clone_igm_plot", height = 360))
-        )
-      ),
-
-      tabItem("bio",
-        fluidRow(
-          box(width = 6, title = "Hemoglobin & reticulocytes", plotOutput("hb_retic_plot", height = 360)),
-          box(width = 6, title = "Indirect bilirubin & LDH", plotOutput("bili_ldh_plot", height = 360))
-        ),
-        fluidRow(
-          box(width = 12, title = "Haptoglobin (consumed by intravascular hemolysis)",
-              plotOutput("hapto_plot", height = 320))
-        )
-      ),
-
-      tabItem("clin",
-        fluidRow(
-          box(width = 12, title = "Endpoint summary table (Day-0, Day-30, Day-90, Day-end)",
-              status = "info", DTOutput("endpoint_table"))
-        )
-      ),
-
-      tabItem("compare",
-        fluidRow(
-          box(width = 12, title = "Scenario comparison panel",
-              status = "warning", solidHeader = TRUE,
-              p("Runs all seven built-in scenarios with the current patient profile;",
-                "press the button below."),
-              actionButton("run_all", "Run all scenarios", icon = icon("rocket"),
-                           style = "color:#fff;background:#0f5132"),
-              br(), br(),
-              plotOutput("compare_plot", height = 640)
-          )
-        )
-      ),
-
-      tabItem("cold",
-        fluidRow(
-          box(width = 12, title = "Acute cold-exposure hemolytic crisis challenge",
-              status = "danger", solidHeader = TRUE,
-              p("Select the ", strong("Acute cold-exposure crisis (on sutimlimab)"),
-                "scenario in the left panel to superimpose a decaying cold-exposure",
-                "pulse at mid-horizon on a sutimlimab background, and observe the",
-                "transient MAC/hemolysis spike and Hb dip."),
-              plotOutput("cold_plot", height = 420)
-          )
-        )
-      ),
-
-      tabItem("refs",
-        fluidRow(
-          box(width = 12, title = "Key references", status = "info",
-              p("See ", code("cad_references.md"), " in this directory for the full",
-                "30+ item bibliography (mechanism, clonal biology, sutimlimab/",
-                "pegcetacoplan trials, rituximab-bendamustine, cold-exposure biology)."),
-              tags$a(href = "cad_references.md", "Open cad_references.md", target = "_blank")
-          )
-        )
-      )
-    )
-  )
-)
-
-## ---------- Server ----------
 server <- function(input, output, session) {
+  pars <- reactive(list(HB0 = input$hb0, IGM0 = input$igm0, KIG = input$kig, BW = input$bw,
+                        F_AG = input$f_ag, SMAX = input$smax, AVOID = as.numeric(isTRUE(input$avoid)),
+                        SEAS = input$seas))
+  run <- function(reg, extra_ev = TRUE) {
+    e <- build_ev(reg, input$bw, input$horizon, input$sut_stop, as.numeric(input$peg_mg),
+                  if (extra_ev) input$cold_day else 0, input$cold_size,
+                  if (extra_ev) input$fever_day else 0, input$fever_size,
+                  if (extra_ev) input$tx_day else 0, input$tx_units)
+    m <- param(cad_mod, pars())
+    o <- if (is.null(e)) mrgsim(m, end = input$horizon, delta = 1) else mrgsim(m, events = e, end = input$horizon, delta = 1, obsonly = TRUE)
+    as.data.frame(o)
+  }
+  sim  <- reactive(run(input$reg, extra_ev = FALSE))
+  simx <- reactive(run(input$reg, extra_ev = TRUE))
+  base <- reactive(sim()[1, ])
 
-  results <- reactiveVal(NULL)
-  all_results <- reactiveVal(NULL)
+  output$tbl_profile <- renderTable({
+    b <- base()
+    data.frame(Marker = c("Hb (g/dL)", "Reticulocytes (10^9/L)", "Total bilirubin (umol/L)", "LDH (U/L)",
+                          "Haptoglobin (g/L)", "C4 (g/L)", "CP activity (%)", "FACIT-Fatigue", "Hemolysis rate (1/d)"),
+               Value = round(c(b$Hb_gdL, b$Retic_abs, b$Bili_umolL, b$LDH_UL, b$Hapto_gL, b$C4_gL,
+                               b$CP_activity_pct, b$FACIT, b$KH0_d), 3))
+  })
+  output$p_partition <- renderPlot({
+    kh <- base()$KH0_d; fag <- input$f_ag; fiv <- cad_mod@param$F_IV
+    d <- data.frame(route = c("C3b -> Kupffer (extravascular)", "MAC (intravascular)", "Agglutination (complement-independent)"),
+                    rate = kh * c((1 - fag) * (1 - fiv), (1 - fag) * fiv, fag))
+    ggplot(d, aes(reorder(route, rate), rate, fill = route)) + geom_col(show.legend = FALSE) + coord_flip() +
+      labs(x = NULL, y = "Fractional RBC destruction above senescence (1/day)")
+  })
+  output$txt_note <- renderText(paste0(
+    "RBC survival ~", round(1 / (base()$KH0_d + 1 / 120)), " days (normal 120). The presenting Hb is an input:\n",
+    "the model solves for the hemolysis rate that makes it a steady state."))
 
-  observeEvent(input$run, {
-    showNotification("Running mrgsolve simulation…", type = "message", duration = 1)
-    p <- list(
-      sev = input$sev, secondary = input$secondary, base_hb = input$base_hb,
-      amb_cold = input$amb_cold, cold_avoidance = input$cold_avoidance
-    )
-    results(run_sim(input$scenario, input$horizon, p))
+  output$p_pk <- renderPlot({
+    d <- sim() %>% select(time, Conc_RTX, Conc_SUT, Conc_PEG) %>%
+      tidyr::pivot_longer(-time) %>% filter(value > 1e-3)
+    if (!nrow(d)) d <- data.frame(time = 0, name = "no drug", value = 1)
+    ggplot(d, aes(time, value, colour = name)) + geom_line() + scale_y_log10() +
+      geom_hline(yintercept = 100, linetype = 2, colour = "grey50") +
+      labs(x = "Day", y = "Serum concentration (ug/mL)", colour = NULL,
+           title = "Dashed: 100 ug/mL sutimlimab (> 90 % CP inhibition, label)")
+  })
+  output$tbl_pk <- renderTable({
+    o <- sim()
+    data.frame(Drug = c("Rituximab", "Sutimlimab", "Pegcetacoplan"),
+               Cmax = round(c(max(o$Conc_RTX), max(o$Conc_SUT), max(o$Conc_PEG)), 1),
+               `Conc at end` = round(c(tail(o$Conc_RTX, 1), tail(o$Conc_SUT, 1), tail(o$Conc_PEG, 1)), 1), check.names = FALSE)
+  })
+
+  output$p_comp <- renderPlot(ggplot(sim(), aes(time)) + geom_line(aes(y = C4_gL / 0.2, colour = "C4 / normal")) +
+      geom_line(aes(y = C3_gL / 1.2, colour = "C3 / normal")) + labs(x = "Day", y = "Fraction of normal", colour = NULL,
+      title = "Complement substrates (C4 consumed by the classical pathway)"))
+  output$p_cp <- renderPlot(ggplot(sim(), aes(time, CP_activity_pct)) + geom_line(colour = "#7570b3") +
+      geom_line(aes(y = C3_block_pct), colour = "#e7298a", linetype = 2) +
+      labs(x = "Day", y = "%", title = "CP activity (solid) and C3 blockade by pegcetacoplan (dashed)"))
+  output$p_clone <- renderPlot(ggplot(sim(), aes(time)) + geom_line(aes(y = pmax(Clone_pct, 1e-4), colour = "Clonal B cells")) +
+      geom_line(aes(y = pmax(LPC_pct, 1e-4), colour = "IgM-secreting LPC")) + scale_y_log10() +
+      labs(x = "Day", y = "% of diagnosis burden", colour = NULL, title = "Marrow clone"))
+  output$p_igm <- renderPlot(ggplot(sim(), aes(time, IgM_gL)) + geom_line(colour = "#1b9e77") +
+      geom_hline(yintercept = input$kig, linetype = 2) + labs(x = "Day", y = "Monoclonal IgM (g/L)",
+      title = "Dashed: IgM giving half-maximal RBC binding"))
+
+  output$p_hb <- renderPlot(ggplot(sim(), aes(time, Hb_gdL)) + geom_line(linewidth = 1, colour = "#d95f02") +
+      geom_hline(yintercept = c(input$hb0 + 2, 12), linetype = c(2, 3)) +
+      labs(x = "Day", y = "Hb (g/dL)", title = "Hemoglobin (dashed: +2 g/dL response; dotted: 12 g/dL)"))
+  output$tbl_end <- renderTable({
+    o <- sim(); ts <- intersect(c(0, 7, 21, 91, 182, 364, input$horizon), o$time)
+    o %>% filter(time %in% ts) %>% transmute(Day = time, Hb = round(Hb_gdL, 1), Bili = round(Bili_umolL),
+      LDH = round(LDH_UL), IgM = round(IgM_gL, 2), FACIT = round(FACIT, 1))
+  })
+  output$p_facit <- renderPlot(ggplot(sim(), aes(time, FACIT)) + geom_line(colour = "#66a61e") +
+      labs(x = "Day", y = "FACIT-Fatigue (0-52)"))
+  output$txt_resp <- renderText({
+    o <- sim(); hb0 <- o$Hb_gdL[1]
+    ok <- (o$Hb_gdL - hb0 >= 2 | o$Hb_gdL >= 12)
+    cr <- o$Hb_gdL >= 12 & o$Bili_umolL <= 20.5 & o$IgM_gL < 0.025 * o$IgM_gL[1] & o$Clone_pct < 1
+    paste0("Hb response (+2 g/dL or >= 12): ", ifelse(any(ok), paste("from day", o$time[which(ok)[1]], "to day", o$time[max(which(ok))]), "not reached"),
+           "\nComplete response criteria met: ", any(cr),
+           "\nNadir Hb: ", round(min(o$Hb_gdL), 1), " g/dL")
+  })
+
+  scen <- reactive({
+    bind_rows(lapply(names(REGIMENS), function(l) run(REGIMENS[[l]], extra_ev = FALSE) %>% mutate(regimen = l)))
+  })
+  output$p_scen <- renderPlot(ggplot(scen(), aes(time, Hb_gdL, colour = regimen)) + geom_line() +
+      labs(x = "Day", y = "Hb (g/dL)", colour = NULL) + theme(legend.position = "bottom") +
+      guides(colour = guide_legend(ncol = 2)))
+  output$tbl_scen <- renderTable(scen() %>% group_by(regimen) %>% summarise(
+      `Hb d91` = round(Hb_gdL[time == min(91, input$horizon)][1], 1), `Hb end` = round(last(Hb_gdL), 1),
+      `Bili end (umol/L)` = round(last(Bili_umolL)), `IgM end (g/L)` = round(last(IgM_gL), 2),
+      `FACIT end` = round(last(FACIT), 1), .groups = "drop"))
+
+  output$p_bili <- renderPlot(ggplot(sim(), aes(time, Bili_umolL)) + geom_line(colour = "#e6ab02") +
+      geom_hline(yintercept = 20.5, linetype = 2) + labs(x = "Day", y = "Total bilirubin (umol/L)"))
+  output$p_ldh <- renderPlot(ggplot(sim(), aes(time, LDH_UL)) + geom_line(colour = "#a6761d") +
+      labs(x = "Day", y = "LDH (U/L)", title = "Agglutination-driven LDH persists on complement blockade"))
+  output$p_hp <- renderPlot(ggplot(sim(), aes(time, Hapto_gL)) + geom_line(colour = "#666666") +
+      labs(x = "Day", y = "Haptoglobin (g/L)"))
+  output$p_retic <- renderPlot(ggplot(sim(), aes(time, Retic_abs)) + geom_line(colour = "#e7298a") +
+      labs(x = "Day", y = "Reticulocytes (10^9/L)"))
+
+  output$p_exac <- renderPlot({
+    d <- bind_rows(sim() %>% mutate(run = "without event"), simx() %>% mutate(run = "with events"))
+    ggplot(d, aes(time, Hb_gdL, colour = run)) + geom_line() + labs(x = "Day", y = "Hb (g/dL)", colour = NULL)
+  })
+  output$txt_exac <- renderText({
+    a <- sim(); b <- simx()
+    paste0("Largest Hb difference caused by the events: ", round(max(a$Hb_gdL - b$Hb_gdL), 2), " g/dL",
+           "\nPeak LDH with events: ", round(max(b$LDH_UL)), " U/L (without: ", round(max(a$LDH_UL)), ")",
+           "\nTransfused units: ", round(max(b$TXU)))
+  })
+
+  vt <- eventReactive(input$vt_go, {
+    vp <- make_vpop(input$vt_n)
+    days <- if (input$vt_reg %in% c("BR")) 730 else 364
+    s <- simulate_vpop(vp, input$vt_reg, days, delta = 7)
+    s %>% group_by(ID) %>% summarise(hb0 = Hb_gdL[1], best = max(Hb_gdL[time >= 56]),
+      resp = any(time >= 56 & (Hb_gdL - hb0 >= 2 | Hb_gdL >= 12)), .groups = "drop")
   }, ignoreNULL = FALSE)
+  output$p_vt <- renderPlot(ggplot(vt(), aes(hb0, best - hb0, colour = resp)) + geom_point() +
+      geom_hline(yintercept = 2, linetype = 2) + labs(x = "Baseline Hb (g/dL)", y = "Best Hb gain (g/dL)", colour = "Hb response"))
+  output$tbl_vt <- renderTable(data.frame(N = nrow(vt()), `Hb response (%)` = round(100 * mean(vt()$resp)),
+      `Median best gain (g/dL)` = round(median(vt()$best - vt()$hb0), 2), check.names = FALSE))
 
-  observeEvent(input$run_all, {
-    showNotification("Running 7 scenarios…", type = "message", duration = 1)
-    p <- list(
-      sev = input$sev, secondary = input$secondary, base_hb = input$base_hb,
-      amb_cold = input$amb_cold, cold_avoidance = input$cold_avoidance
-    )
-    out <- lapply(SCENARIO_LIST, function(sc) run_sim(sc, input$horizon, p))
-    all_results(bind_rows(out))
-  })
-
-  # --- Patient table ---
-  output$patient_table <- renderDT({
-    tibble(
-      Field = c("Clonal disease severity", "Secondary CAD", "Presenting Hb (g/dL)",
-                "Ambient cold-exposure level", "Cold-avoidance counseling",
-                "Scenario", "Horizon (d)"),
-      Value = c(input$sev, input$secondary, input$base_hb, input$amb_cold,
-                input$cold_avoidance, input$scenario, input$horizon)
-    ) %>% datatable(rownames = FALSE, options = list(dom = "t"))
-  })
-
-  # --- Drug PK/PD effect ---
-  output$pk_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, Rituximab_effect, Bendamustine_effect,
-                  Sutimlimab_C1s_block, Pegcetacoplan_C3_block) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.8) +
-        labs(x = "Time (days)", y = "Fractional drug effect (0-1)", colour = "Drug effect") +
-        theme_minimal(base_size = 13)
-  })
-
-  # --- Complement pathway PD ---
-  output$cp_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, Classical_pathway_flux, C4_level, C3_level) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.8) +
-        facet_wrap(~name, scales = "free_y") +
-        theme_minimal(base_size = 12) + theme(legend.position = "none")
-  })
-  output$mac_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, C3b_opsonization, MAC_level) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.9) +
-        labs(x = "Day", y = "a.u.", colour = NULL) +
-        theme_minimal(base_size = 13)
-  })
-  output$clone_igm_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, Clonal_burden, IgM_titer) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.9) +
-        facet_wrap(~name, scales = "free_y") +
-        theme_minimal(base_size = 12) + theme(legend.position = "none")
-  })
-
-  # --- Hemolysis biomarkers ---
-  output$hb_retic_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, Hemoglobin, Reticulocyte_pct) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.9) +
-        facet_wrap(~name, scales = "free_y") +
-        theme_minimal(base_size = 12) + theme(legend.position = "none")
-  })
-  output$bili_ldh_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, Indirect_bilirubin, LDH_level) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.9) +
-        facet_wrap(~name, scales = "free_y") +
-        theme_minimal(base_size = 12) + theme(legend.position = "none")
-  })
-  output$hapto_plot <- renderPlot({
-    df <- results(); req(df)
-    ggplot(df, aes(time, Haptoglobin_level)) +
-      geom_line(colour = "#8a6d3b", linewidth = 1) +
-      labs(x = "Day", y = "Haptoglobin (mg/dL)") +
-      theme_minimal(base_size = 13)
-  })
-
-  # --- Clinical endpoints table ---
-  output$endpoint_table <- renderDT({
-    df <- results(); req(df)
-    tp <- unique(c(0, min(30, max(df$time)), min(90, max(df$time)), max(df$time)))
-    df %>% filter(time %in% tp) %>%
-      select(Day = time, Hemoglobin, Reticulocyte_pct, Indirect_bilirubin,
-             LDH_level, Haptoglobin_level, Clonal_burden, IgM_titer) %>%
-      mutate(across(-Day, ~ round(.x, 2))) %>%
-      datatable(rownames = FALSE,
-                options = list(dom = "t",
-                               columnDefs = list(list(className = 'dt-center', targets = "_all"))))
-  })
-
-  # --- Compare ---
-  output$compare_plot <- renderPlot({
-    df <- all_results(); req(df)
-    df %>% select(time, scenario, Hemoglobin, LDH_level, MAC_level, Clonal_burden) %>%
-      pivot_longer(-c(time, scenario)) %>%
-      ggplot(aes(time, value, colour = scenario)) +
-        geom_line(linewidth = 0.6, alpha = 0.85) +
-        facet_wrap(~name, scales = "free_y") +
-        labs(x = "Day", y = NULL, colour = NULL) +
-        theme_minimal(base_size = 12) +
-        theme(legend.position = "bottom")
-  })
-
-  # --- Cold-exposure challenge ---
-  output$cold_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, Hemoglobin, MAC_level, Agglutination_signal) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.9) +
-        facet_wrap(~name, scales = "free_y") +
-        theme_minimal(base_size = 12) + theme(legend.position = "none")
+  output$refs <- renderUI({
+    f <- "cad_references.md"
+    if (requireNamespace("markdown", quietly = TRUE)) HTML(markdown::markdownToHTML(f, fragment.only = TRUE))
+    else pre(paste(readLines(f), collapse = "\n"))
   })
 }
 

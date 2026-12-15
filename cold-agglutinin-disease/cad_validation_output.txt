@@ -1,0 +1,64 @@
+== A. Structure and numerics ==
+[PASS] A1   ODE states                                                         25  (target >= 15)
+[PASS] A2   Scenarios defined                                                  12  (target >= 5)
+[PASS] A3   All scenarios: states finite and non-negative                      TRUE  (target TRUE)
+[PASS] A4   Untreated typical patient: max relative drift of 25 states over 2 y 1.2e-11  (target < 1e-6)
+[PASS] A5   40 virtual untreated patients: max Hb drift over 1 y               6.5e-12  (target < 1e-5)
+[PASS] A6   Typical patient Hb / bilirubin / LDH at diagnosis                  9.3 37.5 420  (target 9.3 / 35 umol/L / 420 U/L (CADENZA B))
+[PASS] A7   Haptoglobin depressed; CP activity; C4 at diagnosis                0.31 g/L; 27.0 %; 0.054 g/L  (target < 0.5; ~25 %; low)
+
+== B. Pharmacokinetics ==
+[PASS] B1   Rituximab weekly x4 (1.85 m2): Cmax after 4th infusion (ug/mL)     369  (target 486 (Rituxan label, NHL))
+[PASS] B2   Rituximab terminal t1/2 (d)                                        19.6  (target ~22 (label median, range 6-52))
+[PASS] B3   Sutimlimab 6.5 g: accumulation ratio AUC(ss q2w)/AUC(dose 1)       1.71  (target < 2 (label))
+[PASS] B4   Sutimlimab pre-dose trough wk 8 / wk 50 (ug/mL)                    608 520  (target steady state by wk 7 (label): within 20 %)
+[PASS] B5   Sutimlimab minimum concentration during dosing (ug/mL)             520  (target >= 100 (label: >90 % CP inhibition))
+[PASS] B6   Sutimlimab Vss (L)                                                 5.8  (target 5.8 (label))
+[PASS] B7   Pegcetacoplan single SC dose Tmax (d)                              5.7  (target 4.5-6 (EMPAVELI label))
+[PASS] B8   Pegcetacoplan 270 / 360 mg/d steady state (ug/mL)                  569 758  (target PNH 1080 mg 2x/wk (~308 mg/d) trough 706-744)
+[PASS] B9   Bendamustine 90 mg/m2: AUC (ng.h/mL) = dose/CL                     3953  (target 166 mg / 700 mL/min = 3952)
+
+== C. Sutimlimab pharmacodynamics (CARDINAL, CADENZA, label) ==
+[PASS] C1   CP inhibition at 100 ug/mL (%)                                     90.8  (target > 90 (label))
+[PASS] C2   C4 at day 7 (g/L)                                                  0.188  (target >= 0.18 (label: normal 0.2 within 1 wk))
+[PASS] C3   CP activity at week 1 (%)                                          1.0  (target 2.3 (CADENZA))
+[PASS] C4   Bilirubin at week 1 (umol/L)                                       15.1  (target <= ULN 20.5 (CADENZA: normal by wk 1))
+[MISS] C5   Hb at weeks 3 / 26 (g/dL), CADENZA-like baseline 9.3               11.0 11.6  (target > 11 from wk 3 (CARDINAL); >= 11 on drug (CADENZA B))
+[PASS] C6   CARDINAL-like (Hb0 8.6): Hb change, mean of wk 23/25/26 (g/dL)     2.65  (target LS mean +2.6 (CARDINAL))
+[PASS] C7   LDH at diagnosis -> on drug, wk 26 (U/L)                           420 298  (target 420 -> 295 (CADENZA B: only modest fall))
+[PASS] C8   Bilirubin on drug, wk 26 (umol/L)                                  18.5  (target <= 20 (CADENZA B))
+[PASS] C9   FACIT-Fatigue change at wk 26                                      7.6  (target +10.8 vs placebo +1.9 (CADENZA): +6 to +12)
+[PASS] C10  Sutimlimab leaves the clone and IgM unchanged (IgM wk 52, g/L)     4.00  (target 4.00 (mechanism))
+[PASS] C11  9 wk after last dose: CP activity (%)                              26.9  (target >= 50 % of baseline 27 % (CADENZA B: reversed))
+[PASS] C12  9 wk after last dose: Hb fall from last on-drug value (g/dL)       1.79  (target >= 1.0 (CADENZA B: Hb back to ~9 from >= 11))
+[PASS] C13  9 wk after last dose: Hb (g/dL)                                    9.8  (target ~9.x (CADENZA B, single visit))
+
+== D. B-cell-directed therapy, typical patient ==
+[PASS] D1   Typical patient: response status                                   PR  (target median patient at the PR/NR boundary (ORR 54 %))
+[PASS] D2   Typical patient: Hb gain at 6 months (g/dL)                        2.3  (target > 0 (boundary responder))
+[PASS] D3   Typical patient: nadir clone (%) / IgM fraction                    20.7 0.208  (target clone not eradicated (CD20-dim cells); 1 CR in 37 courses)
+[PASS] D4   Typical patient: Hb, clone, IgM fraction at 12 months              13.5 0.73 0.007  (target response (CR 40 %, ORR 71 %))
+[PASS] D5   Typical patient: response duration (years)                         6.8  (target > 2.7 (10th pct not reached at 32 mo))
+
+== E. Virtual population (n = 400): response rates ==
+[PASS] E1   Rituximab ORR, ITT / PD-only (%); CR (%)                           47 / 53 ; 2.8  (target 54; CR 3 (1/37) (Berentsen 2004))
+[PASS] E2   Rituximab responders: median Hb gain (g/dL)                        3.2  (target +4.0 (Berentsen 2004))
+[MISS] E3   Rituximab responders: median time to response / response duration (months) 2.5 / 14.5  (target 1.5 / 11 (Berentsen 2004))
+[PASS] E4   BR ORR, ITT / PD-only (%); CR (%)                                  85 / 97 ; 54  (target 78 / CR 53 long-term (2020); 71 / 40 at trial close (2017))
+[PASS] E5   BR median Hb gain, whole cohort (g/dL)                             3.8  (target +3.7 (Berentsen 2017))
+[MISS] E6   BR responders still in remission at 5 years (%)                    59  (target 77 (Berentsen 2020))
+[PASS] E7   CADENZA-like (Hb0 <= 10): composite response, ITT / PD-only (%)    80 / 90  (target 73 (CADENZA))
+[MISS] E8   CARDINAL-like (Hb0 <= 9): composite response, ITT / PD-only (%)    70 / 77  (target 54 (CARDINAL))
+[MISS] E9   CADENZA placebo composite response (%)                             0  (target 15 (CADENZA))
+[PASS] E10  Pegcetacoplan 270/360 mg/d: median Hb change at wk 48 (g/dL)       1.9  (target +2.4 (IQR 0.9-3.0; Roman 2025))
+
+== F. Disease behaviour ==
+[PASS] F1   Febrile illness: Hb nadir fall (g/dL)                              1.75  (target >= 0.8 (exacerbation in 74 %, Berentsen 2006))
+[PASS] F2   Febrile illness: transient LDH and C4 rise                         1470 0.117  (target > 420 and > 0.054)
+[PASS] F3   Cold pulse d60 untreated: LDH rise (U/L) and Hb dip (g/dL)         58 0.06  (target LDH rises (agglutination); Hb dip < 0.3 as C4 depletion limits complement (Ulvestad 1999))
+[PASS] F3b  Cold pulse on sutimlimab: LDH rise (U/L) and Hb dip (g/dL)         31 0.04  (target smaller LDH rise; no complement-mediated Hb dip)
+[PASS] F4   Cold avoidance raises Hb; winter Hb < summer Hb                    9.75 | 8.96 9.74  (target Hb up; seasonal swing)
+[PASS] F5   Pegcetacoplan blocks downstream: C4 stays low (g/L) while Hb rises 0.054 11.4  (target C4 ~0.054; Hb up)
+[PASS] F6   Sutimlimab bridge + BR: Hb at wk 3 and 1 y after stopping sutimlimab 11.2 13.5  (target fast rise, durable after stop)
+
+46/51 checks pass
