@@ -2,6 +2,7 @@ digraph CPN_QSP {
   graph [
     layout=fdp,
     overlap=false,
+    splines=true,
     fontname="Helvetica",
     fontsize=12,
     nodesep=0.35,
@@ -225,14 +226,12 @@ digraph CPN_QSP {
     label="⑨ Pharmacodynamics (PD)\n(약력학 / 살균 효과)";
     style=filled; color="#005500"; fillcolor="#f0fff4"; fontsize=11; fontcolor="#003300";
 
-    fAUC_MIC  [label="fAUC24/MIC\n(cumulative AUC ÷ MIC;\ntarget > 125)", fillcolor="#66cc44", shape=diamond];
+    fAUC_MIC  [label="fAUC/MIC\n(FQ index)", fillcolor="#66cc44", shape=diamond];
     Cmax_MIC  [label="Cmax/MIC\n(conc.-depend.)", fillcolor="#77dd55"];
     T_MIC     [label="T > MIC\n(time-depend.)", fillcolor="#88ee66"];
     MIC_cipro [label="MIC Cipro\n(μg/mL isolate)", fillcolor="#99bb44"];
     MIC_tmp   [label="MIC TMP-SMX\n(mg/L isolate)", fillcolor="#99bb44"];
-    Kill_Rate [label="Tissue Kill Rate\n신실질 살균 (1/h, ln)", fillcolor="#33aa00", fontcolor=white, shape=diamond];
-    Kill_Ur   [label="Urine Kill Rate\n요중 살균 (1/h, ln)", fillcolor="#2299bb", fontcolor=white, shape=diamond];
-    Kill_Res  [label="Reservoir Kill\n세포내 저장소 (φ·tissue kill)", fillcolor="#117755", fontcolor=white, shape=diamond];
+    Kill_Rate [label="Bacterial Kill\nRate (log₁₀ CFU/h)", fillcolor="#33aa00", fontcolor=white, shape=diamond];
     FQ_gyrase [label="FQ → DNA Gyrase\n(GyrA/ParC inhib.)", fillcolor="#55cc22"];
     TMP_DHFR  [label="TMP → DHFR\n(folate synth. inhib.)", fillcolor="#44bb11"];
     Nit_mech  [label="Nitrofurantoin →\nDNA/protein damage", fillcolor="#66cc33"];
@@ -299,7 +298,7 @@ digraph CPN_QSP {
   RenalPelvis -> Kidney;
   Kidney -> BacterialLoad;
   Obstruction -> BacterialLoad [label="urinary stasis"];
-  UrineFlow -> BacterialLoad [label="flush ↓", style=dashed, color=blue];
+  UrineFlow -> BacterialLoad [label="washout", style=dashed, color=blue, arrowhead=tee];
   NeuroBladder -> Obstruction;
   UrinaryCal -> Obstruction;
   Ureter -> RenalPelvis;
@@ -361,7 +360,7 @@ digraph CPN_QSP {
   IL12 -> Th1;
   IL17 -> Neutro [label="mobilize"];
   IFNg -> Macro [label="M1 activ."];
-  IL10 -> NFkB [style=dashed, label="inhibit", color=red];
+  IL10 -> NFkB [style=dashed, label="inhibit", color=red, arrowhead=tee];
   IL10 -> TGFb1 [label="Treg context"];
   TGFb1 -> EMT [label="key driver"];
   TGFb1 -> Myofib;
@@ -372,8 +371,8 @@ digraph CPN_QSP {
   Neutro -> ROS;
   Neutro -> MPO;
   Neutro -> NETs;
-  Neutro -> BacterialLoad [label="kill ↓", color=blue, style=bold];
-  Macro -> BacterialLoad [label="phagocyte", color=blue];
+  Neutro -> BacterialLoad [label="kill", color=blue, style=bold, arrowhead=tee];
+  Macro -> BacterialLoad [label="phagocytosis", color=blue, arrowhead=tee];
   Macro -> IL12;
   Macro -> TNFa;
   Macro -> TGFb1 [label="M2→fibrosis"];
@@ -420,14 +419,14 @@ digraph CPN_QSP {
   Myofib -> Fibro;
   ColI -> Scar;
   Fibro -> Scar;
-  MMP9 -> ColI [label="degrade", style=dashed];
-  TIMP1 -> MMP9 [label="inhibit", style=dashed, color=red];
+  MMP9 -> ColI [label="degrade", style=dashed, arrowhead=tee];
+  TIMP1 -> MMP9 [label="inhibit", style=dashed, color=red, arrowhead=tee];
   Podo -> GBM_T;
   GBM_T -> Proturia;
   TubAtr -> Scar;
   InterInf -> TubAtr;
   Scar -> DMSA [label="functional loss"];
-  Scar -> GFR [label="↓ nephrons", color=red, style=bold];
+  Scar -> GFR [label="nephron loss", color=red, style=bold, arrowhead=tee];
   OxStress -> InterInf;
   Pyroptosis -> InterInf;
 
@@ -438,7 +437,7 @@ digraph CPN_QSP {
   Proturia -> CKD_S;
   Scar -> BP [label="RAAS ↑"];
   BP -> RAAS_R [label="feedback", constraint=false];
-  RAAS_R -> GFR [label="↓ preglom.", color=red];
+  RAAS_R -> GFR [label="preglomerular tone", color=red, arrowhead=tee];
   CKD_S -> ESKD;
   CKD_S -> Anemia;
   CKD_S -> Hyperkal;
@@ -473,31 +472,31 @@ digraph CPN_QSP {
   fAUC_MIC -> Kill_Rate;
   Cmax_MIC -> Kill_Rate;
   T_MIC -> Kill_Rate;
-  NitU -> Kill_Ur [label="Emax (urine only)"];
-  FosU -> Kill_Ur [label="Emax (urine only)"];
+  NitU -> Kill_Rate [label="Emax"];
+  FosU -> Kill_Rate [label="Emax"];
   GentC -> Cmax_MIC [label="Cmax-dep."];
   MIC_cipro -> fAUC_MIC [label="denominator"];
   MIC_tmp -> T_MIC [label="denominator"];
   gyrA -> MIC_cipro [label="↑ MIC"];
   DHFR_mut -> MIC_tmp [label="↑ MIC"];
-  ESBL -> Kill_Rate [label="β-lactam ↓", color=red];
+  ESBL -> Kill_Rate [label="β-lactamase", color=red, arrowhead=tee];
   Biofilm -> AdaptR [label="sessile"];
-  AdaptR -> Kill_Rate [label="penetration ↓", color=red];
+  AdaptR -> Kill_Rate [label="penetration", color=red, arrowhead=tee];
   SelectR -> gyrA [label="select mutant"];
   SelectR -> DHFR_mut;
-  MPC -> SelectR [label="PK > MPC → prevent"];
-  PAE -> BacterialLoad [label="residual kill"];
-  Kill_Rate -> BacterialLoad [label="Emax kill", color=blue, style=bold, penwidth=2];
+  MPC -> SelectR [label="PK above MPC prevents selection", arrowhead=tee];
+  PAE -> BacterialLoad [label="residual kill", arrowhead=tee];
+  Kill_Rate -> BacterialLoad [label="Emax kill", color=blue, style=bold, penwidth=2, arrowhead=tee];
   FQ_gyrase -> Kill_Rate;
   TMP_DHFR -> Kill_Rate;
-  Nit_mech -> Kill_Ur;
+  Nit_mech -> Kill_Rate;
 
   // Systemic
   BacterialLoad -> Urosepsis [label="bacteremia"];
   Urosepsis -> SysInflam;
   Urosepsis -> PCT;
   SysInflam -> AKI;
-  AKI -> GFR [label="acute ↓", color=red];
+  AKI -> GFR [label="acute fall", color=red, arrowhead=tee];
   AKI -> CKD_S [label="AKI→CKD"];
   DM -> BacterialLoad [label="↑ suscept."];
   DM -> VUR_Grade [label="neuropathy"];
@@ -510,111 +509,26 @@ digraph CPN_QSP {
   WBC_CRP -> Fever [label="clinical flag"];
 
   // ============================================================
-  // CLUSTER 11 — QSP state variables (the v2 mrgsolve ODE system)
-  // 모델이 실제로 적분하는 23개 상태변수. 위의 기계론적 노드와 1:1 대응.
+  // CLUSTER 11 — v2 mrgsolve state vector (28 ODEs)
+  // 지도의 어느 부분이 실제로 미분방정식으로 구현되었는지 표시
   // ============================================================
-  subgraph cluster_states {
-    label="⑪ QSP State Variables — v2 mrgsolve ODE system (23 compartments)\n(모델이 실제로 적분하는 상태변수)";
-    style=filled; color="#223355"; fillcolor="#eef2f8"; fontsize=11; fontcolor="#112244";
+  subgraph cluster_v2 {
+    label="⑪ Implemented in the v2 mrgsolve model (28 ODEs)\n(실제 구현된 상태변수)";
+    style=filled; color="#006699"; fillcolor="#eef9ff"; fontsize=11; fontcolor="#004466";
 
-    // --- drug amounts -------------------------------------------------
-    st_CIPgut [label="CIP_gut\nciprofloxacin, gut (mg)", fillcolor="#cfe2f3"];
-    st_CIPcen [label="CIP_cen\ncentral (mg)", fillcolor="#bcd8ef"];
-    st_CIPper [label="CIP_per\nperipheral (mg)", fillcolor="#bcd8ef"];
-    st_TMPgut [label="TMP_gut\ntrimethoprim, gut (mg)", fillcolor="#cfe2f3"];
-    st_TMPcen [label="TMP_cen\ncentral (mg)", fillcolor="#bcd8ef"];
-    st_NITgut [label="NIT_gut\nnitrofurantoin, gut (mg)", fillcolor="#cfe2f3"];
-    st_NITcen [label="NIT_cen\ncentral (mg)", fillcolor="#bcd8ef"];
-    st_NITur  [label="NIT_ur\nbladder urine (mg)", fillcolor="#a9cdeb"];
-
-    // --- exposure accumulators ----------------------------------------
-    st_AUCc   [label="AUC_cip\ncumulative free AUC", fillcolor="#d9ead3"];
-    st_AUCt   [label="AUC_tmp\ncumulative free AUC", fillcolor="#d9ead3"];
-    st_TAM    [label="TAM_tmp\ncumulative T>MIC (h)", fillcolor="#d9ead3"];
-
-    // --- bacteriology (natural-log densities) --------------------------
-    st_LNBp   [label="LNBp\nrenal planktonic\n(ln CFU/g)", fillcolor="#ea9999", fontcolor="#330000", shape=diamond];
-    st_LNBr   [label="LNBr\ntolerant reservoir\n(intracellular / biofilm)", fillcolor="#d5a6bd", shape=diamond];
-    st_LNBu   [label="LNBu\nbladder urine\n(ln CFU/mL)", fillcolor="#f4b9a0", shape=diamond];
-
-    // --- immunity ------------------------------------------------------
-    st_NEU    [label="NEU\nneutrophil infiltrate\n(1 = resting)", fillcolor="#ffe599"];
-    st_MAC    [label="MAC\nmacrophage pool", fillcolor="#ffd966"];
-    st_IL6    [label="IL6\ncirculating IL-6", fillcolor="#f9cb9c"];
-    st_TOL    [label="TOL\ninnate tolerance (0–1)\n→ asymptomatic bacteriuria", fillcolor="#b6d7a8"];
-
-    // --- fibrosis ------------------------------------------------------
-    st_TGFB   [label="TGFB\nTGF-β1", fillcolor="#c9a0dc"];
-    st_COL    [label="COL\ninterstitial collagen", fillcolor="#b4a7d6"];
-    st_SCAR   [label="SCAR\nirreversibly scarred\nparenchymal fraction", fillcolor="#8e7cc3", fontcolor=white, shape=diamond];
-
-    // --- organ level ---------------------------------------------------
-    st_GFR    [label="GFR\n= GFR0·(1−SCAR)·(1+h·SCAR)\n− acute IL-6 dip", fillcolor="#6fa8dc", fontcolor=white, shape=diamond];
-    st_SBP    [label="SBP\nsystolic BP\n(RAAS, scar-driven)", fillcolor="#9fc5e8", shape=diamond];
+    v2_pk   [label="PK (9)\nCGUT CCEN CPER CURI\nTGUT TCEN TURI\nNGUT NURI", fillcolor="#cfe9f7", shape=note];
+    v2_inf  [label="Infection (3)\nBB bladder log10 CFU/mL\nBK kidney log10 CFU/g\nBIO intracellular reservoir", fillcolor="#cfe9f7", shape=note];
+    v2_host [label="Host (6)\nNEU MAC IL6 CRP\nRES resistant fraction\nIMM adaptive immunity", fillcolor="#cfe9f7", shape=note];
+    v2_fib  [label="Fibrosis (4)\nTGFB MYO COL\nSCAR (irreversible)", fillcolor="#cfe9f7", shape=note];
+    v2_kid  [label="Kidney (4)\nFM nephron mass\nUPR proteinuria\nMAP, CUMAKI", fillcolor="#cfe9f7", shape=note];
+    v2_risk [label="Risk (2)\nSURV recurrence-free\nCUMEP expected episodes", fillcolor="#cfe9f7", shape=note];
+    v2_note [label="Everything else on this map is\nmechanistic context, not a state:\nit is lumped into the parameters\nof these equations.", fillcolor="#f4fbff", shape=box];
   }
 
-  // ---------- PK flows (mass-balanced amounts) ----------
-  st_CIPgut -> st_CIPcen [label="ka"];
-  st_CIPcen -> st_CIPper [label="Q/Vc", dir=both];
-  st_CIPcen -> st_AUCc   [label="fu·C", style=dashed];
-  st_TMPgut -> st_TMPcen [label="ka"];
-  st_TMPcen -> st_AUCt   [label="fu·C", style=dashed];
-  st_TMPcen -> st_TAM    [label="1 if fu·C > MIC", style=dashed];
-  st_NITgut -> st_NITcen [label="ka"];
-  st_NITcen -> st_NITur  [label="FE·CL/Vc"];
-  st_NITur  -> NitU      [label="÷ urine volume", style=dashed];
-
-  // ---------- drug -> kill ----------
-  st_CIPcen -> Kill_Rate [label="Kp·fu·C → Emax", color=blue];
-  st_TMPcen -> Kill_Rate [label="Kp·fu·C → Emax", color=blue];
-  st_CIPcen -> Kill_Ur   [label="renal excretion", color=blue];
-  st_TMPcen -> Kill_Ur   [label="renal excretion", color=blue];
-  Kill_Rate -> Kill_Res  [label="× φ (drug-specific\nintracellular penetration)"];
-  st_AUCc   -> fAUC_MIC  [label="÷ MIC ÷ days"];
-
-  // ---------- bacterial compartment exchange ----------
-  st_LNBu -> st_LNBp [label="vesicoureteric reflux\n(∝ VUR grade, saturating)", color="#cc0000", style=bold, penwidth=2];
-  st_LNBp -> st_LNBu [label="shedding"];
-  st_LNBp -> st_LNBr [label="invasion / IBC formation"];
-  st_LNBr -> st_LNBp [label="dispersal → RELAPSE\nafter a short course", color="#cc0000", style=bold];
-  VUR_Grade -> st_LNBu [label="reflux volume", style=dashed];
-
-  Kill_Rate -> st_LNBp [label="−", color=blue, style=bold, arrowhead=tee];
-  Kill_Res  -> st_LNBr [label="−", color=blue, arrowhead=tee];
-  Kill_Ur   -> st_LNBu [label="−", color=blue, style=bold, arrowhead=tee];
-
-  // ---------- bacteria -> immunity ----------
-  st_LNBp -> st_NEU [label="drive × (1 − tolerance)"];
-  st_LNBp -> st_MAC [label="drive"];
-  st_LNBp -> st_IL6 [label="drive × (1 − tolerance)"];
-  st_LNBp -> st_TOL [label="sustained load\n→ tolerance"];
-  st_TOL  -> st_NEU [label="suppresses acute\nrecruitment", color="#007700", arrowhead=tee];
-  st_TOL  -> st_IL6 [label="suppresses", color="#007700", arrowhead=tee];
-  st_NEU  -> st_MAC;
-  st_NEU  -> st_IL6;
-
-  // ---------- immunity -> bacterial clearance ----------
-  st_NEU -> st_LNBp [label="immune kill (saturating)", color="#007700", arrowhead=tee];
-  st_MAC -> st_LNBp [label="immune kill", color="#007700", arrowhead=tee];
-
-  // ---------- fibrosis ----------
-  st_MAC  -> st_TGFB [label="M2 / profibrotic"];
-  st_IL6  -> st_TGFB;
-  st_TGFB -> st_COL  [label="collagen synthesis"];
-  st_COL  -> st_SCAR [label="chronic fibrosis\n(slow, smouldering infection)"];
-  st_NEU  -> st_SCAR [label="ACUTE neutrophil-mediated\noxidative injury ∝ (NEU − θ)²\n→ the DMSA scar", color="#aa0000", style=bold, penwidth=2];
-
-  // ---------- organ level ----------
-  st_SCAR -> st_GFR [label="nephron loss", color=red, style=bold, penwidth=2];
-  st_SCAR -> st_SBP [label="RAAS activation", color=red];
-  st_IL6  -> st_GFR [label="reversible acute dip", style=dashed, color=red];
-  st_SBP  -> st_SCAR [label="hypertension accelerates\nscarring (feedback)", color="#aa0000", style=dashed];
-
-  // ---------- links back to the mechanistic layer ----------
-  BacterialLoad -> st_LNBp [label="= state variable", style=dotted, color="#555555"];
-  Scar          -> st_SCAR [label="= state variable", style=dotted, color="#555555"];
-  GFR           -> st_GFR  [label="= state variable", style=dotted, color="#555555"];
-  Biofilm       -> st_LNBr [label="= state variable", style=dotted, color="#555555"];
-  Neutro        -> st_NEU  [label="= state variable", style=dotted, color="#555555"];
-  TGFb1         -> st_TGFB [label="= state variable", style=dotted, color="#555555"];
+  v2_pk   -> Kill_Rate     [style=dotted, color="#006699", arrowhead=none];
+  v2_inf  -> BacterialLoad [style=dotted, color="#006699", arrowhead=none];
+  v2_host -> Neutro        [style=dotted, color="#006699", arrowhead=none];
+  v2_fib  -> Scar          [style=dotted, color="#006699", arrowhead=none];
+  v2_kid  -> GFR           [style=dotted, color="#006699", arrowhead=none];
+  v2_risk -> VUR_Grade     [style=dotted, color="#006699", arrowhead=none];
 }
