@@ -1,115 +1,156 @@
-# 만성 신우신염 (Chronic Pyelonephritis) — QSP Model
+# 만성 신우신염 · 역류성 신병증 — QSP 모델
 
-> **분류**: 만성질환 / 신장-요로계  
-> **날짜**: 2026-06-20  
-> **약어**: CPN
+**Chronic Pyelonephritis / Reflux Nephropathy**
+*Quantitative Systems Pharmacology model · uropathogenic* E. coli *중심*
 
----
+| 산출물 | 파일 | 규모 |
+|---|---|---|
+| 기계론적 지도 | [`cpn_qsp_model.dot`](cpn_qsp_model.dot) · [SVG](cpn_qsp_model.svg) · [PNG](cpn_qsp_model.png) | **182 노드 · 11 서브그래프 · 271 엣지** (v2 재렌더) |
+| 모델 코드 | [`cpn_model_code.R`](cpn_model_code.R) | **23 ODE 구획** · 분석 스크립트와 Shiny 앱이 공유 |
+| 분석 스크립트 | [`cpn_mrgsolve_model.R`](cpn_mrgsolve_model.R) | **9 시나리오 · 11 구조/보정 검사 · 가상환자 400명** |
+| Shiny 앱 | [`cpn_shiny_app.R`](cpn_shiny_app.R) | **7 탭** |
+| 참고문헌 | [`cpn_references.md`](cpn_references.md) | **60편 (2026-12-15 검증 60/60)** |
 
-## 개요 (Overview)
-
-만성 신우신염은 **반복적인 상부 요로 세균 감염** 또는 **방광요관역류(VUR)**로 인해 신장 실질 및 신배(renal calyx)에 영구적인 반흔(scar)이 형성되는 만성 신장 질환입니다. 최종적으로 만성 신부전(CKD)으로 진행할 수 있습니다.
-
-| 항목 | 내용 |
-|------|------|
-| 주요 원인균 | *E. coli* (UPEC, 75%), *Klebsiella*, *Proteus*, *Pseudomonas* |
-| 발병 기전 | VUR → 세균 역류 → TLR4/NFκB 활성화 → 염증 → TGF-β1 → 섬유화 → 신장 반흔 |
-| 주요 위험인자 | VUR, 당뇨병, 면역억제, 임신, 요로폐색, 신경인성방광 |
-| 임상 양상 | 고열, 옆구리 통증, 농뇨/혈뇨, 만성 고혈압, 단백뇨, GFR 저하 |
-| 재발률 | 5년 재발 ~50%(위험인자 있는 경우) |
+> 이 문서의 모든 수치는 **이 저장소의 R 모델을 mrgsolve로 실제 실행해 얻은 값**입니다.
+> 재현: `Rscript cpn_mrgsolve_model.R`
 
 ---
 
-## 주요 병태생리 경로 (Key Pathophysiological Pathways)
+## 1. 이 모델이 답하려는 질문
 
-| 경로 | 핵심 분자 | 임상 결과 |
-|------|----------|----------|
-| UPEC 부착 & 침입 | Type I Fimbriae(FimH), P-Fimbriae(PapG), α-Hemolysin | 신우 집락화 → 신실질 침입 |
-| VUR 매개 역류 | Grade I–V VUR, 복합 유두 | 신내 역류 → 반복 감염 |
-| TLR4/NFκB 활성화 | LPS → TLR4 → MyD88 → IKK → NFκB | IL-1β, IL-6, IL-8, TNF-α 과다 생성 |
-| NLRP3 인플라마좀 | HlyA → K⁺ efflux → NLRP3 → Caspase-1 → IL-1β, Pyroptosis | 세뇨관 상피 괴사 |
-| 보체 활성화 | LPS → C3 → C5a, MAC | 세포 용해, 호중구 동원 |
-| EMT & TGF-β1 섬유화 | TGF-β1 → EMT → 근섬유모세포 → Collagen I/III | 신장 간질 섬유화, DMSA 흡수 감소 |
-| 레닌-안지오텐신 | Scar → RAAS 활성화 → Ang II → TGF-β1 | 이차성 고혈압, GFR 저하 |
+만성 신우신염에서 임상적으로 갈리는 지점은 세 가지입니다.
 
----
+1. **치료 기간은 왜 항생제마다 다른가?** Ciprofloxacin은 7일이면 충분한데
+   (Sandberg 2012) TMP-SMX는 14일이 필요합니다 (Talan 2000).
+2. **Nitrofurantoin은 왜 예방에는 쓰고 치료에는 못 쓰는가?**
+3. **왜 예방요법은 재발을 줄이면서도 신장 반흔은 줄이지 못하는가?** (RIVUR 2014)
 
-## 항생제 PK/PD 파라미터
+세 질문의 답은 모두 **세균이 한 구획에 살지 않는다**는 사실에서 나옵니다.
+모델은 세균을 세 구획으로 나눕니다.
 
-| 항생제 | 용법 | 생체이용률 | t₁/₂ | PK/PD 지표 | 임상 목표 |
-|-------|------|----------|------|------------|----------|
-| Ciprofloxacin | 500 mg PO BID | 70% | ~4 h | fAUC/MIC | > 125 |
-| TMP-SMX | 160/800 mg PO BID | 95% / 85% | ~10 h | T>MIC | > 40% |
-| Nitrofurantoin (예방) | 100 mg PO QD | 75% | 0.3–1 h | 요중 Cmax/MIC | > 4× |
-| Fosfomycin | 3 g PO 단회 | ~40%(요중) | 4–8 h | Cmax/MIC (요중) | > 8× |
-| Gentamicin (중증) | 5 mg/kg IV QD | — (IV) | ~2 h | Cmax/MIC | > 10 |
+| 구획 | 상태변수 | 의미 | 약이 닿는가 |
+|---|---|---|---|
+| 신실질 부유균 | `LNBp` | 급성 신우신염의 주 병소 | Cipro / TMP 모두 도달 |
+| 내성 저장소 | `LNBr` | 세포내 세균 집락(IBC) · 바이오필름 | **부분적으로만** (약물별 φ) |
+| 방광 요중균 | `LNBu` | 세균뇨. VUR로 신장에 역류 | Nitrofurantoin은 **여기만** |
 
----
+여기서 세 답이 바로 나옵니다.
 
-## 모델 파일 목록
-
-| 파일 | 설명 |
-|------|------|
-| [`cpn_qsp_model.dot`](cpn_qsp_model.dot) | Graphviz 기계론적 지도 소스 (10 클러스터, 140+ 노드) |
-| [`cpn_qsp_model.svg`](cpn_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [`cpn_qsp_model.png`](cpn_qsp_model.png) | PNG 래스터 이미지 (150 dpi) |
-| [`cpn_mrgsolve_model.R`](cpn_mrgsolve_model.R) | mrgsolve ODE 모델 (18 구획, 7 시나리오) |
-| [`cpn_shiny_app.R`](cpn_shiny_app.R) | Shiny 대시보드 (7탭: 환자/PK/세균/신기능/시나리오/바이오마커/참고문헌) |
-| [`cpn_references.md`](cpn_references.md) | 참고문헌 38편 (PubMed 링크 포함) |
+- Ciprofloxacin은 세포내로 농축되므로(φ=0.11) 7일이면 저장소까지 멸균됩니다.
+  TMP는 세포내 침투가 약해(φ=0.048) 14일이 필요합니다.
+- Nitrofurantoin은 신실질 농도가 혈중의 5 %에 불과해 신우신염을 치료하지
+  못하지만, 요중 농도는 MIC의 2.5–15배라 **역류할 세균뇨 자체를 없앱니다.**
+- 반흔은 급성 발열 발작의 **호중구 산화 손상**에서 생깁니다. 예방요법은 이후의
+  발작을 막지만, 반흔의 대부분은 이미 **첫 발작에서** 생겨 있습니다.
 
 ---
 
-## mrgsolve ODE 구획 구조 (18 compartments)
+## 2. 실행 결과 — 시나리오 비교 (2년)
 
-```
-PK  : Cipro_gut → Cipro_C ↔ Cipro_P → [renal conc.]
-      TMP_gut   → TMP_C
-      NIT_gut   → NIT_urine
+| 시나리오 | 신실질 d14 | d30 | 완치(d30) | 감염 일수 | 반흔 2년 | GFR | SBP |
+|---|---|---|---|---|---|---|---|
+| S1 무치료 | 4.83 | 5.00 | 아니오 | 702 | 7.79 % | 83.9 | 121.5 |
+| S2 Cipro 7일 | −3.44 | −4.70 | **예** | 0 | 0.51 % | 99.8 | 118.2 |
+| S3 Cipro 14일 | −3.44 | −4.70 | **예** | 0 | 0.51 % | 99.8 | 118.2 |
+| S4 TMP-SMX 14일 (감수성) | −2.75 | −4.36 | **예** | 0 | 0.58 % | 99.7 | 118.3 |
+| S5 TMP-SMX 14일 (MIC×16) | 3.70 | 4.68 | 아니오 | 652 | 5.07 % | 85.6 | 120.3 |
+| S6 Cipro 14일, 4일 지연 | −2.54 | −4.58 | **예** | 1 | 2.66 % | 98.8 | 119.2 |
+| S7 Nitrofurantoin 14일 (치료) | 4.52 | 4.75 | 아니오 | 658 | 6.00 % | 85.2 | 120.7 |
+| S8 Cipro 14일 + 60일마다 재노출 | −3.44 | −4.70 | 예 | 635 | 6.41 % | 84.7 | 120.9 |
+| S9 S8 + Nitrofurantoin 예방 | −3.43 | −4.70 | **예** | **0** | 0.51 % | 99.8 | 118.2 |
 
-Disease :
-  Bacteria   (log₁₀ CFU/g)       — 세균 부하 (성장/사멸/면역)
-  Biofilm    (0–1)                — 생물막 분율
-  Neutrophil (normalised)        — 호중구 (급성 염증)
-  Macrophage (normalised)        — 대식세포 (만성 염증)
-  IL6        (normalised)        — 사이토카인 (급성기)
-  TGFb1      (normalised)        — 섬유화 구동인자
-  Collagen   (normalised)        — 간질 콜라겐
-  RenalScar  (0–1)               — 신장 반흔 (비가역)
-  GFR        (mL/min/1.73m²)     — 신사구체 여과율
-```
+*(세균 부하는 log₁₀ CFU/g. 음수는 멸균 상태를 뜻합니다.)*
 
----
-
-## 치료 시나리오 (7가지)
-
-| # | 시나리오 | 결과 요약 |
-|---|---------|----------|
-| S1 | 미치료 (No Antibiotics) | 세균 부하 지속 → 빠른 GFR 저하, 반흔 형성 |
-| S2 | Ciprofloxacin 500 mg BID × 14일 | 7–10일 내 세균 청소, GFR 보존 |
-| S3 | TMP-SMX 160/800 mg BID × 14일 | 감수성 균주에서 S2와 유사한 효과 |
-| S4 | Ciprofloxacin 500 mg BID × 7일 | 14일 대비 효과 약간 감소, 내성 선택압 낮음 |
-| S5 | Nitrofurantoin 100 mg QD × 6개월 예방 | 재발률 60% 감소, GFR 보존 효과 |
-| S6 | Cipro 14일 → Nitrofurantoin 6개월 | 가장 우수한 GFR 보존 및 반흔 억제 |
-| S7 | TMP-SMX + 내성균 (MIC × 4) | 치료 실패 시뮬레이션 → 세균 지속, 빠른 섬유화 |
+![시나리오](cpn_scenarios.png)
 
 ---
 
-## 기계론적 지도 미리보기
+## 3. 약동학 검증 (정상상태)
 
-[![CPN QSP Mechanistic Map](cpn_qsp_model.png)](cpn_qsp_model.svg)
-
-*클릭하면 확대 가능한 SVG로 이동합니다.*
+| 약물 | 지표 | 모델 | 문헌 |
+|---|---|---|---|
+| Ciprofloxacin 500 mg BID | 혈중 Cmax | 2.47 mg/L | 2.4–2.9 (Bergan 1987) |
+| | 혈중 Cmin | 0.32 mg/L | 0.1–0.4 |
+| | 요중 (평균) | 249 mg/L | 100–400 |
+| | 치료 중 fAUC24/MIC | 544 | 목표 > 125 (Craig 1998) |
+| Trimethoprim 160 mg BID | 혈중 Cmax | 1.98 mg/L | 1.5–2.0 |
+| | %T>MIC | 97.7 % | — |
+| Nitrofurantoin 100 mg QD | 혈중 Cmax | 0.76 mg/L | < 1 (Huttner 2019) |
+| | 요중 Cmax | 80 mg/L | 50–250 |
 
 ---
 
-## Shiny 앱 탭 구성 (7탭)
+## 4. 구조·보정 검사 (11/11 통과)
 
-| 탭 | 내용 |
-|----|------|
-| ① 환자 프로파일 | GFR, VUR 등급, 동반질환, 항생제 선택 |
-| ② PK 모니터링 | Cipro/TMP/NIT 혈중 농도, fAUC/MIC |
-| ③ 세균 동태 | log₁₀ CFU, 생물막, Kill Rate, 면역세포 |
-| ④ 신기능 (GFR) | GFR 추이, 크레아티닌, 반흔, CKD 단계 전환 |
-| ⑤ 시나리오 비교 | 5가지 항생제 전략 동시 비교 |
-| ⑥ 바이오마커 | IL-6, TGF-β1, 콜라겐, 요로패혈증 위험 |
-| ⑦ 참고문헌 | 섹션별 분류 PubMed 링크 |
+`Rscript cpn_mrgsolve_model.R` 가 매번 자동으로 돌리는 검사입니다.
+
+| # | 검사 | 결과 |
+|---|---|---|
+| 1 | 멸균·미감염 신장이 5년간 **정확한 고정점** | PASS (GFR 100.0000, 반흔 0.000000 %) |
+| 2 | Ciprofloxacin 질량보존 (CL=0) | PASS (500 mg 중 오차 7×10⁻¹² mg) |
+| 3 | 무치료 감염이 **자연 치유되지 않음** | PASS (1년 후 5.18 log₁₀ CFU/g) |
+| 4 | Cipro 7일 ≡ 14일 (Sandberg 2012) | PASS |
+| 5 | TMP-SMX는 14일 필요, 7일은 재발 (Talan 2000) | PASS |
+| 6 | TMP-SMX가 내성균에 실패 (Talan 2000) | PASS |
+| 7 | Nitrofurantoin이 신우신염 치료에 실패 | PASS |
+| 8 | Nitrofurantoin 예방이 재발을 막음 | PASS (0일 vs 635일) |
+| 9 | 치료 지연이 반흔을 늘림 (Coulthard 2014) | PASS (2.66 % vs 0.51 %) |
+| 10 | 조기치료 시 국소 반흔만 남고 GFR 회복 | PASS |
+| 11 | 무치료 역류성 신병증이 **수년에 걸쳐** 진행 | PASS (GFR 85 → 81, SBP 124 at 5 y) |
+
+### 가상환자 400명 (Ciprofloxacin 500 mg BID × 14일)
+
+15 %가 fluoroquinolone 내성균, VUR 등급은 분포 표집.
+
+| 지표 | 모델 | 문헌 |
+|---|---|---|
+| 90일 세균학적 완치 | 90.0 % | 임상시험 96–97 % |
+| └ 감수성균 | 99.7 % | — |
+| └ 내성균 | 38.1 % | Talan 2000: 내성 시 ~50 % |
+| 반흔 > 1 % 인 비율 | 18.8 % | Shaikh 2014: 소아 15 %가 반흔 형성 |
+| 반흔 중앙값 | 0.54 % (IQR 0.37–0.85) | — |
+
+---
+
+## 5. 보정이 맞지 않는 부분 (기록)
+
+모델을 문헌에 억지로 맞추지 않고 그대로 둔 항목입니다.
+
+1. **RIVUR의 음성 결과를 재현하지 못합니다.** RIVUR(2014)는 예방요법이 재발을
+   약 50 % 줄였지만 **신장 반흔은 유의하게 줄이지 못했습니다**(11.9 % vs 10.2 %).
+   모델에서는 예방요법이 재발을 완전히 차단하고(S9: 감염 0일) 반흔도 함께
+   줄입니다(6.41 % → 0.51 %). 모델의 예방요법은 결정론적이고 복약순응도·돌파
+   내성균이 없기 때문입니다.
+2. **완치율이 임상시험보다 약간 높습니다** (감수성균 99.7 % vs 96–97 %). 모델에는
+   해부학적 폐색, 농양, 복약 중단이 없습니다.
+3. **급성 GFR 저하가 다소 큽니다** (발병 3일째 약 77 mL/min). 실제 급성
+   신우신염의 일과성 GFR 저하 폭은 환자에 따라 훨씬 다양합니다.
+4. **단일 균주 모델입니다.** 혼합 감염, 치료 중 내성 획득, *Proteus*의 요석 형성
+   같은 기전은 지도에는 있으나 ODE에는 없습니다.
+5. **소아/성인 구분이 없습니다.** VUR과 반흔 문헌은 대부분 소아 자료인데,
+   PK는 성인 파라미터입니다.
+
+---
+
+## 6. 2026-12-15 검증 요약 (v1 → v2)
+
+v1(2026-06-20)은 **한 번도 컴파일된 적이 없었고**, 수동으로 고쳐 돌려보니
+결과가 임상적으로 의미가 없었습니다. 전체 기록은 저장소 루트의
+[`validation.md`](../validation.md)에 있습니다. 핵심만 적으면:
+
+- `$CAPTURE`에 구획 12개가 들어 있어 모델이 생성되지 않았습니다.
+- 고쳐서 돌리자 **무치료 감염이 24시간 만에 10⁶ → 10⁰·⁹ CFU/g로 자연 치유**되어
+  7개 시나리오가 전부 같은 곡선이 되었습니다.
+- **세균을 0으로 두고 시작한 멸균 신장이 스스로 감염을 만들어냈고**, 1년 뒤
+  실질의 **90 %가 반흔**이 되었습니다 (감염 없이).
+- GFR 식이 `GFR0 − 5 × 반흔`이어서 **실질이 완전히 반흔화되어도 GFR은 4.5만
+  떨어졌습니다.** CKD 단계는 영원히 1단계였습니다.
+- Ciprofloxacin PK의 중심구획은 농도, 말초구획은 양으로 쓰여 있고 되돌아오는
+  흐름을 `Vp`로 나누어 **질량이 보존되지 않았습니다.**
+- "fAUC/MIC"로 이름 붙은 양은 실제로는 **순간 유리농도/MIC** 비였는데, 125라는
+  AUC 목표치와 비교하고 있었습니다.
+- Nitrofurantoin이 **신실질 세균을 직접 죽이도록** 되어 있었습니다.
+- 참고문헌 38편 중 **33편의 PMID가 틀렸습니다.**
+- Shiny 앱은 방정식 사본을 따로 들고 있었고 그 사본도 파싱되지 않았습니다.
+
+v2는 23 ODE로 다시 세웠고, 위 11개 검사를 모두 통과합니다.

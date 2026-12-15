@@ -1,495 +1,291 @@
 ###############################################################################
-# Chronic Pyelonephritis (CPN) — QSP mrgsolve Model
-# 만성 신우신염 정량적 시스템 약리학 모델
+# Chronic Pyelonephritis / Reflux Nephropathy (CPN) — QSP analysis script (v2)
+# 만성 신우신염 · 역류성 신병증 QSP 분석 스크립트
 #
-# Compartments (18 ODEs):
-#   PK  : Cipro_gut, Cipro_C, Cipro_P, TMP_gut, TMP_C, NIT_gut, NIT_urine
-#   Disease : Bacteria, Biofilm, Neutrophil, Macrophage, IL6, TGFb1,
-#             Collagen, RenalScar, GFR
-#   (+ Creatinine from TABLE)
+# The equations live in `cpn_model_code.R`, which this script and the Shiny app
+# both source, so there is exactly one copy of the model in the repository.
 #
-# Key references:
-#   - Rybak MJ (2006) Pharmacodynamics: Relation to Antimicrobial Resistance
-#     Am J Infect Control 34(5 Suppl):S38–45
-#   - Craig WA (1998) Pharmacokinetic/pharmacodynamic parameters – Clin Infect Dis
-#   - Roberts KB (2011) UTI clinical practice guideline – Pediatrics 128:595
-#   - Eddy AA (2014) Progression in CKD: the road less traveled – Am J Physiol
-#   - Weiss R (2014) VUR and renal scarring – Pediatr Nephrol
+# Run from this directory:   Rscript cpn_mrgsolve_model.R
+# Prints the scenario table, the PK checks and the calibration checks, and
+# writes cpn_scenarios.png when ggplot2 is available.
+#
+# v2 rebuild, 2026-12-15 validation.  See validation.md for what v1 got wrong.
 ###############################################################################
 
-library(mrgsolve)
-library(tidyverse)
-library(ggplot2)
-
-# --------------------------------------------------------------------------- #
-# MODEL CODE
-# --------------------------------------------------------------------------- #
-cpn_code <- '
-$PARAM
-// -------- Ciprofloxacin PK (500 mg PO BID) --------------------------------
-ka_cipro    = 1.50,   // absorption rate constant (h-1)  Craig 1998
-F_cipro     = 0.70,   // oral bioavailability
-Vc_cipro    = 140,    // central volume (L)  Vd=3-4 L/kg × 40 kg
-Vp_cipro    = 100,    // peripheral volume (L)
-k12_cipro   = 0.12,   // central→periph (h-1)
-k21_cipro   = 0.08,   // periph→central (h-1)
-CL_cipro    = 25,     // total clearance (L/h)  t1/2≈4h
-fu_cipro    = 0.65,   // unbound fraction in plasma/renal tissue
-
-// -------- TMP-SMX PK (160/800 mg PO BID) -----------------------------------
-ka_tmp      = 0.80,   // h-1
-F_tmp       = 0.95,   // bioavailability
-Vc_tmp      = 85,     // L  (Vd≈1.6 L/kg)
-CL_tmp      = 3.50,   // L/h  (t1/2≈10h)
-ka_smx      = 0.80,
-F_smx       = 0.85,
-Vc_smx      = 20,     // L  (Vd≈0.2 L/kg)
-CL_smx      = 1.50,   // L/h  (t1/2≈10h)
-dose_tmp    = 160,    // mg
-dose_smx    = 800,    // mg
-
-// -------- Nitrofurantoin PK (100 mg PO QD, prophylaxis) --------------------
-ka_nit      = 2.00,   // h-1  rapid absorption
-F_nit       = 0.75,   // bioavailability
-ke_nit      = 0.40,   // urinary elimination (h-1)
-fuUr_nit    = 0.40,   // fraction excreted unchanged in urine
-dose_nit    = 100,    // mg
-
-// -------- PD: Ciprofloxacin (AUC/MIC-driven kill) --------------------------
-MIC_cipro   = 0.25,   // μg/mL (susceptible EUCAST breakpoint for E. coli)
-Emax_cipro  = 3.50,   // max kill (log10 CFU per h)
-EC50_cipro  = 2.00,   // fAUC/MIC at 50% Emax  (target > 125)
-Hill_cipro  = 1.50,   // Hill slope
-
-// -------- PD: TMP-SMX (T>MIC-dependent) ------------------------------------
-MIC_tmp     = 2.00,   // mg/L  TMP component  (susceptible EUCAST ≤2)
-Emax_tmp    = 2.50,   // max kill (log10 CFU/h)
-EC50_tmp    = 1.50,   // T>MIC (mg/L) for 50% effect
-Hill_tmp    = 2.00,
-
-// -------- PD: Nitrofurantoin (urinary Cmax-dependent) ----------------------
-MIC_nit     = 32,     // μg/mL urinary (susceptible ≤32)
-Emax_nit    = 2.00,   // max kill (log10 CFU/h)
-EC50_nit    = 64,     // μg/mL urinary
-Hill_nit    = 2.00,
-
-// -------- Bacterial dynamics -----------------------------------------------
-kgrow       = 0.15,   // intrinsic growth rate (h-1)  ~doubling time 4.6h
-Bmax        = 9.00,   // carrying capacity (log10 CFU/g)
-kdeath      = 0.02,   // spontaneous death rate (h-1)
-kbiofilm    = 0.04,   // biofilm formation (/h)
-kdisbio     = 0.01,   // biofilm dispersion (/h)
-phi_biofilm = 0.30,   // fraction of biofilm kill vs. planktonic
-krecurr     = 0.0005, // spontaneous re-seeding rate (h-1)  reinfection
-Resist_F    = 1.00,   // resistance factor (1=susceptible, >1=resistant)
-
-// -------- Inflammation dynamics --------------------------------------------
-kNin        = 2.00,   // max neutrophil inflow stimulus
-kNout       = 0.30,   // neutrophil efflux (h-1)
-kMin        = 0.50,   // max macrophage inflow
-kMout       = 0.05,   // macrophage efflux (h-1)
-kIL6        = 0.80,   // IL-6 production coefficient
-kIL6_deg    = 0.20,   // IL-6 degradation (h-1)
-kTGFb1      = 0.30,   // TGF-β1 production (h-1 per macrophage unit)
-kTGFb1_deg  = 0.10,   // TGF-β1 degradation (h-1)
-neutKill    = 0.50,   // neutrophil bacterial kill contribution (log10/h per unit)
-macKill     = 0.30,   // macrophage bacterial kill (log10/h per unit)
-
-// -------- Fibrosis dynamics ------------------------------------------------
-kCol        = 0.001,  // collagen synthesis coefficient
-kCol_deg    = 0.0002, // collagen degradation (h-1)
-kScar       = 0.0005, // scar formation from collagen (h-1)
-ScarMax     = 0.90,   // maximum scar fraction
-ColMax      = 5.00,   // max normalized collagen
-
-// -------- GFR dynamics -----------------------------------------------------
-GFR0        = 100,    // baseline GFR (mL/min/1.73m²)  patient-specific
-kGFR_scar   = 5.00,   // GFR lost per unit scar (mL/min)
-kGFR_inf    = 0.10,   // GFR reduction from active inflammation
-kGFR_return = 0.01,   // rate of GFR recovery when scar stops growing (h-1)
-GFR_floor   = 5.00,   // ESKD threshold
-
-// -------- Simulation flags (treatment on=1 / off=0) ------------------------
-use_cipro   = 0,
-use_tmp     = 0,
-use_nit     = 0
-
-$INIT
-Cipro_gut  = 0,
-Cipro_C    = 0,
-Cipro_P    = 0,
-TMP_gut    = 0,
-TMP_C      = 0,
-NIT_gut    = 0,
-NIT_urine  = 0,
-Bacteria   = 6,    // log10 CFU/g (acute pyelonephritis baseline ~10^6)
-Biofilm    = 0.10,
-Neutrophil = 1,    // normalised (1 = resting)
-Macrophage = 1,
-IL6        = 1,    // normalised (1 = baseline ~1 pg/mL)
-TGFb1      = 1,    // normalised
-Collagen   = 1,    // normalised (1 = normal ECM)
-RenalScar  = 0,    // 0 = no scar, 1 = fully scarred
-GFR        = 100   // mL/min/1.73m²
-
-$OMEGA @name PK_IIV @block
-0.04 0.02 0.09  // CL_cipro, Vc_cipro covariance
-
-$OMEGA @name PD_IIV
-0.0625  // MIC_cipro log-normal η
-0.16    // GFR0 IIV
-
-$SIGMA
-0.04  // proportional residual (PK)
-0.01  // additive residual (disease markers)
-
-$ODE
-// =========================================================
-// I.  CIPROFLOXACIN PK  (2-compartment oral)
-// =========================================================
-dxdt_Cipro_gut = -ka_cipro * Cipro_gut;
-double Cp_cipro = Cipro_C;                        // concentration (μg/mL) = amount/Vc
-dxdt_Cipro_C   =  ka_cipro * Cipro_gut / Vc_cipro
-                 - (CL_cipro / Vc_cipro + k12_cipro) * Cipro_C
-                 + k21_cipro * (Cipro_P / Vp_cipro);
-dxdt_Cipro_P   =  k12_cipro * Vc_cipro * Cipro_C
-                 - k21_cipro * Cipro_P;
-double CiproFree = fu_cipro * Cp_cipro;            // free renal concentration
-
-// =========================================================
-// II. TMP-SMX PK  (1-compartment oral, independent fitting)
-// =========================================================
-dxdt_TMP_gut = -ka_tmp * TMP_gut;
-dxdt_TMP_C   =  ka_tmp * TMP_gut / Vc_tmp  - (CL_tmp / Vc_tmp) * TMP_C;
-
-// SMX: 1-compartment
-double SMX_C_est = 0.0;  // placeholder (no ODE state for SMX; TMP drives PD)
-
-// =========================================================
-// III. NITROFURANTOIN PK  (urinary compartment model)
-// =========================================================
-dxdt_NIT_gut   = -ka_nit * NIT_gut;
-dxdt_NIT_urine =  ka_nit * NIT_gut * fuUr_nit - ke_nit * NIT_urine;
-
-// =========================================================
-// IV.  PHARMACODYNAMIC KILL RATES
-// =========================================================
-// -- Ciprofloxacin: AUC/MIC index (time-averaged AUC ≈ Cp at SS) -------------
-double MIC_c_eff = MIC_cipro * Resist_F;
-double fAUC_MIC  = (CiproFree > 0) ? (CiproFree / MIC_c_eff) : 0.0;
-double Kill_cip  = (use_cipro > 0.5) ?
-    Emax_cipro * pow(fAUC_MIC, Hill_cipro) /
-    (pow(EC50_cipro, Hill_cipro) + pow(fAUC_MIC, Hill_cipro)) : 0.0;
-
-// -- TMP-SMX: T>MIC index ----------------------------------------------------
-double MIC_t_eff = MIC_tmp * Resist_F;
-double Kill_tmp_v = (use_tmp > 0.5) ?
-    Emax_tmp * pow(TMP_C, Hill_tmp) /
-    (pow(EC50_tmp * MIC_t_eff, Hill_tmp) + pow(TMP_C, Hill_tmp)) : 0.0;
-
-// -- Nitrofurantoin: urinary Cmax-dependent ----------------------------------
-double Kill_nit_v = (use_nit > 0.5) ?
-    Emax_nit * pow(NIT_urine, Hill_nit) /
-    (pow(EC50_nit, Hill_nit) + pow(NIT_urine, Hill_nit)) : 0.0;
-
-// -- Combined kill (biofilm reduces penetration by phi_biofilm fraction) -----
-double Kill_drug = (Kill_cip + Kill_tmp_v + Kill_nit_v)
-                    * (1.0 - Biofilm * (1.0 - phi_biofilm));
-
-// =========================================================
-// V.   BACTERIAL DYNAMICS  (log10 CFU/g)
-// =========================================================
-double BactNorm = (Bacteria > 0) ? Bacteria / Bmax : 0.0;
-double GrowthRate = kgrow * (1.0 - BactNorm);
-
-// Immune-mediated kill (above resting level)
-double ImmuneKill = neutKill * (Neutrophil - 1.0) + macKill * (Macrophage - 1.0);
-if (ImmuneKill < 0.0) ImmuneKill = 0.0;
-
-double dBact = GrowthRate - Kill_drug - kdeath - ImmuneKill + krecurr;
-// Enforce lower bound
-dxdt_Bacteria = (Bacteria <= 0.0 && dBact < 0.0) ? 0.0 : dBact;
-
-// =========================================================
-// VI.  BIOFILM DYNAMICS
-// =========================================================
-double BioStim  = Biofilm * (1.0 - Biofilm) * BactNorm;
-double BioDis   = kdisbio * Biofilm * Kill_drug;
-double dBiofilm = kbiofilm * BioStim - BioDis;
-// clamp 0–1
-if (Biofilm <= 0.0 && dBiofilm < 0.0) dBiofilm = 0.0;
-if (Biofilm >= 1.0 && dBiofilm > 0.0) dBiofilm = 0.0;
-dxdt_Biofilm = dBiofilm;
-
-// =========================================================
-// VII. INFLAMMATION
-// =========================================================
-double BactSignal = (Bacteria > 0.0) ? Bacteria / 6.0 : 0.0;
-
-dxdt_Neutrophil = kNin  * BactSignal - kNout * Neutrophil;
-dxdt_Macrophage = kMin  * BactSignal + 0.10 * (Neutrophil - 1.0)
-                  - kMout * Macrophage;
-dxdt_IL6        = kIL6  * BactSignal * (1.0 + 0.5 * (Neutrophil - 1.0))
-                  - kIL6_deg * IL6;
-
-// TGF-β1: M2 macrophage switch in chronic phase
-double M2signal  = (Macrophage > 2.0) ? (Macrophage - 2.0) : 0.0;
-dxdt_TGFb1 = kTGFb1 * (M2signal + 0.5) + 0.05 * (IL6 - 1.0)
-              - kTGFb1_deg * TGFb1;
-
-// =========================================================
-// VIII. FIBROSIS
-// =========================================================
-dxdt_Collagen = kCol * TGFb1 * (1.0 - Collagen / ColMax)
-                - kCol_deg * Collagen;
-
-double ScarDrive = (Collagen > 1.0) ? kScar * (Collagen - 1.0) : 0.0;
-dxdt_RenalScar  = ScarDrive * (1.0 - RenalScar / ScarMax);
-if (dxdt_RenalScar < 0.0) dxdt_RenalScar = 0.0;
-
-// =========================================================
-// IX.  GFR DECLINE
-// =========================================================
-double GFR_target = GFR0 * (1.0 - kGFR_scar / GFR0 * RenalScar)
-                    - kGFR_inf * (IL6 - 1.0);
-if (GFR_target < GFR_floor) GFR_target = GFR_floor;
-dxdt_GFR = -kGFR_return * (GFR - GFR_target);
-if (GFR <= GFR_floor && dxdt_GFR < 0.0) dxdt_GFR = 0.0;
-
-$TABLE
-double Creatinine  = 100.0 / (GFR > 5.0 ? GFR : 5.0);
-double CKD_Stage   = (GFR >= 90) ? 1 : (GFR >= 60) ? 2 :
-                     (GFR >= 30) ? 3 : (GFR >= 15) ? 4 : 5;
-double ScarPct     = RenalScar * 100.0;
-double Bacteremia  = (Bacteria > 7.5) ? 1.0 : 0.0;  // flag for urosepsis risk
-double fAUC_MIC_OB = CiproFree / (MIC_cipro * Resist_F);  // PK/PD index
-
-$CAPTURE
-Cipro_C, TMP_C, NIT_urine, Bacteria, Biofilm, Neutrophil, Macrophage,
-IL6, TGFb1, Collagen, RenalScar, GFR, Creatinine, CKD_Stage,
-ScarPct, Bacteremia, fAUC_MIC_OB, Kill_drug
-'
-
-# --------------------------------------------------------------------------- #
-# Compile model
-# --------------------------------------------------------------------------- #
-mod <- mcode("cpn_qsp", cpn_code, quiet = TRUE)
-
-# --------------------------------------------------------------------------- #
-# Dosing helpers
-# --------------------------------------------------------------------------- #
-make_cipro_events <- function(dose = 500, start = 0, ndays = 14) {
-  ev(amt = dose * 0.70, ii = 12, addl = ndays * 2 - 1, cmt = "Cipro_gut",
-     time = start)
-}
-make_tmp_events <- function(dose = 160, start = 0, ndays = 14) {
-  ev(amt = dose * 0.95, ii = 12, addl = ndays * 2 - 1, cmt = "TMP_gut",
-     time = start)
-}
-make_nit_events <- function(dose = 100, start = 0, ndays = 180) {
-  ev(amt = dose * 0.75, ii = 24, addl = ndays - 1, cmt = "NIT_gut",
-     time = start)
-}
-
-# --------------------------------------------------------------------------- #
-# SCENARIO DEFINITIONS
-# --------------------------------------------------------------------------- #
-scenarios <- list(
-
-  # 1. Untreated — baseline disease progression
-  S1_untreated = list(
-    label   = "S1: Untreated (No Antibiotics)",
-    params  = list(use_cipro = 0, use_tmp = 0, use_nit = 0),
-    events  = NULL,
-    color   = "#cc0000"
-  ),
-
-  # 2. Ciprofloxacin 14-day course (acute pyelonephritis)
-  S2_cipro14 = list(
-    label   = "S2: Ciprofloxacin 500 mg BID × 14 days",
-    params  = list(use_cipro = 1, use_tmp = 0, use_nit = 0),
-    events  = make_cipro_events(500, 0, 14),
-    color   = "#0066cc"
-  ),
-
-  # 3. TMP-SMX 14-day course
-  S3_tmp14 = list(
-    label   = "S3: TMP-SMX 160/800 mg BID × 14 days",
-    params  = list(use_cipro = 0, use_tmp = 1, use_nit = 0),
-    events  = make_tmp_events(160, 0, 14),
-    color   = "#009900"
-  ),
-
-  # 4. Ciprofloxacin 7-day (guideline-based shorter course)
-  S4_cipro7 = list(
-    label   = "S4: Ciprofloxacin 500 mg BID × 7 days",
-    params  = list(use_cipro = 1, use_tmp = 0, use_nit = 0),
-    events  = make_cipro_events(500, 0, 7),
-    color   = "#6699ff"
-  ),
-
-  # 5. Nitrofurantoin 100 mg QD prophylaxis (6 months) — recurrence prevention
-  S5_nit_ppx = list(
-    label   = "S5: Nitrofurantoin 100 mg QD × 6-month prophylaxis",
-    params  = list(use_cipro = 0, use_tmp = 0, use_nit = 1),
-    events  = make_nit_events(100, 0, 180),
-    color   = "#ff9900"
-  ),
-
-  # 6. Cipro 14 days + Nitrofurantoin prophylaxis (aggressive strategy)
-  S6_cipro_then_ppx = list(
-    label   = "S6: Cipro × 14 d then Nitrofurantoin × 6 mo",
-    params  = list(use_cipro = 1, use_tmp = 0, use_nit = 1),
-    events  = c(make_cipro_events(500, 0, 14),
-                make_nit_events(100, 14 * 24, 180)),
-    color   = "#990099"
-  ),
-
-  # 7. TMP-SMX-resistant strain (Resist_F = 4) — clinical failure
-  S7_resistant = list(
-    label   = "S7: TMP-SMX-Resistant Strain (MIC shift × 4)",
-    params  = list(use_cipro = 0, use_tmp = 1, use_nit = 0, Resist_F = 4.0),
-    events  = make_tmp_events(160, 0, 14),
-    color   = "#888800"
-  )
-)
-
-# --------------------------------------------------------------------------- #
-# Run all scenarios (1-year simulation, hourly)
-# --------------------------------------------------------------------------- #
-run_scenario <- function(sc) {
-  p_update <- sc$params
-  e        <- sc$events
-
-  m <- param(mod, p_update)
-  if (!is.null(e)) {
-    mrgsim(m, events = e, end = 8760, delta = 1, carry_out = "evid")
-  } else {
-    mrgsim(m, end = 8760, delta = 1)
-  }
-}
-
-results <- lapply(scenarios, function(sc) {
-  message("Running: ", sc$label)
-  out <- run_scenario(sc)
-  as.data.frame(out) |> mutate(Scenario = sc$label)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+  library(tidyr)
 })
-all_results <- bind_rows(results)
+
+has_gg <- requireNamespace("ggplot2", quietly = TRUE)
+
+source("cpn_model_code.R")
+
+mod_full <- cpn_model()
+# Every deterministic run uses zero_re(): with the $OMEGA block active mrgsim
+# draws a fresh set of etas on each call, so the "same" patient came out with a
+# different baseline GFR in every scenario and the structural checks below
+# failed for a reason that had nothing to do with the equations.  The virtual
+# population at the end deliberately uses the full model.
+mod <- zero_re(mod_full)
+message("Model compiled: ", length(init(mod)), " ODE compartments.")
 
 # --------------------------------------------------------------------------- #
-# PLOTS
+# Simulation helper
 # --------------------------------------------------------------------------- #
+run <- function(pars = list(), events = NULL, end = 8760, delta = 6) {
+  m <- if (length(pars)) param(mod, pars) else mod
+  out <- if (is.null(events)) mrgsim(m, end = end, delta = delta)
+             else mrgsim(m, events = events, end = end, delta = delta)
+  as.data.frame(out)
+}
+at <- function(d, t) d[which.min(abs(d$time - t)), ]
 
-theme_qsp <- theme_bw(base_size = 12) +
-  theme(
-    legend.position = "bottom",
-    legend.text     = element_text(size = 9),
-    strip.background = element_rect(fill = "#e8f0fe"),
-    panel.grid.minor = element_blank()
-  )
+###############################################################################
+# TREATMENT SCENARIOS
+#
+# The index patient is an adult presenting with acute pyelonephritis on a
+# background of grade-3 vesicoureteric reflux: 1e6 CFU/g renal parenchyma,
+# 1e6 CFU/mL bacteriuria, GFR 100 mL/min/1.73m2, no pre-existing scar.
+###############################################################################
+scenarios <- list(
+  S1 = list(label = "S1 Untreated",
+            desc  = "No antibiotic. Acute attack settles into chronic bacteriuria.",
+            pars  = list(), ev = NULL, col = "#b2182b"),
 
-col_map <- setNames(
-  sapply(scenarios, `[[`, "color"),
-  sapply(scenarios, `[[`, "label")
+  S2 = list(label = "S2 Ciprofloxacin 500 mg BID x 7 d",
+            desc  = "Short course (Sandberg 2012 arm).",
+            pars  = list(ON_CIP = 1), ev = ev_cipro(500, 7), col = "#2166ac"),
+
+  S3 = list(label = "S3 Ciprofloxacin 500 mg BID x 14 d",
+            desc  = "Standard course (Sandberg 2012 comparator).",
+            pars  = list(ON_CIP = 1), ev = ev_cipro(500, 14), col = "#4393c3"),
+
+  S4 = list(label = "S4 TMP-SMX 160/800 BID x 14 d, susceptible",
+            desc  = "Talan 2000 comparator arm, susceptible strain.",
+            pars  = list(ON_TMP = 1), ev = ev_tmp(160, 14), col = "#1b7837"),
+
+  S5 = list(label = "S5 TMP-SMX 160/800 BID x 14 d, resistant (MIC x16)",
+            desc  = "Talan 2000 resistant subgroup: clinical failure.",
+            pars  = list(ON_TMP = 1, RES_TMP = 16), ev = ev_tmp(160, 14),
+            col = "#762a83"),
+
+  S6 = list(label = "S6 Ciprofloxacin 14 d, started on day 4",
+            desc  = "Delayed therapy. Tests the scarring-versus-delay relation.",
+            pars  = list(ON_CIP = 1), ev = ev_cipro(500, 14, start_day = 4),
+            col = "#e08214"),
+
+  S7 = list(label = "S7 Nitrofurantoin 100 mg QD x 14 d as treatment",
+            desc  = "Negative control: no therapeutic renal tissue level.",
+            pars  = list(ON_NIT = 1), ev = ev_nitro(100, 14, start_day = 0),
+            col = "#8c510a"),
+
+  S8 = list(label = "S8 Cipro 14 d, re-exposure every 60 d, NO prophylaxis",
+            desc  = "Recurrent reflux nephropathy.",
+            pars  = list(ON_CIP = 1),
+            ev = c(ev_cipro(500, 14), ev_reinfect(seq(60, 720, by = 60), 1e2)),
+            col = "#d6604d"),
+
+  S9 = list(label = "S9 Cipro 14 d then nitrofurantoin 50 mg nocte prophylaxis",
+            desc  = "Same re-exposure as S8, with continuous prophylaxis.",
+            pars  = list(ON_CIP = 1, ON_NIT = 1),
+            ev = c(ev_cipro(500, 14), ev_reinfect(seq(60, 720, by = 60), 1e2),
+                   ev_nitro(50, 730, start_day = 14)),
+            col = "#5aae61")
 )
 
-# -- Panel 1: Bacterial Load -------------------------------------------------
-p1 <- ggplot(all_results, aes(x = time / 24, y = Bacteria, color = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = col_map) +
-  labs(title = "Renal Bacterial Burden",
-       x = "Time (days)", y = "log₁₀ CFU/g kidney tissue",
-       color = NULL) +
-  geom_hline(yintercept = c(3, 5), linetype = "dashed", color = "grey50") +
-  annotate("text", x = 200, y = 3.2, label = "clearance threshold") +
-  theme_qsp
+END <- 17520   # 2 years
+res <- lapply(names(scenarios), function(k) {
+  s <- scenarios[[k]]
+  run(s$pars, s$ev, end = END) |> mutate(Scenario = s$label, Key = k)
+})
+all_res <- bind_rows(res)
 
-# -- Panel 2: Ciprofloxacin PK -----------------------------------------------
-pk_cipro <- all_results |>
-  filter(grepl("Cipro.*14", Scenario)) |>
-  filter(time <= 336)  # first 14 days
-
-p2 <- ggplot(pk_cipro, aes(x = time, y = Cipro_C)) +
-  geom_line(color = "#0066cc", linewidth = 1) +
-  geom_hline(yintercept = 0.25, linetype = "dashed", color = "red",
-             linewidth = 0.8) +
-  annotate("text", x = 50, y = 0.40, label = "MIC = 0.25 μg/mL",
-           color = "red", size = 3.5) +
-  labs(title = "Ciprofloxacin PK (500 mg BID, first 14 days)",
-       x = "Time (h)", y = "Plasma concentration (μg/mL)") +
-  theme_qsp
-
-# -- Panel 3: GFR over time --------------------------------------------------
-p3 <- ggplot(all_results, aes(x = time / 24, y = GFR, color = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = col_map) +
-  scale_y_continuous(limits = c(0, 110)) +
-  geom_hline(yintercept = c(60, 30, 15), linetype = "dashed",
-             color = c("#ffa500", "#ff6600", "#cc0000")) +
-  annotate("text", x = 300, y = 62, label = "CKD G3a", size = 3, color = "#ffa500") +
-  annotate("text", x = 300, y = 32, label = "CKD G4",  size = 3, color = "#ff6600") +
-  labs(title = "GFR Trajectory (1-year simulation)",
-       x = "Time (days)", y = "GFR (mL/min/1.73m²)",
-       color = NULL) +
-  theme_qsp
-
-# -- Panel 4: Renal Scar -----------------------------------------------------
-p4 <- ggplot(all_results, aes(x = time / 24, y = ScarPct, color = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  scale_color_manual(values = col_map) +
-  labs(title = "Cumulative Renal Scar Formation",
-       x = "Time (days)", y = "Scar fraction (%)",
-       color = NULL) +
-  theme_qsp
-
-# -- Panel 5: Inflammatory Markers (IL-6, TGF-β1) ----------------------------
-p5 <- all_results |>
-  pivot_longer(cols = c(IL6, TGFb1), names_to = "Marker", values_to = "Level") |>
-  ggplot(aes(x = time / 24, y = Level, color = Scenario, linetype = Marker)) +
-  geom_line(linewidth = 0.8) +
-  scale_color_manual(values = col_map) +
-  labs(title = "Inflammation & Fibrotic Mediators",
-       x = "Time (days)", y = "Normalised level (1 = baseline)",
-       color = NULL, linetype = "Marker") +
-  theme_qsp
-
-# -- Panel 6: PK/PD Target Attainment ----------------------------------------
-fAUC_summary <- all_results |>
-  filter(grepl("Cipro.*14", Scenario)) |>
-  summarise(
-    fAUC_peak  = max(fAUC_MIC_OB, na.rm = TRUE),
-    fAUC_trough = min(fAUC_MIC_OB[fAUC_MIC_OB > 0], na.rm = TRUE),
-    fAUC_mean  = mean(fAUC_MIC_OB, na.rm = TRUE)
+summary_tbl <- lapply(names(scenarios), function(k) {
+  s <- scenarios[[k]]; d <- res[[match(k, names(scenarios))]]
+  data.frame(
+    Scenario        = s$label,
+    kidney_d7       = round(at(d, 168)$LOG10_KIDNEY, 2),
+    kidney_d14      = round(at(d, 336)$LOG10_KIDNEY, 2),
+    kidney_d30      = round(at(d, 720)$LOG10_KIDNEY, 2),
+    kidney_d365     = round(at(d, 8760)$LOG10_KIDNEY, 2),
+    cure_d30        = at(d, 720)$CURED == 1,
+    days_infected   = round(sum(d$LOG10_KIDNEY > 5) * 6 / 24),
+    febrile_episodes = sum(diff(as.integer(d$NEU > 4)) > 0),
+    scar_pct_2y     = round(d$SCAR_PCT[nrow(d)], 2),
+    GFR_2y          = round(d$GFR[nrow(d)], 1),
+    SBP_2y          = round(d$SBP[nrow(d)], 1)
   )
+}) |> bind_rows()
 
-# --------------------------------------------------------------------------- #
-# PRINT SUMMARY TABLE
-# --------------------------------------------------------------------------- #
-summary_tbl <- all_results |>
-  group_by(Scenario) |>
-  summarise(
-    GFR_start  = GFR[which.min(time)],
-    GFR_end    = GFR[which.max(time)],
-    GFR_delta  = GFR_end - GFR_start,
-    Scar_final = ScarPct[which.max(time)],
-    Bact_nadir = min(Bacteria, na.rm = TRUE),
-    Bact_final = Bacteria[which.max(time)],
-    CKD_final  = CKD_Stage[which.max(time)]
-  ) |>
-  mutate(across(where(is.numeric), round, 2))
+cat("\n=== Chronic pyelonephritis QSP v2 — 2-year scenario summary ===\n")
+cat("    (bacterial burdens are log10 CFU/g renal parenchyma)\n\n")
+print(summary_tbl, row.names = FALSE)
 
-cat("\n=== Chronic Pyelonephritis QSP Model — 1-Year Simulation Summary ===\n\n")
-print(summary_tbl, n = 20, width = 120)
+###############################################################################
+# PHARMACOKINETIC CHECKS
+###############################################################################
+pk_free <- list(B0_KIDNEY = 0, B0_RES = 0, B0_URINE = 0)   # PK without PD feedback
 
-cat("\n\nKey PD indices (Ciprofloxacin 14-day course):\n")
-print(fAUC_summary)
+cat("\n=== Pharmacokinetic checks at steady state ===\n")
+o <- run(c(pk_free, list(ON_CIP = 1)), ev_cipro(500, 14), end = 336, delta = 0.25)
+ss <- o[o$time >= 240, ]
+a1 <- o$AUCCIP[o$time == 312]; a2 <- o$AUCCIP[o$time == 336]
+cat(sprintf("Ciprofloxacin 500 mg PO BID\n"))
+cat(sprintf("  Cmax (total plasma) %6.2f mg/L    [published 2.4-2.9]\n", max(ss$CIP_PLASMA)))
+cat(sprintf("  Cmin (total plasma) %6.2f mg/L    [published 0.1-0.4]\n", min(ss$CIP_PLASMA)))
+cat(sprintf("  renal interstitium  %6.2f mg/L    [4x free plasma by assumption]\n", max(ss$CIP_TISSUE)))
+cat(sprintf("  urine (mean)        %6.0f mg/L    [published 100-400]\n", mean(ss$CIP_URINE)))
+cat(sprintf("  on-therapy fAUC24/MIC %6.0f       [target >125]\n", (a2 - a1) / o$MIC_CIPi[1]))
 
-message("\nAll scenarios complete. Access results via `all_results` data frame.")
-message("Plots: p1 (bacterial), p2 (PK), p3 (GFR), p4 (scar), p5 (inflammation)")
+o <- run(c(pk_free, list(ON_TMP = 1)), ev_tmp(160, 14), end = 336, delta = 0.25)
+ss <- o[o$time >= 240, ]
+cat(sprintf("\nTrimethoprim 160 mg PO BID (TMP-SMX 160/800)\n"))
+cat(sprintf("  Cmax plasma         %6.2f mg/L    [published 1.5-2.0]\n", max(ss$TMP_PLASMA)))
+cat(sprintf("  %%T>MIC              %6.1f %%\n", tail(o$PCT_TgtMIC, 1)))
 
-# Print plots
-print(p1)
-print(p2)
-print(p3)
-print(p4)
-print(p5)
+o <- run(c(pk_free, list(ON_NIT = 1)), ev_nitro(100, 14), end = 336, delta = 0.25)
+ss <- o[o$time >= 240, ]
+cat(sprintf("\nNitrofurantoin 100 mg PO QD\n"))
+cat(sprintf("  Cmax plasma         %6.2f mg/L    [published <1]\n", max(ss$NIT_PLASMA)))
+cat(sprintf("  Cmax urine          %6.0f mg/L    [published 50-250]\n", max(ss$NIT_URINE)))
+
+###############################################################################
+# STRUCTURAL AND CALIBRATION CHECKS
+#
+# Each prints PASS/FAIL.  The first two are the structural defects that made
+# v1 of this model meaningless; the rest are published clinical endpoints.
+###############################################################################
+chk <- function(name, ok, detail = "") {
+  cat(sprintf("  [%s] %-56s %s\n", if (ok) "PASS" else "FAIL", name, detail))
+  invisible(ok)
+}
+cat("\n=== Structural and calibration checks ===\n")
+
+# 1. A sterile, never-infected kidney must be an exact fixed point.
+d <- run(list(B0_KIDNEY = 0, B0_RES = 0, B0_URINE = 0), NULL, end = 43800, delta = 240)
+e <- d[nrow(d), ]
+chk("sterile kidney is an exact fixed point over 5 years",
+    abs(e$GFR - 100) < 1e-3 && e$SCAR_PCT < 1e-6 && abs(e$NEU - 1) < 1e-6,
+    sprintf("GFR %.4f, scar %.6f%%", e$GFR, e$SCAR_PCT))
+
+# 2. Mass balance of the ciprofloxacin PK model with clearance switched off.
+# A SINGLE 500 mg dose: ev_cipro(ndays = 1) would give two (addl = 1).
+d <- run(c(pk_free, list(CL_CIP = 0)), ev(amt = 500, cmt = "CIP_gut"),
+         end = 240, delta = 1)
+# Drop the pre-dose record that mrgsolve emits at t = 0.
+tot <- (d$CIP_gut + d$CIP_cen + d$CIP_per)[-1]
+chk("ciprofloxacin mass balance holds with CL = 0",
+    max(abs(tot - 500)) < 1e-6,
+    sprintf("max drift %.3g mg of 500 mg", max(abs(tot - 500))))
+
+# 3. Untreated acute pyelonephritis must NOT self-cure.
+d <- res[[1]]
+chk("untreated infection persists (does not self-sterilise)",
+    at(d, 8760)$LOG10_KIDNEY > 4, sprintf("%.2f log10 CFU/g at 1 year", at(d, 8760)$LOG10_KIDNEY))
+
+# 4. Sandberg 2012 Lancet: ciprofloxacin 7 d is non-inferior to 14 d.
+chk("ciprofloxacin 7 d == 14 d (Sandberg 2012, Lancet)",
+    at(res[[2]], 720)$CURED == 1 && at(res[[3]], 720)$CURED == 1,
+    "both bacteriologically cured by day 30")
+
+# 5. Talan 2000 JAMA: TMP-SMX needs the full 14 days, and fails if resistant.
+d7 <- run(list(ON_TMP = 1), ev_tmp(160, 7), end = 8760)
+chk("TMP-SMX requires 14 d; 7 d relapses (Talan 2000, JAMA)",
+    at(d7, 2160)$LOG10_KIDNEY > 3 && at(res[[4]], 2160)$LOG10_KIDNEY < 3,
+    sprintf("7 d %.2f vs 14 d %.2f log10 at day 90",
+            at(d7, 2160)$LOG10_KIDNEY, at(res[[4]], 2160)$LOG10_KIDNEY))
+chk("TMP-SMX fails against a resistant strain (Talan 2000)",
+    at(res[[5]], 720)$CURED == 0, "not cured at day 30")
+
+# 6. Nitrofurantoin reaches no therapeutic renal tissue level, so it must fail
+#    as treatment for pyelonephritis while working as bladder prophylaxis.
+chk("nitrofurantoin fails as pyelonephritis treatment",
+    at(res[[7]], 720)$CURED == 0,
+    sprintf("%.2f log10 CFU/g at day 30", at(res[[7]], 720)$LOG10_KIDNEY))
+chk("nitrofurantoin prophylaxis prevents recurrence (S9 vs S8)",
+    summary_tbl$days_infected[9] < summary_tbl$days_infected[8] / 4,
+    sprintf("%d vs %d days infected over 2 years",
+            summary_tbl$days_infected[9], summary_tbl$days_infected[8]))
+
+# 7. Coulthard: delay to treatment increases renal scarring.
+chk("delayed therapy scars more than prompt therapy (Coulthard 2014)",
+    summary_tbl$scar_pct_2y[6] > 3 * summary_tbl$scar_pct_2y[3],
+    sprintf("day-4 start %.2f%% vs day-0 start %.2f%%",
+            summary_tbl$scar_pct_2y[6], summary_tbl$scar_pct_2y[3]))
+
+# 8. Promptly treated pyelonephritis leaves only a focal scar and GFR recovers.
+chk("promptly treated episode: focal scar, GFR recovers",
+    summary_tbl$scar_pct_2y[3] < 2 && summary_tbl$GFR_2y[3] > 97,
+    sprintf("scar %.2f%%, GFR %.1f", summary_tbl$scar_pct_2y[3], summary_tbl$GFR_2y[3]))
+
+# 9. Untreated reflux nephropathy progresses slowly, over years, with
+#    secondary hypertension -- not within weeks.
+d <- run(list(), NULL, end = 43800, delta = 24)
+chk("untreated reflux nephropathy progresses over years, not weeks",
+    at(d, 8760)$GFR > 75 && d$GFR[nrow(d)] < 85 && d$SBP[nrow(d)] > 122,
+    sprintf("GFR %.0f at 1 y -> %.0f at 5 y; SBP %.0f at 5 y",
+            at(d, 8760)$GFR, d$GFR[nrow(d)], d$SBP[nrow(d)]))
+
+###############################################################################
+# VIRTUAL POPULATION
+###############################################################################
+cat("\n=== Virtual population (n = 400), ciprofloxacin 500 mg BID x 14 d ===\n")
+set.seed(20261215)
+N <- 400
+# 15 % of community E. coli carry fluoroquinolone resistance in many regions.
+idata <- data.frame(ID = 1:N,
+                    RES_CIP = ifelse(runif(N) < 0.15, 10 ^ runif(N, 1, 2.3), 1),
+                    VUR     = sample(0:4, N, replace = TRUE,
+                                     prob = c(.45, .18, .15, .12, .10)))
+vp <- as.data.frame(mrgsim(param(mod_full, ON_CIP = 1), events = ev_cipro(500, 14),
+                           idata = idata, end = 2160, delta = 24, obsonly = TRUE))
+last <- vp[vp$time == 2160, ]
+cat(sprintf("  bacteriological cure at day 90 : %.1f %%  [trials report 96-97 %%]\n",
+            100 * mean(last$CURED)))
+cat(sprintf("  cure among susceptible strains : %.1f %%\n",
+            100 * mean(last$CURED[idata$RES_CIP == 1])))
+cat(sprintf("  cure among resistant strains   : %.1f %%\n",
+            100 * mean(last$CURED[idata$RES_CIP > 1])))
+cat(sprintf("  scarred parenchyma, median     : %.2f %% (IQR %.2f-%.2f)\n",
+            median(last$SCAR_PCT), quantile(last$SCAR_PCT, .25),
+            quantile(last$SCAR_PCT, .75)))
+cat(sprintf("  proportion with >1 %% scarring  : %.1f %%  [Shaikh 2014: 15 %% of children scar]\n",
+            100 * mean(last$SCAR_PCT > 1)))
+cat(sprintf("  GFR at day 90, median          : %.1f mL/min/1.73m2\n", median(last$GFR)))
+
+###############################################################################
+# PLOTS
+###############################################################################
+if (has_gg) {
+  library(ggplot2)
+  cols <- setNames(vapply(scenarios, `[[`, "", "col"),
+                   vapply(scenarios, `[[`, "", "label"))
+  long <- all_res |>
+    mutate(Day = time / 24) |>
+    select(Day, Scenario, `Renal burden (log10 CFU/g)` = LOG10_KIDNEY,
+           `Urine (log10 CFU/mL)` = LOG10_URINE,
+           `Neutrophil infiltrate` = NEU,
+           `Scarred parenchyma (%)` = SCAR_PCT,
+           `GFR (mL/min/1.73m2)` = GFR,
+           `Systolic BP (mmHg)` = SBP) |>
+    pivot_longer(-c(Day, Scenario), names_to = "Variable", values_to = "Value")
+
+  p <- ggplot(long, aes(Day, Value, colour = Scenario)) +
+    geom_line(linewidth = 0.6) +
+    facet_wrap(~Variable, scales = "free_y", ncol = 2) +
+    scale_colour_manual(values = cols) +
+    guides(colour = guide_legend(ncol = 1)) +
+    labs(title = "Chronic pyelonephritis QSP model v2 — treatment scenarios",
+         subtitle = "Adult presenting with acute pyelonephritis, grade-3 vesicoureteric reflux",
+         x = "Time (days)", y = NULL, colour = NULL) +
+    theme_bw(base_size = 11) +
+    theme(legend.position = "bottom", legend.text = element_text(size = 8),
+          strip.background = element_rect(fill = "#eef3f8"),
+          panel.grid.minor = element_blank())
+  ggsave("cpn_scenarios.png", p, width = 11, height = 12, dpi = 150)
+  message("Wrote cpn_scenarios.png")
+} else {
+  message("ggplot2 not installed; skipping plots.")
+}

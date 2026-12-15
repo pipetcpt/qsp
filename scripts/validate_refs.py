@@ -93,6 +93,12 @@ def parse_refs(text):
         t = b["text"]
         pm = PMID_RE.search(t)
         plain = re.sub(r"\[[^\]]*\]\([^)]*\)", "", t).replace("**", "").replace("*", "")
+        # Drop "et al." before the sentence split below: the period in "al."
+        # creates a spurious chunk, so the title is read as "(2012)" and every
+        # multi-author citation is reported as a mismatch even when its PMID is
+        # correct.  (Found during the 2026-12-15 chronic-pyelonephritis
+        # validation, where 27 of 60 correct references were flagged this way.)
+        plain = re.sub(r",?\s+et\s+al\.", "", plain)
         # "Authors. Title. Journal. Year;..." -> title is the 2nd sentence-ish chunk
         parts = [p.strip() for p in re.split(r"\.\s+", plain) if p.strip()]
         title = parts[1] if len(parts) > 1 else plain
