@@ -604,7 +604,7 @@ server <- function(input, output, session) {
 
   output$t_amp <- renderTable({
     run <- function(p) {
-      m <- param(mod_r(), p)
+      m <- if (length(p)) param(mod_r(), p) else mod_r()
       o <- as.data.frame(cio_run(m, ev_r(), cycles = input$cycles,
                                  cycle_h = input$cyclen*24))
       o[nrow(o), ]

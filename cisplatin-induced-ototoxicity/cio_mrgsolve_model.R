@@ -269,7 +269,12 @@ $ODE
   double STSTUp = fmax(STSTU,0.0);
   double NACPEp = fmax(NACPE,0.0);
 
-  double AGEF = (AGEMIN + (1.0-AGEMIN)*AGE/(AGEK+AGE)) /
+  // NB (2026-12-15 validation): this was `double AGEF = ...`, which did not
+  // compile.  mrgsolve hoists the local declarations of $MAIN and $ODE into one
+  // anonymous namespace, so declaring AGEF in both gives
+  // a C++ "redefinition of double AGEF" error and the model fails to build.
+  // Assign, do not re-declare; the value is identical to the one in $MAIN.
+  AGEF = (AGEMIN + (1.0-AGEMIN)*AGE/(AGEK+AGE)) /
                 (AGEMIN + (1.0-AGEMIN)*25.0/(AGEK+25.0));
 
   // ---- tonotopic gradients ------------------------------------------------
