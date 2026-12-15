@@ -34,7 +34,7 @@ suppressPackageStartupMessages({
 
 crsnp_code <- '
 $PROB
-CRSwNP QSP model v2 | 32 ODEs | 5 biologics + INCS + OCS + surgery
+CRSwNP QSP model v2 | 37 ODEs | 5 biologics + INCS + OCS + surgery
 Alarmin -> ILC2/Th2 -> IL-4/5/13 -> eosinophil -> barrier-injury feedback loop,
 with polyp volume driven by plasma-protein oedema and fibrosis.
 
@@ -58,7 +58,7 @@ V2_DUP  : 2.4   : Peripheral volume (L)
 CL_DUP  : 0.17  : Linear clearance (L/day)
 Q_DUP   : 0.50  : Intercompartmental clearance (L/day)
 
-// ---------------- mepolizumab PK (1-cmt SC) ----------------
+// ---------------- mepolizumab PK (2-cmt SC) ----------------
 F_MEP   : 0.80  : SC bioavailability
 KA_MEP  : 0.20  : Absorption rate (1/day)
 V_MEP   : 3.6   : Central volume (L)
@@ -66,7 +66,7 @@ V2_MEP  : 2.6   : Peripheral volume (L)
 Q_MEP   : 0.22  : Intercompartmental clearance (L/day)
 CL_MEP  : 0.26  : Clearance (L/day)
 
-// ---------------- benralizumab PK (1-cmt SC) ----------------
+// ---------------- benralizumab PK (2-cmt SC) ----------------
 F_BEN   : 0.58  : SC bioavailability
 KA_BEN  : 0.19  : Absorption rate (1/day)
 V_BEN   : 3.1   : Central volume (L)
@@ -74,7 +74,7 @@ V2_BEN  : 2.2   : Peripheral volume (L)
 Q_BEN   : 0.26  : Intercompartmental clearance (L/day)
 CL_BEN  : 0.29  : Clearance (L/day)
 
-// ---------------- omalizumab PK (1-cmt SC) ----------------
+// ---------------- omalizumab PK (2-cmt SC) ----------------
 F_OMA   : 0.62  : SC bioavailability
 KA_OMA  : 0.20  : Absorption rate (1/day)
 V_OMA   : 5.5   : Central volume (L)
@@ -82,7 +82,7 @@ V2_OMA  : 3.0   : Peripheral volume (L)
 Q_OMA   : 0.25  : Intercompartmental clearance (L/day)
 CL_OMA  : 0.30  : Clearance (L/day)
 
-// ---------------- tezepelumab PK (1-cmt SC) ----------------
+// ---------------- tezepelumab PK (2-cmt SC) ----------------
 F_TEZ   : 0.77  : SC bioavailability
 KA_TEZ  : 0.17  : Absorption rate (1/day)
 V_TEZ   : 3.9   : Central volume (L)

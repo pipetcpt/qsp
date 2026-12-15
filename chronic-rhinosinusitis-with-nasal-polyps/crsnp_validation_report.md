@@ -309,7 +309,15 @@ See the regenerated `crsnp_qsp_model.dot` / `.svg` / `.png`. The v1 map had
 **zero inhibition arrowheads** — every drug-blockade and negative-feedback edge
 was drawn with a normal arrowhead, stating the opposite of what the model does
 — and used `splines=polyline`, which suppressed edge-label placement. Both were
-corrected and the map redrawn against the v2 ODEs.
+corrected and the map redrawn against the v2 ODEs: 204 nodes, 12 clusters,
+277 edges, of which **52 now carry `arrowhead=tee`**. Nodes that no longer
+exist in v2 were removed (montelukast and CysLT1R, the AERD/COX arm, the
+neurogenic cluster, periostin, FeNO). Twenty-three edges had their direction
+or sign corrected; among them `IL4Ra -> IL4` and `IL4Ra -> IL13` pointed the
+wrong way (the ligand binds the receptor), benralizumab was drawn as blocking
+IL-5 signalling rather than killing eosinophils by ADCC, and a single node
+conflated free with total IgE — it is now split into total, free and
+complexed with their two distinct clearance paths drawn separately.
 
 ---
 

@@ -8,7 +8,7 @@
 
 ## What this model is
 
-A 33-compartment ODE model of type 2 chronic rhinosinusitis with nasal polyps,
+A 37-compartment ODE model of type 2 chronic rhinosinusitis with nasal polyps,
 written in `mrgsolve` and calibrated against the five pivotal biologic trials
 in this indication. Everything runs on a single time unit (days).
 
