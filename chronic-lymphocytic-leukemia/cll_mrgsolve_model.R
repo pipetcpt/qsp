@@ -1,446 +1,302 @@
 # ============================================================================
-# Chronic Lymphocytic Leukemia (CLL) — QSP mrgsolve Model
+# Chronic Lymphocytic Leukemia (CLL) — QSP mrgsolve model  · v2 (2026-12-15)
 # ============================================================================
-# Compartments: 18 ODE states (≥15 required)
-# Scenarios   : 6 treatment regimens
-# Calibration : CLL14 (Fischer 2019 NEJM), RESONATE-2 (Burger 2015 NEJM),
-#               MURANO (Seymour 2018 NEJM), SEQUOIA (Shadman 2023 NEJM)
+# v2 replaces v1, which did not compile (see cll_validation_report.md).
+#
+# Time unit  : DAY for every process (PK rates converted from per-hour values)
+# Amounts    : drug in mg, concentrations in mg/L (= ug/mL)
+# Tumour     : CLL cells in units of 10^9 cells, in three compartments
+#              blood (PB), lymph node/spleen tissue (LN) and bone marrow (BM),
+#              each split into a BTKi-sensitive clone (S_*) and a BTK-C481S /
+#              PLCG2-type BTKi-resistant subclone (R_*).
+#
+# 24 ODE states
+#   PK   IB_GUT IB_C BTKF | VEN_GUT VEN_C VEN_P | OBI_C OBI_P            (8)
+#   CLL  S_PB S_LN S_BM R_PB R_LN R_BM, ADP (adaptation to BTKi)       (7)
+#   host EFF (ADCC effector capacity) NB (normal B cells)
+#        PROL T1 T2 T3 ANC (Friberg neutrophil model) UA (urate)        (8)
+#   bookkeeping RED (cumulative tissue -> blood redistribution)          (1)
+#
+# Key design choices (each anchor is listed in cll_validation_anchors.csv):
+#  * Untreated kinetics come from in-vivo deuterium labelling: clone birth
+#    0.39 %/day, blood death 0.18 %/day (Burger 2017 JCI Insight, PMID 28138560)
+#    and tissue->blood egress 0.8 %/day (Wodarz 2014 Blood, PMID 24829205).
+#    Homing rates and tissue death are DERIVED in $MAIN so that the untreated
+#    patient starts on an exact balanced-growth trajectory (constant
+#    PB:LN:BM ratios) with lymphocyte doubling time LDT.
+#  * Proliferation is density dependent (log-linear, Gompertz-like): GA is
+#    fitted so that MRD regrowth after venetoclax-obinutuzumab doubles every
+#    80 days (Al-Sawaf 2021 J Clin Oncol, PMID 34709929).
+#  * BTK occupancy drives: birth -87 % (0.39 -> 0.05 %/day), blood death
+#    0.18 -> 1.5 %/day, tissue death -> 2.7 %/day and loss of homing
+#    (redistribution lymphocytosis).  All from the two labelling studies.
+#  * Venetoclax kills by an Emax function of plasma concentration; the
+#    patient-level potency kV is log-normal (median and spread fitted to
+#    CLL14 uMRD rates, cll_calibrate.R).
+#  * Obinutuzumab: 2-compartment PK + tumour-burden-proportional (target-
+#    mediated) clearance; ADCC kill consumes a regenerating effector pool.
 # ============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-# ── Model Definition ─────────────────────────────────────────────────────────
-cll_model <- '
+cll_code <- '
+$PROB CLL QSP v2 (time in days)
+
 $PARAM @annotated
-// ── Ibrutinib PK (1-compartment oral, population mean) ───────────────────
-Ka_IB   : 0.50   : Ibrutinib absorption (h-1)
-Vd_IB   : 10000  : Volume of distribution (L)
-CL_IB   : 980    : Clearance (L/h); t1/2~7h
-F_IB    : 0.25   : Oral bioavailability (fasted)
+// ---- ibrutinib PK (label: AUC24 708 ng.h/mL at 420 mg, t1/2 4-6 h) ----
+KA_IB   : 36     : ibrutinib absorption (1/d) (= 1.5 /h)
+CL_IB   : 14232  : CL/F (L/d) (= 593 L/h, from AUC 708 ng.h/mL)
+V_IB    : 4278   : V/F (L) (t1/2 5 h)
+FU_IB   : 0.027  : unbound fraction (97.3 % protein bound)
+MW_IB   : 440.5  : g/mol
+KIK_IB  : 25.9   : kinact/KI (1/nM/d) (= 3.0e5 /M/s, assumption)
+KBTK    : 0.17   : BTK resynthesis (1/d) (t1/2 ~4 d, assumption)
+// ---- venetoclax PK (label: 400 mg Cmax 2.1 ug/mL, AUC24 32.8 ug.h/mL) ----
+KA_VEN  : 4.8    : absorption (1/d) (tmax 5-8 h)
+CL_VEN  : 293    : CL/F (L/d) (= 12.2 L/h, from AUC)
+V1_VEN  : 180    : central V/F (L)
+V2_VEN  : 110    : peripheral V/F (L)
+Q_VEN   : 240    : intercompartmental CL/F (L/d)
+// ---- obinutuzumab PK (label: CL 0.085 L/d, t1/2 ~30 d, C6 Cmax 466 ug/mL) ----
+CL_OBI  : 0.085  : linear clearance (L/d)
+V1_OBI  : 2.76   : central volume (L)
+V2_OBI  : 1.10   : peripheral volume (L)
+Q_OBI   : 0.50   : intercompartmental clearance (L/d)
+CLTM    : 0.60   : target-mediated CL at baseline burden (L/d) (assumption)
+// ---- untreated CLL kinetics ----
+ALC0    : 50     : CLL cells in blood at baseline (10^9/L)
+VBLOOD  : 5      : blood volume (L)
+FLN0    : 2.4    : LN+spleen burden / blood burden at baseline
+FBM0    : 1.6    : marrow burden / blood burden at baseline
+BIRTH0  : 0.0039 : clone-average birth rate at baseline (1/d) [Burger 2017]
+DPB0    : 0.0018 : blood CLL death, untreated (1/d) [Burger 2017]
+KEGR    : 0.008  : tissue -> blood egress (1/d) [Wodarz 2014]
+LDT     : 365    : untreated lymphocyte doubling time (d) (assumption)
+GA      : 0.253    : birth increase per log10 below baseline burden (fitted, regrowth 80 d)
+FR0     : 0       : BTKi-resistant subclone fraction at baseline
+// ---- BTK-inhibitor pharmacodynamics (at 100 % occupancy) ----
+EB_BTK  : 0.872  : birth inhibition (0.39 -> 0.05 %/d) [Burger 2017]
+DPB_BTK : 0.015  : blood death on BTKi (1/d) [Burger 2017]
+DT_BTK  : 0.027  : tissue death on BTKi (1/d) [Wodarz 2014]
+HI_BTK  : 0.532    : fractional loss of homing (fitted: 23 % redistribution)
+KAD     : 0.0060   : adaptation to BTKi (1/d): excess death fades (fitted, Ahn 2018)
+// ---- venetoclax pharmacodynamics ----
+KV      : 0.491    : max venetoclax kill rate in blood (1/d) (fitted, ramp week 1)
+EC50V   : 0.20   : venetoclax EC50 (mg/L) (assumption)
+ST_V    : 0.098    : tissue/blood venetoclax sensitivity (fitted, CLL14 uMRD)
+ST_VB   : 0.098    : marrow/blood venetoclax sensitivity (= ST_V; BM not identified)
+SYN     : 0      : extra ven kill per unit BTK occupancy (0 = none)
+// ---- obinutuzumab pharmacodynamics ----
+KO      : 0.316     : max ADCC kill rate in blood (1/d) (fitted, cycle-1 ALC)
+EC50O   : 10     : obinutuzumab EC50 (mg/L) (assumption)
+ST_O    : 0.01   : tissue/blood obinutuzumab access (assumption)
+KER     : 0.20   : effector regeneration (1/d) (assumption)
+KEC     : 0.002  : effector consumption per 10^9 cells killed (assumption)
+// ---- host ----
+NB0     : 0.10   : normal B cells (10^9/L)
+KNB     : 0.0115 : normal B-cell turnover (1/d) (t1/2 60 d)
+OTHL    : 1.5    : T/NK lymphocytes (10^9/L), constant
+ANC0    : 4.0    : neutrophils (10^9/L)
+MTT     : 5.2    : neutrophil maturation time (d) (Friberg 2002)
+GAM     : 0.16   : feedback exponent (Friberg 2002)
+SLV     : 0.128    : venetoclax myelotoxicity slope (L/mg) (fitted)
+UA0     : 5.0    : urate (mg/dL) with allopurinol
+KUA     : 1.0    : urate elimination (1/d)
+AUA     : 0.010  : urate rise per 10^9 cells lysed (mg/dL) (assumption)
+BMN     : 170    : normal marrow leukocytes (10^9): 70 % infiltration at baseline (assumption)
 
-// ── BTK Covalent Binding ─────────────────────────────────────────────────
-kinact_BTK : 0.10   : Max BTK inactivation rate (h-1, covalent pseudo-1st order)
-Ki_BTK     : 1.5    : Half-maximal concentration ibrutinib for BTK (nM)
-kdeg_BTK   : 0.010  : BTK protein turnover (h-1; t1/2~2.9 d, de novo synth)
+$CMT IB_GUT IB_C BTKF VEN_GUT VEN_C VEN_P OBI_C OBI_P
+     S_PB S_LN S_BM R_PB R_LN R_BM ADP EFF NB PROL T1 T2 T3 ANC UA RED
 
-// ── Venetoclax PK (2-compartment oral) ───────────────────────────────────
-Ka_VEN  : 0.30   : Venetoclax absorption (h-1)
-V1_VEN  : 250    : Central volume (L)
-V2_VEN  : 500    : Peripheral volume (L)
-CL_VEN  : 65     : Clearance (L/h); t1/2~26h
-Q_VEN   : 10     : Inter-compartment CL (L/h)
-F_VEN   : 0.50   : Bioavailability (with fat meal; fasted ~35%)
+$MAIN
+// baseline burden and exact balanced-growth initial state
+double PB0 = ALC0 * VBLOOD;
+double LN0 = FLN0 * PB0;
+double BM0 = FBM0 * PB0;
+double T0  = LN0 + BM0;
+double N0  = PB0 + T0;
+double R   = log(2.0) / LDT;                  // net growth at baseline
+double BT  = BIRTH0 * N0 / T0;                // tissue birth rate at baseline
+double KH  = (KEGR * T0 - (R + DPB0) * PB0) / PB0;   // total homing
+double KH_LN = KH * LN0 / T0;
+double KH_BM = KH * BM0 / T0;
+double DT0 = KH * PB0 / T0 + BT - KEGR - R;   // untreated tissue death
 
-// ── BCL-2 Occupancy (quasi-equilibrium) ─────────────────────────────────
-Ki_BCL2  : 0.01   : BCL-2 Ki venetoclax (nM; ~0.01 nM measured)
-BCL2_tot : 100    : Total BCL-2 (normalised units, =100 at baseline)
-kout_BCL2: 0.10   : Rate to reach quasi-SS occupancy (h-1)
-
-// ── Obinutuzumab PK (2-comp IV TMDD-simplified) ───────────────────────────
-V1_OBI   : 3.4    : Central volume IgG (L)
-V2_OBI   : 3.0    : Peripheral volume (L)
-CL_OBI   : 0.020  : Linear clearance (L/h)
-Q_OBI    : 0.150  : Inter-comp CL (L/h)
-Kd_CD20  : 0.001  : Obi-CD20 apparent Kd (mg/L; empirical TMDD)
-kint_CD20: 0.0003 : CD20-complex internalization rate (h-1; Type II low)
-ksyn_CD20: 0.050  : CD20 synthesis rate constant (h-1)
-kdeg_CD20: 0.005  : CD20 basal degradation (h-1)
-CD20_0   : 100    : Baseline CD20 level (normalised)
-
-// ── Disease Model ─────────────────────────────────────────────────────────
-kprol_CLL : 0.0030  : CLL net growth rate (h-1; doubling ~9-10 months)
-Kmax_ALC  : 300.0   : Carrying capacity ALC (x1e9/L)
-ALC_0     : 50.0    : Baseline ALC (x1e9/L); typical symptomatic patient
-BM_0      : 70.0    : Baseline BM infiltration (%)
-LN_0      : 60.0    : Baseline LN burden (relative %)
-
-// ── Drug Effect on CLL ────────────────────────────────────────────────────
-Emax_BTK  : 0.70   : Max CLL proliferation/survival inhibition by BTKi
-EC50_BTK  : 50.0   : EC50 BTK occupancy for CLL PD effect (%)
-Emax_BCL2 : 0.90   : Max CLL apoptosis induction by venetoclax
-EC50_BCL2 : 35.0   : EC50 BCL-2 occupancy (%)
-Emax_CD20 : 0.75   : Max CLL kill by anti-CD20
-EC50_CD20 : 50.0   : EC50 CD20 occupancy (%)
-
-// ── BTKi redistribution (lymphocytosis) ─────────────────────────────────
-kegress   : 0.012  : BM/LN → PB egress rate under BTKi (h-1)
-egress_thr: 20.0   : BTK occupancy threshold to trigger egress (%)
-
-// ── MCL-1 resistance dynamics ────────────────────────────────────────────
-kin_MCL1  : 0.008  : MCL-1 upregulation rate (h-1) under venetoclax
-kout_MCL1 : 0.050  : MCL-1 normalisation rate (h-1)
-MCL1_max  : 4.0    : Max MCL-1 fold-upregulation
-
-// ── NK cell activation ────────────────────────────────────────────────────
-kin_NK    : 0.005  : NK activation rate (h-1) per unit CD20 occupancy
-kout_NK   : 0.020  : NK activation decay (h-1)
-NK_max    : 3.0    : Max NK fold activation
-
-// ── Dose flags (1=active, 0=off) ─────────────────────────────────────────
-use_IB    : 0   : Give ibrutinib (1=yes)
-use_VEN   : 0   : Give venetoclax (1=yes)
-use_OBI   : 0   : Give obinutuzumab (1=yes)
-
-$CMT @annotated
-DEPOT_IB   : Ibrutinib gut depot (mg)
-CENT_IB    : Ibrutinib central amount (mg)
-BTK_FREE   : Free BTK (% normalized, 100=fully free)
-BTK_OCC    : BTK-ibrutinib covalent complex (%)
-DEPOT_VEN  : Venetoclax gut depot (mg)
-CENT_VEN   : Venetoclax central (mg)
-PERI_VEN   : Venetoclax peripheral (mg)
-BCL2_FREE  : Free BCL-2 (normalized units)
-BCL2_OCC   : Venetoclax-BCL2 complex (normalized)
-CENT_OBI   : Obinutuzumab central (mg)
-PERI_OBI   : Obinutuzumab peripheral (mg)
-CD20_FREE  : Free CD20 receptor (normalized)
-CD20_OCC   : Obi-CD20 complex (normalized)
-ALC        : Peripheral blood CLL (x1e9/L)
-BM_CLL     : Bone marrow CLL infiltration (%)
-LN_CLL     : Lymph node CLL burden (%)
-MCL1_ADAPT : MCL-1 adaptive upregulation (fold)
-NK_ACT     : NK cell activation (fold)
-
-$INIT @annotated
-DEPOT_IB  = 0
-CENT_IB   = 0
-BTK_FREE  = 100
-BTK_OCC   = 0
-DEPOT_VEN = 0
-CENT_VEN  = 0
-PERI_VEN  = 0
-BCL2_FREE = 100
-BCL2_OCC  = 0
-CENT_OBI  = 0
-PERI_OBI  = 0
-CD20_FREE = 100
-CD20_OCC  = 0
-ALC       = 50.0
-BM_CLL    = 70.0
-LN_CLL    = 60.0
-MCL1_ADAPT = 1.0
-NK_ACT    = 1.0
+S_PB_0 = PB0 * (1 - FR0);  R_PB_0 = PB0 * FR0;
+S_LN_0 = LN0 * (1 - FR0);  R_LN_0 = LN0 * FR0;
+S_BM_0 = BM0 * (1 - FR0);  R_BM_0 = BM0 * FR0;
+BTKF_0 = 1; EFF_0 = 1; NB_0 = NB0; UA_0 = UA0;
+double KTR = 4.0 / MTT;
+PROL_0 = ANC0; T1_0 = ANC0; T2_0 = ANC0; T3_0 = ANC0; ANC_0 = ANC0;
 
 $ODE
-// ── Ibrutinib PK ─────────────────────────────────────────────────────────
-dxdt_DEPOT_IB  = -Ka_IB * DEPOT_IB;
-// CENT_IB in mg; C_IB_mgL = CENT_IB/Vd_IB
-dxdt_CENT_IB   =  Ka_IB * F_IB * DEPOT_IB - (CL_IB / Vd_IB) * CENT_IB;
-double C_IB_nM  = (CENT_IB / Vd_IB) * (1000.0 / 440.5); // mg/L -> nM (MW=440.5)
+// ---------------- PK ----------------
+double CIB  = IB_C / V_IB;                         // mg/L
+double CIBu = CIB * FU_IB * 1e6 / MW_IB;           // unbound nM
+dxdt_IB_GUT = -KA_IB * IB_GUT;
+dxdt_IB_C   =  KA_IB * IB_GUT - CL_IB / V_IB * IB_C;
+dxdt_BTKF   =  KBTK * (1 - BTKF) - KIK_IB * CIBu * BTKF;
+double OCC  = 1 - BTKF;
 
-// ── BTK Covalent Occupancy ────────────────────────────────────────────────
-double k_inact  = kinact_BTK * C_IB_nM / (Ki_BTK + C_IB_nM);
-// de novo synth restores free BTK; covalent complex decays at same kdeg
-dxdt_BTK_FREE  = kdeg_BTK * 100.0 - kdeg_BTK * BTK_FREE - k_inact * BTK_FREE;
-dxdt_BTK_OCC   = k_inact * BTK_FREE - kdeg_BTK * BTK_OCC;
-double BTK_OCC_pct = BTK_OCC; // already in %
+double CV = VEN_C / V1_VEN;
+dxdt_VEN_GUT = -KA_VEN * VEN_GUT;
+dxdt_VEN_C   =  KA_VEN * VEN_GUT - (CL_VEN + Q_VEN) / V1_VEN * VEN_C + Q_VEN / V2_VEN * VEN_P;
+dxdt_VEN_P   =  Q_VEN / V1_VEN * VEN_C - Q_VEN / V2_VEN * VEN_P;
 
-// ── Venetoclax PK ─────────────────────────────────────────────────────────
-dxdt_DEPOT_VEN = -Ka_VEN * DEPOT_VEN;
-dxdt_CENT_VEN  =  Ka_VEN * F_VEN * DEPOT_VEN
-                  - (CL_VEN + Q_VEN) / V1_VEN * CENT_VEN
-                  + Q_VEN / V2_VEN * PERI_VEN;
-dxdt_PERI_VEN  =  Q_VEN / V1_VEN * CENT_VEN - Q_VEN / V2_VEN * PERI_VEN;
-double C_VEN_nM = (CENT_VEN / V1_VEN) * (1000.0 / 868.4); // MW=868.4 g/mol
+double NT = S_PB + S_LN + S_BM + R_PB + R_LN + R_BM;
+double NTp = NT > 1e-12 ? NT : 1e-12;
+double CO = OBI_C / V1_OBI;
+dxdt_OBI_C = -(CL_OBI + CLTM * NTp / N0) * CO - Q_OBI * CO + Q_OBI * OBI_P / V2_OBI;
+dxdt_OBI_P =  Q_OBI * CO - Q_OBI * OBI_P / V2_OBI;
 
-// ── BCL-2 Occupancy (quasi-steady state approach) ────────────────────────
-double BCL2_OCC_ss = BCL2_tot * C_VEN_nM / (Ki_BCL2 + C_VEN_nM);
-dxdt_BCL2_FREE = kout_BCL2 * (BCL2_tot - BCL2_OCC_ss - BCL2_FREE);
-dxdt_BCL2_OCC  = kout_BCL2 * (BCL2_OCC_ss - BCL2_OCC);
-double BCL2_OCC_pct = (BCL2_FREE + BCL2_OCC > 0.001) ?
-                       BCL2_OCC / (BCL2_FREE + BCL2_OCC) * 100.0 : 0;
+// ---------------- pharmacodynamics ----------------
+// density dependence: birth rises by GA per log10 of tumour reduction (=1 at baseline)
+double GOMP = 1 + GA * log10(N0 / NTp);
+if (GOMP < 0) GOMP = 0;
+double bS  = BT * GOMP * (1 - EB_BTK * OCC);      // sensitive birth (tissue)
+double bR  = BT * GOMP;                           // resistant birth
+// excess apoptosis and loss of homing on BTKi are transient: surviving cells
+// adapt (BTK-independent survival / CXCR4 re-expression); birth stays inhibited
+double XS  = OCC - ADP; if (XS < 0) XS = 0;
+double dPBs = DPB0 + (DPB_BTK - DPB0) * XS;
+double dTs  = DT0  + (DT_BTK  - DT0 ) * XS;
+dxdt_ADP = KAD * (OCC - ADP);
+double hS  = 1 - HI_BTK * XS;                     // homing multiplier (adapts too)
+double EV  = KV * CV / (EC50V + CV) * (1 + SYN * OCC);
+double EO  = KO * CO / (EC50O + CO) * EFF;
+double kPB = EV + EO;                             // drug kill, blood
+double kT  = ST_V  * EV + ST_O * EO;              // drug kill, lymph node
+double kB  = ST_VB * EV + ST_O * EO;              // drug kill, marrow (stroma-protected)
 
-// ── Obinutuzumab PK / TMDD ────────────────────────────────────────────────
-double C_OBI_mgL = CENT_OBI / V1_OBI;
-double k_on_CD20 = 0.01; // apparent kon (L/mg/h)
-double CD20_OCC_ss = CD20_0 * C_OBI_mgL / (Kd_CD20 + C_OBI_mgL);
-dxdt_CENT_OBI  = -(CL_OBI + Q_OBI) / V1_OBI * CENT_OBI
-                  + Q_OBI / V2_OBI * PERI_OBI
-                  - kint_CD20 * (CD20_OCC_ss - CD20_OCC) * V1_OBI * 0.01;
-dxdt_PERI_OBI  =  Q_OBI / V1_OBI * CENT_OBI - Q_OBI / V2_OBI * PERI_OBI;
-dxdt_CD20_FREE = ksyn_CD20 * CD20_0 - kdeg_CD20 * CD20_FREE
-                 - kint_CD20 * (CD20_OCC_ss - CD20_OCC) * 0.5;
-dxdt_CD20_OCC  = kint_CD20 * (CD20_OCC_ss - CD20_OCC) * 0.5
-                 - kdeg_CD20 * CD20_OCC;
-double CD20_OCC_pct = (CD20_FREE + CD20_OCC > 0.001) ?
-                       CD20_OCC / (CD20_FREE + CD20_OCC) * 100.0 : 0;
+dxdt_S_PB = KEGR * (S_LN + S_BM) - (KH_LN + KH_BM) * hS * S_PB - (dPBs + kPB) * S_PB;
+dxdt_S_LN = KH_LN * hS * S_PB + (bS - KEGR - dTs - kT) * S_LN;
+dxdt_S_BM = KH_BM * hS * S_PB + (bS - KEGR - dTs - kB) * S_BM;
+dxdt_R_PB = KEGR * (R_LN + R_BM) - (KH_LN + KH_BM) * R_PB - (DPB0 + kPB) * R_PB;
+dxdt_R_LN = KH_LN * R_PB + (bR - KEGR - DT0 - kT) * R_LN;
+dxdt_R_BM = KH_BM * R_PB + (bR - KEGR - DT0 - kB) * R_BM;
+// cells kept in blood because BTKi blocked their homing (Wodarz 2014 measure)
+dxdt_RED  = (KH_LN + KH_BM) * HI_BTK * XS * S_PB;
 
-// ── Drug Effect Calculations ──────────────────────────────────────────────
-double E_BTKi  = Emax_BTK  * BTK_OCC_pct  / (EC50_BTK  + BTK_OCC_pct);
-double E_BCL2i = Emax_BCL2 * BCL2_OCC_pct / (EC50_BCL2 + BCL2_OCC_pct) / MCL1_ADAPT;
-double E_CD20  = Emax_CD20 * CD20_OCC_pct * NK_ACT / (EC50_CD20 + CD20_OCC_pct);
+double KILLO = EO * (S_PB + R_PB) + ST_O * EO * (S_LN + S_BM + R_LN + R_BM);
+double LYS   = kPB * (S_PB + R_PB) + kT * (S_LN + R_LN) + kB * (S_BM + R_BM);
+dxdt_EFF = KER * (1 - EFF) - KEC * KILLO * EFF;
+dxdt_NB  = KNB * NB0 - (KNB + EO) * NB;
+dxdt_UA  = KUA * (UA0 - UA) + AUA * LYS;
 
-// Composite kill rates per compartment
-double kill_ALC = (E_BTKi * 0.50 + E_BCL2i * 0.80 + E_CD20 * 0.50) * ALC;
-double kill_BM  = (E_BTKi * 0.30 + E_BCL2i * 0.90 + E_CD20 * 0.40) * BM_CLL;
-double kill_LN  = (E_BTKi * 0.60 + E_BCL2i * 0.70 + E_CD20 * 0.70) * LN_CLL;
-
-// BTKi redistribution: CLL cells egress from BM/LN to PB
-double do_egress  = (BTK_OCC_pct > egress_thr) ? 1.0 : 0.0;
-double egress_BM  = do_egress * kegress * BM_CLL;
-double egress_LN  = do_egress * kegress * LN_CLL * 0.6;
-
-// ── Disease Compartment ODEs ─────────────────────────────────────────────
-double ALC_pos = (ALC > 0) ? ALC : 0;
-double ALC_growth = kprol_CLL * ALC_pos * (1.0 - ALC_pos / Kmax_ALC);
-dxdt_ALC = ALC_growth - kill_ALC + egress_BM + egress_LN;
-if(ALC < 0.001) dxdt_ALC = 0;
-
-double BM_pos = (BM_CLL > 0) ? BM_CLL : 0;
-dxdt_BM_CLL = kprol_CLL * 0.8 * BM_pos * (1.0 - BM_pos / 100.0) - kill_BM - egress_BM;
-if(BM_CLL < 0.001) dxdt_BM_CLL = 0;
-
-double LN_pos = (LN_CLL > 0) ? LN_CLL : 0;
-dxdt_LN_CLL = kprol_CLL * 1.2 * LN_pos * (1.0 - LN_pos / 100.0) - kill_LN - egress_LN;
-if(LN_CLL < 0.001) dxdt_LN_CLL = 0;
-
-// ── MCL-1 Adaptive Resistance ─────────────────────────────────────────────
-double stim_MCL1 = BCL2_OCC_pct / 100.0;
-dxdt_MCL1_ADAPT = kin_MCL1 * stim_MCL1 * (MCL1_max - MCL1_ADAPT)
-                  - kout_MCL1 * (MCL1_ADAPT - 1.0);
-if(MCL1_ADAPT < 1.0) dxdt_MCL1_ADAPT = 0;
-
-// ── NK Cell Activation ────────────────────────────────────────────────────
-dxdt_NK_ACT = kin_NK * (CD20_OCC_pct / 100.0) * (NK_max - NK_ACT)
-              - kout_NK * (NK_ACT - 1.0);
-if(NK_ACT < 1.0) dxdt_NK_ACT = 0;
+// Friberg neutrophils; venetoclax lowers progenitor proliferation
+double EDRUG = SLV * CV; if (EDRUG > 1) EDRUG = 1;
+double FB = pow(ANC0 / (ANC > 1e-6 ? ANC : 1e-6), GAM);
+dxdt_PROL = KTR * PROL * (1 - EDRUG) * FB - KTR * PROL;
+dxdt_T1   = KTR * (PROL - T1);
+dxdt_T2   = KTR * (T1 - T2);
+dxdt_T3   = KTR * (T2 - T3);
+dxdt_ANC  = KTR * T3 - KTR * ANC;
 
 $TABLE
-// ── Concentrations ────────────────────────────────────────────────────────
-double C_IB_ngmL   = (CENT_IB  / Vd_IB) * 1000.0;
-double C_VEN_ngmL  = (CENT_VEN / V1_VEN) * 1000.0;
-double C_OBI_ugmL  = CENT_OBI / V1_OBI * 1000.0;
+double C_IB  = IB_C / V_IB * 1000;               // ng/mL
+double C_VEN = VEN_C / V1_VEN;                   // ug/mL
+double C_OBI = OBI_C / V1_OBI;                   // ug/mL
+double BTK_OCC = 100 * (1 - BTKF);
+double CLL_PB = (S_PB + R_PB) / VBLOOD;          // CLL cells 10^9/L
+double ALC = CLL_PB + NB + OTHL;                 // reported lymphocyte count
+double WBC = CLL_PB + NB + OTHL + ANC + 0.5;     // + monocytes etc.
+double MRD_PB = CLL_PB / WBC;
+double MRD_BM = (S_BM + R_BM) / (S_BM + R_BM + BMN);
+double BM_INF = 100 * MRD_BM;
+double LN_REL = (S_LN + R_LN) / LN0;
+double BURDEN = (S_PB + S_LN + S_BM + R_PB + R_LN + R_BM);
+double BURDEN_REL = BURDEN / N0;
+double RES_FRAC = (R_PB + R_LN + R_BM) / (BURDEN > 1e-12 ? BURDEN : 1e-12);
+double LOGMRD = log10(MRD_PB > 1e-12 ? MRD_PB : 1e-12);
+double DTISS = DT0;
 
-// ── Occupancies ───────────────────────────────────────────────────────────
-double BTK_OCC_out  = BTK_OCC;
-double BCL2_OCC_out = (BCL2_FREE + BCL2_OCC > 0.001) ?
-                       BCL2_OCC / (BCL2_FREE + BCL2_OCC) * 100.0 : 0;
-double CD20_OCC_out = (CD20_FREE + CD20_OCC > 0.001) ?
-                       CD20_OCC / (CD20_FREE + CD20_OCC) * 100.0 : 0;
-
-// ── Response flags (simplified IWCLL 2018) ───────────────────────────────
-double ALC_pch  = (ALC_0 > 0) ? (ALC - ALC_0) / ALC_0 * 100.0 : 0;
-int CR_flag  = (ALC < 4.0 && BM_CLL < 30.0 && LN_CLL < 20.0) ? 1 : 0;
-int PR_flag  = (ALC_pch < -50.0 && !CR_flag) ? 1 : 0;
-int PD_flag  = (ALC_pch >  50.0 && ALC > ALC_0 * 1.5) ? 1 : 0;
-int MRD_neg  = (ALC < 0.1 && BM_CLL < 5.0) ? 1 : 0;
-
-double BURDEN = (ALC / Kmax_ALC * 100.0 + BM_CLL + LN_CLL) / 3.0;
-
-$CAPTURE @annotated
-ALC          : Peripheral ALC (x1e9/L)
-BM_CLL       : BM infiltration (%)
-LN_CLL       : LN burden (%)
-BTK_OCC_out  : BTK occupancy (%)
-BCL2_OCC_out : BCL-2 occupancy (%)
-CD20_OCC_out : CD20 occupancy (%)
-MCL1_ADAPT   : MCL-1 fold-change
-NK_ACT       : NK activation fold
-C_IB_ngmL    : Ibrutinib (ng/mL)
-C_VEN_ngmL   : Venetoclax (ng/mL)
-C_OBI_ugmL   : Obinutuzumab (ug/mL)
-BURDEN       : Composite tumor burden (%)
-CR_flag      : CR achieved (1=yes)
-PR_flag      : PR achieved (1=yes)
-MRD_neg      : MRD-undetectable (1=yes)
-ALC_pch      : ALC % change from baseline
+$CAPTURE C_IB C_VEN C_OBI BTK_OCC CLL_PB ALC WBC MRD_PB MRD_BM BM_INF LN_REL
+         BURDEN BURDEN_REL RES_FRAC LOGMRD DTISS KH_LN KH_BM
 '
 
-# ── Compile Model ─────────────────────────────────────────────────────────────
-mod <- mcode("CLL_QSP", cll_model)
-
-# ── Helper: build dosing events ───────────────────────────────────────────────
-dose_events <- function(scenario = 1, end_days = 730) {
-  ev_list <- list()
-
-  # Scenario 1: Ibrutinib monotherapy 420 mg QD
-  if (scenario %in% c(1)) {
-    ev_list[["IB"]] <- ev(amt = 420, cmt = "DEPOT_IB",
-                          time = 0, ii = 24, addl = end_days - 1)
-  }
-
-  # Scenario 2: Venetoclax monotherapy (5-week ramp → 400 mg QD)
-  if (scenario %in% c(2, 4, 5, 6)) {
-    ramp <- data.frame(
-      amt  = c(20, 50, 100, 200, 400),
-      addl = c(6,   6,   6,   6,   end_days * 7 - 28) / 1,
-      time = c(0, 168, 336, 504, 672)  # hours: wk0,1,2,3,4+
-    )
-    for (i in seq_len(nrow(ramp))) {
-      ev_list[[paste0("VEN_ramp", i)]] <- ev(
-        amt  = ramp$amt[i], cmt = "DEPOT_VEN",
-        time = ramp$time[i], ii = 24,
-        addl = ceiling((ramp$time[min(i + 1, 5)] - ramp$time[i]) / 24) - 1
-      )
-    }
-    ev_list[["VEN_main"]] <- ev(amt = 400, cmt = "DEPOT_VEN",
-                                time = 672, ii = 24,
-                                addl = end_days * 24 - 1)
-  }
-
-  # Scenario 3: Obinutuzumab (cycles 1-6 q28d; cycle 1 split: D1=100mg, D2=900mg, D15=1000mg)
-  if (scenario %in% c(3, 4, 6)) {
-    obi_times <- c(0, 24, 336, 672, 1344, 2016, 2688, 3360) # h: D1,D2,D15,C2-C6
-    obi_amts  <- c(100, 900, 1000, 1000, 1000, 1000, 1000, 1000)
-    for (i in seq_along(obi_times)) {
-      ev_list[[paste0("OBI_", i)]] <- ev(amt = obi_amts[i], cmt = "CENT_OBI",
-                                         time = obi_times[i])
-    }
-  }
-
-  # Scenario 5: Ibrutinib + Venetoclax (MRD-guided fixed-duration)
-  if (scenario == 5) {
-    ev_list[["IB5"]] <- ev(amt = 420, cmt = "DEPOT_IB",
-                           time = 0, ii = 24, addl = end_days - 1)
-  }
-
-  # Scenario 6: Ven + Obi (CLL14 regimen: Obi C1-C6 + Ven 12 months)
-  if (scenario == 6) {
-    ev_list[["IB6"]] <- NULL  # no ibrutinib
-  }
-
-  do.call(c, ev_list)
+cll_mod <- function() {
+  cache_dir <- file.path(tempdir(), "cll_v2_build")
+  dir.create(cache_dir, showWarnings = FALSE)
+  mcode("cll_v2", cll_code, project = cache_dir, quiet = TRUE) %>%
+    update(atol = 1e-10, rtol = 1e-8, maxsteps = 200000)
 }
 
-# ── Scenario Definitions ──────────────────────────────────────────────────────
-scenarios <- list(
-  "1_ibrutinib_mono"      = list(use_IB=1, use_VEN=0, use_OBI=0, label="Ibrutinib 420mg QD"),
-  "2_venetoclax_mono"     = list(use_IB=0, use_VEN=1, use_OBI=0, label="Venetoclax 400mg QD"),
-  "3_obinutuzumab_mono"   = list(use_IB=0, use_VEN=0, use_OBI=1, label="Obinutuzumab x6 cycles"),
-  "4_ven_obi_cll14"       = list(use_IB=0, use_VEN=1, use_OBI=1, label="VEN+OBI (CLL14)"),
-  "5_ib_ven_combo"        = list(use_IB=1, use_VEN=1, use_OBI=0, label="Ibrutinib+Venetoclax"),
-  "6_triplet"             = list(use_IB=1, use_VEN=1, use_OBI=1, label="Triplet IB+VEN+OBI")
+# ── calibrated parameters (written by cll_calibrate.R) ──────────────────────
+CLL_CAL_FILE <- local({
+  f <- "cll_calibrated_params.rds"
+  if (!file.exists(f) && exists("CLL_DIR")) f <- file.path(CLL_DIR, f)
+  f
+})
+cll_load <- function(mod = cll_mod()) {
+  if (file.exists(CLL_CAL_FILE)) {
+    cal <- readRDS(CLL_CAL_FILE)
+    mod <- param(mod, cal$typical)
+  }
+  mod
+}
+cll_population <- function() {
+  if (file.exists(CLL_CAL_FILE)) readRDS(CLL_CAL_FILE)$population else
+    list(KV_med = 0.30, KV_omega = 1.0, FR0_med = 1e-3, FR0_omega = log(10))
+}
+
+# ── dosing helpers (time in days) ───────────────────────────────────────────
+ev_ibrutinib <- function(start = 0, days = 365, dose = 420) {
+  ev(amt = dose, cmt = "IB_GUT", time = start, ii = 1, addl = days - 1)
+}
+# 5-week ramp 20/50/100/200 mg then 400 mg; `days` counts total dosing days
+ev_venetoclax <- function(start = 0, days = 365, ramp = TRUE, dose = 400) {
+  if (!ramp) return(ev(amt = dose, cmt = "VEN_GUT", time = start, ii = 1, addl = days - 1))
+  steps <- c(20, 50, 100, 200)
+  e <- ev(amt = steps[1], cmt = "VEN_GUT", time = start, ii = 1, addl = 6)
+  for (i in 2:4) e <- c(e, ev(amt = steps[i], cmt = "VEN_GUT", time = start + 7 * (i - 1), ii = 1, addl = 6))
+  if (days > 28) e <- c(e, ev(amt = dose, cmt = "VEN_GUT", time = start + 28, ii = 1, addl = days - 29))
+  e
+}
+# CLL11/CLL14 schedule: C1 D1 100 mg, D2 900 mg, D8 and D15 1000 mg; C2-C6 D1
+ev_obinutuzumab <- function(start = 0, cycles = 6) {
+  t <- c(0, 1, 7, 14, 28 * seq_len(cycles - 1))
+  a <- c(100, 900, 1000, 1000, rep(1000, cycles - 1))
+  ev(amt = a, cmt = "OBI_C", time = start + t)
+}
+
+# ── scenarios ───────────────────────────────────────────────────────────────
+CLL_SCENARIOS <- c(
+  "1 Watch & wait (untreated)",
+  "2 Ibrutinib 420 mg QD continuous (RESONATE-2)",
+  "3 Venetoclax ramp -> 400 mg QD continuous (M13-982)",
+  "4 Obinutuzumab x6 cycles",
+  "5 Venetoclax + obinutuzumab, 12 cycles (CLL14)",
+  "6 Ibrutinib x3 cycles then ibrutinib + venetoclax x12 (CAPTIVATE)",
+  "7 Venetoclax 400 mg from day 1, no ramp (TLS teaching case)"
 )
-
-END_DAYS <- 730  # 2 years simulation
-
-# ── Run all scenarios ─────────────────────────────────────────────────────────
-run_scenario <- function(scen_id, params, end_days = END_DAYS) {
-  e <- dose_events(scen_id, end_days)
-  p <- list(use_IB  = params$use_IB,
-            use_VEN = params$use_VEN,
-            use_OBI = params$use_OBI,
-            ALC_0   = 50, BM_0 = 70, LN_0 = 60)
-  out <- mrgsim(mod, ev = e, param = p,
-                start = 0, end = end_days * 24, delta = 12) %>%
-    as_tibble() %>%
-    mutate(scenario = params$label,
-           time_days = time / 24)
-  out
+cll_events <- function(k, horizon = 730) {
+  switch(as.character(k),
+    "1" = ev(amt = 0, cmt = "IB_GUT", time = 0),
+    "2" = ev_ibrutinib(0, horizon),
+    "3" = ev_venetoclax(0, horizon),
+    "4" = ev_obinutuzumab(0),
+    "5" = c(ev_obinutuzumab(0), ev_venetoclax(21, 336 - 21)),
+    "6" = c(ev_ibrutinib(0, 84 + 336), ev_venetoclax(84, 336)),
+    "7" = ev_venetoclax(0, horizon, ramp = FALSE))
+}
+cll_sim <- function(mod, k, horizon = 730, delta = 1, param = list()) {
+  if (length(param)) mod <- param(mod, param)
+  mrgsim(mod, events = as.ev(cll_events(k, horizon)), end = horizon, delta = delta,
+         recover = FALSE) %>% as.data.frame() %>%
+    mutate(scenario = CLL_SCENARIOS[k])
 }
 
-# Map scenario number to param list
-scen_nums <- c(1, 2, 3, 4, 5, 6)
-names(scen_nums) <- names(scenarios)
-
-results <- bind_rows(lapply(seq_along(scenarios), function(i) {
-  tryCatch(
-    run_scenario(scen_nums[i], scenarios[[i]]),
-    error = function(e) { message("Scenario ", i, " error: ", e$message); NULL }
-  )
-}))
-
-# ── Plot 1: ALC over time ─────────────────────────────────────────────────────
-p1 <- ggplot(results, aes(time_days, ALC, color = scenario)) +
-  geom_line(linewidth = 1.1) +
-  geom_hline(yintercept = 4, linetype = "dashed", color = "grey50") +
-  annotate("text", x = 5, y = 5, label = "IWCLL CR threshold (4×10⁹/L)",
-           hjust = 0, size = 3.5, color = "grey50") +
-  scale_color_brewer(palette = "Set1") +
-  labs(title = "CLL — Absolute Lymphocyte Count (ALC) by Treatment",
-       x = "Time (days)", y = "ALC (×10⁹/L)", color = "Scenario") +
-  theme_bw(base_size = 13) +
-  theme(legend.position = "bottom")
-
-# ── Plot 2: BTK and BCL-2 occupancy ──────────────────────────────────────────
-p2 <- results %>%
-  filter(scenario %in% c("Ibrutinib 420mg QD", "VEN+OBI (CLL14)",
-                          "Ibrutinib+Venetoclax", "Triplet IB+VEN+OBI")) %>%
-  select(time_days, scenario, BTK_OCC_out, BCL2_OCC_out) %>%
-  pivot_longer(c(BTK_OCC_out, BCL2_OCC_out),
-               names_to = "target", values_to = "occupancy") %>%
-  mutate(target = recode(target,
-    BTK_OCC_out  = "BTK Occupancy (%)",
-    BCL2_OCC_out = "BCL-2 Occupancy (%)")) %>%
-  ggplot(aes(time_days, occupancy, color = scenario, linetype = target)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = 95, linetype = "dotted", color = "navy") +
-  annotate("text", x = 5, y = 96, label = "95% BTK target", hjust = 0, size = 3) +
-  scale_color_brewer(palette = "Set1") +
-  labs(title = "Target Occupancy: BTK vs BCL-2",
-       x = "Time (days)", y = "Occupancy (%)",
-       color = "Scenario", linetype = "Target") +
-  theme_bw(base_size = 13) +
-  theme(legend.position = "bottom")
-
-# ── Plot 3: Tumor burden composite ───────────────────────────────────────────
-p3 <- ggplot(results, aes(time_days, BURDEN, color = scenario)) +
-  geom_line(linewidth = 1.1) +
-  scale_color_brewer(palette = "Set1") +
-  labs(title = "Composite Tumor Burden (ALC + BM + LN average)",
-       x = "Time (days)", y = "Composite burden (%)", color = "Scenario") +
-  theme_bw(base_size = 13) + theme(legend.position = "bottom")
-
-# ── Plot 4: MCL-1 resistance & NK activation ──────────────────────────────────
-p4 <- results %>%
-  select(time_days, scenario, MCL1_ADAPT, NK_ACT) %>%
-  pivot_longer(c(MCL1_ADAPT, NK_ACT)) %>%
-  ggplot(aes(time_days, value, color = scenario, linetype = name)) +
-  geom_line(linewidth = 0.9) +
-  scale_color_brewer(palette = "Set1") +
-  labs(title = "Adaptive Resistance (MCL-1) and NK Activation",
-       x = "Time (days)", y = "Fold change",
-       color = "Scenario", linetype = "Variable") +
-  theme_bw(base_size = 13) + theme(legend.position = "bottom")
-
-# ── Summary response table ────────────────────────────────────────────────────
-response_table <- results %>%
-  group_by(scenario) %>%
-  summarise(
-    ALC_nadir      = round(min(ALC, na.rm = TRUE), 2),
-    ALC_nadir_day  = time_days[which.min(ALC)],
-    CR_achieved    = ifelse(any(CR_flag == 1), "Yes", "No"),
-    MRD_neg_pct    = round(mean(MRD_neg, na.rm = TRUE) * 100, 1),
-    BM_final       = round(last(BM_CLL), 1),
-    LN_final       = round(last(LN_CLL), 1),
-    .groups = "drop"
-  )
-
-cat("\n=== CLL Treatment Response Summary (2-year simulation) ===\n")
-print(response_table)
-
-# ── Print plots ───────────────────────────────────────────────────────────────
-print(p1)
-print(p2)
-print(p3)
-print(p4)
-
-# ── Clinical trial calibration notes ─────────────────────────────────────────
-cat("
-=== Calibration Reference Points ===
-RESONATE-2 (ibrutinib vs chlorambucil, Burger 2015 NEJM):
-  Ibrutinib: ORR 86%, 2yr PFS 74%; typical ALC nadir ~6-12 months
-  Model target: ALC decline to <10 x1e9/L by 6-12 months with BTKi
-
-CLL14 (venetoclax+obinutuzumab, Fischer 2019 NEJM):
-  VEN+OBI: 2yr PFS 88.2% vs 64.1% (chlorambucil+obi)
-  MRD-negative rate: 76.4% (blood), 57.0% (marrow)
-  Model target: ALC <4 and BM <30 by 12 months in most VEN+OBI patients
-
-MURANO (venetoclax+rituximab, Seymour 2018 NEJM):
-  VEN+R: 2yr PFS 84.9% vs 36.3% (bendamustine+rituximab)
-  uMRD blood: 83% at EOT
-  Model target: Deep response with combination VEN regimens
-
-SEQUOIA (zanubrutinib vs chlorambucil, Shadman 2023 NEJM):
-  zanubrutinib: 2yr PFS 85.5%, ORR 94.6%
-  Less AF vs ibrutinib (2.5% vs 10.1% in ALPINE trial)
-
-Parameter calibration: kprol_CLL=0.003 h-1 yields LDT ~9.7 months
-  consistent with intermediate-risk newly diagnosed CLL.
-  Emax and EC50 values calibrated to achieve ~86% ORR for ibrutinib
-  and ~76% MRD-neg for VEN+OBI at 12 months.
-")
+# ── run when executed directly (not when sourced by the app / scripts) ─────
+if (sys.nframe() == 0L) {
+  mod <- cll_load()
+  res <- bind_rows(lapply(seq_along(CLL_SCENARIOS), function(k) cll_sim(mod, k, 730, 7)))
+  summ <- res %>% group_by(scenario) %>% summarise(
+    ALC_peak = max(ALC), ALC_d365 = ALC[which.min(abs(time - 365))],
+    LN_d365 = LN_REL[which.min(abs(time - 365))],
+    log10MRD_min = round(min(LOGMRD), 2), ANC_nadir = min(ANC), UA_peak = max(UA),
+    .groups = "drop")
+  print(as.data.frame(summ), digits = 3)
+}

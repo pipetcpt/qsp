@@ -1,666 +1,238 @@
 # ============================================================================
-# CLL QSP Shiny App — Interactive Dashboard
-# Tabs: Patient Profile | PK | PD Biomarkers | Clinical Endpoints |
-#       Scenario Comparison | Genetic Risk
+# CLL QSP v2 — Shiny dashboard.   shiny::runApp("cll_shiny_app.R")
+# Sources cll_mrgsolve_model.R (no private copy of the model) and uses the
+# calibrated parameters in cll_calibrated_params.rds.
+# Tabs: Patient profile · PK · PD / target engagement · Clinical endpoints ·
+#       Scenario comparison · Biomarkers & safety · Virtual population ·
+#       Validation
 # ============================================================================
-
-library(shiny)
-library(shinydashboard)
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(plotly)
-library(tidyr)
-library(DT)
-
-# ── Embed mrgsolve model ──────────────────────────────────────────────────────
-cll_code <- '
-$PARAM
-Ka_IB=0.50,Vd_IB=10000,CL_IB=980,F_IB=0.25,
-kinact_BTK=0.10,Ki_BTK=1.5,kdeg_BTK=0.010,
-Ka_VEN=0.30,V1_VEN=250,V2_VEN=500,CL_VEN=65,Q_VEN=10,F_VEN=0.50,
-Ki_BCL2=0.01,BCL2_tot=100,kout_BCL2=0.10,
-V1_OBI=3.4,V2_OBI=3.0,CL_OBI=0.020,Q_OBI=0.150,
-Kd_CD20=0.001,kint_CD20=0.0003,ksyn_CD20=0.050,kdeg_CD20=0.005,CD20_0=100,
-kprol_CLL=0.0030,Kmax_ALC=300,ALC_0=50,BM_0=70,LN_0=60,
-Emax_BTK=0.70,EC50_BTK=50,Emax_BCL2=0.90,EC50_BCL2=35,Emax_CD20=0.75,EC50_CD20=50,
-kegress=0.012,egress_thr=20,
-kin_MCL1=0.008,kout_MCL1=0.050,MCL1_max=4.0,
-kin_NK=0.005,kout_NK=0.020,NK_max=3.0
-
-$CMT DEPOT_IB CENT_IB BTK_FREE BTK_OCC DEPOT_VEN CENT_VEN PERI_VEN
-     BCL2_FREE BCL2_OCC CENT_OBI PERI_OBI CD20_FREE CD20_OCC
-     ALC BM_CLL LN_CLL MCL1_ADAPT NK_ACT
-
-$INIT DEPOT_IB=0,CENT_IB=0,BTK_FREE=100,BTK_OCC=0,
-      DEPOT_VEN=0,CENT_VEN=0,PERI_VEN=0,BCL2_FREE=100,BCL2_OCC=0,
-      CENT_OBI=0,PERI_OBI=0,CD20_FREE=100,CD20_OCC=0,
-      ALC=50,BM_CLL=70,LN_CLL=60,MCL1_ADAPT=1.0,NK_ACT=1.0
-
-$ODE
-dxdt_DEPOT_IB=-Ka_IB*DEPOT_IB;
-dxdt_CENT_IB=Ka_IB*F_IB*DEPOT_IB-(CL_IB/Vd_IB)*CENT_IB;
-double C_IB_nM=(CENT_IB/Vd_IB)*(1000.0/440.5);
-double k_inact=kinact_BTK*C_IB_nM/(Ki_BTK+C_IB_nM);
-dxdt_BTK_FREE=kdeg_BTK*100.0-kdeg_BTK*BTK_FREE-k_inact*BTK_FREE;
-dxdt_BTK_OCC=k_inact*BTK_FREE-kdeg_BTK*BTK_OCC;
-double BTK_OCC_pct=BTK_OCC;
-dxdt_DEPOT_VEN=-Ka_VEN*DEPOT_VEN;
-dxdt_CENT_VEN=Ka_VEN*F_VEN*DEPOT_VEN-(CL_VEN+Q_VEN)/V1_VEN*CENT_VEN+Q_VEN/V2_VEN*PERI_VEN;
-dxdt_PERI_VEN=Q_VEN/V1_VEN*CENT_VEN-Q_VEN/V2_VEN*PERI_VEN;
-double C_VEN_nM=(CENT_VEN/V1_VEN)*(1000.0/868.4);
-double BCL2_OCC_ss=BCL2_tot*C_VEN_nM/(Ki_BCL2+C_VEN_nM);
-dxdt_BCL2_FREE=kout_BCL2*(BCL2_tot-BCL2_OCC_ss-BCL2_FREE);
-dxdt_BCL2_OCC=kout_BCL2*(BCL2_OCC_ss-BCL2_OCC);
-double BCL2_OCC_pct=(BCL2_FREE+BCL2_OCC>0.001)?BCL2_OCC/(BCL2_FREE+BCL2_OCC)*100.0:0;
-double C_OBI_mgL=CENT_OBI/V1_OBI;
-double CD20_OCC_ss=CD20_0*C_OBI_mgL/(Kd_CD20+C_OBI_mgL);
-dxdt_CENT_OBI=-(CL_OBI+Q_OBI)/V1_OBI*CENT_OBI+Q_OBI/V2_OBI*PERI_OBI-kint_CD20*(CD20_OCC_ss-CD20_OCC)*V1_OBI*0.01;
-dxdt_PERI_OBI=Q_OBI/V1_OBI*CENT_OBI-Q_OBI/V2_OBI*PERI_OBI;
-dxdt_CD20_FREE=ksyn_CD20*CD20_0-kdeg_CD20*CD20_FREE-kint_CD20*(CD20_OCC_ss-CD20_OCC)*0.5;
-dxdt_CD20_OCC=kint_CD20*(CD20_OCC_ss-CD20_OCC)*0.5-kdeg_CD20*CD20_OCC;
-double CD20_OCC_pct=(CD20_FREE+CD20_OCC>0.001)?CD20_OCC/(CD20_FREE+CD20_OCC)*100.0:0;
-double E_BTKi=Emax_BTK*BTK_OCC_pct/(EC50_BTK+BTK_OCC_pct);
-double E_BCL2i=Emax_BCL2*BCL2_OCC_pct/(EC50_BCL2+BCL2_OCC_pct)/MCL1_ADAPT;
-double E_CD20=Emax_CD20*CD20_OCC_pct*NK_ACT/(EC50_CD20+CD20_OCC_pct);
-double kill_ALC=(E_BTKi*0.50+E_BCL2i*0.80+E_CD20*0.50)*ALC;
-double kill_BM=(E_BTKi*0.30+E_BCL2i*0.90+E_CD20*0.40)*BM_CLL;
-double kill_LN=(E_BTKi*0.60+E_BCL2i*0.70+E_CD20*0.70)*LN_CLL;
-double do_eg=(BTK_OCC_pct>egress_thr)?1.0:0.0;
-double egr_BM=do_eg*kegress*BM_CLL;
-double egr_LN=do_eg*kegress*LN_CLL*0.6;
-double ALC_pos=(ALC>0)?ALC:0;
-dxdt_ALC=kprol_CLL*ALC_pos*(1.0-ALC_pos/Kmax_ALC)-kill_ALC+egr_BM+egr_LN;
-if(ALC<0.001)dxdt_ALC=0;
-double BM_pos=(BM_CLL>0)?BM_CLL:0;
-dxdt_BM_CLL=kprol_CLL*0.8*BM_pos*(1.0-BM_pos/100.0)-kill_BM-egr_BM;
-if(BM_CLL<0.001)dxdt_BM_CLL=0;
-double LN_pos=(LN_CLL>0)?LN_CLL:0;
-dxdt_LN_CLL=kprol_CLL*1.2*LN_pos*(1.0-LN_pos/100.0)-kill_LN-egr_LN;
-if(LN_CLL<0.001)dxdt_LN_CLL=0;
-double stim_MCL1=BCL2_OCC_pct/100.0;
-dxdt_MCL1_ADAPT=kin_MCL1*stim_MCL1*(MCL1_max-MCL1_ADAPT)-kout_MCL1*(MCL1_ADAPT-1.0);
-if(MCL1_ADAPT<1.0)dxdt_MCL1_ADAPT=0;
-dxdt_NK_ACT=kin_NK*(CD20_OCC_pct/100.0)*(NK_max-NK_ACT)-kout_NK*(NK_ACT-1.0);
-if(NK_ACT<1.0)dxdt_NK_ACT=0;
-
-$TABLE
-double C_IB_ngmL=(CENT_IB/Vd_IB)*1000.0;
-double C_VEN_ngmL=(CENT_VEN/V1_VEN)*1000.0;
-double C_OBI_ugmL=CENT_OBI/V1_OBI*1000.0;
-double BTK_OCC_out=BTK_OCC;
-double BCL2_OCC_out=(BCL2_FREE+BCL2_OCC>0.001)?BCL2_OCC/(BCL2_FREE+BCL2_OCC)*100.0:0;
-double CD20_OCC_out=(CD20_FREE+CD20_OCC>0.001)?CD20_OCC/(CD20_FREE+CD20_OCC)*100.0:0;
-double ALC_pch=(ALC_0>0)?(ALC-ALC_0)/ALC_0*100.0:0;
-int CR_flag=(ALC<4.0&&BM_CLL<30.0&&LN_CLL<20.0)?1:0;
-int PR_flag=(ALC_pch<-50.0&&!CR_flag)?1:0;
-int MRD_neg=(ALC<0.1&&BM_CLL<5.0)?1:0;
-double BURDEN=(ALC/Kmax_ALC*100.0+BM_CLL+LN_CLL)/3.0;
-
-$CAPTURE ALC,BM_CLL,LN_CLL,BTK_OCC_out,BCL2_OCC_out,CD20_OCC_out,
-         MCL1_ADAPT,NK_ACT,C_IB_ngmL,C_VEN_ngmL,C_OBI_ugmL,
-         BURDEN,CR_flag,PR_flag,MRD_neg,ALC_pch
-'
-
-mod <- mcode("CLL_Shiny", cll_code, quiet = TRUE)
-
-# ── Simulation helper ──────────────────────────────────────────────────────────
-simulate_cll <- function(alc0, bm0, ln0, use_ib, use_ven, use_obi,
-                          ib_dose, ven_peak_dose, end_days) {
-  ev_list <- list()
-
-  if (use_ib) {
-    ev_list$IB <- ev(amt = ib_dose, cmt = "DEPOT_IB",
-                     time = 0, ii = 24, addl = end_days - 1)
+suppressPackageStartupMessages({
+  library(shiny); library(ggplot2); library(dplyr); library(tidyr)
+})
+app_dir <- local({
+  d <- tryCatch(dirname(sys.frame(1)$ofile), error = function(e) NULL)
+  if (is.null(d) || !file.exists(file.path(d, "cll_mrgsolve_model.R"))) {
+    d <- if (file.exists("cll_mrgsolve_model.R")) "." else "chronic-lymphocytic-leukemia"
   }
+  d
+})
+CLL_DIR <- app_dir
+source(file.path(app_dir, "cll_mrgsolve_model.R"), local = TRUE)
+CLL_CAL_FILE <- file.path(app_dir, "cll_calibrated_params.rds")
+MOD <- cll_load(cll_mod())
+CAL <- readRDS(CLL_CAL_FILE)
+POP <- CAL$population
+VALID <- tryCatch(read.csv(file.path(app_dir, "cll_validation_results.csv")), error = function(e) NULL)
 
-  if (use_ven) {
-    ramp_doses <- c(20, 50, 100, 200, min(ven_peak_dose, 400))
-    ramp_times <- c(0, 168, 336, 504, 672)
-    for (i in 1:5) {
-      next_t <- if (i < 5) ramp_times[i + 1] else end_days * 24
-      add_doses <- max(0, floor((next_t - ramp_times[i]) / 24) - 1)
-      ev_list[[paste0("VEN", i)]] <- ev(
-        amt = ramp_doses[i], cmt = "DEPOT_VEN",
-        time = ramp_times[i], ii = 24, addl = add_doses
-      )
-    }
-  }
+theme_set(theme_bw(base_size = 13))
+pal <- c("#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e", "#e6ab02", "#a6761d")
 
-  if (use_obi) {
-    obi_t   <- c(0, 24, 336, 672, 1344, 2016, 2688, 3360)
-    obi_amt <- c(100, 900, 1000, 1000, 1000, 1000, 1000, 1000)
-    valid   <- obi_t <= end_days * 24
-    for (i in which(valid)) {
-      ev_list[[paste0("OBI", i)]] <- ev(amt = obi_amt[i], cmt = "CENT_OBI",
-                                        time = obi_t[i])
-    }
-  }
-
-  if (length(ev_list) == 0) {
-    e <- ev(amt = 0, cmt = "DEPOT_IB", time = 1e9)
-  } else {
-    e <- do.call(c, ev_list)
-  }
-
-  p <- list(ALC_0 = alc0, BM_0 = bm0, LN_0 = ln0)
-  mod2 <- param(mod, p)
-  init_list <- list(ALC = alc0, BM_CLL = bm0, LN_CLL = ln0)
-  mod2 <- init(mod2, init_list)
-
-  mrgsim(mod2, ev = e, start = 0, end = end_days * 24, delta = 12) %>%
-    as_tibble() %>%
-    mutate(time_days = time / 24)
+regimen_events <- function(reg, horizon) {
+  switch(reg,
+    "Watch & wait"                 = cll_events(1, horizon),
+    "Ibrutinib continuous"         = cll_events(2, horizon),
+    "Venetoclax continuous"        = cll_events(3, horizon),
+    "Obinutuzumab x6"              = cll_events(4, horizon),
+    "Venetoclax + obinutuzumab (12 cycles)" = cll_events(5, horizon),
+    "Ibrutinib + venetoclax (CAPTIVATE)"    = cll_events(6, horizon),
+    "Venetoclax 400 mg, no ramp"   = cll_events(7, horizon))
 }
+REGIMENS <- c("Watch & wait", "Ibrutinib continuous", "Venetoclax continuous", "Obinutuzumab x6",
+              "Venetoclax + obinutuzumab (12 cycles)", "Ibrutinib + venetoclax (CAPTIVATE)",
+              "Venetoclax 400 mg, no ramp")
 
-# ── UI ────────────────────────────────────────────────────────────────────────
-ui <- dashboardPage(
-  skin = "blue",
-  dashboardHeader(title = "CLL QSP Dashboard"),
-  dashboardSidebar(
-    sidebarMenu(
-      menuItem("Patient Profile",    tabName = "profile",   icon = icon("user")),
-      menuItem("PK Profiles",        tabName = "pk",        icon = icon("pills")),
-      menuItem("PD Biomarkers",      tabName = "pd",        icon = icon("flask")),
-      menuItem("Clinical Endpoints", tabName = "endpoints", icon = icon("chart-line")),
-      menuItem("Scenario Comparison",tabName = "scenarios", icon = icon("balance-scale")),
-      menuItem("Genetic Risk",       tabName = "genetics",  icon = icon("dna"))
-    )
-  ),
-  dashboardBody(
-    tabItems(
-
-      # ── Tab 1: Patient Profile ──────────────────────────────────────────────
-      tabItem("profile",
-        fluidRow(
-          box(title = "Patient Characteristics", status = "primary", solidHeader = TRUE,
-              width = 4,
-              numericInput("alc0",     "Baseline ALC (×10⁹/L)",    value = 50, min = 5,  max = 500),
-              numericInput("bm0",      "BM Infiltration (%)",        value = 70, min = 10, max = 100),
-              numericInput("ln0",      "LN Burden (relative %)",     value = 60, min = 10, max = 100),
-              numericInput("end_days", "Simulation Duration (days)", value = 730, min = 30, max = 1095),
-              hr(),
-              selectInput("rai_stage", "Rai Stage",
-                          choices = c("0 – Lymphocytosis only",
-                                      "I – + Lymphadenopathy",
-                                      "II – + Splenomegaly",
-                                      "III – + Anemia",
-                                      "IV – + Thrombocytopenia")),
-              selectInput("ighv_status", "IGHV Status",
-                          choices = c("Mutated (favourable)",
-                                      "Unmutated (unfavourable)")),
-              selectInput("cytogenetics", "Cytogenetics (FISH)",
-                          choices = c("del(13q) only – low risk",
-                                      "Normal – intermediate",
-                                      "Trisomy 12 – intermediate",
-                                      "del(11q) – high risk",
-                                      "del(17p) – very high risk"))
-          ),
-          box(title = "CLL-IPI Risk Calculator", status = "warning", solidHeader = TRUE,
-              width = 4,
-              numericInput("age_ipi",   "Age (years)",       value = 68, min = 18, max = 100),
-              numericInput("b2mg_ipi",  "β2-Microglobulin (mg/L)", value = 4.5, min = 0, max = 30),
-              hr(),
-              p(strong("CLL-IPI Score Components:")),
-              p("• Age >65: +1"),
-              p("• IGHV unmutated: +2"),
-              p("• β2M >3.5 mg/L: +2"),
-              p("• del(17p) or TP53 mut: +4"),
-              p("• Clinical stage Binet B/C or Rai I-IV: +1"),
-              hr(),
-              verbatimTextOutput("ipi_score")
-          ),
-          box(title = "Disease Summary", status = "info", solidHeader = TRUE,
-              width = 4,
-              tableOutput("patient_summary")
-          )
-        )
-      ),
-
-      # ── Tab 2: PK Profiles ─────────────────────────────────────────────────
-      tabItem("pk",
-        fluidRow(
-          box(title = "Treatment Selection", status = "primary", solidHeader = TRUE,
-              width = 3,
-              checkboxInput("use_ib",  "Ibrutinib",      value = TRUE),
-              numericInput("ib_dose",  "Ibrutinib dose (mg QD)", value = 420, min = 140, max = 560),
-              hr(),
-              checkboxInput("use_ven", "Venetoclax",     value = FALSE),
-              numericInput("ven_dose", "Peak VEN dose (mg QD)", value = 400, min = 20, max = 400),
-              hr(),
-              checkboxInput("use_obi", "Obinutuzumab",   value = FALSE),
-              actionButton("run_sim", "Run Simulation", class = "btn-success")
-          ),
-          box(title = "Ibrutinib PK", status = "info", solidHeader = TRUE,
-              width = 9, plotlyOutput("pk_ib_plot", height = "280px"))
-        ),
-        fluidRow(
-          box(title = "Venetoclax PK", status = "info", solidHeader = TRUE,
-              width = 6, plotlyOutput("pk_ven_plot", height = "280px")),
-          box(title = "Obinutuzumab PK", status = "info", solidHeader = TRUE,
-              width = 6, plotlyOutput("pk_obi_plot", height = "280px"))
-        )
-      ),
-
-      # ── Tab 3: PD Biomarkers ───────────────────────────────────────────────
-      tabItem("pd",
-        fluidRow(
-          box(title = "BTK Occupancy", status = "warning", solidHeader = TRUE,
-              width = 6, plotlyOutput("btk_occ_plot", height = "300px")),
-          box(title = "BCL-2 Occupancy", status = "warning", solidHeader = TRUE,
-              width = 6, plotlyOutput("bcl2_occ_plot", height = "300px"))
-        ),
-        fluidRow(
-          box(title = "CD20 Receptor Occupancy", status = "warning", solidHeader = TRUE,
-              width = 6, plotlyOutput("cd20_occ_plot", height = "300px")),
-          box(title = "MCL-1 Resistance & NK Activation", status = "danger", solidHeader = TRUE,
-              width = 6, plotlyOutput("adapt_plot", height = "300px"))
-        )
-      ),
-
-      # ── Tab 4: Clinical Endpoints ──────────────────────────────────────────
-      tabItem("endpoints",
-        fluidRow(
-          box(title = "Absolute Lymphocyte Count (ALC)", status = "success", solidHeader = TRUE,
-              width = 8, plotlyOutput("alc_plot", height = "320px")),
-          box(title = "IWCLL Response Summary", status = "success", solidHeader = TRUE,
-              width = 4,
-              tableOutput("response_table"),
-              hr(),
-              verbatimTextOutput("cr_time")
-          )
-        ),
-        fluidRow(
-          box(title = "Tumor Burden by Compartment", status = "primary", solidHeader = TRUE,
-              width = 6, plotlyOutput("burden_plot", height = "300px")),
-          box(title = "Composite Tumor Burden", status = "primary", solidHeader = TRUE,
-              width = 6, plotlyOutput("composite_plot", height = "300px"))
-        )
-      ),
-
-      # ── Tab 5: Scenario Comparison ─────────────────────────────────────────
-      tabItem("scenarios",
-        fluidRow(
-          box(title = "Select Scenarios to Compare", status = "primary",
-              solidHeader = TRUE, width = 12,
-              checkboxGroupInput("compare_scen",
-                label = NULL,
-                choices = c("Ibrutinib monotherapy"      = "ib",
-                            "Venetoclax monotherapy"     = "ven",
-                            "Obinutuzumab monotherapy"   = "obi",
-                            "Venetoclax + Obinutuzumab (CLL14)" = "ven_obi",
-                            "Ibrutinib + Venetoclax"     = "ib_ven",
-                            "Triple: IB + VEN + OBI"     = "triplet"),
-                selected = c("ib", "ven_obi"),
-                inline = TRUE
-              ),
-              actionButton("run_compare", "Compare Scenarios", class = "btn-primary")
-          )
-        ),
-        fluidRow(
-          box(title = "ALC Comparison", status = "info", solidHeader = TRUE,
-              width = 6, plotlyOutput("cmp_alc", height = "320px")),
-          box(title = "Composite Burden Comparison", status = "info", solidHeader = TRUE,
-              width = 6, plotlyOutput("cmp_burden", height = "320px"))
-        ),
-        fluidRow(
-          box(title = "BTK Occupancy Comparison", status = "warning", solidHeader = TRUE,
-              width = 6, plotlyOutput("cmp_btk", height = "300px")),
-          box(title = "Response Summary Table", status = "success", solidHeader = TRUE,
-              width = 6, DTOutput("cmp_table"))
-        )
-      ),
-
-      # ── Tab 6: Genetic Risk ────────────────────────────────────────────────
-      tabItem("genetics",
-        fluidRow(
-          box(title = "Prognostic Marker Impact on Treatment Selection",
-              status = "danger", solidHeader = TRUE, width = 12,
-              p("Key genomic risk factors in CLL and their implications:"),
-              DTOutput("genetics_table")
-          )
-        ),
-        fluidRow(
-          box(title = "del(17p)/TP53 — Ibrutinib vs Venetoclax Response",
-              status = "warning", solidHeader = TRUE, width = 6,
-              selectInput("del17p_flag", "Patient has del(17p)/TP53 mutation?",
-                          choices = c("No", "Yes")),
-              actionButton("run_del17p", "Simulate"),
-              plotlyOutput("del17p_plot", height = "300px")
-          ),
-          box(title = "IGHV Mutation Status — Impact on BTKi Response",
-              status = "warning", solidHeader = TRUE, width = 6,
-              selectInput("ighv_sim", "IGHV Status for Simulation",
-                          choices = c("Mutated (slower BCR)" = "mut",
-                                      "Unmutated (faster BCR)" = "unmut")),
-              actionButton("run_ighv", "Simulate"),
-              plotlyOutput("ighv_plot", height = "300px")
-          )
-        )
-      )
-    )
-  )
+ui <- navbarPage(
+  "CLL QSP v2",
+  tabPanel("Patient profile",
+    sidebarLayout(
+      sidebarPanel(width = 3,
+        sliderInput("alc0", "Baseline CLL count in blood (x10^9/L)", 5, 300, 50, step = 5),
+        sliderInput("fln", "Lymph-node + spleen burden / blood burden", 0.5, 10, 2.4, step = 0.1),
+        sliderInput("fbm", "Marrow burden / blood burden", 0.5, 6, 1.6, step = 0.1),
+        sliderInput("ldt", "Untreated doubling time (days)", 90, 1500, 365, step = 15),
+        sliderInput("kvm", "Venetoclax sensitivity (x population median)", 0.25, 4, 1, step = 0.05),
+        selectInput("fr0", "BTKi-resistant subclone at baseline (fraction)",
+                    c("none" = "0", "1e-6" = "1e-6", "1e-4" = "1e-4", "1e-2" = "1e-2"), "0"),
+        selectInput("reg", "Regimen", REGIMENS, "Venetoclax + obinutuzumab (12 cycles)"),
+        sliderInput("years", "Horizon (years)", 1, 10, 4, step = 1)),
+      mainPanel(width = 9,
+        h4("Baseline disease and derived kinetics"), tableOutput("t_profile"),
+        plotOutput("p_burden0", height = 300),
+        helpText("Homing rates and untreated tissue death are derived so that the untreated patient",
+                 "is on an exact balanced-growth trajectory with the chosen doubling time.")))),
+  tabPanel("PK",
+    plotOutput("p_pk", height = 520),
+    helpText("Ibrutinib 420 mg QD (label AUC 708 ng.h/mL), venetoclax 5-week ramp to 400 mg",
+             "(label Cmax 2.1 ug/mL), obinutuzumab 1000 mg (C1 split 100/900 mg) with",
+             "tumour-burden-dependent clearance.")),
+  tabPanel("PD / target engagement",
+    plotOutput("p_pd", height = 520)),
+  tabPanel("Clinical endpoints",
+    fluidRow(column(6, plotOutput("p_alc", height = 330)), column(6, plotOutput("p_ln", height = 330))),
+    fluidRow(column(6, plotOutput("p_mrd", height = 330)), column(6, tableOutput("t_endpoint")))),
+  tabPanel("Scenario comparison",
+    checkboxGroupInput("cmp", "Regimens", REGIMENS, REGIMENS[c(2, 5, 6)], inline = TRUE),
+    plotOutput("p_scen", height = 460), tableOutput("t_scen")),
+  tabPanel("Biomarkers & safety",
+    fluidRow(column(6, plotOutput("p_anc", height = 320)), column(6, plotOutput("p_ua", height = 320))),
+    fluidRow(column(6, plotOutput("p_nb", height = 320)), column(6, plotOutput("p_bm", height = 320)))),
+  tabPanel("Virtual population",
+    helpText("Patient-level venetoclax potency is log-normal (median and spread fitted to CLL14 blood",
+             "uMRD 76 % at <1e-4 and 40 % at <1e-6). Only this source of variability is represented."),
+    fluidRow(column(6, plotOutput("p_vp_mrd", height = 360)), column(6, plotOutput("p_vp_pfs", height = 360))),
+    tableOutput("t_vp")),
+  tabPanel("Validation",
+    helpText("Output of Rscript cll_validate.R (cll_validation_results.csv)."),
+    plotOutput("p_valid", height = 360), tableOutput("t_valid"))
 )
 
-# ── Server ────────────────────────────────────────────────────────────────────
 server <- function(input, output, session) {
-
-  # ── Reactive: main simulation ───────────────────────────────────────────────
-  sim_data <- eventReactive(input$run_sim, {
-    withProgress(message = "Running CLL simulation...", {
-      simulate_cll(
-        alc0 = input$alc0, bm0 = input$bm0, ln0 = input$ln0,
-        use_ib = input$use_ib, use_ven = input$use_ven, use_obi = input$use_obi,
-        ib_dose = input$ib_dose, ven_peak_dose = input$ven_dose,
-        end_days = input$end_days
-      )
-    })
-  }, ignoreNULL = FALSE)
-
-  # ── CLL-IPI Score ───────────────────────────────────────────────────────────
-  output$ipi_score <- renderText({
-    score <- 0
-    if (input$age_ipi > 65)             score <- score + 1
-    if (grepl("Unmutated", input$ighv_status)) score <- score + 2
-    if (input$b2mg_ipi > 3.5)           score <- score + 2
-    if (grepl("del\\(17p\\)", input$cytogenetics)) score <- score + 4
-    if (!grepl("0", input$rai_stage))   score <- score + 1
-    risk <- dplyr::case_when(
-      score <= 1 ~ "Low (10-yr OS ~92%)",
-      score <= 3 ~ "Intermediate (10-yr OS ~79%)",
-      score <= 6 ~ "High (10-yr OS ~61%)",
-      TRUE       ~ "Very High (10-yr OS ~23%)"
-    )
-    paste0("CLL-IPI Score: ", score, "\nRisk group: ", risk)
+  pars <- reactive({
+    list(ALC0 = input$alc0, FLN0 = input$fln, FBM0 = input$fbm, LDT = input$ldt,
+         KV = POP$KV_med * input$kvm, FR0 = as.numeric(input$fr0))
+  })
+  horizon <- reactive(input$years * 365)
+  run <- function(reg, delta = 1) {
+    mrgsim(param(MOD, pars()), events = as.ev(regimen_events(reg, horizon())),
+           end = horizon(), delta = delta) %>% as.data.frame() %>% mutate(regimen = reg, year = time / 365)
+  }
+  sim <- reactive(run(input$reg))
+  sim_short <- reactive({
+    mrgsim(param(MOD, pars()), events = as.ev(regimen_events(input$reg, 60)), end = 60, delta = 1 / 24) %>%
+      as.data.frame()
   })
 
-  # ── Patient summary ─────────────────────────────────────────────────────────
-  output$patient_summary <- renderTable({
-    data.frame(
-      Parameter = c("ALC", "BM Infiltration", "LN Burden", "Rai Stage",
-                    "IGHV", "Cytogenetics"),
-      Value     = c(paste0(input$alc0, " ×10⁹/L"),
-                    paste0(input$bm0, "%"),
-                    paste0(input$ln0, "%"),
-                    input$rai_stage,
-                    input$ighv_status,
-                    input$cytogenetics),
-      stringsAsFactors = FALSE
-    )
+  output$t_profile <- renderTable({
+    o <- mrgsim(param(MOD, pars()), end = 1) %>% as.data.frame()
+    pb <- input$alc0 * 5
+    data.frame(quantity = c("CLL cells in blood (10^9)", "lymph node + spleen (10^9)", "marrow (10^9)",
+                            "marrow infiltration (%)", "homing to LN (1/d)", "homing to marrow (1/d)",
+                            "untreated tissue death (%/d)", "Rai-like blood stage"),
+               value = c(pb, pb * input$fln, pb * input$fbm, round(o$BM_INF[1], 1),
+                         signif(o$KH_LN[1], 3), signif(o$KH_BM[1], 3), round(100 * o$DTISS[1], 3),
+                         if (input$alc0 >= 5) "lymphocytosis (>= 5)" else "below CLL threshold"))
   })
-
-  # ── PK plots ────────────────────────────────────────────────────────────────
-  output$pk_ib_plot <- renderPlotly({
-    d <- sim_data()
-    if (max(d$C_IB_ngmL, na.rm = TRUE) < 0.01) {
-      return(plotly_empty() %>% layout(title = "Ibrutinib not selected"))
-    }
-    plot_ly(d, x = ~time_days, y = ~C_IB_ngmL, type = "scatter", mode = "lines",
-            line = list(color = "#1565C0", width = 2)) %>%
-      layout(title = "Ibrutinib Concentration",
-             xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Concentration (ng/mL)"))
+  output$p_burden0 <- renderPlot({
+    o <- run("Watch & wait", 7)
+    o %>% select(year, S_PB, S_LN, S_BM) %>% pivot_longer(-year) %>%
+      ggplot(aes(year, value, colour = name)) + geom_line(linewidth = 1) +
+      labs(x = "years untreated", y = "CLL cells (10^9)", colour = NULL, title = "Untreated growth")
   })
-
-  output$pk_ven_plot <- renderPlotly({
-    d <- sim_data()
-    if (max(d$C_VEN_ngmL, na.rm = TRUE) < 0.01) {
-      return(plotly_empty() %>% layout(title = "Venetoclax not selected"))
-    }
-    plot_ly(d, x = ~time_days, y = ~C_VEN_ngmL, type = "scatter", mode = "lines",
-            line = list(color = "#33691E", width = 2)) %>%
-      layout(title = "Venetoclax Concentration",
-             xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Concentration (ng/mL)"))
+  output$p_pk <- renderPlot({
+    s <- sim_short() %>% select(time, `ibrutinib (ng/mL)` = C_IB, `venetoclax (ug/mL)` = C_VEN,
+                                `obinutuzumab (ug/mL)` = C_OBI) %>% pivot_longer(-time)
+    ggplot(s, aes(time, value)) + geom_line(colour = pal[3]) + facet_wrap(~name, ncol = 1, scales = "free_y") +
+      labs(x = "day", y = "plasma concentration", title = paste("First 60 days:", input$reg))
   })
-
-  output$pk_obi_plot <- renderPlotly({
-    d <- sim_data()
-    if (max(d$C_OBI_ugmL, na.rm = TRUE) < 0.01) {
-      return(plotly_empty() %>% layout(title = "Obinutuzumab not selected"))
-    }
-    plot_ly(d, x = ~time_days, y = ~C_OBI_ugmL, type = "scatter", mode = "lines",
-            line = list(color = "#BF360C", width = 2)) %>%
-      layout(title = "Obinutuzumab Concentration",
-             xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Concentration (µg/mL)"))
+  output$p_pd <- renderPlot({
+    s <- sim() %>% transmute(year, `BTK occupancy (%)` = BTK_OCC, `BTKi adaptation (0-1)` = ADP,
+                             `ADCC effector capacity (0-1)` = EFF, `redistributed cells (10^9)` = RED) %>%
+      pivot_longer(-year)
+    ggplot(s, aes(year, value)) + geom_line(colour = pal[2]) + facet_wrap(~name, scales = "free_y") +
+      labs(x = "year", y = NULL)
   })
-
-  # ── PD Biomarker plots ──────────────────────────────────────────────────────
-  output$btk_occ_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days, y = ~BTK_OCC_out, type = "scatter", mode = "lines",
-            line = list(color = "#006064", width = 2)) %>%
-      add_lines(y = 95, line = list(dash = "dash", color = "red", width = 1),
-                name = "95% target") %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "BTK Occupancy (%)", range = c(0, 105)),
-             showlegend = TRUE)
+  output$p_alc <- renderPlot({
+    ggplot(sim(), aes(year, ALC)) + geom_line(colour = pal[1], linewidth = 1) +
+      geom_hline(yintercept = 4, linetype = 2) + scale_y_log10() +
+      labs(y = "lymphocyte count (x10^9/L)", x = "year", title = "Absolute lymphocyte count")
   })
-
-  output$bcl2_occ_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days, y = ~BCL2_OCC_out, type = "scatter", mode = "lines",
-            line = list(color = "#33691E", width = 2)) %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "BCL-2 Occupancy (%)", range = c(0, 105)))
+  output$p_ln <- renderPlot({
+    ggplot(sim(), aes(year, LN_REL)) + geom_line(colour = pal[4], linewidth = 1) +
+      geom_hline(yintercept = 0.5, linetype = 2) +
+      labs(y = "LN + spleen burden / baseline", x = "year", title = "Nodal burden (PR threshold dashed)")
   })
-
-  output$cd20_occ_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days, y = ~CD20_OCC_out, type = "scatter", mode = "lines",
-            line = list(color = "#BF360C", width = 2)) %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "CD20 Occupancy (%)", range = c(0, 105)))
+  output$p_mrd <- renderPlot({
+    s <- sim() %>% transmute(year, blood = pmax(MRD_PB, 1e-8), marrow = pmax(MRD_BM, 1e-8)) %>%
+      pivot_longer(-year)
+    ggplot(s, aes(year, value, colour = name)) + geom_line(linewidth = 1) +
+      geom_hline(yintercept = c(1e-4, 1e-6), linetype = c(2, 3)) + scale_y_log10() +
+      labs(y = "MRD (CLL / leukocytes)", x = "year", colour = NULL, title = "MRD (1e-4 and 1e-6 lines)")
   })
-
-  output$adapt_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days, y = ~MCL1_ADAPT, name = "MCL-1 (fold)",
-            type = "scatter", mode = "lines",
-            line = list(color = "#D32F2F", width = 2)) %>%
-      add_lines(y = ~NK_ACT, name = "NK Activation (fold)",
-                line = list(color = "#7B1FA2", width = 2)) %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Fold change"), showlegend = TRUE)
+  output$t_endpoint <- renderTable({
+    o <- sim()
+    nad <- which.min(o$BURDEN_REL); i <- seq_len(nrow(o))
+    pd <- (o$CLL_PB >= 5 & o$CLL_PB >= 1.5 * min(o$CLL_PB[i >= nad])) | o$BURDEN_REL >= 0.5
+    j <- which(pd & i > nad)[1]
+    data.frame(endpoint = c("nadir burden (fraction of baseline)", "time of nadir (y)",
+                            "best blood MRD (log10)", "uMRD <1e-4 reached in blood", "progression (y)",
+                            "lymphocytosis peak (x10^9/L)"),
+               value = c(signif(min(o$BURDEN_REL), 3), round(o$year[nad], 2),
+                         round(log10(max(min(o$MRD_PB), 1e-12)), 2), if (min(o$MRD_PB) < 1e-4) "yes" else "no",
+                         if (is.na(j)) paste(">", input$years) else round(o$year[j], 2), round(max(o$ALC), 1)))
   })
-
-  # ── Clinical endpoint plots ─────────────────────────────────────────────────
-  output$alc_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days, y = ~ALC, type = "scatter", mode = "lines",
-            line = list(color = "#1565C0", width = 2.5), name = "ALC") %>%
-      add_lines(y = 4, line = list(dash = "dash", color = "grey", width = 1),
-                name = "IWCLL CR (4×10⁹/L)") %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "ALC (×10⁹/L)"), showlegend = TRUE)
+  scen <- reactive({
+    shiny::req(length(input$cmp) > 0)
+    bind_rows(lapply(input$cmp, function(r) run(r, 7)))
   })
-
-  output$burden_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days) %>%
-      add_lines(y = ~BM_CLL, name = "BM (%)",  line = list(color = "#E65100")) %>%
-      add_lines(y = ~LN_CLL, name = "LN (rel%)", line = list(color = "#7B1FA2")) %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Burden (%)"), showlegend = TRUE)
+  output$p_scen <- renderPlot({
+    ggplot(scen(), aes(year, pmax(BURDEN_REL, 1e-8), colour = regimen)) + geom_line(linewidth = 1) +
+      scale_y_log10() + scale_colour_manual(values = pal) +
+      labs(y = "total CLL burden / baseline", x = "year", colour = NULL) + theme(legend.position = "bottom")
   })
-
-  output$composite_plot <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days, y = ~BURDEN, type = "scatter", mode = "lines",
-            line = list(color = "#263238", width = 2)) %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Composite burden (%)"))
+  output$t_scen <- renderTable({
+    scen() %>% group_by(regimen) %>% summarise(
+      `nadir burden` = signif(min(BURDEN_REL), 3),
+      `best log10 MRD (blood)` = round(log10(max(min(MRD_PB), 1e-12)), 2),
+      `burden at end` = signif(last(BURDEN_REL), 3),
+      `ANC nadir` = round(min(ANC), 2), `peak urate` = round(max(UA), 2), .groups = "drop")
   })
-
-  output$response_table <- renderTable({
-    d <- sim_data()
-    data.frame(
-      Endpoint  = c("ALC Nadir (×10⁹/L)", "Nadir Day", "CR Achieved", "MRD-neg"),
-      Value     = c(round(min(d$ALC, na.rm = TRUE), 2),
-                    round(d$time_days[which.min(d$ALC)], 0),
-                    ifelse(any(d$CR_flag == 1), "Yes", "No"),
-                    ifelse(any(d$MRD_neg == 1), "Yes", "No")),
-      stringsAsFactors = FALSE
-    )
+  output$p_anc <- renderPlot({
+    ggplot(sim(), aes(year, ANC)) + geom_line(colour = pal[5], linewidth = 1) +
+      geom_hline(yintercept = c(1, 0.5), linetype = c(2, 3)) +
+      labs(y = "neutrophils (x10^9/L)", x = "year", title = "Neutropenia (grade 3 and 4 lines)")
   })
-
-  output$cr_time <- renderText({
-    d <- sim_data()
-    first_cr <- d$time_days[d$CR_flag == 1]
-    if (length(first_cr) > 0) {
-      paste0("CR first achieved at day ", round(min(first_cr), 0))
-    } else {
-      "CR not achieved in simulation period"
-    }
+  output$p_ua <- renderPlot({
+    ggplot(sim_short(), aes(time, UA)) + geom_line(colour = pal[2], linewidth = 1) +
+      geom_hline(yintercept = 8, linetype = 2) +
+      labs(y = "urate (mg/dL)", x = "day", title = "Tumour-lysis index, first 60 days (qualitative)")
   })
-
-  # ── Scenario comparison ─────────────────────────────────────────────────────
-  compare_data <- eventReactive(input$run_compare, {
-    scen_configs <- list(
-      ib      = list(use_ib=TRUE,  use_ven=FALSE, use_obi=FALSE, label="Ibrutinib"),
-      ven     = list(use_ib=FALSE, use_ven=TRUE,  use_obi=FALSE, label="Venetoclax"),
-      obi     = list(use_ib=FALSE, use_ven=FALSE, use_obi=TRUE,  label="Obinutuzumab"),
-      ven_obi = list(use_ib=FALSE, use_ven=TRUE,  use_obi=TRUE,  label="VEN+OBI"),
-      ib_ven  = list(use_ib=TRUE,  use_ven=TRUE,  use_obi=FALSE, label="IB+VEN"),
-      triplet = list(use_ib=TRUE,  use_ven=TRUE,  use_obi=TRUE,  label="IB+VEN+OBI")
-    )
-    withProgress(message = "Running all scenarios...", {
-      bind_rows(lapply(input$compare_scen, function(s) {
-        cfg <- scen_configs[[s]]
-        simulate_cll(input$alc0, input$bm0, input$ln0,
-                     cfg$use_ib, cfg$use_ven, cfg$use_obi,
-                     420, 400, input$end_days) %>%
-          mutate(scenario = cfg$label)
-      }))
-    })
+  output$p_nb <- renderPlot({
+    ggplot(sim(), aes(year, NB)) + geom_line(colour = pal[3], linewidth = 1) +
+      labs(y = "normal B cells (x10^9/L)", x = "year", title = "Normal B-cell depletion / recovery")
   })
-
-  pal6 <- c("#1565C0","#33691E","#BF360C","#006064","#F57F17","#7B1FA2")
-
-  output$cmp_alc <- renderPlotly({
-    d <- compare_data()
-    plot_ly(d, x = ~time_days, y = ~ALC, color = ~scenario,
-            colors = pal6, type = "scatter", mode = "lines") %>%
-      add_lines(y = 4, line = list(dash = "dash", color = "grey"), showlegend = FALSE) %>%
-      layout(xaxis = list(title = "Time (days)"), yaxis = list(title = "ALC (×10⁹/L)"),
-             legend = list(orientation = "h"))
+  output$p_bm <- renderPlot({
+    ggplot(sim(), aes(year, BM_INF)) + geom_line(colour = pal[7], linewidth = 1) +
+      labs(y = "marrow infiltration (%)", x = "year", title = "Bone marrow infiltration")
   })
-
-  output$cmp_burden <- renderPlotly({
-    d <- compare_data()
-    plot_ly(d, x = ~time_days, y = ~BURDEN, color = ~scenario,
-            colors = pal6, type = "scatter", mode = "lines") %>%
-      layout(xaxis = list(title = "Time (days)"), yaxis = list(title = "Composite burden (%)"),
-             legend = list(orientation = "h"))
-  })
-
-  output$cmp_btk <- renderPlotly({
-    d <- compare_data()
-    plot_ly(d, x = ~time_days, y = ~BTK_OCC_out, color = ~scenario,
-            colors = pal6, type = "scatter", mode = "lines") %>%
-      layout(xaxis = list(title = "Time (days)"), yaxis = list(title = "BTK Occupancy (%)"),
-             legend = list(orientation = "h"))
-  })
-
-  output$cmp_table <- renderDT({
-    d <- compare_data()
-    tbl <- d %>%
-      group_by(scenario) %>%
-      summarise(
-        ALC_nadir   = round(min(ALC, na.rm = TRUE), 2),
-        Nadir_day   = round(time_days[which.min(ALC)], 0),
-        CR          = ifelse(any(CR_flag == 1), "Yes", "No"),
-        MRD_neg     = ifelse(any(MRD_neg == 1), "Yes", "No"),
-        BM_final    = round(last(BM_CLL), 1),
-        MCL1_peak   = round(max(MCL1_ADAPT, na.rm = TRUE), 2),
-        .groups = "drop"
-      )
-    datatable(tbl, options = list(pageLength = 10, dom = "t"), rownames = FALSE)
-  })
-
-  # ── Genetics tab ────────────────────────────────────────────────────────────
-  output$genetics_table <- renderDT({
-    tbl <- data.frame(
-      Marker        = c("del(13q14)", "Normal karyotype", "Trisomy 12",
-                        "del(11q22)", "del(17p13)/TP53", "IGHV mutated",
-                        "IGHV unmutated", "NOTCH1 mut", "SF3B1 mut",
-                        "BTK C481S", "BCL-2 G101V"),
-      Frequency     = c("55%","~18%","16%","12%","7-10%","40-50%","50-60%",
-                        "10%","10%","acquired","acquired"),
-      Risk          = c("Low","Intermediate","Intermediate","High","Very High",
-                        "Favorable","Unfavorable","Poor","Poor","Resistance","Resistance"),
-      Implication   = c("miR-15a/16-1 loss → BCL-2 overexpression",
-                        "Standard prognosis",
-                        "BCR signaling activated; rituximab response",
-                        "ATM deletion; DNA damage checkpoint impaired",
-                        "p53 pathway inactivated; chemo-resistant; BTKi/VEN preferred",
-                        "Good response to all therapies; longer PFS",
-                        "BCR-driven; BTKi highly effective",
-                        "NOTCH pathway activated; chemotherapy less effective",
-                        "Aberrant splicing; reduced apoptosis; VEN preferred",
-                        "Ibrutinib resistance; switch to pirtobrutinib (non-covalent)",
-                        "Venetoclax resistance; combination with BTKi"),
-      stringsAsFactors = FALSE
-    )
-    datatable(tbl, options = list(pageLength = 15, dom = "t"), rownames = FALSE)
-  })
-
-  del17p_sim <- eventReactive(input$run_del17p, {
-    # del(17p) reduces p53 → less apoptosis (modeled as Emax_BCL2 reduction)
-    alc0 <- input$alc0; bm0 <- input$bm0; ln0 <- input$ln0
-    end_d <- input$end_days
-    # Normal
-    d_norm <- simulate_cll(alc0, bm0, ln0, TRUE, TRUE, FALSE, 420, 400, end_d) %>%
-      mutate(group = "No del(17p)")
-    # del(17p): impaired p53 → reduced apoptosis under venetoclax
-    mod_17p <- param(mod, list(Emax_BCL2 = if (input$del17p_flag == "Yes") 0.40 else 0.90,
-                                Emax_BTK  = if (input$del17p_flag == "Yes") 0.65 else 0.70))
-    e_17p <- c(ev(amt=420,cmt="DEPOT_IB",time=0,ii=24,addl=end_d-1),
-               ev(amt=400,cmt="DEPOT_VEN",time=0,ii=24,addl=end_d-1))
-    d_17p <- mrgsim(init(param(mod, list(ALC_0=alc0,BM_0=bm0,LN_0=ln0,
-                                         Emax_BCL2=if(input$del17p_flag=="Yes")0.40 else 0.90)),
-                         list(ALC=alc0,BM_CLL=bm0,LN_CLL=ln0)),
-                    ev=e_17p, start=0, end=end_d*24, delta=12) %>%
-      as_tibble() %>%
-      mutate(time_days=time/24,
-             group=if(input$del17p_flag=="Yes")"With del(17p)" else "No del(17p)")
-    bind_rows(d_norm, d_17p)
-  })
-
-  output$del17p_plot <- renderPlotly({
-    d <- del17p_sim()
-    plot_ly(d, x = ~time_days, y = ~ALC, color = ~group,
-            type = "scatter", mode = "lines") %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "ALC (×10⁹/L)"))
-  })
-
-  ighv_sim_data <- eventReactive(input$run_ighv, {
-    alc0 <- input$alc0; bm0 <- input$bm0; ln0 <- input$ln0
-    end_d <- input$end_days
-    # IGHV unmutated: stronger BCR → higher kprol_CLL
-    kprol_val <- if (input$ighv_sim == "unmut") 0.0045 else 0.0020
-    e_ib <- ev(amt = 420, cmt = "DEPOT_IB", time = 0, ii = 24, addl = end_d - 1)
-    d <- mrgsim(
-      init(param(mod, list(ALC_0=alc0, BM_0=bm0, LN_0=ln0, kprol_CLL=kprol_val)),
-           list(ALC=alc0, BM_CLL=bm0, LN_CLL=ln0)),
-      ev = e_ib, start = 0, end = end_d * 24, delta = 12
-    ) %>%
-      as_tibble() %>%
-      mutate(time_days = time / 24,
-             IGHV = if (input$ighv_sim == "unmut") "IGHV Unmutated" else "IGHV Mutated")
+  vp <- reactive({
+    g <- CAL$grids
+    d <- data.frame(kV = g$kgrid, pb = g$depth[, "pb"], bm = g$depth[, "bm"])
+    d$density <- dnorm(log(d$kV), log(POP$KV_med), POP$KV_omega)
     d
   })
-
-  output$ighv_plot <- renderPlotly({
-    d <- ighv_sim_data()
-    plot_ly(d, x = ~time_days, y = ~ALC, color = ~IGHV,
-            type = "scatter", mode = "lines") %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "ALC (×10⁹/L)"))
+  output$p_vp_mrd <- renderPlot({
+    ggplot(vp(), aes(kV, pmax(pb, -12))) + geom_line(colour = pal[1], linewidth = 1) +
+      geom_area(aes(y = -12 + 10 * density / max(density)), fill = "grey80", alpha = 0.6) +
+      geom_hline(yintercept = c(-4, -6), linetype = c(2, 3)) + scale_x_log10() +
+      labs(x = "venetoclax potency kV (1/d)", y = "log10 blood MRD at EOT+3 mo",
+           title = "CLL14 regimen: depth vs potency (grey: population)")
   })
+  output$p_vp_pfs <- renderPlot({
+    # population summary from the calibration grid: fraction above each MRD level
+    lev <- seq(-8, -1, by = 0.25)
+    fr <- sapply(lev, function(l) {
+      d <- vp(); i <- which(d$pb <= l)[1]; if (is.na(i)) return(0)
+      1 - pnorm((log(d$kV[i]) - log(POP$KV_med)) / POP$KV_omega)
+    })
+    ggplot(data.frame(lev, fr), aes(lev, 100 * fr)) + geom_step(colour = pal[4], linewidth = 1) +
+      geom_vline(xintercept = c(-4, -6), linetype = c(2, 3)) +
+      annotate("point", x = c(-4, -6), y = c(76, 40), colour = "black", size = 3) +
+      labs(x = "log10 blood MRD threshold", y = "% of patients below threshold",
+           title = "CLL14 uMRD: model (line) vs trial (points)")
+  })
+  output$t_vp <- renderTable({
+    data.frame(parameter = c("median kV (1/d)", "omega (log scale)", "BTKi-resistant carriers",
+                             "median resistant fraction"),
+               value = c(signif(POP$KV_med, 3), signif(POP$KV_omega, 3), signif(POP$PR_CARRY, 3),
+                         signif(POP$FR0_med, 3)))
+  })
+  output$p_valid <- renderPlot({
+    shiny::req(VALID)
+    VALID %>% count(role, result) %>%
+      ggplot(aes(role, n, fill = result)) + geom_col() +
+      scale_fill_manual(values = c(MISS = "#d95f02", PASS = "#1b9e77")) + labs(x = NULL, y = "checks")
+  })
+  output$t_valid <- renderTable({ shiny::req(VALID); VALID })
 }
 
-# ── Launch ────────────────────────────────────────────────────────────────────
-shinyApp(ui = ui, server = server)
+shinyApp(ui, server)
