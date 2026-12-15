@@ -1,6 +1,6 @@
 digraph CIDP_QSP {
   graph [
-    label="CIDP — Chronic Inflammatory Demyelinating Polyneuropathy\nComprehensive QSP Mechanistic Map",
+    label="CIDP — Chronic Inflammatory Demyelinating Polyneuropathy\nComprehensive QSP Mechanistic Map\nv2 — revalidated 2026-12-15",
     labelloc=t, fontsize=22, fontname="Helvetica-Bold",
     rankdir=LR, splines=curved,
     nodesep=0.3, ranksep=0.7,
@@ -329,10 +329,10 @@ digraph CIDP_QSP {
   APC_main -> MHC2; MHC2 -> TCR; TCR -> CD28; CD28 -> CD4_T;
   CD4_T -> Th1; IL12 -> Th1; CD4_T -> Th17;
   CD4_T -> Tfh; IL21 -> Tfh; CD4_T -> Treg; TGFb_T -> Treg;
-  Treg -> IL10_T; Treg -> TGFb_T;
-  IL10_T -> Th1 [label="suppresses"]; IL10_T -> M1_Mac [label="suppresses"];
+  Treg -> IL10_T [arrowhead=tee, color="#C62828", penwidth=1.1]; Treg -> TGFb_T [arrowhead=tee, color="#C62828", penwidth=1.1];
+  IL10_T -> Th1 [label="suppresses", arrowhead=tee, color="#C62828", penwidth=1.1]; IL10_T -> M1_Mac [label="suppresses", arrowhead=tee, color="#C62828", penwidth=1.1];
   CD4_T -> CD40L; CD4_T -> CD8_T; CD4_T -> CXCR3; CD4_T -> PD1;
-  CTLA4 -> Treg; PD1 -> CD4_T [label="brake"]; PD1 -> CD8_T [label="brake"];
+  CTLA4 -> Treg [arrowhead=tee, color="#C62828", penwidth=1.1]; PD1 -> CD4_T [label="brake", arrowhead=tee, color="#C62828", penwidth=1.1]; PD1 -> CD8_T [label="brake", arrowhead=tee, color="#C62828", penwidth=1.1];
   Th1 -> IL12 [label="autoamp."]; Th17 -> IL21;
 
   // Cluster 4 internal
@@ -346,7 +346,7 @@ digraph CIDP_QSP {
   IgG_tot -> AntiCASPR; IgG_tot -> AntiNF186;
   FcRn_B -> IgG_tot [label="recycles"]; IgG_tot -> FcRn_B [label="binds pH6"];
   PI3Kd -> Naive_B; BCR -> PI3Kd;
-  IL4 -> GC [label="IgG4 class sw."]; IL21_B -> IL21;
+  IL4 -> GC [label="IgG4 class sw.", arrowhead=tee, color="#C62828", penwidth=1.1]; IL21_B -> IL21;
   BAFF -> GC;
 
   // Cluster 5 internal
@@ -354,8 +354,8 @@ digraph CIDP_QSP {
   C4b2a -> C3; Comp_alt -> C3;
   C3 -> C3b; C3 -> C3a; C3b -> C5conv; C5conv -> C5;
   C5 -> C5a; C5 -> MAC;
-  C1INH -> C1q [label="inhibits"]; Factor_H -> Comp_alt [label="inhibits"];
-  Factor_I -> C3b [label="cleaves"]; CD59_prot -> MAC [label="inhibits"];
+  C1INH -> C1q [label="inhibits", arrowhead=tee, color="#C62828", penwidth=1.1]; Factor_H -> Comp_alt [label="inhibits", arrowhead=tee, color="#C62828", penwidth=1.1];
+  Factor_I -> C3b [label="cleaves", arrowhead=tee, color="#C62828", penwidth=1.1]; CD59_prot -> MAC [label="inhibits", arrowhead=tee, color="#C62828", penwidth=1.1];
 
   // Cluster 6 internal
   TNFa -> VCAM1; TNFa -> ICAM1; IL1B -> E_Selectin;
@@ -387,7 +387,7 @@ digraph CIDP_QSP {
   Axonal_loss -> Wallerian; Wallerian -> SARM1;
   Axonal_loss -> NfL_pr; Axonal_loss -> NfH_pr;
   Schwann_c -> Remyelin; Remyelin -> Myelin_sh; Remyelin -> Nerve_repair;
-  TGFb_T -> Remyelin; M2_Mac -> Remyelin;
+  TGFb_T -> Remyelin; M2_Mac -> Remyelin [arrowhead=tee, color="#C62828", penwidth=1.1];
 
   // Cluster 9 internal
   Slowed_NCV -> NCV_mot; Slowed_NCV -> NCV_sens;
@@ -407,35 +407,35 @@ digraph CIDP_QSP {
   IVIG_C1 -> IVIG_C2; IVIG_C2 -> IVIG_C1;
   IVIG_C1 -> FcRn_free; FcRn_free -> FcRn_sat_d;
   FcRn_sat_d -> IgG_catab;
-  IVIG_C1 -> IVIG_comp_sc; IVIG_comp_sc -> C3;
-  IVIG_C1 -> IVIG_FcgR_bl; IVIG_FcgR_bl -> FcgR_inn;
-  IVIG_C1 -> IVIG_Sialyl; IVIG_Sialyl -> IVIG_Treg_ex;
-  IVIG_Treg_ex -> Treg; IVIG_C1 -> IVIG_AntiIg;
+  IVIG_C1 -> IVIG_comp_sc; IVIG_comp_sc -> C3 [arrowhead=tee, color="#C62828", penwidth=1.1];
+  IVIG_C1 -> IVIG_FcgR_bl; IVIG_FcgR_bl -> FcgR_inn [arrowhead=tee, color="#C62828", penwidth=1.1];
+  IVIG_C1 -> IVIG_Sialyl; IVIG_Sialyl -> IVIG_Treg_ex [arrowhead=tee, color="#C62828", penwidth=1.1];
+  IVIG_Treg_ex -> Treg [arrowhead=tee, color="#C62828", penwidth=1.1]; IVIG_C1 -> IVIG_AntiIg;
 
   // Cluster 11 internal
   Pred_dose -> CS_plasma; Dex_dose -> CS_plasma;
   CS_plasma -> GR_rec; GR_rec -> NFkB_CS; GR_rec -> AP1_CS;
-  NFkB_CS -> IL6_inn [label="down"]; NFkB_CS -> TNFa [label="down"]; NFkB_CS -> IL1B [label="down"];
-  AP1_CS -> MMP9 [label="down"]; GR_rec -> Annexin1;
-  Annexin1 -> M1_Mac [label="inhibits PLA2"];
-  CS_plasma -> CS_Th_inh; CS_Th_inh -> Th1; CS_Th_inh -> Th17;
-  GR_rec -> CS_IL10; CS_IL10 -> IL10_T;
+  NFkB_CS -> IL6_inn [label="down", arrowhead=tee, color="#C62828", penwidth=1.1]; NFkB_CS -> TNFa [label="down", arrowhead=tee, color="#C62828", penwidth=1.1]; NFkB_CS -> IL1B [label="down", arrowhead=tee, color="#C62828", penwidth=1.1];
+  AP1_CS -> MMP9 [label="down", arrowhead=tee, color="#C62828", penwidth=1.1]; GR_rec -> Annexin1;
+  Annexin1 -> M1_Mac [label="inhibits PLA2", arrowhead=tee, color="#C62828", penwidth=1.1];
+  CS_plasma -> CS_Th_inh; CS_Th_inh -> Th1 [arrowhead=tee, color="#C62828", penwidth=1.1]; CS_Th_inh -> Th17 [arrowhead=tee, color="#C62828", penwidth=1.1];
+  GR_rec -> CS_IL10; CS_IL10 -> IL10_T [arrowhead=tee, color="#C62828", penwidth=1.1];
   CS_plasma -> CS_BMD_se; CS_plasma -> CS_Gluc_se;
-  PLEX_dose -> PLEX_IgG; PLEX_IgG -> IgG_tot;
-  PLEX_dose -> PLEX_Comp; PLEX_Comp -> C3;
+  PLEX_dose -> PLEX_IgG; PLEX_IgG -> IgG_tot [arrowhead=tee, color="#C62828", penwidth=1.1];
+  PLEX_dose -> PLEX_Comp; PLEX_Comp -> C3 [arrowhead=tee, color="#C62828", penwidth=1.1];
 
   // Cluster 12 internal
   RTX_dose -> Cp_RTX; Cp_RTX -> RTX_TMDD;
-  RTX_TMDD -> CD20_B; CD20_B -> B_depl;
-  Cp_RTX -> RTX_ADCC; RTX_ADCC -> B_depl;
-  B_depl -> Naive_B [label="depletes"]; B_depl -> MemB [label="depletes"];
-  B_depl -> Plasma_inh; Plasma_inh -> LLPlasma;
+  RTX_TMDD -> CD20_B [arrowhead=tee, color="#C62828", penwidth=1.1]; CD20_B -> B_depl;
+  Cp_RTX -> RTX_ADCC; RTX_ADCC -> B_depl [arrowhead=tee, color="#C62828", penwidth=1.1];
+  B_depl -> Naive_B [label="depletes", arrowhead=tee, color="#C62828", penwidth=1.1]; B_depl -> MemB [label="depletes", arrowhead=tee, color="#C62828", penwidth=1.1];
+  B_depl -> Plasma_inh [arrowhead=tee, color="#C62828", penwidth=1.1]; Plasma_inh -> LLPlasma [arrowhead=tee, color="#C62828", penwidth=1.1];
   Efc_dose -> Cp_Efc; Cp_Efc -> FcRn_blk_b;
   Roz_dose -> FcRn_blk_b; Bat_dose -> FcRn_blk_b;
-  FcRn_blk_b -> FcRn_B; FcRn_blk_b -> IgG_clr_b;
-  IgG_clr_b -> IgG_tot; IgG_clr_b -> AntiNF155; IgG_clr_b -> AntiCNTN1;
-  IgG_clr_b -> AntiCASPR;
-  Ava_dose -> C5a_blk; C5a_blk -> C5a; C5a_blk -> M1_Mac;
+  FcRn_blk_b -> FcRn_B [arrowhead=tee, color="#C62828", penwidth=1.1]; FcRn_blk_b -> IgG_clr_b [arrowhead=tee, color="#C62828", penwidth=1.1];
+  IgG_clr_b -> IgG_tot [arrowhead=tee, color="#C62828", penwidth=1.1]; IgG_clr_b -> AntiNF155 [arrowhead=tee, color="#C62828", penwidth=1.1]; IgG_clr_b -> AntiCNTN1 [arrowhead=tee, color="#C62828", penwidth=1.1];
+  IgG_clr_b -> AntiCASPR [arrowhead=tee, color="#C62828", penwidth=1.1];
+  Ava_dose -> C5a_blk; C5a_blk -> C5a [arrowhead=tee, color="#C62828", penwidth=1.1]; C5a_blk -> M1_Mac [arrowhead=tee, color="#C62828", penwidth=1.1];
 
   // =========================================================
   // CROSS-CLUSTER EDGES
@@ -449,7 +449,7 @@ digraph CIDP_QSP {
   mDC -> APC_main; M1_Mac -> IL12; M1_Mac -> APC_main;
 
   // T cell → B cell
-  IL21 -> IL21_B; IL4 -> IL4;
+  IL21 -> IL21_B; IL4 -> IL4 [arrowhead=tee, color="#C62828", penwidth=1.1];
 
   // B cell → complement
   AntiNF155 -> C1q; AntiCASPR -> C1q; AntiNF186 -> C1q;
@@ -471,24 +471,67 @@ digraph CIDP_QSP {
   // IVIG catabolism effects
   IgG_catab -> IgG_tot; IgG_catab -> AntiNF155;
   IgG_catab -> AntiCNTN1; IgG_catab -> AntiCASPR;
-  IVIG_AntiIg -> AntiNF155; IVIG_AntiIg -> AntiCNTN1;
+  IVIG_AntiIg -> AntiNF155 [arrowhead=tee, color="#C62828", penwidth=1.1]; IVIG_AntiIg -> AntiCNTN1 [arrowhead=tee, color="#C62828", penwidth=1.1];
 
   // PLEX → IgG
-  PLEX_IgG -> AntiNF155; PLEX_IgG -> AntiCNTN1;
+  PLEX_IgG -> AntiNF155 [arrowhead=tee, color="#C62828", penwidth=1.1]; PLEX_IgG -> AntiCNTN1 [arrowhead=tee, color="#C62828", penwidth=1.1];
 
   // RTX → Ab (via B cell depletion)
   LLPlasma -> AntiNF155 [label="produces"];
   LLPlasma -> AntiCNTN1 [label="produces"];
 
   // Treg → macrophage polarization
-  Treg -> M2_Mac; M2_Mac -> IL10_T; M2_Mac -> TGFb_T;
+  Treg -> M2_Mac [arrowhead=tee, color="#C62828", penwidth=1.1]; M2_Mac -> IL10_T [arrowhead=tee, color="#C62828", penwidth=1.1]; M2_Mac -> TGFb_T [arrowhead=tee, color="#C62828", penwidth=1.1];
 
   // IVIG FcgR effect
-  IVIG_FcgR_bl -> FcgR_inn;
+  IVIG_FcgR_bl -> FcgR_inn [arrowhead=tee, color="#C62828", penwidth=1.1];
 
   // Kv channel unmasking
   Kv11_12 -> Cond_block [label="unmasked"];
 
   // Axonal loss biomarkers
   NfL_pr -> NfL_serum; NfH_pr -> NfH_serum;
+
+  // =========================================================
+  // LEGEND and v2 ODE MODEL STRUCTURE
+  // =========================================================
+  subgraph cluster_99_legend {
+    label="Legend"; style=filled; color="#ECEFF1"; fontcolor="#263238"; fontsize=12;
+    L_act1 [label="activates /\nproduces", fillcolor="#FFFFFF", shape=box];
+    L_act2 [label="downstream\nnode",      fillcolor="#FFFFFF", shape=box];
+    L_inh1 [label="inhibits /\ndepletes",  fillcolor="#FFFFFF", shape=box];
+    L_inh2 [label="suppressed\nnode",      fillcolor="#FFFFFF", shape=box];
+    L_act1 -> L_act2 [label="activation", color="#37474F"];
+    L_inh1 -> L_inh2 [label="inhibition", arrowhead=tee, color="#C62828", penwidth=1.1];
+  }
+
+  subgraph cluster_98_odemodel {
+    label="mrgsolve v2 model structure\n(34 ODE states)"; style=filled; color="#E0F2F1";
+    fontcolor="#004D40"; fontsize=12;
+
+    M_clone   [label="Bistable autoreactive\nT-cell clone (Tauto)\nHill self-amplification", fillcolor="#4DB6AC", fontcolor=white];
+    M_ag      [label="Antigen drive\nconstitutive + neo-epitope\nfrom damaged nerve",        fillcolor="#80CBC4"];
+    M_sep     [label="Separatrix\ncross it = drug-free\nremission",                          fillcolor="#B2DFDB"];
+    M_ab1     [label="IgG1/IgG3 axis\nfrom CD20- long-lived\nplasma cells",                  fillcolor="#80CBC4"];
+    M_ab4     [label="IgG4 axis\nfrom CD20+ short-lived\nplasmablasts",                      fillcolor="#80CBC4"];
+    M_comp    [label="Complement + macrophage\neffector arm\n(IgG1/IgG3 only)",              fillcolor="#4DB6AC", fontcolor=white];
+    M_nod     [label="Paranodal detachment\n(IgG4, complement-\nindependent)",               fillcolor="#4DB6AC", fontcolor=white];
+    M_cb      [label="Conduction block\nFAST, reversible\ntau ~3 days",                      fillcolor="#26A69A", fontcolor=white];
+    M_axon    [label="Axonal loss\nSLOW, irreversible\ndisability floor",                    fillcolor="#00897B", fontcolor=white];
+    M_scale   [label="MRC / INCAT / I-RODS\ngrip / CMAP / MCV / NfL",                         fillcolor="#B2DFDB"];
+    M_rtx     [label="Rituximab selectivity\nworks in IgG4 nodopathy,\nnot in classic CIDP",  fillcolor="#FFCCBC"];
+    M_fcrn    [label="FcRn handling\nIVIG saturation /\nefgartigimod blockade",              fillcolor="#FFCCBC"];
+
+    M_ag -> M_clone; M_clone -> M_sep [style=dashed];
+    M_clone -> M_ab1; M_clone -> M_ab4;
+    M_ab1 -> M_comp; M_ab4 -> M_nod;
+    M_comp -> M_cb; M_nod -> M_cb;
+    M_comp -> M_axon; M_cb -> M_axon;
+    M_cb -> M_scale; M_axon -> M_scale;
+    M_axon -> M_ag [label="neo-epitope\nfeedback", style=dashed];
+    M_rtx -> M_ab4 [arrowhead=tee, color="#C62828", penwidth=1.1];
+    M_fcrn -> M_ab1 [arrowhead=tee, color="#C62828", penwidth=1.1];
+    M_fcrn -> M_ab4 [arrowhead=tee, color="#C62828", penwidth=1.1];
+  }
+
 }
