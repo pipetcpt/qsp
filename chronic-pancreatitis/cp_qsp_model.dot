@@ -1,12 +1,12 @@
 digraph ChronicPancreatitis_QSP {
     graph [
-        label="Chronic Pancreatitis QSP Model\nMechanistic Map v1.0"
+        label="Chronic Pancreatitis QSP Model\nMechanistic Map v2 (validated 2026-12-15) - flat arrowheads = inhibition, dotted grey = not supported by RCTs"
         labelloc=t
         fontsize=22
         fontname="Helvetica-Bold"
         bgcolor="#FAFAFA"
-        rankdir=TB
-        splines=ortho
+        rankdir=LR
+        splines=true
         nodesep=0.4
         ranksep=0.7
         compound=true
@@ -208,9 +208,9 @@ digraph ChronicPancreatitis_QSP {
         CELIAC_BLOCK [label="Celiac Plexus\nBlock/Neurolysis" fillcolor="#80DEEA" color="#006064"]
 
         // Antifibrotics
-        PIRFENIDONE [label="Pirfenidone\n(TGF-β inhibitor)" fillcolor="#80DEEA" color="#006064"]
-        NINTEDANIB [label="Nintedanib\n(RTK inhibitor)" fillcolor="#80DEEA" color="#006064"]
-        LOSARTAN [label="Losartan/ACEi\n(RAAS blockade)" fillcolor="#80DEEA" color="#006064"]
+        PIRFENIDONE [label="Pirfenidone\n(TGF-β inhibitor)\npreclinical only" fillcolor="#80DEEA" color="#006064"]
+        NINTEDANIB [label="Nintedanib\n(RTK inhibitor)\npreclinical only" fillcolor="#80DEEA" color="#006064"]
+        LOSARTAN [label="Losartan/ACEi\n(RAAS blockade)\npreclinical only" fillcolor="#80DEEA" color="#006064"]
 
         // CFTR modulators
         CFTR_MOD [label="CFTR Modulators\n(Lumacaftor/\nIvacaftor)" fillcolor="#80DEEA" color="#006064"]
@@ -225,7 +225,7 @@ digraph ChronicPancreatitis_QSP {
         PPI [label="PPI\n(Gastric pH ↑\nfor PERT)" fillcolor="#80DEEA" color="#006064"]
 
         // Octreotide
-        OCTREOTIDE [label="Octreotide\n(Somatostatin\nAnalogue)" fillcolor="#80DEEA" color="#006064"]
+        OCTREOTIDE [label="Octreotide\n(Somatostatin\nAnalogue)\nno proven benefit" fillcolor="#80DEEA" color="#006064"]
     }
 
     // =====================================================================
@@ -355,8 +355,8 @@ digraph ChronicPancreatitis_QSP {
     IL6 -> Th17 [color="#880E4F"]
     TREG -> Th1 [style=dashed label="suppress" color="#2E7D32"]
     TREG -> Th17 [style=dashed label="suppress" color="#2E7D32"]
-    IL10 -> NFKB [style=dashed label="inhibit" color="#2E7D32"]
-    IL10 -> TNFa [style=dashed label="inhibit" color="#2E7D32"]
+    IL10 -> NFKB [style=dashed arrowhead=tee label="inhibit" color="#2E7D32"]
+    IL10 -> TNFa [style=dashed arrowhead=tee label="inhibit" color="#2E7D32"]
     PDAC_RISK -> PDAC [label="malignant transformation" color="#B71C1C"]
 
     // Inflammation → PSC Activation
@@ -379,7 +379,7 @@ digraph ChronicPancreatitis_QSP {
     COL1A1 -> ECM [color="#4527A0"]
     FIBRONECTIN -> ECM [color="#4527A0"]
     MMP -> ECM [style=dashed label="degrade" color="#2E7D32"]
-    TIMP -> MMP [style=dashed label="inhibit" color="#C62828"]
+    TIMP -> MMP [style=dashed arrowhead=tee label="inhibit" color="#C62828"]
     ECM -> FIBROSIS [color="#4527A0"]
     PSC_ACTIV -> PSC_QUIESC [style=dashed label="revert (reversibility)" color="#2E7D32"]
     STELLATE_SENESC -> FIBROSIS [label="SASP amplifies" color="#424242"]
@@ -438,54 +438,54 @@ digraph ChronicPancreatitis_QSP {
     PERIPH_SENS -> PAIN_CHRONIC [color="#F57F17"]
     NEURAL_REMO -> PERIPH_SENS [color="#F57F17"]
     PSYCH -> CENTRAL_SENS [label="catastrophizing" color="#6A1B9A"]
-    OPIOID_REC -> PERIPH_SENS [style=dashed label="inhibit" color="#2E7D32"]
-    OPIOID_REC -> DORSAL_HORN [style=dashed label="inhibit" color="#2E7D32"]
-    GABA_INHIB -> CENTRAL_SENS [style=dashed label="inhibit" color="#2E7D32"]
-    DESCEND_INHIB -> DORSAL_HORN [style=dashed label="inhibit" color="#2E7D32"]
+    OPIOID_REC -> PERIPH_SENS [style=dashed arrowhead=tee label="inhibit" color="#2E7D32"]
+    OPIOID_REC -> DORSAL_HORN [style=dashed arrowhead=tee label="inhibit" color="#2E7D32"]
+    GABA_INHIB -> CENTRAL_SENS [style=dashed arrowhead=tee label="inhibit" color="#2E7D32"]
+    DESCEND_INHIB -> DORSAL_HORN [style=dashed arrowhead=tee label="inhibit" color="#2E7D32"]
 
     // Drug PK/PD Effects
     PPI -> PERT_PK [label="↑pH → coating\nstabilized" color="#006064"]
     PERT_DOSE -> PERT_PK [color="#006064"]
     PERT_PK -> PERT_ACT [color="#006064"]
-    PERT_ACT -> FAT_MALAB [style=dashed label="improve" color="#2E7D32"]
-    PERT_ACT -> PROTEIN_MALAB [style=dashed label="improve" color="#2E7D32"]
-    PERT_ACT -> CARB_MALAB [style=dashed label="improve" color="#2E7D32"]
+    PERT_ACT -> FAT_MALAB [style=dashed arrowhead=tee label="improve" color="#2E7D32"]
+    PERT_ACT -> PROTEIN_MALAB [style=dashed arrowhead=tee label="improve" color="#2E7D32"]
+    PERT_ACT -> CARB_MALAB [style=dashed arrowhead=tee label="improve" color="#2E7D32"]
     PERT_ACT -> CCK [label="feedback inhibition" color="#006064"]
-    PERT_ACT -> PAIN_CHRONIC [style=dashed label="CCK-mediated pain ↓" color="#2E7D32"]
+    PERT_ACT -> PAIN_CHRONIC [style=dotted arrowhead=none label="no pain benefit\n(RCT meta-analysis)" color="#9E9E9E" fontcolor="#757575"]
 
     OPIOID_DRUG -> OPIOID_PK [color="#006064"]
     OPIOID_PK -> OPIOID_REC [color="#006064"]
     OPIOID_DRUG -> OPIOID_DEPEND [label="chronic use" color="#C62828"]
 
-    GABAPENTIN -> PERIPH_SENS [style=dashed label="α2δ Ca²⁺ channel block" color="#2E7D32"]
-    GABAPENTIN -> CENTRAL_SENS [style=dashed label="inhibit" color="#2E7D32"]
+    GABAPENTIN -> PERIPH_SENS [style=dashed arrowhead=tee label="α2δ Ca²⁺ channel block" color="#2E7D32"]
+    GABAPENTIN -> CENTRAL_SENS [style=dashed arrowhead=tee label="inhibit" color="#2E7D32"]
 
-    NSAID_DRUG -> TNFa [style=dashed label="COX inhibition" color="#2E7D32"]
-    NSAID_DRUG -> PERIPH_SENS [style=dashed label="PGE₂ ↓" color="#2E7D32"]
+    NSAID_DRUG -> TNFa [style=dashed arrowhead=tee label="COX inhibition" color="#2E7D32"]
+    NSAID_DRUG -> PERIPH_SENS [style=dashed arrowhead=tee label="PGE₂ ↓" color="#2E7D32"]
 
     ANTIDEPRES -> DESCEND_INHIB [label="5-HT/NE modulation" color="#006064"]
     ANTIDEPRES -> PSYCH [style=dashed label="treat depression" color="#2E7D32"]
 
-    CELIAC_BLOCK -> PERIPH_SENS [style=dashed label="block splanchnic\nnerves" color="#2E7D32"]
+    CELIAC_BLOCK -> PERIPH_SENS [style=dashed arrowhead=tee label="block splanchnic\nnerves" color="#2E7D32"]
 
-    PIRFENIDONE -> TGFb [style=dashed label="inhibit TGF-β" color="#2E7D32"]
-    PIRFENIDONE -> PSC_ACTIV [style=dashed label="↓fibrosis" color="#2E7D32"]
-    NINTEDANIB -> PDGF [style=dashed label="inhibit RTK" color="#2E7D32"]
-    NINTEDANIB -> VEGF [style=dashed label="inhibit RTK" color="#2E7D32"]
-    LOSARTAN -> ANGII [style=dashed label="AT1R block" color="#2E7D32"]
-    LOSARTAN -> PSC_ACTIV [style=dashed label="↓activation" color="#2E7D32"]
+    PIRFENIDONE -> TGFb [style=dashed arrowhead=tee label="inhibit TGF-β" color="#2E7D32"]
+    PIRFENIDONE -> PSC_ACTIV [style=dashed arrowhead=tee label="↓fibrosis" color="#2E7D32"]
+    NINTEDANIB -> PDGF [style=dashed arrowhead=tee label="inhibit RTK" color="#2E7D32"]
+    NINTEDANIB -> VEGF [style=dashed arrowhead=tee label="inhibit RTK" color="#2E7D32"]
+    LOSARTAN -> ANGII [style=dashed arrowhead=tee label="AT1R block" color="#2E7D32"]
+    LOSARTAN -> PSC_ACTIV [style=dashed arrowhead=tee label="↓activation" color="#2E7D32"]
 
     CFTR_MOD -> CFTR [label="potentiate/correct" color="#1565C0"]
 
-    ANTIOXID -> OXIDATIVE [style=dashed label="scavenge ROS" color="#2E7D32"]
-    ANTIOXID -> PSC_ACTIV [style=dashed label="↓activation" color="#2E7D32"]
+    ANTIOXID -> OXIDATIVE [style=dashed arrowhead=tee label="scavenge ROS" color="#2E7D32"]
+    ANTIOXID -> PSC_ACTIV [style=dashed arrowhead=tee label="↓activation" color="#2E7D32"]
 
-    INSULIN_TX -> T3cDM [style=dashed label="glycemic control" color="#2E7D32"]
+    INSULIN_TX -> T3cDM [style=dashed arrowhead=tee label="glycemic control" color="#2E7D32"]
     INSULIN_TX -> HYPOGLYCEMIA [label="risk" color="#C62828"]
 
-    OCTREOTIDE -> ACINAR [style=dashed label="↓enzyme secretion" color="#006064"]
-    OCTREOTIDE -> CCK [style=dashed label="inhibit" color="#006064"]
-    OCTREOTIDE -> DUCT_PRESS [style=dashed label="↓ductal pressure" color="#006064"]
+    OCTREOTIDE -> ACINAR [style=dashed arrowhead=tee label="↓enzyme secretion" color="#006064"]
+    OCTREOTIDE -> CCK [style=dashed arrowhead=tee label="inhibit" color="#006064"]
+    OCTREOTIDE -> DUCT_PRESS [style=dashed arrowhead=tee label="↓ductal pressure" color="#006064"]
 
     // Biomarkers
     ACINAR_DEATH -> SERUM_AMYLASE [color="#37474F"]
@@ -530,4 +530,36 @@ digraph ChronicPancreatitis_QSP {
     FIBROSIS -> PDAC [label="stroma promotes" color="#B71C1C"]
     PSEUDOCYST -> HOSP_RATE [color="#33691E"]
     PORTALHTN -> HOSP_RATE [color="#33691E"]
+
+    // =====================================================================
+    // SUBGRAPH 13 (v2): procedures, behaviour and model-specific loops
+    // =====================================================================
+    subgraph cluster_v2 {
+        label="v2 model: procedures, behaviour, tolerance, burn-out"
+        style=filled fillcolor="#ECEFF1" color="#37474F" penwidth=2
+        fontsize=13 fontcolor="#37474F"
+        CESSATION [label="Alcohol + smoking\ncessation" fillcolor="#CFD8DC" color="#37474F"]
+        ESWL_STENT [label="Endoscopy\nESWL + stent (1 y)\npatency t1/2 ~55 d" fillcolor="#CFD8DC" color="#37474F"]
+        LPJ [label="Surgical drainage\n(LPJ / Frey)\ndurable" fillcolor="#CFD8DC" color="#37474F"]
+        DISTAL_PX [label="Distal\npancreatectomy" fillcolor="#CFD8DC" color="#37474F"]
+        OPIOID_TOL [label="Opioid tolerance" fillcolor="#CFD8DC" color="#37474F"]
+        SECRETION_P [label="Ongoing secretion\n(acinar mass)" fillcolor="#CFD8DC" color="#37474F"]
+        PLACEBO [label="Placebo / expectation\n(24 % in blinded trials)" fillcolor="#CFD8DC" color="#37474F"]
+        ANTIOX_CAP [label="Antioxidant capacity\n(selenium, vit C/E)" fillcolor="#CFD8DC" color="#37474F"]
+    }
+    CESSATION -> ALCOHOL [arrowhead=tee color="#37474F"]
+    CESSATION -> SMOKING [arrowhead=tee color="#37474F"]
+    ESWL_STENT -> CALCIFICATION [arrowhead=tee label="fragments stones" color="#37474F"]
+    ESWL_STENT -> DUCT_PRESS [arrowhead=tee label="transient\ndecompression" color="#37474F"]
+    LPJ -> DUCT_PRESS [arrowhead=tee label="durable\ndecompression" color="#37474F"]
+    DISTAL_PX -> BETA_LOSS [label="removes islet-rich tail" color="#C62828"]
+    DISTAL_PX -> DUCT_PRESS [arrowhead=tee color="#37474F"]
+    OPIOID_REC -> OPIOID_TOL [label="weeks" color="#37474F"]
+    OPIOID_TOL -> OPIOID_REC [arrowhead=tee color="#37474F"]
+    ACINAR -> SECRETION_P [color="#37474F"]
+    SECRETION_P -> DUCT_PRESS [label="pressure needs secretion\n(burn-out)" color="#37474F"]
+    PLACEBO -> PAIN_CHRONIC [arrowhead=tee style=dashed color="#37474F"]
+    ANTIOXID -> ANTIOX_CAP [label="raises only if deficient" color="#37474F"]
+    ANTIOX_CAP -> OXIDATIVE [arrowhead=tee color="#37474F"]
+    SMOKING -> CALCIFICATION [label="HR ~5" color="#E65100"]
 }

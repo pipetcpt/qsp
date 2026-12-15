@@ -21,53 +21,59 @@
 | 산화 스트레스 | ROS 축적 → 선세포 손상 | 세포사, 염증 지속 |
 | 췌관 고압·결석 | 점액 마개·췌석 → 담관 폐쇄 | 통증 악화, 감염 위험 |
 
-## 주요 약물 표적 (Drug Targets)
+## 주요 치료 (Treatments in the v2 model)
 
-- **췌장 효소 보충(PERT — 판크레아제/리파제)**: 외분비 부전 교정 → 지방 흡수율 개선, 영양 상태 회복
-- **아편유사제(Opioid)**: 중추·말초 mu 수용체 → 내장 통증 감소, 중독 위험 동반
-- **Gabapentin/Pregabalin**: 전압 의존성 Ca²⁺ 채널(α2δ) 억제 → 중추 신경 감작 완화
-- **항섬유화제(Pirfenidone/로사르탄)**: TGF-β 신호 억제 → PSC 활성·콜라겐 합성 감소 (연구용)
-- **항산화 보충제**: 셀레늄·비타민 C/E·메티오닌 → ROS 감소 (EUROPAC-2 등)
+- **금주·금연**: 손상 구동력 제거 → 외분비 기능 안정화·통증 감소 (Gullo 1988, Strum 1995)
+- **췌장 효소 보충(PERT) + PPI**: 내강 리파아제 보충 → 지방 흡수율(CFA) 개선; 분변 엘라스타제·통증에는 영향 없음
+- **Pregabalin**: 중추 감작 이득(gain) 억제 (Olesen 2011)
+- **Tramadol (+ M1 대사체)**: μ-수용체 진통, 내성 발생
+- **항산화제**: 항산화 결핍 환자에서만 의미 있는 효과 (Bhardwaj 2009 vs ANTICIPATE 2012)
+- **내시경(ESWL + 스텐트) / 외과적 배액(LPJ)**: 췌관 감압; 내시경은 개통성 소실(t½ ≈ 55일), 수술은 지속적 (Cahen 2007, ESCAPE 2020)
+- **원위부 췌장절제**: 섬 세포가 풍부한 꼬리 제거 → 당뇨 위험 증가 (Malka 2000)
+- **기저 인슐린**: 제3c형 당뇨 혈당 조절
+- 항섬유화제(pirfenidone·losartan)는 **전임상 근거만 있는 가상 시나리오**로만 포함
 
 ## 모델 구성 파일 (Model Files)
 
 | 파일 | 설명 |
 |------|------|
-| [cp_qsp_model.dot](cp_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 400 노드 / 12 클러스터) |
-| [cp_qsp_model.svg](cp_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [cp_qsp_model.png](cp_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [cp_mrgsolve_model.R](cp_mrgsolve_model.R) | mrgsolve ODE 모델 (약 20 구획 / 5개 치료 시나리오) |
-| [cp_shiny_app.R](cp_shiny_app.R) | Shiny 대시보드 |
-| [cp_references.md](cp_references.md) | 참고문헌 (약 55편, PubMed 링크) |
+| [cp_qsp_model.dot](cp_qsp_model.dot) | Graphviz 기계론적 지도 (194 노드 / 13 클러스터) |
+| [cp_qsp_model.svg](cp_qsp_model.svg) / [cp_qsp_model.png](cp_qsp_model.png) | 렌더링 (PNG 150 dpi) |
+| [cp_mrgsolve_model.R](cp_mrgsolve_model.R) | mrgsolve ODE 모델 v2 (27 구획, 일 단위, 11개 시나리오) |
+| [cp_vp.R](cp_vp.R) | 가상 환자군 및 임상시험 재현 (5개 파라미터 보정) |
+| [cp_validate.R](cp_validate.R) · [cp_validation_results.csv](cp_validation_results.csv) | 검증 스크립트 (37개 검사, 31 통과) |
+| [cp_validation_report.md](cp_validation_report.md) | 2026-12-15 검증 보고서 |
+| [cp_shiny_app.R](cp_shiny_app.R) · [cp_shiny_test.R](cp_shiny_test.R) | Shiny 대시보드 (7탭) 및 testServer 테스트 |
+| [cp_references.md](cp_references.md) | 참고문헌 68편 (PubMed 검증 68/68) |
 
-## mrgsolve 모델 (ODE Model)
+## mrgsolve 모델 v2 (ODE Model)
 
-- **구획 구조**: Opioid (gut·중심·말초 2구획) + PERT 십이지장 구획 PK + TNF-α, IL-6, TGF-β, ROS, PSC, 섬유화 지수(FIB), 외분비 기능(EXO), 베타세포(BETA), 혈당(GLUC), 말초 신경 감작(pSENS), 중추 신경 감작(cSENS), 통증 점수 PD 구획
-- **주요 치료 시나리오**: (1) 무치료 자연경과, (2) PERT 단독, (3) Opioid + Gabapentin 병용, (4) 항섬유화 치료(Pirfenidone·로사르탄), (5) PERT + 진통 + 항섬유화 복합 치료
-- **보정/근거**: PERT 효과는 Lévy P et al. (Gut 2012), 통증 관리 시나리오는 USPS 패널 권고(Pancreas 2020) 기반
+- **구획 (27)**: tramadol 위장관·중심, M1, pregabalin 위장관·중심, 항산화 용량, 오피오이드 내성, 내시경·수술 개통성, 절제 펄스, 잔여 췌장, ROS, 선세포 손상, 사이토카인, TGF-β, 활성 PSC, 콜라겐, 선세포량, β세포량, 석회화, 췌관 폐쇄, 췌장 신경병증, 중추 감작, 공복혈당, HbA1c, 체중, 비타민 D
+- **설계**: 건강한 췌장이 정확한 고정점; 포화성 콜라겐 분해로 섬유화가 비가역적; 췌관압 = 폐쇄 × 분비이므로 말기에 통증이 "소진(burn-out)"
+- **보정 (각 1개 임상 기준점)**: PERT 효율 ← Whitcomb 2010, pregabalin ← Olesen 2011, 위약 ← Olesen 2011, 내시경 개통성 소실 ← Cahen 2007, β세포 소실 ← Malka 2000
+- **검증 결과**: 31/37 통과 (구조 9/9, PK 3/3, 임상 7/8, 보정 5/5, 독립 임상시험 7/12). 미달: Thorat 2012 PERT 효과 과대, ESCAPE 통증 완화율 과대, Bhardwaj "무통" 종점, 원위부 절제 후 당뇨 과대, Ammann 통증 소진 비율 — 자세한 내용은 [검증 보고서](cp_validation_report.md)
 
 ## Shiny 대시보드 (Dashboard)
 
-6개 탭으로 구성: (1) 환자 프로파일 — 원인·중증도·췌장 잔여 기능 설정; (2) PK 탭 — Opioid 혈장 농도·PERT 십이지장 농도; (3) PD 주요지표 — 섬유화 지수, TNF-α, TGF-β, ROS; (4) 임상 엔드포인트 — 통증 점수, 지방 흡수율, 혈당; (5) 시나리오 비교 — 5가지 치료 전략 2년 결과; (6) 바이오마커 — 외분비 기능(분변 탄력효소), 베타세포 기능, 혈청 아밀라제/리파제
+7개 탭: (1) 환자 프로파일 — 원인·이환 기간·감수성·치료 선택, 25년 자연경과; (2) PK — tramadol/M1/pregabalin; (3) PD — 손상·사이토카인·PSC·콜라겐·선세포·석회화·신경병증·중추감작; (4) 임상 엔드포인트 — NRS·CFA·변 지방·혈당·HbA1c·체중; (5) 시나리오 비교 — 11개 전략; (6) 바이오마커 — FE-1·혈청 리파아제·TNF-α·IL-6·비타민 D; (7) 검증 결과 표
 
 ## 실행 방법 (Usage)
 
 ```r
-library(mrgsolve)
-mod <- mread("cp_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
+source("cp_mrgsolve_model.R")
+st  <- presenting_state(mod, years = 10)                 # 10년 이환 환자
+out <- run_scn(param(mod, PERTU = 50000, PPI = 1), init_state = st)
+options(cp.autorun = TRUE); source("cp_mrgsolve_model.R") # 11개 시나리오 요약
 shiny::runApp("cp_shiny_app.R")
 ```
 ```bash
-# 기계론적 지도 렌더링
-dot -Tsvg cp_qsp_model.dot -o cp_qsp_model.svg
+Rscript cp_validate.R
+dot -Tsvg cp_qsp_model.dot -o cp_qsp_model.svg && dot -Tpng -Gdpi=150 cp_qsp_model.dot -o cp_qsp_model.png
 ```
 
 ## 참고문헌 (References)
 
-자세한 인용은 [cp_references.md](cp_references.md) 참조 (약 55편).
+자세한 인용은 [cp_references.md](cp_references.md) 참조 (68편, 2026-12-15 PubMed 검증).
 
 ---
 *본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*

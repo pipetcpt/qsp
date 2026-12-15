@@ -1,519 +1,228 @@
-## ============================================================
-## Chronic Pancreatitis QSP Model — Shiny Interactive Dashboard
-## Author: Claude Code Routine (CCR)
-## Date:   2026-06-19
-## ============================================================
+## ============================================================================
+##  Chronic Pancreatitis QSP — Shiny dashboard (v2, 2026-12-15)
+##  Sources cp_mrgsolve_model.R, so the app always runs the validated model.
+##      shiny::runApp("cp_shiny_app.R")
+## ============================================================================
+suppressPackageStartupMessages({
+  library(shiny)
+  library(shinydashboard)
+  library(mrgsolve)
+  library(dplyr)
+  library(tidyr)
+  library(ggplot2)
+})
+if (!exists("mod")) source("cp_mrgsolve_model.R")
 
-library(shiny)
-library(shinydashboard)
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(plotly)
-library(DT)
-library(tidyr)
+pal <- c("#1b6ca8", "#d1495b", "#2e933c", "#edae49", "#7b4f9d", "#00798c",
+         "#8d6a4f", "#555555", "#e07a5f", "#3d405b", "#81b29a")
+thm <- theme_minimal(base_size = 13) + theme(legend.position = "bottom")
 
-## ─────────────────────────────────────────────────────────────
-## Inline mrgsolve model code (same as cp_mrgsolve_model.R)
-## ─────────────────────────────────────────────────────────────
-model_code <- '
-$PARAM
-ka_opioid=0.8, CL_opioid=15, V1_opioid=50, Q_opioid=5, V2_opioid=100, F_opioid=0.70,
-ka_pert=2.0, kd_pert=0.6, Emax_pert=0.90, EC50_pert=500,
-k_TNFa_prod=0.05, k_TNFa_deg=0.12,
-k_IL6_prod=0.04, k_IL6_deg=0.15,
-k_TGFb_prod=0.02, k_TGFb_deg=0.08,
-k_ROS_prod=0.06, k_ROS_deg=0.20,
-n_inflam=1.5, EC50_TGFb=0.5,
-kf_PSC=0.003, kr_PSC=0.0005,
-k_fibrosis=0.004, k_fibdeg=0.0008, PSC_max=1.0,
-k_exo_loss=0.0015, exo_0=1.0,
-k_beta_loss=0.0012, beta_0=1.0,
-k_glucose=0.02, G_basal=5.5,
-k_pS_prod=0.08, k_pS_deg=0.04,
-k_cS_prod=0.03, k_cS_deg=0.02,
-Imax_opioid_pS=0.70, IC50_opioid_pS=0.3,
-Imax_opioid_cS=0.60, IC50_opioid_cS=0.4,
-E_gabapentin=0.0,
-Imax_pirf_TGFb=0.65, IC50_pirf=1.5,
-Imax_losartan=0.50, IC50_losartan=0.8,
-PIRF_ON=0, LOSARTAN_ON=0, PERT_ON=0, INSULIN_TX=0, SEVERITY=1.0
+res_csv <- "cp_validation_results.csv"
 
-$INIT
-GUT_OPIOID=0, CENT_OPIOID=0, PERI_OPIOID=0,
-GUT_PERT=0, DUO_PERT=0,
-TNFa=0.10, IL6=0.08, TGFb=0.05, ROS=0.10,
-PSC=0.10, FIB=0.05, EXO=1.0, BETA=1.0, GLUC=5.5,
-pSENS=0.05, cSENS=0.02
-
-$ODE
-dxdt_GUT_OPIOID  = -ka_opioid * GUT_OPIOID;
-dxdt_CENT_OPIOID =  ka_opioid * GUT_OPIOID * F_opioid
-                    - (CL_opioid/V1_opioid) * CENT_OPIOID
-                    - (Q_opioid/V1_opioid) * CENT_OPIOID
-                    + (Q_opioid/V2_opioid) * PERI_OPIOID;
-dxdt_PERI_OPIOID =  (Q_opioid/V1_opioid) * CENT_OPIOID
-                    - (Q_opioid/V2_opioid) * PERI_OPIOID;
-dxdt_GUT_PERT  = -ka_pert * GUT_PERT;
-dxdt_DUO_PERT  =  ka_pert * GUT_PERT - kd_pert * DUO_PERT;
-
-double Cop  = CENT_OPIOID / V1_opioid;
-double pirf_eff = PIRF_ON * Imax_pirf_TGFb * 2.0 / (IC50_pirf + 2.0 * PIRF_ON);
-double stim_inflam = SEVERITY * (1.0 + FIB * 2.0 + ROS * 1.5);
-dxdt_TNFa = k_TNFa_prod * stim_inflam - k_TNFa_deg * TNFa;
-dxdt_IL6  = k_IL6_prod  * stim_inflam - k_IL6_deg  * IL6;
-dxdt_TGFb = k_TGFb_prod * stim_inflam * (1.0 - pirf_eff) - k_TGFb_deg * TGFb;
-dxdt_ROS  = k_ROS_prod  * stim_inflam - k_ROS_deg * ROS - 0.3 * ROS * PIRF_ON;
-
-double TGFb_hill = pow(TGFb, n_inflam) / (pow(EC50_TGFb, n_inflam) + pow(TGFb, n_inflam));
-double los_eff   = LOSARTAN_ON * Imax_losartan * 2.0 / (IC50_losartan + 2.0 * LOSARTAN_ON);
-double PSC_net   = kf_PSC * TGFb_hill * (TNFa + 1.0) * (1.0 - los_eff) - kr_PSC * PSC;
-dxdt_PSC = PSC_net;
-dxdt_FIB = k_fibrosis * PSC - k_fibdeg * (1.0 - PSC) * FIB;
-
-dxdt_EXO = -k_exo_loss * FIB * EXO + 0.001 * (exo_0 - EXO);
-
-dxdt_BETA = -k_beta_loss * FIB * BETA;
-
-double insulin_eff = BETA * (1.0 + INSULIN_TX * 0.5);
-dxdt_GLUC = G_basal * (1.0 - BETA) * 0.1 - k_glucose * insulin_eff * (GLUC - G_basal);
-
-double opi_pS = Imax_opioid_pS * Cop / (IC50_opioid_pS + Cop);
-double gaba   = E_gabapentin;
-dxdt_pSENS = k_pS_prod * (TNFa + IL6) * 0.5 * SEVERITY - k_pS_deg * pSENS
-             - opi_pS * pSENS - gaba * pSENS;
-double opi_cS = Imax_opioid_cS * Cop / (IC50_opioid_cS + Cop);
-dxdt_cSENS = k_cS_prod * pSENS - k_cS_deg * cSENS
-             - opi_cS * cSENS - gaba * 0.5 * cSENS;
-
-$TABLE
-double PAIN_SCORE = 10.0 * (pSENS * 0.6 + cSENS * 0.4);
-double FAT_MALAB  = (1.0 - EXO) * 100.0;
-double HBA1C      = 4.0 + (GLUC / 5.5 - 1.0) * 3.0;
-double FIB_INDEX  = FIB * 100.0;
-
-$CAPTURE PAIN_SCORE FAT_MALAB HBA1C FIB_INDEX TNFa IL6 TGFb ROS PSC FIB EXO BETA GLUC
-'
-
-## ─────────────────────────────────────────────────────────────
-## Compile once at startup
-## ─────────────────────────────────────────────────────────────
-mod <- mread_cache("cp_shiny", tempdir(), model_code)
-
-## ─────────────────────────────────────────────────────────────
-## Helper: run simulation
-## ─────────────────────────────────────────────────────────────
-run_sim <- function(severity, duration_yr,
-                    pert_on, opioid_dose, gaba_eff,
-                    pirf_on, losartan_on, insulin_tx) {
-
-  end_h   <- duration_yr * 365 * 24
-  delta_h <- 24
-
-  params <- list(
-    SEVERITY    = severity,
-    PERT_ON     = as.numeric(pert_on),
-    E_gabapentin = gaba_eff,
-    PIRF_ON     = as.numeric(pirf_on),
-    LOSARTAN_ON = as.numeric(losartan_on),
-    INSULIN_TX  = as.numeric(insulin_tx)
-  )
-  m <- mod %>% param(params)
-
-  # Build dosing
-  evs <- NULL
-  if (pert_on) {
-    evs <- ev(cmt = "GUT_PERT",    amt = 40000, ii = 8,
-              addl = duration_yr * 365 * 3 - 1, time = 0)
-  }
-  if (opioid_dose > 0) {
-    eopioid <- ev(cmt = "GUT_OPIOID", amt = opioid_dose,
-                  ii = 8, addl = duration_yr * 365 * 3 - 1, time = 0)
-    evs <- if (is.null(evs)) eopioid else ev_seq(evs, eopioid)
-  }
-
-  if (!is.null(evs)) {
-    out <- m %>% mrgsim_e(evs, end = end_h, delta = delta_h)
-  } else {
-    out <- m %>% mrgsim(end = end_h, delta = delta_h)
-  }
-  as.data.frame(out) %>% mutate(time_days = time / 24)
-}
-
-## ─────────────────────────────────────────────────────────────
-## UI
-## ─────────────────────────────────────────────────────────────
 ui <- dashboardPage(
   skin = "blue",
-  dashboardHeader(title = "Chronic Pancreatitis QSP"),
-
+  dashboardHeader(title = "Chronic pancreatitis QSP v2"),
   dashboardSidebar(
     sidebarMenu(
-      menuItem("Patient Profile",   tabName = "patient",   icon = icon("user-md")),
-      menuItem("PK — Opioid/PERT",  tabName = "pk",        icon = icon("pills")),
-      menuItem("PD — Inflammation & Fibrosis", tabName = "pd_inflam", icon = icon("fire")),
-      menuItem("Clinical Endpoints", tabName = "endpoints", icon = icon("chart-line")),
-      menuItem("Scenario Comparison", tabName = "scenarios", icon = icon("exchange-alt")),
-      menuItem("Biomarker Panel",   tabName = "biomarkers", icon = icon("vials"))
-    )
+      menuItem("Patient profile",   tabName = "patient",  icon = icon("user")),
+      menuItem("PK",                tabName = "pk",       icon = icon("pills")),
+      menuItem("PD: inflammation & fibrosis", tabName = "pd", icon = icon("fire")),
+      menuItem("Clinical endpoints", tabName = "clin",    icon = icon("chart-line")),
+      menuItem("Scenario comparison", tabName = "scn",    icon = icon("table")),
+      menuItem("Biomarkers",        tabName = "bio",      icon = icon("vial")),
+      menuItem("Validation",        tabName = "val",      icon = icon("check"))
+    ),
+    hr(),
+    selectInput("aet", "Aetiology", c("Alcohol + smoking" = "as", "Alcohol only" = "a",
+                                     "Genetic / idiopathic" = "g")),
+    sliderInput("ydx", "Years of disease before treatment", 1, 25, 10),
+    sliderInput("drv", "Susceptibility (injury drive x)", 0.5, 2, 1, 0.05),
+    sliderInput("aox0", "Baseline antioxidant capacity", 0.4, 1.2, 1, 0.05),
+    sliderInput("tend", "Treatment horizon (months)", 3, 60, 24)
   ),
-
   dashboardBody(
     tabItems(
-
-      ## ── Tab 1: Patient Profile ──────────────────────────────
       tabItem("patient",
         fluidRow(
-          box(title = "Disease Parameters", status = "primary", solidHeader = TRUE, width = 4,
-            sliderInput("severity",   "Disease Severity", 0.5, 3.0, 1.5, step = 0.1),
-            sliderInput("duration_yr","Simulation Duration (years)", 1, 10, 5, step = 1)
-          ),
-          box(title = "Treatment Selection", status = "info", solidHeader = TRUE, width = 4,
-            checkboxInput("pert_on",     "PERT (Enzyme Replacement)", FALSE),
-            sliderInput("opioid_dose", "Opioid Dose (mg, 0 = off)", 0, 100, 0, step = 10),
-            sliderInput("gaba_eff",    "Gabapentin Effect (0–0.6)",  0, 0.6, 0, step = 0.05),
-            checkboxInput("pirf_on",     "Pirfenidone (Antifibrotic)", FALSE),
-            checkboxInput("losartan_on", "Losartan (AngII Blockade)",  FALSE),
-            checkboxInput("insulin_tx",  "Insulin Therapy (T3cDM)",    FALSE)
-          ),
-          box(title = "QSP Model Overview", status = "success", solidHeader = TRUE, width = 4,
-            tags$p("This model simulates:"),
-            tags$ul(
-              tags$li("Pancreatic stellate cell activation & fibrosis"),
-              tags$li("Exocrine dysfunction (steatorrhea)"),
-              tags$li("Type 3c diabetes (pancreatogenic)"),
-              tags$li("Peripheral & central pain sensitisation"),
-              tags$li("Drug PK/PD: PERT, opioids, antifibrotics")
-            ),
-            tags$p(tags$b("20 ODEs | 5 therapeutic scenarios"))
-          )
+          box(width = 4, title = "Behaviour from treatment start",
+              checkboxInput("qalc", "Stops drinking", FALSE),
+              checkboxInput("qsmk", "Stops smoking", FALSE)),
+          box(width = 4, title = "Medical therapy",
+              numericInput("pert", "PERT lipase units per meal", 0, 0, 120000, 5000),
+              checkboxInput("ppi", "with PPI", TRUE),
+              selectInput("pgb", "Pregabalin", c("none" = 0, "75 mg bid" = 75,
+                                                 "150 mg bid" = 150, "300 mg bid" = 300)),
+              selectInput("tra", "Tramadol", c("none" = 0, "50 mg tid" = 50, "100 mg tid" = 100)),
+              checkboxInput("aox", "Antioxidant supplement", FALSE),
+              numericInput("ins", "Basal insulin (U/kg/d)", 0, 0, 1, 0.05)),
+          box(width = 4, title = "Procedures (time 0)",
+              radioButtons("proc", NULL, c("none", "Endoscopy: ESWL + stent 1 y" = "endo",
+                                           "Surgical drainage (LPJ)" = "surg",
+                                           "Distal pancreatectomy (50 %)" = "dp")),
+              sliderInput("eaf", "Hypothetical antifibrotic (PSC inhibition)", 0, 0.9, 0, 0.1))
         ),
-        fluidRow(
-          valueBoxOutput("vb_pain",    width = 3),
-          valueBoxOutput("vb_fibrosis",width = 3),
-          valueBoxOutput("vb_hba1c",   width = 3),
-          valueBoxOutput("vb_exo",     width = 3)
-        )
+        fluidRow(box(width = 12, title = "Untreated natural history from a healthy pancreas (25 y)",
+                     plotOutput("nh", height = 330), textOutput("nhtxt")))
       ),
-
-      ## ── Tab 2: PK ──────────────────────────────────────────
       tabItem("pk",
-        fluidRow(
-          box(title = "Opioid Plasma Concentration (3-cpt Model)",
-              status = "primary", solidHeader = TRUE, width = 12,
-              plotlyOutput("plot_opioid_pk", height = 300))
-        ),
-        fluidRow(
-          box(title = "PERT Duodenal Enzyme Activity",
-              status = "info", solidHeader = TRUE, width = 12,
-              plotlyOutput("plot_pert_pk", height = 300))
-        )
-      ),
-
-      ## ── Tab 3: Inflammation & Fibrosis ────────────────────
-      tabItem("pd_inflam",
-        fluidRow(
-          box(title = "Inflammatory Mediators Over Time",
-              status = "danger", solidHeader = TRUE, width = 6,
-              plotlyOutput("plot_inflam", height = 320)),
-          box(title = "PSC Activation & Fibrosis Index",
-              status = "warning", solidHeader = TRUE, width = 6,
-              plotlyOutput("plot_psc", height = 320))
-        ),
-        fluidRow(
-          box(title = "ROS & TGF-β Dynamics",
-              status = "danger", solidHeader = TRUE, width = 6,
-              plotlyOutput("plot_ros_tgfb", height = 300)),
-          box(title = "Exocrine & Beta-cell Function",
-              status = "success", solidHeader = TRUE, width = 6,
-              plotlyOutput("plot_exo_beta", height = 300))
-        )
-      ),
-
-      ## ── Tab 4: Clinical Endpoints ─────────────────────────
-      tabItem("endpoints",
-        fluidRow(
-          box(title = "Pain Score (NRS 0–10)",
-              status = "danger", solidHeader = TRUE, width = 6,
-              plotlyOutput("plot_pain", height = 300)),
-          box(title = "Fat Malabsorption / Steatorrhea (%)",
-              status = "warning", solidHeader = TRUE, width = 6,
-              plotlyOutput("plot_fat", height = 300))
-        ),
-        fluidRow(
-          box(title = "Plasma Glucose & HbA1c",
-              status = "info", solidHeader = TRUE, width = 6,
-              plotlyOutput("plot_gluc", height = 300)),
-          box(title = "Fibrosis Index (CT/Elastography Proxy)",
-              status = "primary", solidHeader = TRUE, width = 6,
-              plotlyOutput("plot_fib", height = 300))
-        )
-      ),
-
-      ## ── Tab 5: Scenario Comparison ────────────────────────
-      tabItem("scenarios",
-        fluidRow(
-          box(title = "Pre-defined Scenario Comparison (2-year)",
-              status = "primary", solidHeader = TRUE, width = 12,
-              actionButton("run_scenarios", "Run All 5 Scenarios",
-                           icon = icon("play"), class = "btn-success btn-lg"),
-              hr(),
-              plotlyOutput("plot_scenario_pain", height = 250),
-              plotlyOutput("plot_scenario_fib",  height = 250),
-              plotlyOutput("plot_scenario_exo",  height = 250))
-        ),
-        fluidRow(
-          box(title = "Summary Table — 2-year Endpoint Values",
-              status = "info", solidHeader = TRUE, width = 12,
-              DTOutput("table_scenarios"))
-        )
-      ),
-
-      ## ── Tab 6: Biomarker Panel ────────────────────────────
-      tabItem("biomarkers",
-        fluidRow(
-          box(title = "Biomarker Time Course",
-              status = "success", solidHeader = TRUE, width = 12,
-              plotlyOutput("plot_biomarkers", height = 420))
-        ),
-        fluidRow(
-          box(title = "Biomarker Reference Ranges",
-              status = "info", solidHeader = TRUE, width = 12,
-              DTOutput("table_biomarkers"))
-        )
-      )
+        fluidRow(box(width = 12, title = "Tramadol, O-desmethyltramadol and pregabalin (first 5 days)",
+                     plotOutput("pk", height = 380), tableOutput("pktab")))),
+      tabItem("pd",
+        fluidRow(box(width = 12, title = "Injury, cytokines, stellate cells, collagen, parenchyma",
+                     plotOutput("pd", height = 520)))),
+      tabItem("clin",
+        fluidRow(valueBoxOutput("vb_nrs", 3), valueBoxOutput("vb_cfa", 3),
+                 valueBoxOutput("vb_a1c", 3), valueBoxOutput("vb_wt", 3)),
+        fluidRow(box(width = 12, title = "Pain (NRS), fat absorption, HbA1c, weight: treatment vs untreated",
+                     plotOutput("clin", height = 520)))),
+      tabItem("scn",
+        fluidRow(box(width = 12, title = "Eleven scenarios from the selected presenting patient",
+                     actionButton("runscn", "Run scenarios"), br(), br(),
+                     tableOutput("scntab"), plotOutput("scnplot", height = 420)))),
+      tabItem("bio",
+        fluidRow(box(width = 12, title = "Faecal elastase-1 (PERT-blind), serum lipase, TNF-a, IL-6, vitamin D, duct pressure",
+                     plotOutput("bio", height = 520)))),
+      tabItem("val",
+        fluidRow(box(width = 12, title = "Validation checks (cp_validation_results.csv)",
+                     tableOutput("valtab"))))
     )
   )
 )
 
-## ─────────────────────────────────────────────────────────────
-## Server
-## ─────────────────────────────────────────────────────────────
 server <- function(input, output, session) {
 
-  ## Reactive simulation (user-controlled)
-  sim_data <- reactive({
-    run_sim(
-      severity    = input$severity,
-      duration_yr = input$duration_yr,
-      pert_on     = input$pert_on,
-      opioid_dose = input$opioid_dose,
-      gaba_eff    = input$gaba_eff,
-      pirf_on     = input$pirf_on,
-      losartan_on = input$losartan_on,
-      insulin_tx  = input$insulin_tx
-    )
+  base_par <- reactive({
+    a <- switch(input$aet, as = list(ALC = 1, SMK = 1, GEN = 0),
+                a = list(ALC = 1, SMK = 0, GEN = 0), g = list(ALC = 0, SMK = 0, GEN = 1))
+    c(a, list(DRV = input$drv, AOX0 = input$aox0))
+  })
+  m0 <- reactive(do.call(setp, c(list(mod), base_par())))
+
+  nh <- reactive({
+    as.data.frame(mrgsim(m0(), end = 25 * 365, delta = 30, obsonly = TRUE)) %>%
+      mutate(year = time / 365)
+  })
+  st <- reactive(presenting_state(m0(), years = input$ydx))
+  days <- reactive(round(input$tend * 30.4))
+
+  tx_events <- reactive({
+    d <- days(); e <- list()
+    if (as.numeric(input$pgb) > 0) e[[length(e) + 1]] <- dose_pregabalin(as.numeric(input$pgb), 2, days = d)
+    if (as.numeric(input$tra) > 0) e[[length(e) + 1]] <- dose_tramadol(as.numeric(input$tra), 3, days = d)
+    if (input$proc == "endo") e[[length(e) + 1]] <- endo_protocol()
+    if (input$proc == "surg") e[[length(e) + 1]] <- surgery(0)
+    if (input$proc == "dp")   e[[length(e) + 1]] <- resection(0, 0.5)
+    if (!length(e)) ev_none() else Reduce(c, e)
+  })
+  tx_par <- reactive(list(TQALC = if (input$qalc) 0 else 1e9, TQSMK = if (input$qsmk) 0 else 1e9,
+                          PERTU = input$pert, PPI = as.numeric(input$ppi),
+                          AOXON = as.numeric(input$aox), INS = input$ins, EAF = input$eaf))
+
+  sim_tx1 <- reactive({
+    m <- do.call(setp, c(list(m0()), tx_par()))
+    tx <- as.data.frame(run_scn(m, tx_events(), end = days(), delta = 1, init_state = st()))
+    un <- as.data.frame(run_scn(m0(), ev_none(), end = days(), delta = 1, init_state = st()))
+    bind_rows(mutate(tx, arm = "treatment"), mutate(un, arm = "untreated")) %>%
+      mutate(month = time / 30.4)
   })
 
-  ## Value boxes
-  endpoint_last <- reactive({
-    sim_data() %>% filter(time_days == max(time_days))
+  output$nh <- renderPlot({
+    d <- nh() %>% transmute(year, `Pain NRS` = NRS, `CFA %` = CFA, `FE-1 /10` = FE1 / 10,
+                            `Fibrosis %` = FIBP, `Beta-cell %` = 100 * BETA, `HbA1c x10` = 10 * HBA1C) %>%
+      pivot_longer(-year)
+    ggplot(d, aes(year, value, colour = name)) + geom_line(linewidth = 1) +
+      geom_vline(xintercept = input$ydx, linetype = 2) + scale_colour_manual(values = pal) +
+      labs(x = "Years from disease onset", y = NULL, colour = NULL) + thm
   })
-  output$vb_pain <- renderValueBox({
-    val <- round(endpoint_last()$PAIN_SCORE, 1)
-    col <- if (val < 4) "green" else if (val < 7) "yellow" else "red"
-    valueBox(val, "Pain NRS (0–10)", icon = icon("bolt"), color = col)
-  })
-  output$vb_fibrosis <- renderValueBox({
-    val <- round(endpoint_last()$FIB_INDEX, 1)
-    col <- if (val < 25) "green" else if (val < 60) "yellow" else "red"
-    valueBox(paste0(val, "%"), "Fibrosis Index", icon = icon("layer-group"), color = col)
-  })
-  output$vb_hba1c <- renderValueBox({
-    val <- round(endpoint_last()$HBA1C, 1)
-    col <- if (val < 5.7) "green" else if (val < 6.5) "yellow" else "red"
-    valueBox(paste0(val, "%"), "HbA1c", icon = icon("tint"), color = col)
-  })
-  output$vb_exo <- renderValueBox({
-    val <- round((1 - endpoint_last()$FIB * 0.8) * 100, 1)
-    col <- if (val > 70) "green" else if (val > 40) "yellow" else "red"
-    valueBox(paste0(val, "%"), "Exocrine Function", icon = icon("utensils"), color = col)
+  output$nhtxt <- renderText({
+    d <- nh(); f <- function(x) { i <- which(x)[1]; if (is.na(i)) "> 25" else sprintf("%.1f", d$year[i]) }
+    sprintf("Steatorrhoea (CFA < 93 %%) at %s y; FE-1 < 200 ug/g at %s y; diabetes at %s y; calcification index > 0.3 at %s y.",
+            f(d$CFA < 93), f(d$FE1 < 200), f(d$DM > 0.5), f(d$CALC > 0.3))
   })
 
-  ## PK plots
-  output$plot_opioid_pk <- renderPlotly({
-    d <- sim_data() %>% filter(time_days <= min(14, input$duration_yr * 365))
-    plot_ly(d, x = ~time_days, y = ~(CENT_OPIOID/50), type = "scatter", mode = "lines",
-            line = list(color = "#1E88E5")) %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Opioid Conc. (μg/mL)"))
+  output$pk <- renderPlot({
+    m <- m0()
+    e <- c(dose_tramadol(max(50, as.numeric(input$tra)), 3, days = 5),
+           dose_pregabalin(max(75, as.numeric(input$pgb)), 2, days = 5))
+    o <- as.data.frame(mrgsim(m, e, end = 5, delta = 0.02)) %>%
+      transmute(day = time, `Tramadol (ng/mL)` = CTng, `M1 (ng/mL)` = CMng,
+                `Pregabalin (mg/L x100)` = 100 * CPt) %>% pivot_longer(-day)
+    ggplot(o, aes(day, value, colour = name)) + geom_line(linewidth = 1) +
+      scale_colour_manual(values = pal) + labs(x = "Day", y = NULL, colour = NULL) + thm
+  })
+  output$pktab <- renderTable({
+    m <- m0()
+    o <- as.data.frame(mrgsim(m, dose_tramadol(100, 1, days = 1), end = 2, delta = 0.005))
+    p <- as.data.frame(mrgsim(m, dose_pregabalin(150, 2, days = 10), end = 10, delta = 0.005))
+    p <- p[p$time >= 9, ]
+    data.frame(Quantity = c("Tramadol 100 mg single: Cmax (ng/mL)", "M1 Cmax (ng/mL)",
+                            "Pregabalin 150 mg bid, steady state: Cmax / Cmin (mg/L)"),
+               Model = c(sprintf("%.0f", max(o$CTng)), sprintf("%.0f", max(o$CMng)),
+                         sprintf("%.1f / %.1f", max(p$CPt), min(p$CPt))),
+               Reference = c("~300 (Grond 2004)", "~55 (Grond 2004)", "~ 5 / 2 (Bockbrader 2010)"))
   })
 
-  output$plot_pert_pk <- renderPlotly({
-    d <- sim_data() %>% filter(time_days <= min(14, input$duration_yr * 365))
-    plot_ly(d, x = ~time_days, y = ~DUO_PERT, type = "scatter", mode = "lines",
-            line = list(color = "#43A047")) %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "PERT (lipase units/mL)"))
+  output$pd <- renderPlot({
+    d <- sim_tx1() %>% transmute(month, arm, `Injury` = INJ, `Cytokines (fold)` = CYT,
+                                 `TGF-b (fold)` = TGFB, `Activated PSC %` = PSCP,
+                                 `Collagen %` = FIBP, `Acinar %` = 100 * ACI,
+                                 `Calcification` = CALC, `Duct obstruction` = OBS,
+                                 `Neuropathy` = NEU, `Central sensitisation` = CS) %>%
+      pivot_longer(-c(month, arm))
+    ggplot(d, aes(month, value, colour = arm)) + geom_line(linewidth = 1) +
+      facet_wrap(~name, scales = "free_y", ncol = 5) + scale_colour_manual(values = pal[c(1, 8)]) +
+      labs(x = "Months", y = NULL, colour = NULL) + thm
   })
 
-  ## Inflammation plot
-  output$plot_inflam <- renderPlotly({
-    d <- sim_data() %>% select(time_days, TNFa, IL6) %>%
-      pivot_longer(c(TNFa, IL6))
-    plot_ly(d, x = ~time_days, y = ~value, color = ~name, type = "scatter", mode = "lines") %>%
-      layout(xaxis = list(title = "Time (days)"), yaxis = list(title = "Cytokine (nM)"))
+  last_tx <- reactive({ d <- sim_tx1(); d[d$arm == "treatment", ][sum(d$arm == "treatment"), ] })
+  output$vb_nrs <- renderValueBox(valueBox(sprintf("%.1f", last_tx()$NRS), "Pain NRS (end)", color = "red"))
+  output$vb_cfa <- renderValueBox(valueBox(sprintf("%.0f %%", last_tx()$CFA), "Fat absorption", color = "yellow"))
+  output$vb_a1c <- renderValueBox(valueBox(sprintf("%.1f %%", last_tx()$HBA1C), "HbA1c", color = "purple"))
+  output$vb_wt  <- renderValueBox(valueBox(sprintf("%.1f kg", last_tx()$WT), "Body weight", color = "green"))
+
+  output$clin <- renderPlot({
+    d <- sim_tx1() %>% transmute(month, arm, `Pain NRS (0-10)` = NRS, `CFA (%)` = CFA,
+                                 `Stool fat (g/d)` = STFAT, `Fasting glucose (mmol/L)` = GLU,
+                                 `HbA1c (%)` = HBA1C, `Weight (kg)` = WT) %>%
+      pivot_longer(-c(month, arm))
+    ggplot(d, aes(month, value, colour = arm)) + geom_line(linewidth = 1) +
+      facet_wrap(~name, scales = "free_y", ncol = 3) + scale_colour_manual(values = pal[c(1, 8)]) +
+      labs(x = "Months", y = NULL, colour = NULL) + thm
   })
 
-  output$plot_psc <- renderPlotly({
-    d <- sim_data() %>% select(time_days, PSC, FIB_INDEX)
-    plot_ly(d, x = ~time_days) %>%
-      add_lines(y = ~PSC * 100, name = "PSC Activation (%)", line = list(color = "#AB47BC")) %>%
-      add_lines(y = ~FIB_INDEX, name = "Fibrosis Index", line = list(color = "#7E57C2")) %>%
-      layout(xaxis = list(title = "Time (days)"), yaxis = list(title = "%"))
-  })
-
-  output$plot_ros_tgfb <- renderPlotly({
-    d <- sim_data() %>% select(time_days, ROS, TGFb) %>%
-      pivot_longer(c(ROS, TGFb))
-    plot_ly(d, x = ~time_days, y = ~value, color = ~name, type = "scatter", mode = "lines") %>%
-      layout(xaxis = list(title = "Time (days)"), yaxis = list(title = "Concentration (nM)"))
-  })
-
-  output$plot_exo_beta <- renderPlotly({
-    d <- sim_data() %>% mutate(EXO_pct = EXO * 100, BETA_pct = BETA * 100) %>%
-      select(time_days, EXO_pct, BETA_pct) %>% pivot_longer(c(EXO_pct, BETA_pct))
-    plot_ly(d, x = ~time_days, y = ~value, color = ~name, type = "scatter", mode = "lines") %>%
-      layout(xaxis = list(title = "Time (days)"), yaxis = list(title = "% Normal"))
-  })
-
-  ## Clinical endpoints
-  output$plot_pain <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days, y = ~PAIN_SCORE, type = "scatter", mode = "lines",
-            line = list(color = "#E53935")) %>%
-      add_segments(x = 0, xend = max(d$time_days), y = 4, yend = 4,
-                   line = list(dash = "dot", color = "orange"), name = "Moderate threshold") %>%
-      layout(xaxis = list(title = "Time (days)"), yaxis = list(title = "NRS (0–10)", range = c(0, 10)))
-  })
-
-  output$plot_fat <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days, y = ~FAT_MALAB, type = "scatter", mode = "lines",
-            line = list(color = "#FB8C00")) %>%
-      layout(xaxis = list(title = "Time (days)"), yaxis = list(title = "Steatorrhea (%)"))
-  })
-
-  output$plot_gluc <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days) %>%
-      add_lines(y = ~GLUC, name = "Glucose (mmol/L)", line = list(color = "#1E88E5")) %>%
-      add_lines(y = ~HBA1C, name = "HbA1c (%)", line = list(color = "#E53935")) %>%
-      add_segments(x = 0, xend = max(d$time_days), y = 7.0, yend = 7.0,
-                   line = list(dash = "dot", color = "red"), name = "DM threshold") %>%
-      layout(xaxis = list(title = "Time (days)"), yaxis = list(title = "Value"))
-  })
-
-  output$plot_fib <- renderPlotly({
-    d <- sim_data()
-    plot_ly(d, x = ~time_days, y = ~FIB_INDEX, type = "scatter", mode = "lines",
-            fill = "tozeroy", fillcolor = "rgba(126,87,194,0.2)",
-            line = list(color = "#7E57C2")) %>%
-      layout(xaxis = list(title = "Time (days)"), yaxis = list(title = "Fibrosis Index (%)"))
-  })
-
-  ## Scenario comparison
-  scenario_data <- eventReactive(input$run_scenarios, {
-    scens <- list(
-      list(label = "1. No Treatment",          severity = 1.5, pert = FALSE, opi = 0,    gaba = 0,    pirf = FALSE, los = FALSE, ins = FALSE),
-      list(label = "2. PERT",                  severity = 1.5, pert = TRUE,  opi = 0,    gaba = 0,    pirf = FALSE, los = FALSE, ins = FALSE),
-      list(label = "3. Opioid + Gabapentin",   severity = 1.5, pert = FALSE, opi = 50,   gaba = 0.35, pirf = FALSE, los = FALSE, ins = FALSE),
-      list(label = "4. Antifibrotic",          severity = 1.5, pert = FALSE, opi = 0,    gaba = 0,    pirf = TRUE,  los = TRUE,  ins = FALSE),
-      list(label = "5. Combination",           severity = 1.5, pert = TRUE,  opi = 50,   gaba = 0.35, pirf = TRUE,  los = TRUE,  ins = TRUE)
-    )
-    bind_rows(lapply(scens, function(s) {
-      run_sim(s$severity, 2, s$pert, s$opi, s$gaba, s$pirf, s$los, s$ins) %>%
-        mutate(scenario = s$label)
+  scn <- eventReactive(input$runscn, {
+    s <- st(); sl <- scenario_list(); d <- days()
+    bind_rows(lapply(names(sl), function(nm) {
+      x <- sl[[nm]]
+      m <- do.call(setp, c(list(m0()), x$p))
+      as.data.frame(run_scn(m, make_events(x$e, d), end = d, delta = 7, init_state = s)) %>%
+        mutate(scenario = nm)
     }))
   })
-
-  output$plot_scenario_pain <- renderPlotly({
-    req(scenario_data())
-    d <- scenario_data()
-    plot_ly(d, x = ~time_days, y = ~PAIN_SCORE, color = ~scenario,
-            type = "scatter", mode = "lines") %>%
-      layout(title = "Pain Score", yaxis = list(title = "NRS"),
-             xaxis = list(title = "Days"))
+  output$scntab <- renderTable(summarise_scenarios(scn()))
+  output$scnplot <- renderPlot({
+    d <- scn() %>% transmute(month = time / 30.4, scenario, `Pain NRS` = NRS, `CFA %` = CFA,
+                             `HbA1c %` = HBA1C, `Acinar %` = 100 * ACI) %>%
+      pivot_longer(-c(month, scenario))
+    ggplot(d, aes(month, value, colour = scenario)) + geom_line(linewidth = 0.9) +
+      facet_wrap(~name, scales = "free_y") + scale_colour_manual(values = pal) +
+      labs(x = "Months", y = NULL, colour = NULL) + thm +
+      guides(colour = guide_legend(ncol = 3))
   })
 
-  output$plot_scenario_fib <- renderPlotly({
-    req(scenario_data())
-    d <- scenario_data()
-    plot_ly(d, x = ~time_days, y = ~FIB_INDEX, color = ~scenario,
-            type = "scatter", mode = "lines") %>%
-      layout(title = "Fibrosis Index", yaxis = list(title = "%"),
-             xaxis = list(title = "Days"))
+  output$bio <- renderPlot({
+    d <- sim_tx1() %>% transmute(month, arm, `FE-1 (ug/g)` = FE1, `Serum lipase (U/L)` = LIPS,
+                                 `TNF-a (pg/mL)` = TNF, `IL-6 (pg/mL)` = IL6,
+                                 `25-OH vitamin D (ng/mL)` = VITD, `Duct pressure index` = DPt) %>%
+      pivot_longer(-c(month, arm))
+    ggplot(d, aes(month, value, colour = arm)) + geom_line(linewidth = 1) +
+      facet_wrap(~name, scales = "free_y", ncol = 3) + scale_colour_manual(values = pal[c(1, 8)]) +
+      labs(x = "Months", y = NULL, colour = NULL) + thm
   })
 
-  output$plot_scenario_exo <- renderPlotly({
-    req(scenario_data())
-    d <- scenario_data()
-    plot_ly(d, x = ~time_days, y = ~FAT_MALAB, color = ~scenario,
-            type = "scatter", mode = "lines") %>%
-      layout(title = "Fat Malabsorption (%)", yaxis = list(title = "%"),
-             xaxis = list(title = "Days"))
-  })
-
-  output$table_scenarios <- renderDT({
-    req(scenario_data())
-    scenario_data() %>%
-      group_by(scenario) %>%
-      filter(time_days == max(time_days)) %>%
-      summarise(
-        Pain_NRS  = round(PAIN_SCORE, 2),
-        Fibrosis  = round(FIB_INDEX, 1),
-        FatMalab  = round(FAT_MALAB, 1),
-        HbA1c     = round(HBA1C, 2),
-        Glucose   = round(GLUC, 2),
-        BetaCell  = round(BETA * 100, 1),
-        .groups = "drop"
-      ) %>%
-      datatable(options = list(pageLength = 10, dom = "t"))
-  })
-
-  ## Biomarkers
-  output$plot_biomarkers <- renderPlotly({
-    d <- sim_data() %>%
-      mutate(
-        `Serum TNF-α (nM)`   = TNFa,
-        `Serum IL-6 (nM)`    = IL6,
-        `TGF-β (nM)`         = TGFb,
-        `ROS index`          = ROS,
-        `Fecal Elastase (proxy)` = EXO * 200,
-        `Fasting Glucose (mmol/L)` = GLUC
-      ) %>%
-      select(time_days, starts_with("Serum"), starts_with("TGF"), starts_with("ROS"),
-             starts_with("Fecal"), starts_with("Fasting")) %>%
-      pivot_longer(-time_days)
-
-    plot_ly(d, x = ~time_days, y = ~value, color = ~name,
-            type = "scatter", mode = "lines") %>%
-      layout(xaxis = list(title = "Time (days)"),
-             yaxis = list(title = "Value"),
-             legend = list(orientation = "h"))
-  })
-
-  output$table_biomarkers <- renderDT({
-    data.frame(
-      Biomarker = c("Serum Amylase", "Serum Lipase", "CRP", "IL-6", "TGF-β",
-                    "Fecal Elastase-1", "Fecal Fat (72h)", "HbA1c",
-                    "CA 19-9", "IgG4 (AIP)", "Serum Lipase (acute)"),
-      `Reference Range` = c("<100 U/L", "<60 U/L", "<5 mg/L", "<7 pg/mL", "<5 ng/mL",
-                             ">200 μg/g (normal)", "<7g/day", "<5.7%",
-                             "<37 U/mL", "<140 mg/dL", "<60 U/L"),
-      `CP Finding` = c("Often normal in chronic", "Often normal in chronic",
-                        "Elevated during flares", "Elevated", "Elevated (fibrosis)",
-                        "<100 μg/g = EPI", ">7g/day = steatorrhea", "≥6.5% = T3cDM",
-                        "Monitor annually", "Elevated if AIP", "↑ in acute flares"),
-      Clinical_Use = c("Acute flare diagnosis", "Acute flare diagnosis",
-                        "Activity marker", "Activity & severity",
-                        "Fibrosis progression", "EPI diagnosis",
-                        "EPI quantification", "Glucose control",
-                        "PDAC surveillance", "AIP diagnosis",
-                        "Acute on chronic CP")
-    ) %>%
-      datatable(options = list(pageLength = 15, dom = "t"),
-                colnames = c("Biomarker", "Reference Range", "Finding in CP", "Clinical Use"))
+  output$valtab <- renderTable({
+    if (file.exists(res_csv)) read.csv(res_csv, stringsAsFactors = FALSE)
+    else data.frame(note = "Run Rscript cp_validate.R to create cp_validation_results.csv")
   })
 }
 
