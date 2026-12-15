@@ -15,13 +15,13 @@
      ~2.4 d (DELI = 0.289/d).  Everything in this map then hangs off TWO
      thresholds and ONE clock:
 
-       THRESHOLD 1 (drug)    e* = r0/(r0+DELI) = 0.667
+       THRESHOLD 1 (drug)    e* = 1−DELI/KPROD = 0.674
                              -- the fraction of virion production a regimen
                                 must remove for the exponent to change sign.
                                 Potency, resistance, renal dose reduction and
                                 drug-drug interaction are all the SAME
                                 question asked of this one number.
-       THRESHOLD 2 (immune)  E8* = r0/KE8 = 4.8 CMV-specific CD8 per uL
+       THRESHOLD 2 (immune)  E8* = (KPROD-DELI)/KE8 = 5.0 CMV-specific CD8 per uL
                              -- control WITHOUT any drug.  This is the actual
                                 endpoint of the illness.  No drug moves it.
        THE CLOCK             monitoring interval dt -> 2^(dt/1.2) fold rise
@@ -76,7 +76,7 @@ digraph CMV_QSP {
   fontsize = 26;
   label = <<b>이식 후 거대세포바이러스(CMV) 감염 — 정량적 시스템 약리학 지도</b><br/>
 <font point-size="17">Cytomegalovirus in transplant recipients · QSP mechanistic map · 45 ODEs</font><br/>
-<font point-size="14">THRESHOLD 1 (drug) e* = r0/(r0+DELI) = 0.667 · THRESHOLD 2 (immune) E8* = r0/KE8 = 4.8 CD8/µL · CLOCK 2^(Δt/1.2 d) per PCR interval</font><br/>
+<font point-size="14">THRESHOLD 1 (drug) e* = 1−DELI/KPROD = 0.674 · THRESHOLD 2 (immune) E8* = (KPROD−DELI)/KE8 = 5.0 CD8/µL · CLOCK 2^(Δt/1.2 d) per PCR interval</font><br/>
 <font point-size="13">measured DNAemia = virion DNA (Vv) + lysis DNA (Vl) — polymerase inhibitors cut both, terminase/kinase inhibitors cut only Vv</font>>;
 
   node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11,
@@ -107,13 +107,13 @@ digraph CMV_QSP {
     style = "filled,rounded"; color = "#c9a227"; fillcolor = "#fffdf0";
     fontsize = 14;
 
-    ALG_KPROD [label="KPROD = r0 + DELI = 0.866 /d\n(virion production per infected cell)\nfixed by doubling 1.2 d + decline t½ 2.4 d",
+    ALG_KPROD [label="KPROD = (r0+DELI)(r0+CVIR)/CVIR = 0.887 /d\n(virion production per infected cell)\nfixed by doubling 1.2 d + decline t½ 2.4 d",
                fillcolor="#fff9c4", color="#c9a227", shape=box3d];
     ALG_R     [label="r = KPROD·(1−e_pol)(1−e_pack)\n    − DELI − KE8·E8 − KENK·NK\nNET EXPONENT of infected-cell pool",
                fillcolor="#fff59d", color="#c9a227", shape=box3d, penwidth=2.2];
-    ALG_E1    [label="THRESHOLD 1 (drug)\ne* = r0/KPROD = 0.667\nbelow it → breakthrough, whatever the label says",
+    ALG_E1    [label="THRESHOLD 1 (drug)\ne* = 1 − DELI/KPROD = 0.674\nbelow it → breakthrough, whatever the label says",
                fillcolor="#fff9c4", color="#b8860b", penwidth=2.0];
-    ALG_E2    [label="THRESHOLD 2 (immune)\nE8* = r0/KE8 = 4.8 CD8/µL\ncontrol with NO drug — the real endpoint",
+    ALG_E2    [label="THRESHOLD 2 (immune)\nE8* = (KPROD−DELI)/KE8 = 5.0 CD8/µL\ncontrol with NO drug — the real endpoint",
                fillcolor="#fff9c4", color="#b8860b", penwidth=2.0];
     ALG_CLOCK [label="THE CLOCK\nfold-rise between PCR draws = 2^(Δt/1.2 d)\nq3.5d → 7.6×   q7d → 57×   q14d → 3251×",
                fillcolor="#fff9c4", color="#b8860b", penwidth=2.0];
@@ -279,7 +279,7 @@ digraph CMV_QSP {
     G_DOSE -> G_EST -> G_PL -> G_MP -> G_TP -> G_PD;
     G_PL -> G_REN [dir=both]; G_PL -> G_MYE [style=bold];
     V_UL97 -> G_MP [ltail="cluster_virol", color="#bf360c", style=bold, label="ACTIVATION\n(viral kinase)"];
-    G_PD -> R_DNA [lhead="cluster_repl", color="#bf360c", style=bold,
+    G_PD -> R_DNA [arrowhead=tee, lhead="cluster_repl", color="#bf360c", style=bold,
                    label="e_pol ⟂ chain\ntermination"];
   }
 
@@ -295,9 +295,9 @@ digraph CMV_QSP {
     T_PL   [label="LTV — plasma (µM), F 0.94\nV 45 L · CL 2.6 L/h · t½ 12 h\n99% protein bound → free 0.126 µM",
             fillcolor="#fde4d0", color="#e07b39", shape=box3d, penwidth=1.8];
     T_MET  [label="UGT1A1/1A3 · CYP3A minor ·\nOATP1B1/3 uptake · P-gp / BCRP efflux", fillcolor="#fde4d0", color="#e07b39"];
-    T_DDI  [label="DDI: letermovir is a CYP3A + OATP1B1\ninhibitor →  tacrolimus AUC ×2.4,\nsirolimus ×3, cyclosporine ↑, statins ↑",
+    T_DDI  [label="DDI: letermovir is a CYP3A + OATP1B1\ninhibitor →  tacrolimus AUC ×2.42 (label),\nsirolimus ×3, cyclosporine ↑, statins ↑",
             fillcolor="#f8d2d2", color="#b71c1c", penwidth=2.0];
-    T_PD   [label="e_LTV = free/(free + 0.004 µM)\ne = 0.97 (480) · 0.94 (240)\nblocks pac-site CLEAVAGE, not DNA synthesis",
+    T_PD   [label="e_LTV = free/(free + 0.004 µM)\ne = 0.92 (480 mg, kidney-Tx AUC 62.7 mg·h/L)\nblocks pac-site CLEAVAGE, not DNA synthesis",
             fillcolor="#ffd9c2", color="#bf360c", penwidth=2.2];
     T_NOM  [label="NO myelosuppression\nEdrug = 0 in the Friberg chain", fillcolor="#c8e6c9", color="#2e8b57", penwidth=1.8];
     T_NOH  [label="NO activity against HSV/VZV/EBV\n(loses the herpes-group cover valGCV gave)", fillcolor="#f8d2d2", color="#b71c1c"];
@@ -306,7 +306,7 @@ digraph CMV_QSP {
     T_DOSE -> T_PL -> T_PD; T_PL -> T_MET [dir=both]; T_MET -> T_DDI;
     T_PL -> T_NOM; T_PL -> T_NOH [style=dashed]; T_PL -> T_SANC [style=dashed];
     V_UL56 -> T_PD [ltail="cluster_virol", color="#bf360c", style=bold, label="target"];
-    T_PD -> R_CLEAV [lhead="cluster_repl", color="#bf360c", style=bold, label="e_pack"];
+    T_PD -> R_CLEAV [arrowhead=tee, lhead="cluster_repl", color="#bf360c", style=bold, label="e_pack"];
     T_PD -> D_VL [lhead="cluster_dnaemia", color="#b71c1c", style=dashed,
                   label="uncleaved concatemer\n⇒ +AMPPK·e_pack DNA per dying cell"];
   }
@@ -323,7 +323,7 @@ digraph CMV_QSP {
     M_PL   [label="MBV — plasma (µM), F 0.90\nV 27 L · CL 3.5 L/h · t½ ~5 h\n98% bound → free 0.46 µM",
             fillcolor="#fde4d0", color="#e07b39", shape=box3d, penwidth=1.8];
     M_MET  [label="CYP3A4 substrate ·\nrifampicin/carbamazepine contraindicated", fillcolor="#fde4d0", color="#e07b39"];
-    M_PD   [label="e_MBV = free/(free + 0.12 µM) = 0.79\nblocks pUL97 → egress AND encapsidation",
+    M_PD   [label="e_MBV = free/(free + 0.12 µM) = 0.85\nblocks pUL97 → egress AND encapsidation",
             fillcolor="#ffd9c2", color="#bf360c", penwidth=2.2];
     M_ANT  [label="ANTAGONISM, BY CONSTRUCTION\nf_kin = 1/(1 + free_MBV/Ki),  Ki = 0.12 µM\n⇒ GCV-TP 133 → 28 µM-eq, e_GCV 0.97 → 0.58",
             fillcolor="#f8d2d2", color="#b71c1c", penwidth=2.4];
@@ -334,9 +334,9 @@ digraph CMV_QSP {
     M_DOSE -> M_PL -> M_PD; M_PL -> M_MET [dir=both]; M_PL -> M_AE;
     M_PD -> M_ANT [style=bold, color="#b71c1c"]; M_ANT -> M_NET [style=bold, color="#b71c1c"];
     V_UL97 -> M_PD [ltail="cluster_virol", color="#bf360c", style=bold, label="target"];
-    M_ANT -> G_MP [lhead="cluster_gcv", color="#b71c1c", style=bold,
+    M_ANT -> G_MP [arrowhead=tee, lhead="cluster_gcv", color="#b71c1c", style=bold,
                    label="INHIBITS THE\nACTIVATION STEP"];
-    M_PD -> R_EGRESS [lhead="cluster_repl", color="#bf360c", style=bold, label="e_pack"];
+    M_PD -> R_EGRESS [arrowhead=tee, lhead="cluster_repl", color="#bf360c", style=bold, label="e_pack"];
   }
 
   /* =====================================================================
@@ -362,7 +362,7 @@ digraph CMV_QSP {
 
     F_DOSE -> F_PL -> F_PD; F_PL -> F_TOX [style=bold];
     C_DOSE -> C_PL -> C_TOX; C_PL -> F_PD [style=dashed, label="CDV-PP\n→ same pol"];
-    F_PD -> R_DNA [lhead="cluster_repl", color="#bf360c", style=bold, label="e_pol"];
+    F_PD -> R_DNA [arrowhead=tee, lhead="cluster_repl", color="#bf360c", style=bold, label="e_pol"];
   }
 
   /* =====================================================================
@@ -401,13 +401,13 @@ digraph CMV_QSP {
     X_IA -> X_SHAPE; X_IB -> X_SHAPE [penwidth=2.0];
     X_WIN -> X_MUT [style=bold, color="#7f0000", label="selects"];
     X_IA -> X_SEQ [style=dashed]; X_IB -> X_SEQ [style=dashed];
-    X_UL97 -> G_MP [lhead="cluster_gcv", color="#b71c1c", style=bold,
+    X_UL97 -> G_MP [arrowhead=tee, lhead="cluster_gcv", color="#b71c1c", style=bold,
                     label="kinase efficiency\nFK = 0.125"];
-    X_UL56 -> T_PD [lhead="cluster_ltv", color="#b71c1c", style=bold, label="EC50 ×3000"];
-    X_UL27 -> M_PD [lhead="cluster_mbv", color="#b71c1c", style=dashed];
-    F_PD -> X_IA [ltail="cluster_other", color="#2e8b57", style=bold,
+    X_UL56 -> T_PD [arrowhead=tee, lhead="cluster_ltv", color="#b71c1c", style=bold, label="EC50 ×3000"];
+    X_UL27 -> M_PD [arrowhead=tee, lhead="cluster_mbv", color="#b71c1c", style=dashed];
+    F_PD -> X_IA [arrowhead=tee, ltail="cluster_other", color="#2e8b57", style=bold,
                   label="FOSCARNET keeps\nfull effect"];
-    M_PD -> X_IA [ltail="cluster_mbv", color="#2e8b57", style=bold,
+    M_PD -> X_IA [arrowhead=tee, ltail="cluster_mbv", color="#2e8b57", style=bold,
                   label="MARIBAVIR keeps\nfull effect"];
   }
 
@@ -431,7 +431,7 @@ digraph CMV_QSP {
     A_AB   [label="AB — neutralising antibody (gB / pentamer)\nβ_eff = β/(1 + AB/KNAB)", fillcolor="#fdf1d6", color="#c9a227", shape=box3d];
     A_EXH  [label="exhaustion: PD-1 / TIGIT / CD57 ·\nmemory inflation on chronic antigen", fillcolor="#fdf1d6", color="#c9a227"];
     A_ASSAY[label="CMI assays\nQuantiFERON-CMV · ELISPOT · ICS ·\nImmuKnow ATP", fillcolor="#fdf1d6", color="#c9a227"];
-    A_THR  [label="E8* = r0/KE8 = 4.8 CD8/µL\nthe count at which the exponent is negative\nWITH NO DRUG",
+    A_THR  [label="E8* = (KPROD−DELI)/KE8 = 5.0 CD8/µL\nthe count at which the exponent is negative\nWITH NO DRUG",
             fillcolor="#ffe082", color="#b8860b", penwidth=2.4];
     A_LATE [label="LATE-ONSET CMV (derived)\nvalGCV 200 d arm leaves E8 far below E8*\nwhen the drug stops → the exponent restarts",
             fillcolor="#ffcdd2", color="#b71c1c", penwidth=2.4];
@@ -442,14 +442,14 @@ digraph CMV_QSP {
     R_I -> A_AG [ltail="cluster_repl", color="#c9a227", style=bold];
     A_E8 -> R_CPE [lhead="cluster_repl", color="#c9a227", style=bold, label="KE8·E8·I"];
     A_NK -> R_CPE [lhead="cluster_repl", color="#c9a227", label="KENK·NK·I"];
-    A_AB -> D_VV [lhead="cluster_dnaemia", color="#c9a227", style=dashed, label="neutralisation"];
-    V_US2 -> A_APC [ltail="cluster_virol", color="#b71c1c", style=dashed, label="MHC-I evasion"];
-    V_UL40 -> A_NK [ltail="cluster_virol", color="#b71c1c", style=dashed];
-    V_UL16 -> A_NK [ltail="cluster_virol", color="#b71c1c", style=dashed];
-    V_UL111 -> A_E4 [ltail="cluster_virol", color="#b71c1c", style=dashed, label="cmvIL-10"];
+    A_AB -> D_VV [arrowhead=tee, lhead="cluster_dnaemia", color="#c9a227", style=dashed, label="neutralisation"];
+    V_US2 -> A_APC [arrowhead=tee, ltail="cluster_virol", color="#b71c1c", style=dashed, label="MHC-I evasion"];
+    V_UL40 -> A_NK [arrowhead=tee, ltail="cluster_virol", color="#b71c1c", style=dashed];
+    V_UL16 -> A_NK [arrowhead=tee, ltail="cluster_virol", color="#b71c1c", style=dashed];
+    V_UL111 -> A_E4 [arrowhead=tee, ltail="cluster_virol", color="#b71c1c", style=dashed, label="cmvIL-10"];
     I_CMVIG -> A_AB [ltail="cluster_other", color="#c9a227"];
     I_ACT -> A_E8 [ltail="cluster_other", color="#c9a227", style=bold];
-    G_PD -> A_AG [lhead="cluster_adapt", color="#b71c1c", style=bold,
+    G_PD -> A_AG [arrowhead=tee, lhead="cluster_adapt", color="#b71c1c", style=bold,
                   label="THE COUPLING:\nremoving virus removes\nthe training signal", dir=back];
   }
 
@@ -474,10 +474,10 @@ digraph CMV_QSP {
              fillcolor="#e6bdbd", color="#7f0000", penwidth=2.0];
 
     S_ATG -> S_LYM [style=bold]; S_LYM -> S_ISI; S_TAC -> S_ISI; S_MPA -> S_ISI;
-    S_STER -> S_ISI; S_MTOR -> S_ISI [label="−", color="#2e8b57"];
+    S_STER -> S_ISI; S_MTOR -> S_ISI [arrowhead=tee, label="−", color="#2e8b57"];
     S_ISI -> S_BAL;
     S_ISI -> L_REACT [lhead="cluster_latency", color="#a05252", style=bold, label="(1+6·ISI)"];
-    S_ISI -> A_E8 [lhead="cluster_adapt", color="#a05252", style=bold,
+    S_ISI -> A_E8 [arrowhead=tee, lhead="cluster_adapt", color="#a05252", style=bold,
                    label="f_IS = 1/(1+ISI/KISE)"];
     S_MPA -> G_MYE [lhead="cluster_gcv", color="#a05252", style=dashed, label="additive\nmarrow toxicity"];
     T_DDI -> S_TAC [ltail="cluster_ltv", color="#b71c1c", style=bold,
@@ -573,7 +573,7 @@ digraph CMV_QSP {
     O_VT -> O_NEPH; O_VT -> O_SYN; O_VS -> O_RET; O_VS -> O_ENC;
     O_VS -> O_COMP; O_VT -> O_COMP;
     D_VV -> O_TT [ltail="cluster_dnaemia", color="#8d6e63", style=bold, label="seeding"];
-    A_E8 -> O_IT [ltail="cluster_adapt", color="#c9a227", style=bold, label="KE8T·E8"];
+    A_E8 -> O_IT [arrowhead=tee, ltail="cluster_adapt", color="#c9a227", style=bold, label="KE8T·E8"];
     T_SANC -> O_VS [ltail="cluster_ltv", color="#b71c1c", style=dashed];
   }
 
@@ -600,7 +600,7 @@ digraph CMV_QSP {
     N_CYT -> N_NODAT [style=dashed]; N_CYT -> N_OI [style=dashed];
     N_CYT -> N_PTLD [style=dashed]; N_LOOP -> N_CHR;
     D_MEAS -> N_ENDO [ltail="cluster_dnaemia", color="#6a1b9a", style=bold];
-    S_ISI -> N_REJ [ltail="cluster_is", color="#6a1b9a", style=bold, label="exp(−0.55·ISI)"];
+    S_ISI -> N_REJ [arrowhead=tee, ltail="cluster_is", color="#6a1b9a", style=bold, label="exp(−0.55·ISI)"];
     N_LOOP -> S_ISI [lhead="cluster_is", color="#4a148c", style=bold, label="↑ISI"];
     N_REJ -> K_GFR [lhead="cluster_kidney", color="#6a1b9a", style=bold, label="eGFR set-point"];
     N_CYT -> L_TNF [lhead="cluster_latency", color="#6a1b9a", style=bold, label="reactivation\ntrigger"];
@@ -670,7 +670,7 @@ digraph CMV_QSP {
     D_MEAS -> E_PEAK [ltail="cluster_dnaemia", color="#333333"];
     D_MEAS -> E_AUC [ltail="cluster_dnaemia", color="#333333"];
     O_VT -> E_DIS [ltail="cluster_tissue", color="#333333", style=bold];
-    A_E8 -> E_DIS [ltail="cluster_adapt", color="#c9a227", style=dashed, label="1/(1+E8/EDIS)"];
+    A_E8 -> E_DIS [arrowhead=tee, ltail="cluster_adapt", color="#c9a227", style=dashed, label="1/(1+E8/EDIS)"];
     N_REJ -> E_REJ [ltail="cluster_indirect", color="#333333"];
     B_ANC -> E_NEU [ltail="cluster_marrow", color="#333333"];
     X_IA -> E_RES [ltail="cluster_res", color="#333333"];

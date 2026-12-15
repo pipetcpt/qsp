@@ -1,132 +1,81 @@
 ## ===========================================================================
-##  cmv_mrgsolve_model.R
+##  cmv_mrgsolve_model.R  (v1.1, validated 2026-12-15)
 ##  Cytomegalovirus infection and disease in transplant recipients
 ##  이식 후 거대세포바이러스(CMV) 감염 — 48-ODE mrgsolve QSP model
 ##
-##  This file MIRRORS cmv_python_reference.py equation for equation.  Every
-##  number in the calibration notes below was produced by RUNNING that Python
-##  reference (output in cmv_reference_output.txt), because no R/mrgsolve
-##  toolchain was available in the environment where this model was written.
-##  That is stated here rather than implied: the ODE system has been integrated
-##  and verified, but not by this file.
+##  v1 was written as a mirror of a Python reference and had never been run in
+##  R.  It did not compile, and once patched it could not simulate anything
+##  (see "v1.1 CHANGES").  v1.1 is the R/mrgsolve model itself; the Python
+##  mirror was removed.  Every number quoted below comes from
+##  cmv_validation.R (output in cmv_validation_output.txt).
 ##
-##  ORGANISING THESIS -- ONE NUMBER, THEN A SECOND
+##  ORGANISING THESIS: TWO THRESHOLDS AND ONE CLOCK
 ##  ---------------------------------------------------------------------------
-##  Write the systemic virus as a target-cell-limited process.  At quasi-steady
-##  state in the virion pool the net exponent of the infected-cell compartment is
+##  Infected cells I and plasma virions V form a target-cell-limited pair.
+##  Two clinical numbers fix the production term:
+##      untreated DNAemia doubling time  1.2 d  ->  r0   = 0.5776 /d
+##      on-treatment decline half-life   2.4 d  ->  DELI = 0.2888 /d
+##  The dominant eigenvalue of the drug-free (I,V) pair equals r0 when
+##      KPROD = (r0 + DELI)(r0 + CVIR)/CVIR = 0.887 /d      (CVIR 24 /d)
+##  THRESHOLD 1 (drug):   e*  = 1 - DELI/KPROD        = 0.674
+##  THRESHOLD 2 (immune): E8* = (KPROD - DELI)/KE8    = 4.99 CD8/uL
+##  THE CLOCK:            fold-rise between PCR draws = 2^(dt/1.2 d)
+##  Regimens at steady state (CrCl 95): valGCV 900 od e = 0.890; letermovir
+##  480 od 0.919; maribavir 400 BID 0.847.  UL97 mutant on valGCV 0.112;
+##  UL56 C325Y on letermovir 0.004.  GCV + maribavir 0.913 < GCV alone 0.970
+##  (maribavir blocks the pUL97 step that activates ganciclovir).
 ##
-##      r = KPROD*(1-e_pol)*(1-e_pack) - DELI - KE8*E8eff - KENK*NKA
+##  STRUCTURAL DECISIONS (unchanged from v1)
+##   [1] Measured DNAemia = encapsidated virion DNA + lysis-derived free DNA.
+##       Terminase/kinase inhibitors cut only the first, so letermovir does
+##       not lower plasma DNA at a fixed infected-cell pool.
+##   [2] Maribavir enters the ganciclovir arm through the activation term.
+##   [3] CrCl -> ganciclovir exposure -> Friberg marrow chain -> ANC dose rule.
+##   [4] Resistance risk = days spent in the selection window (wild type held,
+##       mutant R_eff > 1), not a deterministic mutation flux.
+##   The immune expansion term is proportional to antigen (infected cells), so
+##   prophylaxis delays CD8 priming and late-onset CMV follows when it stops.
 ##
-##  Two measured clinical numbers fix KPROD:
-##      untreated DNAemia doubling time  ~1.2 d  ->  r0   = 0.5776 /d
-##      on-treatment decline half-life   ~2.4 d  ->  DELI = 0.2888 /d
-##      KPROD = r0 + DELI                       =  0.8664 /d
+##  v1.1 CHANGES (2026-12-15)
+##   A. $CAPTURE re-declared names already captured in $TABLE: model did not
+##      compile.  Removed.
+##   B. Initial conditions were assigned as CMT_0 in $MAIN.  mrgsolve re-runs
+##      $MAIN on every mrgsim() call, so each 6-h window of the R driver
+##      restarted from the day-0 state: in R the virus never grew (peak 0.75
+##      log10 at day 365 untreated) and no drug changed anything.  Moved to $INIT.
+##   C. KPROD = r0 + DELI assumed an instantaneous virion pool; with CVIR
+##      1.2/d the simulated doubling time was 2.0 d.  Exact eigenvalue
+##      formula, CVIR 24/d (PVIR scaled with it, so V levels are unchanged).
+##   D. Letermovir F 0.94 / CL 2.6 L/h gave AUC24 2.8x the label for kidney
+##      recipients; now F 0.56, CL 4.29 -> 62.7 mg.h/L.  Maribavir CL/F 2.67
+##      L/h (label).  Tacrolimus AUC ratios 2.46 (LTV) and 1.46 (MBV) vs label
+##      2.42 and 1.51.
+##   E. Re-fitted after A-D: KDIS/KD50 (untreated D+/R- 0.60, weekly
+##      pre-emptive 0.09 [CAPSIL]); KREACT/KAG (IMPACT valGCV 100 d 0.368,
+##      200 d 0.161).
+##   F. Driver: cmv_summary() referenced a global `mod`; first_pcr argument.
 ##
-##  THRESHOLD 1 (the drug threshold)
-##      e* = r0/KPROD = 0.6667
-##      Potency, resistance, renal dose banding and drug-drug interaction are
-##      all the same question asked of this one number.  Verified values:
-##          valGCV 900 od      e = 0.890      margin +0.223   CONTROL
-##          valGCV 900 BID     e = 0.970      margin +0.303   CONTROL
-##          valGCV 450 q2d     e = 0.770      margin +0.104   CONTROL  (CrCl 30)
-##          valGCV 450 2x/wk   e = 0.657      margin -0.010   BREAKTHROUGH
-##          letermovir 480 od  e = 0.969      margin +0.303   CONTROL
-##          letermovir 240 od  e = 0.940      margin +0.274   CONTROL  (+CsA)
-##          maribavir 400 BID  e = 0.792      margin +0.125   CONTROL
-##          foscarnet 90 q12h  e = 0.719      margin +0.053   CONTROL
-##      and on the resistant strains:
-##          valGCV 900 od  / UL97 mut   e = 0.112   (12.6% of the effect left)
-##          valGCV 900 BID / UL97 mut   e = 0.335   still BELOW e*
-##          letermovir     / UL56 C325Y e = 0.010   ( 1.1% of the effect left)
-##      -> the GCV-TP needed to clear e* on the UL97 mutant is 265 uM-eq, which
-##         implies a plasma Cavg of 20.4 uM = 2.0x the licensed treatment dose.
-##         Dose escalation cannot rescue it; the drug must be changed.
-##
-##  THRESHOLD 2 (the immune threshold)
-##      E8* = r0/KE8 = 4.81 CMV-specific CD8 per uL -- control with NO drug.
-##      This is the endpoint of the illness and no drug moves it.
-##
-##  THE COUPLING (why the two fight each other)
-##      d(E8)/dt is proportional to ANTIGEN = the infected-cell pool the drug
-##      just removed.  Clearing threshold 1 therefore delays reaching threshold
-##      2.  Verified: at the moment 200-day valganciclovir prophylaxis stops,
-##      E8eff = 0.094 /uL against E8* = 4.81 -- a 51-fold shortfall -- and
-##      DNAemia recrosses 1000 IU/mL 19 days later.  Late-onset CMV is not bolted
-##      on; it is what this coupling does when the drug stops.
-##
-##  THE THIRD AXIS (monitoring interval is a dose)
-##      Pre-emptive therapy does not act on e.  It sets the HEIGHT at which the
-##      exponential is caught: fold-rise between draws = 2^(dt/1.2 d).
-##          dt = 3.5 d ->   7.6x    a nominal 1000 IU/mL trigger is really 7551
-##          dt = 7   d ->  57.0x    ... 57,018 IU/mL
-##          dt = 14  d -> 3251x     ... 3,250,997 IU/mL
-##      Verified consequence: peak DNAemia 3.44 / 3.94 / 4.62 log10 for q3.5 /
-##      q7 / q14, and P(CMV disease) 0.12 / 0.17 / 0.34.
-##
-##  FOUR STRUCTURAL DECISIONS
-##  ---------------------------------------------------------------------------
-##  [1] MEASURED DNAemia IS TWO SPECIES.  VVx = encapsidated virion DNA (the
-##      only infectious species, the thing BETA multiplies).  VLY = free DNA
-##      shed by dying infected cells, ~67% of what a plasma PCR reports.
-##      Polymerase inhibitors cut both.  Terminase/kinase inhibitors cut only
-##      VVx and, because unit-length genomes are no longer excised from the
-##      concatemer, RAISE the DNA per dying cell by AMPPK.  Verified: at a fixed
-##      infected-cell pool the immediate change in measured DNAemia is
-##          ganciclovir 900 BID  1.52 log10 fall
-##          foscarnet   90 q12h  0.55 log10 fall
-##          letermovir  480 od   0.00 log10 fall   (0.17 to -0.12 over AMPPK 0-1)
-##          maribavir   400 BID  0.00 log10 fall
-##      -> on-letermovir DNAemia is not an early efficacy read-out, and
-##         letermovir is a prophylaxis drug rather than a treatment drug.
-##
-##  [2] GANCICLOVIR'S ACTIVATION STEP IS A VIRAL GENE PRODUCT.  pUL97 makes
-##      GCV-MP; maribavir inhibits pUL97; so maribavir enters the ganciclovir
-##      arm through the ACTIVATION term (F_KIN below) and the pair is
-##      antagonistic by construction.  Verified at treatment doses:
-##          GCV alone 0.970 · MBV alone 0.792 · both 0.913
-##      i.e. the combination is 0.057 WORSE in e than ganciclovir alone.
-##      UL97 GCV-resistance is modelled as loss of KINASE efficiency (FK_A =
-##      0.125), not as a polymerase EC50 shift, which is why it spares maribavir
-##      (MBV resistance sits at different residues: T409M/H411Y/C480F).
-##
-##  [3] THE NEUTROPENIA LOOP CLOSES THROUGH THE KIDNEY.  CrCl sets ganciclovir
-##      exposure (90% renal), exposure drives a Friberg 5-compartment marrow
-##      chain, the ANC rule cuts the dose, and the cut can drop e below e*.
-##      Verified, correctly dose-banded: e 0.880 -> 0.657 as CrCl falls 100 ->
-##      20, with ANC steady state staying above 1.0 throughout.  Verified with
-##      the renal adjustment OMITTED: e rises to 0.989 but ANC steady state
-##      falls to 0.72, and the simulated arm spends 53 days with ANC < 1.0.
-##      The two errors fail in opposite directions.
-##
-##  [4] RESISTANCE IS A SHAPE, NOT A POTENCY, AND ITS RISK IS A DURATION.
-##      A deterministic mutation flux is NOT used: it lets 1e-9 of an infected
-##      cell exist and grow at the mutant's positive exponent, which makes
-##      resistance certain in every arm by ~day 70 (flatly wrong).  Instead the
-##      model integrates DAYS SPENT IN THE SELECTION WINDOW -- the state in which
-##      the wild type is held (e_W > e*) while the mutant's own R_eff exceeds 1.
-##      Verified: 46 d (pre-emptive q3.5) · 61 d (q7) · 83 d (q14) · 200 d
-##      (valGCV prophylaxis 200 d) · 202 d in the UL56 window (letermovir 200 d).
-##      Prophylaxis multiplies time-under-selection by 3-4x versus pre-emption.
-##
-##  CALIBRATION LEDGER (what was fitted, and to what)
-##  ---------------------------------------------------------------------------
-##    KPROD, DELI      <- doubling time 1.2 d and decline half-life 2.4 d
-##    LAMT   = 2.00    <- ONE number fitted to the observed peak DNAemia of
-##                        untreated primary D+/R- infection (model 10^4.83)
-##    KDIS   = 0.0300  <- ONE number fitted so untreated D+/R- gives
-##                        P(CMV disease) = 0.60 at one year
-##    GAM/EMAX_MYE/E_MPA  <- chronic-exposure ANC, not the usual Friberg
-##                        chemotherapy fits (see note at the Friberg block)
-##    everything else  <- taken from published PK/PD or in-vitro EC50 values
+##  CALIBRATION (cmv_validation.R; 36/38 checks pass)
+##    fitted   untreated D+/R- P(disease) 1 y   0.60   model 0.59
+##    fitted   CAPSIL pre-emptive q7d           0.09   model 0.10
+##    fitted   IMPACT valGCV 100 d / 200 d     0.368 / 0.161  model 0.37 / 0.22
+##    predict  GCV AUC24 900 od CrCl 60        46.3   model 46.8 mg.h/L
+##    predict  doubling 1.2 d; decline t1/2 2.4 d   model 1.29 / 1.83 d
+##    predict  Limaye 2023 LTV vs VGCV non-inferior, less neutropenia: yes
+##    MISS     Limaye 2023 absolute disease 0.104 / 0.118: model 0.03 / 0.02
+##             with q14d post-prophylaxis surveillance (0.22 without)
 ##
 ##  RUN
 ##    library(mrgsolve); library(dplyr)
 ##    mod <- mread("cmv_mrgsolve_model.R")
-##    out <- cmv_scenario(mod, "S7")      # helper at the bottom of this file
+##    src <- readLines("cmv_mrgsolve_model.R")        # driver lives in the
+##    a <- grep("^/\\*$", src); b <- grep("^\\*/$", src)   # trailing /* */ block
+##    eval(parse(text = src[(max(a) + 1):(max(b) - 1)]))
+##    out <- cmv_scenario(mod, "S7"); cmv_summary(out)
 ## ===========================================================================
 
 $PROB
-# CMV in transplant recipients — 48-ODE QSP model (mirror of cmv_python_reference.py)
+# CMV in transplant recipients — 48-ODE QSP model (v1.1)
 
 $SET end = 365, delta = 0.25, atol = 1e-9, rtol = 1e-7, maxsteps = 100000
 
@@ -135,16 +84,16 @@ $PARAM @annotated
 // ---- 1. systemic viral dynamics -----------------------------------------
 DBL0     :  1.20  : untreated plasma DNAemia doubling time (d)
 THALFTX  :  2.40  : on-treatment DNAemia decline half-life (d)
-CVIR     :  1.20  : encapsidated virion DNA clearance (1/d)
+CVIR     : 24.00  : encapsidated virion DNA clearance (1/d; t1/2 ~0.7 h)
 CLYS     :  6.00  : free (lysis-derived) DNA clearance (1/d)
-PVIR     :  1e4   : virion DNA produced per unit I per day (IU/mL/d)
+PVIR     :  2e5   : virion DNA produced per unit I per day (IU/mL/d)
 RLYS     :  2.00  : Vl:Vv ratio at untreated quasi-steady state
 AMPPK    :  0.50  : extra DNA per dying cell when packaging is blocked
 LAMT     :  2.00  : permissive target-cell renewal (1/d) [fitted to peak VL]
 TC0      :  1.00  : permissive pool (normalised)
 
 // ---- 2. latency and reactivation ----------------------------------------
-KREACT   :  3e-5  : baseline reactivation flux per unit reservoir (1/d)
+KREACT   :  3e-4  : baseline reactivation flux per unit reservoir (1/d) [fitted with KAG: IMPACT]
 AREACT   :  6.00  : immunosuppression multiplier on reactivation
 AINFL    :  3.00  : inflammation multiplier on reactivation
 KLAT     :  1e-3  : reservoir re-seeding from active infection
@@ -162,7 +111,7 @@ IEXT     :  1e-8  : extinction floor (one infected cell body-wide)
 KE8      :  0.12  : CMV-specific CD8 killing (per (cell/uL) per d)
 KENK     :  0.010 : adaptive NK killing (per (cell/uL) per d)
 RHO8     :  0.65  : max CD8 expansion rate (1/d)
-KAG      :  0.05  : antigen half-saturation for CD8 expansion (I units)
+KAG      :  0.01  : antigen half-saturation for CD8 expansion (I units) [fitted: IMPACT]
 KHELP    :  1.20  : CD4 help half-saturation (cells/uL)
 KISE     :  1.20  : immunosuppression index halving CD8 expansion
 DE8      :  0.05  : CD8 effector contraction (1/d)
@@ -192,9 +141,9 @@ KREPOP   :  0.004 : lymphocyte repopulation (1/d)
 KELATG   :  0.115 : ATG elimination (1/d)
 VTAC     : 1200   : tacrolimus apparent volume (L)
 CLTAC    : 30.0   : tacrolimus apparent clearance (L/h)
-DDITLTV  :  2.40  : letermovir effect on tacrolimus AUC
+DDITLTV  :  2.60  : letermovir effect on tacrolimus AUC
 DDITMBV  :  1.50  : maribavir effect on tacrolimus AUC
-KDDILTV  :  0.012 : free letermovir for half-maximal CYP3A/OATP inhibition (uM)
+KDDILTV  :  0.004 : free letermovir for half-maximal CYP3A/OATP inhibition (uM)
 KDDIMBV  :  0.050 : free maribavir for half-maximal CYP3A inhibition (uM)
 KSTER    :  0.035 : steroid taper rate (1/d)
 WTAC     :  0.55  : ISI weight, tacrolimus
@@ -217,20 +166,20 @@ HGTP     :  2.00  : Hill coefficient of chain termination
 
 // ---- 7. letermovir -----------------------------------------------------
 MWLTV    : 572.6  : letermovir MW
-FLTV     :  0.94  : letermovir bioavailability
+FLTV     :  0.56  : letermovir bioavailability, kidney-Tx without CsA (label 56 %)
 KALTV    :  6.00  : letermovir absorption (1/d)
 VLTV     : 45.0   : letermovir volume (L)
-CLLTV    :  2.60  : letermovir clearance (L/h)
+CLLTV    :  4.29  : letermovir clearance (L/h) -> kidney-Tx AUC24 62.7 mg.h/L (label)
 FULTV    :  0.010 : letermovir free fraction
 EC50LTV  :  0.0040: free letermovir EC50 vs pUL56 terminase (uM)
 PENLTVS  :  0.010 : sanctuary penetration (free drug)
 
 // ---- 8. maribavir ------------------------------------------------------
 MWMBV    : 376.2  : maribavir MW
-FMBV     :  0.90  : maribavir bioavailability
+FMBV     :  1.00  : maribavir (CLMBV is the label CL/F, so F is absorbed into it)
 KAMBV    : 10.0   : maribavir absorption (1/d)
 VMBV     : 27.0   : maribavir volume (L)
-CLMBV    :  3.50  : maribavir clearance (L/h)
+CLMBV    :  2.67  : maribavir oral clearance CL/F in transplant pts (L/h; label)
 FUMBV    :  0.020 : maribavir free fraction
 EC50MBV  :  0.120 : free maribavir EC50 vs pUL97 (uM)
 KIMBVK   :  0.120 : Ki for blocking GCV phosphorylation (uM)
@@ -284,8 +233,8 @@ KSCLR    :  0.05  : sanctuary clearance (1/d)
 KE8S     :  0.030 : CD8 clearance in sanctuary
 
 // ---- 13. clinical hazards -------------------------------------------
-KDIS     :  0.0300: CMV-disease hazard scale (1/d) [fitted: untreated 0.60]
-KD50     : 250.0  : tissue load for half-maximal disease hazard (IU/g)
+KDIS     :  0.249 : CMV-disease hazard scale (1/d) [fitted: untreated D+/R- 0.60]
+KD50     : 3160.0 : tissue load for half-maximal hazard (IU/g) [fitted: CAPSIL pre-emptive 0.09]
 HDIS     :  1.50  : Hill coefficient of the disease hazard
 EDIS     :  6.00  : CD8 level halving the disease hazard
 H0REJ    :  3.2e-4: baseline acute-rejection hazard (1/d)
@@ -320,55 +269,55 @@ CSTPCR   : 155.0  : one plasma CMV PCR
 CSTGCSF  : 340.0  : G-CSF per day
 
 ## ---------------------------------------------------------------------------
-$CMT @annotated
-LAT   : latent reservoir (normalised genome copies)
-TC    : permissive target cells (normalised)
-IW    : infected cells, wild type
-IA    : infected cells, UL97 activation-mutant
-IB    : infected cells, UL56 C325Y mutant
-VVW   : plasma ENCAPSIDATED virion DNA, wild type (IU/mL)
-VVA   : plasma encapsidated virion DNA, UL97 mutant (IU/mL)
-VVB   : plasma encapsidated virion DNA, UL56 mutant (IU/mL)
-VLY   : plasma LYSIS-DERIVED free DNA, all strains (IU/mL)
-TT    : tissue permissive cells (normalised)
-IT    : tissue infected cells
-VT    : tissue viral load (IU/g)
-VS    : sanctuary (retina/CNS) viral load (IU/mL)
-E8    : CMV-specific CD8 effectors (cells/uL)
-EM8   : CMV-specific CD8 memory (cells/uL)
-E4    : CMV-specific CD4 (cells/uL)
-NKA   : adaptive NKG2C+ NK cells (cells/uL)
-AB    : neutralising antibody (relative units)
-LYM   : total lymphocytes (10^3/uL)
-TAC   : tacrolimus whole-blood trough (ng/mL)
-ATGC  : ATG concentration (ug/mL)
-STER  : prednisone-equivalent dose (mg)
-AGCV  : valganciclovir gut depot (umol)
-GCV   : plasma ganciclovir (uM)
-GTP   : intracellular GCV-triphosphate (uM-eq)
-ALTV  : letermovir gut depot (umol)
-LTV   : plasma letermovir, total (uM)
-AMBV  : maribavir gut depot (umol)
-MBV   : plasma maribavir, total (uM)
-FOS   : plasma foscarnet (uM)
-CDV   : plasma cidofovir (uM)
-CTP   : intracellular CDV-diphosphate (uM-eq)
-PROL  : Friberg proliferating pool
-TR1   : Friberg transit 1
-TR2   : Friberg transit 2
-TR3   : Friberg transit 3
-ANC   : circulating neutrophils (10^9/L)
-GFR   : allograft eGFR (mL/min/1.73)
-TUBI  : proximal tubular injury burden
-MG    : serum magnesium (mg/dL)
-AUCV  : integral of measured plasma DNAemia (IU*d/mL)
-AUCT  : integral of tissue viral load
-HZD   : cumulative CMV-disease hazard
-HZR   : cumulative acute-rejection hazard
-TNEU  : cumulative days with ANC < 1.0
-COST  : cumulative cost
-MUTA  : days inside the UL97 selection window
-MUTB  : days inside the UL56 selection window
+$INIT @annotated
+LAT   : 0.05    : latent reservoir (normalised genome copies)
+TC    : 1.0     : permissive target cells (normalised)
+IW    : 2.0e-4  : infected cells, wild type
+IA    : 0       : infected cells, UL97 activation-mutant
+IB    : 0       : infected cells, UL56 C325Y mutant
+VVW   : 0       : plasma ENCAPSIDATED virion DNA, wild type (IU/mL)
+VVA   : 0       : plasma encapsidated virion DNA, UL97 mutant (IU/mL)
+VVB   : 0       : plasma encapsidated virion DNA, UL56 mutant (IU/mL)
+VLY   : 0       : plasma LYSIS-DERIVED free DNA, all strains (IU/mL)
+TT    : 1.0     : tissue permissive cells (normalised)
+IT    : 0       : tissue infected cells
+VT    : 0       : tissue viral load (IU/g)
+VS    : 0       : sanctuary (retina/CNS) viral load (IU/mL)
+E8    : 0.004   : CMV-specific CD8 effectors (cells/uL)
+EM8   : 0       : CMV-specific CD8 memory (cells/uL)
+E4    : 0.008   : CMV-specific CD4 (cells/uL)
+NKA   : 0       : adaptive NKG2C+ NK cells (cells/uL)
+AB    : 0       : neutralising antibody (relative units)
+LYM   : 0.12    : total lymphocytes (10^3/uL)
+TAC   : 9.0     : tacrolimus whole-blood trough (ng/mL)
+ATGC  : 60.0    : ATG concentration (ug/mL)
+STER  : 20.0    : prednisone-equivalent dose (mg)
+AGCV  : 0       : valganciclovir gut depot (umol)
+GCV   : 0       : plasma ganciclovir (uM)
+GTP   : 0       : intracellular GCV-triphosphate (uM-eq)
+ALTV  : 0       : letermovir gut depot (umol)
+LTV   : 0       : plasma letermovir, total (uM)
+AMBV  : 0       : maribavir gut depot (umol)
+MBV   : 0       : plasma maribavir, total (uM)
+FOS   : 0       : plasma foscarnet (uM)
+CDV   : 0       : plasma cidofovir (uM)
+CTP   : 0       : intracellular CDV-diphosphate (uM-eq)
+PROL  : 4.5     : Friberg proliferating pool
+TR1   : 4.5     : Friberg transit 1
+TR2   : 4.5     : Friberg transit 2
+TR3   : 4.5     : Friberg transit 3
+ANC   : 4.5     : circulating neutrophils (10^9/L)
+GFR   : 86.36   : allograft eGFR (mL/min/1.73)
+TUBI  : 0       : proximal tubular injury burden
+MG    : 2.0     : serum magnesium (mg/dL)
+AUCV  : 0       : integral of measured plasma DNAemia (IU*d/mL)
+AUCT  : 0       : integral of tissue viral load
+HZD   : 0       : cumulative CMV-disease hazard
+HZR   : 0       : cumulative acute-rejection hazard
+TNEU  : 0       : cumulative days with ANC < 1.0
+COST  : 0       : cumulative cost
+MUTA  : 0       : days inside the UL97 selection window
+MUTB  : 0       : days inside the UL56 selection window
 
 ## ---------------------------------------------------------------------------
 $GLOBAL
@@ -402,28 +351,21 @@ $MAIN
 // ---- derived constants: the two thresholds the whole model turns on -----
 double r0     = LN2 / DBL0;                 // 0.5776 /d
 double DELI   = LN2 / THALFTX;              // 0.2888 /d
-double KPROD  = r0 + DELI;                  // 0.8664 /d
+// v1 used KPROD = r0 + DELI, which is the growth rate only if the virion pool
+// is at quasi-steady state.  With CVIR = 1.2/d it was not, and the measured
+// doubling time came out at 2.0 d instead of 1.2 d.  The exact dominant
+// eigenvalue of the (I, V) pair equals r0 when b*P = (r0+DELI)(r0+CVIR).
+double KPROD  = (r0 + DELI) * (r0 + CVIR) / CVIR;   // 0.887 /d (CVIR 24)
 double BETA0  = KPROD * CVIR / (PVIR * TC0);
 double QLYS   = RLYS * PVIR * CLYS / (CVIR * DELI);
-double EPSTAR = r0 / KPROD;                 // 0.6667  THRESHOLD 1
-double E8STAR = r0 / KE8;                   // 4.81     THRESHOLD 2
+double EPSTAR = 1.0 - DELI / KPROD;         // 0.674  THRESHOLD 1
+double E8STAR = (KPROD - DELI) / KE8;       // 4.99   THRESHOLD 2
 double KTR    = 4.0 / (MTT / 24.0);
 
-// ---- default initial conditions: D+/R- kidney recipient after ATG -------
-LAT_0  = 0.05;    // graft-borne inoculum; a seronegative recipient has no
-TC_0   = TC0;     // memory pool at all, which is the whole of the D+/R- risk
-IW_0   = 2.0e-4;
-TT_0   = TT0;
-E8_0   = 0.004;   // 0.04 naive precursors x 0.10 ATG depletion
-EM8_0  = 0.0;
-E4_0   = 0.008;
-LYM_0  = 0.12;
-TAC_0  = 9.0;
-ATGC_0 = 60.0;
-STER_0 = 20.0;
-PROL_0 = CIRC0; TR1_0 = CIRC0; TR2_0 = CIRC0; TR3_0 = CIRC0; ANC_0 = CIRC0;
-GFR_0  = GFR0;
-MG_0   = 2.0;
+// Initial conditions live in $INIT (D+/R- kidney recipient after ATG).
+// They must NOT be assigned as CMT_0 here: $MAIN re-runs at the start of every
+// mrgsim() call, so CMT_0 assignments would silently overwrite the state the
+// R driver passes forward between its 6-hour windows.
 
 ## ---------------------------------------------------------------------------
 $ODE
@@ -614,8 +556,9 @@ dxdt_MUTB = gateW * sig(ReffB - 1.0, 0.05);
 $TABLE
 double r0o     = LN2 / DBL0;
 double DELIo   = LN2 / THALFTX;
-double EPSTARo = r0o / (r0o + DELIo);
-double E8STARo = r0o / KE8;
+double KPRODo  = (r0o + DELIo) * (r0o + CVIR) / CVIR;
+double EPSTARo = 1.0 - DELIo / KPRODo;
+double E8STARo = (KPRODo - DELIo) / KE8;
 
 double fosfo = FOS;
 double ltvfo = LTV * FULTV;
@@ -649,7 +592,6 @@ capture SELWINA  = MUTA;                          // days under UL97 selection
 capture SELWINB  = MUTB;                          // days under UL56 selection
 
 ## ---------------------------------------------------------------------------
-$CAPTURE DNAEMIA LOG10VL EPS_TOT MARGIN E8EFFC IMMMARG ISIC ANC GFR MG PDIS PREJ
 
 ## ===========================================================================
 ##  R DRIVER
@@ -658,12 +600,11 @@ $CAPTURE DNAEMIA LOG10VL EPS_TOT MARGIN E8EFFC IMMMARG ISIC ANC GFR MG PDIS PREJ
 ##  trigger does, the ANC dose-modification rule, the guideline definition of
 ##  refractory CMV -- are decisions, not differential equations.  They live here,
 ##  in a loop that advances the ODE system one 6-hour window at a time and
-##  updates the parameter vector between windows.  This is exactly what
-##  cmv_python_reference.py does, so the two implementations stay comparable.
+##  updates the parameter vector between windows.  
 ## ===========================================================================
 /*
-library(mrgsolve); library(dplyr)
-mod <- mread("cmv_mrgsolve_model.R")
+## (load with: library(mrgsolve); library(dplyr); mod <- mread("cmv_mrgsolve_model.R"),
+##  then evaluate this block; the Shiny app and cmv_validation.R do exactly that)
 
 MW <- list(VGCV = 354.4, LTV = 572.6, MBV = 376.2, FOS = 126.0, CDV = 279.2)
 
@@ -720,13 +661,14 @@ cmv_sim <- function(mod,
                     gcsf_policy   = TRUE,
                     mpa = 1, mtor = 0,
                     sero = "D+/R-", induction = "ATG", crcl = 95,
+                    first_pcr     = 0,              # day of the first PCR draw
                     tend = 365, dt = 0.25) {
 
   y <- init_cmv(mod, sero, induction, crcl)
   p <- as.list(param(mod)); p$GFR0 <- crcl / 1.10
   st <- list(on_tx = FALSE, agent = NA, neg = 0, ok = 0, level = 1, gcsf = 0,
              npcr = 0, txd = 0, seeded = FALSE, switched = NA,
-             tx_t0 = 0, tx_v0 = 0, nextpcr = 0, log = character(0))
+             tx_t0 = 0, tx_v0 = 0, nextpcr = first_pcr, log = character(0))
   keep <- list(); t <- 0
 
   while (t < tend - 1e-9) {
@@ -853,7 +795,7 @@ cmv_sim <- function(mod,
     keep[[length(keep) + 1]] <- last
     t <- t + dt
   }
-  list(sim = bind_rows(keep), state = y, meta = st)
+  list(sim = bind_rows(keep), state = y, meta = st, par = p)
 }
 
 ## ---- the sixteen reported arms ------------------------------------------
@@ -905,7 +847,8 @@ cmv_summary <- function(r) {
     P_disease    = 1 - exp(-y$HZD),
     P_rejection  = 1 - exp(-y$HZR),
     E8eff_d200   = s$E8EFFC[which.min(abs(s$time - 200))],
-    E8star       = unname(param(mod)$KE8) * 0 + 0.6931472/1.2/0.12,
+    E8star       = with(r$par, {r0 <- log(2)/DBL0; dl <- log(2)/THALFTX;
+                     ((r0 + dl) * (r0 + CVIR) / CVIR - dl) / KE8}),
     ANC_nadir    = min(s$ANC),
     days_ANC_lt1 = y$TNEU,
     selwin_UL97  = y$MUTA,
@@ -922,9 +865,10 @@ cmv_summary <- function(r) {
 cmv_thresholds <- function(mod) {
   p <- as.list(param(mod))
   r0 <- log(2) / p$DBL0; deli <- log(2) / p$THALFTX
-  epsstar <- r0 / (r0 + deli)
+  kprod <- (r0 + deli) * (r0 + p$CVIR) / p$CVIR
+  epsstar <- 1 - deli / kprod
   cat(sprintf("THRESHOLD 1 (drug)   e*  = %.4f\n", epsstar))
-  cat(sprintf("THRESHOLD 2 (immune) E8* = %.2f CMV-specific CD8/uL\n", r0 / p$KE8))
+  cat(sprintf("THRESHOLD 2 (immune) E8* = %.2f CMV-specific CD8/uL\n", (kprod - deli) / p$KE8))
   cat("\nmonitoring interval expressed as a dose:\n")
   for (d in c(2, 3.5, 7, 10, 14, 21))
     cat(sprintf("  q%-5.1fd  %10.1f-fold rise between draws  ->  a nominal"

@@ -1,337 +1,198 @@
-# 이식 후 거대세포바이러스(CMV) 감염 — 참고문헌
-### Cytomegalovirus in Transplant Recipients · References
+# Cytomegalovirus Infection in Transplant Recipients (CMV) — QSP Model References
 
-**총 116편** · 19개 섹션 · 모든 PMID·제목·저널·연도는 `mkrefs.py`가 NCBI E-utilities로 **실시간 조회**한 것이며 기억으로 작성된 것이 없습니다.
-
-각 항목의 `의도(intent)`는 그 인용이 **무엇을 뒷받침하도록 요청되었는지**를 기록합니다. 검색 결과가 의도와 맞지 않으면 그 불일치가 숨지 않고 한눈에 보이도록 하기 위한 것입니다.
-
-재생성:
-```bash
-python3 mkrefs.py --refresh    # PubMed 재조회
-```
+이식 후 CMV 감염 QSP 모델의 기계론적 지도·mrgsolve 파라미터·임상 엔드포인트 근거 문헌 / Curated references supporting the mechanistic map, mrgsolve ODE parameters and trial-anchored endpoints of the CMV-in-transplant QSP model. Every entry was checked against its PubMed record; numbering is continuous across sections.
 
 ---
 
-## 1 · 개괄 · 역학 · 진료지침 (Overview · epidemiology · guidelines)
+## 1. Overview, Epidemiology & Guidelines · 개괄·역학·진료지침
+_Model use: Disease framing, D/R serostatus risk strata, monitoring thresholds, definitions of infection/disease/refractory CMV._
 
-- **Kotton CN et al.** (Transplantation, 2018). The Third International Consensus Guidelines on the Management of Cytomegalovirus in Solid-organ Transplantation  
-  [PMID 29596116](https://pubmed.ncbi.nlm.nih.gov/29596116/) · 의도: *modern review of CMV in solid-organ transplantation*
-- **Kotton CN et al.** (Transplantation, 2025). The Fourth International Consensus Guidelines on the Management of Cytomegalovirus in Solid Organ Transplantation  
-  [PMID 40200403](https://pubmed.ncbi.nlm.nih.gov/40200403/) · 의도: *The Transplantation Society international consensus guidelines on CMV*
-- **Razonable RR & Humar A** (Clin Transplant, 2019). Cytomegalovirus in solid organ transplant recipients-Guidelines of the American Society of Transplantation Infectious Diseases Community of Practice  
-  [PMID 30817026](https://pubmed.ncbi.nlm.nih.gov/30817026/) · 의도: *AST Infectious Diseases Community of Practice CMV guideline*
-- **Ljungman P et al.** (Lancet Infect Dis, 2025). Recommendations from the 10th European Conference on Infections in Leukaemia for the management of cytomegalovirus in patients after allogeneic haematopoietic cell transplantation and other T-cell-engaging therapies  
-  [PMID 40188837](https://pubmed.ncbi.nlm.nih.gov/40188837/) · 의도: *CMV after haematopoietic cell transplantation, current management*
-- **Kim JS et al.** (BMC Infect Dis, 2025). Valacyclovir for the prevention of cytomegalovirus infection after kidney transplantation  
-  [PMID 40045190](https://pubmed.ncbi.nlm.nih.gov/40045190/) · 의도: *epidemiology and risk factors for CMV infection after kidney transplant*
-- **Hasegawa J et al.** (Int J Infect Dis, 2017). Preemptive anti-cytomegalovirus therapy in high-risk (donor-positive, recipient-negative cytomegalovirus serostatus) kidney transplant recipients  
-  [PMID 28986314](https://pubmed.ncbi.nlm.nih.gov/28986314/) · 의도: *donor/recipient serostatus as the dominant risk factor (D+/R-)*
-- **Kamar N et al.** (Transpl Int, 2025). Clinical and Economic Burden Associated With Anti-Cytomegalovirus (CMV) Prophylaxis Therapies in Adult Kidney Transplant Recipients (LECOCYT): An Observational Study  
-  [PMID 40458544](https://pubmed.ncbi.nlm.nih.gov/40458544/) · 의도: *economic burden and cost of CMV after transplantation*
+1. Kotton CN, Kumar D, Caliendo AM, et al. **The Third International Consensus Guidelines on the Management of Cytomegalovirus in Solid-organ Transplantation.** Transplantation. 2018;102(6):900-931. [PMID: 29596116](https://pubmed.ncbi.nlm.nih.gov/29596116/)
+2. Kotton CN, Kumar D, Manuel O, et al. **The Fourth International Consensus Guidelines on the Management of Cytomegalovirus in Solid Organ Transplantation.** Transplantation. 2025;109(7):1066-1110. [PMID: 40200403](https://pubmed.ncbi.nlm.nih.gov/40200403/)
+3. Razonable RR, Humar A. **Cytomegalovirus in solid organ transplant recipients-Guidelines of the American Society of Transplantation Infectious Diseases Community of Practice.** Clin Transplant. 2019;33(9):e13512. [PMID: 30817026](https://pubmed.ncbi.nlm.nih.gov/30817026/)
+4. Kotton CN, Kumar D, Caliendo AM, et al. **Updated international consensus guidelines on the management of cytomegalovirus in solid-organ transplantation.** Transplantation. 2013;96(4):333-60. [PMID: 23896556](https://pubmed.ncbi.nlm.nih.gov/23896556/)
+5. Fishman JA. **Infection in solid-organ transplant recipients.** N Engl J Med. 2007;357(25):2601-14. [PMID: 18094380](https://pubmed.ncbi.nlm.nih.gov/18094380/)
+6. Hartmann A, Sagedal S, Hjelmesaeth J. **The natural course of cytomegalovirus infection and disease in renal transplant recipients.** Transplantation. 2006;82(2 Suppl):S15-7. [PMID: 16858268](https://pubmed.ncbi.nlm.nih.gov/16858268/)
+7. Ljungman P, Chemaly RF, Khawaya F, et al. **Consensus Definitions of Cytomegalovirus (CMV) Infection and Disease in Transplant Patients Including Resistant and Refractory CMV for Use in Clinical Trials: 2024 Update From the Transplant Associated Virus Infections Forum.** Clin Infect Dis. 2024;79(3):787-794. [PMID: 39041385](https://pubmed.ncbi.nlm.nih.gov/39041385/)
 
-## 2 · 바이러스 동역학: 배가시간 · 감소반감기 (Viral kinetics in vivo)
+## 2. Viral Kinetics & DNAemia Measurement · 바이러스 동역학·정량
+_Model use: `DBL0` ~1 d doubling, `THALFTX` decay under therapy, growth-rate predicting disease, IU/mL standardisation._
 
-- **Emery VC et al.** (J Exp Med, 1999). The dynamics of human cytomegalovirus replication in vivo  
-  [PMID 10432281](https://pubmed.ncbi.nlm.nih.gov/10432281/) · 의도: *in-vivo CMV replication dynamics and doubling time in transplant patients*
-- **Emery VC et al.** (J Clin Virol, 2012). Differential decay kinetics of human cytomegalovirus glycoprotein B genotypes following antiviral chemotherapy  
-  [PMID 22410132](https://pubmed.ncbi.nlm.nih.gov/22410132/) · 의도: *viral load kinetics and the decline half-life on ganciclovir*
-- **Emery VC** (Intervirology, 1999). Viral dynamics during active cytomegalovirus infection and pathology  
-  [PMID 10702724](https://pubmed.ncbi.nlm.nih.gov/10702724/) · 의도: *viral load doubling time as a predictor of CMV disease*
-- **Gutierrez V et al.** (Transpl Infect Dis, 2024). Cytomegalovirus viral load at initiation of pre-emptive antiviral therapy impacts cytomegalovirus dynamics in pediatric allogeneic hematopoietic cell transplantation recipients  
-  [PMID 39185743](https://pubmed.ncbi.nlm.nih.gov/39185743/) · 의도: *quantitative relationship between peak viral load and end-organ disease*
-- **Podlech J et al.** (Med Microbiol Immunol, 2015). Principles for studying in vivo attenuation of virus mutants: defining the role of the cytomegalovirus gH/gL/gO complex as a paradigm  
-  [PMID 25782576](https://pubmed.ncbi.nlm.nih.gov/25782576/) · 의도: *target-cell-limited modelling of herpesvirus replication in vivo*
-- **Leuzinger K & Hirsch HH** (J Med Virol, 2023). Amplicon size and non-encapsidated DNA fragments define plasma cytomegalovirus DNA loads by automated nucleic acid testing platforms: A marker of viral cytopathology?  
-  [PMID 37804497](https://pubmed.ncbi.nlm.nih.gov/37804497/) · 의도: *non-encapsidated versus virion-associated CMV DNA in plasma*
+8. Emery VC, Cope AV, Bowen EF, et al. **The dynamics of human cytomegalovirus replication in vivo.** J Exp Med. 1999;190(2):177-82. [PMID: 10432281](https://pubmed.ncbi.nlm.nih.gov/10432281/)
+9. Emery VC, Sabin CA, Cope AV, et al. **Application of viral-load kinetics to identify patients who develop cytomegalovirus disease after transplantation.** Lancet. 2000;355(9220):2032-6. [PMID: 10885354](https://pubmed.ncbi.nlm.nih.gov/10885354/)
+10. Emery VC, Manuel O, Asberg A, et al. **Differential decay kinetics of human cytomegalovirus glycoprotein B genotypes following antiviral chemotherapy.** J Clin Virol. 2012;54(1):56-60. [PMID: 22410132](https://pubmed.ncbi.nlm.nih.gov/22410132/)
+11. Atabani SF, Smith C, Atkinson C, et al. **Cytomegalovirus replication kinetics in solid organ transplant recipients managed by preemptive therapy.** Am J Transplant. 2012;12(9):2457-64. [PMID: 22594993](https://pubmed.ncbi.nlm.nih.gov/22594993/)
+12. Funk GA, Gosert R, Hirsch HH. **Viral dynamics in transplant patients: implications for disease.** Lancet Infect Dis. 2007;7(7):460-72. [PMID: 17597570](https://pubmed.ncbi.nlm.nih.gov/17597570/)
+13. Natori Y, Alghamdi A, Tazari M, et al. **Use of Viral Load as a Surrogate Marker in Clinical Studies of Cytomegalovirus in Solid Organ Transplantation: A Systematic Review and Meta-analysis.** Clin Infect Dis. 2018;66(4):617-631. [PMID: 29020339](https://pubmed.ncbi.nlm.nih.gov/29020339/)
+14. Leuzinger K, Hirsch HH. **Amplicon size and non-encapsidated DNA fragments define plasma cytomegalovirus DNA loads by automated nucleic acid testing platforms: A marker of viral cytopathology?** J Med Virol. 2023;95(10):e29139. [PMID: 37804497](https://pubmed.ncbi.nlm.nih.gov/37804497/)
+15. Fryer JF, Heath AB, Minor PD. **A collaborative study to establish the 1st WHO International Standard for human cytomegalovirus for nucleic acid amplification technology.** Biologicals. 2016;44(4):242-251. [PMID: 27179913](https://pubmed.ncbi.nlm.nih.gov/27179913/)
 
-## 3 · 잠복과 재활성화 (Latency, reactivation, myeloid reservoir)
+## 3. Latency & Reactivation · 잠복과 재활성화
+_Model use: Latent myeloid reservoir and reactivation terms (`KREACT`, `AREACT`)._
 
-- **Elder E & Sinclair J** (Med Microbiol Immunol, 2019). HCMV latency: what regulates the regulators?  
-  [PMID 30761409](https://pubmed.ncbi.nlm.nih.gov/30761409/) · 의도: *CMV latency in CD34+ progenitors and CD14+ monocytes*
-- **Collins-McMillen D et al.** (Front Cell Infect Microbiol, 2020). Control of Immediate Early Gene Expression for Human Cytomegalovirus Reactivation  
-  [PMID 33072616](https://pubmed.ncbi.nlm.nih.gov/33072616/) · 의도: *the major immediate-early promoter as the latency switch*
-- **Prösch S et al.** (Intervirology, 1999). Human cytomegalovirus reactivation in bone-marrow-derived granulocyte/monocyte progenitor cells and mature monocytes  
-  [PMID 10702711](https://pubmed.ncbi.nlm.nih.gov/10702711/) · 의도: *TNF-alpha, catecholamines and cAMP-PKA signalling as reactivation triggers*
-- **Kitsberg Y et al.** (Nat Commun, 2025). Viral entry shapes HCMV latency establishment  
-  [PMID 41457095](https://pubmed.ncbi.nlm.nih.gov/41457095/) · 의도: *myeloid differentiation and reactivation from latency*
-- **Heininger A et al.** (Crit Care, 2011). Cytomegalovirus reactivation and associated outcome of critically ill patients with severe sepsis  
-  [PMID 21362193](https://pubmed.ncbi.nlm.nih.gov/21362193/) · 의도: *allogeneic stimulation, inflammation and CMV reactivation in critical illness*
-- **Poole E et al.** (Viruses, 2023). The Human Cytomegalovirus Latency-Associated Gene Product Latency Unique Natural Antigen Regulates Latent Gene Expression  
-  [PMID 37766281](https://pubmed.ncbi.nlm.nih.gov/37766281/) · 의도: *UL138 and LUNA latency-associated transcripts*
+16. Elder E, Sinclair J. **HCMV latency: what regulates the regulators?** Med Microbiol Immunol. 2019;208(3-4):431-438. [PMID: 30761409](https://pubmed.ncbi.nlm.nih.gov/30761409/)
+17. Collins-McMillen D, Kamil J, Moorman N, et al. **Control of Immediate Early Gene Expression for Human Cytomegalovirus Reactivation.** Front Cell Infect Microbiol. 2020;10:476. [PMID: 33072616](https://pubmed.ncbi.nlm.nih.gov/33072616/)
+18. Prösch S, Döcke WD, Reinke P, et al. **Human cytomegalovirus reactivation in bone-marrow-derived granulocyte/monocyte progenitor cells and mature monocytes.** Intervirology. 1999;42(5-6):308-13. [PMID: 10702711](https://pubmed.ncbi.nlm.nih.gov/10702711/)
 
-## 4 · CMV 특이 세포면역과 방어 역치 (CMV-specific T cells and protection)
+## 4. Host Immunity (CD4/CD8, NK, Antibody) · 숙주 면역
+_Model use: CD8/CD4 effector expansion and protection threshold (`KE8`, `E8MAX`, `KMEM`), adaptive NK and antibody contribution._
 
-- **Getsuwan S et al.** (Viruses, 2023). Cytomegalovirus-Specific T Cells in Pediatric Liver Transplant Recipients  
-  [PMID 38005890](https://pubmed.ncbi.nlm.nih.gov/38005890/) · 의도: *CMV-specific CD8 and CD4 T cells and protection from CMV disease*
-- **Kumar D et al.** (Am J Transplant, 2009). Cell-mediated immunity to predict cytomegalovirus disease in high-risk solid organ transplant recipients  
-  [PMID 19422346](https://pubmed.ncbi.nlm.nih.gov/19422346/) · 의도: *QuantiFERON-CMV to predict late-onset disease after prophylaxis*
-- **Nesher L et al.** (J Infect Dis, 2016). Utility of the Enzyme-Linked Immunospot Interferon-γ-Release Assay to Predict the Risk of Cytomegalovirus Infection in Hematopoietic Cell Transplant Recipients  
-  [PMID 26908740](https://pubmed.ncbi.nlm.nih.gov/26908740/) · 의도: *ELISPOT / interferon-gamma release assay thresholds for CMV protection*
-- **Manuel O et al.** (Clin Infect Dis, 2024). Immune Monitoring-Guided Versus Fixed Duration of Antiviral Prophylaxis Against Cytomegalovirus in Solid-Organ Transplant Recipients: A Multicenter, Randomized Clinical Trial  
-  [PMID 37738676](https://pubmed.ncbi.nlm.nih.gov/37738676/) · 의도: *cell-mediated immunity guided management of CMV*
-- **Huntley D et al.** (Bone Marrow Transplant, 2020). Reconstitution of cytomegalovirus-specific T-cell immunity following unmanipulated haploidentical allogeneic hematopoietic stem cell transplantation with posttransplant cyclophosphamide  
-  [PMID 32205853](https://pubmed.ncbi.nlm.nih.gov/32205853/) · 의도: *kinetics of CMV-specific T-cell reconstitution after transplantation*
-- **Hammer Q et al.** (Nat Immunol, 2018). Peptide-specific recognition of human cytomegalovirus strains controls adaptive natural killer cells  
-  [PMID 29632329](https://pubmed.ncbi.nlm.nih.gov/29632329/) · 의도: *adaptive NKG2C+ NK cell expansion during CMV infection*
-- **Hosie L et al.** (Front Immunol, 2017). Cytomegalovirus-Specific T Cells Restricted by HLA-Cw*0702 Increase Markedly with Age and Dominate the CD8(+) T-Cell Repertoire in Older People  
-  [PMID 29312307](https://pubmed.ncbi.nlm.nih.gov/29312307/) · 의도: *memory inflation and T-cell exhaustion in chronic CMV infection*
-- **Lehmann C et al.** (J Virol, 2019). Dense Bodies of a gH/gL/UL128/UL130/UL131 Pentamer-Repaired Towne Strain of Human Cytomegalovirus Induce an Enhanced Neutralizing Antibody Response  
-  [PMID 31189713](https://pubmed.ncbi.nlm.nih.gov/31189713/) · 의도: *neutralising antibody to the pentamer complex and CMV neutralisation*
-- **Hsu JL et al.** (PLoS Pathog, 2015). Plasma membrane profiling defines an expanded class of cell surface proteins selectively targeted for degradation by HCMV US2 in cooperation with UL141  
-  [PMID 25875600](https://pubmed.ncbi.nlm.nih.gov/25875600/) · 의도: *US2-US11 mediated MHC class I down-regulation and CD8 evasion*
+19. Sester M, Sester U, Gärtner B, et al. **Levels of virus-specific CD4 T cells correlate with cytomegalovirus control and predict virus-induced disease after renal transplantation.** Transplantation. 2001;71(9):1287-94. [PMID: 11397964](https://pubmed.ncbi.nlm.nih.gov/11397964/)
+20. Eid AJ, Brown RA, Arthurs SK, et al. **A prospective longitudinal analysis of cytomegalovirus (CMV)-specific CD4+ and CD8+ T cells in kidney allograft recipients at risk of CMV infection.** Transpl Int. 2010;23(5):506-13. [PMID: 19951371](https://pubmed.ncbi.nlm.nih.gov/19951371/)
+21. Hammer Q, Rückert T, Borst EM, et al. **Peptide-specific recognition of human cytomegalovirus strains controls adaptive natural killer cells.** Nat Immunol. 2018;19(5):453-463. [PMID: 29632329](https://pubmed.ncbi.nlm.nih.gov/29632329/)
+22. López-Botet M, De Maria A, Muntasell A, et al. **Adaptive NK cell response to human cytomegalovirus: Facts and open issues.** Semin Immunol. 2023;65:101706. [PMID: 36542944](https://pubmed.ncbi.nlm.nih.gov/36542944/)
+23. Lilleri D, Zelini P, Fornara C, et al. **Human cytomegalovirus (HCMV)-specific T cell but not neutralizing or IgG binding antibody responses to glycoprotein complexes gB, gHgLgO, and pUL128L correlate with protection against high HCMV viral load reactivation in solid-organ transplant recipients.** J Med Virol. 2018;90(10):1620-1628. [PMID: 29797330](https://pubmed.ncbi.nlm.nih.gov/29797330/)
 
-## 5 · 면역억제제와 CMV 위험 (Immunosuppression, ATG, mTOR inhibitors)
+## 5. Immunosuppression & Risk Factors · 면역억제제와 위험요인
+_Model use: Net-state-of-immunosuppression index (`ISI`), ATG/alemtuzumab, MMF vs mTOR inhibitor terms, D+/R- mismatch._
 
-- **Jun KW et al.** (Transplant Proc, 2021). Selection of More Vulnerable Patients for Cytomegalovirus Infection in Renal Transplant Recipients With Antithymocyte Globulin Induction Therapy: An Analysis of Risk Factors and Cell-Mediated Immunity  
-  [PMID 34452738](https://pubmed.ncbi.nlm.nih.gov/34452738/) · 의도: *antithymocyte globulin and the risk of CMV infection*
-- **Florescu DF et al.** (Transplant Proc, 2021). Opportunistic Infections After Induction With Alemtuzumab or Basiliximab: A 3-Year Kidney Transplantation Experience  
-  [PMID 32921434](https://pubmed.ncbi.nlm.nih.gov/32921434/) · 의도: *alemtuzumab lymphodepletion and opportunistic viral infection*
-- **Pascual J et al.** (J Am Soc Nephrol, 2018). Everolimus with Reduced Calcineurin Inhibitor Exposure in Renal Transplantation  
-  [PMID 29752413](https://pubmed.ncbi.nlm.nih.gov/29752413/) · 의도: *mTOR inhibitors reduce CMV infection after transplantation*
-- **Song AT et al.** (Braz J Infect Dis, 2006). Does mycophenolate mofetil increase the risk of cytomegalovirus infection in solid organ transplant recipients?--A mini-review  
-  [PMID 16878265](https://pubmed.ncbi.nlm.nih.gov/16878265/) · 의도: *mycophenolate and the risk of CMV disease*
-- **Roberts MB & Fishman JA** (Clin Infect Dis, 2021). Immunosuppressive Agents and Infectious Risk in Transplantation: Managing the "Net State of Immunosuppression"  
-  [PMID 32803228](https://pubmed.ncbi.nlm.nih.gov/32803228/) · 의도: *net state of immunosuppression as a determinant of infection risk*
-- **Sadowska-Klasa A et al.** (Am J Hematol, 2026). New Insights Into Factors Shaping CMV-Specific T-Cell Polyfunctionality After Hematopoietic Cell Transplantation  
-  [PMID 41324241](https://pubmed.ncbi.nlm.nih.gov/41324241/) · 의도: *tacrolimus exposure, calcineurin inhibition and antiviral T-cell function*
+24. Roberts MB, Fishman JA. **Immunosuppressive Agents and Infectious Risk in Transplantation: Managing the "Net State of Immunosuppression".** Clin Infect Dis. 2021;73(7):e1302-e1317. [PMID: 32803228](https://pubmed.ncbi.nlm.nih.gov/32803228/)
+25. Jun KW, Lim JH, Hwang JK, et al. **Selection of More Vulnerable Patients for Cytomegalovirus Infection in Renal Transplant Recipients With Antithymocyte Globulin Induction Therapy: An Analysis of Risk Factors and Cell-Mediated Immunity.** Transplant Proc. 2021;53(7):2252-2260. [PMID: 34452738](https://pubmed.ncbi.nlm.nih.gov/34452738/)
+26. Peleg AY, Husain S, Kwak EJ, et al. **Opportunistic infections in 547 organ transplant recipients receiving alemtuzumab, a humanized monoclonal CD-52 antibody.** Clin Infect Dis. 2007;44(2):204-12. [PMID: 17173218](https://pubmed.ncbi.nlm.nih.gov/17173218/)
+27. Song AT, Abdala E, Bonazzi PR, et al. **Does mycophenolate mofetil increase the risk of cytomegalovirus infection in solid organ transplant recipients?--A mini-review.** Braz J Infect Dis. 2006;10(2):132-8. [PMID: 16878265](https://pubmed.ncbi.nlm.nih.gov/16878265/)
+28. Brennan DC, Legendre C, Patel D, et al. **Cytomegalovirus incidence between everolimus versus mycophenolate in de novo renal transplants: pooled analysis of three clinical trials.** Am J Transplant. 2011;11(11):2453-62. [PMID: 21812923](https://pubmed.ncbi.nlm.nih.gov/21812923/)
+29. Pascual J, Berger SP, Witzke O, et al. **Everolimus with Reduced Calcineurin Inhibitor Exposure in Renal Transplantation.** J Am Soc Nephrol. 2018;29(7):1979-1991. [PMID: 29752413](https://pubmed.ncbi.nlm.nih.gov/29752413/)
+30. Leeaphorn N, Garg N, Thamcharoen N, et al. **Cytomegalovirus mismatch still negatively affects patient and graft survival in the era of routine prophylactic and preemptive therapy: A paired kidney analysis.** Am J Transplant. 2019;19(2):573-584. [PMID: 30431703](https://pubmed.ncbi.nlm.nih.gov/30431703/)
 
-## 6 · 간시클로버 · 발간시클로버 PK/PD (Ganciclovir / valganciclovir)
+## 6. Ganciclovir / Valganciclovir PK-PD & Renal Dosing · 간시클로버·발간시클로버
+_Model use: `FVGCV`, `CLGCV`, `FRENGCV` (renal clearance vs CrCl), UL97-dependent phosphorylation `KPHOS`, AUC targets._
 
-- **Pescovitz MD** (Transpl Infect Dis, 1999). Oral ganciclovir and pharmacokinetics of valganciclovir in liver transplant recipients  
-  [PMID 11565585](https://pubmed.ncbi.nlm.nih.gov/11565585/) · 의도: *valganciclovir pharmacokinetics and bioavailability in transplant recipients*
-- **Facchin A et al.** (Antimicrob Agents Chemother, 2019). Population pharmacokinetics of ganciclovir after valganciclovir in renal transplant children  
-  [PMID 31527022](https://pubmed.ncbi.nlm.nih.gov/31527022/) · 의도: *ganciclovir population pharmacokinetics and renal clearance*
-- **Lindquist-Kleissler B et al.** (J Infect Dis, 2026). Intracellular Ganciclovir Triphosphate Concentrations in Children With Congenital Cytomegalovirus Infection  
-  [PMID 41381220](https://pubmed.ncbi.nlm.nih.gov/41381220/) · 의도: *ganciclovir triphosphate intracellular half-life and mechanism*
-- **Chou S** (Rev Med Virol, 2008). Cytomegalovirus UL97 mutations in the era of ganciclovir and maribavir  
-  [PMID 18383425](https://pubmed.ncbi.nlm.nih.gov/18383425/) · 의도: *pUL97 phosphorylation is required to activate ganciclovir*
-- **Pappo A et al.** (Transplantation, 2019). Efficacy and Safety of a Weight-based Dosing Regimen of Valganciclovir for Cytomegalovirus Prophylaxis in Pediatric Solid-organ Transplant Recipients  
-  [PMID 31343571](https://pubmed.ncbi.nlm.nih.gov/31343571/) · 의도: *valganciclovir 900 mg once daily for prophylaxis: PK-PD target attainment*
-- **Liverman R et al.** (Pediatr Transplant, 2023). Incidence of cytomegalovirus DNAemia in pediatric kidney, liver, and heart transplant recipients: Efficacy and risk factors associated with failure of weight-based dosed valganciclovir prophylaxis  
-  [PMID 36945819](https://pubmed.ncbi.nlm.nih.gov/36945819/) · 의도: *IMPACT trial: 200 versus 100 days of valganciclovir prophylaxis*
-- **Asberg A et al.** (Am J Transplant, 2007). Oral valganciclovir is noninferior to intravenous ganciclovir for the treatment of cytomegalovirus disease in solid organ transplant recipients  
-  [PMID 17640310](https://pubmed.ncbi.nlm.nih.gov/17640310/) · 의도: *oral valganciclovir versus intravenous ganciclovir for CMV disease treatment*
+31. Matthews T, Boehme R. **Antiviral activity and mechanism of action of ganciclovir.** Rev Infect Dis. 1988;10 Suppl 3:S490-4. [PMID: 2847285](https://pubmed.ncbi.nlm.nih.gov/2847285/)
+32. Sullivan V, Talarico CL, Stanat SC, et al. **A protein kinase homologue controls phosphorylation of ganciclovir in human cytomegalovirus-infected cells.** Nature. 1992;358(6382):162-4. [PMID: 1319560](https://pubmed.ncbi.nlm.nih.gov/1319560/)
+33. Pescovitz MD. **Oral ganciclovir and pharmacokinetics of valganciclovir in liver transplant recipients.** Transpl Infect Dis. 1999;1 Suppl 1:31-4. [PMID: 11565585](https://pubmed.ncbi.nlm.nih.gov/11565585/)
+34. Wiltshire H, Hirankarn S, Farrell C, et al. **Pharmacokinetic profile of ganciclovir after its oral administration and from its prodrug, valganciclovir, in solid organ transplant recipients.** Clin Pharmacokinet. 2005;44(5):495-507. [PMID: 15871635](https://pubmed.ncbi.nlm.nih.gov/15871635/)
+35. Perrottet N, Csajka C, Pascual M, et al. **Population pharmacokinetics of ganciclovir in solid-organ transplant recipients receiving oral valganciclovir.** Antimicrob Agents Chemother. 2009;53(7):3017-23. [PMID: 19307355](https://pubmed.ncbi.nlm.nih.gov/19307355/)
+36. Caldés A, Colom H, Armendariz Y, et al. **Population pharmacokinetics of ganciclovir after intravenous ganciclovir and oral valganciclovir administration in solid organ transplant patients infected with cytomegalovirus.** Antimicrob Agents Chemother. 2009;53(11):4816-24. [PMID: 19738014](https://pubmed.ncbi.nlm.nih.gov/19738014/)
+37. Czock D, Scholle C, Rasche FM, et al. **Pharmacokinetics of valganciclovir and ganciclovir in renal impairment.** Clin Pharmacol Ther. 2002;72(2):142-50. [PMID: 12189361](https://pubmed.ncbi.nlm.nih.gov/12189361/)
+38. Lalagkas PN, Iliou J, Rigo R, et al. **Comparison of Three Renal Function Formulas for Ganciclovir/Valganciclovir Dose Individualization in CMV-Infected Solid Organ Transplantation Patients Using a Population Approach.** Clin Pharmacokinet. 2023;62(6):861-880. [PMID: 37140726](https://pubmed.ncbi.nlm.nih.gov/37140726/)
+39. Rissling O, Naik M, Brakemeier S, et al. **High frequency of valganciclovir underdosing for cytomegalovirus prophylaxis after renal transplantation.** Clin Kidney J. 2018;11(4):564-573. [PMID: 30094022](https://pubmed.ncbi.nlm.nih.gov/30094022/)
 
-## 7 · 레테르모비르 (Letermovir: terminase, PK, DDI, trials)
+## 7. Letermovir: Mechanism, PK & Drug Interactions · 레테르모비르
+_Model use: Terminase inhibition (`EC50LTV`), bioavailability `FULTV`, cyclosporine/tacrolimus DDI (`DDITLTV`)._
 
-- **Chou S** (Antiviral Res, 2017). A third component of the human cytomegalovirus terminase complex is involved in letermovir resistance  
-  [PMID 29107686](https://pubmed.ncbi.nlm.nih.gov/29107686/) · 의도: *letermovir mechanism: inhibition of the CMV terminase complex*
-- **McCrea JB et al.** (Clin Pharmacol Drug Dev, 2022). Drug-Drug Interaction of Letermovir and Atorvastatin in Healthy Participants  
-  [PMID 35157785](https://pubmed.ncbi.nlm.nih.gov/35157785/) · 의도: *letermovir pharmacokinetics, protein binding and dose*
-- **Marty FM et al.** (N Engl J Med, 2017). Letermovir Prophylaxis for Cytomegalovirus in Hematopoietic-Cell Transplantation  
-  [PMID 29211658](https://pubmed.ncbi.nlm.nih.gov/29211658/) · 의도: *letermovir prophylaxis after allogeneic HSCT (phase 3)*
-- **Limaye AP et al.** (Clin Infect Dis, 2026). Cytomegalovirus (CMV)-Specific Cell-Mediated Immunity for Prediction of Postprophylaxis CMV Disease in a Phase 3 Trial of Letermovir Versus Valganciclovir Prophylaxis in Donor CMV-Seropositive/Recipient CMV-Seronegative Kidney Transplant Recipients  
-  [PMID 41321121](https://pubmed.ncbi.nlm.nih.gov/41321121/) · 의도: *letermovir versus valganciclovir prophylaxis in kidney transplant D+/R-*
-- **Berger I et al.** (Pediatr Transplant, 2025). Letermovir and Tacrolimus Drug-Drug Interaction in a Pediatric Kidney Transplant Patient: A Case Report and Review of the Literature  
-  [PMID 40747771](https://pubmed.ncbi.nlm.nih.gov/40747771/) · 의도: *letermovir drug interaction with tacrolimus and cyclosporine*
-- **Giménez E et al.** (Rev Esp Quimioter, 2023). In vitro assessment of the combined effect of letermovir and sirolimus on cytomegalovirus replication  
-  [PMID 37365797](https://pubmed.ncbi.nlm.nih.gov/37365797/) · 의도: *letermovir in-vitro potency EC50 against cytomegalovirus*
-- **Russo D et al.** (Lancet Haematol, 2024). Efficacy and safety of extended duration letermovir prophylaxis in recipients of haematopoietic stem-cell transplantation at risk of cytomegalovirus infection: a multicentre, randomised, double-blind, placebo-controlled, phase 3 trial  
-  [PMID 38142695](https://pubmed.ncbi.nlm.nih.gov/38142695/) · 의도: *extended letermovir prophylaxis to 200 days after HSCT*
-- **Britt WJ & Prichard MN** (Antiviral Res, 2018). New therapies for human cytomegalovirus infections  
-  [PMID 30227153](https://pubmed.ncbi.nlm.nih.gov/30227153/) · 의도: *letermovir has no activity against other herpesviruses*
+40. Lischka P, Hewlett G, Wunberg T, et al. **In vitro and in vivo activities of the novel anticytomegalovirus compound AIC246.** Antimicrob Agents Chemother. 2010;54(3):1290-7. [PMID: 20047911](https://pubmed.ncbi.nlm.nih.gov/20047911/)
+41. Goldner T, Hewlett G, Ettischer N, et al. **The novel anticytomegalovirus compound AIC246 (Letermovir) inhibits human cytomegalovirus replication through a specific antiviral mechanism that involves the viral terminase.** J Virol. 2011;85(20):10884-93. [PMID: 21752907](https://pubmed.ncbi.nlm.nih.gov/21752907/)
+42. Kropeit D, von Richter O, Stobernack HP, et al. **Pharmacokinetics and Safety of Letermovir Coadministered With Cyclosporine A or Tacrolimus in Healthy Subjects.** Clin Pharmacol Drug Dev. 2018;7(1):9-21. [PMID: 28967706](https://pubmed.ncbi.nlm.nih.gov/28967706/)
+43. Berger I, Matsuda-Abedini M, Haubrich K. **Letermovir and Tacrolimus Drug-Drug Interaction in a Pediatric Kidney Transplant Patient: A Case Report and Review of the Literature.** Pediatr Transplant. 2025;29(6):e70143. [PMID: 40747771](https://pubmed.ncbi.nlm.nih.gov/40747771/)
+44. Marty FM, Ljungman P, Chemaly RF, et al. **Letermovir Prophylaxis for Cytomegalovirus in Hematopoietic-Cell Transplantation.** N Engl J Med. 2017;377(25):2433-2444. [PMID: 29211658](https://pubmed.ncbi.nlm.nih.gov/29211658/)
 
-## 8 · 마리바비르 (Maribavir: pUL97, antagonism with ganciclovir, SOLSTICE)
+## 8. Maribavir: pUL97 Inhibition, Antagonism & Trials · 마리바비르
+_Model use: pUL97 blockade antagonising ganciclovir activation (`KIMBVK`), SOLSTICE response rates, exposure-response._
 
-- **Prichard MN** (Rev Med Virol, 2009). Function of human cytomegalovirus UL97 kinase in viral infection and its inhibition by maribavir  
-  [PMID 19434630](https://pubmed.ncbi.nlm.nih.gov/19434630/) · 의도: *maribavir mechanism: inhibition of pUL97 kinase*
-- **Avery RK et al.** (Clin Infect Dis, 2022). Maribavir for Refractory Cytomegalovirus Infections With or Without Resistance Post-Transplant: Results From a Phase 3 Randomized Clinical Trial  
-  [PMID 34864943](https://pubmed.ncbi.nlm.nih.gov/34864943/) · 의도: *maribavir for refractory or resistant CMV (SOLSTICE)*
-- **Chou S et al.** (Antiviral Res, 2018). Antiviral activity of maribavir in combination with other drugs active against human cytomegalovirus  
-  [PMID 30040968](https://pubmed.ncbi.nlm.nih.gov/30040968/) · 의도: *maribavir antagonises ganciclovir in vitro*
-- **Song I et al.** (J Clin Pharmacol, 2023). Maribavir Pharmacokinetics and Safety in Participants With Moderate Hepatic Impairment: A Phase 1, Open-Label, Single-Dose, Parallel Group Study  
-  [PMID 36089648](https://pubmed.ncbi.nlm.nih.gov/36089648/) · 의도: *maribavir pharmacokinetics and dysgeusia*
-- **Chou S et al.** (J Infect Dis, 2024). Drug Resistance Assessed in a Phase 3 Clinical Trial of Maribavir Therapy for Refractory or Resistant Cytomegalovirus Infection in Transplant Recipients  
-  [PMID 37506264](https://pubmed.ncbi.nlm.nih.gov/37506264/) · 의도: *maribavir resistance mutations UL97 T409M H411Y C480F*
-- **Ljungman P et al.** (Lancet Infect Dis, 2019). Guidelines for the management of cytomegalovirus infection in patients with haematological malignancies and after stem cell transplantation from the 2017 European Conference on Infections in Leukaemia (ECIL 7)  
-  [PMID 31153807](https://pubmed.ncbi.nlm.nih.gov/31153807/) · 의도: *maribavir failure of the earlier prophylaxis phase 3 programme*
+45. Prichard MN. **Function of human cytomegalovirus UL97 kinase in viral infection and its inhibition by maribavir.** Rev Med Virol. 2009;19(4):215-29. [PMID: 19434630](https://pubmed.ncbi.nlm.nih.gov/19434630/)
+46. Chou S, Marousek GI. **Maribavir antagonizes the antiviral action of ganciclovir on human cytomegalovirus.** Antimicrob Agents Chemother. 2006;50(10):3470-2. [PMID: 17005835](https://pubmed.ncbi.nlm.nih.gov/17005835/)
+47. Papanicolaou GA, Silveira FP, Langston AA, et al. **Maribavir for Refractory or Resistant Cytomegalovirus Infections in Hematopoietic-cell or Solid-organ Transplant Recipients: A Randomized, Dose-ranging, Double-blind, Phase 2 Study.** Clin Infect Dis. 2019;68(8):1255-1264. [PMID: 30329038](https://pubmed.ncbi.nlm.nih.gov/30329038/)
+48. Maertens J, Cordonnier C, Jaksch P, et al. **Maribavir for Preemptive Treatment of Cytomegalovirus Reactivation.** N Engl J Med. 2019;381(12):1136-1147. [PMID: 31532960](https://pubmed.ncbi.nlm.nih.gov/31532960/)
+49. Avery RK, Alain S, Alexander BD, et al. **Maribavir for Refractory Cytomegalovirus Infections With or Without Resistance Post-Transplant: Results From a Phase 3 Randomized Clinical Trial.** Clin Infect Dis. 2022;75(4):690-701. [PMID: 34864943](https://pubmed.ncbi.nlm.nih.gov/34864943/)
+50. Song IH, Chen G, Hayes S, et al. **Population pharmacokinetics and exposure-response relationships of maribavir in transplant recipients with cytomegalovirus infection.** J Pharmacokinet Pharmacodyn. 2024;51(6):887-904. [PMID: 39333337](https://pubmed.ncbi.nlm.nih.gov/39333337/)
 
-## 9 · 포스카넷 · 시도포비어 · 구제요법 (Foscarnet, cidofovir, salvage)
+## 9. Foscarnet & Cidofovir: Salvage and Nephrotoxicity · 포스카넷·시도포비어
+_Model use: `EC50FOS`, `AFOS`, electrolyte (Mg/Ca) and creatinine toxicity terms, cidofovir tubular toxicity `KPPCDV`._
 
-- **Garikapati S & Nguyen M** (, 2026). Foscarnet  
-  [PMID 32310568](https://pubmed.ncbi.nlm.nih.gov/32310568/) · 의도: *foscarnet mechanism, pharmacokinetics and dosing*
-- **Jayaweera DT** (Drug Saf, 1997). Minimising the dosage-limiting toxicities of foscarnet induction therapy  
-  [PMID 9113493](https://pubmed.ncbi.nlm.nih.gov/9113493/) · 의도: *foscarnet nephrotoxicity and electrolyte wasting*
-- **Aldern KA et al.** (Mol Pharmacol, 2003). Increased antiviral activity of 1-O-hexadecyloxypropyl-[2-(14)C]cidofovir in MRC-5 human lung fibroblasts is explained by unique cellular uptake and metabolism  
-  [PMID 12606777](https://pubmed.ncbi.nlm.nih.gov/12606777/) · 의도: *cidofovir pharmacology and intracellular metabolite half-life*
-- **Diekjürgen D & Grainger DW** (Arch Toxicol, 2019). A murine ex vivo 3D kidney proximal tubule model predicts clinical drug-induced nephrotoxicity  
-  [PMID 30863989](https://pubmed.ncbi.nlm.nih.gov/30863989/) · 의도: *cidofovir proximal tubular toxicity and probenecid*
-- **Avery RK et al.** (Bone Marrow Transplant, 2004). Use of leflunomide in an allogeneic bone marrow transplant recipient with refractory cytomegalovirus infection  
-  [PMID 15489872](https://pubmed.ncbi.nlm.nih.gov/15489872/) · 의도: *management of ganciclovir-resistant CMV: comparative salvage options*
-- **Mylonakis E et al.** (Clin Infect Dis, 2002). Combination antiviral therapy for ganciclovir-resistant cytomegalovirus infection in solid-organ transplant recipients  
-  [PMID 11981729](https://pubmed.ncbi.nlm.nih.gov/11981729/) · 의도: *combination antiviral therapy for resistant CMV*
+51. Deray G, Martinez F, Katlama C, et al. **Foscarnet nephrotoxicity: mechanism, incidence and prevention.** Am J Nephrol. 1989;9(4):316-21. [PMID: 2554731](https://pubmed.ncbi.nlm.nih.gov/2554731/)
+52. Deray G, Katlama C, Dohin E. **Prevention of foscarnet nephrotoxicity.** Ann Intern Med. 1990;113(4):332. [PMID: 2165372](https://pubmed.ncbi.nlm.nih.gov/2165372/)
+53. Pierce B, Richardson CL, Lacloche L, et al. **Safety and efficacy of foscarnet for the management of ganciclovir-resistant or refractory cytomegalovirus infections: A single-center study.** Transpl Infect Dis. 2018;20(2):e12852. [PMID: 29380479](https://pubmed.ncbi.nlm.nih.gov/29380479/)
+54. Cundy KC. **Clinical pharmacokinetics of the antiviral nucleotide analogues cidofovir and adefovir.** Clin Pharmacokinet. 1999;36(2):127-43. [PMID: 10092959](https://pubmed.ncbi.nlm.nih.gov/10092959/)
+55. Ortiz A, Justo P, Sanz A, et al. **Tubular cell apoptosis and cidofovir-induced acute renal failure.** Antivir Ther. 2005;10(1):185-90. [PMID: 15751777](https://pubmed.ncbi.nlm.nih.gov/15751777/)
+56. Ljungman P, Deliliers GL, Platzbecker U, et al. **Cidofovir for cytomegalovirus infection and disease in allogeneic stem cell transplant recipients. The Infectious Diseases Working Party of the European Group for Blood and Marrow Transplantation.** Blood. 2001;97(2):388-92. [PMID: 11154213](https://pubmed.ncbi.nlm.nih.gov/11154213/)
 
-## 10 · 내성 기전과 유전자형 (Resistance: UL97, UL54, UL56, UL27)
+## 10. Antiviral Resistance (UL97, UL54, UL56) · 내성
+_Model use: Resistant-fraction dynamics (`FK_A`, `RESBLTV`, fitness `FIT_A`/`FIT_B`), UL56 C325Y, cross-resistance._
 
-- **Chou S & Watanabe J** (Antiviral Res, 2024). Ganciclovir and maribavir cross-resistance revisited: Relative drug susceptibilities of canonical cytomegalovirus mutants  
-  [PMID 38163624](https://pubmed.ncbi.nlm.nih.gov/38163624/) · 의도: *UL97 mutations conferring ganciclovir resistance*
-- **Chou S et al.** (Antimicrob Agents Chemother, 2016). Novel Cytomegalovirus UL54 DNA Polymerase Gene Mutations Selected In Vitro That Confer Brincidofovir Resistance  
-  [PMID 27044553](https://pubmed.ncbi.nlm.nih.gov/27044553/) · 의도: *UL54 DNA polymerase mutations and cross-resistance patterns*
-- **Perchetti GA et al.** (Bone Marrow Transplant, 2023). Cytomegalovirus breakthrough and resistance during letermovir prophylaxis  
-  [PMID 36693927](https://pubmed.ncbi.nlm.nih.gov/36693927/) · 의도: *UL56 C325Y and letermovir resistance*
-- **Perchetti GA et al.** (Bone Marrow Transplant, 2023). Cytomegalovirus breakthrough and resistance during letermovir prophylaxis  
-  [PMID 36693927](https://pubmed.ncbi.nlm.nih.gov/36693927/) · 의도: *letermovir resistance emerging in clinical use*
-- **Alain S et al.** (Virologie (Montrouge), 2009). [cytomegalovirus; resistance; antiviral therapy; UL97 kinase; polymerase]  
-  [PMID 36151644](https://pubmed.ncbi.nlm.nih.gov/36151644/) · 의도: *replicative fitness cost of antiviral resistance mutations in CMV*
-- **Mostafa HH** (J Clin Microbiol, 2023). Next-generation sequencing for cytomegalovirus genotypic antiviral resistance testing  
-  [PMID 37991351](https://pubmed.ncbi.nlm.nih.gov/37991351/) · 의도: *genotypic resistance testing and next-generation sequencing for CMV*
-- **Walti CS et al.** (Transpl Int, 2023). New Treatment Options for Refractory/Resistant CMV Infection  
-  [PMID 37901297](https://pubmed.ncbi.nlm.nih.gov/37901297/) · 의도: *incidence and risk factors for ganciclovir resistance in D+/R- recipients*
-- **Chou S et al.** (Transplantation, 2010). Recombinant phenotyping of cytomegalovirus sequence variants detected after 200 or 100 days of valganciclovir prophylaxis  
-  [PMID 21030903](https://pubmed.ncbi.nlm.nih.gov/21030903/) · 의도: *recombinant phenotyping to quantify fold-change in EC50*
+57. Chou S. **Cytomegalovirus UL97 mutations in the era of ganciclovir and maribavir.** Rev Med Virol. 2008;18(4):233-46. [PMID: 18383425](https://pubmed.ncbi.nlm.nih.gov/18383425/)
+58. Lurain NS, Chou S. **Antiviral drug resistance of human cytomegalovirus.** Clin Microbiol Rev. 2010;23(4):689-712. [PMID: 20930070](https://pubmed.ncbi.nlm.nih.gov/20930070/)
+59. Chou S, Watanabe J. **Ganciclovir and maribavir cross-resistance revisited: Relative drug susceptibilities of canonical cytomegalovirus mutants.** Antiviral Res. 2024;222:105792. [PMID: 38163624](https://pubmed.ncbi.nlm.nih.gov/38163624/)
+60. Chou S. **Rapid In Vitro Evolution of Human Cytomegalovirus UL56 Mutations That Confer Letermovir Resistance.** Antimicrob Agents Chemother. 2015;59(10):6588-93. [PMID: 26259791](https://pubmed.ncbi.nlm.nih.gov/26259791/)
+61. Chou S, Kleiboeker S. **Relative frequency of cytomegalovirus UL56 gene mutations detected in genotypic letermovir resistance testing.** Antiviral Res. 2022;207:105422. [PMID: 36170912](https://pubmed.ncbi.nlm.nih.gov/36170912/)
+62. Chou S. **A third component of the human cytomegalovirus terminase complex is involved in letermovir resistance.** Antiviral Res. 2017;148:1-4. [PMID: 29107686](https://pubmed.ncbi.nlm.nih.gov/29107686/)
+63. Perchetti GA, Biernacki MA, Xie H, et al. **Cytomegalovirus breakthrough and resistance during letermovir prophylaxis.** Bone Marrow Transplant. 2023;58(4):430-436. [PMID: 36693927](https://pubmed.ncbi.nlm.nih.gov/36693927/)
+64. Chou S, Alain S, Cervera C, et al. **Drug Resistance Assessed in a Phase 3 Clinical Trial of Maribavir Therapy for Refractory or Resistant Cytomegalovirus Infection in Transplant Recipients.** J Infect Dis. 2024;229(2):413-421. [PMID: 37506264](https://pubmed.ncbi.nlm.nih.gov/37506264/)
+65. Chou S, Marousek G, Boivin G, et al. **Recombinant phenotyping of cytomegalovirus sequence variants detected after 200 or 100 days of valganciclovir prophylaxis.** Transplantation. 2010;90(12):1409-13. [PMID: 21030903](https://pubmed.ncbi.nlm.nih.gov/21030903/)
+66. Hantz S, Garnier-Geoffroy F, Mazeron MC, et al. **Drug-resistant cytomegalovirus in transplant recipients: a French cohort study.** J Antimicrob Chemother. 2010;65(12):2628-40. [PMID: 20961907](https://pubmed.ncbi.nlm.nih.gov/20961907/)
 
-## 11 · 예방 vs 선제치료 · 감시간격 (Prophylaxis vs pre-emptive; monitoring)
+## 11. Myelosuppression & Neutropenia · 골수억제·호중구감소
+_Model use: Friberg transit-compartment chain (`GAM`, `EMAXMYE`), valganciclovir + MMF additive neutropenia (`EMPA`), G-CSF._
 
-- **Reischig T et al.** (J Am Soc Nephrol, 2023). A Randomized Trial of Valganciclovir Prophylaxis Versus Preemptive Therapy in Kidney Transplant Recipients  
-  [PMID 36749127](https://pubmed.ncbi.nlm.nih.gov/36749127/) · 의도: *prophylaxis versus pre-emptive therapy: randomised comparison*
-- **Vernooij RW et al.** (Cochrane Database Syst Rev, 2024). Antiviral medications for preventing cytomegalovirus disease in solid organ transplant recipients  
-  [PMID 38700045](https://pubmed.ncbi.nlm.nih.gov/38700045/) · 의도: *meta-analysis of prophylaxis versus pre-emptive therapy*
-- **Duret A et al.** (Br J Haematol, 2025). Defining a CMV viral load threshold for pre-emptive therapy in paediatric haematopoietic stem cell transplant recipients  
-  [PMID 40630011](https://pubmed.ncbi.nlm.nih.gov/40630011/) · 의도: *PCR monitoring frequency and the viral load threshold for pre-emption*
-- **Li Y et al.** (Pediatr Transplant, 2024). Effect of cytomegalovirus infection on post-transplant hospitalization days among children undergoing allogeneic hematopoietic cell transplantation: A marginal structural model approach  
-  [PMID 37550269](https://pubmed.ncbi.nlm.nih.gov/37550269/) · 의도: *how often to monitor: weekly versus less frequent CMV PCR*
-- **Bruminhent J & Razonable RR** (World J Hepatol, 2014). Management of cytomegalovirus infection and disease in liver transplant recipients  
-  [PMID 25018848](https://pubmed.ncbi.nlm.nih.gov/25018848/) · 의도: *hybrid prophylaxis followed by surveillance strategies*
-- **Chan TS et al.** (J Med Econ, 2020). Cost-effectiveness of letermovir as cytomegalovirus prophylaxis in adult recipients of allogeneic hematopoietic stem cell transplantation in Hong Kong  
-  [PMID 33155494](https://pubmed.ncbi.nlm.nih.gov/33155494/) · 의도: *cost-effectiveness of prophylaxis versus pre-emptive therapy*
+67. Friberg LE, Henningsson A, Maas H, et al. **Model of chemotherapy-induced myelosuppression with parameter consistency across drugs.** J Clin Oncol. 2002;20(24):4713-21. [PMID: 12488418](https://pubmed.ncbi.nlm.nih.gov/12488418/)
+68. Friberg LE, Karlsson MO. **Mechanistic models for myelosuppression.** Invest New Drugs. 2003;21(2):183-94. [PMID: 12889739](https://pubmed.ncbi.nlm.nih.gov/12889739/)
+69. Brum S, Nolasco F, Sousa J, et al. **Leukopenia in kidney transplant patients with the association of valganciclovir and mycophenolate mofetil.** Transplant Proc. 2008;40(3):752-4. [PMID: 18455007](https://pubmed.ncbi.nlm.nih.gov/18455007/)
+70. Brar S, Berry R, Raval AD, et al. **Outcomes among CMV-mismatched and highly sensitized kidney transplants recipients who develop neutropenia.** Clin Transplant. 2022;36(4):e14583. [PMID: 34984735](https://pubmed.ncbi.nlm.nih.gov/34984735/)
 
-## 12 · 후기발현 CMV와 면역유도 전략 (Late-onset CMV; immune-guided stopping)
+## 12. Prophylaxis Trials · 예방요법 임상시험
+_Model use: Calibration of DNAemia/disease incidence under prophylaxis scenarios (100 vs 200 d VGC, letermovir)._
 
-- **Grossi PA & Peghin M** (Curr Opin Organ Transplant, 2024). Recent advances in cytomegalovirus infection management in solid organ transplant recipients  
-  [PMID 38288947](https://pubmed.ncbi.nlm.nih.gov/38288947/) · 의도: *late-onset CMV disease after discontinuing prophylaxis*
-- **Zamora D et al.** (Blood, 2021). Cytomegalovirus-specific T-cell reconstitution following letermovir prophylaxis after hematopoietic cell transplantation  
-  [PMID 33657225](https://pubmed.ncbi.nlm.nih.gov/33657225/) · 의도: *prophylaxis delays but does not prevent CMV-specific immune reconstitution*
-- **Razonable RR & Humar A** (Clin Transplant, 2019). Cytomegalovirus in solid organ transplant recipients-Guidelines of the American Society of Transplantation Infectious Diseases Community of Practice  
-  [PMID 30817026](https://pubmed.ncbi.nlm.nih.gov/30817026/) · 의도: *subclinical replication during prophylaxis and T-cell priming*
-- **Wang L et al.** (Clin Infect Dis, 2026). Letermovir Prophylaxis Guided by Cytomegalovirus Cell-Mediated Immunity Improves the Outcomes of Allogeneic Hematopoietic Stem Cell Transplant Recipients  
-  [PMID 40705849](https://pubmed.ncbi.nlm.nih.gov/40705849/) · 의도: *immune-guided duration of prophylaxis: trials and feasibility*
-- **Khanna S et al.** (Gastroenterology, 2026). AGA Clinical Practice Update on Management of Clostridioides difficile Infection in Inflammatory Bowel Disease: Expert Review  
-  [PMID 42138670](https://pubmed.ncbi.nlm.nih.gov/42138670/) · 의도: *relapse and secondary prophylaxis after treating a CMV episode*
+71. Gane E, Saliba F, Valdecasas GJ, et al. **Randomised trial of efficacy and safety of oral ganciclovir in the prevention of cytomegalovirus disease in liver-transplant recipients. The Oral Ganciclovir International Transplantation Study Group [corrected].** Lancet. 1997;350(9093):1729-33. [PMID: 9413463](https://pubmed.ncbi.nlm.nih.gov/9413463/)
+72. Lowance D, Neumayer HH, Legendre CM, et al. **Valacyclovir for the prevention of cytomegalovirus disease after renal transplantation. International Valacyclovir Cytomegalovirus Prophylaxis Transplantation Study Group.** N Engl J Med. 1999;340(19):1462-70. [PMID: 10320384](https://pubmed.ncbi.nlm.nih.gov/10320384/)
+73. Paya C, Humar A, Dominguez E, et al. **Efficacy and safety of valganciclovir vs. oral ganciclovir for prevention of cytomegalovirus disease in solid organ transplant recipients.** Am J Transplant. 2004;4(4):611-20. [PMID: 15023154](https://pubmed.ncbi.nlm.nih.gov/15023154/)
+74. Humar A, Lebranchu Y, Vincenti F, et al. **The efficacy and safety of 200 days valganciclovir cytomegalovirus prophylaxis in high-risk kidney transplant recipients.** Am J Transplant. 2010;10(5):1228-37. [PMID: 20353469](https://pubmed.ncbi.nlm.nih.gov/20353469/)
+75. Limaye AP, Budde K, Humar A, et al. **Letermovir vs Valganciclovir for Prophylaxis of Cytomegalovirus in High-Risk Kidney Transplant Recipients: A Randomized Clinical Trial.** JAMA. 2023;330(1):33-42. [PMID: 37279999](https://pubmed.ncbi.nlm.nih.gov/37279999/)
+76. Florescu DF, Qiu F, Schmidt CM, et al. **A direct and indirect comparison meta-analysis on the efficacy of cytomegalovirus preventive strategies in solid organ transplant.** Clin Infect Dis. 2014;58(6):785-803. [PMID: 24385444](https://pubmed.ncbi.nlm.nih.gov/24385444/)
+77. Vernooij RW, Michael M, Ladhani M, et al. **Antiviral medications for preventing cytomegalovirus disease in solid organ transplant recipients.** Cochrane Database Syst Rev. 2024;5(5):CD003774. [PMID: 38700045](https://pubmed.ncbi.nlm.nih.gov/38700045/)
 
-## 13 · 골수억제 · 호중구감소 모델링 (Myelosuppression; Friberg model)
+## 13. Pre-emptive Therapy Trials · 선제치료 임상시험
+_Model use: Surveillance interval, treatment threshold and preemptive-scenario calibration._
 
-- **Friberg LE & Karlsson MO** (Invest New Drugs, 2003). Mechanistic models for myelosuppression  
-  [PMID 12889739](https://pubmed.ncbi.nlm.nih.gov/12889739/) · 의도: *Friberg semi-mechanistic model of chemotherapy-induced myelosuppression*
-- **Iwata KI et al.** (Transpl Infect Dis, 2025). Associations of Nucleoside Diphosphate-Linked Moiety X-Type Motif 15 Variants With Neutropenia During Antiviral Therapy for Cytomegalovirus Disease in Pediatric Liver Transplant Recipients  
-  [PMID 40729427](https://pubmed.ncbi.nlm.nih.gov/40729427/) · 의도: *valganciclovir-associated neutropenia incidence and management*
-- **Goodrich JM et al.** (N Engl J Med, 1991). Early treatment with ganciclovir to prevent cytomegalovirus disease after allogeneic bone marrow transplantation  
-  [PMID 1658652](https://pubmed.ncbi.nlm.nih.gov/1658652/) · 의도: *ganciclovir myelotoxicity mechanism*
-- **Engen RM et al.** (Pediatr Transplant, 2022). Outcomes of granulocyte colony-stimulating factor use in pediatric kidney transplant recipients: A Pediatric Nephrology Research Consortium study  
-  [PMID 34967072](https://pubmed.ncbi.nlm.nih.gov/34967072/) · 의도: *G-CSF for antiviral-associated neutropenia in transplant recipients*
-- **Usman M et al.** (BMC Infect Dis, 2026). Beyond valganciclovir: A meta-analysis of letermovir's safety and efficacy in cytomegalovirus prophylaxis after solid organ transplantation  
-  [PMID 41803770](https://pubmed.ncbi.nlm.nih.gov/41803770/) · 의도: *letermovir has less myelosuppression than valganciclovir*
+78. Khoury JA, Storch GA, Bohl DL, et al. **Prophylactic versus preemptive oral valganciclovir for the management of cytomegalovirus infection in adult renal transplant recipients.** Am J Transplant. 2006;6(9):2134-43. [PMID: 16780548](https://pubmed.ncbi.nlm.nih.gov/16780548/)
+79. Witzke O, Hauser IA, Bartels M, et al. **Valganciclovir prophylaxis versus preemptive therapy in cytomegalovirus-positive renal allograft recipients: 1-year results of a randomized clinical trial.** Transplantation. 2012;93(1):61-8. [PMID: 22094954](https://pubmed.ncbi.nlm.nih.gov/22094954/)
+80. Reischig T, Vlas T, Kacer M, et al. **A Randomized Trial of Valganciclovir Prophylaxis Versus Preemptive Therapy in Kidney Transplant Recipients.** J Am Soc Nephrol. 2023;34(5):920-934. [PMID: 36749127](https://pubmed.ncbi.nlm.nih.gov/36749127/)
+81. Singh N, Winston DJ, Razonable RR, et al. **Effect of Preemptive Therapy vs Antiviral Prophylaxis on Cytomegalovirus Disease in Seronegative Liver Transplant Recipients With Seropositive Donors: A Randomized Clinical Trial.** JAMA. 2020;323(14):1378-1387. [PMID: 32286644](https://pubmed.ncbi.nlm.nih.gov/32286644/)
+82. Hasegawa J, Hatakeyama S, Wakai S, et al. **Preemptive anti-cytomegalovirus therapy in high-risk (donor-positive, recipient-negative cytomegalovirus serostatus) kidney transplant recipients.** Int J Infect Dis. 2017;65:50-56. [PMID: 28986314](https://pubmed.ncbi.nlm.nih.gov/28986314/)
 
-## 14 · 신독성 · 용량조절 (Nephrotoxicity and renal dose adjustment)
+## 14. Late-onset CMV after Prophylaxis · 후기발현 CMV
+_Model use: Post-prophylaxis rebound and antigen-driven T-cell priming (`KAG`)._
 
-- **Rissling O et al.** (Clin Kidney J, 2018). High frequency of valganciclovir underdosing for cytomegalovirus prophylaxis after renal transplantation  
-  [PMID 30094022](https://pubmed.ncbi.nlm.nih.gov/30094022/) · 의도: *renal dose adjustment of valganciclovir and the risk of under-dosing*
-- **Lalagkas PN et al.** (Clin Pharmacokinet, 2023). Comparison of Three Renal Function Formulas for Ganciclovir/Valganciclovir Dose Individualization in CMV-Infected Solid Organ Transplantation Patients Using a Population Approach  
-  [PMID 37140726](https://pubmed.ncbi.nlm.nih.gov/37140726/) · 의도: *ganciclovir overexposure in renal impairment and toxicity*
-- **Märtson AG et al.** (Ther Drug Monit, 2022). Therapeutic Drug Monitoring of Ganciclovir: Where Are We?  
-  [PMID 34610621](https://pubmed.ncbi.nlm.nih.gov/34610621/) · 의도: *therapeutic drug monitoring of ganciclovir*
-- **Pascual J et al.** (J Am Soc Nephrol, 2018). Everolimus with Reduced Calcineurin Inhibitor Exposure in Renal Transplantation  
-  [PMID 29752413](https://pubmed.ncbi.nlm.nih.gov/29752413/) · 의도: *CMV and allograft function: eGFR trajectory after infection*
+83. Arthurs SK, Eid AJ, Pedersen RA, et al. **Delayed-onset primary cytomegalovirus disease and the risk of allograft failure and mortality after kidney transplantation.** Clin Infect Dis. 2008;46(6):840-6. [PMID: 18260785](https://pubmed.ncbi.nlm.nih.gov/18260785/)
+84. Limaye AP, Crespo M, Kamar N, et al. **Cytomegalovirus (CMV)-Specific Cell-Mediated Immunity for Prediction of Postprophylaxis CMV Disease in a Phase 3 Trial of Letermovir Versus Valganciclovir Prophylaxis in Donor CMV-Seropositive/Recipient CMV-Seronegative Kidney Transplant Recipients.** Clin Infect Dis. 2026;82(2):e316-e324. [PMID: 41321121](https://pubmed.ncbi.nlm.nih.gov/41321121/)
+85. Zamora D, Duke ER, Xie H, et al. **Cytomegalovirus-specific T-cell reconstitution following letermovir prophylaxis after hematopoietic cell transplantation.** Blood. 2021;138(1):34-43. [PMID: 33657225](https://pubmed.ncbi.nlm.nih.gov/33657225/)
 
-## 15 · 간접효과 · 이식편 결과 (Indirect effects; rejection; graft outcome)
+## 15. Indirect Effects: Rejection, Graft Loss, Mortality · 간접효과
+_Model use: Hazard terms `H0REJ`, `CREJV`, `CREJIS`, graft-survival endpoint._
 
-- **Florescu DF et al.** (Clin Infect Dis, 2014). A direct and indirect comparison meta-analysis on the efficacy of cytomegalovirus preventive strategies in solid organ transplant  
-  [PMID 24385444](https://pubmed.ncbi.nlm.nih.gov/24385444/) · 의도: *indirect effects of CMV: rejection, graft loss and mortality*
-- **McInnis MC et al.** (Eur Respir J, 2022). Chronic lung allograft dysfunction phenotype and prognosis by machine learning CT analysis  
-  [PMID 34949699](https://pubmed.ncbi.nlm.nih.gov/34949699/) · 의도: *CMV and chronic lung allograft dysfunction / bronchiolitis obliterans*
-- **Avery RK** (N Engl J Med, 2003). Cardiac-allograft vasculopathy  
-  [PMID 12944567](https://pubmed.ncbi.nlm.nih.gov/12944567/) · 의도: *CMV and cardiac allograft vasculopathy*
-- **Tripathi M et al.** (, 2026). Cytomegalovirus Corneal Endotheliitis  
-  [PMID 35201702](https://pubmed.ncbi.nlm.nih.gov/35201702/) · 의도: *CMV endothelial infection and pro-inflammatory cytokine induction*
-- **Ponticelli C et al.** (Medicina (Kaunas), 2021). New-Onset Diabetes after Kidney Transplantation  
-  [PMID 33800138](https://pubmed.ncbi.nlm.nih.gov/33800138/) · 의도: *CMV and new-onset diabetes after transplantation*
-- **Fishman JA** (N Engl J Med, 2007). Infection in solid-organ transplant recipients  
-  [PMID 18094380](https://pubmed.ncbi.nlm.nih.gov/18094380/) · 의도: *CMV as an immunomodulator predisposing to other opportunistic infection*
+86. Sagedal S, Hartmann A, Nordal KP, et al. **Impact of early cytomegalovirus infection and disease on long-term recipient and kidney graft survival.** Kidney Int. 2004;66(1):329-37. [PMID: 15200441](https://pubmed.ncbi.nlm.nih.gov/15200441/)
+87. Smedbråten YV, Sagedal S, Leivestad T, et al. **The impact of early cytomegalovirus infection after kidney transplantation on long-term graft and patient survival.** Clin Transplant. 2014;28(1):120-6. [PMID: 24351078](https://pubmed.ncbi.nlm.nih.gov/24351078/)
+88. Freeman RB Jr. **The 'indirect' effects of cytomegalovirus infection.** Am J Transplant. 2009;9(11):2453-8. [PMID: 19843027](https://pubmed.ncbi.nlm.nih.gov/19843027/)
 
-## 16 · 장기별 질환 · 조직 구획화 (End-organ disease; compartmentalisation)
+## 16. CMV-specific T-cell Monitoring · CMV 특이 T세포 감시
+_Model use: Immune-guided stopping rules and E8 protection threshold._
 
-- **Li L & Chakinala RC** (, 2026). Cytomegalovirus Esophagitis(Archived)  
-  [PMID 32310570](https://pubmed.ncbi.nlm.nih.gov/32310570/) · 의도: *CMV gastrointestinal disease in transplant recipients*
-- **Pollok RC** (Novartis Found Symp, 2001). Viruses causing diarrhoea in AIDS  
-  [PMID 11444032](https://pubmed.ncbi.nlm.nih.gov/11444032/) · 의도: *compartmentalised CMV disease with negative plasma PCR*
-- **Russo D et al.** (Lancet Haematol, 2024). Efficacy and safety of extended duration letermovir prophylaxis in recipients of haematopoietic stem-cell transplantation at risk of cytomegalovirus infection: a multicentre, randomised, double-blind, placebo-controlled, phase 3 trial  
-  [PMID 38142695](https://pubmed.ncbi.nlm.nih.gov/38142695/) · 의도: *CMV pneumonitis after transplantation*
-- **Zhang J et al.** (Viruses, 2023). Cytomegalovirus Anterior Uveitis: Clinical Manifestations, Diagnosis, Treatment, and Immunological Mechanisms  
-  [PMID 36680225](https://pubmed.ncbi.nlm.nih.gov/36680225/) · 의도: *CMV retinitis in transplant recipients and drug penetration*
-- **Griffiths P** (Herpes, 2004). Cytomegalovirus infection of the central nervous system  
-  [PMID 15319096](https://pubmed.ncbi.nlm.nih.gov/15319096/) · 의도: *CMV central nervous system disease and CSF drug penetration*
-- **Ljungman P et al.** (Clin Infect Dis, 2024). Consensus Definitions of Cytomegalovirus (CMV) Infection and Disease in Transplant Patients Including Resistant and Refractory CMV for Use in Clinical Trials: 2024 Update From the Transplant Associated Virus Infections Forum  
-  [PMID 39041385](https://pubmed.ncbi.nlm.nih.gov/39041385/) · 의도: *definitions of CMV infection and disease for clinical trials*
+89. Kumar D, Chernenko S, Moussa G, et al. **Cell-mediated immunity to predict cytomegalovirus disease in high-risk solid organ transplant recipients.** Am J Transplant. 2009;9(5):1214-22. [PMID: 19422346](https://pubmed.ncbi.nlm.nih.gov/19422346/)
+90. Manuel O, Husain S, Kumar D, et al. **Assessment of cytomegalovirus-specific cell-mediated immunity for the prediction of cytomegalovirus disease in high-risk solid-organ transplant recipients: a multicenter cohort study.** Clin Infect Dis. 2013;56(6):817-24. [PMID: 23196955](https://pubmed.ncbi.nlm.nih.gov/23196955/)
+91. Manuel O, Laager M, Hirzel C, et al. **Immune Monitoring-Guided Versus Fixed Duration of Antiviral Prophylaxis Against Cytomegalovirus in Solid-Organ Transplant Recipients: A Multicenter, Randomized Clinical Trial.** Clin Infect Dis. 2024;78(2):312-323. [PMID: 37738676](https://pubmed.ncbi.nlm.nih.gov/37738676/)
+92. Zavaglio F, Rivela F, Cassaniti I, et al. **ELISPOT assays with pp65 peptides or whole HCMV antigen are reliable predictors of immune control of HCMV infection in seropositive kidney transplant recipients.** J Med Virol. 2023;95(2):e28507. [PMID: 36655741](https://pubmed.ncbi.nlm.nih.gov/36655741/)
 
-## 17 · 검사 표준화 · IU/mL (Assay standardisation; WHO standard)
+## 17. Adoptive T Cells & CMV Immunoglobulin · 입양 T세포·면역글로불린
+_Model use: `ACT` and `CMVIG` inputs._
 
-- **Fryer JF et al.** (Biologicals, 2016). A collaborative study to establish the 1st WHO International Standard for human cytomegalovirus for nucleic acid amplification technology  
-  [PMID 27179913](https://pubmed.ncbi.nlm.nih.gov/27179913/) · 의도: *WHO international standard for CMV DNA and IU/mL harmonisation*
-- **Boutolleau D et al.** (J Clin Microbiol, 2025). Inter-laboratory variability in cytomegalovirus DNA quantification: implications for standardization and clinical monitoring  
-  [PMID 40470970](https://pubmed.ncbi.nlm.nih.gov/40470970/) · 의도: *inter-laboratory variability in CMV viral load quantification*
-- **Babady NE et al.** (J Clin Microbiol, 2015). Monitoring of cytomegalovirus viral loads by two molecular assays in whole-blood and plasma samples from hematopoietic stem cell transplant recipients  
-  [PMID 25653404](https://pubmed.ncbi.nlm.nih.gov/25653404/) · 의도: *plasma versus whole blood for CMV DNA quantification*
-- **Razonable RR** (Curr Pharm Des, 2020). Cytomegalovirus in Solid Organ Transplant Recipients: Clinical Updates, Challenges and Future Directions  
-  [PMID 32473617](https://pubmed.ncbi.nlm.nih.gov/32473617/) · 의도: *thresholds for initiating pre-emptive therapy are assay dependent*
+93. Walter EA, Greenberg PD, Gilbert MJ, et al. **Reconstitution of cellular immunity against cytomegalovirus in recipients of allogeneic bone marrow by transfer of T-cell clones from the donor.** N Engl J Med. 1995;333(16):1038-44. [PMID: 7675046](https://pubmed.ncbi.nlm.nih.gov/7675046/)
+94. Smith C, Beagley L, Rehan S, et al. **Autologous Adoptive T-cell Therapy for Recurrent or Drug-resistant Cytomegalovirus Complications in Solid Organ Transplant Recipients: A Single-arm Open-label Phase I Clinical Trial.** Clin Infect Dis. 2019;68(4):632-640. [PMID: 29982441](https://pubmed.ncbi.nlm.nih.gov/29982441/)
+95. Snydman DR, Werner BG, Heinze-Lacey B, et al. **Use of cytomegalovirus immune globulin to prevent cytomegalovirus disease in renal-transplant recipients.** N Engl J Med. 1987;317(17):1049-54. [PMID: 2821397](https://pubmed.ncbi.nlm.nih.gov/2821397/)
+96. Immohr MB, Akhyari P, Böttger C, et al. **Cytomegalovirus mismatch after heart transplantation: Impact of antiviral prophylaxis and intravenous hyperimmune globulin.** Immun Inflamm Dis. 2021;9(4):1554-1562. [PMID: 34525263](https://pubmed.ncbi.nlm.nih.gov/34525263/)
 
-## 18 · 세포치료 · 면역글로불린 · 백신 (Cell therapy, CMV-Ig, vaccines)
+## 18. Modelling Methodology · 모델링 방법론
+_Model use: Target-cell-limited viral dynamics, critical efficacy concept, mrgsolve implementation, population PK/PD._
 
-- **Mehdizadeh M et al.** (Health Sci Rep, 2021). Immunotherapy with adoptive cytomegalovirus-specific T cells transfer: Summarizing latest gene engineering techniques  
-  [PMID 34263085](https://pubmed.ncbi.nlm.nih.gov/34263085/) · 의도: *adoptive transfer of CMV-specific T cells*
-- **Prockop SE et al.** (J Clin Invest, 2023). Third-party cytomegalovirus-specific T cells improved survival in refractory cytomegalovirus viremia after hematopoietic transplant  
-  [PMID 36951958](https://pubmed.ncbi.nlm.nih.gov/36951958/) · 의도: *third-party virus-specific T cells for refractory CMV*
-- **Immohr MB et al.** (Immun Inflamm Dis, 2021). Cytomegalovirus mismatch after heart transplantation: Impact of antiviral prophylaxis and intravenous hyperimmune globulin  
-  [PMID 34525263](https://pubmed.ncbi.nlm.nih.gov/34525263/) · 의도: *CMV hyperimmune globulin in transplantation*
-- **Hu X et al.** (J Infect Dis, 2024). Human Cytomegalovirus mRNA-1647 Vaccine Candidate Elicits Potent and Broad Neutralization and Higher Antibody-Dependent Cellular Cytotoxicity Responses Than the gB/MF59 Vaccine  
-  [PMID 38324766](https://pubmed.ncbi.nlm.nih.gov/38324766/) · 의도: *CMV vaccine candidates including mRNA-1647*
-
-## 19 · QSP · 모델링 방법론 (QSP and viral-dynamics modelling methodology)
-
-- **El-Khateeb E et al.** (Pharmacol Ther, 2019). Quantitative mass spectrometry-based proteomics in the era of model-informed drug development: Applications in translational pharmacology and recommendations for best practice  
-  [PMID 31376433](https://pubmed.ncbi.nlm.nih.gov/31376433/) · 의도: *quantitative systems pharmacology: scope and best practice*
-- **Elmokadem A et al.** (CPT Pharmacometrics Syst Pharmacol, 2019). Quantitative Systems Pharmacology and Physiologically-Based Pharmacokinetic Modeling With mrgsolve: A Hands-On Tutorial  
-  [PMID 31652028](https://pubmed.ncbi.nlm.nih.gov/31652028/) · 의도: *mrgsolve for ODE-based pharmacometric simulation*
-- **Zhang S et al.** (CPT Pharmacometrics Syst Pharmacol, 2023). SARS-CoV-2 viral dynamic modeling to inform model selection and timing and efficacy of antiviral therapy  
-  [PMID 37534815](https://pubmed.ncbi.nlm.nih.gov/37534815/) · 의도: *viral dynamics modelling to design antiviral trials*
-- **Lefebvre E & Schiffer CA** (AIDS Rev, 2008). Resilience to resistance of HIV-1 protease inhibitors: profile of darunavir  
-  [PMID 18820715](https://pubmed.ncbi.nlm.nih.gov/18820715/) · 의도: *the critical efficacy threshold for antiviral suppression*
-- **Magnus C et al.** (Virus Res, 2016). HIV-1 resistance to neutralizing antibodies: Determination of antibody concentrations leading to escape mutant evolution  
-  [PMID 26494166](https://pubmed.ncbi.nlm.nih.gov/26494166/) · 의도: *modelling emergence of antiviral drug resistance*
-- **Zhang H et al.** (Science, 2026). Mucosal vaccination in mice provides protection from diverse respiratory threats  
-  [PMID 41712698](https://pubmed.ncbi.nlm.nih.gov/41712698/) · 의도: *target-cell-limited versus immune-mediated control in viral infection models*
-- **Catozzi S et al.** (CPT Pharmacometrics Syst Pharmacol, 2023). Interspecies and in vitro-in vivo scaling for quantitative modeling of whole-body drug pharmacokinetics in patients: Application to the anticancer drug oxaliplatin  
-  [PMID 36537068](https://pubmed.ncbi.nlm.nih.gov/36537068/) · 의도: *identifiability and calibration of QSP models*
-
----
-
-## 중복 조회 기록 (queries that resolved to an already-cited paper)
-
-서로 다른 의도의 검색이 같은 논문으로 수렴한 경우입니다. 숨기지 않고 남겨 둡니다.
-
-- [PMID 36693927](https://pubmed.ncbi.nlm.nih.gov/36693927/) — 10 / *letermovir resistance emerging in clinical use*
-- [PMID 30817026](https://pubmed.ncbi.nlm.nih.gov/30817026/) — 12 / *subclinical replication during prophylaxis and T-cell priming*
-- [PMID 29752413](https://pubmed.ncbi.nlm.nih.gov/29752413/) — 14 / *CMV and allograft function: eGFR trajectory after infection*
-- [PMID 38142695](https://pubmed.ncbi.nlm.nih.gov/38142695/) — 16 / *CMV pneumonitis after transplantation*
-
+97. Perelson AS, Neumann AU, Markowitz M, et al. **HIV-1 dynamics in vivo: virion clearance rate, infected cell life-span, and viral generation time.** Science. 1996;271(5255):1582-6. [PMID: 8599114](https://pubmed.ncbi.nlm.nih.gov/8599114/)
+98. Elmokadem A, Riggs MM, Baron KT. **Quantitative Systems Pharmacology and Physiologically-Based Pharmacokinetic Modeling With mrgsolve: A Hands-On Tutorial.** CPT Pharmacometrics Syst Pharmacol. 2019;8(12):883-893. [PMID: 31652028](https://pubmed.ncbi.nlm.nih.gov/31652028/)
+99. Sun K, Jomphe C, Gosselin NH, et al. **Population Pharmacokinetics and Exposure-Response Relationships of Maribavir in Transplant Recipients With First Episode or Refractory Cytomegalovirus.** CPT Pharmacometrics Syst Pharmacol. 2025;14(8):1346-1358. [PMID: 40614126](https://pubmed.ncbi.nlm.nih.gov/40614126/)
 ---
 
 ## 인용 위치 (where these are used in the model)
 
 | 모델 구성요소 | 근거 섹션 |
 |---|---|
-| `DBL0` 1.2 d · `THALFTX` 2.4 d → `KPROD`, e\* = 0.667 | 2 |
+| `DBL0` 1.2 d · `THALFTX` 2.4 d → `KPROD`, e\* = 0.667 | 2, 18 |
 | 잠복 저장소 · `KREACT`·`AREACT` 재활성화 항 | 3 |
-| `KE8`·`E8MAX`·`KMEM` → E8\* = 4.81 /µL (역치 2) | 4 |
-| `KAG` 항원 의존 증식 = 후기발현 CMV의 기전 | 4, 12 |
+| `KE8`·`E8MAX`·`KMEM` → E8\* = 4.81 /µL (역치 2) | 4, 16 |
+| `KAG` 항원 의존 증식 = 후기발현 CMV의 기전 | 4, 14 |
 | `ISI` 가중치 · ATG·mTORi 항 | 5 |
 | `FVGCV`·`CLGCV`·`FRENGCV`·`KPHOS`·`EC50GTP` | 6 |
 | `FULTV`·`EC50LTV`·`DDITLTV` 2.4배 상호작용 | 7 |
 | `KIMBVK` (pUL97 활성화 차단 = 길항작용) | 8 |
-| `EC50FOS`·`AFOS`·`FMG` · 시도포비어 `KPPCDV` | 9, 14 |
+| `EC50FOS`·`AFOS`·`FMG` · 시도포비어 `KPPCDV` | 9 |
 | `FK_A` 0.125 · `RESBLTV` 3000 · `FIT_A`·`FIT_B` | 10 |
-| 감시간격 시계 2^(Δt/1.2 d) · 역치 설정 | 11, 17 |
-| `GAM`·`EMAXMYE`·`EMPA`·`KGCSF` (Friberg 사슬) | 13 |
-| `H0REJ`·`CREJV`·`CREJIS` · eGFR 궤적 | 15 |
-| `KDIS`·`KD50`·`PVIRT` · sanctuary 침투계수 | 16 |
-| `ACT`·`CMVIG` 입력 | 18 |
-| 모델 구조 · 임계효능 개념 · 검증 방법론 | 19 |
-
+| `GAM`·`EMAXMYE`·`EMPA`·`KGCSF` (Friberg 사슬) | 11 |
+| 예방요법 시나리오 보정 (VGC 100/200 d, 레테르모비르) | 12 |
+| 감시간격 시계 2^(Δt/1.2 d) · 선제치료 역치 | 2, 13 |
+| `H0REJ`·`CREJV`·`CREJIS` · 이식편 생존 | 15 |
+| `ACT`·`CMVIG` 입력 | 17 |
+| 모델 구조 · 임계효능 개념 · 검증 방법론 | 18 |

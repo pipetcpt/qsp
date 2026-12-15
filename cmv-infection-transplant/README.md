@@ -5,13 +5,45 @@
 
 | 파일 | 내용 |
 |---|---|
-| [`cmv_qsp_model.dot`](cmv_qsp_model.dot) · [`.svg`](cmv_qsp_model.svg) · [`.png`](cmv_qsp_model.png) | 기계론적 지도 — 171 노드 · 19 클러스터 · 219 엣지 |
-| [`cmv_mrgsolve_model.R`](cmv_mrgsolve_model.R) | 48-ODE mrgsolve 모델 + 임상 결정 규칙 R 드라이버 + 19개 시나리오 |
-| [`cmv_python_reference.py`](cmv_python_reference.py) | 동일한 48개 ODE의 Python/scipy 독립 재구현 (**검증용 원본**) |
-| [`cmv_reference_output.txt`](cmv_reference_output.txt) | 위 파일을 **실제로 실행한** 출력 — 이 README의 모든 수치의 출처 |
-| [`cmv_shiny_app.R`](cmv_shiny_app.R) | 12탭 Shiny 대시보드 |
-| [`cmv_references.md`](cmv_references.md) | 116편 · 19섹션 · PubMed 실시간 조회 |
-| [`mkrefs.py`](mkrefs.py) | 참고문헌 생성기 (PMID를 기억으로 쓰지 않기 위한 장치) |
+| [`cmv_qsp_model.dot`](cmv_qsp_model.dot) · [`.svg`](cmv_qsp_model.svg) · [`.png`](cmv_qsp_model.png) | 기계론적 지도: 171개 노드, 19개 클러스터, 억제 엣지(tee) 21개 |
+| [`cmv_mrgsolve_model.R`](cmv_mrgsolve_model.R) | 48-ODE mrgsolve 모델(v1.1), 임상 결정 규칙 R 드라이버, 19개 시나리오 |
+| [`cmv_validation.R`](cmv_validation.R) · [`_output.txt`](cmv_validation_output.txt) · [`_results.csv`](cmv_validation_results.csv) | 자동 검증 38항목 (36 PASS / 2 MISS) |
+| [`cmv_scenario_summary.csv`](cmv_scenario_summary.csv) | 19개 시나리오 요약 (v1.1) |
+| [`cmv_shiny_app.R`](cmv_shiny_app.R) · [`cmv_shiny_test.R`](cmv_shiny_test.R) | 12탭 Shiny 대시보드와 `testServer` 검사 |
+| [`cmv_references.md`](cmv_references.md) | 99편, 18개 섹션, PubMed 대조 99/99 |
+| [`cmv_validation_report.md`](cmv_validation_report.md) | 2026-12-15 검증 보고서 |
+
+---
+
+## v1.1 검증 요약 (2026-12-15)
+
+v1은 Python 참조 구현만 실행된 상태였고, R 모델은 한 번도 실행된 적이 없었다. 검증해 보니
+**컴파일되지 않았다**(`$CAPTURE` 중복 선언). 이를 고쳐도 `$MAIN`에서 `CMT_0`로 넣은 초기값이
+드라이버의 6시간 구간마다 다시 적용되었다. 그 결과 R에서는 바이러스가 증식하지 않았고 어떤
+약도 효과가 없었다. v1.1의 수정 사항은 다음과 같다.
+
+- 초기값을 `$INIT`으로 옮겼다.
+- 비리온 지연을 반영해 정확한 고유값으로 `KPROD`를 다시 계산했다. 배가시간이 2.0일에서 1.29일이 되었다.
+- letermovir와 maribavir의 PK를 FDA 라벨 값에 맞췄다.
+- 질환 위험함수(KDIS/KD50)와 항원 파라미터(KREACT/KAG)를 다시 보정했다.
+
+이 아래 본문에 남아 있는 v1 Python 수치는 아래 표의 값으로 대체된다. 표의 수치는
+`cmv_validation_output.txt`에서 가져왔다.
+
+| 항목 | 관측 / 목표 | v1.1 모델 |
+|---|---|---|
+| e\* · E8\* | — | 0.674 · 4.99 CD8/µL |
+| 미치료 DNAemia 배가시간 · 치료 중 감소 반감기 | 1.2 d · 2.4 d (Emery 1999/2000) | 1.29 d · 1.83 d |
+| valGCV 900 od, CrCl 60에서 GCV AUC24 | 46.3 mg·h/L | 46.8 |
+| letermovir 480 od AUC24 (신장이식) · tacrolimus AUC 비 | 62.7 · 2.42 (라벨) | 62.7 · 2.46 |
+| maribavir 400 BID AUC0-12 · tacrolimus AUC 비 | 150 · 1.51 (라벨) | 150 · 1.46 |
+| 미치료 D+/R− 1년 CMV 질환 (보정) | 0.60 | 0.59 |
+| CAPSIL 선제치료 q7d (보정) | 0.09 | 0.10 |
+| IMPACT valGCV 100 d / 200 d (보정) | 0.368 / 0.161 | 0.37 / 0.22 |
+| Limaye 2023 LTV vs VGCV 비열등 · 호중구감소 LTV < VGCV | 예 · 예 | 예 · 예 |
+| Limaye 2023 절대 질환율 LTV / VGCV | 0.104 / 0.118 | **0.03 / 0.02 (MISS)** |
+| 약물 효과 e (valGCV 900 od · LTV 480 od · MBV 400 BID) | > e\* | 0.890 · 0.919 · 0.847 |
+| UL97 돌연변이에서 valGCV · UL56 C325Y에서 LTV | < e\* | 0.112 · 0.004 |
 
 ---
 
@@ -30,11 +62,11 @@ r = KPROD·(1−e_pol)·(1−e_pack) − DELI − KE8·E8eff − KENK·NKA
 |---|---|
 | 미치료 DNAemia 배가시간 ≈ **1.2 일** | `r0 = ln2/1.2 = 0.5776 /d` |
 | 치료 중 감소 반감기 ≈ **2.4 일** | `DELI = ln2/2.4 = 0.2888 /d` |
-| | `KPROD = r0 + DELI = 0.8664 /d` |
+| | `KPROD = (r0+DELI)(r0+CVIR)/CVIR = 0.887 /d` (v1: r0+DELI) |
 
 그러면 이 질환의 모든 논쟁이 **두 개의 역치와 하나의 시계**로 정리된다.
 
-### 역치 1 (약물) — `e* = r0/KPROD = 0.667`
+### 역치 1 (약물) — `e* = 1 − DELI/KPROD = 0.674` (v1: 0.667)
 
 지수의 부호가 바뀌기 위해 처방이 제거해야 하는 virion 생산 비율.
 **효력·내성·신기능 용량조절·약물상호작용은 모두 이 하나의 숫자에 대한 같은 질문이다.**
@@ -54,7 +86,7 @@ r = KPROD·(1−e_pol)·(1−e_pack) − DELI − KE8·E8eff − KENK·NKA
 | valGCV 900 BID / **UL97 돌연변이** | 0.335 | −0.332 | **돌파** |
 | letermovir / **UL56 C325Y** | 0.010 | −0.656 | **돌파** |
 
-### 역치 2 (면역) — `E8* = r0/KE8 = 4.81 CMV 특이 CD8/µL`
+### 역치 2 (면역) — `E8* = (KPROD−DELI)/KE8 = 4.99 CMV 특이 CD8/µL` (v1: 4.81)
 
 **약이 하나도 없이** 지수가 음수가 되는 CD8 수. 이것이 질병의 실제 종점이며
 **어떤 약도 이 값을 옮기지 못한다.** 약은 E8이 여기까지 올라오는 동안 전선을
@@ -380,21 +412,16 @@ letermovir는 CYP3A/OATP1B1 억제로 tacrolimus AUC를 2.4배 올린다. 이를
 dot -Tsvg cmv_qsp_model.dot -o cmv_qsp_model.svg
 dot -Tpng -Gdpi=150 cmv_qsp_model.dot -o cmv_qsp_model.png
 
-# 검증 실행 (이 README의 모든 수치의 출처)
-python3 cmv_python_reference.py > cmv_reference_output.txt
+# 검증 (38개 항목, 약 3분)
+Rscript cmv_validation.R > cmv_validation_output.txt
 
-# 참고문헌 재조회
-python3 mkrefs.py --refresh
-
-# mrgsolve / Shiny  (이 환경에는 R 툴체인이 없어 실행되지 않았음 — 아래 주의)
-Rscript -e 'library(mrgsolve); mod <- mread("cmv_mrgsolve_model.R")'
+# Shiny
+Rscript cmv_shiny_test.R                 # 모든 출력이 testServer에서 렌더링되는지 확인
 Rscript -e 'shiny::runApp("cmv_shiny_app.R")'
-```
 
-> **주의를 명시한다.** 48개 ODE는 적분되고 검증되었지만, 그것을 한 것은
-> `cmv_python_reference.py`이다. 이 환경에는 R/mrgsolve 툴체인이 없었으므로
-> `cmv_mrgsolve_model.R`과 `cmv_shiny_app.R`은 Python 참조 구현을 방정식 단위로
-> 그대로 옮긴 것이지만 **그 자체로 실행되지는 않았다.**
+# 참고문헌 PMID 대조
+python3 ../scripts/validate_refs.py cmv_references.md
+```
 
 ---
 

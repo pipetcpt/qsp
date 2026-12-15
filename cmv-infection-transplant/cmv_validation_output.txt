@@ -1,0 +1,76 @@
+==== CMV QSP model validation ====
+mrgsolve 2.0.1 · R version 4.3.3 (2024-02-29) 
+
+A. structure
+[PASS] A1   model compiles; number of ODE states >= 15                     target >= 15                  model 48
+[PASS] A2   drug-free growth eigenvalue of (I,V) equals ln2/1.2 d          target 0.5776                 model 0.5776
+[PASS] A2b  drug threshold e* = 1 - DELI/KPROD (eigenvalue = 0)            target 0.65-0.70              model 0.675
+[PASS] A3   chained 6-h windows == continuous run (log10 DNAemia, d30)     target < 0.01 log             model 0.0000
+[PASS] A4   D-/R- drug-free host: ANC/eGFR/TAC drift d300->d365            target < 1 %                  model 0.328 %
+[PASS] A5   D-/R- host never becomes viraemic                              target peak < 137 IU/mL       model 0.000
+[PASS] A6   ANC on MMF alone equals analytic Friberg fixed point           target 3.60                   model 3.60
+
+B. pharmacokinetics (steady state, analytic from the model's own PK)
+[PASS] B1   valGCV 900 od, CrCl 60: GCV AUC24 (mg.h/L)                     target 46.3 (31-61)           model 46.8
+[PASS] B2   letermovir 480 od, kidney Tx: AUC24 (mg.h/L)                   target 62.7 (+/-25 %)         model 62.7
+[PASS] B3   letermovir -> tacrolimus AUC ratio                             target 2.42 (1.9-3.0)         model 2.46
+[PASS] B4   maribavir 400 BID: AUC0-12 (ug.h/mL)                           target 150 = 400/CL/F 2.67 (+/-25 %) model 149.8
+[PASS] B5   maribavir -> tacrolimus AUC ratio                              target 1.51 (1.3-1.8)         model 1.46
+
+C. running the 19 scenario arms ...
+   done in 86.3 s
+
+ arm peak_log10VL day_of_peak P_disease P_rejection E8eff_d200 E8star ANC_nadir days_ANC_lt1 selwin_UL97 selwin_UL56 eGFR_nadir Mg_nadir n_PCR drug_days  cost
+  S1         4.89        25.2  0.590000      0.1050      8.070   4.99     3.190     3.40e-19    1.09e-13    1.14e-13       83.0    2.000     0         0     0
+  S2         4.38        14.2  0.097300      0.0984      6.360   4.99     0.804     5.68e+00    2.14e+01    1.26e-03       83.2    2.000    53        28 20100
+  S3         3.73        10.8  0.021000      0.0978      6.220   4.99     1.250     1.22e-02    2.68e+01    7.19e-03       83.2    2.000   105        28 18600
+  S4         4.38        14.2  0.082500      0.0941      5.930   4.99     0.596     1.52e+01    5.61e+01    1.71e-03       83.3    2.000    27        84 25500
+  S5         4.77       123.0  0.368000      0.0942      5.950   4.99     1.240     2.05e-02    1.00e+02    4.52e-02       83.3    2.000     0       100  4200
+  S6         4.61       221.0  0.220000      0.0841      0.125   4.99     1.240     2.05e-02    2.00e+02    4.18e-02       83.6    2.000     0       200  8400
+  S7         4.07       214.0  0.023600      0.0810      0.125   4.99     0.648     6.98e+00    2.08e+02    4.19e-02       83.7    2.000    12       228 17400
+  S8         4.12       214.0  0.028500      0.0914      0.118   4.99     0.748     6.25e+00    7.76e+00    2.01e+02       83.4    2.000    12       228 54000
+  S9         4.19       214.0  0.035600      0.0791      0.122   4.99     0.743     6.30e+00    5.31e+00    2.01e+02       80.4    2.000    12       228 54000
+ S10         3.96       214.0  0.016600      0.0865      0.257   4.99     1.010     1.39e+00    1.98e+02    2.22e-01       26.4    2.000    12       228 11400
+ S11         3.94       214.0  0.015000      0.0759      0.112   4.99     0.349     4.41e+01    2.04e+02    2.81e-02       26.5    2.000    12       228 61400
+ S12         3.03        13.5  0.001450      0.1130     23.200   4.99     0.807     3.53e+00    6.42e-01    9.43e-07       82.6    2.000    53        14 14200
+ S13         2.49         4.0  0.000048      0.1200     27.200   4.99     3.190     3.40e-19    3.40e-19    7.35e-19       82.4    2.000    53         0  8220
+ S14         3.28        14.2  0.004150      0.1130     22.700   4.99     0.806     3.54e+00    8.25e+00    6.90e-05       82.6    2.000    53        14 14200
+ S15         3.84       214.0  0.010200      0.1120      0.115   4.99     0.935     2.66e+00    2.02e+02    4.33e-02       82.9    2.000    12       228 17400
+ S16         4.45        14.2  0.079100      0.0967      6.150   4.99     0.793     7.66e+00    2.52e+01    9.78e-04       83.3    2.000    53        84 41800
+ S17         4.45        14.2  0.078900      0.0968      6.210   4.99     0.722     8.53e+00    1.91e+01    1.71e-03       72.1    0.686    53        84 63000
+ S18         4.45        14.2  0.078300      0.0966      6.140   4.99     0.595     9.96e+00    2.78e+01    9.71e-04       83.3    2.000    53        84 44100
+ S19         4.45        14.2  0.078700      0.1010      6.710   4.99     0.800     4.21e+00    2.83e+01    8.61e-04       83.1    2.000    53        56 17700
+
+D. viral kinetics
+[PASS] D1   untreated D+/R- DNAemia doubling time (d)                      target 1.2 (0.8-1.8)          model 1.29
+[PASS] D2   on-valganciclovir DNAemia decline half-life (d)                target 2.4 (1.5-4)            model 1.83
+[PASS] D3   untreated D+/R- peak DNAemia (log10 IU/mL)                     target 4-6                    model 4.89
+
+E. clinical calibration
+[PASS] E1   untreated D+/R- kidney: P(CMV disease) at 1 y [fitted]         target 0.45-0.65              model 0.59
+[PASS] E2   IMPACT valGCV 100 d: P(disease) 12 mo [fitted]                 target 0.368 (+/-0.10)        model 0.37
+[PASS] E3   IMPACT valGCV 200 d: P(disease) 12 mo [fitted]                 target 0.161 (+/-0.10)        model 0.22
+[PASS] E4   IMPACT direction: 200 d < 100 d                                target 200 d < 100 d          model 0.22 < 0.37
+[MISS] E5   Limaye 2023 letermovir 200 d: P(disease) wk 52                 target 0.104 (+/-0.05)        model 0.03
+[MISS] E6   Limaye 2023 valganciclovir 200 d: P(disease) wk 52             target 0.118 (+/-0.05)        model 0.02
+[PASS] E7   Limaye 2023 non-inferiority: |LTV - VGCV| < 0.10               target < 0.10                 model 0.00
+[PASS] E8   Limaye 2023: neutropenia less on LTV than VGCV (ANC min d0-200) target LTV > VGCV             model 3.19 vs 1.24
+[PASS] E9   CAPSIL pre-emptive/prophylaxis disease ratio (9 %/19 %)        target 0.47 (0.25-0.75)       model 0.26
+[PASS] E10  CAPSIL absolute pre-emptive disease [fitted]                   target 0.09 (+/-0.05)         model 0.10
+[PASS] E11  serostatus ordering D+/R- > D+/R+ > D-/R+ (pre-emptive)        target monotone               model 0.10 > 0.00 > 0.00
+[PASS] E12  longer PCR interval -> higher peak DNAemia (phase-averaged)    target q3.5 < q7 < q14        model 3.57 < 4.29 < 4.51
+[PASS] E13  late-onset CMV: rebound after prophylaxis stops (S6 peak day)  target > 200 d                model 221
+[PASS] E14  mTOR-inhibitor conversion lowers CMV disease (TRANSFORM)       target S15 < S7               model 0.01 < 0.02
+[PASS] E15  omitting renal dose bands -> more neutropenia (CrCl 30)        target S11 > S10              model 44.1 > 1.4
+[PASS] E16  foscarnet salvage costs eGFR and Mg (S17 vs S16)               target lower                  model 72.1 / 0.69
+
+F. pharmacodynamics and resistance (algebraic, model functions)
+[PASS] F1   valGCV 900 od (WT) clears e*                                   target > 0.675                model 0.890
+[PASS] F2   letermovir 480 od (WT) clears e*                               target > 0.675                model 0.919
+[PASS] F3   maribavir 400 BID (WT) clears e*                               target > 0.675                model 0.847
+[PASS] F4   UL97 mutant defeats valGCV 900 od                              target < 0.675                model 0.112
+[PASS] F5   UL56 C325Y abolishes letermovir                                target < 0.1                  model 0.004
+[PASS] F6   GCV + MBV antagonism (Chou & Marousek 2006): combo < GCV alone target combo < GCV            model 0.913 < 0.970
+[PASS] F7   letermovir: immediate DNAemia change at fixed infected pool    target < 0.3 log10            model -0.000
+
+==== 36/38 checks PASS; misses: E5, E6 ====

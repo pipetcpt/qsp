@@ -9,9 +9,9 @@
 ##  exists to show a quantity RELATIVE TO ONE OF THEM.  Nothing is plotted as a
 ##  bare trajectory when it can be plotted as a margin:
 ##
-##    e*  = r0/(r0+DELI) = 0.667   the fraction of virion production a regimen
+##    e*  = 1-DELI/KPROD = 0.674   the fraction of virion production a regimen
 ##                                 must remove for the exponent to change sign
-##    E8* = r0/KE8       = 4.81    the CMV-specific CD8 count at which control
+##    E8* = (KPROD-DELI)/KE8 = 4.99   the CMV-specific CD8 count at which control
 ##                                 needs no drug at all -- the real endpoint
 ##    clock  2^(dt/1.2 d)          the fold-rise between PCR draws, which turns a
 ##                                 nominal trigger into an effective one
@@ -56,7 +56,7 @@ library(DT)
 MODEL_FILE <- "cmv_mrgsolve_model.R"
 
 load_engine <- function() {
-  mod <- mread_cache("cmv", MODEL_FILE)
+  mod <- mread(MODEL_FILE)
   ## the R driver (cmv_sim / cmv_scenario / cmv_summary / init_cmv) lives in the
   ## trailing /* ... */ block of the model file so that mread() ignores it.
   src <- readLines(MODEL_FILE)
@@ -71,8 +71,9 @@ P0  <- as.list(param(MOD))
 
 LN2     <- log(2)
 r0_of   <- function(p) LN2 / p$DBL0
-EPSTAR  <- function(p) r0_of(p) / (r0_of(p) + LN2 / p$THALFTX)
-E8STAR  <- function(p) r0_of(p) / p$KE8
+KPROD_of <- function(p) (r0_of(p) + LN2 / p$THALFTX) * (r0_of(p) + p$CVIR) / p$CVIR
+EPSTAR  <- function(p) 1 - (LN2 / p$THALFTX) / KPROD_of(p)
+E8STAR  <- function(p) (KPROD_of(p) - LN2 / p$THALFTX) / p$KE8
 FOLDRISE <- function(dt, p) 2 ^ (dt / p$DBL0)
 
 THEME <- theme_bw(base_size = 12) +
@@ -145,7 +146,7 @@ ui <- fluidPage(
 
       hr(), h4("치료 · 구제 (treatment / salvage)"),
       selectInput("tx_drug", "1차 치료 (first-line)",
-                  c("valganciclovir" = "VGCV", "ganciclovir IV" = "VGCV",
+                  c("valganciclovir (ganciclovir IV equivalent)" = "VGCV",
                     "maribavir" = "MBV", "foscarnet" = "FOS"), "VGCV"),
       selectInput("tx_drug2", "불응성 시 전환 (on refractory CMV)",
                   c("none (continue)" = "VGCV", "maribavir" = "MBV",
@@ -165,8 +166,8 @@ ui <- fluidPage(
       actionButton("go", "시뮬레이션 실행 (run)", class = "btn-primary"),
       br(), br(),
       helpText(HTML(paste0(
-        "<b>e* = 0.667</b> — 이 값을 넘지 못하는 처방은 라벨과 무관하게 ",
-        "돌파감염을 낸다.<br><b>E8* = 4.81 /µL</b> — 약 없이 조절이 되는 ",
+        "<b>e* = 0.674</b> — 이 값을 넘지 못하는 처방은 라벨과 무관하게 ",
+        "돌파감염을 낸다.<br><b>E8* = 4.99 /µL</b> — 약 없이 조절이 되는 ",
         "CMV 특이 CD8 수. 어떤 약도 이 값을 옮기지 못한다.")))
     ),
 
@@ -250,8 +251,8 @@ ui <- fluidPage(
                  DTOutput("tbl_xres"),
                  helpText(HTML(paste0(
                    "내성은 <b>세기</b>가 아니라 <b>모양</b>이다. UL56 C325Y ",
-                   "한 개의 돌연변이는 letermovir의 e를 0.969 → 0.010 (효과의 ",
-                   "1.1%만 남음)으로 만들고, UL97 M460V는 ganciclovir의 e를 ",
+                   "한 개의 돌연변이는 letermovir의 e를 0.919 → 0.004 (효과의 ",
+                   "0.4%만 남음)으로 만들고, UL97 M460V는 ganciclovir의 e를 ",
                    "0.890 → 0.112 (12.6% 남음)로 만든다. 둘 다 '한 번의 ",
                    "돌연변이'지만 증량으로 만회할 여지가 있는 것은 후자뿐이며, ",
                    "그마저도 필요한 GCV-TP가 허가 치료용량의 2.0배다.")))),
@@ -270,7 +271,7 @@ ui <- fluidPage(
                  h4("감시간격은 용량이다 (monitoring interval as a dose)"),
                  DTOutput("tbl_clock"),
                  h4("전략별 비교 (run the standard arms side by side)"),
-                 actionButton("run_arms", "표준 16개 시나리오 실행",
+                 actionButton("run_arms", "표준 19개 시나리오 실행",
                               class = "btn-default"),
                  br(), br(),
                  DTOutput("tbl_arms"),
@@ -339,7 +340,7 @@ server <- function(input, output, session) {
               proph_days   = input$proph_days %||% 200,
               monitor_int  = input$monitor_int,
               trigger      = input$trigger,
-              tx_drug      = input$tx_drug,
+              tx_drug      = if (isTruthy(input$tx_drug)) input$tx_drug else "VGCV",
               tx_drug2     = input$tx_drug2,
               tx_min_days  = input$tx_min_days,
               post_monitor = input$post_monitor %||% TRUE,
@@ -721,7 +722,7 @@ server <- function(input, output, session) {
       geom_line(linewidth = 0.9) + geom_point() +
       geom_vline(xintercept = EPSTAR(P0), linetype = 2, colour = "red") +
       annotate("text", x = EPSTAR(P0), y = max(u$P_disease), hjust = -0.05,
-               colour = "red", size = 3.5, label = "e* = 0.667") +
+               colour = "red", size = 3.5, label = sprintf("e* = %.3f", EPSTAR(P0))) +
       labs(x = "e achieved during prophylaxis",
            y = "P(CMV end-organ disease)", colour = "prophylaxis days",
            subtitle = paste("the minimum sits BELOW e* — partial suppression",
@@ -740,7 +741,7 @@ server <- function(input, output, session) {
                    monitor_int = input$monitor_int, trigger = input$trigger,
                    sero = input$sero, induction = input$induction,
                    crcl = input$crcl, tend = min(input$tend, 365))
-      data.frame(mult = m, value = base * m,
+      data.frame(mult = m, par_value = base * m,
                  peak_log10VL = max(r$sim$LOG10VL),
                  P_disease = 1 - exp(-r$state$HZD),
                  E8_end = tail(r$sim$E8EFFC, 1))
@@ -759,12 +760,14 @@ server <- function(input, output, session) {
 "Two measured clinical numbers fix KPROD:",
 "    untreated DNAemia doubling time  1.2 d  ->  r0   = 0.5776 /d",
 "    on-treatment decline half-life   2.4 d  ->  DELI = 0.2888 /d",
-"    KPROD = r0 + DELI                       =  0.8664 /d",
+"    KPROD = (r0+DELI)(r0+CVIR)/CVIR         =  0.887 /d",
+"    (v1 used r0+DELI, valid only for an instantaneous virion pool;",
+"     with the virion lag the doubling time came out at 2.0 d)",
 "",
-"THRESHOLD 1  e*  = r0/KPROD = 0.6667",
+"THRESHOLD 1  e*  = 1 - DELI/KPROD = 0.674",
 "   potency, resistance, renal dose banding and drug interaction are all the",
 "   same question asked of this one number.",
-"THRESHOLD 2  E8* = r0/KE8   = 4.81 CMV-specific CD8 per uL",
+"THRESHOLD 2  E8* = (KPROD-DELI)/KE8 = 4.99 CMV-specific CD8 per uL",
 "   control with NO drug.  The endpoint of the illness.  No drug moves it.",
 "THE CLOCK    2^(dt/1.2 d) fold-rise between PCR draws",
 "   q7d turns a nominal 1000 IU/mL trigger into a 57,000 IU/mL trigger.",
@@ -773,18 +776,18 @@ server <- function(input, output, session) {
 "   threshold 2.  That single sentence is late-onset CMV.", sep = "\n") })
   output$tbl_ledger <- renderDT({
     datatable(data.frame(
-      quantity = c("KPROD, DELI", "LAMT = 2.00", "KDIS = 0.0300",
+      quantity = c("KPROD, DELI", "LAMT = 2.00", "KDIS = 0.249, KD50 = 3160",
                    "GAM / EMAXMYE / EMPA", "EC50 values", "all PK parameters",
-                   "AMPPK = 0.50", "KAG = 0.05", "costs"),
+                   "AMPPK = 0.50", "KAG = 0.01, KREACT = 3e-4", "costs"),
       how_it_was_set = c(
         "doubling time 1.2 d and on-treatment decline half-life 2.4 d",
         "ONE number fitted to the observed peak DNAemia of untreated primary D+/R- infection (10^4.83)",
-        "ONE number fitted so untreated D+/R- gives P(CMV disease) = 0.60 at one year",
+        "fitted so untreated D+/R- gives P(CMV disease) = 0.60 at one year and weekly pre-emptive therapy 0.09 (CAPSIL)",
         "re-fitted against CHRONIC-exposure ANC; the published Friberg gamma of 0.17 puts a patient on mycophenolate alone at ANC 0.83",
         "published in-vitro EC50, corrected to free drug where protein binding is high",
         "published population PK (F, V, CL, t1/2, renal fraction)",
         "ASSUMED — no direct human measurement; swept 0-1 in the reference output",
-        "WEAKEST parameter in the model; sets the depth of the training-dose U-curve",
+        "fitted (v1.1) to IMPACT 100 d / 200 d disease 36.8 % / 16.1 %; KAG sets the depth of the training-dose U-curve",
         "illustrative list prices, order of magnitude only"),
       check.names = FALSE),
       options = list(dom = "t", pageLength = 10), rownames = FALSE)
@@ -803,7 +806,16 @@ server <- function(input, output, session) {
 "* HSCT-specific engraftment kinetics and GVHD are not modelled; the HSCT risk",
 "  reversal is represented only through the initial memory pool.", sep = "\n") })
   output$txt_defects <- renderText({ paste(
-"Found by integrating the system, not by inspecting it:",
+"v1.1 (2026-12-15 validation, mrgsolve):",
+"A. The model never compiled ($CAPTURE re-declared names already captured).",
+"B. Initial conditions were assigned as CMT_0 in $MAIN, which mrgsolve re-applies",
+"   on every mrgsim() call, so each 6-h driver window restarted from day 0: the",
+"   virus never grew and no drug did anything in R. Moved to $INIT.",
+"C. KPROD = r0 + DELI ignored the virion lag (CVIR 1.2/d): doubling 2.0 d, not 1.2.",
+"D. Letermovir and maribavir PK re-set to the US labels (kidney-Tx AUC 62.7;",
+"   CL/F 2.67 L/h); tacrolimus ratios 2.46 / 1.46 vs label 2.42 / 1.51.",
+"",
+"v1 (found by integrating the Python reference, not by inspecting it):",
 "",
 "1. The tacrolimus drug-interaction was written as a boolean 'if letermovir",
 "   present'. Solver round-off of ~1e-12 in the letermovir state latched it on",
