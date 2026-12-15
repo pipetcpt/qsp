@@ -2,6 +2,7 @@ digraph CKDMBD_QSP_Model {
 
     graph [
         rankdir    = "LR"
+        newrank    = true
         fontname   = "Helvetica"
         fontsize   = 13
         splines    = true
@@ -367,7 +368,7 @@ digraph CKDMBD_QSP_Model {
         DoseAdmin      -> CaCO3_GI
         CaCO3_GI       -> CaCO3_Ca_abs
         DoseAdmin      -> Cinacalcet_gut
-        Cinacalcet_gut -> Cinacalcet_cp   [label="F~35%"]
+        Cinacalcet_gut -> Cinacalcet_cp   [label="F ≈ 20–25 % (↑ with food)"]
         Cinacalcet_cp  -> Cinacalcet_met  [label="CYP3A4/1A2"]
         DoseAdmin      -> Parical_dose
         Parical_dose   -> Parical_plasma
@@ -436,7 +437,7 @@ digraph CKDMBD_QSP_Model {
         iPTH_lab      [label="Intact PTH\n(pg/mL, KDIGO target)"     fillcolor="#37474F" fontcolor="white"]
         Pi_lab        [label="Serum Pi\n(mg/dL, target 2.5–4.5)"     fillcolor="#455A64" fontcolor="white"]
         Ca_lab        [label="Serum Ca\n(mg/dL, target 8.4–10.2)"    fillcolor="#546E7A" fontcolor="white"]
-        VitD_lab      [label="25-OH-D\n(ng/mL, >30 target)"          fillcolor="#607D8B" fontcolor="white"]
+        VitD_lab      [label="25-OH-D\n(ng/mL; model flag ≥20)"      fillcolor="#607D8B" fontcolor="white"]
         ALP_lab       [label="Alkaline Phosphatase\n(ALP, U/L)"      fillcolor="#78909C"]
         FGF23_lab     [label="FGF23\n(pg/mL, early ↑ marker)"        fillcolor="#90A4AE"]
 
@@ -472,6 +473,40 @@ digraph CKDMBD_QSP_Model {
         Ca_lab        -> CaP_product
     }
 
+
+    // ============================================================
+    // CLUSTER 11 — HAEMODIALYSIS & THE ODE STATE VECTOR (v2)
+    // ============================================================
+    subgraph cluster_hd {
+        label     = "⑪ Haemodialysis & the 22 ODE states of the v2 model"
+        style     = filled
+        fillcolor = "#EDE7F6"
+        color     = "#311B92"
+        fontsize  = 11
+
+        HD_session    [label="HD session\n3 × 4 h / week"            fillcolor="#4527A0" fontcolor="white"]
+        Dialyser      [label="Dialyser\n(K_Pi 6 L/h, K_Ca 10 L/h)"  fillcolor="#5E35B1" fontcolor="white"]
+        Dialysate_Ca  [label="Dialysate Ca²⁺\n1.25–1.50 mmol/L"      fillcolor="#673AB7" fontcolor="white"]
+        Pi_removal    [label="Intradialytic\nPi removal"              fillcolor="#7E57C2" fontcolor="white"]
+        Pi_rebound    [label="Post-dialysis\nPi rebound"              fillcolor="#9575CD"]
+        Pi_pool       [label="Slowly exchangeable\nPi pool (6 × ECF)" fillcolor="#9575CD"]
+        Ca_pool       [label="Rapidly miscible\nCa pool (8 × ECF)"    fillcolor="#B39DDB"]
+        ResidualGFR   [label="Residual GFR\n(2 mL/min in G5D)"        fillcolor="#B39DDB"]
+        Mineralisation[label="Degree of\nmineralisation (MINZ)"      fillcolor="#D1C4E9"]
+        PTG_mass_v2   [label="Parathyroid mass\n(hyperplasia state)"  fillcolor="#D1C4E9"]
+        Adynamic      [label="Adynamic bone\n(PTH over-suppression)"  fillcolor="#EDE7F6"]
+
+        HD_session    -> Dialyser
+        Dialyser      -> Pi_removal     [label="K_Pi × [Pi]"]
+        Dialyser      -> Dialysate_Ca   [label="Ca gradient sets balance" dir=both]
+        Pi_removal    -> Pi_rebound     [label="pool-limited → rebound"]
+        Pi_pool       -> Pi_rebound     [label="refills ECF"]
+        Ca_pool       -> Dialysate_Ca   [label="buffers intradialytic ΔCa"]
+        ResidualGFR   -> Pi_removal     [label="adds to clearance"]
+        PTG_mass_v2   -> Adynamic       [label="involution under calcimimetic"]
+        Mineralisation -> Adynamic      [label="low turnover → ↑mineral density"]
+    }
+
     // ============================================================
     // INTER-CLUSTER CONNECTIONS
     // ============================================================
@@ -491,7 +526,7 @@ digraph CKDMBD_QSP_Model {
     FGF23_plasma  -> VSMC         [label="→LVH/fibrosis" color="#E64A19"]
     FGF23_plasma  -> LVH          [label="direct cardiac" color="#E64A19"]
     Klotho_mem    -> TubFGF23_R   [label="co-receptor"]
-    sKlotho       -> FGF23_plasma [label="facilitate clearance" arrowhead=tee]
+    sKlotho       -> TubFGF23_R   [label="circulating co-receptor:\nlow sKlotho = FGF23 resistance"]
 
     // FGF23 → bone (positive feedback)
     VitD_active   -> FGF23_bone   [label="stimulate FGF23↑"]
@@ -502,9 +537,9 @@ digraph CKDMBD_QSP_Model {
     VitD_active   -> CaSR_ptg      [label="↑CaSR expression"]
     VitD_active   -> VDR_ptg       [label="activate"]
     VitD_active   -> OPG           [label="↑OPG" color="#F57F17"]
-    VitD_active   -> RANKL         [label="↓RANKL" arrowhead=tee color="#F57F17"]
+    VitD_active   -> RANKL         [label="↑RANKL (osteoblast TNFSF11)" color="#F57F17"]
     VitD_active   -> Calcitonin    [label="↑CT" color="#F57F17"]
-    VitD25_liver  -> Pi_lab        [label="reflects status"]
+    VitD25_liver  -> CYP27B1_k     [label="substrate for 1α-hydroxylation"]
 
     // PTH effects
     PTH_plasma    -> TubPTH_R      [label="bind tubular PT receptor"]
@@ -521,7 +556,7 @@ digraph CKDMBD_QSP_Model {
 
     // Calcium loops
     PTH_plasma    -> Ca_plasma     [label="↑Ca via bone/kidney"]
-    CaSR_kidney   -> TubFGF23_R
+    CaSR_kidney   -> TRPV5         [label="Ca↑ → ↓distal reabsorption" arrowhead=tee]
     Ca_plasma     -> Ca_ionized
     Ca_ionized    -> CaSR_ptg      [label="feedback"]
     Ca_plasma     -> CaP_product
@@ -540,8 +575,8 @@ digraph CKDMBD_QSP_Model {
     Pi_plasma     -> CaP_product   [label="product"]
     Pi_plasma     -> Calciprotein  [label="load"]
     Pi_plasma     -> VSMC_osteo    [label="Pi → VSMC transdiff."]
-    CaP_product   -> Hydroxyapatite [label="crystalize if ≥55"]
-    FGF23_plasma  -> CoronaryCalc  [label="FGF23 → calcification proxy"]
+    CaP_product   -> Hydroxyapatite [label="supersaturation\n(model threshold 45 mg²/dL²)"]
+    FGF23_plasma  -> CoronaryCalc  [label="epidemiological association\n(not causal in the ODE model)"]
     sKlotho       -> VSMC          [label="atheroprotective" arrowhead=tee]
     Fetuin_A      -> CaP_product   [label="stabilize→clear CPP" arrowhead=tee]
     VitK2         [label="Vitamin K₂\n(MGP carboxylation)"          fillcolor="#A5D6A7"]
@@ -578,4 +613,15 @@ digraph CKDMBD_QSP_Model {
     Pi_plasma     -> GFR_decline   [label="Pi nephrotoxic"]
     AortaCalc     -> GFR_decline   [label="ischemia" color="#3E2723"]
     GFR_decline   -> ESRD
+
+    // Dialysis <-> the mineral axis (v2)
+    Pi_plasma     -> Pi_pool        [label="exchange (K 0.5/h)" dir=both color="#4527A0"]
+    Ca_plasma     -> Ca_pool        [label="exchange (K 0.4/h)" dir=both color="#4527A0"]
+    Pi_removal    -> Pi_plasma      [label="remove ~800–1000 mg/session" arrowhead=tee color="#4527A0"]
+    Dialysate_Ca  -> Ca_plasma      [label="diffusive Ca flux" color="#4527A0"]
+    ResidualGFR   -> GFR            [label="what is left of the kidney" color="#4527A0"]
+    PTG_mass      -> PTG_mass_v2
+    Mineralisation -> DXA_BMD       [label="BMD = mass × mineralisation" color="#4527A0"]
+    Adynamic      -> AdynamicBone
+    CaSR_act      -> PTG_mass_v2    [label="calcimimetic slows hyperplasia" arrowhead=tee color="#006064"]
 }

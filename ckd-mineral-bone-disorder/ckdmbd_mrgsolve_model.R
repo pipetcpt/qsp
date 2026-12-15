@@ -1,433 +1,748 @@
-## ============================================================
-## CKD-Mineral Bone Disorder (CKD-MBD) — mrgsolve QSP Model
-## FGF23 · Klotho · PTH · Vitamin D · Bone · Vascular Calcification
-## 17 ODE Compartments · 7 Treatment Scenarios
-## Parameter calibration refs: KDIGO 2017 CKD-MBD Guidelines,
-##   Ix & Shlipak 2010 (FGF23-mortality), Tentori 2008 (DOPPS),
-##   Chertow 2002 (ACHIEVE), Moe 2005 (ADVANCE)
-## ============================================================
+## =============================================================================
+##  ckdmbd_mrgsolve_model.R
+##  CKD-Mineral and Bone Disorder (CKD-MBD) — mrgsolve QSP model, version 2
+##  만성신장병-미네랄골질환 QSP 모델 (v2, 2026-12-15 재구축)
+##
+##  22 ODE states · 10 treatment scenarios · virtual population
+##
+##  TIME UNIT IS HOURS throughout (PK, haemodialysis sessions, bone turnover).
+##  Concentrations are clinical units: mg/dL (Pi, Ca), pg/mL (PTH, 1,25D,
+##  FGF23), ng/mL (25D), mg/L (drugs, = ug/mL).
+##
+##  ---------------------------------------------------------------------------
+##  WHY v2 EXISTS (v1 post-mortem, see ckdmbd_validation_report.md)
+##  ---------------------------------------------------------------------------
+##  v1 compiled but had never been run. `init(mod, init_ckd)` silently did
+##  nothing ("found nothing to update: init"), so all seven scenarios started
+##  from zero, and lsoda aborted at t = 144 with repeated convergence failures.
+##  With the initial conditions forced in by hand, v1 reached serum phosphate
+##  132 mg/dL by day 20 and serum calcium 124 mg/dL by day 120, FGF23 fell
+##  800 -> 1.3 pg/mL and PTH 420 -> 0.15 pg/mL (both synthesis terms were
+##  ~100-fold too small for their first-order loss terms), and soluble Klotho
+##  rose to 4x normal in CKD G5 before going negative. PK rate constants were
+##  per hour while the simulation grid and the disease equations were per day,
+##  and dosing events used ii = 24 on a day grid (one dose every 24 days).
+##
+##  ---------------------------------------------------------------------------
+##  DESIGN RULES OF v2
+##  ---------------------------------------------------------------------------
+##  1. Every regulatory term is written as a RATIO to its value in the normal
+##     reference subject (GFR 90, Pi 3.5 mg/dL, Ca 9.5 mg/dL, iPTH 40 pg/mL,
+##     25D 30 ng/mL, 1,25D 45 pg/mL, FGF23 45 pg/mL, Klotho 1.0). Synthesis
+##     constants are DERIVED inside the ODE block from the loss constants and those
+##     set points, so the healthy subject is an EXACT fixed point: run it for
+##     ten years and nothing moves. CKD is then a perturbation of GFR alone.
+##  2. Phosphate and calcium are mass balances in mg/h over a 14 L extracellular
+##     volume (1 mg/dL = 140 mg of solute), with gut, kidney, bone and
+##     (when HD = 1) dialyser fluxes. They are not relaxation equations to a
+##     target.
+##  3. FGF23 acts only through the product FGF23 x Klotho, so the loss of renal
+##     Klotho in CKD creates FGF23 resistance. The 20-100-fold elevation seen in
+##     dialysis patients is emergent, not an input - but the falsifier in
+##     ckdmbd_validation.R shows that in THIS model it comes from the phosphate
+##     drive on synthesis and from the loss of renal FGF23 clearance (removing
+##     either takes out 50-95 % of it), while holding Klotho normal changes it
+##     by only ~11 %, because by CKD G5 tubular phosphate reabsorption is
+##     already switched off and extra FGF23 signal has nothing left to do.
+##  4. PTH secretion is the classical four-parameter sigmoid in ionised calcium
+##     with a set point that calcimimetics shift LEFT, multiplied by VDR and
+##     phosphate terms and by parathyroid gland mass, which grows under the
+##     same stimuli (hyperplasia) on a timescale of months.
+##  5. Bone is a coupled OC -> OB remodelling unit, so OVER-suppression of PTH
+##     collapses both arms (adynamic bone). Measured BMD is the product of bone
+##     mass and mineralisation degree, which rises when turnover falls - this is
+##     how an antiresorptive gains 5-9 %/yr without building new bone.
+##  6. Vascular calcification is irreversible and is driven by the Ca x Pi
+##     product AND by the absorbed calcium load from calcium-based binders,
+##     which is what separated the two arms of Treat-to-Goal.
+##
+##  ---------------------------------------------------------------------------
+##  CALIBRATION ANCHORS (fitted) — see ckdmbd_references.md
+##  ---------------------------------------------------------------------------
+##    Block 2004 NEJM 350:1516       cinacalcet: mean iPTH -43 %, Ca -6.8 %
+##    Block 2017 JAMA 317:146/156    etelcalcetide: >30 % iPTH drop in 74-75 %
+##                                   of patients vs 8.3 % placebo; 68.2 % vs
+##                                   57.7 % for cinacalcet (head to head)
+##    Chertow 2002 Kidney Int 62:245 Treat-to-Goal: coronary calcium +25 %/yr
+##                                   on calcium binders, no change on sevelamer
+##    Sprague 2003 Kidney Int 63:1483 paricalcitol: iPTH -40 to -50 %
+##    Isakova 2011 Kidney Int 79:1370 FGF23 rises before Pi across CKD stages
+##    Tentori 2008 AJKD 52:519       DOPPS mortality vs PTH / Pi / Ca
+##
+##  Held-out checks (NOT fitted) are listed in the validation report.
+##
+##  Run standalone:   Rscript ckdmbd_mrgsolve_model.R
+##  Source from app:  source("ckdmbd_mrgsolve_model.R")   # scenarios only run
+##                                                        # when run standalone
+## =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+  library(tidyr)
+})
 
-## ─── Model Code ───────────────────────────────────────────────────────────────
-code <- '
+## ============================================================================
+##  MODEL CODE
+## ============================================================================
+ckdmbd_code <- '
 $PARAM @annotated
-// ── Patient / CKD baseline ──────────────────────────────────────
-GFR0        : 15    : Baseline GFR (mL/min/1.73m2)  CKD G5
-Pi_in       : 1200  : Dietary phosphate intake (mg/day)
-Ca_in       : 800   : Dietary calcium intake (mg/day)
-VitD_sun    : 0.1   : Cutaneous Vitamin D3 synthesis (nmol/day)
+// ---- patient -------------------------------------------------------------
+GFR      :  90    : Glomerular filtration rate (mL/min/1.73m2)
+GFRN     :  90    : Normal reference GFR (mL/min/1.73m2)
+VEC      :  14    : Extracellular fluid volume (L)
+ALB      :   4.0  : Serum albumin (g/dL) for calcium correction
 
-// ── Phosphate homeostasis ────────────────────────────────────────
-kabs_Pi     : 0.60  : Fractional intestinal Pi absorption
-kPi_urine   : 0.0008: Renal Pi clearance per GFR unit (L/min)
-kPi_bone    : 0.005 : Pi release from bone (pool/day)
-kPi_NaPi    : 0.15  : NaPi-IIa/IIc downregulation by FGF23
-Pi_ss       : 4.5   : Target serum Pi (mg/dL) — normal
+// ---- haemodialysis -------------------------------------------------------
+HD       :   0    : On thrice-weekly haemodialysis (0/1)
+HD_DUR   :   4    : Session length (h)
+KD_PI    :   3.5  : Dialyser phosphate clearance (L/h)
+KD_CA    :  10.0  : Dialyser calcium clearance (L/h)
+KD_ETEL  :   3.0  : Dialyser etelcalcetide clearance (L/h)
+CA_DIAL  :   1.25 : Dialysate calcium (mmol/L)
+HDS      : 150    : Steepness of the smoothed session window (1/day)
 
-// ── FGF23 dynamics ──────────────────────────────────────────────
-kFGF23_syn  : 0.02  : FGF23 synthesis rate (pmol/day)
-kFGF23_deg  : 0.35  : FGF23 degradation rate (1/day)
-EC50_Pi_FGF23: 5.5  : Pi EC50 for FGF23 stimulation (mg/dL)
-Emax_Pi_FGF23: 8.0  : Maximum Pi-driven FGF23 fold increase
-EC50_VitD_FGF23: 50 : VitD EC50 for FGF23 (pg/mL)
-FGF23_ss    : 30    : Normal FGF23 (pg/mL)
+// ---- diet ----------------------------------------------------------------
+PI_IN    : 1000   : Dietary phosphorus (mg/day)
+PI_IN_N  : 1000   : Reference dietary phosphorus (mg/day)
+CA_IN    :  800   : Dietary calcium (mg/day)
+CA_IN_N  :  800   : Reference dietary calcium (mg/day)
+FABS_PI  :    0.65: Net fractional intestinal Pi absorption at normal 1,25D
+FABS_CA  :    0.25: Net fractional intestinal Ca absorption at normal 1,25D
+APID     :    0.25: Calcitriol sensitivity of NaPi-2b Pi absorption
+ACAD     :    0.90: Calcitriol sensitivity of TRPV6 Ca absorption
 
-// ── Klotho dynamics ─────────────────────────────────────────────
-Klotho_ss   : 1.0   : Normal Klotho (relative units)
-kKlotho_deg : 0.12  : Klotho degradation (1/day), ↑ in CKD
-kKlotho_GFR : 0.04  : GFR-dependent Klotho synthesis
+// ---- normal set points ---------------------------------------------------
+PI_N     :    3.5 : Normal serum phosphate (mg/dL)
+CA_N     :    9.5 : Normal serum total calcium (mg/dL)
+PTH_N    :   40   : Normal intact PTH (pg/mL)
+D25_N    :   30   : Normal 25(OH)D (ng/mL)
+D125_N   :   45   : Normal 1,25(OH)2D (pg/mL)
+F23_N    :   45   : Normal intact FGF23 (pg/mL)
+CAION_K  :    0.1242 : Total Ca (mg/dL) -> ionised Ca (mmol/L)
+FUF_CA   :    0.60: Ultrafilterable fraction of total calcium
 
-// ── PTH dynamics (parathyroid gland) ────────────────────────────
-kPTH_syn    : 0.50  : PTH synthesis rate baseline (pmol/day)
-kPTH_deg    : 1.20  : PTH degradation (1/day)
-EC50_Ca_PTH : 1.10  : Ionized Ca2+ EC50 for PTH suppression (mmol/L)
-IC50_VitD_PTH: 30   : VitD IC50 for PTH suppression (pg/mL)
-IC50_CaSR_cin: 15   : Cinacalcet IC50 for CaSR activation (ng/mL)
-Hill_PTH    : 3.5   : Hill coefficient (CaSR cooperativity)
-PTH_ss      : 65    : Normal intact PTH (pg/mL)
+// ---- renal phosphate handling -------------------------------------------
+IMF_TRP  :    0.55: Max FGF23 inhibition of tubular Pi reabsorption
+EC50F_TRP:  120   : FGF23 signal for half-maximal TRP inhibition (pg/mL)
+IMP_TRP  :    0.35: Max PTH inhibition of tubular Pi reabsorption
+EC50P_TRP:  200   : PTH for half-maximal TRP inhibition (pg/mL)
+KPIEX    :    0.50: Exchange rate with the slow phosphate pool (1/h)
+RVC      :    6.0 : Slow phosphate pool volume relative to ECF
+KB_PI    :    0.5 : Bone phosphate flux per unit (OC-OB) imbalance (mg/h)
 
-// ── Vitamin D axis ───────────────────────────────────────────────
-k25_syn     : 0.08  : 25-OH-D synthesis rate (nmol/day)
-k25_deg     : 0.02  : 25-OH-D catabolism (1/day)
-k125_syn    : 0.015 : 1,25-(OH)2D synthesis (CYP27B1, 1/day)
-k125_deg    : 0.30  : 1,25-(OH)2D catabolism (CYP24A1, 1/day)
-Imax_FGF23_CYP27B1: 0.80 : FGF23 max inhibition of CYP27B1
-IC50_FGF23_CYP27B1: 200  : FGF23 IC50 for CYP27B1 inhibition (pg/mL)
-VitD_ss     : 30    : Normal 25-OH-D (ng/mL → 75 nmol/L)
-VitD_active_ss: 40  : Normal 1,25-OH2D (pg/mL)
+// ---- renal calcium handling ---------------------------------------------
+KCAEX    :    0.40: Exchange rate with the rapidly miscible calcium pool (1/h)
+RVCA     :    8.0 : Miscible calcium pool volume relative to ECF
+ARP_TCA  :    0.08: PTH stimulation of distal Ca reabsorption (fractional)
+KMP_TCA  :   80   : PTH for half-maximal Ca reabsorption effect (pg/mL)
+ASCE_TCA :   12.0 : CaSR drive on fractional calcium EXCRETION
+GAM_CA   :    0.55: Exponent of nephron loss on fractional calcium excretion
+KB_CA    :    0.7 : Bone calcium flux per unit (OC-OB) imbalance (mg/h)
 
-// ── Calcium homeostasis ──────────────────────────────────────────
-kabs_Ca     : 0.30  : Fractional intestinal Ca absorption
-kCa_urine   : 0.006 : Renal Ca excretion rate constant
-kCa_bone    : 0.008 : Net bone Ca exchange rate
-Ca_ss       : 9.5   : Normal serum Ca (mg/dL)
-Ca_dial     : 0     : Dialysate Ca contribution (0 = no dialysis)
+// ---- parathyroid ---------------------------------------------------------
+KDEG_PTH :   10.4 : PTH elimination rate (1/h), t1/2 = 4 min
+SET0     :    1.15: CaSR set point for ionised calcium (mmol/L)
+NH_PTH   :    6.0 : Hill coefficient of the Ca-PTH curve
+PTHMIN   :    0.05: Non-suppressible fraction of PTH secretion
+IC50_DPTH:   60   : 1,25D for half-maximal PTH gene suppression (pg/mL)
+KPI_PTH  :    0.50: Direct phosphate stimulation of PTH secretion
+KPROL    :    1.5e-4 : Parathyroid hyperplasia rate (1/h per unit drive)
+KINV     :    1.5e-4 : Parathyroid involution rate (1/h per unit drive)
+PTGMAX   :    5.0 : Maximum parathyroid mass (x normal)
+WPI_PTG  :    0.6 : Weight of phosphate on gland growth
+WD_PTG   :    0.8 : Weight of calcitriol deficit on gland growth
+WCA_PTG  :    1.6 : Weight of CaSR under-activation on gland growth
 
-// ── Bone remodeling ──────────────────────────────────────────────
-kOB_syn     : 0.008 : Osteoblast formation rate
-kOB_deg     : 0.02  : Osteoblast apoptosis (1/day)
-kOC_syn     : 0.006 : Osteoclast formation rate (RANKL-driven)
-kOC_deg     : 0.03  : Osteoclast apoptosis (1/day)
-kRANKL_OPG  : 0.5   : OPG inhibition of RANKL (relative)
-kBMD_form   : 0.0003: BMD formation rate (by OB)
-kBMD_res    : 0.0004: BMD resorption rate (by OC)
-BMD_ss      : 1.0   : Normal BMD (relative)
+// ---- vitamin D -----------------------------------------------------------
+K25DEG   :    0.001925 : 25(OH)D elimination (1/h), t1/2 = 15 d
+D25_SUN  :    1.0 : Cutaneous + dietary vitamin D input (x normal)
+A24_25   :    0.35: Calcitriol induction of 25(OH)D catabolism
+KIU_D25  :    4.62e-4 : 25(OH)D rise per IU/h of cholecalciferol released
+KA_CHOL  :    0.01: Cholecalciferol depot release (1/h)
+K125DEG  :    0.1155 : 1,25D elimination (1/h), t1/2 = 6 h
+EXTRA_1A :    0.20: Extrarenal fraction of 1-alpha-hydroxylase capacity
+PKID_1A  :    0.80: Exponent on GFR for renal 1-alpha-hydroxylase mass
+KM_PTH1A :   40   : PTH for half-maximal CYP27B1 stimulation (pg/mL)
+IC50_F1A : 2000   : FGF23 signal for half-maximal CYP27B1 inhibition
+A24_125  :    0.01: FGF23 induction of CYP24A1
+A24_SELF :    0.40: Calcitriol auto-induction of CYP24A1
 
-// ── Vascular calcification ───────────────────────────────────────
-kVASC_calc  : 0.0001: Vascular Ca-Pi deposition rate
-kMGP_syn    : 0.05  : MGP synthesis rate (carboxylated, protective)
-kFetuin_prot: 0.08  : Fetuin-A protective factor
-VC_threshold: 55    : Ca×Pi product threshold for calcification
+// ---- FGF23 / Klotho ------------------------------------------------------
+K_F23    :    0.693: FGF23 elimination rate at normal GFR (1/h), t1/2 = 1 h
+EMAXF    :   18.0 : Maximum fold rise of FGF23 synthesis on phosphate drive
+KPI_F23  :    0.55: Phosphate excess (x normal - 1) at half-maximal drive
+HPI_F23  :    2.0 : Hill coefficient of the phosphate drive on FGF23
+AFD_F23  :    0.55: Calcitriol stimulation of FGF23 synthesis
+AFP_F23  :    0.05: PTH stimulation of FGF23 synthesis
+CLF_MIN  :    0.30: Residual FGF23 clearance at zero GFR (fraction)
+PCLF     :    1.0 : Exponent on GFR for FGF23 clearance
+K_KL     :    0.03: Soluble Klotho turnover (1/h)
+PKL      :    0.30: Exponent on GFR for Klotho expression
 
-// ── Drug PK parameters ──────────────────────────────────────────
-// Sevelamer (phosphate binder, non-absorbed)
-Sev_Emax    : 0.65  : Max Pi binding by sevelamer (fraction)
-Sev_EC50    : 800   : ED50 dose (mg/day)
-// Cinacalcet (calcimimetic, oral)
-Cin_F       : 0.21  : Bioavailability
-Cin_ka      : 1.2   : Absorption rate (1/hr)
-Cin_V       : 1000  : Volume of distribution (L)
-Cin_CL      : 250   : Clearance (L/hr)
-// Paricalcitol (VDRa, IV for dialysis)
-Par_F       : 1.0   : Bioavailability (IV)
-Par_ka      : 0     : N/A (IV bolus)
-Par_V       : 34    : Volume of distribution (L)
-Par_CL      : 17    : Clearance (L/hr)
-Par_Emax    : 0.90  : Max VDR activation (fraction)
-Par_EC50    : 0.2   : EC50 (ng/mL)
-// Etelcalcetide (IV calcimimetic)
-Etel_ka     : 0     : N/A (IV)
-Etel_V      : 11.5  : Volume of distribution (L)
-Etel_CL     : 0.60  : Clearance (L/hr)
-Etel_Emax   : 0.85  : Max CaSR activation
-Etel_EC50   : 50    : EC50 (ng/mL)
-// Denosumab (RANKL inhibitor, SC)
-Den_F       : 0.62  : Bioavailability
-Den_ka      : 0.006 : Absorption rate (1/hr)
-Den_V       : 2.8   : Volume of distribution (L)
-Den_CL      : 0.008 : Clearance (L/hr)
-Den_Imax    : 0.95  : Max RANKL inhibition
+// ---- bone ----------------------------------------------------------------
+KOCD     :    1.5e-3 : Osteoclast removal rate (1/h)
+KOBD     :    8.0e-4 : Osteoblast removal rate (1/h)
+HPTH_B   :    0.80: Exponent of PTH on RANKL below the normal set point
+RMAX_B   :    3.5 : Maximum fold rise of osteoclastogenesis above normal PTH
+KR_B     :    4.0 : PTH excess (x normal - 1) at half-maximal RANKL drive
+HR_B     :    1.5 : Hill coefficient of the PTH drive on RANKL
+CPL_B    :    0.45: Osteoclast -> osteoblast coupling exponent
+AOBD     :    0.20: Calcitriol support of osteoblast function
+ASC_B    :    0.35: Sclerostin (CKD) inhibition of osteoblasts
+KBR      :    1.2e-6 : Bone matrix resorption per osteoclast unit (1/h)
+AMIN_D   :    0.50: Mineralisation defect per unit calcitriol deficit
+KMIN     :    2.3e-4 : Mineralisation-degree turnover (1/h), t1/2 ~ 4 months
+AMD      :    0.14: Maximum mineralisation gain at zero bone turnover
 
-// ── Dosing flags ─────────────────────────────────────────────────
-DOSE_Sev    : 0     : Sevelamer daily dose (mg/day) — 0 = off
-DOSE_Cin    : 0     : Cinacalcet daily dose (mg/day)
-DOSE_Par    : 0     : Paricalcitol dose per session (mcg)
-DOSE_Etel   : 0     : Etelcalcetide dose per session (mg)
-DOSE_Den    : 0     : Denosumab dose (mg, SC q6mo)
-DOSE_CaCO3  : 0     : Calcium carbonate dose (mg elemental Ca/day)
+// ---- vascular calcification ---------------------------------------------
+VC_THR   :   45   : Ca x Pi product threshold (mg2/dL2)
+KVC      :    1.60e-5 : Calcification propagation rate (1/h)
+PVC      :    1.0 : Exponent on the Ca x Pi drive
+BCA_VC   :    1.60: Weight of absorbed calcium load on calcification
+VC_SEED  :   20   : De-novo calcification seed (Agatston units)
+
+// ---- drugs: dose inputs --------------------------------------------------
+DOSE_SEV :    0   : Sevelamer carbonate (mg/day)
+DOSE_CAB :    0   : Calcium carbonate, elemental Ca (mg/day)
+DOSE_CHOL:    0   : Cholecalciferol (IU/day) -- given into CHOL_D by event
+SEV_EMAX :    0.52: Maximum fraction of dietary Pi bound by sevelamer
+SEV_ED50 : 2900   : Sevelamer dose for half-maximal binding (mg/day)
+CAB_EMAX :    0.46: Maximum fraction of dietary Pi bound by calcium carbonate
+CAB_ED50 :  900   : Calcium-carbonate elemental-Ca dose for half-max binding
+CAB_FABS :    0.12: Fraction of binder calcium absorbed
+
+// ---- drugs: PK -----------------------------------------------------------
+KA_CIN   :    0.35: Cinacalcet absorption (1/h)
+V_CIN    : 6000   : Cinacalcet apparent volume V/F (L)
+CL_CIN   :  170   : Cinacalcet apparent clearance CL/F (L/h)
+V_ETEL   :   50   : Etelcalcetide volume (L)
+CL_ETEL  :    0.15: Etelcalcetide non-dialytic clearance (L/h)
+V_PAR    :    6.0 : Paricalcitol volume (L)
+CL_PAR   :    0.30: Paricalcitol clearance (L/h)
+KA_DEN   :    0.008 : Denosumab absorption from SC depot (1/h)
+F_DEN    :    0.60: Denosumab bioavailability
+V_DEN    :    5.0 : Denosumab volume (L)
+CL_DEN   :    0.006: Denosumab clearance (L/h)
+
+// ---- drugs: PD -----------------------------------------------------------
+EMAX_CIN :    0.38: Max fractional CaSR set-point shift, cinacalcet
+EC50_CIN :   12   : Cinacalcet concentration for half-max effect (ng/mL)
+EMAX_ETE :    0.28: Max fractional CaSR set-point shift, etelcalcetide
+EC50_ETE :   20   : Etelcalcetide concentration for half-max effect (ng/mL)
+PPOT_PTH :    0.25: Paricalcitol potency on PTH vs calcitriol
+PPOT_GUT :    0.08: Paricalcitol potency on gut/bone VDR vs calcitriol
+IMAX_DEN :    0.95: Max RANKL inhibition by denosumab
+IC50_DEN :    0.05: Denosumab concentration for half-max effect (mg/L)
+
+// ---- inter-individual variability (set per subject) ----------------------
+ETA_PTG  :    0   : log-scale IIV on baseline parathyroid mass
+ETA_PI   :    0   : log-scale IIV on intestinal phosphate absorption
+ETA_CL   :    0   : log-scale IIV on calcimimetic clearance
+ETA_SET  :    0   : log-scale IIV on the CaSR set point
+ETA_BONE :    0   : log-scale IIV on osteoclast responsiveness
 
 $CMT @annotated
-Pi          : Serum phosphate (mg/dL)
-FGF23       : Plasma FGF23 (pg/mL)
-Klotho      : Soluble Klotho (rel. units)
-PTH         : Intact PTH (pg/mL)
-VitD25      : 25-OH-Vitamin D (nmol/L)
-VitD_act    : 1,25-(OH)2D — calcitriol (pg/mL)
-Ca          : Serum total calcium (mg/dL)
-OB          : Osteoblast activity (rel. units)
-OC          : Osteoclast activity (rel. units)
-BMD         : Bone mineral density (rel. to normal)
-VC          : Vascular calcification score (AU)
-// Drug PK compartments
-CIN_GUT     : Cinacalcet gut (mg)
-CIN_PLASMA  : Cinacalcet plasma (mg/L)
-PAR_PLASMA  : Paricalcitol plasma (ng/mL)
-ETEL_PLASMA : Etelcalcetide plasma (ng/mL)
-DEN_DEPOT   : Denosumab SC depot (mg)
-DEN_PLASMA  : Denosumab plasma (mg/L)
-
-$MAIN
-// CaSR occupancy: combined cinacalcet + etelcalcetide
-double Ca_ion  = Ca / 2.51;   // total → ionized Ca2+ (mmol/L)
-double cin_eff = CIN_PLASMA;
-double etel_eff = ETEL_PLASMA;
-
-// CaSR activation Hill function
-double CaSR_act = pow(Ca_ion, Hill_PTH) /
-    (pow(EC50_Ca_PTH, Hill_PTH) + pow(Ca_ion, Hill_PTH));
-
-// Calcimimetic boost on CaSR
-double Cin_CaSR = cin_eff / (IC50_CaSR_cin + cin_eff);
-double Etel_CaSR = etel_eff / (Etel_EC50 + etel_eff);
-double CaSR_total = CaSR_act + (1 - CaSR_act) * (Cin_CaSR * 0.7 + Etel_CaSR * Etel_Emax);
-
-// VDR activation: endogenous + paricalcitol
-double VitD_VDR = VitD_act / (VitD_act + IC50_VitD_PTH);
-double Par_VDR  = (PAR_PLASMA * Par_Emax) / (PAR_PLASMA + Par_EC50);
-double VDR_act  = fmin(1.0, VitD_VDR + Par_VDR);
-
-// Sevelamer Pi binding (GI)
-double Sev_bind = (DOSE_Sev * Sev_Emax) / (DOSE_Sev + Sev_EC50);
-
-// CaCO3 extra Ca absorption
-double CaCO3_Ca = DOSE_CaCO3 * 0.40 / 10.0;   // elemental→ mmol→ mg/dL equivalent
-
-// FGF23 stimulation by Pi
-double Pi_stim_FGF23 = 1.0 + Emax_Pi_FGF23 * pow(fmax(Pi - 3.5, 0), 2) /
-    (pow(EC50_Pi_FGF23 - 3.5, 2) + pow(fmax(Pi - 3.5, 0), 2));
-
-// FGF23 stimulation by active VitD
-double VitD_stim_FGF23 = 1.0 + (VitD_act / (EC50_VitD_FGF23 + VitD_act));
-
-// GFR-dependent renal Pi clearance
-double GFR_act = GFR0 * (1.0 - 0.005 * (VC + 0.001));  // vascular damage slowly ↓ GFR
-double kPi_clear = kPi_urine * GFR_act;
-
-// CYP27B1 inhibition by FGF23 and hyperparathyroidism (PTH stimulates)
-double FGF23_inh_CYP27B1 = 1.0 - Imax_FGF23_CYP27B1 * FGF23 /
-    (IC50_FGF23_CYP27B1 + FGF23);
-double PTH_stim_CYP27B1 = 1.0 + 0.5 * PTH / (PTH + 100);
-
-// RANKL/OPG driven osteoclast formation
-double Den_RANKL_inh = (DEN_PLASMA * Den_Imax) / (DEN_PLASMA + 0.03);
-double RANKL_eff = kOC_syn * OB * (1.0 - kRANKL_OPG * VDR_act) *
-    (1.0 - Den_RANKL_inh);
-
-// Ca×Pi product for vascular calcification
-double CaP_prod = Ca * Pi;
+Pi       : Serum phosphate (mg/dL)
+PiC      : Slowly exchangeable phosphate pool (mg/dL equivalent)
+CaC      : Rapidly miscible bone/ECF calcium pool (mg/dL equivalent)
+Ca       : Serum total calcium (mg/dL)
+PTH      : Intact PTH (pg/mL)
+PTG      : Parathyroid gland mass (x normal)
+D25      : 25-hydroxyvitamin D (ng/mL)
+D125     : 1,25-dihydroxyvitamin D - calcitriol (pg/mL)
+F23      : Intact FGF23 (pg/mL)
+KL       : Soluble alpha-Klotho (x normal)
+OC       : Osteoclast population (x normal)
+OB       : Osteoblast population (x normal)
+BMD      : Bone matrix mass (x normal)
+MINZ     : Degree of mineralisation (x normal)
+VC       : Vascular calcification, Agatston-like (AU)
+CHOL_D   : Cholecalciferol depot (IU)
+CIN_D    : Cinacalcet gut depot (mg)
+CIN_C    : Cinacalcet central (mg)
+ETEL_C   : Etelcalcetide central (mg)
+PAR_C    : Paricalcitol central (mcg)
+DEN_D    : Denosumab SC depot (mg)
+DEN_C    : Denosumab central (mg)
 
 $ODE
-// ── [1] Serum Phosphate ──────────────────────────────────────────
-dxdt_Pi = (kabs_Pi * (1.0 - Sev_bind) * Pi_in / 100.0)  // dietary absorption
-        + kPi_bone * BMD                                  // bone release
-        - kPi_clear * Pi                                  // renal excretion
-        - 0.002 * Pi;                                     // other losses
+// ===========================================================================
+//  0. basic conversions
+// ===========================================================================
+double PTG0  = exp(ETA_PTG);
+double fabsPi= FABS_PI*exp(ETA_PI);
+double clcin = CL_CIN*exp(ETA_CL);
+double setpt = SET0*exp(ETA_SET);
+double kocd  = KOCD*exp(ETA_BONE);
 
-// ── [2] FGF23 ────────────────────────────────────────────────────
-dxdt_FGF23 = kFGF23_syn * Pi_stim_FGF23 * VitD_stim_FGF23
-           - kFGF23_deg * FGF23;
+double gfrLh  = GFR *0.06;          // mL/min -> L/h
+double gfrnLh = GFRN*0.06;
+double VdL    = VEC*10.0;           // mg per (mg/dL)
+double gfrrel = fmax(GFR,0.0)/GFRN;
 
-// ── [3] Klotho ───────────────────────────────────────────────────
-dxdt_Klotho = kKlotho_GFR * GFR_act
-            - kKlotho_deg * Klotho;
+// smoothed thrice-weekly dialysis window (sessions start on days 0, 2, 4)
+double tday = SOLVERTIME/24.0;
+double wk   = tday - 7.0*floor(tday/7.0);
+double dur  = HD_DUR/24.0;
+double hdw  = 0.0;
+if(HD > 0.5){
+  hdw = 0.5*(tanh(HDS*(wk-0.0)) - tanh(HDS*(wk-0.0-dur)))
+      + 0.5*(tanh(HDS*(wk-2.0)) - tanh(HDS*(wk-2.0-dur)))
+      + 0.5*(tanh(HDS*(wk-4.0)) - tanh(HDS*(wk-4.0-dur)));
+  hdw = fmin(fmax(hdw,0.0),1.0);
+}
 
-// ── [4] PTH ──────────────────────────────────────────────────────
-dxdt_PTH = kPTH_syn * (1.0 - CaSR_total) * (1.0 - VDR_act * 0.6)
-         + 0.02 * Pi_stim_FGF23   // hyperphosphatemia directly stimulates
-         - kPTH_deg * PTH;
+// ===========================================================================
+//  1. drug concentrations and their pharmacodynamic signals
+// ===========================================================================
+double Ccin  = 1000.0*CIN_C /V_CIN;    // ng/mL
+double Cetel = 1000.0*ETEL_C/V_ETEL;   // ng/mL
+double Cpar  =        PAR_C /V_PAR;    // mcg/L = ng/mL
+double Cden  =        DEN_C /V_DEN;    // mg/L
 
-// ── [5] 25-OH-Vitamin D ──────────────────────────────────────────
-dxdt_VitD25 = k25_syn + VitD_sun
-            - k25_deg * VitD25;
+// calcimimetic set-point shift (additive on the fractional scale, capped)
+double calmim = EMAX_CIN*Ccin/(EC50_CIN+Ccin) + EMAX_ETE*Cetel/(EC50_ETE+Cetel);
+calmim = fmin(calmim, 0.45);
+double SETe = setpt*(1.0 - calmim);
 
-// ── [6] 1,25-(OH)2D (Calcitriol) ────────────────────────────────
-dxdt_VitD_act = k125_syn * VitD25 * FGF23_inh_CYP27B1 * PTH_stim_CYP27B1
-              + PAR_PLASMA * Par_Emax * 0.1   // paricalcitol contribution
-              - k125_deg * VitD_act
-              - 0.05 * VitD_act * VitD_act / (50 + VitD_act);  // CYP24A1 autoinduction
+// VDR activation expressed as calcitriol equivalents (pg/mL)
+double Dpth = D125 + 1000.0*PPOT_PTH*Cpar;   // parathyroid / FGF23 / bone
+double Dgut = D125 + 1000.0*PPOT_GUT*Cpar;   // intestine (selectivity)
 
-// ── [7] Serum Calcium ─────────────────────────────────────────────
-dxdt_Ca = (kabs_Ca * (1.0 + 0.5 * VDR_act) * Ca_in / 200.0)   // intestinal
-         + CaCO3_Ca                                              // supplement
-         + Ca_dial                                               // dialysate
-         + 0.003 * PTH * BMD                                     // PTH→bone resorption
-         - kCa_urine * GFR_act * Ca                              // renal excretion
-         - kCa_bone * (OB - OC * 0.7);                          // bone formation
+// phosphate binders
+double sevb = SEV_EMAX*DOSE_SEV/(DOSE_SEV + SEV_ED50);
+double cabb = CAB_EMAX*DOSE_CAB/(DOSE_CAB + CAB_ED50);
+double bind = fmin(sevb + cabb, 0.85);
 
-// ── [8] Osteoblast ───────────────────────────────────────────────
-dxdt_OB = kOB_syn * (1.0 + 0.4 * VDR_act) * (1.0 - 0.3 * Sclerostin_eff)
-        - kOB_deg * OB;
-// Sclerostin inhibition (elevated in CKD): approximated
-double Sclerostin_eff = fmin(1.0, 0.3 + 0.5 * (1.0 - GFR_act / 90.0));
+// denosumab
+double denI = IMAX_DEN*Cden/(Cden + IC50_DEN);
 
-// ── [9] Osteoclast ───────────────────────────────────────────────
-dxdt_OC = RANKL_eff * (1.0 + 0.6 * PTH / (PTH + 150))
-        - kOC_deg * OC;
+// ===========================================================================
+//  2. phosphate mass balance (mg/h)
+// ===========================================================================
+double Fsig  = F23*KL;                 // FGF23 needs Klotho to signal
+double FsigN = F23_N*1.0;
 
-// ── [10] BMD ─────────────────────────────────────────────────────
-dxdt_BMD = kBMD_form * OB - kBMD_res * OC - 0.0001 * (PTH / 65 - 1) * BMD;
+double fF    = 1.0 - IMF_TRP*Fsig /(Fsig +EC50F_TRP);
+double fFn   = 1.0 - IMF_TRP*FsigN/(FsigN+EC50F_TRP);
+double fP    = 1.0 - IMP_TRP*PTH  /(PTH  +EC50P_TRP);
+double fPn   = 1.0 - IMP_TRP*PTH_N/(PTH_N+EC50P_TRP);
 
-// ── [11] Vascular Calcification ──────────────────────────────────
-double VC_drive = fmax(0, CaP_prod - VC_threshold);
-dxdt_VC = kVASC_calc * VC_drive * (1.0 - kMGP_syn) * (1.0 - kFetuin_prot * 0.5)
-        + 0.00002 * Pi * (Pi - 3.5)   // direct VSMC osteogenic switch
-        - 0.0002 * VC;                 // regression (slow)
+double absPiN = FABS_PI*PI_IN_N/24.0;                   // mg/h, normal subject
+double filtN  = gfrnLh*PI_N*10.0;                       // mg/h, normal subject
+double TRPn   = 1.0 - absPiN/filtN;                     // = 0.857
+double TRP    = TRPn*(fF/fFn)*(fP/fPn);
+TRP = fmin(fmax(TRP, 0.0), 0.995);
 
-// ── Drug PK ODEs ────────────────────────────────────────────────
-// [12] Cinacalcet GI absorption
-dxdt_CIN_GUT    = -Cin_ka * CIN_GUT;
-// [13] Cinacalcet plasma
-dxdt_CIN_PLASMA = Cin_ka * CIN_GUT * Cin_F / Cin_V - Cin_CL / Cin_V * CIN_PLASMA;
-// [14] Paricalcitol plasma (IV bolus — handled via event)
-dxdt_PAR_PLASMA = -Par_CL / Par_V * PAR_PLASMA;
-// [15] Etelcalcetide plasma (IV bolus)
-dxdt_ETEL_PLASMA = -Etel_CL / Etel_V * ETEL_PLASMA;
-// [16] Denosumab SC depot
-dxdt_DEN_DEPOT  = -Den_ka * DEN_DEPOT;
-// [17] Denosumab plasma
-dxdt_DEN_PLASMA = Den_ka * DEN_DEPOT * Den_F / Den_V - Den_CL / Den_V * DEN_PLASMA;
+double fCalPi = fmin(fmax(1.0 + APID*(Dgut/D125_N - 1.0), 0.30), 2.00);
+double absPi  = fabsPi*fCalPi*(1.0-bind)*PI_IN/24.0;
+double urPi   = gfrLh*Pi*10.0*(1.0-TRP);
+double hdPi   = hdw*KD_PI*Pi*10.0;
+double bonePi = KB_PI*(OC - OB);
+
+dxdt_Pi  = (absPi + bonePi - urPi - hdPi)/VdL - KPIEX*(Pi - PiC);
+dxdt_PiC = KPIEX*(Pi - PiC)/RVC;
+
+// ===========================================================================
+//  3. calcium mass balance (mg/h)
+// ===========================================================================
+double Caion = CAION_K*Ca;
+double CaionN= CAION_K*CA_N;
+
+double hP   = 1.0 + ARP_TCA*PTH  /(PTH  +KMP_TCA);
+double hPn  = 1.0 + ARP_TCA*PTH_N/(PTH_N+KMP_TCA);
+double casr = (Caion/SETe)/(CaionN/SET0);          // 1.0 in the normal subject
+
+double fCalCa = fmin(fmax(1.0 + ACAD*(Dgut/D125_N - 1.0), 0.20), 2.50);
+// Fractional calcium excretion. FE_Ca is written directly (rather than as
+// 1 - reabsorbed fraction) because reabsorption is ~97 % and a multiplicative
+// term on reabsorption saturates against 1.0 and abolishes excretion.
+// FE rises as nephron mass falls (per-nephron adaptation), falls with PTH and
+// rises when the CaSR is over-activated by calcium or by a calcimimetic.
+double absCaN = FABS_CA*CA_IN_N/24.0;
+double filtCaN= gfrnLh*FUF_CA*CA_N*10.0;
+double FEn    = absCaN/filtCaN;                       // 0.027 in health
+double adCa   = pow(fmax(GFRN/fmax(GFR,0.5), 1.0), GAM_CA);
+double FECa   = FEn*adCa*(hPn/hP)*(1.0 + ASCE_TCA*(casr - 1.0));
+FECa = fmin(fmax(FECa, 0.1*FEn), 0.70);
+
+double absCa  = FABS_CA*fCalCa*CA_IN/24.0 + CAB_FABS*fCalCa*DOSE_CAB/24.0;
+double urCa   = gfrLh*FUF_CA*Ca*10.0*FECa;
+double hdCa   = hdw*KD_CA*(CA_DIAL*4.008 - FUF_CA*Ca)*10.0;   // + = gain
+double boneCa = KB_CA*(OC - OB);
+
+dxdt_Ca  = (absCa + boneCa - urCa + hdCa)/VdL - KCAEX*(Ca - CaC);
+dxdt_CaC = KCAEX*(Ca - CaC)/RVCA;
+
+// ===========================================================================
+//  4. parathyroid hormone and gland mass
+// ===========================================================================
+double gCa  = PTHMIN + (1.0-PTHMIN)/(1.0 + pow(Caion/SETe, NH_PTH));
+double gCan = PTHMIN + (1.0-PTHMIN)/(1.0 + pow(CaionN/SET0, NH_PTH));
+double gD   = 1.0/(1.0 + Dpth  /IC50_DPTH);
+double gDn  = 1.0/(1.0 + D125_N/IC50_DPTH);
+double gPi  = fmax(0.20, 1.0 + KPI_PTH*(Pi/PI_N - 1.0));
+
+double Smax = PTH_N*KDEG_PTH/(gCan*gDn*PTG0);
+dxdt_PTH = PTG*Smax*gCa*gD*gPi - KDEG_PTH*PTH;
+
+double drive = WPI_PTG*(Pi/PI_N - 1.0)
+             + WD_PTG *(1.0 - Dpth/D125_N)
+             + WCA_PTG*(1.0 - casr);
+dxdt_PTG = KPROL*PTG*(1.0 - PTG/PTGMAX)*fmax(drive,0.0)
+         - KINV *(PTG - PTG0)*fmax(-drive,0.0);
+
+// ===========================================================================
+//  5. vitamin D axis
+// ===========================================================================
+double in25 = K25DEG*D25_N*D25_SUN + KIU_D25*KA_CHOL*CHOL_D;
+double ca24 = fmax(0.20, 1.0 + A24_25*(Dpth/D125_N - 1.0));
+dxdt_D25 = in25 - K25DEG*D25*ca24;
+
+double kid  = EXTRA_1A + (1.0-EXTRA_1A)*pow(gfrrel, PKID_1A);
+double sP   = PTH  /(PTH  +KM_PTH1A);
+double sPn  = PTH_N/(PTH_N+KM_PTH1A);
+double iF   = 1.0/(1.0 + Fsig /IC50_F1A);
+double iFn  = 1.0/(1.0 + FsigN/IC50_F1A);
+double K1A  = K125DEG*D125_N/D25_N;
+double prod125 = K1A*D25*kid*(sP/sPn)*(iF/iFn);
+double deg125m = fmax(0.20, 1.0 + A24_125*(Fsig/FsigN - 1.0)
+                                + A24_SELF*(D125/D125_N - 1.0));
+dxdt_D125 = prod125 - K125DEG*D125*deg125m;
+
+// ===========================================================================
+//  6. FGF23 and Klotho
+// ===========================================================================
+double xPi = fmax(Pi/PI_N - 1.0, 0.0);
+double pPi = 1.0 + EMAXF*pow(xPi,HPI_F23)/(pow(KPI_F23,HPI_F23)+pow(xPi,HPI_F23));
+double pD  = fmax(0.20, 1.0 + AFD_F23*(Dpth/D125_N - 1.0));
+double pP  = fmax(0.20, 1.0 + AFP_F23*(PTH /PTH_N  - 1.0));
+double clF = K_F23*(CLF_MIN + (1.0-CLF_MIN)*pow(gfrrel, PCLF));
+dxdt_F23 = K_F23*F23_N*pPi*pD*pP - clF*F23;
+
+dxdt_KL = K_KL*pow(gfrrel, PKL) - K_KL*KL;
+
+// ===========================================================================
+//  7. bone remodelling
+// ===========================================================================
+double rPTH  = fmax(PTH,0.0)/PTH_N;
+double rankl = (rPTH < 1.0)
+             ? pow(rPTH, HPTH_B)
+             : 1.0 + RMAX_B*pow(rPTH-1.0,HR_B)/(pow(KR_B,HR_B)+pow(rPTH-1.0,HR_B));
+rankl = rankl*(1.0 - denI);
+double scler = 1.0 + ASC_B*(1.0 - pow(gfrrel, 0.5));
+double fvdr  = fmax(0.20, 1.0 + AOBD*(Dpth/D125_N - 1.0));
+
+dxdt_OC = kocd*rankl - kocd*OC;
+dxdt_OB = KOBD*pow(fmax(OC,1e-6), CPL_B)*fvdr/scler - KOBD*OB;
+
+double minq = 1.0/(1.0 + AMIN_D*fmax(0.0, 1.0 - Dpth/D125_N));
+dxdt_BMD = KBR*(OB*minq - OC*BMD);
+
+double mtar = 1.0 + AMD*fmax(0.0, 1.0 - OC);
+dxdt_MINZ = KMIN*(mtar - MINZ);
+
+// ===========================================================================
+//  8. vascular calcification (irreversible)
+// ===========================================================================
+double caxp  = Ca*Pi;
+double prom  = fmin(fmax(0.0, caxp - VC_THR)/VC_THR, 2.0);
+double caload= CAB_FABS*DOSE_CAB/200.0;
+dxdt_VC = (VC + VC_SEED)*KVC*(pow(prom, PVC) + BCA_VC*caload);
+
+// ===========================================================================
+//  9. drug pharmacokinetics
+// ===========================================================================
+dxdt_CHOL_D = -KA_CHOL*CHOL_D;
+dxdt_CIN_D  = -KA_CIN*CIN_D;
+dxdt_CIN_C  =  KA_CIN*CIN_D - clcin/V_CIN*CIN_C;
+dxdt_ETEL_C = -(CL_ETEL + hdw*KD_ETEL)/V_ETEL*ETEL_C;
+dxdt_PAR_C  = -CL_PAR/V_PAR*PAR_C;
+dxdt_DEN_D  = -KA_DEN*DEN_D;
+dxdt_DEN_C  =  KA_DEN*DEN_D*F_DEN - CL_DEN/V_DEN*DEN_C;
 
 $TABLE
-double iPTH     = PTH;
-double sPi      = Pi;
-double sCa      = Ca;
-double s25D     = VitD25;
-double s125D    = VitD_act;
-double sFGF23   = FGF23;
-double sKlotho  = Klotho;
-double sBMD     = BMD;
-double sVC      = VC;
-double CaP      = Ca * Pi;
-double OB_act   = OB;
-double OC_act   = OC;
-double sGFR     = GFR_act;
+// ---- laboratory read-outs -------------------------------------------------
+double iPTH   = PTH;
+double sPi    = Pi;
+double sCa    = Ca;
+double sCaCor = Ca + 0.8*(4.0 - ALB);
+double sCaion = CAION_K*Ca;
+double CaxP   = Ca*Pi;
+double s25D   = D25;
+double s125D  = D125;
+double sFGF23 = F23;
+double sKL    = KL;
+double PTGm   = PTG;
 
-$CAPTURE iPTH sPi sCa s25D s125D sFGF23 sKlotho sBMD sVC CaP OB_act OC_act sGFR
+// bone turnover markers, scaled to the normal subject
+double BSAP   = 20.0*OB;      // U/L
+double CTX    = 0.30*OC;      // ng/mL
+double BMDobs = BMD*MINZ;     // measured areal BMD (x normal)
+double Tscore = (BMDobs - 1.0)/0.12;
+double VCsc   = VC;
+
+// ---- drug concentrations --------------------------------------------------
+double C_CIN  = 1000.0*CIN_C /V_CIN;
+double C_ETEL = 1000.0*ETEL_C/V_ETEL;
+double C_PAR  =        PAR_C /V_PAR;
+double C_DEN  =        DEN_C /V_DEN;
+
+// ---- KDIGO 2017 target attainment (dialysis population) -------------------
+double OK_PTH = (iPTH >= 2.0*65.0 && iPTH <= 9.0*65.0) ? 1.0 : 0.0;
+double OK_PI  = (sPi  <= 5.5) ? 1.0 : 0.0;
+double OK_CA  = (sCaCor >= 8.4 && sCaCor <= 10.2) ? 1.0 : 0.0;
+double OK_25D = (s25D >= 20.0) ? 1.0 : 0.0;
+
+// ---- relative hazards (DOPPS-style associations, illustrative) ------------
+double RH_PTH = 1.0 + 0.00035*fmax(0.0, iPTH-600.0) + 0.0020*fmax(0.0, 150.0-iPTH);
+double RH_PI  = 1.0 + 0.18*fmax(0.0, sPi-5.5) + 0.10*fmax(0.0, 3.5-sPi);
+double RH_CA  = 1.0 + 0.25*fmax(0.0, sCaCor-10.2);
+double RH_VC  = 1.0 + 0.0012*VC;
+double RH_CV  = RH_PTH*RH_PI*RH_CA*RH_VC;
+double RH_FX  = pow(fmax(BMDobs,0.3), -1.8)
+              * (1.0 + 0.25*fmax(0.0, 0.35-CTX/0.30) + 0.15*fmax(0.0, CTX/0.30-2.5));
+
+$CAPTURE iPTH sPi sCa sCaCor sCaion CaxP s25D s125D sFGF23 sKL PTGm
+BSAP CTX BMDobs Tscore VCsc C_CIN C_ETEL C_PAR C_DEN
+OK_PTH OK_PI OK_CA OK_25D RH_PTH RH_PI RH_CA RH_VC RH_CV RH_FX
 '
 
-## ─── Compile ──────────────────────────────────────────────────────────────────
-mod <- mcode("ckdmbd_qsp", code)
+## ============================================================================
+##  BUILD
+## ============================================================================
+ckdmbd_build <- function(quiet = TRUE) mcode("ckdmbd_v2", ckdmbd_code, quiet = quiet)
 
-## ─── Initial Conditions (CKD G4-G5, pre-dialysis) ────────────────────────────
-init_ckd <- init(mod,
-  Pi          = 6.2,    # hyperphosphatemia
-  FGF23       = 800,    # markedly elevated FGF23
-  Klotho      = 0.35,   # severely reduced Klotho
-  PTH         = 420,    # secondary hyperparathyroidism
-  VitD25      = 18,     # 25-OH-D insufficient
-  VitD_act    = 15,     # calcitriol deficiency
-  Ca          = 8.8,    # low-normal Ca
-  OB          = 0.7,    # reduced osteoblast activity
-  OC          = 1.4,    # increased osteoclast activity
-  BMD         = 0.82,   # osteopenia
-  VC          = 25,     # moderate vascular calcification
-  CIN_GUT     = 0,
-  CIN_PLASMA  = 0,
-  PAR_PLASMA  = 0,
-  ETEL_PLASMA = 0,
-  DEN_DEPOT   = 0,
-  DEN_PLASMA  = 0
+if (!exists("mod", inherits = FALSE)) mod <- ckdmbd_build()
+
+## ----------------------------------------------------------------------------
+##  Normal (healthy) steady state.
+##  This is an EXACT fixed point by construction: see the design note above.
+## ----------------------------------------------------------------------------
+NORMAL_INIT <- c(
+  Pi = 3.5, PiC = 3.5, Ca = 9.5, CaC = 9.5, PTH = 40, PTG = 1,
+  D25 = 30, D125 = 45, F23 = 45, KL = 1,
+  OC = 1, OB = 1, BMD = 1, MINZ = 1, VC = 0,
+  CHOL_D = 0, CIN_D = 0, CIN_C = 0, ETEL_C = 0, PAR_C = 0, DEN_D = 0, DEN_C = 0
 )
 
-## ─── Simulation Time (2 years, 730 days) ─────────────────────────────────────
-tgrid <- tgrid(0, 730, 1)
+## The baseline dialysis patient used by every scenario. Nothing about the
+## CKD-MBD phenotype is typed in: a normal subject is given a residual GFR of
+## 2 mL/min/1.73m2 and thrice-weekly haemodialysis, reduced sun/dietary vitamin
+## D, and a background of sevelamer 2400 mg/day, and the model is run for six
+## years. Phosphate retention, secondary hyperparathyroidism, parathyroid
+## hyperplasia, calcitriol deficiency, the 40-fold FGF23 rise, high-turnover
+## bone disease and progressive calcification all emerge from that.
+CKD5D_COVS <- list(GFR = 2, HD = 1, PI_IN = 1000, D25_SUN = 0.5,
+                   DOSE_SEV = 2400)
+CKD4_COVS  <- list(GFR = 20, HD = 0, PI_IN = 1200, D25_SUN = 0.6)
 
-## ─── Helper: Dosing Events ────────────────────────────────────────────────────
-mk_cin_events <- function(dose_mg, days = seq(0, 729, 1)) {
-  # Cinacalcet 30–90 mg once daily → gut bolus
-  ev(cmt = "CIN_GUT", amt = dose_mg, ii = 24/24, addl = length(days) - 1, time = 0)
-}
-mk_par_events <- function(dose_mcg, freq_days = 2) {
-  # Paricalcitol 2–4 mcg IV 3x/wk during HD
-  ev(cmt = "PAR_PLASMA", amt = dose_mcg, ii = freq_days * 24, addl = floor(730 / freq_days), time = 0)
-}
-mk_etel_events <- function(dose_mg, freq_days = 2) {
-  ev(cmt = "ETEL_PLASMA", amt = dose_mg * 1000, ii = freq_days * 24, addl = floor(730 / freq_days), time = 0)
-}
-mk_den_events <- function(dose_mg = 60, interval_days = 180) {
-  # Denosumab 60 mg SC every 6 months
-  ev(cmt = "DEN_DEPOT", amt = dose_mg, ii = interval_days * 24, addl = 3, time = 0)
-}
-
-## ─── 7 Treatment Scenarios ────────────────────────────────────────────────────
-
-## Scenario 1: Untreated CKD G5 (natural progression)
-sim_s1 <- mod %>%
-  init(init_ckd) %>%
-  param(DOSE_Sev = 0, DOSE_Cin = 0, DOSE_Par = 0) %>%
-  mrgsim(tgrid = tgrid) %>%
-  as_tibble() %>%
-  mutate(Scenario = "S1: Untreated CKD G5")
-
-## Scenario 2: Sevelamer 2400 mg/day (phosphate binder monotherapy)
-sim_s2 <- mod %>%
-  init(init_ckd) %>%
-  param(DOSE_Sev = 2400) %>%
-  mrgsim(tgrid = tgrid) %>%
-  as_tibble() %>%
-  mutate(Scenario = "S2: Sevelamer 2400 mg/d")
-
-## Scenario 3: Cinacalcet 60 mg/day (calcimimetic)
-e3 <- mk_cin_events(60)
-sim_s3 <- mod %>%
-  init(init_ckd) %>%
-  mrgsim(events = e3, tgrid = tgrid) %>%
-  as_tibble() %>%
-  mutate(Scenario = "S3: Cinacalcet 60 mg/d")
-
-## Scenario 4: Paricalcitol 4 mcg 3x/wk IV (VDR agonist)
-e4 <- mk_par_events(4, freq_days = 2)
-sim_s4 <- mod %>%
-  init(init_ckd) %>%
-  mrgsim(events = e4, tgrid = tgrid) %>%
-  as_tibble() %>%
-  mutate(Scenario = "S4: Paricalcitol 4 mcg 3x/wk")
-
-## Scenario 5: Sevelamer + Cinacalcet (combination)
-e5 <- mk_cin_events(60)
-sim_s5 <- mod %>%
-  init(init_ckd) %>%
-  param(DOSE_Sev = 2400) %>%
-  mrgsim(events = e5, tgrid = tgrid) %>%
-  as_tibble() %>%
-  mutate(Scenario = "S5: Sevelamer + Cinacalcet")
-
-## Scenario 6: Etelcalcetide 5 mg IV 3x/wk (next-gen calcimimetic)
-e6 <- mk_etel_events(5, freq_days = 2)
-sim_s6 <- mod %>%
-  init(init_ckd) %>%
-  mrgsim(events = e6, tgrid = tgrid) %>%
-  as_tibble() %>%
-  mutate(Scenario = "S6: Etelcalcetide 5 mg 3x/wk")
-
-## Scenario 7: Triple therapy — Sevelamer + Etelcalcetide + Denosumab
-e7_etel <- mk_etel_events(5, freq_days = 2)
-e7_den  <- mk_den_events(60, interval_days = 180)
-e7 <- ev_seq(e7_etel, e7_den)   # stack events
-sim_s7 <- mod %>%
-  init(init_ckd) %>%
-  param(DOSE_Sev = 2400) %>%
-  mrgsim(events = e7, tgrid = tgrid) %>%
-  as_tibble() %>%
-  mutate(Scenario = "S7: Sevelamer + Etelcalcetide + Denosumab")
-
-## ─── Combine Results ──────────────────────────────────────────────────────────
-all_sims <- bind_rows(sim_s1, sim_s2, sim_s3, sim_s4, sim_s5, sim_s6, sim_s7)
-
-## ─── Plotting ─────────────────────────────────────────────────────────────────
-plot_var <- function(data, var, ylab, target_lo = NULL, target_hi = NULL) {
-  p <- ggplot(data, aes(x = time, y = .data[[var]], color = Scenario)) +
-    geom_line(linewidth = 0.8) +
-    labs(x = "Day", y = ylab, title = ylab) +
-    theme_bw(base_size = 11) +
-    theme(legend.position = "bottom", legend.text = element_text(size = 8))
-  if (!is.null(target_lo)) p <- p + geom_hline(yintercept = target_lo, linetype = 2, color = "green4")
-  if (!is.null(target_hi)) p <- p + geom_hline(yintercept = target_hi, linetype = 2, color = "red3")
-  p
+#' Pre-dialysis samples.
+#'
+#' Clinical laboratories draw CKD-MBD chemistry immediately before the first
+#' dialysis session of the week, i.e. after the long two-day interval. Sampling
+#' the simulation anywhere else gives a systematically different phosphate.
+#' @param o a simulation data frame with a `time` column in hours
+#' @param last keep only the final pre-dialysis sample
+ckdmbd_predialysis <- function(o, last = FALSE) {
+  wk <- (o$time/24) %% 7
+  sel <- o[abs(wk - 6.9) < 0.1, , drop = FALSE]
+  if (nrow(sel) == 0) sel <- o[nrow(o), , drop = FALSE]
+  if (last) sel[nrow(sel), , drop = FALSE] else sel
 }
 
-p_pth  <- plot_var(all_sims, "iPTH",   "iPTH (pg/mL)",       target_lo = 150, target_hi = 600)
-p_pi   <- plot_var(all_sims, "sPi",    "Serum Pi (mg/dL)",   target_hi = 5.5)
-p_ca   <- plot_var(all_sims, "sCa",    "Serum Ca (mg/dL)",   target_lo = 8.4, target_hi = 10.2)
-p_fgf  <- plot_var(all_sims, "sFGF23", "FGF23 (pg/mL)")
-p_vitd <- plot_var(all_sims, "s25D",   "25-OH-D (nmol/L)",   target_lo = 50)
-p_bmd  <- plot_var(all_sims, "sBMD",   "BMD (rel. to normal)")
-p_vc   <- plot_var(all_sims, "sVC",    "Vascular Calcification Score")
-p_cap  <- plot_var(all_sims, "CaP",    "Ca×Pi Product",       target_hi = 55)
+#' Create a patient phenotype by running a normal subject forward under a set
+#' of covariates. Returns the full state vector.
+ckdmbd_runin <- function(model = mod, covs = CKD5D_COVS, years = 6, vc0 = 120,
+                         etas = NULL, delta = 4) {
+  m <- update(model, init = as.list(NORMAL_INIT))
+  m <- do.call(param, c(list(m), covs))
+  if (!is.null(etas)) m <- do.call(param, c(list(m), as.list(etas)))
+  init0 <- list(VC = vc0)
+  if (!is.null(etas) && "ETA_PTG" %in% names(etas))
+    init0$PTG <- exp(as.numeric(etas[["ETA_PTG"]]))
+  m <- update(m, init = init0)
+  out <- mrgsim_df(m, end = years*8760, delta = delta, atol = 1e-8,
+                   rtol = 1e-8, maxsteps = 500000, hmax = 1)
+  last <- out[nrow(out), ]
+  st <- NORMAL_INIT
+  for (n in names(st)) if (n %in% names(last)) st[n] <- last[[n]]
+  st
+}
 
-## ─── Summary Table at Day 180 and Day 365 ────────────────────────────────────
-summary_tbl <- all_sims %>%
-  filter(time %in% c(0, 90, 180, 365, 730)) %>%
-  select(Scenario, time, iPTH, sPi, sCa, s25D, sFGF23, sBMD, sVC) %>%
-  arrange(Scenario, time)
+#' Build a dosing regimen.
+#'
+#' Cinacalcet and cholecalciferol are oral once daily. Paricalcitol and
+#' etelcalcetide are IV boluses given after each dialysis session, i.e. every
+#' 48 h on the model clock starting 4 h into the first session. Denosumab is
+#' 60 mg subcutaneously every six months.
+ckdmbd_events <- function(days, cin = 0, etel = 0, par = 0, den = 0, chol = 0) {
+  e <- NULL
+  add <- function(e, new) {
+    new <- as.data.frame(new)
+    if (is.null(e)) new else dplyr::bind_rows(e, new)
+  }
+  if (cin  > 0) e <- add(e, ev(cmt = "CIN_D",  amt = cin,  ii = 24,
+                               addl = days - 1, time = 0))
+  if (chol > 0) e <- add(e, ev(cmt = "CHOL_D", amt = chol, ii = 24,
+                               addl = days - 1, time = 0))
+  if (etel > 0) e <- add(e, ev(cmt = "ETEL_C", amt = etel, ii = 48,
+                               addl = floor(days/2) - 1, time = 4))
+  if (par  > 0) e <- add(e, ev(cmt = "PAR_C",  amt = par,  ii = 48,
+                               addl = floor(days/2) - 1, time = 4))
+  if (den  > 0) e <- add(e, ev(cmt = "DEN_D",  amt = den,  ii = 180*24,
+                               addl = max(0, ceiling(days/180) - 1), time = 0))
+  if (is.null(e)) return(NULL)
+  as.ev(e[order(e$time), , drop = FALSE])
+}
 
-print(summary_tbl, n = 50)
+#' Pre-dialysis laboratory panel for a state, i.e. what the clinic would
+#' measure on this patient today. One week is simulated so that the sample is
+#' taken at the usual point in the dialysis week.
+ckdmbd_labs <- function(state, covs = CKD5D_COVS, model = mod) {
+  o <- ckdmbd_run(state, days = 7, delta = 2, model = model, covs = covs)
+  ckdmbd_predialysis(o, last = TRUE)
+}
 
-## ─── Target Attainment (KDIGO 2017 Targets) ──────────────────────────────────
-kdigo_check <- all_sims %>%
-  filter(time == 365) %>%
-  mutate(
-    PTH_ok  = iPTH >= 150 & iPTH <= 600,
-    Pi_ok   = sPi <= 5.5,
-    Ca_ok   = sCa >= 8.4 & sCa <= 10.2,
-    CaP_ok  = (sCa * sPi) < 55,
-    VitD_ok = s25D >= 50
-  ) %>%
-  select(Scenario, iPTH, sPi, sCa, PTH_ok, Pi_ok, Ca_ok, CaP_ok, VitD_ok)
+#' Run one scenario from a given starting state.
+ckdmbd_run <- function(state, days = 365, delta = 4, model = mod,
+                       cin = 0, etel = 0, par = 0, den = 0, chol = 0,
+                       covs = CKD5D_COVS, ...) {
+  m <- update(model, init = as.list(state))
+  m <- do.call(param, c(list(m), covs))
+  extra <- list(...)
+  if (length(extra)) m <- do.call(param, c(list(m), extra))
+  e <- ckdmbd_events(days, cin = cin, etel = etel, par = par, den = den,
+                     chol = chol)
+  args <- list(m, end = days*24, delta = delta, atol = 1e-8, rtol = 1e-8,
+               maxsteps = 500000, hmax = 1)
+  if (!is.null(e)) args$events <- e
+  do.call(mrgsim_df, args)
+}
 
-print("=== KDIGO Target Attainment at Day 365 ===")
-print(kdigo_check)
+## ============================================================================
+##  SCENARIO LIBRARY (10 scenarios)
+## ============================================================================
+CKDMBD_SCENARIOS <- list(
+  "S1  Healthy control (GFR 90)" = list(
+    covs = list(GFR = 90, HD = 0, PI_IN = 1000, D25_SUN = 1, DOSE_SEV = 0),
+    base = "normal"),
+  "S2  CKD G5D, binders stopped" = list(
+    covs = modifyList(CKD5D_COVS, list(DOSE_SEV = 0))),
+  "S3  Sevelamer 4800 mg/d" = list(
+    covs = modifyList(CKD5D_COVS, list(DOSE_SEV = 4800))),
+  "S4  Calcium carbonate 1200 mg Ca/d" = list(
+    covs = modifyList(CKD5D_COVS, list(DOSE_SEV = 0, DOSE_CAB = 1200))),
+  "S5  Sevelamer + cinacalcet 90 mg/d" = list(
+    covs = modifyList(CKD5D_COVS, list(DOSE_SEV = 4800)), cin = 90),
+  "S6  Sevelamer + etelcalcetide 5 mg 3x/wk" = list(
+    covs = modifyList(CKD5D_COVS, list(DOSE_SEV = 4800)), etel = 5),
+  "S7  Sevelamer + paricalcitol 4 mcg 3x/wk" = list(
+    covs = modifyList(CKD5D_COVS, list(DOSE_SEV = 4800)), par = 4),
+  "S8  Sevelamer + etelcalcetide + cholecalciferol" = list(
+    covs = modifyList(CKD5D_COVS, list(DOSE_SEV = 4800)), etel = 5,
+    chol = 2000),
+  "S9  S8 + denosumab 60 mg SC q6mo" = list(
+    covs = modifyList(CKD5D_COVS, list(DOSE_SEV = 4800)), etel = 5,
+    chol = 2000, den = 60),
+  "S10 CKD G4 non-dialysis, untreated" = list(
+    covs = CKD4_COVS, base = "g4")
+)
+
+ckdmbd_scenarios <- function(days = 365, verbose = TRUE, which = NULL) {
+  if (verbose) message("run-in: building the CKD G5D phenotype from GFR alone ...")
+  st_ckd <- ckdmbd_runin(covs = CKD5D_COVS, years = 6, vc0 = 120)
+  st_g4  <- ckdmbd_runin(covs = CKD4_COVS,  years = 6, vc0 = 40)
+  bases  <- list(normal = NORMAL_INIT, ckd = st_ckd, g4 = st_g4)
+
+  nms <- if (is.null(which)) names(CKDMBD_SCENARIOS) else which
+  out <- lapply(nms, function(nm) {
+    s <- CKDMBD_SCENARIOS[[nm]]
+    if (verbose) message("  scenario: ", nm)
+    state <- bases[[ if (is.null(s$base)) "ckd" else s$base ]]
+    df <- ckdmbd_run(state, days = days, covs = s$covs,
+                     cin  = if (is.null(s$cin))  0 else s$cin,
+                     etel = if (is.null(s$etel)) 0 else s$etel,
+                     par  = if (is.null(s$par))  0 else s$par,
+                     den  = if (is.null(s$den))  0 else s$den,
+                     chol = if (is.null(s$chol)) 0 else s$chol)
+    df$Scenario <- nm
+    df
+  })
+  structure(bind_rows(out), baseline = st_ckd, baseline_g4 = st_g4)
+}
+
+## ============================================================================
+##  VIRTUAL POPULATION
+##  IIV on parathyroid mass, intestinal phosphate absorption, calcimimetic
+##  clearance, the CaSR set point and osteoclast responsiveness.
+## ============================================================================
+ckdmbd_vpop <- function(n = 120, seed = 20261215) {
+  set.seed(seed)
+  data.frame(
+    ID       = seq_len(n),
+    ETA_PTG  = rnorm(n, 0, 0.45),
+    ETA_PI   = rnorm(n, 0, 0.12),
+    ETA_CL   = rnorm(n, 0, 0.30),
+    ETA_SET  = rnorm(n, 0, 0.035),
+    ETA_BONE = rnorm(n, 0, 0.25)
+  )
+}
+
+## ============================================================================
+##  STANDALONE EXECUTION
+## ============================================================================
+if (sys.nframe() == 0L) {
+
+  sims <- ckdmbd_scenarios(days = 365)
+  b_ckd <- ckdmbd_labs(attr(sims, "baseline"), CKD5D_COVS)
+  b_g4  <- ckdmbd_labs(attr(sims, "baseline_g4"), CKD4_COVS)
+  b_hl  <- ckdmbd_labs(NORMAL_INIT,
+                       list(GFR = 90, HD = 0, PI_IN = 1000, D25_SUN = 1,
+                            DOSE_SEV = 0))
+  cat("\n=========== baseline pre-dialysis labs of the three phenotypes =========\n")
+  bb <- rbind(healthy = b_hl, `CKD G4` = b_g4, `CKD G5D` = b_ckd)
+  print(round(bb[, c("iPTH","sPi","sCaCor","s125D","s25D","sFGF23","sKL",
+                     "BSAP","CTX","BMDobs","VCsc")], 2))
+
+  cat("\n=========== CKD-MBD v2 - pre-dialysis values, day 0 and 1 year ==========\n")
+  summ <- sims %>%
+    group_by(Scenario) %>%
+    group_modify(function(d, k) {
+      p <- ckdmbd_predialysis(as.data.frame(d))
+      data.frame(Day = round(c(p$time[1], p$time[nrow(p)])/24),
+                 iPTH = round(c(p$iPTH[1], p$iPTH[nrow(p)])),
+                 Pi   = round(c(p$sPi[1], p$sPi[nrow(p)]), 2),
+                 Ca   = round(c(p$sCaCor[1], p$sCaCor[nrow(p)]), 2),
+                 CaxP = round(c(p$CaxP[1], p$CaxP[nrow(p)]), 1),
+                 D125 = round(c(p$s125D[1], p$s125D[nrow(p)]), 1),
+                 D25  = round(c(p$s25D[1], p$s25D[nrow(p)]), 1),
+                 FGF23= round(c(p$sFGF23[1], p$sFGF23[nrow(p)])),
+                 BSAP = round(c(p$BSAP[1], p$BSAP[nrow(p)]), 1),
+                 CTX  = round(c(p$CTX[1], p$CTX[nrow(p)]), 2),
+                 BMD  = round(c(p$BMDobs[1], p$BMDobs[nrow(p)]), 3),
+                 VC   = round(c(p$VCsc[1], p$VCsc[nrow(p)])))
+    }) %>% ungroup()
+  print(as.data.frame(summ), row.names = FALSE)
+
+  cat("\n=================== change over one year (pre-dialysis) =================\n")
+  chg <- sims %>%
+    group_by(Scenario) %>%
+    group_modify(function(d, k) {
+      p <- ckdmbd_predialysis(as.data.frame(d))
+      a <- if (grepl("^S1 ", k$Scenario)) b_hl else
+           if (grepl("^S10", k$Scenario)) b_g4 else b_ckd
+      b <- p[nrow(p), ]
+      data.frame(iPTH_pct = round(100*(b$iPTH/a$iPTH - 1), 1),
+                 Pi_delta = round(b$sPi - a$sPi, 2),
+                 Ca_delta = round(b$sCaCor - a$sCaCor, 2),
+                 D25_delta= round(b$s25D - a$s25D, 1),
+                 BMD_pct  = round(100*(b$BMDobs/a$BMDobs - 1), 1),
+                 VC_pct   = if (a$VCsc > 0) round(100*(b$VCsc/a$VCsc - 1), 1)
+                            else 0)
+    }) %>% ungroup()
+  print(as.data.frame(chg), row.names = FALSE)
+
+  invisible(sims)
+}

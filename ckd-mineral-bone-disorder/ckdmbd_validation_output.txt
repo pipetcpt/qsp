@@ -1,0 +1,167 @@
+=== building phenotypes ===
+
+=== A. structural ===
+A    healthy 10-year drift in iPTH                                   0.000  [-0.01, 0.01] %        PASS
+A    healthy 10-year drift in sPi                                    0.000  [-0.01, 0.01] %        PASS
+A    healthy 10-year drift in sCa                                    0.000  [-0.01, 0.01] %        PASS
+A    healthy 10-year drift in s125D                                  0.000  [-0.01, 0.01] %        PASS
+A    healthy 10-year drift in s25D                                   0.000  [-0.01, 0.01] %        PASS
+A    healthy 10-year drift in sFGF23                                 0.000  [-0.01, 0.01] %        PASS
+A    healthy 10-year drift in sKL                                    0.000  [-0.01, 0.01] %        PASS
+A    healthy 10-year drift in BMDobs                                 0.000  [-0.01, 0.01] %        PASS
+A    healthy subject accumulates no calcification                    0.000  [0, 1e-09] AU       PASS
+A    no NaN / Inf anywhere in the 10-year healthy run                1.000  [1, 1]          PASS
+A    intradialytic phosphate fall                                   32.917  [35, 70] %        **FAIL**
+A    2-hour post-dialysis phosphate rebound                         22.147  [5, 60] %        PASS
+A    sevelamer phosphate response is monotone                        1.000  [1, 1]          PASS
+
+=== B. calibration targets ===
+B    CKD G5D baseline iPTH                                         429.895  [300, 800] pg/mL    PASS
+B    CKD G5D baseline pre-dialysis phosphate                         7.102  [5.5, 8] mg/dL    PASS
+B    CKD G5D baseline corrected calcium                              9.569  [8.8, 10.2] mg/dL    PASS
+B    CKD G5D baseline 1,25(OH)2D                                    12.392  [5, 20] pg/mL    PASS
+B    CKD G5D baseline 25(OH)D                                       20.051  [12, 25] ng/mL    PASS
+B    CKD G5D baseline FGF23 (fold normal)                           42.196  [15, 100] x        PASS
+B    CKD G5D soluble Klotho (fraction of normal)                     0.319  [0.2, 0.5] x        PASS
+B    cinacalcet 90 mg/d: iPTH change at 1 y                        -41.090  [-55, -33] %        PASS
+B    etelcalcetide 5 mg 3x/wk: iPTH change at 1 y                  -47.250  [-62, -38] %        PASS
+B    etelcalcetide beats cinacalcet on iPTH                          1.000  [1, 1]          PASS
+B    paricalcitol 4 mcg 3x/wk: iPTH change at 1 y                  -49.063  [-58, -32] %        PASS
+B    paricalcitol raises serum calcium                               0.320  [0.05, 0.6] mg/dL    PASS
+B    sevelamer 4800 vs no binder: phosphate difference at 8 wk      -2.648  [-3, -1.2] mg/dL    PASS
+B    calcium-binder calcification progression at 1 y                27.386  [15, 40] %        PASS
+B    sevelamer calcification progression at 1 y                      4.322  [0, 10] %        PASS
+B    cholecalciferol 2000 IU/d: 25(OH)D at 6 months                 42.484  [30, 50] ng/mL    PASS
+B    denosumab BMD gain over the same regimen without it             7.213  [3, 9] %        PASS
+
+=== C. held-out behaviour (not fitted) ===
+C    days to double FGF23 at GFR 30                                  1.000  [0, 60] d        PASS
+C    FGF23 doubles before phosphate leaves the normal range          1.000  [1, 1]          PASS
+C    CKD G3b-4 FGF23 is elevated but below dialysis levels         647.905  [150, 2500] pg/mL    PASS
+C    CKD G4 iPTH                                                   261.226  [100, 600] pg/mL    PASS
+C    CKD G4 phosphate still near normal                              4.855  [3.5, 5.5] mg/dL    PASS
+C    over-suppression drives iPTH below the KDIGO floor             25.823  [0, 130] pg/mL    PASS
+C    and collapses bone turnover (CTX, fraction of baseline)         0.138  [0, 0.55] x        PASS
+C    while measured BMD does NOT fall (low turnover raises mineralisation)      4.212  [-1, 12] %        PASS
+C    dialysate calcium 1.0 vs 1.5 mmol/L: serum calcium difference      1.928  [0.3, 2.5] mg/dL    PASS
+C    low dialysate calcium raises PTH                                1.000  [1, 1]          PASS
+C    diet 700 vs 1600 mg P/day: pre-dialysis phosphate difference      4.986  [1, 4] mg/dL    **FAIL**
+C    residual renal function lowers phosphate                        3.522  [0.2, 3] mg/dL    **FAIL**
+C    restoring GFR to 60 normalises phosphate                        3.116  [2.5, 4.5] mg/dL    PASS
+C    restoring GFR to 60 lowers FGF23 by more than 90 %             96.358  [90, 100] %        PASS
+C    but the parathyroid gland does not fully involute in a year      4.034  [1.3, 5] x        PASS
+C    and calcification does not regress                              1.000  [1, 1]          PASS
+
+=== D. structural falsifiers ===
+D    restoring normal FGF23 clearance removes >50 % of the elevation     65.345  [50, 100] %        PASS
+C    contribution of Klotho loss to the FGF23 elevation             11.070  [0, 100] %        PASS
+D    removing the phosphate drive leaves FGF23 under 5x normal       3.076  [0, 5] x        PASS
+D    blocking gland hyperplasia cuts steady-state iPTH by >40 %     77.665  [40, 100] %        PASS
+D    without the calcium-load term the two binders calcify alike      2.444  [0, 5] %        PASS
+D    stopping dialysis makes phosphate rise steeply                  7.117  [3, 40] mg/dL    PASS
+
+==================================================================
+TOTAL: 49/52 checks pass
+ group pass  n
+     A   12 13
+     B   17 17
+     C   15 17
+     D    5  5
+
+FAILED CHECKS (reported, not tuned away):
+ group                                                        check   value
+     A                                 intradialytic phosphate fall 32.9174
+     C diet 700 vs 1600 mg P/day: pre-dialysis phosphate difference  4.9860
+     C                     residual renal function lowers phosphate  3.5220
+   target                                                   note
+ 35 to 70 Spalding 2002 / Minutolo 2002: biphasic, ~40-60 % fall
+   1 to 4                                                       
+ 0.2 to 3                                                       
+
+written: ckdmbd_validation_results.csv
+---- SCENARIO LIBRARY ----
+run-in: building the CKD G5D phenotype from GFR alone ...
+  scenario: S1  Healthy control (GFR 90)
+  scenario: S2  CKD G5D, binders stopped
+  scenario: S3  Sevelamer 4800 mg/d
+  scenario: S4  Calcium carbonate 1200 mg Ca/d
+  scenario: S5  Sevelamer + cinacalcet 90 mg/d
+  scenario: S6  Sevelamer + etelcalcetide 5 mg 3x/wk
+  scenario: S7  Sevelamer + paricalcitol 4 mcg 3x/wk
+  scenario: S8  Sevelamer + etelcalcetide + cholecalciferol
+  scenario: S9  S8 + denosumab 60 mg SC q6mo
+  scenario: S10 CKD G4 non-dialysis, untreated
+
+=========== baseline pre-dialysis labs of the three phenotypes =========
+          iPTH  sPi sCaCor s125D  s25D  sFGF23  sKL  BSAP  CTX BMDobs   VCsc
+healthy  40.00 3.50   9.50 45.00 30.00   45.00 1.00 20.00 0.30   1.00   0.00
+CKD G4  261.23 4.86   9.84 23.54 21.61  647.90 0.64 25.62 0.95   0.90  44.07
+CKD G5D 429.89 7.10   9.57 12.39 20.05 1898.84 0.32 23.94 1.13   0.85 176.66
+
+=========== CKD-MBD v2 - pre-dialysis values, day 0 and 1 year ==========
+                                        Scenario Day iPTH   Pi    Ca CaxP D125
+                    S1  Healthy control (GFR 90)   7   40 3.50  9.50 33.2 45.0
+                    S1  Healthy control (GFR 90) 364   40 3.50  9.50 33.2 45.0
+              S10 CKD G4 non-dialysis, untreated   7  261 4.86  9.84 47.8 23.5
+              S10 CKD G4 non-dialysis, untreated 364  265 4.85  9.84 47.7 23.6
+                    S2  CKD G5D, binders stopped   7  463 7.84  9.56 75.0 12.1
+                    S2  CKD G5D, binders stopped 364  520 9.26  9.59 88.8 11.7
+                         S3  Sevelamer 4800 mg/d   7  416 6.79  9.57 64.9 12.6
+                         S3  Sevelamer 4800 mg/d 364  402 6.54  9.60 62.8 12.7
+              S4  Calcium carbonate 1200 mg Ca/d   7  395 6.99  9.80 68.5 12.5
+              S4  Calcium carbonate 1200 mg Ca/d 364  368 7.05 10.05 70.9 12.5
+              S5  Sevelamer + cinacalcet 90 mg/d   7  197 6.83  9.13 62.4 12.3
+              S5  Sevelamer + cinacalcet 90 mg/d 364  253 6.52  8.45 55.1 12.6
+        S6  Sevelamer + etelcalcetide 5 mg 3x/wk   7  170 6.84  9.13 62.5 12.1
+        S6  Sevelamer + etelcalcetide 5 mg 3x/wk 364  227 6.52  8.36 54.5 12.6
+        S7  Sevelamer + paricalcitol 4 mcg 3x/wk   7  184 7.07  9.92 70.1  6.6
+        S7  Sevelamer + paricalcitol 4 mcg 3x/wk 364  219 6.87  9.89 67.9  6.1
+ S8  Sevelamer + etelcalcetide + cholecalciferol   7  166 6.85  9.15 62.6 13.6
+ S8  Sevelamer + etelcalcetide + cholecalciferol 364  173 6.83  8.77 59.9 21.9
+                S9  S8 + denosumab 60 mg SC q6mo   7  167 6.83  9.12 62.3 13.6
+                S9  S8 + denosumab 60 mg SC q6mo 364  186 6.61  8.55 56.5 22.2
+  D25 FGF23 BSAP  CTX   BMD  VC
+ 30.0    45 20.0 0.30 1.000   0
+ 30.0    45 20.0 0.30 1.000   0
+ 21.6   648 25.6 0.95 0.903  44
+ 21.6   648 25.7 0.96 0.884  45
+ 20.1  2076 23.9 1.13 0.854 177
+ 20.2  2317 24.3 1.17 0.829 199
+ 20.0  1808 23.9 1.13 0.854 177
+ 20.0  1718 23.8 1.10 0.831 184
+ 20.0  1823 23.9 1.12 0.854 177
+ 20.0  1793 23.5 1.08 0.832 225
+ 20.1  1455 23.9 1.05 0.854 177
+ 20.0  1475 21.5 0.88 0.837 181
+ 20.1  1426 23.9 1.05 0.854 177
+ 20.0  1450 21.2 0.86 0.837 180
+ 17.3  4301 24.9 1.07 0.854 177
+ 12.2  2265 25.9 0.71 0.844 188
+ 23.3  1462 23.9 1.04 0.854 177
+ 42.5  1713 20.7 0.73 0.841 183
+ 23.3  1460 23.8 0.90 0.854 177
+ 42.3  1689 10.8 0.26 0.902 181
+
+=================== change over one year (pre-dialysis) =================
+                                        Scenario iPTH_pct Pi_delta Ca_delta
+                    S1  Healthy control (GFR 90)      0.0     0.00     0.00
+              S10 CKD G4 non-dialysis, untreated      1.4     0.00     0.00
+                    S2  CKD G5D, binders stopped     20.9     2.16     0.02
+                         S3  Sevelamer 4800 mg/d     -6.6    -0.56     0.03
+              S4  Calcium carbonate 1200 mg Ca/d    -14.5    -0.05     0.48
+              S5  Sevelamer + cinacalcet 90 mg/d    -41.1    -0.58    -1.12
+        S6  Sevelamer + etelcalcetide 5 mg 3x/wk    -47.3    -0.58    -1.21
+        S7  Sevelamer + paricalcitol 4 mcg 3x/wk    -49.1    -0.23     0.32
+ S8  Sevelamer + etelcalcetide + cholecalciferol    -59.9    -0.28    -0.79
+                S9  S8 + denosumab 60 mg SC q6mo    -56.7    -0.49    -1.02
+ D25_delta BMD_pct VC_pct
+       0.0     0.0    0.0
+       0.0    -2.1    1.2
+       0.2    -2.9   12.7
+      -0.1    -2.7    4.3
+       0.0    -2.6   27.4
+      -0.1    -2.0    2.2
+      -0.1    -2.0    2.1
+      -7.9    -1.1    6.2
+      22.4    -1.6    3.5
+      22.3     5.6    2.2
