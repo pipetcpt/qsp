@@ -210,7 +210,7 @@ digraph COPD_QSP {
     LAMA_dose [label="LAMA (Inhaler)\nTiotropium HandiHaler 18µg\nUmeclidinium 62.5µg\nGlycopyrrolate 50µg\nAclidinium 400µg" fillcolor="#C2185B" fontcolor=white]
     LAMA_lung [label="LAMA Lung Depot\n(Inhalation efficiency ~20%)" fillcolor="#E91E63" fontcolor=white]
     LAMA_sys  [label="LAMA Systemic\n(F_sys <5%)\nCentral / Peripheral" fillcolor="#F48FB1"]
-    LAMA_elim [label="LAMA Elimination\nRenal CL (Tio: CL 235 mL/min)\nt½: 5-6 days (Tio)" fillcolor="#F8BBD0"]
+    LAMA_elim [label="LAMA Elimination\nTio: total CL ~880 mL/min\n(renal ~326)\nTerminal t½ 5-6 days" fillcolor="#F8BBD0"]
 
     LABA_dose [label="LABA (Inhaler)\nSalmeterol 50µg bid\nFormoterol 12µg bid\nIndacaterol 150µg qd\nOlodaterol 5µg qd" fillcolor="#AD1457" fontcolor=white]
     LABA_lung [label="LABA Lung Depot\n(Depot kinetics: Sal t½ ~1h)" fillcolor="#E91E63" fontcolor=white]
@@ -224,7 +224,7 @@ digraph COPD_QSP {
     ICS_elim  [label="ICS Elimination\nCYP3A4 (FP: CL 1.1 L/min)\nt½: BUD 2.8h / FP 7.8h" fillcolor="#F8BBD0"]
 
     PDE4i_dose [label="Roflumilast 500µg qd\n(Oral PDE4i)\nSevere COPD + Chronic bronchitis" fillcolor="#6A1B9A" fontcolor=white]
-    PDE4i_abs  [label="Roflumilast PK\nF=80%, Cmax 7 ng/mL\nActive N-oxide metabolite\nt½: 17h / 30h (N-oxide)" fillcolor="#9C27B0" fontcolor=white]
+    PDE4i_abs  [label="Roflumilast PK\nF=80%, Cmax 4-5 ng/mL\nActive N-oxide metabolite\nt½: 17h / 30h (N-oxide)" fillcolor="#9C27B0" fontcolor=white]
     PDE4i_sys  [label="PDE4i Systemic\n(CYP3A4/1A2)\nProtein binding 99%" fillcolor="#CE93D8"]
 
     NAC_dose  [label="N-Acetylcysteine (NAC)\n600mg bid (HIACE trial)" fillcolor="#4527A0" fontcolor=white]
@@ -250,16 +250,16 @@ digraph COPD_QSP {
     b2AR  [label="β2-Adrenoceptor\n(ASM)" fillcolor="#2E7D32" fontcolor=white]
     cAMP_b2 [label="cAMP↑\n(Gs/AC activation)" fillcolor="#4CAF50" fontcolor=white]
     PKA_b2 [label="PKA activation\n(MLCP activation\nBronchorelaxation)" fillcolor="#81C784"]
-    LABA_FEV1 [label="LABA → FEV1↑\n(Bronchodilation\n~120-200 mL)" fillcolor="#A5D6A7"]
+    LABA_FEV1 [label="LABA → FEV1↑\nTrough gain 40-200 mL\n(salmeterol low, indacaterol high)" fillcolor="#A5D6A7"]
 
     PDE4  [label="PDE4 (Phosphodiesterase 4)\n(cAMP hydrolysis)" fillcolor="#558B2F" fontcolor=white]
     cAMP_PDE4 [label="cAMP↑ (PDE4 inhibited)\n→ PKA → NF-κB↓" fillcolor="#8BC34A"]
     AntiInflam_PDE4 [label="Anti-inflammatory Effect\nNeutrophil↓ IL-8↓\nMMP-9↓" fillcolor="#AED581"]
 
-    ICS_NF [label="ICS → NF-κB↓\nAP-1↓ → IL-6↓ IL-8↓\nMMP↓ (Partial response)" fillcolor="#4CAF50" fontcolor=white]
-    ICS_FEV1 [label="ICS → Eosinophil↓\n(If blood Eos ≥300)\nExacerbation↓" fillcolor="#66BB6A"]
+    ICS_NF [label="ICS → NF-κB↓ AP-1↓\n→ IL-6↓ IL-8↓ MMP↓\nHDAC2-DEPENDENT and therefore\nweak in a current smoker\n(HDAC2 ~0.42 of normal;\n~0.76 after cessation)" fillcolor="#4CAF50" fontcolor=white]
+    ICS_FEV1 [label="ICS → IL-5↓ → Eosinophil↓\n(HDAC2-INDEPENDENT)\nBenefit rises continuously\nwith blood Eos (no threshold)\nExacerbation↓" fillcolor="#66BB6A"]
     LAMA_FEV1 [label="LAMA → FEV1↑\n(100-150 mL)\nHyperinflation↓" fillcolor="#A5D6A7"]
-    Exacerb_drug [label="Triple Therapy\nExacerbation Rate↓\n≥50% (IMPACT/ETHOS)" fillcolor="#388E3C" fontcolor=white]
+    Exacerb_drug [label="Triple Therapy\nExacerbation rate ↓15-25%\nvs LAMA/LABA (IMPACT/ETHOS)" fillcolor="#388E3C" fontcolor=white]
 
     NAC_GSH [label="NAC → GSH↑\n(Antioxidant)\nExacerbation↓ 25%" fillcolor="#C8E6C9"]
     Azithro_NF [label="Azithromycin\nNF-κB↓ / Macrolide\nMucociliary↑\nExacerb↓ 17-27%" fillcolor="#C8E6C9"]
@@ -489,16 +489,16 @@ digraph COPD_QSP {
   // LAMA PK→PD
   LAMA_dose -> LAMA_lung [label="Inhaled\ndeposition" color="#C2185B" penwidth=2]
   LAMA_lung -> LAMA_sys [label="Systemic absorption\nF<5%" color="#C2185B"]
-  LAMA_lung -> M3R [label="M3 antagonism\n(High affinity,\nSlow off-rate: Tio)" color="#880E4F" penwidth=2]
+  LAMA_lung -> M3R [label="M3 antagonism\nKD 0.014 nM; dissociation\nt½ ~27 h — the source of\n24-hour duration" color="#880E4F" penwidth=2]
   LAMA_sys -> LAMA_elim [color="#C2185B"]
-  M3R -> ACh [label="Blocks" color="#388E3C" style=dashed]
+  M3R -> ACh [label="Blocks" color="#388E3C" style=dashed arrowhead=tee]
   ACh -> IP3_ach [color="#2E7D32"]
   IP3_ach -> ROCK_ach [color="#2E7D32"]
   ROCK_ach -> Broncho [color="#2E7D32"]
-  LAMA_lung -> Broncho [label="LAMA reversal" color="#880E4F" penwidth=2 style=dashed]
+  LAMA_lung -> Broncho [label="LAMA reversal" color="#880E4F" penwidth=2 style=dashed arrowhead=tee]
   Broncho -> LAMA_FEV1 [color="#388E3C"]
   LAMA_FEV1 -> FEV1 [color="#388E3C" penwidth=2]
-  LAMA_lung -> Muc [label="Gland secretion↓" color="#880E4F" style=dashed]
+  LAMA_lung -> Muc [label="Gland secretion↓" color="#880E4F" style=dashed arrowhead=tee]
 
   // LABA PK→PD
   LABA_dose -> LABA_lung [label="Inhaled deposition" color="#AD1457" penwidth=2]
@@ -509,19 +509,19 @@ digraph COPD_QSP {
   cAMP_b2 -> PKA_b2 [color="#388E3C"]
   PKA_b2 -> LABA_FEV1 [color="#388E3C"]
   LABA_FEV1 -> FEV1 [color="#388E3C" penwidth=2]
-  cAMP_b2 -> NFkB [label="PKA→IκBα\n(Anti-inflam.)" color="#388E3C" style=dashed]
+  cAMP_b2 -> NFkB [label="PKA→IκBα\n(Anti-inflam.)" color="#388E3C" style=dashed arrowhead=tee]
 
   // ICS PK→PD
   ICS_dose -> ICS_lung [label="Inhaled deposition" color="#880E4F" penwidth=2]
   ICS_lung -> ICS_sys [color="#880E4F"]
   ICS_lung -> ICS_GR [label="GR agonism\n(Lung depot)" color="#880E4F" penwidth=2]
   ICS_sys -> ICS_elim [color="#880E4F"]
-  ICS_GR -> ICS_NF [color="#880E4F" penwidth=2]
-  ICS_NF -> NFkB [label="Transrepression" color="#388E3C" penwidth=2 style=dashed]
-  ICS_NF -> AP1 [label="Transrepression" color="#388E3C" style=dashed]
+  ICS_GR -> ICS_NF [label="transrepression, GATED by HDAC2:\nGR must recruit HDAC2 to silence\nNF-kB. Oxidant stress destroys HDAC2\n(see SIRT1/HDAC2 node), so the\nanti-neutrophil effect of ICS is small\nwhile the type-2 effect is intact" color="#D84315" penwidth=3]
+  ICS_NF -> NFkB [label="Transrepression" color="#388E3C" penwidth=2 style=dashed arrowhead=tee]
+  ICS_NF -> AP1 [label="Transrepression" color="#388E3C" style=dashed arrowhead=tee]
   ICS_NF -> SIRT1 [label="GR-HDAC2 interaction\npartially restores" color="#388E3C"]
   ICS_NF -> ICS_FEV1 [color="#388E3C"]
-  ICS_FEV1 -> AECOPD [label="Exacerbation↓\n(Eos≥300)" color="#388E3C" penwidth=2 style=dashed]
+  ICS_FEV1 -> AECOPD [label="Exacerbation↓\n(Eos≥300)" color="#388E3C" penwidth=2 style=dashed arrowhead=tee]
 
   // PDE4i PK→PD
   PDE4i_dose -> PDE4i_abs [label="Oral absorption" color="#6A1B9A" penwidth=2]
@@ -529,23 +529,35 @@ digraph COPD_QSP {
   PDE4i_sys -> PDE4 [label="PDE4 inhibition\nIC50=0.7 nM" color="#6A1B9A" penwidth=2]
   PDE4 -> cAMP_PDE4 [label="cAMP↑" color="#558B2F" penwidth=2]
   cAMP_PDE4 -> AntiInflam_PDE4 [color="#8BC34A"]
-  AntiInflam_PDE4 -> Neut [label="↓ infiltration" color="#558B2F" style=dashed]
-  AntiInflam_PDE4 -> IL8 [label="↓" color="#558B2F" style=dashed]
-  AntiInflam_PDE4 -> AECOPD [label="Exacerb↓ 15-20%" color="#558B2F" style=dashed]
+  AntiInflam_PDE4 -> Neut [label="↓ infiltration" color="#558B2F" style=dashed arrowhead=tee]
+  AntiInflam_PDE4 -> IL8 [label="↓" color="#558B2F" style=dashed arrowhead=tee]
+  AntiInflam_PDE4 -> AECOPD [label="Exacerb↓ 15-20%" color="#558B2F" style=dashed arrowhead=tee]
 
   // Triple therapy
   Triple_comb -> LAMA_dose [label="Includes LAMA" color="#D81B60"]
   Triple_comb -> LABA_dose [label="Includes LABA" color="#D81B60"]
   Triple_comb -> ICS_dose [label="Includes ICS" color="#D81B60"]
   Triple_comb -> Exacerb_drug [color="#D81B60" penwidth=2]
-  Exacerb_drug -> AECOPD [label="RR↓ 15-25%\nvs LABA/LAMA" color="#388E3C" penwidth=2 style=dashed]
+  Exacerb_drug -> AECOPD [label="RR↓ 15-25%\nvs LABA/LAMA" color="#388E3C" penwidth=2 style=dashed arrowhead=tee]
 
   // NAC and Azithromycin
   NAC_dose -> NAC_GSH [label="Oral/inhaled" color="#4527A0" penwidth=2]
   NAC_GSH -> GSH [color="#FFB300"]
-  NAC_GSH -> OxStress [label="↓ ROS" color="#FFB300" style=dashed]
-  NAC_GSH -> AECOPD [label="Exacerb↓ (HIACE)" color="#FFB300" style=dashed]
+  NAC_GSH -> OxStress [label="↓ ROS" color="#FFB300" style=dashed arrowhead=tee]
+  NAC_GSH -> AECOPD [label="Exacerb↓ (HIACE)" color="#FFB300" style=dashed arrowhead=tee]
   Azithro -> Azithro_NF [label="250mg/d" color="#5E35B1" penwidth=2]
-  Azithro_NF -> NFkB [label="NF-κB↓" color="#5E35B1" style=dashed]
-  Azithro_NF -> AECOPD [label="Exacerb↓ 17-27%" color="#5E35B1" style=dashed]
+  Azithro_NF -> NFkB [label="NF-κB↓" color="#5E35B1" style=dashed arrowhead=tee]
+  Azithro_NF -> AECOPD [label="Exacerb↓ 17-27%" color="#5E35B1" style=dashed arrowhead=tee]
+
+  subgraph cluster_legend {
+    label="Legend — edge conventions"
+    fontsize=13 fontname="Helvetica-Bold"
+    style=filled fillcolor="#ECEFF1" color="#37474F" penwidth=2
+    L1 [label="upstream" fillcolor="white"]
+    L2 [label="Activation / flux" fillcolor="white"]
+    L3 [label="upstream " fillcolor="white"]
+    L4 [label="Inhibition / blockade\n(bar head, dashed)" fillcolor="white"]
+    L1 -> L2 [color="#37474F"]
+    L3 -> L4 [color="#37474F" style=dashed arrowhead=tee]
+  }
 }
