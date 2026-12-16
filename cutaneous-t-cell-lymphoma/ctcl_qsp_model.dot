@@ -401,14 +401,14 @@ digraph CTCL_QSP {
   subgraph cluster_pk {
     label="17. PK 구획 · 조직 노출 (Pharmacokinetics & Tissue Exposure)";
     style="rounded,filled"; fillcolor="#eefaef"; color="#3d8b40";
-    MOGC    [label="MOG1/MOG2 — 항체 중심·말초구획\nCL 0.30 L/d, t½ ≈ 15 d", fillcolor="#d9f0da", shape=box3d];
+    MOGC    [label="MOG1/MOG2 — 항체 중심·말초구획\nCL 0.30 L/d, t½ ≈ 17–18 d (Mukai 2020)", fillcolor="#d9f0da", shape=box3d];
     ABCsk   [label="ABC_skin = 0.157\n항체 피부 분포계수 (Shah & Betts 2013)", shape=note, fillcolor="#e0e0e0", penwidth=1.6];
     ABCln   [label="ABC_lymph node = 0.085", shape=note, fillcolor="#e0e0e0"];
     CSKIN   [label="피부 간질 항체농도 = 0.157 × C_plasma", fillcolor="#ffffff"];
     OCCsk   [label="피부 CCR4 점유율 ≈ 1.0\n(KD 0.02 µg/mL ≪ 노출)", fillcolor="#ffffff"];
-    BVpk    [label="BV1/BV2 — ADC (t½ ≈ 4–6 d)", fillcolor="#d9f0da", shape=box3d];
-    MMAEp   [label="유리 MMAE (0.019 mg/mg ADC)", fillcolor="#d9f0da", shape=box3d];
-    ROMpk   [label="로미뎁신 2구획 (t½ ≈ 3 h)", fillcolor="#d9f0da", shape=box3d];
+    BVpk    [label="BV1/BV2 — ADC (CL 1.56 L/d, t½ ≈ 6 d)\nCmax 31 µg/mL @1.8 mg/kg", fillcolor="#d9f0da", shape=box3d];
+    MMAEp   [label="유리 MMAE (0.0188 mg/mg ADC × 55%)\nCmax 4.6 ng/mL, tmax 1.5 d", fillcolor="#d9f0da", shape=box3d];
+    ROMpk   [label="로미뎁신 1구획, 4시간 주입\nCL 400 L/d · AUC 1.55 µg·h/mL", fillcolor="#d9f0da", shape=box3d];
     ORALp   [label="경구 depot (보리노스타트·벡사로텐·MTX)", fillcolor="#d9f0da", shape=box3d];
     GEMpk   [label="세포내 dFdCTP 대리구획 (t½ ≈ 1.5 d)", fillcolor="#d9f0da", shape=box3d];
     ALEMpk  [label="알렘투주맙 (SC, 항원 sink)", fillcolor="#d9f0da", shape=box3d];
@@ -443,7 +443,7 @@ digraph CTCL_QSP {
   subgraph cluster_tox {
     label="19. 독성 · 안전성 (Toxicity & Safety)";
     style="rounded,filled"; fillcolor="#fdf1ea"; color="#c0662a";
-    MARash  [label="모가물리주맙 연관 발진 (MAR)\nTreg 고갈의 직접 결과 (~24–32%)", fillcolor="#f6ded0"];
+    MARash  [label="모가물리주맙 연관 발진 (MAR)\nv2: 피부 점유율 × IRESP² (발생률 24%에 적합)", fillcolor="#f6ded0"];
     GVHD    [label="이식편대숙주병 (특히 이식 전 MOGA 노출)", fillcolor="#f6ded0"];
     NEURO   [label="MMAE 말초신경병증 (누적, ~67%)", fillcolor="#f6ded0", shape=box3d];
     MYELO   [label="골수억제 (Friberg 전이구획 → ANC/PLT)", fillcolor="#f6ded0", shape=box3d];
@@ -451,11 +451,11 @@ digraph CTCL_QSP {
     TGtox   [label="고중성지방혈증", fillcolor="#f6ded0", shape=box3d];
     CD4N    [label="정상 CD4 수 (면역억제 정도)", fillcolor="#f6ded0", shape=box3d];
     INFEC   [label="감염 (봉와직염 · 균혈증 · 패혈증)\nCTCL 최다 사인", fillcolor="#f6ded0"];
-    ADAn    [label="항약물항체 (ADA)", fillcolor="#f6ded0"];
+    ADAn    [label="항약물항체 (ADA)\n(지도 전용 · ODE 없음)", fillcolor="#f6ded0"];
     IRR     [label="주입관련 반응", fillcolor="#f6ded0"];
   }
   BACTER -> INFEC; CD4N -> INFEC [arrowhead=tee]; MYELO -> INFEC [arrowhead=tee];
-  MARash -> E8SK [color="#1f6fb2", style=dashed, label="Treg 고갈의 다른 얼굴 —\n발진과 반응이 함께 간다"];
+  MARash -> E8SK [color="#9e9e9e", style=dotted, label="가설: 발진–반응 연관 (Trum 2022)\nv2 ODE에서는 재현되지 않음"];
 
   /* =================================================================== */
   /* 20. 임상 종말점 · 생존                                                */
@@ -472,7 +472,7 @@ digraph CTCL_QSP {
     LCTe    [label="대세포 전환 발생", fillcolor="#d3bce8"];
     HZD     [label="질환 사망위험 HZD", fillcolor="#d3bce8"];
     HZI     [label="감염 사망위험 HZI", fillcolor="#d3bce8"];
-    OSe     [label="전체생존 OS\n(병기별: IB ~정상 · IIB 4.7 y · IVA1 3.8 y · IVB 1.4 y)", fillcolor="#b79ada"];
+    OSe     [label="전체생존 OS / 질환특이생존 DSS\n모델 5년 DSS: IA 98% · IB 90% · IIB 63% · IVA1 37% · IVB 21%\n(Agar 2010에 적합)", fillcolor="#b79ada"];
   }
   GLOBAL -> ORRg; SKRESP -> ORRc; BLRESP -> ORRc; NDRESP -> ORRc;
   GLOBAL -> PFSe; MSWAT -> TTNTe; IMMSK -> TTNTe [color="#1f6fb2", style=bold, penwidth=1.6];
@@ -487,9 +487,9 @@ digraph CTCL_QSP {
   OCCsk -> NSKs  [color="#c0392b", style=dashed, label="피부 ADCC — 점유율은 충분하나\n효과세포가 없어 8배 약함"];
   NKRSKn -> NKSKIN [color="#7f8c8d"];
   NKSKIN -> NSKs [color="#c0392b", style=dashed];
-  MOGC  -> TREGn [color="#c0392b", style=bold, label="CCR4-high Treg 우선 제거"];
-  TREGn -> MARash [color="#c0392b", style=dashed];
-  MOGC  -> JHOME [arrowhead=tee, color="#c0392b", style=bold, label="귀소 경로 차단\n(세포가 아니라 길을 막는다)"];
+  MOGC  -> TREGn [color="#c0392b", style=bold, label="CCR4-high Treg 제거\n(v2: CD8 방출 기여는 적합 하한 ≈ 0)"];
+  IRESPn -> MARash [color="#c0392b", style=dashed, label="IRESP²"];
+  MOGC  -> JHOME [arrowhead=tee, color="#c0392b", style=bold, label="CCR4 귀소 경로 부분 차단\n(HBMOG 최대 40%)"];
   BVpk  -> NTRs  [color="#c0392b", style=bold, label="CD30 결합 → 내재화 → MMAE"];
   BVpk  -> NSKs  [color="#c0392b", style=bold, label="효과세포 불필요\n→ 구획 격차 작음"];
   MMAEp -> NSKRs [color="#c0392b", label="bystander 살해"];
@@ -514,6 +514,31 @@ digraph CTCL_QSP {
   MTXd -> E8SK [arrowhead=tee, color="#c0392b", style=dashed];
 
   ALLOH -> GVHD [color="#c0392b", label="이식 전 CCR4 차단은\nGVHD 위험을 올린다"];
+
+  /* =================================================================== */
+  /* 21. v2: 병기 평형점 · 클론 진화 · 전치료 실패 (2026-12-16 검증)        */
+  /* =================================================================== */
+  subgraph cluster_v2 {
+    label="21. v2 구조: 병기 = 안정 평형점, 진행 = 느린 클론 진화 (Stage Set Point & Clonal Evolution)";
+    style="rounded,filled"; fillcolor="#f3f7fb"; color="#34607f"; penwidth=1.6;
+    STAGESP [label="병기 = 무치료(KEVO = 0) 안정 평형점\nKSKF(니치) · IMMF(면역적합도)를 병기별 부하·병변밀도로 적합\n10개 병기 모두 TNMB 정의 충족", fillcolor="#d6e4f0", penwidth=1.6];
+    EVOn    [label="EVO — 클론 적합도 (상태변수)\ndEVO = KEVO·EVO·부하/(부하+4)\n→ 니치·혈액·림프절 수용능 확대", fillcolor="#d6e4f0", shape=box3d];
+    HZDn    [label="질환 위험 = HDIS·부하/(1+부하/HD50)·(1+2·종양분획)\nKEVO·HDIS·HD50 → Agar 2010 5년 DSS", shape=note, fillcolor="#e0e0e0"];
+    PRIOR   [label="전치료 실패 후 등록 (FPRE 0.55–0.90)\n평형점 아래에서 재성장 → PFS", fillcolor="#d6e4f0"];
+    IRESPn  [label="IRESP — 면역치료 반응성\nIFN·ECP·광선 DC 이득, 억제 해제(supp^IRESP), MAR", fillcolor="#d6e4f0"];
+    NEUTR   [label="중립 방향: FRES · CCR4 · CD30 · SENSF\n(무치료 경과를 바꾸지 않음 → 가상집단 변동)", shape=note, fillcolor="#e0e0e0"];
+    FTRCn   [label="전환 아클론 고유 니치 FTRC = 0.5\n(경쟁 배제 칼날 제거)", shape=note, fillcolor="#e0e0e0"];
+  }
+  STAGESP -> NSKs [style=dashed, color="#34607f"];
+  STAGESP -> NBLs [style=dashed, color="#34607f"];
+  EVOn -> KSKcap [color="#34607f", label="수용능 ×EVO"];
+  EVOn -> KBLcap [color="#34607f"];
+  NSKs -> EVOn [color="#34607f", style=dotted, label="분열 수 ∝ 부하"];
+  HZDn -> HZD [style=dashed, color="#34607f"];
+  PRIOR -> PFSe [color="#34607f", label="재성장 속도가 PFS를 결정"];
+  IRESPn -> E8SK [color="#1f6fb2", style=dashed];
+  FTRCn -> NTRs [arrowhead=tee, style=dashed, color="#34607f"];
+  NEUTR -> NSKRs [style=dotted, color="#34607f"];
 
   /* ---- cross-cluster structural annotations -------------------------- */
   PHEN -> NSKs [style=dotted, label="CD69 높음 → 피부 우세 (MF)"];

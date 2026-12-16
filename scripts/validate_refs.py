@@ -73,12 +73,16 @@ def sim(a, b):
 
 # "Smith J", "González Fernández L" - a surname of up to three capitalised
 # words followed by initials.
-AUTHOR_RE = re.compile(r"^[A-ZÀ-Ý][\w'’\-]+(?:\s+[A-ZÀ-Ý][\w'’\-]+){0,2}\s+[A-ZÀ-Ý]{1,3}$")
+AUTHOR_RE = re.compile(r"^(?:(?:van|der|den|de|von|la|le|du|da|di)\s+)*[A-ZÀ-Ý][\w'’\-]+(?:\s+(?:[A-ZÀ-Ý][\w'’\-]+|van|der|den|de|von|la|le|du|da|di)){0,3}\s+[A-ZÀ-Ý]{1,3}$")
 
 
 def _looks_like_authors(s):
     """True when a bolded chunk is an author list rather than a title."""
     s = s.strip().rstrip(".")
+    # "Anon" (LiverTox / drug monographs) and lower-case surname particles
+    # ("van der Graaf PH") are authors too.  (2026-12-16 CTCL validation.)
+    if s in ("Anon", "Anonymous"):
+        return True
     if re.search(r"\bet\s+al\.?$", s):
         return True
     names = [n.strip() for n in re.split(r",|&", s) if n.strip()]
@@ -163,6 +167,18 @@ def parse_refs(text):
         # "Surname AB" initial-groups.
         if bold and _looks_like_authors(bold.group(1).strip()):
             bold = None
+        # When the bold chunk is the author list, several files put the title
+        # in single-asterisk italics right after the year ("**Lowe MN &
+        # Plosker GL** (2000).
+        # *Bexarotene*. Am J Clin Dermatol ...").  A one-word title like that
+        # is otherwise skipped by _pick_title and the journal is compared
+        # instead.  (Found during the 2026-12-16 cutaneous-T-cell-lymphoma
+        # validation, where 15 correct single-word-title PMIDs were flagged.)
+        ital = None
+        if bold is None:
+            # only an italic chunk that directly follows "(Year)." is a title;
+            # elsewhere the library italicises the journal.
+            ital = re.search(r"\((?:19|20)\d{2}[a-z]?\)\.?\s*\*(?!\*)([^*]+?)\*(?!\*)", nolink)
         plain = nolink.replace("**", "").replace("*", "")
         # Collapse "et al." before the sentence split below: the period in "al."
         # creates a spurious chunk, so the title is read as "(2012)" and every
@@ -176,7 +192,12 @@ def parse_refs(text):
         plain = re.sub(r",?\s+et\s+al\.", ".", plain)
         # "Authors. Title. Journal. Year;..." -> title is the 2nd sentence-ish chunk
         parts = [p.strip() for p in re.split(r"\.\s+", plain) if p.strip()]
-        title = bold.group(1).strip() if bold else _pick_title(parts, plain)
+        if bold:
+            title = bold.group(1).strip()
+        elif ital and re.search(r"[A-Za-z]{3,}", ital.group(1)):
+            title = ital.group(1).strip()
+        else:
+            title = _pick_title(parts, plain)
         first_author = re.split(r"[ ,]", parts[0].strip())[0] if parts else ""
         year = re.search(r"\b(19|20)\d{2}\b", plain)
         refs.append({"num": b["num"], "pmid": pm.group(1) if pm else None, "title": title,

@@ -5,7 +5,8 @@
 실제 PubMed 레코드입니다. 저자·연도·저널·제목은 esummary가 반환한 필드를 그대로 옮겼습니다.
 각 절은 QSP 모델의 어느 부분을 뒷받침하는지에 따라 나누었습니다.
 
-> 검색 수행일: 2026-08-06 · 총 181편 · 중복 제거 후 절별 배치
+> 검색 수행일: 2026-08-06 · 총 181편 · 중복 제거 후 절별 배치  
+> **2026-12-16 검증(v2)**: 181편 전부 PubMed E-utilities로 재확인 — 180편 실제 레코드·제목 일치, 1편(159번, 무관한 MICAD 항목) 교체. Q절에 v2 파라미터 보정·예측 검증에 쓴 29편 추가 → **총 210편**.
 
 ---
 
@@ -211,7 +212,7 @@
 
 157. **Shah DK & Betts AM** (2013). *Antibody biodistribution coefficients: inferring tissue concentrations of monoclonal antibodies based on the plasma concentrations in several preclinical species and human*. MAbs 5:297-305. [PMID 23406896](https://pubmed.ncbi.nlm.nih.gov/23406896/)
 158. **Dall'Acqua WF, et al.** (2006). *Properties of human IgG1s engineered for enhanced binding to the neonatal Fc receptor (FcRn)*. J Biol Chem 281:23514-24. [PMID 16793771](https://pubmed.ncbi.nlm.nih.gov/16793771/)
-159. **The MICAD Research Team** (2004). *(99m)Tc- anti-EGFR monoclonal antibody h-R3*. . [PMID 20641382](https://pubmed.ncbi.nlm.nih.gov/20641382/)
+159. **Golden WM, et al.** (2007). *Single-dose rexinoid rapidly and specifically suppresses serum thyrotropin in normal subjects*. J Clin Endocrinol Metab 92:124-30. [PMID 17062760](https://pubmed.ncbi.nlm.nih.gov/17062760/) — *v1의 159번(MICAD 방사성추적자 항목, CTCL과 무관)을 2026-12-16 검증에서 교체*
 160. **Ramirez DE, et al.** (2024). *Depletion of conventional CD4(+) T cells is required for robust priming and dissemination of tumor antigen-specific CD8(+) T cells in the setting of anti-CD4 therapy*. J Immunother Cancer 12. [PMID 39521617](https://pubmed.ncbi.nlm.nih.gov/39521617/)
 161. **Balzano C, et al.** (1992). *CTLA-4 and CD28: similar proteins, neighbouring genes*. Int J Cancer Suppl 7:28-32. [PMID 1330947](https://pubmed.ncbi.nlm.nih.gov/1330947/)
 162. **Türeci Ӧ, et al.** (2019). *Characterization of zolbetuximab in pancreatic cancer models*. Oncoimmunology 8:e1523096. [PMID 30546962](https://pubmed.ncbi.nlm.nih.gov/30546962/)
@@ -241,6 +242,53 @@
 
 ---
 
+## Q. v2 검증에서 추가한 보정·검증 근거 (Sources added in the 2026-12-16 validation)
+
+아래 문헌은 v2 모델의 파라미터 적합 및 예측 검증에 직접 사용되었습니다. 모든 항목은 2026-12-16 PubMed E-utilities로 확인했습니다.
+
+### Q1. 자연경과 · 병기별 생존 (natural-history calibration)
+
+182. **Agar NS, et al.** (2010). *Survival outcomes and prognostic factors in mycosis fungoides/Sézary syndrome: validation of the revised International Society for Cutaneous Lymphomas/European Organisation for Research and Treatment of Cancer staging proposal*. J Clin Oncol 28:4730-9. [PMID 20855822](https://pubmed.ncbi.nlm.nih.gov/20855822/)
+183. **Kim YH, et al.** (2003). *Long-term outcome of 525 patients with mycosis fungoides and Sezary syndrome: clinical prognostic factors and risk for disease progression*. Arch Dermatol 139:857-66. [PMID 12873880](https://pubmed.ncbi.nlm.nih.gov/12873880/)
+184. **Hughes CF, et al.** (2015). *Lack of durable disease control with chemotherapy for mycosis fungoides and Sézary syndrome: a comparative study of systemic therapy*. Blood 125:71-81. [PMID 25336628](https://pubmed.ncbi.nlm.nih.gov/25336628/)
+
+### Q2. 약동학 (PK checks)
+
+185. **Mukai M, et al.** (2020). *Population Pharmacokinetic Modeling of Mogamulizumab in Adults With Cutaneous T-Cell Lymphoma or Adult T-Cell Lymphoma*. J Clin Pharmacol 60:58-66. [PMID 31840838](https://pubmed.ncbi.nlm.nih.gov/31840838/)
+186. **Mukai M, et al.** (2020). *Exposure-Response Analysis for Mogamulizumab in Adults With Cutaneous T-Cell Lymphoma*. J Clin Pharmacol 60:50-57. [PMID 31840837](https://pubmed.ncbi.nlm.nih.gov/31840837/)
+187. **Suri A, et al.** (2018). *Population PK and Exposure-Response Relationships for the Antibody-Drug Conjugate Brentuximab Vedotin in CTCL Patients in the Phase III ALCANZA Study*. Clin Pharmacol Ther 104:989-999. [PMID 29377077](https://pubmed.ncbi.nlm.nih.gov/29377077/)
+188. **Younes A, et al.** (2010). *Brentuximab vedotin (SGN-35) for relapsed CD30-positive lymphomas*. N Engl J Med 363:1812-21. [PMID 21047225](https://pubmed.ncbi.nlm.nih.gov/21047225/)
+189. **Woo S, et al.** (2009). *Population pharmacokinetics of romidepsin in patients with cutaneous T-cell lymphoma and relapsed peripheral T-cell lymphoma*. Clin Cancer Res 15:1496-503. [PMID 19228751](https://pubmed.ncbi.nlm.nih.gov/19228751/)
+190. **Kelly WK, et al.** (2005). *Phase I study of an oral histone deacetylase inhibitor, suberoylanilide hydroxamic acid, in patients with advanced cancer*. J Clin Oncol 23:3923-31. [PMID 15897550](https://pubmed.ncbi.nlm.nih.gov/15897550/)
+
+### Q3. 약효 보정 및 예측 검증 시험 (potency fits & held-out checks)
+
+191. **Olsen EA, et al.** (2007). *Phase IIb multicenter trial of vorinostat in patients with persistent, progressive, or treatment refractory cutaneous T-cell lymphoma*. J Clin Oncol 25:3109-15. [PMID 17577020](https://pubmed.ncbi.nlm.nih.gov/17577020/)
+192. **Whittaker SJ, et al.** (2010). *Final results from a multicenter, international, pivotal study of romidepsin in refractory cutaneous T-cell lymphoma*. J Clin Oncol 28:4485-91. [PMID 20697094](https://pubmed.ncbi.nlm.nih.gov/20697094/)
+193. **Duvic M, et al.** (2001). *Bexarotene is effective and safe for treatment of refractory advanced-stage cutaneous T-cell lymphoma: multinational phase II-III trial results*. J Clin Oncol 19:2456-71. [PMID 11331325](https://pubmed.ncbi.nlm.nih.gov/11331325/)
+194. **Duvic M, et al.** (2001). *Phase 2 and 3 clinical trial of oral bexarotene (Targretin capsules) for the treatment of refractory or persistent early-stage cutaneous T-cell lymphoma*. Arch Dermatol 137:581-93. [PMID 11346336](https://pubmed.ncbi.nlm.nih.gov/11346336/)
+195. **Hoppe RT, et al.** (2015). *Low-dose total skin electron beam therapy as an effective modality to reduce disease burden in patients with mycosis fungoides: results of a pooled analysis from 3 phase-II clinical trials*. J Am Acad Dermatol 72:286-92. [PMID 25476993](https://pubmed.ncbi.nlm.nih.gov/25476993/)
+196. **Lessin SR, et al.** (2013). *Topical chemotherapy in cutaneous T-cell lymphoma: positive results of a randomized, controlled, multicenter trial testing the efficacy and safety of a novel mechlorethamine, 0.02%, gel in mycosis fungoides*. JAMA Dermatol 149:25-32. [PMID 23069814](https://pubmed.ncbi.nlm.nih.gov/23069814/)
+197. **Bernengo MG, et al.** (2007). *Low-dose intermittent alemtuzumab in the treatment of Sézary syndrome: clinical and immunologic findings in 14 patients*. Haematologica 92:784-94. [PMID 17550851](https://pubmed.ncbi.nlm.nih.gov/17550851/)
+198. **Duvic M, et al.** (2006). *Phase II evaluation of gemcitabine monotherapy for cutaneous T-cell lymphoma*. Clin Lymphoma Myeloma 7:51-8. [PMID 16879770](https://pubmed.ncbi.nlm.nih.gov/16879770/)
+199. **Zackheim HS, et al.** (2003). *Low-dose methotrexate to treat mycosis fungoides: a retrospective study in 69 patients*. J Am Acad Dermatol 49:873-8. [PMID 14576667](https://pubmed.ncbi.nlm.nih.gov/14576667/)
+200. **Olsen EA** (2003). *Interferon in the treatment of cutaneous T-cell lymphoma*. Dermatol Ther 16:311-21. [PMID 14686974](https://pubmed.ncbi.nlm.nih.gov/14686974/)
+201. **Phan K, et al.** (2019). *Comparison of Narrowband UV-B With Psoralen-UV-A Phototherapy for Patients With Early-Stage Mycosis Fungoides: A Systematic Review and Meta-analysis*. JAMA Dermatol 155:335-341. [PMID 30698622](https://pubmed.ncbi.nlm.nih.gov/30698622/)
+202. **Scarisbrick JJ, et al.** (2008). *U.K. consensus statement on the use of extracorporeal photopheresis for treatment of cutaneous T-cell lymphoma and chronic graft-versus-host disease*. Br J Dermatol 158:659-78. [PMID 18241274](https://pubmed.ncbi.nlm.nih.gov/18241274/)
+203. **Kim YH, et al.** (2015). *Phase II Investigator-Initiated Study of Brentuximab Vedotin in Mycosis Fungoides and Sézary Syndrome With Variable CD30 Expression Level: A Multi-Institution Collaborative Project*. J Clin Oncol 33:3750-8. [PMID 26195720](https://pubmed.ncbi.nlm.nih.gov/26195720/)
+204. **Duvic M, et al.** (2015). *Results of a Phase II Trial of Brentuximab Vedotin for CD30+ Cutaneous T-Cell Lymphoma and Lymphomatoid Papulosis*. J Clin Oncol 33:3759-65. [PMID 26261247](https://pubmed.ncbi.nlm.nih.gov/26261247/)
+
+### Q4. 독성 · 바이오마커 · 초항원 (toxicity, biomarkers, superantigen)
+
+205. **Sherman SI, et al.** (1999). *Central hypothyroidism associated with retinoid X receptor-selective ligands*. N Engl J Med 340:1075-9. [PMID 10194237](https://pubmed.ncbi.nlm.nih.gov/10194237/)
+206. **Kakinuma T, et al.** (2003). *Thymus and activation-regulated chemokine (TARC/CCL17) in mycosis fungoides: serum TARC levels reflect the disease activity of mycosis fungoides*. J Am Acad Dermatol 48:23-30. [PMID 12522366](https://pubmed.ncbi.nlm.nih.gov/12522366/)
+207. **Lindahl LM, et al.** (2019). *Antibiotics inhibit tumor and disease activity in cutaneous T-cell lymphoma*. Blood 134:1072-1083. [PMID 31331920](https://pubmed.ncbi.nlm.nih.gov/31331920/)
+208. **Trum NA, et al.** (2022). *Mogamulizumab efficacy is underscored by its associated rash that mimics cutaneous T-cell lymphoma: a retrospective single-centre case series*. Br J Dermatol 186:153-166. [PMID 34427917](https://pubmed.ncbi.nlm.nih.gov/34427917/)
+209. **Hirotsu KE, et al.** (2021). *Clinical Characterization of Mogamulizumab-Associated Rash During Treatment of Mycosis Fungoides or Sézary Syndrome*. JAMA Dermatol 157:700-707. [PMID 33881447](https://pubmed.ncbi.nlm.nih.gov/33881447/)
+210. **Avallone G, et al.** (2024). *Clinicopathological definition, management and prognostic value of mogamulizumab-associated rash and other cutaneous events: A systematic review*. J Eur Acad Dermatol Venereol 38:1738-1748. [PMID 38279614](https://pubmed.ncbi.nlm.nih.gov/38279614/)
+
+---
+
 ## 모델 구조를 직접 고정한 문헌 (Load-Bearing References)
 
 아래 항목들은 파라미터를 "맞춘" 것이 아니라 **모델의 구조를 결정**했습니다.
@@ -250,11 +298,14 @@
 | `ABCSK = 0.157`, `ABCLN = 0.085` | 항체의 피부·림프절 조직 분포계수. 모든 항체에 동일 적용하며 적합하지 않음 | O절 (항체 조직 분포) |
 | `NKRSK = 0.12` | 병변 피부/혈액 NK 밀도비. 모가물리주맙의 구획 격차가 *노출* 격차가 아니라 *효과세포* 격차임을 강제 | E절, O절 |
 | `CD69` / `CCR7` 공변량 | MF와 SS를 서로 다른 방정식이 아니라 **같은 방정식의 두 좌표**로 기술 | B절 (T_RM / T_CM) |
-| GLOBAL 반응 = 구획 논리곱 | Olsen 2011 합의기준을 공식이 아니라 논리곱으로 구현 | H절 |
+| GLOBAL 반응 = 구획 논리곱 | Olsen 2011 합의기준을 공식이 아니라 논리곱으로 구현 (2회 연속 방문 확인, ORR4) | H절 |
+| 병기 = 안정 평형점 + 느린 클론 진화 (v2) | KSKF·IMMF는 병기별 피부부하·병변밀도로, KEVO·HDIS·HD50은 병기별 5년 DSS로 적합 | Q1 (Agar 2010) |
+| 약효 상수 11개 (v2) | 약제마다 시험 1개의 반응률에 적합, 나머지는 보류(held-out) 예측 | Q3, L·M·K절 |
+| PK (v2) | 모가물리주맙 t½ 18일, BV Cmax 31 µg/mL·MMAE 4.6 ng/mL, 로미뎁신 AUC 1.55 µg·h/mL, 보리노스타트 AUC 1.59 µg·h/mL | Q2 |
 | Treg의 CCR4 고발현 | 모가물리주맙이 클론보다 Treg에 먼저 닿음 → 발진(MAR)과 반응이 함께 감 | E절, L절 |
 | HDAC 억제제의 CD30 유도 | 로미뎁신 → BV 순차 투여의 근거를 모델 출력으로 만듦 | K절, M절 |
 | 초항원 되먹임 | 항생제가 클론을 죽이지 않고도 질환 활성을 낮추는 경로 | G절 |
-| 약물저항 아클론이 면역 살해에는 감수성 유지 | ORR과 TTNT를 서로 독립인 두 질문으로 만드는 단일 비대칭 | E절, N절 |
+| 약물저항 아클론이 면역 살해에는 감수성 유지 | v2: CTL 살해는 완전히 동일(RESI = 1) — 무치료 상태에서 저항성 분획이 중립 방향이 되어 정상상태가 유지됨 | E절, N절 |
 
 ## 면책 (Disclaimer)
 

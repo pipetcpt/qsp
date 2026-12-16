@@ -8,6 +8,9 @@
 ##  criterion reads only one of them.  Tab 3 (compartments) and tab 6 (global
 ##  response) are therefore the two tabs that matter; the rest support them.
 ##
+##  v2 (2026-12-16 validation): sources the v2 model; stages are stable set
+##  points (no "deficit" bisection); adds a virtual-population tab.
+##
 ##  Run with:  shiny::runApp("ctcl_shiny_app.R")
 ## =============================================================================
 
@@ -46,24 +49,20 @@ build_ev <- function(name, wt, bsa, dur) {
   switch(name,
     "없음 (natural history)"        = NULL,
     "협대역 UVB + 국소 스테로이드"  = c(ev_nbuvb(min(dur, 180)), ev_steroid(min(dur, 180))),
-    "클로르메틴 젤"                 = ev_chlormethine(dur),
-    "저선량 TSEB 12 Gy"             = ev_tseb(12, 8),
+    "클로르메틴 젤"                 = ev_chlormethine(min(dur, 365)),
+    "저선량 TSEB 12 Gy"             = ev_tseb(12, 12),
     "벡사로텐 300 mg/m²"            = ev_bexarotene(bsa, dur),
     "인터페론 알파 3 MU tiw"        = ev_interferon(dur),
     "벡사로텐 + 인터페론"           = c(ev_bexarotene(bsa, dur), ev_interferon(dur)),
     "보리노스타트 400 mg qd"        = ev_vorinostat(dur),
     "로미뎁신 14 mg/m²"             = ev_romidepsin(bsa, ceiling(dur / 28)),
     "모가물리주맙 1 mg/kg"          = ev_mogamulizumab(wt, dur),
-    "모가물리주맙 3 mg/kg"          = c(ev(time = 0, amt = 3 * wt, cmt = "MOG1", ii = 7, addl = 3),
-                                        ev(time = 28, amt = 3 * wt, cmt = "MOG1",
-                                           ii = 14, addl = max(0, floor((dur - 28) / 14)))),
+    "모가물리주맙 3 mg/kg"          = ev_mogamulizumab(wt, dur, mgkg = 3),
     "브렌툭시맙 베도틴 ×16"         = ev_brentuximab(wt, 16),
-    "로미뎁신 ×2 → 브렌툭시맙"      = c(ev_romidepsin(bsa, 2),
-                                        ev(time = 56, amt = 1.8 * wt, cmt = "BV1",
-                                           ii = 21, addl = 12)),
+    "로미뎁신 ×2 → 브렌툭시맙"      = c(ev_romidepsin(bsa, 2), ev_brentuximab(wt, 14, t0 = 56)),
     "젬시타빈 ×6"                   = ev_gemcitabine(bsa, 6),
     "저용량 메토트렉세이트"         = ev_methotrexate(dur),
-    "저용량 알렘투주맙 SC"          = ev_alemtuzumab(min(dur, 180)),
+    "저용량 알렘투주맙 SC"          = ev_alemtuzumab(min(dur, 84)),
     "ECP q4w"                       = ev_ecp(dur),
     "ECP + 인터페론"                = c(ev_ecp(dur), ev_interferon(dur)),
     "모가물리주맙 + ECP"            = c(ev_mogamulizumab(wt, dur), ev_ecp(dur)),
@@ -86,16 +85,19 @@ ui <- fluidPage(
                   c("IA", "IB", "IIA", "IIB", "IIB_LCT", "IIIA", "IIIB",
                     "IVA1", "IVA2", "IVB"), selected = "IIB"),
       radioButtons("kind", "표현형 (residency phenotype)",
-                   c("MF (CD69 높음 · 피부 상주)" = "MF",
-                     "Sézary (CD69 낮음 · 재순환)" = "SS"), selected = "MF"),
-      sliderInput("cd69", "CD69 (조직 상주도)", 0.05, 0.97, 0.85, 0.01),
-      sliderInput("ccr7", "CCR7 (재순환 프로그램)", 0.02, 0.98, 0.10, 0.01),
+                   c("병기 기본값" = "default", "MF (CD69 높음 · 피부 상주)" = "MF",
+                     "Sézary (CD69 낮음 · 재순환)" = "SS"), selected = "default"),
+      checkboxInput("own_res", "CD69 / CCR7 직접 지정 (재평형화)", FALSE),
+      conditionalPanel("input.own_res",
+        sliderInput("cd69", "CD69 (조직 상주도)", 0.05, 0.97, 0.85, 0.01),
+        sliderInput("ccr7", "CCR7 (재순환 프로그램)", 0.02, 0.98, 0.10, 0.01)),
       sliderInput("ccr4", "CCR4 양성 분획", 0.10, 1.0, 0.85, 0.05),
       sliderInput("cd30", "CD30 발현", 0.0, 0.95, 0.10, 0.05),
-      sliderInput("fres", "약물저항 클론 분획 FRES", 0.01, 0.90, 0.30, 0.01),
+      sliderInput("fres", "약물저항 클론 분획 FRES", 0.01, 0.90, 0.12, 0.01),
       sliderInput("sensf", "약물 감수성 배수", 0.2, 3.0, 1.0, 0.1),
       sliderInput("nkf", "NK 밀도 배수", 0.2, 2.5, 1.0, 0.1),
-      sliderInput("deficit", "감시 결손 (질환 공격성)", 0.0, 0.45, 0.25, 0.01),
+      sliderInput("iresp", "면역치료 반응성 IRESP (IFN·ECP·광선)", 0.2, 3.0, 1.0, 0.1),
+      sliderInput("kevo", "클론 진화 속도 (KEVO 배수, 자연경과)", 0, 3, 1, 0.1),
       numericInput("wt", "체중 (kg)", 75, 40, 140, 1),
       numericInput("bsa", "체표면적 (m²)", 1.85, 1.3, 2.5, 0.05),
       hr(),
@@ -153,6 +155,13 @@ ui <- fluidPage(
         tabPanel("⑫ 시나리오 비교",
                  br(), plotOutput("p_cmp", height = "380px"),
                  DT::dataTableOutput("t_cmp")),
+        tabPanel("⑭ 가상 집단 (ORR)",
+                 br(), tags$p("현재 요법 A·B를 가상 환자 집단(병기 혼합: MAVORIC형)에 적용해 Olsen 2011 ",
+                              "기준으로 확인된 반응률을 계산합니다. 30명 ≈ 10–20초."),
+                 numericInput("vp_n", "환자 수", 30, 10, 120, 10),
+                 actionButton("vp_go", "가상 집단 실행"), br(), br(),
+                 plotOutput("p_vp", height = "320px"),
+                 DT::dataTableOutput("t_vp")),
         tabPanel("⑬ 구조 실험",
                  br(),
                  tags$p(strong("E1"), " — 모가물리주맙의 구획 격차는 노출이 아니라 효과세포 때문이다."),
@@ -170,6 +179,7 @@ ui <- fluidPage(
 server <- function(input, output, session) {
 
   observeEvent(input$kind, {
+    if (input$kind == "default") return(NULL)
     if (input$kind == "MF") {
       updateSliderInput(session, "cd69", value = 0.85)
       updateSliderInput(session, "ccr7", value = 0.10)
@@ -179,15 +189,23 @@ server <- function(input, output, session) {
     }
   })
 
-  covs <- reactive(list(CD69 = input$cd69, CCR7 = input$ccr7, CCR4 = input$ccr4,
-                        CD30 = input$cd30, FRES = input$fres, SENSF = input$sensf,
-                        NKF = input$nkf))
+  covs <- reactive({
+    cv <- list(CCR4 = input$ccr4, CD30 = input$cd30, FRES = input$fres, SENSF = input$sensf,
+               IRESP = input$iresp, KEVO = input$kevo * 0.00032)
+    if (!isTRUE(all.equal(input$nkf, 1))) cv$NKF <- input$nkf
+    if (isTRUE(input$own_res)) { cv$CD69 <- input$cd69; cv$CCR7 <- input$ccr7 }
+    cv
+  })
 
   patient <- eventReactive(input$go, {
-    withProgress(message = "환자 평형화 중 (stage = 감시 스위치의 평형점)", value = 0.3, {
-      ctcl_patient(input$stage, input$kind, input$deficit, covs())
+    withProgress(message = "환자 평형화 중 (병기 = 무치료 모델의 안정 평형점)", value = 0.3, {
+      ctcl_patient(input$stage, if (input$kind == "default") NULL else input$kind, covs())
     })
   }, ignoreNULL = FALSE)
+
+  nat5 <- reactive({
+    x <- as.data.frame(mrgsim(patient()$mod, end = 1825, delta = 1825)); x$DSS[nrow(x)]
+  })
 
   simA <- eventReactive(input$go, {
     pt <- patient(); e <- build_ev(input$reg, input$wt, input$bsa, input$dur)
@@ -211,16 +229,14 @@ server <- function(input, output, session) {
     pt <- patient(); x <- simA()
     HTML(sprintf(
       "<div style='background:#f6f6f9;padding:10px;border-radius:6px'>
-       <b>병기</b> %s · <b>표현형</b> %s ·
-       <b>평형 면역적합도 IMMF<sub>eq</sub></b> %.2f → <b>적용값</b> %.2f
-       (감시 결손 %.0f%%)<br>
-       <b>기저</b> mSWAT %.1f · Sézary %.0f/µL (B%d) · N-score %d ·
-       소양증 NRS %.1f · TARC %.0f pg/mL<br>
-       <span style='color:#666'>병기는 초기값이 아니라 감시 스위치의 평형점으로 계산되며,
-       피부·혈액 분배는 CD69/CCR7로부터 <i>유도</i>됩니다.</span></div>",
-      pt$stage, pt$kind, pt$immf_eq, pt$immf, 100 * input$deficit,
-      x$MSWAT[1], x$SEZCT[1], as.integer(x$BSCORE[1]), as.integer(x$NSCORE[1]),
-      x$PRUR[1], x$TARC[1]))
+       <b>병기</b> %s · <b>표현형</b> %s · <b>TNMB</b> T%d N%d M%d B%d<br>
+       <b>기저</b> mSWAT %.1f · Sézary %.0f/µL · 소양증 NRS %.1f · TARC %.0f pg/mL ·
+       5년 질환특이 생존(무치료) %.0f%%<br>
+       <span style='color:#666'>병기는 무치료 모델(KEVO = 0)의 안정 평형점이며,
+       피부·혈액 분배는 CD69/CCR7로부터 <i>유도</i>됩니다. 자연 진행은 느린 클론 진화 상태(EVO)에서 나옵니다.</span></div>",
+      pt$stage, pt$kind, as.integer(x$TSKIN[1]), as.integer(x$NSCORE[1]),
+      as.integer(x$MSCORE[1]), as.integer(x$BSCORE[1]),
+      x$MSWAT[1], x$SEZCT[1], x$PRUR[1], x$TARC[1], 100 * nat5()))
   })
 
   output$p_profile <- renderPlot({
@@ -339,13 +355,14 @@ server <- function(input, output, session) {
     HTML(sprintf(
       "<div style='background:#f3eefa;padding:10px;border-radius:6px'>
        <b>%s</b> — 최고 mSWAT 감소 <b>%.1f%%</b> ·
-       피부반응일 %s · 혈액반응일 %s · <b>GLOBAL 반응일 %s</b> ·
+       피부반응 %s · 혈액반응 %s · <b>GLOBAL 최고반응 %s (확인일 %s)</b> ·
        PFS %s일 · TTNT %s일<br>
        <span style='color:#666'>GLOBAL은 침범한 모든 구획에서 동시에 반응이 성립해야 합니다.
        한 구획만 좋아도 GLOBAL은 움직이지 않습니다.</span></div>",
       input$reg, a$best_skin_pct,
-      ifelse(is.na(a$skin_response_day), "—", a$skin_response_day),
-      ifelse(is.na(a$blood_response_day), "—", a$blood_response_day),
+      ifelse(a$skin_resp, "확인", "—"),
+      ifelse(is.na(a$blood_resp), "해당없음(B0)", ifelse(a$blood_resp, "확인", "—")),
+      a$best_global,
       ifelse(is.na(a$global_response_day), "—", a$global_response_day),
       ifelse(is.na(a$PFS_day), "미도달", a$PFS_day),
       ifelse(is.na(a$TTNT_day), "미도달", a$TTNT_day)))
@@ -361,6 +378,7 @@ server <- function(input, output, session) {
       pivot_longer(-time)
     ggplot(d, aes(time, value, colour = name)) + geom_line(linewidth = 0.9) +
       geom_hline(yintercept = 50, linetype = "dashed", colour = "grey40") +
+      coord_cartesian(ylim = c(-100, 100)) +
       scale_colour_manual(values = c(피부 = PAL[["skin"]], 혈액 = PAL[["blood"]],
                                      림프절 = PAL[["node"]])) +
       labs(title = "구획별 기저 대비 감소율", x = "일", y = "% 감소", colour = NULL,
@@ -449,7 +467,7 @@ server <- function(input, output, session) {
   ## ---- ⑪ toxicity ---------------------------------------------------------
   output$p_tox <- renderPlot({
     d <- both() %>% select(time, arm, `호중구 (10⁹/L)` = CIRC, `혈소판 (10⁹/L)` = PLT,
-                           `말초신경병증` = PN, `CD4 (/µL)` = CD4N,
+                           `말초신경병증 (grade)` = PN, `CD4 (/µL)` = CD4N,
                            `유리 T4 (ng/dL)` = FT4, `중성지방 (mg/dL)` = TG,
                            `모가 연관 발진` = MAR) %>% pivot_longer(-c(time, arm))
     ggplot(d, aes(time, value, colour = arm)) + geom_line(linewidth = 0.8) +
@@ -481,6 +499,28 @@ server <- function(input, output, session) {
     DT::datatable(bind_rows(cbind(arm = input$reg, respA()),
                             cbind(arm = input$reg2, respB())),
                   options = list(dom = "t", scrollX = TRUE), rownames = FALSE)
+  })
+
+  ## ---- ⑭ virtual population ----------------------------------------------
+  vpres <- eventReactive(input$vp_go, {
+    vp <- ctcl_vp(input$vp_n)
+    withProgress(message = "가상 집단 시뮬레이션", value = 0.2, {
+      a <- ctcl_vp_run(vp, function(r) build_ev(input$reg, input$wt, input$bsa, input$dur), end = input$end)
+      incProgress(0.4)
+      b <- ctcl_vp_run(vp, function(r) build_ev(input$reg2, input$wt, input$bsa, input$dur), end = input$end)
+    })
+    rbind(data.frame(arm = input$reg, t(ctcl_orr(a)), PFS_median = ctcl_median_time(a$PFS_day, input$end), check.names = FALSE),
+          data.frame(arm = input$reg2, t(ctcl_orr(b)), PFS_median = ctcl_median_time(b$PFS_day, input$end), check.names = FALSE))
+  })
+  output$t_vp <- DT::renderDataTable({
+    d <- vpres(); d[, 2:5] <- round(100 * d[, 2:5], 1)
+    names(d) <- c("요법", "GLOBAL ORR %", "ORR4 %", "피부 ORR %", "혈액 ORR % (B1–2)", "혈액 평가 n", "PFS 중앙값 (일)")
+    DT::datatable(d, options = list(dom = "t"), rownames = FALSE)
+  })
+  output$p_vp <- renderPlot({
+    d <- vpres() %>% select(arm, global, skin, blood) %>% pivot_longer(-arm)
+    ggplot(d, aes(name, 100 * value, fill = arm)) + geom_col(position = "dodge", width = 0.65) +
+      labs(title = "가상 집단 확인 반응률 (Olsen 2011 논리곱)", x = NULL, y = "%", fill = NULL) + THEME
   })
 
   ## ---- ⑬ structural experiments -------------------------------------------
