@@ -301,14 +301,15 @@ KINMUCUS :  0.100 : Mucus accumulation from impaired clearance (1/day)
 KINMUCC  :  0.150 : Mucus accumulation from colonisation (1/day)
 KOUTMUCUS:  0.200 : Mucus clearance (1/day)
 FEV10    :  100   : Baseline FEV1 (% predicted)
-AFEV1BE  :  1.700 : Irreversible FEV1 loss per Reiff point (%pred)
+AFEV1BE  :  2.600 : Irreversible FEV1 loss per Reiff point (%pred)
 AFEV1FIB :  22.00 : Irreversible FEV1 loss per unit interstitial fibrosis
 BFEV1INF :  6.000 : Reversible FEV1 loss per unit airway inflammation
+FEV1RMAX :  15.00 : Ceiling on the REVERSIBLE FEV1 loss (%pred) -- see note
 KRECFEV1 :  0.0300: Recovery of the reversible FEV1 component (1/day)
 DLCO0    :  95.0  : Baseline DLCO (% predicted)
 CDLCOFIB :  38.00 : DLCO loss per unit fibrosis
 CDLCOGL  :  12.00 : DLCO loss per unit GLILD activity
-CDLCOBE  :  0.700 : DLCO loss per Reiff point
+CDLCOBE  :  1.600 : DLCO loss per Reiff point
 
 // ---------------- ARM 2: GLILD -----------------------------------
 KINLA    :  0.00200: Lymphoid aggregate formation (1/day)
@@ -714,14 +715,29 @@ fib_flux    = DAMAGEON * KFIB * posv(WGLILDLA*LYMPHAGG + WGLILDGR*GRAN - GLTHR)
             * posv(1.0 - FIB);
 dxdt_FIB    = fib_flux;                             // IRREVERSIBLE
 dxdt_FEV1_IRR = AFEV1BE*be_flux + AFEV1FIB*fib_flux;// IRREVERSIBLE
-dxdt_FEV1_REV = BFEV1INF*KOUTAI*AIRINF - KRECFEV1*FEV1_REV;
+// The REVERSIBLE component is the part of the airflow obstruction that
+// inflammation (oedema, secretions, bronchospasm) contributes and that
+// antibiotics / replacement / physiotherapy can take back. In
+// bronchiectasis that component is SMALL -- bronchodilator and
+// anti-inflammatory reversibility is of the order of 10 %pred, because
+// the obstruction is overwhelmingly structural. Without the ceiling the
+// linear term is unbounded, and at the colonisation load of untreated
+// CVID it alone removed ~66 %pred, driving FEV1 to 5 %pred -- a value no
+// living patient has. The ceiling makes the reversible share a bounded
+// fraction and leaves the LONG-RUN loss where it belongs: on the
+// irreversible, ratchet-driven term.  (validation 2026-12-16)
+dxdt_FEV1_REV = BFEV1INF*KOUTAI*AIRINF*posv(1.0 - FEV1_REV/FEV1RMAX)
+              - KRECFEV1*FEV1_REV;
 dxdt_EXAC_CUM = sino_rate*0.45 + pneu_rate;
 
 glild_act = WGLILDLA*LYMPHAGG + WGLILDGR*GRAN;
 fev1    = posv(FEV10 - FEV1_IRR - FEV1_REV);
 fvc_pct = posv(100.0 - 0.55*FEV1_IRR - 30.0*FIB - 8.0*glild_act);
 dlco    = posv(DLCO0 - CDLCOFIB*FIB - CDLCOGL*glild_act - CDLCOBE*BE);
-dxdt_RESPFAIL = 0.0020*posv(60.0 - fev1)/60.0 + 0.0030*posv(55.0 - dlco)/55.0
+// Bounded in [0,1] by construction, so that the annotation "normalised"
+// is true and KHAZRESP is a hazard per day at FULL respiratory failure.
+dxdt_RESPFAIL = (0.0020*posv(60.0 - fev1)/60.0
+                 + 0.0030*posv(55.0 - dlco)/55.0) * posv(1.0 - RESPFAIL)
               - 0.0005*RESPFAIL;
 
 // =================================================================
@@ -1579,6 +1595,38 @@ dxrec("D16c", "azithromycin acts on the floor that dose cannot reach",
               azm_sino, dose_sweep$sino[dose_sweep$dose==1000]),
       "lower than any dose alone",
       azm_sino < dose_sweep$sino[dose_sweep$dose==1000])
+
+## ---- D17: the reversible / irreversible split --------------------
+## Added at the 2026-12-16 validation. Before it, nothing in the model
+## stopped the "reversible" airflow term from growing without bound, and
+## in the untreated arm it alone removed 66 %pred of FEV1.
+rev_max <- max(ALL$FEV1_REV)
+dxrec("D17", "ceiling on the REVERSIBLE FEV1 loss is respected",
+      sprintf("max %.1f %%pred over all %d scenarios", rev_max, length(S)),
+      sprintf("<= %.0f %%pred", param(mod)$FEV1RMAX),
+      rev_max <= param(mod)$FEV1RMAX + 1e-6)
+
+u20      <- tail(S$s01, 1)
+rev_frac <- 100 * u20$FEV1_REV / (u20$FEV1_REV + u20$FEV1_IRR)
+dxrec("D17b", "untreated at 20 y: share of FEV1 loss that is REVERSIBLE",
+      sprintf("%.0f%% (%.1f of %.1f %%pred)", rev_frac,
+              u20$FEV1_REV, u20$FEV1_REV + u20$FEV1_IRR),
+      "< 35% (obstruction is structural)", rev_frac < 35)
+
+dxrec("D17c", "untreated FEV1 at 20 y is severe but survivable",
+      sprintf("%.1f %%pred at Reiff %.1f/18", u20$FEV1, u20$BE),
+      "30-60 %pred (severe bronchiectasis)",
+      u20$FEV1 > 30 && u20$FEV1 < 60)
+
+dxrec("D17d", "untreated DLCO at 20 y moves with the structural damage",
+      sprintf("%.1f %%pred at Reiff %.1f/18", u20$DLCO, u20$BE),
+      "55-78 %pred (severe bronchiectasis)",
+      u20$DLCO > 55 && u20$DLCO < 78)
+
+rf_max <- max(ALL$RESPFAIL)
+dxrec("D17e", "respiratory-failure burden stays normalised in [0,1]",
+      sprintf("max %.3f over all scenarios", rf_max),
+      "<= 1", rf_max <= 1.0 + 1e-6)
 
 DXT <- bind_rows(DX)
 cat(sprintf("\n  DIAGNOSTICS: %d/%d PASS\n", sum(DXT$pass), nrow(DXT)))

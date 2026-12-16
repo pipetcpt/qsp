@@ -17,10 +17,46 @@
 ##  Requires: shiny, mrgsolve, dplyr, tidyr, ggplot2, DT
 ## =====================================================================
 
+## ---------------------------------------------------------------------
+##  LOCALE AND FONT (added at the 2026-12-16 validation)
+##
+##  The UI is bilingual, so every label is non-ASCII. In the C/POSIX
+##  locale -- the default in a bare container -- R escapes non-ASCII text
+##  on its way into HTML, and the control labels came out as literal
+##  "<U+C8FC>" sequences. Setting LC_CTYPE to a UTF-8 locale at startup
+##  fixes that wherever one is available, and the app still runs (in
+##  ASCII-escaped form) where none is.
+##
+##  The plotting device needs a CJK font of its own; without one the
+##  Korean in axis titles is drawn as dots. We pick whichever CJK family
+##  is installed and fall back to the default family when there is none,
+##  so the figures stay legible either way.
+## ---------------------------------------------------------------------
+local({
+  for (l in c("C.UTF-8", "C.utf8", "en_US.UTF-8", "ko_KR.UTF-8")) {
+    if (!is.na(suppressWarnings(Sys.setlocale("LC_CTYPE", l)))) break
+  }
+})
+
 suppressPackageStartupMessages({
   library(shiny); library(mrgsolve); library(dplyr)
   library(tidyr); library(ggplot2); library(DT)
 })
+
+CJK_FAMILY <- local({
+  have <- tryCatch(system2("fc-list", ":family", stdout = TRUE,
+                           stderr = FALSE), error = function(e) character(0))
+  for (f in c("Noto Sans CJK KR", "NanumGothic", "NanumBarunGothic",
+              "Noto Sans CJK SC", "Noto Serif CJK KR")) {
+    if (any(grepl(f, have, fixed = TRUE))) return(f)
+  }
+  ""
+})
+if (nzchar(CJK_FAMILY)) {
+  message("Using CJK font family: ", CJK_FAMILY)
+} else {
+  message("No CJK font found; Korean text in plots may not render.")
+}
 
 ## ---------------------------------------------------------------------
 ##  Load the model. The model file ends in an invisible list, and its
@@ -36,11 +72,19 @@ HEALTHY_SS <- BUILD$healthy
 CVID_GENO  <- list(HEALTHY = 0, DAMAGEON = 1, FCSR = 0.06, FPCD = 0.60,
                    FTACI = 0.35, FTFH = 0.55)
 
-THEME <- theme_minimal(base_size = 12) +
+THEME <- theme_minimal(base_size = 12,
+                       base_family = CJK_FAMILY) +
   theme(panel.grid.minor = element_blank(),
         legend.position = "bottom", legend.title = element_blank(),
         plot.title = element_text(face = "bold", size = 13),
         plot.subtitle = element_text(colour = "grey35", size = 10))
+
+## Annotations are drawn by the text/label geoms, which carry their own
+## family default and would otherwise ignore the theme's.
+if (nzchar(CJK_FAMILY)) {
+  ggplot2::update_geom_defaults("text",  list(family = CJK_FAMILY))
+  ggplot2::update_geom_defaults("label", list(family = CJK_FAMILY))
+}
 
 PAL <- c("#1565C0", "#C62828", "#2E7D32", "#6A1B9A", "#EF6C00", "#00838F")
 
@@ -66,47 +110,60 @@ ui <- fluidPage(
                      이 슬라이더가 모델에서 가장 강력한 변수입니다.</small>")),
 
       hr(), h4("ARM 1 · 면역글로불린 보충"),
+      ## NOTE (validation 2026-12-16): choice labels are attached with
+      ## setNames, never written as literal names inside c(...) or
+      ## list(...). R stores a name written in the source literal without
+      ## an encoding flag, and Shiny then renders every non-ASCII label as
+      ## "<U+C8FC>"-style escapes -- in ANY locale. Passing the label as a
+      ## STRING through setNames keeps it UTF-8 and renders correctly.
       radioButtons("route", "경로 Route",
-                   c("IVIG (q3-4주)" = "IV",
-                     "SCIG (주 1-2회)" = "SC",
-                     "fSCIG (히알루로니다제, q4주)" = "FSC"),
+                   setNames(c("IV", "SC", "FSC"),
+                            c("IVIG (q3-4주)", "SCIG (주 1-2회)",
+                              "fSCIG (히알루로니다제, q4주)")),
                    selected = "IV"),
       sliderInput("dose", "용량 Dose (mg/kg per 4 weeks, IV-equivalent)",
                   200, 1500, 500, 50),
       conditionalPanel("input.route == 'IV'",
-        radioButtons("tau_iv", "투여 간격", c("q3주" = 21, "q4주" = 28), 28)),
+        radioButtons("tau_iv", "투여 간격",
+                     setNames(c(21, 28), c("q3주", "q4주")), 28)),
       conditionalPanel("input.route == 'SC'",
         radioButtons("tau_sc", "투여 빈도",
-                     c("주 1회" = 7, "주 2회" = 3.5, "매일" = 1), 7)),
+                     setNames(c(7, 3.5, 1),
+                              c("주 1회", "주 2회", "매일")), 7)),
       checkboxInput("scadj", "SC 용량 보정계수 1.37 적용 (AUC 매칭)", TRUE),
 
       hr(), h4("ARM 2 · 면역조절이상"),
       sliderInput("dysgeno", "조절이상 부하 Dysregulation load", 0, 1, 0, 0.05),
       selectInput("pheno", "우세 표현형 (Chapel 표현형)",
-                  c("없음 (합병증 없는 CVID)" = "none",
-                    "GLILD / 육아종" = "glild",
-                    "자가면역 세포감소증 (ITP/AIHA)" = "cytopenia",
-                    "장병증 / 단백소실" = "enteropathy",
-                    "다클론성 림프증식" = "lproc")),
+                  setNames(c("none", "glild", "cytopenia",
+                             "enteropathy", "lproc"),
+                           c("없음 (합병증 없는 CVID)",
+                             "GLILD / 육아종",
+                             "자가면역 세포감소증 (ITP/AIHA)",
+                             "장병증 / 단백소실",
+                             "다클론성 림프증식"))),
       selectInput("geno", "유전자형 Genotype",
-                  c("미확인 (다인성)" = "poly",
-                    "CTLA4 반접합부족증 (CHAI)" = "ctla4",
-                    "LRBA 결핍" = "lrba",
-                    "APDS (PIK3CD GOF)" = "apds")),
+                  setNames(c("poly", "ctla4", "lrba", "apds"),
+                           c("미확인 (다인성)",
+                             "CTLA4 반접합부족증 (CHAI)",
+                             "LRBA 결핍",
+                             "APDS (PIK3CD GOF)"))),
 
       hr(), h4("치료 Therapies"),
       checkboxGroupInput("tx", NULL,
-        c("리툭시맙 Rituximab" = "rtx",
-          "아자티오프린/MMF" = "aza",
-          "프레드니손 Prednisone" = "gc",
-          "아바타셉트 Abatacept" = "aba",
-          "시롤리무스 Sirolimus" = "siro",
-          "레니올리십 Leniolisib (APDS)" = "lenio",
-          "JAK 억제제" = "jak",
-          "엘트롬보팍 Eltrombopag" = "elt",
-          "비장절제 Splenectomy" = "splenec",
-          "아지트로마이신 예방" = "azm",
-          "기도 청결 물리치료" = "physio")),
+        setNames(c("rtx", "aza", "gc", "aba", "siro", "lenio",
+                   "jak", "elt", "splenec", "azm", "physio"),
+                 c("리툭시맙 Rituximab",
+                   "아자티오프린/MMF",
+                   "프레드니손 Prednisone",
+                   "아바타셉트 Abatacept",
+                   "시롤리무스 Sirolimus",
+                   "레니올리십 Leniolisib (APDS)",
+                   "JAK 억제제",
+                   "엘트롬보팍 Eltrombopag",
+                   "비장절제 Splenectomy",
+                   "아지트로마이신 예방",
+                   "기도 청결 물리치료"))),
       sliderInput("tstart", "ARM 2 치료 시작 (년)", 0, 20, 5, 1),
 
       hr(),
@@ -248,17 +305,19 @@ ui <- fluidPage(
         tabPanel("8 · 시나리오 비교",
           br(), fluidRow(
             column(3, selectInput("cmp_set", "비교 세트",
-              c("용량 (300-1000 mg/kg)" = "dose",
-                "경로·간격 (AUC 매칭)" = "route",
-                "진단 지연 (1/4/7/15년)" = "delay",
-                "불응성 ITP 4개 전략" = "itp",
-                "GLILD 4개 전략" = "glild"))),
+              setNames(c("dose", "route", "delay", "itp", "glild"),
+                       c("용량 (300-1000 mg/kg)",
+                         "경로·간격 (AUC 매칭)",
+                         "진단 지연 (1/4/7/15년)",
+                         "불응성 ITP 4개 전략",
+                         "GLILD 4개 전략")))),
             column(3, selectInput("cmp_y", "종점",
-              c("혈청 IgG" = "IGG", "폐렴률" = "PNEU_YR",
-                "부비동염률" = "SINO_YR", "기관지확장증(Reiff)" = "BE",
-                "FEV1 %pred" = "FEV1", "DLCO %pred" = "DLCO",
-                "GLILD 활성도" = "GLILD", "혈소판" = "PLT",
-                "ARM 2 부담" = "ARM2", "삶의 질" = "QOL"))),
+              setNames(c("IGG", "PNEU_YR", "SINO_YR", "BE", "FEV1",
+                         "DLCO", "GLILD", "PLT", "ARM2", "QOL"),
+                       c("혈청 IgG", "폐렴률", "부비동염률",
+                         "기관지확장증(Reiff)", "FEV1 %pred",
+                         "DLCO %pred", "GLILD 활성도", "혈소판",
+                         "ARM 2 부담", "삶의 질")))),
             column(6, br(), helpText("각 세트는 실행 시 새로 시뮬레이션됩니다."))),
           plotOutput("p_cmp", height = "380px"),
           hr(), DTOutput("t_cmp")),
@@ -281,7 +340,8 @@ ui <- fluidPage(
         tabPanel("10 · 검증 & 진단",
           br(), h5("공개 문헌 앵커 대조 (Validation anchors)"),
           DTOutput("t_anchor"),
-          hr(), h5("모델 진단 (Diagnostics — 34개, 모두 실패할 수 있는 검사)"),
+          hr(), h5(sprintf("모델 진단 (Diagnostics — %d개, 모두 실패할 수 있는 검사)",
+                          nrow(BUILD$diagnostics))),
           DTOutput("t_diag"),
           hr(), HTML("<small>진단 D7은 원래 <i>정확한 0</i>을 기대하고
             작성되었고, 모델이 그 기대를 <b>반증</b>했습니다. GLILD 방정식에
@@ -401,28 +461,41 @@ server <- function(input, output, session) {
   ## ================= TAB 1 ==========================================
   output$t_pheno <- renderTable({
     d <- R()$main; l <- tail(d, 1)
-    tibble(지표 = c("혈청 IgG (mg/dL)", "전환 기억 B (% of B)",
-                    "CD21low B (% of B)", "나이브 B (% of B)",
-                    "총 B세포 (/uL)", "가용성 BAFF (x정상)"),
-           값 = sprintf("%.1f", c(l$IGG, l$SMBPCT, l$CD21PCT,
-                                 l$NAIVEPCT, l$BTOTAL, l$BAFF)))
+    ## Column names are set with setNames rather than written as R
+    ## identifiers: a non-ASCII IDENTIFIER cannot be parsed when R runs
+    ## in the C/POSIX locale, which is the container default, and that
+    ## alone stopped this app from loading. (validation 2026-12-16)
+    tibble(metric = c("혈청 IgG (mg/dL)", "전환 기억 B (% of B)",
+                      "CD21low B (% of B)", "나이브 B (% of B)",
+                      "총 B세포 (/uL)", "가용성 BAFF (x정상)"),
+           value  = sprintf("%.1f", c(l$IGG, l$SMBPCT, l$CD21PCT,
+                                      l$NAIVEPCT, l$BTOTAL, l$BAFF))) %>%
+      setNames(c("지표", "값"))
   }, colnames = TRUE)
 
   output$t_outcome <- renderTable({
     d <- R()$main; l <- tail(d, 1)
     w <- d %>% filter(time >= max(time) - 28)
-    tibble(지표 = c("IgG trough (mg/dL)", "폐렴 (/년)", "부비동염 (/년)",
-                    "기관지확장증 (Reiff 0-18)", "FEV1 (%pred)",
-                    "DLCO (%pred)", "누적 폐렴", "삶의 질"),
-           값 = sprintf("%.2f", c(min(w$IGG), mean(w$PNEU_YR),
-                                 mean(w$SINO_YR), l$BE, l$FEV1, l$DLCO,
-                                 l$PNEU_CUM, l$QOL)))
+    tibble(metric = c("IgG trough (mg/dL)", "폐렴 (/년)", "부비동염 (/년)",
+                      "기관지확장증 (Reiff 0-18)", "FEV1 (%pred)",
+                      "DLCO (%pred)", "누적 폐렴", "삶의 질"),
+           value  = sprintf("%.2f", c(min(w$IGG), mean(w$PNEU_YR),
+                                      mean(w$SINO_YR), l$BE, l$FEV1, l$DLCO,
+                                      l$PNEU_CUM, l$QOL))) %>%
+      setNames(c("지표", "값"))
   })
 
   output$t_struct <- renderTable({
-    tibble(항목 = c("ODE 구획", "파라미터", "시나리오", "진단 검사",
-                    "지도 노드", "참고문헌"),
-           값 = c("74", "224", "30", "34 (34 PASS)", "234", "118"))
+    tibble(metric = c("ODE 구획", "파라미터", "시나리오", "진단 검사",
+                      "지도 노드", "참고문헌"),
+           value  = c(as.character(length(mrgsolve::init(mod))),
+                      as.character(length(mrgsolve::param(mod))),
+                      as.character(nrow(dplyr::distinct(BUILD$scenarios,
+                                                        scn))),
+                      sprintf("%d (%d PASS)", nrow(BUILD$diagnostics),
+                              sum(BUILD$diagnostics$pass)),
+                      "238", "124")) %>%
+      setNames(c("항목", "값"))
   })
 
   output$p_euro <- renderPlot({
@@ -719,12 +792,13 @@ server <- function(input, output, session) {
 
   output$t_tradeoff <- renderTable({
     d <- R()$main; w <- d %>% filter(time >= max(time) - 28)
-    tibble(항목 = c("순 면역억제 부담", "감수성 배수",
-                    "누적 면역억제 노출", "누적 침습감염",
-                    "ARM 2 부담", "모델 생존확률"),
-           값 = sprintf("%.3f", c(mean(w$ISBURDEN), mean(w$SUSC),
-                                 tail(d$ISCUM,1), tail(d$INVAS_CUM,1),
-                                 tail(d$ARM2,1), tail(d$SURV,1))))
+    tibble(metric = c("순 면역억제 부담", "감수성 배수",
+                      "누적 면역억제 노출", "누적 침습감염",
+                      "ARM 2 부담", "모델 생존확률"),
+           value  = sprintf("%.3f", c(mean(w$ISBURDEN), mean(w$SUSC),
+                                      tail(d$ISCUM,1), tail(d$INVAS_CUM,1),
+                                      tail(d$ARM2,1), tail(d$SURV,1)))) %>%
+      setNames(c("항목", "값"))
   })
 
   ## ================= TAB 8 ==========================================
