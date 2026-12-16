@@ -95,7 +95,9 @@ ui <- fluidPage(
       sliderInput("fres", "약물저항 클론 분획 FRES", 0.01, 0.90, 0.30, 0.01),
       sliderInput("sensf", "약물 감수성 배수", 0.2, 3.0, 1.0, 0.1),
       sliderInput("nkf", "NK 밀도 배수", 0.2, 2.5, 1.0, 0.1),
-      sliderInput("deficit", "감시 결손 (질환 공격성)", 0.0, 0.45, 0.25, 0.01),
+      sliderInput("deficit", "감시 결손 (질환 공격성)", 0.0, 0.60, 0.424, 0.001),
+      tags$p(style = "color:#666;font-size:11px;margin-top:-6px;",
+             "병기를 바꾸면 Agar 2010 5년 생존율에 맞춰 보정된 값으로 자동 설정됩니다."),
       numericInput("wt", "체중 (kg)", 75, 40, 140, 1),
       numericInput("bsa", "체표면적 (m²)", 1.85, 1.3, 2.5, 0.05),
       hr(),
@@ -155,7 +157,12 @@ ui <- fluidPage(
                  DT::dataTableOutput("t_cmp")),
         tabPanel("⑬ 구조 실험",
                  br(),
-                 tags$p(strong("E1"), " — 모가물리주맙의 구획 격차는 노출이 아니라 효과세포 때문이다."),
+                 tags$p(strong("E1"), " — 모가물리주맙의 구획 격차는 ", strong("노출 때문이 아니다"),
+                        ": 피부 CCR4 점유율은 1 mg/kg에서 이미 0.85이므로 용량을 3배로 올려도 피부 반응은 움직이지 않습니다."),
+                 tags$p(style = "color:#8a5a00;font-size:12px;",
+                        "2026-12-16 검증 결과: NK 밀도 결손을 없애도(NKRSK 0.12→1.0) 피부 반응이 ",
+                        strong("좋아지지 않습니다"), ". 즉 이 모델은 '효과세포 격차' 가설을 지지하지 않으며, ",
+                        "모가물리주맙의 피부 효과는 CCR4 의존 귀소 차단과 CCR4-high 조절 T세포 제거로 설명됩니다 (⑦탭)."),
                  DT::dataTableOutput("t_e1"), br(),
                  tags$p(strong("E6"), " — CD69 하나만 움직여 MF에서 Sézary로."),
                  plotOutput("p_e6", height = "280px"))
@@ -168,6 +175,13 @@ ui <- fluidPage(
 ##  SERVER
 ## =============================================================================
 server <- function(input, output, session) {
+
+  ## 2026-12-16: the deficit is now a CALIBRATED per-stage quantity (solved so
+  ## the untreated arm reproduces Agar 2010 five-year OS), so changing the
+  ## stage has to move the slider with it.
+  observeEvent(input$stage, {
+    updateSliderInput(session, "deficit", value = ctcl_stage_deficit(input$stage))
+  })
 
   observeEvent(input$kind, {
     if (input$kind == "MF") {
@@ -361,10 +375,15 @@ server <- function(input, output, session) {
       pivot_longer(-time)
     ggplot(d, aes(time, value, colour = name)) + geom_line(linewidth = 0.9) +
       geom_hline(yintercept = 50, linetype = "dashed", colour = "grey40") +
+      geom_hline(yintercept = 0, colour = "grey80") +
+      ## 2026-12-16: a progressing arm runs to -1,500%, which pushed the 50%
+      ## partial-response line into the top pixel row and made the panel
+      ## unreadable.  The response criteria live between -100 and 100.
+      coord_cartesian(ylim = c(-110, 100)) +
       scale_colour_manual(values = c(피부 = PAL[["skin"]], 혈액 = PAL[["blood"]],
                                      림프절 = PAL[["node"]])) +
       labs(title = "구획별 기저 대비 감소율", x = "일", y = "% 감소", colour = NULL,
-           subtitle = "점선 = 50% (부분반응). GLOBAL 반응은 세 선이 모두 위에 있어야 성립") + THEME
+           subtitle = "점선 = 50% (부분반응). GLOBAL 반응은 세 선이 모두 위에 있어야 성립 (축은 -110~100%로 고정)") + THEME
   })
 
   output$t_resp <- DT::renderDataTable({
@@ -385,7 +404,7 @@ server <- function(input, output, session) {
       geom_line(linewidth = 0.8) + geom_hline(yintercept = 1, colour = "grey70") +
       labs(title = "두 번째 상태변수 — 감시 (기저 대비)", x = "일", y = "배수",
            colour = NULL, linetype = NULL,
-           subtitle = "화학요법은 클론과 감시를 함께 지웁니다. ECP·인터페론은 감시만 올립니다.") + THEME
+           subtitle = "화학요법은 클론과 감시를 함께 지웁니다. ECP·인터페론은 감시만 올립니다. (최저점을 보십시오 — 종료 시점에는 이미 회복되어 있습니다)") + THEME
   })
 
   output$p_ttnt <- renderPlot({

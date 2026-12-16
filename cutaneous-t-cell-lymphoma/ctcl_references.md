@@ -153,93 +153,132 @@
 116. **Kurz B, et al.** (2023). *Phototherapy: Theory and practice*. J Dtsch Dermatol Ges 21:882-897. [PMID 37485907](https://pubmed.ncbi.nlm.nih.gov/37485907/)
 117. **Sheern C, et al.** (2025). *Mycosis fungoides: a review*. Clin Exp Dermatol 50:2365-2375. [PMID 40721285](https://pubmed.ncbi.nlm.nih.gov/40721285/)
 118. **Ojeaburu L & Larsen T** (2023). *Mycosis Fungoides*. J Brown Hosp Med 2:85106. [PMID 40028308](https://pubmed.ncbi.nlm.nih.gov/40028308/)
-119. **Anon** (2012). *Mechlorethamine*. . [PMID 31643828](https://pubmed.ncbi.nlm.nih.gov/31643828/)
-120. **Denis D, et al.** (2019). *Management of mycosis fungoides-type cutaneous T-cell lymphoma (MF-CTCL): focus on chlormethine gel*. Cancer Manag Res 11:2241-2251. [PMID 30962713](https://pubmed.ncbi.nlm.nih.gov/30962713/)
-121. **André R** (2024). *Mycosis fungoides palmaris and plantaris*. Ital J Dermatol Venerol 159:1-3. [PMID 38015570](https://pubmed.ncbi.nlm.nih.gov/38015570/)
-122. **Elsayad K, et al.** (2024). *Radiotherapy in cutaneous lymphomas: Recommendations from the EORTC cutaneous lymphoma tumour group*. Eur J Cancer 212:115064. [PMID 39418694](https://pubmed.ncbi.nlm.nih.gov/39418694/)
-123. **Specht L & Skov L** (2019). *Cutaneous Lymphomas*. Clin Oncol (R Coll Radiol) 31:797-807. [PMID 31405542](https://pubmed.ncbi.nlm.nih.gov/31405542/)
-124. **Vitiello P, et al.** (2023). *Multidisciplinary Approach to the Diagnosis and Therapy of Mycosis Fungoides*. Healthcare (Basel) 11. [PMID 36833148](https://pubmed.ncbi.nlm.nih.gov/36833148/)
+119. **Denis D, et al.** (2019). *Management of mycosis fungoides-type cutaneous T-cell lymphoma (MF-CTCL): focus on chlormethine gel*. Cancer Manag Res 11:2241-2251. [PMID 30962713](https://pubmed.ncbi.nlm.nih.gov/30962713/)
+120. **André R** (2024). *Mycosis fungoides palmaris and plantaris*. Ital J Dermatol Venerol 159:1-3. [PMID 38015570](https://pubmed.ncbi.nlm.nih.gov/38015570/)
+121. **Elsayad K, et al.** (2024). *Radiotherapy in cutaneous lymphomas: Recommendations from the EORTC cutaneous lymphoma tumour group*. Eur J Cancer 212:115064. [PMID 39418694](https://pubmed.ncbi.nlm.nih.gov/39418694/)
+122. **Specht L & Skov L** (2019). *Cutaneous Lymphomas*. Clin Oncol (R Coll Radiol) 31:797-807. [PMID 31405542](https://pubmed.ncbi.nlm.nih.gov/31405542/)
+123. **Vitiello P, et al.** (2023). *Multidisciplinary Approach to the Diagnosis and Therapy of Mycosis Fungoides*. Healthcare (Basel) 11. [PMID 36833148](https://pubmed.ncbi.nlm.nih.gov/36833148/)
 
 ## J. 레티노이드 · 인터페론 · 광분리교환술 (Bexarotene, Interferon, ECP)
 
-125. **Anon** (2012). *Bexarotene*. . [PMID 31643658](https://pubmed.ncbi.nlm.nih.gov/31643658/)
-126. **Lowe MN & Plosker GL** (2000). *Bexarotene*. Am J Clin Dermatol 1:245-50; discussion 251-2. [PMID 11702369](https://pubmed.ncbi.nlm.nih.gov/11702369/)
-127. **Dani T & Knobler R** (2009). *Extracorporeal photoimmunotherapy-photopheresis*. Front Biosci (Landmark Ed) 14:4769-77. [PMID 19273388](https://pubmed.ncbi.nlm.nih.gov/19273388/)
-128. **Cho A, et al.** (2018). *Extracorporeal Photopheresis-An Overview*. Front Med (Lausanne) 5:236. [PMID 30211164](https://pubmed.ncbi.nlm.nih.gov/30211164/)
-129. **Rizzo LFL, et al.** (2017). *Drug-induced hypothyroidism*. Medicina (B Aires) 77:394-404. [PMID 29044016](https://pubmed.ncbi.nlm.nih.gov/29044016/)
-130. **Makita N, et al.** (2019). *Bexarotene-induced hypothyroidism: Characteristics and therapeutic strategies*. Clin Endocrinol (Oxf) 91:195-200. [PMID 30903705](https://pubmed.ncbi.nlm.nih.gov/30903705/)
-131. **Manaka K, et al.** (2024). *Bexarotene-induced hypothyroidism and dyslipidemia; a nation-wide study*. Endocr J 71:777-787. [PMID 38839346](https://pubmed.ncbi.nlm.nih.gov/38839346/)
+124. **Lowe MN & Plosker GL** (2000). *Bexarotene*. Am J Clin Dermatol 1:245-50; discussion 251-2. [PMID 11702369](https://pubmed.ncbi.nlm.nih.gov/11702369/)
+125. **Dani T & Knobler R** (2009). *Extracorporeal photoimmunotherapy-photopheresis*. Front Biosci (Landmark Ed) 14:4769-77. [PMID 19273388](https://pubmed.ncbi.nlm.nih.gov/19273388/)
+126. **Cho A, et al.** (2018). *Extracorporeal Photopheresis-An Overview*. Front Med (Lausanne) 5:236. [PMID 30211164](https://pubmed.ncbi.nlm.nih.gov/30211164/)
+127. **Rizzo LFL, et al.** (2017). *Drug-induced hypothyroidism*. Medicina (B Aires) 77:394-404. [PMID 29044016](https://pubmed.ncbi.nlm.nih.gov/29044016/)
+128. **Makita N, et al.** (2019). *Bexarotene-induced hypothyroidism: Characteristics and therapeutic strategies*. Clin Endocrinol (Oxf) 91:195-200. [PMID 30903705](https://pubmed.ncbi.nlm.nih.gov/30903705/)
+129. **Manaka K, et al.** (2024). *Bexarotene-induced hypothyroidism and dyslipidemia; a nation-wide study*. Endocr J 71:777-787. [PMID 38839346](https://pubmed.ncbi.nlm.nih.gov/38839346/)
 
 ## K. HDAC 억제제 (Vorinostat, Romidepsin, Chidamide)
 
-132. **Anon** (2012). *Vorinostat*. . [PMID 31643336](https://pubmed.ncbi.nlm.nih.gov/31643336/)
-133. **Smolewski P & Robak T** (2017). *The discovery and development of romidepsin for the treatment of T-cell lymphoma*. Expert Opin Drug Discov 12:859-873. [PMID 28641053](https://pubmed.ncbi.nlm.nih.gov/28641053/)
-134. **Pang Z, et al.** (2025). *Linperlisib Plus Chidamide in Relapsed or Refractory Cutaneous T-Cell Lymphoma: A Nonrandomized Clinical Trial*. JAMA Dermatol 161:923-930. [PMID 40601335](https://pubmed.ncbi.nlm.nih.gov/40601335/)
-135. **Kim M, et al.** (2012). *Romidepsin: a histone deacetylase inhibitor for refractory cutaneous T-cell lymphoma*. Ann Pharmacother 46:1340-8. [PMID 22968522](https://pubmed.ncbi.nlm.nih.gov/22968522/)
-136. **Bubna AK** (2015). *Vorinostat-An Overview*. Indian J Dermatol 60:419. [PMID 26288427](https://pubmed.ncbi.nlm.nih.gov/26288427/)
-137. **Duvic M & Vu J** (2007). *Vorinostat: a new oral histone deacetylase inhibitor approved for cutaneous T-cell lymphoma*. Expert Opin Investig Drugs 16:1111-20. [PMID 17594194](https://pubmed.ncbi.nlm.nih.gov/17594194/)
-138. **Ong SY & Zain JM** (2024). *Aggressive T-cell lymphomas: 2024: Updates on diagnosis, risk stratification, and management*. Am J Hematol 99:439-456. [PMID 38304959](https://pubmed.ncbi.nlm.nih.gov/38304959/)
-139. **Nizamuddin IA & Mehta-Shah N** (2024). *BV and beyond: how to incorporate novel agents into PTCL management*. Hematology Am Soc Hematol Educ Program 2024:54-61. [PMID 39644004](https://pubmed.ncbi.nlm.nih.gov/39644004/)
+130. **Smolewski P & Robak T** (2017). *The discovery and development of romidepsin for the treatment of T-cell lymphoma*. Expert Opin Drug Discov 12:859-873. [PMID 28641053](https://pubmed.ncbi.nlm.nih.gov/28641053/)
+131. **Pang Z, et al.** (2025). *Linperlisib Plus Chidamide in Relapsed or Refractory Cutaneous T-Cell Lymphoma: A Nonrandomized Clinical Trial*. JAMA Dermatol 161:923-930. [PMID 40601335](https://pubmed.ncbi.nlm.nih.gov/40601335/)
+132. **Kim M, et al.** (2012). *Romidepsin: a histone deacetylase inhibitor for refractory cutaneous T-cell lymphoma*. Ann Pharmacother 46:1340-8. [PMID 22968522](https://pubmed.ncbi.nlm.nih.gov/22968522/)
+133. **Bubna AK** (2015). *Vorinostat-An Overview*. Indian J Dermatol 60:419. [PMID 26288427](https://pubmed.ncbi.nlm.nih.gov/26288427/)
+134. **Duvic M & Vu J** (2007). *Vorinostat: a new oral histone deacetylase inhibitor approved for cutaneous T-cell lymphoma*. Expert Opin Investig Drugs 16:1111-20. [PMID 17594194](https://pubmed.ncbi.nlm.nih.gov/17594194/)
+135. **Ong SY & Zain JM** (2024). *Aggressive T-cell lymphomas: 2024: Updates on diagnosis, risk stratification, and management*. Am J Hematol 99:439-456. [PMID 38304959](https://pubmed.ncbi.nlm.nih.gov/38304959/)
+136. **Nizamuddin IA & Mehta-Shah N** (2024). *BV and beyond: how to incorporate novel agents into PTCL management*. Hematology Am Soc Hematol Educ Program 2024:54-61. [PMID 39644004](https://pubmed.ncbi.nlm.nih.gov/39644004/)
 
 ## L. 모가물리주맙 · 항CCR4 항체 (Mogamulizumab / anti-CCR4)
 
-140. **Anon** (2006). *Mogamulizumab*. . [PMID 30272896](https://pubmed.ncbi.nlm.nih.gov/30272896/)
-141. **Anon** (2012). *Mogamulizumab*. . [PMID 31643268](https://pubmed.ncbi.nlm.nih.gov/31643268/)
-142. **Yoshimitsu M, et al.** (2025). *A phase 2 trial of CHOP with anti-CCR4 antibody mogamulizumab for older patients with adult T-cell leukemia/lymphoma*. Blood 146:1440-1449. [PMID 40373281](https://pubmed.ncbi.nlm.nih.gov/40373281/)
-143. **Querfeld C** (2022). *Mechanisms of resistance to mogamulizumab*. Blood 139:3674-3676. [PMID 35771561](https://pubmed.ncbi.nlm.nih.gov/35771561/)
-144. **Nakahata S, et al.** (2023). *Understanding the Immunopathology of HTLV-1-Associated Adult T-Cell Leukemia/Lymphoma: A Comprehensive Review*. Biomolecules 13. [PMID 37892225](https://pubmed.ncbi.nlm.nih.gov/37892225/)
-145. **Izutsu K, et al.** (2023). *An open-label, single-arm phase 2 trial of valemetostat for relapsed or refractory adult T-cell leukemia/lymphoma*. Blood 141:1159-1168. [PMID 36150143](https://pubmed.ncbi.nlm.nih.gov/36150143/)
-146. **Alaterre C, et al.** (2025). *Mogamulizumab-induced bone granuloma*. Joint Bone Spine 92:105782. [PMID 39332664](https://pubmed.ncbi.nlm.nih.gov/39332664/)
+137. **Yoshimitsu M, et al.** (2025). *A phase 2 trial of CHOP with anti-CCR4 antibody mogamulizumab for older patients with adult T-cell leukemia/lymphoma*. Blood 146:1440-1449. [PMID 40373281](https://pubmed.ncbi.nlm.nih.gov/40373281/)
+138. **Querfeld C** (2022). *Mechanisms of resistance to mogamulizumab*. Blood 139:3674-3676. [PMID 35771561](https://pubmed.ncbi.nlm.nih.gov/35771561/)
+139. **Nakahata S, et al.** (2023). *Understanding the Immunopathology of HTLV-1-Associated Adult T-Cell Leukemia/Lymphoma: A Comprehensive Review*. Biomolecules 13. [PMID 37892225](https://pubmed.ncbi.nlm.nih.gov/37892225/)
+140. **Izutsu K, et al.** (2023). *An open-label, single-arm phase 2 trial of valemetostat for relapsed or refractory adult T-cell leukemia/lymphoma*. Blood 141:1159-1168. [PMID 36150143](https://pubmed.ncbi.nlm.nih.gov/36150143/)
+141. **Alaterre C, et al.** (2025). *Mogamulizumab-induced bone granuloma*. Joint Bone Spine 92:105782. [PMID 39332664](https://pubmed.ncbi.nlm.nih.gov/39332664/)
 
 ## M. 브렌툭시맙 베도틴 · 항체-약물 접합체 (Brentuximab Vedotin & ADCs)
 
-147. **Horwitz S, et al.** (2022). *The ECHELON-2 Trial: 5-year results of a randomized, phase III study of brentuximab vedotin with chemotherapy for CD30-positive peripheral T-cell lymphoma*. Ann Oncol 33:288-298. [PMID 34921960](https://pubmed.ncbi.nlm.nih.gov/34921960/)
-148. **Camidge DR, et al.** (2024). *Telisotuzumab Vedotin Monotherapy in Patients With Previously Treated c-Met Protein-Overexpressing Advanced Nonsquamous EGFR-Wildtype Non-Small Cell Lung Cancer in the Phase II LUMINOSITY Trial*. J Clin Oncol 42:3000-3011. [PMID 38843488](https://pubmed.ncbi.nlm.nih.gov/38843488/)
-149. **Horwitz S, et al.** (2019). *Brentuximab vedotin with chemotherapy for CD30-positive peripheral T-cell lymphoma (ECHELON-2): a global, double-blind, randomised, phase 3 trial*. Lancet 393:229-240. [PMID 30522922](https://pubmed.ncbi.nlm.nih.gov/30522922/)
-150. **Connors JM, et al.** (2018). *Brentuximab Vedotin with Chemotherapy for Stage III or IV Hodgkin's Lymphoma*. N Engl J Med 378:331-344. [PMID 29224502](https://pubmed.ncbi.nlm.nih.gov/29224502/)
-151. **Kuruvilla J, et al.** (2021). *Pembrolizumab versus brentuximab vedotin in relapsed or refractory classical Hodgkin lymphoma (KEYNOTE-204): an interim analysis of a multicentre, randomised, open-label, phase 3 study*. Lancet Oncol 22:512-524. [PMID 33721562](https://pubmed.ncbi.nlm.nih.gov/33721562/)
+142. **Horwitz S, et al.** (2022). *The ECHELON-2 Trial: 5-year results of a randomized, phase III study of brentuximab vedotin with chemotherapy for CD30-positive peripheral T-cell lymphoma*. Ann Oncol 33:288-298. [PMID 34921960](https://pubmed.ncbi.nlm.nih.gov/34921960/)
+143. **Camidge DR, et al.** (2024). *Telisotuzumab Vedotin Monotherapy in Patients With Previously Treated c-Met Protein-Overexpressing Advanced Nonsquamous EGFR-Wildtype Non-Small Cell Lung Cancer in the Phase II LUMINOSITY Trial*. J Clin Oncol 42:3000-3011. [PMID 38843488](https://pubmed.ncbi.nlm.nih.gov/38843488/)
+144. **Horwitz S, et al.** (2019). *Brentuximab vedotin with chemotherapy for CD30-positive peripheral T-cell lymphoma (ECHELON-2): a global, double-blind, randomised, phase 3 trial*. Lancet 393:229-240. [PMID 30522922](https://pubmed.ncbi.nlm.nih.gov/30522922/)
+145. **Connors JM, et al.** (2018). *Brentuximab Vedotin with Chemotherapy for Stage III or IV Hodgkin's Lymphoma*. N Engl J Med 378:331-344. [PMID 29224502](https://pubmed.ncbi.nlm.nih.gov/29224502/)
+146. **Kuruvilla J, et al.** (2021). *Pembrolizumab versus brentuximab vedotin in relapsed or refractory classical Hodgkin lymphoma (KEYNOTE-204): an interim analysis of a multicentre, randomised, open-label, phase 3 study*. Lancet Oncol 22:512-524. [PMID 33721562](https://pubmed.ncbi.nlm.nih.gov/33721562/)
 
 ## N. 전신 화학요법 · 알렘투주맙 · 동종조혈모세포이식 (Chemotherapy, Alemtuzumab, allo-HSCT)
 
-152. **Weinstein GD** (1977). *Methotrexate*. Ann Intern Med 86:199-204. [PMID 319725](https://pubmed.ncbi.nlm.nih.gov/319725/)
-153. **Wood GS & Wu J** (2015). *Methotrexate and Pralatrexate*. Dermatol Clin 33:747-55. [PMID 26433846](https://pubmed.ncbi.nlm.nih.gov/26433846/)
-154. **Ravandi F & O'Brien S** (2005). *Alemtuzumab*. Expert Rev Anticancer Ther 5:39-51. [PMID 15757437](https://pubmed.ncbi.nlm.nih.gov/15757437/)
-155. **Dearden CE, et al.** (2002). *Alemtuzumab in T-cell malignancies*. Med Oncol 19 Suppl:S27-32. [PMID 12180489](https://pubmed.ncbi.nlm.nih.gov/12180489/)
-156. **Chung CG & Poligone B** (2015). *Cutaneous T cell Lymphoma: an Update on Pathogenesis and Systemic Therapy*. Curr Hematol Malig Rep 10:468-76. [PMID 26626770](https://pubmed.ncbi.nlm.nih.gov/26626770/)
+147. **Weinstein GD** (1977). *Methotrexate*. Ann Intern Med 86:199-204. [PMID 319725](https://pubmed.ncbi.nlm.nih.gov/319725/)
+148. **Wood GS & Wu J** (2015). *Methotrexate and Pralatrexate*. Dermatol Clin 33:747-55. [PMID 26433846](https://pubmed.ncbi.nlm.nih.gov/26433846/)
+149. **Ravandi F & O'Brien S** (2005). *Alemtuzumab*. Expert Rev Anticancer Ther 5:39-51. [PMID 15757437](https://pubmed.ncbi.nlm.nih.gov/15757437/)
+150. **Dearden CE, et al.** (2002). *Alemtuzumab in T-cell malignancies*. Med Oncol 19 Suppl:S27-32. [PMID 12180489](https://pubmed.ncbi.nlm.nih.gov/12180489/)
+151. **Chung CG & Poligone B** (2015). *Cutaneous T cell Lymphoma: an Update on Pathogenesis and Systemic Therapy*. Curr Hematol Malig Rep 10:468-76. [PMID 26626770](https://pubmed.ncbi.nlm.nih.gov/26626770/)
 
 ## O. 항체 조직 분포 · ADCC · QSP/PBPK 방법론 (Antibody Biodistribution, ADCC, QSP Methods)
 
-157. **Shah DK & Betts AM** (2013). *Antibody biodistribution coefficients: inferring tissue concentrations of monoclonal antibodies based on the plasma concentrations in several preclinical species and human*. MAbs 5:297-305. [PMID 23406896](https://pubmed.ncbi.nlm.nih.gov/23406896/)
-158. **Dall'Acqua WF, et al.** (2006). *Properties of human IgG1s engineered for enhanced binding to the neonatal Fc receptor (FcRn)*. J Biol Chem 281:23514-24. [PMID 16793771](https://pubmed.ncbi.nlm.nih.gov/16793771/)
-159. **The MICAD Research Team** (2004). *(99m)Tc- anti-EGFR monoclonal antibody h-R3*. . [PMID 20641382](https://pubmed.ncbi.nlm.nih.gov/20641382/)
-160. **Ramirez DE, et al.** (2024). *Depletion of conventional CD4(+) T cells is required for robust priming and dissemination of tumor antigen-specific CD8(+) T cells in the setting of anti-CD4 therapy*. J Immunother Cancer 12. [PMID 39521617](https://pubmed.ncbi.nlm.nih.gov/39521617/)
-161. **Balzano C, et al.** (1992). *CTLA-4 and CD28: similar proteins, neighbouring genes*. Int J Cancer Suppl 7:28-32. [PMID 1330947](https://pubmed.ncbi.nlm.nih.gov/1330947/)
-162. **Türeci Ӧ, et al.** (2019). *Characterization of zolbetuximab in pancreatic cancer models*. Oncoimmunology 8:e1523096. [PMID 30546962](https://pubmed.ncbi.nlm.nih.gov/30546962/)
-163. **Gray E, et al.** (2023). *SGN-B7H4V, an investigational vedotin ADC directed to the immune checkpoint ligand B7-H4, shows promising activity in preclinical models*. J Immunother Cancer 11. [PMID 37793853](https://pubmed.ncbi.nlm.nih.gov/37793853/)
-164. **Stip MC, et al.** (2023). *IgA antibody immunotherapy targeting GD2 is effective in preclinical neuroblastoma models*. J Immunother Cancer 11. [PMID 37479484](https://pubmed.ncbi.nlm.nih.gov/37479484/)
-165. **Strasser J, et al.** (2025). *A Kinetic Model of Antigen-Dependent IgG Oligomerization and Complement Binding*. Small Sci 5:2500149. [PMID 40666036](https://pubmed.ncbi.nlm.nih.gov/40666036/)
-166. **Ball K, et al.** (2023). *Strategies for clinical dose optimization of T cell-engaging therapies in oncology*. MAbs 15:2181016. [PMID 36823042](https://pubmed.ncbi.nlm.nih.gov/36823042/)
-167. **Scheuher B, et al.** (2024). *Towards a platform quantitative systems pharmacology (QSP) model for preclinical to clinical translation of antibody drug conjugates (ADCs)*. J Pharmacokinet Pharmacodyn 51:429-447. [PMID 37787918](https://pubmed.ncbi.nlm.nih.gov/37787918/)
-168. **Chelliah V, et al.** (2021). *Quantitative Systems Pharmacology Approaches for Immuno-Oncology: Adding Virtual Patients to the Development Paradigm*. Clin Pharmacol Ther 109:605-618. [PMID 32686076](https://pubmed.ncbi.nlm.nih.gov/32686076/)
-169. **Bloomingdale P, et al.** (2021). *Quantitative systems pharmacology in neuroscience: Novel methodologies and technologies*. CPT Pharmacometrics Syst Pharmacol 10:412-419. [PMID 33719204](https://pubmed.ncbi.nlm.nih.gov/33719204/)
-170. **Aghamiri SS, et al.** (2022). *Recent applications of quantitative systems pharmacology and machine learning models across diseases*. J Pharmacokinet Pharmacodyn 49:19-37. [PMID 34671863](https://pubmed.ncbi.nlm.nih.gov/34671863/)
-171. **Lesko LJ & van der Graaf PH** (2024). *Reflections on Model-Informed Drug Development*. Clin Pharmacol Ther 116:267-270. [PMID 39012331](https://pubmed.ncbi.nlm.nih.gov/39012331/)
-172. **Lin YW & Cheung SYA** (2024). *Model-Informed Drug Development (MIDD) for Antimicrobials*. Int J Antimicrob Agents 64:107392. [PMID 39549766](https://pubmed.ncbi.nlm.nih.gov/39549766/)
-173. **Zhao J, et al.** (2022). *Editorial: Model-informed drug development and evidence-based translational pharmacology*. Front Pharmacol 13:1086551. [PMID 36578539](https://pubmed.ncbi.nlm.nih.gov/36578539/)
+152. **Shah DK & Betts AM** (2013). *Antibody biodistribution coefficients: inferring tissue concentrations of monoclonal antibodies based on the plasma concentrations in several preclinical species and human*. MAbs 5:297-305. [PMID 23406896](https://pubmed.ncbi.nlm.nih.gov/23406896/)
+153. **Dall'Acqua WF, et al.** (2006). *Properties of human IgG1s engineered for enhanced binding to the neonatal Fc receptor (FcRn)*. J Biol Chem 281:23514-24. [PMID 16793771](https://pubmed.ncbi.nlm.nih.gov/16793771/)
+154. **Ramirez DE, et al.** (2024). *Depletion of conventional CD4(+) T cells is required for robust priming and dissemination of tumor antigen-specific CD8(+) T cells in the setting of anti-CD4 therapy*. J Immunother Cancer 12. [PMID 39521617](https://pubmed.ncbi.nlm.nih.gov/39521617/)
+155. **Balzano C, et al.** (1992). *CTLA-4 and CD28: similar proteins, neighbouring genes*. Int J Cancer Suppl 7:28-32. [PMID 1330947](https://pubmed.ncbi.nlm.nih.gov/1330947/)
+156. **Türeci Ӧ, et al.** (2019). *Characterization of zolbetuximab in pancreatic cancer models*. Oncoimmunology 8:e1523096. [PMID 30546962](https://pubmed.ncbi.nlm.nih.gov/30546962/)
+157. **Gray E, et al.** (2023). *SGN-B7H4V, an investigational vedotin ADC directed to the immune checkpoint ligand B7-H4, shows promising activity in preclinical models*. J Immunother Cancer 11. [PMID 37793853](https://pubmed.ncbi.nlm.nih.gov/37793853/)
+158. **Stip MC, et al.** (2023). *IgA antibody immunotherapy targeting GD2 is effective in preclinical neuroblastoma models*. J Immunother Cancer 11. [PMID 37479484](https://pubmed.ncbi.nlm.nih.gov/37479484/)
+159. **Strasser J, et al.** (2025). *A Kinetic Model of Antigen-Dependent IgG Oligomerization and Complement Binding*. Small Sci 5:2500149. [PMID 40666036](https://pubmed.ncbi.nlm.nih.gov/40666036/)
+160. **Ball K, et al.** (2023). *Strategies for clinical dose optimization of T cell-engaging therapies in oncology*. MAbs 15:2181016. [PMID 36823042](https://pubmed.ncbi.nlm.nih.gov/36823042/)
+161. **Scheuher B, et al.** (2024). *Towards a platform quantitative systems pharmacology (QSP) model for preclinical to clinical translation of antibody drug conjugates (ADCs)*. J Pharmacokinet Pharmacodyn 51:429-447. [PMID 37787918](https://pubmed.ncbi.nlm.nih.gov/37787918/)
+162. **Chelliah V, et al.** (2021). *Quantitative Systems Pharmacology Approaches for Immuno-Oncology: Adding Virtual Patients to the Development Paradigm*. Clin Pharmacol Ther 109:605-618. [PMID 32686076](https://pubmed.ncbi.nlm.nih.gov/32686076/)
+163. **Bloomingdale P, et al.** (2021). *Quantitative systems pharmacology in neuroscience: Novel methodologies and technologies*. CPT Pharmacometrics Syst Pharmacol 10:412-419. [PMID 33719204](https://pubmed.ncbi.nlm.nih.gov/33719204/)
+164. **Aghamiri SS, et al.** (2022). *Recent applications of quantitative systems pharmacology and machine learning models across diseases*. J Pharmacokinet Pharmacodyn 49:19-37. [PMID 34671863](https://pubmed.ncbi.nlm.nih.gov/34671863/)
+165. **Lesko LJ & van der Graaf PH** (2024). *Reflections on Model-Informed Drug Development*. Clin Pharmacol Ther 116:267-270. [PMID 39012331](https://pubmed.ncbi.nlm.nih.gov/39012331/)
+166. **Lin YW & Cheung SYA** (2024). *Model-Informed Drug Development (MIDD) for Antimicrobials*. Int J Antimicrob Agents 64:107392. [PMID 39549766](https://pubmed.ncbi.nlm.nih.gov/39549766/)
+167. **Zhao J, et al.** (2022). *Editorial: Model-informed drug development and evidence-based translational pharmacology*. Front Pharmacol 13:1086551. [PMID 36578539](https://pubmed.ncbi.nlm.nih.gov/36578539/)
 
 ## P. 새로운 표적 · 병용전략 (Emerging Targets & Combinations)
 
-174. **Figgitt DP, et al.** (2000). *Denileukin diftitox*. Am J Clin Dermatol 1:67-72; discussion 73. [PMID 11702307](https://pubmed.ncbi.nlm.nih.gov/11702307/)
-175. **Saxon M** (2000). *Denileukin diftitox*. Clin J Oncol Nurs 4:289, 293. [PMID 11899329](https://pubmed.ncbi.nlm.nih.gov/11899329/)
-176. **Martinez XU, et al.** (2019). *Leukaemic variants of cutaneous T-cell lymphoma: Erythrodermic mycosis fungoides and Sézary syndrome*. Best Pract Res Clin Haematol 32:239-252. [PMID 31585624](https://pubmed.ncbi.nlm.nih.gov/31585624/)
-177. **Chung CG & William BM** (2021). *Editorial: Cutaneous T-Cell Lymphomas*. Front Oncol 11:649714. [PMID 33634035](https://pubmed.ncbi.nlm.nih.gov/33634035/)
-178. **Moskowitz AJ, et al.** (2021). *A phase 2 biomarker-driven study of ruxolitinib demonstrates effectiveness of JAK/STAT targeting in T-cell lymphomas*. Blood 138:2828-2837. [PMID 34653242](https://pubmed.ncbi.nlm.nih.gov/34653242/)
-179. **Scarfò I, et al.** (2019). *CAR-Based Approaches to Cutaneous T-Cell Lymphoma*. Front Oncol 9:259. [PMID 31058076](https://pubmed.ncbi.nlm.nih.gov/31058076/)
-180. **Iyer SP, et al.** (2025). *Safety and activity of CTX130, a CD70-targeted allogeneic CRISPR-Cas9-engineered CAR T-cell therapy, in patients with relapsed or refractory T-cell malignancies (COBALT-LYM): a single-arm, open-label, phase 1, dose-escalation study*. Lancet Oncol 26:110-122. [PMID 39617017](https://pubmed.ncbi.nlm.nih.gov/39617017/)
-181. **Willemze R, et al.** (2005). *WHO-EORTC classification for cutaneous lymphomas*. Blood 105:3768-85. [PMID 15692063](https://pubmed.ncbi.nlm.nih.gov/15692063/)
+168. **Figgitt DP, et al.** (2000). *Denileukin diftitox*. Am J Clin Dermatol 1:67-72; discussion 73. [PMID 11702307](https://pubmed.ncbi.nlm.nih.gov/11702307/)
+169. **Saxon M** (2000). *Denileukin diftitox*. Clin J Oncol Nurs 4:289, 293. [PMID 11899329](https://pubmed.ncbi.nlm.nih.gov/11899329/)
+170. **Martinez XU, et al.** (2019). *Leukaemic variants of cutaneous T-cell lymphoma: Erythrodermic mycosis fungoides and Sézary syndrome*. Best Pract Res Clin Haematol 32:239-252. [PMID 31585624](https://pubmed.ncbi.nlm.nih.gov/31585624/)
+171. **Chung CG & William BM** (2021). *Editorial: Cutaneous T-Cell Lymphomas*. Front Oncol 11:649714. [PMID 33634035](https://pubmed.ncbi.nlm.nih.gov/33634035/)
+172. **Moskowitz AJ, et al.** (2021). *A phase 2 biomarker-driven study of ruxolitinib demonstrates effectiveness of JAK/STAT targeting in T-cell lymphomas*. Blood 138:2828-2837. [PMID 34653242](https://pubmed.ncbi.nlm.nih.gov/34653242/)
+173. **Scarfò I, et al.** (2019). *CAR-Based Approaches to Cutaneous T-Cell Lymphoma*. Front Oncol 9:259. [PMID 31058076](https://pubmed.ncbi.nlm.nih.gov/31058076/)
+174. **Iyer SP, et al.** (2025). *Safety and activity of CTX130, a CD70-targeted allogeneic CRISPR-Cas9-engineered CAR T-cell therapy, in patients with relapsed or refractory T-cell malignancies (COBALT-LYM): a single-arm, open-label, phase 1, dose-escalation study*. Lancet Oncol 26:110-122. [PMID 39617017](https://pubmed.ncbi.nlm.nih.gov/39617017/)
+175. **Willemze R, et al.** (2005). *WHO-EORTC classification for cutaneous lymphomas*. Blood 105:3768-85. [PMID 15692063](https://pubmed.ncbi.nlm.nih.gov/15692063/)
 
 
 ---
+
+## Q. 보정 근거 — 이 모델이 실제로 맞춰진 숫자 (Calibration Anchors)
+
+2026-12-16 검증에서 추가되었습니다. v1은 "90명 가상 집단에서 세 개의 효력
+상수를 적합했다"고 적었지만 그 집단도, 임상시험 루프도, 채점 코드도 저장소에
+존재하지 않았습니다 — 숫자 세 개만 있었습니다. 지금은 `ctcl_vpop()` /
+`ctcl_trial()` / `ctcl_solve_potency()`가 모델 파일 안에 있고, **모든** 효력
+상수가 아래 논문 중 하나의 반응률에 대해 이분법으로 풀립니다. 생존은
+별도로 Agar 2010의 병기별 5년 생존율에 맞춰 감시 결손을 풀어 얻습니다.
+재현: `Rscript ctcl_validation_check.R` (52/52 PASS).
+
+176. **Agar NS, et al.** (2010). *Survival outcomes and prognostic factors in mycosis fungoides/Sézary syndrome: validation of the revised International Society for Cutaneous Lymphomas/European Organisation for Research and Treatment of Cancer staging proposal*. J Clin Oncol 28:4730-9. [PMID 20855822](https://pubmed.ncbi.nlm.nih.gov/20855822/)
+177. **Whittaker SJ, et al.** (2010). *Final results from a multicenter, international, pivotal study of romidepsin in refractory cutaneous T-cell lymphoma*. J Clin Oncol 28:4485-91. [PMID 20697094](https://pubmed.ncbi.nlm.nih.gov/20697094/)
+178. **Zinzani PL, et al.** (2000). *Gemcitabine treatment in pretreated cutaneous T-cell lymphoma: experience in 44 patients*. J Clin Oncol 18:2603-6. [PMID 10893292](https://pubmed.ncbi.nlm.nih.gov/10893292/)
+179. **Zackheim HS, et al.** (2003). *Low-dose methotrexate to treat mycosis fungoides: a retrospective study in 69 patients*. J Am Acad Dermatol 49:873-8. [PMID 14576667](https://pubmed.ncbi.nlm.nih.gov/14576667/)
+180. **Bernengo MG, et al.** (2007). *Low-dose intermittent alemtuzumab in the treatment of Sézary syndrome: clinical and immunologic findings in 14 patients*. Haematologica 92:784-94. [PMID 17550851](https://pubmed.ncbi.nlm.nih.gov/17550851/)
+181. **Hoppe RT, et al.** (2015). *Low-dose total skin electron beam therapy as an effective modality to reduce disease burden in patients with mycosis fungoides: results of a pooled analysis from 3 phase-II clinical trials*. J Am Acad Dermatol 72:286-92. [PMID 25476993](https://pubmed.ncbi.nlm.nih.gov/25476993/)
+182. **Lessin SR, et al.** (2013). *Topical chemotherapy in cutaneous T-cell lymphoma: positive results of a randomized, controlled, multicenter trial testing the efficacy and safety of a novel mechlorethamine, 0.02%, gel in mycosis fungoides*. JAMA Dermatol 149:25-32. [PMID 23069814](https://pubmed.ncbi.nlm.nih.gov/23069814/)
+183. **Talpur R, et al.** (2008). *Prevalence and treatment of Staphylococcus aureus colonization in patients with mycosis fungoides and Sézary syndrome*. Br J Dermatol 159:105-12. [PMID 18489588](https://pubmed.ncbi.nlm.nih.gov/18489588/)
+184. **Duvic M, et al.** (2001). *Bexarotene is effective and safe for treatment of refractory advanced-stage cutaneous T-cell lymphoma: multinational phase II-III trial results*. J Clin Oncol 19:2456-71. [PMID 11331325](https://pubmed.ncbi.nlm.nih.gov/11331325/)
+185. **Duvic M, et al.** (2001). *Phase 2 and 3 clinical trial of oral bexarotene (Targretin capsules) for the treatment of refractory or persistent early-stage cutaneous T-cell lymphoma*. Arch Dermatol 137:581-93. [PMID 11346336](https://pubmed.ncbi.nlm.nih.gov/11346336/)
+186. **Olsen EA** (2003). *Interferon in the treatment of cutaneous T-cell lymphoma*. Dermatol Ther 16:311-21. [PMID 14686974](https://pubmed.ncbi.nlm.nih.gov/14686974/)
+
+### 효력 상수 → 근거 대응표 (Parameter Provenance)
+
+| 파라미터 | 값 | 무엇에 맞췄나 | 문헌 |
+|---|---|---|---|
+| `EVOR` | 0.0068408 | 보리노스타트 피부 ORR 16% | Kim 2018 (MAVORIC) [101] |
+| `KADCC` | 0.066198 | 모가물리주맙 GLOBAL ORR 28% | Kim 2018 (MAVORIC) [101] |
+| `KBVKILL` | 0.033310 | 브렌툭시맙 CD30≥10% ORR4 56.3% | Prince 2017 (ALCANZA) [64] |
+| `EBEX` | 0.010811 | 벡사로텐 ORR 45% | Duvic 2001 [184] |
+| `EROM` | 0.158800 | 로미뎁신 ORR 34% | Whittaker 2010 [177] |
+| `EGEM` | 0.046710 | 젬시타빈 ORR 68% | Zinzani 2000 [178] |
+| `EMTX` | 0.068465 | 저용량 메토트렉세이트 ORR 33% | Zackheim 2003 [179] |
+| `EIFNK` | 0.0013512 | 인터페론 알파 ORR 45% | Olsen 2003 [186] |
+| `KADCA` | 0.023303 | 알렘투주맙 (Sézary) ORR 86% | Bernengo 2007 [180] |
+| `ETSEBK` | 0.086212 | 저선량 TSEB 12 Gy ORR 88% | Hoppe 2015 [181] |
+| `EUVB` | 0.031784 | 협대역 UVB 조기병기 ORR 85% | I절 (광선요법) |
+| `KECPD` | 0.81298 | ECP 단독 ORR 33% | J절 (ECP) |
+| `EECP` | 0.000 | 위를 맞추면 0으로 수렴 — ECP는 이 모델에서 항원제시 경로로만 작동 | J절 |
+| `HDIS`/`HINF`/`HBASE` | 6.0e-6 / 2.0e-5 / 1.2e-5 | 병기별 5년 생존율 | Agar 2010 [176] |
+| 병기별 감시결손 ladder | IA 0.129 … IIB 0.424 … IVB 0.139 | 위 생존율에 대해 이분법으로 **풀어낸 값** | Agar 2010 [176] |
+| 초항원 되먹임 (`ESAG`/`SAG50`) | 0.45 / 0.35 | 항포도상구균 치료의 임상 반응에서 역산한 ~20-25% 증식 구동 | Talpur 2008 [183] |
+
+예측으로 남긴 값 (맞추지 않음): 클로르메틴 젤 ORR (모델 65% vs Lessin 2013 [182] 58.5%), CD30 낮은 환자에서의 브렌툭시맙, 모가물리주맙 3 mg/kg, 모든 병용요법.
 
 ## 모델 구조를 직접 고정한 문헌 (Load-Bearing References)
 
@@ -248,13 +287,13 @@
 | 모델 구성요소 | 고정된 값 / 구조 | 근거 |
 |---|---|---|
 | `ABCSK = 0.157`, `ABCLN = 0.085` | 항체의 피부·림프절 조직 분포계수. 모든 항체에 동일 적용하며 적합하지 않음 | O절 (항체 조직 분포) |
-| `NKRSK = 0.12` | 병변 피부/혈액 NK 밀도비. 모가물리주맙의 구획 격차가 *노출* 격차가 아니라 *효과세포* 격차임을 강제 | E절, O절 |
+| `NKRSK = 0.12` | 병변 피부/혈액 NK 밀도비. **2026-12-16 검증 결과 이 항목은 반증되었습니다**: NKRSK를 1.0으로 올려도 피부 반응이 좋아지지 않습니다. 구획 격차는 노출 격차도 NK 격차도 아니며, 모델에서 모가물리주맙의 피부 효과는 CCR4 귀소 차단 + CCR4-high Treg 제거로 설명됩니다 | E절, O절 |
 | `CD69` / `CCR7` 공변량 | MF와 SS를 서로 다른 방정식이 아니라 **같은 방정식의 두 좌표**로 기술 | B절 (T_RM / T_CM) |
 | GLOBAL 반응 = 구획 논리곱 | Olsen 2011 합의기준을 공식이 아니라 논리곱으로 구현 | H절 |
 | Treg의 CCR4 고발현 | 모가물리주맙이 클론보다 Treg에 먼저 닿음 → 발진(MAR)과 반응이 함께 감 | E절, L절 |
 | HDAC 억제제의 CD30 유도 | 로미뎁신 → BV 순차 투여의 근거를 모델 출력으로 만듦 | K절, M절 |
 | 초항원 되먹임 | 항생제가 클론을 죽이지 않고도 질환 활성을 낮추는 경로 | G절 |
-| 약물저항 아클론이 면역 살해에는 감수성 유지 | ORR과 TTNT를 서로 독립인 두 질문으로 만드는 단일 비대칭 | E절, N절 |
+| 약물저항 아클론이 면역 살해에는 감수성 유지 (`RESI = 1.00`) | ORR과 TTNT를 서로 독립인 두 질문으로 만드는 단일 비대칭. v1은 `RESI = 0.50`이어서 저항 아클론이 **약 없이도** 감수성 클론을 이겼고, 그래서 어떤 병기에도 정상상태가 없었습니다 | E절, N절 |
 
 ## 면책 (Disclaimer)
 

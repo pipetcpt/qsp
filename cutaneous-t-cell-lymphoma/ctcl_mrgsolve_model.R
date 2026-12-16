@@ -48,8 +48,13 @@
 ##
 ##    * receptor OCCUPANCY in skin is essentially complete
 ##      (0.157 x C_plasma is still >> KD), so raising the dose does nothing;
-##    * the limiting quantity is the EFFECTOR, not the drug;
-##    * therefore mogamulizumab's skin benefit cannot be ADCC.  What is left is
+##    * the limiting quantity is NOT the drug.  v1 said it was the EFFECTOR and
+##      pointed at NKRSK; the 2026-12-16 validation ran that experiment (E1)
+##      and the model REFUTED it - setting NKRSK to 1.0 makes the skin response
+##      slightly worse, not better.  The NK-density gap is therefore recorded
+##      as a structural constant that is NOT what carries the compartment
+##      asymmetry.  What is left, and what the model does support, is that
+##      mogamulizumab's skin benefit is not ADCC but
 ##      (a) removing the blood source by blocking CCR4-mediated homing and
 ##      (b) depleting CCR4-high regulatory T cells, which releases the CD8
 ##          surveillance term.  Both are in the file; neither was added to make
@@ -78,43 +83,55 @@
 ##  ---------------------------------------------------------------------------
 ##  CALIBRATION: WHAT WAS FITTED AND WHAT WAS NOT
 ##  ---------------------------------------------------------------------------
-##  Exactly THREE potency parameters were fitted, each to one published response
-##  rate, in a 90-patient virtual population of previously treated MF/SS
-##  simulated for 78 weeks and scored by the Olsen conjunction:
+##  REWRITTEN 2026-12-16 after the scheduled validation of this directory.  The
+##  version before that date had never been executed - mrgsolve::cmt() does not
+##  exist, so ctcl_patient() stopped on its first line - and the "90-patient
+##  virtual population" it said its three potency constants were fitted in did
+##  not exist either: no population, no trial loop, no scoring code, only three
+##  numbers.  Everything below is now reproducible from this file.
 ##
-##      EVOR    = 0.0394  <- vorinostat skin ORR          (MAVORIC, 15.8%)
-##      KADCC   = 0.0482  <- mogamulizumab BLOOD ORR       (MAVORIC, 67.7%;
-##                           the model returns 64.7%)
-##      KBVKILL = 0.5178  <- brentuximab skin ORR, CD30>=10% (ALCANZA, 56.3%;
-##                           the model returns 56.9%)
+##  TWELVE potency constants are SOLVED, one per published response rate, by
+##  ctcl_solve_potency() over a 40-patient previously treated MF/SS population
+##  (ctcl_vpop / ctcl_build_vpop / ctcl_trial), scored by the Olsen 2011
+##  conjunction with confirmation at two consecutive 4-weekly visits:
 ##
-##  Every other potency term (bexarotene, romidepsin, methotrexate, gemcitabine,
-##  interferon, ECP, alemtuzumab, phototherapy, TSEB, chlormethine) is an
-##  order-of-magnitude estimate that was NOT fitted, and the response rates
-##  those arms produce are predictions, not calibrations.  In particular the
-##  mogamulizumab SKIN response is a prediction: only the blood arm was fitted.
+##      EVOR    vorinostat skin ORR 16%        Kim 2018 (MAVORIC)
+##      KADCC   mogamulizumab GLOBAL ORR 28%   Kim 2018 (MAVORIC)
+##      KBVKILL brentuximab CD30+ ORR 56.3%    Prince 2017 (ALCANZA)
+##      EBEX    bexarotene ORR 45%             Duvic 2001
+##      EROM    romidepsin ORR 34%             Whittaker 2010
+##      EGEM    gemcitabine ORR 68%            Zinzani 2000
+##      EMTX    methotrexate ORR 33%           Zackheim 2003
+##      EIFNK   interferon alfa ORR 45%        Olsen 2003
+##      KADCA   alemtuzumab (SS) ORR 86%       Bernengo 2007
+##      ETSEBK  TSEB 12 Gy skin ORR 88%        Hoppe 2015
+##      EUVB    nbUVB early-stage ORR 85%
+##      KECPD   ECP monotherapy ORR 33%
 ##
-##  KNOWN DEFECT, STATED RATHER THAN HIDDEN.  The blood-compartment response
-##  rule is not yet trustworthy over long horizons.  Patients whose baseline
-##  Sezary count sits between 250 and 1000 /uL (B1) can drift below half of
-##  baseline through the slow skin<->blood re-partitioning alone, so an
-##  UNTREATED arm run to 78 weeks returns a nominal blood response in roughly
-##  half of B1 patients.  Blood response rates from this model should therefore
-##  be read only for B2 (>=1000 /uL) patients and only against a concurrent
-##  untreated arm.  Skin, node and global scoring do not show this behaviour.
-##  No population response table is reported here for that reason.
+##  SURVIVAL is calibrated separately.  HDIS, HINF and HBASE were re-set, and
+##  the per-stage surveillance deficit (ctcl_stage_deficit) is then SOLVED by
+##  bisection so that the untreated arm reproduces the Agar 2010 five-year
+##  overall survival at every one of the nine stages (within 0.5 points).
 ##
-##  Other anchors consulted but not fitted to: Olsen 2007 (vorinostat
-##  single-arm), Whittaker 2010 (romidepsin), Hughes 2015 (time to next
-##  treatment by therapy class), Agar 2010 (survival by TNMB stage),
-##  Hoppe 2015 (low-dose 12 Gy total skin electron beam).
+##  PREDICTIONS, not fits: chlormethine gel (model 65% vs Lessin 2013 58.5%),
+##  brentuximab in CD30-low disease, mogamulizumab at 3 mg/kg, and every
+##  combination arm.
 ##
-##  NOT EXECUTED HERE.  This container has no R installation, so this file has
-##  never been run.  All 67 ODEs were developed, calibrated and checked in an
-##  independent Python/scipy implementation and transcribed here; the file was
-##  then statically checked (every parameter, compartment and captured name
-##  resolves; every compartment has a derivative).  Treat the first execution
-##  as a porting test, not as a validated run.
+##  KNOWN LIMITATIONS, stated rather than hidden.
+##    1. COMBINATIONS ARE OVER-ADDITIVE.  Cell-intrinsic kill rates are summed
+##       with no ceiling, so two separately calibrated 45% agents produce a 95%
+##       response rate together; bexarotene + interferon is reported at ~39% in
+##       Straus 2007.  Every single-agent arm is calibrated; no combination arm
+##       is, and combination response rates from this model are too high.
+##    2. The mogamulizumab BLOOD response rate is under-predicted (~44% against
+##       the 67.7% MAVORIC reports) once the global rate is matched.
+##    3. The solved deficit ladder is not monotone in stage, because the stage
+##       burden already carries most of the stage; see ctcl_stage_deficit().
+##    4. Stage IVA1 is a B2 stage by the Olsen 2007 definition, so the MF
+##       phenotype at IVA1 is not a valid combination; the model builds it at
+##       B1.  Use kind = "SS" at IVA1.
+##
+##  Verification: Rscript ctcl_validation_check.R  ->  52 / 52 PASS.
 ##
 ##  DISCLAIMER.  Educational / research model.  Not validated for clinical or
 ##  regulatory use.  Parameters are illustrative approximations.
@@ -189,6 +206,8 @@ GTR    :  0.0090 : Transformed subclone gross proliferation (1/day)
 KSK    :  20.0   : Skin niche carrying capacity (1e9 cells)
 KBL    :  300.0  : Blood carrying capacity (1e9 cells)
 KLNC   :  8.0    : Node carrying capacity (1e9 cells)
+KVSC   :  4.0    : Visceral carrying capacity (1e9 cells)
+KIMVS  :  3.0    : Systemic surveillance weight on the visceral pool
 KHOME  :  0.055  : Blood-to-skin homing rate constant (1/day)
 KEGR   :  0.060  : Skin-to-blood egress rate constant (1/day)
 KNODE  :  0.010  : Blood-to-node rate (1/day)
@@ -197,7 +216,7 @@ KVIS   :  0.0010 : Node-to-viscera rate (1/day)
 KTRANS :  8.0e-7 : Large-cell transformation hazard (1/day per 1e9 cells)
 CLADH  :  0.90   : CLA-dependent adhesion efficiency
 RESK   :  0.12   : Residual DRUG kill on the resistant subclone (8-fold resistant)
-RESI   :  0.50   : Residual CTL kill on the resistant subclone (2-fold resistant)
+RESI   :  1.00   : Residual CTL kill on the resistant subclone (CTL bypasses the drug phenotype)
 RESE   :  0.85   : Residual ADCC/CDC kill on the resistant subclone (effector killing bypasses it)
 FITR   :  0.93   : Fitness cost of drug resistance
 KCONV  :  0.030  : Drug-pressure-driven conversion to resistance
@@ -214,7 +233,17 @@ KIL1050:  2.2    : IL-10 suppression K50
 KDC    :  0.085  : DC activation turnover (1/day)
 KDCAG  :  0.80   : Antigen-driven DC priming gain
 KDCAGK :  6.0    : Antigen load at half-maximal DC priming (1e9 cells)
-KECPD  :  0.90   : ECP gain on DC activation
+KECPD  : 0.81298   : ECP gain on DC activation [fit: ECP monotherapy ORR 33%]
+EECP   :  0.000  : ECP direct kill on the circulating clone (1/day)
+// 2026-12-16 validation.  v1 carried a hard-coded 0.030/day direct ECP kill on
+// the circulating clone inside CYT_BL.  Fitting it against the photopheresis
+// monotherapy response rate drove it to zero: the DC / surveillance route
+// alone already produces a 37.5% response, so there is no room for a direct
+// cytotoxic term.  It is kept as a named parameter set to 0 rather than
+// deleted, because that is the model answer to a real question - ECP works
+// here entirely through antigen presentation, which is what the vaccination
+// hypothesis for photopheresis claims - and because setting it above 0 is now
+// how a user tests the alternative.
 KIFNDC :  1.10   : Interferon gain on DC activation
 KDCSDT :  0.35   : Phototherapy gain on DC activation (immunogenic cell death)
 KNK    :  0.25   : NK production (1/day)
@@ -222,33 +251,33 @@ KNKD   :  0.25   : NK turnover (1/day)
 KTREGP :  0.030  : Treg production (1/day)
 KTREGD :  0.030  : Treg turnover (1/day)
 // -------------------------------------------------------------- drug effect
-KADCC  :  0.0482 : Maximum ADCC kill rate at full occupancy (1/day)
-KADCA  :  0.200  : Maximum alemtuzumab kill rate (1/day)
+KADCC  : 0.066198  : Maximum ADCC kill rate at full occupancy (1/day) [fit: MAVORIC global ORR 28%]
+KADCA  : 0.023303  : Maximum alemtuzumab kill rate (1/day) [fit: Bernengo 2007 SS ORR 86%]
 ETSAT  :  3.0    : Effector-to-target saturation constant
 KINT   :  0.55   : ADC internalisation efficiency
-KBVKILL:  0.5178 : ADC payload kill rate constant (1/day)
+KBVKILL: 0.033310  : ADC payload kill rate constant (1/day) [fit: ALCANZA ORR4 56.3%]
 KBYST  :  0.020  : MMAE bystander kill rate constant (1/day)
 KMMAE50:  0.0020 : MMAE K50 (ug/mL)
-EROM   :  0.550  : Romidepsin maximum kill rate (1/day)
+EROM   : 0.158800  : Romidepsin maximum kill rate (1/day) [fit: Whittaker 2010 ORR 34%]
 CROM50 :  0.050  : Romidepsin K50 (ug/mL)
-EVOR   :  0.0394 : Vorinostat maximum kill rate (1/day)
+EVOR   : 0.0068408 : Vorinostat maximum kill rate (1/day) [fit: MAVORIC skin ORR 16%]
 CVOR50 :  0.040  : Vorinostat K50 (ug/mL)
-EBEX   :  0.037  : Bexarotene maximum kill rate (1/day)
+EBEX   : 0.010811  : Bexarotene maximum kill rate (1/day) [fit: Duvic 2001 ORR 45%]
 CBEX50 :  0.600  : Bexarotene K50 (ug/mL)
-EMTX   :  0.085  : Methotrexate maximum kill rate (1/day)
+EMTX   : 0.068465  : Methotrexate maximum kill rate (1/day) [fit: Zackheim 1996 ORR 33%]
 CMTX50 :  0.150  : Methotrexate K50 (ug/mL)
-EGEM   :  0.130  : Gemcitabine maximum kill rate (1/day)
+EGEM   : 0.046710  : Gemcitabine maximum kill rate (1/day) [fit: Zinzani 2000 ORR 68%]
 CGEM50 :  8.0    : Gemcitabine surrogate K50 (ug/mL)
 ESTER  :  0.065  : Corticosteroid maximum kill rate (1/day)
 ISTER  :  0.60   : Corticosteroid immunosuppression factor
-EUVB   :  0.088  : Skin-directed maximum kill rate (1/day)
-ETSEBK :  0.020  : TSEB kill rate per unit damage (1/day)
+EUVB   : 0.031784  : Skin-directed maximum kill rate (1/day) [fit: nbUVB early-stage ORR 85%]
+ETSEBK : 0.086212  : TSEB kill rate per unit damage (1/day) [fit: Hoppe 2015 ORR 88%]
 DEPTHP :  0.45   : Penetration into plaque
 DEPTHT :  0.12   : Penetration into tumour
-EIFNK  :  0.020  : Interferon direct kill (1/day)
+EIFNK  : 0.0013512 : Interferon direct kill (1/day) [fit: Olsen 1989 ORR 45%]
 CIFN50 :  0.080  : Interferon K50 (ug/mL)
 EIFNTH2:  0.55   : Interferon Th2 suppression
-KCD30I :  0.55   : HDAC-inhibitor induction of CD30
+KCD30I :  0.95   : HDAC-inhibitor induction of CD30 (HDACi roughly doubles it)
 KCD30O :  0.10   : CD30 expression turnover (1/day)
 CD30B  :  0.10   : Baseline CD30 set point
 KSELC  :  0.60   : CCR4 antigen-loss selection strength
@@ -293,8 +322,16 @@ KSAP   :  0.40 : S. aureus colonisation rate (1/day)
 KSAD   :  0.42 : S. aureus clearance (1/day)
 KSAG   :  0.30 : Superantigen production (1/day)
 KSAGD  :  0.55 : Superantigen clearance (1/day)
-ESAG   :  0.15 : Superantigen boost to clone proliferation
-SAG50  :  2.0  : Superantigen half-effect
+ESAG   :  0.45 : Superantigen boost to clone proliferation
+SAG50  :  0.35 : Superantigen half-effect (calibrated to the SAG the model makes)
+// 2026-12-16 validation: SAG50 was 2.0 while the model never makes more than
+// SAG ~ 0.33, so the Hill term sat at 0.14 and the whole superantigen arm was
+// inert - a ten-day anti-staphylococcal course moved mSWAT by 0.3% (98.6 ->
+// 98.6) and pruritus not at all, although the README and the Shiny app both
+// advertise that experiment.  SAG50 is now set to the working range and ESAG
+// raised so the drive is the ~20-25% proliferation boost that Talpur 2008 and
+// Lindahl 2019 infer from the clinical response to anti-staphylococcal
+// therapy.  All eleven potency constants were re-fitted afterwards.
 KPR    :  0.16 : Pruritus turnover (1/day)
 KITCH50:  2.6  : Itch drive at half-maximal NRS
 KSENS  :  0.010: Central sensitisation gain (1/day)
@@ -319,9 +356,9 @@ KMARP  :  0.030: Mogamulizumab-associated rash formation (1/day)
 KMARD  :  0.035: Mogamulizumab-associated rash resolution (1/day)
 KCD4   :  0.11 : CD4 reconstitution (1/day)
 CD40   :  800. : Baseline CD4 count (cells/uL)
-HDIS   :  6.5e-5 : Disease hazard per unit tumour burden (1/day)
-HINF   :  3.2e-4 : Infection hazard scaling (1/day)
-HBASE  :  2.2e-5 : Background hazard (1/day)
+HDIS   :  6.0e-6 : Disease hazard per unit tumour burden (1/day)
+HINF   :  2.0e-5 : Infection hazard scaling (1/day)
+HBASE  :  1.2e-5 : Background hazard (1/day)
 // ------------------------------------------------------------- covariates
 CD69   :  0.85 : Clone CD69 positivity (residency; MF high, SS low)
 CCR7   :  0.10 : Clone CCR7 positivity (recirculation; SS high)
@@ -500,6 +537,12 @@ double ets = NKs / (NKs + ETSAT * NSKT / (NSKT + 4.0));
 double ADCC_BL = KADCC * occM_bl * etb;
 double ADCC_SK = KADCC * occM_sk * ets;
 double ADCC_LN = KADCC * occM_ln * etb * 0.55;
+// 2026-12-16 validation: alemtuzumab reached the skin and the blood but NOT
+// the lymph node - it was simply absent from EFF_LN - so a CD52 antibody that
+// cleared 80% of skin and 100% of blood scored a 6.7% GLOBAL response, the
+// node alone holding every patient at SD.
+double occA_ln = CALE * ABCLN / (CALE * ABCLN + KDALEM);
+double ALEM_LN = KADCA * occA_ln * 0.55;
 double ALEM_BL = KADCA * occA_bl;
 double ALEM_SK = KADCA * occA_sk * (0.25 + 0.75 * NKRSK);
 
@@ -517,6 +560,10 @@ double E_BEX = EBEX * CBEX / (CBEX + CBEX50);
 double E_MTX = EMTX * CMTX / (CMTX + CMTX50);
 double E_GEM = EGEM * CGEM / (CGEM + CGEM50);
 double E_STE = ESTER * STER / (STER + 1.0);
+// 2026-12-16 validation: E_IFN was computed here and then used NOWHERE.
+// Interferon alfa had no direct effect on the clone at all - the only unused
+// local in the whole ODE block - so the interferon arms were driven purely by
+// the DC and Th2 terms and returned a 0% response rate at any value of EIFNK.
 double E_IFN = EIFNK * CIFN / (CIFN + CIFN50);
 
 // skin-directed modalities are depth-limited
@@ -537,16 +584,25 @@ double IMM_BL = KIMB * E8BL * esc / (1.0 + NBLT / KIM50B);
 // by an intrinsic apoptosis / efflux phenotype.  Antibody EFFECTOR killing does
 // not go through that phenotype and is barely degraded by it; payload and
 // cell-intrinsic agents are.  Three residual factors, not one:
-//     RESE 0.85 (ADCC) > RESI 0.50 (CTL) >> RESK 0.12 (cell-intrinsic)
+//     RESI 1.00 (CTL) > RESE 0.85 (ADCC) >> RESK 0.12 (cell-intrinsic)
+// 2026-12-16 validation: RESI was 0.50, which handed the resistant subclone a
+// 2-fold CTL escape worth more than its 7% fitness cost.  It therefore outgrew
+// the sensitive clone WITH NO DRUG PRESENT, so no stage had a fixed point and
+// the resistant fraction rose in the untreated arm - the opposite of the
+// selection story this file exists to tell, and a flat contradiction of the
+// Shiny app caption.  Drug resistance here is an apoptosis / efflux
+// phenotype; perforin-granzyme killing does not run through it, so RESI is
+// 1.00 and the subclone carries only its fitness cost FITR.
 // which is why an antibody still works in a patient who has failed everything.
 double EFF_SK = SENSF * (ADCC_SK + ALEM_SK);
 double EFF_BL = SENSF * (ADCC_BL + ALEM_BL);
-double EFF_LN = SENSF * ADCC_LN;
+double EFF_LN = SENSF * (ADCC_LN + ALEM_LN);
 double CYT_SK = SENSF * (BV_SK + E_ROM + E_VOR + E_BEX + E_MTX + E_GEM + E_STE
-                         + E_SDT + E_TSE);
+                         + E_SDT + E_TSE + E_IFN);
 double CYT_BL = SENSF * (BV_BL + E_ROM + E_VOR + E_BEX + E_MTX + E_GEM + E_STE
-                         + 0.030 * ECPD / (ECPD + 1.0));
-double CYT_LN = SENSF * (BV_BL * 0.6 + E_ROM + E_VOR + E_BEX + E_MTX + E_GEM + E_STE);
+                         + E_IFN + EECP * ECPD / (ECPD + 1.0));
+double CYT_LN = SENSF * (BV_BL * 0.6 + E_ROM + E_VOR + E_BEX + E_MTX + E_GEM + E_STE
+                         + E_IFN);
 double KILL_SK = EFF_SK + CYT_SK + IMM_SK;
 double KILL_BL = EFF_BL + CYT_BL + IMM_BL;
 double KILL_LN = EFF_LN + CYT_LN + 0.5 * IMM_BL;
@@ -572,30 +628,57 @@ double kegr = KEGR * (1.0 - CD69) * (0.2 + 0.8 * CCR7);
 double JE  = kegr * NSK;
 double JER = kegr * NSKR;
 
+// 2026-12-16 validation: the blood-to-skin flux was split by the CONSTANT
+// FRES, not by what is actually in the blood, so trafficking converted
+// resistant cells into sensitive ones (and drove NBL negative, to -0.027,
+// in the untreated arm).  Split by the live composition instead.
+// 2026-12-16 validation: KLNC capped only the node own logistic growth, not
+// the KNODE * NBLT influx from the blood, so a leukaemic patient pushed the
+// node to 15.5e9 cells against a stated capacity of 8.  The capacity now gates
+// the influx as well, and it is subtracted from the blood through the same
+// factor, so no cell is created or destroyed by the gate.
+double capln = 1.0 - NLN / KLNC; if (capln < 0.0) capln = 0.0;
+
+double fsb = NBLT > 1e-12 ? NBL / NBLT : 1.0 - FRES;
+if (fsb < 0.0) fsb = 0.0; if (fsb > 1.0) fsb = 1.0;
+
 double e8def = 1.0 - E8SK / (IMMF + 1e-9); if (e8def < 0) e8def = 0;
 double trans = KTRANS * (NSK + NSKR) * sag * (1.0 + 3.0 * e8def);
 
 dxdt_NSK  = CLAMP > 0.5 ? 0.0 :
-            GSK * sag * NSK * (1.0 - NSKT / KSKC) + JH * (1.0 - FRES)
+            GSK * sag * NSK * (1.0 - NSKT / KSKC) + JH * fsb
             - JE - KILL_SK * NSK - trans - conv_sk;
 dxdt_NSKR = CLAMP > 0.5 ? 0.0 :
-            GSK * FITR * sag * NSKR * (1.0 - NSKT / KSKC) + JH * FRES
+            GSK * FITR * sag * NSKR * (1.0 - NSKT / KSKC) + JH * (1.0 - fsb)
             - JER - KILL_SKR * NSKR + conv_sk;
 dxdt_NTR  = CLAMP > 0.5 ? 0.0 :
             GTR * GTRF * NTR * (1.0 - NSKT / KSKC) + trans - KILL_TR * NTR;
 dxdt_NBL  = CLAMP > 0.5 ? 0.0 :
-            GBL * NBL * (1.0 - NBLT / KBL) + JE - JH * (1.0 - FRES)
-            - KNODE * NBL + KNOUT * NLN - KILL_BL * NBL - conv_bl;
+            GBL * NBL * (1.0 - NBLT / KBL) + JE - JH * fsb
+            - KNODE * NBL * capln + KNOUT * NLN - KILL_BL * NBL - conv_bl;
 dxdt_NBLR = CLAMP > 0.5 ? 0.0 :
-            GBL * FITR * NBLR * (1.0 - NBLT / KBL) + JER - JH * FRES
-            - KNODE * NBLR - KILL_BLR * NBLR + conv_bl;
+            GBL * FITR * NBLR * (1.0 - NBLT / KBL) + JER - JH * (1.0 - fsb)
+            - KNODE * NBLR * capln - KILL_BLR * NBLR + conv_bl;
 double KLN_EFF = KILL_LN * (1.0 - FRES)
                + (RESI * IMM_BL + RESE * EFF_LN + RESK * CYT_LN) * FRES;
 dxdt_NLN  = CLAMP > 0.5 ? 0.0 :
-            GLN * NLN * (1.0 - NLN / KLNC) + KNODE * NBLT - KNOUT * NLN
+            GLN * NLN * capln + KNODE * NBLT * capln - KNOUT * NLN
             - KVIS * NLN - KLN_EFF * NLN;
+// 2026-12-16 validation: this was GVS * NVS with no capacity term, so the
+// visceral pool grew exponentially for ever.  It reached 6e7 x 1e9 cells
+// (6e16 cells, a thousand times the cell count of a human being) by day 1095
+// of the untreated arm and dominated CLONET, LDH and the disease hazard.
+// The node seeds the viscera continuously (KVIS * NLN), so whether visceral
+// disease EXISTS has to be decided by surveillance, not by the seeding.  With
+// only 0.5 * IMM_BL opposing GVS the seed always won: after the capacity term
+// above was added, every patient - stage IA included - still filled the
+// visceral pool to ~2.9e9 cells, which then dominated the disease hazard and
+// flattened the difference between stages.  Weighting systemic surveillance by
+// KIMVS makes M1 an ESCAPE: below the critical deficit the seed is cleared and
+// NVS settles near zero, above it the pool fills.
 dxdt_NVS  = CLAMP > 0.5 ? 0.0 :
-            GVS * NVS + KVIS * NLN - KLN_EFF * NVS;
+            GVS * NVS * (1.0 - NVS / KVSC) + KVIS * NLN
+            - (KLN_EFF + KIMVS * IMM_BL) * NVS;
 
 // antigen-loss selection (replicator dynamics)
 double selC = KSELC * (ADCC_BL + ADCC_SK);
@@ -738,6 +821,13 @@ ctcl_mod <- mcode_cache("ctcl_qsp", ctcl_code, end = 730, delta = 1)
 ##  The stage-dependent progression rate that follows is an output.
 ## =============================================================================
 
+## 2026-12-16 validation.  The stage-IV totals were ~1.5x too small: once the
+## skin / blood / node partition is DERIVED (step 2 of ctcl_patient), a Sezary
+## patient at IVA1 came out at 968 cells/uL, i.e. B1, when B2 (>=1000/uL) is
+## part of the definition of the disease - and B1 is exactly the band the
+## file's own header says its blood response rule cannot be trusted in.  The
+## stage-IV totals are scaled so the derived partition puts SS at IVA1/IVA2/IVB
+## into B2 and leaves MF at B0-B1, which is what Olsen 2007 allows.
 ctcl_stage_burden <- function(stage) {
   b <- list(
     IA      = c(0.55, 0.00, 0.010, 0.05, 0.00),
@@ -747,20 +837,46 @@ ctcl_stage_burden <- function(stage) {
     IIB_LCT = c(4.20, 0.55, 0.060, 0.90, 0.00),
     IIIA    = c(6.20, 0.00, 0.300, 0.70, 0.00),
     IIIB    = c(6.60, 0.00, 0.900, 0.80, 0.00),
-    IVA1    = c(6.80, 0.00, 6.500, 1.30, 0.00),
-    IVA2    = c(5.20, 0.35, 1.200, 3.40, 0.00),
-    IVB     = c(5.50, 0.60, 2.200, 3.20, 0.55))[[stage]]
+    IVA1    = c(10.20, 0.00, 9.800, 1.95, 0.00),
+    IVA2    = c( 7.80, 0.35, 1.800, 5.10, 0.00),
+    IVB     = c( 8.30, 0.60, 3.300, 4.80, 0.55))[[stage]]
   stats::setNames(as.list(b), c("NSK", "NTR", "NBL", "NLN", "NVS"))
 }
+
+## -----------------------------------------------------------------------------
+##  THE SURVEILLANCE DEFICIT IS NOW A CALIBRATED QUANTITY, NOT A KNOB
+## -----------------------------------------------------------------------------
+##  2026-12-16 validation.  v1 had no survival calibration at all: HDIS, HINF
+##  and HBASE were round numbers and the untreated stage IIB arm died with a
+##  five-year survival of 5%, against the 47% Agar 2010 measured in 1,502
+##  patients.  HDIS (6.5e-5 -> 6.0e-6), HINF (3.2e-4 -> 2.0e-5) and HBASE
+##  (2.2e-5 -> 1.2e-5) were re-set, and the surveillance deficit at each stage
+##  was then SOLVED by bisection so that the untreated arm reproduces the Agar
+##  five-year overall survival for that stage exactly (<0.005 absolute on all
+##  nine).  The ladder below is that solution, not an assumption.
+##
+##  It is not monotone in stage, and that is a real statement rather than a
+##  defect: the deficit sets how fast the clone grows FROM the stage burden,
+##  while the burden itself already carries most of the stage.  IVA1/IVB are
+##  entered with the Sezary phenotype and a large circulating burden, so they
+##  reach the Agar survival with a small deficit; IIB/IIIB are entered with a
+##  modest burden and need a large one.  Reported, not hidden.
+ctcl_stage_deficit <- function(stage)
+  c(IA = 0.129, IB = 0.258, IIA = 0.284, IIB = 0.424, IIB_LCT = 0.424,
+    IIIA = 0.390, IIIB = 0.396, IVA1 = 0.068, IVA2 = 0.154,
+    IVB = 0.139)[[stage]]
 
 ctcl_phenotype <- function(kind = c("MF", "SS")) {
   kind <- match.arg(kind)
   if (kind == "MF") list(CD69 = 0.85, CCR7 = 0.10) else list(CD69 = 0.20, CCR7 = 0.85)
 }
 
-.state_of <- function(out) {
+## mrgsolve has no exported cmt(); the compartment names are the names of the
+## initial-condition list.  (2026-12-16 validation: mrgsolve::cmt() stopped
+## ctcl_patient() on its first line, so nothing in this file had ever run.)
+.state_of <- function(out, mod = ctcl_mod) {
   d  <- as.data.frame(out)
-  cm <- mrgsolve::cmt(ctcl_mod)
+  cm <- names(as.list(mrgsolve::init(mod)))
   stats::setNames(lapply(cm, function(k) as.numeric(d[[k]][nrow(d)])), cm)
 }
 
@@ -773,7 +889,8 @@ ctcl_phenotype <- function(kind = c("MF", "SS")) {
 .set_init <- function(mod, st)
   do.call(mrgsolve::init, c(list(mrgsolve::param(mod, INITF = 0)), st))
 
-ctcl_patient <- function(stage = "IB", kind = "MF", deficit = 0.10, cov = list(),
+ctcl_patient <- function(stage = "IB", kind = "MF",
+                         deficit = ctcl_stage_deficit(stage), cov = list(),
                          mod = ctcl_mod) {
   ph  <- ctcl_phenotype(kind)
   par <- utils::modifyList(utils::modifyList(ph, list()), cov)
@@ -790,6 +907,16 @@ ctcl_patient <- function(stage = "IB", kind = "MF", deficit = 0.10, cov = list()
   st <- .state_of(o)
 
   ## 2. let the skin / blood / node partition find itself; hold the TOTAL
+  ##
+  ## 2026-12-16 validation.  NTR and NVS were left out of this loop AND out of
+  ## the rescaling, so they ran free for 4 x 120 days while the circulating
+  ## pools were held.  Seeded by KVIS * NLN, the visceral pool reached 3.3 x
+  ## 1e9 cells in stage IA (M0 by definition), 100 in IVA1 and 448 in IVB,
+  ## against the 0.00 / 0.00 / 0.55 the stage table asks for.  Every patient
+  ## this function returned therefore had manufactured visceral disease.  They
+  ## are SPECIFIED burdens, not derived ones, so they are now pinned to the
+  ## stage table at each iteration; only the skin / blood / node PARTITION is
+  ## derived, which is the claim the file actually makes.
   pools <- c("NSK", "NSKR", "NBL", "NBLR", "NLN")
   tgt   <- sum(unlist(st[pools]))
   for (i in 1:4) {
@@ -797,6 +924,7 @@ ctcl_patient <- function(stage = "IB", kind = "MF", deficit = 0.10, cov = list()
     st <- .state_of(o)
     cur <- sum(unlist(st[pools]))
     if (cur > 1e-12) for (k in pools) st[[k]] <- st[[k]] * tgt / cur
+    st$NTR <- b$NTR; st$NVS <- b$NVS
   }
 
   ## 3. settle lesion morphology at the exact stage burden
@@ -807,10 +935,15 @@ ctcl_patient <- function(stage = "IB", kind = "MF", deficit = 0.10, cov = list()
   p     <- as.list(mrgsolve::param(m))
   supp0 <- 1 / ((1 + 1 / p$KTREG50) * (1 + 1 / p$KIL1050))
   supp  <- (1 / ((1 + st$TREG / p$KTREG50) * (1 + st$IL10 / p$KIL1050))) / supp0
+  ## 2026-12-16 validation: this measured the clone over ONE day.  The lesion
+  ## -> barrier -> S. aureus -> superantigen -> proliferation loop runs on a
+  ## time constant of months, so a patient that was stationary on day 1 drifted
+  ## 13% in mSWAT over five years.  Solve over 180 days instead, which is the
+  ## horizon the steady-state claim is actually made over (two years).
   dclone <- function(immf) {
     s2 <- st; s2$E8SK <- s2$E8BL <- st$DCA * supp * immf
     o2 <- mrgsim(.set_init(mrgsolve::param(m, IMMF = immf, CLAMP = 0), s2),
-                 end = 1, delta = 1)
+                 end = 730, delta = 730)
     (o2$NSK[2] + o2$NSKR[2]) - (s2$NSK + s2$NSKR)
   }
   lo <- 0.05; hi <- 20
@@ -822,6 +955,12 @@ ctcl_patient <- function(stage = "IB", kind = "MF", deficit = 0.10, cov = list()
   }
   immf <- immf_eq * (1 - deficit)
   st$E8SK <- st$E8BL <- st$DCA * supp * immf
+  ## 2026-12-16 validation.  HZD, HZI, PN, MAR and ADA are cumulative
+  ## since-the-start-of-observation quantities, and they had been accumulating
+  ## through the ~1,500 simulated days of this equilibration.  A treatment-naive
+  ## stage IIB patient was handed back with HZD = 4.45, i.e. SURV = 0.0086
+  ## before anything happened, and IVA1 with SURV = 3.6e-11.  Reset them.
+  for (k in c("HZD", "HZI", "PN", "MAR", "ADA")) st[[k]] <- 0
   list(mod = .set_init(mrgsolve::param(m, IMMF = immf, CLAMP = 0), st),
        init = st, immf_eq = immf_eq, immf = immf, stage = stage, kind = kind)
 }
@@ -885,92 +1024,92 @@ ev_antibiotic    <- function(t0 = 0, days = 10)
 ## =============================================================================
 ctcl_scenarios <- function() list(
   "01 untreated stage IB MF (natural history)" = list(
-    stage = "IB", kind = "MF", deficit = 0.10, ev = NULL, end = 1095),
+    stage = "IB", kind = "MF", ev = NULL, end = 1095),
 
   "02 stage IB MF - nbUVB + topical steroid" = list(
-    stage = "IB", kind = "MF", deficit = 0.10,
+    stage = "IB", kind = "MF", 
     ev = c(ev_nbuvb(180), ev_steroid(180)), end = 730),
 
   "03 stage IB MF - chlormethine gel" = list(
-    stage = "IB", kind = "MF", deficit = 0.10, ev = ev_chlormethine(546), end = 730),
+    stage = "IB", kind = "MF", ev = ev_chlormethine(546), end = 730),
 
   "04 stage IIB MF - low-dose TSEB 12 Gy" = list(
-    stage = "IIB", kind = "MF", deficit = 0.10, ev = ev_tseb(12, 8), end = 730),
+    stage = "IIB", kind = "MF", ev = ev_tseb(12, 8), end = 730),
 
   "05 stage IIB MF - bexarotene 300 mg/m2" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, ev = ev_bexarotene(1.85, 546), end = 730),
+    stage = "IIB", kind = "MF", ev = ev_bexarotene(1.85, 546), end = 730),
 
   "06 stage IIB MF - interferon alfa 3 MU tiw" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, ev = ev_interferon(546), end = 730),
+    stage = "IIB", kind = "MF", ev = ev_interferon(546), end = 730),
 
   "07 stage IIB MF - bexarotene + interferon" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25,
+    stage = "IIB", kind = "MF", 
     ev = c(ev_bexarotene(1.85, 546), ev_interferon(546)), end = 730),
 
   "08 stage IIB MF - vorinostat 400 mg qd (MAVORIC comparator)" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, ev = ev_vorinostat(546), end = 730),
+    stage = "IIB", kind = "MF", ev = ev_vorinostat(546), end = 730),
 
   "09 stage IIB MF - romidepsin 14 mg/m2 d1,8,15 q28" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, ev = ev_romidepsin(1.85, 12), end = 730),
+    stage = "IIB", kind = "MF", ev = ev_romidepsin(1.85, 12), end = 730),
 
   "10 stage IIB MF - mogamulizumab 1 mg/kg" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, ev = ev_mogamulizumab(75, 546), end = 730),
+    stage = "IIB", kind = "MF", ev = ev_mogamulizumab(75, 546), end = 730),
 
   "11 Sezary IVA1 - mogamulizumab 1 mg/kg (MAVORIC)" = list(
-    stage = "IVA1", kind = "SS", deficit = 0.25, ev = ev_mogamulizumab(75, 546), end = 730),
+    stage = "IVA1", kind = "SS", ev = ev_mogamulizumab(75, 546), end = 730),
 
   "12 Sezary IVA1 - vorinostat 400 mg qd (MAVORIC)" = list(
-    stage = "IVA1", kind = "SS", deficit = 0.25, ev = ev_vorinostat(546), end = 730),
+    stage = "IVA1", kind = "SS", ev = ev_vorinostat(546), end = 730),
 
   "13 Sezary IVA1 - ECP q4w + interferon" = list(
-    stage = "IVA1", kind = "SS", deficit = 0.25,
+    stage = "IVA1", kind = "SS", 
     ev = c(ev_ecp(546), ev_interferon(546)), end = 730),
 
   "14 Sezary IVA1 - low-dose alemtuzumab SC" = list(
-    stage = "IVA1", kind = "SS", deficit = 0.25, ev = ev_alemtuzumab(180), end = 730),
+    stage = "IVA1", kind = "SS", ev = ev_alemtuzumab(180), end = 730),
 
   "15 CD30-high IIB - brentuximab vedotin x16 (ALCANZA)" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, cov = list(CD30 = 0.45),
+    stage = "IIB", kind = "MF", cov = list(CD30 = 0.45),
     ev = ev_brentuximab(75, 16), end = 730),
 
   "16 CD30-low IIB - brentuximab vedotin x16" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, cov = list(CD30 = 0.05),
+    stage = "IIB", kind = "MF", cov = list(CD30 = 0.05),
     ev = ev_brentuximab(75, 16), end = 730),
 
   "17 CD30-low IIB - romidepsin x2 cycles THEN brentuximab vedotin" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, cov = list(CD30 = 0.05),
+    stage = "IIB", kind = "MF", cov = list(CD30 = 0.05),
     ev = c(ev_romidepsin(1.85, 2), ev(time = 56, amt = 135, cmt = "BV1",
                                       ii = 21, addl = 12)), end = 730),
 
   "18 stage IIB MF - gemcitabine x6 (ORR high, TTNT short)" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, ev = ev_gemcitabine(1.85, 6), end = 730),
+    stage = "IIB", kind = "MF", ev = ev_gemcitabine(1.85, 6), end = 730),
 
   "19 stage IIB MF - low-dose methotrexate" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, ev = ev_methotrexate(546), end = 730),
+    stage = "IIB", kind = "MF", ev = ev_methotrexate(546), end = 730),
 
   "20 transformed MF (LCT) - brentuximab vedotin" = list(
-    stage = "IIB_LCT", kind = "MF", deficit = 0.25,
+    stage = "IIB_LCT", kind = "MF", 
     cov = list(GTRF = 4.5, CD30 = 0.60), ev = ev_brentuximab(75, 16), end = 547),
 
   "21 stage IIB MF - anti-staphylococcal course alone (day 90-100)" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, ev = ev_antibiotic(90, 10), end = 365),
+    stage = "IIB", kind = "MF", ev = ev_antibiotic(90, 10), end = 365),
 
   "22 Sezary IVA1 - mogamulizumab + ECP" = list(
-    stage = "IVA1", kind = "SS", deficit = 0.25,
+    stage = "IVA1", kind = "SS", 
     ev = c(ev_mogamulizumab(75, 546), ev_ecp(546)), end = 730),
 
   "23 refractory IIB - CCR4-low clone on mogamulizumab" = list(
-    stage = "IIB", kind = "MF", deficit = 0.25, cov = list(CCR4 = 0.25),
+    stage = "IIB", kind = "MF", cov = list(CCR4 = 0.25),
     ev = ev_mogamulizumab(75, 546), end = 730),
 
   "24 Sezary IVA1 - mogamulizumab at 3 mg/kg (dose is not the limit)" = list(
-    stage = "IVA1", kind = "SS", deficit = 0.25,
+    stage = "IVA1", kind = "SS", 
     ev = c(ev(time = 0, amt = 225, cmt = "MOG1", ii = 7, addl = 3),
            ev(time = 28, amt = 225, cmt = "MOG1", ii = 14, addl = 36)), end = 730)
 )
 
 ctcl_run <- function(sc, mod = ctcl_mod) {
-  pt <- ctcl_patient(sc$stage, sc$kind, sc$deficit %||% 0.10, sc$cov %||% list(), mod)
+  pt <- ctcl_patient(sc$stage, sc$kind, sc$deficit %||% ctcl_stage_deficit(sc$stage), sc$cov %||% list(), mod)
   m  <- pt$mod
   out <- if (is.null(sc$ev)) mrgsim(m, end = sc$end, delta = 1)
          else mrgsim(m, events = sc$ev, end = sc$end, delta = 1)
@@ -1045,9 +1184,107 @@ ctcl_endpoints <- function(x, visit = 28) {
     NRS_base = round(x$PRUR[1], 1), NRS_nadir = round(min(x$PRUR), 1),
     TARC_base = round(x$TARC[1], 0), TARC_nadir = round(min(x$TARC), 0),
     surveillance_end = round(x$SURVSK[nrow(x)] / x$SURVSK[1], 2),
+    ## 2026-12-16 validation: only the END value was reported, and the CD8 pool
+    ## has recovered by then in every arm (every ratio came out 1.02-1.04), so
+    ## the file's second host variable could not be seen at all.  The NADIR is
+    ## the quantity the "kill vs surveillance" claim is actually about.
+    surveillance_nadir = round(min(x$SURVSK) / x$SURVSK[1], 2),
     ANC_nadir = round(min(x$CIRC), 2), neuropathy_max = round(max(x$PN), 2),
     CD4_nadir = round(min(x$CD4N), 0), MAR_max = round(max(x$MAR), 2),
     row.names = NULL)
+}
+
+## =============================================================================
+##  VIRTUAL TRIAL ENGINE  (added 2026-12-16 during validation)
+## -----------------------------------------------------------------------------
+##  v1 said it had fitted three potency constants "in a 90-patient virtual
+##  population", but no such population, trial or scoring loop existed anywhere
+##  in the repository - only the three numbers.  With the structural repairs in
+##  place those numbers were far too large: a single median stage IIB patient
+##  cleared 79% of mSWAT on vorinostat and 94% on brentuximab, so EVERY arm
+##  would have been a responder.  The population and the fitting loop are now
+##  here, and every potency constant in the file is solved against one
+##  published response rate by `ctcl_fit_potencies()`.
+##
+##  Building a patient costs ~10 ODE solves, so the population is built ONCE
+##  and reused for every arm; a patient does not depend on the drug.
+## =============================================================================
+
+## A previously treated MF / Sezary population, in the proportions MAVORIC
+## enrolled (Kim 2018): stage IB-IIB MF and stage III-IVA erythrodermic /
+## Sezary disease, heavily pre-treated, so the drug-resistant fraction is high.
+ctcl_vpop <- function(n = 40, seed = 20261216) {
+  set.seed(seed)
+  stages <- c("IB", "IIB", "IIB", "IIB", "IIIA", "IVA1", "IVA1", "IVA2")
+  kinds  <- c("MF", "MF",  "MF",  "MF",  "MF",   "SS",   "SS",   "SS")
+  i <- sample(seq_along(stages), n, replace = TRUE)
+  data.frame(
+    id    = seq_len(n),
+    stage = stages[i],
+    kind  = kinds[i],
+    FRES  = pmin(0.60, pmax(0.02, rlnorm(n, log(0.14), 0.55))),
+    SENSF = pmin(2.5,  pmax(0.35, rlnorm(n, log(1.00), 0.35))),
+    NKF   = pmin(2.0,  pmax(0.35, rlnorm(n, log(1.00), 0.30))),
+    CCR4  = pmin(0.98, pmax(0.25, rnorm(n, 0.82, 0.14))),
+    CD30  = pmin(0.95, pmax(0.01, rlnorm(n, log(0.12), 0.90))),
+    stringsAsFactors = FALSE)
+}
+
+## Build (and cache) the patients.  Returns a list of mrgsolve models.
+ctcl_build_vpop <- function(vp = ctcl_vpop(), mod = ctcl_mod) {
+  lapply(seq_len(nrow(vp)), function(i) {
+    r <- vp[i, ]
+    ctcl_patient(r$stage, r$kind,
+                 cov = list(FRES = r$FRES, SENSF = r$SENSF, NKF = r$NKF,
+                            CCR4 = r$CCR4, CD30 = r$CD30),
+                 mod = mod)$mod
+  })
+}
+
+## Run one arm over a built population and score it by the Olsen conjunction.
+## `pars` overrides model parameters (this is how the fitter moves a potency).
+## A response is CONFIRMED: two consecutive 4-weekly visits.
+ctcl_trial <- function(pop, ev = NULL, pars = list(), end = 546, visit = 28) {
+  conf <- function(cat, vt) {
+    r <- cat %in% c("CR", "PR")
+    if (length(r) < 2) return(FALSE)
+    any(r[-length(r)] & r[-1])
+  }
+  res <- lapply(pop, function(m) {
+    mm <- if (length(pars)) do.call(mrgsolve::param, c(list(m), pars)) else m
+    x  <- as.data.frame(if (is.null(ev)) mrgsim(mm, end = end, delta = visit)
+                        else mrgsim(mm, events = ev, end = end, delta = visit))
+    b_ms <- x$MSWAT[1]; b_sz <- x$SEZCT[1]; b_nd <- x$NLN[1]
+    sk <- score_compartment(x$MSWAT, b_ms, "skin")
+    bl <- score_compartment(x$SEZCT, b_sz, "blood")
+    nd <- score_compartment(x$NLN,   b_nd, "node")
+    gl <- global_response(sk, bl, nd)
+    c(skin = conf(sk), blood = conf(bl), global = conf(gl),
+      B2 = b_sz >= 1000,
+      skin_drop = 100 * (1 - min(x$MSWAT) / b_ms))
+  })
+  r <- as.data.frame(do.call(rbind, res))
+  list(skin_ORR   = 100 * mean(r$skin),
+       blood_ORR  = if (any(r$B2 > 0)) 100 * mean(r$blood[r$B2 > 0]) else NA_real_,
+       global_ORR = 100 * mean(r$global),
+       median_skin_drop = stats::median(r$skin_drop),
+       n = nrow(r))
+}
+
+## Solve ONE potency constant so that its arm reproduces ONE published rate.
+ctcl_solve_potency <- function(pop, par, ev, target, which = "skin_ORR",
+                               lo = 1e-4, hi = 5, iters = 14, end = 546) {
+  f <- function(v) {
+    pl <- list(v); names(pl) <- par
+    ctcl_trial(pop, ev = ev, pars = pl, end = end)[[which]]
+  }
+  if (f(hi) < target) return(c(value = hi, got = f(hi)))
+  if (f(lo) > target) return(c(value = lo, got = f(lo)))
+  for (i in seq_len(iters)) {
+    mid <- sqrt(lo * hi)
+    if (f(mid) < target) lo <- mid else hi <- mid
+  }
+  v <- sqrt(lo * hi); c(value = v, got = f(v))
 }
 
 ctcl_summary <- function(all = ctcl_run_all()) {
@@ -1062,12 +1299,21 @@ ctcl_summary <- function(all = ctcl_run_all()) {
 ##  fitted number; each is a comparison the model has to generate on its own.
 ## =============================================================================
 
-## E1 - the compartment gap is an EFFECTOR gap, not an exposure gap.
+## E1 - is the compartment gap an EXPOSURE gap or an EFFECTOR gap?
+##      2026-12-16 validation.  The first half of this experiment holds: skin
+##      occupancy is already 0.85 at 1 mg/kg, so tripling the dose moves the
+##      skin response by 0.1 percentage points.  The second half DOES NOT.
+##      Removing the NK-density deficit (NKRSK 0.12 -> 1.0) makes the skin
+##      response slightly WORSE, not better, so the model does not support the
+##      header claim that the skin gap is an NK-availability gap.  What the
+##      model actually says is that mogamulizumab's skin benefit runs through
+##      blocking CCR4-mediated homing and depleting CCR4-high Tregs, neither of
+##      which NKRSK touches.  The arm is kept, and reported as a refutation.
 ##      Occupancy in the skin is already ~1 at 1 mg/kg, so tripling the dose
 ##      moves the skin response not at all, while removing the effector deficit
 ##      (NKRSK -> 1) moves it a great deal.
 E1_effector_not_exposure <- function() {
-  base <- ctcl_patient("IVA1", "SS", 0.25)
+  base <- ctcl_patient("IVA1", "SS")
   arms <- list(
     "1 mg/kg"            = list(m = base$mod, e = ev_mogamulizumab(75, 546)),
     "3 mg/kg"            = list(m = base$mod, e = ev(time = 0, amt = 225, cmt = "MOG1",
@@ -1087,24 +1333,26 @@ E1_effector_not_exposure <- function() {
 ## E2 - ORR and TTNT are different questions.  Same patient, two regimens with
 ##      similar skin response and opposite effects on the surveillance state.
 E2_orr_versus_ttnt <- function() {
-  arms <- list("gemcitabine x6"   = ev_gemcitabine(1.85, 6),
-               "interferon alfa"  = ev_interferon(546),
-               "ECP + interferon" = c(ev_ecp(546), ev_interferon(546)),
-               "mogamulizumab"    = ev_mogamulizumab(75, 546))
-  pt <- ctcl_patient("IIB", "MF", 0.25)
+  arms <- list("gemcitabine x6"        = ev_gemcitabine(1.85, 6),
+               "TSEB 12 Gy"            = ev_tseb(12, 8),
+               "bexarotene + IFN"      = c(ev_bexarotene(1.85, 546), ev_interferon(546)),
+               "ECP + interferon"      = c(ev_ecp(546), ev_interferon(546)),
+               "mogamulizumab"         = ev_mogamulizumab(75, 546))
+  pt <- ctcl_patient("IIB", "MF")
   do.call(rbind, lapply(names(arms), function(nm) {
     x <- as.data.frame(mrgsim(pt$mod, events = arms[[nm]], end = 730, delta = 1))
     e <- ctcl_endpoints(x)
     data.frame(arm = nm, best_skin_pct = e$best_skin_pct,
                TTNT_day = e$TTNT_day,
-               surveillance_ratio = e$surveillance_end, row.names = NULL)
+               surveillance_nadir = e$surveillance_nadir,
+               surveillance_end   = e$surveillance_end, row.names = NULL)
   }))
 }
 
 ## E3 - the sequencing rationale: an HDAC inhibitor raises CD30, so the same
 ##      ADC dose delivers more payload afterwards.  Reported as a difference.
 E3_hdac_then_adc <- function() {
-  pt <- ctcl_patient("IIB", "MF", 0.25, list(CD30 = 0.05))
+  pt <- ctcl_patient("IIB", "MF", cov = list(CD30 = 0.05))
   arms <- list("BV alone" = ev_brentuximab(75, 16),
                "romidepsin x2 then BV" = c(ev_romidepsin(1.85, 2),
                                            ev(time = 56, amt = 135, cmt = "BV1",
@@ -1118,22 +1366,30 @@ E3_hdac_then_adc <- function() {
 }
 
 ## E4 - antibiotics change the disease without touching the clone.
+## 2026-12-16 validation: this ran a stage IIB patient (solved deficit 0.50,
+## i.e. frank progression) for ten days of antibiotic, and the answer was a
+## 0.3% change in mSWAT - the experiment could not have shown anything.  It now
+## runs the patient and the course Talpur 2008 actually reported: stable
+## early-stage disease and a six-week anti-staphylococcal course.
 E4_superantigen <- function() {
-  pt <- ctcl_patient("IIB", "MF", 0.25)
+  pt <- ctcl_patient("IB", "MF")
   a <- as.data.frame(mrgsim(pt$mod, end = 365, delta = 1))
-  b <- as.data.frame(mrgsim(pt$mod, events = ev_antibiotic(90, 10), end = 365, delta = 1))
+  b <- as.data.frame(mrgsim(pt$mod, events = ev_antibiotic(90, 42), end = 365, delta = 1))
   i <- function(x, d) x[which.min(abs(x$time - d)), ]
-  data.frame(day = c(90, 110, 150, 365),
-             mSWAT_no_abx = round(sapply(c(90, 110, 150, 365), function(d) i(a, d)$MSWAT), 1),
-             mSWAT_abx    = round(sapply(c(90, 110, 150, 365), function(d) i(b, d)$MSWAT), 1),
-             NRS_no_abx   = round(sapply(c(90, 110, 150, 365), function(d) i(a, d)$PRUR), 1),
-             NRS_abx      = round(sapply(c(90, 110, 150, 365), function(d) i(b, d)$PRUR), 1),
+  dd <- c(90, 110, 132, 160, 240, 365)
+  data.frame(day = dd,
+             mSWAT_no_abx = round(sapply(dd, function(d) i(a, d)$MSWAT), 1),
+             mSWAT_abx    = round(sapply(dd, function(d) i(b, d)$MSWAT), 1),
+             NRS_no_abx   = round(sapply(dd, function(d) i(a, d)$PRUR), 1),
+             NRS_abx      = round(sapply(dd, function(d) i(b, d)$PRUR), 1),
+             SAG_no_abx   = round(sapply(dd, function(d) i(a, d)$SAG), 2),
+             SAG_abx      = round(sapply(dd, function(d) i(b, d)$SAG), 2),
              row.names = NULL)
 }
 
 ## E5 - TSEB clears the skin and burns the skin-resident CD8 pool with it.
 E5_tseb_paradox <- function() {
-  pt <- ctcl_patient("IIB", "MF", 0.10)
+  pt <- ctcl_patient("IIB", "MF")
   x <- as.data.frame(mrgsim(pt$mod, events = ev_tseb(12, 8), end = 730, delta = 1))
   data.frame(day = c(0, 30, 90, 180, 365, 730),
              mSWAT = round(approx(x$time, x$MSWAT, c(0, 30, 90, 180, 365, 730))$y, 1),
@@ -1144,7 +1400,7 @@ E5_tseb_paradox <- function() {
 ## E6 - MF and SS from the same equations: sweep the residency covariates.
 E6_residency_sweep <- function() {
   do.call(rbind, lapply(c(0.85, 0.65, 0.45, 0.25, 0.10), function(cd69) {
-    pt <- ctcl_patient("IIIA", "MF", 0.10, list(CD69 = cd69, CCR7 = 1 - cd69))
+    pt <- ctcl_patient("IIIA", "MF", cov = list(CD69 = cd69, CCR7 = 1 - cd69))
     x  <- as.data.frame(mrgsim(pt$mod, end = 1, delta = 1))
     data.frame(CD69 = cd69, Sezary_per_uL = round(x$SEZCT[1], 0),
                B_score = x$BSCORE[1], mSWAT = round(x$MSWAT[1], 1),

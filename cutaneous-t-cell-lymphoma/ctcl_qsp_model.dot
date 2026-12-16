@@ -192,9 +192,13 @@ digraph CTCL_QSP {
     NVSs    [label="NVS — 내장 침범 (M1)", fillcolor="#e07a80", shape=box3d];
     NSCORE  [label="N-score (N0–N3)", fillcolor="#e6d9f2"];
     MSCORE  [label="M-score (M0/M1)", fillcolor="#e6d9f2"];
+    KLNcap  [label="림프절 수용 한계 K_LNC = 8\n유입(k_node)까지 차단", fillcolor="#fbd5d7", shape=note];
+    KVScap  [label="내장 수용 한계 K_VSC = 4", fillcolor="#fbd5d7", shape=note];
   }
-  NBLs -> NLNs [label="k_node"]; NLNs -> NBLs [label="k_nout"];
-  NLNs -> NVSs [label="k_vis"]; NLNs -> NSCORE; NVSs -> MSCORE;
+  NBLs -> NLNs [label="k_node × (1 − NLN/K_LNC)"]; NLNs -> NBLs [label="k_nout"];
+  NLNs -> NVSs [label="k_vis (지속 파종)"]; NLNs -> NSCORE; NVSs -> MSCORE;
+  KLNcap -> NLNs [arrowhead=tee, color="#7f8c8d", style=dashed];
+  KVScap -> NVSs [arrowhead=tee, color="#7f8c8d", style=dashed];
 
   /* =================================================================== */
   /* 8. Th2 편향 · 억제성 미세환경                                          */
@@ -246,6 +250,11 @@ digraph CTCL_QSP {
   IMMSK -> NTRs  [color="#1f6fb2", style=bold];
   IMMBL -> NBLs  [color="#1f6fb2", style=bold];
   IMMBL -> NBLRs [color="#1f6fb2", style=bold];
+  /* 2026-12-16 검증: 내장 침범(M1)은 "파종"이 아니라 "탈출"이다.  림프절은
+     k_vis로 끊임없이 내장을 파종하므로, 내장 병변이 생기느냐 마느냐는 전신
+     감시가 그 씨앗을 제거하느냐로 결정된다 (가중치 K_IMVS = 3). */
+  IMMBL -> NVSs [color="#1f6fb2", style=bold, arrowhead=tee,
+                 label="K_IMVS \u00d7 IMM_BL\n임계 결손 아래면 파종이 제거됨 (M0)"];
 
   /* =================================================================== */
   /* 10. 피부장벽 · 황색포도상구균 · 초항원                                 */
@@ -496,6 +505,7 @@ digraph CTCL_QSP {
   MMAEp -> NEURO [color="#c0392b"];
   MMAEp -> MYELO [color="#c0392b"];
   ALEMpk -> NBLs [color="#c0392b", style=bold, label="CD52 고밀도 + 보체\n혈액에서 매우 강함"];
+  ALEMpk -> NLNs [color="#c0392b", label="림프절 (ABC_LN = 0.085)\n2026-12-16 추가"];
   ALEMpk -> E8SK [arrowhead=tee, color="#c0392b", style=bold, label="CD8·NK도 함께 제거"];
   ALEMpk -> CD4N [arrowhead=tee, color="#c0392b"];
   DENIL -> NSKs [color="#c0392b", label="CD25+ 세포"];

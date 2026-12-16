@@ -73,7 +73,12 @@ def sim(a, b):
 
 # "Smith J", "González Fernández L" - a surname of up to three capitalised
 # words followed by initials.
-AUTHOR_RE = re.compile(r"^[A-ZÀ-Ý][\w'’\-]+(?:\s+[A-ZÀ-Ý][\w'’\-]+){0,2}\s+[A-ZÀ-Ý]{1,3}$")
+# A surname of up to three words followed by initials.  The leading words may
+# be lowercase particles ("van der Graaf PH", "de Boer J"), which otherwise
+# made the whole bolded chunk read as a title.  (2026-12-16 CTCL validation.)
+AUTHOR_RE = re.compile(
+    r"^(?:[a-zà-ÿ][\w'’\-]+\s+){0,2}[A-ZÀ-Ý][\w'’\-]+"
+    r"(?:\s+(?:[a-zà-ÿ][\w'’\-]+\s+)?[A-ZÀ-Ý][\w'’\-]+){0,2}\s+[A-ZÀ-Ý]{1,3}$")
 
 
 def _looks_like_authors(s):
@@ -162,7 +167,21 @@ def parse_refs(text):
         # recognised by ending in "et al." or by being a run of
         # "Surname AB" initial-groups.
         if bold and _looks_like_authors(bold.group(1).strip()):
+            tail = nolink[bold.end():]
             bold = None
+            # A few files write "**Authors** (Year). *Title*. Journal ...",
+            # where the italics mark the TITLE.  Most files write
+            # "**Authors** Title. *Journal*. Year;vol:pp", where the italics
+            # mark the JOURNAL instead, so the italics are trusted ONLY when
+            # they follow the bolded authors and a bare "(Year)." directly.
+            # Without this a one- or two-word title ("*Bexarotene*",
+            # "*Mycosis Fungoides*") is skipped by _pick_title and the
+            # JOURNAL is compared with the PubMed title.  (Found during the
+            # 2026-12-16 cutaneous-T-cell-lymphoma validation, where 16 of
+            # 181 correct references were reported as mismatches this way.)
+            m_it = re.match(r"\s*\((?:19|20)\d{2}\)\.\s*\*([^*\n]+)\*", tail)
+            if m_it and not _looks_like_authors(m_it.group(1).strip()):
+                bold = m_it
         plain = nolink.replace("**", "").replace("*", "")
         # Collapse "et al." before the sentence split below: the period in "al."
         # creates a spurious chunk, so the title is read as "(2012)" and every
