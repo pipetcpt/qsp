@@ -81,7 +81,14 @@ def _looks_like_authors(s):
         return True
     names = [n.strip() for n in s.split(",") if n.strip()]
     if len(names) < 2:
-        return False
+        # A single author ("Therrell BL.", "Allolio B.") is still an author
+        # list, not a title: one capitalised surname followed by a short run
+        # of initials, optionally with a suffix such as "Jr".  Without this,
+        # every single-author reference is compared against the PubMed title
+        # and reported as a mismatch.  (Found during the 2026-12-16 congenital
+        # adrenal hyperplasia validation.)
+        return bool(re.match(r"^[A-ZÀ-Ý][\w'’\-]+\s+[A-ZÀ-Ý]{1,3}(\s+(Jr|Sr|2nd|3rd|III|IV))?$",
+                             s))
     # A real author list carries initials ("Kopetz S"); a title that starts
     # with comma-separated drug names ("Encorafenib, Binimetinib, and ...")
     # does not.  (Found during the 2026-12-16 colorectal-cancer validation.)

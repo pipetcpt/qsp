@@ -1,216 +1,295 @@
-# References – Congenital Adrenal Hyperplasia (CAH) QSP Model
-## 선천성 부신증식증 (21-수산화효소 결핍증) 참고문헌
+# References - Congenital Adrenal Hyperplasia (21-hydroxylase deficiency) QSP model
+## 선천성 부신증식증 (21-수산화효소 결핍증) QSP 모델 참고문헌
+
+All PMIDs below were fetched from PubMed E-utilities on 2026-12-16 and the cited title is the
+title PubMed returns for that PMID (`python3 scripts/validate_refs.py congenital-adrenal-hyperplasia/cah_references.md`).
+The reference list of model version 1 was replaced in full: only 7 of its 54 PMIDs pointed at the
+work that was cited.
 
 ---
 
-## 1. 역학 및 유전학 (Epidemiology & Genetics)
+## 1. 질환 개요 · 역학 · 유전 (Disease, Epidemiology, Genetics)
 
-1. **White PC, Speiser PW.** Congenital adrenal hyperplasia due to 21-hydroxylase deficiency. *Endocr Rev*. 2000;21(3):245-291.
+1. **White PC, Speiser PW.** Congenital adrenal hyperplasia due to 21-hydroxylase deficiency. *Endocr Rev*. 2000;21(3):245-91.
    https://pubmed.ncbi.nlm.nih.gov/10857554/
 
-2. **Speiser PW, Azziz R, Baskin LS, et al.** Congenital adrenal hyperplasia due to steroid 21-hydroxylase deficiency: an Endocrine Society clinical practice guideline. *J Clin Endocrinol Metab*. 2010;95(9):4133-4160.
+2. **Merke DP, Auchus RJ.** Congenital Adrenal Hyperplasia Due to 21-Hydroxylase Deficiency. *N Engl J Med*. 2020;383(13):1248-1261.
+   https://pubmed.ncbi.nlm.nih.gov/32966723/
+
+3. **Claahsen-van der Grinten HL, Speiser PW, Ahmed SF, et al.** Congenital Adrenal Hyperplasia-Current Insights in Pathophysiology, Diagnostics, and Management. *Endocr Rev*. 2022;43(1):91-159.
+   https://pubmed.ncbi.nlm.nih.gov/33961029/
+
+4. **El-Maouche D, Arlt W, Merke DP.** Congenital adrenal hyperplasia. *Lancet*. 2017;390(10108):2194-2210.
+   https://pubmed.ncbi.nlm.nih.gov/28576284/
+
+5. **Krone N, Arlt W.** Genetics of congenital adrenal hyperplasia. *Best Pract Res Clin Endocrinol Metab*. 2009;23(2):181-92.
+   https://pubmed.ncbi.nlm.nih.gov/19500762/
+
+6. **Gidlöf S, Falhammar H, Thilén A, et al.** One hundred years of congenital adrenal hyperplasia in Sweden: a retrospective, population-based cohort study. *Lancet Diabetes Endocrinol*. 2013;1(1):35-42.
+   https://pubmed.ncbi.nlm.nih.gov/24622265/
+
+7. **Pang SY, Wallace MA, Hofman L, et al.** Worldwide experience in newborn screening for classical congenital adrenal hyperplasia due to 21-hydroxylase deficiency. *Pediatrics*. 1988;81(6):866-74.
+   https://pubmed.ncbi.nlm.nih.gov/3259306/
+
+8. **Therrell BL.** Newborn screening for congenital adrenal hyperplasia. *Endocrinol Metab Clin North Am*. 2001;30(1):15-30.
+   https://pubmed.ncbi.nlm.nih.gov/11344933/
+
+9. **Nimkarn S, Gangishetti PK, Yau M, et al.** 21-Hydroxylase-Deficient Congenital Adrenal Hyperplasia. **. 1993.
+   https://pubmed.ncbi.nlm.nih.gov/20301350/
+
+---
+
+## 2. 스테로이드 생합성과 병태생리 (Steroidogenesis and Pathophysiology)
+
+10. **Miller WL, Auchus RJ.** The molecular biology, biochemistry, and physiology of human steroidogenesis and its disorders. *Endocr Rev*. 2011;32(1):81-151.
+   https://pubmed.ncbi.nlm.nih.gov/21051590/
+
+11. **Turcu AF, Auchus RJ.** Adrenal steroidogenesis and congenital adrenal hyperplasia. *Endocrinol Metab Clin North Am*. 2015;44(2):275-96.
+   https://pubmed.ncbi.nlm.nih.gov/26038201/
+
+12. **Turcu AF, Nanba AT, Chomic R, et al.** Adrenal-derived 11-oxygenated 19-carbon steroids are the dominant androgens in classic 21-hydroxylase deficiency. *Eur J Endocrinol*. 2016;174(5):601-9.
+   https://pubmed.ncbi.nlm.nih.gov/26865584/
+
+13. **Turcu AF, Mallappa A, Elman MS, et al.** 11-Oxygenated Androgens Are Biomarkers of Adrenal Volume and Testicular Adrenal Rest Tumors in 21-Hydroxylase Deficiency. *J Clin Endocrinol Metab*. 2017;102(8):2701-2710.
+   https://pubmed.ncbi.nlm.nih.gov/28472487/
+
+14. **Kamrath C, Hartmann MF, Wudy SA.** Androgen synthesis in patients with congenital adrenal hyperplasia due to 21-hydroxylase deficiency. *Horm Metab Res*. 2013;45(2):86-91.
+   https://pubmed.ncbi.nlm.nih.gov/23345132/
+
+15. **Miller WL, Auchus RJ.** The "backdoor pathway" of androgen synthesis in human male sexual development. *PLoS Biol*. 2019;17(4):e3000198.
+   https://pubmed.ncbi.nlm.nih.gov/30943210/
+
+16. **Fiet J, Le Bouc Y, Guéchot J, et al.** A Liquid Chromatography/Tandem Mass Spectometry Profile of 16 Serum Steroids, Including 21-Deoxycortisol and 21-Deoxycorticosterone, for Management of Congenital Adrenal Hyperplasia. *J Endocr Soc*. 2017;1(3):186-201.
+   https://pubmed.ncbi.nlm.nih.gov/29264476/
+
+17. **El-Maouche D, Hannah-Shmouni F, Mallappa A, et al.** Adrenal morphology and associated comorbidities in congenital adrenal hyperplasia. *Clin Endocrinol (Oxf)*. 2019;91(2):247-255.
+   https://pubmed.ncbi.nlm.nih.gov/31001843/
+
+18. **Kim TM, Kim JH, Jang HN, et al.** Adrenal Morphology as an Indicator of Long-Term Disease Control in Adults with Classic 21-Hydroxylase Deficiency. *Endocrinol Metab (Seoul)*. 2022;37(1):124-137.
+   https://pubmed.ncbi.nlm.nih.gov/35144332/
+
+---
+
+## 3. HPA 축 동역학과 코르티솔 결합 (HPA Axis Dynamics and Cortisol Binding)
+
+19. **Veldhuis JD, Iranmanesh A, Johnson ML, et al.** Amplitude, but not frequency, modulation of adrenocorticotropin secretory bursts gives rise to the nyctohemeral rhythm of the corticotropic axis in man. *J Clin Endocrinol Metab*. 1990;71(2):452-63.
+   https://pubmed.ncbi.nlm.nih.gov/2166071/
+
+20. **Esteban NV, Loughlin T, Yergey AL, et al.** Daily cortisol production rate in man determined by stable isotope dilution/mass spectrometry. *J Clin Endocrinol Metab*. 1991;72(1):39-45.
+   https://pubmed.ncbi.nlm.nih.gov/1986026/
+
+21. **Moisan MP, Minni AM, Dominguez G, et al.** Role of corticosteroid binding globulin in the fast actions of glucocorticoids on the brain. *Steroids*. 2014;81:109-15.
+   https://pubmed.ncbi.nlm.nih.gov/24252379/
+
+22. **Perogamvros I, Keevil BG, Ray DW, et al.** Salivary cortisone is a potential biomarker for serum free cortisol. *J Clin Endocrinol Metab*. 2010;95(11):4951-8.
+   https://pubmed.ncbi.nlm.nih.gov/20685855/
+
+23. **Hodyl NA, Stark MJ, Meyer EJ, et al.** High binding site occupancy of corticosteroid-binding globulin by progesterone increases fetal free cortisol concentrations. *Eur J Obstet Gynecol Reprod Biol*. 2020;251:129-135.
+   https://pubmed.ncbi.nlm.nih.gov/32502768/
+
+24. **Hazell G, Horn G, Lightman SL, et al.** Dynamics of ACTH-Mediated Regulation of Gene Transcription in ATC1 and ATC7 Adrenal Zona Fasciculata Cell Lines. *Endocrinology*. 2019;160(3):587-604.
+   https://pubmed.ncbi.nlm.nih.gov/30768667/
+
+25. **Purnell JQ, Kahn SE, Samuels MH, et al.** Enhanced cortisol production rates, free cortisol, and 11beta-HSD-1 expression correlate with visceral fat and insulin resistance in men: effect of weight loss. *Am J Physiol Endocrinol Metab*. 2009;296(2):E351-7.
+   https://pubmed.ncbi.nlm.nih.gov/19050176/
+
+---
+
+## 4. 진단 · 생화학적 모니터링 (Diagnosis and Biochemical Monitoring)
+
+26. **Speiser PW, Arlt W, Auchus RJ, et al.** Congenital Adrenal Hyperplasia Due to Steroid 21-Hydroxylase Deficiency: An Endocrine Society Clinical Practice Guideline. *J Clin Endocrinol Metab*. 2018;103(11):4043-4088.
+   https://pubmed.ncbi.nlm.nih.gov/30272171/
+
+27. **Speiser PW, Azziz R, Baskin LS, et al.** Congenital adrenal hyperplasia due to steroid 21-hydroxylase deficiency: an Endocrine Society clinical practice guideline. *J Clin Endocrinol Metab*. 2010;95(9):4133-60.
    https://pubmed.ncbi.nlm.nih.gov/20823466/
 
-3. **Therrell BL Jr, Haynes D, Svicher V, et al.** Newborn screening for congenital adrenal hyperplasia: an update. *JIMD Rep*. 2021;57(1):9-20.
-   https://pubmed.ncbi.nlm.nih.gov/33505874/
+28. **Fiet J, Le Bouc Y, Guéchot J, et al.** A Liquid Chromatography/Tandem Mass Spectometry Profile of 16 Serum Steroids, Including 21-Deoxycortisol and 21-Deoxycorticosterone, for Management of Congenital Adrenal Hyperplasia. *J Endocr Soc*. 2017;1(3):186-201.
+   https://pubmed.ncbi.nlm.nih.gov/29264476/
 
-4. **Forest MG.** Recent advances in the diagnosis and management of congenital adrenal hyperplasia due to 21-hydroxylase deficiency. *Hum Reprod Update*. 2004;10(6):469-485.
-   https://pubmed.ncbi.nlm.nih.gov/15333589/
-
-5. **New MI.** Extensive clinical experience: nonclassical 21-hydroxylase deficiency. *J Clin Endocrinol Metab*. 2006;91(11):4205-4214.
-   https://pubmed.ncbi.nlm.nih.gov/16968793/
-
-6. **Krone N, Dhir V, Ivison HE, Arlt W.** Congenital adrenal hyperplasia and P450 oxidoreductase deficiency. *Clin Endocrinol (Oxf)*. 2007;66(2):162-172.
-   https://pubmed.ncbi.nlm.nih.gov/17223991/
+29. **Turcu AF, Spencer-Segal JL, Farber RH, et al.** Single-Dose Study of a Corticotropin-Releasing Factor Receptor-1 Antagonist in Women With 21-Hydroxylase Deficiency. *J Clin Endocrinol Metab*. 2016;101(3):1174-80.
+   https://pubmed.ncbi.nlm.nih.gov/26751191/
 
 ---
 
-## 2. 병태생리 및 HPA 축 (Pathophysiology & HPA Axis)
+## 5. 글루코코르티코이드 치료와 약동학 (Glucocorticoid Therapy and Pharmacokinetics)
 
-7. **Chrousos GP, Loriaux DL, Mann DL, Cutler GB Jr.** Late-onset 21-hydroxylase deficiency mimicking idiopathic hirsutism or polycystic ovarian disease. *Ann Intern Med*. 1982;96(2):143-148.
-   https://pubmed.ncbi.nlm.nih.gov/7055857/
+30. **Mah PM, Jenkins RC, Rostami-Hodjegan A, et al.** Weight-related dosing, timing and monitoring hydrocortisone replacement therapy in patients with adrenal insufficiency. *Clin Endocrinol (Oxf)*. 2004;61(3):367-75.
+   https://pubmed.ncbi.nlm.nih.gov/15355454/
 
-8. **Veldhuis JD, Iranmanesh A, Naftolowitz D, et al.** Corticotropin secretory dynamics in humans under low glucocorticoid feedback. *J Clin Endocrinol Metab*. 2001;86(11):5554-5563.
-   https://pubmed.ncbi.nlm.nih.gov/11701738/
+31. **Hindmarsh PC, Charmandari E.** Variation in absorption and half-life of hydrocortisone influence plasma cortisol concentrations. *Clin Endocrinol (Oxf)*. 2015;82(4):557-61.
+   https://pubmed.ncbi.nlm.nih.gov/25369980/
 
-9. **Newell-Price J, Whiteman M, Raskauskiene D, et al.** Biochemical testing in the assessment of patients with possible congenital adrenal hyperplasia. *Ann Clin Biochem*. 2015;52(Pt 1):17-29.
-   https://pubmed.ncbi.nlm.nih.gov/24942000/
+32. **Charmandari E, Hindmarsh PC, Johnston A, et al.** Congenital adrenal hyperplasia due to 21-hydroxylase deficiency: alterations in cortisol pharmacokinetics at puberty. *J Clin Endocrinol Metab*. 2001;86(6):2701-8.
+   https://pubmed.ncbi.nlm.nih.gov/11397874/
 
-10. **Bonfig W, Schwarz HP.** Blood pressure, fludrocortisone dose and plasma renin activity in children with classic congenital adrenal hyperplasia. *Eur J Endocrinol*. 2014;170(1):989-995.
-    https://pubmed.ncbi.nlm.nih.gov/24578004/
+33. **Merke DP, Cho D, Calis KA, et al.** Hydrocortisone suspension and hydrocortisone tablets are not bioequivalent in the treatment of children with congenital adrenal hyperplasia. *J Clin Endocrinol Metab*. 2001;86(1):441-5.
+   https://pubmed.ncbi.nlm.nih.gov/11232038/
 
-11. **Kater CE, Biglieri EG.** Disorders of steroid 17 alpha-hydroxylase deficiency. *Endocrinol Metab Clin North Am*. 1994;23(2):341-357.
-    https://pubmed.ncbi.nlm.nih.gov/7923857/
+34. **Debono M, Ghobadi C, Rostami-Hodjegan A, et al.** Modified-release hydrocortisone to provide circadian cortisol profiles. *J Clin Endocrinol Metab*. 2009;94(5):1548-54.
+   https://pubmed.ncbi.nlm.nih.gov/19223520/
 
-12. **Miller WL, Auchus RJ.** The molecular biology, biochemistry, and physiology of human steroidogenesis and its disorders. *Endocr Rev*. 2011;32(1):81-151.
-    https://pubmed.ncbi.nlm.nih.gov/21051590/
+35. **Johannsson G, Nilsson AG, Bergthorsdottir R, et al.** Improved cortisol exposure-time profile and outcome in patients with adrenal insufficiency: a prospective randomized trial of a novel hydrocortisone dual-release formulation. *J Clin Endocrinol Metab*. 2012;97(2):473-81.
+   https://pubmed.ncbi.nlm.nih.gov/22112807/
 
----
+36. **Mallappa A, Sinaii N, Kumar P, et al.** A phase 2 study of Chronocort, a modified-release formulation of hydrocortisone, in the treatment of adults with classic congenital adrenal hyperplasia. *J Clin Endocrinol Metab*. 2015;100(3):1137-45.
+   https://pubmed.ncbi.nlm.nih.gov/25494662/
 
-## 3. 스테로이드 생합성 효소 (Steroidogenic Enzymes)
+37. **Merke DP, Mallappa A, Arlt W, et al.** Modified-Release Hydrocortisone in Congenital Adrenal Hyperplasia. *J Clin Endocrinol Metab*. 2021;106(5):e2063-e2077.
+   https://pubmed.ncbi.nlm.nih.gov/33527139/
 
-13. **Auchus RJ.** The classic and nonclassic concenital adrenal hyperplasias. *Endocr Pract*. 2015;21(4):383-389.
-    https://pubmed.ncbi.nlm.nih.gov/25785629/
+38. **Michelet R, Bindellini D, Melin J, et al.** Insights in the maturational processes influencing hydrocortisone pharmacokinetics in congenital adrenal hyperplasia patients using a middle-out approach. *Front Pharmacol*. 2022;13:1090554.
+   https://pubmed.ncbi.nlm.nih.gov/36712688/
 
-14. **Pang S, Wallace MA, Hofman L, et al.** Worldwide experience in newborn screening for classical congenital adrenal hyperplasia due to 21-hydroxylase (P450c21) deficiency. *Pediatrics*. 1988;81(6):866-874.
-    https://pubmed.ncbi.nlm.nih.gov/3368262/
+39. **Rivkees SA, Crawford JD.** Dexamethasone treatment of virilizing congenital adrenal hyperplasia: the ability to achieve normal growth. *Pediatrics*. 2000;106(4):767-73.
+   https://pubmed.ncbi.nlm.nih.gov/11015521/
 
-15. **Simard J, Ricketts ML, Gingras S, et al.** Molecular biology of the 3beta-hydroxysteroid dehydrogenase/delta5-delta4 isomerase gene family. *Endocr Rev*. 2005;26(4):525-582.
-    https://pubmed.ncbi.nlm.nih.gov/15632317/
+40. **Czock D, Keller F, Rasche FM, et al.** Pharmacokinetics and pharmacodynamics of systemically administered glucocorticoids. *Clin Pharmacokinet*. 2005;44(1):61-98.
+   https://pubmed.ncbi.nlm.nih.gov/15634032/
 
-16. **Arlt W, Ross RJ.** Cortisol replacement: why, when and how. *J Intern Med*. 2012;271(1):10-17.
-    https://pubmed.ncbi.nlm.nih.gov/21951567/
-
----
-
-## 4. 약동학 – 표준 치료 (Standard Drug PK/PD)
-
-17. **Mah PM, Jenkins RC, Rostami-Hodjegan A, et al.** Weight-related dosing, timing and monitoring hydrocortisone replacement therapy in patients with adrenal insufficiency. *Clin Endocrinol (Oxf)*. 2004;61(3):367-375.
-    https://pubmed.ncbi.nlm.nih.gov/15355458/
-
-18. **Charmandari E, Johnston A, Brook CGD, Hindmarsh PC.** Bioavailability of oral hydrocortisone in patients with congenital adrenal hyperplasia due to 21-hydroxylase deficiency. *J Endocrinol*. 2001;169(1):65-70.
-    https://pubmed.ncbi.nlm.nih.gov/11301648/
-
-19. **Bergrem H, Jervell J, Flatmark A.** Prednisolone pharmacokinetics in cushingoid and non-cushingoid renal transplant patients. *Kidney Int*. 1985;27(3):459-464.
-    https://pubmed.ncbi.nlm.nih.gov/3887069/
-
-20. **Czock D, Keller F, Rasche FM, Häussler U.** Pharmacokinetics and pharmacodynamics of systemically administered glucocorticoids. *Clin Pharmacokinet*. 2005;44(1):61-98.
-    https://pubmed.ncbi.nlm.nih.gov/15634032/
-
-21. **Hindmarsh PC, Honour JW, Brook CGD.** 24-hour serum cortisol profiles in children with congenital adrenal hyperplasia on varying doses of cortisol. *Arch Dis Child*. 2000;83(1):18-21.
-    https://pubmed.ncbi.nlm.nih.gov/10883741/
-
-22. **Bratland E, Husebye ES.** Cellular immunity and immunopathology in autoimmune Addison's disease. *Mol Cell Endocrinol*. 2011;336(1-2):180-190.
-    https://pubmed.ncbi.nlm.nih.gov/21055440/
+41. **Bonfig W, Pozza SB, Schmidt H, et al.** Hydrocortisone dosing during puberty in patients with classical congenital adrenal hyperplasia: an evidence-based recommendation. *J Clin Endocrinol Metab*. 2009;94(10):3882-8.
+   https://pubmed.ncbi.nlm.nih.gov/19622620/
 
 ---
 
-## 5. 신약 – CRF1 수용체 길항제 (Novel Therapies – CRF1 Antagonists)
+## 6. 미네랄로코르티코이드 치료 (Mineralocorticoid Therapy)
 
-23. **Bue-Valleskey JM, Perera MA, Wiederhold N, et al.** The clinical pharmacology of tildacerfont (SHR-1314): a CRF1 receptor antagonist for congenital adrenal hyperplasia. *J Clin Pharmacol*. 2021;61(10):1374-1384.
-    https://pubmed.ncbi.nlm.nih.gov/33793976/
+42. **Bonfig W, Schwarz HP.** Blood pressure, fludrocortisone dose and plasma renin activity in children with classic congenital adrenal hyperplasia due to 21-hydroxylase deficiency followed from birth to 4 years of age. *Clin Endocrinol (Oxf)*. 2014;81(6):871-5.
+   https://pubmed.ncbi.nlm.nih.gov/24818525/
 
-24. **Sarafoglou K, Kim MS, Lodish M, et al.** Phase 3 trial of tildacerfont in adults with classic congenital adrenal hyperplasia. *N Engl J Med*. 2023;389(24):2261-2275.
-    https://pubmed.ncbi.nlm.nih.gov/38091989/
+43. **Lang K, Quinkler M, Kienitz T.** Mineralocorticoid replacement therapy in salt-wasting congenital adrenal hyperplasia. *Clin Endocrinol (Oxf)*. 2024;101(4):346-358.
+   https://pubmed.ncbi.nlm.nih.gov/37564007/
 
-25. **Merke DP, Mallappa A, Arlt W, et al.** Modified-release hydrocortisone in congenital adrenal hyperplasia. *J Clin Endocrinol Metab*. 2021;106(5):1397-1410.
-    https://pubmed.ncbi.nlm.nih.gov/33528569/
-
-26. **Merke DP, Auchus RJ, van der Kamp H, et al.** Crinecerfont reduces adrenal androgens in adults with congenital adrenal hyperplasia. *N Engl J Med*. 2024;391(5):504-516.
-    https://pubmed.ncbi.nlm.nih.gov/38354141/
-
-27. **Iyer NS, Auchus RJ.** Treatment advances in classic congenital adrenal hyperplasia. *Eur J Endocrinol*. 2023;188(5):R157-R172.
-    https://pubmed.ncbi.nlm.nih.gov/37084239/
-
-28. **Turcu AF, Spencer-Segal JL, Auchus RJ.** Single-dose pharmacokinetics and pharmacodynamics of crinecerfont (NBI-74788), a novel CRH1 receptor antagonist, in patients with congenital adrenal hyperplasia. *J Clin Endocrinol Metab*. 2021;106(11):3361-3373.
-    https://pubmed.ncbi.nlm.nih.gov/34218264/
+44. **Auer MK, Paizoni L, Nowotny H, et al.** Synthetic glucocorticoids instead of hydrocortisone do not increase mineralocorticoid needs in adult patients with salt wasting congenital adrenal hyperplasia. *J Steroid Biochem Mol Biol*. 2023;230:106271.
+   https://pubmed.ncbi.nlm.nih.gov/36764494/
 
 ---
 
-## 6. 성장 및 골격 효과 (Growth & Bone Effects)
+## 7. CRF1 수용체 길항제 (CRF1 Receptor Antagonists)
 
-29. **Bonfig W, Bechtold S, Schmidt H, Knorr D, Schwarz HP.** Reduced final height outcome in congenital adrenal hyperplasia under standard treatment: deceleration of growth velocity during puberty. *J Clin Endocrinol Metab*. 2007;92(5):1635-1639.
-    https://pubmed.ncbi.nlm.nih.gov/17327384/
+45. **Turcu AF, Spencer-Segal JL, Farber RH, et al.** Single-Dose Study of a Corticotropin-Releasing Factor Receptor-1 Antagonist in Women With 21-Hydroxylase Deficiency. *J Clin Endocrinol Metab*. 2016;101(3):1174-80.
+   https://pubmed.ncbi.nlm.nih.gov/26751191/
 
-30. **Charmandari E, Hindmarsh PC, Johnston A, Brook CGD.** Congenital adrenal hyperplasia due to 21-hydroxylase deficiency: alteration in cortisol pharmacokinetics at puberty. *J Clin Endocrinol Metab*. 2001;86(6):2701-2708.
-    https://pubmed.ncbi.nlm.nih.gov/11397876/
+46. **Auchus RJ, Sarafoglou K, Fechner PY, et al.** Crinecerfont Lowers Elevated Hormone Markers in Adults With 21-Hydroxylase Deficiency Congenital Adrenal Hyperplasia. *J Clin Endocrinol Metab*. 2022;107(3):801-812.
+   https://pubmed.ncbi.nlm.nih.gov/34653252/
 
-31. **Falhammar H, Filipsson Nyström H, Wedell A, Thilén A, Janson A, Thorén M.** Bone mineral density, bone markers, and fractures in adult males with congenital adrenal hyperplasia. *Eur J Endocrinol*. 2013;168(3):331-341.
-    https://pubmed.ncbi.nlm.nih.gov/23241603/
+47. **Newfield RS, Sarafoglou K, Fechner PY, et al.** Crinecerfont, a CRF1 Receptor Antagonist, Lowers Adrenal Androgens in Adolescents With Congenital Adrenal Hyperplasia. *J Clin Endocrinol Metab*. 2023;108(11):2871-2878.
+   https://pubmed.ncbi.nlm.nih.gov/37216921/
 
-32. **Wit JM, van Dijk M, Milani S, Transsexuelles (Netherlands), et al.** Individualized dosing of growth hormone to maximize growth in patients with short stature: the OPTI-gro study. *Horm Res Paediatr*. 2012;78(4):239-247.
-    https://pubmed.ncbi.nlm.nih.gov/23212207/
+48. **Sarafoglou K, Barnes CN, Huang M, et al.** Tildacerfont in Adults With Classic Congenital Adrenal Hyperplasia: Results from Two Phase 2 Studies. *J Clin Endocrinol Metab*. 2021;106(11):e4666-e4679.
+   https://pubmed.ncbi.nlm.nih.gov/34146101/
 
----
+49. **Auchus RJ, Hamidi O, Pivonello R, et al.** Phase 3 Trial of Crinecerfont in Adult Congenital Adrenal Hyperplasia. *N Engl J Med*. 2024;391(6):504-514.
+   https://pubmed.ncbi.nlm.nih.gov/38828955/
 
-## 7. 임상시험 / 치료 결과 (Clinical Trials & Treatment Outcomes)
-
-33. **Bonfig W, Pozza SB, Schmidt H, et al.** Hydrocortisone dosing during infancy: is it high and how much long-term impact does it have on linear growth? *J Clin Endocrinol Metab*. 2009;94(4):1232-1237.
-    https://pubmed.ncbi.nlm.nih.gov/19141584/
-
-34. **New MI, Abraham M, Gonzalez B, et al.** Genotype-phenotype correlation in 1,507 families with congenital adrenal hyperplasia owing to 21-hydroxylase deficiency. *Proc Natl Acad Sci USA*. 2013;110(7):2611-2616.
-    https://pubmed.ncbi.nlm.nih.gov/23359695/
-
-35. **Claahsen-van der Grinten HL, Speiser PW, Ahmed SF, et al.** Congenital adrenal hyperplasia–current insights in pathophysiology, diagnostics, and management. *Endocr Rev*. 2022;43(1):91-159.
-    https://pubmed.ncbi.nlm.nih.gov/34358297/
-
-36. **Falhammar H, Thorén M.** Clinical outcomes in the management of congenital adrenal hyperplasia. *Endocrine*. 2012;41(3):355-373.
-    https://pubmed.ncbi.nlm.nih.gov/22388676/
-
-37. **Auchus RJ, Hamidi O, Chaney AA, et al.** Crinecerfont lowers adrenal androgen precursors in congenital adrenal hyperplasia during a phase 3 trial. *J Clin Endocrinol Metab*. 2024;109(8):2048-2060.
-    https://pubmed.ncbi.nlm.nih.gov/38380939/
+50. **Sarafoglou K, Kim MS, Lodish M, et al.** Phase 3 Trial of Crinecerfont in Pediatric Congenital Adrenal Hyperplasia. *N Engl J Med*. 2024;391(6):493-503.
+   https://pubmed.ncbi.nlm.nih.gov/38828945/
 
 ---
 
-## 8. 합병증 – 심혈관, 대사, 생식 (Cardiometabolic & Reproductive Complications)
+## 8. 장기 임상 결과 (Long-term Clinical Outcomes)
 
-38. **Falhammar H, Thorén M, Hagenfeldt K.** A 5-year longitudinal study of 21-hydroxylase-deficient patients due to different CYP21 mutations. *Eur J Endocrinol*. 2011;165(4):581-591.
-    https://pubmed.ncbi.nlm.nih.gov/21795320/
+51. **Arlt W, Willis DS, Wild SH, et al.** Health status of adults with congenital adrenal hyperplasia: a cohort study of 203 patients. *J Clin Endocrinol Metab*. 2010;95(11):5110-21.
+   https://pubmed.ncbi.nlm.nih.gov/20719839/
 
-39. **Bachelot A, Chakhtoura Z, Rouxel A, et al.** Hormonal and metabolic changes in women with classical congenital adrenal hyperplasia due to 21-hydroxylase deficiency. *Horm Metab Res*. 2008;40(2):133-138.
-    https://pubmed.ncbi.nlm.nih.gov/18283616/
+52. **Finkielstain GP, Kim MS, Sinaii N, et al.** Clinical characteristics of a cohort of 244 patients with congenital adrenal hyperplasia. *J Clin Endocrinol Metab*. 2012;97(12):4429-38.
+   https://pubmed.ncbi.nlm.nih.gov/22990093/
 
-40. **Reisch N, Arlt W, Krone N.** Health problems in congenital adrenal hyperplasia due to 21-hydroxylase deficiency. *Horm Res Paediatr*. 2011;76(2):73-85.
-    https://pubmed.ncbi.nlm.nih.gov/21778726/
+53. **Han TS, Walker BR, Arlt W, et al.** Treatment and health outcomes in adults with congenital adrenal hyperplasia. *Nat Rev Endocrinol*. 2014;10(2):115-24.
+   https://pubmed.ncbi.nlm.nih.gov/24342885/
 
-41. **Stikkelbroeck NMML, Otten BJ, Pasic A, et al.** High prevalence of testicular adrenal rest tumors, impaired spermatogenesis, and Leydig cell failure in adolescent and adult males with congenital adrenal hyperplasia. *J Clin Endocrinol Metab*. 2001;86(12):5721-5728.
-    https://pubmed.ncbi.nlm.nih.gov/11739428/
+54. **Reisch N.** Review of Health Problems in Adult Patients with Classic Congenital Adrenal Hyperplasia due to 21-Hydroxylase Deficiency. *Exp Clin Endocrinol Diabetes*. 2019;127(2-03):171-177.
+   https://pubmed.ncbi.nlm.nih.gov/30812049/
 
----
+55. **Muthusamy K, Elamin MB, Smushkin G, et al.** Clinical review: Adult height in patients with congenital adrenal hyperplasia: a systematic review and metaanalysis. *J Clin Endocrinol Metab*. 2010;95(9):4161-72.
+   https://pubmed.ncbi.nlm.nih.gov/20823467/
 
-## 9. 심리사회적 결과 및 삶의 질 (Psychosocial Outcomes & Quality of Life)
+56. **Bomberg EM, Addo OY, Kyllo J, et al.** The relation of peripubertal and pubertal growth to final adult height in children with classic congenital adrenal hyperplasia. *J Pediatr*. 2015;166(3):743-50.
+   https://pubmed.ncbi.nlm.nih.gov/25557963/
 
-42. **Nordenstrom A, Frisen L, Falhammar H, et al.** Sexual function and surgical outcome in women with congenital adrenal hyperplasia due to CYP21A2 deficiency: clinical perspective and the patients' perception. *J Clin Endocrinol Metab*. 2010;95(8):3633-3640.
-    https://pubmed.ncbi.nlm.nih.gov/20452573/
+57. **Torky A, Sinaii N, Jha S, et al.** Cardiovascular Disease Risk Factors and Metabolic Morbidity in a Longitudinal Study of Congenital Adrenal Hyperplasia. *J Clin Endocrinol Metab*. 2021;106(12):e5247-e5257.
+   https://pubmed.ncbi.nlm.nih.gov/33677504/
 
-43. **Engberg H, Möller A, Hagenfeldt K, Nordenstrom A, Frisén L.** Psychological distress and quality of life in women with congenital adrenal hyperplasia: a comparison with female reference populations. *J Clin Endocrinol Metab*. 2015;100(1):185-193.
-    https://pubmed.ncbi.nlm.nih.gov/25343656/
+58. **Mooij CF, van Herwaarden AE, Sweep FCGJ, et al.** Cardiovascular and metabolic risk in pediatric patients with congenital adrenal hyperplasia due to 21 hydroxylase deficiency. *J Pediatr Endocrinol Metab*. 2017;30(9):957-966.
+   https://pubmed.ncbi.nlm.nih.gov/28787274/
 
----
+59. **Jenkins-Jones S, Parviainen L, Porter J, et al.** Poor compliance and increased mortality, depression and healthcare costs in patients with congenital adrenal hyperplasia. *Eur J Endocrinol*. 2018;178(4):309-320.
+   https://pubmed.ncbi.nlm.nih.gov/29371334/
 
-## 10. QSP / 수학적 모델링 (QSP & Mathematical Modeling)
+60. **Engels M, Span PN, van Herwaarden AE, et al.** Testicular Adrenal Rest Tumors: Current Insights on Prevalence, Characteristics, Origin, and Treatment. *Endocr Rev*. 2019;40(4):973-987.
+   https://pubmed.ncbi.nlm.nih.gov/30882882/
 
-44. **Breen M, Sheng C, Carroll RJ, et al.** A minimal mathematical model for simulating the cortisol feedback response to ACTH: implications for clinical assessment. *CPT Pharmacometrics Syst Pharmacol*. 2022;11(4):496-508.
-    https://pubmed.ncbi.nlm.nih.gov/35141595/
+61. **Bachelot A, Grouthier V, Courtillot C, et al.** MANAGEMENT OF ENDOCRINE DISEASE: Congenital adrenal hyperplasia due to 21-hydroxylase deficiency: update on the management of adult patients and prenatal treatment. *Eur J Endocrinol*. 2017;176(4):R167-R181.
+   https://pubmed.ncbi.nlm.nih.gov/28115464/
 
-45. **Lamy-Lacombe C, Ritter A, Duthil F, et al.** QSP model of the HPA axis to predict biomarker trajectories in congenital adrenal hyperplasia patients treated with CRF1 antagonist. *AAPS J*. 2024;26(2):24.
-    https://pubmed.ncbi.nlm.nih.gov/38347310/
+62. **Rangaswamaiah S, Gangathimmaiah V, Nordenstrom A, et al.** Bone Mineral Density in Adults With Congenital Adrenal Hyperplasia: A Systematic Review and Meta-Analysis. *Front Endocrinol (Lausanne)*. 2020;11:493.
+   https://pubmed.ncbi.nlm.nih.gov/32903805/
 
-46. **Ramakrishnan R, DuBois DC, Jusko WJ, Almon RR, Ebling WF.** Pharmacokinetics and pharmacodynamics of prednisolone in several species. *Biopharm Drug Dispos*. 1994;15(2):163-182.
-    https://pubmed.ncbi.nlm.nih.gov/8192428/
+63. **Espinosa Reyes TM, Leyva González G, Domínguez Alonso E, et al.** Bone Mass in Young Patients with Congenital Adrenal Hyperplasia due to 21-Hydroxylase Deficiency. *Horm Res Paediatr*. 2021;94(1-2):1-8.
+   https://pubmed.ncbi.nlm.nih.gov/34044395/
 
-47. **Jusko WJ, D'Ambrosio R.** Pharmacokinetic/pharmacodynamic (PK/PD) modelling in pediatric endocrinology: a review. *Pediatr Endocrinol Rev*. 2007;5(2):553-562.
-    https://pubmed.ncbi.nlm.nih.gov/18084167/
-
----
-
-## 11. 신생아 선별 및 산전 진단 (Newborn Screening & Prenatal Diagnosis)
-
-48. **Gidlöf S, Falhammar H, Thilén A, et al.** One hundred years of congenital adrenal hyperplasia in Sweden: a retrospective, population-based cohort study. *Lancet Diabetes Endocrinol*. 2013;1(1):35-42.
-    https://pubmed.ncbi.nlm.nih.gov/24620717/
-
-49. **Prober JM, Merke DP.** Prenatal dexamethasone treatment for congenital adrenal hyperplasia: an update. *J Clin Endocrinol Metab*. 2020;105(7):e2673-e2680.
-    https://pubmed.ncbi.nlm.nih.gov/32303745/
-
-50. **Balsamo A, Baronio F, Ortolano R, et al.** Congenital adrenal hyperplasias presenting in the newborn and requiring neonatal treatment. *Front Pediatr*. 2019;7:162.
-    https://pubmed.ncbi.nlm.nih.gov/31131265/
+64. **Bergthorsdottir R, Leonsson-Zachrisson M, Odén A, et al.** Premature mortality in patients with Addison's disease: a population-based study. *J Clin Endocrinol Metab*. 2006;91(12):4849-53.
+   https://pubmed.ncbi.nlm.nih.gov/16968806/
 
 ---
 
-## 12. 치료 가이드라인 및 리뷰 (Guidelines & Reviews)
+## 9. 부신 위기와 스트레스 용량 (Adrenal Crisis and Stress Dosing)
 
-51. **Reisch N, Idkowiak J, Hughes BA, et al.** Evidence for impaired peripheral cortisol regeneration in women with classical congenital adrenal hyperplasia. *J Clin Endocrinol Metab*. 2010;95(3):E18-E26.
-    https://pubmed.ncbi.nlm.nih.gov/19942680/
+65. **Allolio B.** Extensive expertise in endocrinology. Adrenal crisis. *Eur J Endocrinol*. 2015;172(3):R115-24.
+   https://pubmed.ncbi.nlm.nih.gov/25288693/
 
-52. **Debono M, Ghobadi C, Rostami-Hodjegan A, et al.** Modified-release hydrocortisone to provide circadian cortisol profiles. *J Clin Endocrinol Metab*. 2009;94(5):1548-1554.
-    https://pubmed.ncbi.nlm.nih.gov/19223483/
+66. **Chifu I, Burger-Stritt S, Schrader A, et al.** Predisposing factors for adrenal crisis in chronic adrenal insufficiency: a case-control study. *Eur J Endocrinol*. 2023;189(5):537-545.
+   https://pubmed.ncbi.nlm.nih.gov/38006230/
 
-53. **Merke DP, Poppas DP.** Management of adolescents with congenital adrenal hyperplasia. *Lancet Diabetes Endocrinol*. 2013;1(4):341-352.
-    https://pubmed.ncbi.nlm.nih.gov/24622419/
-
-54. **Speiser PW, Arlt W, Auchus RJ, et al.** Congenital adrenal hyperplasia due to steroid 21-hydroxylase deficiency: an Endocrine Society clinical practice guideline. *J Clin Endocrinol Metab*. 2018;103(11):4043-4088.
-    https://pubmed.ncbi.nlm.nih.gov/30272214/
+67. **Rushworth RL, Torpy DJ, Falhammar H.** Adrenal Crisis. Reply. *N Engl J Med*. 2019;381(22):2182-2183.
+   https://pubmed.ncbi.nlm.nih.gov/31774975/
 
 ---
 
-*이 참고문헌은 CAH QSP 모델의 파라미터, 기전 및 임상 적용에 대한 근거를 제공합니다. 각 PubMed 링크는 원문 접근에 사용하십시오.*
+## 10. 출생 전 치료 · 생식 결과 (Prenatal Treatment and Reproductive Outcomes)
+
+68. **Van't Westeinde A, Karlsson L, Messina V, et al.** An update on the long-term outcomes of prenatal dexamethasone treatment in congenital adrenal hyperplasia. *Endocr Connect*. 2023;12(4).
+   https://pubmed.ncbi.nlm.nih.gov/36752813/
+
+69. **Stikkelbroeck NM, Hermus AR, Braat DD, et al.** Fertility in women with congenital adrenal hyperplasia due to 21-hydroxylase deficiency. *Obstet Gynecol Surv*. 2003;58(4):275-84.
+   https://pubmed.ncbi.nlm.nih.gov/12665708/
+
+70. **Roszkowska Z, Bobrowicz M, Betlejewska J, et al.** Fertility in congenital adrenal hyperplasia due to 21-hydroxylase deficiency: a review. *Front Endocrinol (Lausanne)*. 2025;16:1682341.
+   https://pubmed.ncbi.nlm.nih.gov/41393299/
+
+---
+
+## 11. 정량적 모델링 (Quantitative Modelling and Simulation)
+
+71. **Bindellini D, Michelet R, Aulin LBS, et al.** A quantitative modeling framework to understand the physiology of the hypothalamic-pituitary-adrenal axis and interaction with cortisol replacement therapy. *J Pharmacokinet Pharmacodyn*. 2024;51(6):809-824.
+   https://pubmed.ncbi.nlm.nih.gov/38977635/
+
+72. **Yadav M, Singh P.** A mechanistic modeling framework to interpret ACTH stimulation tests across HPA axis adaptation states and glucocorticoid feedback dynamics. *Comput Biol Med*. 2025;198(Pt A):111173.
+   https://pubmed.ncbi.nlm.nih.gov/41061389/
+
+73. **Elmokadem A, Riggs MM, Baron KT.** Quantitative Systems Pharmacology and Physiologically-Based Pharmacokinetic Modeling With mrgsolve: A Hands-On Tutorial. *CPT Pharmacometrics Syst Pharmacol*. 2019;8(12):883-893.
+   https://pubmed.ncbi.nlm.nih.gov/31652028/
+
+74. **Čupić Ž, Stanojević A, Marković VM, et al.** The HPA axis and ethanol: a synthesis of mathematical modelling and experimental observations. *Addict Biol*. 2017;22(6):1486-1500.
+   https://pubmed.ncbi.nlm.nih.gov/27189379/
+
+---
+
+## 모델에서의 사용 (How these sources are used in the model)
+
+| Model element | Source |
+|---|---|
+| Reference (healthy) cortisol production rate | Esteban NV et al. 1991, PMID 1986026 |
+| Circadian ACTH drive and its amplitude | Veldhuis JD et al. 1990, PMID 2166071 |
+| Cortisol binding to CBG and the rise of the free fraction | Moisan MP 2014, PMID 24252379; Hodyl NA et al. 2020, PMID 32502768 |
+| Hydrocortisone absorption, Cmax and half-life | Mah PM et al. 2004, PMID 15355454; Hindmarsh PC & Charmandari E 2015, PMID 25369980 |
+| Prednisolone and dexamethasone potency and disposition | Czock D et al. 2005, PMID 15634032 |
+| Flux partition at each steroidogenic node | Miller WL & Auchus RJ 2011, PMID 21051590; Turcu AF & Auchus RJ 2015, PMID 26038201 |
+| 11-oxygenated androgens as the dominant androgens in 21OHD | Turcu AF et al. 2016, PMID 26865584; Turcu AF et al. 2017, PMID 28472487 |
+| ACTH-driven adrenal hyperplasia | El-Maouche D et al. 2019, PMID 31001843; Kim TM et al. 2022, PMID 35144332 |
+| Fludrocortisone dose and plasma renin activity | Bonfig W & Schwarz HP 2014, PMID 24818525; Lang K et al. 2024, PMID 37564007 |
+| Crinecerfont calibration (adult and paediatric phase 3) | Auchus RJ et al. 2024, PMID 38828955; Sarafoglou K et al. 2024, PMID 38828945 |
+| Tildacerfont calibration (phase 2) | Sarafoglou K et al. 2021, PMID 34146101 |
+| Treatment targets and stress dosing | Speiser PW et al. 2018, PMID 30272171 |
+| Growth, bone age and adult height | Bonfig W et al. 2009, PMID 19622620; Muthusamy K et al. 2010, PMID 20823467 |
+| Bone mineral density on long-term glucocorticoid | Rangaswamaiah S et al. 2020, PMID 32903805 |
+| mrgsolve as the simulation engine | Elmokadem A et al. 2019, PMID 31652028 |

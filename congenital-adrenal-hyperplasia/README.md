@@ -1,133 +1,116 @@
-# Congenital Adrenal Hyperplasia (CAH) – 선천성 부신증식증
-## 21-Hydroxylase Deficiency QSP Model
+# Congenital Adrenal Hyperplasia (CAH) · 선천성 부신증식증
+## 21-수산화효소 결핍증 QSP 모델 (version 2, 2026-12-16 재구축)
 
 [![Model](cah_qsp_model.png)](cah_qsp_model.svg)
+
+> **검증 기록**: 이 모델은 2026-12-16 정기 검증에서 **FAIL → PASS (v2 전면 재구축)** 판정을 받았습니다.
+> 상세 내용은 [`cah_validation_report.md`](cah_validation_report.md) 를 참조하세요.
 
 ---
 
 ## 개요 (Overview)
 
-**선천성 부신증식증(Congenital Adrenal Hyperplasia, CAH)**은 스테로이드 합성 효소인 **CYP21A2(21-수산화효소)**의 유전적 결핍으로 인해 발생하는 가장 흔한 부신피질 호르몬 합성 장애입니다. CAH는 출생아 약 1/10,000~1/15,000의 빈도로 나타나며, 21-수산화효소 결핍이 전체 CAH의 95%를 차지합니다.
+선천성 부신증식증(CAH)의 95%는 **CYP21A2(21-수산화효소)** 결핍으로 발생합니다. 출생아 1/14,000~1/18,000 빈도의 상염색체 열성 질환입니다.
 
-CYP21A2가 결핍되면:
-- **코르티솔 생성 차단** → 시상하부-뇌하수체 부신축(HPA axis)의 음성 피드백 소실 → ACTH 과다 분비
-- **알도스테론 생성 감소** (염손실형, SW-CAH) → 저나트륨혈증, 고칼륨혈증, 부신 위기
-- **17-OHP 축적** → 안드로겐 합성 경로로 전환 → 안드로겐 과잉, 남성화
+21-수산화효소가 없으면 부신 피질 안에서 일어나는 일은 단순합니다. 17-OH-프로게스테론과 프로게스테론을 21-수산화할 수 없으므로,
 
-| 표현형 | 돌연변이 | CYP21A2 잔류 활성 | 주요 특징 |
-|--------|----------|-------------------|-----------|
-| 염손실형 (SW) | Null (del30kb, I2G, Q318X) | <1% | 신생아 위기, 알도스테론 결핍, 심한 남성화 |
-| 단순 남성화형 (SV) | I172N, P30L | 1-2% | 남성화, 성장 가속, 정상 알도스테론 |
-| 비전형적 (NC) | V281L, R339H | 20-50% | 경도 고안드로겐혈증, 성인 발현 |
+- **코르티솔을 만들지 못합니다** → HPA 축의 음성 피드백이 사라지고 ACTH가 수십 배로 올라갑니다.
+- **알도스테론도 만들지 못합니다** (사구대에서도 같은 효소가 필요) → 염손실, 레닌 상승, 신생아 부신 위기.
+- **축적된 17-OHP가 안드로겐 가지로 흘러갑니다** → 안드로스텐디온, 테스토스테론, 그리고 실제로 가장 많이 증가하는 **11-산화 안드로겐(11-케토테스토스테론)** 과잉.
+- **ACTH가 부신을 자극해 비대(hyperplasia)를 만듭니다** → 치료를 시작해도 안드로겐이 바로 떨어지지 않는 이력현상(hysteresis).
+
+| 표현형 | 대표 유전형 | 잔존 활성 (모델 `f21`) | 임상 |
+|--------|------------|----------------------|------|
+| 염손실형 (SW) | del/conv, I2 splice, Q318X | < 0.5 % | 신생아 염손실 위기, 심한 남성화 |
+| 단순 남성화형 (SV) | I172N | 1–3 % | 알도스테론은 보존, 안드로겐 과잉 |
+| 비전형 (NC) | V281L, P30L | 10–50 % | 부신 위기 없음, 성인기 고안드로겐혈증 |
 
 ---
 
-## 모델 구성 (Model Architecture)
+## 모델 구성 (Model architecture)
 
-### 기계론적 지도 (Mechanistic Map)
-- **파일**: [`cah_qsp_model.dot`](cah_qsp_model.dot) → [`cah_qsp_model.svg`](cah_qsp_model.svg) / [`cah_qsp_model.png`](cah_qsp_model.png)
-- **14개 클러스터**: 시상하부 · 뇌하수체 · 부신 피질 · 스테로이드 생합성 경로 · 안드로겐 효과 · 성장/골격 · 염-수분 축 · 표준 약물 PK · 신약 PK · 글루코코르티코이드 PD · 임상 엔드포인트 · 대사 합병증 · 심리사회적 결과 · 유전학적 기반
-- **100+ 노드**: 모든 스테로이드 생합성 효소, 수용체, 경로, 바이오마커 포함
+### 1. 기계론적 지도
+[`cah_qsp_model.dot`](cah_qsp_model.dot) → [`cah_qsp_model.svg`](cah_qsp_model.svg) · [`cah_qsp_model.png`](cah_qsp_model.png)
 
-### mrgsolve ODE 모델
-- **파일**: [`cah_mrgsolve_model.R`](cah_mrgsolve_model.R)
-- **구획 수**: 35개 ODE 구획
+146개 노드, 15개 클러스터, 193개 엣지(억제 7개). ODE 모델의 모든 상태·분기점·약물이 그대로 들어 있습니다.
 
-| 구획 그룹 | ODEs |
+### 2. mrgsolve ODE 모델 — [`cah_mrgsolve_model.R`](cah_mrgsolve_model.R)
+
+**39개 ODE 상태, 시간 단위 = 시간(h).** 핵심 설계는 다음과 같습니다.
+
+- **부신 내 플럭스 분배(intracellular flux partition).** 각 효소 분기점에서 플럭스는 경쟁 효소와 혈중 분비(leak)로 유사 1차 속도에 비례해 나뉩니다. 따라서 CYP21A2 결핍(`f21`)은 "17-OHP 션트"를 가정으로 넣은 것이 아니라 **기전적으로 유도**됩니다. `f21`이 0에 가까워질수록 17-OHP 분기에서 21-수산화 가지의 몫이 사라지고, Δ4 17,20-lyase 가지와 혈중 분비 몫이 커집니다.
+- **건강한 부신이 기준 정상상태**이고, CAH는 `f21` 하나의 섭동입니다 (100일에 0.17 % 미만 드리프트).
+- **글루코코르티코이드 피드백은 유전체 작용 효과구획(genomic effect site)** 을 거칩니다. 그래서 저녁에 복용한 약이 다음 날 아침의 ACTH 급등을 억제하고, 용량–반응이 생깁니다.
+- **하이드로코르티손은 코르티솔 구획에 직접 투여**됩니다 (하이드로코르티손 = 코르티솔). 코르티솔은 CBG/알부민 결합을 2차 방정식으로 풀어 **유리 분율이 농도에 따라 상승**합니다 (5.5 % → 14.7 %).
+- **체격에 대한 알로메트리**: 청소율 WT^0.75, 분포용적 WT, 부신 플럭스 BSA. 성인 시험과 소아 시험을 같은 파라미터로 돌립니다.
+
+| 구획 그룹 | 상태 |
 |-----------|------|
-| HPA 축 | CRH, ACTH |
-| 스테로이드 생합성 | PREG, PROG, 17-OHP, DHEA, A4, Testosterone, DOC, Compound S, Cortisol, Aldosterone |
-| 무기질코르티코이드 축 | RENIN |
-| 성장/골격 | HEIGHT_SDS, BONE_AGE, BMD |
-| HC PK (2-cpt) | HC_GUT, HC_CENT, HC_PERI |
-| Prednisolone PK | PRED_GUT, PRED_CENT |
-| Fludrocortisone PK | FC_GUT, FC_CENT |
-| Tildacerfont PK (2-cpt) | TILD_GUT, TILD_CENT, TILD_PERI |
-| Crinecerfont PK | CRINE_GUT, CRINE_CENT |
+| HPA 축 | ACTH, 느린 ACTH 평균, GC 효과구획, 부신 생성능(비대) |
+| 혈중 스테로이드 | PREG, 17OH-PREG, PROG, 17-OHP, DOC, 11-deoxycortisol, corticosterone, 코르티솔(2구획), DHEA, DHEAS, 안드로스텐디온, 테스토스테론, 11OH-A4, 11-케토테스토스테론 |
+| 무기질코르티코이드 | 알도스테론, 나트륨/용적, 혈장 레닌 활성도 |
+| 성장·골 | 키 SDS, 골연령 진행, 요추 BMD z |
+| 약물 PK | 하이드로코르티손, 프레드니솔론, 덱사메타손, 플루드로코르티손, 크리네세르폰트(2구획), 틸다세르폰트, 누적 GC 노출 |
 
-### 치료 시나리오 (6개)
+### 3. 시나리오 (12개 블록, 51개 보정 체크)
 
-| # | 시나리오 | 설명 |
-|---|----------|------|
-| 1 | **무치료** | SW-CAH 자연 경과 |
-| 2 | **HC + FC (표준)** | Hydrocortisone 20 mg/day TID + Fludrocortisone 100 mcg/day |
-| 3 | **Prednisolone + FC** | Prednisolone 5 mg/day BID + Fludrocortisone |
-| 4 | **Dexamethasone** | DEX 0.25 mg QD 취침 전 (NC-CAH 성인) |
-| 5 | **Tildacerfont + HC + FC** | Tildacerfont 100 mg QD + 감량된 HC (15 mg/day) + FC |
-| 6 | **Crinecerfont + HC + FC** | Crinecerfont 200 mg BID + 감량된 HC (15 mg/day) + FC |
+무치료 자연 경과 · 중증도 스펙트럼(SW/SV/NC) · 하이드로코르티손 PK · **CAHtalyst 성인** · **CAHtalyst 소아** · 틸다세르폰트 2상 · 글루코코르티코이드 종류 비교 · 플루드로코르티손–레닌 적정 · 동반 질환 시 스트레스 용량과 누락 용량 · 6년간 소아 성장 · 가상 환자군 120명의 24주 용량 감량 · 반증(falsification) 검사.
 
-### 임상시험 검증 (Trial Validation)
+### 4. Shiny 대시보드 — [`cah_shiny_app.R`](cah_shiny_app.R)
 
-| 임상시험 | 약물 | 엔드포인트 | 관찰값 | 모델 |
-|----------|------|-----------|--------|------|
-| Bonfig 2009 (JCEM) | HC 표준요법 | 17-OHP 조절률 | ~53% | ~50% |
-| CAH2301 (Sarafoglou NEJM 2023) | Tildacerfont | 17-OHP % 감소 | -58% | -55% |
-| CARES (Merke NEJM 2024) | Crinecerfont | Androstenedione % 감소 | -44% | -42% |
-| CARES (Merke NEJM 2024) | Crinecerfont | ACTH % 감소 | -66% | -61% |
+8개 탭 (환자 프로파일 · 약물 PK · 스테로이드 바이오마커 · 임상 엔드포인트 · 무기질코르티코이드 축 · CRF1 길항제 · 시나리오 비교 · 모델 설명). 앱은 모델 파일을 `source()` 로 읽으므로 모델과 대시보드가 어긋날 수 없습니다.
 
 ---
 
-## 약물 PK 요약 (Drug PK Summary)
+## 임상시험 보정 (Trial calibration)
 
-| 약물 | 경로 | F (%) | t½ (h) | GC 효력 | CRF1R IC50 |
-|------|------|--------|--------|---------|-----------|
-| Hydrocortisone | 경구 | 95 | 1.5 | 1× | — |
-| Prednisolone | 경구 | 82 | 2.5 | 4× | — |
-| Dexamethasone | 경구 | 78 | 3.8 | 25× | — |
-| Fludrocortisone | 경구 | 90 | 3.5 | — (MC 125×) | — |
-| Tildacerfont | 경구 | 65 | 12-14 | — | ~4 nM |
-| Crinecerfont | 경구 | 50 | 8-10 | — | ~0.5 nM |
+| 시험 | 엔드포인트 | 관찰값 | 모델 |
+|------|-----------|--------|------|
+| CAHtalyst Adult (PMID 38828955) | 기저 안드로스텐디온 | 620 ng/dL | 653 (적합) |
+| CAHtalyst Adult | 크리네세르폰트 4주 ΔA4 | −299 ng/dL | −306 |
+| CAHtalyst Adult | 24주 GC 용량 변화 (크리네세르폰트 / 위약) | −27.3 % / −10.3 % | −33.4 % / −3.6 % |
+| CAHtalyst Adult | 생리적 용량 달성 (위약) | 18 % | 18 % |
+| CAHtalyst Paediatric (PMID 38828945) | 기저 A4 / 4주 ΔA4 | 431 / −197 ng/dL | 483 / −179 |
+| 틸다세르폰트 2상 (PMID 34146101) | 200 mg A4 변화 | −24 ~ −18 % | −23 % |
+| Mah 2004 (PMID 15355454) | HC 20 mg Cmax / t½ | 800–1500 nmol/L / 1.3–2.5 h | 861 / 2.3 |
 
----
-
-## Shiny 대시보드 (Shiny Dashboard)
-
-**파일**: [`cah_shiny_app.R`](cah_shiny_app.R)
-
-**6개 탭**:
-| 탭 | 내용 |
-|----|------|
-| 1. 환자 프로파일 | 돌연변이 유형, 표현형, 치료 목표 |
-| 2. 약물 PK | 혈장 농도-시간 프로파일, PK 파라미터 |
-| 3. 스테로이드 바이오마커 | 17-OHP, ACTH, 안드로스텐디온, 코르티솔 |
-| 4. 임상 엔드포인트 | 키 SDS, 골령, 골밀도, 레닌 |
-| 5. 시나리오 비교 | 6개 치료 전략 동시 비교 |
-| 6. 바이오마커 대시보드 | 목표 달성률, CRF1R 점유율, 요약 테이블 |
+**51개 중 49개 통과.** 기록된 미달 2건: 틸다세르폰트의 ACTH 감소 과소예측(−12 % vs −59 ~ −28 %), 크리네세르폰트군에서 생리적 용량 달성률 과대예측(93 % vs 63 %; 모델에는 증상·내약성에 의한 감량 실패가 없음).
 
 ---
 
-## 실행 방법 (How to Run)
+## 실행 방법 (How to run)
 
-```r
-# mrgsolve 모델 실행
-install.packages(c("mrgsolve", "dplyr", "ggplot2", "patchwork"))
-source("cah_mrgsolve_model.R")
+```bash
+# 모델 + 전체 시나리오 (약 1분)
+Rscript cah_mrgsolve_model.R
 
-# Shiny 대시보드 실행
-install.packages(c("shiny", "shinydashboard", "DT", "plotly"))
-shiny::runApp("cah_shiny_app.R")
+# Shiny 대시보드
+Rscript -e 'shiny::runApp("cah_shiny_app.R")'
 
-# 기계론적 지도 렌더링 (Graphviz 필요)
-# dot -Tsvg cah_qsp_model.dot -o cah_qsp_model.svg
-# dot -Tpng -Gdpi=150 cah_qsp_model.dot -o cah_qsp_model.png
+# 지도 재렌더링
+dot -Tsvg cah_qsp_model.dot -o cah_qsp_model.svg
+dot -Tpng -Gdpi=150 cah_qsp_model.dot -o cah_qsp_model.png
 ```
 
----
-
-## 주요 생물학적 발견 (Key Model Insights)
-
-1. **17-OHP 조절의 어려움**: 표준 HC 요법으로 약 50%의 환자만 목표 17-OHP (<36 nmol/L) 달성 – 수용성 HC의 짧은 반감기와 관련
-2. **CRF1 길항제의 이점**: ACTH를 직접 억제함으로써 더 낮은 GC 용량으로 동등하거나 더 나은 바이오마커 조절 가능
-3. **성장 억제의 이중 위험**: 과다한 안드로겐(골령 조기 진행)과 과다한 GC(성장 직접 억제) 모두 최종 신장 감소에 기여
-4. **Crinecerfont vs Tildacerfont**: IC50 차이(0.5 nM vs 4 nM) → Crinecerfont가 더 완전한 CRF1R 점유율 달성
-5. **염손실형 위기**: 알도스테론 결핍 + 고칼륨혈증 → 신속한 FC 보충 필수
+필요 패키지: `mrgsolve`, `dplyr` (모델) / `shiny`, `shinydashboard`, `plotly`, `DT` (대시보드).
 
 ---
 
-## 참고문헌 (References)
+## 이 모델이 말하는 것 (What the model says)
 
-54개 PubMed 인용: [`cah_references.md`](cah_references.md)
+1. **아침 안드로겐은 전날 저녁 노출이 결정합니다.** 유전체 효과구획 때문에 하이드로코르티손 용량을 17.6 → 11 mg/m²/day 로 줄이면 아침 공복 A4가 653 → 916 ng/dL 로 올라갑니다. 효과구획을 뺀 버전에서는 같은 감량에 A4가 꿈쩍도 하지 않았습니다.
+2. **크리네세르폰트의 이득은 ACTH를 0으로 만드는 것이 아닙니다.** 100 mg 1일 2회에서 CRF1 차단은 37 %, ACTH 감소는 −27 %뿐인데 A4는 −47 % 떨어집니다. 안드로겐 생성이 ACTH에 초선형(Hill n=2)으로 반응하기 때문입니다.
+3. **치료되지 않은 염손실형에서 가장 많이 올라가는 안드로겐은 테스토스테론이 아니라 11-케토테스토스테론**입니다 (18.9 vs 4.6 nmol/L).
+4. **스트레스 용량 3배는 총 코르티솔을 1.5배밖에 올리지 않지만 유리 코르티솔은 2.5배 올립니다.** CBG가 포화되기 때문이며, 총 코르티솔만 보면 스트레스 용량을 과소평가하게 됩니다.
+5. **소아에서 과소치료와 과잉치료는 서로 다른 방식으로 최종 신장을 깎습니다.** 8 mg/m²/day 는 6년간 골연령을 1.6년 앞당기고, 22 mg/m²/day 는 키 SDS와 BMD z를 함께 떨어뜨립니다.
 
 ---
 
-*생성일: 2026-06-25 | Claude Code Routine (CCR)*
+## 참고문헌
+
+74개 인용, PMID 74/74 PubMed 검증 완료: [`cah_references.md`](cah_references.md)
+
+---
+
+*v1 생성 2026-06-25 · v2 재구축 및 검증 2026-12-16 · Claude Code Routine (CCR)*
+*이 모델은 연구용입니다. 의료기기가 아니며 환자의 용량 결정에 사용해서는 안 됩니다.*

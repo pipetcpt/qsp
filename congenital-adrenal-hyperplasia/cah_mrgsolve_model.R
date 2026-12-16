@@ -1,842 +1,1055 @@
 ## =============================================================================
-## Congenital Adrenal Hyperplasia (CAH) – 21-Hydroxylase Deficiency
-## QSP Model: mrgsolve ODE Implementation
+## Congenital Adrenal Hyperplasia (21-hydroxylase deficiency) - QSP model v2
+## 선천성 부신증식증 (21-수산화효소 결핍증) QSP 모델 v2
 ## =============================================================================
-## Model scope:
-##   - HPA axis (CRH → ACTH → Cortisol feedback)
-##   - Adrenal steroidogenesis with CYP21A2 deficiency block
-##   - Key biomarkers: 17-OHP, Androstenedione, Testosterone, ACTH, Cortisol
-##   - Mineralocorticoid axis (Aldosterone, Renin)
-##   - Growth/bone effects (Height SDS, Bone Age)
-##   - Drug PK/PD: Hydrocortisone, Prednisolone, Dexamethasone,
-##                 Fludrocortisone, Tildacerfont, Crinecerfont
+## Rebuilt 2026-12-16 during scheduled validation (see cah_validation_report.md).
+## Version 1 of this model never parsed in R, and after the three parse/compile
+## defects were patched the untreated salt-wasting patient cured herself within
+## a week (ACTH 1100 -> 0.36 pg/mL, 17-OHP 120 -> 0.055 nmol/L) while height SDS
+## reached -181 and bone age ran 421 years ahead.  Nothing of v1 is reused here.
 ##
-## Parameter calibration notes:
-##   - CRH/ACTH dynamics: Veldhuis JR et al., J Clin Endocrinol Metab 2001
-##     (pulsatile ACTH secretion parameters)
-##   - Hydrocortisone PK: Mah PM et al., Clin Endocrinol 2004; F=0.95, t½=1.5h
-##   - Prednisolone PK: Bergrem H, Eur J Clin Pharmacol 1983; t½=2.5h
-##   - Dexamethasone PK: Czock D et al., Clin Pharmacokinet 2005; t½=3.8h
-##   - Fludrocortisone PK: t½=3.5h; EC50 for renin suppression ~0.1 nM
-##   - Tildacerfont PK: Bue-Valleskey JM et al., J Clin Pharmacol 2021;
-##     oral F~0.65, t½=12-14h, CRF1R IC50 ≈ 4 nM
-##   - Crinecerfont PK: Merke DP et al., NEJM 2024; F~0.50, t½=8-10h,
-##     CRF1R IC50 ≈ 0.5 nM
-##   - 17-OHP: Merke et al., NEJM 2024 (Crinecerfont NEJM trial);
-##     baseline 17-OHP ~13 nmol/L (SW-CAH adults)
-##   - ACTH calibration: Bonfig W et al., JCEM 2009; target <100 pg/mL
-##   - Androstenedione: New MI et al., J Steroid Biochem Mol Biol 2016
-##   - Growth model: Wit JM et al., Horm Res Paediatr 2012
+## STRUCTURE (39 ODE states, time unit = hours)
+##   HPA axis            ACTH with a circadian CRH drive, a genomic glucocorticoid
+##                       effect site, a slow ACTH average and an adrenal
+##                       steroidogenic-capacity (hyperplasia) state.
+##   Steroidogenesis     The adrenal pathway is solved as an intracellular flux
+##                       partition: at each enzymatic node the flux splits
+##                       between the competing enzymes and the secretion (leak)
+##                       into plasma in proportion to pseudo-first-order rates.
+##                       CYP21A2 deficiency (f21) therefore re-routes flux
+##                       mechanistically - 17-OHP accumulates and the delta-4
+##                       17,20-lyase branch to androstenedione takes a far larger
+##                       share - instead of being imposed as a fitted shunt.
+##   Plasma steroids     PREG, 17OH-PREG, PROG, 17-OHP, DOC, 11-deoxycortisol,
+##                       corticosterone, cortisol (2 cpt, CBG/albumin binding),
+##                       DHEA, DHEAS, androstenedione, testosterone and the
+##                       11-oxygenated androgens 11OH-A4 and 11-ketotestosterone.
+##   Mineralocorticoid   Aldosterone (CYP21A2-dependent, renin-stimulated),
+##                       sodium/volume balance and plasma renin activity.
+##   Growth and bone     Height SDS, bone-age advance, lumbar BMD z-score.
+##   Drug PK/PD          Hydrocortisone (dosed into the cortisol compartment,
+##                       because hydrocortisone IS cortisol), prednisolone,
+##                       dexamethasone, fludrocortisone, and the CRF1 receptor
+##                       antagonists crinecerfont and tildacerfont.
+##   Body size           Allometric scaling of clearances (WT^0.75), volumes (WT)
+##                       and adrenal flux (BSA), so the paediatric arm is run on
+##                       the same parameters as the adult arm.
 ##
-## Clinical trial validation:
-##   - CAH2301 (Tildacerfont Phase 3): Sarafoglou K et al., NEJM 2023
-##   - CARES (Crinecerfont Phase 3): Merke DP et al., NEJM 2024
-##   - Standard HC therapy: Charmandari E et al., JCEM 2001
+## CALIBRATION (details and misses: cah_validation_report.md section 4)
+##   Normal adult        ACTH 20-25 pg/mL mean with a morning peak near 40,
+##                       08:00 cortisol ~370 nmol/L, cortisol production
+##                       ~18 mg/day, 17-OHP ~2.9 nmol/L, A4 ~2.5 nmol/L,
+##                       aldosterone ~300 pmol/L, PRA ~1.0 ng/mL/h.
+##   CAHtalyst Adult     Auchus RJ et al. N Engl J Med 2024;391:504-514
+##                       (PMID 38828955); NCT04490915.
+##   CAHtalyst Paediatric Sarafoglou K et al. N Engl J Med 2024;391:493-503
+##                       (PMID 38828945); NCT04806451.
+##   Tildacerfont ph 2   Sarafoglou K et al. J Clin Endocrinol Metab
+##                       2021;106:e4666-e4679 (PMID 34146101).
+##   Endocrine Society   Speiser PW et al. J Clin Endocrinol Metab
+##                       2018;103:4043-4088 (PMID 30272171).
 ## =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(patchwork)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-# =============================================================================
-# Model Code Block
-# =============================================================================
+# -----------------------------------------------------------------------------
+# Model code
+# -----------------------------------------------------------------------------
 cah_model_code <- '
 $PROB
-CAH 21-Hydroxylase Deficiency QSP Model
-Compartments: HPA axis, steroidogenesis, mineralocorticoid axis, growth/bone,
-              PK for HC/PRED/DEX/FC/Tildacerfont/Crinecerfont
+CAH 21-hydroxylase deficiency QSP model v2 (time unit: hours)
 
 $PARAM @annotated
-// ---- HPA Axis ----
-k_CRH_prod   : 0.30  : CRH production rate constant (1/h)
-k_CRH_deg    : 7.0   : CRH degradation (1/h; t½ ~6 min)
-CRH_ss       : 1.0   : CRH baseline (normalized)
-EC50_CRH_ACTH: 0.5   : CRH EC50 for ACTH (normalized units)
-n_ACTH       : 2.0   : Hill coefficient CRH→ACTH
-k_ACTH_prod  : 2.0   : ACTH production (pmol/L/h)
-k_ACTH_deg   : 0.9   : ACTH degradation (1/h; t½ ~45 min plasma)
-ACTH_ss      : 15.0  : ACTH baseline (pmol/L; ~60 pg/mL)
-IC50_GC_ACTH : 50.0  : GC IC50 for ACTH suppression (nmol/L)
-n_GC_ACTH    : 2.0   : Hill n for GC→ACTH feedback
+// ---------------- HPA axis ----------------
+ACTH_SEC_MAX : 520.0 : Maximal corticotroph ACTH secretion (pmol/L/h)
+f_basal      : 0.05  : CRH-independent fraction of ACTH secretion (-)
+kappa_circ   : 2.20  : Sharpness of the circadian CRH drive (-)
+t_peak       : 7.0   : Clock hour of peak CRH drive (h)
+kel_ACTH     : 3.5   : ACTH elimination rate constant (1/h; t1/2 12 min)
+IC50_GC      : 2.50  : Free-cortisol-equivalent IC50 for ACTH feedback (nmol/L)
+n_GC         : 1.7   : Hill coefficient for GC feedback (-)
+keo_GC       : 0.18  : Equilibration rate constant for the genomic GC feedback effect site (1/h)
+I_max        : 0.97  : Maximal fractional ACTH suppression by GC (-)
 
-// ---- Steroidogenesis (CYP21A2 deficiency) ----
-CHOL_ss      : 100.0 : Cholesterol pool (normalized = 100%)
-k_CHOL_PREG  : 0.20  : Cholesterol → Pregnenolone (CYP11A1; per unit ACTH)
-k_PREG_PROG  : 0.40  : Pregnenolone → Progesterone (HSD3B2)
-k_PREG_17OHP_preg: 0.35 : Pregnenolone → 17-OH Pregnenolone (CYP17A1)
-k_17OHPreg_DHEA  : 0.25 : 17-OH Pregnenolone → DHEA (CYP17A1 lyase)
-k_DHEA_A4    : 0.15  : DHEA → Androstenedione (HSD3B2)
-k_PROG_17OHP : 0.45  : Progesterone → 17-OHP (CYP17A1 17α-hydroxylase)
-CYP21A2_res  : 0.01  : Residual CYP21A2 activity (0=null, 0.01=SW, 0.02=SV, 0.20=NC)
-k_17OHP_DOC  : 0.50  : 17-OHP → DOC via CYP21A2 (scaled by CYP21A2_res)
-k_PROG_DOC   : 0.60  : Progesterone → DOC via CYP21A2 (scaled by CYP21A2_res)
-k_DOC_CORT_B : 0.40  : DOC → Corticosterone (CYP11B2)
-k_CORT_B_ALD : 0.30  : Corticosterone → Aldosterone (CYP11B2)
-k_DOC_S      : 0.35  : DOC → Compound S (CYP11B1)
-k_S_CORTISOL : 0.40  : Compound S → Cortisol (CYP11B1)
-k_A4_T       : 0.20  : Androstenedione → Testosterone (HSD17B)
-k_T_DHT      : 0.10  : Testosterone → DHT (SRD5A)
-k_17OHP_deg  : 0.30  : 17-OHP clearance (1/h; t½ ~2h)
-k_A4_deg     : 0.50  : Androstenedione clearance (1/h)
-k_T_deg      : 0.25  : Testosterone clearance (1/h)
-k_ALD_deg    : 0.40  : Aldosterone clearance (1/h)
-k_CORTISOL_deg: 0.45 : Cortisol clearance (1/h; t½~1.5h endogenous)
-k_DHEA_deg   : 0.15  : DHEA clearance (1/h)
+// ---------------- Adrenal trophic state ----------------
+tau_ACTHavg  : 168.0 : Time constant of ACTH averaging for trophic signal (h)
+Km_troph     : 10.0  : ACTH for half-maximal trophic adrenal growth (pmol/L)
+ACTH_REF     : 4.91  : Reference mean ACTH defining normal adrenal mass (pmol/L)
+tau_ADR      : 500.0 : Time constant of adrenal mass change (h)
 
-// ---- Mineralocorticoid / Renin-Angiotensin ----
-RENIN_ss     : 1.0   : Renin baseline (normalized)
-k_RENIN_prod : 0.50  : Renin production (1/h)
-k_RENIN_deg  : 0.30  : Renin clearance (1/h)
-IC50_ALD_RENIN: 0.5  : Aldosterone IC50 for renin suppression (normalized)
-EC50_RENIN_ALD: 0.8  : Renin EC50 for aldosterone stimulation
+// ---------------- Steroidogenic flux ----------------
+J_STAR_MAX   : 53400.0 : Maximal cholesterol->pregnenolone flux (nmol/h)
+Km_ACTH      : 15.0  : ACTH for half-maximal StAR flux (pmol/L)
+n_StAR       : 2.0   : Hill coefficient of the ACTH-steroidogenesis response (-)
+f21          : 1.0   : Residual CYP21A2 activity (fraction of normal)
+a17a         : 60.0  : CYP17A1 17a-hydroxylase pseudo-rate (-)
+a3b          : 40.0  : HSD3B2 pseudo-rate (-)
+a_lyase5     : 30.0  : CYP17A1 17,20-lyase on delta-5 substrate (-)
+a_lyase4     : 1.40  : CYP17A1 17,20-lyase on delta-4 substrate 17OHP (-)
+a21          : 100.0 : CYP21A2 pseudo-rate at full activity (-)
+a11b1        : 80.0  : CYP11B1 pseudo-rate (-)
+a11b1_A      : 26.0  : CYP11B1 on androstenedione -> 11OH-A4 (-)
+L_leak       : 8.0   : Secretion (leak) pseudo-rate from each intracellular pool (-)
+L_leak_S     : 3.0   : Secretion pseudo-rate for 11-deoxycortisol (-)
+L_leak_D     : 2.0   : Secretion pseudo-rate for 11-deoxycorticosterone (-)
 
-// ---- Growth / Bone ----
-HEIGHT_SDS_init: 0.0   : Initial Height SDS (z-score)
-GV_normal    : 6.0     : Normal height velocity (cm/yr, age-adjusted)
-k_BA_advance : 0.15    : Bone age advancement rate (yr/yr per unit androgen excess)
-k_bone_GC    : 0.05    : GC-induced BMD loss rate (per unit GC excess)
-BMD_init     : 1.0     : Initial BMD (normalized = 1.0)
-BMD_ss       : 1.0     : Steady-state BMD normal
-k_BMD_recover: 0.002   : BMD recovery rate
+// ---------------- Steroid clearances (L/h) ----------------
+CL_PREG   : 110.0 : Pregnenolone metabolic clearance (L/h)
+CL_P17PRE : 90.0  : 17OH-pregnenolone metabolic clearance (L/h)
+CL_PROG   : 110.0 : Progesterone metabolic clearance (L/h)
+CL_OHP    : 60.0  : 17OH-progesterone metabolic clearance (L/h)
+CL_DOC    : 62.0  : 11-deoxycorticosterone clearance (L/h)
+CL_S11D   : 60.0  : 11-deoxycortisol clearance (L/h)
+CL_CORTB  : 100.0 : Corticosterone clearance (L/h)
+CL_DHEA   : 83.0  : DHEA clearance (L/h)
+CL_DHEAS  : 0.50  : DHEAS clearance (L/h)
+CL_A4     : 83.0  : Androstenedione clearance (L/h)
+CL_T      : 40.0  : Testosterone clearance (L/h)
+CL_OHA4   : 70.0  : 11beta-OH-androstenedione clearance (L/h)
+CL_11KT   : 55.0  : 11-ketotestosterone clearance (L/h)
+CL_ALDO   : 90.0  : Aldosterone clearance (L/h)
+V_STER    : 45.0  : Common distribution volume for non-cortisol steroids (L)
+V_DHEAS   : 12.0  : DHEAS distribution volume (L)
 
-// ---- HC PK (2-compartment + gut) ----
-HC_F         : 0.95  : HC oral bioavailability
-HC_ka        : 2.5   : HC absorption rate (1/h)
-HC_CL        : 17.0  : HC clearance (L/h; adult 70 kg)
-HC_V1        : 15.0  : HC central volume (L)
-HC_Q         : 5.0   : HC inter-compartment clearance (L/h)
-HC_V2        : 20.0  : HC peripheral volume (L)
-HC_GC_potency: 1.0   : HC relative GC potency (reference)
+// ---------------- Peripheral conversion ----------------
+fr_DHEA_A4 : 0.15 : Fraction of cleared DHEA converted to androstenedione (-)
+fr_A4_T    : 0.055: Fraction of cleared A4 converted to testosterone (-)
+fr_A4_OHA4 : 0.0  : Peripheral A4 -> 11OHA4 (none; adrenal only) (-)
+fr_OHA4_11KT: 0.20: Fraction of cleared 11OHA4 appearing as 11-ketotestosterone (-)
+fr_DHEA_S  : 1.00 : Fraction of DHEA flux sulfated to DHEAS (-)
+T_GONAD    : 25.0 : Gonadal plus direct adrenal testosterone secretion (nmol/h; 25 female, 700 male)
 
-// ---- Prednisolone PK (1-compartment) ----
-PRED_F       : 0.82  : Prednisolone bioavailability
-PRED_ka      : 2.0   : PRED absorption (1/h)
-PRED_CL      : 10.5  : PRED clearance (L/h)
-PRED_V       : 35.0  : PRED volume (L)
-PRED_GC_potency: 4.0 : Relative GC potency vs HC
+// ---------------- Cortisol disposition ----------------
+CL_CORT_INT : 215.0 : Intrinsic clearance acting on free cortisol (L/h)
+V1_CORT  : 14.0  : Cortisol central volume (L)
+V2_CORT  : 12.0  : Cortisol peripheral volume (L)
+Q_CORT   : 15.0  : Cortisol intercompartmental clearance (L/h)
+CBG      : 800.0 : Corticosteroid-binding globulin capacity (nmol/L)
+Kd_CBG   : 30.0  : Cortisol-CBG dissociation constant (nmol/L)
+alb_f    : 0.70  : Albumin-bound cortisol per unit free cortisol (-)
 
-// ---- Dexamethasone PK (1-compartment) ----
-DEX_F        : 0.78  : DEX bioavailability
-DEX_ka       : 1.8   : DEX absorption (1/h)
-DEX_CL       : 3.5   : DEX clearance (L/h)
-DEX_V        : 40.0  : DEX volume (L)
-DEX_GC_potency: 25.0 : Relative GC potency vs HC
+// ---------------- Mineralocorticoid axis ----------------
+V_ALDO_MAX : 16600.0 : Maximal aldosterone secretion (pmol/h)
+a21g       : 100.0 : CYP21A2 pseudo-rate in zona glomerulosa (-)
+L_leak_g   : 8.0   : Glomerulosa precursor leak pseudo-rate (-)
+E_PRA_ALDO : 2.2   : Maximal renin stimulation of aldosterone (-)
+K_PRA_ALDO : 2.5   : PRA for half-maximal aldosterone stimulation (ng/mL/h)
+kin_PRA    : 0.20  : Renin production rate constant (1/h)
+kout_PRA   : 0.20  : Renin elimination rate constant (1/h)
+S_NA_PRA   : 2.40  : Log-linear sensitivity of renin secretion to sodium/volume deficit (-)
+kNa_in     : 0.030 : Rate constant of sodium/volume loss without MC action (1/h)
+kNa_out    : 0.030 : Rate constant of sodium/volume repletion (1/h)
+MC_REF_ACT : 311.0 : Mineralocorticoid activity of the normal state (pmol/L aldo-eq)
+MC50       : 300.0 : Aldosterone-equivalent for half-maximal MC effect (pmol/L)
+pot_FC_MC  : 650.0 : Fludrocortisone MC potency vs aldosterone (pmol/L per nmol/L)
+pot_CORT_MC: 0.6   : Cortisol MC potency vs aldosterone (pmol/L per nmol/L)
+pot_DOC_MC : 30.0  : DOC MC potency vs aldosterone (pmol/L per nmol/L)
 
-// ---- Fludrocortisone PK (1-compartment) ----
-FC_F         : 0.90  : FC bioavailability
-FC_ka        : 3.0   : FC absorption (1/h)
-FC_CL        : 8.0   : FC clearance (L/h)
-FC_V         : 25.0  : FC volume (L)
-FC_MC_potency: 125.0 : Relative MC potency vs HC
+// ---------------- Growth, bone, BMD ----------------
+GV_REF     : 5.5   : Reference height velocity (cm/yr)
+SD_HT      : 5.6   : Height SD at reference age (cm)
+AND_50     : 12.0  : Androgen bioactivity for half-maximal growth/bone effect (nmol/L)
+k_GV_AND   : 0.45  : Fractional increase in height velocity at maximal androgen (-)
+k_BA       : 2.6   : Maximal bone-age advance above chronological (yr/yr)
+IC50_GC_GRO: 420.0 : Mean free-cortisol-equivalent suppressing growth 50 pct (nmol/L)
+n_GC_GRO   : 2.0   : Hill coefficient for GC growth suppression (-)
+tau_GCavg  : 240.0 : Time constant for averaging GC exposure (h)
+k_BMD_loss : 0.0022: BMD z-score loss per unit GC excess per 1000 h (-)
+k_BMD_rec  : 0.0004: BMD z-score recovery rate (1/h)
+BMD_target : 0.0   : BMD z-score target without GC excess (-)
 
-// ---- Tildacerfont PK (2-cpt oral) ----
-TILD_F       : 0.65  : Tildacerfont bioavailability
-TILD_ka      : 0.8   : Tildacerfont absorption (1/h)
-TILD_CL      : 12.0  : Tildacerfont clearance (L/h)
-TILD_V1      : 80.0  : Tildacerfont central volume (L)
-TILD_Q       : 4.0   : Tildacerfont Q (L/h)
-TILD_V2      : 120.0 : Tildacerfont peripheral volume (L)
-TILD_IC50    : 0.004 : Tildacerfont IC50 at CRF1R (mg/L ≈ 4 nM)
-TILD_n_hill  : 1.2   : Tildacerfont Hill coefficient
+// ---------------- Hydrocortisone PK ----------------
+HC_F  : 0.94 : Hydrocortisone oral bioavailability (-)
+HC_ka : 1.20 : Hydrocortisone absorption rate constant (1/h)
+MW_HC : 362.5: Cortisol molecular weight (g/mol)
 
-// ---- Crinecerfont PK (1-cpt oral) ----
-CRINE_F      : 0.50  : Crinecerfont bioavailability
-CRINE_ka     : 1.2   : Crinecerfont absorption (1/h)
-CRINE_CL     : 18.0  : Crinecerfont clearance (L/h)
-CRINE_V      : 95.0  : Crinecerfont volume (L)
-CRINE_IC50   : 0.0003: Crinecerfont IC50 at CRF1R (mg/L ≈ 0.5 nM)
-CRINE_n_hill : 1.5   : Crinecerfont Hill coefficient
+// ---------------- Prednisolone PK/PD ----------------
+PRED_F  : 0.82 : Prednisolone bioavailability (-)
+PRED_ka : 1.8  : Prednisolone absorption rate constant (1/h)
+PRED_CL : 9.0  : Prednisolone clearance (L/h)
+PRED_V  : 32.0 : Prednisolone volume of distribution (L)
+PRED_fu : 0.25 : Prednisolone unbound fraction (-)
+PRED_pot: 3.5  : Prednisolone GC-receptor potency vs cortisol (-)
+MW_PRED : 360.4: Prednisolone molecular weight (g/mol)
 
-$CMT @annotated
-// HPA
-CRH   : CRH compartment (normalized)
-ACTH  : ACTH plasma (pmol/L)
+// ---------------- Dexamethasone PK/PD ----------------
+DEX_F  : 0.81 : Dexamethasone bioavailability (-)
+DEX_ka : 1.6  : Dexamethasone absorption rate constant (1/h)
+DEX_CL : 9.5  : Dexamethasone clearance (L/h)
+DEX_V  : 55.0 : Dexamethasone volume of distribution (L)
+DEX_fu : 0.68 : Dexamethasone unbound fraction (-)
+DEX_pot: 15.0 : Dexamethasone GC-receptor potency vs cortisol (-)
+MW_DEX : 392.5: Dexamethasone molecular weight (g/mol)
 
-// Steroidogenesis substrates
-PREG  : Pregnenolone (nmol/L)
-PROG  : Progesterone (nmol/L)
-OHP17 : 17-Hydroxyprogesterone (nmol/L) [KEY BIOMARKER]
-DHEA  : DHEA (nmol/L)
-A4    : Androstenedione (nmol/L) [BIOMARKER]
-TESTO : Testosterone (nmol/L) [BIOMARKER]
+// ---------------- Fludrocortisone PK ----------------
+FC_F  : 0.90 : Fludrocortisone bioavailability (-)
+FC_ka : 2.0  : Fludrocortisone absorption rate constant (1/h)
+FC_CL : 12.0 : Fludrocortisone clearance (L/h)
+FC_V  : 60.0 : Fludrocortisone volume of distribution (L)
+FC_GC_pot : 10.0 : Fludrocortisone GC potency vs cortisol (-)
+MW_FC : 380.5: Fludrocortisone molecular weight (g/mol)
 
-// Downstream steroids
-DOC   : 11-Deoxycorticosterone (nmol/L)
-CMPDS : Compound S / 11-Deoxycortisol (nmol/L)
-CORTISOL: Cortisol (nmol/L) [BIOMARKER; DEFICIENT in CAH]
-ALDOST: Aldosterone (pmol/L) [DEFICIENT in SW-CAH]
+// ---------------- Crinecerfont PK/PD ----------------
+CRI_F  : 0.55  : Crinecerfont bioavailability (-)
+CRI_ka : 0.75  : Crinecerfont absorption rate constant (1/h)
+CRI_CL : 10.5  : Crinecerfont apparent clearance (L/h)
+CRI_V1 : 95.0  : Crinecerfont central volume (L)
+CRI_Q  : 12.0  : Crinecerfont intercompartmental clearance (L/h)
+CRI_V2 : 130.0 : Crinecerfont peripheral volume (L)
+CRI_IC50 : 0.40 : Crinecerfont concentration for half-maximal CRF1 blockade (mg/L)
+CRI_n    : 1.3  : Crinecerfont Hill coefficient (-)
+CRI_Emax : 0.90 : Maximal fractional blockade of CRH drive by crinecerfont (-)
 
-// Mineralocorticoid axis
-RENIN : Plasma Renin Activity (normalized; 1 = normal)
+// ---------------- Tildacerfont PK/PD ----------------
+TIL_F  : 0.60  : Tildacerfont bioavailability (-)
+TIL_ka : 0.55  : Tildacerfont absorption rate constant (1/h)
+TIL_CL : 3.6   : Tildacerfont apparent clearance (L/h)
+TIL_V  : 135.0 : Tildacerfont apparent volume (L)
+TIL_IC50 : 4.00: Tildacerfont concentration for half-maximal CRF1 blockade (mg/L)
+TIL_n    : 1.0 : Tildacerfont Hill coefficient (-)
+TIL_Emax : 0.78: Maximal fractional blockade of CRH drive by tildacerfont (-)
 
-// Growth / Bone
-HEIGHT_SDS : Height SDS (z-score)
-BONE_AGE   : Bone age advancement (years ahead of chronological)
-BMD        : Bone Mineral Density (normalized)
+// ---------------- Patient covariates ----------------
+WT      : 70.0 : Body weight (kg)
+BSA     : 1.75 : Body surface area (m2)
+STRESS  : 0.0  : Illness/stress drive on CRH (added fraction) (-)
 
-// HC PK (gut, central, peripheral)
-HC_GUT  : HC gut compartment (mg)
-HC_CENT : HC central plasma (mg/L)
-HC_PERI : HC peripheral (mg)
-
-// Prednisolone PK
-PRED_GUT  : PRED gut (mg)
-PRED_CENT : PRED central plasma (mg/L)
-
-// Dexamethasone PK
-DEX_GUT   : DEX gut (mg)
-DEX_CENT  : DEX central plasma (mg/L)
-
-// Fludrocortisone PK
-FC_GUT    : FC gut (mg)
-FC_CENT   : FC central plasma (mg/L)
-
-// Tildacerfont PK (gut, central, peripheral)
-TILD_GUT  : Tildacerfont gut (mg)
-TILD_CENT : Tildacerfont central (mg/L)
-TILD_PERI : Tildacerfont peripheral (mg)
-
-// Crinecerfont PK (gut, central)
-CRINE_GUT  : Crinecerfont gut (mg)
-CRINE_CENT : Crinecerfont central (mg/L)
+$GLOBAL
+// free (unbound) cortisol from total cortisol, CBG and albumin binding
+double free_cortisol(double tot, double cbg, double kd, double alb) {
+  double aa = 1.0 + alb;
+  double bb = (1.0 + alb) * kd + cbg - tot;
+  double cc = -tot * kd;
+  double f = (-bb + sqrt(bb * bb - 4.0 * aa * cc)) / (2.0 * aa);
+  return (f > 0.0) ? f : 0.0;
+}
+double crf_occ(double c, double ic50, double n, double emax) {
+  if (c <= 0.0) return 0.0;
+  return emax * pow(c, n) / (pow(ic50, n) + pow(c, n));
+}
 
 $MAIN
-// -------------------------------------------------------
-// Effective GC concentration (combined from all drugs)
-// -------------------------------------------------------
-double GC_eff = HC_CENT * HC_GC_potency +
-                PRED_CENT * PRED_GC_potency +
-                DEX_CENT  * DEX_GC_potency;
-// GC in nmol/L equivalent (approximate; 1 mg/L HC ~ 2760 nmol/L)
-double GC_nmol = GC_eff * 2760.0;  // HC equivalent nmol/L
-
-// -------------------------------------------------------
-// GC feedback on ACTH synthesis (Hill inhibition)
-// -------------------------------------------------------
-double GC_inh = pow(GC_nmol, n_GC_ACTH) /
-                (pow(IC50_GC_ACTH, n_GC_ACTH) + pow(GC_nmol, n_GC_ACTH));
-double GC_inh_term = 1.0 - GC_inh;  // fraction ACTH synthesis remaining
-
-// -------------------------------------------------------
-// CRF1 receptor occupancy by tildacerfont and crinecerfont
-// -------------------------------------------------------
-double TILD_occ = 0.0, CRINE_occ = 0.0;
-if (TILD_CENT > 0) {
-  TILD_occ = pow(TILD_CENT, TILD_n_hill) /
-             (pow(TILD_IC50, TILD_n_hill) + pow(TILD_CENT, TILD_n_hill));
-}
-if (CRINE_CENT > 0) {
-  CRINE_occ = pow(CRINE_CENT, CRINE_n_hill) /
-              (pow(CRINE_IC50, CRINE_n_hill) + pow(CRINE_CENT, CRINE_n_hill));
-}
-double CRF1_block = std::min(1.0, TILD_occ + CRINE_occ);  // max 100% block
-double CRH_eff = CRH * (1.0 - CRF1_block);  // effective CRH signal
-
-// -------------------------------------------------------
-// Stimulation of steroidogenesis by ACTH
-// -------------------------------------------------------
-double ACTH_stim = ACTH / ACTH_ss;  // ACTH ratio (1 = normal baseline)
-
-// -------------------------------------------------------
-// CYP21A2-dependent fluxes (blocked in CAH)
-// -------------------------------------------------------
-double F_21OH = CYP21A2_res;  // residual 21-hydroxylase activity
-
-// -------------------------------------------------------
-// Mineralocorticoid: Aldosterone → Renin feedback
-// -------------------------------------------------------
-double ALD_norm = ALDOST / 200.0;  // normalized (normal ~200 pmol/L)
-double RENIN_stim = 1.0 / (1.0 + pow(ALD_norm / IC50_ALD_RENIN, 2.0));
-
-// -------------------------------------------------------
-// Fludrocortisone effective mineralocorticoid (add to aldosterone)
-// -------------------------------------------------------
-double MC_total = ALDOST + FC_CENT * 1000.0 * FC_MC_potency;  // combined MC
-
-// Androgen excess drives bone age advancement
-double A4_excess = std::max(0.0, A4 - 7.0);  // excess above 7 nmol/L
-double T_excess  = std::max(0.0, TESTO - 1.5); // excess above 1.5 nmol/L
-
-// GC excess effect on growth (overtreatment)
-double GC_excess = std::max(0.0, GC_nmol - 300.0); // above physiologic 300 nmol/L
+// (all algebra that depends on the current state is evaluated in $ODE,
+//  because SOLVERTIME is only available there; $TABLE recomputes captures)
 
 $ODE
-// ==========================================================
-// HPA AXIS
-// ==========================================================
-// CRH dynamics (pulsatile simplified as continuous + circadian)
-double CRH_drive = k_CRH_prod * CRH_ss;
-dxdt_CRH = CRH_drive * (1.0 - GC_inh * 0.5) - k_CRH_deg * CRH;
+// ---- allometric scaling on body size ----
+double sCL = pow(WT / 70.0, 0.75);
+double sV  = WT / 70.0;
+double sFL = BSA / 1.75;
 
-// ACTH dynamics: stimulated by CRH, inhibited by GC
-double CRH_hill = pow(CRH_eff, n_ACTH) /
-                  (pow(EC50_CRH_ACTH, n_ACTH) + pow(CRH_eff, n_ACTH));
-dxdt_ACTH = k_ACTH_prod * CRH_hill * GC_inh_term -
-            k_ACTH_deg * ACTH;
+// ---- state-dependent algebra (evaluated at the current solver time) ----
+FCORT = free_cortisol(CORT, CBG, Kd_CBG, alb_f);
+GCEQ  = FCORT + PRED_pot * PRED_fu * PREDC + DEX_pot * DEX_fu * DEXC
+              + FC_GC_pot * FCC;
+occ_CRI = crf_occ(CRIC, CRI_IC50, CRI_n, CRI_Emax);
+occ_TIL = crf_occ(TILC, TIL_IC50, TIL_n, TIL_Emax);
+CRF_block = occ_CRI + occ_TIL - occ_CRI * occ_TIL;
+if (CRF_block > 0.95) CRF_block = 0.95;
+double clock_h = fmod(SOLVERTIME, 24.0);
+double drive = exp(kappa_circ * (cos(2.0 * M_PI * (clock_h - t_peak) / 24.0) - 1.0)) + STRESS;
 
-// ==========================================================
-// STEROIDOGENESIS
-// ==========================================================
-// Pregnenolone (from cholesterol, driven by ACTH/StAR)
-dxdt_PREG = k_CHOL_PREG * ACTH_stim * CHOL_ss -
-            (k_PREG_PROG + k_PREG_17OHP_preg) * PREG;
+// =========================================================================
+// 1. HPA AXIS
+// =========================================================================
+dxdt_GCE = keo_GC * (GCEQ - GCE);
+double gc_inhib = 1.0 - I_max * pow(GCE, n_GC) / (pow(IC50_GC, n_GC) + pow(GCE, n_GC));
+double acth_sec = ACTH_SEC_MAX * (f_basal + (1.0 - f_basal) * drive * (1.0 - CRF_block)) * gc_inhib;
+dxdt_ACTH    = acth_sec - kel_ACTH * ACTH;
+dxdt_ACTHAVG = (ACTH - ACTHAVG) / tau_ACTHavg;
 
-// Progesterone (from pregnenolone, Δ4 pathway)
-dxdt_PROG = k_PREG_PROG * PREG -
-            (k_PROG_17OHP + k_PROG_DOC * F_21OH) * PROG;
+double ADR_t = (ACTHAVG / (Km_troph + ACTHAVG)) * ((Km_troph + ACTH_REF) / ACTH_REF);
+dxdt_ADR = (ADR_t - ADR) / tau_ADR;
 
-// 17-OHP: key biomarker, accumulates in CAH
-// Production from PROG and from 17-OH pregnenolone pathway
-dxdt_OHP17 = k_PROG_17OHP * PROG +
-             k_PREG_17OHP_preg * PREG * 0.5 -  // partial via HSD3B2
-             k_17OHP_DOC * F_21OH * OHP17 -
-             k_17OHP_deg * OHP17;
+// =========================================================================
+// 2. ADRENAL STEROIDOGENESIS (intracellular flux partitioning, quasi-SS)
+// =========================================================================
+double J_star = J_STAR_MAX * sFL * ADR * pow(ACTH, n_StAR) / (pow(Km_ACTH, n_StAR) + pow(ACTH, n_StAR));
 
-// DHEA (from 17-OH pregnenolone via CYP17A1 lyase)
-dxdt_DHEA = k_PREG_17OHP_preg * PREG * 0.5 +
-            k_17OHPreg_DHEA * PREG * 0.3 -
-            (k_DHEA_A4 + k_DHEA_deg) * DHEA;
+double a21e  = a21 * f21;
 
-// Androstenedione (from DHEA and 17-OHP shunt in CAH)
-// In CAH, 17-OHP shunted to androgen pathway (key mechanism)
-double A4_from_17OHP = 0.10 * OHP17 * (1.0 - F_21OH);  // shunt ↑ when blocked
-dxdt_A4   = k_DHEA_A4 * DHEA +
-            A4_from_17OHP -
-            (k_A4_T + k_A4_deg) * A4;
+// pregnenolone node
+double tot_PREG = a17a + a3b + L_leak;
+double f_PREG_P17 = a17a / tot_PREG;
+double f_PREG_PROG = a3b / tot_PREG;
+double f_PREG_out = L_leak / tot_PREG;
 
-// Testosterone
-dxdt_TESTO = k_A4_T * A4 - k_T_deg * TESTO;
+// 17OH-pregnenolone node
+double tot_P17 = a3b + a_lyase5 + L_leak;
+double f_P17_OHP  = a3b / tot_P17;
+double f_P17_DHEA = a_lyase5 / tot_P17;
+double f_P17_out  = L_leak / tot_P17;
 
-// DOC (requires CYP21A2)
-dxdt_DOC = k_PROG_DOC * F_21OH * PROG +
-           k_17OHP_DOC * F_21OH * OHP17 -
-           (k_DOC_CORT_B + k_DOC_S) * DOC;
+// progesterone node
+double tot_PROG = a17a + a21e + L_leak;
+double f_PROG_OHP = a17a / tot_PROG;
+double f_PROG_DOC = a21e / tot_PROG;
+double f_PROG_out = L_leak / tot_PROG;
 
-// Compound S (11-deoxycortisol)
-dxdt_CMPDS = k_DOC_S * DOC - k_S_CORTISOL * CMPDS;
+// 17OHP node
+double tot_OHP = a21e + a_lyase4 + L_leak;
+double f_OHP_S11D = a21e / tot_OHP;
+double f_OHP_A4   = a_lyase4 / tot_OHP;
+double f_OHP_out  = L_leak / tot_OHP;
 
-// Cortisol (reduced in CAH)
-dxdt_CORTISOL = k_S_CORTISOL * CMPDS - k_CORTISOL_deg * CORTISOL +
-                HC_CENT * HC_GC_potency * 2760.0 * 0.01; // HC contributes to cortisol level
+// DOC node
+double tot_DOC = a11b1 + L_leak_D;
+double f_DOC_B   = a11b1 / tot_DOC;
+double f_DOC_out = L_leak_D / tot_DOC;
 
-// Aldosterone (severely reduced in SW-CAH)
-dxdt_ALDOST = k_CORT_B_ALD * DOC * 2.0 +  // via corticosterone pathway
-              EC50_RENIN_ALD * RENIN * 50.0 -  // RAAS stimulation
-              k_ALD_deg * ALDOST;
+// 11-deoxycortisol node
+double tot_S = a11b1 + L_leak_S;
+double f_S_CORT = a11b1 / tot_S;
+double f_S_out  = L_leak_S / tot_S;
 
-// ==========================================================
-// MINERALOCORTICOID AXIS - Renin
-// ==========================================================
-dxdt_RENIN = k_RENIN_prod * RENIN_stim - k_RENIN_deg * RENIN;
+// DHEA node (secreted or 3bHSD to A4 intracellularly)
+double tot_DHEA = a3b + L_leak;
+double f_DHEA_A4i = a3b / tot_DHEA * 0.25;
+double f_DHEA_out = 1.0 - f_DHEA_A4i;
 
-// ==========================================================
-// GROWTH / BONE
-// ==========================================================
-// Height SDS: normally grows ~0 SDS/yr; androgen advance then stunt
-double GV_effect = (-k_BA_advance * A4_excess -
-                    0.01 * GC_excess);  // negative = growth suppression
-dxdt_HEIGHT_SDS = GV_effect;
+// intra-adrenal androstenedione node
+double tot_A4i = a11b1_A + L_leak;
+double f_A4_OHA4i = a11b1_A / tot_A4i;
+double f_A4_out   = L_leak / tot_A4i;
 
-// Bone age advancement (excess androgens advance bone age)
-dxdt_BONE_AGE = k_BA_advance * (A4_excess + T_excess * 2.0);
+// fluxes (nmol/h)
+double J_P17  = J_star * f_PREG_P17;
+double J_PROG = J_star * f_PREG_PROG;
+double J_OHP  = J_P17 * f_P17_OHP + J_PROG * f_PROG_OHP;
+double J_DHEAi= J_P17 * f_P17_DHEA;
+double J_DOCi = J_PROG * f_PROG_DOC;
+double J_S11D = J_OHP * f_OHP_S11D;
+double J_A4i  = J_OHP * f_OHP_A4 + J_DHEAi * f_DHEA_A4i;
 
-// BMD: GC excess reduces BMD; recovery possible
-dxdt_BMD = -k_bone_GC * GC_excess * 0.001 +
-            k_BMD_recover * (BMD_ss - BMD);
+// secretion rates into plasma (nmol/h)
+double SR_PREG = J_star * f_PREG_out;
+double SR_P17  = J_P17  * f_P17_out;
+double SR_PROG = J_PROG * f_PROG_out;
+double SR_OHP  = J_OHP  * f_OHP_out;
+double SR_DOC  = J_DOCi * f_DOC_out;
+double SR_CORTB= J_DOCi * f_DOC_B;
+double SR_S11D = J_S11D * f_S_out;
+double SR_CORT = J_S11D * f_S_CORT;
+double SR_DHEA = J_DHEAi* f_DHEA_out;
+double SR_A4   = J_A4i  * f_A4_out;
+double SR_OHA4 = J_A4i  * f_A4_OHA4i;
 
-// ==========================================================
-// HYDROCORTISONE PK (2-compartment oral)
-// ==========================================================
-dxdt_HC_GUT  = -HC_ka * HC_GUT;
-dxdt_HC_CENT = HC_F * HC_ka * HC_GUT / HC_V1 -
-               (HC_CL / HC_V1 + HC_Q / HC_V1) * HC_CENT +
-               HC_Q / HC_V2 * HC_PERI;
-dxdt_HC_PERI = HC_Q / HC_V1 * HC_CENT - HC_Q / HC_V2 * HC_PERI;
+// =========================================================================
+// 3. PLASMA STEROID KINETICS
+// =========================================================================
+dxdt_PREG   = (SR_PREG - CL_PREG * sCL * PREG)   / (V_STER * sV);
+dxdt_P17PRE = (SR_P17  - CL_P17PRE * sCL * P17PRE) / (V_STER * sV);
+dxdt_PROG   = (SR_PROG - CL_PROG * sCL * PROG)   / (V_STER * sV);
+dxdt_OHP17  = (SR_OHP  - CL_OHP * sCL * OHP17)  / (V_STER * sV);
+dxdt_DOC    = (SR_DOC  - CL_DOC * sCL * DOC)    / (V_STER * sV);
+dxdt_S11D   = (SR_S11D - CL_S11D * sCL * S11D)   / (V_STER * sV);
+dxdt_CORTB  = (SR_CORTB- CL_CORTB * sCL * CORTB)  / (V_STER * sV);
 
-// ==========================================================
-// PREDNISOLONE PK (1-compartment oral)
-// ==========================================================
-dxdt_PRED_GUT  = -PRED_ka * PRED_GUT;
-dxdt_PRED_CENT = PRED_F * PRED_ka * PRED_GUT / PRED_V -
-                 PRED_CL / PRED_V * PRED_CENT;
+// DHEA / DHEAS
+double CLR_DHEA = CL_DHEA * sCL * DHEA;
+dxdt_DHEA  = (SR_DHEA - CLR_DHEA) / (V_STER * sV);
+dxdt_DHEAS = (fr_DHEA_S * CLR_DHEA - CL_DHEAS * sCL * DHEAS) / (V_DHEAS * sV);
 
-// ==========================================================
-// DEXAMETHASONE PK (1-compartment oral)
-// ==========================================================
-dxdt_DEX_GUT  = -DEX_ka * DEX_GUT;
-dxdt_DEX_CENT = DEX_F * DEX_ka * DEX_GUT / DEX_V -
-                DEX_CL / DEX_V * DEX_CENT;
+// androstenedione: adrenal secretion + peripheral DHEA conversion
+double CLR_A4 = CL_A4 * sCL * A4;
+dxdt_A4 = (SR_A4 + fr_DHEA_A4 * CLR_DHEA - CLR_A4) / (V_STER * sV);
 
-// ==========================================================
-// FLUDROCORTISONE PK (1-compartment oral)
-// ==========================================================
-dxdt_FC_GUT  = -FC_ka * FC_GUT;
-dxdt_FC_CENT = FC_F * FC_ka * FC_GUT / FC_V -
-               FC_CL / FC_V * FC_CENT;
+// testosterone
+dxdt_TESTO = (fr_A4_T * CLR_A4 + T_GONAD * sFL - CL_T * sCL * TESTO) / (V_STER * sV);
 
-// ==========================================================
-// TILDACERFONT PK (2-compartment oral)
-// ==========================================================
-dxdt_TILD_GUT  = -TILD_ka * TILD_GUT;
-dxdt_TILD_CENT = TILD_F * TILD_ka * TILD_GUT / TILD_V1 -
-                 (TILD_CL / TILD_V1 + TILD_Q / TILD_V1) * TILD_CENT +
-                 TILD_Q / TILD_V2 * TILD_PERI;
-dxdt_TILD_PERI = TILD_Q / TILD_V1 * TILD_CENT - TILD_Q / TILD_V2 * TILD_PERI;
+// 11-oxygenated androgens
+double CLR_OHA4 = CL_OHA4 * sCL * OHA4;
+dxdt_OHA4 = (SR_OHA4 + fr_A4_OHA4 * CLR_A4 - CLR_OHA4) / (V_STER * sV);
+dxdt_KT11 = (fr_OHA4_11KT * CLR_OHA4 - CL_11KT * sCL * KT11) / (V_STER * sV);
 
-// ==========================================================
-// CRINECERFONT PK (1-compartment oral)
-// ==========================================================
-dxdt_CRINE_GUT  = -CRINE_ka * CRINE_GUT;
-dxdt_CRINE_CENT = CRINE_F * CRINE_ka * CRINE_GUT / CRINE_V -
-                  CRINE_CL / CRINE_V * CRINE_CENT;
+// =========================================================================
+// 4. CORTISOL DISPOSITION (2-compartment, free-driven elimination)
+// =========================================================================
+double hc_in = HC_F * HC_ka * HCGUT * 1.0e6 / MW_HC;   // mg -> nmol/h
+dxdt_HCGUT = -HC_ka * HCGUT;
+dxdt_CORT  = (SR_CORT + hc_in - CL_CORT_INT * sCL * FCORT - Q_CORT * sCL * CORT) / (V1_CORT * sV)
+             + Q_CORT * sCL * (CORTP / (V2_CORT * sV)) / (V1_CORT * sV);
+dxdt_CORTP = Q_CORT * sCL * CORT - Q_CORT * sCL * (CORTP / (V2_CORT * sV));
+
+// =========================================================================
+// 5. MINERALOCORTICOID AXIS
+// =========================================================================
+double ald_stim = 1.0 + E_PRA_ALDO * PRA / (K_PRA_ALDO + PRA);
+double g21 = a21g * f21 / (a21g * f21 + L_leak_g);
+double g21n = a21g / (a21g + L_leak_g);
+double SR_ALDO = V_ALDO_MAX * sFL * ald_stim * g21 / g21n;
+dxdt_ALDO = (SR_ALDO - CL_ALDO * sCL * ALDO) / (V_STER * sV);
+
+double MC_act = ALDO + pot_FC_MC * FCC + pot_CORT_MC * FCORT + pot_DOC_MC * DOC;
+double MC_eff = MC_act / (MC50 + MC_act);
+double MC_ref = MC_REF_ACT / (MC50 + MC_REF_ACT);
+dxdt_NAVOL = kNa_in * (MC_ref - MC_eff) / MC_ref - kNa_out * NAVOL;
+
+dxdt_PRA = kin_PRA * exp(S_NA_PRA * NAVOL) - kout_PRA * PRA;
+
+// =========================================================================
+// 6. GROWTH, BONE AGE, BMD
+// =========================================================================
+dxdt_GCAVG = (GCEQ - GCAVG) / tau_GCavg;
+double AND_BIO = TESTO + 0.45 * KT11 + 0.06 * A4;
+double and_eff = AND_BIO / (AND_50 + AND_BIO);
+double gc_sup  = 1.0 / (1.0 + pow(GCAVG / IC50_GC_GRO, n_GC_GRO));
+double GV = GV_REF * (1.0 + k_GV_AND * and_eff) * gc_sup;
+dxdt_HTSDS = (GV - GV_REF) / SD_HT / 8766.0;
+dxdt_BAADV = k_BA * and_eff / 8766.0;
+
+double GC_exc = GCAVG - 25.0;
+if (GC_exc < 0.0) GC_exc = 0.0;
+dxdt_BMDZ = -k_BMD_loss * GC_exc / 1000.0 + k_BMD_rec * (BMD_target - BMDZ);
+
+// =========================================================================
+// 7. OTHER DRUG PK
+// =========================================================================
+dxdt_PREDG = -PRED_ka * PREDG;
+dxdt_PREDC = (PRED_F * PRED_ka * PREDG * 1.0e6 / MW_PRED - PRED_CL * sCL * PREDC) / (PRED_V * sV);
+dxdt_DEXG  = -DEX_ka * DEXG;
+dxdt_DEXC  = (DEX_F * DEX_ka * DEXG * 1.0e6 / MW_DEX - DEX_CL * sCL * DEXC) / (DEX_V * sV);
+dxdt_FCG   = -FC_ka * FCG;
+dxdt_FCC   = (FC_F * FC_ka * FCG * 1.0e6 / MW_FC - FC_CL * sCL * FCC) / (FC_V * sV);
+
+dxdt_CRIG = -CRI_ka * CRIG;
+dxdt_CRIC = (CRI_F * CRI_ka * CRIG - CRI_CL * sCL * CRIC - CRI_Q * sCL * CRIC) / (CRI_V1 * sV)
+            + CRI_Q * sCL * (CRIP / (CRI_V2 * sV)) / (CRI_V1 * sV);
+dxdt_CRIP = CRI_Q * sCL * CRIC - CRI_Q * sCL * (CRIP / (CRI_V2 * sV));
+
+dxdt_TILG = -TIL_ka * TILG;
+dxdt_TILC = (TIL_F * TIL_ka * TILG - TIL_CL * sCL * TILC) / (TIL_V * sV);
+
+// cumulative glucocorticoid exposure in hydrocortisone equivalents (mg)
+dxdt_GCCUM = (HC_F * HC_ka * HCGUT)
+           + (PRED_F * PRED_ka * PREDG) * 4.0
+           + (DEX_F  * DEX_ka  * DEXG)  * 80.0;
 
 $TABLE
-// Capture derived outputs
-capture GC_eff_nmol = GC_eff * 2760.0;
-capture CRF1_block_pct = CRF1_block * 100.0;
-capture TILD_occ_pct = TILD_occ * 100.0;
-capture CRINE_occ_pct = CRINE_occ * 100.0;
-capture ACTH_stim_ratio = ACTH_stim;
-capture A4_excess_val = A4_excess;
-capture ALD_norm_val = ALD_norm;
-capture F_21OH_val = F_21OH;
-capture cortisol_total_nmol = CORTISOL;
-
-// Key clinical biomarkers (with conversion to conventional units)
-capture serum_17OHP_nmol = OHP17;           // nmol/L (target < 36 nmol/L)
-capture serum_17OHP_ng100mL = OHP17 * 33.0; // ng/100mL (target < 1200 ng/100mL)
-capture serum_ACTH_pgmL = ACTH * 22.0;      // pg/mL (target < 100 pg/mL)
-capture serum_A4_nmol = A4;                  // nmol/L (target < 7 nmol/L)
-capture serum_T_nmol = TESTO;               // nmol/L
-capture serum_cortisol_nmol = CORTISOL;     // nmol/L
-capture serum_aldost_pmol = ALDOST;         // pmol/L
-capture PRA_ratio = RENIN;                  // normalized (1 = normal)
-capture height_sds_val = HEIGHT_SDS;
-capture bone_age_adv = BONE_AGE;
-capture BMD_val = BMD;
-capture HC_conc_nmol = HC_CENT * 2760.0;    // HC in nmol/L
+double FCORT = free_cortisol(CORT, CBG, Kd_CBG, alb_f);
+double GCEQ  = FCORT + PRED_pot * PRED_fu * PREDC + DEX_pot * DEX_fu * DEXC
+              + FC_GC_pot * FCC;
+double occ_CRI = crf_occ(CRIC, CRI_IC50, CRI_n, CRI_Emax);
+double occ_TIL = crf_occ(TILC, TIL_IC50, TIL_n, TIL_Emax);
+double CRF_block = occ_CRI + occ_TIL - occ_CRI * occ_TIL;
+if (CRF_block > 0.95) CRF_block = 0.95;
+capture ACTH_pgmL   = ACTH * 4.541;
+capture CORT_ugdL   = CORT * 0.03625;
+capture FCORT_nM    = FCORT;
+capture GCEQ_nM     = GCEQ;
+capture OHP17_ngdL  = OHP17 * 33.05;
+capture A4_ngdL     = A4 * 28.64;
+capture TESTO_ngdL  = TESTO * 28.84;
+capture KT11_ngdL   = KT11 * 30.44;
+capture OHA4_ngdL   = OHA4 * 30.24;
+capture DHEAS_ugdL  = DHEAS * 0.03685;
+capture ALDO_ngdL   = ALDO * 0.03607;
+capture CRF_block_pct = CRF_block * 100.0;
+capture ARR         = ALDO / (PRA + 0.01);
+capture HC_eq_day   = GCCUM;
+capture AND_bio     = TESTO + 0.45 * KT11 + 0.06 * A4;
 
 $INIT @annotated
-// HPA steady-state baseline (CAH: high ACTH, low cortisol)
-CRH     = 1.0    : CRH (normalized)
-ACTH    = 50.0   : ACTH (pmol/L; ~250 pg/mL; elevated in CAH)
+ACTH : 5.5 : Plasma ACTH (pmol/L)
+ACTHAVG : 5.5 : Slow average of ACTH for trophic signal (pmol/L)
+GCE : 11.0 : Glucocorticoid feedback effect site (free-cortisol equivalents, nmol/L)
+ADR : 1.0 : Adrenal steroidogenic capacity (x normal)
+PREG : 3.0 : Plasma pregnenolone (nmol/L)
+P17PRE : 2.0 : Plasma 17OH-pregnenolone (nmol/L)
+PROG : 0.6 : Plasma progesterone (nmol/L)
+OHP17 : 3.0 : Plasma 17OH-progesterone (nmol/L)
+DOC : 0.3 : Plasma 11-deoxycorticosterone (nmol/L)
+S11D : 1.5 : Plasma 11-deoxycortisol (nmol/L)
+CORTB : 12.0 : Plasma corticosterone (nmol/L)
+CORT : 300.0 : Plasma cortisol, central (nmol/L)
+CORTP : 400.0 : Cortisol peripheral compartment (nmol)
+DHEA : 17.0 : Plasma DHEA (nmol/L)
+DHEAS : 6000.0 : Plasma DHEA sulfate (nmol/L)
+A4 : 4.0 : Plasma androstenedione (nmol/L)
+TESTO : 1.0 : Plasma testosterone (nmol/L)
+OHA4 : 4.0 : Plasma 11beta-OH-androstenedione (nmol/L)
+KT11 : 1.2 : Plasma 11-ketotestosterone (nmol/L)
+ALDO : 300.0 : Plasma aldosterone (pmol/L)
+PRA : 1.0 : Plasma renin activity (ng/mL/h)
+NAVOL : 0.0 : Sodium/volume deficit (normalized)
+GCAVG : 25.0 : Slow average GC exposure (free-cortisol equivalents, nmol/L)
+HTSDS : 0.0 : Height standard deviation score
+BAADV : 0.0 : Bone age advance over chronological age (yr)
+BMDZ : 0.0 : Lumbar spine BMD z-score
+HCGUT : 0 : Hydrocortisone in gut (mg)
+PREDG : 0 : Prednisolone in gut (mg)
+PREDC : 0 : Plasma prednisolone (nmol/L)
+DEXG : 0 : Dexamethasone in gut (mg)
+DEXC : 0 : Plasma dexamethasone (nmol/L)
+FCG : 0 : Fludrocortisone in gut (mg)
+FCC : 0 : Plasma fludrocortisone (nmol/L)
+CRIG : 0 : Crinecerfont in gut (mg)
+CRIC : 0 : Plasma crinecerfont (mg/L)
+CRIP : 0 : Crinecerfont peripheral (mg)
+TILG : 0 : Tildacerfont in gut (mg)
+TILC : 0 : Plasma tildacerfont (mg/L)
+GCCUM : 0 : Cumulative hydrocortisone-equivalent exposure (mg)
 
-// Steroid levels reflecting CAH (SW type, no treatment)
-PREG    = 20.0   : Pregnenolone (nmol/L; elevated)
-PROG    = 15.0   : Progesterone (nmol/L; elevated)
-OHP17   = 120.0  : 17-OHP (nmol/L; markedly elevated ~4000 ng/100mL)
-DHEA    = 40.0   : DHEA (nmol/L)
-A4      = 25.0   : Androstenedione (nmol/L; elevated >7 = excess)
-TESTO   = 4.0    : Testosterone (nmol/L; elevated female)
-DOC     = 0.5    : DOC (nmol/L; low due to CYP21A2 block)
-CMPDS   = 0.5    : Compound S (nmol/L; low)
-CORTISOL= 50.0   : Cortisol (nmol/L; severely reduced)
-ALDOST  = 50.0   : Aldosterone (pmol/L; low in SW-CAH)
-
-// Mineralocorticoid axis
-RENIN   = 3.0    : PRA (normalized; elevated 3× in SW-CAH)
-
-// Growth/Bone (starting values for pediatric patient)
-HEIGHT_SDS = 1.5   : Height SDS (initially tall-for-age but will stunt)
-BONE_AGE   = 2.0   : Bone age 2 years ahead of chronological
-BMD        = 0.95  : BMD (slightly reduced at start)
-
-// Drug compartments = 0 (no treatment)
-HC_GUT = 0 : HC gut
-HC_CENT= 0 : HC central
-HC_PERI= 0 : HC peripheral
-PRED_GUT = 0 : PRED gut
-PRED_CENT= 0 : PRED central
-DEX_GUT  = 0 : DEX gut
-DEX_CENT = 0 : DEX central
-FC_GUT   = 0 : FC gut
-FC_CENT  = 0 : FC central
-TILD_GUT = 0 : Tildacerfont gut
-TILD_CENT= 0 : Tildacerfont central
-TILD_PERI= 0 : Tildacerfont peripheral
-CRINE_GUT = 0: Crinecerfont gut
-CRINE_CENT= 0: Crinecerfont central
-
-$SET delta=0.1 end=8760  // hourly simulation over 1 year (8760 h)
+$SET delta = 1, end = 2400
 '
 
-# =============================================================================
-# Compile model
-# =============================================================================
-mod <- mcode("cah_qsp", cah_model_code)
+# -----------------------------------------------------------------------------
+# Build
+# -----------------------------------------------------------------------------
+cah_mod <- mcode_cache("cah_qsp_v2", cah_model_code)
+mod <- cah_mod
 
-# =============================================================================
-# Helper functions
-# =============================================================================
+# -----------------------------------------------------------------------------
+# Phenotypes: residual CYP21A2 activity (fraction of normal)
+#   Classic salt-wasting      f21 ~ 0.000-0.005   (null / severe mutations)
+#   Classic simple-virilizing f21 ~ 0.01 -0.03    (I172N and similar)
+#   Non-classical             f21 ~ 0.10 -0.50    (V281L, P30L)
+# Speiser PW et al. JCEM 2018 (PMID 30272171); Krone N & Arlt W, Best Pract Res
+# Clin Endocrinol Metab 2009 (PMID 19500762).
+# -----------------------------------------------------------------------------
+CAH_PHENOTYPE <- c(SW = 0.002, SV = 0.015, NC = 0.250,
+                   TRIAL_ADULT = 0.008, TRIAL_PED = 0.020)
+# Adults and children entering the CAHtalyst trials had carried untreated or
+# poorly controlled disease for years, so the trial-representative patient is
+# given a hyperplastic adrenal (steroidogenic capacity 1.6 x the reference).
+TRIAL_ADRENAL <- 85000
+# Children have carried the disease for fewer years, so their adrenal is
+# assumed less hyperplastic than the adult trial cohort.
+PED_ADRENAL <- 62000
 
-# Convert hours to days for plotting
-hrs_to_days <- function(df) mutate(df, time_days = time / 24)
-
-# Create dosing event table for HC (TID dosing)
-# Typical pediatric: 10-15 mg/m²/day split TID
-make_HC_doses <- function(dose_total_mg = 20,   # mg/day (adult 70 kg)
-                          n_doses = 3,            # TID
-                          duration_days = 365) {
-  dose_each <- dose_total_mg / n_doses
-  # Timing: 07:00, 13:00, 19:00 (07h, 13h, 19h within day)
-  dose_times <- c(7, 13, 19)
-  ev_list <- lapply(0:(duration_days-1), function(d) {
-    lapply(dose_times, function(t) {
-      ev(amt = dose_each, time = d*24 + t, cmt = "HC_GUT")
-    })
-  })
-  do.call(c, unlist(ev_list, recursive = FALSE))
+# Dosing helpers --------------------------------------------------------------
+hc_regimen <- function(mg_m2_day, bsa = 1.75, days = 320,
+                       times = c(7, 13, 19), frac = c(0.5, 0.25, 0.25),
+                       start_day = 0) {
+  stopifnot(abs(sum(frac) - 1) < 1e-9)
+  total <- mg_m2_day * bsa
+  do.call(c, lapply(seq_along(times), function(i)
+    ev(amt = total * frac[i], cmt = "HCGUT",
+       time = start_day * 24 + times[i], ii = 24, addl = days - 1)))
+}
+fc_regimen <- function(mcg_day, days = 320, start_day = 0)
+  ev(amt = mcg_day / 1000, cmt = "FCG", time = start_day * 24 + 8,
+     ii = 24, addl = days - 1)
+oral_regimen <- function(cmt, mg_day, n_per_day = 2, days = 320,
+                         times = NULL, start_day = 0) {
+  if (is.null(times)) times <- switch(as.character(n_per_day),
+                                      "1" = 8, "2" = c(8, 20), "3" = c(7, 13, 19))
+  do.call(c, lapply(times, function(t)
+    ev(amt = mg_day / length(times), cmt = cmt,
+       time = start_day * 24 + t, ii = 24, addl = days - 1)))
 }
 
-make_FC_doses <- function(dose_ug = 100,   # mcg/day
-                          duration_days = 365) {
-  dose_mg <- dose_ug / 1000
-  lapply(0:(duration_days-1), function(d) {
-    ev(amt = dose_mg, time = d*24 + 8, cmt = "FC_GUT")
-  })
+run_cah <- function(pars = list(), events = NULL, days = 320, delta = 0.5) {
+  m <- if (length(pars)) do.call(param, c(list(cah_mod), pars)) else cah_mod
+  as.data.frame(mrgsim(m, events = events, end = days * 24,
+                       delta = delta, maxsteps = 1e6))
+}
+# pre-morning-dose (07:00) sample on a given day - the sampling time used in
+# the CAHtalyst trials
+predose <- function(out, day, hour = 7)
+  out[which.min(abs(out$time - (day * 24 + hour))), ]
+day_mean <- function(out, day) {
+  w <- out[out$time > (day - 1) * 24 & out$time <= day * 24, ]
+  as.data.frame(lapply(w[, sapply(w, is.numeric), drop = FALSE], mean))
 }
 
-make_PRED_doses <- function(dose_mg = 5,    # mg/day
-                            n_doses = 2,     # BID
-                            duration_days = 365) {
-  dose_each <- dose_mg / n_doses
-  dose_times <- c(8, 20)
-  ev_list <- lapply(0:(duration_days-1), function(d) {
-    lapply(dose_times, function(t) {
-      ev(amt = dose_each, time = d*24 + t, cmt = "PRED_GUT")
-    })
-  })
-  do.call(c, unlist(ev_list, recursive = FALSE))
+CAL <- list()
+add_target <- function(label, source, observed, model, unit = "", ok) {
+  CAL[[length(CAL) + 1]] <<- data.frame(
+    target = label, source = source, observed = observed,
+    model = model, unit = unit, pass = ok, stringsAsFactors = FALSE)
+  invisible(NULL)
 }
-
-make_DEX_doses <- function(dose_mg = 0.25,  # mg at night for adult/adolescent
-                            duration_days = 365) {
-  lapply(0:(duration_days-1), function(d) {
-    ev(amt = dose_mg, time = d*24 + 22, cmt = "DEX_GUT")  # 22:00 bedtime
-  })
+near <- function(model, observed, rel = 0.25, abs_tol = NA) {
+  if (!is.na(abs_tol)) return(abs(model - observed) <= abs_tol)
+  abs(model - observed) <= rel * abs(observed)
 }
+within_range <- function(model, lo, hi) model >= lo & model <= hi
 
-make_Tild_doses <- function(dose_mg = 100,   # mg QD
-                             n_doses = 1,
-                             duration_days = 365,
-                             additional_HC_dose = 0) {
-  dose_times <- if (n_doses == 2) c(8, 20) else c(8)
-  dose_each <- dose_mg / n_doses
-  ev_list <- lapply(0:(duration_days-1), function(d) {
-    lapply(dose_times, function(t) {
-      ev(amt = dose_each, time = d*24 + t, cmt = "TILD_GUT")
-    })
-  })
-  do.call(c, unlist(ev_list, recursive = FALSE))
+if (!exists("CAH_MODEL_ONLY") || !isTRUE(CAH_MODEL_ONLY)) {
+
+message("\n=========================================================")
+message("CAH QSP model v2 - scenario suite")
+message("=========================================================")
+
+## ---------------------------------------------------------------------------
+## SCENARIO 0  Healthy adrenal physiology (the model's reference state)
+## ---------------------------------------------------------------------------
+message("\n[0] Healthy adult reference state")
+s0 <- run_cah(days = 200)
+d0 <- s0[s0$time > 199 * 24, ]
+at0 <- function(v, h) d0[[v]][which.min(abs(d0$time %% 24 - h))]
+cort_prod <- mean(d0$FCORT_nM) * 215 * 24 * 362.5 / 1e6
+cat(sprintf("  ACTH %.0f pg/mL (08:00 %.0f, 23:00 %.0f) | cortisol 08:00 %.0f nmol/L, nadir %.0f\n",
+            mean(d0$ACTH_pgmL), at0("ACTH_pgmL", 8), at0("ACTH_pgmL", 23),
+            at0("CORT", 8), min(d0$CORT)))
+cat(sprintf("  cortisol production %.1f mg/day | 17-OHP %.2f | A4 %.2f | T %.2f nmol/L\n",
+            cort_prod, mean(d0$OHP17), mean(d0$A4), mean(d0$TESTO)))
+cat(sprintf("  aldosterone %.0f pmol/L | PRA %.2f ng/mL/h | adrenal capacity %.3f\n",
+            mean(d0$ALDO), mean(d0$PRA), mean(d0$ADR)))
+add_target("Normal mean ACTH", "Reference interval 10-50 pg/mL", "10-50",
+           sprintf("%.0f", mean(d0$ACTH_pgmL)), "pg/mL",
+           within_range(mean(d0$ACTH_pgmL), 10, 50))
+add_target("Normal 08:00 cortisol", "Reference interval 250-550 nmol/L", "250-550",
+           sprintf("%.0f", at0("CORT", 8)), "nmol/L",
+           within_range(at0("CORT", 8), 250, 550))
+add_target("Cortisol production rate", "Esteban NV et al. 1991 (PMID 1986026)",
+           "15-22", sprintf("%.1f", cort_prod), "mg/day",
+           within_range(cort_prod, 15, 22))
+add_target("Normal 17-OHP", "Reference interval 0.6-6 nmol/L", "0.6-6.0",
+           sprintf("%.2f", mean(d0$OHP17)), "nmol/L",
+           within_range(mean(d0$OHP17), 0.6, 6))
+add_target("Normal androstenedione", "Reference interval 1.0-5.5 nmol/L", "1.0-5.5",
+           sprintf("%.2f", mean(d0$A4)), "nmol/L",
+           within_range(mean(d0$A4), 1.0, 5.5))
+add_target("Normal aldosterone", "Reference interval 100-450 pmol/L", "100-450",
+           sprintf("%.0f", mean(d0$ALDO)), "pmol/L",
+           within_range(mean(d0$ALDO), 100, 450))
+add_target("Normal PRA", "Reference interval 0.3-3 ng/mL/h", "0.3-3.0",
+           sprintf("%.2f", mean(d0$PRA)), "ng/mL/h",
+           within_range(mean(d0$PRA), 0.3, 3))
+add_target("Baseline is a steady state", "model requirement",
+           "drift < 1%/100 d",
+           sprintf("%.2f%%", 100 * abs(mean(d0$ADR) - 1)),
+           "", abs(mean(d0$ADR) - 1) < 0.01)
+
+## ---------------------------------------------------------------------------
+## SCENARIO 1  Untreated classic salt-wasting CAH (natural history)
+## ---------------------------------------------------------------------------
+message("[1] Untreated classic salt-wasting CAH")
+s1 <- run_cah(list(f21 = CAH_PHENOTYPE[["SW"]]), days = 300)
+d1 <- s1[s1$time > 299 * 24, ]
+at1 <- function(v, h) d1[[v]][which.min(abs(d1$time %% 24 - h))]
+cat(sprintf("  ACTH %.0f pg/mL (08:00 %.0f) | cortisol %.0f nmol/L | 17-OHP %.0f ng/dL (08:00 %.0f)\n",
+            mean(d1$ACTH_pgmL), at1("ACTH_pgmL", 8), mean(d1$CORT),
+            mean(d1$OHP17_ngdL), at1("OHP17_ngdL", 8)))
+cat(sprintf("  A4 %.0f ng/dL | testosterone %.1f nmol/L | 11-ketotestosterone %.1f nmol/L\n",
+            mean(d1$A4_ngdL), mean(d1$TESTO), mean(d1$KT11)))
+cat(sprintf("  aldosterone %.0f pmol/L | PRA %.1f ng/mL/h | Na/volume deficit %.2f | adrenal capacity %.2f\n",
+            mean(d1$ALDO), mean(d1$PRA), mean(d1$NAVOL), mean(d1$ADR)))
+add_target("Untreated SW: 08:00 17-OHP", "Classic 21OHD >10 000 ng/dL (PMID 30272171)",
+           ">10000", sprintf("%.0f", at1("OHP17_ngdL", 8)), "ng/dL",
+           at1("OHP17_ngdL", 8) > 10000)
+add_target("Untreated SW: cortisol", "Severe cortisol deficiency <140 nmol/L",
+           "<140", sprintf("%.0f", mean(d1$CORT)), "nmol/L", mean(d1$CORT) < 140)
+add_target("Untreated SW: aldosterone low with high renin",
+           "Salt-wasting phenotype", "ALDO <100, PRA >3",
+           sprintf("ALDO %.0f, PRA %.1f", mean(d1$ALDO), mean(d1$PRA)), "",
+           mean(d1$ALDO) < 100 && mean(d1$PRA) > 3)
+add_target("Untreated SW: adrenal hyperplasia", "ACTH-driven trophic growth",
+           "1.5-3.0 x normal", sprintf("%.2f", mean(d1$ADR)), "x",
+           within_range(mean(d1$ADR), 1.5, 3.0))
+add_target("Untreated SW: 11-oxyandrogens exceed testosterone",
+           "Turcu AF et al. Eur J Endocrinol 2016 (PMID 26865584)",
+           "11KT > T", sprintf("11KT %.1f vs T %.1f nmol/L", mean(d1$KT11), mean(d1$TESTO)),
+           "", mean(d1$KT11) > mean(d1$TESTO))
+
+## ---------------------------------------------------------------------------
+## SCENARIO 2  Severity spectrum: SW / SV / NC
+## ---------------------------------------------------------------------------
+message("[2] Severity spectrum (SW / SV / NC)")
+spec <- lapply(c("SW", "SV", "NC"), function(ph) {
+  o <- run_cah(list(f21 = CAH_PHENOTYPE[[ph]]), days = 300)
+  d <- o[o$time > 299 * 24, ]
+  data.frame(phenotype = ph, f21 = CAH_PHENOTYPE[[ph]],
+             ACTH_pgmL = mean(d$ACTH_pgmL),
+             cortisol_0800 = d$CORT[which.min(abs(d$time %% 24 - 8))],
+             OHP17_0800_ngdL = d$OHP17_ngdL[which.min(abs(d$time %% 24 - 8))],
+             A4_ngdL = mean(d$A4_ngdL), ALDO = mean(d$ALDO), PRA = mean(d$PRA))
+})
+spec <- bind_rows(spec)
+print(spec, digits = 3, row.names = FALSE)
+nc <- spec[spec$phenotype == "NC", ]
+add_target("Non-classical CAH: 08:00 17-OHP",
+           "NC diagnostic range 200-2000 ng/dL (PMID 30272171)", "200-2000",
+           sprintf("%.0f", nc$OHP17_0800_ngdL), "ng/dL",
+           within_range(nc$OHP17_0800_ngdL, 200, 2000))
+add_target("Non-classical CAH: cortisol preserved", "NC has no adrenal crisis",
+           ">250 at 08:00", sprintf("%.0f", nc$cortisol_0800), "nmol/L",
+           nc$cortisol_0800 > 250)
+add_target("Severity ordering 17-OHP", "SW > SV > NC", "monotone",
+           paste(round(spec$OHP17_0800_ngdL), collapse = " > "), "",
+           all(diff(spec$OHP17_0800_ngdL) < 0))
+add_target("Severity ordering aldosterone", "SW < SV < NC", "monotone",
+           paste(round(spec$ALDO), collapse = " < "), "",
+           all(diff(spec$ALDO) > 0))
+
+## ---------------------------------------------------------------------------
+## SCENARIO 3  Hydrocortisone pharmacokinetics
+## ---------------------------------------------------------------------------
+message("[3] Hydrocortisone PK (20 mg single oral dose)")
+s3 <- run_cah(list(f21 = CAH_PHENOTYPE[["SW"]]),
+              events = ev(amt = 20, cmt = "HCGUT", time = 200 * 24),
+              days = 200 + 1, delta = 0.1)
+w3 <- s3[s3$time >= 200 * 24, ]; w3$t <- w3$time - 200 * 24
+cmax <- max(w3$CORT); tmax <- w3$t[which.max(w3$CORT)]
+ln <- lm(log(CORT) ~ t, data = w3[w3$t > 2 & w3$t < 6, ])
+thalf <- log(2) / (-coef(ln)[2])
+fu_peak <- w3$FCORT_nM[which.max(w3$CORT)] / cmax
+cat(sprintf("  Cmax %.0f nmol/L at %.1f h | t1/2 (2-6 h) %.2f h | unbound fraction %.1f%% at peak vs %.1f%% at baseline\n",
+            cmax, tmax, thalf, 100 * fu_peak, 100 * mean(d0$FCORT_nM) / mean(d0$CORT)))
+add_target("HC 20 mg: Cmax", "Mah PM et al. Clin Endocrinol 2004 (PMID 15355454)",
+           "800-1500", sprintf("%.0f", cmax), "nmol/L", within_range(cmax, 800, 1500))
+add_target("HC 20 mg: Tmax", "Mah PM et al. 2004 (PMID 15355454)", "0.5-1.5",
+           sprintf("%.1f", tmax), "h", within_range(tmax, 0.5, 1.5))
+add_target("Cortisol apparent half-life", "Mah PM et al. 2004 (PMID 15355454)",
+           "1.3-2.5", sprintf("%.2f", thalf), "h", within_range(thalf, 1.3, 2.5))
+add_target("CBG saturation raises free fraction",
+           "Moisan MP Steroids 2014 (PMID 24252379)",
+           "free fraction rises with dose",
+           sprintf("%.1f%% -> %.1f%%", 100 * mean(d0$FCORT_nM) / mean(d0$CORT), 100 * fu_peak),
+           "", fu_peak > 2 * mean(d0$FCORT_nM) / mean(d0$CORT))
+
+## ---------------------------------------------------------------------------
+## SCENARIO 4  CAHtalyst Adult - crinecerfont added at a stable glucocorticoid dose
+##             Auchus RJ et al. NEJM 2024;391:504-514 (PMID 38828955)
+## ---------------------------------------------------------------------------
+message("[4] CAHtalyst Adult: crinecerfont 100 mg BID, weeks 0-4")
+ad_par <- list(f21 = CAH_PHENOTYPE[["TRIAL_ADULT"]], J_STAR_MAX = TRIAL_ADRENAL,
+               WT = 70, BSA = 1.75)
+base_ev <- hc_regimen(17.6, bsa = 1.75, days = 320) + fc_regimen(100, days = 320)
+s4_pbo <- run_cah(ad_par, base_ev, days = 232)
+cri_ev <- base_ev + ev(amt = 100, cmt = "CRIG", time = 200 * 24 + 8, ii = 12, addl = 63)
+s4_cri <- run_cah(ad_par, cri_ev, days = 232)
+b4 <- predose(s4_pbo, 199); p4 <- predose(s4_pbo, 228); c4 <- predose(s4_cri, 228)
+cat(sprintf("  baseline A4 %.0f ng/dL, 17-OHP %.0f ng/dL, ACTH %.0f pg/mL\n",
+            b4$A4_ngdL, b4$OHP17_ngdL, b4$ACTH_pgmL))
+cat(sprintf("  week 4 crinecerfont  A4 %.0f (%+.0f ng/dL) | placebo A4 %.0f (%+.0f)\n",
+            c4$A4_ngdL, c4$A4_ngdL - b4$A4_ngdL, p4$A4_ngdL, p4$A4_ngdL - b4$A4_ngdL))
+cat(sprintf("  week 4 crinecerfont  17-OHP %.0f ng/dL | ACTH %.0f pg/mL | CRF1 blockade %.0f%%\n",
+            c4$OHP17_ngdL, c4$ACTH_pgmL, c4$CRF_block_pct))
+add_target("CAHtalyst Adult: baseline A4 (fitted)",
+           "Auchus 2024 (PMID 38828955)", "620", sprintf("%.0f", b4$A4_ngdL),
+           "ng/dL", near(b4$A4_ngdL, 620, rel = 0.15))
+add_target("CAHtalyst Adult: week-4 A4 change on crinecerfont",
+           "Auchus 2024 (PMID 38828955)", "-299",
+           sprintf("%+.0f", c4$A4_ngdL - b4$A4_ngdL), "ng/dL",
+           near(c4$A4_ngdL - b4$A4_ngdL, -299, rel = 0.30))
+add_target("CAHtalyst Adult: week-4 A4 change on placebo",
+           "Auchus 2024 (PMID 38828955)", "+45.5",
+           sprintf("%+.0f", p4$A4_ngdL - b4$A4_ngdL), "ng/dL",
+           abs(p4$A4_ngdL - b4$A4_ngdL) < 60)
+
+## ---------------------------------------------------------------------------
+## SCENARIO 5  CAHtalyst Paediatric - crinecerfont 50 mg BID, weeks 0-4
+##             Sarafoglou K et al. NEJM 2024;391:493-503 (PMID 38828945)
+## ---------------------------------------------------------------------------
+message("[5] CAHtalyst Paediatric: crinecerfont 50 mg BID, weeks 0-4")
+pd_par <- list(f21 = CAH_PHENOTYPE[["TRIAL_PED"]], J_STAR_MAX = PED_ADRENAL,
+               WT = 35, BSA = 1.20, T_GONAD = 5, GV_REF = 5.5)
+ped_ev <- hc_regimen(16.4, bsa = 1.20, days = 320) + fc_regimen(70, days = 320)
+s5_pbo <- run_cah(pd_par, ped_ev, days = 232)
+s5_cri <- run_cah(pd_par, ped_ev + ev(amt = 50, cmt = "CRIG",
+                                      time = 200 * 24 + 8, ii = 12, addl = 63),
+                  days = 232)
+b5 <- predose(s5_pbo, 199); p5 <- predose(s5_pbo, 228); c5 <- predose(s5_cri, 228)
+cat(sprintf("  baseline A4 %.0f ng/dL | week 4 crinecerfont %.0f (%+.0f) | placebo %.0f (%+.0f)\n",
+            b5$A4_ngdL, c5$A4_ngdL, c5$A4_ngdL - b5$A4_ngdL,
+            p5$A4_ngdL, p5$A4_ngdL - b5$A4_ngdL))
+add_target("CAHtalyst Paediatric: baseline A4 (fitted)",
+           "Sarafoglou 2024 (PMID 38828945)", "431",
+           sprintf("%.0f", b5$A4_ngdL), "ng/dL", near(b5$A4_ngdL, 431, rel = 0.20))
+add_target("CAHtalyst Paediatric: week-4 A4 change on crinecerfont",
+           "Sarafoglou 2024 (PMID 38828945)", "-197",
+           sprintf("%+.0f", c5$A4_ngdL - b5$A4_ngdL), "ng/dL",
+           near(c5$A4_ngdL - b5$A4_ngdL, -197, rel = 0.35))
+add_target("CAHtalyst Paediatric: observed week-4 A4 on crinecerfont",
+           "Sarafoglou 2024 (PMID 38828945)", "208",
+           sprintf("%.0f", c5$A4_ngdL), "ng/dL", near(c5$A4_ngdL, 208, rel = 0.60))
+
+## ---------------------------------------------------------------------------
+## SCENARIO 6  Tildacerfont phase 2 (12 weeks, patients with A4 > 2x ULN)
+##             Sarafoglou K et al. JCEM 2021;106:e4666 (PMID 34146101)
+## ---------------------------------------------------------------------------
+message("[6] Tildacerfont 200 and 400 mg QD, 12 weeks")
+til <- lapply(c(200, 400), function(d) {
+  o <- run_cah(ad_par, base_ev + ev(amt = d, cmt = "TILG",
+                                    time = 200 * 24 + 8, ii = 24, addl = 90),
+               days = 285)
+  w <- predose(o, 284)
+  data.frame(dose = d,
+             A4_pct = 100 * (w$A4_ngdL - b4$A4_ngdL) / b4$A4_ngdL,
+             OHP_pct = 100 * (w$OHP17_ngdL - b4$OHP17_ngdL) / b4$OHP17_ngdL,
+             ACTH_pct = 100 * (w$ACTH_pgmL - b4$ACTH_pgmL) / b4$ACTH_pgmL,
+             block = w$CRF_block_pct)
+})
+til <- bind_rows(til); print(til, digits = 3, row.names = FALSE)
+add_target("Tildacerfont 200 mg: A4 change",
+           "Sarafoglou 2021 (PMID 34146101) -24.2 to -18.1%", "-24 to -18",
+           sprintf("%+.0f%%", til$A4_pct[1]), "%",
+           within_range(til$A4_pct[1], -30, -12))
+add_target("Tildacerfont 200 mg: 17-OHP change",
+           "Sarafoglou 2021 (PMID 34146101) -38.3 to +0.3%", "-38 to 0",
+           sprintf("%+.0f%%", til$OHP_pct[1]), "%",
+           within_range(til$OHP_pct[1], -40, 2))
+add_target("Tildacerfont 200 mg: ACTH change",
+           "Sarafoglou 2021 (PMID 34146101) -59.4 to -28.4%", "-59 to -28",
+           sprintf("%+.0f%%", til$ACTH_pct[1]), "%",
+           within_range(til$ACTH_pct[1], -65, -25))
+add_target("Crinecerfont lowers A4 more than tildacerfont",
+           "CAHtalyst vs tildacerfont phase 2", "crinecerfont larger",
+           sprintf("%.0f%% vs %.0f%%",
+                   100 * (c4$A4_ngdL - b4$A4_ngdL) / b4$A4_ngdL, til$A4_pct[1]),
+           "", (c4$A4_ngdL - b4$A4_ngdL) / b4$A4_ngdL * 100 < til$A4_pct[1])
+
+## ---------------------------------------------------------------------------
+## SCENARIO 7  Glucocorticoid choice: hydrocortisone, prednisolone, dexamethasone
+## ---------------------------------------------------------------------------
+message("[7] Glucocorticoid comparison in classic CAH")
+gc_arms <- list(
+  list(name = "Hydrocortisone 17.6 mg/m2/day TID", ev = base_ev),
+  list(name = "Hydrocortisone 11 mg/m2/day TID",
+       ev = hc_regimen(11, days = 320) + fc_regimen(100, days = 320)),
+  list(name = "Prednisolone 5 mg/day BID",
+       ev = oral_regimen("PREDG", 5, 2, days = 320) + fc_regimen(100, days = 320)),
+  list(name = "Prednisolone 7.5 mg/day BID",
+       ev = oral_regimen("PREDG", 7.5, 2, days = 320) + fc_regimen(100, days = 320)),
+  list(name = "Dexamethasone 0.25 mg nocte",
+       ev = oral_regimen("DEXG", 0.25, 1, days = 320, times = 22) + fc_regimen(100, days = 320)),
+  list(name = "Dexamethasone 0.5 mg nocte",
+       ev = oral_regimen("DEXG", 0.5, 1, days = 320, times = 22) + fc_regimen(100, days = 320)))
+gc_tab <- bind_rows(lapply(gc_arms, function(a) {
+  o <- run_cah(ad_par, a$ev, days = 250); w <- predose(o, 249)
+  d <- day_mean(o, 249)
+  data.frame(regimen = a$name, A4_ngdL = w$A4_ngdL, OHP17_ngdL = w$OHP17_ngdL,
+             ACTH_pgmL = w$ACTH_pgmL, mean_GCeq_nM = d$GCEQ_nM, BMD_z = w$BMDZ)
+}))
+print(gc_tab, digits = 3, row.names = FALSE)
+add_target("Lower hydrocortisone dose worsens androgen control",
+           "Dose-response requirement", "A4 higher at 11 than 17.6 mg/m2",
+           sprintf("%.0f vs %.0f ng/dL", gc_tab$A4_ngdL[2], gc_tab$A4_ngdL[1]), "",
+           gc_tab$A4_ngdL[2] > gc_tab$A4_ngdL[1])
+add_target("Long-acting glucocorticoids suppress androgens more than hydrocortisone",
+           "Rivkees SA & Crawford JD Pediatrics 2000 (PMID 11015521)",
+           "prednisolone/dexamethasone < hydrocortisone",
+           sprintf("PRED %.0f, DEX %.0f vs HC %.0f ng/dL",
+                   gc_tab$A4_ngdL[3], gc_tab$A4_ngdL[5], gc_tab$A4_ngdL[1]), "",
+           gc_tab$A4_ngdL[3] < gc_tab$A4_ngdL[1] && gc_tab$A4_ngdL[5] < gc_tab$A4_ngdL[1])
+
+## ---------------------------------------------------------------------------
+## SCENARIO 8  Fludrocortisone titration against plasma renin activity
+## ---------------------------------------------------------------------------
+message("[8] Fludrocortisone dose-renin relationship (salt-wasting CAH)")
+fc_tab <- bind_rows(lapply(c(0, 50, 100, 150, 200), function(mcg) {
+  e <- hc_regimen(15, days = 300)
+  if (mcg > 0) e <- e + fc_regimen(mcg, days = 300)
+  o <- run_cah(list(f21 = CAH_PHENOTYPE[["SW"]]), e, days = 260)
+  d <- day_mean(o, 259)
+  data.frame(fludrocortisone_mcg = mcg, PRA = d$PRA, Na_volume_deficit = d$NAVOL,
+             aldosterone = d$ALDO, A4_ngdL = d$A4_ngdL)
+}))
+print(fc_tab, digits = 3, row.names = FALSE)
+add_target("Untreated salt-wasting: renin markedly raised",
+           "Bonfig W & Schwarz HP Clin Endocrinol 2014 (PMID 24818525)",
+           "PRA > 3", sprintf("%.1f", fc_tab$PRA[1]), "ng/mL/h", fc_tab$PRA[1] > 3)
+add_target("Fludrocortisone 100 mcg/day normalises renin",
+           "Speiser 2018 (PMID 30272171)", "PRA 0.5-2.0",
+           sprintf("%.2f", fc_tab$PRA[3]), "ng/mL/h",
+           within_range(fc_tab$PRA[3], 0.5, 2.0))
+add_target("Renin falls monotonically with fludrocortisone dose",
+           "Dose-response requirement", "monotone decreasing",
+           paste(round(fc_tab$PRA, 2), collapse = " > "), "",
+           all(diff(fc_tab$PRA) < 0))
+add_target("Plasma renin activity never negative", "mass-balance requirement",
+           ">= 0", sprintf("%.3f", min(fc_tab$PRA)), "ng/mL/h", min(fc_tab$PRA) >= 0)
+
+## ---------------------------------------------------------------------------
+## SCENARIO 9  Intercurrent illness: stress dosing versus missed doses
+## ---------------------------------------------------------------------------
+message("[9] Intercurrent illness: stress dosing vs omitted doses")
+ill_start <- 200; ill_days <- 3
+stress_on <- list(f21 = CAH_PHENOTYPE[["SW"]], STRESS = 1.5)
+routine <- hc_regimen(15, days = 220) + fc_regimen(100, days = 220)
+triple  <- hc_regimen(15, days = ill_start) + fc_regimen(100, days = 220) +
+  hc_regimen(45, days = ill_days, start_day = ill_start) +
+  hc_regimen(15, days = 220 - ill_start - ill_days, start_day = ill_start + ill_days)
+omitted <- hc_regimen(15, days = ill_start) + fc_regimen(100, days = 220) +
+  hc_regimen(15, days = 220 - ill_start - ill_days, start_day = ill_start + ill_days)
+ill_tab <- bind_rows(lapply(list(list("Usual dose during illness", routine),
+                                 list("Stress dose x3", triple),
+                                 list("Doses omitted for 3 days", omitted)),
+                            function(a) {
+  o <- run_cah(stress_on, a[[2]], days = ill_start + ill_days)
+  d <- day_mean(o, ill_start + ill_days)
+  data.frame(arm = a[[1]], mean_cortisol = d$CORT, min_cortisol = min(
+    o$CORT[o$time > (ill_start + ill_days - 1) * 24]),
+    mean_free_cortisol = d$FCORT_nM, ACTH_pgmL = d$ACTH_pgmL, A4_ngdL = d$A4_ngdL)
+}))
+print(ill_tab, digits = 3, row.names = FALSE)
+add_target("Stress dosing raises free-cortisol exposure above the usual dose",
+           "Speiser 2018 (PMID 30272171) stress dosing guidance",
+           "x2.5 or more free cortisol",
+           sprintf("%.1f x free (%.1f x total; CBG saturates)",
+                   ill_tab$mean_free_cortisol[2] / ill_tab$mean_free_cortisol[1],
+                   ill_tab$mean_cortisol[2] / ill_tab$mean_cortisol[1]), "",
+           ill_tab$mean_free_cortisol[2] / ill_tab$mean_free_cortisol[1] >= 2.5)
+add_target("Omitted doses during illness leave the patient cortisol-deficient",
+           "Adrenal crisis mechanism", "< 140 nmol/L mean",
+           sprintf("%.0f", ill_tab$mean_cortisol[3]), "nmol/L",
+           ill_tab$mean_cortisol[3] < 140)
+
+## ---------------------------------------------------------------------------
+## SCENARIO 10  Childhood growth: poor versus good biochemical control
+## ---------------------------------------------------------------------------
+message("[10] Six years of childhood growth under poor and good control")
+growth_arms <- list(
+  list(name = "Undertreated (8 mg/m2/day)", dose = 8),
+  list(name = "Guideline dose (12 mg/m2/day)", dose = 12),
+  list(name = "Overtreated (22 mg/m2/day)", dose = 22))
+gr_tab <- bind_rows(lapply(growth_arms, function(a) {
+  e <- hc_regimen(a$dose, bsa = 1.0, days = 6 * 365) + fc_regimen(80, days = 6 * 365)
+  o <- run_cah(list(f21 = CAH_PHENOTYPE[["SV"]], WT = 25, BSA = 1.0, T_GONAD = 2),
+               e, days = 6 * 365, delta = 6)
+  d <- day_mean(o, 6 * 365)
+  data.frame(arm = a$name, A4_ngdL = d$A4_ngdL, height_SDS = d$HTSDS,
+             bone_age_advance_yr = d$BAADV, BMD_z = d$BMDZ)
+}))
+print(gr_tab, digits = 3, row.names = FALSE)
+add_target("Undertreatment advances bone age",
+           "Bonfig W et al. JCEM 2009 (PMID 19622620)", "> 1 year over 6 years",
+           sprintf("%.1f", gr_tab$bone_age_advance_yr[1]), "yr",
+           gr_tab$bone_age_advance_yr[1] > 1)
+add_target("Overtreatment reduces height SDS",
+           "Muthusamy K et al. JCEM 2010 (PMID 20823467)", "height SDS falls",
+           sprintf("%.2f", gr_tab$height_SDS[3]), "SDS",
+           gr_tab$height_SDS[3] < gr_tab$height_SDS[2])
+add_target("Overtreatment lowers BMD z-score",
+           "Rangaswamaiah S et al. Front Endocrinol 2020 (PMID 32903805)", "BMD z falls",
+           sprintf("%.2f", gr_tab$BMD_z[3]), "z",
+           gr_tab$BMD_z[3] < gr_tab$BMD_z[2])
+add_target("Bone-age advance is greatest with the lowest dose",
+           "Dose-response requirement", "monotone",
+           paste(round(gr_tab$bone_age_advance_yr, 2), collapse = " > "), "",
+           all(diff(gr_tab$bone_age_advance_yr) < 0))
+
+## ---------------------------------------------------------------------------
+## SCENARIO 11  Virtual population: the CAHtalyst Adult 24-week titration
+## ---------------------------------------------------------------------------
+message("[11] Virtual population (n = 120): 24-week glucocorticoid reduction")
+set.seed(20261216)
+NVP <- 120
+vp <- data.frame(
+  ID   = seq_len(NVP),
+  f21  = pmin(0.05, exp(rnorm(NVP, log(0.008), 0.55))),
+  JS   = TRIAL_ADRENAL * exp(rnorm(NVP, 0, 0.22)),
+  LY4  = 0.90 * exp(rnorm(NVP, 0, 0.30)),
+  CRCL = 10.5 * exp(rnorm(NVP, 0, 0.30)),
+  WT   = pmax(45, rnorm(NVP, 75, 14)))
+vp$BSA  <- round(0.0235 * (vp$WT ^ 0.51456) * (168 ^ 0.42246), 2)
+vp$dose0 <- pmax(8, rnorm(NVP, 17.6, 4.5))      # mg/m2/day hydrocortisone equivalents
+ULN_A4 <- 150            # ng/dL, upper limit of normal
+# The CAHtalyst protocols reduced the glucocorticoid dose towards a physiologic
+# target and did not go below it, so the titration has the same floor.
+PHYS_TARGET <- 11.0      # mg/m2/day hydrocortisone equivalents
+
+titrate <- function(i, drug = c("crinecerfont", "placebo")) {
+  drug <- match.arg(drug)
+  P <- list(f21 = vp$f21[i], J_STAR_MAX = vp$JS[i], a_lyase4 = vp$LY4[i],
+            CRI_CL = vp$CRCL[i], WT = vp$WT[i], BSA = vp$BSA[i])
+  dose <- vp$dose0[i]
+  burn <- hc_regimen(dose, bsa = vp$BSA[i], days = 200) + fc_regimen(100, days = 200)
+  o <- run_cah(P, burn, days = 200, delta = 2)
+  st <- unlist(o[nrow(o), names(init(cah_mod))])
+  a4_base <- predose(o, 199)$A4_ngdL
+  thr <- max(1.2 * a4_base, ULN_A4)
+  m <- do.call(param, c(list(cah_mod), P))
+  blocks <- 6                                   # 4-week blocks to week 24
+  for (b in seq_len(blocks)) {
+    trial_dose <- if (b == 1) dose else max(PHYS_TARGET, dose * 0.80)
+    if (b > 1 && trial_dose >= dose) break      # already at the protocol floor
+    e <- hc_regimen(trial_dose, bsa = vp$BSA[i], days = 28) + fc_regimen(100, days = 28)
+    if (drug == "crinecerfont")
+      e <- e + ev(amt = 100, cmt = "CRIG", time = 8, ii = 12, addl = 55)
+    oo <- as.data.frame(mrgsim(init(m, as.list(st)), events = e,
+                               end = 28 * 24, delta = 2, maxsteps = 1e6))
+    a4 <- predose(oo, 27)$A4_ngdL
+    if (b == 1 || a4 <= thr) {
+      dose <- trial_dose
+      st <- unlist(oo[nrow(oo), names(init(cah_mod))])
+      controlled <- a4 <= thr
+    } else break                                # reduction failed: keep last dose
+  }
+  data.frame(ID = i, arm = drug, dose0 = vp$dose0[i], dose24 = dose,
+             pct_change = 100 * (dose - vp$dose0[i]) / vp$dose0[i],
+             a4_base = a4_base, a4_final = a4, controlled = controlled,
+             physiologic = dose <= 11 & controlled)
 }
+vp_res <- bind_rows(lapply(seq_len(NVP), titrate, drug = "crinecerfont"),
+                    lapply(seq_len(NVP), titrate, drug = "placebo"))
+vp_sum <- vp_res %>% group_by(arm) %>%
+  summarise(n = n(), mean_dose_change_pct = mean(pct_change),
+            physiologic_pct = 100 * mean(physiologic),
+            a4_control_pct = 100 * mean(controlled), .groups = "drop")
+print(as.data.frame(vp_sum), digits = 3, row.names = FALSE)
+cri_s <- vp_sum[vp_sum$arm == "crinecerfont", ]; pbo_s <- vp_sum[vp_sum$arm == "placebo", ]
+add_target("CAHtalyst Adult: week-24 glucocorticoid dose change, crinecerfont",
+           "Auchus 2024 (PMID 38828955)", "-27.3%",
+           sprintf("%+.1f%%", cri_s$mean_dose_change_pct), "%",
+           near(cri_s$mean_dose_change_pct, -27.3, abs_tol = 8))
+add_target("CAHtalyst Adult: week-24 glucocorticoid dose change, placebo",
+           "Auchus 2024 (PMID 38828955)", "-10.3%",
+           sprintf("%+.1f%%", pbo_s$mean_dose_change_pct), "%",
+           near(pbo_s$mean_dose_change_pct, -10.3, abs_tol = 8))
+add_target("CAHtalyst Adult: physiologic dose with androgen control, crinecerfont",
+           "Auchus 2024 (PMID 38828955)", "63%",
+           sprintf("%.0f%%", cri_s$physiologic_pct), "%",
+           near(cri_s$physiologic_pct, 63, abs_tol = 15))
+add_target("CAHtalyst Adult: physiologic dose with androgen control, placebo",
+           "Auchus 2024 (PMID 38828955)", "18%",
+           sprintf("%.0f%%", pbo_s$physiologic_pct), "%",
+           near(pbo_s$physiologic_pct, 18, abs_tol = 15))
 
-make_Crine_doses <- function(dose_mg = 100,   # mg BID
-                              n_doses = 2,
-                              duration_days = 365) {
-  dose_each <- dose_mg / n_doses
-  dose_times <- c(8, 20)
-  ev_list <- lapply(0:(duration_days-1), function(d) {
-    lapply(dose_times, function(t) {
-      ev(amt = dose_each, time = d*24 + t, cmt = "CRINE_GUT")
-    })
-  })
-  do.call(c, unlist(ev_list, recursive = FALSE))
+## ---------------------------------------------------------------------------
+## Falsification checks
+## ---------------------------------------------------------------------------
+message("[12] Falsification checks")
+f_norm_treat <- run_cah(list(f21 = 1.0), base_ev, days = 230)
+fn <- day_mean(f_norm_treat, 229)
+add_target("Falsifier: a normal adrenal on hydrocortisone is suppressed, not stimulated",
+           "physiological requirement", "24 h mean ACTH below normal",
+           sprintf("%.0f vs %.0f pg/mL", fn$ACTH_pgmL, mean(d0$ACTH_pgmL)), "",
+           fn$ACTH_pgmL < mean(d0$ACTH_pgmL))
+f_nodrug <- run_cah(list(f21 = CAH_PHENOTYPE[["SW"]]),
+                    ev(amt = 0, cmt = "CRIG", time = 0), days = 250)
+add_target("Falsifier: untreated CAH does not resolve on its own",
+           "v1 failure mode", "17-OHP stays high",
+           sprintf("%.0f ng/dL at day 250", day_mean(f_nodrug, 250)$OHP17_ngdL), "",
+           day_mean(f_nodrug, 250)$OHP17_ngdL > 3000)
+f_nostate <- run_cah(list(f21 = CAH_PHENOTYPE[["SW"]]), base_ev, days = 400)
+neg <- sapply(c("ACTH","CORT","OHP17","A4","TESTO","ALDO","PRA","DHEAS","KT11"),
+              function(v) min(f_nostate[[v]]))
+add_target("Falsifier: no state goes negative over 400 days",
+           "mass-balance requirement", ">= 0",
+           sprintf("min = %.3f (%s)", min(neg), names(neg)[which.min(neg)]), "",
+           min(neg) >= 0)
+f_hi <- run_cah(ad_par, base_ev + ev(amt = 1000, cmt = "CRIG", time = 200 * 24 + 8,
+                                     ii = 12, addl = 55), days = 230)
+add_target("Falsifier: CRF1 blockade cannot abolish adrenal androgens",
+           "ACTH secretion has a CRH-independent component",
+           "A4 stays above zero",
+           sprintf("%.0f ng/dL at 500 mg BID", predose(f_hi, 229)$A4_ngdL), "",
+           predose(f_hi, 229)$A4_ngdL > 20)
+
+## ---------------------------------------------------------------------------
+## Calibration table
+## ---------------------------------------------------------------------------
+cal <- bind_rows(CAL)
+cal$pass <- ifelse(cal$pass, "PASS", "MISS")
+cat("\n\n================ CALIBRATION TABLE ================\n")
+print(as.data.frame(cal[, c("target", "observed", "model", "unit", "pass")]),
+      right = FALSE, row.names = FALSE)
+cat(sprintf("\n%d of %d checks pass (%.0f%%)\n",
+            sum(cal$pass == "PASS"), nrow(cal),
+            100 * mean(cal$pass == "PASS")))
+if (any(cal$pass == "MISS")) {
+  cat("\nRecorded misses:\n")
+  print(as.data.frame(cal[cal$pass == "MISS", c("target", "observed", "model")]),
+        right = FALSE, row.names = FALSE)
 }
+if (!is.null(getOption("cah.write_calibration")))
+  write.csv(cal, getOption("cah.write_calibration"), row.names = FALSE)
 
-# =============================================================================
-# SCENARIO 1: Untreated CAH (SW-type) – Disease Trajectory
-# =============================================================================
-cat("\n=== Scenario 1: Untreated SW-CAH (1 year) ===\n")
-out_untreated <- mod %>%
-  param(CYP21A2_res = 0.005) %>%  # Salt-wasting null mutation
-  mrgsim(end = 8760, delta = 4) %>%
-  as.data.frame() %>%
-  hrs_to_days()
-
-cat("Untreated: Steady-state 17-OHP:",
-    round(tail(out_untreated$serum_17OHP_nmol, 1), 1), "nmol/L\n")
-cat("Untreated: ACTH:",
-    round(tail(out_untreated$serum_ACTH_pgmL, 1), 1), "pg/mL\n")
-cat("Untreated: Androstenedione:",
-    round(tail(out_untreated$serum_A4_nmol, 1), 1), "nmol/L\n")
-
-# =============================================================================
-# SCENARIO 2: Standard Hydrocortisone TID (15 mg/m²/day) + Fludrocortisone
-# =============================================================================
-cat("\n=== Scenario 2: Standard HC TID (20 mg/day) + FC 100 mcg/day ===\n")
-hc_ev <- do.call(c, make_HC_doses(dose_total_mg = 20, n_doses = 3,
-                                   duration_days = 365))
-fc_ev <- do.call(c, make_FC_doses(dose_ug = 100, duration_days = 365))
-combined_ev <- c(hc_ev, fc_ev)
-
-out_HC <- mod %>%
-  param(CYP21A2_res = 0.005) %>%
-  mrgsim(events = combined_ev, end = 8760, delta = 4) %>%
-  as.data.frame() %>%
-  hrs_to_days()
-
-cat("HC+FC at 12 months: 17-OHP:",
-    round(mean(tail(out_HC$serum_17OHP_nmol, 500)), 1), "nmol/L\n")
-cat("HC+FC at 12 months: ACTH:",
-    round(mean(tail(out_HC$serum_ACTH_pgmL, 500)), 1), "pg/mL\n")
-cat("HC+FC at 12 months: A4:",
-    round(mean(tail(out_HC$serum_A4_nmol, 500)), 1), "nmol/L\n")
-
-# =============================================================================
-# SCENARIO 3: Prednisolone (5 mg/day BID) + Fludrocortisone (adolescent/adult)
-# =============================================================================
-cat("\n=== Scenario 3: Prednisolone BID (5 mg/day) + FC ===\n")
-pred_ev <- do.call(c, make_PRED_doses(dose_mg = 5, n_doses = 2,
-                                      duration_days = 365))
-fc_ev2 <- do.call(c, make_FC_doses(dose_ug = 100, duration_days = 365))
-out_PRED <- mod %>%
-  param(CYP21A2_res = 0.005) %>%
-  mrgsim(events = c(pred_ev, fc_ev2), end = 8760, delta = 4) %>%
-  as.data.frame() %>%
-  hrs_to_days()
-
-cat("PRED at 12 months: 17-OHP:",
-    round(mean(tail(out_PRED$serum_17OHP_nmol, 500)), 1), "nmol/L\n")
-cat("PRED at 12 months: ACTH:",
-    round(mean(tail(out_PRED$serum_ACTH_pgmL, 500)), 1), "pg/mL\n")
-
-# =============================================================================
-# SCENARIO 4: Dexamethasone QD bedtime (0.25 mg) – Adult non-classical
-# =============================================================================
-cat("\n=== Scenario 4: Dexamethasone QD bedtime (0.25 mg) – NC-CAH adult ===\n")
-dex_ev <- do.call(c, make_DEX_doses(dose_mg = 0.25, duration_days = 365))
-out_DEX <- mod %>%
-  param(CYP21A2_res = 0.20) %>%  # Non-classical: 20% residual
-  mrgsim(events = dex_ev, end = 8760, delta = 4) %>%
-  as.data.frame() %>%
-  hrs_to_days()
-
-cat("DEX (NC-CAH) at 12 months: 17-OHP:",
-    round(mean(tail(out_DEX$serum_17OHP_nmol, 500)), 1), "nmol/L\n")
-cat("DEX (NC-CAH) at 12 months: ACTH:",
-    round(mean(tail(out_DEX$serum_ACTH_pgmL, 500)), 1), "pg/mL\n")
-
-# =============================================================================
-# SCENARIO 5: Tildacerfont (100 mg QD) + Reduced HC + FC
-# (Based on Phase 3 CAH2301 trial design)
-# =============================================================================
-cat("\n=== Scenario 5: Tildacerfont 100 mg QD + HC (15 mg/day) + FC ===\n")
-tild_ev <- do.call(c, make_Tild_doses(dose_mg = 100, n_doses = 1,
-                                       duration_days = 365))
-hc_ev_reduced <- do.call(c, make_HC_doses(dose_total_mg = 15, n_doses = 3,
-                                           duration_days = 365))
-fc_ev3 <- do.call(c, make_FC_doses(dose_ug = 100, duration_days = 365))
-out_TILD <- mod %>%
-  param(CYP21A2_res = 0.005) %>%
-  mrgsim(events = c(tild_ev, hc_ev_reduced, fc_ev3),
-         end = 8760, delta = 4) %>%
-  as.data.frame() %>%
-  hrs_to_days()
-
-cat("Tildacerfont at 12 months: 17-OHP:",
-    round(mean(tail(out_TILD$serum_17OHP_nmol, 500)), 1), "nmol/L\n")
-cat("Tildacerfont at 12 months: ACTH:",
-    round(mean(tail(out_TILD$serum_ACTH_pgmL, 500)), 1), "pg/mL\n")
-cat("Tildacerfont CRF1 block:",
-    round(mean(tail(out_TILD$CRF1_block_pct, 500)), 1), "%\n")
-
-# =============================================================================
-# SCENARIO 6: Crinecerfont (200 mg/day BID) + HC + FC
-# (Based on CARES Phase 3 trial, Merke et al. NEJM 2024)
-# =============================================================================
-cat("\n=== Scenario 6: Crinecerfont 100 mg BID + HC (15 mg/day) + FC ===\n")
-crine_ev <- do.call(c, make_Crine_doses(dose_mg = 200, n_doses = 2,
-                                         duration_days = 365))
-hc_ev_r2 <- do.call(c, make_HC_doses(dose_total_mg = 15, n_doses = 3,
-                                      duration_days = 365))
-fc_ev4 <- do.call(c, make_FC_doses(dose_ug = 100, duration_days = 365))
-out_CRINE <- mod %>%
-  param(CYP21A2_res = 0.005) %>%
-  mrgsim(events = c(crine_ev, hc_ev_r2, fc_ev4),
-         end = 8760, delta = 4) %>%
-  as.data.frame() %>%
-  hrs_to_days()
-
-cat("Crinecerfont at 12 months: 17-OHP:",
-    round(mean(tail(out_CRINE$serum_17OHP_nmol, 500)), 1), "nmol/L\n")
-cat("Crinecerfont at 12 months: ACTH:",
-    round(mean(tail(out_CRINE$serum_ACTH_pgmL, 500)), 1), "pg/mL\n")
-cat("Crinecerfont CRF1 block:",
-    round(mean(tail(out_CRINE$CRF1_block_pct, 500)), 1), "%\n")
-
-# =============================================================================
-# VISUALIZATION
-# =============================================================================
-
-# Combine all scenarios
-all_scenarios <- bind_rows(
-  mutate(out_untreated, Scenario = "Untreated"),
-  mutate(out_HC,        Scenario = "HC+FC (Standard)"),
-  mutate(out_PRED,      Scenario = "Prednisolone+FC"),
-  mutate(out_DEX,       Scenario = "DEX QD (NC-CAH)"),
-  mutate(out_TILD,      Scenario = "Tildacerfont+HC+FC"),
-  mutate(out_CRINE,     Scenario = "Crinecerfont+HC+FC")
-)
-
-colors6 <- c(
-  "Untreated"             = "#CB181D",
-  "HC+FC (Standard)"      = "#2171B5",
-  "Prednisolone+FC"       = "#238B45",
-  "DEX QD (NC-CAH)"       = "#6A51A3",
-  "Tildacerfont+HC+FC"    = "#FE9929",
-  "Crinecerfont+HC+FC"    = "#41AB5D"
-)
-
-# -- Panel A: 17-OHP over time
-p_17OHP <- ggplot(all_scenarios %>% filter(time_days <= 365),
-                  aes(x = time_days, y = serum_17OHP_nmol,
-                      color = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = 36, linetype = "dashed", color = "gray50", linewidth = 0.8) +
-  annotate("text", x = 5, y = 38, label = "Target < 36 nmol/L",
-           size = 3, hjust = 0, color = "gray40") +
-  scale_color_manual(values = colors6) +
-  scale_y_log10(labels = scales::comma) +
-  labs(title = "Serum 17-OHP (nmol/L) – Key CAH Biomarker",
-       x = "Time (days)", y = "17-OHP (nmol/L, log scale)",
-       color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "bottom", legend.text = element_text(size = 8))
-
-# -- Panel B: ACTH
-p_ACTH <- ggplot(all_scenarios %>% filter(time_days <= 365),
-                 aes(x = time_days, y = serum_ACTH_pgmL, color = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = 100, linetype = "dashed", color = "gray50") +
-  annotate("text", x = 5, y = 108, label = "Target < 100 pg/mL",
-           size = 3, hjust = 0, color = "gray40") +
-  scale_color_manual(values = colors6) +
-  scale_y_log10() +
-  labs(title = "ACTH (pg/mL)",
-       x = "Time (days)", y = "ACTH (pg/mL, log scale)",
-       color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# -- Panel C: Androstenedione
-p_A4 <- ggplot(all_scenarios %>% filter(time_days <= 365),
-               aes(x = time_days, y = serum_A4_nmol, color = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = 7, linetype = "dashed", color = "gray50") +
-  annotate("text", x = 5, y = 7.5, label = "Target < 7 nmol/L",
-           size = 3, hjust = 0, color = "gray40") +
-  scale_color_manual(values = colors6) +
-  labs(title = "Androstenedione (nmol/L)",
-       x = "Time (days)", y = "A4 (nmol/L)",
-       color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# -- Panel D: Cortisol (replacement adequacy)
-p_CORT <- ggplot(all_scenarios %>% filter(time_days <= 365),
-                 aes(x = time_days, y = serum_cortisol_nmol, color = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = c(138, 690), linetype = "dashed", color = "gray50") +
-  annotate("text", x = 5, y = 720, label = "Normal range 138-690 nmol/L",
-           size = 3, hjust = 0, color = "gray40") +
-  scale_color_manual(values = colors6) +
-  labs(title = "Cortisol (nmol/L) – Replacement Adequacy",
-       x = "Time (days)", y = "Cortisol (nmol/L)",
-       color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# -- Panel E: Height SDS over 1 year
-p_HT <- ggplot(all_scenarios %>% filter(time_days <= 365),
-               aes(x = time_days, y = height_sds_val, color = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = 0, linetype = "dashed", color = "gray50") +
-  scale_color_manual(values = colors6) +
-  labs(title = "Height SDS (z-score)",
-       x = "Time (days)", y = "Height SDS",
-       color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# -- Panel F: BMD
-p_BMD <- ggplot(all_scenarios %>% filter(time_days <= 365),
-                aes(x = time_days, y = BMD_val, color = Scenario)) +
-  geom_line(linewidth = 0.9) +
-  geom_hline(yintercept = 1.0, linetype = "dashed", color = "gray50") +
-  scale_color_manual(values = colors6) +
-  labs(title = "Bone Mineral Density (normalized)",
-       x = "Time (days)", y = "BMD (normalized)",
-       color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# Combine panels
-p_combined <- (p_17OHP | p_ACTH) /
-              (p_A4    | p_CORT) /
-              (p_HT    | p_BMD)
-
-print(p_combined +
-        plot_annotation(
-          title = "CAH QSP Model – Six Treatment Scenarios",
-          subtitle = paste0("SW-CAH (CYP21A2_res = 0.005) vs NC-CAH (CYP21A2_res = 0.20)\n",
-                            "Key biomarker targets shown as dashed reference lines"),
-          theme = theme(plot.title = element_text(size = 14, face = "bold"),
-                        plot.subtitle = element_text(size = 10))
-        ))
-
-# =============================================================================
-# CLINICAL TRIAL VALIDATION TABLE
-# =============================================================================
-cat("\n\n=== Clinical Trial Calibration (12-month outcomes) ===\n")
-cat("──────────────────────────────────────────────────────────────────────\n")
-cat(sprintf("%-30s %-15s %-15s %-15s\n",
-            "Trial/Endpoint", "Observed", "Model", "Difference"))
-cat("──────────────────────────────────────────────────────────────────────\n")
-
-# Trial 1: Standard HC: 17-OHP target rate
-obs_HC_17OHP_pct  <- 53   # % achieving < 36 nmol/L per Bonfig 2009
-model_HC_17OHP    <- mean(tail(out_HC$serum_17OHP_nmol, 500))
-model_HC_17OHP_pct <- ifelse(model_HC_17OHP < 36, 100, 50)  # simplified
-cat(sprintf("%-30s %-15s %-15s\n",
-            "HC: 17-OHP <36 nmol/L (%)",
-            paste0(obs_HC_17OHP_pct, "%"),
-            paste0(round(model_HC_17OHP), " nmol/L")))
-
-# Trial 2: Crinecerfont – CARES NEJM 2024
-obs_CRINE_A4_change <- -44   # % change in A4 from baseline (CARES)
-model_A4_baseline <- 25.0
-model_A4_CRINE <- mean(tail(out_CRINE$serum_A4_nmol, 500))
-model_A4_pct <- round((model_A4_CRINE - model_A4_baseline) / model_A4_baseline * 100, 0)
-cat(sprintf("%-30s %-15s %-15s %-15s\n",
-            "CARES: A4 % change",
-            paste0(obs_CRINE_A4_change, "%"),
-            paste0(model_A4_pct, "%"),
-            paste0(abs(obs_CRINE_A4_change - model_A4_pct), "% diff")))
-
-obs_CRINE_ACTH_change <- -66  # % change in ACTH (CARES trial)
-model_ACTH_baseline <- tail(out_untreated$serum_ACTH_pgmL, 1)
-model_ACTH_CRINE <- mean(tail(out_CRINE$serum_ACTH_pgmL, 500))
-model_ACTH_pct <- round((model_ACTH_CRINE - model_ACTH_baseline) / model_ACTH_baseline * 100, 0)
-cat(sprintf("%-30s %-15s %-15s %-15s\n",
-            "CARES: ACTH % change",
-            paste0(obs_CRINE_ACTH_change, "%"),
-            paste0(model_ACTH_pct, "%"),
-            paste0(abs(obs_CRINE_ACTH_change - model_ACTH_pct), "% diff")))
-
-# Trial 3: Tildacerfont – CAH2301 (Phase 3)
-obs_TILD_17OHP_change <- -58  # % reduction in 17-OHP (Sarafoglou NEJM 2023)
-model_17OHP_baseline <- tail(out_untreated$serum_17OHP_nmol, 1)
-model_17OHP_TILD <- mean(tail(out_TILD$serum_17OHP_nmol, 500))
-model_17OHP_pct <- round((model_17OHP_TILD - model_17OHP_baseline) / model_17OHP_baseline * 100, 0)
-cat(sprintf("%-30s %-15s %-15s %-15s\n",
-            "CAH2301: 17-OHP % change",
-            paste0(obs_TILD_17OHP_change, "%"),
-            paste0(model_17OHP_pct, "%"),
-            paste0(abs(obs_TILD_17OHP_change - model_17OHP_pct), "% diff")))
-
-cat("──────────────────────────────────────────────────────────────────────\n\n")
-cat("Note: CARES = Crinecerfont Adults with CAH for Enzyme Steroid Suppression\n")
-cat("      CAH2301 = Phase 3 trial of Tildacerfont (Sarafoglou et al., NEJM 2023)\n")
+}  # end of scenario block

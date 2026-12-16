@@ -1,656 +1,377 @@
+/* =========================================================================
+   Congenital adrenal hyperplasia (21-hydroxylase deficiency) - QSP map v2
+   Redrawn 2026-12-16 so that the map matches the rebuilt mrgsolve model
+   (cah_mrgsolve_model.R, 39 ODE states).  Every plasma pool, every
+   intracellular branch point and every drug in the ODE system appears here.
+
+   Edge semantics
+     solid black arrow   mass flux / conversion
+     solid blue arrow    stimulation or signal
+     dashed red tee      inhibition / blockade
+     dotted grey arrow   measurement or model readout
+   ========================================================================= */
 digraph CAH_QSP {
-    graph [
-        rankdir=TB
-        splines=ortho
-        nodesep=0.35
-        ranksep=0.55
-        fontname="Helvetica"
-        fontsize=12
-        bgcolor="#F8F9FA"
-        label="Congenital Adrenal Hyperplasia (21-Hydroxylase Deficiency)\nComprehensive QSP Mechanistic Map"
-        labelloc=t
-        labeljust=c
-        pad=0.5
-    ]
-    node [shape=box style="rounded,filled" fontname="Helvetica" fontsize=9 margin="0.12,0.06"]
-    edge [fontname="Helvetica" fontsize=8 arrowsize=0.7]
+  rankdir = TB;
+  compound = true;
+  newrank = true;
+  splines = spline;
+  nodesep = 0.28;
+  ranksep = 0.42;
+  fontname = "Helvetica";
+  node [fontname="Helvetica", fontsize=10, style="filled,rounded", shape=box,
+        color="#555555", penwidth=1.1];
+  edge [fontname="Helvetica", fontsize=8, color="#333333", arrowsize=0.7];
 
-    // =========================================================
-    // CLUSTER 1: Hypothalamus / CRH System
-    // =========================================================
-    subgraph cluster_hypothalamus {
-        label="Hypothalamus"
-        style=filled
-        color="#C5D8F0"
-        fillcolor="#EBF3FB"
-        fontsize=11
-        fontcolor="#1A3A5C"
+  graph [label="Congenital adrenal hyperplasia (21-hydroxylase deficiency) - QSP mechanistic map\nmatched to the 39-state mrgsolve model, version 2 (2026-12-16)",
+         labelloc=t, fontsize=20, fontname="Helvetica-Bold"];
 
-        CRH [label="CRH\n(Corticotropin-Releasing\nHormone)" fillcolor="#6BAED6" fontcolor=white]
-        CRH_receptor [label="CRF1 Receptor\n(CRH-R1)" fillcolor="#9ECAE1" shape=ellipse]
-        AVP [label="AVP/ADH\n(Arginine Vasopressin)" fillcolor="#9ECAE1"]
-        CRH_synthesis [label="CRH Synthesis\n(PVN Neurons)" fillcolor="#DEEBF7"]
-        CRH_pulsatile [label="Pulsatile CRH\nRelease" fillcolor="#DEEBF7"]
-        CRH_clearance [label="CRH Clearance\n(t½ ~6 min)" fillcolor="#DEEBF7"]
-        NPY [label="NPY\n(Neuropeptide Y)" fillcolor="#DEEBF7"]
-        GC_hypothal_feedback [label="Glucocorticoid\nFeedback (PVN)" fillcolor="#FFF3CD" shape=diamond]
-        serotonin_CRH [label="Serotonin\nStimulation" fillcolor="#DEEBF7"]
-        stress_input [label="Stress / Circadian\nInput" shape=parallelogram fillcolor="#FFF3CD"]
-    }
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_gene {
+    label="1. CYP21A2 genotype and residual enzyme activity";
+    style="filled,rounded"; fillcolor="#F3E8FF"; color="#7E3FF2"; fontsize=13;
+    g_del   [label="CYP21A2 deletion / large\nconversion (null allele)", fillcolor="#E9D5FF"];
+    g_i2g   [label="IVS2-13A/C>G splice variant", fillcolor="#E9D5FF"];
+    g_q318  [label="Q318X, R356W nonsense", fillcolor="#E9D5FF"];
+    g_i172  [label="I172N missense", fillcolor="#E9D5FF"];
+    g_v281  [label="V281L, P30L, P453S\nmild missense", fillcolor="#E9D5FF"];
+    g_f21   [label="f21 = residual CYP21A2\nactivity (model parameter)", shape=hexagon, fillcolor="#C4B5FD"];
+    g_sw    [label="Salt-wasting phenotype\nf21 < 0.5%", fillcolor="#DDD6FE"];
+    g_sv    [label="Simple-virilizing phenotype\nf21 1-3%", fillcolor="#DDD6FE"];
+    g_nc    [label="Non-classical phenotype\nf21 10-50%", fillcolor="#DDD6FE"];
+    g_del -> g_f21; g_i2g -> g_f21; g_q318 -> g_f21; g_i172 -> g_f21; g_v281 -> g_f21;
+    g_f21 -> g_sw; g_f21 -> g_sv; g_f21 -> g_nc;
+  }
 
-    // =========================================================
-    // CLUSTER 2: Anterior Pituitary
-    // =========================================================
-    subgraph cluster_pituitary {
-        label="Anterior Pituitary"
-        style=filled
-        color="#B3D9A4"
-        fillcolor="#EEF7EB"
-        fontsize=11
-        fontcolor="#1A4A1A"
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_hpa {
+    label="2. Hypothalamus and corticotroph (ODE: ACTH)";
+    style="filled,rounded"; fillcolor="#E6F0FA"; color="#2171B5"; fontsize=13;
+    h_clock [label="Suprachiasmatic clock\ncircadian drive exp(k(cos-1))", shape=ellipse, fillcolor="#C6DBEF"];
+    h_stress[label="Illness / surgery / fever\nSTRESS input", shape=ellipse, fillcolor="#C6DBEF"];
+    h_crh   [label="CRH neurons\n(paraventricular nucleus)", fillcolor="#C6DBEF"];
+    h_avp   [label="Arginine vasopressin\n(co-secretagogue)", fillcolor="#C6DBEF"];
+    h_crf1  [label="CRF1 receptor\non corticotroph", shape=hexagon, fillcolor="#9ECAE1"];
+    h_camp  [label="Gs / cAMP / PKA", fillcolor="#C6DBEF"];
+    h_pomc  [label="POMC transcription", fillcolor="#C6DBEF"];
+    h_basal [label="CRH-independent basal\nsecretion (f_basal)", fillcolor="#C6DBEF"];
+    h_acth  [label="Plasma ACTH\n(ODE state, pmol/L)", shape=box3d, fillcolor="#6BAED6"];
+    h_acthd [label="ACTH elimination\nt1/2 ~12 min", fillcolor="#C6DBEF"];
+    h_avg   [label="Slow ACTH average\n(ODE state, tau 7 d)", shape=box3d, fillcolor="#6BAED6"];
+    h_clock -> h_crh [color="#2171B5"]; h_stress -> h_crh [color="#2171B5"];
+    h_crh -> h_crf1 [color="#2171B5"]; h_avp -> h_camp [color="#2171B5"];
+    h_crf1 -> h_camp [color="#2171B5"]; h_camp -> h_pomc [color="#2171B5"];
+    h_pomc -> h_acth; h_basal -> h_acth [color="#2171B5"];
+    h_acth -> h_acthd; h_acth -> h_avg [color="#2171B5"];
+  }
 
-        POMC [label="POMC\n(Pro-opiomelanocortin)" fillcolor="#74C476" fontcolor=white]
-        ACTH [label="ACTH\n(Adrenocorticotropin)" fillcolor="#41AB5D" fontcolor=white]
-        beta_endorphin [label="β-Endorphin" fillcolor="#A1D99B"]
-        alpha_MSH [label="α-MSH\n(Melanocyte-Stim H)" fillcolor="#A1D99B"]
-        ACTH_synthesis [label="ACTH Synthesis\n(Corticotrophs)" fillcolor="#E5F5E0"]
-        ACTH_secretion [label="ACTH Secretion\n(Pulsatile)" fillcolor="#E5F5E0"]
-        ACTH_plasma [label="ACTH Plasma\n(pg/mL)" fillcolor="#C7E9C0"]
-        GC_pit_feedback [label="Glucocorticoid\nFeedback (Pit)" fillcolor="#FFF3CD" shape=diamond]
-        ACTH_receptor_MC2R [label="MC2R\n(ACTH Receptor)" shape=ellipse fillcolor="#A1D99B"]
-        pit_melanocortin [label="Melanocortin\nSignaling" fillcolor="#E5F5E0"]
-    }
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_fb {
+    label="3. Glucocorticoid feedback (ODE: GCE effect site)";
+    style="filled,rounded"; fillcolor="#FDE9E9"; color="#CB181D"; fontsize=13;
+    f_cbg   [label="Corticosteroid-binding\nglobulin (saturable)", fillcolor="#FCBBA1"];
+    f_alb   [label="Albumin binding\n(linear)", fillcolor="#FCBBA1"];
+    f_free  [label="Free cortisol\n(quadratic binding solution)", shape=hexagon, fillcolor="#FC9272"];
+    f_gceq  [label="Total GC activity in free-\ncortisol equivalents (GCEQ)", shape=hexagon, fillcolor="#FC9272"];
+    f_gr    [label="Glucocorticoid receptor\n(corticotroph)", fillcolor="#FCBBA1"];
+    f_gce   [label="Genomic feedback effect site\n(ODE state, keo 0.18 /h)", shape=box3d, fillcolor="#FB6A4A"];
+    f_imax  [label="Maximal suppression I_max\nIC50 2.5 nmol/L, n 1.7", fillcolor="#FCBBA1"];
+    f_cbg -> f_free; f_alb -> f_free; f_free -> f_gceq; f_gceq -> f_gr [color="#2171B5"];
+    f_gr -> f_gce [color="#2171B5"]; f_imax -> f_gce;
+  }
+  f_gce -> h_pomc [color="#CB181D", style=dashed, arrowhead=tee, label="negative feedback"];
+  f_gce -> h_crh [color="#CB181D", style=dashed, arrowhead=tee];
 
-    // =========================================================
-    // CLUSTER 3: Adrenal Cortex - Zones
-    // =========================================================
-    subgraph cluster_adrenal_zones {
-        label="Adrenal Cortex – Zones"
-        style=filled
-        color="#E6B3D6"
-        fillcolor="#F9EEF5"
-        fontsize=11
-        fontcolor="#4A1A4A"
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_troph {
+    label="4. Adrenal trophic state (ODE: adrenal capacity)";
+    style="filled,rounded"; fillcolor="#FFF4E0"; color="#D94801"; fontsize=13;
+    t_mc2r  [label="MC2R / MRAP\non adrenocortical cell", shape=hexagon, fillcolor="#FDD0A2"];
+    t_prolif[label="Cortical cell proliferation\nand hypertrophy", fillcolor="#FDD0A2"];
+    t_adr   [label="Adrenal steroidogenic capacity\n(ODE state, tau 21 d)", shape=box3d, fillcolor="#FD8D3C"];
+    t_hyper [label="Adrenal hyperplasia\n(enlarged gland, myelolipoma)", fillcolor="#FDD0A2"];
+    t_rest  [label="Testicular / ovarian\nadrenal rest tumours", fillcolor="#FDD0A2"];
+    t_mc2r -> t_prolif [color="#2171B5"]; t_prolif -> t_adr [color="#2171B5"];
+    t_adr -> t_hyper; t_adr -> t_rest;
+  }
+  h_acth -> t_mc2r [color="#2171B5"];
+  h_avg  -> t_prolif [color="#2171B5", label="trophic signal"];
 
-        zona_glomerulosa [label="Zona Glomerulosa\n(Mineralocorticoids)" fillcolor="#DA9EC8"]
-        zona_fasciculata [label="Zona Fasciculata\n(Glucocorticoids)" fillcolor="#DA9EC8"]
-        zona_reticularis [label="Zona Reticularis\n(Androgens / DHEA)" fillcolor="#DA9EC8"]
-        adrenal_volume [label="Adrenal Volume\n(cm³) [hyperplastic]" fillcolor="#F0D0E8" shape=cylinder]
-        adrenal_hyperplasia [label="ACTH-Driven\nAdrenal Hyperplasia" fillcolor="#E8B4D8"]
-        StAR [label="StAR Protein\n(Steroidogenic Acute\nRegulatory Protein)" fillcolor="#F0D0E8"]
-        cholesterol_transport [label="Cholesterol\nTransport (IMM)" fillcolor="#F0D0E8"]
-        SF1 [label="SF-1\n(Steroidogenic\nFactor 1)" fillcolor="#F0D0E8"]
-        adrenal_blood_flow [label="Adrenal Blood\nFlow (ACTH↑)" fillcolor="#F0D0E8"]
-    }
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_zf {
+    label="5. Zona fasciculata: intracellular flux partition (quasi-steady state in $ODE)";
+    style="filled,rounded"; fillcolor="#E8F6EC"; color="#238B45"; fontsize=13;
+    z_chol  [label="Cholesterol (LDL / de novo)", fillcolor="#C7E9C0"];
+    z_star  [label="StAR-mediated transport\nto inner mitochondrial membrane", fillcolor="#C7E9C0"];
+    z_scc   [label="CYP11A1 side-chain cleavage\nJ_star = f(ACTH^2, capacity)", shape=hexagon, fillcolor="#A1D99B"];
+    z_preg  [label="Pregnenolone\n(intracellular node)", fillcolor="#C7E9C0"];
+    z_17a   [label="CYP17A1 17a-hydroxylase", shape=hexagon, fillcolor="#A1D99B"];
+    z_3b    [label="HSD3B2", shape=hexagon, fillcolor="#A1D99B"];
+    z_p17   [label="17OH-pregnenolone\n(intracellular node)", fillcolor="#C7E9C0"];
+    z_prog  [label="Progesterone\n(intracellular node)", fillcolor="#C7E9C0"];
+    z_ohp   [label="17OH-progesterone\n(intracellular node)", fillcolor="#C7E9C0"];
+    z_21    [label="CYP21A2 21-hydroxylase\nscaled by f21", shape=hexagon, fillcolor="#74C476"];
+    z_lya5  [label="CYP17A1 17,20-lyase\n(delta-5, efficient)", shape=hexagon, fillcolor="#A1D99B"];
+    z_lya4  [label="CYP17A1 17,20-lyase\n(delta-4, inefficient)", shape=hexagon, fillcolor="#A1D99B"];
+    z_s11d  [label="11-deoxycortisol\n(intracellular node)", fillcolor="#C7E9C0"];
+    z_doc   [label="11-deoxycorticosterone\n(intracellular node)", fillcolor="#C7E9C0"];
+    z_11b1  [label="CYP11B1 11b-hydroxylase", shape=hexagon, fillcolor="#A1D99B"];
+    z_cort  [label="Cortisol secretion", fillcolor="#A1D99B"];
+    z_b     [label="Corticosterone secretion", fillcolor="#C7E9C0"];
+    z_leak  [label="Secretion (leak) of each\nintermediate into plasma", shape=parallelogram, fillcolor="#C7E9C0"];
+    z_bd    [label="Backdoor pathway\n(SRD5A1 / AKR1C2 / CYP17A1)", fillcolor="#C7E9C0"];
+    z_chol -> z_star -> z_scc -> z_preg;
+    z_preg -> z_17a -> z_p17;
+    z_preg -> z_3b  -> z_prog;
+    z_p17  -> z_3b;
+    z_prog -> z_17a;
+    z_17a  -> z_ohp; z_3b -> z_ohp;
+    z_ohp  -> z_21 -> z_s11d;
+    z_prog -> z_21; z_21 -> z_doc;
+    z_s11d -> z_11b1 -> z_cort;
+    z_doc  -> z_11b1; z_11b1 -> z_b;
+    z_p17  -> z_lya5; z_ohp -> z_lya4;
+    z_ohp  -> z_bd [style=dotted];
+    z_preg -> z_leak [style=dotted]; z_p17 -> z_leak [style=dotted];
+    z_prog -> z_leak [style=dotted]; z_ohp -> z_leak [style=dotted];
+    z_doc  -> z_leak [style=dotted]; z_s11d -> z_leak [style=dotted];
+  }
+  z_scc -> t_adr [style=invis];
+  t_adr -> z_scc [color="#2171B5", label="capacity"];
+  h_acth -> z_star [color="#2171B5", label="StAR induction"];
+  g_f21 -> z_21 [color="#7E3FF2", label="residual activity"];
+  g_del -> z_21 [color="#CB181D", style=dashed, arrowhead=tee, label="enzyme block"];
 
-    // =========================================================
-    // CLUSTER 4: Steroidogenesis Pathway (Core)
-    // =========================================================
-    subgraph cluster_steroidogenesis {
-        label="Steroidogenesis Pathway (CYP21A2 Deficiency Block)"
-        style=filled
-        color="#FDAE6B"
-        fillcolor="#FFF5EB"
-        fontsize=11
-        fontcolor="#8C4A00"
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_zr {
+    label="6. Zona reticularis and the androgen branch";
+    style="filled,rounded"; fillcolor="#FFF0F6"; color="#AE017E"; fontsize=13;
+    r_dhea  [label="DHEA (intracellular node)", fillcolor="#FCC5C0"];
+    r_sult  [label="SULT2A1 sulfation", shape=hexagon, fillcolor="#FA9FB5"];
+    r_a4i   [label="Androstenedione\n(intracellular node)", fillcolor="#FCC5C0"];
+    r_11b1a [label="CYP11B1 on androstenedione", shape=hexagon, fillcolor="#FA9FB5"];
+    r_oha4  [label="11b-OH-androstenedione\nsecretion", fillcolor="#FCC5C0"];
+    r_hsd2  [label="HSD11B2 (peripheral)", shape=hexagon, fillcolor="#FA9FB5"];
+    r_11ka4 [label="11-ketoandrostenedione", fillcolor="#FCC5C0"];
+    r_akr   [label="AKR1C3 / HSD17B5", shape=hexagon, fillcolor="#FA9FB5"];
+    r_shunt [label="Shunt of accumulated 17-OHP\ninto the androgen branch", shape=parallelogram, fillcolor="#F768A1"];
+    r_dhea -> r_sult; r_dhea -> r_a4i; r_a4i -> r_11b1a -> r_oha4;
+    r_oha4 -> r_hsd2 -> r_11ka4 -> r_akr;
+    r_shunt -> r_a4i;
+  }
+  z_lya5 -> r_dhea; z_lya4 -> r_shunt;
 
-        cholesterol [label="Cholesterol\n(Substrate)" fillcolor="#FDD0A2"]
-        pregnenolone [label="Pregnenolone" fillcolor="#FDD0A2"]
-        P17alpha_preg [label="17α-Pregnenolone\n(17-OH Pregnenolone)" fillcolor="#FDAE6B"]
-        DHEA_steroid [label="DHEA\n(Dehydroepi-\nandrosterone)" fillcolor="#FD8D3C"]
-        DHEAS [label="DHEA-S" fillcolor="#FD8D3C"]
-        progesterone [label="Progesterone" fillcolor="#FDAE6B"]
-        OHP17 [label="17-OHP\n(17α-Hydroxy-\nprogesterone)\n[KEY BIOMARKER]" fillcolor="#E6550D" fontcolor=white shape=octagon]
-        DOC [label="DOC\n(11-deoxy-\ncorticosterone)" fillcolor="#FDAE6B"]
-        S_compound [label="Compound S\n(11-deoxycortisol)" fillcolor="#FDAE6B"]
-        cortisol [label="CORTISOL\n(Hydrocortisone)\n[DEFICIENT in CAH]" fillcolor="#D95F0E" fontcolor=white shape=octagon]
-        corticosterone [label="Corticosterone\n(B)" fillcolor="#FDD0A2"]
-        aldosterone [label="ALDOSTERONE\n[DEFICIENT in SW-CAH]" fillcolor="#E6550D" fontcolor=white]
-        androstenedione [label="Androstenedione\n(A4)\n[ELEVATED in CAH]" fillcolor="#FD8D3C" shape=octagon]
-        testosterone_prod [label="Testosterone (T)\n[ELEVATED in CAH]" fillcolor="#E6550D" fontcolor=white shape=octagon]
-        estradiol_prod [label="Estradiol (E2)\n(Peripheral Conversion)" fillcolor="#FDD0A2"]
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_plasma {
+    label="7. Plasma steroid pools (ODE states) and their clearance";
+    style="filled,rounded"; fillcolor="#F2F2F7"; color="#555555"; fontsize=13;
+    p_preg  [label="Pregnenolone", shape=box3d, fillcolor="#D9D9D9"];
+    p_p17   [label="17OH-pregnenolone", shape=box3d, fillcolor="#D9D9D9"];
+    p_prog  [label="Progesterone", shape=box3d, fillcolor="#D9D9D9"];
+    p_ohp   [label="17OH-progesterone\nKEY BIOMARKER", shape=box3d, fillcolor="#FDB863"];
+    p_doc   [label="11-deoxycorticosterone", shape=box3d, fillcolor="#D9D9D9"];
+    p_s     [label="11-deoxycortisol", shape=box3d, fillcolor="#D9D9D9"];
+    p_b     [label="Corticosterone", shape=box3d, fillcolor="#D9D9D9"];
+    p_cort  [label="Cortisol, central\n(2-compartment)", shape=box3d, fillcolor="#FDB863"];
+    p_cortp [label="Cortisol, peripheral", shape=box3d, fillcolor="#D9D9D9"];
+    p_dhea  [label="DHEA", shape=box3d, fillcolor="#D9D9D9"];
+    p_dheas [label="DHEA sulfate\n(t1/2 ~14 h)", shape=box3d, fillcolor="#D9D9D9"];
+    p_a4    [label="Androstenedione\nTRIAL ENDPOINT", shape=box3d, fillcolor="#FDB863"];
+    p_t     [label="Testosterone", shape=box3d, fillcolor="#D9D9D9"];
+    p_oha4  [label="11b-OH-androstenedione", shape=box3d, fillcolor="#D9D9D9"];
+    p_11kt  [label="11-ketotestosterone\n(dominant androgen in 21OHD)", shape=box3d, fillcolor="#FDB863"];
+    p_aldo  [label="Aldosterone", shape=box3d, fillcolor="#D9D9D9"];
+    p_hep   [label="Hepatic A-ring reduction,\n11b-HSD1/2 interconversion", fillcolor="#D9D9D9"];
+    p_kid   [label="Renal and hepatic clearance\n(allometric, WT^0.75)", fillcolor="#D9D9D9"];
+    p_cort -> p_cortp [dir=both];
+    p_dhea -> p_dheas; p_dhea -> p_a4 [label="peripheral 3b-HSD"];
+    p_a4 -> p_t [label="AKR1C3"]; p_oha4 -> p_11kt;
+    p_cort -> p_hep; p_ohp -> p_kid; p_a4 -> p_kid; p_t -> p_kid; p_aldo -> p_kid;
+    p_dheas -> p_kid; p_11kt -> p_kid; p_b -> p_kid; p_doc -> p_kid; p_s -> p_kid;
+    p_preg -> p_kid; p_p17 -> p_kid; p_prog -> p_kid;
+  }
+  z_leak -> p_preg; z_leak -> p_p17; z_leak -> p_prog; z_leak -> p_ohp;
+  z_leak -> p_doc; z_leak -> p_s;
+  z_cort -> p_cort; z_b -> p_b;
+  r_dhea -> p_dhea; r_a4i -> p_a4; r_oha4 -> p_oha4; r_akr -> p_11kt;
+  p_cort -> f_cbg;
 
-        // Enzymes as edge labels - Key enzymes
-        CYP11A1_node [label="CYP11A1\n(Cholesterol Side-chain\nCleavage)" shape=ellipse fillcolor="#FEE6CE"]
-        HSD3B2_node [label="HSD3B2\n(3β-HSD)" shape=ellipse fillcolor="#FEE6CE"]
-        CYP17A1_node [label="CYP17A1\n(17α-Hydroxylase/\n17,20-Lyase)" shape=ellipse fillcolor="#FEE6CE"]
-        CYP21A2_BLOCK [label="⊗ CYP21A2\n(21-Hydroxylase)\n[DEFICIENT / MUTATED]" shape=doubleoctagon fillcolor="#CB181D" fontcolor=white fontsize=10]
-        CYP11B1_node [label="CYP11B1\n(11β-Hydroxylase)" shape=ellipse fillcolor="#FEE6CE"]
-        CYP11B2_node [label="CYP11B2\n(Aldosterone\nSynthase)" shape=ellipse fillcolor="#FEE6CE"]
-        CYP19A1_node [label="CYP19A1\n(Aromatase)" shape=ellipse fillcolor="#FEE6CE"]
-        HSD17B_node [label="HSD17B\n(17β-HSD)" shape=ellipse fillcolor="#FEE6CE"]
-        SULT2A1_node [label="SULT2A1\n(DHEA Sulfotransferase)" shape=ellipse fillcolor="#FEE6CE"]
-        adrenodoxin [label="Adrenodoxin\n(Electron Transfer)" fillcolor="#FEE6CE"]
-    }
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_mc {
+    label="8. Zona glomerulosa and the mineralocorticoid axis (ODE: aldosterone, renin, Na/volume)";
+    style="filled,rounded"; fillcolor="#E6F7F7"; color="#00807E"; fontsize=13;
+    m_21g   [label="CYP21A2 in zona glomerulosa\n(same f21 deficiency)", shape=hexagon, fillcolor="#99D8D6"];
+    m_11b2  [label="CYP11B2 aldosterone synthase", shape=hexagon, fillcolor="#99D8D6"];
+    m_aldo  [label="Aldosterone secretion", fillcolor="#99D8D6"];
+    m_mr    [label="Mineralocorticoid receptor\n(distal nephron)", shape=hexagon, fillcolor="#66C2C0"];
+    m_enac  [label="ENaC / Na-K-ATPase\nsodium reabsorption", fillcolor="#99D8D6"];
+    m_na    [label="Sodium and volume balance\n(ODE state)", shape=box3d, fillcolor="#41B6C4"];
+    m_jg    [label="Juxtaglomerular cells", fillcolor="#99D8D6"];
+    m_pra   [label="Plasma renin activity\n(ODE state)", shape=box3d, fillcolor="#41B6C4"];
+    m_ang   [label="Angiotensin II", fillcolor="#99D8D6"];
+    m_k     [label="Hyperkalaemia", fillcolor="#99D8D6"];
+    m_crisis[label="Salt-wasting crisis\n(hyponatraemia, shock)", fillcolor="#FC9272"];
+    m_21g -> m_11b2 -> m_aldo; m_aldo -> m_mr [color="#2171B5"];
+    m_mr -> m_enac -> m_na [color="#2171B5"];
+    m_na -> m_jg [color="#CB181D", style=dashed, arrowhead=tee, label="volume repletion"];
+    m_jg -> m_pra; m_pra -> m_ang; m_ang -> m_aldo [color="#2171B5"];
+    m_na -> m_crisis; m_na -> m_k;
+  }
+  g_f21 -> m_21g [color="#7E3FF2"];
+  m_aldo -> p_aldo; p_aldo -> m_mr [color="#2171B5"];
+  p_doc -> m_mr [color="#2171B5", label="weak MC activity"];
+  p_cort -> m_mr [color="#2171B5", label="weak MC activity"];
 
-    // =========================================================
-    // CLUSTER 5: Androgen Effects / Virilization
-    // =========================================================
-    subgraph cluster_androgen_effects {
-        label="Androgen Excess Effects / Virilization"
-        style=filled
-        color="#FC8D59"
-        fillcolor="#FEF0E6"
-        fontsize=11
-        fontcolor="#7F2900"
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_target {
+    label="9. Androgen target tissues, growth and bone (ODE: height SDS, bone age, BMD)";
+    style="filled,rounded"; fillcolor="#F6F0FF"; color="#6A51A3"; fontsize=13;
+    x_ar    [label="Androgen receptor\n(T, DHT, 11-ketotestosterone)", shape=hexagon, fillcolor="#DADAEB"];
+    x_viril [label="Virilization\n(genital, hirsutism, acne)", fillcolor="#DADAEB"];
+    x_pp    [label="Peripheral precocious puberty\nand central activation", fillcolor="#DADAEB"];
+    x_arom  [label="Aromatase (CYP19A1)\nandrogen to oestrogen", shape=hexagon, fillcolor="#DADAEB"];
+    x_plate [label="Growth plate\nchondrocyte maturation", fillcolor="#DADAEB"];
+    x_ba    [label="Bone-age advance\n(ODE state, years)", shape=box3d, fillcolor="#9E9AC8"];
+    x_gv    [label="Height velocity", fillcolor="#DADAEB"];
+    x_ht    [label="Height SDS\n(ODE state)", shape=box3d, fillcolor="#9E9AC8"];
+    x_final [label="Reduced adult height", fillcolor="#DADAEB"];
+    x_osteo [label="Osteoblast suppression,\nosteoclast activation", fillcolor="#DADAEB"];
+    x_bmd   [label="Lumbar BMD z-score\n(ODE state)", shape=box3d, fillcolor="#9E9AC8"];
+    x_hpg   [label="HPG axis suppression\n(oligomenorrhoea, subfertility)", fillcolor="#DADAEB"];
+    x_metab [label="Weight gain, insulin resistance,\nhypertension", fillcolor="#DADAEB"];
+    x_ar -> x_viril; x_ar -> x_pp; x_ar -> x_arom -> x_plate;
+    x_plate -> x_ba; x_plate -> x_gv -> x_ht; x_ba -> x_final; x_ht -> x_final;
+    x_osteo -> x_bmd; x_ar -> x_hpg;
+  }
+  p_t -> x_ar [color="#2171B5"]; p_11kt -> x_ar [color="#2171B5"]; p_a4 -> x_ar [color="#2171B5"];
+  f_gce -> x_gv [color="#CB181D", style=dashed, arrowhead=tee, label="GC growth suppression"];
+  f_gce -> x_osteo [color="#2171B5"]; f_gce -> x_metab [color="#2171B5"];
 
-        AR_receptor [label="Androgen Receptor\n(AR)" shape=ellipse fillcolor="#FDBB84"]
-        external_genitalia [label="External Genitalia\nVirilization (Females)" fillcolor="#FDBB84"]
-        clitoromegaly [label="Clitoromegaly /\nLabial Fusion" fillcolor="#FEE0C6"]
-        premature_adrenarche [label="Premature\nAdrenarche" fillcolor="#FDBB84"]
-        premature_pubarche [label="Premature\nPubarche" fillcolor="#FEE0C6"]
-        acne_androgen [label="Acne /\nSeborrhea" fillcolor="#FEE0C6"]
-        hirsutism [label="Hirsutism\n(Adult Females)" fillcolor="#FEE0C6"]
-        menstrual_irregul [label="Menstrual\nIrregularity / Anovulation" fillcolor="#FEE0C6"]
-        fertility_female [label="Reduced Female\nFertility" fillcolor="#FDBB84"]
-        TART [label="TART\n(Testicular Adrenal Rest\nTumors)" fillcolor="#FDBB84"]
-        male_fertility [label="Male Infertility\n(TART / Azoospermia)" fillcolor="#FEE0C6"]
-        DHT_peripheral [label="DHT\n(5α-Dihydrotestosterone)\n[Peripheral]" fillcolor="#FDBB84"]
-        SRD5A_node [label="SRD5A\n(5α-Reductase)" shape=ellipse fillcolor="#FEE0C6"]
-    }
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_gc {
+    label="10. Glucocorticoid replacement: PK and PD (ODE: HC gut, prednisolone, dexamethasone)";
+    style="filled,rounded"; fillcolor="#EAF3FB"; color="#08519C"; fontsize=13;
+    d_hc    [label="Hydrocortisone tablet\n(mg/m2/day, TID)", shape=note, fillcolor="#C6DBEF"];
+    d_hcgut [label="Gut compartment\n(ODE state, F 0.94, ka 1.2 /h)", shape=box3d, fillcolor="#9ECAE1"];
+    d_hcid  [label="Hydrocortisone IS cortisol:\ndosed into the cortisol pool", shape=parallelogram, fillcolor="#C6DBEF"];
+    d_pred  [label="Prednisolone (BID)", shape=note, fillcolor="#C6DBEF"];
+    d_predc [label="Plasma prednisolone\n(ODE state)", shape=box3d, fillcolor="#9ECAE1"];
+    d_dex   [label="Dexamethasone (nocte)", shape=note, fillcolor="#C6DBEF"];
+    d_dexc  [label="Plasma dexamethasone\n(ODE state)", shape=box3d, fillcolor="#9ECAE1"];
+    d_pot   [label="Receptor potency and\nunbound fraction weighting", fillcolor="#C6DBEF"];
+    d_mr    [label="Modified-release hydrocortisone\n(Chronocort, Plenadren)", shape=note, fillcolor="#C6DBEF"];
+    d_cum   [label="Cumulative hydrocortisone-\nequivalent exposure (ODE state)", shape=box3d, fillcolor="#9ECAE1"];
+    d_stress[label="Stress dosing (x2-x3)\nand parenteral rescue", shape=note, fillcolor="#C6DBEF"];
+    d_hc -> d_hcgut -> d_hcid; d_pred -> d_predc -> d_pot; d_dex -> d_dexc -> d_pot;
+    d_mr -> d_hcgut [style=dotted]; d_stress -> d_hcgut;
+    d_hcgut -> d_cum [style=dotted]; d_predc -> d_cum [style=dotted]; d_dexc -> d_cum [style=dotted];
+  }
+  d_hcid -> p_cort; d_pot -> f_gceq;
+  d_cum -> x_osteo [color="#2171B5"];
 
-    // =========================================================
-    // CLUSTER 6: Growth / Bone Effects
-    // =========================================================
-    subgraph cluster_growth_bone {
-        label="Growth / Bone Development Effects"
-        style=filled
-        color="#74C476"
-        fillcolor="#EFF7EF"
-        fontsize=11
-        fontcolor="#1A4A1A"
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_fc {
+    label="11. Mineralocorticoid replacement (ODE: fludrocortisone)";
+    style="filled,rounded"; fillcolor="#E8F8EF"; color="#006D2C"; fontsize=13;
+    k_fc    [label="Fludrocortisone\n50-200 microgram/day", shape=note, fillcolor="#C7E9C0"];
+    k_fcg   [label="Gut compartment\n(ODE state)", shape=box3d, fillcolor="#A1D99B"];
+    k_fcc   [label="Plasma fludrocortisone\n(ODE state)", shape=box3d, fillcolor="#A1D99B"];
+    k_salt  [label="Sodium chloride supplement\n(infants)", shape=note, fillcolor="#C7E9C0"];
+    k_mon   [label="Monitoring: plasma renin activity,\nsodium, potassium, blood pressure", shape=parallelogram, fillcolor="#C7E9C0"];
+    k_fc -> k_fcg -> k_fcc; k_salt -> k_mon;
+  }
+  k_fcc -> m_mr [color="#2171B5", label="potent MC agonist"];
+  k_fcc -> f_gceq [color="#2171B5", label="weak GC activity"];
+  m_pra -> k_mon [style=dotted];
 
-        bone_age [label="Bone Age\nAdvancement" fillcolor="#A1D99B" shape=cylinder]
-        height_velocity [label="Height Velocity\n(cm/year)" fillcolor="#A1D99B" shape=cylinder]
-        height_SDS [label="Height SDS\n(Standard Deviation\nScore)" fillcolor="#74C476" fontcolor=white shape=cylinder]
-        final_adult_height [label="Final Adult Height\n(cm) [Reduced]" fillcolor="#41AB5D" fontcolor=white]
-        GH_axis [label="GH / IGF-1 Axis" fillcolor="#C7E9C0"]
-        IGF1 [label="IGF-1\n(Insulin-like\nGrowth Factor 1)" fillcolor="#C7E9C0"]
-        epiphyseal_fusion [label="Premature Epiphyseal\nFusion" fillcolor="#C7E9C0"]
-        BMD [label="Bone Mineral\nDensity (BMD)\n[Reduced with GC]" fillcolor="#A1D99B" shape=cylinder]
-        osteoblast_act [label="Osteoblast\nActivity\n[Suppressed by GC]" fillcolor="#C7E9C0"]
-        osteoclast_act [label="Osteoclast\nActivity\n[Increased by GC]" fillcolor="#C7E9C0"]
-        vertebral_fx [label="Vertebral Fracture\nRisk" fillcolor="#C7E9C0"]
-        growth_plate [label="Growth Plate\nSensitivity" fillcolor="#C7E9C0"]
-        androgen_growth [label="Early Androgen\nAccelerated Growth" fillcolor="#C7E9C0"]
-    }
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_crf {
+    label="12. CRF1 receptor antagonists (ODE: crinecerfont, tildacerfont)";
+    style="filled,rounded"; fillcolor="#FFF7E6"; color="#B45309"; fontsize=13;
+    c_cri   [label="Crinecerfont\n50-100 mg twice daily", shape=note, fillcolor="#FEE6CE"];
+    c_crig  [label="Gut compartment\n(ODE state)", shape=box3d, fillcolor="#FDD0A2"];
+    c_cric  [label="Plasma crinecerfont\n(2-compartment ODE)", shape=box3d, fillcolor="#FDAE6B"];
+    c_til   [label="Tildacerfont\n200-400 mg once daily", shape=note, fillcolor="#FEE6CE"];
+    c_tilg  [label="Gut compartment\n(ODE state)", shape=box3d, fillcolor="#FDD0A2"];
+    c_tilc  [label="Plasma tildacerfont\n(ODE state)", shape=box3d, fillcolor="#FDAE6B"];
+    c_occ   [label="Fractional CRF1 blockade\n(Emax, Hill)", shape=hexagon, fillcolor="#FD8D3C"];
+    c_spare [label="Glucocorticoid-sparing:\nlower dose at equal androgen control", shape=parallelogram, fillcolor="#FEE6CE"];
+    c_cri -> c_crig -> c_cric -> c_occ;
+    c_til -> c_tilg -> c_tilc -> c_occ;
+    c_occ -> c_spare;
+  }
+  c_occ -> h_crf1 [color="#CB181D", style=dashed, arrowhead=tee, label="receptor blockade"];
+  c_spare -> d_hc [color="#CB181D", style=dashed, arrowhead=tee, label="dose reduction"];
 
-    // =========================================================
-    // CLUSTER 7: Salt-Wasting / Mineralocorticoid Pathway
-    // =========================================================
-    subgraph cluster_saltwater {
-        label="Salt-Wasting / Mineralocorticoid Axis"
-        style=filled
-        color="#6BAED6"
-        fillcolor="#EBF5FB"
-        fontsize=11
-        fontcolor="#1A3A5C"
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_read {
+    label="13. Clinical readouts and treatment targets";
+    style="filled,rounded"; fillcolor="#F7F7F7"; color="#252525"; fontsize=13;
+    o_ohp   [label="17-OHP 400-1200 ng/dL\n(partial suppression, not normal)", shape=parallelogram, fillcolor="#D9D9D9"];
+    o_a4    [label="Androstenedione within\nthe reference range", shape=parallelogram, fillcolor="#D9D9D9"];
+    o_acth  [label="ACTH (not a target on its own)", shape=parallelogram, fillcolor="#D9D9D9"];
+    o_11kt  [label="11-ketotestosterone\n(emerging control marker)", shape=parallelogram, fillcolor="#D9D9D9"];
+    o_pra   [label="PRA in the upper half\nof the reference range", shape=parallelogram, fillcolor="#D9D9D9"];
+    o_dose  [label="Physiologic glucocorticoid dose\n<= 11 mg/m2/day", shape=parallelogram, fillcolor="#D9D9D9"];
+    o_growth[label="Height velocity and bone age\nin children", shape=parallelogram, fillcolor="#D9D9D9"];
+    o_bmd   [label="Bone mineral density in adults", shape=parallelogram, fillcolor="#D9D9D9"];
+    o_crisis[label="Avoidance of adrenal crisis", shape=parallelogram, fillcolor="#D9D9D9"];
+  }
+  p_ohp -> o_ohp [style=dotted, color="#777777"];
+  p_a4  -> o_a4  [style=dotted, color="#777777"];
+  h_acth -> o_acth [style=dotted, color="#777777"];
+  p_11kt -> o_11kt [style=dotted, color="#777777"];
+  m_pra -> o_pra [style=dotted, color="#777777"];
+  d_cum -> o_dose [style=dotted, color="#777777"];
+  x_ba -> o_growth [style=dotted, color="#777777"];
+  x_ht -> o_growth [style=dotted, color="#777777"];
+  x_bmd -> o_bmd [style=dotted, color="#777777"];
+  m_crisis -> o_crisis [style=dotted, color="#777777"];
 
-        renin [label="Plasma Renin Activity\n(PRA) [Elevated in SW]" fillcolor="#9ECAE1" shape=cylinder]
-        angiotensinogen [label="Angiotensinogen\n(AGT)" fillcolor="#DEEBF7"]
-        angiotensin1 [label="Angiotensin I" fillcolor="#C6DBEF"]
-        angiotensin2 [label="Angiotensin II\n(AT-II)" fillcolor="#9ECAE1"]
-        ACE_node [label="ACE\n(Angiotensin-\nConverting Enzyme)" shape=ellipse fillcolor="#DEEBF7"]
-        MR_receptor [label="Mineralocorticoid\nReceptor (MR)" shape=ellipse fillcolor="#9ECAE1"]
-        sodium_renal [label="Na⁺ Reabsorption\n(Renal Tubule)" fillcolor="#DEEBF7"]
-        potassium_excretion [label="K⁺ Excretion\n(Renal Tubule)" fillcolor="#DEEBF7"]
-        serum_Na [label="Serum Na⁺\n[Low in SW: <130 mEq/L]" fillcolor="#6BAED6" fontcolor=white shape=cylinder]
-        serum_K [label="Serum K⁺\n[High in SW: >6 mEq/L]" fillcolor="#6BAED6" fontcolor=white shape=cylinder]
-        adrenal_crisis [label="Adrenal Crisis\n[Life-threatening in SW]" fillcolor="#CB181D" fontcolor=white shape=diamond]
-        DOC_effect [label="DOC Excess\n(Hypertension in\nSW-variant)" fillcolor="#DEEBF7"]
-        blood_pressure [label="Blood Pressure\n[Hypertension risk]" fillcolor="#C6DBEF" shape=cylinder]
-        dehydration [label="Dehydration /\nCirculatory Collapse" fillcolor="#DEEBF7"]
-    }
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_newborn {
+    label="14. Presentation, screening and emergency care";
+    style="filled,rounded"; fillcolor="#FDECF2"; color="#99004D"; fontsize=13;
+    n_screen[label="Newborn screening:\nheel-prick 17-OHP", fillcolor="#FBD1DE"];
+    n_amb   [label="Ambiguous genitalia in 46,XX", fillcolor="#FBD1DE"];
+    n_crisis[label="Neonatal salt-wasting crisis\n(days 7-14)", fillcolor="#FBD1DE"];
+    n_hydro [label="Intravenous saline, glucose\nand hydrocortisone", fillcolor="#FBD1DE"];
+    n_card  [label="Steroid emergency card\nand sick-day rules", fillcolor="#FBD1DE"];
+    n_fert  [label="Fertility and pregnancy care", fillcolor="#FBD1DE"];
+    n_screen -> n_crisis [style=dotted]; n_amb -> n_screen [style=dotted];
+    n_crisis -> n_hydro; n_hydro -> n_card; n_card -> n_fert [style=invis];
+  }
+  p_ohp -> n_screen [style=dotted, color="#777777"];
+  m_crisis -> n_crisis;
+  x_viril -> n_amb;
+  x_hpg -> n_fert;
+  n_hydro -> d_stress [color="#2171B5"];
 
-    // =========================================================
-    // CLUSTER 8: Drug PK - Standard Therapies
-    // =========================================================
-    subgraph cluster_drug_pk_standard {
-        label="Standard Drug PK (Glucocorticoids / Fludrocortisone)"
-        style=filled
-        color="#9E9AC8"
-        fillcolor="#F2F0FB"
-        fontsize=11
-        fontcolor="#3F007D"
+  /* ---------------------------------------------------------------- */
+  subgraph cluster_model {
+    label="15. Model implementation notes";
+    style="filled,rounded"; fillcolor="#EFEFEF"; color="#525252"; fontsize=13;
+    v_states[label="39 ODE states, time unit hours", shape=note, fillcolor="#D9D9D9"];
+    v_ref   [label="Reference state = healthy adrenal;\nCAH is the single perturbation f21", shape=note, fillcolor="#D9D9D9"];
+    v_allo  [label="Allometry: clearance WT^0.75,\nvolume WT, adrenal flux BSA", shape=note, fillcolor="#D9D9D9"];
+    v_cal   [label="49 of 51 calibration checks pass\n(CAHtalyst adult and paediatric,\ntildacerfont phase 2)", shape=note, fillcolor="#D9D9D9"];
+    v_vp    [label="Virtual population of 120 adults\nreproduces the 24-week dose reduction", shape=note, fillcolor="#D9D9D9"];
+    v_states -> v_ref -> v_allo -> v_cal -> v_vp [style=invis];
+  }
 
-        // Hydrocortisone
-        HC_dose [label="Hydrocortisone\nDose (mg/m²/day)" shape=parallelogram fillcolor="#BCBDDC"]
-        HC_gut [label="HC_GUT\n(GI Absorption)" fillcolor="#DADAEB"]
-        HC_cent [label="HC_CENT\n(Central PK)" fillcolor="#BCBDDC"]
-        HC_peri [label="HC_PERI\n(Peripheral PK)" fillcolor="#DADAEB"]
-        HC_Cmax [label="HC Cmax\n(Peak Cortisol\nEquivalent)" fillcolor="#9E9AC8" fontcolor=white shape=cylinder]
-        HC_trough [label="HC Trough\n(min cortisol)" fillcolor="#9E9AC8" fontcolor=white shape=cylinder]
-        HC_bioav [label="HC Bioavailability\nF = 0.95, ka=2.5/h" fillcolor="#DADAEB"]
-        HC_CL [label="HC Clearance\nCL = 17 L/h (adult)" fillcolor="#DADAEB"]
-        HC_circadian [label="Circadian\nHC Dosing\n(AM > PM schedule)" fillcolor="#BCBDDC"]
-
-        // Prednisolone
-        PRED_dose [label="Prednisolone\nDose (mg/day)" shape=parallelogram fillcolor="#BCBDDC"]
-        PRED_cent [label="PRED_CENT\n(Central PK)" fillcolor="#DADAEB"]
-
-        // Dexamethasone
-        DEX_dose [label="Dexamethasone\nDose (μg/day)" shape=parallelogram fillcolor="#BCBDDC"]
-        DEX_cent [label="DEX_CENT\n(Central PK)" fillcolor="#DADAEB"]
-
-        // Fludrocortisone
-        FC_dose [label="Fludrocortisone\nDose (μg/day)" shape=parallelogram fillcolor="#BCBDDC"]
-        FC_cent [label="FC_CENT\n(Central PK)" fillcolor="#DADAEB"]
-        FC_MR_effect [label="FC → MR\nActivation" fillcolor="#BCBDDC"]
-
-        GC_potency [label="Relative GC\nPotency:\nHC=1, PRED=4, DEX=25" fillcolor="#DADAEB"]
-    }
-
-    // =========================================================
-    // CLUSTER 9: Drug PK - Novel CRF1 Antagonists
-    // =========================================================
-    subgraph cluster_drug_pk_novel {
-        label="Novel Therapies – CRF1 Antagonists / Emerging"
-        style=filled
-        color="#FE9929"
-        fillcolor="#FFF7EC"
-        fontsize=11
-        fontcolor="#7F2700"
-
-        // Tildacerfont
-        TILD_dose [label="Tildacerfont Dose\n(mg QD/BID)" shape=parallelogram fillcolor="#FEC44F"]
-        TILD_gut [label="TILD_GUT\n(Absorption)" fillcolor="#FEE391"]
-        TILD_cent [label="TILD_CENT\n(Central Plasma)" fillcolor="#FEC44F"]
-        TILD_t12 [label="Tildacerfont\nt½ = 12-14 h" fillcolor="#FEE391"]
-        TILD_CRF1 [label="TILD–CRF1R\nOccupancy" fillcolor="#FEC44F" shape=ellipse]
-
-        // Crinecerfont
-        CRINE_dose [label="Crinecerfont Dose\n(mg BID)" shape=parallelogram fillcolor="#FEC44F"]
-        CRINE_gut [label="CRINE_GUT\n(Absorption)" fillcolor="#FEE391"]
-        CRINE_cent [label="CRINE_CENT\n(Central Plasma)" fillcolor="#FEC44F"]
-        CRINE_t12 [label="Crinecerfont\nt½ = 8-10 h" fillcolor="#FEE391"]
-        CRINE_CRF1 [label="CRINE–CRF1R\nOccupancy" fillcolor="#FEC44F" shape=ellipse]
-
-        // Abiraterone
-        ABI_dose [label="Abiraterone Acetate\n(mg/day)" shape=parallelogram fillcolor="#FEC44F"]
-        ABI_cent [label="ABI_CENT" fillcolor="#FEE391"]
-        ABI_CYP17 [label="ABI–CYP17A1\nInhibition" fillcolor="#FEC44F" shape=ellipse]
-
-        // mFSH/Gonadotropin support
-        chronotherapy [label="Chronotherapy\n(Modified-release HC)" fillcolor="#FEE391"]
-        modified_hc [label="Plenadren® /\nChronoCort®\n(Dual-release HC)" fillcolor="#FEE391"]
-    }
-
-    // =========================================================
-    // CLUSTER 10: Glucocorticoid PD Effects
-    // =========================================================
-    subgraph cluster_GC_PD {
-        label="Glucocorticoid PD – Genomic / Non-genomic Effects"
-        style=filled
-        color="#9ECAE1"
-        fillcolor="#EBF5FB"
-        fontsize=11
-        fontcolor="#1A3A5C"
-
-        GR_receptor [label="Glucocorticoid\nReceptor (GR, NR3C1)" shape=ellipse fillcolor="#6BAED6" fontcolor=white]
-        GR_translocation [label="GR Nuclear\nTranslocation" fillcolor="#DEEBF7"]
-        GRE_binding [label="GRE Binding\n(Transactivation)" fillcolor="#DEEBF7"]
-        nGRE_binding [label="nGRE Binding\n(Transrepression)" fillcolor="#DEEBF7"]
-        GC_ACTH_suppress [label="GC → ACTH\nSuppression" fillcolor="#C6DBEF"]
-        GC_CRH_suppress [label="GC → CRH\nSuppression" fillcolor="#C6DBEF"]
-        GILZ [label="GILZ\n(GC-Induced Leucine\nZipper)" fillcolor="#DEEBF7"]
-        GC_metabolic [label="GC Metabolic\nSide-Effects" fillcolor="#DEEBF7"]
-        GC_insulin_resist [label="Insulin Resistance\n(GC-induced)" fillcolor="#FFF3CD"]
-        GC_BMD_effect [label="BMD Reduction\n(GC-induced)" fillcolor="#FFF3CD"]
-        GC_growth_suppres [label="Growth Suppression\n(GC-induced)" fillcolor="#FFF3CD"]
-        GC_immune_suppres [label="Immune Suppression\n(GC anti-inflammatory)" fillcolor="#DEEBF7"]
-        FKBP51 [label="FKBP51\n(GR Sensitivity\nModulator)" fillcolor="#DEEBF7"]
-    }
-
-    // =========================================================
-    // CLUSTER 11: Clinical Endpoints / Biomarkers
-    // =========================================================
-    subgraph cluster_clinical_endpoints {
-        label="Clinical Endpoints & Biomarkers"
-        style=filled
-        color="#74C476"
-        fillcolor="#F7FCF5"
-        fontsize=11
-        fontcolor="#1A4A1A"
-
-        serum_17OHP [label="Serum 17-OHP\n(nmol/L)\nTarget: <36 nmol/L" fillcolor="#41AB5D" fontcolor=white shape=cylinder]
-        serum_ACTH_ep [label="Serum ACTH\n(pg/mL)\nTarget: <100 pg/mL" fillcolor="#74C476" fontcolor=white shape=cylinder]
-        serum_andros [label="Serum\nAndrostenedione\n(nmol/L)\nTarget: <7 nmol/L" fillcolor="#41AB5D" fontcolor=white shape=cylinder]
-        serum_testost [label="Serum Testosterone\n(nmol/L)\nTarget: Age-appropriate" fillcolor="#74C476" fontcolor=white shape=cylinder]
-        serum_DHEAS_ep [label="Serum DHEA-S\n(μmol/L)" fillcolor="#A1D99B" shape=cylinder]
-        serum_cortisol_ep [label="Serum Cortisol\n(nmol/L)\nTarget: Normal range" fillcolor="#A1D99B" shape=cylinder]
-        urinary_17keto [label="Urinary 17-Keto-\nsteroids (mg/24h)" fillcolor="#C7E9C0" shape=cylinder]
-        urine_pregnanetriol [label="Urine\nPregnantriol" fillcolor="#C7E9C0" shape=cylinder]
-        PRA_endpoint [label="Plasma Renin Activity\n(PRA)\nTarget: Normal range" fillcolor="#A1D99B" shape=cylinder]
-        height_SDS_ep [label="Height SDS" fillcolor="#74C476" fontcolor=white shape=cylinder]
-        bone_age_ep [label="Bone Age\nAdvancement (yr)" fillcolor="#A1D99B" shape=cylinder]
-        weight_BMI [label="Weight / BMI\n(GC overtreatment\nrisk)" fillcolor="#A1D99B" shape=cylinder]
-        CAH_severity [label="CAH Severity\n(SW > SV > NC)" fillcolor="#41AB5D" fontcolor=white shape=diamond]
-        genotype [label="Genotype\n(CYP21A2 mutation\nclass I–IV)" fillcolor="#C7E9C0"]
-    }
-
-    // =========================================================
-    // CLUSTER 12: Metabolic / Cardiometabolic Complications
-    // =========================================================
-    subgraph cluster_metabolic {
-        label="Metabolic / Cardiometabolic Complications"
-        style=filled
-        color="#FC8D59"
-        fillcolor="#FEF5E7"
-        fontsize=11
-        fontcolor="#7F2900"
-
-        obesity_GC [label="Obesity / Adiposity\n(GC excess)" fillcolor="#FDBB84"]
-        metabolic_syndrome_CAH [label="Metabolic Syndrome\n(Androgen + GC)" fillcolor="#FDBB84"]
-        insulin_resistance_CAH [label="Insulin Resistance\n/ Type 2 DM risk" fillcolor="#FDBB84"]
-        cardiovascular_risk [label="Cardiovascular Risk\n(Androgen/GC/HTN)" fillcolor="#FC8D59" fontcolor=white]
-        hypertension_CAH [label="Hypertension\n(GC/MC excess)" fillcolor="#FDBB84"]
-        dyslipidemia_CAH [label="Dyslipidemia\n(GC-induced)" fillcolor="#FDBB84"]
-        visceral_fat [label="Visceral Fat\nAccumulation" fillcolor="#FEE0C6"]
-        liver_GC [label="GC-induced\nLiver Steatosis" fillcolor="#FEE0C6"]
-        adrenal_androgens_cardio [label="Excess Adrenal\nAndrogens → CVD risk" fillcolor="#FEE0C6"]
-    }
-
-    // =========================================================
-    // CLUSTER 13: Psychosocial / Quality of Life
-    // =========================================================
-    subgraph cluster_psychosocial {
-        label="Psychosocial / Quality of Life Outcomes"
-        style=filled
-        color="#BCBDDC"
-        fillcolor="#F5F4FB"
-        fontsize=11
-        fontcolor="#3F007D"
-
-        QoL [label="Quality of Life\n(SF-36 / EQ-5D)" fillcolor="#9E9AC8" fontcolor=white shape=cylinder]
-        anxiety_depression [label="Anxiety /\nDepression\n(Prevalence ↑ in CAH)" fillcolor="#BCBDDC"]
-        gender_identity [label="Gender Identity\n(Atypical rates\nin 46,XX CAH)" fillcolor="#DADAEB"]
-        surgical_outcomes [label="Genital Surgery\nOutcomes" fillcolor="#DADAEB"]
-        body_image [label="Body Image\nDisturbance" fillcolor="#DADAEB"]
-        sexual_function [label="Sexual Function\nImpairment" fillcolor="#DADAEB"]
-        daily_pill_burden [label="Daily Treatment\nBurden (2-3×/day)" fillcolor="#DADAEB"]
-        adrenal_crisis_fear [label="Fear of\nAdrenal Crisis" fillcolor="#DADAEB"]
-        patient_adherence [label="Treatment\nAdherence\n(Pediatric challenge)" fillcolor="#9E9AC8" fontcolor=white]
-    }
-
-    // =========================================================
-    // CLUSTER 14: Genetic / Molecular Basis
-    // =========================================================
-    subgraph cluster_genetics {
-        label="Genetic Basis (CYP21A2 Locus)"
-        style=filled
-        color="#F768A1"
-        fillcolor="#FFF0F6"
-        fontsize=11
-        fontcolor="#7F0058"
-
-        CYP21A2_gene [label="CYP21A2 Gene\n(6p21.33 / HLA region)" fillcolor="#FA9FB5"]
-        CYP21A1P [label="CYP21A1P\n(Pseudogene 98%\nhomology)" fillcolor="#FCCDE5"]
-        gene_conversion [label="Gene Conversion\n(Major mutation\nmechanism)" fillcolor="#FCCDE5"]
-        mutation_class1 [label="Class 1 (Null)\n→ Salt-Wasting (SW)\n>95% loss of function" fillcolor="#FA9FB5"]
-        mutation_class2 [label="Class 2\n→ Simple Virilizing (SV)\n~1-2% residual activity" fillcolor="#FDD3E8"]
-        mutation_class3 [label="Class 3 (NC)\n→ Non-Classical (NC)\n~20-50% residual" fillcolor="#FCCDE5"]
-        del30kb [label="30 kb Deletion\n(Most common\nnull allele)" fillcolor="#FCCDE5"]
-        I2G_splice [label="I2G Splice Mutation\nQ318X / R356W" fillcolor="#FCCDE5"]
-        V281L [label="V281L\n(Frequent in\nNon-Classical CAH)" fillcolor="#FCCDE5"]
-        P30L [label="P30L\n(Mild phenotype)" fillcolor="#FCCDE5"]
-        HLA_region [label="HLA Region\n(6p21 Linkage)" fillcolor="#FCCDE5"]
-        carrier_state [label="Carrier State\n(1/50-60 in general\npopulation)" fillcolor="#FCCDE5"]
-        newborn_screen [label="Newborn Screening\n(17-OHP dried blood spot)" fillcolor="#FA9FB5"]
-        prenatal_dx [label="Prenatal Diagnosis\n/ DEX prenatal Rx" fillcolor="#FCCDE5"]
-    }
-
-    // ==========================================================
-    // EDGES - HPA Axis
-    // ==========================================================
-    stress_input -> CRH_synthesis [label="stimulates" color="#D62728"]
-    serotonin_CRH -> CRH_synthesis [label="stimulates" color="#D62728"]
-    NPY -> CRH_synthesis [label="modulates" style=dashed]
-    CRH_synthesis -> CRH [label="CRH release"]
-    AVP -> CRH [label="synergizes" style=dashed]
-    CRH -> CRH_pulsatile [label="pulsatile\n(~90 min)"]
-    CRH_pulsatile -> CRH_receptor [label="binds"]
-    CRH_receptor -> POMC [label="induces\ntranscription" color="#D62728"]
-
-    // HPA Pituitary
-    POMC -> ACTH [label="proteolytic\ncleavage"]
-    POMC -> beta_endorphin [label="cleavage"]
-    POMC -> alpha_MSH [label="cleavage"]
-    ACTH -> ACTH_synthesis [label="synthesized"]
-    ACTH_synthesis -> ACTH_secretion [label="pulsatile"]
-    ACTH_secretion -> ACTH_plasma [label="circadian\npeak 0600-0800h"]
-    ACTH_plasma -> ACTH_receptor_MC2R [label="binds"]
-
-    // HPA Feedback
-    GC_hypothal_feedback -> CRH_synthesis [label="⊣ suppresses" color="#2171B5" arrowhead=tee]
-    GC_pit_feedback -> ACTH_synthesis [label="⊣ suppresses" color="#2171B5" arrowhead=tee]
-    cortisol -> GC_hypothal_feedback [label="cortisol\nfeedback" style=dashed]
-    cortisol -> GC_pit_feedback [label="cortisol\nfeedback" style=dashed]
-
-    // HPA → Adrenal
-    ACTH_receptor_MC2R -> StAR [label="PKA signaling\nactivates" color="#D62728"]
-    ACTH_receptor_MC2R -> SF1 [label="induces" style=dashed]
-    ACTH_plasma -> adrenal_blood_flow [label="increases\nperfusion"]
-    ACTH_plasma -> adrenal_hyperplasia [label="chronic ACTH\ndrives hyperplasia" color="#D62728"]
-    adrenal_hyperplasia -> adrenal_volume [label="enlarges"]
-    ACTH_receptor_MC2R -> cholesterol_transport [label="activates\nStAR" color="#D62728"]
-
-    // Steroidogenesis pathway
-    cholesterol_transport -> cholesterol [label="IMM transport\n(rate-limiting)"]
-    cholesterol -> CYP11A1_node [label="substrate"]
-    CYP11A1_node -> pregnenolone [label="produces"]
-    pregnenolone -> HSD3B2_node [label="substrate"]
-    HSD3B2_node -> progesterone [label="produces\n(Fasciculata)"]
-    pregnenolone -> CYP17A1_node [label="17α-OH"]
-    CYP17A1_node -> P17alpha_preg [label="17-OH pregnenolone"]
-    P17alpha_preg -> HSD3B2_node [label="3β-HSD"]
-    HSD3B2_node -> OHP17 [label="17-OHP\n[ACCUMULATES]" color="#E6550D" fontcolor="#E6550D"]
-    P17alpha_preg -> CYP17A1_node [label="17,20-lyase"]
-    CYP17A1_node -> DHEA_steroid [label="DHEA"]
-    DHEA_steroid -> SULT2A1_node [label="sulfation"]
-    SULT2A1_node -> DHEAS [label="DHEA-S"]
-    DHEA_steroid -> HSD3B2_node [label="3β-HSD"]
-    HSD3B2_node -> androstenedione [label="A4 [ELEVATED]" color="#E6550D" fontcolor="#E6550D"]
-    OHP17 -> CYP21A2_BLOCK [label="BLOCKED ⊗" color="#CB181D" fontcolor="#CB181D"]
-    progesterone -> CYP21A2_BLOCK [label="BLOCKED ⊗" color="#CB181D" fontcolor="#CB181D"]
-    CYP21A2_BLOCK -> DOC [label="→ DOC\n[BLOCKED]" style=dashed color="#CB181D"]
-    CYP21A2_BLOCK -> S_compound [label="→ Compound S\n[BLOCKED]" style=dashed color="#CB181D"]
-    DOC -> CYP11B2_node [label="to corticosterone"]
-    CYP11B2_node -> corticosterone [label="→ B"]
-    corticosterone -> CYP11B2_node [label="to aldosterone"]
-    CYP11B2_node -> aldosterone [label="→ Aldosterone\n[DEFICIENT SW]" color="#E6550D"]
-    S_compound -> CYP11B1_node [label="substrate"]
-    CYP11B1_node -> cortisol [label="→ Cortisol\n[DEFICIENT]" color="#E6550D"]
-    androstenedione -> HSD17B_node [label="17β-HSD"]
-    HSD17B_node -> testosterone_prod [label="Testosterone\n[ELEVATED]" color="#E6550D"]
-    testosterone_prod -> CYP19A1_node [label="aromatase"]
-    CYP19A1_node -> estradiol_prod [label="E2"]
-    testosterone_prod -> SRD5A_node [label="5α-reduction"]
-    SRD5A_node -> DHT_peripheral [label="DHT"]
-    adrenodoxin -> CYP11A1_node [label="electron donor" style=dashed]
-    adrenodoxin -> CYP11B1_node [label="electron donor" style=dashed]
-
-    // Aldosterone / mineralocorticoid axis
-    aldosterone -> MR_receptor [label="activates" color="#2171B5"]
-    FC_cent -> MR_receptor [label="activates\n(fludrocortisone)"]
-    MR_receptor -> sodium_renal [label="↑ Na⁺ reabs"]
-    MR_receptor -> potassium_excretion [label="↑ K⁺ excretion"]
-    sodium_renal -> serum_Na [label="maintains\nNa⁺"]
-    potassium_excretion -> serum_K [label="lowers K⁺"]
-    renin -> angiotensinogen [label="cleaves"]
-    angiotensinogen -> angiotensin1 [label="→ Ang I"]
-    angiotensin1 -> ACE_node [label="substrate"]
-    ACE_node -> angiotensin2 [label="→ Ang II"]
-    angiotensin2 -> zona_glomerulosa [label="stimulates\naldosterone"]
-    angiotensin2 -> aldosterone [label="stimulates\n(RAAS)"]
-    aldosterone -> renin [label="⊣ suppresses\nrenin" arrowhead=tee]
-    DOC_effect -> blood_pressure [label="DOCA HTN" style=dashed]
-    serum_Na -> adrenal_crisis [label="Na⁺ <120\n→ crisis" color="#CB181D"]
-    serum_K -> adrenal_crisis [label="K⁺ >7\n→ cardiac arrest" color="#CB181D"]
-    dehydration -> adrenal_crisis [label="precedes crisis"]
-
-    // Androgen effects
-    testosterone_prod -> AR_receptor [label="binds"]
-    DHT_peripheral -> AR_receptor [label="high affinity"]
-    androstenedione -> AR_receptor [label="weak androgenic"]
-    AR_receptor -> external_genitalia [label="virilizes\n(46,XX)"]
-    AR_receptor -> clitoromegaly [label="causes"]
-    external_genitalia -> clitoromegaly [label="severe in\nnull mutations"]
-    AR_receptor -> premature_adrenarche [label="causes"]
-    premature_adrenarche -> premature_pubarche [label="leads to"]
-    AR_receptor -> acne_androgen [label="sebaceous\nglands"]
-    AR_receptor -> hirsutism [label="terminal\nhair growth"]
-    AR_receptor -> menstrual_irregul [label="anovulation"]
-    menstrual_irregul -> fertility_female [label="reduces"]
-    testosterone_prod -> TART [label="high local\nACTH/androgens"]
-    TART -> male_fertility [label="compression\nof seminiferous"]
-
-    // Growth / bone
-    testosterone_prod -> androgen_growth [label="early linear\ngrowth↑"]
-    androgen_growth -> bone_age [label="advances\nbone age"]
-    bone_age -> epiphyseal_fusion [label="premature\nfusion"]
-    epiphyseal_fusion -> final_adult_height [label="reduces FAH"]
-    height_velocity -> height_SDS [label="converts"]
-    height_SDS -> final_adult_height [label="projects\nFAH"]
-    GH_axis -> IGF1 [label="stimulates"]
-    IGF1 -> growth_plate [label="stimulates\ngrowth"]
-    growth_plate -> height_velocity [label="drives"]
-    GC_BMD_effect -> osteoblast_act [label="⊣ inhibits" arrowhead=tee]
-    GC_BMD_effect -> osteoclast_act [label="increases" color="#D62728"]
-    osteoblast_act -> BMD [label="builds bone"]
-    osteoclast_act -> BMD [label="⊣ reduces" arrowhead=tee]
-    BMD -> vertebral_fx [label="low BMD\n→ fracture risk"]
-    bone_age -> bone_age_ep [label="endpoint"]
-    height_SDS -> height_SDS_ep [label="endpoint"]
-    BMD -> BMD [label="monitored\nDEXA"]
-
-    // Standard Drug PK - Hydrocortisone
-    HC_dose -> HC_gut [label="oral\nadministration"]
-    HC_gut -> HC_cent [label="F=0.95\nka=2.5/h" color="#756BB1"]
-    HC_cent -> HC_peri [label="distribution"]
-    HC_cent -> HC_Cmax [label="peak\n~30-60 min"]
-    HC_cent -> HC_trough [label="trough\nbefore next dose"]
-    HC_cent -> GR_receptor [label="activates"]
-    HC_bioav -> HC_gut [label="parameters"]
-    HC_CL -> HC_cent [label="CL parameter"]
-    HC_circadian -> HC_dose [label="guides timing"]
-
-    PRED_dose -> PRED_cent [label="oral"]
-    PRED_cent -> GR_receptor [label="activates\n4× potency"]
-
-    DEX_dose -> DEX_cent [label="oral/IM"]
-    DEX_cent -> GR_receptor [label="activates\n25× potency"]
-
-    FC_dose -> FC_cent [label="oral"]
-    FC_cent -> FC_MR_effect [label="MR activation"]
-    FC_MR_effect -> MR_receptor [label="activates"]
-
-    // GC PD effects
-    GR_receptor -> GR_translocation [label="ligand binding\n→ nuclear import"]
-    GR_translocation -> GRE_binding [label="GRE"]
-    GR_translocation -> nGRE_binding [label="nGRE"]
-    GRE_binding -> GILZ [label="induces"]
-    GRE_binding -> GC_immune_suppres [label="anti-inflam\ngenes"]
-    nGRE_binding -> GC_ACTH_suppress [label="⊣ ACTH\npromoter" arrowhead=tee]
-    nGRE_binding -> GC_CRH_suppress [label="⊣ CRH\npromoter" arrowhead=tee]
-    GC_ACTH_suppress -> ACTH_synthesis [label="suppresses" arrowhead=tee]
-    GC_CRH_suppress -> CRH_synthesis [label="suppresses" arrowhead=tee]
-    GR_receptor -> FKBP51 [label="induces\n(negative regulator)"]
-    FKBP51 -> GR_receptor [label="reduces\nsensitivity" arrowhead=tee style=dashed]
-    GC_metabolic -> GC_insulin_resist [label="induces"]
-    GC_metabolic -> GC_BMD_effect [label="induces"]
-    GC_metabolic -> GC_growth_suppres [label="suppresses GH\naxis"]
-    GRE_binding -> GC_metabolic [label="metabolic\ngenes"]
-    GC_potency -> GR_receptor [label="scaling factor"]
-
-    // Novel therapies - Tildacerfont
-    TILD_dose -> TILD_gut [label="oral"]
-    TILD_gut -> TILD_cent [label="absorption"]
-    TILD_cent -> TILD_CRF1 [label="competitive\nantagonist" color="#FE9929"]
-    TILD_CRF1 -> CRH_receptor [label="blocks CRH\nbinding ⊣" arrowhead=tee color="#FE9929"]
-    CRH_receptor -> ACTH_synthesis [label="⊣ blocked by\nTildacerfont" style=dashed color="#FE9929"]
-    TILD_t12 -> TILD_cent [label="t½ ~12-14h\nQD dosing"]
-
-    CRINE_dose -> CRINE_gut [label="oral"]
-    CRINE_gut -> CRINE_cent [label="absorption"]
-    CRINE_cent -> CRINE_CRF1 [label="competitive\nantagonist" color="#FE9929"]
-    CRINE_CRF1 -> CRH_receptor [label="blocks CRH\nbinding ⊣" arrowhead=tee color="#FE9929"]
-    CRINE_t12 -> CRINE_cent [label="t½ ~8-10h\nBID dosing"]
-
-    ABI_dose -> ABI_cent [label="oral"]
-    ABI_cent -> ABI_CYP17 [label="inhibits\nCYP17A1" color="#FE9929"]
-    ABI_CYP17 -> CYP17A1_node [label="⊣ blocks" arrowhead=tee color="#FE9929"]
-
-    modified_hc -> HC_dose [label="dual-release\nHC formulation"]
-    chronotherapy -> HC_circadian [label="optimizes\ncircadian timing"]
-
-    // Clinical endpoints
-    OHP17 -> serum_17OHP [label="measured\n(immunoassay/LC-MS)" color="#E6550D"]
-    ACTH_plasma -> serum_ACTH_ep [label="endpoint"]
-    androstenedione -> serum_andros [label="measured"]
-    testosterone_prod -> serum_testost [label="measured"]
-    DHEAS -> serum_DHEAS_ep [label="measured"]
-    cortisol -> serum_cortisol_ep [label="measured"]
-    renin -> PRA_endpoint [label="PRA measured"]
-    progesterone -> urine_pregnanetriol [label="metabolite"]
-    androstenedione -> urinary_17keto [label="metabolite"]
-
-    // Genotype → phenotype
-    genotype -> CAH_severity [label="determines"]
-    mutation_class1 -> CAH_severity [label="SW phenotype"]
-    mutation_class2 -> CAH_severity [label="SV phenotype"]
-    mutation_class3 -> CAH_severity [label="NC phenotype"]
-    CYP21A2_gene -> CYP21A2_BLOCK [label="mutations\ncause deficiency"]
-    CYP21A1P -> CYP21A2_gene [label="gene conversion\nsource"]
-    gene_conversion -> mutation_class1 [label="del30kb\nI2G splice"]
-    del30kb -> mutation_class1 [label="null allele"]
-    I2G_splice -> mutation_class1 [label="null allele"]
-    V281L -> mutation_class3 [label="NC allele"]
-    P30L -> mutation_class2 [label="mild SV allele"]
-    newborn_screen -> serum_17OHP [label="dried blood spot\n17-OHP"]
-    carrier_state -> CYP21A2_gene [label="heterozygous\ncarrier"]
-    prenatal_dx -> CYP21A2_gene [label="CVS/amniocentesis"]
-    HLA_region -> CYP21A2_gene [label="linked to MHC"]
-
-    // Metabolic complications
-    GC_insulin_resist -> metabolic_syndrome_CAH [label="contributes"]
-    GC_metabolic -> obesity_GC [label="promotes"]
-    obesity_GC -> metabolic_syndrome_CAH [label="component"]
-    androstenedione -> metabolic_syndrome_CAH [label="androgen excess\ncontributes"]
-    metabolic_syndrome_CAH -> insulin_resistance_CAH [label="includes"]
-    metabolic_syndrome_CAH -> cardiovascular_risk [label="increases"]
-    metabolic_syndrome_CAH -> dyslipidemia_CAH [label="includes"]
-    obesity_GC -> visceral_fat [label="truncal\nobesity"]
-    visceral_fat -> cardiovascular_risk [label="raises risk"]
-    hypertension_CAH -> cardiovascular_risk [label="major factor"]
-    blood_pressure -> hypertension_CAH [label="HTN"]
-    liver_GC -> GC_metabolic [label="GC steatosis"]
-    adrenal_androgens_cardio -> cardiovascular_risk [label="atherogenic"]
-
-    // Psychosocial
-    CAH_severity -> anxiety_depression [label="burden"]
-    daily_pill_burden -> patient_adherence [label="reduces\nadherence"]
-    patient_adherence -> serum_17OHP [label="adherence affects\nbiomarker control"]
-    adrenal_crisis_fear -> QoL [label="impairs"]
-    gender_identity -> QoL [label="affects"]
-    surgical_outcomes -> QoL [label="affects"]
-    body_image -> QoL [label="affects"]
-    sexual_function -> QoL [label="impairs"]
-
-    // Zona mapping
-    zona_glomerulosa -> aldosterone [label="produces"]
-    zona_fasciculata -> cortisol [label="produces"]
-    zona_reticularis -> DHEA_steroid [label="produces"]
-    zona_reticularis -> androstenedione [label="produces"]
-    StAR -> cholesterol_transport [label="facilitates"]
-    SF1 -> CYP11A1_node [label="transcriptional\nactivation"]
-    SF1 -> HSD3B2_node [label="transcriptional\nactivation"]
-    SF1 -> CYP21A2_BLOCK [label="regulates\n(normally)" style=dashed]
-
-    // Additional pathophysiology links
-    CAH_severity -> renin [label="SW-CAH:\naldosterone\ndeficiency→↑PRA"]
-    aldosterone -> renin [label="⊣ suppresses\n(feedback)" arrowhead=tee]
-    ACTH_plasma -> OHP17 [label="drives\n17-OHP\naccumulation" color="#D62728"]
-    OHP17 -> androstenedione [label="shunted\nto androgen\npathway" color="#E6550D"]
-    GC_growth_suppres -> height_velocity [label="⊣ suppresses\nwith\novertreatment" arrowhead=tee]
-    HC_cent -> serum_cortisol_ep [label="cortisol\nreplacement"]
+  /* invisible backbone: keeps the 15 clusters in a readable vertical order
+     instead of letting Graphviz spread them across a 18 000 px strip */
+  g_f21  -> h_clock [style=invis, weight=20];
+  h_acth -> t_mc2r  [style=invis, weight=20];
+  t_adr  -> z_chol  [style=invis, weight=20];
+  z_lya5 -> r_dhea  [style=invis, weight=20];
+  r_akr  -> p_preg  [style=invis, weight=20];
+  p_aldo -> m_21g   [style=invis, weight=20];
+  m_crisis -> x_ar  [style=invis, weight=20];
+  x_bmd  -> d_hc    [style=invis, weight=20];
+  d_cum  -> k_fc    [style=invis, weight=20];
+  k_mon  -> c_cri   [style=invis, weight=20];
+  c_spare -> o_ohp  [style=invis, weight=20];
+  o_crisis -> n_screen [style=invis, weight=20];
+  n_fert -> v_states [style=invis, weight=20];
+  f_gce  -> t_mc2r  [style=invis, weight=5];
 }
