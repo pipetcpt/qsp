@@ -1,6 +1,6 @@
 digraph CushingsSyndromeQSP {
     rankdir=TB;
-    graph [fontname="Helvetica", fontsize=11, bgcolor="#FAFAFA", splines=ortho,
+    graph [fontname="Helvetica", fontsize=11, bgcolor="#FAFAFA", splines=polyline,
            label="Cushing's Syndrome QSP Model\n쿠싱 증후군 정량적 시스템 약리학 모델\n(HPA Axis · Steroidogenesis · Drug PK/PD · Clinical Endpoints)",
            labelloc=t, fontsize=14, nodesep=0.4, ranksep=0.6]
     node [fontname="Helvetica", fontsize=10, style="filled,rounded", shape=box]
@@ -360,13 +360,13 @@ digraph CushingsSyndromeQSP {
     Circadian_drive -> CRH_neuron [color="#2E7D32"]
     CRH_neuron -> CRH [color="#1565C0", penwidth=2]
     CRH_neuron -> AVP [color="#1565C0"]
-    Somatostatin_hyp -> CRH_neuron [color="#6A1B9A", label="억제"]
-    Dopamine_hyp -> CRH_neuron [color="#6A1B9A"]
-    GABA_hyp -> CRH_neuron [color="#6A1B9A", style=dashed]
+    Somatostatin_hyp -> CRH_neuron [color="#6A1B9A", label="억제", arrowhead=tee, penwidth=1.6]
+    Dopamine_hyp -> CRH_neuron [color="#6A1B9A", arrowhead=tee, penwidth=1.6]
+    GABA_hyp -> CRH_neuron [color="#6A1B9A", style=dashed, arrowhead=tee, penwidth=1.6]
     NPY_AgRP -> CRH_neuron [color="#795548"]
 
     // HPA negative feedback to hypothalamus
-    nGRE -> CRH [color="#F44336", style=dashed, label="(-) 피드백", penwidth=2]
+    nGRE -> CRH [color="#F44336", style=dashed, label="(-) 피드백", penwidth=2, arrowhead=tee, penwidth=1.6]
 
     // ============================================================
     // EDGES: PITUITARY CONNECTIONS
@@ -386,9 +386,9 @@ digraph CushingsSyndromeQSP {
     Rb_protein -> corticotroph_prolif [color="#E65100"]
     corticotroph_prolif -> pit_adenoma [color="#F44336", penwidth=2]
     pit_adenoma -> ACTH [color="#F44336", penwidth=2, label="과다분비"]
-    GR_pit -> NFkB_pit [color="#3949AB", style=dashed]
-    NFkB_pit -> POMC [color="#3949AB", label="억제"]
-    nGRE -> POMC [color="#F44336", style=dashed, label="(-) 피드백"]
+    GR_pit -> NFkB_pit [color="#3949AB", style=dashed, arrowhead=tee, penwidth=1.6]
+    NFkB_pit -> POMC [color="#3949AB", label="POMC 전사 활성화"]
+    nGRE -> POMC [color="#F44336", style=dashed, label="(-) 피드백", arrowhead=tee, penwidth=1.6]
 
     // ============================================================
     // EDGES: STEROIDOGENESIS
@@ -422,7 +422,6 @@ digraph CushingsSyndromeQSP {
     // ============================================================
     // EDGES: GR SIGNALING
     // ============================================================
-    Cortisol_adrenal -> Cortisol_plasma [color="#3F51B5", penwidth=2]
     Cortisol_plasma -> CBG [color="#7986CB"]
     Cortisol_plasma -> Albumin_bind [color="#7986CB", style=dashed]
     CBG -> Cortisol_bound [color="#7986CB"]
@@ -433,7 +432,7 @@ digraph CushingsSyndromeQSP {
     Cortisol_plasma -> GR_cortisol_complex [color="#3949AB"]
     GR_alpha -> GR_cortisol_complex [color="#3949AB"]
     FKBP52 -> GR_cortisol_complex [color="#9FA8DA"]
-    FKBP51 -> GR_cortisol_complex [color="#7986CB", style=dashed, label="억제"]
+    FKBP51 -> GR_cortisol_complex [color="#7986CB", style=dashed, label="억제", arrowhead=tee, penwidth=1.6]
     GR_cortisol_complex -> GR_nuclear [color="#283593", penwidth=2]
     GR_nuclear -> GRE [color="#1A237E", penwidth=2, label="이량체 결합"]
     GR_nuclear -> nGRE [color="#1A237E", penwidth=2]
@@ -444,7 +443,7 @@ digraph CushingsSyndromeQSP {
     GRE -> SGK1 [color="#1A237E"]
     GRE -> FKBP51 [color="#1A237E", label="자기강화 피드백"]
     Cortisol_plasma -> GR_down_reg [color="#7986CB", style=dashed, label="만성 노출"]
-    GR_beta -> GR_cortisol_complex [color="#EF5350", style=dashed, label="DN 억제"]
+    GR_beta -> GR_cortisol_complex [color="#EF5350", style=dashed, label="DN 억제", arrowhead=tee, penwidth=1.6]
 
     // ============================================================
     // EDGES: METABOLIC EFFECTS
@@ -454,13 +453,15 @@ digraph CushingsSyndromeQSP {
     PEPCK -> Hepatic_glucose [color="#C62828"]
     G6Pase -> Hepatic_glucose [color="#C62828"]
     Hepatic_glucose -> Blood_glucose [color="#F44336", penwidth=2]
-    GR_nuclear -> GLUT4 [color="#C62828", style=dashed, label="억제"]
-    GLUT4 -> IRS1_serine [color="#E57373", style=dashed]
+    GR_nuclear -> GLUT4 [color="#C62828", style=dashed, label="억제", arrowhead=tee, penwidth=1.6]
     IRS1_serine -> IR_resistance [color="#E57373"]
+    IR_resistance -> GLUT4 [color="#E57373", arrowhead=tee, penwidth=1.6,
+                            label="전위 장애"]
     IR_resistance -> Blood_glucose [color="#F44336"]
     Blood_glucose -> Insulin_plasma [color="#E53935"]
     Insulin_plasma -> Beta_cell_stress [color="#C62828", style=dashed, label="장기"]
 
+    GR_nuclear -> IRS1_serine [color="#C62828"]
     GR_nuclear -> Adipogenesis [color="#C62828"]
     GR_nuclear -> Lipolysis_FFA [color="#C62828"]
     GR_nuclear -> Adiponectin_low [color="#C62828", style=dashed]
@@ -478,8 +479,8 @@ digraph CushingsSyndromeQSP {
 
     GR_nuclear -> RANKL_up [color="#C62828"]
     GR_nuclear -> OPG_down [color="#C62828", style=dashed]
-    GR_nuclear -> Osteoblast_inh [color="#C62828", style=dashed]
-    GR_nuclear -> Calcium_absorption [color="#C62828", style=dashed]
+    GR_nuclear -> Osteoblast_inh [color="#C62828", style=dashed, arrowhead=tee, penwidth=1.6]
+    GR_nuclear -> Calcium_absorption [color="#C62828", style=dashed, arrowhead=tee, penwidth=1.6]
     RANKL_up -> Osteoporosis [color="#F44336", penwidth=2]
     OPG_down -> Osteoporosis [color="#EF5350"]
     Osteoblast_inh -> Osteoporosis [color="#EF5350"]
@@ -489,7 +490,7 @@ digraph CushingsSyndromeQSP {
     // EDGES: CARDIOVASCULAR
     // ============================================================
     GRE -> Angiotensinogen [color="#1565C0"]
-    Angiotensinogen -> Renin [color="#1976D2"]
+    Angiotensinogen -> Angiotensin_I [color="#1976D2", label="레닌 절단"]
     Renin -> Angiotensin_I [color="#1976D2"]
     Angiotensin_I -> ACE [color="#1976D2"]
     ACE -> Angiotensin_II [color="#1976D2"]
@@ -530,12 +531,12 @@ digraph CushingsSyndromeQSP {
     // EDGES: CNS
     // ============================================================
     Cortisol_plasma -> GR_CNS [color="#2E7D32", penwidth=2]
-    GR_CNS -> Hippocampus_vol [color="#2E7D32", style=dashed, label="신경독성"]
-    GR_CNS -> BDNF_CNS [color="#2E7D32", style=dashed]
+    GR_CNS -> Hippocampus_vol [color="#2E7D32", style=dashed, label="신경독성", arrowhead=tee, penwidth=1.6]
+    GR_CNS -> BDNF_CNS [color="#2E7D32", style=dashed, arrowhead=tee, penwidth=1.6]
     BDNF_CNS -> Neurogenesis_inh [color="#388E3C", style=dashed]
     GR_CNS -> NMDAR_exc [color="#F44336"]
     NMDAR_exc -> Hippocampus_vol [color="#F44336"]
-    GR_CNS -> Serotonin_inh [color="#2E7D32", style=dashed]
+    GR_CNS -> Serotonin_inh [color="#2E7D32", style=dashed, arrowhead=tee, penwidth=1.6]
     Hippocampus_vol -> HPA_CNS_feedback [color="#2E7D32", style=dashed, label="피드백 손실"]
     HPA_CNS_feedback -> CRH_neuron [color="#2E7D32", style=dashed]
     Hippocampus_vol -> Cognitive_impair [color="#2E7D32", penwidth=2]
@@ -560,7 +561,7 @@ digraph CushingsSyndromeQSP {
     SSTR2 -> Gi_pas [color="#00838F"]
     Gi_pas -> cAMP_inh_pit [color="#00838F"]
     cAMP_inh_pit -> ACTH_inh_pas [color="#006064", penwidth=2]
-    ACTH_inh_pas -> ACTH [color="#006064", style=dashed, label="억제"]
+    ACTH_inh_pas -> ACTH [color="#006064", style=dashed, label="억제", arrowhead=tee, penwidth=1.6]
     SSTR5 -> Hyperglycemia_AE [color="#FF6F00"]
     A_pas_C -> GI_AE [color="#FF8F00", style=dashed]
 
@@ -571,24 +572,24 @@ digraph CushingsSyndromeQSP {
     A_keto_gut -> A_keto_C [color="#FF6F00"]
     A_keto_C -> CYP17A1_inh_keto [color="#FF6F00", penwidth=2]
     A_keto_C -> CYP11B1_inh_keto [color="#FF6F00"]
-    CYP17A1_inh_keto -> CYP17A1 [color="#FF6F00", style=dashed, label="억제"]
-    CYP11B1_inh_keto -> CYP11B1 [color="#FF6F00", style=dashed]
+    CYP17A1_inh_keto -> CYP17A1 [color="#FF6F00", style=dashed, label="억제", arrowhead=tee, penwidth=1.6]
+    CYP11B1_inh_keto -> CYP11B1 [color="#FF6F00", style=dashed, arrowhead=tee, penwidth=1.6]
     CYP17A1_inh_keto -> Cortisol_red_keto [color="#FF6F00"]
     CYP11B1_inh_keto -> Cortisol_red_keto [color="#FF6F00"]
-    Cortisol_red_keto -> Cortisol_adrenal [color="#FF6F00", style=dashed]
+    Cortisol_red_keto -> Cortisol_adrenal [color="#FF6F00", style=dashed, arrowhead=tee, penwidth=1.6]
     A_keto_C -> Hepatotox_keto [color="#BF360C", style=dashed]
 
     Mety_dose -> A_mety_gut [color="#FFA726"]
     A_mety_gut -> A_mety_C [color="#FFA726"]
     A_mety_C -> CYP11B1_inh_mety [color="#FFA726", penwidth=2]
-    CYP11B1_inh_mety -> CYP11B1 [color="#FFA726", style=dashed, label="억제"]
+    CYP11B1_inh_mety -> CYP11B1 [color="#FFA726", style=dashed, label="억제", arrowhead=tee, penwidth=1.6]
     CYP11B1_inh_mety -> Deoxycortisol_acc [color="#FFA726"]
     Deoxycortisol_acc -> Deoxycortisol [color="#FFA726", style=dashed]
 
     Osilo_dose -> A_osilo_C [color="#FFEE58"]
     A_osilo_C -> CYP11B1_inh_osilo [color="#FF6F00", penwidth=2]
-    CYP11B1_inh_osilo -> CYP11B1 [color="#FF6F00", style=dashed]
-    CYP11B1_inh_osilo -> CYP11B2 [color="#FF6F00", style=dashed]
+    CYP11B1_inh_osilo -> CYP11B1 [color="#FF6F00", style=dashed, arrowhead=tee, penwidth=1.6]
+    CYP11B1_inh_osilo -> CYP11B2 [color="#FF6F00", style=dashed, arrowhead=tee, penwidth=1.6]
     CYP11B1_inh_osilo -> Cortisol_red_osilo [color="#FF6F00"]
 
     Cortisol_red_keto -> ACTH_escape [color="#FF3D00", style=dashed]
@@ -603,7 +604,7 @@ digraph CushingsSyndromeQSP {
     A_mife_gut -> A_mife_C [color="#558B2F"]
     A_mife_C -> GR_occupancy_mife [color="#558B2F", penwidth=2]
     GR_occupancy_mife -> GR_inh_mife [color="#558B2F"]
-    GR_inh_mife -> GR_alpha [color="#558B2F", style=dashed, label="길항"]
+    GR_inh_mife -> GR_alpha [color="#558B2F", style=dashed, label="길항", arrowhead=tee, penwidth=1.6]
     GR_inh_mife -> glucose_norm_mife [color="#558B2F"]
     GR_inh_mife -> Cortisol_raise_mife [color="#F57F17"]
     Cortisol_raise_mife -> ACTH [color="#F57F17", style=dashed]
@@ -611,11 +612,11 @@ digraph CushingsSyndromeQSP {
     Cab_dose -> A_cab_C [color="#33691E"]
     A_cab_C -> D2R_pit [color="#33691E", penwidth=2]
     D2R_pit -> ACTH_inh_cab [color="#33691E"]
-    ACTH_inh_cab -> ACTH [color="#33691E", style=dashed, label="억제"]
+    ACTH_inh_cab -> ACTH [color="#33691E", style=dashed, label="억제", arrowhead=tee, penwidth=1.6]
     A_cab_C -> Cab_AE [color="#FF8F00", style=dashed]
 
     Mitotane -> Adrenal_destruction [color="#BF360C", penwidth=2]
-    Adrenal_destruction -> Cortisol_adrenal [color="#BF360C", style=dashed, label="파괴"]
+    Adrenal_destruction -> Cortisol_adrenal [color="#BF360C", style=dashed, label="파괴", arrowhead=tee, penwidth=1.6]
 
     // ============================================================
     // EDGES: CLINICAL ENDPOINTS
@@ -653,4 +654,88 @@ digraph CushingsSyndromeQSP {
     Subclinical_CS -> UFC_24h [color="#795548", style=dashed]
     Cyclic_CS -> Cortisol_plasma [color="#795548", style=dashed]
     CRH_producing_tumor -> CRH [color="#795548"]
+
+    // ============================================================
+    // CLUSTER 14: v2 mrgsolve ODE 구획 (39 states)
+    // 지도의 기전이 실제로 적분되는 상태변수 목록
+    // ============================================================
+    subgraph cluster_ode_states {
+        label="⚙️ mrgsolve ODE 구획 (v2, 39 states)\nODE compartments actually integrated";
+        fontsize=13; fontname="Helvetica-Bold";
+        style=filled; fillcolor="#ECEFF1"; color="#37474F"; penwidth=2;
+        node [shape=box, style="filled", fillcolor="#CFD8DC", fontsize=9]
+
+        ST_hpa [label="HPA 축\nCRH · ACTH · CORTN · TUMOR · ADR", fillcolor="#B0BEC5"]
+        ST_ster [label="부신 스테로이드\nFT · S11D · DOC · DHEAS · UFCACC", fillcolor="#B0BEC5"]
+        ST_gr [label="GR 신호\nGRC · GRN · GRMRNA · GRO", fillcolor="#B0BEC5"]
+        ST_met [label="대사\nSI · GLU · INS · A1C · VAT · LBM", fillcolor="#B0BEC5"]
+        ST_cv [label="심혈관·골·면역\nSBP · KSER · BMD · LYMPH", fillcolor="#B0BEC5"]
+        ST_pk [label="약물 PK\nPAS(3) · KET(2) · MET(2) · OSI(2)\nMIF(2) · CAB(2) · DEX(2) · HC(1)", fillcolor="#B0BEC5"]
+        ST_safe [label="안전성\nHEPTOX (케토코나졸 간손상 지수)", fillcolor="#CFD8DC"]
+    }
+
+    // ============================================================
+    // CLUSTER 15: 중재 스위치 (model interventions)
+    // ============================================================
+    subgraph cluster_interventions {
+        label="🏥 중재 (Interventions in the model)";
+        fontsize=13; fontname="Helvetica-Bold";
+        style=filled; fillcolor="#E8F5E9"; color="#1B5E20"; penwidth=2;
+
+        IV_tss [label="경접형동 선종절제술\nTSURG · RESECT", fillcolor="#A5D6A7"]
+        IV_adx [label="양측 부신절제술\nTADX", fillcolor="#A5D6A7"]
+        IV_hc [label="하이드로코르티손 보충\nHC_G (15 + 5 mg)", fillcolor="#C8E6C9"]
+        IV_dst [label="덱사메타손 억제 검사\nDEX_G (1 mg / 8 mg)", fillcolor="#C8E6C9"]
+        IV_titr [label="용량 적정\n2주 간격, UFC ≤ ULN 목표", fillcolor="#DCEDC8"]
+    }
+
+    // ============================================================
+    // EDGES: v2 state layer and interventions
+    // ============================================================
+    CRH -> ST_hpa [style=dotted, color="#607D8B", arrowhead=none]
+    Cortisol_plasma -> ST_ster [style=dotted, color="#607D8B", arrowhead=none]
+    GR_nuclear -> ST_gr [style=dotted, color="#607D8B", arrowhead=none]
+    Blood_glucose -> ST_met [style=dotted, color="#607D8B", arrowhead=none]
+    BP_elevation -> ST_cv [style=dotted, color="#607D8B", arrowhead=none]
+    A_pas_C -> ST_pk [style=dotted, color="#607D8B", arrowhead=none]
+    Hepatotox_keto -> ST_safe [style=dotted, color="#607D8B", arrowhead=none]
+
+    IV_tss -> pit_adenoma [color="#1B5E20", penwidth=2, arrowhead=tee,
+                           label="선종 제거"]
+    IV_adx -> Cortisol_adrenal [color="#1B5E20", penwidth=2, arrowhead=tee,
+                                label="부신 제거"]
+    IV_adx -> ACTH [color="#1B5E20", style=dashed,
+                    label="피드백 소실 → ACTH↑ (Nelson)"]
+    IV_hc -> Cortisol_plasma [color="#1B5E20", label="외인성 코르티솔"]
+    IV_dst -> GR_alpha [color="#1B5E20", style=dashed,
+                        label="고친화 리간드 (26x)"]
+    IV_titr -> UFC_24h [color="#558B2F", style=dotted, arrowhead=none,
+                        label="적정 목표"]
+
+    // normal corticotroph atrophy: why patients are adrenally insufficient
+    // for months after a curative adenomectomy
+    GR_nuclear -> corticotroph_atrophy [color="#F44336", arrowhead=tee,
+                                        penwidth=1.6, label="정상 세포 위축"]
+    corticotroph_atrophy -> ACTH [color="#F44336", arrowhead=tee, penwidth=1.6]
+    IV_tss -> corticotroph_atrophy [color="#1B5E20", style=dashed,
+                                    label="수술 후 수개월 회복 (t½ 60일)"]
+
+    // mineralocorticoid arm, explicit in v2
+    Deoxycortisol -> DOC_v2 [color="#FFA000", style=dashed]
+    CYP11B1_inh_osilo -> DOC_v2 [color="#FF6F00", label="11B1/11B2 차단 → DOC 축적"]
+    DOC_v2 -> MR_activation [color="#0D47A1", penwidth=2]
+    Cortisol_plasma -> MR_activation [color="#0D47A1",
+                                      label="11β-HSD2 포화 시 유출"]
+    MR_activation -> BP_elevation [color="#0D47A1", penwidth=2]
+    MR_activation -> Hypokalemia_v2 [color="#0D47A1", penwidth=2]
+
+    corticotroph_atrophy [label="정상 코르티코트로프 위축\n(CORTN, t½ 60일)",
+                          fillcolor="#FFE0B2", shape=box,
+                          style="filled,rounded"]
+    DOC_v2 [label="DOC\n(11-데옥시코르티코스테론)", fillcolor="#FFE082",
+            shape=box, style="filled,rounded"]
+    MR_activation [label="MR 활성화\n(무기질코르티코이드 수용체)",
+                   fillcolor="#BBDEFB", shape=box, style="filled,rounded"]
+    Hypokalemia_v2 [label="저칼륨혈증\n(K⁺ ↓)", fillcolor="#BBDEFB",
+                    shape=box, style="filled,rounded"]
 }
