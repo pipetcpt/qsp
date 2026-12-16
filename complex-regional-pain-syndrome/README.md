@@ -9,13 +9,50 @@
 
 | Deliverable | File |
 |---|---|
-| 🗺️ 기계론적 지도 (DOT, 20 클러스터 · 178 노드 · 263 엣지) | [`crps_qsp_model.dot`](crps_qsp_model.dot) |
+| 🗺️ 기계론적 지도 (DOT, 21 클러스터 · 184 노드 · 282 엣지) | [`crps_qsp_model.dot`](crps_qsp_model.dot) |
 | 🖼️ 지도 (SVG) | [`crps_qsp_model.svg`](crps_qsp_model.svg) |
 | 🖼️ 지도 (PNG, 150 dpi) | [`crps_qsp_model.png`](crps_qsp_model.png) |
-| ⚙️ mrgsolve ODE 모델 (34 ODE · 9 시나리오 · 10 분석함수) | [`crps_mrgsolve_model.R`](crps_mrgsolve_model.R) |
+| ⚙️ mrgsolve ODE 모델 (35 ODE · 9 시나리오 · 13 분석함수) | [`crps_mrgsolve_model.R`](crps_mrgsolve_model.R) |
 | 📊 Shiny 대시보드 (8 탭) | [`crps_shiny_app.R`](crps_shiny_app.R) |
 | 🔬 검증용 독립 구현 (numpy/scipy) | [`crps_reference_check.py`](crps_reference_check.py) |
-| 📚 참고문헌 (70편, PubMed 링크) | [`crps_references.md`](crps_references.md) |
+| 📚 참고문헌 (73편, 전부 PMID 검증) | [`crps_references.md`](crps_references.md) |
+| ✅ 검증 보고서 (2026-12-16) | [`crps_validation_report.md`](crps_validation_report.md) |
+
+---
+
+## 0. 검증 상태 — v1.1 (2026-12-16) · Validation status
+
+이 모델은 2026-12-16 검증에서 **FAIL → PASS** 로 판정되어 **v1.1** 로 수정되었습니다.
+전체 내용은 [`crps_validation_report.md`](crps_validation_report.md) 에 있습니다.
+
+v1은 기계적으로는 매우 건전했습니다 — 처음부터 컴파일되었고, 건강한 대조군이
+**정확한 평형점**(3년 표류 0)을 유지했으며, 독립 Python 전사본과 모든 시점에서
+0.01 이내로 일치했습니다. 그럼에도 **출력이 임상적으로 성립하지 않아** 실패했습니다.
+
+| v1의 문제 | v1.1의 수정 |
+|---|---|
+| 6개 분석의 보고값 109개가 전부 **`0.00` · `5.50` · `6.92` 세 숫자 중 하나**. 프레드니솔론(7일)과 케타민(30일)이 3년 상태까지 **완전히 동일** | 형질 분포(가상 집단)를 도입해 **비율(rate)과 산포**를 보고 |
+| **자연 호전이 어디에도 없음**. 반대로 재활은 도달한 환자 **100%를 완전 치유**(NRS 정확히 0.000, ROM 1.000) — 정작 인용한 Moseley 2004/2006, Barnhoorn 2015이 보고한 바와 다름 | **공포-회피 소거**(KEXT)로 자연 호전 경로를, **비가역 조직 변화**(STRUCT, 35번째 ODE)로 잔존 증상을 도입 |
+| **비율을 계산할 수 없어**, 인용만 하고 한 번도 대조하지 않은 두 역학 정박점(골절 후 ~7% 발생률, Bean 2014 결과 분포)이 미검증 상태 | **6.6% (3개월)** · **1년 시점 75% 호전 / 25% 잠금** 으로 두 정박점 모두 재현 |
+| CSS 대용지표가 각 영역을 **최대값의 선형 비율**로 계산 → NRS 4.7 · ROM 0.6 환자가 3.9점으로 "CRPS 아님" 분류. 결과적으로 **잠금 단계만이** 모델 자신의 진단 기준을 충족 | CSS를 포화함수로 재보정하고 **Budapest 폭(breadth) 규칙**(4영역 중 3영역) 적용 |
+| Shiny 앱이 **모델을 한 번도 불러올 수 없었음** (`mread_cache("crps", MODEL_FILE)` — 모델 파일을 project 디렉토리 자리에 전달) | 수정, `testServer` 14/14 출력 통과 |
+| 한글 라벨이 C 로케일에서 **탭마다 64개 mojibake**(`<U+XXXX>`) | 문자열 리터럴 575자를 `\uXXXX` 로 이스케이프, 백틱 한글 식별자 3블록 재작성 → **0개** |
+| 참고문헌 69편 **전부 PMID 없음** (PubMed 검색 질의 URL) | **73/73 PMID 검증**, 자리표시자 2건 제거, 8건 수정 |
+
+**v1이 재현하던 정박점은 v1.1에서도 전부 재현됩니다** (Sigtermans 케타민
+6.03→3.00 @d34, Varenna CTX-I −65% / BMD 보존, Kemler SCS +3.25→+0.15).
+
+### v1의 대표 주장에 대한 검증 결과
+
+v1의 가장 앞선 주장 — "**심리적** 이득(KFEAR)이 만성화를 결정한다" — 은
+**한 번에 하나의 파라미터만 변화시킨 데서 생긴 인공물**입니다. 형질을 함께
+변화시키면 교감신경 톤만으로 **21.5%**, 손상 크기만으로 **15.0%** 가 낮은 공포
+이득에서도 잠금에 도달합니다(각 η 단독, n=200). 주장이 거짓은 아니지만
+파라미터 공간의 1차원 절단면에서만 성립합니다.
+
+> **아래 5장의 표는 v1 출력입니다.** v1.1의 해당 수치는 검증 보고서 7장에
+> 정리되어 있습니다 (예: 기질 스캔은 분기가 2개가 아니라 1개이고,
+> 0.75 이하는 전부 잔존 증상을 남기는 관해로 수렴합니다).
 
 ---
 

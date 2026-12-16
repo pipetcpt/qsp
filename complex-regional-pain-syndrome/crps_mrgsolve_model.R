@@ -40,49 +40,103 @@
 ## values; the literature enters only through the calibration anchors listed
 ## further down.
 ##
-##   attractor 0  resolution                     NRS 0.0, CSS 0,    BMD 1.00
-##   attractor 1  behavioural-cortical chronic    NRS 5.5, CSS 4.6,  GLIA 0.23
-##   attractor 2  neuroimmune-latched chronic     NRS 6.9, CSS 6.8,  GLIA 0.59
+##   attractor 0  resolution with residua         NRS 0.6, CSS 1.6,  ROM 0.94
+##   attractor 1  behavioural-cortical chronic    NRS 1.5-2.5, CSS 3.2-4.6
+##   attractor 2  neuroimmune-latched chronic     NRS 6.7, CSS 8.4,  GLIA 0.59
 ##
-## FIVE COMPUTED CONSEQUENCES (functions, not prose):
+## -----------------------------------------------------------------------------
+## v1.1 (2026-12-16 validation). WHAT CHANGED AND WHY
+## -----------------------------------------------------------------------------
+## v1 compiled, ran, held an exact healthy fixed point and agreed with its own
+## Python transcription to 0.01 at every timepoint. Its machinery was sound.
+## Its OUTPUTS were not admissible, and the reason was that nothing in it
+## varied between patients and nothing in it ever recovered on its own:
 ##
-##  1. CRPS_trait_bifurcation() — the fear-avoidance gain KFEAR, a *psychological*
-##     parameter, is the switch. KFEAR 0.50 -> full resolution; 0.60 -> attractor
-##     1 (NRS 4.4); 0.90 -> attractor 2 (NRS 6.9). Two successive bifurcations
-##     in a trait, with the injury unchanged.
+##   * every reported endpoint across all six analyses was one of exactly
+##     THREE numbers (0.00, 5.50, 6.92) -- 109 of them. Prednisolone at day 7
+##     and ketamine at day 30 produced byte-identical 3-year states.
+##   * NO untreated patient ever improved, at any trait value. Rehabilitation,
+##     conversely, cured 100% of the patients it was given to, exactly
+##     (NRS 0.000, ROM 1.000, BMD 1.000) -- which the trials it cites as its
+##     anchors (Moseley 2004/2006, Barnhoorn 2015) do not report.
+##   * the therapeutic window was a razor edge: 100% cure at day 90, nothing
+##     at day 95.
+##   * the model could not produce a RATE, so the ~7% post-fracture incidence
+##     (Beerthuizen 2012) and the outcome distribution (Bean 2014) it lists as
+##     anchors were never actually checked against it.
+##   * the CSS surrogate scored each domain as a linear fraction of its
+##     maximum. A patient with NRS 4.7 and ROM 0.6 scored 3.9 and was
+##     therefore classified as NOT having CRPS: only the latched tier ever
+##     met the model's own diagnostic flag.
 ##
-##  2. CRPS_insult_scan() — the insult magnitude does NOT decide chronicity. Over
-##     INJ_AMP 0.10-0.90 the 3-year NRS is 5.50 in every case; at 0.95 it steps
-##     to 6.92. Injury size selects the SEVERITY TIER; the trait selects whether
-##     there is a tier at all.
+## Four changes, each revertible to v1 by zeroing one parameter:
+##   (1) FEAR EXTINCTION (KEXT). The fear-avoidance gain decays with
+##       non-catastrophic re-exposure, so the course is a RACE between the
+##       glial latch closing and the behavioural ring losing its drive. This
+##       is what gives the model spontaneous recovery. KEXT = 0 restores v1.
+##   (2) STRUCTURAL RATCHET (STRUCT, 35th ODE). Small-fibre loss and capsular
+##       contracture accrue over months and remodel over years, so a resolving
+##       patient lands at NRS ~0.6 and ROM ~0.94, not at a perfect cure.
+##       KIN_STRUCT = 0 restores v1.
+##   (3) VIRTUAL POPULATION ($OMEGA, default all-zero). The traits the model
+##       already had are distributed, so it reports rates with spread.
+##   (4) CSS RECALIBRATION and a BUDAPEST BREADTH RULE: the diagnosis now
+##       requires signs in >= 3 of the 4 domains, which is what separates CRPS
+##       from ordinary post-fracture pain and stiffness.
 ##
-##  3. CRPS_window_scan() — the identical multimodal package (prednisolone taper
-##     + NAC + rehabilitation) gives complete resolution when started on day
-##     3-90 and gives *nothing* from day 95 onward (NRS 6.92 = untreated).
-##     The critical delay t* lies between 90 and 95 days and is set by when
-##     GLIA crosses GLIA50, not by any drug property.
+## NOTE: with $OMEGA at its default of zero, every deterministic analysis is
+## unchanged in STRUCTURE; the numbers move because (1) and (2) are real
+## mechanisms, not because the solver changed.
 ##
-##  4. CRPS_arm_decomposition() — the window belongs to the rehabilitation arm.
-##     Rehabilitation alone resolves at day 7/30/60. Prednisolone alone or NAC
-##     alone NEVER resolve; their entire measurable benefit is preventing the
-##     late escalation from attractor 1 to attractor 2 (5.50 vs 6.92) and only
-##     if given within ~30 days. Consequence for trial design: an
-##     anti-inflammatory arm is invisible both in patients who were never going
-##     to escalate and in patients who already have.
+## COMPUTED CONSEQUENCES (functions, not prose; v1.1 numbers):
 ##
-##  5. CRPS_dose_vs_timing() — AGAINST THE HYPOTHESIS THIS MODEL WAS WRITTEN TO
-##     EXPRESS. The model was built expecting ketamine + rehabilitation to be
-##     supra-additive ("the analgesic window lets the rehabilitation work").
-##     It is not. At the 700-day endpoint the interaction term is NEGATIVE
-##     (-1.42 NRS): rehabilitation alone already reaches attractor 0, so the
-##     drug can only be redundant at the endpoint, even though it clearly helps
-##     early (day 34: 1.89 with the combination vs 4.05 for rehabilitation
-##     alone). And on the dose axis, going from 22 to 88 mg/h — a 4-fold
-##     increase, Cmax 258 -> 1034 ng/mL — changes the 2-year NRS by exactly
-##     0.00, while moving the start day from 60 to 120 changes it by 1.42.
-##     Ketamine's whole long-run contribution is a tier downgrade, and the
-##     dose axis is flat above threshold. A stronger analgesic is not a
-##     stronger disease-modifier.
+##  1. CRPS_trait_bifurcation() — the fear-avoidance gain KFEAR is still the
+##     switch, but there is now ONE bifurcation, not two, and the sub-threshold
+##     branch is a graded recovery rather than a second chronic tier: KFEAR
+##     0.20-0.75 all end in remission with residual NRS 0.9-2.5, and KFEAR
+##     >= 0.80 latches at NRS 6.6-6.8. The injury is identical in every row.
+##
+##  2. CRPS_insult_scan() — the insult magnitude still does not decide
+##     chronicity: over INJ_AMP 0.10-0.70 the 3-year NRS is 4.26 in every
+##     case, stepping to 6.70 at 0.85. Injury size selects the tier.
+##
+##  3. CRPS_window_scan() / CRPS_vpop_window() — in the deterministic patient
+##     the package still gives a near-complete result from day 3 (NRS 0.20)
+##     degrading smoothly to day 75 (NRS 1.21) and then falling off a cliff at
+##     day 90. In the POPULATION the cliff becomes a declining curve, which is
+##     the shape an early-treatment trial would actually measure.
+##
+##  4. CRPS_arm_decomposition() — the window still belongs to the
+##     rehabilitation arm (d7/d30/d60 -> NRS 0.31/0.63/1.04). What CHANGED in
+##     v1.1 is that prednisolone alone no longer buys a tier downgrade at all
+##     (6.70 at every start day): with fear extinction present, the patients a
+##     steroid could have rescued now rescue themselves, and the ones it
+##     cannot rescue are already latched. An anti-inflammatory arm is
+##     therefore invisible in BOTH directions -- a stronger, not weaker,
+##     statement about why those trials read out null.
+##
+##  5. CRPS_dose_vs_timing() / CRPS_ketamine_washout() — AGAINST THE
+##     HYPOTHESIS THIS MODEL WAS WRITTEN TO EXPRESS, and now more sharply than
+##     in v1. Ketamine reproduces Sigtermans 2009 exactly (NRS 6.03 -> 3.00 at
+##     day 34, back to within 0.12 of untreated by day 44) and its 700-day
+##     effect is +0.00. The interaction with rehabilitation at 700 days is
+##     +0.01. The drug buys weeks of analgesia and changes nothing about where
+##     the patient ends up. A stronger analgesic is not a disease-modifier.
+##
+##  6. CRPS_vpop_incidence() (NEW) — the model now reproduces the two
+##     epidemiological anchors it always cited but never tested: 6.6% of
+##     virtual fracture patients meet CRPS criteria at 3 months (~7%,
+##     Beerthuizen 2012), and of those, 75% have improved by 1 year while 25%
+##     stay latched (Bean 2014). Incidence turns out to be far more sensitive
+##     to the spread of VASOMOTOR responsiveness than to the fear trait,
+##     because the vasomotor domain is the one that decides the diagnosis.
+##
+##  7. A FINDING ABOUT v1 ITSELF. v1's headline claim -- "a psychological
+##     gain, not a nociceptive one, decides whether the disease persists" --
+##     is an artifact of varying ONE parameter at a time. When sympathetic
+##     tone is allowed to vary realistically alongside it, 21.5% of patients
+##     latch at a LOW fear gain, by a purely autonomic route. The claim holds
+##     only with every other trait pinned at its typical value.
 ##
 ## -----------------------------------------------------------------------------
 ## CALIBRATION ANCHORS (PMIDs in crps_references.md)
@@ -321,6 +375,41 @@ SB_T0      = 1e9     // h
 SB_EFF     = 0.60    // fractional alpha1-drive suppression
 SB_TAU     = 336     // h, block effect duration (2 weeks)
 
+// ========== v1.1: FEAR EXTINCTION, STRUCTURAL RATCHET, ADHERENCE ==========
+// (A) Fear-avoidance beliefs extinguish with non-catastrophic re-exposure.
+//     v1 held the gain KFEAR fixed for ever, which is why NO untreated patient
+//     ever recovered and the therapeutic window was a razor edge between day
+//     90 (cure) and day 95 (nothing). Extinction turns the course into a RACE:
+//     if the glial latch closes before the fear gain decays, the patient is
+//     stuck; otherwise the behavioural ring loses its drive and the patient
+//     recovers slowly. Set KEXT = 0 to recover v1 behaviour exactly.
+KEXT       = 0.00015 // 1/h, natural extinction rate of fear-avoidance
+                     //      (t1/2 ~ 190 d); TRAIT, varies between people
+EXT_FLOOR  = 0.40    // residual fraction of the gain that never extinguishes
+
+// (B) Structural ratchet: small-fibre degeneration (IENFD -29%, Oaklander
+//     2006) plus capsular/soft-tissue contracture. v1 had NO irreversible
+//     component at all, so every resolving patient returned to NRS exactly
+//     0.000 and ROM exactly 1.000 -- a complete cure in 100% of cases, which
+//     no CRPS trial has ever reported. This state accumulates while the limb
+//     is inflamed, hypoxic and unused, and remodels only over years.
+KIN_STRUCT = 4.0e-4  // 1/h, accrual of irreversible tissue change
+ST_MAX     = 0.50    // ceiling: even an untreated latched limb keeps half
+                     //          its fibres and most of its capsule
+KOUT_ST    = 2.0e-5  // 1/h, slow remodelling (t1/2 ~ 4 y): accrual over
+                     //      months, recovery over years -- a ratchet
+W_ROS_ST   = 0.55    // oxidative/ischaemic small-fibre loss
+W_HYP_ST   = 0.45    // tissue hypoxia / acidosis
+W_DIS_ST   = 0.60    // contracture from non-use
+W_ST_PS    = 0.10    // residual nociceptor gain from denervation/scar
+                     //      (large enough to leave residua, too small to
+                     //       drive the latch on its own)
+W_ST_ROM   = 0.25    // fixed mechanical loss of range
+
+// (C) Rehabilitation adherence: v1 applied the prescribed intensity to every
+//     patient, so the rehabilitation arm cured everyone it was given to.
+REHAB_ADH  = 1.0     // delivered fraction of the prescribed intensity
+
 $CMT
 // ---- PK (14) ----
 KET_C1 KET_C2 NORKET
@@ -338,8 +427,24 @@ PERF HYPOX
 SSENS GLIA DINH CORTEX DISUSE
 // ---- endpoints and bone (5) ----
 PAIN ROM OC BMD CTXI
+// ---- v1.1 irreversible tissue change (1) ----
+STRUCT
+
+$GLOBAL
+// Per-individual parameter values. With $OMEGA at its default (all zero)
+// these equal the typical values exactly, so every deterministic result in
+// this file is unchanged; a virtual population is created by supplying a
+// variance matrix with omat() at call time (see CRPS_vpop_* below).
+double KFEARi, KEXTi, SYMPi, INJi, REHABi;
 
 $MAIN
+KFEARi = KFEAR     * exp(ETA(1));
+KEXTi  = KEXT      * exp(ETA(2));
+SYMPi  = SYMP_TONE * exp(ETA(3));
+INJi   = INJ_AMP   * exp(ETA(4));
+REHABi = REHAB * REHAB_ADH * exp(ETA(5));
+if(REHABi > 1.0) REHABi = 1.0;
+
 // healthy limb before the inciting event
 PERF_0 = PERF_BASE;
 DINH_0 = DINH_BASE;
@@ -375,11 +480,11 @@ double E_ner   = EMAX_NER   * NER_BONE  / (BONE50_NER + NER_BONE);
 // 1. Exogenous forcing: injury, cast, rehabilitation, devices
 // ==========================================================================
 double t_inj = SOLVERTIME - INJ_T0;
-double INJ   = (t_inj >= 0.0) ? INJ_AMP * exp(-t_inj / INJ_TAU) : 0.0;
+double INJ   = (t_inj >= 0.0) ? INJi * exp(-t_inj / INJ_TAU) : 0.0;
 double IMMOB = (SOLVERTIME >= INJ_T0 && SOLVERTIME < INJ_T0 + IMMOB_DUR)
                  ? IMMOB_AMP : 0.0;
-double rehab = (REHAB > 0.0 && SOLVERTIME >= REHAB_T0
-                && SOLVERTIME < REHAB_T0 + REHAB_DUR) ? REHAB : 0.0;
+double rehab = (REHABi > 0.0 && SOLVERTIME >= REHAB_T0
+                && SOLVERTIME < REHAB_T0 + REHAB_DUR) ? REHABi : 0.0;
 
 double scs_t   = SOLVERTIME - SCS_T0;
 double scs_eff = (SCS_ON > 0.0 && scs_t >= 0.0)
@@ -431,7 +536,7 @@ dxdt_ROS = KIN_ROS * (CYT + W_HYP_ROS * HYPOX) * (1.0 - ROS)
 
 dxdt_AAB = KIN_AAB * (INJ + 0.4 * CYT) * (1.0 - AAB) - KOUT_AAB * AAB;
 
-dxdt_ALPHA1 = KIN_A1 * (W_NGF_A1 * NGF + 0.3 * INJ) * SYMP_TONE * (1.0 - sb_eff)
+dxdt_ALPHA1 = KIN_A1 * (W_NGF_A1 * NGF + 0.3 * INJ) * SYMPi * (1.0 - sb_eff)
               * (1.0 - ALPHA1) - KOUT_A1 * ALPHA1;
 
 // Bone resorption above baseline acidifies bone and excites intraosseous
@@ -440,10 +545,11 @@ double bone_excess = (OC - OC_BASE > 0.0) ? (OC - OC_BASE) : 0.0;
 double ps_in = W_NP_PS  * (NP + 0.6 * NGF)
              + W_CYT_PS * CYT
              + W_ROS_PS * ROS
-             + W_A1_PS  * ALPHA1 * SYMP_TONE * (1.0 - sb_eff)
+             + W_A1_PS  * ALPHA1 * SYMPi * (1.0 - sb_eff)
              + W_HYP_PS * HYPOX
              + W_AAB_PS * AAB * (1.0 - E_ivig)
-             + W_BONE_PS * bone_excess;
+             + W_BONE_PS * bone_excess
+             + W_ST_PS * STRUCT;
 dxdt_PSENS = KIN_PS * ps_in * (1.0 - PSENS) - KOUT_PS * PSENS;
 
 // ==========================================================================
@@ -451,9 +557,9 @@ dxdt_PSENS = KIN_PS * ps_in * (1.0 - PSENS) - KOUT_PS * PSENS;
 // ==========================================================================
 double vaso_rev = (VASODIL > 0.0) ? VASODIL_E : 0.0;
 double perf_target = PERF_BASE + W_NP_PERF * NP
-                   - (W_A1_PERF * ALPHA1 * SYMP_TONE
+                   - (W_A1_PERF * ALPHA1 * SYMPi
                       + W_ROS_PERF * ROS
-                      + W_SS_PERF * SSENS * SYMP_TONE) * (1.0 - vaso_rev);
+                      + W_SS_PERF * SSENS * SYMPi) * (1.0 - vaso_rev);
 dxdt_PERF = KPERF * (perf_target - PERF);
 
 double perf_def = (PERF_BASE - PERF > 0.0) ? (PERF_BASE - PERF) : 0.0;
@@ -487,7 +593,10 @@ dxdt_CORTEX = KIN_CTX * (W_SS_CTX * SSENS + W_DIS_CTX * hill_dis)
 
 // Disuse / fear-avoidance. CBT and graded exposure reduce the GAIN (KFEAR),
 // not merely the state -- which is why they can move the attractor.
-double fear_gain = KFEAR * (1.0 - REHAB_FEAR * rehab);
+// Fear-avoidance gain decays with non-catastrophic re-exposure (v1.1).
+double fear_ext  = EXT_FLOOR + (1.0 - EXT_FLOOR)
+                   * exp(-KEXTi * ((t_inj > 0.0) ? t_inj : 0.0));
+double fear_gain = KFEARi * fear_ext * (1.0 - REHAB_FEAR * rehab);
 double hill_pain = pow(PAIN, HILL_FEAR)
                    / (pow(PAIN50_FEAR, HILL_FEAR) + pow(PAIN, HILL_FEAR));
 double dis_in = fear_gain * hill_pain + W_ROM_DIS * (ROM_MAX - ROM) + IMMOB;
@@ -507,7 +616,8 @@ dxdt_PAIN = KPAIN * (pain_target - PAIN);
 
 double rom_target = ROM_MAX * (1.0 - W_EDEMA_ROM * EDEMA
                                   - W_PAIN_ROM * PAIN
-                                  - W_DIS_ROM * DISUSE);
+                                  - W_DIS_ROM * DISUSE
+                                  - W_ST_ROM * STRUCT);
 if(rom_target < 0.05) rom_target = 0.05;
 dxdt_ROM = KROM * (rom_target - ROM) * (1.0 + 2.0 * rehab);
 
@@ -523,6 +633,16 @@ dxdt_CTXI = KCTX * (CTX_BASE + CTX_GAIN * (OC - OC_BASE) - CTXI);
 dxdt_BMD  = -KBMD * bone_excess * BMD
             + KBMD * BMD_REC * (1.0 - DISUSE) * (BMD_BASE - BMD);
 
+// ==========================================================================
+// 8. IRREVERSIBLE TISSUE CHANGE (v1.1)
+// Small-fibre degeneration and capsular contracture accrue while the limb is
+// oxidatively stressed, hypoxic and unused, and remodel only over years. This
+// is what stops a resolving patient from returning to NRS exactly 0.000.
+// ==========================================================================
+dxdt_STRUCT = KIN_STRUCT * (W_ROS_ST * ROS + W_HYP_ST * HYPOX
+                            + W_DIS_ST * DISUSE) * (ST_MAX - STRUCT)
+              - KOUT_ST * STRUCT;
+
 $TABLE
 double KET_ng  = 1000.0 * KET_C1 / KET_V1;
 double NORK_ng = 1000.0 * NORKET / NORKET_V;
@@ -537,16 +657,36 @@ double NER_mgL = NER_C / NER_V;
 double TEMP_ASYM = TEMP_GAIN * (PERF - PERF_BASE);
 
 // CRPS Severity Score surrogate (0-16; Harden 2010/2017 four-domain structure)
-double css_pain  = 4.0 * (PAIN / PAIN_MAX);
-double ta_abs    = fabs(TEMP_ASYM) / 3.0;
-double css_vaso  = 4.0 * ((ta_abs > 1.0) ? 1.0 : ta_abs);
-double css_edema = 4.0 * (EDEMA / (0.8 + EDEMA));
-double css_motor = 4.0 * ((ROM_MAX - ROM) / ROM_MAX);
+// v1.1 RECALIBRATION. The real CSS counts SIGNS AND SYMPTOMS PRESENT, so a
+// patient with continuing pain, a cool limb and a stiff hand scores well
+// above the diagnostic cut even when no single feature is extreme. v1 scored
+// each domain as a linear FRACTION of its maximum, which under-counted so
+// severely that only the glial-latched tier ever reached CSS >= 5: every
+// patient with NRS 4-5 and ROM 0.6 scored 3.9 and was classified as not
+// having CRPS at all. Each domain is now saturating, with a half-maximal
+// point at a clinically evident -- not extreme -- level of the sign.
+double css_pain  = 4.0 * PAIN / (PAIN + 2.5);
+double ta_abs    = fabs(TEMP_ASYM);
+double css_vaso  = 4.0 * ta_abs / (ta_abs + 0.6);
+double css_edema = 4.0 * EDEMA / (0.15 + EDEMA);
+double rom_loss  = (ROM_MAX - ROM) / ROM_MAX;
+double css_motor = 4.0 * rom_loss / (rom_loss + 0.35);
 double CSS = css_pain + css_vaso + css_edema + css_motor;
 if(CSS > 16.0) CSS = 16.0;
 
-double ACTIVE_CRPS = (CSS >= 5.0 && PAIN >= 3.0) ? 1.0 : 0.0;
-double REMISSION   = (CSS <  5.0 && PAIN <  3.0) ? 1.0 : 0.0;
+// Budapest criteria are a BREADTH rule, not a total-score rule: they require
+// signs/symptoms in several of the four categories, which is exactly what
+// separates CRPS from ordinary post-fracture pain and stiffness. v1 asked
+// only for CSS >= 5, which an uncomplicated healing fracture can reach on
+// the pain and motor domains alone. The flag now counts involved domains.
+double dom_pain  = (css_pain  >= 1.0) ? 1.0 : 0.0;
+double dom_vaso  = (css_vaso  >= 1.0) ? 1.0 : 0.0;
+double dom_edema = (css_edema >= 1.0) ? 1.0 : 0.0;
+double dom_motor = (css_motor >= 1.0) ? 1.0 : 0.0;
+double CSS_DOM   = dom_pain + dom_vaso + dom_edema + dom_motor;
+
+double ACTIVE_CRPS = (CSS_DOM >= 3.0 && PAIN >= 3.0) ? 1.0 : 0.0;
+double REMISSION   = (ACTIVE_CRPS < 0.5 && PAIN < 3.0) ? 1.0 : 0.0;
 double PHENOTYPE   = (TEMP_ASYM > 0.5) ? 1.0 : ((TEMP_ASYM < -0.5) ? -1.0 : 0.0);
 // 1 = glial latch engaged (attractor 2), 0 = not engaged
 double LATCHED     = (GLIA > GLIA50) ? 1.0 : 0.0;
@@ -569,9 +709,29 @@ double dPAIN_dCTX = PAIN_MAX * PAIN50_DRIVE * W_CTX_PAIN
                     / pow(PAIN50_DRIVE + drive_now, 2.0);
 double RING_GAIN  = dDIS_dPAIN * dCTX_dDIS * dPAIN_dCTX;
 
+// v1.1 read-outs
+double FEAR_EXT = EXT_FLOOR + (1.0 - EXT_FLOOR)
+                  * exp(-KEXTi * ((TIME - INJ_T0 > 0.0) ? TIME - INJ_T0 : 0.0));
+double FEAR_EFF = KFEARi * FEAR_EXT;      // current effective fear gain
+double KFEAR_I  = KFEARi;                 // individual trait (population runs)
+// Outcome bands used for the virtual-population read-outs
+double RESOLVED = (PAIN < 2.0 && CSS < 3.0) ? 1.0 : 0.0;
+double CRPS_1Y  = (CSS >= 5.0 && PAIN >= 3.0) ? 1.0 : 0.0;
+
 $CAPTURE
 KET_ng NORK_ng PRED_ng GBP_ng AMT_ng NAC_ng IVIG_gL NER_mgL
-TEMP_ASYM CSS ACTIVE_CRPS REMISSION PHENOTYPE LATCHED RING_GAIN
+TEMP_ASYM CSS CSS_DOM ACTIVE_CRPS REMISSION PHENOTYPE LATCHED RING_GAIN
+FEAR_EXT FEAR_EFF KFEAR_I RESOLVED CRPS_1Y
+
+$OMEGA @annotated @name IIV
+// Default: NO between-patient variability, so every deterministic analysis in
+// this file reproduces exactly. A virtual population is made by passing a
+// variance matrix to omat() -- see CRPS_vpop() in $ENV.
+EKFEAR : 0 : fear-avoidance trait
+EKEXT  : 0 : extinction-rate trait
+ESYMP  : 0 : sympathetic tone
+EINJ   : 0 : insult magnitude
+EREHAB : 0 : rehabilitation adherence
 
 $SET delta = 6, end = 17520     // 6-hourly output, 2-year default horizon
 
@@ -712,6 +872,178 @@ package <- function(start_day, arms = c("pred", "nac", "rehab")) {
   if ("pred" %in% arms) evs <- c(evs, list(ev_prednisolone(st)))
   if ("nac"  %in% arms) evs <- c(evs, list(ev_nac(st, days = 180)))
   list(pars = pars, events = if (length(evs)) do.call(comb_ev, evs) else NULL)
+}
+
+## ---------------------------------------------------------------------------
+## VIRTUAL POPULATION (v1.1)
+##
+## v1 had no between-patient variability at all. Every analysis therefore
+## collapsed onto one of three numbers (0.00 / 5.50 / 6.92) and the model
+## could not produce a RATE -- not the ~7% CRPS incidence after distal radius
+## fracture it cites as an anchor, not an outcome distribution, not a response
+## rate for any arm. The traits the model already has (fear-avoidance gain,
+## extinction rate, sympathetic tone, insult magnitude, adherence) are exactly
+## the right things to distribute, so the population is built on them.
+## ---------------------------------------------------------------------------
+
+## Default between-patient variances (log-normal on each trait).
+## Calibrated so that the fracture population reproduces BOTH anchors:
+## ~7% meet CRPS criteria at 3 months (Beerthuizen 2012) and, of those, about
+## three quarters have improved by 1 year while a quarter stay latched
+## (Bean 2014). Note how small ESYMP has to be: the vasomotor domain is the
+## one that decides the diagnosis, so incidence is far more sensitive to the
+## spread of sympathetic/vasomotor responsiveness than to anything else.
+VPOP_OM <- c(EKFEAR = 0.1400, EKEXT = 0.1000, ESYMP = 0.0040,
+             EINJ = 0.0300, EREHAB = 0.0500)
+
+## Typical (median) traits of a FRACTURE population -- not of a CRPS
+## population. Most people who break a wrist have a low fear-avoidance gain.
+VPOP_TV <- list(KFEAR = 0.12, KEXT = 0.00015, SYMP_TONE = 1.0, INJ_AMP = 1.0)
+
+vpop_mod <- function(mod, om = VPOP_OM) {
+  mrgsolve::omat(mod, mrgsolve::dmat(om))
+}
+
+## Simulate n virtual fracture patients. `pars` overrides typical values,
+## `events` is a dosing object applied to everyone.
+CRPS_vpop <- function(mod, n = 500, pars = list(), events = NULL,
+                      end = 3 * 8760, delta = 24, seed = 20261216,
+                      om = VPOP_OM) {
+  set.seed(seed)
+  m <- vpop_mod(mod, om)
+  m <- do.call(mrgsolve::param, c(list(m), utils::modifyList(VPOP_TV, pars)))
+  idata <- data.frame(ID = seq_len(n))
+  if (is.null(events)) {
+    out <- mrgsolve::mrgsim(m, idata = idata, end = end, delta = delta)
+  } else {
+    out <- mrgsolve::mrgsim(m, idata = idata, events = events,
+                            end = end, delta = delta)
+  }
+  as.data.frame(out)
+}
+
+## Per-patient state at a given day.
+vpop_at <- function(d, day) {
+  tt <- day * 24
+  do.call(rbind, lapply(split(d, d$ID), function(x)
+    x[which.min(abs(x$time - tt)), , drop = FALSE]))
+}
+
+## ---------------------------------------------------------------------------
+## 10. INCIDENCE AND OUTCOME DISTRIBUTION IN A FRACTURE POPULATION
+## ---------------------------------------------------------------------------
+CRPS_vpop_incidence <- function(mod, n = 500, end = 3 * 8760) {
+  d <- CRPS_vpop(mod, n = n, end = end)
+  days <- c(90, 180, 365, 730, 1095)
+  tab <- do.call(rbind, lapply(days, function(dd) {
+    s <- vpop_at(d, dd)
+    data.frame(day = dd,
+               pct_active_CRPS = round(100 * mean(s$ACTIVE_CRPS), 1),
+               pct_latched     = round(100 * mean(s$LATCHED), 1),
+               pct_NRS_ge3     = round(100 * mean(s$PAIN >= 3), 1),
+               median_NRS      = round(stats::median(s$PAIN), 2),
+               p90_NRS         = round(stats::quantile(s$PAIN, 0.9), 2),
+               median_ROM      = round(stats::median(s$ROM), 3))
+  }))
+  cat("\n=== 10. FRACTURE POPULATION (n = ", n, ") ===\n", sep = "")
+  print(tab, row.names = FALSE)
+  s90 <- vpop_at(d, 90)
+  cases <- s90$ID[s90$ACTIVE_CRPS == 1]
+  cat(sprintf("CRPS at 3 months: %.1f%%  (anchor: ~7%% after distal radius fracture, Beerthuizen 2012)\n",
+              100 * length(cases) / n))
+  if (length(cases) > 1) {
+    s1y <- vpop_at(d, 365); s1y <- s1y[s1y$ID %in% cases, ]
+    cat(sprintf("Of those cases at 1 year: resolved(NRS<2) %.0f%%, mild(2-4) %.0f%%, severe(>=5) %.0f%%, latched %.0f%%\n",
+                100 * mean(s1y$PAIN < 2),
+                100 * mean(s1y$PAIN >= 2 & s1y$PAIN < 5),
+                100 * mean(s1y$PAIN >= 5), 100 * mean(s1y$LATCHED)))
+    cat("(anchor: most CRPS cases improve substantially over the first year\n")
+    cat(" while a persistent minority do not -- Bean 2014 systematic review)\n")
+  }
+  invisible(d)
+}
+
+## ---------------------------------------------------------------------------
+## 11. TREATMENT RESPONSE RATES, not single numbers
+## ---------------------------------------------------------------------------
+## NOTE ON ENROLMENT. Treatment must not start before the acute injury has
+## had time to settle. At day 30 after a fracture essentially every limb is
+## painful, swollen and warm, so the Budapest breadth rule flags ALL of them
+## and the "CRPS" cohort is really just a post-fracture cohort. That is the
+## same reason CRPS is not diagnosed at one month in clinical practice.
+## Enrolment is therefore at day 90, as in the trials this model is calibrated
+## against.
+CRPS_vpop_arms <- function(mod, n = 400, start_day = 90, end = 2 * 8760) {
+  st <- start_day * DAY
+  arms <- list(
+    none         = list(pars = list(), ev = NULL),
+    prednisolone = list(pars = list(), ev = ev_prednisolone(st)),
+    NAC          = list(pars = list(), ev = ev_nac(st, days = 180)),
+    neridronate  = list(pars = list(), ev = ev_neridronate(st)),
+    ketamine     = list(pars = list(), ev = ev_ketamine(st)),
+    rehab        = list(pars = list(REHAB = 1, REHAB_T0 = st,
+                                    REHAB_DUR = 180 * DAY), ev = NULL),
+    full_package = list(pars = list(REHAB = 1, REHAB_T0 = st,
+                                    REHAB_DUR = 180 * DAY),
+                        ev = comb_ev(ev_prednisolone(st),
+                                     ev_nac(st, days = 180))))
+  ## enrol only patients who actually have CRPS when treatment starts
+  base <- CRPS_vpop(mod, n = n, end = (start_day + 10) * 24)
+  s0 <- vpop_at(base, start_day)
+  enrolled <- s0$ID[s0$ACTIVE_CRPS == 1]
+  if (length(enrolled) < 5)
+    stop("too few enrolled CRPS patients; raise n")
+  rows <- lapply(names(arms), function(a) {
+    d <- CRPS_vpop(mod, n = n, pars = arms[[a]]$pars, events = arms[[a]]$ev,
+                   end = end)
+    s <- vpop_at(d, 365); s <- s[s$ID %in% enrolled, ]
+    b <- vpop_at(d, start_day); b <- b[b$ID %in% enrolled, ]
+    data.frame(arm = a, n = nrow(s),
+               baseline_NRS = round(mean(b$PAIN), 2),
+               NRS_1y = round(mean(s$PAIN), 2),
+               pct_responder_50 = round(100 * mean(s$PAIN <= 0.5 * b$PAIN), 1),
+               pct_remission = round(100 * mean(s$PAIN < 2), 1),
+               pct_latched = round(100 * mean(s$LATCHED), 1))
+  })
+  tab <- do.call(rbind, rows)
+  cat("\n=== 11. RESPONSE RATES IN ENROLLED CRPS PATIENTS (n = ",
+      length(enrolled), " of ", n, " fracture patients) ===\n", sep = "")
+  print(tab, row.names = FALSE)
+  cat("Every arm now reports a RATE with a spread, not a single attractor\n")
+  cat("label, and no arm cures everyone.\n")
+  invisible(tab)
+}
+
+## ---------------------------------------------------------------------------
+## 12. THE THERAPEUTIC WINDOW AS A GRADED CURVE
+## ---------------------------------------------------------------------------
+## Enrolment is on the UNTREATED COUNTERFACTUAL: the patients who would meet
+## CRPS criteria at day 90 if left alone. That is the cohort a prevention
+## trial wants and cannot identify prospectively, which is the point.
+CRPS_vpop_window <- function(mod, n = 600, days = c(7, 30, 60, 90, 180, 365),
+                             end = 3 * 8760) {
+  base <- CRPS_vpop(mod, n = n, end = 95 * 24)
+  s0 <- vpop_at(base, 90)
+  enrolled <- s0$ID[s0$ACTIVE_CRPS == 1]
+  rows <- lapply(days, function(dd) {
+    st <- dd * DAY
+    d <- CRPS_vpop(mod, n = n,
+                   pars = list(REHAB = 1, REHAB_T0 = st, REHAB_DUR = 180 * DAY),
+                   events = comb_ev(ev_prednisolone(st), ev_nac(st, days = 180)),
+                   end = end)
+    s <- vpop_at(d, 1095); s <- s[s$ID %in% enrolled, ]
+    data.frame(start_day = dd, n = nrow(s),
+               NRS_3y = round(mean(s$PAIN), 2),
+               pct_remission = round(100 * mean(s$PAIN < 2), 1),
+               pct_latched = round(100 * mean(s$LATCHED), 1))
+  })
+  tab <- do.call(rbind, rows)
+  cat("\n=== 12. THERAPEUTIC WINDOW, GRADED (enrolled CRPS patients) ===\n")
+  print(tab, row.names = FALSE)
+  cat("In v1 this was a step from 100% cure at day 90 to 0% at day 95.\n")
+  cat("With a distributed trait it becomes a declining curve, which is the\n")
+  cat("shape an early-treatment trial would actually measure.\n")
+  invisible(tab)
 }
 
 ## ---------------------------------------------------------------------------
@@ -1022,5 +1354,8 @@ CRPS_report <- function(mod) {
     dose_timing = CRPS_dose_vs_timing(mod),
     ordering    = CRPS_phenotype_ordering(mod),
     bone        = CRPS_bone_axis(mod),
-    scs         = CRPS_scs_habituation(mod)))
+    scs         = CRPS_scs_habituation(mod),
+    vpop_inc    = CRPS_vpop_incidence(mod),
+    vpop_arms   = CRPS_vpop_arms(mod),
+    vpop_window = CRPS_vpop_window(mod)))
 }

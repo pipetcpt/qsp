@@ -650,4 +650,42 @@ digraph CRPS_QSP {
     PRED_PD -> Window [style=dashed, color="#2e7d32", label="조기 전용 효과"];
     Rehab_PD -> Window [style=dashed, color="#2e7d32", label="지연에도 루프를 직접 겨냥"];
     Neridronate -> Window [style=dashed, color="#2e7d32", label="발병 <6-12개월에서 효과"];
+
+    /* ===================================================================
+       v1.1 검증 추가: 공포-회피 소거 · 비가역 조직 변화 · 가상 집단
+       (2026-12-16 validation: fear extinction, structural ratchet,
+        virtual population)
+       =================================================================== */
+    subgraph cluster_v11 {
+        label = "v1.1 검증 추가 (fear extinction · structural ratchet · population)";
+        style = "rounded,filled"; fillcolor = "#eceff1"; color = "#455a64";
+        fontsize = 13; fontname = "Helvetica-Bold";
+        FearExt     [label="공포-회피 소거\nfear extinction\nKEXT, EXT_FLOOR", shape=box, style=filled, fillcolor="#c8e6c9"];
+        StructState [label="비가역 조직 변화 STRUCT\n소섬유 소실 (IENFD -29%)\n+ 관절낭 구축", shape=box, style=filled, fillcolor="#ffe0b2"];
+        TraitDist   [label="형질 분포 (가상 집단)\nKFEAR · KEXT · SYMP_TONE\n· INJ_AMP · 순응도", shape=box, style=filled, fillcolor="#d1c4e9"];
+        Incidence   [label="골절 후 CRPS 발생률\n~7% (3개월)", shape=ellipse, style=filled, fillcolor="#b3e5fc"];
+        OutcomeDist [label="1년 결과 분포\n~75% 호전 / ~25% 잠금", shape=ellipse, style=filled, fillcolor="#b3e5fc"];
+        BudapestDom [label="Budapest 폭(breadth) 규칙\n4영역 중 3영역 이상", shape=box, style=filled, fillcolor="#f8bbd0"];
+    }
+
+    /* v1.1 연결 */
+    FearExt -> Avoidance [arrowhead=tee, color="#2e7d32", penwidth=2, label="이득 자체를 감쇠", constraint=false];
+    TraitDist -> FearExt [style=dashed, color="#6a1b9a"];
+    TraitDist -> Avoidance [style=dashed, color="#6a1b9a", constraint=false];
+    TraitDist -> SympOutflow [style=dashed, color="#6a1b9a", constraint=false];
+    TraitDist -> Incidence [color="#0277bd", penwidth=2];
+    SympOutflow -> Incidence [color="#0277bd", label="혈관운동 영역이 진단을 결정", constraint=false];
+    Incidence -> OutcomeDist [color="#0277bd"];
+    GliaState -> OutcomeDist [color="#b71c1c", label="잠금 = 비호전 분획", constraint=false];
+    FearExt -> OutcomeDist [color="#2e7d32", label="자연 호전 분획"];
+    ROS_node -> StructState [color="#e65100", constraint=false];
+    Hypoxia -> StructState [color="#e65100", constraint=false];
+    DisuseState -> StructState [color="#e65100", penwidth=2, constraint=false];
+    StructState -> PeriphSensNode [color="#e65100", label="잔존 통증", constraint=false];
+    StructState -> ROM_end [arrowhead=tee, color="#e65100", label="고정된 가동범위 손실", constraint=false];
+    BudapestDom -> CSS_score [style=dotted, color="#ad1457", constraint=false];
+    TempAsym_end -> BudapestDom [color="#ad1457", constraint=false];
+    Edema_end -> BudapestDom [color="#ad1457", constraint=false];
+    ROM_end -> BudapestDom [color="#ad1457", constraint=false];
+    NRS_pain -> BudapestDom [color="#ad1457", constraint=false];
 }
