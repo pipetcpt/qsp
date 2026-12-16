@@ -260,6 +260,36 @@ digraph CAP_QSP {
   /* ============================================================
      13. Resolution & repair
      ============================================================ */
+  /* ============================================================
+     12b. Adaptive opsonisation -- the pre-antibiotic "crisis" arm.
+     Added 2026-12-16: the mrgsolve model asserted the day 7-9 crisis as a
+     calibration anchor but had no mechanism for it, and this map had no
+     adaptive arm at all. PRIM and ADA are now explicit ODE states.
+     ============================================================ */
+  subgraph cluster_adapt {
+    label="12b. 적응 옵소닌화 · 위기 (Adaptive Opsonisation — the \"Crisis\")";
+    style=filled; color="#cfd9ea"; fillcolor="#e7edf8";
+    Ag_uptake [label="Capsular antigen uptake
+(alveolar DC → draining node)"];
+    Bcell_prime [label="B-cell priming (PRIM)
+antigen-TRIGGERED", fillcolor="#b9c9e6"];
+    Clonal_exp [label="Clonal expansion
+(antigen-INDEPENDENT once primed)"];
+    Tfh_help [label="Tfh / germinal-centre
+help"];
+    AntiCaps_IgG [label="Type-specific anti-capsular
+IgG (ADA)", fillcolor="#b9c9e6"];
+    Opsonic_capacity [label="Opsonic capacity
+(per-capita rate AND capsule-set
+phagocytic capacity ceiling)", fillcolor="#b9c9e6"];
+    Crisis [label="\"Crisis\" at day 7-9
+(host-only clearance)", fillcolor="#b9c9e6"];
+    Vaccine_IgG [label="PCV20 / PPSV23
+pre-existing anti-capsular IgG"];
+    Immunosupp_ada [label="Immunosuppression
+blunts the response"];
+  }
+
   subgraph cluster_res {
     label="13. 해소 · 조직 복구 (Resolution & Repair)";
     style=filled; color="#dde8c8"; fillcolor="#f0f6e4";
@@ -364,6 +394,17 @@ digraph CAP_QSP {
   NK_gd -> IFNg; IFNg -> MonoMac_M1;
   Th17 -> IL17A; IL17A -> GCSF_GMCSF; IL17A -> CXCL1_2;
   Complement_op -> Phagocytosis;
+
+  /* ---- adaptive opsonisation arm (added 2026-12-16) ---- */
+  PAMP_pool -> Ag_uptake; Capsule -> Ag_uptake [label="capsular polysaccharide"];
+  Ag_uptake -> Bcell_prime; Bcell_prime -> Clonal_exp; Tfh_help -> Clonal_exp;
+  Clonal_exp -> AntiCaps_IgG; AntiCaps_IgG -> Opsonic_capacity;
+  Vaccine_IgG -> AntiCaps_IgG [label="pre-loads ADA_0"];
+  Immunosupp_ada -> Clonal_exp [label="↓", style=dashed, color="#b03030"];
+  Opsonic_capacity -> Phagocytosis [label="↑ per-capita AND ↑ ceiling"];
+  Opsonic_capacity -> Crisis; Crisis -> Bacterial_clearance;
+  Capsule -> Opsonic_capacity [label="↓ until opsonised", style=dashed, color="#b03030"];
+  Hydrocortisone -> Opsonic_capacity [label="↓ (adverse arm; raises burden\nbut does NOT flip net mortality)", style=dashed, color="#b03030"];
   Neut_lung -> Phagocytosis; Neut_lung -> NETs; Neut_lung -> MPO_NE; Neut_lung -> ROS_burst;
   Phagocytosis -> Bacterial_clearance;
   NETs -> Barrier_perm; MPO_NE -> Barrier_perm; MPO_NE -> Surfactant [label="degradation", style=dashed, color="#b03030"];

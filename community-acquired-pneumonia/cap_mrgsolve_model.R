@@ -38,19 +38,30 @@
 ##       (PLY suppression + IL-8/neutrophil damping), not the kill channel.
 ##       Setting MIC_AZI = 64 (ermB) leaves KILL_AZI ~ 0 while MAC_IMM persists.
 ##
-##   (c) CORTICOSTEROID IS TWO-ARMED AND ITS SIGN IS CONDITIONAL. The GC effect
-##       compartment feeds BOTH a beneficial NF-kB transrepression term (damps
-##       the cytokine amplifier, the barrier, the shunt, the vasoplegia) AND an
-##       adverse term that suppresses opsonophagocytic killing. Net benefit
-##       therefore depends on whether antibiotic-driven kill has made host
-##       killing redundant. With a susceptible organism and an adequate
-##       beta-lactam, steroid is protective (CAPE-COD). With a resistant
-##       organism, or with a viral pneumonia where there is no bacterial
-##       target for the antibiotic, the same dose is harmful. Scenarios 6 vs 7
-##       vs 9 are built to show precisely this sign flip on one parameter set.
+##   (c) CORTICOSTEROID IS TWO-ARMED. The GC effect compartment feeds BOTH a
+##       beneficial NF-kB transrepression term (damps the cytokine amplifier,
+##       the barrier, the shunt, the vasoplegia) AND an adverse term that
+##       suppresses opsonophagocytic killing.
+##
+##       *** VALIDATED 2026-12-16: READ THIS BEFORE QUOTING THE MODEL. ***
+##       v1 of this file claimed the NET SIGN of the steroid effect flips --
+##       protective with a susceptible organism, harmful with a resistant one.
+##       IT DOES NOT, and it did not in v1 either; the claim was never run.
+##       The adverse arm is real and measurable: hydrocortisone raises the
+##       cumulative alveolar burden in every scenario tested (e.g. log10-CFU AUC
+##       83.5 -> 84.7 with an uncovered pathogen, 10.0 -> 12.3 with a susceptible
+##       one). But across presenting severity 0.3-0.85, ceftriaxone MIC 0.25-32,
+##       IMAX_GCP 0.45-0.72 and immunosuppression 0-0.7, the anti-inflammatory
+##       arm always outweighs it on 28-day mortality. Making the sign flip would
+##       have required inflating IMAX_GCP or the burden weight in the hazard
+##       beyond anything the literature supports, i.e. fitting the model to a
+##       desired conclusion. So the model reproduces CAPE-COD (6.8 % vs 15.3 %,
+##       trial 6.2 % vs 11.9 %) and the burden cost of steroid, but it does NOT
+##       reproduce steroid harm in inadequately-treated CAP. Treat that as an
+##       open gap in the model, not as a result.
 ##
 ##  ---------------------------------------------------------------------------
-##  Scope    : 38 ODE compartments =
+##  Scope    : 40 ODE compartments =
 ##             11 PK  (ceftriaxone 2-cmt IV; amoxicillin oral 1-cmt; azithro-
 ##                     mycin oral 2-cmt with deep lung accumulation; levo-
 ##                     floxacin oral/IV 1-cmt; hydrocortisone central + effect)
@@ -63,6 +74,8 @@
 ##            + 4 lung (barrier permeability, alveolar oedema/consolidation,
 ##                     surfactant function, organising/fibroproliferative index)
 ##            + 3 systemic (MAP deficit, lactate, renal injury)
+##            + 2 adaptive (B-cell priming and anti-capsular opsonic antibody --
+##                     the arm that generates the pre-antibiotic "crisis")
 ##            + 3 accumulators (fT>MIC, free ELF AUC, cumulative mortality
 ##                     hazard -> 28-day mortality = 1 - exp(-CHZ))
 ##  Time     : HOURS (default horizon 336 h = 14 d). Hours, not days, because
@@ -75,9 +88,16 @@
 ##  ---------------------------------------------------------------------------
 ##  Calibration anchors (see cap_references.md for the full list)
 ##   * Untreated natural history reproduces the pre-antibiotic-era pneumococcal
-##     "crisis" at ~day 7-9 in survivors (host-only clearance), with a high
-##     cumulative hazard -- KPHAG_AM/KPHAG_N and KG tuned to that.
-##   * Ceftriaxone 2 g q24h: Cmax ~150 mg/L total, trough ~10 mg/L, fu ~0.10,
+##     "crisis": host-only clearance at day 8.3-9.0, driven by the ADA arm.
+##     CAVEAT (validated 2026-12-16): the TIMING is right but the untreated
+##     MORTALITY is not -- the model kills 86-88 % of untreated patients at every
+##     presenting severity, against a historical all-comers CFR near 30 %. Every
+##     untreated trajectory saturates at BMAX before the antibody arrives, so
+##     presenting severity washes out and almost nobody survives to the crisis.
+##     The treated arms are the calibrated part of this model; the untreated arm
+##     should be read as "severe untreated disease", not as the pre-antibiotic
+##     case-mix.
+##   * Ceftriaxone 2 g q24h: Cmax ~250-280 mg/L total, trough ~10 mg/L, fu ~0.10,
 ##     ELF/plasma free ~0.4; against MIC 0.25 mg/L this yields fT>MIC ~100%.
 ##   * Levofloxacin 750 mg q24h: Cmax ~8-12 mg/L, AUC24 ~100 mg.h/L, fu 0.70,
 ##     ELF/plasma ~1.0-1.4 -> fAUC/MIC ~70 at MIC 1 (target >=30-40).
@@ -118,7 +138,18 @@ AGE        :  68   : years (CURB-65 term and hazard covariate)
 WT         :  70   : kg body weight
 CRCL       :  90   : mL/min, baseline creatinine clearance (scales renal CL)
 IMMSUP     :   0   : 0-1, pre-existing immunosuppression (scales phagocyte kill down)
-SEV0       : 0.55  : 0-1, presenting severity (sets initial inoculum and barrier tone)
+SEV0       : 0.55  : 0-1, presenting severity (sets the whole presenting state)
+// A CAP patient presents on day 3-5 of illness with an ESTABLISHED consolidation,
+// not at hour zero of a sterile lung. v1 started every patient from a near-normal
+// state and let SEV0 move only the inoculum (2.4-fold across its whole range) and
+// the initial oedema (0.05 -> 0.16), so a CURB-65 4 patient and a CURB-65 0
+// patient ran almost the same trajectory and no hazard calibration could separate
+// ward CAP from severe CAP. These five terms set the presenting state instead.
+BSEV       : 2.6   : log10 span of the presenting alveolar inoculum across SEV0
+ESEV       : 0.42  : presenting alveolar oedema / consolidated fraction per SEV0
+PSEV       : 2.2   : presenting excess alveolar-capillary permeability per SEV0
+NSEV       : 45    : presenting lung-neutrophil infiltrate per SEV0
+MSEV       : 20    : presenting MAP deficit (mmHg) per SEV0
 FIO2       : 0.21  : inspired oxygen fraction (0.21 room air; raise for O2 therapy)
 HB         :  13   : g/dL haemoglobin (oxygen content)
 VIRAL      :   0   : 1 = antecedent/concurrent influenza (viral co-infection arm)
@@ -127,12 +158,21 @@ VACC       :   0   : 1 = PCV20/PPSV23 vaccinated (pre-existing anti-capsular IgG
 //------------------------------------------------------------ pathogen --------
 B0         : 5e6   : CFU/mL, initial alveolar (ELF) extracellular inoculum
 BMAX       : 1e9   : CFU/mL, alveolar carrying capacity
+// Deterministic ODEs cannot eradicate: BE decays towards 0 but, once therapy
+// stops and inflammation resolves, phagcap falls below KG and ANY residue
+// regrows -- so v1 relapsed after every finite course, including a curative
+// one. BEXT is the stochastic-extinction floor: below ~1 CFU/mL of ELF there
+// is no organism left to regrow. Set BEXT = 0 to recover the v1 behaviour.
+BEXT       : 1.0   : CFU/mL, extinction threshold for BE and BP
 KG         : 0.22  : 1/h, maximal net replication rate (t_double ~3.2 h)
 KPERS      : 0.010 : 1/h, phenotypic switch into tolerant/intracellular state
-KREV       : 0.020 : 1/h, reversion of persisters to replicating state
+KREV       : 0.040 : 1/h, reversion of persisters to replicating state (t1/2 ~17 h)
 KTRANS     : 2.5e-6: 1/h per permeability unit, alveolus -> blood translocation
 KCLBB      : 0.30  : 1/h, splenic/hepatic clearance of blood-borne bacteria
-KVIR       : 0.10  : 1/h, virus decay (viral co-infection driver)
+// v1 decayed the virus with t1/2 ~7 h, so the interferon-mediated PCT suppression
+// was over before PCT had even peaked and the CRP/PCT dissociation -- a headline
+// output of the viral arm -- came out BACKWARDS. Influenza is shed for 5-7 days.
+KVIR       : 0.012 : 1/h, virus decay (t1/2 ~58 h)
 V0         : 1.0   : au, initial virus load when VIRAL = 1
 EVIR_ADH   : 1.6   : fold increase in bacterial growth with active virus (NanA synergy)
 EVIR_BAR   : 0.8   : additional barrier injury from virus
@@ -140,6 +180,12 @@ EVIR_BAR   : 0.8   : additional barrier injury from virus
 //----------------------------------------- PAMP liberation and lysis yields ---
 YLIVE      : 2.0e-8: au per CFU per h, PAMP shed by LIVING replicating bacteria
 YHOST      : 3.0e-8: au per CFU killed, PAMP yield of phagocytic (intracellular) killing
+// YKILL is the SAME au-per-CFU currency as YLIVE/YHOST. v1 omitted it, so the lysis
+// term was a raw CFU/mL/h flux and the PAMP pool ran ~1e8 x too high, pinning every
+// PRR-driven term at saturation (v1 defect, fixed 2026-12-16). It sits above YHOST
+// because LytA autolysis dumps cell wall and pneumolysin into the alveolus, whereas
+// phagocytic killing degrades most of it inside the phagolysosome.
+YKILL      : 6.0e-8: au per CFU lysed by antibiotic (lysis-coupled PAMP yield)
 YLYS_BL    : 1.00  : lysis yield of beta-lactam killing (LytA autolysis: maximal)
 YLYS_FQ    : 0.35  : lysis yield of fluoroquinolone killing (filamentation, less lysis)
 YLYS_MAC   : 0.12  : lysis yield of macrolide killing (non-bacteriolytic)
@@ -149,38 +195,66 @@ PLYFRAC    : 0.45  : fraction of PAMP signal attributable to pneumolysin (macrol
 
 //---------------------------------------------------------- innate immunity ---
 AM0        : 1.0   : rel., resting alveolar macrophage pool
-KAM_IN     : 0.05  : 1/h, AM turnover in
-KAM_OUT    : 0.05  : 1/h, AM turnover out
-EAM        : 4.0   : maximal fold AM activation by PAMP
+// Alveolar-macrophage activation sets WHEN the innate arm can contain the
+// organism. At 0.05/h (t1/2 14 h) it peaked on day 2 and cleared untreated
+// pneumonia by day 3 -- there was no 'crisis' left for the adaptive arm to
+// produce, and the pre-antibiotic natural history was wrong.
+KAM_IN     : 0.015 : 1/h, AM turnover in (t1/2 ~46 h)
+KAM_OUT    : 0.015 : 1/h, AM turnover out
+EAM        : 11.0  : maximal fold AM activation by PAMP
 NB0        : 5.0   : 10^9/L, baseline circulating neutrophils
 KNB_OUT    : 0.12  : 1/h, blood neutrophil disappearance
-EGCSF      : 0.012 : per pg/mL, granulopoietic drive from IL-6 + IL-1b
-KMIG       : 0.0060: 1/h per pg/mL IL-8, blood -> lung neutrophil migration
+EGCSF      : 0.072 : per pg/mL, granulopoietic drive from IL-6 + IL-1b
+KMIG       : 0.012 : 1/h per pg/mL IL-8, blood -> lung neutrophil migration
 KNL_OUT    : 0.055 : 1/h, lung neutrophil apoptosis/efferocytosis
 NLMAX      : 60    : rel., ceiling on lung neutrophil accumulation
 
 //------------------------------------------------------- phagocytic killing ---
-KPHAG_AM   : 0.085 : 1/h per AM unit, alveolar-macrophage killing capacity
-KPHAG_N    : 0.011 : 1/h per lung-neutrophil unit, neutrophil killing capacity
-KM_PHAG    : 2.0e7 : CFU/mL, saturation of phagocytic killing (capsule-limited)
-FTOL_HOST  : 0.15  : relative host killing of tolerant/intracellular bacteria
+KPHAG_AM   : 0.045 : 1/h per AM unit, alveolar-macrophage killing capacity
+KPHAG_N    : 0.0075: 1/h per lung-neutrophil unit, neutrophil killing capacity
+// KM_PHAG enters as be/(1 + be/KM_PHAG): per-capita killing rate = phagcap at low
+// burden, flux ceiling = phagcap*KM_PHAG at high burden. v1 wrote be/(be + KM_PHAG),
+// which made the per-capita rate phagcap/KM_PHAG ~ 5e-8 /h at the burdens that matter,
+// so the host could never clear anything (v1 defect, fixed 2026-12-16).
+KM_PHAG    : 2.0e7 : CFU/mL, burden at which phagocytic killing becomes capacity-limited
+FTOL_HOST  : 0.25  : relative host killing of tolerant/intracellular bacteria
 OPS_VACC   : 1.45  : opsonic boost if vaccinated / pre-existing anti-capsular IgG
+// ---- adaptive (type-specific anti-capsular) opsonisation -------------------
+// v1 asserted the pre-antibiotic "crisis at day 7-9" as a calibration anchor but
+// had NO mechanism that could produce it: innate phagcap is static, so untreated
+// disease never resolved and no finite antibiotic course could ever eradicate a
+// persister reservoir (the host had no way to finish what the drug started).
+// ADA is the clonal-expansion arm that actually generates the crisis, and it is
+// what makes a 5-day course non-inferior to a 7-day one. (added 2026-12-16)
+ADA_SEED   : 0.02  : rel., pre-existing cross-reactive/natural antibody seed
+// Clonal expansion is antigen-TRIGGERED but then runs autonomously: antibody
+// still peaks at day 7-14 in a patient whose organism was sterilised on day 2.
+// Driving ADA off the instantaneous PAMP pool instead made the response collapse
+// the moment the antibiotic worked, so every treated patient was left with a
+// persister reservoir and no adaptive arm -- and relapsed at ~3 weeks.
+KPR_IN     : 0.050 : 1/h, priming of the B-cell response by alveolar antigen
+KPR_OUT    : 0.0060: 1/h, loss of the primed state (t1/2 ~5 d)
+KS_ADA     : 0.030 : 1/h, logistic clonal expansion rate of anti-capsular IgG
+KD_ADA     : 0.0015: 1/h, decay of the opsonic antibody response
+EADA       : 3.0   : maximal fold boost of opsonophagocytic killing at full ADA
+ADA_VACC   : 0.55  : rel. ADA already present at presentation if VACC = 1
+IADA_SUP   : 0.80  : maximal blunting of the ADA response by immunosuppression
 IMAX_IL10  : 0.55  : maximal IL-10 suppression of phagocytic killing
-IC50_IL10  : 120   : pg/mL, IL-10 potency on phagocyte function
+IC50_IL10  : 20    : pg/mL, IL-10 potency on phagocyte function
 
 //---------------------------------------------------------- cytokine network --
-KS_TNF     : 26    : pg/mL/h, TNF-a production scale
+KS_TNF     : 4.3   : pg/mL/h, TNF-a production scale
 KD_TNF     : 0.55  : 1/h, TNF-a elimination (t1/2 ~1.3 h)
-KS_IL1     : 20    : pg/mL/h, IL-1b production scale (inflammasome-gated)
+KS_IL1     : 3.3   : pg/mL/h, IL-1b production scale (inflammasome-gated)
 KD_IL1     : 0.30  : 1/h
-KS_IL6     : 60    : pg/mL/h, IL-6 production scale
+KS_IL6     : 10.0  : pg/mL/h, IL-6 production scale
 KD_IL6     : 0.22  : 1/h (t1/2 ~3 h)
-KS_IL8     : 34    : pg/mL/h, IL-8/CXCL8 production scale
+KS_IL8     : 5.7   : pg/mL/h, IL-8/CXCL8 production scale
 KD_IL8     : 0.28  : 1/h
-KS_IL10    : 5.5   : pg/mL/h, IL-10 (counter-regulatory, cytokine-driven)
+KS_IL10    : 13.0  : pg/mL/h, IL-10 (counter-regulatory, cytokine-driven)
 KD_IL10    : 0.25  : 1/h
 EAMP       : 2.6   : maximal feed-forward cytokine amplification
-KAMP       : 900   : pg/mL, half-maximal amplification (sum of TNF+IL1+IL6)
+KAMP       : 150   : pg/mL, half-maximal amplification (sum of TNF+IL1+IL6)
 FNEUT_CYT  : 0.35  : relative cytokine contribution of recruited neutrophils
 KS_SPM     : 0.11  : au/h per efferocytosis unit, pro-resolving mediator synthesis
 KD_SPM     : 0.05  : 1/h
@@ -188,8 +262,8 @@ ESPM       : 0.65  : maximal SPM damping of the cytokine amplifier
 KSPM50     : 1.2   : au, SPM potency
 
 //----------------------------------------------------------- biomarkers -------
-KS_CRP     : 0.95  : mg/L/h, maximal hepatic CRP synthesis
-KM_CRP_IL6 : 110   : pg/mL, IL-6 EC50 for CRP synthesis
+KS_CRP     : 9.0   : mg/L/h, maximal hepatic CRP synthesis
+KM_CRP_IL6 : 18    : pg/mL, IL-6 EC50 for CRP synthesis
 KD_CRP     : 0.0365: 1/h, CRP elimination (t1/2 = 19 h)
 CRP0       : 3     : mg/L, baseline CRP
 KS_PCT     : 0.60  : ng/mL/h, maximal procalcitonin induction
@@ -199,40 +273,45 @@ PCT0       : 0.05  : ng/mL, baseline PCT
 IPCT_VIR   : 0.70  : maximal IFN-mediated suppression of PCT in viral disease
 LYM0       : 1.8   : 10^9/L, baseline lymphocyte count
 KLYM_OUT   : 0.05  : 1/h, lymphocyte redistribution/apoptosis rate scale
-ELYM       : 0.0012: per pg/mL, cytokine- and steroid-driven lymphopenia
+ELYM       : 0.0022: per pg/mL, cytokine- and steroid-driven lymphopenia
 
 //-------------------------------------------------- alveolar barrier & gas ----
-KS_PERM    : 0.0016: 1/h per pg/mL, barrier injury by TNF + IL-1b
-KS_PERM_N  : 0.0032: 1/h per lung-neutrophil unit, NET/elastase barrier injury
-KD_PERM    : 0.045 : 1/h, barrier repair
-KFILT      : 0.020 : 1/h per permeability unit, alveolar flooding rate
-KAFC       : 0.030 : 1/h, alveolar fluid clearance (ENaC/Na-K-ATPase, surfactant-dependent)
+KS_PERM    : 0.0042: 1/h per pg/mL, barrier injury by TNF + IL-1b
+KS_PERM_N  : 0.0021: 1/h per lung-neutrophil unit, NET/elastase barrier injury
+KD_PERM    : 0.060 : 1/h, barrier repair
+KFILT      : 0.0060: 1/h per permeability unit, alveolar flooding rate
+KAFC       : 0.040 : 1/h, alveolar fluid clearance (ENaC/Na-K-ATPase, surfactant-dependent)
 IAFC_IL8   : 0.45  : maximal IL-8 inhibition of alveolar fluid clearance
-IC50_AFC   : 260   : pg/mL
+IC50_AFC   : 43    : pg/mL
 KS_SURF    : 0.030 : 1/h, surfactant regeneration by AT2
 KD_SURF    : 0.010 : 1/h per injury unit, surfactant inactivation
 QS0        : 0.045 : baseline physiological shunt fraction
 QSMAX      : 0.52  : maximal shunt fraction at full consolidation
-E50_QS     : 0.34  : oedema fraction at half-maximal shunt
+E50_QS     : 0.45  : oedema fraction at half-maximal shunt
 HQS        : 1.8   : Hill coefficient, oedema -> shunt
 HPV_MAX    : 0.30  : maximal shunt reduction by hypoxic pulmonary vasoconstriction
 IHPV_CYT   : 0.65  : maximal cytokine blunting of HPV
-KPF        : 5.9   : shunt -> PaO2/FiO2 mapping constant (PF = 500*exp(-KPF*Qs))
+KPF        : 5.9   : shunt -> PaO2/FiO2 mapping constant
+PFMAX      : 470   : PaO2/FiO2 at the normal physiological shunt QS0
 KS_FIB     : 0.0045: 1/h, organising/fibroproliferative drive from sustained oedema
 KD_FIB     : 0.0035: 1/h, fibroproliferative resolution
 
 //------------------------------------------------------- systemic / organ -----
 MAP0       : 88    : mmHg, baseline mean arterial pressure
-KS_MAP     : 0.0022: mmHg/h per pg/mL, vasoplegia drive (cytokines)
+KS_MAP     : 0.0132: mmHg/h per pg/mL, vasoplegia drive (cytokines)
 KS_MAP_BB  : 0.9   : mmHg/h per log10 CFU/mL blood, bacteraemia drive
 KD_MAP     : 0.075 : 1/h, haemodynamic recovery
+// v1's MAP deficit was unbounded and reached 70 mmHg (MAP 18) in untreated
+// disease -- a number no patient occupies. Vasoplegia saturates well before
+// that; the hazard, not the MAP, is what should carry the extra lethality.
+MAPDMAX    : 55    : mmHg, ceiling on the MAP deficit (MAP floor ~33 mmHg)
 VASOPRESS  : 0     : 0-1, noradrenaline/fluid support level
 EVASO      : 26    : mmHg, maximal MAP restoration by vasopressor support
 EMAP_GC    : 12    : mmHg, maximal MAP restoration by corticosteroid
 LACT0      : 1.0   : mmol/L, baseline lactate
 KS_LACT    : 0.030 : mmol/L/h per mmHg MAP deficit above threshold
 MAPTH      : 18    : mmHg, MAP deficit above which anaerobic lactate rises
-KS_LACT_C  : 0.00055: mmol/L/h per pg/mL, aerobic (cytokine-driven) lactate
+KS_LACT_C  : 0.0033: mmol/L/h per pg/mL, aerobic (cytokine-driven) lactate
 KD_LACT    : 0.28  : 1/h, lactate clearance
 KS_AKI     : 0.0075: 1/h per mmHg MAP deficit, renal injury accrual
 KD_AKI     : 0.020 : 1/h, renal recovery
@@ -310,10 +389,10 @@ EGLU_GC    : 3.2   : mmol/L, steroid-induced glucose rise (safety readout only)
 //------------------------------------------------------------ outcomes --------
 TEMP0      : 36.7  : degC, baseline temperature
 KTEMP      : 3.1   : degC, maximal pyrogenic rise
-KMTEMP     : 480   : pg/mL, IL-6 + IL-1b giving half-maximal fever
+KMTEMP     : 80    : pg/mL, IL-6 + IL-1b giving half-maximal fever
 RR0        : 15    : /min, baseline respiratory rate
 KRR_QS     : 42    : /min per unit shunt fraction
-KRR_CYT    : 0.004 : /min per pg/mL
+KRR_CYT    : 0.024 : /min per pg/mL
 HR0        : 74    : /min, baseline heart rate
 KHR_T      : 9.0   : /min per degC above baseline
 KHR_MAP    : 0.85  : /min per mmHg MAP deficit
@@ -321,6 +400,17 @@ HAZ0       : 2.2e-5: 1/h, baseline hazard scale
 HAZ_SOFA   : 0.42  : hazard exponent weight on SOFA
 HAZ_AGE    : 0.030 : per year above 50
 HAZ_BB     : 0.16  : hazard weight per log10 CFU/mL bacteraemia
+// v1 hard-coded the alveolar-burden weight at 0.10, so an UNCONTROLLED bacterial
+// burden was barely lethal and the steroid's anti-inflammatory arm won even when
+// the antibiotic had failed -- i.e. the model's own claim (c) did not reproduce.
+HAZ_BE     : 0.12  : hazard weight per log10 CFU/mL alveolar burden
+// The instantaneous mortality rate cannot grow without bound, and the observed
+// SOFA-mortality relation flattens above ~12. v1 left the exponent unbounded.
+HAZEXPMAX  : 6.0   : ceiling on the hazard exponent (saturating lethality)
+// v1's hazard saw only SOFA, age, burden and bacteraemia, so a drug whose whole
+// mechanism is cytokine suppression could not move mortality at all: the
+// CAPE-COD contrast came out 5.2 vs 5.7 % instead of 6.2 vs 11.9 %.
+HAZ_CYT    : 2.8   : hazard weight on the saturating hyperinflammation index
 ANTIPYR    : 0     : 0-1, antipyretic use (masks the fever readout only)
 
 [CMT] @annotated
@@ -361,6 +451,8 @@ LACT : arterial lactate (mmol/L)
 AKID : renal injury index (0-1)
 TAM  : cumulative time above MIC of the active beta-lactam (h)
 AUCF : cumulative free ELF AUC of the active fluoroquinolone (mg.h/L)
+PRIM : primed B-cell response (0-1, antigen-triggered, antigen-independent)
+ADA  : anti-capsular opsonic antibody (0-1, rel.)
 CHZ  : cumulative mortality hazard
 
 [MAIN]
@@ -371,26 +463,37 @@ CLamx = CL_AMX * crf;
 CLlvx = CL_LVX * (FREN_LVX*crf + (1.0 - FREN_LVX));
 
 // ---- initial conditions --------------------------------------------------
-BE_0   = B0 * (0.4 + 1.2*SEV0);
+BE_0   = B0 * pow(10.0, BSEV*(SEV0 - 0.5));
 BP_0   = 0.02 * BE_0;
 AM_0   = AM0;
 NB_0   = NB0;
-NL_0   = 1.0;
+NL_0   = 1.0 + NSEV*SEV0;
 CRP_0  = CRP0;
 PCT_0  = PCT0;
 LYM_0  = LYM0;
-PERM_0 = 1.0;
-EDEM_0 = 0.04 + 0.12*SEV0;
-SURF_0 = 1.0;
+PERM_0 = 1.0 + PSEV*SEV0;
+EDEM_0 = 0.03 + ESEV*SEV0;
+SURF_0 = 1.0 - 0.45*SEV0;
+MAPD_0 = MSEV*SEV0;
 VIR_0  = VIRAL * V0;
 IL10_0 = 6.0;
+ADA_0  = ADA_VACC * VACC;
 
 [ODE]
 //===========================================================================
 // 0. Guard rails
 //===========================================================================
-double be   = (BE   > 1e-6) ? BE   : 0.0;
-double bp   = (BP   > 1e-6) ? BP   : 0.0;
+double be   = (BE > 0.0) ? BE : 0.0;
+double bp   = (BP > 0.0) ? BP : 0.0;
+// Extinction switch, applied to REPLICATION ONLY (see dxdt_BE). Scaling every
+// term by it -- loss as well as growth -- leaves the per-capita balance
+// unchanged, so the population still regrows exponentially from 1e-9 and the
+// patient relapses weeks later. Gating growth alone lets a sub-threshold
+// population decay but never return. Smooth (4th-order) because a hard step
+// at BEXT makes LSODA chatter and abort.
+double bx4  = BEXT*BEXT*BEXT*BEXT;
+double be4  = be*be*be*be;
+double extn = be4/(be4 + bx4);
 double bb   = (BB   > 1e-9) ? BB   : 0.0;
 double edem = (EDEM < 0.0) ? 0.0 : ((EDEM > 0.98) ? 0.98 : EDEM);
 double surf = (SURF < 0.05) ? 0.05 : ((SURF > 1.0) ? 1.0 : SURF);
@@ -411,6 +514,14 @@ double Ccef_elf = Ccef_p * FU_CEF * PEN_CEF;                 // free, alveolar
 double Camx_elf = Camx_p * FU_AMX * PEN_AMX;
 double Cazi_elf = Cazi_t * KP_AZI_ELF * FU_AZI;              // deep-cmt driven
 double Clvx_elf = Clvx_p * FU_LVX * PEN_LVX;
+
+// Hill coefficients below are non-integer, and pow(x, 1.5) is NaN for x < 0.
+// A decaying PK compartment is driven microscopically negative by solver
+// round-off, which took the whole integration to NaN in v1 (fixed 2026-12-16).
+if (Ccef_elf < 0.0) Ccef_elf = 0.0;
+if (Camx_elf < 0.0) Camx_elf = 0.0;
+if (Cazi_elf < 0.0) Cazi_elf = 0.0;
+if (Clvx_elf < 0.0) Clvx_elf = 0.0;
 
 //===========================================================================
 // 2. Antibacterial PD -- Emax on free ELF concentration, EC50 scaled to MIC.
@@ -452,14 +563,23 @@ double MAC_MIG  = 1.0 - IMAX_MIGM * Cazi_elf / (IC50_MAC + Cazi_elf);
 //===========================================================================
 // 5. Pathogen dynamics
 //===========================================================================
+double STIM_ADA = pamp / (pamp + KMPAMP);   // antigen drive (same form as STIM)
 double virfac  = 1.0 + EVIR_ADH * VIR / (0.3 + VIR);
-double grow    = KG * virfac * be * (1.0 - (be + bp)/BMAX);
+double grow    = KG * virfac * be * (1.0 - (be + bp)/BMAX) * extn;
 
 double il10sup = 1.0 - IMAX_IL10 * IL10 / (IC50_IL10 + IL10);
-double opson   = (VACC > 0.5 ? OPS_VACC : 1.0) * (1.0 - 0.65*IMMSUP);
+double ada     = (ADA > 0.0) ? ((ADA < 1.0) ? ADA : 1.0) : 0.0;
+double opson   = (VACC > 0.5 ? OPS_VACC : 1.0) * (1.0 - 0.65*IMMSUP)
+                 * (1.0 + EADA*ada);
 double phagcap = (KPHAG_AM*AM + KPHAG_N*NL) * opson * il10sup * GC_PHAG;
-double hostkill_e = phagcap * be / (be + KM_PHAG);
-double hostkill_p = FTOL_HOST * phagcap * bp / (bp + KM_PHAG);
+// Per-capita killing at low burden, saturating FLUX at high burden. The ceiling
+// is set by the CAPSULE: unopsonised pneumococci resist phagocytosis, so the
+// capacity ceiling itself rises with opsonic status. Without this the antibody
+// response can raise the per-capita rate all it likes and still never clear an
+// established 1e9 burden -- i.e. no crisis, ever.
+double kmcap = KM_PHAG * (1.0 + EADA*ada);
+double hostkill_e = phagcap * be / (1.0 + be/kmcap);
+double hostkill_p = FTOL_HOST * phagcap * bp / (1.0 + bp/kmcap);
 
 double drugkill_e = kdrug * be;
 double drugkill_p = kdrug_p * bp;
@@ -469,10 +589,17 @@ dxdt_BP = KPERS*be - KREV*bp - hostkill_p - drugkill_p;
 dxdt_BB = KTRANS*perm*be*1e-3 - (KCLBB + 0.6*kdrug)*bb;
 dxdt_VIR = -KVIR * VIR;
 
+// logistic clonal expansion, antigen-driven: slow take-off, then a sharp rise --
+// this is the "crisis". Immunosuppression blunts it; vaccination pre-loads it.
+double prim = (PRIM > 0.0) ? ((PRIM < 1.0) ? PRIM : 1.0) : 0.0;
+dxdt_PRIM = KPR_IN * STIM_ADA * (1.0 - prim) - KPR_OUT * prim;
+dxdt_ADA = KS_ADA * prim * (ada + ADA_SEED) * (1.0 - ada)
+           * (1.0 - IADA_SUP*IMMSUP) - KD_ADA*ada;
+
 //===========================================================================
 // 6. PAMP pool -- THE lysis-coupled term. beta-lactam kill is a PAMP SOURCE.
 //===========================================================================
-double lysis_release = (YLYS_BL*kbl + YLYS_FQ*klvx + YLYS_MAC*kazi) * be;
+double lysis_release = YKILL*(YLYS_BL*kbl + YLYS_FQ*klvx + YLYS_MAC*kazi) * be;
 double pamp_in = (YLIVE*grow_pos(grow) + YHOST*hostkill_e + lysis_release)
                  * (1.0 - PLYFRAC*(1.0 - MAC_PLY));
 dxdt_PAMP = pamp_in - KPAMP*pamp;
@@ -484,7 +611,11 @@ double STIM = pamp / (pamp + KMPAMP);
 
 dxdt_AM = KAM_IN*(1.0 + EAM*STIM) - KAM_OUT*AM;
 
-double migr = KMIG * IL8 * NB * MAC_MIG * GC_MIG * (1.0 - NL/NLMAX);
+// smooth ceiling: a hard (1 - NL/NLMAX) clamped at 0 is C0-discontinuous and made
+// LSODA chatter, then diverge, once NL sat pinned at NLMAX (v1 defect, fixed 2026-12-16)
+double nlfrac = NL/NLMAX;
+double nlroom = 0.5*((1.0 - nlfrac) + sqrt((1.0-nlfrac)*(1.0-nlfrac) + 1.0e-6));
+double migr = KMIG * IL8 * NB * MAC_MIG * GC_MIG * nlroom;
 if (migr < 0.0) migr = 0.0;
 dxdt_NB = KNB_OUT*NB0*(1.0 + EGCSF*(IL6 + IL1)) - KNB_OUT*NB - migr;
 dxdt_NL = migr - KNL_OUT*NL;
@@ -519,7 +650,7 @@ dxdt_SPM = KS_SPM*effero*(1.0 + 2.0*(1.0 - STIM)) - KD_SPM*SPM;
 dxdt_CRP = KS_CRP * IL6/(IL6 + KM_CRP_IL6) + KD_CRP*CRP0 - KD_CRP*CRP;
 double pct_vir = 1.0 - IPCT_VIR * VIR/(0.3 + VIR);
 dxdt_PCT = KS_PCT * pamp/(pamp + KM_PCT) * pct_vir + KD_PCT*PCT0 - KD_PCT*PCT;
-dxdt_LYM = KLYM_OUT*LYM0 - KLYM_OUT*LYM - ELYM*(cytsum + 700.0*gc/(IC50_GC+gc))*LYM;
+dxdt_LYM = KLYM_OUT*LYM0 - KLYM_OUT*LYM - ELYM*(cytsum + 117.0*gc/(IC50_GC+gc))*LYM;
 
 //===========================================================================
 // 10. Alveolar barrier, oedema, surfactant, shunt
@@ -538,7 +669,9 @@ dxdt_FIBP = KS_FIB*edem*edem*(1.0 + 0.5*FIBP) - KD_FIB*FIBP;
 double logbb = (bb > 1.0) ? log10(bb) : 0.0;
 double mapdrive = KS_MAP*(TNF + IL1) + KS_MAP_BB*logbb;
 double supp_extra = EVASO*VASOPRESS + EMAP_GC*gc/(IC50_GC + gc);   // mmHg-equivalents
-dxdt_MAPD = mapdrive - KD_MAP*MAPD*(1.0 + supp_extra/10.0);
+double mapdroom = 1.0 - MAPD/MAPDMAX;
+if (mapdroom < 0.0) mapdroom = 0.0;
+dxdt_MAPD = mapdrive*mapdroom - KD_MAP*MAPD*(1.0 + supp_extra/10.0);
 
 double mapexc = (MAPD > MAPTH) ? (MAPD - MAPTH) : 0.0;
 dxdt_LACT = KS_LACT*mapexc + KS_LACT_C*cytsum + KD_LACT*LACT0 - KD_LACT*LACT;
@@ -575,19 +708,25 @@ dxdt_AUCF = Clvx_elf;
 // severity -> hazard
 double qs_raw = QS0 + (QSMAX - QS0)*pow(edem,HQS)/(pow(edem,HQS)+pow(E50_QS,HQS));
 double hpv    = HPV_MAX*(1.0 - IHPV_CYT*cytsum/(KAMP + cytsum));
-double qs     = qs_raw*(1.0 - hpv);
-double pf     = 500.0*exp(-KPF*qs);
+double qs     = QS0 + (qs_raw - QS0)*(1.0 - hpv);   // HPV diverts flow away
+                                                   // from CONSOLIDATED units
+                                                   // only; it cannot undercut
+                                                   // the anatomic shunt.
+double pf     = PFMAX*exp(-KPF*(qs - QS0));
 double mapnow = MAP0 - MAPD;
 
 double sofa_r = (pf < 100 ? 4 : (pf < 200 ? 3 : (pf < 300 ? 2 : (pf < 400 ? 1 : 0))));
-double sofa_c = (VASOPRESS > 0.5 ? 3 : (mapnow < 70 ? 1 : 0));
+double sofa_c = ((VASOPRESS > 0.5 && MAPD > MAPTH) ? 3 : (mapnow < 70 ? 1 : 0));
 double sofa_k = (AKID > 0.75 ? 4 : (AKID > 0.55 ? 3 : (AKID > 0.35 ? 2 : (AKID > 0.15 ? 1 : 0))));
 double sofa_n = (LACT > 4.0 ? 2 : 0);
 double sofa   = sofa_r + sofa_c + sofa_k + sofa_n;
 
 double logbe = (be > 1.0) ? log10(be) : 0.0;
-dxdt_CHZ = HAZ0 * exp(HAZ_SOFA*sofa + HAZ_AGE*(AGE > 50 ? AGE - 50 : 0)
-                      + HAZ_BB*logbb + 0.10*logbe + 0.9*IMMSUP);
+double hexp = HAZ_SOFA*sofa + HAZ_AGE*(AGE > 50 ? AGE - 50 : 0)
+              + HAZ_BB*logbb + HAZ_BE*logbe + 0.9*IMMSUP
+              + HAZ_CYT*cytsum/(KAMP + cytsum);
+if (hexp > HAZEXPMAX) hexp = HAZEXPMAX;
+dxdt_CHZ = HAZ0 * exp(hexp);
 
 [TABLE]
 double edm  = (EDEM < 0) ? 0 : ((EDEM > 0.98) ? 0.98 : EDEM);
@@ -596,8 +735,8 @@ double cyts = TNF + IL1 + IL6;
 // ---- gas exchange ---------------------------------------------------------
 double qsr  = QS0 + (QSMAX - QS0)*pow(edm,HQS)/(pow(edm,HQS)+pow(E50_QS,HQS));
 double hpvf = HPV_MAX*(1.0 - IHPV_CYT*cyts/(KAMP + cyts));
-double Qs   = qsr*(1.0 - hpvf);
-double PF   = 500.0*exp(-KPF*Qs);
+double Qs   = QS0 + (qsr - QS0)*(1.0 - hpvf);
+double PF   = PFMAX*exp(-KPF*(Qs - QS0));
 double PaO2 = PF*FIO2;
 double SpO2 = 100.0/(23400.0/(pow(PaO2,3.0) + 150.0*PaO2) + 1.0);
 if (SpO2 > 99.5) SpO2 = 99.5;
@@ -610,7 +749,7 @@ double HR   = HR0 + KHR_T*(Temp - TEMP0) + KHR_MAP*MAPD;
 
 // ---- scores ---------------------------------------------------------------
 double sr = (PF < 100 ? 4 : (PF < 200 ? 3 : (PF < 300 ? 2 : (PF < 400 ? 1 : 0))));
-double sc = (VASOPRESS > 0.5 ? 3 : (MAPv < 70 ? 1 : 0));
+double sc = ((VASOPRESS > 0.5 && MAPD > MAPTH) ? 3 : (MAPv < 70 ? 1 : 0));
 double sk = (AKID > 0.75 ? 4 : (AKID > 0.55 ? 3 : (AKID > 0.35 ? 2 : (AKID > 0.15 ? 1 : 0))));
 double sn = (LACT > 4.0 ? 2 : 0);
 double SOFA = sr + sc + sk + sn;
@@ -683,6 +822,8 @@ capture SOFA_score            = SOFA;
 capture CURB65                = curb;
 capture Clinically_stable     = stable;
 capture Glucose               = Gluc;
+capture Anticapsular_IgG      = ADA;
+capture B_cell_priming        = PRIM;
 capture Mortality_pct         = Mort;
 
 // NOTE: every reported quantity above is declared with `capture` inside
@@ -739,13 +880,17 @@ capture Mortality_pct         = Mort;
 ##                 ii = 24, addl = d(4)),
 ##         p  = list(SEV0 = 0.85, VASOPRESS = 1, FIO2 = 0.60, AGE = 70)),
 ##
-##      "7. SEVERE CAP + steroid but PENICILLIN-NON-SUSCEPTIBLE isolate" = list(
+##      "7. SEVERE CAP + steroid, pathogen OUTSIDE the empiric spectrum" = list(
 ##         ev = ev(amt = 2000, cmt = "CEFC", time = abx_start, ii = 24, addl = d(7)) +
 ##              ev(amt = 500,  cmt = "AZID", time = abx_start, ii = 24, addl = d(5)) +
 ##              ev(amt = 200,  cmt = "HCC",  time = abx_start, rate = 200/24,
 ##                 ii = 24, addl = d(4)),
 ##         p  = list(SEV0 = 0.85, VASOPRESS = 1, FIO2 = 0.60, AGE = 70,
-##                   MIC_CEF = 4.0, MIC_AZI = 64)),
+##                   MIC_CEF = 32, MIC_AZI = 64)),
+##         ## NB a ceftriaxone MIC of 4 (CLSI non-meningeal R) is NOT a treatment
+##         ## failure here and should not be: free ELF ceftriaxone is ~10 mg/L,
+##         ## so the organism is still killed at ~0.7 /h. MIC 32 stands for a
+##         ## pathogen the empiric regimen does not cover at all.
 ##
 ##      "8. Short course: ceftriaxone 5 days then stop (Uranga/Dinh)" = list(
 ##         ev = ev(amt = 2000, cmt = "CEFC", time = abx_start, ii = 24, addl = d(5)),
@@ -778,14 +923,18 @@ capture Mortality_pct         = Mort;
 ##  ##          (levofloxacin, ~70 by 24 h). Neither index was a parameter.
 ##  ## 6 vs 3 : hydrocortisone in severe CAP cuts the cytokine amplifier, shunt,
 ##  ##          vasopressor need and Mortality_pct (CAPE-COD direction).
-##  ## 6 vs 7 : IDENTICAL steroid regimen, only MIC changed. With no effective
-##  ##          antibiotic the immunosuppressive arm dominates: BE rebounds and
-##  ##          Mortality_pct rises ABOVE the no-steroid case. The sign of the
-##  ##          steroid effect is conditional on bacterial clearance, not on the
-##  ##          steroid dose.
-##  ## 3 vs 8 : stopping at day 5 is safe when BE is already sterilised, but
-##  ##          Persisters_log10 (BP) is what decides relapse -- raise KPERS or
-##  ##          FTOL_BL and scenario 8 relapses while scenario 3 does not.
+##  ## 6 vs 7 : IDENTICAL steroid regimen, only MIC changed. Mortality rises in
+##  ##          scenario 7 because the pathogen is untreated -- but adding the
+##  ##          steroid still LOWERS mortality in both. See commitment (c) above:
+##  ##          the expected sign flip does not occur. Compare each against the
+##  ##          same regimen without hydrocortisone to see the real effect.
+##  ## 3 vs 8 : stopping at day 5 is safe when BE is already sterilised. Relapse
+##  ##          is governed by whether BP is driven under BEXT before therapy
+##  ##          stops; at default settings a 5-day and a 7-day course are
+##  ##          indistinguishable (Uranga/Dinh). Relapse needs a MUCH larger
+##  ##          persister reservoir AND a near-inert host, e.g. KPERS = 0.10 with
+##  ##          FTOL_BL = 0.001 and FTOL_HOST = 0.02 -- raising KPERS alone is not
+##  ##          enough (verified 2026-12-16).
 ##  ## 6 vs 9 : a 12-hour delay to first dose lets BE and PAMP reach a higher
 ##  ##          peak, and the extra cumulative hazard accrued during the delay is
 ##  ##          never recovered afterwards (Kumar 2006 geometry).
@@ -805,7 +954,10 @@ capture Mortality_pct         = Mort;
 ##  ##                        disappear with it (the mechanism is falsifiable).
 ##  ## IMAX_GCP  0.45 -> 0  : removes the adverse steroid arm; scenario 7 then
 ##  ##                        stops being harmful, which is the whole claim.
-##  ## KPERS     0.010 -> 0 : removes relapse-after-short-course entirely.
+##  ## KPERS     0.010 -> 0.10 : with FTOL_BL 0.001 and FTOL_HOST 0.02, makes a
+##  ##                        5-day course relapse (end log10 BE ~2.3).
+##  ## BEXT      1.0 -> 0   : disables stochastic extinction; every finite course
+##  ##                        then leaves a reservoir that eventually regrows.
 ##  ## CRCL      90 -> 25   : renal impairment; watch levofloxacin accumulate and
 ##  ##                        ceftriaxone barely move (biliary escape route).
 ##  ## VIRAL     0 -> 1     : influenza co-infection; PCT_level stays low while

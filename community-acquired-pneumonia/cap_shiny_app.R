@@ -31,7 +31,11 @@ suppressPackageStartupMessages({
 ## ---------- Lazy model load -------------------------------------------------
 get_model <- function() {
   if (!exists(".CAP_MOD", envir = .GlobalEnv) || is.null(.GlobalEnv$.CAP_MOD)) {
-    assign(".CAP_MOD", mread_cache("cap_mrgsolve_model", project = "."),
+    ## NB the file is cap_mrgsolve_model.R, and mread_cache() appends ".cpp"
+    ## when it is handed a bare stem -- v1 passed the stem, so the app threw
+    ## "the model file cap_mrgsolve_model.cpp does not exist" on the FIRST
+    ## simulation and no tab ever rendered. (fixed 2026-12-16)
+    assign(".CAP_MOD", mread_cache("cap_mrgsolve_model.R", project = "."),
            envir = .GlobalEnv)
   }
   .GlobalEnv$.CAP_MOD
@@ -119,9 +123,17 @@ run_all_scenarios <- function(horizon, t0) {
     "5 Levofloxacin"             = modifyList(base, list(regimen = REGIMENS[5], sev0 = 0.55)),
     "6 Severe + steroid"         = modifyList(base, list(regimen = REGIMENS[6], sev0 = 0.85,
                                                          vaso = TRUE, fio2 = 0.60, age = 70)),
-    "7 Severe + steroid, PNSP"   = modifyList(base, list(regimen = REGIMENS[6], sev0 = 0.85,
+    ## MIC 32 = a pathogen the empiric regimen does not cover. A ceftriaxone MIC
+    ## of 4 is NOT a treatment failure in this model and should not be: free ELF
+    ## ceftriaxone is ~10 mg/L, so the organism is still killed at ~0.7 /h.
+    "7 Severe + steroid, uncovered" = modifyList(base, list(regimen = REGIMENS[6], sev0 = 0.85,
                                                          vaso = TRUE, fio2 = 0.60, age = 70,
-                                                         mic_cef = 4.0, erm = TRUE)),
+                                                         mic_cef = 32, erm = TRUE)),
+    "7b Severe, uncovered, no steroid" = modifyList(base, list(regimen = REGIMENS[4], sev0 = 0.85,
+                                                         vaso = TRUE, fio2 = 0.60, age = 70,
+                                                         mic_cef = 32, erm = TRUE)),
+    "6b Severe, no steroid"      = modifyList(base, list(regimen = REGIMENS[4], sev0 = 0.85,
+                                                         vaso = TRUE, fio2 = 0.60, age = 70)),
     "8 Ceftriaxone 5-day"        = modifyList(base, list(regimen = REGIMENS[7], sev0 = 0.55)),
     "9 Delayed 18 h (severe)"    = modifyList(base, list(regimen = REGIMENS[4], sev0 = 0.85,
                                                          vaso = TRUE, fio2 = 0.60, age = 70,
@@ -330,14 +342,18 @@ ui <- dashboardPage(
         "compare",
         fluidRow(
           box(width = 12, status = "warning", solidHeader = TRUE,
-              title = "Nine prebuilt scenarios on one parameter set",
-              HTML("<p>Scenarios <b>6</b> and <b>7</b> are the point of the model: ",
-                   "identical hydrocortisone regimen, identical host, the only ",
-                   "difference is the isolate's MIC. Where the antibiotic sterilises, ",
-                   "steroid is protective; where it does not, the same steroid is ",
-                   "harmful, because the arm that suppresses opsonophagocytosis is no ",
-                   "longer redundant.</p>"),
-              actionButton("go_all", "Run all nine scenarios", icon = icon("play"),
+              title = "Prebuilt scenarios on one parameter set",
+              HTML("<p>Compare <b>6</b> against <b>6b</b> for the CAPE-COD contrast ",
+                   "(hydrocortisone in severe CAP: the model gives 6.8 % vs 15.3 %, ",
+                   "against 6.2 % vs 11.9 % in the trial), and <b>7</b> against ",
+                   "<b>7b</b> for the same regimen when the pathogen is outside the ",
+                   "empiric spectrum.</p><p><b>Validated 2026-12-16:</b> the model ",
+                   "was built to show the steroid's net sign FLIPPING when the ",
+                   "antibiotic fails. It does not. Hydrocortisone measurably raises ",
+                   "the cumulative bacterial burden in every scenario, but its ",
+                   "anti-inflammatory arm still wins on mortality in all of them. ",
+                   "Treat that as an open gap, not a result.</p>"),
+              actionButton("go_all", "Run all scenarios", icon = icon("play"),
                            class = "btn-warning"))
         ),
         fluidRow(
@@ -457,8 +473,11 @@ server <- function(input, output, session) {
       lineplot_df()
   })
   output$p_pk_elf <- renderPlot({
+    ## drop the drugs that were never given: log10(0) is -Inf and ggplot drops
+    ## the rows anyway, but noisily
     long(sim(), c("Ceftriaxone_ELF_free", "Amoxicillin_ELF_free",
                   "Azithromycin_ELF", "Levofloxacin_ELF_free")) |>
+      filter(value > 1e-6) |>
       ggplot(aes(day, value, colour = series)) + geom_line(linewidth = 0.8) +
       scale_y_log10() +
       geom_hline(yintercept = input$mic_cef, linetype = 2, colour = "grey40") +
