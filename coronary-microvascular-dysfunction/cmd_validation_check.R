@@ -163,6 +163,23 @@ pk <- do.call(rbind, lapply(c("ivabradine", "bisoprolol", "nebivolol", "diltiaze
   data.frame(drug = d, dHR = mean(m$HR_RST.y - m$HR_RST.x))
 }))
 
+## ---------------------------------------------------- (C) parameter overrides
+## Regression check for the defect found on the second validation pass of
+## 2026-12-16: cmd_simulate() merged its `extra` argument with c(), which keeps
+## BOTH entries on a name collision while mrgsolve takes the first, so an
+## override could never replace a value an endotype preset had already set.
+## Every slider in the Shiny app "Physiology (overrides the preset)" panel
+## feeds that argument, so all eight of them were silently inert.
+ov_base <- cmd_simulate("functional", "untreated", days = 2, delta = 24)
+ov_auto <- cmd_simulate("functional", "untreated", days = 2, delta = 24,
+                        extra = list(AUTO_OFF = 0.20))
+ov_rmin <- cmd_simulate("functional", "untreated", days = 2, delta = 24,
+                        extra = list(RMIN_F = 1.60))
+add("C4 overrides", "AUTO_OFF override changes resting MR",
+    abs(ov_auto$MR_RST[nrow(ov_auto)] - ov_base$MR_RST[nrow(ov_base)]), 2.31, 0.50, "C")
+add("C4 overrides", "RMIN_F override changes hyperaemic MR",
+    abs(ov_rmin$MR_HYP[nrow(ov_rmin)] - ov_base$MR_HYP[nrow(ov_base)]), 1.68, 0.40, "C")
+
 ## ------------------------------------------------------------ report
 cat("\n")
 print(res, row.names = FALSE, digits = 4)
