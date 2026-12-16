@@ -53,12 +53,13 @@
 
 | 파일 | 내용 |
 |------|------|
-| [`cos_qsp_model.dot`](cos_qsp_model.dot) / [`.svg`](cos_qsp_model.svg) / [`.png`](cos_qsp_model.png) | 기계론적 지도 — 169 노드 · 215 간선 · 17 클러스터 |
+| [`cos_qsp_model.dot`](cos_qsp_model.dot) / [`.svg`](cos_qsp_model.svg) / [`.png`](cos_qsp_model.png) | 기계론적 지도 — 174 노드 · 211 간선 · 17 클러스터 |
 | [`cos_mrgsolve_model.R`](cos_mrgsolve_model.R) | **65 ODE** mrgsolve 모델 · 22개 시나리오 · 4개 스윕 |
 | [`cos_shiny_app.R`](cos_shiny_app.R) | 11개 탭 Shiny 대시보드 |
 | [`cos_references.md`](cos_references.md) | **87편** (전부 PMID 개별 확인, 48편은 파라미터 보정에 직접 사용) |
 | [`cos_reference_check.py`](cos_reference_check.py) | 동일 방정식의 독립 Python/scipy 재구현 (검증) |
 | [`cos_reference_output.txt`](cos_reference_output.txt) | 검증 스크립트의 전체 출력 (README의 모든 숫자의 출처) |
+| [`cos_validation_check.R`](cos_validation_check.R) | R 쪽 회귀 검사 — mrgsolve 모델이 위 출력을 재현하는지 263개 항목으로 검증 |
 
 ---
 
@@ -101,9 +102,10 @@ LH·hCG·임신 hCG는 같은 수용체를 씁니다. 그래서 리간드는 하
 
 ## 2. 검증 (Verification)
 
-R/mrgsolve를 실행할 수 없는 환경이므로, **65개 ODE 전부를 Python/scipy로 독립
-재구현**하여 22개 시나리오 × 34일과 6개 파라미터 스윕을 적분했습니다. 이 과정에서
-**8개의 구조적 결함**이 드러나 수정되었습니다.
+모델을 만들 당시의 환경에는 R이 없었으므로, **65개 ODE 전부를 Python/scipy로
+독립 재구현**하여 22개 시나리오 × 34일과 6개 파라미터 스윕을 적분했습니다.
+이 과정에서 **8개의 구조적 결함**이 드러나 수정되었습니다. (2026-12-16 검증에서
+mrgsolve 모델 자체를 처음으로 실행했고, 그 결과는 아래 11절에 있습니다.)
 
 | # | 드러난 결함 | 증상 | 수정 |
 |---|------------|------|------|
@@ -278,10 +280,14 @@ dot -Tpng -Gdpi=150 cos_qsp_model.dot -o cos_qsp_model.png
 python3 cos_reference_check.py           # 전체
 python3 cos_reference_check.py --brief    # 요약 표만
 
-# mrgsolve 모델과 Shiny 앱 (R 필요)
+# mrgsolve 모델과 Shiny 앱 (R 필요: mrgsolve, dplyr, tidyr, ggplot2, shiny, DT)
+Rscript cos_validation_check.R           # R 쪽 회귀 검사 (263개 항목, 약 2분)
 R -e "source('cos_mrgsolve_model.R')"
 R -e "shiny::runApp('cos_shiny_app.R', port = 8080)"
 ```
+
+> 한글 라벨이 들어 있으므로 UTF-8 로캘에서 실행하십시오
+> (`LANG=C.UTF-8 Rscript ...`).
 
 ---
 
@@ -310,3 +316,72 @@ R -e "shiny::runApp('cos_shiny_app.R', port = 8080)"
 의사결정, 처방, 규제 제출에 직접 사용해서는 안 됩니다.** 특히 난소 자극은
 개별 환자의 안전과 직결되는 영역이며, 이 모델의 어떤 숫자도 실제 용량 결정의
 근거가 될 수 없습니다.
+
+---
+
+## 11. 검증 기록 (Validation log)
+
+### 11.1 · 2026-12-16 — mrgsolve 모델 첫 실행 (FAIL → PASS)
+
+**검증자:** Claude Code · `claude-opus-5-5` (Claude Opus 5.5)
+**환경:** R 4.3.3 · mrgsolve 2.0.1 · shiny 1.12.0 · DT · Graphviz 2.43 ·
+Python 3.13 / scipy (참조 구현 재실행용) · headless Chromium
+
+이 디렉토리의 모든 숫자는 `cos_reference_check.py`(Python/scipy 재구현)에서
+나온 것이고, mrgsolve 파일은 **한 번도 컴파일된 적이 없었습니다**. 이번 검증에서
+처음 실행했으며, 그 결과 **빌드 자체가 실패**했고, 빌드를 고친 뒤에도 드라이버가
+참조 구현과 어긋났습니다. 방정식(ODE) 자체에는 오류가 없었고, 결함은 전부
+R 파일 쪽에 있었습니다.
+
+| # | 결함 | 증상 | 수정 |
+|---|------|------|------|
+| 1 | `double MG = 0, MGA = 0, ...;` 형태의 다중 선언 | mrgsolve 자동 선언 패스가 **첫 이름만** 전역으로 올리고 그 줄의 `double`을 제거 → `MGA·NSM·SMALL·NASPF·NMIIF·CLASP·CLRUP·DMAXF·NF14·NF17·MGOUT·OVOL` 미선언, 컴파일 오류 14건 | 한 줄에 한 변수 선언 |
+| 2 | 네 개의 `for (int i ...)` | 같은 익명 네임스페이스로 올라가 `int i` 재정의 충돌 | 루프 변수를 `iq / ia / ib / ic`로 분리 |
+| 3 | `cmtn <- function(m, nm) match(nm, cmt(m))` | mrgsolve 2.x는 `cmt()`를 export하지 않음(그리고 이 정의가 mrgsolve 자체의 `cmtn()`을 가림) → 모든 투여 레코드가 `cmt = NA` | `match(nm, names(init(m)))` |
+| 4 | 약물이 하나도 없는 arm의 이벤트 테이블이 비어 `do.call(rbind, list())` → `NULL` | **무자극 주기**(단일 배란 주장의 근거가 되는 시나리오)를 아예 실행할 수 없음 | 0 용량 자리표시 레코드 |
+| 5 | **트리거 일자**: 연속 출력 격자에서 17 mm 교차 시점을 찾아 `floor()` | 기준을 만족하기 **하루 전**에 트리거 → 모든 자극 arm이 하루 일찍 트리거됨 (E2 1615 → 1387 pg/mL, 난자 8.0 → 7.88) | 참조 구현과 동일하게 **정수 주기일**의 스캔으로 판정 |
+| 6 | coasting 규칙이 R 드라이버에 **없음** | FSH 중단 후에도 17 mm 기준을 기다려 13.4일에 트리거 (참조 9.4일) | 마지막 고나도트로핀 + `coast_days`(3일)에 트리거 강제 + 조기 서지 취소 규칙 추가 |
+| 7 | 적분 구간 30일 | 신선 이식의 임신 hCG는 채취 + 9일에야 시작 → 모든 신선 arm의 후기 VEGF 면적이 약 2.0 d 부족 (S1 10.84 → 8.85) | 22개 arm은 34일, 스윕은 30일 (참조와 동일) |
+
+추가로 길항제 마지막 투여일이 `ceiling(ttrig + opu_delay)`로 하루 더 들어가던
+것을 `floor(...)`로 맞췄습니다.
+
+**수정 후 결과.** mrgsolve 모델이 `cos_reference_output.txt`를 **그대로 재현**합니다
+— 22개 arm 전부, 스윕 A(FSH 용량) · B(트리거) · C(채취 시각) · D(예비능) 전부.
+`cos_validation_check.R`가 이를 R 단독으로 263개 항목에 대해 확인하며 `PASS`를
+출력합니다.
+
+**헤더에서 바로잡은 숫자.** R 파일 헤더의 "CALIBRATION TARGETS"에는 두 구현 중
+어느 쪽도 내놓지 않는 값이 섞여 있었습니다 (관찰값을 모델값 자리에 적은 경우
+포함). 실제 모델값으로 정정했습니다:
+
+| 항목 | 헤더의 기존 값 | 실제 모델값 |
+|---|---|---|
+| 채취 28시간 MII | 4.1 | 5.2 |
+| 채취 44시간 MII | 1.4 | 0.8 |
+| ganirelix Cmax | 11.4 ng/mL | 10.7 (초회) · 14.9 (정상상태) |
+| 길항제 LH 억제 | 77 % | 82 % (트리거 시점) |
+| hCG 최고치 | 220 IU/L | 199 |
+| 작용제 트리거 LH 최고치 | 130 IU/L | 152 |
+| 작용제 황체기 7일 P4 | 4.6 (vs hCG 34.9) | 21.9 (vs hCG 36.5) — 방향은 맞으나 결핍의 크기를 과소평가 |
+| 정배수체 분율 32 / 38 / 42세 | 0.68 / 0.42 / 0.24 | 0.70 / 0.44 / 0.24 |
+| 내인성 FSH (트리거 시점) | 0.27 IU/L | 0.41 |
+| 인히빈 B (트리거 시점) | 227 pg/mL | 195 |
+| ODE 개수 (본문 한 곳) | 64 | 65 |
+
+README 본문의 표들은 전부 참조 구현 출력과 일치하여 수정하지 않았습니다.
+
+**문헌.** `cos_references.md`의 PMID 87개를 NCBI E-utilities로 개별 재조회했고,
+**87/87이 인용된 제목·연도·저널과 일치**했습니다 (`scripts/validate_refs.py`).
+
+**Shiny.** `testServer`에서 21개 출력 전부가 두 가지 입력 상태(정상 반응군 +
+hCG + 신선 이식 / PCOS + 작용제 + 전동결 + coasting + PPOS + 카베르골린 +
+레트로졸 + 수액)에서 오류 없이 렌더링되고, headless Chromium에서 11개 탭을
+모두 눌러 본 결과 `shiny-output-error`도 브라우저 콘솔 오류도 없었습니다.
+앱의 적분 구간을 참조와 같게 32 → 34일(스윕은 30일)로 맞췄고, `fsh_dose`의
+양쪽 분기가 동일하던 무의미한 조건식을 정리했습니다. 앱은 모델 파일을
+`source()` 하므로, 수정 전에는 앱 역시 실행 자체가 불가능했습니다.
+
+**그림.** `cos_qsp_model.dot`을 다시 렌더링한 SVG가 커밋된 파일과 **바이트 단위로
+동일**하여 지도와 이미지는 그대로 두었습니다 (174 노드 · 211 간선 · 17 클러스터 —
+산출물 표의 169/215 표기만 실제 값으로 정정).

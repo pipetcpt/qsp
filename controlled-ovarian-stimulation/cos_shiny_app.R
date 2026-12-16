@@ -217,7 +217,7 @@ build_protocol <- function(input) {
   hd <- switch(input$trig, hcg10 = 10000, hcg5 = 5000, hcg25 = 2500,
                hcg15 = 1500, 10000)
   cos_protocol(
-    fsh_dose  = if (input$gonad == "cori") input$dose else input$dose,
+    fsh_dose  = input$dose,
     fsh_start = input$fshstart,
     fsh_stop  = if (isTRUE(input$coast)) input$coastday else NA,
     hmg_lh    = if (input$gonad == "hmg") 75 else 0,
@@ -240,7 +240,7 @@ server <- function(input, output, session) {
 
   sim <- eventReactive(input$go, {
     withProgress(message = "적분 중 (65 ODE)...", {
-      run_cos(mod, patient(), build_protocol(input), tend = 32)
+      run_cos(mod, patient(), build_protocol(input), tend = 34)
     })
   }, ignoreNULL = FALSE)
 
@@ -499,7 +499,7 @@ server <- function(input, output, session) {
           cab = TRUE, fresh = FALSE, name = "hCG-cab")))
     withProgress(message = "6개 arm 적분 중...", {
       bind_rows(lapply(names(arms), function(k) {
-        e <- cos_endpoints(run_cos(mod, patient(), arms[[k]], tend = 32))
+        e <- cos_endpoints(run_cos(mod, patient(), arms[[k]], tend = 34))
         e$arm <- k; e }))
     })
   })
@@ -531,7 +531,7 @@ server <- function(input, output, session) {
       bind_rows(lapply(c(75, 112, 150, 225, 300, 450), function(dd) {
         e <- cos_endpoints(run_cos(mod, patient(),
                modifyList(base, list(fsh_dose = dd,
-                                     name = paste0(dd, " IU"))), tend = 32))
+                                     name = paste0(dd, " IU"))), tend = 30))
         e$dose <- dd; e }))
     })
   })
