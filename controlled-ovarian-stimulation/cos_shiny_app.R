@@ -2,7 +2,9 @@
 ##  CONTROLLED OVARIAN STIMULATION — Shiny dashboard
 ##  조절 난소 자극 QSP 모델 인터랙티브 대시보드
 ##
-##  Run:  R -e "shiny::runApp('cos_shiny_app.R', port = 8080)"
+##  Run:  LANG=C.UTF-8 R -e "shiny::runApp('cos_shiny_app.R', port = 8080)"
+##        (the UI strings are Korean, so R must start in a UTF-8 locale;
+##         in a POSIX/C locale the file does not even parse)
 ##  Needs: shiny, mrgsolve, dplyr, tidyr, ggplot2, DT
 ##         and cos_mrgsolve_model.R in the same directory.
 ##
@@ -182,7 +184,7 @@ ui <- fluidPage(
         tabPanel("11. 가정과 한계",
           h4("이 모델이 재현하는 것"),
           tags$ul(
-            tags$li("무자극 주기의 단일 배란 — 난포 수 파라미터 없이"),
+            tags$li("무자극 주기 2.3개 대 자극 주기 18개 — 난포 수 파라미터 없이"),
             tags$li("자극 일수 11–12일, 난자 8.0 (AFC 12) / 18.5 (AFC 32)"),
             tags$li("트리거일 P4가 난포 수를 세는 계수기가 되는 현상"),
             tags$li("작용제 트리거: 성숙률 동일, 복수 43배 감소"),
@@ -196,6 +198,8 @@ ui <- fluidPage(
             tags$li("PCOS가 고반응군이라는 사실")),
           h4("알려진 한계 (검증에서 드러난 것)"),
           tags$ul(
+            tags$li(strong("무자극 주기가 2.3개(≥14 mm) 배란 — 관찰은 1개. "),
+                    "이 모델의 가장 큰 미달 항목(R·Python 동일)"),
             tags$li("자연 주기 우성난포가 16.9 mm에서 멈춤 (관찰 20–22 mm)"),
             tags$li("작용제 트리거의 황체기 결핍을 과소예측 (−41%, 임상은 더 큼)"),
             tags$li("카베르골린 효과가 메타분석(RR 0.38)보다 보수적 (−17%)"),
@@ -240,7 +244,7 @@ server <- function(input, output, session) {
 
   sim <- eventReactive(input$go, {
     withProgress(message = "적분 중 (65 ODE)...", {
-      run_cos(mod, patient(), build_protocol(input), tend = 32)
+      run_cos(mod, patient(), build_protocol(input), tend = 34)
     })
   }, ignoreNULL = FALSE)
 
@@ -499,7 +503,7 @@ server <- function(input, output, session) {
           cab = TRUE, fresh = FALSE, name = "hCG-cab")))
     withProgress(message = "6개 arm 적분 중...", {
       bind_rows(lapply(names(arms), function(k) {
-        e <- cos_endpoints(run_cos(mod, patient(), arms[[k]], tend = 32))
+        e <- cos_endpoints(run_cos(mod, patient(), arms[[k]], tend = 34))
         e$arm <- k; e }))
     })
   })
@@ -531,7 +535,7 @@ server <- function(input, output, session) {
       bind_rows(lapply(c(75, 112, 150, 225, 300, 450), function(dd) {
         e <- cos_endpoints(run_cos(mod, patient(),
                modifyList(base, list(fsh_dose = dd,
-                                     name = paste0(dd, " IU"))), tend = 32))
+                                     name = paste0(dd, " IU"))), tend = 34))
         e$dose <- dd; e }))
     })
   })

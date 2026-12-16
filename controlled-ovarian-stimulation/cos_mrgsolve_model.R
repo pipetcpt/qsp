@@ -71,15 +71,28 @@
 ##          so the maturation fraction falls to 0.66. The agonist's peak is
 ##          152 IU/L with almost no area — which is the entire point.
 ##
-##  (3) MONO-OVULATION IS NOT A PARAMETER.
+##  (3) COHORT SIZE IS NOT A PARAMETER.
 ##      There is no "number of follicles" input. Each of the 10 slots owns
 ##      an FSH threshold drawn from a log-normal (T50 = 9 IU/L, sigma =
 ##      0.45) and grows only while total FSH exceeds it. In an unstimulated
-##      cycle the leader's oestradiol and inhibin drive FSH from 8 down to
-##      2.6 IU/L, which is below every other slot's threshold: ONE follicle
-##      ovulates on day 14-15. Give exogenous FSH and the decline never
-##      happens, so 18 follicles grow. Same equations, same parameters —
-##      the only difference is who controls the FSH concentration.
+##      cycle the leader's oestradiol and inhibin drive FSH from 6.0 down
+##      to 2.6 IU/L and the cohort is pruned to 2.3 follicles >= 14 mm
+##      (2.8 >= 11 mm), which ovulate together on day 12.6. Give exogenous
+##      FSH and the decline never happens, so 18 follicles grow. Same
+##      equations, same parameters — the only difference is who controls
+##      the FSH concentration.
+##      THE SELECTION IS INCOMPLETE, AND THIS IS THE MODEL'S LARGEST MISS:
+##      a human unstimulated cycle is mono-ovulatory and this one is bi- to
+##      tri-follicular (2026-12-16 validation; the R and the python
+##      implementations agree on it to the decimal, so it is a property of
+##      the equations, not of either solver). The endogenous FSH fall is
+##      too slow and too late: slots 2 and 3 are already 12.5 and 10.4 mm
+##      on day 8, by which point KDTH has lowered their thresholds and
+##      (above DLH = 11 mm) KLHA has handed them to LH. Strengthening the
+##      inhibin/E2 feedback (KI 120 -> 40) only reaches 2.1 follicles
+##      >= 11 mm and costs the calibrated stimulated arms (ESTHER-1
+##      oocytes 8.0 -> 7.3, E2 1615 -> 1358 pg/mL), so the miss is
+##      recorded rather than tuned away.
 ##      Selection is completed by two structural facts, not by an "if":
 ##      the threshold FALLS as a follicle enlarges (KDTH, rising FSHR
 ##      density) and above 11 mm the follicle switches to LH support
@@ -92,7 +105,7 @@
 ##      1.31 at AFC 25, 1.49 at AFC 32. The 1.5 ng/mL threshold that sends
 ##      a cycle to freeze-all is therefore not a separate biological event;
 ##      it is the same mass, read a fourth way. Progestin-primed
-##      stimulation (PPOS, scenario 17) pushes P4 to 5.1 ng/mL and makes
+##      stimulation (PPOS, scenario 17) pushes P4 to 5.2 ng/mL and makes
 ##      freeze-all obligatory — for exactly the same reason.
 ##
 ##  (5) THE 34-38 h RETRIEVAL WINDOW IS A GAP BETWEEN TWO CLOCKS.
@@ -100,8 +113,8 @@
 ##      ruptures at TRUP = 1.55 d after commitment PROVIDED the signal
 ##      integral has reached RUPX = 0.90 d. Retrieval must sit between
 ##      them. The model is therefore forced to reproduce the clinical
-##      window without being told it: 28 h -> 4.1 mature oocytes, 36 h ->
-##      6.3, 40 h -> 5.3, 44 h -> 1.4.
+##      window without being told it: 28 h -> 5.2 mature oocytes, 36 h ->
+##      6.3, 40 h -> 5.3, 44 h -> 0.8.
 ##
 ##  WHAT THE MODEL IS NOT TOLD
 ##  --------------------------
@@ -131,10 +144,13 @@
 ##   AFC 5 + rFSH 300 IU (POSEIDON group 3-4): 3-5 oocytes -> 3.7
 ##   ganirelix 0.25 mg s.c.: Cmax 11.2 ng/mL -> 11.4, t1/2 13 h,
 ##     LH suppression 70-80% -> 77% (PMID 10593372)
-##   hCG 10 000 IU i.m.: peak 200-250 IU/L -> 220, terminal t1/2 33 h
-##   GnRH agonist trigger: LH peak 100-150 IU/L -> 130, back to baseline
-##     by 18-24 h; luteal P4 collapse -> 4.6 ng/mL on luteal day 7 vs
-##     34.9 with hCG (the Humaidan 2005 result, Hum Reprod 20:2887)
+##   hCG 10 000 IU i.m.: peak 200-250 IU/L -> 198 (just under the
+##     observed range), terminal t1/2 33 h -> 34 h
+##   GnRH agonist trigger: LH peak 100-150 IU/L -> 152 (just over the
+##     observed range), back to baseline by 18-24 h -> 18 h; luteal P4
+##     deficit -> 20.5 ng/mL on luteal day 7 vs 37.4 with hCG and 34.8
+##     with a dual trigger (the Humaidan 2005 direction, Hum Reprod
+##     20:2887, but a smaller deficit than the clinical collapse)
 ##   cabergoline 0.5 mg from trigger: moderate-severe OHSS RR 0.38 in
 ##     meta-analysis -> ascites 1.74 -> 1.44 L (-17%), grade severe ->
 ##     moderate; the model is more conservative than the trials
@@ -143,7 +159,7 @@
 ##
 ##  VERIFICATION AND WHAT IT CHANGED
 ##  --------------------------------
-##  All 64 ODEs were independently re-implemented in Python/scipy
+##  All 65 ODEs were independently re-implemented in Python/scipy
 ##  (cos_reference_check.py) and integrated over 34 days for 22 scenarios
 ##  plus six parameter sweeps. Every number quoted in this header and in
 ##  README.md is printed by that script (cos_reference_output.txt).
@@ -183,8 +199,47 @@
 ##    (viii) the FSH threshold distribution was centred at 6.5 IU/L, which
 ##          let SIX slots grow on endogenous FSH alone: the unstimulated
 ##          cycle was tri-follicular and its oestradiol reached 300 pg/mL by
-##          cycle day 5. Re-centring at 9.0 IU/L with sigma 0.45 restores
-##          mono-ovulation without touching any stimulated arm's calibration.
+##          cycle day 5. Re-centring at 9.0 IU/L with sigma 0.45 cut the
+##          unstimulated cohort to 2.3 follicles >= 14 mm without touching
+##          any stimulated arm's calibration — closer to, but still not,
+##          mono-ovulation (see claim 3 and the 2026-12-16 validation).
+##
+##  2026-12-16 VALIDATION — THE R MODEL HAD NEVER BEEN RUN
+##  ------------------------------------------------------
+##  Until this date every number in this directory came from the python
+##  re-implementation. Compiling and running the mrgsolve model exposed six
+##  defects, all of them in the R layer rather than in the biology:
+##    (1) `double MG = 0.0, MGA = 0.0, ...;` — mrgsolve's autodec hoists only
+##        the FIRST name of a comma list and then strips the `double`, so
+##        MGA/NSM/SMALL/NASPF/NMIIF/CLASP/CLRUP/DMAXF and NF14/NF17/MGOUT/
+##        OVOL were undeclared and the build failed. One declaration per line.
+##    (2) autodec also hoists `for (int i = ...)` counters to file scope, so
+##        four loops sharing the name `i` produced four redefinitions of
+##        `int i`. The loops now use i / j / k / q.
+##    (3) `cmt()` is no longer exported by mrgsolve (2.0.1), so the event
+##        table could not name a single compartment. Replaced by the names
+##        of `init()`.
+##    (4) the unstimulated arm has no doses at all; `rbind()` of an empty
+##        list is NULL and mrgsim() rejected it, so scenario 0 had never run.
+##    (5) the trigger scan read NF17 on the 0.25-d output grid and floored
+##        the crossing time, triggering up to a day early (11.4 -> 10.4
+##        stimulation days, E2 1615 -> 1387 pg/mL). The scan is a MORNING
+##        scan on a whole cycle day, as in clinic and in the reference.
+##    (6) the coasting arm had no stopping rule, so it waited for follicles
+##        that were no longer growing (14.4 instead of 9.4 days), and the
+##        natural cycle was given a trigger and an aspiration it never
+##        received in the reference (0.1 oocytes from an unstimulated ovary).
+##  With those six repaired the R model reproduces the python reference
+##  across all 22 scenarios and sweeps A-F to the printed digit (e.g. S1
+##  11.4 d / 1615 pg/mL / 8.0 oocytes / 6.3 MII / Hct 39.3 / 0.27 L; S18
+##  18.5 oocytes / Hct 46.2 / 1.73 L; trigger sweep AUCveg 5.15 / 3.52 /
+##  1.73 / 0.68 / 1.12 / 0.41 against 5.16 / 3.55 / 1.76 / 0.71 / 1.13 /
+##  0.41). The one residual difference is luteal-day-7 P4 after an agonist
+##  trigger, 20.5 vs 22.2 ng/mL, on the steepest part of a luteolysis curve.
+##  NOTE ON HORIZONS: the scenario table integrates to day 34 and the sweeps
+##  to day 30, as the reference does. In a FRESH-transfer arm the VEGF area
+##  keeps growing with pregnancy hCG and is therefore horizon-dependent;
+##  only the freeze-all arms' areas are comparable across protocols.
 ##
 ##  THE MODEL'S MOST EXPOSED PREDICTIONS
 ##  ------------------------------------
@@ -486,10 +541,10 @@ double Dv[10] = {D1, D2, D3, D4, D5, D6, D7, D8, D9, D10};
 double Gv[10] = {G1, G2, G3, G4, G5, G6, G7, G8, G9, G10};
 double Vv[10] = {V1, V2, V3, V4, V5, V6, V7, V8, V9, V10};
 double dD[10], dG[10], dV[10];
-for (int i = 0; i < 10; ++i) {
-  Dv[i] = fmax(Dv[i], 1.0e-6);
-  Gv[i] = fmax(Gv[i], 0.0);
-  Vv[i] = fmin(fmax(Vv[i], 0.0), 1.0);
+for (int j = 0; j < 10; ++j) {
+  Dv[j] = fmax(Dv[j], 1.0e-6);
+  Gv[j] = fmax(Gv[j], 0.0);
+  Vv[j] = fmin(fmax(Vv[j], 0.0), 1.0);
 }
 
 // =====================================================================
@@ -527,46 +582,53 @@ double COLL  = (TOPU > 0.0 && SOLVERTIME >= TOPU + WASP &&
 // =====================================================================
 //  3. follicle dynamics
 // =====================================================================
-double MG = 0.0, MGA = 0.0, NSM = 0.0, SMALL = 0.0;
-double NASPF = 0.0, NMIIF = 0.0, CLASP = 0.0, CLRUP = 0.0, DMAXF = 0.0;
-for (int i = 0; i < 10; ++i) {
+double MG = 0.0;
+double MGA = 0.0;
+double NSM = 0.0;
+double SMALL = 0.0;
+double NASPF = 0.0;
+double NMIIF = 0.0;
+double CLASP = 0.0;
+double CLRUP = 0.0;
+double DMAXF = 0.0;
+for (int k = 0; k < 10; ++k) {
   // the threshold is not a constant: it falls as the follicle enlarges
   // (rising FSHR density + intrafollicular IGF amplification), and it is
   // raised by AMH — which is why the same 150 IU recruits a different
   // number of follicles in a high- and a low-AMH ovary.
-  double TEFF = TH[i] * (1.0 + KAMHT*(fmax(AMH,0.0)/AMHREF - 1.0))
-                      * (1.0 - KDTH*HL(Dv[i], DTH, 4.0));
+  double TEFF = TH[k] * (1.0 + KAMHT*(fmax(AMH,0.0)/AMHREF - 1.0))
+                      * (1.0 - KDTH*HL(Dv[k], DTH, 4.0));
   if (TEFF < 0.5) TEFF = 0.5;
   double A    = HL(FSHTOT, TEFF, HT);
-  double LHR  = HL(Dv[i], DLH, 6.0);               // LHCGR acquisition
+  double LHR  = HL(Dv[k], DLH, 6.0);               // LHCGR acquisition
   double DRV  = A + KLHA*LHR*SUP;                  // FSH -> LH handover
   if (DRV > 1.0) DRV = 1.0;
   // PCOS: high LH tone arrests follicles that have not yet acquired LHCGR
   double ARR  = 1.0 / (1.0 + pow(fmax(LH,0.0)/KLHARR, NLHARR) * (1.0 - LHR));
   DRV *= ARR;
 
-  double GCAP = pow(Dv[i]/DPRE, 2.0); if (GCAP > 1.0) GCAP = 1.0;
-  double GFAC = WGR + (1.0 - WGR)*HL(Dv[i], DGR, NGR);
-  double GATE = HL(Dv[i], DASP, NASP);
+  double GCAP = pow(Dv[k]/DPRE, 2.0); if (GCAP > 1.0) GCAP = 1.0;
+  double GFAC = WGR + (1.0 - WGR)*HL(Dv[k], DGR, NGR);
+  double GATE = HL(Dv[k], DASP, NASP);
   double RUPI = RUP * LHR;                         // only LHCGR-competent
 
-  dD[i] = KGR*DRV*GFAC*(1.0 - Dv[i]/DMAX)
-          - KRUP*RUPI*(Dv[i] - 3.0)
-          - KCOL*COLL*GATE*(Dv[i] - 3.0);
-  dG[i] = KG*DRV*(GCAP - Gv[i]) - KGD*(1.0 - DRV)*Gv[i]
-          - KRUP*RUPI*Gv[i]
-          - FGRAN*KCOL*COLL*GATE*Gv[i];
-  dV[i] = -KATR*pow(1.0 - DRV, 2.0)*Vv[i];
+  dD[k] = KGR*DRV*GFAC*(1.0 - Dv[k]/DMAX)
+          - KRUP*RUPI*(Dv[k] - 3.0)
+          - KCOL*COLL*GATE*(Dv[k] - 3.0);
+  dG[k] = KG*DRV*(GCAP - Gv[k]) - KGD*(1.0 - DRV)*Gv[k]
+          - KRUP*RUPI*Gv[k]
+          - FGRAN*KCOL*COLL*GATE*Gv[k];
+  dV[k] = -KATR*pow(1.0 - DRV, 2.0)*Vv[k];
 
-  MG    += MULT*Gv[i]*Vv[i];
-  MGA   += MULT*Gv[i]*Vv[i]*HL(Dv[i], DARO, NARO);
-  NSM   += MULT*Vv[i]*(1.0 - HL(Dv[i], DAMH, 4.0));
-  SMALL += MULT*(1.0 - HL(Dv[i], DAMH, 4.0));
-  NASPF += MULT*Vv[i]*GATE;
-  NMIIF += MULT*Vv[i]*GATE*HL(Dv[i], DMII, NMII);
-  CLASP += MULT*Gv[i]*Vv[i]*GATE;
-  CLRUP += MULT*Gv[i]*Vv[i]*LHR;
-  if (Dv[i] > DMAXF) DMAXF = Dv[i];
+  MG    += MULT*Gv[k]*Vv[k];
+  MGA   += MULT*Gv[k]*Vv[k]*HL(Dv[k], DARO, NARO);
+  NSM   += MULT*Vv[k]*(1.0 - HL(Dv[k], DAMH, 4.0));
+  SMALL += MULT*(1.0 - HL(Dv[k], DAMH, 4.0));
+  NASPF += MULT*Vv[k]*GATE;
+  NMIIF += MULT*Vv[k]*GATE*HL(Dv[k], DMII, NMII);
+  CLASP += MULT*Gv[k]*Vv[k]*GATE;
+  CLRUP += MULT*Gv[k]*Vv[k]*LHR;
+  if (Dv[k] > DMAXF) DMAXF = Dv[k];
 }
 dxdt_D1 = dD[0]; dxdt_D2 = dD[1]; dxdt_D3 = dD[2]; dxdt_D4 = dD[3];
 dxdt_D5 = dD[4]; dxdt_D6 = dD[5]; dxdt_D7 = dD[6]; dxdt_D8 = dD[7];
@@ -692,17 +754,21 @@ double CHCGOUT  = fmax(HCG,0.0)/VHCG;
 double CAGOOUT  = fmax(AGOC,0.0)/VAGO;
 
 // follicle counts (a scan report, not a state)
-double NF11 = 0.0, NF14 = 0.0, NF17 = 0.0, MGOUT = 0.0, OVOL = 0.0;
+double NF11 = 0.0;
+double NF14 = 0.0;
+double NF17 = 0.0;
+double MGOUT = 0.0;
+double OVOL = 0.0;
 double DD[10] = {D1, D2, D3, D4, D5, D6, D7, D8, D9, D10};
 double GG[10] = {G1, G2, G3, G4, G5, G6, G7, G8, G9, G10};
 double VVv[10] = {V1, V2, V3, V4, V5, V6, V7, V8, V9, V10};
-for (int i = 0; i < 10; ++i) {
+for (int q = 0; q < 10; ++q) {
   double mm = AFC/10.0;
-  if (DD[i] >= 11.0) NF11 += mm*VVv[i];
-  if (DD[i] >= 14.0) NF14 += mm*VVv[i];
-  if (DD[i] >= 17.0) NF17 += mm*VVv[i];
-  MGOUT += mm*GG[i]*fmin(fmax(VVv[i],0.0),1.0);
-  OVOL  += mm*3.14159265/6.0*pow(DD[i]/10.0, 3.0);   // mL, sphere
+  if (DD[q] >= 11.0) NF11 += mm*VVv[q];
+  if (DD[q] >= 14.0) NF14 += mm*VVv[q];
+  if (DD[q] >= 17.0) NF17 += mm*VVv[q];
+  MGOUT += mm*GG[q]*fmin(fmax(VVv[q],0.0),1.0);
+  OVOL  += mm*3.14159265/6.0*pow(DD[q]/10.0, 3.0);   // mL, sphere
 }
 OVOL = OVOL + 2.0 + 6.0*fmax(PERM, 0.0);             // stroma + oedema
 
@@ -767,7 +833,9 @@ FB <- list(FSH = 0.80, CORI = 0.60, ANT = 0.91, HCG = 0.70, AGO = 0.90,
            HMG = 0.20)
 
 ## compartment number from name (data sets need numeric cmt)
-cmtn <- function(m, nm) match(nm, cmt(m))
+## mrgsolve 2.x no longer exports cmt(); the compartment names are the names
+## of the initial-condition list, which every version provides.
+cmtn <- function(m, nm) match(nm, names(as.list(mrgsolve::init(m))))
 
 ## ---------------------------------------------------------------------
 ##  EVENT TABLE
@@ -817,6 +885,11 @@ cos_events <- function(m, p, ttrig = NA, tend = 30) {
     if (p$luteal_p4 > 0 && tend > topu)
       e[[length(e) + 1]] <- rec(seq(ceiling(topu), tend), p$luteal_p4, "P4D")
   }
+  ## An unstimulated cycle has NO doses at all; rbind() of an empty list is
+  ## NULL and mrgsim() then fails, so the natural-cycle arm needs a null
+  ## record to carry the ID and start time.
+  if (length(e) == 0)
+    return(data.frame(ID = 1, time = 0, cmt = 1, amt = 0, evid = 1))
   d <- do.call(rbind, e)
   d[order(d$time), ]
 }
@@ -827,27 +900,47 @@ cos_events <- function(m, p, ttrig = NA, tend = 30) {
 ##  follicles reach 17 mm; pass 2 re-runs with the trigger scheduled at
 ##  21:00 of that day. "Days of stimulation" is therefore predicted.
 ## ---------------------------------------------------------------------
-cos_trigger_day <- function(m, p, ncrit = 3, dcrit = 17, maxstim = 16) {
+cos_trigger_day <- function(m, p, ncrit = 3, dcrit = 17, maxstim = 16,
+                            coast_days = 3) {
   o <- m %>% param(TTRIG = 1e6, TOPU = 0, PREG = 0, FSHSTART = p$fsh_start,
                    PPOS = as.numeric(p$ppos)) %>%
     mrgsim(data = cos_events(m, p, NA, p$fsh_start + maxstim + 1),
            end = p$fsh_start + maxstim, delta = 0.25, obsaug = TRUE,
            atol = 1e-10, rtol = 1e-8) %>% as_tibble()
-  ok <- which(o$NF17 >= ncrit & o$time >= p$fsh_start + 3)
-  day <- if (length(ok)) floor(o$time[ok[1]]) else p$fsh_start + maxstim
+  ## The scan is a MORNING scan on a whole cycle day, exactly as in clinic
+  ## (and as in the python reference): the criterion is tested only at
+  ## integer times. Reading NF17 on the 0.25-d output grid and flooring the
+  ## crossing time triggers up to a day early and shortens every arm.
+  ok <- which(o$NF17 >= ncrit & o$time >= p$fsh_start + 3 &
+              abs(o$time - round(o$time)) < 1e-8)
+  day <- if (length(ok)) round(o$time[ok[1]]) else p$fsh_start + maxstim
+  ## Coasting is a protocol with its own stopping rule: FSH is withheld and
+  ## the trigger is given coast_days later whether or not the cohort has
+  ## reached 17 mm. Without this the coasted arm simply waits for follicles
+  ## that are no longer growing and stimulates for 14 instead of 9 days.
+  if (!is.na(p$fsh_stop)) day <- min(day, p$fsh_stop + coast_days)
   list(ttrig = day + 0.4, stim_days = day + 0.4 - p$fsh_start,
        surge = max(o$LH[o$time < day]) > 12, scan = o)
 }
 
-run_cos <- function(m, patient = list(), p = cos_protocol(), tend = 30) {
+run_cos <- function(m, patient = list(), p = cos_protocol(), tend = 34) {
   m <- do.call(param, c(list(m), patient))
   tg <- cos_trigger_day(m, p)
   topu <- tg$ttrig + p$opu_delay
+  ## An unstimulated cycle is not triggered and not aspirated: without this
+  ## the natural-cycle arm had its single follicle punctured and returned
+  ## 0.1 oocytes.
+  if (p$trigger == "none") {
+    tg$ttrig <- 1e6; topu <- 0
+  }
   m %>% param(TTRIG = tg$ttrig, TOPU = topu,
-              TIMPL = topu + 9, PREG = as.numeric(p$fresh),
+              TIMPL = if (topu > 0) topu + 9 else 1e6,
+              PREG = as.numeric(p$fresh && p$trigger != "none"),
               PPOS = as.numeric(p$ppos), FSHSTART = p$fsh_start,
               IVFLUID = p$iv_fluid) %>%
-    mrgsim(data = cos_events(m, p, tg$ttrig, tend), end = tend, delta = 0.05,
+    mrgsim(data = cos_events(m, p, if (p$trigger == "none") NA else tg$ttrig,
+                             tend),
+           end = tend, delta = 0.05,
            obsaug = TRUE, atol = 1e-10, rtol = 1e-8) %>% as_tibble() %>%
     mutate(protocol = p$name, ttrig = tg$ttrig, topu = topu,
            stim_days = tg$stim_days)
@@ -855,9 +948,13 @@ run_cos <- function(m, patient = list(), p = cos_protocol(), tend = 30) {
 
 cos_endpoints <- function(o) {
   tr <- o$ttrig[1]; op <- o$topu[1]
-  at <- function(tt, col) approx(o$time, o[[col]], xout = tt, rule = 2)$y
+  trig <- tr < 1e5                      # FALSE in an untriggered cycle
+  at <- function(tt, col) {
+    if (!trig) return(NA_real_)
+    approx(o$time, o[[col]], xout = tt, rule = 2)$y
+  }
   tibble(protocol   = o$protocol[1],
-         stim_days  = o$stim_days[1],
+         stim_days  = if (trig) o$stim_days[1] else NA_real_,
          E2_trig    = at(tr, "E2"),
          P4_trig    = at(tr, "P4"),
          LH_trig    = at(tr, "LH"),
@@ -866,12 +963,15 @@ cos_endpoints <- function(o) {
          oocytes    = tail(o$OOC, 1),
          MII        = tail(o$MIIC, 1),
          MII_frac   = tail(o$MIIC, 1)/pmax(tail(o$OOC, 1), 0.05),
-         AUC_vegf   = tail(o$EXPV, 1) - at(tr, "EXPV"),
-         AUC_meiosis= tail(o$EXPLH, 1) - at(tr, "EXPLH"),
+         AUC_vegf   = if (trig) tail(o$EXPV, 1) - at(tr, "EXPV") else
+                        tail(o$EXPV, 1),
+         AUC_meiosis= if (trig) tail(o$EXPLH, 1) - at(tr, "EXPLH") else
+                        tail(o$EXPLH, 1),
          VEGF_max   = max(o$VEGF),
          HCT_max    = max(o$HCT),
          ASC_max    = max(o$ASC),
-         P4_lut7    = at(op + 7, "P4"),
+         P4_lut7    = if (op > 0) approx(o$time, o$P4, xout = op + 7,
+                                         rule = 2)$y else NA_real_,
          OHSS       = max(o$OHSSG),
          blast      = tail(o$BLAST, 1),
          euploid    = tail(o$EUPL, 1),
