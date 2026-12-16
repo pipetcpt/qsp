@@ -1,7 +1,9 @@
 digraph CAH_QSP {
     graph [
         rankdir=TB
-        splines=ortho
+        splines=true
+        overlap=false
+        concentrate=false
         nodesep=0.35
         ranksep=0.55
         fontname="Helvetica"
@@ -109,6 +111,8 @@ digraph CAH_QSP {
         androstenedione [label="Androstenedione\n(A4)\n[ELEVATED in CAH]" fillcolor="#FD8D3C" shape=octagon]
         testosterone_prod [label="Testosterone (T)\n[ELEVATED in CAH]" fillcolor="#E6550D" fontcolor=white shape=octagon]
         estradiol_prod [label="Estradiol (E2)\n(Peripheral Conversion)" fillcolor="#FDD0A2"]
+        OHA11 [label="11β-OH-Androstenedione\n(11OHA4)\n[adrenal-specific]" fillcolor="#FD8D3C" shape=octagon]
+        KT11 [label="11-Ketotestosterone\n(11KT)\n[potent adrenal androgen]" fillcolor="#E6550D" fontcolor=white shape=octagon]
 
         // Enzymes as edge labels - Key enzymes
         CYP11A1_node [label="CYP11A1\n(Cholesterol Side-chain\nCleavage)" shape=ellipse fillcolor="#FEE6CE"]
@@ -121,6 +125,26 @@ digraph CAH_QSP {
         HSD17B_node [label="HSD17B\n(17β-HSD)" shape=ellipse fillcolor="#FEE6CE"]
         SULT2A1_node [label="SULT2A1\n(DHEA Sulfotransferase)" shape=ellipse fillcolor="#FEE6CE"]
         adrenodoxin [label="Adrenodoxin\n(Electron Transfer)" fillcolor="#FEE6CE"]
+    }
+
+    // =========================================================
+    // CLUSTER 15: ODE state variables of cah_mrgsolve_model.R (v2)
+    // =========================================================
+    subgraph cluster_ode_states {
+        label="mrgsolve ODE states (cah_mrgsolve_model.R, v2 — 39 compartments)"
+        style=filled
+        color="#9E9AC8"
+        fillcolor="#F2F0F7"
+        fontsize=11
+        fontcolor="#3F007D"
+
+        ode_hpa [label="HPA\nCRH · ACTH · ADR\n(adrenal capacity)" fillcolor="#DADAEB"]
+        ode_pools [label="Adrenal pools (normalised, 1 = wild type)\naPREG · aP17 · aPROG · aOHP\naDOC · aCMPDS · aDHEA · aA4 · a11OH" fillcolor="#DADAEB"]
+        ode_plasma [label="Plasma biomarkers\nCORT · ALDO · OHP17p · A4p\nDHEASp · KT11p · TESTO · LH" fillcolor="#DADAEB"]
+        ode_salt [label="Salt-wasting axis\nPRA · KPL · ECFD" fillcolor="#DADAEB"]
+        ode_long [label="Long-term outcome\nGCEXP · HTSDS · BAADV · BMDZ" fillcolor="#DADAEB"]
+        ode_pk [label="Drug PK\nHC_GUT → cortisol pool\nPRED · DEX · FC · TILD · CRIN" fillcolor="#DADAEB"]
+        ode_f21 [label="f21\nresidual CYP21A2 activity\nthe ONLY disease parameter" fillcolor="#9E9AC8" fontcolor=white shape=doubleoctagon]
     }
 
     // =========================================================
@@ -653,4 +677,29 @@ digraph CAH_QSP {
     OHP17 -> androstenedione [label="shunted\nto androgen\npathway" color="#E6550D"]
     GC_growth_suppres -> height_velocity [label="⊣ suppresses\nwith\novertreatment" arrowhead=tee]
     HC_cent -> serum_cortisol_ep [label="cortisol\nreplacement"]
+
+    // =========================================================
+    // 11-oxygenated androgens (adrenal-specific biomarkers)
+    // =========================================================
+    androstenedione -> OHA11 [label="CYP11B1\n11β-hydroxylation" color="#E6550D"]
+    CYP11B1_node -> OHA11 [label="catalyses" style=dashed]
+    OHA11 -> KT11 [label="HSD11B2 / AKR1C3" color="#E6550D"]
+    KT11 -> AR_receptor [label="potent AR agonist\n(adrenal origin)" color="#E6550D"]
+    ACTH -> OHA11 [label="ACTH-dependent\n(stays high after\ngonadal suppression)" style=dashed color="#D62728" constraint=false]
+
+    // =========================================================
+    // ODE state cluster: how the map maps onto the code
+    // =========================================================
+    ode_f21 -> ode_pools [label="scales the CYP21A2\nMichaelis-Menten flux" color="#54278F"]
+    ode_hpa -> ode_pools [label="STAR drive\n= drive(ACTH) × ADR" color="#54278F"]
+    ode_pools -> ode_plasma [label="spillover" color="#54278F"]
+    ode_plasma -> ode_hpa [label="⊣ free-cortisol\nnegative feedback" arrowhead=tee color="#54278F"]
+    ode_plasma -> ode_salt [label="aldosterone →\nrenin, K⁺, volume" color="#54278F"]
+    ode_salt -> ode_plasma [label="renin drive on the\nzona glomerulosa" color="#54278F" constraint=false]
+    ode_pk -> ode_hpa [label="⊣ glucocorticoid\nand CRF1 blockade" arrowhead=tee color="#54278F"]
+    ode_plasma -> ode_long [label="androgen index,\nGC exposure index" color="#54278F"]
+    CYP21A2_BLOCK -> ode_f21 [label="represented in code as" style=dotted color="#54278F" constraint=false]
+    OHP17 -> ode_pools [label="aOHP" style=dotted color="#54278F" constraint=false]
+    cortisol -> ode_plasma [label="CORT" style=dotted color="#54278F" constraint=false]
+
 }
