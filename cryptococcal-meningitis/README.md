@@ -220,7 +220,7 @@ the liposomal arm gives flucytosine for fourteen days rather than seven.
 
 The same 100 mg/kg/day of flucytosine, beside three different companions:
 
-| regimen | GFR nadir | peak plasma 5FC | CSF 5FC AUC₀₋₁₄ | neutrophil nadir |
+| regimen | GFR nadir | mean plasma 5FC | CSF 5FC AUC₀₋₁₄ | neutrophil nadir |
 |---|---|---|---|---|
 | fluconazole + 5FC (oral, 14 d) | 92 | **33.5 µg/mL** | 337 µg·d/mL | 1.68 |
 | AmB-d 7 d + 5FC 7 d | 45 | **42.7 µg/mL** | 199 µg·d/mL | 1.83 |
@@ -420,7 +420,7 @@ standard library only). Both were executed and compared.
 | EFA, AmB-d + 5FC | −0.4482 | −0.448 |
 | 10-week mortality, AMBITION | 26.09% | 26.1% |
 | day of first negative culture | 13.50 | 13.5 |
-| peak plasma 5FC, 2-wk AmB+5FC | 53.28 | 53.3 µg/mL |
+| mean plasma 5FC, 2-wk AmB+5FC | 53.28 | 53.3 µg/mL |
 | free brain sertraline | 33.85 | 33.8 ng/mL |
 | 26-week mortality, ART day 7 | 61.7% | 61.6% |
 | high-burden phenotype GXM | 955.9 | 958 µg/mL |
@@ -446,14 +446,14 @@ The comparison was not decorative. It exposed three real defects:
 One intentional difference remains: the therapeutic lumbar puncture is a
 proportional drain over a 30-minute window in R and an instantaneous
 pressure-target reset in Python. This is the only place the two disagree
-materially — 138.1 mL drained versus 140.0, and 19.7% versus 19.4% 10-week
+materially — 137.8 mL drained versus 140.0, and 19.7% versus 19.4% 10-week
 mortality.
 
 ---
 
 ## 7. Model contents
 
-**53 ODE compartments** · **173 parameters** · **16 scenarios**
+**53 ODE compartments** · **204 parameters** (172 physiological + 32 regimen switches) · **16 scenarios**
 
 | group | compartments |
 |---|---|

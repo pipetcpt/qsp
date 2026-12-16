@@ -411,7 +411,7 @@ server <- function(input, output, session) {
     tibble(quantity = c("CNS AmB AUC 0-14 (ug.d/mL)",
                         "renal AmB AUC 0-14 (ug.d/mL)",
                         "days with CNS AmB > 0.15 ug/mL",
-                        "peak plasma 5FC (ug/mL)",
+                        "highest daily-average plasma 5FC (ug/mL)",
                         "CSF 5FC AUC 0-14 (ug.d/mL)",
                         "mean CSF fluconazole (ug/mL)",
                         "ergosterol nadir (fraction of normal)",
@@ -563,7 +563,7 @@ server <- function(input, output, session) {
       s <- mod %>% init(as.list(y0[keep])) %>%
         param(modifyList(par_list(),
                          list(ART_DAY = a, INITMODE = 0, CLAMPF = 0))) %>%
-        mrgsim(end = 182, delta = 1, hmax = 0.05) %>% as_tibble()
+        mrgsim(end = 182, delta = 1, hmax = 0.02) %>% as_tibble()
       tibble(art_day = a, mortality = tail(s$Mortality, 1),
              iris_peak = max(s$IRISa),
              gxm_at_art = approx(s$time, s$GXM, a)$y)
@@ -641,6 +641,8 @@ server <- function(input, output, session) {
 
   ## ---------------- tab 7 --------------------------------------------
   cmp <- reactive({
+    validate(need(length(input$cmpSel) > 0,
+                  "Select at least one regimen to compare."))
     y0 <- init_state(); keep <- intersect(names(y0), names(init(mod)))
     bind_rows(lapply(input$cmpSel, function(nm) {
       p <- modifyList(cm_scenarios[[nm]]$par,
@@ -672,7 +674,7 @@ server <- function(input, output, session) {
   })
   output$cmpTab <- renderDT({
     cmp() %>% group_by(scenario) %>%
-      summarise(EFA = round(cm_efa(cur_data_all()), 3),
+      summarise(EFA = round(cm_efa(pick(everything())), 3),
                 d14_logCFU = round(approx(time, logCFU_o, 14)$y, 2),
                 sterile_day = { i <- which(Sterile == 1)
                                 if (length(i)) round(time[i[1]], 1) else NA },
@@ -718,7 +720,7 @@ server <- function(input, output, session) {
     tibble(quantity = c("GFR nadir (mL/min)", "potassium nadir (mmol/L)",
                         "haemoglobin nadir (g/dL)",
                         "neutrophil nadir (1e9/L)", "peak ALT (U/L)",
-                        "peak plasma 5FC (ug/mL)",
+                        "highest daily-average plasma 5FC (ug/mL)",
                         "days with 5FC above 100 ug/mL"),
            value = c(sprintf("%.0f", min(s$GFR)), sprintf("%.2f", min(s$Kser)),
                      sprintf("%.2f", min(s$Hb)), sprintf("%.2f", min(s$ANC)),

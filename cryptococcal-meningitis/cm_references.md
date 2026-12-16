@@ -133,24 +133,32 @@ between-trial spread, not against zero.
     activation term.
 
 12. **Ngan NTT, Flower B, Day JN.** Treatment of cryptococcal meningitis:
-    how have we got here and where are we going? — see also the sertraline
-    PK-PD analysis: **Rhein J, et al.** Pharmacokinetics-pharmacodynamics of
-    sertraline as an antifungal in HIV-infected Ugandans with cryptococcal
-    meningitis. *J Pharmacokinet Pharmacodyn* 2019;46(6):519-28.
+    how have we got here and where are we going?
+    *Drugs* 2022;82(12):1237-49.
+    <https://pubmed.ncbi.nlm.nih.gov/36112342/>
+    — the narrative review this model's regimen set is organised around.
+
+13. **Rhein J, Hullsiek KH, Evans EE, et al.**
+    Pharmacokinetics-pharmacodynamics of sertraline as an antifungal in
+    HIV-infected Ugandans with cryptococcal meningitis.
+    *J Pharmacokinet Pharmacodyn* 2019;46(6):519-28.
     <https://pubmed.ncbi.nlm.nih.gov/31584146/>
+    — **[PRED]** the measured sertraline exposures behind the model's
+    conclusion that the free brain concentration never approaches the
+    in-vitro EC50.
 
 ---
 
 ## 2. Intracranial pressure — the slow clock's clinical face
 
-13. **Denning DW, Armstrong RW, Lewis BH, Stevens DA.** Elevated
+14. **Denning DW, Armstrong RW, Lewis BH, Stevens DA.** Elevated
     cerebrospinal fluid pressures in patients with cryptococcal meningitis and
     acquired immunodeficiency syndrome. *Am J Med* 1991;91(3):267-72.
     <https://pubmed.ncbi.nlm.nih.gov/1892147/>
     — the original description, and the source of the hypothesis that
     capsular polysaccharide obstructs CSF outflow at the arachnoid villi.
 
-14. **Graybill JR, Sobel J, Saag M, et al.** Diagnosis and management of
+15. **Graybill JR, Sobel J, Saag M, et al.** Diagnosis and management of
     increased intracranial pressure in patients with AIDS and cryptococcal
     meningitis. *Clin Infect Dis* 2000;30(1):47-54.
     <https://pubmed.ncbi.nlm.nih.gov/10619732/>
@@ -158,7 +166,7 @@ between-trial spread, not against zero.
     pressure or ≤200 mmH2O" rule implemented in the model's lumbar-puncture
     event.
 
-15. **Bicanic T, Brouwer AE, Meintjes G, et al.** Relationship of
+16. **Bicanic T, Brouwer AE, Meintjes G, et al.** Relationship of
     cerebrospinal fluid pressure, fungal burden and outcome in patients with
     cryptococcal meningitis undergoing serial lumbar punctures.
     *AIDS* 2009;23(6):701-6.
@@ -172,7 +180,7 @@ between-trial spread, not against zero.
     the yeast or the inflammation, and antigen and yeast are correlated at
     presentation but decouple during therapy.
 
-16. **Rolfes MA, Hullsiek KH, Rhein J, et al.** The effect of therapeutic
+17. **Rolfes MA, Hullsiek KH, Rhein J, et al.** The effect of therapeutic
     lumbar punctures on acute mortality from cryptococcal meningitis.
     *Clin Infect Dis* 2014;59(11):1607-14.
     <https://pubmed.ncbi.nlm.nih.gov/25057102/>
@@ -184,7 +192,7 @@ between-trial spread, not against zero.
     under-stating benefit; the model's mechanism for pressure-independence is
     that the needle removes antigen as well as volume.
 
-17. **Robertson EJ, Najjuka G, Rolfes MA, et al.** *Cryptococcus neoformans*
+18. **Robertson EJ, Najjuka G, Rolfes MA, et al.** *Cryptococcus neoformans*
     ex vivo capsule size is associated with intracranial pressure and host
     immune response in HIV-associated cryptococcal meningitis.
     *J Infect Dis* 2014;209(1):74-82.
@@ -196,7 +204,7 @@ between-trial spread, not against zero.
 
 ## 3. Prognosis, burden and the pleocytosis paradox
 
-18. **Jarvis JN, Bicanic T, Loyse A, et al.** Determinants of mortality in a
+19. **Jarvis JN, Bicanic T, Loyse A, et al.** Determinants of mortality in a
     combined cohort of 501 patients with HIV-associated cryptococcal
     meningitis: implications for improving outcomes.
     *Clin Infect Dis* 2014;58(5):736-45.
@@ -207,7 +215,7 @@ between-trial spread, not against zero.
     associated with 10-week mortality; IRIS in 13%, associated with 2-week
     fungal burden but not with time to ART.
 
-19. **Bicanic T, Muzoora C, Brouwer AE, et al.** Independent association
+20. **Bicanic T, Muzoora C, Brouwer AE, et al.** Independent association
     between rate of clearance of infection and clinical outcome of
     HIV-associated cryptococcal meningitis: analysis of a combined cohort of
     262 patients. *Clin Infect Dis* 2009;49(5):702-9.
@@ -216,7 +224,7 @@ between-trial spread, not against zero.
     model carries an explicit "days the culture remains positive" hazard term
     rather than burden alone.
 
-20. **Boulware DR, Bonham SC, Meya DB, et al.** Paucity of initial
+21. **Boulware DR, Bonham SC, Meya DB, et al.** Paucity of initial
     cerebrospinal fluid inflammation in cryptococcal meningitis is associated
     with subsequent immune reconstitution inflammatory syndrome.
     *J Infect Dis* 2010;202(6):962-70.
@@ -229,34 +237,34 @@ between-trial spread, not against zero.
 
 ## 4. Epidemiology and guidelines
 
-21. **Rajasingham R, Govender NP, Jordan A, et al.** The global burden of
+22. **Rajasingham R, Govender NP, Jordan A, et al.** The global burden of
     HIV-associated cryptococcal infection in adults in 2020: a modelling
     analysis. *Lancet Infect Dis* 2022;22(12):1748-55.
     <https://pubmed.ncbi.nlm.nih.gov/36049486/>
 
-22. **Rajasingham R, Smith RM, Park BJ, et al.** Global burden of disease of
+23. **Rajasingham R, Smith RM, Park BJ, et al.** Global burden of disease of
     HIV-associated cryptococcal meningitis: an updated analysis.
     *Lancet Infect Dis* 2017;17(8):873-81.
     <https://pubmed.ncbi.nlm.nih.gov/28483415/>
 
-23. **Perfect JR, Dismukes WE, Dromer F, et al.** Clinical practice
+24. **Perfect JR, Dismukes WE, Dromer F, et al.** Clinical practice
     guidelines for the management of cryptococcal disease: 2010 update by the
     Infectious Diseases Society of America.
     *Clin Infect Dis* 2010;50(3):291-322.
     <https://pubmed.ncbi.nlm.nih.gov/20047480/>
 
-24. **Chang CC, Harrison TS, Bicanic TA, et al.** Global guideline for the
+25. **Chang CC, Harrison TS, Bicanic TA, et al.** Global guideline for the
     diagnosis and management of cryptococcosis: an initiative of the ECMM and
     ISHAM in cooperation with the ASM.
     *Lancet Infect Dis* 2024;24(8):e495-e512.
     <https://pubmed.ncbi.nlm.nih.gov/38346436/>
 
-25. **Stott KE, Loyse A, Jarvis JN, et al.** Cryptococcal
+26. **Stott KE, Loyse A, Jarvis JN, et al.** Cryptococcal
     meningoencephalitis: time for action.
     *Lancet Infect Dis* 2021;21(9):e259-e271.
     <https://pubmed.ncbi.nlm.nih.gov/33872594/>
 
-26. **Lawrence DS, Muthoga C, Meya DB, et al.** The acceptability of the
+27. **Lawrence DS, Muthoga C, Meya DB, et al.** The acceptability of the
     AMBITION-cm treatment regimen for HIV-associated cryptococcal meningitis.
     *PLoS Negl Trop Dis* 2022;16(10):e0010825.
     <https://pubmed.ncbi.nlm.nih.gov/36279300/>
@@ -265,7 +273,7 @@ between-trial spread, not against zero.
 
 ## 5. Amphotericin B — mechanism and pharmacology
 
-27. **Anderson TM, Clay MC, Cioffi AG, et al.** Amphotericin forms an
+28. **Anderson TM, Clay MC, Cioffi AG, et al.** Amphotericin forms an
     extramembranous and fungicidal sterol sponge.
     *Nat Chem Biol* 2014;10(5):400-6.
     <https://pubmed.ncbi.nlm.nih.gov/24681535/>
@@ -273,12 +281,12 @@ between-trial spread, not against zero.
     than merely its receptor, and therefore makes azole-induced ergosterol
     depletion an antagonism rather than a redundancy.
 
-28. **Guo X, Zhang J, Li X, et al.** Fungicidal amphotericin B sponges are
+29. **Guo X, Zhang J, Li X, et al.** Fungicidal amphotericin B sponges are
     assemblies of staggered asymmetric homodimers encasing large void volumes.
     *Nat Struct Mol Biol* 2021;28(12):972-81.
     <https://pubmed.ncbi.nlm.nih.gov/34887566/>
 
-29. **Lestner JM, Groll AH, Aljayyoussi G, et al.** Experimental models of
+30. **Lestner JM, Groll AH, Aljayyoussi G, et al.** Experimental models of
     short courses of liposomal amphotericin B for induction therapy for
     cryptococcal meningitis. *Antimicrob Agents Chemother* 2017;61(6):e00090-17.
     <https://pubmed.ncbi.nlm.nih.gov/28320715/>
@@ -286,7 +294,7 @@ between-trial spread, not against zero.
     concentrations persist far beyond plasma, which is why the model's CNS
     compartment has a long efflux half-life relative to dosing interval.
 
-30. **Kwizera R, Akampurira A, Kandole TK, et al.** Relative contribution of
+31. **Kwizera R, Akampurira A, Kandole TK, et al.** Relative contribution of
     pharmacokinetics and immune signatures to clinical outcomes in patients
     with HIV-associated cryptococcal meningitis.
     *Open Forum Infect Dis* 2025;12(4):ofaf182.
@@ -296,7 +304,7 @@ between-trial spread, not against zero.
 
 ## 6. Flucytosine and fluconazole — mechanism and resistance
 
-31. **Chen Y-C, Chang T-Y, Liu J-W, et al.** Flucytosine resistance in
+32. **Chen Y-C, Chang T-Y, Liu J-W, et al.** Flucytosine resistance in
     *Cryptococcus gattii* is indirectly mediated by the FCY2-FCY1-FUR1
     pathway. *Med Mycol* 2018;56(7):873-80.
     <https://pubmed.ncbi.nlm.nih.gov/29554336/>
@@ -304,11 +312,16 @@ between-trial spread, not against zero.
     deaminase → uracil phosphoribosyltransferase) whose loss the model
     represents as a 45-fold EC50 shift in a resistant subclone.
 
-32. **Stone NRH, Bicanic T, Salim R, Hope W.** Liposomal amphotericin B
+33. **Stone NR, Bicanic T, Salim R, Hope W.** Liposomal amphotericin B
     (AmBisome®): a review of the pharmacokinetics, pharmacodynamics, clinical
-    experience and future directions. See also **Rhodes J, Desjardins CA,
-    Sykes SM, et al.** Dynamic ploidy changes drive fluconazole resistance in
-    human cryptococcal meningitis. *J Clin Invest* 2019;129(3):999-1014.
+    experience and future directions. *Drugs* 2016;76(4):485-500.
+    <https://pubmed.ncbi.nlm.nih.gov/26818726/>
+    — the source of the liposomal PK structure (Cmax ~120 µg/mL after
+    10 mg/kg, terminal t1/2 ~10 d) used for the AMBITION arm.
+
+34. **Rhodes J, Desjardins CA, Sykes SM, et al.** Dynamic ploidy changes drive
+    fluconazole resistance in human cryptococcal meningitis.
+    *J Clin Invest* 2019;129(3):999-1014.
     <https://pubmed.ncbi.nlm.nih.gov/30688656/>
     — aneuploidy-driven, reversible azole resistance in patients, the
     empirical counterpart of the model's heteroresistance annotation.
@@ -317,54 +330,60 @@ between-trial spread, not against zero.
 
 ## 7. Fungal virulence, capsule and CNS invasion
 
-33. **Charlier C, Nielsen K, Daou S, et al.** Evidence of a role for
+35. **Charlier C, Nielsen K, Daou S, et al.** Evidence of a role for
     monocytes in dissemination and brain invasion by *Cryptococcus
     neoformans*. *Infect Immun* 2009;77(1):120-7.
     <https://pubmed.ncbi.nlm.nih.gov/18936186/>
     — the Trojan-horse route, and the reason the model carries a separate,
     drug-shielded intracellular fungal compartment.
 
-34. **Olszewski MA, Noverr MC, Chen G-H, et al.** Urease expression by
+36. **Olszewski MA, Noverr MC, Chen G-H, et al.** Urease expression by
     *Cryptococcus neoformans* promotes microvascular sequestration, thereby
     enhancing central nervous system invasion.
     *Am J Pathol* 2004;164(5):1761-71.
     <https://pubmed.ncbi.nlm.nih.gov/15111322/>
 
-35. **Nosanchuk JD, Casadevall A.** Impact of melanin on microbial virulence
+37. **Nosanchuk JD, Casadevall A.** Impact of melanin on microbial virulence
     and clinical resistance to antimicrobial compounds.
     *Antimicrob Agents Chemother* 2006;50(11):3519-28.
     <https://pubmed.ncbi.nlm.nih.gov/17065617/>
     — melanin as a determinant of reduced amphotericin susceptibility; enters
     the model as a modifier of the effective amphotericin EC50.
 
-36. **Zaragoza O, García-Rodas R, Nosanchuk JD, et al.** Fungal cell gigantism
+38. **Zaragoza O, García-Rodas R, Nosanchuk JD, et al.** Fungal cell gigantism
     during mammalian infection. *PLoS Pathog* 2010;6(6):e1000945.
     <https://pubmed.ncbi.nlm.nih.gov/20585557/>
     — titan cells; the phenotypic basis of the model's drug-tolerant persister
     compartment.
 
-37. **Trevijano-Contador N, de Oliveira HC, García-Rodas R, et al.** Titan
+39. **Trevijano-Contador N, de Oliveira HC, García-Rodas R, et al.** Titan
     cells formation in *Cryptococcus neoformans* is finely tuned by
     environmental conditions and modulated by positive and negative genetic
     regulators. *PLoS Pathog* 2018;14(5):e1007007.
     <https://pubmed.ncbi.nlm.nih.gov/29775480/>
 
-38. **Yang C, Huang Y, Zhou Y, et al.** *Cryptococcus* escapes host immunity:
-    what do we know? — and on capsule surface reorganisation:
-    **Sabbatini S, et al.** A glucuronoxylomannan epitope exhibits
-    serotype-specific accessibility and redistributes towards the capsule
-    surface during titanization of the fungal cell.
+40. **Yang C, Huang Y, Zhou Y, Zang X.** *Cryptococcus* escapes host immunity:
+    what do we know? *Front Cell Infect Microbiol* 2022;12:1041036.
+    <https://pubmed.ncbi.nlm.nih.gov/36310879/>
+    — the immune-evasion review behind the capsule-mediated suppression of
+    phagocytosis and complement in cluster 2 of the map.
+
+41. **Sabbatini S, Monari C, Ballet N, et al.** A glucuronoxylomannan epitope
+    exhibits serotype-specific accessibility and redistributes towards the
+    capsule surface during titanization of the fungal cell.
     *Infect Immun* 2019;87(4):e00779-18.
     <https://pubmed.ncbi.nlm.nih.gov/30670549/>
+    — capsule surface reorganisation, the structural basis of the model's
+    capsule-mediated drug-tolerance term.
 
-39. **Trevijano-Contador N, Zaragoza O, et al.** Capsule growth in
+42. **Trevijano-Contador N, Zaragoza O, et al.** Capsule growth in
     *Cryptococcus neoformans* is coordinated with cell cycle progression.
     *mBio* 2014;5(3):e00945-14.
     <https://pubmed.ncbi.nlm.nih.gov/24939886/>
     — the reason the model lets capsule production saturate rather than scale
     without limit with burden.
 
-40. **Chang YC, Stins MF, McCaffery MJ, et al.** *Cryptococcus neoformans*
+43. **Chang YC, Stins MF, McCaffery MJ, et al.** *Cryptococcus neoformans*
     induces alterations in the cytoskeleton of human brain microvascular
     endothelial cells. *J Med Microbiol* 2003;52(11):961-70.
     <https://pubmed.ncbi.nlm.nih.gov/14532340/>
@@ -373,17 +392,17 @@ between-trial spread, not against zero.
 
 ## 8. Immunopathology and IRIS
 
-41. **Meya DB, Okurut S, Zziwa G, et al.** Advances in cryptococcal
+44. **Meya DB, Okurut S, Zziwa G, et al.** Advances in cryptococcal
     infections-associated immunopathology and potential therapeutic
     strategies. *Front Pharmacol* 2026 (in press).
     <https://pubmed.ncbi.nlm.nih.gov/42222160/>
 
-42. **Musubire AK, Meya DB, Rhein J, et al.** Strategies for the diagnosis and
+45. **Musubire AK, Meya DB, Rhein J, et al.** Strategies for the diagnosis and
     management of meningitis in HIV-infected adults in resource-limited
     settings. *Expert Opin Pharmacother* 2021;22(15):2039-53.
     <https://pubmed.ncbi.nlm.nih.gov/34154509/>
 
-43. **Nel JS, et al.** Induction treatment for HIV-associated cryptococcal
+46. **Nel JS, et al.** Induction treatment for HIV-associated cryptococcal
     meningitis: where have we been and where are we going?
     *Microorganisms* 2025;13(4):845.
     <https://pubmed.ncbi.nlm.nih.gov/40284683/>
@@ -392,7 +411,7 @@ between-trial spread, not against zero.
 
 ## 9. Screening, prevention and pre-emptive therapy
 
-44. **Ssebambulidde K, et al.** Fluconazole plus flucytosine versus
+47. **Ssebambulidde K, et al.** Fluconazole plus flucytosine versus
     fluconazole alone for adults with HIV-associated cryptococcal antigenaemia
     identified through screening: a multi-centre randomised trial protocol.
     *Trials* 2026;27:—.
@@ -408,7 +427,7 @@ These are stated so that a reader knows which of the model's outputs are
 constrained by data and which are structural extrapolation:
 
 - **No trial has randomised intracranial-pressure management.** Rolfes 2014
-  (#16) is observational. The pressure and perfusion hazard coefficients are
+  (#17) is observational. The pressure and perfusion hazard coefficients are
   therefore *fixed at mechanistically anchored values, not fitted*, and every
   quantitative claim about therapeutic lumbar puncture in this model is an
   extrapolation constrained by a single confounded estimate.

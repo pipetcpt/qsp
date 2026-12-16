@@ -2,7 +2,8 @@
 ##  HIV-associated Cryptococcal Meningitis (CM)
 ##  Quantitative Systems Pharmacology model -- mrgsolve implementation
 ## ---------------------------------------------------------------------
-##  53 ODE compartments · 173 parameters · 16 treatment scenarios
+##  53 ODE compartments · 204 parameters (172 physiological + 32
+##  regimen switches) · 16 treatment scenarios
 ##
 ##  WHAT THIS MODEL IS FOR
 ##  ----------------------
@@ -60,7 +61,7 @@
 ##      10-week mortality, AMBITION     26.09%      26.1%
 ##      10-week mortality, 2-wk AmB     31.73%      31.8%
 ##      day of first negative culture   13.50       13.5   days
-##      peak plasma 5FC, 2-wk AmB+5FC   53.28       53.3   ug/mL
+##      mean plasma 5FC, 2-wk AmB+5FC   53.28       53.3   ug/mL
 ##      free brain sertraline           33.85       33.8   ng/mL
 ##      26-week mortality, ART day 7    61.7%       61.6%
 ##      26-week mortality, ART day 35   45.6%       45.6%
@@ -85,8 +86,22 @@
 ##  One intentional difference remains: the therapeutic lumbar puncture is
 ##  a proportional drain over a 30-minute window here and an instantaneous
 ##  pressure-target reset in Python.  This is the only place the two
-##  implementations disagree materially -- 138.1 mL drained over 7
+##  implementations disagree materially -- 137.8 mL drained over 7
 ##  punctures versus 140.0, and 19.7% versus 19.4% 10-week mortality.
+##
+##  NOTE ON FLUCYTOSINE DOSING.  5FC enters the gut depot as a
+##  CONTINUOUS daily-average rate, not as the four 6-hourly doses it
+##  is actually given in, so every 5FC concentration this model
+##  reports is a daily AVERAGE and not the peak that therapeutic
+##  monitoring targets (peak 30-80, trough < 25 ug/mL).  A q6h
+##  variant was built and run during the 2026-12-16 validation: the
+##  true peak is ~20% higher (40.5 vs 33.5 ug/mL beside
+##  fluconazole, 58.6 vs 51.9 beside amphotericin) and the trough
+##  ~25% lower, but EFA is unchanged to four decimals, the
+##  neutrophil nadir moves by 0.01 x 10^9/L and 10-week mortality by
+##  0.25 points.  The approximation is therefore kept -- it also
+##  keeps the R and Python implementations identical -- and the
+##  concentrations are relabelled rather than the dosing rebuilt.
 ##
 ##  CALIBRATION -- what was fitted to what
 ##  --------------------------------------
@@ -468,6 +483,28 @@ if (INITMODE > 0.5) {
   Hb_0    = Hb0;
   ANC_0   = ANC0;
   ALT_0   = ALT0;
+}
+
+// --- The therapeutic lumbar puncture is a 30-minute (0.0208 d) drainage
+// --- window, and the drain itself is stiff (time constant ~0.0013 d).
+// --- LSODA will happily step straight over a window that narrow and
+// --- interpolate back, because nothing in the error estimate warns it
+// --- that the right-hand side changed inside the step.  Adding output
+// --- times does NOT help: the solver integrates past `tout` and
+// --- interpolates.  Registering the window edges with self.mtime()
+// --- forces genuine solver stops there.  Without this the answer
+// --- depends on hmax -- 137.8 mL drained at hmax = 0.02 but only 66.1 mL at
+// --- hmax = 0.05 and 68.5 mL at the mrgsolve default (no limit), with
+// --- 10-week mortality 19.7 / 22.2 / 22.9 % for the same regimen.
+if (LP_N > 0.5) {
+  for (int jlp = 0; jlp < (int)LP_N; jlp++) {
+    double tlp0 = LP_T0 + LP_EVERY * jlp;
+    self.mtime(tlp0);
+    self.mtime(tlp0 + 0.25 * LP_WIN);
+    self.mtime(tlp0 + 0.50 * LP_WIN);
+    self.mtime(tlp0 + 0.75 * LP_WIN);
+    self.mtime(tlp0 + LP_WIN);
+  }
 }
 
 $ODE
@@ -974,7 +1011,7 @@ cm_calibration <- function(days = 70) {
 ##  1. TWO CLOCKS.  On the AMBITION regimen the CSF culture turns
 ##     negative on day 13.5 while CSF GXM is still 78 ug/mL -- 85% of
 ##     its presenting value.  Intracranial pressure stays above
-##     250 mmH2O until day 19 and antigen is still 3.5 ug/mL at week 10.
+##     250 mmH2O until day 17.8 and antigen is still 3.5 ug/mL at week 10.
 ##     EFA measures the clock that finishes first.
 ##
 ##  2. AN ANTIGEN SURGE CANNOT EXPLAIN POST-TREATMENT PRESSURE, and the
@@ -1003,8 +1040,8 @@ cm_calibration <- function(days = 70) {
 ##     (20.2 vs 17.2 days) from one infusion.
 ##
 ##  5. AMPHOTERICIN NEPHROTOXICITY IS FLUCYTOSINE MYELOTOXICITY.  The
-##     same 100 mg/kg/day of flucytosine gives a plasma peak of
-##     33.5 ug/mL beside fluconazole (GFR 92) and 53.3 ug/mL beside two
+##     same 100 mg/kg/day of flucytosine gives a daily-average plasma
+##     concentration of 33.5 ug/mL beside fluconazole (GFR 92) and 53.3 beside two
 ##     weeks of amphotericin (GFR 42), with neutrophil nadirs of 1.68
 ##     and 0.90.  The interaction is a shared clearance organ, not
 ##     additive marrow toxicity.
@@ -1023,11 +1060,11 @@ cm_calibration <- function(days = 70) {
 ##     concentration to be compared with the MIC.
 ##
 ##  8. THE ONE THERAPY THAT TOUCHES CLOCK 2 IS A NEEDLE.  Seven
-##     therapeutic lumbar punctures remove 140 mL of CSF and 11 mg of
-##     GXM, hold the pressure-time integral above 250 mmH2O at 1
-##     mmH2O.day instead of 173, and cut modelled 10-week mortality from
-##     26.1% to 19.4% -- and in the high-burden phenotype from 70.0% to
-##     49.4%.  This is the model's largest single intervention effect
+##     therapeutic lumbar punctures remove 137.8 mL of CSF and 10.7 mg
+##     of GXM, hold the pressure-time integral above 250 mmH2O at 0.5
+##     mmH2O.day instead of 172, and cut modelled 10-week mortality from
+##     26.1% to 19.7% -- and in the high-burden phenotype from 69.9% to
+##     49.3%.  This is the model's largest single intervention effect
 ##     and it involves no new drug.
 ## =====================================================================
 
