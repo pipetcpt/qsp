@@ -101,7 +101,8 @@ digraph CAH_QSP {
         DHEAS [label="DHEA-S" fillcolor="#FD8D3C"]
         progesterone [label="Progesterone" fillcolor="#FDAE6B"]
         OHP17 [label="17-OHP\n(17α-Hydroxy-\nprogesterone)\n[KEY BIOMARKER]" fillcolor="#E6550D" fontcolor=white shape=octagon]
-        DOC [label="DOC\n(11-deoxy-\ncorticosterone)" fillcolor="#FDAE6B"]
+        DOC [label="DOC (zona glomerulosa)\n11-deoxycorticosterone" fillcolor="#FDAE6B"]
+        DOC_ZF [label="DOC (zona fasciculata)\nno aldosterone synthase\nhere" fillcolor="#FDD0A2"]
         S_compound [label="Compound S\n(11-deoxycortisol)" fillcolor="#FDAE6B"]
         cortisol [label="CORTISOL\n(Hydrocortisone)\n[DEFICIENT in CAH]" fillcolor="#D95F0E" fontcolor=white shape=octagon]
         corticosterone [label="Corticosterone\n(B)" fillcolor="#FDD0A2"]
@@ -197,9 +198,10 @@ digraph CAH_QSP {
         serum_Na [label="Serum Na⁺\n[Low in SW: <130 mEq/L]" fillcolor="#6BAED6" fontcolor=white shape=cylinder]
         serum_K [label="Serum K⁺\n[High in SW: >6 mEq/L]" fillcolor="#6BAED6" fontcolor=white shape=cylinder]
         adrenal_crisis [label="Adrenal Crisis\n[Life-threatening in SW]" fillcolor="#CB181D" fontcolor=white shape=diamond]
-        DOC_effect [label="DOC Excess\n(Hypertension in\nSW-variant)" fillcolor="#DEEBF7"]
+        DOC_effect [label="DOC is LOW in 21-OHD\n(DOC excess + hypertension\nis 11β-OHD instead)" fillcolor="#DEEBF7"]
         blood_pressure [label="Blood Pressure\n[Hypertension risk]" fillcolor="#C6DBEF" shape=cylinder]
         dehydration [label="Dehydration /\nCirculatory Collapse" fillcolor="#DEEBF7"]
+        Na_deficit [label="Na⁺ / ECF Volume Deficit\n(model state NADEF,\nself-limiting as GFR falls)" fillcolor="#C6DBEF" shape=cylinder]
     }
 
     // =========================================================
@@ -455,6 +457,8 @@ digraph CAH_QSP {
     CYP21A2_BLOCK -> DOC [label="→ DOC\n[BLOCKED]" style=dashed color="#CB181D"]
     CYP21A2_BLOCK -> S_compound [label="→ Compound S\n[BLOCKED]" style=dashed color="#CB181D"]
     DOC -> CYP11B2_node [label="to corticosterone"]
+    CYP21A2_BLOCK -> DOC_ZF [label="→ ZF DOC\n[BLOCKED]" style=dashed color="#CB181D"]
+    DOC_ZF -> CYP11B1_node [label="11β-hydroxylated,\nnot to aldosterone" constraint=false]
     CYP11B2_node -> corticosterone [label="→ B"]
     corticosterone -> CYP11B2_node [label="to aldosterone"]
     CYP11B2_node -> aldosterone [label="→ Aldosterone\n[DEFICIENT SW]" color="#E6550D"]
@@ -481,9 +485,9 @@ digraph CAH_QSP {
     angiotensin1 -> ACE_node [label="substrate"]
     ACE_node -> angiotensin2 [label="→ Ang II"]
     angiotensin2 -> zona_glomerulosa [label="stimulates\naldosterone"]
-    angiotensin2 -> aldosterone [label="stimulates\n(RAAS)"]
+    angiotensin2 -> CYP11B2_node [label="stimulates CYP11B2\n(cannot bypass\nthe CYP21A2 block)" color="#2171B5"]
     aldosterone -> renin [label="⊣ suppresses\nrenin" arrowhead=tee]
-    DOC_effect -> blood_pressure [label="DOCA HTN" style=dashed]
+    DOC_effect -> blood_pressure [label="no DOCA hypertension\nin 21-OHD" style=dotted color="#999999"]
     serum_Na -> adrenal_crisis [label="Na⁺ <120\n→ crisis" color="#CB181D"]
     serum_K -> adrenal_crisis [label="K⁺ >7\n→ cardiac arrest" color="#CB181D"]
     dehydration -> adrenal_crisis [label="precedes crisis"]
@@ -591,6 +595,11 @@ digraph CAH_QSP {
     DHEAS -> serum_DHEAS_ep [label="measured"]
     cortisol -> serum_cortisol_ep [label="measured"]
     renin -> PRA_endpoint [label="PRA measured"]
+    MR_receptor -> Na_deficit [label="⊣ MR signalling\nprevents Na⁺ loss" arrowhead=tee color="#2171B5" constraint=false]
+    Na_deficit -> serum_Na [label="⊣ dilutional\nhyponatraemia" arrowhead=tee constraint=false]
+    Na_deficit -> serum_K [label="hyperkalaemia"]
+    Na_deficit -> dehydration [label="volume loss"]
+    Na_deficit -> renin [label="volume depletion\n→ ↑ renin" constraint=false]
     progesterone -> urine_pregnanetriol [label="metabolite"]
     androstenedione -> urinary_17keto [label="metabolite"]
 
@@ -648,7 +657,6 @@ digraph CAH_QSP {
 
     // Additional pathophysiology links
     CAH_severity -> renin [label="SW-CAH:\naldosterone\ndeficiency→↑PRA"]
-    aldosterone -> renin [label="⊣ suppresses\n(feedback)" arrowhead=tee]
     ACTH_plasma -> OHP17 [label="drives\n17-OHP\naccumulation" color="#D62728"]
     OHP17 -> androstenedione [label="shunted\nto androgen\npathway" color="#E6550D"]
     GC_growth_suppres -> height_velocity [label="⊣ suppresses\nwith\novertreatment" arrowhead=tee]

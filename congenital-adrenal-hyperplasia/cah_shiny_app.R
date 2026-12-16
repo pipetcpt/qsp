@@ -1,799 +1,647 @@
 ## =============================================================================
-## Congenital Adrenal Hyperplasia (CAH) – Interactive QSP Shiny Dashboard
-## 선천성 부신증식증 (21-수산화효소 결핍증) 정량적 시스템 약리학 대시보드
+## Congenital Adrenal Hyperplasia (21-hydroxylase deficiency)
+## Interactive QSP dashboard  --  VERSION 2 (2026-12-16 rebuild)
 ## =============================================================================
-## Tabs:
-##   1. Patient Profile     – Genotype, phenotype, body weight
-##   2. Drug PK             – Plasma concentration-time profiles
-##   3. Steroid Biomarkers  – 17-OHP, ACTH, Androstenedione, Cortisol
-##   4. Clinical Endpoints  – Height SDS, Bone Age, BMD, Renin
-##   5. Scenario Comparison – Side-by-side comparison of 6 treatment arms
-##   6. Biomarker Dashboard – Heatmap, target attainment, radar chart
+##
+## Run with:   shiny::runApp("cah_shiny_app.R")
+##
+## This app does NOT carry its own copy of the model. v1 embedded a second,
+## *different* model inside the app (fewer compartments, different parameter
+## names), so the dashboard and the published model could not agree and neither
+## could be trusted. The app now sources `cah_mrgsolve_model.R` with
+## `options(cah.model.only = TRUE)`, which builds the model and the dosing
+## helpers without running the scenario report. Whatever the model says, the
+## app says.
 ## =============================================================================
 
-library(shiny)
-library(shinydashboard)
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(DT)
-library(plotly)
+suppressPackageStartupMessages({
+  library(shiny)
+  library(ggplot2)
+  library(dplyr)
+  library(tidyr)
+  library(DT)
+})
 
-# ---- Inline mrgsolve model (compact version for Shiny) ----------------------
-cah_model_code <- '
-$PARAM @annotated
-CYP21A2_res : 0.01  : Residual 21-OH activity (0=null, 0.01=SW, 0.02=SV, 0.20=NC)
-k_CRH_prod  : 0.30  : CRH production (1/h)
-k_CRH_deg   : 7.00  : CRH degradation (1/h)
-CRH_ss      : 1.0   : CRH baseline
-k_ACTH_prod : 2.0   : ACTH production (pmol/L/h)
-k_ACTH_deg  : 0.90  : ACTH degradation (1/h)
-ACTH_ss     : 15.0  : ACTH baseline (pmol/L)
-IC50_GC     : 50.0  : GC IC50 ACTH suppression (nmol/L)
-n_GC        : 2.0   : GC Hill n
-EC50_CRH    : 0.50  : CRH EC50 for ACTH (normalized)
-n_CRH       : 2.0   : Hill n CRH->ACTH
-CHOL_ss     : 100.0 : Cholesterol pool
-k_PREG      : 0.20  : Cholesterol->Pregnenolone
-k_PROG      : 0.40  : Preg->Prog
-k_17OHP     : 0.45  : Prog->17-OHP
-k_DHEA      : 0.25  : 17-OH Preg->DHEA
-k_A4        : 0.12  : DHEA->A4 + 17-OHP shunt
-k_21OH      : 0.55  : CYP21A2 flux
-k_CORT      : 0.40  : Compound S->Cortisol
-k_ALD       : 0.30  : DOC->Aldosterone
-k_A4_T      : 0.20  : A4->Testosterone
-k_17OHP_deg : 0.30  : 17-OHP clearance
-k_A4_deg    : 0.50  : A4 clearance
-k_T_deg     : 0.25  : T clearance
-k_CORT_deg  : 0.45  : Cortisol clearance
-k_ALD_deg   : 0.40  : Aldosterone clearance
-k_RENIN_prod: 0.50  : Renin production
-k_RENIN_deg : 0.30  : Renin clearance
-IC50_ALD_REN: 0.50  : Ald IC50 renin suppression
-k_BA_adv    : 0.15  : Bone age advance rate
-k_bone_GC   : 0.05  : GC->BMD loss
-BMD_ss      : 1.0   : Normal BMD
-k_BMD_rec   : 0.002 : BMD recovery
-HC_F : 0.95 : HC bioavailability
-HC_ka: 2.50 : HC absorption (1/h)
-HC_CL: 17.0 : HC clearance (L/h)
-HC_V1: 15.0 : HC central volume (L)
-HC_Q : 5.00 : HC Q (L/h)
-HC_V2: 20.0 : HC peripheral volume (L)
-PRED_F : 0.82 : PRED bioavailability
-PRED_ka: 2.00 : PRED absorption (1/h)
-PRED_CL: 10.5 : PRED clearance (L/h)
-PRED_V : 35.0 : PRED volume (L)
-FC_F : 0.90 : FC bioavailability
-FC_ka: 3.00 : FC absorption (1/h)
-FC_CL: 8.00 : FC clearance (L/h)
-FC_V : 25.0 : FC volume (L)
-TILD_F  : 0.65  : Tildacerfont bioavailability
-TILD_ka : 0.80  : Tildacerfont absorption (1/h)
-TILD_CL : 12.0  : Tildacerfont clearance (L/h)
-TILD_V  : 80.0  : Tildacerfont volume (L)
-TILD_IC50: 0.004: Tildacerfont IC50 (mg/L)
-TILD_n  : 1.20  : Tildacerfont Hill n
-CRINE_F  : 0.50  : Crinecerfont bioavailability
-CRINE_ka : 1.20  : Crinecerfont absorption (1/h)
-CRINE_CL : 18.0  : Crinecerfont clearance (L/h)
-CRINE_V  : 95.0  : Crinecerfont volume (L)
-CRINE_IC50: 0.0003: Crinecerfont IC50 (mg/L)
-CRINE_n  : 1.50  : Crinecerfont Hill n
+# ---- load the one and only model -------------------------------------------
+.app_dir <- tryCatch(dirname(normalizePath(sys.frame(1)$ofile)), error = function(e) ".")
+.model_file <- file.path(.app_dir, "cah_mrgsolve_model.R")
+if (!file.exists(.model_file)) .model_file <- "cah_mrgsolve_model.R"
+options(cah.model.only = TRUE)
+source(.model_file, local = FALSE)
 
-$CMT @annotated
-CRH : CRH
-ACTH: ACTH (pmol/L)
-OHP17: 17-OHP (nmol/L)
-A4: Androstenedione (nmol/L)
-TESTO: Testosterone (nmol/L)
-CORTISOL: Cortisol (nmol/L)
-ALDOST: Aldosterone (pmol/L)
-RENIN: Renin (normalized)
-HEIGHT_SDS: Height SDS
-BONE_AGE: Bone age advance (yr)
-BMD: BMD (normalized)
-HC_GUT: HC gut (mg)
-HC_CENT: HC central (mg/L)
-HC_PERI: HC peripheral (mg)
-PRED_GUT: PRED gut (mg)
-PRED_CENT: PRED central (mg/L)
-FC_GUT: FC gut (mg)
-FC_CENT: FC central (mg/L)
-TILD_GUT: Tild gut (mg)
-TILD_CENT: Tild central (mg/L)
-CRINE_GUT: Crine gut (mg)
-CRINE_CENT: Crine central (mg/L)
+GENO <- CAH_GENOTYPE
 
-$MAIN
-double GC_eff = HC_CENT * 1.0 + PRED_CENT * 4.0;
-double GC_nmol = GC_eff * 2760.0;
-double GC_inh  = pow(GC_nmol,n_GC) / (pow(IC50_GC,n_GC) + pow(GC_nmol,n_GC));
-double GC_inh_t = 1.0 - GC_inh;
-double TILD_occ = (TILD_CENT > 0) ?
-  pow(TILD_CENT,TILD_n) / (pow(TILD_IC50,TILD_n)+pow(TILD_CENT,TILD_n)) : 0.0;
-double CRINE_occ = (CRINE_CENT > 0) ?
-  pow(CRINE_CENT,CRINE_n)/(pow(CRINE_IC50,CRINE_n)+pow(CRINE_CENT,CRINE_n)) : 0.0;
-double CRF1_blk = std::min(1.0, TILD_occ + CRINE_occ);
-double CRH_eff = CRH * (1.0 - CRF1_blk);
-double ACTH_ratio = ACTH / ACTH_ss;
-double F21 = CYP21A2_res;
-double A4_ex = std::max(0.0, A4 - 7.0);
-double T_ex  = std::max(0.0, TESTO - 1.5);
+PALETTE <- c(
+  "Current regimen"  = "#1F6FB4",
+  "Comparator"       = "#D1495B",
+  "Untreated"        = "#8A8A8A",
+  "Normal physiology" = "#2E8B57"
+)
 
-$ODE
-double crh_hill = pow(CRH_eff,n_CRH)/(pow(EC50_CRH,n_CRH)+pow(CRH_eff,n_CRH));
-dxdt_CRH  = k_CRH_prod * CRH_ss * (1.0 - GC_inh * 0.5) - k_CRH_deg * CRH;
-dxdt_ACTH = k_ACTH_prod * crh_hill * GC_inh_t - k_ACTH_deg * ACTH;
+TARGETS <- data.frame(
+  marker = c("17-OHP (nmol/L)", "Androstenedione (nmol/L)", "ACTH (pg/mL)",
+             "PRA (x normal)", "Serum Na (mmol/L)", "Serum K (mmol/L)"),
+  column = c("OHP17", "A4", "ACTH_pgmL", "RENIN", "serum_Na", "serum_K"),
+  low    = c(NA, NA, NA, 0.5, 135, 3.5),
+  high   = c(36, 20, 100, 2.0, 145, 5.2),
+  note   = c("under-suppression is accepted; normal 17-OHP means over-treatment",
+             "about 2x the upper limit of normal is the usual therapeutic target",
+             "complete ACTH suppression indicates glucocorticoid excess",
+             "upper half of the normal range is the mineralocorticoid target",
+             "hyponatraemia signals mineralocorticoid deficiency",
+             "hyperkalaemia signals mineralocorticoid deficiency"),
+  stringsAsFactors = FALSE
+)
 
-double preg  = k_PREG * ACTH_ratio * CHOL_ss;
-double prog  = k_PROG * ACTH_ratio;
-double A4_17OHP_shunt = 0.10 * OHP17 * (1.0 - F21);
-
-dxdt_OHP17   = k_17OHP * prog * ACTH_ratio -
-               k_21OH * F21 * OHP17 - k_17OHP_deg * OHP17;
-dxdt_A4      = k_A4 * ACTH_ratio + A4_17OHP_shunt -
-               (k_A4_T + k_A4_deg) * A4;
-dxdt_TESTO   = k_A4_T * A4 - k_T_deg * TESTO;
-dxdt_CORTISOL= k_CORT * k_21OH * F21 * OHP17 * 0.3 -
-               k_CORT_deg * CORTISOL +
-               HC_CENT * 1.0 * 2760.0 * 0.005;
-dxdt_ALDOST  = k_ALD * k_21OH * F21 * OHP17 * 0.1 +
-               40.0 * RENIN - k_ALD_deg * ALDOST;
-double ALD_n  = ALDOST / 200.0;
-double ren_s  = 1.0 / (1.0 + pow(ALD_n/IC50_ALD_REN,2.0));
-dxdt_RENIN   = k_RENIN_prod * ren_s - k_RENIN_deg * RENIN;
-dxdt_HEIGHT_SDS = -k_BA_adv * A4_ex - 0.005 * std::max(0.0, GC_nmol - 300.0);
-dxdt_BONE_AGE   = k_BA_adv * (A4_ex + T_ex * 2.0);
-dxdt_BMD        = -k_bone_GC * std::max(0.0, GC_nmol - 300.0) * 0.0005 +
-                  k_BMD_rec * (BMD_ss - BMD);
-dxdt_HC_GUT  = -HC_ka * HC_GUT;
-dxdt_HC_CENT = HC_F * HC_ka * HC_GUT / HC_V1 -
-               (HC_CL/HC_V1 + HC_Q/HC_V1)*HC_CENT + HC_Q/HC_V2*HC_PERI;
-dxdt_HC_PERI = HC_Q/HC_V1 * HC_CENT - HC_Q/HC_V2 * HC_PERI;
-dxdt_PRED_GUT  = -PRED_ka * PRED_GUT;
-dxdt_PRED_CENT = PRED_F * PRED_ka * PRED_GUT / PRED_V - PRED_CL/PRED_V*PRED_CENT;
-dxdt_FC_GUT  = -FC_ka * FC_GUT;
-dxdt_FC_CENT = FC_F * FC_ka * FC_GUT / FC_V - FC_CL/FC_V * FC_CENT;
-dxdt_TILD_GUT  = -TILD_ka * TILD_GUT;
-dxdt_TILD_CENT = TILD_F*TILD_ka*TILD_GUT/TILD_V - TILD_CL/TILD_V*TILD_CENT;
-dxdt_CRINE_GUT  = -CRINE_ka * CRINE_GUT;
-dxdt_CRINE_CENT = CRINE_F*CRINE_ka*CRINE_GUT/CRINE_V - CRINE_CL/CRINE_V*CRINE_CENT;
-
-$TABLE
-capture ACTH_pgmL = ACTH * 22.0;
-capture A4_nmol   = A4;
-capture T_nmol    = TESTO;
-capture CRF1_block_pct = CRF1_blk * 100.0;
-capture TILD_pct  = TILD_occ * 100.0;
-capture CRINE_pct = CRINE_occ * 100.0;
-capture GC_nmol_val = GC_nmol;
-capture HC_nmol   = HC_CENT * 2760.0;
-capture PRED_nmol = PRED_CENT * 2950.0;
-capture TILD_conc_mgL = TILD_CENT;
-capture CRINE_conc_mgL = CRINE_CENT;
-
-$INIT @annotated
-CRH = 1.0 : CRH
-ACTH = 50.0: ACTH (pmol/L; elevated in CAH)
-OHP17 = 120.0: 17-OHP nmol/L
-A4 = 25.0  : A4 nmol/L
-TESTO = 4.0: T nmol/L
-CORTISOL = 50.0: Cortisol nmol/L
-ALDOST = 50.0  : Aldosterone pmol/L
-RENIN = 3.0    : Renin normalized
-HEIGHT_SDS = 1.5: Height SDS
-BONE_AGE = 2.0  : Bone age advance (yr)
-BMD = 0.95      : BMD
-HC_GUT=0 HC_CENT=0 HC_PERI=0
-PRED_GUT=0 PRED_CENT=0
-FC_GUT=0 FC_CENT=0
-TILD_GUT=0 TILD_CENT=0
-CRINE_GUT=0 CRINE_CENT=0
-
-$SET delta=1 end=8760
-'
-
-mod <- mcode("cah_shiny", cah_model_code)
-
-# ---- Helper: build dosing events ----
-build_events <- function(HC_dose, HC_freq, PRED_dose, PRED_freq,
-                         FC_dose, TILD_dose, CRINE_dose, CRINE_freq,
-                         days = 365) {
-  ev_list <- list()
-  # HC
-  if (HC_dose > 0) {
-    HC_times <- switch(as.character(HC_freq),
-                       "1" = 8, "2" = c(8, 20), "3" = c(7, 13, 19))
-    for (d in 0:(days-1)) for (t in HC_times)
-      ev_list[[length(ev_list)+1]] <- ev(amt = HC_dose/HC_freq,
-                                          time = d*24+t, cmt="HC_GUT")
-  }
-  # PRED
-  if (PRED_dose > 0) {
-    PRED_times <- if (PRED_freq == 2) c(8,20) else 8
-    for (d in 0:(days-1)) for (t in PRED_times)
-      ev_list[[length(ev_list)+1]] <- ev(amt = PRED_dose/PRED_freq,
-                                          time = d*24+t, cmt="PRED_GUT")
-  }
-  # FC
-  if (FC_dose > 0) {
-    for (d in 0:(days-1))
-      ev_list[[length(ev_list)+1]] <- ev(amt = FC_dose/1000,
-                                          time = d*24+8, cmt="FC_GUT")
-  }
-  # Tildacerfont
-  if (TILD_dose > 0) {
-    for (d in 0:(days-1))
-      ev_list[[length(ev_list)+1]] <- ev(amt = TILD_dose,
-                                          time = d*24+8, cmt="TILD_GUT")
-  }
-  # Crinecerfont
-  if (CRINE_dose > 0) {
-    CRINE_times <- if (CRINE_freq == 2) c(8,20) else 8
-    for (d in 0:(days-1)) for (t in CRINE_times)
-      ev_list[[length(ev_list)+1]] <- ev(amt = CRINE_dose/CRINE_freq,
-                                          time = d*24+t, cmt="CRINE_GUT")
-  }
-  if (length(ev_list) == 0) return(NULL)
-  do.call(c, ev_list)
+theme_cah <- function() {
+  theme_bw(base_size = 12) +
+    theme(panel.grid.minor = element_blank(),
+          legend.position = "bottom",
+          strip.background = element_rect(fill = "#EEF2F6", colour = NA),
+          plot.title = element_text(face = "bold", size = 13))
 }
 
-run_sim <- function(mut_type, HC_dose, HC_freq, PRED_dose, PRED_freq,
-                    FC_dose, TILD_dose, CRINE_dose, CRINE_freq, days = 365) {
-  cyp21 <- switch(mut_type,
-                  "SW (Null)"           = 0.005,
-                  "SV (Simple Virilizing)" = 0.020,
-                  "NC (Non-Classical)"  = 0.200)
-  evts <- build_events(HC_dose, HC_freq, PRED_dose, PRED_freq,
-                       FC_dose, TILD_dose, CRINE_dose, CRINE_freq, days)
-  sim <- mod %>%
-    param(CYP21A2_res = cyp21) %>%
-    mrgsim(events = evts, end = days*24, delta = 4) %>%
-    as.data.frame() %>%
-    mutate(time_days = time / 24)
-  sim
+# -----------------------------------------------------------------------------
+# UI
+# -----------------------------------------------------------------------------
+regimen_inputs <- function(ns_prefix, hc = 25, fc = 100, pred = 0, dex = 0,
+                           crine = 0, tild = 0) {
+  tagList(
+    sliderInput(paste0(ns_prefix, "_hc"), "Hydrocortisone (mg/day, TID)",
+                0, 80, hc, step = 2.5),
+    sliderInput(paste0(ns_prefix, "_fc"), "Fludrocortisone (mcg/day)",
+                0, 300, fc, step = 25),
+    sliderInput(paste0(ns_prefix, "_pred"), "Prednisolone (mg/day, BID)",
+                0, 15, pred, step = 0.5),
+    sliderInput(paste0(ns_prefix, "_dex"), "Dexamethasone (mg at night)",
+                0, 1, dex, step = 0.05),
+    sliderInput(paste0(ns_prefix, "_crine"), "Crinecerfont (mg per dose, BID)",
+                0, 200, crine, step = 25),
+    sliderInput(paste0(ns_prefix, "_tild"), "Tildacerfont (mg/day, QD)",
+                0, 600, tild, step = 50)
+  )
 }
 
-# ---- UI -----------------------------------------------------------------------
-ui <- dashboardPage(
-  skin = "purple",
-  dashboardHeader(title = "CAH QSP Dashboard | 선천성 부신증식증"),
+ui <- navbarPage(
+  title = "CAH QSP dashboard  ·  선천성 부신 과형성",
+  id = "nav",
+  header = tags$style(HTML(
+    ".well{background:#F7F9FB;} .nav-tabs>li>a{font-size:13px;}")),
 
-  dashboardSidebar(
-    sidebarMenu(
-      menuItem("Patient Profile",     tabName = "patient",   icon = icon("user")),
-      menuItem("Drug PK",             tabName = "pk",        icon = icon("pills")),
-      menuItem("Steroid Biomarkers",  tabName = "steroids",  icon = icon("vial")),
-      menuItem("Clinical Endpoints",  tabName = "endpoints", icon = icon("chart-line")),
-      menuItem("Scenario Comparison", tabName = "scenarios", icon = icon("layer-group")),
-      menuItem("Biomarker Dashboard", tabName = "heatmap",   icon = icon("th"))
-    ),
-
-    hr(),
-    h5("Patient & Disease", style = "padding-left:15px; color:#ccc"),
-    selectInput("mut_type", "Mutation Type (Phenotype):",
-                choices = c("SW (Null)", "SV (Simple Virilizing)", "NC (Non-Classical)"),
-                selected = "SW (Null)"),
-    numericInput("pt_weight", "Body Weight (kg):", value = 70, min = 5, max = 150),
-    numericInput("pt_age", "Age (years):", value = 25, min = 1, max = 60),
-    selectInput("pt_sex", "Sex:", choices = c("Female (46,XX)", "Male (46,XY)")),
-    numericInput("sim_days", "Simulation duration (days):", value = 365, min = 30, max = 730),
-
-    hr(),
-    h5("Glucocorticoid Therapy", style = "padding-left:15px; color:#ccc"),
-    numericInput("HC_dose", "Hydrocortisone (mg/day):", value = 20, min = 0, max = 60, step = 2.5),
-    selectInput("HC_freq", "HC Frequency:", choices = c("TID (3×)"=3, "BID (2×)"=2, "QD (1×)"=1), selected = 3),
-    numericInput("PRED_dose", "Prednisolone (mg/day):", value = 0, min = 0, max = 20, step = 0.5),
-    selectInput("PRED_freq", "PRED Frequency:", choices = c("BID (2×)"=2, "QD (1×)"=1), selected = 2),
-
-    hr(),
-    h5("Mineralocorticoid Therapy", style = "padding-left:15px; color:#ccc"),
-    numericInput("FC_dose", "Fludrocortisone (mcg/day):", value = 100, min = 0, max = 300, step = 50),
-
-    hr(),
-    h5("Novel Therapies (CRF1 Antagonists)", style = "padding-left:15px; color:#ccc"),
-    numericInput("TILD_dose", "Tildacerfont (mg QD):", value = 0, min = 0, max = 300, step = 25),
-    numericInput("CRINE_dose", "Crinecerfont (mg/day):", value = 0, min = 0, max = 400, step = 50),
-    selectInput("CRINE_freq", "Crinecerfont Freq:", choices = c("BID (2×)"=2, "QD (1×)"=1), selected = 2),
-
-    hr(),
-    actionButton("run_sim", "Run Simulation", class = "btn-primary btn-block",
-                 icon = icon("play"))
-  ),
-
-  dashboardBody(
-    tags$head(tags$style(HTML("
-      .content-wrapper { background-color: #F8F9FA; }
-      .box { border-radius: 8px; }
-      .info-box { border-radius: 8px; }
-    "))),
-
-    tabItems(
-      # =========================================================
-      # TAB 1: Patient Profile
-      # =========================================================
-      tabItem("patient",
-        fluidRow(
-          box(width=12, status="primary", solidHeader=TRUE,
-              title="CAH Patient Profile & Disease Background",
-              fluidRow(
-                column(4,
-                  h4("Mutation Classification"),
-                  tableOutput("mut_table")
-                ),
-                column(4,
-                  h4("Expected Steroid Profile (Untreated)"),
-                  tableOutput("baseline_steroids")
-                ),
-                column(4,
-                  h4("Patient Summary"),
-                  uiOutput("patient_summary")
-                )
-              ))
-        ),
-        fluidRow(
-          box(width=6, status="info", solidHeader=TRUE,
-              title="Pathophysiology – CYP21A2 Deficiency",
-              tags$p("The CYP21A2 (21-hydroxylase) enzyme converts progesterone
-              → 11-deoxycorticosterone (DOC) and 17-OHP → 11-deoxycortisol.
-              In its absence, substrate accumulates and is shunted to
-              androgen biosynthesis. ACTH rises due to absent cortisol feedback."),
-              tags$ul(
-                tags$li("Salt-Wasting (SW): >95% loss of function, aldosterone deficiency"),
-                tags$li("Simple Virilizing (SV): ~1-2% residual, virilization only"),
-                tags$li("Non-Classical (NC): ~20-50% residual, milder symptoms")
-              ),
-              tags$p(strong("Key drugs:"), " Hydrocortisone (glucocorticoid replacement),
-              Fludrocortisone (mineralocorticoid replacement), Tildacerfont/Crinecerfont
-              (CRF1 antagonists – reduce ACTH drive on adrenal).")
-          ),
-          box(width=6, status="warning", solidHeader=TRUE,
-              title="Treatment Goals",
-              tableOutput("treatment_goals")
-          )
-        )
+  tabPanel(
+    "1 · Patient profile",
+    sidebarLayout(
+      sidebarPanel(
+        width = 4,
+        h4("Genotype"),
+        selectInput("geno", "CYP21A2 genotype", names(GENO),
+                    selected = "Classic salt-wasting"),
+        sliderInput("res_adj", "Residual 21-hydroxylase activity (x preset)",
+                    0.2, 5, 1, step = 0.1),
+        hr(),
+        h4("Patient"),
+        sliderInput("age", "Age (years)", 1, 60, 25, step = 1),
+        numericInput("wt", "Weight (kg); 0 = predict from age", 0, 0, 120),
+        sliderInput("stress", "Intercurrent illness (0 = well, 1 = major)",
+                    0, 1, 0, step = 0.1),
+        hr(),
+        h4("Current regimen"),
+        regimen_inputs("a"),
+        hr(),
+        sliderInput("days", "Simulation length (days)", 14, 365, 120, step = 7),
+        actionButton("go", "Run simulation", class = "btn-primary")
       ),
-
-      # =========================================================
-      # TAB 2: Drug PK
-      # =========================================================
-      tabItem("pk",
-        fluidRow(
-          box(width=12, status="success", solidHeader=TRUE,
-              title="Plasma Concentration-Time Profiles",
-              plotlyOutput("pk_plot", height = "500px"))
-        ),
-        fluidRow(
-          box(width=6, status="info",
-              title="PK Parameters",
-              tableOutput("pk_params_table")),
-          box(width=6, status="info",
-              title="Drug Interaction Notes",
-              tags$ul(
-                tags$li("Hydrocortisone t½ ≈ 1.5 h – requires TID dosing for physiologic coverage"),
-                tags$li("Prednisolone t½ ≈ 2.5 h – BID dosing common; 4× GC potency"),
-                tags$li("Dexamethasone t½ ≈ 3.8 h – 25× potency; bedtime dosing to suppress morning ACTH"),
-                tags$li("Tildacerfont t½ ≈ 12-14 h – once-daily; IC50 ≈ 4 nM"),
-                tags$li("Crinecerfont t½ ≈ 8-10 h – BID; IC50 ≈ 0.5 nM (10× more potent than TILD)")
-              ))
-        )
-      ),
-
-      # =========================================================
-      # TAB 3: Steroid Biomarkers
-      # =========================================================
-      tabItem("steroids",
-        fluidRow(
-          valueBoxOutput("vb_17OHP"),
-          valueBoxOutput("vb_ACTH"),
-          valueBoxOutput("vb_A4")
-        ),
-        fluidRow(
-          box(width=6, status="primary", solidHeader=TRUE,
-              title="17-OHP (nmol/L) – Key Biomarker",
-              plotlyOutput("plot_17OHP", height = "300px")),
-          box(width=6, status="danger", solidHeader=TRUE,
-              title="ACTH (pg/mL)",
-              plotlyOutput("plot_ACTH", height = "300px"))
-        ),
-        fluidRow(
-          box(width=6, status="warning", solidHeader=TRUE,
-              title="Androstenedione (nmol/L)",
-              plotlyOutput("plot_A4", height = "300px")),
-          box(width=6, status="success", solidHeader=TRUE,
-              title="Cortisol (nmol/L) – Replacement Adequacy",
-              plotlyOutput("plot_CORT", height = "300px"))
-        )
-      ),
-
-      # =========================================================
-      # TAB 4: Clinical Endpoints
-      # =========================================================
-      tabItem("endpoints",
-        fluidRow(
-          valueBoxOutput("vb_HT"),
-          valueBoxOutput("vb_BA"),
-          valueBoxOutput("vb_BMD")
-        ),
-        fluidRow(
-          box(width=6, status="info", solidHeader=TRUE,
-              title="Height SDS (z-score)",
-              plotlyOutput("plot_HT", height = "300px")),
-          box(width=6, status="warning", solidHeader=TRUE,
-              title="Bone Age Advancement (years)",
-              plotlyOutput("plot_BA", height = "300px"))
-        ),
-        fluidRow(
-          box(width=6, status="success", solidHeader=TRUE,
-              title="Bone Mineral Density (normalized)",
-              plotlyOutput("plot_BMD", height = "300px")),
-          box(width=6, status="primary", solidHeader=TRUE,
-              title="Renin / Mineralocorticoid Axis",
-              plotlyOutput("plot_RENIN", height = "300px"))
-        )
-      ),
-
-      # =========================================================
-      # TAB 5: Scenario Comparison
-      # =========================================================
-      tabItem("scenarios",
-        fluidRow(
-          box(width=12, status="primary", solidHeader=TRUE,
-              title="Treatment Scenario Comparison (Fixed 6 Arms)",
-              plotlyOutput("scenario_plot", height = "650px"))
-        ),
-        fluidRow(
-          box(width=12, status="info",
-              title="12-Month Outcome Table",
-              DTOutput("scenario_table"))
-        )
-      ),
-
-      # =========================================================
-      # TAB 6: Biomarker Dashboard
-      # =========================================================
-      tabItem("heatmap",
-        fluidRow(
-          box(width=6, status="primary", solidHeader=TRUE,
-              title="Target Attainment (% time in target range)",
-              plotlyOutput("target_plot", height = "400px")),
-          box(width=6, status="info", solidHeader=TRUE,
-              title="CRF1 Receptor Occupancy Over Time",
-              plotlyOutput("crf1_plot", height = "400px"))
-        ),
-        fluidRow(
-          box(width=12, status="success", solidHeader=TRUE,
-              title="Biomarker Summary Table (Mean ± Last 30 days)",
-              DTOutput("biomarker_table"))
-        )
+      mainPanel(
+        width = 8,
+        h4("Baseline, untreated, for this genotype"),
+        tableOutput("profile_tbl"),
+        br(),
+        h4("What the genotype parameter does"),
+        plotOutput("geno_plot", height = "330px"),
+        helpText(paste(
+          "A single parameter, the residual 21-hydroxylase activity, moves the",
+          "model from normal physiology through non-classic and simple-virilizing",
+          "disease to classic salt-wasting disease. Nothing else is changed."))
       )
     )
+  ),
+
+  tabPanel(
+    "2 · Drug PK",
+    fluidRow(
+      column(12, h4("Plasma concentrations over the last three simulated days"),
+             plotOutput("pk_plot", height = "420px"),
+             helpText(paste(
+               "Hydrocortisone given three times a day leaves the circulation",
+               "almost completely between doses; the glucocorticoid-equivalent",
+               "trace shows how much of the day is actually covered."))),
+      column(12, h4("Exposure summary"), tableOutput("pk_tbl"))
+    )
+  ),
+
+  tabPanel(
+    "3 · Steroid biomarkers",
+    fluidRow(
+      column(12, plotOutput("steroid_plot", height = "520px")),
+      column(12, helpText(paste(
+        "17-OHP and androstenedione accumulate above the enzyme block;",
+        "cortisol and aldosterone are produced below it. Androgens come from",
+        "the 17-OHP that cannot be 21-hydroxylated.")))
+    )
+  ),
+
+  tabPanel(
+    "4 · Clinical endpoints",
+    fluidRow(
+      column(12, plotOutput("endpoint_plot", height = "480px")),
+      column(12, h4("Target attainment (mean over the final 28 days)"),
+             DT::dataTableOutput("target_tbl"))
+    )
+  ),
+
+  tabPanel(
+    "5 · Scenario comparison",
+    sidebarLayout(
+      sidebarPanel(
+        width = 4,
+        h4("Comparator regimen"),
+        regimen_inputs("b", hc = 15, fc = 100, crine = 100),
+        helpText(paste(
+          "The default comparator is the CAHtalyst-style regimen: a reduced",
+          "glucocorticoid dose with a CRF1 antagonist added.")),
+        checkboxInput("show_untreated", "Also show untreated", TRUE),
+        checkboxInput("show_normal", "Also show normal physiology", TRUE)
+      ),
+      mainPanel(
+        width = 8,
+        plotOutput("compare_plot", height = "480px"),
+        h4("Endpoint comparison (final 28 days)"),
+        tableOutput("compare_tbl")
+      )
+    )
+  ),
+
+  tabPanel(
+    "6 · Biomarker dashboard",
+    fluidRow(
+      column(12, h4("Androstenedione response surface"),
+             helpText(paste(
+               "Mean androstenedione after 120 days for every combination of",
+               "hydrocortisone dose and crinecerfont dose, at the selected",
+               "genotype. This is the glucocorticoid-sparing trade-off."))),
+      column(12, plotOutput("heat_plot", height = "470px")),
+      column(12, tableOutput("heat_tbl"))
+    )
+  ),
+
+  tabPanel(
+    "7 · Growth and bone",
+    sidebarLayout(
+      sidebarPanel(
+        width = 4,
+        sliderInput("g_start_age", "Start age (years)", 2, 10, 4, step = 1),
+        sliderInput("g_hc", "Hydrocortisone (mg/day)", 0, 40, 12, step = 1),
+        sliderInput("g_fc", "Fludrocortisone (mcg/day)", 0, 200, 50, step = 25),
+        sliderInput("g_crine", "Crinecerfont (mg per dose, BID)", 0, 100, 0,
+                    step = 25),
+        helpText(paste(
+          "Height velocity is a function of BONE age, so androgen excess buys",
+          "height now and pays for it with early epiphyseal fusion."))
+      ),
+      mainPanel(
+        width = 8,
+        plotOutput("growth_plot", height = "470px"),
+        tableOutput("growth_tbl")
+      )
+    )
+  ),
+
+  tabPanel(
+    "8 · Virtual population",
+    fluidRow(
+      column(4,
+             sliderInput("n_vp", "Number of virtual patients", 20, 300, 100,
+                         step = 20),
+             numericInput("vp_seed", "Random seed", 20261216),
+             actionButton("go_vp", "Simulate population", class = "btn-primary")),
+      column(8, helpText(paste(
+        "Between-subject variability is applied to residual enzyme activity,",
+        "hydrocortisone clearance and adherence. The two arms are the current",
+        "regimen (tab 1) and the comparator (tab 5), simulated in the same",
+        "subjects.")))
+    ),
+    fluidRow(
+      column(12, plotOutput("vp_plot", height = "420px")),
+      column(12, tableOutput("vp_tbl"))
+    )
+  ),
+
+  tabPanel(
+    "About",
+    fluidRow(column(
+      10,
+      h3("Congenital adrenal hyperplasia QSP model, version 2"),
+      p(paste(
+        "40 ordinary differential equations: a circadian oscillator, the CRH",
+        "and ACTH axis with closed cortisol feedback, an adrenal trophic",
+        "compartment, separate zona fasciculata/reticularis and zona",
+        "glomerulosa steroidogenic chains that share the CYP21A2 block, renin",
+        "and sodium balance, bone age, height and bone mineral density, and",
+        "pharmacokinetics for hydrocortisone, prednisolone, dexamethasone,",
+        "fludrocortisone, crinecerfont and tildacerfont.")),
+      p(paste(
+        "The model is calibrated against normal adult endocrine reference",
+        "ranges, the untreated classic and non-classic phenotypes, the",
+        "CAHtalyst crinecerfont phase 3 programme and published adult-height",
+        "outcomes. See cah_references.md and cah_validation_report.md.")),
+      p(strong("This is a research model. It is not a clinical decision tool."))
+    ))
   )
 )
 
-# ---- SERVER -------------------------------------------------------------------
+# -----------------------------------------------------------------------------
+# Server
+# -----------------------------------------------------------------------------
 server <- function(input, output, session) {
 
-  # Reactive simulation
-  sim_data <- eventReactive(input$run_sim, {
-    withProgress(message = "Running CAH simulation...", {
-      run_sim(
-        mut_type   = input$mut_type,
-        HC_dose    = input$HC_dose,
-        HC_freq    = as.numeric(input$HC_freq),
-        PRED_dose  = input$PRED_dose,
-        PRED_freq  = as.numeric(input$PRED_freq),
-        FC_dose    = input$FC_dose,
-        TILD_dose  = input$TILD_dose,
-        CRINE_dose = input$CRINE_dose,
-        CRINE_freq = as.numeric(input$CRINE_freq),
-        days       = input$sim_days
-      )
-    })
-  }, ignoreNULL = FALSE)
+  res_value <- reactive(unname(GENO[[input$geno]]) * input$res_adj)
 
-  # Scenario comparison (pre-computed fixed arms)
-  scenarios_data <- reactive({
-    withProgress(message = "Running scenario comparison (6 arms)...", {
-      mut <- input$mut_type
-      base_days <- 365
-
-      s1 <- run_sim(mut, 0,  3, 0, 2, 0,   0,   0, 2, base_days) %>%
-        mutate(Scenario = "Untreated")
-      s2 <- run_sim(mut, 20, 3, 0, 2, 100, 0,   0, 2, base_days) %>%
-        mutate(Scenario = "HC TID + FC")
-      s3 <- run_sim(mut, 0,  3, 5, 2, 100, 0,   0, 2, base_days) %>%
-        mutate(Scenario = "Prednisolone BID + FC")
-      s4 <- run_sim("NC (Non-Classical)", 0, 3, 0, 2, 0, 0, 0, 2, base_days) %>%
-        mutate(Scenario = "NC-CAH Untreated")
-      s5 <- run_sim(mut, 15, 3, 0, 2, 100, 100, 0, 2, base_days) %>%
-        mutate(Scenario = "Tildacerfont + HC + FC")
-      s6 <- run_sim(mut, 15, 3, 0, 2, 100, 0, 200, 2, base_days) %>%
-        mutate(Scenario = "Crinecerfont + HC + FC")
-
-      bind_rows(s1, s2, s3, s4, s5, s6)
-    })
+  pars <- reactive({
+    list(CYP21A2_res = res_value(),
+         WT = if (is.null(input$wt) || is.na(input$wt) || input$wt <= 0) 0 else input$wt,
+         STRESS = input$stress)
   })
 
-  # ---- TAB 1: Patient Profile ----
-  output$mut_table <- renderTable({
-    data.frame(
-      Type     = c("SW (Salt-Wasting)", "SV (Simple Virilizing)", "NC (Non-Classical)"),
-      Mutation = c("Null (I2G, del30kb, Q318X)", "I172N, P30L", "V281L, R339H"),
-      CYP21A2  = c("<1%", "1-2%", "20-50%"),
-      Aldosterone = c("Deficient", "Normal", "Normal"),
-      Frequency= c("~75% of CAH", "~25%", "~0.1-0.2% pop")
+  start_state <- reactive({
+    base <- as.list(CAH_INIT)
+    base$AGE_Y <- input$age
+    base$BA_Y <- input$age
+    base$HT_CM <- if (input$age >= 18) 170 else 102
+    o <- run_cah("ss", pars(), NULL, days = 365, delta = 24, inits = base)
+    as.list(tail(o, 1)[, mrgsolve::outvars(cah_mod)$cmt])
+  })
+
+  regimen_ev <- function(p, days) {
+    combine_ev(
+      if (input[[paste0(p, "_hc")]]    > 0) hc_reg(input[[paste0(p, "_hc")]], days) else NULL,
+      if (input[[paste0(p, "_fc")]]    > 0) fc_reg(input[[paste0(p, "_fc")]], days) else NULL,
+      if (input[[paste0(p, "_pred")]]  > 0) pred_reg(input[[paste0(p, "_pred")]], days) else NULL,
+      if (input[[paste0(p, "_dex")]]   > 0) dex_reg(input[[paste0(p, "_dex")]], days) else NULL,
+      if (input[[paste0(p, "_crine")]] > 0) crine_reg(input[[paste0(p, "_crine")]], days) else NULL,
+      if (input[[paste0(p, "_tild")]]  > 0) tild_reg(input[[paste0(p, "_tild")]], days) else NULL
     )
-  })
-
-  output$baseline_steroids <- renderTable({
-    res <- switch(input$mut_type,
-                  "SW (Null)"              = c("17-OHP: >120 nmol/L", "ACTH: >1000 pg/mL",
-                                               "A4: >25 nmol/L", "Cortisol: <50 nmol/L",
-                                               "Aldosterone: <50 pmol/L", "Renin: elevated 3-5×"),
-                  "SV (Simple Virilizing)" = c("17-OHP: 30-120 nmol/L", "ACTH: 100-500 pg/mL",
-                                               "A4: 15-30 nmol/L", "Cortisol: 50-150 nmol/L",
-                                               "Aldosterone: normal", "Renin: normal"),
-                  "NC (Non-Classical)"     = c("17-OHP: 6-36 nmol/L (stimulated)", "ACTH: 60-200 pg/mL",
-                                               "A4: 7-15 nmol/L", "Cortisol: normal",
-                                               "Aldosterone: normal", "Renin: normal")
-    )
-    data.frame(Biomarker = res)
-  }, colnames = FALSE)
-
-  output$patient_summary <- renderUI({
-    tags$ul(
-      tags$li(paste("Phenotype:", input$mut_type)),
-      tags$li(paste("Age:", input$pt_age, "years")),
-      tags$li(paste("Weight:", input$pt_weight, "kg")),
-      tags$li(paste("Sex:", input$pt_sex)),
-      tags$li(paste("HC dose:", input$HC_dose, "mg/day TID")),
-      tags$li(paste("FC dose:", input$FC_dose, "mcg/day")),
-      if (input$TILD_dose > 0) tags$li(paste("Tildacerfont:", input$TILD_dose, "mg QD")),
-      if (input$CRINE_dose > 0) tags$li(paste("Crinecerfont:", input$CRINE_dose, "mg BID"))
-    )
-  })
-
-  output$treatment_goals <- renderTable({
-    data.frame(
-      Biomarker = c("17-OHP", "ACTH", "Androstenedione", "Testosterone",
-                    "Renin", "Height SDS"),
-      Target    = c("<36 nmol/L (adults)", "<100 pg/mL",
-                    "<7 nmol/L (adults)", "Age-appropriate",
-                    "Normal range", "0 ± 2"),
-      Rationale = c("Androgen suppression", "HPA suppression",
-                    "Androgen excess marker", "Virilization marker",
-                    "MC adequacy", "Normal linear growth")
-    )
-  })
-
-  # ---- TAB 2: PK ----
-  output$pk_plot <- renderPlotly({
-    df <- sim_data()
-    # Focus on day 1-7 for PK profile
-    df7 <- filter(df, time_days <= 7)
-    p <- ggplot(df7) +
-      geom_line(aes(x = time_days, y = HC_nmol, color = "Hydrocortisone (nmol/L)"), linewidth=0.9) +
-      geom_line(aes(x = time_days, y = TILD_conc_mgL * 1e4, color = "Tildacerfont ×10⁴ mg/L"), linewidth=0.9, linetype="dashed") +
-      geom_line(aes(x = time_days, y = CRINE_conc_mgL * 1e6, color = "Crinecerfont ×10⁶ mg/L"), linewidth=0.9, linetype="dotted") +
-      scale_color_manual(values = c("Hydrocortisone (nmol/L)"="#2171B5",
-                                     "Tildacerfont ×10⁴ mg/L"="#FE9929",
-                                     "Crinecerfont ×10⁶ mg/L"="#41AB5D")) +
-      labs(x = "Time (days)", y = "Concentration", color = "Drug",
-           title = "Drug PK – First Week") +
-      theme_bw()
-    ggplotly(p)
-  })
-
-  output$pk_params_table <- renderTable({
-    data.frame(
-      Drug = c("Hydrocortisone", "Prednisolone", "Fludrocortisone",
-               "Tildacerfont", "Crinecerfont"),
-      `F (%)` = c(95, 82, 90, 65, 50),
-      `t½ (h)` = c(1.5, 2.5, 3.5, 13, 9),
-      `GC Potency` = c("1×", "4×", "—", "—", "—"),
-      `IC50 CRF1R` = c("—", "—", "—", "4 nM", "0.5 nM")
-    )
-  })
-
-  # ---- TAB 3: Steroid Biomarkers ----
-  last_17OHP  <- reactive(round(mean(tail(sim_data()$OHP17, 100)), 1))
-  last_ACTH   <- reactive(round(mean(tail(sim_data()$ACTH_pgmL, 100)), 1))
-  last_A4     <- reactive(round(mean(tail(sim_data()$A4_nmol, 100)), 1))
-
-  output$vb_17OHP <- renderValueBox({
-    val <- last_17OHP()
-    col <- if (val < 36) "green" else if (val < 100) "yellow" else "red"
-    valueBox(paste(val, "nmol/L"), "17-OHP (target <36)", icon = icon("vial"), color = col)
-  })
-  output$vb_ACTH <- renderValueBox({
-    val <- last_ACTH()
-    col <- if (val < 100) "green" else if (val < 300) "yellow" else "red"
-    valueBox(paste(val, "pg/mL"), "ACTH (target <100)", icon = icon("arrow-up"), color = col)
-  })
-  output$vb_A4 <- renderValueBox({
-    val <- last_A4()
-    col <- if (val < 7) "green" else if (val < 15) "yellow" else "red"
-    valueBox(paste(val, "nmol/L"), "Androstenedione (target <7)", icon = icon("exclamation"), color = col)
-  })
-
-  mk_plotly <- function(df, y, ylab, target = NULL, color = "#2171B5") {
-    p <- ggplot(df, aes_string(x = "time_days", y = y)) +
-      geom_line(color = color, linewidth = 0.9) +
-      labs(x = "Time (days)", y = ylab) +
-      theme_bw()
-    if (!is.null(target))
-      p <- p + geom_hline(yintercept = target, linetype = "dashed", color = "red")
-    ggplotly(p)
   }
 
-  output$plot_17OHP <- renderPlotly(mk_plotly(sim_data(), "OHP17",
-                                               "17-OHP (nmol/L)", 36, "#E6550D"))
-  output$plot_ACTH  <- renderPlotly(mk_plotly(sim_data(), "ACTH_pgmL",
-                                               "ACTH (pg/mL)", 100, "#CB181D"))
-  output$plot_A4    <- renderPlotly(mk_plotly(sim_data(), "A4_nmol",
-                                               "A4 (nmol/L)", 7, "#FE9929"))
-  output$plot_CORT  <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(x = time_days, y = CORTISOL)) +
-      geom_line(color = "#2171B5", linewidth = 0.9) +
-      geom_hline(yintercept = c(138, 690), linetype = "dashed", color = "gray50") +
-      labs(x = "Time (days)", y = "Cortisol (nmol/L)") +
-      theme_bw()
-    ggplotly(p)
+  sim_a <- eventReactive(input$go, ignoreNULL = FALSE, {
+    run_cah("Current regimen", pars(), regimen_ev("a", input$days),
+            days = input$days, delta = 0.5, inits = start_state())
+  })
+  sim_b <- reactive({
+    run_cah("Comparator", pars(), regimen_ev("b", input$days),
+            days = input$days, delta = 0.5, inits = start_state())
+  })
+  sim_untreated <- reactive({
+    run_cah("Untreated", pars(), NULL, days = input$days, delta = 0.5,
+            inits = start_state())
+  })
+  sim_normal <- reactive({
+    run_cah("Normal physiology", list(CYP21A2_res = GENO[["Normal"]]), NULL,
+            days = input$days, delta = 0.5, inits = as.list(CAH_INIT))
   })
 
-  # ---- TAB 4: Clinical Endpoints ----
-  output$vb_HT  <- renderValueBox({
-    val <- round(tail(sim_data()$HEIGHT_SDS, 1), 2)
-    col <- if (abs(val) < 2) "green" else "yellow"
-    valueBox(paste(val, "SDS"), "Height SDS", icon = icon("child"), color = col)
-  })
-  output$vb_BA  <- renderValueBox({
-    val <- round(tail(sim_data()$BONE_AGE, 1), 1)
-    col <- if (val < 1) "green" else if (val < 3) "yellow" else "red"
-    valueBox(paste(val, "years ahead"), "Bone Age Advance", icon = icon("bone"), color = col)
-  })
-  output$vb_BMD <- renderValueBox({
-    val <- round(tail(sim_data()$BMD, 1), 3)
-    col <- if (val > 0.9) "green" else if (val > 0.8) "yellow" else "red"
-    valueBox(val, "BMD (normalized)", icon = icon("chart-bar"), color = col)
+  # ---- tab 1 ---------------------------------------------------------------
+  output$profile_tbl <- renderTable({
+    u <- sim_untreated()
+    data.frame(
+      Quantity = c("Residual 21-hydroxylase activity", "ACTH (pg/mL)",
+                   "Cortisol (nmol/L)", "17-OHP (nmol/L)", "17-OHP (ng/dL)",
+                   "Androstenedione (nmol/L)", "Testosterone (nmol/L)",
+                   "Aldosterone (pmol/L)", "PRA (x normal)",
+                   "Serum Na (mmol/L)", "Serum K (mmol/L)",
+                   "Adrenal size (x normal)"),
+      Value = c(sprintf("%.4f", res_value()),
+                sprintf("%.0f", last_mean(u, "ACTH_pgmL")),
+                sprintf("%.0f", last_mean(u, "CORTISOL")),
+                sprintf("%.1f", last_mean(u, "OHP17")),
+                sprintf("%.0f", last_mean(u, "OHP17_ngdL")),
+                sprintf("%.1f", last_mean(u, "A4")),
+                sprintf("%.2f", last_mean(u, "TESTO")),
+                sprintf("%.0f", last_mean(u, "ALDOST")),
+                sprintf("%.2f", last_mean(u, "RENIN")),
+                sprintf("%.1f", last_mean(u, "serum_Na")),
+                sprintf("%.2f", last_mean(u, "serum_K")),
+                sprintf("%.2f", last_mean(u, "adrenal_x"))),
+      stringsAsFactors = FALSE)
+  }, striped = TRUE, width = "100%")
+
+  geno_curve <- reactive({
+    rs <- c(0.0005, 0.002, 0.005, 0.015, 0.05, 0.15, 0.3, 0.6, 1.0)
+    do.call(rbind, lapply(rs, function(r) {
+      o <- run_cah("g", list(CYP21A2_res = r), NULL, days = 300, delta = 24)
+      data.frame(res = r,
+                 `17-OHP` = last_mean(o, "OHP17"),
+                 Cortisol = last_mean(o, "CORTISOL"),
+                 Androstenedione = last_mean(o, "A4"),
+                 Aldosterone = last_mean(o, "ALDOST"),
+                 check.names = FALSE)
+    }))
   })
 
-  output$plot_HT  <- renderPlotly(mk_plotly(sim_data(), "HEIGHT_SDS",
-                                              "Height SDS", 0, "#74C476"))
-  output$plot_BA  <- renderPlotly(mk_plotly(sim_data(), "BONE_AGE",
-                                              "Bone Age Adv (yr)", 0, "#FD8D3C"))
-  output$plot_BMD <- renderPlotly(mk_plotly(sim_data(), "BMD",
-                                              "BMD (normalized)", 1.0, "#9E9AC8"))
-  output$plot_RENIN <- renderPlotly(mk_plotly(sim_data(), "RENIN",
-                                               "Renin (normalized)", 1.0, "#6BAED6"))
+  output$geno_plot <- renderPlot({
+    d <- geno_curve() %>%
+      pivot_longer(-res, names_to = "Marker", values_to = "Value")
+    ggplot(d, aes(res, Value)) +
+      geom_line(linewidth = 1, colour = "#1F6FB4") +
+      geom_point(size = 1.6, colour = "#1F6FB4") +
+      geom_vline(xintercept = res_value(), linetype = "dashed",
+                 colour = "#D1495B") +
+      facet_wrap(~Marker, scales = "free_y") +
+      scale_x_log10() +
+      labs(x = "Residual 21-hydroxylase activity (fraction of normal, log)",
+           y = NULL, title = "One parameter spans the whole phenotype") +
+      theme_cah()
+  })
 
-  # ---- TAB 5: Scenario Comparison ----
-  output$scenario_plot <- renderPlotly({
-    df <- scenarios_data()
-    colors6 <- c("Untreated"="#CB181D", "HC TID + FC"="#2171B5",
-                  "Prednisolone BID + FC"="#238B45",
-                  "NC-CAH Untreated"="#6A51A3",
-                  "Tildacerfont + HC + FC"="#FE9929",
-                  "Crinecerfont + HC + FC"="#41AB5D")
+  # ---- tab 2 ---------------------------------------------------------------
+  last3 <- function(d) d[d$day >= max(d$day) - 3, ]
 
-    p <- ggplot(df %>% filter(time_days <= 365),
-                aes(x = time_days, y = OHP17, color = Scenario)) +
+  output$pk_plot <- renderPlot({
+    d <- last3(sim_a())
+    pk <- d %>%
+      select(day, Hydrocortisone = HC_mgL, Prednisolone = PRED_mgL,
+             Dexamethasone = DEX_mgL, Fludrocortisone = FC_mgL,
+             Crinecerfont = CRINE_mgL, Tildacerfont = TILD_mgL) %>%
+      pivot_longer(-day, names_to = "Drug", values_to = "mgL") %>%
+      group_by(Drug) %>% filter(max(mgL) > 0) %>% ungroup()
+    gc <- d %>% select(day, `GC equivalent (nmol/L)` = GC_eq_nM,
+                       `24 h average` = GC_avg_nM) %>%
+      pivot_longer(-day, names_to = "Trace", values_to = "nM")
+    p1 <- ggplot(pk, aes(day, mgL, colour = Drug)) +
       geom_line(linewidth = 0.8) +
-      geom_hline(yintercept = 36, linetype = "dashed", color = "gray40") +
-      scale_color_manual(values = colors6) +
-      scale_y_log10() +
-      labs(x = "Time (days)", y = "17-OHP (nmol/L, log scale)",
-           title = "Six Treatment Scenarios – 17-OHP Trajectory",
-           color = "Treatment") +
-      theme_bw(base_size = 12)
-    ggplotly(p)
+      labs(x = "Day", y = "Plasma concentration (mg/L)",
+           title = "Drug concentrations") + theme_cah()
+    p2 <- ggplot(gc, aes(day, nM, colour = Trace)) +
+      geom_line(linewidth = 0.8) +
+      geom_hline(yintercept = 250, linetype = "dashed", colour = "grey40") +
+      labs(x = "Day", y = "nmol/L cortisol-equivalent",
+           title = "Glucocorticoid exposure (dashed = physiologic daily mean)") +
+      theme_cah()
+    gridExtra_arrange(p1, p2)
   })
 
-  output$scenario_table <- renderDT({
-    df <- scenarios_data() %>%
-      filter(time_days >= 300) %>%
-      group_by(Scenario) %>%
+  output$pk_tbl <- renderTable({
+    d <- last3(sim_a())
+    data.frame(
+      Quantity = c("GC-equivalent daily mean (nmol/L)",
+                   "GC-equivalent peak (nmol/L)",
+                   "Hours per day above 100 nmol/L",
+                   "CRF1 receptor blockade (%)",
+                   "Fludrocortisone effect-site (mg/L)"),
+      Value = c(sprintf("%.0f", mean(d$GC_eq_nM)),
+                sprintf("%.0f", max(d$GC_eq_nM)),
+                sprintf("%.1f", 24 * mean(d$GC_eq_nM > 100)),
+                sprintf("%.1f", mean(d$CRF1_block)),
+                sprintf("%.5f", mean(d$FC_eff_mgL))),
+      stringsAsFactors = FALSE)
+  }, striped = TRUE)
+
+  # ---- tab 3 ---------------------------------------------------------------
+  output$steroid_plot <- renderPlot({
+    d <- sim_a() %>%
+      select(day, `17-OHP (nmol/L)` = OHP17,
+             `Androstenedione (nmol/L)` = A4,
+             `Testosterone (nmol/L)` = TESTO,
+             `Cortisol (nmol/L)` = CORTISOL,
+             `ACTH (pg/mL)` = ACTH_pgmL,
+             `Aldosterone (pmol/L)` = ALDOST,
+             `Progesterone (nmol/L)` = PROG,
+             `DOC (nmol/L)` = DOC_plasma,
+             `DHEA (nmol/L)` = DHEA) %>%
+      pivot_longer(-day, names_to = "Marker", values_to = "Value")
+    ggplot(d, aes(day, Value)) +
+      geom_line(colour = "#1F6FB4", linewidth = 0.7) +
+      facet_wrap(~Marker, scales = "free_y") +
+      labs(x = "Day", y = NULL, title = "Steroid trajectories on the current regimen") +
+      theme_cah()
+  })
+
+  # ---- tab 4 ---------------------------------------------------------------
+  output$endpoint_plot <- renderPlot({
+    d <- sim_a() %>%
+      select(day, `Serum sodium (mmol/L)` = serum_Na,
+             `Serum potassium (mmol/L)` = serum_K,
+             `Plasma renin activity (x normal)` = RENIN,
+             `Adrenal size (x normal)` = adrenal_x,
+             `GC excess index` = gc_excess,
+             `GC deficit index` = gc_deficit) %>%
+      pivot_longer(-day, names_to = "Endpoint", values_to = "Value")
+    ggplot(d, aes(day, Value)) +
+      geom_line(colour = "#D1495B", linewidth = 0.7) +
+      facet_wrap(~Endpoint, scales = "free_y") +
+      labs(x = "Day", y = NULL, title = "Clinical endpoints") + theme_cah()
+  })
+
+  output$target_tbl <- DT::renderDataTable({
+    d <- sim_a()
+    vals <- sapply(TARGETS$column, function(cc) last_mean(d, cc))
+    ok <- mapply(function(v, lo, hi) {
+      (is.na(lo) || v >= lo) && (is.na(hi) || v <= hi)
+    }, vals, TARGETS$low, TARGETS$high)
+    DT::datatable(
+      data.frame(Marker = TARGETS$marker,
+                 Value = round(vals, 2),
+                 Target = ifelse(is.na(TARGETS$low),
+                                 paste("<=", TARGETS$high),
+                                 paste(TARGETS$low, "-", TARGETS$high)),
+                 Status = ifelse(ok, "in target", "outside target"),
+                 Comment = TARGETS$note,
+                 stringsAsFactors = FALSE),
+      rownames = FALSE, options = list(dom = "t", pageLength = 10))
+  })
+
+  # ---- tab 5 ---------------------------------------------------------------
+  compare_set <- reactive({
+    out <- list(sim_a(), sim_b())
+    if (isTRUE(input$show_untreated)) out <- c(out, list(sim_untreated()))
+    if (isTRUE(input$show_normal))    out <- c(out, list(sim_normal()))
+    bind_rows(out)
+  })
+
+  output$compare_plot <- renderPlot({
+    d <- compare_set() %>%
+      select(day, scenario, `17-OHP (nmol/L)` = OHP17,
+             `Androstenedione (nmol/L)` = A4, `ACTH (pg/mL)` = ACTH_pgmL,
+             `Cortisol (nmol/L)` = CORTISOL, `PRA (x normal)` = RENIN,
+             `Serum Na (mmol/L)` = serum_Na) %>%
+      pivot_longer(-c(day, scenario), names_to = "Marker", values_to = "Value")
+    ggplot(d, aes(day, Value, colour = scenario)) +
+      geom_line(linewidth = 0.7) +
+      scale_colour_manual(values = PALETTE) +
+      facet_wrap(~Marker, scales = "free_y") +
+      labs(x = "Day", y = NULL, colour = NULL,
+           title = "Regimen comparison in the same patient") +
+      theme_cah()
+  })
+
+  output$compare_tbl <- renderTable({
+    d <- compare_set()
+    d %>% group_by(scenario) %>%
       summarise(
-        `17-OHP (nmol/L)` = round(mean(OHP17), 1),
-        `ACTH (pg/mL)`    = round(mean(ACTH_pgmL), 1),
-        `A4 (nmol/L)`     = round(mean(A4_nmol), 2),
-        `Cortisol (nmol/L)` = round(mean(CORTISOL), 1),
-        `Height SDS`      = round(mean(HEIGHT_SDS), 2),
-        `Bone Age Adv`    = round(mean(BONE_AGE), 2),
-        `BMD`             = round(mean(BMD), 3),
-        `Renin`           = round(mean(RENIN), 2),
-        .groups = "drop"
-      )
-    datatable(df, options = list(pageLength = 10, scrollX = TRUE)) %>%
-      formatStyle("17-OHP (nmol/L)", backgroundColor =
-                    styleInterval(c(36, 100), c("#c8f7c5","#ffe599","#f7c6c6")))
+        `17-OHP (nmol/L)` = round(mean(OHP17[day >= max(day) - 28]), 1),
+        `A4 (nmol/L)` = round(mean(A4[day >= max(day) - 28]), 1),
+        `ACTH (pg/mL)` = round(mean(ACTH_pgmL[day >= max(day) - 28]), 0),
+        `GC daily mean (nmol/L)` = round(mean(GC_avg_nM[day >= max(day) - 28]), 0),
+        `PRA (x normal)` = round(mean(RENIN[day >= max(day) - 28]), 2),
+        `Serum Na` = round(mean(serum_Na[day >= max(day) - 28]), 1),
+        .groups = "drop") %>%
+      as.data.frame()
+  }, striped = TRUE, width = "100%")
+
+  # ---- tab 6 ---------------------------------------------------------------
+  heat_data <- reactive({
+    hc_grid <- c(0, 10, 15, 20, 25, 30, 40)
+    cr_grid <- c(0, 25, 50, 100, 200)
+    grid <- expand.grid(hc = hc_grid, crine = cr_grid)
+    grid$A4 <- mapply(function(h, cr) {
+      o <- run_cah("h", pars(),
+                   combine_ev(if (h > 0) hc_reg(h, 120) else NULL,
+                              fc_reg(100, 120),
+                              if (cr > 0) crine_reg(cr, 120) else NULL),
+                   days = 120, delta = 12, inits = start_state())
+      last_mean(o, "A4", 28)
+    }, grid$hc, grid$crine)
+    grid
   })
 
-  # ---- TAB 6: Biomarker Dashboard ----
-  output$target_plot <- renderPlotly({
-    df <- sim_data()
-    last30 <- filter(df, time_days >= max(time_days) - 30)
-    targets <- list(
-      `17-OHP <36` = mean(last30$OHP17 < 36) * 100,
-      `ACTH <100 pg/mL` = mean(last30$ACTH_pgmL < 100) * 100,
-      `A4 <7 nmol/L` = mean(last30$A4_nmol < 7) * 100,
-      `Cortisol 138-690` = mean(last30$CORTISOL >= 138 & last30$CORTISOL <= 690) * 100,
-      `Renin 0.5-2` = mean(last30$RENIN >= 0.5 & last30$RENIN <= 2) * 100,
-      `BMD >0.85` = mean(last30$BMD > 0.85) * 100
-    )
-    tdf <- data.frame(Biomarker = names(targets),
-                      `Pct_In_Target` = unlist(targets))
-    p <- ggplot(tdf, aes(x = reorder(Biomarker, Pct_In_Target), y = Pct_In_Target,
-                         fill = Pct_In_Target)) +
-      geom_bar(stat = "identity") +
-      geom_hline(yintercept = 80, linetype = "dashed", color = "green") +
-      coord_flip() +
-      scale_fill_gradient(low = "#CB181D", high = "#41AB5D") +
-      labs(x = "", y = "% Time in Target Range",
-           title = "Target Attainment (Last 30 days)") +
-      theme_bw() + theme(legend.position = "none")
-    ggplotly(p)
+  output$heat_plot <- renderPlot({
+    g <- heat_data()
+    ggplot(g, aes(factor(hc), factor(crine), fill = A4)) +
+      geom_tile(colour = "white", linewidth = 0.6) +
+      geom_text(aes(label = sprintf("%.0f", A4)), size = 3.4, colour = "white") +
+      scale_fill_viridis_c(option = "magma", direction = -1, name = "A4 (nmol/L)") +
+      labs(x = "Hydrocortisone (mg/day)", y = "Crinecerfont (mg per dose, BID)",
+           title = "Mean androstenedione after 120 days") +
+      theme_cah()
   })
 
-  output$crf1_plot <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(x = time_days)) +
-      geom_line(aes(y = TILD_pct, color = "Tildacerfont"), linewidth = 0.9) +
-      geom_line(aes(y = CRINE_pct, color = "Crinecerfont"), linewidth = 0.9) +
-      geom_line(aes(y = CRF1_block_pct, color = "Combined"), linetype = "dashed", linewidth = 0.9) +
-      scale_color_manual(values = c("Tildacerfont"="#FE9929",
-                                     "Crinecerfont"="#41AB5D",
-                                     "Combined"="#CB181D")) +
-      labs(x = "Time (days)", y = "CRF1R Occupancy (%)",
-           color = "Agent", title = "CRF1 Receptor Occupancy Over Time") +
-      theme_bw()
-    ggplotly(p)
+  output$heat_tbl <- renderTable({
+    g <- heat_data()
+    ok <- g[g$A4 < 20, ]
+    if (!nrow(ok)) return(data.frame(Note = "No combination reaches A4 < 20 nmol/L"))
+    best <- ok[which.min(ok$hc), ]
+    data.frame(
+      Quantity = c("Lowest hydrocortisone dose reaching A4 < 20 nmol/L",
+                   "Crinecerfont dose required there",
+                   "Androstenedione achieved (nmol/L)",
+                   "Hydrocortisone needed without crinecerfont"),
+      Value = c(sprintf("%.0f mg/day", best$hc),
+                sprintf("%.0f mg BID", best$crine),
+                sprintf("%.1f", best$A4),
+                {
+                  no_cr <- g[g$crine == 0 & g$A4 < 20, ]
+                  if (nrow(no_cr)) sprintf("%.0f mg/day", min(no_cr$hc)) else
+                    "not reached at any dose tested"
+                }),
+      stringsAsFactors = FALSE)
+  }, striped = TRUE)
+
+  # ---- tab 7 ---------------------------------------------------------------
+  growth_sims <- reactive({
+    gd <- 16 * 365
+    init0 <- modifyList(as.list(CAH_INIT),
+                        list(AGE_Y = input$g_start_age, BA_Y = input$g_start_age,
+                             HT_CM = 85 + 6.5 * input$g_start_age))
+    sw0 <- run_cah("x", pars(), NULL, days = 365, delta = 24, inits = init0)
+    pedi <- as.list(tail(sw0, 1)[, mrgsolve::outvars(cah_mod)$cmt])
+    pedi$AGE_Y <- input$g_start_age
+    pedi$BA_Y <- input$g_start_age
+    pedi$HT_CM <- 85 + 6.5 * input$g_start_age
+    sel <- run_cah("Selected regimen", pars(),
+                   combine_ev(if (input$g_hc > 0) hc_reg(input$g_hc, gd) else NULL,
+                              if (input$g_fc > 0) fc_reg(input$g_fc, gd) else NULL,
+                              if (input$g_crine > 0) crine_reg(input$g_crine, gd) else NULL),
+                   days = gd, delta = 24, inits = pedi)
+    untr <- run_cah("Untreated", pars(), NULL, days = gd, delta = 24, inits = pedi)
+    norm <- run_cah("Normal physiology", list(CYP21A2_res = GENO[["Normal"]]),
+                    NULL, days = gd, delta = 24, inits = init0)
+    bind_rows(sel, untr, norm)
   })
 
-  output$biomarker_table <- renderDT({
-    df <- sim_data()
-    last30 <- filter(df, time_days >= max(time_days) - 30)
-    bm <- data.frame(
-      Biomarker = c("17-OHP", "ACTH", "Androstenedione", "Testosterone",
-                    "Cortisol", "Aldosterone", "Renin",
-                    "Height SDS", "Bone Age Adv", "BMD", "CRF1 Block"),
-      Unit = c("nmol/L","pg/mL","nmol/L","nmol/L","nmol/L","pmol/L",
-               "norm","SDS","years","norm","%"),
-      Mean_Last30 = round(c(mean(last30$OHP17), mean(last30$ACTH_pgmL),
-                             mean(last30$A4_nmol), mean(last30$T_nmol),
-                             mean(last30$CORTISOL), mean(last30$ALDOST),
-                             mean(last30$RENIN), mean(last30$HEIGHT_SDS),
-                             mean(last30$BONE_AGE), mean(last30$BMD),
-                             mean(last30$CRF1_block_pct)), 2),
-      Target = c("<36","<100","<7","Age-approp","138-690","Normal",
-                 "0.5-2","±2","<1","≥0.9","—"),
-      Status = c(
-        if (mean(last30$OHP17) < 36) "✓ On Target" else "✗ Elevated",
-        if (mean(last30$ACTH_pgmL) < 100) "✓ On Target" else "✗ Elevated",
-        if (mean(last30$A4_nmol) < 7) "✓ On Target" else "✗ Elevated",
-        if (mean(last30$T_nmol) < 2) "✓ On Target" else "✗ Elevated",
-        if (mean(last30$CORTISOL) >= 138) "✓ On Target" else "✗ Low",
-        if (mean(last30$ALDOST) > 100) "✓ On Target" else "✗ Low",
-        if (mean(last30$RENIN) <= 2) "✓ On Target" else "✗ Elevated",
-        if (abs(mean(last30$HEIGHT_SDS)) < 2) "✓ Normal" else "✗ Abnormal",
-        if (mean(last30$BONE_AGE) < 1) "✓ Normal" else "✗ Elevated",
-        if (mean(last30$BMD) > 0.9) "✓ Normal" else "✗ Low",
-        "—"
-      )
-    )
-    datatable(bm, options = list(pageLength = 15)) %>%
-      formatStyle("Status",
-                  backgroundColor = styleEqual(
-                    c("✓ On Target","✓ Normal","✗ Elevated","✗ Low","✗ Abnormal"),
-                    c("#c8f7c5","#c8f7c5","#f7c6c6","#f7c6c6","#ffe599")
-                  ))
+  output$growth_plot <- renderPlot({
+    d <- growth_sims() %>%
+      select(AGE_Y, scenario, `Height (cm)` = HT_CM, `Bone age (yr)` = BA_Y,
+             `Androstenedione (nmol/L)` = A4, `BMD (x normal)` = BMD) %>%
+      pivot_longer(-c(AGE_Y, scenario), names_to = "Outcome", values_to = "Value")
+    ggplot(d, aes(AGE_Y, Value, colour = scenario)) +
+      geom_line(linewidth = 0.8) +
+      scale_colour_manual(values = c("Selected regimen" = "#1F6FB4",
+                                     "Untreated" = "#8A8A8A",
+                                     "Normal physiology" = "#2E8B57")) +
+      facet_wrap(~Outcome, scales = "free_y") +
+      labs(x = "Chronological age (years)", y = NULL, colour = NULL,
+           title = "Growth, skeletal maturation and bone density") +
+      theme_cah()
   })
+
+  output$growth_tbl <- renderTable({
+    growth_sims() %>% group_by(scenario) %>%
+      summarise(`Adult height (cm)` = round(last(HT_CM), 1),
+                `Adult height SDS` = round(last(HT_SDS_ad), 2),
+                `Age at fusion (yr)` = round(AGE_Y[which(growing_f < 0.5)[1]], 1),
+                `Bone age advance (yr)` = round(max(BA_adv), 2),
+                `Final BMD` = round(last(BMD), 3),
+                .groups = "drop") %>% as.data.frame()
+  }, striped = TRUE, width = "100%")
+
+  # ---- tab 8 ---------------------------------------------------------------
+  vp <- eventReactive(input$go_vp, ignoreNULL = FALSE, {
+    n <- input$n_vp
+    sd <- input$vp_seed
+    set.seed(sd)
+    a <- run_cah("Current regimen", pars(), regimen_ev("a", 120), days = 120,
+                 delta = 12, inits = start_state(), nid = n, seed = sd)
+    set.seed(sd)
+    b <- run_cah("Comparator", pars(), regimen_ev("b", 120), days = 120,
+                 delta = 12, inits = start_state(), nid = n, seed = sd)
+    bind_rows(a, b) %>% filter(day >= 92) %>%
+      group_by(scenario, ID) %>%
+      summarise(A4 = mean(A4), OHP17 = mean(OHP17), ACTH = mean(ACTH_pgmL),
+                GC = mean(GC_avg_nM), .groups = "drop")
+  })
+
+  output$vp_plot <- renderPlot({
+    d <- vp()
+    ggplot(d, aes(A4, fill = scenario)) +
+      geom_histogram(bins = 30, alpha = 0.6, position = "identity") +
+      geom_vline(xintercept = 20, linetype = "dashed", colour = "grey30") +
+      scale_fill_manual(values = PALETTE) +
+      labs(x = "Mean androstenedione over the final 28 days (nmol/L)",
+           y = "Virtual patients", fill = NULL,
+           title = "Dashed line: about twice the upper limit of normal") +
+      theme_cah()
+  })
+
+  output$vp_tbl <- renderTable({
+    vp() %>% group_by(scenario) %>%
+      summarise(n = n(),
+                `A4 median` = round(median(A4), 1),
+                `A4 IQR low` = round(quantile(A4, 0.25), 1),
+                `A4 IQR high` = round(quantile(A4, 0.75), 1),
+                `% with A4 < 20 nmol/L` = round(100 * mean(A4 < 20), 0),
+                `GC daily mean (nmol/L)` = round(median(GC), 0),
+                .groups = "drop") %>% as.data.frame()
+  }, striped = TRUE, width = "100%")
 }
 
-# ---- Launch ----
-shinyApp(ui = ui, server = server)
+# small helper so the app does not depend on gridExtra
+gridExtra_arrange <- function(p1, p2) {
+  if (requireNamespace("patchwork", quietly = TRUE)) {
+    return(patchwork::wrap_plots(p1, p2, ncol = 1))
+  }
+  if (requireNamespace("gridExtra", quietly = TRUE)) {
+    return(gridExtra::grid.arrange(p1, p2, ncol = 1))
+  }
+  print(p1)
+}
+
+shinyApp(ui, server)
