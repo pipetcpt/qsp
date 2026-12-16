@@ -253,9 +253,62 @@ vasospastic arm (3.17 vs 3.5).
 ```bash
 cd coronary-microvascular-dysfunction
 python3 cmd_reference_model.py           # ~6 min; output identical to the committed file
-Rscript cmd_validation_check.R           # ~10 min; 275 checks, exits 1 on any FAIL
+Rscript cmd_validation_check.R           # ~10 min; 277 checks, exits 1 on any FAIL
 Rscript -e 'shiny::runApp("cmd_shiny_app.R")'
 dot -Tsvg cmd_qsp_model.dot -o cmd_qsp_model.svg
 dot -Tpng -Gdpi=150 cmd_qsp_model.dot -o cmd_qsp_model.png
 python3 ../scripts/validate_refs.py cmd_references.md
 ```
+
+---
+
+## 7. Second validation pass, same day — one surviving defect
+
+A second scheduled session validated this model independently on 2026-12-16,
+against the pre-validation `main`, and reached the same verdict by the same
+route: the mrgsolve port had never compiled (the wrapped `$PARAM` annotation);
+NT-proBNP was a linear, unbounded function of filling pressure and went to
+−380 pg/mL on ranolazine; and the treadmill test read the 24 h filter `BN`
+after a 15 min simulation, so every Bruce test returned 900 s or 5 s and
+`cmd_prize()` had no working implementation. All three were already fixed by
+the primary pass above, by the same mechanisms — an exponential floored
+NT-proBNP set point, and a bisected test on the instantaneous drive evaluated
+at the workload in force. Two independent builds agreeing on the diagnosis
+*and* on the repair is the strongest evidence this file has.
+
+**One defect the primary pass did not catch survived**, and is fixed here:
+
+```r
+par <- c(par, extra)      # cmd_simulate(), line 1205
+param(cmd_mod, par)
+```
+
+`c()` on two named lists **keeps both entries** when a name collides, and
+mrgsolve takes the first — the endotype preset. So `extra` could never
+override a parameter the preset had already set, which is precisely the set
+anyone would want to override. Nothing in the model file noticed, because
+nothing in the model file passes `extra`. The Shiny app passes it for all
+eight sliders of its *"Physiology (overrides the preset)"* panel, so **every
+one of those sliders was silently inert** on tabs 1, 2, 3, 5, 6, 7 and 8:
+
+```
+functional preset           MR_rest 4.1838   CFR 1.8143   MR_hyp 2.3060
+with AUTO_OFF set to 0.20   MR_rest 4.1838   CFR 1.8143   MR_hyp 2.3060   <- no effect
+with RMIN_F  set to 1.60    MR_rest 4.1838   CFR 1.8143   MR_hyp 2.3060   <- no effect
+```
+
+Every `c()` merge of a parameter list in the model is now `modifyList()`, which
+replaces rather than appends. Verified in the running app through
+`Shiny.setInputValue`, in headless Chromium: dragging the controller-offset
+slider to zero moves the patient from
+
+> CMD, FUNCTIONAL endotype — CFR 1.70, resting MR 4.02
+
+to
+
+> no coronary microvascular dysfunction — CFR 3.23, resting MR 7.55
+
+which is the model's own central claim — that the functional endotype is a
+controller defect and not a tone state — and it was not demonstrable in the
+dashboard until now. Two regression checks were added (block C4). The suite is
+**277 checks: 274 PASS, 3 MISS, 0 FAIL**, with the three MISSes unchanged.

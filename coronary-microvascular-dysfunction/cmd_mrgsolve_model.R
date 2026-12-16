@@ -1193,7 +1193,7 @@ cmd_simulate <- function(endotype = "functional", regimen = "untreated",
   par$WL_FIX <- wl_fix
   base_reg <- regimen
   if (regimen %in% names(cmd_switches)) {
-    par <- c(par, cmd_switches[[regimen]])
+    par <- utils::modifyList(par, cmd_switches[[regimen]])
     base_reg <- switch(regimen,
                        trimetazidine = "untreated",
                        rehab = "untreated",
@@ -1202,7 +1202,16 @@ cmd_simulate <- function(endotype = "functional", regimen = "untreated",
                        zib_nofluid = "zibotentan",
                        regimen)
   }
-  par <- c(par, extra)
+  ## VALIDATION 2026-12-16 (second pass).  This was c(par, extra).  c() on two
+  ## named lists KEEPS BOTH entries when a name collides and mrgsolve takes the
+  ## first, so `extra` could never override a value the endotype preset had
+  ## already set - which is every parameter anyone would want to override.
+  ## Nothing in this file noticed, because nothing in this file passes `extra`;
+  ## the Shiny app passes it for all eight sliders of its
+  ## "Physiology (overrides the preset)" panel, so every one of those sliders
+  ## was silently inert and tabs 1, 2, 3, 5, 6, 7 and 8 ignored them.
+  ## modifyList() replaces instead of appending.
+  par <- utils::modifyList(par, extra)
   m <- param(cmd_mod, par)
   dose <- cmd_regimen(base_reg, days = days)
   out <- m
@@ -1269,7 +1278,7 @@ cmd_bruce_wl <- function(t_s) {
 #' Evaluate the captured read-outs for a given state at a fixed workload,
 #' without integrating (the $TABLE block is evaluated once at t = 0).
 cmd_eval_state <- function(par, state, wl) {
-  m <- param(cmd_mod, c(par, list(WL_FIX = wl, KEEP_INIT = 1)))
+  m <- param(cmd_mod, utils::modifyList(par, list(WL_FIX = wl, KEEP_INIT = 1)))
   m <- init(m, state)
   as.data.frame(mrgsim(m, end = 0, delta = 1))[1, ]
 }
@@ -1286,7 +1295,8 @@ cmd_bruce <- function(endotype, regimen, days = 168, sim = NULL) {
   last <- base[nrow(base), ]
   state <- as.list(last[names(last) %in% names(init(cmd_mod)@data)])
   par <- cmd_endotypes[[endotype]]
-  if (regimen %in% names(cmd_switches)) par <- c(par, cmd_switches[[regimen]])
+  if (regimen %in% names(cmd_switches))
+    par <- utils::modifyList(par, cmd_switches[[regimen]])
   thr <- as.numeric(param(cmd_mod)$NOCI_THR) / (1.0 + 0.55 * last$SENS)
   noci <- function(t_s) cmd_eval_state(par, state, cmd_bruce_wl(t_s))$NOCI_W
   if (noci(900) < thr) return(900)
