@@ -1,0 +1,120 @@
+=== 1. Structure and untreated state ===
+[PASS] ODE states                                                 model 32         accept 15-100           CLAUDE.md >= 15
+[PASS] R:S ratio drift over 1 y untreated (balanced growth)       model 2.22e-16   accept 0-1e-06          exact
+[PASS] ANC drift over 1 y untreated                               model 0          accept 0-1e-08          exact
+[PASS] CD8 effector drift over 1 y untreated                      model 0          accept 0-1e-08          exact
+[PASS] CEA tracks viable burden (max rel. error, 1 y)             model 0.02349    accept 0-0.03           quasi-steady, logistic slowing
+[PASS] Untreated volume doubling time                             model 72.01      accept 55-110           Claret 2009 KL; mCRC VDT
+
+=== 2. Pharmacokinetics (typical 1.73 m2 / 70 kg patient) ===
+[PASS] 5-FU infusion AUC (Css at 24 h x 46 h)                     model 20.69      accept 15-25            Kaldate 2012; Saam 2011 (median ~20)
+[PASS] 5-FU half-life over 30 min after a 400 mg/m2 bolus         model 11.28      accept 8-25             fluorouracil label ~16 min
+[PASS] Ultrafilterable Pt Cmax                                    model 0.8048     accept 0.73-0.9         Eloxatin label 0.814
+[PASS] Ultrafilterable Pt AUC 0-48 h                              model 4.248      accept 3.8-4.7          label 4.25
+[PASS] Pt: CL x AUC0-inf / dose (2-cmt)                           model 0.9964     accept 0.98-1.01        = 1
+[PASS] Irinotecan Cmax 125 mg/m2                                  model 1.655      accept 1.5-1.85         Camptosar label 1.66
+[PASS] SN-38 Cmax 125 mg/m2                                       model 26.35      accept 22-31            label 26.3
+[PASS] SN-38 AUC 125 mg/m2                                        model 229.4      accept 195-265          label 229
+[PASS] SN-38 AUC ratio UGT1A1*28/*28 vs *1/*1                     model 1.951      accept 1.5-2.5          Innocenti 2004 (~2-fold)
+[PASS] Bevacizumab terminal t1/2                                  model 21.15      accept 17-23            label ~20 d
+[PASS] Bevacizumab trough at steady state (5 mg/kg q2w)           model 73.87      accept 60-140           label/Lu 2008 ~ 80-120
+[PASS] Free VEGF-A fraction at trough                             model 0.9978     accept 0.99-1           Presta 1997 Kd; >99 % bound
+[PASS] Total plasma VEGF at day 28 of bevacizumab (fold of baseline) model 24.49      accept 2-50             complex accumulation; assumption
+[PASS] Cetuximab steady-state peak (250 mg/m2 weekly)             model 199.7      accept 168-235          Erbitux label 168-235
+[PASS] Cetuximab steady-state trough                              model 59.96      accept 41-85            label 41-85
+[PASS] Pembrolizumab trough accumulation (steady state / dose 1)  model 2.318      accept 1.8-2.6          label 2.1-fold
+[PASS] Pembrolizumab steady-state trough 200 mg q3w               model 29.57      accept 20-40            label/Ahamadi 2017 ~25-35
+[PASS] PD-1 occupancy at trough                                   model 0.9998     accept 0.99-1           saturating at >=1 mg/kg
+[PASS] Regorafenib steady-state Cmax 160 mg                       model 3.472      accept 3-4.8            Stivarga label 3.9
+[PASS] Regorafenib steady-state AUC 0-24 h                        model 70.19      accept 60-80            label 70.4
+
+=== 3. Typical-patient scenarios ===
+ scenario       regimen         modifiers ox_cycles best_pct bor pfs_mo
+       S1          None                          NA      0.0  SD    3.7
+       S2       5-FU/LV                          NA    -18.0  SD    7.4
+       S3        FOLFOX                          52    -34.9  PR    7.4
+       S4       FOLFIRI                          NA    -34.7  PR    7.4
+       S5    FOLFOX+BEV                          52    -36.0  PR    9.2
+       S6   FOLFIRI+CTX         RAS_MUT=0        NA    -38.7  PR   11.0
+       S7   FOLFIRI+CTX         RAS_MUT=1        NA    -34.7  PR    7.4
+       S8 Pembrolizumab           MSI_H=1        NA    -41.0  PR    Inf
+       S9        FOLFOX MSI_H=1;SENS=0.55        52    -25.8  SD    7.4
+      S10   Regorafenib G0=0.0154;FR0=0.5        NA      0.0  PD    1.8
+      S11       FOLFIRI           UGT28=1        NA    -41.0  PR    9.2
+      S12    FOLFOX+BEV                           6    -36.0  PR    7.4
+ anc_nadir neuro_max cea_d56 ctdna_d14_rel resist_frac_end
+      4.50         0    50.4          1.15           0.035
+      2.72         0    18.5          0.97           1.000
+      1.29      1494     9.0          0.83           1.000
+      1.72         0     9.2          0.79           1.000
+      1.29      1494     8.7          0.82           1.000
+      1.72         0     8.3          0.77           1.000
+      1.72         0     9.2          0.79           1.000
+      4.50         0    40.0          1.13           0.035
+      1.29      1494    13.9          0.94           1.000
+      4.50         0    53.6          1.15           0.525
+      1.06         0     7.5          0.68           1.000
+      1.29       441     8.7          0.82           1.000
+[PASS] RAS-mutant: cetuximab adds nothing to FOLFIRI (PFS diff, mo) model 0          accept 0-0.5            CRYSTAL RAS-mut
+[PASS] UGT1A1*28/*28 lowers FOLFIRI ANC nadir (ratio)             model 0.6163     accept 0.3-0.9          Innocenti 2004
+
+=== 4. Virtual-population calibration (n = 400 per arm) ===
+[PASS] LV5FU2 ORR                                                 model 22.25      accept 14-30            de Gramont 2000: 22.3 %
+[PASS] LV5FU2 median PFS                                          model 7.052      accept 5-7.5            de Gramont 2000: 6.2 mo
+[PASS] FOLFOX ORR                                                 model 54.25      accept 44-62            de Gramont 2000 50.7 %; Tournigand 2004 54 %
+[PASS] FOLFOX median PFS                                          model 8.632      accept 7.5-9.8          de Gramont 9.0; Tournigand 8.0 mo
+[MISS] FOLFOX PFS at 24 months                                    model 28.75      accept 3-18             published FOLFOX PFS curves: ~10 %
+[PASS] FOLFIRI ORR                                                model 51.75      accept 46-64            Tournigand 2004: 56 %
+[PASS] FOLFIRI median PFS                                         model 8.152      accept 7.2-9.8          Tournigand 2004: 8.5 mo
+[MISS] FOLFIRI ORR vs CRYSTAL RAS-WT control                      model 51.75      accept 30-47            Van Cutsem 2015: 38.6 %
+[PASS] FOLFOX+BEV / FOLFOX median PFS ratio                       model 1.181      accept 1.08-1.3         Saltz 2008: 9.4/8.0 = 1.18
+[PASS] FOLFOX+BEV minus FOLFOX ORR                                model 6.75       accept -5-8             Saltz 2008: 47 vs 49 % (no gain)
+[MISS] FOLFIRI+BEV / FOLFIRI median PFS ratio                     model 1.136      accept 1.4-2            Hurwitz 2004 IFL: 10.6/6.2 = 1.71
+[PASS] FOLFIRI+CTX ORR, RAS-WT                                    model 70.75      accept 58-75            Van Cutsem 2015: 66.3 %
+[PASS] FOLFIRI+CTX minus FOLFIRI ORR, RAS-WT                      model 19         accept 15-35            CRYSTAL: +27.7 pp
+[PASS] FOLFIRI+CTX / FOLFIRI median PFS ratio, RAS-WT             model 1.491      accept 1.15-1.6         CRYSTAL: 11.4/8.4 = 1.36
+[PASS] RAS-mutant: FOLFIRI+CTX / FOLFIRI PFS ratio                model 1          accept 0.95-1.05        CRYSTAL RAS-mut: no benefit
+[MISS] Cetuximab monotherapy ORR, refractory KRAS-WT              model 2.5        accept 7-20             Karapetis 2008: 12.8 %
+[MISS] Cetuximab monotherapy median PFS, refractory KRAS-WT       model 1.822      accept 3-4.5            Karapetis 2008: 3.7 mo
+[MISS] Cetuximab monotherapy median OS, refractory KRAS-WT        model 6.439      accept 7.6-11.4         Karapetis 2008: 9.5 mo
+[PASS] Pembrolizumab ORR, MSI-H                                   model 51.5       accept 36-52            Andre 2020: 43.8 %
+[PASS] Pembrolizumab PD as best response, MSI-H                   model 24.5       accept 20-38            Andre 2020: 29.4 %
+[PASS] Pembrolizumab PFS at 24 months, MSI-H                      model 46.5       accept 40-56            Andre 2020: 48.3 %
+[MISS] Pembrolizumab complete response, MSI-H                     model 32.25      accept 6-16             Andre 2020: 11.1 %
+[PASS] Chemotherapy ORR, MSI-H                                    model 28         accept 25-41            Andre 2020: 33.1 %
+[PASS] Chemotherapy median PFS, MSI-H                             model 7.121      accept 6.8-9.8          Andre 2020: 8.2 mo
+[MISS] Chemotherapy PD as best response, MSI-H                    model 1.25       accept 6-20             Andre 2020: 12.3 %
+[PASS] Placebo disease control, refractory                        model 16         accept 9-22             Grothey 2013: 15 %
+[PASS] Regorafenib disease control                                model 39.5       accept 33-50            Grothey 2013: 41 %
+[PASS] Placebo median PFS                                         model 1.812      accept 1.5-2            Grothey 2013: 1.7 mo
+[PASS] Regorafenib median PFS                                     model 1.834      accept 1.7-2.3          Grothey 2013: 1.9 mo
+[PASS] Placebo median OS                                          model 4.796      accept 4.4-5.6          Grothey 2013: 5.0 mo
+[PASS] Regorafenib median OS                                      model 6.034      accept 5.6-7.2          Grothey 2013: 6.4 mo
+[PASS] Grade 3-4 neutropenia, LV5FU2                              model 4          accept 2-10             de Gramont 2000: 5.3 %
+[PASS] Grade 3-4 neutropenia, FOLFOX                              model 35         accept 34-50            de Gramont 41.7 %; Tournigand 44 %
+[PASS] Grade 3-4 neutropenia, FOLFIRI                             model 21         accept 17-31            Tournigand 2004: 24 %
+[PASS] Grade 3 neuropathy, FOLFOX until progression               model 36.5       accept 18-40            Tournigand 2004 FOLFOX6: 34 %
+[PASS] Grade 3 neuropathy after 12 cycles (adjuvant)              model 13.5       accept 7-18             Andre 2004 MOSAIC: 12.4 %
+[PASS] CEA at week 8 (rel.), FOLFOX responders                    model 0.2463     accept 0.2-0.8          falls with response (Nagai 2014)
+[PASS] ctDNA day 14 (rel.), responders minus non-responders       model -0.1081    accept -1--0.005        Garlan 2017: deeper early fall in responders
+
+=== Summary ===
+58 / 66 checks PASS
+                                               target
+                              FOLFOX PFS at 24 months
+                FOLFIRI ORR vs CRYSTAL RAS-WT control
+               FOLFIRI+BEV / FOLFIRI median PFS ratio
+        Cetuximab monotherapy ORR, refractory KRAS-WT
+ Cetuximab monotherapy median PFS, refractory KRAS-WT
+  Cetuximab monotherapy median OS, refractory KRAS-WT
+               Pembrolizumab complete response, MSI-H
+              Chemotherapy PD as best response, MSI-H
+                             source  model      accept
+ published FOLFOX PFS curves: ~10 % 28.750      3-18 %
+            Van Cutsem 2015: 38.6 % 51.750     30-47 %
+  Hurwitz 2004 IFL: 10.6/6.2 = 1.71  1.136      1.4-2 
+             Karapetis 2008: 12.8 %  2.500      7-20 %
+             Karapetis 2008: 3.7 mo  1.822    3-4.5 mo
+             Karapetis 2008: 9.5 mo  6.439 7.6-11.4 mo
+                 Andre 2020: 11.1 % 32.250      6-16 %
+                 Andre 2020: 12.3 %  1.250      6-20 %

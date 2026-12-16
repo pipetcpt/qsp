@@ -1,650 +1,480 @@
 ## =============================================================================
-## Colorectal Cancer (CRC) — Quantitative Systems Pharmacology Model
-## mrgsolve ODE implementation
+## Metastatic colorectal cancer (mCRC) — QSP model, v2 (validated 2026-12-15)
+## mrgsolve ODE implementation · time unit = DAY · doses in mg
 ##
-## Pathways covered:
-##   • 5-FU/LV PK (3-CMT + intracellular)
-##   • Oxaliplatin PK (2-CMT, Pt-DNA adduct)
-##   • Irinotecan → SN-38 PK (3-CMT, UGT1A1 polymorphism)
-##   • Bevacizumab (2-CMT TMDD)
-##   • Cetuximab (2-CMT EGFR occupancy)
-##   • Pembrolizumab (1-CMT PD-1 blockade)
-##   • Tumor growth (sensitive/resistant) with immune kill
-##   • Biomarkers: CEA, ctDNA, RECIST-linked diameter
+## v1 (2026-06-23) did not compile (compartments declared twice, compartments
+## captured), mixed hour-based PK with tumour growth that took a 35 mm lesion
+## to 87 mm in 29 days, and went NaN on FOLFOX once patched. v2 is a rebuild:
+## see crc_validation_report.md.
 ##
-## Treatment scenarios calibrated to:
-##   MOSAIC (FOLFOX4), CRYSTAL (FOLFIRI+CTX), TRIBE (FOLFIRI+BEV),
-##   KEYNOTE-177 (pembro MSI-H), CORRECT (regorafenib)
+## Structure (32 ODE states)
+##   PK   5-FU (Michaelis–Menten) + TS-inhibition effect compartment
+##        oxaliplatin ultrafilterable Pt (2-cmt) + Pt-DNA adduct compartment
+##        irinotecan (2-cmt) -> SN-38 + SN-38 effect compartment
+##        bevacizumab (2-cmt), cetuximab (1-cmt, linear + saturable CL),
+##        pembrolizumab (2-cmt), regorafenib (oral 1-cmt)
+##   Tumour  chemo-sensitive S, chemo-resistant R (pre-existing + acquired),
+##        anti-EGFR-resistant (RAS/EGFR-ECD-mutant) subclone X, immune-escape
+##        clone I (B2M/HLA/JAK loss), two damaged-cell transit stages
+##        (Simeoni 2004) -> RECIST sum of longest diameters (SLD)
+##   Immune  CD8 effector pool expanded by PD-1 occupancy x antigenicity
+##   Markers total plasma VEGF, CEA, ctDNA
+##   Toxicity Friberg neutropenia chain (5 states), cumulative oxaliplatin
+##        neuropathy
 ##
-## Author: Claude Code Routine (CCR) — 2026-06-23
+## Usage: source("crc_mrgsolve_model.R") defines `crc_mod`, the regimen
+## builders, `crc_sim()`, `crc_vpop()`, `crc_run_vpop()` and `crc_endpoints()`. Scenario
+## runs and calibration checks live in crc_validation.R.
 ## =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-## ─────────────────────────────────────────────────────────────────────────────
-## MODEL CODE
-## ─────────────────────────────────────────────────────────────────────────────
 crc_code <- '
 $PROB
-  Colorectal Cancer QSP Model
-  ODE Compartments (20):
-    [1-3]  5-FU PK: FU1 (central), FU2 (peripheral), FU_ic (intracellular)
-    [4-5]  Oxaliplatin: OX1 (central), OX_DNA (Pt-DNA adducts)
-    [6-8]  Irinotecan: IRI1 (central), SN38 (active), SN38G (glucuronide)
-    [9-10] Bevacizumab: BEV1 (central), BEV_VEGF (complex)
-    [11]   Cetuximab: CTX1 (central)
-    [12]   Pembrolizumab: PEM1 (central)
-    [13]   Tumor sensitive cells (Ts)
-    [14]   Tumor resistant cells (Tr)
-    [15]   CEA biomarker
-    [16]   ctDNA
-    [17]   CD8 T effector cells
-    [18]   VEGF (free)
-    [19]   EGFR occupancy (fraction)
-    [20]   PD-1 occupancy (fraction)
+Metastatic colorectal cancer QSP model v2 (days, mg, mg/L)
 
 $PARAM
-  // ── Body surface area & dosing
-  BSA    = 1.73   // m²
-  WT     = 70     // kg
-
-  // ── 5-FU PK (population-based, Gamelin 1999 / Capitain 2012)
-  CL_FU  = 112    // L/h  (high clearance, DPD-dependent)
-  V1_FU  = 11     // L    central
-  V2_FU  = 28     // L    peripheral
-  Q_FU   = 30     // L/h  intercompartmental
-  Kic_FU = 0.5    // h⁻¹  uptake to intracellular
-  Kout_ic= 0.8    // h⁻¹  intracellular turnover
-
-  // ── 5-FU PD (TS inhibition → DNA damage → apoptosis)
-  IC50_FU  = 0.05  // μg/mL  FdUMP-TS IC50
-  Hill_FU  = 1.5   //         Hill coeff
-  Emax_FU  = 0.80  //         max kill fraction
-
-  // ── Oxaliplatin PK (Troger 2012, 2-CMT)
-  CL_OX   = 10.2  // L/h
-  V1_OX   = 4.9   // L
-  V2_OX   = 21    // L
-  Q_OX    = 4.6   // L/h
-  k_adduct= 0.018 // h⁻¹  Pt-DNA adduct formation
-  k_repair= 0.003 // h⁻¹  NER repair rate
-
-  // ── Oxaliplatin PD
-  IC50_OX   = 0.2  // μg/mL  adduct→cell kill IC50
-  Emax_OX   = 0.70
-  Hill_OX   = 1.2
-
-  // ── Irinotecan PK (Mathijssen 2002 / 3-CMT)
-  CL_IRI   = 20   // L/h
-  V1_IRI   = 15   // L
-  V2_IRI   = 120  // L
-  Q_IRI    = 14   // L/h
-  k_conv   = 0.15 // h⁻¹  IRI→SN-38 (CES/CYP3A4)
-  k_gluc   = 0.22 // h⁻¹  SN-38→SN-38G (UGT1A1)
-  UGT_eff  = 1.0  // 1=normal, 0.5=*28/*28 poor glucuronidator
-  CL_SN38  = 4.0  // L/h
-
-  // ── SN-38 PD (Top1 inhibition)
-  IC50_SN38 = 0.015 // μg/mL
-  Emax_SN38 = 0.75
-  Hill_SN38 = 1.3
-
-  // ── Bevacizumab PK (TMDD, Lammerts 2017)
-  CL_BEV   = 0.197  // L/h
-  V1_BEV   = 2.92   // L
-  V2_BEV   = 2.09   // L
-  Q_BEV    = 0.398  // L/h
-  Kin_VEGF = 0.05   // nM/h  VEGF production
-  Kout_VEGF= 0.04   // h⁻¹   VEGF elimination
-  Kon_BEV  = 0.12   // nM⁻¹h⁻¹  binding
-  Koff_BEV = 0.0001 // h⁻¹  dissociation (Kd~1nM)
-  Kint     = 0.001  // h⁻¹  complex internalization
-
-  // ── Bevacizumab PD (anti-angiogenic → tumor growth inhibition)
-  VEGF0    = 1.25   // nM   baseline VEGF
-  EC50_BEV = 0.4    // nM   free VEGF for max angiogenesis
-  Emax_BEV = 0.6    // max tumor growth inhibition from anti-VEGF
-
-  // ── Cetuximab PK (1-CMT simplified, Mould 2015)
-  CL_CTX   = 0.384  // L/h
-  V1_CTX   = 3.57   // L
-  k_EGFR   = 0.08   // h⁻¹  EGFR saturation rate
-  Kd_CTX   = 0.3    // nM   EGFR binding affinity
-
-  // ── Cetuximab PD
-  Emax_CTX  = 0.65   // max effect (RAS-WT only)
-  KRAS_mut  = 0      // 0=WT, 1=mutant (bypass resistance)
-
-  // ── Pembrolizumab PK (1-CMT, 200mg Q3W)
-  CL_PEM   = 0.214  // L/h
-  V1_PEM   = 5.0    // L
-  Kd_PEM   = 0.0004 // nM   PD-1 Kd
-
-  // ── Pembrolizumab PD (T cell reactivation — MSI-H)
-  MSI_H    = 0       // 0=MSS, 1=MSI-H
-  CD8_base = 0.3     // baseline CD8 T cell activity (0-1)
-  CD8_max  = 0.9     // max with PD-1 blockade (MSI-H)
-  k_CD8act = 0.005   // h⁻¹  CD8 activation rate
-
-  // ── Tumor dynamics
-  kg_s     = 0.008   // h⁻¹  sensitive cell growth rate
-  kg_r     = 0.006   // h⁻¹  resistant cell growth rate
-  k_kill_s = 0.025   // h⁻¹  maximum drug kill rate (sensitive)
-  k_kill_r = 0.004   // h⁻¹  drug kill (resistant)
-  k_mutate = 1e-6    // h⁻¹  sensitive→resistant mutation rate
-  k_immune = 0.003   // h⁻¹  immune-mediated kill
-  K_carry  = 1e10    // cells  carrying capacity
-  Ts0      = 5e8     // initial sensitive tumor cells
-  Tr0      = 1e6     // initial resistant cells
-  frac_r   = 0.001   // initial resistant fraction
-
-  // ── CEA PK
-  kout_CEA = 0.004   // h⁻¹  CEA turnover
-  kin_CEA0 = 0.004   // baseline CEA production (normalized)
-
-  // ── ctDNA
-  kout_ctDNA = 0.05  // h⁻¹
-
-  // ── Regorafenib (additional multi-kinase)
-  REG_on   = 0       // 0=off, 1=on
-  Emax_REG = 0.55    // multi-kinase max effect
-  EC50_REG = 0.5     // μg/mL (plasma)
+// ---------------- patient ----------------
+BSA = 1.73, WT = 70
+RAS_MUT = 0       // 1 = KRAS/NRAS mutant (no anti-EGFR effect)
+MSI_H = 0         // 1 = MSI-H / dMMR
+UGT28 = 0         // 1 = UGT1A1*28/*28
+SLD0 = 80         // baseline sum of longest diameters, mm
+// ---------------- 5-FU (Kaldate 2012 / Saam 2011 AUC calibration) ----------
+V_FU = 35         // L (~0.5 L/kg; sets bolus t1/2 ~10 min)
+VM_FU = 74400     // mg/d (3100 mg/h); assumption, fitted to AUC 46h ~ 20 mg*h/L
+KM_FU = 15        // mg/L ; assumption (saturable DPD catabolism)
+KE_FU = 0.5       // 1/d  TS-inhibition effect compartment (FdUMP-TS complex)
+// ---------------- oxaliplatin, ultrafilterable Pt (Eloxatin label) ---------
+F_PT = 0.491      // mg Pt per mg oxaliplatin
+CL_OX = 360       // L/d (15 L/h; label 10-17 L/h)
+V1_OX = 30.7      // L   fitted: Cmax 0.814 ug/mL, AUC0-48 4.25 ug*h/mL
+Q_OX = 711        // L/d (29.6 L/h)
+V2_OX = 248       // L
+KE_OX = 0.1       // 1/d Pt-DNA adduct repair (assumption, t1/2 ~7 d)
+// ---------------- irinotecan / SN-38 (Camptosar label, 125 mg/m2) --------
+CL_IRI = 552      // L/d (23 L/h = 13.3 L/h/m2)
+V1_IRI = 49.9     // L   fitted: Cmax 1.66 ug/mL, terminal t1/2 10 h
+Q_IRI = 1660      // L/d
+V2_IRI = 220      // L
+FM_SN = 0.152     // fraction of irinotecan CL forming SN-38 (fitted)
+V_SN = 95.7       // L   fitted: SN-38 Cmax 26.3 ng/mL, AUC 229 ng*h/mL
+CL_SN = 2300      // L/d (95.9 L/h)
+FG_SN = 0.75      // fraction of SN-38 CL via UGT1A1 glucuronidation (assump.)
+UGT_RED = 0.35    // *28/*28 residual UGT1A1 activity -> AUC x1.95
+KE_SN = 0.5       // 1/d effect compartment (Top1 cleavage complexes)
+// ---------------- bevacizumab (Avastin label; Lu 2008) --------------------
+CL_BEV = 0.23, V1_BEV = 2.9, Q_BEV = 0.47, V2_BEV = 3.2   // L/d, L (V2 set for terminal t1/2 ~20 d)
+KD_BEV = 1.1      // nM VEGF-A binding (Presta 1997)
+// ---------------- cetuximab (Erbitux label peak/trough fit) ---------------
+CL_CTX = 0.385    // L/d linear
+V_CTX = 3.07      // L
+VM_CTX = 16.4     // mg/d saturable (EGFR-mediated)
+KM_CTX = 5        // mg/L
+EC50_CTX = 10     // mg/L serum for half-maximal tumour EGFR blockade (assump.)
+// ---------------- pembrolizumab (Ahamadi 2017) ----------------------------
+CL_PEM = 0.22, V1_PEM = 3.48, Q_PEM = 0.795, V2_PEM = 4.06
+KD_PEM = 0.0043   // mg/L (29 pM) PD-1 binding (label)
+// ---------------- regorafenib (Stivarga label: AUCss 70.4 ug*h/mL, t1/2 28 h)
+KA_REG = 12       // 1/d (Tmax ~4 h)
+CL_REG = 54.5     // L/d  (CL/F = 160 mg / 70.4 mg*h/L)
+V_REG = 91.6      // L    (V/F from t1/2 28 h)
+EC50_REG = 1.5    // mg/L (assumption)
+EMAX_REG = 0.5    // max growth inhibition (fitted: CORRECT disease control 41 % vs 15 %)
+// ---------------- tumour ----------------
+G0 = 0.0102       // 1/d net growth of viable volume (Claret 2009 KL 0.021/wk x3 = 0.009; fitted 0.0102)
+KCAP = 30         // carrying capacity, relative to baseline burden
+FR0 = 0.01        // pre-existing chemo-resistant fraction (median; vpop logit-normal)
+FX0 = 0.025       // pre-existing anti-EGFR-resistant (RAS/EGFR-ECD-mutant) subclone, RAS-WT tumours
+KD_FU = 0.30      // 1/d per mg/L of effect-cmpt 5-FU (fitted: LV5FU2 ORR/PFS)
+KD_OX = 3.0       // 1/d per mg/L of adduct-cmpt Pt (fitted: FOLFOX4 ORR/PFS)
+KD_SN = 36        // 1/d per mg/L of effect-cmpt SN-38 (fitted: FOLFIRI ORR/PFS, Tournigand 2004)
+FR_CHEMO = 0.08    // relative chemo kill in resistant clone R
+MU = 0.14         // S->R conversion per unit chemo kill (acquired resistance; fitted)
+SENS = 1          // individual chemo-sensitivity multiplier
+EMAX_BEV = 0.10   // max growth inhibition at full VEGF-A neutralisation (fitted: NO16966 PFS 9.4 vs 8.0)
+PHI_EGFR = 0.15   // EGFR-dependent share of net growth (RAS-WT; fitted with KK_CTX to CRYSTAL)
+KK_CTX = 0.002     // 1/d max cetuximab kill (apoptosis/ADCC), RAS-WT (fitted: CRYSTAL RAS-WT)
+CTXS = 1          // individual EGFR-dependence multiplier (vpop)
+KTR = 0.2         // 1/d damaged-cell transit (Simeoni 2004)
+// ---------------- immune ----------------
+KTE = 0.0116      // 1/d effector turnover (t1/2 60 d, memory pool)
+TEXP = 6          // max fold expansion of CD8 pool on full PD-1 blockade
+AG_MSS = 0.03     // antigenicity, MSS (TMB ~4/Mb)
+AG_MSI = 1        // antigenicity, MSI-H (TMB >30/Mb)
+KI = 0.002        // 1/d extra kill per unit effector above baseline (fitted: KEYNOTE-177 ORR 43.8 %)
+SUP = 0.85        // PD-L1/PD-1 suppression of effector killing
+FI0 = 1e-7        // pre-existing immune-escape (B2M/HLA/JAK-loss) fraction (median; vpop w 2.5)
+IMM = 1           // individual immune-kill multiplier
+// ---------------- markers ----------------
+VEGF0 = 100       // pg/mL total plasma VEGF-A at baseline
+KF_VEGF = 34      // 1/d free VEGF elimination (t1/2 ~30 min)
+KC_VEGF = 1.5     // 1/d bevacizumab-VEGF complex elimination (assumption; sets the ~20-fold total-VEGF rise)
+FT_VEGF = 0.6     // tumour-derived share of baseline VEGF
+CEA0 = 30         // ng/mL at baseline
+CEA_N = 2         // ng/mL non-tumour
+KCEA = 0.231      // 1/d (t1/2 3 d; assumption, cf. Nagai 2014)
+CT0 = 1000        // ctDNA copies/mL at baseline
+KCT = 8.75        // 1/d (t1/2 114 min, Diehl 2008)
+WD = 0.1          // ctDNA release per unit death flux, relative to shedding (assumption)
+// ---------------- neutrophils (Friberg 2002) ----------------
+ANC0 = 4.5, MTT = 5.2, GAM = 0.17
+SL_FU = 0.8       // per mg/L effect-cmpt 5-FU (fitted: LV5FU2 grade 3-4 neutropenia 5 %)
+SL_OX = 7.5       // per mg/L adduct Pt (fitted: FOLFOX grade 3-4 neutropenia ~42 %)
+SL_SN = 55        // per mg/L effect-cmpt SN-38 (fitted: FOLFIRI grade 3-4 neutropenia 24 %)
+// ---------------- neuropathy ----------------
+KN = 425          // mg/m2-equivalent per mg*d/L Pt
+KNR = 0.0039      // 1/d recovery (t1/2 ~180 d)
 
 $CMT
-  FU1 FU2 FU_ic         // 5-FU
-  OX1 OX_DNA            // Oxaliplatin
-  IRI1 SN38 SN38G       // Irinotecan
-  BEV1 BEV_VEGF         // Bevacizumab
-  CTX1                  // Cetuximab
-  PEM1                  // Pembrolizumab
-  Ts Tr                 // Tumor cells
-  CEA ctDNA             // Biomarkers
-  CD8eff                // CD8 T effectors (activity units)
-  VEGF_free             // Free VEGF (nM)
-  EGFR_occ              // EGFR occupancy
-  PD1_occ               // PD-1 occupancy
+FU FUE OXC OXP ADD IRIC IRIP SN38 SNE BEVC BEVP CTX PEMC PEMP REGD REGC
+S R X I K1 K2 TE VEGFT CEA CTDNA NEURO PROL TR1 TR2 TR3 CIRC
 
-$INIT
-  FU1    = 0
-  FU2    = 0
-  FU_ic  = 0
-  OX1    = 0
-  OX_DNA = 0
-  IRI1   = 0
-  SN38   = 0
-  SN38G  = 0
-  BEV1   = 0
-  BEV_VEGF = 0
-  CTX1   = 0
-  PEM1   = 0
-  Ts     = 5e8
-  Tr     = 1e6
-  CEA    = 10         // ng/mL baseline
-  ctDNA  = 0.01       // normalized units
-  CD8eff = 0.3        // 0-1 scale
-  VEGF_free = 1.25    // nM
-  EGFR_occ  = 0
-  PD1_occ   = 0
+$GLOBAL
+double gb, KTRN, PCEA, PCT, PVH, PVT, FXe;
+
+$MAIN
+FXe = (RAS_MUT > 0.5) ? 0.0 : FX0;
+gb = G0 * (1.0 - 1.0 / KCAP);
+// balanced-growth initial state (untreated tumour grows exponentially; ratios fixed)
+S_0 = 1.0 - FR0 - FX0 - FI0;
+R_0 = FR0 + ((RAS_MUT > 0.5) ? FX0 : 0.0);   // RAS-mutant: whole tumour EGFR-independent
+X_0 = FXe;
+I_0 = FI0;                                 // immune-escape (B2M/HLA/JAK-loss) clone
+K1_0 = 0; K2_0 = 0;
+TE_0 = 1;
+VEGFT_0 = VEGF0;
+CEA_0 = CEA0;
+CTDNA_0 = CT0;
+PROL_0 = ANC0; TR1_0 = ANC0; TR2_0 = ANC0; TR3_0 = ANC0; CIRC_0 = ANC0;
+KTRN = 4.0 / MTT;
+// production terms scaled so that baseline values hold and grow with the tumour
+PCEA = (KCEA + gb) * (CEA0 - CEA_N);    // per unit viable burden
+PCT  = (KCT + gb) * CT0;                 // per unit viable burden
+PVH  = KF_VEGF * VEGF0 * (1.0 - FT_VEGF);           // host VEGF
+PVT  = (KF_VEGF + gb) * VEGF0 * FT_VEGF;            // tumour VEGF per unit V
 
 $ODE
-  // ── 5-FU concentration (μg/mL = mg/L)
-  double Cp_FU = FU1 / V1_FU;
+// ---------- PK ----------
+double CFU = FU / V_FU;
+dxdt_FU  = -VM_FU * CFU / (KM_FU + CFU);
+dxdt_FUE = KE_FU * (CFU - FUE);
 
-  // ── Drug kill effects ─────────────────────────────────────────────────────
+double COX = OXC / V1_OX;
+dxdt_OXC = -CL_OX * COX - Q_OX * COX + Q_OX * OXP / V2_OX;
+dxdt_OXP =  Q_OX * COX - Q_OX * OXP / V2_OX;
+dxdt_ADD = KE_OX * (COX - ADD);
 
-  // 5-FU: FdUMP→TS inhibition
-  double FU_eff = Emax_FU * pow(FU_ic / (IC50_FU + FU_ic), Hill_FU);
+double CIRI = IRIC / V1_IRI;
+double CLSN = CL_SN * ((1.0 - FG_SN) + FG_SN * (UGT28 > 0.5 ? UGT_RED : 1.0));
+double CSN = SN38 / V_SN;
+dxdt_IRIC = -CL_IRI * CIRI - Q_IRI * CIRI + Q_IRI * IRIP / V2_IRI;
+dxdt_IRIP =  Q_IRI * CIRI - Q_IRI * IRIP / V2_IRI;
+dxdt_SN38 =  FM_SN * CL_IRI * CIRI * 0.6688 - CLSN * CSN;
+dxdt_SNE  =  KE_SN * (CSN - SNE);
 
-  // Oxaliplatin: DNA adducts
-  double OX_eff = Emax_OX * pow(OX_DNA / (IC50_OX + OX_DNA), Hill_OX);
+double CBEV = BEVC / V1_BEV;
+dxdt_BEVC = -CL_BEV * CBEV - Q_BEV * CBEV + Q_BEV * BEVP / V2_BEV;
+dxdt_BEVP =  Q_BEV * CBEV - Q_BEV * BEVP / V2_BEV;
 
-  // SN-38 Top1 inhibition
-  double SN38_eff = Emax_SN38 * pow(SN38 / (IC50_SN38 + SN38 + 1e-9), Hill_SN38);
+double CCTX = CTX / V_CTX;
+dxdt_CTX = -CL_CTX * CCTX - VM_CTX * CCTX / (KM_CTX + CCTX);
 
-  // Bevacizumab: normalize VEGF suppression → growth inhibition
-  double VEGF_rel = VEGF_free / (EC50_BEV + VEGF_free);
-  double BEV_TGI  = Emax_BEV * (1.0 - VEGF_rel);
+double CPEM = PEMC / V1_PEM;
+dxdt_PEMC = -CL_PEM * CPEM - Q_PEM * CPEM + Q_PEM * PEMP / V2_PEM;
+dxdt_PEMP =  Q_PEM * CPEM - Q_PEM * PEMP / V2_PEM;
 
-  // Cetuximab: EGFR blockade (RAS-WT only)
-  double CTX_eff = Emax_CTX * EGFR_occ * (1.0 - KRAS_mut);
+double CREG = REGC / V_REG;
+dxdt_REGD = -KA_REG * REGD;
+dxdt_REGC =  KA_REG * REGD - CL_REG * CREG;
 
-  // Pembrolizumab: CD8 reactivation (MSI-H tumors benefit most)
-  double CD8_kill = CD8eff * k_immune * MSI_H + CD8eff * k_immune * 0.1 * (1.0 - MSI_H);
+// ---------- PD signals ----------
+double BEVnM = CBEV * 1000.0 / 149.0;              // mg/L -> nM
+double FFREE = KD_BEV / (KD_BEV + BEVnM);          // free VEGF-A fraction
+double ECTX = CCTX / (EC50_CTX + CCTX) * (1.0 - RAS_MUT);
+double OCC = CPEM / (KD_PEM + CPEM);               // PD-1 occupancy
+double EREG = EMAX_REG * CREG / (EC50_REG + CREG);
+double IA = EMAX_BEV * (1.0 - FFREE) + EREG;
+if (IA > 0.9) IA = 0.9;
 
-  // Regorafenib (optional)
-  // REG plasma assumed constant if on (simplified)
-  double REG_Cp = REG_on * 2.0; // μg/mL average
-  double REG_eff= Emax_REG * REG_Cp / (EC50_REG + REG_Cp);
+double V = S + R + X + I;
+double B = V + K1 + K2;
+double gcap = 1.0 - B / KCAP;
+if (gcap < 0) gcap = 0;
+double g = G0 * (1.0 - IA) * gcap;
+double gE = g * (1.0 - PHI_EGFR * ECTX);           // EGFR-dependent clones
 
-  // Combined kill rate (sensitive)
-  double kill_s = k_kill_s * (FU_eff + OX_eff + SN38_eff + CTX_eff + BEV_TGI + REG_eff)
-                  + CD8_kill;
-  kill_s = (kill_s > 0.99) ? 0.99 : kill_s;
+double kchem = SENS * (KD_FU * FUE + KD_OX * ADD + KD_SN * SNE);
+double AG = (MSI_H > 0.5) ? AG_MSI : AG_MSS;
+double kimm = IMM * KI * AG * (TE * (1.0 - SUP * (1.0 - OCC)) - (1.0 - SUP));
+if (kimm < 0) kimm = 0;
+double kctx = CTXS * KK_CTX * ECTX;
 
-  // Combined kill rate (resistant — minimal chemosensitivity)
-  double kill_r = k_kill_r * (FU_eff + OX_eff + SN38_eff) + CD8_kill;
+double kS = kchem + kctx + kimm;
+double kR = FR_CHEMO * kchem + kctx + kimm;
+double kX = FR_CHEMO * kchem + kimm;              // X: EGFR-independent and chemo-resistant
+double kI = kchem + kctx;                         // I: not recognised by CD8 cells
 
-  // Logistic growth
-  double Ttot  = Ts + Tr;
-  double gfrac = 1.0 - Ttot / K_carry;
-  if (gfrac < 0) gfrac = 0;
+double ACQ = MU * kchem * S;                     // drug-induced acquired resistance
+dxdt_S = gE * S - kS * S - ACQ;
+dxdt_R = gE * R - kR * R + ACQ;
+dxdt_X = g  * X - kX * X;
+dxdt_I = gE * I - kI * I;
+double KILL = kS * S + kR * R + kX * X + kI * I;
+dxdt_K1 = KILL - KTR * K1;
+dxdt_K2 = KTR * K1 - KTR * K2;
 
-  // ── ODE SYSTEM ─────────────────────────────────────────────────────────────
+dxdt_TE = KTE * (1.0 + TEXP * AG * OCC) - KTE * TE;
 
-  // 5-FU PK
-  dxdt_FU1   = -(CL_FU / V1_FU) * FU1 - (Q_FU / V1_FU) * FU1
-               + (Q_FU / V2_FU) * FU2
-               - Kic_FU * FU1;
-  dxdt_FU2   = (Q_FU / V1_FU) * FU1 - (Q_FU / V2_FU) * FU2;
-  dxdt_FU_ic = Kic_FU * Cp_FU - Kout_ic * FU_ic;
+// ---------- markers ----------
+double PVt = PVH + PVT * V;
+dxdt_VEGFT = PVt - KF_VEGF * FFREE * VEGFT - KC_VEGF * (1.0 - FFREE) * VEGFT;
+dxdt_CEA = KCEA * CEA_N + PCEA * V - KCEA * CEA;
+// ctDNA: shedding by viable cells + release from cleared (dying) cells,
+// the latter expressed per unit of baseline net growth flux
+dxdt_CTDNA = PCT * (V + WD * KTR * K2 / G0) - KCT * CTDNA;
 
-  // Oxaliplatin PK
-  double Cp_OX = OX1 / V1_OX;
-  dxdt_OX1   = -(CL_OX / V1_OX) * OX1 - (Q_OX / V1_OX) * OX1;
-  dxdt_OX_DNA= k_adduct * Cp_OX - k_repair * OX_DNA;
+// ---------- neuropathy ----------
+dxdt_NEURO = KN * COX - KNR * NEURO;
 
-  // Irinotecan/SN-38 PK
-  double Cp_IRI  = IRI1 / V1_IRI;
-  double kconv_eff = k_conv;  // could be adjusted for UGT polymorphism
-  double kgluc_eff = k_gluc * UGT_eff;
-  dxdt_IRI1  = -(CL_IRI / V1_IRI) * IRI1 - (Q_IRI / V1_IRI) * IRI1
-               - kconv_eff * IRI1;
-  dxdt_SN38  = kconv_eff * Cp_IRI * V1_IRI - CL_SN38 * SN38
-               - kgluc_eff * SN38;
-  dxdt_SN38G = kgluc_eff * SN38;
-
-  // Bevacizumab PK (TMDD)
-  double Cp_BEV = BEV1 / V1_BEV;
-  double Cp_BEV_nM = Cp_BEV / 0.149; // mg/mL → nM (MW≈149 kDa)
-  dxdt_BEV1    = -(CL_BEV / V1_BEV) * BEV1
-                 - Kon_BEV * Cp_BEV_nM * VEGF_free * V1_BEV
-                 + Koff_BEV * BEV_VEGF;
-  dxdt_BEV_VEGF= Kon_BEV * Cp_BEV_nM * VEGF_free
-                 - (Koff_BEV + Kint) * BEV_VEGF;
-
-  // Free VEGF turnover
-  double VEGF_prod = Kin_VEGF * (Ttot / Ts0); // tumor-derived
-  dxdt_VEGF_free = VEGF_prod - Kout_VEGF * VEGF_free
-                   - Kon_BEV * Cp_BEV_nM * VEGF_free
-                   + Koff_BEV * BEV_VEGF;
-
-  // Cetuximab PK (1-CMT)
-  double Cp_CTX = CTX1 / V1_CTX;
-  double Cp_CTX_nM = Cp_CTX / 0.145;
-  dxdt_CTX1  = -(CL_CTX / V1_CTX) * CTX1;
-  dxdt_EGFR_occ = k_EGFR * (Cp_CTX_nM / (Kd_CTX + Cp_CTX_nM) - EGFR_occ);
-
-  // Pembrolizumab PK
-  double Cp_PEM = PEM1 / V1_PEM;
-  double Cp_PEM_nM = Cp_PEM / 0.149;
-  dxdt_PEM1  = -(CL_PEM / V1_PEM) * PEM1;
-  dxdt_PD1_occ = 0.01 * (Cp_PEM_nM / (Kd_PEM + Cp_PEM_nM) - PD1_occ);
-
-  // CD8 effector dynamics
-  double CD8_target = CD8_base + (CD8_max - CD8_base) * PD1_occ * MSI_H;
-  dxdt_CD8eff = k_CD8act * (CD8_target - CD8eff);
-
-  // Tumor cells
-  dxdt_Ts = kg_s * Ts * gfrac - kill_s * Ts - k_mutate * Ts;
-  dxdt_Tr = kg_r * Tr * gfrac - kill_r * Tr + k_mutate * Ts;
-
-  // CEA biomarker (proportional to total tumor burden)
-  double Ttot_norm = Ttot / (Ts0 + 1e6);
-  double kin_CEA   = kin_CEA0 * Ttot_norm;
-  dxdt_CEA  = kin_CEA - kout_CEA * CEA;
-
-  // ctDNA (faster turnover, correlates with apoptosis)
-  double apop_flux = kill_s * Ts + kill_r * Tr;
-  dxdt_ctDNA = 1e-9 * apop_flux - kout_ctDNA * ctDNA;
+// ---------- neutrophils ----------
+double EDRUG = SL_FU * FUE + SL_OX * ADD + SL_SN * SNE;
+if (EDRUG > 0.99) EDRUG = 0.99;
+dxdt_PROL = KTRN * PROL * (1.0 - EDRUG) * pow(ANC0 / CIRC, GAM) - KTRN * PROL;
+dxdt_TR1 = KTRN * (PROL - TR1);
+dxdt_TR2 = KTRN * (TR1 - TR2);
+dxdt_TR3 = KTRN * (TR2 - TR3);
+dxdt_CIRC = KTRN * TR3 - KTRN * CIRC;
 
 $TABLE
-  double Cp_FU_out   = FU1 / V1_FU;
-  double Cp_OX_out   = OX1 / V1_OX;
-  double Cp_SN38_out = SN38;
-  double Cp_BEV_out  = BEV1 / V1_BEV;
-  double Cp_CTX_out  = CTX1 / V1_CTX;
-  double Cp_PEM_out  = PEM1 / V1_PEM;
-  double Ttotal      = Ts + Tr;
-  double TumDiam     = 35.0 * pow(Ttotal / (Ts0 + 1e6), 0.333); // mm (SLD)
-  double PctChange   = (TumDiam - 35.0) / 35.0 * 100.0;
-  double ResistFrac  = Tr / (Ts + Tr + 1e-6);
-  double CEA_out     = CEA;
-  double ctDNA_out   = ctDNA;
+double BURDEN = S + R + X + I + K1 + K2;
+double SLD = SLD0 * pow(BURDEN, 1.0 / 3.0);
+double PCHG = (SLD / SLD0 - 1.0) * 100.0;
+double C_FU = FU / V_FU;
+double C_PT = OXC / V1_OX;
+double C_SN38 = SN38 / V_SN * 1000.0;  // ng/mL
+double C_IRI = IRIC / V1_IRI;
+double C_BEV = BEVC / V1_BEV;
+double C_CTX = CTX / V_CTX;
+double C_PEM = PEMC / V1_PEM;
+double C_REG = REGC / V_REG;
+double FREEVEGF = KD_BEV / (KD_BEV + C_BEV * 1000.0 / 149.0);
+double PD1OCC = C_PEM / (KD_PEM + C_PEM);
+double EGFRB = C_CTX / (EC50_CTX + C_CTX) * (1.0 - RAS_MUT);
+double FRES = (R + X) / (S + R + X + I);
+double ANC = CIRC;
 
-$CAPTURE
-  Cp_FU_out Cp_OX_out Cp_SN38_out Cp_BEV_out Cp_CTX_out Cp_PEM_out
-  Ttotal TumDiam PctChange ResistFrac CEA_out ctDNA_out
-  EGFR_occ PD1_occ CD8eff VEGF_free BEV_VEGF
+$CAPTURE BURDEN SLD PCHG C_FU C_PT C_SN38 C_IRI C_BEV C_CTX C_PEM C_REG
+FREEVEGF PD1OCC EGFRB FRES ANC
 '
 
-## ─────────────────────────────────────────────────────────────────────────────
-## COMPILE MODEL
-## ─────────────────────────────────────────────────────────────────────────────
-mod <- mcode("crc_qsp", crc_code)
+crc_mod <- mcode_cache("crc_v2", crc_code, quiet = TRUE)
+crc_mod <- update(crc_mod, atol = 1e-10, rtol = 1e-8, maxsteps = 200000, hmax = 0.25)
 
-## ─────────────────────────────────────────────────────────────────────────────
-## HELPER: FOLFOX6 dosing events (oxaliplatin + 5-FU bolus + infusion)
-##   Cycle: Q2W; Oxaliplatin 85 mg/m² 2h; 5-FU 400 mg/m² bolus + 2400 mg/m² 46h
-## ─────────────────────────────────────────────────────────────────────────────
-make_FOLFOX <- function(n_cycles = 12, bsa = 1.73) {
-  ox_dose <- 85 * bsa  # mg
-  fu_bolus <- 400 * bsa
-  fu_inf   <- 2400 * bsa  # mg over 46h (rate = fu_inf/46)
-  evts <- data.frame()
-  for (i in seq_len(n_cycles)) {
-    t0 <- (i - 1) * 14 * 24   # hours
-    # Oxaliplatin 2h infusion
-    evts <- bind_rows(evts,
-      data.frame(time = t0, cmt = "OX1", amt = ox_dose, rate = ox_dose / 2,
-                 evid = 1, ii = 0, addl = 0))
-    # 5-FU bolus
-    evts <- bind_rows(evts,
-      data.frame(time = t0, cmt = "FU1", amt = fu_bolus, rate = -2,
-                 evid = 1, ii = 0, addl = 0))
-    # 5-FU 46h continuous infusion
-    evts <- bind_rows(evts,
-      data.frame(time = t0, cmt = "FU1", amt = fu_inf, rate = fu_inf / 46,
-                 evid = 1, ii = 0, addl = 0))
-  }
-  evts
+## -----------------------------------------------------------------------------
+## Regimen builders (time in days, doses in mg). Leucovorin is not modelled:
+## its 5-FU modulation is part of the fitted 5-FU kill/myelotoxicity slopes.
+## -----------------------------------------------------------------------------
+.inf <- function(t, cmt, amt, hours) ev(time = t, cmt = cmt, amt = amt, rate = amt / (hours / 24))
+
+## 5-FU backbone (sLV5FU2/mFOLFOX6): 400 mg/m2 bolus + 2400 mg/m2 over 46 h, q14d
+reg_5fu <- function(cycles = 26, bsa = 1.73, start = 0, dose_bolus = 400, dose_inf = 2400) {
+  t <- start + 14 * (seq_len(cycles) - 1)
+  as.data.frame(c(ev(time = t, cmt = "FU", amt = dose_bolus * bsa),
+                  .inf(t, "FU", dose_inf * bsa, 46)))
+}
+## oxaliplatin 85 mg/m2 over 2 h, q14d (stopped after `cycles`); dosed as Pt
+## (x F_PT = 0.491) because the PK compartment is ultrafilterable platinum
+reg_ox <- function(cycles = 12, bsa = 1.73, start = 0, dose = 85, fpt = 0.491) {
+  t <- start + 14 * (seq_len(cycles) - 1)
+  as.data.frame(.inf(t, "OXC", dose * bsa * fpt, 2))
+}
+## irinotecan 180 mg/m2 over 90 min, q14d
+reg_iri <- function(cycles = 26, bsa = 1.73, start = 0, dose = 180) {
+  t <- start + 14 * (seq_len(cycles) - 1)
+  as.data.frame(.inf(t, "IRIC", dose * bsa, 1.5))
+}
+## bevacizumab 5 mg/kg over 30 min, q14d
+reg_bev <- function(cycles = 26, wt = 70, start = 0, dose = 5) {
+  t <- start + 14 * (seq_len(cycles) - 1)
+  as.data.frame(.inf(t, "BEVC", dose * wt, 0.5))
+}
+## cetuximab 400 mg/m2 (2 h) then 250 mg/m2 (1 h) weekly
+reg_ctx <- function(weeks = 52, bsa = 1.73, start = 0) {
+  t <- start + 7 * (seq_len(weeks) - 1)
+  d <- ifelse(seq_len(weeks) == 1, 400, 250) * bsa
+  h <- ifelse(seq_len(weeks) == 1, 2, 1)
+  data.frame(time = t, cmt = "CTX", amt = d, rate = d / (h / 24), evid = 1)
+}
+## pembrolizumab 200 mg over 30 min q3w, max 35 doses (KEYNOTE-177)
+reg_pem <- function(doses = 35, start = 0) {
+  t <- start + 21 * (seq_len(doses) - 1)
+  as.data.frame(.inf(t, "PEMC", 200, 0.5))
+}
+## regorafenib 160 mg once daily, days 1-21 of 28
+reg_reg <- function(cycles = 12, start = 0, dose = 160) {
+  t <- unlist(lapply(seq_len(cycles) - 1, function(c) start + 28 * c + 0:20))
+  data.frame(time = t, cmt = "REGD", amt = dose, evid = 1)
 }
 
-## ─────────────────────────────────────────────────────────────────────────────
-## HELPER: FOLFIRI dosing events
-##   Irinotecan 180 mg/m² 90min; same 5-FU
-## ─────────────────────────────────────────────────────────────────────────────
-make_FOLFIRI <- function(n_cycles = 12, bsa = 1.73) {
-  iri_dose <- 180 * bsa
-  fu_bolus <- 400 * bsa
-  fu_inf   <- 2400 * bsa
-  evts <- data.frame()
-  for (i in seq_len(n_cycles)) {
-    t0 <- (i - 1) * 14 * 24
-    evts <- bind_rows(evts,
-      data.frame(time = t0, cmt = "IRI1", amt = iri_dose, rate = iri_dose / 1.5,
-                 evid = 1, ii = 0, addl = 0))
-    evts <- bind_rows(evts,
-      data.frame(time = t0, cmt = "FU1", amt = fu_bolus, rate = -2,
-                 evid = 1, ii = 0, addl = 0))
-    evts <- bind_rows(evts,
-      data.frame(time = t0, cmt = "FU1", amt = fu_inf, rate = fu_inf / 46,
-                 evid = 1, ii = 0, addl = 0))
-  }
-  evts
+.bind <- function(...) {
+  l <- Filter(Negate(is.null), list(...))
+  d <- bind_rows(lapply(l, function(x) { x <- as.data.frame(x); x$cmt <- as.character(x$cmt); x }))
+  if (!"rate" %in% names(d)) d$rate <- 0
+  d$rate[is.na(d$rate)] <- 0
+  d$evid <- 1
+  d$ID <- 1
+  d[order(d$time), c("ID", "time", "cmt", "amt", "rate", "evid")]
 }
 
-## ─────────────────────────────────────────────────────────────────────────────
-## HELPER: Bevacizumab dosing (5 mg/kg Q2W)
-## ─────────────────────────────────────────────────────────────────────────────
-make_BEV <- function(n_cycles = 12, wt = 70) {
-  bev_dose <- 5 * wt  # mg
-  evts <- data.frame()
-  for (i in seq_len(n_cycles)) {
-    t0 <- (i - 1) * 14 * 24
-    evts <- bind_rows(evts,
-      data.frame(time = t0, cmt = "BEV1", amt = bev_dose, rate = bev_dose / 0.5,
-                 evid = 1, ii = 0, addl = 0))
-  }
-  evts
+## Named regimens used by the validation script and the Shiny app
+crc_regimen <- function(name, bsa = 1.73, wt = 70, horizon = 730, ox_cycles = 52) {
+  nc <- ceiling(horizon / 14)
+  switch(name,
+    "None"             = NULL,
+    "5-FU/LV"          = .bind(reg_5fu(nc, bsa)),
+    "FOLFOX"           = .bind(reg_5fu(nc, bsa), reg_ox(ox_cycles, bsa)),
+    "FOLFIRI"          = .bind(reg_5fu(nc, bsa), reg_iri(nc, bsa)),
+    "FOLFOX+BEV"       = .bind(reg_5fu(nc, bsa), reg_ox(ox_cycles, bsa), reg_bev(nc, wt)),
+    "FOLFIRI+BEV"      = .bind(reg_5fu(nc, bsa), reg_iri(nc, bsa), reg_bev(nc, wt)),
+    "FOLFIRI+CTX"      = .bind(reg_5fu(nc, bsa), reg_iri(nc, bsa), reg_ctx(ceiling(horizon / 7), bsa)),
+    "Cetuximab"        = .bind(reg_ctx(ceiling(horizon / 7), bsa)),
+    "Bevacizumab"      = .bind(reg_bev(nc, wt)),
+    "Pembrolizumab"    = .bind(reg_pem(min(35, ceiling(horizon / 21)))),
+    "Regorafenib"      = .bind(reg_reg(ceiling(horizon / 28))),
+    stop("unknown regimen: ", name))
+}
+crc_regimens <- c("None", "5-FU/LV", "FOLFOX", "FOLFIRI", "FOLFOX+BEV", "FOLFIRI+BEV",
+                  "FOLFIRI+CTX", "Cetuximab", "Bevacizumab", "Pembrolizumab", "Regorafenib")
+
+## Simulate one patient (named list/vector of parameter overrides)
+crc_sim <- function(regimen = "FOLFOX", par = list(), horizon = 730, delta = 1,
+                    ox_cycles = 52, mod = crc_mod, add = numeric(0)) {
+  bsa <- if (!is.null(par$BSA)) par$BSA else 1.73
+  wt  <- if (!is.null(par$WT))  par$WT  else 70
+  d <- crc_regimen(regimen, bsa, wt, horizon, ox_cycles)
+  m <- if (length(par)) param(mod, par) else mod
+  tg <- tgrid(0, horizon, delta, add = add)
+  o <- if (is.null(d)) mrgsim(m, tgrid = tg) else mrgsim(m, data = d, tgrid = tg, obsonly = TRUE)
+  as.data.frame(o)
 }
 
-## ─────────────────────────────────────────────────────────────────────────────
-## HELPER: Cetuximab (400 mg/m² loading, then 250 mg/m² Q1W)
-## ─────────────────────────────────────────────────────────────────────────────
-make_CTX <- function(n_weeks = 24, bsa = 1.73) {
-  evts <- data.frame()
-  for (i in seq_len(n_weeks)) {
-    dose <- ifelse(i == 1, 400 * bsa, 250 * bsa)
-    t0   <- (i - 1) * 7 * 24
-    evts <- bind_rows(evts,
-      data.frame(time = t0, cmt = "CTX1", amt = dose, rate = dose / 2,
-                 evid = 1, ii = 0, addl = 0))
+## -----------------------------------------------------------------------------
+## RECIST endpoints from an SLD trajectory: scans every 8 weeks.
+##   PD: SLD >= 1.2 x nadir (incl. baseline) and >= +5 mm
+##   PR/CR: <= -30 % confirmed at the next scan; CR: burden <= 0.1 % (SLD ~ 0)
+## -----------------------------------------------------------------------------
+crc_endpoints <- function(time, sld, burden, scan_every = 56, horizon = max(time)) {
+  st <- seq(scan_every, horizon, by = scan_every)
+  st <- st[st <= max(time)]
+  s <- approx(time, sld, st)$y
+  b <- approx(time, burden, st)$y
+  s0 <- sld[1]
+  nad <- s0; pfs <- NA; best <- 0; resp <- "SD"; cr <- FALSE; prog <- FALSE
+  for (i in seq_along(st)) {
+    if (s[i] >= 1.2 * nad && s[i] - nad >= 5) { pfs <- st[i]; prog <- TRUE; break }
+    nad <- min(nad, s[i])
+    chg <- s[i] / s0 - 1
+    best <- min(best, chg)
+    if (i < length(st) && chg <= -0.30 && s[i + 1] / s0 - 1 <= -0.30 &&
+        !(s[i + 1] >= 1.2 * nad && s[i + 1] - nad >= 5)) {
+      resp <- "PR"
+      if (b[i] <= 1e-3 && b[i + 1] <= 1e-3) cr <- TRUE
+    }
   }
-  evts
+  if (cr) resp <- "CR"
+  if (resp == "SD" && prog && pfs == st[1]) resp <- "PD"
+  list(pfs = ifelse(is.na(pfs), Inf, pfs), event = !is.na(pfs), best = best * 100,
+       bor = resp, dc8 = !(prog && pfs == st[1]))
 }
 
-## ─────────────────────────────────────────────────────────────────────────────
-## HELPER: Pembrolizumab (200 mg Q3W)
-## ─────────────────────────────────────────────────────────────────────────────
-make_PEM <- function(n_cycles = 18) {
-  evts <- data.frame()
-  for (i in seq_len(n_cycles)) {
-    t0 <- (i - 1) * 21 * 24
-    evts <- bind_rows(evts,
-      data.frame(time = t0, cmt = "PEM1", amt = 200, rate = 200 / 0.5,
-                 evid = 1, ii = 0, addl = 0))
-  }
-  evts
+## -----------------------------------------------------------------------------
+## Virtual population. Between-patient variability (log-normal unless noted):
+##   G0 (w 0.45), chemo sensitivity SENS (w 0.6), resistant fraction FR0
+##   (logit-normal, median `fr0`, w 1.0), SLD0 (w 0.4), ANC0 (w 0.25),
+##   myelotoxicity slopes (w 0.35), 5-FU Vmax (w 0.35, Saam 2011 AUC spread),
+##   immune-kill multiplier IMM (w 1.1), neuropathy grade-3 threshold
+##   (median 1300 mg/m2-equivalent, w 0.5), immune-escape fraction FI0 (w 1.5).
+## All omegas are assumptions tuned to response-rate spreads.
+## -----------------------------------------------------------------------------
+crc_vpop <- function(n = 300, seed = 1, g0 = 0.0102, fr0 = 0.01, sens = 1,
+                     msi = 0, ras = 0, wg = 0.45, ws = 0.8, wc = 1.5, wi = 1.1, wf = 1.0, fi0 = 1e-7, wfi = 2.5) {
+  set.seed(seed)
+  lg <- function(m, w) m * exp(rnorm(n, 0, w))
+  fr <- plogis(qlogis(fr0) + rnorm(n, 0, wf))
+  data.frame(ID = seq_len(n), G0 = lg(g0, wg), SENS = lg(sens, ws), FR0 = fr,
+             SLD0 = pmin(pmax(lg(80, 0.4), 20), 300), ANC0 = lg(4.5, 0.25),
+             SLF = lg(1, 0.35), VM_FU = lg(74400, 0.35), IMM = lg(1, wi),
+             NT = lg(1300, 0.5), FI0 = pmin(lg(fi0, wfi), 0.05), CTXS = lg(1, wc), MSI_H = msi, RAS_MUT = ras)
 }
 
-## ─────────────────────────────────────────────────────────────────────────────
-## SIMULATION SETUP
-## ─────────────────────────────────────────────────────────────────────────────
-sim_end <- 12000  # hours (~500 days)
-times   <- c(seq(0, 168, by = 2), seq(168, sim_end, by = 24))
+## Simulate a virtual population on one regimen; returns per-patient endpoints
+crc_run_vpop <- function(vp, regimen, horizon = 730, ox_cycles = 52, h0 = NA, gh = NA,
+                         seed = 99, par = list()) {
+  base <- if (length(par)) param(crc_mod, par) else crc_mod
+  bp <- as.list(param(base))
+  set.seed(seed)
+  u <- runif(nrow(vp))
+  res <- vector("list", nrow(vp))
+  d <- crc_regimen(regimen, horizon = horizon, ox_cycles = ox_cycles)
+  for (i in seq_len(nrow(vp))) {
+    p <- vp[i, ]
+    pl <- list(G0 = p$G0, SENS = p$SENS, FR0 = p$FR0, SLD0 = p$SLD0, ANC0 = p$ANC0,
+               SL_FU = bp$SL_FU * p$SLF, SL_OX = bp$SL_OX * p$SLF,
+               SL_SN = bp$SL_SN * p$SLF, VM_FU = p$VM_FU, IMM = p$IMM, CTXS = p$CTXS, FI0 = p$FI0,
+               MSI_H = p$MSI_H, RAS_MUT = p$RAS_MUT)
+    m <- param(base, pl)
+    o <- if (is.null(d)) as.data.frame(mrgsim(m, end = horizon, delta = 1))
+         else as.data.frame(mrgsim(m, data = d, end = horizon, delta = 1, obsonly = TRUE))
+    e <- crc_endpoints(o$time, o$SLD, o$BURDEN, horizon = horizon)
+    os <- NA
+    if (!is.na(h0)) {   # death hazard h = h0 * burden^gh (refractory setting)
+      H <- cumsum(h0 * pmax(o$BURDEN, 1e-6)^gh)
+      k <- which(H >= -log(u[i]))[1]
+      os <- if (is.na(k)) Inf else o$time[k]
+      if (is.finite(os) && os < e$pfs) { e$pfs <- os; e$event <- TRUE }
+    }
+    w <- o$time <= 182
+    res[[i]] <- data.frame(ID = p$ID, pfs = e$pfs, event = e$event, best = e$best,
+      bor = e$bor, dc8 = e$dc8, os = os,
+      anc_nadir = min(o$ANC[w]), neuro_g3 = max(o$NEURO[o$time <= min(e$pfs, horizon)]) >= p$NT,
+      ctdna_d14 = o$CTDNA[o$time == 14] / o$CTDNA[1],
+      cea_d56 = o$CEA[o$time == 56] / o$CEA[1])
+  }
+  bind_rows(res)
+}
 
-## ─────────────────────────────────────────────────────────────────────────────
-## SCENARIO 1: No Treatment (natural history)
-## ─────────────────────────────────────────────────────────────────────────────
-cat("Running Scenario 1: No treatment (natural history)...\n")
-ev_none <- data.frame(time = 0, cmt = "FU1", amt = 0, evid = 0)
-out1 <- mod %>%
-  ev(ev_none) %>%
-  mrgsim(end = sim_end, delta = 24, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(scenario = "1_NoTreatment")
+## Kaplan-Meier median from (time, event) without extra packages
+km_median <- function(t, e) {
+  # Kaplan-Meier median; S(t) linearly interpolated between distinct event
+  # times (the 8-weekly scan grid otherwise quantises medians to 1.84-month steps)
+  t[!is.finite(t)] <- 1e9
+  ut <- sort(unique(t[e & t < 1e9]))
+  s <- 1; tp <- 0; sp <- 1
+  for (u in ut) {
+    r <- sum(t >= u); d <- sum(t == u & e)
+    s <- s * (1 - d / r)
+    if (s <= 0.5) return(tp + (u - tp) * (sp - 0.5) / (sp - s))
+    tp <- u; sp <- s
+  }
+  Inf
+}
+km_surv <- function(t, e, at) {
+  t[!is.finite(t)] <- 1e9
+  o <- order(t); t <- t[o]; e <- e[o]; n <- length(t); s <- 1; r <- n
+  for (i in seq_len(n)) { if (t[i] > at) break; if (e[i]) s <- s * (1 - 1 / r); r <- r - 1 }
+  s
+}
 
-## ─────────────────────────────────────────────────────────────────────────────
-## SCENARIO 2: FOLFOX6 (MOSAIC trial, Kolfox/Andre 2004)
-##  mFOLFOX6: median PFS 9.0 mo, median OS 17.9 mo (mCRC)
-## ─────────────────────────────────────────────────────────────────────────────
-cat("Running Scenario 2: FOLFOX6...\n")
-ev2 <- make_FOLFOX(n_cycles = 12) %>%
-  as_data_set()
-out2 <- mod %>%
-  param(KRAS_mut = 0) %>%
-  ev(as_data_set(make_FOLFOX(n_cycles = 12))) %>%
-  mrgsim(end = sim_end, delta = 24, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(scenario = "2_FOLFOX6")
-
-## ─────────────────────────────────────────────────────────────────────────────
-## SCENARIO 3: FOLFIRI (GERCOR / Tournigand 2004)
-##  Similar efficacy to FOLFOX, sequence dependent
-## ─────────────────────────────────────────────────────────────────────────────
-cat("Running Scenario 3: FOLFIRI...\n")
-out3 <- mod %>%
-  param(KRAS_mut = 0) %>%
-  ev(as_data_set(make_FOLFIRI(n_cycles = 12))) %>%
-  mrgsim(end = sim_end, delta = 24, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(scenario = "3_FOLFIRI")
-
-## ─────────────────────────────────────────────────────────────────────────────
-## SCENARIO 4: FOLFOX + Bevacizumab (NO16966, Saltz 2008)
-##  mPFS 9.4 mo (vs 8.0 mo FOLFOX alone)
-## ─────────────────────────────────────────────────────────────────────────────
-cat("Running Scenario 4: FOLFOX + Bevacizumab...\n")
-ev4 <- bind_rows(make_FOLFOX(n_cycles = 12), make_BEV(n_cycles = 12)) %>%
-  arrange(time)
-out4 <- mod %>%
-  param(KRAS_mut = 0) %>%
-  ev(as_data_set(ev4)) %>%
-  mrgsim(end = sim_end, delta = 24, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(scenario = "4_FOLFOX_BEV")
-
-## ─────────────────────────────────────────────────────────────────────────────
-## SCENARIO 5: FOLFIRI + Cetuximab (RAS-WT) — CRYSTAL trial (Van Cutsem 2009)
-##  RAS-WT: ORR 57%, median PFS 9.9 mo vs 8.7 mo (FOLFIRI alone)
-## ─────────────────────────────────────────────────────────────────────────────
-cat("Running Scenario 5: FOLFIRI + Cetuximab (RAS-WT)...\n")
-ev5 <- bind_rows(make_FOLFIRI(n_cycles = 12), make_CTX(n_weeks = 24)) %>%
-  arrange(time)
-out5 <- mod %>%
-  param(KRAS_mut = 0) %>%
-  ev(as_data_set(ev5)) %>%
-  mrgsim(end = sim_end, delta = 24, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(scenario = "5_FOLFIRI_CTX_RASWT")
-
-## ─────────────────────────────────────────────────────────────────────────────
-## SCENARIO 6: FOLFIRI + Bevacizumab (TRIBE trial, Falcone 2013)
-##  FOLFOXIRI+BEV reference: median PFS 12.1 mo, OS 29.8 mo
-##  FOLFIRI+BEV: median PFS 9.7 mo
-## ─────────────────────────────────────────────────────────────────────────────
-cat("Running Scenario 6: FOLFIRI + Bevacizumab...\n")
-ev6 <- bind_rows(make_FOLFIRI(n_cycles = 12), make_BEV(n_cycles = 12)) %>%
-  arrange(time)
-out6 <- mod %>%
-  param(KRAS_mut = 0) %>%
-  ev(as_data_set(ev6)) %>%
-  mrgsim(end = sim_end, delta = 24, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(scenario = "6_FOLFIRI_BEV")
-
-## ─────────────────────────────────────────────────────────────────────────────
-## SCENARIO 7: Pembrolizumab (MSI-H / dMMR) — KEYNOTE-177 (Andre 2020)
-##  MSI-H: pembro vs chemotherapy — PFS HR=0.60, ORR 43.8% vs 33.1%
-## ─────────────────────────────────────────────────────────────────────────────
-cat("Running Scenario 7: Pembrolizumab (MSI-H)...\n")
-out7 <- mod %>%
-  param(MSI_H = 1, KRAS_mut = 0) %>%
-  ev(as_data_set(make_PEM(n_cycles = 18))) %>%
-  mrgsim(end = sim_end, delta = 24, obsonly = TRUE) %>%
-  as.data.frame() %>%
-  mutate(scenario = "7_Pembro_MSIH")
-
-## ─────────────────────────────────────────────────────────────────────────────
-## COMBINE ALL SCENARIOS
-## ─────────────────────────────────────────────────────────────────────────────
-all_out <- bind_rows(out1, out2, out3, out4, out5, out6, out7) %>%
-  filter(time >= 0) %>%
-  mutate(time_days = time / 24,
-         time_months = time_days / 30.4)
-
-## ─────────────────────────────────────────────────────────────────────────────
-## RESULTS SUMMARY TABLE
-## ─────────────────────────────────────────────────────────────────────────────
-summary_tbl <- all_out %>%
-  group_by(scenario) %>%
-  summarise(
-    PFS_days   = suppressWarnings(min(time_days[PctChange >= 20], na.rm = TRUE)),
-    BestResp   = min(PctChange, na.rm = TRUE),
-    CEA_nadir  = min(CEA_out, na.rm = TRUE),
-    ResistFrac_end = last(ResistFrac),
-    .groups = "drop"
-  ) %>%
-  mutate(PFS_months = round(PFS_days / 30.4, 1),
-         BestResp   = round(BestResp, 1),
-         CEA_nadir  = round(CEA_nadir, 2))
-
-print(summary_tbl)
-
-## ─────────────────────────────────────────────────────────────────────────────
-## PLOTS
-## ─────────────────────────────────────────────────────────────────────────────
-cols7 <- c(
-  "1_NoTreatment"      = "#555555",
-  "2_FOLFOX6"          = "#2980B9",
-  "3_FOLFIRI"          = "#27AE60",
-  "4_FOLFOX_BEV"       = "#8E44AD",
-  "5_FOLFIRI_CTX_RASWT"= "#E67E22",
-  "6_FOLFIRI_BEV"      = "#E74C3C",
-  "7_Pembro_MSIH"      = "#1ABC9C"
-)
-labs7 <- c(
-  "1_NoTreatment"      = "No Treatment",
-  "2_FOLFOX6"          = "FOLFOX6",
-  "3_FOLFIRI"          = "FOLFIRI",
-  "4_FOLFOX_BEV"       = "FOLFOX + Bevacizumab",
-  "5_FOLFIRI_CTX_RASWT"= "FOLFIRI + Cetuximab (RAS-WT)",
-  "6_FOLFIRI_BEV"      = "FOLFIRI + Bevacizumab",
-  "7_Pembro_MSIH"      = "Pembrolizumab (MSI-H)"
-)
-
-# Plot 1: Tumor diameter % change (waterfall/swim)
-p1 <- ggplot(all_out %>% filter(time_months <= 18),
-             aes(x = time_months, y = PctChange, color = scenario)) +
-  geom_line(linewidth = 1.1) +
-  geom_hline(yintercept = c(20, -30), linetype = c("dashed","dashed"),
-             color = c("red", "green4"), alpha = 0.7) +
-  scale_color_manual(values = cols7, labels = labs7) +
-  labs(title = "CRC — Tumor Diameter Change from Baseline (RECIST)",
-       x = "Time (months)", y = "Change from Baseline (%)",
-       color = "Regimen", caption = "Dashed: PD (+20%) / PR threshold (-30%)") +
-  coord_cartesian(ylim = c(-80, 200)) +
-  theme_bw(base_size = 13) + theme(legend.position = "right")
-
-# Plot 2: CEA biomarker kinetics
-p2 <- ggplot(all_out %>% filter(time_months <= 18),
-             aes(x = time_months, y = CEA_out, color = scenario)) +
-  geom_line(linewidth = 1.1) +
-  scale_color_manual(values = cols7, labels = labs7) +
-  scale_y_log10() +
-  labs(title = "CRC — CEA Biomarker Kinetics",
-       x = "Time (months)", y = "CEA (ng/mL, log scale)", color = "Regimen") +
-  theme_bw(base_size = 13) + theme(legend.position = "right")
-
-# Plot 3: Sensitive vs resistant fractions
-p3 <- ggplot(all_out %>% filter(scenario %in% c("2_FOLFOX6","4_FOLFOX_BEV",
-                                                  "7_Pembro_MSIH"),
-                                 time_months <= 18),
-             aes(x = time_months, y = ResistFrac, color = scenario)) +
-  geom_line(linewidth = 1.1) +
-  scale_color_manual(values = cols7, labels = labs7) +
-  scale_y_continuous(labels = scales::percent) +
-  labs(title = "CRC — Resistant Cell Fraction Over Time",
-       x = "Time (months)", y = "Resistant Fraction (%)", color = "Regimen") +
-  theme_bw(base_size = 13)
-
-# Plot 4: PK — 5-FU and SN-38 first cycle
-p4 <- all_out %>%
-  filter(scenario %in% c("2_FOLFOX6","3_FOLFIRI"),
-         time_months <= 1) %>%
-  select(time_months, scenario, Cp_FU_out, Cp_SN38_out) %>%
-  pivot_longer(cols = c(Cp_FU_out, Cp_SN38_out),
-               names_to = "drug", values_to = "Cp") %>%
-  ggplot(aes(x = time_months * 30.4, y = Cp, color = scenario, linetype = drug)) +
-  geom_line(linewidth = 1) +
-  scale_color_manual(values = cols7, labels = labs7) +
-  scale_linetype_manual(values = c("solid","dashed"),
-                        labels = c("5-FU (μg/mL)", "SN-38 (μg/mL)")) +
-  labs(title = "5-FU / SN-38 PK — First Cycle",
-       x = "Time (h)", y = "Plasma Concentration (μg/mL)",
-       color = "Regimen", linetype = "Drug") +
-  theme_bw(base_size = 13)
-
-# Plot 5: Bevacizumab effect on free VEGF
-p5 <- all_out %>%
-  filter(scenario %in% c("1_NoTreatment","4_FOLFOX_BEV","6_FOLFIRI_BEV"),
-         time_months <= 12) %>%
-  ggplot(aes(x = time_months, y = VEGF_free, color = scenario)) +
-  geom_line(linewidth = 1.1) +
-  scale_color_manual(values = cols7, labels = labs7) +
-  labs(title = "Free VEGF Kinetics — Bevacizumab Effect",
-       x = "Time (months)", y = "Free VEGF (nM)", color = "Regimen") +
-  theme_bw(base_size = 13)
-
-# Plot 6: CD8 T cell activity & PD-1 blockade
-p6 <- all_out %>%
-  filter(scenario %in% c("1_NoTreatment","7_Pembro_MSIH"),
-         time_months <= 18) %>%
-  ggplot(aes(x = time_months, y = CD8eff, color = scenario)) +
-  geom_line(linewidth = 1.2) +
-  scale_color_manual(values = cols7, labels = labs7) +
-  labs(title = "CD8 T Cell Activity — Pembrolizumab (MSI-H)",
-       x = "Time (months)", y = "CD8 Effector Activity (0-1)", color = "Regimen") +
-  coord_cartesian(ylim = c(0, 1)) +
-  theme_bw(base_size = 13)
-
-## Print plots
-print(p1); print(p2); print(p3); print(p4); print(p5); print(p6)
-
-cat("\n=== CRC QSP Model Summary ===\n")
-cat("Scenarios simulated: 7\n")
-cat("ODE compartments: 20\n")
-cat("Calibration trials: MOSAIC, CRYSTAL, NO16966, TRIBE, KEYNOTE-177\n")
+## Death hazard for the refractory (no further therapy) setting:
+##   h(t) = CRC_H0 * burden(t)^CRC_GH, burden relative to study entry.
+## Fitted to CORRECT placebo median OS 5.0 months and the regorafenib HR 0.77.
+CRC_H0 <- 0.00025
+CRC_GH <- 2
+## Refractory (third-line+) virtual population: faster growth, fitted to
+## CORRECT placebo disease control (15 %) and PFS 1.7 months
+crc_vpop_refractory <- function(n = 300, seed = 7, ras = 0)
+  crc_vpop(n, seed = seed, g0 = 0.0154, wg = 0.44, fr0 = 0.5, ras = ras)

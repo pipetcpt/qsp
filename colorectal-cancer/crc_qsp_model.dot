@@ -2,7 +2,7 @@ digraph CRC_QSP {
   graph [
     label="Colorectal Cancer (CRC) — Quantitative Systems Pharmacology Model\nWnt·KRAS·PI3K·TP53·TGF-β · TME · MSI/MMR · Angiogenesis · Multi-drug PK/PD"
     fontsize=22 fontname="Helvetica" labelloc=t
-    splines=ortho overlap=false rankdir=LR
+    splines=ortho overlap=false rankdir=LR newrank=true
     bgcolor="#F7F9FC"
   ]
   node [fontname="Helvetica" fontsize=11 style="filled,rounded" shape=box]
@@ -240,7 +240,7 @@ digraph CRC_QSP {
     style=filled fillcolor="#F2F3F4" color="#566573"
 
     /* 5-FU */
-    FU_dose      [label="5-FU Dose\n(400 mg/m² IV bolus)" fillcolor="#85C1E9"]
+    FU_dose      [label="5-FU Dose\n400 mg/m² bolus +\n2400 mg/m² / 46 h" fillcolor="#85C1E9"]
     FU_plasma    [label="5-FU Plasma\n(Cp, μg/mL)" fillcolor="#85C1E9"]
     FUTP         [label="FUTP/FdUMP\n(Active metabolites)" fillcolor="#85C1E9"]
     TS_inhib     [label="Thymidylate Synthase\nInhibition" fillcolor="#85C1E9"]
@@ -261,7 +261,7 @@ digraph CRC_QSP {
 
     /* Bevacizumab */
     BEV_dose     [label="Bevacizumab\n5 mg/kg Q2W" fillcolor="#F1948A"]
-    BEV_plasma   [label="Bevacizumab Plasma\n(Cmax ~200 μg/mL)" fillcolor="#F1948A"]
+    BEV_plasma   [label="Bevacizumab Plasma\n(2-cmt; trough ~75 μg/mL)" fillcolor="#F1948A"]
     BEV_VEGF     [label="BEV-VEGF Complex\n(Neutralized)" fillcolor="#F1948A"]
 
     /* Cetuximab/Panitumumab */
@@ -307,19 +307,20 @@ digraph CRC_QSP {
   Wnt_ligand -> FZD [color="#8E44AD"]
   FZD -> LRP5_6 [color="#8E44AD"]
   LRP5_6 -> DVL [color="#8E44AD"]
-  DVL -> BCAT_dest [label="Inhibits" color="#C0392B"]
+  DVL -> BCAT_dest [label="Inhibits" arrowhead=tee color="#C0392B"]
   APC -> BCAT_dest [label="Scaffold" color="#8E44AD"]
   AXIN -> BCAT_dest [label="Scaffold" color="#8E44AD"]
   GSK3B -> BCAT_dest [label="Phosphorylates" color="#8E44AD"]
   CK1a -> BCAT_dest [label="Primes" color="#8E44AD"]
-  BCAT_dest -> BCAT_free [label="Degraded\n(Wnt OFF)" color="#C0392B" style=dashed]
-  APC -> BCAT_free [label="APC mut→\nfree β-cat" color="#C0392B"]
+  BCAT_dest -> BCAT_free [label="Degrades\n(Wnt OFF)" arrowhead=tee color="#C0392B" style=dashed]
+  APC -> BCAT_free [label="Destruction complex\n(lost if APC mutant)" arrowhead=tee color="#C0392B"]
   BCAT_free -> TCF_LEF [label="Nuclear\ntranslocation" color="#27AE60"]
   TCF_LEF -> cMYC_wnt [label="Transcription" color="#27AE60"]
   TCF_LEF -> CCND1_wnt [label="Transcription" color="#27AE60"]
-  TCF_LEF -> AXIN2_fb [label="Negative fb" color="#C0392B" style=dashed]
-  RSPO -> RNF43 [label="Inhibits\n(ZNRF3/RNF43)" color="#27AE60"]
-  RNF43 -> FZD [label="Ubiquitinates↓" color="#C0392B"]
+  TCF_LEF -> AXIN2_fb [label="Induces" color="#2C3E50"]
+  AXIN2_fb -> BCAT_free [label="Negative feedback" arrowhead=tee color="#C0392B" style=dashed]
+  RSPO -> RNF43 [label="Inhibits\n(ZNRF3/RNF43)" arrowhead=tee color="#C0392B"]
+  RNF43 -> FZD [label="Ubiquitinates\n(removes)" arrowhead=tee color="#C0392B"]
   CCND1_wnt -> CCND1 [color="#C0392B"]
   cMYC_wnt -> cMYC_ras [color="#C0392B"]
 
@@ -336,13 +337,13 @@ digraph CRC_QSP {
   MEK1 -> ERK1 [color="#2980B9"]
   ERK1 -> RSK [color="#2980B9"]
   ERK1 -> ELK1 [color="#2980B9"]
-  ERK1 -> DUSP6 [label="Negative fb" color="#C0392B" style=dashed]
-  ERK1 -> SPRY [label="Negative fb" color="#C0392B" style=dashed]
+  ERK1 -> DUSP6 [label="Induces" color="#2C3E50" style=dashed]
+  ERK1 -> SPRY [label="Induces" color="#2C3E50" style=dashed]
   ELK1 -> cFOS_cJUN [color="#2980B9"]
   cFOS_cJUN -> cMYC_ras [color="#2980B9"]
   KRAS_mut -> RAS [label="Constitutive\nactivation" color="#E74C3C"]
-  SPRY -> EGFR [label="Inhibits" color="#C0392B"]
-  DUSP6 -> ERK1 [label="Dephosphorylates" color="#C0392B"]
+  SPRY -> EGFR [label="Negative feedback" arrowhead=tee color="#C0392B"]
+  DUSP6 -> ERK1 [label="Dephosphorylates" arrowhead=tee color="#C0392B"]
   RAS -> PI3K [color="#2980B9"]
   EGFR -> PI3K [color="#2980B9"]
 
@@ -351,18 +352,18 @@ digraph CRC_QSP {
   ═══════════════════════════════════════════════════════════ */
   PI3K -> PIP3 [label="PIP2→PIP3" color="#27AE60"]
   PIP2 -> PI3K [color="#27AE60"]
-  PTEN -> PIP3 [label="PIP3→PIP2\n(Opposes)" color="#C0392B"]
+  PTEN -> PIP3 [label="PIP3→PIP2" arrowhead=tee color="#C0392B"]
   PIP3 -> PDK1 [color="#27AE60"]
   PDK1 -> AKT [label="Thr308" color="#27AE60"]
   mTORC2 -> AKT [label="Ser473" color="#27AE60"]
   AKT -> mTORC1 [label="TSC inhibition" color="#27AE60"]
-  AKT -> TSC1_2 [label="Phospho-inhibit" color="#C0392B"]
-  TSC1_2 -> mTORC1 [label="GAP for Rheb" color="#C0392B"]
+  AKT -> TSC1_2 [label="Phospho-inhibits" arrowhead=tee color="#C0392B"]
+  TSC1_2 -> mTORC1 [label="GAP for Rheb" arrowhead=tee color="#C0392B"]
   mTORC1 -> S6K [color="#27AE60"]
   mTORC1 -> fourEBP1 [label="Phospho-release" color="#27AE60"]
-  AKT -> FOXO [label="Nuclear export" color="#C0392B"]
-  AKT -> MDM2 [label="Activates→TP53↓" color="#C0392B"]
-  S6K -> mTORC1 [label="Feedback" color="#C0392B" style=dashed]
+  AKT -> FOXO [label="Nuclear export" arrowhead=tee color="#C0392B"]
+  AKT -> MDM2 [label="Phosphorylates\n(activates)" color="#2C3E50"]
+  S6K -> PI3K [label="IRS-1 negative\nfeedback" arrowhead=tee color="#C0392B" style=dashed]
 
   /* ═══════════════════════════════════════════════════════════
      EDGES — TP53 / APOPTOSIS
@@ -371,18 +372,18 @@ digraph CRC_QSP {
   ATM_ATR -> CHK1_2 [color="#B7950B"]
   CHK1_2 -> TP53 [label="Phospho-activates" color="#B7950B"]
   TP53 -> MDM2 [label="Transcription" color="#B7950B"]
-  MDM2 -> TP53 [label="Ubiquitin\ndegradation" color="#C0392B"]
+  MDM2 -> TP53 [label="Ubiquitin\ndegradation" arrowhead=tee color="#C0392B"]
   TP53 -> p21 [label="Transcription" color="#B7950B"]
   TP53 -> PUMA [label="Transcription" color="#B7950B"]
   TP53 -> NOXA [label="Transcription" color="#B7950B"]
   PUMA -> BAX [label="BH3 only→\npore" color="#C0392B"]
-  NOXA -> BCL2 [label="Inhibits" color="#C0392B"]
+  NOXA -> BCL2 [label="Inhibits" arrowhead=tee color="#C0392B"]
   BAX -> CytC [label="Release" color="#C0392B"]
   BCL2 -> BAX [label="Sequesters" color="#27AE60"]
   CytC -> Casp9 [color="#C0392B"]
   Casp9 -> Casp3_7 [color="#C0392B"]
   Casp3_7 -> PARP [label="Cleaves" color="#C0392B"]
-  Casp3_7 -> Tumor_cells [label="Apoptosis" color="#C0392B"]
+  Casp3_7 -> Tumor_cells [label="Apoptosis" arrowhead=tee color="#C0392B"]
   OX_adduct -> DNA_damage [color="#A9CCE3"]
   FU_dose -> FUTP [color="#85C1E9"]
 
@@ -391,7 +392,7 @@ digraph CRC_QSP {
   ═══════════════════════════════════════════════════════════ */
   CCND1 -> CDK4_6 [color="#C0392B"]
   CDK4_6 -> RB1 [label="Phosphorylates" color="#C0392B"]
-  p16 -> CDK4_6 [label="Inhibits" color="#27AE60"]
+  p16 -> CDK4_6 [label="Inhibits" arrowhead=tee color="#C0392B"]
   RB1 -> E2F [label="Sequesters\n(growth arrest)" color="#27AE60"]
   RB1 -> RB1p [label="CDK4/6\nphospho" color="#C0392B"]
   RB1p -> E2F [label="Releases" color="#C0392B"]
@@ -416,12 +417,12 @@ digraph CRC_QSP {
   SMAD2_3 -> SMAD4 [label="R-SMAD/Co-SMAD" color="#1565C0"]
   SMAD4 -> SNAI1 [label="Transcription" color="#1565C0"]
   SMAD4 -> ZEB1_2 [label="Transcription" color="#1565C0"]
-  SMAD4 -> SMAD7 [label="Feedback" color="#C0392B" style=dashed]
-  SMAD7 -> TGFbR1 [label="Inhibits" color="#C0392B"]
-  SNAI1 -> E_cadherin [label="Represses CDH1" color="#C0392B"]
+  SMAD4 -> SMAD7 [label="Induces" color="#2C3E50" style=dashed]
+  SMAD7 -> TGFbR1 [label="Negative feedback" arrowhead=tee color="#C0392B"]
+  SNAI1 -> E_cadherin [label="Represses CDH1" arrowhead=tee color="#C0392B"]
   SNAI1 -> Vimentin [label="Induces" color="#1565C0"]
-  ZEB1_2 -> E_cadherin [label="Represses" color="#C0392B"]
-  TWIST -> E_cadherin [label="Represses" color="#C0392B"]
+  ZEB1_2 -> E_cadherin [label="Represses" arrowhead=tee color="#C0392B"]
+  TWIST -> E_cadherin [label="Represses" arrowhead=tee color="#C0392B"]
   ERK1 -> SNAI1 [label="Stabilizes" color="#2980B9"]
   Vimentin -> MMP2_9 [label="Promotes" color="#1565C0"]
   MMP2_9 -> Liver_met [label="ECM invasion" color="#E74C3C"]
@@ -441,9 +442,9 @@ digraph CRC_QSP {
   M2_mac -> IL10 [label="Secretes" color="#E74C3C"]
   M2_mac -> TGFb_tme [label="Secretes" color="#E74C3C"]
   MDSC -> Treg [label="Expands" color="#E74C3C"]
-  MDSC -> CD8T [label="Suppresses" color="#C0392B"]
-  Treg -> CD8T [label="Suppresses\n(IL-10/TGF-β)" color="#C0392B"]
-  IL10 -> CD8T [label="Suppresses" color="#C0392B"]
+  MDSC -> CD8T [label="Suppresses" arrowhead=tee color="#C0392B"]
+  Treg -> CD8T [label="Suppresses\n(IL-10/TGF-β)" arrowhead=tee color="#C0392B"]
+  IL10 -> CD8T [label="Suppresses" arrowhead=tee color="#C0392B"]
   TNFa_tme -> Tumor_cells [label="Cytotoxic" color="#1E8449"]
   CAF -> IL6_tme [label="Secretes" color="#E67E22"]
   CAF -> VEGF_tme [label="Secretes" color="#E67E22"]
@@ -455,7 +456,7 @@ digraph CRC_QSP {
      EDGES — IMMUNE CHECKPOINTS
   ═══════════════════════════════════════════════════════════ */
   PD1 -> PDL1 [label="Ligation →\nT exhaustion" color="#8E44AD"]
-  PDL1 -> CD8T [label="Inhibits\n(exhaustion)" color="#C0392B"]
+  PDL1 -> CD8T [label="Inhibits\n(exhaustion)" arrowhead=tee color="#C0392B"]
   PDL2 -> PD1 [color="#8E44AD"]
   CTLA4 -> CD80_86 [label="Competitive\nbinding" color="#8E44AD"]
   TCR -> CD8T [label="Activation" color="#1E8449"]
@@ -491,7 +492,7 @@ digraph CRC_QSP {
   MSH6 -> MSI_H [label="Loss→MSI" color="#2471A3"]
   PMS2 -> MSI_H [label="Loss→MSI" color="#2471A3"]
   Lynch_syn -> MSI_H [label="Germline" color="#2471A3"]
-  BRAF_V600E -> MLH1 [label="Promoter\nmethylation" color="#C0392B"]
+  BRAF_V600E -> MLH1 [label="CIMP promoter\nmethylation" arrowhead=tee color="#C0392B"]
   MSI_H -> TMB [label="High TMB" color="#27AE60"]
   MSS -> TMB [label="Low TMB" color="#717D7E"]
   neoant_msi -> MSI_H [color="#27AE60"]
@@ -503,7 +504,7 @@ digraph CRC_QSP {
   FU_dose -> FU_plasma [label="IV bolus\nk_abs" color="#85C1E9"]
   LV -> FUTP [label="Augments\nTS binding" color="#85C1E9"]
   FU_plasma -> FUTP [label="Intracellular\nactivation" color="#85C1E9"]
-  FU_plasma -> DPD [label="Catabolism\n(~80%)" color="#FAD7A0"]
+  DPD -> FU_plasma [label="Saturable catabolism\n(~80%, Michaelis-Menten)" arrowhead=tee color="#C0392B"]
   FUTP -> TS_inhib [label="FdUMP→TS" color="#85C1E9"]
   TS_inhib -> DNA_damage [label="dTTP depletion\n→ DNA strand\nbreaks" color="#C0392B"]
 
@@ -520,30 +521,30 @@ digraph CRC_QSP {
   Top1_inhib -> DNA_damage [label="Replication\nfork stall" color="#C0392B"]
 
   /* Bevacizumab */
-  BEV_dose -> BEV_plasma [label="IV Q2W\nTMDD" color="#F1948A"]
-  BEV_plasma -> BEV_VEGF [label="Binds VEGF-A\n(Kd~1 nM)" color="#F1948A"]
-  BEV_VEGF -> VEGFA [label="Neutralizes" color="#C0392B"]
-  BEV_VEGF -> VesselDens [label="Reduces\nVascularization" color="#C0392B"]
+  BEV_dose -> BEV_plasma [label="IV Q2W\n2-cmt linear" color="#F1948A"]
+  BEV_plasma -> BEV_VEGF [label="Binds VEGF-A\n(Kd 1.1 nM, quasi-eq.)" color="#F1948A"]
+  BEV_VEGF -> VEGFA [label="Neutralizes" arrowhead=tee color="#C0392B"]
+  BEV_VEGF -> VesselDens [label="Reduces\nvascularization" arrowhead=tee color="#C0392B"]
 
   /* Cetuximab */
   CTX_dose -> CTX_plasma [label="IV Q1W" color="#D7BDE2"]
   CTX_plasma -> EGFR_inhib [label="EGFR\noccupancy" color="#D7BDE2"]
-  EGFR_inhib -> EGFR [label="Blocks\nactivation" color="#C0392B"]
-  KRAS_mut -> EGFR_inhib [label="Bypass\n(resistance)" color="#E74C3C" style=dashed]
-  NK_cell -> CTX_plasma [label="ADCC via\nFcγRIIIa" color="#D7BDE2"]
+  EGFR_inhib -> EGFR [label="Blocks\nligand binding" arrowhead=tee color="#C0392B"]
+  KRAS_mut -> EGFR_inhib [label="Downstream bypass\n(no anti-EGFR effect)" arrowhead=tee color="#C0392B" style=dashed]
+  CTX_plasma -> NK_cell [label="Engages FcγRIIIa\n(ADCC)" color="#D7BDE2"]
 
   /* Pembrolizumab */
   PEM_dose -> PEM_plasma [label="IV Q3W" color="#A9DFBF"]
-  PEM_plasma -> PD1_block [label="PD-1 occupancy\n(Kd~0.4 nM)" color="#A9DFBF"]
-  PD1_block -> PD1 [label="Blocks\nPD-L1 binding" color="#C0392B"]
+  PEM_plasma -> PD1_block [label="PD-1 occupancy\n(Kd 29 pM)" color="#A9DFBF"]
+  PD1_block -> PD1 [label="Blocks\nPD-L1 binding" arrowhead=tee color="#C0392B"]
   PD1_block -> CD8T [label="Reactivates\n(MSI-H tumors)" color="#27AE60"]
   MSI_H -> PEM_dose [label="Biomarker-\nselected" color="#27AE60" style=dashed]
 
   /* Regorafenib */
   REG_dose -> REG_plasma [label="QD oral\nbioavail 68%" color="#FAD7A0"]
   REG_plasma -> MultiKinase [label="Multi-target\nTKI" color="#FAD7A0"]
-  MultiKinase -> VEGFR2 [label="Inhibits" color="#C0392B"]
-  MultiKinase -> BRAF_node [label="Inhibits" color="#C0392B"]
+  MultiKinase -> VEGFR2 [label="Inhibits" arrowhead=tee color="#C0392B"]
+  MultiKinase -> BRAF_node [label="Inhibits" arrowhead=tee color="#C0392B"]
 
   /* ═══════════════════════════════════════════════════════════
      EDGES — CLINICAL ENDPOINTS
@@ -553,10 +554,76 @@ digraph CRC_QSP {
   Tumor_cells -> ctDNA [label="cfDNA release" color="#717D7E"]
   RECIST -> ORR [color="#717D7E"]
   RECIST -> PFS_end [color="#717D7E"]
-  OS_end -> PFS_end [label="PFS predicts OS" color="#717D7E"]
+  PFS_end -> OS_end [label="Surrogate\n(weak in mCRC)" color="#717D7E" style=dashed]
   ORR -> OS_end [color="#717D7E"]
-  Toxicity -> QoL [label="Impacts" color="#C0392B"]
+  Toxicity -> QoL [label="Worsens" arrowhead=tee color="#C0392B"]
   RAS_status -> CTX_dose [label="Select RAS-WT" color="#717D7E" style=dashed]
   MSI_test -> MSI_H [color="#717D7E"]
   MSI_test -> PEM_dose [label="MSI-H→\nimmunotherapy" color="#27AE60" style=dashed]
+
+  /* ═══════════════════════════════════════════════════════════
+     CLUSTER 13 — v2 ODE STATES (crc_mrgsolve_model.R, 32 states)
+  ═══════════════════════════════════════════════════════════ */
+  subgraph cluster_v2 {
+    label="v2 ODE model states (days; 32 states)" fontsize=14 fontcolor="#7B241C"
+    style=filled fillcolor="#FDF2E9" color="#BA4A00"
+    v2_FUE   [label="5-FU effect cmpt\n(TS inhibition, ke0 0.5/d)" fillcolor="#85C1E9"]
+    v2_ADD   [label="Pt-DNA adduct cmpt\n(repair t½ 7 d)" fillcolor="#A9CCE3"]
+    v2_SNE   [label="SN-38 effect cmpt\n(ke0 0.5/d)" fillcolor="#7DCEA0"]
+    v2_S     [label="S: chemo-sensitive\nclone" fillcolor="#FADBD8"]
+    v2_R     [label="R: chemo-resistant\nclone (pre-existing + acquired)" fillcolor="#F5B7B1"]
+    v2_X     [label="X: anti-EGFR-resistant\n(RAS/EGFR-ECD) subclone" fillcolor="#F5B7B1"]
+    v2_I     [label="I: immune-escape\n(B2M/HLA/JAK loss) clone" fillcolor="#F5B7B1"]
+    v2_K1    [label="K1 damaged cells" fillcolor="#EBDEF0"]
+    v2_K2    [label="K2 damaged cells\n(cleared, ktr 0.2/d)" fillcolor="#EBDEF0"]
+    v2_SLD   [label="SLD = SLD0·burden^(1/3)\n(RECIST, 8-weekly scans)" fillcolor="#F9E79F"]
+    v2_TE    [label="CD8 effector pool\n(memory t½ 60 d)" fillcolor="#A9DFBF"]
+    v2_VEGFT [label="Total plasma VEGF-A\n(free + bevacizumab-bound)" fillcolor="#F1948A"]
+    v2_CEA   [label="CEA state\n(t½ 3 d)" fillcolor="#F9E79F"]
+    v2_CT    [label="ctDNA state\n(t½ 114 min)" fillcolor="#A9DFBF"]
+    v2_PROL  [label="Marrow progenitors\n(Friberg, MTT 5.2 d)" fillcolor="#D6EAF8"]
+    v2_TR    [label="Maturation transit\nT1→T2→T3" fillcolor="#D6EAF8"]
+    v2_ANC   [label="Circulating ANC\n(feedback γ 0.17)" fillcolor="#D6EAF8"]
+    v2_NEURO [label="Cumulative oxaliplatin\nneuropathy index" fillcolor="#FAD7A0"]
+    v2_HAZ   [label="Death hazard\nh0·burden² (refractory)" fillcolor="#FADBD8"]
+  }
+
+  /* v2 edges */
+  FU_plasma -> v2_FUE [color="#85C1E9"]
+  OX_plasma -> v2_ADD [color="#A9CCE3"]
+  SN38 -> v2_SNE [color="#7DCEA0"]
+  v2_FUE -> v2_S [label="kill" arrowhead=tee color="#C0392B"]
+  v2_ADD -> v2_S [label="kill" arrowhead=tee color="#C0392B"]
+  v2_SNE -> v2_S [label="kill" arrowhead=tee color="#C0392B"]
+  v2_S -> v2_R [label="acquired resistance\n(μ·chemo kill)" color="#2C3E50" style=dashed]
+  EGFR_inhib -> v2_S [label="growth↓ + kill" arrowhead=tee color="#C0392B"]
+  EGFR_inhib -> v2_R [label="growth↓ + kill" arrowhead=tee color="#C0392B"]
+  MultiKinase -> v2_S [label="growth↓" arrowhead=tee color="#C0392B" style=dashed]
+  BEV_VEGF -> v2_R [label="growth↓" arrowhead=tee color="#C0392B" style=dashed]
+  PD1_block -> v2_TE [label="expansion ∝\nantigenicity (MSI-H)" color="#27AE60"]
+  v2_TE -> v2_S [label="kill" arrowhead=tee color="#C0392B"]
+  v2_TE -> v2_X [label="kill" arrowhead=tee color="#C0392B"]
+  v2_S -> v2_K1 [color="#2C3E50"]
+  v2_R -> v2_K1 [color="#2C3E50"]
+  v2_X -> v2_K1 [color="#2C3E50"]
+  v2_I -> v2_K1 [color="#2C3E50"]
+  v2_K1 -> v2_K2 [color="#2C3E50"]
+  v2_K2 -> v2_CT [label="release" color="#2C3E50"]
+  v2_S -> v2_SLD [color="#717D7E"]
+  v2_K2 -> v2_SLD [color="#717D7E"]
+  v2_SLD -> RECIST [color="#717D7E"]
+  v2_S -> v2_CEA [label="secretion" color="#717D7E"]
+  v2_S -> v2_VEGFT [label="tumour VEGF" color="#717D7E"]
+  BEV_VEGF -> v2_VEGFT [label="slow complex\nclearance → rise" color="#F1948A"]
+  v2_FUE -> v2_PROL [label="myelotoxicity" arrowhead=tee color="#C0392B"]
+  v2_ADD -> v2_PROL [label="myelotoxicity" arrowhead=tee color="#C0392B"]
+  v2_SNE -> v2_PROL [label="myelotoxicity\n(UGT1A1*28↑)" arrowhead=tee color="#C0392B"]
+  v2_PROL -> v2_TR [color="#2C3E50"]
+  v2_TR -> v2_ANC [color="#2C3E50"]
+  v2_ANC -> v2_PROL [label="(ANC0/ANC)^γ" color="#2C3E50" style=dashed]
+  v2_ANC -> Toxicity [color="#717D7E"]
+  OX_plasma -> v2_NEURO [label="Pt AUC" color="#A9CCE3"]
+  v2_NEURO -> Toxicity [color="#717D7E"]
+  v2_SLD -> v2_HAZ [color="#717D7E"]
+  v2_HAZ -> OS_end [color="#717D7E"]
 }

@@ -1,111 +1,89 @@
-# 대장암 (Colorectal Cancer) — QSP Model
+# Metastatic Colorectal Cancer (mCRC) — QSP Model (v2)
 
-> **분류**: 종양·소화기 | **약어**: CRC | **버전**: 1.0 | **날짜**: 2026-06-23
+> **Validated and rebuilt 2026-12-16** (Claude Code · `claude-opus-5-5`). v1 never compiled: it declared every compartment twice and captured compartments. Once patched, an untreated 35 mm lesion grew to 87 mm in 29 days, FOLFOX went to NaN on day 9, FOLFIRI and cetuximab had no effect, and none of the 40 references had a PubMed ID.
+> v2 passes **58/66** checks against de Gramont 2000, Tournigand 2004, MOSAIC, NO16966, CRYSTAL, KEYNOTE-177, CORRECT and seven drug labels. The 8 misses are recorded.
+> Details: [`crc_validation_report.md`](crc_validation_report.md).
 
----
+Colorectal cancer is the third most common cancer worldwide. Most tumours arise through the adenoma–carcinoma sequence (APC → KRAS → SMAD4 → TP53). About 15 % of all tumours, and 4–5 % of metastatic ones, are mismatch-repair deficient (MSI-H) and carry a high neoantigen load. For metastatic disease, standard first-line care is a fluoropyrimidine doublet (FOLFOX or FOLFIRI). Bevacizumab may be added, or cetuximab/panitumumab for RAS-wild-type tumours. MSI-H tumours receive pembrolizumab, and refractory disease receives regorafenib or trifluridine/tipiracil.
 
-## 질환 개요
+| Deliverable | File |
+|---|---|
+| Mechanistic map | [`crc_qsp_model.dot`](crc_qsp_model.dot) · [SVG](crc_qsp_model.svg) · [PNG 150 dpi](crc_qsp_model.png) (191 nodes, 13 clusters, 47 inhibitory edges) |
+| mrgsolve model (v2) | [`crc_mrgsolve_model.R`](crc_mrgsolve_model.R) |
+| Validation suite | [`crc_validation.R`](crc_validation.R) → [`crc_validation_output.txt`](crc_validation_output.txt), [`crc_validation_results.csv`](crc_validation_results.csv), [`crc_scenario_summary.csv`](crc_scenario_summary.csv) |
+| Shiny dashboard | [`crc_shiny_app.R`](crc_shiny_app.R) (9 tabs) · test: [`crc_shiny_test.R`](crc_shiny_test.R) |
+| References | [`crc_references.md`](crc_references.md) (56 verified PMIDs + 7 labels) |
 
-대장암(Colorectal Cancer, CRC)은 결장 또는 직장에서 발생하는 악성 종양으로, 전 세계에서 세 번째로 흔하고 두 번째로 사망률이 높은 암입니다 (GLOBOCAN 2020: 연간 약 193만 신규 환자, 93만 명 사망). 대부분의 CRC는 정상 상피 → 선종(adenoma) → 침윤성 암으로 진행되는 **Vogelstein 염기서열**(APC→KRAS→SMAD4→TP53)을 따르며, 약 15%는 MSI-H 경로를 통해 빠르게 진행됩니다.
+[![CRC QSP map](crc_qsp_model.png)](crc_qsp_model.svg)
 
----
+## Model (32 ODE states, time in days, doses in mg)
 
-## 병태생리 주요 경로
+- **Cytotoxic PK (9).**
+  - 5-FU: Michaelis–Menten catabolism, plus a thymidylate-synthase effect compartment. The infusion AUC is about 20 mg·h/L.
+  - Oxaliplatin: 2-compartment ultrafilterable platinum, plus a Pt-DNA adduct compartment. Fitted to the label Cmax of 0.814 µg/mL and AUC of 4.25 µg·h/mL.
+  - Irinotecan: 2-compartment, forming SN-38, plus an SN-38 effect compartment. Fitted to the label values; UGT1A1\*28/\*28 doubles SN-38 AUC.
+- **Biologic and TKI PK (7).**
+  - Bevacizumab: 2-compartment, with VEGF-A bound at quasi-equilibrium (KD 1.1 nM).
+  - Cetuximab: linear plus saturable clearance. Reproduces the label peak and trough.
+  - Pembrolizumab: 2-compartment (Ahamadi 2017).
+  - Regorafenib: oral 1-compartment.
+- **Tumour (6).** Four clones:
+  - S, chemo-sensitive.
+  - R, chemo-resistant: pre-existing, plus drug-induced acquired resistance.
+  - X, anti-EGFR-resistant RAS/EGFR-ECD subclone.
+  - I, immune-escape clone with B2M/HLA loss.
 
-| 경로 | 핵심 분자 | 임상 의미 |
-|------|-----------|-----------|
-| **Wnt/β-catenin** | APC(mut), β-catenin, TCF/LEF | APC 돌연변이 ~80%, c-Myc/Cyclin D1 과발현 |
-| **RAS/MAPK** | KRAS(40%), NRAS(5%), BRAF V600E(10%) | 항-EGFR 치료 반응 예측 |
-| **PI3K/AKT** | PIK3CA(20%), PTEN 소실 | mTOR 활성화, 내성 기전 |
-| **TP53** | R175H/R248W/R273H hotspot | 세포주기 정지, 아포토시스 장애 |
-| **TGF-β/EMT** | SMAD4(35%), ZEB1/TWIST | 전이, 불량 예후 |
-| **MSI/MMR** | MLH1/MSH2/MSH6/PMS2 결손 | 높은 종양변이부담→면역항암제 감수성 |
+  Killed cells pass through two damaged-cell transit stages (Simeoni). RECIST SLD = SLD0 · burden^(1/3), read on 8-weekly scans.
+- **Immune (1).** A CD8 effector pool is expanded by PD-1 occupancy × antigenicity (MSI-H ≫ MSS). Memory has a half-life of 60 days.
+- **Markers (3).** Total plasma VEGF-A, CEA (t½ 3 d) and ctDNA (t½ 114 min, released by dying cells).
+- **Toxicity (6).** The Friberg neutropenia chain (5 states) and a cumulative oxaliplatin neuropathy index.
 
----
+The untreated tumour grows in balanced exponential/logistic growth. Clone ratios, ANC and effector levels are exact invariants: drift is below 1e-15 over a year.
 
-## 분자 아형 (Consensus Molecular Subtypes, CMS)
+### Scenarios (typical patient, `crc_scenario_summary.csv`)
 
-| CMS | 주요 특성 | 치료 전략 |
-|-----|-----------|-----------|
-| **CMS1** (MSI Immune) | MSI-H, BRAF V600E, 높은 면역활성 | 항-PD-1/PD-L1 (pembrolizumab) |
-| **CMS2** (Canonical) | CIN 높음, WNT/MYC 활성화 | FOLFOX + anti-EGFR (RAS-WT) |
-| **CMS3** (Metabolic) | KRAS 돌연변이, 지질대사 이상 | FOLFIRI/FOLFOX ± BEV |
-| **CMS4** (Mesenchymal) | TGF-β 활성, EMT, 간질 침윤 | 항혈관신생 ± 항-EGFR |
+| # | Scenario | Best SLD change · BOR · PFS |
+|---|---|---|
+| S1 | Natural history | PD at month 3.7 |
+| S2 | 5-FU/LV (sLV5FU2) | −18 % · SD · 7.4 mo |
+| S3 | mFOLFOX6 | −35 % · PR · 7.4 mo (ANC nadir 1.29) |
+| S4 | FOLFIRI | −35 % · PR · 7.4 mo |
+| S5 | mFOLFOX6 + bevacizumab | −36 % · PR · 9.2 mo |
+| S6 / S7 | FOLFIRI + cetuximab, RAS-WT / RAS-mutant | −39 % · PR · 11.0 mo / identical to FOLFIRI |
+| S8 | Pembrolizumab, MSI-H | −41 % · PR · not progressed at 2 y |
+| S9 | FOLFOX, MSI-H | −26 % · SD · 7.4 mo |
+| S10 | Regorafenib, refractory | PD at the first scan |
+| S11 | FOLFIRI, UGT1A1\*28/\*28 | deeper response, ANC nadir 1.06 |
+| S12 | FOLFOX + bevacizumab with oxaliplatin stopped after 6 cycles | PFS 7.4 mo, neuropathy index 441 vs 1494 |
 
----
+### Virtual-population calibration (n = 400 per arm)
 
-## 모델 구성 (Model Architecture)
+| Trial | Observed | Model |
+|---|---|---|
+| de Gramont 2000: LV5FU2 / FOLFOX4 | ORR 22 / 51 %, PFS 6.2 / 9.0 mo | 22 / 54 %, 7.1 / 8.6 mo |
+| Tournigand 2004: FOLFIRI | ORR 56 %, PFS 8.5 mo, G3-4 neutropenia 24 % | 52 %, 8.2 mo, 21 % |
+| NO16966: + bevacizumab | PFS ratio 1.18 | 1.18 |
+| CRYSTAL RAS-WT: + cetuximab | ORR +27.7 pp, PFS ratio 1.36 | +19 pp, 1.49; RAS-mutant 1.00 |
+| KEYNOTE-177: pembrolizumab / chemotherapy | ORR 43.8 / 33.1 %, PFS24 48 % | 51.5 / 28 %, 46.5 % |
+| CORRECT: regorafenib / placebo | DCR 41 / 15 %, OS 6.4 / 5.0 mo | 39.5 / 16 %, 6.0 / 4.8 mo |
+| MOSAIC: grade 3 neuropathy after 12 cycles | 12.4 % | 13.5 % |
 
-### 기계론적 지도 (Mechanistic Map)
+**Recorded misses:**
+- FOLFOX PFS at 24 months is 29 % (observed about 10 %).
+- FOLFIRI does not reproduce the low CRYSTAL control ORR (cross-trial difference).
+- IFL + bevacizumab benefit (Hurwitz, a different backbone).
+- Cetuximab monotherapy in refractory disease (ORR 2.5 vs 12.8 %).
+- Pembrolizumab CR is 32 % (observed 11 %).
+- PD as best response on chemotherapy is 1 % (observed 12 %).
 
-[![CRC QSP Map](crc_qsp_model.png)](crc_qsp_model.svg)
+## Running
 
-- **노드 수**: 130+ (12개 서브그래프 클러스터)
-- **클러스터**: Wnt · RAS/MAPK · PI3K/AKT · TP53/Apoptosis · Cell Cycle · TGF-β/EMT · TME · Immune Checkpoints · Angiogenesis · MSI/MMR · Drug PK/PD · Clinical Endpoints
+```bash
+Rscript crc_validation.R                      # ~2 min on 4 cores
+Rscript crc_shiny_test.R                      # 24 outputs x 5 input sets
+Rscript -e 'shiny::runApp("crc_shiny_app.R")'
+```
 
-### mrgsolve ODE 모델
+Shiny tabs: patient profile · PK · tumour and immune PD · clinical endpoints (RECIST) · scenario comparison · biomarkers (CEA, ctDNA, VEGF) · toxicity (ANC, neuropathy) · virtual trial (Kaplan–Meier) · references.
 
-**20 ODE 구획:**
-
-| 구획 그룹 | 변수 | 모델링 내용 |
-|-----------|------|-------------|
-| 5-FU PK | FU1, FU2, FU_ic | 2-구획 + 세포내 활성화, DPD 대사 |
-| Oxaliplatin | OX1, OX_DNA | 백금-DNA 부가물 형성/복구 |
-| Irinotecan | IRI1, SN38, SN38G | UGT1A1*28 다형성 반영 |
-| Bevacizumab | BEV1, BEV_VEGF | TMDD 모델, VEGF 중화 |
-| Cetuximab | CTX1 | EGFR 점유율 |
-| Pembrolizumab | PEM1 | PD-1 점유율 |
-| Tumor | Ts, Tr | 민감세포/내성세포 로지스틱 성장 |
-| Biomarkers | CEA, ctDNA | 종양 부담 연동 |
-| Immune | CD8eff | T세포 활성도 (PD-1 차단) |
-| VEGF, EGFR_occ, PD1_occ | 3 | 표적 분자 동역학 |
-
-**치료 시나리오 (7개):**
-
-| # | 시나리오 | 근거 임상시험 |
-|---|---------|--------------|
-| 1 | 무치료 (자연경과) | — |
-| 2 | FOLFOX6 | MOSAIC (André 2004) |
-| 3 | FOLFIRI | GERCOR (Tournigand 2004) |
-| 4 | FOLFOX + Bevacizumab | NO16966 (Saltz 2008) |
-| 5 | FOLFIRI + Cetuximab (RAS-WT) | CRYSTAL (Van Cutsem 2009) |
-| 6 | FOLFIRI + Bevacizumab | TRIBE (Falcone 2013) |
-| 7 | Pembrolizumab (MSI-H) | KEYNOTE-177 (André 2020) |
-
-### Shiny 앱 구조 (6 탭)
-
-| 탭 | 내용 |
-|----|------|
-| 환자 프로파일 | 나이·BSA·RAS/BRAF/MSI 상태·CMS 아형·치료 선택 |
-| PK 프로파일 | 5-FU/옥살리플라틴/이리노테칸/베바시주맙/세툭시맙/펨브롤리주맙 농도-시간 |
-| PD 주요지표 | 종양 직경 RECIST 변화, 민감/내성 세포, CD8 T세포 활성도 |
-| 임상 엔드포인트 | 최우수 반응, PFS 추정, RECIST 분류 |
-| 시나리오 비교 | 다중 요법 동시 비교 그래프 및 요약 표 |
-| 바이오마커 | CEA, ctDNA, 유리 VEGF, EGFR/PD-1 점유율 |
-
----
-
-## 약물 요약
-
-| 약물 | 기전 | 적응증 |
-|------|------|--------|
-| 5-FU/LV | TS 억제 → dTTP 고갈 | 모든 CRC 1차 |
-| 옥살리플라틴 | 백금-DNA 부가물 | FOLFOX 백본 |
-| 이리노테칸 | Top1 독 (SN-38) | FOLFIRI 백본 |
-| 베바시주맙 | 항-VEGF-A (TMDD) | 전이성 CRC 1차 |
-| 세툭시맙 | 항-EGFR (RAS-WT) | CRYSTAL/OPUS |
-| 펨브롤리주맙 | 항-PD-1 | MSI-H/dMMR CRC 1차 |
-| 레고라페닙 | 다중-키나제 TKI | 3차 이상 |
-
----
-
-## 참고 파일
-
-| 파일 | 설명 |
-|------|------|
-| [`crc_qsp_model.dot`](crc_qsp_model.dot) | Graphviz 기계론적 지도 원본 |
-| [`crc_qsp_model.svg`](crc_qsp_model.svg) | 벡터 그래픽 (확대 가능) |
-| [`crc_qsp_model.png`](crc_qsp_model.png) | 150 dpi 래스터 이미지 |
-| [`crc_mrgsolve_model.R`](crc_mrgsolve_model.R) | mrgsolve ODE 모델 (20구획, 7시나리오) |
-| [`crc_shiny_app.R`](crc_shiny_app.R) | Shiny 대화형 대시보드 (6탭) |
-| [`crc_references.md`](crc_references.md) | 참고문헌 40개 (섹션별 분류) |
+*Research and education only. Not for clinical decision-making.*
