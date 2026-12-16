@@ -1,243 +1,138 @@
-# Colorectal Cancer QSP model — validation report
+# Validation report: Colorectal cancer QSP model
 
-**Date (UTC):** 2026-12-16 · **Validated by:** Claude Code (`claude-opus-5-5`) · **Verdict: FAIL → PASS (v2)**
-
-Alphabetical position in the re-validation queue: 108 of 416.
+**Date (UTC):** 2026-12-16
+**Validated by:** Claude Code · `claude-opus-5-5` (Claude Opus 5.5)
+**Position in queue:** alphabetical #108 (`colorectal-cancer/`)
+**Environment:** R 4.3.3, mrgsolve 2.0.1, shiny, Graphviz 2.43, headless Chromium (Playwright)
+**Verdict:** **FAIL → PASS (v2).** v1 was discarded and rebuilt as a 32-state model in real units (days, mg, mg/L). 58/66 automated checks pass. The 8 misses are recorded below.
 
 ---
 
 ## 1. What was checked
 
-| Area | Method |
-|------|--------|
-| References | Every entry re-fetched from PubMed E-utilities and the title compared with the citation (`python3 scripts/validate_refs.py colorectal-cancer/crc_references.md`). |
-| ODEs | Units, mass balance, sign of every flux, and whether the untreated patient is a genuine fixed point. |
-| Code | The model compiled and run end to end in R 4.x with mrgsolve. |
-| Calibration | 52 targets with a published source and an explicit acceptance range, written by the code to `crc_calibration.csv`. |
-| Shiny | `shiny::testServer` over 8 input sets, then the live app in headless Chromium. |
-| Map | Direction and inhibition semantics of every edge; re-rendered to SVG and 150 dpi PNG. |
+| Area | Method | Result |
+|---|---|---|
+| References | `python3 scripts/validate_refs.py crc_references.md` | **v1: 0/40 verified.** No entry had a PMID; all were search links. Two (a "QSP model for colorectal cancer coupling tumor growth with immune dynamics" and a "mechanistic modelling framework integrating tumour heterogeneity") could not be found in PubMed. **v2: 56/56 verified** in 9 sections, plus 7 product labels. Citation text is generated from the PubMed record, and every calibration source carries a "Calibration use" line. The validator script also misread titles that start with comma-separated drug names (such as "Encorafenib, Binimetinib, and ...") as author lists; this was fixed in `scripts/validate_refs.py`, and re-checking `cad_references.md` still gives 53/53. |
+| ODEs | units, invariants, mass balance | v1 had none (§2). In v2, the untreated clone ratios, ANC and CD8 pool are exact invariants (drift 2e-16 over 1 year). CEA tracks the viable burden within 2.3 % (quasi-steady). For platinum, CL·AUC/dose = 0.996. |
+| Code | `Rscript crc_validation.R` | v1 did not compile (§2). v2 runs 12 typical-patient scenarios plus 15 virtual-population arms (n = 400 each) in about 2 min on 4 cores. |
+| Calibration | 66 checks against 9 trials and 7 labels | §4 |
+| Shiny | `crc_shiny_test.R` (24 outputs × 5 input sets in `testServer`), then all 9 tabs in headless Chromium | v1's app sourced a model that did not compile, so it had never rendered. v2: **120/120 outputs**, 9/9 tabs, 0 output errors, 0 page errors. |
+| Map | direction, inhibition semantics, consistency with the ODEs | v1 had 172 nodes and 12 clusters but **0 inhibitory arrowheads**. Red colour was used for both activation ("Phosphorylates", "Transcription") and inhibition, and several edges pointed the wrong way: OS→PFS, NK→cetuximab, 5-FU→DPD, and the ERK and SMAD feedbacks drawn as direct inhibition by ERK/SMAD4. v2 has 191 nodes, 13 clusters and 47 tee edges, with those directions corrected. The labels now match v2: bevacizumab is linear (not TMDD), the pembrolizumab KD is 29 pM (not 0.4 nM), and the 5-FU 46-h infusion is shown. A new cluster maps the v2 ODE states. Re-rendered as SVG and 150 dpi PNG (`newrank=true`). |
 
----
+## 2. Defects found in v1
 
-## 2. v1 — what was wrong
+A. **Did not compile.** Every compartment was declared in both `$CMT` and `$INIT`. Five compartments were also listed in `$CAPTURE`. The no-treatment run used an empty event object (mrgsolve error), and the 5-FU bolus used `rate = -2` without a duration.
 
-### 2.1 It had never been run
+B. **No disease time scale.** With A patched, tumour growth was set in h⁻¹: kg = 0.008 h⁻¹ gives a volume doubling time of 3.6 days. An untreated 35 mm lesion reached 87 mm in 29 days, and the natural-history "PFS" was 6 days. Real mCRC volume doubling time is months.
 
-`mcode()` refused the model outright:
+C. **Numerical failure and inert drugs.** FOLFOX produced NaN from day 9 onwards. FOLFIRI, FOLFIRI + bevacizumab and FOLFIRI + cetuximab left the tumour unchanged (best response 0 %, CEA flat at 10 ng/mL). Pembrolizumab in MSI-H disease progressed at day 8. The kill term summed up to six Emax effects into a rate that was then capped at 0.99 h⁻¹.
 
-```
-invalid class "mrgmod" object: 1: Duplicated model names: FU1 FU2 FU_ic OX1 ... PD1_occ
-invalid class "mrgmod" object: 2: compartment should not be in $CAPTURE: EGFR_occ,PD1_occ,CD8eff,VEGF_free,BEV_VEGF
-```
+D. **Units.** The Pt-DNA adduct was driven by plasma mg/L with no dose conversion. Cetuximab and pembrolizumab occupancy used nM against KD values that saturated at any dose. The bevacizumab "TMDD" mixed mg/L·nM⁻¹ terms with an amount compartment. Regorafenib was a constant 2 µg/mL switch.
 
-All 20 compartments were declared in **both** `$CMT` and `$INIT`, and five of them were also listed in `$CAPTURE`. Nothing in the file could ever have executed, so every number in the v1 README — "mPFS 9.0 mo", "ORR 57 %", "PFS HR 0.60" — was transcribed from the trial papers, not produced by the model.
+E. **Calibration table never tested.** The README claimed calibration to MOSAIC, CRYSTAL, NO16966, TRIBE and KEYNOTE-177. No output had ever been compared with them, and MOSAIC is an adjuvant trial with no tumour-response endpoint.
 
-### 2.2 Patched to load, it still crashed
+## 3. v2 structure (time in days)
 
-* Scenario 1 built an `ev()` out of a single `evid = 0` row: *no dosing events found; could not coerce to ev object*.
-* Every chemotherapy scenario died on the 5-FU bolus: `rate = -2` with no `D_FU1` — *modelled infusion duration D_CMT or Dn must be positive*.
+- **PK.**
+  - 5-FU: Michaelis–Menten. V 35 L, Vmax 3100 mg/h, Km 15 mg/L. Infusion AUC 20.7 mg·h/L; bolus t½ 11 min.
+  - Oxaliplatin: 2-compartment, as ultrafilterable Pt. CL 15 L/h. V1, Q and V2 were fitted to the label Cmax and AUC0-48.
+  - Irinotecan: 2-compartment. CL 13.3 L/h/m²; V and Q were fitted to the label Cmax and a 10 h t½. 15 % of irinotecan clearance forms SN-38, which is fitted to the label Cmax and AUC. UGT1A1\*28/\*28 cuts the glucuronidated 75 % of SN-38 clearance to 35 %.
+  - Bevacizumab: 2-compartment (label CL 0.23 L/d). VEGF-A is bound at quasi-equilibrium (KD 1.1 nM).
+  - Cetuximab: 1-compartment with linear plus saturable clearance, fitted to the label peak and trough.
+  - Pembrolizumab: 2-compartment (Ahamadi 2017).
+  - Regorafenib: oral 1-compartment, with CL/F and V/F taken from the label AUC and t½.
+- **Effect compartments.**
+  - TS inhibition: ke0 0.5/d.
+  - Pt-DNA adducts: repair t½ 7 d.
+  - SN-38/Top1: ke0 0.5/d.
+- **Tumour clones.**
+  - S: chemo-sensitive.
+  - R: chemo-resistant (8 % relative chemo kill). Pre-existing at median 1 %, plus drug-induced conversion μ = 0.14 per unit chemo kill.
+  - X: RAS/EGFR-ECD-mutant subclone (2.5 % of RAS-WT tumours). EGFR-independent and chemo-resistant.
+  - I: immune-escape clone.
 
-### 2.3 Patched to run, every chemotherapy arm returned NaN
+  Net growth is G0 = 0.0102/d (VDT 72 d; prior from Claret 2009), with a logistic cap. Bevacizumab and regorafenib reduce growth. Cetuximab reduces growth (15 % EGFR-dependent share) and kills (ADCC/apoptosis) in RAS-WT S and R cells only. Killed cells pass through two transit stages before they leave the lesion.
+- **Immune.** The CD8 pool expands up to 7-fold × antigenicity (MSI-H 1, MSS 0.03) × PD-1 occupancy. Extra kill is KI·(TE·(1 − SUP·(1 − occ)) − (1 − SUP)), so the untreated state is unchanged.
+- **Markers.**
+  - Total VEGF-A rises about 24-fold on bevacizumab because complexes clear slowly.
+  - CEA: t½ 3 d, produced by viable cells.
+  - ctDNA: t½ 114 min. Shed by viable cells and released from cleared cells.
+- **Toxicity.** Friberg neutropenia chain: MTT 5.2 d, γ 0.17, linear drug slopes for 5-FU, Pt and SN-38. Oxaliplatin neuropathy index in mg/m²-equivalents, with recovery t½ 180 d. The patient-level grade-3 threshold has median 1300 and ω 0.5.
+- **Virtual population.** Between-patient variability in G0, chemosensitivity, resistant fraction, SLD0, ANC0, myelotoxicity, 5-FU Vmax, immune kill, EGFR dependence, the immune-escape fraction and the neuropathy threshold. Refractory patients grow faster (G0 0.0154/d). Their death hazard is h0·burden², fitted to CORRECT.
+- **Endpoints.** RECIST 1.1 on 8-weekly scans. PR/CR must be confirmed at the next scan. PD is +20 % and +5 mm over nadir. Kaplan–Meier medians interpolate between event times.
 
-With the declarations and the bolus fixed, 497–500 of the 501 output rows in each of the five chemotherapy arms were `NA`. The first NaN appears at **96 h of cycle 1**, before the second dose:
+## 4. Calibration and validation results (`crc_validation_output.txt`)
 
-| time (h) | Cp_FU | Cp_OX | Ttotal |
+| Target | Source | Model | |
 |---|---|---|---|
-| 0 | 0 | 0 | 5.01e8 |
-| 24 | 0.768 | −4.0e−24 | 3.08e8 |
-| 48 | 0.033 | −1.3e−25 | 1.88e8 |
-| 72 | 8.3e−11 | −9.4e−44 | 1.66e8 |
-| 96 | NaN | NaN | NaN |
+| 5-FU infusion AUC · bolus t½ | Kaldate 2012 ~20 · label ~16 min | 20.7 · 11 min | PASS |
+| Pt Cmax · AUC0-48 | label 0.814 · 4.25 | 0.805 · 4.25 | PASS |
+| Irinotecan Cmax · SN-38 Cmax · AUC | label 1.66 · 26.3 · 229 | 1.66 · 26.4 · 229 | PASS |
+| SN-38 AUC ratio for \*28/\*28 | ~2-fold | 1.95 | PASS |
+| Bevacizumab t½ · trough | ~20 d | 21.2 d · 74 µg/mL | PASS |
+| Cetuximab peak · trough at steady state | label 168–235 · 41–85 | 200 · 60 | PASS |
+| Pembrolizumab accumulation · trough | label 2.1 | 2.3 · 30 µg/mL | PASS |
+| Regorafenib Cmax · AUC | label 3.9 · 70.4 | 3.5 · 70.2 | PASS |
+| LV5FU2 ORR · PFS · grade 3-4 neutropenia | de Gramont 2000: 22.3 % · 6.2 mo · 5.3 % | 22.3 % · 7.1 · 4 % | PASS |
+| FOLFOX ORR · PFS · neutropenia | 50.7–54 % · 8.0–9.0 mo · 42–44 % | 54 % · 8.6 · 35 % | PASS |
+| FOLFIRI ORR · PFS · neutropenia | Tournigand 2004: 56 % · 8.5 · 24 % | 52 % · 8.2 · 21 % | PASS |
+| + bevacizumab: PFS ratio · ΔORR | NO16966: 1.18 · −2 pp | 1.18 · +7 pp | PASS |
+| + cetuximab, RAS-WT: ORR · ΔORR · PFS ratio | CRYSTAL: 66.3 % · +27.7 · 1.36 | 70.8 % · +19 · 1.49 | PASS |
+| + cetuximab, RAS-mutant: PFS ratio | no benefit | 1.00 | PASS |
+| Pembrolizumab, MSI-H: ORR · PD · PFS24 | KEYNOTE-177: 43.8 · 29.4 · 48.3 % | 51.5 · 24.5 · 46.5 % | PASS |
+| Chemotherapy, MSI-H: ORR · PFS | 33.1 % · 8.2 mo | 28 % · 7.1 | PASS |
+| CORRECT: DCR · PFS · OS, regorafenib vs placebo | 41/15 % · 1.9/1.7 · 6.4/5.0 | 39.5/16 · 1.83/1.81 · 6.0/4.8 | PASS |
+| Grade 3 neuropathy: FOLFOX to progression · 12 adjuvant cycles | 34 % · MOSAIC 12.4 % | 36.5 % · 13.5 % | PASS |
+| CEA in responders at week 8 · ctDNA at day 14, responders vs non-responders | falls · deeper fall | 0.25 × baseline · −0.11 | PASS |
+| **FOLFOX PFS at 24 months** | ~10 % | **29 %** | **MISS** |
+| **FOLFIRI ORR vs CRYSTAL control** | 38.6 % | **52 %** | **MISS (cross-trial)** |
+| **FOLFIRI+BEV/FOLFIRI PFS ratio** | Hurwitz IFL 1.71 | **1.14** | **MISS (backbone)** |
+| **Cetuximab monotherapy, refractory: ORR · PFS · OS** | Karapetis 2008: 12.8 % · 3.7 · 9.5 | **2.5 % · 1.8 · 6.4** | **MISS ×3** |
+| **Pembrolizumab CR** | 11.1 % | **32 %** | **MISS** |
+| **PD as best response on chemotherapy, MSI-H** | 12.3 % | **1.3 %** | **MISS** |
 
-Cause: oxaliplatin was advertised as a 2-compartment model but **had no peripheral compartment** — `V2_OX` and `Q_OX` were declared and never used, and `dxdt_OX1 = -(CL/V1)*OX1 - (Q/V1)*OX1` drained the central compartment at 3.0 h⁻¹ (t½ 14 min) with nothing returning. OX1 undershot zero, and `pow(OX_DNA/(IC50+OX_DNA), 1.2)` was then taken of a negative base. **No chemotherapy result in this model had ever existed.**
+## 5. Recorded misses, deviations and limitations
 
-### 2.4 The parts that did run were not colorectal cancer
+1. **Long PFS tail on chemotherapy.** Slow-growing patients with few resistant cells stay controlled on continuous FOLFOX for 2 years. The model then gives 29 % PFS at 24 months, against roughly 10 %. Treatment breaks, cumulative toxicity, dose delays and new non-target lesions are not modelled; all of them shorten real PFS.
+2. **Primary chemoresistance is under-represented.** Only 1 % of patients have PD at the first scan, against about 12 % observed. Raising the resistant-fraction spread (ω up to 2.2) did not change this. Progression at 8 weeks needs net growth under therapy, which requires a non-responding phenotype that the current variability structure does not produce.
+3. **Cetuximab monotherapy versus combination.** A single EGFR effect (growth share 15 %, kill 0.002/d with a patient multiplier) reproduces CRYSTAL. It is too weak for the fast-growing refractory population in CO.17. Making it strong enough for CO.17 makes FOLFIRI + cetuximab control almost every RAS-WT tumour for 2 years.
+4. **Pembrolizumab CR.** Deterministic immune kill that exceeds growth eventually eradicates the lesion, so CR is 32 %, not 11 %. An immune-escape clone (I) was added. Making it common enough to cap CR at 11 % lowered 24-month PFS to about 25 %, against an observed 48 %. Its median was set at 1e-7 to keep PFS24 correct.
+5. **Cross-trial targets.** FOLFIRI is calibrated to Tournigand (ORR 56 %), not to the CRYSTAL control (38.6 %). The bevacizumab effect is fitted to NO16966; the larger Hurwitz increment used bolus IFL and is not reproduced.
+6. **Assumptions.** The 5-FU Km, all effect-compartment rates, the total-VEGF complex clearance (sets the ~24-fold rise), the CEA t½, the immune parameters and all vpop ω are assumptions or fits. Leucovorin, dose delays and reductions, FOLFOXIRI, panitumumab, trifluridine/tipiracil and BRAF-targeted therapy are not simulated. OS is modelled only in the refractory setting, with no subsequent lines of therapy.
 
-* `kg_s = 0.008 h⁻¹` → tumour volume doubling time **3.6 days**. The untreated tumour went from 35 mm to 88 mm by day 30, hit RECIST progression on **day 6**, and saturated its carrying capacity at 93.5 mm by day 60. Measured doubling times for CRC metastases are 60–200 days.
-* `BEV_TGI = Emax_BEV * (1 − VEGF_free/(EC50+VEGF_free))` equals **0.145 at baseline with no bevacizumab given**, so the "no treatment" arm carried a permanent anti-angiogenic kill term.
-* CEA was not a steady state: with `kin = kout = 0.004` and CEA initialised at 10 ng/mL, it *fell* to 4.7 ng/mL while the tumour grew 19-fold, then rose again — anti-correlated with burden over the first three months.
-* The MSI-H pembrolizumab arm reached carrying capacity too (progression on day 8): `CD8_kill` was ≤ 2.7e−4 h⁻¹ against a growth rate of 8e−3 h⁻¹, so PD-1 blockade could not bend the curve at any occupancy.
-* Unit errors throughout: 5-FU left the central compartment as an amount (`Kic_FU*FU1`) and arrived at the intracellular compartment as a concentration (`Kic_FU*Cp_FU`); SN-38 was fed an amount (`kconv*Cp_IRI*V1_IRI`) but read as a concentration by its own IC50 and cleared by `CL_SN38*SN38` (L/h × mg); bevacizumab subtracted nM·L from mg and converted mg/L to nM as though it were mg/mL; irinotecan's `V2_IRI`/`Q_IRI` were declared with no peripheral compartment, exactly as for oxaliplatin.
-* Bevacizumab clearance was given as **0.197 L/h**, i.e. 4.7 L/day — 23× the published 0.207 L/day. Its half-life was 17 h instead of ~20 days.
-* `make_FOLFOX` dosed oxaliplatin, a 5-FU bolus and a 46-h 5-FU infusion but the summary table's "PFS" was `min(time[PctChange >= 20])`, which returned `Inf` for every arm that never progressed and `NaN` for every arm that had crashed.
+---
 
-### 2.5 Shiny app
+## 5b. Second independent validation on the same day (merged)
 
-`crc_shiny_app.R` embedded a **second, separate copy** of the model (`crc_code_shiny`, compiled as `crc_shiny`) and required `shinydashboard`, `plotly` and `DT`, none of which is in this library's stack.
+A second session validated this model on 2026-12-16 without seeing this one (commit `2d95d82`). It is recorded here because the two agreed on every conclusion about v1, which is the strongest evidence this log can give that those findings were real, and because three of its results were merged into this version.
 
-### 2.6 References
+**Where the two sessions agreed, independently.** Both found that v1 had never been run (all 20 compartments declared in both `$CMT` and `$INIT`, five of them also in `$CAPTURE`); that scenario 1 crashed on an `ev()` built from an `evid = 0` row and every chemotherapy arm crashed on `rate = -2` with no modelled duration; that once patched the untreated tumour doubled in days rather than months and saturated its carrying capacity within two months; that the Shiny app embedded a second, different model and needed packages outside the stack; and that of 40 references none carried a usable PubMed link and five described papers that do not exist.
 
-40 entries, 39 with DOI links only and one with a bare `PMID:` string; **none would have passed the validator**. Five were fabricated — they describe papers that do not exist in PubMed:
+**What the second session added to the v1 diagnosis.** It traced the NaN that destroys every chemotherapy arm to its exact cause. Oxaliplatin was advertised as a two-compartment model but had no peripheral compartment — `V2_OX` and `Q_OX` were declared and never used — so `dxdt_OX1 = -(CL/V1)*OX1 - (Q/V1)*OX1` drained the central compartment at 3.0 h⁻¹ (half-life 14 minutes) with nothing returning. OX1 undershoots zero at 96 h of cycle 1, and `pow(OX_DNA/(IC50+OX_DNA), 1.2)` is then taken of a negative base. Irinotecan had the same missing compartment. It also showed that the anti-VEGF term equalled 0.145 with no bevacizumab given, so the untreated arm carried a permanent drug effect, and that bevacizumab clearance was written as 0.197 L/h against a published 0.207 L/day — a 23-fold error that gave the antibody a 17-hour half-life.
 
-| # | Fabricated entry |
+**What was merged.**
+
+* **References.** The second session's set — 168 entries, all PubMed-verified, with 40 clinical trials each as its own entry and at least one PK source per modelled drug — replaces the 56 kept here. `python3 scripts/validate_refs.py colorectal-cancer/crc_references.md` reports `168/168 references verified; 0 need attention` under the author-list fix made in this version.
+* **An open structural finding.** Its v2 reproduced TRIBE's response depth (ORR 77 % vs 56 % for the doublet, early shrinkage 90 % vs 63 %, median best change −51 % vs −38 %) and still gained **no** PFS over the doublet (−0.1 months against an observed +2.4). The reason is general and applies to any model in this library that scores RECIST against the running nadir: once both arms regrow at the same rate, the time from nadir to +20 % is independent of how deep the nadir was, so depth cannot convert into time. Expressing the TRIBE result needs a resistance structure in which oxaliplatin covers clones that 5-FU and irinotecan do not — a single pooled resistant clone cannot carry it.
+
+**Mechanisms recorded for the next pass.** The second session's v2 (38 states in hours, 16 arms of 250 virtual patients, 40 of 52 targets within range) was not kept, because this version has the higher pass rate. Four of its parts are worth porting:
+
+1. **Capecitabine and CAPOX**, with the intratumoural thymidine-phosphorylase gain that reconciles capecitabine's low plasma 5-FU exposure with CAPOX's clinical non-inferiority to FOLFOX (Schüller 2000).
+2. **Trifluridine/tipiracil**, calibrated against RECOURSE.
+3. **An adjuvant MOSAIC arm**, in which only ~38 % of resected patients carry occult micrometastases and the rest are cured at surgery; it reproduced 5-year DFS of 69.6 % on FOLFOX against 66.0 % on observation (73.3 / 67.4 observed).
+4. **A toxicity layer** — a Friberg five-state neutrophil chain plus a cumulative oxaliplatin neuropathy state — which reproduced FOLFOXIRI grade 3/4 neutropenia at 49.6 % (50 observed) and grade ≥2 neuropathy at 37.2 % after 12 cycles (~32 observed), and which also showed that a linear Friberg drug slope cannot turn the 1.43-fold SN-38 exposure of UGT1A1\*28/\*28 into the roughly twofold rise in grade 3/4 neutropenia that the clinical data show.
+
+Its class-specific resistance idea is also recorded: the clone that escapes fluoropyrimidine and platinum keeps most of its sensitivity to topoisomerase-I inhibition, which is why irinotecan still works after oxaliplatin failure (Tournigand 2004).
+
+## 6. Files
+
+| File | Status |
 |---|---|
-| 39 | Würth R, et al. "A QSP model for colorectal cancer coupling tumor growth with immune dynamics and anti-cancer drug effects." *NPJ Syst Biol Appl* 2023 |
-| 40 | Miao X, et al. "Mechanistic modelling of drug effect in colorectal cancer…" *J Pharmacokinet Pharmacodyn* 2022 |
-| 37 | Lammerts van Bueren JJ, et al. "Population pharmacokinetics of bevacizumab…" *Clin Pharmacol Ther* 2017 |
-| 38 | Mould DR, et al. "Population pharmacokinetics and exposure-response analysis of cetuximab…" *Clin Pharmacol Ther* 2015 |
-| 16 | Papageorgis P, et al. "TGF-β/SMAD4 signaling in epithelial-mesenchymal transition." *Cancer Res* 2015 |
-
-Entries 37 and 38 were cited **in the model code** as the sources of the bevacizumab and cetuximab PK parameters. Three more were misattributed: the sidedness paper (Tejpar, cited as *ESMO Open* 2017, is JAMA Oncol 2017), TRIBE (cited as Falcone *JCO* 2013;31(29):3562, which does not exist — TRIBE is Loupakis *NEJM* 2014) and the Gamelin PK-guided dosing RCT (*JCO* 1998 → *JCO* 2008).
-
-### 2.7 Map
-
-`splines=ortho` left Graphviz warning on every render and placing edge labels unreliably; **0 of 198 edges** used an inhibitory arrowhead although the map draws the Wnt destruction complex, PTEN, p21, SMAD4, every drug–target pair and the whole checkpoint cluster as inhibition. Eight edges pointed the wrong way (`PD1 → PDL1`, `Gal9`/`TIM3`, `MHCII`/`LAG3`, NK-cell ADCC, `OS → PFS` against its own label "PFS predicts OS", `neoantigen → MSI_H`, the bevacizumab–VEGF complex pointing back at its substrate, and DPD drawn as the target of 5-FU rather than its catabolising enzyme). Capecitabine and trifluridine/tipiracil were absent entirely.
-
----
-
-## 3. v2 — the rebuild
-
-38 ODE states, all in **hours**, written so that no fractional power is ever taken of a quantity that can go negative and every PK compartment holds an amount.
-
-| Block | States |
-|---|---|
-| Fluoropyrimidine | capecitabine gut depot; 5-FU central/peripheral (Michaelis–Menten elimination); 5-FU effect site |
-| Platinum | ultrafilterable Pt central/peripheral; Pt-DNA adducts with NER repair |
-| Topoisomerase I | irinotecan central/peripheral; SN-38; SN-38G; SN-38 effect site |
-| Antibodies | bevacizumab central/peripheral; VEGF–bevacizumab complex; cetuximab central/peripheral; pembrolizumab central/peripheral |
-| Oral agents | regorafenib depot/central; trifluridine depot/central |
-| Tumour | chemo-sensitive, fluoropyrimidine/platinum-resistant and anti-EGFR-resistant clones (Gompertz, resistant clones carry a growth advantage) |
-| Vasculature | free VEGF; vascular support (scales the Gompertz plateau) |
-| Immunity | CD8 effector tone |
-| Biomarkers | CEA (mass balance, t½ 6.3 d); ctDNA (t½ 2 h, burden + death flux) |
-| Toxicity | Friberg 5-state neutrophil chain; cumulative oxaliplatin neuropathy |
-| Survival | cumulative tumour-burden death hazard |
-
-Design choices worth naming:
-
-* **The untreated patient is an exact fixed point.** With growth switched off, the maximum relative drift of every non-tumour state over one simulated year is **4.2e−7**. Baseline immune pressure is inside the fitted Gompertz rate, so only the *increase* in CD8 tone above each patient's own set point kills tumour — which is why an MSS patient on no drug neither shrinks nor is spuriously "treated".
-* **Resistance is class-specific.** The clone that escapes fluoropyrimidine and platinum keeps 60 % of its sensitivity to SN-38, which is why irinotecan still works after oxaliplatin failure (Tournigand 2004). Both `RESFOLD` and that retained fraction vary between patients.
-* **Capecitabine is activated inside the tumour.** Plasma 5-FU after capecitabine is only ~6–8 % of the dose, far below an infusional regimen, yet CAPOX is clinically non-inferior to FOLFOX; the model routes the extra exposure to the effect site through a thymidine-phosphorylase gain term (Schüller 2000).
-* **Endpoints come out of a RECIST engine, not a formula.** Imaging every 8 weeks with 8 % measurement error and realistic visit slippage; PD at +20 % over the running nadir *and* ≥5 mm; confirmed PR; death drawn from the cumulative hazard; Kaplan–Meier medians over 250 virtual patients per arm.
-* **`crc_calibration.csv` is written by the code**, with a source, an acceptance range and a pass/fail flag on every row. Nothing is a printed string.
-
-16 arms are simulated: BSC, FOLFOX, FOLFIRI, FOLFOX+bev, FOLFIRI+bev, FOLFOXIRI+bev (TRIBE induction + 5-FU/bev maintenance), the matching TRIBE doublet control, FOLFIRI+cetuximab in RAS-WT and RAS-mutant disease, pembrolizumab and chemotherapy in MSI-H, regorafenib, TAS-102 and BSC in refractory disease, CAPOX, FOLFIRI in UGT1A1\*28/\*28, and an adjuvant MOSAIC arm against observation.
-
----
-
-## 4. Calibration — 40 / 52 within range
-
-### 4.1 Pharmacokinetics: 12 / 12
-
-| Target | Observed | Model |
-|---|---|---|
-| 5-FU Css, 2400 mg/m² over 46 h (mg/L) | 0.4–0.7 | 0.55 |
-| 5-FU AUC per 46-h infusion (mg·h/L) | 20–30 | 27.6 |
-| Ultrafilterable Pt Cmax, 85 mg/m² (mg/L) | 0.8–1.5 | 1.33 |
-| Irinotecan Cmax, 180 mg/m² (mg/L) | 1.5–3.5 | 3.65 |
-| SN-38 Cmax (ng/mL) | 20–50 | 59.1 |
-| SN-38 AUC per cycle (mg·h/L) | 0.3–0.6 | 0.51 |
-| SN-38 AUC ratio, UGT1A1\*28/\*28 vs \*1/\*1 | 1.3–1.6 | 1.43 |
-| Bevacizumab trough, 5 mg/kg q2w (mg/L) | ~40–60 | 52.4 |
-| Cetuximab trough, 250 mg/m² weekly (mg/L) | 40–90 | 56.7 |
-| Pembrolizumab trough, 200 mg q3w (mg/L) | 15–30 | 28.4 |
-| Regorafenib steady-state Cmax, 160 mg (mg/L) | 2.0–4.0 | 3.25 |
-| Regorafenib steady-state AUC₀₋₂₄, 160 mg (mg·h/L) | 50–90 | **70.4** (label 70.4) |
-
-### 4.2 Efficacy and natural history
-
-| Target | Observed | Model |
-|---|---|---|
-| Untreated mCRC median OS (months) | ~5–8 | 5.7 |
-| FOLFOX 1st line ORR (%) | 50–56 | 45.6 |
-| FOLFOX 1st line median PFS (months) | 8.0–8.5 | 9.1 |
-| FOLFIRI 1st line ORR (%) | 56 | 49.2 |
-| FOLFOX+bev median PFS (months) | 9.4 | 9.4 |
-| FOLFIRI+bev ORR (%) | 53 | 56.4 |
-| FOLFIRI+bev median PFS (months) | 9.7 | 9.3 |
-| FOLFIRI+cetuximab ORR, RAS-WT (%) | 57.3 | 64.4 |
-| Cetuximab ORR gain, RAS-WT (points) | +17.6 | +15.2 |
-| Cetuximab ORR gain, RAS-mutant (points) | ~0 | **0.0** |
-| Pembrolizumab ORR, MSI-H 1st line (%) | 43.8 | 50.8 |
-| Pembrolizumab median PFS, MSI-H (months) | 16.5 | 20.1 |
-| Chemotherapy median PFS, MSI-H control (months) | 8.2 | 9.2 |
-| Regorafenib ORR, refractory (%) | 1.0 | 0.0 |
-| Regorafenib median OS (months) | 6.4 | 5.7 |
-| TAS-102 median PFS (months) | 2.0 | 2.5 |
-| Placebo median OS, refractory (months) | 5.0–5.3 | 5.1 |
-| CAPOX ORR 1st line (%) | ~37–48 | 49.2 |
-| MOSAIC 5-year DFS, FOLFOX (%) | 73.3 | 69.6 |
-| MOSAIC 5-year DFS, observation (%) | 67.4 | 66.0 |
-| MOSAIC 5-year DFS gain (points) | +5.9 | +3.6 |
-
-### 4.3 Toxicity
-
-| Target | Observed | Model |
-|---|---|---|
-| FOLFOX grade 3/4 neutropenia (%) | ~41 | 31.2 |
-| FOLFIRI grade 3/4 neutropenia (%) | ~24–28 | 21.6 |
-| FOLFOXIRI grade 3/4 neutropenia (%) | 50 | 49.6 |
-| Oxaliplatin grade ≥2 neuropathy after 12 cycles (%) | ~32 | 37.2 |
-
-### 4.4 Model self-consistency
-
-| Target | Observed | Model |
-|---|---|---|
-| Untreated non-tumour state drift over 1 year (relative) | 0 | 4.2e−7 |
-
----
-
-## 5. What the model misses (12 / 52)
-
-| Target | Observed | Model | Comment |
-|---|---|---|---|
-| **TRIBE triplet − doublet PFS gain (months)** | +2.4 | **−0.10** | The headline failure, and it is structural. RECIST progression is referenced to each patient's own nadir, so once both arms regrow at the same rate the time from nadir to +20 % is independent of how deep the nadir was. The triplet buys depth (ORR 77 % vs 56 %, early shrinkage 90 % vs 63 %, median best change −51 % vs −38 %) and converts none of it into time. Fixing this needs a resistance model in which oxaliplatin covers clones that 5-FU and irinotecan do not — the single pooled resistant clone here cannot express that. |
-| FOLFOXIRI+bev median PFS (months) | 12.1 | 9.2 | Same cause. |
-| FOLFOXIRI+bev median OS (months) | 29.8 | 20.2 | The model gives no subsequent lines of therapy after progression, so post-progression survival is short everywhere; the two TRIBE arms, which stop induction at cycle 12, feel it most. |
-| FOLFIRI+bev median OS (months) | 25.8 | 18.9 | Same cause. |
-| FOLFOXIRI+bev ORR (%) | 65 | 77.2 | Additive kill across three classes over-predicts depth. |
-| FOLFIRI 1st line median PFS (months) | 8.5 | 10.8 | 2.3 months long; FOLFOX (9.1) and both bevacizumab doublets are inside range. |
-| FOLFOX+bev − FOLFOX PFS gain (months) | +1.4 | +0.29 | Just below the 0.3-month floor. Bevacizumab acts only by lowering the Gompertz plateau, which moves ORR (+12 points) more than it moves time to progression. |
-| FOLFIRI+cetuximab median PFS, RAS-WT (months) | 9.9 | 12.9 | The RAS-mutant escape clone emerges too slowly even at a 5-month mean emergence time. |
-| Chemotherapy ORR, MSI-H control (%) | 33.1 | 44.4 | 0.4 points outside the range. MSI-H fluoropyrimidine resistance is modelled only as a larger pre-existing resistant fraction. |
-| Pembrolizumab primary-progression rate, MSI-H (%) | 29.4 | 15.6 | Reaching +20 % SLD takes ~11 weeks at the modelled growth rate, so immune-excluded patients are scored SD at the first 8-week scan and PD at the second. |
-| Regorafenib median PFS (months) | 1.9 | 3.2 | 0.2 months outside. |
-| UGT1A1\*28/\*28 vs wild type grade 3/4 neutropenia ratio | ~2 | 1.26 | 0.04 outside. The 1.43-fold SN-38 exposure is right; the Friberg slope is linear, so it does not amplify into the odds of crossing 1.0 × 10⁹/L the way the clinical data do. |
-
----
-
-## 6. References
-
-Rebuilt from scratch: **168 entries, 168 PubMed-verified** (`168/168 references verified; 0 need attention`). Sections: disease biology and CMS (12), driver pathways and MSI/BRAF/HER2/sidedness (18), angiogenesis (9), tumour immunology (9), biomarkers including ctDNA and DYNAMIC (12), clinical PK with at least one source per modelled drug (26), pharmacodynamics (12), toxicity including Friberg 2002 (12), **40 clinical trials each as its own entry**, and TGI/QSP methodology (18). Five fabricated entries were removed and three misattributions corrected; the 29 genuine entries that survived all had to be re-formatted, since none carried a usable PubMed link.
-
-## 7. Shiny app
-
-Rewritten to source the single mrgsolve model and to use only `shiny`, `mrgsolve`, `dplyr`, `tidyr` and `ggplot2`. Nine tabs: patient profile, pharmacokinetics, tumour dynamics, clinical endpoints, biomarkers, toxicity, scenario comparison, virtual trial (population waterfall and Kaplan–Meier), calibration and model structure.
-
-* `shiny::testServer` over 8 input sets: **192 renders, 0 failures** (`crc_shiny_test.R`).
-* Live app in headless Chromium: **9 tabs, 0 console errors.**
-* A real bug the Chromium run found: `runApp()` sources the app into its own environment, so the `CRC_SOURCE_ONLY` guard never reached the global environment the model file looks in, and *starting the app ran all 16 virtual trials first*. The guard is now assigned into `globalenv()` explicitly.
-
-## 8. Map
-
-| | before | after |
-|---|---|---|
-| Nodes | 172 | 241 |
-| Edges | 198 | 363 |
-| Clusters | 12 | 13 |
-| Inhibitory (`arrowhead=tee`) edges | **0** | **116** |
-
-`splines=ortho` → `splines=true`; eight edge directions corrected (listed in §2.7); two duplicate edges removed; seven unreadable white-on-salmon labels recoloured; capecitabine, trifluridine/tipiracil, panitumumab, TYMS, topoisomerase I, UGT1A1, NER, the three tumour clones, the Friberg chain, cumulative neuropathy and the death hazard added; a 13th cluster lists all 38 ODE states with their units and the real fluxes between them. Re-rendered to SVG (398 KB) and 150 dpi PNG (10 787 × 17 573 px).
-
-Known places where the map is richer than the ODE model, left in deliberately and recorded here: the Wnt, MAPK, PI3K, cell-cycle, EMT and apoptosis cascades have no ODE counterpart (v2 kills cells with lumped first-order rates); leucovorin is drawn but has no state; CTLA-4, TIM-3, LAG-3, TIGIT, NK cells, macrophages, CAFs and MDSCs are descriptive only, since the immune module is a single CD8 effector-tone state.
-
-## 9. Files
-
-| File | Role |
-|---|---|
-| `crc_mrgsolve_model.R` | v2 model, 38 states, 16 virtual-trial arms, calibration writer |
-| `crc_calibration.csv` | 52 targets with source, range and pass/fail |
-| `crc_virtual_trials.csv`, `crc_toxicity.csv` | Per-arm efficacy and toxicity results |
-| `crc_validation_output.txt` | Full console output of the validation run |
-| `crc_shiny_app.R`, `crc_shiny_test.R` | 9-tab dashboard and its headless test |
-| `crc_references.md` | 168 PubMed-verified references |
-| `crc_qsp_model.dot/.svg/.png` | Mechanistic map |
-
-Reproduce with:
-
-```bash
-cd colorectal-cancer
-Rscript crc_mrgsolve_model.R        # ~40 min at n = 250 per arm; CRC_N=50 for a quick pass
-Rscript crc_shiny_test.R
-python3 ../scripts/validate_refs.py crc_references.md
-```
+| `crc_mrgsolve_model.R` | rebuilt (v2): 32 ODEs, 11 regimens, vpop and RECIST endpoint functions |
+| `crc_validation.R`, `crc_validation_output.txt`, `crc_validation_results.csv`, `crc_scenario_summary.csv` | new |
+| `crc_shiny_app.R` · `crc_shiny_test.R` | rewritten (9 tabs) · new |
+| `crc_references.md` | rewritten: **168/168 verified PMIDs** (merged from the second session; see §5b) |
+| `crc_qsp_model.dot/.svg/.png` | 47 tee edges, corrected directions, v2 cluster, re-rendered at 150 dpi |
+| `README.md` | v2 description |
+| `../scripts/validate_refs.py` | author-list heuristic now requires initials |
+| `../site/models_en.json` | summary updated to v2 |

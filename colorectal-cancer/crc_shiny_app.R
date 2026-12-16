@@ -1,509 +1,284 @@
-## =============================================================================
-## Colorectal Cancer QSP — Shiny dashboard (v2.0, rebuilt 2026-12-15)
-##
-## v1 embedded a *second*, different model inside the app and needed
-## shinydashboard, plotly and DT, none of which is part of this library's
-## stack.  v2 sources the single mrgsolve model in crc_mrgsolve_model.R and
-## uses only shiny, mrgsolve, dplyr, tidyr and ggplot2.
-##
-## Run with:  shiny::runApp("crc_shiny_app.R")
-## =============================================================================
-
-library(shiny)
-library(ggplot2)
-library(dplyr)
-library(tidyr)
-
-## ── load the model (never a copy of it) ──────────────────────────────────────
-## runApp() sources this file into its own environment, so the guard has to be
-## placed in the global environment, where the model file looks for it -
-## otherwise loading the app would run all 16 virtual trials first.
-assign("CRC_SOURCE_ONLY", TRUE, envir = globalenv())
-CRC_SOURCE_ONLY <- TRUE
-.crc_dir <- tryCatch({
-  f <- normalizePath(sys.frames()[[1]]$ofile, mustWork = TRUE); dirname(f)
-}, error = function(e) {
-  if (file.exists("crc_mrgsolve_model.R")) "." else
-    file.path(getwd(), "colorectal-cancer")
+# =============================================================================
+# Metastatic colorectal cancer QSP v2 — Shiny dashboard
+#   Run:  Rscript -e 'shiny::runApp("crc_shiny_app.R")'   (from this directory)
+# Tabs: 1 Patient profile · 2 PK · 3 Tumour & immune PD · 4 Clinical endpoints ·
+#       5 Scenario comparison · 6 Biomarkers · 7 Toxicity · 8 Virtual trial ·
+#       9 References
+# Requires: shiny, mrgsolve, dplyr, ggplot2
+# =============================================================================
+suppressPackageStartupMessages({
+  library(shiny); library(mrgsolve); library(dplyr); library(ggplot2)
 })
-source(file.path(.crc_dir, "crc_mrgsolve_model.R"), local = FALSE)
+if (!exists("crc_mod")) source("crc_mrgsolve_model.R")
+theme_set(theme_minimal(base_size = 13))
 
-REGIMENS <- c("Best supportive care"           = "bsc",
-              "FOLFOX6"                        = "folfox",
-              "FOLFIRI"                        = "folfiri",
-              "CAPOX"                          = "capox",
-              "FOLFOX + bevacizumab"           = "folfox_bev",
-              "FOLFIRI + bevacizumab"          = "folfiri_bev",
-              "FOLFOXIRI + bevacizumab (TRIBE)" = "folfoxiri_bev",
-              "FOLFIRI + cetuximab"            = "folfiri_ctx",
-              "Pembrolizumab"                  = "pembro",
-              "Regorafenib"                    = "rego",
-              "Trifluridine/tipiracil"         = "tas102")
+REG_CHOICES <- setNames(crc_regimens, c(
+  "None (natural history)", "5-FU/LV (sLV5FU2)", "mFOLFOX6", "FOLFIRI",
+  "mFOLFOX6 + bevacizumab", "FOLFIRI + bevacizumab", "FOLFIRI + cetuximab",
+  "Cetuximab monotherapy", "Bevacizumab monotherapy", "Pembrolizumab 200 mg q3w",
+  "Regorafenib 160 mg 3/4 wk"))
 
-build_regimen <- function(key, bsa, wt, n_cycles = 26) {
-  switch(key,
-    bsc           = reg_none(),
-    folfox        = reg_FOLFOX(n_cycles, bsa),
-    folfiri       = reg_FOLFIRI(n_cycles, bsa),
-    capox         = reg_CAPOX(max(1, round(n_cycles * 2 / 3)), bsa),
-    folfox_bev    = combine_reg(reg_FOLFOX(n_cycles, bsa), reg_BEV(n_cycles, wt)),
-    folfiri_bev   = combine_reg(reg_FOLFIRI(n_cycles, bsa), reg_BEV(n_cycles, wt)),
-    folfoxiri_bev = combine_reg(reg_FOLFOXIRI(min(12, n_cycles), bsa),
-                                reg_5FU_MAINT(13, max(0, n_cycles - 12), bsa),
-                                reg_BEV(n_cycles, wt)),
-    folfiri_ctx   = combine_reg(reg_FOLFIRI(n_cycles, bsa),
-                                reg_CTX(n_cycles * 2, bsa)),
-    pembro        = reg_PEM(max(1, round(n_cycles * 2 / 3))),
-    rego          = reg_REG(max(1, round(n_cycles / 2))),
-    tas102        = reg_FTD(max(1, round(n_cycles / 2)), bsa),
-    reg_none())
+pars_from <- function(i) list(
+  BSA = i$bsa, WT = i$wt, SLD0 = i$sld0, G0 = i$g0, FR0 = i$fr0, SENS = i$sens,
+  RAS_MUT = as.numeric(i$ras == "mut"), MSI_H = as.numeric(i$msi == "msih"),
+  UGT28 = as.numeric(i$ugt), ANC0 = i$anc0, CEA0 = i$cea0, IMM = i$imm, CTXS = i$ctxs)
+
+run_one <- function(reg, i, delta = 1) {
+  crc_sim(reg, pars_from(i), horizon = i$horizon, delta = delta, ox_cycles = i$oxc)
 }
 
-theme_crc <- function() theme_bw(base_size = 12) +
-  theme(legend.position = "bottom", panel.grid.minor = element_blank())
+ui <- navbarPage(
+  "Colorectal cancer QSP v2", id = "nav",
 
-## ─────────────────────────────────────────────────────────────────────────────
-## UI
-## ─────────────────────────────────────────────────────────────────────────────
-ui <- fluidPage(
-  titlePanel("Colorectal Cancer QSP model — v2.0 (validated 2026-12-15)"),
-  sidebarLayout(
-    sidebarPanel(
-      width = 3,
-      h4("Patient"),
-      sliderInput("bsa", "Body surface area (m²)", 1.3, 2.4, 1.78, 0.01),
-      sliderInput("wt", "Body weight (kg)", 40, 130, 74, 1),
-      sliderInput("sld0", "Baseline sum of diameters (mm)", 15, 220, 62, 1),
-      sliderInput("dt", "Tumour volume doubling time (days)", 20, 400, 95, 5),
-      sliderInput("cea0", "Baseline CEA (ng/mL)", 1, 1000, 25, 1),
-      h4("Tumour biology"),
-      radioButtons("ras", "RAS/BRAF status", c("Wild type" = 1, "Mutant" = 0),
-                   selected = 1, inline = TRUE),
-      radioButtons("msi", "MMR status", c("MSS/pMMR" = 0, "MSI-H/dMMR" = 1),
-                   selected = 0, inline = TRUE),
-      sliderInput("resfrac", "Pre-existing resistant fraction", 0, 0.4, 0.01, 0.005),
-      sliderInput("infilt", "Effector-T-cell infiltration (relative)", 0, 5, 0.55, 0.05),
-      h4("Pharmacogenetics"),
-      radioButtons("ugt", "UGT1A1 genotype",
-                   c("*1/*1 or *1/*28" = 1, "*28/*28" = 0.5), selected = 1),
-      h4("Therapy"),
-      selectInput("reg", "Regimen", REGIMENS, selected = "folfox_bev"),
-      sliderInput("ncyc", "Cycles of therapy", 1, 26, 12, 1),
-      sliderInput("horizon", "Simulation horizon (days)", 120, 1095, 540, 30),
-      h4("Virtual trial"),
-      sliderInput("npop", "Patients per arm", 20, 300, 80, 10),
-      selectInput("arms", "Arms to compare", REGIMENS, multiple = TRUE,
-                  selected = c("folfox", "folfox_bev", "folfoxiri_bev")),
-      actionButton("run_trial", "Run virtual trial", class = "btn-primary")
-    ),
-    mainPanel(
-      width = 9,
-      tabsetPanel(
-        id = "tabs",
-        tabPanel("1 · Patient profile",
-                 h4("Simulated patient"), tableOutput("profile_tbl"),
-                 h4("Dosing schedule (first 90 days)"), tableOutput("dose_tbl")),
-        tabPanel("2 · Pharmacokinetics",
-                 plotOutput("pk_chemo", height = "320px"),
-                 plotOutput("pk_bio", height = "320px"),
-                 h4("Exposure summary"), tableOutput("pk_tbl")),
-        tabPanel("3 · Tumour dynamics",
-                 plotOutput("pd_sld", height = "320px"),
-                 plotOutput("pd_clones", height = "320px"),
-                 h4("Response"), tableOutput("pd_tbl")),
-        tabPanel("4 · Clinical endpoints",
-                 plotOutput("ce_spider", height = "340px"),
-                 h4("RECIST outcome for this patient"), tableOutput("ce_tbl"),
-                 plotOutput("ce_surv", height = "300px")),
-        tabPanel("5 · Biomarkers",
-                 plotOutput("bm_cea", height = "300px"),
-                 plotOutput("bm_ctdna", height = "300px"),
-                 plotOutput("bm_target", height = "300px")),
-        tabPanel("6 · Toxicity",
-                 plotOutput("tox_anc", height = "320px"),
-                 plotOutput("tox_neuro", height = "300px"),
-                 h4("Toxicity summary"), tableOutput("tox_tbl")),
-        tabPanel("7 · Scenario comparison",
-                 plotOutput("cmp_sld", height = "360px"),
-                 h4("Single-patient comparison across regimens"),
-                 tableOutput("cmp_tbl")),
-        tabPanel("8 · Virtual trial",
-                 helpText("Press 'Run virtual trial' in the sidebar."),
-                 tableOutput("vt_tbl"),
-                 plotOutput("vt_waterfall", height = "340px"),
-                 plotOutput("vt_km", height = "320px")),
-        tabPanel("9 · Calibration & model",
-                 h4("Calibration against published trials"),
-                 tableOutput("cal_tbl"),
-                 h4("Model structure"), verbatimTextOutput("model_txt"))
-      )
-    )
-  )
+  tabPanel("1. Patient profile",
+    sidebarLayout(
+      sidebarPanel(width = 4,
+        selectInput("reg", "Regimen", REG_CHOICES, "FOLFOX"),
+        sliderInput("horizon", "Horizon (days)", 112, 1095, 730, 7),
+        sliderInput("oxc", "Oxaliplatin cycles before stop (OPTIMOX-style)", 1, 52, 52, 1),
+        radioButtons("ras", "RAS status", c("Wild type" = "wt", "Mutant" = "mut"), "wt", inline = TRUE),
+        radioButtons("msi", "MMR status", c("MSS / pMMR" = "mss", "MSI-H / dMMR" = "msih"), "mss", inline = TRUE),
+        checkboxInput("ugt", "UGT1A1*28/*28", FALSE),
+        numericInput("bsa", "BSA (m2)", 1.73, 1.2, 2.6, 0.01),
+        numericInput("wt", "Weight (kg)", 70, 35, 150),
+        sliderInput("sld0", "Baseline sum of longest diameters (mm)", 20, 250, 80, 5),
+        sliderInput("g0", "Net tumour growth rate (1/day)", 0.003, 0.025, 0.0102, 0.0002),
+        sliderInput("fr0", "Pre-existing chemo-resistant fraction", 0.001, 0.5, 0.01, 0.001),
+        sliderInput("sens", "Chemosensitivity multiplier", 0.2, 3, 1, 0.05),
+        sliderInput("ctxs", "EGFR-dependence multiplier", 0, 4, 1, 0.1),
+        sliderInput("imm", "Immune-kill multiplier", 0, 4, 1, 0.1),
+        sliderInput("anc0", "Baseline ANC (x10^9/L)", 1.5, 9, 4.5, 0.1),
+        sliderInput("cea0", "Baseline CEA (ng/mL)", 3, 500, 30, 1)
+      ),
+      mainPanel(
+        h4("Patient and tumour at baseline"), tableOutput("tbl_profile"),
+        h4("Clonal composition at baseline"), plotOutput("p_clones0", height = 240),
+        verbatimTextOutput("txt_note")
+      ))),
+
+  tabPanel("2. Pharmacokinetics",
+    fluidRow(column(12, h4("Plasma concentrations, first 6 weeks"), plotOutput("p_pk", height = 520))),
+    fluidRow(column(12, h4("Exposure summary"), tableOutput("tbl_pk")))),
+
+  tabPanel("3. Tumour & immune PD",
+    fluidRow(column(6, h4("Tumour clones (relative to baseline burden)"), plotOutput("p_clones", height = 330)),
+             column(6, h4("Effective chemotherapy exposure"), plotOutput("p_exposure", height = 330))),
+    fluidRow(column(6, h4("CD8 effectors and PD-1 occupancy"), plotOutput("p_immune", height = 300)),
+             column(6, h4("Target engagement: VEGF-A neutralised / EGFR blockade"), plotOutput("p_target", height = 300)))),
+
+  tabPanel("4. Clinical endpoints",
+    fluidRow(column(8, h4("Sum of longest diameters (RECIST, 8-weekly scans)"), plotOutput("p_sld", height = 380)),
+             column(4, h4("RECIST read-out"), tableOutput("tbl_end"), verbatimTextOutput("txt_resp")))),
+
+  tabPanel("5. Scenario comparison",
+    fluidRow(column(12, checkboxGroupInput("scen", "Regimens to compare", REG_CHOICES,
+             c("None", "5-FU/LV", "FOLFOX", "FOLFOX+BEV", "FOLFIRI+CTX"), inline = TRUE))),
+    fluidRow(column(12, plotOutput("p_scen", height = 400))),
+    fluidRow(column(12, tableOutput("tbl_scen")))),
+
+  tabPanel("6. Biomarkers",
+    fluidRow(column(4, h4("CEA (ng/mL)"), plotOutput("p_cea", height = 300)),
+             column(4, h4("ctDNA (copies/mL)"), plotOutput("p_ctdna", height = 300)),
+             column(4, h4("Total plasma VEGF-A (pg/mL)"), plotOutput("p_vegf", height = 300))),
+    fluidRow(column(12, h4("Resistant share of viable tumour"), plotOutput("p_fres", height = 260)))),
+
+  tabPanel("7. Toxicity",
+    fluidRow(column(6, h4("Absolute neutrophil count (Friberg model)"), plotOutput("p_anc", height = 330)),
+             column(6, h4("Cumulative oxaliplatin neuropathy (mg/m2-equivalent)"), plotOutput("p_neuro", height = 330))),
+    fluidRow(column(12, tableOutput("tbl_tox")))),
+
+  tabPanel("8. Virtual trial",
+    sidebarLayout(
+      sidebarPanel(width = 3,
+        selectInput("vt_reg", "Regimen", REG_CHOICES, "FOLFOX"),
+        radioButtons("vt_pop", "Population", c("First-line MSS" = "mss", "First-line MSI-H" = "msi",
+                     "Refractory (third line+)" = "ref"), "mss"),
+        radioButtons("vt_ras", "RAS", c("Wild type" = "wt", "Mutant" = "mut"), "wt", inline = TRUE),
+        sliderInput("vt_n", "Virtual patients", 20, 300, 60, 10),
+        actionButton("vt_go", "Run virtual trial")),
+      mainPanel(h4("Progression-free survival (Kaplan-Meier)"), plotOutput("p_vt", height = 360),
+                tableOutput("tbl_vt")))),
+
+  tabPanel("9. References",
+    fluidRow(column(12, uiOutput("refs"))))
 )
 
-## ─────────────────────────────────────────────────────────────────────────────
-## SERVER
-## ─────────────────────────────────────────────────────────────────────────────
 server <- function(input, output, session) {
-
-  ## testServer leaves unset inputs NULL, and a NULL in a data.frame() call
-  ## silently drops the row; every input is therefore read through getv()
-  DEFAULTS <- list(bsa = 1.78, wt = 74, sld0 = 62, dt = 95, cea0 = 25,
-                   ras = "1", msi = "0", resfrac = 0.01, infilt = 0.55,
-                   ugt = "1", reg = "folfox_bev", ncyc = 12, horizon = 540,
-                   npop = 80, arms = c("folfox", "folfox_bev", "folfoxiri_bev"))
-  getv <- function(nm) {
-    v <- input[[nm]]
-    if (is.null(v) || length(v) == 0 || (is.atomic(v) && all(is.na(v))))
-      DEFAULTS[[nm]] else v
-  }
-
-  patient <- reactive({
-    ts0 <- 4.95e8 * (getv("sld0") / 60)^3
-    data.frame(
-      ID = 1, BSA = getv("bsa"), WT = getv("wt"), SLD0 = getv("sld0"), TS0 = ts0,
-      KG = log(2) / (getv("dt") * 24) / log(1e12 / ts0),
-      RESFRAC = getv("resfrac"), EGFRESF = 0.004,
-      ANTIG = if (as.numeric(getv("msi")) == 1) 3.2 else 1.0,
-      INFILT = getv("infilt"), MSIH = as.numeric(getv("msi")),
-      RASWT = as.numeric(getv("ras")), UGTEFF = as.numeric(getv("ugt")),
-      CEA0 = getv("cea0"), CEASEC = 1, CIRC0 = 4.0, MTT = 125, KNIN = 0.011
-    )
+  sim <- reactive({ run_one(input$reg, input) })
+  sim_pk <- reactive({
+    i <- reactiveValuesToList(input); i$horizon <- 42
+    run_one(input$reg, i, delta = 0.02)
   })
 
-  dosing <- reactive(build_regimen(getv("reg"), getv("bsa"), getv("wt"), getv("ncyc")))
-
-  sim <- reactive({
-    p <- patient()
-    simulate_arm(p, function(x) build_regimen(getv("reg"), x$BSA, x$WT, getv("ncyc")),
-                 end_days = getv("horizon"), delta_h = 24, fine = FALSE)
+  output$tbl_profile <- renderTable({
+    p <- pars_from(input)
+    data.frame(Item = c("Regimen", "RAS", "MMR", "UGT1A1", "Baseline SLD (mm)", "Volume doubling time (d)",
+                        "Chemo-resistant fraction", "EGFR-independent subclone", "Baseline CEA (ng/mL)"),
+               Value = c(names(REG_CHOICES)[REG_CHOICES == input$reg], ifelse(p$RAS_MUT == 1, "mutant", "wild type"),
+                         ifelse(p$MSI_H == 1, "MSI-H", "MSS"), ifelse(p$UGT28 == 1, "*28/*28", "*1/*1"),
+                         p$SLD0, round(log(2) / p$G0), p$FR0, ifelse(p$RAS_MUT == 1, "whole tumour", "2.5 %"), p$CEA0))
+  })
+  output$p_clones0 <- renderPlot({
+    p <- pars_from(input); fx <- ifelse(p$RAS_MUT == 1, 0, 0.025)
+    d <- data.frame(clone = c("Chemo-sensitive S", "Chemo-resistant R", "Anti-EGFR-resistant X"),
+                    frac = c(1 - p$FR0 - 0.025, p$FR0 + ifelse(p$RAS_MUT == 1, 0.025, 0), fx))
+    ggplot(d[d$frac > 0, ], aes(clone, frac, fill = clone)) + geom_col(show.legend = FALSE) + scale_y_log10() +
+      labs(x = NULL, y = "Fraction of baseline burden (log)")
+  })
+  output$txt_note <- renderText({
+    paste("Time unit: days. Doses: mFOLFOX6 (oxaliplatin 85 mg/m2, 5-FU 400 bolus + 2400 mg/m2/46 h q14d),",
+          "FOLFIRI (irinotecan 180 mg/m2), bevacizumab 5 mg/kg q2w, cetuximab 400 then 250 mg/m2 weekly,",
+          "pembrolizumab 200 mg q3w (max 35), regorafenib 160 mg days 1-21 q28.",
+          "Leucovorin is not modelled separately. Dose delays and reductions are not modelled.")
   })
 
-  sim_fine <- reactive({
-    p <- patient()
-    simulate_arm(p, function(x) build_regimen(getv("reg"), x$BSA, x$WT,
-                                              min(getv("ncyc"), 3)),
-                 end_days = 42, fine = TRUE)
+  output$p_pk <- renderPlot({
+    o <- sim_pk()
+    d <- bind_rows(
+      data.frame(time = o$time, drug = "5-FU (mg/L)", c = o$C_FU),
+      data.frame(time = o$time, drug = "Ultrafilterable Pt (mg/L)", c = o$C_PT),
+      data.frame(time = o$time, drug = "SN-38 (ng/mL)", c = o$C_SN38),
+      data.frame(time = o$time, drug = "Bevacizumab (mg/L)", c = o$C_BEV),
+      data.frame(time = o$time, drug = "Cetuximab (mg/L)", c = o$C_CTX),
+      data.frame(time = o$time, drug = "Pembrolizumab (mg/L)", c = o$C_PEM),
+      data.frame(time = o$time, drug = "Regorafenib (mg/L)", c = o$C_REG))
+    d <- d %>% group_by(drug) %>% filter(max(c) > 1e-6) %>% ungroup()
+    if (!nrow(d)) d <- data.frame(time = o$time, drug = "no drug", c = 0)
+    ggplot(d, aes(time, c)) + geom_line(colour = "#2b6cb0") + facet_wrap(~drug, scales = "free_y") +
+      labs(x = "Day", y = "Concentration")
+  })
+  output$tbl_pk <- renderTable({
+    o <- sim_pk(); a <- function(x) sum(diff(o$time) * head(x, -1)) * 24
+    data.frame(Drug = c("5-FU", "Ultrafilterable Pt", "SN-38", "Bevacizumab", "Cetuximab", "Pembrolizumab", "Regorafenib"),
+      Cmax = signif(c(max(o$C_FU), max(o$C_PT), max(o$C_SN38), max(o$C_BEV), max(o$C_CTX), max(o$C_PEM), max(o$C_REG)), 3),
+      Unit = c("mg/L", "mg/L", "ng/mL", rep("mg/L", 4)),
+      AUC_0_42d = signif(c(a(o$C_FU), a(o$C_PT), a(o$C_SN38), a(o$C_BEV), a(o$C_CTX), a(o$C_PEM), a(o$C_REG)), 3),
+      AUC_unit = c("mg*h/L", "mg*h/L", "ng*h/mL", rep("mg*h/L", 4)))
   })
 
-  ## ── 1 · profile ───────────────────────────────────────────────────────────
-  output$profile_tbl <- renderTable({
-    p <- patient()
-    data.frame(
-      Quantity = c("Body surface area (m²)", "Weight (kg)",
-                   "Baseline SLD (mm)", "Baseline tumour burden (cells)",
-                   "Gompertz growth constant (1/h)", "Volume doubling time (d)",
-                   "Resistant fraction at entry", "RAS/BRAF", "MMR",
-                   "UGT1A1", "Baseline CEA (ng/mL)", "Regimen"),
-      Value = c(sprintf("%.2f", p$BSA), sprintf("%.0f", p$WT),
-                sprintf("%.0f", p$SLD0), format(signif(p$TS0, 3), big.mark = ","),
-                signif(p$KG, 3), getv("dt"), sprintf("%.1f %%", 100 * p$RESFRAC),
-                ifelse(p$RASWT == 1, "wild type", "mutant"),
-                ifelse(p$MSIH == 1, "MSI-H / dMMR", "MSS / pMMR"),
-                ifelse(p$UGTEFF == 1, "*1/*1 or *1/*28", "*28/*28"),
-                sprintf("%.0f", p$CEA0),
-                names(REGIMENS)[match(getv("reg"), REGIMENS)]),
-      check.names = FALSE)
+  output$p_clones <- renderPlot({
+    o <- sim()
+    d <- bind_rows(data.frame(t = o$time, clone = "S sensitive", v = o$S), data.frame(t = o$time, clone = "R chemo-resistant", v = o$R),
+                   data.frame(t = o$time, clone = "X anti-EGFR-resistant", v = o$X), data.frame(t = o$time, clone = "I immune-escape", v = o$I),
+                   data.frame(t = o$time, clone = "Damaged (K1+K2)", v = o$K1 + o$K2))
+    ggplot(d, aes(t, pmax(v, 1e-8), colour = clone)) + geom_line(linewidth = 0.9) + scale_y_log10() +
+      labs(x = "Day", y = "Burden (relative)", colour = NULL) + theme(legend.position = "bottom")
+  })
+  output$p_exposure <- renderPlot({
+    o <- sim(); p <- as.list(param(crc_mod))
+    d <- bind_rows(data.frame(t = o$time, d = "5-FU (TS inhibition)", k = p$KD_FU * o$FUE * input$sens),
+                   data.frame(t = o$time, d = "Oxaliplatin (Pt-DNA adducts)", k = p$KD_OX * o$ADD * input$sens),
+                   data.frame(t = o$time, d = "SN-38 (Top1 complexes)", k = p$KD_SN * o$SNE * input$sens))
+    ggplot(d, aes(t, k, colour = d)) + geom_line() + geom_hline(yintercept = input$g0, linetype = 2) +
+      labs(x = "Day", y = "Kill rate on S (1/day); dashed = net growth", colour = NULL) + theme(legend.position = "bottom")
+  })
+  output$p_immune <- renderPlot({
+    o <- sim()
+    ggplot(o, aes(time)) + geom_line(aes(y = TE, colour = "CD8 effectors (fold)")) +
+      geom_line(aes(y = PD1OCC * max(TE), colour = "PD-1 occupancy (scaled)")) +
+      labs(x = "Day", y = NULL, colour = NULL) + theme(legend.position = "bottom")
+  })
+  output$p_target <- renderPlot({
+    o <- sim()
+    ggplot(o, aes(time)) + geom_line(aes(y = 1 - FREEVEGF, colour = "VEGF-A neutralised")) +
+      geom_line(aes(y = EGFRB, colour = "Tumour EGFR blockade")) + ylim(0, 1) +
+      labs(x = "Day", y = "Fraction", colour = NULL) + theme(legend.position = "bottom")
   })
 
-  output$dose_tbl <- renderTable({
-    d <- dosing()
-    if (!nrow(d)) return(data.frame(Note = "No drug (best supportive care)"))
-    cmtname <- names(mrgsolve::init(crc_mod))
-    d %>%
-      filter(time <= 90 * 24) %>%
-      transmute(Day = round(time / 24, 2), Compartment = cmtname[cmt],
-                `Dose (mg)` = round(amt, 1),
-                `Infusion duration (h)` = ifelse(rate > 0,
-                                                 round(amt / rate, 2), 0)) %>%
-      head(40)
+  endp <- reactive({ o <- sim(); crc_endpoints(o$time, o$SLD, o$BURDEN, horizon = input$horizon) })
+  output$p_sld <- renderPlot({
+    o <- sim(); e <- endp(); s0 <- input$sld0
+    sc <- seq(56, input$horizon, 56)
+    ggplot(o, aes(time, SLD)) + geom_line(linewidth = 1, colour = "#2b6cb0") +
+      geom_point(data = data.frame(time = sc, SLD = approx(o$time, o$SLD, sc)$y), colour = "black") +
+      geom_hline(yintercept = s0 * 0.7, linetype = 2, colour = "darkgreen") +
+      geom_hline(yintercept = s0 * 1.2, linetype = 2, colour = "firebrick") +
+      { if (is.finite(e$pfs)) geom_vline(xintercept = e$pfs, colour = "firebrick") } +
+      labs(x = "Day", y = "SLD (mm)", caption = "green: -30 % (PR); red dashed: +20 % of baseline; red line: progression")
+  })
+  output$tbl_end <- renderTable({
+    e <- endp()
+    data.frame(Endpoint = c("Best overall response", "Best change in SLD (%)", "PFS (months)", "Disease control at week 8"),
+               Value = c(e$bor, round(e$best, 1), ifelse(is.finite(e$pfs), round(e$pfs / 30.44, 1), "not reached"),
+                         ifelse(e$dc8, "yes", "no")))
+  })
+  output$txt_resp <- renderText({
+    "RECIST 1.1 on target lesions only: PR/CR need confirmation at the next 8-weekly scan; PD = +20 % and +5 mm over nadir. New lesions are not modelled."
   })
 
-  ## ── 2 · PK ────────────────────────────────────────────────────────────────
-  output$pk_chemo <- renderPlot({
-    s <- sim_fine()
-    d <- s %>% select(time, CFU, COX, CIRI, CSN, CFTD) %>%
-      pivot_longer(-time, names_to = "analyte", values_to = "conc") %>%
-      filter(conc > 0)
-    if (!nrow(d)) return(ggplot() + annotate("text", 0, 0, label = "no cytotoxic drug") +
-                           theme_void())
-    ggplot(d, aes(time / 24, conc, colour = analyte)) +
-      geom_line(linewidth = 0.8) +
-      scale_y_log10() +
-      labs(x = "Day", y = "Plasma concentration (mg/L, log)",
-           title = "Cytotoxic drug pharmacokinetics — first three cycles",
-           colour = NULL) + theme_crc()
+  scen_res <- reactive({
+    shiny::req(length(input$scen) > 0)
+    bind_rows(lapply(input$scen, function(r) { o <- run_one(r, input); o$regimen <- names(REG_CHOICES)[REG_CHOICES == r]; o }))
+  })
+  output$p_scen <- renderPlot({
+    d <- scen_res()
+    ggplot(d, aes(time, PCHG, colour = regimen)) + geom_line(linewidth = 1) +
+      geom_hline(yintercept = c(-30, 20), linetype = 2) + coord_cartesian(ylim = c(-100, 200)) +
+      labs(x = "Day", y = "SLD change from baseline (%)", colour = NULL) + theme(legend.position = "bottom")
+  })
+  output$tbl_scen <- renderTable({
+    d <- scen_res()
+    d %>% group_by(regimen) %>% group_modify(function(x, k) {
+      e <- crc_endpoints(x$time, x$SLD, x$BURDEN, horizon = input$horizon)
+      data.frame(BOR = e$bor, best_pct = round(e$best, 1), PFS_mo = ifelse(is.finite(e$pfs), round(e$pfs / 30.44, 1), NA),
+                 ANC_nadir = round(min(x$ANC), 2), CEA_wk8 = round(x$CEA[which.min(abs(x$time - 56))], 1))
+    }) %>% ungroup()
   })
 
-  output$pk_bio <- renderPlot({
-    s <- sim()
-    d <- s %>% select(time, CBEV, CCTX, CPEM, CREG) %>%
-      pivot_longer(-time, names_to = "analyte", values_to = "conc") %>%
-      filter(conc > 0)
-    if (!nrow(d)) return(ggplot() +
-                           annotate("text", 0, 0, label = "no antibody or oral agent") +
-                           theme_void())
-    ggplot(d, aes(time / 24, conc, colour = analyte)) +
-      geom_line(linewidth = 0.8) +
-      labs(x = "Day", y = "Concentration (mg/L)",
-           title = "Antibody and oral targeted-agent pharmacokinetics",
-           colour = NULL) + theme_crc()
+  output$p_cea <- renderPlot({ o <- sim(); ggplot(o, aes(time, CEA)) + geom_line(colour = "#805ad5") + scale_y_log10() + labs(x = "Day", y = NULL) })
+  output$p_ctdna <- renderPlot({ o <- sim(); ggplot(o, aes(time, CTDNA)) + geom_line(colour = "#dd6b20") + scale_y_log10() + labs(x = "Day", y = NULL) })
+  output$p_vegf <- renderPlot({ o <- sim(); ggplot(o, aes(time, VEGFT)) + geom_line(colour = "#38a169") + scale_y_log10() + labs(x = "Day", y = NULL) })
+  output$p_fres <- renderPlot({ o <- sim(); ggplot(o, aes(time, FRES)) + geom_line(colour = "#c53030") + ylim(0, 1) + labs(x = "Day", y = "R + X share") })
+
+  output$p_anc <- renderPlot({
+    o <- sim()
+    ggplot(o, aes(time, ANC)) + geom_line(colour = "#2c5282") +
+      geom_hline(yintercept = c(1.5, 1.0, 0.5), linetype = 2, colour = c("orange", "red", "darkred")) +
+      labs(x = "Day", y = "ANC (x10^9/L)", caption = "dashed: grade 2 / 3 / 4 thresholds")
+  })
+  output$p_neuro <- renderPlot({
+    o <- sim()
+    ggplot(o, aes(time, NEURO)) + geom_line(colour = "#6b46c1") + geom_hline(yintercept = 1300, linetype = 2) +
+      labs(x = "Day", y = "mg/m2-equivalent", caption = "dashed: population median grade-3 threshold (1300)")
+  })
+  output$tbl_tox <- renderTable({
+    o <- sim()
+    data.frame(Measure = c("ANC nadir (x10^9/L)", "Worst neutropenia grade", "Peak neuropathy index (mg/m2-eq.)"),
+               Value = c(round(min(o$ANC), 2),
+                         as.character(cut(min(o$ANC), c(-Inf, 0.5, 1, 1.5, 2, Inf), labels = c("4", "3", "2", "1", "0"))),
+                         round(max(o$NEURO))))
   })
 
-  output$pk_tbl <- renderTable({
-    s <- sim_fine(); sl <- sim()
-    trap <- function(t, y) sum(diff(t) * (head(y, -1) + tail(y, -1)) / 2)
-    data.frame(
-      Analyte = c("5-FU", "ultrafilterable Pt", "irinotecan", "SN-38",
-                  "bevacizumab", "cetuximab", "pembrolizumab", "regorafenib",
-                  "trifluridine"),
-      `Cmax (mg/L)` = signif(c(max(s$CFU), max(s$COX), max(s$CIRI), max(s$CSN),
-                               max(sl$CBEV), max(sl$CCTX), max(sl$CPEM),
-                               max(sl$CREG), max(s$CFTD)), 3),
-      `AUC cycle 1 (mg·h/L)` = signif(c(
-        trap(s$time[s$time <= 336], s$CFU[s$time <= 336]),
-        trap(s$time[s$time <= 336], s$COX[s$time <= 336]),
-        trap(s$time[s$time <= 336], s$CIRI[s$time <= 336]),
-        trap(s$time[s$time <= 336], s$CSN[s$time <= 336]),
-        NA, NA, NA, NA,
-        trap(s$time[s$time <= 336], s$CFTD[s$time <= 336])), 3),
-      check.names = FALSE)
+  vt <- eventReactive(input$vt_go, {
+    n <- input$vt_n; ras <- as.numeric(input$vt_ras == "mut")
+    vp <- switch(input$vt_pop,
+      mss = crc_vpop(n, seed = 5, ras = ras),
+      msi = crc_vpop(n, seed = 5, ras = ras, msi = 1),
+      ref = crc_vpop_refractory(n, seed = 5, ras = ras))
+    if (input$vt_pop == "ref") crc_run_vpop(vp, input$vt_reg, h0 = CRC_H0, gh = CRC_GH) else crc_run_vpop(vp, input$vt_reg)
+  }, ignoreNULL = FALSE)
+  output$p_vt <- renderPlot({
+    x <- vt(); t <- ifelse(is.finite(x$pfs), x$pfs, 731); e <- x$event & is.finite(x$pfs)
+    o <- order(t); t <- t[o]; e <- e[o]; n <- length(t)
+    s <- cumprod(1 - e / (n - seq_len(n) + 1))
+    ggplot(data.frame(t = c(0, t) / 30.44, s = c(1, s)), aes(t, s)) + geom_step(colour = "#2b6cb0", linewidth = 1) +
+      ylim(0, 1) + labs(x = "Months", y = "Progression-free")
+  })
+  output$tbl_vt <- renderTable({
+    x <- vt()
+    data.frame(ORR_pct = round(100 * mean(x$bor %in% c("PR", "CR")), 1), CR_pct = round(100 * mean(x$bor == "CR"), 1),
+               PD_pct = round(100 * mean(x$bor == "PD"), 1), median_PFS_mo = round(km_median(x$pfs, x$event) / 30.44, 1),
+               G34_neutropenia_pct = round(100 * mean(x$anc_nadir < 1), 1), n = nrow(x))
   })
 
-  ## ── 3 · tumour ────────────────────────────────────────────────────────────
-  output$pd_sld <- renderPlot({
-    s <- sim()
-    ggplot(s, aes(time / 24, PCTSLD)) +
-      geom_hline(yintercept = c(20, -30), linetype = "dashed",
-                 colour = c("firebrick", "forestgreen")) +
-      geom_line(linewidth = 1, colour = "#1f4e79") +
-      labs(x = "Day", y = "Change in sum of diameters (%)",
-           title = "RECIST target-lesion kinetics",
-           caption = "dashed: +20 % progression, −30 % partial response") +
-      theme_crc()
-  })
-
-  output$pd_clones <- renderPlot({
-    s <- sim() %>% select(time, TS, TR, TE) %>%
-      pivot_longer(-time, names_to = "clone", values_to = "cells") %>%
-      mutate(clone = recode(clone, TS = "chemo-sensitive",
-                            TR = "fluoropyrimidine/platinum-resistant",
-                            TE = "anti-EGFR-resistant"))
-    ggplot(s, aes(time / 24, pmax(cells, 1), colour = clone)) +
-      geom_line(linewidth = 0.9) + scale_y_log10() +
-      labs(x = "Day", y = "Tumour cells (log)", colour = NULL,
-           title = "Clonal composition") + theme_crc()
-  })
-
-  output$pd_tbl <- renderTable({
-    s <- sim()
-    data.frame(
-      Metric = c("Best change in SLD (%)", "Nadir SLD (mm)",
-                 "Day of nadir", "Resistant fraction at end",
-                 "Tumour burden at end (cells)"),
-      Value = c(sprintf("%.1f", min(s$PCTSLD)), sprintf("%.1f", min(s$SLD)),
-                sprintf("%.0f", s$time[which.min(s$SLD)] / 24),
-                sprintf("%.1f %%", 100 * tail(s$RESFR, 1)),
-                format(signif(tail(s$TTOTAL, 1), 3), big.mark = ",")),
-      check.names = FALSE)
-  })
-
-  ## ── 4 · endpoints ─────────────────────────────────────────────────────────
-  output$ce_spider <- renderPlot({
-    s <- sim()
-    at <- seq(0, max(s$time) / 24, by = 56)
-    sld <- stats::approx(s$time / 24, s$SLD, xout = at, rule = 2)$y
-    d <- data.frame(day = at, pct = (sld - sld[1]) / sld[1] * 100)
-    ggplot(d, aes(day, pct)) +
-      geom_hline(yintercept = c(20, -30), linetype = "dashed",
-                 colour = c("firebrick", "forestgreen")) +
-      geom_line(colour = "#1f4e79") + geom_point(size = 2) +
-      labs(x = "Day", y = "Change from baseline (%)",
-           title = "Simulated 8-weekly imaging") + theme_crc()
-  })
-
-  output$ce_tbl <- renderTable({
-    p <- patient(); s <- sim()
-    r <- recist_engine(s, p, seed = 7)
-    data.frame(
-      Endpoint = c("Best overall response", "Time to progression (months)",
-                   "Progression event", "Best % change",
-                   "Change at week 8 (%)"),
-      Value = c(as.character(r$BOR), sprintf("%.1f", r$t_pfs / 30.44),
-                ifelse(r$pfs_event == 1, "yes", "censored"),
-                sprintf("%.1f", r$best_pct), sprintf("%.1f", r$wk8_pct)),
-      check.names = FALSE)
-  })
-
-  output$ce_surv <- renderPlot({
-    s <- sim()
-    ggplot(s, aes(time / 24, SURV)) + geom_line(linewidth = 1, colour = "#7b1f1f") +
-      coord_cartesian(ylim = c(0, 1)) +
-      labs(x = "Day", y = "Survival probability",
-           title = "Tumour-burden-driven survival for this patient") + theme_crc()
-  })
-
-  ## ── 5 · biomarkers ────────────────────────────────────────────────────────
-  output$bm_cea <- renderPlot({
-    ggplot(sim(), aes(time / 24, CEA)) +
-      geom_line(linewidth = 1, colour = "#8e44ad") + scale_y_log10() +
-      labs(x = "Day", y = "CEA (ng/mL, log)", title = "CEA kinetics") + theme_crc()
-  })
-
-  output$bm_ctdna <- renderPlot({
-    ggplot(sim(), aes(time / 24, pmax(CTD, 1e-3))) +
-      geom_line(linewidth = 1, colour = "#148f77") + scale_y_log10() +
-      labs(x = "Day", y = "ctDNA (mutant copies/mL, log)",
-           title = "Circulating tumour DNA") + theme_crc()
-  })
-
-  output$bm_target <- renderPlot({
-    d <- sim() %>% select(time, VEGF, VASC, EGFROCC, PD1OCC, CD8) %>%
-      pivot_longer(-time, names_to = "marker", values_to = "value")
-    ggplot(d, aes(time / 24, value)) + geom_line(linewidth = 0.8) +
-      facet_wrap(~marker, scales = "free_y") +
-      labs(x = "Day", y = NULL,
-           title = "Free VEGF, vascular support, target occupancy, CD8 tone") +
-      theme_crc()
-  })
-
-  ## ── 6 · toxicity ──────────────────────────────────────────────────────────
-  output$tox_anc <- renderPlot({
-    ggplot(sim(), aes(time / 24, CIRC)) +
-      geom_hline(yintercept = c(1.0, 0.5), linetype = "dashed",
-                 colour = c("darkorange", "firebrick")) +
-      geom_line(linewidth = 0.9, colour = "#2c3e50") +
-      labs(x = "Day", y = "ANC (10⁹/L)",
-           title = "Neutrophils (Friberg transit model)",
-           caption = "dashed: grade 3 (1.0) and grade 4 (0.5) thresholds") +
-      theme_crc()
-  })
-
-  output$tox_neuro <- renderPlot({
-    ggplot(sim(), aes(time / 24, NEURO)) +
-      geom_hline(yintercept = 1, linetype = "dashed", colour = "firebrick") +
-      geom_line(linewidth = 0.9, colour = "#b9770e") +
-      labs(x = "Day", y = "Cumulative neuropathy (relative)",
-           title = "Oxaliplatin neuropathy",
-           caption = "dashed: grade ≥2 threshold") + theme_crc()
-  })
-
-  output$tox_tbl <- renderTable({
-    s <- sim()
-    data.frame(
-      Metric = c("ANC nadir (10⁹/L)", "Grade 3 neutropenia reached",
-                 "Grade 4 neutropenia reached", "Peak neuropathy index",
-                 "Grade ≥2 neuropathy reached"),
-      Value = c(sprintf("%.2f", min(s$CIRC)),
-                ifelse(min(s$CIRC) < 1.0, "yes", "no"),
-                ifelse(min(s$CIRC) < 0.5, "yes", "no"),
-                sprintf("%.2f", max(s$NEURO)),
-                ifelse(max(s$NEURO) > 1, "yes", "no")),
-      check.names = FALSE)
-  })
-
-  ## ── 7 · scenario comparison ───────────────────────────────────────────────
-  cmp <- reactive({
-    p <- patient()
-    keys <- if (length(getv("arms"))) getv("arms") else c("folfox", "folfox_bev")
-    do.call(rbind, lapply(keys, function(k) {
-      s <- simulate_arm(p, function(x) build_regimen(k, x$BSA, x$WT, getv("ncyc")),
-                        end_days = getv("horizon"), delta_h = 24)
-      s$regimen <- names(REGIMENS)[match(k, REGIMENS)]
-      s
-    }))
-  })
-
-  output$cmp_sld <- renderPlot({
-    ggplot(cmp(), aes(time / 24, PCTSLD, colour = regimen)) +
-      geom_hline(yintercept = c(20, -30), linetype = "dashed",
-                 colour = c("firebrick", "forestgreen")) +
-      geom_line(linewidth = 0.9) +
-      labs(x = "Day", y = "Change in SLD (%)", colour = NULL,
-           title = "Regimen comparison in one patient") + theme_crc()
-  })
-
-  output$cmp_tbl <- renderTable({
-    cmp() %>% group_by(regimen) %>%
-      summarise(`Best change (%)` = round(min(PCTSLD), 1),
-                `Nadir day` = round(time[which.min(SLD)] / 24),
-                `ANC nadir` = round(min(CIRC), 2),
-                `Survival at end` = round(tail(SURV, 1), 3), .groups = "drop") %>%
-      as.data.frame()
-  })
-
-  ## ── 8 · virtual trial ─────────────────────────────────────────────────────
-  trial <- eventReactive(input$run_trial, {
-    keys <- if (length(getv("arms"))) getv("arms") else c("folfox", "folfox_bev")
-    msi <- as.numeric(getv("msi")) == 1
-    pop <- make_population(getv("npop"), msi = msi, line = 1L,
-                           raswt = as.numeric(getv("ras")) == 1, seed = 2026)
-    lapply(setNames(keys, keys), function(k) {
-      s <- simulate_arm(pop, function(x) build_regimen(k, x$BSA, x$WT, getv("ncyc")),
-                        end_days = 1095)
-      list(rec = recist_engine(s, pop), sim = s)
-    })
-  })
-
-  output$vt_tbl <- renderTable({
-    tr <- trial()
-    do.call(rbind, lapply(names(tr), function(k)
-      arm_summary(tr[[k]]$rec, names(REGIMENS)[match(k, REGIMENS)]))) %>%
-      mutate(across(where(is.numeric), ~ round(.x, 1))) %>% as.data.frame()
-  })
-
-  output$vt_waterfall <- renderPlot({
-    tr <- trial()
-    d <- do.call(rbind, lapply(names(tr), function(k) {
-      r <- tr[[k]]$rec
-      data.frame(regimen = names(REGIMENS)[match(k, REGIMENS)],
-                 pct = sort(r$best_pct, decreasing = TRUE))
-    }))
-    d <- d %>% group_by(regimen) %>% mutate(rank = row_number()) %>% ungroup()
-    ggplot(d, aes(rank, pmax(pmin(pct, 100), -100), fill = regimen)) +
-      geom_col(width = 0.9) + facet_wrap(~regimen, scales = "free_x") +
-      geom_hline(yintercept = -30, linetype = "dashed") +
-      labs(x = "Patient (ranked)", y = "Best change in SLD (%)",
-           title = "Waterfall plot") + theme_crc() +
-      theme(legend.position = "none")
-  })
-
-  output$vt_km <- renderPlot({
-    tr <- trial()
-    d <- do.call(rbind, lapply(names(tr), function(k) {
-      r <- tr[[k]]$rec
-      ts <- seq(0, 1000, by = 10)
-      data.frame(regimen = names(REGIMENS)[match(k, REGIMENS)], day = ts,
-                 s = sapply(ts, function(t) km_at(r$t_pfs, r$pfs_event, t)))
-    }))
-    ggplot(d, aes(day, s, colour = regimen)) + geom_step(linewidth = 0.9) +
-      coord_cartesian(ylim = c(0, 1)) +
-      labs(x = "Day", y = "Progression-free", colour = NULL,
-           title = "Progression-free survival") + theme_crc()
-  })
-
-  ## ── 9 · calibration ───────────────────────────────────────────────────────
-  output$cal_tbl <- renderTable({
-    f <- file.path(.crc_dir, "crc_calibration.csv")
-    if (!file.exists(f))
-      return(data.frame(Note = "Run crc_mrgsolve_model.R to generate crc_calibration.csv"))
-    read.csv(f, check.names = FALSE) %>%
-      transmute(Target = target, Source = source, Observed = observed,
-                Model = model, Pass = ifelse(pass, "yes", "NO"))
-  })
-
-  output$model_txt <- renderPrint({
-    cat("mrgsolve model: crc_qsp_v2\n")
-    cat("ODE states:", length(mrgsolve::init(crc_mod)), "\n")
-    cat(paste(names(mrgsolve::init(crc_mod)), collapse = ", "), "\n\n")
-    cat("Parameters:", length(mrgsolve::param(crc_mod)), "\n")
-    cat("References: crc_references.md (168 PubMed-verified entries)\n")
-    cat("Validation report: crc_validation_report.md\n")
+  output$refs <- renderUI({
+    f <- "crc_references.md"
+    if (!file.exists(f)) return(p("crc_references.md not found"))
+    l <- readLines(f, warn = FALSE)
+    l <- gsub("\\[([^]]+)\\]\\(([^)]+)\\)", "<a href='\\2' target='_blank'>\\1</a>", l)
+    l <- gsub("\\*\\*([^*]+)\\*\\*", "<b>\\1</b>", l)
+    HTML(paste(ifelse(grepl("^#+ ", l), paste0("<h4>", sub("^#+ ", "", l), "</h4>"), paste0(l, "<br/>")), collapse = "\n"))
   })
 }
 
-if (!exists("CRC_APP_NO_RUN") || !isTRUE(CRC_APP_NO_RUN)) {
-  shinyApp(ui, server)
-} else {
-  crc_app <- shinyApp(ui, server)
-}
+shinyApp(ui, server)

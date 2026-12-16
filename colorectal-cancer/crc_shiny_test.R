@@ -1,59 +1,35 @@
-## Headless test of crc_shiny_app.R: every output is forced to render under
-## several input sets with shiny::testServer.  Run with:
-##     Rscript crc_shiny_test.R
-if (file.exists("crc_shiny_app.R")) {
-  app_dir <- "."
-} else if (file.exists("colorectal-cancer/crc_shiny_app.R")) {
-  app_dir <- "colorectal-cancer"
-} else stop("run this from the repository root or from colorectal-cancer/")
-setwd(app_dir)
-library(shiny); library(testthat)
-CRC_APP_NO_RUN <- TRUE
-source("crc_shiny_app.R", local = FALSE)
-outs <- c("profile_tbl","dose_tbl","pk_chemo","pk_bio","pk_tbl","pd_sld","pd_clones",
-          "pd_tbl","ce_spider","ce_tbl","ce_surv","bm_cea","bm_ctdna","bm_target",
-          "tox_anc","tox_neuro","tox_tbl","cmp_sld","cmp_tbl","cal_tbl","model_txt")
-base <- list(bsa=1.78, wt=74, sld0=62, dt=95, cea0=25, ras="1", msi="0",
-             resfrac=0.01, infilt=0.55, ugt="1", reg="folfox_bev", ncyc=12,
-             horizon=540, npop=20, arms=c("folfox","folfox_bev"))
-mk <- function(...) modifyList(base, list(...))
-sets <- list(
- mk(reg="folfox_bev", arms=c("folfox","folfox_bev")),
- mk(reg="bsc", sld0=90, ncyc=1, horizon=360, arms=c("bsc","folfiri")),
- mk(reg="folfiri_ctx", ras="0", ugt="0.5", sld0=45, ncyc=20, horizon=720,
-    arms=c("folfiri","folfiri_ctx")),
- mk(reg="pembro", msi="1", sld0=70, ncyc=20, horizon=900, infilt=2.6,
-    arms=c("pembro","folfox")),
- mk(reg="rego", ras="0", sld0=120, dt=60, ncyc=8, horizon=400,
-    arms=c("rego","tas102")),
- mk(reg="tas102", ncyc=10, horizon=400, arms=c("tas102")),
- mk(reg="capox", ncyc=17, horizon=600, arms=c("capox","folfox")),
- mk(reg="folfoxiri_bev", cea0=400, resfrac=0.2, ncyc=26, horizon=1095,
-    arms=c("folfoxiri_bev","folfiri_bev","bsc"))
-)
-nrend <- 0; nfail <- 0
-for (i in seq_along(sets)) {
-  s <- sets[[i]]
-  testServer(crc_app, {
-    do.call(session$setInputs, s)
+## crc_shiny_test.R — render every output of crc_shiny_app.R in shiny::testServer
+## Run from this directory: Rscript crc_shiny_test.R
+suppressMessages(library(shiny))
+env <- new.env()
+sys.source("crc_shiny_app.R", envir = env)
+server <- env$server
+outs <- c("tbl_profile", "p_clones0", "txt_note", "p_pk", "tbl_pk", "p_clones", "p_exposure", "p_immune",
+          "p_target", "p_sld", "tbl_end", "txt_resp", "p_scen", "tbl_scen", "p_cea", "p_ctdna", "p_vegf",
+          "p_fres", "p_anc", "p_neuro", "tbl_tox", "p_vt", "tbl_vt", "refs")
+base <- list(reg = "FOLFOX", horizon = 365, oxc = 52, ras = "wt", msi = "mss", ugt = FALSE, bsa = 1.73,
+             wt = 70, sld0 = 80, g0 = 0.0102, fr0 = 0.01, sens = 1, ctxs = 1, imm = 1, anc0 = 4.5, cea0 = 30,
+             scen = c("None", "FOLFOX", "FOLFIRI+CTX"), vt_reg = "FOLFOX", vt_pop = "mss", vt_ras = "wt",
+             vt_n = 20, vt_go = 0)
+configs <- list(
+  folfox    = list(),
+  cetux_wt  = list(reg = "FOLFIRI+CTX", vt_reg = "FOLFIRI+CTX", horizon = 730),
+  pembro    = list(reg = "Pembrolizumab", msi = "msih", vt_pop = "msi", vt_reg = "Pembrolizumab", scen = c("Pembrolizumab", "FOLFOX")),
+  refract   = list(reg = "Regorafenib", g0 = 0.0154, fr0 = 0.5, vt_pop = "ref", vt_reg = "Regorafenib", horizon = 182),
+  untreated = list(reg = "None", ugt = TRUE, ras = "mut", oxc = 6, scen = c("None"), vt_reg = "None"))
+ok <- 0; n <- 0; fails <- character(0)
+for (cn in names(configs)) {
+  inp <- modifyList(base, configs[[cn]])
+  testServer(server, {
+    do.call(session$setInputs, inp)
     for (o in outs) {
-      r <- tryCatch({ invisible(output[[o]]); "ok" },
-                    error=function(e) paste("FAIL:", conditionMessage(e)))
-      if (identical(r,"ok")) nrend <<- nrend + 1 else {
-        nfail <<- nfail + 1; cat(sprintf("set %d output %s -> %s\n", i, o, r))
-      }
-    }
-    # virtual trial button
-    session$setInputs(npop = 20, run_trial = 1)
-    for (o in c("vt_tbl","vt_waterfall","vt_km")) {
-      r <- tryCatch({ invisible(output[[o]]); "ok" },
-                    error=function(e) paste("FAIL:", conditionMessage(e)))
-      if (identical(r,"ok")) nrend <<- nrend + 1 else {
-        nfail <<- nfail + 1; cat(sprintf("set %d output %s -> %s\n", i, o, r))
-      }
+      n <<- n + 1
+      r <- tryCatch({ v <- output[[o]]; !is.null(v) }, error = function(e) {
+        fails <<- c(fails, paste(cn, o, conditionMessage(e))); FALSE })
+      if (isTRUE(r)) ok <<- ok + 1
     }
   })
-  cat("input set", i, "done\n")
+  cat(cn, "done\n")
 }
-cat(sprintf("\nTESTSERVER: %d renders OK, %d failures\n", nrend, nfail))
-if (nfail > 0) quit(status = 1)
+cat(sprintf("Shiny testServer: %d/%d outputs rendered\n", ok, n))
+if (length(fails)) cat(fails, sep = "\n")

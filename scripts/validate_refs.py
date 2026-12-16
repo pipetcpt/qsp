@@ -82,6 +82,11 @@ def _looks_like_authors(s):
     names = [n.strip() for n in s.split(",") if n.strip()]
     if len(names) < 2:
         return False
+    # A real author list carries initials ("Kopetz S"); a title that starts
+    # with comma-separated drug names ("Encorafenib, Binimetinib, and ...")
+    # does not.  (Found during the 2026-12-16 colorectal-cancer validation.)
+    if not any(re.search(r"\s[A-ZÀ-Ý]{1,3}$", n) for n in names):
+        return False
     return sum(bool(AUTHOR_RE.match(n)) for n in names) >= max(2, len(names) - 1)
 
 
