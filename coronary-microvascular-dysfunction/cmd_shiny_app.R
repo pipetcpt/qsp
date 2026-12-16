@@ -42,6 +42,8 @@ THEME <- theme_bw(base_size = 12) +
         strip.background = element_rect(fill = "#eef2f6", colour = NA),
         legend.position = "bottom")
 
+.cmd_cache <- new.env()
+
 PAL <- c(control = "#2b8cbe", functional = "#e6550d",
          structural = "#756bb1", vasospastic = "#c51b8a",
          noncardiac = "#31a354")
@@ -178,6 +180,10 @@ ui <- fluidPage(
                  h4("RWISE — a real subgroup effect, diluted away"),
                  tableOutput("rwiseTab"),
                  verbatimTextOutput("rwiseTxt"),
+                 h4("PRIZE — zibotentan, decomposing a null result"),
+                 actionButton("runprize", "Run PRIZE (20 Bruce tests, ~1-3 min)"),
+                 tableOutput("prizeTab"),
+                 verbatimTextOutput("prizeTxt"),
                  h4("WARRIOR — contamination and timescale"),
                  tableOutput("warriorTab"),
                  verbatimTextOutput("warriorTxt")),
@@ -262,7 +268,7 @@ server <- function(input, output, session) {
                    "hyperaemic subendo/subepi ratio", "LV end-diastolic pressure",
                    "24 h subendocardial deficit", "24 h afferent drive",
                    "central sensitisation", "sympathetic tone"),
-      value = c(sprintf("%.2f mmHg/(cm/s)", r$MR_HYP),
+      value = c(sprintf("%.2f mmHg/(cm/s) (hyperaemic MR)", r$MR_HYP),
                 sprintf("%.3f", 0.5 * (r$TONE_E + r$TONE_P)),
                 sprintf("%.3f", r$ENDOEPI),
                 sprintf("%.1f mmHg", r$LVEDP),
@@ -343,17 +349,10 @@ server <- function(input, output, session) {
 
   ## ---- tab 4 --------------------------------------------------------------
   hrsweep <- reactive({
-    hrs <- c(50, 55, 60, 68, 75, 85, 95, 110)
-    do.call(rbind, lapply(hrs, function(hr) {
-      par <- c(cmd_endotypes[[input$endotype]], overrides(),
-               list(WL_FIX = input$hrwl, HR0 = hr))
-      s <- param(cmd_mod, par) %>%
-        mrgsim(end = 48, delta = 2, hmax = 0.05) %>% as.data.frame()
-      r <- s[nrow(s), ]
-      data.frame(HR = hr, DPTI = r$DPTI, SEVR = r$SEVR, deficit = r$BI,
-                 afferent = r$BN, endo_epi = r$ENDOEPI,
-                 stringsAsFactors = FALSE)
-    }))
+    ## same computation as cmd_hr_sweep() / reference section III: the
+    ## untreated state evaluated at the fixed workload, demand held at its
+    ## 68 bpm value in the "time only" column
+    cmd_hr_sweep(input$endotype, wl = input$hrwl, extra = overrides())
   })
 
   output$hrPlot <- renderPlot({
@@ -448,9 +447,12 @@ server <- function(input, output, session) {
                stringsAsFactors = FALSE)
   }, rownames = FALSE)
 
+  ## the 24 presets do not depend on any input: compute once per process
   output$allTab <- renderTable({
-    cmd_run_all(days = 168) %>%
-      mutate(across(where(is.numeric), ~round(., 3)))
+    if (is.null(.cmd_cache$all))
+      .cmd_cache$all <- cmd_run_all(days = 168) %>%
+        mutate(across(where(is.numeric), ~round(., 3)))
+    .cmd_cache$all
   }, rownames = FALSE)
 
   ## ---- tab 9 --------------------------------------------------------------
@@ -479,6 +481,21 @@ server <- function(input, output, session) {
             attr(rwise(), "dSAQ_whole_cohort"))
   })
 
+  prize <- eventReactive(input$runprize, {
+    pz <- cmd_prize()
+    list(pz = pz, sum = cmd_prize_summary(pz))
+  })
+  output$prizeTab <- renderTable({
+    prize()$pz %>% mutate(bruce_s = round(bruce_s, 1))
+  }, rownames = FALSE)
+  output$prizeTxt <- renderText({
+    s <- prize()$sum
+    sprintf(paste("population-weighted dBruce: net %+.2f s (PRIZE observed -4.26 s,",
+                  "95%% CI -19.60 to +11.06)\n  microvascular gain alone %+.2f s |",
+                  "BP fall %+.2f s | fluid retention %+.2f s"),
+            s[["net"]], s[["microvascular_only"]], s[["bp_fall"]], s[["fluid"]])
+  })
+
   warrior <- reactive(cmd_warrior())
   output$warriorTab <- renderTable({
     warrior()$observable %>% mutate(HR_observed = round(HR_observed, 3))
@@ -495,7 +512,7 @@ server <- function(input, output, session) {
 
   ## ---- tab 10 -------------------------------------------------------------
   pop <- eventReactive(input$runpop, {
-    cmd_population(n = input$npop, days = 84)
+    cmd_population(n = input$npop)
   })
 
   output$popPlot <- renderPlot({

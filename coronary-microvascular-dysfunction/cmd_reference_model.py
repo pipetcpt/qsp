@@ -397,7 +397,7 @@ P = dict(
     NOCI_THRESH=3.05,     # CALIBRATED (target: untreated functional Bruce 480 s)
 
     # ---- biomarkers / outcome ---------------------------------------
-    KTNI_OFF=0.35, TNI_MAX=14.0, KBNP_ON=6.0, KBNP_OFF=0.02,
+    KTNI_OFF=0.35, TNI_MAX=14.0, BNP_B=60.0, K_BNP_LP=0.12, KBNP_OFF=0.02,
     H0_MORT=0.0155, LN116=math.log(1.16), LN108=math.log(1.08),
     H0_HOSP=0.075, K_HOSP_ANG=0.105,
 )
@@ -520,7 +520,7 @@ def y0(arch):
     y[IX["SENS"]] = a["SENS0"]
     y[IX["SAQ"]] = 70.0
     y[IX["TNI"]] = 3.0
-    y[IX["BNP"]] = 60.0
+    y[IX["BNP"]] = P["BNP_B"] * math.exp(P["K_BNP_LP"] * (y[IX["LVEDP"]] - P["LVEDP0"]))
     y[IX["TONE_E"]] = 0.45
     y[IX["TONE_P"]] = 0.45
     return y
@@ -921,8 +921,11 @@ def rhs(t, y, arch, reg):
     # ---- biomarkers --------------------------------------------------
     d[IX["TNI"]] = P["KTNI_OFF"] * (3.0 + P["TNI_MAX"] * bi / (2.5 + bi)
                                     - y[IX["TNI"]])          # bug B6 ceiling
-    d[IX["BNP"]] = P["KBNP_ON"] * (y[IX["LVEDP"]] - P["LVEDP0"]) \
-        - P["KBNP_OFF"] * (y[IX["BNP"]] - 60.0)
+    # validation 2026-12-16: the linear form KBNP_ON*(LVEDP - LVEDP0) had a
+    # NEGATIVE steady state whenever a drug lowered LVEDP below baseline
+    # (ranolazine arms reached -380 pg/mL).  Log-linear in filling pressure.
+    d[IX["BNP"]] = P["KBNP_OFF"] * (P["BNP_B"] * math.exp(
+        P["K_BNP_LP"] * (y[IX["LVEDP"]] - P["LVEDP0"])) - y[IX["BNP"]])
 
     # ---- hazards (per hour) ------------------------------------------
     hyp = fast_solve(y, arch, 1.0, rx, hyperaemia=True)

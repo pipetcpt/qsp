@@ -30,6 +30,9 @@
                  hexagon   = drug or diagnostic agent
                  diamond   = measured index / clinical endpoint
                  octagon   = structural (slow, days-years) variable
+   Arrowheads:   normal = increases / activates;  tee (-|) = decreases / inhibits
+                 (added at validation 2026-12-16; v1 drew every edge with a
+                 normal head, so drug blockade read as activation)
    Edge colours: black  = activation / flux
                  red    = inhibition / opposing effect
                  blue   = drug action
@@ -41,10 +44,10 @@ digraph CMD_QSP {
     graph [rankdir=TB, newrank=true, splines=spline, overlap=false, nodesep=0.24, ranksep=0.55,
            fontname="Helvetica", fontsize=11, compound=true, labelloc="t",
            label=<<B>Coronary Microvascular Dysfunction (ANOCA / INOCA) — Quantitative Systems Pharmacology Map</B><BR/>
-                  <FONT POINT-SIZE="11">관상동맥 미세혈관 기능장애 QSP 기계론적 지도 · 71-ODE mrgsolve model · 2 myocardial layers × 14 drugs · 19 clusters</FONT><BR/>
+                  <FONT POINT-SIZE="11">관상동맥 미세혈관 기능장애 QSP 기계론적 지도 · 60-ODE mrgsolve model · 2 myocardial layers × 14 drugs · 19 clusters</FONT><BR/>
                   <FONT POINT-SIZE="10">CFR = Q_hyper / Q_rest is a RATIO — the same low value arises from a raised resting DENOMINATOR (functional endotype) or a floored hyperaemic NUMERATOR (structural endotype)</FONT><BR/>
                   <FONT POINT-SIZE="10">Supply is bought only in diastole (DPTI), demand is spent only in systole (SPTI) — heart rate therefore enters the oxygen balance twice, with the same sign</FONT><BR/>
-                  <FONT POINT-SIZE="10">black = flux/activation &#160;·&#160; red = inhibition or an opposing (cancelling) effect &#160;·&#160; blue = drug action &#160;·&#160; green = diagnostic read-out &#160;·&#160; purple = slow structural remodelling</FONT>>];
+                  <FONT POINT-SIZE="10">black = flux/activation &#160;·&#160; ⊣ (tee head) = inhibition / decrease &#160;·&#160; red = inhibition or an opposing (cancelling) effect &#160;·&#160; blue = drug action &#160;·&#160; green = diagnostic read-out &#160;·&#160; purple = slow structural remodelling</FONT>>];
     node  [fontname="Helvetica", fontsize=10, style="filled,rounded", shape=box,
            fillcolor="#f7f7f7", color="#555555", penwidth=1.0];
     edge  [fontname="Helvetica", fontsize=8, color="#444444", arrowsize=0.6];
@@ -352,11 +355,11 @@ digraph CMD_QSP {
     RF_HTN -> RS_PA; RF_HTN -> AU_MYO;
     RF_DM -> EN_ROS; RF_DM -> ST_AGE [color="#8e44ad"]; RF_DM -> ST_CAPD [color="#8e44ad", label="rarefaction"];
     RF_DM -> EN_ARG [color="#dc322f", label="arginase↑"];
-    RF_LDL -> EN_ROS; RF_LDL -> EN_NO [color="#dc322f"]; RF_LDL -> CO_ROCK [label="remnant lipoprotein"];
+    RF_LDL -> EN_ROS; RF_LDL -> EN_NO [color="#dc322f", arrowhead=tee]; RF_LDL -> CO_ROCK [label="remnant lipoprotein"];
     RF_SMOKE -> EN_ROS; RF_SMOKE -> CO_ROCK;
     RF_OBES -> RF_EAT; RF_OBES -> RF_INFL;
     RF_EAT -> RF_INFL [label="perivascular\ncytokines"]; RF_EAT -> ST_PVF [color="#8e44ad"];
-    RF_MENO -> EN_eNOS [color="#dc322f", label="oestrogen loss"];
+    RF_MENO -> EN_eNOS [color="#dc322f", label="oestrogen loss", arrowhead=tee];
     RF_MENO -> RF_MICROB;
     RF_INFL -> EN_ROS; RF_INFL -> EN_ADMA; RF_INFL -> ST_PERI [color="#8e44ad"];
     RF_CKD -> EN_ADMA; RF_CKD -> RF_INFL;
@@ -366,58 +369,58 @@ digraph CMD_QSP {
 
     /* ==================== EDGES: endothelium ========================== */
     EN_SHEAR -> EN_eNOS; EN_eNOS -> EN_NO; EN_BH4 -> EN_eNOS [label="coupling"];
-    EN_ROS -> EN_BH2 [label="BH4 산화"]; EN_BH2 -> EN_eNOS [color="#dc322f", label="uncoupling"];
+    EN_ROS -> EN_BH2 [label="BH4 산화"]; EN_BH2 -> EN_eNOS [color="#dc322f", label="uncoupling", arrowhead=tee];
     EN_BH2 -> EN_ROS [label="futile cycle"];
-    EN_ADMA -> EN_eNOS [color="#dc322f"]; EN_ARG -> EN_eNOS [label="substrate"];
-    EN_ROS -> EN_NO [color="#dc322f", label="NO 소거"]; EN_NO -> EN_ONOO; EN_ROS -> EN_ONOO;
+    EN_ADMA -> EN_eNOS [color="#dc322f", arrowhead=tee]; EN_ARG -> EN_eNOS [label="substrate"];
+    EN_ROS -> EN_NO [color="#dc322f", label="NO 소거", arrowhead=tee]; EN_NO -> EN_ONOO; EN_ROS -> EN_ONOO;
     EN_ONOO -> EN_BH2; EN_ONOO -> EG_LATENA [label="지연 INa 증가"];
     EN_NO -> SM_CGMP [label="sGC 활성화"]; EN_PGI2 -> SM_CAMP; EN_EDHF -> SM_KCA;
     EN_TXA2 -> SM_CAI; EN_ROS -> EN_TXA2;
     EN_ACHR -> EN_NO [label="정상 내피"]; EN_ACHR -> SM_CAI [color="#dc322f", label="내피 손상 시\n직접 M3 수축"];
-    EN_GLYC -> EN_SHEAR [color="#dc322f"]; EN_ROS -> EN_GLYC;
+    EN_GLYC -> EN_SHEAR [color="#dc322f", arrowhead=tee]; EN_ROS -> EN_GLYC;
     EN_VWF -> EP_MACE [style=dashed];
-    EN_NO -> CO_ET1 [color="#dc322f", label="ET-1 생성 억제"];
+    EN_NO -> CO_ET1 [color="#dc322f", label="ET-1 생성 억제", arrowhead=tee];
 
     /* ==================== EDGES: constrictor axis ===================== */
     CO_ECE -> CO_ET1; CO_ET1 -> CO_ETA; CO_ET1 -> CO_ETB1; CO_ET1 -> CO_ETB2;
-    CO_ETB1 -> EN_NO [label="내피 ETB → NO"]; CO_ETB1 -> CO_ET1 [color="#dc322f", label="폐 청소"];
+    CO_ETB1 -> EN_NO [label="내피 ETB → NO"]; CO_ETB1 -> CO_ET1 [color="#dc322f", label="폐 청소", arrowhead=tee];
     CO_ETA -> SM_CAI; CO_ETA -> CO_RHOA; CO_ETB2 -> SM_CAI;
     CO_A1 -> RS_RPRE [label="전세동맥 수축"]; CO_A1 -> CO_RHOA;
     CO_5HT -> SM_CAI; CO_AVP -> SM_CAI;
-    CO_RHOA -> CO_ROCK; CO_ROCK -> CO_MLCP [color="#dc322f", label="MYPT1 인산화"];
-    CO_CPI17 -> CO_MLCP [color="#dc322f"]; CO_ROCK -> CO_CPI17;
-    CO_MLCP -> SM_MLC20 [color="#dc322f", label="탈인산화"];
-    CO_ROCK -> CO_SENS; CO_SENS -> SP_THRESH [color="#dc322f", label="문턱 하강"];
+    CO_RHOA -> CO_ROCK; CO_ROCK -> CO_MLCP [color="#dc322f", label="MYPT1 인산화", arrowhead=tee];
+    CO_CPI17 -> CO_MLCP [color="#dc322f", arrowhead=tee]; CO_ROCK -> CO_CPI17;
+    CO_MLCP -> SM_MLC20 [color="#dc322f", label="탈인산화", arrowhead=tee];
+    CO_ROCK -> CO_SENS; CO_SENS -> SP_THRESH [color="#dc322f", label="문턱 하강", arrowhead=tee];
     RF_INFL -> CO_ROCK;
 
     /* ==================== EDGES: SMC electro-mechanics ================ */
     SM_KATP -> SM_VM [label="과분극"]; SM_KV -> SM_VM; SM_KCA -> SM_VM;
-    SM_VM -> SM_CAL [color="#dc322f", label="과분극 → 폐쇄"];
+    SM_VM -> SM_CAL [color="#dc322f", label="과분극 → 폐쇄", arrowhead=tee];
     SM_CAL -> SM_CAI; SM_CAI -> SM_MLCK; SM_MLCK -> SM_MLC20;
-    SM_CGMP -> SM_PKG; SM_PKG -> SM_KCA; SM_PKG -> SM_CAI [color="#dc322f"];
-    SM_PKG -> CO_ROCK [color="#dc322f"]; SM_PDE5 -> SM_CGMP [color="#dc322f"];
-    SM_CAMP -> SM_CAI [color="#dc322f"];
+    SM_CGMP -> SM_PKG; SM_PKG -> SM_KCA; SM_PKG -> SM_CAI [color="#dc322f", arrowhead=tee];
+    SM_PKG -> CO_ROCK [color="#dc322f", arrowhead=tee]; SM_PDE5 -> SM_CGMP [color="#dc322f", arrowhead=tee];
+    SM_CAMP -> SM_CAI [color="#dc322f", arrowhead=tee];
     SM_MLC20 -> SM_TONE; CO_SENS -> SM_TONE [label="Ca 비의존 성분"];
-    SM_TONE -> SM_RADIUS [color="#dc322f"]; SM_RADIUS -> RS_RART [color="#dc322f", label="R ∝ r⁻⁴"];
+    SM_TONE -> SM_RADIUS [color="#dc322f", arrowhead=tee]; SM_RADIUS -> RS_RART [color="#dc322f", label="R ∝ r⁻⁴", arrowhead=tee];
 
     /* ==================== EDGES: autoregulation ======================= */
     LY_DEF -> AU_DEFICIT; AU_DEFICIT -> AU_AMP; AU_AMP -> AU_ADO;
     AU_ADO -> AU_A2A; AU_A2A -> SM_KATP; AU_A2A -> SM_CAMP;
     AU_ADO -> AU_A1; AU_A1 -> PN_P2X [label="통각 신호"];
-    AU_DEFICIT -> AU_KEXT; AU_KEXT -> SM_VM; AU_DEFICIT -> AU_PCO2; AU_PCO2 -> SM_TONE [color="#dc322f"];
-    AU_PO2 -> SM_KATP [color="#dc322f", label="PO2↓ → 개방"];
+    AU_DEFICIT -> AU_KEXT; AU_KEXT -> SM_VM; AU_DEFICIT -> AU_PCO2; AU_PCO2 -> SM_TONE [color="#dc322f", arrowhead=tee];
+    AU_PO2 -> SM_KATP [color="#dc322f", label="PO2↓ → 개방", arrowhead=tee];
     AU_MYO -> SM_TONE [label="압력 상승 시 수축"];
     RS_PD -> AU_MYO;
-    AU_ADO -> SM_TONE [color="#dc322f", label="대사성 확장"];
+    AU_ADO -> SM_TONE [color="#dc322f", label="대사성 확장", arrowhead=tee];
     AU_GAIN -> SM_TONE; AU_ADO -> AU_GAIN;
-    ST_RMIN -> AU_RESERVE [color="#dc322f", label="예비력 상한 제한"];
+    ST_RMIN -> AU_RESERVE [color="#dc322f", label="예비력 상한 제한", arrowhead=tee];
     SM_TONE -> AU_RESERVE [label="안정 시 긴장도가\n예비력을 결정"];
 
     /* ==================== EDGES: structure =========================== */
     ST_TGFB -> ST_PVF [color="#8e44ad"]; ST_TGFB -> ST_ICF [color="#8e44ad"];
     RF_INFL -> ST_TGFB; ST_AGE -> ST_ML [color="#8e44ad"];
-    ST_PERI -> ST_CAPD [color="#dc322f"]; ST_VEGF -> ST_CAPD [color="#8e44ad"];
-    ST_LVH -> ST_CAPD [color="#dc322f", label="질량/모세혈관 불균형"];
+    ST_PERI -> ST_CAPD [color="#dc322f", arrowhead=tee]; ST_VEGF -> ST_CAPD [color="#8e44ad"];
+    ST_LVH -> ST_CAPD [color="#dc322f", label="질량/모세혈관 불균형", arrowhead=tee];
     ST_LVH -> RS_EXTRA; ST_ICF -> RS_LVEDP;
     ST_ML -> ST_RMIN [color="#8e44ad", label="내향 리모델링"];
     ST_CAPD -> ST_RMIN [color="#8e44ad", label="R_min ∝ 1/밀도"];
@@ -426,10 +429,10 @@ digraph CMD_QSP {
     ST_RMIN -> DX_MRHYP [color="#2e7d32", label="최대충혈 MR을 결정"];
 
     /* ==================== EDGES: resistance network =================== */
-    RS_PA -> RS_PD; RS_REPI -> RS_PD [color="#dc322f"];
+    RS_PA -> RS_PD; RS_REPI -> RS_PD [color="#dc322f", arrowhead=tee];
     RS_RPRE -> RS_RTOT; RS_RART -> RS_RTOT; RS_RCAP -> RS_RTOT; RS_RVEN -> RS_RTOT;
     RS_EXTRA -> RS_RTOT; RS_LVEDP -> RS_EXTRA; RS_VOL -> RS_LVEDP;
-    RS_RTOT -> RS_Q [color="#dc322f", label="Q = ΔP / R"];
+    RS_RTOT -> RS_Q [color="#dc322f", label="Q = ΔP / R", arrowhead=tee];
     RS_PD -> RS_Q [label="구동압"];
     RS_Q -> LY_QEPI; RS_Q -> LY_QENDO;
     RS_Q -> EN_SHEAR [label="유량 매개 확장"];
@@ -437,7 +440,7 @@ digraph CMD_QSP {
 
     /* ==================== EDGES: demand ============================== */
     DM_EXER -> DM_SYMP; DM_SYMP -> DM_HR; DM_SYMP -> DM_SBP; DM_SYMP -> DM_CONTR;
-    DM_SYMP -> CO_A1; DM_BARO -> DM_SYMP [color="#dc322f"]; RS_PA -> DM_BARO;
+    DM_SYMP -> CO_A1; DM_BARO -> DM_SYMP [color="#dc322f", arrowhead=tee]; RS_PA -> DM_BARO;
     DM_HR -> DM_RPP; DM_SBP -> DM_RPP; DM_RPP -> DM_MVO2;
     DM_SBP -> DM_WALL; DM_WALL -> DM_MVO2; DM_CONTR -> DM_MVO2;
     DM_DIAST -> DM_MVO2 [label="확장기 장력도\n산소를 소비"];
@@ -447,33 +450,33 @@ digraph CMD_QSP {
     DM_SBP -> RS_PA;
 
     /* ==================== EDGES: diastolic window ==================== */
-    DM_HR -> WD_TS [color="#dc322f"]; DM_HR -> WD_TD [color="#dc322f", penwidth=2.0, label="② 관류 시간 단축"];
-    WD_TS -> WD_TD [color="#dc322f"]; WD_TD -> WD_FDIA;
+    DM_HR -> WD_TS [color="#dc322f", arrowhead=tee]; DM_HR -> WD_TD [color="#dc322f", penwidth=2.0, label="② 관류 시간 단축", arrowhead=tee];
+    WD_TS -> WD_TD [color="#dc322f", arrowhead=tee]; WD_TD -> WD_FDIA;
     WD_FDIA -> LY_QENDO [penwidth=2.0, label="심내막하 공급의 시간 성분"];
-    RS_PD -> WD_DPTI; RS_LVEDP -> WD_DPTI [color="#dc322f"]; WD_TD -> WD_DPTI;
-    WD_DPTI -> WD_SEVR; DM_SPTI -> WD_SEVR [color="#dc322f"];
+    RS_PD -> WD_DPTI; RS_LVEDP -> WD_DPTI [color="#dc322f", arrowhead=tee]; WD_TD -> WD_DPTI;
+    WD_DPTI -> WD_SEVR; DM_SPTI -> WD_SEVR [color="#dc322f", arrowhead=tee];
     WD_SEVR -> LY_RATIO;
 
     /* ==================== EDGES: transmural ========================== */
     LY_CAO2 -> LY_SUPPLY; LY_EXTR -> LY_SUPPLY; LY_QENDO -> LY_SUPPLY;
-    LY_SUPPLY -> LY_DEF [color="#dc322f", label="공급 항"];
-    LY_QENDO -> LY_RATIO; LY_QEPI -> LY_RATIO [color="#dc322f", label="분모"];
-    RS_EXTRA -> LY_QENDO [color="#dc322f", label="심내막하에\n선택적으로 작용"];
+    LY_SUPPLY -> LY_DEF [color="#dc322f", label="공급 항", arrowhead=tee];
+    LY_QENDO -> LY_RATIO; LY_QEPI -> LY_RATIO [color="#dc322f", label="분모", arrowhead=tee];
+    RS_EXTRA -> LY_QENDO [color="#dc322f", label="심내막하에\n선택적으로 작용", arrowhead=tee];
     LY_RATIO -> DX_EST [color="#2e7d32", label="<1.0 → ST 하강"];
-    LY_DEF -> EG_ATP [color="#dc322f"]; LY_DEF -> EG_LACT;
+    LY_DEF -> EG_ATP [color="#dc322f", arrowhead=tee]; LY_DEF -> EG_LACT;
 
     /* ==================== EDGES: energetics ========================== */
-    EG_ATP -> SM_KATP [color="#dc322f", label="ATP↓ → K_ATP 개방"];
+    EG_ATP -> SM_KATP [color="#dc322f", label="ATP↓ → K_ATP 개방", arrowhead=tee];
     EG_LATENA -> EG_NAI; EG_NAI -> EG_NCX; EG_NCX -> EG_CADIAST;
-    EG_CADIAST -> DM_DIAST [penwidth=2.0]; EG_CADIAST -> EG_SERCA [color="#dc322f"];
+    EG_CADIAST -> DM_DIAST [penwidth=2.0]; EG_CADIAST -> EG_SERCA [color="#dc322f", arrowhead=tee];
     DM_DIAST -> RS_EXTRA [label="확장기 압축"];
-    EG_FFA -> DM_MVO2 [label="산소당 ATP 감소"]; EG_GLUC -> DM_MVO2 [color="#dc322f"];
+    EG_FFA -> DM_MVO2 [label="산소당 ATP 감소"]; EG_GLUC -> DM_MVO2 [color="#dc322f", arrowhead=tee];
     LY_DEF -> EG_TNI; LY_DEF -> EG_BNP; EG_LACT -> PN_TRPV1;
     LY_DEF -> EG_LATENA [label="허혈 → 지연 INa 증가"];
 
     /* ==================== EDGES: spasm =============================== */
     SP_ACH -> EN_ACHR [color="#2e7d32"]; SP_ACH -> SP_ACHFR [color="#2e7d32"];
-    SP_THRESH -> SP_EPI [color="#dc322f"]; SP_THRESH -> SP_MICRO [color="#dc322f"];
+    SP_THRESH -> SP_EPI [color="#dc322f", arrowhead=tee]; SP_THRESH -> SP_MICRO [color="#dc322f", arrowhead=tee];
     CO_SENS -> SP_EPI; CO_SENS -> SP_MICRO;
     SP_EPI -> RS_REPI [penwidth=2.0]; SP_MICRO -> RS_RART [penwidth=2.0];
     SP_MICRO -> LY_DEF; SP_EPI -> LY_DEF;
@@ -486,7 +489,7 @@ digraph CMD_QSP {
     PN_SPINAL -> PN_CENTR; PN_GAIN -> PN_ANG [penwidth=2.0];
     PN_ADEL -> PN_ANG; PN_CORT -> PN_ANG;
     PN_ANG -> EP_FREQ [color="#2e7d32"]; PN_ANG -> EP_SAQ [color="#2e7d32"];
-    PN_CENTR -> EP_SAQ [color="#dc322f", label="허혈과 무관한\n증상 성분"];
+    PN_CENTR -> EP_SAQ [color="#dc322f", label="허혈과 무관한\n증상 성분", arrowhead=tee];
 
     /* ==================== EDGES: autonomic vicious loop =============== */
     PN_ANG -> LP_PAINSYMP; LP_PAINSYMP -> DM_SYMP [penwidth=2.0];
@@ -512,34 +515,34 @@ digraph CMD_QSP {
     LY_RATIO -> DX_MPRI [color="#2e7d32"];
 
     /* ==================== EDGES: drug actions ======================== */
-    PK_RAN  -> EG_LATENA [color="#268bd2", penwidth=2.0, label="지연 INa 억제"];
-    PK_RAN  -> DM_HR [color="#268bd2", style=dashed, label="−3.6 bpm (RWISE)"];
-    PK_IVA  -> DM_HR [color="#268bd2", penwidth=2.0, label="I_f 차단 (SA node)"];
+    PK_RAN -> EG_LATENA [color="#268bd2", penwidth=2.0, label="지연 INa 억제", arrowhead=tee];
+    PK_RAN -> DM_HR [color="#268bd2", style=dashed, label="−3.6 bpm (RWISE)", arrowhead=tee];
+    PK_IVA -> DM_HR [color="#268bd2", penwidth=2.0, label="I_f 차단 (SA node)", arrowhead=tee];
     PK_IVA  -> WD_TD [color="#268bd2", penwidth=2.0, label="확장기 연장 (공급측 효과)"];
-    PK_BB   -> DM_HR [color="#268bd2"]; PK_BB -> DM_CONTR [color="#268bd2"];
+    PK_BB -> DM_HR [color="#268bd2", arrowhead=tee]; PK_BB -> DM_CONTR [color="#268bd2", arrowhead=tee];
     PK_BB   -> CO_A1 [color="#268bd2", style=dashed, label="비선택적 시\nα1 무저항 수축 위험"];
     PK_BB   -> EN_NO [color="#268bd2", style=dashed, label="nebivolol: β3 → NO"];
-    PK_CCB  -> SM_CAL [color="#268bd2", penwidth=2.0]; PK_CCB -> SP_EPI [color="#268bd2", penwidth=2.0];
-    PK_CCB  -> RS_PA [color="#dc322f", style=dashed, label="구동압 하강"];
+    PK_CCB -> SM_CAL [color="#268bd2", penwidth=2.0, arrowhead=tee]; PK_CCB -> SP_EPI [color="#268bd2", penwidth=2.0, arrowhead=tee];
+    PK_CCB -> RS_PA [color="#dc322f", style=dashed, label="구동압 하강", arrowhead=tee];
     PK_NIC  -> SM_KATP [color="#268bd2"]; PK_NIC -> SM_CGMP [color="#268bd2"];
-    PK_ZIB  -> CO_ETA [color="#268bd2", penwidth=2.0, label="ETA 선택적 차단"];
-    PK_ZIB  -> RS_PA [color="#dc322f", penwidth=2.0, label="혈압 하강 (상쇄①)"];
+    PK_ZIB -> CO_ETA [color="#268bd2", penwidth=2.0, label="ETA 선택적 차단", arrowhead=tee];
+    PK_ZIB -> RS_PA [color="#dc322f", penwidth=2.0, label="혈압 하강 (상쇄①)", arrowhead=tee];
     PK_ZIB  -> RS_VOL [color="#dc322f", penwidth=2.0, label="체액 보유 (상쇄②)"];
     PK_ZIB  -> CO_ET1 [color="#dc322f", style=dashed, label="혈중 ET-1 상승\n(표적 매개)"];
-    PK_ACEI -> ST_ML [color="#268bd2", label="리모델링 역전(월∼년)"];
-    PK_ACEI -> EN_NO [color="#268bd2"]; PK_ACEI -> CO_AVP [color="#268bd2"];
-    PK_ACEI -> RS_PA [color="#dc322f", style=dashed];
-    PK_STAT -> EN_ROS [color="#268bd2"]; PK_STAT -> CO_ROCK [color="#268bd2", label="isoprenylation↓"];
-    PK_STAT -> RF_LDL [color="#268bd2"];
-    PK_FAS  -> CO_ROCK [color="#268bd2", penwidth=2.0];
-    PK_PDE5 -> SM_PDE5 [color="#268bd2"];
-    PK_NTG  -> RS_REPI [color="#268bd2", label="심표면 확장 우세"];
-    PK_NTG  -> SM_TONE [color="#268bd2", style=dashed, label="세동맥 효과는 약함"];
+    PK_ACEI -> ST_ML [color="#268bd2", label="리모델링 역전(월∼년)", arrowhead=tee];
+    PK_ACEI -> EN_NO [color="#268bd2"]; PK_ACEI -> CO_AVP [color="#268bd2", arrowhead=tee];
+    PK_ACEI -> RS_PA [color="#dc322f", style=dashed, arrowhead=tee];
+    PK_STAT -> EN_ROS [color="#268bd2", arrowhead=tee]; PK_STAT -> CO_ROCK [color="#268bd2", label="isoprenylation↓", arrowhead=tee];
+    PK_STAT -> RF_LDL [color="#268bd2", arrowhead=tee];
+    PK_FAS -> CO_ROCK [color="#268bd2", penwidth=2.0, arrowhead=tee];
+    PK_PDE5 -> SM_PDE5 [color="#268bd2", arrowhead=tee];
+    PK_NTG -> RS_REPI [color="#268bd2", label="심표면 확장 우세", arrowhead=tee];
+    PK_NTG -> SM_TONE [color="#268bd2", style=dashed, label="세동맥 효과는 약함", arrowhead=tee];
     PK_NTG  -> DM_HR [color="#dc322f", style=dashed, label="반사성 빈맥"];
-    PK_AMI  -> AU_A1 [color="#268bd2", label="통각 신호 차단"];
-    PK_AMI  -> AU_A2A [color="#dc322f", style=dashed, label="확장 예비력도 차단"];
-    PK_TMZ  -> EG_FFA [color="#268bd2"]; PK_TMZ -> EG_GLUC [color="#268bd2"];
-    PK_IMI  -> PN_CENTR [color="#268bd2", penwidth=2.0];
+    PK_AMI -> AU_A1 [color="#268bd2", label="통각 신호 차단", arrowhead=tee];
+    PK_AMI -> AU_A2A [color="#dc322f", style=dashed, label="확장 예비력도 차단", arrowhead=tee];
+    PK_TMZ -> EG_FFA [color="#268bd2", arrowhead=tee]; PK_TMZ -> EG_GLUC [color="#268bd2"];
+    PK_IMI -> PN_CENTR [color="#268bd2", penwidth=2.0, arrowhead=tee];
 
     /* ==================== EDGES: trial-design dilution ================ */
     TR_MIX -> TR_POWER [color="#8d6e00", penwidth=2.0, label="유병분율"];
@@ -568,7 +571,7 @@ digraph CMD_QSP {
     SR_RX3 -> EP_SAQ [color="#117864"]; SR_RX4 -> EP_SAQ [color="#117864"];
 
     /* ==================== EDGES: endpoints =========================== */
-    EP_FREQ -> EP_SAQ; EP_SAQ -> EP_QOL; LY_DEF -> EP_EXDUR [color="#dc322f"];
+    EP_FREQ -> EP_SAQ; EP_SAQ -> EP_QOL; LY_DEF -> EP_EXDUR [color="#dc322f", arrowhead=tee];
     WD_SEVR -> EP_EXDUR; EP_FREQ -> EP_HOSP; EP_HOSP -> EP_MACE [penwidth=2.0, label="WARRIOR의 주 성분"];
     EG_TNI -> EP_MACE; EG_BNP -> EP_HFPEF;
     ST_ICF -> EP_HFPEF [color="#8e44ad"]; RS_LVEDP -> EP_HFPEF;
@@ -581,7 +584,7 @@ digraph CMD_QSP {
                label="기능적 endotype:\n안정 긴장도↓ → 안정 유량↑ → CFR 분모↑"];
     ST_RMIN -> DX_CFR [color="#8e44ad", penwidth=2.0,
                label="구조적 endotype:\n최대충혈 유량 상한 → CFR 분자↓"];
-    LY_QENDO -> LY_DEF [color="#dc322f", penwidth=2.0];
+    LY_QENDO -> LY_DEF [color="#dc322f", penwidth=2.0, arrowhead=tee];
     PK_IVA -> DX_CFR [color="#268bd2", style=dashed,
                label="분모를 낮춰 CFR을 올림\n(절대 유량은 늘지 않음)"];
     PK_NIC -> DX_CFR [color="#268bd2", style=dashed,

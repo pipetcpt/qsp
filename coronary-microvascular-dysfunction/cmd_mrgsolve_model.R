@@ -95,7 +95,8 @@
 ##  UNITS.  Time h.  Pressure mmHg.  Velocity cm/s.  Resistance mmHg/(cm/s).
 ##  MVO2 mL O2/min/100 g.  Perfusion mL/min/g.  Concentrations mg/L.
 ##
-##  COMPARTMENTS.  60 ODEs = 29 physiology + 31 PK/metabolite.
+##  COMPARTMENTS.  64 ODEs = 33 physiology (incl. three fast arteriolar loops)
+##  + 31 PK/metabolite.
 ##  DRUGS.  14: ranolazine, ivabradine, bisoprolol, nebivolol, amlodipine,
 ##  diltiazem, nicorandil, zibotentan, ramipril, atorvastatin, fasudil,
 ##  sildenafil, aminophylline, imipramine — plus adenosine and acetylcholine
@@ -240,7 +241,8 @@ MCID_SAQ : 10.0   : Clinically important SAQ difference (U)
 // ---- biomarkers / outcome ------------------------------------------------
 KTNI_OFF : 0.35   : hs-cTnI equilibration rate (1/h)
 TNI_MAX  : 14.0   : hs-cTnI ceiling above baseline (ng/L)
-KBNP_ON  : 6.0    : NT-proBNP production per mmHg of LVEDP above baseline
+BNP_B    : 60.0   : NT-proBNP at baseline filling pressure (pg/mL)
+K_BNP_LP : 0.12   : ln NT-proBNP per mmHg of LVEDP above baseline (assumption)
 KBNP_OFF : 0.02   : NT-proBNP elimination (1/h)
 H0_MORT  : 0.0155 : Baseline mortality hazard (per year)
 H0_HOSP  : 0.075  : Baseline angina-hospitalisation hazard (per year)
@@ -355,8 +357,10 @@ CBT      : 0 : Cognitive behavioural therapy for chest pain (0/1)
 TMZ      : 0 : Trimetazidine, oxygen-sparing metabolic shift (0/1)
 NOBPDROP : 0 : Counterfactual: suppress the drug blood-pressure fall (0/1)
 NOFLUID  : 0 : Counterfactual: suppress drug fluid retention (0/1)
-WL_FIX   : 0 : If > 0, hold workload at this value instead of the diurnal
-               profile (used for provocation and sensitivity runs)
+WL_FIX   : 0 : If > 0 hold workload at this value instead of the diurnal profile
+KEEP_INIT: 0 : 1 = keep init() values (skip the $MAIN initial conditions)
+SENS0    : -1 : Initial central sensitisation; < 0 uses SENS_BAS/(1+SENS_BAS)
+MVO2_SCL : 1 : Multiplier on MVO2 (used to hold demand fixed in the HR sweep)
 
 $CMT @annotated
 // ---- endothelium and constrictors (5) ------------------------------------
@@ -391,9 +395,13 @@ CHMACE : Cumulative MACE hazard (-)
 CHHOSP : Cumulative angina-hospitalisation hazard (-)
 AUCDEF : Cumulative subendocardial oxygen deficit (mL O2/100 g)
 AUCNOC : Cumulative afferent drive (arbitrary units x h)
-// ---- fast arteriolar loop (2) --------------------------------------------
+// ---- fast arteriolar loops (6) --------------------------------------------
 TONE_E : Subendocardial arteriolar activation (0-1)
 TONE_P : Subepicardial arteriolar activation (0-1)
+TONE_RE : Subendocardial tone of the resting loop (workload 1), hazard CFR (0-1)
+TONE_RP : Subepicardial tone of the resting loop (workload 1), hazard CFR (0-1)
+TONE_SE : Subendocardial tone during a spasm episode (0-1)
+TONE_SP : Subepicardial tone during a spasm episode (0-1)
 // ---- daily burden filters (2) --------------------------------------------
 BI     : 24 h filtered subendocardial deficit (mL O2/min/100 g)
 BN     : 24 h filtered afferent drive (-)
@@ -439,15 +447,6 @@ double cmd_emax(double conc, double ec50, double emax) {
   return emax * conc / (ec50 + conc);
 }
 
-// Systolic duration (s).  Shortens with rate, but sub-proportionally, which is
-// exactly why heart rate costs the subendocardium diastolic time.
-double cmd_tsys(double hr) {
-  double tcyc = 60.0 / hr;
-  double ts   = 0.30 * sqrt(60.0 / hr);
-  if (ts > 0.62 * tcyc) ts = 0.62 * tcyc;
-  return ts;
-}
-
 // Diurnal activity profile: 15 h at rest, 6 h light, 2.5 h moderate, 0.5 h
 // stair-climbing.  The Python reference integrates the same distribution by
 // quadrature.  bug B22: an earlier profile topped out below the workload at
@@ -486,40 +485,202 @@ double cmd_vlayer(int layer, double Rart, double fdia, double Pd, double Pdsys,
           + (1.0 - fdia) * phi_sys * CMD_POS(Pdsys - pv)) / Rl;
 }
 
+// ---------------------------------------------------------------------------
+// Shared algebra (validation 2026-12-16).  v1 of this file evaluated the
+// catheter-laboratory indices from the ODE tone states, i.e. at whatever
+// workload the diurnal profile happened to be at, ran the spasm state on the
+// non-spasm tone, ran the acetylcholine test with the controller switched
+// off, and had no instantaneous exercise read-out at all, so its Bruce test
+// measured the 24 h filter.  The helpers below are line-for-line ports of
+// systemic(), demand(), passive_tone() and fast_solve() in
+// cmd_reference_model.py, so every index is computed the way the reference
+// computes it.  The parameter vector is filled by CMD_K inside each block.
+// ---------------------------------------------------------------------------
+#define CMD_K double cmdk[46] = {A_TONE, W_ENDO, W_EPI, RCOMP_K, PHI_SYS, TONE_REF, G_AUTO, TONE_MAX, PV, KCONV, CAO2, E_REST, E_MAX, F_END_DM, F_EPI_DM, A_ADO_DF, A_ADO_OF, MVO2_REF, K_NOC_DF, K_NOC_AD, K_ET_TN, F_ETA, F_ETB2, K_ROCK_TN, K_A1_TN, K_NO_TN, F_ADO_REV, K_MYO, HR0, K_SYMP_HR, KHR_WL, SBP0, KSBP, KDBP_WL, DBP0, FR_DIA_P, FR_SYS_P, TSYS_K, MVO2_B0, K_TTI, SIGMA_RF, K_CTR, K_DIAST, K_TEN_CD, MVO2_SCL, FFR0};
+
+struct cmd_hemo_t { double HR, SBP, DBP, Pdia, Psys, tcyc, tsys, fdia; };
+
+cmd_hemo_t cmd_hemo(double wl, double f_HR, double f_MAP, double symp,
+                    const double* k) {
+  cmd_hemo_t h;
+  h.HR = k[28] * (1.0 - f_HR) * (1.0 + k[29] * symp) + k[30] * (wl - 1.0);
+  if (h.HR < 38.0)  h.HR = 38.0;
+  if (h.HR > 190.0) h.HR = 190.0;
+  double md = (f_MAP > 0.25) ? 0.25 : f_MAP;
+  h.SBP = (k[31] + k[32] * (wl - 1.0)) * (1.0 - md) * (1.0 + 0.35 * k[29] * symp);
+  h.DBP = (k[34] + k[33] * (wl - 1.0)) * (1.0 - md);
+  h.Pdia = h.DBP + k[35] * (h.SBP - h.DBP);
+  h.Psys = h.DBP + k[36] * (h.SBP - h.DBP);
+  h.tcyc = 60.0 / h.HR;
+  // systolic duration shortens with rate sub-proportionally, which is exactly
+  // why heart rate costs the subendocardium diastolic time
+  h.tsys = k[37] * sqrt(60.0 / h.HR);
+  if (h.tsys > 0.62 * h.tcyc) h.tsys = 0.62 * h.tcyc;
+  h.fdia = (h.tcyc - h.tsys) / h.tcyc;
+  return h;
+}
+
+double cmd_mvo2(const cmd_hemo_t& h, double wl, double f_CTR, double cad,
+                double f_MVO2, const double* k) {
+  double sigma = h.SBP / k[40];
+  double ctr = (1.0 + 0.50 * (wl - 1.0)) * (1.0 - f_CTR);
+  double ten = 1.0 + k[43] * (cad - 1.0);
+  return (k[38] + k[39] * h.HR * sigma + k[41] * ctr + k[42] * ten)
+         * (1.0 - f_MVO2) * k[44];
+}
+
+// Constrictor tone the metabolic controller does not generate.  Only
+// (1 - F_ADO_REV) of it survives exogenous adenosine (bug B2, bug B14).  The
+// spasm and acetylcholine increments are added before the clamp, as in the
+// reference.
+double cmd_tp(double et1, double rock, double symp, double no, double e_eta,
+              double f_A1, double d_NO, double f_TONE, bool hyper,
+              double add, const double* k) {
+  double et_eff = (et1 - 1.0) * (k[21] * (1.0 - e_eta) + k[22]);
+  double t = k[20] * CMD_POS(et_eff) + k[23] * CMD_POS(rock - 1.0)
+           + k[24] * symp * (1.0 - f_A1)
+           - k[25] * (no - 1.0 + d_NO) - f_TONE;
+  if (hyper) t *= (1.0 - k[26]);
+  t += add;
+  if (t < 0.0) t = 0.0;
+  if (t > k[7]) t = k[7];
+  return t;
+}
+
+// Velocity of one layer at a given tone, and the controller target for it.
+// These carry the three fast loops that are integrated as ODEs in $ODE
+// (non-spasm at the current workload, spasm episode, resting reference).
+double cmd_v_at(int L, double Rmin, double tone, const cmd_hemo_t& h,
+                double ffr_loss, double lvedp, const double* k) {
+  double Pd  = h.Pdia * k[45] * (1.0 - ffr_loss);
+  double Pds = h.Psys * k[45] * (1.0 - ffr_loss);
+  return cmd_vlayer(L, Rmin / pow(1.0 - k[0] * tone, 4.0), h.fdia, Pd, Pds,
+                    k[8], lvedp, k[1], k[2], k[3], k[4]);
+}
+double cmd_tgt(double v, double vreq, double tp, const cmd_hemo_t& h,
+               const double* k) {
+  double myo = k[27] * (h.Pdia - 90.0) / 90.0;
+  double tg = k[5] + k[6] * (v / vreq - 1.0) + myo + tp;
+  if (tg < 0.0) tg = 0.0;
+  if (tg > k[7]) tg = k[7];
+  return tg;
+}
+
+struct cmd_fast_t {
+  double v_e, v_p, v, tone_e, tone_p, def_e, def_p, noci, Pd, dpti, spti, sevr,
+         mvo2;
+};
+
+// Steady state of the two-layer arteriolar loop by bisection; the residual is
+// monotone in tone, so bisection always converges (Python bug B11).  With
+// solve = false the tone is held at tp (adenosine hyperaemia).
+cmd_fast_t cmd_fast(bool solve, double Rmin, double tp, const cmd_hemo_t& h,
+                    double mvo2, double ffr_loss, double lvedp, double off,
+                    double f_A1, const double* k) {
+  cmd_fast_t r;
+  double Pd  = h.Pdia * k[45] * (1.0 - ffr_loss);
+  double Pds = h.Psys * k[45] * (1.0 - ffr_loss);
+  double myo = k[27] * (h.Pdia - 90.0) / 90.0;
+  double kO2 = k[9] * 100.0 * k[10];
+  double v[2], tone[2], dem[2];
+  for (int L = 0; L < 2; ++L) {
+    dem[L] = mvo2 * (L == 0 ? k[13] : k[14]);
+    double vreq = dem[L] / (kO2 * k[11]) * (1.0 + off);
+    double t = tp;
+    if (solve) {
+      double lo = 0.0, hi = k[7];
+      double rlo, rhi;
+      {
+        double vv = cmd_vlayer(L, Rmin / pow(1.0 - k[0] * lo, 4.0), h.fdia, Pd,
+                               Pds, k[8], lvedp, k[1], k[2], k[3], k[4]);
+        double tg = k[5] + k[6] * (vv / vreq - 1.0) + myo + tp;
+        if (tg < 0.0) tg = 0.0; if (tg > k[7]) tg = k[7];
+        rlo = tg - lo;
+      }
+      {
+        double vv = cmd_vlayer(L, Rmin / pow(1.0 - k[0] * hi, 4.0), h.fdia, Pd,
+                               Pds, k[8], lvedp, k[1], k[2], k[3], k[4]);
+        double tg = k[5] + k[6] * (vv / vreq - 1.0) + myo + tp;
+        if (tg < 0.0) tg = 0.0; if (tg > k[7]) tg = k[7];
+        rhi = tg - hi;
+      }
+      if (rlo <= 0.0) t = lo;
+      else if (rhi >= 0.0) t = hi;
+      else {
+        for (int i = 0; i < 26; ++i) {
+          double mid = 0.5 * (lo + hi);
+          double vv = cmd_vlayer(L, Rmin / pow(1.0 - k[0] * mid, 4.0), h.fdia,
+                                 Pd, Pds, k[8], lvedp, k[1], k[2], k[3], k[4]);
+          double tg = k[5] + k[6] * (vv / vreq - 1.0) + myo + tp;
+          if (tg < 0.0) tg = 0.0; if (tg > k[7]) tg = k[7];
+          if (tg - mid > 0.0) lo = mid; else hi = mid;
+        }
+        t = 0.5 * (lo + hi);
+      }
+    }
+    tone[L] = t;
+    v[L] = cmd_vlayer(L, Rmin / pow(1.0 - k[0] * t, 4.0), h.fdia, Pd, Pds,
+                      k[8], lvedp, k[1], k[2], k[3], k[4]);
+  }
+  r.v_e = v[0]; r.v_p = v[1]; r.v = 0.5 * (v[0] + v[1]);
+  r.tone_e = tone[0]; r.tone_p = tone[1];
+  r.def_e = CMD_POS(dem[0] - v[0] * kO2 * k[12]);
+  r.def_p = CMD_POS(dem[1] - v[1] * kO2 * k[12]);
+  // bug B13/B16: two afferent sources - true deficit, and the adenosine arm
+  // the controller offset drives on its own in proportion to EXCESS demand
+  double ado = 1.0 + k[15] * r.def_e / (1.0 + r.def_e)
+               + k[16] * off * CMD_POS(mvo2 / k[17] - 1.0);
+  r.noci = k[18] * r.def_e + k[19] * (ado - 1.0) * (1.0 - f_A1);
+  r.Pd = Pd;
+  r.dpti = CMD_POS(Pd - lvedp) * h.tcyc * h.fdia;
+  r.spti = h.Psys * h.tsys;
+  r.sevr = (r.spti > 0.0) ? r.dpti / r.spti : 0.0;
+  r.mvo2 = mvo2;
+  return r;
+}
+
 $MAIN
 // ---------------------------------------------------------------------------
 // Initial conditions.  The endothelial block has a closed-form steady state
 // that does not depend on flow, so the patient starts exactly at it and any
 // drift below is a drug effect rather than an initialisation transient.
+// KEEP_INIT = 1 leaves the compartments at whatever init() supplied
+// (validation 2026-12-16: v1 always overwrote them here, so the Bruce test,
+// which restarts from a treated state, was run on an untreated patient).
 // ---------------------------------------------------------------------------
-double ros0 = KROS_BAS * (1.0 + 0.55 * (INFL - 1.0)) * 2.857;
-double bh40 = 1.0 / (1.0 + KBH4_OX * CMD_POS(ros0 - 1.0));
-double no0  = bh40 / ros0;
-double et0  = KET_SYN * (1.0 + A_INFL_E * (INFL - 1.0) + A_GENE_E * GENO)
-              / ((1.0 + B_NO_ET * no0) * KET_CLR);
-
-ROS_0   = ros0;
-BH4_0   = bh40;
-NO_0    = no0;
-ET1_0   = et0;
-ROCK_0  = ROCK_D;
-ML_0    = RMIN_F - 1.0;
-CAPD_0  = 1.0 / (1.0 + 0.45 * (RMIN_F - 1.0));
-PVF_0   = 0.6 * (RMIN_F - 1.0);
-ICF_0   = 0.25 * (INFL - 1.0);
-LVH_0   = 1.0 + 0.10 * (INFL - 1.0);
-LVEDP_0 = LVEDP0 + K_ICF_LP * 0.25 * (INFL - 1.0);
-VOL_0   = 1.0;
-NAI_0   = 1.0;
-CAD_0   = 1.0;
-SENS_0  = SENS_BAS / (SENS_BAS + 1.0);
-SYMP_0  = 0.0;
-ANG_0   = 0.0;
-SAQ_0   = 70.0;
-TNI_0   = 3.0;
-BNP_0   = 60.0;
-TONE_E_0 = 0.45;
-TONE_P_0 = 0.45;
+if (KEEP_INIT < 0.5) {
+  double ros0 = KROS_BAS * (1.0 + 0.55 * (INFL - 1.0)) * 2.857;
+  double bh40 = 1.0 / (1.0 + KBH4_OX * CMD_POS(ros0 - 1.0));
+  double no0  = bh40 / ros0;
+  double et0  = KET_SYN * (1.0 + A_INFL_E * (INFL - 1.0) + A_GENE_E * GENO)
+                / ((1.0 + B_NO_ET * no0) * KET_CLR);
+  ROS_0   = ros0;
+  BH4_0   = bh40;
+  NO_0    = no0;
+  ET1_0   = et0;
+  ROCK_0  = ROCK_D;
+  ML_0    = RMIN_F - 1.0;
+  CAPD_0  = 1.0 / (1.0 + 0.45 * (RMIN_F - 1.0));
+  PVF_0   = 0.6 * (RMIN_F - 1.0);
+  ICF_0   = 0.25 * (INFL - 1.0);
+  LVH_0   = 1.0 + 0.10 * (INFL - 1.0);
+  LVEDP_0 = LVEDP0 + K_ICF_LP * 0.25 * (INFL - 1.0);
+  VOL_0   = 1.0;
+  NAI_0   = 1.0;
+  CAD_0   = 1.0;
+  SENS_0  = (SENS0 >= 0.0) ? SENS0 : SENS_BAS / (SENS_BAS + 1.0);
+  SYMP_0  = 0.0;
+  ANG_0   = 0.0;
+  SAQ_0   = 70.0;
+  TNI_0   = 3.0;
+  BNP_0   = BNP_B * exp(K_BNP_LP * (LVEDP_0 - LVEDP0));
+  TONE_E_0 = 0.45;
+  TONE_P_0 = 0.45;
+  TONE_RE_0 = 0.45;
+  TONE_RP_0 = 0.45;
+  TONE_SE_0 = 0.45;
+  TONE_SP_0 = 0.45;
+}
 
 $ODE
 // ===========================================================================
@@ -569,106 +730,65 @@ double d_SPASM = 0.34 * (1.0 - anti_sp);
 double f_MVO2  = (TMZ > 0.5) ? 0.055 : 0.0;
 
 // ===========================================================================
-// 2.  SYSTEMIC HAEMODYNAMICS AT THE CURRENT WORKLOAD
+// 2.  SYSTEMIC HAEMODYNAMICS AND DEMAND AT THE CURRENT WORKLOAD
 // ===========================================================================
+CMD_K
 double wl = (WL_FIX > 0.0) ? WL_FIX : cmd_wl(SOLVERTIME);
-
-double HR = HR0 * (1.0 - f_HR) * (1.0 + K_SYMP_HR * SYMP) + KHR_WL * (wl - 1.0);
-if (HR < 38.0)  HR = 38.0;
-if (HR > 190.0) HR = 190.0;
-
-double SBP = (SBP0 + KSBP * (wl - 1.0)) * (1.0 - f_MAP)
-             * (1.0 + 0.35 * K_SYMP_HR * SYMP);
-double DBP  = (DBP0 + KDBP_WL * (wl - 1.0)) * (1.0 - f_MAP);
-double Pdia = DBP + FR_DIA_P * (SBP - DBP);
-double Psys = DBP + FR_SYS_P * (SBP - DBP);
-double tcyc = 60.0 / HR;
-double tsys = cmd_tsys(HR);
-double fdia = (tcyc - tsys) / tcyc;
-
+cmd_hemo_t hw = cmd_hemo(wl, f_HR, f_MAP, SYMP, cmdk);
+double fdia = hw.fdia;
 // exercise filling pressure (bug B22): the dominant subendocardial insult
 double lvedp_w = LVEDP + K_LVDP_W * (1.0 + K_ICF_LW * ICF) * CMD_POS(wl - 1.0);
-
-// ===========================================================================
-// 3.  DEMAND
-// ===========================================================================
-double sigma = SBP / SIGMA_RF;
-double ctr   = (1.0 + 0.50 * (wl - 1.0)) * (1.0 - f_CTR);
-double ten   = 1.0 + K_TEN_CD * (CAD - 1.0);
-double mvo2  = (MVO2_B0 + K_TTI * HR * sigma + K_CTR * ctr + K_DIAST * ten)
-               * (1.0 - f_MVO2);
+double mvo2  = cmd_mvo2(hw, wl, f_CTR, CAD, f_MVO2, cmdk);
 double dem_e = mvo2 * F_END_DM;
 double dem_p = mvo2 * F_EPI_DM;
 double kO2   = KCONV * 100.0 * CAO2;
-
-// required velocity per layer.  AUTO_OFF is the controller defect that DEFINES
-// the functional endotype: the arterioles behave as though demand were
-// AUTO_OFF x 100% higher than it is (bug B1 - a working controller cannot
-// produce a low resting MR beside a normal minimal MR any other way).
+// AUTO_OFF is the controller defect that DEFINES the functional endotype: the
+// arterioles behave as though demand were AUTO_OFF x 100% higher than it is
+// (bug B1 - a working controller cannot produce a low resting MR beside a
+// normal minimal MR any other way).
 double vreq_e = dem_e / (kO2 * E_REST) * (1.0 + AUTO_OFF);
 double vreq_p = dem_p / (kO2 * E_REST) * (1.0 + AUTO_OFF);
 
 // ===========================================================================
-// 4.  RESISTANCE AND THE TWO-LAYER FLOW
+// 3.  RESISTANCE, PASSIVE TONE AND SPASM
 // ===========================================================================
 double capd = (CAPD < 0.35) ? 0.35 : CAPD;
 double structf = (1.0 + W_ML * ML + W_PVF * PVF) / capd;
-
-// spontaneous spasm: a fraction of the day in which a series obstruction and a
-// bed occlusion appear.  bug B20: written as extra arteriolar TONE the
-// controller simply absorbed it and a vasospastic patient could not become
-// ischaemic at all.
-double sev   = SPASM * (1.0 - anti_sp) * (1.0 + 0.5 * CMD_POS(ROCK - 1.0));
-double shut  = SPASM_SH * sev;  if (shut > 0.80) shut = 0.80;
-double p_sp  = P_SP_DAY * SPASM * (1.0 - anti_sp);
-if (p_sp > 0.5) p_sp = 0.5;
-
-// constrictor tone that the metabolic controller does not generate.  Only
-// (1 - F_ADO_REV) of it survives exogenous adenosine (bug B2 and bug B14).
-double et_eff = (ET1 - 1.0) * (F_ETA * (1.0 - e_zib_eta) + F_ETB2);
-double tp = K_ET_TN * CMD_POS(et_eff)
-          + K_ROCK_TN * CMD_POS(ROCK - 1.0)
-          + K_A1_TN * SYMP * (1.0 - f_A1)
-          - K_NO_TN * (NO - 1.0 + d_NO) - f_TONE;
-if (tp < 0.0) tp = 0.0;
-if (tp > TONE_MAX) tp = TONE_MAX;
-
-double myo = K_MYO * (Pdia - 90.0) / 90.0;
-
-// --- non-spasm state ---
 double Rmin_ns = RMIN0 * structf;
-double Pd_ns   = Pdia * FFR0;
-double Pds_ns  = Psys * FFR0;
+double tp = cmd_tp(ET1, ROCK, SYMP, NO, e_zib_eta, f_A1, d_NO, f_TONE, false,
+                   0.0, cmdk);
+double myo = K_MYO * (hw.Pdia - 90.0) / 90.0;
+
+// spontaneous spasm (bug B20, bug B15): an episodic state that occupies a
+// fraction of the day.  During it part of the bed is shut, distal pressure
+// is lost upstream, and spasm tone is added; the arteriolar controller (15 s)
+// re-equilibrates within an episode, so the spasm state is solved as its own
+// fixed point.  v1 of this file ran the spasm state on the NON-spasm tone,
+// omitted the spasm tone and put the ROCK factor on the pressure loss, which
+// doubled angina in the vasospastic endotype relative to the reference.
+double frac_sp = d_SPASM / 0.34;                 // 1 - anti-spasm cover
+double sev   = SPASM * frac_sp * (1.0 + 0.5 * CMD_POS(ROCK - 1.0));
+double shut  = SPASM_SH * sev;  if (shut > 0.80) shut = 0.80;
+double Rmin_sp = Rmin_ns / ((1.0 - shut) > 0.15 ? (1.0 - shut) : 0.15);
+double ffr_sp  = SPASM_PD * SPASM * frac_sp;  if (ffr_sp > 0.75) ffr_sp = 0.75;
+double tp_sp = cmd_tp(ET1, ROCK, SYMP, NO, e_zib_eta, f_A1, d_NO, f_TONE, false,
+                      d_SPASM * SPASM * (1.0 + 2.0 * ROCK), cmdk);
+double p_sp  = P_SP_DAY * SPASM * frac_sp;  if (p_sp > 0.5) p_sp = 0.5;
+
+// ===========================================================================
+// 4.  THE TWO-LAYER FLOW.  Non-spasm state: the fast loop is a pair of ODEs
+//     (tau = 15 s; LSODA handles the stiffness).
+// ===========================================================================
+double Pd_ns   = hw.Pdia * FFR0;
+double Pds_ns  = hw.Psys * FFR0;
 double Rart_e  = Rmin_ns / pow(1.0 - A_TONE * TONE_E, 4.0);
 double Rart_p  = Rmin_ns / pow(1.0 - A_TONE * TONE_P, 4.0);
 double v_e_ns  = cmd_vlayer(0, Rart_e, fdia, Pd_ns, Pds_ns, PV, lvedp_w,
                             W_ENDO, W_EPI, RCOMP_K, PHI_SYS);
 double v_p_ns  = cmd_vlayer(1, Rart_p, fdia, Pd_ns, Pds_ns, PV, lvedp_w,
                             W_ENDO, W_EPI, RCOMP_K, PHI_SYS);
-
-// --- spasm state (same tone, obstructed bed and lost distal pressure) ---
-double ffr_sp  = 1.0 - SPASM_PD * sev;  if (ffr_sp < 0.25) ffr_sp = 0.25;
-double Rmin_sp = RMIN0 * structf / (1.0 - shut);
-double Pd_sp   = Pdia * FFR0 * ffr_sp;
-double Pds_sp  = Psys * FFR0 * ffr_sp;
-double v_e_sp  = cmd_vlayer(0, Rmin_sp / pow(1.0 - A_TONE * TONE_E, 4.0), fdia,
-                            Pd_sp, Pds_sp, PV, lvedp_w, W_ENDO, W_EPI,
-                            RCOMP_K, PHI_SYS);
-double v_p_sp  = cmd_vlayer(1, Rmin_sp / pow(1.0 - A_TONE * TONE_P, 4.0), fdia,
-                            Pd_sp, Pds_sp, PV, lvedp_w, W_ENDO, W_EPI,
-                            RCOMP_K, PHI_SYS);
-
-// duty-cycle weighted flows and deficits
-double v_e = (1.0 - p_sp) * v_e_ns + p_sp * v_e_sp;
-double v_p = (1.0 - p_sp) * v_p_ns + p_sp * v_p_sp;
 double def_e_ns = CMD_POS(dem_e - v_e_ns * kO2 * E_MAX);
-double def_e_sp = CMD_POS(dem_e - v_e_sp * kO2 * E_MAX);
-double def_e = (1.0 - p_sp) * def_e_ns + p_sp * def_e_sp;
-double def_p = CMD_POS(dem_p - v_p * kO2 * E_MAX);
 
-// ===========================================================================
-// 5.  THE FAST CONTROL LOOP (tau = 15 s; LSODA handles the stiffness)
-// ===========================================================================
 double tgt_e = TONE_REF + G_AUTO * (v_e_ns / vreq_e - 1.0) + myo + tp;
 double tgt_p = TONE_REF + G_AUTO * (v_p_ns / vreq_p - 1.0) + myo + tp;
 if (tgt_e < 0.0) tgt_e = 0.0;  if (tgt_e > TONE_MAX) tgt_e = TONE_MAX;
@@ -677,17 +797,31 @@ dxdt_TONE_E = (tgt_e - TONE_E) / TAU_TONE;
 dxdt_TONE_P = (tgt_p - TONE_P) / TAU_TONE;
 
 // ===========================================================================
-// 6.  AFFERENT SIGNAL
+// 5.  AFFERENT SIGNAL AND DAILY BURDEN
 // ===========================================================================
 // bug B13/B16: the afferent drive has TWO sources - a true deficit and the
 // adenosine arm that the controller offset drives on its own, the latter
 // scaling with EXCESS demand so that it vanishes at rest and rises on
-// exertion.  Only the second is blocked by aminophylline.  Without it the
-// functional endotype, whose minimal resistance is normal and whose deficit is
-// therefore zero at every workload, has no symptoms at all.
-double ado = 1.0 + A_ADO_DF * def_e / (1.0 + def_e)
-             + A_ADO_OF * AUTO_OFF * CMD_POS(mvo2 / MVO2_REF - 1.0);
-double noci = K_NOC_DF * def_e + K_NOC_AD * (ado - 1.0) * (1.0 - f_A1);
+// exertion.  Only the second is blocked by aminophylline.
+double ado_ns = 1.0 + A_ADO_DF * def_e_ns / (1.0 + def_e_ns)
+                + A_ADO_OF * AUTO_OFF * CMD_POS(mvo2 / MVO2_REF - 1.0);
+double noci_ns = K_NOC_DF * def_e_ns + K_NOC_AD * (ado_ns - 1.0) * (1.0 - f_A1);
+double def_e = def_e_ns;
+double noci  = noci_ns;
+// spasm-episode loop (tau 15 s), integrated whether or not spasm occurs
+double v_e_sp = cmd_v_at(0, Rmin_sp, TONE_SE, hw, ffr_sp, lvedp_w, cmdk);
+double v_p_sp = cmd_v_at(1, Rmin_sp, TONE_SP, hw, ffr_sp, lvedp_w, cmdk);
+dxdt_TONE_SE = (cmd_tgt(v_e_sp, vreq_e, tp_sp, hw, cmdk) - TONE_SE) / TAU_TONE;
+dxdt_TONE_SP = (cmd_tgt(v_p_sp, vreq_p, tp_sp, hw, cmdk) - TONE_SP) / TAU_TONE;
+if (p_sp > 1e-6) {
+  double def_e_sp = CMD_POS(dem_e - v_e_sp * kO2 * E_MAX);
+  double ado_sp = 1.0 + A_ADO_DF * def_e_sp / (1.0 + def_e_sp)
+                  + A_ADO_OF * AUTO_OFF * CMD_POS(mvo2 / MVO2_REF - 1.0);
+  double noci_sp = K_NOC_DF * def_e_sp
+                   + K_NOC_AD * (ado_sp - 1.0) * (1.0 - f_A1);
+  def_e = (1.0 - p_sp) * def_e_ns + p_sp * def_e_sp;
+  noci  = (1.0 - p_sp) * noci_ns  + p_sp * noci_sp;
+}
 
 dxdt_BI = (def_e - BI) / TAU_BURD;
 dxdt_BN = (noci - BN) / TAU_BURD;
@@ -775,17 +909,28 @@ dxdt_SAQ = (saq_ss - SAQ) / TAU_SAQ;
 // 11.  BIOMARKERS AND HAZARDS
 // ===========================================================================
 dxdt_TNI = KTNI_OFF * (3.0 + TNI_MAX * BI / (2.5 + BI) - TNI);   // bug B6
-dxdt_BNP = KBNP_ON * (LVEDP - LVEDP0) - KBNP_OFF * (BNP - 60.0);
+// NT-proBNP (validation 2026-12-16): v1 used a linear production term
+// KBNP_ON*(LVEDP - LVEDP0), whose steady state went NEGATIVE whenever a drug
+// lowered LVEDP below baseline (ranolazine arms reached -380 pg/mL).  The
+// marker is now log-linear in filling pressure and cannot cross zero.
+dxdt_BNP = KBNP_OFF * (BNP_B * exp(K_BNP_LP * (LVEDP - LVEDP0)) - BNP);
 
-// resting CFR for the hazard model, computed from the passive hyperaemic tone
-double tp_h  = tp * (1.0 - F_ADO_REV);
-double Rh    = Rmin_ns / pow(1.0 - A_TONE * tp_h, 4.0);
-double vh_e  = cmd_vlayer(0, Rh, fdia, Pd_ns, Pds_ns, PV, LVEDP, W_ENDO, W_EPI,
-                          RCOMP_K, PHI_SYS);
-double vh_p  = cmd_vlayer(1, Rh, fdia, Pd_ns, Pds_ns, PV, LVEDP, W_ENDO, W_EPI,
-                          RCOMP_K, PHI_SYS);
-double vmean = 0.5 * (v_e + v_p);
-double cfr_now = (vmean > 1e-9) ? 0.5 * (vh_e + vh_p) / vmean : 0.0;
+// resting CFR for the hazard model, evaluated as in the catheter laboratory
+// (workload 1, non-spasm), not at the current point of the diurnal profile
+cmd_hemo_t hr0 = cmd_hemo(1.0, f_HR, f_MAP, SYMP, cmdk);
+double mv_r0 = cmd_mvo2(hr0, 1.0, f_CTR, CAD, f_MVO2, cmdk);
+double v_re = cmd_v_at(0, Rmin_ns, TONE_RE, hr0, 0.0, LVEDP, cmdk);
+double v_rp = cmd_v_at(1, Rmin_ns, TONE_RP, hr0, 0.0, LVEDP, cmdk);
+double vrq_e0 = mv_r0 * F_END_DM / (kO2 * E_REST) * (1.0 + AUTO_OFF);
+double vrq_p0 = mv_r0 * F_EPI_DM / (kO2 * E_REST) * (1.0 + AUTO_OFF);
+dxdt_TONE_RE = (cmd_tgt(v_re, vrq_e0, tp, hr0, cmdk) - TONE_RE) / TAU_TONE;
+dxdt_TONE_RP = (cmd_tgt(v_rp, vrq_p0, tp, hr0, cmdk) - TONE_RP) / TAU_TONE;
+double tp_h0 = cmd_tp(ET1, ROCK, SYMP, NO, e_zib_eta, f_A1, d_NO, f_TONE, true,
+                      0.0, cmdk);
+double v_hy0 = 0.5 * (cmd_v_at(0, Rmin_ns, tp_h0, hr0, 0.0, LVEDP, cmdk)
+                    + cmd_v_at(1, Rmin_ns, tp_h0, hr0, 0.0, LVEDP, cmdk));
+double v_rs0 = 0.5 * (v_re + v_rp);
+double cfr_now = (v_rs0 > 1e-9) ? v_hy0 / v_rs0 : 0.0;
 
 dxdt_CHMORT = H0_MORT / 8760.0 * exp(LN116 * CMD_POS(2.5 - cfr_now) / 0.1);
 dxdt_CHMACE = H0_HOSP / 8760.0 * exp(LN108 * CMD_POS(2.5 - cfr_now) / 0.1);
@@ -830,10 +975,12 @@ dxdt_C_IMI =  KA_IMI * A_IMI / V_IMI - KE_IMI * C_IMI;
 
 $TABLE
 // ===========================================================================
-//  The invasive coronary function test, as it is actually performed.
-//  Everything here is evaluated at RESTING haemodynamics, because that is the
-//  condition in the catheter laboratory.
+//  The invasive coronary function test, as it is actually performed: resting
+//  haemodynamics (workload 1), non-spasm, the arteriolar loop at its fixed
+//  point.  v1 read the ODE tone states here, i.e. the tone of whatever
+//  workload the diurnal profile was at, so CFR jumped during the day.
 // ===========================================================================
+CMD_K
 double e_zib_eta_t = cmd_emax(C_ZIB, EC_ZIB, EM_ZIB_ET);
 double e_ami_a2_t  = cmd_emax(C_AMI, EC_AMI, EM_AMI_A2);
 double f_TONE_t = cmd_emax(C_AML, EC_AML, EM_AML_TN)
@@ -848,7 +995,6 @@ double f_MAP_t = cmd_emax(C_AML, EC_AML, EM_AML_MP)
                + cmd_emax(M_RAM, EC_RAM, EM_RAM_MP)
                + cmd_emax(C_SIL, EC_SIL, EM_SIL_MP);
 if (NOBPDROP > 0.5) f_MAP_t = 0.0;
-if (f_MAP_t > 0.25) f_MAP_t = 0.25;
 double f_HR_t = cmd_emax(C_IVA + 0.7 * M_IVA, EC_IVA, EM_IVA_HR)
               + cmd_emax(C_BIS, EC_BIS, EM_BIS_HR)
               + cmd_emax(C_NEB, EC_NEB, EM_NEB_HR)
@@ -861,89 +1007,67 @@ double d_NO_t = cmd_emax(C_NEB, EC_NEB, EM_NEB_NO)
               + cmd_emax(C_NIC, EC_NIC, EM_NIC_NO)
               + cmd_emax(M_RAM, EC_RAM, EM_RAM_NO);
 double f_A1_t = cmd_emax(C_AMI, EC_AMI, EM_AMI_A1);
-double e_fas_t = cmd_emax(M_FAS, EC_FAS, EM_FAS_RK);
-double anti_sp_t = cmd_emax(C_AML, EC_AML, EM_AML_TN) / EM_AML_TN
-                 + cmd_emax(C_DIL, EC_DIL, EM_DIL_TN) / EM_DIL_TN
-                 + e_fas_t / EM_FAS_RK;
-if (anti_sp_t > 1.0) anti_sp_t = 1.0;
-
-double HRr  = HR0 * (1.0 - f_HR_t) * (1.0 + K_SYMP_HR * SYMP);
-if (HRr < 38.0) HRr = 38.0;
-double SBPr = SBP0 * (1.0 - f_MAP_t) * (1.0 + 0.35 * K_SYMP_HR * SYMP);
-double DBPr = DBP0 * (1.0 - f_MAP_t);
-double Pdiar = DBPr + FR_DIA_P * (SBPr - DBPr);
-double Psysr = DBPr + FR_SYS_P * (SBPr - DBPr);
-double tcycr = 60.0 / HRr;
-double tsysr = cmd_tsys(HRr);
-double fdiar = (tcycr - tsysr) / tcycr;
-double Pdr   = Pdiar * FFR0;
-double Pdsr  = Psysr * FFR0;
+double f_MVO2_t = (TMZ > 0.5) ? 0.055 : 0.0;
 
 double capd_t2 = (CAPD < 0.35) ? 0.35 : CAPD;
 double Rmin_t = RMIN0 * (1.0 + W_ML * ML + W_PVF * PVF) / capd_t2;
 
-double sigr = SBPr / SIGMA_RF;
-double ctrr = 1.0 * (1.0 - f_CTR_t);
-double tenr = 1.0 + K_TEN_CD * (CAD - 1.0);
-double mv_r = (MVO2_B0 + K_TTI * HRr * sigr + K_CTR * ctrr + K_DIAST * tenr)
-              * ((TMZ > 0.5) ? (1.0 - 0.055) : 1.0);
-double kO2t = KCONV * 100.0 * CAO2;
-
-// resting velocity: the loop is at its fixed point, so the tone states are the
-// answer and no iteration is needed
-double Rar_e = Rmin_t / pow(1.0 - A_TONE * TONE_E, 4.0);
-double Rar_p = Rmin_t / pow(1.0 - A_TONE * TONE_P, 4.0);
-double vr_e = cmd_vlayer(0, Rar_e, fdiar, Pdr, Pdsr, PV, LVEDP, W_ENDO, W_EPI,
-                         RCOMP_K, PHI_SYS);
-double vr_p = cmd_vlayer(1, Rar_p, fdiar, Pdr, Pdsr, PV, LVEDP, W_ENDO, W_EPI,
-                         RCOMP_K, PHI_SYS);
-double V_REST = 0.5 * (vr_e + vr_p);
-
-// hyperaemic velocity: adenosine abolishes the metabolic and myogenic terms
-// and F_ADO_REV of the constrictor tone
-double et_eff_t = (ET1 - 1.0) * (F_ETA * (1.0 - e_zib_eta_t) + F_ETB2);
-double tp_t = K_ET_TN * CMD_POS(et_eff_t) + K_ROCK_TN * CMD_POS(ROCK - 1.0)
-            + K_A1_TN * SYMP * (1.0 - f_A1_t)
-            - K_NO_TN * (NO - 1.0 + d_NO_t) - f_TONE_t;
-if (tp_t < 0.0) tp_t = 0.0;
-if (tp_t > TONE_MAX) tp_t = TONE_MAX;
-double tone_h = tp_t * (1.0 - F_ADO_REV);
-double Rar_h  = Rmin_t / pow(1.0 - A_TONE * tone_h, 4.0);
-double vh_e_t = cmd_vlayer(0, Rar_h, fdiar, Pdr, Pdsr, PV, LVEDP, W_ENDO,
-                           W_EPI, RCOMP_K, PHI_SYS);
-double vh_p_t = cmd_vlayer(1, Rar_h, fdiar, Pdr, Pdsr, PV, LVEDP, W_ENDO,
-                           W_EPI, RCOMP_K, PHI_SYS);
-double V_HYP = 0.5 * (vh_e_t + vh_p_t);
-
+cmd_hemo_t hr_t = cmd_hemo(1.0, f_HR_t, f_MAP_t, SYMP, cmdk);
+double mv_r = cmd_mvo2(hr_t, 1.0, f_CTR_t, CAD, f_MVO2_t, cmdk);
+double tp_r = cmd_tp(ET1, ROCK, SYMP, NO, e_zib_eta_t, f_A1_t, d_NO_t,
+                     f_TONE_t, false, 0.0, cmdk);
+double tp_hy = cmd_tp(ET1, ROCK, SYMP, NO, e_zib_eta_t, f_A1_t, d_NO_t,
+                      f_TONE_t, true, 0.0, cmdk);
 // acetylcholine provocation: NO-mediated dilatation in a healthy endothelium,
-// direct M3 constriction plus spasm when it has failed
-double ach_t = -0.30 * ((NO < 1.0) ? NO : 1.0)
-             + 0.55 * SPASM * (1.0 - anti_sp_t) * (1.0 + 0.5 * CMD_POS(ROCK - 1.0))
-             + 0.22 * CMD_POS(1.0 - NO);
-double tone_a = tp_t + ach_t + TONE_REF;
-if (tone_a < 0.0) tone_a = 0.0;
-if (tone_a > TONE_MAX) tone_a = TONE_MAX;
-double Rar_a = Rmin_t / pow(1.0 - A_TONE * tone_a, 4.0);
-double V_ACH = 0.5 * (cmd_vlayer(0, Rar_a, fdiar, Pdr, Pdsr, PV, LVEDP, W_ENDO,
-                                 W_EPI, RCOMP_K, PHI_SYS)
-                    + cmd_vlayer(1, Rar_a, fdiar, Pdr, Pdsr, PV, LVEDP, W_ENDO,
-                                 W_EPI, RCOMP_K, PHI_SYS));
+// direct M3 constriction plus spasm when it has failed; the controller stays
+// on (v1 switched it off, which put the structural endotype ACh flow
+// reserve at 0.24)
+double ach_add = -0.30 * ((NO < 1.0) ? NO : 1.0)
+               + 0.55 * SPASM * (1.0 + 0.5 * CMD_POS(ROCK - 1.0))
+               + 0.22 * CMD_POS(1.0 - NO);
+double tp_ac = cmd_tp(ET1, ROCK, SYMP, NO, e_zib_eta_t, f_A1_t, d_NO_t,
+                      f_TONE_t, false, ach_add, cmdk);
 
-double CFR    = (V_REST > 1e-9) ? V_HYP / V_REST : 0.0;
-double MR_RST = (V_REST > 1e-9) ? Pdr / V_REST : 0.0;
-double MR_HYP = (V_HYP  > 1e-9) ? Pdr / V_HYP  : 0.0;
+cmd_fast_t rs = cmd_fast(true,  Rmin_t, tp_r,  hr_t, mv_r, 0.0, LVEDP, AUTO_OFF,
+                         f_A1_t, cmdk);
+cmd_fast_t hy = cmd_fast(false, Rmin_t, tp_hy, hr_t, mv_r, 0.0, LVEDP, AUTO_OFF,
+                         f_A1_t, cmdk);
+cmd_fast_t ac = cmd_fast(true,  Rmin_t, tp_ac, hr_t, mv_r, 0.0, LVEDP, AUTO_OFF,
+                         f_A1_t, cmdk);
+
+double CFR    = (rs.v > 1e-9) ? hy.v / rs.v : 0.0;
+double MR_RST = (rs.v > 1e-9) ? rs.Pd / rs.v : 0.0;
+double MR_HYP = (hy.v > 1e-9) ? hy.Pd / hy.v : 0.0;
 double IMR    = MR_HYP * 8.35;         // Pd x Tmn, scaled so normal reads 18 U
-double MRR    = CFR / FFR0;            // Pa_rest = Pa_hyper here, see note
-double ACHFR  = (V_REST > 1e-9) ? V_ACH / V_REST : 0.0;
-double ENDOEPI = (vh_p_t > 1e-9) ? vh_e_t / vh_p_t : 0.0;
-double MBF_RST = V_REST * KCONV;
-double MBF_HYP = V_HYP * KCONV;
-double DPTI = CMD_POS(Pdr - LVEDP) * tcycr * fdiar;
-double SPTI = Psysr * tsysr;
-double SEVR = (SPTI > 0.0) ? DPTI / SPTI : 0.0;
-double E_RST = (V_REST > 1e-9) ? mv_r / (V_REST * kO2t) : 0.0;
-double HR_RST = HRr;
+double MRR    = CFR / FFR0;            // Pa_rest = Pa_hyper here, see README 7.2
+double ACHFR  = (rs.v > 1e-9) ? ac.v / rs.v : 0.0;
+double ENDOEPI = (hy.v_p > 1e-9) ? hy.v_e / hy.v_p : 0.0;
+double MBF_RST = rs.v * KCONV;
+double MBF_HYP = hy.v * KCONV;
+double DPTI = rs.dpti;
+double SPTI = rs.spti;
+double SEVR = rs.sevr;
+double E_RST = (rs.v > 1e-9) ? mv_r / (rs.v * KCONV * 100.0 * CAO2) : 0.0;
+double HR_RST = hr_t.HR;
 double ANGINA = (BN >= NOCI_THR / (1.0 + 0.55 * SENS)) ? 1.0 : 0.0;
+
+// instantaneous read-outs at the CURRENT workload (non-spasm), used by the
+// Bruce test and the heart-rate sweep
+double wl_t = (WL_FIX > 0.0) ? WL_FIX : cmd_wl(TIME);
+cmd_hemo_t hx = cmd_hemo(wl_t, f_HR_t, f_MAP_t, SYMP, cmdk);
+double mv_x = cmd_mvo2(hx, wl_t, f_CTR_t, CAD, f_MVO2_t, cmdk);
+double lv_x = LVEDP + K_LVDP_W * (1.0 + K_ICF_LW * ICF) * CMD_POS(wl_t - 1.0);
+cmd_fast_t ex = cmd_fast(true, Rmin_t, tp_r, hx, mv_x, 0.0, lv_x, AUTO_OFF,
+                         f_A1_t, cmdk);
+double WL      = wl_t;
+double HR_W    = hx.HR;
+double FDIA_W  = hx.fdia;
+double MVO2_W  = mv_x;
+double DPTI_W  = ex.dpti;
+double SEVR_W  = ex.sevr;
+double DEF_W   = ex.def_e;
+double NOCI_W  = ex.noci;
+double ENDOEPI_W = (ex.v_p > 1e-9) ? ex.v_e / ex.v_p : 0.0;
 
 $CAPTURE @annotated
 CFR     : Coronary flow reserve (-)
@@ -955,12 +1079,21 @@ ACHFR   : Acetylcholine flow reserve (-)
 ENDOEPI : Hyperaemic subendocardial/subepicardial perfusion ratio (-)
 MBF_RST : Resting myocardial blood flow (mL/min/g)
 MBF_HYP : Hyperaemic myocardial blood flow (mL/min/g)
-DPTI    : Diastolic pressure-time index (mmHg s)
-SPTI    : Systolic tension-time index (mmHg s)
-SEVR    : Subendocardial viability ratio (-)
+DPTI    : Diastolic pressure-time index at rest (mmHg s)
+SPTI    : Systolic tension-time index at rest (mmHg s)
+SEVR    : Subendocardial viability ratio at rest (-)
 E_RST   : Resting myocardial oxygen extraction (-)
 HR_RST  : Resting heart rate (bpm)
 ANGINA  : Afferent drive above the anginal threshold (0/1)
+WL      : Current workload (-)
+HR_W    : Heart rate at the current workload (bpm)
+FDIA_W  : Diastolic fraction at the current workload (-)
+MVO2_W  : MVO2 at the current workload (mL O2/min/100 g)
+DPTI_W  : DPTI at the current workload (mmHg s)
+SEVR_W  : SEVR at the current workload (-)
+DEF_W   : Subendocardial deficit at the current workload, non-spasm (mL O2/min/100 g)
+NOCI_W  : Afferent drive at the current workload, non-spasm (-)
+ENDOEPI_W : Endo/epi flow ratio at the current workload (-)
 '
 
 cmd_mod <- mcode("cmd_qsp", cmd_code)
@@ -975,15 +1108,15 @@ cmd_mod <- mcode("cmd_qsp", cmd_code)
 ## =============================================================================
 cmd_endotypes <- list(
   control     = list(RMIN_F = 1.000, AUTO_OFF = 0.000, INFL = 1.0, GENO = 0,
-                     ROCK_D = 1.00, KSBP = 16.0, SPASM = 0.00, SENS_BAS = 0.05),
+                     ROCK_D = 1.00, KSBP = 16.0, SPASM = 0.00, SENS_BAS = 0.05, SENS0 = 0.10),
   functional  = list(RMIN_F = 1.000, AUTO_OFF = 0.9165, INFL = 1.4, GENO = 1,
-                     ROCK_D = 1.30, KSBP = 19.0, SPASM = 0.10, SENS_BAS = 0.75),
+                     ROCK_D = 1.30, KSBP = 19.0, SPASM = 0.10, SENS_BAS = 0.75, SENS0 = 0.45),
   structural  = list(RMIN_F = 1.4306, AUTO_OFF = 0.05, INFL = 2.2, GENO = 0,
-                     ROCK_D = 1.50, KSBP = 37.0, SPASM = 0.05, SENS_BAS = 0.65),
+                     ROCK_D = 1.50, KSBP = 37.0, SPASM = 0.05, SENS_BAS = 0.65, SENS0 = 0.40),
   vasospastic = list(RMIN_F = 1.080, AUTO_OFF = 0.12, INFL = 1.9, GENO = 1,
-                     ROCK_D = 3.10, KSBP = 19.0, SPASM = 0.85, SENS_BAS = 0.85),
+                     ROCK_D = 3.10, KSBP = 19.0, SPASM = 0.85, SENS_BAS = 0.85, SENS0 = 0.50),
   noncardiac  = list(RMIN_F = 1.000, AUTO_OFF = 0.000, INFL = 1.1, GENO = 0,
-                     ROCK_D = 1.00, KSBP = 16.0, SPASM = 0.00, SENS_BAS = 1.60)
+                     ROCK_D = 1.00, KSBP = 16.0, SPASM = 0.00, SENS_BAS = 1.60, SENS0 = 0.80)
 )
 
 ## =============================================================================
@@ -1076,7 +1209,7 @@ cmd_simulate <- function(endotype = "functional", regimen = "untreated",
   if (!is.null(dose)) out <- data_set(out, dose)
   sim <- out %>%
     mrgsim(end = days * 24, delta = delta, hmax = 0.05,
-           atol = 1e-8, rtol = 1e-6) %>%
+           atol = 1e-8, rtol = 1e-6, obsonly = TRUE) %>%
     as.data.frame()
   sim$day <- sim$time / 24
   sim$endotype <- endotype
@@ -1133,26 +1266,36 @@ cmd_bruce_wl <- function(t_s) {
   1.0 + (mets - 1.0) / 4.35
 }
 
+#' Evaluate the captured read-outs for a given state at a fixed workload,
+#' without integrating (the $TABLE block is evaluated once at t = 0).
+cmd_eval_state <- function(par, state, wl) {
+  m <- param(cmd_mod, c(par, list(WL_FIX = wl, KEEP_INIT = 1)))
+  m <- init(m, state)
+  as.data.frame(mrgsim(m, end = 0, delta = 1))[1, ]
+}
+
 #' Bruce duration (s) for a patient in a given state.
 #' The state is taken from a completed cmd_simulate() run, so the treadmill
-#' test is performed on the treated patient rather than on a fresh one.
-cmd_bruce <- function(endotype, regimen, days = 168, grid = 20) {
-  base <- cmd_simulate(endotype, regimen, days = days, delta = 24)
+#' test is performed on the treated patient rather than on a fresh one, and
+#' the stopping rule is the INSTANTANEOUS afferent drive at the stage workload
+#' crossing the anginal threshold (bisection, as exercise_duration() in the
+#' Python reference).  v1 read the 24 h filtered drive after a 15 min run from
+#' an initial state that $MAIN had silently reset to untreated.
+cmd_bruce <- function(endotype, regimen, days = 168, sim = NULL) {
+  base <- if (is.null(sim)) cmd_simulate(endotype, regimen, days = days, delta = 24) else sim
   last <- base[nrow(base), ]
-  init_state <- as.list(last[names(last) %in% names(init(cmd_mod)@data)])
+  state <- as.list(last[names(last) %in% names(init(cmd_mod)@data)])
   par <- cmd_endotypes[[endotype]]
   if (regimen %in% names(cmd_switches)) par <- c(par, cmd_switches[[regimen]])
-  thr <- 3.8575 / (1.0 + 0.55 * last$SENS)
-  ts <- seq(5, 900, length.out = grid)
-  drive <- vapply(ts, function(t_s) {
-    m <- param(cmd_mod, c(par, list(WL_FIX = cmd_bruce_wl(t_s))))
-    m <- init(m, init_state)
-    s <- mrgsim(m, end = 0.25, delta = 0.25, hmax = 0.01) %>% as.data.frame()
-    s$BN[nrow(s)]
-  }, numeric(1))
-  idx <- which(drive >= thr)
-  if (!length(idx)) return(900)
-  ts[min(idx)]
+  thr <- as.numeric(param(cmd_mod)$NOCI_THR) / (1.0 + 0.55 * last$SENS)
+  noci <- function(t_s) cmd_eval_state(par, state, cmd_bruce_wl(t_s))$NOCI_W
+  if (noci(900) < thr) return(900)
+  lo <- 5; hi <- 900
+  for (i in 1:24) {
+    mid <- 0.5 * (lo + hi)
+    if (noci(mid) < thr) lo <- mid else hi <- mid
+  }
+  0.5 * (lo + hi)
 }
 
 ## =============================================================================
@@ -1188,15 +1331,19 @@ cmd_scenarios <- data.frame(
   stringsAsFactors = FALSE)
 
 #' Run all 24 scenarios and return the 24-week end-points.
-cmd_run_all <- function(days = 168) {
+cmd_run_all <- function(days = 168, bruce = FALSE) {
   do.call(rbind, lapply(seq_len(nrow(cmd_scenarios)), function(i) {
     s <- cmd_scenarios[i, ]
     sim <- cmd_simulate(s$endotype, s$regimen, days = days, delta = 24)
     last <- sim[nrow(sim), ]
+    ## burden/noci are the 24 h filters sampled at midnight; the reference
+    ## reports the daily mean, so these two columns differ from it by the
+    ## within-day ripple (the slow states they drive do not).
     data.frame(id = s$id, label = s$label, endotype = s$endotype,
                regimen = s$regimen, CFR = last$CFR, MR_HYP = last$MR_HYP,
                IMR = last$IMR, ENDOEPI = last$ENDOEPI, burden = last$BI,
                noci = last$BN, ANG = last$ANG, SAQ = last$SAQ,
+               Bruce = if (bruce) cmd_bruce(s$endotype, s$regimen, days, sim = sim) else NA,
                LVEDP = last$LVEDP, TNI = last$TNI, BNP = last$BNP,
                stringsAsFactors = FALSE)
   }))
@@ -1262,6 +1409,21 @@ cmd_prize <- function(days = 84) {
   }))
 }
 
+#' Population-weighted PRIZE decomposition (reference output section VI).
+cmd_prize_summary <- function(pz = cmd_prize()) {
+  d <- do.call(rbind, lapply(split(pz, pz$endotype), function(x) {
+    b <- x$bruce_s[x$arm == "placebo"]
+    data.frame(endotype = x$endotype[1], weight = x$weight[1],
+               arm = x$arm[x$arm != "placebo"],
+               dBruce = x$bruce_s[x$arm != "placebo"] - b)
+  }))
+  tot <- tapply(d$weight * d$dBruce, d$arm, sum)
+  c(net = tot[["zibotentan"]],
+    microvascular_only = tot[["zibotentan_cf"]],
+    bp_fall = tot[["zibotentan"]] - tot[["zib_nobp"]],
+    fluid = tot[["zibotentan"]] - tot[["zib_nofluid"]])
+}
+
 #' WARRIOR (PMID 41932694): intensive medical therapy, MACE HR 1.13 (0.94-1.37);
 #' the trial's own contamination-adjusted estimate was 0.74.  Two problems are
 #' separable here: background contamination, and a structural target scored on
@@ -1282,8 +1444,10 @@ cmd_warrior <- function(days = 912) {
 #' different diseases, and the absolute maximal flows differ by 57%.
 cmd_endotype_table <- function() {
   do.call(rbind, lapply(names(cmd_endotypes), function(k) {
-    s <- cmd_simulate(k, "untreated", days = 1, delta = 1)
-    r <- s[nrow(s), ]
+    ## evaluated on the untreated initial state (SYMP = 0), as section I of the
+    ## reference; after a day of simulation sympathetic tone has begun to rise
+    r <- as.data.frame(mrgsim(param(cmd_mod, cmd_endotypes[[k]]), end = 0,
+                              delta = 1))[1, ]
     data.frame(endotype = k, CFR = r$CFR, MR_rest = r$MR_RST,
                MR_hyp = r$MR_HYP, IMR = r$IMR,
                MBF_rest = r$MBF_RST, MBF_hyp = r$MBF_HYP,
@@ -1301,17 +1465,40 @@ cmd_endotype_table <- function() {
 ##  is demand (reference output section III).
 ## =============================================================================
 cmd_hr_sweep <- function(endotype = "structural", wl = 3.2,
-                         hrs = c(50, 55, 60, 68, 75, 85, 95, 110)) {
+                         hrs = c(50, 55, 60, 68, 75, 85, 95, 110),
+                         extra = list()) {
+  ## Evaluated at the untreated initial state (SYMP = 0), as section III of the
+  ## reference.  v1 integrated 48 h with sympathetic feedback and reported the
+  ## RESTING DPTI/SEVR, so its columns did not describe the workload swept.
+  base <- utils::modifyList(cmd_endotypes[[endotype]], extra)
+  ev <- function(hr, scl = 1) {
+    m <- param(cmd_mod, c(base, list(WL_FIX = wl, HR0 = hr, MVO2_SCL = scl)))
+    as.data.frame(mrgsim(m, end = 0, delta = 1))[1, ]
+  }
+  mv_ref <- ev(68)$MVO2_W
   do.call(rbind, lapply(hrs, function(hr) {
-    par <- c(cmd_endotypes[[endotype]],
-             list(WL_FIX = wl, HR0 = hr, KHR_WL = 30.0))
-    s <- param(cmd_mod, par) %>%
-      mrgsim(end = 48, delta = 1, hmax = 0.05) %>% as.data.frame()
-    r <- s[nrow(s), ]
-    data.frame(HR = hr, DPTI = r$DPTI, SPTI = r$SPTI, SEVR = r$SEVR,
-               deficit = r$BI, noci = r$BN, endo_epi = r$ENDOEPI,
-               stringsAsFactors = FALSE)
+    f <- ev(hr)
+    t <- ev(hr, scl = mv_ref / f$MVO2_W)
+    data.frame(HR = hr, f_dia = f$FDIA_W, DPTI = f$DPTI_W, SEVR = f$SEVR_W,
+               def_time_only = t$DEF_W, def_full = f$DEF_W,
+               endo_epi = f$ENDOEPI_W, MVO2 = f$MVO2_W)
   }))
+}
+
+#' Workload at which a subendocardial deficit first appears.
+cmd_onset_wl <- function(endotype = "structural",
+                         hrs = c(50, 55, 60, 68, 75, 85, 95)) {
+  base <- cmd_endotypes[[endotype]]
+  def <- function(hr, w) {
+    m <- param(cmd_mod, c(base, list(WL_FIX = w, HR0 = hr)))
+    as.data.frame(mrgsim(m, end = 0, delta = 1))$DEF_W[1]
+  }
+  vapply(hrs, function(hr) {
+    if (def(hr, 5) <= 0) return(NA_real_)
+    lo <- 1; hi <- 5
+    for (i in 1:20) { mid <- 0.5 * (lo + hi); if (def(hr, mid) > 0) hi <- mid else lo <- mid }
+    0.5 * (lo + hi)
+  }, numeric(1))
 }
 
 ## =============================================================================
@@ -1342,7 +1529,11 @@ cmd_reclassify <- function(endotype = "structural", days = 21) {
 ##  with severe remodelling and no risk factor at all, and miss the observed
 ##  62/38 functional/structural split among CFR < 2.5 (reference bug B10).
 ## =============================================================================
-cmd_population <- function(n = 200, seed = 20260804, days = 84) {
+cmd_population <- function(n = 300, seed = 20260804, days = 0) {
+  ## days = 0 (default) evaluates the catheter-laboratory indices on the
+  ## untreated initial state, as section XII of the reference does; days > 0
+  ## integrates first.  R and Python random streams differ, so the two
+  ## populations agree in distribution, not patient by patient.
   set.seed(seed)
   do.call(rbind, lapply(seq_len(n), function(i) {
     htn <- runif(1) < 0.55
@@ -1355,13 +1546,15 @@ cmd_population <- function(n = 200, seed = 20260804, days = 84) {
                 ROCK_D = 1 + 0.35 * (infl - 1),
                 KSBP = if (rmin_f > 1.15) 37 else 19,
                 SPASM = max(0, rnorm(1, 0.25, 0.28)),
+                SENS0 = max(0, rnorm(1, 0.40, 0.22)),
                 SENS_BAS = max(0, rnorm(1, 0.72, 0.45)))
     s <- param(cmd_mod, par) %>%
-      mrgsim(end = days * 24, delta = 24, hmax = 0.05) %>% as.data.frame()
+      mrgsim(end = days * 24, delta = max(24, days * 24), hmax = 0.05) %>%
+      as.data.frame()
     r <- s[nrow(s), ]
     data.frame(id = i, htn = htn, dm = dm, RMIN_F = rmin_f, AUTO_OFF = auto,
                CFR = r$CFR, MR_rest = r$MR_RST, MR_hyp = r$MR_HYP, IMR = r$IMR,
-               SAQ = r$SAQ, ANG = r$ANG, stringsAsFactors = FALSE)
+               MRR = r$MRR, SAQ = r$SAQ, ANG = r$ANG, stringsAsFactors = FALSE)
   }))
 }
 

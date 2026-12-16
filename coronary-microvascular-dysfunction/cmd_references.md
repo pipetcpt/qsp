@@ -16,7 +16,7 @@
 1. Ong P, et al. **International standardization of diagnostic criteria for microvascular angina.** Int J Cardiol. 2018. [PMID 29031990](https://pubmed.ncbi.nlm.nih.gov/29031990/) — COVADIS 미세혈관 협심증 진단기준. 모델의 endotype 분류 축(CFR·미세혈관저항·ACh 반응)이 이 기준을 따릅니다.
 2. Beltrame JF, et al. **International standardization of diagnostic criteria for vasospastic angina.** Eur Heart J. 2017. [PMID 26245334](https://pubmed.ncbi.nlm.nih.gov/26245334/) — COVADIS 경련성 협심증 기준.
 3. Vrints C, et al. **2024 ESC Guidelines for the management of chronic coronary syndromes.** Eur Heart J. 2024. [PMID 39210710](https://pubmed.ncbi.nlm.nih.gov/39210710/)
-4. Vrints C, et al. **[2024 ESC 만성 관상동맥증후군 지침, 이탈리아어판].** G Ital Cardiol. 2024. [PMID 39611224](https://pubmed.ncbi.nlm.nih.gov/39611224/)
+4. Vrints C, et al. **2024 ESC Guidelines for the management of chronic coronary syndromes.** G Ital Cardiol (Rome). 2024. (이탈리아어판; 3번의 번역본) [PMID 39611224](https://pubmed.ncbi.nlm.nih.gov/39611224/)
 5. Gulati M, et al. **2021 AHA/ACC/ASE/CHEST/SAEM/SCCT/SCMR Guideline for the Evaluation and Diagnosis of Chest Pain.** Circulation. 2021. [PMID 34709879](https://pubmed.ncbi.nlm.nih.gov/34709879/)
 6. Writing Committee Members. **2021 AHA/ACC Chest Pain Guideline (JACC).** J Am Coll Cardiol. 2021. [PMID 34756653](https://pubmed.ncbi.nlm.nih.gov/34756653/)
 7. Gulati M, et al. **2021 Chest Pain Guideline: Executive Summary.** Circulation. 2021. [PMID 34709928](https://pubmed.ncbi.nlm.nih.gov/34709928/)
@@ -357,9 +357,9 @@
 | # | 예측 | 검증 방법 | 근거 문헌 |
 |---|------|-----------|-----------|
 | P1 | 기능적 endotype의 **안정 시 심근 산소추출률은 정상의 약 56%**로 낮고, 관상정맥 산소포화도가 그만큼 높다 | 관상정맥동 채혈 1회 | §5(80, 95)로부터의 순수 연역. 안정 유량 상승 자체는 20에서 측정됨 |
-| P2 | 최대충혈 미세혈관저항 ≥2.5를 "구조적"으로 읽는 것은 **리모델링과 아데노신 내성 수축긴장을 구별하지 못한다**. ROCK 억제 후 재측정하면 일부가 기준 아래로 내려간다 | 급성 Rho-kinase 또는 ETA 차단 후 최대충혈 측정 반복 | 121, 122, 124(파수딜이 남은 수축 성분을 푼다) |
+| P2 | 최대충혈 미세혈관저항 ≥2.5를 "구조적"으로 읽는 것은 **리모델링과 아데노신 내성 수축긴장을 구별하지 못한다**. ROCK 억제 후 재측정하면 구별할 수 있다. **단, 현재 보정(아데노신이 수축긴장의 87.6%를 반전)에서는 모델 스스로 0/40(0%)이 기준 아래로 내려간다고 산출한다** — 잔존 긴장도가 너무 작아 이 검사는 이 모델에서 재분류를 바꾸지 못한다(2026-12-16 검증에서 정정) | 급성 Rho-kinase 또는 ETA 차단 후 최대충혈 측정 반복 | 121, 122, 124(파수딜이 남은 수축 성분을 푼다) |
 | P3 | 이바브라딘/β차단의 이익은 **가장 낮은 CFR이 아니라 가장 높은 안정 심박수**를 가진 환자에서 가장 크다 | 계층화 무작위배정 또는 사후 상호작용 검정 | §III, 184–186 |
-| P4 | 아미노필린은 **기능적 endotype에만** 유효하고 구조적 endotype에서는 A2A 차단으로 해로울 수 있다 | endotype 계층화 교차시험 | 135, 136, 138 |
+| P4 | 아미노필린은 **기능적 endotype에서** Bruce 시간을 크게 늘리고(모델 +141초; Elliott 1997 관측 +110초, 632 대 522초) 구조적 endotype에서는 거의 효과가 없다(모델 +3.4초; A2A 차단이 확장 예비력을 깎는 만큼 상쇄) | endotype 계층화 교차시험 | 135, 136, 138 |
 | P5 | 지보텐탄의 음성 결과는 표적 실패가 아니라 **체액 보유**다. 이뇨제 병용 또는 저용량에서 운동시간 신호가 되살아난다 | PRIZE 설계에 이뇨제 병용군 추가 | 178 |
 | P6 | 치료 반응 종점으로 CFR 대신 **최대충혈 미세혈관저항**을 미리 정해야 한다. 혈압을 낮추는 약은 CFR을 낮추지만 최대충혈 저항은 낮추지 않는다 | 기존 시험 자료의 재분석(두 지표를 함께 보고한 시험) | 43, 178 |
 
@@ -374,6 +374,25 @@
   실행하기 위한 의존성 없는 Python 참조 구현이며, 수치 작업에서 드러난 **25개의
   실제 결함(B1–B25)** 을 파일 상단 BUG LOG에 남기고 각 결함이 있던 줄에 주석을
   달아두었습니다. `cmd_reference_output.txt`가 모든 산출 수치의 원본입니다.
+
+---
+
+## 17. 검증 기록 (Validation, 2026-12-16)
+
+- 229개 PMID 전부를 `scripts/validate_refs.py`로 PubMed와 대조: 228/229 제목 일치.
+  불일치 1건(4번)은 PMID가 맞는 이탈리아어판이며 인용 제목만 한국어 번역으로
+  적혀 있었다 — PubMed 제목으로 교체.
+- 정량적 정박점 7편(Rahman 2019, CorMicA, RWISE, PRIZE, WARRIOR, Kelshiker 2022,
+  Elliott 1997)의 초록을 다시 조회해 모델이 쓰는 수치를 확인했다: 4.2±1.0 / 6.9±1.7 /
+  7.3±2.2 mmHg/cm/s, 62%/38%; +11.7 U (5.0–18.4); −4.26 s (−19.60 ~ +11.06);
+  HR 1.13 (0.94–1.37), 오염 보정 0.74; 0.1 CFR당 사망 HR 1.16, MACE HR 1.08;
+  아미노필린 632 대 522초.
+- NT-proBNP의 LVEDP 기울기(`K_BNP_LP = 0.12 /mmHg`, 로그-선형)는 문헌 정박점이
+  없는 **가정**이다. 다른 상태로 되먹임되지 않는 읽기 전용 지표다.
+- 약물 농도는 경구 생체이용률을 반영하지 않은 **겉보기 농도**다. EC50도 겉보기
+  값이며 노출-반응의 상대 관계만 의미가 있다.
+- 라놀라진의 안정 심박수 효과(EM_RAN_HR 0.052)는 지도에 "RWISE −3.6 bpm"으로
+  표기되어 있으나 RWISE 초록에서 확인되지 않았다(근거 미확인 파라미터).
 
 ---
 
