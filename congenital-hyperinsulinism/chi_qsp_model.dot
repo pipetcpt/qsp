@@ -310,16 +310,16 @@ digraph CHI_QSP {
   GLUD1 -> GDHn [label="loss of GTP brake", color="#2f7f4f"];
   GLUD1 -> GDHL;
   GCKa -> GCK [label="↓S₀.₅", color="#2f7f4f"];
-  HADH -> SCHAD; SCHAD -> GDHn [label="⊣ restraint lost", style=dashed, color="#2f7f4f"];
+  HADH -> SCHAD; SCHAD -> GDHn [label="⊣ restraint lost", style=dashed, color="#2f7f4f", arrowhead=tee];
   HNF4A -> BMASS; SLC16A1 -> MCT1n; UCP2 -> UCP2n; CACNA1D -> CAV;
   INSRg -> MIR; SYNDR -> NCHAN [style=dotted]; PERINAT -> NCHAN [style=dotted, label="reversible"];
 
   /* ================= EDGES: beta-cell core ================= */
   GLUT1B -> GCK -> GLYCOL -> PDH -> OXPHOS -> ATPADP;
   GLYCOL -> ANAPL; GDHn -> ANAPL; LEU -> GDHn; ANAPL -> OXPHOS;
-  MCT1n -> GLYCOL [label="lactate/pyruvate\nbypass"]; UCP2n -> OXPHOS [style=dashed, label="⊣"];
-  ATPADP -> POPEN [label="⊣ closes channel", color="#b03030"];
-  ATPADP -> MGADP [style=dashed, label="inverse"];
+  MCT1n -> GLYCOL [label="lactate/pyruvate\nbypass"]; UCP2n -> OXPHOS [style=dashed, label="⊣", arrowhead=tee];
+  ATPADP -> POPEN [label="⊣ closes channel", color="#b03030", arrowhead=tee];
+  ATPADP -> MGADP [style=dashed, label="inverse", arrowhead=tee];
   MGADP -> POPEN [label="opens channel"];
   POPEN -> GK_COND; GK_COND -> VM [color="#b03030", penwidth=2.0];
   GIRK -> VM [color="#2f6f9f", penwidth=2.0]; GLEAK -> VM [label="depolarising"];
@@ -327,7 +327,7 @@ digraph CHI_QSP {
   CAV -> CAI -> EXO;
   AMPLIFY -> EXO [label="× efficacy", color="#3f8f5b"];
   GLYCOL -> AMPLIFY; ANAPL -> AMPLIFY; NADPH -> AMPLIFY; OXPHOS -> NADPH;
-  CAMP -> EXO [label="× amplification"]; GLP1R -> CAMP; SSTR2 -> CAMP [label="⊣", style=dashed];
+  CAMP -> EXO [label="× amplification"]; GLP1R -> CAMP; SSTR2 -> CAMP [label="⊣", style=dashed, arrowhead=tee];
   SSTR2 -> GIRK [label="Gβγ opens GIRK", color="#2f6f9f", penwidth=1.6];
   EXO -> KATPOFF [style=invis];
   VM -> KATPOFF [label="tonically depolarised\nwhen g → 0", color="#b03030", penwidth=2.2];
@@ -340,32 +340,32 @@ digraph CHI_QSP {
          fillcolor="#ff7f50", shape=box, style="filled,rounded", penwidth=2.6, fontsize=13];
   CPEP_P [label="plasma C-peptide\n(t½ 30 min — the stable read-out)", fillcolor="#ffcc99"];
   EXO -> CPEP_P;
-  INS_P -> INSPARA -> ACELL [label="⊣ tonic brake", style=dashed, color="#b03030"];
+  INS_P -> INSPARA -> ACELL [label="⊣ tonic brake", style=dashed, color="#b03030", arrowhead=tee];
   ACELL -> GCGSEC -> ALPHAFAIL [style=invis];
   INS_P -> ALPHAFAIL [color="#b03030"]; ALPHAFAIL -> CRFAIL;
   DCELL -> SSTR2 [label="endogenous SST"]; ZINC -> ACELL [style=dotted];
 
   /* ================= EDGES: insulin action ================= */
   INS_P -> HIR; INS_P -> ADIR; INS_P -> MIR;
-  HIR -> FOXO1 [label="⊣"]; FOXO1 -> GNG [label="⊣ →↓", style=dashed];
-  HIR -> GSK3 [label="⊣"]; GSK3 -> GS [label="⊣ lifted → ON"];
+  HIR -> FOXO1 [label="⊣", arrowhead=tee]; FOXO1 -> GNG [label="⊣ →↓", style=dashed, arrowhead=tee];
+  HIR -> GSK3 [label="⊣", arrowhead=tee]; GSK3 -> GS [label="⊣ lifted → ON", arrowhead=tee];
   GS -> GLYCOGEN [label="synthesis (needs portal glucose)"];
-  HIR -> PHOSPH [label="⊣ via PP1", color="#b03030"];
+  HIR -> PHOSPH [label="⊣ via PP1", color="#b03030", arrowhead=tee];
   GCGR -> PHOSPH [label="PKA activates", color="#2f6f9f", penwidth=1.6];
   GCGR -> IC50SEP [label="raises the insulin IC₅₀\nfor glycogenolysis", color="#2f6f9f"];
   PHOSPH -> GLYCOLYSIS_L; GLYCOGEN -> GLYCOLYSIS_L [label="substrate"];
   GLYCOLYSIS_L -> G6PASE; GNG -> G6PASE; G6PASE -> GLU_P [penwidth=1.8];
   IC50SEP -> HSL [style=dotted]; IC50SEP -> PHOSPH [style=dotted]; IC50SEP -> HMGCS2 [style=dotted];
-  ADIR -> HSL [label="⊣ IC₅₀ 12 µU/mL", color="#b03030", penwidth=1.6];
+  ADIR -> HSL [label="⊣ IC₅₀ 12 µU/mL", color="#b03030", penwidth=1.6, arrowhead=tee];
   HSL -> LIPO -> FFA; LIPO -> GLYCEROL -> GNG;
   FFA -> CPT1 -> HMGCS2 -> BOHB;
-  HIR -> HMGCS2 [label="⊣ IC₅₀ 15 µU/mL", color="#b03030", penwidth=1.6];
+  HIR -> HMGCS2 [label="⊣ IC₅₀ 15 µU/mL", color="#b03030", penwidth=1.6, arrowhead=tee];
   GLYCOGEN -> HEPSW [label="depletion ARMS the switch", color="#8a7355", penwidth=1.6];
   HEPSW -> HMGCS2 [label="× ketogenic capacity", color="#8a7355", penwidth=1.6];
   GLYCOGEN -> HEPATOM [style=dotted];
   MIR -> AS160 -> GLUT4 -> UID; MIR -> MGLY;
-  UID -> GLU_P [label="⊣ disposal", color="#b03030", penwidth=1.8];
-  UII -> GLU_P [label="⊣"];
+  UID -> GLU_P [label="⊣ disposal", color="#b03030", penwidth=1.8, arrowhead=tee];
+  UII -> GLU_P [label="⊣", arrowhead=tee];
 
   /* ================= central plasma glucose node ================= */
   GLU_P [label=<<B>PLASMA GLUCOSE</B><BR/>the only variable anyone measures>,
@@ -377,7 +377,7 @@ digraph CHI_QSP {
 
   /* ================= EDGES: brain fuel ================= */
   GLU_P -> BBBGLUT -> CMRGLC -> FUELSUM;
-  CBF -> BBBGLUT [label="× (+35 % max)"]; GLU_P -> CBF [label="⊣ falling glucose\nraises CBF", style=dashed];
+  CBF -> BBBGLUT [label="× (+35 % max)"]; GLU_P -> CBF [label="⊣ falling glucose\nraises CBF", style=dashed, arrowhead=tee];
   BOHB -> MCT12 -> CMRKET -> FUELSUM [color="#8a7355", penwidth=1.8];
   CMRLAC -> FUELSUM;
   FUELSUM -> NEUROGLY [label="supply < demand", color="#b03030", penwidth=2.0];
@@ -386,12 +386,12 @@ digraph CHI_QSP {
   BOHB -> FUELSUM [style=invis];
 
   /* ================= EDGES: counterregulation ================= */
-  GLU_P -> VMH [label="⊣"]; VMH -> SYMP -> EPI; VMH -> CORT; VMH -> GHc;
+  GLU_P -> VMH [label="⊣", arrowhead=tee]; VMH -> SYMP -> EPI; VMH -> CORT; VMH -> GHc;
   EPI -> LIPO [label="+"]; EPI -> PHOSPH [label="+"]; CORT -> GNG [label="+"];
   NCHAN -> VMH [label="the SAME channel is\nmutated in the hypothalamus",
                 style=dashed, color="#b03030"];
-  CRFAIL -> GLU_P [label="⊣ no rescue", color="#b03030"];
-  ALPHAFAIL -> GCGSEC [label="⊣"]; GCGSEC -> GCGR;
+  CRFAIL -> GLU_P [label="⊣ no rescue", color="#b03030", arrowhead=tee];
+  ALPHAFAIL -> GCGSEC [label="⊣", arrowhead=tee]; GCGSEC -> GCGR;
 
   /* ================= EDGES: ammonia ================= */
   GDHL -> GLUTAM -> NH3; GLUTAM -> NAGS -> NH3 [label="↓urea-cycle priming"];
@@ -404,15 +404,15 @@ digraph CHI_QSP {
   DZX -> NCHAN [label="REQUIRES surviving channels\n→ zero effect at g≈0",
                 style=dashed, color="#b03030", penwidth=2.2];
   OCT -> SSTR2 [color="#2f6f9f", penwidth=2.2]; OCT -> TACHY -> AE_TACHY;
-  TACHY -> SSTR2 [label="⊣ desensitisation", style=dashed];
+  TACHY -> SSTR2 [label="⊣ desensitisation", style=dashed, arrowhead=tee];
   GCGD -> GCGR [color="#2f6f9f", penwidth=1.8];
   DEXT -> GLU_P [color="#2f6f9f", penwidth=2.0]; CORNST -> GLU_P [color="#2f6f9f"];
-  ERS -> MIR [label="⊣ allosteric", color="#2f6f9f", penwidth=2.0];
-  ERS -> HIR [label="⊣", color="#2f6f9f"]; ERS -> ADIR [label="⊣", style=dashed];
-  SIRO -> BMASS [label="⊣ proliferation"]; SIRO -> EXO [label="⊣ weakly"];
-  NIFED -> CAV [label="⊣ (unreachable EC₅₀)", style=dashed];
-  EX939 -> GLP1R [label="⊣"];
-  SURG -> BMASS [label="⊣ removes MASS, not g", color="#2f6f9f", penwidth=2.2];
+  ERS -> MIR [label="⊣ allosteric", color="#2f6f9f", penwidth=2.0, arrowhead=tee];
+  ERS -> HIR [label="⊣", color="#2f6f9f", arrowhead=tee]; ERS -> ADIR [label="⊣", style=dashed, arrowhead=tee];
+  SIRO -> BMASS [label="⊣ proliferation", arrowhead=tee]; SIRO -> EXO [label="⊣ weakly", arrowhead=tee];
+  NIFED -> CAV [label="⊣ (unreachable EC₅₀)", style=dashed, arrowhead=tee];
+  EX939 -> GLP1R [label="⊣", arrowhead=tee];
+  SURG -> BMASS [label="⊣ removes MASS, not g", color="#2f6f9f", penwidth=2.2, arrowhead=tee];
   SURG -> E_DM; SURG -> E_EXO; SURG -> AE_DMSURG;
 
   /* ================= EDGES: adverse ================= */

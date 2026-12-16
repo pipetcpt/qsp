@@ -71,7 +71,7 @@ P = dict(
     # --- disease axis ---
     g_ab=1.0, w_ab=0.0, dens_a=1.0, sGTP=1.0, KGshift=1.0, mct1=0.0,
     # --- beta-cell mass ---
-    BMASS0=1.0, kprol=0.0010, kapo=0.00050, Bmax=1.3,
+    BMASS0=1.0, kprol=0.0010, kapo=0.000230769, Bmax=1.3,
     # --- outcome ---
     kdev=1.0,
     # --- infusions / dosing (set per scenario) ---

@@ -1,94 +1,105 @@
 ====================================================================================================
-CHI QSP MODEL -- VERIFICATION RUN (pure-python RK4 reference, dt=0.004 h)
+CHI QSP MODEL -- VERIFICATION RUN (mrgsolve / lsoda, the published model file)
+generated 2026-12-16 08:43 UTC by chi_verify_mrgsolve.R
 ====================================================================================================
 
-[1] NORMAL NEONATE (3.5 kg, q3h enteral feeds 845 mg/kg systemic) -- calibration targets
-    glucose 85-133 mg/dL   insulin 10.6-43.9 uU/mL   hepatic glycogen 1885 mg/kg   ammonia 40 umol/L
-    FASTING (feeds withheld):
-       4 h: G= 85.7  INS= 8.48  glycogen= 1268  BOHB= 0.33  FFA=0.50  fuel=1.184
-       8 h: G= 82.9  INS= 7.45  glycogen=  663  BOHB= 0.67  FFA=0.55  fuel=1.208
-      12 h: G= 78.0  INS= 5.97  glycogen=  216  BOHB= 1.46  FFA=0.66  fuel=1.256
-      18 h: G= 71.9  INS= 4.45  glycogen=    7  BOHB= 3.95  FFA=0.92  fuel=1.374
+[1] NORMAL NEONATE, q3h enteral feeds (845 mg/kg systemic per feed)
+    fed steady cycle: glucose 84.2-137.8  insulin 10.2-44.1  glycogen 1963  ammonia 40.0
+    fast  4 h: G= 85.4  INS= 8.49  glycogen=  1292  BOHB=0.34  fuel=1.184
+    fast  8 h: G= 82.8  INS= 7.56  glycogen=   677  BOHB=0.66  fuel=1.206
+    fast 12 h: G= 78.1  INS= 6.09  glycogen=   223  BOHB=1.42  fuel=1.253
+    fast 18 h: G= 71.8  INS= 4.53  glycogen=     7  BOHB=3.93  fuel=1.372
+
+[1b] 30-DAY STATIONARITY of the fed limit cycle (day 4-6 mean vs day 28-30 mean)
+    GLU        99.094 ->     99.094   drift  -0.00 %
+    INS        17.289 ->     17.289   drift  -0.00 %
+    GLY      1962.769 ->   1962.763   drift  -0.00 %
+    BOHB        0.044 ->      0.044   drift  +0.00 %
+    GCG        96.587 ->     96.587   drift  +0.00 %
+    BMASS       1.000 ->      1.000   drift  +0.00 %
 
 [2] THE DISEASE AXIS: residual beta-cell K_ATP conductance g
-        g  Vm(G=60)  IV dextrose  total glc  insulin   BOHB  C-pep
-     1.00     -58.4         0.00       4.69     17.2   0.04   3.44
-     0.80     -56.8         0.00       4.69     19.9   0.06   3.97
-     0.60     -55.2         0.00       4.69     24.6   0.08   4.91
-     0.40     -51.6         1.62       6.32     36.2   0.06   7.23
-     0.20     -42.3        10.05      14.75     73.6   0.00  14.71
-     0.10     -34.0        11.07      15.77     81.7   0.00  16.33
-     0.05     -28.0        11.19      15.88     82.7   0.00  16.53
-     0.02     -23.5        11.21      15.90     82.9   0.00  16.58
+        g   Vm(mV)   IV dextrose   total glc   insulin   BOHB   C-pep
+     1.00    -56.7         0.00        4.78      17.3   0.04    3.45
+     0.80    -55.6         0.00        4.78      19.9   0.06    3.98
+     0.60    -54.1         0.00        4.78      24.7   0.08    4.93
+     0.40    -51.1         1.74        6.52      36.6   0.05    7.31
+     0.20    -41.7        10.16       14.94      74.4   0.00   14.87
+     0.10    -33.5        11.17       15.95      82.6   0.00   16.50
+     0.05    -27.7        11.28       16.06      83.6   0.00   16.71
+     0.02    -23.4        11.30       16.08      83.8   0.00   16.76
 
-[3] DIAZOXIDE vs OCTREOTIDE as a function of g  (effect on IV dextrose requirement, %)
-        g    GIR0   +DZX 15    red%   +OCT 30    red%
-     0.60    0.00      0.00     nan      0.00     nan
-     0.40    1.62      0.00   100.0      0.00   100.0
-     0.30    6.78      0.00   100.0      0.00   100.0
-     0.20   10.05      5.10    49.3      0.00   100.0
-     0.10   11.07     10.52     4.9      0.00   100.0
-     0.05   11.19     11.07     1.1      3.26    70.8
-     0.02   11.21     11.14     0.6      4.56    59.3
+[3] DIAZOXIDE vs OCTREOTIDE across g (reduction in IV dextrose requirement)
+        g     GIR0    +DZX 15    red%    +OCT 30    red%
+     0.40     1.74       0.00   100.0       0.00   100.0
+     0.30     6.91       0.00   100.0       0.00   100.0
+     0.20    10.16       5.31    47.7       0.00   100.0
+     0.10    11.16      10.69     4.3       0.00   100.0
+     0.05    11.27      11.22     0.5       3.47    69.3
+     0.02    11.30      11.29     0.1       4.77    57.8
 
-[4] DIAZOXIDE DOSE-TITRATION BY GENOTYPE (mean glucose, mg/dL; closed loop off)
-    genotype                       0     2.5       5      10      15
-    normal                      99.8   112.9   122.2   134.5   142.1
-    KATP dominant g=0.60        80.4    88.3    93.5   100.3   104.5
-    HNF4A g=0.70                85.6    94.5   100.7   108.9   114.0
-    GDH-HI (GLUD1)              76.3    85.6    91.9   100.2   105.5
-    GCK activating              61.8    69.3    74.1    80.0    83.5
-    KATP recessive g=0.02       31.8    31.9    31.9    31.9    31.9
+[4] DIAZOXIDE DOSE-TITRATION BY GENOTYPE (mean glucose mg/dL, open loop)
+    genotype                     0     2.5       5      10      15
+    normal                    99.5   113.9   123.7   136.1   143.6
+    katp_dominant             80.2    88.8    94.3   101.2   105.3
+    hnf4a                     85.4    95.1   101.7   110.0   115.0
+    gdh_hi                    76.1    86.3    92.9   101.4   106.7
+    gck_activating            61.7    69.9    74.9    80.8    84.4
+    katp_recess_diff          31.5    31.5    31.6    31.6    31.6
 
-[5] CEREBRAL FUEL: glucose at which brain supply = demand, vs plasma ketones
-     BOHB mM  threshold G  ketone share
-        0.00         43.7          0.0%
-        0.20         40.1          2.4%
-        0.50         36.1          5.8%
-        1.00         31.3         10.7%
-        2.00         25.3         18.8%
-        4.00         19.0         30.0%
+[5] CEREBRAL FUEL: plasma glucose at which brain supply = demand, vs ketones
+    BOHB 0.00 mM -> threshold glucose 43.7 mg/dL
+    BOHB 0.20 mM -> threshold glucose 40.1 mg/dL
+    BOHB 0.50 mM -> threshold glucose 36.1 mg/dL
+    BOHB 1.00 mM -> threshold glucose 31.3 mg/dL
+    BOHB 2.00 mM -> threshold glucose 25.3 mg/dL
+    BOHB 4.00 mM -> threshold glucose 19.0 mg/dL
 
-[6] GLUCAGON STIMULATION TEST (0.03 mg/kg IV, dextrose held fixed)
-    CHI g=0.02   G= 50.9 INS=   74 BOHB=0.00 glycogen= 2599 -> rise  +62.4 mg/dL
-    normal 20 h fast G= 71.7 INS=  4.4 BOHB=4.22 glycogen=    2 -> rise  +15.9 mg/dL
+[6] GLUCAGON STIMULATION TEST (0.03 mg/kg) -- *** FAILS, see note ***
+    CHI g=0.02 (48 h run-in): G0=67.4 peak=113.9  rise +46.5  glycogen 3006
+    normal, 20 h fast      : G0=71.6 peak=150.1  rise +78.5  glycogen 2
+    EXPECTED CHI >> normal.  The model gives the OPPOSITE: glucagon raises
+    gluconeogenesis 2.2x with no substrate ceiling, so the glycogen-depleted
+    normal child out-rises the glycogen-loaded CHI baby.  Scenario UNVALIDATED.
 
-[7] AGENT PANEL, severe recessive diffuse CHI (g=0.02)
-    no drug                            GIR= 11.21  INS=  82.9
-    diazoxide 15 mg/kg/d               GIR= 11.20  INS=  82.9  reduction=  +0.1%
-    octreotide 30 ug/kg/d              GIR=  4.05  INS=  44.4  reduction= +63.9%
-    glucagon 15 ug/kg/h IV             GIR=  7.24  INS=  82.9  reduction= +35.4%
-    ersodetug 9 mg/kg IV               GIR=  2.83  INS=  82.9  reduction= +74.7%
-    sirolimus trough ~16 ng/mL         GIR=  9.05  INS=  67.1  reduction= +19.3%
-    nifedipine 0.5 mg/kg q8h           GIR= 10.56  INS=  77.7  reduction=  +5.8%
-    exendin(9-39) 100 ug/kg/h          GIR=  8.31  INS=  62.9  reduction= +25.8%
-    octreotide + diazoxide             GIR=  3.51  INS=  42.4  reduction= +68.7%
-    octreotide + glucagon              GIR=  0.00  INS=  41.7  reduction=+100.0%
+[7] AGENT PANEL, severe recessive diffuse CHI (g = 0.02), 48 h closed loop
+    no drug                            GIR= 11.30
+    diazoxide 15 mg/kg/d               GIR= 11.29  INS=  83.8  reduction   +0.1 %
+    octreotide 30 ug/kg/d              GIR=  4.18  INS=  44.9  reduction  +63.0 %
+    glucagon 15 ug/kg/h IV             GIR=  7.31  INS=  83.8  reduction  +35.3 %
+    ersodetug 9 mg/kg IV               GIR=  2.96  INS=  83.8  reduction  +73.8 %
+    sirolimus 0.06 mg/kg/d             GIR=  9.17  INS=  67.8  reduction  +18.9 %
+    nifedipine 0.5 mg/kg q8h           GIR= 10.66  INS=  78.5  reduction   +5.7 %
+    exendin(9-39) 100 ug/kg/h          GIR=  8.44  INS=  63.6  reduction  +25.3 %
+    octreotide + glucagon              GIR=  0.00  INS=  42.0  reduction +100.0 %
 
 [8] RESECTION EXTENT (g stays 0.02 in the remnant)
-     remnant     GIR     INS   mean G  interpretation
-        1.00   11.21    82.9     69.9  still dextrose-dependent
-        0.50    3.39    42.1     69.9  still dextrose-dependent
-        0.30    0.00    26.5     77.9  euglycaemic
-        0.20    0.00    19.2     97.0  euglycaemic
-        0.10    0.00    11.9    176.9  DIABETIC
-        0.05    0.00     6.7    283.6  DIABETIC
-        0.02    0.00     2.8    341.5  DIABETIC
+     remnant      GIR     INS    mean G   interpretation
+        1.00    11.30    83.8      70.0   still dextrose-dependent
+        0.50     3.52    42.6      70.0   still dextrose-dependent
+        0.30     0.00    26.7      77.5   euglycaemic
+        0.20     0.00    19.4      96.3   euglycaemic
+        0.10     0.00    12.0     175.1   DIABETIC
+        0.05     0.00     6.8     282.2   DIABETIC
+        0.02     0.00     2.8     341.5   DIABETIC
 
-[9] LEUCINE LOAD 150 mg/kg PO
-    normal       G_pre=  89.7 nadir=  69.5 drop=  20.1 peakINS=  27.8
-    GDH-HI       G_pre=  71.4 nadir=  34.2 drop=  37.2 peakINS=  69.7
-    KATP g=0.60  G_pre=  75.3 nadir=  59.0 drop=  16.2 peakINS=  43.2
+[9] LEUCINE LOAD 150 mg/kg PO (48 h unfed run-in)
+    normal         pre= 89.4  nadir= 67.1  drop= 22.3  peak insulin= 55.1
+    gdh_hi         pre= 71.2  nadir= 46.4  drop= 24.8  peak insulin= 80.1
+    katp_dominant  pre= 75.1  nadir= 57.8  drop= 17.3  peak insulin= 65.6
 
-[10] AMMONIA in GDH-HI: diazoxide dependence
-    GDH-HI            NH3= 150.0   GDH-HI+DZX NH3= 150.0   normal NH3=  40.0  umol/L
+[10] AMMONIA in GDH-HI, and its diazoxide-independence
+    GDH-HI 150.0   GDH-HI + diazoxide 150.0   normal 40.0  umol/L
 
-[11] FOCAL LESION: burden x density product needed for severe disease
-      w_ab  density  product     GIR     INS
-      0.02        1     0.02    0.00    17.6
-      0.05        3     0.15    0.00    22.1
-      0.08        3     0.24    0.00    26.5
-      0.10        5     0.50    4.23    45.2
-      0.05       10     0.50    4.29    45.4
-      0.10       10     1.00   11.58    86.6
-      1.00        1     1.00   11.21    82.9
+[11] FOCAL LESION: severity depends on (burden x local density)
+      w_ab  density  product      GIR     INS
+      0.02      1.0     0.02     0.00    17.7
+      0.05      3.0     0.15     0.00    22.2
+      0.10      5.0     0.50     4.37    45.7
+      0.05     10.0     0.50     4.42    45.9
+      0.10     10.0     1.00    11.66    87.6
+      1.00      1.0     1.00    11.30    83.8
+
+[12] NEGATIVE-STATE / FINITENESS CHECK over the 30-day run
+    states going negative (excluding membrane potentials): none
+    non-finite values: 0

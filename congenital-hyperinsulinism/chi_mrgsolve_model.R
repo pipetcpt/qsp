@@ -70,20 +70,20 @@
 ##  All values verified against an independent pure-Python RK4
 ##  re-implementation of these same 36 ODEs (see README).
 ##
-##  P1  Severe recessive diffuse CHI (g=0.02) needs 11.2 mg/kg/min of IV
-##      dextrose on top of 4.7 mg/kg/min enteral = 15.9 mg/kg/min total
-##      to hold 70 mg/dL, with insulin 83 uU/mL and BOHB 0.00 mM.
+##  P1  Severe recessive diffuse CHI (g=0.02) needs 11.3 mg/kg/min of IV
+##      dextrose on top of 4.8 mg/kg/min enteral = 16.1 mg/kg/min total
+##      to hold 70 mg/dL, with insulin 84 uU/mL and BOHB 0.00 mM.
 ##      Observed in severe diffuse CHI: 15-20 mg/kg/min.
 ##  P2  Diazoxide 15 mg/kg/day reduces that requirement by 0.1%.  Across
-##      the g axis the reduction is 100% (g>=0.3), 49% (g=0.2), 4.9%
-##      (g=0.1), 1.1% (g=0.05), 0.6% (g=0.02) — i.e. the clinical fact
+##      the g axis the reduction is 100% (g>=0.3), 47.7% (g=0.2), 4.3%
+##      (g=0.1), 0.5% (g=0.05), 0.1% (g=0.02) — i.e. the clinical fact
 ##      that biallelic recessive K_ATP CHI is diazoxide-unresponsive
 ##      while GDH-HI / HNF4A / dominant K_ATP are not, is ARITHMETIC.
-##  P3  Octreotide 30 ug/kg/day still delivers 59% at g=0.02, where
-##      diazoxide delivers 0.6%.  Two K-channel drugs, opposite verdicts,
+##  P3  Octreotide 30 ug/kg/day still delivers 58% at g=0.02, where
+##      diazoxide delivers 0.1%.  Two K-channel drugs, opposite verdicts,
 ##      one equation.
 ##  P4  SEVERITY SATURATES below g ~ 0.1: the dextrose requirement is
-##      11.07 at g=0.10 and 11.21 at g=0.02, because V_m is already
+##      11.17 at g=0.10 and 11.30 at g=0.02, because V_m is already
 ##      clamped at the leak potential.  Falsifiable prediction: there
 ##      should be NO genotype-severity gradient among null and severely
 ##      hypomorphic K_ATP alleles, which is what is observed.
@@ -92,33 +92,39 @@
 ##      cerebral fuel margin BEFORE any glucose is lost — the reason the
 ##      CHI target is 70 mg/dL when ketotic hypoglycaemia is tolerated
 ##      into the 40s.
-##  P6  Glucagon stimulation test: +62 mg/dL in CHI (glycogen 2599 mg/kg
-##      preserved) vs +16 mg/dL after a 20 h normal fast (glycogen 2).
-##      The test's discriminating power comes from glycogen being a STATE
-##      VARIABLE that insulin protects.
+##  P6  WITHDRAWN at validation.  Run from the published model with both
+##      arms properly equilibrated, the test gives +46 mg/dL in CHI
+##      (glycogen 3006 preserved) and +78 mg/dL after a 20 h normal fast
+##      (glycogen 2) -- the OPPOSITE of the clinical finding, because
+##      glucagon raises gluconeogenesis here with no substrate ceiling.
+##      See the note on Vgng in $ODE.  Do not cite this scenario.
 ##  P7  Resection is a narrow window.  Remnant 0.30-0.20 of beta-cell
-##      mass = euglycaemic (mean 78-97 mg/dL); remnant <=0.10 = diabetic
-##      (177-342 mg/dL); remnant 0.50 = still dextrose-dependent.  g is
+##      mass = euglycaemic (mean 78-96 mg/dL); remnant <=0.10 = diabetic
+##      (175-342 mg/dL); remnant 0.50 = still dextrose-dependent.
+##      (This scenario produced NO gradient at all before 2026-12-16.)  g is
 ##      unchanged in the remnant, so the SAME equation gives both the
 ##      persistent hypoglycaemia and the surgical diabetes.
-##  P8  GDH-HI: leucine 150 mg/kg drops glucose 37 mg/dL vs 16 in
-##      dominant K_ATP; ammonia 150 umol/L and EXACTLY unchanged by
+##  P8  GDH-HI: leucine 150 mg/kg drops glucose 24.8 mg/dL vs 17.3 in
+##      dominant K_ATP and 22.3 in a normal neonate -- a real but much
+##      weaker separation than the 37-vs-16 previously quoted, which came
+##      from an unequilibrated run.  Ammonia 150 umol/L and EXACTLY
+##      unchanged by
 ##      diazoxide (150.0 -> 150.0), because the hepatic GDH flux is not
 ##      glucose-linked.  Falsifiable and clinically observed.
-##  P9  Nifedipine gives 5.8%: the mechanism is real but its beta-cell
+##  P9  Nifedipine gives 5.7%: the mechanism is real but its beta-cell
 ##      EC50 (~1200 ng/mL) sits ~8x above the antihypertensive Cmax, so
 ##      the window is closed by vasodilatation, not by biology.
 ##  P10 A FOCAL lesion reproduces severe disease only when
 ##      (lesion fraction x local beta-cell density) approaches 1.0 —
 ##      i.e. a small lesion must carry ~10x normal secretory density.
 ##      Severity depends ONLY on that product (0.10x5 and 0.05x10 both
-##      give 4.2-4.3 mg/kg/min).  This is a quantitative demand on the
+##      give 4.37-4.42 mg/kg/min).  This is a quantitative demand on the
 ##      histology of focal adenomatous hyperplasia.
 ##
 ##  KNOWN TENSIONS (stated, not hidden)
 ##  ---------------------------------------------------------------------
 ##  T1  Predicted plasma insulin in untreated severe diffuse CHI is
-##      ~83 uU/mL, ABOVE the 10-50 uU/mL usually reported in critical
+##      ~84 uU/mL, ABOVE the 10-50 uU/mL usually reported in critical
 ##      samples.  This is forced arithmetic, not a free choice: a
 ##      dextrose requirement of 16 mg/kg/min cannot be reconciled with
 ##      20 uU/mL given neonatal insulin sensitivity.  Either the reported
@@ -131,13 +137,30 @@
 ##      has no substrate ceiling here.  This makes the model CONSERVATIVE
 ##      about normal fasting hypoglycaemia and does not affect the CHI
 ##      arms, which are insulin-driven.
-##  T3  Ersodetug 9 mg/kg gives 75% — a larger effect than published
+##  T3  Ersodetug 9 mg/kg gives 74% — a larger effect than published
 ##      phase-2 experience.  Emax/EC50 for an allosteric insulin-receptor
 ##      antibody are not publicly established; treat this arm as
 ##      structural (it shows a g-INDEPENDENT mechanism) not quantitative.
 ##  T4  Sirolimus (19%) is modelled as a mass/secretion effect because
 ##      its mechanism in CHI is genuinely unresolved; the number carries
 ##      no more weight than that assumption.
+##
+##  VALIDATION 2026-12-16 (Claude Opus 5.5, alphabetical pass #113/416)
+##  ---------------------------------------------------------------------
+##  Every number quoted above and below is now produced by THIS FILE under
+##  mrgsolve/lsoda (run `Rscript chi_verify_mrgsolve.R`).  Until this date
+##  they came only from the pure-Python RK4 reference, which hid three
+##  defects that existed only in the R model:
+##    * no $MAIN block, so BMASS0 was inert and scenario 7 (resection) gave
+##      byte-identical output at every remnant from 2 % to 100 %;
+##    * run_chi() merged parameter overrides with c(), so every
+##      extra = list(g_ab = ...) was silently discarded and scenarios 2, 3
+##      and 10 returned the same severe phenotype at every x-axis point;
+##    * kapo put the beta-cell-mass fixed point at 0.65, so a HEALTHY
+##      neonate lost 35 % of its beta-cell mass (-11 % per 30 days).
+##  All three are fixed; the fed limit cycle is now stationary to 0.00 %
+##  over 30 simulated days.  Scenario 5 (glucagon stimulation test) is
+##  NOT validated -- see the note on Vgng in $ODE.
 ##
 ##  DISCLAIMER: educational / research QSP model.  Not validated for
 ##  clinical use.  Do not use for dosing decisions.
@@ -308,7 +331,14 @@ KGshift : 1.00  : multiplier on glucokinase S0.5 (<1 = activating GCK)
 mct1    : 0.00  : beta-cell MCT1 expression (1 = SLC16A1 exercise-induced)
 BMASS0  : 1.00  : beta-cell mass at time 0 (1 = intact pancreas)
 kprol   : 0.0010: beta-cell proliferation (1/h)
-kapo    : 0.00050: beta-cell apoptosis (1/h)
+kapo    : 0.000230769: beta-cell apoptosis (1/h) -- see note below
+// kapo is NOT free: the logistic fixed point of dxdt_BMASS is
+//   kprol*(1 - B/Bmax) = kapo  ->  B* = Bmax*(1 - kapo/kprol).
+// An intact pancreas must sit at B* = 1, so kapo = kprol*(1 - 1/Bmax)
+// = 0.0010*(1 - 1/1.3) = 0.000230769.  The former value 0.00050 put the
+// fixed point at 0.65, so a HEALTHY neonate lost 35 % of its beta-cell
+// mass: -11 % over a 30-day simulation, invisible in a 48 h run but
+// corrupting every long one.  (Defect found 2026-12-16.)
 Bmax    : 1.30  : beta-cell mass carrying capacity (-)
 kdev    : 1.0   : neurodevelopmental deficit accrual scale (1/h)
 
@@ -369,6 +399,13 @@ $GLOBAL
 // $TABLE at each output time.
 double gVa, gVn, gGIR, gRa, gFuel, gVgly, gVgng;
 
+$MAIN
+// Beta-cell mass at t=0 is an INITIAL CONDITION, not a rate constant, so it
+// has to be assigned here.  Without this block BMASS_0 stays at its $INIT
+// value of 1.0 and the resection parameter is silently inert: every remnant
+// from 2 % to 100 % gives byte-identical output.  (Defect found 2026-12-16.)
+BMASS_0 = BMASS0;
+
 $ODE
 // ================= 1. BETA-CELL: g becomes a voltage =================
 double Gb   = fmax(GLU, 1e-6)/18.016;               // plasma glucose in mM
@@ -418,6 +455,18 @@ double finsG  = 1.0/(1.0 + pow(X/IC50ge, ng));
 double finsN  = 1.0/(1.0 + pow(X/IC50gng, ng));
 double Vgly   = kglyMax*(GLY/(KGLY + GLY))*(Egcg/Egcg0)
                 *(1.0 + 0.5*(EPI/EPI0 - 1.0))*finsG;
+// KNOWN DEFECT, NOT FIXED HERE (found 2026-12-16).  This gain makes a
+// pharmacological glucagon bolus raise gluconeogenesis 2.2-fold with no
+// substrate ceiling, so SCENARIO 5 does not discriminate: a 20 h-fasted
+// normal neonate with ~0 glycogen still rises +78 mg/dL, MORE than the
+// glycogen-loaded CHI baby (+45).  The published claim (CHI +62 vs normal
+// +16) came from the Python reference run in which the normal comparator
+// was not equilibrated.  Lowering this gain to 0.85 + 0.15*fgcg does repair
+// scenario 5, but it then removes the prop under normal fasting glucose:
+// 20 h glucose falls to 40 mg/dL and BOHB runs away to 35 mM, because
+// ketogenesis here has no ceiling either.  A correct repair needs a
+// substrate-limited gluconeogenesis AND a bounded ketogenesis -- a rebuild,
+// not a parameter change.  Treat scenario 5 as UNVALIDATED.
 double Vgng   = kgngMax*(0.4 + 0.6*fmin(fgcg,3.0))*finsN
                 *(1.0 + 0.25*(CORT/CORT0 - 1.0))*pow(fmax(LAC,0.1)/LAC0, 0.3);
 double EGP    = fmax(Vgly + Vgng, 0.0);
@@ -568,28 +617,58 @@ nifedipine<- function(mgkg = 0.5, days = 6) ev(amt = mgkg/1.2, cmt = "NIF",
                                     time = 0, ii = 8, addl = days*3 - 1)
 leucine   <- function(mmol = 1.10) ev(amt = mmol, cmt = "AA", time = 0)
 
+## `warmup` (hours) runs the patient to their own fed steady state FIRST and
+## starts the scenario from that state.  Acute-challenge scenarios (the
+## glucagon stimulation test, the leucine load) are meaningless without it:
+## started from the $INIT vector the "CHI" baby is still euglycaemic with a
+## full glycogen store and normal ketones at t = 0, so the challenge measures
+## the run-in transient instead of the disease.  (Defect found 2026-12-16.)
 run_chi <- function(gt = "normal", rx = NULL, end = 72, delta = 0.05,
-                    closed_loop = FALSE, target = 70, extra = list()) {
-  p <- c(geno[[gt]], extra)
-  if (closed_loop) p <- c(p, list(loop = 1, Gtarget = target))
+                    closed_loop = FALSE, target = 70, extra = list(),
+                    warmup = 0, warmup_loop = TRUE, warmup_fed = TRUE,
+                    warmup_extra = list()) {
+  ## modifyList(), NOT c().  c() keeps BOTH entries when `extra` names a
+  ## parameter the genotype already sets, and param() then takes the FIRST
+  ## one -- so every g_ab / w_ab / dens_a override was silently discarded and
+  ## scenarios 2, 3 and 10 returned the same severe phenotype at every point
+  ## on their x-axis.  (Defect found 2026-12-16.)
+  p <- modifyList(geno[[gt]], extra)
+  if (closed_loop) p <- modifyList(p, list(loop = 1, Gtarget = target))
   e <- feeds(ceiling(end/24) + 1)
   if (!is.null(rx)) e <- c(e, rx)
-  mod %>% param(p) %>% ev(e) %>% mrgsim(end = end, delta = delta) %>% as_tibble()
+  m <- mod %>% param(p)
+
+  if (warmup > 0) {
+    pw <- modifyList(geno[[gt]], warmup_extra)
+    if (warmup_loop) pw <- modifyList(pw, list(loop = 1, Gtarget = target))
+    wm <- mod %>% param(pw)
+    if (warmup_fed) wm <- wm %>% ev(feeds(ceiling(warmup/24) + 1))
+    w <- wm %>% mrgsim(end = warmup, delta = warmup) %>% as_tibble()
+    cmts <- names(as.list(mrgsolve::init(mod)))
+    y0 <- as.list(w[nrow(w), cmts])
+    ## the dosing clock restarts at 0, so the gut/depot states must not be
+    ## carried over as a second, phantom dose
+    y0[c("GGUT", "DZXg", "OCTs", "GCGs", "SIRg")] <- 0
+    y0[c("AUCHYPO", "TFUEL", "DEV")] <- 0
+    m <- m %>% init(y0)
+  }
+
+  m %>% ev(e) %>% mrgsim(end = end, delta = delta) %>% as_tibble()
 }
 
 ## =====================================================================
 ##  SCENARIO 1 — the normal neonate (the calibration target)
 ## =====================================================================
 s1 <- run_chi("normal", end = 72)
-## expect: glucose 85-133 mg/dL, insulin 10.6-43.9 uU/mL, glycogen ~1885 mg/kg
+## expect: glucose 84-138 mg/dL, insulin 10.2-44.1 uU/mL, glycogen ~1963 mg/kg
 
 ## =====================================================================
 ##  SCENARIO 2 — THE DISEASE AXIS.  Sweep g and read off the dextrose
 ##  requirement.  This is the model's spine: nothing about CHI was
 ##  fitted, so the whole severity gradient is a prediction.
-##  Verified: g=1.00/0.60/0.40/0.20/0.10/0.02 -> IV dextrose
-##            0.00/0.00/1.62/10.05/11.07/11.21 mg/kg/min
-##  Note the SATURATION below g~0.1 (11.07 vs 11.21): once V_m is
+##  Verified 2026-12-16 in mrgsolve: g=1.00/0.60/0.40/0.20/0.10/0.02 ->
+##  IV dextrose 0.00/0.00/1.74/10.16/11.17/11.30 mg/kg/min.
+##  Note the SATURATION below g~0.1 (11.17 vs 11.30): once V_m is
 ##  clamped at the leak potential the phenotype cannot get worse.
 ## =====================================================================
 s2 <- lapply(c(1.0, 0.8, 0.6, 0.4, 0.2, 0.1, 0.05, 0.02), function(g) {
@@ -606,13 +685,13 @@ s2 <- lapply(c(1.0, 0.8, 0.6, 0.4, 0.2, 0.1, 0.05, 0.02), function(g) {
 ##  The central pharmacological claim.  Same endpoint, same doses, two
 ##  drugs whose g-dependence differs because one multiplies g and the
 ##  other adds to the divider.
-##  Verified reduction in dextrose requirement:
+##  Verified 2026-12-16 reduction in dextrose requirement:
 ##     g      diazoxide 15 mg/kg/d     octreotide 30 ug/kg/d
 ##    0.30          100 %                    100 %
-##    0.20           49 %                    100 %
-##    0.10          4.9 %                    100 %
-##    0.05          1.1 %                     71 %
-##    0.02          0.6 %                     59 %
+##    0.20         47.7 %                    100 %
+##    0.10          4.3 %                    100 %
+##    0.05          0.5 %                   69.3 %
+##    0.02          0.1 %                   57.8 %
 ## =====================================================================
 s3 <- lapply(c(0.30, 0.20, 0.10, 0.05, 0.02), function(g) {
   base <- run_chi("katp_recess_diff", end = 72, closed_loop = TRUE,
@@ -629,11 +708,11 @@ s3 <- lapply(c(0.30, 0.20, 0.10, 0.05, 0.02), function(g) {
 
 ## =====================================================================
 ##  SCENARIO 4 — DIAZOXIDE TITRATION BY GENOTYPE (open loop)
-##  Verified mean glucose (mg/dL) at 0 / 5 / 10 / 15 mg/kg/day:
-##    normal            99.8 / 122.2 / 134.5 / 142.1   (iatrogenic hyperglycaemia)
-##    KATP dominant     80.4 /  93.5 / 100.3 / 104.5   (normalises)
-##    GDH-HI            76.3 /  91.9 / 100.2 / 105.5   (normalises)
-##    KATP recessive    31.8 /  31.9 /  31.9 /  31.9   (FLAT — no response)
+##  Verified 2026-12-16, mean glucose (mg/dL) at 0 / 5 / 10 / 15 mg/kg/day:
+##    normal            99.5 / 123.7 / 136.1 / 143.6   (iatrogenic hyperglycaemia)
+##    KATP dominant     80.2 /  94.3 / 101.2 / 105.3   (normalises)
+##    GDH-HI            76.1 /  92.9 / 101.4 / 106.7   (normalises)
+##    KATP recessive    31.5 /  31.6 /  31.6 /  31.6   (FLAT — no response)
 ## =====================================================================
 s4 <- lapply(c("normal","katp_dominant","gdh_hi","katp_recess_diff"), function(gt) {
   lapply(c(0, 5, 10, 15), function(d) {
@@ -644,25 +723,36 @@ s4 <- lapply(c("normal","katp_dominant","gdh_hi","katp_recess_diff"), function(g
 
 ## =====================================================================
 ##  SCENARIO 5 — GLUCAGON STIMULATION TEST
-##  A positive test (rise >30 mg/dL) is not a quirk: it is proof that
-##  the glycogen was never spent, which only insulin can arrange.
-##  Verified: CHI +62 mg/dL (glycogen 2599) vs normal after a 20 h fast
-##  +16 mg/dL (glycogen 2).  Dextrose must be held FIXED during the test;
-##  a closed loop silently cancels the rise.
+##  *** THIS SCENARIO IS NOT VALIDATED (2026-12-16). ***
+##  The intended claim is that a positive test proves the glycogen was
+##  never spent, which only insulin can arrange.  Run from this file with
+##  BOTH arms equilibrated (warmup=), the model gives CHI +46 mg/dL
+##  (glycogen 3006) and normal-after-a-20-h-fast +78 mg/dL (glycogen 2) --
+##  the wrong way round, because glucagon raises gluconeogenesis 2.2x here
+##  with no substrate ceiling.  See the note on Vgng in $ODE.  Both arms
+##  need a run-in (warmup=); without it the published numbers measured the
+##  run-in transient, not the disease.  Dextrose must be held FIXED during
+##  the test in the CHI arm, and must NOT be given in the normal arm.
 ## =====================================================================
 s5_chi <- run_chi("katp_recess_diff", rx = glucagon_bolus(0.03), end = 4,
-                  extra = list(GIR_fix = 5.0))
+                  extra = list(GIR_fix = 5.0), warmup = 48)
+## the normal comparator is a 20 h FAST, so its warm-up must be unfed
+## the normal child receives no dextrose, so GIR_fix stays 0 -- giving the
+## comparator 5 mg/kg/min of glucose cancels the whole discriminating power
+## of the test.
+s5_norm <- run_chi("normal", rx = glucagon_bolus(0.03), end = 4,
+                   warmup = 20, warmup_loop = FALSE, warmup_fed = FALSE)
 
 ## =====================================================================
 ##  SCENARIO 6 — AGENT PANEL in severe recessive diffuse CHI (g = 0.02)
-##  Verified reduction in IV dextrose requirement:
+##  Verified 2026-12-16, reduction in IV dextrose requirement:
 ##    diazoxide 15 mg/kg/d ......  0.1 %   <- the whole point
-##    nifedipine 0.5 mg/kg q8h ...  5.8 %   (EC50 unreachable in plasma)
-##    sirolimus (trough 16) ...... 19.3 %
-##    exendin(9-39) .............. 25.8 %
-##    glucagon 15 ug/kg/h ........ 35.4 %
-##    octreotide 30 ug/kg/d ...... 63.9 %
-##    ersodetug 9 mg/kg .......... 74.7 %
+##    nifedipine 0.5 mg/kg q8h ...  5.7 %   (EC50 unreachable in plasma)
+##    sirolimus (trough 16) ...... 18.9 %
+##    exendin(9-39) .............. 25.3 %
+##    glucagon 15 ug/kg/h ........ 35.3 %
+##    octreotide 30 ug/kg/d ...... 63.0 %
+##    ersodetug 9 mg/kg .......... 73.8 %
 ##    octreotide + glucagon ...... 100  %
 ## =====================================================================
 s6 <- list(
@@ -680,12 +770,14 @@ s6 <- list(
 
 ## =====================================================================
 ##  SCENARIO 7 — RESECTION EXTENT.  Surgery changes B, never g, so ONE
-##  equation produces both failure modes.  Verified mean glucose:
-##    remnant 0.50 -> still needs 3.4 mg/kg/min dextrose
-##    remnant 0.30 -> 78 mg/dL   (euglycaemic)
-##    remnant 0.20 -> 97 mg/dL   (euglycaemic)
-##    remnant 0.10 -> 177 mg/dL  (DIABETIC)
-##    remnant 0.02 -> 342 mg/dL  (DIABETIC)
+##  equation produces both failure modes.  Verified 2026-12-16 (this
+##  scenario was INERT before that date: BMASS0 had no $MAIN to assign it,
+##  so every remnant returned the same 11.30 mg/kg/min).  Mean glucose:
+##    remnant 0.50 -> still needs 3.5 mg/kg/min dextrose
+##    remnant 0.30 -> 77.5 mg/dL  (euglycaemic)
+##    remnant 0.20 -> 96.3 mg/dL  (euglycaemic)
+##    remnant 0.10 -> 175 mg/dL   (DIABETIC)
+##    remnant 0.02 -> 342 mg/dL   (DIABETIC)
 ##  Growth then re-reads the same remnant: a 2 % remnant that is
 ##  adequate at 3.5 kg is 0.35 % of normal per kg at 20 kg, which is why
 ##  ~half of near-totally resected children become diabetic by
@@ -701,12 +793,16 @@ s7 <- lapply(c(1.0, 0.5, 0.3, 0.2, 0.1, 0.05, 0.02), function(b) {
 
 ## =====================================================================
 ##  SCENARIO 8 — LEUCINE LOAD: the GDH-HI signature
-##  Verified glucose fall after leucine 150 mg/kg PO:
-##    normal 20 mg/dL · GDH-HI 37 mg/dL · dominant K_ATP 16 mg/dL
+##  Verified 2026-12-16 with a 48 h unfed run-in, glucose fall after
+##  leucine 150 mg/kg PO:
+##    normal 22.3 mg/dL · GDH-HI 24.8 mg/dL · dominant K_ATP 17.3 mg/dL
 ##  and ammonia 150 umol/L in GDH-HI, EXACTLY unchanged by diazoxide.
+##  The GDH-HI leucine signature is therefore REAL but WEAK in this model;
+##  the 37-vs-16 separation quoted before came from runs with no run-in.
 ## =====================================================================
 s8 <- lapply(c("normal","gdh_hi","katp_dominant"), function(gt) {
-  run_chi(gt, rx = leucine(1.10), end = 6) %>% mutate(genotype = gt)
+  run_chi(gt, rx = leucine(1.10), end = 6, warmup = 48, warmup_loop = FALSE) %>%
+    mutate(genotype = gt)
 }) %>% bind_rows()
 
 ## =====================================================================
@@ -726,8 +822,8 @@ s9 <- bind_rows(
 ## =====================================================================
 ##  SCENARIO 10 — FOCAL vs DIFFUSE.  Severity depends only on the
 ##  PRODUCT (lesion fraction x local density): 0.10x10 reproduces diffuse
-##  disease (11.6 vs 11.2 mg/kg/min) while 0.10x5 and 0.05x10 are
-##  indistinguishable from each other (4.23 vs 4.29).  Lesionectomy is
+##  disease (11.66 vs 11.30 mg/kg/min) while 0.10x5 and 0.05x10 are
+##  indistinguishable from each other (4.37 vs 4.42).  Lesionectomy is
 ##  modelled by setting w_ab = 0, which is curative; near-total
 ##  pancreatectomy is modelled by BMASS0, which is not.
 ## =====================================================================
