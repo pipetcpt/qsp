@@ -71,7 +71,9 @@ def sim(a, b):
     return max(ratio, cont if min(len(wa), len(wb)) >= 3 else 0.0)
 
 
-AUTHOR_RE = re.compile(r"^[A-ZÀ-Ý][\w'’\-]+(?:\s+[A-ZÀ-Ý]{1,3})?$")
+# "Smith J", "González Fernández L" - a surname of up to three capitalised
+# words followed by initials.
+AUTHOR_RE = re.compile(r"^[A-ZÀ-Ý][\w'’\-]+(?:\s+[A-ZÀ-Ý][\w'’\-]+){0,2}\s+[A-ZÀ-Ý]{1,3}$")
 
 
 def _looks_like_authors(s):
@@ -79,9 +81,12 @@ def _looks_like_authors(s):
     s = s.strip().rstrip(".")
     if re.search(r"\bet\s+al\.?$", s):
         return True
-    names = [n.strip() for n in s.split(",") if n.strip()]
+    names = [n.strip() for n in re.split(r",|&", s) if n.strip()]
     if len(names) < 2:
-        return False
+        # A single bolded "Surname AB" is an author, not a title.  (Found
+        # during the 2026-12-16 Cushing's-syndrome validation, where
+        # single-author citations were all reported as mismatches.)
+        return bool(AUTHOR_RE.match(s))
     # A real author list carries initials ("Kopetz S"); a title that starts
     # with comma-separated drug names ("Encorafenib, Binimetinib, and ...")
     # does not.  (Found during the 2026-12-16 colorectal-cancer validation.)
@@ -100,14 +105,22 @@ def _pick_title(parts, plain):
     author list, not a bare year or volume string, and long enough to be a
     title; fall back to the old behaviour.
     """
+    short = None
     for p in parts[1:]:
         if _looks_like_authors(p):
             continue
         words = re.findall(r"[A-Za-z]{3,}", p)
-        if len(words) < 3:
+        if len(words) < 2:
             continue           # "(1990)", "92:34-48", "Allergy"
+        if len(words) == 2:
+            # A two-word chunk can be a real title ("Cushing's syndrome.",
+            # the 2015 Lancet seminar) but is more often a journal name, so
+            # keep it only as a fallback.  (2026-12-16 Cushing's validation.)
+            if short is None:
+                short = p
+            continue
         return p
-    return parts[1] if len(parts) > 1 else plain
+    return short or (parts[1] if len(parts) > 1 else plain)
 
 
 def parse_refs(text):

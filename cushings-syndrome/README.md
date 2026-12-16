@@ -1,7 +1,8 @@
 # 쿠싱 증후군 (Cushing's Syndrome) — QSP 모델
 
-> **디렉토리:** `cushings-syndrome/` | **약어:** CS | **날짜:** 2026-06-24  
-> **분류:** 내분비 질환 (Endocrine Disease)
+> **디렉토리:** `cushings-syndrome/` | **약어:** CS | **최초 작성:** 2026-06-24 | **재검증·재작성:** 2026-12-16  
+> **분류:** 내분비 질환 (Endocrine Disease)  
+> **상태:** v2 (34-상태 재작성) · 자동 점검 90/90 PASS · 문헌 59/59 검증 — [검증 보고서](cs_validation_report.md)
 
 [![CS QSP 기계론적 지도](cs_qsp_model.png)](cs_qsp_model.svg)
 
@@ -17,12 +18,12 @@
 | 가장 흔한 원인 | 쿠싱병(뇌하수체 ACTH 선종) — 70% |
 | 기타 원인 | 이소성 ACTH(10%), 부신 선종(15%), 부신암(5%) |
 | 표준 치료 | 경접형동 수술 (뇌하수체 선종) / 부신절제술 (부신 원인) |
-| 2차 치료 | 파시레오티드, 케토코나졸, 메티라폰, 오실로드로스탯, 미페프리스톤 |
-| 핵심 생화학 지표 | UFC >150 μg/24h, LNSC >10 nmol/L, 1mg DST >1.8 μg/dL |
+| 2차 치료 | 오실로드로스탯, 메티라폰, 케토코나졸(레보케토코나졸), 파시레오티드, 미페프리스톤, 카베르골린 |
+| 핵심 생화학 지표 | UFC >50 μg/24h(정상 상한), LNSC >4 nmol/L, 1mg DST >1.8 μg/dL |
 
 ---
 
-## 핵심 기전 (13개 클러스터, 140+ 노드)
+## 핵심 기전 (13개 클러스터, 210개 노드)
 
 | 클러스터 | 핵심 기전 |
 |---------|-----------|
@@ -42,33 +43,44 @@
 
 ---
 
-## mrgsolve ODE 모델 (21구획)
+## mrgsolve ODE 모델 (34개 상태)
 
-| 모듈 | 구획 | 핵심 동역학 |
+v1(21구획)은 컴파일되지 않았고, 강제로 실행하면 "무치료 쿠싱병"이 오히려 부신기능저하로
+수렴했습니다. 2026-12-16 검증에서 전면 재작성했습니다([보고서](cs_validation_report.md)).
+
+| 모듈 | 상태 | 핵심 동역학 |
 |------|------|------------|
-| HPA 축 | CRH, ACTH_PIT, ACTH_PL | 일주기 CRH 합성 + 종양 ACTH 분비 + GR 음성 피드백 (Hill n=2) |
-| 부신 스테로이드 | F_ADR, F_PL | Michaelis-Menten (ACTH→코르티솔); 약물 Bliss 결합 억제 |
-| GR 동역학 | GR_FREE, GR_BOUND, GR_NUC | 2-단계(세포질→핵) 결합/해리 ODE |
-| 대사 | GLUCOSE, INSULIN, VAT, MUSCLE, BMD, BP | GR 구동 대사 변화; 인슐린 피드백 |
-| 임상 출력 | UFC_ACC, LNSC | 비례 분비 모델 |
-| 파시레오티드 PK | A_PAS_C, A_PAS_P | 2구획; SC 흡수; Emax=0.62 |
-| 케토코나졸 PK | A_KETO | 1구획; CYP17A1+11B1 이중 억제; Emax=0.72 |
-| 메티라폰 PK | A_METY | 1구획; CYP11B1 선택 억제; Emax=0.82 |
-| 오실로드로스탯 PK | A_OSILO | 1구획; 고 효능(EC50=0.15 μg/mL); Emax=0.85 |
-| 미페프리스톤 PK | A_MIFE | 1구획; 고 Vd (115 L); GR 점유 Emax=0.82 |
+| HPA 축 | CRH, ACTH, PITCAP | 2-조화 일주기 구동 + 선종/이소성 ACTH 분비 + GR 피드백(Hill n=2); PITCAP은 만성 고코르티솔에 침묵하는 정상 코르티코트로프 기능(회복 t½ 144일) |
+| 부신 | S11D, CORT, DHEAS, ADR, ACTHL | 전구체(11-데옥시코르티솔) → CYP11B1 → 코르티솔; 부신 질량이 ACTH^0.5로 적응(위축 t½ 23시간 / 재성장 t½ 36일) |
+| 코르티솔 결합 | (대수식) | Coolens 1987 유리 코르티솔 식 — CBG 포화로 유리분율이 5%→9%로 상승, UFC가 총 코르티솔보다 가파르게 증가 |
+| GR 신호 | GRACT, GRL | 유리 코르티솔 점유(미페프리스톤 경쟁적 차단) → 급성 신호(t½ 2시간) → 만성 리모델링 신호(t½ 35시간) |
+| 임상 모듈 | GLU, INS, VAT, MUS, BMD, SBP, KPL | 전부 turnover 구조(지수형 효과항)로 기저값이 진짜 정상상태; 혈압은 GR + MR(유리 코르티솔) + 저칼륨혈증 |
+| 배설 | UFC_ACC | 유리 코르티솔 × 신 청소율의 적분(일일 UFC = 24시간 증분) |
+| 약물 PK | 13개 상태 | 파시레오티드(depot+2구획 SC), 오실로드로스탯·메티라폰·케토코나졸(depot+1구획), 미페프리스톤(depot+2구획), 카베르골린, 경구 히드로코르티손 — 모두 mg 단위 투여 |
+
+약력학: 파시레오티드 SSTR5(Emax 0.80) + 인슐린 분비 억제(Emax 0.65), 오실로드로스탯/메티라폰/
+케토코나졸의 CYP11B1 차단(Bliss 독립), 케토코나졸 CYP17A1 차단(DHEAS 감소), 미페프리스톤
+경쟁적 GR 길항(Ki 0.35 µg/mL), 카베르골린 D2.
 
 ---
 
-## 치료 시나리오 임상 보정 데이터
+## 치료 시나리오와 임상 보정
 
-| 시나리오 | 약물 | 임상시험 | 주요 결과 |
-|---------|------|----------|----------|
-| 자연경과 (무치료) | — | 역사적 코호트 | UFC >500 μg/24h, 합병증 누적 |
-| 파시레오티드 0.6mg BID | 파시레오티드 | PASPORT-CUSHINGS (Colao 2012 NEJM) | UFC 정상화 22-24% (6개월) |
-| 케토코나졸 400mg BID | 케토코나졸 | Castinetti 2014 Eur J Endocrinol | UFC 정상화 49%, 간독성 주의 |
-| 오실로드로스탯 5mg BID | 오실로드로스탯 | LINC 3/4 (Pivonello 2020 Lancet DE) | UFC 정상화 86% (유지기) |
-| 미페프리스톤 600mg QD | 미페프리스톤 | SEISMIC (Fleseriu 2012 JCEM) | 혈당/BP 임상반응 87% (GR 길항) |
-| 수술 후 관해 | — | 메타분석 | 재발률 ~20% (5년 내) |
+모든 행은 `cs_validation_check.R`에서 자동으로 점검됩니다(기저 mUFC 125 µg/24h, 정상 상한 50).
+
+| 시나리오 | 임상 근거 | 모델 결과 (84일) |
+|---------|----------|-----------------|
+| 무치료 쿠싱병 | LINC-3 기저치 | mUFC 125 (2.5×ULN), ACTH 71 pg/mL, 자정 코르티솔 20.5 µg/dL |
+| 오실로드로스탯 2 mg BID | LINC-3 / LINC-4 | mUFC −60% (49.7, 정상화), ACTH 탈출 +11%, 11-데옥시코르티솔 3.1배, K⁺ −0.32 |
+| 메티라폰 500 mg q6h | Daniel 2015 | mUFC −49%, 11-데옥시코르티솔 2.6배 |
+| 케토코나졸 400 mg q8h | Castinetti 2014 / SONICS | mUFC −63%, DHEAS −55%, 저칼륨혈증 없음 |
+| 파시레오티드 0.6 mg BID | Colao 2012 (NEJM) | mUFC −47%, ACTH −52%, 혈당 +0.68 mmol/L |
+| 미페프리스톤 600 mg QD | SEISMIC (Fleseriu 2012) | 코르티솔 +17%, ACTH +63%, UFC +34%, 혈당 −1.39 mmol/L, 혈압 유지 |
+| 카베르골린 3 mg/주 | Pivonello 2009 | mUFC −29% |
+| 경접형동 수술 | Berr 2015 | 7일째 아침 코르티솔 4.7 µg/dL, 최저 0.75, 18개월에 HPA 회복 |
+
+가상 집단(n=40, CV 30%, 시작용량 고정)의 생화학적 관해율: 오실로드로스탯 60%,
+메티라폰 20%, 파시레오티드 15%(Colao 2012의 15%와 일치), 미페프리스톤 0%.
 
 ---
 
@@ -76,12 +88,14 @@
 
 | 구성요소 | 파일 | 사양 |
 |---------|------|-----|
-| 🗺️ 기계론적 지도 (DOT) | [`cs_qsp_model.dot`](cs_qsp_model.dot) | **140+ 노드, 13 클러스터** |
-| 🖼️ SVG 벡터 이미지 | [`cs_qsp_model.svg`](cs_qsp_model.svg) | 확대 가능 고해상도 |
-| 🖼️ PNG 래스터 이미지 | [`cs_qsp_model.png`](cs_qsp_model.png) | 150 dpi |
-| ⚙️ mrgsolve ODE 모델 | [`cs_mrgsolve_model.R`](cs_mrgsolve_model.R) | **21구획 ODE, 6치료 시나리오** |
-| 📊 Shiny 앱 | [`cs_shiny_app.R`](cs_shiny_app.R) | **8탭 대시보드** |
-| 📚 참고문헌 | [`cs_references.md`](cs_references.md) | **55개 PubMed 인용 (10개 섹션)** |
+| 🗺️ 기계론적 지도 (DOT) | [`cs_qsp_model.dot`](cs_qsp_model.dot) | **210 노드, 258 엣지, 13 클러스터** |
+| 🖼️ SVG / PNG | [`cs_qsp_model.svg`](cs_qsp_model.svg) · [`cs_qsp_model.png`](cs_qsp_model.png) | 150 dpi |
+| ⚙️ mrgsolve ODE 모델 | [`cs_mrgsolve_model.R`](cs_mrgsolve_model.R) | **34 상태, 120 파라미터, 8 시나리오** |
+| 🐍 독립 참조 구현 | [`cs_reference_model.py`](cs_reference_model.py) | SciPy LSODA — mrgsolve와 1e-4 이내 일치 |
+| 🧪 검증 스크립트 | [`cs_validation_check.R`](cs_validation_check.R) · [`cs_validation_results.csv`](cs_validation_results.csv) | **90개 점검 전부 PASS** |
+| 📋 검증 보고서 | [`cs_validation_report.md`](cs_validation_report.md) | v1 결함·v2 보정·한계 |
+| 📊 Shiny 앱 | [`cs_shiny_app.R`](cs_shiny_app.R) | **8탭** (모델은 source로 공유) |
+| 📚 참고문헌 | [`cs_references.md`](cs_references.md) | **59편, PMID 전수 검증** |
 
 ---
 
@@ -89,14 +103,14 @@
 
 | 탭 | 내용 |
 |----|------|
-| 1. 환자 프로파일 | 기저 코르티솔/ACTH/혈당 설정, 병인 선택, 진단 기준 |
-| 2. HPA축/PK 동역학 | 일주기 리듬, ACTH 동역학, 코르티솔 시계열, 약물 PK |
-| 3. 스테로이드 생합성 | 효소 억제 동역학, 경로 개요, 코르티솔 합성 억제 |
-| 4. 임상 지표 | UFC, LNSC, 관해 기준 판정, 덱사메타손 억제 검사 |
-| 5. 시나리오 비교 | 5가지 치료 병렬 비교 (코르티솔/ACTH/혈당/요약 표) |
-| 6. 바이오마커 패널 | GR 핵 활성화, HPA 피드백, 덱사메타손 검사 시뮬레이션 |
-| 7. 대사 합병증 | 혈당/인슐린, 체성분(VAT+근육), BMD, 혈압 |
-| 8. 가상 집단 분석 | N=10-500 가상 환자, 반응률, UFC 분포 |
+| 1. 환자 프로파일 | 병인·종양 활성도 선택, 기저 vs 치료 후 15개 지표 비교표 |
+| 2. HPA 축 · 일주기 | 24시간 코르티솔/ACTH 프로파일과 정상 참고 구간 |
+| 3. 약물 PK | 선택 약물의 농도-시간 곡선, 정상상태 Cmax/Cmin/평균 |
+| 4. 생화학 반응 | 일별 mUFC, 11-데옥시코르티솔, DHEAS, 타액 코르티솔 |
+| 5. 임상 엔드포인트 | 혈당·HOMA-IR·칼륨, 혈압·내장지방·근육량·T-score |
+| 6. 시나리오 비교 | 최대 7개 요법 동시 비교, 정상화 여부 표 |
+| 7. 수술과 관해 | 경접형동 수술 후 HPA 회복, 히드로코르티손 보충 용량/기간 조절 |
+| 8. 가상 집단 | 개체간 변동을 준 n=20–200 집단의 mUFC 분포와 관해율 |
 
 ---
 
@@ -104,7 +118,7 @@
 
 | 바이오마커 | 정상 | 쿠싱 증후군 | 단위 |
 |-----------|------|------------|------|
-| UFC 24h | < 50 | > 150 (흔히 >500) | μg/24h |
+| UFC 24h | < 50 | 100–250 (2–5×ULN; 이소성에서는 더 높음) | μg/24h |
 | LNSC (자정 타액) | < 4 | > 10 | nmol/L |
 | 1mg DST 코르티솔 | < 1.8 | > 1.8 (미억제) | μg/dL |
 | 혈장 ACTH | 10–46 | ↑(뇌하수체/이소성) / ↓(부신) | pg/mL |
@@ -116,12 +130,20 @@
 
 ## 참조 문헌 (핵심 5편)
 
-1. Colao et al. (2012) *N Engl J Med* — 파시레오티드 Phase III
-2. Pivonello et al. (2020) *Lancet Diabetes Endocrinol* — 오실로드로스탯 LINC 3
-3. Nieman et al. (2018) *J Clin Endocrinol Metab* — 치료 가이드라인
-4. Fleseriu et al. (2012) *J Clin Endocrinol Metab* — 미페프리스톤 SEISMIC
-5. Miller & Auchus (2011) *Endocr Rev* — 스테로이드 생합성 기전
+1. Colao A et al. (2012) *N Engl J Med* — 파시레오티드 Phase III [PMID 22397653]
+2. Pivonello R et al. (2020) *Lancet Diabetes Endocrinol* — 오실로드로스탯 LINC-3 [PMID 32730798]
+3. Nieman LK et al. (2015) *J Clin Endocrinol Metab* — 치료 가이드라인 [PMID 26222757]
+4. Fleseriu M et al. (2012) *J Clin Endocrinol Metab* — 미페프리스톤 SEISMIC [PMID 22466348]
+5. Coolens JL et al. (1987) *J Steroid Biochem* — 유리 코르티솔 계산식 [PMID 3560936]
+
+전체 목록(59편, PMID 전수 검증)은 [`cs_references.md`](cs_references.md) 참조.
 
 ---
 
-*모델 생성: 2026-06-24 | Claude Code Routine | QSP Library [pipetcpt/qsp](https://github.com/pipetcpt/qsp)*
+## 면책
+
+교육·연구 목적의 기계론적 시뮬레이션이며 임상 의사결정에 사용할 수 없습니다.
+
+---
+
+*모델 생성: 2026-06-24 · 재검증 및 v2 재작성: 2026-12-16 | Claude Code Routine | QSP Library [pipetcpt/qsp](https://github.com/pipetcpt/qsp)*

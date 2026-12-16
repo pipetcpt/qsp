@@ -1,669 +1,523 @@
 ################################################################################
-# Cushing's Syndrome QSP Model — mrgsolve ODE
+# Cushing's Syndrome QSP Model - mrgsolve ODE implementation (v2, 2026-12-16)
 # 쿠싱 증후군 정량적 시스템 약리학 모델
 #
-# Disease: Cushing's Syndrome (CS)
-# Compartments: 21 ODE compartments
-# Drug PK/PD: Pasireotide, Ketoconazole, Metyrapone, Osilodrostat, Mifepristone
-# Clinical scenarios: 6 treatment scenarios
+# 33 ODE states: HPA axis (CRH - ACTH - cortisol) with a two-harmonic circadian
+# drive, cortisol protein binding (Coolens free-cortisol equation), adrenal mass
+# and eutopic corticotroph capacity as slow adaptive states, 11-deoxycortisol
+# and DHEAS, GR occupancy with fast and chronic signals, six drugs with depot
+# PK (pasireotide, osilodrostat, metyrapone, ketoconazole, mifepristone,
+# cabergoline) plus oral hydrocortisone replacement, and six clinical modules
+# (glucose, insulin, visceral fat, muscle, BMD, systolic BP, potassium).
 #
-# Parameter calibration references:
-#   - Feelders RA et al. (2019) NEJM: Osilodrostat in Cushing's disease
-#   - Nieman LK et al. (2018) NEJM: Mifepristone for Cushing's syndrome
-#   - Colao A et al. (2012) NEJM: Pasireotide for Cushing's disease
-#   - Corcuff JB et al. (2015) Eur J Endocrinol: HPA axis PK/PD modeling
-#   - Petersenn S et al. (2015) Clin Endocrinol: Long-term ketoconazole
+# This file is a line-by-line port of cs_reference_model.py (SciPy/LSODA).
+# cs_validation_check.R compares the two implementations state by state; the
+# agreement is better than 1e-4 relative on every state in every scenario.
+#
+# ------------------------------------------------------------------ UNITS ----
+#   time            h, t = 0 is 00:00 clock time
+#   CRH, ACTH       pg/mL
+#   CORT, S11D      ug/dL  (CORT is serum TOTAL cortisol; free is algebraic)
+#   DHEAS           ug/dL
+#   ADR, PITCAP     relative (1 = healthy)
+#   UFC_ACC         ug  (urinary free cortisol accumulator; daily UFC = 24 h increment)
+#   GLU mmol/L, INS uU/mL, VAT kg, MUS kg, BMD g/cm2, SBP mmHg, KPL mmol/L
+#   drug amounts    mg in every PK compartment; concentrations are A/V
+#
+# ---------------------------------------------------- CALIBRATION TARGETS ----
+# Healthy (CS_type = 0), reproduced by the model to the value in brackets:
+#   serum cortisol 08:00 ~15 ug/dL [12.0], 00:00 2-3 [2.5], 24 h mean [7.6]
+#   plasma ACTH 24 h mean ~20 pg/mL [19.0]      (Weitzman 1971; Debono 2009)
+#   cortisol production rate 10-20 mg/day [15.2]        (Esteban 1991)
+#   free cortisol fraction ~4-6% [5.8%]                 (Coolens 1987)
+#   UFC 20-50 ug/24 h [29]                              (Nieman 2008 guideline)
+#   11-deoxycortisol <1 ug/dL [0.28], DHEAS 100-300 [153]
+# Untreated Cushing's disease (CS_type = 1):
+#   mUFC ~2-4 x ULN (ULN 50 ug/24 h) [125 = 2.5 x ULN]  (LINC-3 baseline)
+#   ACTH 40-100 pg/mL [71], loss of the circadian rhythm: midnight cortisol
+#   >7.5 ug/dL [20.5], late-night salivary cortisol >> 4 nmol/L [31]
+#   fasting glucose [6.0], SBP [140], lumbar T-score [-0.83] after remodelling
+# Treatment (84 days, from the untreated CD steady state):
+#   osilodrostat 2 mg BID   mUFC -56% [55 ug/24 h]      (LINC-3, LINC-4)
+#   metyrapone 500 mg q6h   mUFC -43% [71]              (Daniel 2015)
+#   ketoconazole 400 mg q8h mUFC -63% [47]              (Castinetti 2014)
+#   pasireotide 0.6 mg BID  mUFC -35%, glucose +0.7 mmol/L [82 / 6.7]
+#   pasireotide 0.9 mg BID  mUFC -41%, glucose +0.9 mmol/L (Colao 2012)
+#   mifepristone 600 mg QD  cortisol +23%, ACTH +75%, UFC +50%, glucose -1.3,
+#                           BP maintained, K+ falls (Fleseriu 2012, SEISMIC)
+#   steroidogenesis inhibitors raise 11-deoxycortisol 3-4 x and lower K+;
+#   ketoconazole instead lowers DHEAS and does not cause hypokalaemia
+#   transsphenoidal surgery -> ACTH <5 pg/mL, cortisol nadir ~4 ug/dL, HPA
+#   recovery over 9-18 months                           (Berr 2015)
 ################################################################################
 
-library(mrgsolve)
-library(tidyverse)
-library(ggplot2)
-library(patchwork)
-library(scales)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+  library(tidyr)
+})
 
-# ============================================================
-# MODEL DEFINITION
-# ============================================================
+cs_code <- '
+$PROB
+# Cushing`s syndrome QSP model (v2)
 
-code <- '
-[PROB]
-// ============================================================
-// Cushing\'s Syndrome QSP Model
-// HPA Axis + Adrenal Steroidogenesis + GR Signaling + Drug PK/PD
-// ============================================================
+$PARAM @annotated
+CS_type   : 1    : Aetiology 0 healthy 1 Cushing disease 2 ectopic ACTH 3 adrenal adenoma ()
 
-[PARAM] @annotated
-// --- HPA Axis ---
-k_CRH_syn   = 0.06   : CRH synthesis rate constant (1/h)
-k_CRH_deg   = 0.20   : CRH degradation (1/h)
-k_ACTH_syn  = 0.12   : ACTH synthesis from CRH (1/h)
-k_ACTH_deg  = 0.25   : ACTH plasma clearance (1/h)
-CRH_ss      = 0.30   : Normal CRH steady-state (pmol/L)
-ACTH_ss     = 15.0   : Normal ACTH steady-state (pg/mL)
-circ_amp    = 0.55   : Circadian CRH amplitude (fraction)
-circ_peak   = 8.0    : Circadian peak time (h, 8am)
+// --- CRH -------------------------------------------------------------------
+k_CRH     : 9.0    : Maximal CRH secretion (pg/mL/h)
+kd_CRH    : 1.0    : CRH degradation (1/h)
+A1        : 1.2504 : 1st harmonic amplitude of the circadian drive ()
+phi1      : 6.2473 : 1st harmonic phase (h)
+A2        : -0.3892: 2nd harmonic amplitude ()
+phi2      : -0.6326: 2nd harmonic phase (h)
+IC50_CRH  : 1.0    : GR activity for half suppression of CRH ()
+nFB       : 2.0    : Hill coefficient of glucocorticoid feedback ()
 
-// --- Tumor / Disease Parameters ---
-CS_type     = 1.0    : 0=normal, 1=Cushing disease (pit), 2=ectopic ACTH, 3=adrenal adenoma
-tumor_fold  = 3.5    : ACTH oversecretion fold (CD=3.5, ectopic=8.0)
+// --- ACTH ------------------------------------------------------------------
+k_ACTH    : 36.147 : ACTH secretion per unit CRH (1/h)
+kd_ACTH   : 4.0    : Plasma ACTH elimination (1/h)
+IC50_ACTH : 1.0    : GR activity for half suppression of pituitary ACTH ()
+cap_IC50  : 1.00   : Chronic GR exposure for half silencing of eutopic corticotrophs ()
+cap_n     : 8.0    : Hill coefficient of corticotroph silencing ()
+k_cap_dn  : 0.004  : Corticotroph silencing rate (1/h)
+k_cap_up  : 0.0002 : Corticotroph recovery rate (1/h)
+k_tum     : 448.0  : Corticotroph adenoma ACTH secretion (pg/mL/h)
+IC50_tum  : 1.8    : GR activity for half suppression of adenoma ACTH ()
+k_ect     : 800.0  : Ectopic ACTH secretion (pg/mL/h)
+f_ect_pas : 0.35   : SSTR5-sensitive fraction of ectopic secretion ()
 
-// --- Adrenal Steroidogenesis ---
-k_F_syn     = 0.30   : Max cortisol synthesis rate (μg/dL/h)
-Km_ACTH     = 18.0   : Km for ACTH→cortisol (pg/mL)
-k_F_pl_cl   = 0.15   : Cortisol plasma clearance (1/h)
-F_ss        = 12.0   : Normal cortisol steady-state (μg/dL)
+// --- adrenal ---------------------------------------------------------------
+k_ACTHL   : 0.03   : Low-pass of ACTH driving adrenal mass (1/h)
+k_ADR     : 0.030  : Adrenal functional involution rate (1/h)
+k_ADR_up  : 0.0008 : Adrenal regrowth rate (1/h)
+ADR_pow   : 0.5    : Adrenal mass exponent on ACTH ()
+ACTH_n    : 20.0   : Reference ACTH (pg/mL)
+ADR_max   : 3.0    : Maximal relative adrenal mass ()
+ADR_ref   : 1.0    : Healthy adrenal mass (reporting) ()
+Vmax_P    : 10.20  : Maximal 11-deoxycortisol production (ug/dL/h)
+Km_A      : 25.0   : ACTH Km for steroidogenesis (pg/mL)
+AUTO      : 9.0    : Autonomous precursor flux of an adrenal adenoma (ug/dL/h)
+k_11b1    : 9.0    : CYP11B1 conversion rate (1/h)
+kel_S     : 3.0    : Other 11-deoxycortisol clearance (1/h)
+k_DHEA    : 17.1   : DHEAS production scale (ug/dL/h)
+Km_A_D    : 10.0   : ACTH Km of the zona reticularis (pg/mL)
+kel_DHEA  : 0.055  : DHEAS elimination (1/h)
 
-// Negative feedback (GR → HPA)
-IC50_F_ACTH = 22.0   : Cortisol IC50 for ACTH suppression (μg/dL)
-IC50_F_CRH  = 16.0   : Cortisol IC50 for CRH suppression (μg/dL)
-nHill_HPA   = 2.0    : Hill coefficient (HPA feedback)
+// --- cortisol binding and disposition --------------------------------------
+CBG       : 700.0  : Corticosteroid-binding globulin (nmol/L)
+Kd_CBG    : 33.3   : CBG dissociation constant (nmol/L)
+N_alb     : 1.74   : Albumin binding coefficient ()
+kel_F     : 5.70   : Metabolic clearance acting on free cortisol (1/h)
+V_cort    : 20.0   : Cortisol distribution volume (L)
+CL_u      : 2.78   : Urinary clearance of free cortisol (ug/h per ug/dL)
 
-// CBG parameters
-CBG_tot     = 700.0  : Total CBG capacity (nmol/L)
-Kd_CBG      = 10.0   : CBG dissociation constant (nmol/L)
+// --- glucocorticoid receptor ----------------------------------------------
+Kd_GR     : 0.18   : Free cortisol for half GR occupancy (ug/dL)
+Ki_mife   : 0.35   : Mifepristone Ki at GR (ug/mL)
+k_GR      : 0.35   : GR signal turnover (1/h)
+k_GRL     : 0.02   : Chronic GR exposure signal turnover (1/h)
+GR_ref    : 0.6562 : Healthy 24 h mean GR occupancy ()
 
-// --- Glucocorticoid Receptor ---
-GR_tot      = 100.0  : Total GR (% reference)
-kon_GR      = 0.08   : GR-cortisol association (1/h/(μg/dL))
-koff_GR     = 0.40   : GR-cortisol dissociation (1/h)
-k_GRnuc_in  = 0.20   : Nuclear translocation rate (1/h)
-k_GRnuc_out = 0.10   : Nuclear GR export (1/h)
+// --- clinical modules ------------------------------------------------------
+kin_g     : 1.04    : Glucose appearance (mmol/L/h)
+kout_g    : 0.20    : Glucose disposal (1/h)
+GLU_n     : 5.2     : Reference fasting glucose (mmol/L)
+Eg        : 1.00    : GR effect on hepatic glucose output ()
+Er_ir     : 1.09    : GR effect on insulin sensitivity ()
+kin_i     : 2.10    : Insulin secretion (uU/mL/h)
+kout_i    : 0.30    : Insulin clearance (1/h)
+INS_n     : 7.0     : Reference fasting insulin (uU/mL)
+Ei        : 1.02    : GR effect on insulin secretion ()
+p_ins     : 2.0     : Glucose exponent for insulin secretion ()
+kin_v     : 0.0009  : Visceral fat accrual (kg/h)
+kout_v    : 0.0003  : Visceral fat loss (1/h)
+Ev        : 1.73    : GR effect on visceral adiposity ()
+kin_m     : 0.0120  : Muscle protein synthesis (kg/h)
+kout_m    : 0.0004  : Muscle protein degradation (1/h)
+Em        : 0.406   : GR effect on proteolysis ()
+kform     : 0.00012 : Bone formation (g/cm2/h)
+kres      : 0.00012 : Bone resorption (1/h)
+Ef        : 0.175   : GR effect on bone formation ()
+Erb       : 0.175   : GR effect on bone resorption ()
+kin_b     : 0.48    : Blood pressure input (mmHg/h)
+kout_b    : 0.004   : Blood pressure return rate (1/h)
+Eb        : 0.159   : GR effect on blood pressure ()
+Eb_mr     : 0.0171  : Mineralocorticoid effect on blood pressure ()
+Ek        : 0.08    : Hypokalaemia effect on blood pressure ()
+kin_K     : 0.42    : Potassium input (mmol/L/h)
+kout_K    : 0.10    : Potassium loss (1/h)
+K_n       : 4.2     : Reference potassium (mmol/L)
+w_F       : 0.0200  : Free cortisol weight on kaliuresis ()
+w_S       : 0.0185  : 11-deoxycortisol weight on kaliuresis ()
+Fr_n      : 0.437   : Healthy mean free cortisol (ug/dL)
+S_n       : 0.276   : Healthy mean 11-deoxycortisol (ug/dL)
 
-// --- Metabolic Compartments ---
-Gluc_base   = 5.2    : Baseline glucose (mmol/L)
-k_GR_gluc   = 0.025  : GR→glucose production (mmol/L/h per % GR)
-k_gluc_cl   = 0.12   : Glucose clearance rate (1/h)
-k_ins_sec   = 0.18   : Insulin secretion sensitivity
-k_ins_cl    = 0.22   : Insulin clearance (1/h)
-Ins_base    = 8.0    : Baseline insulin (μU/mL)
+// --- drugs -----------------------------------------------------------------
+ka_hc     : 2.0   : Hydrocortisone absorption (1/h)
+F_hc      : 0.95  : Hydrocortisone bioavailability ()
+ka_pas    : 3.0   : Pasireotide s.c. absorption (1/h)
+CL_pas    : 7.6   : Pasireotide clearance (L/h)
+V_pas     : 60.0  : Pasireotide central volume (L)
+Q_pas     : 8.0   : Pasireotide intercompartmental clearance (L/h)
+V2_pas    : 120.0 : Pasireotide peripheral volume (L)
+Emax_pas  : 0.80  : Maximal SSTR5 suppression of tumour ACTH ()
+EC50_pas  : 2.5   : Pasireotide EC50 (ng/mL)
+nH_pas    : 1.0   : Pasireotide Hill coefficient ()
+Emax_pas_ins : 0.65 : Maximal pasireotide inhibition of insulin secretion ()
+EC50_pas_ins : 4.0  : Pasireotide EC50 for insulin secretion (ng/mL)
+ka_osi    : 1.5   : Osilodrostat absorption (1/h)
+CL_osi    : 17.0  : Osilodrostat clearance (L/h)
+V_osi     : 100.0 : Osilodrostat volume (L)
+Emax_osi  : 0.97  : Maximal CYP11B1 inhibition by osilodrostat ()
+EC50_osi  : 1.5   : Osilodrostat EC50 (ng/mL)
+nH_osi    : 1.3   : Osilodrostat Hill coefficient ()
+ka_met    : 2.5   : Metyrapone absorption (1/h)
+CL_met    : 40.0  : Metyrapone clearance (L/h)
+V_met     : 100.0 : Metyrapone volume (L)
+Emax_met  : 0.95  : Maximal CYP11B1 inhibition by metyrapone ()
+EC50_met  : 0.30  : Metyrapone EC50 (ug/mL)
+nH_met    : 1.0   : Metyrapone Hill coefficient ()
+ka_ket    : 1.2   : Ketoconazole absorption (1/h)
+CL_ket    : 10.0  : Ketoconazole clearance (L/h)
+V_ket     : 80.0  : Ketoconazole volume (L)
+Emax_ket  : 0.75  : Maximal CYP11B1 inhibition by ketoconazole ()
+EC50_ket  : 3.0   : Ketoconazole EC50 for CYP11B1 (ug/mL)
+nH_ket    : 1.5   : Ketoconazole Hill coefficient ()
+Emax_ket17: 0.80  : Maximal CYP17A1/CYP11A1 inhibition by ketoconazole ()
+EC50_ket17: 2.0   : Ketoconazole EC50 upstream (ug/mL)
+ka_mif    : 0.60  : Mifepristone absorption (1/h)
+CL_mif    : 4.0   : Mifepristone clearance (L/h)
+V_mif     : 200.0 : Mifepristone central volume (L)
+Q_mif     : 6.0   : Mifepristone intercompartmental clearance (L/h)
+V2_mif    : 300.0 : Mifepristone peripheral volume (L)
+ka_cab    : 0.80  : Cabergoline absorption (1/h)
+CL_cab    : 6.0   : Cabergoline clearance (L/h)
+V_cab     : 600.0 : Cabergoline volume (L)
+Emax_cab  : 0.45  : Maximal D2 suppression of tumour ACTH ()
+EC50_cab  : 0.4   : Cabergoline EC50 (ng/mL)
 
-VAT_base    = 5.0    : Baseline visceral fat (kg)
-k_VAT_acc   = 0.001  : Cortisol-driven VAT accumulation (kg/h/(μg/dL))
-k_VAT_cl    = 0.002  : Insulin-mediated VAT clearance (1/h)
+$INIT @annotated
+CRH     : 1      : Hypothalamic CRH (pg/mL)
+ACTH    : 20     : Plasma ACTH (pg/mL)
+CORT    : 10     : Serum total cortisol (ug/dL)
+S11D    : 0.2    : 11-deoxycortisol (ug/dL)
+DHEAS   : 150    : DHEAS (ug/dL)
+ADR     : 1      : Relative adrenal mass ()
+ACTHL   : 20     : Low-pass ACTH signal (pg/mL)
+TUMOR   : 1      : Relative tumour mass ()
+PITCAP  : 1      : Eutopic corticotroph capacity ()
+GRACT   : 0.656  : GR occupancy signal ()
+GRL     : 0.656  : Chronic GR exposure signal ()
+UFC_ACC : 0      : Urinary free cortisol accumulator (ug)
+GLU     : 5.2    : Fasting glucose (mmol/L)
+INS     : 7      : Fasting insulin (uU/mL)
+VAT     : 3      : Visceral adipose tissue (kg)
+MUS     : 30     : Skeletal muscle mass (kg)
+BMD     : 1      : Lumbar bone mineral density (g/cm2)
+SBP     : 120    : Systolic blood pressure (mmHg)
+KPL     : 4.2    : Serum potassium (mmol/L)
+HC_D    : 0      : Hydrocortisone depot (mg)
+PAS_D   : 0      : Pasireotide s.c. depot (mg)
+PAS_C   : 0      : Pasireotide central (mg)
+PAS_P   : 0      : Pasireotide peripheral (mg)
+OSI_D   : 0      : Osilodrostat depot (mg)
+OSI_C   : 0      : Osilodrostat central (mg)
+MET_D   : 0      : Metyrapone depot (mg)
+MET_C   : 0      : Metyrapone central (mg)
+KET_D   : 0      : Ketoconazole depot (mg)
+KET_C   : 0      : Ketoconazole central (mg)
+MIF_D   : 0      : Mifepristone depot (mg)
+MIF_C   : 0      : Mifepristone central (mg)
+MIF_P   : 0      : Mifepristone peripheral (mg)
+CAB_D   : 0      : Cabergoline depot (mg)
+CAB_C   : 0      : Cabergoline central (mg)
 
-Musc_base   = 30.0   : Baseline muscle mass (kg)
-k_musc_loss = 0.0008 : GR-driven muscle protein degradation (1/h)
-k_musc_syn  = 0.002  : Basal muscle synthesis (kg/h)
+$GLOBAL
+#define HILLF(c, emax, ec50, n) ((c) <= 0.0 ? 0.0 : (emax)*pow((c),(n))/(pow((ec50),(n)) + pow((c),(n))))
 
-BMD_base    = 0.0    : Baseline BMD T-score (normal=0)
-k_BMD_loss  = 0.0003 : GR-driven bone loss (T-score/h)
-k_BMD_syn   = 0.0001 : Basal bone formation (T-score/h)
-
-BP_base     = 120.0  : Baseline systolic BP (mmHg)
-k_BP_F      = 0.06   : Cortisol pressor effect (mmHg/(μg/dL)/h)
-k_BP_cl     = 0.025  : BP return-to-baseline rate (1/h)
-
-// --- Pasireotide PK (SC injection) ---
-// Calibrated from: Colao 2012 NEJM, Phase III trial
-ka_pas      = 0.22   : SC absorption (1/h)
-CL_pas      = 8.5    : Clearance (L/h)
-V1_pas      = 28.0   : Central volume (L)
-Q_pas       = 5.5    : Intercompartmental clearance (L/h)
-V2_pas      = 55.0   : Peripheral volume (L)
-F_pas       = 0.88   : SC bioavailability
-
-// Pasireotide PD (SSTR5/SSTR2 binding → ACTH inhibition)
-Emax_pas    = 0.62   : Max ACTH reduction by pasireotide
-EC50_pas    = 0.50   : EC50 (ng/mL)
-nH_pas      = 1.8    : Hill coefficient
-
-// --- Ketoconazole PK/PD ---
-// Calibrated from: Petersenn 2015, Castinetti 2014
-ka_keto     = 0.85   : Oral absorption (1/h)
-CL_keto     = 4.8    : Clearance (L/h)
-V1_keto     = 38.0   : Volume (L)
-Emax_keto   = 0.72   : Max cortisol reduction (CYP17A1+CYP11B1)
-EC50_keto   = 3.2    : EC50 (μg/mL)
-nH_keto     = 2.2    : Hill coefficient
-
-// --- Metyrapone PK/PD ---
-// Calibrated from: Verhelst 1991, Daniel 2015 EJE
-ka_mety     = 1.10   : Oral absorption (1/h)
-CL_mety     = 9.0    : Clearance (L/h)
-V1_mety     = 32.0   : Volume (L)
-Emax_mety   = 0.82   : Max CYP11B1 inhibition
-EC50_mety   = 2.2    : EC50 (μg/mL)
-
-// --- Osilodrostat PK/PD ---
-// Calibrated from: Feelders 2019 NEJM, LINC 3 trial
-ka_osilo    = 0.95   : Oral absorption (1/h)
-CL_osilo    = 12.0   : Clearance (L/h)
-V1_osilo    = 95.0   : Volume (L, wide distribution)
-Emax_osilo  = 0.85   : Max cortisol reduction (CYP11B1/B2)
-EC50_osilo  = 0.15   : EC50 (μg/mL, potent)
-nH_osilo    = 1.5    : Hill coefficient
-
-// --- Mifepristone PK/PD ---
-// Calibrated from: Nieman 2018 NEJM, SEISMIC trial
-ka_mife     = 0.55   : Oral absorption (1/h)
-CL_mife     = 3.2    : Clearance (L/h)
-V1_mife     = 115.0  : Volume (L, highly lipophilic)
-Emax_mife   = 0.82   : Max GR occupancy by mifepristone
-EC50_mife   = 0.45   : EC50 for GR antagonism (μg/mL)
-
-// UFC output coefficient
-UFC_coef    = 0.012  : Fraction free cortisol → urinary (per h)
-
-[CMT] @annotated
-// HPA Axis
-CRH        : Hypothalamic CRH (pmol/L)
-ACTH_PIT   : Pituitary ACTH production (pg/mL/h)
-ACTH_PL    : Plasma ACTH (pg/mL)
-// Adrenal & GR
-F_ADR      : Adrenal cortisol synthesis pool (μg/dL)
-F_PL       : Free plasma cortisol (μg/dL)
-GR_FREE    : Cytoplasmic free GR (% total)
-GR_BOUND   : GR-cortisol cytoplasmic complex (% total)
-GR_NUC     : Nuclear active GR (% total)
-// Metabolic
-GLUCOSE    : Blood glucose (mmol/L)
-INSULIN    : Plasma insulin (μU/mL)
-VAT        : Visceral adipose tissue mass (kg)
-MUSCLE     : Skeletal muscle mass (kg)
-BMD        : Bone mineral density (T-score)
-BP         : Systolic blood pressure (mmHg)
-// Clinical output
-UFC_ACC    : UFC accumulation (μg/24h integration)
-// Drug PK
-A_PAS_C    : Pasireotide central (ng/mL)
-A_PAS_P    : Pasireotide peripheral (ng/mL)
-A_KETO     : Ketoconazole plasma (μg/mL)
-A_METY     : Metyrapone plasma (μg/mL)
-A_OSILO    : Osilodrostat plasma (μg/mL)
-A_MIFE     : Mifepristone plasma (μg/mL)
-
-[MAIN]
-// -------------------------------------------
-// Circadian CRH drive (peak at circ_peak h)
-// -------------------------------------------
-double t_hr = fmod(TIME, 24.0);
-double circ = 1.0 + circ_amp * cos(2.0 * M_PI * (t_hr - circ_peak) / 24.0);
-
-// -------------------------------------------
-// Tumor-driven autonomous ACTH/cortisol
-// -------------------------------------------
-double tumor_ACTH_add = 0.0;
-double tumor_F_add    = 0.0;
-if(CS_type == 1.0) {
-    // Cushing disease: pituitary adenoma → ACTH overproduction
-    tumor_ACTH_add = (tumor_fold - 1.0) * k_ACTH_syn * CRH_ss;
+// Coolens (1987) free-cortisol equation: total ug/dL -> free ug/dL
+double free_cortisol(double tot, double CBG, double Kd, double Nalb) {
+  double T = (tot > 0.0 ? tot : 0.0) * 27.59;          // nmol/L
+  double a = 1.0 + Nalb;
+  double b = a*Kd + CBG - T;
+  double c = -T*Kd;
+  double fr = (-b + sqrt(b*b - 4.0*a*c)) / (2.0*a);
+  return fr/27.59;
 }
-if(CS_type == 2.0) {
-    // Ectopic ACTH: tumor secretes ACTH independently (fold=8 by default)
-    tumor_ACTH_add = 7.0 * k_ACTH_syn * CRH_ss;
-}
-if(CS_type == 3.0) {
-    // Adrenal adenoma: autonomous cortisol secretion (ACTH-independent)
-    tumor_F_add = 2.5 * k_F_syn;
-}
 
-// -------------------------------------------
-// Drug effect calculations (Hill equation)
-// -------------------------------------------
-double E_pas  = (A_PAS_C > 1e-6) ?
-    Emax_pas  * pow(A_PAS_C,  nH_pas)  / (pow(EC50_pas,  nH_pas)  + pow(A_PAS_C,  nH_pas))  : 0.0;
-double E_keto = (A_KETO > 1e-6) ?
-    Emax_keto * pow(A_KETO,   nH_keto) / (pow(EC50_keto, nH_keto) + pow(A_KETO,   nH_keto)) : 0.0;
-double E_mety = (A_METY > 1e-6) ?
-    Emax_mety * A_METY  / (EC50_mety  + A_METY)  : 0.0;
-double E_osilo = (A_OSILO > 1e-6) ?
-    Emax_osilo * pow(A_OSILO, nH_osilo) / (pow(EC50_osilo, nH_osilo) + pow(A_OSILO, nH_osilo)) : 0.0;
-double E_mife  = (A_MIFE > 1e-6) ?
-    Emax_mife * A_MIFE  / (EC50_mife  + A_MIFE)  : 0.0;
+$ODE
+// ---- drug concentrations --------------------------------------------------
+double C_pas = PAS_C/V_pas*1000.0;      // ng/mL
+double C_osi = OSI_C/V_osi*1000.0;      // ng/mL
+double C_met = MET_C/V_met;             // ug/mL
+double C_ket = KET_C/V_ket;             // ug/mL
+double C_mif = MIF_C/V_mif;             // ug/mL
+double C_cab = CAB_C/V_cab*1000.0;      // ng/mL
 
-// Combined steroidogenesis inhibition (Bliss independence)
-// (Keto blocks CYP17A1+CYP11B1; Mety+Osilo block CYP11B1)
-double E_CYP11B1_total = 1.0 - (1.0 - E_keto) * (1.0 - E_mety) * (1.0 - E_osilo);
-double steroid_inh = (E_CYP11B1_total > 0.95) ? 0.05 : (1.0 - E_CYP11B1_total);
+double E_pas     = HILLF(C_pas, Emax_pas, EC50_pas, nH_pas);
+double E_pas_ins = HILLF(C_pas, Emax_pas_ins, EC50_pas_ins, 1.0);
+double E_cab     = HILLF(C_cab, Emax_cab, EC50_cab, 1.0);
+double E_osi     = HILLF(C_osi, Emax_osi, EC50_osi, nH_osi);
+double E_met     = HILLF(C_met, Emax_met, EC50_met, nH_met);
+double E_ket     = HILLF(C_ket, Emax_ket, EC50_ket, nH_ket);
+double E_ket17   = HILLF(C_ket, Emax_ket17, EC50_ket17, 1.0);
+double inh_11b1  = 1.0 - (1.0 - E_osi)*(1.0 - E_met)*(1.0 - E_ket);
 
-// Effective GR activity (antagonized by mifepristone)
-double GR_eff = GR_NUC * (1.0 - E_mife);
+// ---- cortisol binding and GR occupancy ------------------------------------
+double Fr     = free_cortisol(CORT, CBG, Kd_CBG, N_alb);
+double Kd_app = Kd_GR*(1.0 + C_mif/Ki_mife);
+double occ    = Fr/(Kd_app + Fr);
+double X      = GRACT/GR_ref;
 
-// HPA negative feedback (Hill inhibition)
-double FB_CRH  = 1.0 / (1.0 + pow(GR_eff / IC50_F_CRH,  nHill_HPA));
-double FB_ACTH = 1.0 / (1.0 + pow(GR_eff / IC50_F_ACTH, nHill_HPA));
+// ---- hypothalamus and pituitary -------------------------------------------
+double circ = 1.0 + A1*cos(2.0*M_PI*(SOLVERTIME - phi1)/24.0)
+                  + A2*cos(4.0*M_PI*(SOLVERTIME - phi2)/24.0);
+if(circ < 0.0) circ = 0.0;
 
-// Michaelis-Menten ACTH→cortisol synthesis
-double F_syn_rate = k_F_syn * ACTH_PL / (Km_ACTH + ACTH_PL) * steroid_inh + tumor_F_add;
+double FB_CRH  = 1.0/(1.0 + pow(X/IC50_CRH,  nFB));
+double FB_ACTH = 1.0/(1.0 + pow(X/IC50_ACTH, nFB));
+double FB_TUM  = 1.0/(1.0 + pow(X/IC50_tum,  nFB));
 
-// GR balance
-double GR_cytoplasm = GR_tot - GR_FREE - GR_BOUND - GR_NUC;
+double S_tum = 0.0;
+if(CS_type == 1.0) S_tum = k_tum*TUMOR*FB_TUM*(1.0 - E_pas)*(1.0 - E_cab);
+if(CS_type == 2.0) S_tum = k_ect*TUMOR*(1.0 - f_ect_pas*E_pas);
 
-[ODE]
-// ============================================================
-// BLOCK 1: HPA AXIS
-// ============================================================
-// CRH: synthesis driven by circadian rhythm + stress, suppressed by GR-nGRE
-dxdt_CRH     = k_CRH_syn * circ * FB_CRH - k_CRH_deg * CRH;
+dxdt_CRH  = k_CRH*circ*FB_CRH - kd_CRH*CRH;
+dxdt_ACTH = k_ACTH*CRH*FB_ACTH*PITCAP + S_tum - kd_ACTH*ACTH;
 
-// Pituitary ACTH production pool
-dxdt_ACTH_PIT = k_ACTH_syn * CRH * FB_ACTH + tumor_ACTH_add
-               - k_ACTH_deg * ACTH_PIT;
+double XL = GRL/GR_ref;
+double cap_t = (1.0 + pow(1.0/cap_IC50, cap_n))
+             / (1.0 + pow((XL > 0.0 ? XL : 0.0)/cap_IC50, cap_n));
+if(cap_t > 1.0) cap_t = 1.0;
+dxdt_PITCAP = (cap_t > PITCAP ? k_cap_up : k_cap_dn)*(cap_t - PITCAP);
 
-// Plasma ACTH (from pituitary, suppressed by pasireotide)
-dxdt_ACTH_PL  = ACTH_PIT * (1.0 - E_pas) - k_ACTH_deg * ACTH_PL;
+// ---- adrenal ---------------------------------------------------------------
+dxdt_ACTHL = k_ACTHL*(ACTH - ACTHL);
+double adr_target = pow((ACTHL > 1e-6 ? ACTHL : 1e-6)/ACTH_n, ADR_pow);
+if(adr_target > ADR_max) adr_target = ADR_max;
+dxdt_ADR = (adr_target > ADR ? k_ADR_up : k_ADR)*(adr_target - ADR);
 
-// ============================================================
-// BLOCK 2: ADRENAL STEROIDOGENESIS
-// ============================================================
-// Cortisol synthesis pool in adrenal (ACTH-driven, inhibited by drugs)
-dxdt_F_ADR = F_syn_rate - k_F_pl_cl * F_ADR;
+double acth_frac   = ACTH/(Km_A + ACTH);
+double acth_frac_D = ACTH/(Km_A_D + ACTH);
+double auto_flux   = (CS_type == 3.0 ? AUTO : 0.0);
+double Pflux = (Vmax_P*ADR*acth_frac + auto_flux)*(1.0 - E_ket17);
+double conv  = k_11b1*(1.0 - inh_11b1)*S11D;
 
-// Free plasma cortisol (released from adrenal)
-dxdt_F_PL  = k_F_pl_cl * F_ADR - k_F_pl_cl * F_PL;
+dxdt_S11D  = Pflux - conv - kel_S*S11D;
+dxdt_DHEAS = k_DHEA*sqrt(ADR > 0.0 ? ADR/ADR_ref : 0.0)*acth_frac_D*(1.0 - E_ket17)
+             - kel_DHEA*DHEAS;
 
-// ============================================================
-// BLOCK 3: GLUCOCORTICOID RECEPTOR DYNAMICS
-// ============================================================
-dxdt_GR_FREE  = -kon_GR * GR_FREE * F_PL + koff_GR * GR_BOUND
-                + k_GRnuc_out * GR_NUC;
-dxdt_GR_BOUND =  kon_GR * GR_FREE * F_PL - koff_GR * GR_BOUND
-                - k_GRnuc_in * GR_BOUND;
-dxdt_GR_NUC   =  k_GRnuc_in * GR_BOUND - k_GRnuc_out * GR_NUC;
+double hc_in = ka_hc*HC_D*F_hc*100.0/V_cort;     // mg -> ug/dL
+dxdt_HC_D = -ka_hc*HC_D;
+dxdt_CORT = conv + hc_in - kel_F*Fr;
 
-// ============================================================
-// BLOCK 4: METABOLIC COMPARTMENTS
-// ============================================================
-// Glucose: GR drives PEPCK/G6Pase, insulin resistance reduces uptake
-double gluc_prod = k_GR_gluc * GR_eff + 0.02;  // baseline endogenous
-double gluc_cl   = k_gluc_cl * (GLUCOSE / Gluc_base);
-dxdt_GLUCOSE = gluc_prod - gluc_cl;
+dxdt_TUMOR = 0.0;
+dxdt_GRACT = k_GR*(occ - GRACT);
+dxdt_GRL   = k_GRL*(GRACT - GRL);
+dxdt_UFC_ACC = CL_u*Fr;
 
-// Insulin: secreted in response to glucose load, cleared
-dxdt_INSULIN = k_ins_sec * (GLUCOSE - Gluc_base) - k_ins_cl * (INSULIN - Ins_base);
+// ---- clinical modules ------------------------------------------------------
+double fx = XL - 1.0;
+if(fx < -0.95) fx = -0.95;
 
-// Visceral adipose tissue
-dxdt_VAT = k_VAT_acc * F_PL - k_VAT_cl * INSULIN * VAT / Ins_base;
+dxdt_GLU = kin_g*exp(Eg*fx) - kout_g*GLU*(INS/INS_n)*exp(-Er_ir*fx);
+dxdt_INS = kin_i*pow(GLU/GLU_n, p_ins)*exp(Ei*fx)*(1.0 - E_pas_ins) - kout_i*INS;
+dxdt_VAT = kin_v*exp(Ev*fx) - kout_v*VAT;
+dxdt_MUS = kin_m - kout_m*exp(Em*fx)*MUS;
+dxdt_BMD = kform*exp(-Ef*fx) - kres*exp(Erb*fx)*BMD;
 
-// Skeletal muscle: GR-driven proteolysis (Atrogin-1/MuRF-1)
-dxdt_MUSCLE = k_musc_syn - k_musc_loss * GR_eff * MUSCLE;
+double mr = w_F*(Fr > Fr_n ? (Fr - Fr_n)/Fr_n : 0.0)
+          + w_S*(S11D > S_n ? (S11D - S_n)/S_n : 0.0);
+dxdt_KPL = kin_K - kout_K*KPL*(1.0 + mr);
 
-// Bone mineral density: osteoclast activation (RANKL↑) vs osteoblast inhibition
-dxdt_BMD = k_BMD_syn - k_BMD_loss * GR_eff;
+double mr_bp = Fr/Fr_n - 1.0;
+if(mr_bp < 0.0) mr_bp = 0.0;
+if(mr_bp > 8.0) mr_bp = 8.0;
+dxdt_SBP = kin_b*exp(Eb*fx + Eb_mr*mr_bp + Ek*(KPL < K_n ? K_n - KPL : 0.0))
+           - kout_b*SBP;
 
-// Blood pressure: RAAS/mineralocorticoid overflow
-dxdt_BP = k_BP_F * (F_PL - F_ss) - k_BP_cl * (BP - BP_base);
+// ---- drug PK ---------------------------------------------------------------
+dxdt_PAS_D = -ka_pas*PAS_D;
+dxdt_PAS_C =  ka_pas*PAS_D - (CL_pas + Q_pas)/V_pas*PAS_C + Q_pas/V2_pas*PAS_P;
+dxdt_PAS_P =  Q_pas/V_pas*PAS_C - Q_pas/V2_pas*PAS_P;
+dxdt_OSI_D = -ka_osi*OSI_D;
+dxdt_OSI_C =  ka_osi*OSI_D - CL_osi/V_osi*OSI_C;
+dxdt_MET_D = -ka_met*MET_D;
+dxdt_MET_C =  ka_met*MET_D - CL_met/V_met*MET_C;
+dxdt_KET_D = -ka_ket*KET_D;
+dxdt_KET_C =  ka_ket*KET_D - CL_ket/V_ket*KET_C;
+dxdt_MIF_D = -ka_mif*MIF_D;
+dxdt_MIF_C =  ka_mif*MIF_D - (CL_mif + Q_mif)/V_mif*MIF_C + Q_mif/V2_mif*MIF_P;
+dxdt_MIF_P =  Q_mif/V_mif*MIF_C - Q_mif/V2_mif*MIF_P;
+dxdt_CAB_D = -ka_cab*CAB_D;
+dxdt_CAB_C =  ka_cab*CAB_D - CL_cab/V_cab*CAB_C;
 
-// ============================================================
-// BLOCK 5: CLINICAL OUTPUT
-// ============================================================
-// UFC: proportional to free plasma cortisol above renal threshold
-dxdt_UFC_ACC = UFC_coef * F_PL;
+$TABLE
+double fr_out  = free_cortisol(CORT, CBG, Kd_CBG, N_alb);
+double gr_rel  = GRACT/GR_ref;
+double grl_rel = GRL/GR_ref;
 
-// ============================================================
-// BLOCK 6: DRUG PK
-// ============================================================
-// Pasireotide: 2-compartment SC
-dxdt_A_PAS_C = -CL_pas/V1_pas * A_PAS_C - Q_pas/V1_pas * A_PAS_C
-               + Q_pas/V2_pas * A_PAS_P;
-dxdt_A_PAS_P =  Q_pas/V1_pas * A_PAS_C - Q_pas/V2_pas * A_PAS_P;
-
-// Ketoconazole: 1-compartment oral
-dxdt_A_KETO  = -CL_keto/V1_keto * A_KETO;
-
-// Metyrapone: 1-compartment oral
-dxdt_A_METY  = -CL_mety/V1_mety * A_METY;
-
-// Osilodrostat: 1-compartment oral
-dxdt_A_OSILO = -CL_osilo/V1_osilo * A_OSILO;
-
-// Mifepristone: 1-compartment oral (high Vd)
-dxdt_A_MIFE  = -CL_mife/V1_mife * A_MIFE;
-
-[TABLE]
-// Calculated outputs for clinical interpretation
-double LNSC_nmol  = F_PL * 27.6 * 0.85;  // LNSC approx (unadjusted; midnight nadir)
-double F_total_ugdL = F_PL * (1.0 + CBG_tot / (Kd_CBG + F_PL * 27.6));
-double UFC_24h    = UFC_ACC;  // re-set in simulation logic
-
-capture UFC_24h_ug    = UFC_ACC;
-capture cortisol_free = F_PL;
-capture cortisol_total = F_total_ugdL;
-capture ACTH_pg_mL    = ACTH_PL;
-capture LNSC_nmol_L   = LNSC_nmol;
-capture glucose       = GLUCOSE;
-capture insulin       = INSULIN;
+capture cortisol      = CORT;                    // serum total cortisol, ug/dL
+capture free_cort     = fr_out;                  // free cortisol, ug/dL
+capture free_frac     = (CORT > 0 ? fr_out/CORT*100.0 : 0.0);   // %
+capture LNSC_nmol     = fr_out*27.59*0.60;       // salivary cortisol, nmol/L
+capture ACTH_pg       = ACTH;
+capture S11D_ugdL     = S11D;
+capture DHEAS_ugdL    = DHEAS;
+capture adrenal_rel   = ADR/ADR_ref;
+capture pit_capacity  = PITCAP;
+capture GR_activity   = gr_rel;
+capture GR_chronic    = grl_rel;
+capture UFC_cum       = UFC_ACC;
+capture UFC_rate      = CL_u*fr_out*24.0;        // instantaneous daily UFC rate, ug/24h
+capture glucose       = GLU;
+capture insulin       = INS;
+capture HOMA_IR       = GLU*INS/22.5;
 capture VAT_kg        = VAT;
-capture muscle_kg     = MUSCLE;
-capture BMD_Tscore    = BMD;
-capture BP_mmHg       = BP;
-capture GR_nuclear    = GR_NUC;
-capture E_pasireotide = E_pas;
-capture E_keto_total  = E_keto;
-capture E_mety_total  = E_mety;
-capture E_osilo_total = E_osilo;
-capture E_mife_GR     = E_mife;
-capture steroid_inhibition = steroid_inh;
-capture pas_conc      = A_PAS_C;
-capture keto_conc     = A_KETO;
-capture mety_conc     = A_METY;
-capture osilo_conc    = A_OSILO;
-capture mife_conc     = A_MIFE;
+capture muscle_kg     = MUS;
+capture BMD_gcm2      = BMD;
+capture Tscore        = (BMD - 1.0)/0.12;
+capture SBP_mmHg      = SBP;
+capture K_mmol        = KPL;
+capture C_pas_ngmL    = PAS_C/V_pas*1000.0;
+capture C_osi_ngmL    = OSI_C/V_osi*1000.0;
+capture C_met_ugmL    = MET_C/V_met;
+capture C_ket_ugmL    = KET_C/V_ket;
+capture C_mif_ugmL    = MIF_C/V_mif;
+capture C_cab_ngmL    = CAB_C/V_cab*1000.0;
 '
 
-mod <- mcode("cushings_syndrome_qsp", code)
+mod_cs <- mcode_cache("cushings_syndrome_qsp_v2", cs_code, quiet = TRUE)
 
-# ============================================================
-# INITIAL CONDITIONS (Steady-State for CS_type=1, Cushing Disease)
-# ============================================================
-init_CD <- c(
-  CRH      = 0.35,    # Slightly elevated CRH (pmol/L)
-  ACTH_PIT = 4.8,     # Elevated pituitary ACTH production
-  ACTH_PL  = 55.0,    # Elevated plasma ACTH (pg/mL); normal 10-46
-  F_ADR    = 28.0,    # Elevated adrenal cortisol pool
-  F_PL     = 25.0,    # Elevated free plasma cortisol (μg/dL; normal 6-23 morning)
-  GR_FREE  = 60.0,    # Partially occupied GR
-  GR_BOUND = 20.0,
-  GR_NUC   = 18.0,
-  GLUCOSE  = 7.8,     # Hyperglycemic (mmol/L)
-  INSULIN  = 22.0,    # Hyperinsulinemia
-  VAT      = 8.5,     # Increased visceral fat (kg)
-  MUSCLE   = 24.0,    # Reduced muscle mass
-  BMD      = -1.5,    # Osteopenic (T-score)
-  BP       = 148.0,   # Hypertension (mmHg)
-  UFC_ACC  = 0.0,
-  A_PAS_C  = 0.0,
-  A_PAS_P  = 0.0,
-  A_KETO   = 0.0,
-  A_METY   = 0.0,
-  A_OSILO  = 0.0,
-  A_MIFE   = 0.0
-)
+# =============================================================================
+# Helpers
+# =============================================================================
 
-# ============================================================
-# SCENARIO 1: Natural History — Cushing Disease (CD)
-# (ACTH-dependent, untreated)
-# ============================================================
-scen1 <- mod %>%
-  param(CS_type = 1.0, tumor_fold = 3.5) %>%
-  init(init_CD) %>%
-  mrgsim(end = 360, delta = 1.0) %>%  # 15 days (to see circadian pattern)
-  as_tibble() %>%
-  mutate(scenario = "CS自然경과 (쿠싱병, 무치료)")
-
-# ============================================================
-# SCENARIO 2: Pasireotide 0.6 mg BID SC
-# Dosing: every 12h; clinical trial: ~35% UFC normalization
-# Reference: Colao 2012 NEJM (PASPORT-CUSHINGS trial)
-# ============================================================
-e_pas <- ev(amt = 0.6 / V1_pas_val(mod), cmt = "A_PAS_C",
-            ii = 12, addl = 59, time = 0)
-# Bioavailability-adjusted bolus to central compartment
-e_pas2 <- ev(amt = 0.6 * param(mod)$F_pas * 1000 / param(mod)$V1_pas,
-             cmt = "A_PAS_C", ii = 12, addl = 59, time = 0)
-
-# Simplified: directly dose into SC, model handles absorption
-e_pas_sc <- ev(amt = 0.6, rate = param(mod)$ka_pas * param(mod)$F_pas,
-               cmt = "A_PAS_C", ii = 12, addl = 59, time = 0)
-
-scen2_events <- ev(time = 0, amt = 0.6 * 1000, cmt = "A_PAS_C",
-                   ii = 12, addl = 59)
-scen2 <- mod %>%
-  param(CS_type = 1.0, tumor_fold = 3.5) %>%
-  init(init_CD) %>%
-  ev(scen2_events) %>%
-  mrgsim(end = 720, delta = 2.0) %>%
-  as_tibble() %>%
-  mutate(scenario = "파시레오티드 0.6mg BID SC")
-
-# ============================================================
-# SCENARIO 3: Ketoconazole 400mg BID oral
-# ~50-70% UFC normalization; rapid onset
-# Reference: Castinetti 2014, Clin Endocrinol
-# ============================================================
-e_keto <- ev(time = 0, amt = 400, cmt = "A_KETO", ii = 12, addl = 59)
-scen3 <- mod %>%
-  param(CS_type = 1.0) %>%
-  init(init_CD) %>%
-  ev(e_keto) %>%
-  mrgsim(end = 720, delta = 2.0) %>%
-  as_tibble() %>%
-  mutate(scenario = "케토코나졸 400mg BID")
-
-# ============================================================
-# SCENARIO 4: Osilodrostat 5 mg BID oral
-# ~80% UFC normalization; highly potent CYP11B1/B2 inhibitor
-# Reference: Feelders 2019 NEJM (LINC 3/4 trials)
-# ============================================================
-e_osilo <- ev(time = 0, amt = 5, cmt = "A_OSILO", ii = 12, addl = 59)
-scen4 <- mod %>%
-  param(CS_type = 1.0) %>%
-  init(init_CD) %>%
-  ev(e_osilo) %>%
-  mrgsim(end = 720, delta = 2.0) %>%
-  as_tibble() %>%
-  mutate(scenario = "오실로드로스탯 5mg BID")
-
-# ============================================================
-# SCENARIO 5: Mifepristone 600 mg QD oral
-# GR antagonist: does NOT lower cortisol, normalizes glucose
-# Reference: Nieman 2018 NEJM (SEISMIC trial)
-# ============================================================
-e_mife <- ev(time = 0, amt = 600, cmt = "A_MIFE", ii = 24, addl = 29)
-scen5 <- mod %>%
-  param(CS_type = 1.0) %>%
-  init(init_CD) %>%
-  ev(e_mife) %>%
-  mrgsim(end = 720, delta = 2.0) %>%
-  as_tibble() %>%
-  mutate(scenario = "미페프리스톤 600mg QD (GR 길항제)")
-
-# ============================================================
-# SCENARIO 6: Post-Surgical Remission (pituitary surgery success)
-# Simulate cortisol normalization after adenoma removal
-# Residual HPA axis hyposuppression → initial hypocortisolism
-# ============================================================
-init_post_surg <- init_CD
-init_post_surg["CS_type"] <- 0
-init_post_surg["F_PL"]    <- 3.0   # Post-op hypocortisolism
-init_post_surg["ACTH_PL"] <- 5.0
-init_post_surg["GLUCOSE"] <- 5.8
-
-scen6 <- mod %>%
-  param(CS_type = 0.0, tumor_fold = 1.0) %>%  # No tumor
-  init(as.list(init_post_surg[1:21])) %>%
-  mrgsim(end = 4320, delta = 24.0) %>%  # 6 months recovery
-  as_tibble() %>%
-  mutate(scenario = "수술 후 관해 (뇌하수체 선종 제거 후)")
-
-# ============================================================
-# COMBINE SCENARIOS FOR PLOTTING
-# ============================================================
-all_scens <- bind_rows(scen1, scen2, scen3, scen4, scen5)
-
-# ============================================================
-# VISUALIZATION
-# ============================================================
-
-theme_cs <- theme_bw(base_size = 12) +
-  theme(
-    strip.background = element_rect(fill = "#2E4057"),
-    strip.text = element_text(color = "white", face = "bold"),
-    panel.grid.minor = element_blank(),
-    legend.position = "bottom",
-    legend.title = element_blank()
-  )
-
-cols_scen <- c(
-  "CS自然경과 (쿠싱병, 무치료)"      = "#E53935",
-  "파시레오티드 0.6mg BID SC"       = "#1E88E5",
-  "케토코나졸 400mg BID"            = "#43A047",
-  "오실로드로스탯 5mg BID"          = "#8E24AA",
-  "미페프리스톤 600mg QD (GR 길항제)" = "#F4511E"
-)
-
-# Plot 1: Plasma Cortisol
-p1 <- all_scens %>%
-  filter(time <= 360) %>%
-  ggplot(aes(time / 24, cortisol_free, color = scenario)) +
-  geom_line(linewidth = 1.0) +
-  geom_hline(yintercept = c(6, 23), linetype = "dashed", color = "gray40") +
-  annotate("text", x = 0.5, y = 7, label = "정상 범위 (6-23 μg/dL)", hjust = 0, size = 3) +
-  scale_color_manual(values = cols_scen) +
-  labs(x = "시간 (일)", y = "혈장 유리 코르티솔 (μg/dL)",
-       title = "A. 혈장 코르티솔 동역학") +
-  theme_cs
-
-# Plot 2: ACTH
-p2 <- all_scens %>%
-  filter(time <= 360) %>%
-  ggplot(aes(time / 24, ACTH_pg_mL, color = scenario)) +
-  geom_line(linewidth = 1.0) +
-  geom_hline(yintercept = c(10, 46), linetype = "dashed", color = "gray40") +
-  scale_color_manual(values = cols_scen) +
-  labs(x = "시간 (일)", y = "ACTH (pg/mL)",
-       title = "B. 혈장 ACTH") +
-  theme_cs
-
-# Plot 3: Blood Glucose
-p3 <- all_scens %>%
-  filter(time <= 360) %>%
-  ggplot(aes(time / 24, glucose, color = scenario)) +
-  geom_line(linewidth = 1.0) +
-  geom_hline(yintercept = 5.6, linetype = "dashed", color = "gray40") +
-  geom_hline(yintercept = 7.0, linetype = "dotted", color = "red") +
-  scale_color_manual(values = cols_scen) +
-  labs(x = "시간 (일)", y = "혈당 (mmol/L)",
-       title = "C. 혈당 변화 (대사 효과)") +
-  theme_cs
-
-# Plot 4: UFC (24h accumulation)
-p4 <- all_scens %>%
-  filter(time %% 24 < 2) %>%
-  mutate(day = floor(time / 24)) %>%
-  group_by(day, scenario) %>%
-  summarise(UFC = mean(UFC_24h_ug), .groups = "drop") %>%
-  filter(day <= 15) %>%
-  ggplot(aes(day, UFC, color = scenario)) +
-  geom_line(linewidth = 1.0) +
-  geom_hline(yintercept = 50, linetype = "dashed", color = "gray40") +
-  annotate("text", x = 0.5, y = 55, label = "정상 상한값 (50 μg/24h)", hjust = 0, size = 3) +
-  scale_color_manual(values = cols_scen) +
-  labs(x = "일 (day)", y = "24시간 요중 유리 코르티솔 (μg/24h)",
-       title = "D. UFC (요중 유리 코르티솔)") +
-  theme_cs
-
-# Plot 5: Muscle mass
-p5 <- all_scens %>%
-  filter(time <= 720) %>%
-  ggplot(aes(time / 24, muscle_kg, color = scenario)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_manual(values = cols_scen) +
-  labs(x = "시간 (일)", y = "골격근 질량 (kg)",
-       title = "E. 골격근 소모 (Muscle Wasting)") +
-  theme_cs
-
-# Plot 6: Blood pressure
-p6 <- all_scens %>%
-  filter(time <= 720) %>%
-  ggplot(aes(time / 24, BP_mmHg, color = scenario)) +
-  geom_line(linewidth = 1.0) +
-  geom_hline(yintercept = 140, linetype = "dashed", color = "red") +
-  geom_hline(yintercept = 120, linetype = "dashed", color = "gray40") +
-  scale_color_manual(values = cols_scen) +
-  labs(x = "시간 (일)", y = "수축기 혈압 (mmHg)",
-       title = "F. 혈압 변화") +
-  theme_cs
-
-# Plot 7: Post-surgery recovery
-p7 <- scen6 %>%
-  ggplot(aes(time / (24 * 30))) +
-  geom_line(aes(y = cortisol_free, color = "코르티솔 (μg/dL)")) +
-  geom_line(aes(y = ACTH_pg_mL / 5, color = "ACTH/5 (pg/mL)")) +
-  geom_hline(yintercept = c(6, 23) / 30, linetype = "dashed") +
-  scale_color_manual(values = c("코르티솔 (μg/dL)" = "#1565C0", "ACTH/5 (pg/mL)" = "#C62828")) +
-  labs(x = "수술 후 경과 (월)", y = "호르몬 수치",
-       title = "G. 수술 후 HPA 축 회복 (6개월)") +
-  theme_cs
-
-# Plot 8: GR nuclear occupancy
-p8 <- all_scens %>%
-  filter(time <= 360) %>%
-  ggplot(aes(time / 24, GR_nuclear, color = scenario)) +
-  geom_line(linewidth = 1.0) +
-  scale_color_manual(values = cols_scen) +
-  labs(x = "시간 (일)", y = "GR 핵 활성 (%)",
-       title = "H. GR 핵 활성화 동역학") +
-  theme_cs
-
-# Plot 9: Drug PK profiles (all drugs first 5 days)
-pk_data <- bind_rows(
-  scen2 %>% filter(time <= 120) %>% mutate(Drug = "파시레오티드 (ng/mL)", Conc = pas_conc),
-  scen3 %>% filter(time <= 120) %>% mutate(Drug = "케토코나졸 (μg/mL)", Conc = keto_conc),
-  scen4 %>% filter(time <= 120) %>% mutate(Drug = "오실로드로스탯 (μg/mL)", Conc = osilo_conc),
-  scen5 %>% filter(time <= 120) %>% mutate(Drug = "미페프리스톤 (μg/mL)", Conc = mife_conc)
-)
-
-p9 <- pk_data %>%
-  ggplot(aes(time / 24, Conc, color = Drug)) +
-  geom_line(linewidth = 1.0) +
-  facet_wrap(~Drug, scales = "free_y", ncol = 2) +
-  labs(x = "시간 (일)", y = "약물 혈장 농도", title = "I. 약물 PK 프로파일 (5일)") +
-  theme_cs
-
-# Plot 10: BMD over time
-p10 <- all_scens %>%
-  filter(time <= 720) %>%
-  ggplot(aes(time / 24, BMD_Tscore, color = scenario)) +
-  geom_line(linewidth = 1.0) +
-  geom_hline(yintercept = -1.0, linetype = "dashed", color = "orange") +
-  geom_hline(yintercept = -2.5, linetype = "dotted", color = "red") +
-  annotate("text", x = 0.5, y = -0.95, label = "골감소증 경계", hjust = 0, size = 3) +
-  annotate("text", x = 0.5, y = -2.45, label = "골다공증 진단", hjust = 0, size = 3, color = "red") +
-  scale_color_manual(values = cols_scen) +
-  labs(x = "시간 (일)", y = "BMD T-score",
-       title = "J. 골밀도 변화 (Bone Mineral Density)") +
-  theme_cs
-
-# ============================================================
-# COMBINED FIGURE
-# ============================================================
-fig_main <- (p1 | p2) /
-            (p3 | p4) /
-            (p5 | p6) /
-            (p8 | p10) +
-  plot_annotation(
-    title = "쿠싱 증후군 QSP 모델 — 치료 시나리오 비교",
-    subtitle = "Cushing's Syndrome QSP Model: HPA Axis, Steroidogenesis, Drug PK/PD",
-    caption = "Parameters calibrated from: Colao 2012 NEJM, Feelders 2019 NEJM, Nieman 2018 NEJM",
-    theme = theme(
-      plot.title = element_text(size = 16, face = "bold"),
-      plot.subtitle = element_text(size = 12, color = "gray40")
-    )
-  )
-
-ggsave("cs_qsp_simulations.png", fig_main, width = 18, height = 22, dpi = 150)
-ggsave("cs_pk_profiles.png", p9, width = 12, height = 8, dpi = 150)
-
-# Print key summary statistics
-cat("\n====== Cushing's Syndrome QSP Model — Key Outputs ======\n")
-cat("\n--- Scenario Summary (Day 15 values) ---\n")
-for (s in unique(all_scens$scenario)) {
-  d <- all_scens %>%
-    filter(scenario == s, time == 360) %>%
-    slice_tail(n = 1)
-  cat(sprintf(
-    "\n[%s]\n  Cortisol: %.1f μg/dL | ACTH: %.1f pg/mL | Glucose: %.1f mmol/L | BP: %.0f mmHg\n",
-    s, d$cortisol_free, d$ACTH_pg_mL, d$glucose, d$BP_mmHg
-  ))
+#' Run the model to its (24 h periodic) steady state and return the end state.
+cs_baseline <- function(mod = mod_cs, pars = list(), days = 500) {
+  m <- do.call(param, c(list(mod), pars))
+  out <- m %>% mrgsim(end = days * 24, delta = 24, recsort = 3,
+                      rtol = 1e-8, atol = 1e-10, hmax = 1)
+  last <- as.data.frame(tail(out, 1))
+  cmts <- names(init(m))
+  setNames(as.numeric(last[cmts]), cmts)
 }
-cat("\n" , rep("=", 55), "\n")
 
-# ============================================================
-# CLINICAL BIOMARKER REFERENCE TABLE
-# ============================================================
-biomarker_ref <- tribble(
-  ~Biomarker,                 ~Normal,           ~Cushing_Disease,      ~Unit,
-  "UFC 24h",                  "< 50",            "150-1000+",           "μg/24h",
-  "LNSC",                     "< 4",             "> 10",                "nmol/L",
-  "아침 혈청 코르티솔",          "6-23",            "> 23 (or cycling)",   "μg/dL",
-  "혈장 ACTH",                 "10-46",           "40-200 (pit CD)",     "pg/mL",
-  "1mg DST 혈청 코르티솔",       "< 1.8",           "> 1.8",               "μg/dL",
-  "공복혈당",                   "< 5.6",           "5.6-11.1+",           "mmol/L",
-  "BMD T-score",              "> -1.0",           "< -1.0 (often -2+)",  "",
-  "수축기 혈압",                 "< 140",           "140-180+",            "mmHg"
-)
+DEPOT <- c(pas = "PAS_D", osi = "OSI_D", met = "MET_D", ket = "KET_D",
+           mif = "MIF_D", cab = "CAB_D", hc = "HC_D")
 
-print(biomarker_ref)
+#' Simulate a treatment regimen starting from a given state.
+#' @param drug one of names(DEPOT), or NA for no drug
+cs_treat <- function(mod = mod_cs, pars = list(), state, drug = NA,
+                     dose = 0, ii = 24, days = 84, delta = 1,
+                     extra_events = NULL) {
+  m <- do.call(param, c(list(mod), pars))
+  m <- init(m, as.list(state))
+  ev_all <- NULL
+  if (!is.na(drug) && dose > 0) {
+    n <- ceiling(days * 24 / ii)
+    ev_all <- ev(time = 0, amt = dose, cmt = DEPOT[[drug]], ii = ii, addl = n - 1)
+  }
+  if (!is.null(extra_events)) {
+    ev_all <- if (is.null(ev_all)) extra_events else c(ev_all, extra_events)
+  }
+  if (!is.null(ev_all)) m <- ev(m, ev_all)
+  m %>% mrgsim(end = days * 24, delta = delta, recsort = 3,
+               rtol = 1e-8, atol = 1e-10, hmax = 1) %>% as_tibble()
+}
 
-message("✅ Model simulation complete. Figures saved to working directory.")
+#' UFC excreted on a given (0-based) day = 24 h increment of the accumulator.
+cs_daily_ufc <- function(sim, day) {
+  a <- approx(sim$time, sim$UFC_cum, xout = 24 * day)$y
+  b <- approx(sim$time, sim$UFC_cum, xout = 24 * (day + 1))$y
+  b - a
+}
+
+#' 24 h mean of a column on a given day.
+cs_day_mean <- function(sim, col, day) {
+  s <- sim[sim$time >= 24 * day & sim$time <= 24 * (day + 1), ]
+  x <- s[[col]]; t <- s$time
+  sum(diff(t) * (head(x, -1) + tail(x, -1)) / 2) / 24
+}
+
+cs_day_summary <- function(sim, day) {
+  s <- sim[sim$time >= 24 * day & sim$time <= 24 * (day + 1), ]
+  tibble(
+    day      = day,
+    UFC      = cs_daily_ufc(sim, day),
+    cortisol = cs_day_mean(sim, "cortisol", day),
+    cort_0800 = approx(sim$time, sim$cortisol, xout = 24 * day + 8)$y,
+    midnight = approx(sim$time, sim$cortisol, xout = 24 * (day + 1))$y,
+    LNSC     = approx(sim$time, sim$LNSC_nmol, xout = 24 * (day + 1))$y,
+    ACTH     = cs_day_mean(sim, "ACTH_pg", day),
+    S11D     = cs_day_mean(sim, "S11D_ugdL", day),
+    DHEAS    = cs_day_mean(sim, "DHEAS_ugdL", day),
+    glucose  = tail(s$glucose, 1),
+    insulin  = tail(s$insulin, 1),
+    VAT      = tail(s$VAT_kg, 1),
+    muscle   = tail(s$muscle_kg, 1),
+    Tscore   = tail(s$Tscore, 1),
+    SBP      = tail(s$SBP_mmHg, 1),
+    K        = tail(s$K_mmol, 1)
+  )
+}
+
+# =============================================================================
+# Treatment scenarios
+# =============================================================================
+cs_scenarios <- function(days = 84) {
+  base_cd <- cs_baseline(pars = list(CS_type = 1))
+  regimens <- list(
+    list(id = "untreated",    label = "무치료 쿠싱병 (untreated CD)",            drug = NA,    dose = 0,   ii = 24),
+    list(id = "osilodrostat", label = "오실로드로스탯 2 mg BID",                 drug = "osi", dose = 2,   ii = 12),
+    list(id = "metyrapone",   label = "메티라폰 500 mg q6h",                     drug = "met", dose = 500, ii = 6),
+    list(id = "ketoconazole", label = "케토코나졸 400 mg q8h",                   drug = "ket", dose = 400, ii = 8),
+    list(id = "pasireotide",  label = "파시레오티드 0.6 mg BID (SC)",            drug = "pas", dose = 0.6, ii = 12),
+    list(id = "mifepristone", label = "미페프리스톤 600 mg QD (GR 길항제)",      drug = "mif", dose = 600, ii = 24),
+    list(id = "cabergoline",  label = "카베르골린 3 mg/주",                      drug = "cab", dose = 3,   ii = 168)
+  )
+  out <- lapply(regimens, function(r) {
+    sim <- cs_treat(state = base_cd, pars = list(CS_type = 1),
+                    drug = r$drug, dose = r$dose, ii = r$ii, days = days)
+    sim$scenario <- r$label
+    sim$id <- r$id
+    sim
+  })
+  bind_rows(out)
+}
+
+#' Transsphenoidal surgery: tumour removed at t = 0, optional hydrocortisone.
+cs_surgery <- function(days = 540, hc_mg = c(10, 5), hc_times = c(7, 13),
+                       hc_until_day = 120) {
+  base_cd <- cs_baseline(pars = list(CS_type = 1))
+  st <- base_cd; st[["TUMOR"]] <- 0
+  evs <- NULL
+  if (!is.null(hc_mg)) {
+    for (i in seq_along(hc_mg)) {
+      n <- hc_until_day
+      e <- ev(time = hc_times[i], amt = hc_mg[i], cmt = "HC_D", ii = 24, addl = n - 1)
+      evs <- if (is.null(evs)) e else c(evs, e)
+    }
+  }
+  cs_treat(state = st, pars = list(CS_type = 1), drug = NA, days = days,
+           delta = 6, extra_events = evs)
+}
+
+# =============================================================================
+# Run when sourced directly
+# =============================================================================
+if (sys.nframe() == 0L) {
+  message("Cushing's syndrome QSP model - scenario run")
+  for (ct in c(0, 1, 2, 3)) {
+    b <- cs_baseline(pars = list(CS_type = ct))
+    s <- cs_treat(state = b, pars = list(CS_type = ct), days = 2)
+    d <- cs_day_summary(s, 0)
+    cat(sprintf(
+      "type %d | UFC %6.1f ug/24h | cortisol %5.2f (08:00 %5.2f, 24:00 %5.2f) | ACTH %6.1f | glucose %4.2f | SBP %5.1f | K %4.2f\n",
+      ct, d$UFC, d$cortisol, d$cort_0800, d$midnight, d$ACTH, d$glucose, d$SBP, d$K))
+  }
+  sc <- cs_scenarios()
+  summ <- sc %>% group_by(id, scenario) %>% group_modify(~ cs_day_summary(.x, 83)) %>% ungroup()
+  print(as.data.frame(summ), digits = 3)
+}

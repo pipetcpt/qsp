@@ -1,6 +1,6 @@
 digraph CushingsSyndromeQSP {
     rankdir=TB;
-    graph [fontname="Helvetica", fontsize=11, bgcolor="#FAFAFA", splines=ortho,
+    graph [fontname="Helvetica", fontsize=11, bgcolor="#FAFAFA", splines=spline,
            label="Cushing's Syndrome QSP Model\n쿠싱 증후군 정량적 시스템 약리학 모델\n(HPA Axis · Steroidogenesis · Drug PK/PD · Clinical Endpoints)",
            labelloc=t, fontsize=14, nodesep=0.4, ranksep=0.6]
     node [fontname="Helvetica", fontsize=10, style="filled,rounded", shape=box]
@@ -53,6 +53,7 @@ digraph CushingsSyndromeQSP {
         Rb_protein [label="Rb 단백질\n(세포주기 억제)", fillcolor="#FF8A65"]
         NFkB_pit [label="NF-κB\n(전염증 전사 인자-pit)", fillcolor="#FFAB40"]
         corticotroph_prolif [label="코르티코트로프\n세포 증식", fillcolor="#FFCC02"]
+        Corticotroph_capacity [label="정상 코르티코트로프 기능\n(PITCAP, 만성 고코르티솔에 의해 침묵)\n[ODE 상태]", fillcolor="#FFE0B2", style="filled,rounded,bold"]
         pit_adenoma [label="뇌하수체 선종\n(ACTH 분비 종양)", fillcolor="#FF3D00", style="filled,bold"]
     }
 
@@ -84,6 +85,8 @@ digraph CushingsSyndromeQSP {
         HSD11B2 [label="HSD11B2\n(11β-HSD 2형, 코르티솔 불활성화)", fillcolor="#FFA726"]
         Cortisone [label="코르티손\n(Cortisone, 불활성)", fillcolor="#FFCC80"]
         adrenal_adenoma [label="부신 선종\n(ACTH-비의존형 CS)", fillcolor="#FF6D00", style="filled,bold"]
+        DHEA_S [label="DHEA-S\n(망상대 부신 안드로겐)\n[ODE 상태]", fillcolor="#FFCC80", style="filled,rounded,bold"]
+        Adrenal_mass [label="부신 피질 질량 적응\n(ADR, ACTH 영양작용 · 느린 상태)\n[ODE 상태]", fillcolor="#FFB74D", style="filled,rounded,bold"]
         CYP11B2 [label="CYP11B2\n(알도스테론 합성효소)", fillcolor="#FFA000"]
         Aldosterone_adr [label="알도스테론\n(Aldosterone)", fillcolor="#FFB300"]
     }
@@ -178,6 +181,8 @@ digraph CushingsSyndromeQSP {
         CV_risk [label="심혈관 사건 위험\n(CV Risk ↑↑)", fillcolor="#1565C0", fontcolor="white", style="filled,rounded,bold"]
         Proteinuria [label="단백뇨\n(신장 손상)", fillcolor="#42A5F5"]
         GFR_decline [label="GFR 감소\n(사구체 과여과 후)", fillcolor="#64B5F6"]
+        MR_activation [label="MR 활성화\n(유리 코르티솔이 11β-HSD2 포화 시 MR 자극)", fillcolor="#64B5F6"]
+        Hypokalemia [label="저칼륨혈증\n(K⁺, ODE 상태)\n이소성 ACTH·CYP11B1 억제제에서 심함", fillcolor="#1E88E5", fontcolor="white", style="filled,rounded,bold"]
         Hypercoagulability [label="과응고 상태\n(VTE 위험↑)", fillcolor="#90CAF9"]
     }
 
@@ -243,7 +248,7 @@ digraph CushingsSyndromeQSP {
         SSTR5 [label="SSTR5\n(소마토스타틴 수용체 5)\n[쿠싱병 주요 표적]", fillcolor="#006064", fontcolor="white", style="filled,rounded,bold"]
         Gi_pas [label="Gi 단백질\n(억제성 신호)", fillcolor="#00BCD4"]
         cAMP_inh_pit [label="cAMP↓\n(뇌하수체 ACTH 억제)", fillcolor="#0097A7"]
-        ACTH_inh_pas [label="ACTH 분비 억제\n(최대 65%)", fillcolor="#006064", fontcolor="white"]
+        ACTH_inh_pas [label="ACTH 분비 억제\n(모델 Emax 80%, EC50 2.5 ng/mL)", fillcolor="#006064", fontcolor="white"]
         Hyperglycemia_AE [label="혈당 상승 (부작용)\n(Pasireotide-induced DM)", fillcolor="#FF6F00", fontcolor="white"]
         GI_AE [label="GI 부작용\n(오심, 설사, 담석)", fillcolor="#FF8F00", fontcolor="white"]
     }
@@ -261,7 +266,7 @@ digraph CushingsSyndromeQSP {
         A_keto_C [label="A_keto_C\n(혈장)", fillcolor="#FFCA28", style="filled,rounded,bold"]
         CYP17A1_inh_keto [label="CYP17A1 억제\n(케토코나졸 주요 기전)", fillcolor="#FFB300"]
         CYP11B1_inh_keto [label="CYP11B1 억제\n(케토코나졸)", fillcolor="#FF8F00"]
-        Cortisol_red_keto [label="코르티솔 감소\n(최대 75%)", fillcolor="#FF6F00", fontcolor="white"]
+        Cortisol_red_keto [label="CYP11B1 억제 75% + CYP17A1 억제 80%\n(모델 Emax)", fillcolor="#FF6F00", fontcolor="white"]
 
         Mety_dose [label="메티라폰 투여\n(500-6000mg/day PO)", shape=diamond, fillcolor="#FFECB3"]
         A_mety_gut [label="A_mety_gut\n(장 흡수)", fillcolor="#FFE0B2"]
@@ -272,7 +277,7 @@ digraph CushingsSyndromeQSP {
         Osilo_dose [label="오실로드로스탯 투여\n(2-30mg BID PO)", shape=diamond, fillcolor="#FFF9C4"]
         A_osilo_C [label="A_osilo_C\n(혈장)", fillcolor="#FFF176", style="filled,rounded,bold"]
         CYP11B1_inh_osilo [label="CYP11B1/B2 억제\n(오실로드로스탯)", fillcolor="#FFEE58"]
-        Cortisol_red_osilo [label="코르티솔 감소\n(최대 80%)", fillcolor="#FF6F00", fontcolor="white"]
+        Cortisol_red_osilo [label="CYP11B1 억제\n(모델 Emax 97%, EC50 1.5 ng/mL)", fillcolor="#FF6F00", fontcolor="white"]
 
         ACTH_escape [label="ACTH 탈출 기전\n(steroid inhibitor 시 ACTH↑)", fillcolor="#FF3D00", fontcolor="white"]
         Hepatotox_keto [label="간 독성 위험\n(케토코나졸 부작용)", fillcolor="#BF360C", fontcolor="white"]
@@ -300,6 +305,7 @@ digraph CushingsSyndromeQSP {
         ACTH_inh_cab [label="ACTH 분비 억제\n(도파민 작용)", fillcolor="#8BC34A"]
         Cab_AE [label="오심/기립성저혈압\n(카버골린 부작용)", fillcolor="#FF8F00", fontcolor="white"]
 
+        HC_replacement [label="히드로코르티손 보충\n(수술 후 15-20 mg/day PO)", shape=diamond, fillcolor="#C8E6C9"]
         Mitotane [label="미토탄 (Mitotane)\n(부신피질 세포 독성)", fillcolor="#F57F17", fontcolor="white"]
         Adrenal_destruction [label="부신피질 파괴\n(영구적/일시적)", fillcolor="#BF360C", fontcolor="white"]
     }
@@ -653,4 +659,24 @@ digraph CushingsSyndromeQSP {
     Subclinical_CS -> UFC_24h [color="#795548", style=dashed]
     Cyclic_CS -> Cortisol_plasma [color="#795548", style=dashed]
     CRH_producing_tumor -> CRH [color="#795548"]
+
+    // ---- v2 model alignment: slow adaptive states, androgens, K+, replacement
+    nGRE -> Corticotroph_capacity [color="#F44336", style=dashed, label="만성 억제\n(회복 t½ ~144 d)", penwidth=2]
+    Corticotroph_capacity -> POMC [color="#E65100", label="정상 ACTH 분비 능력", penwidth=2]
+    ACTH -> Adrenal_mass [color="#F9A825", label="영양작용 (ACTH^0.5)", penwidth=2]
+    Adrenal_mass -> CYP11B1 [color="#FF8F00", label="스테로이드 생성 용량", penwidth=2]
+    Adrenal_mass -> DHEA_S [color="#FF8F00"]
+    CYP17A1 -> DHEA_S [color="#FFA000", label="17,20-lyase"]
+    PKA_adrenal -> DHEA_S [color="#F9A825"]
+    DHEA_S -> Facial_features [color="#AD1457", label="안드로겐 효과 (다모증·여드름)"]
+    CYP17A1_inh_keto -> DHEA_S [color="#D84315", style=dashed, label="억제 → DHEA-S↓", penwidth=2]
+    Cortisol_plasma -> MR_activation [color="#1565C0", penwidth=2]
+    HSD11B2 -> MR_activation [color="#6A1B9A", style=dashed, label="보호 (포화 시 소실)"]
+    Deoxycortisol_acc -> MR_activation [color="#FF8F00", label="DOC/전구체 축적"]
+    MR_activation -> Hypokalemia [color="#1565C0", penwidth=2]
+    MR_activation -> Na_retention [color="#1565C0"]
+    Hypokalemia -> BP_elevation [color="#1E88E5", style=dashed]
+    HC_replacement -> Cortisol_plasma [color="#2E7D32", penwidth=2, label="수술 후 보충"]
+    Remission_criteria -> Corticotroph_capacity [color="#4A148C", style=dashed, label="관해 후 서서히 회복"]
+
 }
