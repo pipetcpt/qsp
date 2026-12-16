@@ -150,6 +150,14 @@ def parse_refs(text):
         # "Surname AB" initial-groups.
         if bold and _looks_like_authors(bold.group(1).strip()):
             bold = None
+        # ...and a few files bold the *journal* instead
+        # ("... activity index. **Gastroenterology.** 1976;70(3):439-444.").
+        # A bolded chunk followed immediately by a year is a journal, never a
+        # title, so fall back to the sentence split.  (Found during the
+        # 2026-12-16 crohn-disease validation, where this flagged all 62
+        # correct references.)
+        if bold and re.match(r"\s*\(?(19|20)\d{2}", nolink[bold.end():]):
+            bold = None
         plain = nolink.replace("**", "").replace("*", "")
         # Collapse "et al." before the sentence split below: the period in "al."
         # creates a spurious chunk, so the title is read as "(2012)" and every

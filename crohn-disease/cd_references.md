@@ -1,9 +1,9 @@
 # Crohn's Disease QSP Model — References
 
 Quantitative Systems Pharmacology model for Crohn's Disease (CD).
-Mechanistic map: 134 nodes, 10 subgraph clusters.
-mrgsolve model: 22-state ODE (10 drug PK + 12 disease PD compartments).
-Shiny app: 7 interactive tabs.
+Mechanistic map: 141 nodes, 223 edges, 10 subgraph clusters.
+mrgsolve model: 30-state ODE (15 drug PK + 15 disease PD compartments).
+Shiny app: 8 interactive tabs.
 
 ---
 
@@ -13,13 +13,13 @@ Shiny app: 7 interactive tabs.
    https://pubmed.ncbi.nlm.nih.gov/29050646/
 
 2. Burisch J, Jess T, Martinato M, et al. The burden of inflammatory bowel disease in Europe. **J Crohns Colitis.** 2013;7(4):322-337.
-   https://pubmed.ncbi.nlm.nih.gov/23395398/
+   https://pubmed.ncbi.nlm.nih.gov/23395397/
 
 3. Loftus EV Jr. Clinical epidemiology of inflammatory bowel disease: Incidence, prevalence, and environmental influences. **Gastroenterology.** 2004;126(6):1504-1517.
    https://pubmed.ncbi.nlm.nih.gov/15168363/
 
 4. Kaplan GG, Windsor JW. The four epidemiological stages in the global evolution of inflammatory bowel disease. **Nat Rev Gastroenterol Hepatol.** 2021;18(1):56-66.
-   https://pubmed.ncbi.nlm.nih.gov/32895553/
+   https://pubmed.ncbi.nlm.nih.gov/33033392/
 
 ---
 
@@ -48,10 +48,10 @@ Shiny app: 7 interactive tabs.
 ## 3. Cytokine Biology & Th17/Th1 Axis
 
 11. Geremia A, Biancheri P, Allan P, et al. Innate and adaptive immunity in inflammatory bowel disease. **Autoimmun Rev.** 2014;13(1):3-10.
-    https://pubmed.ncbi.nlm.nih.gov/23916980/
+    https://pubmed.ncbi.nlm.nih.gov/23774107/
 
 12. Harbour SN, Maynard CL, Zindl CL, et al. Th17 cells give rise to Th1 cells that are required for the pathogenesis of colitis. **Proc Natl Acad Sci.** 2015;112(22):7061-7066.
-    https://pubmed.ncbi.nlm.nih.gov/25986370/
+    https://pubmed.ncbi.nlm.nih.gov/26038559/
 
 13. Langrish CL, Chen Y, Blumenschein WM, et al. IL-23 drives a pathogenic T cell population that induces autoimmune inflammation. **J Exp Med.** 2005;201(2):233-240.
     https://pubmed.ncbi.nlm.nih.gov/15657292/
@@ -73,10 +73,10 @@ Shiny app: 7 interactive tabs.
     https://pubmed.ncbi.nlm.nih.gov/9321530/
 
 18. van Deventer SJ. Tumour necrosis factor and Crohn's disease. **Gut.** 1997;40(4):443-448.
-    https://pubmed.ncbi.nlm.nih.gov/9135515/
+    https://pubmed.ncbi.nlm.nih.gov/9176068/
 
-19. Brenner DA, Koch KS, Leffert HL. Transforming growth factor-alpha stimulates proto-oncogene c-fos expression and a mitogenic program in quiescent rat hepatocytes. **DNA.** 1989;8(4):279-285.
-    https://pubmed.ncbi.nlm.nih.gov/2473286/
+19. Rieder F, Fiocchi C, Rogler G. Mechanisms, management, and treatment of fibrosis in patients with inflammatory bowel diseases. **Gastroenterology.** 2017;152(2):340-350.e6.
+    https://pubmed.ncbi.nlm.nih.gov/27720839/
 
 ---
 
@@ -102,7 +102,7 @@ Shiny app: 7 interactive tabs.
     https://pubmed.ncbi.nlm.nih.gov/16188921/
 
 25. Gevers D, Kugathasan S, Denson LA, et al. The treatment-naive microbiome in new-onset Crohn's disease. **Cell Host Microbe.** 2014;15(3):382-392.
-    https://pubmed.ncbi.nlm.nih.gov/24629338/
+    https://pubmed.ncbi.nlm.nih.gov/24629344/
 
 26. Turnbaugh PJ, Ley RE, Hamady M, et al. The human microbiome project. **Nature.** 2007;449(7164):804-810.
     https://pubmed.ncbi.nlm.nih.gov/17943116/
@@ -112,10 +112,10 @@ Shiny app: 7 interactive tabs.
 ## 7. Infliximab (IFX) PK/PD
 
 27. Fasanmade AA, Adedokun OJ, Blank M, et al. Pharmacokinetic properties of infliximab in children and adults with Crohn's disease: a retrospective analysis of data from 2 phase III trials. **Clin Ther.** 2011;33(7):946-964.
-    https://pubmed.ncbi.nlm.nih.gov/21722957/
+    https://pubmed.ncbi.nlm.nih.gov/21741088/
 
 28. Ordas I, Feagan BG, Sandborn WJ. Therapeutic drug monitoring of tumor necrosis factor antagonists in inflammatory bowel disease. **Clin Gastroenterol Hepatol.** 2012;10(10):1079-1087.
-    https://pubmed.ncbi.nlm.nih.gov/22326739/
+    https://pubmed.ncbi.nlm.nih.gov/22813440/
 
 29. Hanauer SB, Feagan BG, Lichtenstein GR, et al. Maintenance infliximab for Crohn's disease: the ACCENT I randomised trial. **Lancet.** 2002;359(9317):1541-1549.
     https://pubmed.ncbi.nlm.nih.gov/12047962/
@@ -128,7 +128,7 @@ Shiny app: 7 interactive tabs.
 ## 8. Adalimumab (ADA) PK/PD
 
 31. Ternant D, Aubourg A, Magdelaine-Beuzelin C, et al. Infliximab pharmacokinetics in inflammatory bowel disease patients. **Ther Drug Monit.** 2008;30(4):523-529.
-    https://pubmed.ncbi.nlm.nih.gov/18641543/
+    https://pubmed.ncbi.nlm.nih.gov/18641542/
 
 32. Sandborn WJ, Hanauer SB, Rutgeerts P, et al. Adalimumab for maintenance treatment of Crohn's disease: results of the CLASSIC II trial. **Gut.** 2007;56(9):1232-1239.
     https://pubmed.ncbi.nlm.nih.gov/17299059/
@@ -146,8 +146,8 @@ Shiny app: 7 interactive tabs.
 35. Sandborn WJ, Gasink C, Gao LL, et al. Ustekinumab induction and maintenance therapy in refractory Crohn's disease. **N Engl J Med.** 2012;367(16):1519-1528.
     https://pubmed.ncbi.nlm.nih.gov/23075178/
 
-36. Adedokun OJ, Xu Z, Gasink C, et al. Population Pharmacokinetics and Pharmacodynamics of Ustekinumab in Patients With Crohn's Disease. **Gastroenterology.** 2018;154(6):1660-1671.
-    https://pubmed.ncbi.nlm.nih.gov/29408597/
+36. Adedokun OJ, Xu Z, Gasink C, et al. Population Pharmacokinetics and Exposure-Response Analyses of Ustekinumab in Patients With Moderately to Severely Active Crohn's Disease. **Gastroenterology.** 2018;154(6):1660-1671.
+    https://pubmed.ncbi.nlm.nih.gov/36150926/
 
 ---
 
@@ -160,14 +160,14 @@ Shiny app: 7 interactive tabs.
     https://pubmed.ncbi.nlm.nih.gov/23964933/
 
 39. Rosario M, Dirks NL, Milch C, et al. A review of the clinical pharmacokinetics, pharmacodynamics, and immunogenicity of vedolizumab. **Clin Pharmacokinet.** 2017;56(11):1287-1301.
-    https://pubmed.ncbi.nlm.nih.gov/28421427/
+    https://pubmed.ncbi.nlm.nih.gov/28523450/
 
 ---
 
 ## 11. JAK Inhibitors (Upadacitinib, Tofacitinib)
 
 40. Sandborn WJ, Feagan BG, Loftus EV, et al. Efficacy and Safety of Upadacitinib in a Randomized Trial of Patients With Crohn's Disease. **Gastroenterology.** 2020;158(8):2123-2138.
-    https://pubmed.ncbi.nlm.nih.gov/32045598/
+    https://pubmed.ncbi.nlm.nih.gov/32044319/
 
 41. Loftus EV Jr, Panés J, Lacerda AP, et al. Upadacitinib Induction and Maintenance Therapy for Crohn's Disease. **N Engl J Med.** 2023;388(21):1966-1980.
     https://pubmed.ncbi.nlm.nih.gov/37224198/
@@ -183,10 +183,10 @@ Shiny app: 7 interactive tabs.
     https://pubmed.ncbi.nlm.nih.gov/20393175/
 
 44. Lennard L. The clinical pharmacology of 6-mercaptopurine. **Eur J Clin Pharmacol.** 1992;43(4):329-339.
-    https://pubmed.ncbi.nlm.nih.gov/1451715/
+    https://pubmed.ncbi.nlm.nih.gov/1451710/
 
 45. Osterman MT, Kundu R, Lichtenstein GR, et al. Association of 6-thioguanine nucleotide levels and inflammatory bowel disease activity: a meta-analysis. **Gastroenterology.** 2006;130(4):1047-1053.
-    https://pubmed.ncbi.nlm.nih.gov/16618396/
+    https://pubmed.ncbi.nlm.nih.gov/16618398/
 
 ---
 
@@ -196,10 +196,10 @@ Shiny app: 7 interactive tabs.
     https://pubmed.ncbi.nlm.nih.gov/33359090/
 
 47. Schoepfer AM, Beglinger C, Straumann A, et al. Fecal calprotectin correlates more closely with the Simple Endoscopic Score for Crohn's disease (SES-CD) than CRP, blood leukocytes, and the CDAI. **Am J Gastroenterol.** 2010;105(1):162-169.
-    https://pubmed.ncbi.nlm.nih.gov/19755968/
+    https://pubmed.ncbi.nlm.nih.gov/19755969/
 
 48. Danese S, Fiocchi C. Etiopathogenesis of inflammatory bowel diseases. **World J Gastroenterol.** 2006;12(30):4807-4812.
-    https://pubmed.ncbi.nlm.nih.gov/16937468/
+    https://pubmed.ncbi.nlm.nih.gov/16937461/
 
 ---
 
@@ -209,7 +209,7 @@ Shiny app: 7 interactive tabs.
     https://pubmed.ncbi.nlm.nih.gov/1248701/
 
 50. Harvey RF, Bradshaw JM. A simple index of Crohn's-disease activity. **Lancet.** 1980;1(8167):514.
-    https://pubmed.ncbi.nlm.nih.gov/6102461/
+    https://pubmed.ncbi.nlm.nih.gov/6102236/
 
 51. Daperno M, D'Haens G, Van Assche G, et al. Development and validation of a new, simplified endoscopic activity score for Crohn's disease: the SES-CD. **Gastrointest Endosc.** 2004;60(4):505-512.
     https://pubmed.ncbi.nlm.nih.gov/15472670/
@@ -222,13 +222,13 @@ Shiny app: 7 interactive tabs.
 ## 15. QSP / Mathematical Modeling
 
 53. Vodovotz Y, Clermont G, Chow C, An G. Mathematical models of the acute inflammatory response. **Curr Opin Crit Care.** 2004;10(5):383-390.
-    https://pubmed.ncbi.nlm.nih.gov/15616394/
+    https://pubmed.ncbi.nlm.nih.gov/15385756/
 
 54. Achuthan A, Cook AD, Lee MC, et al. Granulocyte macrophage colony-stimulating factor induces CCL17 production via IRF4 to mediate inflammation. **J Clin Invest.** 2016;126(9):3453-3466.
-    https://pubmed.ncbi.nlm.nih.gov/27482885/
+    https://pubmed.ncbi.nlm.nih.gov/27525438/
 
 55. Mager DE, Wyska E, Jusko WJ. Diversity of mechanism-based pharmacodynamic models. **Drug Metab Dispos.** 2003;31(5):510-518.
-    https://pubmed.ncbi.nlm.nih.gov/12695337/
+    https://pubmed.ncbi.nlm.nih.gov/12695336/
 
 56. Nestorov I, Aarons L, Rowland M. Quantitative structure-pharmacokinetics relationships: II. A mechanistically based model to evaluate the relationship between tissue distribution parameters and compound lipophilicity. **J Pharmacokinet Biopharm.** 1998;26(5):521-545.
     https://pubmed.ncbi.nlm.nih.gov/10205769/
@@ -236,7 +236,7 @@ Shiny app: 7 interactive tabs.
 57. Hindmarsh AC. ODEPACK, A Systematized Collection of ODE Solvers. In: Stepleman RS, et al. (Eds). **Scientific Computing.** IMACS/North-Holland, 1983:55-64.
 
 58. Elmokadem A, Riggs MM, Baron KT. Quantitative systems pharmacology and physiologically-based pharmacokinetic modeling with mrgsolve: a hands-on tutorial. **CPT Pharmacometrics Syst Pharmacol.** 2019;8(12):883-893.
-    https://pubmed.ncbi.nlm.nih.gov/31671258/
+    https://pubmed.ncbi.nlm.nih.gov/31652028/
 
 ---
 
@@ -246,17 +246,17 @@ Shiny app: 7 interactive tabs.
     https://pubmed.ncbi.nlm.nih.gov/12584368/
 
 60. Colombel JF, Reinisch W, Mantzaris GJ, et al. Randomised clinical trial: deep remission in biologic and immunomodulator naïve patients with Crohn's disease — a SONIC post hoc analysis. **Aliment Pharmacol Ther.** 2015;41(8):734-746.
-    https://pubmed.ncbi.nlm.nih.gov/25703166/
+    https://pubmed.ncbi.nlm.nih.gov/25728587/
 
 ---
 
 ## 17. Extraintestinal Manifestations & Complications
 
 61. Bernstein CN, Blanchard JF, Rawsthorne P, Yu N. The prevalence of extraintestinal diseases in inflammatory bowel disease: a population-based study. **Am J Gastroenterol.** 2001;96(4):1116-1122.
-    https://pubmed.ncbi.nlm.nih.gov/11316164/
+    https://pubmed.ncbi.nlm.nih.gov/11316157/
 
 62. Schulte CM, Dignass AU, Mann K, Goebell H. Reduced bone mineral density and unbalanced bone metabolism in patients with inflammatory bowel disease. **Inflamm Bowel Dis.** 1998;4(4):268-275.
-    https://pubmed.ncbi.nlm.nih.gov/9855393/
+    https://pubmed.ncbi.nlm.nih.gov/9836078/
 
 ---
 
