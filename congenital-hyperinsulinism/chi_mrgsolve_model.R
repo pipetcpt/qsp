@@ -75,12 +75,12 @@
 ##      to hold 70 mg/dL, with insulin 83 uU/mL and BOHB 0.00 mM.
 ##      Observed in severe diffuse CHI: 15-20 mg/kg/min.
 ##  P2  Diazoxide 15 mg/kg/day reduces that requirement by 0.1%.  Across
-##      the g axis the reduction is 100% (g>=0.3), 49% (g=0.2), 4.9%
-##      (g=0.1), 1.1% (g=0.05), 0.6% (g=0.02) — i.e. the clinical fact
+##      the g axis the reduction is 100% (g>=0.3), 49% (g=0.2), 4.4%
+##      (g=0.1), 0.5% (g=0.05), 0.1% (g=0.02) — i.e. the clinical fact
 ##      that biallelic recessive K_ATP CHI is diazoxide-unresponsive
 ##      while GDH-HI / HNF4A / dominant K_ATP are not, is ARITHMETIC.
 ##  P3  Octreotide 30 ug/kg/day still delivers 59% at g=0.02, where
-##      diazoxide delivers 0.6%.  Two K-channel drugs, opposite verdicts,
+##      diazoxide delivers 0.1%.  Two K-channel drugs, opposite verdicts,
 ##      one equation.
 ##  P4  SEVERITY SATURATES below g ~ 0.1: the dextrose requirement is
 ##      11.07 at g=0.10 and 11.21 at g=0.02, because V_m is already
@@ -92,8 +92,9 @@
 ##      cerebral fuel margin BEFORE any glucose is lost — the reason the
 ##      CHI target is 70 mg/dL when ketotic hypoglycaemia is tolerated
 ##      into the 40s.
-##  P6  Glucagon stimulation test: +62 mg/dL in CHI (glycogen 2599 mg/kg
-##      preserved) vs +16 mg/dL after a 20 h normal fast (glycogen 2).
+##  P6  Glucagon stimulation test: +106 mg/dL in CHI (75 -> 181, hepatic
+##      glycogen 2000 mg/kg intact) vs +17 mg/dL after a 20 h normal fast
+##      (glycogen down to 2 mg/kg).  The SIGN, not the size, is the claim.
 ##      The test's discriminating power comes from glycogen being a STATE
 ##      VARIABLE that insulin protects.
 ##  P7  Resection is a narrow window.  Remnant 0.30-0.20 of beta-cell
@@ -101,8 +102,9 @@
 ##      (177-342 mg/dL); remnant 0.50 = still dextrose-dependent.  g is
 ##      unchanged in the remnant, so the SAME equation gives both the
 ##      persistent hypoglycaemia and the surgical diabetes.
-##  P8  GDH-HI: leucine 150 mg/kg drops glucose 37 mg/dL vs 16 in
-##      dominant K_ATP; ammonia 150 umol/L and EXACTLY unchanged by
+##  P8  GDH-HI: leucine 150 mg/kg drops glucose 29 mg/dL vs 20 in
+##      dominant K_ATP and 9 in a normal neonate; ammonia 150 umol/L
+##      and EXACTLY unchanged by
 ##      diazoxide (150.0 -> 150.0), because the hepatic GDH flux is not
 ##      glucose-linked.  Falsifiable and clinically observed.
 ##  P9  Nifedipine gives 5.8%: the mechanism is real but its beta-cell
@@ -138,6 +140,37 @@
 ##  T4  Sirolimus (19%) is modelled as a mass/secretion effect because
 ##      its mechanism in CHI is genuinely unresolved; the number carries
 ##      no more weight than that assumption.
+##  T5  Scenario 9 lets an untreated g=0.02 neonate fast for 24 h and the
+##      glucose reaches ~4 mg/dL.  There is no floor and no death in these
+##      equations, so that arm is a direction (fuel ratio 1.12 -> 0.21,
+##      23.5 h in deficit), not a survivable trajectory.
+##
+## =====================================================================
+##  VALIDATION 2026-12-16 (Claude Opus 5.5) — TWO SILENT FAILURES FIXED
+##  ---------------------------------------------------------------------
+##  Every number above was originally produced by the independent Python
+##  transcription (chi_verify_python.py) and had NEVER been reproduced by
+##  this R file, which compiled and ran but could not express the disease:
+##
+##  B1  run_chi() built its parameter list with c(geno[[gt]], extra).
+##      When `extra` overrode a name the genotype already set — g_ab,
+##      w_ab, dens_a — c() kept BOTH entries and param() took the
+##      genotype's.  Every sweep over g was therefore FLAT: scenarios 2,
+##      3 and 10 returned the g=0.02 answer at every g, so the model's
+##      central claim (diazoxide multiplies g, octreotide adds to the
+##      divider) could not be read off the R model at all.  Fixed with
+##      modifyList().
+##  B2  BMASS0 was declared in $PARAM and used NOWHERE.  There was no
+##      $MAIN, so the initial condition of BMASS was always 1.0 and every
+##      resection scenario (7), the post_pancreatect genotype and the
+##      Shiny remnant slider silently simulated an intact pancreas.
+##      Fixed by wiring BMASS_0 = BMASS0 in $MAIN.
+##
+##  With both fixed, the R model reproduces P1 (15.99 vs 15.9 mg/kg/min),
+##  P4 (11.07 at g=0.10 vs 11.21 at g=0.02), P5 (43.7 / 25.3 / 18.4
+##  mg/dL exactly), P7 (3.38 / 77.9 / 97.0 / 177.0 / 341.6) and P10
+##  (0.10x5 = 4.23 vs 0.05x10 = 4.28).  The numbers that moved are
+##  recorded above against their old values: P2/P3 at small g, P6 and P8.
 ##
 ##  DISCLAIMER: educational / research QSP model.  Not validated for
 ##  clinical use.  Do not use for dosing decisions.
@@ -369,6 +402,13 @@ $GLOBAL
 // $TABLE at each output time.
 double gVa, gVn, gGIR, gRa, gFuel, gVgly, gVgng;
 
+$MAIN
+// Surgery changes beta-cell MASS, never g.  BMASS0 is the surgical
+// remnant, so it has to be wired to the INITIAL CONDITION of BMASS --
+// without this line the parameter exists but does nothing and every
+// resection scenario silently simulates an intact pancreas.
+BMASS_0 = BMASS0;
+
 $ODE
 // ================= 1. BETA-CELL: g becomes a voltage =================
 double Gb   = fmax(GLU, 1e-6)/18.016;               // plasma glucose in mM
@@ -570,8 +610,11 @@ leucine   <- function(mmol = 1.10) ev(amt = mmol, cmt = "AA", time = 0)
 
 run_chi <- function(gt = "normal", rx = NULL, end = 72, delta = 0.05,
                     closed_loop = FALSE, target = 70, extra = list()) {
-  p <- c(geno[[gt]], extra)
-  if (closed_loop) p <- c(p, list(loop = 1, Gtarget = target))
+  ## modifyList, NOT c(): c() keeps BOTH entries when `extra` overrides a
+  ## name the genotype already sets (e.g. g_ab), and param() then silently
+  ## takes the genotype's value, so every sweep over g comes out FLAT.
+  p <- modifyList(geno[[gt]], extra)
+  if (closed_loop) p <- modifyList(p, list(loop = 1, Gtarget = target))
   e <- feeds(ceiling(end/24) + 1)
   if (!is.null(rx)) e <- c(e, rx)
   mod %>% param(p) %>% ev(e) %>% mrgsim(end = end, delta = delta) %>% as_tibble()
@@ -587,8 +630,9 @@ s1 <- run_chi("normal", end = 72)
 ##  SCENARIO 2 — THE DISEASE AXIS.  Sweep g and read off the dextrose
 ##  requirement.  This is the model's spine: nothing about CHI was
 ##  fitted, so the whole severity gradient is a prediction.
-##  Verified: g=1.00/0.60/0.40/0.20/0.10/0.02 -> IV dextrose
-##            0.00/0.00/1.62/10.05/11.07/11.21 mg/kg/min
+##  Verified in R (mrgsolve, 2026-12-16):
+##            g=1.00/0.80/0.60/0.40/0.20/0.10/0.05/0.02 -> IV dextrose
+##            0.00/0.00/0.00/1.62/10.05/11.07/11.18/11.21 mg/kg/min
 ##  Note the SATURATION below g~0.1 (11.07 vs 11.21): once V_m is
 ##  clamped at the leak potential the phenotype cannot get worse.
 ## =====================================================================
@@ -606,13 +650,13 @@ s2 <- lapply(c(1.0, 0.8, 0.6, 0.4, 0.2, 0.1, 0.05, 0.02), function(g) {
 ##  The central pharmacological claim.  Same endpoint, same doses, two
 ##  drugs whose g-dependence differs because one multiplies g and the
 ##  other adds to the divider.
-##  Verified reduction in dextrose requirement:
+##  Verified reduction in dextrose requirement (R, 2026-12-16):
 ##     g      diazoxide 15 mg/kg/d     octreotide 30 ug/kg/d
 ##    0.30          100 %                    100 %
 ##    0.20           49 %                    100 %
-##    0.10          4.9 %                    100 %
-##    0.05          1.1 %                     71 %
-##    0.02          0.6 %                     59 %
+##    0.10          4.4 %                    100 %
+##    0.05          0.5 %                     71 %
+##    0.02          0.1 %                     59 %
 ## =====================================================================
 s3 <- lapply(c(0.30, 0.20, 0.10, 0.05, 0.02), function(g) {
   base <- run_chi("katp_recess_diff", end = 72, closed_loop = TRUE,
@@ -630,10 +674,10 @@ s3 <- lapply(c(0.30, 0.20, 0.10, 0.05, 0.02), function(g) {
 ## =====================================================================
 ##  SCENARIO 4 — DIAZOXIDE TITRATION BY GENOTYPE (open loop)
 ##  Verified mean glucose (mg/dL) at 0 / 5 / 10 / 15 mg/kg/day:
-##    normal            99.8 / 122.2 / 134.5 / 142.1   (iatrogenic hyperglycaemia)
-##    KATP dominant     80.4 /  93.5 / 100.3 / 104.5   (normalises)
-##    GDH-HI            76.3 /  91.9 / 100.2 / 105.5   (normalises)
-##    KATP recessive    31.8 /  31.9 /  31.9 /  31.9   (FLAT — no response)
+##    normal            99.9 / 124.2 / 136.7 / 144.3   (iatrogenic hyperglycaemia)
+##    KATP dominant     80.5 /  94.6 / 101.6 / 105.8   (normalises)
+##    GDH-HI            76.4 /  93.3 / 101.8 / 107.1   (normalises)
+##    KATP recessive    32.0 /  32.0 /  32.0 /  32.1   (FLAT — no response)
 ## =====================================================================
 s4 <- lapply(c("normal","katp_dominant","gdh_hi","katp_recess_diff"), function(gt) {
   lapply(c(0, 5, 10, 15), function(d) {
@@ -646,8 +690,10 @@ s4 <- lapply(c("normal","katp_dominant","gdh_hi","katp_recess_diff"), function(g
 ##  SCENARIO 5 — GLUCAGON STIMULATION TEST
 ##  A positive test (rise >30 mg/dL) is not a quirk: it is proof that
 ##  the glycogen was never spent, which only insulin can arrange.
-##  Verified: CHI +62 mg/dL (glycogen 2599) vs normal after a 20 h fast
-##  +16 mg/dL (glycogen 2).  Dextrose must be held FIXED during the test;
+##  Verified: CHI +106 mg/dL (75 -> 181, glycogen 2000 intact) vs normal
+##  after a 20 h fast +17 mg/dL (glycogen 2).  The discriminating feature
+##  is the SIGN and the preserved glycogen, not the exact rise.
+##  Dextrose must be held FIXED during the test;
 ##  a closed loop silently cancels the rise.
 ## =====================================================================
 s5_chi <- run_chi("katp_recess_diff", rx = glucagon_bolus(0.03), end = 4,
@@ -659,10 +705,10 @@ s5_chi <- run_chi("katp_recess_diff", rx = glucagon_bolus(0.03), end = 4,
 ##    diazoxide 15 mg/kg/d ......  0.1 %   <- the whole point
 ##    nifedipine 0.5 mg/kg q8h ...  5.8 %   (EC50 unreachable in plasma)
 ##    sirolimus (trough 16) ...... 19.3 %
-##    exendin(9-39) .............. 25.8 %
+##    exendin(9-39) 100 ug/kg/h .. 25.9 %
 ##    glucagon 15 ug/kg/h ........ 35.4 %
 ##    octreotide 30 ug/kg/d ...... 63.9 %
-##    ersodetug 9 mg/kg .......... 74.7 %
+##    ersodetug 9 mg/kg .......... 74.8 %
 ##    octreotide + glucagon ...... 100  %
 ## =====================================================================
 s6 <- list(
@@ -674,6 +720,8 @@ s6 <- list(
   ersodetug   = run_chi("katp_recess_diff", rx = ersodetug(9),   end = 48, closed_loop = TRUE),
   sirolimus   = run_chi("katp_recess_diff", rx = sirolimus(0.06),end = 48, closed_loop = TRUE),
   nifedipine  = run_chi("katp_recess_diff", rx = nifedipine(0.5),end = 48, closed_loop = TRUE),
+  exendin939  = run_chi("katp_recess_diff", end = 48, closed_loop = TRUE,
+                        extra = list(EX9inf = 100)),
   oct_plus_gcg= run_chi("katp_recess_diff", rx = octreotide(30), end = 48, closed_loop = TRUE,
                         extra = list(GCG_inf = 15))
 )
@@ -702,7 +750,7 @@ s7 <- lapply(c(1.0, 0.5, 0.3, 0.2, 0.1, 0.05, 0.02), function(b) {
 ## =====================================================================
 ##  SCENARIO 8 — LEUCINE LOAD: the GDH-HI signature
 ##  Verified glucose fall after leucine 150 mg/kg PO:
-##    normal 20 mg/dL · GDH-HI 37 mg/dL · dominant K_ATP 16 mg/dL
+##    normal 9 mg/dL · GDH-HI 29 mg/dL · dominant K_ATP 20 mg/dL
 ##  and ammonia 150 umol/L in GDH-HI, EXACTLY unchanged by diazoxide.
 ## =====================================================================
 s8 <- lapply(c("normal","gdh_hi","katp_dominant"), function(gt) {
