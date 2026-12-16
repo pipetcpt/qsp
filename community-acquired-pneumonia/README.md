@@ -11,19 +11,28 @@
 
 | 파일 | 내용 |
 |---|---|
-| [`cap_qsp_model.dot`](cap_qsp_model.dot) | 기계론적 지도 소스 (14개 클러스터, 150+ 노드, 270+ 엣지) |
+| [`cap_qsp_model.dot`](cap_qsp_model.dot) | 기계론적 지도 소스 (16개 클러스터, 189 노드, 236 엣지) |
 | [`cap_qsp_model.svg`](cap_qsp_model.svg) / [`cap_qsp_model.png`](cap_qsp_model.png) | 렌더링된 지도 (Graphviz `dot`, PNG 150 dpi) |
-| [`cap_mrgsolve_model.R`](cap_mrgsolve_model.R) | mrgsolve 모델 — **38개 ODE 구획**, 9개 사전정의 시나리오 |
+| [`cap_mrgsolve_model.R`](cap_mrgsolve_model.R) | mrgsolve 모델 **v2** — **41개 ODE 구획**, 9개 사전정의 시나리오 |
 | [`cap_shiny_app.R`](cap_shiny_app.R) | Shiny 대시보드 — 8개 탭 |
-| [`cap_references.md`](cap_references.md) | PubMed 검증 문헌 71편 (PMID 전수 대조) |
+| [`cap_references.md`](cap_references.md) | PubMed 검증 문헌 71편 (PMID 전수 대조, 71/71) |
+| [`cap_validation_suite.R`](cap_validation_suite.R) | 재현 가능한 검증 검사 85개 (`Rscript cap_validation_suite.R`) |
+| [`cap_validation_report.md`](cap_validation_report.md) | **v1 → v2 검증 보고서** (2026-12-16, 84/85 통과) |
+
+> ⚠️ **2026-12-16 재검증 결과 v1은 FAIL이었고 모델을 v2로 재구축했습니다.**
+> v1은 균이 전혀 없어도(`B0 = 0`) 폐렴이 생겼고(IL-6 766 pg/mL, SpO₂ 24 %), 탐식
+> 살균 함수의 부호가 거꾸로여서 숙주가 균을 영원히 못 없앴으며, 용균 항에
+> CFU당 수율 계수가 빠져 PAMP가 10⁹배 과대평가됐고, CRP는 구조적으로 26 mg/L에
+> 묶여 있었습니다. 그 결과 **항생제 치료군 사망률이 무치료군보다 높았습니다**
+> (세프트리악손 8일 81.7 % vs 무치료 65.9 %). 자세한 내용은 검증 보고서 참조.
 
 ---
 
-## 이 모델이 하려는 말 (The three structural commitments)
+## 이 모델이 하려는 말 (The four structural commitments)
 
 교과서적 CAP 모델은 "항생제가 균을 죽이면 환자가 좋아진다"로 끝납니다. 그 그림 하나로는
-문헌이 요구하는 사실 여섯 가지를 동시에 만족시킬 수 없습니다. 그래서 세 가지 구조적
-선택을 했습니다.
+문헌이 요구하는 사실 여섯 가지를 동시에 만족시킬 수 없습니다. 그래서 네 가지 구조적
+선택을 했습니다 (④는 v2에서 추가).
 
 ### ① fT>MIC와 fAUC/MIC는 입력이 아니라 **적분 결과**다
 
@@ -40,12 +49,15 @@ MIC에 비례. 유일한 차이는 Hill 계수입니다(세프트리악손 1.5, 
 (마크로라이드, 그리고 정도는 덜하지만 퀴놀론)은 훨씬 적게 방출합니다.
 
 ```
-dPAMP/dt = YLIVE·(살아있는 균의 증식) + YHOST·(탐식 살균)
-         + (YLYS_BL·k_βlactam + YLYS_FQ·k_quinolone + YLYS_MAC·k_macrolide)·BE
+dPAMP/dt = YLIVE·BE + YGROW·(증식 속도) + YHOST·(탐식 살균)
+         + YLYS_CFU·(YLYS_BL·k_βlactam + YLYS_FQ·k_quinolone + YLYS_MAC·k_macrolide)·BE
          − KPAMP·PAMP
 ```
 
-`YLYS_BL = 1.00`, `YLYS_FQ = 0.35`, `YLYS_MAC = 0.12`.
+`YLYS_CFU = 1.2e-8` au/CFU (용균 1마리당 수율; v1에는 이 계수가 빠져 있어 PAMP가
+10⁹배 과대평가됐습니다), `YLYS_BL = 1.00`, `YLYS_FQ = 0.35`, `YLYS_MAC = 0.12`.
+`YLIVE`는 v2에서 **증식 속도가 아니라 현존 균량**에 작용합니다 — 수용능에 도달해
+증식이 멈춘 폐도 PAMP를 계속 방출하기 때문입니다.
 이 항 하나가 **첫 투여 후 6-24시간의 염증 급등과 일시적 임상 악화**를 만들고,
 동시에 **마크로라이드 역설**을 설명합니다 — 중증 폐렴구균 CAP에서 균주가 마크로라이드
 **내성**이어도 병용 시 생존 이득이 관찰되는 이유는, 그 이득이 살균 경로가 아니라
@@ -61,7 +73,7 @@ dPAMP/dt = YLIVE·(살아있는 균의 증식) + YHOST·(탐식 살균)
 
 | 팔 | 항 | 방향 |
 |---|---|---|
-| NF-κB transrepression | `GC_ANTI` (`IMAX_GC` 0.72) | 사이토카인 증폭기·장벽 손상·션트·혈관마비 ↓ (**이득**) |
+| NF-κB transrepression | `GC_ANTI` (`IMAX_GC` 0.62) | 사이토카인 증폭기·장벽 손상·션트·혈관마비 ↓ (**이득**) |
 | 옵소닌 탐식 억제 | `GC_PHAG` (`IMAX_GCP` 0.45) | 숙주 살균능 ↓ (**손해**) |
 
 따라서 순효과는 "항생제가 이미 균을 없애서 숙주 살균이 **불필요해졌는가**"에 달려 있습니다.
@@ -72,9 +84,24 @@ dPAMP/dt = YLIVE·(살아있는 균의 증식) + YHOST·(탐식 살균)
 그런데도 `Mortality_pct`의 부호가 뒤집힙니다. `IMAX_GCP = 0`으로 두면 이 주장 자체가
 사라지므로, 역시 반증 가능합니다.
 
+### ④ 숙주는 이길 수 있고, 거기에는 일주일이 걸린다 (v2 추가)
+
+탐식 살균은 **포화형 속도**(CFU/mL/h)입니다: `Vmax · BE/(BE + KM_PHAG)`. 따라서
+per-capita 살균력은 **균량이 적을수록 커집니다** — v1은 이 항을 1/h 단위로 써서
+정반대였고, 그래서 숙주가 균을 영원히 못 없앴습니다.
+
+여기에 **유도 옵소닌 적응면역 `ADPT`**(항협막 IgG + 동원 단핵구)가 5-9일에 걸쳐
+올라와 `Vmax`를 최대 `1 + EOPS·ADPT`배로 키웁니다. 이 둘이 항생제 이전 시대의
+자연경과를 재현합니다: 수용능 근처에서 ~5일 정체 → **6-10일째 "위기"** → 생존자는
+10-14일에 청소. 같은 장치가 5일 단기요법 후 재발을 막습니다.
+
+반증 가능: `ADMAX = 0`이면 무치료 숙주는 영원히 못 이기고(20일째 8.9 log10),
+5일 요법은 28일째 8.9 log10으로 재발합니다. `AMFUN = 1`(건강한 폐포대식세포)이면
+같은 접종량이 **발열조차 없이** 제거됩니다 — 접종량 임계점.
+
 ---
 
-## 기계론적 지도 (14개 클러스터)
+## 기계론적 지도 (16개 클러스터)
 
 1. 숙주 감수성·침입 경로 — 연령·동반질환·흡인·점액섬모 청소·분비형 IgA·백신
 2. 병원체·병독인자 — 협막, 뉴몰라이신, LytA, PspA/PspC, NanA, 비정형균, 바이러스
@@ -90,23 +117,32 @@ dPAMP/dt = YLIVE·(살아있는 균의 증식) + YHOST·(탐식 살균)
 12. 보조요법 — 스테로이드(GR·전사억제·면역억제), 산소/HFNC/NIV, 수액/승압제, 백신
 13. 해소·복구 — 효페로사이토시스, SPM, AT2→AT1, 기질 재형성, 기질화 폐렴
 14. 임상 결과 — 발열 소실, 임상안정(Halm), 치료실패, ICU 이송, 재원기간, 28일 사망, 재발
+15. **유도 옵소닌 적응면역·중증도 축** (v2) — 항원제시, 협막특이 B세포, 유도 IgG(`ADPT`),
+    동원 단핵구, 옵소닌 탐식능, "위기", 폐 침범 `LUNGINV`, AM 역량 `AMFUN`, 접종량 임계점
+16. **ODE 상태변수 지도** (v2) — 41개 구획을 군별로 표시
 
 ---
 
-## mrgsolve 모델 구조 (38 ODE)
+## mrgsolve 모델 구조 (41 ODE, v2)
 
 | 구획군 | 개수 | 상태변수 |
 |---|---|---|
 | 약동학 | 11 | `CEFC` `CEFP` `AMXD` `AMXC` `AZID` `AZIC` `AZIT` `LVXD` `LVXC` `HCC` `HCE` |
 | 병원체 | 5 | `BE` 폐포 세포외균 · `BP` 잠복/세포내균 · `BB` 균혈증 · `PAMP` · `VIR` |
-| 면역 | 9 | `AM` `NB` `NL` `TNF` `IL1` `IL6` `IL8` `IL10` `SPM` |
+| 면역 | 10 | `AM` `NB` `NL` `TNF` `IL1` `IL6` `IL8` `IL10` `SPM` · **`ADPT` 유도 옵소닌능** |
 | 바이오마커 | 3 | `CRP` `PCT` `LYM` |
 | 폐 | 4 | `PERM` `EDEM` `SURF` `FIBP` |
 | 전신 | 3 | `MAPD` `LACT` `AKID` |
-| 누적기 | 3 | `TAM` (fT>MIC) · `AUCF` (fAUC) · `CHZ` (누적 사망 위험) |
+| 누적기 | 5 | `TAM`·`TON` (fT>MIC = TAM/TON) · `AUCF` (fAUC) · `CHZ` (누적 사망 위험) · `TSTB` (임상안정 누적시간) |
 
 시간 단위는 **시간(hour)** 입니다 — 투여간격 내부의 노출 변화와 투여 직후 PAMP 급등을
-분해하는 것이 모델의 요점이기 때문입니다. 기본 시뮬레이션 구간은 336 h(14일)입니다.
+분해하는 것이 모델의 요점이기 때문입니다. 기본 시뮬레이션 구간은 720 h(30일)입니다.
+
+**v2의 시간축은 흡인 시점에서 시작합니다.** `t = 0`은 정확한 정상상태(30일 상대 표류
+0)에 있는 건강한 폐로의 미세흡인이고, 증상·발열·경화는 스스로 발전합니다.
+`TPRES`(기본 72 h)가 내원 시점이며 항생제는 `TPRES` + door-to-needle에 시작합니다.
+사망 위험은 임상시험과 동일하게 **내원 이후만** 적산합니다. 모든 결과는
+`Day_from_presentation`(내원 기준 일수)로도 보고됩니다.
 
 산출 지표: `PaO2_FiO2`, `SpO2_pct`, `Shunt_fraction`, `Temperature`, `Resp_rate`,
 `Heart_rate`, `MAP_mmHg`, `Lactate`, `SOFA_score`, `CURB65`, `Clinically_stable`
@@ -146,12 +182,13 @@ dPAMP/dt = YLIVE·(살아있는 균의 증식) + YHOST·(탐식 살균)
 library(mrgsolve); library(dplyr); library(ggplot2)
 mod <- mread_cache("cap_mrgsolve_model.R")
 
-# 세프트리악손 2 g IV q24h × 7일 + 아지트로마이신 500 mg × 5일, 6시간째 첫 투여
-ev_abx <- ev(amt = 2000, cmt = "CEFC", time = 6, ii = 24, addl = 6) +
-          ev(amt = 500,  cmt = "AZID", time = 6, ii = 24, addl = 4)
+# 내원 72 h + door-to-needle 6 h = 78 h에 첫 투여
+# 세프트리악손 2 g IV q24h × 7일 + 아지트로마이신 500 mg × 5일
+ev_abx <- ev(amt = 2000, cmt = "CEFC", time = 78, ii = 24, addl = 6) +
+          ev(amt = 500,  cmt = "AZID", time = 78, ii = 24, addl = 4)
 
-out <- mod |> mrgsim(events = ev_abx, end = 336, delta = 0.25) |> as_tibble()
-ggplot(out, aes(time/24, Bacteria_log10)) + geom_line()
+out <- mod |> mrgsim(events = ev_abx, end = 720, delta = 0.25) |> as_tibble()
+ggplot(out, aes(Day_from_presentation, Bacteria_log10)) + geom_line()
 
 # 2) 9개 시나리오 일괄 실행 — 모델 파일 하단 주석의 CAP_simulate_scenarios() 참조
 
@@ -168,16 +205,37 @@ dot -Tpng -Gdpi=150 cap_qsp_model.dot -o cap_qsp_model.png
 
 ---
 
-## 검증 앵커
+## 검증 앵커 (2026-12-16 재검증, 84/85 통과)
 
-- 무치료 자연경과가 항생제 이전 시대 폐렴구균 폐렴의 7-9일 "위기"를 재현하도록
-  `KPHAG_AM`/`KPHAG_N`/`KG`를 조정
-- 세프트리악손 2 g q24h: Cmax ~150 mg/L, trough ~10 mg/L, fu ~0.10, ELF/혈장 유리분율 ~0.4
-  → MIC 0.25 mg/L에 대해 fT>MIC ~100%
-- 레보플록사신 750 mg qd: AUC24 ~100 mg·h/L, fu 0.70, ELF/혈장 ~1.2 → fAUC/MIC ~70
-- 아지트로마이신: 혈청 Cmax ~0.4 mg/L인데 ELF 1-3 mg/L (심부 폐 구획 분리 이유)
-- Halm 1998: 유효 치료 시 임상안정까지 중앙값 ~3일
-- CAPE-COD (Dequin 2023): 중증 CAP에서 28일 사망 6.2% vs 11.9%
+전체 결과는 [`cap_validation_report.md`](cap_validation_report.md),
+재현은 `Rscript cap_validation_suite.R`.
+
+| 앵커 | 출처 | 모델 |
+|---|---|---|
+| 건강한 폐는 정확한 평형이어야 한다 (`B0 = 0`) | 구조 | 30일 상대 표류 **0** |
+| 건강한 폐포대식세포는 10⁵ 접종량을 발열 없이 제거 | 구조 | CRP 3 mg/L, 체온 36.7 ℃ |
+| 세프트리악손 2 g q24h Cmax / 24h trough | 35, 36 | 280 / 13.8 mg/L |
+| MIC 0.25 / 2 / 4 / 8에 대한 fT>MIC | 36 | 96 / 40 / 18 / 5 % |
+| 레보플록사신 750 mg Cmax, fAUC/MIC (MIC 1) | 34, 35 | 8.1 mg/L, 71 |
+| 아지트로마이신 혈청 Cmax → 5일째 ELF | 37 | 0.28 → 1.47 mg/L |
+| 입원 시 CRP · PCT (병동 / 중증) | 47-49 | 135 / 224 mg/L · 5.7 / 21.7 ng/mL |
+| 멸균 후 CRP t½ / PCT t½ | 47-49 | 19.1 h / 24.0 h |
+| 무치료 "위기" (병동 / 중증) | 2, 3 | 9.7일 / 6.1일 |
+| 무치료 28일 사망 (병동 / 중증) | 2, 3, 58 | 8.0 % / 74.6 % |
+| Halm 1998 임상안정까지 (병동 / 중증) | 53 | 2.1일 / 4.4일 |
+| **CAPE-COD 대조군 28일 사망 11.9 %** | 39 | **11.8 %** |
+| 항생제 12시간 지연의 대가 | Kumar 2006; Houck 2004 | +6.0 %p |
+| 5일 요법 무재발 · 3일은 잠복균 잔존 | Uranga 2016; Dinh 2021 | 재현 |
+| 마크로라이드 역설 (ermB 내성에서도 이득 유지) | 27-32 | 이득의 86 % 유지 |
+| 내성 균주에서 스테로이드 부호 반전 | 40-43 | 23.8 % → 38.4 % |
+
+### 기록된 미달 1건
+
+**CAPE-COD 스테로이드군 사망률**: 시험 6.2 % vs 모델 10.1 % (상대 감소 48 % vs 14 %).
+방향과 기전적 2차 지표(IL-6·CRP 감소, 5일째 P/F +77 mmHg, 승압제 0.4일 단축,
+혈당 7.6 mmol/L)는 모두 재현되지만, 이 모델의 생리적 변화만으로는 사망률 반감을
+만들어내지 못합니다. 972개 격자 적합으로도 다른 앵커를 무너뜨리지 않고는 6.2 %에
+도달하지 못해, **맞추지 않고 기록**했습니다.
 
 ---
 

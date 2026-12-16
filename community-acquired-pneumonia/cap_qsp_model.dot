@@ -3,7 +3,7 @@ digraph CAP_QSP {
   fontname="Helvetica";
   labelloc="t";
   fontsize=20;
-  label="Community-Acquired Pneumonia (CAP) — Mechanistic QSP Map\nPathogen burden × Host inflammatory amplification × Antibiotic PK/PD × Lysis-coupled PAMP release × Conditional corticosteroid benefit";
+  label="Community-Acquired Pneumonia (CAP) — Mechanistic QSP Map (v2, revalidated 2026-12-16)\nPathogen burden × Host inflammatory amplification × Antibiotic PK/PD × Lysis-coupled PAMP release × Conditional corticosteroid benefit";
   node [style=filled, fontname="Helvetica", fontsize=10, shape=box];
   edge [fontname="Helvetica", fontsize=8];
   compound=true;
@@ -514,8 +514,43 @@ digraph CAP_QSP {
   Radiographic_res -> Readmission [label="−", color="#2060a0", style=dashed];
   Mortality_28d -> Long_CV [style=invis];
 
+  /* ============================================================
+     15. 유도된 옵소닌 적응면역 · 중증도 축 (v2)
+          Induced opsonic adaptive arm & the severity axis
+     ============================================================ */
+  subgraph cluster_adapt {
+    label="15. 유도 옵소닌 적응면역 · 중증도 축 (Induced Opsonic Immunity & Severity Axis) [v2]";
+    style=filled; color="#cfd8e8"; fillcolor="#eaf0f8";
+    Ag_presentation [label="항원 제시 (DC/Mφ)\nAntigen presentation"];
+    Bcell_capsule [label="Capsule-specific B cells\n(T-independent type 2 + TD)"];
+    Induced_IgG [label="Induced anti-capsular IgG\n(ADPT state, ODE)", fillcolor="#9fb8d8"];
+    Mono_recruit [label="Recruited monocyte-\nderived macrophages"];
+    Opsonic_capacity [label="Opsonic phagocytic capacity\n(Vmax × (1 + EOPS·ADPT))", fillcolor="#9fb8d8"];
+    Crisis [label="\"위기\" Crisis (day 7-9)\nhost-only turnover of burden", fillcolor="#9fb8d8"];
+    Lung_involvement [label="Lung involvement LUNGINV\n(lobar 0.20 · multilobar 0.55)", fillcolor="#9fb8d8"];
+    AM_competence [label="Resting AM competence AMFUN\n(age/COPD/smoking/influenza)", fillcolor="#9fb8d8"];
+    Tipping_point [label="Inoculum tipping point\nVmax/KM vs KG", fillcolor="#9fb8d8"];
+    Persister_clear [label="Opsonic clearance of the\npersister reservoir (no relapse)"];
+  }
+
+  /* ============================================================
+     16. ODE 상태 변수 (41 compartments of cap_mrgsolve_model.R v2)
+     ============================================================ */
+  subgraph cluster_ode {
+    label="16. ODE 상태 변수 41개 (ODE States of the mrgsolve Model, v2)";
+    style=filled; color="#e3dcc2"; fillcolor="#f7f3e4";
+    node [shape=note, fillcolor="#f0e9cf", fontsize=9];
+    ODE_pk   [label="PK (11): CEFC CEFP | AMXD AMXC | AZID AZIC AZIT\n| LVXD LVXC | HCC HCE"];
+    ODE_bug  [label="Pathogen (5): BE alveolar · BP persisters\nBB bacteraemia · PAMP · VIR"];
+    ODE_imm  [label="Immune (10): AM NB NL | TNF IL1 IL6 IL8 IL10\nSPM | ADPT opsonic arm"];
+    ODE_bio  [label="Biomarker (3): CRP · PCT · LYM"];
+    ODE_lung [label="Lung (4): PERM · EDEM · SURF · FIBP"];
+    ODE_sys  [label="Systemic (3): MAPD · LACT · AKID"];
+    ODE_acc  [label="Accumulators (5): TAM TON (fT>MIC)\nAUCF (fAUC/MIC) · CHZ hazard · TSTB stable-hours"];
+  }
+
   /* cross-cluster severity feedback */
-  Bacterial_growth -> PAMP_pool [label="living-cell shedding"];
+  Bacterial_growth -> PAMP_pool [label="living-cell shedding (YLIVE on standing biomass)"];
   Bacteremia -> Bacterial_growth [style=dashed];
   Lymphopenia -> Bacterial_clearance [label="−", color="#b03030", style=dashed];
   WBC_left -> Neut_blood;
@@ -525,4 +560,46 @@ digraph CAP_QSP {
   Houck_note [label="Door-to-antibiotic time\n(delay → ↑ mortality)", shape=note, fillcolor="#fff4c2"];
   Houck_note -> Ceftriaxone [style=dashed];
   Houck_note -> Mortality_28d [style=dashed, color="#b03030"];
+
+  /* ---- v2 edges: induced opsonic immunity, severity axis, tipping point ---- */
+  Spneumo -> Ag_presentation [label="capsular polysaccharide"];
+  Ag_presentation -> Bcell_capsule;
+  Bcell_capsule -> Induced_IgG [label="5-9 d lag (TLAG_AD)"];
+  Ag_presentation -> Mono_recruit;
+  Induced_IgG -> Opsonic_capacity [label="+ EOPS·ADPT"];
+  Mono_recruit -> Opsonic_capacity;
+  Anticapsular_Ab -> Induced_IgG [label="VACC head start"];
+  Complement_op -> Opsonic_capacity;
+  Capsule -> Opsonic_capacity [label="−", style=dashed, color="#b03030"];
+  Immunosupp -> Induced_IgG [label="−", style=dashed, color="#b03030"];
+  Opsonic_capacity -> Phagocytosis;
+  Opsonic_capacity -> Crisis;
+  Crisis -> Bacterial_clearance [label="untreated turnover, day 7-9"];
+  Opsonic_capacity -> Persister_clear;
+  Persister_clear -> Persisters [label="−", color="#2060a0", style=dashed];
+  Persister_clear -> Relapse [label="−", color="#2060a0", style=dashed];
+  AM_competence -> Tipping_point;
+  Age -> AM_competence [label="−", style=dashed, color="#b03030"];
+  Smoking -> AM_competence [label="−", style=dashed, color="#b03030"];
+  Comorbid_COPD -> AM_competence [label="−", style=dashed, color="#b03030"];
+  Virus_flu -> AM_competence [label="−", style=dashed, color="#b03030"];
+  Tipping_point -> Bacterial_growth [label="below it the inoculum is cleared"];
+  Lung_involvement -> Consolidation [label="caps consolidated fraction"];
+  Lung_involvement -> Cytokine_amp [label="systemic inflammatory load"];
+  Lung_involvement -> Bacteremia [label="translocation surface"];
+  Lung_involvement -> CURB65;
+  Steroid_immunosupp -> Opsonic_capacity [label="−", style=dashed, color="#b03030"];
+
+  /* ---- v2 correction: living bacteria shed PAMP from STANDING BIOMASS ---- */
+  Bacterial_growth -> PAMP_pool [label="YGROW · dividing cells only"];
+  Lysis_mode -> PAMP_pool [label="YLYS_CFU · per-organism lysis yield"];
+
+  /* ---- ODE state map wiring (dotted, documentation only) ---- */
+  ODE_bug  -> PAMP_pool   [style=dotted, color="#9a8f6a", arrowhead=none];
+  ODE_imm  -> Opsonic_capacity [style=dotted, color="#9a8f6a", arrowhead=none];
+  ODE_lung -> Alveolar_edema [style=dotted, color="#9a8f6a", arrowhead=none];
+  ODE_acc  -> fT_MIC      [style=dotted, color="#9a8f6a", arrowhead=none];
+  ODE_pk   -> Vd_central  [style=dotted, color="#9a8f6a", arrowhead=none];
+  ODE_sys  -> SOFA        [style=dotted, color="#9a8f6a", arrowhead=none];
+  ODE_bio  -> PCT         [style=dotted, color="#9a8f6a", arrowhead=none];
 }

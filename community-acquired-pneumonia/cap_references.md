@@ -318,20 +318,28 @@ door-to-antibiotic 지연 기하학 — 지연 동안 누적된 위험은 이후
 
 ---
 
-## 부록: 파라미터 출처 요약표
+## 부록: 파라미터 출처 요약표 (v2, 2026-12-16 재검증)
 
 | 파라미터군 | 값 | 출처 |
 |---|---|---|
-| Ceftriaxone CL 1.0 L/h, V1 8 L, fu 0.10, ELF 0.40 | 2 g q24h → Cmax ~150, trough ~10 mg/L | 35, 36, 38 |
-| Amoxicillin ka 1.5/h, F 0.80, CL 20 L/h, fu 0.82 | 1 g q8h | 33, 35 |
-| Azithromycin F 0.37, Vc 450 L, 심부 2200 L, ELF 계수 22 | 혈청 ~0.4 → ELF 1-3 mg/L | 37, 35 |
-| Levofloxacin CL 8 L/h, V 90 L, fu 0.70, ELF 1.2 | 750 mg → AUC24 ~100, fAUC/MIC ~70 | 34, 35 |
-| Hydrocortisone CL 18 L/h, V 35 L, ke0 0.2/h | 200 mg/일 지속주입 | 39, 42 |
-| CRP t½ 19 h · PCT t½ 24 h | 바이오마커 감쇠 | 47-49 |
-| 용균 수율 β-락탐 1.0 / FQ 0.35 / 마크로라이드 0.12 | 항생제 계열별 PAMP 방출 | 24-26 |
-| 스테로이드 보호 팔 0.72 / 유해 팔 0.45 | CAPE-COD 방향성 재현 | 39-46 |
-| 임상안정까지 중앙값 ~3일 (유효 치료 시) | 검증 목표 | 53 |
-| 무치료 자연경과 "위기" 7-9일 | 검증 목표 | 2, 3 |
+| Ceftriaxone CL 1.25 L/h, V1 7.5 L, Q 1.0, V2 4.5 L, fu 0.10, ELF 0.40 | 2 g q24h → Cmax 280, 24h trough 13.8 mg/L | 35, 36, 38 |
+| Amoxicillin ka 1.5/h, F 0.80, CL 20 L/h, V 32 L, fu 0.82 | 1 g PO → Cmax 13.4 mg/L, t½ ~1.1 h | 33, 35 |
+| Azithromycin F 0.37, Vc 340 L, 심부 2200 L, ELF 계수 22 | 혈청 Cmax 0.28 → ELF 1.5 mg/L (day 5) | 37, 35 |
+| Levofloxacin CL 8 L/h, V 75 L, fu 0.70, ELF 1.2 | 750 mg → Cmax 8.1, fAUC/MIC 71 (MIC 1) | 34, 35 |
+| Hydrocortisone CL 18 L/h, V 35 L, ke0 0.2/h | 200 mg/일 지속주입 → Css 0.46 mg/L | 39, 42 |
+| CRP 상한 329 mg/L, t½ 19 h · PCT 상한 52 ng/mL, t½ 24 h | 입원 시 CRP 135(병동)/224(중증), PCT 5.7/21.7 | 47-49 |
+| 용균 수율 YLYS_CFU 1.2e-8 au/CFU × β-락탐 1.0 / FQ 0.35 / 마크로라이드 0.12 | 계열별 PAMP 방출 (v1에는 per-CFU 계수가 누락되어 있었음) | 24-26 |
+| 탐식 살균 Vmax: AM 6.0e6 · 호중구 7.5e5 CFU/mL/h, KM 1.2e7 CFU/mL | 저균량에서 per-capita 살균이 최대 → 접종량 임계점 | 15-19 |
+| 유도 옵소닌 적응면역 ADPT: KS 0.006/h, 지연 60 h, EOPS 4.5 | 무치료 "위기" 6-10일, 재발 방지 | 20-23 |
+| 폐 침범 LUNGINV: 외래 0.12 · 대엽/병동 0.20 · 다엽/중증 0.55 | 중증도 축 (경화 분율 상한 · 전신 염증 부하 · 전위) | 10, 11, 55-57 |
+| 스테로이드 보호 팔 0.62 / 장벽 보호 0.45 / ENaC 0.55 / 유해 팔 0.45 | CAPE-COD 방향성 · 부호 반전 재현 | 39-46 |
+| 위험함수 HAZ0 9.0e-5, SOFA 0.18, P/F 0.30, 균량 0.10, 젖산 0.25 | 8개 사망률 앵커에 격자 적합 | 2, 3, 10, 39, 58, 59 |
+| 임상안정까지 중앙값 ~3일 (유효 치료 시) | 검증 결과 병동 2.1일 · 중증 4.4일 | 53 |
+| 무치료 자연경과 "위기" 7-9일 | 검증 결과 병동 9.7일 · 중증 6.1일 | 2, 3 |
+
+> v2 검증 결과 전체는 [`cap_validation_report.md`](cap_validation_report.md),
+> 재현 가능한 검사 모음은 [`cap_validation_suite.R`](cap_validation_suite.R) 참조.
+> 85개 검사 중 84개 통과, 기록된 1개 미달은 CAPE-COD 스테로이드 사망률 감소폭입니다.
 
 ---
 

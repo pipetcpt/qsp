@@ -31,7 +31,7 @@ suppressPackageStartupMessages({
 ## ---------- Lazy model load -------------------------------------------------
 get_model <- function() {
   if (!exists(".CAP_MOD", envir = .GlobalEnv) || is.null(.GlobalEnv$.CAP_MOD)) {
-    assign(".CAP_MOD", mread_cache("cap_mrgsolve_model", project = "."),
+    assign(".CAP_MOD", mread_cache("cap_mrgsolve_model.R", project = "."),
            envir = .GlobalEnv)
   }
   .GlobalEnv$.CAP_MOD
@@ -50,7 +50,14 @@ REGIMENS <- c(
 
 n_daily <- function(n) max(as.integer(n) - 1L, 0L)
 
-build_events <- function(regimen, t0, days_abx, days_steroid) {
+## v2 time axis: t = 0 is micro-aspiration into a healthy lung and the patient
+## presents at TPRES hours. Every dose is therefore given at TPRES + the
+## door-to-antibiotic time, and every plot is drawn on a presentation-relative
+## clock (day 0 = admission).
+TPRES <- 72
+
+build_events <- function(regimen, dtn, days_abx, days_steroid) {
+  t0   <- TPRES + dtn
   none <- ev(amt = 0, cmt = "CEFC", time = 0)
   cef  <- function(d) ev(amt = 2000, cmt = "CEFC", time = t0, ii = 24, addl = n_daily(d))
   amx  <- function(d) ev(amt = 1000, cmt = "AMXD", time = t0, ii = 8,
@@ -84,6 +91,8 @@ run_sim <- function(p) {
     CRCL      = p$crcl,
     IMMSUP    = p$immsup,
     SEV0      = p$sev0,
+    LUNGINV   = p$lunginv,
+    AMFUN     = p$amfun,
     FIO2      = p$fio2,
     VIRAL     = as.numeric(p$viral),
     VACC      = as.numeric(p$vacc),
@@ -98,33 +107,34 @@ run_sim <- function(p) {
   )
 
   do.call(param, c(list(mod), pars)) |>
-    mrgsim(events = evs, end = p$horizon * 24, delta = 0.25) |>
+    mrgsim(events = evs, end = TPRES + p$horizon * 24, delta = 0.25) |>
     as_tibble() |>
-    mutate(day = time / 24)
+    mutate(day = (time - TPRES) / 24)      # day 0 = presentation
 }
 
 ## Run every prebuilt scenario for the comparison tab
 run_all_scenarios <- function(horizon, t0) {
   base <- list(age = 68, wt = 70, crcl = 90, immsup = 0, fio2 = 0.21,
+               lunginv = 0.20, amfun = 0.34,
                viral = FALSE, vacc = FALSE, vaso = FALSE,
                mic_cef = 0.25, mic_amx = 0.03, mic_lvx = 1, mic_azi = 0.12,
-               erm = FALSE, ylys = 1.0, imax_gcp = 0.45, kpers = 0.010,
-               horizon = horizon, t0 = t0, days_abx = 7, days_steroid = 4)
+               erm = FALSE, ylys = 1.0, imax_gcp = 0.45, kpers = 0.008,
+               horizon = horizon, t0 = t0, days_abx = 7, days_steroid = 7)
 
   spec <- list(
     "1 Untreated"                = modifyList(base, list(regimen = REGIMENS[1], sev0 = 0.55)),
-    "2 Amoxicillin (mild)"       = modifyList(base, list(regimen = REGIMENS[2], sev0 = 0.30, age = 52)),
+    "2 Amoxicillin (mild)"       = modifyList(base, list(regimen = REGIMENS[2], sev0 = 0.30, lunginv = 0.12, amfun = 0.50, age = 52)),
     "3 Ceftriaxone (ward)"       = modifyList(base, list(regimen = REGIMENS[3], sev0 = 0.55)),
     "4 Ceftriaxone+azithro"      = modifyList(base, list(regimen = REGIMENS[4], sev0 = 0.55)),
     "5 Levofloxacin"             = modifyList(base, list(regimen = REGIMENS[5], sev0 = 0.55)),
-    "6 Severe + steroid"         = modifyList(base, list(regimen = REGIMENS[6], sev0 = 0.85,
-                                                         vaso = TRUE, fio2 = 0.60, age = 70)),
-    "7 Severe + steroid, PNSP"   = modifyList(base, list(regimen = REGIMENS[6], sev0 = 0.85,
-                                                         vaso = TRUE, fio2 = 0.60, age = 70,
-                                                         mic_cef = 4.0, erm = TRUE)),
+    "6 Severe + steroid"         = modifyList(base, list(regimen = REGIMENS[6], sev0 = 0.95, lunginv = 0.55,
+                                                         amfun = 0.22, vaso = TRUE, fio2 = 0.60, age = 70)),
+    "7 Severe + steroid, RESISTANT"   = modifyList(base, list(regimen = REGIMENS[6], sev0 = 0.95, lunginv = 0.55,
+                                                         amfun = 0.22, vaso = TRUE, fio2 = 0.60, age = 70,
+                                                         mic_cef = 16, erm = TRUE)),
     "8 Ceftriaxone 5-day"        = modifyList(base, list(regimen = REGIMENS[7], sev0 = 0.55)),
-    "9 Delayed 18 h (severe)"    = modifyList(base, list(regimen = REGIMENS[4], sev0 = 0.85,
-                                                         vaso = TRUE, fio2 = 0.60, age = 70,
+    "9 Delayed 18 h (severe)"    = modifyList(base, list(regimen = REGIMENS[4], sev0 = 0.95, lunginv = 0.55,
+                                                         amfun = 0.22, vaso = TRUE, fio2 = 0.60, age = 70,
                                                          t0 = 18))
   )
   bind_rows(lapply(names(spec), function(nm) run_sim(spec[[nm]]) |> mutate(scenario = nm)))
@@ -162,11 +172,13 @@ ui <- dashboardPage(
     ),
     hr(),
     selectInput("regimen", "Regimen", choices = REGIMENS, selected = REGIMENS[4]),
-    sliderInput("sev0",   "Presenting severity (0-1)", 0.1, 1.0, 0.55, 0.05),
+    sliderInput("sev0",   "Inoculum / exposure size (0-1)", 0.1, 1.0, 0.55, 0.05),
+    sliderInput("lunginv","Lung involvement (fraction consolidated at most)", 0.08, 0.70, 0.20, 0.01),
+    sliderInput("amfun",  "Alveolar-macrophage competence (1 = healthy young)", 0.10, 1.00, 0.34, 0.02),
     sliderInput("t0",     "Door-to-antibiotic time (h)", 0, 36, 6, 1),
     sliderInput("days_abx", "Antibiotic duration (days)", 3, 14, 7, 1),
-    sliderInput("days_steroid", "Hydrocortisone duration (days)", 0, 8, 4, 1),
-    sliderInput("horizon", "Simulation horizon (days)", 5, 28, 14, 1),
+    sliderInput("days_steroid", "Hydrocortisone duration (days)", 0, 14, 7, 1),
+    sliderInput("horizon", "Simulation horizon (days)", 5, 28, 28, 1),
     actionButton("go", "Run simulation", icon = icon("play"),
                  class = "btn-danger", width = "90%")
   ),
@@ -185,7 +197,7 @@ ui <- dashboardPage(
               checkboxInput("viral", "Antecedent influenza co-infection", FALSE)),
           box(title = "Isolate susceptibility (MIC, mg/L)", width = 4,
               status = "warning", solidHeader = TRUE,
-              sliderInput("mic_cef", "Ceftriaxone", 0.03, 8, 0.25, 0.01),
+              sliderInput("mic_cef", "Ceftriaxone", 0.03, 16, 0.25, 0.01),
               sliderInput("mic_amx", "Amoxicillin / penicillin", 0.01, 8, 0.03, 0.01),
               sliderInput("mic_lvx", "Levofloxacin", 0.25, 16, 1, 0.25),
               sliderInput("mic_azi", "Azithromycin", 0.03, 8, 0.12, 0.03),
@@ -198,7 +210,7 @@ ui <- dashboardPage(
               checkboxInput("vaso", "Vasopressor / fluid support", FALSE),
               sliderInput("ylys", "beta-lactam lysis yield YLYS_BL", 0, 1.2, 1.0, 0.05),
               sliderInput("imax_gcp", "Steroid immunosuppressive arm IMAX_GCP", 0, 0.8, 0.45, 0.05),
-              sliderInput("kpers", "Persister switch rate KPERS (1/h)", 0, 0.05, 0.010, 0.002),
+              sliderInput("kpers", "Persister switch rate KPERS (1/h)", 0, 0.05, 0.008, 0.002),
               helpText("Set YLYS_BL to 0 and the post-first-dose inflammatory surge ",
                        "disappears. Set IMAX_GCP to 0 and steroid can no longer harm."))
         ),
@@ -402,6 +414,7 @@ server <- function(input, output, session) {
 
   params <- reactive({
     list(regimen = input$regimen, sev0 = input$sev0, t0 = input$t0,
+         lunginv = input$lunginv, amfun = input$amfun,
          days_abx = input$days_abx, days_steroid = input$days_steroid,
          horizon = input$horizon, age = input$age, wt = input$wt,
          crcl = input$crcl, immsup = input$immsup, fio2 = input$fio2,
