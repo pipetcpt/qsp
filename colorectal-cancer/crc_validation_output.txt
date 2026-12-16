@@ -1,0 +1,138 @@
+
+================= CRC QSP v2.0 validation =================
+date   :  2026-12-16 00:50:58 UTC 
+mrgsolve 2.0.1 | R R version 4.3.3 (2024-02-29)
+vpop N : 600
+
+--- A. Model structure ---
+A1     ODE compartments >= 15                                  model=29             target=>= 15                  PASS
+A2     parameters declared                                     model=96             target=>= 60                  PASS
+A3     model compiles and simulates                            model=yes            target=yes                    PASS
+
+--- B. Pharmacokinetics ---
+B1     5-FU Css during 46-h infusion (mg/L)                    model=0.5309         target=0.3 - 0.8              PASS
+B2     5-FU AUC over one 46-h infusion (mg.h/L)                model=26.18          target=15 - 40                PASS
+B3     oxaliplatin Pt-UF Cmax (mg/L)                           model=1.668          target=0.8 - 1.8              PASS
+B4     irinotecan Cmax (mg/L)                                  model=2.944          target=1.5 - 5                PASS
+B5     SN-38 Cmax (ng/mL)                                      model=17.72          target=15 - 60                PASS
+B6     SN-38 AUC 0-14 d (ng.h/mL)                              model=622.8          target=250 - 800              PASS
+B7     SN-38 AUC ratio UGT1A1*28/*28 vs wild type              model=1.605          target=1.2 - 1.8              PASS
+B8     bevacizumab trough at steady state (ug/mL)              model=83.18          target=60 - 130               PASS
+B9     bevacizumab terminal half-life (days)                   model=19.99          target=15 - 25                PASS
+B10    cetuximab trough, 250 mg/m2 weekly (ug/mL)              model=79.25          target=40 - 100               PASS
+B11    pembrolizumab trough, 200 mg q3w (ug/mL)                model=28.7           target=15 - 40                PASS
+B12    minimum PD-1 occupancy on 200 mg q3w                    model=0.9998         target=> 0.95                 PASS
+B13    free VEGF baseline (pM)                                 model=1.5            target=1 - 3                  PASS
+B14    free VEGF suppression by bevacizumab (fraction of baseline) model=0.008651       target=< 0.05                 PASS
+
+--- C. Untreated baseline and conservation ---
+C1     untreated SLD starts at 35 mm                           model=35             target=35.0                   PASS
+C2     untreated CEA starts at 10 ng/mL                        model=10             target=10.0                   PASS
+C3     untreated ANC stays at 5.0 x10^9/L (no drug, rel. drift) model=2.298e-07      target=< 1e-4                 PASS
+C4     untreated CD8 effector state starts at its fixed point (1-d drift) model=0.0003586      target=< 0.01                 PASS
+C5     untreated perfusion state is a fixed point              model=1.887e-15      target=< 1e-6                 PASS
+C6     untreated tumour volume doubling time (days)            model=119.4          target=95 - 130               PASS
+C7     no state goes negative or non-finite over 365 d         model=0              target=0                      PASS
+C8     CEA tracks tumour burden (monotone increase, untreated) model=0.003309       target=> 0                    PASS
+C9     no NaN in an irinotecan-containing arm (v1 failed here at 24 h) model=0              target=0                      PASS
+
+--- D. Virtual population: RECIST endpoints ---
+           arm  ORR   DCR PD_best mPFS_months G34_neutropenia G4_neutropenia
+        FOLFOX 44.5  99.8     0.2         9.3            31.5            1.7
+       FOLFIRI 35.8  99.8     0.2         9.3            16.8            0.0
+    FOLFOX_BEV 50.3  99.8     0.2        10.8            31.5            1.7
+ FOLFIRI_CTXwt 51.2 100.0     0.0        11.0            16.8            0.0
+ FOLFIRI_CTXmt 35.8  99.8     0.2         9.3            16.8            0.0
+ FOLFOXIRI_BEV 69.2 100.0     0.0        11.0            62.0            9.7
+   PEMBRO_MSIH 37.5  99.3     0.7        20.2             0.0            0.0
+    PEMBRO_MSS  0.0  90.2     9.8         3.9             0.0            0.0
+     UNTREATED  0.0  87.0    13.0         3.7             0.0            0.0
+   REGORAFENIB  0.0  42.3    57.7         2.0             0.0            0.0
+        BSC_3L  0.0   7.5    92.5         1.9             0.0            0.0
+
+D1     FOLFOX objective response rate (%)                      model=44.5           target=38 - 58                PASS
+D2     FOLFOX median PFS (months)                              model=9.318          target=6.8 - 9.2              FAIL
+D3     FOLFIRI objective response rate (%)                     model=35.83          target=31 - 50                PASS
+D4     FOLFIRI median PFS (months)                             model=9.258          target=7.0 - 9.6              PASS
+D5     FOLFOX + bevacizumab median PFS (months)                model=10.82          target=8.5 - 10.8             FAIL
+D6     bevacizumab adds PFS but not response rate (ORR delta, pp) model=5.833          target=-6 to +6               PASS
+D7     bevacizumab PFS gain (months)                           model=1.507          target=0.7 - 2.5              PASS
+D8     FOLFIRI + cetuximab, RAS wild type, ORR (%)             model=51.17          target=48 - 68                PASS
+D9     FOLFIRI + cetuximab, RAS wild type, median PFS (months) model=10.98          target=8.7 - 11.3             PASS
+D10    cetuximab is null in RAS-mutant disease (ORR delta, pp) model=0              target=< 3                    PASS
+D11    FOLFOXIRI + bevacizumab ORR (%)                         model=69.17          target=55 - 78                PASS
+D12    FOLFOXIRI + bevacizumab median PFS (months)             model=10.99          target=10.5 - 14.0            PASS
+D13    pembrolizumab in MSI-H, ORR (%)                         model=37.5           target=33 - 55                PASS
+D14    pembrolizumab in MSI-H, median PFS (months)             model=20.25          target=12 - 24                PASS
+D15    pembrolizumab in MSI-H: primary progression as best response (%) model=0.6667         target=20 - 45                FAIL
+D16    pembrolizumab is null in MSS disease (ORR %)            model=0              target=< 3                    PASS
+D17    untreated median time to RECIST progression (months)    model=3.735          target=1.5 - 4.5              PASS
+D18    regorafenib ORR in a refractory population (%)          model=0              target=< 6                    PASS
+D19    regorafenib median PFS in a refractory population (months) model=2.013          target=1.2 - 3.5              PASS
+D20    regorafenib PFS gain over best supportive care (months) model=0.1413         target=0.1 - 1.5              PASS
+
+--- E. Haematological toxicity ---
+E1     FOLFOX grade 3/4 neutropenia (%)                        model=31.5           target=28 - 55                PASS
+E2     FOLFIRI grade 3/4 neutropenia (%)                       model=16.83          target=15 - 40                PASS
+E3     FOLFOXIRI grade 3/4 neutropenia is the highest of the arms model=62             target=> FOLFOX and > FOLFIRI PASS
+E4     pembrolizumab causes no neutropenia                     model=0              target=0                      PASS
+E5     neutrophil nadir occurs 7-14 d after a FOLFOX cycle     model=11.33          target=7 - 14                 PASS
+E6     neutrophils recover between 2-weekly cycles             model=1.878          target=> 1.5                  PASS
+
+--- F. Mechanistic consistency ---
+F1     RAS-mutant cetuximab arm is identical to FOLFIRI alone (rel.) model=1.51e-09       target=< 1e-6                 PASS
+F2     RAS wild type benefits from cetuximab                   model=TRUE           target=TRUE                   PASS
+F3     pembrolizumab in MSS barely moves the tumour (rel. SLD change) model=0.06826        target=< 0.12                 PASS
+F4     bevacizumab lowers tumour perfusion toward its floor    model=0.8865         target=0.55 - 0.90            PASS
+F5     bevacizumab deepens response only slightly (typical subject, pp) model=2.991          target=< 15                   PASS
+F6     resistant fraction rises during chemotherapy            model=TRUE           target=TRUE                   PASS
+F7     CEA nadir follows the tumour nadir within 30 d          model=8              target=< 30                   PASS
+F8     ctDNA spikes within 4 d of the first cycle (fold over baseline) model=23.08          target=> 1.5                  PASS
+F8b    ctDNA nadir is deeper than the CEA nadir (fraction of baseline) model=ctDNA 0.637 vs CEA 0.678 target=ctDNA < CEA            PASS
+F9     partial DPYD deficiency roughly doubles 5-FU exposure   model=2.149          target=1.6 - 2.4              PASS
+F10    UGT1A1*28/*28 worsens neutropenia on FOLFIRI            model=TRUE           target=TRUE                   PASS
+
+--- G. Numerical robustness ---
+G1     SLD is insensitive to the output grid (max rel. diff)   model=1.731e-09      target=< 1e-6                 PASS
+G2     SLD is insensitive to solver tolerance (max rel. diff)  model=1.423e-09      target=< 1e-4                 PASS
+G3     5-year untreated run stays finite and bounded by carrying capacity model=1.448e+12      target=< 2.1e12               PASS
+
+===========================================================
+PASS 63  PARTIAL 0  FAIL 3  of 66 checks
+
+Not passing:
+  id                                                            check  model
+  D2                                       FOLFOX median PFS (months)  9.318
+  D5                         FOLFOX + bevacizumab median PFS (months)  10.82
+ D15 pembrolizumab in MSI-H: primary progression as best response (%) 0.6667
+     target result
+  6.8 - 9.2   FAIL
+ 8.5 - 10.8   FAIL
+    20 - 45   FAIL
+
+=== CRC QSP v2.0 — deterministic scenario summary ===
+              scenario best_pct_SLD SLD_12mo CEA_nadir resist_frac_end
+1       10_REGORAFENIB          0.0     46.5     10.00           0.118
+2          1_Untreated          0.0     70.9     10.00           0.118
+3             2_FOLFOX        -28.9     37.7      4.95           0.179
+4            3_FOLFIRI        -22.3     41.7      5.91           0.163
+5         4_FOLFOX_BEV        -31.8     35.1      4.59           0.179
+6  5_FOLFIRI_CTX_RASWT        -32.6     33.7      4.54           0.216
+7  6_FOLFIRI_CTX_RASMT        -22.3     41.7      5.91           0.163
+8      7_FOLFOXIRI_BEV        -46.8     27.5      3.24           0.228
+9        8_PEMBRO_MSIH        -23.5     27.4      5.59           0.118
+10        9_PEMBRO_MSS          0.0     66.1     10.00           0.118
+   ANC_nadir
+1       5.00
+2       5.00
+3       1.22
+4       1.31
+5       1.22
+6       1.31
+7       1.31
+8       0.90
+9       5.00
+10      5.00
+
+Wrote crc_validation_results.csv, crc_vpop_endpoints.csv, crc_scenario_summary.csv
+EXIT=0
