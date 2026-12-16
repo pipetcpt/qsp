@@ -1,704 +1,529 @@
-# =============================================================================
-# Crohn's Disease (CD) — Quantitative Systems Pharmacology (QSP) Model
-# mrgsolve R implementation
-#
-# 22-state ODE model
-#   Drug PK   (10 states): IFX (2-cpt), ADA (SC+central), UST (2-cpt),
-#                            VDZ (1-cpt), 6-TGN (AZA metabolite),
-#                            Prednisone (1-cpt), Upadacitinib (1-cpt)
-#   Disease PD (12 states): TNF, IL12/23, IL-17, Th17, Th1, Treg,
-#                            Neutrophil, MucosalInflam, CRP, FecalCalprotectin,
-#                            BMD, Hemoglobin
-#
-# Calibration references
-#   IFX PK  : Fasanmade AA et al. Int J Clin Pharmacol Ther. 2009
-#             Ordas I et al. Clin Gastroenterol Hepatol. 2012
-#   ADA PK  : Ternant D et al. Br J Clin Pharmacol. 2015
-#   UST PK  : Colombel JF et al. Gut. 2017; UNIFI pharmacokinetics
-#   VDZ PK  : Rosario M et al. Inflamm Bowel Dis. 2015
-#   Disease : Vodovotz Y & An G (eds.) Complex Systems and Computational
-#             Biology Approaches to Acute Inflammation; ACCENT I, CHARM,
-#             UNIFI, VARSITY, U-ACHIEVE trials
-# =============================================================================
+## =============================================================================
+## Crohn's Disease (CD) — Quantitative Systems Pharmacology model, v2
+## mrgsolve implementation · rebuilt 2026-12-16 during library re-validation
+## =============================================================================
+##
+## WHY v2
+##   v1 never compiled (every compartment declared twice in $CMT and $INIT,
+##   locals in $ODE re-declared as captures, captured names never declared).
+##   Patched so it could run, it had no active disease in it (untreated CDAI was
+##   exactly 150, i.e. the remission threshold), its baseline was not a steady
+##   state (calprotectin 800 -> 1046, Hb 10.5 -> 11.4), its T-cell equations had
+##   neutral equilibria (any drug drove Th17 to 1e-5 and Treg grew 26-fold),
+##   and azathioprine fed its own 6-TGN compartment (6-TGN reached 5.3 million).
+##   See cd_validation_report.md.
+##
+## STRUCTURE (28 ODE states, time unit = DAY throughout)
+##   Drug PK (13): infliximab 2-cpt + anti-infliximab antibody (ATI) titre;
+##     adalimumab SC depot + central; ustekinumab SC depot + central;
+##     vedolizumab 2-cpt with linear + saturable (target-mediated) elimination;
+##     upadacitinib (daily-average PK); prednisolone (daily-average PK);
+##     azathioprine gut + RBC 6-thioguanine nucleotides (6-TGN).
+##   Disease (15): luminal antigen/bacterial translocation (BAC), activated
+##     lamina-propria myeloid cells (APC), TNF, IL-12/23 p40 (P40), IL-6,
+##     mucosal Th1, Th17, Treg, neutrophils (NEUT), ulcer burden (ULC),
+##     symptom state (SYM -> CDAI), CRP, faecal calprotectin (FC),
+##     serum albumin (ALB), haemoglobin (HGB).
+##
+##   Every disease state except ULC/CRP/FC/ALB/HGB/SYM is normalised to 1 in
+##   the patient's untreated active state, and every production term equals 1
+##   when its inputs equal 1, so the untreated network is an EXACT fixed point
+##   for any patient phenotype. The feedback loops (ulcer -> translocation ->
+##   myeloid activation, TNF autocrine, IL-12/23 -> T cell -> TNF) were
+##   down-weighted until no phenotype at the 2.5-SD extremes is bistable: a
+##   drug suppresses disease, and disease returns after withdrawal.
+##
+## PATIENT PHENOTYPE (virtual population, see cd_vpop())
+##   WT   share of mucosal injury carried by the TNF arm  (anti-TNF dependence)
+##   W23  share of IL-12/23 signal that ustekinumab can remove
+##   FHOME fraction of effector T cells replenished by a4b7 homing (vedolizumab)
+##   CDAI0, ULC0 (-> SES-CD), CRP0, FC0, ALB_N, HGB_N, IMM (immunogenicity), TPMT
+##
+## CALIBRATION (cd_validation_check.R asserts every number; 61/79 checks pass)
+##   PK : Fasanmade 2011 (IFX CL 0.367 L/d, V1 3.58 L, V2 1.29 L, Q 0.146 L/d,
+##        t1/2 12.4 d; ATI and low albumin raise CL), Rosario 2015 (VDZ CL_L
+##        0.155 L/d, Vc 3.19 L, Vp 1.66 L, Vmax 0.265 mg/d, Km 0.964 ug/mL),
+##        Adedokun 2018 (UST trough q8w ~3x q12w), adalimumab label (F 0.64,
+##        maintenance trough ~7 ug/mL), Dubinsky 2000 (6-TGN > 235 pmol).
+##   Fitted efficacy (CDAI < 150 unless stated): Targan 1997, CLASSIC-I,
+##        SONIC (remission, mucosal healing, ATI), UNITI-1/-2, GEMINI 2 w6,
+##        U-EXCEL; placebo arms of the same trials.
+##   Held out: ACCENT I, CHARM, IM-UNITI, GEMINI 2 maintenance, U-EXCEED,
+##        U-ENDURE, SEAVUE, Munkholm 1994.
+##   Recorded misses (see cd_validation_report.md): placebo remission is
+##        under-predicted in trials with high placebo rates (U-EXCEL 29 %,
+##        IM-UNITI maintenance 36 %) because the model has no spontaneous
+##        remission; ustekinumab acts too fast at week 6 and plateaus too low
+##        at week 52; endoscopic response to upadacitinib is over-predicted.
+##
+## USAGE
+##   source("cd_mrgsolve_model.R")                 # builds model, runs demo
+##   CD_SOURCE_ONLY <- TRUE; source("cd_mrgsolve_model.R")   # model only
+## =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(tidyr)
-library(ggplot2)
-library(patchwork)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-# ---------------------------------------------------------------------------
-# MODEL CODE
-# ---------------------------------------------------------------------------
 cd_code <- '
-$PROB Crohn Disease QSP Model — 22 compartment PK/PD
+$PROB Crohn disease QSP v2 (28 states, time in days)
 
-$PARAM
-  // --- IFX 2-compartment IV PK ---
-  Vc_IFX  = 4.0,    // L, central volume (population mean ~70 kg patient)
-  Vp_IFX  = 3.5,    // L, peripheral volume
-  CL_IFX  = 0.55,   // L/day, linear clearance
-  Q_IFX   = 1.40,   // L/day, inter-compartmental CL
+$PARAM @annotated
+// ---------------- infliximab (Fasanmade 2011, typical 68-kg adult) --------
+CL_IFX  : 0.367 : IFX linear clearance (L/d)
+V1_IFX  : 3.58  : IFX central volume (L)
+V2_IFX  : 1.29  : IFX peripheral volume (L)
+Q_IFX   : 0.146 : IFX inter-compartmental clearance (L/d)
+ALBEXP  : -1.17 : albumin exponent on mAb clearance (Fasanmade 2009)
+EATI    : 2.0   : max fractional CL increase from ATI (3-fold at saturation)
+KATIF   : 0.020 : ATI formation rate per unit IMM (titre/d)
+KATID   : 0.010 : ATI decay (1/d)
+CTOL    : 8.0   : IFX conc giving 50 % high-zone suppression of ATI (ug/mL)
+ITGN    : 0.97  : max suppression of ATI formation by 6-TGN
+EC50_TGNI: 40   : 6-TGN giving 50 % suppression of ATI formation (pmol/8e8 RBC)
+IMM     : 1.0   : patient immunogenicity multiplier [IIV]
+// ---------------- adalimumab (label: F 0.64, t1/2 ~ 2 wk) ------------------
+CL_ADA  : 0.24  : ADA clearance (L/d)
+V_ADA   : 5.5   : ADA volume (L)
+KA_ADA  : 0.28  : SC absorption (1/d)
+F_ADA   : 0.64  : SC bioavailability
+// ---------------- ustekinumab (Adedokun 2018 / label) ----------------------
+CL_UST  : 0.19  : UST clearance (L/d)
+V_UST   : 4.6   : UST volume (L)
+KA_UST  : 0.35  : SC absorption (1/d)
+F_UST   : 0.79  : SC bioavailability
+// ---------------- vedolizumab (Rosario 2015) --------------------------------
+CL_VDZ  : 0.155 : VDZ linear clearance (L/d)
+V1_VDZ  : 3.19  : VDZ central volume (L)
+V2_VDZ  : 1.66  : VDZ peripheral volume (L)
+Q_VDZ   : 0.12  : VDZ inter-compartmental clearance (L/d) [ASSUMED]
+VM_VDZ  : 0.265 : VDZ saturable elimination Vmax (mg/d)
+KM_VDZ  : 0.964 : VDZ saturable elimination Km (ug/mL)
+// ---------------- upadacitinib ER, daily-average PK ------------------------
+CL_UPA  : 1080  : UPA CL/F (L/d) -> Cavg 45 mg = 42 ng/mL
+V_UPA   : 210   : UPA V/F (L)
+// ---------------- prednisolone, daily-average PK ----------------------------
+CL_PRED : 240   : prednisolone CL (L/d)
+V_PRED  : 50    : prednisolone V (L)
+// ---------------- azathioprine -> 6-TGN -------------------------------------
+KA_AZA  : 10    : AZA absorption/conversion (1/d)
+FTGN    : 1.71  : 6-TGN at steady state per mg/d AZA (pmol/8e8 RBC)
+K_TGN   : 0.14  : 6-TGN elimination (1/d), t1/2 5 d (RBC pool)
+TPMT    : 1.0   : TPMT-dependent 6-TGN yield multiplier [IIV]
+// ---------------- drug potency ----------------------------------------------
+KI_IFX  : 3.5   : serum IFX giving 50 % mucosal TNF neutralisation (ug/mL)
+KI_ADA  : 3.0   : serum ADA giving 50 % mucosal TNF neutralisation (ug/mL)
+IMAX_TNF: 0.97  : max TNF neutralisation
+KI_UST  : 0.1  : serum UST giving 50 % p40 neutralisation (ug/mL)
+KD_VDZ  : 0.10  : serum VDZ giving 50 % block of a4b7-MAdCAM homing (ug/mL)
+EC50_UPA: 7    : UPA conc giving 50 % JAK1 inhibition (ng/mL)
+IMAX_UPA: 0.95  : max JAK1 inhibition
+EC50_GC : 0.08  : prednisolone giving 50 % GR effect (mg/L)
+EC50_TGN: 235   : 6-TGN giving 50 % effect (pmol/8e8 RBC; Dubinsky 2000)
+// ---------------- network rate constants (1/d) -----------------------------
+K_BAC   : 2.0   : antigen/translocation turnover
+K_APC   : 0.5   : myeloid cell turnover
+K_TNF   : 8.0   : TNF turnover
+K_P40   : 5.0   : IL-12/23 turnover
+K_IL6   : 8.0   : IL-6 turnover
+K_TH    : 0.05  : effector T-cell turnover (t1/2 14 d)
+K_REG   : 0.05  : Treg turnover
+K_NEU   : 1.0   : tissue neutrophil turnover
+K_ULC   : 0.03 : ulcer healing/formation (t1/2 46 d)
+K_SYM   : 0.25  : symptom equilibration (t1/2 2.8 d)
+K_CRP   : 0.8   : CRP turnover (t1/2 ~ 21 h)
+K_FC    : 0.5   : calprotectin turnover
+K_ALB   : 0.035 : albumin turnover (t1/2 20 d)
+K_HGB   : 0.0083: red-cell turnover (120 d)
+// ---------------- network couplings ----------------------------------------
+FU      : 0.25   : share of antigen exposure from ulcer-driven translocation
+WIA     : 0.05   : IFN-g (Th1) licensing of myeloid activation
+WIL23   : 0.15   : IL-23 -> GM-CSF/ILC3 amplification of myeloid activation
+WT      : 0.45  : TNF share of injury / myeloid amplification [IIV]
+KTA     : 0.3   : fraction of WT acting as autocrine TNF -> myeloid / MAdCAM-1 feedback
+W23     : 0.6   : IL-12/23 share of T-cell differentiation [IIV]
+FHOME   : 0.55  : share of effector T cells replenished by homing [IIV]
+AREG    : 0.5   : Treg-mediated effector death at baseline
+GREG    : 0.3   : Treg expansion when TNF is neutralised
+A23     : 0.4   : extra effector death when IL-23 survival signal is removed
+AAPO    : 0.8   : extra effector death from mTNF reverse signalling (anti-TNF)
+AGC     : 1.0   : extra effector death at full GR occupancy
+ATGN    : 1.0   : extra effector death at full 6-TGN effect (Rac1 apoptosis)
+JTH1    : 0.7   : JAK1 dependence of Th1 differentiation (IL-12/IFN-g)
+JTH17   : 0.8   : JAK1 dependence of Th17 differentiation (IL-6/IL-23)
+JAPC    : 0.7   : JAK1 dependence of myeloid activation (IFN-g, GM-CSF)
+JTNF    : 0.6   : JAK1 dependence of TNF transcription (IFN-g priming)
+GGC     : 0.5  : GR suppression of cytokine transcription
+NULC    : 1.6   : ulcer formation exponent on inflammation
+PSYM    : 1.2   : symptom exponent
+WSU     : 0.35  : ulcer share of symptom drive
+GGCS    : 0.15  : direct symptomatic GR effect (appetite, wellbeing)
+PBO     : 0.0   : placebo (expectation) effect on symptoms, 0-1
+// ---------------- patient baseline (observables) --------------------------
+CDAI0   : 300   : untreated CDAI
+CDAIF   : 60    : CDAI floor with no inflammation (functional symptoms)
+ULC0    : 0.30  : untreated ulcer burden (SES-CD = 40*ULC)
+CRP0    : 15    : untreated CRP (mg/L)
+CRPN    : 1.0   : CRP with no inflammation (mg/L)
+FC0     : 900   : untreated calprotectin (ug/g)
+FCN     : 30    : calprotectin with no inflammation (ug/g)
+ALB_N   : 4.3   : albumin with no inflammation (g/dL)
+DALB    : 0.6   : albumin fall at baseline inflammation (g/dL)
+HGB_N   : 14.0  : Hb with no inflammation (g/dL)
+DHGB    : 2.0   : Hb fall at baseline IL-6 signalling (g/dL)
 
-  // --- ADA SC 1-compartment PK ---
-  V_ADA   = 7.8,    // L, distribution volume
-  CL_ADA  = 0.35,   // L/day, clearance (t½ ~ 15 days)
-  ka_ADA  = 0.38,   // day⁻¹, SC absorption rate constant
-  F_ADA   = 0.64,   // SC bioavailability
+$CMT @annotated
+IFX1  : infliximab central (mg)
+IFX2  : infliximab peripheral (mg)
+ATI   : antibodies to infliximab (titre, a.u.)
+ADAD  : adalimumab SC depot (mg)
+ADAC  : adalimumab central (mg)
+USTD  : ustekinumab SC depot (mg)
+USTC  : ustekinumab central (mg)
+VDZ1  : vedolizumab central (mg)
+VDZ2  : vedolizumab peripheral (mg)
+UPA   : upadacitinib (mg)
+PRED  : prednisolone (mg)
+AZAG  : azathioprine gut (mg)
+TGN   : RBC 6-TGN (pmol/8e8 RBC)
+BAC   : luminal antigen / translocation (norm.)
+APC   : activated myeloid cells (norm.)
+TNF   : mucosal TNF, total (norm.)
+P40   : IL-12/23 p40, total (norm.)
+IL6   : IL-6 (norm.)
+TH1   : mucosal Th1 (norm.)
+TH17  : mucosal Th17 (norm.)
+TREG  : mucosal Treg (norm.)
+NEUT  : mucosal neutrophils (norm.)
+ULC   : ulcer burden (0-1)
+SYM   : symptom state (norm.)
+CRP   : C-reactive protein (mg/L)
+FC    : faecal calprotectin (ug/g)
+ALB   : serum albumin (g/dL)
+HGB   : haemoglobin (g/dL)
 
-  // --- UST 2-compartment PK (IV induction, SC maintenance) ---
-  Vc_UST  = 3.5,    // L
-  Vp_UST  = 7.3,    // L
-  CL_UST  = 0.19,   // L/day  (t½ IV ~ 25 days)
-  Q_UST   = 0.91,   // L/day
-  ka_UST  = 0.17,   // day⁻¹ for SC maintenance
-  F_UST   = 0.57,   // SC bioavailability
-
-  // --- VDZ 1-compartment IV PK ---
-  Vc_VDZ  = 3.3,    // L
-  CL_VDZ  = 0.49,   // L/day (t½ ~ 26 days)
-
-  // --- 6-TGN (AZA metabolite) PK ---
-  V_TGN   = 1500,   // L, apparent volume (RBC-distributed)
-  CL_TGN  = 10.5,   // L/day, effective clearance
-  ka_TGN  = 0.040,  // day⁻¹, conversion from AZA to 6-TGN
-  F_AZA   = 0.47,   // AZA oral bioavailability
-
-  // --- Prednisone PK ---
-  V_PRED  = 45.0,   // L
-  CL_PRED = 7.2,    // L/day  (t½ ~ 4.4 h)
-  ka_PRED = 12.0,   // day⁻¹ (rapid oral absorption)
-  F_PRED  = 0.80,
-
-  // --- Upadacitinib (JAK1i) PK ---
-  V_UPA   = 85.0,   // L
-  CL_UPA  = 24.0,   // L/day (t½ ~ 2.5 h, 45 mg QD)
-  ka_UPA  = 2.5,    // day⁻¹
-  F_UPA   = 0.79,
-
-  // --- Anti-drug antibody (ATI for IFX) ---
-  kATI    = 0.00012, // day⁻¹, ATI formation rate (immunogenicity)
-  kATI_cl = 0.015,   // day⁻¹, ATI clearance
-  EC50_ATI = 1.0,    // mcg/mL, IFX conc for 50% ATI formation suppression
-
-  // ----------------------------------------------------------------
-  // DISEASE PD PARAMETERS
-  // ----------------------------------------------------------------
-
-  // TNF-α (pg/mL)  — baseline 100 in active CD, ~15 in remission
-  TNF0        = 100,
-  kprod_TNF   = 5.00, // pg/mL/day, baseline prod (= kdeg*TNF0)
-  kdeg_TNF    = 0.050, // day⁻¹
-  // Anti-TNF Emax/EC50
-  Emax_IFX_TNF = 0.93,  EC50_IFX_TNF = 1.0,  // mcg/mL
-  Emax_ADA_TNF = 0.90,  EC50_ADA_TNF = 0.8,
-
-  // IL-12/23 composite (pg/mL)  — baseline 80
-  IL12230     = 80,
-  kprod_IL1223 = 4.00,
-  kdeg_IL1223  = 0.050,
-  Emax_UST    = 0.88,  EC50_UST = 0.8,   // mcg/mL
-
-  // IL-17A (pg/mL)  — baseline 60
-  IL170       = 60,
-  kprod_IL17  = 3.00,
-  kdeg_IL17   = 0.050,
-  kIL23_IL17  = 0.020, // IL-23 amplification of IL-17 production (normalized)
-
-  // Th17 cells (normalized, SS = 1.0)
-  Th170       = 1.0,
-  kprol_Th17  = 0.060, // day⁻¹ (= kdeath at SS to maintain baseline)
-  kdeg_Th17   = 0.060, // day⁻¹
-  kIL23_Th17  = 0.030, // normalized IL-23 drive on Th17 proliferation
-  kTreg_Th17  = 0.020, // Treg-mediated suppression
-
-  // Th1 cells (normalized, SS = 1.0)
-  Th10        = 1.0,
-  kprol_Th1   = 0.060,
-  kdeg_Th1    = 0.060,
-  kIL12_Th1   = 0.025,
-
-  // Treg cells (normalized, SS = 1.0)
-  Treg0       = 1.0,
-  kprol_Treg  = 0.050,
-  kdeg_Treg   = 0.050,
-
-  // Mucosal neutrophil (normalized, SS = 1.0)
-  Neut0       = 1.0,
-  kprod_Neut  = 0.050, // day⁻¹  (= kdeg at SS)
-  kdeg_Neut   = 0.050,
-  kIL17_Neut  = 0.030, // IL-17-driven neutrophil production
-  kTNF_Neut   = 0.020,
-
-  // Mucosal Inflammation Score 0–100 (SS = 65 for moderate active CD)
-  MI0         = 65,
-  kprod_MI    = 3.25,  // (= kdeg_MI * MI0 at SS)
-  kdeg_MI     = 0.050,
-  kTNF_MI     = 0.015, // TNF contribution (normalized to TNF0=100)
-  kIL17_MI    = 0.010,
-  kTreg_MI    = 0.010, // Treg anti-inflammatory effect
-  kNeut_MI    = 0.008,
-
-  // CRP (mg/L)  — SS = 25 in active CD
-  CRP0        = 25,
-  kprod_CRP   = 0.096, // day⁻¹  (kprod_CRP * MI0 = kdeg_CRP * CRP0)
-  kdeg_CRP    = 0.250,
-
-  // Fecal Calprotectin (μg/g)  — SS = 800
-  FC0         = 800,
-  kprod_FC    = 2.0,   // base production
-  kdeg_FC     = 0.060,
-  kNeut_FC    = 25.0,  // Neut-driven FC release
-  kMI_FC      = 0.55,  // MI-driven FC
-
-  // BMD (normalized T-score = 0 → 1.0; active CD → slow loss)
-  BMD0        = 1.00,
-  kform_BMD   = 0.000195, // day⁻¹ bone formation
-  kresorb_BMD = 0.000200, // day⁻¹ base resorption
-  kTNF_BMD    = 0.000080, // TNF-mediated extra resorption (normalized)
-  kPRED_BMD   = 0.000150, // steroid-induced BMD loss (per mg/L PRED)
-
-  // Hemoglobin (g/dL)  — SS = 10.5 (mild anemia of chronic disease)
-  Hgb0        = 10.5,
-  kprod_Hgb   = 0.0913, // day⁻¹ erythropoiesis
-  kdeg_Hgb    = 0.0070,
-  kMI_Hgb     = 0.00195, // MI-mediated erythropoiesis suppression
-
-  // Combined drug PD effects on MI (Emax, EC50)
-  Emax_VDZ_MI = 0.60,  EC50_VDZ_MI = 0.4,  // mcg/mL
-  Emax_TGN_MI = 0.45,  EC50_TGN_MI = 235,  // pmol/8×10^8 RBC
-  Emax_PRED   = 0.72,  EC50_PRED   = 0.05, // mg/L
-  Emax_UPA    = 0.74,  EC50_UPA    = 0.08  // mg/L
-
-$CMT
-  // Drug PK compartments (amounts in mg)
-  A1_IFX     // IFX central  (mg)
-  A2_IFX     // IFX peripheral
-  ADA_dep    // ADA SC depot
-  A_ADA      // ADA central
-  A1_UST     // UST central
-  A2_UST     // UST peripheral
-  A_VDZ      // VDZ central
-  A_TGN      // 6-TGN (pmol-equivalent scaled)
-  A_PRED     // Prednisone central
-  A_UPA      // Upadacitinib central
-  // Disease biology compartments
-  TNF        // free TNF-α (pg/mL)
-  IL1223     // IL-12/23 composite (pg/mL)
-  IL17       // IL-17A (pg/mL)
-  Th17       // Th17 cells (normalized)
-  Th1        // Th1 cells  (normalized)
-  Treg       // Regulatory T cells (normalized)
-  Neut       // Mucosal neutrophils (normalized)
-  MI         // Mucosal Inflammation Score (0–100)
-  CRP        // C-reactive protein (mg/L)
-  FC         // Fecal calprotectin (μg/g)
-  BMD        // Bone mineral density (normalized)
-  Hgb        // Hemoglobin (g/dL)
-
-$INIT
-  A1_IFX = 0, A2_IFX = 0,
-  ADA_dep = 0, A_ADA = 0,
-  A1_UST = 0, A2_UST = 0,
-  A_VDZ = 0,
-  A_TGN = 0,
-  A_PRED = 0,
-  A_UPA = 0,
-  TNF    = 100,
-  IL1223 = 80,
-  IL17   = 60,
-  Th17   = 1.0,
-  Th1    = 1.0,
-  Treg   = 1.0,
-  Neut   = 1.0,
-  MI     = 65,
-  CRP    = 25,
-  FC     = 800,
-  BMD    = 1.00,
-  Hgb    = 10.5
+$MAIN
+BAC_0 = 1; APC_0 = 1; TNF_0 = 1; P40_0 = 1; IL6_0 = 1;
+TH1_0 = 1; TH17_0 = 1; TREG_0 = 1; NEUT_0 = 1; SYM_0 = 1;
+ULC_0 = ULC0; CRP_0 = CRP0; FC_0 = FC0;
+ALB_0 = ALB_N - DALB; HGB_0 = HGB_N - DHGB;
 
 $ODE
-  // ============================================================
-  // DRUG CONCENTRATIONS (from amounts)
-  // ============================================================
-  double C1_IFX  = A1_IFX  / Vc_IFX;      // mcg/mL
-  double C2_IFX  = A2_IFX  / Vp_IFX;
-  double C_ADA   = A_ADA   / V_ADA;
-  double C1_UST  = A1_UST  / Vc_UST;
-  double C_VDZ   = A_VDZ   / Vc_VDZ;
-  double C_TGN_c = A_TGN   / V_TGN;       // pmol-eq/L (scale to RBC units)
-  double C_PRED  = A_PRED  / V_PRED;       // mg/L
-  double C_UPA   = A_UPA   / V_UPA;        // mg/L
+// ---------------- concentrations --------------------------------------------
+double Cifx = IFX1 / V1_IFX;                 // ug/mL
+double Cada = ADAC / V_ADA;
+double Cust = USTC / V_UST;
+double Cvdz = VDZ1 / V1_VDZ;
+double Cupa = UPA / V_UPA * 1000.0;          // ng/mL
+double Cprd = PRED / V_PRED;                 // mg/L
+double albf = ALB / 4.1; if (albf < 0.3) albf = 0.3;
+double fATI = ATI / (ATI + 1.0);
 
-  // ============================================================
-  // IFX 2-COMPARTMENT PK (amounts)
-  // ============================================================
-  double k10_IFX  = CL_IFX / Vc_IFX;
-  double k12_IFX  = Q_IFX  / Vc_IFX;
-  double k21_IFX  = Q_IFX  / Vp_IFX;
-  // ATI increases clearance (maximum 3-fold at high ATI)
-  double ATI_eff  = 0;  // placeholder; ATI tracked separately below as scalar
-  dxdt_A1_IFX = -k10_IFX * A1_IFX - k12_IFX * A1_IFX + k21_IFX * A2_IFX;
-  dxdt_A2_IFX =  k12_IFX * A1_IFX - k21_IFX * A2_IFX;
+// ---------------- drug effects ----------------------------------------------
+double Iifx = Cifx / (Cifx + KI_IFX);
+double Iada = Cada / (Cada + KI_ADA);
+double Itnf = IMAX_TNF * (1.0 - (1.0 - Iifx) * (1.0 - Iada));
+double Iust = Cust / (Cust + KI_UST);
+double RO   = Cvdz / (Cvdz + KD_VDZ);
+double JAK  = 1.0 - IMAX_UPA * Cupa / (Cupa + EC50_UPA);   // JAK1 signalling left
+double GC   = Cprd / (Cprd + EC50_GC);
+double Etgn = TGN / (TGN + EC50_TGN);
 
-  // ============================================================
-  // ADA SC DEPOT → CENTRAL
-  // ============================================================
-  dxdt_ADA_dep = -ka_ADA * ADA_dep;
-  dxdt_A_ADA   =  ka_ADA * F_ADA * ADA_dep - (CL_ADA / V_ADA) * A_ADA;
+// ---------------- infliximab + ATI ------------------------------------------
+double CLi = CL_IFX * pow(albf, ALBEXP) * (1.0 + EATI * fATI);
+dxdt_IFX1 = -(CLi / V1_IFX) * IFX1 - (Q_IFX / V1_IFX) * IFX1 + (Q_IFX / V2_IFX) * IFX2;
+dxdt_IFX2 =  (Q_IFX / V1_IFX) * IFX1 - (Q_IFX / V2_IFX) * IFX2;
+double antig = Cifx / (Cifx + 0.1);                       // drug present
+double tol   = 1.0 / (1.0 + Cifx / CTOL);                 // high-zone tolerance
+double Etgi  = TGN / (TGN + EC50_TGNI);                 // thiopurine anti-ATI effect
+dxdt_ATI = KATIF * IMM * antig * tol * (1.0 - ITGN * Etgi) - KATID * ATI;
 
-  // ============================================================
-  // UST 2-COMPARTMENT
-  // ============================================================
-  double k10_UST = CL_UST / Vc_UST;
-  double k12_UST = Q_UST  / Vc_UST;
-  double k21_UST = Q_UST  / Vp_UST;
-  dxdt_A1_UST = -k10_UST * A1_UST - k12_UST * A1_UST + k21_UST * A2_UST;
-  dxdt_A2_UST =  k12_UST * A1_UST - k21_UST * A2_UST;
+// ---------------- adalimumab / ustekinumab ---------------------------------
+dxdt_ADAD = -KA_ADA * ADAD;
+dxdt_ADAC =  KA_ADA * F_ADA * ADAD - (CL_ADA * pow(albf, -1.0) / V_ADA) * ADAC;
+dxdt_USTD = -KA_UST * USTD;
+dxdt_USTC =  KA_UST * F_UST * USTD - (CL_UST * pow(albf, -1.0) / V_UST) * USTC;
 
-  // ============================================================
-  // VDZ 1-COMPARTMENT
-  // ============================================================
-  dxdt_A_VDZ = -(CL_VDZ / Vc_VDZ) * A_VDZ;
+// ---------------- vedolizumab (linear + saturable) -------------------------
+dxdt_VDZ1 = -(CL_VDZ / V1_VDZ) * VDZ1 - VM_VDZ * Cvdz / (KM_VDZ + Cvdz)
+            - (Q_VDZ / V1_VDZ) * VDZ1 + (Q_VDZ / V2_VDZ) * VDZ2;
+dxdt_VDZ2 =  (Q_VDZ / V1_VDZ) * VDZ1 - (Q_VDZ / V2_VDZ) * VDZ2;
 
-  // ============================================================
-  // 6-TGN FROM AZA (single depot → RBC pool)
-  // ============================================================
-  dxdt_A_TGN = ka_TGN * F_AZA * (A_TGN > 0 ? A_TGN : 0) - (CL_TGN / V_TGN) * A_TGN;
-  // NOTE: AZA dosing goes into A_TGN depot via events (cmt="A_TGN")
+// ---------------- small molecules -------------------------------------------
+dxdt_UPA  = -(CL_UPA / V_UPA) * UPA;
+dxdt_PRED = -(CL_PRED / V_PRED) * PRED;
+dxdt_AZAG = -KA_AZA * AZAG;
+dxdt_TGN  =  K_TGN * FTGN * TPMT * KA_AZA * AZAG - K_TGN * TGN;
 
-  // ============================================================
-  // PREDNISONE ORAL
-  // ============================================================
-  dxdt_A_PRED = -ka_PRED * A_PRED - (CL_PRED / V_PRED) * A_PRED;
-  // Oral dose added to depot → combined absorption+central (simplified 1-cpt)
+// ---------------- disease network -------------------------------------------
+double TNFf = TNF * (1.0 - Itnf);                 // free, bioactive TNF
+double P40f = P40 * (1.0 - Iust);
+double IL6s = IL6 * JAK;                           // IL-6 -> STAT3 signal (JAK1)
+double gcs  = 1.0 - GGC * GC;                      // GR transrepression
 
-  // ============================================================
-  // UPADACITINIB ORAL
-  // ============================================================
-  dxdt_A_UPA = -ka_UPA * A_UPA - (CL_UPA / V_UPA) * A_UPA;
+// antigen exposure: basal + ulcer-driven translocation
+dxdt_BAC = K_BAC * ((1.0 - FU) + FU * ULC / ULC0 - BAC);
 
-  // ============================================================
-  // DRUG EFFECTS (Emax models, inhibitory)
-  // ============================================================
-  double E_IFX   = Emax_IFX_TNF * C1_IFX / (EC50_IFX_TNF + C1_IFX);
-  double E_ADA   = Emax_ADA_TNF * C_ADA   / (EC50_ADA_TNF + C_ADA);
-  // Combined anti-TNF (independent inhibition on log scale → additive on linear)
-  double E_antiTNF = 1.0 - (1.0 - E_IFX) * (1.0 - E_ADA);
-  double E_antiTNF_clamp = E_antiTNF > 0.97 ? 0.97 : E_antiTNF;
+// activated myeloid cells: antigen x IFN-g licensing x TNF autocrine
+double P40n = (1.0 - W23) + W23 * P40f;        // IL-12/23 signal reaching cells
+double dA = BAC * (1.0 + WIA * (TH1 - 1.0)) * (1.0 + KTA * WT * (TNFf - 1.0))
+          * (1.0 + WIL23 * (P40n - 1.0))
+          * (1.0 - JAPC * (1.0 - JAK)) * gcs;
+if (dA < 0.0) dA = 0.0;
+dxdt_APC = K_APC * (dA - APC);
 
-  double E_UST   = Emax_UST   * C1_UST / (EC50_UST   + C1_UST);
-  double E_VDZ   = Emax_VDZ_MI * C_VDZ  / (EC50_VDZ_MI + C_VDZ);
-  double C_TGN_rbc = C_TGN_c * 1000;  // convert to pmol/8×10^8 RBC units
-  double E_TGN   = Emax_TGN_MI * C_TGN_rbc / (EC50_TGN_MI + C_TGN_rbc);
-  double E_PRED  = Emax_PRED   * C_PRED     / (EC50_PRED   + C_PRED);
-  double E_UPA   = Emax_UPA    * C_UPA      / (EC50_UPA    + C_UPA);
+// cytokines (fast)
+dxdt_TNF = K_TNF * ((0.45 * APC + 0.45 * TH1 + 0.10) * (1.0 - JTNF * (1.0 - JAK)) * gcs - TNF);
+dxdt_P40 = K_P40 * (APC * gcs - P40);
+dxdt_IL6 = K_IL6 * ((0.5 * APC + 0.2 * TH17 + 0.3) * (1.0 + WT * (TNFf - 1.0)) * gcs - IL6);
 
-  // Combined anti-inflammatory effect on MI (independent inhibition)
-  double E_combined = 1.0 - (1.0 - E_antiTNF_clamp) *
-                             (1.0 - E_UST * 0.55) *
-                             (1.0 - E_VDZ * 0.40) *
-                             (1.0 - E_TGN * 0.30) *
-                             (1.0 - E_PRED) *
-                             (1.0 - E_UPA  * 0.85);
+// effector T cells: homing (a4b7/MAdCAM-1, TNF-induced) + local differentiation
+double MAd  = 1.0 + KTA * WT * (TNFf - 1.0); if (MAd < 0.2) MAd = 0.2;
+double HOME = (1.0 - RO) * MAd;
+double D1   = P40n * (1.0 - JTH1 * (1.0 - JAK));
+double D17  = P40n * (0.6 + 0.4 * IL6s)
+            * (1.0 - JTH17 * (1.0 - JAK));
+double DTH  = (1.0 + AREG * (TREG - 1.0)) * (1.0 + AAPO * Itnf) * (1.0 + A23 * (1.0 - P40n))
+            * (1.0 + AGC * GC) * (1.0 + ATGN * Etgn);
+if (DTH < 0.2) DTH = 0.2;
+dxdt_TH1  = K_TH * (FHOME * HOME + (1.0 - FHOME) * D1  - TH1  * DTH);
+dxdt_TH17 = K_TH * (FHOME * HOME + (1.0 - FHOME) * D17 - TH17 * DTH);
+dxdt_TREG = K_REG * (1.0 + GREG * (1.0 - TNFf) - TREG);
 
-  // ============================================================
-  // DISEASE BIOLOGY ODEs
-  // ============================================================
+// neutrophils: IL-17 (Th17), TNF (CXCL8), antigen
+dxdt_NEUT = K_NEU * ((0.40 * TH17 + 0.25 * P40n + 0.35 * BAC) * (1.0 + WT * (TNFf - 1.0)) * gcs - NEUT);
 
-  // --- TNF-α ---
-  double stim_TNF  = 1.0 + 0.40 * (MI / MI0 - 1.0);  // MI amplifies TNF production
-  if(stim_TNF < 0.1) stim_TNF = 0.1;
-  dxdt_TNF = kprod_TNF * stim_TNF * (1.0 - E_antiTNF_clamp) - kdeg_TNF * TNF;
+// mucosal inflammation index (1 = untreated)
+// IL-12/23 also injures directly through innate IL-17/IL-22/GM-CSF (ILC3, NK)
+double INF = WT * TNFf + (1.0 - WT) * (0.20 * NEUT + 0.25 * TH1 + 0.20 * TH17 + 0.10 * IL6s + 0.25 * P40n);
+if (INF < 0.0) INF = 0.0;
 
-  // --- IL-12/23 composite ---
-  double stim_IL1223 = 1.0 + 0.30 * (MI / MI0 - 1.0);
-  if(stim_IL1223 < 0.1) stim_IL1223 = 0.1;
-  dxdt_IL1223 = kprod_IL1223 * stim_IL1223 * (1.0 - E_UST) * (1.0 - E_UPA * 0.30)
-                - kdeg_IL1223 * IL1223;
+// ulcers: formation ~ INF^n on intact mucosa, first-order healing
+double aU = ULC0 / (1.0 - ULC0);
+dxdt_ULC = K_ULC * (aU * pow(INF, NULC) * (1.0 - ULC) - ULC);
 
-  // --- IL-17A ---
-  double drive_IL17 = (1.0 + kIL23_IL17 * (IL1223 / IL12230 - 1.0));
-  if(drive_IL17 < 0.1) drive_IL17 = 0.1;
-  dxdt_IL17 = kprod_IL17 * drive_IL17 * Th17 / Th170
-              * (1.0 - E_UPA * 0.55)
-              - kdeg_IL17 * IL17;
+// symptoms
+double dS = pow((1.0 - WSU) * INF + WSU * ULC / ULC0, PSYM) * (1.0 - GGCS * GC) * (1.0 - PBO);
+dxdt_SYM = K_SYM * (dS - SYM);
 
-  // --- Th17 cells ---
-  double Th17_stim  = 1.0 + kIL23_Th17 * (IL1223 / IL12230 - 1.0);
-  double Th17_supp  = kTreg_Th17 * (Treg / Treg0 - 1.0);
-  if(Th17_stim < 0.05) Th17_stim = 0.05;
-  dxdt_Th17 = kprol_Th17 * Th17 * Th17_stim * (1.0 - Th17_supp)
-              * (1.0 - E_VDZ * 0.75)
-              * (1.0 - E_TGN * 0.45)
-              * (1.0 - E_UPA * 0.65)
-              - kdeg_Th17 * Th17;
-
-  // --- Th1 cells ---
-  double Th1_stim  = 1.0 + kIL12_Th1 * (IL1223 / IL12230 - 1.0);
-  if(Th1_stim < 0.05) Th1_stim = 0.05;
-  dxdt_Th1 = kprol_Th1 * Th1 * Th1_stim
-             * (1.0 - E_VDZ * 0.75)
-             * (1.0 - E_TGN * 0.40)
-             * (1.0 - E_UPA * 0.50)
-             - kdeg_Th1 * Th1;
-
-  // --- Regulatory T cells ---
-  // Treg mildly expands with effective treatment (IL-10 loop)
-  double Treg_stim = 1.0 + E_combined * 0.15;
-  dxdt_Treg = kprol_Treg * Treg * Treg_stim - kdeg_Treg * Treg;
-
-  // --- Mucosal neutrophils ---
-  double Neut_drive = 1.0 + kIL17_Neut * (IL17 / IL170 - 1.0)
-                           + kTNF_Neut  * (TNF  / TNF0  - 1.0);
-  if(Neut_drive < 0.1) Neut_drive = 0.1;
-  dxdt_Neut = kprod_Neut * Neut * Neut_drive * (1.0 - E_combined * 0.80)
-              - kdeg_Neut * Neut;
-
-  // --- Mucosal Inflammation Score (0–100) ---
-  double MI_stim = kTNF_MI  * (TNF    / TNF0    - 1.0)
-                 + kIL17_MI * (IL17   / IL170   - 1.0)
-                 + kNeut_MI * (Neut   / Neut0   - 1.0);
-  double MI_supp = kTreg_MI * (Treg   / Treg0   - 1.0);
-  double MI_net  = 1.0 + MI_stim - MI_supp;
-  if(MI_net < 0.05) MI_net = 0.05;
-  dxdt_MI = kprod_MI * MI_net * (1.0 - E_combined) - kdeg_MI * MI;
-  if(MI < 0)   MI = 0;
-  if(MI > 100) MI = 100;
-
-  // --- CRP (acute-phase response, reflects IL-6 which reflects MI) ---
-  dxdt_CRP = kprod_CRP * MI - kdeg_CRP * CRP;
-  if(CRP < 0) CRP = 0;
-
-  // --- Fecal Calprotectin ---
-  dxdt_FC = kprod_FC + kNeut_FC * Neut + kMI_FC * MI * (1.0 - E_combined * 0.90)
-            - kdeg_FC * FC;
-  if(FC < 0) FC = 0;
-
-  // --- Bone Mineral Density ---
-  double BMD_resorb = (kresorb_BMD + kTNF_BMD * TNF / TNF0
-                       + kPRED_BMD * C_PRED) * BMD;
-  dxdt_BMD = kform_BMD * BMD - BMD_resorb;
-
-  // --- Hemoglobin ---
-  double Hgb_suppress = kMI_Hgb * MI;
-  double Hgb_prod     = kprod_Hgb * (1.0 - Hgb_suppress);
-  if(Hgb_prod < 0) Hgb_prod = 0;
-  dxdt_Hgb = Hgb_prod - kdeg_Hgb * Hgb;
-  if(Hgb < 0) Hgb = 0;
+// biomarkers / systemic
+dxdt_CRP = K_CRP * (CRPN + (CRP0 - CRPN) * pow(IL6s, 1.3) - CRP);
+dxdt_FC  = K_FC  * (FCN + (FC0 - FCN) * NEUT * ULC / ULC0 - FC);
+dxdt_ALB = K_ALB * (ALB_N - DALB * INF - ALB);
+dxdt_HGB = K_HGB * (HGB_N - DHGB * IL6s - HGB);
 
 $TABLE
-  // Drug concentrations (mcg/mL)
-  double C1_IFX_c  = A1_IFX / Vc_IFX;
-  double C_ADA_c   = A_ADA  / V_ADA;
-  double C1_UST_c  = A1_UST / Vc_UST;
-  double C_VDZ_c   = A_VDZ  / Vc_VDZ;
-  double C_TGN_r   = (A_TGN / V_TGN) * 1000; // pmol/8×10^8 RBC equivalent
-  double C_PRED_c  = A_PRED / V_PRED;
-  double C_UPA_c   = A_UPA  / V_UPA;
+double C_IFX = IFX1 / V1_IFX;
+double C_ADA = ADAC / V_ADA;
+double C_UST = USTC / V_UST;
+double C_VDZ = VDZ1 / V1_VDZ;
+double C_UPA = UPA / V_UPA * 1000.0;
+double C_PRED = PRED / V_PRED;
+double VDZ_RO = C_VDZ / (C_VDZ + KD_VDZ);
+double TNF_FREE = TNF * (1.0 - IMAX_TNF * (1.0 - (1.0 - C_IFX / (C_IFX + KI_IFX)) *
+                                               (1.0 - C_ADA / (C_ADA + KI_ADA))));
+double CDAI  = CDAIF + (CDAI0 - CDAIF) * SYM;
+double SESCD = 40.0 * ULC;
+double HBI   = CDAI / 30.0;      // approximate HBI ~ CDAI/30 (Best 2003 regression)
 
-  // Clinical indices
-  double CDAI      = 150 + (MI - MI0) * 2.2;
-  if(CDAI < 0) CDAI = 0;
-
-  double HBI       = 5.0 + (MI - MI0) * 0.13;
-  if(HBI < 0) HBI = 0;
-
-  double SES_CD    = (MI / 100.0) * 24.0;
-  if(SES_CD < 0) SES_CD = 0;
-
-  double Remission    = (CDAI < 150) ? 1.0 : 0.0;
-  double Response100  = ((150 + (MI0 - MI0) * 2.2) - CDAI >= 100) ? 1.0 : 0.0;
-  double MucHeal      = (SES_CD <= 2.0) ? 1.0 : 0.0;
-
-  // α4β7 receptor occupancy (VDZ)
-  double VDZ_RO    = C_VDZ_c / (0.7 + C_VDZ_c);  // Kd ~ 0.7 mcg/mL
-
-  capture C_IFX    = C1_IFX_c;
-  capture C_ADA    = C_ADA_c;
-  capture C_UST    = C1_UST_c;
-  capture C_VDZ    = C_VDZ_c;
-  capture VDZ_RO   = VDZ_RO;
-  capture C_TGN    = C_TGN_r;
-  capture C_PRED   = C_PRED_c;
-  capture C_UPA    = C_UPA_c;
-  capture TNF_c    = TNF;
-  capture IL1223_c = IL1223;
-  capture IL17_c   = IL17;
-  capture Th17_c   = Th17;
-  capture Treg_c   = Treg;
-  capture MI_c     = MI;
-  capture CRP_c    = CRP;
-  capture FC_c     = FC;
-  capture BMD_c    = BMD;
-  capture Hgb_c    = Hgb;
-  capture CDAI_c   = CDAI;
-  capture HBI_c    = HBI;
-  capture SES_CD_c = SES_CD;
-  capture Remission_c = Remission;
-  capture MucHeal_c   = MucHeal;
-
-$CAPTURE C_IFX C_ADA C_UST C_VDZ VDZ_RO C_TGN C_PRED C_UPA
-         TNF_c IL1223_c IL17_c Th17_c Treg_c
-         MI_c CRP_c FC_c BMD_c Hgb_c
-         CDAI_c HBI_c SES_CD_c Remission_c MucHeal_c
+$CAPTURE C_IFX C_ADA C_UST C_VDZ C_UPA C_PRED VDZ_RO TNF_FREE CDAI SESCD HBI
 '
 
-# ---------------------------------------------------------------------------
-# COMPILE MODEL
-# ---------------------------------------------------------------------------
-mod <- mcode("crohn_qsp", cd_code)
+mod_cd <- mcode_cache("cd_qsp_v2", cd_code, quiet = TRUE)
 
-# ===========================================================================
-# DOSING HELPERS
-# ===========================================================================
-
-# IFX induction + maintenance: 5 mg/kg IV at w0, w2, w6, then q8w
-# amount in mg = dose_mgkg * weight (70 kg default)
-make_IFX_events <- function(weeks = 52, dose_mgkg = 5, wt = 70) {
-  amt <- dose_mgkg * wt  # mg
-  # Induction: w0, w2, w6
-  ind  <- c(0, 14, 42)
-  # Maintenance q8w from w14 to end
-  maint <- seq(98, weeks * 7, by = 56)
-  times <- c(ind, maint)
-  ev(amt = amt, cmt = "A1_IFX", time = times, rate = -2)  # rate=-2 => bolus
+## =============================================================================
+## Dosing regimens (events). Weight 70 kg unless given.
+## =============================================================================
+.sq <- function(from, to, by) if (to >= from) seq(from, to, by) else numeric(0)
+.evdf <- function(time, amt, cmt, rate = 0) {
+  if (!length(time)) return(NULL)
+  data.frame(time = time, amt = amt, cmt = cmt, evid = 1, rate = rate)
+}
+## Daily oral drugs are given as 1-day zero-order inputs (daily-average PK).
+cd_reg <- list(
+  none = function(days = 364, ...) .evdf(0, 0, "IFX1"),
+  ifx  = function(days = 364, mgkg = 5, wt = 70, start = 0, maint = TRUE) {
+    t <- c(0, 14, 42); if (maint) t <- c(t, .sq(98, days, 56))
+    .evdf(start + t[start + t <= days + start], mgkg * wt, "IFX1", rate = mgkg * wt * 12)
+  },
+  ifx_single = function(days = 364, mgkg = 5, wt = 70, ...)
+    .evdf(0, mgkg * wt, "IFX1", rate = mgkg * wt * 12),
+  ada  = function(days = 364, q = 14, start = 0, ...) {
+    t <- c(0, 14, .sq(28, days, q)); a <- c(160, 80, rep(40, length(.sq(28, days, q))))
+    .evdf(start + t, a, "ADAD")
+  },
+  ust  = function(days = 364, q = 56, wt = 70, ...) {
+    iv <- if (wt <= 55) 260 else if (wt <= 85) 390 else 520
+    rbind(.evdf(0, iv, "USTC", rate = iv * 24), .evdf(.sq(56, days, q), 90, "USTD"))
+  },
+  vdz  = function(days = 364, q = 56, ...) {
+    t <- c(0, 14, 42, .sq(98, days, q)); .evdf(t[t <= days], 300, "VDZ1", rate = 300 * 48)
+  },
+  upa  = function(days = 364, ind = 45, maint = 30, ind_days = 84, ...) {
+    t <- 0:(days - 1); a <- ifelse(t < ind_days, ind, maint)
+    .evdf(t, a, "UPA", rate = a)
+  },
+  aza  = function(days = 364, mgkg = 2.5, wt = 70, ...) {
+    t <- 0:(days - 1); .evdf(t, mgkg * wt, "AZAG", rate = mgkg * wt)
+  },
+  pred = function(days = 364, start_mg = 40, ...) {
+    ## 40 mg/d x 4 wk, then -5 mg/wk to zero (11 wk course)
+    sched <- c(rep(start_mg, 28), rep(seq(start_mg - 5, 5, -5), each = 7))
+    sched <- sched[seq_len(min(length(sched), days))]
+    t <- seq_along(sched) - 1; .evdf(t, sched, "PRED", rate = sched)
+  }
+)
+cd_combine <- function(...) {
+  d <- do.call(rbind, list(...)); d <- d[d$amt > 0 | d$time == 0, ]
+  d[order(d$time, d$cmt), ]
 }
 
-# ADA: 160/80/40 mg → 40 mg q2w
-make_ADA_events <- function(weeks = 52) {
-  times <- c(0, 14, 28, seq(42, weeks * 7, by = 14))
-  amts  <- c(160, 80, 40, rep(40, length(seq(42, weeks * 7, by = 14))))
-  ev(amt = amts, cmt = "ADA_dep", time = times)
-}
-
-# UST: IV induction (6 mg/kg → ~420 mg for 70 kg) at w0, then SC 90 mg q8w
-make_UST_events <- function(weeks = 52, wt = 70) {
-  iv_dose  <- round(6 * wt / 10) * 10  # rounded to nearest 10
-  sc_times <- seq(56, weeks * 7, by = 56)
-  c(ev(amt = iv_dose, cmt = "A1_UST", time = 0, rate = -2),
-    ev(amt = 90,      cmt = "A1_UST", time = sc_times))
-}
-
-# VDZ: 300 mg IV at w0, w2, w6, then q8w
-make_VDZ_events <- function(weeks = 52) {
-  ind   <- c(0, 14, 42)
-  maint <- seq(98, weeks * 7, by = 56)
-  ev(amt = 300, cmt = "A_VDZ", time = c(ind, maint), rate = -2)
-}
-
-# AZA 150 mg/day (continuous; modeled as daily bolus into TGN depot)
-make_AZA_events <- function(weeks = 52, dose_mg = 150) {
-  ev(amt = dose_mg, cmt = "A_TGN", time = 0:(weeks * 7), ii = 1, addl = 0)
-}
-
-# Prednisone 40 mg QD for 4 weeks → 30→20→10→off (4-week taper)
-make_PRED_events <- function() {
-  ev(amt = c(rep(40, 28), rep(30, 14), rep(20, 14), rep(10, 7)),
-     cmt = "A_PRED",
-     time = 0:62)
-}
-
-# Upadacitinib 45 mg QD (induction) → 30 mg QD (maintenance)
-make_UPA_events <- function(weeks = 52) {
-  ind_times  <- 0:55
-  maint_times <- 56:(weeks * 7)
-  c(ev(amt = 45, cmt = "A_UPA", time = ind_times),
-    ev(amt = 30, cmt = "A_UPA", time = maint_times))
-}
-
-# ===========================================================================
-# SIMULATION SCENARIOS
-# ===========================================================================
-sim_years   <- 1.5
-sim_end_day <- sim_years * 365
-obs_times   <- c(seq(0, 90, by = 7), seq(91, sim_end_day, by = 14))
-
-run_scenario <- function(events, label, mod = mod, end = sim_end_day) {
-  mrgsim(mod, events, end = end, delta = 1, obsonly = TRUE) %>%
-    as.data.frame() %>%
-    mutate(Scenario = label)
-}
-
-# Scenario 1: No Treatment (disease course, control)
-ev_none <- ev(time = 0, amt = 0, cmt = "A1_IFX")  # null event
-
-# Scenario 2: Infliximab 5 mg/kg induction + maintenance
-ev_ifx <- make_IFX_events(weeks = sim_years * 52)
-
-# Scenario 3: Adalimumab 160/80/40 mg
-ev_ada <- make_ADA_events(weeks = sim_years * 52)
-
-# Scenario 4: Ustekinumab
-ev_ust <- make_UST_events(weeks = sim_years * 52)
-
-# Scenario 5: Vedolizumab
-ev_vdz <- make_VDZ_events(weeks = sim_years * 52)
-
-# Scenario 6: Upadacitinib (JAK1 inhibitor)
-ev_upa <- make_UPA_events(weeks = sim_years * 52)
-
-# Scenario 7: IFX + AZA combination (combination therapy)
-ev_ifx_aza <- as.ev(bind_rows(as.data.frame(ev_ifx),
-                               as.data.frame(make_AZA_events(weeks = sim_years * 52))))
-
-cat("Running simulations...\n")
-scenarios <- list(
-  "No Treatment"      = ev_none,
-  "Infliximab"        = ev_ifx,
-  "Adalimumab"        = ev_ada,
-  "Ustekinumab"       = ev_ust,
-  "Vedolizumab"       = ev_vdz,
-  "Upadacitinib"      = ev_upa,
-  "IFX + Azathioprine" = ev_ifx_aza
+## Named scenarios (>= 5 required; 10 provided)
+cd_scenarios <- function(days = 364) list(
+  "No treatment"              = cd_reg$none(days),
+  "Prednisolone taper"        = cd_reg$pred(days),
+  "Azathioprine 2.5 mg/kg"    = cd_reg$aza(days),
+  "Infliximab 5 mg/kg q8w"    = cd_reg$ifx(days),
+  "Infliximab + azathioprine" = cd_combine(cd_reg$ifx(days), cd_reg$aza(days)),
+  "Adalimumab 160/80/40 q2w"  = cd_reg$ada(days),
+  "Ustekinumab IV -> 90 mg q8w" = cd_reg$ust(days),
+  "Vedolizumab 300 mg q8w"    = cd_reg$vdz(days),
+  "Upadacitinib 45 -> 30 mg"  = cd_reg$upa(days),
+  "Upadacitinib 45 -> 15 mg"  = cd_reg$upa(days, maint = 15)
 )
 
-results <- lapply(names(scenarios), function(nm) {
-  cat("  Simulating:", nm, "\n")
-  mrgsim(mod, scenarios[[nm]], end = sim_end_day, delta = 1, obsonly = TRUE) %>%
-    as.data.frame() %>%
-    mutate(Scenario = nm)
-}) %>% bind_rows()
-
-cat("Simulations complete.\n")
-
-# ===========================================================================
-# PLOT RESULTS
-# ===========================================================================
-scenario_colors <- c(
-  "No Treatment"       = "#757575",
-  "Infliximab"         = "#E53935",
-  "Adalimumab"         = "#8E24AA",
-  "Ustekinumab"        = "#1E88E5",
-  "Vedolizumab"        = "#00897B",
-  "Upadacitinib"       = "#F4511E",
-  "IFX + Azathioprine" = "#3949AB"
-)
-
-results$time_weeks <- results$time / 7
-
-# Helper plot function
-plot_var <- function(data, yvar, ylab, title, pct = FALSE) {
-  ggplot(data, aes(x = time_weeks, y = .data[[yvar]], color = Scenario)) +
-    geom_line(linewidth = 0.8, alpha = 0.9) +
-    scale_color_manual(values = scenario_colors) +
-    labs(x = "Time (weeks)", y = ylab, title = title) +
-    theme_bw(base_size = 11) +
-    theme(legend.position = "bottom",
-          legend.title = element_blank(),
-          plot.title = element_text(size = 11, face = "bold"))
+## Single typical-patient run
+cd_run <- function(events, par = list(), end = 364, delta = 1) {
+  m <- if (length(par)) do.call(param, c(list(mod_cd), par)) else mod_cd
+  ev <- events; ev$ID <- 1
+  as.data.frame(mrgsim_d(m, ev, end = end, delta = delta, obsonly = TRUE,
+                         rtol = 1e-8, atol = 1e-10, maxsteps = 50000))
 }
 
-p1  <- plot_var(results, "CDAI_c", "CDAI", "Crohn's Disease Activity Index") +
-       geom_hline(yintercept = 150, linetype = "dashed", color = "gray40") +
-       annotate("text", x = max(results$time_weeks)*0.85, y = 155, label = "Remission", size = 3)
-
-p2  <- plot_var(results, "MI_c",   "MI Score (0–100)", "Mucosal Inflammation Score")
-p3  <- plot_var(results, "CRP_c",  "CRP (mg/L)",       "C-Reactive Protein") +
-       geom_hline(yintercept = 5, linetype = "dashed", color = "gray40")
-p4  <- plot_var(results, "FC_c",   "FC (μg/g)",        "Fecal Calprotectin") +
-       geom_hline(yintercept = 150, linetype = "dashed", color = "gray40")
-p5  <- plot_var(results, "TNF_c",  "TNF-α (pg/mL)",    "Mucosal TNF-α")
-p6  <- plot_var(results, "IL17_c", "IL-17A (pg/mL)",   "Mucosal IL-17A")
-p7  <- plot_var(results, "Hgb_c",  "Hemoglobin (g/dL)","Hemoglobin")
-p8  <- plot_var(results, "BMD_c",  "BMD (normalized)", "Bone Mineral Density") +
-       geom_hline(yintercept = 0.97, linetype = "dashed", color = "gray40")
-
-# Drug PK comparison (anti-TNF subset)
-drug_pk <- results %>% filter(Scenario %in% c("Infliximab", "Adalimumab", "IFX + Azathioprine"))
-p9  <- ggplot(drug_pk, aes(x = time_weeks, y = C_IFX, color = Scenario)) +
-       geom_line(linewidth = 0.8, alpha = 0.9) +
-       scale_color_manual(values = scenario_colors) +
-       geom_hline(yintercept = 3, linetype = "dashed", color = "gray40") +
-       annotate("text", x = 5, y = 3.4, label = "IFX trough target (≥3 μg/mL)", size = 3) +
-       labs(x = "Time (weeks)", y = "IFX conc. (mcg/mL)", title = "Infliximab PK") +
-       theme_bw(base_size = 11) + theme(legend.position = "bottom", legend.title = element_blank())
-
-ada_pk <- results %>% filter(Scenario %in% c("Adalimumab"))
-p10 <- ggplot(ada_pk, aes(x = time_weeks, y = C_ADA, color = Scenario)) +
-       geom_line(linewidth = 0.8, color = "#8E24AA") +
-       geom_hline(yintercept = 5, linetype = "dashed", color = "gray40") +
-       labs(x = "Time (weeks)", y = "ADA conc. (mcg/mL)", title = "Adalimumab PK") +
-       theme_bw(base_size = 11) + theme(legend.position = "none")
-
-# Composite figure
-fig_main <- (p1 + p2) / (p3 + p4) / (p5 + p6) / (p7 + p8) +
-  plot_annotation(
-    title   = "Crohn's Disease QSP Model — Treatment Scenarios",
-    subtitle = "Infliximab · Adalimumab · Ustekinumab · Vedolizumab · Upadacitinib · IFX+AZA",
-    theme   = theme(plot.title = element_text(size = 14, face = "bold"))
+## =============================================================================
+## Virtual population
+## =============================================================================
+## type = "naive"  : biologic-naive (SONIC, CLASSIC-I, UNITI-2, SEAVUE, Targan)
+##        "tnf_ir" : anti-TNF failure (UNITI-1, U-EXCEED)
+##        "mixed"  : ~50 % prior biologic failure (GEMINI 2, U-EXCEL)
+cd_vpop <- function(n, type = "naive", seed = 1) {
+  set.seed(seed)
+  lg <- function(m, s) plogis(qlogis(m) + rnorm(n, 0, s))
+  tnf_ir <- switch(type, naive = rep(FALSE, n), tnf_ir = rep(TRUE, n),
+                   mixed = runif(n) < 0.5)
+  WT <- ifelse(tnf_ir, lg(WT_IR, 0.9), lg(WT_NAIVE, 0.9))
+  data.frame(
+    ID    = seq_len(n),
+    TNFIR = as.integer(tnf_ir),
+    WT    = WT,
+    W23   = lg(0.8, 0.9),
+    FHOME = lg(0.55, 0.8),
+    CDAIF = exp(rnorm(n, log(CDAIF_MED * ifelse(tnf_ir, TNFIR_F, 1)), 0.35)),
+    CDAI0 = pmin(pmax(rnorm(n, ifelse(tnf_ir, 320, 300), 60), 200), 480),
+    ULC0  = lg(0.30, 0.6),
+    CRP0  = exp(rnorm(n, log(12), 0.9)),
+    FC0   = exp(rnorm(n, log(900), 0.6)),
+    ALB_N = rnorm(n, 4.3, 0.25),
+    DALB  = exp(rnorm(n, log(0.6), 0.4)),
+    HGB_N = rnorm(n, 14, 1),
+    DHGB  = exp(rnorm(n, log(1.8), 0.4)),
+    CL_IFX = 0.367 * exp(rnorm(n, 0, 0.3)),
+    CL_ADA = 0.24  * exp(rnorm(n, 0, 0.3)),
+    CL_UST = 0.19  * exp(rnorm(n, 0, 0.3)),
+    CL_VDZ = 0.155 * exp(rnorm(n, 0, 0.35)),
+    CL_UPA = 1080  * exp(rnorm(n, 0, 0.3)),
+    IMM   = exp(rnorm(n, log(0.25), 1.6)),
+    TPMT  = exp(rnorm(n, 0, 0.35)),
+    K_ULC = K_ULC_MED * exp(rnorm(n, 0, 0.8)),     # deep/fibrotic ulcers heal slower
+    PBO   = rbeta(n, PBO_A, PBO_B)
   )
+}
 
-print(fig_main)
+## Placebo (expectation) effect on symptoms in trial participants, Beta(a, b)
+PBO_A <- 0.9; PBO_B <- 2.1
+CDAIF_MED <- 85
+WT_NAIVE  <- 0.40   # median TNF share of injury, biologic-naive
+WT_IR     <- 0.15   # median TNF share after anti-TNF failure
+K_ULC_MED <- 0.03   # median ulcer healing rate (1/d)
+SES_SD    <- 2.0    # SES-CD reading variability (central reader), points
+TNFIR_F   <- 1.4    # higher structural/functional floor after anti-TNF failure
+DROP_H    <- 0.10 / 182   # efficacy-unrelated discontinuation hazard (1/d)  # functional (non-inflammatory) CDAI floor, median
+## Global parameter overrides applied in population simulations
+if (!exists("CD_PAR")) CD_PAR <- list()
 
-# ===========================================================================
-# SUMMARY TABLE AT WEEK 52
-# ===========================================================================
-week52 <- results %>%
-  filter(abs(time - 364) <= 1) %>%
-  group_by(Scenario) %>%
-  slice(1) %>%
-  select(Scenario, CDAI_c, MI_c, CRP_c, FC_c, TNF_c, Hgb_c, BMD_c,
-         Remission_c, MucHeal_c) %>%
-  rename(
-    CDAI     = CDAI_c,
-    MI       = MI_c,
-    CRP      = CRP_c,
-    FC       = FC_c,
-    TNF      = TNF_c,
-    Hgb      = Hgb_c,
-    BMD      = BMD_c,
-    Remission = Remission_c,
-    Mucosal_Healing = MucHeal_c
-  ) %>%
-  mutate(across(where(is.numeric), ~round(., 2)))
+## CDAI measurement: weekly diary-based score, test-retest SD ~ 40 points
+CDAI_SD <- 40
 
-cat("\n========== Week 52 Summary ==========\n")
-print(as.data.frame(week52))
+## Simulate one arm for a population; returns long data at `times`
+cd_sim_pop <- function(pop, events, times, par = CD_PAR) {
+  m <- if (length(par)) do.call(param, c(list(mod_cd), par)) else mod_cd
+  ev <- events[rep(seq_len(nrow(events)), nrow(pop)), ]
+  ev$ID <- rep(pop$ID, each = nrow(events))
+  ev <- ev[order(ev$ID, ev$time), ]
+  out <- mrgsim(m, data = ev, idata = pop, tgrid = times, obsonly = TRUE,
+                  rtol = 1e-6, atol = 1e-8, maxsteps = 50000,
+                  carry_out = character(0))
+  as.data.frame(out)
+}
 
-# ===========================================================================
-# POPULATION VARIABILITY (IFX scenario, 200 patients)
-# ===========================================================================
-# Introduce PK variability: CL_IFX CV=35%, Vc_IFX CV=25%
-set.seed(42)
-n_pat <- 200
+## Enrolment: screening CDAI 220-450 (measured), returns kept IDs and baseline
+cd_enrol <- function(pop, seed = 11, lo = 220, hi = 450) {
+  set.seed(seed)
+  scr <- pop$CDAI0 + rnorm(nrow(pop), 0, CDAI_SD)
+  base <- pop$CDAI0 + rnorm(nrow(pop), 0, CDAI_SD)
+  keep <- scr >= lo & scr <= hi
+  list(pop = pop[keep, ], base = setNames(base[keep], pop$ID[keep]))
+}
 
-idata_pop <- tibble(
-  ID      = 1:n_pat,
-  CL_IFX  = rlnorm(n_pat, log(0.55), 0.35),
-  Vc_IFX  = rlnorm(n_pat, log(4.0),  0.25),
-  Vp_IFX  = rlnorm(n_pat, log(3.5),  0.25),
-  CL_ADA  = rlnorm(n_pat, log(0.35), 0.35),
-  V_ADA   = rlnorm(n_pat, log(7.8),  0.25)
-)
+## Endpoint summary at one visit
+cd_endpoints <- function(sim, day, base, seed = 99, ses_mh = 2) {
+  s <- sim[sim$time == day, ]
+  s0 <- sim[sim$time == 0, ]
+  ses0 <- s0$SESCD[match(s$ID, s0$ID)]
+  set.seed(seed + day)
+  obs <- s$CDAI + rnorm(nrow(s), 0, CDAI_SD)
+  b <- base[as.character(s$ID)]
+  ## non-responder imputation for discontinuations unrelated to efficacy
+  ## (adverse events, withdrawal of consent): ~10 % by week 26
+  drop <- runif(nrow(s)) > exp(-DROP_H * day)
+  obs[drop] <- b[drop]
+  ses  <- pmax(s$SESCD + rnorm(nrow(s), 0, SES_SD), 0)
+  ses0 <- pmax(ses0 + rnorm(nrow(s), 0, SES_SD), 0)
+  c(remission = mean(obs < 150), cr100 = mean(b - obs >= 100 | obs < 150),
+    cr70 = mean(b - obs >= 70), mh = mean(ses <= ses_mh),
+    endo_resp = mean(ses <= 0.5 * ses0))
+}
 
-cat("\nRunning population simulation (N=200, IFX)...\n")
-pop_sim <- mrgsim(mod, ev_ifx,
-                  idata = idata_pop,
-                  end   = 365, delta = 7,
-                  obsonly = TRUE) %>%
-  as.data.frame()
+## Randomised-withdrawal maintenance trial (ACCENT I, CHARM, IM-UNITI,
+## GEMINI 2, U-ENDURE): open induction, responders re-randomised.
+cd_withdrawal <- function(pop, base, induction, maint_drug, maint_pbo,
+                          resp_day, end_day, resp = "cr70", seed = 5) {
+  times <- sort(unique(c(0, resp_day, end_day)))
+  a <- cd_sim_pop(pop, maint_drug, times)
+  set.seed(seed)
+  s <- a[a$time == resp_day, ]
+  obs <- s$CDAI + rnorm(nrow(s), 0, CDAI_SD)
+  b <- base[as.character(s$ID)]
+  r <- switch(resp, cr70 = b - obs >= 70, cr100 = b - obs >= 100 | obs < 150)
+  ids <- s$ID[r]
+  pb <- cd_sim_pop(pop[pop$ID %in% ids, ], maint_pbo, times)
+  dr <- a[a$ID %in% ids, ]
+  c(responders = mean(r),
+    drug = unname(cd_endpoints(dr, end_day, base, seed + 1)["remission"]),
+    placebo = unname(cd_endpoints(pb, end_day, base, seed + 2)["remission"]))
+}
 
-# 5th, 50th, 95th percentile CRP over time
-pop_crp <- pop_sim %>%
-  group_by(time) %>%
-  summarise(
-    p05 = quantile(CRP_c,  0.05),
-    p50 = quantile(CRP_c,  0.50),
-    p95 = quantile(CRP_c,  0.95),
-    .groups = "drop"
-  ) %>%
-  mutate(time_weeks = time / 7)
-
-p_pop <- ggplot(pop_crp, aes(x = time_weeks)) +
-  geom_ribbon(aes(ymin = p05, ymax = p95), fill = "#E53935", alpha = 0.25) +
-  geom_line(aes(y = p50), color = "#E53935", linewidth = 1.2) +
-  geom_hline(yintercept = 5, linetype = "dashed") +
-  labs(x = "Time (weeks)", y = "CRP (mg/L)",
-       title = "IFX Population PK/PD Simulation (N=200)",
-       subtitle = "Median (solid), 5th–95th percentile (ribbon)") +
-  theme_bw(base_size = 12)
-
-print(p_pop)
-
-cat("\n=== Crohn's Disease QSP Model simulation complete ===\n")
+## =============================================================================
+## Demo (skipped when CD_SOURCE_ONLY is TRUE)
+## =============================================================================
+if (!exists("CD_SOURCE_ONLY") || !isTRUE(CD_SOURCE_ONLY)) {
+  sc <- cd_scenarios(364)
+  res <- lapply(names(sc), function(nm) transform(cd_run(sc[[nm]]), Scenario = nm))
+  res <- do.call(rbind, res)
+  wk <- function(d) d[d$time %in% c(0, 42, 84, 182, 364), ]
+  tab <- wk(res)[, c("Scenario", "time", "CDAI", "SESCD", "CRP", "FC", "ALB",
+                     "HGB", "C_IFX", "C_ADA", "C_UST", "C_VDZ", "C_UPA", "TGN")]
+  cat("\n== Typical patient (CDAI0 300, SES-CD 12) ==\n")
+  print(format(tab, digits = 3), row.names = FALSE)
+}

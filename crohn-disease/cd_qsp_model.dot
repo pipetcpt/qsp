@@ -4,7 +4,7 @@ digraph crohn_disease_qsp {
     fontname="Helvetica" fontsize=20 labelloc="t" labeljust="c"
     rankdir=LR bgcolor="#F8F9FA"
     nodesep=0.25 ranksep=0.7
-    splines=true
+    splines=true newrank=true
   ]
   node [fontname="Helvetica" fontsize=8 style="filled,rounded" shape=box margin="0.06,0.04"]
   edge [fontname="Helvetica" fontsize=7 arrowsize=0.55]
@@ -170,29 +170,30 @@ digraph crohn_disease_qsp {
     style=filled fillcolor="#F3E5F5" color="#6A1B9A" penwidth=2.5
 
     IFX            [label="Infliximab (IFX)\nChimeric mAb anti-TNF\n5 mg/kg IV q0,2,6w →q8w" fillcolor="#CE93D8" shape=diamond]
-    IFX_C1         [label="IFX Central Cpt\n(Vc=4.0 L)" fillcolor="#BA68C8"]
-    IFX_C2         [label="IFX Peripheral Cpt\n(Vp=3.5 L)" fillcolor="#CE93D8"]
+    IFX_C1         [label="IFX Central Cpt\n(V1 3.58 L)" fillcolor="#BA68C8"]
+    IFX_C2         [label="IFX Peripheral Cpt\n(V2 1.29 L)" fillcolor="#CE93D8"]
     ADA            [label="Adalimumab (ADA)\nHuman mAb anti-TNF\n160/80/40 mg SC" fillcolor="#9C27B0" shape=diamond fontcolor=white]
-    ADA_depot      [label="ADA SC Depot\n(ka=0.38/day)" fillcolor="#AB47BC"]
+    ADA_depot      [label="ADA SC Depot\n(ka 0.28/d, F 0.64)" fillcolor="#AB47BC"]
+    ADA_C          [label="ADA Central Cpt\n(V 5.5 L, CL 0.24 L/d)" fillcolor="#BA68C8"]
     ATI            [label="Anti-Drug\nAntibodies (ATI)" fillcolor="#EF9A9A"]
 
     UST            [label="Ustekinumab (UST)\nAnti-IL-12/23 p40\n6 mg/kg IV → 90 mg SC" fillcolor="#7E57C2" shape=diamond fontcolor=white]
-    UST_C1         [label="UST Central Cpt\n(Vc=3.5 L)" fillcolor="#9575CD"]
-    UST_C2         [label="UST Peripheral Cpt\n(Vp=7.3 L)" fillcolor="#D1C4E9"]
+    UST_C1         [label="UST Central Cpt\n(V 4.6 L, CL 0.19 L/d)" fillcolor="#9575CD"]
+    UST_C2         [label="UST SC Depot\n(ka 0.35/d, F 0.79)" fillcolor="#D1C4E9"]
     RISA           [label="Risankizumab\nAnti-IL-23 p19\n600 mg IV → 360 mg SC" fillcolor="#7986CB" shape=diamond]
 
     VDZ            [label="Vedolizumab (VDZ)\nAnti-α4β7 integrin\n300 mg IV q0,2,6w→q8w" fillcolor="#5C6BC0" shape=diamond fontcolor=white]
-    VDZ_C1         [label="VDZ Central Cpt\n(Vc=3.3 L)" fillcolor="#7986CB"]
+    VDZ_C1         [label="VDZ Central Cpt\n(V1 3.19 L, CL 0.155 L/d\n+ saturable Vmax 0.265 mg/d)" fillcolor="#7986CB"]
     a4b7_RO        [label="α4β7 Integrin\nReceptor Occupancy" fillcolor="#9FA8DA"]
 
     AZA_6TGN       [label="Azathioprine (AZA)\n2.5 mg/kg/day oral" fillcolor="#4DB6AC" shape=diamond]
     TGN            [label="6-TGN Active\nMetabolite\n(RBC pool)" fillcolor="#26A69A"]
 
     UPA            [label="Upadacitinib (UPA)\nJAK1 inhibitor\n45 mg/day oral" fillcolor="#26C6DA" shape=diamond]
-    UPA_C          [label="UPA Central Cpt\n(V=85 L)" fillcolor="#00BCD4"]
+    UPA_C          [label="UPA Central Cpt\n(CL/F 1080 L/d)" fillcolor="#00BCD4"]
 
-    PRED           [label="Prednisone\n40 mg/day oral\n→ taper" fillcolor="#FFA726" shape=diamond]
-    PRED_C         [label="Prednisone Cpt\n(V=45 L, t½~4h)" fillcolor="#FFB300"]
+    PRED           [label="Prednisolone\n40 mg/day oral\n→ taper 5 mg/wk" fillcolor="#FFA726" shape=diamond]
+    PRED_C         [label="Prednisolone Cpt\n(CL 240 L/d)" fillcolor="#FFB300"]
 
     BUDE           [label="Budesonide MMX\n9 mg/day oral\n(topical steroid)" fillcolor="#FF8F00" shape=diamond]
     MESA           [label="Mesalamine\n(5-ASA)\n4g/day oral" fillcolor="#66BB6A" shape=diamond]
@@ -238,8 +239,54 @@ digraph crohn_disease_qsp {
     Joint_EIM      [label="Peripheral Arthritis\n(enteropathic)" fillcolor="#546E7A"]
     Thrombo        [label="VTE Risk\n(DVT, PE)" fillcolor="#EF9A9A"]
     Growth_fail    [label="Growth Failure\n(pediatric CD)" fillcolor="#FFCCBC"]
-    MucosalInflam  [label="Mucosal\nInflammation\nScore (0–100)" fillcolor="#EF5350" fontcolor=white]
+    MucosalInflam  [label="Mucosal\nInflammation\n(INF index, 1 = untreated)" fillcolor="#EF5350" fontcolor=white]
+    Albumin_lab    [label="Serum albumin\n(g/dL)" fillcolor="#BBDEFB"]
   }
+
+  // ============================================================
+  // CLUSTER 11 — v2 ODE model states (cd_mrgsolve_model.R)
+  // dotted grey edges: which map node each ODE state represents
+  // ============================================================
+  subgraph cluster_ode {
+    label="v2 ODE states (cd_mrgsolve_model.R, 28 states, days)"
+    style=filled fillcolor="#FFFDE7" color="#F9A825" penwidth=2.5
+    node [shape=box style="filled" fillcolor="#FFF59D" fontsize=8]
+    S_BAC  [label="BAC\nantigen translocation"]
+    S_APC  [label="APC\nmyeloid activation"]
+    S_TNF  [label="TNF (total; free =\nTNF x (1 - I_antiTNF))"]
+    S_P40  [label="P40\nIL-12/23 (UST target)"]
+    S_IL6  [label="IL6\n(signal x JAK1 left)"]
+    S_TH1  [label="TH1"]
+    S_TH17 [label="TH17"]
+    S_TREG [label="TREG"]
+    S_NEUT [label="NEUT"]
+    S_ULC  [label="ULC\nulcer burden → SES-CD"]
+    S_SYM  [label="SYM → CDAI"]
+    S_CRP  [label="CRP"]
+    S_FC   [label="FC calprotectin"]
+    S_ALB  [label="ALB → mAb CL"]
+    S_HGB  [label="HGB (IL-6/hepcidin)"]
+    S_ATI  [label="ATI titre"]
+  }
+  S_BAC -> AntigenLoad [style=dotted color="#9E9E9E" arrowhead=none]
+  S_APC -> Macrophage_M1 [style=dotted color="#9E9E9E" arrowhead=none]
+  S_TNF -> TNFa [style=dotted color="#9E9E9E" arrowhead=none]
+  S_P40 -> IL23 [style=dotted color="#9E9E9E" arrowhead=none]
+  S_P40 -> IL12 [style=dotted color="#9E9E9E" arrowhead=none]
+  S_IL6 -> IL6 [style=dotted color="#9E9E9E" arrowhead=none]
+  S_TH1 -> Th1 [style=dotted color="#9E9E9E" arrowhead=none]
+  S_TH17 -> Th17 [style=dotted color="#9E9E9E" arrowhead=none]
+  S_TREG -> Treg [style=dotted color="#9E9E9E" arrowhead=none]
+  S_NEUT -> Neutrophil [style=dotted color="#9E9E9E" arrowhead=none]
+  S_ULC -> SES_CD [style=dotted color="#9E9E9E" arrowhead=none]
+  S_SYM -> CDAI [style=dotted color="#9E9E9E" arrowhead=none]
+  S_CRP -> CRP_lab [style=dotted color="#9E9E9E" arrowhead=none]
+  S_FC -> FCalprotectin [style=dotted color="#9E9E9E" arrowhead=none]
+  S_ALB -> Albumin_lab [style=dotted color="#9E9E9E" arrowhead=none]
+  S_HGB -> Anemia [style=dotted color="#9E9E9E" arrowhead=none]
+  S_ATI -> ATI [style=dotted color="#9E9E9E" arrowhead=none]
+  MucosalInflam -> Albumin_lab [label="↓ synthesis,\nenteric loss" color="#C62828" arrowhead=tee]
+
 
   // ============================================================
   // EDGES — Microbiome → Epithelium
@@ -258,7 +305,7 @@ digraph crohn_disease_qsp {
   MCell          -> DC           [label="present antigen\nto lamina propria"]
   BileAcids      -> Microbiota   [label="modulate"]
   FMT            -> Microbiota   [label="restore" color="#2E7D32"]
-  FMT            -> Dysbiosis    [label="↓ correct" color="#2E7D32"]
+  FMT            -> Dysbiosis    [label="↓ correct" color="#2E7D32" arrowhead=tee]
   SecIgA         -> Microbiota   [label="coat/regulate"]
   MucIgA         -> SecIgA       [label="transport→"]
 
@@ -269,11 +316,11 @@ digraph crohn_disease_qsp {
   PanethCell     -> MucusLayer   [label="defensins →"]
   TuftCell       -> IL33         [label="secrete"]
   TJ             -> BarrierFn    [label="seal paracellular\ngap"]
-  EpiApoptosis   -> BarrierFn    [label="↓ impair" color="#C62828"]
+  EpiApoptosis   -> BarrierFn    [label="↓ impair" color="#C62828" arrowhead=tee]
   TNFa           -> MLCK         [label="activate" color="#C62828"]
   MLCK           -> TJ           [label="↓ phosphorylate" color="#C62828"]
-  MLCK           -> BarrierFn    [label="↓ impair" color="#C62828"]
-  BarrierFn      -> AntigenLoad  [label="↓ loss of barrier\n→ ↑ antigen flux" color="#C62828"]
+  MLCK           -> BarrierFn    [label="↓ impair" color="#C62828" arrowhead=tee]
+  BarrierFn      -> AntigenLoad  [label="intact barrier\nlimits antigen flux" color="#2E7D32" arrowhead=tee]
   IL22           -> Enterocyte   [label="STAT3 repair" color="#2E7D32"]
   IL22           -> BarrierFn    [label="↑ tight junctions" color="#2E7D32"]
   IL22           -> EpiRestitution [label="promote" color="#2E7D32"]
@@ -353,9 +400,9 @@ digraph crohn_disease_qsp {
   Th17_mem       -> Th17         [label="reactivate on\nantigen re-encounter"]
   Treg           -> IL10         [label="secrete" color="#2E7D32"]
   Treg           -> TGFb         [label="secrete" color="#2E7D32"]
-  IL10           -> Th17         [label="↓ suppress" color="#2E7D32"]
-  IL10           -> TNFa         [label="↓ suppress" color="#2E7D32"]
-  IL10           -> Macrophage_M1 [label="↓ deactivate" color="#2E7D32"]
+  IL10           -> Th17         [label="↓ suppress" color="#2E7D32" arrowhead=tee]
+  IL10           -> TNFa         [label="↓ suppress" color="#2E7D32" arrowhead=tee]
+  IL10           -> Macrophage_M1 [label="↓ deactivate" color="#2E7D32" arrowhead=tee]
   TGFb           -> Treg         [label="↑ expand" color="#2E7D32"]
   TGFb           -> Th17         [label="co-driver\n(+ IL-6)" style=dashed]
   IL2_T          -> Treg         [label="↑ expansion" color="#2E7D32"]
@@ -403,7 +450,7 @@ digraph crohn_disease_qsp {
   Fibroblast     -> TIMP1        [label="release"]
   TNFa           -> MMP9         [label="upregulate" color="#C62828"]
   MMP9           -> CollagenI    [label="degrade (limited)"]
-  TIMP1          -> MMP9         [label="inhibit" color="#2E7D32"]
+  TIMP1          -> MMP9         [label="inhibit" color="#2E7D32" arrowhead=tee]
   CollagenI      -> Stricture    [label="excess leads to"]
   Fibrocyte      -> Fibroblast   [label="circulating →\ntissue resident"]
   VEGF           -> Angiogenesis [label="key mediator"]
@@ -415,45 +462,48 @@ digraph crohn_disease_qsp {
   // EDGES — Drug PK
   // ============================================================
   IFX            -> IFX_C1       [label="IV infusion\n(bolus/Rinf)"]
-  IFX_C1         -> IFX_C2       [label="distribute\n(k12=0.35/day)"]
-  IFX_C2         -> IFX_C1       [label="return\n(k21=0.40/day)"]
-  IFX_C1         -> TNFa         [label="neutralize\n(Kd~0.1 nM)" color="#6A1B9A"]
-  ATI            -> IFX_C1       [label="↑ accelerate\nclearance" color="#C62828"]
-  IFX_C1         -> ATI          [label="immunogenic\n→ ADA formation" style=dashed color="#C62828"]
+  IFX_C1         -> IFX_C2       [label="distribute\n(Q 0.146 L/d)"]
+  IFX_C2         -> IFX_C1       [label="return"]
+  IFX_C1         -> TNFa         [label="neutralise soluble +\nmembrane TNF" color="#6A1B9A" arrowhead=tee]
+  ATI            -> IFX_C1       [label="↑ clearance (up to 3x)" color="#C62828"]
+  Albumin_lab    -> IFX_C1       [label="low albumin\n↑ clearance" color="#C62828" style=dashed]
+  IFX_C1         -> ATI          [label="immunogenic\n(anti-drug antibody)" style=dashed color="#C62828"]
 
   ADA            -> ADA_depot    [label="SC inject\n(40 mg q2w)"]
-  ADA_depot      -> TNFa         [label="absorb → central\n→ neutralize" color="#6A1B9A"]
+  ADA_depot      -> ADA_C        [label="absorb"]
+  ADA_C          -> TNFa         [label="neutralise" color="#6A1B9A" arrowhead=tee]
 
-  UST            -> UST_C1       [label="IV induction\nthen SC 90 mg q8w"]
-  UST_C1         -> UST_C2       [label="distribute"]
-  UST_C2         -> UST_C1       [label="return"]
-  UST_C1         -> IL12         [label="block p40 subunit" color="#6A1B9A"]
-  UST_C1         -> IL23         [label="block p40 subunit" color="#6A1B9A"]
+  UST            -> UST_C1       [label="IV induction\n~6 mg/kg"]
+  UST            -> UST_C2       [label="SC 90 mg q8w"]
+  UST_C2         -> UST_C1       [label="absorb"]
+  UST_C1         -> IL12         [label="block p40 subunit" color="#6A1B9A" arrowhead=tee]
+  UST_C1         -> IL23         [label="block p40 subunit" color="#6A1B9A" arrowhead=tee]
 
-  RISA           -> IL23         [label="block p19 selectively" color="#6A1B9A"]
+  RISA           -> IL23         [label="block p19 selectively" color="#6A1B9A" arrowhead=tee]
 
   VDZ            -> VDZ_C1       [label="IV infusion"]
-  VDZ_C1         -> a4b7_RO      [label="block integrin" color="#6A1B9A"]
-  a4b7_RO        -> Th1          [label="↓ gut homing\n(gut-selective)" color="#6A1B9A"]
-  a4b7_RO        -> Th17         [label="↓ gut homing" color="#6A1B9A"]
+  VDZ_C1         -> a4b7_RO      [label="bind α4β7\n(occupancy)" color="#6A1B9A"]
+  a4b7_RO        -> Th1          [label="↓ gut homing\n(gut-selective)" color="#6A1B9A" arrowhead=tee]
+  a4b7_RO        -> Th17         [label="↓ gut homing" color="#6A1B9A" arrowhead=tee]
 
   AZA_6TGN       -> TGN          [label="TPMT / HGPRT\nmetabolism"]
-  TGN            -> TCRact       [label="↓ purine synth\n(anti-proliferative)" color="#6A1B9A"]
-  TGN            -> TNFa         [label="↓ NF-κB\ntranscription" color="#6A1B9A"]
+  TGN            -> TCRact       [label="↓ purine synth\n(anti-proliferative)" color="#6A1B9A" arrowhead=tee]
+  TGN            -> ATI          [label="suppress ATI formation\n(SONIC 0.9 vs 14.6 %)" color="#6A1B9A" arrowhead=tee]
+  TGN            -> Th1          [label="Rac1 block →\nT-cell apoptosis" color="#6A1B9A" arrowhead=tee]
 
   UPA            -> UPA_C        [label="oral (F=0.79)"]
-  UPA_C          -> JAK_STAT     [label="inhibit JAK1\n(Emax 75%)" color="#6A1B9A"]
+  UPA_C          -> JAK_STAT     [label="inhibit JAK1\n(EC50 ~7 ng/mL)" color="#6A1B9A" arrowhead=tee]
 
   PRED           -> PRED_C       [label="oral (F~0.8)"]
-  PRED_C         -> NF_kB        [label="↓ block (GR\ncomplex)" color="#6A1B9A"]
-  PRED_C         -> TNFa         [label="↓ transcription" color="#6A1B9A"]
-  PRED_C         -> IL6          [label="↓ suppress" color="#6A1B9A"]
+  PRED_C         -> NF_kB        [label="↓ block (GR\ncomplex)" color="#6A1B9A" arrowhead=tee]
+  PRED_C         -> TNFa         [label="↓ transcription" color="#6A1B9A" arrowhead=tee]
+  PRED_C         -> IL6          [label="↓ suppress" color="#6A1B9A" arrowhead=tee]
   PRED_C         -> BMD_loss     [label="↑ (side effect)\nosteoclast ↑" color="#C62828"]
 
-  BUDE           -> TNFa         [label="↓ local\nsuppression" color="#6A1B9A"]
-  MESA           -> NF_kB        [label="weak inhibit\n(5-ASA limited\nefficacy in CD)" color="#6A1B9A" style=dashed]
-  MTX            -> TCRact       [label="↓ folate antag\n(anti-proliferative)" color="#6A1B9A"]
-  MTX            -> TNFa         [label="↓ reduce\nvia adenosine" color="#6A1B9A"]
+  BUDE           -> TNFa         [label="↓ local\nsuppression" color="#6A1B9A" arrowhead=tee]
+  MESA           -> NF_kB        [label="weak inhibit\n(5-ASA limited\nefficacy in CD)" color="#6A1B9A" style=dashed arrowhead=tee]
+  MTX            -> TCRact       [label="↓ folate antag\n(anti-proliferative)" color="#6A1B9A" arrowhead=tee]
+  MTX            -> TNFa         [label="↓ reduce\nvia adenosine" color="#6A1B9A" arrowhead=tee]
 
   // ============================================================
   // EDGES — Mucosal Inflammation & Clinical Endpoints
@@ -463,15 +513,14 @@ digraph crohn_disease_qsp {
   IFNg           -> MucosalInflam [label="drive" color="#C62828"]
   IL1b           -> MucosalInflam [label="contribute" color="#C62828"]
   Neutrophil     -> MucosalInflam [label="tissue damage"]
-  IL10           -> MucosalInflam [label="↓ dampen" color="#2E7D32"]
-  Treg           -> MucosalInflam [label="↓ suppress" color="#2E7D32"]
-  BarrierFn      -> MucosalInflam [label="↓ loss of barrier\n→ ↑ inflam" color="#C62828"]
+  IL10           -> MucosalInflam [label="↓ dampen" color="#2E7D32" arrowhead=tee]
+  Treg           -> MucosalInflam [label="↓ suppress" color="#2E7D32" arrowhead=tee]
+  BarrierFn      -> MucosalInflam [label="intact barrier\nlimits inflammation" color="#2E7D32" arrowhead=tee]
   MucosalInflam  -> CRP_lab       [label="systemic reflect"]
   MucosalInflam  -> FCalprotectin [label="luminal reflect"]
   MucosalInflam  -> CDAI          [label="component"]
-  MucosalInflam  -> SES_CD        [label="endoscopic"]
+  MucosalInflam  -> SES_CD        [label="ulcer formation\n(INF^2 on intact mucosa)"]
   MucosalInflam  -> HBI           [label="component"]
-  CRP_lab        -> CDAI          [label="contribute"]
   FCalprotectin  -> MucHeal       [label="FC < 150\n→ predict"]
   SES_CD         -> MucHeal       [label="SES-CD ≤ 2"]
   CDAI           -> Remission     [label="CDAI < 150"]
@@ -504,5 +553,5 @@ digraph crohn_disease_qsp {
   Stricture      -> Surgery_risk  [label="indication"]
   MucosalInflam  -> Hospitalization [label="drives"]
   Hospitalization -> Surgery_risk [label="escalate to OR"]
-  ESR_lab        -> CDAI          [label="not included\nbut correlates"]
+  MucosalInflam  -> ESR_lab       [label="systemic reflect"]
 }
