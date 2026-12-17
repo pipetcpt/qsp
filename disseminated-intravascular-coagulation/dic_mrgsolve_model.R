@@ -1,7 +1,7 @@
 ## =====================================================================
 ##  dic_mrgsolve_model.R
 ##  Disseminated Intravascular Coagulation (DIC) — QSP / PK-PD model
-##  49 ODE compartments · 15 therapeutic scenarios
+##  50 ODE compartments · 16 therapeutic scenarios
 ##
 ##  파종성 혈관내 응고 — 정량적 시스템 약리학 모델
 ## ---------------------------------------------------------------------
@@ -60,7 +60,7 @@ library(dplyr)
 dic_code <- '
 
 $PROB
-# Disseminated Intravascular Coagulation — QSP model (49 ODEs)
+# Disseminated Intravascular Coagulation — QSP model (50 ODEs)
 
 $PARAM @annotated
 // ---------------- trigger ----------------
@@ -69,8 +69,9 @@ SRCCTL  : 1.0     : source-control multiplier on pathogen clearance (-)
 KHP     : 0.30    : half-saturating pathogen load for the inflammatory hazard (-)
 KGB     : 0.010   : APL blast growth rate (1/h)
 BMAX    : 120     : APL blast carrying capacity (10^9/L)
-KDIFF   : 0.020   : ATRA-driven blast differentiation rate (1/h)
-EC50ATRA: 0.05    : ATRA EC50 for differentiation (mg/L)
+KDIFF   : 0.050   : ATRA-driven blast differentiation rate (1/h)
+KE0ATRA : 0.060   : ATRA effect-compartment equilibration rate; retinoid-receptor signalling is slow relative to the 1.5 h plasma half-life (1/h)
+EC50ATRA: 0.05    : ATRA EC50 for differentiation, on the EFFECT-SITE concentration (mg/L)
 EMAXATRA: 1.0     : ATRA maximal differentiation effect (-)
 TFEXO   : 0.0     : direct tissue-factor input (trauma/obstetric) (1/h)
 
@@ -358,6 +359,7 @@ TXAC  :     0 : tranexamic acid amount (mg)
 ATRAD :     0 : ATRA gut depot (mg)
 ATRAC :     0 : ATRA central amount (mg)
 ARGA  :     0 : argatroban amount (mg)
+ATRAE :     0 : ATRA effect-site concentration (mg/L)
 
 // NOTE: initial conditions are declared HERE, not as <CMT>_0 assignments in
 // $MAIN.  $MAIN runs before every simulation and would silently overwrite the
@@ -382,9 +384,11 @@ double PATHv  = pos(PATH);
 double BLASTv = pos(BLAST);
 
 // ---------------- inflammation (increment-driven) ----------------
-double ATRAE = EMAXATRA * ATRAC / VATR / (EC50ATRA + ATRAC / VATR);
+double CATRA = ATRAC / VATR;                       // plasma ATRA (mg/L)
+dxdt_ATRAE   = KE0ATRA * (CATRA - ATRAE);          // effect site
+double ATRAEF = EMAXATRA * pos(ATRAE) / (EC50ATRA + pos(ATRAE));
 dxdt_PATH  = -KCLRP * SRCCTL * PATHv * (1.0 - 0.5 * OLIV);
-dxdt_BLAST =  KGB * BLASTv * (1.0 - BLASTv / BMAX) - KDIFF * ATRAE * BLASTv;
+dxdt_BLAST =  KGB * BLASTv * (1.0 - BLASTv / BMAX) - KDIFF * ATRAEF * BLASTv;
 
 dxdt_IL6 = KDIL6 * (IL6B + KSIL6 * SIL6 * PATHv + KIL6BL * BLASTv - IL6);
 dxdt_TNF = KDTNF * (TNFB + KSTNF * SIL6 * PATHv + KTNFBL * BLASTv - TNF);
@@ -452,8 +456,7 @@ double KCONS = KC0 * THRv / (KTHRC + THRv);
 double LIVF  = 1.0 - 0.85 * OLIV;             // hepatic synthetic feedback
 double LEAK  = KLEAK * (1.0 - GLX);
 
-#define ZYM(X, TH, W, APMUL, EXTRA) \
-  ( (0.693147/(TH)) * (APMUL) * LIVF - (0.693147/(TH)) * pos(X) - ((KCONS)*(W) + (EXTRA)) * pos(X) )
+#define ZYM(X, TH, W, APMUL, EXTRA) ( (0.693147/(TH)) * (APMUL) * LIVF - (0.693147/(TH)) * pos(X) - ((KCONS)*(W) + (EXTRA)) * pos(X) )
 
 double APCT = APC + CAPCX;
 dxdt_FII   = ZYM(FII,   THF2,  WF2,  1.0, 0.0);
@@ -507,10 +510,10 @@ dxdt_PAI1 = KDPAI * (PAIB - PAI1) + KSPAI * SPAI * APF - KAPCPAI * APCT * pos(PA
 double TPAnM = pos(TPA)  * 0.0147;            // 68 kDa
 double PAInM = pos(PAI1) * 0.0222 * PAIACT;   // 45 kDa, active fraction only
 double ANX   = 1.0 + KANX * BLASTv / (KBL50 + BLASTv);
-double FREETPA = TPAnM * (FLOC + (1.0 - FLOC) / (1.0 + PAInM / KPAI)) * ANX;
+double FREETPAv = TPAnM * (FLOC + (1.0 - FLOC) / (1.0 + PAInM / KPAI)) * ANX;
 
 double FSURF = FDEP / (KFS + FDEP);
-double vPLN  = (KPG * FREETPA * pos(PLG) * FSURF
+double vPLN  = (KPG * FREETPAv * pos(PLG) * FSURF
              +  KUPA * BLASTv / (KBL50 + BLASTv) * pos(PLG)) * TXAI;
 dxdt_PLN  = vPLN - (KA2AP * A2v + KDPLN) * PLNv;
 dxdt_A2AP = KDA2 * (1.0 - A2v) - CA2 * PLNv * A2v;
@@ -630,6 +633,7 @@ capture FREETPA = TPAnMT * (FLOC + (1.0 - FLOC) / (1.0 + PAInMT / KPAI))
                 * (1.0 + KANX * BLAST / (KBL50 + BLAST));
 capture APCPROD = TM * EPCR * PC;        // the three fractions that multiply
 capture APCTHR  = (THR > 1e-9) ? APC / THR : 0;   // APC generated per unit thrombin
+capture ATRAEFF = EMAXATRA * ATRAE / (EC50ATRA + ATRAE);  // ATRA differentiation drive
 '
 
 mod <- mcode_cache("dic_qsp", dic_code, atol = 1e-9, rtol = 1e-7, maxsteps = 1e6)
@@ -684,7 +688,8 @@ AETIOLOGY <- list(
 ev_c <- function(...) {
   parts <- Filter(Negate(is.null), list(...))
   if (!length(parts)) return(NULL)
-  as.ev(dplyr::bind_rows(lapply(parts, as.data.frame)))
+  df <- dplyr::bind_rows(lapply(parts, as.data.frame))
+  as.ev(df[order(df$time), , drop = FALSE])
 }
 
 bolus <- function(cmt, amt, times) ev(time = times, amt = amt, cmt = cmt)
@@ -715,7 +720,8 @@ run_dic <- function(aet = "sepsis", events = NULL, infusions = NULL,
   A <- AETIOLOGY[[aet]]
   if (is.null(A)) stop("unknown aetiology: ", aet)
 
-  m <- mod %>% param(modifyList(A$par, par))
+  pp <- modifyList(A$par, par)
+  m  <- if (length(pp)) param(mod, pp) else mod
   if (length(A$init)) m <- m %>% init(A$init)
 
   if (is.null(infusions) || !nrow(infusions)) {
@@ -723,7 +729,7 @@ run_dic <- function(aet = "sepsis", events = NULL, infusions = NULL,
   }
 
   ## Integrate segment by segment so infusion rates can switch mid-run.
-  cmts  <- as.character(mrgsolve::cmt(mod))
+  cmts  <- names(as.list(mrgsolve::init(mod)))
   brk   <- sort(unique(c(0, infusions$time[infusions$time < end], end)))
   edf   <- if (is.null(events)) NULL else as.data.frame(events)
   cur   <- m
@@ -843,6 +849,8 @@ run_all <- function(end = 672) dplyr::bind_rows(lapply(names(SCEN), run_scenario
 summarise_dic <- function(df, hours = c(24, 48, 96, 672)) {
   df %>%
     dplyr::filter(time %in% hours) %>%
+    ## a dosing time carries both a pre- and a post-dose record; keep one
+    dplyr::group_by(scenario, time) %>% dplyr::slice_tail(n = 1) %>% dplyr::ungroup() %>%
     dplyr::transmute(scenario, time,
       PLT = round(PLTc), FIB = round(FIBc), INR = round(INR, 2),
       DD = round(DDc, 1), AT = round(ATpc), PC = round(PCpc),
@@ -912,14 +920,29 @@ apc_timing_sweep <- function(starts = c(0, 6, 12, 24, 30, 48, 72, 96)) {
 ##      H rTM            43.8 %      I rhAPC early      37.4 %
 ##      J rhAPC late     35.8 %      L TXA              51.1 %
 ##      M argatroban     32.2 %      N APL supportive   32.8 %
-##      O APL + ATRA      7.5 %      Q APL+ATRA+TXA     21.8 %
-##      R APL+ATRA+plts   6.7 %
+##      O APL + ATRA      4.6 %      Q APL+ATRA+TXA     18.9 %
+##      R APL+ATRA+plts   4.1 %
+##
+##  (The three ATRA arms above were re-derived in the 2026-12-17 validation.
+##   ATRA now acts through an effect compartment, ATRAE, with KE0ATRA 0.06/h.
+##   Before that fix the drug was driven by the instantaneous plasma
+##   concentration of a molecule with a 1.4 h half-life, so the q12h dose
+##   spent almost all of its time far below EC50ATRA; blasts fell only from
+##   30 to 25 x10^9/L in 28 days and the coagulopathy never resolved.  With
+##   the effect site, the simulated differentiation drive is 0.52 of maximal,
+##   blasts halve every ~36 h, fibrinogen is 139 mg/dL at day 7 and 235 at
+##   day 14, D-dimer falls 22 -> 2.0 mg/L by day 7, and platelets recover.)
 ##
 ##  Agreement and disagreement with the trials (both stated):
 ##    AGREES  rhAPC early -5.9 points vs PROWESS -6.1
 ##    AGREES  AT concentrate without heparin -7.3 vs KyberSept subgroup -5.8
 ##    AGREES  thrombomodulin alfa essentially neutral, as in SCARLET
-##    AGREES  ATRA cuts APL early death by ~three quarters
+##    AGREES  ATRA cuts APL early death from 32.8 % to 4.6 %; clinical
+##            early-death rates are ~20-30 % without and ~5-10 % with ATRA,
+##            so the treated arm is at or just below the clinical floor
+##    PARTLY  the simulated coagulopathy resolves more slowly than reported:
+##            fibrinogen reaches 139 mg/dL at day 7 and 235 at day 14,
+##            whereas the literature describes normalisation in 2-5 days
 ##    AGREES  antifibrinolytics on top of ATRA are harmful in APL
 ##    DISAGREES  the model makes UFH (-15 points) and AT+UFH (-20 points)
 ##               far more effective than any trial or meta-analysis has

@@ -107,7 +107,7 @@ ui <- navbarPage(
         div(class = "noteblock",
             strong("Read this tab as the model's central claim."),
             " Thrombotic and haemorrhagic DIC are not two diseases with two",
-            " models. They are the same 49 equations at two settings of",
+            " models. They are the same 50 equations at two settings of",
             " SIL6/APOSF (clock 1) and SPAI/KANX (clock 2). Everything on the",
             " other nine tabs follows arithmetically from what you set here."),
         plotOutput("p_trigger", height = "320px"),
@@ -581,14 +581,14 @@ server <- function(input, output, session) {
     })
   })
   output$p_compare <- renderPlot({
-    d <- allarms(); req(d)
+    d <- allarms(); shiny::req(d)
     ggplot(d, aes(time / 24, .data[[input$cmpvar]], colour = scenario)) +
       geom_line(linewidth = 0.9) +
       labs(x = "Days", y = input$cmpvar, colour = NULL,
            title = "Therapeutic scenario comparison") + theme_dic()
   })
   output$t_compare <- renderDT({
-    d <- allarms(); req(d)
+    d <- allarms(); shiny::req(d)
     datatable(summarise_dic(d, hours = c(48, 672)),
               options = list(pageLength = 20, scrollX = TRUE), rownames = FALSE)
   })

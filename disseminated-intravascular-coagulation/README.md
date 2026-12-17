@@ -20,7 +20,7 @@ DIC는 교과서에서 늘 두 얼굴로 서술됩니다. 패혈증에서는 미
 환자는 첫날부터 출혈합니다.
 
 이 모델은 그 답을 **가정하지 않고 산술로 유도되도록** 설계했습니다.
-49개 미분방정식은 두 표현형에 대해 **완전히 동일**합니다. 달라지는 것은
+50개 미분방정식은 두 표현형에 대해 **완전히 동일**합니다. 달라지는 것은
 파라미터 **네 개**뿐이며, 그 네 개는 서로 독립적인 **두 개의 시계**를
 설정합니다.
 
@@ -323,18 +323,20 @@ protein C는 τ = 7.5시간이므로 **약 22시간 만에 바닥에 도달**합
 |---|---|
 | [`dic_qsp_model.dot`](dic_qsp_model.dot) | 기계론적 지도 소스 — 139 노드 · 17 클러스터 · 242 엣지 |
 | [`dic_qsp_model.svg`](dic_qsp_model.svg) / [`.png`](dic_qsp_model.png) | 렌더링된 지도 |
-| [`dic_mrgsolve_model.R`](dic_mrgsolve_model.R) | 49 ODE mrgsolve 모델 + 16개 치료 시나리오 + 보정 기록 |
+| [`dic_mrgsolve_model.R`](dic_mrgsolve_model.R) | 50 ODE mrgsolve 모델 + 16개 치료 시나리오 + 보정 기록 |
 | [`dic_shiny_app.R`](dic_shiny_app.R) | 10탭 인터랙티브 대시보드 |
-| [`dic_references.md`](dic_references.md) | 80편 문헌 (78 PubMed 링크) + 방정식↔문헌 대응표 |
+| [`dic_references.md`](dic_references.md) | 80편 문헌 (79편 PubMed 링크 전수 검증 완료, 1편은 소프트웨어 인용) + 방정식↔문헌 대응표 |
+| [`dic_validation_report.md`](dic_validation_report.md) | 2026-12-17 검증 보고서 |
 
-### 49개 구획
+### 50개 구획
 
 트리거·염증 7 (`PATH BLAST IL6 TNF NET HIST TF`) · 내피 3 (`TM EPCR GLX`) ·
 응고인자 10 (`FII FV FVII FVIII FX AT PC PS TFPI FIB`) · 활성효소 3
 (`THR FXA APC`) · 혈소판 2 (`PLT PACT`) · 피브린 2 (`SFM FDEP`) ·
 섬유소용해 6 (`TPA PAI1 PLG PLN A2AP TAFIA`) · 표지자 1 (`DD`) ·
 장기 4 (`OKID OLIV OLUN OCNS`) · 결과 2 (`BLEEDC CUMH`) ·
-약물 PK 9 (`HEPC ENXD ENXC RTM APCX TXAC ATRAD ATRAC ARGA`)
+약물 PK 10 (`HEPC ENXD ENXC RTM APCX TXAC ATRAD ATRAC ARGA ATRAE`) —
+`ATRAE`는 ATRA 효과구획(effect site)입니다.
 
 ### 16개 치료 시나리오
 
@@ -353,9 +355,9 @@ protein C는 τ = 7.5시간이므로 **약 22시간 만에 바닥에 도달**합
 | L | + tranexamic acid | 76 | 245 | 1.59 | 51.1% |
 | M | + 아르가트로반 (직접 트롬빈 억제) | 116 | 322 | 0.91 | 32.2% |
 | **N** | **APL DIC · 지지요법만** | **31** | **101** | **0.19** | **32.8%** |
-| O | APL + ATRA | 33 | 108 | 0.19 | 7.5% |
-| Q | APL + ATRA + 섬유소원 + TXA | 30 | 338 | 1.04 | 21.8% |
-| R | APL + ATRA + 혈소판 | 54 | 105 | 0.20 | 6.7% |
+| O | APL + ATRA | 33 | 109 | 0.19 | 4.6% |
+| Q | APL + ATRA + 섬유소원 + TXA | 30 | 439 | 1.04 | 18.9% |
+| R | APL + ATRA + 혈소판 | 95 | 106 | 0.20 | 4.1% |
 
 C와 N을 나란히 보십시오. **APL의 침착 피브린(0.19)은 패혈증(1.29)의 15%**
 입니다. 같은 방정식, 같은 소비 과정인데 재고가 쌓이지 않습니다 —
@@ -366,7 +368,7 @@ C와 N을 나란히 보십시오. **APL의 침착 피브린(0.19)은 패혈증(1
 
 ## 검증 (Verification)
 
-mrgsolve 모델의 49개 ODE 전부를 **독립적으로 Python/scipy(LSODA)로
+mrgsolve 모델의 ODE 전부를 **독립적으로 Python/scipy(LSODA)로
 재구현**하여 28일간 적분했습니다. 이 과정에서 다음 결함들이 드러나
 수정되었습니다.
 
