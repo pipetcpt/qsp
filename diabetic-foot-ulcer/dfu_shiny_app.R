@@ -32,7 +32,7 @@ library(ggplot2)
 library(DT)
 library(purrr)
 
-mod <- mread_cache("dfu", "dfu_mrgsolve_model.R")
+mod <- mread_cache("dfu_mrgsolve_model.R")
 
 ## ---------------------------------------------------------------------------
 ## Helpers
@@ -379,10 +379,10 @@ server <- function(input, output, session) {
       DEFORMITY = input$DEFORMITY, BACT0 = input$BACT0,
       PROBE_BONE = as.numeric(input$PROBE_BONE),
       DEV_EFF = unname(dev["eff"]), ADHERENCE = input$ADHERENCE,
-      R_BEC = as.numeric(input$bec), R_NOSF = as.numeric(input$nosf),
-      R_ESM = as.numeric(input$esm), R_CTP = as.numeric(input$ctp),
-      NPWT = as.numeric(input$npwt), R_OXY = as.numeric(input$hbot),
-      R_ABX = as.numeric(input$abx), T_ABX_END = input$T_ABX_END,
+      RIN_BEC = as.numeric(input$bec), RIN_NOSF = as.numeric(input$nosf),
+      RIN_ESM = as.numeric(input$esm), RIN_CTP = as.numeric(input$ctp),
+      NPWT = as.numeric(input$npwt), RIN_OXY = as.numeric(input$hbot),
+      RIN_ABX = as.numeric(input$abx), T_ABX_END = input$T_ABX_END,
       RIF_ON = as.numeric(input$rif),
       T_REVASC = if (input$revasc) input$T_REVASC else 1e6,
       REVASC_GAIN = if (input$revasc) 0.45 else 0,
@@ -540,10 +540,10 @@ server <- function(input, output, session) {
   })
   output$p_bec <- renderPlot({
     bind_rows(
-      run_one(modifyList(current_pars(), list(R_BEC = 1, R_NOSF = 0)),
+      run_one(modifyList(current_pars(), list(RIN_BEC = 1, RIN_NOSF = 0)),
               as.numeric(input$deb), end = input$end) %>%
         transmute(time, BEC_W, PDGF_TOT_o, arm = "becaplermin alone"),
-      run_one(modifyList(current_pars(), list(R_BEC = 1, R_NOSF = 1)),
+      run_one(modifyList(current_pars(), list(RIN_BEC = 1, RIN_NOSF = 1)),
               as.numeric(input$deb), end = input$end) %>%
         transmute(time, BEC_W, PDGF_TOT_o, arm = "becaplermin + TLC-NOSF")
     ) %>% pivot_longer(c(BEC_W, PDGF_TOT_o)) %>%
@@ -681,25 +681,25 @@ server <- function(input, output, session) {
     "standard care (RCW 28%)"       = list(DEV_EFF = 0.87, ADHERENCE = 0.28),
     "total contact cast"            = list(DEV_EFF = 0.85, ADHERENCE = 1.00),
     "RCW at 100% adherence"         = list(DEV_EFF = 0.87, ADHERENCE = 1.00),
-    "+ becaplermin"                 = list(DEV_EFF = 0.87, ADHERENCE = 0.28, R_BEC = 1),
-    "+ TLC-NOSF"                    = list(DEV_EFF = 0.87, ADHERENCE = 0.28, R_NOSF = 1),
+    "+ becaplermin"                 = list(DEV_EFF = 0.87, ADHERENCE = 0.28, RIN_BEC = 1),
+    "+ TLC-NOSF"                    = list(DEV_EFF = 0.87, ADHERENCE = 0.28, RIN_NOSF = 1),
     "+ both"                        = list(DEV_EFF = 0.87, ADHERENCE = 0.28,
-                                           R_BEC = 1, R_NOSF = 1),
+                                           RIN_BEC = 1, RIN_NOSF = 1),
     "ischaemic"                     = list(DEV_EFF = 0.87, ADHERENCE = 0.28,
                                            PERF0 = 0.32, PERF_TGT = 0.32),
     "revascularised d14"            = list(DEV_EFF = 0.87, ADHERENCE = 0.28,
                                            PERF0 = 0.32, PERF_TGT = 0.32,
                                            T_REVASC = 14, REVASC_GAIN = 0.45),
     "optimal bundle"                = list(DEV_EFF = 0.85, ADHERENCE = 1.00,
-                                           R_BEC = 1, R_NOSF = 1),
+                                           RIN_BEC = 1, RIN_NOSF = 1),
     "optimal bundle + remission care" = list(DEV_EFF = 0.85, ADHERENCE = 1.00,
-                                             R_BEC = 1, R_NOSF = 1, FOOTWEAR = 1,
+                                             RIN_BEC = 1, RIN_NOSF = 1, FOOTWEAR = 1,
                                              TEMPMON = 1, EDU = 1, SURVEIL = 1,
                                              HBA1C_TGT = 7)
   )
 
   comp <- eventReactive(input$go2, {
-    req(length(input$scen) > 0)
+    shiny::req(length(input$scen) > 0)   # mrgsolve also exports req()
     imap_dfr(SCEN[input$scen], function(extra, nm) {
       per <- if (grepl("optimal", nm)) 7 else as.numeric(input$deb)
       run_one(modifyList(current_pars(), extra), per, end = max(input$end, 540)) %>%

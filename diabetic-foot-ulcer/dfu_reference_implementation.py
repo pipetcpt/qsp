@@ -92,15 +92,15 @@ P = dict(
     K_ON_OST=0.045, K_OFF_OST=0.25, EC50_ABX_B=0.25, K_SURG=2.5,
     NECRO=0.35,
     # --- drug PK ------------------------------------------------------------
-    KA_BEC=1.20, KOUT_BEC=0.15, KDEG_BEC_PROT=5.00, R_BEC=0.0,
+    KA_BEC=1.20, KOUT_BEC=0.15, KDEG_BEC_PROT=5.00, RIN_BEC=0.0,
     E_BEC=1.80, EC50_BEC=0.30, H_BEC=2.0, T_BEC_END=140.0,
-    R_NOSF=0.0, KOUT_NOSF=0.90, T_NOSF_END=140.0, EMAX_NOSF=0.62, EC50_NOSF=0.50,
-    KA_ESM=1.50, KOUT_ESM=1.30, R_ESM=0.0, E_ESM=0.55, EC50_ESM=0.40, T_ESM_END=84.0,
-    R_ABX=0.0, T_ABX_END=14.0, KOUT_ABX=1.60, KTR_ABX_W=0.90, KOUT_ABX_W=1.10,
+    RIN_NOSF=0.0, KOUT_NOSF=0.90, T_NOSF_END=140.0, EMAX_NOSF=0.62, EC50_NOSF=0.50,
+    KA_ESM=1.50, KOUT_ESM=1.30, RIN_ESM=0.0, E_ESM=0.55, EC50_ESM=0.40, T_ESM_END=84.0,
+    RIN_ABX=0.0, T_ABX_END=14.0, KOUT_ABX=1.60, KTR_ABX_W=0.90, KOUT_ABX_W=1.10,
     F_BONE=0.35, KTR_ABX_B=0.25, KOUT_ABX_B=0.45, RIF_ON=0.0,
-    R_CTP=0.0, T_CTP_END=56.0, KOUT_CTP=0.085, E_CTP=0.85, EC50_CTP=0.35,
-    R_OXY=0.0, T_OXY_END=40.0, KOUT_OXY=8.0, E_OXY=22.0,
-    R_DEBR=0.0, KOUT_DEBR=8.0, DEBR_PERIOD=14.0, T_DEBR_END=1e6,
+    RIN_CTP=0.0, T_CTP_END=56.0, KOUT_CTP=0.085, E_CTP=0.85, EC50_CTP=0.35,
+    RIN_OXY=0.0, T_OXY_END=40.0, KOUT_OXY=8.0, E_OXY=22.0,
+    RIN_DEBR=0.0, KOUT_DEBR=8.0, DEBR_PERIOD=14.0, T_DEBR_END=1e6,
     NPWT=0.0, DPP4I=0.0,
     # --- outcomes -----------------------------------------------------------
     TAU_SCAR=60.0, SCAR_MAX_TENS=0.80,
@@ -219,18 +219,18 @@ def derivatives(t, y, p):
     on_abx = window(t, 0.0, p["T_ABX_END"])
     on_ctp = window(t, 0.0, p["T_CTP_END"])
     on_oxy = window(t, 0.0, p["T_OXY_END"])
-    D("BEC_D", p["R_BEC"] * on_bec * open_w - p["KA_BEC"] * s["BEC_D"])
+    D("BEC_D", p["RIN_BEC"] * on_bec * open_w - p["KA_BEC"] * s["BEC_D"])
     D("BEC_W", p["KA_BEC"] * s["BEC_D"]
                - (p["KOUT_BEC"] + p["KDEG_BEC_PROT"] * PROT) * s["BEC_W"])
-    D("NOSF", p["R_NOSF"] * on_nosf * open_w - p["KOUT_NOSF"] * s["NOSF"])
-    D("ESM_D", p["R_ESM"] * on_esm * open_w - p["KA_ESM"] * s["ESM_D"])
+    D("NOSF", p["RIN_NOSF"] * on_nosf * open_w - p["KOUT_NOSF"] * s["NOSF"])
+    D("ESM_D", p["RIN_ESM"] * on_esm * open_w - p["KA_ESM"] * s["ESM_D"])
     D("ESM_W", p["KA_ESM"] * s["ESM_D"] - p["KOUT_ESM"] * s["ESM_W"])
-    D("ABX_C", p["R_ABX"] * on_abx - (p["KOUT_ABX"] + p["KTR_ABX_W"] + p["KTR_ABX_B"]) * s["ABX_C"])
+    D("ABX_C", p["RIN_ABX"] * on_abx - (p["KOUT_ABX"] + p["KTR_ABX_W"] + p["KTR_ABX_B"]) * s["ABX_C"])
     D("ABX_W", p["KTR_ABX_W"] * s["ABX_C"] - p["KOUT_ABX_W"] * s["ABX_W"])
     D("ABX_B", p["KTR_ABX_B"] * p["F_BONE"] * s["ABX_C"] * (1.0 + 1.8 * p["RIF_ON"])
                - p["KOUT_ABX_B"] * s["ABX_B"])
-    D("CTP", p["R_CTP"] * on_ctp * open_w - p["KOUT_CTP"] * s["CTP"])
-    D("OXY", p["R_OXY"] * on_oxy - p["KOUT_OXY"] * s["OXY"])
+    D("CTP", p["RIN_CTP"] * on_ctp * open_w - p["KOUT_CTP"] * s["CTP"])
+    D("OXY", p["RIN_OXY"] * on_oxy - p["KOUT_OXY"] * s["OXY"])
     D("DEBR", -p["KOUT_DEBR"] * s["DEBR"])              # bolus-driven
 
     # ===== 2. slow systemic axes ===========================================
@@ -336,7 +336,7 @@ def derivatives(t, y, p):
 
     D("AREA", (-EDGE * PERIM - CONTR + REINJ) * open_w)
     D("DEPTH", (-p["K_FILL"] * s["GRAN"] + 0.06 * s["OSTEO"] + 0.04 * bf * (1 - s["GRAN"]))
-               * open_w * (1.0 if s["DEPTH"] > 0.05 else 0.0))
+               * open_w * sw(s["DEPTH"], 0.05, 0.004))
 
     # ===== 9. outcomes =====================================================
     D("SCAR", healed * (1.0 - s["SCAR"]) / p["TAU_SCAR"] - open_w * 0.10 * s["SCAR"])
@@ -352,10 +352,10 @@ def derivatives(t, y, p):
                                 + 1.2 * (1.0 - s["PERF"]) ** 2
                                 + 0.9 * max(bf - 0.6, 0.0) * 2.5) * open_w))
     D("UFD", healed)
-    D("ABXD", on_abx if p["R_ABX"] > 0 else 0.0)
-    D("TOXIDX", (p["W_TOX_ABX"] * on_abx * (1.0 if p["R_ABX"] > 0 else 0.0)
-                 + p["W_TOX_HBOT"] * on_oxy * (1.0 if p["R_OXY"] > 0 else 0.0)
-                 + p["W_TOX_BEC"] * on_bec * (1.0 if p["R_BEC"] > 0 else 0.0)
+    D("ABXD", on_abx if p["RIN_ABX"] > 0 else 0.0)
+    D("TOXIDX", (p["W_TOX_ABX"] * on_abx * (1.0 if p["RIN_ABX"] > 0 else 0.0)
+                 + p["W_TOX_HBOT"] * on_oxy * (1.0 if p["RIN_OXY"] > 0 else 0.0)
+                 + p["W_TOX_BEC"] * on_bec * (1.0 if p["RIN_BEC"] > 0 else 0.0)
                  + p["W_TOX_TCC"] * (p["DEV_EFF"] * on_off)) / 100.0)
     D("AUCEDGE", EDGE)
 
@@ -410,10 +410,10 @@ def run(p, tmax=540.0, h=None, events=None):
     t = 0.0
     # scheduled debridement pulses
     deb = []
-    if p["R_DEBR"] > 0:
+    if p["RIN_DEBR"] > 0:
         k = 0
         while k * p["DEBR_PERIOD"] < min(tmax, p["T_DEBR_END"]):
-            deb.append((k * p["DEBR_PERIOD"], "DEBR", p["R_DEBR"]))
+            deb.append((k * p["DEBR_PERIOD"], "DEBR", p["RIN_DEBR"]))
             k += 1
     ev = sorted(list(ev) + deb, key=lambda e: e[0])
 
@@ -537,61 +537,61 @@ def base(**kw):
 
 def standard_care(**kw):
     """Sharp debridement q2wk + removable cast walker at real-world adherence."""
-    return base(DEV_EFF=0.87, ADHERENCE=0.28, R_DEBR=1.0, DEBR_PERIOD=14.0, **kw)
+    return base(DEV_EFF=0.87, ADHERENCE=0.28, RIN_DEBR=1.0, DEBR_PERIOD=14.0, **kw)
 
 
 SCENARIOS = {
     "S01 no offloading (dressing only)":
-        base(R_DEBR=1.0, DEBR_PERIOD=14.0),
+        base(RIN_DEBR=1.0, DEBR_PERIOD=14.0),
     "S02 standard care (RCW 28% adherence, debride q2wk)":
         standard_care(),
     "S03 total contact cast (irremovable)":
-        base(DEV_EFF=0.85, ADHERENCE=1.00, R_DEBR=1.0, DEBR_PERIOD=14.0),
+        base(DEV_EFF=0.85, ADHERENCE=1.00, RIN_DEBR=1.0, DEBR_PERIOD=14.0),
     "S04 removable walker, PERFECT adherence":
-        base(DEV_EFF=0.87, ADHERENCE=1.00, R_DEBR=1.0, DEBR_PERIOD=14.0),
+        base(DEV_EFF=0.87, ADHERENCE=1.00, RIN_DEBR=1.0, DEBR_PERIOD=14.0),
     "S05 half-shoe / therapeutic shoe":
-        base(DEV_EFF=0.40, ADHERENCE=0.55, R_DEBR=1.0, DEBR_PERIOD=14.0),
+        base(DEV_EFF=0.40, ADHERENCE=0.55, RIN_DEBR=1.0, DEBR_PERIOD=14.0),
     "S06 TCC + weekly debridement":
-        base(DEV_EFF=0.85, ADHERENCE=1.00, R_DEBR=1.0, DEBR_PERIOD=7.0),
+        base(DEV_EFF=0.85, ADHERENCE=1.00, RIN_DEBR=1.0, DEBR_PERIOD=7.0),
     "S07 TCC + debridement q4wk":
-        base(DEV_EFF=0.85, ADHERENCE=1.00, R_DEBR=1.0, DEBR_PERIOD=28.0),
+        base(DEV_EFF=0.85, ADHERENCE=1.00, RIN_DEBR=1.0, DEBR_PERIOD=28.0),
     "S08 standard care + becaplermin gel":
-        standard_care(R_BEC=1.00),
+        standard_care(RIN_BEC=1.00),
     "S09 standard care + TLC-NOSF dressing":
-        standard_care(R_NOSF=1.00),
+        standard_care(RIN_NOSF=1.00),
     "S10 standard care + becaplermin + TLC-NOSF":
-        standard_care(R_BEC=1.00, R_NOSF=1.00),
+        standard_care(RIN_BEC=1.00, RIN_NOSF=1.00),
     "S11 standard care + esmolol 14% gel":
-        standard_care(R_ESM=1.00),
+        standard_care(RIN_ESM=1.00),
     "S12 ISCHAEMIC wound (PERF 0.32) + becaplermin":
-        standard_care(PERF0=0.32, PERF_TGT=0.32, R_BEC=1.00),
+        standard_care(PERF0=0.32, PERF_TGT=0.32, RIN_BEC=1.00),
     "S13 ISCHAEMIC, revascularised d14, then becaplermin":
         standard_care(PERF0=0.32, PERF_TGT=0.32, T_REVASC=14.0,
-                      REVASC_GAIN=0.45, R_BEC=1.00),
+                      REVASC_GAIN=0.45, RIN_BEC=1.00),
     "S14 infected wound, 14-d antibiotic alone (no debridement)":
-        base(DEV_EFF=0.87, ADHERENCE=0.28, BACT0=7.4, R_ABX=1.0, T_ABX_END=14.0,
+        base(DEV_EFF=0.87, ADHERENCE=0.28, BACT0=7.4, RIN_ABX=1.0, T_ABX_END=14.0,
              T_DEBR_END=0.0),
     "S15 infected wound, 14-d antibiotic + weekly debridement":
-        base(DEV_EFF=0.87, ADHERENCE=0.28, BACT0=7.4, R_ABX=1.0, T_ABX_END=14.0,
-             R_DEBR=1.0, DEBR_PERIOD=7.0),
+        base(DEV_EFF=0.87, ADHERENCE=0.28, BACT0=7.4, RIN_ABX=1.0, T_ABX_END=14.0,
+             RIN_DEBR=1.0, DEBR_PERIOD=7.0),
     "S16 OSTEOMYELITIS, 6-week antibiotic only":
-        standard_care(BACT0=7.4, PROBE_BONE=1.0, R_ABX=1.0, T_ABX_END=42.0),
+        standard_care(BACT0=7.4, PROBE_BONE=1.0, RIN_ABX=1.0, T_ABX_END=42.0),
     "S17 OSTEOMYELITIS, resection d7 + 3-week antibiotic":
-        standard_care(BACT0=7.4, PROBE_BONE=1.0, R_ABX=1.0, T_ABX_END=21.0),
+        standard_care(BACT0=7.4, PROBE_BONE=1.0, RIN_ABX=1.0, T_ABX_END=21.0),
     "S18 standard care + HBOT (daily 90 min)":
-        standard_care(R_OXY=1.0),
+        standard_care(RIN_OXY=1.0),
     "S19 standard care + cellular tissue product":
-        standard_care(R_CTP=1.0),
+        standard_care(RIN_CTP=1.0),
     "S20 standard care + NPWT":
         standard_care(NPWT=1.0),
     "S21 intensive glycaemic control (A1c 9.0 -> 7.0)":
         standard_care(HBA1C_TGT=7.0),
     "S22 OPTIMAL BUNDLE (TCC + q1wk debride + NOSF + becaplermin)":
-        base(DEV_EFF=0.85, ADHERENCE=1.00, R_DEBR=1.0, DEBR_PERIOD=7.0,
-             R_BEC=1.00, R_NOSF=1.00),
+        base(DEV_EFF=0.85, ADHERENCE=1.00, RIN_DEBR=1.0, DEBR_PERIOD=7.0,
+             RIN_BEC=1.00, RIN_NOSF=1.00),
     "S23 OPTIMAL BUNDLE + remission care (footwear+temp+education)":
-        base(DEV_EFF=0.85, ADHERENCE=1.00, R_DEBR=1.0, DEBR_PERIOD=7.0,
-             R_BEC=1.00, R_NOSF=1.00, FOOTWEAR=1.0, TEMPMON=1.0,
+        base(DEV_EFF=0.85, ADHERENCE=1.00, RIN_DEBR=1.0, DEBR_PERIOD=7.0,
+             RIN_BEC=1.00, RIN_NOSF=1.00, FOOTWEAR=1.0, TEMPMON=1.0,
              EDU=1.0, SURVEIL=1.0, HBA1C_TGT=7.0),
 }
 
@@ -838,7 +838,7 @@ def print_anchors():
     for nm, dev, adh, obs in (("TCC", 0.85, 1.00, 33.5),
                               ("removable cast walker", 0.87, 0.28, 50.4),
                               ("half-shoe", 0.40, 0.55, 61.0)):
-        r = summarise(base(DEV_EFF=dev, ADHERENCE=adh, R_DEBR=1.0,
+        r = summarise(base(DEV_EFF=dev, ADHERENCE=adh, RIN_DEBR=1.0,
                            DEBR_PERIOD=14.0, AREA0=1.4), tmax=300.0)
         print(f"  {nm:<24} observed {obs:5.1f} d    model {fmt(r['tclose'],1):>6} d")
     print()
@@ -861,14 +861,14 @@ def print_anchors():
     print()
     print("Wieman 1998 Diabetes Care 21:822 -- becaplermin 50% vs 35% closure at 20 wk")
     a = summarise(standard_care())
-    bcp = summarise(standard_care(R_BEC=1.0))
+    bcp = summarise(standard_care(RIN_BEC=1.0))
     print(f"  model: standard care t_close {fmt(a['tclose'],1)} d, "
           f"+ becaplermin {fmt(bcp['tclose'],1)} d "
           f"({100*(1-(bcp['tclose'] or 1)/(a['tclose'] or 1)):.0f}% faster)")
     print()
     print("Edmonds 2018 Lancet Diabetes Endocrinol 6:186 (Explorer) -- TLC-NOSF")
     print("  48% vs 30% closure at 20 wk in neuro-ischaemic DFU")
-    n = summarise(standard_care(R_NOSF=1.0))
+    n = summarise(standard_care(RIN_NOSF=1.0))
     print(f"  model: + TLC-NOSF t_close {fmt(n['tclose'],1)} d "
           f"({100*(1-(n['tclose'] or 1)/(a['tclose'] or 1)):.0f}% faster)")
 

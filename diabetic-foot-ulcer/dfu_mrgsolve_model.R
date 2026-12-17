@@ -252,7 +252,7 @@ EC50_ABX_B   : 0.25   : au, bone antibiotic for half-maximal effect
 NECRO        : 0.35   : 0-1, necrotic slough burden
 
 //=========================== therapy PK =====================================
-R_BEC        : 0      : au/day, becaplermin 0.01% gel application rate
+RIN_BEC        : 0      : au/day, becaplermin 0.01% gel application rate
 T_BEC_END    : 140    : day, end of becaplermin course (max 20 weeks)
 KA_BEC       : 1.20   : 1/day, gel -> wound tissue transfer
 KOUT_BEC     : 0.15   : 1/day, protease-independent wound clearance
@@ -260,18 +260,18 @@ KDEG_BEC_PROT: 5.00   : 1/day per unit MMP9/TIMP1, PROTEOLYTIC destruction
 E_BEC        : 1.80   : -, maximal PDGF-BB equivalent delivered
 EC50_BEC     : 0.30   : au, wound becaplermin for half-maximal effect
 H_BEC        : 2.0    : -, Hill coefficient
-R_NOSF       : 0      : au/day, TLC-NOSF sucrose octasulfate dressing
+RIN_NOSF       : 0      : au/day, TLC-NOSF sucrose octasulfate dressing
 T_NOSF_END   : 140    : day, end of dressing course
 KOUT_NOSF    : 0.90   : 1/day, dressing washout
 EMAX_NOSF    : 0.62   : -, maximal suppression of MMP-9 production
 EC50_NOSF    : 0.50   : au
-R_ESM        : 0      : au/day, esmolol 14% topical gel
+RIN_ESM        : 0      : au/day, esmolol 14% topical gel
 T_ESM_END    : 84     : day, end of esmolol course
 KA_ESM       : 1.50   : 1/day
 KOUT_ESM     : 1.30   : 1/day
 E_ESM        : 0.55   : -, maximal boost to keratinocyte migratory drive
 EC50_ESM     : 0.40   : au
-R_ABX        : 0      : au/day, systemic antibiotic input
+RIN_ABX        : 0      : au/day, systemic antibiotic input
 T_ABX_END    : 14     : day, end of antibiotic course
 KOUT_ABX     : 1.60   : 1/day, central elimination
 KTR_ABX_W    : 0.90   : 1/day, central -> wound tissue
@@ -280,12 +280,12 @@ F_BONE       : 0.35   : -, bone penetration fraction
 KTR_ABX_B    : 0.25   : 1/day, central -> bone
 KOUT_ABX_B   : 0.45   : 1/day, bone elimination
 RIF_ON       : 0      : 0/1, rifampicin adjunct (bone penetration + anti-biofilm)
-R_CTP        : 0      : au/day, cellular / tissue product application
+RIN_CTP        : 0      : au/day, cellular / tissue product application
 T_CTP_END    : 56     : day, end of CTP course
 KOUT_CTP     : 0.085  : 1/day, graft-derived trophic decay
 E_CTP        : 0.85   : -, maximal keratinocyte boost from CTP
 EC50_CTP     : 0.35   : au
-R_OXY        : 0      : au/day, hyperbaric or topical oxygen
+RIN_OXY        : 0      : au/day, hyperbaric or topical oxygen
 T_OXY_END    : 40     : day, end of oxygen course (40 sessions)
 KOUT_OXY     : 8.0    : 1/day, washout of the oxygen pulse
 E_OXY        : 22     : mmHg, maximal wound pO2 gain during a session
@@ -306,6 +306,13 @@ W_TOX_ABX    : 1.0    : -, treatment-burden weight, antibiotic
 W_TOX_HBOT   : 0.6    : -, treatment-burden weight, hyperbaric oxygen
 W_TOX_BEC    : 0.8    : -, treatment-burden weight, becaplermin (boxed warning)
 W_TOX_TCC    : 0.5    : -, treatment-burden weight, cast immobilisation
+
+//=========================== simulation control =============================
+// $MAIN sets every initial condition from the patient parameters, which would
+// otherwise silently override anything passed to mrgsolve::init().  Set
+// SETIC = 0 to keep the initial conditions supplied by init() — this is what
+// the two-step surgical-resection recipe in the driver below needs.
+SETIC        : 1      : 0/1, let $MAIN compute the initial conditions
 
 [CMT] @annotated
 BEC_D   :  1 au   becaplermin gel skin depot
@@ -354,32 +361,34 @@ TOXIDX  : 43 -    cumulative treatment-burden index
 AUCEDGE : 44 cm   cumulative epithelial edge advance
 
 [MAIN]
-BEC_D_0  = 0;   BEC_W_0 = 0;   NOSF_0 = 0;   ESM_D_0 = 0;   ESM_W_0 = 0;
-ABX_C_0  = 0;   ABX_W_0 = 0;   ABX_B_0 = 0;  CTP_0   = 0;   OXY_0   = 0;
-DEBR_0   = 0;
+if (SETIC > 0.5) {
+  BEC_D_0  = 0;   BEC_W_0 = 0;   NOSF_0 = 0;   ESM_D_0 = 0;   ESM_W_0 = 0;
+  ABX_C_0  = 0;   ABX_W_0 = 0;   ABX_B_0 = 0;  CTP_0   = 0;   OXY_0   = 0;
+  DEBR_0   = 0;
 
-HBA1C_0  = HBA1C0;
-// neuropathy starts at the steady state implied by the presenting HbA1c
-NEURO_0  = KP_NEURO * fmax(HBA1C0 - 6.5, 0.0)
-           / (KP_NEURO * fmax(HBA1C0 - 6.5, 0.0) + KR_NEURO);
-PERF_0   = PERF0;
+  HBA1C_0  = HBA1C0;
+  // neuropathy starts at the steady state implied by the presenting HbA1c
+  NEURO_0  = KP_NEURO * fmax(HBA1C0 - 6.5, 0.0)
+             / (KP_NEURO * fmax(HBA1C0 - 6.5, 0.0) + KR_NEURO);
+  PERF_0   = PERF0;
 
-BACT_0   = BACT0;
-BIOF_0   = 0.72;                 // biofilm is present in >=60% of chronic wounds
-OSTEO_0  = 0.55 * PROBE_BONE;
-BEXP_0   = PROBE_BONE;
+  BACT_0   = BACT0;
+  BIOF_0   = 0.72;                 // biofilm is present in >=60% of chronic wounds
+  OSTEO_0  = 0.55 * PROBE_BONE;
+  BEXP_0   = PROBE_BONE;
 
-NEUT_0   = 0.75;  M1_0    = 0.90;  M2_0   = 0.30;  IL1B_0 = 1.05;  ROS_0 = 0.95;
-MMP9_0   = 1.30;  TIMP1_0 = 0.55;
-PDGF_0   = 0.30;  VEGF_0  = 0.35;  SDF1_0 = 0.25;  EPC_0  = 0.18;  VASC_0 = 0.28;
-FIB_0    = 0.55;  SEN_0   = 0.45;  COL_0  = 0.40;  GRAN_0 = 0.35;  KERA_0 = 0.35;
+  NEUT_0   = 0.75;  M1_0    = 0.90;  M2_0   = 0.30;  IL1B_0 = 1.05;  ROS_0 = 0.95;
+  MMP9_0   = 1.30;  TIMP1_0 = 0.55;
+  PDGF_0   = 0.30;  VEGF_0  = 0.35;  SDF1_0 = 0.25;  EPC_0  = 0.18;  VASC_0 = 0.28;
+  FIB_0    = 0.55;  SEN_0   = 0.45;  COL_0  = 0.40;  GRAN_0 = 0.35;  KERA_0 = 0.35;
 
-AREA_0   = AREA0;
-DEPTH_0  = DEPTH0;
-SCAR_0   = 0;
-HAZREC_0 = 0;  HAZAMP_0 = 0;  UFD_0 = 0;  ABXD_0 = 0;  TOXIDX_0 = 0;
-AUCEDGE_0 = 0;
+  AREA_0   = AREA0;
+  DEPTH_0  = DEPTH0;
+  SCAR_0   = 0;
+  HAZREC_0 = 0;  HAZAMP_0 = 0;  UFD_0 = 0;  ABXD_0 = 0;  TOXIDX_0 = 0;
+  AUCEDGE_0 = 0;
 
+}
 [ODE]
 //===========================================================================
 // 0. Shared algebra
@@ -430,16 +439,16 @@ double on_abx  = WINDOW(SOLVERTIME, 0.0, T_ABX_END);
 double on_ctp  = WINDOW(SOLVERTIME, 0.0, T_CTP_END);
 double on_oxy  = WINDOW(SOLVERTIME, 0.0, T_OXY_END);
 
-dxdt_BEC_D = R_BEC * on_bec * open_w - KA_BEC * BEC_D;
+dxdt_BEC_D = RIN_BEC * on_bec * open_w - KA_BEC * BEC_D;
 dxdt_BEC_W = KA_BEC * BEC_D - (KOUT_BEC + KDEG_BEC_PROT * PROT) * BEC_W;
-dxdt_NOSF  = R_NOSF * on_nosf * open_w - KOUT_NOSF * NOSF;
-dxdt_ESM_D = R_ESM * on_esm * open_w - KA_ESM * ESM_D;
+dxdt_NOSF  = RIN_NOSF * on_nosf * open_w - KOUT_NOSF * NOSF;
+dxdt_ESM_D = RIN_ESM * on_esm * open_w - KA_ESM * ESM_D;
 dxdt_ESM_W = KA_ESM * ESM_D - KOUT_ESM * ESM_W;
-dxdt_ABX_C = R_ABX * on_abx - (KOUT_ABX + KTR_ABX_W + KTR_ABX_B) * ABX_C;
+dxdt_ABX_C = RIN_ABX * on_abx - (KOUT_ABX + KTR_ABX_W + KTR_ABX_B) * ABX_C;
 dxdt_ABX_W = KTR_ABX_W * ABX_C - KOUT_ABX_W * ABX_W;
 dxdt_ABX_B = KTR_ABX_B * F_BONE * ABX_C * (1.0 + 1.8 * RIF_ON) - KOUT_ABX_B * ABX_B;
-dxdt_CTP   = R_CTP * on_ctp * open_w - KOUT_CTP * CTP;
-dxdt_OXY   = R_OXY * on_oxy - KOUT_OXY * OXY;
+dxdt_CTP   = RIN_CTP * on_ctp * open_w - KOUT_CTP * CTP;
+dxdt_OXY   = RIN_OXY * on_oxy - KOUT_OXY * OXY;
 dxdt_DEBR  = -KOUT_DEBR * DEBR;                    // driven by bolus doses
 
 //===========================================================================
@@ -546,7 +555,7 @@ double CONTR = K_CONTR * HILL(COL, C50_CONTR, 1.0) * A;
 
 dxdt_AREA  = (-EDGE * PERIM - CONTR + REINJ) * open_w;
 dxdt_DEPTH = (-K_FILL * GRAN + 0.06 * OSTEO + 0.04 * bf * (1.0 - GRAN))
-             * open_w * (DEPTH > 0.05 ? 1.0 : 0.0);
+             * open_w * SWONW(DEPTH, 0.05, 0.004);
 
 //===========================================================================
 // 9. Outcomes — closure is remission, not cure
@@ -564,10 +573,10 @@ dxdt_HAZAMP = A0_AMP * (2.0 * pow(OSTEO, 1.5)
                         + 1.2 * pow(1.0 - PERF, 2.0)
                         + 0.9 * fmax(bf - 0.6, 0.0) * 2.5) * open_w;
 dxdt_UFD  = healed;
-dxdt_ABXD = (R_ABX > 0 ? on_abx : 0.0);
-dxdt_TOXIDX = (W_TOX_ABX  * on_abx  * (R_ABX > 0 ? 1.0 : 0.0)
-             + W_TOX_HBOT * on_oxy  * (R_OXY > 0 ? 1.0 : 0.0)
-             + W_TOX_BEC  * on_bec  * (R_BEC > 0 ? 1.0 : 0.0)
+dxdt_ABXD = (RIN_ABX > 0 ? on_abx : 0.0);
+dxdt_TOXIDX = (W_TOX_ABX  * on_abx  * (RIN_ABX > 0 ? 1.0 : 0.0)
+             + W_TOX_HBOT * on_oxy  * (RIN_OXY > 0 ? 1.0 : 0.0)
+             + W_TOX_BEC  * on_bec  * (RIN_BEC > 0 ? 1.0 : 0.0)
              + W_TOX_TCC  * DEV_EFF * on_off) / 100.0;
 dxdt_AUCEDGE = EDGE;
 
@@ -581,7 +590,7 @@ double TCPO2  = fmax(TCPO2_MAX * PERF * (0.45 + 0.55 * VASC) * hb_o
                      - OEDEMA_PEN * (1.0 - 0.5 * NPWT)
                      + E_OXY * HILL(OXY, 0.5, 1.0), 1.0);
 double OG_o   = HILL(TCPO2, PO2_50, HILL_O2);
-double off_o  = DEV_EFF * ADHERENCE * WINDOW(SOLVERTIME, T_OFF_ON, T_OFF_OFF);
+double off_o  = DEV_EFF * ADHERENCE * WINDOW(TIME, T_OFF_ON, T_OFF_OFF);
 double ppp_o  = (1.0 + 0.60 * (DEFORMITY - DEFORM_REF)) * STEPS_REL;
 double STRESS_o = ppp_o * (1.0 - off_o);
 double PAR    = 100.0 * (1.0 - A_now / AREA0);            // percent area reduction
@@ -632,14 +641,25 @@ WAGNERISH : -     Wagner-like composite grade (illustrative)
 ##  as a $PREAMBLE-free two-step simulation: run to the resection day, scale the
 ##  two states, and continue.  The reference implementation does exactly this:
 ##
-##    sim_resection <- function(mod, day = 7, frac = 0.85, end = 540) {
-##      a <- mod %>% mrgsim(end = day, delta = 0.25)
+##    sim_resection <- function(mod, day = 7, frac = 0.85, end = 540,
+##                              ev_all = debride(14)) {
+##      ## NOTE: pass ONLY the events of this leg — mrgsolve extends the
+##      ## simulation to the last event record, so later doses would silently
+##      ## carry leg 1 past `end`.
+##      a    <- mrgsim(mod, events = ev_all[ev_all$time <= day, ],
+##                     end = day, delta = 0.25)
 ##      last <- tail(as.data.frame(a), 1)
-##      init2 <- c(OSTEO = last$OSTEO * (1 - frac),
-##                 BEXP  = last$BEXP  * (1 - frac),
-##                 BACT  = max(last$BACT - 1.5, 3))
-##      b <- mod %>% init(init2) %>% mrgsim(start = day, end = end, delta = 0.25)
-##      dplyr::bind_rows(as.data.frame(a), as.data.frame(b))
+##      st   <- lapply(as.list(last[, names(init(mod))]), as.numeric)
+##      st$OSTEO <- st$OSTEO * (1 - frac)     # the infected bone is taken out
+##      st$BEXP  <- st$BEXP  * (1 - frac)     # and with it the nidus
+##      st$BACT  <- max(st$BACT - 1.5, 3)
+##      ## SETIC = 0 is ESSENTIAL: $MAIN recomputes every initial condition from
+##      ## the patient parameters and would otherwise discard init() silently.
+##      b <- mrgsim(init(param(mod, SETIC = 0), st),
+##                  events = ev_all[ev_all$time > day, ],
+##                  start = day, end = end, delta = 0.25)
+##      dplyr::bind_rows(as.data.frame(a)[as.data.frame(a)$time < day, ],
+##                       as.data.frame(b))
 ##    }
 ##
 ##  ---------------------------------------------------------------------------
@@ -667,44 +687,44 @@ WAGNERISH : -     Wagner-like composite grade (illustrative)
 ##
 ##    ## ---- topical pharmacology ---------------------------------------------
 ##    "S08 + becaplermin gel" =
-##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, R_BEC = 1.0), ev = debride(14)),
+##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, RIN_BEC = 1.0), ev = debride(14)),
 ##    "S09 + TLC-NOSF dressing" =
-##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, R_NOSF = 1.0), ev = debride(14)),
+##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, RIN_NOSF = 1.0), ev = debride(14)),
 ##    "S10 + becaplermin + TLC-NOSF" =
-##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, R_BEC = 1.0, R_NOSF = 1.0),
+##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, RIN_BEC = 1.0, RIN_NOSF = 1.0),
 ##           ev = debride(14)),
 ##    "S11 + esmolol 14% gel" =
-##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, R_ESM = 1.0), ev = debride(14)),
+##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, RIN_ESM = 1.0), ev = debride(14)),
 ##
 ##    ## ---- perfusion gates everything ---------------------------------------
 ##    "S12 ischaemic wound + becaplermin" =
 ##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, PERF0 = 0.32,
-##                      PERF_TGT = 0.32, R_BEC = 1.0), ev = debride(14)),
+##                      PERF_TGT = 0.32, RIN_BEC = 1.0), ev = debride(14)),
 ##    "S13 revascularise d14, then becaplermin" =
 ##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, PERF0 = 0.32,
 ##                      PERF_TGT = 0.32, T_REVASC = 14, REVASC_GAIN = 0.45,
-##                      R_BEC = 1.0), ev = debride(14)),
+##                      RIN_BEC = 1.0), ev = debride(14)),
 ##
 ##    ## ---- infection and biofilm --------------------------------------------
 ##    "S14 infected, 14-d antibiotic, no debridement" =
 ##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, BACT0 = 7.4,
-##                      R_ABX = 1.0, T_ABX_END = 14), ev = NULL),
+##                      RIN_ABX = 1.0, T_ABX_END = 14), ev = NULL),
 ##    "S15 infected, 14-d antibiotic + weekly debridement" =
 ##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, BACT0 = 7.4,
-##                      R_ABX = 1.0, T_ABX_END = 14), ev = debride(7)),
+##                      RIN_ABX = 1.0, T_ABX_END = 14), ev = debride(7)),
 ##    "S16 osteomyelitis, 6-week antibiotic only" =
 ##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, BACT0 = 7.4,
-##                      PROBE_BONE = 1, R_ABX = 1.0, T_ABX_END = 42), ev = debride(14)),
+##                      PROBE_BONE = 1, RIN_ABX = 1.0, T_ABX_END = 42), ev = debride(14)),
 ##    "S17 osteomyelitis, resection d7 + 3-week antibiotic" =
 ##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, BACT0 = 7.4,
-##                      PROBE_BONE = 1, R_ABX = 1.0, T_ABX_END = 21),
+##                      PROBE_BONE = 1, RIN_ABX = 1.0, T_ABX_END = 21),
 ##           ev = debride(14), resect = 7),
 ##
 ##    ## ---- adjuncts ----------------------------------------------------------
 ##    "S18 + HBOT (40 sessions)" =
-##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, R_OXY = 1.0), ev = debride(14)),
+##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, RIN_OXY = 1.0), ev = debride(14)),
 ##    "S19 + cellular tissue product" =
-##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, R_CTP = 1.0), ev = debride(14)),
+##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, RIN_CTP = 1.0), ev = debride(14)),
 ##    "S20 + NPWT" =
 ##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, NPWT = 1), ev = debride(14)),
 ##
@@ -713,10 +733,10 @@ WAGNERISH : -     Wagner-like composite grade (illustrative)
 ##      list(par = list(DEV_EFF = 0.87, ADHERENCE = 0.28, HBA1C_TGT = 7.0),
 ##           ev = debride(14)),
 ##    "S22 optimal bundle" =
-##      list(par = list(DEV_EFF = 0.85, ADHERENCE = 1.00, R_BEC = 1.0, R_NOSF = 1.0),
+##      list(par = list(DEV_EFF = 0.85, ADHERENCE = 1.00, RIN_BEC = 1.0, RIN_NOSF = 1.0),
 ##           ev = debride(7)),
 ##    "S23 optimal bundle + remission care" =
-##      list(par = list(DEV_EFF = 0.85, ADHERENCE = 1.00, R_BEC = 1.0, R_NOSF = 1.0,
+##      list(par = list(DEV_EFF = 0.85, ADHERENCE = 1.00, RIN_BEC = 1.0, RIN_NOSF = 1.0,
 ##                      FOOTWEAR = 1, TEMPMON = 1, EDU = 1, SURVEIL = 1,
 ##                      HBA1C_TGT = 7.0),
 ##           ev = debride(7))

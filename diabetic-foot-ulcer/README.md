@@ -65,7 +65,7 @@ deformity or the pressure that produced it.
 
 ---
 
-## 2. Mechanistic map — 290 nodes, 21 clusters, 421 edges
+## 2. Mechanistic map — 292 nodes, 21 clusters, 421 edges
 
 [![DFU mechanistic map](dfu_qsp_model.png)](dfu_qsp_model.svg)
 
@@ -349,6 +349,25 @@ Rscript -e 'shiny::runApp("dfu_shiny_app.R")'
 # no R? the reference implementation reproduces every number above
 python3 dfu_reference_implementation.py
 ```
+
+---
+
+## 7. Validation record (2026-12-17)
+
+Validated with `claude-opus-5-5` (R 4.3.3 + mrgsolve 1.5.2, Graphviz 12,
+Python 3.13, headless Chromium). Verdict **FAIL → PASS**, repaired in place.
+
+The model had never been loaded in mrgsolve: three input-rate parameters
+collided with mrgsolve's reserved `R_<compartment>` aliases, `$TABLE` used
+`SOLVERTIME`, and a hard switch on `DEPTH` aborted lsoda in 3 of 23 scenarios.
+`$MAIN` also discarded `init()` silently, breaking the file's own two-step
+resection recipe, and the Shiny app could not start. All five defects are fixed.
+After the repairs mrgsolve and the Python RK4 reference agree on all 23
+scenarios within the output grid, 36/36 Shiny outputs render, the app runs clean
+in headless Chromium, and 95/96 references verify (15 citations were corrected).
+
+Full detail, including the scenario-by-scenario R-vs-Python table and the
+reference corrections: [`dfu_validation_report.md`](dfu_validation_report.md).
 
 ---
 
