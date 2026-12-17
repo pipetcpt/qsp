@@ -232,12 +232,15 @@ ui <- fluidPage(
         tabPanel(
           "7 · Opposing kinetics",
           div(class = "claim", HTML(paste(
-            "<b>Claim 4 — the two endpoints want opposite kinetics.</b>",
-            "Systemic alkalinisation wants SLOW delivery (rate matching).",
-            "Citraturia wants FAST delivery, because NaDC1 is Tm-limited and a",
-            "bolus escapes reabsorption. Sweep the two release rates and see",
-            "that the joint optimum is a fast-citrate / slow-bicarbonate",
-            "combination — which is what a two-granule formulation is."))),
+            "<b>Claim 4 (tested here and REJECTED by the model) — the two",
+            "endpoints want opposite kinetics.</b> The hypothesis was that",
+            "systemic alkalinisation wants SLOW delivery and citraturia wants",
+            "FAST delivery (NaDC1 Tm escape). At therapeutic doses the sweep",
+            "moves plasma HCO3- by a few hundredths of a mmol/L and urine",
+            "citrate by a few hundredths of a mmol/day, so the z-scored maps",
+            "below magnify noise-level differences: read the colour-bar",
+            "ranges. What release rate does move is urine Ca and brushite SS",
+            "(see the table)."))),
           fluidRow(
             column(4, sliderInput("op_dose", "Daily dose (mEq/kg/day)",
                                   0.3, 3.0, 1.0, 0.05)),
@@ -674,17 +677,28 @@ server <- function(input, output, session) {
       labs(x = "bicarbonate release rate (/h)  <- slower | faster ->",
            y = "citrate release rate (/h)", title = ttl, subtitle = sub) + THEME
   }
-  output$pl_opp_hco3 <- renderPlot(
-    heat(opp_res(), "HCO3", "Mean plasma HCO3-",
-         "best towards the LEFT: slow bicarbonate release"))
-  output$pl_opp_cit <- renderPlot(
-    heat(opp_res(), "UCit", "Urine citrate",
-         "best towards the TOP: fast citrate release"))
+  ## FOLLOW-UP FIX (2026-12-17): the subtitles were hard-coded statements of
+  ## the hypothesis and contradicted the maps they captioned (the computed
+  ## citrate optimum is at the SLOWEST citrate rate).  They now report the
+  ## computed optimum and the range of each map.
+  rng_sub <- function(r, z, unit) {
+    b <- r[which.max(r[[z]]), ]
+    sprintf("range %.3f-%.3f %s; best at bicarbonate %.2f /h, citrate %.2f /h",
+            min(r[[z]]), max(r[[z]]), unit, b$kr_bic, b$kr_cit)
+  }
+  output$pl_opp_hco3 <- renderPlot({
+    r <- opp_res()
+    heat(r, "HCO3", "Mean plasma HCO3-", rng_sub(r, "HCO3", "mmol/L"))
+  })
+  output$pl_opp_cit <- renderPlot({
+    r <- opp_res()
+    heat(r, "UCit", "Urine citrate", rng_sub(r, "UCit", "mmol/day"))
+  })
   output$pl_opp_joint <- renderPlot({
     r <- opp_res(); b <- r[which.max(r$joint), ]
     heat(r, "joint", "Joint objective (z(HCO3-) + z(urine citrate))",
          sprintf(paste("optimum at bicarbonate %.2f /h, citrate %.2f /h",
-                       "— i.e. SLOW bicarbonate with FAST citrate"),
+                       "(z-scores of differences that are clinically nil)"),
                  b$kr_bic, b$kr_cit)) +
       annotate("point", x = b$kr_bic, y = b$kr_cit, colour = "red",
                size = 4, shape = 4, stroke = 2)

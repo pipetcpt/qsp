@@ -152,3 +152,35 @@ updated to the v1.1 equations (back-calculation anti-windup; SS as a relative in
 `drta_mrgsolve_model.R` (v1.1) · `drta_shiny_app.R` · `drta_python_reference.py`, `drta_python_report.py` ·
 `drta_references.md` · `drta_qsp_model.dot/.svg/.png` · `README.md` (v1.1 banner, usage, Lemann correction) ·
 new `drta_validate.R`, `drta_validation_report.md`. `drta_validation_log.md` is kept as the v1.0 Python record.
+
+## 6. Follow-up — second validation pass (2026-12-17, v1.2)
+
+A second scheduled session (Claude Code · `claude-opus-5-5`) validated this model at the same time and pushed after v1.1 had landed. It found the same core defects. Four of its findings were **not** in v1.1, and only those were applied on top of v1.1 as **v1.2**:
+
+| # | Finding | Evidence in v1.1 | Fix |
+|---|---|---|---|
+| F1 | **25-OH-D had no endogenous input**: `dxdt_C_25D = … − ke_25D·C_25D` decays every subject to ~0 ng/mL (t½ 82 d) | healthy child, 6 y: 25-OH-D 28 → 0.0, PTH 32 → 58.8 pg/mL, osteoclast activity +41 %, bone mineral −15 %, osteomalacia index 0 → 0.93; S15 (ADV BID) PTH 45 | zero-order input `ke_25D·(C25D_base − C_25D)`, `C25D_base = 28` ng/mL |
+| F2 | **Rectified plasma-Ca term**: `ca_ex = max(0, UCa − UCa_basal)`, so the zero-mean dietary arm lowered plasma Ca after every meal but never raised it | contributes to the PTH elevation in health | only the acid-driven excess (bone Ca to urine + acid inhibition of TRPV5) enters plasma Ca |
+| F3 | **B21CS was not a same-dose switch.** The full text (PMC7701073) shows ADV7103 was re-titrated in Period II: mean doses went 2.70 → 3.80 (children), 2.20 → 2.79 (adolescents), 5.27 → 6.11 (infants) and 1.99 → 1.74 mEq/kg/day (adults); mean HCO₃⁻ (PP) was 21.7 → 23.1 | v1.1 recorded "ADV responders 52 vs 90 %" and "Ca/citrate normalisation 4 vs 56 %" as model misses, but those runs used an unchanged dose | `run_B21CS(adv_dose = "retitrated")` titrates each virtual patient's ADV7103 dose to response (0.5 steps, never below the SoC dose in children); `"same"` stays the default |
+| F4 | **Shiny tab 7 subtitles were hard-coded hypothesis text** ("best towards the TOP: fast citrate", "SLOW bicarbonate with FAST citrate") and contradicted the maps they captioned, whose citrate optimum is at the slowest rate | screenshot of tab 7 | subtitles now computed from the sweep (range + argmax); the claim box states that the model rejects the hypothesis |
+
+The map also had 22 edges whose sign contradicted the node meaning. Sixteen inhibitions were drawn as activations: pH → bone flux, osteoclasts, osteomalacia and GH resistance; PT-cell pH → NaDC1 and ammoniagenesis; HCO₃⁻ → buffer flux, capacity and Cl⁻; KCl, K-alkali and H⁺/K⁺-ATPase → hypokalaemia; filtered citrate → hypocitraturia; hypocitraturia → complexation; and IGF-1 deficit → chondrocytes. Six tees were really activations: pH → TRPV5, thiazide → hypokalaemia, hypokalaemia → nephrogenic DI, NaDC1 reabsorption → hypocitraturia, hypocitraturia → Ca/citrate, and GH resistance → IGF-1 deficit. The Lemann node was still labelled "validation target". All were corrected and the map re-rendered.
+
+**Results (v1.2).**
+
+* **Healthy child, 6 y:** 25-OH-D stays at 28, PTH 33.1, osteoclasts 1.04, osteomalacia index 0.03.
+* **Residual drift:** bone mineral still falls 3.8 % over 6 y, because post-prandial pH dips still trigger the rectified acid term. BMD z drifts by only −0.03. This is recorded as open; a dead band below pH_ref would remove it but would require refitting `kz`.
+* **`Rscript drta_validate.R`:** 28/32 PASS, unchanged from v1.1 (same 4 misses). The placebo urine-pH miss improves 0.00 → 0.25 of 24 h below pH 6.
+* **Shiny:** 81/81 `testServer` renders and 10/10 Chromium tabs, 0 errors.
+
+**B21CS virtual population, n = 40:**
+
+| | Observed | same dose (v1.1 design) | re-titrated (trial design) |
+|---|---|---|---|
+| Responders SoC → ADV | 43 → 90 % | 42.5 → 52.5 % | 42.5 → **100 %** |
+| Mean HCO₃⁻ SoC → ADV | 21.7 → 23.1 | 20.8 → 21.4 | 20.8 → 23.9 |
+| ADV/SoC dose ratio | 1.41 (children) · 1.27 · 1.16 · 0.87 | 1.00 | 1.29 |
+| K⁺ SoC → ADV | 3.8 → 4.0 | 3.71 → 4.16 | 3.71 → 4.28 |
+| Ca/citrate < 0.33 among SoC non-responders | 56 % | 1/23 (4 %) | 15/23 (**65 %**) |
+
+With the trial's own design, the responder gain, HCO₃⁻ gain, dose ratio and Ca/citrate normalisation are all reproduced. The remaining miss is the responder overshoot (100 vs 90 %), because in-silico titration is perfect. The paediatric alkali requirement stays the main open miss: model ~1.0–1.3 mEq/kg/day against 2.7 observed in children.
