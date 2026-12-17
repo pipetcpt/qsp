@@ -1,6 +1,6 @@
 # 당뇨병성 망막병증 (Diabetic Retinopathy) QSP 모델
 
-> **디렉토리:** `diabetic-retinopathy/` | **약어:** DR | **날짜:** 2026-06-24  
+> **디렉토리:** `diabetic-retinopathy/` | **약어:** DR | **날짜:** 2026-06-24 · **v2.0 재검증:** 2026-12-17  
 > **분류:** 만성질환 / 안과 / 당뇨합병증
 
 ---
@@ -54,116 +54,96 @@
 
 ---
 
+## 검증 상태 (Validation, 2026-12-17)
+
+**FAIL → PASS (v2.0 재구축).** v1.0은 컴파일되지 않았고(`$CAPTURE`에 구획 나열), 초기조건이 무시되어 모든 시나리오가 HbA1c 0 %·시력 0 글자의 빈 눈에서 시작했으며, 의도한 초기조건을 넣으면 무치료 1년에 주피세포가 전부 소실되고 항-VEGF 치료가 시력을 오히려 28 글자 떨어뜨렸습니다. 참고문헌 57개 중 34개가 PubMed 검증 실패. 상세 내용: [`dr_validation_report.md`](dr_validation_report.md).
+
+v2.0: 22 ODE, 건강한 눈이 정확한 고정점, 당뇨 유병기간 burn-in으로 환자 생성, 37개 임상 기준점 모두 범위 내(그중 17개는 보정에 쓰지 않은 예측), 참고문헌 76/76 검증.
+
 ## QSP 모델 파일
 
 | 파일 | 설명 |
 |------|------|
-| [`dr_qsp_model.dot`](dr_qsp_model.dot) | Graphviz 기계론적 지도 (소스) |
+| [`dr_qsp_model.dot`](dr_qsp_model.dot) | Graphviz 기계론적 지도 (256 노드, 10 클러스터) |
 | [`dr_qsp_model.svg`](dr_qsp_model.svg) | SVG 벡터 이미지 |
 | [`dr_qsp_model.png`](dr_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [`dr_mrgsolve_model.R`](dr_mrgsolve_model.R) | mrgsolve ODE 모델 |
-| [`dr_shiny_app.R`](dr_shiny_app.R) | Shiny 대시보드 |
-| [`dr_references.md`](dr_references.md) | 참고문헌 57개 |
+| [`dr_mrgsolve_model.R`](dr_mrgsolve_model.R) | mrgsolve ODE 모델 v2.0 (22 구획, 12 시나리오) |
+| [`dr_calibration_checks.R`](dr_calibration_checks.R) | 37개 임상·PK 기준점 자동 검증 |
+| [`dr_shiny_app.R`](dr_shiny_app.R) | Shiny 대시보드 (8탭, mrgsolve 모델 직접 사용) |
+| [`dr_references.md`](dr_references.md) | 참고문헌 76개 (전부 PubMed 검증) |
+| [`dr_validation_report.md`](dr_validation_report.md) | 2026-12-17 검증 보고서 |
 
----
+## 모델 사양 (v2.0)
 
-## 모델 사양
+### 구획 (22 ODE, 시간 단위: 일)
+| 블록 | 구획 |
+|------|------|
+| 항-VEGF PK | `DRUG_VIT`, `DRUG_PLAS`, `DRUG_PER`, `CPLX` (약물-VEGF 복합체) |
+| 덱사메타손 임플란트 | `DEX_IMP` → `DEX_REL` → `DEX_VIT` |
+| 혈당 | `A1C`, `AGE` (혈당 기억, t½ 5년) |
+| 손상 네트워크 | `ROS`, `CYT`, `LEUK`, `ANG2`, `VEGF` (유리 VEGF, pM) |
+| 미세혈관 | `PERI` (주피세포 피복), `CAP` (관류 모세혈관 비율) |
+| 망막·시력 | `PERM` (BRB 누출), `CST`, `DRV` (VEGF 의존 DRSS), `NV`, `DEF` (비가역 시력손실), `VA` |
 
-### 기계론적 지도 (DOT)
-- **노드 수:** 210+ (9개 클러스터)
-- **클러스터:**
-  1. 전신 위험인자 (Systemic Risk Factors)
-  2. 과혈당 유발 생화학 경로 (Biochemical Pathways)
-  3. 산화-니트로화 스트레스 (Oxidative Stress)
-  4. VEGF/혈관신생 신호 (VEGF Signaling)
-  5. 신경염증 경로 (Neuroinflammation)
-  6. 망막 혈관 구조 병변 (Retinal Vascular Pathology)
-  7. 망막 신경퇴행 (Retinal Neurodegeneration)
-  8. 약물 PK/PD (Drug PK/PD)
-  9. 임상 엔드포인트 (Clinical Endpoints)
+### 치료 시나리오 (12)
+| 시나리오 | 설명 | 기준 임상시험 |
+|---------|------|-------------|
+| S0 | 무치료 DME | 레이저/sham 군 |
+| S1 | 집중 혈당 조절 (HbA1c 6.5 %) | DCCT |
+| S2 | 아플리버셉트 2 mg q4w×5 → q8w | VIVID/VISTA |
+| S3 | 라니비주맙 0.5 mg q4w | RISE/RIDE |
+| S4 | 파리시맙 6 mg q4w×6 → q8w | YOSEMITE/RHINE |
+| S5 | 파리시맙 6 mg q4w×4 → q16w | YOSEMITE/RHINE PTI |
+| S6 | 아플리버셉트 + 혈당 조절 | — |
+| S7 | 덱사메타손 임플란트 0.7 mg q24w | MEAD |
+| S8 | 베바시주맙 1.25 mg q4w | Protocol T |
+| S9 | 중증 NPDR: 아플리버셉트 | PANORAMA |
+| S10 | PDR: 아플리버셉트 | CLARITY |
+| S11 | PDR: 범망막광응고술 | CLARITY / Protocol S |
 
-### mrgsolve ODE 모델
-- **구획:** 18개 ODE
-  - 약물 PK: `DRUG_VIT`, `DRUG_CENT`, `DRUG_PERIPH`, `CORT_VIT`
-  - 혈당: `BG`, `HBA1C`
-  - VEGF: `VEGF_FREE`, `VEGF_BOUND`, `VEGF_PLANT` (PlGF)
-  - 산화 스트레스: `ROS`, `AGE`
-  - 염증: `CYT`, `ICAM`
-  - 세포: `PERICYTE`, `EC_COUNT`
-  - 구조: `PERM`, `NV`, `CRT`
-  - 시력: `VA`
-- **치료 시나리오:** 6개
-  | 시나리오 | 설명 | 근거 임상시험 |
-  |---------|------|-------------|
-  | S0 | 무치료 (불량 혈당 조절) | DCCT 대조군 |
-  | S1 | 혈당 조절만 (HbA1c → 7%) | DCCT/EDIC |
-  | S2 | 아플리버셉트 2mg IVT q4w×5→q8w | PROTOCOL T, PANORAMA |
-  | S3 | 라니비주맙 0.5mg IVT q4w | RISE/RIDE |
-  | S4 | 파리시맙 6mg IVT q4w×4→q16w | TENAYA/LUCERNE |
-  | S5 | 아플리버셉트 + 혈당 조절 병용 | CLARITY + DCCT 기반 |
+### 주요 결과 (DME 표현형, 기저 BCVA 62 글자 · CST 500 µm)
+| 치료 | ΔBCVA 52주 | ΔCST 52주 |
+|------|-----------|-----------|
+| 무치료 | −1.0 | −13 µm |
+| 아플리버셉트 2q8 | +11.3 | −192 µm |
+| 라니비주맙 q4w | +11.3 | −190 µm |
+| 파리시맙 q8w | +11.9 | −226 µm |
+| 덱사메타손 q24w | +5.8 | −126 µm |
+| 베바시주맙 q4w | +8.1 | −130 µm |
 
 ### Shiny 대시보드 (8탭)
-| 탭 | 내용 |
-|----|------|
-| ① Patient Profile | 환자 파라미터 설정, DR 단계 자동 분류, 위험도 추정 |
-| ② Drug PK | 유리체 내 약물 농도, PK 파라미터, AUC/Cmax |
-| ③ VEGF / Angiogenesis | 자유 VEGF, 약물-VEGF 복합체, NV 지수, 주피세포 |
-| ④ Oxidative/Inflammation | ROS, AGE, 사이토카인, ICAM-1 |
-| ⑤ Retinal Structure | CRT (OCT), 혈관 투과성, 내피세포 수 |
-| ⑥ Visual Outcomes | BCVA (ETDRS), VA 변화량, 결과 요약 |
-| ⑦ Scenario Comparison | 6개 시나리오 동시 비교 플롯 + 엔드포인트 표 |
-| ⑧ Biomarkers & About | 바이오마커 프로파일, 모델 개요, 보정 데이터 |
+① 환자 프로파일 · ② 약물 PK · ③ VEGF/Ang-2 · ④ 질환 동인 · ⑤ 임상 엔드포인트 · ⑥ 시나리오 비교 · ⑦ 바이오마커 · ⑧ 보정 기준점
 
 ---
 
 ## 실행 방법
 
 ```bash
-# 1) 기계론적 지도 재렌더링 (Graphviz 필요)
 dot -Tsvg dr_qsp_model.dot -o dr_qsp_model.svg
 dot -Tpng -Gdpi=150 dr_qsp_model.dot -o dr_qsp_model.png
 ```
 
 ```r
-# 2) mrgsolve 모델 실행 (R 패키지 필요)
-install.packages(c("mrgsolve", "dplyr", "ggplot2", "tidyr"))
-source("dr_mrgsolve_model.R")
-
-# 3) Shiny 대시보드 실행
-install.packages(c("shiny", "shinydashboard", "plotly", "DT"))
+install.packages(c("mrgsolve", "dplyr", "tidyr", "ggplot2", "shiny", "shinydashboard", "DT"))
+source("dr_mrgsolve_model.R")          # 함수 정의; Rscript로 실행하면 시나리오 요약 출력
+source("dr_calibration_checks.R")      # 37개 기준점 PASS/MISS
 shiny::runApp("dr_shiny_app.R")
 ```
 
 ---
 
-## 주요 임상시험 요약
+## 주요 임상시험
 
-| 시험명 | 약물 | N | 기간 | 1차 결과 |
-|--------|------|---|------|---------|
-| **PROTOCOL T** | AFL vs RBZ vs Bev | 660 | 1년 | VA: +13.3/+11.2/+9.7 글자 |
-| **RISE/RIDE** | Ranibizumab | 382+382 | 2년 | VA: +10.9 글자 |
-| **CLARITY** | Aflibercept vs PRP | 232 | 1년 | VA: +3.3 글자 (AFL 우세) |
-| **PANORAMA** | Aflibercept | 402 | 2년 | 2-step 개선: 65% vs 15% |
-| **TENAYA** | Faricimab | 331+327 | 1년 | VA: +5.8 글자; CRT −189µm |
-| **LUCERNE** | Faricimab | 330+338 | 1년 | VA: +6.6 글자; CRT −194µm |
-| **DCCT** | 인슐린 집중 치료 | 1,441 | 6.5년 | 신규 DR 76% 감소 |
+| 시험명 | 약물 | 1차 결과 |
+|--------|------|---------|
+| VIVID/VISTA | 아플리버셉트 2q8 vs 레이저 | +10.7 / +10.7 글자 (52주) |
+| YOSEMITE/RHINE | 파리시맙 vs 아플리버셉트 | +10.7–11.8 vs +10.3–10.9 글자 |
+| RISE/RIDE | 라니비주맙 0.5 mg | ≥15 글자 개선 39–46 % (24개월) |
+| Protocol T | AFL / RBZ / BEV | +13.3 / +11.2 / +9.7 글자 (1년) |
+| MEAD | 덱사메타손 임플란트 | 평균 CST −111.6 µm (3년) |
+| PANORAMA | 아플리버셉트 (중증 NPDR) | ≥2단계 DRSS 개선 80 % vs 15 % |
+| Protocol W | 아플리버셉트 (NPDR) | 2년 PDR 13.5 % vs 33.2 % |
+| CLARITY | 아플리버셉트 vs PRP (PDR) | +3.9 글자 차이 |
+| DCCT | 집중 혈당 조절 | 망막병증 진행 위험 34–76 % 감소 |
 
----
-
-## 참고문헌
-총 **57개** PubMed 인용 → [`dr_references.md`](dr_references.md)
-
-- 역학/분류 (4편)
-- 과혈당 경로 (6편)
-- VEGF/혈관신생 (6편)
-- 항-VEGF 임상시험 (8편)
-- 혈당 조절 (4편)
-- 산화 스트레스/AGE (4편)
-- 신경퇴행 (3편)
-- PK/QSP 모델링 (5편)
-- 인플라마솜/염증 (3편)
-- Ang/Tie2 신호 (4편)
-- OCT 바이오마커 (3편)
-- 스테로이드 치료 (2편)
-- 신경보호/신규 치료제 (3편)
-- GLP-1 작용제 (2편)
+참고문헌 전체: [`dr_references.md`](dr_references.md)
