@@ -13,6 +13,12 @@
 | ⚙️ mrgsolve ODE model            | [`di_mrgsolve_model.R`](di_mrgsolve_model.R) |
 | 📊 Shiny dashboard               | [`di_shiny_app.R`](di_shiny_app.R) |
 | 📚 References                    | [`di_references.md`](di_references.md) |
+| ✅ Validation report             | [`di_validation_report.md`](di_validation_report.md) |
+
+> **Version 2.0 (2026-12-17).** Rebuilt during scheduled validation: v1 compiled
+> but every scenario crashed, and patched to run it had no water homeostasis —
+> a healthy simulated subject lost 25 L of body water in ten days. See the
+> validation report for the full list of defects and the v2 verification.
 
 ## Disease overview
 
@@ -35,7 +41,7 @@ with diabetes mellitus. Both share the phenotype of hypotonic polyuria
   defect; differentiated by hypertonic-saline or arginine-stimulated
   copeptin.
 
-## Mechanistic map (140+ nodes, 12 clusters)
+## Mechanistic map (149 nodes, 12 clusters)
 
 Cluster layout: ① Etiology / genetics, ② Hypothalamic-neurohypophyseal axis,
 ③ Osmolality & volume sensing, ④ V2R / cAMP / PKA signalling, ⑤ AQP2
@@ -52,61 +58,114 @@ dot -Tsvg di_qsp_model.dot -o di_qsp_model.svg
 dot -Tpng -Gdpi=150 di_qsp_model.dot -o di_qsp_model.png
 ```
 
-## mrgsolve model (20 ODE compartments)
+## mrgsolve model (27 ODE compartments)
 
 | Compartment | Meaning |
 |-------------|---------|
-| `DEPOT_SC/IN/PO/SL` | Desmopressin depots (4 routes) |
-| `CENT_DDAVP`, `PERI_DDAVP` | 2-cpt desmopressin disposition |
-| `HCTZ_DEPOT/CENT`, `AMI_DEPOT/CENT`, `IND_DEPOT/CENT`, `TOL_DEPOT/CENT`, `LI_DEPOT/CENT` | Concomitant agents |
-| `AVP_E` | Endogenous plasma AVP (pmol/L) — driven by osmolality, scaled by AVP-D severity, accelerated degradation when gestational vasopressinase is on |
-| `AQP2_M`, `AQP2_A` | AQP2 mRNA pool and apical-membrane fraction (short-term shuttling + long-term transcription) |
-| `TBW`, `NA_BODY` | Total body water (L) and exchangeable sodium (mmol) — yield plasma Na+, osmolality |
-| `NDI_LI` | Lithium-induced NDI severity, slow accrual ↔ slow reversal |
-| `CUM_URINE`, `CUM_HAZ` | Cumulative urine output, hyponatraemia hazard integral |
+| `GUT_H2O` | Ingested water awaiting absorption (L) |
+| `DEPOT_SC/IN/PO/SL` | Desmopressin depots, four routes (ng) |
+| `CENT_DD`, `PERI_DD` | 2-compartment desmopressin disposition (ng, so ng/L = pg/mL) |
+| `HCTZ_D/C`, `AMI_D/C`, `IND_D/C`, `TOL_D/C`, `LI_D/C` | Concomitant agents, gut and plasma |
+| `AVP_E` | Plasma AVP (pmol/L), osmotically and baroreceptor driven |
+| `COPEP` | Plasma copeptin (pmol/L), driven by AVP *secretion* so it stays diagnostic under placental vasopressinase |
+| `AQP2_M`, `AQP2_A` | AQP2 abundance and apical fraction (long-term transcription + short-term shuttling, with vasopressin escape) |
+| `MED_GRAD` | Inner-medullary osmotic gradient: washes out in sustained polyuria, recovers over days |
+| `TBW`, `NA_E` | Total body water (L) and exchangeable Na+ (mmol); plasma Na+ follows Edelman, ECF volume follows from Na+ |
+| `NDI_LI` | Lithium-induced AVP resistance, slow accrual and slow reversal |
+| `CUM_URINE`, `CUM_HAZ` | Cumulative urine output and hyponatraemia hazard |
 
-Key calibrations (see `di_references.md`):
+### How urine volume is produced
 
-* AVP-osmolality slope ≈ 0.4 pmol/L per mOsm/kg above 280 (Robertson 1976).
-* AVP plasma t½ ≈ 10-30 min (Robertson 1973).
-* DDAVP V2 potency ≈ 12× native AVP (Vavra 1968).
-* DDAVP bioavailability: SC 100 % · IN ~4 % · PO ~0.16 % · sublingual MELT ~0.25 %
-  (Lottermoser 1997, Steiner 2007, Fjellestad-Paulsen 1993).
-* Maximum urine concentrating osmolality 1200 mOsm/kg; minimum 50 mOsm/kg
-  (Knepper 2015).
-* Lithium NDI develops slowly when plasma Li+ > 0.6 mmol/L; amiloride blocks
-  ENaC-mediated Li+ entry (Batlle 1985 NEJM).
-* Thiazide paradoxical antidiuresis in AVP-R: ~45 % reduction of free water
-  loss (Earley 1962; Magaldi 2000).
+Not by fitted drug multipliers (v1) but by the clearance identity:
+
+```
+Uosm  = UOSM_DIL + (UOSM_MED * MED_GRAD - UOSM_DIL) * Pw
+V_osm = S / Posm                       (obligatory isosmotic volume)
+CH2O  = S/Uosm - V_osm                 (free water clearance)
+V_u   = V_osm + CH2O * DDF             (DDF applied only when CH2O > 0)
+```
+
+with `S` the dietary solute excretion rate, `Pw` the AQP2-dependent collecting
+duct water permeability and `DDF` a distal-delivery factor reduced by ECF
+contraction and by NCC blockade. This is what makes the thiazide paradox a
+mechanism rather than a fitted number: thiazide blocks the diluting segment and
+contracts the ECF, cutting free water clearance while leaving the obligatory
+volume alone.
+
+### Key calibrations (all re-checked by `di_check()`; sources in `di_references.md`)
+
+* AVP rises ~0.4 pmol/L per mOsm/kg above a threshold of 280; at Posm 287
+  AVP is 2.7 pmol/L (Robertson 1976).
+* Desmopressin is approximately **equipotent with AVP on a molar basis at V2R**;
+  its clinical advantage is resistance to degradation, not receptor affinity.
+  (v1 applied Vavra's 12x *in vivo* antidiuretic potency at the receptor.)
+* Bioavailability: SC 100 %, intranasal 4.0 %, oral 0.16 %, sublingual melt
+  0.25 % (Fjellestad-Paulsen 1993); 2 µg IV gives Cmax 222 pg/mL, t½ 3.07 h.
+* Untreated complete AVP-D with free water access: 12.1 L/d, Uosm 66,
+  plasma Na+ 145 — high-normal, not hypernatraemic, because thirst closes the gap.
+* Basal copeptin 0.30 pmol/L in AVP-D (cut-off < 2.6) against 7.9 pmol/L in
+  AVP-R; after hypertonic saline, 0.30 vs 11.4 against the 4.9 cut-off
+  (Fenske 2018).
+* Thiazide reduces urine volume 30 % and indomethacin 49 % in AVP-R.
+* Two years of lithium at a 0.95 mmol/L trough gives resistance 0.76 and
+  urine 4.3 L/d; amiloride raises Uosm 57 % in established lithium NDI
+  (Batlle 1985).
+* Water deprivation then desmopressin: Uosm +378 % in AVP-D, +2 % in AVP-R
+  (Miller 1970).
+
+Water mass balance over 10 days of 12 L/d turnover: error 0.000 L. Untreated
+AVP-D is stable over 5 simulated years.
 
 ### Pre-built scenarios (`run_scenario()`)
 
+Every scenario first solves *that patient's* own untreated steady state
+(`di_baseline()`, 60 simulated days) and starts from it, so an untreated arm is
+flat because it is a fixed point.
+
 | Key | Description |
 |-----|-------------|
-| `untreated_CDI` | Complete AVP-D, no therapy |
-| `DDAVP_SC_2ug_BID` | Desmopressin 2 µg SC q12h |
+| `normal_physiology` | No AVP disorder (reference arm) |
+| `untreated_AVPD` | Complete central AVP deficiency |
+| `partial_AVPD` | 60 % deficiency |
+| `DDAVP_SC_1ug_BID` | Desmopressin 1 µg SC q12h |
 | `DDAVP_IN_10ug_BID` | Desmopressin 10 µg intranasal q12h |
 | `DDAVP_PO_200ug_TID` | Desmopressin 200 µg oral q8h |
-| `DDAVP_SL_120ug_TID` | Sublingual MELT 120 µg q8h |
-| `NDI_lithium_HCTZ` | Severe AVP-R on hydrochlorothiazide 25 mg/d |
-| `NDI_lithium_amiloride` | Lithium loading + amiloride 10 mg/d rescue |
-| `NDI_indomethacin` | AVP-R + indomethacin 50 mg q8h |
-| `tolvaptan_SIADH_comparator` | Tolvaptan 15 mg/d (V2 antagonist control) |
+| `DDAVP_SL_120ug_TID` | Sublingual lyophilisate 120 µg q8h |
+| `DDAVP_overdose_polydipsia` | Full replacement with no water break: Na+ 126 by day 10 |
+| `untreated_AVPR` | Congenital nephrogenic DI |
+| `AVPR_HCTZ` | AVP-R on hydrochlorothiazide 25 mg/d |
+| `AVPR_HCTZ_amiloride` | AVP-R on HCTZ + amiloride |
+| `AVPR_indomethacin` | AVP-R on indomethacin 50 mg q8h |
+| `lithium_induction_2yr` | Lithium 20 mmol BID for 2 years |
+| `lithium_amiloride_protection_2yr` | The same with amiloride from day 0 |
+| `lithium_established_NDI` | Established lithium NDI, lithium continued |
+| `lithium_established_NDI_amiloride` | The Batlle 1985 design |
+| `tolvaptan_comparator` | Tolvaptan 15 mg/d, competitive V2 antagonist |
 | `primary_polydipsia` | Behavioural +6 L/d intake, intact AVP axis |
-| `gestational_DDAVP` | Pregnancy with vasopressinase + DDAVP IN |
-| `pediatric_DDAVP_SC` | 20 kg child, DDAVP 0.3 µg SC q12h |
+| `gestational_DI_DDAVP` | Pregnancy with vasopressinase + desmopressin IN |
+| `pediatric_DDAVP_SC` | 20 kg child, weight-scaled solute load and clearances |
+| `water_deprivation_test_AVPD` / `_AVPR` | 8 h deprivation then desmopressin |
+| `hypertonic_saline_test_AVPD` / `_polydipsia` | 3 % saline to a Na+ target of 150, with copeptin |
+
+Run the full calibration harness with `di_check()` — 46 targets, all passing.
 
 ## Shiny app (8 tabs)
 
 1. **Patient profile** — demographics & disease phenotype assignment
 2. **Disease severity** — AVP-osmolality response curve and predicted basal labs
 3. **Desmopressin PK** — plasma trajectory across the chosen route
-4. **AQP2 / V2R PD** — V2 occupancy, apical AQP2, urinary osmolality
-5. **Electrolytes & osmolality** — plasma Na+, osmolality, TBW
-6. **Urine & thirst endpoints** — urine flow, cumulative output, thirst score
-7. **Scenario comparison** — current vs untreated CDI reference
-8. **Biomarkers & safety** — copeptin (Christ-Crain cut-off 4.9 pmol/L) and
-   hyponatraemia hazard integral
+4. **AQP2 / V2R PD** — V2 occupancy, apical AQP2, medullary gradient
+5. **Electrolytes & osmolality** — plasma Na+, osmolality, total body water
+6. **Urine & thirst endpoints** — urine flow, osmolality, cumulative turnover, thirst
+7. **Scenario comparison** — the chosen scenario against untreated AVP-D and
+   normal physiology, for the same patient
+8. **Biomarkers & safety** — copeptin against the 2.6 (basal) and 4.9
+   (stimulated) cut-offs, and the hyponatraemia hazard integral
+
+The sidebar inputs drive the simulation: weight, age, sex and eGFR always apply,
+and the phenotype sliders apply to free-simulation scenarios (scenarios that
+define their own phenotype say so). The app sources `di_mrgsolve_model.R` —
+there is one set of equations in this directory, not two.
 
 Launch with:
 
@@ -121,16 +180,20 @@ shiny::runApp("diabetes-insipidus/di_shiny_app.R")
   below 130 mmol/L.
 * **Urinary osmolality (mOsm/kg)** — concentration target ≥300 indicates
   V2/AQP2 response.
-* **Stimulated copeptin (pmol/L)** — diagnostic cut-off 4.9 separates AVP-D
-  from primary polydipsia (Christ-Crain 2019, Refardt 2023 NEJM).
+* **Stimulated copeptin (pmol/L)** — the 4.9 cut-off separates AVP-D from
+  primary polydipsia (Fenske 2018 NEJM; Refardt 2023 NEJM).
 * **V2 occupancy** — derived from total V2 agonist (AVP + DDAVP-equivalent).
 
 ## Caveats
 
 * The model is *educational* — not validated for individual dosing decisions.
-* AVP plasma kinetics use a single-compartment lumped representation;
-  finer 2-compartment fitting requires individualized data.
-* Long-term lithium NDI severity is modelled phenomenologically; recovery
-  may take months in real patients.
-* Thiazide and indomethacin effects are simplified empirical multipliers on
-  the free-water excretion rate.
+* AVP plasma kinetics use a single lumped compartment; copeptin's elimination
+  half-life is an assumption.
+* Lithium NDI accrual and reversal are phenomenological: the rate constants
+  reproduce the clinical timescale but are not identified from kinetic data.
+* Inter-route desmopressin equivalence follows from bioavailability alone, so
+  low-end nasal and oral doses under-replace relative to low-end SC doses
+  compared with published equivalence tables.
+* Voluntary intake is suppressed below plasma Na+ ~127 to stand in for nausea
+  and obtundation; **the model is not validated below Na+ ≈ 120**.
+* See `di_validation_report.md` 6 for the full list of residual limitations.

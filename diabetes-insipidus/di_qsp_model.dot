@@ -110,7 +110,9 @@ digraph DI_QSP {
     LONG      [label="Long-term effect\n(>24 h)\ntranscriptional"];
     TONEBP    [label="TonEBP/NFAT5\nhypertonic activation"];
     AQP2_MUT  [label="AQP2 mutations\n(class I/II)"];
-    CD_OSM    [label="Medullary osmotic\ngradient (1200 mOsm/kg)"];
+    CD_OSM    [label="Medullary osmotic\ngradient (1250 mOsm/kg)"];
+    MED_WASH  [label="Medullary washout\nsustained high flow erodes the\ngradient; recovers over days\n(Harrington 1968)", fillcolor="#fff0f6"];
+    AVP_ESC   [label="Vasopressin escape\nAQP2 downregulated when V2 is\nmaximally stimulated during water\nloading (Ecelbarger 1998)", fillcolor="#fff0f6"];
     NACLCO    [label="NKCC2 (TAL)\ncountercurrent multiplier"];
   }
 
@@ -163,8 +165,8 @@ digraph DI_QSP {
     DDAVP_IN [label="Intranasal DDAVP\n5-40 µg, F ~3-5%\nspray/rhinyl"];
     DDAVP_PO [label="Oral DDAVP\n100-1200 µg, F ~0.16%"];
     DDAVP_SL [label="Sublingual lyophilisate\n(MELT) 60-360 µg, F ~0.25%"];
-    DDAVP_PK [label="t½ 2-4 h SC\n3 h oral; ~10x V1a sparing\nminimal pressor effect"];
-    DDAVP_PD [label="V2R agonist EC50 ~0.4 pmol/L\nIntrinsic activity 1.0"];
+    DDAVP_PK [label="t½ ~3 h (model 3.07 h)\nV1a-sparing, minimal pressor effect"];
+    DDAVP_PD [label="V2R agonist, EC50 ~1.5 pmol/L\n(~equipotent with AVP on a molar\nbasis; the clinical advantage is\nresistance to degradation, not affinity)"];
     THZ     [label="Thiazide (HCTZ)\n12.5-50 mg/d\nNCC inhibitor"];
     THZ_PARA [label="Paradoxical antidiuresis\nin NDI: ECV contraction\n-> PCT Na/H2O reabs"];
     AMI     [label="Amiloride 5-20 mg/d\nENaC blocker\nblocks Li+ entry"];
@@ -195,7 +197,7 @@ digraph DI_QSP {
     label="10. Diagnosis & Biomarkers"; style="rounded,filled"; fillcolor="#e3fafc";
     color="#1098ad";
     WDT   [label="Water deprivation test\n(Miller-Moses)\n8-h dehydration + DDAVP"];
-    HYPNAS [label="Hypertonic saline\ncopeptin test\nChrist-Crain 2019 NEJM"];
+    HYPNAS [label="Hypertonic saline\ncopeptin test\nFenske 2018 NEJM\nstimulated cut-off 4.9 pmol/L"];
     ARGCH  [label="Arginine-stimulated copeptin\nWinzeler 2019 Lancet"];
     COP_BASE [label="Baseline copeptin\n<2.6 pmol/L -> AVP-D"];
     COP_PROV [label="Stimulated copeptin\n>4.9 -> primary polydipsia\n<4.9 -> AVP-D"];
@@ -245,7 +247,7 @@ digraph DI_QSP {
   GEN_AVPR2 -> V2R [label="trafficking/folding"];
   GEN_AQP2  -> AQP2_GENE;
   LITHIUM   -> ENaC [label="entry via ENaC"];
-  LITHIUM   -> AQP2_GENE [label="down-regulation"];
+  LITHIUM   -> AQP2_GENE [color="red", arrowhead=tee, label="down-regulation"];
   HYPERCA   -> NACLCO [label="CaSR TAL"];
   HYPOK     -> AQP2_APIC [label="impaired insertion"];
   POST_OBS  -> CD_PRINC;
@@ -293,8 +295,8 @@ digraph DI_QSP {
   AQP2_APIC -> UBQ [label="endocytosis"];
   AQP3_4 -> CD_PRINC [label="basolateral"];
   TONEBP -> AQP2_GENE [label="hypertonic"];
-  AQP2_MUT -> AQP2_APIC [color="red", label="trafficking defect"];
-  DESENS -> V2R [color="red"];
+  AQP2_MUT -> AQP2_APIC [color="red", arrowhead=tee, label="trafficking defect"];
+  DESENS -> V2R [color="red", arrowhead=tee];
 
   /* V1a/V1b extra-renal */
   AVPbasal -> V1A [style=dashed];
@@ -343,13 +345,20 @@ digraph DI_QSP {
   DDAVP_PD -> OTR [style=dotted, label="weak"];
   DESMO_TID -> DDAVP;
   DDAVP -> DESMO_ADVERSE [color="red"];
-  THZ -> DCT [label="NCC inhibition"];
+  THZ -> DCT [color="red", arrowhead=tee, label="NCC inhibition\n(diluting segment)"];
   THZ -> THZ_PARA -> PCT [label="ECV contraction"];
-  AMI -> ENaC;
-  INDO -> CD_PRINC [label="PGE2 down"];
-  TOLV -> V2R [color="red", label="antagonist"];
+  AMI -> ENaC [color="red", arrowhead=tee, label="ENaC blockade\nprevents Li+ entry"];
+  INDO -> CD_PRINC [color="#2f9e44", label="COX blockade: less PGE2\n-> AQP2 retained, resistance\npartly relieved"];
+  TOLV -> V2R [color="red", arrowhead=tee, label="competitive antagonist\n(surmountable by DDAVP)"];
   CHLOR -> V2R [label="potentiator (legacy)"];
   LICARB -> LITHIUM;
+
+  /* medullary washout and vasopressin escape (added in the v2 model) */
+  UO_DI   -> MED_WASH [label="sustained polyuria"];
+  MED_WASH -> CD_OSM [color="red", arrowhead=tee, label="erodes gradient"];
+  CD_OSM  -> UMUSCLE [label="a low gradient caps\nachievable Uosm"];
+  V2R     -> AVP_ESC [label="sustained maximal\nstimulation + water load"];
+  AVP_ESC -> AQP2_GENE [color="red", arrowhead=tee, label="escape"];
 
   /* Co-existing pituitary */
   ANT_PIT -> ACTH_DEF [style=dashed];
