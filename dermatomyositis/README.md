@@ -1,74 +1,104 @@
 # 피부근염 (Dermatomyositis, DM) — QSP 모델
 
-> **QSP 질환 모델 라이브러리** · Claude Code Routine으로 자동 생성된 정량적 시스템 약리학(QSP) 모델입니다.
-> 상위 라이브러리 → [../README.md](../README.md) · 분류: 자가면역·류마티스
+> **QSP 질환 모델 라이브러리** · 상위 라이브러리 → [../README.md](../README.md) · 분류: 자가면역·류마티스
+>
+> **v2 (2026-12-17).** 검증 과정에서 v1이 철회되었습니다. v1은 한 번도 컴파일된 적이
+> 없었고, 컴파일 오류를 고치고 나니 유계해(bounded solution)가 존재하지 않았습니다
+> (치료하지 않은 환자의 CK가 28일째 8천만 U/L에 도달하고 3개월째 NaN으로 발산).
+> 전체 내역은 [dm_validation_report.md](dm_validation_report.md)를 참조하십시오.
 
 [![DM QSP Model](dm_qsp_model.png)](dm_qsp_model.svg)
 
-## 개요 (Overview)
+## 이 모델의 구조 (What this model is)
 
-피부근염(Dermatomyositis, DM)은 I형 인터페론(IFN) 경로와 보체계가 주도하는 근육 및 피부의 염증성 자가면역 질환으로, 성인에서 연간 발생률은 인구 100만 명당 약 5~10명입니다. 근위부 근육 약화와 특징적 피부 발진(헬리오트로프 발진, Gottron 구진)이 동반되며, 근육 미세혈관의 보체 매개 손상이 핵심 병태생리입니다. 주요 치료 표적은 IFN-α/β 신호, B세포 매개 자가항체 생성, CD8+ T세포 활성화 및 보체 경로이며, 스테로이드·IVIG·리툭시맙·JAK억제제가 대표 치료제입니다.
+성인 피부근염은 제1형 인터페론 신호가 **서로 다른 두 표적 조직**에 작용해 생기는
+질환이며, 이 모델은 그 분리를 중심축으로 삼습니다. 그것이 피부근염을 다른 근염과
+다르게 만드는 지점이기 때문입니다.
 
-## 핵심 병태생리 경로 (Key Pathways)
+| 축 | 손상 경로 | 모델에서의 귀결 |
+|----|-----------|-----------------|
+| **근육** | 자가항체·보체가 근내막 모세혈관에 C5b-9(MAC)을 침착 → 모세혈관 소실 → 근속주위(perifascicular) 허혈 | 허혈성 괴사 항목이 모세혈관 소실에 대해 **역치(Hill)** 를 가집니다. 병변이 균일하지 않고 근속주위에 생기는 이유가 여기서 나옵니다. |
+| **피부** | 인터페론이 직접 작용 | CDASI는 효소가 아니라 **ISG 점수**를 따라갑니다. 발진이 스테로이드에 불응하면서도 JAK 억제에는 소실되는 이유가 모델의 **출력**으로 나옵니다. |
+| **폐** | 소실 가능한 폐포염 + 사실상 비가역적인 섬유화 | 항-MDA5 스위치는 근육축이 아니라 **이 축**을 움직이고 CK 유출을 낮춥니다. 따라서 MDA5 양성 환자는 임상적 무근증(amyopathic)으로 나오면서도 폐기능을 잃습니다. |
 
-| 경로 | 핵심 분자/기전 | 임상 결과 |
-|------|----------------|-----------|
-| I형 IFN 신호 | pDC 유래 IFN-α/β → MxA, IFIT 과발현 | IFN 점수 상승, 근육 손상 지속 |
-| 보체 매개 혈관병증 | C3b/MAC 형성 → 근육 미세혈관 내피 손상 | 모세혈관 소실, 근섬유 허혈 |
-| B세포·자가항체 | 항Jo-1, 항Mi-2, 항MDA5 자가항체 생성 | 근육·폐 섬유화 유발 |
-| CD8+ T세포 침윤 | 근육 내 세포독성 T세포 → 근섬유 직접 손상 | CK 상승, 근력 저하 |
-| Th17/Treg 불균형 | IL-17 과발현, Treg 감소 | 만성 염증 지속 |
-| JAK-STAT 경로 | JAK1/2 → STAT1 활성화 | IFN 반응 유전자 발현 증폭 |
-| TGF-β 섬유화 | 만성 염증 → TGF-β → 근육·폐 섬유화 | FVC 저하, 기능 손실 |
+인터페론 **리간드(IFN)** 와 **전달된 신호(ISG)** 가 별개의 상태변수입니다.
+글루코코르티코이드는 주로 리간드 생산과 세포 침윤에, 바리시티닙은 오직 JAK1/TYK2
+전달에 작용합니다. 두 약물의 엔드포인트 프로파일이 다른 것은 이 구조의 결과이며
+어디에도 직접 코딩되어 있지 않습니다.
 
-## 주요 약물 표적 (Drug Targets)
-
-- **코르티코스테로이드** (프레드니솔론): 광범위 면역억제, NF-κB 경로 억제
-- **IVIG** (정맥 면역글로불린): 보체 억제, Fc수용체 봉쇄, 자가항체 중화
-- **메토트렉세이트(MTX)**: 엽산 길항, T세포·B세포 증식 억제
-- **리툭시맙(RTX)**: 항CD20 → B세포 고갈, 자가항체 생성 억제
-- **JAK억제제** (룩소리티닙, 바리시티닙): JAK1/2 억제 → IFN 신호 차단
-- **하이드록시클로로퀸(HCQ)**: toll-like receptor 신호 억제, 피부 병변 개선
-
-## 모델 구성 파일 (Model Files)
+## 파일 (Model files)
 
 | 파일 | 설명 |
 |------|------|
-| [dm_qsp_model.dot](dm_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 175 노드 / 13 클러스터) |
-| [dm_qsp_model.svg](dm_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
-| [dm_qsp_model.png](dm_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [dm_mrgsolve_model.R](dm_mrgsolve_model.R) | mrgsolve ODE 모델 (약 24 구획 / 5 치료 시나리오) |
-| [dm_shiny_app.R](dm_shiny_app.R) | Shiny 대시보드 |
-| [dm_references.md](dm_references.md) | 참고문헌 (약 57편, PubMed 링크) |
+| [dm_qsp_model.dot](dm_qsp_model.dot) | Graphviz 기계론적 지도 소스 (172 노드 / 13 클러스터 / 205 엣지) |
+| [dm_qsp_model.svg](dm_qsp_model.svg) · [.png](dm_qsp_model.png) | 렌더링된 지도 (PNG 150 dpi) |
+| [dm_mrgsolve_model.R](dm_mrgsolve_model.R) | mrgsolve ODE 모델 (30 구획 / 8 시나리오 / 가상임상시험 엔진) |
+| [dm_shiny_app.R](dm_shiny_app.R) | Shiny 대시보드 (8 탭) — 모델 파일을 source 하여 **같은 방정식**을 구동 |
+| [dm_validation_check.R](dm_validation_check.R) | 검증 하네스 (65 checks) |
+| [dm_validation_results.csv](dm_validation_results.csv) | 검증 결과 표 |
+| [dm_validation_report.md](dm_validation_report.md) | 검증 보고서 |
+| [dm_references.md](dm_references.md) | 참고문헌 76편, PMID 전수 검증 |
 
-## mrgsolve 모델 (ODE Model)
+## 구획 (30 compartments)
 
-- **구획 구조**: 약물 PK 구획(프레드니솔론·IVIG·MTX·리툭시맙·JAK억제제 각 1~3구획) + PD 구획(IFN 점수, 보체, B세포, 자가항체, 근육 손상, CK, MMT8, CDASI, FVC, Treg, Th17, CD8 활성화, 모세혈관)
-- **주요 치료 시나리오**: ① 무치료(자연 경과), ② 프레드니솔론 단독, ③ 프레드니솔론 + IVIG, ④ 리툭시맙 + 스테로이드, ⑤ JAK억제제 + 스테로이드
-- **보정/근거**: MERI 및 IMACS 코어 세트 임상 데이터, Oddis et al. ArthritisRheum 리툭시맙 RCT, 바리시티닙 2상 시험(MyoPath) 등 참고
+**PK (13)** PRED_GUT · PRED_C · PRED_P · IVIG_C · IVIG_P · MTX_GUT · MTX_C ·
+MTX_PG · RTX_C · RTX_P · BARI_GUT · BARI_C · AUC_PRED
 
-## Shiny 대시보드 (Dashboard)
+**PD (17)** IFN · ISG · COMP · CAP · BCELL · PLASMA · AAB · CD8 · TREG · TH17 ·
+MUS · CK · MMT8 · CDASI · ALV · FIB · FVC
 
-6개 탭으로 구성: ① 환자 프로파일(인구통계·자가항체·기저 상태), ② PK 탭(각 약물 혈중 농도 시뮬레이션), ③ 면역 PD 탭(IFN 점수·보체·B세포·자가항체 추이), ④ 임상 엔드포인트(MMT8 근력·CK·CDASI 피부·FVC), ⑤ 시나리오 비교(5개 치료군 동시 비교), ⑥ 바이오마커 패널(Treg/Th17 비율·CD8 활성화 추이).
+## 치료 시나리오 (8)
 
-## 실행 방법 (Usage)
+1. 자연경과(무치료) 2. 프레드니손 1 mg/kg/d + 10개월 감량 3. + MTX 20 mg/주
+4. + IVIG 2 g/kg q4w (ProDERM 용법) 5. + 리툭시맙 1 g ×2 (RIM 용법)
+6. + 바리시티닙 4 mg/일 7. 항-MDA5 DM + 3제 8. 항-MDA5 DM + 바리시티닙 구제요법
+
+별도로 `dm_trial_arms()` 가 **ProDERM 위약 / ProDERM IVIG / STIR / RIM** 4개
+시험군을 재현합니다. 이 시험들은 표준치료에도 활동성이 남은 환자를 등록했으므로
+각 군은 24주 선행치료(lead-in)를 거친 뒤 무작위배정되며, TIS의 기준선은 진단
+시점이 아니라 **선행치료 종료 시점의 상태**입니다.
+
+## 주요 보정 결과 (Calibration)
+
+| 항목 | 문헌값 | 모델 |
+|------|--------|------|
+| 기저 MMT-8 (0–150) | 120.9 (ProDERM) | 120.7 |
+| 기저 CK | DM 중앙값 415 U/L (Schiopu) | 464 U/L |
+| 기저 CDASI 활성도 | 평균 23.4 (Pandya, n=174) | 23.4 |
+| 기저 IFN 점수 (건강인 대비) | 14.6/5.0 ≈ 2.9배 (Baechler) | 2.90 |
+| 항-MDA5 기저 FVC | 중앙값 66.8 %pred (Wu 2025) | 69 %pred |
+| ProDERM 16주 TIS ≥ 20 | IVIG 79% / 위약 44% | 80% / 38% |
+| 프레드니솔론 t½ | 4.11 h (Al-Habet) | 4.9 h |
+| 리툭시맙 t½ | 17.3 d (Lioger) | 17.3 d |
+| 2 g/kg 후 2주 IgG 상승 | 7.8 g/L (Kuitwaard) | 7.6 g/L |
+
+검증 하네스: **65 PASS · 0 FAIL · 10 NOTE**. NOTE 항목(재현하지 못한 값)은
+숨기지 않고 [dm_validation_report.md](dm_validation_report.md) §6에 기록했습니다.
+
+## 실행 (Usage)
 
 ```r
-library(mrgsolve)
-mod <- mread("dm_mrgsolve_model.R")
-out <- mrgsim(mod, end = 365)
-plot(out)
-# Shiny 대시보드:
+# 모델 + 데모 시나리오
+source("dm_mrgsolve_model.R")
+
+# 모델 객체만
+DM_SOURCE_ONLY <- TRUE
+source("dm_mrgsolve_model.R")
+mod_dm; dm_scenarios(); dm_run_tis(dm_scenarios()[[4]])
+
+# 가상 임상시험
+dm_trial_summary(dm_run_arm(dm_trial_arms()[["ProDERM IVIG 2 g/kg q4w"]], n = 400))
+
+# 대시보드
 shiny::runApp("dm_shiny_app.R")
 ```
+
 ```bash
-# 기계론적 지도 렌더링
+Rscript dm_validation_check.R          # 65 checks
 dot -Tsvg dm_qsp_model.dot -o dm_qsp_model.svg
+dot -Tpng -Gdpi=150 dm_qsp_model.dot -o dm_qsp_model.png
 ```
 
-## 참고문헌 (References)
-
-자세한 인용은 [dm_references.md](dm_references.md) 참조 (약 57편).
-
 ---
-*본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*
+*본 모델은 교육·연구 목적의 반정량적 QSP 모델이며, 실제 임상 의사결정에 직접
+사용할 수 없습니다.*
