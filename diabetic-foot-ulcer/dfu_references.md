@@ -72,7 +72,7 @@ calibrated against; the corresponding model values are reported in the header of
     <https://pubmed.ncbi.nlm.nih.gov/37226568/>
 18. Murray HJ, Young MJ, Hollis S, Boulton AJM. **The association between callus formation, high pressures and neuropathy in diabetic foot ulceration.**
     *Diabet Med* 1996;13:979-982. (the 26-fold callus risk in the map)
-    <https://pubmed.ncbi.nlm.nih.gov/8946155/>
+    <https://pubmed.ncbi.nlm.nih.gov/8946157/>
 19. Veves A, Murray HJ, Young MJ, Boulton AJM. **The risk of foot ulceration in diabetic patients with high foot pressure: a prospective study.**
     *Diabetologia* 1992;35:660-663.
     <https://pubmed.ncbi.nlm.nih.gov/1644245/>
@@ -109,9 +109,9 @@ calibrated against; the corresponding model values are reported in the header of
 29. Botusan IR, Sunkari VG, Savu O, et al. **Stabilization of HIF-1α is critical to improve wound healing in diabetic mice.**
     *Proc Natl Acad Sci USA* 2008;105:19426-19431.
     <https://pubmed.ncbi.nlm.nih.gov/19057015/>
-30. Fejfarová V, Jirkovská A, Dubský M, et al. **Microcirculation and diabetic foot.** (functional microvascular ischaemia with a normal ABI)
-    *Physiol Res* 2021;70:S251-S262.
-    <https://pubmed.ncbi.nlm.nih.gov/34913354/>
+30. Chao CYL, Cheing GLY. **Microvascular dysfunction in diabetic foot disease and ulceration.** (functional microvascular ischaemia with a normal ABI)
+    *Diabetes Metab Res Rev* 2009;25:604-614.
+    <https://pubmed.ncbi.nlm.nih.gov/19681035/>
 
 ## 5. Chronic wound inflammation and the failed M1→M2 switch
 
@@ -175,14 +175,15 @@ calibrated against; the corresponding model values are reported in the header of
 48. Sheehan P, Jones P, Caselli A, et al. **Percent change in wound area of diabetic foot ulcers over a 4-week period is a robust predictor of complete healing in a 12-week prospective trial.**
     *Diabetes Care* 2003;26:1879-1882. **[ANCHOR — the PAR₄ > 50% decision rule]**
     <https://pubmed.ncbi.nlm.nih.gov/12766127/>
-49. Gilman TH. **Parameter for measurement of wound closure.**
-    *Wounds* 1990;2:95-101. (the linear edge-advance / perimeter formulation the model uses: dA/dt = −k·P)
+49. Gilman T. **Wound outcomes: the utility of surface measures.**
+    *Int J Low Extrem Wounds* 2004;3:125-132. (the linear edge-advance / perimeter formulation the model uses: dA/dt = −k·P; the author's original statement of it, Gilman TH, *Wounds* 1990;2:95-101, is not PubMed-indexed)
+    <https://pubmed.ncbi.nlm.nih.gov/15866803/>
 50. Cardinal M, Eisenbud DE, Phillips T, Harding K. **Early healing rates and wound area measurements are reliable predictors of later complete wound closure.**
     *Wound Repair Regen* 2008;16:19-22.
-    <https://pubmed.ncbi.nlm.nih.gov/18086284/>
-51. Coerper S, Beckert S, Küper MA, et al. **Fifty percent area reduction after 4 weeks of treatment is a reliable indicator for healing.**
+    <https://pubmed.ncbi.nlm.nih.gov/18211575/>
+51. Coerper S, Beckert S, Küper MA, et al. **Fifty percent area reduction after 4 weeks of treatment is a reliable indicator for healing — analysis of a single-center cohort of 704 diabetic patients.**
     *J Diabetes Complications* 2009;23:49-53.
-    <https://pubmed.ncbi.nlm.nih.gov/18024178/>
+    <https://pubmed.ncbi.nlm.nih.gov/18394932/>
 52. Margolis DJ, Allen-Taylor L, Hoffstad O, Berlin JA. **Diabetic neuropathic foot ulcers: the association of wound size, wound duration, and wound grade on healing.**
     *Diabetes Care* 2002;25:1835-1839. (size, duration and grade as the three dominant covariates)
     <https://pubmed.ncbi.nlm.nih.gov/12351487/>
@@ -224,7 +225,7 @@ calibrated against; the corresponding model values are reported in the header of
     <https://pubmed.ncbi.nlm.nih.gov/24130347/>
 64. Zeller V, Dzeing-Ella A, Kitzis M-D, et al. **Continuous clindamycin infusion, an innovative approach to treating bone and joint infections.** (bone antibiotic penetration; rifampicin adjunct rationale)
     *Antimicrob Agents Chemother* 2010;54:88-92.
-    <https://pubmed.ncbi.nlm.nih.gov/19841145/>
+    <https://pubmed.ncbi.nlm.nih.gov/19841148/>
 
 ## 9. Pharmacological and device therapy
 
@@ -236,16 +237,16 @@ calibrated against; the corresponding model values are reported in the header of
     <https://pubmed.ncbi.nlm.nih.gov/10564562/>
 67. Ziyadeh N, Fife D, Walker AM, et al. **A matched cohort study of the risk of cancer in users of becaplermin.**
     *Adv Skin Wound Care* 2011;24:31-39. (the boxed-warning malignancy signal in the safety cluster)
-    <https://pubmed.ncbi.nlm.nih.gov/21173588/>
+    <https://pubmed.ncbi.nlm.nih.gov/21173589/>
 68. Edmonds M, Lázaro-Martínez JL, Alfayate-García JM, et al. **Sucrose octasulfate dressing versus control dressing in patients with neuroischaemic diabetic foot ulcers (Explorer): an international, multicentre, double-blind, randomised, controlled trial.**
     *Lancet Diabetes Endocrinol* 2018;6:186-196. **[ANCHOR — 48% vs 30% closure at 20 weeks]**
     <https://pubmed.ncbi.nlm.nih.gov/29275068/>
 69. Lázaro-Martínez JL, Edmonds M, Rayman G, et al. **Optimal wound closure of diabetic foot ulcers with early initiation of TLC-NOSF treatment: post-hoc analysis of Explorer.**
     *J Wound Care* 2019;28:358-367.
-    <https://pubmed.ncbi.nlm.nih.gov/31166861/>
-70. Shukla VK, Rasheed MA, Kumar M, et al. **A trial to disprove the role of esmolol hydrochloride topical gel in diabetic foot ulcer healing** / Kaul S, et al. **Topical esmolol hydrochloride as a novel treatment modality for diabetic foot ulcers: a phase 3 randomized clinical trial.**
+    <https://pubmed.ncbi.nlm.nih.gov/31166858/>
+70. Rastogi A, Kulkarni SA, Jude EB, et al. **Topical esmolol hydrochloride as a novel treatment modality for diabetic foot ulcers: a phase 3 randomized clinical trial.**
     *JAMA Netw Open* 2023;6:e2311509.
-    <https://pubmed.ncbi.nlm.nih.gov/37155168/>
+    <https://pubmed.ncbi.nlm.nih.gov/37184839/>
 71. Veves A, Falanga V, Armstrong DG, Sabolinski ML. **Graftskin, a human skin equivalent, is effective in the management of noninfected neuropathic diabetic foot ulcers: a prospective randomized multicenter clinical trial.**
     *Diabetes Care* 2001;24:290-295.
     <https://pubmed.ncbi.nlm.nih.gov/11213881/>
@@ -266,7 +267,7 @@ calibrated against; the corresponding model values are reported in the header of
     <https://pubmed.ncbi.nlm.nih.gov/26740639/>
 77. Frykberg RG, Franks PJ, Edmonds M, et al. **A multinational, multicenter, randomized, double-blinded, placebo-controlled trial to evaluate the efficacy of cyclical topical wound oxygen (TWO2) therapy.**
     *Diabetes Care* 2020;43:616-624.
-    <https://pubmed.ncbi.nlm.nih.gov/31883902/>
+    <https://pubmed.ncbi.nlm.nih.gov/31619393/>
 78. Rayman G, Vas P, Dhatariya K, et al. **Guidelines on use of interventions to enhance healing of chronic foot ulcers in diabetes (IWGDF 2019/2023).**
     *Diabetes Metab Res Rev* 2020;36(S1):e3283.
     <https://pubmed.ncbi.nlm.nih.gov/32176450/>
@@ -306,7 +307,7 @@ calibrated against; the corresponding model values are reported in the header of
 88. Levin ME. **Preventing amputation in the patient with diabetes.**
     *Diabetes Care* 1995;18:1383-1394.
     <https://pubmed.ncbi.nlm.nih.gov/8721944/>
-89. Levy BF, Hanft JR. **The role of scar tissue and biomechanical stress in recurrence of neuropathic plantar ulceration.** — see also Bus SA, van Netten JJ. **A shift in priority in diabetic foot care and research: 75% of foot ulcers are preventable.**
+89. Bus SA, van Netten JJ. **A shift in priority in diabetic foot care and research: 75% of foot ulcers are preventable.** (unchanged neuropathic/biomechanical substrate after closure — the model's remission-not-cure assumption)
     *Diabetes Metab Res Rev* 2016;32(S1):195-200.
     <https://pubmed.ncbi.nlm.nih.gov/26452160/>
 90. Boulton AJM. **The diabetic foot: grand overview, epidemiology and pathogenesis.**
@@ -315,16 +316,18 @@ calibrated against; the corresponding model values are reported in the header of
 
 ## 12. Modelling methodology
 
-91. Buganza-Tepole A, Kuhl E. **Computational modeling of chronic wound healing: a review of returning to the wound-healing continuum.**
-    *Exp Dermatol* 2013;22:293-298.
-    <https://pubmed.ncbi.nlm.nih.gov/23528206/>
+91. Buganza Tepole A, Kuhl E. **Systems-based approaches toward wound healing.**
+    *Pediatr Res* 2013;73:553-563.
+    <https://pubmed.ncbi.nlm.nih.gov/23314298/>
 92. Menke NB, Cain JW, Reynolds A, et al. **An in silico approach to the analysis of acute wound healing.**
     *Wound Repair Regen* 2010;18:105-113.
-    <https://pubmed.ncbi.nlm.nih.gov/20002895/>
+    <https://pubmed.ncbi.nlm.nih.gov/20002899/>
 93. Ziraldo C, Mi Q, An G, Vodovotz Y. **Computational modeling of inflammation and wound healing.**
-    *Adv Wound Care* 2013;2:527-537.
-    <https://pubmed.ncbi.nlm.nih.gov/24761338/>
-94. Baron KT, Gastonguay MR. **Simulation from ODE-based population PK/PD and systems pharmacology models in R with mrgsolve.** *J Pharmacokinet Pharmacodyn* 2015;42:S84-S85. — mrgsolve documentation: <https://mrgsolve.org/>
+    *Adv Wound Care (New Rochelle)* 2013;2:527-537.
+    <https://pubmed.ncbi.nlm.nih.gov/24527362/>
+94. Elmokadem A, Riggs MM, Baron KT. **Quantitative systems pharmacology and physiologically-based pharmacokinetic modeling with mrgsolve: a hands-on tutorial.**
+    *CPT Pharmacometrics Syst Pharmacol* 2019;8:883-893. — mrgsolve documentation: <https://mrgsolve.org/>
+    <https://pubmed.ncbi.nlm.nih.gov/31652028/>
 95. Gadkar K, Kirouac DC, Mager DE, et al. **A six-stage workflow for robust application of systems pharmacology.**
     *CPT Pharmacometrics Syst Pharmacol* 2016;5:235-249.
     <https://pubmed.ncbi.nlm.nih.gov/27299936/>

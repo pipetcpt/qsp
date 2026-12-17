@@ -114,8 +114,8 @@ P = dict(
 # declaration order differs between the two files, the equations do not)
 # ---------------------------------------------------------------------------
 NAMES = [
-    "BEC_D", "BEC_W", "NOSF", "ESM_D", "ESM_W", "ABX_C", "ABX_W", "ABX_B",
-    "CTP", "OXY", "DEBR",                                     # 1-11  therapy
+    "BEC_D", "BEC_W", "NOSF_W", "ESM_D", "ESM_W", "ABX_C", "ABX_W", "ABX_B",
+    "CTP_W", "OXY_W", "DEBR",                                 # 1-11  therapy
     "HBA1C", "NEURO", "PERF",                                 # 12-14 slow axes
     "BACT", "BIOF", "OSTEO",                                  # 15-17 infection
     "NEUT", "M1", "M2", "IL1B", "ROS",                        # 18-22 inflammation
@@ -202,7 +202,7 @@ def derivatives(t, y, p):
     hb_f = min(s_hb := p["HB_GDL"] / 13.0, 1.0) if False else min(p["HB_GDL"] / 13.0, 1.0)
     WPO2 = (p["TCPO2_MAX"] * s["PERF"] * (0.45 + 0.55 * s["VASC"]) * hb_f
             - p["OEDEMA_PEN"] * (1.0 - 0.5 * p["NPWT"])
-            + p["E_OXY"] * hill(s["OXY"], 0.5))
+            + p["E_OXY"] * hill(s["OXY_W"], 0.5))
     WPO2 = max(WPO2, 1.0)
     OG = hill(WPO2, p["PO2_50"], p["HILL_O2"])          # THE anabolic oxygen gate
 
@@ -222,15 +222,15 @@ def derivatives(t, y, p):
     D("BEC_D", p["R_BEC"] * on_bec * open_w - p["KA_BEC"] * s["BEC_D"])
     D("BEC_W", p["KA_BEC"] * s["BEC_D"]
                - (p["KOUT_BEC"] + p["KDEG_BEC_PROT"] * PROT) * s["BEC_W"])
-    D("NOSF", p["R_NOSF"] * on_nosf * open_w - p["KOUT_NOSF"] * s["NOSF"])
+    D("NOSF_W", p["R_NOSF"] * on_nosf * open_w - p["KOUT_NOSF"] * s["NOSF_W"])
     D("ESM_D", p["R_ESM"] * on_esm * open_w - p["KA_ESM"] * s["ESM_D"])
     D("ESM_W", p["KA_ESM"] * s["ESM_D"] - p["KOUT_ESM"] * s["ESM_W"])
     D("ABX_C", p["R_ABX"] * on_abx - (p["KOUT_ABX"] + p["KTR_ABX_W"] + p["KTR_ABX_B"]) * s["ABX_C"])
     D("ABX_W", p["KTR_ABX_W"] * s["ABX_C"] - p["KOUT_ABX_W"] * s["ABX_W"])
     D("ABX_B", p["KTR_ABX_B"] * p["F_BONE"] * s["ABX_C"] * (1.0 + 1.8 * p["RIF_ON"])
                - p["KOUT_ABX_B"] * s["ABX_B"])
-    D("CTP", p["R_CTP"] * on_ctp * open_w - p["KOUT_CTP"] * s["CTP"])
-    D("OXY", p["R_OXY"] * on_oxy - p["KOUT_OXY"] * s["OXY"])
+    D("CTP_W", p["R_CTP"] * on_ctp * open_w - p["KOUT_CTP"] * s["CTP_W"])
+    D("OXY_W", p["R_OXY"] * on_oxy - p["KOUT_OXY"] * s["OXY_W"])
     D("DEBR", -p["KOUT_DEBR"] * s["DEBR"])              # bolus-driven
 
     # ===== 2. slow systemic axes ===========================================
@@ -272,7 +272,7 @@ def derivatives(t, y, p):
     D("M1", p["KIN_M1"] * (0.20 + 0.80 * bf + 0.60 * s["NEUT"] + 0.50 * s["SEN"]) * open_w
             - (p["KOUT_M1"] + p["K_SW"] * switch) * s["M1"])
     D("M2", p["K_SW"] * switch * s["M1"] + p["KIN_M2"] * open_w
-            + 0.30 * hill(s["CTP"], p["EC50_CTP"])
+            + 0.30 * hill(s["CTP_W"], p["EC50_CTP"])
             - p["KOUT_M2"] * s["M2"])
     D("IL1B", p["KIN_IL1"] * (0.30 * bf + 0.70 * s["M1"] + 0.40 * s["ROS"])
               * inhib(s["M2"], p["IL10_50"]) * open_w
@@ -281,7 +281,7 @@ def derivatives(t, y, p):
              - p["KOUT_ROS"] * s["ROS"])
 
     # ===== 5. proteases ====================================================
-    enosf = p["EMAX_NOSF"] * hill(s["NOSF"], p["EC50_NOSF"])
+    enosf = p["EMAX_NOSF"] * hill(s["NOSF_W"], p["EC50_NOSF"])
     D("MMP9", p["KIN_M9"] * (0.60 * s["NEUT"] + 0.50 * s["M1"]
                              + 0.30 * s["SEN"] + 0.30 * s["IL1B"])
               * (1.0 - enosf) * open_w
@@ -292,10 +292,10 @@ def derivatives(t, y, p):
     # ===== 6. growth factors / angiogenesis ================================
     PDGF_tot = s["PDGF"] + p["E_BEC"] * hill(s["BEC_W"], p["EC50_BEC"], p["H_BEC"])
     D("PDGF", p["KIN_PDGF"] * (0.40 + 0.60 * s["M2"]) * open_w
-              + 0.35 * hill(s["CTP"], p["EC50_CTP"])
+              + 0.35 * hill(s["CTP_W"], p["EC50_CTP"])
               - (p["KOUT_PDGF"] + 0.45 * PROT) * s["PDGF"])
     D("VEGF", p["KIN_VEGF"] * (HIFdrive + 0.50 * s["M2"]) * open_w
-              + 0.30 * hill(s["CTP"], p["EC50_CTP"])
+              + 0.30 * hill(s["CTP_W"], p["EC50_CTP"])
               - p["KOUT_VEGF"] * s["VEGF"])
     D("SDF1", p["KIN_SDF"] * HIFdrive * open_w
               - (p["KOUT_SDF"] + p["K_DPP4"] * (1.0 - 0.75 * p["DPP4I"])) * s["SDF1"])
@@ -324,7 +324,7 @@ def derivatives(t, y, p):
               * inhib(PROT, p["PR50_K"], 1.0)
               * (0.60 + 0.40 * OG)
               * (1.0 + p["E_ESM"] * hill(s["ESM_W"], p["EC50_ESM"]))
-              * (1.0 + p["E_CTP"] * hill(s["CTP"], p["EC50_CTP"]))
+              * (1.0 + p["E_CTP"] * hill(s["CTP_W"], p["EC50_CTP"]))
               * (1.0 - 0.10 * min(hyperg / 4.0, 1.0)))
     D("KERA", p["KIN_K"] * kdrive * (1.0 - s["KERA"])
               - p["KOUT_K"] * s["KERA"]
@@ -336,7 +336,7 @@ def derivatives(t, y, p):
 
     D("AREA", (-EDGE * PERIM - CONTR + REINJ) * open_w)
     D("DEPTH", (-p["K_FILL"] * s["GRAN"] + 0.06 * s["OSTEO"] + 0.04 * bf * (1 - s["GRAN"]))
-               * open_w * (1.0 if s["DEPTH"] > 0.05 else 0.0))
+               * open_w * sw(s["DEPTH"], 0.05, 0.004))   # smooth depth floor
 
     # ===== 9. outcomes =====================================================
     D("SCAR", healed * (1.0 - s["SCAR"]) / p["TAU_SCAR"] - open_w * 0.10 * s["SCAR"])

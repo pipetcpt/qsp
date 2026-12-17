@@ -32,7 +32,7 @@ library(ggplot2)
 library(DT)
 library(purrr)
 
-mod <- mread_cache("dfu", "dfu_mrgsolve_model.R")
+mod <- mread_cache("dfu_mrgsolve_model.R")
 
 ## ---------------------------------------------------------------------------
 ## Helpers
@@ -190,9 +190,13 @@ ui <- fluidPage(
           "3 · Wound geometry & the perimeter law",
           h4("Area, radius and perimeter"),
           plotOutput("p_geom", height = 320),
-          helpText(paste("Under dA/dt = −k·P the RADIUS falls linearly. A",
-                         "straight line in the middle panel means the model is",
-                         "obeying the perimeter law and k is constant.")),
+          helpText(paste("Under dA/dt = −k·P the radius obeys dr/dt = −k, so the",
+                         "middle panel is straight wherever k is constant. It is",
+                         "not: k more than doubles over the first six weeks as the",
+                         "wound bed improves (0.010 cm/day on days 5–10, 0.022 on",
+                         "days 30–40), which is exactly why PAR₄ over-predicts",
+                         "time to heal and why the 50% rule reads as a",
+                         "conservative screen.")),
           hr(),
           h4("PAR₄ and what it predicts"),
           fluidRow(
@@ -474,7 +478,7 @@ server <- function(input, output, session) {
   output$p_geom <- renderPlot({
     long(sim(), c("AREA", "RADIUS", "PERIM_o")) %>%
       mutate(name = factor(name, c("AREA", "RADIUS", "PERIM_o"),
-                           c("area (cm²)", "radius (cm) — should be LINEAR",
+                           c("area (cm²)", "radius (cm) — linear only if k is",
                              "perimeter (cm)"))) %>%
       ggplot(aes(time, value)) + geom_line(linewidth = 0.9, colour = "#2c6fbb") +
       facet_wrap(~name, scales = "free_y") +
@@ -589,7 +593,7 @@ server <- function(input, output, session) {
 
   ## ---- 9 PK ---------------------------------------------------------------
   output$p_pk_topical <- renderPlot({
-    long(sim(), c("BEC_W", "NOSF", "ESM_W", "CTP", "OXY")) %>%
+    long(sim(), c("BEC_W", "NOSF_W", "ESM_W", "CTP_W", "OXY_W")) %>%
       ggplot(aes(time, value, colour = name)) + geom_line(linewidth = 0.9) +
       labs(x = "day", y = "au", colour = NULL) + theme_dfu()
   })
@@ -699,7 +703,7 @@ server <- function(input, output, session) {
   )
 
   comp <- eventReactive(input$go2, {
-    req(length(input$scen) > 0)
+    shiny::req(length(input$scen) > 0)   # mrgsolve::req() masks shiny::req()
     imap_dfr(SCEN[input$scen], function(extra, nm) {
       per <- if (grepl("optimal", nm)) 7 else as.numeric(input$deb)
       run_one(modifyList(current_pars(), extra), per, end = max(input$end, 540)) %>%

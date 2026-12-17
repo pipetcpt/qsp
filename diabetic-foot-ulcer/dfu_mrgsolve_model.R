@@ -111,6 +111,35 @@
 ##    * BEXP (exposed bone) and AUCEDGE are bookkeeping states, not physiology.
 ##    * The Python reference implements the same 44 states; the declaration order
 ##      differs between the two files for readability. The equations do not.
+##    * THE PRESENTING WOUND IS NOT THIS MODEL'S OWN ATTRACTOR.  The initial
+##      conditions describe an inflamed, protease-dominant, M2-deficient wound
+##      (M2/M1 = 0.33, MMP-9/TIMP-1 = 2.17).  Left untreated, the same parameters
+##      relax over ~6 months to M2/M1 = 2.42 and MMP-9/TIMP-1 = 1.43: the wound
+##      still never closes, but for mechanical and bacterial reasons rather than
+##      inflammatory ones.  Every calibrated scenario closes within 30-90 days,
+##      while the system is still near its hand-set presentation state, so the
+##      calibration is unaffected - but the untreated arm past ~6 months is a
+##      RESOLVING inflammatory profile, not an arrested one.
+##    * dr/dt = -k is the idealisation, not the behaviour: k more than doubles
+##      over the first six weeks (0.0101 cm/day on days 5-10, 0.0219 on days
+##      30-40) as the wound bed improves.  That is why PAR4 over-predicts time
+##      to heal and why the Sheehan rule reads as a conservative screen.
+##    * Antibiotic mass is not conserved between ABX_C and ABX_B (bone uptake is
+##      scaled by F_BONE and by rifampicin, central elimination is not).  The
+##      drug states are dose-proportional surrogate units, so this is
+##      bookkeeping, not pharmacokinetics - bone exposure cannot be read as a
+##      fraction of a systemic dose.
+##
+##  VALIDATED 2026-12-17 (Claude Opus 5) - see dfu_validation_report.md.
+##  v1 had never been compiled: mread() rejected it for reserved symbols
+##  (R_NOSF/R_CTP/R_OXY collide with the infusion-rate aliases of compartments
+##  NOSF/CTP/OXY, now renamed NOSF_W/CTP_W/OXY_W) and then for SOLVERTIME used
+##  in $TABLE, where mrgsolve only defines TIME.  A hard (DEPTH > 0.05) switch
+##  in $ODE made lsoda chatter to death and is now smooth, and $MAIN now honours
+##  init() when INIT_MODE = 0 so that the two-leg resection run below actually
+##  works.  With those four repairs the mrgsolve build reproduces the Python
+##  reference to better than 0.2% on 2341 of 2346 compared state values and
+##  re-derives every anchor above.  Rerun: Rscript dfu_validation_crosscheck.R
 ##
 ##  Disclaimer: research / education / hypothesis generation only.  Not a
 ##              substitute for clinical judgment and not a regulatory artefact.
@@ -283,7 +312,7 @@ RIF_ON       : 0      : 0/1, rifampicin adjunct (bone penetration + anti-biofilm
 R_CTP        : 0      : au/day, cellular / tissue product application
 T_CTP_END    : 56     : day, end of CTP course
 KOUT_CTP     : 0.085  : 1/day, graft-derived trophic decay
-E_CTP        : 0.85   : -, maximal keratinocyte boost from CTP
+E_CTP        : 0.85   : -, maximal keratinocyte boost from the CTP
 EC50_CTP     : 0.35   : au
 R_OXY        : 0      : au/day, hyperbaric or topical oxygen
 T_OXY_END    : 40     : day, end of oxygen course (40 sessions)
@@ -293,6 +322,11 @@ KOUT_DEBR    : 8.0    : 1/day, decay of the debridement action (sharp debridemen
 //                       is dosed as a bolus into cmt 11, not as a rate parameter)
 NPWT         : 0      : 0/1, negative-pressure wound therapy
 DPP4I        : 0      : 0/1, DPP-4 inhibitor (protects SDF-1alpha)
+
+//=========================== simulation control =============================
+INIT_MODE    : 1      : 0/1, 1 = set initial conditions in $MAIN (normal use);
+//                       0 = leave the state passed to init() alone (second leg
+//                       of a two-leg run, e.g. after surgical bone resection)
 
 //=========================== outcomes =======================================
 TAU_SCAR     : 60     : day, scar tensile maturation time constant
@@ -310,14 +344,14 @@ W_TOX_TCC    : 0.5    : -, treatment-burden weight, cast immobilisation
 [CMT] @annotated
 BEC_D   :  1 au   becaplermin gel skin depot
 BEC_W   :  2 au   becaplermin (rhPDGF-BB) in wound tissue
-NOSF    :  3 au   sucrose octasulfate (TLC-NOSF) on the wound
+NOSF_W    :  3 au   sucrose octasulfate (TLC-NOSF) on the wound
 ESM_D   :  4 au   esmolol gel depot
 ESM_W   :  5 au   esmolol in wound tissue
 ABX_C   :  6 au   systemic antibiotic, central
 ABX_W   :  7 au   antibiotic, wound tissue
 ABX_B   :  8 au   antibiotic, bone
-CTP     :  9 au   cellular/tissue-product trophic activity
-OXY     : 10 au   hyperbaric / topical oxygen exposure
+CTP_W     :  9 au   cellular/tissue-product trophic activity
+OXY_W     : 10 au   hyperbaric / topical oxygen exposure
 DEBR    : 11 au   sharp-debridement action (bolus-driven, fast decay)
 HBA1C   : 12 %    HbA1c
 NEURO   : 13 0-1  neuropathy severity (1 = complete loss of protective sensation)
@@ -354,8 +388,15 @@ TOXIDX  : 43 -    cumulative treatment-burden index
 AUCEDGE : 44 cm   cumulative epithelial edge advance
 
 [MAIN]
-BEC_D_0  = 0;   BEC_W_0 = 0;   NOSF_0 = 0;   ESM_D_0 = 0;   ESM_W_0 = 0;
-ABX_C_0  = 0;   ABX_W_0 = 0;   ABX_B_0 = 0;  CTP_0   = 0;   OXY_0   = 0;
+// ---------------------------------------------------------------------------
+// INIT_MODE guards every initial condition.  $MAIN runs at every initialisation
+// and would otherwise silently overwrite anything passed to init(), which is how
+// a two-leg simulation (surgical bone resection) has to be written in mrgsolve.
+// Set INIT_MODE = 0 on the second leg to keep the state handed in by init().
+// ---------------------------------------------------------------------------
+if (INIT_MODE > 0.5) {
+BEC_D_0  = 0;   BEC_W_0 = 0;   NOSF_W_0= 0;   ESM_D_0 = 0;   ESM_W_0 = 0;
+ABX_C_0  = 0;   ABX_W_0 = 0;   ABX_B_0 = 0;  CTP_W_0 = 0;   OXY_W_0 = 0;
 DEBR_0   = 0;
 
 HBA1C_0  = HBA1C0;
@@ -379,6 +420,7 @@ DEPTH_0  = DEPTH0;
 SCAR_0   = 0;
 HAZREC_0 = 0;  HAZAMP_0 = 0;  UFD_0 = 0;  ABXD_0 = 0;  TOXIDX_0 = 0;
 AUCEDGE_0 = 0;
+}
 
 [ODE]
 //===========================================================================
@@ -413,7 +455,7 @@ double perf_tgt = fmin(PERF_TGT + REVASC_GAIN * rev * resten, 1.0);
 double hb_f = fmin(HB_GDL / 13.0, 1.0);
 double WPO2 = fmax(TCPO2_MAX * PERF * (0.45 + 0.55 * VASC) * hb_f
                    - OEDEMA_PEN * (1.0 - 0.5 * NPWT)
-                   + E_OXY * HILL(OXY, 0.5, 1.0), 1.0);
+                   + E_OXY * HILL(OXY_W, 0.5, 1.0), 1.0);
 double OG   = HILL(WPO2, PO2_50, HILL_O2);         // THE anabolic oxygen gate
 
 double hypoxia  = INHIB(WPO2, PO2_HIF, 2.0);
@@ -432,14 +474,14 @@ double on_oxy  = WINDOW(SOLVERTIME, 0.0, T_OXY_END);
 
 dxdt_BEC_D = R_BEC * on_bec * open_w - KA_BEC * BEC_D;
 dxdt_BEC_W = KA_BEC * BEC_D - (KOUT_BEC + KDEG_BEC_PROT * PROT) * BEC_W;
-dxdt_NOSF  = R_NOSF * on_nosf * open_w - KOUT_NOSF * NOSF;
+dxdt_NOSF_W= R_NOSF * on_nosf * open_w - KOUT_NOSF * NOSF_W;
 dxdt_ESM_D = R_ESM * on_esm * open_w - KA_ESM * ESM_D;
 dxdt_ESM_W = KA_ESM * ESM_D - KOUT_ESM * ESM_W;
 dxdt_ABX_C = R_ABX * on_abx - (KOUT_ABX + KTR_ABX_W + KTR_ABX_B) * ABX_C;
 dxdt_ABX_W = KTR_ABX_W * ABX_C - KOUT_ABX_W * ABX_W;
 dxdt_ABX_B = KTR_ABX_B * F_BONE * ABX_C * (1.0 + 1.8 * RIF_ON) - KOUT_ABX_B * ABX_B;
-dxdt_CTP   = R_CTP * on_ctp * open_w - KOUT_CTP * CTP;
-dxdt_OXY   = R_OXY * on_oxy - KOUT_OXY * OXY;
+dxdt_CTP_W = R_CTP * on_ctp * open_w - KOUT_CTP * CTP_W;
+dxdt_OXY_W = R_OXY * on_oxy - KOUT_OXY * OXY_W;
 dxdt_DEBR  = -KOUT_DEBR * DEBR;                    // driven by bolus doses
 
 //===========================================================================
@@ -486,7 +528,7 @@ double swch = INHIB(IL1B, IL1_SW, 3.0)
 dxdt_M1 = KIN_M1 * (0.20 + 0.80 * bf + 0.60 * NEUT + 0.50 * SEN) * open_w
           - (KOUT_M1 + K_SW * swch) * M1;
 dxdt_M2 = K_SW * swch * M1 + KIN_M2 * open_w
-          + 0.30 * HILL(CTP, EC50_CTP, 1.0) - KOUT_M2 * M2;
+          + 0.30 * HILL(CTP_W, EC50_CTP, 1.0) - KOUT_M2 * M2;
 dxdt_IL1B = KIN_IL1 * (0.30 * bf + 0.70 * M1 + 0.40 * ROS)
             * INHIB(M2, IL10_50, 1.0) * open_w - KOUT_IL1 * IL1B;
 dxdt_ROS = KIN_ROS * (NEUT + 0.50 * M1 + 0.25 * fmin(hyperg / 3.0, 1.0)) * open_w
@@ -495,7 +537,7 @@ dxdt_ROS = KIN_ROS * (NEUT + 0.50 * M1 + 0.25 * fmin(hyperg / 3.0, 1.0)) * open_
 //===========================================================================
 // 5. Protease / anti-protease balance
 //===========================================================================
-double enosf = EMAX_NOSF * HILL(NOSF, EC50_NOSF, 1.0);
+double enosf = EMAX_NOSF * HILL(NOSF_W, EC50_NOSF, 1.0);
 dxdt_MMP9  = KIN_M9 * (0.60 * NEUT + 0.50 * M1 + 0.30 * SEN + 0.30 * IL1B)
              * (1.0 - enosf) * open_w - KOUT_M9 * MMP9;
 dxdt_TIMP1 = KIN_T1 * (0.30 + 0.80 * M2) * open_w - KOUT_T1 * TIMP1;
@@ -505,10 +547,10 @@ dxdt_TIMP1 = KIN_T1 * (0.30 + 0.80 * M2) * open_w - KOUT_T1 * TIMP1;
 //===========================================================================
 double PDGF_tot = PDGF + E_BEC * HILL(BEC_W, EC50_BEC, H_BEC);
 dxdt_PDGF = KIN_PDGF * (0.40 + 0.60 * M2) * open_w
-            + 0.35 * HILL(CTP, EC50_CTP, 1.0)
+            + 0.35 * HILL(CTP_W, EC50_CTP, 1.0)
             - (KOUT_PDGF + 0.45 * PROT) * PDGF;
 dxdt_VEGF = KIN_VEGF * (HIFdrive + 0.50 * M2) * open_w
-            + 0.30 * HILL(CTP, EC50_CTP, 1.0) - KOUT_VEGF * VEGF;
+            + 0.30 * HILL(CTP_W, EC50_CTP, 1.0) - KOUT_VEGF * VEGF;
 dxdt_SDF1 = KIN_SDF * HIFdrive * open_w
             - (KOUT_SDF + K_DPP4 * (1.0 - 0.75 * DPP4I)) * SDF1;
 double mobfail = 0.55 * fmin(hyperg / 4.0, 1.0);   // diabetic stem-cell mobilopathy
@@ -535,7 +577,7 @@ double kdrive = INHIB(IL1B, IL1_50K, 2.0)
                 * INHIB(PROT, PR50_K, 1.0)
                 * (0.60 + 0.40 * OG)
                 * (1.0 + E_ESM * HILL(ESM_W, EC50_ESM, 1.0))
-                * (1.0 + E_CTP * HILL(CTP, EC50_CTP, 1.0))
+                * (1.0 + E_CTP * HILL(CTP_W, EC50_CTP, 1.0))
                 * (1.0 - 0.10 * fmin(hyperg / 4.0, 1.0));
 dxdt_KERA = KIN_K * kdrive * (1.0 - KERA) - KOUT_K * KERA
             + 0.40 * DEBR * (1.0 - KERA);          // de-epibolisation
@@ -545,8 +587,12 @@ double EDGE = EDGE_MAX * MG * OG * KERA * GRAN * (1.0 - 0.55 * bf)
 double CONTR = K_CONTR * HILL(COL, C50_CONTR, 1.0) * A;
 
 dxdt_AREA  = (-EDGE * PERIM - CONTR + REINJ) * open_w;
+// the depth floor is a SMOOTH switch: a hard (DEPTH > 0.05) test here is a
+// discontinuity in the right-hand side, and lsoda chatters on it forever
+// (it fails outright at delta <= 0.05).  DEPTH feeds nothing but the WAGNERISH
+// output, so the smoothing cannot move any calibrated endpoint.
 dxdt_DEPTH = (-K_FILL * GRAN + 0.06 * OSTEO + 0.04 * bf * (1.0 - GRAN))
-             * open_w * (DEPTH > 0.05 ? 1.0 : 0.0);
+             * open_w * SWONW(DEPTH, 0.05, 0.004);
 
 //===========================================================================
 // 9. Outcomes — closure is remission, not cure
@@ -579,9 +625,9 @@ double PROT_o = MMP9 / (TIMP1 + 0.05);
 double hb_o   = fmin(HB_GDL / 13.0, 1.0);
 double TCPO2  = fmax(TCPO2_MAX * PERF * (0.45 + 0.55 * VASC) * hb_o
                      - OEDEMA_PEN * (1.0 - 0.5 * NPWT)
-                     + E_OXY * HILL(OXY, 0.5, 1.0), 1.0);
+                     + E_OXY * HILL(OXY_W, 0.5, 1.0), 1.0);
 double OG_o   = HILL(TCPO2, PO2_50, HILL_O2);
-double off_o  = DEV_EFF * ADHERENCE * WINDOW(SOLVERTIME, T_OFF_ON, T_OFF_OFF);
+double off_o  = DEV_EFF * ADHERENCE * WINDOW(TIME, T_OFF_ON, T_OFF_OFF);
 double ppp_o  = (1.0 + 0.60 * (DEFORMITY - DEFORM_REF)) * STEPS_REL;
 double STRESS_o = ppp_o * (1.0 - off_o);
 double PAR    = 100.0 * (1.0 - A_now / AREA0);            // percent area reduction
@@ -628,19 +674,32 @@ WAGNERISH : -     Wagner-like composite grade (illustrative)
 ##    ev(time = day, amt = 0, cmt = 1)   # see note below
 ##
 ##  NOTE ON RESECTION.  Surgical removal of the infected bone is a multiplicative
-##  reset of two states (OSTEO and BEXP), which mrgsolve expresses most cleanly
-##  as a $PREAMBLE-free two-step simulation: run to the resection day, scale the
-##  two states, and continue.  The reference implementation does exactly this:
+##  reset of three states (OSTEO, BEXP and BACT), which mrgsolve expresses most
+##  cleanly as a two-leg simulation: run to the resection day, scale the states,
+##  and continue.  The whole state vector must be carried across, and the second
+##  leg must run with INIT_MODE = 0 -- $MAIN runs at every initialisation and
+##  would otherwise overwrite everything handed to init(), restarting the second
+##  leg from the presenting wound (that bug cost S17 16 days of closure time):
 ##
-##    sim_resection <- function(mod, day = 7, frac = 0.85, end = 540) {
-##      a <- mod %>% mrgsim(end = day, delta = 0.25)
-##      last <- tail(as.data.frame(a), 1)
-##      init2 <- c(OSTEO = last$OSTEO * (1 - frac),
-##                 BEXP  = last$BEXP  * (1 - frac),
-##                 BACT  = max(last$BACT - 1.5, 3))
-##      b <- mod %>% init(init2) %>% mrgsim(start = day, end = end, delta = 0.25)
-##      dplyr::bind_rows(as.data.frame(a), as.data.frame(b))
+##    sim_resection <- function(mod, day = 7, frac = 0.85, end = 540,
+##                              ev_all = NULL, delta = 0.05) {
+##      states <- names(init(mod))
+##      e1 <- if (is.null(ev_all)) NULL else dplyr::filter(as.data.frame(ev_all), time <= day)
+##      a  <- as.data.frame(if (is.null(e1)) mrgsim(mod, end = day, delta = delta)
+##                          else mrgsim(mod, events = ev(e1), end = day, delta = delta))
+##      last  <- tail(a, 1)
+##      init2 <- as.list(last[states])
+##      init2$OSTEO <- init2$OSTEO * (1 - frac)
+##      init2$BEXP  <- init2$BEXP  * (1 - frac)
+##      init2$BACT  <- max(init2$BACT - 1.5, 3)
+##      e2 <- if (is.null(ev_all)) NULL else dplyr::filter(as.data.frame(ev_all), time > day)
+##      m2 <- mod %>% param(INIT_MODE = 0) %>% init(init2)
+##      b  <- as.data.frame(if (is.null(e2)) mrgsim(m2, start = day, end = end, delta = delta)
+##                          else mrgsim(m2, events = ev(e2), start = day, end = end, delta = delta))
+##      dplyr::bind_rows(a, b)
 ##    }
+##
+##  A worked, runnable version is in dfu_validation_crosscheck.R.
 ##
 ##  ---------------------------------------------------------------------------
 ##  DFU_simulate_scenarios() — 23 prebuilt scenarios

@@ -23,6 +23,23 @@
 | 🐍 Dependency-free reference implementation | [`dfu_reference_implementation.py`](dfu_reference_implementation.py) |
 | 📊 Shiny dashboard (12 tabs) | [`dfu_shiny_app.R`](dfu_shiny_app.R) |
 | 📚 References (95 entries) | [`dfu_references.md`](dfu_references.md) |
+| ✅ Validation report | [`dfu_validation_report.md`](dfu_validation_report.md) |
+| 🔁 Validation cross-check script | [`dfu_validation_crosscheck.R`](dfu_validation_crosscheck.R) |
+
+> **Validated 2026-12-17** (Claude Opus 5). The equations and every published
+> number here were confirmed; the R artefacts were not runnable as shipped and
+> have been repaired. The mrgsolve model had never compiled (reserved symbols
+> `R_NOSF`/`R_CTP`/`R_OXY`, and `SOLVERTIME` used in `$TABLE`), a hard
+> `DEPTH > 0.05` switch made lsoda fail, `$MAIN` silently overrode `init()` so
+> the documented bone-resection helper did nothing, and the Shiny app could not
+> start (wrong `mread_cache()` signature; `mrgsolve::req()` masking
+> `shiny::req()`). Fifteen of the 95 references were wrong, one of them
+> fabricated. After the repairs the mrgsolve build reproduces the Python
+> reference to better than 0.2 % on 2341 of 2346 compared state values,
+> re-derives every anchor below, and all 36 Shiny outputs render. Read
+> [`dfu_validation_report.md`](dfu_validation_report.md) for the detail —
+> including the one substantive scientific caveat, that the presenting wound is
+> not this model's own untreated attractor.
 
 **Every number in this README is computed, not asserted.** Reproduce them with:
 
@@ -320,6 +337,19 @@ hazard declines as the highest-risk patients recur early and the scar matures.
 (depot → wound tissue → bone) is mechanistically correct but not fitted to
 measured tissue concentrations. (iv) Deep anatomical structure — tendon sheath
 spread, compartment anatomy, angiosome-specific revascularisation — is absent.
+(v) *Found at validation:* the presenting wound is not the model's own
+untreated attractor. The initial conditions describe an inflamed,
+protease-dominant, M2-deficient bed (M2/M1 = 0.33, MMP-9/TIMP-1 = 2.17), but
+left untreated the same parameters relax over ~6 months to M2/M1 = 2.42 and
+MMP-9/TIMP-1 = 1.43 — the wound still never closes, but for mechanical and
+bacterial reasons rather than inflammatory ones. Every calibrated scenario
+closes within 30–90 days, while the system is still near its hand-set
+presentation state, so nothing above is affected; but the untreated arm beyond
+~6 months shows a resolving, not an arrested, inflammatory profile.
+(vi) *Found at validation:* dr/dt = −k is the idealisation, not the behaviour —
+k more than doubles over the first six weeks (0.0101 cm/day on days 5–10,
+0.0219 on days 30–40) as the wound bed improves, which is precisely why PAR₄
+over-predicts time to heal.
 
 ---
 
@@ -348,7 +378,15 @@ Rscript -e 'shiny::runApp("dfu_shiny_app.R")'
 
 # no R? the reference implementation reproduces every number above
 python3 dfu_reference_implementation.py
+
+# re-run the validation: 23 scenarios, the published anchors, the attractor check
+Rscript dfu_validation_crosscheck.R
 ```
+
+> Bone resection (scenario S17) is a two-leg run. `$MAIN` sets every initial
+> condition, so the second leg must be started with `param(INIT_MODE = 0)` and
+> the full state vector handed to `init()`, or it silently restarts from the
+> presenting wound. See the worked helper in `dfu_validation_crosscheck.R`.
 
 ---
 
