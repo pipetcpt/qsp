@@ -152,3 +152,72 @@ updated to the v1.1 equations (back-calculation anti-windup; SS as a relative in
 `drta_mrgsolve_model.R` (v1.1) · `drta_shiny_app.R` · `drta_python_reference.py`, `drta_python_report.py` ·
 `drta_references.md` · `drta_qsp_model.dot/.svg/.png` · `README.md` (v1.1 banner, usage, Lemann correction) ·
 new `drta_validate.R`, `drta_validation_report.md`. `drta_validation_log.md` is kept as the v1.0 Python record.
+
+---
+
+## 6. Second session, same day — independent repair, then merge
+
+A second scheduled session validated this same model on 2026-12-17, starting
+from the committed v1.0 and with no knowledge of the work above. It is worth
+recording what it found, because the overlap is the real result.
+
+**Reached independently and identically**
+
+* all four blockers: the bare `#define _MRG_DRTA_` aborting `mread()` in
+  `pp_defs`, the event data frames with no `ID` column, `mread_cache("drta",
+  MODEL_FILE)` passing a file as a project directory, and the non-existent
+  `mrgsolve::env()`;
+* both numerical defects, and the same diagnosis — an unconverged urine-pH
+  root makes every derivative a staircase, and a hard anti-windup gate makes
+  `dxdt_VH` discontinuous exactly where untreated patients live. It measured
+  the first at **225.4 s against 0.2 s** on S11 (KHCO3 TID, 20 days) with the
+  two runs agreeing to five significant figures on every reported output;
+* `$MAIN`'s `<cmt>_0` assignments silently discarding every scenario
+  `init = list(...)`, caught the same way (S27's eGFR was arithmetically
+  impossible for `NEPH = 0.44`);
+* the BMD and eGFR misfits against the B22CS 6-year anchor, and the same two
+  causes — `kz_loss` far too large, and crystal accrual driven by `(SS - 1.0)`
+  on an index whose healthy band is 0.8-1.7, read at its diurnal peaks.
+
+Its branch was discarded in favour of this one, which carries the larger
+calibration harness (`drta_validate.R`, 29/35 anchors) and the corrected
+bibliography (412/412, including the 6-year B22CS PMID that was a
+cholecystectomy paper). Three findings it alone made are merged in here.
+
+**Merged in from the second session**
+
+1. **`waste_frac` reported 284 % and 316 % of the alkali wasted in patients who
+   were given none.** The guard was `GIVEN > 1.0` mEq; untreated runs
+   accumulate a few mEq of `GIVEN` from retained endogenous citrate (the model
+   counts citrate oxidised above the baseline plasma level as drug-derived),
+   and a large *endogenous* bicarbonaturia divided by that is nonsense. Guard
+   raised to 10 mEq/kg cumulative. The phantom alkali itself is negligible
+   (0.17 mEq/day against a NEAP of 18) and is left alone.
+2. **The refuted hypotheses were still being asserted as results.** `README.md`
+   has recorded since the model was built that delivery-rate matching and NaDC1
+   Tm escape are both killed by the model's own release-rate sweep — but the
+   model header's structural claims (3) and (4), the map's header comment,
+   title and clusters 11, 14, 15 and 16, and Shiny tab 7 all still presented
+   them as findings, down to "the only schedule that does both". All three
+   artefacts are rewritten: the claims are marked `[REFUTED]` with the measured
+   numbers and a new claim (5) for what the sweep did find, and the map is
+   re-rendered.
+3. **Shiny tab 7 now tests the hypothesis instead of illustrating it.** The
+   heat maps print the measured spread under each panel rather than the words
+   "best towards the LEFT / TOP", the joint-objective subtitle says in so many
+   words that its optimum is noise, and a fourth panel shows the brushite
+   surface that actually moves.
+
+**The cross-check.** Both sessions re-ran the release-rate sweep in R on their
+own independently repaired copies of the model, and the two agree to three
+decimals:
+
+```
+HCO3  range 0.0408 mmol/L   (24.011 .. 24.052)
+UCit  range 0.0202 mmol/day (highest at the SLOWEST citrate release — wrong sign)
+uPH   range 0.0087
+SS    range 0.6857          (1.758 slow .. 2.192 fast, +43 %)
+```
+
+Two independently repaired copies of the same broken model giving the same
+answer is stronger evidence for these two refutations than either repair alone.

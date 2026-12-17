@@ -23,20 +23,45 @@
 ##      so by Jensen's inequality a spiky HCO3- profile costs more bone than a
 ##      flat profile of the same MEAN.  Schedule therefore reaches bone.
 ##
-##  (3) ALKALI EFFICIENCY IS DELIVERY-RATE MATCHING, NOT DOSE.
-##      Base arriving faster than endogenous acid is produced pushes HCO3- over
-##      the proximal reabsorptive threshold and is voided as bicarbonaturia.
-##      That waste is WORST AT THE THERAPEUTIC TARGET, so a schedule change
-##      moves the RESPONDER RATE (a threshold statistic) much more than it
-##      moves the MEAN — exactly the dissociation B21CS reported
-##      (responder rate 43% -> 90%, mean only modestly higher).
+##  (3) and (4) WERE HYPOTHESES, AND THIS MODEL REFUTED BOTH.  README.md has
+##      said so since the model was built; the header, the map and Shiny tab 7
+##      went on asserting them as results until the 2026-12-17 validation.
+##      They are kept here because the refutation IS the result.
 ##
-##  (4) THE TWO ENDPOINTS WANT OPPOSITE KINETICS.
-##      Systemic alkalinisation wants SLOW delivery (rate matching).
-##      Citraturia wants FAST delivery, because NaDC1 is Tm-limited and a bolus
-##      ESCAPES reabsorption.  A two-granule formulation — fast citrate
-##      (2-3 h) plus slow bicarbonate (10-12 h) — is the only schedule that
-##      optimises both.  This model computes that optimum.
+##  (3) [REFUTED] "ALKALI EFFICIENCY IS DELIVERY-RATE MATCHING, NOT DOSE."
+##      The hypothesis: base arriving faster than endogenous acid is produced
+##      crosses the proximal reabsorptive threshold and is voided, so at the
+##      same daily dose a slower formulation buys plasma bicarbonate and moves
+##      the RESPONDER RATE — the dissociation B21CS reported.
+##      Sweeping both granule release rates over a 16-fold range (36-point
+##      grid in R, ADV7103 BID, 1.0 mEq/kg/day, complete-dRTA child, 120 d)
+##      moves mean plasma HCO3- by 0.041 mmol/L end to end, and urine pH by
+##      0.009.  Clinically zero.  The reason is in the model: a treated
+##      patient sits at HCO3- 20-24 and the proximal threshold is ~25.7, so
+##      the threshold is never crossed.  The ~30 % of alkali the model calls
+##      "wasted" is the BASELINE bicarbonaturia of an alkaline urine — a
+##      property of the disease, not of the schedule.
+##
+##  (4) [REFUTED] "THE TWO ENDPOINTS WANT OPPOSITE KINETICS."
+##      The hypothesis: NaDC1 is Tm-limited, so a citrate bolus escapes
+##      reabsorption and raises citraturia, while the systemic endpoint wants
+##      slow delivery; only a two-granule formulation optimises both.
+##      Urine citrate moves 0.020 mmol/day across the same sweep, and what
+##      movement there is runs the WRONG way — highest at the SLOWEST citrate
+##      release.  85 % hepatic first-pass extraction leaves too little citrate
+##      reaching the filter to push the load over Tm.
+##
+##  (5) WHAT THE SWEEP DID FIND.  At plasma bicarbonate and urine pH identical
+##      to two decimals, brushite supersaturation moves 43 % (1.758 at the
+##      slowest bicarbonate release vs 2.192 at the fastest) and urine
+##      Ca/citrate 0.098 vs 0.117.  The mechanism is rectification: the
+##      hypocalciuric action of alkali tracks the INSTANT acid load and urine
+##      calcium is rectified at zero, so a bolus suppresses calciuria for two
+##      hours and a prolonged-release granule suppresses it all day — Jensen
+##      again, as in claim (2).  Prolonged-release alkali is therefore a STONE
+##      drug, not an acid-base drug, which is the pattern B21CS actually
+##      reported: a modest mean-bicarbonate difference and a large move in
+##      urine Ca/citrate.
 ##
 ##  Urine pH is NOT a fitted state.  It is the root of the luminal proton
 ##  balance J_H(pH) = Demand(pH), solved by warm-started bisection inside the
@@ -986,7 +1011,13 @@ double Pi_urine   = o_Pi_u;
 double GrowthMult = o_GM;
 double responder  = o_resp;
 double HCO3_target = HCO3_set;
-double waste_frac = (GIVEN > 1.0) ? (WASTE / GIVEN) : 0.0;
+// The wasted-alkali fraction is only defined once a clinically meaningful
+// amount of alkali has actually been given.  2026-12-17 validation: the old
+// guard (GIVEN > 1 mEq) let untreated runs divide a large ENDOGENOUS
+// bicarbonaturia by the few mEq of base that trickles in from retained
+// citrate, and the scenario table reported "284 %" and "316 %" of the alkali
+// wasted in patients who were never treated.
+double waste_frac = (GIVEN > 10.0 * BW) ? (WASTE / GIVEN) : 0.0;
 
 $CAPTURE
 pH_blood urine_pH NAE_day TA_day NH4_day HCO3u_day NEAP_day alkali_day

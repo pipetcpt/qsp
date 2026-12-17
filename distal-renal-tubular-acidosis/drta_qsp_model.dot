@@ -20,15 +20,24 @@
  *     first is measured.  Plasma HCO3- is therefore a RATIO set by the bone
  *     dose-response, not a flux -- which is why one visit can read
  *     "HCO3- 22.0, near normal" and "lumbar BMD z -1.1, clearly abnormal".
- *  3. ALKALI EFFICIENCY IS RATE MATCHING (cluster 14 -> 15).  Base arriving
- *     faster than endogenous acid is produced crosses the proximal
- *     reabsorptive threshold and is voided as bicarbonaturia.  That waste
- *     bites hardest exactly AT the therapeutic target, so a schedule change
- *     moves the RESPONDER RATE much more than it moves the MEAN.
- *  4. THE TWO ENDPOINTS WANT OPPOSITE KINETICS (cluster 16).  Systemic
- *     alkalinisation wants SLOW delivery (rate matching).  Citraturia wants
- *     FAST delivery, because NaDC1 is Tm-limited and a bolus escapes
- *     reabsorption.  Only a two-granule formulation optimises both.
+ *  3. [REFUTED BY THE MODEL] "ALKALI EFFICIENCY IS RATE MATCHING"
+ *     (clusters 14 -> 15).  The hypothesis was that base arriving faster than
+ *     endogenous acid is produced crosses the proximal reabsorptive threshold
+ *     and is voided.  Sweeping both release rates over a 16-fold range moves
+ *     mean plasma HCO3- by 0.041 mmol/L and urine pH by 0.009: a treated
+ *     patient sits at 20-24 and the threshold is ~25.7, so it is never
+ *     crossed.  The ~30 % of alkali the model calls wasted is the BASELINE
+ *     bicarbonaturia of an alkaline urine -- disease, not schedule.
+ *  4. [REFUTED BY THE MODEL] "THE TWO ENDPOINTS WANT OPPOSITE KINETICS"
+ *     (cluster 16).  Urine citrate moves 0.020 mmol/day across the same
+ *     sweep, and what movement there is runs the WRONG way: 85 % hepatic
+ *     first-pass extraction leaves too little citrate to push the filtered
+ *     load over Tm.
+ *  5. WHAT THE SWEEP DID FIND.  At identical plasma HCO3- and urine pH,
+ *     brushite supersaturation moves 43 % (1.758 slow vs 2.192 fast) and
+ *     urine Ca/citrate 0.098 vs 0.117, by rectification of the hypocalciuric
+ *     action of alkali.  Prolonged-release alkali is a STONE drug, not an
+ *     acid-base drug -- which is the pattern B21CS reported.
  *
  *  Edge semantics:  solid black = mass/ion flux;  blue = stimulation/activation;
  *  red tee-head = inhibition;  dashed green = drug action;  dashed grey =
@@ -47,8 +56,9 @@ digraph dRTA_QSP {
   labelloc = "t";
   label = <<FONT POINT-SIZE="30"><B>Distal Renal Tubular Acidosis — Quantitative Systems Pharmacology Map</B></FONT><BR/>
            <FONT POINT-SIZE="17">α-intercalated-cell H⁺ pump as a <B>saturating actuator</B> · the acid gap partitioned into <B>three sinks on three timescales</B> ·<BR/>
-           alkali efficiency as <B>delivery-rate matching</B> · systemic alkalinisation and citraturia demanding <B>opposite kinetics</B></FONT><BR/>
-           <FONT POINT-SIZE="13" COLOR="#555555">177 nodes · 19 clusters · companion to drta_mrgsolve_model.R (56 ODEs) and drta_shiny_app.R (10 tabs)</FONT>>;
+           two hypotheses the model <B>refuted</B> (delivery-rate matching · opposing kinetics) · what prolonged release<BR/>
+           actually moves is <B>brushite supersaturation</B> (−43 %) — a stone drug, not an acid-base drug</FONT><BR/>
+           <FONT POINT-SIZE="13" COLOR="#555555">171 nodes · 267 edges · 19 clusters · companion to drta_mrgsolve_model.R (56 ODEs) and drta_shiny_app.R (10 tabs)</FONT>>;
   fontsize = 20;
   bgcolor = "white";
 
@@ -232,13 +242,13 @@ digraph dRTA_QSP {
 
   /* ---------- 11. CITRATE ---------------------------------------------- */
   subgraph cluster_cit {
-    label = <<B>11 · CITRATE — the Tm-limited valve that makes bolus dosing GOOD</B>>;
+    label = <<B>11 · CITRATE — a Tm-limited valve the citrate load never reaches</B>>;
     style = "filled,rounded"; color = "#33691e"; fillcolor = "#f1f8e9";
     fontsize = 15; penwidth = 2.2;
 
     CITPL     [label = "Plasma citrate\n≈ 0.12 mmol/L", fillcolor = "#dcedc8"];
     CITFILT   [label = "Filtered citrate load\n= GFR × [citrate]", fillcolor = "#dcedc8"];
-    CITREAB   [label = "NaDC1 reabsorption\nTm·FL/(Km+FL)  SATURABLE\n⇒ a BOLUS ESCAPES", fillcolor = "#c5e1a5", penwidth = 2.0];
+    CITREAB   [label = "NaDC1 reabsorption\nTm·FL/(Km+FL) SATURABLE\n⇒ a bolus WOULD escape, but 85 %\nfirst-pass keeps the load under Tm", fillcolor = "#c5e1a5", penwidth = 2.0];
     NDC1UP    [label = "NaDC1 up-regulation\nby PT intracellular acidosis\n⇒ HYPOCITRATURIA", fillcolor = "#c5e1a5"];
     UCIT      [label = "URINE CITRATE ↓\n< 1.7 mmol/day\n(floor: FE_cit ≈ 4 %)", shape = octagon, fillcolor = "#558b2f", fontcolor = "white", penwidth = 2.2];
     CITOX     [label = "Hepatic citrate oxidation\n1 mmol citrate³⁻ → 3 mEq HCO₃⁻\nfirst-pass extraction ≈ 85 %", fillcolor = "#dcedc8"];
@@ -280,7 +290,7 @@ digraph dRTA_QSP {
 
   /* ---------- 14. DRUG PK ---------------------------------------------- */
   subgraph cluster_pk {
-    label = <<B>14 · ALKALI PHARMACOKINETICS — the DELIVERY RATE is the active variable</B>>;
+    label = <<B>14 · ALKALI PHARMACOKINETICS — delivery rate, dose and adherence</B>>;
     style = "filled,rounded"; color = "#01579b"; fillcolor = "#e1f5fe";
     fontsize = 15; penwidth = 2.2;
 
@@ -301,14 +311,14 @@ digraph dRTA_QSP {
 
   /* ---------- 15. RATE MATCHING / WASTE -------------------------------- */
   subgraph cluster_rate {
-    label = <<B>15 · RATE MATCHING — where a bolus of alkali is actually lost</B><BR/>
-             <FONT POINT-SIZE="10">the waste bites hardest AT the therapeutic target, so the RESPONDER RATE moves far more than the MEAN</FONT>>;
+    label = <<B>15 · RATE MATCHING — the hypothesis, and its REFUTATION</B><BR/>
+             <FONT POINT-SIZE="10">treated patients sit below the proximal threshold, so the whole 16-fold sweep moves mean HCO₃⁻ by 0.041 mmol/L</FONT>>;
     style = "filled,rounded"; color = "#e65100"; fillcolor = "#fff8e1";
     fontsize = 15; penwidth = 2.6;
 
-    MATCH     [label = "Delivery rate vs NEAP rate\nmatched ⇒ retained\nfaster ⇒ WASTED", shape = diamond, fillcolor = "#ffb74d", penwidth = 2.2];
-    OVERSHOOT [label = "HCO₃⁻ transiently\nCROSSES the proximal threshold", fillcolor = "#ffe082"];
-    BICWASTE  [label = "BICARBONATURIA\nthe dose leaves in the urine", shape = octagon, fillcolor = "#ef6c00", fontcolor = "white", penwidth = 2.4];
+    MATCH     [label = "Delivery rate vs NEAP rate\nhypothesis: faster ⇒ WASTED\nMEASURED EFFECT ≈ 0", shape = diamond, fillcolor = "#ffb74d", penwidth = 2.2];
+    OVERSHOOT [label = "Would have to CROSS the\nproximal threshold (~25.7);\non therapy HCO₃⁻ is 20–24\n⇒ it does NOT", fillcolor = "#ffe082"];
+    BICWASTE  [label = "BICARBONATURIA ~30 %\nbut it is the BASELINE loss\nof an alkaline urine:\ndisease, not schedule", shape = octagon, fillcolor = "#ef6c00", fontcolor = "white", penwidth = 2.4];
     UPHRISE   [label = "Urine pH rises FURTHER\n(both from bicarbonaturia and\nfrom the controller relaxing)", fillcolor = "#ffe082", penwidth = 1.8];
     TROUGH    [label = "Pre-dose TROUGH\nwhy surveillance samples are\ntaken BEFORE the dose", fillcolor = "#ffe082"];
     NIGHTGAP  [label = "Overnight gap\n3 intakes/day leave ~12 h\nuncovered", fillcolor = "#ffe082"];
@@ -317,13 +327,13 @@ digraph dRTA_QSP {
 
   /* ---------- 16. THE OPPOSING-KINETICS RESULT ------------------------- */
   subgraph cluster_opp {
-    label = <<B>16 · THE TWO ENDPOINTS WANT OPPOSITE KINETICS</B>>;
+    label = <<B>16 · OPPOSING KINETICS — REFUTED; what moves is stone risk</B>>;
     style = "filled,rounded"; color = "#880e4f"; fillcolor = "#fce4ec";
     fontsize = 15; penwidth = 2.6;
 
-    SLOWGOOD  [label = "SYSTEMIC ALKALINISATION\nwants SLOW delivery\n(rate matching ⇒ less waste)", fillcolor = "#f48fb1", penwidth = 2.2];
-    FASTGOOD  [label = "CITRATURIA\nwants FAST delivery\n(Tm escape at NaDC1)", fillcolor = "#f48fb1", penwidth = 2.2];
-    TWOGRAN   [label = "⇒ A TWO-GRANULE FORMULATION\nfast citrate + slow bicarbonate\nis the only schedule that does both", shape = doubleoctagon, fillcolor = "#880e4f", fontcolor = "white", penwidth = 2.6];
+    SLOWGOOD  [label = "Hypothesis: alkalinisation\nwants SLOW delivery\nMEASURED ΔHCO₃⁻ 0.041 ⇒ NO", fillcolor = "#f48fb1", penwidth = 2.2];
+    FASTGOOD  [label = "Hypothesis: citraturia\nwants FAST delivery (Tm escape)\nMEASURED ΔUCit 0.020 mmol/d,\nwrong sign ⇒ NO", fillcolor = "#f48fb1", penwidth = 2.2];
+    TWOGRAN   [label = "⇒ WHAT PROLONGED RELEASE BUYS\nbrushite supersaturation −43 %\nat identical HCO₃⁻ and urine pH\n⇒ a STONE drug", shape = doubleoctagon, fillcolor = "#880e4f", fontcolor = "white", penwidth = 2.6];
     PHTRADE   [label = "pH trade-off\nalkali RAISES urine pH (bad for CaP)\nbut RAISES citrate (good)", fillcolor = "#f8bbd0", penwidth = 1.8];
     SATURATED [label = "In COMPLETE dRTA the urine-pH arm\nis already saturated ⇒ alkali is\nunambiguously beneficial", shape = note, fillcolor = "#f8bbd0"];
     HEADROOM  [label = "In INCOMPLETE dRTA / idiopathic\nCaP stone formers urine pH still has\nHEADROOM ⇒ benefit is NOT automatic", shape = note, fillcolor = "#f8bbd0"];
