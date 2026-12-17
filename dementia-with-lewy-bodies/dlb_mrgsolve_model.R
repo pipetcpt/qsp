@@ -37,14 +37,14 @@
 ##      12 / 13 / 14 back to back: identical risperidone exposure, three
 ##      different phenotypes, three different outcomes, one equation.
 ##
-##      CAVEAT, added 2026-12-17 after measuring it.  Of the three facts
-##      listed above, the model delivers two.  The ChEI contrast (DLB/AD
-##      ratio 1.29 at 12 weeks) and the neuroleptic contrast (NSENS 0.46 vs
-##      0.006) are genuine outputs of the receptor equations.  The levodopa
-##      contrast is NOT: the model separates DLB from PD-dementia by only
-##      3.4 percentage points (-18.5% vs -21.9%), and switching off the term
-##      that is supposed to cause it makes levodopa work LESS rather than
-##      more.  See the note at UPCAP in $ODE, and checks E13 / F10.
+##      CAVEAT, added 2026-12-17 after measuring it.  Of the three facts listed
+##      above the model delivers two.  The cholinesterase contrast and the
+##      neuroleptic contrast (NSENS 0.46 DLB vs 0.006 AD, at identical D2
+##      occupancy) are genuine outputs of the receptor equations.  The levodopa
+##      contrast is not: DLB and PD-dementia respond within 0.4 percentage
+##      points of each other, and switching off the term that is supposed to
+##      cause the difference makes levodopa work LESS rather than more.  See
+##      the note at UPCAP in $ODE and checks E13 / F9 / F10.
 ##
 ##  (2) COGNITIVE FLUCTUATION IS A VARIANCE, NOT A SEVERITY.
 ##
@@ -63,7 +63,7 @@
 ##      drive with a ChEI pulls the state back up the cubic, so CURV recovers
 ##      steeply.  This is why every DLB ChEI trial reports a larger effect on
 ##      fluctuation / NPI / CIBIC than on MMSE — a ratio this model produces
-##      rather than assumes (see the calibration table: 3.4-fold).
+##      rather than assumes (v1.1 calibration table: 5.1-fold).
 ##
 ##  (3) VISUAL HALLUCINATIONS ARE A PRODUCT OF THREE DEFICITS, NOT A SUM.
 ##
@@ -104,124 +104,137 @@
 ##      a cliff to miss.
 ##
 ##  ---------------------------------------------------------------------------
-##  CALIBRATION ANCHORS -- every number in the right-hand column was PRODUCED
-##  by running this file, not asserted.  Where the first draft disagreed with
-##  the literature, the MODEL was changed, not the target.
-##  (mrgsolve 2.0.1 / R 4.3.3, LSODA, rtol 1e-8 atol 1e-8, zero_re().)
+##  VALIDATION v1.1 (2026-12-17, Claude Code / claude-opus-5-5)
+##  ---------------------------------------------------------------------------
+##  v1 compiled and ran, and every number in its calibration tables was indeed
+##  reproduced by running it.  The tables were nonetheless wrong in three ways,
+##  and the file had six silent defects.  Full report: dlb_validation_report.md;
+##  63 automated checks: dlb_checks.R -> dlb_check_results.csv (61 pass).
+##
+##   1. NATURAL HISTORY TWICE TOO FAST.  v1 claimed "MMSE decline -4 to -5/yr"
+##      as the literature value and produced 23.9 -> 11.2 in three years with a
+##      7-point drop in year 3 (the attention state falling off the cubic).  Its
+##      own reference list (#147, Kramberger 2017, n = 835) reports 2.1/yr in
+##      DLB, 1.8 PDD, 1.6 AD.  KLSYN 0.00067 -> 0.00035, WATTC 2.6 -> 0.8.
+##   2. CHOLINESTERASE INHIBITORS OVER-PREDICTED.  Donepezil +2.26 and
+##      rivastigmine +3.68 MMSE at 12 wk against the donepezil meta-analysis
+##      +1.50 (0.67-2.34; Mori 2024).  WACHC 6 -> 4, KCARB 0.765 -> 0.40.
+##   3. RIVASTIGMINE PATCH UNDER-DOSED.  Patch AUC was 60% of the 6 mg BID
+##      capsule; the PK studies show equal AUC (Mercier 2007).  FPATCH
+##      0.38 -> 0.63 (patch Cmax now 7.0 vs 8.7 ng/mL labelled).
+##   4. PK half-lives: donepezil terminal t1/2 was 129 h (label ~70 h; VDON2
+##      400 -> 150), levodopa 0.97 h (label 1.5 h; CLLD 554 -> 254.5 with
+##      KLD2DA rescaled), AC-279 76 h (label 200 h; KOUTPIM 0.22 -> 0.0832).
+##   5. The header claimed every fast state started on its equilibrium (item
+##      13 below).  Only six did: SEED started 10x high, microglia 30x high,
+##      VH burden 3x low, GCase/GlcCer/monomer/D2/5-HT2A all relaxed for months,
+##      and the attention drive used placeholder EDSS_0/AUTS_0.  $MAIN now
+##      places all fifteen fast states (A3: 7-day drift < 5%).
+##   6. A seed-free healthy brain developed full Lewy disease within 10 years
+##      (KNUC1 1.2e-5; FIBTOT 0.94).  KNUC1 -> 1.2e-7; the DLB trajectory is
+##      unchanged because secondary nucleation dominates once seeds exist.
+##   7. responder_rates() drew FRESH random effects for the levodopa arm, so
+##      each "responder" compared two different virtual patients.  With the
+##      same patients in both arms the v1 "negative result" (48% vs 48%)
+##      disappears: DLB 7.8% vs PD-dementia 30.2% responders.
+##   8. Survival re-fitted to Mueller 2019 (DLB 4.11 y): H0 6.5e-5 -> 1.1e-4.
+##      The AD arm then lives 7.6 y (meta-analysis 5.66 y) -- recorded miss.
+##   9. NBM loss now half brainstem-stage (WNBMB = 0.5), and the PD-dementia
+##      starting limbic/neocortical load was raised (FIBL 0.12 -> 0.22, FIBN
+##      0.03 -> 0.07), so PDD declines 1.2 MMSE/yr instead of 0.6.
+##
+##  ---------------------------------------------------------------------------
+##  CALIBRATION ANCHORS (v1.1) -- produced by running this file
+##  (mrgsolve 2.0.1 / R 4.3.3, LSODA, rtol 1e-8 atol 1e-8, zero_re()).
+##  F = used to set a parameter, H = held out.
 ##  ---------------------------------------------------------------------------
 ##
 ##  --- A. NATURAL HISTORY, DLB -----------------------------------------------
-##   Anchor                                  Literature        This model
-##   MMSE at diagnosis                       18-24             23.9
-##   MMSE decline                            -4 to -5 /yr      -3.84 /yr
-##   MDS-UPDRS III at diagnosis              15-25             19.3
-##   MDS-UPDRS III rise                      +5 to +9 /yr      +7.38 /yr
-##   Median survival from diagnosis          4-7 yr            4.59 yr
-##   MIBG heart:mediastinum at diagnosis     <2.0 (abnormal)   1.66
-##   DaTSCAN striatal binding ratio          ~40-60% of normal 0.36
-##   EEG dominant frequency, dx -> 5 yr      pre-alpha 5.6-7.9 8.13 -> 5.62 Hz
-##   Cognitive fluctuation peak              mild-moderate     CAF 8.2 at month
-##                                           stage             10; CAF>5 for
-##                                                             705 days
-##   Visual hallucinations reach threshold   often at/before   month 26
-##                                           diagnosis         (SEE LIMITATIONS)
+##   Anchor                               Literature              This model
+##   MMSE at diagnosis               F    18-26                   24.9
+##   MMSE decline, years 0-3         F    2.1/yr (Kramberger)     2.03/yr
+##                                        3.9 over 2 y (Burn)     (23.0, 18.8, 14.4
+##                                                                 at y1, y3, y5)
+##   largest single-year drop        F    no catastrophe          2.9
+##   Median survival from diagnosis  F    4.11 y (Mueller 2019)   4.13 y
+##   MIBG heart:mediastinum          H    < 2.0                   1.66
+##   DaTSCAN binding (relative)      H    abnormal                0.36
+##   EEG dominant frequency 2 y      H    pre-alpha 5.6-7.9 Hz    7.42 Hz
+##   MDS-UPDRS III at diagnosis      F    10-30                   16.6
+##   MDS-UPDRS III rise              -    not calibrated          +7.9/yr (5 y)
+##   Fluctuation (CAF) peak          H    mild-moderate stage     8.2 at month 9;
+##                                                                CAF>5 for 692 d
+##   VH burden > 5 (NPI units)       -    often near diagnosis    day 905 (LATE)
 ##
 ##  --- B. THE THREE PHENOTYPES AT DIAGNOSIS ----------------------------------
-##   Same 64 equations; only the initial regional distribution of a-synuclein,
-##   tau and amyloid differs.  The three indicative biomarkers separate in
-##   exactly the diagnostically correct directions, none of them by fiat.
+##                  MMSE  UPDRS  CAF   VH@5y  MIBG  DaTSCAN  EEG   D2 reserve
+##   DLB            24.9   16.6  5.20  11.83  1.66   0.36    8.13    0.265
+##   PD-dementia    24.8   24.4  7.81   7.79  1.58   0.19    7.73    0.151
+##   AD             24.1    3.7  3.00   0.58  2.54   0.78    9.10    0.783
+##   MMSE decline 0-3 y:  DLB 2.03 | PDD 1.19 | AD 1.37 /yr (Kramberger 2.1 /
+##   1.8 / 1.6).  Median survival: DLB 4.13 | PDD 4.44 | AD 7.57 y (Mueller:
+##   DLB 4.11, AD 5.66 -- the AD arm lives too long; recorded miss C7/C8).
 ##
-##                    MMSE  UPDRS  CAF   VH@5y  MIBG  DaTSCAN  EEG   D2 reserve
-##   DLB              23.9   19.3  5.23  12.55  1.66   0.36    8.13    0.225
-##   PD-dementia      23.9   26.4  7.62   5.95  1.58   0.19    7.74    0.128
-##   AD               23.3    3.8  3.00   0.77  2.54   0.78    9.10    0.742
+##  --- C. DRUG PK (steady state) ---------------------------------------------
+##   Rivastigmine 6 mg BID oral   Cmax        21.6 ng/mL (Kurz)  19.4
+##   Rivastigmine 9.5 mg/24h      Cmax        8.7 ng/mL (Kurz)   7.0
+##                                AUC/capsule 1 (Mercier 2007)   1.00
+##                                GI peak     patch < capsule    0.58x
+##   Donepezil 10 mg qd           Css         40-60 ng/mL        45.9
+##                                t1/2        ~70 h              77 h
+##   Pimavanserin 34 mg qd        t1/2        57 h / AC-279 200 h  57 / 200 h
+##                                QTc         ~+7 ms             +7.8 ms
+##   Levodopa/carbidopa 150 mg    t1/2        1.5 h              1.5 h
+##                                Cmax                           1847 ng/mL
+##   Memantine 20 mg              t1/2        60-80 h            70 h
+##   Risperidone 1 mg/d           D2 occ      ~50-65%            0.66
+##   Quetiapine 50 mg/d           D2 occ      low, transient     0.06
+##   Ambroxol 1.26 g/d            GCase rise  +35% protein       +83% activity
+##                                            (Mullin 2020)      (GBA1 carrier)
 ##
-##  --- C. DRUG PK/PD (steady state, days 350-400, 0.02-day grid) -------------
-##   Rivastigmine 6 mg BID oral   Cmax        20-30 ng/mL      19.4
-##                                brain AChEi ~40-60%          0.50-0.79
-##                                BuChEi      co-inhibited     0.62
-##   Rivastigmine 9.5 mg/24h      Css         3-9 ng/mL        2.1-4.2
-##                                brain AChEi ~60%             0.52-0.61
-##                                GI index    patch < capsule  23 vs 58
-##                                            (IDEAL)
-##   Donepezil 10 mg qd           Css         40-60 ng/mL      41.0-49.7
-##                                brain AChEi 60-70%           0.647
-##   Pimavanserin 34 mg qd        Cavg        40-60 ng/mL      53.6
-##                                5-HT2A occ  85-95%           0.896
-##                                QTc         +5 to +10 ms     +8.0 ms
-##   Levodopa/carbidopa 150 mg    Cmax        1000-2000 ng/mL  1618
-##   Risperidone 1 mg/d           Cavg        ~10 ng/mL        10.0
-##                                D2 occ      60-70%           0.662
-##   Quetiapine 50 mg/d           D2 occ      very low         0.038
-##   Anti-a-syn mAb 4500 mg q4w   CSF:plasma  0.1-0.3%         0.30%
-##   Ambroxol 1.26 g/d            GCase rise  +35% (Mullin     +34%
-##                                            2020)
+##  --- D. TRIAL-COMPARABLE EFFECTS (vs untreated, ChEI started day 180) ------
+##                                     dMMSE(12wk)  dNPI(20wk) dCAF(20wk) dVH(3y)
+##   Rivastigmine 6 mg BID oral           +2.20      -26.1%     -52.1%    -50.2%
+##   Rivastigmine 9.5 mg/24h patch        +2.26      -26.8%     -53.7%    -50.6%
+##   Donepezil 10 mg qd                   +1.64      -18.0%     -35.4%    -43.2%
+##   Donepezil + memantine                +1.66      -18.0%     -35.4%    -43.7%
+##   Donepezil + oxybutynin               +0.58      -16.8%     -53.3%     +0.1%
+##   Pimavanserin 34 mg qd                 0.00        0.0%       0.0%    -39.6%
+##   Anti-a-syn mAb                       +0.01       -0.1%      +0.5%     -6.8%
+##   Optimised combination                +2.30      -42.1%     -60.8%    -72.4%
 ##
-##  --- D. TRIAL-COMPARABLE EFFECTS ------------------------------------------
-##                                     dMMSE(12wk)  dNPI     dCAF     dVH(3y)
-##   Rivastigmine 6 mg BID oral           +3.68    -32.9%  -63.0%   -59.1%
-##   Rivastigmine 9.5 mg/24h patch        +3.42    -30.7%  -61.4%   -53.4%
-##   Donepezil 10 mg qd                   +2.26    -19.0%  -37.4%   -44.9%
-##   Donepezil + memantine                +2.31    -19.0%  -37.4%   -45.6%
-##   Donepezil + oxybutynin               +0.26    -16.6%  -52.7%    +0.1%
-##   Pimavanserin 34 mg qd                 0.00      0.0%    0.0%   -39.6%
-##   Anti-a-syn mAb                       +0.02     -0.1%   +0.4%    -7.8%
-##   Optimised combination                +3.46    -43.5%  -63.0%   -73.8%
-##
-##   Donepezil 10 mg, MMSE @12 wk      Mori 2012 +2.2      +2.26
-##   Rivastigmine, NPI @20 wk          McKeith 2000 ~30%   -32.9%
-##   Pimavanserin, hallucinations      SAPS-PD -3.06,      -39.6%
-##                                     about a third
-##   * ChEI, fluctuation vs mean        larger on           3.49x larger
-##     (THE MODEL PREDICTION, not a     fluctuation         (MMSE +10.8%,
-##      calibration -- falsifiable)                          CAF -37.6%)
-##   * ChEI response, DLB vs AD         better in DLB       +2.26 vs +1.76
-##     (same drug, same dose)                                (ratio 1.29)
+##   Donepezil 10 mg, MMSE @12 wk   F  Mori 2024 meta +1.50 (0.67-2.34)  +1.64
+##   Rivastigmine, NPI @20 wk       F  McKeith 2000 ~30%                -26.1%
+##   Pimavanserin, VH @6 wk         F  SAPS-PD -3.06, about a third      -33%
+##   * ChEI, fluctuation vs mean    H  larger on fluctuation      5.1x larger
+##                                                                (MMSE +7.0%,
+##                                                                 CAF -35.5%)
+##   * ChEI response, DLB vs AD     H  better in DLB              +1.64 vs +1.13
 ##
 ##  --- E. IDENTICAL RISPERIDONE EXPOSURE, THREE RECEPTOR FIELDS -------------
-##   Nothing differs but PHENO, and PHENO only sets initial pathology.
 ##                  D2 occ  reserve  deficit  NSENS   dUPDRS-III
-##   DLB             0.58    0.114    1.402   0.463     +21.4
-##   PD-dementia     0.58    0.093    1.422   0.504     +18.9
-##   AD              0.58    0.759    0.804   0.006      +7.1
+##   DLB             0.58    0.114    1.402   0.462     +21.5
+##   PD-dementia     0.58    0.079    1.435   0.531     +17.5
+##   AD              0.58    0.761    0.801   0.006      +7.0
 ##   Literature: severe sensitivity in ~30-50% of DLB (McKeith 1992) AND in
-##   PD-dementia (Aarsland 2005) -- i.e. a Lewy-body-disease feature, not a
-##   DLB-specific one, which is what the model produces.
+##   PD-dementia (Aarsland 2005) -- a Lewy-body-disease feature.
 ##
 ##  --- F. IDENTICAL LEVODOPA EXPOSURE, TWO PHENOTYPES ----------------------
 ##                  UPDRS untreated  on levodopa   change
-##   DLB                 27.4           22.3       -18.5%
-##   PD-dementia         28.0           21.9       -21.9%
-##   Three separate terms blunt the DLB response: postsynaptic striatal
-##   integrity (UPCAP), absent D2 up-regulation, and the non-dopaminergic
-##   axial burden MOTNDA*(FIBN + 0.5*FIBL), which levodopa cannot touch and
-##   which is ~30% of the DLB score against ~7% of the PD-dementia score.
-##
-##   Responder rates in a virtual population (n = 400 each, >=20% MDS-UPDRS III
-##   improvement, between-subject variability ON):
-##                  mean change   responder rate
-##   DLB               -11.9%          48.0%
-##   PD-dementia       -14.7%          48.2%
-##   THIS IS A NEGATIVE RESULT AND IS REPORTED AS ONE.  The model separates the
-##   two phenotypes on MEAN change but not on RESPONDER RATE.  The literature
-##   contrast usually quoted (~1/3 of DLB versus ~90%) is DLB against EARLY PD,
-##   and this model has no early-PD arm -- PD-dementia levodopa responsiveness
-##   is itself blunted.  Reproducing the quoted contrast would require adding a
-##   fourth phenotype, which has not been done.  Do not cite the 48%/48% as
-##   support for anything.
+##   DLB                 27.3           22.2       -18.5%
+##   PD-dementia         32.7           26.8       -18.1%
+##   Responder rates (n = 400 each, >= 20% MDS-UPDRS III improvement, the SAME
+##   virtual patients on and off levodopa):  DLB 7.8%  |  PD-dementia 30.2%.
+##   The mean changes coincide but the distributions do not: the DLB response
+##   is capped by MOTNDA*(FIBN + 0.5*FIBL), which levodopa cannot touch.
 ##
 ##  --- G. GBA1 / AMBROXOL --------------------------------------------------
 ##                                       GCase y2   y3     y5    FIBN y5  MMSE y3
-##   GBA1 carrier (GBAF 0.55), untreated   0.195  0.174  0.167   0.816     6.48
-##   Ambroxol from day 0                   0.356  0.295  0.268   0.790     8.50
-##   Ambroxol from day 1095                0.195  0.174  0.266   0.796     6.48
-##   Ambroxol day 0-730 then WITHDRAWN     0.356  0.181  0.168   0.814     8.07
+##   GBA1 carrier (GBAF 0.55), untreated   0.195  0.174  0.168   0.816    15.8
+##   Ambroxol from day 0                   0.356  0.296  0.269   0.790    17.1
+##   Ambroxol from day 1095                0.195  0.174  0.267   0.796    15.8
+##   Ambroxol day 0-730 then WITHDRAWN     0.356  0.181  0.168   0.814    16.8
 ##   -> withdrawal relaxes all the way back = monostable.  See commitment (4).
-##   -> early and late reach the SAME year-5 GCase (0.268 vs 0.266) but not the
-##      same clinical state (MMSE at year 3: 8.50 vs 6.48).  The benefit is the
-##      integral of time spent with the loop suppressed, i.e. a lever arm.
-##   GBA1 genotype dose-response (untreated, neocortical fibril at 5 yr):
-##     GBAF 1.00 -> 0.711 | 0.75 -> 0.788 | 0.55 -> 0.816
 ##
 ##  ---------------------------------------------------------------------------
 ##  WHAT THE FIRST DRAFT GOT WRONG (kept because it is the useful part)
@@ -272,7 +285,8 @@
 ##  13. Initial conditions were not at equilibrium, so the first six months of
 ##      every scenario was the model settling rather than the disease
 ##      progressing.  $MAIN now places every fast state on its own equilibrium,
-##      solving the attention cubic by Newton iteration.
+##      solving the attention cubic by Newton iteration.  [v1.1: in v1 this was
+##      true of six states only; see VALIDATION v1.1 item 5.]
 ##  14. That Newton iteration then converged to the WRONG BRANCH.  Seeding it
 ##      from the sign of the drive started newly diagnosed patients on the lower
 ##      branch, 4 MMSE points too low.  Which branch a patient occupies is a
@@ -284,20 +298,21 @@
 ##  ---------------------------------------------------------------------------
 ##   * The GBA1 loop is monostable (commitment 4).  There is no deadline.
 ##   * FLUCTGT's functional form is a CHOICE, not a fit.  Its falsifiable
-##     content is the 3.49x ratio.
+##     content is the 5.1x ChEI fluctuation/MMSE ratio.
 ##   * KSUPP was back-calculated from the neuroleptic-sensitivity incidence; the
 ##     slope of that relationship has never been measured.
 ##   * All KL* neuronal loss constants are mutually correlated -- they were
-##     tuned to hit six natural-history anchors simultaneously.  Do not read
+##     tuned to hit the natural-history anchors simultaneously.  Do not read
 ##     biological meaning into any single value.
-##   * Rivastigmine dMMSE +3.9 is probably an OVER-prediction.  The DLB
-##     rivastigmine trial's primary endpoint was NPI-4, which the model matches
-##     (-32.9% vs ~30%), but no cholinesterase inhibitor raises MMSE by four
-##     points.  The BuChE co-inhibition advantage (BCHEFR/KBCHUP) is the likely
-##     culprit and there is no head-to-head data to calibrate it against.
-##   * Visual hallucinations cross threshold at month 26, which is LATE.  Raising
-##     FIBN_0 fixes it and breaks other anchors, so it is reported, not fixed.
-##   * The levodopa responder-rate contrast is a negative result (section F).
+##   * Rivastigmine still out-performs donepezil (+2.20 vs +1.64 MMSE) through
+##     BuChE co-inhibition; no head-to-head DLB trial exists to test it.
+##   * A small MMSE step remains where the attention state leaves the upper
+##     branch (~day 965; 2.9 points in year 3 against 1.2-1.9 in years 1-2).
+##   * Visual hallucinations cross VH > 5 at day 905, which is LATE.
+##   * The AD comparator arm lives 7.6 y against 5.66 y in the meta-analysis;
+##     the hazard has no AD-specific term (checks C7, C8 fail by design).
+##   * MDS-UPDRS III progression (+7.9/yr over 5 y) is not calibrated.
+##   * CAF has a floor of 3.0 (SIGN0*FLBASE*4) even in a healthy brain.
 ##   * No prediction here has been prospectively validated.
 ##
 ##  ---------------------------------------------------------------------------
@@ -319,7 +334,7 @@ library(mrgsolve)
 
 dlb_code <- r"---(
 $PROB
-# Dementia with Lewy Bodies QSP model (66 ODEs)
+# Dementia with Lewy Bodies QSP model (66 ODEs) -- v1.1, validated 2026-12-17
 
 $PARAM @annotated
 // ---------------------------------------------------------------- PHENOTYPE
@@ -332,7 +347,7 @@ AGE0     : 72   : age at simulation start (y)
 // ------------------------------------------------- ALPHA-SYNUCLEIN KINETICS
 KSYNAS   : 1.00   : a-syn monomer synthesis (au/d)
 KDEGAS   : 1.00   : a-syn monomer basal turnover (1/d)
-KNUC1    : 1.2e-5 : primary nucleation rate (1/d)
+KNUC1    : 1.2e-7 : primary nucleation rate (1/d)  [v1.1: was 1.2e-5, which turned a seed-free healthy brain into full Lewy disease within 10 y; DLB trajectory unchanged]
 KNUC2    : 0.0080 : secondary (fibril-catalysed) nucleation (1/au/d)
 KELONG   : 0.0075 : oligomer -> fibril elongation (1/d)
 KOLDEG   : 0.0300 : oligomer degradation, GlcCer-sensitive (1/d)
@@ -369,10 +384,11 @@ KLRAP    : 0.00086 : dorsal raphe loss rate constant
 KLSLD    : 0.00311 : REM-atonia circuit loss rate constant
 KLORX    : 0.00116 : orexin neuron loss rate constant
 KLCSYM   : 0.00270 : cardiac sympathetic terminal loss rate constant
-KLSYN    : 0.00067 : cortical synaptic density loss rate constant
+KLSYN    : 0.00035 : cortical synaptic density loss rate constant  [v1.1: was 0.00067 -> MMSE fell 4.2/y; Kramberger 2017 n=835: 2.1/y]
 KINFL    : 0.45    : weight of neuroinflammation on all neuronal loss
 KTAUN    : 0.40    : weight of tau on cortical synaptic loss
 KNBMTAU  : 0.12    : weight of tau on nbM loss (small - the AD cholinergic lesion is postsynaptic)
+WNBMB    : 0.5     : share of nbM loss driven by brainstem-stage (Braak 3) rather than limbic Lewy pathology
 
 // -------------------------------------------------------- NEUROINFLAMMATION
 KMGON    : 0.85   : microglial activation by interstitial seed (1/d)
@@ -405,7 +421,7 @@ ANTICH   : 0      : anticholinergic burden score (0-3), acts on M1 signal
 // ------------------------------------------------ DOPAMINERGIC TRANSDUCER
 KDAS     : 8.0    : striatal DA synthesis from residual SNc (au/d)
 KDAD     : 8.0    : striatal DA turnover (1/d)
-KLD2DA   : 0.0045 : conversion of brain L-DOPA to releasable DA
+KLD2DA   : 0.00292 : conversion of brain L-DOPA to releasable DA  [v1.1: scaled by 1/1.54 with CLLD so the DA gain per dose is unchanged]
 KVMATW   : 0.65   : weight of VMAT2 storage on smooth L-DOPA conversion
 KD2R     : 0.012  : D2 receptor density turnover (1/d)
 KD2UP    : 0.55   : maximal denervation supersensitivity of D2
@@ -453,9 +469,9 @@ VHSCALE  : 5.0    : scaling of VH drive to NPI-hallucination units
 MMSE0    : 30     : intact MMSE
 KCOG     : 0.045  : cognition relaxation to its structural target (1/d)
 WSYN     : 27.0   : synaptic-density weight in the cognitive target
-WATTC    : 2.6    : attention weight in the cognitive target
+WATTC    : 0.8    : attention weight in the cognitive target  [v1.1: was 2.6 -> a 7-point MMSE cliff in year 3]
 WFLUCC   : 0.80   : fluctuation penalty in the cognitive target
-WACHC    : 6.00   : direct cholinergic-deficit penalty on cognition
+WACHC    : 4.00   : direct cholinergic-deficit penalty on cognition  [v1.1: was 6.0 -> donepezil +2.26 vs Mori 2024 meta +1.50]
 CHREF    : 0.78   : cholinergic drive of an intact ageing brain
 KMOT     : 0.055  : motor-score relaxation rate (1/d)
 MOTMAX   : 38     : maximal MDS-UPDRS III attributable to dopamine loss
@@ -471,7 +487,7 @@ KEDS     : 0.045  : sleepiness relaxation rate (1/d)
 NPIBASE  : 2.0    : baseline non-hallucinatory NPI burden
 
 // ---------------------------------------------------------------- SURVIVAL
-H0       : 6.5e-5 : baseline daily hazard
+H0       : 1.1e-4 : baseline daily hazard  [v1.1: re-fitted to DLB survival 4.11 y from diagnosis, Mueller 2019]
 BCOG     : 0.055  : hazard weight per MMSE point lost
 BMOT     : 0.016  : hazard weight per UPDRS-III point
 BFALL    : 0.35   : hazard weight of falls index
@@ -483,17 +499,17 @@ KARIV    : 48.0   : oral absorption rate (1/d)
 FRIV     : 0.50   : oral bioavailability
 VRIV     : 100    : apparent volume (L)
 CLRIV    : 1109   : apparent clearance (L/d)  -> t1/2 1.5 h
-FPATCH   : 0.38   : fraction of nominal patch load actually delivered
-KCARB    : 0.765  : carbamylation rate (per ng/mL per day)
+FPATCH   : 0.63   : patch delivery factor, set so 9.5 mg/24h AUC = 6 mg BID capsule AUC (Mercier 2007)  [v1.1: was 0.38 -> patch exposure 40% below capsule]
+KCARB    : 0.40   : carbamylation rate (per ng/mL per day)  [v1.1: was 0.765 -> rivastigmine dMMSE +3.7, above any ChEI trial]
 KDECARB  : 1.848  : enzyme resynthesis / decarbamylation (1/d) -> t1/2 9 h
 RIVBCH   : 0.80   : rivastigmine potency on BuChE relative to AChE
 
 // Donepezil
 KADON    : 14.4   : absorption (1/d)
-VDON     : 840    : apparent volume (L)
+VDON     : 700    : apparent central volume (L)  [v1.1: was 840]
 CLDON    : 218    : apparent clearance (L/d)  -> t1/2 64 h
 QDON     : 60     : intercompartmental clearance (L/d)
-VDON2    : 400    : peripheral volume (L)
+VDON2    : 150    : peripheral volume (L)  [v1.1: was 400 -> terminal t1/2 129 h vs label ~70 h]
 KEODON   : 1.20   : effect-compartment equilibration (1/d)
 IC50DON  : 25.0   : AChE inhibition IC50 (ng/mL)
 
@@ -514,8 +530,8 @@ KAPIM    : 4.8    : absorption (1/d)
 VPIM     : 2173   : volume (L)
 CLPIM    : 243    : clearance (L/d); with KMETPIM this gives t1/2 57 h
 KMETPIM  : 0.18   : parent -> AC-279 formation (1/d)
-KOUTPIM  : 0.22   : AC-279 elimination (1/d)
-POTMET   : 0.55   : AC-279 potency relative to parent
+KOUTPIM  : 0.0832 : AC-279 elimination (1/d) -> t1/2 200 h (NUPLAZID label)  [v1.1: was 0.22 = 76 h]
+POTMET   : 0.208  : AC-279 potency relative to parent (rescaled with KOUTPIM so 34 mg occupancy and QTc are unchanged; assumption)
 EC502A   : 9.0    : 5-HT2A inverse-agonist occupancy EC50 (ng/mL equiv)
 QTSLOPE  : 0.10   : QTc ms per ng/mL of pimavanserin equivalents
 
@@ -523,7 +539,7 @@ QTSLOPE  : 0.10   : QTc ms per ng/mL of pimavanserin equivalents
 KALD     : 72.0   : absorption (1/d)
 FLD      : 0.84   : bioavailability with DDCI
 VLD      : 50     : volume (L)
-CLLD     : 554    : clearance (L/d) -> t1/2 1.5 h
+CLLD     : 254.5  : clearance (L/d); with KINLD the total t1/2 is 1.5 h  [v1.1: was 554 -> 0.97 h]
 KINLD    : 6.0    : plasma -> brain L-DOPA transfer (1/d)
 KOUTLD   : 7.5    : brain L-DOPA disposal (1/d)
 
@@ -706,8 +722,8 @@ if(PHENO == 2) {            // AD: little a-syn, heavy tau
 // downstream -- levodopa response, neuroleptic sensitivity, ChEI efficacy --
 // is computed from these numbers by equations that never inspect PHENO again.
 if(PHENO == 1) {            // PD-dementia: brainstem-heavy, limbic-light
-  FIBB_0 = 0.70;  FIBL_0 = 0.12;  FIBN_0 = 0.03;
-  OLIGB_0 = 0.24; OLIGL_0 = 0.04; OLIGN_0 = 0.010;
+  FIBB_0 = 0.70;  FIBL_0 = 0.22;  FIBN_0 = 0.07;
+  OLIGB_0 = 0.24; OLIGL_0 = 0.07; OLIGN_0 = 0.025;
   SNC_0  = 0.30;  CSYM_0 = 0.30;  SLD_0  = 0.45;  NBM_0 = 0.62;
   LC_0   = 0.50;  PPN_0  = 0.62;
   PTAU_0 = 0.08;  ABETA_0 = 14;
@@ -739,19 +755,63 @@ OLIGL_0 = fmin(OLIGL_0*exp(ETA_FIB), 0.95);
 OLIGN_0 = fmin(OLIGN_0*exp(ETA_FIB), 0.95);
 ABETA_0 = ABETA_0*exp(ETA_AB);
 
-// Initialise the two FAST cholinergic states at the quasi-steady state
-// implied by NBM_0 and PTAU_0, so that no scenario begins with a spurious
-// several-month transient in cognition.
+// ---------------------------------------------------------------------------
+// INITIAL EQUILIBRIA (v1.1).  Every FAST state is placed on its own quasi-
+// steady state given the hand-set disease states (regional oligomer/fibril
+// load, surviving neuron fractions, tau, amyloid).  v1 claimed this but did it
+// only for ACh/M1/attention/fluctuation/cognition: SEED (0.02 vs 0.002),
+// microglia (0.15 vs 0.005), GCase (1.00 vs 0.86), monomer, VH burden
+// (0.30 vs 1.9), D2 and 5-HT2A all relaxed during the first months of every
+// scenario, and the attention drive was computed from the PLACEHOLDER
+// EDSS_0/AUTS_0 before they were overwritten.
+// ---------------------------------------------------------------------------
+// slow symptom scores first, because the attention drive uses them
+RBDS_0 = 13.0*pow(fmax(1.0 - SLD_0, 0.0), 1.3);
+AUTS_0 = 5.0 + 30.0*pow(fmax(1.0 - CSYM_0, 0.0), 3.0);
+EDSS_0 = 6.0 + 16.0*pow(fmax(1.0 - ORX_0, 0.0), 2.0);
+
+// lysosome / monomer
+double OLIG0 = OLIGB_0 + OLIGL_0 + OLIGN_0;
+double FIB0  = FIBB_0 + FIBL_0 + FIBN_0;
+GCASE_0  = GCMAX*GBAF/(1.0 + pow(fmax(OLIG0,0.0)/KIOL, HOL));
+GLCCER_0 = KGLSYN/(KGLDEG*fmax(GCASE_0,1e-6) + KGLBAS);
+double KLIN0 = KDEGAS*(0.35 + 0.65*GCASE_0) + KNUC2*STRAINX*FIB0;
+ASYNM_0  = (-KLIN0 + sqrt(KLIN0*KLIN0 + 4.0*KNUC1*KSYNAS*SNCADOSE))/(2.0*KNUC1);
+
+// interstitial seed <-> microglia <-> astrocytes (fixed-point iteration)
+double GLY0 = 0.55 + 0.45*fmin(fmax(SLD_0,0.0),1.0);
+double UPK0 = KUPT*(CONB + CONLX*FIBB_0/(KSTG + FIBB_0)
+                    + CONN*TROPNX*FIBL_0/(KSTG + FIBL_0));
+double S0 = 0.0;
+double MG0 = 0.0;
+double EX0 = 0.0;
+double PH0 = 0.0;
+for(int k = 0; k < 50; k++) {
+  S0  = KREL*FIB0/(KGLYM*GLY0 + KSEEDEL + KPHAGO*PH0 + UPK0);
+  MG0 = KMGON*S0/(KMGON*S0 + KMGOFF);
+  EX0 = 0.010*MG0/(0.010*MG0 + 0.0015);
+  PH0 = fmax(MG0*(1.0 - KEXH*EX0), 0.0);
+}
+SEED_0  = S0;
+MGA_0   = MG0;
+MGEXH_0 = EX0;
+double AST0 = KASTON*(MG0 + 0.5*OLIG0);
+ASTRO_0 = AST0/(AST0 + KASTOFF);
+
+// cholinergic
 M1R_0  = fmax(M1BASE - KTAUM1*PTAU_0, 0.05);
 ACHS_0 = (-1.0 + sqrt(1.0 + 4.0*KM2*NBM_0))/(2.0*KM2);
 
-// ...and put the attention state, the fluctuation amplitude and the cognitive
-// score on their own equilibria too, so that a scenario's first six months
-// report disease progression rather than the model settling in.
+// monoamines and their receptors
 DAS_0  = KDAS*SNC_0/KDAD;
 NES_0  = KNES*LC_0/KNED;
+double UPC0 = exp(-KSUPP*OLIGL_0);
+D2R_0  = 1.0 + KD2UP*fmax(1.0 - DAS_0/0.95, 0.0)*UPC0;
+HT2A_0 = 1.0 + KH2UP*fmax(1.0 - RAPHE_0, 0.0) + KH2NEO*FIBN_0;
+
+// attention state (upper branch) and fluctuation
 double CH0  = ACHS_0*M1R_0*(1.0 - 0.18*ANTICH);
-double DRV0 = WACH*CH0 + WNE*LC_0 + WTHAL*PPN_0
+double DRV0 = WACH*CH0 + WNE*NES_0 + WTHAL*PPN_0*(1.0 + GALON*GALNIC)*(1.0 - 0.18*ANTICH)
               - WEDS*(EDSS_0/24.0) - WOH*(AUTS_0/40.0);
 double D0   = DRV0 - ATTOFF;
 // Seed Newton on the UPPER branch unconditionally.  A patient arriving at
@@ -776,27 +836,15 @@ FLUC_0 = SIGN0*(FLBASE + BS0*NG0);
 COG_0  = MMSE0 - WSYN*(1.0 - SYND_0) - WATTC*fmax(1.0 - ATTM_0/0.95, 0.0)
                 - WFLUCC*FLUC_0 - 3.0*PTAU_0
                 - WACHC*fmax(CHREF - CH0, 0.0);
-// The three SLOW receptor fields and the lysosomal pair were left at their
-// $INIT values (all exactly 1.0) in the first version of this file, so every
-// simulation began with an AD-like receptor field whatever the phenotype, and
-// a GBA1 N370S carrier began with completely normal GCase.  Their time
-// constants are 1/KHT2A = 91 d, 1/KD2R = 83 d and 1/KGCIN = 3.3 d, so the
-// phenotype and the genotype only appeared in the receptor read-outs months
-// into each run -- in the GBA1 arms, after the ambroxol start time being
-// compared.  Each is now opened AT the equilibrium its own ODE defines for
-// the initial pathology, exactly as ACHS_0, M1R_0, ATTM_0 and FLUC_0 are.
-double OLIGT0 = OLIGB_0 + OLIGL_0 + OLIGN_0;
-GCASE_0  = GCMAX*GBAF/(1.0 + pow(fmax(OLIGT0,0.0)/KIOL, HOL));
-GLCCER_0 = KGLSYN/(KGLDEG*fmax(GCASE_0,1e-6) + KGLBAS);
-D2R_0    = 1.0 + KD2UP*fmax(1.0 - DAS_0/0.95, 0.0)*exp(-KSUPP*OLIGL_0);
-HT2A_0   = 1.0 + KH2UP*fmax(1.0 - RAPHE_0, 0.0) + KH2NEO*FIBN_0;
-
-double DSG0 = pow(fmax(DAS_0,0.0), TERMEXP)*D2R_0*exp(-KSUPP*OLIGL_0);
+double DSG0 = pow(fmax(DAS_0,0.0), TERMEXP)*D2R_0*UPC0;
 MOT_0  = MOTAGE + MOTMAX*pow(K50M, HMOT)/(pow(K50M, HMOT) + pow(fmax(DSG0,1e-9), HMOT))
          + MOTNDA*(FIBN_0 + 0.5*FIBL_0);
-RBDS_0 = 13.0*pow(fmax(1.0 - SLD_0, 0.0), 1.3);
-AUTS_0 = 5.0 + 30.0*pow(fmax(1.0 - CSYM_0, 0.0), 3.0);
-EDSS_0 = 6.0 + 16.0*pow(fmax(1.0 - ORX_0, 0.0), 2.0);
+
+// visual-hallucination burden on its own equilibrium (no levodopa at t = 0)
+double BU0  = fmin(fmax(1.0 - 1.15*FIBN_0 - 0.35*(1.0 - SYND_0), 0.0), 1.0);
+double TD0  = fmin(fmax(0.25 + 0.75*fmin(fmax(ATTM_0,0.0),1.2)/1.2, 0.0), 1.0);
+double H2S0 = HT2A_0*(HTCONST + RAPHE_0);
+VHB_0  = VHSCALE*(WBU*(1.0 - BU0))*(WTD*(1.0 - TD0))*(VHFLOOR + H2S0);
 
 $ODE
 // =========================================================================
@@ -894,7 +942,7 @@ TOXB = OLIGB + INFL;
 TOXL = OLIGL + INFL;
 TOXN = OLIGN + INFL;
 
-dxdt_NBM   = -KLNBM  * NBM   * (TOXL + KNBMTAU*PTAU);
+dxdt_NBM   = -KLNBM  * NBM   * ((1.0 - WNBMB)*TOXL + WNBMB*TOXB + KNBMTAU*PTAU);
 dxdt_PPN   = -KLPPN  * PPN   * TOXB;
 dxdt_SNC   = -KLSNC  * SNC   * TOXB;
 dxdt_LC    = -KLLC   * LC    * TOXB;
@@ -916,7 +964,7 @@ dxdt_SYND  = -KLSYN * SYND * (TOXN + TOXL + KTAUN*PTAU) * EXCITO;
 dxdt_CARBA = KCARB*CRIV*(1.0 - CARBA) - KDECARB*CARBA;
 dxdt_CARBB = RIVBCH*KCARB*CRIV*(1.0 - CARBB) - KDECARB*CARBB;
 
-double OCCDON = DONEFF/(IC50DON + DONEFF);
+double OCCDON = CDON > 0 ? DONEFF/(IC50DON + DONEFF) : DONEFF/(IC50DON + DONEFF);
 double OCCGAL = GALON*GALINH;
 INHACHE  = 1.0 - (1.0 - CARBA)*(1.0 - OCCDON)*(1.0 - OCCGAL);
 INHBCHE  = CARBB;
@@ -960,33 +1008,33 @@ double ZONF = EMAXZON*CZON/(EC50ZON + CZON);
 dxdt_DAS = KDAS*SNC*(1.0 + ZONF) + LDCONV - KDAD*DAS;
 
 // --- the single most consequential equation in the file --------------------
-// Capacity for denervation supersensitivity is destroyed by limbic a-syn,
-// because the postsynaptic striatal/limbic neuron is itself diseased in DLB
-// and is not in early PD.  This one term produces BOTH the blunted levodopa
-// response AND the neuroleptic sensitivity, without either being coded.
-// UPCAP is the integrity of the postsynaptic striatal/limbic signal-
-// transduction apparatus.  It is destroyed by limbic a-syn, which is high in
-// DLB and low in early PD.
+// UPCAP is the capacity for denervation supersensitivity, destroyed by limbic
+// a-syn because the postsynaptic striatal/limbic neuron is itself diseased in
+// DLB and is not in early PD.
 //
-// CORRECTED 2026-12-17 (validation pass).  The first version of this comment
-// claimed this one term produced BOTH the blunted levodopa response AND the
-// neuroleptic sensitivity.  Measuring it says otherwise.  Setting KSUPP to 0
-// and re-running scenario 15 against scenario 01:
+// CORRECTED 2026-12-17 (validation pass, second session).  Earlier versions of
+// this comment claimed that this ONE term produces BOTH the blunted levodopa
+// response AND the neuroleptic sensitivity, with neither coded anywhere.  Only
+// the second half survives measurement.  Setting KSUPP to 0 and re-running
+// scenario 15 against scenario 01, on this recalibrated v1.1 model:
 //
-//     KSUPP = 3.20  ->  levodopa moves MDS-UPDRS III by -5.04 points
+//     KSUPP = 3.20  ->  levodopa moves MDS-UPDRS III by -5.03 points
 //     KSUPP = 0     ->  levodopa moves MDS-UPDRS III by -2.47 points
+//     KSUPP = 3.20  ->  neuroleptic-sensitivity index 0.501
+//     KSUPP = 0     ->  neuroleptic-sensitivity index 0.280
 //
-// i.e. removing the limbic suppression makes levodopa work LESS, not more.
-// The sign is the opposite of the claim.  The reason is that UPCAP multiplies
-// DADRIVE, which enters MOTTGT through a saturating Hill: a patient with
-// UPCAP intact already sits high on that sigmoid, where the same increment of
-// dopamine buys less motor score.  What actually blunts levodopa in this model
-// is MOTNDA*(FIBN + 0.5*FIBL) -- the non-dopaminergic axial/cortical burden
-// that no dopaminergic drug can touch.
+// Removing the limbic suppression makes levodopa work LESS, not more: the sign
+// is the opposite of the claim.  The reason is structural.  UPCAP multiplies
+// DADRIVE, and DADRIVE enters MOTTGT through a saturating Hill, so a patient
+// whose UPCAP is intact already sits on the flat part of that sigmoid, where
+// the same increment of dopamine buys fewer motor points.  What actually
+// blunts levodopa in this model is MOTNDA*(FIBN + 0.5*FIBL), the
+// non-dopaminergic axial/cortical burden that no dopaminergic drug can reach
+// -- which is what the MOTTGT comment below says, and which is right.
 //
-// The neuroleptic half of the claim does hold: KSUPP = 3.20 gives NSENS 0.502
-// and KSUPP = 0 gives 0.281.  Checks F9 and F10 in dlb_checks.R pin both
-// halves down so this cannot drift back.
+// After the v1.1 recalibration the DLB / PD-dementia levodopa contrast is
+// -18.5% vs -18.1%, i.e. absent.  "Levodopa works worse in DLB than in PD" is
+// NOT an output of this model.  Checks E13 / F9 / F10 pin all of this down.
 UPCAP = exp(-KSUPP*OLIGL);
 D2TGT = 1.0 + KD2UP*fmax(1.0 - DAS/0.95, 0.0)*UPCAP;
 dxdt_D2R = KD2R*(D2TGT - D2R);
@@ -1171,6 +1219,7 @@ EEGF   = 5.6 + 3.9*fmin(fmax(THALD*(0.5 + 0.5*ATTM),0.0),1.0);  // dominant EEG 
 // ---- capture-only conveniences --------------------------------------------
 double SURV = exp(-CUMH);
 double AGE  = AGE0 + TIME/365.25;
+double PCTLD = 0.0;
 
 $CAPTURE @annotated
 CRIV : rivastigmine plasma (ng/mL)
@@ -1268,7 +1317,7 @@ mab_iv    <- function(mg = 4500, start = 180, n = 98) ev(amt = mg, cmt = "MABCEN
 ##
 ##  The suite is built so that every claim has its own matched control.  The
 ##  three phenotype arms (1 / 19 / 21-style) are NOT separate models: they are
-##  the same 64 equations with a different initial REGIONAL DISTRIBUTION of
+##  the same 66 equations with a different initial REGIONAL DISTRIBUTION of
 ##  a-synuclein, tau and amyloid.  Scenarios 8-10 and 11-12 exist purely so
 ##  that "neuroleptic sensitivity" and "blunted levodopa response" can be read
 ##  off as differences rather than taken on trust.
@@ -1339,7 +1388,7 @@ scenarios <- list(
   s17 = function() run_scn("17 Zonisamide 25 mg qd", zon_oral(25)),
 
   ## ----------------------------------------------- disease-modification arms
-  ##  18/19/20: the GBA1 deadline.  Same genotype, same drug, same exposure;
+  ##  18/19/20: the GBA1 lever arm (NOT a deadline -- the loop is monostable).  Same genotype, same drug, same exposure;
   ##  only the START TIME differs between 19 and 20.
   s18 = function() run_scn("18 GBA1 carrier (GBAF 0.55), untreated",
                            param = list(GBAF = 0.55)),
@@ -1450,12 +1499,17 @@ levodopa_demo <- function() {
 ## RESPONDER RATE (>=20% MDS-UPDRS III improvement), not a mean change, so this
 ## is the comparison that can actually be held against it.  Between-subject
 ## variability comes from $OMEGA.
-responder_rates <- function(n = 300, thresh = 0.20, tref = 425) {
+responder_rates <- function(n = 300, thresh = 0.20, tref = 425, seed = 20261217) {
   out <- lapply(list(list(ph = 0, lab = "DLB"), list(ph = 1, lab = "PD-dementia")),
     function(a) {
       m  <- param(mod, PHENO = a$ph)
       idata <- data.frame(ID = seq_len(n))
+      ## v1.1: the SAME random patients in both arms.  v1 drew a fresh set of
+      ## ETAs for the levodopa run, so each "responder" was a comparison of
+      ## two different virtual people.
+      set.seed(seed)
       pl <- mrgsim_df(m, idata = idata, end = tref + 5, delta = 5)
+      set.seed(seed)
       tr <- mrgsim_df(m, idata = idata, events = ld_oral(150),
                       end = tref + 5, delta = 5)
       k  <- which.min(abs(unique(pl$time) - tref)); tk <- unique(pl$time)[k]

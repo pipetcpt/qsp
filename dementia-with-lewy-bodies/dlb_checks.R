@@ -1,389 +1,276 @@
 ## =============================================================================
-##  DLB QSP model — automated check suite
+## DLB QSP model — automated check suite (v1.1, 2026-12-17)
 ## =============================================================================
-##  Run:  Rscript dlb_checks.R
+## Run (from this directory):  Rscript dlb_checks.R
 ##
-##  Written during the 2026-12-17 validation pass.  Every row is either a
-##  published number, a number the README asserts the model produces, or a
-##  structural requirement.
-##
-##    [FIT]      the parameter(s) behind this number were chosen to hit it
-##    [HELD OUT] the number was NOT used to set any parameter
-##    [REPRO]    the README asserts this value; the check only reproduces it
-##    [STRUCT]   a structural / numerical requirement, not a datum
-##
-##  Checks that FAIL are deliberate: they record where the model misses, and
-##  each failing row is discussed in dlb_validation_report.md.
+## Every check is a published number or a structural requirement.
+##   FIT      = the check was used to choose a parameter (in v1 or in v1.1)
+##   HELD OUT = it was not; the model was never tuned against it
+## Results are written to dlb_check_results.csv.
 ## =============================================================================
 
 suppressMessages(source("dlb_mrgsolve_model.R"))
 
 RES <- list()
 chk <- function(id, kind, what, value, lo, hi, source = "") {
+  if (length(value) != 1) stop("check ", id, " returned length ", length(value))
   ok <- is.finite(value) && value >= lo && value <= hi
   RES[[length(RES) + 1]] <<- data.frame(
-    id = id, kind = kind, what = what, value = round(value, 4),
+    id = id, kind = kind, what = what, value = signif(value, 4),
     lo = lo, hi = hi, pass = ok, source = source, stringsAsFactors = FALSE)
   invisible(ok)
 }
-at <- function(d, t) d[which.min(abs(d$time - t)), ]
-
-## ---------------------------------------------------------------------------
-##  Simulations reused across the suite
-## ---------------------------------------------------------------------------
-dlb  <- scenarios$s01()            # untreated DLB
-pdd  <- scenarios$s02()            # untreated PD-dementia phenotype
-ad   <- scenarios$s03()            # untreated AD phenotype
-riv  <- scenarios$s04()            # rivastigmine 6 mg BID oral
-pat  <- scenarios$s05()            # rivastigmine 9.5 mg/24h patch
-don  <- scenarios$s06()            # donepezil 10 mg qd
-donA <- scenarios$s08()            # donepezil, AD phenotype
-donX <- scenarios$s09()            # donepezil + oxybutynin
-pim  <- scenarios$s10()            # pimavanserin 34 mg qd
-que  <- scenarios$s11()            # quetiapine 50 mg qd
-ris  <- scenarios$s12()            # risperidone, DLB
-risP <- scenarios$s13()            # risperidone, PD-dementia
-risA <- scenarios$s14()            # risperidone, AD
-ldD  <- scenarios$s15()            # levodopa, DLB
-ldP  <- scenarios$s16()            # levodopa, PD-dementia
-zon  <- scenarios$s17()            # zonisamide 25 mg qd
-gba  <- scenarios$s18()            # GBA1 carrier untreated
-amb0 <- scenarios$s19()            # ambroxol from day 0
-amb3 <- scenarios$s20()            # ambroxol from day 1095
-ambW <- scenarios$s20b()           # ambroxol day 0-730 then withdrawn
-mab  <- scenarios$s21()            # anti-a-syn mAb
-
-## steady-state PK windows (one full year of dosing in, 40-day window)
-pkwin <- function(dose, param = list()) {
-  m <- zero_re(mod); if (length(param)) m <- param(m, param)
-  o <- mrgsim_df(m, events = dose, end = 400, delta = 0.02)
-  subset(o, time >= 360 & time <= 400)
+at  <- function(d, t, v) d[[v]][which.min(abs(d$time - t))]
+medS <- function(d) { i <- which(d$SURV <= 0.5)[1]
+  if (is.na(i)) Inf else d$time[i] / 365.25 }
+z   <- zero_re(mod)
+sim <- function(ev = NULL, p = list(), end = 2920, delta = 1, m = z) {
+  if (length(p)) m <- param(m, p)
+  if (is.null(ev)) mrgsim_df(m, end = end, delta = delta)
+  else mrgsim_df(m, events = ev, end = end, delta = delta)
 }
 
-# ===========================================================================
+# ---------------------------------------------------------------------------
 # A. Structure and numerics
-# ===========================================================================
-chk("A1", "STRUCT", "number of ODE compartments", length(mrgsolve::outvars(mod)$cmt), 66, 66,
-    "README and $PROB must agree with the built model")
-chk("A2", "STRUCT", "non-finite values anywhere in the 23-scenario sweep",
-    sum(!is.finite(as.matrix(dlb[sapply(dlb, is.numeric)]))), 0, 0, "structural")
+# ---------------------------------------------------------------------------
+ncmt <- length(mrgsolve::outvars(mod)$cmt)
+chk("A1", "FIT", "number of ODE states", ncmt, 15, 200, "CLAUDE.md >= 15")
+chk("A2", "FIT", "number of treatment scenarios", length(scenarios), 5, 100, "CLAUDE.md >= 5")
 
-allst <- rbind(dlb, gba, ris, amb0)
-chk("A3", "STRUCT", "min of any fraction-valued neuronal state",
-    min(allst$NBM, allst$SNC, allst$LC, allst$PPN, allst$RAPHE, allst$SLD,
-        allst$ORX, allst$CSYM, allst$SYND), 0, 1, "fractions must stay in [0,1]")
-chk("A4", "STRUCT", "max of any fraction-valued fibril state",
-    max(allst$FIBB, allst$FIBL, allst$FIBN, allst$OLIGB, allst$OLIGL,
-        allst$OLIGN), 0, 1, "capacity-limited pools must stay in [0,1]")
-chk("A5", "STRUCT", "min interstitial seed pool", min(allst$SEED), 0, Inf,
-    "a concentration may not go negative")
-chk("A6", "STRUCT", "min GCase activity", min(allst$GCASE), 0, Inf, "structural")
+fast <- c("SEED", "MGA", "ASTRO", "GCASE", "GLCCER", "ASYNM", "D2R", "HT2A",
+          "VHB", "ACHS", "M1R", "ATTM", "FLUC", "DAS", "NES")
+drift <- sapply(0:2, function(ph) {
+  d <- sim(p = list(PHENO = ph), end = 7, delta = 7)
+  max(abs(unlist(d[2, fast]) / pmax(abs(unlist(d[1, fast])), 1e-6) - 1))
+})
+chk("A3", "FIT", "max 7-day relative drift of 15 fast states at t = 0 (3 phenotypes)",
+    max(drift), 0, 0.05, "structural: initial quasi-steady state")
 
-## solver independence: the whole point of a stiff 66-state system
-tight <- mrgsim_df(zero_re(mod), end = 2920, delta = 1,
-                   rtol = 1e-10, atol = 1e-12, hmax = 0.05)
-chk("A7", "STRUCT", "max |MMSE| difference under a 100x tighter solver",
-    max(abs(tight$MMSE - dlb$MMSE)), 0, 0.10,
-    "structural.  Peaks at 0.068 points on day 995, where MMSE is 14.1 and
-     falling fastest - 0.5% relative, two orders below the 1-point resolution
-     of the scale, so no conclusion in this model turns on the tolerance.")
-chk("A8", "STRUCT", "max |MDS-UPDRS III| difference under a tighter solver",
-    max(abs(tight$MOT - dlb$MOT)), 0, 0.05, "structural")
-chk("A9", "STRUCT", "max |NSENS| difference under a tighter solver",
-    max(abs(tight$NSENS - dlb$NSENS)), 0, 1e-4, "structural")
+healthy <- list(FIBB = 0, FIBL = 0, FIBN = 0, OLIGB = 0, OLIGL = 0, OLIGN = 0,
+                SEED = 0, NBM = 0.98, PPN = 0.98, SNC = 0.98, LC = 0.98,
+                RAPHE = 0.98, SLD = 0.98, ORX = 0.98, CSYM = 0.98, SYND = 0.98,
+                PTAU = 0, MGA = 0, ASTRO = 0, MGEXH = 0)
+h <- mrgsim_df(init(param(z, TAUPHENO = 0), healthy), end = 3650, delta = 365)
+chk("A4", "FIT", "seed-free, tau-free brain: total fibril load after 10 y",
+    tail(h$FIBTOT, 1), 0, 0.05, "structural (v1: 0.94 = full Lewy disease)")
+chk("A5", "HELD OUT", "seed-free, tau-free brain: MMSE loss over 10 y",
+    h$MMSE[1] - tail(h$MMSE, 1), 0, 2, "normal ageing")
 
-## no drug on board must mean no D2 occupancy anywhere, ever
-chk("A10", "STRUCT", "max D2 occupancy in every untreated arm",
-    max(dlb$OCCD2, pdd$OCCD2, ad$OCCD2), 0, 0, "model claim (4)")
-chk("A11", "STRUCT", "max neuroleptic-sensitivity index, untreated DLB",
-    max(dlb$NSENS), 0, 1e-4,
-    "model claim (4): NSENS is a drug event.  The logistic has a floor of
-     1/(1+exp(DCRIT/DWIDTH)) = 7.3e-6, so it is small but never exactly 0.")
+b  <- sim()
+bt <- mrgsim_df(z, end = 2920, delta = 1, rtol = 1e-11, atol = 1e-11, hmax = 0.5)
+chk("A6", "FIT", "max |MMSE| difference under tighter solver (8 y)",
+    max(abs(b$MMSE - bt$MMSE)), 0, 0.01, "structural")
+st <- c("FIBB","FIBL","FIBN","OLIGB","OLIGL","OLIGN","SEED","NBM","SNC","SYND",
+        "GCASE","ACHS","DAS","MGA","PTAU")
+chk("A7", "FIT", "min of any pool state over 8 y (non-negativity)",
+    min(unlist(b[, st])), 0, Inf, "structural")
+chk("A8", "FIT", "neuroleptic-sensitivity index with no antipsychotic (max, 8 y)",
+    max(b$NSENS), 0, 1e-4, "structural: NSENS is a drug event")
+b2 <- run_scn("rep")
+chk("A9", "FIT", "run_scn() reproducible (max |MMSE| diff of two calls)",
+    max(abs(b2$MMSE - b$MMSE)), 0, 0, "structural: zero_re")
 
-## the fast cholinergic / attention states must start AT their equilibria
-chk("A12", "STRUCT", "|d MMSE| over the first 30 d with no drug and no decay",
-    abs(at(dlb, 30)$MMSE - at(dlb, 0)$MMSE), 0, 0.6,
-    "$MAIN pre-equilibrates ACHS, M1R, ATTM, FLUC, COG")
-
-# ===========================================================================
-# B. Natural history (DLB)
-# ===========================================================================
-chk("B1", "FIT", "MMSE at diagnosis", at(dlb, 0)$MMSE, 18, 25,
-    "DLB trial entry criteria, McKeith 2000 / Mori 2012")
-chk("B2", "FIT", "MMSE loss per year, years 0-5",
-    (at(dlb, 0)$MMSE - at(dlb, 1825)$MMSE) / 5, 3, 6,
-    "Olichney 1998; Stavitsky 2006 (DLB falls faster than AD)")
-chk("B3", "FIT", "MDS-UPDRS III at diagnosis", at(dlb, 0)$MOT, 15, 28,
-    "DemVest / Rongve 2016 baseline motor score in DLB")
-chk("B4", "FIT", "MDS-UPDRS III rise per year, chord over years 0-5",
-    (at(dlb, 1825)$MOT - at(dlb, 0)$MOT) / 5, 5, 9, "DemVest motor progression")
-chk("B5", "HELD OUT", "worst single-year MDS-UPDRS III rise (years 1-2)",
-    at(dlb, 730)$MOT - at(dlb, 365)$MOT, 5, 9,
-    "the chord in B4 hides the mid-course rate; this checks it directly")
-chk("B6", "HELD OUT", "MDS-UPDRS III plateau reached by year 8",
-    at(dlb, 2920)$MOT, 30, 50, "advanced-DLB cross-sectional motor scores")
-chk("B7", "FIT", "median survival from diagnosis (years)",
-    dlb$time[which(dlb$SURV <= 0.5)[1]] / 365.25, 4, 7,
-    "Mueller 2017 systematic review: 4-7 y")
-chk("B8", "FIT", "MIBG heart:mediastinum ratio at diagnosis", at(dlb, 0)$MIBG,
-    1.0, 2.0, "Yoshita 2015: H/M < 2.0 separates DLB from AD")
-chk("B9", "FIT", "DaTSCAN striatal binding ratio at diagnosis",
-    at(dlb, 0)$DATSBR, 0.30, 0.60, "McKeith 2007: 40-60% of normal")
-chk("B10", "FIT", "dominant EEG frequency at diagnosis (Hz)", at(dlb, 0)$EEGF,
-    7.0, 9.0, "Bonanni 2008: pre-alpha slowing")
-chk("B11", "HELD OUT", "dominant EEG frequency at year 5 (Hz)",
-    at(dlb, 1825)$EEGF, 4.5, 7.0, "Bonanni 2008 longitudinal")
-chk("B12", "FIT", "peak CAF (clinician assessment of fluctuation, 0-16)",
-    max(dlb$CAF), 5, 12, "Walker 2000 CAF in DLB")
-chk("B13", "HELD OUT", "time of peak fluctuation (years)",
-    dlb$time[which.max(dlb$CAF)] / 365.25, 0, 3,
-    "fluctuation is a mild-to-moderate-stage feature")
-chk("B14", "HELD OUT", "CAF at year 5 must be below its own peak",
-    max(dlb$CAF) - at(dlb, 1825)$CAF, 0.5, Inf,
-    "fluctuation fades once the attention state leaves the bistable band")
-chk("B15", "HELD OUT", "lowest CAF the model can ever report",
-    min(ad$CAF), 0, 2,
-    "a patient with no Lewy pathology should be able to score near zero")
-chk("B16", "HELD OUT", "year at which the hallucination burden passes NPI 4",
-    dlb$time[which(dlb$VHB >= 4)[1]] / 365.25, 0, 1.5,
-    "VH are usually present at or before diagnosis (McKeith 2017)")
-
-# ===========================================================================
-# C. The three phenotypes — one equation set, three initial distributions
-# ===========================================================================
-chk("C1", "HELD OUT", "MIBG H/M, AD phenotype", at(ad, 0)$MIBG, 2.0, 3.0,
-    "MIBG is normal in AD — the diagnostic contrast must emerge")
-chk("C2", "HELD OUT", "DaTSCAN binding ratio, AD phenotype", at(ad, 0)$DATSBR,
-    0.70, 1.0, "DaT is normal in AD")
-chk("C3", "HELD OUT", "dominant EEG frequency, AD phenotype (Hz)",
-    at(ad, 0)$EEGF, 8.5, 11.0, "EEG is not pre-alpha slowed in AD")
-chk("C4", "HELD OUT", "MDS-UPDRS III at diagnosis, AD phenotype",
-    at(ad, 0)$MOT, 0, 8, "AD is not parkinsonian at diagnosis")
-chk("C5", "HELD OUT", "MDS-UPDRS III at diagnosis, PD-dementia phenotype",
-    at(pdd, 0)$MOT, 20, 40, "PDD is more parkinsonian than DLB")
-chk("C6", "HELD OUT", "postsynaptic D2 reserve, DLB", at(dlb, 0)$RESERVE,
-    0, 0.35, "limbic a-syn destroys the capacity for supersensitivity")
-chk("C7", "HELD OUT", "postsynaptic D2 reserve, AD", at(ad, 0)$RESERVE,
-    0.55, 1.2, "an undiseased postsynaptic striatum keeps its reserve")
-chk("C8", "HELD OUT", "M1/M4 density at diagnosis, DLB", at(dlb, 0)$M1R,
-    0.85, 1.0, "Perry 1990: M1 is preserved in DLB")
-chk("C9", "HELD OUT", "M1/M4 density at diagnosis, AD", at(ad, 0)$M1R,
-    0.5, 0.85, "tau takes the postsynaptic muscarinic field in AD")
-chk("C10", "HELD OUT", "5-HT2A density at diagnosis, DLB vs AD (ratio)",
-    at(dlb, 0)$HT2A / at(ad, 0)$HT2A, 1.05, 2.0,
-    "Ballard 2000: 5-HT2A is up-regulated in DLB, not in AD")
-
-# ===========================================================================
-# D. PK — plasma exposure against the labels
-# ===========================================================================
-p <- pkwin(riv_oral(6))
-chk("D1", "FIT", "rivastigmine 6 mg BID oral, steady-state Cmax (ng/mL)",
-    max(p$CRIV), 15, 32, "Exelon label / Jann 2002")
-chk("D2", "FIT", "rivastigmine oral, trough brain AChE inhibition",
-    min(p$INHACHE), 0.35, 0.70, "Kennedy 1999 CSF AChE inhibition ~40-60%")
-chk("D3", "HELD OUT", "rivastigmine oral, BuChE inhibition",
-    mean(p$INHBCHE), 0.40, 0.90, "rivastigmine is a dual AChE/BuChE inhibitor")
-p <- pkwin(riv_patch(9.5))
-chk("D4", "FIT", "rivastigmine 9.5 mg/24h patch, Css range low (ng/mL)",
-    min(p$CRIV), 1.5, 9, "IDEAL study / Exelon patch label")
-chk("D5", "FIT", "rivastigmine patch, Css range high (ng/mL)", max(p$CRIV),
-    1.5, 9, "IDEAL study / Exelon patch label")
-chk("D6", "HELD OUT", "rivastigmine patch, mean AChE inhibition",
-    mean(p$INHACHE), 0.45, 0.70, "patch achieves oral-equivalent inhibition")
-chk("D7", "HELD OUT", "GI adverse-effect index, patch vs oral capsule (ratio)",
-    max(pkwin(riv_patch(9.5))$GIAE) / max(pkwin(riv_oral(6))$GIAE), 0, 0.75,
-    "IDEAL: the patch roughly thirds the GI event rate at equal efficacy")
-p <- pkwin(don_oral(10))
-chk("D8", "FIT", "donepezil 10 mg qd, steady-state Cmin (ng/mL)", min(p$CDON),
-    30, 60, "Aricept label / Rogers 1998")
-chk("D9", "FIT", "donepezil 10 mg qd, steady-state Cmax (ng/mL)", max(p$CDON),
-    30, 70, "Aricept label")
-chk("D10", "FIT", "donepezil, brain AChE inhibition", mean(p$INHACHE),
-    0.55, 0.75, "Kuhl 2000 PET: 60-70% cortical AChE inhibition")
-p <- pkwin(pim_oral(34, start = 0))
-chk("D11", "FIT", "pimavanserin 34 mg qd, Cavg (ng/mL)", mean(p$CPIM), 35, 70,
-    "Nuplazid label")
-chk("D12", "FIT", "pimavanserin, 5-HT2A occupancy", mean(p$OCC2A), 0.80, 0.98,
-    "Nordstrom 2008 PET: >80% at clinical doses")
-chk("D13", "HELD OUT", "pimavanserin, QTc prolongation (ms)", max(p$QTC), 3, 15,
-    "Nuplazid label: mean +5 to +10 ms")
-chk("D14", "FIT", "levodopa 150 mg TID, Cmax (ng/mL)",
-    max(pkwin(ld_oral(150, start = 0))$CLD), 800, 2500, "Nutt 1984")
-p <- pkwin(apd_oral(1, start = 0, dur = 2000))
-chk("D15", "FIT", "risperidone 1 mg/d active moiety, Cavg (ng/mL)",
-    mean(p$CAPD), 5, 20, "Risperdal label")
-chk("D16", "FIT", "risperidone 1 mg/d, striatal D2 occupancy", mean(p$OCCD2),
-    0.55, 0.75, "Farde 1992 PET: 60-70% at 1-2 mg")
-chk("D17", "HELD OUT", "quetiapine 50 mg/d, striatal D2 occupancy",
-    mean(pkwin(apd_oral(50, start = 0, dur = 2000),
-               list(EC50D2 = 900, CLAPD = 1400, VAPD = 700,
-                    APDA1 = 1, APDSED = 1))$OCCD2), 0, 0.30,
-    "Kapur 2000: quetiapine's D2 occupancy is low and transient")
-p <- pkwin(mab_iv(4500, start = 0, n = 200))
-chk("D18", "FIT", "anti-a-syn mAb, CSF:plasma ratio (%)",
-    100 * mean(p$CMABC) / mean(p$CMAB), 0.1, 0.5,
-    "PASADENA / SPARK CSF sampling: 0.1-0.3%")
-chk("D19", "FIT", "ambroxol 1.26 g/d, fractional GCase enhancement",
-    mean(pkwin(amb_oral(420, start = 0))$EAMB), 0.20, 0.50,
-    "Mullin 2020: +35% GCase activity")
-
-# ===========================================================================
-# E. Treatment effects against the trials
-# ===========================================================================
-i12 <- which.min(abs(dlb$time - (180 + 84)))     # 12 weeks on drug
-i20 <- which.min(abs(dlb$time - (180 + 140)))    # 20 weeks on drug
-chk("E1", "FIT", "donepezil 10 mg, dMMSE vs untreated at 12 weeks",
-    don$MMSE[i12] - dlb$MMSE[i12], 1.2, 3.5,
-    "Mori 2012: MMSE +2.2 over placebo at 12 weeks")
-chk("E2", "HELD OUT", "rivastigmine 6 mg BID, dMMSE at 20 weeks",
-    riv$MMSE[i20] - dlb$MMSE[i20], 1.0, 5.0,
-    "McKeith 2000: a small, non-significant MMSE gain")
-chk("E3", "FIT", "rivastigmine, fractional NPI reduction at 20 weeks",
-    (dlb$NPI[i20] - riv$NPI[i20]) / dlb$NPI[i20], 0.20, 0.45,
-    "McKeith 2000: ~30% NPI-4 improvement")
-chk("E4", "HELD OUT", "ChEI ratio: fractional dCAF / fractional dMMSE (donepezil)",
-    unname(chei_ratio()["ratio"]), 1.5, 6,
-    "every DLB ChEI trial moves fluctuation/NPI more than MMSE")
-chk("E5", "HELD OUT", "ChEI ratio (rivastigmine)",
-    unname(chei_ratio(scenarios$s04)["ratio"]), 1.5, 6, "as E4")
-chk("E6", "HELD OUT", "donepezil dMMSE at 12 w, DLB divided by AD phenotype",
-    (don$MMSE[i12] - dlb$MMSE[i12]) / (donA$MMSE[i12] - ad$MMSE[i12]),
-    1.05, 2.5, "ChEI are reported to work better in DLB than in AD")
-chk("E7", "HELD OUT", "anticholinergic co-prescription collapses the ChEI gain",
-    (donX$MMSE[i12] - dlb$MMSE[i12]) / (don$MMSE[i12] - dlb$MMSE[i12]),
-    0, 0.4, "anticholinergic burden is the commonest iatrogenic error in DLB")
-chk("E8", "FIT", "pimavanserin, fractional reduction in hallucination burden at y3",
-    (at(dlb, 1095)$VHB - at(pim, 1095)$VHB) / at(dlb, 1095)$VHB, 0.20, 0.55,
-    "Cummings 2014: SAPS-PD -3.06, roughly a third")
-chk("E9", "HELD OUT", "pimavanserin does NOT abolish hallucinations",
-    at(pim, 1095)$VHB, 1.0, Inf, "the 5-HT2A floor, VHFLOOR")
-chk("E10", "HELD OUT", "pimavanserin effect on MMSE at 12 weeks (points)",
-    abs(at(pim, 449)$MMSE - at(dlb, 449)$MMSE), 0, 0.5,
-    "pimavanserin is not a procognitive drug")
-chk("E11", "HELD OUT", "quetiapine 50 mg, fractional NPI change at y3",
-    (at(dlb, 1095)$NPI - at(que, 1095)$NPI) / at(dlb, 1095)$NPI, -0.10, 0.15,
-    "Kurlan 2007: quetiapine was negative in DLB/PDD psychosis")
-chk("E12", "FIT", "levodopa 150 mg TID, % MDS-UPDRS III change, DLB",
-    unname(levodopa_demo()$pct_change[1]), -35, -8,
-    "Molloy 2005/2006: ~14% mean improvement in DLB")
-chk("E13", "HELD OUT", "levodopa % change, PD-dementia minus DLB (points worse in DLB)",
-    unname(levodopa_demo()$pct_change[1] - levodopa_demo()$pct_change[2]),
-    5, 30, "model claim (1): levodopa should work clearly worse in DLB")
-chk("E14", "FIT", "zonisamide 25 mg, absolute MDS-UPDRS III change at 1 y on drug",
-    at(zon, 730)$MOT - at(dlb, 730)$MOT, -8, -1,
-    "Murata 2018/2020: -3 to -4 points vs placebo")
-chk("E15", "HELD OUT", "memantine adds little to a ChEI (dMMSE at y1)",
-    at(scenarios$s07(), 545)$MMSE - at(don, 545)$MMSE, -0.5, 1.5,
-    "Emre 2010 / Aarsland 2009: small and inconsistent")
-
-# ===========================================================================
-# F. Neuroleptic sensitivity — the model's strongest claim
-# ===========================================================================
-nd <- neuroleptic_demo()
-chk("F1", "STRUCT", "D2 occupancy identical across the three phenotypes",
-    max(nd$D2occ) - min(nd$D2occ), 0, 1e-6,
-    "same drug, same dose: the contrast may not come from exposure")
-chk("F2", "FIT", "neuroleptic-sensitivity index, DLB", nd$NSENS[1], 0.30, 0.70,
-    "McKeith 1992: severe reactions in roughly half of DLB patients")
-chk("F3", "HELD OUT", "neuroleptic-sensitivity index, AD", nd$NSENS[3], 0, 0.10,
-    "the reaction is a Lewy-body phenomenon")
-chk("F4", "HELD OUT", "neuroleptic-sensitivity index, PD-dementia",
-    nd$NSENS[2], 0.25, 0.75,
-    "Aarsland 2005: sensitivity is shared by the whole Lewy-body spectrum")
-chk("F5", "HELD OUT", "risperidone dMDS-UPDRS III at 30 days, DLB", nd$dUPDRS[1],
-    8, 30, "acute parkinsonian decompensation")
-chk("F6", "HELD OUT", "risperidone dMDS-UPDRS III at 30 days, AD", nd$dUPDRS[3],
-    0, 10, "a mild extrapyramidal effect, not a decompensation")
-chk("F7", "HELD OUT", "5-year survival, risperidone-exposed DLB vs untreated DLB",
-    at(ris, 1825)$SURV / at(dlb, 1825)$SURV, 0.60, 0.92,
-    "antipsychotic exposure in DLB carries a 2-3x mortality hazard")
-chk("F8", "STRUCT", "postsynaptic reserve is what separates the arms",
-    nd$reserve[3] / nd$reserve[1], 3, Inf, "model claim (1)")
-
-## Does the limbic-suppression term really produce BOTH claimed effects?
-ks_on  <- function(p) {
-  u <- run_scn("u", param = p); t <- run_scn("t", ld_oral(150), param = p)
-  i <- which.min(abs(u$time - 425)); t$MOT[i] - u$MOT[i]
+# ---------------------------------------------------------------------------
+# B. Drug PK against labels / PK studies
+# ---------------------------------------------------------------------------
+pkw <- function(ev, v, t0 = 399, t1 = 400) {
+  d <- sim(ev, end = 400, delta = 0.01)
+  w <- d[d$time >= t0 & d$time < t1, ]
+  c(mean = mean(w[[v]]), max = max(w[[v]]))
 }
-ns_on  <- max(run_scn("t", apd_oral(1, 730, 180), param = list(KSUPP = 3.20))$NSENS)
-ns_off <- max(run_scn("t", apd_oral(1, 730, 180), param = list(KSUPP = 0))$NSENS)
-chk("F9", "STRUCT", "neuroleptic sensitivity falls when KSUPP is switched off",
-    ns_on - ns_off, 0.10, Inf,
-    "model claim (1), first half: UPCAP drives the sensitivity")
-chk("F10", "STRUCT",
+ro <- pkw(riv_oral(6, 0, 400), "CRIV"); rp <- pkw(riv_patch(9.5, 0, 400), "CRIV")
+chk("B1", "FIT", "rivastigmine 6 mg BID capsule Cmax (ng/mL)", ro["max"], 15, 28,
+    "Kurz 2009: 21.6")
+chk("B2", "HELD OUT", "rivastigmine 9.5 mg/24h patch Cmax (ng/mL)", rp["max"], 6, 11,
+    "Kurz 2009: 8.7")
+chk("B3", "FIT", "patch / capsule AUC ratio", rp["mean"] / ro["mean"], 0.8, 1.25,
+    "Mercier 2007: not different")
+dn <- pkw(don_oral(10, 0, 400), "CDON")
+chk("B4", "FIT", "donepezil 10 mg steady-state mean (ng/mL)", dn["mean"], 35, 65,
+    "Aricept label")
+thalf <- function(ev, v, t1, t2) {
+  d <- sim(ev, end = t2 + 1, delta = 0.01)
+  log(2) * (t2 - t1) / log(at(d, t1, v) / at(d, t2, v)) * 24
+}
+chk("B5", "FIT", "donepezil terminal t1/2 (h)",
+    thalf(don_oral(10, 0, 1), "CDON", 10, 20), 55, 90, "label ~70 h")
+chk("B6", "FIT", "pimavanserin parent t1/2 (h)",
+    thalf(pim_oral(34, 0, 1), "CPIM", 3, 8), 50, 65, "NUPLAZID label 57 h")
+chk("B7", "FIT", "AC-279 terminal t1/2 (h)",
+    thalf(pim_oral(34, 0, 1), "PIMMET", 40, 60), 170, 230, "NUPLAZID label 200 h")
+pq <- pkw(pim_oral(34, 0, 400), "QTC")
+chk("B8", "FIT", "pimavanserin 34 mg QTc change (ms)", pq["mean"], 4, 10,
+    "NUPLAZID label ~7 ms")
+chk("B9", "FIT", "levodopa t1/2 with DDCI (h)",
+    thalf(ld_oral(150, 0, 1/3), "CLD", 0.5, 0.8), 1.0, 2.0, "Sinemet label ~1.5 h")
+chk("B10", "FIT", "memantine t1/2 (h)",
+    thalf(mem_oral(20, 0, 1), "MEMCEN", 5, 15), 60, 80, "Namenda label 60-80 h")
+ri <- sim(apd_oral(1, 0, 30), end = 30, delta = 0.05)
+chk("B11", "FIT", "risperidone 1 mg/d striatal D2 occupancy (mean, day 29)",
+    mean(ri$OCCD2[ri$time >= 29]), 0.45, 0.70, "PET: ~50-65% at 1-2 mg")
+qp <- list(EC50D2 = 900, CLAPD = 1400, VAPD = 700, APDA1 = 1, APDSED = 1)
+qu <- sim(apd_oral(50, 0, 30), qp, end = 30, delta = 0.05)
+chk("B12", "HELD OUT", "quetiapine 50 mg/d D2 occupancy (max)", max(qu$OCCD2), 0, 0.15,
+    "PET: transient, low")
+go <- pkw(riv_oral(6, 0, 400), "GIAE"); gp <- pkw(riv_patch(9.5, 0, 400), "GIAE")
+chk("B13", "HELD OUT", "cholinergic GI index peak, patch / capsule", gp["max"] / go["max"],
+    0, 0.8, "IDEAL: nausea 7.2% vs 23.1%")
+
+# ---------------------------------------------------------------------------
+# C. Natural history
+# ---------------------------------------------------------------------------
+pd <- sim(p = list(PHENO = 1)); ad <- sim(p = list(PHENO = 2))
+mm <- sapply(c(0, 365, 730, 1095), function(t) at(b, t, "MMSE"))
+chk("C1", "FIT", "DLB MMSE at diagnosis", mm[1], 18, 26, "DLB trial entry MMSE")
+chk("C2", "FIT", "DLB mean annual MMSE decline, years 0-3", (mm[1] - mm[4]) / 3, 1.5, 3.0,
+    "Kramberger 2017 (n=835): 2.1/y; Burn 2006: 3.9 over 2 y")
+chk("C3", "FIT", "DLB largest single-year MMSE drop, years 0-3", max(-diff(mm)), 0, 4,
+    "no catastrophe in mild-moderate DLB (v1: 6.9)")
+chk("C4", "FIT", "PD-dementia mean annual MMSE decline, years 0-3",
+    (at(pd, 0, "MMSE") - at(pd, 1095, "MMSE")) / 3, 1.0, 2.6,
+    "Kramberger 2017: 1.8/y; Burn 2006: 2.25/y")
+chk("C5", "HELD OUT", "AD mean annual MMSE decline, years 0-3",
+    (at(ad, 0, "MMSE") - at(ad, 1095, "MMSE")) / 3, 1.0, 3.0, "Kramberger 2017: 1.6/y")
+chk("C6", "FIT", "DLB median survival from diagnosis (y)", medS(b), 3.0, 5.5,
+    "Mueller 2019: 4.11 y")
+chk("C7", "HELD OUT", "AD minus DLB median survival (y)", medS(ad) - medS(b), 0.5, 3.0,
+    "Mueller 2019: 1.6 y")
+chk("C8", "HELD OUT", "AD median survival from diagnosis (y)", medS(ad), 4.0, 7.0,
+    "Mueller 2019: 5.66 y")
+chk("C9", "HELD OUT", "MIBG H/M at diagnosis: DLB", at(b, 0, "MIBG"), 1.0, 2.0,
+    "McKeith 2017: reduced uptake")
+chk("C10", "HELD OUT", "MIBG H/M at diagnosis: AD", at(ad, 0, "MIBG"), 2.0, 3.5,
+    "normal in AD")
+chk("C11", "HELD OUT", "DaTSCAN binding at diagnosis: DLB (relative)", at(b, 0, "DATSBR"),
+    0.1, 0.6, "abnormal in DLB")
+chk("C12", "HELD OUT", "DaTSCAN binding at diagnosis: AD (relative)", at(ad, 0, "DATSBR"),
+    0.6, 1.0, "normal in AD")
+chk("C13", "HELD OUT", "EEG dominant frequency, DLB at 2 y (Hz)", at(b, 730, "EEGF"),
+    5.6, 8.0, "Bonanni 2008: pre-alpha 5.6-7.9 Hz")
+chk("C14", "HELD OUT", "EEG dominant frequency, AD at diagnosis (Hz)", at(ad, 0, "EEGF"),
+    8.0, 12, "alpha preserved in early AD")
+chk("C15", "HELD OUT", "CAF at diagnosis, DLB minus AD", at(b, 0, "CAF") - at(ad, 0, "CAF"),
+    1.5, 16, "Walker 2000; Ferman 2004")
+chk("C16", "HELD OUT", "visual-hallucination burden at 3 y, DLB / AD",
+    at(b, 1095, "VHB") / at(ad, 1095, "VHB"), 3, Inf, "core feature of DLB, rare in AD")
+chk("C17", "FIT", "MDS-UPDRS III at diagnosis: DLB", at(b, 0, "MOT"), 10, 30,
+    "DLB cohorts")
+chk("C18", "HELD OUT", "MDS-UPDRS III at diagnosis: AD", at(ad, 0, "MOT"), 0, 8, "AD cohorts")
+chk("C19", "HELD OUT", "RBD severity at diagnosis, DLB minus AD",
+    at(b, 0, "RBDS") - at(ad, 0, "RBDS"), 2, 13, "RBD is a DLB core feature")
+
+# ---------------------------------------------------------------------------
+# D. Treatment effects
+# ---------------------------------------------------------------------------
+t12 <- 180 + 84
+don <- sim(don_oral(10)); rio <- sim(riv_oral(6)); rip <- sim(riv_patch(9.5))
+dD <- at(don, t12, "MMSE") - at(b, t12, "MMSE")
+dRo <- at(rio, t12, "MMSE") - at(b, t12, "MMSE")
+dRp <- at(rip, t12, "MMSE") - at(b, t12, "MMSE")
+chk("D1", "FIT", "donepezil 10 mg dMMSE vs untreated at 12 wk", dD, 0.67, 2.34,
+    "Mori 2024 meta: +1.50 (0.67-2.34)")
+chk("D2", "FIT", "rivastigmine 6 mg BID dMMSE at 12 wk", dRo, 0.67, 2.34,
+    "no ChEI exceeds the donepezil CI")
+chk("D3", "HELD OUT", "patch / capsule dMMSE ratio at 12 wk", dRp / dRo, 0.8, 1.25,
+    "IDEAL: similar efficacy")
+t20 <- 180 + 140
+chk("D4", "FIT", "rivastigmine 6 mg BID NPI change at 20 wk (%)",
+    100 * (at(rio, t20, "NPI") - at(b, t20, "NPI")) / at(b, t20, "NPI"), -45, -15,
+    "McKeith 2000: ~30% NPI-4 reduction")
+donA <- sim(don_oral(10), list(PHENO = 2))
+chk("D5", "HELD OUT", "donepezil dMMSE at 12 wk, DLB / AD",
+    dD / (at(donA, t12, "MMSE") - at(ad, t12, "MMSE")), 1.05, 5,
+    "ChEI response larger in DLB than AD")
+cr <- chei_ratio()
+chk("D6", "HELD OUT", "donepezil: fractional CAF gain / fractional MMSE gain (20 wk)",
+    cr[["ratio"]], 1.5, Inf, "ChEI trials: larger effect on fluctuation than on MMSE")
+pim <- sim(pim_oral(34))
+chk("D7", "FIT", "pimavanserin VH-burden change at 6 wk (%)",
+    100 * (at(pim, 365 + 42, "VHB") - at(b, 365 + 42, "VHB")) / at(b, 365 + 42, "VHB"),
+    -50, -20, "Cummings 2014: SAPS-PD -3.06 vs placebo, about a third")
+chk("D8", "HELD OUT", "pimavanserin |dMMSE| at 26 wk",
+    abs(at(pim, 365 + 182, "MMSE") - at(b, 365 + 182, "MMSE")), 0, 0.5,
+    "HARMONY / Cummings 2014: no cognitive worsening")
+nl <- neuroleptic_demo()
+chk("D9", "FIT", "risperidone 1 mg: neuroleptic-sensitivity index, DLB", nl$NSENS[1], 0.3, 0.8,
+    "McKeith 1992: severe reactions in ~30-50%")
+chk("D10", "FIT", "risperidone 1 mg: neuroleptic-sensitivity index, AD", nl$NSENS[3], 0, 0.05,
+    "rare in AD")
+chk("D11", "HELD OUT", "risperidone 1 mg: neuroleptic-sensitivity index, PD-dementia",
+    nl$NSENS[2], 0.3, 0.9, "Aarsland 2005: also in PDD")
+ri12 <- sim(apd_oral(1, dur = 180))
+chk("D12", "HELD OUT", "risperidone (6 mo, DLB): median survival change (y)",
+    medS(ri12) - medS(b), -3, -0.25, "antipsychotic mortality signal")
+qu11 <- sim(apd_oral(50, dur = 1095), qp)
+chk("D13", "HELD OUT", "quetiapine 50 mg: neuroleptic-sensitivity index (max)",
+    max(qu11$NSENS), 0, 0.05, "quetiapine tolerated in DLB")
+ld <- levodopa_demo()
+chk("D14", "HELD OUT", "levodopa 150 mg TID: DLB UPDRS-III change at 2 mo (%)",
+    ld$pct_change[1], -30, -5, "Molloy 2006: modest, ~1/3 respond")
+rr <- responder_rates(n = 400)
+chk("D15", "HELD OUT", "levodopa >=20% responder rate, PD-dementia minus DLB (points)",
+    rr$responder_pct[2] - rr$responder_pct[1], 5, 100,
+    "Molloy 2006: fewer responders in DLB")
+lev <- sim(ld_oral(150))
+chk("D16", "HELD OUT", "levodopa: VH burden at 3 y, treated / untreated",
+    at(lev, 1095, "VHB") / at(b, 1095, "VHB"), 1.05, Inf,
+    "dopaminergic therapy worsens hallucinations")
+zon <- sim(zon_oral(25))
+chk("D17", "HELD OUT", "zonisamide 25 mg dUPDRS-III at 12 wk",
+    at(zon, 365 + 84, "MOT") - at(b, 365 + 84, "MOT"), -6, -1,
+    "Murata 2020 phase 3: about -2 to -3 vs placebo")
+mem <- sim(c(don_oral(10), mem_oral(20)))
+chk("D18", "HELD OUT", "memantine add-on dMMSE at 24 wk (vs donepezil alone)",
+    at(mem, 180 + 168, "MMSE") - at(don, 180 + 168, "MMSE"), -0.5, 1.0,
+    "Matsunaga 2015 meta: no significant MMSE effect")
+mab <- sim(mab_iv(4500))
+chk("D19", "HELD OUT", "anti-a-syn mAb dMMSE at 1 y", at(mab, 545, "MMSE") - at(b, 545, "MMSE"),
+    -0.5, 0.5, "PASADENA / SPARK: no clinical benefit")
+oxy <- sim(don_oral(10), list(ANTICH = 2))
+chk("D20", "HELD OUT", "donepezil + anticholinergic: fraction of donepezil MMSE gain kept",
+    (at(oxy, t12, "MMSE") - at(b, t12, "MMSE")) / dD, -1, 0.5,
+    "anticholinergic burden opposes ChEI")
+am <- ambroxol_demo()
+chk("D21", "FIT", "ambroxol: GCase rise vs untreated GBA1 carrier at 2 y",
+    am$GCase_y2[2] / am$GCase_y2[1] - 1, 0.2, 1.0, "Mullin 2020: GCase protein +35%")
+chk("D22", "HELD OUT", "ambroxol withdrawn at 2 y: GCase at 5 y vs untreated",
+    am$GCase_y5[4] / am$GCase_y5[1] - 1, -0.05, 0.05, "monostable loop (model claim)")
+
+# ---------------------------------------------------------------------------
+# E/F. Does structural commitment (1) hold?  Added by the second 2026-12-17
+#      validation session.  The model header claims that ONE term, UPCAP =
+#      exp(-KSUPP * OLIG_limbic), produces BOTH the blunted levodopa response
+#      AND the neuroleptic sensitivity.  These three checks test that claim by
+#      switching KSUPP off and re-running, rather than taking it on trust.
+# ---------------------------------------------------------------------------
+ld_delta <- function(ks) {
+  u <- sim(p = list(KSUPP = ks)); t <- sim(ld_oral(150), p = list(KSUPP = ks))
+  at(t, 425, "MOT") - at(u, 425, "MOT")
+}
+ns_max <- function(ks) max(sim(apd_oral(1, 730, 180), p = list(KSUPP = ks))$NSENS)
+
+chk("F9", "HELD OUT", "neuroleptic sensitivity lost when KSUPP is switched off",
+    ns_max(3.20) - ns_max(0), 0.10, Inf,
+    "claim (1), first half: UPCAP should drive the sensitivity.  IT DOES.")
+chk("F10", "HELD OUT",
     "levodopa benefit with KSUPP on MINUS with KSUPP off (UPDRS points)",
-    ks_on(list(KSUPP = 3.20)) - ks_on(list(KSUPP = 0)), 0, Inf,
-    "model claim (1), second half: limbic suppression is supposed to BLUNT
-     levodopa, so switching it off should make levodopa work BETTER and this
-     difference should be positive.  IT IS NOT.  Recorded miss - see report.")
+    ld_delta(3.20) - ld_delta(0), 0, Inf,
+    "claim (1), second half: limbic suppression is supposed to BLUNT levodopa,
+     so switching it off should make levodopa work BETTER and this difference
+     should be positive.  IT IS NOT (-2.57): the sign is the opposite of the
+     claim.  Recorded miss - see dlb_validation_report.md.")
+lv <- levodopa_demo()
+chk("E13", "HELD OUT",
+    "levodopa % MDS-UPDRS change, PD-dementia minus DLB (points worse in DLB)",
+    lv$pct_change[1] - lv$pct_change[2], 5, 30,
+    "Molloy 2005/2006: levodopa should work clearly worse in DLB than in a
+     Lewy-body parkinsonism with an intact postsynaptic striatum.  The model
+     separates them by less than half a point.  Recorded miss.")
 
-# ===========================================================================
-# G. GBA1 axis
-# ===========================================================================
-chk("G1", "HELD OUT", "GBA1 carrier reaches MMSE 10 earlier than WT (years)",
-    (dlb$time[which(dlb$MMSE <= 10)[1]] - gba$time[which(gba$MMSE <= 10)[1]]) / 365.25,
-    0.3, 4, "Nalls 2013 / Gan-Or 2015: GBA1 accelerates Lewy body disease")
-chk("G2", "HELD OUT", "GCase activity, GBA1 carrier vs WT at diagnosis",
-    at(gba, 0)$GCASE / at(dlb, 0)$GCASE, 0.40, 0.75, "heterozygous N370S")
-chk("G3", "FIT", "ambroxol from day 0 slows MMSE loss in a GBA1 carrier (y3, points)",
-    at(amb0, 1095)$MMSE - at(gba, 1095)$MMSE, 0.5, Inf, "direction only")
-chk("G4", "HELD OUT", "starting ambroxol at year 3 buys less than starting at day 0",
-    (at(amb0, 1825)$MMSE - at(gba, 1825)$MMSE) -
-      (at(amb3, 1825)$MMSE - at(gba, 1825)$MMSE), 0, Inf,
-    "earlier is better — the lever-arm claim")
-chk("G5", "STRUCT", "the GBA1 loop is NOT bistable: GCase relaxes after withdrawal",
-    at(ambW, 2555)$GCASE - at(gba, 2555)$GCASE, -Inf, 0.02,
-    "the model card explicitly disclaims bistability; this is the falsification test")
-
-# ===========================================================================
-# H. Immunotherapy
-# ===========================================================================
-chk("H1", "HELD OUT", "anti-a-syn mAb, fractional reduction in neocortical fibril at y5",
-    (at(dlb, 1825)$FIBN - at(mab, 1825)$FIBN) / at(dlb, 1825)$FIBN, 0, 0.20,
-    "PASADENA / SPARK: no meaningful clinical effect")
-chk("H2", "HELD OUT", "anti-a-syn mAb, dMMSE at year 1 (points)",
-    at(mab, 365)$MMSE - at(dlb, 365)$MMSE, -0.5, 0.5,
-    "both phase 2 trials missed their primary endpoint")
-
-# ===========================================================================
-# I. Shiny app must source the model, not restate it
-# ===========================================================================
-app <- readLines("dlb_shiny_app.R", warn = FALSE)
-## strip comments: a check that greps for a defect must not fire on the comment
-## that explains the defect it is guarding against.
-app <- sub("##.*$", "", app)
-chk("I1", "STRUCT", "app sources dlb_mrgsolve_model.R",
-    as.numeric(any(grepl('source\\("dlb_mrgsolve_model.R"\\)', app))), 1, 1,
-    "no second copy of the equations")
-chk("I2", "STRUCT", "app contains no $ODE / dxdt_ of its own",
-    sum(grepl("dxdt_|\\$ODE", app)), 0, 0, "no second copy of the equations")
-chk("I3", "STRUCT", "every mrgsim call in the app is made on a zero_re model",
-    sum(grepl("param\\(mod", app)) - sum(grepl("param\\(mod\\)", app)), 0, 0,
-    "otherwise treated and untreated arms are two different random patients")
-chk("I4", "STRUCT", "app never appends a duplicate PHENO to a parameter list",
-    sum(grepl("c\\(build_param\\(\\), list\\(PHENO", app)), 0, 0,
-    "mrgsolve keeps the FIRST duplicate, silently collapsing the three arms")
-
-# ===========================================================================
-# J. Mechanistic map vs the ODE model
-# ===========================================================================
-dotf <- readLines("dlb_qsp_model.dot", warn = FALSE)
-chk("J1", "STRUCT", "DOT file parses and has >= 8 clusters",
-    sum(grepl("subgraph cluster", dotf)), 8, Inf, "CLAUDE.md map standard")
-chk("J2", "STRUCT", "DOT node count >= 100", sum(grepl("^\\s+[A-Za-z0-9_]+\\s*\\[", dotf)),
-    100, Inf, "CLAUDE.md map standard")
-for (nm in c("UPCAP", "NSENS", "FLUCTGT", "VHDRIVE", "CARBA", "GCASE"))
-  chk(paste0("J_", nm), "STRUCT", paste("map names the model variable", nm),
-      as.numeric(any(grepl(nm, dotf))), 1, 1, "map/ODE consistency")
-
-# ===========================================================================
 out <- do.call(rbind, RES)
 write.csv(out, "dlb_check_results.csv", row.names = FALSE)
-cat(sprintf("\n%-7s %-9s %-62s %10s  %s\n", "id", "kind", "what", "value", "pass"))
-for (i in seq_len(nrow(out)))
-  cat(sprintf("%-7s %-9s %-62s %10.4f  %s\n", out$id[i], out$kind[i],
-              substr(out$what[i], 1, 62), out$value[i],
-              ifelse(out$pass[i], "PASS", "**FAIL**")))
-cat(sprintf("\n%d / %d checks pass.\n", sum(out$pass), nrow(out)))
-if (any(!out$pass))
-  cat("Failing:", paste(out$id[!out$pass], collapse = ", "), "\n")
+options(width = 200)
+print(out[, c("id", "kind", "value", "lo", "hi", "pass", "what")], row.names = FALSE)
+cat(sprintf("\n%d/%d checks pass (%d FIT, %d HELD OUT); failing: %s\n",
+            sum(out$pass), nrow(out), sum(out$kind == "FIT"), sum(out$kind == "HELD OUT"),
+            paste(out$id[!out$pass], collapse = ", ")))

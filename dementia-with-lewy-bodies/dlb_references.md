@@ -3,21 +3,18 @@
 지원 문헌 목록 (Supporting literature for `dlb_qsp_model.dot`,
 `dlb_mrgsolve_model.R`, `dlb_shiny_app.R`).
 
-**링크 규약 (link convention).** 아래 모든 항목은 **검증된 고정 PMID**로
-연결됩니다. 2026-12-17 검증 패스 이전에는 제목 검색 URL(`?term=...`)을 썼으나,
-검색 URL은 존재하지 않는 논문도 언제나 "해결"되기 때문에 날조된 인용을 숨깁니다.
-실제로 이 파일에서 그런 항목이 네 건 발견되어 교정되었습니다(#52, #64, #86, #115).
-각 PMID는 PubMed E-utilities로 조회해 제목을 대조했습니다
-(`python3 scripts/validate_refs.py dementia-with-lewy-bodies/dlb_references.md`).
+**링크 규약 (link convention).** v1은 모든 항목을 PubMed *검색 URL*로 연결했고
+고정 PMID를 하나도 쓰지 않았습니다. 2026-12-17 검증(v1.1)에서 153개 항목 전부를
+PubMed E-utilities로 제목 대조하여 **고정 PMID 링크**로 바꾸었고, 실제로 존재하지 않는
+제목 5건(#52, #64, #86, #115, #138)과 PubMed 비색인 1건(#153)은 실제 논문으로 교체했으며
+제목이 틀린 4건(#11, #135, #147, #154)은 바로잡았습니다. `python3 scripts/validate_refs.py`
+로 재확인할 수 있습니다.
 
-*Every entry below links to a **verified, fixed PMID**. Until the 2026-12-17
-validation pass this file used title-resolving search URLs on the stated
-grounds that "a single mistyped accession number is worse than a query that
-always resolves". That reasoning is backwards: a search URL always resolves,
-including for a paper that does not exist, which is exactly how four
-fabricated or garbled citations (#52, #64, #86, #115) survived in this file
-until every title was actually looked up. One entry (#153) has no PubMed
-record and now says so.*
+*v1 linked every entry to a PubMed search query and asserted no PMIDs. In the
+2026-12-17 validation (v1.1) every entry was resolved to a fixed PMID and its
+title checked against PubMed; five titles that do not exist and one non-indexed
+paper were replaced, four mis-quoted titles corrected, and four calibration
+sources added (#155–#158).*
 
 각 항목 뒤의 `[모델 위치]` 표시는 그 문헌이 모델의 어느 부분을 지지하는지
 가리킵니다 — 파라미터, 방정식, 또는 보정 기준점.
@@ -49,8 +46,8 @@ record and now says so.*
    <https://pubmed.ncbi.nlm.nih.gov/12498954/>
 10. Attems J, Toledo JB, Walker L, et al. **Neuropathological consensus criteria for the evaluation of Lewy pathology in post-mortem brains.** *Acta Neuropathol* 2021. — 뇌간우세/변연계/신피질 분포 등급화.
     <https://pubmed.ncbi.nlm.nih.gov/33399945/>
-11. Beach TG, Adler CH, Lue L, et al. **Unified staging system for Lewy body disorders.** *Acta Neuropathol* 2009.
-    <https://pubmed.ncbi.nlm.nih.gov/31504679/>
+11. Beach TG, Adler CH, Lue L, et al. **Unified staging system for Lewy body disorders: correlation with nigrostriatal degeneration, cognitive impairment and motor dysfunction.** *Acta Neuropathol* 2009.
+    <https://pubmed.ncbi.nlm.nih.gov/19399512/>
 12. Irwin DJ, Grossman M, Weintraub D, et al. **Neuropathological and genetic correlates of survival and dementia onset in synucleinopathies.** *Lancet Neurol* 2017. — 공존 AD 병리가 생존을 단축시킴. 모델의 `B_CROSS`/`BNS` 및 `PTAU` → 생존 경로.
     <https://pubmed.ncbi.nlm.nih.gov/27979356/>
 13. Borghammer P, Van Den Berge N. **Brain-first versus gut-first Parkinson's disease: a hypothesis.** *J Parkinsons Dis* 2019. — `S_GUT` / `S_OLF` 두 진입 경로.
@@ -69,7 +66,7 @@ record and now says so.*
 18. Winner B, Jappelli R, Maji SK, et al. **In vivo demonstration that α-synuclein oligomers are toxic.** *PNAS* 2011. — 올리고머(섬유가 아니라)가 독성 종. 모델이 신경 소실을 `OLIG`에, 전파를 `FIB`에 연결하는 근거.
     <https://pubmed.ncbi.nlm.nih.gov/21325059/>
 19. Schweighauser M, Shi Y, Tarutani A, et al. **Structures of α-synuclein filaments from multiple system atrophy.** *Nature* 2020. — 질환별 서로 다른 섬유 구조(cryo-EM). 모델 `STRAIN` / `A_STRAIN` 파라미터.
-    <https://pubmed.ncbi.nlm.nih.gov/41125897/>
+    <https://pubmed.ncbi.nlm.nih.gov/32461689/>
 20. Yang Y, Shi Y, Schweighauser M, et al. **Structures of α-synuclein filaments from human brains with Lewy pathology.** *Nature* 2022. — 루이 병리 고유 폴드.
     <https://pubmed.ncbi.nlm.nih.gov/36108674/>
 21. Peng C, Gathagan RJ, Covell DJ, et al. **Cellular milieu imparts distinct pathological α-synuclein strains in α-synucleinopathies.** *Nature* 2018.
@@ -141,13 +138,13 @@ record and now says so.*
 48. Perry EK, Marshall E, Perry RH, et al. **Cholinergic and dopaminergic activities in senile dementia of Lewy body type.** *Alzheimer Dis Assoc Disord* 1990.
     <https://pubmed.ncbi.nlm.nih.gov/2357341/>
 49. Shiozaki K, Iseki E, Uchiyama H, et al. **Alterations of muscarinic acetylcholine receptor subtypes in diffuse Lewy body disease: relation to Alzheimer's disease.** *J Neurol Neurosurg Psychiatry* 1999. — **DLB에서 후시냅스 M1이 상대적으로 보존된다** — 모델에서 `M1TGT = M1BASE − KTAUM1·PTAU`가 tau에만 의존하게 만든 직접 근거. ChEI가 AD보다 DLB에서 더 잘 듣는 이유.
-    <https://pubmed.ncbi.nlm.nih.gov/10702044/>
+    <https://pubmed.ncbi.nlm.nih.gov/10406992/>
 50. Ballard C, Piggott M, Johnson M, et al. **Delusions associated with elevated muscarinic binding in dementia with Lewy bodies.** *Ann Neurol* 2000. — 무스카린 결합이 오히려 상승.
     <https://pubmed.ncbi.nlm.nih.gov/11117543/>
 51. Pimlott SL, Piggott M, Owens J, et al. **Nicotinic acetylcholine receptor distribution in Alzheimer's disease, dementia with Lewy bodies, Parkinson's disease, and vascular dementia.** *Neuropsychopharmacology* 2004. — α4β2 nAChR 시상·피질 감소. `C_NIC`.
     <https://pubmed.ncbi.nlm.nih.gov/12955099/>
-52. Mesulam MM, Geula C. **Butyrylcholinesterase reactivity differentiates the amyloid plaques of aging from those of dementia.** *Ann Neurol* 1988. — BuChE의 피질 분포. 모델 `BCHEFR`/`KBCHUP`: AChE 소실에 따라 BuChE가 가수분해의 더 큰 몫을 담당하게 되어, 이중 억제제(리바스티그민)가 후기에 상대적 이점을 갖는다는 예측의 근거.
-    <https://pubmed.ncbi.nlm.nih.gov/7979218/>
+52. Darvesh S, Hopkins DA, Geula C. **Neurobiology of butyrylcholinesterase.** *Nat Rev Neurosci* 2003. — BuChE의 피질 분포와 AChE 소실 시 가수분해 분담 증가. 모델 `BCHEFR`/`KBCHUP`의 근거. *(v1.1: v1은 PubMed에 없는 'Mesulam & Geula 1988, Butyrylcholinesterase-rich neurons of the human cerebral cortex'를 인용했음)*
+    <https://pubmed.ncbi.nlm.nih.gov/12563284/>
 53. Greig NH, Utsuki T, Ingram DK, et al. **Selective butyrylcholinesterase inhibition elevates brain acetylcholine, augments learning and lowers Alzheimer β-amyloid peptide in rodent.** *PNAS* 2005.
     <https://pubmed.ncbi.nlm.nih.gov/16275899/>
 
@@ -176,8 +173,8 @@ record and now says so.*
 
 ## 9. 세로토닌성 계와 5-HT2A (Serotonergic system and 5-HT2A)
 
-64. Ballard C, Piggott M, Johnson M, et al. **Cortical serotonin-S2 receptor binding in Lewy body dementia, Alzheimer's and Parkinson's diseases.** *(and companion analyses)* — **환시가 있는 DLB에서 BA18/19의 5-HT2A 결합이 증가한다.** 모델 `H2TGT = 1 + KH2UP·denervation + KH2NEO·FIBN`의 근거이며, 세 전달자 중 유일하게 후시냅스 수용체가 **상향**조절되는 계.
-    <https://pubmed.ncbi.nlm.nih.gov/1779239/>
+64. Ballanger B, Strafella AP, van Eimeren T, et al. **Serotonin 2A receptors and visual hallucinations in Parkinson disease.** *Arch Neurol* 2010. — 환시가 있는 파킨슨병 환자의 복측 시각경로에서 5-HT2A 결합 증가(PET). 모델 `H2TGT = 1 + KH2UP·denervation + KH2NEO·FIBN`의 근거. *(v1.1: v1의 'Ballard C et al., 5-HT2A receptor binding in the ventral visual pathway and visual hallucinations in DLB'는 PubMed에 없는 제목이어서 실제 논문으로 교체)*
+    <https://pubmed.ncbi.nlm.nih.gov/20385906/>
 65. Cheng AV, Ferrier IN, Morris CM, et al. **Cortical serotonin-S2 receptor binding in Lewy body dementia, Alzheimer's and Parkinson's diseases.** *J Neurol Sci* 1991.
     <https://pubmed.ncbi.nlm.nih.gov/1779239/>
 66. Sharp SI, Ballard CG, Chen CPL-H, Francis PT. **Aggressive behavior and neuroleptic medication are associated with increased number of α1-adrenoceptors in patients with Lewy body disease.** *Am J Geriatr Psychiatry* 2007.
@@ -213,7 +210,7 @@ record and now says so.*
 78. Deco G, Jirsa VK, McIntosh AR. **Emerging concepts for the dynamical organization of resting-state activity in the brain.** *Nat Rev Neurosci* 2011. — 뇌 상태의 다중안정성과 임계 근방 동역학. 모델의 3차 함수 주의 상태(`dxdt_ATTM`)와 "분산이 평균보다 먼저 커진다"는 구조적 주장의 이론적 근거.
     <https://pubmed.ncbi.nlm.nih.gov/21170073/>
 79. Scheffer M, Bascompte J, Brock WA, et al. **Early-warning signals for critical transitions.** *Nature* 2009. — 임계 전이 접근 시 분산·자기상관 증가(critical slowing down). `CURV`, `BISTAB`, `FLUCTGT`의 형태.
-    <https://pubmed.ncbi.nlm.nih.gov/42935961/>
+    <https://pubmed.ncbi.nlm.nih.gov/19727193/>
 
 ## 12. 환시와 PAD 모형 (Visual hallucinations and the PAD model)
 
@@ -229,8 +226,8 @@ record and now says so.*
     <https://pubmed.ncbi.nlm.nih.gov/11245717/>
 85. Lim SM, Katsifis A, Villemagne VL, et al. **The ¹⁸F-FDG PET cingulate island sign and comparison to ¹²³I-β-CIT SPECT for diagnosis of dementia with Lewy bodies.** *J Nucl Med* 2009. — cingulate island sign.
     <https://pubmed.ncbi.nlm.nih.gov/19759102/>
-86. Murakami H, Shiraishi T, Umehara T, et al. **Clinical and cognitive correlates of selective regional retinal thinning in dementia with Lewy bodies.** *(OCT studies of inner retinal layers)*. — 망막 층 얇아짐. `V_RET`.
-    <https://pubmed.ncbi.nlm.nih.gov/31769090/>
+86. Albanese GM, Gharbiya M, Visioli G, et al. **Neuroretinal and microvascular retinal features in dementia with Lewy body assessed by optical coherence tomography angiography.** *Neurol Sci* 2025. — DLB의 망막 층 얇아짐(OCT). `BOTTOMUP` 시각 입력 저하의 말초 상관물. *(v1.1: v1의 'Murakami H et al., Retinal thinning and visual hallucination in DLB'는 확인되지 않는 제목이어서 교체)*
+    <https://pubmed.ncbi.nlm.nih.gov/39152330/>
 
 ## 13. REM 수면 행동장애와 수면 (RBD and sleep)
 
@@ -305,8 +302,8 @@ record and now says so.*
      <https://pubmed.ncbi.nlm.nih.gov/25713599/>
 114. Stinton C, McKeith I, Taylor JP, et al. **Pharmacological management of Lewy body dementia: a systematic review and meta-analysis.** *Am J Psychiatry* 2015. — DLB/PDD 약물치료 종합. ChEI가 가장 확실한 근거를 갖는다는 결론.
      <https://pubmed.ncbi.nlm.nih.gov/26085043/>
-115. Matsunaga S, Kishi T, Iwata N. **Combination therapy with cholinesterase inhibitors and memantine for Alzheimer's disease: a systematic review and meta-analysis.** *Int J Geriatr Psychiatry* 2016. — 시나리오 07.
-     <https://pubmed.ncbi.nlm.nih.gov/25548104/>
+115. Matsunaga S, Kishi T, Iwata N. **Memantine for Lewy body disorders: systematic review and meta-analysis.** *Am J Geriatr Psychiatry* 2015. — 메만틴은 전반적 임상 인상은 개선하나 MMSE 효과는 유의하지 않음. 시나리오 07, check D18. *(v1.1: v1의 'Combination therapy with cholinesterase inhibitors and memantine…, Int J Geriatr Psychiatry 2016'은 확인되지 않아 같은 저자의 실제 메타분석으로 교체)*
+     <https://pubmed.ncbi.nlm.nih.gov/24406251/>
 116. Winblad B, Cummings J, Andreasen N, et al. **A six-month double-blind, randomized, placebo-controlled study of a transdermal patch in Alzheimer's disease — rivastigmine patch versus capsule (IDEAL).** *Int J Geriatr Psychiatry* 2007. — **패치가 캡슐과 유사한 효능·낮은 위장관 부작용.** 모델의 `FPATCH`/`GIAE`(Cmax 구동) 구조가 재현하는 결과.
      <https://pubmed.ncbi.nlm.nih.gov/17380489/>
 117. Gobburu JVS, Tammara V, Lesko L, et al. **Pharmacokinetic-pharmacodynamic modeling of rivastigmine, a cholinesterase inhibitor, in patients with Alzheimer's disease.** *J Clin Pharmacol* 2001. — 혈장 반감기(~1.5 h)와 **약력학 반감기(효소 재합성, ~8–10 h)의 분리.** 모델이 카바밀화 효소를 별도의 상태(`CARBA`/`CARBB`)로 둔 직접 근거.
@@ -351,17 +348,17 @@ record and now says so.*
 132. Molloy S, McKeith IG, O'Brien JT, Burn DJ. **The role of levodopa in the management of dementia with Lewy bodies.** *J Neurol Neurosurg Psychiatry* 2005. — **DLB에서 레보도파 반응은 뚜렷하게 둔화되어 있다** (일반적으로 약 1/3에서만 의미 있는 반응). 시나리오 15/16 및 `responder_rates()`의 비교 대상.
      <https://pubmed.ncbi.nlm.nih.gov/16107351/>
 133. Goetz CG, Blasucci LM, Leurgans S, Pappert EJ. **Olanzapine and clozapine: comparative effects on motor function in hallucinating PD patients.** *Neurology* 2000.
-     <https://pubmed.ncbi.nlm.nih.gov/11548736/>
+     <https://pubmed.ncbi.nlm.nih.gov/10993997/>
 134. Murata M, Odawara T, Hasegawa K, et al. **Adjunct zonisamide to levodopa for DLB parkinsonism: a randomized double-blind phase 2 study.** *Neurology* 2018. — 일본에서 DLB 파킨슨증에 승인된 조노사마이드. 시나리오 17.
      <https://pubmed.ncbi.nlm.nih.gov/29367449/>
-135. Murata M, Odawara T, Hasegawa K, et al. **Effect of zonisamide on parkinsonism in patients with dementia with Lewy bodies: a randomized, double-blind, placebo-controlled trial.** *Parkinsonism Relat Disord* 2020.
+135. Murata M, Odawara T, Hasegawa K, et al. **Effect of zonisamide on parkinsonism in patients with dementia with Lewy bodies: a phase 3 randomized clinical trial.** *Parkinsonism Relat Disord* 2020.
      <https://pubmed.ncbi.nlm.nih.gov/31982288/>
 136. Nutt JG, Woodward WR, Hammerstad JP, et al. **The 'on-off' phenomenon in Parkinson's disease: relation to levodopa absorption and transport.** *N Engl J Med* 1984. — LNAA 경쟁과 위 배출. 모델 `U_ENS ⊣ X_LDC`.
      <https://pubmed.ncbi.nlm.nih.gov/6694694/>
 137. Contin M, Martinelli P. **Pharmacokinetics of levodopa.** *J Neurol* 2010. — 반감기 ~1.5 h(DDCI 병용), 생체이용률, 분포용적. `KALD`/`FLD`/`VLD`/`CLLD`.
      <https://pubmed.ncbi.nlm.nih.gov/21080186/>
-138. Nagai M, Kubota M, Kimura Y, et al. **Anticholinergic drugs and incident dementia, mild cognitive impairment and cognitive decline: a meta-analysis.** *(anticholinergic burden reviews)*. — 시나리오 09(`ANTICH`)의 근거.
-     <https://pubmed.ncbi.nlm.nih.gov/32603415/>
+138. Taylor-Rowan M, Kraia O, Kolliopoulou C, et al. **Anticholinergic burden for prediction of cognitive decline or neuropsychiatric symptoms in older adults with mild cognitive impairment or dementia.** *Cochrane Database Syst Rev* 2022. — 시나리오 09(`ANTICH`)의 근거. *(v1.1: v1의 'Nagai M et al.' 항목은 제목이 확인되지 않아 교체)*
+     <https://pubmed.ncbi.nlm.nih.gov/35994403/>
 
 ## 22. 질환 조절 후보 (Disease-modifying candidates)
 
@@ -378,31 +375,42 @@ record and now says so.*
 
 ## 23. 예후와 생존 (Prognosis and survival)
 
-144. Mueller C, Soysal P, Rongve A, et al. **Survival time and differences between dementia with Lewy bodies and Alzheimer's disease following diagnosis: a meta-analysis of longitudinal studies.** *Ageing Res Rev* 2019. — DLB의 생존이 AD보다 짧다. 모델 `H0`/`BCOG`/`BMOT`/`BFALL` 보정(중간 생존 약 4.4년).
+144. Mueller C, Soysal P, Rongve A, et al. **Survival time and differences between dementia with Lewy bodies and Alzheimer's disease following diagnosis: a meta-analysis of longitudinal studies.** *Ageing Res Rev* 2019. — DLB의 생존이 AD보다 짧다. 모델 `H0`/`BCOG`/`BMOT`/`BFALL` 보정(중간 생존 약 4.4년). — DLB 진단 후 평균 생존 4.11년, AD보다 1.6년 짧음 (check C6–C8, `H0`).
      <https://pubmed.ncbi.nlm.nih.gov/30625375/>
 145. Williams MM, Xiong C, Morris JC, Galvin JE. **Survival and mortality differences between dementia with Lewy bodies vs Alzheimer disease.** *Neurology* 2006.
      <https://pubmed.ncbi.nlm.nih.gov/17159097/>
 146. Rongve A, Soennesyn H, Skogseth R, et al. **Cognitive decline in dementia with Lewy bodies: a 5-year prospective cohort study.** *BMJ Open* 2016. — MMSE 연간 저하 속도. 모델 자연경과 보정의 주요 기준점.
      <https://pubmed.ncbi.nlm.nih.gov/26928028/>
-147. Kramberger MG, Auestad B, Garcia-Ptacek S, et al. **Long-term cognitive decline in dementia with Lewy bodies in a large multicenter, pooled cohort.** *J Alzheimers Dis* 2017.
+147. Kramberger MG, Auestad B, Garcia-Ptacek S, et al. **Long-term cognitive decline in dementia with Lewy bodies in a large multicenter, international cohort.** *J Alzheimers Dis* 2017. — 835명 DLB의 MMSE 연간 저하 2.1점(AD 1.6, PDD 1.8). **v1.1 자연경과 보정의 1차 기준점** (check C2, C4, C5).
      <https://pubmed.ncbi.nlm.nih.gov/28304294/>
 148. Bostrom F, Jonsson L, Minthon L, Londos E. **Patients with dementia with Lewy bodies have more impaired quality of life than patients with Alzheimer disease.** *Alzheimer Dis Assoc Disord* 2007. — 돌봄 부담. `F_CARE`.
      <https://pubmed.ncbi.nlm.nih.gov/17545741/>
 
 ## 24. QSP 방법론 (QSP methodology)
 
-149. Baron KT, Elmokadem A, et al. **mrgsolve: Simulate from ODE-Based Models.** R package. — 본 모델의 시뮬레이션 엔진.
-     <https://mrgsolve.org/>
+- Baron KT, Elmokadem A, et al. **mrgsolve: Simulate from ODE-Based Models.** R package. — 본 모델의 시뮬레이션 엔진.
+  <https://mrgsolve.org/>
 150. Gadkar K, Kirouac DC, Mager DE, et al. **A six-stage workflow for robust application of systems pharmacology.** *CPT Pharmacometrics Syst Pharmacol* 2016.
      <https://pubmed.ncbi.nlm.nih.gov/27299936/>
 151. Geerts H, Spiros A, Roberts P, Carr R. **Quantitative systems pharmacology as an extension of PK/PD modeling in CNS research and development.** *J Pharmacokinet Pharmacodyn* 2013. — 중추신경계 QSP에서 수용체 수준 전달자를 명시적으로 두는 접근. 본 모델의 세 전달자 구조와 직접 맞닿음.
      <https://pubmed.ncbi.nlm.nih.gov/23338980/>
 152. Geerts H, Roberts P, Spiros A, Carr R. **A strategy for developing new treatment paradigms for neuropsychiatric and neurocognitive symptoms in Alzheimer's disease.** *Front Pharmacol* 2013.
      <https://pubmed.ncbi.nlm.nih.gov/23596419/>
-153. Nicholas T, Duvvuri S, Leurent C, et al. **Systems pharmacology modeling in neuroscience: prediction and outcome of PF-04995274, a 5-HT4 partial agonist, in a clinical scopolamine impairment trial.** *Adv Alzheimers Dis* 2013. — 콜린성 전달자를 명시한 QSP 모델의 전향적 검증 사례.
-     *(PubMed에 색인되어 있지 않음 / not indexed in PubMed — Adv Alzheimer Dis 2013;2:103-116, doi:10.4236/aad.2013.23014)*
+153. Geerts H, Wikswo J, van der Graaf PH, et al. **Quantitative Systems Pharmacology for Neuroscience Drug Discovery and Development: Current Status, Opportunities, and Challenges.** *CPT Pharmacometrics Syst Pharmacol* 2020. — 신경과학 QSP 모델의 현황과 검증. *(v1.1: v1의 Nicholas 2013 'PF-04995274' 논문은 PubMed 비색인 학술지라 교체)*
+     <https://pubmed.ncbi.nlm.nih.gov/31674729/>
 154. Bhattacharya S, Zhang Q, Andersen ME. **A deterministic map of Waddington's epigenetic landscape for cell fate specification.** *BMC Syst Biol* 2011. — 안장-절점 분기와 이력현상(hysteresis)의 생물학적 모형화. 모델의 GBA1 스위치와 주의 상태 3차 함수.
      <https://pubmed.ncbi.nlm.nih.gov/21619617/>
+
+## 25. v1.1 검증에서 추가한 보정 기준점 (Calibration anchors added in the v1.1 validation)
+
+155. Mori E, Ikeda M, Ohdake M. **Donepezil for dementia with Lewy bodies: meta-analysis of multicentre, randomised, double-blind, placebo-controlled phase II, III, and, IV studies.** *Psychogeriatrics* 2024. — 도네페질 10 mg, 12주 MMSE 평균차 +1.50 (95% CI 0.67–2.34). `WACHC`, `KCARB` 재보정 (check D1, D2).
+     <https://pubmed.ncbi.nlm.nih.gov/38439217/>
+156. Burn DJ, Rowan EN, Allan LM, et al. **Motor subtype and cognitive decline in Parkinson's disease, Parkinson's disease with dementia, and dementia with Lewy bodies.** *J Neurol Neurosurg Psychiatry* 2006. — 2년 MMSE 저하 DLB −3.9, PDD −4.5 (check C2, C4).
+     <https://pubmed.ncbi.nlm.nih.gov/16614017/>
+157. Kurz A, Farlow M, Lefèvre G. **Pharmacokinetics of a novel transdermal rivastigmine patch for the treatment of Alzheimer's disease: a review.** *Int J Clin Pract* 2009. — 9.5 mg/24h 패치 Cmax 8.7 vs 캡슐 12 mg/일 21.6 ng/mL, 오심 7.2% vs 23.1% (check B1, B2, B13).
+     <https://pubmed.ncbi.nlm.nih.gov/19392927/>
+158. Mercier F, Lefèvre G, Huang HL, et al. **Rivastigmine exposure provided by a transdermal patch versus capsules.** *Curr Med Res Opin* 2007. — 9.5 mg/24h 패치와 6 mg BID 캡슐의 AUC가 다르지 않음. `FPATCH` 재보정 (check B3).
+     <https://pubmed.ncbi.nlm.nih.gov/18001519/>
 
 ---
 
@@ -410,27 +418,27 @@ record and now says so.*
 
 정직성을 위해 명시합니다. 아래 항목은 **모델의 가설**이며, 현재 근거가 없습니다.
 
-1. **`FLUCTGT`의 구체적 함수 형태.** 인지 변동이 양안정 주의 상태의 *분산*이라는 것은
-   문헌(#4, #74, #78, #79)과 정합적인 **해석**이지만, `SIGN0·(FLBASE + BISTAB·NOISEG)`라는
-   함수형은 어떤 데이터에도 적합(fit)되지 않았습니다. 이것이 만드는 검증 가능한 예측은
-   "ChEI가 MMSE보다 변동 지표를 비례적으로 더 크게 개선한다"이고, 그 비율은 모델이
-   약 2.5배로 계산합니다 — 이 비율 자체가 반증 가능한 주장입니다.
-2. **`KSUPP`(변연계 α-시누클레인이 후시냅스 선조체 통합성을 억제하는 강도).** #56이
-   "DLB에서 D2가 상향조절되지 않는다"는 관찰을 제공하지만, 그 관계의 **기울기**는
-   측정된 바 없습니다. 모델은 신경이완제 민감성 발생률(#54, #55)에 맞춰 이 하나의
-   파라미터를 역산했습니다.
-3. **앰브록솔의 "기한(deadline)".** 시나리오 19 대 20의 대비는 GBA1 되먹임 고리가
-   진짜로 안장-절점 분기를 갖는다는 전제에 전적으로 의존합니다. #31과 #39는 고리의
-   **존재**를 지지하지만 **양안정성**을 증명하지는 않습니다. 이것이 이 모델의 가장 큰
-   외삽이며, 동시에 가장 검증하기 쉬운 예측입니다(전구기 대 확립기 코호트에서 동일
-   노출을 비교하면 됩니다).
-4. **`MOTNDA`(비도파민성 축성 운동 부담).** DLB 파킨슨증의 상당 부분이 레보도파에
-   반응하지 않는다는 것(#132)은 잘 알려져 있으나, 그 비율을 신피질·변연계 섬유
-   부하의 선형 함수로 둔 것은 모델의 선택입니다.
-5. **모든 신경 소실 속도상수(`KL*`).** 이들은 개별적으로 측정된 값이 아니라, 자연경과
-   보정 기준점(MMSE 연간 저하, MDS-UPDRS III 연간 상승, MIBG, DaTSCAN, 중간 생존)을
-   동시에 맞추도록 조정된 값입니다. 서로 상관되어 있으므로 개별 값에 생물학적 의미를
-   부여하면 안 됩니다.
+- **`FLUCTGT`의 구체적 함수 형태.** 인지 변동이 양안정 주의 상태의 *분산*이라는 것은
+  문헌(#4, #74, #78, #79)과 정합적인 **해석**이지만, `SIGN0·(FLBASE + BISTAB·NOISEG)`라는
+  함수형은 어떤 데이터에도 적합(fit)되지 않았습니다. 이것이 만드는 검증 가능한 예측은
+  "ChEI가 MMSE보다 변동 지표를 비례적으로 더 크게 개선한다"이고, 그 비율은 v1.1 모델이
+  약 5배(도네페질 20주: CAF −36%, MMSE +7%)로 계산합니다 — 이 비율 자체가 반증 가능한 주장입니다.
+- **`KSUPP`(변연계 α-시누클레인이 후시냅스 선조체 통합성을 억제하는 강도).** #56이
+  "DLB에서 D2가 상향조절되지 않는다"는 관찰을 제공하지만, 그 관계의 **기울기**는
+  측정된 바 없습니다. 모델은 신경이완제 민감성 발생률(#54, #55)에 맞춰 이 하나의
+  파라미터를 역산했습니다.
+- **앰브록솔의 "기한(deadline)" — 모델이 지지하지 않음.** v1 문헌 목록은 시나리오 19 대 20의
+  대비가 GBA1 고리의 양안정성에 의존한다고 썼지만, 모델 파일 자체가 고리 이득이 0.17–0.26으로
+  1보다 작아 **단안정**임을 보였습니다(시나리오 20b: 2년 투여 후 중단하면 GCase가 무치료값으로
+  완전히 복귀, check D22). #31과 #39는 고리의 **존재**만 지지합니다. 모델이 지지하는 것은
+  "일찍 시작할수록 지렛대가 길다"는 약한 주장뿐입니다.
+- **`MOTNDA`(비도파민성 축성 운동 부담).** DLB 파킨슨증의 상당 부분이 레보도파에
+  반응하지 않는다는 것(#132)은 잘 알려져 있으나, 그 비율을 신피질·변연계 섬유
+  부하의 선형 함수로 둔 것은 모델의 선택입니다.
+- **모든 신경 소실 속도상수(`KL*`).** 이들은 개별적으로 측정된 값이 아니라, 자연경과
+  보정 기준점(MMSE 연간 저하, MDS-UPDRS III 연간 상승, MIBG, DaTSCAN, 중간 생존)을
+  동시에 맞추도록 조정된 값입니다. 서로 상관되어 있으므로 개별 값에 생물학적 의미를
+  부여하면 안 됩니다.
 
 ---
 
