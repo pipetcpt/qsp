@@ -1,601 +1,644 @@
-## =============================================================================
-##  Dermatomyositis QSP — Interactive Shiny Dashboard
-##  피부근염 정량적 시스템 약리학 인터랙티브 대시보드
-##  6 Tabs: Patient Profile · Drug PK · IFN/Immune · Muscle+Skin ·
-##           Scenario Comparison · ILD & Biomarkers
-##  ---------------------------------------------------------------------------
-##  VERSION 2.0 — 2026-12-17 (validation rebuild)
-##
-##  v1 carried its own hand-written deSolve copy of the ODE system.  That copy
-##  had drifted from the mrgsolve model (it dropped CD8_ACT entirely and gave
-##  baricitinib a different elimination path), and it inherited every one of
-##  the v1 defects - including the runaway IFN/autoantibody feedback loop, so
-##  every curve the dashboard drew ran off to infinity.  Three further bugs
-##  were dashboard-only:
-##    * the patient sliders (CK / MMT-8 / CDASI / FVC) only set initial
-##      conditions, and the ODE pulled every state straight back to its own
-##      hardcoded baseline - so the sliders were cosmetic;
-##    * the baricitinib dose-response tab was not a simulation at all but a
-##      closed-form approximation using c_ss = dose*F/(CL/V) = 11.4 mg/L at
-##      4 mg, about 240x the real Cmax of 0.047 mg/L;
-##    * the TIS thresholds were wrong and self-contradictory (the plot said
-##      ">=40 minimal / >=60 major", the biomarker table said ">=40 minimal /
-##      >=60 moderate / >=80 major"; IMACS is >=20 / >=40 / >=60).
-##
-##  v2 removes the duplicate ODE system entirely and drives the dashboard from
-##  dm_mrgsolve_model.R, so there is exactly one set of equations in the repo.
-## =============================================================================
+# =============================================================================
+#  DERMATOMYOSITIS QSP — INTERACTIVE DASHBOARD
+#  피부근염 QSP 인터랙티브 대시보드
+#  dm_shiny_app.R
+# =============================================================================
+#
+#  This app does NOT contain a model. It sources dm_mrgsolve_model.R and drives
+#  that one. The previous version carried its own deSolve re-implementation of
+#  the ODEs, and the two had silently drifted apart - different initial
+#  conditions, a different baricitinib equation, one compartment missing - so
+#  the dashboard and the model file disagreed about the same patient. There is
+#  now exactly one set of equations in this directory.
+#
+#  Run with:  shiny::runApp("dm_shiny_app.R")
+#  (or set DM_DIR if the working directory is elsewhere)
+# =============================================================================
 
-library(shiny)
-library(shinydashboard)
-library(plotly)
-library(DT)
-library(dplyr)
-library(mrgsolve)
+suppressPackageStartupMessages({
+  library(shiny)
+  library(shinydashboard)
+  library(plotly)
+  library(DT)
+})
 
-## ---------------------------------------------------------------------------
-## MODEL — compiled once from the single source of truth
-## ---------------------------------------------------------------------------
-if (!file.exists("dm_mrgsolve_model.R"))
-  stop("dm_mrgsolve_model.R not found - run this app from the dermatomyositis/ directory.")
-.src <- readLines("dm_mrgsolve_model.R")
-.i1  <- grep("^dm_code <- '", .src)
-.i2  <- grep("^'$", .src); .i2 <- .i2[.i2 > .i1][1]
-DM_CODE <- paste(.src[(.i1 + 1):(.i2 - 1)], collapse = "\n")
-DM_MOD  <- mcode("dm_shiny", DM_CODE)
+# source() evaluates in the global environment, so the guard flag has to be set
+# there too or the model file would run its whole demo on startup.
+assign("DM_SOURCE_ONLY", TRUE, envir = globalenv())
+.dm_dir <- if (nzchar(Sys.getenv("DM_DIR"))) Sys.getenv("DM_DIR") else "."
+source(file.path(.dm_dir, "dm_mrgsolve_model.R"))
 
-## Volumes pulled from the model itself so the PK plots can never drift out of
-## step with the parameters (v1 hardcoded "/60", "/3.5", "/25", "/2.9", "/75").
-PARS <- as.list(param(DM_MOD))
+PAL <- c("#455A64", "#1565C0", "#00838F", "#2E7D32",
+         "#AD1457", "#E65100", "#6A1B9A", "#827717")
 
-## ---------------------------------------------------------------------------
-## DOSING
-## ---------------------------------------------------------------------------
-pred_taper_ev <- function(wt = 70, mgkg = 1.0, dur_wk = 52) {
-  if (mgkg <= 0) return(NULL)
-  full <- mgkg * wt
-  steps <- list(c(0, 28, full), c(28, 56, full * 0.75), c(56, 84, full * 0.55),
-                c(84, 140, full * 0.35), c(140, 196, full * 0.20),
-                c(196, 273, full * 0.12), c(273, 730, max(5, full * 0.07)))
-  maxd <- dur_wk * 7
-  evs <- list()
-  for (s in steps) {
-    if (s[1] >= maxd) break
-    nd <- min(s[2], maxd) - s[1]
-    if (nd <= 0) next
-    evs[[length(evs) + 1]] <- ev(cmt = "PRED_GUT", amt = s[3], ii = 24,
-                                 addl = nd - 1, time = s[1] * 24)
+SCEN_NAMES <- names(dm_scenarios(365))
+
+# -----------------------------------------------------------------------------
+#  helpers
+# -----------------------------------------------------------------------------
+line_plot <- function(df, ycols, labels, ytitle, colors = PAL, xmax = NULL) {
+  p <- plot_ly()
+  for (i in seq_along(ycols)) {
+    p <- add_trace(p, x = df$week, y = df[[ycols[i]]], type = "scatter",
+                   mode = "lines", name = labels[i],
+                   line = list(color = colors[(i - 1) %% length(colors) + 1], width = 2.2))
   }
-  if (!length(evs)) return(NULL)
-  Reduce(c, evs)
+  layout(p,
+         xaxis = list(title = "Week", range = if (is.null(xmax)) NULL else c(0, xmax)),
+         yaxis = list(title = ytitle),
+         hovermode = "x unified",
+         legend = list(orientation = "h", y = -0.2),
+         margin = list(t = 30))
 }
 
-build_events <- function(p) {
-  e <- list()
-  e$pred <- pred_taper_ev(p$wt, p$pred_dose, p$duration_wk)
-  if (p$ivig_dose > 0)
-    e$ivig <- ev(cmt = "IVIG_C", amt = p$ivig_dose * p$wt, ii = 28 * 24,
-                 addl = max(0, min(5, floor(p$duration_wk / 4) - 1)), time = 0)
-  if (p$mtx_dose > 0)
-    e$mtx <- ev(cmt = "MTX_GUT", amt = p$mtx_dose, ii = 168,
-                addl = max(0, p$duration_wk - 1), time = 0)
-  if (p$rtx_dose > 0) {
-    e$rtx <- ev(cmt = "RTX_C", amt = p$rtx_dose, ii = 14 * 24, addl = 1, time = 0)
-    if (p$duration_wk >= 30)
-      e$rtx2 <- ev(cmt = "RTX_C", amt = p$rtx_dose, ii = 14 * 24, addl = 1, time = 180 * 24)
+scen_plot <- function(dfs, col, ytitle, hline = NULL) {
+  p <- plot_ly()
+  for (i in seq_along(dfs)) {
+    d <- dfs[[i]]
+    p <- add_trace(p, x = d$week, y = d[[col]], type = "scatter", mode = "lines",
+                   name = names(dfs)[i],
+                   line = list(color = PAL[(i - 1) %% length(PAL) + 1], width = 2.2))
   }
-  if (p$jaki_dose > 0)
-    e$jaki <- ev(cmt = "JAKI_GUT", amt = p$jaki_dose, ii = 24,
-                 addl = p$duration_wk * 7 - 1, time = 0)
-  e <- Filter(Negate(is.null), e)
-  if (!length(e)) return(ev(cmt = "PRED_GUT", amt = 0, time = 0))
-  Reduce(c, e)
+  p <- layout(p, xaxis = list(title = "Week"), yaxis = list(title = ytitle),
+              hovermode = "x unified",
+              legend = list(orientation = "h", y = -0.25), margin = list(t = 30))
+  if (!is.null(hline)) {
+    p <- add_segments(p, x = 0, xend = max(dfs[[1]]$week), y = hline, yend = hline,
+                      line = list(dash = "dash", color = "grey", width = 1),
+                      showlegend = FALSE)
+  }
+  p
 }
 
-## ---------------------------------------------------------------------------
-## SIMULATION — patient sliders now map onto MODEL PARAMETERS, so changing a
-## baseline really does move the whole trajectory (in v1 they moved only the
-## first time point).
-## ---------------------------------------------------------------------------
-run_sim <- function(p) {
-  ck_base <- as.numeric(PARS$CK_BASE)
-  pset <- list(
-    MDA5_FLAG  = p$mda5_flag,
-    MMT8_LOSS  = max(1, as.numeric(PARS$MMT8_MAX) - p$MMT8_INIT),
-    CK_SLOPE   = max(50, p$CK_INIT - ck_base),
-    CDASI_BASE = max(1, p$CDASI_INIT),
-    FVC_BASE   = p$FVC_INIT
-  )
-  DM_MOD %>%
-    param(pset) %>%
-    ev(build_events(p)) %>%
-    mrgsim(end = p$duration_wk * 7 * 24, delta = 12) %>%
-    as_tibble() %>%
-    mutate(time_weeks = time / (24 * 7)) %>%
-    as.data.frame()
-}
-
-## ---------------------------------------------------------------------------
-## UI
-## ---------------------------------------------------------------------------
+# =============================================================================
+#  UI
+# =============================================================================
 ui <- dashboardPage(
   skin = "purple",
-  dashboardHeader(title = "Dermatomyositis QSP", titleWidth = 280),
+  dashboardHeader(title = "Dermatomyositis QSP", titleWidth = 300),
 
   dashboardSidebar(
-    width = 280,
+    width = 300,
     sidebarMenu(
-      menuItem("① Patient Profile",     tabName = "tab_patient",  icon = icon("user-md")),
-      menuItem("② Drug PK",             tabName = "tab_pk",       icon = icon("flask")),
-      menuItem("③ IFN & Immune",        tabName = "tab_immune",   icon = icon("dna")),
-      menuItem("④ Muscle & Skin",       tabName = "tab_muscle",   icon = icon("hand-paper")),
-      menuItem("⑤ Scenario Comparison", tabName = "tab_scenario", icon = icon("chart-bar")),
-      menuItem("⑥ ILD & Biomarkers",    tabName = "tab_ild",      icon = icon("lungs"))
+      id = "tabs",
+      menuItem("Patient profile",      tabName = "profile",  icon = icon("user")),
+      menuItem("Drug PK",              tabName = "pk",       icon = icon("pills")),
+      menuItem("Immune pharmacodynamics", tabName = "pd",    icon = icon("dna")),
+      menuItem("Clinical endpoints",   tabName = "clin",     icon = icon("heart-pulse")),
+      menuItem("Scenario comparison",  tabName = "scen",     icon = icon("chart-line")),
+      menuItem("Muscle & vessel",      tabName = "bio",      icon = icon("microscope")),
+      menuItem("Virtual trial (TIS)",  tabName = "trial",    icon = icon("flask")),
+      menuItem("Model notes",          tabName = "about",    icon = icon("circle-info"))
     ),
     hr(),
-    h5("── Patient Parameters ──", style = "color:#ccc; padding-left:10px;"),
-    sliderInput("wt", "Weight (kg)", 40, 120, 65, step = 5),
-    sliderInput("age", "Age (years)", 20, 80, 48, step = 1),
-    selectInput("msa_type", "MSA Type",
-                choices = c("Anti-Mi-2 (Classic DM)" = "mi2",
-                            "Anti-MDA5 (ILD/Skin)"   = "mda5",
-                            "Anti-TIF1γ (Paraneoplastic)" = "tif1",
-                            "Anti-Jo-1 (Antisynthetase)"  = "jo1",
-                            "Anti-NXP2 (Calcinosis)" = "nxp2",
-                            "Seronegative"           = "neg")),
-    sliderInput("MMT8_base", "Baseline MMT-8 (0–80)", 10, 70, 40, step = 2),
-    sliderInput("CDASI_base", "Baseline CDASI (0–100)", 2, 80, 30, step = 2),
-    sliderInput("FVC_base", "Baseline FVC (% pred)", 40, 100, 70, step = 2),
-    numericInput("CK_base", "Baseline CK (U/L)", value = 2500, min = 200, max = 20000),
-    sliderInput("duration_wk", "Simulation Duration (weeks)", 12, 104, 52, step = 4),
+    h5("  Patient", style = "margin-left:15px;color:#fff"),
+    sliderInput("wt",   "Body weight (kg)",            40, 120, 70, 1),
+    sliderInput("sev",  "Autoimmune drive (1 = typical)", 0.5, 1.8, 1.0, 0.05),
+    sliderInput("cap0", "Capillary density at presentation", 0.40, 0.95, 0.70, 0.01),
+    sliderInput("mus0", "Myofibre mass at presentation",     0.60, 0.98, 0.92, 0.01),
+    checkboxInput("mda5",  "Anti-MDA5 positive", FALSE),
+    checkboxInput("tif1g", "Anti-TIF1-gamma positive", FALSE),
     hr(),
-    h5("── Drug Regimen ──", style = "color:#ccc; padding-left:10px;"),
-    sliderInput("pred_dose", "Prednisone (mg/kg/d, tapered)", 0, 1.5, 1.0, step = 0.1),
-    sliderInput("ivig_dose", "IVIG (g/kg q4w)", 0, 2, 0, step = 0.5),
-    sliderInput("mtx_dose", "MTX (mg/wk)", 0, 25, 0, step = 2.5),
-    numericInput("rtx_dose", "Rituximab (mg × 2)", value = 0, min = 0, max = 1000),
-    sliderInput("jaki_dose", "Baricitinib (mg QD)", 0, 8, 0, step = 1),
-    actionButton("run_btn", "▶ Run Simulation",
-                 style = "background:#8E24AA; color:white; width:100%; font-weight:bold; margin-top:10px;")
+    h5("  Therapy", style = "margin-left:15px;color:#fff"),
+    sliderInput("pred", "Prednisone (mg/kg/day)", 0, 1.5, 1.0, 0.1),
+    checkboxInput("taper", "Taper over 10 months", TRUE),
+    sliderInput("mtx",  "Methotrexate (mg/week)", 0, 25, 0, 2.5),
+    sliderInput("ivig", "IVIG (g/kg every 4 weeks)", 0, 2, 0, 0.5),
+    checkboxInput("rtx",  "Rituximab 1 g x2 (repeat at 6 months)", FALSE),
+    sliderInput("bari", "Baricitinib (mg/day)", 0, 8, 0, 1),
+    hr(),
+    sliderInput("weeks", "Simulate (weeks)", 12, 104, 52, 4)
   ),
 
   dashboardBody(
     tags$head(tags$style(HTML("
-      .content-wrapper { background:#F5F5F5; }
-      .box { border-top-color:#8E24AA; }
-      .small-box.bg-purple { background:#7B1FA2 !important; }
-      .value-box-description { font-size: 11px; }
+      .content-wrapper { background-color: #f6f6f9; }
+      .small-note { color:#666; font-size:12px; }
     "))),
-
     tabItems(
-      tabItem(tabName = "tab_patient",
-        fluidRow(valueBoxOutput("vb_mmt8", 3), valueBoxOutput("vb_ck", 3),
-                 valueBoxOutput("vb_cdasi", 3), valueBoxOutput("vb_fvc", 3)),
+
+      # ---------------------------------------------------------------- profile
+      tabItem("profile",
         fluidRow(
-          box(title = "Patient Summary & Risk Classification", width = 6, status = "warning",
-              tableOutput("patient_summary_tbl")),
-          box(title = "DM Activity Classification", width = 6, status = "danger",
-              tableOutput("dm_activity_tbl"))),
-        fluidRow(box(title = "MSA Profile & Clinical Associations", width = 12,
-                     status = "primary", tableOutput("msa_tbl")))
+          valueBoxOutput("vb_mmt",   width = 3),
+          valueBoxOutput("vb_ck",    width = 3),
+          valueBoxOutput("vb_cdasi", width = 3),
+          valueBoxOutput("vb_tis",   width = 3)
+        ),
+        fluidRow(
+          box(title = "Patient at presentation", width = 6, status = "primary",
+              solidHeader = TRUE, tableOutput("tbl_base"),
+              p(class = "small-note",
+                "Baseline values are the model state at diagnosis. The typical
+                 patient is set to the ProDERM trial baseline means.")),
+          box(title = "Serology and phenotype", width = 6, status = "primary",
+              solidHeader = TRUE, tableOutput("tbl_sero"))
+        ),
+        fluidRow(
+          box(title = "Core set measures over time", width = 12, status = "info",
+              solidHeader = TRUE, plotlyOutput("p_csm", height = 330))
+        )
       ),
 
-      tabItem(tabName = "tab_pk",
+      # --------------------------------------------------------------------- pk
+      tabItem("pk",
         fluidRow(
-          box(title = "Prednisolone — plasma vs biophase", width = 6, status = "success",
-              plotlyOutput("pk_pred_plot", height = 280)),
-          box(title = "IVIG — serum IgG increment", width = 6, status = "success",
-              plotlyOutput("pk_ivig_plot", height = 280))),
+          box(title = "Prednisolone (mg/L)", width = 6, status = "primary",
+              solidHeader = TRUE, plotlyOutput("p_pk_pred", height = 290)),
+          box(title = "Exogenous IgG above endogenous (g/L)", width = 6,
+              status = "primary", solidHeader = TRUE,
+              plotlyOutput("p_pk_ivig", height = 290))
+        ),
         fluidRow(
-          box(title = "Methotrexate — central & polyglutamate", width = 6, status = "info",
-              plotlyOutput("pk_mtx_plot", height = 280)),
-          box(title = "Rituximab & baricitinib", width = 6, status = "warning",
-              plotlyOutput("pk_bio_plot", height = 280))),
-        fluidRow(box(title = "PK parameters (read directly from the compiled model)",
-                     width = 12, status = "primary", DTOutput("pk_param_tbl")))
+          box(title = "Methotrexate and polyglutamates", width = 6,
+              status = "primary", solidHeader = TRUE,
+              plotlyOutput("p_pk_mtx", height = 290)),
+          box(title = "Rituximab and baricitinib (mg/L)", width = 6,
+              status = "primary", solidHeader = TRUE,
+              plotlyOutput("p_pk_bio", height = 290))
+        ),
+        fluidRow(
+          box(title = "Pharmacokinetic parameters in use", width = 12,
+              status = "info", solidHeader = TRUE, DTOutput("tbl_pk"))
+        )
       ),
 
-      tabItem(tabName = "tab_immune",
+      # --------------------------------------------------------------------- pd
+      tabItem("pd",
         fluidRow(
-          box(title = "Type I IFN signature score", width = 6, status = "danger",
-              plotlyOutput("ifn_plot", height = 300)),
-          box(title = "Autoantibody & B-cell dynamics", width = 6, status = "warning",
-              plotlyOutput("bcell_ab_plot", height = 300))),
+          box(title = "Interferon: ligand vs transduced signal", width = 6,
+              status = "primary", solidHeader = TRUE,
+              plotlyOutput("p_ifn", height = 290),
+              p(class = "small-note",
+                "A JAK inhibitor separates these two curves: it blocks
+                 transduction, so the ISG score falls while interferon output
+                 does not. A glucocorticoid lowers both.")),
+          box(title = "B cells, plasma cells, autoantibody", width = 6,
+              status = "primary", solidHeader = TRUE,
+              plotlyOutput("p_bcell", height = 290),
+              p(class = "small-note",
+                "Rituximab empties the CD20+ pool within days; autoantibody
+                 falls on the plasma-cell half-life, and only part of the way,
+                 because the long-lived pool is CD20-negative."))
+        ),
         fluidRow(
-          box(title = "Complement activation & capillary density", width = 6, status = "primary",
-              plotlyOutput("comp_cap_plot", height = 300)),
-          box(title = "Treg / Th17 / CD8 balance", width = 6, status = "success",
-              plotlyOutput("treg_th17_plot", height = 300)))
+          box(title = "Complement and the capillary bed", width = 6,
+              status = "primary", solidHeader = TRUE,
+              plotlyOutput("p_comp", height = 290)),
+          box(title = "T-cell compartments", width = 6, status = "primary",
+              solidHeader = TRUE, plotlyOutput("p_tcell", height = 290))
+        )
       ),
 
-      tabItem(tabName = "tab_muscle",
+      # ------------------------------------------------------------------- clin
+      tabItem("clin",
         fluidRow(
-          box(title = "Creatine kinase", width = 6, status = "danger",
-              plotlyOutput("ck_plot", height = 300)),
-          box(title = "MMT-8 score", width = 6, status = "success",
-              plotlyOutput("mmt8_plot", height = 300))),
+          box(title = "MMT-8 (0-150)", width = 6, status = "primary",
+              solidHeader = TRUE, plotlyOutput("p_mmt", height = 290)),
+          box(title = "Creatine kinase (U/L)", width = 6, status = "primary",
+              solidHeader = TRUE, plotlyOutput("p_ck", height = 290))
+        ),
         fluidRow(
-          box(title = "CDASI (skin activity)", width = 6, status = "warning",
-              plotlyOutput("cdasi_plot", height = 300)),
-          box(title = "Total Improvement Score (TIS proxy)", width = 6, status = "primary",
-              plotlyOutput("tis_plot", height = 300)))
+          box(title = "CDASI activity (0-100)", width = 6, status = "primary",
+              solidHeader = TRUE, plotlyOutput("p_cdasi", height = 290)),
+          box(title = "FVC (% predicted)", width = 6, status = "primary",
+              solidHeader = TRUE, plotlyOutput("p_fvc", height = 290))
+        ),
+        fluidRow(
+          box(title = "Total Improvement Score, 2016 ACR/EULAR", width = 12,
+              status = "info", solidHeader = TRUE,
+              plotlyOutput("p_tis", height = 300),
+              p(class = "small-note",
+                "Dashed lines: minimal (20), moderate (40) and major (60)
+                 improvement for adult DM/PM."))
+        )
       ),
 
-      tabItem(tabName = "tab_scenario",
-        fluidRow(box(title = "Scenario comparison", width = 12, status = "primary",
-          p("Six standard DM regimens simulated to 24 weeks with the patient baselines from the sidebar."),
-          p(HTML("All arms carry a tapered prednisone backbone, matching the scenarios in <code>dm_mrgsolve_model.R</code>."))
-        )),
+      # ------------------------------------------------------------------- scen
+      tabItem("scen",
         fluidRow(
-          box(title = "24-week TIS & MMT-8", width = 6, status = "success",
-              plotlyOutput("scenario_bar", height = 380)),
-          box(title = "24-week IFN score & CK", width = 6, status = "danger",
-              plotlyOutput("scenario_bar2", height = 380))),
-        fluidRow(box(title = "Summary table (24-week endpoints)", width = 12,
-                     status = "primary", DTOutput("scenario_tbl")))
+          box(title = "Scenarios to compare", width = 12, status = "primary",
+              solidHeader = TRUE,
+              checkboxGroupInput("scen_pick", NULL, choices = SCEN_NAMES,
+                                 selected = SCEN_NAMES[c(1, 2, 4, 6)], inline = FALSE))
+        ),
+        fluidRow(
+          box(title = "MMT-8", width = 6, status = "info", solidHeader = TRUE,
+              plotlyOutput("s_mmt", height = 290)),
+          box(title = "Total Improvement Score", width = 6, status = "info",
+              solidHeader = TRUE, plotlyOutput("s_tis", height = 290))
+        ),
+        fluidRow(
+          box(title = "CDASI activity", width = 6, status = "info",
+              solidHeader = TRUE, plotlyOutput("s_cdasi", height = 290)),
+          box(title = "FVC (% predicted)", width = 6, status = "info",
+              solidHeader = TRUE, plotlyOutput("s_fvc", height = 290))
+        ),
+        fluidRow(
+          box(title = "Week 24 and week 52 summary", width = 12,
+              status = "primary", solidHeader = TRUE, DTOutput("s_tbl"))
+        )
       ),
 
-      tabItem(tabName = "tab_ild",
+      # -------------------------------------------------------------------- bio
+      tabItem("bio",
         fluidRow(
-          box(title = "FVC (% predicted)", width = 6, status = "warning",
-              plotlyOutput("fvc_plot", height = 300)),
-          box(title = "Muscle injury index", width = 6, status = "danger",
-              plotlyOutput("minj_plot", height = 300))),
-        fluidRow(box(title = "Biomarker reference ranges & interpretation", width = 12,
-                     status = "info", DTOutput("biomarker_ref_tbl"))),
-        fluidRow(box(title = "Baricitinib dose-response (simulated, 12 weeks)", width = 12,
-                     status = "primary", plotlyOutput("dr_plot", height = 350)))
+          box(title = "Capillary density and myofibre mass", width = 6,
+              status = "primary", solidHeader = TRUE,
+              plotlyOutput("b_struct", height = 300),
+              p(class = "small-note",
+                "Ischaemic necrosis has a threshold in capillary loss, which is
+                 what makes the lesion perifascicular rather than uniform.")),
+          box(title = "Where the necrosis is coming from", width = 6,
+              status = "primary", solidHeader = TRUE,
+              plotlyOutput("b_nec", height = 300))
+        ),
+        fluidRow(
+          box(title = "Lung: alveolitis vs fibrosis", width = 6,
+              status = "primary", solidHeader = TRUE,
+              plotlyOutput("b_lung", height = 290),
+              p(class = "small-note",
+                "Alveolitis resolves with treatment; fibrosis essentially does
+                 not. Anti-MDA5 moves this axis, not the muscle axis.")),
+          box(title = "Biomarker reference ranges", width = 6, status = "info",
+              solidHeader = TRUE, DTOutput("b_ref"))
+        )
+      ),
+
+      # ------------------------------------------------------------------ trial
+      tabItem("trial",
+        fluidRow(
+          box(width = 12, status = "warning", solidHeader = TRUE,
+              title = "Virtual trial",
+              fluidRow(
+                column(4, selectInput("tr_scen", "Arm", SCEN_NAMES,
+                                      selected = SCEN_NAMES[4])),
+                column(3, numericInput("tr_n", "Patients", 200, 50, 600, 50)),
+                column(3, numericInput("tr_wk", "Assessment (weeks)", 16, 4, 104, 4)),
+                column(2, br(), actionButton("tr_go", "Run", class = "btn-primary"))
+              ),
+              p(class = "small-note",
+                "Patients are drawn from the model between-patient distribution
+                 and each one is scored against that same patient own week-0
+                 values. Trial means are means over responders and
+                 non-responders together, which is why a single typical patient
+                 cannot reproduce them."))
+        ),
+        fluidRow(
+          box(title = "TIS distribution", width = 7, status = "primary",
+              solidHeader = TRUE, plotlyOutput("t_hist", height = 320)),
+          box(title = "Response rates", width = 5, status = "primary",
+              solidHeader = TRUE, tableOutput("t_rates"))
+        ),
+        fluidRow(
+          box(title = "Arm summary over time", width = 12, status = "info",
+              solidHeader = TRUE, DTOutput("t_tbl"))
+        )
+      ),
+
+      # ------------------------------------------------------------------ about
+      tabItem("about",
+        fluidRow(
+          box(title = "What this model is", width = 12, status = "primary",
+              solidHeader = TRUE, htmlOutput("about_html"))
+        )
       )
     )
   )
 )
 
-## ---------------------------------------------------------------------------
-## SERVER
-## ---------------------------------------------------------------------------
+# =============================================================================
+#  SERVER
+# =============================================================================
 server <- function(input, output, session) {
 
-  base_params <- reactive({
-    list(wt = input$wt, pred_dose = input$pred_dose, ivig_dose = input$ivig_dose,
-         mtx_dose = input$mtx_dose, rtx_dose = input$rtx_dose,
-         jaki_dose = input$jaki_dose, duration_wk = input$duration_wk,
-         mda5_flag = ifelse(input$msa_type == "mda5", 1, 0),
-         CK_INIT = input$CK_base, MMT8_INIT = input$MMT8_base,
-         CDASI_INIT = input$CDASI_base, FVC_INIT = input$FVC_base)
+  # ---- the custom regimen the sidebar describes ---------------------------
+  custom <- reactive({
+    days <- input$weeks * 7
+    wt <- input$wt
+    evs <- list()
+    if (input$pred > 0)
+      evs[[length(evs) + 1]] <- ev(cmt = "PRED_GUT", amt = input$pred * wt,
+                                   ii = 24, addl = days - 1)
+    if (input$mtx > 0)
+      evs[[length(evs) + 1]] <- ev(cmt = "MTX_GUT", amt = input$mtx,
+                                   ii = 168, addl = ceiling(days / 7) - 1)
+    if (input$ivig > 0)
+      evs[[length(evs) + 1]] <- ev(cmt = "IVIG_C", amt = input$ivig * wt,
+                                   ii = 672, addl = ceiling(days / 28) - 1)
+    if (isTRUE(input$rtx)) {
+      evs[[length(evs) + 1]] <- ev(cmt = "RTX_C", amt = 1000, ii = 336, addl = 1)
+      if (days > 190)
+        evs[[length(evs) + 1]] <- ev(cmt = "RTX_C", amt = 1000, ii = 336,
+                                     addl = 1, time = 4344)
+    }
+    if (input$bari > 0)
+      evs[[length(evs) + 1]] <- ev(cmt = "BARI_GUT", amt = input$bari,
+                                   ii = 24, addl = days - 1)
+
+    list(
+      par = list(WT = wt, SEV = input$sev, CAP0P = input$cap0, MUS0P = input$mus0,
+                 MDA5 = as.numeric(input$mda5), TIF1G = as.numeric(input$tif1g),
+                 TAPER = as.numeric(isTRUE(input$taper) && input$pred > 0)),
+      ev = if (length(evs)) Reduce(c, evs) else NULL
+    )
   })
 
-  sim_data <- eventReactive(input$run_btn, ignoreNULL = FALSE, { run_sim(base_params()) })
+  sim <- reactive({
+    d <- dm_run_tis(custom(), end = input$weeks * 7 * 24, delta = 12)
+    d$week <- d$time / 168
+    d
+  })
 
-  ## ── Value boxes ──────────────────────────────────────────────────────────
-  output$vb_mmt8 <- renderValueBox({
-    lab <- if (input$MMT8_base >= 70) "Mild" else if (input$MMT8_base >= 50) "Moderate" else "Severe"
-    valueBox(input$MMT8_base, paste("MMT-8 —", lab), icon = icon("dumbbell"), color = "purple")
+  base_row <- reactive(sim()[1, ])
+  last_row <- reactive(sim()[nrow(sim()), ])
+
+  # ---- value boxes --------------------------------------------------------
+  output$vb_mmt <- renderValueBox({
+    r <- last_row(); b <- base_row()
+    valueBox(sprintf("%.0f", r$MMT8),
+             sprintf("MMT-8 (from %.0f)", b$MMT8), icon = icon("dumbbell"),
+             color = if (r$MMT8 > b$MMT8) "green" else "red")
   })
   output$vb_ck <- renderValueBox({
-    lab <- if (input$CK_base > 5000) "Very high" else if (input$CK_base > 1000) "High" else "Moderate"
-    valueBox(paste0(input$CK_base, " U/L"), paste("CK —", lab), icon = icon("vials"), color = "red")
+    r <- last_row(); b <- base_row()
+    valueBox(sprintf("%.0f", r$CK), sprintf("CK U/L (from %.0f)", b$CK),
+             icon = icon("vial"), color = if (r$CK < b$CK) "green" else "red")
   })
   output$vb_cdasi <- renderValueBox({
-    lab <- if (input$CDASI_base >= 30) "Severe skin" else if (input$CDASI_base >= 15) "Moderate" else "Mild"
-    valueBox(input$CDASI_base, paste("CDASI —", lab), icon = icon("allergies"), color = "orange")
+    r <- last_row(); b <- base_row()
+    valueBox(sprintf("%.1f", r$CDASI), sprintf("CDASI (from %.1f)", b$CDASI),
+             icon = icon("hand-dots"), color = if (r$CDASI < b$CDASI) "green" else "red")
   })
-  output$vb_fvc <- renderValueBox({
-    lab <- if (input$FVC_base >= 80) "Normal" else if (input$FVC_base >= 60) "Mild ILD" else "Severe ILD"
-    valueBox(paste0(input$FVC_base, "%"), paste("FVC —", lab), icon = icon("lungs"),
-             color = if (input$FVC_base >= 80) "green" else "yellow")
+  output$vb_tis <- renderValueBox({
+    r <- last_row()
+    valueBox(sprintf("%.0f", r$TIS), paste0("TIS - ", r$TIS_CAT),
+             icon = icon("chart-simple"),
+             color = switch(r$TIS_CAT, none = "red", minimal = "yellow",
+                            moderate = "blue", major = "green", "black"))
   })
 
-  output$patient_summary_tbl <- renderTable({
+  # ---- profile tab --------------------------------------------------------
+  output$tbl_base <- renderTable({
+    b <- base_row()
     data.frame(
-      Parameter = c("Age", "Weight", "MSA type", "Baseline MMT-8", "Baseline CDASI",
-                    "Baseline FVC", "Baseline CK", "ILD risk"),
-      Value = c(paste(input$age, "years"), paste(input$wt, "kg"), input$msa_type,
-                paste(input$MMT8_base, "/ 80"), paste(input$CDASI_base, "/ 100"),
-                paste(input$FVC_base, "% predicted"), paste(input$CK_base, "U/L"),
-                ifelse(input$msa_type %in% c("mda5", "jo1"), "HIGH (ILD-associated MSA)", "Standard")))
-  })
-
-  output$dm_activity_tbl <- renderTable({
-    data.frame(
-      Category = c("Muscle (MMT-8)", "Skin (CDASI)", "CK", "FVC"),
-      Baseline = c(input$MMT8_base, input$CDASI_base, input$CK_base, input$FVC_base),
-      Normal = c("≥72/80", "≤4/100", "≤200 U/L", "≥80%"),
-      Activity = c(
-        if (input$MMT8_base >= 70) "Mild" else if (input$MMT8_base >= 50) "Moderate" else "Severe",
-        if (input$CDASI_base <= 10) "Mild" else if (input$CDASI_base <= 25) "Moderate" else "Severe",
-        if (input$CK_base <= 500) "Mild" else if (input$CK_base <= 3000) "Moderate" else "Severe",
-        if (input$FVC_base >= 80) "Normal" else if (input$FVC_base >= 60) "Mild ↓" else "Severe ↓"))
-  })
-
-  output$msa_tbl <- renderTable({
-    data.frame(
-      MSA = c("Anti-Mi-2", "Anti-MDA5", "Anti-TIF1γ", "Anti-Jo-1", "Anti-NXP2", "Anti-SAE", "Seronegative"),
-      ILD_Risk = c("Low", "Very high (RP-ILD)", "Low–moderate", "High (NSIP)", "Low", "Moderate", "Variable"),
-      Cancer_Risk = c("Low", "Low", "High (ovarian/breast)", "Low", "Moderate", "Low", "Unknown"),
-      Skin = c("Classic rash", "Ulcerating Gottron's", "Diffuse", "Mechanic's hands",
-               "Calcinosis++", "Diffuse", "Variable"),
-      Muscle = c("Proximal, severe", "Mild–moderate", "Severe", "Moderate", "Severe", "Proximal", "Variable"),
-      Note = c("Responds well to steroids", "Urgent IVIG ± JAK inhibitor", "Screen malignancy q6mo",
-               "MTX/MMF for ILD", "Surgical debridement for calcinosis", "High-dose steroids",
-               "Exclude overlap syndromes"))
-  })
-
-  ## ── PK plots (volumes read from the model, never hardcoded) ──────────────
-  output$pk_pred_plot <- renderPlotly({
-    df <- sim_data(); tw <- min(input$duration_wk, 8)
-    d <- df[df$time_weeks <= tw, ]
-    plot_ly(d, x = ~time_weeks) %>%
-      add_lines(y = ~CONC_PRED, name = "Plasma", line = list(color = "#43A047", width = 2)) %>%
-      add_lines(y = ~CONC_PRED_EFF, name = "Biophase (drives PD)",
-                line = list(color = "#1B5E20", width = 2.5, dash = "dash")) %>%
-      layout(xaxis = list(title = "Time (weeks)"),
-             yaxis = list(title = "Prednisolone (mg/L)"), hovermode = "x unified")
-  })
-
-  output$pk_ivig_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly(df, x = ~time_weeks, y = ~CONC_IVIG, type = "scatter", mode = "lines",
-            line = list(color = "#1E88E5", width = 2.5)) %>%
-      layout(xaxis = list(title = "Time (weeks)"),
-             yaxis = list(title = "IgG increment above endogenous (g/L)"),
-             hovermode = "x unified")
-  })
-
-  output$pk_mtx_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly() %>%
-      add_lines(data = df, x = ~time_weeks, y = ~CONC_MTX, name = "MTX central (mg/L)",
-                line = list(color = "#F9A825", width = 2)) %>%
-      add_lines(data = df, x = ~time_weeks, y = ~MTX_POLY, name = "MTX polyglutamate (norm.)",
-                line = list(color = "#BF360C", width = 2)) %>%
-      layout(xaxis = list(title = "Time (weeks)"), yaxis = list(title = "Concentration"),
-             hovermode = "x unified")
-  })
-
-  output$pk_bio_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly() %>%
-      add_lines(data = df, x = ~time_weeks, y = ~CONC_RTX, name = "Rituximab (mg/L)",
-                line = list(color = "#6D4C41", width = 2)) %>%
-      add_lines(data = df, x = ~time_weeks, y = ~(CONC_JAKI * 1000),
-                name = "Baricitinib (ng/mL)", yaxis = "y2",
-                line = list(color = "#E64A19", width = 2)) %>%
-      layout(xaxis = list(title = "Time (weeks)"),
-             yaxis = list(title = "Rituximab (mg/L)"),
-             yaxis2 = list(title = "Baricitinib (ng/mL)", overlaying = "y", side = "right"),
-             hovermode = "x unified", legend = list(orientation = "h", y = -0.2))
-  })
-
-  output$pk_param_tbl <- renderDT({
-    g <- function(x) as.numeric(PARS[[x]])
-    thalf <- function(cl, v) sprintf("%.1f h", log(2) * v / cl)
-    datatable(data.frame(
-      Drug  = c("Prednisone→prednisolone", "IVIG", "Methotrexate", "Rituximab", "Baricitinib"),
-      Route = c("Oral QD (tapered)", "IV q4w", "Oral weekly", "IV × 2", "Oral QD"),
-      F     = c(g("PRED_F1"), 1.00, g("MTX_F1"), 1.00, g("JAKI_F1")),
-      V1_L  = c(g("PRED_V1"), g("IVIG_V1"), g("MTX_V1"), g("RTX_V1"), g("JAKI_V1")),
-      CL_Lh = c(g("PRED_CL"), g("IVIG_CL"), g("MTX_CL"), g("RTX_CL"), g("JAKI_CL")),
-      t_half_central = c(thalf(g("PRED_CL"), g("PRED_V1")),
-                         sprintf("%.0f d", log(2) * (g("IVIG_V1") + g("IVIG_V2")) / g("IVIG_CL") / 24),
-                         thalf(g("MTX_CL"), g("MTX_V1")),
-                         sprintf("%.0f d", log(2) * (g("RTX_V1") + g("RTX_V2")) / g("RTX_CL") / 24),
-                         thalf(g("JAKI_CL"), g("JAKI_V1"))),
-      PD_target = c("GR (NF-κB / AP-1)", "FcRn + complement scavenging",
-                    "DHFR, polyglutamates", "CD20 (B-cell depletion)", "JAK1 / JAK2"),
-      Evidence = c("Standard of care",
-                   "Dalakas 1993 NEJM (PMID 8247075), randomised crossover",
-                   "Vencovský 2000 (PMID 10777122)",
-                   "RIM / Oddis 2013 (PMID 23124935) — primary endpoint NOT met",
-                   "Kim 2021 (PMID 32843325), open-label refractory JDM")
-    ), options = list(pageLength = 5, scrollX = TRUE), rownames = FALSE)
-  })
-
-  ## ── Immune plots ─────────────────────────────────────────────────────────
-  output$ifn_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly(df, x = ~time_weeks, y = ~IFN_SCORE, type = "scatter", mode = "lines",
-            line = list(color = "#1565C0", width = 2.5),
-            fill = "tozeroy", fillcolor = "rgba(21,101,192,0.1)", name = "IFN score") %>%
-      add_segments(x = 0, xend = max(df$time_weeks), y = 1, yend = 1,
-                   line = list(color = "darkgreen", dash = "dash"), name = "Healthy reference (1.0)") %>%
-      layout(xaxis = list(title = "Time (weeks)"),
-             yaxis = list(title = "Type I IFN signature score (healthy = 1.0)"),
-             hovermode = "x unified")
-  })
-
-  output$bcell_ab_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly(df, x = ~time_weeks) %>%
-      add_lines(y = ~B_CELL, name = "B cells", line = list(color = "#6A1B9A", width = 2.5)) %>%
-      add_lines(y = ~AUTO_AB, name = "Autoantibody", line = list(color = "#AD1457", width = 2.5)) %>%
-      add_lines(y = ~(CD20_OCC / 100), name = "CD20 occupancy",
-                line = list(color = "#8D6E63", width = 1.5, dash = "dot")) %>%
-      layout(xaxis = list(title = "Time (weeks)"),
-             yaxis = list(title = "Normalized level (baseline = 1.0)"), hovermode = "x unified")
-  })
-
-  output$comp_cap_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly(df, x = ~time_weeks) %>%
-      add_lines(y = ~COMPLEMENT, name = "Complement activation",
-                line = list(color = "#C62828", width = 2.5)) %>%
-      add_lines(y = ~CAPILLARY, name = "Capillary density",
-                line = list(color = "#00838F", width = 2.5)) %>%
-      layout(xaxis = list(title = "Time (weeks)"),
-             yaxis = list(title = "Normalized (healthy capillary = 1.0)"), hovermode = "x unified")
-  })
-
-  output$treg_th17_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly(df, x = ~time_weeks) %>%
-      add_lines(y = ~TREG, name = "Treg", line = list(color = "#2E7D32", width = 2.5)) %>%
-      add_lines(y = ~TH17, name = "Th17", line = list(color = "#EF6C00", width = 2.5)) %>%
-      add_lines(y = ~CD8_ACT, name = "CD8 activation", line = list(color = "#4527A0", width = 2.5)) %>%
-      layout(xaxis = list(title = "Time (weeks)"),
-             yaxis = list(title = "Normalized level (healthy = 1.0)"), hovermode = "x unified")
-  })
-
-  ## ── Muscle & skin ────────────────────────────────────────────────────────
-  output$ck_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly(df, x = ~time_weeks, y = ~CK, type = "scatter", mode = "lines",
-            line = list(color = "#C62828", width = 2.5), name = "CK") %>%
-      add_segments(x = 0, xend = max(df$time_weeks), y = 200, yend = 200,
-                   line = list(color = "grey40", dash = "dash"), name = "ULN 200 U/L") %>%
-      layout(xaxis = list(title = "Time (weeks)"), yaxis = list(title = "CK (U/L)"),
-             hovermode = "x unified")
-  })
-
-  output$mmt8_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly(df, x = ~time_weeks, y = ~MMT8, type = "scatter", mode = "lines",
-            line = list(color = "#2E7D32", width = 2.5), name = "MMT-8") %>%
-      add_segments(x = 0, xend = max(df$time_weeks), y = 72, yend = 72,
-                   line = list(color = "grey40", dash = "dash"), name = "Near-normal 72/80") %>%
-      layout(xaxis = list(title = "Time (weeks)"), yaxis = list(title = "MMT-8 (0–80)"),
-             hovermode = "x unified")
-  })
-
-  output$cdasi_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly(df, x = ~time_weeks, y = ~CDASI, type = "scatter", mode = "lines",
-            line = list(color = "#EF6C00", width = 2.5), name = "CDASI activity") %>%
-      add_segments(x = 0, xend = max(df$time_weeks), y = 4, yend = 4,
-                   line = list(color = "grey40", dash = "dash"), name = "Skin remission ≤4") %>%
-      layout(xaxis = list(title = "Time (weeks)"), yaxis = list(title = "CDASI activity (0–100)"),
-             hovermode = "x unified")
-  })
-
-  ## IMACS thresholds: TIS >=20 minimal, >=40 moderate, >=60 major
-  ## (Aggarwal 2017 Ann Rheum Dis, PMID 28385805).  v1 had these wrong in two
-  ## places, and the two places disagreed with each other.
-  output$tis_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly(df, x = ~time_weeks, y = ~TIS, type = "scatter", mode = "lines",
-            line = list(color = "#6A1B9A", width = 3), name = "TIS proxy") %>%
-      add_segments(x = 0, xend = max(df$time_weeks), y = 20, yend = 20,
-                   line = list(color = "#9E9D24", dash = "dash"), name = "Minimal (≥20)") %>%
-      add_segments(x = 0, xend = max(df$time_weeks), y = 40, yend = 40,
-                   line = list(color = "#1565C0", dash = "dash"), name = "Moderate (≥40)") %>%
-      add_segments(x = 0, xend = max(df$time_weeks), y = 60, yend = 60,
-                   line = list(color = "#33691E", dash = "dash"), name = "Major (≥60)") %>%
-      layout(xaxis = list(title = "Time (weeks)"), yaxis = list(title = "TIS proxy (0–100)"),
-             hovermode = "x unified")
-  })
-
-  ## ── Scenario comparison ──────────────────────────────────────────────────
-  scenario_results <- reactive({
-    base <- base_params()
-    base$duration_wk <- 24
-    sc <- list(
-      list(l = "1 Untreated",         pred = 0,   ivig = 0, mtx = 0,  rtx = 0,    jaki = 0),
-      list(l = "2 Pred 1 mg/kg",      pred = 1.0, ivig = 0, mtx = 0,  rtx = 0,    jaki = 0),
-      list(l = "3 Pred + MTX",        pred = 1.0, ivig = 0, mtx = 15, rtx = 0,    jaki = 0),
-      list(l = "4 Pred + MTX + IVIG", pred = 1.0, ivig = 2, mtx = 15, rtx = 0,    jaki = 0),
-      list(l = "5 Pred + Rituximab",  pred = 1.0, ivig = 0, mtx = 0,  rtx = 1000, jaki = 0),
-      list(l = "6 Pred + Baricitinib",pred = 1.0, ivig = 0, mtx = 0,  rtx = 0,    jaki = 4)
+      Measure = c("MMT-8 (0-150)", "Creatine kinase (U/L)", "CDASI activity",
+                  "IFN-stimulated gene score", "FVC (% predicted)",
+                  "Capillary density (% of normal)", "Myofibre mass (% of normal)"),
+      Value = c(sprintf("%.0f", b$MMT8), sprintf("%.0f", b$CK),
+                sprintf("%.1f", b$CDASI), sprintf("%.2f", b$ISG),
+                sprintf("%.0f", b$FVC), sprintf("%.0f", 100 * b$CAP),
+                sprintf("%.0f", 100 * b$MUS))
     )
-    bind_rows(lapply(sc, function(s) {
-      p <- base
-      p$pred_dose <- s$pred; p$ivig_dose <- s$ivig; p$mtx_dose <- s$mtx
-      p$rtx_dose <- s$rtx;   p$jaki_dose <- s$jaki
-      d <- run_sim(p); last <- d[which.min(abs(d$time_weeks - 24)), ]
-      data.frame(Scenario = s$l, TIS = round(last$TIS, 1), MMT8 = round(last$MMT8, 1),
-                 CK = round(last$CK, 0), IFN_Score = round(last$IFN_SCORE, 2),
-                 CDASI = round(last$CDASI, 1), FVC = round(last$FVC, 1))
+  }, striped = TRUE)
+
+  output$tbl_sero <- renderTable({
+    data.frame(
+      Feature = c("Anti-MDA5", "Anti-TIF1-gamma", "Autoimmune drive (SEV)",
+                  "Body weight", "Phenotype"),
+      Value = c(if (input$mda5) "positive" else "negative",
+                if (input$tif1g) "positive" else "negative",
+                sprintf("%.2f", input$sev),
+                sprintf("%.0f kg", input$wt),
+                if (input$mda5) "amyopathic, rapidly progressive ILD"
+                else if (input$tif1g) "paraneoplastic pattern, severe skin"
+                else "classic dermatomyositis")
+    )
+  }, striped = TRUE)
+
+  output$p_csm <- renderPlotly({
+    d <- sim()
+    p <- plot_ly()
+    for (i in seq_along(c("PHYSGA", "PTGA", "HAQ", "EXTRA"))) {
+      cl <- c("PHYSGA", "PTGA", "HAQ", "EXTRA")[i]
+      p <- add_trace(p, x = d$week, y = d[[cl]], type = "scatter", mode = "lines",
+                     name = cl, line = list(color = PAL[i], width = 2.2),
+                     yaxis = if (cl == "HAQ") "y2" else "y")
+    }
+    layout(p, xaxis = list(title = "Week"),
+           yaxis = list(title = "0-10 scales"),
+           yaxis2 = list(title = "HAQ (0-3)", overlaying = "y", side = "right"),
+           hovermode = "x unified", legend = list(orientation = "h", y = -0.2))
+  })
+
+  # ---- PK tab -------------------------------------------------------------
+  output$p_pk_pred <- renderPlotly(
+    line_plot(sim(), "CONC_PRED", "Prednisolone", "mg/L"))
+  output$p_pk_ivig <- renderPlotly(
+    line_plot(sim(), "CONC_IVIG", "IgG above endogenous", "g/L", PAL[3]))
+  output$p_pk_mtx <- renderPlotly(
+    line_plot(sim(), c("CONC_MTX", "MTX_PG"),
+              c("Methotrexate (mg/L)", "Polyglutamates (mg)"), "concentration / amount",
+              PAL[c(4, 5)]))
+  output$p_pk_bio <- renderPlotly(
+    line_plot(sim(), c("CONC_RTX", "CONC_BARI"),
+              c("Rituximab", "Baricitinib"), "mg/L", PAL[c(6, 2)]))
+
+  output$tbl_pk <- renderDT({
+    p <- as.list(param(mod_dm))
+    data.frame(
+      Drug = c("Prednisolone", "Prednisolone", "Prednisolone",
+               "IgG (IVIG)", "IgG (IVIG)",
+               "Methotrexate", "Methotrexate", "Methotrexate",
+               "Rituximab", "Rituximab", "Rituximab",
+               "Baricitinib", "Baricitinib", "Baricitinib"),
+      Parameter = c("CL (L/h)", "Vc (L)", "F",
+                    "V1 (L)", "FcRn: k0 (1/h) x max fold",
+                    "CL (L/h)", "Vc (L)", "ka (1/h)",
+                    "CL (L/h)", "V1 (L)", "V2 (L)",
+                    "CL (L/h)", "V (L)", "F"),
+      Value = c(as.character(c(p$PCL, p$PV1, p$PF1, p$IVV1)),
+                sprintf("%.2e x (1 + %.2f)", p$IVK0, p$IVFMAX),
+                as.character(c(p$MCL, p$MV1, p$MKA,
+                               p$RCL, p$RV1, p$RV2,
+                               p$BCL, p$BV1, p$BF1))),
+      stringsAsFactors = FALSE
+    )
+  }, options = list(pageLength = 14, dom = "t"), rownames = FALSE)
+
+  # ---- PD tab -------------------------------------------------------------
+  output$p_ifn <- renderPlotly(
+    line_plot(sim(), c("IFN", "ISG"),
+              c("Interferon ligand", "ISG score (measured)"),
+              "fold over healthy", PAL[c(6, 2)]))
+  output$p_bcell <- renderPlotly(
+    line_plot(sim(), c("BCELL", "PLASMA", "AAB"),
+              c("CD20+ B cells", "Plasma cells", "Autoantibody"),
+              "fraction / titre", PAL[c(2, 4, 5)]))
+  output$p_comp <- renderPlotly(
+    line_plot(sim(), c("COMP", "CAP"),
+              c("Activated complement", "Capillary density"),
+              "value", PAL[c(5, 3)]))
+  output$p_tcell <- renderPlotly(
+    line_plot(sim(), c("CD8", "TREG", "TH17"),
+              c("CD8 activity", "Treg", "Th17"), "fold over healthy",
+              PAL[c(5, 4, 6)]))
+
+  # ---- clinical tab -------------------------------------------------------
+  output$p_mmt   <- renderPlotly(line_plot(sim(), "MMT8", "MMT-8", "0-150", PAL[2]))
+  output$p_ck    <- renderPlotly(line_plot(sim(), "CK", "CK", "U/L", PAL[5]))
+  output$p_cdasi <- renderPlotly(line_plot(sim(), "CDASI", "CDASI activity", "0-100", PAL[6]))
+  output$p_fvc   <- renderPlotly(line_plot(sim(), "FVC", "FVC", "% predicted", PAL[3]))
+
+  output$p_tis <- renderPlotly({
+    d <- sim()
+    p <- plot_ly(x = d$week, y = d$TIS, type = "scatter", mode = "lines",
+                 name = "TIS", line = list(color = PAL[2], width = 2.5))
+    for (h in c(20, 40, 60))
+      p <- add_segments(p, x = 0, xend = max(d$week), y = h, yend = h,
+                        line = list(dash = "dash", color = "grey", width = 1),
+                        showlegend = FALSE)
+    layout(p, xaxis = list(title = "Week"),
+           yaxis = list(title = "Total Improvement Score", range = c(0, 100)),
+           hovermode = "x unified")
+  })
+
+  # ---- scenario tab -------------------------------------------------------
+  scen_runs <- reactive({
+    picks <- input$scen_pick
+    validate(need(length(picks) > 0, "Select at least one scenario."))
+    all <- dm_scenarios(input$weeks * 7, input$wt)
+    out <- lapply(picks, function(nm) {
+      d <- dm_run_tis(all[[nm]], extra = list(SEV = input$sev),
+                      end = input$weeks * 7 * 24, delta = 24)
+      d$week <- d$time / 168
+      d
+    })
+    names(out) <- picks
+    out
+  })
+
+  output$s_mmt   <- renderPlotly(scen_plot(scen_runs(), "MMT8",  "MMT-8 (0-150)"))
+  output$s_tis   <- renderPlotly(scen_plot(scen_runs(), "TIS",   "TIS", hline = 40))
+  output$s_cdasi <- renderPlotly(scen_plot(scen_runs(), "CDASI", "CDASI activity"))
+  output$s_fvc   <- renderPlotly(scen_plot(scen_runs(), "FVC",   "FVC (% predicted)"))
+
+  output$s_tbl <- renderDT({
+    runs <- scen_runs()
+    do.call(rbind, lapply(names(runs), function(nm) {
+      d <- runs[[nm]]
+      g <- function(w, col) {
+        if (max(d$week) < w) return(NA_real_)
+        round(d[[col]][which.min(abs(d$week - w))], 1)
+      }
+      data.frame(Scenario = nm,
+                 MMT8_w24 = g(24, "MMT8"), CK_w24 = g(24, "CK"),
+                 CDASI_w24 = g(24, "CDASI"), TIS_w24 = g(24, "TIS"),
+                 MMT8_w52 = g(52, "MMT8"), CDASI_w52 = g(52, "CDASI"),
+                 FVC_w52 = g(52, "FVC"), TIS_w52 = g(52, "TIS"))
     }))
+  }, options = list(dom = "t", scrollX = TRUE), rownames = FALSE)
+
+  # ---- biology tab --------------------------------------------------------
+  output$b_struct <- renderPlotly(
+    line_plot(sim(), c("CAP", "MUS"),
+              c("Capillary density", "Myofibre mass"), "fraction of normal",
+              PAL[c(3, 2)]))
+
+  output$b_nec <- renderPlotly({
+    d <- sim(); p <- as.list(param(mod_dm))
+    isch <- pmax(0, 1 - d$CAP)
+    f_isch <- p$MNISCH * isch^p$MISCHH / (p$MISCH50^p$MISCHH + isch^p$MISCHH)
+    f_cd8  <- p$MNCD8 * pmax(0, d$CD8 - 1)
+    tot <- f_isch + f_cd8
+    dd <- data.frame(week = d$week,
+                     Ischaemia = 100 * f_isch / pmax(tot, 1e-12),
+                     CD8 = 100 * f_cd8 / pmax(tot, 1e-12))
+    line_plot(dd, c("Ischaemia", "CD8"),
+              c("Ischaemic (capillary loss)", "CD8 cytotoxic"),
+              "% of the modelled necrosis rate", PAL[c(3, 5)])
   })
 
-  output$scenario_bar <- renderPlotly({
-    df <- scenario_results()
-    plot_ly(df, x = ~Scenario, y = ~TIS, type = "bar", name = "TIS proxy",
-            marker = list(color = "#7B1FA2")) %>%
-      add_trace(y = ~MMT8, name = "MMT-8", marker = list(color = "#1B5E20")) %>%
-      layout(barmode = "group", xaxis = list(title = ""), yaxis = list(title = "Score"),
-             shapes = list(list(type = "line", x0 = -0.5, x1 = nrow(df) - 0.5,
-                                y0 = 40, y1 = 40,
-                                line = list(color = "red", dash = "dash"))))
+  output$b_lung <- renderPlotly(
+    line_plot(sim(), c("ALV", "FIB"), c("Alveolitis", "Fibrosis"),
+              "burden (arbitrary)", PAL[c(6, 4)]))
+
+  output$b_ref <- renderDT({
+    data.frame(
+      Biomarker = c("MMT-8 (0-150)", "Creatine kinase", "CDASI activity",
+                    "IFN score (fold over healthy)", "FVC", "TIS"),
+      `Healthy / normal` = c("150", "< 200 U/L", "0", "1.0", "> 80%", "-"),
+      `Active DM (published)` = c("mean 121-133", "DM median 415 U/L (IQR 71-3000)",
+                                  "mean 23.4 (SD 12.9)", "about 2.9",
+                                  "66.8% median if MDA5+ ILD",
+                                  "minimal 20 / moderate 40 / major 60"),
+      check.names = FALSE
+    )
+  }, options = list(dom = "t"), rownames = FALSE)
+
+  # ---- virtual trial tab --------------------------------------------------
+  trial_res <- eventReactive(input$tr_go, {
+    sc <- dm_scenarios(input$tr_wk * 7, input$wt)[[input$tr_scen]]
+    wks <- sort(unique(c(4, 12, 16, 24, input$tr_wk)))
+    wks <- wks[wks <= input$tr_wk]
+    tr <- dm_trial(sc, n = input$tr_n, weeks = wks,
+                   extra = list(SEV = input$sev, MDA5 = as.numeric(input$mda5)))
+    # A patient drawn at the mild end of the severity range can fail the entry
+    # criteria, and with the sliders at their gentlest NO virtual patient
+    # qualifies. That is a legitimate answer, not an error, so say so instead
+    # of handing an empty frame to the plots.
+    validate(need(nrow(tr) > 0,
+                  "No virtual patient met the entry criteria at this severity."))
+    tr
+  }, ignoreNULL = FALSE)
+
+  output$t_hist <- renderPlotly({
+    tr <- trial_res()
+    d <- tr[tr$week == max(tr$week), ]
+    p <- plot_ly(x = d$TIS, type = "histogram", nbinsx = 20,
+                 marker = list(color = PAL[2]))
+    for (h in c(20, 40, 60))
+      p <- add_segments(p, x = h, xend = h, y = 0, yend = max(table(cut(d$TIS, 20))),
+                        line = list(dash = "dash", color = "grey"), showlegend = FALSE)
+    layout(p, xaxis = list(title = sprintf("TIS at week %g", max(tr$week))),
+           yaxis = list(title = "patients"), bargap = 0.05)
   })
 
-  output$scenario_bar2 <- renderPlotly({
-    df <- scenario_results()
-    plot_ly(df, x = ~Scenario, y = ~CK, type = "bar", name = "CK (U/L)",
-            marker = list(color = "#C62828")) %>%
-      add_trace(y = ~(IFN_Score * 200), name = "IFN score × 200",
-                marker = list(color = "#1565C0")) %>%
-      layout(barmode = "group", xaxis = list(title = ""), yaxis = list(title = "CK (U/L)"))
-  })
+  output$t_rates <- renderTable({
+    tr <- trial_res()
+    d <- tr[tr$week == max(tr$week), ]
+    data.frame(
+      Outcome = c("TIS >= 20 (minimal)", "TIS >= 40 (moderate)",
+                  "TIS >= 60 (major)", "mean TIS", "median TIS"),
+      Value = c(sprintf("%.0f%%", 100 * mean(d$TIS >= 20)),
+                sprintf("%.0f%%", 100 * mean(d$TIS >= 40)),
+                sprintf("%.0f%%", 100 * mean(d$TIS >= 60)),
+                sprintf("%.1f", mean(d$TIS)),
+                sprintf("%.1f", median(d$TIS)))
+    )
+  }, striped = TRUE)
 
-  output$scenario_tbl <- renderDT({
-    datatable(scenario_results(), options = list(pageLength = 6, scrollX = TRUE),
-              rownames = FALSE)
-  })
+  output$t_tbl <- renderDT(
+    dm_trial_summary(trial_res()),
+    options = list(dom = "t", scrollX = TRUE), rownames = FALSE)
 
-  ## ── ILD & biomarkers ─────────────────────────────────────────────────────
-  output$fvc_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly(df, x = ~time_weeks, y = ~FVC, type = "scatter", mode = "lines",
-            line = list(color = "#EF6C00", width = 2.5), name = "FVC") %>%
-      add_segments(x = 0, xend = max(df$time_weeks), y = 80, yend = 80,
-                   line = list(color = "darkgreen", dash = "dash"), name = "Normal ≥80%") %>%
-      add_segments(x = 0, xend = max(df$time_weeks), y = 60, yend = 60,
-                   line = list(color = "red", dash = "dash"), name = "Severe <60%") %>%
-      layout(xaxis = list(title = "Time (weeks)"), yaxis = list(title = "FVC (% predicted)"),
-             hovermode = "x unified")
-  })
-
-  output$minj_plot <- renderPlotly({
-    df <- sim_data()
-    plot_ly(df, x = ~time_weeks, y = ~MUSCLE_INJ, type = "scatter", mode = "lines",
-            line = list(color = "#BF360C", width = 2.5), fill = "tozeroy",
-            fillcolor = "rgba(191,54,12,0.1)") %>%
-      layout(xaxis = list(title = "Time (weeks)"),
-             yaxis = list(title = "Muscle injury index (0–1)"), hovermode = "x unified")
-  })
-
-  output$biomarker_ref_tbl <- renderDT({
-    datatable(data.frame(
-      Biomarker = c("CK", "LDH", "Aldolase", "IFN signature score", "Anti-Jo-1",
-                    "Anti-MDA5", "Anti-TIF1γ", "KL-6", "FVC", "MMT-8", "CDASI", "TIS"),
-      Normal = c("< 200 U/L", "120–240 U/L", "< 8 U/L", "≈1.0 (model scale)", "Negative",
-                 "Negative", "Negative", "< 500 U/mL", "> 80% pred.", "≥ 72/80",
-                 "≤ 4/100", "n/a"),
-      Significance = c(
-        "Primary muscle damage marker; often >5× ULN in active DM",
-        "Muscle/hepatic damage; less specific than CK",
-        "Elevated in a majority of DM; sometimes raised when CK is normal",
-        "Elevated in most DM; tracks disease activity and treatment response",
-        "Antisynthetase syndrome; ILD + mechanic's hands; NSIP pattern",
-        "Rapidly progressive ILD; poor prognosis without aggressive therapy",
-        "Present in 20–30% of adult DM; prompts malignancy screening",
-        "ILD severity marker; correlates with HRCT extent",
-        "Lung function; a >10% relative fall over 6 months warrants escalation",
-        "Primary muscle strength endpoint; ≥72 is near-normal",
-        "Skin activity; CDASI ≤4 indicates skin remission",
-        "IMACS composite: ≥20 minimal, ≥40 moderate, ≥60 major improvement")
-    ), options = list(pageLength = 12, scrollX = TRUE), rownames = FALSE)
-  })
-
-  ## Real simulation, not the v1 closed-form approximation
-  output$dr_plot <- renderPlotly({
-    p <- base_params(); p$duration_wk <- 12; p$jaki_dose <- 0
-    doses <- c(0, 1, 2, 4, 6, 8)
-    res <- bind_rows(lapply(doses, function(d) {
-      pp <- p; pp$jaki_dose <- d
-      dd <- run_sim(pp); last <- dd[nrow(dd), ]
-      data.frame(dose = d, IFN = last$IFN_SCORE, TIS = last$TIS, CDASI = last$CDASI)
-    }))
-    plot_ly(res, x = ~dose) %>%
-      add_trace(y = ~IFN, type = "scatter", mode = "lines+markers", name = "IFN score",
-                line = list(color = "#1565C0", width = 2.5), marker = list(size = 8)) %>%
-      add_trace(y = ~(TIS / 25), type = "scatter", mode = "lines+markers", name = "TIS / 25",
-                line = list(color = "#E65100", width = 2.5, dash = "dash"), marker = list(size = 8)) %>%
-      layout(xaxis = list(title = "Baricitinib dose (mg QD)", dtick = 1),
-             yaxis = list(title = "IFN score  |  TIS / 25"),
-             hovermode = "x unified",
-             title = list(text = "Simulated 12-week dose-response on background prednisone",
-                          font = list(size = 13)))
-  })
+  # ---- about --------------------------------------------------------------
+  output$about_html <- renderUI(HTML('
+    <p>Adult dermatomyositis is driven by a type I interferon signature acting
+    on two largely separate target tissues, and this model is built around that
+    split.</p>
+    <ul>
+      <li><b>Muscle</b> is injured mainly through the vessel: autoantibody and
+      complement deposit C5b-9 on endomysial capillaries, capillaries drop out,
+      and the fibres furthest from the remaining supply become ischaemic. The
+      ischaemic term has a threshold in capillary loss, which is what makes the
+      lesion perifascicular rather than uniform.</li>
+      <li><b>Skin</b> is injured by interferon directly. CDASI tracks the ISG
+      score, not the enzymes - which is why the rash is steroid-refractory
+      while the muscle responds, and why JAK inhibition clears it.</li>
+      <li><b>Lung</b> is a third axis: alveolitis that can resolve, and
+      fibrosis that essentially cannot. The anti-MDA5 switch moves this axis
+      and lowers the enzyme leak, so an MDA5-positive patient here is
+      clinically amyopathic and still loses lung function.</li>
+    </ul>
+    <p>Interferon <i>ligand</i> and interferon <i>signal</i> are separate
+    states. A glucocorticoid acts largely on ligand production and on the
+    cellular infiltrate; baricitinib acts only on JAK1/TYK2 transduction. The
+    different endpoint profiles of the two drugs are an output of that
+    structure, not an input.</p>
+    <p><b>This model is for education and research. It must not be used for
+    clinical decisions.</b> See <code>dm_validation_report.md</code> for what
+    was checked and what it misses.</p>'))
 }
 
-shinyApp(ui = ui, server = server)
+shinyApp(ui, server)

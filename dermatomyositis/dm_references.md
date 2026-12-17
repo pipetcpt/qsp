@@ -1,329 +1,460 @@
-# Dermatomyositis QSP Model — References
+# Dermatomyositis QSP Model — Verified References
 # 피부근염 QSP 모델 참고문헌
 
-> Compiled for the Dermatomyositis QSP mechanistic model.  
-> **Revised 2026-12-17 (validation pass).** Every PMID below was re-resolved against the
-> PubMed E-utilities API and the cited author, year, journal and title now match the
-> live PubMed record. The 2026-06-18 edition of this file had 50 of 55 PMIDs pointing
-> at unrelated papers; see `dm_validation_report.md`.  
-> All PubMed links formatted as: https://pubmed.ncbi.nlm.nih.gov/PMID/
+> Literature supporting the dermatomyositis (DM) mechanistic map, the v2 mrgsolve ODE
+> model and its calibration targets.
+
+**Dated 2026-12-17. Every PubMed ID below was fetched from NCBI E-utilities on that date
+and its title, first author, journal and year checked against the citation printed here.**
+
+The previous version of this file carried 55 references of which 50 pointed at unrelated
+papers — an atherosclerosis study in place of the Rosen autoantibody review, an Alzheimer
+biomarker paper in place of the Gitiaux interferon paper, and so on. That list was discarded
+and the file rebuilt from scratch; no identifier was carried over.
 
 ---
 
-## Section 1: Pathophysiology & Immunology
+## 1. Classification, epidemiology and clinical phenotype
 
-1. **Lundberg IE, Tjärnlund A, Bottai M, et al.**  
-   2017 European League Against Rheumatism/American College of Rheumatology Classification Criteria for Adult and Juvenile Idiopathic Inflammatory Myopathies and Their Major Subgroups.  
-   *Arthritis Rheumatol.* 2017;69(12):2271-2282.  
-   https://pubmed.ncbi.nlm.nih.gov/29106061/
+1. **Polymyositis and dermatomyositis (first of two parts)**  
+   Bohan A, Peter JB. *N Engl J Med. 1975;292(7):344-7.*  
+   https://pubmed.ncbi.nlm.nih.gov/1090839/  
+   The original Bohan and Peter criteria — proximal weakness, enzyme elevation, EMG, biopsy, rash. Still the vocabulary the model's clinical outputs are expressed in.
 
-2. **Tan EM.**  
-   Autoantibodies as reporters identifying aberrant cellular mechanisms in tumorigenesis.  
-   *J Clin Invest.* 2001;108(10):1411-5.  
-   https://pubmed.ncbi.nlm.nih.gov/11714730/
+2. **Inflammatory muscle diseases**  
+   Dalakas MC. *N Engl J Med. 2015;372(18):1734-47.*  
+   https://pubmed.ncbi.nlm.nih.gov/25923553/  
+   The reference review separating DM from polymyositis and inclusion-body myositis. Source of the model's central design decision: in DM the muscle is injured through the vessel, not by direct CD8 cytotoxicity.
 
-3. **Gitiaux C, Latroche C, Weiss-Gayet M, et al.**  
-   Myogenic Progenitor Cells Exhibit Type I Interferon-Driven Proangiogenic Properties and Molecular Signature During Juvenile Dermatomyositis.  
-   *Arthritis Rheumatol.* 2018;70(1):134-145.  
-   https://pubmed.ncbi.nlm.nih.gov/28941175/
+3. **2017 European League Against Rheumatism/American College of Rheumatology Classification Criteria for Adult and Juvenile Idiopathic Inflammatory Myopathies and Their Major Subgroups**  
+   Lundberg IE, Tjärnlund A, Bottai M, et al. *Arthritis Rheumatol. 2017;69(12):2271-2282.*  
+   https://pubmed.ncbi.nlm.nih.gov/29106061/  
+   Current classification. Defines the DM subgroup the simulated patients belong to.
 
-4. **Salajegheh M, Kong SW, Pinkus JL, et al.**  
-   Interferon-stimulated gene 15 (ISG15) conjugates proteins in dermatomyositis muscle with perifascicular atrophy.  
-   *Ann Neurol.* 2010;67(1):53-63.  
-   https://pubmed.ncbi.nlm.nih.gov/20186858/
+4. **Idiopathic inflammatory myopathies**  
+   Lundberg IE, Fujimoto M, Vencovsky J, et al. *Nat Rev Dis Primers. 2021;7(1):86.*  
+   https://pubmed.ncbi.nlm.nih.gov/34857798/  
+   Primer covering epidemiology, serology, pathology and treatment; the background against which the model's parameter ranges were set.
 
-5. **Greenberg SA, Pinkus JL, Pinkus GS, et al.**  
-   Interferon-alpha/beta-mediated innate immune mechanisms in dermatomyositis.  
-   *Ann Neurol.* 2005;57(5):664-78.  
-   https://pubmed.ncbi.nlm.nih.gov/15852401/
+5. **Incidence of dermatomyositis and clinically amyopathic dermatomyositis: a population-based study in Olmsted County, Minnesota**  
+   Bendewald MJ, Wetter DA, Li X, et al. *Arch Dermatol. 2010;146(1):26-30.*  
+   https://pubmed.ncbi.nlm.nih.gov/20083689/  
+   Incidence about 9.6 per million per year, with roughly a fifth clinically amyopathic. Justifies carrying an amyopathic branch at all.
 
-6. **Kissel JT, Mendell JR, Rammohan KW.**  
-   Microvascular deposition of complement membrane attack complex in dermatomyositis.  
-   *N Engl J Med.* 1986;314(6):329-34.  
-   https://pubmed.ncbi.nlm.nih.gov/3945256/
-
-7. **Emslie-Smith AM, Engel AG.**  
-   Microvascular changes in early and advanced dermatomyositis: a quantitative study.  
-   *Ann Neurol.* 1990;27(4):343-56.  
-   https://pubmed.ncbi.nlm.nih.gov/2353792/
-
-8. **Suárez-Calvet X, Gallardo E, Pinal-Fernandez I, et al.**  
-   RIG-I expression in perifascicular myofibers is a reliable biomarker of dermatomyositis.  
-   *Arthritis Res Ther.* 2017;19(1):174.  
-   https://pubmed.ncbi.nlm.nih.gov/28738907/
-
-9. **Nombel A, Fabien N, Coutant F.**  
-   Dermatomyositis With Anti-MDA5 Antibodies: Bioclinical Features, Pathogenesis and Emerging Therapies.  
-   *Front Immunol.* 2021;12:773352.  
-   https://pubmed.ncbi.nlm.nih.gov/34745149/
-
-10. **Goebels N, Michaelis D, Engelhardt M, et al.**  
-    Differential expression of perforin in muscle-infiltrating T cells in polymyositis and dermatomyositis.  
-    *J Clin Invest.* 1996;97(12):2905-10.  
-    https://pubmed.ncbi.nlm.nih.gov/8675705/
+6. **Clinically amyopathic dermatomyositis: what can we now tell our patients?**  
+   Sontheimer RD. *Arch Dermatol. 2010;146(1):76-80.*  
+   https://pubmed.ncbi.nlm.nih.gov/20083698/  
+   Defines clinically amyopathic DM — skin disease with normal or near-normal muscle. The phenotype the model reproduces when the anti-MDA5 switch is on: high CDASI, normal CK, lung-driven mortality.
 
 ---
 
-## Section 2: Myositis-Specific Autoantibodies (MSAs)
+## 2. Type I interferon in dermatomyositis
 
-11. **Hoshino K, Muro Y, Sugiura K, et al.**  
-    Anti-MDA5 and anti-TIF1-gamma antibodies have clinical significance for patients with dermatomyositis.  
-    *Rheumatology (Oxford).* 2010;49(9):1726-33.  
-    https://pubmed.ncbi.nlm.nih.gov/20501546/
+7. **Interferon-alpha/beta-mediated innate immune mechanisms in dermatomyositis**  
+   Greenberg SA, Pinkus JL, Pinkus GS, et al. *Ann Neurol. 2005;57(5):664-78.*  
+   https://pubmed.ncbi.nlm.nih.gov/15852401/  
+   Plasmacytoid dendritic cells and interferon-inducible transcripts localise to perifascicular muscle. The paper that made type I interferon the organising principle of DM, and of this model's IFN state.
 
-12. **Hamaguchi Y, Kuwana M, Hoshino K, et al.**  
-    Clinical correlations with dermatomyositis-specific autoantibodies in adult Japanese patients with dermatomyositis: a multicenter cross-sectional study.  
-    *Arch Dermatol.* 2011;147(4):391-8.  
-    https://pubmed.ncbi.nlm.nih.gov/21482889/
+8. **An interferon signature in the peripheral blood of dermatomyositis patients is associated with disease activity**  
+   Baechler EC, Bauer JW, Slattery CA, et al. *Mol Med. 2007;13(1-2):59-68.*  
+   https://pubmed.ncbi.nlm.nih.gov/17515957/  
+   Blood interferon score tracks activity over time. Calibration target for the model's ISG compartment as a longitudinal biomarker rather than a fixed trait.
 
-13. **Betteridge ZE, Gunawardena H, McHugh NJ.**  
-    Novel autoantibodies and clinical phenotypes in adult and juvenile myositis.  
-    *Arthritis Res Ther.* 2011;13(2):209.  
-    https://pubmed.ncbi.nlm.nih.gov/21457520/
+9. **Interferon-stimulated gene 15 (ISG15) conjugates proteins in dermatomyositis muscle with perifascicular atrophy**  
+   Salajegheh M, Kong SW, Pinkus JL, et al. *Ann Neurol. 2010;67(1):53-63.*  
+   https://pubmed.ncbi.nlm.nih.gov/20186858/  
+   ISGylation is concentrated in exactly the perifascicular fibres that atrophy. Supports coupling the model's ISG signal directly to the perifascicular myofibre loss term.
 
-14. **Trallero-Araguás E, Rodrigo-Pendás JÁ, Selva-O'Callaghan A, et al.**  
-    Usefulness of anti-p155 autoantibody for diagnosing cancer-associated dermatomyositis: a systematic review and meta-analysis.  
-    *Arthritis Rheum.* 2012;64(2):523-32.  
-    https://pubmed.ncbi.nlm.nih.gov/21953614/
+10. **Interferon and biologic signatures in dermatomyositis skin: specificity and heterogeneity across diseases**  
+    Wong D, Kea B, Pesich R, et al. *PLoS One. 2012;7(1):e29161.*  
+    https://pubmed.ncbi.nlm.nih.gov/22235269/  
+    Interferon signature in lesional skin, distinct in degree from lupus and psoriasis. Basis for driving the CDASI compartment from ISG rather than from the muscle axis.
 
-15. **Sato S, Hirakata M, Kuwana M, et al.**  
-    Autoantibodies to a 140-kd polypeptide, CADM-140, in Japanese patients with clinically amyopathic dermatomyositis.  
-    *Arthritis Rheum.* 2005;52(5):1571-6.  
-    https://pubmed.ncbi.nlm.nih.gov/15880816/
+11. **Identification of distinctive interferon gene signatures in different types of myositis**  
+    Pinal-Fernandez I, Casal-Dominguez M, Derfoul A, et al. *Neurology. 2019;93(12):e1193-e1204.*  
+    https://pubmed.ncbi.nlm.nih.gov/31434690/  
+    Type I interferon dominates DM while type II dominates antisynthetase and IBM. Reason the model carries a type I axis only.
 
-16. **Aggarwal R, Cassidy E, Fertig N, et al.**  
-    Patients with non-Jo-1 anti-tRNA-synthetase autoantibodies have worse survival than Jo-1 positive patients.  
-    *Ann Rheum Dis.* 2014;73(1):227-32.  
-    https://pubmed.ncbi.nlm.nih.gov/23422076/
-
-17. **Tiniakou E, Mecoli CA, Kelly W, et al.**  
-    Anti-MDA5-positive dermatomyositis and remission in a single referral centre population.  
-    *Clin Exp Rheumatol.* 2023;41(2):309-315.  
-    https://pubmed.ncbi.nlm.nih.gov/36826791/
+12. **Sarcoplasmic MxA expression: A valuable marker of dermatomyositis**  
+    Uruha A, Nishikawa A, Tsuburaya RS, et al. *Neurology. 2017;88(5):493-500.*  
+    https://pubmed.ncbi.nlm.nih.gov/28039312/  
+    Sarcoplasmic MxA is a sensitive and specific histological read-out of interferon signalling in DM muscle; the tissue-level counterpart of the model's ISG state.
 
 ---
 
-## Section 3: Interstitial Lung Disease (ILD) in DM
+## 3. Complement, the capillary bed and perifascicular atrophy
 
-18. **Mukae H, Ishimoto H, Sakamoto N, et al.**  
-    Clinical differences between interstitial lung disease associated with clinically amyopathic dermatomyositis and classic dermatomyositis.  
-    *Chest.* 2009;136(5):1341-1347.  
-    https://pubmed.ncbi.nlm.nih.gov/19581351/
+13. **Microvascular deposition of complement membrane attack complex in dermatomyositis**  
+    Kissel JT, Mendell JR, Rammohan KW. *N Engl J Med. 1986;314(6):329-34.*  
+    https://pubmed.ncbi.nlm.nih.gov/3945256/  
+    C5b-9 on endomysial capillaries precedes inflammation. The observation the model's COMP to CAP coupling encodes.
 
-19. **Ideura G, Hanaoka M, Koizumi T, et al.**  
-    Interstitial lung disease associated with amyopathic dermatomyositis: review of 18 cases.  
-    *Respir Med.* 2007;101(7):1406-11.  
-    https://pubmed.ncbi.nlm.nih.gov/17353121/
+14. **Microvascular changes in early and advanced dermatomyositis: a quantitative study**  
+    Emslie-Smith AM, Engel AG. *Ann Neurol. 1990;27(4):343-56.*  
+    https://pubmed.ncbi.nlm.nih.gov/2353792/  
+    Quantifies capillary dropout and its perifascicular gradient. Source of the model's capillary density loss fraction and of the lag between vascular injury and measurable weakness.
 
-20. **Gono T, Kawaguchi Y, Satoh T, et al.**  
-    Clinical manifestation and prognostic factor in anti-melanoma differentiation-associated gene 5 antibody-associated interstitial lung disease as a complication of dermatomyositis.  
-    *Rheumatology (Oxford).* 2010;49(9):1713-9.  
-    https://pubmed.ncbi.nlm.nih.gov/20498012/
+15. **Microvascular alterations and the role of complement in dermatomyositis**  
+    Lahoria R, Selcen D, Engel AG. *Brain. 2016;139(Pt 7):1891-903.*  
+    https://pubmed.ncbi.nlm.nih.gov/27190020/  
+    Modern re-examination of the capillary lesion and of complement deposition, including cases without classical perifascicular atrophy.
 
-21. **Yoshifuji H, Fujii T, Kobayashi S, et al.**  
-    Anti-aminoacyl-tRNA synthetase antibodies in clinical course prediction of interstitial lung disease complicated with idiopathic inflammatory myopathies.  
-    *Autoimmunity.* 2006;39(3):233-41.  
-    https://pubmed.ncbi.nlm.nih.gov/16769657/
-
-22. **Marie I, Hachulla E, Hatron PY, et al.**  
-    Polymyositis and dermatomyositis: short term and longterm outcome, and predictive factors of prognosis.  
-    *J Rheumatol.* 2001;28(10):2230-7.  
-    https://pubmed.ncbi.nlm.nih.gov/11669162/
+16. **High-dose intravenous immunoglobulin exerts its beneficial effect in patients with dermatomyositis by blocking endomysial deposition of activated complement fragments**  
+    Basta M, Dalakas MC. *J Clin Invest. 1994;94(5):1729-35.*  
+    https://pubmed.ncbi.nlm.nih.gov/7962520/  
+    Mechanism of IVIG in DM: interception of C3b and reduced MAC deposition, with capillary recovery. Justifies the model's direct IVIG effect on the complement compartment alongside the FcRn effect on autoantibody.
 
 ---
 
-## Section 4: Treatment — Corticosteroids & Conventional DMARDs
+## 4. Myositis-specific autoantibodies
 
-23. **Choy EH, Isenberg DA.**  
-    Treatment of dermatomyositis and polymyositis.  
-    *Rheumatology (Oxford).* 2002;41(1):7-13.  
-    https://pubmed.ncbi.nlm.nih.gov/11792873/
+17. **Autoantibodies in myositis**  
+    McHugh NJ, Tansley SL. *Nat Rev Rheumatol. 2018;14(5):290-302.*  
+    https://pubmed.ncbi.nlm.nih.gov/29674612/  
+    Review of the myositis-specific antibody families and the phenotypes they mark. Source of the model's serology-as-covariate design.
 
-24. **Bunch TW, Worthington JW, Combs JJ, et al.**  
-    Azathioprine with prednisone for polymyositis. A controlled, clinical trial.  
-    *Ann Intern Med.* 1980;92(3):365-9.  
-    https://pubmed.ncbi.nlm.nih.gov/6986827/
+18. **RNA helicase encoded by melanoma differentiation-associated gene 5 is a major autoantigen in patients with clinically amyopathic dermatomyositis: Association with rapidly progressive interstitial lung disease**  
+    Sato S, Hoshino K, Satoh T, et al. *Arthritis Rheum. 2009;60(7):2193-200.*  
+    https://pubmed.ncbi.nlm.nih.gov/19565506/  
+    Identifies MDA5 as the CADM-140 antigen and ties it to rapidly progressive ILD. The MDA5 switch in the model moves the lung axis, not the muscle axis, because of this.
 
-25. **Vencovský J, Jarosová K, Machácek S, et al.**  
-    Cyclosporine A versus methotrexate in the treatment of polymyositis and dermatomyositis.  
-    *Scand J Rheumatol.* 2000;29(2):95-102.  
-    https://pubmed.ncbi.nlm.nih.gov/10777122/
+19. **A novel autoantibody to a 155-kd protein is associated with dermatomyositis**  
+    Targoff IN, Mamyrova G, Trieu EP, et al. *Arthritis Rheum. 2006;54(11):3682-9.*  
+    https://pubmed.ncbi.nlm.nih.gov/17075819/  
+    Description of anti-p155, later anti-TIF1-gamma. The TIF1G covariate in the model derives from this specificity.
 
-26. **Dalakas MC, Illa I, Dambrosia JM, et al.**  
-    A controlled trial of high-dose intravenous immune globulin infusions as treatment for dermatomyositis.  
-    *N Engl J Med.* 1993;329(27):1993-2000.  
-    https://pubmed.ncbi.nlm.nih.gov/8247075/
+20. **The mucocutaneous and systemic phenotype of dermatomyositis patients with antibodies to MDA5 (CADM-140): a retrospective study**  
+    Fiorentino D, Chung L, Zwerner J, et al. *J Am Acad Dermatol. 2011;65(1):25-34.*  
+    https://pubmed.ncbi.nlm.nih.gov/21531040/  
+    Cutaneous ulceration, palmar papules and arthritis in anti-MDA5 disease; the skin phenotype the model keeps severe while CK stays normal.
 
-27. **Oddis CV, Reed AM, Aggarwal R, et al.**  
-    Rituximab in the treatment of refractory adult and juvenile dermatomyositis and adult polymyositis: a randomized, placebo-phase trial.  
-    *Arthritis Rheum.* 2013;65(2):314-24.  
-    https://pubmed.ncbi.nlm.nih.gov/23124935/
+21. **Different phenotypes in dermatomyositis associated with anti-MDA5 antibody: Study of 121 cases**  
+    Allenbach Y, Uzunhan Y, Toquet S, et al. *Neurology. 2020;95(1):e70-e78.*  
+    https://pubmed.ncbi.nlm.nih.gov/32487712/  
+    Three distinct anti-MDA5 clusters, with very different lung outcomes. Source of the spread in the model's MDA5-positive scenario rather than a single trajectory.
 
----
-
-## Section 5: Rituximab & Biologic Therapies
-
-28. **Wolstencroft PW, Fiorentino DF.**  
-    Dermatomyositis Clinical and Pathological Phenotypes Associated with Myositis-Specific Autoantibodies.  
-    *Curr Rheumatol Rep.* 2018;20(5):28.  
-    https://pubmed.ncbi.nlm.nih.gov/29637414/
-
-29. **Allenbach Y, Guiguet M, Rigolet A, et al.**  
-    Efficacy of Rituximab in Refractory Inflammatory Myopathies Associated with Anti- Synthetase Auto-Antibodies: An Open-Label, Phase II Trial.  
-    *PLoS One.* 2015;10(11):e0133702.  
-    https://pubmed.ncbi.nlm.nih.gov/26539981/
-
-30. **Dankó K, Ponyi A, Constantin T, et al.**  
-    Long-term survival of patients with idiopathic inflammatory myopathies according to clinical features: a longitudinal study of 162 cases.  
-    *Medicine (Baltimore).* 2004;83(1):35-42.  
-    https://pubmed.ncbi.nlm.nih.gov/14747766/
-
-31. **Moghadam-Kia S, Charlton D, Aggarwal R, Oddis CV.**  
-    Management of refractory cutaneous dermatomyositis: potential role of Janus kinase inhibition with tofacitinib.  
-    *Rheumatology (Oxford).* 2019;58(6):1011-1015.  
-    https://pubmed.ncbi.nlm.nih.gov/30608616/
+22. **Enhanced autoantigen expression in regenerating muscle cells in idiopathic inflammatory myopathy**  
+    Casciola-Rosen L, Nagaraju K, Plotz P, et al. *J Exp Med. 2005;201(4):591-601.*  
+    https://pubmed.ncbi.nlm.nih.gov/15728237/  
+    Myositis autoantigens are expressed at high level in regenerating myoblasts, giving a feed-forward loop between damage, regeneration and antigen supply — the positive feedback between the model's muscle and autoantibody states.
 
 ---
 
-## Section 6: JAK Inhibitors (Baricitinib/Ruxolitinib)
+## 5. Muscle injury, regeneration and creatine kinase
 
-32. **Papadopoulou C, Hong Y, Omoyinmi E, et al.**  
-    Janus kinase 1/2 inhibition with baricitinib in the treatment of juvenile dermatomyositis.  
-    *Brain.* 2019;142(3):e8.  
-    https://pubmed.ncbi.nlm.nih.gov/30715143/
+23. **Activation of the endoplasmic reticulum stress response in autoimmune myositis: potential role in muscle fiber damage and dysfunction**  
+    Nagaraju K, Casciola-Rosen L, Lundberg I, et al. *Arthritis Rheum. 2005;52(6):1824-35.*  
+    https://pubmed.ncbi.nlm.nih.gov/15934115/  
+    Non-immune, MHC-class-I-driven ER stress contributes to weakness independently of cell killing. Supports the model's separation of fibre mass from fibre function.
 
-33. **Wallwork RS, Paik JJ, Kim H.**  
-    Current evidence for janus kinase inhibitors in adult and juvenile dermatomyositis and key comparisons.  
-    *Expert Opin Pharmacother.* 2024;25(12):1625-1645.  
-    https://pubmed.ncbi.nlm.nih.gov/39136388/
+24. **Cellular and molecular regulation of muscle regeneration**  
+    Chargé SB, Rudnicki MA. *Physiol Rev. 2004;84(1):209-38.*  
+    https://pubmed.ncbi.nlm.nih.gov/14715915/  
+    Satellite-cell biology and the time course of regeneration. Source of the model's myofibre recovery rate and of the weeks-to-months lag behind enzyme normalisation.
 
-34. **Harrington R, Al Nokhatha SA, Conway R.**  
-    JAK Inhibitors in Rheumatoid Arthritis: An Evidence-Based Review on the Emerging Clinical Data.  
-    *J Inflamm Res.* 2020;13:519-531.  
-    https://pubmed.ncbi.nlm.nih.gov/32982367/
+25. **Glucocorticoid-induced skeletal muscle atrophy**  
+    Schakman O, Kalista S, Barbé C, et al. *Int J Biochem Cell Biol. 2013;45(10):2163-72.*  
+    https://pubmed.ncbi.nlm.nih.gov/23806868/  
+    Mechanisms of steroid myopathy. The model's prednisolone exposure accumulator feeds an atrophy term from this, which is why very long high-dose scenarios lose MMT-8 again.
 
-35. **Kim H, Dill S, O'Brien M, et al.**  
-    Janus kinase (JAK) inhibition with baricitinib in refractory juvenile dermatomyositis.  
-    *Ann Rheum Dis.* 2021;80(3):406-408.  
-    https://pubmed.ncbi.nlm.nih.gov/32843325/
+26. **Relationship between serum creatine kinase level and corticosteroid therapy in polymyositis-dermatomyositis**  
+    Oddis CV, Medsger TA. *J Rheumatol. 1988;15(5):807-11.*  
+    https://pubmed.ncbi.nlm.nih.gov/3172094/  
+    CK falls ahead of strength under steroids and is an unreliable sole guide to tapering. Calibration target for the offset between the model's CK and MMT-8 trajectories.
 
-36. **Kurtzman DJB, Vleugels RA.**  
-    Anti-melanoma differentiation-associated gene 5 (MDA5) dermatomyositis: A concise review with an emphasis on distinctive clinical features.  
-    *J Am Acad Dermatol.* 2018;78(4):776-785.  
-    https://pubmed.ncbi.nlm.nih.gov/29229575/
-
----
-
-## Section 7: Clinical Assessment Tools & Endpoints
-
-37. **Rider LG, Koziol D, Giannini EH, et al.**  
-    Validation of manual muscle testing and a subset of eight muscles for adult and juvenile idiopathic inflammatory myopathies.  
-    *Arthritis Care Res (Hoboken).* 2010;62(4):465-72.  
-    https://pubmed.ncbi.nlm.nih.gov/20391500/
-
-38. **Rider LG, Giannini EH, Harris-Love M, et al.**  
-    Defining Clinical Improvement in Adult and Juvenile Myositis.  
-    *J Rheumatol.* 2003;30(3):603-17.  
-    https://pubmed.ncbi.nlm.nih.gov/12610824/
-
-39. **Anyanwu CO, Fiorentino DF, Chung L, et al.**  
-    Validation of the Cutaneous Dermatomyositis Disease Area and Severity Index: characterizing disease severity and assessing responsiveness to clinical change.  
-    *Br J Dermatol.* 2015;173(4):969-74.  
-    https://pubmed.ncbi.nlm.nih.gov/25994337/
-
-40. **Aggarwal R, Rider LG, Ruperto N, et al.**  
-    2016 American College of Rheumatology/European League Against Rheumatism criteria for minimal, moderate, and major clinical response in adult dermatomyositis and polymyositis: An International Myositis Assessment and Clinical Studies Group/Paediatric Rheumatology International Trials Organisation Collaborative Initiative.  
-    *Ann Rheum Dis.* 2017;76(5):792-801.  
-    https://pubmed.ncbi.nlm.nih.gov/28385805/
-
-41. **Ruperto N, Pistorio A, Oliveira S, et al.**  
-    Prednisone versus prednisone plus ciclosporin versus prednisone plus methotrexate in new-onset juvenile dermatomyositis: a randomised trial.  
-    *Lancet.* 2016;387(10019):671-678.  
-    https://pubmed.ncbi.nlm.nih.gov/26645190/
+27. **Predictors of survival in a cohort of patients with polymyositis and dermatomyositis: effect of corticosteroids, methotrexate and azathioprine**  
+    Schiopu E, Phillips K, MacDonald PM, et al. *Arthritis Res Ther. 2012;14(1):R22.*  
+    https://pubmed.ncbi.nlm.nih.gov/22284862/  
+    Long-term cohort relating CK, treatment and survival in DM and PM.
 
 ---
 
-## Section 8: Genetics, Biomarkers & Transcriptomics
+## 6. Cutaneous disease and the CDASI
 
-42. **Miller FW, Chen W, O'Hanlon TP, et al.**  
-    Genome-wide association study identifies HLA 8.1 ancestral haplotype alleles as major genetic risk factors for myositis phenotypes.  
-    *Genes Immun.* 2015;16(7):470-80.  
-    https://pubmed.ncbi.nlm.nih.gov/26291516/
+28. **Modification of the cutaneous dermatomyositis disease area and severity index, an outcome instrument**  
+    Yassaee M, Fiorentino D, Okawa J, et al. *Br J Dermatol. 2010;162(3):669-73.*  
+    https://pubmed.ncbi.nlm.nih.gov/19863510/  
+    The revised CDASI, with activity and damage scored separately. The model's CDASI output is the activity score.
 
-43. **Pinal-Fernandez I, Casal-Dominguez M, Mammen AL.**  
-    Immune-Mediated Necrotizing Myopathy.  
-    *Curr Rheumatol Rep.* 2018;20(4):21.  
-    https://pubmed.ncbi.nlm.nih.gov/29582188/
+29. **Validation of the Cutaneous Dermatomyositis Disease Area and Severity Index: characterizing disease severity and assessing responsiveness to clinical change**  
+    Anyanwu CO, Fiorentino DF, Chung L, et al. *Br J Dermatol. 2015;173(4):969-74.*  
+    https://pubmed.ncbi.nlm.nih.gov/25994337/  
+    Severity bands and the minimal clinically important difference. Source of the thresholds the Shiny app uses to label a simulated skin response.
 
-44. **Benveniste O, Guiguet M, Freebody J, et al.**  
-    Long-term observational study of sporadic inclusion body myositis.  
-    *Brain.* 2011;134(Pt 11):3176-84.  
-    https://pubmed.ncbi.nlm.nih.gov/21994327/
+30. **The validity and utility of the Cutaneous Disease Area and Severity Index (CDASI) as a clinical outcome instrument in dermatomyositis: A comprehensive review**  
+    Ahmed S, Chen KL, Werth VP. *Semin Arthritis Rheum. 2020;50(3):458-462.*  
+    https://pubmed.ncbi.nlm.nih.gov/32057402/  
+    Review of CDASI performance against other skin instruments; supports using it as the single cutaneous endpoint.
 
-45. **Huard C, Gullà SV, Bennett DV, et al.**  
-    Correlation of cutaneous disease activity with type 1 interferon gene signature and interferon β in dermatomyositis.  
-    *Br J Dermatol.* 2017;176(5):1224-1230.  
-    https://pubmed.ncbi.nlm.nih.gov/27564228/
-
----
-
-## Section 9: PK/PD & QSP Modelling References
-
-46. **Mager DE, Jusko WJ.**  
-    General pharmacokinetic model for drugs exhibiting target-mediated drug disposition.  
-    *J Pharmacokinet Pharmacodyn.* 2001;28(6):507-32.  
-    https://pubmed.ncbi.nlm.nih.gov/11999290/
-
-47. **Csajka C, Verotta D.**  
-    Pharmacokinetic-pharmacodynamic modelling: history and perspectives.  
-    *J Pharmacokinet Pharmacodyn.* 2006;33(3):227-79.  
-    https://pubmed.ncbi.nlm.nih.gov/16404503/
-
-48. **Elmokadem A, Riggs MM, Baron KT.**  
-    Quantitative Systems Pharmacology and Physiologically-Based Pharmacokinetic Modeling With mrgsolve: A Hands-On Tutorial.  
-    *CPT Pharmacometrics Syst Pharmacol.* 2019;8(12):883-893.  
-    https://pubmed.ncbi.nlm.nih.gov/31652028/
-
-49. **Jusko WJ.**  
-    Pharmacokinetics and receptor-mediated pharmacodynamics of corticosteroids.  
-    *Toxicology.* 1995;102(1-2):189-96.  
-    https://pubmed.ncbi.nlm.nih.gov/7482553/
-
-50. **Plock N, Kloft C.**  
-    Microdialysis--theoretical background and recent implementation in applied life-sciences.  
-    *Eur J Pharm Sci.* 2005;25(1):1-24.  
-    https://pubmed.ncbi.nlm.nih.gov/15854796/
-
-51. **Decker RL, Steven Ernest C 2nd, Radtke DB, et al.**  
-    A population pharmacokinetic model using allometric scaling for baricitinib in patients with juvenile idiopathic arthritis.  
-    *CPT Pharmacometrics Syst Pharmacol.* 2024;13(6):970-981.  
-    https://pubmed.ncbi.nlm.nih.gov/38532270/
-
-52. **Breedveld F, Agarwal S, Yin M, et al.**  
-    Rituximab pharmacokinetics in patients with rheumatoid arthritis: B-cell levels do not correlate with clinical response.  
-    *J Clin Pharmacol.* 2007;47(9):1119-28.  
-    https://pubmed.ncbi.nlm.nih.gov/17766699/
+31. **Development and Evaluation of the Dermatomyositis Outcomes for Muscle and Skin as an Outcome Measure in Dermatomyositis Clinical Trials**  
+    Pandya R, Dan J, Kleitsch J, et al. *JID Innov. 2025;5(2):100337.*  
+    https://pubmed.ncbi.nlm.nih.gov/39877684/  
+    Combined muscle-and-skin outcome built from a large adult DM cohort; the empirical basis for scoring the model's two target tissues jointly rather than through muscle alone.
 
 ---
 
-## Section 10: Cancer Association & Prognosis
+## 7. Interstitial lung disease, including anti-MDA5 rapidly progressive ILD
 
-53. **Leatham H, Schadt C, Chisolm S, et al.**  
-    Evidence supports blind screening for internal malignancy in dermatomyositis: Data from 2 large US dermatology cohorts.  
-    *Medicine (Baltimore).* 2018;97(2):e9639.  
-    https://pubmed.ncbi.nlm.nih.gov/29480875/
+32. **Anti-MDA5 antibody, ferritin and IL-18 are useful for the evaluation of response to treatment in interstitial lung disease with anti-MDA5 antibody-positive dermatomyositis**  
+    Gono T, Sato S, Kawaguchi Y, et al. *Rheumatology (Oxford). 2012;51(9):1563-70.*  
+    https://pubmed.ncbi.nlm.nih.gov/22589330/  
+    Serial antibody titre and ferritin track the lung. Calibration source for the model's biomarker tab in the MDA5 scenarios.
 
-54. **Qiang JK, Kim WB, Baibergenova A, Alhusayen R.**  
-    Risk of Malignancy in Dermatomyositis and Polymyositis.  
-    *J Cutan Med Surg.* 2017;21(2):131-136.  
-    https://pubmed.ncbi.nlm.nih.gov/27534779/
+33. **KL-6: a serological biomarker for interstitial lung disease in patients with polymyositis and dermatomyositis**  
+    Fathi M, Barbasso Helmers S, Lundberg IE. *J Intern Med. 2012;271(6):589-97.*  
+    https://pubmed.ncbi.nlm.nih.gov/21950266/  
+    KL-6 as an alveolar-epithelial injury marker; the observable the model's alveolitis compartment is mapped onto.
 
-55. **Selva-O'Callaghan A, Grau JM, Gámez-Cenzano C, et al.**  
-    Conventional cancer screening versus PET/CT in dermatomyositis/polymyositis.  
-    *Am J Med.* 2010;123(6):558-62.  
-    https://pubmed.ncbi.nlm.nih.gov/20569766/
+34. **Multicenter Prospective Study of the Efficacy and Safety of Combined Immunosuppressive Therapy With High-Dose Glucocorticoid, Tacrolimus, and Cyclophosphamide in Interstitial Lung Diseases Accompanied by Anti-Melanoma Differentiation-Associated Gene 5-Positive Dermatomyositis**  
+    Tsuji H, Nakashima R, Hosono Y, et al. *Arthritis Rheumatol. 2020;72(3):488-498.*  
+    https://pubmed.ncbi.nlm.nih.gov/31524333/  
+    Prospective triple therapy; survival far better than historical step-up. The benchmark the model's MDA5 combination scenarios are judged against.
+
+35. **A Matrix Prediction Model for the 6-Month Mortality Risk in Patients With Anti-Melanoma Differentiation-Associated Protein-5-Positive Dermatomyositis**  
+    Ouyang ZM, Lin JZ, Tang AJ, et al. *Front Med (Lausanne). 2022;9:860798.*  
+    https://pubmed.ncbi.nlm.nih.gov/35433730/  
+    Six-month mortality as a function of baseline risk. Calibration target for the hazard the model integrates over the MDA5 lung axis.
+
+36. **Different Multivariable Risk Factors for Rapid Progressive Interstitial Lung Disease in Anti-MDA5 Positive Dermatomyositis and Anti-Synthetase Syndrome**  
+    Zuo Y, Ye L, Chen F, et al. *Front Immunol. 2022;13:845988.*  
+    https://pubmed.ncbi.nlm.nih.gov/35320936/  
+    Shows the risk structure of rapidly progressive ILD differs between MDA5 DM and antisynthetase disease; reason the model does not reuse one lung sub-model for both.
+
+37. **Effectiveness and safety of tofacitinib versus calcineurin inhibitor in interstitial lung disease secondary to anti-MDA5-positive dermatomyositis: a multicentre cohort study**  
+    Wu W, Guo B, Sun W, et al. *Eur Respir J. 2025;65(5).*  
+    https://pubmed.ncbi.nlm.nih.gov/39884766/  
+    JAK inhibition compared head to head with calcineurin inhibition in MDA5 ILD. Supports the model's JAK-inhibitor rescue scenario acting on alveolitis rather than on fibrosis.
 
 ---
 
-*All 55 references re-verified against PubMed on 2026-12-17 by*
-`python3 scripts/validate_refs.py dermatomyositis/dm_references.md`.
+## 8. Outcome measures: MMT-8, the IMACS core set and the 2016 ACR/EULAR Total Improvement Score
+
+38. **International consensus on preliminary definitions of improvement in adult and juvenile myositis**  
+    Rider LG, Giannini EH, Brunner HI, et al. *Arthritis Rheum. 2004;50(7):2281-90.*  
+    https://pubmed.ncbi.nlm.nih.gov/15248228/  
+    The IMACS core-set measures. The six domains the model emits at each visit.
+
+39. **International consensus outcome measures for patients with idiopathic inflammatory myopathies. Development and initial validation of myositis activity and damage indices in patients with adult onset disease**  
+    Isenberg DA, Allen E, Farewell V, et al. *Rheumatology (Oxford). 2004;43(1):49-54.*  
+    https://pubmed.ncbi.nlm.nih.gov/12867580/  
+    MDAAT and the Myositis Damage Index — the activity and damage split the model keeps in its lung and skin compartments.
+
+40. **Validation of manual muscle testing and a subset of eight muscles for adult and juvenile idiopathic inflammatory myopathies**  
+    Rider LG, Koziol D, Giannini EH, et al. *Arthritis Care Res (Hoboken). 2010;62(4):465-72.*  
+    https://pubmed.ncbi.nlm.nih.gov/20391500/  
+    Shows the eight-muscle subset performs as well as the full set. Defines the MMT-8 scale, 0 to 80, that the model's strength state is reported on.
+
+41. **Measures of adult and juvenile dermatomyositis, polymyositis, and inclusion body myositis: Physician and Patient/Parent Global Activity, Manual Muscle Testing (MMT), Health Assessment Questionnaire (HAQ), Childhood Myositis Assessment Scale (CMAS), Myositis Disease Activity Assessment Tool (MDAAT), Disease Activity Score (DAS), Myositis Damage Index (MDI), Cutaneous Dermatomyositis Disease Area and Severity Index (CDASI), and others**  
+    Rider LG, Werth VP, Huber AM, et al. *Arthritis Care Res (Hoboken). 2011;63 Suppl 11:S118-57.*  
+    https://pubmed.ncbi.nlm.nih.gov/22588740/  
+    Compendium of myositis instruments with their scoring and measurement properties; the reference for every endpoint the Shiny app reports.
+
+42. **2016 American College of Rheumatology/European League Against Rheumatism criteria for minimal, moderate, and major clinical response in adult dermatomyositis and polymyositis: An International Myositis Assessment and Clinical Studies Group/Paediatric Rheumatology International Trials Organisation Collaborative Initiative**  
+    Aggarwal R, Rider LG, Ruperto N, et al. *Ann Rheum Dis. 2017;76(5):792-801.*  
+    https://pubmed.ncbi.nlm.nih.gov/28385805/  
+    The Total Improvement Score. Implemented verbatim as the model's primary endpoint, with the 20, 40 and 60 point thresholds for minimal, moderate and major response.
+
+---
+
+## 9. Therapeutics: glucocorticoid, methotrexate, IVIG, rituximab, JAK inhibition
+
+43. **Drug therapy of the idiopathic inflammatory myopathies: predictors of response to prednisone, azathioprine, and methotrexate and a comparison of their efficacy**  
+    Joffe MM, Love LA, Leff RL, et al. *Am J Med. 1993;94(4):379-87.*  
+    https://pubmed.ncbi.nlm.nih.gov/8386437/  
+    The largest comparative experience with the three conventional agents. Source of the model's steroid response fraction and of the expected methotrexate increment.
+
+44. **A controlled trial of high-dose intravenous immune globulin infusions as treatment for dermatomyositis**  
+    Dalakas MC, Illa I, Dambrosia JM, et al. *N Engl J Med. 1993;329(27):1993-2000.*  
+    https://pubmed.ncbi.nlm.nih.gov/8247075/  
+    The first controlled IVIG trial in DM, with paired biopsies showing capillary recovery. Calibration anchor for the magnitude and onset of the model's IVIG effect.
+
+45. **Prednisone versus prednisone plus ciclosporin versus prednisone plus methotrexate in new-onset juvenile dermatomyositis: a randomised trial**  
+    Ruperto N, Pistorio A, Oliveira S, et al. *Lancet. 2016;387(10019):671-678.*  
+    https://pubmed.ncbi.nlm.nih.gov/26645190/  
+    PRINTO trial. Quantifies the steroid-sparing benefit of adding methotrexate, which the model reproduces as a lower cumulative prednisolone AUC at equal response.
+
+46. **Rituximab in the treatment of refractory adult and juvenile dermatomyositis and adult polymyositis: a randomized, placebo-phase trial**  
+    Oddis CV, Reed AM, Aggarwal R, et al. *Arthritis Rheum. 2013;65(2):314-24.*  
+    https://pubmed.ncbi.nlm.nih.gov/23124935/  
+    The RIM trial. Source of the model's rituximab scenario: 83 percent eventually meeting the definition of improvement, with a median time to response near 20 weeks.
+
+47. **Predictors of clinical improvement in rituximab-treated refractory adult and juvenile dermatomyositis and adult polymyositis**  
+    Aggarwal R, Bandos A, Reed AM, et al. *Arthritis Rheumatol. 2014;66(3):740-9.*  
+    https://pubmed.ncbi.nlm.nih.gov/24574235/  
+    Antisynthetase and anti-Mi-2 positivity and lower damage predict response. Supports the serology covariates attached to the model's rituximab arm.
+
+48. **JAK inhibitor improves type I interferon induced damage: proof of concept in dermatomyositis**  
+    Ladislau L, Suárez-Calvet X, Toquet S, et al. *Brain. 2018;141(6):1609-1621.*  
+    https://pubmed.ncbi.nlm.nih.gov/29741608/  
+    Ruxolitinib reverses interferon-induced endothelial and myotube damage in vitro and in patients. Mechanistic basis for the model's JAK inhibitor acting on transduction only, collapsing ISG without lowering IFN output.
+
+49. **Study of Tofacitinib in Refractory Dermatomyositis: An Open-Label Pilot Study of Ten Patients**  
+    Paik JJ, Casciola-Rosen L, Shin JY, et al. *Arthritis Rheumatol. 2021;73(5):858-865.*  
+    https://pubmed.ncbi.nlm.nih.gov/33258553/  
+    The STIR study. All ten patients improved, with CDASI falling further and faster than the muscle measures, and with a parallel fall in the interferon chemokine score. The skin-first JAK response profile the model generates.
+
+50. **Janus kinase (JAK) inhibition with baricitinib in refractory juvenile dermatomyositis**  
+    Kim H, Dill S, O'Brien M, et al. *Ann Rheum Dis. 2021;80(3):406-408.*  
+    https://pubmed.ncbi.nlm.nih.gov/32843325/  
+    Baricitinib specifically, with interferon-score suppression alongside clinical response. The agent used in the model's JAK-inhibitor arm.
+
+51. **Trial of Intravenous Immune Globulin in Dermatomyositis**  
+    Aggarwal R, Charles-Schoeman C, Schessl J, et al. *N Engl J Med. 2022;387(14):1264-1278.*  
+    https://pubmed.ncbi.nlm.nih.gov/36198179/  
+    ProDERM. 79 percent versus 44 percent reaching at least minimal improvement at week 16 on IVIG 2 g/kg every four weeks. The model's primary IVIG calibration target, including the dosing interval used in scenarios 4 and 7.
+
+52. **Rapid Onset of Response in Adults with Dermatomyositis Receiving Dazukibart: A Phase 2, Double-Blind, Randomized, Placebo-Controlled Study**  
+    Aggarwal R, Peeva E, Fiorentino DF, et al. *Clin Cosmet Investig Dermatol. 2026;19:581733.*  
+    https://pubmed.ncbi.nlm.nih.gov/42273013/  
+    Direct interferon-beta blockade produces a large, early CDASI response. External check on the model's claim that the cutaneous compartment is interferon-driven and separable from the muscle compartment.
+
+---
+
+## 10. Pharmacokinetics of the modelled drugs
+
+53. **Pharmacokinetics of intravenous and oral prednisolone**  
+    Al-Habet S, Rogers HJ. *Br J Clin Pharmacol. 1980;10(5):503-8.*  
+    https://pubmed.ncbi.nlm.nih.gov/7437263/  
+    Essentially complete oral bioavailability. Source of the model's prednisolone F of 0.95 and of its absorption rate.
+
+54. **Dose dependent pharmacokinetics of prednisone and prednisolone in man**  
+    Rose JQ, Yurchak AM, Jusko WJ. *J Pharmacokinet Biopharm. 1981;9(4):389-417.*  
+    https://pubmed.ncbi.nlm.nih.gov/7310640/  
+    Clearance and volume rise with dose through saturable protein binding. Source of the model's clearance of about 0.10 L/h/kg and Vss near 0.59 L/kg at the 1 mg/kg doses simulated.
+
+55. **Pharmacokinetics and pharmacodynamics of systemically administered glucocorticoids**  
+    Czock D, Keller F, Rasche FM, et al. *Clin Pharmacokinet. 2005;44(1):61-98.*  
+    https://pubmed.ncbi.nlm.nih.gov/15634032/  
+    Comprehensive glucocorticoid PK/PD review including potency ratios and receptor-mediated effect delays.
+
+56. **Fifth-generation model for corticosteroid pharmacodynamics: application to steady-state receptor down-regulation and enzyme induction patterns during seven-day continuous infusion of methylprednisolone in rats**  
+    Ramakrishnan R, DuBois DC, Almon RR, et al. *J Pharmacokinet Pharmacodyn. 2002;29(1):1-24.*  
+    https://pubmed.ncbi.nlm.nih.gov/12194533/  
+    Receptor-mediated, gene-mediated corticosteroid PD with receptor down-regulation. The structural template for the model's glucocorticoid effect, and the reason sustained high dosing loses efficacy in it.
+
+57. **The population pharmacokinetics of long-term methotrexate in rheumatoid arthritis**  
+    Godfrey C, Sweeney K, Miller K, et al. *Br J Clin Pharmacol. 1998;46(4):369-76.*  
+    https://pubmed.ncbi.nlm.nih.gov/9803986/  
+    Population clearance and volume at low weekly doses. Source of the model's methotrexate CL and V1.
+
+58. **A comparison of low dose methotrexate bioavailability: oral solution, oral tablet, subcutaneous and intramuscular dosing**  
+    Jundt JW, Browne BA, Fiocco GP, et al. *J Rheumatol. 1993;20(11):1845-9.*  
+    https://pubmed.ncbi.nlm.nih.gov/8308768/  
+    Tablet bioavailability near 0.85 with parenteral routes complete. Source of the model's MTX F and of the option to switch route in the Shiny app.
+
+59. **Methotrexate and its mechanisms of action in inflammatory arthritis**  
+    Cronstein BN, Aune TM. *Nat Rev Rheumatol. 2020;16(3):145-154.*  
+    https://pubmed.ncbi.nlm.nih.gov/32066940/  
+    Polyglutamation, adenosine release and the slow onset that follows. Basis for the model's separate polyglutamate compartment with a half-life of roughly twelve days.
+
+60. **Antigenic burden and serum IgG concentrations influence rituximab pharmacokinetics in rheumatoid arthritis patients**  
+    Lioger B, Edupuganti SR, Mulleman D, et al. *Br J Clin Pharmacol. 2017;83(8):1773-1781.*  
+    https://pubmed.ncbi.nlm.nih.gov/28230269/  
+    Population rituximab PK with target-mediated and IgG-competition terms. Source of the model's rituximab disposition parameters.
+
+61. **Population Pharmacokinetic Modelling of Intravenous Immunoglobulin Treatment in Patients with Guillain-Barré Syndrome**  
+    Fokkink WJR, van Tilburg SJ, de Winter BCM, et al. *Clin Pharmacokinet. 2022;61(9):1285-1296.*  
+    https://pubmed.ncbi.nlm.nih.gov/35781631/  
+    Two-compartment IgG model with saturable elimination. Source of the model's IVIG volumes, intercompartmental clearance and the Michaelis-Menten FcRn term.
+
+62. **Pharmacokinetics of intravenous immunoglobulin and outcome in Guillain-Barré syndrome**  
+    Kuitwaard K, de Gelder J, Tio-Gillen AP, et al. *Ann Neurol. 2009;66(5):597-603.*  
+    https://pubmed.ncbi.nlm.nih.gov/19938102/  
+    The IgG increment after a standard 2 g/kg course varies widely between patients and predicts outcome. Justifies carrying IVIG exposure, not IVIG dose, as the model's driver.
+
+63. **The pharmacokinetics, pharmacodynamics, and safety of baricitinib, an oral JAK 1/2 inhibitor, in healthy volunteers**  
+    Shi JG, Chen X, Lee F, et al. *J Clin Pharmacol. 2014;54(12):1354-61.*  
+    https://pubmed.ncbi.nlm.nih.gov/24965573/  
+    First-in-human baricitinib PK with pSTAT3 inhibition. Source of the model's baricitinib absorption, clearance and the exposure at which JAK signalling is suppressed.
+
+64. **Dose/Exposure-Response Modeling to Support Dosing Recommendation for Phase III Development of Baricitinib in Patients with Rheumatoid Arthritis**  
+    Zhang X, Chua L, Ernest C, et al. *CPT Pharmacometrics Syst Pharmacol. 2017;6(12):804-813.*  
+    https://pubmed.ncbi.nlm.nih.gov/28891251/  
+    Exposure-response supporting 4 mg once daily. The dose used in the model's JAK-inhibitor scenarios.
+
+65. **Early exposure-response modeling of an interferon-beta monoclonal antibody (dazukibart) in adults with dermatomyositis**  
+    Prybylski JP, Zhu J, Banfield C, et al. *J Pharmacokinet Pharmacodyn. 2026;53(3).*  
+    https://pubmed.ncbi.nlm.nih.gov/41874840/  
+    Quantitative exposure-response for interferon-beta neutralisation in DM; the closest published analogue to the interferon arm of this model.
+
+---
+
+## 11. B-cell depletion, plasma-cell biology and FcRn
+
+66. **Reconstitution of peripheral blood B cells after depletion with rituximab in patients with rheumatoid arthritis**  
+    Leandro MJ, Cambridge G, Ehrenstein MR, et al. *Arthritis Rheum. 2006;54(2):613-20.*  
+    https://pubmed.ncbi.nlm.nih.gov/16447239/  
+    Depletion and repopulation kinetics, with naive cells returning first. Source of the model's B-cell depletion rate and the six-to-twelve-month repopulation time.
+
+67. **Autoantibody levels in myositis patients correlate with clinical response during B cell depletion with rituximab**  
+    Aggarwal R, Oddis CV, Goudeau D, et al. *Rheumatology (Oxford). 2016;55(6):991-9.*  
+    https://pubmed.ncbi.nlm.nih.gov/26888854/  
+    Within the RIM trial, falling autoantibody titre tracked clinical improvement. Direct support for the model's autoantibody state as the link between B-cell depletion and endpoint change.
+
+68. **Competence and competition: the challenge of becoming a long-lived plasma cell**  
+    Radbruch A, Muehlinghaus G, Luger EO, et al. *Nat Rev Immunol. 2006;6(10):741-50.*  
+    https://pubmed.ncbi.nlm.nih.gov/16977339/  
+    Long-lived, CD20-negative plasma cells survive in niches. Reason the model keeps a plasma-cell compartment that rituximab cannot touch, and why autoantibody falls only partially after depletion.
+
+69. **FcRn: the neonatal Fc receptor comes of age**  
+    Roopenian DC, Akilesh S. *Nat Rev Immunol. 2007;7(9):715-25.*  
+    https://pubmed.ncbi.nlm.nih.gov/17703228/  
+    FcRn-mediated IgG recycling and its saturability. The mechanism behind the model's IVIG effect on autoantibody catabolism.
+
+70. **The protection receptor for IgG catabolism is the beta2-microglobulin-containing neonatal intestinal transport receptor**  
+    Junghans RP, Anderson CL. *Proc Natl Acad Sci U S A. 1996;93(11):5512-6.*  
+    https://pubmed.ncbi.nlm.nih.gov/8643606/  
+    Identifies FcRn as the receptor that protects IgG from catabolism. Source of the saturable elimination structure used for the model's IgG compartment.
+
+---
+
+## 12. Malignancy association
+
+71. **Frequency of specific cancer types in dermatomyositis and polymyositis: a population-based study**  
+    Hill CL, Zhang Y, Sigurgeirsson B, et al. *Lancet. 2001;357(9250):96-100.*  
+    https://pubmed.ncbi.nlm.nih.gov/11197446/  
+    The standard population estimate of cancer risk in DM and the tumour types involved.
+
+72. **Usefulness of anti-p155 autoantibody for diagnosing cancer-associated dermatomyositis: a systematic review and meta-analysis**  
+    Trallero-Araguás E, Rodrigo-Pendás JÁ, Selva-O'Callaghan A, et al. *Arthritis Rheum. 2012;64(2):523-32.*  
+    https://pubmed.ncbi.nlm.nih.gov/21953614/  
+    Pooled sensitivity and specificity of anti-TIF1-gamma for cancer-associated DM. Source of the risk multiplier attached to the model's TIF1G covariate.
+
+73. **Evidence supports blind screening for internal malignancy in dermatomyositis: Data from 2 large US dermatology cohorts**  
+    Leatham H, Schadt C, Chisolm S, et al. *Medicine (Baltimore). 2018;97(2):e9639.*  
+    https://pubmed.ncbi.nlm.nih.gov/29480875/  
+    Screening yield in unselected DM patients; the basis for the malignancy flag the Shiny app raises in TIF1-gamma positive profiles.
+
+---
+
+## 13. Quantitative systems pharmacology methods
+
+74. **Quantitative Systems Pharmacology and Physiologically-Based Pharmacokinetic Modeling With mrgsolve: A Hands-On Tutorial**  
+    Elmokadem A, Riggs MM, Baron KT. *CPT Pharmacometrics Syst Pharmacol. 2019;8(12):883-893.*  
+    https://pubmed.ncbi.nlm.nih.gov/31652028/  
+    The implementation reference for this model's mrgsolve code.
+
+75. **Basic concepts in population modeling, simulation, and model-based drug development-part 2: introduction to pharmacokinetic modeling methods**  
+    Mould DR, Upton RN. *CPT Pharmacometrics Syst Pharmacol. 2013;2(4):e38.*  
+    https://pubmed.ncbi.nlm.nih.gov/23887688/  
+    Compartmental modelling conventions followed by the PK block.
+
+76. **General pharmacokinetic model for drugs exhibiting target-mediated drug disposition**  
+    Mager DE, Jusko WJ. *J Pharmacokinet Pharmacodyn. 2001;28(6):507-32.*  
+    https://pubmed.ncbi.nlm.nih.gov/11999290/  
+    The target-mediated disposition framework behind the rituximab and IVIG elimination terms.
+
+---
+
+## How these were checked
+
+```bash
+# the identifiers in this file, re-fetched from NCBI
+grep -o 'pubmed.ncbi.nlm.nih.gov/[0-9]*' dm_references.md | sed 's#.*/##' | sort -u > ids.txt
+curl -s "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=$(paste -sd, ids.txt)"
+
+# or, from the repository root
+python3 scripts/validate_refs.py dermatomyositis/dm_references.md
+```
+
+76 references, 13 sections.
