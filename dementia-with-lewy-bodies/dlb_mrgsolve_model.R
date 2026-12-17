@@ -34,8 +34,17 @@
 ##      because limbic a-syn is high in DLB (so D2 supersensitivity never
 ##      develops), and because the same D2-blocking exposure therefore leaves
 ##      far less residual signal than it would in PD or AD.  Run scenarios
-##      8 / 9 / 16 back to back: identical risperidone exposure, three
+##      12 / 13 / 14 back to back: identical risperidone exposure, three
 ##      different phenotypes, three different outcomes, one equation.
+##
+##      CAVEAT, added 2026-12-17 after measuring it.  Of the three facts
+##      listed above, the model delivers two.  The ChEI contrast (DLB/AD
+##      ratio 1.29 at 12 weeks) and the neuroleptic contrast (NSENS 0.46 vs
+##      0.006) are genuine outputs of the receptor equations.  The levodopa
+##      contrast is NOT: the model separates DLB from PD-dementia by only
+##      3.4 percentage points (-18.5% vs -21.9%), and switching off the term
+##      that is supposed to cause it makes levodopa work LESS rather than
+##      more.  See the note at UPCAP in $ODE, and checks E13 / F10.
 ##
 ##  (2) COGNITIVE FLUCTUATION IS A VARIANCE, NOT A SEVERITY.
 ##
@@ -310,7 +319,7 @@ library(mrgsolve)
 
 dlb_code <- r"---(
 $PROB
-# Dementia with Lewy Bodies QSP model (64 ODEs)
+# Dementia with Lewy Bodies QSP model (66 ODEs)
 
 $PARAM @annotated
 // ---------------------------------------------------------------- PHENOTYPE
@@ -767,6 +776,21 @@ FLUC_0 = SIGN0*(FLBASE + BS0*NG0);
 COG_0  = MMSE0 - WSYN*(1.0 - SYND_0) - WATTC*fmax(1.0 - ATTM_0/0.95, 0.0)
                 - WFLUCC*FLUC_0 - 3.0*PTAU_0
                 - WACHC*fmax(CHREF - CH0, 0.0);
+// The three SLOW receptor fields and the lysosomal pair were left at their
+// $INIT values (all exactly 1.0) in the first version of this file, so every
+// simulation began with an AD-like receptor field whatever the phenotype, and
+// a GBA1 N370S carrier began with completely normal GCase.  Their time
+// constants are 1/KHT2A = 91 d, 1/KD2R = 83 d and 1/KGCIN = 3.3 d, so the
+// phenotype and the genotype only appeared in the receptor read-outs months
+// into each run -- in the GBA1 arms, after the ambroxol start time being
+// compared.  Each is now opened AT the equilibrium its own ODE defines for
+// the initial pathology, exactly as ACHS_0, M1R_0, ATTM_0 and FLUC_0 are.
+double OLIGT0 = OLIGB_0 + OLIGL_0 + OLIGN_0;
+GCASE_0  = GCMAX*GBAF/(1.0 + pow(fmax(OLIGT0,0.0)/KIOL, HOL));
+GLCCER_0 = KGLSYN/(KGLDEG*fmax(GCASE_0,1e-6) + KGLBAS);
+D2R_0    = 1.0 + KD2UP*fmax(1.0 - DAS_0/0.95, 0.0)*exp(-KSUPP*OLIGL_0);
+HT2A_0   = 1.0 + KH2UP*fmax(1.0 - RAPHE_0, 0.0) + KH2NEO*FIBN_0;
+
 double DSG0 = pow(fmax(DAS_0,0.0), TERMEXP)*D2R_0*exp(-KSUPP*OLIGL_0);
 MOT_0  = MOTAGE + MOTMAX*pow(K50M, HMOT)/(pow(K50M, HMOT) + pow(fmax(DSG0,1e-9), HMOT))
          + MOTNDA*(FIBN_0 + 0.5*FIBL_0);
@@ -892,7 +916,7 @@ dxdt_SYND  = -KLSYN * SYND * (TOXN + TOXL + KTAUN*PTAU) * EXCITO;
 dxdt_CARBA = KCARB*CRIV*(1.0 - CARBA) - KDECARB*CARBA;
 dxdt_CARBB = RIVBCH*KCARB*CRIV*(1.0 - CARBB) - KDECARB*CARBB;
 
-double OCCDON = CDON > 0 ? DONEFF/(IC50DON + DONEFF) : DONEFF/(IC50DON + DONEFF);
+double OCCDON = DONEFF/(IC50DON + DONEFF);
 double OCCGAL = GALON*GALINH;
 INHACHE  = 1.0 - (1.0 - CARBA)*(1.0 - OCCDON)*(1.0 - OCCGAL);
 INHBCHE  = CARBB;
@@ -940,11 +964,29 @@ dxdt_DAS = KDAS*SNC*(1.0 + ZONF) + LDCONV - KDAD*DAS;
 // because the postsynaptic striatal/limbic neuron is itself diseased in DLB
 // and is not in early PD.  This one term produces BOTH the blunted levodopa
 // response AND the neuroleptic sensitivity, without either being coded.
-// POSTI is the integrity of the postsynaptic striatal/limbic signal-
+// UPCAP is the integrity of the postsynaptic striatal/limbic signal-
 // transduction apparatus.  It is destroyed by limbic a-syn, which is high in
-// DLB and low in early PD.  It appears in BOTH the levodopa response and the
-// residual-signal calculation, so ONE term produces the blunted L-DOPA effect
-// AND the neuroleptic sensitivity.  Neither is coded anywhere.
+// DLB and low in early PD.
+//
+// CORRECTED 2026-12-17 (validation pass).  The first version of this comment
+// claimed this one term produced BOTH the blunted levodopa response AND the
+// neuroleptic sensitivity.  Measuring it says otherwise.  Setting KSUPP to 0
+// and re-running scenario 15 against scenario 01:
+//
+//     KSUPP = 3.20  ->  levodopa moves MDS-UPDRS III by -5.04 points
+//     KSUPP = 0     ->  levodopa moves MDS-UPDRS III by -2.47 points
+//
+// i.e. removing the limbic suppression makes levodopa work LESS, not more.
+// The sign is the opposite of the claim.  The reason is that UPCAP multiplies
+// DADRIVE, which enters MOTTGT through a saturating Hill: a patient with
+// UPCAP intact already sits high on that sigmoid, where the same increment of
+// dopamine buys less motor score.  What actually blunts levodopa in this model
+// is MOTNDA*(FIBN + 0.5*FIBL) -- the non-dopaminergic axial/cortical burden
+// that no dopaminergic drug can touch.
+//
+// The neuroleptic half of the claim does hold: KSUPP = 3.20 gives NSENS 0.502
+// and KSUPP = 0 gives 0.281.  Checks F9 and F10 in dlb_checks.R pin both
+// halves down so this cannot drift back.
 UPCAP = exp(-KSUPP*OLIGL);
 D2TGT = 1.0 + KD2UP*fmax(1.0 - DAS/0.95, 0.0)*UPCAP;
 dxdt_D2R = KD2R*(D2TGT - D2R);
@@ -1129,7 +1171,6 @@ EEGF   = 5.6 + 3.9*fmin(fmax(THALD*(0.5 + 0.5*ATTM),0.0),1.0);  // dominant EEG 
 // ---- capture-only conveniences --------------------------------------------
 double SURV = exp(-CUMH);
 double AGE  = AGE0 + TIME/365.25;
-double PCTLD = 0.0;
 
 $CAPTURE @annotated
 CRIV : rivastigmine plasma (ng/mL)

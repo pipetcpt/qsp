@@ -193,10 +193,10 @@ digraph DLB_QSP {
     D_DAT   [label="Striatal DAT density\n(DaTSCAN — reduced;\ndiagnostic indicative biomarker)", fillcolor="#fdf3d0"];
     D_VMAT  [label="VMAT2 vesicular storage\n→ buffering of exogenous\nL-DOPA is LOST", fillcolor="#fdf3d0"];
     D_DA    [label="Striatal dopamine", fillcolor="#fdf3d0"];
-    D_D2    [label="Postsynaptic striatal D2R\n★ NOT up-regulated\n(in PD it is — this is the\nsingle most consequential\ndifference)", fillcolor="#f7c9a0"];
+    D_D2    [label="Postsynaptic striatal D2R  [D2R]\n★ NOT up-regulated\n(in PD it is — this is the\nsingle most consequential\ndifference)\ncapacity gated by limbic α-syn:\nUPCAP = exp(−KSUPP·OLIG_limbic)", fillcolor="#f7c9a0"];
     D_D1    [label="D1R / direct pathway", fillcolor="#fdf3d0"];
     D_MESO  [label="Mesolimbic / mesocortical DA\n(VTA) — apathy, hallucination\nsalience", fillcolor="#fdf3d0"];
-    D_TRANS [label="★ DOPAMINERGIC TRANSDUCER\nDrive = TH_capacity × D2_density\n× (1 − D2 blockade)",
+    D_TRANS [label="★ DOPAMINERGIC TRANSDUCER  [DADRIVE]\nDrive = DACONT × D2R × UPCAP\n× (1 − OCCD2);  untreated value = RESERVE",
              shape=octagon, fillcolor="#f7d9a0", color="#b8860b", penwidth=1.6];
     D_A2A   [label="Adenosine A2A receptor\n(indirect pathway co-modulator)", fillcolor="#fdf3d0"];
   }
@@ -288,9 +288,9 @@ digraph DLB_QSP {
     E_CING  [label="Cingulate island sign\n(posterior cingulate spared\nrelative to precuneus/cuneus)", fillcolor="#efefef"];
     E_DMN   [label="Default-mode / dorsal-attention\nnetwork anticorrelation lost", fillcolor="#e2f0e2"];
     E_GAIN  [label="Cortical excitation/inhibition\nbalance (E/I gain)", fillcolor="#e2f0e2"];
-    E_ATT   [label="★ ATTENTION STATE — modelled as\na BISTABLE variable, not a level.\nAs cholinergic + noradrenergic drive\nfalls toward the saddle-node, the\nVARIANCE rises faster than the mean.",
+    E_ATT   [label="★ ATTENTION STATE  [ATTM]  — modelled as\na BISTABLE variable, not a level.\nAs cholinergic + noradrenergic drive\nfalls toward the saddle-node, the\nVARIANCE rises faster than the mean.",
              shape=octagon, fillcolor="#f7d9a0", color="#b8860b", penwidth=1.6];
-    E_FLUC  [label="COGNITIVE FLUCTUATION\n(CAF / Mayo Fluctuation Scale)\n= σ of attention state", fillcolor="#d7e9ff"];
+    E_FLUC  [label="COGNITIVE FLUCTUATION  [FLUC → CAF]\n(CAF / Mayo Fluctuation Scale)\n= σ of attention state\ntarget FLUCTGT = SIGN0·(FLBASE + BISTAB·NOISEG)", fillcolor="#d7e9ff"];
   }
 
   /* =====================================================================
@@ -306,7 +306,7 @@ digraph DLB_QSP {
     V_BU    [label="BOTTOM-UP evidence fidelity\n(degraded by occipital\nhypometabolism + retinal loss)", fillcolor="#e2f0e2"];
     V_TD    [label="TOP-DOWN prior weighting\n(over-weighted when bottom-up\nis weak)", fillcolor="#e2f0e2"];
     V_PROTO [label="Proto-object competition\nfails to resolve", fillcolor="#e2f0e2"];
-    V_PAD   [label="★ P(hallucination) = f( ↓bottom-up fidelity,\n↓attentional binding, ↑5-HT2A gain )\nAll three must be low/high together —\na PRODUCT, which is why a single\nmechanism never explains VH",
+    V_PAD   [label="★ P(hallucination)  [VHDRIVE]\n= (1−BOTTOMUP) × (1−TOPDOWN) × (VHFLOOR + HT2ASIG)\nAll three must be low/high together —\na PRODUCT, which is why a single\nmechanism never explains VH",
              shape=octagon, fillcolor="#f7d9a0", color="#b8860b", penwidth=1.6];
     V_VH    [label="Well-formed visual hallucinations\n(people/animals, ~80% of DLB)", fillcolor="#d7e9ff"];
     V_PASS  [label="Passage / presence phenomena,\nillusions, misidentification\n(Capgras)", fillcolor="#d7e9ff"];

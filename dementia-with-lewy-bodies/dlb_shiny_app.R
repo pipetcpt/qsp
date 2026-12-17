@@ -295,15 +295,24 @@ server <- function(input, output, session) {
     p
   }
 
+  ## The model carries a non-zero $OMEGA.  mrgsim() would therefore draw a
+  ## FRESH random patient for every simulation, which means the treated arm
+  ## and its own untreated reference would be two DIFFERENT people: baseline
+  ## MMSE alone moves 22.8-24.7 between draws, i.e. as much as the entire
+  ## cholinesterase-inhibitor effect this app exists to display.  Every
+  ## simulation in the app is therefore run on the typical subject, exactly as
+  ## run_scn() does in the model file.
+  tv_mod <- function(p) param(zero_re(mod), p)
+
   sim <- eventReactive(input$go, {
     end <- input$years * 365
-    m   <- param(mod, build_param())
+    m   <- tv_mod(build_param())
     d   <- build_dose()
     trt <- if (is.null(d)) mrgsim_df(m, end = end, delta = 1)
            else            mrgsim_df(m, events = d, end = end, delta = 1)
     trt$scenario <- "treated"
     if (isTRUE(input$show_ref)) {
-      ref <- mrgsim_df(param(mod, build_param()), end = end, delta = 1)
+      ref <- mrgsim_df(m, end = end, delta = 1)
       ref$scenario <- "untreated"
       rbind(ref, trt)
     } else trt
@@ -458,7 +467,12 @@ server <- function(input, output, session) {
   output$p_nsens <- renderPlot({
     end <- input$years * 365
     d <- do.call(rbind, lapply(0:2, function(ph) {
-      m <- param(mod, c(build_param(), list(PHENO = ph)))
+      ## NOTE: c(build_param(), list(PHENO = ph)) would leave TWO PHENO
+      ## entries in the list and mrgsolve silently keeps the FIRST, so all
+      ## three arms would be run at the sidebar's phenotype and the three
+      ## curves would lie exactly on top of each other.  Replace, don't append.
+      pp <- build_param(); pp$PHENO <- ph
+      m <- tv_mod(pp)
       x <- mrgsim_df(m, events = if (input$apd == "quet") apd_oral(50, 730, 180)
                                  else apd_oral(1, 730, 180),
                      end = min(end, 1460), delta = 1)
