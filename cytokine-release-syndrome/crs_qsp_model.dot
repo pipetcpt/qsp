@@ -1,11 +1,11 @@
 digraph CRS_QSP_Model {
     graph [
-        label="Cytokine Release Syndrome (CRS)\nQSP Mechanistic Map — Immunotherapy-Induced Hyperinflammation"
+        label="Cytokine Release Syndrome (CRS)\nQSP Mechanistic Map — Immunotherapy-Induced Hyperinflammation\nv2, audited and re-rendered 2026-12-17; mirrors crs_mrgsolve_model.R"
         fontname="Helvetica" fontsize=22 fontcolor="#1a1a2e"
         bgcolor="#f8f9fa"
         rankdir=TB
         compound=true
-        splines=ortho
+        splines=spline
         nodesep=0.4
         ranksep=0.6
         pad=0.5
@@ -90,6 +90,7 @@ digraph CRS_QSP_Model {
         M_CSF [label="M-CSF\n(myeloid survival)" fillcolor="#fce4ec" fontcolor="#1a1a2e" shape=ellipse]
         NLRP3 [label="NLRP3\nInflammasome\nActivation" fillcolor="#ad1457" fontcolor=white]
         HEMOPHAG [label="Hemophagocytosis\n(CRS→HLH overlap)" fillcolor="#e8bfd8" fontcolor="#1a1a2e"]
+        IL10 [label="IL-10\n(counter-regulatory)\n(pg/mL)" fillcolor="#f8bbd0" fontcolor="#1a1a2e" shape=ellipse]
     }
 
     // =========================================================
@@ -109,7 +110,7 @@ digraph CRS_QSP_Model {
         STAT3 [label="STAT3\nPhosphorylation\n(pSTAT3)" fillcolor="#ce93d8" fontcolor="#1a1a2e"]
         SOCS3 [label="SOCS3\nNegative Feedback\n(IL-6 attenuation)" fillcolor="#e1bee7" fontcolor="#1a1a2e"]
         CRP [label="CRP\n[Acute Phase]\n(mg/L)" fillcolor="#d7ccc8" fontcolor="#1a1a2e" shape=ellipse]
-        FIBRINOGEN [label="Fibrinogen\n(IL-6 driven)\n(g/L)" fillcolor="#d7ccc8" fontcolor="#1a1a2e" shape=ellipse]
+        FIBRINOGEN [label="Fibrinogen (g/L)\nIL-6 induces synthesis\nbut consumption wins:\nNET FALL in CRS" fillcolor="#d7ccc8" fontcolor="#1a1a2e" shape=ellipse]
         FERRITIN_CRS [label="Ferritin\n[CRS marker]\n(ng/mL)" fillcolor="#bcaaa4" fontcolor="#1a1a2e" shape=ellipse]
         IL6_HEPATO [label="Hepatocyte\nAcute Phase\nResponse" fillcolor="#e8eaf6" fontcolor="#1a1a2e"]
     }
@@ -143,12 +144,12 @@ digraph CRS_QSP_Model {
         fontsize=14 fontcolor="#f57f17"
 
         FEVER [label="Fever ≥38°C\n(Universal Grade ≥1)" fillcolor="#ffcc02" fontcolor="#1a1a2e"]
-        HYPOTENSION [label="Hypotension\nIV Fluids (Grade 2)\nVasopressors (Grade 3-4)" fillcolor="#ffa726" fontcolor="#1a1a2e"]
+        HYPOTENSION [label="Hypotension\nfluid-responsive (G2)\none vasopressor (G3)\nmultiple (G4)" fillcolor="#ffa726" fontcolor="#1a1a2e"]
         HYPOXIA [label="Hypoxia\nLow-flow O2 (Grade 2)\nHigh-flow/Vent (Grade 3-4)" fillcolor="#ff7043" fontcolor=white]
         CRS_G1 [label="CRS Grade 1\nFever only\n(Supportive care)" fillcolor="#a5d6a7" fontcolor="#1a1a2e"]
         CRS_G2 [label="CRS Grade 2\nFever + Hypotension\nor Hypoxia\n→ Tocilizumab" fillcolor="#fff176" fontcolor="#1a1a2e"]
-        CRS_G3 [label="CRS Grade 3\nSevere Hypotension\n(>1 vasopressor)\nor High-flow O2\n→ Toci + DEX" fillcolor="#ffa726" fontcolor="#1a1a2e"]
-        CRS_G4 [label="CRS Grade 4\nLife-threatening\n(Vent, ECMO)\n→ Toci + DEX\n+ Ruxolitinib/Ana" fillcolor="#f44336" fontcolor=white]
+        CRS_G3 [label="CRS Grade 3\nHypotension needing\nONE vasopressor\nor high-flow O2\n→ Toci + DEX" fillcolor="#ffa726" fontcolor="#1a1a2e"]
+        CRS_G4 [label="CRS Grade 4\nMULTIPLE vasopressors\nor positive-pressure\nventilation\n→ Toci + DEX\n+ Ruxolitinib/Anakinra" fillcolor="#f44336" fontcolor=white]
         TACHYCARDIA [label="Tachycardia\n(compensatory)" fillcolor="#ffe082" fontcolor="#1a1a2e"]
         RIGORS [label="Rigors/Chills\n(early marker)" fillcolor="#ffe082" fontcolor="#1a1a2e"]
         CYTOKINE_SCORE [label="CRS Biomarker\nScore\n(IL-6+IFN-γ+\nCRP+Ferritin)" fillcolor="#ffb300" fontcolor="#1a1a2e"]
@@ -236,6 +237,34 @@ digraph CRS_QSP_Model {
         BRIDGING_THERAPY [label="Bridging Therapy\n(pre-infusion tumor\ndepletion)" fillcolor="#ffe0b2" fontcolor="#1a1a2e"]
     }
 
+
+    // =========================================================
+    // CLUSTER 11: ODE state variables of crs_mrgsolve_model.R (v2)
+    // =========================================================
+    subgraph cluster_odes {
+        label="11. The 35 ODE states of crs_mrgsolve_model.R (v2) — what this map compiles to"
+        style="filled,rounded" fillcolor="#eceff1" color="#37474f" penwidth=2
+        fontsize=14 fontcolor="#37474f"
+        node [shape=note fontsize=9 fillcolor="#cfd8dc" fontcolor="#1a1a2e"]
+
+        ODE_CART [label="CAR-T / target (5)\nCART_E  effector (cells/µL)\nCART_M  memory\nCART_X  exhausted\nTUMOR   burden index 0-100\nBCELL   normal CD19+ B cells"]
+        ODE_CYT [label="Cytokines (8)\nIFNG  IL2  GMCSF\nIL6   IL1B  TNFA\nIL10  SIL2R\nall pg/mL, baseline = fixed point"]
+        ODE_MYE [label="Myeloid / endothelium (4)\nMAC    activated myeloid 0-1\nENDO   activated endothelium 0-1\nVLEAK  capillary leak 0-1\nBBB    barrier permeability 0-1"]
+        ODE_PHYS [label="Acute phase / physiology (8)\nCRP (mg/L)  FERR (ng/mL)\nFIB (g/L)   TEMP (°C)\nMAP (mmHg)  HYPOX (0-1)\nORGAN (0-1) HAZ (cum. hazard)"]
+        ODE_GR [label="Steroid signal (1)\nGRX  occupied glucocorticoid\nreceptor, lags concentration\n(genomic action)"]
+        ODE_PK [label="Drug PK, AMOUNTS in mg (9)\nTOCI_C TOCI_P  SILT_C\nDEX_C\nRUX_D RUX_C RUX_P\nANA_D ANA_C"]
+        ODE_GRADE [label="Readouts, not states\nASTCT CRS grade read off\nTEMP / MAP / HYPOX\nICANS grade read off BBB→ICE\nSurvival = exp(-HAZ)"]
+
+        ODE_CART -> ODE_CYT [label="engaged effectors\nCART_E × antigen" color="#37474f"]
+        ODE_CYT -> ODE_MYE [label="IFN-γ, GM-CSF, TNF,\ncontact: myeloid switch" color="#37474f"]
+        ODE_MYE -> ODE_CYT [label="IL-6, IL-1β, TNF, IL-10\n(Hill n=3 in MAC)" color="#37474f" style=dashed]
+        ODE_MYE -> ODE_PHYS [label="leak → MAP, O2;\nIL-1/IL-6 → TEMP" color="#37474f"]
+        ODE_PK -> ODE_GR [label="dexamethasone" color="#2196f3"]
+        ODE_GR -> ODE_CYT [label="↓ transcription" color="#2196f3" arrowhead=tee]
+        ODE_PK -> ODE_CYT [label="toci / silt / rux" color="#4caf50" arrowhead=tee]
+        ODE_PHYS -> ODE_GRADE [color="#37474f"]
+    }
+
     // =========================================================
     // EDGES — Trigger → T Cell Activation
     // =========================================================
@@ -288,6 +317,8 @@ digraph CRS_QSP_Model {
     MAC_ACT -> IL1B [label="NLRP3\ninflammasome" color="#f06292"]
     NLRP3 -> IL1B [label="cleave\npro-IL-1β" color="#e91e63" penwidth=2]
     MAC_ACT -> M_CSF [color="#ad1457"]
+    MAC_ACT -> IL10 [label="counter-\nregulation" color="#f06292"]
+    IL10 -> MAC_ACT [label="restrains\nmyeloid activation" color="#33691e" arrowhead=tee style=dashed]
     MCP1 -> MAC_REST [label="recruit more\nmonocytes" color="#880e4f" style=dashed]
     MAC_IFNg -> HEMOPHAG [label="→ hemophago-\ncytosis (rare)" color="#ad1457" style=dashed]
 
@@ -308,7 +339,9 @@ digraph CRS_QSP_Model {
     SOCS3 -> JAK1 [label="inhibit" color="#33691e" arrowhead=tee]
     STAT3 -> IL6_HEPATO [label="acute phase" color="#4527a0"]
     IL6_HEPATO -> CRP [label="↑ CRP\nproduction" color="#795548"]
-    IL6_HEPATO -> FIBRINOGEN [label="↑ Fibrinogen" color="#795548"]
+    IL6_HEPATO -> FIBRINOGEN [label="↑ synthesis\n(minor arm)" color="#795548" style=dashed]
+    COAGULOPATHY -> FIBRINOGEN [label="consumption\ndominates →\nhypofibrinogenaemia" color="#b71c1c" penwidth=2 arrowhead=tee]
+    ENDO_ACT -> COAGULOPATHY [label="tissue factor,\nfibrinolysis" color="#b71c1c"]
     IL6_HEPATO -> FERRITIN_CRS [label="↑ Ferritin" color="#795548"]
 
     // Vascular response
@@ -335,7 +368,8 @@ digraph CRS_QSP_Model {
     FEVER -> CRS_G1 [label="fever only" color="#a5d6a7"]
     FEVER -> CRS_G2 [label="+ fluid-responsive\nhypotension/low-O2" color="#f9a825"]
     HYPOTENSION -> CRS_G2 [color="#f9a825"]
-    HYPOTENSION -> CRS_G3 [label="vasopressors\nneeded" color="#e65100"]
+    HYPOTENSION -> CRS_G3 [label="one\nvasopressor" color="#e65100"]
+    HYPOTENSION -> CRS_G4 [label="multiple\nvasopressors" color="#f44336"]
     HYPOXIA -> CRS_G2 [color="#f9a825"]
     HYPOXIA -> CRS_G3 [label="high-flow O2" color="#e65100"]
     HYPOXIA -> CRS_G4 [label="intubation/\nECMO" color="#f44336"]
@@ -363,6 +397,7 @@ digraph CRS_QSP_Model {
     ICE_SCORE -> ICANS_G1 [label="ICE 7-9" color="#a5d6a7"]
     ICE_SCORE -> ICANS_G2 [label="ICE 3-6" color="#f9a825"]
     ICE_SCORE -> ICANS_G3 [label="ICE 0-2" color="#e65100"]
+    ICE_SCORE -> ICANS_G4 [label="ICE 0 +\ndepressed\nconsciousness" color="#d32f2f"]
 
     // Drug PK/PD
     TOCI_IV -> TOCI_C1 [label="distribute\nt½=11-13d" color="#4caf50"]
@@ -373,6 +408,7 @@ digraph CRS_QSP_Model {
     TOCI_PD -> IL6_sIL6R [label="block\ntrans-signaling" color="#4caf50" penwidth=2 arrowhead=tee]
     TOCI_PD -> GP130 [label="block\ncis-signaling" color="#4caf50" penwidth=2 arrowhead=tee]
     TOCI_PD -> STAT3 [label="↓ pSTAT3" color="#4caf50" arrowhead=tee]
+    TOCI_PD -> IL6_FREE [label="blocks IL-6R-mediated\nCLEARANCE → serum IL-6\nRISES 5-10x (Nishimoto 2008)" color="#d32f2f" penwidth=2]
 
     SILT_IV -> SILT_C1 [label="distribute\nt½=21d" color="#26a69a"]
     SILT_C1 -> SILT_PD [label="neutralize" color="#26a69a"]
@@ -391,15 +427,16 @@ digraph CRS_QSP_Model {
     RUX_C1 -> RUX_C2 [color="#ffcc80"]
     RUX_C2 -> RUX_C1 [color="#ffcc80"]
     RUX_C1 -> RUX_PD [label="JAK1/2\ninhibition" color="#ff9800"]
-    RUX_PD -> JAK1 [label="inhibit\n(Km=3.3 nM)" color="#ff9800" arrowhead=tee]
+    RUX_PD -> JAK1 [label="inhibit\n(IC50 3.3 nM JAK1)" color="#ff9800" arrowhead=tee]
     RUX_PD -> JAK2 [label="inhibit" color="#ff9800" arrowhead=tee]
     RUX_PD -> STAT3 [label="↓ pSTAT3\n(refractory CRS)" color="#ff9800" arrowhead=tee]
     RUX_PD -> MAC_IFNg [label="JAK-STAT1\ninhibition" color="#ff9800" arrowhead=tee]
 
     ANA_SC -> ANA_C1 [label="SC abs\nt½=4-6h" color="#9c27b0"]
     ANA_C1 -> ANA_PD [label="IL-1R\nbinding" color="#9c27b0"]
-    ANA_PD -> IL1B [label="block IL-1R\n(MAS pattern)" color="#9c27b0" penwidth=2 arrowhead=tee]
-    ANA_PD -> NLRP3 [label="downstream\nblockade" color="#9c27b0" arrowhead=tee]
+    ANA_PD -> FEVER [label="block IL-1R signal\n(serum IL-1β unchanged:\nreceptor antagonism)" color="#9c27b0" penwidth=2 arrowhead=tee]
+    ANA_PD -> ENDO_ACT [label="block IL-1-driven\nendothelial activation" color="#9c27b0" arrowhead=tee]
+    IL1B -> ENDO_ACT [label="IL-1R: the arm\ntocilizumab cannot reach" color="#004d40" penwidth=2]
 
     // Outcomes
     CRS_G3 -> CARDIAC [label="cytokine\ncardiotoxicity" color="#b71c1c"]

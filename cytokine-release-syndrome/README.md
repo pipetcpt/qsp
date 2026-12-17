@@ -34,11 +34,12 @@ CRS occurs in **50-90% of CD19 CAR-T patients** (grade ≥ 2 in 20-30%) and **vi
 
 [![CRS QSP Mechanistic Map](crs_qsp_model.png)](crs_qsp_model.svg)
 
-> Click image to open high-resolution SVG. Contains **10 clusters, 100+ nodes** covering:
+> Click image to open high-resolution SVG. Contains **11 clusters, 121 nodes, 179 edges** covering:
 > immunotherapy trigger, T cell activation/expansion, T cell–derived cytokines,
 > macrophage/myeloid activation, IL-6/JAK-STAT signaling network,
 > endothelial/vascular response, ASTCT CRS grading, ICANS neurotoxicity,
-> drug PK/PD (tocilizumab, siltuximab, DEX, ruxolitinib, anakinra), and clinical outcomes.
+> drug PK/PD (tocilizumab, siltuximab, DEX, ruxolitinib, anakinra), clinical outcomes,
+> and a cluster mapping the map onto the 35 ODE states of `crs_mrgsolve_model.R`.
 
 ---
 
@@ -46,53 +47,114 @@ CRS occurs in **50-90% of CD19 CAR-T patients** (grade ≥ 2 in 20-30%) and **vi
 
 | File | Description |
 |------|-------------|
-| [`crs_qsp_model.dot`](crs_qsp_model.dot) | Graphviz source (10 clusters, 100+ nodes) |
+| [`crs_qsp_model.dot`](crs_qsp_model.dot) | Graphviz source (11 clusters, 121 nodes, 179 edges) |
 | [`crs_qsp_model.svg`](crs_qsp_model.svg) | High-resolution vector image |
 | [`crs_qsp_model.png`](crs_qsp_model.png) | 150 dpi raster image |
-| [`crs_mrgsolve_model.R`](crs_mrgsolve_model.R) | mrgsolve ODE model + 5 treatment scenarios |
-| [`crs_shiny_app.R`](crs_shiny_app.R) | 6-tab interactive Shiny dashboard |
-| [`crs_references.md`](crs_references.md) | 55 PubMed-cited references |
+| [`crs_mrgsolve_model.R`](crs_mrgsolve_model.R) | mrgsolve ODE model (35 states), 7 management scenarios, virtual population |
+| [`crs_checks.R`](crs_checks.R) | 88-check validation suite against published numbers |
+| [`crs_check_results.csv`](crs_check_results.csv) | Latest check-suite output |
+| [`crs_shiny_app.R`](crs_shiny_app.R) | 9-tab interactive Shiny dashboard (sources the model file) |
+| [`crs_validation_report.md`](crs_validation_report.md) | 2026-12-17 validation report |
+| [`crs_references.md`](crs_references.md) | PubMed-verified references |
 
 ---
 
-## mrgsolve ODE Model
+## mrgsolve ODE Model (v2, rebuilt 2026-12-17)
 
-**22 ODE compartments** — CAR-T dynamics, cytokine cascade, macrophage activation, IL-6 signaling, endothelial/vascular response, CRS severity, organ damage + drug PK:
+**35 ODE states.** Every disease state is written as a deviation from an
+explicit baseline, so with no CAR-T product infused the whole system is an
+**exact fixed point** (drift < 1e-8 over 60 days, asserted by
+`check_steady_state()`). Every PK compartment holds an **amount in mg**;
+concentrations are formed as amount/volume.
 
-| Compartment Group | Variables |
-|-------------------|-----------|
-| CAR-T dynamics | CAR-T activated, exhausted, tumor burden |
-| T cell cytokines | IFN-γ, IL-2, GM-CSF, TNF-α (T cell) |
-| Macrophage cascade | MAC_ACT, IL-6, IL-1β, TNF-α (macrophage) |
-| IL-6 downstream | pSTAT3, CRP, Ferritin |
-| Endothelial/vascular | ENDO_ACT, VASC_PERM |
-| CRS / organ damage | CRS severity (0-4), organ damage (0-1) |
-| Drug PK | Tocilizumab (2-cmt), Siltuximab (1-cmt), Dexamethasone (2-cmt), Ruxolitinib (2-cmt), Anakinra (1-cmt) |
+| Group | States |
+|-------|--------|
+| CAR-T / target (5) | `CART_E` effector, `CART_M` memory, `CART_X` exhausted, `TUMOR` burden index, `BCELL` normal CD19+ B cells |
+| Cytokines (8) | `IFNG`, `IL2`, `GMCSF`, `IL6`, `IL1B`, `TNFA`, `IL10`, `SIL2R` |
+| Myeloid / endothelium (4) | `MAC`, `ENDO`, `VLEAK`, `BBB` |
+| Acute phase / physiology (8) | `CRP`, `FERR`, `FIB`, `TEMP`, `MAP`, `HYPOX`, `ORGAN`, `HAZ` |
+| Glucocorticoid signal (1) | `GRX` — occupied receptor, lags concentration (genomic action) |
+| Drug PK, amounts in mg (9) | `TOCI_C`/`TOCI_P`, `SILT_C`, `DEX_C`, `RUX_D`/`RUX_C`/`RUX_P`, `ANA_D`/`ANA_C` |
 
-**5 Treatment Scenarios:**
+**The ASTCT grade is not a free parameter.** Core temperature, mean arterial
+pressure and oxygen requirement are themselves ODE states, and the 2019
+consensus grade is read off them exactly as a clinician would. The
+leak-to-blood-pressure map is a Hill function with n = 3, so the patient is
+compensated until the drive crosses a threshold and then decompensates.
 
-| Scenario | Regimen | Indication |
-|----------|---------|-----------|
-| 1 | **Untreated** | Natural CRS progression (monitoring only) |
-| 2 | **Tocilizumab** (8 mg/kg IV) | Grade 2 CRS (IL-6R blockade, 1-2 doses) |
-| 3 | **Tocilizumab + Dexamethasone** | Grade 3 CRS (combined anti-cytokine) |
-| 4 | **Ruxolitinib + Dexamethasone** | Refractory/Grade 4 CRS (JAK1/2 inhibition) |
-| 5 | **Anakinra + Dexamethasone** | MAS-type/NLRP3-dominant / pediatric pattern |
+**Three mechanisms the model gets right that v1 did not:**
+
+1. **Serum IL-6 rises after tocilizumab.** IL-6 elimination has an
+   IL-6R-mediated arm that tocilizumab blocks, so blockade raises the measured
+   concentration while lowering the signal (Nishimoto 2008 Blood 112:3959).
+2. **Tocilizumab is not an off-switch.** The endothelium is driven by IL-1 beta
+   and TNF-alpha as well as IL-6, and IL-6R blockade does not touch those arms,
+   so a minority of patients still progress on it.
+3. **Anakinra does not lower serum IL-1 beta.** Receptor antagonism blocks the
+   signal, not the ligand.
+
+**7 management scenarios:**
+
+| Scenario | Regimen |
+|----------|---------|
+| Supportive care only | natural history |
+| Tocilizumab (grade 2) | 8 mg/kg IV, repeated at 12 h |
+| Tocilizumab + dexamethasone (grade 3) | + 10 mg q6h x 4 d |
+| Ruxolitinib + dexamethasone (refractory) | toci + 20 mg dex q6h + 10 mg rux BID |
+| Anakinra + dexamethasone (IEC-HS) | toci + dex + 100 mg anakinra q12h |
+| Siltuximab (tocilizumab-refractory) | 11 mg/kg IV + dex |
+| Early pre-emptive tocilizumab (day 1) | 8 mg/kg on day 1 |
+
+**Virtual population.** `crs_population()` puts variability on tumour burden,
+engraftment, expansion capacity and the myeloid activation threshold and applies
+tocilizumab as soon as grade 2 is reached (6 h recognise-order-infuse delay) —
+the way ZUMA-1 was managed. Four parameters were tuned so the cohort matches the
+any-CRS, grade >= 3, tocilizumab-use and neurotoxicity rates; the remaining rows
+were not fitted.
+
+| Endpoint | Model | ZUMA-1 (Neelapu 2017) |
+|---|---|---|
+| Any-grade CRS | 95% | 93% |
+| ASTCT grade >= 3 | 7% | 13% |
+| ASTCT grade 4 | 0% | 3% |
+| Median onset | day 2.9 | day 2 |
+| Median duration | 10.0 d | 8 d |
+| Tocilizumab given | 66% | 43% |
+| Any neurologic event | 63% | 64% |
+| Neurologic grade >= 3 | 25% | 28% |
+| CRS-attributable death | 0% | 1% |
 
 ---
 
-## Shiny Dashboard (6 Tabs)
+## Validation
 
-1. **Patient Profile** — CAR-T therapy type selector, tumor burden/dose sliders, treatment checkboxes, CRS grade trajectory, pathophysiology summary
-2. **Drug PK** — Concentration-time profiles for all 5 drugs, PK parameter table, mechanism-of-action summary
-3. **Cytokine Storm** — IFN-γ & IL-6 (key drivers), IL-1β & TNF-α, macrophage activation, CAR-T expansion, IL-6 downstream (STAT3, endothelial)
-4. **Clinical Endpoints** — CRS severity (0-4), survival probability, organ damage, temperature/fibrinogen, ICANS score
-5. **Scenario Comparison** — Side-by-side for all 5 treatment scenarios: IFN-γ, IL-6, CRS severity, survival, summary table
-6. **Biomarkers & CRS Grading** — CRS biomarker index, ferritin (log scale), CRP, ICANS trajectory, ASTCT criteria tracker
+```bash
+Rscript crs_checks.R      # 88/88 checks pass (36 fitted, 52 held out)
+```
+
+See [`crs_validation_report.md`](crs_validation_report.md) for what was wrong
+with v1 and how v2 was built and tested.
+
+---
+
+## Shiny Dashboard (9 Tabs)
+
+1. **Patient profile** — KPI tiles, ASTCT grade timeline, summary table
+2. **CAR-T and tumour** — effector/total CAR-T, tumour burden, B-cell aplasia
+3. **Cytokines** — eight cytokines on log axes plus myeloid activation
+4. **ASTCT physiology** — temperature, MAP, oxygen requirement, grade strip
+5. **Biomarkers** — CRP, ferritin, fibrinogen, sIL-2R, capillary leak, BBB
+6. **Drug PK and target engagement** — all five agents plus fractional occupancy
+7. **Scenario comparison** — any subset of the 7 scenarios side by side
+8. **Virtual population** — cohort rates against the ZUMA-1 column
+9. **Model and validation** — model structure and the full check table
+
+The app **sources `crs_mrgsolve_model.R`**; it does not carry its own copy of
+the model (v1 did, and the two copies had drifted apart).
 
 **Run the Shiny app:**
 ```r
-install.packages(c("shiny", "shinydashboard", "ggplot2", "dplyr", "tidyr", "plotly"))
+install.packages(c("shiny", "mrgsolve"))
 shiny::runApp("crs_shiny_app.R")
 ```
 
@@ -181,7 +243,9 @@ Note: Any one of fever, hypotension, or hypoxia determines grade.
 
 ## References
 
-See [`crs_references.md`](crs_references.md) for 55 PubMed-cited references covering:
+See [`crs_references.md`](crs_references.md). Every PMID was re-verified against
+PubMed on 2026-12-17; 33 of the 55 references in the previous list pointed at an
+unrelated paper and were corrected or replaced. Coverage:
 - Pivotal CAR-T trials (ZUMA-1, JULIET, TRANSCEND, KymRAH Phase 3)
 - Bispecific antibody studies (blinatumomab, teclistamab, glofitamab)
 - CRS grading systems (Lee 2014, ASTCT 2019)
@@ -192,4 +256,4 @@ See [`crs_references.md`](crs_references.md) for 55 PubMed-cited references cove
 
 ---
 
-*Model created: 2026-06-26 | Part of the QSP Disease Model Library*
+*Model created: 2026-06-26 · rebuilt and validated 2026-12-17 (v2) | Part of the QSP Disease Model Library*
