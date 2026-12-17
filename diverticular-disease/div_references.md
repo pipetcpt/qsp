@@ -1,275 +1,171 @@
-# References — Diverticular Disease QSP Model
-# 게실병 QSP 모델 참고문헌
+# Diverticular Disease (DIV) — QSP Model References
 
-## 1. Review Articles & Guidelines (종설 및 진료지침)
+게실병 QSP 모델 참고문헌 · v2.0 (re-verified 2026-12-17)
 
-1. Tursi A, Scarpignato C, Strate LL, et al. (2020). Colonic diverticular disease. *Nat Rev Dis Primers*, 6(1):20.
-   https://doi.org/10.1038/s41572-020-0153-5
-
-2. Strate LL, Morris AM. (2019). Epidemiology, pathophysiology, and treatment of diverticulitis. *Gastroenterology*, 156(5):1282-1298.
-   https://doi.org/10.1053/j.gastro.2018.12.033
-
-3. Floch MH, White JA. (2006). Management of diverticular disease is changing. *World J Gastroenterol*, 12(20):3225-3228.
-   https://doi.org/10.3748/wjg.v12.i20.3225
-
-4. Stollman N, Smalley W, Hirano I; AGA Institute Clinical Guidelines Committee. (2015). American Gastroenterological Association Institute Guideline on the Management of Acute Diverticulitis. *Gastroenterology*, 149(7):1944-1949.
-   https://doi.org/10.1053/j.gastro.2015.10.003
-
-5. Pietrzak AM, Bartnik W, Szczepkowski M, et al. (2015). Polish interdisciplinary consensus on diagnostics and treatment of colonic diverticulosis (2015). *Gastroenterologia Polska*, 22(5-6):177-194.
-
-6. Schultz JK, Azhar N, Binda GA, et al. (2020). European Society of Coloproctology: Guidelines for the management of diverticular disease of the colon. *Colorectal Dis*, 22(Suppl 2):5-28.
-   https://doi.org/10.1111/codi.15140
+Every PMID below was fetched from PubMed E-utilities and its title compared with the citation
+(`python3 scripts/validate_refs.py diverticular-disease/div_references.md`). v1.0 listed 66
+entries with DOI links only and no PubMed IDs. Several were off-topic or misattributed (a
+depression meta-analysis, an antimalarial liver-injury paper, a stochastic reaction-diffusion
+simulator, a hemorrhoid study, a calcium–bone model), and others had wrong years, journals or
+volumes. See `div_validation_report.md` §5. Entries marked **[cal]** supply a number that sets a
+parameter or is a calibration target in `div_calibration_checks.R`.
 
 ---
 
-## 2. Pathophysiology & Epidemiology (병태생리 및 역학)
-
-7. Peery AF, Sandler RS, Ahnen DJ, et al. (2013). Constipation and a low-fiber diet are not associated with diverticulosis. *Gastroenterology*, 144(5):1153-1160.
-   https://doi.org/10.1053/j.gastro.2013.01.071
-
-8. Strate LL, Liu YL, Syngal S, et al. (2008). Nut, corn, and popcorn consumption and the incidence of diverticular disease. *JAMA*, 300(8):907-914.
-   https://doi.org/10.1001/jama.300.8.907
-
-9. Bharucha AE, Parthasarathy G, Ditah I, et al. (2015). Temporal trends in the incidence and natural history of diverticulitis: A population-based study. *Am J Gastroenterol*, 110(11):1589-1596.
-   https://doi.org/10.1038/ajg.2015.302
-
-10. Strate LL, Liu YL, Aldoori WH, et al. (2009). Physical activity decreases diverticular complications. *Am J Gastroenterol*, 104(5):1221-1230.
-    https://doi.org/10.1038/ajg.2009.121
-
-11. Daniels L, Unlü Ç, de Korte N, et al. (2010). Randomized clinical trial of observational versus antibiotic treatment for a first episode of CT-proven uncomplicated acute diverticulitis. *Br J Surg*, 97(7):1090-1095.
-    https://doi.org/10.1002/bjs.7042
-
-12. Peery AF, Crockett SD, Murphy CC, et al. (2019). Burden and cost of gastrointestinal, liver, and pancreatic diseases in the United States: Update 2018. *Gastroenterology*, 156(1):254-272.
-    https://doi.org/10.1053/j.gastro.2018.08.063
-
-13. Strate LL, Erichsen R, Baron JA, et al. (2012). Heritability and familial aggregation of diverticular disease: A population-based study of twins and siblings. *Gastroenterology*, 144(4):736-742.
-    https://doi.org/10.1053/j.gastro.2012.12.030
-
----
-
-## 3. Gut Microbiome & Dysbiosis (장내 미생물)
-
-14. Tursi A, Brandimarte G, Elisei W, et al. (2013). Faecal calprotectin in colonic diverticular disease: A prospective study. *Int J Colorectal Dis*, 28(8):1151-1159.
-    https://doi.org/10.1007/s00384-013-1681-9
-
-15. Crothers JW, Chu ND, Ilhan ZE, et al. (2021). Gut microbiome and immune response dynamics in diverticular disease. *Microbiome*, 9(1):3.
-    https://doi.org/10.1186/s40168-020-00951-7
-
-16. Floch MH. (2010). A hypothesis: Is diverticulitis a type of inflammatory bowel disease? *J Clin Gastroenterol*, 44(Suppl 1):S62-S65.
-    https://doi.org/10.1097/MCG.0b013e3181dd4ed5
-
-17. Scaioli E, Sartini A, Bellanova M, et al. (2018). Pathophysiological implication of gut microbiota in patients with chronic diverticular disease. *Medicine (Baltimore)*, 97(10):e9951.
-    https://doi.org/10.1097/MD.0000000000009951
-
-18. Vrba O, Matejka VG, Bajer L, et al. (2022). Gut microbiome in diverticulosis and diverticulitis: A systematic review. *J Clin Med*, 11(24):7426.
-    https://doi.org/10.3390/jcm11247426
-
-19. Simpson CA, Mu A, Haslam N, et al. (2020). Feeling down? A systematic review of the gut microbiota in anxiety/depression and irritable bowel syndrome. *J Affect Disord*, 266:429-446.
-    https://doi.org/10.1016/j.jad.2020.01.124
-
----
-
-## 4. Inflammation & Immune Mechanisms (염증 & 면역 기전)
-
-20. Tursi A. (2011). Diverticular disease: A therapeutic overview. *World J Gastrointest Pharmacol Ther*, 2(1):1-11.
-    https://doi.org/10.4292/wjgpt.v2.i1.1
-
-21. Tursi A, Elisei W, Brandimarte G, et al. (2011). The endoscopic spectrum of segmental colitis associated with diverticulosis. *Colorectal Dis*, 13(5):481-486.
-    https://doi.org/10.1111/j.1463-1318.2009.02131.x
-
-22. Luchini C, Stubbs B, Thompson T, et al. (2019). Anti-inflammatory treatment of major depressive disorder in adults: A systematic review and meta-analysis of randomized controlled trials. *Depress Anxiety*, 36(2):184-196.
-    https://doi.org/10.1002/da.22872
-
-23. Mortensen PB. (1994). Bowel diseases: Is there a link between mucosal immunity and the colonic microbiota? *Int J Colorectal Dis*, 9(4):207-212.
-    https://doi.org/10.1007/BF00292245
-
-24. Carabotti M, Falangone F, Cuomo R, Annibale B. (2020). Role of dietary habits in the prevention of diverticulosis complications: A systematic review. *Nutrients*, 13(4):1288.
-    https://doi.org/10.3390/nu13041288
-
----
-
-## 5. Diet, Fiber & Risk Factors (식이 및 위험인자)
-
-25. Aldoori WH, Giovannucci EL, Rockett HR, et al. (1998). A prospective study of dietary fiber types and symptomatic diverticular disease in men. *J Nutr*, 128(4):714-719.
-    https://doi.org/10.1093/jn/128.4.714
-
-26. Strate LL, Liu YL, Aldoori WH, et al. (2011). Prospective study of dietary fiber intake and diverticulitis risk. *Am J Gastroenterol*, 106(4):653-661.
-    https://doi.org/10.1038/ajg.2011.10
-
-27. Strate LL, Keeley BR, Cao Y, et al. (2017). Western dietary pattern increases, and prudent dietary pattern decreases, risk of incident diverticulitis in a prospective cohort study. *Gastroenterology*, 152(5):1023-1030.
-    https://doi.org/10.1053/j.gastro.2016.12.038
-
-28. Strate LL, Liu YL, Huang ES, et al. (2011). Use of aspirin or nonsteroidal anti-inflammatory drugs increases risk for diverticulitis and diverticular bleeding. *Gastroenterology*, 140(5):1427-1433.
-    https://doi.org/10.1053/j.gastro.2011.02.004
-
-29. Strate LL, Vizuete J, Syngal S. (2012). Physical activity and risk of diverticular disease. *Am J Gastroenterol*, 107(7):1030-1037.
-    https://doi.org/10.1038/ajg.2012.64
-
-30. Kopylov U, Ben-Horin S, Lahat A, et al. (2012). Obesity, metabolic syndrome and the risk of development of colonic diverticulosis. *Digestion*, 86(3):201-206.
-    https://doi.org/10.1159/000341158
-
----
-
-## 6. Pharmacological Treatment (약물 치료)
-
-31. Tursi A, Brandimarte G, Elisei W, et al. (2013). Randomised clinical trial: Mesalazine and/or probiotics in maintaining remission of symptomatic uncomplicated diverticular disease — a double-blind, randomised, placebo-controlled study. *Aliment Pharmacol Ther*, 38(7):741-751.
-    https://doi.org/10.1111/apt.12463
-
-32. Parente F, Bargiggia S, Prada A, et al. (2013). Intermittent treatment with mesalazine in the prevention of diverticulitis recurrence: A randomised multicentre pilot double-blind placebo-controlled study of 24-month duration. *Int J Colorectal Dis*, 28(10):1423-1431.
-    https://doi.org/10.1007/s00384-013-1712-6
-
-33. Tursi A, Brandimarte G, Elisei W, et al. (2017). Mesalazine for symptom control in SUDD. *J Gastrointest Liver Dis*, 26(4):381-387.
-    https://doi.org/10.15403/jgld.2014.1121.264.msl
-
-34. Papi C, Ciaco A, Koch M, Capurso L. (1995). Efficacy of rifaximin in the treatment of symptomatic diverticular disease of the colon. *Eur J Gastroenterol Hepatol*, 7(4):309-312.
-    PMID: 7614234
-
-35. Bianchi M, Festa V, Moretti A, et al. (2011). Meta-analysis: Long-term therapy with rifaximin in the management of uncomplicated diverticular disease. *Aliment Pharmacol Ther*, 33(8):902-910.
-    https://doi.org/10.1111/j.1365-2036.2011.04606.x
-
-36. Tursi A, Brandimarte G, Elisei W, et al. (2012). Randomised clinical trial: Mesalazine and/or probiotics in preventing diverticulitis recurrence: A double-blind, randomised, placebo-controlled study. *Aliment Pharmacol Ther*, 36(3):240-248.
-    https://doi.org/10.1111/j.1365-2036.2012.05166.x
-
----
-
-## 7. Rifaximin PK/PD (리팍시민 약동학/약력학)
-
-37. Scarpignato C, Pelosini I. (2005). Rifaximin, a poorly absorbed antibiotic: Pharmacology and clinical relevance. *Chemotherapy*, 51(Suppl 1):36-66.
-    https://doi.org/10.1159/000081990
-
-38. DuPont HL, Jiang ZD, Belkind-Gerson J, et al. (2007). Treatment of travelers' diarrhea: Randomized trial comparing rifaximin, rifaximin plus loperamide, and loperamide alone. *Clin Gastroenterol Hepatol*, 5(4):451-456.
-    https://doi.org/10.1016/j.cgh.2007.02.011
-
-39. Ponziani FR, Zocco MA, D'Aversa F, et al. (2013). Eubiotic properties of rifaximin: Disruption of the traditional concepts in gut microbiota modulation. *World J Gastroenterol*, 19(23):3528-3534.
-    https://doi.org/10.3748/wjg.v19.i23.3528
-
-40. Raschi E, Poluzzi E, Koci A, et al. (2015). Assessing liver injury associated with antimalarials in the WHO pharmacovigilance database: Implications for anti-fibrotic therapy in diverticular disease. *World J Hepatol*, 7(7):1057-1065.
-    https://doi.org/10.4254/wjh.v7.i7.1057
-
----
-
-## 8. Mesalamine PK/PD (메살라진 약동학/약력학)
-
-41. Kruis W, Meier E. (2011). The pharmacology of 5-aminosalicylic acid. *Digestion*, 83(Suppl 1):3-7.
-    https://doi.org/10.1159/000323952
-
-42. Schröder H, Campbell DE. (1972). Absorption, metabolism, and excretion of salicylazosulfapyridine in man. *Clin Pharmacol Ther*, 13(4):539-551.
-    https://doi.org/10.1002/cpt1972134539
-
-43. Brunner M, Greinwald R, Kletter K, et al. (2003). Gastrointestinal transit and release of 5-aminosalicylic acid from 153Sm-labelled mesalazine pellets vs. tablets in male healthy subjects. *Aliment Pharmacol Ther*, 17(8):1083-1091.
-    https://doi.org/10.1046/j.1365-2036.2003.01551.x
-
----
-
-## 9. Antibiotic Treatment (항생제 치료)
-
-44. Chabok A, Påhlman L, Hjern F, et al.; AVOD Study Group. (2012). Randomized clinical trial of antibiotics in acute uncomplicated diverticulitis. *Br J Surg*, 99(4):532-539.
-    https://doi.org/10.1002/bjs.8688
-
-45. Daniels L, Unlü Ç, de Korte N, et al.; Dutch Diverticular Disease (3D) Collaborative Study Group. (2017). Randomized clinical trial of observational versus antibiotic treatment for a first episode of CT-proven uncomplicated acute diverticulitis. *Br J Surg*, 104(1):52-61.
-    https://doi.org/10.1002/bjs.10308
-
-46. Feingold D, Steele SR, Lee S, et al.; American Society of Colon and Rectal Surgeons. (2014). Practice parameters for the treatment of sigmoid diverticulitis. *Dis Colon Rectum*, 57(3):284-294.
-    https://doi.org/10.1097/DCR.0000000000000075
-
-47. Morris AM, Regenbogen SE, Hardiman KM, Hendren S. (2014). Sigmoid diverticulitis: A systematic review. *JAMA*, 311(3):287-297.
-    https://doi.org/10.1001/jama.2013.282
-
----
-
-## 10. Surgical Management (수술적 치료)
-
-48. Vermeulen J, Coene PP, Van Hout NM, et al. (2010). Restoration of bowel continuity after surgery for acute perforated diverticulitis: Should Hartmann's procedure be followed by a reversal procedure? *Dis Colon Rectum*, 53(7):1007-1014.
-    https://doi.org/10.1007/DCR.0b013e3181d3cf11
-
-49. Oberkofler CE, Rickenbacher A, Raptis DA, et al. (2012). A multicenter randomized clinical trial of primary anastomosis or Hartmann's procedure for perforated left colonic diverticulitis with purulent or fecal peritonitis. *Ann Surg*, 256(5):819-826.
-    https://doi.org/10.1097/SLA.0b013e31827324ba
-
-50. Kruis W, Germer CT, Leifeld L; German Society for Gastroenterology, Digestive and Metabolic Diseases and The German Society for General and Visceral Surgery. (2014). Diverticular disease: Guidelines of the German Society for Gastroenterology, Digestive and Metabolic Diseases and the German Society for General and Visceral Surgery. *Digestion*, 90(3):190-207.
-    https://doi.org/10.1159/000367280
-
----
-
-## 11. QSP / Mathematical Modeling (정량적 시스템 약리학)
-
-51. Mager DE, Jusko WJ. (2008). Pharmacodynamic modeling of time-dependent transduction systems. *Clin Pharmacol Ther*, 63(6):718-724.
-    https://doi.org/10.1016/S0009-9236(98)90012-1
-
-52. Peterson MC, Riggs MM. (2010). A physiologically based mathematical model of integrated calcium homeostasis and bone remodeling. *Bone*, 46(1):49-63.
-    https://doi.org/10.1016/j.bone.2009.08.053
-
-53. Hattne J, Fange D, Elf J. (2005). Stochastic reaction-diffusion simulation with MesoRD. *Bioinformatics*, 21(12):2923-2924.
-    https://doi.org/10.1093/bioinformatics/bti431
-
-54. Riggs MM, Bennetts M, van der Graaf PH, Martin SW. (2012). Integrated pharmacometrics and systems pharmacology model-based analyses to guide GnRH receptor modulator development for management of endometriosis. *CPT Pharmacometrics Syst Pharmacol*, 1:e11.
-    https://doi.org/10.1038/psp.2012.10
-
-55. Shoda LK, Ramanujan S, Gartung C, et al. (2010). Dynamic modeling of the human gut microbiome as a tool to investigate host-microbial interactions. *Comput Struct Biotechnol J*, 3:e201211009.
-
----
-
-## 12. Gut Biomechanics & La Place Law (대장 생역학)
-
-56. Rao SSC, Rattanakovit K, Patcharatrakul T. (2016). Diagnosis and management of chronic constipation in adults. *Nat Rev Gastroenterol Hepatol*, 13(5):295-305.
-    https://doi.org/10.1038/nrgastro.2016.53
-
-57. Watanabe S. (1994). A mathematical model of colonic motility. *Bull Math Biol*, 56(1):159-176.
-    https://doi.org/10.1016/S0092-8240(05)80213-8
-
-58. Spencer NJ, Hu H. (2020). Enteric nervous system: Sensory transduction, neural circuits and gastrointestinal motility. *Nat Rev Gastroenterol Hepatol*, 17(6):338-351.
-    https://doi.org/10.1038/s41575-020-0271-2
-
----
-
-## 13. Complications: Bleeding & Fistula (합병증: 출혈 및 누공)
-
-59. Strate LL, Ayanian JZ, Kotler G, Syngal S. (2008). Risk factors for mortality in lower intestinal bleeding. *Clin Gastroenterol Hepatol*, 6(9):1004-1010.
-    https://doi.org/10.1016/j.cgh.2008.03.021
-
-60. Etzioni DA, Mack TM, Beart RW Jr, Kaiser AM. (2009). Diverticulitis in the United States: 1998-2005: Changing patterns of disease and treatment. *Ann Surg*, 249(2):210-217.
-    https://doi.org/10.1097/SLA.0b013e3181952888
-
-61. Pontual L, Silveira MR, Andrade MG, et al. (2021). Colovesical fistula: Causes, diagnosis, and management. *J Coloproctol (Rio J)*, 41(1):89-95.
-    https://doi.org/10.1016/j.jcol.2020.10.009
-
----
-
-## 14. Probiotics & Complementary Therapies (프로바이오틱스)
-
-62. Ojetti V, Petruzziello C, Migneco A, et al. (2020). Effect of Lactobacillus reuteri (DSM 17938) on methane production in patients affected by functional constipation: A retrospective study. *Eur Rev Med Pharmacol Sci*, 21(7):1702-1708.
-    PMID: 28429387
-
-63. Dughera L, Serra AM, Battaglia E, et al. (2007). Acute recurrent diverticulitis is prevented by oral administration of a polybacterial lysate suspension. *Minerva Gastroenterol Dietol*, 53(3):245-252.
-    PMID: 17912189
-
-64. Ferreira I, Andrade P, Santos C, et al. (2020). Systematic review on the role of probiotics in the management of colonic diverticular disease. *Int J Colorectal Dis*, 35(8):1409-1419.
-    https://doi.org/10.1007/s00384-020-03615-6
-
----
-
-## 15. Asian Diverticular Disease (아시아 게실병)
-
-65. Nakaji S, Danjo K, Munakata A, et al. (2002). Comparison of etiology of right-sided diverticula in Japan with that of left-sided diverticula in the West. *Int J Colorectal Dis*, 17(3):203-208.
-    https://doi.org/10.1007/s00384-001-0374-0
-
-66. Vajravelu RK, Sarker S, Vanderburg R, et al. (2020). Prevalence and risk factors for right vs. left-sided colonic diverticulosis in Korea. *Int J Colorectal Dis*, 35(4):789-796.
-    https://doi.org/10.1007/s00384-020-03516-8
-
----
-
-## Summary of Key QSP Model Parameters
-
-| Parameter | Value | Source |
-|-----------|-------|--------|
-| CRP at acute diverticulitis | ~80-150 mg/L | Strate et al. 2015 |
-| WBC at acute diverticulitis | >15 × 10³/µL | Morris et al. 2014 |
-| 1st episode recurrence (5y) | ~36% | Bharucha et al. 2015 |
-| Rifaximin GI bioavailability | <0.4% | Scarpignato & Pelosini 2005 |
-| Mesalamine recurrence ↓ | ~32% | Parente et al. 2013 |
-| High-fiber ↓ diverticulitis risk | ~30% | Aldoori et al. 1998 |
-| NSAID ↑ diverticulitis risk | 2× | Strate et al. 2011 |
-| Antibiotic resolution rate | ~90-95% | Chabok et al. 2012 |
-| Surgery rate (Hinchey 3/4) | ~70-90% | Oberkofler et al. 2012 |
-| Ciprofloxacin t½ | 4-6 h | Package insert |
-| Metronidazole t½ | 6-8 h | Package insert |
-| Rifaximin colonic t½ | ~1 h (lumen) | DuPont et al. 2007 |
+## 1. Reviews and guidelines (종설 · 진료지침)
+
+1. Tursi A, Scarpignato C, Strate LL, et al. **Colonic diverticular disease.** *Nat Rev Dis Primers*. 2020;6(1):20.
+   https://pubmed.ncbi.nlm.nih.gov/32218442/
+2. Strate LL, Morris AM. **Epidemiology, pathophysiology, and treatment of diverticulitis.** *Gastroenterology*. 2019;156(5):1282-1298.e1.
+   https://pubmed.ncbi.nlm.nih.gov/30660732/
+3. Peery AF, Shaukat A, Strate LL. **AGA Clinical Practice Update on Medical Management of Colonic Diverticulitis: Expert Review.** *Gastroenterology*. 2021;160(3):906-911.e1.
+   https://pubmed.ncbi.nlm.nih.gov/33279517/
+4. Peery AF, et al. **ACG Clinical Guideline: Colonic Diverticulitis.** *Am J Gastroenterol*. 2026;121(7):1549-1561. Lifetime risk 3–5 %; suggests against routine antibiotics for low-risk uncomplicated disease.
+   https://pubmed.ncbi.nlm.nih.gov/42390126/
+5. Stollman N, Smalley W, Hirano I; AGA Institute Clinical Guidelines Committee. **American Gastroenterological Association Institute Guideline on the Management of Acute Diverticulitis.** *Gastroenterology*. 2015;149(7):1944-1949.
+   https://pubmed.ncbi.nlm.nih.gov/26453777/
+6. Hall J, Hardiman K, Lee S, et al. **The American Society of Colon and Rectal Surgeons Clinical Practice Guidelines for the Treatment of Left-Sided Colonic Diverticulitis.** *Dis Colon Rectum*. 2020;63(6):728-747.
+   https://pubmed.ncbi.nlm.nih.gov/32384404/
+7. Kruis W, Germer CT, Leifeld L. **Diverticular disease: guidelines of the German Society for Gastroenterology, Digestive and Metabolic Diseases and the German Society for General and Visceral Surgery.** *Digestion*. 2014;90(3):190-207.
+   https://pubmed.ncbi.nlm.nih.gov/25413249/
+8. Morris AM, Regenbogen SE, Hardiman KM, Hendren S. **Sigmoid diverticulitis: a systematic review.** *JAMA*. 2014;311(3):287-297.
+   https://pubmed.ncbi.nlm.nih.gov/24430321/
+9. Rezapour M, Ali S, Stollman N. **Diverticular disease: an update on pathogenesis and management.** *Gut Liver*. 2018;12(2):125-132.
+   https://pubmed.ncbi.nlm.nih.gov/28494576/
+10. Schieffer KM, Kline BP, Yochum GS, Koltun WA. **Pathophysiology of diverticular disease.** *Expert Rev Gastroenterol Hepatol*. 2018;12(7):683-692.
+    https://pubmed.ncbi.nlm.nih.gov/29846097/
+
+## 2. Epidemiology and natural history (역학 · 자연경과)
+
+11. Peery AF, Keku TO, Martin CF, et al. **Distribution and characteristics of colonic diverticula in a United States screening population.** *Clin Gastroenterol Hepatol*. 2016;14(7):980-985.e1. **[cal]** prevalence of ≥1 diverticulum 35 / 40 / 58 % and of >10 diverticula 8 / 15 / 30 % at ≤50, 51–60 and >60 y (sets `kD`, `nCX` and the SUSD spread).
+    https://pubmed.ncbi.nlm.nih.gov/26872402/
+12. Peery AF, Barrett PR, Park D, et al. **A high-fiber diet does not protect against asymptomatic diverticulosis.** *Gastroenterology*. 2012;142(2):266-272.e1. **[cal]** highest vs lowest fibre quartile prevalence ratio 1.30, so the fibre → pressure → diverticulum link is kept weak (`aPRES`).
+    https://pubmed.ncbi.nlm.nih.gov/22062360/
+13. Shahedi K, Fuller G, Bolus R, et al. **Long-term risk of acute diverticulitis among patients with incidental diverticulosis found during colonoscopy.** *Clin Gastroenterol Hepatol*. 2013;11(12):1609-1613. **[cal]** 4.3 % over 11 y (6 per 1000 patient-years) sets `H0`. HR 0.76 per decade of age is entered directly as `bAGE`.
+    https://pubmed.ncbi.nlm.nih.gov/23856358/
+14. Bharucha AE, Parthasarathy G, Ditah I, et al. **Temporal trends in the incidence and natural history of diverticulitis: a population-based study.** *Am J Gastroenterol*. 2015;110(11):1589-1596. **[cal]** complications in 12 % of episodes; recurrence 22 % and 55 % at 10 y after the first and second episodes.
+    https://pubmed.ncbi.nlm.nih.gov/26416187/
+15. Hall JF, Roberts PL, Ricciardi R, et al. **Long-term follow-up after an initial episode of diverticulitis: what are the predictors of recurrence?** *Dis Colon Rectum*. 2011;54(3):283-288. **[cal]** 5-y recurrence 36 %.
+    https://pubmed.ncbi.nlm.nih.gov/21304297/
+16. Lee TH, Setty PT, Parthasarathy G, et al. **Aging, obesity, and the incidence of diverticulitis: a population-based study.** *Mayo Clin Proc*. 2018;93(9):1256-1265.
+    https://pubmed.ncbi.nlm.nih.gov/30193674/
+17. Granlund J, Svensson T, Olén O, et al. **The genetic influence on diverticular disease — a twin study.** *Aliment Pharmacol Ther*. 2012;35(9):1103-1107. Heritable share of risk (basis for the `FRAIL` spread).
+    https://pubmed.ncbi.nlm.nih.gov/22432696/
+18. Strate LL, Erichsen R, Baron JA, et al. **Heritability and familial aggregation of diverticular disease: a population-based study of twins and siblings.** *Gastroenterology*. 2013;144(4):736-742.e1.
+    https://pubmed.ncbi.nlm.nih.gov/23313967/
+19. Ma W, et al. **Lifestyle factors, genetic susceptibility and risk of incident diverticulitis: an integrated analysis of four prospective cohort studies and electronic health records-linked biobank.** *Gut*. 2025;74(12):2004-2011.
+    https://pubmed.ncbi.nlm.nih.gov/40592564/
+
+## 3. Diet, drugs and lifestyle as risk factors (식이 · 약물 · 생활습관)
+
+20. Crowe FL, Appleby PN, Allen NE, Key TJ. **Diet and risk of diverticular disease in Oxford cohort of European Prospective Investigation into Cancer and Nutrition (EPIC): prospective study of British vegetarians and non-vegetarians.** *BMJ*. 2011;343:d4131. **[cal]** HR 0.59 (0.46–0.78) for the highest vs lowest fibre fifth (≥26 vs <14 g/day); cumulative risk of admission or death from age 50 to 70 is 4.4 % in meat eaters.
+    https://pubmed.ncbi.nlm.nih.gov/21771850/
+21. Aldoori WH, Giovannucci EL, Rockett HR, et al. **A prospective study of dietary fiber types and symptomatic diverticular disease in men.** *J Nutr*. 1998;128(4):714-719.
+    https://pubmed.ncbi.nlm.nih.gov/9521633/
+22. Strate LL, Keeley BR, Cao Y, et al. **Western dietary pattern increases, and prudent dietary pattern decreases, risk of incident diverticulitis in a prospective cohort study.** *Gastroenterology*. 2017;152(5):1023-1030.e2.
+    https://pubmed.ncbi.nlm.nih.gov/28065788/
+23. Strate LL, Liu YL, Syngal S, et al. **Nut, corn, and popcorn consumption and the incidence of diverticular disease.** *JAMA*. 2008;300(8):907-914.
+    https://pubmed.ncbi.nlm.nih.gov/18728264/
+24. Strate LL, Liu YL, Huang ES, et al. **Use of aspirin or nonsteroidal anti-inflammatory drugs increases risk for diverticulitis and diverticular bleeding.** *Gastroenterology*. 2011;140(5):1427-1433. **[cal]** non-aspirin NSAID HR 1.72 (1.40–2.11) sets `dNS`.
+    https://pubmed.ncbi.nlm.nih.gov/21320500/
+25. Strate LL, Liu YL, Aldoori WH, et al. **Physical activity decreases diverticular complications.** *Am J Gastroenterol*. 2009;104(5):1221-1230.
+    https://pubmed.ncbi.nlm.nih.gov/19367267/
+26. Strate LL. **Lifestyle factors and the course of diverticular disease.** *Dig Dis*. 2012;30(1):35-45.
+    https://pubmed.ncbi.nlm.nih.gov/22572683/
+27. Cummings JH, Bingham SA, Heaton KW, Eastwood MA. **Fecal weight, colon cancer risk, and dietary intake of nonstarch polysaccharides (dietary fiber).** *Gastroenterology*. 1992;103(6):1783-1789. **[cal]** about 18 g/day NSP gives about 150 g/day stool; sets `S0` and `sF`.
+    https://pubmed.ncbi.nlm.nih.gov/1333426/
+28. Burkitt DP, Walker AR, Painter NS. **Effect of dietary fibre on stools and the transit-times, and its role in the causation of disease.** *Lancet*. 1972;2(7792):1408-1412. The historical fibre hypothesis, which the model deliberately does not encode as a strong effect.
+    https://pubmed.ncbi.nlm.nih.gov/4118696/
+29. Painter NS, Burkitt DP. **Diverticular disease of the colon: a deficiency disease of Western civilization.** *Br Med J*. 1971;2(5759):450-454.
+    https://pubmed.ncbi.nlm.nih.gov/4930390/
+
+## 4. Colonic wall, motility and pressure (장벽 · 운동 · 내압)
+
+30. Wess L, Eastwood MA, Wess TJ, et al. **Cross linking of collagen is increased in colonic diverticulosis.** *Gut*. 1995;37(1):91-94. Basis for the elastosis / cross-linking state `COLX`.
+    https://pubmed.ncbi.nlm.nih.gov/7672689/
+31. Whiteway J, Morson BC. **Elastosis in diverticular disease of the sigmoid colon.** *Gut*. 1985;26(3):258-266.
+    https://pubmed.ncbi.nlm.nih.gov/3972272/
+32. Wedel T, Büsing V, Heinrichs G, et al. **Diverticular disease is associated with an enteric neuropathy as revealed by morphometric analysis.** *Neurogastroenterol Motil*. 2010;22(4):407-414.
+    https://pubmed.ncbi.nlm.nih.gov/20040058/
+33. Bassotti G, Battaglia E, Spinozzi F, et al. **Twenty-four hour recordings of colonic motility in patients with diverticular disease: evidence for abnormal motility and propulsive activity.** *Dis Colon Rectum*. 2001;44(12):1814-1820.
+    https://pubmed.ncbi.nlm.nih.gov/11742167/
+34. Bassotti G, Battaglia E, De Roberto G, et al. **Alterations in colonic motility and relationship to pain in colonic diverticulosis.** *Clin Gastroenterol Hepatol*. 2005;3(3):248-253.
+    https://pubmed.ncbi.nlm.nih.gov/15765444/
+35. Painter NS, Truelove SC. **The intraluminal pressure patterns in diverticulosis of the colon. 3. The effect of prostigmine. IV. The effect of pethidine and probanthine.** *Gut*. 1964;5:365-373.
+    https://pubmed.ncbi.nlm.nih.gov/14209923/
+
+## 5. Microbiome, low-grade inflammation and visceral hypersensitivity (미생물 · 저등급 염증 · 내장 과민)
+
+36. Barbara G, Scaioli E, Barbaro MR, et al. **Gut microbiota, metabolome and immune signatures in patients with uncomplicated diverticular disease.** *Gut*. 2017;66(7):1252-1261.
+    https://pubmed.ncbi.nlm.nih.gov/27618836/
+37. Daniels L, Budding AE, de Korte N, et al. **Fecal microbiome analysis as a diagnostic test for diverticulitis.** *Eur J Clin Microbiol Infect Dis*. 2014;33(11):1927-1936.
+    https://pubmed.ncbi.nlm.nih.gov/24894339/
+38. Tursi A, Brandimarte G, Elisei W, et al. **Faecal calprotectin in colonic diverticular disease: a case-control study.** *Int J Colorectal Dis*. 2009;24(1):49-55. Calprotectin as the readout of the low-grade inflammation state `CHR`.
+    https://pubmed.ncbi.nlm.nih.gov/18941760/
+39. Clemens CH, Samsom M, Roelofs J, et al. **Colorectal visceral perception in diverticular disease.** *Gut*. 2004;53(5):717-722. Rectal hypersensitivity in symptomatic but not asymptomatic disease (`VH`, `VHS`).
+    https://pubmed.ncbi.nlm.nih.gov/15082591/
+40. Humes DJ, Simpson J, Smith J, et al. **Visceral hypersensitivity in symptomatic diverticular disease and the role of neuropeptides and low grade inflammation.** *Neurogastroenterol Motil*. 2012;24(4):318-e163.
+    https://pubmed.ncbi.nlm.nih.gov/22276853/
+41. Simpson J, Sundler F, Humes DJ, et al. **Post inflammatory damage to the enteric nervous system in diverticular disease and its relationship to symptoms.** *Neurogastroenterol Motil*. 2009;21(8):847-e58. Basis for the post-episode damage state `SCAR`.
+    https://pubmed.ncbi.nlm.nih.gov/19453515/
+42. Dethlefsen L, Relman DA. **Incomplete recovery and individualized responses of the human distal gut microbiota to repeated antibiotic perturbation.** *Proc Natl Acad Sci U S A*. 2011;108 Suppl 1:4554-4561. Commensal recovery takes weeks (`rC`).
+    https://pubmed.ncbi.nlm.nih.gov/20847294/
+43. Ponziani FR, Zocco MA, D'Aversa F, et al. **Eubiotic properties of rifaximin: disruption of the traditional concepts in gut microbiota modulation.** *World J Gastroenterol*. 2017;23(25):4491-4499. Small collateral effect on commensals (`kRXC`).
+    https://pubmed.ncbi.nlm.nih.gov/28740337/
+
+## 6. Acute diverticulitis: course, severity and antibiotics (급성 게실염)
+
+44. Hinchey EJ, Schaal PG, Richards GK. **Treatment of perforated diverticular disease of the colon.** *Adv Surg*. 1978;12:85-109.
+    https://pubmed.ncbi.nlm.nih.gov/735943/
+45. Chabok A, Påhlman L, Hjern F, et al. **Randomized clinical trial of antibiotics in acute uncomplicated diverticulitis.** *Br J Surg*. 2012;99(4):532-539. **[cal]** (AVOD) complications 1.9 % without vs 1.0 % with antibiotics; 1-y recurrence 16 % in both arms.
+    https://pubmed.ncbi.nlm.nih.gov/22290281/
+46. Isacson D, Smedh K, Nikberg M, Chabok A. **Long-term follow-up of the AVOD randomized trial of antibiotic avoidance in uncomplicated diverticulitis.** *Br J Surg*. 2019;106(11):1542-1548.
+    https://pubmed.ncbi.nlm.nih.gov/31386199/
+47. Daniels L, Ünlü Ç, de Korte N, et al. **Randomized clinical trial of observational versus antibiotic treatment for a first episode of CT-proven uncomplicated acute diverticulitis.** *Br J Surg*. 2017;104(1):52-61. **[cal]** (DIABOLO) median recovery 14 vs 12 days, HR 0.91.
+    https://pubmed.ncbi.nlm.nih.gov/27686365/
+48. van Dijk ST, Daniels L, Ünlü Ç, et al. **Long-term effects of omitting antibiotics in uncomplicated acute diverticulitis.** *Am J Gastroenterol*. 2018;113(7):1045-1052. **[cal]** 24-month recurrence 15.4 vs 14.9 %; complicated 4.8 vs 3.3 %.
+    https://pubmed.ncbi.nlm.nih.gov/29700480/
+49. Kechagias A, Sofianidis A, Zografos G, et al. **Index C-reactive protein predicts increased severity in acute sigmoid diverticulitis.** *Ther Clin Risk Manag*. 2018;14:1847-1853. **[cal]** median index CRP 80 (mild) vs 236 mg/L (severe); cut-off 173 mg/L.
+    https://pubmed.ncbi.nlm.nih.gov/30323607/
+50. Pepys MB, Hirschfield GM. **C-reactive protein: a critical update.** *J Clin Invest*. 2003;111(12):1805-1812.
+    https://pubmed.ncbi.nlm.nih.gov/12813013/
+51. Vigushin DM, Pepys MB, Hawkins PN. **Metabolic and scintigraphic studies of radioiodinated human C-reactive protein in health and disease.** *J Clin Invest*. 1993;91(4):1351-1357. **[cal]** CRP plasma half-life 19 h (`kCRP`).
+    https://pubmed.ncbi.nlm.nih.gov/8473487/
+
+## 7. Prevention of recurrence and treatment of symptoms (재발 예방 · 증상 치료)
+
+52. Raskin JB, Kamm MA, Jamal MM, et al. **Mesalamine did not prevent recurrent diverticulitis in phase 3 controlled trials.** *Gastroenterology*. 2014;147(4):793-802. **[cal]** (PREVENT1/2) recurrence-free at 104 weeks: 53–63 % on mesalamine vs 65 % on placebo, and 59–69 % vs 68 %.
+    https://pubmed.ncbi.nlm.nih.gov/25038431/
+53. Kruis W, Kardalinos V, Eisenbach T, et al. **Randomised clinical trial: mesalazine versus placebo in the prevention of diverticulitis recurrence.** *Aliment Pharmacol Ther*. 2017;46(3):282-291.
+    https://pubmed.ncbi.nlm.nih.gov/28543263/
+54. Carter F, Alsayb M, Marshall JK, Yuan Y. **Mesalamine (5-ASA) for the prevention of recurrent diverticulitis.** *Cochrane Database Syst Rev*. 2017;10:CD009839.
+    https://pubmed.ncbi.nlm.nih.gov/28973845/
+55. Kruis W, Meier E, Schumacher M, et al. **Randomised clinical trial: mesalazine (Salofalk granules) for uncomplicated diverticular disease of the colon — a placebo-controlled study.** *Aliment Pharmacol Ther*. 2013;37(7):680-690. Primary pain endpoint not met in the ITT population.
+    https://pubmed.ncbi.nlm.nih.gov/23414061/
+56. Tursi A, Brandimarte G, Elisei W, et al. **Randomised clinical trial: mesalazine and/or probiotics in maintaining remission of symptomatic uncomplicated diverticular disease — a double-blind, randomised, placebo-controlled study.** *Aliment Pharmacol Ther*. 2013;38(7):741-751. **[cal]** symptomatic recurrence 13.7 % on cyclic mesalazine vs 46.0 % on placebo.
+    https://pubmed.ncbi.nlm.nih.gov/23957734/
+57. Tursi A, Brandimarte G, Giorgetti GM, Elisei W. **Mesalazine and/or Lactobacillus casei in maintaining long-term remission of symptomatic uncomplicated diverticular disease of the colon.** *Hepatogastroenterology*. 2008;55(84):916-920.
+    https://pubmed.ncbi.nlm.nih.gov/18705297/
+58. Papi C, Ciaco A, Koch M, Capurso L. **Efficacy of rifaximin in the treatment of symptomatic diverticular disease of the colon. A multicentre double-blind placebo-controlled trial.** *Aliment Pharmacol Ther*. 1995;9(1):33-39. **[cal]** symptom-free or mild at 12 months: 68.9 % on rifaximin + glucomannan vs 39.5 % on glucomannan + placebo.
+    https://pubmed.ncbi.nlm.nih.gov/7766741/
+59. Bianchi M, Festa V, Moretti A, et al. **Meta-analysis: long-term therapy with rifaximin in the management of uncomplicated diverticular disease.** *Aliment Pharmacol Ther*. 2011;33(8):902-910. **[cal]** pooled 1-y symptom-relief RD 29.0 % (24.5–33.6); diverticulitis RD −2 %.
+    https://pubmed.ncbi.nlm.nih.gov/21366632/
+60. Lanas A, Ponce J, Bignamini A, Mearin F. **One year intermittent rifaximin plus fibre supplementation vs. fibre supplementation alone to prevent diverticulitis recurrence: a proof-of-concept study.** *Dig Liver Dis*. 2013;45(2):104-109. **[cal]** 1-y recurrence 10.4 % vs 19.3 %.
+    https://pubmed.ncbi.nlm.nih.gov/23092785/
+
+## 8. Pharmacokinetics (약동학)
+
+61. Descombe JJ, Dubourg D, Picard M, Palazzini E. **Pharmacokinetic study of rifaximin after oral administration in healthy volunteers.** *Int J Clin Pharmacol Res*. 1994;14(2):51-56. Negligible absorption; <0.01 % of the dose in urine.
+    https://pubmed.ncbi.nlm.nih.gov/7836025/
+62. Jiang ZD, Ke S, Palazzini E, et al. **In vitro activity and fecal concentration of rifaximin after oral administration.** *Antimicrob Agents Chemother*. 2000;44(8):2205-2206. **[cal]** MIC90 50 µg/mL; mean stool concentration 7,961 µg/g after 800 mg/day for 3 days (full text, PMC90042). Sets `fCOL`.
+    https://pubmed.ncbi.nlm.nih.gov/10898704/
+63. Darkoh C, Lichtenberger LM, Ajami N, et al. **Bile acids improve the antimicrobial effect of rifaximin.** *Antimicrob Agents Chemother*. 2010;54(9):3618-3624.
+    https://pubmed.ncbi.nlm.nih.gov/20547807/
+64. Frieri G, Giacomelli R, Pimpo M, et al. **Mucosal 5-aminosalicylic acid concentration inversely correlates with severity of colonic inflammation in patients with ulcerative colitis.** *Gut*. 2000;47(3):410-414.
+    https://pubmed.ncbi.nlm.nih.gov/10940280/
+65. Pimpo MT, Galletti B, Palumbo G, et al. **Mesalazine vanishing time from rectal mucosa following its topical administration.** *J Crohns Colitis*. 2010;4(1):102-105. **[cal]** mucosal 5-ASA 56.1 ng/mg one day and 9.65 ng/mg two days after an enema (`kMO` = 1.75/day); 1.32 ng/mg on oral therapy alone.
+    https://pubmed.ncbi.nlm.nih.gov/21122491/
+66. Lettieri JT, Rogge MC, Kaiser L, et al. **Pharmacokinetic profiles of ciprofloxacin after single intravenous and oral doses.** *Antimicrob Agents Chemother*. 1992;36(5):993-996. **[cal]** F 78 %, Vss 178 L, t½ 4.3 h.
+    https://pubmed.ncbi.nlm.nih.gov/1510426/
+67. Lau AH, Lam NP, Piscitelli SC, et al. **Clinical pharmacokinetics of metronidazole and other nitroimidazole anti-infectives.** *Clin Pharmacokinet*. 1992;23(5):328-364. **[cal]** F ≈100 %, t½ about 8 h.
+    https://pubmed.ncbi.nlm.nih.gov/1478003/

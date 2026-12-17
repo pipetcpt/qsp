@@ -1,638 +1,451 @@
 ## =============================================================================
-## Diverticular Disease (게실병) QSP Model — mrgsolve ODE Implementation
+##  div_mrgsolve_model.R  ·  v2.0 (validated rebuild, 2026-12-17)
+##  Diverticular Disease (게실병) — QSP model in mrgsolve
 ## =============================================================================
-## Disease: Diverticulosis / Acute Diverticulitis / Chronic Diverticular Disease
 ##
-## Key References:
-##   Tursi A et al. (2020) Nat Rev Dis Primers 6:20
-##   Strate LL et al. (2012) Gastroenterology 142:491
-##   Stollman N et al. (2015) N Engl J Med 372:1553
-##   Carabotti M et al. (2020) Neurogastroenterol Motil 32:e13891
+##  STRUCTURE — three clocks, one time unit (DAYS, every rate is 1/day)
 ##
-## Compartments (20 ODEs):
-##   [1] Fiber     – Dietary fiber in colon (g/day)
-##   [2] Press     – Intraluminal colonic pressure index (cmH2O)
-##   [3] Mucosal   – Mucosal integrity (0-1 scale; 1=intact)
-##   [4] ProtBact  – Protective bacteria abundance (normalized)
-##   [5] PathBact  – Pathogenic bacteria abundance (normalized)
-##   [6] LPS       – Circulating LPS/endotoxin (ng/mL)
-##   [7] NFkB      – NF-κB activation (AU, 0-100)
-##   [8] TNF       – TNF-α (pg/mL)
-##   [9] IL6       – IL-6 (pg/mL)
-##  [10] IL1b      – IL-1β (pg/mL)
-##  [11] Neut      – Neutrophil infiltration score (0-100)
-##  [12] CRP       – C-Reactive Protein (mg/L)
-##  [13] DivertN   – Cumulative diverticula count
-##  [14] ChronInfl – Chronic inflammation score (0-100)
-##  [15] Rifax      – Rifaximin GI concentration (mg/L)
-##  [16] Mesa       – Mesalamine (5-ASA) GI concentration (mg/L)
-##  [17] Cipro      – Ciprofloxacin plasma concentration (mg/L)
-##  [18] Metro      – Metronidazole plasma concentration (mg/L)
-##  [19] ViscHyp    – Visceral hypersensitivity score (0-100)
-##  [20] Collagen   – Collagen integrity index (0-1; 1=normal)
+##   (1) Ageing clock (decades)  COLX (wall elastosis / collagen cross-linking)
+##       → DIV (diverticula count).  Diverticulosis is an age-driven structural
+##       process; intraluminal pressure enters only weakly (aPRES), because the
+##       Painter–Burkitt "low fibre → high pressure → diverticula" chain is NOT
+##       supported by modern colonoscopy cohorts (Peery 2012, 2016).
 ##
-## Scenarios (6 clinical scenarios):
-##   1. Natural history (no treatment)
-##   2. High-fiber diet intervention
-##   3. Cyclic rifaximin (400 mg TID × 7 days/month)
-##   4. Mesalamine maintenance (1.6 g/day)
-##   5. Acute diverticulitis: Ciprofloxacin + Metronidazole
-##   6. Combination: High-fiber + Rifaximin + Mesalamine
+##   (2) Luminal clock (days–weeks)  STOOL, PRES, COMM, SCFA, PATH, BARR, CHR,
+##       VH.  Fibre raises stool mass and butyrogenic commensals → SCFA → barrier
+##       at the diverticular neck; pathobionts expand in diverticular niches.
+##       Low-grade mucosal inflammation (CHR, calprotectin-like) drives visceral
+##       hypersensitivity (VH) and SUDD symptoms.  All luminal states have
+##       closed-form steady states that are applied at t = 0 (SSINIT = 1).
+##
+##   (3) Episode clock (hours–days)  TB (peridiverticular tissue bacteria after
+##       a micro-perforation), ABSC (walled-off abscess), NEU (tissue neutrophil
+##       inflammation), IL6, CRP.  An episode is started by a bolus into TB
+##       (the inoculum).  Its residue, SCAR (post-inflammatory neuro-muscular
+##       damage), raises both later diverticulitis hazard and VH.
+##
+##   Diverticulitis risk is a HAZARD, integrated in CUMH:
+##       h = H0 · DIV/(DIV+DH50) · PATH^aP · ((1-BARR)/(1-BREF))^aB
+##             · (1 + gSCAR·SCAR) · exp(bAGE·(age-60)) · FRAIL
+##   P(no episode by t) = exp(-CUMH).  Low-grade inflammation (CHR) is
+##   deliberately NOT in h: mesalamine lowers CHR and symptoms but did not
+##   prevent recurrence in PREVENT1/2 or Kruis 2017; the model reproduces that
+##   null by construction, and says so (see README §Limitations).
+##
+##  DRUGS
+##   Rifaximin      RIFG  luminal amount (mg); stool conc. = RIFG/(fCOL·STOOL)
+##   Mesalamine     MESD (small-bowel transit) → MESL (colonic lumen, mg)
+##                  → MESM (mucosal 5-ASA, ng/mg)
+##   Ciprofloxacin  CIPD (gut) → CIPC (plasma, mg/L)
+##   Metronidazole  METD (gut) → METC (plasma, mg/L)
+##   Fibre          parameter FIBER (g/day total intake; supplement = add to it)
+##   NSAID          parameter NSAID (0/1, regular use)
+##
+##  25 ODE states.  Calibration: div_calibration_checks.R (35 checks).
+##  References: div_references.md  ·  Validation: div_validation_report.md
 ## =============================================================================
 
-library(mrgsolve)
-library(dplyr)
-library(tidyr)
-library(ggplot2)
-library(patchwork)
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-## ─────────────────────────────────────────────────────────────────────────────
-## 1. Model Code Block
-## ─────────────────────────────────────────────────────────────────────────────
-
-div_model_code <- '
-$PROB Diverticular Disease (게실병) QSP Model v1.0
-     20-compartment ODE system
-     Pathophysiology: Diverticulosis → Diverticulitis → Complications
+div_code <- '
+$PROB Diverticular disease QSP v2.0 (time unit = day)
 
 $PARAM @annotated
-// ── Diet & Baseline Parameters ──
-Fiber_base  : 15.0  : Baseline dietary fiber (g/day; Western diet)
-Fiber_high  : 30.0  : High-fiber diet target (g/day)
-Fiber_supp  : 15.0  : Fiber supplement add-on (g/day; Psyllium)
+// ---- patient / covariates ----------------------------------------------
+AGE0    : 60     : Age at t = 0 (years)
+FIBER   : 15     : Total dietary fibre intake (g/day); Western ~15
+NSAID   : 0      : Regular non-aspirin NSAID use (0/1)
+SSINIT  : 1      : 1 = start luminal/structural states at their steady state for AGE0, FIBER
+FRAIL   : 1      : Individual hazard frailty (VP, lognormal, mean-1 scale)
+SUSD    : 1      : Individual diverticulum-formation susceptibility (VP, lognormal)
+VHS     : 1      : Individual visceral-sensitivity gain (VP)
+SCAR0   : 0      : Pre-existing post-inflammatory damage at t = 0 (prior episodes)
 
-// ── Colonic Pressure ──
-kPress_base : 0.05  : Rate of pressure build-up from low fiber (1/day)
-kPress_decay: 0.10  : Natural pressure decay rate (1/day)
-Press_ss    : 45.0  : Steady-state pressure (cmH2O; normal ~25)
+// ---- ageing clock: wall and diverticula ------------------------------------
+kCX     : 6.849e-5 : Elastosis accrual (1/day) = 1/(40 y); COLX = (age-20)/40 in health
+gCX     : 0.10   : Extra elastosis per unit CHR/CH0 above 1
+kD      : 2.2e-4  : Diverticulum formation scale (1/day) [fit: Peery 2016 prevalence]
+nCX     : 2.1    : Power of COLX in formation [fit: Peery 2016 age gradient]
+aPRES   : 0.3    : Weak pressure dependence of formation [Peery 2012: fibre not protective]
 
-// ── Mucosal Integrity ──
-kMuc_repair : 0.15  : Mucosal repair rate constant (1/day)
-kMuc_damage : 0.008 : Mucosal damage rate per unit LPS (AU/day)
-NSAID_flag  : 0.0   : NSAID use (0=no, 1=yes; damages mucosa)
-kNSAID_dmg  : 0.05  : NSAID mucosal damage rate (1/day)
+// ---- luminal clock ---------------------------------------------------------
+S0      : 80     : Fibre-independent stool mass (g/day)
+sF      : 5.0    : Stool mass per g fibre (g/g) [Cummings]
+kST     : 0.5    : Stool-mass adaptation rate (1/day)
+P0      : 20     : Sigmoid segmental pressure at reference stool 155 g/day (mmHg)
+kPR     : 2.0    : Pressure adaptation rate (1/day)
+CMAX    : 1.6    : Max commensal (butyrogen) abundance, relative to Western = 1
+F50C    : 15     : Fibre for half-max commensal capacity (g/day)
+rC      : 0.05   : Commensal recovery rate (1/day; t1/2 ~2 wk) [Dethlefsen/Ponziani]
+SC0     : 15     : Colonic butyrate at Western diet (mmol/kg)
+kSC     : 1.0    : SCFA turnover (1/day)
+rP      : 0.03   : Pathobiont relaxation rate in diverticular niches (1/day; t1/2 ~3 wk) [fit: Papi 1995 sustained effect]
+aPC     : 0.4    : Competitive suppression exponent, commensal -> pathobiont
+gDP     : 1.0    : Extra pathobiont niche capacity at saturating diverticula
+D50P    : 10     : Diverticula for half-max niche effect
+BMAX    : 0.95   : Max barrier integrity
+SC50    : 1.5    : Butyrate for half-max barrier support (mmol/kg)
+dNS     : 0.18   : Fractional barrier loss with regular NSAID [fit: Strate 2011 HR 1.72]
+kB      : 0.2    : Barrier relaxation rate (1/day)
+CH0     : 60     : Low-grade inflammation at reference (calprotectin-like, ug/g)
+BREF    : 0.864   : Reference barrier (Western diet, no NSAID)
+kCH     : 0.10   : Low-grade inflammation turnover (1/day)
+gSCH    : 0.5    : Extra CHR per unit SCAR
+VH0     : 10     : Visceral hypersensitivity at reference (% fall in pain threshold)
+gVC     : 1.0    : Exponent of VH on relative low-grade inflammation
+gVS     : 12     : VH per unit SCAR
+kVH     : 0.03   : VH relaxation (1/day; t1/2 ~3 wk)
+wVH     : 0.9    : Symptom-score weight of visceral hypersensitivity (pain)
+wPA     : 0.7    : Symptom-score weight of pathobiont load (bloating)
+wPR     : 0.75   : Symptom-score weight of segmental pressure (motor/cramping)
 
-// ── Microbiome ──
-kProt_grow  : 0.20  : Protective bacteria growth rate (1/day)
-kProt_die   : 0.08  : Protective bacteria death rate (1/day)
-kPath_grow  : 0.12  : Pathogenic bacteria growth rate (1/day)
-kPath_die   : 0.05  : Pathogenic bacteria clearance rate (1/day)
-kCarry      : 1.5   : Microbiome carrying capacity (normalized)
+// ---- hazard ----------------------------------------------------------------
+H0      : 0.0095 : Diverticulitis hazard at reference (1/year) for DIV -> inf [fit: Shahedi 2013]
+DH50    : 5      : Diverticula for half-max hazard
+aP      : 1.0    : Hazard exponent on pathobiont load
+aB      : 0.7    : Hazard exponent on relative barrier defect
+gSCAR   : 45      : Hazard multiplier per unit SCAR [fit: AVOD/DIABOLO 1-2 y recurrence]
+bAGE    : -0.0274 : Age coefficient (per year) = ln(0.76)/10 [Shahedi 2013 input]
 
-// ── LPS/Endotoxin ──
-kLPS_prod   : 0.30  : LPS production rate by pathogens (ng/mL/day)
-kLPS_clear  : 0.50  : LPS clearance rate (1/day)
-LPS_ss_base : 0.15  : Baseline circulating LPS (ng/mL)
+// ---- episode clock ---------------------------------------------------------
+rG      : 1.6    : Net bacterial growth in peridiverticular tissue (1/day)
+KTB     : 60     : Tissue carrying capacity (relative)
+kRES    : 0.5    : Resident-macrophage clearance capacity (units/day)
+KRES    : 0.2    : Load for half-saturation of resident clearance
+kRESA   : 0.02   : Resident clearance of abscess remnants (units/day; removes sub-threshold residue)
+kKN     : 0.6    : Neutrophil killing (1/day per NEU unit)
+KSAT    : 8      : Bacterial load for half-saturation of killing
+kAF     : 0.6    : Max rate of sequestration into abscess (1/day)
+TBA     : 5      : Tissue load at half-max abscess formation
+rA      : 0.8    : Abscess bacterial growth (1/day)
+KABS    : 40     : Abscess capacity
+A50     : 0.5    : Abscess mass for half-max self-sustaining growth (Allee threshold)
+fNA     : 0.08   : Neutrophil killing efficiency inside abscess (fraction)
+penA    : 0.25   : Antibiotic penetration into abscess (fraction)
+kNR     : 4.0    : Max neutrophil recruitment (units/day)
+N50     : 0.5    : Bacterial load for half-max recruitment
+kND     : 0.15   : Tissue inflammation resolution (1/day)
+IL60    : 2      : Baseline IL-6 (pg/mL)
+aIL6    : 8      : IL-6 per NEU unit (pg/mL)
+aIL6A   : 100      : Extra IL-6 per abscess unit (pg/mL; walled-off pus)
+kIL6    : 8      : IL-6 turnover (1/day; t1/2 ~2 h)
+CRP0    : 1.5    : Baseline CRP (mg/L)
+aCRP    : 5.0     : Initial slope of CRP on IL-6 above baseline (mg/L per pg/mL)
+CRPMAX  : 500    : Hepatic ceiling on CRP (mg/L; highest values in peritonitis/sepsis)
+kCRP    : 0.875  : CRP elimination (1/day; t1/2 19 h) [Vigushin 1993]
+kSIN    : 0.02   : SCAR accrual per NEU-day
+SCMAX   : 3      : Ceiling on post-inflammatory damage
+kSOUT   : 0.0019   : SCAR loss (1/day; t1/2 ~1 y) [fit: recurrence front-loading, Bharucha/Hall]
 
-// ── Inflammation Cascade ──
-kNFkB_act   : 0.80  : NF-κB activation rate by LPS (AU/day per ng/mL)
-kNFkB_decay : 0.40  : NF-κB decay rate (1/day)
-kTNF_prod   : 1.20  : TNF-α production by NF-κB (pg/mL/day per AU)
-kTNF_decay  : 0.35  : TNF-α decay rate (1/day)
-kIL6_prod   : 0.90  : IL-6 production rate by NF-κB (pg/mL/day)
-kIL6_decay  : 0.30  : IL-6 decay rate (1/day)
-kIL1b_prod  : 0.70  : IL-1β production rate (pg/mL/day)
-kIL1b_decay : 0.25  : IL-1β decay rate (1/day)
-kNeut_recr  : 0.60  : Neutrophil recruitment by IL-8/TNF (1/day)
-kNeut_decay : 0.20  : Neutrophil decay rate (1/day)
-kCRP_prod   : 0.50  : CRP synthesis rate driven by IL-6 (mg/L/day)
-kCRP_decay  : 0.15  : CRP decay rate (1/day)
+// ---- rifaximin -------------------------------------------------------------
+kFE     : 1.0    : Faecal transit elimination (1/day) [Descombe 1994: >97% faecal]
+fCOL    : 0.358    : Colonic content as fraction of daily stool mass [fit: Jiang 2000 7961 ug/g]
+EC50RX  : 747     : Stool rifaximin for half-max effect (ug/g; MIC90 50 ug/mL [Jiang 2000], most drug bound/insoluble)
+kRXP    : 0.12   : Max rifaximin kill on pathobionts (1/day)
+kRXC    : 0.01   : Max rifaximin collateral effect on commensals (1/day; eubiotic)
 
-// ── Diverticula Formation ──
-kDivert_form: 0.002 : Diverticula formation rate (N/day per pressure unit)
-kCollagen_loss: 0.003 : Collagen degradation rate by inflammation (1/day)
-kCollagen_repair: 0.05 : Collagen repair rate (1/day)
+// ---- mesalamine ------------------------------------------------------------
+fMES    : 0.75   : Fraction of oral dose delivered to colon (delayed release)
+kTR     : 4.0    : Small-bowel transit to colon (1/day; ~6 h)
+kMEL    : 3.0    : Colonic 5-ASA loss by absorption/acetylation (1/day)
+kMUP    : 0.0032   : Mucosal uptake (ng/mg per ug/g per day)
+kMO     : 1.75   : Mucosal 5-ASA loss (1/day) [Pimpo 2010: 56 -> 9.7 ng/mg in 1 day]
+EC50M   : 3      : Mucosal 5-ASA for half-max anti-inflammatory effect (ng/mg)
+EMAXM   : 0.7    : Max inhibition of low-grade inflammation
 
-// ── Chronic Inflammation ──
-kChron_accum: 0.015 : Chronic inflammation accumulation rate (1/day)
-kChron_resol: 0.008 : Chronic inflammation resolution rate (1/day)
-kViscHyp_dev: 0.010 : Visceral hypersensitivity development rate (1/day)
-kViscHyp_res: 0.005 : Visceral hypersensitivity resolution rate (1/day)
+// ---- systemic antibiotics --------------------------------------------------
+kaCIP   : 30     : Cipro absorption (1/day)
+FCIP    : 0.78   : Cipro bioavailability [Lettieri 1992]
+VCIP    : 178    : Cipro Vss (L) [Lettieri 1992]
+keCIP   : 3.87   : Cipro elimination (1/day; t1/2 4.3 h) [Lettieri 1992]
+EC50CIP : 0.25   : Cipro tissue-kill EC50 (mg/L; Enterobacterales MIC range)
+kaMET   : 30     : Metronidazole absorption (1/day)
+FMET    : 1.0    : Metronidazole bioavailability [Lau 1992]
+VMET    : 50     : Metronidazole V (L) [Lau 1992, 0.6-0.8 L/kg]
+keMET   : 2.08   : Metronidazole elimination (1/day; t1/2 8 h) [Lau 1992]
+EC50MET : 1.0    : Metronidazole anaerobe-kill EC50 (mg/L)
+kABX    : 3.0    : Max systemic-antibiotic kill of tissue bacteria (1/day)
+kABC    : 0.10   : Collateral kill of commensals by systemic antibiotics (1/day)
 
-// ── Drug PK: Rifaximin ──
-// Rifaximin: poorly absorbed (<0.4%), GI-acting antibiotic/eubiotic
-kRifax_abs  : 0.0004: Rifaximin systemic absorption (negligible; F<0.4%)
-kRifax_GI   : 2.80  : Rifaximin GI absorption rate into lumen (1/h)
-kRifax_elim : 0.69  : Rifaximin GI elimination rate (1/h; t½~1h in lumen)
-Rifax_dose  : 400.0 : Rifaximin dose (mg per dose; TID)
-Rifax_cycle : 1.0   : Rifaximin cyclic dosing flag (0=off, 1=on)
-Rifax_freq  : 3.0   : Rifaximin doses per day (TID = 3)
-Rifax_days  : 7.0   : Rifaximin treatment days per month
-
-// ── Drug PK: Mesalamine (5-ASA) ──
-kMesa_abs   : 0.25  : Mesalamine colonic absorption rate (1/day)
-kMesa_elim  : 0.35  : Mesalamine GI elimination (1/day)
-Mesa_dose   : 1600.0: Mesalamine dose (mg/day; 1.6 g/day)
-Mesa_flag   : 0.0   : Mesalamine treatment flag
-
-// ── Drug PK: Ciprofloxacin ──
-kCipro_abs  : 2.50  : Ciprofloxacin absorption rate (1/h; F=0.70)
-kCipro_elim : 0.20  : Ciprofloxacin elimination rate (1/h; t½=4-6h)
-Cipro_dose  : 500.0 : Ciprofloxacin dose (mg BID)
-Cipro_flag  : 0.0   : Ciprofloxacin treatment flag
-
-// ── Drug PK: Metronidazole ──
-kMetro_abs  : 1.80  : Metronidazole absorption rate (1/h; F=0.99)
-kMetro_elim : 0.12  : Metronidazole elimination rate (1/h; t½=6-8h)
-Metro_dose  : 500.0 : Metronidazole dose (mg TID)
-Metro_flag  : 0.0   : Metronidazole treatment flag
-
-// ── Drug PD: Effect Parameters ──
-EC50_Rifax  : 8.0   : EC50 for rifaximin anti-dysbiosis effect (mg/L)
-Emax_Rifax  : 0.65  : Max rifaximin effect on pathogenic bacteria
-EC50_Mesa   : 12.0  : EC50 for mesalamine anti-inflammatory effect (mg/L)
-Emax_Mesa   : 0.60  : Max mesalamine effect on NF-κB
-EC50_Cipro  : 1.5   : EC50 for ciprofloxacin antibacterial effect (mg/L)
-Emax_Cipro  : 0.80  : Max ciprofloxacin effect on pathogens
-EC50_Metro  : 4.0   : EC50 for metronidazole anaerobic effect (mg/L)
-Emax_Metro  : 0.75  : Max metronidazole effect on pathogens
-
-// ── Fiber PD ──
-EC50_Fiber  : 10.0  : EC50 for fiber prebiotic effect (g/day)
-Emax_Fiber  : 0.70  : Max fiber effect on protective bacteria
-
-// ── Disease Severity Flag ──
-Acute_flag  : 0.0   : Acute diverticulitis trigger (0=off, 1=on; causes microperforation)
-Acute_onset : 30.0  : Day of acute diverticulitis onset
-
-$INIT @annotated
-Fiber    : 15.0  : Colonic fiber content (g/day)
-Press    : 45.0  : Intraluminal colonic pressure (cmH2O)
-Mucosal  : 0.75  : Mucosal integrity (0-1 scale; 1=intact)
-ProtBact : 0.60  : Protective bacteria (normalized 0-2)
-PathBact : 0.40  : Pathogenic bacteria (normalized 0-2)
-LPS      : 0.25  : Circulating LPS (ng/mL)
-NFkB     : 8.0   : NF-κB activation (AU)
-TNF      : 5.0   : TNF-α (pg/mL)
-IL6      : 4.0   : IL-6 (pg/mL)
-IL1b     : 3.0   : IL-1β (pg/mL)
-Neut     : 5.0   : Neutrophil infiltration score (0-100)
-CRP      : 3.0   : CRP (mg/L; normal <5)
-DivertN  : 2.0   : Cumulative diverticula count
-ChronInfl: 15.0  : Chronic inflammation score (0-100)
-Rifax    : 0.0   : Rifaximin GI concentration (mg/L)
-Mesa     : 0.0   : Mesalamine GI concentration (mg/L)
-Cipro    : 0.0   : Ciprofloxacin plasma concentration (mg/L)
-Metro    : 0.0   : Metronidazole plasma concentration (mg/L)
-ViscHyp  : 10.0  : Visceral hypersensitivity score (0-100)
-Collagen : 0.80  : Collagen integrity index (0-1; 1=normal)
+$CMT @annotated
+COLX  : Wall elastosis / cross-linking index (0 at age 20, 1 at 60)
+DIV   : Diverticula count (n)
+STOOL : Stool mass (g/day)
+PRES  : Sigmoid segmental pressure (mmHg)
+COMM  : Butyrogenic commensal abundance (relative)
+SCFA  : Colonic butyrate (mmol/kg)
+PATH  : Pathobiont load in diverticular niches (relative)
+BARR  : Mucosal barrier integrity at diverticular neck (0-1)
+CHR   : Low-grade mucosal inflammation (calprotectin-like, ug/g)
+VH    : Visceral hypersensitivity (% fall in pain threshold)
+SCAR  : Post-inflammatory neuromuscular damage (relative)
+CUMH  : Cumulative diverticulitis hazard (-)
+TB    : Peridiverticular tissue bacteria (relative)
+ABSC  : Abscess bacterial mass (relative)
+NEU   : Tissue neutrophil inflammation (units)
+IL6   : Plasma IL-6 (pg/mL)
+CRP   : Plasma CRP (mg/L)
+RIFG  : Rifaximin luminal amount (mg)
+MESD  : Mesalamine in small-bowel transit (mg)
+MESL  : Mesalamine colonic lumen (mg)
+MESM  : Mucosal 5-ASA (ng/mg)
+CIPD  : Ciprofloxacin gut depot (mg)
+CIPC  : Ciprofloxacin plasma (mg/L)
+METD  : Metronidazole gut depot (mg)
+METC  : Metronidazole plasma (mg/L)
 
 $MAIN
-// ── Helper: Acute diverticulitis trigger ──
-double acute_active = (Acute_flag > 0.5 && TIME > Acute_onset) ? 1.0 : 0.0;
-double acute_decay  = exp(-0.5 * (TIME - Acute_onset - 3.0));  // peak at onset+3d
+// closed-form steady state of the luminal clock (drug-free, SCAR = SCAR0)
+double STss  = S0 + sF * FIBER;
+double PRss  = P0 * sqrt(155.0 / STss);
+double CMss  = CMAX * FIBER / (FIBER + F50C) / (CMAX * 15.0 / (15.0 + F50C));
+double SCss  = SC0 * pow(FIBER / 15.0, 0.7) * CMss;
+double CX0   = (AGE0 - 20.0) / 40.0;
+if (CX0 < 0) CX0 = 0;
+double DVss  = kD * 365.0 * SUSD * pow(PRss / P0, aPRES) * 40.0 / (nCX + 1.0) * pow(CX0, nCX + 1.0);
+double PAss  = (1.0 + gDP * DVss / (DVss + D50P)) / (1.0 + 0.5 * gDP) * pow(1.0 / CMss, aPC);
+double BAss  = BMAX * SCss / (SCss + SC50) * (1.0 - dNS * NSAID);
+double CHss  = CH0 * (PAss * (1.0 - BAss) / (1.0 - BREF)) * (1.0 + gSCH * SCAR0);
+double VHss  = VH0 * pow(CHss / CH0, gVC) + gVS * SCAR0;
+if (VHss < 0) VHss = 0;
 
-// ── Drug effect functions (Hill equation) ──
-double eff_Rifax = (Rifax > 0) ? Emax_Rifax * Rifax / (EC50_Rifax + Rifax) : 0.0;
-double eff_Mesa  = (Mesa  > 0) ? Emax_Mesa  * Mesa  / (EC50_Mesa  + Mesa)  : 0.0;
-double eff_Cipro = (Cipro > 0) ? Emax_Cipro * Cipro / (EC50_Cipro + Cipro) : 0.0;
-double eff_Metro = (Metro > 0) ? Emax_Metro * Metro / (EC50_Metro + Metro) : 0.0;
-
-// Combined antibiotic effect on pathogenic bacteria
-double eff_antibio = 1.0 - (1.0 - eff_Cipro) * (1.0 - eff_Metro) * (1.0 - eff_Rifax);
-
-// Fiber prebiotic effect
-double fiber_ratio = Fiber / (Fiber_base + Fiber_supp + 0.01);
-double eff_Fiber = Emax_Fiber * Fiber / (EC50_Fiber + Fiber);
-
-// ── Pressure: La Place Law coupling ──
-// Low fiber → hard stool → higher intraluminal pressure
-double press_drive = kPress_base * (1.0 - Fiber/40.0);  // more fiber → less drive
-
-// ── Mucosal damage: LPS + NSAID ──
-double muc_damage = kMuc_damage * LPS * (1.0 + NSAID_flag * kNSAID_dmg / kMuc_damage);
-
-// ── Collagen degradation by inflammation ──
-double col_damage = kCollagen_loss * (NFkB / 50.0) * (1.0 - Collagen * 0.3);
+if (SSINIT > 0.5) {
+  COLX_0 = CX0;  DIV_0 = DVss;  STOOL_0 = STss;  PRES_0 = PRss;  COMM_0 = CMss;
+  SCFA_0 = SCss; PATH_0 = PAss; BARR_0 = BAss;   CHR_0 = CHss;   VH_0 = VHss;
+  SCAR_0 = SCAR0; IL6_0 = IL60; CRP_0 = CRP0;
+}
 
 $ODE
-// [1] Fiber – dietary fiber dynamics
-dxdt_Fiber = -0.05 * Fiber + 0.05 * (Fiber_base + Fiber_supp);
+double age = AGE0 + SOLVERTIME / 365.0;
 
-// [2] Press – intraluminal pressure
-//   Increases with low fiber/stool bulk; decreases with fiber and colonic motility
-dxdt_Press = kPress_base * (Press_ss - Press) * (1.0 - Fiber/40.0)
-             - kPress_decay * (Press - 20.0) * (Fiber/20.0)
-             + 5.0 * acute_active * (TIME < Acute_onset + 14) * (acute_decay > 0.01 ? acute_decay : 0.0);
+// ---- drug exposure ----
+double Crx  = (RIFG > 0 ? RIFG : 0) * 1000.0 / (fCOL * STOOL);          // ug/g stool
+double Erx  = Crx / (Crx + EC50RX);
+double Clum = (MESL > 0 ? MESL : 0) * 1000.0 / (fCOL * STOOL);          // ug/g
+double Imes = EMAXM * MESM / (MESM + EC50M);
+double Ecip = CIPC / (CIPC + EC50CIP);
+double Emet = METC / (METC + EC50MET);
+double Eabx = 1.0 - (1.0 - Ecip) * (1.0 - Emet);
 
-// [3] Mucosal integrity (0-1)
-//   Decays with LPS/inflammation; repaired by butyrate (protective bacteria)
-double butyrate_support = 0.5 * ProtBact;
-dxdt_Mucosal = kMuc_repair * (1.0 - Mucosal) * butyrate_support
-               - muc_damage * Mucosal
-               - (Mucosal > 0.01 ? Mucosal : 0.0) * acute_active * 0.1;
+// ---- ageing clock ----
+double CHrel = CHR / CH0;
+dxdt_COLX = kCX * (1.0 + gCX * (CHrel > 1.0 ? CHrel - 1.0 : 0.0));
+double cx = (COLX > 0 ? COLX : 0);
+dxdt_DIV  = kD * SUSD * pow(cx, nCX) * pow(PRES / P0, aPRES);
 
-// [4] Protective bacteria (Faecalibacterium, Bacteroidetes, Bifidobacterium)
-//   Logistic growth; promoted by fiber; suppressed by antibiotics
-dxdt_ProtBact = kProt_grow * ProtBact * (1.0 - ProtBact/kCarry) * (1.0 + eff_Fiber)
-                - kProt_die * ProtBact
-                - 0.3 * eff_antibio * ProtBact;  // collateral antibiotic damage
+// ---- luminal clock ----
+double Kc   = CMAX * FIBER / (FIBER + F50C) / (CMAX * 15.0 / (15.0 + F50C));
+dxdt_STOOL = kST * (S0 + sF * FIBER - STOOL);
+dxdt_PRES  = kPR * (P0 * sqrt(155.0 / STOOL) - PRES);
+dxdt_COMM  = rC * (Kc - COMM) - (kRXC * Erx + kABC * Eabx) * COMM;
+dxdt_SCFA  = kSC * (SC0 * pow(FIBER / 15.0, 0.7) * COMM - SCFA);
+double Ptar = (1.0 + gDP * DIV / (DIV + D50P)) / (1.0 + 0.5 * gDP) * pow(1.0 / COMM, aPC);
+dxdt_PATH  = rP * (Ptar - PATH) - (kRXP * Erx + kABC * Eabx) * PATH;
+double Btar = BMAX * SCFA / (SCFA + SC50) * (1.0 - dNS * NSAID);
+dxdt_BARR  = kB * (Btar - BARR);
+double CHtar = CH0 * (PATH * (1.0 - BARR) / (1.0 - BREF)) * (1.0 + gSCH * SCAR) * (1.0 - Imes);
+dxdt_CHR   = kCH * (CHtar - CHR);
+double VHtar = VH0 * pow(CHR / CH0, gVC) + gVS * SCAR;
+if (VHtar < 0) VHtar = 0;
+dxdt_VH    = kVH * (VHtar - VH);
 
-// [5] Pathogenic bacteria (E. coli, Fusobacterium, Klebsiella)
-//   Logistic growth; suppressed by antibiotics and rifaximin; outcompeted by ProtBact
-dxdt_PathBact = kPath_grow * PathBact * (1.0 - PathBact/kCarry)
-                * (1.0 - 0.5 * ProtBact/kCarry)     // competition
-                * (1.0 + 2.0 * acute_active)          // bloom during acute event
-                - kPath_die * PathBact
-                - eff_antibio * PathBact;
+// ---- hazard ----
+double bdef = (1.0 - BARR) / (1.0 - BREF);
+double hz = H0 / 365.0 * DIV / (DIV + DH50) * pow(PATH > 0 ? PATH : 0, aP) * pow(bdef, aB)
+            * (1.0 + gSCAR * SCAR) * exp(bAGE * (age - 60.0)) * FRAIL;
+dxdt_CUMH = hz;
 
-// [6] LPS – driven by pathogenic bacteria; cleared by liver/immune
-dxdt_LPS = kLPS_prod * PathBact * (1.0 + acute_active * 3.0) / (Mucosal + 0.1)
-            - kLPS_clear * LPS;
+// ---- episode clock ----
+double tb = (TB > 0 ? TB : 0);
+double ab = (ABSC > 0 ? ABSC : 0);
+double ne = (NEU > 0 ? NEU : 0);
+double kill  = kKN * ne / (1.0 + tb / KSAT);
+double form  = kAF * pow(tb, 4) / (pow(tb, 4) + pow(TBA, 4));
+dxdt_TB   = rG * tb * (1.0 - tb / KTB) - kRES * tb / (tb + KRES) - kill * tb - kABX * Eabx * tb - form * tb;
+dxdt_ABSC = form * tb + rA * ab * (1.0 - ab / KABS) * ab / (ab + A50) - fNA * kKN * ne / (1.0 + ab / KSAT) * ab
+            - penA * kABX * Eabx * ab - kRESA * ab / (ab + KRES);
+dxdt_NEU  = kNR * (tb + ab) / (tb + ab + N50) - kND * ne;
+dxdt_IL6  = kIL6 * (IL60 + aIL6 * ne + aIL6A * ab - IL6);
+double dIL6 = (IL6 > IL60 ? IL6 - IL60 : 0.0);
+dxdt_CRP  = kCRP * (CRP0 + CRPMAX * dIL6 / (dIL6 + CRPMAX / aCRP) - CRP);
+dxdt_SCAR = kSIN * ne * (1.0 - SCAR / SCMAX) - kSOUT * SCAR;
 
-// [7] NF-κB activation
-//   Activated by LPS; inhibited by mesalamine; auto-amplification by TNF/IL-1β
-dxdt_NFkB = kNFkB_act * LPS * (1.0 - eff_Mesa)
-             + 0.05 * TNF + 0.03 * IL1b          // positive feedback
-             - kNFkB_decay * NFkB;
-
-// [8] TNF-α
-dxdt_TNF = kTNF_prod * (NFkB/100.0) * (1.0 - eff_Mesa)
-            - kTNF_decay * TNF;
-
-// [9] IL-6
-dxdt_IL6 = kIL6_prod * (NFkB/100.0) * (1.0 - eff_Mesa)
-            - kIL6_decay * IL6;
-
-// [10] IL-1β
-dxdt_IL1b = kIL1b_prod * (NFkB/100.0) * (1.0 - eff_Mesa)
-             - kIL1b_decay * IL1b;
-
-// [11] Neutrophil infiltration score
-//   Recruited by IL-8 (proportional to TNF+IL-1β); decays with resolution
-dxdt_Neut = kNeut_recr * (TNF + IL1b) / 20.0 * (1.0 - eff_Mesa * 0.5)
-             - kNeut_decay * Neut;
-
-// [12] CRP – acute phase protein driven by IL-6
-dxdt_CRP = kCRP_prod * IL6 * (1.0 - eff_Mesa * 0.4)
-            - kCRP_decay * CRP;
-
-// [13] DivertN – cumulative diverticula formation
-//   Driven by wall tension (pressure × compliance), low collagen
-dxdt_DivertN = kDivert_form * (Press - 25.0) * (1.0 - Collagen) * (Press > 25.0 ? 1.0 : 0.0);
-
-// [14] Chronic inflammation score (0-100)
-//   Driven by cumulative NFkB; resolved slowly
-dxdt_ChronInfl = kChron_accum * (NFkB/100.0) * ChronInfl * (1.0 - ChronInfl/100.0)
-                 - kChron_resol * ChronInfl * (1.0 + eff_Mesa)
-                 + kChron_accum * 2.0 * acute_active;
-
-// [15] Rifaximin GI concentration
-//   Dosed orally; minimal systemic absorption; acts locally
-dxdt_Rifax = - kRifax_elim * Rifax;
-
-// [16] Mesalamine GI concentration
-dxdt_Mesa = - kMesa_elim * Mesa;
-
-// [17] Ciprofloxacin plasma concentration
-dxdt_Cipro = - kCipro_elim * Cipro;
-
-// [18] Metronidazole plasma concentration
-dxdt_Metro = - kMetro_elim * Metro;
-
-// [19] Visceral hypersensitivity
-dxdt_ViscHyp = kViscHyp_dev * ChronInfl/100.0 * (1.0 - ViscHyp/100.0)
-               - kViscHyp_res * ViscHyp * (1.0 + eff_Mesa * 0.3);
-
-// [20] Collagen integrity
-dxdt_Collagen = kCollagen_repair * (1.0 - Collagen) * butyrate_support
-                - col_damage;
+// ---- PK ----
+dxdt_RIFG = -kFE * RIFG;
+dxdt_MESD = -kTR * MESD;
+dxdt_MESL = fMES * kTR * MESD - (kFE + kMEL) * MESL;
+dxdt_MESM = kMUP * Clum - kMO * MESM;
+dxdt_CIPD = -kaCIP * CIPD;
+dxdt_CIPC = FCIP * kaCIP * CIPD / VCIP - keCIP * CIPC;
+dxdt_METD = -kaMET * METD;
+dxdt_METC = FMET * kaMET * METD / VMET - keMET * METC;
 
 $TABLE
-// ── Derived clinical outputs ──
-double Pain_VAS   = 2.0 + 0.04 * PGE2_proxy + 0.05 * ViscHyp;
-double PGE2_proxy = 0.3 * NFkB;
-double Pain_score = fmin(10.0, fmax(0.0, 0.5 + 0.08 * NFkB + 0.05 * ViscHyp));
+double AGE    = AGE0 + TIME / 365.0;
+double PDIV   = 1.0 - exp(-CUMH);                 // P(>=1 diverticulitis episode since t0)
+double CRXstool = (RIFG > 0 ? RIFG : 0) * 1000.0 / (fCOL * STOOL);
+double MESinh = EMAXM * MESM / (MESM + EC50M);
+// SUDD symptom score (0-10): visceral hypersensitivity plus bloating from pathobionts
+double SYM    = VHS * (wVH * VH / VH0 + wPA * PATH + wPR * PRES / P0);
+if (SYM > 10) SYM = 10;
+// episode pain (0-10 VAS) and clinical labels
+double PAIN   = 10.0 * NEU / (NEU + 3.0);
+double COMPL  = (ABSC > 1.0 ? 1.0 : 0.0);         // abscess >1 unit = complicated
+double MICRO  = COMM / (COMM + PATH);
 
-// Hinchey classification based on DivertN, acute flag, and inflammation
-double Hinchey_stage = acute_active *
-  (NFkB < 20 ? 0 :
-   NFkB < 50 ? 1 :
-   NFkB < 75 ? 2 :
-   Mucosal < 0.3 ? 4 : 3);
-
-// Clinical severity score (0-10)
-double Severity = fmin(10.0,
-  0.2 * CRP/50.0 * 10.0 +
-  0.3 * Neut/100.0 * 10.0 +
-  0.3 * (1.0 - Mucosal) * 10.0 +
-  0.2 * ChronInfl/100.0 * 10.0);
-
-// Diverticula risk of complication
-double Complication_risk = fmin(1.0,
-  0.01 * DivertN + 0.005 * ChronInfl + 0.02 * (1.0 - Mucosal));
-
-double Microbiome_index = ProtBact / (ProtBact + PathBact + 0.001);
-double Recurrence_risk  = fmin(1.0, 0.002 * DivertN + 0.003 * ChronInfl/100.0 * 365.0);
-
-capture Pain_score Hinchey_stage Severity Complication_risk
-capture Microbiome_index Recurrence_risk PGE2_proxy
-capture eff_Rifax eff_Mesa eff_Cipro eff_Metro eff_antibio eff_Fiber
-capture butyrate_support acute_active
+$CAPTURE AGE PDIV CRXstool MESinh SYM PAIN COMPL MICRO
 '
 
-## ─────────────────────────────────────────────────────────────────────────────
-## 2. Compile Model
-## ─────────────────────────────────────────────────────────────────────────────
+## -----------------------------------------------------------------------------
+##  Build (cached in tempdir); every consumer calls div_model()
+## -----------------------------------------------------------------------------
+div_model <- local({
+  m <- NULL
+  function() {
+    if (is.null(m)) m <<- mcode_cache("div_qsp_v2", div_code, quiet = TRUE)
+    m
+  }
+})
 
-div_mod <- mcode("diverticular_disease_qsp", div_model_code)
+## -----------------------------------------------------------------------------
+##  Dosing helpers (all times in DAYS; doses in mg)
+## -----------------------------------------------------------------------------
+rifaximin_cyclic <- function(dose = 400, per_day = 2, days_on = 7, months = 12,
+                             start = 0) {
+  t <- unlist(lapply(seq_len(months) - 1, function(m)
+    start + m * 30 + seq(0, days_on - 1/per_day, by = 1/per_day)))
+  data.frame(time = t, amt = dose, cmt = "RIFG", evid = 1)
+}
+mesalamine_daily <- function(g_day = 1.6, days = 365, start = 0, days_on = NULL) {
+  t <- start + seq(0, days - 1)
+  if (!is.null(days_on)) t <- t[(t - start) %% 30 < days_on]
+  data.frame(time = t, amt = g_day * 1000, cmt = "MESD", evid = 1)
+}
+cipro_metro <- function(start = 1.5, days = 7) {
+  rbind(data.frame(time = start + seq(0, days - 0.5, by = 0.5), amt = 500, cmt = "CIPD", evid = 1),
+        data.frame(time = start + seq(0, days - 1/3, by = 1/3), amt = 500, cmt = "METD", evid = 1))
+}
+episode <- function(inoc = 0.5, time = 0) {
+  data.frame(time = time, amt = inoc, cmt = "TB", evid = 1)
+}
+as_events <- function(..., ID = 1) {
+  d <- dplyr::bind_rows(...)
+  if (!nrow(d)) return(NULL)
+  d$ID <- ID
+  d[order(d$time), c("ID", "time", "amt", "cmt", "evid")]
+}
 
-## ─────────────────────────────────────────────────────────────────────────────
-## 3. Clinical Scenarios
-## ─────────────────────────────────────────────────────────────────────────────
+## -----------------------------------------------------------------------------
+##  Virtual population
+## -----------------------------------------------------------------------------
+##  FRAIL: lognormal, omega 0.5, scaled to mean 1 (hazard heterogeneity, incl.
+##         the ~40-50 % heritable component, Granlund 2012; Strate 2013)
+##  SUSD : lognormal, omega 2.9 (fitted to the >=1 vs >10 diverticula split,
+##         Peery 2016)
+##  VHS  : lognormal, omega 0.45 (visceral sensitivity; Clemens 2004, Humes 2012)
+##  Deterministic quadrature: quantiles of a standard normal (no MC noise).
+make_vp <- function(n = 400, age = 60, seed = NULL, fiber = 15, nsaid = 0,
+                    om_frail = getOption("div.om_frail", 0.5)) {
+  z <- function(k) {
+    if (is.null(seed)) qnorm((seq_len(n) - 0.5) / n)[k] else rnorm(n)
+  }
+  if (!is.null(seed)) set.seed(seed)
+  idx <- seq_len(n)
+  # independent orderings for the three random effects
+  o1 <- idx; o2 <- ((idx * 7919) %% n) + 1; o3 <- ((idx * 104729) %% n) + 1
+  zz <- qnorm((idx - 0.5) / n)
+  data.frame(ID = idx, AGE0 = age, FIBER = fiber, NSAID = nsaid,
+             FRAIL = exp(om_frail * zz[o1] - om_frail^2 / 2),
+             SUSD  = exp(2.9 * zz[o2]),
+             VHS   = exp(0.45 * zz[o3] - 0.45^2 / 2))
+}
 
-# Simulation time: 365 days (1 year follow-up)
-sim_time <- seq(0, 365, by = 1)
+## Simulate a population; returns the mrgsim data frame
+sim_vp <- function(idata, end = 365, delta = 1, events = NULL, param = list(),
+                   obsonly = TRUE) {
+  m <- div_model()
+  if (length(param)) {
+    m <- mrgsolve::param(m, param)
+    idata <- idata[, c("ID", setdiff(names(idata), c("ID", names(param)))), drop = FALSE]
+  }
+  if (is.null(events)) {
+    out <- mrgsim_i(m, idata = idata, end = end, delta = delta, obsonly = obsonly)
+  } else {
+    ev <- do.call(rbind, lapply(idata$ID, function(i) transform(events, ID = i)))
+    ev <- merge(ev, idata, by = "ID")          # individual parameters ride on the data set
+    out <- mrgsim_d(m, data = ev[order(ev$ID, ev$time), ], end = end, delta = delta,
+                    obsonly = obsonly)
+  }
+  as.data.frame(out)
+}
 
-## Scenario 1: Natural History (Western diet, no treatment)
-scenario1 <- div_mod %>%
-  param(Fiber_base = 15, Fiber_supp = 0,
-        Rifax_cycle = 0, Mesa_flag = 0, Cipro_flag = 0, Metro_flag = 0,
-        Acute_flag = 0, NSAID_flag = 0) %>%
-  mrgsim(end = 365, delta = 1) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "1. Natural History\n(Western diet, no Tx)")
+## Mean-hazard incidence (episodes per 1000 person-years) over a window
+.at <- function(df, t) { tt <- unique(df$time); df[df$time == tt[which.min(abs(tt - t))], ] }
+incidence_py <- function(df, t1, t2, weight = NULL) {
+  a <- .at(df, t1); b <- .at(df, t2)
+  w <- if (is.null(weight)) rep(1, nrow(a)) else weight
+  dH <- b$CUMH - a$CUMH
+  1000 * sum(w * dH) / sum(w) / ((b$time[1] - a$time[1]) / 365)
+}
+## Population probability of >=1 episode in (t1, t2], optional weights
+p_event <- function(df, t1, t2, weight = NULL) {
+  a <- .at(df, t1); b <- .at(df, t2)
+  w <- if (is.null(weight)) rep(1, nrow(a)) else weight
+  sum(w * (1 - exp(-(b$CUMH - a$CUMH)))) / sum(w)
+}
 
-## Scenario 2: High-Fiber Diet Intervention
-scenario2 <- div_mod %>%
-  param(Fiber_base = 15, Fiber_supp = 15,  # +15 g/day psyllium
-        Rifax_cycle = 0, Mesa_flag = 0, Cipro_flag = 0, Metro_flag = 0,
-        Acute_flag = 0, NSAID_flag = 0) %>%
-  mrgsim(end = 365, delta = 1) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "2. High-Fiber Diet\n(+15 g/day Psyllium)")
-
-## Scenario 3: Cyclic Rifaximin (400 mg TID × 7 days/month)
-# Create dosing events: 7 days ON each month (3 doses/day)
-rifax_events <- do.call(rbind, lapply(0:11, function(m) {
-  # Each month: days 1-7, TID
-  data.frame(
-    time = (m * 30 + seq(0, 6, by = 1/3)),
-    amt  = 400,   # mg
-    cmt  = "Rifax",
-    evid = 1,
-    ii   = 0,
-    addl = 0
-  )
-})) %>%
-  filter(time <= 365)
-
-scenario3 <- div_mod %>%
-  param(Fiber_base = 15, Fiber_supp = 0,
-        Rifax_cycle = 1, Mesa_flag = 0, Cipro_flag = 0, Metro_flag = 0,
-        Acute_flag = 0, NSAID_flag = 0,
-        kRifax_elim = 0.69) %>%
-  mrgsim(end = 365, delta = 1,
-         events = as.data.frame(ev(time = rifax_events$time[1:100],
-                                   amt  = 400,
-                                   cmt  = "Rifax",
-                                   evid = 1))) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "3. Cyclic Rifaximin\n(400mg TID × 7d/month)")
-
-## Scenario 4: Mesalamine Maintenance (1.6 g/day continuous)
-mesa_events <- ev(time = 0, amt = 1600, cmt = "Mesa",
-                  evid = 1, ii = 1, addl = 364)  # daily
-
-scenario4 <- div_mod %>%
-  param(Fiber_base = 15, Fiber_supp = 0,
-        Rifax_cycle = 0, Mesa_flag = 1, Cipro_flag = 0, Metro_flag = 0,
-        Acute_flag = 0, NSAID_flag = 0,
-        kMesa_elim = 0.35) %>%
-  mrgsim(end = 365, delta = 1, events = mesa_events) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "4. Mesalamine\n(5-ASA 1.6g/day)")
-
-## Scenario 5: Acute Diverticulitis — Ciprofloxacin + Metronidazole (10 days)
-# Antibiotics starting at day 30 for 10 days
-cipro_events <- ev(time = 30, amt = 500, cmt = "Cipro",
-                   evid = 1, ii = 0.5, addl = 19)   # BID × 10 days
-metro_events <- ev(time = 30, amt = 500, cmt = "Metro",
-                   evid = 1, ii = 0.333, addl = 29)  # TID × 10 days
-
-scenario5 <- div_mod %>%
-  param(Fiber_base = 15, Fiber_supp = 0,
-        Rifax_cycle = 0, Mesa_flag = 0, Cipro_flag = 1, Metro_flag = 1,
-        Acute_flag = 1, Acute_onset = 30.0,
-        kCipro_elim = 0.20, kMetro_elim = 0.12) %>%
-  mrgsim(end = 180, delta = 1,
-         events = as.data.frame(cipro_events) %>%
-           bind_rows(as.data.frame(metro_events))) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "5. Acute Diverticulitis\nCipro+Metro (10d)")
-
-## Scenario 6: Combination Therapy (High-Fiber + Rifaximin + Mesalamine)
-scenario6 <- div_mod %>%
-  param(Fiber_base = 15, Fiber_supp = 15,
-        Rifax_cycle = 1, Mesa_flag = 1, Cipro_flag = 0, Metro_flag = 0,
-        Acute_flag = 0, NSAID_flag = 0,
-        kMesa_elim = 0.35, kRifax_elim = 0.69) %>%
-  mrgsim(end = 365, delta = 1,
-         events = mesa_events) %>%
-  as.data.frame() %>%
-  mutate(Scenario = "6. Combination\nFiber+Rifaximin+Mesa")
-
-## ─────────────────────────────────────────────────────────────────────────────
-## 4. Combine Results & Clinical Summary
-## ─────────────────────────────────────────────────────────────────────────────
-
-all_results <- bind_rows(
-  scenario1, scenario2, scenario3,
-  scenario4, scenario5, scenario6
+## -----------------------------------------------------------------------------
+##  Named scenarios (single typical patient unless noted) — used by the app
+## -----------------------------------------------------------------------------
+div_scenarios <- c(
+  "S1  Natural history, Western diet (15 g/d)",
+  "S2  High-fibre diet (30 g/d)",
+  "S3  Regular NSAID use",
+  "S4  Cyclic rifaximin 400 mg BID 7 d/month + fibre",
+  "S5  Mesalamine 1.6 g/d continuous",
+  "S6  Acute episode, observation (no antibiotics)",
+  "S7  Acute episode, cipro + metro 7 d",
+  "S8  Large inoculum (complicated), observation",
+  "S9  Large inoculum (complicated), cipro + metro 7 d",
+  "S10 Post-episode: fibre + cyclic rifaximin",
+  "S11 Post-episode: mesalamine 1.6 g/d",
+  "S12 Combination: fibre + rifaximin + mesalamine"
 )
 
-# Summary statistics at 3, 6, 12 months
-summary_stats <- all_results %>%
-  filter(time %in% c(90, 180, 365)) %>%
-  group_by(Scenario, time) %>%
-  summarise(
-    CRP_mean    = round(mean(CRP, na.rm = TRUE), 2),
-    DivertN_max = round(max(DivertN, na.rm = TRUE), 1),
-    ChronInfl   = round(mean(ChronInfl, na.rm = TRUE), 1),
-    Pain_score  = round(mean(Pain_score, na.rm = TRUE), 2),
-    ViscHyp     = round(mean(ViscHyp, na.rm = TRUE), 1),
-    Collagen    = round(mean(Collagen, na.rm = TRUE), 3),
-    Microbiome  = round(mean(Microbiome_index, na.rm = TRUE), 3),
-    .groups = "drop"
-  ) %>%
-  rename(Day = time)
+run_scenario <- function(s, age = 60, years = 1, inoc_small = 0.5, inoc_large = 2.5,
+                         fiber = 15, nsaid = 0, delta = NULL) {
+  end <- years * 365
+  if (is.null(delta)) delta <- if (end <= 60) 0.05 else 1
+  m <- param(div_model(), AGE0 = age, FIBER = fiber, NSAID = nsaid)
+  k <- as.integer(sub("^S(\\d+).*", "\\1", s))
+  ev <- NULL; p <- list()
+  post <- k %in% c(10, 11)
+  if (k == 2 || k == 10 || k == 12) p$FIBER <- 30
+  if (k == 3) p$NSAID <- 1
+  if (k %in% c(4, 10, 12)) ev <- rbind(ev, rifaximin_cyclic(months = ceiling(years * 12.2)))
+  if (k %in% c(5, 11, 12)) ev <- rbind(ev, mesalamine_daily(days = end))
+  if (k %in% 6:9) ev <- rbind(ev, episode(if (k %in% 8:9) inoc_large else inoc_small))
+  if (k %in% c(7, 9)) ev <- rbind(ev, cipro_metro())
+  if (post) p$SCAR0 <- 0.6   # SCAR 30 d after the S6 episode (computed: 0.61)
+  if (length(p)) m <- param(m, p)
+  out <- if (is.null(ev)) mrgsim(m, end = end, delta = delta)
+         else mrgsim_d(m, data = as_events(ev), end = end, delta = delta, obsonly = TRUE)
+  d <- as.data.frame(out); d$scenario <- s; d
+}
 
-cat("\n=== Clinical Summary by Scenario ===\n")
-print(summary_stats, n = Inf)
-
-## ─────────────────────────────────────────────────────────────────────────────
-## 5. Visualization
-## ─────────────────────────────────────────────────────────────────────────────
-
-div_theme <- theme_bw() +
-  theme(
-    plot.title   = element_text(size = 11, face = "bold"),
-    axis.title   = element_text(size = 9),
-    legend.title = element_text(size = 9),
-    legend.text  = element_text(size = 8),
-    legend.position = "bottom",
-    strip.text   = element_text(size = 8)
-  )
-
-scenario_colors <- c(
-  "1. Natural History\n(Western diet, no Tx)"     = "#e74c3c",
-  "2. High-Fiber Diet\n(+15 g/day Psyllium)"       = "#27ae60",
-  "3. Cyclic Rifaximin\n(400mg TID × 7d/month)"   = "#3498db",
-  "4. Mesalamine\n(5-ASA 1.6g/day)"               = "#9b59b6",
-  "5. Acute Diverticulitis\nCipro+Metro (10d)"     = "#e67e22",
-  "6. Combination\nFiber+Rifaximin+Mesa"           = "#1abc9c"
-)
-
-# Scenarios 1-4 and 6 for chronic comparison (exclude Scenario 5 acute)
-chronic_data <- all_results %>%
-  filter(!grepl("Acute", Scenario), time <= 365)
-
-# Plot 1: CRP over time
-p1 <- ggplot(chronic_data, aes(x = time, y = CRP, color = Scenario)) +
-  geom_line(linewidth = 0.8) +
-  scale_color_manual(values = scenario_colors) +
-  geom_hline(yintercept = 5, linetype = "dashed", color = "gray50") +
-  annotate("text", x = 10, y = 5.5, label = "Normal CRP (5 mg/L)",
-           size = 3, color = "gray50") +
-  labs(title = "C-Reactive Protein (CRP)", x = "Day", y = "CRP (mg/L)") +
-  div_theme + guides(color = guide_legend(nrow = 2))
-
-# Plot 2: Diverticula count
-p2 <- ggplot(chronic_data, aes(x = time, y = DivertN, color = Scenario)) +
-  geom_line(linewidth = 0.8) +
-  scale_color_manual(values = scenario_colors) +
-  labs(title = "Cumulative Diverticula Count", x = "Day", y = "Diverticula (N)") +
-  div_theme + guides(color = guide_legend(nrow = 2))
-
-# Plot 3: Microbiome diversity
-p3 <- ggplot(chronic_data, aes(x = time, y = Microbiome_index, color = Scenario)) +
-  geom_line(linewidth = 0.8) +
-  scale_color_manual(values = scenario_colors) +
-  ylim(0, 1) +
-  labs(title = "Microbiome Protective Index", x = "Day",
-       y = "ProtBact/(ProtBact+PathBact)") +
-  div_theme + guides(color = guide_legend(nrow = 2))
-
-# Plot 4: Chronic inflammation
-p4 <- ggplot(chronic_data, aes(x = time, y = ChronInfl, color = Scenario)) +
-  geom_line(linewidth = 0.8) +
-  scale_color_manual(values = scenario_colors) +
-  labs(title = "Chronic Inflammation Score", x = "Day", y = "Score (0-100)") +
-  div_theme + guides(color = guide_legend(nrow = 2))
-
-# Plot 5: Acute diverticulitis scenario
-p5 <- ggplot(scenario5, aes(x = time)) +
-  geom_line(aes(y = CRP, color = "CRP (mg/L)"), linewidth = 0.9) +
-  geom_line(aes(y = NFkB * 0.5, color = "NF-κB × 0.5 (AU)"), linewidth = 0.9) +
-  geom_line(aes(y = Neut, color = "Neutrophil Score"), linewidth = 0.9) +
-  geom_vline(xintercept = 30, linetype = "dashed", color = "red",
-             linewidth = 0.7, alpha = 0.7) +
-  annotate("text", x = 32, y = 90, label = "Cipro+Metro\nstarted", size = 3,
-           color = "red", hjust = 0) +
-  scale_color_manual(values = c("CRP (mg/L)" = "#e74c3c",
-                                 "NF-κB × 0.5 (AU)" = "#3498db",
-                                 "Neutrophil Score" = "#e67e22"),
-                     name = "Biomarker") +
-  labs(title = "Acute Diverticulitis: Antibiotic Treatment",
-       subtitle = "Cipro 500mg BID + Metro 500mg TID × 10 days",
-       x = "Day", y = "Value") +
-  div_theme
-
-# Plot 6: Pain score comparison
-p6 <- ggplot(chronic_data, aes(x = time, y = Pain_score, color = Scenario)) +
-  geom_line(linewidth = 0.8) +
-  scale_color_manual(values = scenario_colors) +
-  ylim(0, 10) +
-  labs(title = "Abdominal Pain Score (VAS 0-10)", x = "Day", y = "VAS Score") +
-  div_theme + guides(color = guide_legend(nrow = 2))
-
-# Combine plots
-combined_plot <- (p1 + p2) / (p3 + p4) / (p5 + p6) +
-  plot_annotation(
-    title    = "Diverticular Disease QSP Model — Clinical Scenarios",
-    subtitle = "게실병 정량적 시스템 약리학 모델 시뮬레이션",
-    caption  = "Parameters calibrated from: Tursi et al. 2020, Strate et al. 2012, PREVENT trial",
-    theme    = theme(plot.title = element_text(size = 14, face = "bold"),
-                     plot.subtitle = element_text(size = 11))
-  )
-
-print(combined_plot)
-
-## ─────────────────────────────────────────────────────────────────────────────
-## 6. Sensitivity Analysis: Fiber Intake vs. Diverticula Formation
-## ─────────────────────────────────────────────────────────────────────────────
-
-fiber_sens <- lapply(c(5, 10, 15, 20, 25, 30), function(f_supp) {
-  div_mod %>%
-    param(Fiber_base = 15, Fiber_supp = f_supp,
-          Rifax_cycle = 0, Mesa_flag = 0,
-          Cipro_flag = 0, Metro_flag = 0, Acute_flag = 0) %>%
-    mrgsim(end = 365, delta = 1) %>%
-    as.data.frame() %>%
-    mutate(Fiber_supplement = paste0(f_supp, " g/day added"))
-}) %>% bind_rows()
-
-p_sens <- ggplot(fiber_sens, aes(x = time, y = DivertN,
-                                  color = Fiber_supplement, group = Fiber_supplement)) +
-  geom_line(linewidth = 0.8) +
-  scale_color_viridis_d(name = "Fiber Supplement", option = "D") +
-  labs(title = "Sensitivity Analysis: Dietary Fiber Supplement vs. Diverticula Formation",
-       x = "Day", y = "Diverticula Count (N)") +
-  div_theme
-
-print(p_sens)
-
-## ─────────────────────────────────────────────────────────────────────────────
-## 7. Parameter Table (Reference Summary)
-## ─────────────────────────────────────────────────────────────────────────────
-
-param_table <- data.frame(
-  Drug        = c("Rifaximin", "Mesalamine (5-ASA)", "Ciprofloxacin",
-                  "Metronidazole", "Amoxicillin-Clavulanate", "Psyllium Fiber"),
-  Dose        = c("400 mg TID × 7d/month", "1.6-2.4 g/day", "500 mg BID × 7-10d",
-                  "500 mg TID × 7-10d", "875/125 mg BID × 10d", "15 g/day"),
-  Route       = c("Oral (GI-acting)", "Oral (pH-release/MMX)", "Oral/IV",
-                  "Oral/IV", "Oral", "Oral"),
-  Bioavail    = c("<0.4% (GI-acting)", "~20-30% (rectal)", "70%", "99%", "93%", "n/a"),
-  Half_life   = c("<1h (GI lumen)", "0.5-2h", "4-6h", "6-8h", "1-2h", "n/a"),
-  Mechanism   = c("RNA polymerase inhibitor (GI eubiotic)",
-                  "5-ASA: NF-κB inhibition, COX-2 inhibition",
-                  "DNA gyrase inhibitor (gram-neg)",
-                  "DNA damage (anaerobes)",
-                  "Beta-lactam / beta-lactamase inhibitor",
-                  "Bulk-forming laxative, SCFA prebiotic"),
-  Key_Effect  = c("↓ LPS, ↓ dysbiosis, ↑ microbiome diversity",
-                  "↓ TNF-α, ↓ IL-6, ↓ CRP, ↓ mucosal inflammation",
-                  "↓ Gram-negative pathogens, ↓ pericolonic bacteria",
-                  "↓ Anaerobic bacteria, ↓ bacteroides overgrowth",
-                  "Broad-spectrum, empiric acute treatment",
-                  "↑ Butyrate, ↑ stool bulk, ↓ intraluminal pressure"),
-  stringsAsFactors = FALSE
-)
-
-cat("\n=== Drug PK/PD Reference Table ===\n")
-print(param_table, row.names = FALSE)
-
-## ─────────────────────────────────────────────────────────────────────────────
-## 8. Model Validation: Calibration Reference Points
-## ─────────────────────────────────────────────────────────────────────────────
-
-calibration_notes <- cat("
-╔══════════════════════════════════════════════════════════════════════════════╗
-║  MODEL CALIBRATION NOTES (Key Clinical Trial References)                    ║
-╠══════════════════════════════════════════════════════════════════════════════╣
-║  Parameter                  Value     Source                                ║
-║  ─────────────────────────  ────────  ────────────────────────────────────  ║
-║  CRP at acute diverticulitis ~150 mg/L  Strate et al. N Engl J Med 2015     ║
-║  WBC at acute diverticulitis >15k/µL   Morris et al. Dis Colon Rectum 2018  ║
-║  1st episode recurrence (5y) ~36%      Bharucha et al. Gastroenterology 2015║
-║  Rifaximin ↓ dysbiosis score  ~40%     Tursi et al. Aliment Pharmacol 2013  ║
-║  Mesalamine ↓ recurrence      ~32%     Parente et al. APT 2013              ║
-║  Fiber ↓ diverticulitis risk  ~30%     Aldoori et al. J Nutr 1998           ║
-║  NSAID ↑ diverticulitis risk   2×     Strate et al. Arch Intern Med 2011    ║
-║  Antibiotic resolution rate   ~93%     Chabok et al. BMJ Open 2012          ║
-║  Surgery rate (Hinchey 3/4)  ~90%     Vermeulen et al. Colorect Dis 2010    ║
-╚══════════════════════════════════════════════════════════════════════════════╝
-")
-
-## End of model file
+## -----------------------------------------------------------------------------
+##  Script mode: run every scenario and print a summary
+## -----------------------------------------------------------------------------
+if (sys.nframe() == 0L) {
+  res <- bind_rows(lapply(div_scenarios, function(s)
+    run_scenario(s, years = if (grepl("Acute|inoculum", s)) 0.25 else 1)))
+  summ <- res %>% group_by(scenario) %>% summarise(
+    days = max(time), CRP_peak = round(max(CRP), 1), PAIN_peak = round(max(PAIN), 1),
+    ABSC_peak = round(max(ABSC), 2), PATH_end = round(last(PATH), 2),
+    CHR_end = round(last(CHR), 1), VH_end = round(last(VH), 1), SYM_end = round(last(SYM), 2),
+    P_episode = round(last(PDIV), 4), .groups = "drop")
+  print(as.data.frame(summ), row.names = FALSE)
+}

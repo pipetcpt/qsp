@@ -3,10 +3,10 @@ digraph DIV_QSP {
     rankdir=LR,
     bgcolor="#1a1a2e",
     fontname="Helvetica",
-    splines=curved,
+    splines=spline,
     nodesep=0.35,
     ranksep=0.9,
-    label="Diverticular Disease (게실병) QSP Model\nPathophysiology · Inflammation · Drug PK/PD\nDiverticulosis → Diverticulitis → Complications",
+    label="Diverticular Disease (게실병) QSP Model v2.0 (validated 2026-12-17)\nPathophysiology · Inflammation · Drug PK/PD\nDiverticulosis → Diverticulitis → Complications   ·   red tee = inhibition · dashed = weak / no effect in RCTs",
     labelloc=t,
     fontcolor="white",
     fontsize=20
@@ -201,7 +201,7 @@ digraph DIV_QSP {
     Hinchey_II      [label="Hinchey II\nPelvic Abscess",                   fillcolor="#f39c12", fontcolor="white"];
     Hinchey_III     [label="Hinchey III\nPurulent Peritonitis",            fillcolor="#e74c3c", fontcolor="white"];
     Hinchey_IV      [label="Hinchey IV\nFecal Peritonitis",                fillcolor="#c0392b", fontcolor="white"];
-    recurrence      [label="Recurrence\n(25-30% after\n1st episode)",       fillcolor="#7f8c8d", fontcolor="white", shape=ellipse];
+    recurrence      [label="Recurrence\n(~15-20 % at 1 y;\n22-36 % at 5-10 y)",       fillcolor="#7f8c8d", fontcolor="white", shape=ellipse];
     sepsis          [label="Sepsis /\nSeptic Shock",                        fillcolor="#5d6d7e", fontcolor="white"];
   }
 
@@ -212,8 +212,8 @@ digraph DIV_QSP {
     label="Pharmacological Interventions – PK/PD\n(약물 PK/PD)";
     color="#1abc9c"; fontcolor="white"; style=filled; fillcolor="#061e18";
 
-    rifax_dose      [label="Rifaximin\n400mg TID × 7d\n(Cyclic, monthly)",  fillcolor="#16a085", fontcolor="white", shape=hexagon];
-    rifax_GI        [label="Rifaximin GI\nConc. (mg/L)\nF < 0.4%",         fillcolor="#1abc9c", fontcolor="white"];
+    rifax_dose      [label="Rifaximin\n400 mg BID × 7 d\n(cyclic, monthly)",  fillcolor="#16a085", fontcolor="white", shape=hexagon];
+    rifax_GI        [label="Rifaximin stool conc.\n~8000 µg/g (F < 0.4%)",         fillcolor="#1abc9c", fontcolor="white"];
     rifax_eff       [label="Rifaximin → ↓\nDysbiosis / ↓ LPS\n/ ↑ Diversity", fillcolor="#16a085", fontcolor="white"];
     mesa_dose       [label="Mesalamine\n(5-ASA) 1.6g/day\nMaintenance",    fillcolor="#1abc9c", fontcolor="white", shape=hexagon];
     mesa_GI         [label="5-ASA Colonic\nConcentration",                  fillcolor="#16a085", fontcolor="white"];
@@ -278,14 +278,14 @@ digraph DIV_QSP {
   smoking        -> MMP9            [label="↑ MMP-9"];
 
   // Biomechanics → Pressure/Tension
-  stool_bulk     -> intralum_press  [label="fills lumen\n→ ↓ press"];
+  stool_bulk     -> intralum_press  [label="fills lumen\n→ ↓ press", arrowhead=tee, color="#ff6b6b"];
   seg_contract   -> intralum_press  [label="↑ closed\nsegment press"];
   haustral       -> wall_tension    [label="↑ tension"];
   intralum_press -> wall_tension    [label="La Place Law\nT=P·r/2h"];
   myenteric_plx  -> serotonin       [label="releases 5-HT"];
   serotonin      -> seg_contract    [label="↑ contractions"];
   myenteric_plx  -> VIP             [label="inhibitory\nneuron"];
-  VIP            -> seg_contract    [label="inhibits"];
+  VIP            -> seg_contract    [label="inhibits", arrowhead=tee, color="#ff6b6b"];
   substance_P    -> seg_contract    [label="excites"];
   ICC            -> haustral        [label="pacemaker\nactivity"];
   motilin        -> haustral        [label="↑ MMC III\nmotility"];
@@ -298,10 +298,10 @@ digraph DIV_QSP {
   butyrate       -> butyrate_fuel   [label="provides"];
   butyrate       -> goblet_cell     [label="stimulates\nmucin"];
   goblet_cell    -> mucin_MUC2      [label="secretes MUC2"];
-  mucin_MUC2     -> permeability    [label="↓ permeability"];
+  mucin_MUC2     -> permeability    [label="↓ permeability", arrowhead=tee, color="#ff6b6b"];
   ZO1            -> permeability    [label="seals TJ"];
   occludin       -> permeability    [label="seals TJ"];
-  defensins      -> E_coli_path     [label="kills"];
+  defensins      -> E_coli_path     [label="kills", arrowhead=tee, color="#ff6b6b"];
   sIgA           -> E_coli_path     [label="opsonizes"];
   NSAID_use      -> NSAID_injury    [label="PG depletion"];
   NSAID_injury   -> permeability    [label="↑ permeability"];
@@ -328,12 +328,12 @@ digraph DIV_QSP {
   // Diverticula formation
   wall_tension   -> circ_defect     [label="↑ stress →\nfatigue"];
   circ_defect    -> mucosal_hern    [label="allows herniation"];
-  intralum_press -> mucosal_hern    [label="driving force"];
+  intralum_press -> mucosal_hern    [label="weak driving force\n(fibre not protective:\nPeery 2012/2016)", style=dashed];
   MMP1           -> collagen_I      [label="degrades"];
   MMP9           -> collagen_III    [label="degrades"];
   MMP13          -> collagen_I      [label="degrades"];
-  TIMP1          -> MMP1            [label="inhibits"];
-  TIMP1          -> MMP9            [label="inhibits"];
+  TIMP1          -> MMP1            [label="inhibits", arrowhead=tee, color="#ff6b6b"];
+  TIMP1          -> MMP9            [label="inhibits", arrowhead=tee, color="#ff6b6b"];
   aging          -> TIMP1           [label="↓ TIMP-1"];
   TNF_a          -> MMP1            [label="induces\nMMP-1"];
   IL1b           -> MMP9            [label="induces\nMMP-9"];
@@ -381,7 +381,7 @@ digraph DIV_QSP {
   macrophage_M1  -> IL1b            [label="secretes"];
   pericolic_fat  -> macrophage_M1   [label="resident\nmacrophages"];
   IL17           -> NF_kB           [label="synergy"];
-  IL10           -> NF_kB           [label="↓ negative\nfeedback"];
+  IL10           -> NF_kB           [label="↓ negative\nfeedback", arrowhead=tee, color="#ff6b6b"];
   fever_sign     -> CRP_marker      [label="acute phase"];
   NF_kB          -> IL17            [label="amplifies"];
 
@@ -395,7 +395,6 @@ digraph DIV_QSP {
   col_deposit    -> submucosal_fib  [label="fibrosis"];
   mast_cell      -> visceral_hyp    [label="histamine /\ntryptase"];
   mast_cell      -> IL1b            [label="releases"];
-  chron_infl     -> recurrence      [label="↑ recurrence\nrisk"];
   TGF_b          -> fibroblast      [label="activates\nfibroblast"];
   nerve_remodel  -> visceral_hyp    [label="sensitization"];
   visceral_hyp   -> pain_VAS        [label="↑ pain\nperception"];
@@ -421,38 +420,37 @@ digraph DIV_QSP {
   Hinchey_II     -> CT_severity;
   Hinchey_III    -> CT_severity;
   Hinchey_IV     -> CT_severity;
-  chron_infl     -> recurrence;
 
   // Drug PK/PD
   rifax_dose     -> rifax_GI        [label="F<0.4%\nlocal action"];
   rifax_GI       -> rifax_eff       [label="↑ GI conc\n→ antimicrobial"];
-  rifax_eff      -> dysbiosis_idx   [label="↓ dysbiosis"];
-  rifax_eff      -> LPS             [label="↓ LPS"];
+  rifax_eff      -> dysbiosis_idx   [label="↓ dysbiosis", arrowhead=tee, color="#ff6b6b"];
+  rifax_eff      -> LPS             [label="↓ LPS", arrowhead=tee, color="#ff6b6b"];
   rifax_eff      -> microbio_div    [label="↑ diversity"];
   rifax_eff      -> Faecalib        [label="spares FP"];
   mesa_dose      -> mesa_GI         [label="pH-release\n/MMX"];
   mesa_GI        -> mesa_eff        [label="colonic\nconcentration"];
-  mesa_eff       -> NF_kB           [label="↓ NF-κB\nactivation"];
-  mesa_eff       -> PGE2            [label="↓ via COX-2\ninhibition"];
-  mesa_eff       -> TNF_a           [label="↓ TNF-α"];
-  mesa_eff       -> IL6             [label="↓ IL-6"];
+  mesa_eff       -> NF_kB           [label="↓ NF-κB\nactivation", arrowhead=tee, color="#ff6b6b"];
+  mesa_eff       -> PGE2            [label="↓ via COX-2\ninhibition", arrowhead=tee, color="#ff6b6b"];
+  mesa_eff       -> TNF_a           [label="↓ TNF-α", arrowhead=tee, color="#ff6b6b"];
+  mesa_eff       -> IL6             [label="↓ IL-6", arrowhead=tee, color="#ff6b6b"];
   cipro_dose     -> cipro_plasma    [label="F=0.70\nt½=4-6h"];
   cipro_plasma   -> antibio_eff     [label="bactericidal\n(gram-neg)"];
   metro_dose     -> metro_plasma    [label="F=0.99\nt½=6-8h"];
   metro_plasma   -> antibio_eff     [label="bactericidal\n(anaerobes)"];
   amox_clav      -> amox_plasma     [label="F=0.93\nt½=1-2h"];
   amox_plasma    -> antibio_eff     [label="beta-lactam\nbroad-spectrum"];
-  antibio_eff    -> E_coli_path     [label="↓ kills"];
-  antibio_eff    -> Fusobacterium   [label="↓ kills"];
-  antibio_eff    -> TLR4_activ      [label="↓ PAMP\nburden"];
+  antibio_eff    -> E_coli_path     [label="↓ kills", arrowhead=tee, color="#ff6b6b"];
+  antibio_eff    -> Fusobacterium   [label="↓ kills", arrowhead=tee, color="#ff6b6b"];
+  antibio_eff    -> TLR4_activ      [label="↓ PAMP\nburden", arrowhead=tee, color="#ff6b6b"];
   fiber_supp     -> fiber_eff;
   fiber_eff      -> butyrate        [label="↑ butyrate"];
   fiber_eff      -> stool_bulk      [label="↑ bulk"];
-  fiber_eff      -> intralum_press  [label="↓ pressure"];
+  fiber_eff      -> intralum_press  [label="↓ pressure", arrowhead=tee, color="#ff6b6b"];
   probiotic_dose -> probi_eff;
   probi_eff      -> microbio_div    [label="↑ diversity"];
   probi_eff      -> Bifido          [label="↑ engraftment"];
-  probi_eff      -> dysbiosis_idx   [label="↓ dysbiosis"];
+  probi_eff      -> dysbiosis_idx   [label="↓ dysbiosis", arrowhead=tee, color="#ff6b6b"];
   eluxadoline    -> serotonin       [label="μ/κ agonist\nδ antag\n(↓ motility)"];
 
   // Clinical Endpoints
@@ -464,7 +462,6 @@ digraph DIV_QSP {
   WBC_marker     -> WBC_end;
   pericolic_fat  -> CT_severity     [label="fat stranding\nCT sign"];
   recurrence     -> recurrence_rate;
-  chron_infl     -> recurrence_rate [label="driver"];
   CT_severity    -> hospitaliz      [label="severe → admit"];
   CT_severity    -> surgery_rate    [label="Hinchey 3/4\n→ surgery"];
   recurrence_rate-> hospitaliz      [label="drives admit"];
@@ -481,7 +478,55 @@ digraph DIV_QSP {
   probi_eff      -> microbiome_res  [label="restores"];
   bowel_habit    -> QoL             [label="↑ QoL"];
   fiber_eff      -> bowel_habit     [label="normalizes"];
-  mesa_eff       -> chron_infl      [label="↓ chron\ninflammation"];
-  antibio_eff    -> fever_sign      [label="→ resolves\nfever"];
-  antibio_eff    -> pain_acute      [label="→ ↓ pain"];
+  mesa_eff       -> chron_infl      [label="↓ chron\ninflammation", arrowhead=tee, color="#ff6b6b"];
+  antibio_eff    -> fever_sign      [label="→ resolves\nfever", arrowhead=tee, color="#ff6b6b"];
+  antibio_eff    -> pain_acute      [label="→ ↓ pain", arrowhead=tee, color="#ff6b6b"];
+
+  // ========================================
+  // v2.0 additions: hazard structure of the ODE model
+  // ========================================
+  subgraph cluster_hazard {
+    label="Diverticulitis Hazard & Post-inflammatory Damage (v2 ODE)\n(게실염 위험도 · 염증 후 손상)";
+    style=filled; fillcolor="#2d1b3d"; fontcolor="white"; color="#9b59b6"; fontsize=12;
+    micro_perf      [label="Micro-perforation at\ndiverticular neck\n(inoculum → TB)",        fillcolor="#8e44ad", fontcolor="white"];
+    tissue_bact     [label="Peridiverticular\ntissue bacteria (TB)",                         fillcolor="#8e44ad", fontcolor="white"];
+    abscess_state   [label="Abscess mass (ABSC)\nbistable: Allee threshold",               fillcolor="#8e44ad", fontcolor="white"];
+    neutro_infl     [label="Tissue neutrophil\ninflammation (NEU)",                         fillcolor="#8e44ad", fontcolor="white"];
+    scar_damage     [label="Post-inflammatory\nneuromuscular damage (SCAR)\nt½ ~1 y",       fillcolor="#6c3483", fontcolor="white"];
+    hazard_node     [label="Diverticulitis hazard h(t)\n∝ DIV·PATH·barrier defect\n·(1+γ·SCAR)·age·frailty", fillcolor="#6c3483", fontcolor="white", shape=octagon];
+    resident_mac    [label="Resident macrophage\nclearance (threshold)",                     fillcolor="#7d3c98", fontcolor="white"];
+  }
+  subgraph cluster_ode {
+    label="mrgsolve v2.0 ODE states (25)\n(모델 상태변수)";
+    style=filled; fillcolor="#1f2a36"; fontcolor="white"; color="#5dade2"; fontsize=12;
+    ode_age  [label="Ageing clock:\nCOLX · DIV",                                   fillcolor="#2e4053", fontcolor="white", shape=note];
+    ode_lum  [label="Luminal clock:\nSTOOL · PRES · COMM · SCFA\nPATH · BARR · CHR · VH",  fillcolor="#2e4053", fontcolor="white", shape=note];
+    ode_ep   [label="Episode clock:\nTB · ABSC · NEU · IL6 · CRP · SCAR",           fillcolor="#2e4053", fontcolor="white", shape=note];
+    ode_haz  [label="Hazard: CUMH\nP(episode) = 1 − exp(−CUMH)",                    fillcolor="#2e4053", fontcolor="white", shape=note];
+    ode_pk   [label="PK: RIFG · MESD · MESL · MESM\nCIPD · CIPC · METD · METC",      fillcolor="#2e4053", fontcolor="white", shape=note];
+  }
+  ode_age -> ode_lum -> ode_ep -> ode_haz [style=invis];
+  ode_pk -> ode_lum [style=dotted, color="#5dade2"];
+
+  mucosal_hern   -> micro_perf      [label="thin neck\nfaecolith"];
+  micro_perf     -> tissue_bact     [label="inoculum"];
+  resident_mac   -> tissue_bact     [label="clears small\ninocula", arrowhead=tee, color="#ff6b6b"];
+  tissue_bact    -> neutro_infl     [label="recruits"];
+  neutro_infl    -> tissue_bact     [label="kills", arrowhead=tee, color="#ff6b6b"];
+  tissue_bact    -> abscess_state   [label="sequestration\n(high load)"];
+  neutro_infl    -> IL6             [label="IL-6 → CRP\n(t½ 19 h)"];
+  abscess_state  -> IL6             [label="strong systemic\nresponse"];
+  antibio_eff    -> tissue_bact     [label="kill", arrowhead=tee, color="#ff6b6b"];
+  antibio_eff    -> abscess_state   [label="25 % penetration", arrowhead=tee, color="#ff6b6b"];
+  neutro_infl    -> scar_damage     [label="accrues"];
+  scar_damage    -> hazard_node     [label="front-loaded\nrecurrence"];
+  scar_damage    -> visceral_hyp    [label="persistent\nsymptoms"];
+  dysbiosis_idx  -> hazard_node     [label="pathobionts"];
+  permeability   -> hazard_node     [label="barrier defect"];
+  divert_N       -> hazard_node     [label="saturating"];
+  hazard_node    -> recurrence;
+  hazard_node    -> micro_perf      [label="event rate", style=dashed];
+  rifax_eff      -> hazard_node     [label="RR ~0.54\n(Lanas 2013)", arrowhead=tee, color="#ff6b6b"];
+  mesa_eff       -> recurrence      [label="no effect\n(PREVENT1/2, Kruis 2017)", style=dashed, arrowhead=odot, color="#95a5a6"];
+  chron_infl     -> visceral_hyp    [label="drives SUDD\nsymptoms"];
 }
