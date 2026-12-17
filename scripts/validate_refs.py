@@ -167,6 +167,18 @@ def parse_refs(text):
         # "Surname AB" initial-groups.
         if bold and _looks_like_authors(bold.group(1).strip()):
             bold = None
+        # ...and a few files bold the *journal* instead of the title
+        # ("Riordan JR et al. Identification of the cystic fibrosis gene.
+        # **Science** 1989;245:1066-1073.").  Taking that as the title
+        # compares a journal name with a PubMed title and flags every
+        # reference in the file.  (Found during the 2026-12-17 cystic-fibrosis
+        # validation, where all 53 references were reported as mismatches.)
+        # The signature is a bold chunk followed directly by the
+        # "Year;volume:pages" tail; a bolded *title* is followed by the
+        # journal name or by a period first.
+        if bold and re.match(r"\s*\(?(?:19|20)\d{2}[a-z]?\)?\s*[;:,]",
+                             nolink[bold.end():]):
+            bold = None
         # When the bold chunk is the author list, several files put the title
         # in single-asterisk italics right after the year ("**Lowe MN &
         # Plosker GL** (2000).

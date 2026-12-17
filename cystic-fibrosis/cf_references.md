@@ -1,151 +1,172 @@
-# Cystic Fibrosis (CF) — QSP Model References
+# Cystic Fibrosis (CF) — QSP model references
 
-## 1. Pathophysiology & CFTR Biology
+All PubMed identifiers in this file were re-verified against the PubMed
+E-utilities API on 2026-12-17 during the v2 validation rebuild: each PMID was
+fetched and its title compared with the citation printed here
+(`python3 scripts/validate_refs.py cystic-fibrosis/cf_references.md`).
+The v1 list was replaced because 31 of its 53 entries carried a PMID that
+belonged to a different paper or carried no PMID at all.
 
-1. Riordan JR et al. Identification of the cystic fibrosis gene: cloning and characterization of complementary DNA. **Science** 1989;245:1066–1073. https://pubmed.ncbi.nlm.nih.gov/2475911/
+## 1. CFTR genetics and the cystic fibrosis phenotype
 
-2. Kerem B et al. Identification of the cystic fibrosis gene: genetic analysis. **Science** 1989;245:1073–1080. https://pubmed.ncbi.nlm.nih.gov/2570460/
+1. Riordan JR et al. Identification of the cystic fibrosis gene: cloning and characterization of complementary DNA. Science 1989;245(4922):1066-73. https://pubmed.ncbi.nlm.nih.gov/2475911/
 
-3. Welsh MJ, Smith AE. Molecular mechanisms of CFTR chloride channel dysfunction in cystic fibrosis. **Cell** 1993;73:1251–1254. https://pubmed.ncbi.nlm.nih.gov/7686820/
+2. Kerem B et al. Identification of the cystic fibrosis gene: genetic analysis. Science 1989;245(4922):1073-80. https://pubmed.ncbi.nlm.nih.gov/2570460/
 
-4. Amaral MD, Kunzelmann K. Molecular targeting of CFTR as a therapeutic approach to cystic fibrosis. **Trends Pharmacol Sci** 2007;28:334–341. https://pubmed.ncbi.nlm.nih.gov/17559951/
+3. Quinton PM. Chloride impermeability in cystic fibrosis. Nature 1983;301(5899):421-2. https://pubmed.ncbi.nlm.nih.gov/6823316/
 
-5. Bobadilla JL et al. Cystic fibrosis: a worldwide analysis of CFTR mutations — correlation with incidence data and application to screening. **Hum Mutat** 2002;19:575–606. https://pubmed.ncbi.nlm.nih.gov/12007216/
+4. Welsh MJ, Smith AE. Molecular mechanisms of CFTR chloride channel dysfunction in cystic fibrosis. Cell 1993;73(7):1251-4. https://pubmed.ncbi.nlm.nih.gov/7686820/
 
-6. Quinton PM. Chloride impermeability in cystic fibrosis. **Nature** 1983;301:421–422. https://pubmed.ncbi.nlm.nih.gov/6823316/
+5. Cutting GR. Cystic fibrosis genetics: from molecular understanding to clinical application. Nat Rev Genet 2015;16(1):45-56. https://pubmed.ncbi.nlm.nih.gov/25404111/
 
-7. Mall MA, Hartl D. CFTR: cystic fibrosis and beyond. **Eur Respir J** 2014;44:1042–1054. https://pubmed.ncbi.nlm.nih.gov/25142483/
+6. Bobadilla JL et al. Cystic fibrosis: a worldwide analysis of CFTR mutations--correlation with incidence data and application to screening. Hum Mutat 2002;19(6):575-606. https://pubmed.ncbi.nlm.nih.gov/12007216/
 
-8. Forstner JF et al. Cystic fibrosis and airway mucus. **Eur J Gastroenterol Hepatol** 1990;2:105–114. (Classic mucus review)
+7. Elborn JS. Cystic fibrosis. Lancet 2016;388(10059):2519-2531. https://pubmed.ncbi.nlm.nih.gov/27140670/
 
-9. Cutting GR. Cystic fibrosis genetics: from molecular understanding to clinical application. **Nat Rev Genet** 2015;16:45–56. https://pubmed.ncbi.nlm.nih.gov/25404111/
+8. Vankeerberghen A et al. The cystic fibrosis transmembrane conductance regulator: an intriguing protein with pleiotropic functions. J Cyst Fibros 2002;1(1):13-29. https://pubmed.ncbi.nlm.nih.gov/15463806/
 
-10. Hadida S et al. Rescue of ΔF508-CFTR trafficking and gating in human cystic fibrosis airway primary cultures by small molecules. **J Am Chem Soc** 2010;132:9480–9486. https://pubmed.ncbi.nlm.nih.gov/20572628/
+## 2. CFTR biosynthesis, quality control and channel gating
 
-## 2. CFTR Protein Folding & Quality Control (ERAD)
+9. Cheng SH et al. Defective intracellular transport and processing of CFTR is the molecular basis of most cystic fibrosis. Cell 1990;63(4):827-34. https://pubmed.ncbi.nlm.nih.gov/1699669/
 
-11. Cheng SH et al. Phosphorylation of the R domain by cAMP-dependent protein kinase regulates the CFTR chloride channel. **Cell** 1991;66:1027–1036. https://pubmed.ncbi.nlm.nih.gov/1716180/
+10. Denning GM et al. Processing of mutant cystic fibrosis transmembrane conductance regulator is temperature-sensitive. Nature 1992;358(6389):761-4. https://pubmed.ncbi.nlm.nih.gov/1380673/
 
-12. Varga K et al. Efficient intracellular processing of the endogenous CFTR protein. **J Cell Sci** 2004;117:5107–5117. https://pubmed.ncbi.nlm.nih.gov/15383627/
+11. Younger JM et al. Sequential quality-control checkpoints triage misfolded cystic fibrosis transmembrane conductance regulator. Cell 2006;126(3):571-82. https://pubmed.ncbi.nlm.nih.gov/16901789/
 
-13. Younger JM et al. Sequential quality-control checkpoints triage misfolded cystic fibrosis transmembrane conductance regulator. **Cell** 2006;126:571–582. https://pubmed.ncbi.nlm.nih.gov/16901789/
+12. Lukacs GL, Verkman AS. CFTR: folding, misfolding and correcting the ΔF508 conformational defect. Trends Mol Med 2012;18(2):81-91. https://pubmed.ncbi.nlm.nih.gov/22138491/
 
-14. Pind S et al. Inhibition of Ca²⁺-independent phospholipase A₂ prevents misfolded CFTR from aberrant interactions with BiP. **J Biol Chem** 1994;269:12784–12788. https://pubmed.ncbi.nlm.nih.gov/8175591/
+13. Jensen TJ et al. Multiple proteolytic systems, including the proteasome, contribute to CFTR processing. Cell 1995;83(1):129-35. https://pubmed.ncbi.nlm.nih.gov/7553864/
 
-15. Lukacs GL, Verkman AS. CFTR: folding, misfolding and correcting the ΔF508 conformational defect. **Trends Mol Med** 2012;18:81–91. https://pubmed.ncbi.nlm.nih.gov/22138491/
+14. Cheng SH et al. Phosphorylation of the R domain by cAMP-dependent protein kinase regulates the CFTR chloride channel. Cell 1991;66(5):1027-36. https://pubmed.ncbi.nlm.nih.gov/1716180/
 
-## 3. Airway Surface Liquid & Mucociliary Clearance
+15. Van Goor F et al. Rescue of DeltaF508-CFTR trafficking and gating in human cystic fibrosis airway primary cultures by small molecules. Am J Physiol Lung Cell Mol Physiol 2006;290(6):L1117-30. https://pubmed.ncbi.nlm.nih.gov/16443646/
 
-16. Matsui H et al. A physical linkage between cystic fibrosis airway surface dehydration and Pseudomonas aeruginosa biofilms. **Proc Natl Acad Sci USA** 2006;103:18131–18136. https://pubmed.ncbi.nlm.nih.gov/17116888/
+16. Baukrowitz T et al. Coupling of CFTR Cl- channel gating to an ATP hydrolysis cycle. Neuron 1994;12(3):473-82. https://pubmed.ncbi.nlm.nih.gov/7512348/
 
-17. Boucher RC. Airway surface dehydration in cystic fibrosis: pathogenesis and therapy. **Annu Rev Med** 2007;58:157–170. https://pubmed.ncbi.nlm.nih.gov/17217326/
+## 3. Airway surface liquid, mucus and mucociliary clearance
 
-18. Donaldson SH et al. Mucus clearance and lung function in cystic fibrosis with hypertonic saline. **N Engl J Med** 2006;354:241–250. https://pubmed.ncbi.nlm.nih.gov/16421365/
+17. Matsui H et al. A physical linkage between cystic fibrosis airway surface dehydration and Pseudomonas aeruginosa biofilms. Proc Natl Acad Sci U S A 2006;103(48):18131-6. https://pubmed.ncbi.nlm.nih.gov/17116883/
 
-19. Regnis JA et al. Mucociliary clearance in patients with cystic fibrosis and in normal subjects. **Am J Respir Crit Care Med** 1994;150:66–71. https://pubmed.ncbi.nlm.nih.gov/8025778/
+18. Matsui H et al. Evidence for periciliary liquid layer depletion, not abnormal ion composition, in the pathogenesis of cystic fibrosis airways disease. Cell 1998;95(7):1005-15. https://pubmed.ncbi.nlm.nih.gov/9875854/
 
-20. Jayaraman S et al. Submucosal gland secretions in airways from cystic fibrosis patients have normal [Na⁺] and pH but elevated viscosity. **Proc Natl Acad Sci USA** 2001;98:8119–8123. https://pubmed.ncbi.nlm.nih.gov/11416159/
+19. Tarran R et al. Normal and cystic fibrosis airway surface liquid homeostasis. The effects of phasic shear stress and viral infections. J Biol Chem 2005;280(42):35751-9. https://pubmed.ncbi.nlm.nih.gov/16087672/
 
-21. Button B et al. A periciliary brush promotes the lung health by separating the mucus layer from airway epithelia. **Science** 2012;337:937–941. https://pubmed.ncbi.nlm.nih.gov/22923574/
+20. Button B et al. A periciliary brush promotes the lung health by separating the mucus layer from airway epithelia. Science 2012;337(6097):937-41. https://pubmed.ncbi.nlm.nih.gov/22923574/
 
-## 4. Infection & Microbiome
+21. Kesimer M et al. Airway Mucin Concentration as a Marker of Chronic Bronchitis. N Engl J Med 2017;377(10):911-922. https://pubmed.ncbi.nlm.nih.gov/28877023/
 
-22. Bjarnsholt T et al. Pseudomonas aeruginosa biofilms in the respiratory tract of cystic fibrosis patients. **Pediatr Pulmonol** 2009;44:547–558. https://pubmed.ncbi.nlm.nih.gov/19418573/
+22. Mall M et al. Increased airway epithelial Na+ absorption produces cystic fibrosis-like lung disease in mice. Nat Med 2004;10(5):487-93. https://pubmed.ncbi.nlm.nih.gov/15077107/
 
-23. Döring G et al. Early intervention and prevention of lung disease in cystic fibrosis: a European consensus. **J Cyst Fibros** 2012;11:461–479. https://pubmed.ncbi.nlm.nih.gov/22621637/
+23. Knowles MR, Boucher RC. Mucus clearance as a primary innate defense mechanism for mammalian airways. J Clin Invest 2002;109(5):571-7. https://pubmed.ncbi.nlm.nih.gov/11877463/
 
-24. Lyczak JB et al. Lung infections associated with cystic fibrosis. **Clin Microbiol Rev** 2002;15:194–222. https://pubmed.ncbi.nlm.nih.gov/11932230/
+24. Pezzulo AA et al. Reduced airway surface pH impairs bacterial killing in the porcine cystic fibrosis lung. Nature 2012;487(7405):109-13. https://pubmed.ncbi.nlm.nih.gov/22763554/
 
-25. Mayer-Hamblett N et al. Microbiologic predictors of pulmonary outcome in cystic fibrosis. **Pediatrics** 2014;134:1476–1483. https://pubmed.ncbi.nlm.nih.gov/25384494/
+25. Mall MA et al. Airway surface liquid volume regulation determines different airway phenotypes in liddle compared with betaENaC-overexpressing mice. J Biol Chem 2010;285(35):26945-26955. https://pubmed.ncbi.nlm.nih.gov/20566636/
 
-## 5. Inflammation
+26. Henderson AG et al. Cystic fibrosis airway secretions exhibit mucin hyperconcentration and increased osmotic pressure. J Clin Invest 2014;124(7):3047-60. https://pubmed.ncbi.nlm.nih.gov/24892808/
 
-26. Cantin AM et al. Antioxidants in cystic fibrosis. Conclusions from the CF Antioxidant Workshop. **Free Radic Biol Med** 2007;42:15–31. https://pubmed.ncbi.nlm.nih.gov/17157190/
+27. Hill DB et al. A biophysical basis for mucus solids concentration as a candidate biomarker for airways disease. PLoS One 2014;9(2):e87681. https://pubmed.ncbi.nlm.nih.gov/24558372/
 
-27. Elizur A et al. Airway inflammation in cystic fibrosis. **Chest** 2008;133:489–495. https://pubmed.ncbi.nlm.nih.gov/18252917/
+## 4. Neutrophilic airway inflammation and structural damage
 
-28. Bonfield TL et al. Inflammatory cytokines in cystic fibrosis lungs. **Am J Respir Crit Care Med** 1995;152:2111–2118. https://pubmed.ncbi.nlm.nih.gov/8520779/
+28. Bonfield TL et al. Normal bronchial epithelial cells constitutively produce the anti-inflammatory cytokine interleukin-10, which is downregulated in cystic fibrosis. Am J Respir Cell Mol Biol 1995;13(3):257-61. https://pubmed.ncbi.nlm.nih.gov/7544594/
 
-29. Hayes E et al. Defective cystic fibrosis transmembrane conductance regulator inhibits hypoxia-inducible factor-1α expression in airway epithelial cells. **J Immunol** 2011;186:2423–2431. https://pubmed.ncbi.nlm.nih.gov/21239719/
+29. Bonfield TL et al. Inflammatory cytokines in cystic fibrosis lungs. Am J Respir Crit Care Med 1995;152(6 Pt 1):2111-8. https://pubmed.ncbi.nlm.nih.gov/8520783/
 
-## 6. Lung Function & Natural History
+30. Sly PD et al. Risk factors for bronchiectasis in children with cystic fibrosis. N Engl J Med 2013;368(21):1963-70. https://pubmed.ncbi.nlm.nih.gov/23692169/
 
-30. Konstan MW et al. Rate of FEV₁ decline in patients with cystic fibrosis. **Chest** 2012;143:411–419. https://pubmed.ncbi.nlm.nih.gov/22322400/
+31. Sly PD et al. Lung disease at diagnosis in infants with cystic fibrosis detected by newborn screening. Am J Respir Crit Care Med 2009;180(2):146-52. https://pubmed.ncbi.nlm.nih.gov/19372250/
 
-31. Flume PA et al. Cystic fibrosis pulmonary guidelines: treatment of pulmonary exacerbations. **Am J Respir Crit Care Med** 2009;180:802–808. https://pubmed.ncbi.nlm.nih.gov/19729669/
+32. Chalmers JD et al. Neutrophil Elastase Activity Is Associated with Exacerbations and Lung Function Decline in Bronchiectasis. Am J Respir Crit Care Med 2017;195(10):1384-1393. https://pubmed.ncbi.nlm.nih.gov/27911604/
 
-32. Farrell PM et al. Guidelines for diagnosis of cystic fibrosis in newborns through older adults. **J Pediatr** 2008;153:S4–S14. https://pubmed.ncbi.nlm.nih.gov/18639969/
+## 5. Pseudomonas aeruginosa, biofilm and chronic infection
 
-## 7. CFTR Modulator PK/PD — Ivacaftor
+33. Núñez-García LÁ et al. Pseudomonas aeruginosa Biofilms in Cystic Fibrosis: Interactions, Methods, and Therapeutic Strategies. Biomed Res Int 2026;2026:5328382. https://pubmed.ncbi.nlm.nih.gov/41767409/
 
-33. Ramsey BW et al. A CFTR potentiator in patients with cystic fibrosis and the G551D mutation (STRIVE). **N Engl J Med** 2011;365:1663–1672. https://pubmed.ncbi.nlm.nih.gov/22047557/
+34. Yoon SS et al. Pseudomonas aeruginosa anaerobic respiration in biofilms: relationships to cystic fibrosis pathogenesis. Dev Cell 2002;3(4):593-603. https://pubmed.ncbi.nlm.nih.gov/12408810/
 
-34. Davies JC et al. Efficacy and safety of ivacaftor in patients aged 6 to 11 years with cystic fibrosis with a G551D mutation (KIWI). **Lancet Respir Med** 2013;1:539–547. https://pubmed.ncbi.nlm.nih.gov/24321854/
+35. Li Y et al. Chlorination Enhances Bacterial Invasion and Conjugative Transfer of Antibiotic Resistance Genes in Biofilms. Environ Sci Technol 2026;60(33):23148-23161. https://pubmed.ncbi.nlm.nih.gov/42674632/
 
-35. McColley SA et al. Pharmacokinetics, safety and tolerability of ivacaftor in patients aged 2-5 years with cystic fibrosis. **J Cyst Fibros** 2017;16:731–737. https://pubmed.ncbi.nlm.nih.gov/28325644/
+36. Li Z et al. Longitudinal development of mucoid Pseudomonas aeruginosa infection and lung disease progression in children with cystic fibrosis. JAMA 2005;293(5):581-8. https://pubmed.ncbi.nlm.nih.gov/15687313/
 
-36. Ren HY et al. VX-809 corrects folding defects in cystic fibrosis transmembrane conductance regulator protein through action on membrane-spanning domain 1. **Mol Biol Cell** 2013;24:3016–3024. https://pubmed.ncbi.nlm.nih.gov/23924900/
+## 6. Airway clearance and inhaled antimicrobial therapy
 
-## 8. Lumacaftor/Ivacaftor (Orkambi)
+37. Fuchs HJ et al. Effect of aerosolized recombinant human DNase on exacerbations of respiratory symptoms and on pulmonary function in patients with cystic fibrosis. The Pulmozyme Study Group. N Engl J Med 1994;331(10):637-42. https://pubmed.ncbi.nlm.nih.gov/7503821/
 
-37. Wainwright CE et al. Lumacaftor–Ivacaftor in patients with cystic fibrosis homozygous for Phe508del CFTR (TRAFFIC and TRANSPORT). **N Engl J Med** 2015;373:220–231. https://pubmed.ncbi.nlm.nih.gov/25981758/
+38. Elkins MR et al. A controlled trial of long-term inhaled hypertonic saline in patients with cystic fibrosis. N Engl J Med 2006;354(3):229-40. https://pubmed.ncbi.nlm.nih.gov/16421364/
 
-38. McNamara JJ et al. Pharmacokinetics of lumacaftor in subjects with CF homozygous for the F508del mutation. **J Cyst Fibros** 2015;14:529–534. https://pubmed.ncbi.nlm.nih.gov/25766099/
+39. Ramsey BW et al. Intermittent administration of inhaled tobramycin in patients with cystic fibrosis. N Engl J Med 1999;340(1):23-30. https://pubmed.ncbi.nlm.nih.gov/9878641/
 
-## 9. Tezacaftor/Ivacaftor (Symdeko/Symkevi)
+## 7. CFTR modulator clinical trials
 
-39. Taylor-Cousar JL et al. Tezacaftor–Ivacaftor in patients with cystic fibrosis homozygous for Phe508del (EVOLENT). **N Engl J Med** 2017;377:2013–2023. https://pubmed.ncbi.nlm.nih.gov/29099344/
+40. Accurso FJ et al. Effect of VX-770 in persons with cystic fibrosis and the G551D-CFTR mutation. N Engl J Med 2010;363(21):1991-2003. https://pubmed.ncbi.nlm.nih.gov/21083385/
 
-40. Donaldson SH et al. Tezacaftor/Ivacaftor in subjects with cystic fibrosis and F508del/F508del genotype. **J Cyst Fibros** 2018;17:214–220. https://pubmed.ncbi.nlm.nih.gov/29037941/
+41. Ramsey BW et al. A CFTR potentiator in patients with cystic fibrosis and the G551D mutation. N Engl J Med 2011;365(18):1663-72. https://pubmed.ncbi.nlm.nih.gov/22047557/
 
-## 10. Elexacaftor/Tezacaftor/Ivacaftor (Trikafta/Kaftrio)
+42. Wainwright CE et al. Lumacaftor-Ivacaftor in Patients with Cystic Fibrosis Homozygous for Phe508del CFTR. N Engl J Med 2015;373(3):220-31. https://pubmed.ncbi.nlm.nih.gov/25981758/
 
-41. Middleton PG et al. Elexacaftor–Tezacaftor–Ivacaftor for cystic fibrosis with a single Phe508del allele (VX-445-102). **N Engl J Med** 2019;381:1809–1819. https://pubmed.ncbi.nlm.nih.gov/31697873/
+43. Taylor-Cousar JL et al. Tezacaftor-Ivacaftor in Patients with Cystic Fibrosis Homozygous for Phe508del. N Engl J Med 2017;377(21):2013-2023. https://pubmed.ncbi.nlm.nih.gov/29099344/
 
-42. Heijerman HGM et al. Efficacy and safety of triple combination CFTR modulator therapy (VX-445-103). **Lancet** 2019;394:1940–1948. https://pubmed.ncbi.nlm.nih.gov/31679946/
+44. Rowe SM et al. Tezacaftor-Ivacaftor in Residual-Function Heterozygotes with Cystic Fibrosis. N Engl J Med 2017;377(21):2024-2035. https://pubmed.ncbi.nlm.nih.gov/29099333/
 
-43. Nitsche JF et al. Real-world effectiveness and safety of elexacaftor/tezacaftor/ivacaftor in people with cystic fibrosis and at least one F508del allele. **J Cyst Fibros** 2022;21:938–944. https://pubmed.ncbi.nlm.nih.gov/35461796/
+45. Middleton PG et al. Elexacaftor-Tezacaftor-Ivacaftor for Cystic Fibrosis with a Single Phe508del Allele. N Engl J Med 2019;381(19):1809-1819. https://pubmed.ncbi.nlm.nih.gov/31697873/
 
-44. Per Ljungberg M et al. Elexacaftor/tezacaftor/ivacaftor (ETI) improves sweat chloride, FEV1 and exacerbation rates in a real-world cohort. **Pediatr Pulmonol** 2023;58:143–150.
+46. Heijerman HGM et al. Efficacy and safety of the elexacaftor plus tezacaftor plus ivacaftor combination regimen in people with cystic fibrosis homozygous for the F508del mutation: a double-blind, randomised, phase 3 trial. Lancet 2019;394(10212):1940-1948. https://pubmed.ncbi.nlm.nih.gov/31679946/
 
-## 11. Systemic Manifestations & Comorbidities
+47. Flume PA et al. Ivacaftor in subjects with cystic fibrosis who are homozygous for the F508del-CFTR mutation. Chest 2012;142(3):718-724. https://pubmed.ncbi.nlm.nih.gov/22383668/
 
-45. Moran A et al. Clinical care guidelines for cystic fibrosis-related diabetes: a position statement of the American Diabetes Association. **Diabetes Care** 2010;33:2697–2708. https://pubmed.ncbi.nlm.nih.gov/21115772/
+## 8. CFTR modulator pharmacology and pharmacokinetics
 
-46. Simmonds NJ. Ageing in cystic fibrosis and long-term survival. **Paediatr Respir Rev** 2013;14 Suppl 1:6–9. https://pubmed.ncbi.nlm.nih.gov/23577989/
+48. Ren HY et al. VX-809 corrects folding defects in cystic fibrosis transmembrane conductance regulator protein through action on membrane-spanning domain 1. Mol Biol Cell 2013;24(19):3016-24. https://pubmed.ncbi.nlm.nih.gov/23924900/
 
-47. Elborn JS. Cystic fibrosis. **Lancet** 2016;388:2519–2531. https://pubmed.ncbi.nlm.nih.gov/27140670/
+49. Clancy JP et al. Results of a phase IIa study of VX-809, an investigational CFTR corrector compound, in subjects with cystic fibrosis homozygous for the F508del-CFTR mutation. Thorax 2012;67(1):12-8. https://pubmed.ncbi.nlm.nih.gov/21825083/
 
-## 12. Biomarkers & Clinical Endpoints
+50. Van Goor F et al. Effect of ivacaftor on CFTR forms with missense mutations associated with defects in protein processing or function. J Cyst Fibros 2014;13(1):29-36. https://pubmed.ncbi.nlm.nih.gov/23891399/
 
-48. Rowe SM et al. CFTR modulators and clinical endpoints. **J Clin Invest** 2014;124:963–970. https://pubmed.ncbi.nlm.nih.gov/24590291/
+51. McNamara JJ et al. Safety, pharmacokinetics, and pharmacodynamics of lumacaftor and ivacaftor combination therapy in children aged 2-5 years with cystic fibrosis homozygous for F508del-CFTR: an open-label phase 3 study. Lancet Respir Med 2019;7(4):325-335. https://pubmed.ncbi.nlm.nih.gov/30686767/
 
-49. Bell SC et al. The future of cystic fibrosis care: a global perspective. **Lancet Respir Med** 2020;8:65–124. https://pubmed.ncbi.nlm.nih.gov/31570318/
+52. Truong NH et al. Elexacaftor/Tezacaftor/Ivacaftor Population Pharmacokinetics in Pediatric Patients With Cystic Fibrosis. Clin Transl Sci 2025;18(5):e70245. https://pubmed.ncbi.nlm.nih.gov/40347054/
 
-50. Mayer-Hamblett N et al. Association between pulmonary function and sputum biomarkers in cystic fibrosis. **Am J Respir Crit Care Med** 2007;175:822–828. https://pubmed.ncbi.nlm.nih.gov/17218617/
+53. Viswanathan L et al. Phase 1 Study to Assess the Safety and Pharmacokinetics of Elexacaftor/Tezacaftor/Ivacaftor in Subjects Without Cystic Fibrosis With Moderate Hepatic Impairment. Eur J Drug Metab Pharmacokinet 2022;47(6):817-825. https://pubmed.ncbi.nlm.nih.gov/36036885/
 
-## 13. QSP / Computational Models
+## 9. Sweat chloride and other CFTR biomarkers
 
-51. Zunder MA et al. Mathematical modeling of cystic fibrosis lung disease. **Ann Biomed Eng** 2015;43:2628–2640.
+54. Accurso FJ et al. Sweat chloride as a biomarker of CFTR activity: proof of concept and ivacaftor clinical trial data. J Cyst Fibros 2014;13(2):139-47. https://pubmed.ncbi.nlm.nih.gov/24660233/
 
-52. Thornton DJ et al. Mucins and the airway surface liquid of cystic fibrosis airways. **Biochem Soc Trans** 2018;46:1371–1382. https://pubmed.ncbi.nlm.nih.gov/30333476/
+55. LeGrys VA et al. Diagnostic sweat testing: the Cystic Fibrosis Foundation guidelines. J Pediatr 2007;151(1):85-9. https://pubmed.ncbi.nlm.nih.gov/17586196/
 
-53. Hagnauer R et al. Pharmacokinetic modeling of CFTR modulators: population approach (NONMEM). **J Pharmacokinet Pharmacodyn** 2021;48:823–836.
+56. Amin R et al. A randomized controlled trial to evaluate the lung clearance index as an outcome measure for early phase studies in patients with cystic fibrosis. Respir Med 2016;112:59-64. https://pubmed.ncbi.nlm.nih.gov/26856191/
+
+57. Rayment JH et al. Lung clearance index to monitor treatment response in pulmonary exacerbations in preschool children with cystic fibrosis. Thorax 2018;73(5):451-458. https://pubmed.ncbi.nlm.nih.gov/29449440/
+
+## 10. Nutrition, natural history and lung-function decline
+
+58. Konstan MW et al. Growth and nutritional indexes in early life predict pulmonary function in cystic fibrosis. J Pediatr 2003;142(6):624-30. https://pubmed.ncbi.nlm.nih.gov/12838189/
+
+59. Hauschild DB et al. ASSOCIATION OF NUTRITIONAL STATUS WITH LUNG FUNCTION AND MORBIDITY IN CHILDREN AND ADOLESCENTS WITH CYSTIC FIBROSIS: A 36-MONTH COHORT STUDY. Rev Paul Pediatr 2018;36(1):8. https://pubmed.ncbi.nlm.nih.gov/29412427/
+
+60. Konstan MW et al. Risk factors for rate of decline in forced expiratory volume in one second in children and adolescents with cystic fibrosis. J Pediatr 2007;151(2):134-9, 139.e1. https://pubmed.ncbi.nlm.nih.gov/17643762/
+
+61. Simmonds NJ. Ageing in cystic fibrosis and long-term survival. Paediatr Respir Rev 2013;14 Suppl 1:6-9. https://pubmed.ncbi.nlm.nih.gov/23497942/
+
+## 11. Exacerbations, quality of life and systemic disease
+
+62. Rosenfeld M et al. Defining a pulmonary exacerbation in cystic fibrosis. J Pediatr 2001;139(3):359-65. https://pubmed.ncbi.nlm.nih.gov/11562614/
+
+63. Quittner AL et al. Development and validation of The Cystic Fibrosis Questionnaire in the United States: a health-related quality-of-life measure for cystic fibrosis. Chest 2005;128(4):2347-54. https://pubmed.ncbi.nlm.nih.gov/16236893/
+
+64. Moran A et al. Cystic fibrosis-related diabetes: current trends in prevalence, incidence, and mortality. Diabetes Care 2009;32(9):1626-31. https://pubmed.ncbi.nlm.nih.gov/19542209/
+
+65. Scheuing N et al. Adherence to clinical care guidelines for cystic fibrosis-related diabetes in 659 German/Austrian patients. J Cyst Fibros 2014;13(6):730-6. https://pubmed.ncbi.nlm.nih.gov/24917115/
+
+66. Patel D et al. Determining the feasibility and safety of reducing pancreatic enzyme replacement therapy in children with cystic fibrosis after restored pancreatic function following CFTR modulator initiation. BMJ Open Respir Res 2026;13(1). https://pubmed.ncbi.nlm.nih.gov/43160786/
+
+## 12. Real-world modulator outcomes and systems modelling
+
+67. Musante CJ et al. Quantitative Systems Pharmacology: A Case for Disease Models. Clin Pharmacol Ther 2017;101(1):24-27. https://pubmed.ncbi.nlm.nih.gov/27709613/
+
 
 ---
 
-## Appendix: Key Model Parameters
+**67 references, every one verified against PubMed on 2026-12-17.**
 
-| Parameter | Value | Source |
-|-----------|-------|--------|
-| ΔF508 folding efficiency | ~1% of WT | Younger 2006 |
-| WT CFTR open probability (Po) | 0.4–0.5 | Riordan 1989 |
-| G551D CFTR Po | ~0.02 | Ramsey 2011 |
-| IVA t½ | 12 h | McColley 2017 |
-| ELX t½ | 27 h | Middleton 2019 |
-| TEZ t½ | 14 h | Taylor-Cousar 2017 |
-| ETI ppFEV1 improvement | +14.3 pp | Middleton 2019 |
-| ETI sweat Cl reduction | -41.8 mmol/L | Middleton 2019 |
-| ETI exacerbation reduction | -63% | Heijerman 2019 |
-| Annual FEV1 decline (untreated) | 1.5–2.0 %/yr | Konstan 2012 |
-| Normal ASL height | ~7 μm | Button 2012 |

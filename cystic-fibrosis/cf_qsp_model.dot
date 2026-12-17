@@ -670,7 +670,7 @@ digraph CF_QSP {
     CFTR_function_pct -> FEV1_pct [label="CFTR restoration\n↑ppFEV1", color="#0070C0", penwidth=2.5];
     CFTR_function_pct -> CFQ_R [label="function\nimproves QoL", color="#0070C0"];
     CFTR_function_pct -> BMI_status [label="CFTR in gut/pancreas\n↑nutrition", color="#0070C0"];
-    ETI_combo -> FEV1_pct [label="Trikafta: +14.3\n% ppFEV1 (AURORA)", color="#FF6600", penwidth=3, style=dashed];
+    ETI_combo -> FEV1_pct [label="ETI: +14.3 ppFEV1\n(Middleton 2019)", color="#FF6600", penwidth=3, style=dashed];
 
     /* BMI <-> Lung function feedback */
     BMI_status -> FEV1_pct [label="poor nutrition\n↓lung function", color="#FF9999", constraint=false];
@@ -682,4 +682,67 @@ digraph CF_QSP {
 
     /* Overall CFTR → Systemic */
     CFTR_function_pct -> chronic_sinusitis [label="CFTR in sinuses\nimproves CRS", arrowhead=tee, color="#0070C0", style=dashed];
+
+    /* =========================================================
+       CLUSTER 13: mrgsolve v2 ODE state structure
+       Each box is one ODE compartment in cf_mrgsolve_model.R;
+       the edges are the terms that couple them.  Time unit: days.
+       ========================================================= */
+    subgraph cluster_odes {
+        label="⑬ mrgsolve v2 ODE states (cf_mrgsolve_model.R)";
+        style=filled;
+        fillcolor="#F2F2F2";
+        color="#404040";
+        penwidth=2;
+        fontname="Helvetica-Bold";
+        fontsize=13;
+
+        ode_pk      [label="PK states (11)\nIVA gut/central/periph\nELX, TEZ, LUM gut/central\nCYP3A4 induction, airway TOB", fillcolor="#DEEBF7"];
+        ode_cftrb   [label="CFTRB\nimmature band-B pool\nksyn − kexit·B", fillcolor="#DEEBF7"];
+        ode_cftrc   [label="CFTRC\nmature band-C pool\nφ·kexit·B − kend·C", fillcolor="#DEEBF7"];
+        ode_f       [label="f = 100·(C/C_WT)·Po_rel\nin-vivo CFTR activity (% of WT)", fillcolor="#FFF2CC", shape=ellipse];
+        ode_asl     [label="ASL\nJsec(f) − kabs·(1+ENaC·(1−A))·ASL", fillcolor="#E2F0D9"];
+        ode_muc     [label="MUC\nkmuc·(MUC_target(ASL) − MUC)", fillcolor="#E2F0D9"];
+        ode_mcc     [label="MCC = MCCmax·h(ASL)·(1−h(MUC))\nalgebraic clearance rate", fillcolor="#FFF2CC", shape=ellipse];
+        ode_pa      [label="PA\nlogistic growth − MCC·PA\n− elastase kill − tobramycin", fillcolor="#FBE5D6"];
+        ode_pab     [label="PAB\nself-renewing adherent biofilm\n(not cleared by MCC)", fillcolor="#FBE5D6"];
+        ode_il8     [label="IL8\nk0 + kCFTR·(1−A) + kPa·log10(Pa)\n− kdeg·IL8", fillcolor="#FCE4EC"];
+        ode_neu     [label="NEU\nkin·h(IL8) − kout·NEU", fillcolor="#FCE4EC"];
+        ode_ne      [label="NE\nkNE·NEU − kA1AT·NE", fillcolor="#FCE4EC"];
+        ode_dam     [label="DAM\nkdam·NE³ − krep·DAM", fillcolor="#F8CBAD"];
+        ode_lstr    [label="LSTR\nkstr·kdam·NE³\nirreversible ppFEV1 loss", fillcolor="#F8CBAD"];
+        ode_burden  [label="burden = wM·mucus_idx + wI·h(NE)\nreversible-obstruction index", fillcolor="#FFF2CC", shape=ellipse];
+        ode_fev1    [label="FEV1\nkeq·(100 − LSTR − Lrev·burden − FEV1)", fillcolor="#D9E1F2"];
+        ode_exac    [label="EXAC\nh0·exp(a·burden + b·log10 Pa)", fillcolor="#D9E1F2"];
+        ode_bmi     [label="BMI\nkeq·(BMI_base − pen·burden − BMI)", fillcolor="#D9E1F2"];
+        ode_cfqr    [label="CFQR\nkeq·(ceiling − pen·burden − CFQR)", fillcolor="#D9E1F2"];
+
+        ode_pk    -> ode_cftrb  [label="correctors raise φ"];
+        ode_pk    -> ode_f      [label="ivacaftor raises Po"];
+        ode_cftrb -> ode_cftrc  [label="φ·kexit"];
+        ode_cftrc -> ode_f;
+        ode_f     -> ode_asl    [label="anion secretion"];
+        ode_f     -> ode_il8    [label="CFTR-dependent\ninflammation"];
+        ode_asl   -> ode_muc    [label="dehydration\nconcentrates mucus", arrowhead=tee];
+        ode_asl   -> ode_mcc;
+        ode_muc   -> ode_mcc    [arrowhead=tee];
+        ode_mcc   -> ode_pa     [label="clearance", arrowhead=tee];
+        ode_pa    -> ode_pab    [label="attachment"];
+        ode_pab   -> ode_pa     [label="dispersal"];
+        ode_pa    -> ode_il8;
+        ode_il8   -> ode_neu;
+        ode_neu   -> ode_ne;
+        ode_ne    -> ode_pa     [label="host killing", arrowhead=tee];
+        ode_ne    -> ode_dam;
+        ode_dam   -> ode_lstr;
+        ode_ne    -> ode_burden;
+        ode_muc   -> ode_burden;
+        ode_burden-> ode_fev1   [arrowhead=tee];
+        ode_lstr  -> ode_fev1   [arrowhead=tee];
+        ode_burden-> ode_exac;
+        ode_pa    -> ode_exac;
+        ode_burden-> ode_bmi    [arrowhead=tee];
+        ode_burden-> ode_cfqr   [arrowhead=tee];
+    }
+
 }

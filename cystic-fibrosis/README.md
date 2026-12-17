@@ -1,115 +1,128 @@
 # 낭성 섬유증 (Cystic Fibrosis, CF) — QSP Model
 
+> **v2 (2026-12-17 검증 재작성).** v1은 컴파일되지 않았고, 수리한 뒤에도
+> 질환이 없었습니다(무치료 ppFEV1 연간 −50점, ETI 효과 +54.6점). 전체 경위는
+> [cf_validation_report.md](cf_validation_report.md) 참조.
+>
+> **v2 (2026-12-17 validation rebuild).** v1 never compiled, and once patched it
+> had no cystic fibrosis in it. See the
+> [validation report](cf_validation_report.md).
+
 ## 개요
 
-낭성 섬유증은 **CFTR(Cystic Fibrosis Transmembrane conductance Regulator)** 유전자 돌연변이로 인한 상염색체 열성 유전 질환으로, 전 세계 약 10만 명이 이환된 희귀질환입니다. CFTR 단백질의 기능 이상은 외분비선에서 두꺼운 점액 분비를 초래하며, 폐·소화관·생식기관 등 여러 장기를 침범합니다. 최근 CFTR 모듈레이터(Trikafta = ELX/TEZ/IVA)의 등장으로 치료 패러다임이 근본적으로 바뀌었습니다.
+낭성 섬유증은 **CFTR** 유전자 돌연변이로 생기는 상염색체 열성 다장기 질환입니다.
+CFTR 음이온 통로의 기능 상실 → 기도 표면 액체(ASL) 탈수 → 점액 농축 → 점액섬모
+청소 장애 → 만성 녹농균 감염 → 호중구성 염증 → 기관지 확장증 및 폐기능 소실로
+이어집니다. CFTR 모듈레이터(특히 ELX/TEZ/IVA, Trikafta)가 이 연쇄의 맨 앞을
+직접 교정하면서 치료 패러다임이 바뀌었습니다.
 
 ---
 
-## 핵심 기전 (Pathophysiology)
+## 모델 구조 (v2)
 
-| 단계 | 핵심 기전 | 임상 결과 |
-|------|----------|---------|
-| CFTR 유전자 돌연변이 | 6가지 클래스 (I–VI) 기능 이상 | CFTR 단백질 부재/기능부전 |
-| ΔF508 처리 장애 (Class II) | ER 품질 관리 → ERAD (~99% 분해) | 막에 도달하는 CFTR <1% |
-| ASL 탈수 | ENaC 과활성 + CFTR 분비 ↓ → 삼투압 이상 | 기도 표면 액체 붕괴 (<4 μm) |
-| 점액 이동 장애 | 점액 섬모 이동속도 ↓, 점도↑ | 세균 (Pseudomonas) 집락화 |
-| 만성 감염 | Pa 바이오필름 형성, 항생제 저항 | 중성구 침윤, 기도 파괴 |
-| 전신 염증 | IL-8/TNF-α/NE 과다 분비 | FEV1 감소, 폐 섬유화 |
+### 인과 축
 
----
+```
+CFTR 처리효율(φ) × 개방확률(Po)  →  생체 내 CFTR 활성 f (야생형 대비 %)
+   → 기도 표면 액체 높이 → 점액 고형분 → 점액섬모 청소율
+   → 녹농균 (부유균 + 자가증식 바이오필름)
+   → IL-8 → 호중구 → 유리 엘라스타제
+   → 가역적 폐쇄 + 비가역적 구조 손상
+   → ppFEV1 · 악화 위험 · BMI · CFQ-R
+```
 
-## 모델 구성 (Model Components)
+### 26개 ODE 구획
 
-### 1. 기계론적 지도 (`cf_qsp_model.dot`)
+| 블록 | 구획 |
+|------|------|
+| 약물 PK (11) | Ivacaftor 3구획, Elexacaftor·Tezacaftor·Lumacaftor 각 2구획, CYP3A4 유도 상태, 기도 내 tobramycin |
+| CFTR (2) | 미성숙 band B, 성숙 band C (막) |
+| 기도 (2) | ASL 높이, 점액 고형분 |
+| 감염 (2) | 부유 녹농균, 바이오필름 녹농균 |
+| 염증 (3) | IL-8, 호중구, 유리 엘라스타제 |
+| 손상 (1) | 구조 손상 지수 |
+| 폐기능 (3) | 비가역 ppFEV1 손실, ppFEV1, 누적 악화 |
+| 전신 (2) | BMI, CFQ-R 호흡기 영역 |
 
-| 클러스터 | 주요 내용 | 노드 수 |
-|---------|---------|--------|
-| ① CFTR Gene & mRNA | 유전자, mRNA, 6가지 돌연변이 클래스 | 12 |
-| ② CFTR Protein Processing | ER QC, 샤페론, ERAD, 교정제 결합 | 14 |
-| ③ CFTR Channel (Membrane) | 골지 이동, 막 위치, 채널 개폐 | 15 |
-| ④ ENaC & Ion Transport | ENaC, NKCC1, Na/K-ATPase, TMEM16A | 11 |
-| ⑤ ASL & Mucociliary Clearance | PCL, 점액층, 섬모 박동, MCC | 13 |
-| ⑥ Airway Inflammation | NF-κB, IL-8, TNF-α, 중성구, NETs, ROS | 25 |
-| ⑦ Infection & Biofilm | P. aeruginosa, S. aureus, 바이오필름, 항생제 | 15 |
-| ⑧ Lung Function | FEV1, LCI, 기관지 확장증, 이식 기준 | 13 |
-| ⑨ CFTR Modulator PK/PD | Ivacaftor/ELX/TEZ 약동학 구획 | 16 |
-| ⑩ Other Therapies | DNase, 고장식염수, PERT, 유전자치료 | 10 |
-| ⑪ Systemic Effects | CFRD, 췌장 기능, 간, 골밀도 | 11 |
-| ⑫ Clinical Endpoints | 땀 염소, NPD, ppFEV1, CFQ-R | 10 |
-| **총계** | | **165 노드, 247 엣지** |
+### 핵심 설계 결정
 
-### 2. mrgsolve ODE 모델 (`cf_mrgsolve_model.R`)
-
-**구획 (25 ODEs):**
-- 약물 PK: Ivacaftor (3구획) + Elexacaftor (2구획) + Tezacaftor (2구획)
-- CFTR 생물학: Band B 처리, 막 위치 CFTR
-- 기도 표면 액체 (ASL)
-- 감염: Pa 부유균 + 바이오필름
-- 염증: IL-8, 중성구, 누적 손상 점수
-- 폐 기능: ppFEV1, 누적 악화 횟수
-- 전신: BMI, 췌장 기능
-
-**치료 시나리오 (7개):**
-
-| 시나리오 | 약물 | 돌연변이 | 목표 임상 지표 |
-|---------|-----|---------|-------------|
-| 1 | 무치료 | ΔF508/ΔF508 | 기준선 |
-| 2 | Ivacaftor (Kalydeco) | G551D | ppFEV1 +10.6 pp |
-| 3 | LUM/IVA (Orkambi) | ΔF508/ΔF508 | ppFEV1 +2.6 pp |
-| 4 | TEZ/IVA (Symdeko) | ΔF508/ΔF508 | ppFEV1 +3.4 pp |
-| 5 | ETI (Trikafta) | ΔF508/ΔF508 | ppFEV1 +**14.3 pp** |
-| 6 | ETI + Tobramycin | ΔF508/ΔF508 | 감염 병용 제어 |
-| 7 | Early ETI (age 6) | ΔF508/ΔF508 | 조기 개입 효과 |
-
-### 3. Shiny 앱 (`cf_shiny_app.R`)
-
-6개 탭 구성:
-1. **Patient Profile** — 돌연변이 클래스 선택, 임상시험 벤치마크
-2. **CFTR Modulator PK** — Ivacaftor/ELX/TEZ 혈장 농도 프로파일
-3. **CFTR Function** — 교정율(correction), 증강율(potentiation), 땀 염소
-4. **Lung Function** — ppFEV1 궤적, 누적 악화 횟수
-5. **Scenario Comparison** — 5가지 치료 비교, 52주 엔드포인트 테이블
-6. **ASL & Infection** — 기도 표면 액체 높이, 세균 부담, 염증 마커
+- **CFTR 활성은 시험관 band C가 아니라 땀 염소로 보정합니다.** 임상에서
+  관찰된 다섯 가지 땀 염소 변화에 맞추면 무치료 F508del/F508del은 야생형의
+  0.78 %, TEZ/IVA는 1.5 %, ETI는 6.3 %, G551D + ivacaftor는 8.5 %입니다.
+- **Ivacaftor는 F508del을 약하게, G551D를 강하게 증강합니다**(최대 배수 0.40 대
+  10.6). 그래서 F508del 동형접합에서 ivacaftor 단독요법이 무효(Flume 2012)인
+  결과가 모델에서 그대로 재현됩니다.
+- **Lumacaftor의 CYP3A4 유도**를 별도 상태로 두어 Orkambi에서 ivacaftor 노출이
+  약 4배 감소하는 현상이 자동으로 나옵니다.
+- **바이오필름은 스스로 증식하고 점액섬모 청소로 제거되지 않습니다.** 모듈레이터
+  치료에도 만성 감염이 남는 이유입니다(ETI에서 녹농균 0.45 log 감소).
+- **기도 파괴는 유리 엘라스타제의 3제곱에 비례합니다.** α1-antitrypsin 억제
+  용량 아래에서는 거의 파괴되지 않습니다. ETI가 엘라스타제를 26 %만 낮추고도
+  ppFEV1 감소를 1.5 → 0.65 점/년으로 늦추는 이유입니다.
+- **무치료 환자는 정확한 고정점(fixed point)입니다.** 1년 시뮬레이션에서 ASL,
+  점액, 세균, IL-8, 엘라스타제의 변동폭이 0입니다. 움직이는 것은 비가역 구조
+  손실뿐이며, 그것이 자연경과 감소를 만듭니다.
 
 ---
 
-## 약물 PK/PD 파라미터 요약
+## 시나리오 (10개)
 
-| 약물 | 경로 | F (%) | Vc (L) | t½ (h) | 주요 메커니즘 |
-|-----|------|--------|--------|--------|------------|
-| **Ivacaftor** (VX-770) | p.o. 150mg q12h | 67 | 97 | 12 | CFTR 전위상태 안정화 (↑Po) |
-| **Elexacaftor** (VX-445) | p.o. 200mg q24h | 80 | 193 | 27 | NBD1 결합 → CFTR 교정 |
-| **Tezacaftor** (VX-661) | p.o. 100mg q24h | 70 | 271 | 14 | MSD1 결합 → 이동 교정 |
-| **Lumacaftor** (VX-809) | p.o. 200mg q12h | 65 | ~300 | 26 | MSD1 결합 (단독 효과 제한) |
-| **Tobramycin** (TOBI) | 흡입 300mg bid | — | — | — | Pa 살균 (aminoglycoside) |
-
----
-
-## 임상시험 보정 기준 (Calibration Targets)
-
-| 임상시험 | 치료 | 주요 지표 | 결과 |
-|---------|-----|---------|-----|
-| STRIVE (NEJM 2011) | Ivacaftor | ppFEV1 | +10.6 pp (G551D) |
-| TRAFFIC/TRANSPORT (NEJM 2015) | LUM/IVA | ppFEV1 | +2.6–3.0 pp (ΔF508) |
-| EVOLENT (NEJM 2017) | TEZ/IVA | ppFEV1 | +3.4 pp (ΔF508) |
-| VX-445-102 (NEJM 2019) | **ETI (Trikafta)** | ppFEV1 | **+14.3 pp** |
-| VX-445-103 (AURORA) | **ETI** | Sweat Cl | **-41.8 mmol/L** |
+| # | 시나리오 | 유전형 | 비고 |
+|---|---------|-------|------|
+| 1 | 무치료 | F508del/F508del | 자연경과 기준 |
+| 2 | Ivacaftor 단독 | F508del/F508del | Flume 2012 — 무효 대조 |
+| 3 | Ivacaftor | G551D/F508del | STRIVE |
+| 4 | Lumacaftor/ivacaftor | F508del/F508del | TRAFFIC/TRANSPORT |
+| 5 | Tezacaftor/ivacaftor | F508del/F508del | EVOLVE |
+| 6 | ELX/TEZ/IVA | F508del/최소기능 | Middleton 2019 |
+| 7 | ETI + 흡입 tobramycin 주기요법 | F508del/최소기능 | 28일 on/off |
+| 8 | 기도 청소요법만 (dornase alfa + 고장식염수) | F508del/F508del | Fuchs 1994, Elkins 2006 |
+| 9 | 조기 ETI (구조 손상 최소, 10년) | F508del/최소기능 | 장기 전망 |
+| 10 | 무치료 (구조 손상 최소, 10년) | F508del/F508del | 9번의 대조 |
 
 ---
 
-## 모델 파일 목록
+## 보정 결과
+
+**41개 목표 중 39개가 범위 내.** 전체 표와 두 개의 미달 항목(G551D에서
+ivacaftor의 기도 반응 과대예측)에 대한 설명은
+[cf_validation_report.md](cf_validation_report.md) §3 참조.
+
+대표 결과:
+
+| 임상시험 | 지표 | 모델 | 발표값 |
+|---------|------|-----|-------|
+| Middleton 2019 (ETI) | ppFEV1 (24주) | +13.7 | +14.3 |
+| Middleton 2019 (ETI) | 땀 염소 | −40.6 | −41.8 |
+| Middleton 2019 (ETI) | 악화 위험비 | 0.40 | 0.37 |
+| Middleton 2019 (ETI) | BMI | +0.95 | +1.04 |
+| Ramsey 2011 (IVA, G551D) | 땀 염소 | −45.3 | −48.1 |
+| Taylor-Cousar 2017 (TEZ/IVA) | ppFEV1 | +4.2 | +4.0 |
+| Wainwright 2015 (LUM/IVA) | ppFEV1 | +3.4 | +2.6 ~ +4.0 |
+| Flume 2012 (IVA, F508del 동형) | ppFEV1 | +1.5 | −0.3 (무효) |
+| Konstan 2012 | 무치료 ppFEV1 감소 | −1.54 /년 | −1.5 ~ −2.0 /년 |
+
+---
+
+## 파일
 
 | 파일 | 설명 |
 |------|------|
-| [cf_qsp_model.dot](cf_qsp_model.dot) | Graphviz 기계론적 지도 (165 노드, 12 클러스터) |
-| [cf_qsp_model.svg](cf_qsp_model.svg) | SVG 벡터 이미지 |
-| [cf_qsp_model.png](cf_qsp_model.png) | PNG 150 dpi |
-| [cf_mrgsolve_model.R](cf_mrgsolve_model.R) | mrgsolve ODE 모델 (25 구획, 7 시나리오) |
-| [cf_shiny_app.R](cf_shiny_app.R) | Shiny 대시보드 (6탭) |
-| [cf_references.md](cf_references.md) | 참고문헌 (53편, PubMed 링크) |
+| [cf_qsp_model.dot](cf_qsp_model.dot) | 기계론적 지도 (184 노드, 272 엣지, 13 클러스터) |
+| [cf_qsp_model.svg](cf_qsp_model.svg) · [cf_qsp_model.png](cf_qsp_model.png) | 렌더링 (PNG 150 dpi) |
+| [cf_mrgsolve_model.R](cf_mrgsolve_model.R) | mrgsolve ODE 모델 (26 구획, 10 시나리오, 41 보정 목표) |
+| [cf_shiny_app.R](cf_shiny_app.R) | Shiny 대시보드 (8탭, 모델 파일을 source) |
+| [cf_references.md](cf_references.md) | 참고문헌 67편, 67/67 PubMed 검증 |
+| [cf_validation_report.md](cf_validation_report.md) | 2026-12-17 검증 보고서 |
 
----
+## 실행
+
+```bash
+Rscript cf_mrgsolve_model.R          # 시나리오 + 고정점 확인 + 보정표
+Rscript -e 'shiny::runApp("cf_shiny_app.R")'
+dot -Tsvg cf_qsp_model.dot -o cf_qsp_model.svg
+dot -Tpng -Gdpi=150 cf_qsp_model.dot -o cf_qsp_model.png
+```
 
 ## 미리보기
 
