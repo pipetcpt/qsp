@@ -1,686 +1,603 @@
 ## =============================================================================
 ## Diabetic Nephropathy QSP — Interactive Shiny Dashboard
 ## =============================================================================
+## Version 1.1 (2026-12-17) — rebuilt during validation.
+##
+## The 2026-06 app never started.  Its embedded `$PARAM` block was not
+## comma-separated, so `mcode()` threw a parse error at source time; the same
+## 19 compartments were declared in both `$CMT` and `$INIT`; compartments were
+## listed in `$CAPTURE`; every multi-drug scenario called `ev_c()`, which
+## mrgsolve does not export; `shinyjs::click()` was called without shinyjs
+## being loaded; and the baseline SBP / HbA1c / potassium inputs were collected
+## from the user but never passed to the model, so moving those sliders did
+## nothing.  Worst of all it carried a SECOND, separately-edited copy of the
+## whole ODE system, which had already drifted from the one in the model file.
+##
+## v1.1 sources dn_mrgsolve_model.R instead, so there is exactly one model.
+##
 ## Tabs:
-##  1. Patient Profile       — baseline demographics & CKD staging
-##  2. Drug PK               — plasma concentration-time profiles
-##  3. PD / Biomarkers       — TGF-β, ROS, ECM, Podocyte, AngII
-##  4. Clinical Endpoints    — eGFR, UACR, SBP, CKD stage
-##  5. Scenario Comparison   — side-by-side multi-treatment forest plots
-##  6. GFR Slope Analysis    — annualized eGFR decline & ESKD risk
+##  1. Patient Profile     — baseline state, KDIGO staging, drug doses
+##  2. Drug PK             — concentration-time and target-engagement profiles
+##  3. PD / Biomarkers     — AT1, P_glo, ROS, inflammation, TGF-beta, ECM,
+##                           podocytes, fibrosis
+##  4. Clinical Endpoints  — eGFR, UACR, SBP, HbA1c, potassium, CKD stage
+##  5. Scenario Comparison — endpoint table, forest plots, CSV download
+##  6. eGFR Slope & ESKD   — acute dip, chronic slope, time to eGFR < 15
+##  7. Trial Anchors       — dn_validation() against the published trials
+##
+## Launch:  shiny::runApp("dn_shiny_app.R")
 ## =============================================================================
 
 library(shiny)
 library(shinydashboard)
-library(mrgsolve)
 library(dplyr)
 library(ggplot2)
 library(tidyr)
 library(DT)
 library(plotly)
-library(scales)
 
-## ---------------------------------------------------------------------------
-## Embed the mrgsolve model
-## ---------------------------------------------------------------------------
-dn_code <- '
-$PARAM
-ka_acei=1.2  Vd_acei=25  CL_acei=5.5
-ka_arb=0.9   Vd_arb=32   CL_arb=7.8
-ka_sglt2=1.5 Vd_sglt2=74 CL_sglt2=9.2
-ka_fine=1.1  Vd_fine=52  CL_fine=6.3
-Emax_acei=0.90 EC50_acei=2.5
-Emax_arb=0.85  EC50_arb=80
-Emax_sglt2=0.85 EC50_sglt2=15
-Emax_fine=0.88  EC50_fine=120
-BG_base=8.5  BG_min=4.5  kBG_in=0.05  kBG_out=0.008
-HbA1c_base=8.2
-kAGE_in=0.01 kAGE_out=0.002
-kAngII_in=0.15 kAngII_out=0.12
-Pglo_base=48  Pglo_max=65  kPglo_AngII=8.0
-kTGF_in=0.08  kTGF_out=0.06
-TGF_AngII=0.35 TGF_AGE=0.20 TGF_ROS=0.25
-kECM_in=0.04   kECM_out=0.01
-ROS_base=1.0  kROS_in=0.12  kROS_out=0.10
-ROS_BG=0.15   ROS_AngII=0.20  ROS_TGF=0.10
-kPod_loss=0.003 Pod_TGF=0.8 Pod_AngII=0.6 Pod_ROS=0.5 Pod_Pglo=0.004 Pod_min=0.1
-UACR_base=300 kUACR_Pod=200 kUACR_Pglo=3.0 kUACR_out=0.05
-kTub_loss=0.002 Tub_UACR=0.001 Tub_hypoxia=0.3 kTub_out=0.005
-kFib_in=0.012 kFib_out=0.002 Fib_TGF=0.6 Fib_Tub=0.4 Fib_base=0.1
-GFR_0=55 GFR_min=5 kGFR_Fib=0.06 kGFR_ECM=0.04 kGFR_Pglo=0.003
-SGLT2_GFR_dip=3.0
-SBP_base=145 DBP_base=88 kSBP_AngII=10 kSBP_Na=5
+## One model, one definition: suppress the model file's demo block and source it
+Sys.setenv(DN_RUN = "0")
+source("dn_mrgsolve_model.R", chdir = TRUE)
 
-$CMT
-GI_acei CENT_acei GI_arb CENT_arb GI_sglt2 CENT_sglt2 GI_fine CENT_fine
-BG AGE_cmpt AngII_cmpt TGF_cmpt ROS_cmpt ECM_cmpt Pod_cmpt UACR_cmpt Tub_cmpt Fib_cmpt GFR_cmpt
+SCEN_CHOICES <- setNames(dn_scenarios, unname(dn_labels[dn_scenarios]))
 
-$INIT
-GI_acei=0 CENT_acei=0 GI_arb=0 CENT_arb=0 GI_sglt2=0 CENT_sglt2=0 GI_fine=0 CENT_fine=0
-BG=8.5 AGE_cmpt=1.0 AngII_cmpt=1.0 TGF_cmpt=1.0 ROS_cmpt=1.0 ECM_cmpt=1.0
-Pod_cmpt=1.0 UACR_cmpt=300 Tub_cmpt=1.0 Fib_cmpt=0.1 GFR_cmpt=55
+PAL <- setNames(
+  c("#E53935","#1E88E5","#43A047","#FB8C00","#8E24AA","#00897B","#6D4C41","#C2185B"),
+  dn_scenarios)
 
-$ODE
-dxdt_GI_acei   = -ka_acei * GI_acei;
-dxdt_CENT_acei = ka_acei*GI_acei - (CL_acei/Vd_acei)*CENT_acei;
-dxdt_GI_arb    = -ka_arb * GI_arb;
-dxdt_CENT_arb  = ka_arb*GI_arb   - (CL_arb/Vd_arb)*CENT_arb;
-dxdt_GI_sglt2  = -ka_sglt2*GI_sglt2;
-dxdt_CENT_sglt2= ka_sglt2*GI_sglt2 - (CL_sglt2/Vd_sglt2)*CENT_sglt2;
-dxdt_GI_fine   = -ka_fine*GI_fine;
-dxdt_CENT_fine = ka_fine*GI_fine  - (CL_fine/Vd_fine)*CENT_fine;
-double Cp_acei   = CENT_acei/Vd_acei*1000;
-double E_acei    = Emax_acei*Cp_acei/(EC50_acei+Cp_acei);
-double Cp_arb    = CENT_arb/Vd_arb*1000;
-double E_arb     = Emax_arb*Cp_arb/(EC50_arb+Cp_arb);
-double Cp_sglt2  = CENT_sglt2/Vd_sglt2*1000;
-double E_sglt2   = Emax_sglt2*Cp_sglt2/(EC50_sglt2+Cp_sglt2);
-double Cp_fine   = CENT_fine/Vd_fine*1000;
-double E_fine    = Emax_fine*Cp_fine/(EC50_fine+Cp_fine);
-double RAAS_block = 1-(1-E_acei)*(1-E_arb);
-double BG_excess  = (BG>BG_min)?(BG-BG_min):0;
-dxdt_BG = kBG_in*BG_base - kBG_out*BG - E_sglt2*0.015*BG;
-dxdt_AGE_cmpt = kAGE_in*(BG_excess/(BG_base-BG_min)) - kAGE_out*AGE_cmpt;
-dxdt_AngII_cmpt = kAngII_in*(1-RAAS_block) - kAngII_out*AngII_cmpt;
-double TGF_dA = TGF_AngII*(AngII_cmpt-1)*(1-RAAS_block)*(1-E_fine);
-double TGF_dG = TGF_AGE*(AGE_cmpt-1);
-double TGF_dR = TGF_ROS*(ROS_cmpt-1);
-double TGF_sglt2_red = E_sglt2*0.3*(TGF_cmpt-1);
-dxdt_TGF_cmpt = kTGF_in + (TGF_dA>0?TGF_dA:0) + (TGF_dG>0?TGF_dG:0) + (TGF_dR>0?TGF_dR:0)
-                - kTGF_out*TGF_cmpt - TGF_sglt2_red;
-double ROS_in = kROS_in + ROS_BG*BG_excess/3.0 + ROS_AngII*(AngII_cmpt-1) + ROS_TGF*(TGF_cmpt-1);
-dxdt_ROS_cmpt = ROS_in - kROS_out*ROS_cmpt;
-dxdt_ECM_cmpt = kECM_in*TGF_cmpt*AngII_cmpt*(1-E_fine*0.5) - kECM_out*ECM_cmpt;
-double Pod_eff = (Pod_cmpt>Pod_min)?Pod_cmpt:Pod_min;
-double Pglo_curr = Pglo_base + kPglo_AngII*(AngII_cmpt-1)*(1-RAAS_block);
-double Pglo_exc = (Pglo_curr>Pglo_base)?(Pglo_curr-Pglo_base):0;
-double Pod_loss_rate = kPod_loss + Pod_TGF*(TGF_cmpt-1)*0.01
-  + Pod_AngII*(AngII_cmpt-1)*0.005*(1-RAAS_block) + Pod_ROS*(ROS_cmpt-1)*0.004
-  + Pod_Pglo*Pglo_exc*0.0005;
-dxdt_Pod_cmpt = -Pod_loss_rate*Pod_eff;
-double Pod_damage = 1.0-Pod_cmpt;
-double UACR_ss = UACR_base*(1+kUACR_Pod*Pod_damage/UACR_base+kUACR_Pglo*Pglo_exc/UACR_base);
-dxdt_UACR_cmpt = kUACR_out*(UACR_ss-UACR_cmpt);
-double Tub_eff = (Tub_cmpt>0.05)?Tub_cmpt:0.05;
-double Tub_loss_rate = kTub_loss + Tub_UACR*(UACR_cmpt-30)/1000 - Tub_hypoxia*E_sglt2*0.15
-  + Tub_hypoxia*(BG_excess/5.0)*0.002;
-dxdt_Tub_cmpt = -Tub_loss_rate*Tub_eff + kTub_out*(1.0-Tub_cmpt);
-double Fib_in = kFib_in*(Fib_TGF*TGF_cmpt + Fib_Tub*(1.0-Tub_cmpt))*(1-E_fine*0.55);
-dxdt_Fib_cmpt = Fib_in - kFib_out*Fib_cmpt;
-double GFR_decline = kGFR_Fib*(Fib_cmpt-Fib_base) + kGFR_ECM*(ECM_cmpt-1.0) + kGFR_Pglo*Pglo_exc;
-double GFR_floor = (GFR_cmpt>GFR_min)?1.0:0.0;
-dxdt_GFR_cmpt = -(GFR_decline + E_sglt2*SGLT2_GFR_dip*0.05)*GFR_floor;
+ckd_stage_label <- function(g)
+  ifelse(g >= 90, "G1", ifelse(g >= 60, "G2", ifelse(g >= 45, "G3a",
+    ifelse(g >= 30, "G3b", ifelse(g >= 15, "G4", "G5")))))
 
-$TABLE
-double Cp_acei_ng  = CENT_acei/Vd_acei*1000;
-double Cp_arb_ng   = CENT_arb/Vd_arb*1000;
-double Cp_sglt2_ng = CENT_sglt2/Vd_sglt2*1000;
-double Cp_fine_ng  = CENT_fine/Vd_fine*1000;
-double E_acei_t    = Emax_acei*Cp_acei_ng/(EC50_acei+Cp_acei_ng);
-double E_arb_t     = Emax_arb*Cp_arb_ng/(EC50_arb+Cp_arb_ng);
-double E_sglt2_t   = Emax_sglt2*Cp_sglt2_ng/(EC50_sglt2+Cp_sglt2_ng);
-double E_fine_t    = Emax_fine*Cp_fine_ng/(EC50_fine+Cp_fine_ng);
-double RAAS_block_t = 1-(1-E_acei_t)*(1-E_arb_t);
-double SBP = SBP_base - 10*(E_acei_t + E_arb_t*0.8) - 5*E_sglt2_t;
-double DBP = DBP_base - 5*(E_acei_t + E_arb_t*0.8);
-double HbA1c = HbA1c_base - 0.5*E_sglt2_t;
-double CKD_Stage;
-if(GFR_cmpt>=90) CKD_Stage=1;
-else if(GFR_cmpt>=60) CKD_Stage=2;
-else if(GFR_cmpt>=45) CKD_Stage=3.1;
-else if(GFR_cmpt>=30) CKD_Stage=3.2;
-else if(GFR_cmpt>=15) CKD_Stage=4;
-else CKD_Stage=5;
+acr_label <- function(u)
+  ifelse(u < 30, "A1 (normal/mild)", ifelse(u < 300, "A2 (moderate)", "A3 (severe)"))
 
-$CAPTURE
-Cp_acei_ng Cp_arb_ng Cp_sglt2_ng Cp_fine_ng
-E_acei_t E_arb_t E_sglt2_t E_fine_t RAAS_block_t
-GFR_cmpt UACR_cmpt SBP DBP HbA1c
-TGF_cmpt ROS_cmpt ECM_cmpt Pod_cmpt Fib_cmpt AngII_cmpt AGE_cmpt BG
-CKD_Stage
-'
-mod <- mcode("DN_Shiny", dn_code, quiet=TRUE)
-
-## ---------------------------------------------------------------------------
-## Utility: run simulation
-## ---------------------------------------------------------------------------
-run_sim <- function(scenario_list, patient, end_days = 730) {
-  # Initialize compartments from patient params
-  # patient: list(GFR_0, UACR_0, BG_0, SBP_0, age, sex, dm_dur)
-  init_vals <- list(
-    BG = patient$BG_0,
-    GFR_cmpt = patient$GFR_0,
-    UACR_cmpt = patient$UACR_0
-  )
-
-  build_ev <- function(sc) {
-    has_acei  <- sc$use_acei  && sc$dose_acei  > 0
-    has_arb   <- sc$use_arb   && sc$dose_arb   > 0
-    has_sglt2 <- sc$use_sglt2 && sc$dose_sglt2 > 0
-    has_fine  <- sc$use_fine  && sc$dose_fine  > 0
-
-    evl <- list()
-    if (has_acei)  evl[[length(evl)+1]] <- ev(amt=sc$dose_acei,  cmt=1, ii=12, addl=end_days*2-1, time=0)
-    if (has_arb)   evl[[length(evl)+1]] <- ev(amt=sc$dose_arb,   cmt=3, ii=24, addl=end_days-1,   time=0)
-    if (has_sglt2) evl[[length(evl)+1]] <- ev(amt=sc$dose_sglt2, cmt=5, ii=24, addl=end_days-1,   time=0)
-    if (has_fine)  evl[[length(evl)+1]] <- ev(amt=sc$dose_fine,  cmt=7, ii=24, addl=end_days-1,   time=0)
-    if (length(evl) == 0) return(ev(time=0,amt=0,cmt=1))
-    do.call(ev_c, evl)
-  }
-
-  results <- list()
-  for (nm in names(scenario_list)) {
-    sc   <- scenario_list[[nm]]
-    evts <- build_ev(sc)
-    out  <- mrgsim(mod, init=init_vals, ev=evts, end=end_days, delta=7, obsonly=TRUE)
-    df   <- as.data.frame(out)
-    df$Scenario  <- nm
-    df$time_yr   <- df$time / 365
-    results[[nm]] <- df
-  }
-  bind_rows(results)
+kdigo_risk <- function(g, u) {
+  gi <- if (g >= 90) 1 else if (g >= 60) 2 else if (g >= 45) 3 else if (g >= 30) 4 else if (g >= 15) 5 else 6
+  ai <- if (u < 30) 1 else if (u < 300) 2 else 3
+  m <- matrix(c("Low","Moderate","High",
+                "Low","Moderate","High",
+                "Moderate","High","Very high",
+                "High","Very high","Very high",
+                "Very high","Very high","Very high",
+                "Very high","Very high","Very high"),
+              nrow = 6, byrow = TRUE)
+  m[gi, ai]
 }
 
-## ---------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 ## UI
-## ---------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 ui <- dashboardPage(
   skin = "blue",
-
-  dashboardHeader(
-    title = tags$span(
-      tags$img(src = "", height = 30),
-      "Diabetic Nephropathy QSP"
-    ),
-    titleWidth = 300
-  ),
+  dashboardHeader(title = "Diabetic Nephropathy QSP v1.1", titleWidth = 320),
 
   dashboardSidebar(
-    width = 260,
+    width = 300,
     sidebarMenu(
-      menuItem("Patient Profile",    tabName = "tab_patient",   icon = icon("user")),
-      menuItem("Drug PK",            tabName = "tab_pk",        icon = icon("pills")),
-      menuItem("PD / Biomarkers",    tabName = "tab_pd",        icon = icon("dna")),
-      menuItem("Clinical Endpoints", tabName = "tab_endpoints", icon = icon("chart-line")),
-      menuItem("Scenario Comparison",tabName = "tab_compare",   icon = icon("balance-scale")),
-      menuItem("GFR Slope & ESKD",   tabName = "tab_slope",     icon = icon("tachometer-alt"))
+      id = "tabs",
+      menuItem("Patient profile",     tabName = "tab_patient",   icon = icon("user")),
+      menuItem("Drug PK",             tabName = "tab_pk",        icon = icon("pills")),
+      menuItem("PD / biomarkers",     tabName = "tab_pd",        icon = icon("dna")),
+      menuItem("Clinical endpoints",  tabName = "tab_endpoints", icon = icon("chart-line")),
+      menuItem("Scenario comparison", tabName = "tab_compare",   icon = icon("scale-balanced")),
+      menuItem("eGFR slope & ESKD",   tabName = "tab_slope",     icon = icon("gauge-high")),
+      menuItem("Trial anchors",       tabName = "tab_valid",     icon = icon("clipboard-check"))
     ),
     hr(),
-    h5("Simulation Settings", style="padding-left:15px;color:#aaa;"),
-    sliderInput("sim_years", "Horizon (years)", 1, 5, 3, step=0.5),
-    actionButton("run_btn", "Run Simulation", class="btn-primary btn-block",
-                 style="margin:10px 15px; width:230px;"),
-    hr(),
-    h5("Scenarios", style="padding-left:15px;color:#aaa;"),
-    checkboxInput("sc_S0", "S0: No Treatment",    value=TRUE),
-    checkboxInput("sc_S1", "S1: ACEi",            value=TRUE),
-    checkboxInput("sc_S2", "S2: ARB",             value=FALSE),
-    checkboxInput("sc_S3", "S3: SGLT2i",          value=TRUE),
-    checkboxInput("sc_S4", "S4: ACEi+SGLT2i",     value=TRUE),
-    checkboxInput("sc_S5", "S5: SGLT2i+Fine",     value=TRUE),
-    checkboxInput("sc_S6", "S6: ACEi+SGLT2i+Fine",value=TRUE)
+    div(style = "padding: 0 15px;",
+      h5("Simulation", style = "color:#b8c7ce;"),
+      sliderInput("sim_years", "Horizon (years)", 1, 10, 3, step = 0.5),
+      checkboxGroupInput("scens", "Scenarios",
+                         choices  = SCEN_CHOICES,
+                         selected = c("S0","S1","S3","S4","S5","S7")),
+      actionButton("run_btn", "Run simulation",
+                   class = "btn-primary btn-block", icon = icon("play"))
+    )
   ),
 
   dashboardBody(
     tags$head(tags$style(HTML("
-      .content-wrapper { background: #f4f6f9; }
-      .box { border-radius:8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-      .value-box { border-radius:8px; }
-      h3 { font-weight: 600; }
+      .content-wrapper { background:#f4f6f9; }
+      .box { border-radius:8px; box-shadow:0 1px 4px rgba(0,0,0,.12); }
+      .small-note { font-size:12px; color:#777; }
     "))),
 
     tabItems(
 
-      ## ================================================================
-      ## TAB 1: Patient Profile
-      ## ================================================================
+      ## -------------------------------------------------- 1. patient -------
       tabItem("tab_patient",
         fluidRow(
-          box(title="Patient Baseline Parameters", width=4, status="primary",
-            numericInput("pt_age",   "Age (years)",       value=60, min=30, max=80),
-            selectInput( "pt_sex",   "Sex",               choices=c("Male","Female")),
-            numericInput("pt_dm_dur","DM Duration (yrs)", value=12, min=1, max=40),
-            numericInput("pt_GFR",   "Baseline eGFR",     value=55, min=5, max=120),
-            numericInput("pt_UACR",  "Baseline UACR (mg/g)", value=300, min=3, max=3500),
-            numericInput("pt_BG",    "Fasting Glucose (mmol/L)", value=8.5, min=4, max=20),
-            numericInput("pt_SBP",   "Baseline SBP (mmHg)",     value=145, min=90, max=200),
-            numericInput("pt_HbA1c", "HbA1c (%)",              value=8.2, min=5, max=15)
+          box(title = "Baseline patient state", width = 4, status = "primary",
+              solidHeader = TRUE,
+              numericInput("pt_age",   "Age (years)", 60, 30, 85),
+              selectInput ("pt_sex",   "Sex", c("Male","Female")),
+              numericInput("pt_dmdur", "Diabetes duration (years)", 12, 1, 40),
+              numericInput("pt_GFR",   "Baseline eGFR (mL/min/1.73m2)", 55, 10, 120),
+              numericInput("pt_UACR",  "Baseline UACR (mg/g)", 300, 5, 5000),
+              numericInput("pt_BG",    "Fasting glucose (mmol/L)", 8.5, 4.5, 20, step = 0.1),
+              numericInput("pt_HbA1c", "HbA1c (%)", 8.2, 5, 14, step = 0.1),
+              numericInput("pt_SBP",   "Systolic BP (mmHg)", 145, 95, 200),
+              numericInput("pt_K",     "Serum potassium (mEq/L)", 4.4, 3.0, 5.5, step = 0.1),
+              p(class = "small-note",
+                "Every field here is passed to the model as a parameter. ",
+                "In the 2026-06 app the BP, HbA1c and potassium fields were inert.")
           ),
-          box(title="Drug Doses", width=4, status="warning",
-            h4("ACE Inhibitor (Enalapril)"),
-            numericInput("dose_acei",  "ACEi dose (mg BID)",   value=10, min=0, max=40),
-            h4("ARB (Losartan)"),
-            numericInput("dose_arb",   "ARB dose (mg QD)",     value=100, min=0, max=200),
-            h4("SGLT2i (Empagliflozin)"),
-            numericInput("dose_sglt2", "SGLT2i dose (mg QD)",  value=25, min=0, max=50),
-            h4("Finerenone"),
-            numericInput("dose_fine",  "Finerenone dose (mg QD)", value=20, min=0, max=40)
+          box(title = "Drug doses", width = 4, status = "warning", solidHeader = TRUE,
+              numericInput("dose_acei",  "ACEi — enalapril (mg BID)", 10, 0, 40),
+              numericInput("dose_arb",   "ARB — losartan (mg QD)", 100, 0, 200),
+              numericInput("dose_sglt2", "SGLT2i — empagliflozin (mg QD)", 25, 0, 50),
+              numericInput("dose_fine",  "Finerenone (mg QD)", 20, 0, 40),
+              hr(),
+              p(class = "small-note",
+                "Time unit is days; BID is ii = 0.5 and QD is ii = 1. ",
+                "The 2026-06 model integrated hour-scale PK on a day axis, so ",
+                "its 'BID' regimen dosed once every twelve days.")
           ),
-          box(title="CKD Staging (Baseline)", width=4, status="info",
-            valueBoxOutput("vb_gfr",  width=12),
-            valueBoxOutput("vb_uacr", width=12),
-            valueBoxOutput("vb_ckd",  width=12),
-            plotOutput("plot_staging", height="250px")
+          box(title = "KDIGO classification at baseline", width = 4, status = "info",
+              solidHeader = TRUE,
+              valueBoxOutput("vb_gfr",  width = 12),
+              valueBoxOutput("vb_uacr", width = 12),
+              valueBoxOutput("vb_risk", width = 12),
+              plotOutput("plot_profile", height = "230px")
           )
         ),
         fluidRow(
-          box(title="Pathophysiology Overview", width=12, status="success",
-            HTML("
-              <div style='padding:10px;'>
-                <h4>Diabetic Nephropathy — Key Mechanisms</h4>
-                <table class='table table-bordered table-sm' style='font-size:13px;'>
-                  <thead><tr><th>Pathway</th><th>Key Mediators</th><th>Clinical Impact</th></tr></thead>
-                  <tbody>
-                    <tr><td><b>Hemodynamic</b></td><td>AngII, PGLO↑, RAAS activation</td><td>Glomerular hypertension → GBM damage</td></tr>
-                    <tr><td><b>Metabolic</b></td><td>AGE, PKC, Hexosamine, Polyol</td><td>Oxidative stress, endothelial dysfunction</td></tr>
-                    <tr><td><b>TGF-β/Fibrosis</b></td><td>TGF-β1, Smad2/3, CTGF, ECM</td><td>Glomerulosclerosis, interstitial fibrosis</td></tr>
-                    <tr><td><b>Inflammation</b></td><td>NF-κB, TNF-α, IL-1β, MCP-1</td><td>Macrophage infiltration, cytokine storm</td></tr>
-                    <tr><td><b>Podocyte</b></td><td>Nephrin, Podocin, foot process</td><td>Slit diaphragm disruption → albuminuria</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            ")
-          )
+          box(title = "Model structure", width = 12, status = "success", solidHeader = TRUE,
+              HTML("
+<table class='table table-bordered table-sm' style='font-size:13px;'>
+<thead><tr><th>Block</th><th>States</th><th>What drives it</th></tr></thead>
+<tbody>
+<tr><td><b>PK</b></td><td>GI + central + effect site &times; 4 drugs (12)</td>
+    <td>first-order oral absorption, linear elimination, k<sub>eo</sub> effect site</td></tr>
+<tr><td><b>Metabolic</b></td><td>glucose, HbA1c, AGE (3)</td>
+    <td>SGLT2i lowers FPG; AGE accumulates over years and is the engine of progression</td></tr>
+<tr><td><b>RAAS / haemodynamic</b></td><td>AngII, P<sub>glo</sub> (algebraic) (1)</td>
+    <td>ACEi lowers AngII (ACE escape capped); ARB raises AngII but blocks AT1; SGLT2i restores tubuloglomerular feedback</td></tr>
+<tr><td><b>Injury</b></td><td>ROS, inflammation, TGF-&beta;, ECM, podocytes, tubules, fibrosis (7)</td>
+    <td>glycaemia, AGE, AT1 signal; finerenone suppresses inflammation and fibrosis</td></tr>
+<tr><td><b>Outcomes</b></td><td>UACR, structural GFR, haemodynamic GFR offset, SBP, K<sup>+</sup> (5)</td>
+    <td>eGFR = structural + haemodynamic, which is what produces the acute dip then the flatter chronic slope</td></tr>
+</tbody></table>"))
         )
       ),
 
-      ## ================================================================
-      ## TAB 2: Drug PK
-      ## ================================================================
+      ## -------------------------------------------------- 2. PK ------------
       tabItem("tab_pk",
         fluidRow(
-          box(title="PK Parameters", width=3, status="primary",
-            selectInput("pk_drug", "Select Drug",
-                        choices=c("ACEi (Enalapril)"="acei","ARB (Losartan)"="arb",
-                                  "SGLT2i (Empa)"="sglt2","Finerenone"="fine")),
-            numericInput("pk_dose", "Dose (mg)", value=25, min=1, max=200),
-            numericInput("pk_days", "Duration (days)", value=3, min=1, max=7),
-            numericInput("pk_freq", "Dosing interval (h)", value=24, min=8, max=48),
-            actionButton("run_pk", "Plot PK", class="btn-info btn-block")
+          box(title = "PK settings", width = 3, status = "primary", solidHeader = TRUE,
+              selectInput("pk_drug", "Drug",
+                          c("ACEi (enalaprilat)" = "acei",
+                            "ARB (EXP3174)"      = "arb",
+                            "SGLT2i (empagliflozin)" = "sglt2",
+                            "Finerenone"         = "fine")),
+              numericInput("pk_days", "Days to simulate", 5, 1, 14),
+              p(class = "small-note",
+                "Enalapril is given BID, the other three QD. Concentrations are ",
+                "of the species that carries the effect (enalaprilat, EXP3174).")
           ),
-          box(title="Plasma Concentration-Time Profile", width=9, status="info",
-            plotlyOutput("plot_pk_ct", height="380px")
-          )
+          box(title = "Plasma concentration-time", width = 9, status = "info",
+              solidHeader = TRUE, plotlyOutput("plot_pk_ct", height = "360px"))
         ),
         fluidRow(
-          box(title="PK Summary (Steady State ~Day 5)", width=6, status="success",
-            DTOutput("table_pk_ss")
-          ),
-          box(title="Drug Effect (% Inhibition)", width=6, status="warning",
-            plotlyOutput("plot_pk_effect", height="280px")
-          )
+          box(title = "Steady-state exposure (last dosing interval)", width = 5,
+              status = "success", solidHeader = TRUE, DTOutput("tbl_pk_ss")),
+          box(title = "Target engagement (%)", width = 7, status = "warning",
+              solidHeader = TRUE, plotlyOutput("plot_pk_eff", height = "300px"))
         )
       ),
 
-      ## ================================================================
-      ## TAB 3: PD / Biomarkers
-      ## ================================================================
+      ## -------------------------------------------------- 3. PD ------------
       tabItem("tab_pd",
         fluidRow(
-          valueBoxOutput("vb_tgf",  width=3),
-          valueBoxOutput("vb_ros",  width=3),
-          valueBoxOutput("vb_pod",  width=3),
-          valueBoxOutput("vb_fib",  width=3)
+          valueBoxOutput("vb_tgf", 3), valueBoxOutput("vb_inf", 3),
+          valueBoxOutput("vb_pod", 3), valueBoxOutput("vb_fib", 3)
         ),
         fluidRow(
-          box(title="TGF-β Trajectory", width=6, status="danger",
-            plotlyOutput("plot_tgf", height="280px")
-          ),
-          box(title="Oxidative Stress (ROS)", width=6, status="warning",
-            plotlyOutput("plot_ros", height="280px")
-          )
+          box(title = "AT1 receptor signal", width = 6, status = "danger",
+              solidHeader = TRUE, plotlyOutput("p_at1", height = "270px")),
+          box(title = "Intraglomerular pressure", width = 6, status = "danger",
+              solidHeader = TRUE, plotlyOutput("p_pglo", height = "270px"))
         ),
         fluidRow(
-          box(title="ECM / Glomerulosclerosis", width=6, status="primary",
-            plotlyOutput("plot_ecm", height="280px")
-          ),
-          box(title="Podocyte Integrity", width=6, status="success",
-            plotlyOutput("plot_pod", height="280px")
-          )
+          box(title = "Oxidative stress", width = 6, status = "warning",
+              solidHeader = TRUE, plotlyOutput("p_ros", height = "270px")),
+          box(title = "Renal inflammation", width = 6, status = "warning",
+              solidHeader = TRUE, plotlyOutput("p_inf", height = "270px"))
         ),
         fluidRow(
-          box(title="Interstitial Fibrosis", width=6, status="info",
-            plotlyOutput("plot_fib", height="280px")
-          ),
-          box(title="AngII / RAAS Activity", width=6, status="warning",
-            plotlyOutput("plot_ang2", height="280px")
-          )
+          box(title = "TGF-beta1", width = 6, status = "primary",
+              solidHeader = TRUE, plotlyOutput("p_tgf", height = "270px")),
+          box(title = "Mesangial ECM", width = 6, status = "primary",
+              solidHeader = TRUE, plotlyOutput("p_ecm", height = "270px"))
+        ),
+        fluidRow(
+          box(title = "Podocyte density", width = 6, status = "success",
+              solidHeader = TRUE, plotlyOutput("p_pod", height = "270px")),
+          box(title = "Interstitial fibrosis", width = 6, status = "info",
+              solidHeader = TRUE, plotlyOutput("p_fib", height = "270px"))
         )
       ),
 
-      ## ================================================================
-      ## TAB 4: Clinical Endpoints
-      ## ================================================================
+      ## -------------------------------------------------- 4. endpoints -----
       tabItem("tab_endpoints",
         fluidRow(
-          box(title="eGFR Trajectory", width=6, status="primary",
-            plotlyOutput("plot_efgr", height="350px")
-          ),
-          box(title="UACR (Proteinuria)", width=6, status="warning",
-            plotlyOutput("plot_uacr", height="350px")
-          )
+          box(title = "eGFR", width = 6, status = "primary", solidHeader = TRUE,
+              plotlyOutput("p_egfr", height = "340px")),
+          box(title = "UACR (log scale)", width = 6, status = "warning",
+              solidHeader = TRUE, plotlyOutput("p_uacr", height = "340px"))
         ),
         fluidRow(
-          box(title="Systolic Blood Pressure", width=6, status="danger",
-            plotlyOutput("plot_sbp", height="280px")
-          ),
-          box(title="HbA1c (Glycemic Control)", width=6, status="success",
-            plotlyOutput("plot_hba1c", height="280px")
-          )
+          box(title = "Systolic blood pressure", width = 4, status = "danger",
+              solidHeader = TRUE, plotlyOutput("p_sbp", height = "260px")),
+          box(title = "HbA1c", width = 4, status = "success", solidHeader = TRUE,
+              plotlyOutput("p_hba1c", height = "260px")),
+          box(title = "Serum potassium", width = 4, status = "info",
+              solidHeader = TRUE, plotlyOutput("p_k", height = "260px"))
         ),
         fluidRow(
-          box(title="CKD Stage Progression", width=12, status="info",
-            plotlyOutput("plot_ckd_stage", height="300px")
-          )
+          box(title = "KDIGO G stage over time", width = 12, status = "info",
+              solidHeader = TRUE, plotlyOutput("p_ckd", height = "280px"))
         )
       ),
 
-      ## ================================================================
-      ## TAB 5: Scenario Comparison
-      ## ================================================================
+      ## -------------------------------------------------- 5. compare -------
       tabItem("tab_compare",
         fluidRow(
-          box(title="Year-End Outcome Summary", width=12, status="primary",
-            DTOutput("table_compare"),
-            br(),
-            downloadButton("dl_compare", "Download CSV")
-          )
+          box(title = "Outcomes at the simulation horizon", width = 12,
+              status = "primary", solidHeader = TRUE,
+              DTOutput("tbl_compare"), br(),
+              downloadButton("dl_compare", "Download CSV"))
         ),
         fluidRow(
-          box(title="eGFR at Endpoint — Forest Plot", width=6, status="success",
-            plotlyOutput("plot_forest_gfr", height="350px")
-          ),
-          box(title="UACR % Change — Forest Plot", width=6, status="warning",
-            plotlyOutput("plot_forest_uacr", height="350px")
-          )
+          box(title = "eGFR change from baseline", width = 6, status = "success",
+              solidHeader = TRUE, plotlyOutput("p_forest_gfr", height = "330px")),
+          box(title = "UACR change from baseline (%)", width = 6, status = "warning",
+              solidHeader = TRUE, plotlyOutput("p_forest_uacr", height = "330px"))
         )
       ),
 
-      ## ================================================================
-      ## TAB 6: GFR Slope & ESKD
-      ## ================================================================
+      ## -------------------------------------------------- 6. slope ---------
       tabItem("tab_slope",
         fluidRow(
-          box(title="Annualized eGFR Slope (mL/min/yr)", width=6, status="primary",
-            plotlyOutput("plot_slope", height="350px")
-          ),
-          box(title="ESKD Risk Timeline", width=6, status="danger",
-            plotlyOutput("plot_eskd", height="350px")
-          )
+          box(title = "eGFR slope decomposition", width = 12, status = "primary",
+              solidHeader = TRUE,
+              p(class = "small-note",
+                "Total slope is fitted over the whole horizon; chronic slope ",
+                "from day 90, after the haemodynamic dip has settled. The gap ",
+                "between them is the acute dip, which is a real feature of ",
+                "RAASi and SGLT2i and not a loss of kidney tissue."),
+              DTOutput("tbl_slope"))
         ),
         fluidRow(
-          box(title="GFR Slope Details by Scenario", width=12, status="info",
-            DTOutput("table_slope")
-          )
+          box(title = "Total vs chronic slope", width = 6, status = "info",
+              solidHeader = TRUE, plotlyOutput("p_slope", height = "330px")),
+          box(title = "Trajectory toward the ESKD threshold", width = 6,
+              status = "danger", solidHeader = TRUE,
+              plotlyOutput("p_eskd", height = "330px"))
+        )
+      ),
+
+      ## -------------------------------------------------- 7. anchors -------
+      tabItem("tab_valid",
+        fluidRow(
+          box(title = "Calibration anchors — model vs published trials",
+              width = 12, status = "primary", solidHeader = TRUE,
+              p(class = "small-note",
+                "Runs dn_validation() at the model's default patient (eGFR 55, ",
+                "UACR 300 mg/g) and 3-year horizon, independently of the ",
+                "sidebar settings. Every row names the trial it comes from; ",
+                "PMIDs are in dn_references.md."),
+              actionButton("run_valid", "Run anchor check", class = "btn-primary",
+                           icon = icon("clipboard-check")),
+              br(), br(),
+              DTOutput("tbl_valid"))
         )
       )
     )
   )
 )
 
-## ---------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 ## SERVER
-## ---------------------------------------------------------------------------
+## -----------------------------------------------------------------------------
 server <- function(input, output, session) {
 
-  ## Reactive: simulation results
   sim_data <- eventReactive(input$run_btn, {
-    patient <- list(
-      GFR_0  = input$pt_GFR,
-      UACR_0 = input$pt_UACR,
-      BG_0   = input$pt_BG,
-      SBP_0  = input$pt_SBP
+    scens <- input$scens
+    if (is.null(scens) || !length(scens)) return(NULL)
+    end_days <- round(input$sim_years * 365)
+
+    pov <- list(
+      GFR_0      = input$pt_GFR,
+      UACR_base  = input$pt_UACR,
+      BG_base    = input$pt_BG,
+      HbA1c_base = input$pt_HbA1c,
+      SBP_base   = input$pt_SBP,
+      K_base     = input$pt_K,
+      GFR0_ref   = input$pt_GFR    # hyperfiltration reference = this patient
     )
-    scenario_list <- list()
-    if (input$sc_S0) scenario_list[["S0: No Treatment"]]   <- list(use_acei=F,use_arb=F,use_sglt2=F,use_fine=F,dose_acei=0,dose_arb=0,dose_sglt2=0,dose_fine=0)
-    if (input$sc_S1) scenario_list[["S1: ACEi"]]           <- list(use_acei=T,use_arb=F,use_sglt2=F,use_fine=F,dose_acei=input$dose_acei,dose_arb=0,dose_sglt2=0,dose_fine=0)
-    if (input$sc_S2) scenario_list[["S2: ARB"]]            <- list(use_acei=F,use_arb=T,use_sglt2=F,use_fine=F,dose_acei=0,dose_arb=input$dose_arb,dose_sglt2=0,dose_fine=0)
-    if (input$sc_S3) scenario_list[["S3: SGLT2i"]]         <- list(use_acei=F,use_arb=F,use_sglt2=T,use_fine=F,dose_acei=0,dose_arb=0,dose_sglt2=input$dose_sglt2,dose_fine=0)
-    if (input$sc_S4) scenario_list[["S4: ACEi+SGLT2i"]]   <- list(use_acei=T,use_arb=F,use_sglt2=T,use_fine=F,dose_acei=input$dose_acei,dose_arb=0,dose_sglt2=input$dose_sglt2,dose_fine=0)
-    if (input$sc_S5) scenario_list[["S5: SGLT2i+Fine"]]   <- list(use_acei=F,use_arb=F,use_sglt2=T,use_fine=T,dose_acei=0,dose_arb=0,dose_sglt2=input$dose_sglt2,dose_fine=input$dose_fine)
-    if (input$sc_S6) scenario_list[["S6: ACEi+SGLT2i+Fine"]] <- list(use_acei=T,use_arb=F,use_sglt2=T,use_fine=T,dose_acei=input$dose_acei,dose_arb=0,dose_sglt2=input$dose_sglt2,dose_fine=input$dose_fine)
-    if (length(scenario_list) == 0) return(NULL)
-    run_sim(scenario_list, patient, end_days = round(input$sim_years * 365))
-  }, ignoreNULL=FALSE)
 
-  ## Initialize with default run
-  observe({ if (is.null(sim_data())) shinyjs::click("run_btn") })
+    withProgress(message = "Simulating", value = 0, {
+      out <- lapply(seq_along(scens), function(i) {
+        incProgress(1 / length(scens), detail = scens[i])
+        dn_simulate(scens[i], end_days = end_days, delta = max(1, end_days / 400),
+                    param_override = pov,
+                    acei_dose = input$dose_acei, arb_dose = input$dose_arb,
+                    sglt2_dose = input$dose_sglt2, fine_dose = input$dose_fine)
+      })
+      bind_rows(out)
+    })
+  }, ignoreNULL = FALSE)
 
-  ## Tab 1 ValueBoxes
+  ## ---------------------------------------------------- tab 1 -------------
   output$vb_gfr <- renderValueBox({
     g <- input$pt_GFR
-    stage <- if(g>=90)"G1" else if(g>=60)"G2" else if(g>=45)"G3a" else if(g>=30)"G3b" else if(g>=15)"G4" else "G5"
-    col   <- if(g>=60)"green" else if(g>=30)"yellow" else "red"
-    valueBox(paste0(g," mL/min"), paste("eGFR — CKD",stage), icon=icon("kidney"), color=col)
+    valueBox(paste0(g, " mL/min"), paste("eGFR —", ckd_stage_label(g)),
+             icon = icon("droplet"),
+             color = if (g >= 60) "green" else if (g >= 30) "yellow" else "red")
   })
   output$vb_uacr <- renderValueBox({
     u <- input$pt_UACR
-    cat2 <- if(u<30)"A1 (normal)" else if(u<300)"A2 (micro)" else "A3 (macro)"
-    col  <- if(u<30)"green" else if(u<300)"yellow" else "red"
-    valueBox(paste0(u," mg/g"), paste("UACR —",cat2), icon=icon("tint"), color=col)
+    valueBox(paste0(u, " mg/g"), paste("UACR —", acr_label(u)),
+             icon = icon("flask"),
+             color = if (u < 30) "green" else if (u < 300) "yellow" else "red")
   })
-  output$vb_ckd <- renderValueBox({
-    g <- input$pt_GFR; u <- input$pt_UACR
-    risk <- if(g>=60&&u<30)"Low" else if(g>=45||u<300)"Moderate" else if(g>=30||u<3500)"High" else "Very High"
-    col  <- if(risk=="Low")"green" else if(risk=="Moderate")"yellow" else "red"
-    valueBox(risk, "KDIGO Cardiovascular Risk", icon=icon("heartbeat"), color=col)
+  output$vb_risk <- renderValueBox({
+    r <- kdigo_risk(input$pt_GFR, input$pt_UACR)
+    valueBox(r, "KDIGO risk category", icon = icon("heart-pulse"),
+             color = switch(r, "Low" = "green", "Moderate" = "yellow",
+                            "High" = "orange", "red"))
   })
-  output$plot_staging <- renderPlot({
+  output$plot_profile <- renderPlot({
     df <- data.frame(
-      Category = c("eGFR","UACR","HbA1c","SBP"),
-      Value    = c(input$pt_GFR/120, input$pt_UACR/3500, input$pt_HbA1c/15, input$pt_SBP/200),
-      Label    = c(paste0(input$pt_GFR," mL/min"),
-                   paste0(input$pt_UACR," mg/g"),
-                   paste0(input$pt_HbA1c,"%"),
-                   paste0(input$pt_SBP," mmHg"))
-    )
-    ggplot(df, aes(Category, Value, fill=Category)) +
-      geom_col() +
-      geom_text(aes(label=Label), vjust=-0.3, size=3.5) +
-      scale_y_continuous(limits=c(0,1.1)) +
-      scale_fill_manual(values=c("eGFR"="#1E88E5","UACR"="#E53935","HbA1c"="#FB8C00","SBP"="#8E24AA")) +
-      labs(y="Normalized value (0-1)", title="Patient Risk Profile") +
-      theme_minimal(base_size=11) + theme(legend.position="none")
+      Metric = factor(c("eGFR","UACR","HbA1c","SBP","K+"),
+                      levels = c("eGFR","UACR","HbA1c","SBP","K+")),
+      Frac = c(input$pt_GFR / 120, min(input$pt_UACR / 3000, 1),
+               input$pt_HbA1c / 14, input$pt_SBP / 200, input$pt_K / 6),
+      Lab = c(paste0(input$pt_GFR), paste0(input$pt_UACR),
+              paste0(input$pt_HbA1c, "%"), paste0(input$pt_SBP),
+              paste0(input$pt_K)))
+    ggplot(df, aes(Metric, Frac, fill = Metric)) +
+      geom_col(width = .65) +
+      geom_text(aes(label = Lab), vjust = -0.4, size = 3.6) +
+      scale_y_continuous(limits = c(0, 1.15), expand = c(0, 0)) +
+      scale_fill_manual(values = c("#1E88E5","#E53935","#FB8C00","#8E24AA","#00897B")) +
+      labs(y = "fraction of scale max", x = NULL) +
+      theme_minimal(base_size = 11) + theme(legend.position = "none")
   })
 
-  ## Helper: color palette
-  get_colors <- function(scs) {
-    pal <- c("S0: No Treatment"="#E53935","S1: ACEi"="#1E88E5","S2: ARB"="#43A047",
-             "S3: SGLT2i"="#FB8C00","S4: ACEi+SGLT2i"="#8E24AA",
-             "S5: SGLT2i+Fine"="#00897B","S6: ACEi+SGLT2i+Fine"="#F4511E")
-    pal[scs]
-  }
-
-  ## Helper: generic plotly line
-  make_plotly <- function(df, yvar, ytitle, title, log_y=FALSE) {
-    if (is.null(df)) return(plotly_empty())
-    df2 <- df %>% select(time_yr, Scenario, val=all_of(yvar))
-    cols <- get_colors(unique(df2$Scenario))
-    p <- plot_ly(df2, x=~time_yr, y=~val, color=~Scenario, colors=cols, type="scatter", mode="lines")
-    p <- p %>% layout(title=title, xaxis=list(title="Time (years)"), yaxis=list(title=ytitle, type=if(log_y)"log" else "linear"))
-    p
-  }
-
-  output$plot_efgr  <- renderPlotly({ make_plotly(sim_data(),"GFR_cmpt","eGFR (mL/min/1.73m²)","eGFR Trajectory") })
-  output$plot_uacr  <- renderPlotly({ make_plotly(sim_data(),"UACR_cmpt","UACR (mg/g)","UACR (log scale)", log_y=TRUE) })
-  output$plot_tgf   <- renderPlotly({ make_plotly(sim_data(),"TGF_cmpt","TGF-β (AU)","TGF-β") })
-  output$plot_ros   <- renderPlotly({ make_plotly(sim_data(),"ROS_cmpt","ROS (AU)","Oxidative Stress") })
-  output$plot_ecm   <- renderPlotly({ make_plotly(sim_data(),"ECM_cmpt","ECM (AU)","ECM Accumulation") })
-  output$plot_pod   <- renderPlotly({ make_plotly(sim_data(),"Pod_cmpt","Podocyte (AU)","Podocyte Integrity") })
-  output$plot_fib   <- renderPlotly({ make_plotly(sim_data(),"Fib_cmpt","Fibrosis (AU)","Interstitial Fibrosis") })
-  output$plot_ang2  <- renderPlotly({ make_plotly(sim_data(),"AngII_cmpt","AngII (AU)","AngII / RAAS Activity") })
-  output$plot_sbp   <- renderPlotly({ make_plotly(sim_data(),"SBP","SBP (mmHg)","Systolic BP") })
-  output$plot_hba1c <- renderPlotly({ make_plotly(sim_data(),"HbA1c","HbA1c (%)","HbA1c") })
-
-  output$plot_ckd_stage <- renderPlotly({
-    df <- sim_data(); if (is.null(df)) return(plotly_empty())
-    cols <- get_colors(unique(df$Scenario))
-    plot_ly(df, x=~time_yr, y=~CKD_Stage, color=~Scenario, colors=cols, type="scatter", mode="lines") %>%
-      layout(title="CKD Stage Over Time", xaxis=list(title="Time (years)"),
-             yaxis=list(title="CKD Stage", tickvals=c(1,2,3.1,3.2,4,5),
-                        ticktext=c("G1","G2","G3a","G3b","G4","G5")))
-  })
-
-  ## PD value boxes (at last time point, first scenario)
-  get_last <- function(var) {
-    df <- sim_data()
-    if (is.null(df)) return(NA)
-    df %>% filter(Scenario == df$Scenario[1]) %>%
-      slice_max(time_yr, n=1) %>% pull({{var}})
-  }
-  output$vb_tgf <- renderValueBox({
-    v <- get_last("TGF_cmpt")
-    valueBox(round(v,2),"TGF-β (AU)",icon=icon("arrow-trend-up"), color=if(!is.na(v)&&v>1.5)"red" else "yellow")
-  })
-  output$vb_ros <- renderValueBox({
-    v <- get_last("ROS_cmpt")
-    valueBox(round(v,2),"Oxidative Stress",icon=icon("bolt"), color=if(!is.na(v)&&v>1.3)"orange" else "green")
-  })
-  output$vb_pod <- renderValueBox({
-    v <- get_last("Pod_cmpt")
-    valueBox(round(v,3),"Podocyte Integrity",icon=icon("shield-halved"),color=if(!is.na(v)&&v<0.7)"red" else "green")
-  })
-  output$vb_fib <- renderValueBox({
-    v <- get_last("Fib_cmpt")
-    valueBox(round(v,3),"Interstitial Fibrosis",icon=icon("layers"),color=if(!is.na(v)&&v>0.4)"red" else "yellow")
-  })
-
-  ## PK Tab
-  pk_data <- eventReactive(input$run_pk, {
-    drug_map <- list(
-      acei  = list(cmt=1, ka=1.2, vd=25, cl=5.5, col="Cp_acei_ng"),
-      arb   = list(cmt=3, ka=0.9, vd=32, cl=7.8, col="Cp_arb_ng"),
-      sglt2 = list(cmt=5, ka=1.5, vd=74, cl=9.2, col="Cp_sglt2_ng"),
-      fine  = list(cmt=7, ka=1.1, vd=52, cl=6.3, col="Cp_fine_ng")
-    )
-    dm <- drug_map[[input$pk_drug]]
-    evts <- ev(amt=input$pk_dose, cmt=dm$cmt, ii=input$pk_freq, addl=input$pk_days*(24/input$pk_freq)-1, time=0)
-    out  <- mrgsim(mod, ev=evts, end=input$pk_days*24, delta=0.5, obsonly=TRUE)
-    df   <- as.data.frame(out)
-    df$Cp <- df[[dm$col]]
-    df$time_h <- df$time
+  ## ---------------------------------------------------- tab 2 -------------
+  pk_data <- reactive({
+    d <- input$pk_drug
+    dose <- switch(d, acei = input$dose_acei, arb = input$dose_arb,
+                   sglt2 = input$dose_sglt2, fine = input$dose_fine)
+    if (is.null(dose) || dose <= 0) return(NULL)
+    sc <- switch(d, acei = "S1", arb = "S2", sglt2 = "S3", fine = "S5")
+    nd <- input$pk_days
+    df <- dn_simulate(sc, end_days = nd, delta = 1 / 96,
+                      acei_dose = input$dose_acei, arb_dose = input$dose_arb,
+                      sglt2_dose = input$dose_sglt2, fine_dose = input$dose_fine)
+    df$Cp  <- df[[switch(d, acei = "Cp_acei_ng", arb = "Cp_arb_ng",
+                         sglt2 = "Cp_sglt2_ng", fine = "Cp_fine_ng")]]
+    df$Eff <- df[[switch(d, acei = "Inh_ACE", arb = "Inh_AT1R",
+                         sglt2 = "Inh_SGLT2", fine = "Inh_MR")]]
+    df$hours <- df$time * 24
     df
   })
 
   output$plot_pk_ct <- renderPlotly({
-    df <- pk_data(); if (is.null(df)) return(plotly_empty())
-    plot_ly(df, x=~time_h, y=~Cp, type="scatter", mode="lines",
-            line=list(color="#1E88E5", width=2.5)) %>%
-      layout(title=paste("PK Profile —", input$pk_drug, input$pk_dose,"mg"),
-             xaxis=list(title="Time (h)"), yaxis=list(title="Plasma Conc (ng/mL)"))
+    df <- pk_data()
+    if (is.null(df)) return(plotly_empty(type = "scatter", mode = "lines"))
+    plot_ly(df, x = ~hours, y = ~Cp, type = "scatter", mode = "lines",
+            line = list(color = "#1E88E5", width = 2)) %>%
+      layout(xaxis = list(title = "Time (hours)"),
+             yaxis = list(title = "Plasma concentration (ng/mL)"))
   })
 
-  output$table_pk_ss <- renderDT({
-    df <- pk_data(); if (is.null(df)) return(datatable(data.frame()))
-    ss <- df %>% filter(time_h >= max(time_h)-input$pk_freq) %>%
-      summarise(Cmax=round(max(Cp),2), Cmin=round(min(Cp),2),
-                Cavg=round(mean(Cp),2), AUC=round(sum(Cp)*0.5,1))
-    datatable(ss, options=list(dom="t"))
+  output$tbl_pk_ss <- renderDT({
+    df <- pk_data()
+    if (is.null(df)) return(datatable(data.frame(note = "dose is zero")))
+    tau <- if (input$pk_drug == "acei") 0.5 else 1
+    last <- df[df$time >= max(df$time) - tau, ]
+    ss <- data.frame(
+      Metric = c("Cmax (ng/mL)","Cmin (ng/mL)","Cavg (ng/mL)",
+                 "AUCtau (ng*h/mL)","mean target engagement (%)"),
+      Value = round(c(max(last$Cp), min(last$Cp), mean(last$Cp),
+                      mean(last$Cp) * tau * 24, mean(last$Eff)), 2))
+    datatable(ss, rownames = FALSE, options = list(dom = "t"))
   })
 
-  output$plot_pk_effect <- renderPlotly({
-    df <- pk_data(); if(is.null(df)) return(plotly_empty())
-    eff_col <- switch(input$pk_drug, acei="E_acei_t", arb="E_arb_t", sglt2="E_sglt2_t", fine="E_fine_t")
-    df$Effect_pct <- df[[eff_col]] * 100
-    plot_ly(df, x=~time_h, y=~Effect_pct, type="scatter", mode="lines",
-            line=list(color="#FB8C00", width=2)) %>%
-      layout(title="Drug Effect (%)", xaxis=list(title="Time (h)"),
-             yaxis=list(title="% Inhibition", range=c(0,100)))
+  output$plot_pk_eff <- renderPlotly({
+    df <- pk_data()
+    if (is.null(df)) return(plotly_empty(type = "scatter", mode = "lines"))
+    plot_ly(df, x = ~hours, y = ~Eff, type = "scatter", mode = "lines",
+            line = list(color = "#FB8C00", width = 2)) %>%
+      layout(xaxis = list(title = "Time (hours)"),
+             yaxis = list(title = "% target engagement", range = c(0, 100)))
   })
 
-  ## Scenario Comparison Table
+  ## ------------------------------------------------ generic line plot -----
+  lineplot <- function(col, ytitle, logy = FALSE, hline = NULL) {
+    df <- sim_data()
+    if (is.null(df)) return(plotly_empty(type = "scatter", mode = "lines"))
+    df$val <- df[[col]]
+    p <- plot_ly(df, x = ~time_yr, y = ~val, color = ~Scenario,
+                 colors = PAL[sort(unique(df$Scenario))],
+                 type = "scatter", mode = "lines") %>%
+      layout(xaxis = list(title = "Years"),
+             yaxis = list(title = ytitle, type = if (logy) "log" else "linear"),
+             legend = list(orientation = "h", y = -0.2))
+    if (!is.null(hline))
+      p <- p %>% add_segments(x = 0, xend = max(df$time_yr),
+                              y = hline, yend = hline, inherit = FALSE,
+                              line = list(dash = "dash", color = "grey"),
+                              showlegend = FALSE)
+    p
+  }
+
+  output$p_at1   <- renderPlotly(lineplot("AT1_sig", "AT1 signal (AU)"))
+  output$p_pglo  <- renderPlotly(lineplot("Pglo_o",  "P_glo (mmHg)"))
+  output$p_ros   <- renderPlotly(lineplot("ROS_c",   "ROS (AU)"))
+  output$p_inf   <- renderPlotly(lineplot("INF_c",   "inflammation (AU)"))
+  output$p_tgf   <- renderPlotly(lineplot("TGF_c",   "TGF-beta (AU)"))
+  output$p_ecm   <- renderPlotly(lineplot("ECM_c",   "ECM (AU)"))
+  output$p_pod   <- renderPlotly(lineplot("Pod_c",   "podocyte density (AU)"))
+  output$p_fib   <- renderPlotly(lineplot("Fib_c",   "cortical fraction"))
+  output$p_egfr  <- renderPlotly(lineplot("eGFR",    "eGFR (mL/min/1.73m2)", hline = 15))
+  output$p_uacr  <- renderPlotly(lineplot("UACR_o",  "UACR (mg/g)", logy = TRUE, hline = 300))
+  output$p_sbp   <- renderPlotly(lineplot("SBP_c",   "SBP (mmHg)", hline = 130))
+  output$p_hba1c <- renderPlotly(lineplot("HbA1c",   "HbA1c (%)"))
+  output$p_k     <- renderPlotly(lineplot("K_c",     "K+ (mEq/L)", hline = 5.5))
+  output$p_ckd   <- renderPlotly(lineplot("CKD_Stage_num", "KDIGO G stage"))
+
+  ## ---------------------------------------------------- PD value boxes ----
+  last_of <- function(col) {
+    df <- sim_data()
+    if (is.null(df)) return(NA_real_)
+    sc <- sort(unique(df$Scenario))[1]
+    d <- df[df$Scenario == sc, ]
+    d[[col]][which.max(d$time)]
+  }
+  vb <- function(col, label, digits, bad, icon_name, worse_is_high = TRUE) {
+    renderValueBox({
+      v <- last_of(col)
+      col_ok <- if (is.na(v)) "black" else
+        if (worse_is_high) { if (v > bad) "red" else "green" } else
+                           { if (v < bad) "red" else "green" }
+      valueBox(ifelse(is.na(v), "-", round(v, digits)),
+               paste0(label, " (first selected scenario, end of horizon)"),
+               icon = icon(icon_name), color = col_ok)
+    })
+  }
+  output$vb_tgf <- vb("TGF_c", "TGF-beta",   2, 1.3, "arrow-trend-up")
+  output$vb_inf <- vb("INF_c", "Inflammation",2, 1.3, "fire")
+  output$vb_pod <- vb("Pod_c", "Podocytes",  3, 0.80, "shield-halved", worse_is_high = FALSE)
+  output$vb_fib <- vb("Fib_c", "Fibrosis",   3, 0.25, "layer-group")
+
+  ## ---------------------------------------------------- tab 5 -------------
   compare_tab <- reactive({
-    df <- sim_data(); if(is.null(df)) return(NULL)
-    end_t <- max(df$time_yr, na.rm=TRUE)
-    df %>%
-      filter(abs(time_yr - end_t) < 0.1) %>%
-      group_by(Scenario) %>%
-      summarise(
-        `eGFR (mL/min)` = round(mean(GFR_cmpt),1),
-        `ΔGFR`          = round(mean(GFR_cmpt)-input$pt_GFR,1),
-        `UACR (mg/g)`   = round(mean(UACR_cmpt),0),
-        `ΔUACR%`        = round((mean(UACR_cmpt)-input$pt_UACR)/input$pt_UACR*100,1),
-        `SBP (mmHg)`    = round(mean(SBP),1),
-        `TGF-β`         = round(mean(TGF_cmpt),2),
-        `Fibrosis`      = round(mean(Fib_cmpt),3),
-        `Podocyte`      = round(mean(Pod_cmpt),3),
-        `CKD Stage`     = round(mean(CKD_Stage),1),
-        .groups="drop"
-      ) %>% arrange(desc(`eGFR (mL/min)`))
+    df <- sim_data(); if (is.null(df)) return(NULL)
+    df %>% group_by(Scenario, ScenLabel) %>%
+      filter(time == max(time)) %>% ungroup() %>%
+      transmute(
+        Scenario, Regimen = ScenLabel,
+        eGFR          = round(eGFR, 1),
+        `dGFR`        = round(eGFR - input$pt_GFR, 1),
+        UACR          = round(UACR_o, 0),
+        `dUACR_pct`   = round((UACR_o - input$pt_UACR) / input$pt_UACR * 100, 1),
+        SBP           = round(SBP_c, 1),
+        `K`           = round(K_c, 2),
+        HbA1c         = round(HbA1c, 2),
+        `TGF_beta`    = round(TGF_c, 2),
+        Fibrosis      = round(Fib_c, 3),
+        Podocytes     = round(Pod_c, 3),
+        `CKD_stage`   = CKD_Stage_num
+      ) %>% arrange(desc(eGFR))
   })
 
-  output$table_compare <- renderDT({
-    ct <- compare_tab(); if(is.null(ct)) return(datatable(data.frame()))
-    datatable(ct, rownames=FALSE, options=list(scrollX=TRUE, pageLength=10)) %>%
-      formatStyle("ΔGFR", color=styleInterval(c(-5,0), c("red","orange","green"))) %>%
-      formatStyle("ΔUACR%", color=styleInterval(c(-20,0), c("green","orange","red")))
+  output$tbl_compare <- renderDT({
+    ct <- compare_tab(); if (is.null(ct)) return(datatable(data.frame()))
+    datatable(ct, rownames = FALSE, options = list(scrollX = TRUE, dom = "t",
+                                                   pageLength = 10)) %>%
+      formatStyle("dGFR", color = styleInterval(c(-5, -0.001),
+                                                c("red","orange","green"))) %>%
+      formatStyle("dUACR_pct", color = styleInterval(c(-20, 0),
+                                                     c("green","orange","red")))
   })
 
   output$dl_compare <- downloadHandler(
-    filename = function() paste0("DN_QSP_comparison_", Sys.Date(), ".csv"),
-    content  = function(f) write.csv(compare_tab(), f, row.names=FALSE)
-  )
+    filename = function() paste0("DN_QSP_v11_comparison_", Sys.Date(), ".csv"),
+    content  = function(f) write.csv(compare_tab(), f, row.names = FALSE))
 
-  ## Forest plots
-  output$plot_forest_gfr <- renderPlotly({
-    ct <- compare_tab(); if(is.null(ct)) return(plotly_empty())
-    ct <- ct %>% mutate(Scenario=factor(Scenario, levels=rev(Scenario)))
-    cols <- get_colors(as.character(ct$Scenario))
-    plot_ly(ct, x=~`eGFR (mL/min)`, y=~Scenario, type="bar", orientation="h",
-            marker=list(color=unname(cols[as.character(ct$Scenario)]))) %>%
-      add_segments(x=input$pt_GFR, xend=input$pt_GFR, y=0.5, yend=nrow(ct)+0.5,
-                   line=list(dash="dash",color="red"), showlegend=FALSE) %>%
-      layout(title="eGFR at Endpoint", xaxis=list(title="eGFR (mL/min/1.73m²)"))
+  output$p_forest_gfr <- renderPlotly({
+    ct <- compare_tab(); if (is.null(ct)) return(plotly_empty(type = "bar"))
+    ct$Regimen <- factor(ct$Regimen, levels = rev(ct$Regimen))
+    plot_ly(ct, x = ~dGFR, y = ~Regimen, type = "bar", orientation = "h",
+            marker = list(color = unname(PAL[ct$Scenario]))) %>%
+      layout(xaxis = list(title = "change in eGFR from baseline (mL/min)"),
+             yaxis = list(title = ""), margin = list(l = 230))
+  })
+  output$p_forest_uacr <- renderPlotly({
+    ct <- compare_tab(); if (is.null(ct)) return(plotly_empty(type = "bar"))
+    ct$Regimen <- factor(ct$Regimen, levels = rev(ct$Regimen))
+    plot_ly(ct, x = ~dUACR_pct, y = ~Regimen, type = "bar", orientation = "h",
+            marker = list(color = unname(PAL[ct$Scenario]))) %>%
+      layout(xaxis = list(title = "change in UACR from baseline (%)"),
+             yaxis = list(title = ""), margin = list(l = 230))
   })
 
-  output$plot_forest_uacr <- renderPlotly({
-    ct <- compare_tab(); if(is.null(ct)) return(plotly_empty())
-    ct <- ct %>% mutate(Scenario=factor(Scenario, levels=rev(Scenario)))
-    cols <- get_colors(as.character(ct$Scenario))
-    plot_ly(ct, x=~`ΔUACR%`, y=~Scenario, type="bar", orientation="h",
-            marker=list(color=unname(cols[as.character(ct$Scenario)]))) %>%
-      layout(title="UACR % Change from Baseline", xaxis=list(title="ΔUACR (%)"))
-  })
-
-  ## GFR Slope Tab
+  ## ---------------------------------------------------- tab 6 -------------
   slope_tab <- reactive({
-    df <- sim_data(); if(is.null(df)) return(NULL)
-    df %>% group_by(Scenario) %>%
+    df <- sim_data(); if (is.null(df)) return(NULL)
+    df %>% group_by(Scenario, ScenLabel) %>%
       summarise(
-        `GFR Slope (mL/yr)` = round(coef(lm(GFR_cmpt ~ time_yr))[2], 2),
-        `Final eGFR`        = round(last(GFR_cmpt), 1),
-        `ESKD (GFR<15)%`   = round(mean(GFR_cmpt < 15)*100, 1),
-        .groups="drop"
-      )
+        total_slope   = round(unname(coef(lm(eGFR ~ time_yr))[2]), 2),
+        chronic_slope = {
+          d <- pick(everything())
+          d <- d[d$time >= 90, ]
+          if (nrow(d) > 2) round(unname(coef(lm(eGFR ~ time_yr, data = d))[2]), 2)
+          else NA_real_
+        },
+        ## change from baseline at day 90: for a treated arm this is the
+        ## haemodynamic dip PLUS 90 days of progression, not the dip alone
+        dGFR_d90      = round(eGFR[which.min(abs(time - 90))] - eGFR[which.min(time)], 2),
+        final_eGFR    = round(eGFR[which.max(time)], 1),
+        yrs_to_ESKD   = {
+          d <- pick(everything())
+          s <- unname(coef(lm(eGFR ~ time_yr, data = d[d$time >= 90, ]))[2])
+          f <- d$eGFR[which.max(d$time)]
+          if (is.na(s) || s >= -0.01) Inf else
+            round(max(d$time_yr) + (f - 15) / (-s), 1)
+        },
+        .groups = "drop") %>%
+      rename(Regimen = ScenLabel)
   })
 
-  output$plot_slope <- renderPlotly({
-    st <- slope_tab(); if(is.null(st)) return(plotly_empty())
-    cols <- get_colors(st$Scenario)
-    plot_ly(st, x=~Scenario, y=~`GFR Slope (mL/yr)`, type="bar",
-            marker=list(color=unname(cols))) %>%
-      layout(title="Annualized eGFR Slope",
-             yaxis=list(title="mL/min/year"), xaxis=list(title=""))
+  output$tbl_slope <- renderDT({
+    st <- slope_tab(); if (is.null(st)) return(datatable(data.frame()))
+    datatable(st, rownames = FALSE, options = list(dom = "t", scrollX = TRUE))
   })
 
-  output$plot_eskd <- renderPlotly({
-    df <- sim_data(); if(is.null(df)) return(plotly_empty())
-    cols <- get_colors(unique(df$Scenario))
-    df2 <- df %>% mutate(below15 = GFR_cmpt < 15)
-    plot_ly(df2, x=~time_yr, y=~GFR_cmpt, color=~Scenario, colors=cols,
-            type="scatter", mode="lines") %>%
-      add_segments(x=0, xend=max(df$time_yr), y=15, yend=15,
-                   line=list(dash="dash",color="red",width=1.5),
-                   showlegend=FALSE) %>%
-      layout(title="ESKD Threshold (eGFR < 15)",
-             xaxis=list(title="Time (years)"), yaxis=list(title="eGFR"))
+  output$p_slope <- renderPlotly({
+    st <- slope_tab(); if (is.null(st)) return(plotly_empty(type = "bar"))
+    plot_ly(st, x = ~Regimen, y = ~total_slope, type = "bar",
+            name = "total", marker = list(color = "#1E88E5")) %>%
+      add_trace(y = ~chronic_slope, name = "chronic (from d90)",
+                marker = list(color = "#43A047")) %>%
+      layout(barmode = "group", xaxis = list(title = "", tickangle = -25),
+             yaxis = list(title = "eGFR slope (mL/min/1.73m2 per year)"),
+             margin = list(b = 150))
   })
 
-  output$table_slope <- renderDT({
-    st <- slope_tab(); if(is.null(st)) return(datatable(data.frame()))
-    datatable(st, rownames=FALSE, options=list(dom="t"))
+  output$p_eskd <- renderPlotly({
+    df <- sim_data(); if (is.null(df)) return(plotly_empty(type = "scatter"))
+    plot_ly(df, x = ~time_yr, y = ~eGFR, color = ~Scenario,
+            colors = PAL[sort(unique(df$Scenario))],
+            type = "scatter", mode = "lines") %>%
+      add_segments(x = 0, xend = max(df$time_yr), y = 15, yend = 15,
+                   inherit = FALSE, line = list(dash = "dash", color = "red"),
+                   showlegend = FALSE) %>%
+      layout(xaxis = list(title = "Years"),
+             yaxis = list(title = "eGFR (mL/min/1.73m2)"),
+             legend = list(orientation = "h", y = -0.2))
+  })
+
+  ## ---------------------------------------------------- tab 7 -------------
+  valid_res <- eventReactive(input$run_valid, {
+    withProgress(message = "Running trial anchors", value = 0.5,
+                 dn_validation(verbose = FALSE))
+  })
+
+  output$tbl_valid <- renderDT({
+    v <- valid_res()
+    if (is.null(v)) return(datatable(data.frame()))
+    datatable(v, rownames = FALSE, options = list(dom = "t", pageLength = 20,
+                                                  scrollX = TRUE)) %>%
+      formatStyle("pass", backgroundColor = styleEqual(c(TRUE, FALSE),
+                                                       c("#C8E6C9", "#FFCDD2")))
   })
 }
 
-## ---------------------------------------------------------------------------
 shinyApp(ui, server)
