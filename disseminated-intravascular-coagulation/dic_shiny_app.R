@@ -107,7 +107,7 @@ ui <- navbarPage(
         div(class = "noteblock",
             strong("Read this tab as the model's central claim."),
             " Thrombotic and haemorrhagic DIC are not two diseases with two",
-            " models. They are the same 49 equations at two settings of",
+            " models. They are the same 50 equations at two settings of",
             " SIL6/APOSF (clock 1) and SPAI/KANX (clock 2). Everything on the",
             " other nine tabs follows arithmetically from what you set here."),
         plotOutput("p_trigger", height = "320px"),
@@ -581,14 +581,14 @@ server <- function(input, output, session) {
     })
   })
   output$p_compare <- renderPlot({
-    d <- allarms(); req(d)
+    d <- allarms(); shiny::req(d)   # NB: mrgsolve masks shiny::req()
     ggplot(d, aes(time / 24, .data[[input$cmpvar]], colour = scenario)) +
       geom_line(linewidth = 0.9) +
       labs(x = "Days", y = input$cmpvar, colour = NULL,
            title = "Therapeutic scenario comparison") + theme_dic()
   })
   output$t_compare <- renderDT({
-    d <- allarms(); req(d)
+    d <- allarms(); shiny::req(d)   # NB: mrgsolve masks shiny::req()
     datatable(summarise_dic(d, hours = c(48, 672)),
               options = list(pageLength = 20, scrollX = TRUE), rownames = FALSE)
   })
@@ -612,7 +612,7 @@ server <- function(input, output, session) {
       `Model result` = c("-5.9 pts", "-7.3 pts",
                          "-5.3 pts increment, higher bleeding burden",
                          "+0.5 pts (essentially neutral)",
-                         "32.8% -> 7.5%", "7.5% -> 21.8% (harm)", "-15.0 pts"),
+                         "32.8% -> 7.5%", "7.5% -> 18.7% (harm)", "-15.0 pts"),
       Verdict = c("agrees", "agrees", "partly agrees (direction, not magnitude)",
                   "agrees", "agrees", "agrees",
                   "DISAGREES — the model's most exposed prediction"),

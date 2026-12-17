@@ -267,7 +267,8 @@ digraph DIC_QSP_Model {
     A_upa      [label="Blast u-PA / uPAR release" fillcolor="#FFCCBC" color="#BF360C"]
     A_elast    [label="Blast elastase / cathepsin G\ndegrades fibrinogen directly" fillcolor="#FFCCBC" color="#BF360C"]
     A_noil6    [label="NO IL-6 acute-phase surge\n→ acute-phase term ≈ 0\n★ fibrinogen has no rescue" fillcolor="#FFAB91" color="#BF360C"]
-    A_atra     [label="ATRA (45 mg/m²/d)\ndifferentiates blasts →\ncoagulopathy resolves in 2–5 d" fillcolor="#FFCCBC" color="#BF360C"]
+    A_atra     [label="ATRA (45 mg/m²/d)" fillcolor="#FFCCBC" color="#BF360C"]
+    A_diff     [label="Retinoid-matured phenotype (DIFF)\nTF · cancer procoagulant · u-PA ·\nannexin A2 switched OFF in 1–3 d\n★ the phenotype turns off long\nbefore the blast COUNT falls" fillcolor="#FFAB91" color="#BF360C"]
     A_ato      [label="Arsenic trioxide\n(APL0406: 2-y EFS 97 vs 86%)" fillcolor="#FFCCBC" color="#BF360C"]
     A_ds       [label="Differentiation syndrome\n(the price of ATRA)" fillcolor="#FBE9E7" color="#BF360C"]
   }
@@ -470,7 +471,11 @@ digraph DIC_QSP_Model {
   A_upa   -> L_upa [penwidth=2]
   A_elast -> F_fib [arrowhead=tee penwidth=2 color="#BF360C"]
   A_noil6 -> F_apsyn [arrowhead=tee penwidth=3 color="#BF360C"]
-  A_atra  -> A_blast [arrowhead=tee penwidth=3 color="#2E7D32"]
+  A_atra  -> A_diff  [penwidth=3 color="#2E7D32" label="transcriptional,\nhours–days"]
+  A_diff  -> A_anx2  [arrowhead=tee penwidth=3 color="#2E7D32"]
+  A_diff  -> A_upa   [arrowhead=tee penwidth=3 color="#2E7D32"]
+  A_diff  -> C_tf    [arrowhead=tee penwidth=3 color="#2E7D32" label="blast TF off"]
+  A_atra  -> A_blast [arrowhead=tee penwidth=2 color="#2E7D32" style=dashed label="blast COUNT:\nweeks, not days"]
   A_ato   -> A_blast [arrowhead=tee penwidth=2 color="#2E7D32"]
   A_atra  -> A_ds [style=dashed]
   A_ds    -> O_lung [style=dashed]
@@ -574,7 +579,7 @@ digraph DIC_QSP_Model {
     style=filled fillcolor="#FFFFFF" color="#000000" penwidth=2 fontsize=13 fontname="Helvetica-Bold"
 
     X_clock1 [shape=note fillcolor="#FFF9C4" color="#F57F17" fontsize=11 label=<<B>CLOCK 1 — the sign of the acute-phase term</B><BR ALIGN="LEFT"/>Fibrinogen synthesis is multiplied by (1 + A·IL6/(K+IL6)).<BR ALIGN="LEFT"/>Antithrombin and protein C synthesis are multiplied by 1/(1 + A'·IL6/(K+IL6)).<BR ALIGN="LEFT"/><BR ALIGN="LEFT"/>SEPSIS: A ≈ 3 → the substrate is replenished while the brakes are not.<BR ALIGN="LEFT"/>  ⇒ unopposed thrombin with NORMAL fibrinogen ⇒ microthrombosis, not bleeding.<BR ALIGN="LEFT"/>APL: A ≈ 0 → nothing replenishes fibrinogen while plasmin eats it.<BR ALIGN="LEFT"/>  ⇒ fibrinogen &lt; 100 mg/dL ⇒ bleeding.<BR ALIGN="LEFT"/>>]
-    X_clock2 [shape=note fillcolor="#B3E5FC" color="#01579B" fontsize=11 label=<<B>CLOCK 2 — the PAI-1 : tPA molar ratio</B><BR ALIGN="LEFT"/>Free tPA = max(0, [tPA] − [PAI-1]); binding is 1:1 and effectively irreversible.<BR ALIGN="LEFT"/><BR ALIGN="LEFT"/>SEPSIS: tPA 0.29 nM vs PAI-1 8.9 nM (30:1) ⇒ free tPA ≈ 0 ⇒ fibrinolytic SHUTDOWN<BR ALIGN="LEFT"/>  ⇒ the deposited stock has no exit ⇒ organ failure.<BR ALIGN="LEFT"/>APL: PAI-1 normal, annexin-A2 cofactor on blasts ⇒ free tPA ≫ 0 ⇒ HYPERFIBRINOLYSIS<BR ALIGN="LEFT"/>  ⇒ fibrinogen destroyed systemically ⇒ CNS haemorrhage.<BR ALIGN="LEFT"/><BR ALIGN="LEFT"/><B>Consequence:</B> tranexamic acid enters ONE equation with ONE sign, and its clinical<BR ALIGN="LEFT"/>benefit changes sign automatically. It is not two rules; it is one term.<BR ALIGN="LEFT"/>>]
+    X_clock2 [shape=note fillcolor="#B3E5FC" color="#01579B" fontsize=11 label=<<B>CLOCK 2 — the PAI-1 : tPA molar ratio</B><BR ALIGN="LEFT"/>Free tPA = tPA · [FLOC + (1−FLOC)/(1 + PAI-1/KPAI)] · annexin-A2 amplification.<BR ALIGN="LEFT"/>Binding is saturable, so free tPA falls but never reaches exactly zero.<BR ALIGN="LEFT"/><BR ALIGN="LEFT"/>Simulated at 48 h (healthy / sepsis / APL):<BR ALIGN="LEFT"/>  molar PAI-1:tPA  6.0 : 1   ·   42.1 : 1   ·   3.9 : 1<BR ALIGN="LEFT"/>  free tPA (nM)   0.0336   ·   0.0222   ·   0.2882<BR ALIGN="LEFT"/>SEPSIS: total tPA rose 4-fold yet free tPA FELL to 0.66× healthy ⇒ SHUTDOWN<BR ALIGN="LEFT"/>  ⇒ the deposited stock has no exit ⇒ organ failure.<BR ALIGN="LEFT"/>APL: free tPA is 13× the septic value ⇒ HYPERFIBRINOLYSIS<BR ALIGN="LEFT"/>  ⇒ fibrinogen destroyed systemically ⇒ CNS haemorrhage.<BR ALIGN="LEFT"/><BR ALIGN="LEFT"/><B>Consequence:</B> tranexamic acid enters ONE equation with ONE sign, and its clinical<BR ALIGN="LEFT"/>benefit changes sign automatically. It is not two rules; it is one term.<BR ALIGN="LEFT"/>>]
     X_product [shape=note fillcolor="#C8E6C9" color="#1B5E20" fontsize=11 label=<<B>WHY THE TRIALS READ THE WAY THEY DO — three products</B><BR ALIGN="LEFT"/>1. Heparin effect = AT_frac × (1 + Emax·C/(EC50+C)). At AT = 40% the CEILING is 40%<BR ALIGN="LEFT"/>   of normal — a dose increase cannot recover it. Heparin resistance is structural.<BR ALIGN="LEFT"/>2. APC generation = k · THR × TM × EPCR × PC. Sepsis multiplies three fractions<BR ALIGN="LEFT"/>   (0.6 × 0.3 × 0.5 ≈ 0.09) — hence the pharmacological logic of giving APC itself.<BR ALIGN="LEFT"/>3. But APC acts on the RATE of deposition; organ failure is driven by the STOCK.<BR ALIGN="LEFT"/>   A rate-acting drug given after the stock exists cannot reverse it — which is<BR ALIGN="LEFT"/>   exactly the PROWESS → PROWESS-SHOCK difference in enrolment timing.<BR ALIGN="LEFT"/>>]
   }
 }
