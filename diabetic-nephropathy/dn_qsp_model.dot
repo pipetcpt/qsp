@@ -194,18 +194,21 @@ digraph DN_QSP {
     ACEi_Dose          [label="ACE Inhibitor\nDose (e.g. Enalapril)" fillcolor="#CE93D8" shape=oval]
     ACEi_GI            [label="ACEi GI\nAbsorption" fillcolor="#BA68C8"]
     ACEi_Plasma        [label="ACEi Plasma\nConcentration" fillcolor="#AB47BC"]
+    ACEi_Ce            [label="ACEi Effect Site\n(ke0 = 6 /day)" fillcolor="#9C27B0" fontcolor=white shape=box3d]
     ACEi_Effect        [label="ACEi→ACE\nInhibition (↓AngII)" fillcolor="#9C27B0" fontcolor=white]
 
     /* ARB */
     ARB_Dose           [label="ARB Dose\n(e.g. Losartan)" fillcolor="#80DEEA" shape=oval]
     ARB_GI             [label="ARB GI\nAbsorption" fillcolor="#4DD0E1"]
     ARB_Plasma         [label="ARB Plasma\nConcentration" fillcolor="#26C6DA"]
+    ARB_Ce             [label="ARB Effect Site\n(ke0 = 2 /day)" fillcolor="#00BCD4" fontcolor=white shape=box3d]
     ARB_Effect         [label="ARB→AT1R\nBlockade" fillcolor="#00BCD4" fontcolor=white]
 
     /* SGLT2 Inhibitor */
     SGLT2i_Dose        [label="SGLT2i Dose\n(e.g. Empagliflozin)" fillcolor="#A5D6A7" shape=oval]
     SGLT2i_GI          [label="SGLT2i GI\nAbsorption" fillcolor="#81C784"]
     SGLT2i_Plasma      [label="SGLT2i Plasma\nConcentration" fillcolor="#66BB6A"]
+    SGLT2i_Ce          [label="SGLT2i Effect Site\n(ke0 = 3 /day)" fillcolor="#43A047" fontcolor=white shape=box3d]
     SGLT2i_Effect      [label="SGLT2i→SGLT2\nBlockade (glucosuria)" fillcolor="#43A047" fontcolor=white]
     SGLT2i_Tubular     [label="SGLT2i→Tubular\nHypoxia Relief" fillcolor="#388E3C" fontcolor=white]
     SGLT2i_TGF        [label="SGLT2i→TGF-β↓\n(renoprotection)" fillcolor="#2E7D32" fontcolor=white]
@@ -214,10 +217,12 @@ digraph DN_QSP {
     Fine_Dose          [label="Finerenone\n(non-steroidal MRA)" fillcolor="#FFE0B2" shape=oval]
     Fine_GI            [label="Finerenone GI\nAbsorption" fillcolor="#FFCC80"]
     Fine_Plasma        [label="Finerenone Plasma\nConcentration" fillcolor="#FFB74D"]
+    Fine_Ce            [label="Finerenone Effect Site\n(ke0 = 1.2 /day)" fillcolor="#FFA726" shape=box3d]
     Fine_Effect        [label="Finerenone→MR\nBlockade (↓fibrosis)" fillcolor="#FFA726" fontcolor=white]
 
-    /* GLP-1 RA */
-    GLP1_Dose          [label="GLP-1 RA Dose\n(e.g. Semaglutide)" fillcolor="#F8BBD9" shape=oval]
+    /* GLP-1 RA - mapped for completeness; NOT implemented in the ODE model */
+    GLP1_Note          [label="GLP-1 RA branch:\nmapped only, not in\nthe mrgsolve model" fillcolor="#FFFFFF" color="#AD1457" style="filled,dashed" fontcolor="#AD1457" shape=note]
+    GLP1_Dose          [label="GLP-1 RA Dose\n(e.g. Semaglutide)" fillcolor="#F8BBD9" shape=oval style="filled,dashed"]
     GLP1_SC            [label="GLP-1 RA\nSC Absorption" fillcolor="#F48FB1"]
     GLP1_Plasma        [label="GLP-1 RA Plasma\nConc." fillcolor="#F06292"]
     GLP1_Effect_Glc    [label="GLP-1 RA→\nGlucose Lowering" fillcolor="#E91E63" fontcolor=white]
@@ -431,32 +436,36 @@ digraph DN_QSP {
   /* ACEi */
   ACEi_Dose -> ACEi_GI [label="oral" color="#9C27B0"]
   ACEi_GI -> ACEi_Plasma [label="absorption/CL" color="#9C27B0"]
-  ACEi_Plasma -> ACEi_Effect [label="Emax model" color="#9C27B0"]
+  ACEi_Plasma -> ACEi_Ce [label="ke0" color="#9C27B0"]
+  ACEi_Ce -> ACEi_Effect [label="Emax model" color="#9C27B0"]
   ACEi_Effect -> ACE [label="inhibits" color="#9C27B0" arrowhead=tee]
   ACE -> AngII [label="converts" color="#1565C0"]
 
   /* ARB */
   ARB_Dose -> ARB_GI [label="oral" color="#00BCD4"]
   ARB_GI -> ARB_Plasma [label="absorption/CL" color="#00BCD4"]
-  ARB_Plasma -> ARB_Effect [label="Emax model" color="#00BCD4"]
+  ARB_Plasma -> ARB_Ce [label="ke0" color="#00BCD4"]
+  ARB_Ce -> ARB_Effect [label="Emax model" color="#00BCD4"]
   ARB_Effect -> AT1R [label="blocks" color="#00BCD4" arrowhead=tee]
 
   /* SGLT2i */
   SGLT2i_Dose -> SGLT2i_GI [label="oral" color="#43A047"]
   SGLT2i_GI -> SGLT2i_Plasma [label="absorption/CL" color="#43A047"]
-  SGLT2i_Plasma -> SGLT2i_Effect [label="IC50 model" color="#43A047"]
+  SGLT2i_Plasma -> SGLT2i_Ce [label="ke0" color="#43A047"]
+  SGLT2i_Ce -> SGLT2i_Effect [label="Emax model" color="#43A047"]
   SGLT2i_Effect -> SGLT2_Expr [label="inhibits" color="#43A047" arrowhead=tee]
   SGLT2i_Effect -> Macula_Densa [label="NaCl↓→TGF↓" color="#43A047" arrowhead=tee]
   SGLT2i_Tubular -> Tubular_Hypoxia [label="O₂ demand↓" color="#43A047" arrowhead=tee]
   SGLT2i_Effect -> SGLT2i_Tubular [color="#43A047"]
   SGLT2i_TGF -> TGFbeta1 [label="downreg" color="#43A047" arrowhead=tee]
   SGLT2i_Effect -> SGLT2i_TGF [color="#43A047"]
-  SGLT2i_Plasma -> SGLT2i_TGF [color="#43A047"]
+  SGLT2i_Ce -> SGLT2i_TGF [color="#43A047"]
 
   /* Finerenone */
   Fine_Dose -> Fine_GI [label="oral" color="#FFA726"]
   Fine_GI -> Fine_Plasma [label="absorption/CL" color="#FFA726"]
-  Fine_Plasma -> Fine_Effect [label="Emax model" color="#FFA726"]
+  Fine_Plasma -> Fine_Ce [label="ke0" color="#FFA726"]
+  Fine_Ce -> Fine_Effect [label="Emax model" color="#FFA726"]
   Fine_Effect -> MR [label="blocks" color="#FFA726" arrowhead=tee]
 
   /* GLP-1 RA */
@@ -488,6 +497,10 @@ digraph DN_QSP {
   eGFR -> CV_Risk [label="CKD→CV" color="#795548"]
   EPO_Kidney -> Anemia_CKD [label="EPO↓→anemia" color="#795548" style=dashed]
   MR -> Hyperkalemia [label="MRA risk" color="#795548" style=dashed]
+  Fine_Effect -> Hyperkalemia [label="K+↑ (+0.23 mmol/L, FIDELIO)" color="#FFA726"]
+  ACEi_Effect -> Hyperkalemia [label="K+↑" color="#9C27B0"]
+  SGLT2i_Effect -> Hyperkalemia [label="K+↓" color="#43A047" arrowhead=tee]
+  eGFR -> Hyperkalemia [label="K+ excretion↓ below 45" color="#3E2723"]
   Acidosis -> CKD_Stage [label="worsens" color="#795548"]
   GFR_Decline_Rate -> ESKD [label="predicts time" color="#795548"]
   eGFR -> GFR_Decline_Rate [label="slope" color="#795548"]
@@ -495,6 +508,25 @@ digraph DN_QSP {
   Phosphate_Disorder -> CV_Risk [label="vascular calc." color="#795548"]
   Edema -> Blood_Pressure [label="volume overload" color="#795548"]
   Sodium_Balance -> Edema [label="Na+↑→edema" color="#795548"]
+
+  /* ================================================================
+     LEGEND - the 25 compartments carried by dn_mrgsolve_model.R v1.1
+  ================================================================ */
+  subgraph cluster_legend {
+    label="ODE state variables in the mrgsolve model (v1.1, 25 compartments)"
+    style=filled fillcolor="#FFFFFF" color="#37474F" penwidth=2 fontsize=13
+    Legend_PK [shape=plaintext fillcolor="#FFFFFF" label=<
+      <table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+      <tr><td bgcolor="#ECEFF1"><b>Block</b></td><td bgcolor="#ECEFF1"><b>Compartments</b></td></tr>
+      <tr><td>Drug PK (8)</td><td>GI_acei, CENT_acei, GI_arb, CENT_arb,<br/>GI_sglt2, CENT_sglt2, GI_fine, CENT_fine</td></tr>
+      <tr><td>Effect sites (4)</td><td>CE_acei, CE_arb, CE_sglt2, CE_fine</td></tr>
+      <tr><td>Glycaemia (3)</td><td>BG, HbA1c, AGE_cmpt</td></tr>
+      <tr><td>Signalling (3)</td><td>AngII_cmpt, TGF_cmpt, ROS_cmpt</td></tr>
+      <tr><td>Structure (5)</td><td>ECM_cmpt, Pod_cmpt, Tub_cmpt, Fib_cmpt, UACR_cmpt</td></tr>
+      <tr><td>Outcome (2)</td><td>GFR_cmpt, K_cmpt</td></tr>
+      <tr><td>Algebraic</td><td>AT1 signal, Pglo, acute eGFR dip, SBP, DBP,<br/>CKD stage, albuminuria category</td></tr>
+      </table>>]
+  }
 
   /* Cross-cluster key connections */
   Glucotoxicity -> TGFbeta1 [label="hyperglycemia" color="#C62828"]
