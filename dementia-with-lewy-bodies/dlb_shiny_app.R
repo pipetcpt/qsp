@@ -297,13 +297,16 @@ server <- function(input, output, session) {
 
   sim <- eventReactive(input$go, {
     end <- input$years * 365
-    m   <- param(mod, build_param())
+    ## v1.1: zero_re().  v1 simulated with the $OMEGA random effects live, so
+    ## the treated and the untreated curve were two DIFFERENT random patients
+    ## and every treatment contrast in the app was confounded by the draw.
+    m   <- zero_re(param(mod, build_param()))
     d   <- build_dose()
     trt <- if (is.null(d)) mrgsim_df(m, end = end, delta = 1)
            else            mrgsim_df(m, events = d, end = end, delta = 1)
     trt$scenario <- "treated"
     if (isTRUE(input$show_ref)) {
-      ref <- mrgsim_df(param(mod, build_param()), end = end, delta = 1)
+      ref <- mrgsim_df(m, end = end, delta = 1)
       ref$scenario <- "untreated"
       rbind(ref, trt)
     } else trt
@@ -458,7 +461,11 @@ server <- function(input, output, session) {
   output$p_nsens <- renderPlot({
     end <- input$years * 365
     d <- do.call(rbind, lapply(0:2, function(ph) {
-      m <- param(mod, c(build_param(), list(PHENO = ph)))
+      ## v1.1: modifyList, not c().  c() appended a SECOND 'PHENO' after the
+      ## one already in build_param(), param() kept the first, and all three
+      ## curves were the sidebar phenotype (with independent random ETAs) --
+      ## so the tab that exists to show the DLB/PDD/AD contrast showed none.
+      m <- zero_re(param(mod, modifyList(build_param(), list(PHENO = ph))))
       x <- mrgsim_df(m, events = if (input$apd == "quet") apd_oral(50, 730, 180)
                                  else apd_oral(1, 730, 180),
                      end = min(end, 1460), delta = 1)
@@ -561,7 +568,8 @@ server <- function(input, output, session) {
 피마반세린(+AC-279), 레보도파/카비도파, 일반 항정신병약 구획, 조노사마이드,
 앰브록솔, 항 α-시누클레인 항체, 드록시도파, 멜라토닌/클로나제팜, 모다피닐</td></tr>
 <tr><td><b>표현형</b></td><td>DLB · PD-dementia · AD — <i>초기 병리 분포만</i> 다르고 방정식은 동일</td></tr>
-<tr><td><b>개인간 변이</b></td><td>진단 시점의 nbM/PPN·SNc/LC 잔존량, 변연계·신피질 부하, 아밀로이드</td></tr>
+<tr><td><b>개인간 변이</b></td><td>진단 시점의 nbM/PPN·SNc/LC 잔존량, 변연계·신피질 부하, 아밀로이드 (대시보드는 전형 환자 1명, zero_re)</td></tr>
+<tr><td><b>검증</b></td><td>v1.1 (2026-12-17) — dlb_validation_report.md, dlb_check_results.csv 참조</td></tr>
 </table>
 
 <h4>모델이 <b>주장</b>하는 것</h4>
@@ -570,7 +578,7 @@ server <- function(input, output, session) {
 ChEI 우월성·레보도파 실패·신경이완제 민감성·피마반세린 효능은 각각의 규칙이 아니라
 이 구조의 <b>결과</b>다.</li>
 <li>인지 변동은 중증도가 아니라 <b>분산</b>이다 — 양안정 주의 상태의 전환 빈도.
-따라서 ChEI는 MMSE보다 변동 지표를 비례적으로 더 크게 개선한다(모델 계산: 약 3.5배).</li>
+따라서 ChEI는 MMSE보다 변동 지표를 비례적으로 더 크게 개선한다(v1.1 모델 계산: 도네페질 20주에 CAF −36%, MMSE +7%, 약 5배).</li>
 <li>환시는 세 결손의 <b>곱</b>이다. 그래서 단일 기전으로 설명되지도, 없어지지도 않는다.</li>
 <li>신경이완제 민감성은 <b>약물 사건</b>이지 중증도 이정표가 아니다 —
 무투약 상태에서는 D2 점유율이 0이므로 결손도 0이다.</li>

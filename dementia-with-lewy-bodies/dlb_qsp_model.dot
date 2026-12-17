@@ -503,6 +503,7 @@ digraph DLB_QSP {
   R_BSTEM -> U_CARD  [arrowhead=tee];
   R_BSTEM -> Z_ORX   [arrowhead=tee];
   R_LIMB  -> C_NBM   [arrowhead=tee];
+  R_BSTEM -> C_NBM   [arrowhead=tee, style=dashed, label="v1.1: half of nbM\nloss (WNBMB)"];
   R_LIMB  -> E_SYN   [arrowhead=tee];
   R_NEO   -> E_SYN   [arrowhead=tee];
   R_NEO   -> V_VENT  [arrowhead=tee];
@@ -533,7 +534,8 @@ digraph DLB_QSP {
   I_CYT   -> I_PHAGO [arrowhead=tee, label="chronic\nexhaustion"];
   I_CYT   -> I_A1;
   I_A1    -> E_SYN   [arrowhead=tee];
-  I_MG    -> I_C1Q -> E_SYN [arrowhead=tee, label="pruning"];
+  I_MG    -> I_C1Q;                                   // v1.1: was one chained tee edge (microglia drawn as INHIBITING C1q)
+  I_C1Q   -> E_SYN [arrowhead=tee, label="pruning"];
   I_CYT   -> M_ROS;
   I_TCELL -> I_MG;
   A_PS129 -> I_TCELL [label="MHC-II epitope", style=dashed];
@@ -550,7 +552,8 @@ digraph DLB_QSP {
   C_BUCHE -> C_ACH   [arrowhead=tee];
   C_ACHE  -> C_BUCHE [arrowhead=tee, style=dashed, label="compensatory\nrise"];
   C_ACH   -> C_M1;
-  C_ACH   -> C_M2 -> C_ACH [arrowhead=tee, label="autoinhibition"];
+  C_ACH   -> C_M2;                                    // v1.1: was one chained tee edge (ACh drawn as INHIBITING M2)
+  C_M2    -> C_ACH [arrowhead=tee, label="autoinhibition"];
   C_ACH   -> C_NIC;
   C_CHAT  -> C_TRANS [color="#b8860b"];
   C_M1    -> C_TRANS [color="#b8860b", penwidth=1.4];
@@ -595,7 +598,8 @@ digraph DLB_QSP {
   N_NE    -> Z_RBD   [arrowhead=tee, style=dashed];
 
   /* --- SLEEP ------------------------------------------------------------- */
-  Z_SLD   -> Z_GIV -> Z_RBD [arrowhead=tee, label="atonia intact\nwhen present"];
+  Z_SLD   -> Z_GIV;                                   // v1.1: was one chained tee edge (SLD drawn as INHIBITING GiV)
+  Z_GIV   -> Z_RBD [arrowhead=tee, label="atonia intact\nwhen present"];
   Z_ORX   -> Z_EDS   [arrowhead=tee];
   Z_ORX   -> W_ORXC  [style=dotted];
   Z_MEL   -> Z_RBD   [arrowhead=tee];
@@ -715,7 +719,8 @@ digraph DLB_QSP {
   Y_AMB   -> L_ERGC  [label="chaperones GCase\nout of the ER", penwidth=1.3];
   Y_AMB   -> W_GCA   [style=dotted];
   Y_VENG  -> L_GLCC  [arrowhead=tee];
-  Y_MAB   -> Y_TE -> S_ISF [arrowhead=tee, penwidth=1.3];
+  Y_MAB   -> Y_TE [penwidth=1.3];                     // v1.1: was one chained tee edge (mAb drawn as INHIBITING its own target engagement)
+  Y_TE    -> S_ISF [arrowhead=tee, penwidth=1.3];
   Y_MAB   -> I_PHAGO [label="opsonisation →\nFcγR clearance"];
   Y_ASO   -> A_SYN   [arrowhead=tee, penwidth=1.3];
   Y_LRRK  -> L_CMA;
