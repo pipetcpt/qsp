@@ -361,6 +361,7 @@ EC50_hctz:  0.09: (mg/L)
 ka_vitD :   0.05: (/h)
 ke_25D  :   3.5e-4: (/h)
 F_vitD  :   6.5e-5: IU -> ng/mL conversion
+C25D_base: 28.0 : steady-state 25-OH-D without supplement (ng/mL) [follow-up 2026-12-17]
 
 ## ---- readout thresholds --------------------------------------------------
 RESP_MARGIN: 2.70: responder if HCO3- >= setpoint - this margin (mmol/L)
@@ -683,7 +684,12 @@ double Na_alk_h = F_K * (1.0 - f_Kcat) * a_salt;
 dxdt_AG_hctz = -ka_hctz * AG_hctz;
 dxdt_C_hctz  = ka_hctz * AG_hctz / Vd_hctz - ke_hctz * C_hctz;
 dxdt_AG_vitD = -ka_vitD * AG_vitD;
-dxdt_C_25D   = F_vitD * ka_vitD * AG_vitD - ke_25D * C_25D;
+// FOLLOW-UP FIX (2026-12-17, second pass): there was no endogenous
+// (cutaneous + dietary) 25-OH-D input, so every subject decayed from 28 to
+// ~0 ng/mL (t1/2 82 d); PTH then rose to 59 pg/mL by the vitamin-D-deficiency
+// arm, osteoclasts ran +41 % and a HEALTHY child lost 15 % of bone mineral in
+// 6 years.  A zero-order input now holds C25D_base without supplement.
+dxdt_C_25D   = F_vitD * ka_vitD * AG_vitD + ke_25D * (C25D_base - C_25D);
 
 // ---------------- citrate disposition -------------------------------------
 double CIT = (CIT_pl > 1e-6) ? CIT_pl : 1e-6;
@@ -876,7 +882,13 @@ double UCa_h = (UCa_basal
 if (UCa_h < 0.0) UCa_h = 0.0;
 // serum Ca stays normal because the bone Ca is spilled into the urine --
 // dRTA is hypercalciuria WITHOUT hypercalcaemia.
-double ca_ex = UCa_h - UCa_basal; if (ca_ex < 0.0) ca_ex = 0.0;
+// FOLLOW-UP FIX (2026-12-17): ca_ex was UCa_h - UCa_basal rectified at 0, so
+// the zero-mean dietary arm lowered plasma Ca after every meal but never raised
+// it between meals (PTH above baseline in HEALTH).  Only the ACID-driven excess
+// (bone Ca spilled to urine + acid inhibition of distal reabsorption) now
+// enters plasma Ca; diet and alkali move urine Ca without moving plasma Ca.
+double ca_ex = (kUCa_bone * Ca_bone + kUCa_pH * acid_pH * (BW / 70.0) / 24.0)
+               * (1.0 - kUCa_hctz * hz_);
 double Ca_t = Ca_pl0 + 0.35 * (Ca_bone - ca_ex);
 if (Ca_t > 1.55) Ca_t = 1.55;
 if (Ca_t < 0.85) Ca_t = 0.85;
@@ -1381,7 +1393,17 @@ run_all_scenarios <- function(mod) {
 ##  quantities fitted to the trial, and they are fitted to the 43% BASELINE
 ##  alone -- everything about the ADV7103 arm is then a model PREDICTION.
 ## -------------------------------------------------------------------------
-run_B21CS <- function(mod, n = 40, seed = 7, TIT_SHIFT = 0.80, TIT_CV = 0.42) {
+## FOLLOW-UP NOTE (2026-12-17): B21CS did NOT switch at the same daily dose.
+## Period II re-titrated ADV7103 (steps 0.5-1.5 mEq/kg/day) before the
+## steady-state period; mean doses rose in children (2.70 -> 3.80 mEq/kg/day),
+## adolescents (2.20 -> 2.79) and infants (5.27 -> 6.11) and fell slightly in
+## adults (1.99 -> 1.74) (PMC7701073, Results).  adv_dose = "retitrated"
+## reproduces that design (ADV7103 dose titrated to response on the ADV7103
+## regimen, rounded up to the 0.5 step, never below the SoC dose in children);
+## "same" keeps the original same-dose counterfactual (default, unchanged).
+run_B21CS <- function(mod, n = 40, seed = 7, TIT_SHIFT = 0.80, TIT_CV = 0.42,
+                      adv_dose = c("same", "retitrated")) {
+  adv_dose <- match.arg(adv_dose)
   set.seed(seed)
   age <- pmax(1.5, pmin(42, rnorm(n, 10.6, 6.0)))     # B22CS: 10.6 +/- 6.0 y
   bw  <- pmin(3.4 + 8.5 * age^0.86, 62)
@@ -1418,9 +1440,21 @@ run_B21CS <- function(mod, n = 40, seed = 7, TIT_SHIFT = 0.80, TIT_CV = 0.42) {
 
   soc <- do.call(rbind, lapply(seq_len(n), function(i)
     one(i, "bicIR", c(7, 13, 19), dose[i], "NaK")))
+  dose_adv <- dose
+  if (adv_dose == "retitrated") {
+    dose_adv <- vapply(seq_len(n), function(i) {
+      lo <- 0; hi <- 3.0
+      for (k in 1:5) {
+        mid <- (lo + hi) / 2
+        if (one(i, "ADV", c(8, 20), mid, "K")$responder) hi <- mid
+        else lo <- mid
+      }
+      max(if (age[i] < 18) dose[i] else 0.8 * dose[i], ceiling(hi / 0.5) * 0.5)
+    }, numeric(1))
+  }
   adv <- do.call(rbind, lapply(seq_len(n), function(i)
-    one(i, "ADV", c(8, 20), dose[i], "K")))
-  list(dose = dose, required = req, soc = soc, adv = adv,
+    one(i, "ADV", c(8, 20), dose_adv[i], "K")))
+  list(dose = dose, dose_adv = dose_adv, required = req, soc = soc, adv = adv,
        responder_soc = 100 * mean(soc$responder),
        responder_adv = 100 * mean(adv$responder))
 }

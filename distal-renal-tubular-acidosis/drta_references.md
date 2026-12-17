@@ -560,3 +560,11 @@ Methodological background for the model itself.
 | Prevalence of incomplete dRTA among idiopathic calcium stone formers: 25.4% of women, 13.6% of men | PMID 34973150 | context for scenario S05, not a fitted target |
 
 *412 references across 24 sections (v1.1 validation 2026-12-17: 52 off-topic search hits removed, Lemann 1999 added, the B22CS 6-year PMID corrected).*
+
+### Added in the follow-up pass (2026-12-17, v1.2)
+
+| Observation | Source | Model v1.2 |
+|---|---|---|
+| B21CS ADV7103 dose was RE-TITRATED: 2.70 → 3.80 (children), 2.20 → 2.79 (adolescents), 5.27 → 6.11 (infants), 1.99 → 1.74 (adults) mEq/kg/day | PMID 32712761 (full text PMC7701073) | `run_B21CS(adv_dose = "retitrated")`: dose ratio 1.29 |
+| B21CS responders 43 → 90 %; mean HCO3- (PP) 21.7 → 23.1 mmol/L | PMID 32712761 | 42.5 (fitted) → 100 %; 20.8 → 23.9 |
+| Ca/citrate below 0.33 in 56 % of SoC non-responders | PMID 32712761 | 65 % (15/23) with re-titration |

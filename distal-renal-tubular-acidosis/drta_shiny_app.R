@@ -234,17 +234,16 @@ ui <- fluidPage(
         tabPanel(
           "7 · Opposing kinetics",
           div(class = "claim", HTML(paste(
-            "<b>Claim 4 was a hypothesis, and the model refuted it.</b>",
-            "The hypothesis: systemic alkalinisation wants SLOW delivery",
-            "(rate matching) while citraturia wants FAST delivery, because",
-            "NaDC1 is Tm-limited and a bolus escapes reabsorption. Run the",
-            "sweep and read the SPREAD printed under each panel: plasma",
-            "bicarbonate moves ~0.04 mmol/L and urine citrate ~0.02 mmol/day",
-            "across a 16-fold range of release rates — both clinically zero,",
-            "and the citrate effect runs the wrong way. What does move is",
-            "brushite supersaturation (~43%), by rectification of the",
-            "hypocalciuric effect: prolonged-release alkali is a STONE drug,",
-            "not an acid-base drug."))),
+            "<b>Claim 4 (tested here and REJECTED by the model) — the two",
+            "endpoints want opposite kinetics.</b> The hypothesis was that",
+            "systemic alkalinisation wants SLOW delivery and citraturia wants",
+            "FAST delivery (NaDC1 Tm escape). At therapeutic doses the sweep",
+            "moves plasma HCO3- by a few hundredths of a mmol/L and urine",
+            "citrate by a few hundredths of a mmol/day, so the z-scored maps",
+            "below magnify noise-level differences: read the colour-bar",
+            "ranges. What release rate does move is urine Ca and brushite SS",
+            "(see the table)."))),
+
           fluidRow(
             column(4, sliderInput("op_dose", "Daily dose (mEq/kg/day)",
                                   0.3, 3.0, 1.0, 0.05)),
@@ -683,33 +682,36 @@ server <- function(input, output, session) {
       labs(x = "bicarbonate release rate (/h)  <- slower | faster ->",
            y = "citrate release rate (/h)", title = ttl, subtitle = sub) + THEME
   }
-  spread <- function(v, unit, hyp)
-    sprintf("spread over the whole 16-fold sweep: %.3f %s — %s",
-            diff(range(v)), unit, hyp)
+  ## FOLLOW-UP FIX (2026-12-17): the subtitles were hard-coded statements of
+  ## the hypothesis and contradicted the maps they captioned (the computed
+  ## citrate optimum is at the SLOWEST citrate rate).  They now report the
+  ## computed optimum and the range of each map.
+  rng_sub <- function(r, z, unit) {
+    b <- r[which.max(r[[z]]), ]
+    sprintf("range %.3f-%.3f %s; best at bicarbonate %.2f /h, citrate %.2f /h",
+            min(r[[z]]), max(r[[z]]), unit, b$kr_bic, b$kr_cit)
+  }
   output$pl_opp_hco3 <- renderPlot({
     r <- opp_res()
-    heat(r, "HCO3", "Mean plasma HCO3-",
-         spread(r$HCO3, "mmol/L", "rate matching predicted a large gradient"))
+    heat(r, "HCO3", "Mean plasma HCO3-", rng_sub(r, "HCO3", "mmol/L"))
   })
   output$pl_opp_cit <- renderPlot({
     r <- opp_res()
-    heat(r, "UCit", "Urine citrate",
-         spread(r$UCit, "mmol/day", "Tm escape predicted a large gradient"))
+    heat(r, "UCit", "Urine citrate", rng_sub(r, "UCit", "mmol/day"))
   })
+  ## Added from the parallel validation session: the panel that actually moves.
   output$pl_opp_ss <- renderPlot({
     r <- opp_res()
     heat(r, "SS", "Brushite supersaturation — the panel that DOES move",
-         spread(r$SS, "SS units",
-                "this was not the hypothesis; it is the finding"))
+         rng_sub(r, "SS", "SS units"))
   })
   output$pl_opp_joint <- renderPlot({
     r <- opp_res(); b <- r[which.max(r$joint), ]
     heat(r, "joint", "Joint objective (z(HCO3-) + z(urine citrate))",
-         sprintf(paste("nominal optimum at bicarbonate %.2f /h, citrate",
-                       "%.2f /h — but the surface spans only %.3f mmol/L and",
-                       "%.3f mmol/day, so this corner is noise, not a design"),
-                 b$kr_bic, b$kr_cit, diff(range(r$HCO3)),
-                 diff(range(r$UCit)))) +
+         sprintf(paste("optimum at bicarbonate %.2f /h, citrate %.2f /h",
+                       "(z-scores of differences that are clinically nil)"),
+                 b$kr_bic, b$kr_cit)) +
+
       annotate("point", x = b$kr_bic, y = b$kr_cit, colour = "red",
                size = 4, shape = 4, stroke = 2)
   })

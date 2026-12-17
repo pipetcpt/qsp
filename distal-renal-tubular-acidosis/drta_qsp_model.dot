@@ -1,4 +1,17 @@
 /*
+ * FOLLOW-UP 2026-12-17 (second validation pass, Claude Code claude-opus-5-5):
+ * edge semantics made consistent with node meanings (a node named for an
+ * abnormality, e.g. "Plasma K⁺ ↓", is driven by what WORSENS it).  16
+ * inhibitions drawn as activations now end in a tee (pH -> bone flux,
+ * osteoclasts, osteomalacia, GH resistance; PT-cell pH -> NaDC1 and
+ * ammoniagenesis; HCO3 -> buffer flux, buffer capacity, Cl⁻; KCl, K-alkali,
+ * H/K-ATPase -> hypokalaemia; filtered citrate -> hypocitraturia;
+ * hypocitraturia -> complexation; IGF-1 deficit -> chondrocytes) and 6 tees
+ * that are activations are plain arrows (pH -> TRPV5, thiazide ->
+ * hypokalaemia, hypokalaemia -> nephrogenic DI, NaDC1 reabsorption ->
+ * hypocitraturia, hypocitraturia -> Ca/citrate, GH resistance -> IGF-1 deficit).
+ */
+/*
  * ============================================================================
  *  DISTAL RENAL TUBULAR ACIDOSIS (dRTA) -- QSP MECHANISTIC MAP
  * ============================================================================
@@ -237,7 +250,7 @@ digraph dRTA_QSP {
     TRPV5     [label = "TRPV5 / claudin-14\ndistal Ca²⁺ reabsorption\nDIRECTLY inhibited by acid", fillcolor = "#f48fb1", penwidth = 1.8];
     PIPL      [label = "Plasma phosphate\n↓ (PTH + tubular loss)", fillcolor = "#f8bbd0"];
     UCA       [label = "URINE CALCIUM ↑\nhypercalciuria > 4 mg/kg/day", shape = octagon, fillcolor = "#c2185b", fontcolor = "white", penwidth = 2.2];
-    LEMANN    [label = "Lemann slope\ndUCa/dNAE = 0.035 mmol/mEq\n(PMID 9873210) — validation target", shape = note, fillcolor = "#f8bbd0"];
+    LEMANN    [label = "Lemann slope\ndUCa/dNAE = 0.035 mmol/mEq\n(PMID 9873210) — an INPUT (kUCa_NEAP),\nnot an independent validation", shape = note, fillcolor = "#f8bbd0"];
   }
 
   /* ---------- 11. CITRATE ---------------------------------------------- */
@@ -432,7 +445,7 @@ digraph dRTA_QSP {
   PHFLOOR -> JH [label = "thermodynamic ceiling", penwidth = 1.8];
   VATP -> RHCG [label = "H⁺ gradient drives\nNH₃ exit", color = "#1565c0"];
   RHBG -> RHCG;
-  HKATP -> KPL [label = "K⁺ reclaimed", color = "#1565c0"];
+  HKATP -> KPL [arrowhead = tee, label = "K⁺ reclaimed", color = "#1565c0"];
 
   /* --- beta-IC --- */
   PENDRIN -> BICSEC [penwidth = 1.6];
@@ -446,8 +459,8 @@ digraph dRTA_QSP {
   GLN -> PDG -> NH3POOL [penwidth = 1.6];
   PDG -> PEPCK -> HCO3E [label = "new HCO₃⁻", color = "#1565c0"];
   NHE3 -> THRESH;  NBCE1 -> THRESH;
-  PHIPT -> NADC1 [label = "acid pHi UP-regulates\nNaDC1", color = "#c62828", penwidth = 1.8];
-  PHIPT -> PDG [label = "acid pHi stimulates\nammoniagenesis", color = "#1565c0"];
+  PHIPT -> NADC1 [arrowhead = tee, label = "acid pHi UP-regulates\nNaDC1", color = "#c62828", penwidth = 1.8];
+  PHIPT -> PDG [arrowhead = tee, label = "acid pHi stimulates\nammoniagenesis", color = "#1565c0"];
   NAPI -> PIPL;
   NADC1 -> CITREAB [penwidth = 1.8];
 
@@ -498,23 +511,23 @@ digraph dRTA_QSP {
   HCO3E -> PHBL [penwidth = 2.2];
   PACO2 -> PHBL [penwidth = 1.8];
   HCO3E -> PACO2 [label = "respiratory\ncompensation", color = "#1565c0", penwidth = 1.8];
-  HCO3E -> CLPL [label = "Cl⁻ rises as\nHCO₃⁻ falls", penwidth = 1.6];
+  HCO3E -> CLPL [arrowhead = tee, color = "#c62828", label = "Cl⁻ rises as\nHCO₃⁻ falls", penwidth = 1.6];
   CLPL -> AGAP [style = dashed, color = "#777777"];
   VECF -> HCO3E [style = dotted];
 
-  HCO3E -> JBUF [dir = both, color = "#00695c", penwidth = 1.8];
+  HCO3E -> JBUF [arrowhead = tee, dir = both, color = "#00695c", penwidth = 1.8];
   JBUF -> BUF [penwidth = 1.6];
   CBUF -> JBUF [penwidth = 1.6];
-  HCO3E -> CBUF [label = "capacity EXPANDS\nas HCO₃⁻ falls", color = "#00695c"];
+  HCO3E -> CBUF [arrowhead = tee, label = "capacity EXPANDS\nas HCO₃⁻ falls", color = "#00695c"];
   CBUF -> SPACE [style = dashed, color = "#777777"];
   VECF -> SPACE [style = dashed, color = "#777777"];
 
-  PHBL -> JBONE [label = "RECTIFIED: max(0, pH_ref − pH)", color = "#6a1b9a", penwidth = 2.6];
+  PHBL -> JBONE [arrowhead = tee, label = "RECTIFIED: max(0, pH_ref − pH)", color = "#6a1b9a", penwidth = 2.6];
   JBONE -> HCO3E [label = "bone DEFENDS plasma HCO₃⁻", color = "#6a1b9a", penwidth = 2.6];
   JBONE -> PHYSCHEM [penwidth = 1.8];
   BLABP -> JBONE [penwidth = 1.6];
   JBONE -> BLABP [label = "spends the pool", color = "#c62828", arrowhead = tee];
-  PHBL -> OCACT [label = "PTH-independent", color = "#6a1b9a", penwidth = 1.8];
+  PHBL -> OCACT [arrowhead = tee, label = "PTH-independent", color = "#6a1b9a", penwidth = 1.8];
   PHBL -> OBSUP [color = "#c62828", arrowhead = tee, penwidth = 1.8];
   OCACT -> JBONE [penwidth = 1.8];
   OCACT -> BMIN [color = "#c62828", arrowhead = tee, penwidth = 1.8];
@@ -526,13 +539,13 @@ digraph dRTA_QSP {
   BMIN -> FRACT;  OSTEOMAL -> FRACT;
   PIPL -> OSTEOMAL [color = "#c62828", arrowhead = tee, label = "hypophosphataemia\nimpairs mineralisation"];
   CALCIDIOL -> OSTEOMAL [color = "#c62828", arrowhead = tee];
-  PHBL -> OSTEOMAL [color = "#6a1b9a"];
+  PHBL -> OSTEOMAL [arrowhead = tee, color = "#6a1b9a"];
   BMDZ -> QOL [style = dashed, color = "#777777"];
 
   /* --- calcium --- */
   PHYSCHEM -> CAPL [label = "Ca²⁺ released"];
   JBONE -> UCA [label = "bone Ca²⁺ → urine", color = "#ad1457", penwidth = 2.0];
-  PHBL -> TRPV5 [label = "acid INHIBITS distal\nCa²⁺ reabsorption", color = "#c62828", arrowhead = tee, penwidth = 2.0];
+  PHBL -> TRPV5 [label = "higher pH supports distal Ca²⁺\nreabsorption (acid INHIBITS it)", color = "#2e7d32", penwidth = 2.0];
   TRPV5 -> UCA [color = "#c62828", arrowhead = tee, penwidth = 1.8];
   NEAP -> UCA [label = "Lemann: 0.035 mmol Ca\nper mEq acid load", color = "#ad1457", penwidth = 2.0];
   LEMANN -> UCA [style = dashed, color = "#777777"];
@@ -548,15 +561,15 @@ digraph dRTA_QSP {
   /* --- citrate --- */
   CITPL -> CITFILT [penwidth = 1.8];
   CITFILT -> CITREAB [penwidth = 1.6];
-  CITREAB -> UCIT [label = "what escapes\nreabsorption", color = "#c62828", arrowhead = tee, penwidth = 2.0];
-  CITFILT -> UCIT [penwidth = 1.8];
+  CITREAB -> UCIT [label = "more reabsorption\n⇒ deeper hypocitraturia", color = "#2e7d32", penwidth = 2.0];
+  CITFILT -> UCIT [arrowhead = tee, color = "#c62828", penwidth = 1.8];
   NDC1UP -> CITREAB [penwidth = 1.8];
-  PHIPT -> NDC1UP [color = "#c62828", penwidth = 1.8];
+  PHIPT -> NDC1UP [arrowhead = tee, color = "#c62828", penwidth = 1.8];
   CITPL -> CITOX [penwidth = 1.6];
   CITOX -> HCO3E [label = "3 mEq HCO₃⁻ per\nmmol citrate³⁻", color = "#1565c0", penwidth = 2.0];
-  UCIT -> CACIT [penwidth = 1.8];
+  UCIT -> CACIT [arrowhead = tee, color = "#c62828", penwidth = 1.8];
   CACIT -> CAFREE [label = "chelation LOWERS\nfree Ca²⁺", color = "#2e7d32", arrowhead = tee, penwidth = 2.0];
-  UCIT -> CACITR [color = "#c62828", arrowhead = tee, penwidth = 1.8];
+  UCIT -> CACITR [color = "#2e7d32", penwidth = 1.8];
   UCA -> CACITR [penwidth = 1.8];
   UCIT -> UPH [label = "urinary buffer", style = dotted];
 
@@ -566,7 +579,7 @@ digraph dRTA_QSP {
   UPH -> HPO4 [label = "alkaline urine ⇒\nmore HPO₄²⁻", color = "#c62828", penwidth = 2.2];
   NAPI -> HPO4;
   UVOL -> SSCAP [label = "dilution", color = "#2e7d32", arrowhead = tee, penwidth = 1.8];
-  KPL -> NDI [color = "#c62828", arrowhead = tee, penwidth = 1.8];
+  KPL -> NDI [color = "#2e7d32", penwidth = 1.8];
   NDI -> UVOL [penwidth = 1.8];
   SSCAP -> NEPHROCAL [label = "24-h SS above\nthe metastable limit", penwidth = 2.2];
   SSCAP -> STONES [penwidth = 2.0];
@@ -599,11 +612,11 @@ digraph dRTA_QSP {
   DELRATE -> MATCH [penwidth = 2.2];
   NEAP -> MATCH [label = "the rate to match", penwidth = 2.0];
   DELRATE -> HCO3E [penwidth = 2.2];
-  KCL -> KPL [style = dashed, color = "#2e7d32", penwidth = 1.8];
+  KCL -> KPL [arrowhead = tee, style = dashed, color = "#2e7d32", penwidth = 1.8];
   HCTZ -> TRPV5 [label = "volume contraction ⇒\nproximal Ca²⁺ reabsorption",
                  style = dashed, color = "#2e7d32", penwidth = 1.8];
   HCTZ -> UCA [label = "hypocalciuric", style = dashed, color = "#2e7d32", arrowhead = tee, penwidth = 1.8];
-  HCTZ -> KPL [label = "BUT worsens\nhypokalaemia", style = dashed, color = "#c62828", arrowhead = tee, penwidth = 1.8];
+  HCTZ -> KPL [label = "BUT worsens\nhypokalaemia", style = dashed, color = "#2e7d32", penwidth = 1.8];
   VITD -> CALCIDIOL [style = dashed, color = "#2e7d32", penwidth = 1.8];
   IMMSUP -> SJOGREN [style = dashed, color = "#2e7d32", arrowhead = tee, penwidth = 1.8];
   VEVER -> NEAP [style = dashed, color = "#2e7d32", arrowhead = tee, penwidth = 1.8];
@@ -654,14 +667,14 @@ digraph dRTA_QSP {
   KPL -> NH3POOL [label = "hypokalaemia STIMULATES\nammoniagenesis", color = "#1565c0"];
   NASALT -> ENAC [penwidth = 2.0];
   NAHCO3 -> NASALT [style = dashed, color = "#2e7d32", penwidth = 2.0];
-  KSALT -> KPL [style = dashed, color = "#2e7d32", penwidth = 2.0];
+  KSALT -> KPL [arrowhead = tee, style = dashed, color = "#2e7d32", penwidth = 2.0];
   ADVBID -> KSALT [style = dashed, color = "#2e7d32", penwidth = 2.2];
   NDI -> VECF [color = "#c62828", arrowhead = tee];
 
   /* --- growth --- */
-  PHBL -> GHRES [color = "#c62828", penwidth = 2.0];
-  GHRES -> IGF1 [color = "#c62828", arrowhead = tee, penwidth = 2.0];
-  IGF1 -> GROWTHPL [penwidth = 2.0];
+  PHBL -> GHRES [arrowhead = tee, color = "#c62828", penwidth = 2.0];
+  GHRES -> IGF1 [color = "#2e7d32", penwidth = 2.0];
+  IGF1 -> GROWTHPL [arrowhead = tee, color = "#c62828", penwidth = 2.0];
   OSTEOMAL -> GROWTHPL [color = "#c62828", arrowhead = tee];
   GROWTHPL -> HZ [penwidth = 2.2];
   KPL -> FTT;  PHBL -> FTT [color = "#c62828"];
