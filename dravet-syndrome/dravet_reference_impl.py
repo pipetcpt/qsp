@@ -220,6 +220,12 @@ P = dict(
     PK_ROUTE=1.0,                       # 1 = CYP2C19 inhibition is allowed
     PD_ROUTE=1.0,                       # 1 = direct target engagement allowed
     KETO=0.0,                           # ketogenic diet on/off
+    KETO_T0=42.0,                       # day the diet starts; the diet is an
+    #                                     add-on, so starting it at t=0 would
+    #                                     lower the baseline observation window
+    #                                     as much as the maintenance window and
+    #                                     the trial-style read-out would score
+    #                                     it at ~0.
     NAIVE=0.0,                          # 1 = start benzodiazepine-naive
 )
 
@@ -384,7 +390,7 @@ def derivs(t, y, p, out):
     e_cbd = p["EMAX_CBD"] * cbd_drive / (p["EC50_CBD_PD"] + cbd_drive)
     out[30] = p["K_ADEN"] * (cbd_drive - ADEN)
     e_aden = p["EMAX_ADEN"] * ADEN / (p["EC50_ADEN"] + ADEN)
-    e_keto = p["EMAX_KETO"] * p["KETO"]
+    e_keto = p["EMAX_KETO"] * (p["KETO"] if t >= p["KETO_T0"] else 0.0)
 
     prot_ind = 1.0 + e_5ht + e_s1 + e_cbd + e_aden + e_keto
 

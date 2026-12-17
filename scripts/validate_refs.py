@@ -128,7 +128,22 @@ def _pick_title(parts, plain):
 
 
 def parse_refs(text):
-    """Split the markdown into reference blocks that start with 'N. '."""
+    """Split the markdown into reference blocks.
+
+    Most files number their references ("1. Author ..."), but about twenty
+    write them as markdown bullets ("- Author ...") grouped under headings.
+    Before 2026-12-17 the bullet files parsed to zero references and the
+    script reported "0 verified" without ever contacting PubMed, so none of
+    their PMIDs were ever checked.  (Found during the dravet-syndrome
+    validation, where a 154-reference bullet file yielded three blocks, all
+    of them stray prose.)  Bullets that carry a PubMed link are therefore
+    parsed as references too, numbered in file order.
+    """
+    numbered = len(re.findall(r"(?m)^\s*\d+\.\s+\S", text))
+    bulleted = len(re.findall(r"(?m)^\s*[-*]\s+.*pubmed\.ncbi\.nlm\.nih\.gov/\d+",
+                              text))
+    if bulleted > numbered:
+        return _parse_bullets(text)
     blocks, cur = [], None
     for line in text.splitlines():
         m = re.match(r"^\s*(\d+)\.\s+(.*)", line)
@@ -144,6 +159,41 @@ def parse_refs(text):
                 cur["text"] += " " + line.strip()
     if cur:
         blocks.append(cur)
+    return _blocks_to_refs(blocks)
+
+
+def _parse_bullets(text):
+    """Split a bullet-style reference file into blocks.
+
+    A bullet runs until a blank line, a heading, a rule or a table row, so a
+    citation wrapped over two lines is kept together.  Only bullets that
+    carry a PubMed link are returned: these files also use bullets for prose
+    notes ("There is no clobazam-free stiripentol trial."), which are not
+    references and must not be reported as missing PMIDs.
+    """
+    blocks, cur = [], None
+    for line in text.splitlines():
+        m = re.match(r"^\s*[-*]\s+(.*)", line)
+        if m:
+            if cur:
+                blocks.append(cur)
+            cur = {"num": 0, "text": m.group(1), "bullet": True}
+        elif cur is not None:
+            if (not line.strip() or line.startswith("#")
+                    or line.startswith("---") or line.startswith("|")):
+                blocks.append(cur)
+                cur = None
+            else:
+                cur["text"] += " " + line.strip()
+    if cur:
+        blocks.append(cur)
+    keep = [b for b in blocks if PMID_RE.search(b["text"])]
+    for i, b in enumerate(keep, 1):
+        b["num"] = i
+    return _blocks_to_refs(keep)
+
+
+def _blocks_to_refs(blocks):
     refs = []
     for b in blocks:
         t = b["text"]
@@ -204,8 +254,21 @@ def parse_refs(text):
         plain = re.sub(r",?\s+et\s+al\.", ".", plain)
         # "Authors. Title. Journal. Year;..." -> title is the 2nd sentence-ish chunk
         parts = [p.strip() for p in re.split(r"\.\s+", plain) if p.strip()]
+        # The bullet files put the title in single-asterisk italics
+        # ("Author X et al. *Title.* Journal Year. [PMID n](...)").  Using it
+        # directly beats the sentence split, which breaks any title that
+        # contains ". " -- a colon-and-period subtitle, "Fig. 2", "i.v." and
+        # so on.
+        bull = None
+        if b.get("bullet") and not bold:
+            cand = re.search(r"\*(?!\*)([^*]{10,})\*(?!\*)", nolink)
+            if (cand and len(re.findall(r"[A-Za-z]{3,}", cand.group(1))) >= 3
+                    and not _looks_like_authors(cand.group(1))):
+                bull = cand.group(1).strip()
         if bold:
             title = bold.group(1).strip()
+        elif bull:
+            title = bull
         elif ital and re.search(r"[A-Za-z]{3,}", ital.group(1)):
             title = ital.group(1).strip()
         else:

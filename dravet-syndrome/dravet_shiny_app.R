@@ -142,8 +142,12 @@ server <- function(input, output, session) {
          BG_CLB = input$clb, BG_VPA = input$vpa)
   })
 
-  regimen <- reactive({
-    tend <- input$tend
+  # The regimen has to be built for the horizon it will be SIMULATED over, not
+  # for the slider's value.  Tabs 9 and 12 run past input$tend; built once at
+  # the slider's horizon, the dosing records stopped there and the patient
+  # silently came off clobazam, valproate and the add-on partway through the
+  # five-year plot that reports their developmental quotient and SUDEP risk.
+  build_regimen <- function(tend) {
     ev <- bind_ev(
       background_reg(input$clb, input$vpa, tend),
       if (input$stp > 0) titrated("STP_G", input$stp, 3, tend),
@@ -158,7 +162,9 @@ server <- function(input, output, session) {
         data.frame(ID = 1, time = 100, amt = 1.0, cmt = "INFECT", evid = 1)
     )
     ev
-  })
+  }
+
+  regimen <- reactive(build_regimen(input$tend))
 
   sim <- reactive({
     m <- param(mod, pset())
@@ -352,7 +358,19 @@ server <- function(input, output, session) {
   })
 
   # ---------------------------------------------------- 7 route decomposition
+  # Only stiripentol and cannabidiol have BOTH a CYP-inhibition route and a
+  # direct target, so only they can be decomposed.  With neither on board the
+  # total effect is the ~-2% observation-window drift, and dividing by it
+  # printed "100.0% PK and 100.0% PD" -- on the tab that carries the model's
+  # central result, in the app's default state.
+  decomposable <- reactive(input$stp > 0 || input$cbd > 0)
+
   decomp_tbl <- reactive({
+    if (!decomposable())
+      return(data.frame(
+        route = "No decomposable add-on selected",
+        `reduction (%)` = NA_real_, `share of total (%)` = NA_real_,
+        check.names = FALSE))
     both <- mcsf_pair(variant())[["reduction"]]
     pk <- mcsf_pair(variant(list(PD_ROUTE = 0)))[["reduction"]]
     pdo <- mcsf_pair(variant(list(PK_ROUTE = 0)))[["reduction"]]
@@ -384,7 +402,10 @@ server <- function(input, output, session) {
       geom_vline(xintercept = 1103, linetype = 2, colour = PAL[1]) +
       annotate("text", x = 1103, y = max(df$mcsf), hjust = -0.05, size = 3.4,
                colour = PAL[1],
-               label = "1103 ng/mL: Hashi 2015 ≥" ) +
+               label = "1103 ng/mL: Hashi 2015 ≥90% control" ) +
+      # the reference line sits left of every simulated point, so the panel
+      # has to be widened or its label is clipped at the axis
+      expand_limits(x = 900) +
       labs(title = "Headroom test: force norclobazam up and change nothing else",
            subtitle = paste("If the benzodiazepine site is already saturated at",
                             "the concentration a standard clobazam dose",
@@ -393,6 +414,16 @@ server <- function(input, output, session) {
   })
 
   output$txt_decomp <- renderUI({
+    if (!decomposable())
+      return(HTML(
+        "<p><b>Set stiripentol or cannabidiol above to run this
+         decomposition.</b> Those are the only two add-ons in the model that
+         have <i>both</i> a CYP2C19-inhibition route into norclobazam and a
+         direct target of their own, so they are the only two whose effect
+         can be split. Fenfluramine and zorevunersen do not inhibit CYP2C19,
+         and clobazam is what the interaction acts on rather than through, so
+         for them the question does not arise. The headroom curve below does
+         not depend on the add-on and is shown regardless.</p>"))
     t <- decomp_tbl()
     HTML(sprintf(
       "<p>With the current regimen the CYP-inhibition route accounts for
@@ -460,7 +491,7 @@ server <- function(input, output, session) {
 
   # ----------------------------------------------------------- 9 fever
   output$p_fever <- renderPlot({
-    ev <- bind_ev(regimen(),
+    ev <- bind_ev(build_regimen(140),
                   data.frame(ID = 1, time = 100, amt = 1.0, cmt = "INFECT",
                              evid = 1))
     hosts <- c(Dravet = 0.5, `Healthy control` = 1.0)
@@ -566,7 +597,7 @@ server <- function(input, output, session) {
   # ------------------------------------------------- 12 long-horizon outcomes
   output$p_long <- renderPlot({
     tend <- max(input$tend, 1095)
-    ev <- bind_ev(regimen(),
+    ev <- bind_ev(build_regimen(tend),
                   data.frame(ID = 1, time = seq(150, tend, by = 91),
                              amt = 0.9, cmt = "INFECT", evid = 1))
     d <- variant(over_dose = ev, tend = tend) %>%
@@ -589,7 +620,7 @@ server <- function(input, output, session) {
 
   output$tbl_long <- renderDT({
     tend <- max(input$tend, 1095)
-    ev <- bind_ev(regimen(),
+    ev <- bind_ev(build_regimen(tend),
                   data.frame(ID = 1, time = seq(150, tend, by = 91),
                              amt = 0.9, cmt = "INFECT", evid = 1))
     tl <- tail(variant(over_dose = ev, tend = tend), 1)

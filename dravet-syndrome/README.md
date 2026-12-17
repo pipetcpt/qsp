@@ -161,9 +161,9 @@ real one:
 | | Model | Observed |
 |---|---|---|
 | Eligible after screening on stiripentol | 48% (60/124) | — |
-| Median residual seizures/month on stiripentol | 8.5 | — |
-| Median further reduction on fenfluramine 0.4 | **52.1%** | 49.0 (placebo-adjusted) |
-| ≥50% responders | **55%** | 54% |
+| Median residual seizures/month on stiripentol | 8.4 | — |
+| Median further reduction on fenfluramine 0.4 | **52.7%** | 49.0 (placebo-adjusted) |
+| ≥50% responders | **57%** | 54% |
 
 Nothing in that section was tuned to it. The fenfluramine parameters came from
 Study 1 in an unselected population, the stiripentol parameters from STICLO,
@@ -188,9 +188,9 @@ upward and changing nothing else:
 | Norclobazam | Concentration | Seizures/month | vs baseline |
 |---|---|---|---|
 | ×1.0 | 1600 ng/mL | 15.00 | — |
-| ×2.5 (the stiripentol interaction) | 3993 ng/mL | 14.76 | **−1.6%** |
+| ×2.5 (the stiripentol interaction) | 3993 ng/mL | 14.75 | **−1.7%** |
 | ×6.0 (the cannabidiol interaction) | 8988 ng/mL | 14.77 | **−1.5%** |
-| ×10 | 13009 ng/mL | 14.81 | −1.3% |
+| ×10 | 13009 ng/mL | 14.80 | −1.3% |
 
 A six-fold rise in norclobazam — the entire measured magnitude of the
 cannabidiol interaction — buys essentially nothing. The curve even **turns
@@ -299,11 +299,11 @@ because it acts at the root node and never touches the benzodiazepine site.
 | Regimen | MCSF | vs reference | Somnolence | pp per unit sedation |
 |---|---|---|---|---|
 | Clobazam 0.5 alone (reference) | 15.35 | — | 0.388 | — |
-| Clobazam 1.0 (dose doubled) | 15.03 | +2.3% | 0.477 | 25 |
-| + stiripentol 50 | 3.59 | +76.7% | 0.496 | 712 |
-| + cannabidiol 20 | 11.66 | +24.2% | 0.555 | 145 |
-| + fenfluramine 0.7 | 6.64 | +56.8% | 0.388 | **free** |
-| + zorevunersen | 9.17 | +40.4% | 0.388 | **free** |
+| Clobazam 1.0 (dose doubled) | 15.00 | +2.3% | 0.477 | 26 |
+| + stiripentol 50 | 3.61 | +76.5% | 0.496 | 711 |
+| + cannabidiol 20 | 11.67 | +24.0% | 0.555 | 144 |
+| + fenfluramine 0.7 | 6.64 | +56.7% | 0.388 | **free** |
+| + zorevunersen | 9.40 | +38.8% | 0.388 | **free** |
 
 "Free" means the arm reduced seizures with no added sedation at all, because it
 does not touch the benzodiazepine site. Doubling clobazam is the opposite
@@ -316,9 +316,9 @@ cannabidiol while *cutting* clobazam improves both endpoints at once:
 
 | Clobazam (mg/kg/day) | Reduction | Somnolence | Norclobazam |
 |---|---|---|---|
-| 0.50 | 22.3% | 0.555 | 9.16 |
-| 0.30 | 25.5% | 0.518 | 5.49 |
-| 0.20 | **28.7%** | **0.479** | 3.66 |
+| 0.50 | 22.2% | 0.555 | 9.16 |
+| 0.30 | 25.6% | 0.518 | 5.49 |
+| 0.20 | **28.8%** | **0.479** | 3.66 |
 
 ## 8. Long-horizon outcomes (5 years, febrile illness each quarter)
 
@@ -369,7 +369,7 @@ genotype-independence of stiripentol response.
 ## 10. Known misses, stated rather than buried
 
 1. **The stiripentol response distribution is too tightly clustered.** The
-   model puts 94% of virtual patients over the 50% responder line against an
+   model puts 93% of virtual patients over the 50% responder line against an
    observed 71% in STICLO, and reaches nobody at 100% against an observed 9/21
    seizure-free. Both errors point the same way: there is no genuine
    non-responder subpopulation. Kouga 2015 found 3 of 8 patients with no
@@ -423,6 +423,34 @@ The seizure rate has a physiological ceiling (`LAM_MAX`), with events crowding
 into status epilepticus as it saturates. This is not cosmetic: without it the
 sodium-channel-blocker arm diverges numerically to 10^19 seizures/month instead
 of predicting what actually happens to those patients, which is status.
+
+---
+
+## 12. Validation record (2026-12-17)
+
+Re-checked end to end under mrgsolve 2.0.1 and R 4.3.3; the full record is in
+[`../validation.md`](../validation.md). The model compiled on the first
+attempt, **17/17 diagnostics passed**, all 21 scenarios ran, and the R and
+Python implementations agreed with each other and with this page. All **154
+PMIDs were fetched from PubMed and every cited title matched its record** —
+the first time they had actually been machine-checked, because
+`scripts/validate_refs.py` read only numbered reference lists and silently
+parsed this bullet-style file as three entries. Four defects were fixed:
+
+1. The ketogenic diet was applied from `t = 0`, so it lowered the baseline
+   observation window as much as the maintenance window and the trial-style
+   read-out scored it at **−1.4%**. It now starts with the other add-ons on
+   day 42 (`KETO_T0`) and scores **33.1%**.
+2. `$TABLE` recomputed the protection term without the adenosine node that
+   `$ODE` includes, so the captured `EI` and `MCSF` would have stopped
+   describing the integrated hazard had `EMAX_ADEN` ever been made non-zero.
+3. The Shiny app built its dosing records for the slider's horizon but ran
+   tabs 9 and 12 past it, so in the five-year plot the patient came off
+   clobazam, valproate and the add-on on day 140 — in the tab that reports
+   developmental quotient and SUDEP risk.
+4. Tab 7, which carries the central result, divided by the ~−2% drift when no
+   add-on was selected and announced "100.0% PK and 100.0% PD" in the app's
+   default state.
 
 ---
 

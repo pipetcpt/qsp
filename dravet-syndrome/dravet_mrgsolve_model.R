@@ -192,6 +192,7 @@ EMAX_ADEN : 0.0 : Adenosine contribution (deliberately zero; see README)
 EC50_ADEN : 0.30 : Adenosine EC50 (mg/L)
 EMAX_KETO : 0.22 : Ketogenic diet contribution
 KETO     : 0.0  : Ketogenic diet switch
+KETO_T0  : 42.0 : Day the ketogenic diet starts (matches ADDON_START)
 // ---------------- seizure hazard ----------------------------------------
 HAZ0     : 1.03669 : Hazard scale, set so baseline MCSF is 15/month
 EI0      : 1.00 : E:I normalisation
@@ -434,7 +435,12 @@ double cbd_drive = PD_ROUTE * (c_cbd + W_7OH * c_7oh);
 double e_cbd = EMAX_CBD * cbd_drive / (EC50_CBD_PD + cbd_drive);
 dxdt_ADEN = K_ADEN * (cbd_drive - ADEN);
 double e_aden = EMAX_ADEN * ADEN / (EC50_ADEN + ADEN);
-double prot_ind = 1.0 + e_5ht + e_s1 + e_cbd + e_aden + EMAX_KETO * KETO;
+// The diet is an ADD-ON, so it has to start when the other add-ons start.
+// Applied from time 0 it lowers the baseline observation window as much as
+// the maintenance window, and the trial-style read-out then scores the most
+// effective non-drug intervention in the file at -1.4%.
+double keto_on = (SOLVERTIME >= KETO_T0) ? KETO : 0.0;
+double prot_ind = 1.0 + e_5ht + e_s1 + e_cbd + e_aden + EMAX_KETO * keto_on;
 
 // ---- E:I balance and seizure hazard -------------------------------------
 double inh = cap_int * gain_pam * gain_stp * gain_vpa * (1.0 - REMOD);
@@ -508,11 +514,15 @@ double GAIN_PAM = 1.0 + EMAX_PAM * RGABA * PAM / (1.0 + PAM);
 double PSTP = PD_ROUTE * C_STP / EC50_PAM_STP;
 double GAIN_STP = 1.0 + EMAX_STP_SITE * PSTP / (1.0 + PSTP);
 double GAIN_VPA = 1.0 + EMAX_VPA * C_VPA / (EC50_VPA + C_VPA);
+// Must mirror prot_ind in $ODE term for term, or the captured EI/MCSF stop
+// describing the hazard that was actually integrated.  The adenosine term is
+// zero today only because EMAX_ADEN is zero.
 double PROT = 1.0 + EMAX_5HT * HT5 / (EC50_5HT + HT5)
                   + EMAX_S1 * C_FFA / (EC50_S1 + C_FFA)
                   + EMAX_CBD * (PD_ROUTE * (C_CBD + W_7OH * C_7OH))
                     / (EC50_CBD_PD + PD_ROUTE * (C_CBD + W_7OH * C_7OH))
-                  + EMAX_KETO * KETO;
+                  + EMAX_ADEN * ADEN / (EC50_ADEN + ADEN)
+                  + EMAX_KETO * ((TIME >= KETO_T0) ? KETO : 0.0);
 double INH = CAP_INT * GAIN_PAM * GAIN_STP * GAIN_VPA * (1.0 - REMOD);
 if(INH < 1e-9) INH = 1e-9;
 double EI = (CAP_PYR / PROT) / INH;
