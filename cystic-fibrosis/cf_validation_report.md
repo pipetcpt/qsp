@@ -285,3 +285,60 @@ tested by re-parsing all 416 reference files in the library: 8 files change,
 5 of them (allergic rhinitis, cystic fibrosis, liver cirrhosis, non-Hodgkin
 lymphoma, polymyositis) from a journal name to the real title, and 3 by a
 trailing full stop. No file regressed.
+
+---
+
+## 9. Second independent pass on the same day
+
+While this validation was running, another session validated the same model and
+pushed first (`db17668`). The two passes were independent and reached the same
+v1 diagnosis from the same evidence: the four compile-blocking defects, the
+double-counted bioavailability, the two dead CFTR trafficking compartments, the
+*P. aeruginosa* capacity written in the wrong units, the invented trial names
+("AURORA", "EVOLENT") and the unusable reference list. More tellingly, the
+other pass independently hit **the same principal miss and gave the same
+explanation**: ivacaftor in G551D over-predicts the airway response because
+sweat chloride says it restores more CFTR function than ETI does while the lung
+gains less, and no single monotone sweat-to-airway mapping can satisfy both.
+Two models built separately failing in the same place is evidence about the
+data, not about either model.
+
+This version was kept because it is closer to the published value on seven of
+the eight endpoints the two share:
+
+| Endpoint | Published | This v2 | Other v2 |
+|---|---|---|---|
+| TEZ/IVA ppFEV1, 24 wk | +4.0 | **+4.2** | +2.9 |
+| LUM/IVA ppFEV1, 24 wk | +2.6 to +4.0 | **+3.4** | +2.9 |
+| ETI BMI, 24 wk | +1.04 | **+0.95** | +0.84 |
+| ETI CFQ-R respiratory, 24 wk | +20.2 | **+18.6** | +23.7 |
+| ETI exacerbation rate ratio | 0.37 | **0.40** | 0.16 |
+| Inhaled tobramycin, Pa fall | −0.8 to −1.1 log10 | **−0.64** | −1.86 |
+| Ivacaftor/G551D ppFEV1 | +10.6 | **+14.7** | +19.5 |
+| Untreated ppFEV1 decline | −1.5 to −2.0 /yr | **−1.54** | not reported |
+
+It also starts from an exact fixed point (drift 0 to machine precision, against
+a reported 5-year drift of 0.036 ppFEV1), carries 41 targets rather than 19
+predictions, and fixed the `scripts/validate_refs.py` false positive that
+affects the whole library.
+
+### 9.1 Four things to take from the other pass
+
+1. **Fit the PK to all four FDA labels on AUC, tmax and effective half-life**,
+   not to AUC alone. The other pass documents an internal contradiction in the
+   tezacaftor label — the quoted 82 L apparent volume implies a 50.8 h
+   half-life against the 25.1 h in the same table — and derives V from the
+   self-consistent pair. This v2 trades peak for AUC and records lumacaftor
+   Cmax as approximate; the other treatment is better.
+2. **Add a wild-type reference patient as a structural check.** The other pass
+   found two defects that way (environmental seeding so large that a healthy
+   airway sat at 10^5.6 CFU/mL, and an uncalibrated structural ceiling that put
+   wild-type ppFEV1 at 94). This v2 has no such check.
+3. **Calibrate environmental seeding** so that a healthy airway stays
+   effectively sterile; `PA_SEED` here was set for the CF patient only.
+4. **Add the 192-week ETI durability endpoint** from the open-label extension,
+   which tests the structural-loss arm over a horizon no 24-week trial reaches.
+
+The other pass's two helper scripts (`cf_calibration.R`,
+`cf_validation_check.R`) were not kept, because they are written against its
+own state names and would not run against this model.

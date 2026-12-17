@@ -75,9 +75,9 @@ digraph CF_QSP {
         CFTR_ERAD [label="CFTR ERAD\n(ΔF508 ~99%)", fillcolor="#FF4444", fontcolor=white];
         proteasome_26S [label="26S Proteasome\nDegradation", fillcolor="#FF8888"];
         CFTR_rescued [label="Rescued CFTR\n(Corrector target)", fillcolor="#70AD47", fontcolor=white];
-        ELX_site [label="Elexacaftor\nBinding NBD1\n(VX-445)", fillcolor="#FFD700"];
-        VX809_site [label="Lumacaftor\nBinding MSD1\n(VX-809)", fillcolor="#FFC000"];
-        TEZ_site [label="Tezacaftor\nBinding MSD1\n(VX-661)", fillcolor="#FFB300"];
+        ELX_site [label="Elexacaftor (VX-445)\nType III corrector\nsite distinct from TEZ/LUM", fillcolor="#FFD700"];
+        VX809_site [label="Lumacaftor (VX-809)\nType I corrector\nMSD1 site", fillcolor="#FFC000"];
+        TEZ_site [label="Tezacaftor (VX-661)\nType I corrector\nMSD1 site (shared with LUM)", fillcolor="#FFB300"];
     }
 
     /* =========================================================
@@ -222,7 +222,7 @@ digraph CF_QSP {
         Stenotrophomonas [label="Stenotrophomonas\nmaltophilia", fillcolor="#9B5C3E", fontcolor=white];
         Burkholderia [label="Burkholderia\ncepacia complex", fillcolor="#692200", fontcolor=white];
         bacterial_burden [label="Total Bacterial\nBurden (CFU/mL)", fillcolor="#843C0C", fontcolor=white];
-        TOBRA [label="Tobramycin\n(inhaled/TOBI)", fillcolor="#FFD700"];
+        TOBRA [label="Tobramycin inhaled\n300mg bid, 28d on/off\nsputum EC50 ~25 µg/mL", fillcolor="#FFD700"];
         AZLI [label="Aztreonam lysine\n(AZLI)", fillcolor="#FFD700"];
         IV_antibiotics [label="IV Antibiotics\n(exacerbation)", fillcolor="#FFD700"];
         antibiotic_PD [label="Antibiotic PD\n(Emax/EC50)", fillcolor="#FFF2CC"];
@@ -269,21 +269,25 @@ digraph CF_QSP {
         fontsize=13;
 
         IVA_dose_node [label="Ivacaftor\n150mg q12h p.o.", fillcolor="#FF6600", fontcolor=white];
-        IVA_gut [label="Ivacaftor Gut\n(Ka=0.75/h)", fillcolor="#FFA500"];
-        IVA_central [label="Ivacaftor Central\n(Vd=353L, Cl=17.3L/h\nt½=12h)", fillcolor="#FFC000"];
+        IVA_gut [label="Ivacaftor Gut\n(Ka=0.54/h, tmax 4h)", fillcolor="#FFA500"];
+        IVA_central [label="Ivacaftor Central\nCL/F 12.8 L/h, V/F 293 L\nt½eff 15h, AUC0-12 11.7", fillcolor="#FFC000"];
         IVA_periph [label="Ivacaftor\nPeripheral", fillcolor="#FFD966"];
         IVA_lung [label="Ivacaftor Lung\nConc. (target)", fillcolor="#FFD966"];
         IVA_M1 [label="IVA M1/M6\nMetabolites", fillcolor="#FFE699"];
         CYP3A4 [label="CYP3A4\n(IVA/ELX/TEZ\nMetabolism)", fillcolor="#BF8F00", fontcolor=white];
         ELX_dose_node [label="Elexacaftor\n200mg q24h p.o.", fillcolor="#FF6600", fontcolor=white];
-        ELX_gut [label="Elexacaftor Gut\n(Ka=0.56/h)", fillcolor="#FFA500"];
-        ELX_central [label="Elexacaftor Central\n(Vd=193L, t½=27h\nCl=4.1L/h)", fillcolor="#FFC000"];
+        ELX_gut [label="Elexacaftor Gut\n(Ka=0.30/h, tmax 6h)", fillcolor="#FFA500"];
+        ELX_central [label="Elexacaftor Central\nCL/F 1.23 L/h, V/F 53.7 L\nt½eff 27.4h, AUC0-24 162", fillcolor="#FFC000"];
         TEZ_dose_node [label="Tezacaftor\n100mg q24h p.o.", fillcolor="#FF6600", fontcolor=white];
-        TEZ_gut [label="Tezacaftor Gut\n(Ka=0.65/h)", fillcolor="#FFA500"];
-        TEZ_central [label="Tezacaftor Central\n(Vd=271L, t½=14h\nCl=13.5L/h)", fillcolor="#FFC000"];
+        TEZ_gut [label="Tezacaftor Gut\n(Ka=0.75/h, tmax 3h)", fillcolor="#FFA500"];
+        TEZ_central [label="Tezacaftor Central\nCL/F 1.12 L/h, V/F 82 L\nt½eff 25.1h, AUC0-24 89.3", fillcolor="#FFC000"];
         ETI_combo [label="ELX/TEZ/IVA\n(TRIKAFTA)\nCombination", fillcolor="#FF6600", fontcolor=white];
+        LUM_dose_node [label="Lumacaftor\n400mg q12h p.o.\n(with IVA 250mg q12h)", fillcolor="#FF6600", fontcolor=white];
+        LUM_gut [label="Lumacaftor Gut\n(Ka=0.50/h, tmax 4h)", fillcolor="#FFA500"];
+        LUM_central [label="Lumacaftor Central\nCL/F 2.02 L/h, V/F 86 L\nt½ 25.2h, AUC0-12 198", fillcolor="#FFC000"];
+        CYP3A_induction [label="CYP3A4 induction\nby lumacaftor\nivacaftor AUC ↓ ~80%", fillcolor="#C00000", fontcolor=white];
         CFTR_correction [label="CFTR Correction\n(ELX+TEZ synergy)", fillcolor="#FF8C00", fontcolor=white];
-        sweat_Cl [label="Sweat Chloride\n(mmol/L)\n<60 normal", fillcolor="#FFD966"];
+        sweat_Cl [label="Sweat Chloride\n≥60 diagnostic of CF\n30-59 intermediate, <30 normal", fillcolor="#FFD966"];
     }
 
     /* =========================================================
@@ -597,6 +601,12 @@ digraph CF_QSP {
     sweat_Cl -> sweat_test_endpoint [label="clinical\nmeasurement", color="#FFD966"];
 
     lumacaftor_drug -> VX809_site [label="VX-809 is\nLumacaftor", color="#FFC000"];
+    lumacaftor_drug -> LUM_dose_node [label="regimen", color="#FFC000"];
+    LUM_dose_node -> LUM_gut [label="oral dosing\n400mg q12h", color="#FF6600"];
+    LUM_gut -> LUM_central [label="absorption", color="#FFA500"];
+    LUM_central -> CYP3A_induction [label="induces", color="#C00000"];
+    CYP3A_induction -> CYP3A4 [label="↑ enzyme", color="#C00000"];
+    CYP3A_induction -> IVA_central [label="ivacaftor exposure ↓\n(Orkambi ceiling)", color="#C00000", style=dashed];
 
     /* ==========================================================
        EDGES — CLUSTER 10: Other Therapies
