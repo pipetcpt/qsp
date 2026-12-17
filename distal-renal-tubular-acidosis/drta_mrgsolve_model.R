@@ -1,6 +1,6 @@
 ## ===========================================================================
 ##  DISTAL RENAL TUBULAR ACIDOSIS (dRTA) — QSP MODEL FOR mrgsolve
-##  56 ODEs · 28 treatment scenarios · time unit = HOURS
+##  56 ODEs · 28 treatment scenarios · time unit = HOURS · v1.1 (validated 2026-12-17)
 ## ===========================================================================
 ##
 ##  STRUCTURAL THESIS — four claims, each of which the equations make computable
@@ -54,7 +54,7 @@
 ##   * B22CS 24-month extension, n=30 (PMID 33635379, 36529656): plasma HCO3-
 ##     in range at 69-86% of visits, K+ at 83-93%; adherence >=75% in 79%;
 ##     spine BMD z-score significantly increased (p=0.024).
-##   * B22CS 6-year follow-up, n=30, mean age 10.6 +/- 6.0 y (PMID 40801206):
+##   * B22CS 6-year follow-up, n=30, mean age 10.6 +/- 6.0 y (PMID 40804680):
 ##     plasma HCO3- 22.0 +/- 3.2 -> 22.6 +/- 2.5 mmol/L (NS);
 ##     height z -0.6 +/- 1.0 -> -0.3 +/- 1.0 (p=0.03);
 ##     eGFR 105 +/- 17 -> 104 +/- 20 mL/min/1.73m2 (NS);
@@ -65,8 +65,9 @@
 ##     held above 7 for 24 h at 1.44 mEq/kg twice daily; 0.98-2.88 mEq/kg/day
 ##     non-saturating.
 ##   * Lemann 1999 (PMID 9873210): urinary Ca varies with net acid excretion by
-##     0.035 mmol/mEq.  This is a VALIDATION TARGET, not a tuned coefficient —
-##     the model returns 0.0357 mmol/mEq.
+##     0.035 mmol/mEq.  v1 called this "a validation target, not a tuned coefficient";
+##     the model returns 0.0364 mmol/mEq -- but kUCa_NEAP = 0.035 IS that slope,
+##     so this is a consistency check, not an independent validation (v1.1).
 ##   * Normal minimum urine pH < 5.45 after NH4Cl loading; dRTA cannot go below
 ##     5.5 (PMID 34973150, 2081516, 30139458).
 ##   * Fractional excretion of HCO3- < 3% in dRTA vs > 15% in proximal RTA
@@ -83,13 +84,34 @@
 ##  Known misfits are listed in drta_references.md and in the directory
 ##  README.md — they are stated, not hidden.
 ##
+##  v1.1 — VALIDATION 2026-12-17 (Claude Code routine, claude-opus-5-5)
+##  ---------------------------------------------------------------------------
+##  First time this file was run in R (4.3.3, mrgsolve 2.0.1).  Fixed:
+##   (1) bare `#define` in $GLOBAL -> mread() failed to parse
+##   (2) event data frames had no ID column -> all 28 scenarios errored
+##   (3) warm-started 12-step urine-pH bisection made the RHS noisy and
+##       (4) conditional-integration anti-windup chattered on the rail:
+##       10 untreated days took 6 min; now ~0.1 s (history-free 44-step
+##       bisection; back-calculation anti-windup, kAW_VH)
+##   (5) $MAIN overwrote every <cmt>_0, so init() overrides in S22, S27, S28
+##       were silently ignored
+##   (6) lesion / Na-alkali K+ secretion not scaled by plasma K+ -> no K+
+##       steady state in severe disease (K+ pinned at the 1.4 clamp)
+##   (7) nephrocalcinosis driven by instantaneous SS > 1, which a HEALTHY
+##       child exceeds -> healthy eGFR 115 -> 93 in 5 y; now 24-h SS > SS_crit
+##   (8) kz_loss 40x too large -> healthy child BMD z drifting to -4.5,
+##       untreated child -39 in 3 y; refit to B22CS (-1.1 -> -0.79 over 6 y)
+##   (9) S27 double-counted CKD (GFR0 48 x NEPH 0.44); S28 KDEF inconsistent
+##  The Lemann slope (kUCa_NEAP = 0.035) is an INPUT, not a validation.
+##  See drta_validation_report.md and drta_validate.R.
+##
 ##  USAGE
 ##  ---------------------------------------------------------------------------
 ##    library(mrgsolve); library(dplyr)
-##    mod <- mread("drta_mrgsolve_model.R")
-##    out <- sim_scenario(mod, "S07_ADV7103_BID")
+##    mod <- mread("drta_mrgsolve_model.R"); E <- mod@envir
+##    out <- E$sim_scenario(mod, "S15_ADV7103_BID")
 ##    plot(out, HCO3_e + UpH_s + UCit_s + SS_s ~ time/24)
-##    run_all_scenarios(mod)                 # all 28 scenarios, summary table
+##    E$run_all_scenarios(mod)               # all 28 scenarios, summary table
 ## ===========================================================================
 
 $PROB
@@ -144,6 +166,7 @@ gIC     :   0.045: dpHi / dHCO3 (per mmol/L)
 kI_VH   :   0.011: integral gain (/h per mmol/L) — trafficking, tau ~ days
 kP_VH   :   0.125: proportional gain (per mmol/L) — cell-pH sensing
 VH_max  :   1.0 : ACTUATOR CEILING — never exceeded
+kAW_VH  :   2.0 : back-calculation anti-windup gain (/h) [v1.1, numerical]
 Jh_max_ref: 11.0: maximal distal H+ secretion (mEq/h per 1.73m2)
 dpH_max :   2.95: maximal blood->urine pH gradient in health
 
@@ -203,8 +226,8 @@ K_pl0   :   4.20: normal plasma K+ (mmol/L)
 kKdef   :   4.30: deficit gearing (mmol per kg per mmol/L)
 tau_K   :   6.0 : (h)
 nK_sec  :   2.0 : exponent of the renal K+ secretion / plasma K+ relation
-kK_H    :   0.55: extra K+ secretion per mEq/h of unmet acid load
-kK_Na   :   0.030: extra K+ secretion per mEq/h of Na-based alkali
+kK_H    :   1.00: extra K+ secretion per mEq/h of unmet acid load at K0 [v1.1 refit, was 0.55]
+kK_Na   :   0.045: extra K+ secretion per mEq/h of Na-based alkali at K0 [v1.1 refit, was 0.030]
 kK_aldo :   1.20: aldosterone effect on K+ secretion
 kK_shift:   1.60: acidaemic K+ shift out of cells (mmol/L per pH unit)
 kK_hctz :   0.45: thiazide kaliuresis
@@ -240,8 +263,8 @@ kbALP   :  55.0 : acid effect on bone ALP
 tau_OSM : 720.0 : osteomalacia index time constant (h)
 kOSM    :   1.30: acid drive
 kOSM_D  :   0.90: vitamin-D-deficiency drive
-kz_catch:   6.0e-6: BMD z-score catch-up (/h) [FITTED]
-kz_loss :   1.05e-3: BMD z-score loss per (mEq/h) bone base flux [FITTED]
+kz_catch:   7.3e-6: BMD z-score catch-up (/h) [FITTED v1.1 to B22CS -1.1 -> -0.8 over 6 y; was 6.0e-6]
+kz_loss :   2.6e-5: BMD z-score loss per (mEq/h per 70 kg) bone base flux [FITTED v1.1; v1 1.05e-3 put a HEALTHY child at z -4.5]
 
 ## ---- non-bicarbonate buffer (the apparent bicarbonate space) ------------
 ## normal apparent space ~0.5 L/kg = ECF 0.20 + buffer 0.30; the buffer arm
@@ -272,6 +295,7 @@ tau_UVol:  12.0 : (h)
 ## ---- crystallisation / nephrocalcinosis / CKD ---------------------------
 Ksp_ref :   4.25: brushite normalisation — SS = 1 is the threshold
 tau_SS  :  12.0 : (h)
+SS_crit :   2.5 : metastable limit of the smoothed index for deposition [v1.1]
 kNC     :   1.05e-4: nephrocalcinosis accrual
 nNC     :   1.35: supersaturation exponent
 kNC_res :   1.10e-5: nephrocalcinosis resolution
@@ -378,7 +402,7 @@ AG_acid  : NH4Cl / mineral acid load in gut (mEq)
 
 ## ===========================================================================
 $GLOBAL
-#define _MRG_DRTA_
+// (v1 had a bare `#define _MRG_DRTA_` here; mrgsolve 2.x cannot parse a valueless #define)
 
 // --- subject-derived quantities, assigned in $MAIN, used in $ODE ----------
 double HCO3_set, THR_bic, NEAP_kg, Jh_max, NH3P0, Tm_cit, Km_cit, TAoth;
@@ -438,35 +462,26 @@ double solve_urine_pH(double Jcap, double pH_floor, double HCO3_del,
                       double TAo, double pKaPi, double pKaOth, double pKa3,
                       double pco2u, double UVol_h, double pKtrap, double strap,
                       double pHbl, double guess) {
-  double abs_lo = (pH_floor + 1e-4 > 4.20) ? pH_floor + 1e-4 : 4.20;
-  double lo = abs_lo, hi = 8.40;
-  if (guess > 0.0) {                                    // warm-start bracket
-    double g_lo = guess - 0.45, g_hi = guess + 0.45;
-    if (g_lo > lo) lo = g_lo;
-    if (g_hi < hi) hi = g_hi;
-    if (lo >= hi) { lo = abs_lo; hi = 8.40; }
-  }
-  double flo = urine_F(lo, Jcap, pH_floor, HCO3_del, Pi_load, NH3_avail,
-                       Cit_load, TAo, pKaPi, pKaOth, pKa3, pco2u, UVol_h,
-                       pKtrap, strap, pHbl);
-  double fhi = urine_F(hi, Jcap, pH_floor, HCO3_del, Pi_load, NH3_avail,
-                       Cit_load, TAo, pKaPi, pKaOth, pKa3, pco2u, UVol_h,
-                       pKtrap, strap, pHbl);
-  if (flo > 0.0) {                                      // widen downward
-    if (abs_lo < lo &&
-        urine_F(abs_lo, Jcap, pH_floor, HCO3_del, Pi_load, NH3_avail, Cit_load,
-                TAo, pKaPi, pKaOth, pKa3, pco2u, UVol_h, pKtrap, strap, pHbl)
-        <= 0.0) { lo = abs_lo; }
-    else return lo;
-  }
-  if (fhi < 0.0) {                                      // widen upward
-    if (hi < 8.40 &&
-        urine_F(8.40, Jcap, pH_floor, HCO3_del, Pi_load, NH3_avail, Cit_load,
-                TAo, pKaPi, pKaOth, pKa3, pco2u, UVol_h, pKtrap, strap, pHbl)
-        >= 0.0) { hi = 8.40; }
-    else return hi;
-  }
-  for (int i = 0; i < 12; ++i) {
+  // v1.1 (validation 2026-12-17): v1 bisected 12 times inside a +/-0.45 pH
+  // bracket centred on the PREVIOUS call's root (a global mutated inside the
+  // derivative).  The returned root therefore depended on the solver's call
+  // history and was only good to +/-0.0005 pH, i.e. the right-hand side was
+  // NOISY.  lsoda at rtol 1e-8 answered that noise by collapsing its step
+  // size: 3 simulated days took 58 s and a 120-day run did not finish in
+  // 5 min.  F(pH) is strictly monotone, so a fixed-bracket bisection run to
+  // machine-level precision (44 halvings of <= 4.2 pH units -> < 3e-13) gives
+  // a history-free, effectively smooth root at negligible extra cost.
+  // `guess` is kept in the signature for compatibility and is ignored.
+  (void)guess;
+  double lo = (pH_floor + 1e-4 > 4.20) ? pH_floor + 1e-4 : 4.20;
+  double hi = 8.40;
+  if (urine_F(lo, Jcap, pH_floor, HCO3_del, Pi_load, NH3_avail, Cit_load,
+              TAo, pKaPi, pKaOth, pKa3, pco2u, UVol_h, pKtrap, strap, pHbl)
+      >= 0.0) return lo;
+  if (urine_F(hi, Jcap, pH_floor, HCO3_del, Pi_load, NH3_avail, Cit_load,
+              TAo, pKaPi, pKaOth, pKa3, pco2u, UVol_h, pKtrap, strap, pHbl)
+      <= 0.0) return hi;
+  for (int i = 0; i < 44; ++i) {
     double mid = 0.5 * (lo + hi);
     if (urine_F(mid, Jcap, pH_floor, HCO3_del, Pi_load, NH3_avail, Cit_load,
                 TAo, pKaPi, pKaOth, pKa3, pco2u, UVol_h, pKtrap, strap, pHbl)
@@ -561,40 +576,46 @@ F_AG_K     = adh_;
 F_AG_KCl   = adh_;
 
 // --- initial conditions ---------------------------------------------------
-CIT_pl_0 = CIT_pl0;
-HCO3_e_0 = HCO3_set;
-PaCO2_0  = PaCO2_ref;           // NOTE: `<cmt>_0` is the initial condition;
+// v1.1: in mrgsolve an assignment to <cmt>_0 in $MAIN OVERRIDES init().  v1
+// assigned every initial value unconditionally, so the scenario overrides
+// (S22 BMDz = -1.1; S27 NEPH = 0.44, NC, FIB, BMDz; S28 K_pl = 1.9,
+// KDEF = 1150) were silently discarded -- the hypokalaemic-paralysis scenario
+// never started paralysed.  Each default is now applied only when the caller
+// left the compartment at its declared value of 0.  (BMDz has a default of 0,
+// so it is no longer assigned at all.)
+if (CIT_pl_0 == 0.0) CIT_pl_0 = CIT_pl0;
+if (HCO3_e_0 == 0.0) HCO3_e_0 = HCO3_set;
+if (PaCO2_0 == 0.0)  PaCO2_0 = PaCO2_ref;           // NOTE: `<cmt>_0` is the initial condition;
                                 // the PARAMETER is deliberately named
                                 // PaCO2_ref to avoid that collision.
-pHi_PT_0 = pHi_PT0;
-pHi_IC_0 = pHi_IC0;
-VH_0     = 0.60;
-PEND_0   = PEND0;
-NH3P_0   = NH3P0;
-NDC1_0   = 1.0;
-NEPH_0   = 1.0;
-K_pl_0   = K_pl0;
-Cl_pl_0  = 104.0;
-VECF_0   = VECF0;
-ALDO_0   = 1.0;
-Ca_pl_0  = Ca_pl0;
-PTH_0    = PTH0;
-Pi_pl_0  = Pi_pl0;
-BLAB_0   = BLAB0;
-BMIN_0   = 1.0;
-OC_0     = 1.0;
-OB_0     = 1.0;
-bALP_0   = bALP0;
-BMDz_0   = 0.0;
-UCa_s_0  = UCa0 * BW;
-UCit_s_0 = 3.0;
-UpH_s_0  = 6.0;
-UVol_s_0 = UVol_kg * BW;
-SS_s_0   = 1.0;
-IGF1_0   = IGF1_ref;
-MUS_0    = 1.0;
-ADH_0    = ADH_ref;
-C_25D_0  = 28.0;
+if (pHi_PT_0 == 0.0) pHi_PT_0 = pHi_PT0;
+if (pHi_IC_0 == 0.0) pHi_IC_0 = pHi_IC0;
+if (VH_0 == 0.0)     VH_0 = 0.60;
+if (PEND_0 == 0.0)   PEND_0 = PEND0;
+if (NH3P_0 == 0.0)   NH3P_0 = NH3P0;
+if (NDC1_0 == 0.0)   NDC1_0 = 1.0;
+if (NEPH_0 == 0.0)   NEPH_0 = 1.0;
+if (K_pl_0 == 0.0)   K_pl_0 = K_pl0;
+if (Cl_pl_0 == 0.0)  Cl_pl_0 = 104.0;
+if (VECF_0 == 0.0)   VECF_0 = VECF0;
+if (ALDO_0 == 0.0)   ALDO_0 = 1.0;
+if (Ca_pl_0 == 0.0)  Ca_pl_0 = Ca_pl0;
+if (PTH_0 == 0.0)    PTH_0 = PTH0;
+if (Pi_pl_0 == 0.0)  Pi_pl_0 = Pi_pl0;
+if (BLAB_0 == 0.0)   BLAB_0 = BLAB0;
+if (BMIN_0 == 0.0)   BMIN_0 = 1.0;
+if (OC_0 == 0.0)     OC_0 = 1.0;
+if (OB_0 == 0.0)     OB_0 = 1.0;
+if (bALP_0 == 0.0)   bALP_0 = bALP0;
+if (UCa_s_0 == 0.0)  UCa_s_0 = UCa0 * BW;
+if (UCit_s_0 == 0.0) UCit_s_0 = 3.0;
+if (UpH_s_0 == 0.0)  UpH_s_0 = 6.0;
+if (UVol_s_0 == 0.0) UVol_s_0 = UVol_kg * BW;
+if (SS_s_0 == 0.0)   SS_s_0 = 1.0;
+if (IGF1_0 == 0.0)   IGF1_0 = IGF1_ref;
+if (MUS_0 == 0.0)    MUS_0 = 1.0;
+if (ADH_0 == 0.0)    ADH_0 = ADH_ref;
+if (C_25D_0 == 0.0)  C_25D_0 = 28.0;
 
 ## ===========================================================================
 $ODE
@@ -695,8 +716,16 @@ double VHc   = VHraw;
 if (VHc > VH_max) VHc = VH_max;
 if (VHc < 0.0)    VHc = 0.0;
 double dVH = kI_VH * err;
-// anti-windup: stop integrating once the EFFECTIVE actuator is railed
-if ((VHraw >= VH_max && dVH > 0.0) || (VHraw <= 0.0 && dVH < 0.0)) dVH = 0.0;
+// anti-windup.  v1 used conditional integration (dVH = 0 whenever the
+// actuator is railed and err would push it further).  Under the diurnal acid
+// load a railed patient crosses VHraw = VH_max several times a day, and the
+// right-hand side then switches discontinuously between 0 and kI*err; lsoda
+// chattered on that switch (10 untreated days took 6 min).  v1.1 uses the
+// standard back-calculation scheme, which is continuous: the integrator is
+// bled back toward the rail at rate kAW_VH (/h) by the clamped excess.
+// Behaviour away from the rails is unchanged; on the rail VHc = VH_max as
+// before, and recovery from saturation is no slower than with v1.
+dVH = dVH - kAW_VH * (VHraw - VHc);
 dxdt_VH = dVH;
 
 // ---------------- distal H+ secretion and the urine-pH root ---------------
@@ -785,10 +814,18 @@ double K_in = F_Kdiet * Kdiet_h + K_abs_K;
 // aldosterone arm, so plasma K+ was almost undefended -- tripling K+ intake
 // with K-citrate drove it to 6.6 mmol/L and Na-based alkali drove it to 1.4.
 // Real K+ homeostasis has very high loop gain.
-double Ksec = kK_sec * K_pl0 * pow(K_pl / K_pl0, nK_sec) * BW / 24.0
+// v1.1: the lesion (Hdef) and Na-alkali arms were NOT scaled by the K+
+// driving force, so in a severe infant the extra secretion exceeded dietary
+// intake at every plasma K+: KDEF grew without bound (227 mmol in an 8-kg
+// infant by day 240) and plasma K+ sat on its 1.4 mmol/L clamp.  Distal K+
+// secretion through ROMK/BK needs cell K+, so every secretory arm now carries
+// the same (K/K0)^nK factor, which guarantees a steady state.  kK_H and kK_Na
+// were re-fitted so that untreated complete dRTA in a child keeps K+ ~3.1.
+double kfac = pow(((K_pl > 0.5) ? K_pl : 0.5) / K_pl0, nK_sec);
+double Ksec = kK_sec * K_pl0 * kfac * BW / 24.0
               * (1.0 + kK_aldo * (ALDO - 1.0)) * neph
-            + kK_H * Hdef
-            + kK_Na * Na_alk_h
+            + kfac * kK_H * Hdef
+            + kfac * kK_Na * Na_alk_h
             + kK_hctz * C_hctz / (EC50_hctz + C_hctz) * BW / 24.0 * 0.05;
 dxdt_KDEF = Ksec + f_stool_K * Kdiet_h - K_in;
 double Kpl_t = K_pl0 - KDEF / (kKdef * BW) + kK_shift * (7.40 - pHbl);
@@ -857,7 +894,17 @@ double HPO4 = Pi_u_c / (1.0 + pow(10.0, pKa_Pi - uph));
 double SS = Ca_free * HPO4 / Ksp_ref;
 dxdt_SS_s = (SS - SS_s) / tau_SS;
 
-double drive = (SS > 1.0) ? pow(SS - 1.0, nNC) : 0.0;
+// v1.1: v1 drove crystal deposition from the INSTANTANEOUS index above 1.0.
+// The index is uncalibrated in absolute terms (a healthy child's 24-h mean is
+// 1.55 and its post-prandial peak 3.6), so every healthy subject accrued
+// nephrocalcinosis: over 5 years a healthy 10-year-old reached NC 2.8,
+// fibrosis 0.67 and lost eGFR 115 -> 93, and a well-treated B22CS child lost
+// eGFR 115 -> 79 over 6 years.  Deposition is now driven by the smoothed
+// (~24-h urine) index SS_s above an explicit metastable limit SS_crit, set
+// above the healthy range (urinary inhibitors keep metastable urine from
+// nucleating).  Untreated dRTA (24-h SS 7-10) is far above it either way.
+double ss_s_ = (SS_s > 0.0) ? SS_s : 0.0;
+double drive = (ss_s_ > SS_crit) ? pow(ss_s_ - SS_crit, nNC) : 0.0;
 dxdt_NC    = kNC * drive - kNC_res * NC;
 dxdt_STONE = kSTONE * drive - kSTONE_res * STONE;
 double ncp = (NC > 0.0) ? NC : 0.0;
@@ -991,8 +1038,8 @@ make_regimen <- function(kind = "none", mEq_kg_day = 0, times = c(7, 13, 19),
   add <- function(cmt, amt, ii_times) {
     for (ct in ii_times)
       ev <<- rbind(ev, data.frame(
-        time = (start_day:(days - 1)) * 24 + ct, cmt = cmt, amt = amt,
-        evid = 1))
+        ID = 1, time = (start_day:(days - 1)) * 24 + ct, cmt = unname(cmt),
+        amt = amt, evid = 1))   # v1.1: mrgsolve data sets need an ID column
   }
   if (kind != "none" && mEq_kg_day > 0) {
     per <- mEq_kg_day * BW / length(times)
@@ -1012,7 +1059,7 @@ make_regimen <- function(kind = "none", mEq_kg_day = 0, times = c(7, 13, 19),
   if (KCl_mmol_day > 0) add(CMT["AG_KCl"], KCl_mmol_day / length(times), times)
   if (hctz_mg > 0)      add(CMT["AG_hctz"], hctz_mg, times[1])
   if (vitD_IU > 0)      add(CMT["AG_vitD"], vitD_IU, times[1])
-  if (is.null(ev)) ev <- data.frame(time = 0, cmt = 1, amt = 0, evid = 1)
+  if (is.null(ev)) ev <- data.frame(ID = 1, time = 0, cmt = 1, amt = 0, evid = 1)
   ev[order(ev$time), ]
 }
 
@@ -1176,7 +1223,7 @@ SCENARIOS <- list(
                cation = "NaK")),
 
   S22_B22CS_6year = list(
-    note = "B22CS 6-year follow-up (PMID 40801206), mean age 10.6 y. Targets:
+    note = "B22CS 6-year follow-up (PMID 40804680), mean age 10.6 y. Targets:
             HCO3- 22.0 -> 22.6 (NS), height z -0.6 -> -0.3 (p=0.03),
             eGFR 105 -> 104 (NS), lumbar BMD z -1.1 -> -0.8 (p=0.005).",
     subj = "child", lesion = "complete", days = 365 * 6,
@@ -1218,7 +1265,8 @@ SCENARIOS <- list(
             capacity -> worse acidosis -> more crystal -> fewer nephrons.",
     subj = "teen", lesion = "complete", days = 365 * 3,
     reg = list(kind = "ADV", mEq_kg_day = 1.4, times = c(8, 20)),
-    par = list(GFR0 = 48), init = list(NC = 0.9, FIB = 0.45, NEPH = 0.44,
+    # v1.1: v1 also set GFR0 = 48, which double-counted the CKD (eGFR 48 x 0.44 = 21)
+    init = list(NC = 0.9, FIB = 0.45, NEPH = 0.44,
                                        BMDz = -1.8, Hz = -2.1)),
 
   S28_hypokalaemic_paralysis = list(
@@ -1228,7 +1276,7 @@ SCENARIOS <- list(
     subj = "adult", lesion = "severe", days = 30,
     reg = list(kind = "citIR", mEq_kg_day = 1.3, times = c(7, 13, 19),
                KCl_mmol_day = 60),
-    init = list(K_pl = 1.9, KDEF = 1150))
+    init = list(K_pl = 1.9, KDEF = 690))   # v1.1: KDEF consistent with K 1.9 (v1: 1150)
 )
 
 ## =========================================================================
@@ -1255,7 +1303,8 @@ sim_scenario <- function(mod, name, delta = 0.5) {
                      hctz_mg = rg$hctz_mg %||% 0,
                      vitD_IU = rg$vitD_IU %||% 0)
   if (!is.null(sc$acid))
-    ev <- rbind(ev, data.frame(time = sc$acid[1], cmt = CMT["AG_acid"],
+    ev <- rbind(ev, data.frame(ID = 1, time = sc$acid[1],
+                               cmt = unname(CMT["AG_acid"]),
                                amt = sc$acid[2] * s$BW, evid = 1))
   ev <- ev[order(ev$time), ]
 

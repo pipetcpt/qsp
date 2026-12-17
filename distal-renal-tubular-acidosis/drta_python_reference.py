@@ -188,8 +188,9 @@ def default_par():
         # plasma K is itself a RATIO: it reads total-body deficit only through a
         # ~300 mmol-per-mmol/L exchange coefficient, so it under-reports stores
         # exactly as plasma HCO3 under-reports the acid gap.
-        K_pl0=4.2, kKdef=4.3, tau_K=6.0, kK_sec=0.0, kK_H=0.55,
-        kK_Na=0.030,   # extra K+ secretion per mEq/h of Na-based alkali
+        K_pl0=4.2, kKdef=4.3, tau_K=6.0, kK_sec=0.0, kK_H=1.00,   # v1.1 refit (was 0.55)
+       
+        kK_Na=0.045,   # v1.1 refit (was 0.030); extra K+ secretion per mEq/h of Na-based alkali
         kK_aldo=1.20, kK_shift=1.6, kK_hctz=0.45, nK_sec=2.0,
         # ---- volume / aldosterone ----------------------------------------
         tau_aldo=12.0, kaldo_V=3.2, kaldo_K=6.0,
@@ -211,8 +212,8 @@ def default_par():
         tau_OB=168.0, kOB_ac=6.0,
         bALP0=90.0, tau_bALP=120.0, kbALP=55.0,
         tau_OSM=720.0, kOSM=1.3, kOSM_D=0.9,
-        kz_catch=6.0e-6,   # /h  BMD z catch-up                [FITTED]
-        kz_loss=1.05e-3,   # BMD z loss per (mEq/h) bone base flux [FITTED]
+        kz_catch=7.3e-6,   # /h  BMD z catch-up  [FITTED v1.1 to B22CS; was 6.0e-6]
+        kz_loss=2.6e-5,    # BMD z loss per (mEq/h) bone base flux [FITTED v1.1; was 1.05e-3]
         # ---- urine calcium ------------------------------------------------
         # NOTE: the Lemann 1999 slope dUCa/dNAE = 0.035 mmol/mEq (PMID 9873210)
         # is deliberately NOT a parameter here -- it is a VALIDATION TARGET.
@@ -228,7 +229,7 @@ def default_par():
         kDI=0.55, tau_UVol=12.0,
         # ---- supersaturation / nephrocalcinosis ---------------------------
         Ksp_ref=4.25, tau_SS=12.0,  # normalised: SS = 1 is the brushite threshold
-        kNC=1.05e-4, nNC=1.35, kNC_res=1.1e-5,
+        kNC=1.05e-4, nNC=1.35, SS_crit=2.5, kNC_res=1.1e-5,
         kSTONE=7.0e-5, kSTONE_res=2.0e-5,
         kFIB=4.0e-4, tau_FIB=2000.0,
         kNEPH=1.1e-5, NEPH_min=0.12,
@@ -689,11 +690,12 @@ class Model:
         # intake with K-citrate drove it to 6.6 mmol/L and Na-based alkali drove
         # it to 1.4.  Real K+ homeostasis has very high loop gain (doubling
         # intake moves plasma K+ by ~0.1-0.3 mmol/L).
+        kfac = (max(g(IX["K_pl"]), 0.5) / p["K_pl0"]) ** p["nK_sec"]
         Ksec = (p["kK_sec"] * p["K_pl0"] * (g(IX["K_pl"]) / p["K_pl0"]) ** p["nK_sec"]
                 * p["BW"] / 24.0
                 * (1.0 + p["kK_aldo"] * (g(IX["ALDO"]) - 1.0)) * NEPH
-                + p["kK_H"] * Hdef
-                + p["kK_Na"] * Na_alk_h
+                + kfac * p["kK_H"] * Hdef      # v1.1: K-driving-force scaling
+                + kfac * p["kK_Na"] * Na_alk_h
                 + p["kK_hctz"] * g(IX["C_hctz"]) / (p["EC50_hctz"] + g(IX["C_hctz"]))
                 * p["BW"] / 24.0 * 0.05)
         d[IX["KDEF"]] = Ksec + p["f_stool_K"] * K_diet_h - K_in
@@ -767,7 +769,8 @@ class Model:
         SS = Ca_free * HPO4 / p["Ksp_ref"]
         d[IX["SS_s"]] = (SS - g(IX["SS_s"])) / p["tau_SS"]
 
-        drive = max(0.0, SS - 1.0) ** p["nNC"]
+        # v1.1: smoothed index above a metastable limit (see the R file)
+        drive = max(0.0, max(0.0, g(IX["SS_s"])) - p["SS_crit"]) ** p["nNC"]
         d[IX["NC"]] = p["kNC"] * drive - p["kNC_res"] * g(IX["NC"])
         d[IX["STONE"]] = p["kSTONE"] * drive - p["kSTONE_res"] * g(IX["STONE"])
         FIB_t = 1.0 - math.exp(-p["kFIB"] * max(0.0, g(IX["NC"])) * 1000.0)

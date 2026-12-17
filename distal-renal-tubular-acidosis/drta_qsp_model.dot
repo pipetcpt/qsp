@@ -143,7 +143,7 @@ digraph dRTA_QSP {
     INTEG     [label = "INTEGRAL arm\ndVH/dt = kI·e\nV-ATPase trafficking, τ ≈ days", fillcolor = "#e1bee7"];
     VHCMD     [label = "VH  actuator command\nclamped to [0, 1]", shape = octagon, fillcolor = "#7b1fa2", fontcolor = "white", penwidth = 2.4];
     SAT       [label = "SATURATION\nVH railed at 1.0\n⇒ NO RESERVE", shape = doubleoctagon, fillcolor = "#4a148c", fontcolor = "white", penwidth = 2.6];
-    WINDUP    [label = "anti-windup\nintegration stops at the rail", shape = note, fillcolor = "#e1bee7"];
+    WINDUP    [label = "anti-windup (back-calculation)\nintegrator bled back to the rail", shape = note, fillcolor = "#e1bee7"];
     RESERVE   [label = "Acid-excretion reserve\nR = NAE_max / NEAP\nnormal ≈ 4–5×", fillcolor = "#e1bee7"];
   }
 
@@ -252,7 +252,7 @@ digraph dRTA_QSP {
     style = "filled,rounded"; color = "#4e342e"; fillcolor = "#efebe9";
     fontsize = 15; penwidth = 2.2;
 
-    SSCAP     [label = "Brushite supersaturation\nSS = Ca_free × HPO₄²⁻ / Ksp\nSS = 1 is the threshold", shape = doubleoctagon, fillcolor = "#4e342e", fontcolor = "white", penwidth = 2.4];
+    SSCAP     [label = "Brushite supersaturation\nSS = Ca_free × HPO₄²⁻ / Ksp\n(relative index; deposition when\n24-h SS > SS_crit = 2.5)", shape = doubleoctagon, fillcolor = "#4e342e", fontcolor = "white", penwidth = 2.4];
     HPO4      [label = "Urinary HPO₄²⁻\n= Pi_u/(1 + 10^(6.8 − pH_u))\nRISES steeply with urine pH", fillcolor = "#d7ccc8"];
     CAFREE    [label = "Free urinary Ca²⁺\n= Ca_tot/(1 + K·[citrate])", fillcolor = "#d7ccc8"];
     UVOL      [label = "Urine volume\n↑ by hypokalaemic\nnephrogenic DI (dilution PROTECTS)", fillcolor = "#d7ccc8"];
@@ -338,7 +338,7 @@ digraph dRTA_QSP {
 
     ENAC      [label = "ENaC — distal Na⁺ reabsorption\nneeds an accompanying cation\nsecretion for electroneutrality", fillcolor = "#fff59d"];
     HDEF      [label = "H⁺ NOT secreted\n⇒ K⁺ secreted instead", shape = diamond, fillcolor = "#ffe082", penwidth = 2.0];
-    ROMK      [label = "ROMK / BK channels\nK⁺ secretion", fillcolor = "#fff59d"];
+    ROMK      [label = "ROMK / BK channels\nK⁺ secretion\n(all arms scale with (K⁺/K₀)²)", fillcolor = "#fff59d"];
     ALDO      [label = "Aldosterone ↑\n(volume depletion +\nsalt wasting)", fillcolor = "#fff59d"];
     KDEF      [label = "Total-body K⁺ deficit\nthe UNMEASURED store", fillcolor = "#ffe082"];
     KPL       [label = "Plasma K⁺ ↓\nhypokalaemia", shape = octagon, fillcolor = "#f57f17", fontcolor = "white", penwidth = 2.2];
@@ -558,7 +558,7 @@ digraph dRTA_QSP {
   UVOL -> SSCAP [label = "dilution", color = "#2e7d32", arrowhead = tee, penwidth = 1.8];
   KPL -> NDI [color = "#c62828", arrowhead = tee, penwidth = 1.8];
   NDI -> UVOL [penwidth = 1.8];
-  SSCAP -> NEPHROCAL [label = "cumulative\nsupersaturation-time", penwidth = 2.2];
+  SSCAP -> NEPHROCAL [label = "24-h SS above\nthe metastable limit", penwidth = 2.2];
   SSCAP -> STONES [penwidth = 2.0];
   STONES -> COLIC;  NEPHROCAL -> MEDCYST;
   CACITR -> STONES [style = dashed, color = "#777777", label = "clinical surrogate"];

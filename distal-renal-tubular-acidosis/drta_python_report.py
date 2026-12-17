@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Shared 24-h summary reporter for the dRTA model."""
-from drta import *
+from drta_python_reference import *   # v1.1: v1 imported a non-existent module "drta"
 
 
 def summarize(out, m, last_h=24.0):

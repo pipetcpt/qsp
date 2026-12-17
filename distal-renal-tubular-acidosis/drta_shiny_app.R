@@ -24,8 +24,13 @@ library(ggplot2)
 library(tidyr)
 
 MODEL_FILE <- "drta_mrgsolve_model.R"
-mod <- mread_cache("drta", MODEL_FILE)
-E <- as.list(mrgsolve::env(mod))          # SUBJ, LESION, SCENARIOS, helpers ...
+## v1.1 (validation 2026-12-17): v1 called mread_cache("drta", MODEL_FILE),
+## which passes the file name as the PROJECT DIRECTORY, and then
+## mrgsolve::env(), which does not exist in mrgsolve 2.x -- the app could not
+## start.  The $ENV objects live in the model's environment slot.
+mod <- mread_cache(MODEL_FILE, quiet = TRUE)
+E <- as.list(mod@envir)                   # SUBJ, LESION, SCENARIOS, helpers ...
+SS_CRIT <- unname(param(mod)$SS_crit)     # deposition threshold, 24-h index
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
@@ -41,7 +46,7 @@ BANDS <- list(
   K_pl     = c(3.5, 5.1, "plasma K+ normal range"),
   UpH_s    = c(5.0, 6.5, "urine pH, ad libitum"),
   UCit_s   = c(1.7, 6.5, "urine citrate normal (adult)"),
-  SS_s     = c(0, 1,     "below the brushite threshold"),
+  SS_s     = c(0, 2.5,   "below the deposition threshold"),
   BMDz     = c(-1, 1,    "BMD z-score within 1 SD"),
   Hz       = c(-1, 1,    "height z-score within 1 SD")
 )
@@ -357,7 +362,8 @@ server <- function(input, output, session) {
                          hctz_mg = input$hctz %||% 0,
                          vitD_IU = input$vitd %||% 0)
     if (!is.null(acid))
-      ev <- rbind(ev, data.frame(time = acid[1], cmt = E$CMT["AG_acid"],
+      ev <- rbind(ev, data.frame(ID = 1, time = acid[1],
+                                 cmt = unname(E$CMT["AG_acid"]),
                                  amt = acid[2] * BW, evid = 1))
     ev <- ev[order(ev$time), ]
     m <- param(mod, p)
@@ -402,8 +408,8 @@ server <- function(input, output, session) {
       box("urine citrate", sprintf("%.2f mmol/d", mean(d$UCit_day))),
       box("Ca/citrate", sprintf("%.2f", mean(d$CaCit)),
           if (mean(d$CaCit) < 0.33) "good" else "bad"),
-      box("brushite SS", sprintf("%.2f", mean(d$SS_inst)),
-          if (mean(d$SS_inst) < 1) "good" else "bad"),
+      box("brushite SS (24-h)", sprintf("%.2f", mean(d$SS_s)),
+          if (mean(d$SS_s) < SS_CRIT) "good" else "bad"),
       box("FE HCO3-", sprintf("%.2f %%", mean(d$FE_HCO3))),
       box("alkali wasted", sprintf("%.0f %%", 100 * tail(d$waste_frac, 1))),
       box("adherence", sprintf("%.2f", tail(d$ADH, 1))),
@@ -534,9 +540,9 @@ server <- function(input, output, session) {
   ## ---- tab 5 -----------------------------------------------------------
   output$pl_stone <- renderPlot({
     d <- sim_main()
-    v <- c("SS_inst", "UCa_mgkg", "UCit_day", "CaCit",
+    v <- c("SS_s", "UCa_mgkg", "UCit_day", "CaCit",
            "NC", "STONE", "eGFR", "FIB")
-    l <- c("brushite supersaturation (1 = threshold)",
+    l <- c(sprintf("brushite SS, 24-h index (deposition > %.1f)", SS_CRIT),
            "urine Ca (mg/kg/day; >4 = hypercalciuria)",
            "urine citrate (mmol/day)", "urine Ca/citrate (>0.33 lithogenic)",
            "nephrocalcinosis burden", "stone burden",
@@ -565,7 +571,7 @@ server <- function(input, output, session) {
     ss <- (ca_c / (1 + 0.28 * cit_c)) * (pi_c / (1 + 10^(6.8 - ph))) / 4.25
     df <- data.frame(ph, ss)
     ggplot(df, aes(ph, ss)) + geom_line(colour = "#5d4037", linewidth = .8) +
-      geom_hline(yintercept = 1, linetype = 2, colour = "#c62828") +
+      geom_hline(yintercept = SS_CRIT, linetype = 2, colour = "#c62828") +
       geom_vline(xintercept = mean(d$urine_pH), linetype = 3) +
       annotate("text", x = mean(d$urine_pH), y = Inf, vjust = 1.4, hjust = -0.1,
                label = "current urine pH", size = 3.4) +

@@ -9,9 +9,21 @@
 | 🗺️ 기계론적 지도 | [`drta_qsp_model.dot`](drta_qsp_model.dot) · [SVG](drta_qsp_model.svg) · [PNG](drta_qsp_model.png) — **171 노드 / 267 엣지 / 19 클러스터** |
 | ⚙️ mrgsolve 모델 | [`drta_mrgsolve_model.R`](drta_mrgsolve_model.R) — **56 ODE / 28 시나리오** |
 | 📊 Shiny 대시보드 | [`drta_shiny_app.R`](drta_shiny_app.R) — **10 탭** |
-| 📚 참고문헌 | [`drta_references.md`](drta_references.md) — **463편 / 24 섹션** (NCBI E-utilities 전수 조회) |
-| 🧪 검증 로그 | [`drta_validation_log.md`](drta_validation_log.md) — 아래 모든 숫자의 원본 도구 출력 |
+| 📚 참고문헌 | [`drta_references.md`](drta_references.md) — **412편 / 24 섹션** (2026-12-17 검증: 모든 PMID 제목 일치 확인, 무관한 검색 결과 52편 제거) |
+| ✅ 검증 보고서 (v1.1) | [`drta_validation_report.md`](drta_validation_report.md) · [`drta_validate.R`](drta_validate.R) — R에서 직접 계산한 35개 보정 점검 (29 PASS) |
+| 🧪 검증 로그 (v1.0) | [`drta_validation_log.md`](drta_validation_log.md) — v1.0 Python 하네스 출력 (역사적 기록) |
 | 🐍 참조 구현 | [`drta_python_reference.py`](drta_python_reference.py) · [`drta_python_report.py`](drta_python_report.py) — 56개 방정식을 실제로 적분·보정한 의존성 없는 RK4 하네스 |
+
+> ### ✅ v1.1 검증 (2026-12-17, Claude Code 정기 루틴 · `claude-opus-5-5`)
+> v1.0은 **R에서 한 번도 실행된 적이 없었다** (아래 수치는 모두 Python 하네스 결과). R 4.3.3 / mrgsolve 2.0.1에서 처음 실행하자
+> ① `#define` 파싱 실패, ② 이벤트 데이터에 ID 열이 없어 28개 시나리오 전부 오류, ③④ 요 pH 이분법의 노이즈와 anti-windup 채터링으로
+> 미치료 10일 시뮬레이션에 6분(현재 0.1초), ⑤ `$MAIN`이 `init()` 덮어쓰기를 무시 (S22·S27·S28), ⑥ 중증에서 K⁺ 정상상태 부재(1.4 클램프),
+> ⑦ **건강인이 SS > 1을 넘어 5년간 eGFR 115→93**, ⑧ `kz_loss`가 40배 커서 건강 소아 BMD z가 −4.5로 표류하고 미치료 소아가 3년에 −39 —
+> 를 발견해 수정했다. Shiny 앱은 `mrgsolve::env()`(존재하지 않음)와 잘못된 `mread_cache()` 호출로 실행 불가였다.
+> v1.1: 건강인 6년 완전 정상상태, B22CS BMD z −1.1→−0.79·키 z −0.6→−0.29·eGFR 안정, NH₄Cl 검사 4종·Guittet 요 pH 재현,
+> **35개 점검 중 29개 통과**. 미달: 최대 NAE(253 vs 300–450), 위약 요 pH, 알칼리 소요량(소아 0.69 vs 1–3 mEq/kg/일),
+> B21CS ADV 반응률(52 vs 90 %), Ca/시트르산 정상화(4 vs 56 %). B22CS 6년 PMID 오류(40801206 → 40804680) 정정.
+> 아래 본문(§2–§4)의 수치는 v1.0 Python 결과이며 R v1.1 값과 다를 수 있다 — 최신 값은 [검증 보고서](drta_validation_report.md) 참조.
 
 <a href="drta_qsp_model.svg"><img src="drta_qsp_model.png" width="100%" alt="dRTA QSP map"></a>
 
@@ -89,6 +101,8 @@ dRTA는 "경로가 없어진 병"이 아니라 **이 루프가 포화된 상태*
 브루샤이트 과포화 `SS`는 **상대 지표**다. 절대 정규화를 엄밀히 보정하지 않아
 건강인이 0.8–1.6에 걸쳐 있고 1.0을 명확히 밑돌지 않는다. 따라서 이 문서의 모든
 과포화 관련 결론은 **동일 조건 간 상대 비교**이며, 그 비교는 정규화에 불변이다.
+
+> **v1.1 정정:** 아래 문단의 주장과 달리 `kUCa_NEAP = 0.035`가 바로 Lemann 기울기를 파라미터로 넣은 값이므로, 모델이 0.036을 내는 것은 독립 검증이 아니라 일관성 확인이다.
 
 Lemann 기울기는 **구조적 파라미터가 아니라 검증 표적으로 남겨둔 것**이다.
 칼슘뇨는 (i) 식이 산 부하, (ii) 뼈가 완충한 칼슘, (iii) 산에 의한 원위 TRPV5
@@ -286,14 +300,15 @@ library(mrgsolve)
 mod <- mread("drta_mrgsolve_model.R")
 
 # 단일 시나리오
-out <- sim_scenario(mod, "S15_ADV7103_BID")
+E <- mod@envir                      # $ENV 의 함수·시나리오
+out <- E$sim_scenario(mod, "S15_ADV7103_BID")
 plot(out, HCO3_e + urine_pH + UCit_day + SS_inst ~ time/24)
 
 # 28개 시나리오 요약표
-run_all_scenarios(mod)
+E$run_all_scenarios(mod)
 
 # B21CS 가상 환자군 재현 (스케줄 vs 노출 분해)
-res <- run_B21CS(mod, n = 40)
+res <- E$run_B21CS(mod, n = 40)
 c(SoC = res$responder_soc, ADV = res$responder_adv)
 
 # 대시보드

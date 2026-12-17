@@ -2,7 +2,7 @@
 
 Curated bibliography supporting `drta_qsp_model.dot`, `drta_mrgsolve_model.R` and `drta_shiny_app.R`.
 
-**Provenance.** Every entry below was retrieved programmatically from NCBI E-utilities (`esearch` + `esummary`) against PubMed. The title, journal, year and first author of each record are taken verbatim from the returned `esummary` payload — nothing in this file was written from memory, and any PMID that NCBI did not return was dropped rather than reconstructed. Sixty-five distinct queries were run; the unique records they returned were de-duplicated and assigned to the sections below in NCBI relevance order.
+**Provenance.** Every entry below was retrieved programmatically from NCBI E-utilities (`esearch` + `esummary`) against PubMed. The title, journal, year and first author of each record are taken verbatim from the returned `esummary` payload — nothing in this file was written from memory, and any PMID that NCBI did not return was dropped rather than reconstructed. Sixty-five distinct queries were run; the unique records they returned were de-duplicated and assigned to the sections below in NCBI relevance order. **Validation note (2026-12-17):** relevance-ordered bulk retrieval also pulled in off-topic hits (rainbow-trout ionoregulation, dental implants, PPI pharmacokinetics, space-flight stone risk, plant pharmacology, etc.); 52 such entries were removed, the 6-year B22CS citation in the model, README and calibration table (PMID 40801206, a cholecystectomy paper) was corrected to PMID 40804680 (already in section 19), and Lemann 1999 (PMID 9873210), cited throughout but missing from the list, was added. All 412 remaining PMIDs were re-fetched and their titles match PubMed.
 
 **How to read this list.** The sections follow the structure of the model rather than the structure of a textbook chapter. Sections 1-5 establish the disease and its genetics; 6-8 the alpha-intercalated cell that the model treats as a *saturating actuator*; 9-12 the three acid sinks (ECF bicarbonate, non-bicarbonate buffer, bone) on their three timescales; 13-15 the citrate valve and calcium-phosphate crystallisation; 16-18 potassium, growth and the progression to CKD; 19-21 the pharmacology, including the prolonged-release formulation whose two-granule design the model rationalises; 22-24 differential diagnosis, measurement and method.
 
@@ -127,7 +127,6 @@ Five genes account for the inherited forms. In this model the genotype enters th
 The same V-ATPase acidifies endolymph, which is why B1/a4/FOXI1 disease is syndromic; band 3 is the erythrocyte protein, which is why some SLC4A1 variants carry haemolysis.
 
 - Ay E et al. (2023). *Hearing Loss Related to Gene Mutations in Distal Renal Tubular Acidosis.* Audiol Neurootol. [PMID 37121229](https://pubmed.ncbi.nlm.nih.gov/37121229/)
-- Goldstein A et al. (1993). *Single Large-Scale Mitochondrial DNA Deletion Syndromes.* —. [PMID 20301382](https://pubmed.ncbi.nlm.nih.gov/20301382/)
 - Brown MT et al. (1993). *Progressive sensorineural hearing loss in association with distal renal tubular acidosis.* Arch Otolaryngol Head Neck Surg. [PMID 8457310](https://pubmed.ncbi.nlm.nih.gov/8457310/)
 - Walker WG (1971). *Renal tubular acidosis and deafness.* Birth Defects Orig Artic Ser. [PMID 5173338](https://pubmed.ncbi.nlm.nih.gov/5173338/)
 - Santos F et al. (1991). *The syndrome of renal tubular acidosis and nerve deafness. Discordant manifestations in dizygotic twin brothers.* Pediatr Nephrol. [PMID 2031843](https://pubmed.ncbi.nlm.nih.gov/2031843/)
@@ -213,16 +212,11 @@ Sinks 1 and 2. The apparent bicarbonate space is ~0.5 L/kg and expands towards 0
 - Rhodes PG et al. (1977). *The effects of single infusion of hypertonic sodium bicarbonate on body composition in neonates with acidosis.* J Pediatr. [PMID 323440](https://pubmed.ncbi.nlm.nih.gov/323440/)
 - Cogan MG et al. (1979). *Control of proximal bicarbonate reabsorption in normal and acidotic rats.* J Clin Invest. [PMID 500804](https://pubmed.ncbi.nlm.nih.gov/500804/)
 - Rothe KF et al. (1982). *Comparison of intra-and extracellular buffering of clinically used buffer substances: tris and bicarbonate.* Acta Anaesthesiol Scand. [PMID 6287790](https://pubmed.ncbi.nlm.nih.gov/6287790/)
-- Milligan CL et al. (1986). *Intracellular and extracellular acid-base status and H+ exchange with the environment after exhaustive exercise in the rainbow trout.* J Exp Biol. [PMID 3091755](https://pubmed.ncbi.nlm.nih.gov/3091755/)
-- Hobe H et al. (1984). *The mechanisms of acid-base and ionoregulation in the freshwater rainbow trout during environmental hyperoxia and subsequent normoxia. I. Extra- and intracellular acid-base status.* Respir Physiol. [PMID 6427870](https://pubmed.ncbi.nlm.nih.gov/6427870/)
 - Rothe KF (1984). *[Changes in the extracellular pH value and its effect on the intracellular pH value of tissues].* Fortschr Med. [PMID 6423502](https://pubmed.ncbi.nlm.nih.gov/6423502/)
 - Rothe KF (1986). *[Changes in total acid-base equilibrium following administration of carbonic anhydrase inhibitor. Experimental studies in the nephrectomized rat in vivo].* Anasth Intensivther Notfallmed. [PMID 3092692](https://pubmed.ncbi.nlm.nih.gov/3092692/)
 - Repetto HA et al. (2006). *Apparent bicarbonate space in children.* ScientificWorldJournal. [PMID 16493519](https://pubmed.ncbi.nlm.nih.gov/16493519/)
 - Adrogué HJ et al. (1976). *Correction of severe metabolic acidosis: a physiological approach.* Acta Physiol Lat Am. [PMID 28634](https://pubmed.ncbi.nlm.nih.gov/28634/)
-- Zhai J et al. (2020). *[Clinical application of Excel spreadsheet with blood gas analysis in automatic judging the type of acid-base balance disorder].* Zhonghua Wei Zhong Bing Ji Jiu Yi Xue. [PMID 32912413](https://pubmed.ncbi.nlm.nih.gov/32912413/)
-- Tinits P (1983). *Oxygen therapy and oxygen toxicity.* Ann Emerg Med. [PMID 6414343](https://pubmed.ncbi.nlm.nih.gov/6414343/)
 - Zouboules SM et al. (2018). *Renal reactivity: acid-base compensation during incremental ascent to high altitude.* J Physiol. [PMID 30267579](https://pubmed.ncbi.nlm.nih.gov/30267579/)
-- Lun CT et al. (2016). *Differences in baseline factors and survival between normocapnia, compensated respiratory acidosis and decompensated respiratory acidosis in COPD exacerbation: A pilot study.* Respirology. [PMID 26603971](https://pubmed.ncbi.nlm.nih.gov/26603971/)
 - Fall PJ (2000). *A stepwise approach to acid-base disorders. Practical patient evaluation for metabolic acidosis and other conditions.* Postgrad Med. [PMID 10728149](https://pubmed.ncbi.nlm.nih.gov/10728149/)
 
 ## 10. Net endogenous acid production, dietary acid load and PRAL
@@ -239,18 +233,10 @@ The input to the whole system, and the only variable an intervention can reduce 
 - Baek SH et al. (2014). *A low-salt diet increases the estimated net endogenous acid production in nondiabetic chronic kidney disease patients treated with angiotensin receptor blockade.* Nephron Clin Pract. [PMID 25531146](https://pubmed.ncbi.nlm.nih.gov/25531146/)
 - Ströhle A et al. (2010). *Estimation of the diet-dependent net acid load in 229 worldwide historically studied hunter-gatherer societies.* Am J Clin Nutr. [PMID 20042527](https://pubmed.ncbi.nlm.nih.gov/20042527/)
 - Sebastian A et al. (2002). *Estimation of the net acid load of the diet of ancestral preagricultural Homo sapiens and their hominid ancestors.* Am J Clin Nutr. [PMID 12450898](https://pubmed.ncbi.nlm.nih.gov/12450898/)
-- Zhang L et al. (2009). *Diet-dependent net acid load and risk of incident hypertension in United States women.* Hypertension. [PMID 19667248](https://pubmed.ncbi.nlm.nih.gov/19667248/)
 - Ströhle A et al. (2011). *Diet-dependent net endogenous acid load of vegan diets in relation to food groups and bone health-related nutrients: results from the German Vegan Study.* Ann Nutr Metab. [PMID 22142775](https://pubmed.ncbi.nlm.nih.gov/22142775/)
-- Chan R et al. (2015). *Higher estimated net endogenous Acid production may be associated with increased prevalence of nonalcoholic Fatty liver disease in chinese adults in Hong Kong.* PLoS One. [PMID 25905490](https://pubmed.ncbi.nlm.nih.gov/25905490/)
-- Ronco AL et al. (2023). *Dietary Acid Load and Cancer Risk: A Review of the Uruguayan Experience.* Nutrients. [PMID 37513516](https://pubmed.ncbi.nlm.nih.gov/37513516/)
 - Chan RS et al. (2009). *Estimated net endogenous acid production and intake of bone health-related nutrients in Hong Kong Chinese adolescents.* Eur J Clin Nutr. [PMID 18231119](https://pubmed.ncbi.nlm.nih.gov/18231119/)
-- Huang H et al. (2025). *Relationship between dietary acid-base load and non-insulin-based resistance measures in patients with chronic kidney disease.* Front Endocrinol (Lausanne). [PMID 40620797](https://pubmed.ncbi.nlm.nih.gov/40620797/)
 - Chan R et al. (2015). *Association Between Estimated Net Endogenous Acid Production and Subsequent Decline in Muscle Mass Over Four Years in Ambulatory Older Chinese People in Hong Kong: A Prospective Cohort Study.* J Gerontol A Biol Sci Med Sci. [PMID 25422383](https://pubmed.ncbi.nlm.nih.gov/25422383/)
 - Parmenter BH et al. (2017). *Accuracy and precision of estimation equations to predict net endogenous acid excretion using the Australian food database.* Nutr Diet. [PMID 28731602](https://pubmed.ncbi.nlm.nih.gov/28731602/)
-- Storz MA et al. (2022). *Dietary Acid Load in Gluten-Free Diets: Results from a Cross-Sectional Study.* Nutrients. [PMID 35893918](https://pubmed.ncbi.nlm.nih.gov/35893918/)
-- Tran TT et al. (2024). *The association of diet-dependent acid load with colorectal cancer risk: a case-control study in Korea.* Br J Nutr. [PMID 37649268](https://pubmed.ncbi.nlm.nih.gov/37649268/)
-- Alferink LJM et al. (2019). *Diet-Dependent Acid Load-The Missing Link Between an Animal Protein-Rich Diet and Nonalcoholic Fatty Liver Disease?.* J Clin Endocrinol Metab. [PMID 30977830](https://pubmed.ncbi.nlm.nih.gov/30977830/)
-- Storz MA et al. (2023). *Dietary Acid Load Is Not Associated with Serum Testosterone in Men: Insights from the NHANES.* Nutrients. [PMID 37447401](https://pubmed.ncbi.nlm.nih.gov/37447401/)
 
 ## 11. Bone as the third acid sink
 
@@ -320,23 +306,19 @@ The Tm-limited valve. Because NaDC1 saturates, a citrate bolus escapes reabsorpt
 - Doizi S et al. (2018). *Impact of Potassium Citrate vs Citric Acid on Urinary Stone Risk in Calcium Phosphate Stone Formers.* J Urol. [PMID 30036516](https://pubmed.ncbi.nlm.nih.gov/30036516/)
 - Sakhaee K et al. (2004). *Stone forming risk of calcium citrate supplementation in healthy postmenopausal women.* J Urol. [PMID 15311008](https://pubmed.ncbi.nlm.nih.gov/15311008/)
 - Ritter A et al. (2026). *Long-term citrate treatment in high-risk kidney stone formers is not associated with metabolic adverse effects.* Clin Kidney J. [PMID 42147788](https://pubmed.ncbi.nlm.nih.gov/42147788/)
-- Cupisti A et al. (2007). *Insulin resistance and low urinary citrate excretion in calcium stone formers.* Biomed Pharmacother. [PMID 17184967](https://pubmed.ncbi.nlm.nih.gov/17184967/)
-- Liu CJ et al. (2020). *Statins significantly alter urinary stone-related urine biochemistry in calcium kidney stone patients with dyslipidemia.* Int J Urol. [PMID 32681579](https://pubmed.ncbi.nlm.nih.gov/32681579/)
 - Assadi F et al. (2017). *Preventive Kidney Stones: Continue Medical Education.* Int J Prev Med. [PMID 28966756](https://pubmed.ncbi.nlm.nih.gov/28966756/)
 - Ojo OA et al. (2025). *The Role of Diet in Kidney Stone Pathogenesis and Prevention.* Curr Urol Rep. [PMID 41258546](https://pubmed.ncbi.nlm.nih.gov/41258546/)
-- Trinchieri A (2014). *[Urinary calculi and infection].* Urologia. [PMID 24874306](https://pubmed.ncbi.nlm.nih.gov/24874306/)
-- Dissayabutra T et al. (2018). *Urinary stone risk factors in the descendants of patients with kidney stone disease.* Pediatr Nephrol. [PMID 29594505](https://pubmed.ncbi.nlm.nih.gov/29594505/)
 - Wasserstein AG (1998). *Nephrolithiasis: acute management and prevention.* Dis Mon. [PMID 9656969](https://pubmed.ncbi.nlm.nih.gov/9656969/)
 - Eriksson P et al. (1996). *Risk factors of calcium stone formation in patients with primary Sjögren's syndrome.* Urol Res. [PMID 8966840](https://pubmed.ncbi.nlm.nih.gov/8966840/)
 
-## 14. Calcium excretion, and the Lemann slope used as a validation target
+## 14. Calcium excretion, and the Lemann slope (an input coefficient, see note)
 
 Lemann's dUCa/dNAE = 0.035 mmol/mEq is deliberately not a fitted structural parameter here; the model returns 0.0357 mmol/mEq across a dietary acid titration.
 
+- Lemann J Jr (1999). *Relationship between urinary calcium and net acid excretion as determined by dietary protein and potassium: a review.* Nephron. [PMID 9873210](https://pubmed.ncbi.nlm.nih.gov/9873210/)
 - Wróblewski T et al. (2011). *[Hypercalciuria].* Przegl Lek. [PMID 21751520](https://pubmed.ncbi.nlm.nih.gov/21751520/)
 - Houillier P et al. (1998). *[Hypercalciuria].* Rev Prat. [PMID 9781174](https://pubmed.ncbi.nlm.nih.gov/9781174/)
 - Meher D et al. (2025). *Idiopathic Hypercalciuria: A Comprehensive Review of Clinical Insights and Management Strategies.* Cureus. [PMID 40330359](https://pubmed.ncbi.nlm.nih.gov/40330359/)
-- Picado C et al. (1996). *Corticosteroid-induced bone loss. Prevention and management.* Drug Saf. [PMID 8941496](https://pubmed.ncbi.nlm.nih.gov/8941496/)
 - Reusz G (1998). *[Idiopathic hypercalciuria in childhood].* Orv Hetil. [PMID 9879200](https://pubmed.ncbi.nlm.nih.gov/9879200/)
 - Courbebaisse M et al. (2020). *[Nephrolithiasis: From mechanisms to preventive medical treatment].* Nephrol Ther. [PMID 32122798](https://pubmed.ncbi.nlm.nih.gov/32122798/)
 - Courbebaisse M et al. (2017). *[Nephrolithiasis of adult: From mechanisms to preventive medical treatment].* Rev Med Interne. [PMID 27349612](https://pubmed.ncbi.nlm.nih.gov/27349612/)
@@ -366,16 +348,8 @@ dRTA is the one acidosis whose urine is alkaline, which is why it makes calcium-
 - Bouzidi H et al. (2011). *[Inherited tubular renal acidosis].* Ann Biol Clin (Paris). [PMID 21896404](https://pubmed.ncbi.nlm.nih.gov/21896404/)
 - Gennari FJ et al. (1978). *Renal tubular acidosis.* Annu Rev Med. [PMID 25607](https://pubmed.ncbi.nlm.nih.gov/25607/)
 - Siener R et al. (2023). *Risk Profile of Patients with Brushite Stone Disease and the Impact of Diet.* Nutrients. [PMID 37764875](https://pubmed.ncbi.nlm.nih.gov/37764875/)
-- Bargagli M et al. (2020). *Urinary Lithogenic Risk Profile in ADPKD Patients Treated with Tolvaptan.* Clin J Am Soc Nephrol. [PMID 32527945](https://pubmed.ncbi.nlm.nih.gov/32527945/)
-- Siener R et al. (2016). *Effect of L-Methionine on the Risk of Phosphate Stone Formation.* Urology. [PMID 27521063](https://pubmed.ncbi.nlm.nih.gov/27521063/)
-- Whitson PA et al. (1997). *Renal stone risk assessment during Space Shuttle flights.* J Urol. [PMID 9366381](https://pubmed.ncbi.nlm.nih.gov/9366381/)
-- Stevenson AE et al. (2001). *Comparison of urine composition of healthy Labrador retrievers and miniature schnauzers.* Am J Vet Res. [PMID 11703024](https://pubmed.ncbi.nlm.nih.gov/11703024/)
-- Whitson PA et al. (2001). *The risk of renal stone formation during and after long duration space flight.* Nephron. [PMID 11598387](https://pubmed.ncbi.nlm.nih.gov/11598387/)
 - Bushinsky DA et al. (1994). *Increased urinary saturation and kidney calcium content in genetic hypercalciuric rats.* Kidney Int. [PMID 8127022](https://pubmed.ncbi.nlm.nih.gov/8127022/)
 - Lewandowski S et al. (2004). *Renal response to lithogenic and anti-lithogenic supplement challenges in a stone-free population group.* J Ren Nutr. [PMID 15232796](https://pubmed.ncbi.nlm.nih.gov/15232796/)
-- Whitson PA et al. (2001). *Urine volume and its effects on renal stone risk in astronauts.* Aviat Space Environ Med. [PMID 11318017](https://pubmed.ncbi.nlm.nih.gov/11318017/)
-- Stuart RO 2nd et al. (1991). *Seasonal variations in urinary risk factors among patients with nephrolithiasis.* J Lithotr Stone Dis. [PMID 11536932](https://pubmed.ncbi.nlm.nih.gov/11536932/)
-- Rodgers AL et al. (2024). *Correlation research demonstrates that an inflammatory diet is a risk factor for calcium oxalate renal stone formation.* Clin Nutr ESPEN. [PMID 38479930](https://pubmed.ncbi.nlm.nih.gov/38479930/)
 
 ## 16. Potassium wasting, hypokalaemia and hypokalaemic paralysis
 
@@ -414,7 +388,7 @@ Acidosis produces GH resistance; the model routes height velocity through an IGF
 - Sharma AP et al. (2007). *Incomplete distal renal tubular acidosis affects growth in children.* Nephrol Dial Transplant. [PMID 17556420](https://pubmed.ncbi.nlm.nih.gov/17556420/)
 - McSherry E (1978). *Acidosis and growth in nonuremic renal disease.* Kidney Int. [PMID 366229](https://pubmed.ncbi.nlm.nih.gov/366229/)
 - Cachat F et al. (1993). *[Renal tubular acidosis in children].* Pediatrie. [PMID 8397383](https://pubmed.ncbi.nlm.nih.gov/8397383/)
-- Rout P et al. (2026). *Hyperphosphatemia.* —. [PMID 31869067](https://pubmed.ncbi.nlm.nih.gov/31869067/)
+- Rout P et al. (2023). *Hyperphosphatemia.* —. [PMID 31869067](https://pubmed.ncbi.nlm.nih.gov/31869067/)
 - Murphy JL et al. (1990). *Trimethoprim/sulfamethoxazole-induced renal tubular acidosis.* Child Nephrol Urol. [PMID 2354467](https://pubmed.ncbi.nlm.nih.gov/2354467/)
 - Boyer O et al. (2022). *Improved growth of a child with primary distal renal tubular acidosis after switching from a conventional alkalizing treatment to a new prolonged-release formulation containing potassium citrate and potassium bicarbonate: lessons for the clinical nephrologist.* J Nephrol. [PMID 35357683](https://pubmed.ncbi.nlm.nih.gov/35357683/)
 - Dawman L et al. (2022). *Phenotype and Genotype Profile of Children with Primary Distal Renal Tubular Acidosis: A 10-Year Experience from a North Indian Teaching Institute.* J Pediatr Genet. [PMID 35990030](https://pubmed.ncbi.nlm.nih.gov/35990030/)
@@ -430,7 +404,6 @@ The vicious loop that turns a tubular disease into CKD: crystal deposition cause
 - Adeva-Andany MM et al. (2014). *Sodium bicarbonate therapy in patients with metabolic acidosis.* ScientificWorldJournal. [PMID 25405229](https://pubmed.ncbi.nlm.nih.gov/25405229/)
 - Abbasi M et al. (2025). *Management of Kidney Disease with Sickle Cell Disease.* J Am Soc Nephrol. [PMID 40569673](https://pubmed.ncbi.nlm.nih.gov/40569673/)
 - Oliveira JL et al. (2010). *Lithium nephrotoxicity.* Rev Assoc Med Bras (1992). [PMID 21152836](https://pubmed.ncbi.nlm.nih.gov/21152836/)
-- Becker A et al. (2006). *Obstructive uropathy.* Early Hum Dev. [PMID 16377104](https://pubmed.ncbi.nlm.nih.gov/16377104/)
 - Bovée DM et al. (2020). *Salt-sensitive hypertension in chronic kidney disease: distal tubular mechanisms.* Am J Physiol Renal Physiol. [PMID 32985236](https://pubmed.ncbi.nlm.nih.gov/32985236/)
 - Halbritter J et al. (2009). *[Interstitial nephritis].* Internist (Berl). [PMID 19690821](https://pubmed.ncbi.nlm.nih.gov/19690821/)
 - Meola M et al. (2016). *Clinical Scenarios in Chronic Kidney Disease: Cystic Renal Diseases.* Contrib Nephrol. [PMID 27169740](https://pubmed.ncbi.nlm.nih.gov/27169740/)
@@ -486,12 +459,7 @@ Immediate-release alkali delivers base faster than endogenous acid is produced, 
 - Harrington TM et al. (1983). *Renal tubular acidosis. A new look at treatment of musculoskeletal and renal disease.* Mayo Clin Proc. [PMID 6222224](https://pubmed.ncbi.nlm.nih.gov/6222224/)
 - Igarashi T et al. (2002). *Unraveling the molecular pathogenesis of isolated proximal renal tubular acidosis.* J Am Soc Nephrol. [PMID 12138151](https://pubmed.ncbi.nlm.nih.gov/12138151/)
 - Rodriguez-Soriano J et al. (1982). *Natural history of primary distal renal tubular acidosis treated since infancy.* J Pediatr. [PMID 7131138](https://pubmed.ncbi.nlm.nih.gov/7131138/)
-- Ferron GM et al. (2003). *Oral bioavailability of pantoprazole suspended in sodium bicarbonate solution.* Am J Health Syst Pharm. [PMID 12901033](https://pubmed.ncbi.nlm.nih.gov/12901033/)
-- Yu L et al. (2023). *Pharmacokinetics and Pharmacodynamics of Lansoprazole/Sodium Bicarbonate Immediate-release Capsules in Healthy Chinese Subjects: An Open, Randomized, Controlled, Crossover, Single-, and Multiple-dose Trial.* Clin Pharmacol Drug Dev. [PMID 37165834](https://pubmed.ncbi.nlm.nih.gov/37165834/)
 - Jiang FL et al. (2024). *Effects of Enteric-Coated Formulation of Sodium Bicarbonate on Bicarbonate Absorption and Gastrointestinal Discomfort.* Nutrients. [PMID 38474872](https://pubmed.ncbi.nlm.nih.gov/38474872/)
-- Sharma VK et al. (2000). *Oral pharmacokinetics of omeprazole and lansoprazole after single and repeated doses as intact capsules or as suspensions in sodium bicarbonate.* Aliment Pharmacol Ther. [PMID 10886044](https://pubmed.ncbi.nlm.nih.gov/10886044/)
-- Di Girolamo G et al. (2007). *Relative bioavailability of new formulation of paracetamol effervescent powder containing sodium bicarbonate versus paracetamol tablets: a comparative pharmacokinetic study in fed subjects.* Expert Opin Pharmacother. [PMID 17931082](https://pubmed.ncbi.nlm.nih.gov/17931082/)
-- Dubray C et al. (2021). *From the pharmaceutical to the clinical: the case for effervescent paracetamol in pain management. A narrative review.* Curr Med Res Opin. [PMID 33819115](https://pubmed.ncbi.nlm.nih.gov/33819115/)
 
 ## 21. Acquired and drug-induced dRTA
 
@@ -533,7 +501,6 @@ Fractional excretion of bicarbonate under 3% points distal, over 15% proximal; h
 - Rangel EB et al. (2006). *Severe hyperkalemic type 4 renal tubular acidosis after kidney transplantation: a case report.* Transplant Proc. [PMID 17112912](https://pubmed.ncbi.nlm.nih.gov/17112912/)
 - Jakes AD et al. (2016). *Renal tubular acidosis type 4 in pregnancy.* BMJ Case Rep. [PMID 26989116](https://pubmed.ncbi.nlm.nih.gov/26989116/)
 - Marino CL et al. (2024). *Pseudohypoaldosteronism and acquired renal aldosterone resistance with hyperkalemic type IV renal tubular acidosis in 2 cats.* J Vet Intern Med. [PMID 38695414](https://pubmed.ncbi.nlm.nih.gov/38695414/)
-- Warnock DG (1999). *Hypertension.* Semin Nephrol. [PMID 10435675](https://pubmed.ncbi.nlm.nih.gov/10435675/)
 - Borges KS et al. (2024). *Non-canonical Wnt signaling triggered by WNT2B drives adrenal aldosterone production.* bioRxiv. [PMID 39229119](https://pubmed.ncbi.nlm.nih.gov/39229119/)
 - Alon U et al. (1984). *Renal tubular acidosis type 4 in neonatal unilateral kidney diseases.* J Pediatr. [PMID 6726516](https://pubmed.ncbi.nlm.nih.gov/6726516/)
 - Rodríguez-Soriano J (2000). *New insights into the pathogenesis of renal tubular acidosis--from functional to molecular studies.* Pediatr Nephrol. [PMID 11045400](https://pubmed.ncbi.nlm.nih.gov/11045400/)
@@ -547,19 +514,14 @@ Fractional excretion of bicarbonate under 3% points distal, over 15% proximal; h
 
 Surveillance is deliberately taken on a pre-dose sample, which matters here because the trough and the mean respond differently to a change of schedule.
 
-- Connelly JT et al. (2021). *Field evaluation of a prototype tuberculosis lipoarabinomannan lateral flow assay on HIV-positive and HIV-negative patients.* PLoS One. [PMID 34310609](https://pubmed.ncbi.nlm.nih.gov/34310609/)
 - Valverde MG et al. (2025). *Bringing the lab home: Evaluating the clinical accuracy of five urinary pH devices for stone prevention.* Urol Ann. [PMID 41229577](https://pubmed.ncbi.nlm.nih.gov/41229577/)
 - Grases F et al. (2014). *A new device for simple and accurate urinary pH testing by the Stone-former patient.* Springerplus. [PMID 24839588](https://pubmed.ncbi.nlm.nih.gov/24839588/)
-- Ojanperä I et al. (2005). *Application of accurate mass measurement to urine drug screening.* J Anal Toxicol. [PMID 15808011](https://pubmed.ncbi.nlm.nih.gov/15808011/)
 - Megahed AA et al. (2019). *Evaluation of the analytical performance of a portable ion-selective electrode meter for measuring whole-blood, plasma, milk, abomasal-fluid, and urine sodium concentrations in cattle.* J Dairy Sci. [PMID 31202658](https://pubmed.ncbi.nlm.nih.gov/31202658/)
-- Thomas A et al. (2013). *Quantification of AICAR-ribotide concentrations in red blood cells by means of LC-MS/MS.* Anal Bioanal Chem. [PMID 23828211](https://pubmed.ncbi.nlm.nih.gov/23828211/)
-- Ahmed MJ et al. (2002). *A simple spectrophotometric method for the determination of copper in industrial, environmental, biological and soil samples using 2,5-dimercapto-1,3,4-thiadiazole.* Anal Sci. [PMID 12137377](https://pubmed.ncbi.nlm.nih.gov/12137377/)
 - Kelly AM et al. (2004). *Agreement between bicarbonate measured on arterial and venous blood gases.* Emerg Med Australas. [PMID 15537402](https://pubmed.ncbi.nlm.nih.gov/15537402/)
 - Treger R et al. (2010). *Agreement between central venous and arterial blood gas measurements in the intensive care unit.* Clin J Am Soc Nephrol. [PMID 20019117](https://pubmed.ncbi.nlm.nih.gov/20019117/)
 - Esmaeilivand M et al. (2017). *Agreement and Correlation between Arterial and Central Venous Blood Gas Following Coronary Artery Bypass Graft Surgery.* J Clin Diagn Res. [PMID 28511435](https://pubmed.ncbi.nlm.nih.gov/28511435/)
 - Kelly AM (2010). *Review article: Can venous blood gas analysis replace arterial in emergency medical care.* Emerg Med Australas. [PMID 21143397](https://pubmed.ncbi.nlm.nih.gov/21143397/)
 - Bloom BM et al. (2014). *The role of venous blood gas in the emergency department: a systematic review and meta-analysis.* Eur J Emerg Med. [PMID 23903783](https://pubmed.ncbi.nlm.nih.gov/23903783/)
-- Kadwa AR et al. (2022). *Agreement between arterial and central venous blood pH and its contributing variables in anaesthetized dogs with respiratory acidosis.* Vet Anaesth Analg. [PMID 35292229](https://pubmed.ncbi.nlm.nih.gov/35292229/)
 - Kelly AM (2006). *The case for venous rather than arterial blood gases in diabetic ketoacidosis.* Emerg Med Australas. [PMID 16454777](https://pubmed.ncbi.nlm.nih.gov/16454777/)
 
 ## 24. Quantitative systems pharmacology, acid-base modelling and mrgsolve
@@ -567,27 +529,14 @@ Surveillance is deliberately taken on a pre-dose sample, which matters here beca
 Methodological background for the model itself.
 
 - Wolf MB (2024). *Mechanisms of whole body, respiratory, acid-base buffering: a first computer-model test of three physicochemical, acid-base theories.* J Appl Physiol (1985). [PMID 38752284](https://pubmed.ncbi.nlm.nih.gov/38752284/)
-- Ghallab A et al. (2024). *Inhibition of the renal apical sodium dependent bile acid transporter prevents cholemic nephropathy in mice with obstructive cholestasis.* J Hepatol. [PMID 37939855](https://pubmed.ncbi.nlm.nih.gov/37939855/)
 - Weinstein AM (2001). *A mathematical model of rat cortical collecting duct: determinants of the transtubular potassium gradient.* Am J Physiol Renal Physiol. [PMID 11352847](https://pubmed.ncbi.nlm.nih.gov/11352847/)
 - Weinstein AM (2021). *A mathematical model of the rat kidney. III. Ammonia transport.* Am J Physiol Renal Physiol. [PMID 33779315](https://pubmed.ncbi.nlm.nih.gov/33779315/)
-- Wang XP et al. (2022). *Bile acids regulate the epithelial Na(+) channel in native tissues through direct binding at multiple sites.* J Physiol. [PMID 36071685](https://pubmed.ncbi.nlm.nih.gov/36071685/)
 - Radhakrishnan VM et al. (2013). *Post-translational loss of renal TRPV5 calcium channel expression, Ca(2+) wasting, and bone loss in experimental colitis.* Gastroenterology. [PMID 23747339](https://pubmed.ncbi.nlm.nih.gov/23747339/)
 - Ficici E et al. (2017). *Asymmetry of inverted-topology repeats in the AE1 anion exchanger suggests an elevator-like mechanism.* J Gen Physiol. [PMID 29167180](https://pubmed.ncbi.nlm.nih.gov/29167180/)
-- Luo G et al. (2010). *In silico prediction of biliary excretion of drugs in rats based on physicochemical properties.* Drug Metab Dispos. [PMID 19995888](https://pubmed.ncbi.nlm.nih.gov/19995888/)
-- Slusarz MJ et al. (2006). *Investigation of mechanism of desmopressin binding in vasopressin V2 receptor versus vasopressin V1a and oxytocin receptors: molecular dynamics simulation of the agonist-bound state in the membrane-aqueous system.* Biopolymers. [PMID 16333859](https://pubmed.ncbi.nlm.nih.gov/16333859/)
-- Luo Z et al. (2019). *Gene Expression Signatures Associated With Survival Times of Pediatric Patients With Biliary Atresia Identify Potential Therapeutic Agents.* Gastroenterology. [PMID 31228442](https://pubmed.ncbi.nlm.nih.gov/31228442/)
 - Gaweda AE et al. (2021). *Development of a quantitative systems pharmacology model of chronic kidney disease: metabolic bone disorder.* Am J Physiol Renal Physiol. [PMID 33308018](https://pubmed.ncbi.nlm.nih.gov/33308018/)
 - Stodtmann S et al. (2021). *Validation of a quantitative systems pharmacology model of calcium homeostasis using elagolix Phase 3 clinical trial data in women with endometriosis.* Clin Transl Sci. [PMID 33963686](https://pubmed.ncbi.nlm.nih.gov/33963686/)
 - Gaweda A et al. (2024). *Leveraging quantitative systems pharmacology and artificial intelligence to advance treatment of chronic kidney disease mineral bone disorder.* Am J Physiol Renal Physiol. [PMID 38961848](https://pubmed.ncbi.nlm.nih.gov/38961848/)
-- Yang JH et al. (2012). *The effect of bone morphogenic protein-2-coated tri-calcium phosphate/hydroxyapatite on new bone formation in a rat model of femoral distraction osteogenesis.* Cytotherapy. [PMID 22122301](https://pubmed.ncbi.nlm.nih.gov/22122301/)
 - Gaweda AE et al. (2022). *Artificial intelligence-guided precision treatment of chronic kidney disease-mineral bone disorder.* CPT Pharmacometrics Syst Pharmacol. [PMID 35920131](https://pubmed.ncbi.nlm.nih.gov/35920131/)
-- Lee SJ et al. (2017). *The use of heparin chemistry to improve dental osteogenesis associated with implants.* Carbohydr Polym. [PMID 27987891](https://pubmed.ncbi.nlm.nih.gov/27987891/)
-- Gomes PS et al. (2021). *The Osteogenic Assessment of Mineral Trioxide Aggregate-based Endodontic Sealers in an Organotypic Ex Vivo Bone Development Model.* J Endod. [PMID 34126159](https://pubmed.ncbi.nlm.nih.gov/34126159/)
-- Chou YF et al. (2005). *In vitro response of MC3T3-E1 pre-osteoblasts within three-dimensional apatite-coated PLGA scaffolds.* J Biomed Mater Res B Appl Biomater. [PMID 16001421](https://pubmed.ncbi.nlm.nih.gov/16001421/)
-- Cheng A et al. (2023). *Pterosin sesquiterpenoids from Pteris laeta Wall. ex Ettingsh. protect cells from glutamate excitotoxicity by modulating mitochondrial signals.* J Ethnopharmacol. [PMID 36822346](https://pubmed.ncbi.nlm.nih.gov/36822346/)
-- Itou T et al. (2014). *Cystathionine γ-lyase accelerates osteoclast differentiation: identification of a novel regulator of osteoclastogenesis by proteomic analysis.* Arterioscler Thromb Vasc Biol. [PMID 24357058](https://pubmed.ncbi.nlm.nih.gov/24357058/)
-- Lambert F et al. (2013). *A comparison of three calcium phosphate-based space fillers in sinus elevation: a study in rabbits.* Int J Oral Maxillofac Implants. [PMID 23527340](https://pubmed.ncbi.nlm.nih.gov/23527340/)
-- Pathak YV et al. (1990). *Prevention of calcification of glutaraldehyde pretreated bovine pericardium through controlled release polymeric implants: studies of Fe3+, Al3+, protamine sulphate and levamisole.* Biomaterials. [PMID 2128616](https://pubmed.ncbi.nlm.nih.gov/2128616/)
 
 ---
 
@@ -597,17 +546,17 @@ Methodological background for the model itself.
 |---|---|---|
 | SoC (median 3 intakes/day) -> ADV7103 twice daily, responder rate on plasma bicarbonate 43% -> 90% | B21CS, n=37, PMID 32712761 | see the decomposition in `README.md`: matched-dose schedule pharmacology accounts for only part of this, and the model says so explicitly |
 | Urine Ca/citrate fell below the lithogenic threshold in 56% of previous SoC non-responders | B21CS, PMID 32712761 | under-predicted; stated as a known misfit |
-| Plasma bicarbonate 22.0 +/- 3.2 -> 22.6 +/- 2.5 mmol/L over ~6 y (NS) | B22CS, n=30, PMID 40801206 | reproduced |
-| Height z-score -0.6 +/- 1.0 -> -0.3 +/- 1.0 (p=0.03) | B22CS, PMID 40801206 | reproduced by construction of the catch-up term |
-| Lumbar BMD z-score -1.1 +/- 1.0 -> -0.8 +/- 1.0 (p=0.005) | B22CS, PMID 40801206 | reproduced by construction of the catch-up term |
-| eGFR 105 +/- 17 -> 104 +/- 20 mL/min/1.73 m2 over 6 y, stable under good control | B22CS, PMID 40801206 | reproduced |
-| > 80% of ADULT dRTA patients carry KDIGO stage >= 2 | B22CS, PMID 40801206 | qualitatively reproduced via the nephrocalcinosis -> fibrosis -> nephron-loss loop |
+| Plasma bicarbonate 22.0 +/- 3.2 -> 22.6 +/- 2.5 mmol/L over ~6 y (NS) | B22CS, n=30, PMID 40804680 | reproduced |
+| Height z-score -0.6 +/- 1.0 -> -0.3 +/- 1.0 (p=0.03) | B22CS, PMID 40804680 | v1.1: FITTED (kz_catch, kz_loss) -> -1.10 to -0.79; height -0.60 to -0.29 |
+| Lumbar BMD z-score -1.1 +/- 1.0 -> -0.8 +/- 1.0 (p=0.005) | B22CS, PMID 40804680 | v1.1: FITTED (kz_catch, kz_loss) -> -1.10 to -0.79; height -0.60 to -0.29 |
+| eGFR 105 +/- 17 -> 104 +/- 20 mL/min/1.73 m2 over 6 y, stable under good control | B22CS, PMID 40804680 | reproduced |
+| > 80% of ADULT dRTA patients carry KDIGO stage >= 2 | B22CS, PMID 40804680 | qualitatively reproduced via the nephrocalcinosis -> fibrosis -> nephron-loss loop |
 | ADV7103 citrate granules release over 2-3 h, bicarbonate granules over 10-12 h | Guittet 2020, PMID 32811843 | used directly as kr_citPR = 0.90/h and kr_bicPR = 0.215/h |
 | Urine pH held above 7 for 24 h at 1.44 mEq/kg twice daily in healthy adults; placebo below 6 | Guittet 2020, PMID 32811843 | scenario S23 |
-| Urinary Ca varies with net acid excretion by 0.035 mmol/mEq | Lemann 1999, PMID 9873210 | **0.0357 mmol/mEq** across a dietary acid titration — a validation target, not a fitted coefficient |
+| Urinary Ca varies with net acid excretion by 0.035 mmol/mEq | Lemann 1999, PMID 9873210 | 0.0364 mmol/mEq in R (v1.1). NOTE: kUCa_NEAP = 0.035 is this very slope entered as a parameter, so the match is a consistency check, not an independent validation (v1 claimed otherwise) |
 | Normal urine pH falls below 5.45 after NH4Cl loading; dRTA cannot reach 5.5 | PMID 34973150, 2081516, 30139458 | normal reaches 4.61; incomplete dRTA stalls at 6.21; complete dRTA at 6.88 |
 | Fractional excretion of bicarbonate < 3% in dRTA vs > 15% in proximal RTA | PMID 2081516 | reproduced (< 1% on the distal lesion) |
 | Normal net acid excretion ~43-60 mEq/day, maximum 300-450 mEq/day under load | PMID 30745301 and section 3 | 67 mEq/day at a normal Western acid load, 254 mEq/day at 4x dietary acid |
 | Prevalence of incomplete dRTA among idiopathic calcium stone formers: 25.4% of women, 13.6% of men | PMID 34973150 | context for scenario S05, not a fitted target |
 
-*463 references across 24 sections.*
+*412 references across 24 sections (v1.1 validation 2026-12-17: 52 off-topic search hits removed, Lemann 1999 added, the B22CS 6-year PMID corrected).*
