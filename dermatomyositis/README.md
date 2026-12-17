@@ -6,6 +6,12 @@
 > 없었고, 컴파일 오류를 고치고 나니 유계해(bounded solution)가 존재하지 않았습니다
 > (치료하지 않은 환자의 CK가 28일째 8천만 U/L에 도달하고 3개월째 NaN으로 발산).
 > 전체 내역은 [dm_validation_report.md](dm_validation_report.md)를 참조하십시오.
+>
+> 같은 날 **두 세션이 독립적으로** 이 디렉토리를 검증했고 동일한 v1 진단에
+> 도달했습니다. 다른 세션이 추가로 찾아낸 것 — 세 번째 컴파일 오류, 존재하지
+> 않는 두 개의 임상시험("CLEAR" 바리시티닙 DM 시험, "ACTSTAR")을 v1이 보정
+> 근거로 인용한 것, RIM을 양성 결과처럼 인용한 것 — 은 모두 보고서 §3.5와
+> §9에 기록했고, 그쪽의 2구획 바리시티닙 PK를 가져왔습니다.
 
 [![DM QSP Model](dm_qsp_model.png)](dm_qsp_model.svg)
 
@@ -32,17 +38,17 @@
 |------|------|
 | [dm_qsp_model.dot](dm_qsp_model.dot) | Graphviz 기계론적 지도 소스 (172 노드 / 13 클러스터 / 205 엣지) |
 | [dm_qsp_model.svg](dm_qsp_model.svg) · [.png](dm_qsp_model.png) | 렌더링된 지도 (PNG 150 dpi) |
-| [dm_mrgsolve_model.R](dm_mrgsolve_model.R) | mrgsolve ODE 모델 (30 구획 / 8 시나리오 / 가상임상시험 엔진) |
+| [dm_mrgsolve_model.R](dm_mrgsolve_model.R) | mrgsolve ODE 모델 (31 구획 / 8 시나리오 / 가상임상시험 엔진) |
 | [dm_shiny_app.R](dm_shiny_app.R) | Shiny 대시보드 (8 탭) — 모델 파일을 source 하여 **같은 방정식**을 구동 |
-| [dm_validation_check.R](dm_validation_check.R) | 검증 하네스 (65 checks) |
+| [dm_validation_check.R](dm_validation_check.R) | 검증 하네스 (66 checks) |
 | [dm_validation_results.csv](dm_validation_results.csv) | 검증 결과 표 |
 | [dm_validation_report.md](dm_validation_report.md) | 검증 보고서 |
 | [dm_references.md](dm_references.md) | 참고문헌 76편, PMID 전수 검증 |
 
-## 구획 (30 compartments)
+## 구획 (31 compartments)
 
-**PK (13)** PRED_GUT · PRED_C · PRED_P · IVIG_C · IVIG_P · MTX_GUT · MTX_C ·
-MTX_PG · RTX_C · RTX_P · BARI_GUT · BARI_C · AUC_PRED
+**PK (14)** PRED_GUT · PRED_C · PRED_P · IVIG_C · IVIG_P · MTX_GUT · MTX_C ·
+MTX_PG · RTX_C · RTX_P · BARI_GUT · BARI_C · BARI_P · AUC_PRED
 
 **PD (17)** IFN · ISG · COMP · CAP · BCELL · PLASMA · AAB · CD8 · TREG · TH17 ·
 MUS · CK · MMT8 · CDASI · ALV · FIB · FVC
@@ -70,9 +76,10 @@ MUS · CK · MMT8 · CDASI · ALV · FIB · FVC
 | ProDERM 16주 TIS ≥ 20 | IVIG 79% / 위약 44% | 80% / 38% |
 | 프레드니솔론 t½ | 4.11 h (Al-Habet) | 4.9 h |
 | 리툭시맙 t½ | 17.3 d (Lioger) | 17.3 d |
+| 바리시티닙 말단 t½ | 12–16 h (라벨) | 14.2 h |
 | 2 g/kg 후 2주 IgG 상승 | 7.8 g/L (Kuitwaard) | 7.6 g/L |
 
-검증 하네스: **65 PASS · 0 FAIL · 10 NOTE**. NOTE 항목(재현하지 못한 값)은
+검증 하네스: **66 PASS · 0 FAIL · 10 NOTE**. NOTE 항목(재현하지 못한 값)은
 숨기지 않고 [dm_validation_report.md](dm_validation_report.md) §6에 기록했습니다.
 
 ## 실행 (Usage)
@@ -94,7 +101,7 @@ shiny::runApp("dm_shiny_app.R")
 ```
 
 ```bash
-Rscript dm_validation_check.R          # 65 checks
+Rscript dm_validation_check.R          # 66 checks
 dot -Tsvg dm_qsp_model.dot -o dm_qsp_model.svg
 dot -Tpng -Gdpi=150 dm_qsp_model.dot -o dm_qsp_model.png
 ```

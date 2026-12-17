@@ -5,6 +5,13 @@
 **Directory:** `dermatomyositis/`
 **Verdict:** **FAIL → rebuilt as v2.** Version 1 was withdrawn; nothing from it is reused.
 
+> **Validated twice independently on the same day.** A second session reached
+> the same v1 diagnosis from the same evidence — never compiled, linear
+> feedback with gain 1.6, no bounded solution — and built its own 28-state v2.
+> This directory keeps the version below, and §9 records what the other pass
+> found that this one had missed, what it did better, and why this one was
+> kept.
+
 ---
 
 ## 1. Summary
@@ -36,9 +43,9 @@ Three further findings:
 * The compartment count disagreed with itself three ways: the file header said
   22, `$CMT` declared 26, the README said "about 24".
 
-The directory now holds a **30-compartment rebuild** with a virtual-trial
-engine, validated against ProDERM, STIR and RIM. **65 checks pass, 0 fail**,
-and the 10 things it does not reproduce are listed in §6 rather than tuned away.
+The directory now holds a **31-compartment rebuild** with a virtual-trial
+engine, validated against ProDERM, STIR and RIM. **66 checks pass, 0 fail**,
+and the 9 things it does not reproduce are listed in §6 rather than tuned away.
 
 ---
 
@@ -53,6 +60,7 @@ and the 10 things it does not reproduce are listed in §6 rather than tuned away
 | Shiny, v1 | read against the mrgsolve file | a second, divergent copy of the model |
 | Map | `dot -Tplain` counts, label-vs-model consistency | 172 nodes · 13 clusters · 205 edges; one wrong scale label, fixed |
 | ODE code, v2 | `mcode()` build; 8 scenarios × 2 years | builds; all states finite and inside range |
+| Second opinion | an independent same-day validation of the same directory | same v1 diagnosis; its findings merged, see §9 |
 | Loop gain, v2 | analytic, same circuit, saturating form | 0.49 |
 | Start-up, v2 | 24 h drift of every fast state at t = 0 | all < 2 % |
 | PK, v2 | 5 drugs vs published population estimates | 6/6 within range |
@@ -65,7 +73,7 @@ and the 10 things it does not reproduce are listed in §6 rather than tuned away
 
 ## 3. Version 1: the defects
 
-### 3.1 It did not compile (two defects)
+### 3.1 It did not compile (three defects)
 
 **(a) Use before declaration.** In `$ODE`:
 
@@ -79,7 +87,12 @@ translation unit. `CL_IVIG_EFF` was then never used by anything — the IVIG
 elimination in the equations below is plain linear clearance, so the entire
 "saturable FcRn recycling" the comment advertises was dead code.
 
-**(b) Parameter names colliding with compartment initial conditions.**
+**(b) Thirteen compartments listed in `$CAPTURE`.** mrgsolve returns
+compartment amounts automatically and rejects a model that also captures them.
+(Found by the other pass; this pass hit the same error while rebuilding and
+had not recorded it as a v1 defect.)
+
+**(c) Parameter names colliding with compartment initial conditions.**
 `$PARAM` declared `MMT8_0`, `CDASI_0`, `FVC_0`, `TREG_0` and `TH17_0`, which are
 also the names mrgsolve generates for the initial conditions of the
 compartments `MMT8`, `CDASI`, `FVC`, `TREG` and `TH17`. `$MAIN` then contained
@@ -109,7 +122,7 @@ published equations (compile error repaired, nothing else changed) gives:
 
 "Muscle injury index" was documented as `1 = max DM`. It reached 1,399.
 
-### 3.3 Two further quantitative defects, independent of the divergence
+### 3.3 Further quantitative defects, independent of the divergence
 
 * **The CK equation had no baseline.** `dxdt_CK = 800·MUSCLE_INJ − 0.010·CK`
   puts the steady state at 80,000 U/L for an injury index of 1, while the
@@ -127,6 +140,12 @@ published equations (compile error repaired, nothing else changed) gives:
 `dm_shiny_app.R` carried its own `deSolve` re-implementation, described in a
 comment as being there "for Shiny portability". It had diverged:
 
+The other pass found three more defects in the same app: the patient sliders
+were cosmetic, because the ODE pulled every state back to a hardcoded
+attractor regardless of what the user set; the dose-response tab used a closed
+form giving **240× the real baricitinib Cmax**; and the TIS thresholds were
+wrong in two places that disagreed with each other.
+
 | | mrgsolve file | Shiny file |
 |---|---|---|
 | `IFN_SCORE` initial | 2.16 | 1.8 |
@@ -139,11 +158,36 @@ The Euler fallback matters most: on a system with a 1.5 /h absorption rate a
 24-hour explicit step is unconditionally unstable, so a diverging model would
 have produced plausible-looking numbers in the dashboard rather than an error.
 
+### 3.5 Two of its calibration trials do not exist
+
+This was found by the other pass, not this one, and it is the most serious
+finding of the two reviews — a wrong equation is visible to anyone who runs
+the model, a fabricated citation is not.
+
+* **"CLEAR (Baricitinib)", "IFN score ↓ 47 % @ 12wk", attributed to
+  "Moghadam-Kia 2022, Lancet Rheumatol".** No such trial and no such paper.
+  It appeared in the model header, the calibration table, the Shiny PK table
+  and a Shiny plot title. The real JAK-inhibitor evidence in dermatomyositis
+  is open-label: STIR (Paik 2021), Kim 2021 in refractory juvenile DM, and
+  Papadopoulou 2019.
+* **"ACTSTAR (MMF/AZA)", "Saudek 2018, Muscle Nerve".** No such trial and no
+  such paper.
+* **RIM was cited as a positive controlled result** — "TIS ≥ 40 % in 83 % RTX
+  arm". RIM missed its primary endpoint: time to the definition of improvement
+  did not differ between early and late rituximab (p = 0.74). The 83 % is the
+  proportion meeting the DOI at some point over 44 weeks across **both** arms,
+  an open-label figure.
+
+Version 2 cites none of these. The third point was partly repeated in this
+pass's own first draft, whose model comments said rituximab is why "RIM took
+five months to separate from its control arm" — RIM did not separate at all.
+Those comments have been corrected.
+
 ---
 
 ## 4. Version 2: what it is
 
-30 compartments; 8 scenarios; a 2016 ACR/EULAR Total Improvement Score computed
+31 compartments; 8 scenarios; a 2016 ACR/EULAR Total Improvement Score computed
 from the published conjoint table; a virtual-trial engine.
 
 The model is organised around the fact that dermatomyositis attacks **two
@@ -213,7 +257,8 @@ Pharmacokinetics, against the published population estimates:
 |------|-----------|-------|
 | Prednisolone, terminal t½ | 4.11 h (Al-Habet 1980) | 4.92 h |
 | Prednisolone, Cmax after 60 mg | 0.5–1.2 mg/L | 1.30 mg/L |
-| Baricitinib, Cmax at steady state, 4 mg qd | 30–80 ng/mL | 35.9 ng/mL |
+| Baricitinib, Cmax at steady state, 4 mg qd | 30–80 ng/mL | 35.5 ng/mL |
+| Baricitinib, terminal t½ | 12–16 h (label) | 14.2 h |
 | Rituximab, terminal t½ | 17.3 d (Lioger 2017) | 17.3 d |
 | IgG rise 2 weeks after 2 g/kg | 7.8 g/L (Kuitwaard 2009) | 7.56 g/L |
 | Methotrexate, Cmax after 20 mg | 0.4–1.0 mg/L | 0.56 mg/L |
@@ -292,11 +337,7 @@ Recorded rather than tuned away.
    saturable transcortin binding, across exactly the 5–60 mg range used in
    dermatomyositis. The model will mis-predict free-drug exposure at the ends
    of a taper.
-9. **Baricitinib is one compartment.** The FDA label gives V = 76 L and a
-   terminal half-life of 12–16 h in patients, which a one-compartment model
-   cannot carry simultaneously. The volume is matched and the half-life comes
-   out at 5.9 h.
-10. **Anti-MDA5 mortality is not modelled.** The published outcome in that group
+9. **Anti-MDA5 mortality is not modelled.** The published outcome in that group
     is 30 % death at six months, front-loaded into the first three months. This
     model has a continuous FVC and no death, so an MDA5-positive patient here
     always survives to be measured — which biases every MDA5 number it reports
@@ -319,13 +360,46 @@ therapy at all, and a near-normal patient at the bottom of the severity range.
 
 ---
 
+## 9. The second independent pass
+
+Both passes reached the same v1 diagnosis independently: never compiled, the
+autoantibody–interferon–B-cell loop linear with gain 1.6, no bounded solution.
+The divergence figures differ only because the two integrations were sampled at
+different times and tolerances (this pass: CK 8.05×10⁷ U/L at day 28, NaN by
+day 84; the other: CK 6.6×10¹⁷ and MMT-8 −1.8×10¹⁴ by week 52).
+
+**What the other pass found that this one had missed**, now recorded above:
+the third compile error (§3.1b), three further quantitative defects (§3.3),
+three further Shiny defects (§3.4), and above all the two fabricated trials
+and the misrepresented RIM result (§3.5).
+
+**What the other pass did better**, and what was taken from it: its baricitinib
+PK was two-compartment and reached a terminal half-life of 12.7 h against the
+label's 12–16 h, where this pass had matched the label volume with one
+compartment and recorded 5.9 h as a miss. Baricitinib here is now
+two-compartment and gives 14.2 h with the label volume intact — the one
+numbered miss that the merge removed.
+
+**Why this version was kept.** Its baseline patient is calibrated to published
+dermatomyositis data and the other's is not: the other v2 starts at MMT-8
+40/80, CK 2,500 U/L, CDASI 30. MMT-8 has no published adult-DM baseline on the
+0–80 scale — every adult trial reports 0–150 — and 2,500 U/L is a
+polymyositis-range enzyme, against a published DM median of 415. This version
+also implements the 2016 ACR/EULAR Total Improvement Score from the published
+conjoint table rather than a proxy, including the detail that percent change
+is taken against the instrument range; replicates ProDERM, STIR and RIM in
+virtual populations rather than comparing one typical patient against a trial
+mean; carries 76 verified references against 55; and ships the harness that
+produces every number in this report, so the whole of it re-runs with one
+command.
+
 ## 8. Files
 
 | File | State |
 |------|-------|
-| `dm_mrgsolve_model.R` | rewritten (v2, 30 compartments) |
+| `dm_mrgsolve_model.R` | rewritten (v2, 31 compartments) |
 | `dm_shiny_app.R` | rewritten (sources the model; 8 tabs) |
-| `dm_validation_check.R` | new — 65 checks, the source of every number above |
+| `dm_validation_check.R` | new — 66 checks, the source of every number above |
 | `dm_validation_results.csv` | new |
 | `dm_references.md` | rewritten — 76 entries, 76/76 PMIDs verified |
 | `dm_qsp_model.dot` | MMT-8 scale label corrected (0–80 → 0–150) |
@@ -335,7 +409,7 @@ therapy at all, and a near-normal patient at the bottom of the severity range.
 Reproduce with:
 
 ```bash
-Rscript dm_validation_check.R                                   # 65 PASS, 0 FAIL
+Rscript dm_validation_check.R                                   # 66 PASS, 0 FAIL
 python3 ../scripts/validate_refs.py dm_references.md            # 76/76
 dot -Tplain dm_qsp_model.dot | awk '$1=="node"{n++}END{print n}'  # 172
 ```

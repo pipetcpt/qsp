@@ -41,13 +41,13 @@
 #  still die of their lungs.
 #
 # -----------------------------------------------------------------------------
-#  COMPARTMENTS (30)
+#  COMPARTMENTS (31)
 # -----------------------------------------------------------------------------
-#  PK (13)  PRED_GUT PRED_C PRED_P        prednisolone, oral, 2-cmt
+#  PK (14)  PRED_GUT PRED_C PRED_P        prednisolone, oral, 2-cmt
 #           IVIG_C IVIG_P                 IgG, 2-cmt, FcRn-saturable
 #           MTX_GUT MTX_C MTX_PG          methotrexate + polyglutamates
 #           RTX_C RTX_P                   rituximab, 2-cmt
-#           BARI_GUT BARI_C               baricitinib, oral, 1-cmt
+#           BARI_GUT BARI_C BARI_P        baricitinib, oral, 2-cmt
 #           AUC_PRED                      cumulative prednisolone exposure
 #  PD (17)  IFN ISG                       type I IFN ligand / transduced signal
 #           COMP CAP                      complement activation, capillary bed
@@ -140,10 +140,16 @@ RQ       : 0.0833 : intercompartmental clearance (L/h) (2.0 L/d)
 RV2      : 7.8    : peripheral volume (L)
 
 // ---- baricitinib PK ------------------------------------------------------
+// A one-compartment fit cannot carry both the label volume (76 L, measured
+// after IV) and the label terminal half-life (12-16 h in patients); the first
+// draft of this file matched the volume and came out at 5.9 h. Two
+// compartments carry both.
 BKA      : 1.4    : absorption rate (1/h) (tmax 0.5-1.5 h)
 BF1      : 0.80   : oral bioavailability
 BCL      : 8.9    : clearance (L/h), the RA population value
-BV1      : 76.0   : volume of distribution (L); see the PK note below
+BV1      : 76.0   : central volume (L)
+BQ       : 7.6    : intercompartmental clearance (L/h)
+BV2      : 63.0   : peripheral volume (L)
 
 // ---- type I interferon ---------------------------------------------------
 // Healthy subject: IFN = 1, ISG = 1 by construction.
@@ -258,7 +264,11 @@ MTXCD850 : 0.045  : MTX-PG amount for half of that (mg)
 MTXALV   : 0.70   : maximal increase in alveolitis resolution
 // Rituximab — depletes CD20+ B cells only; plasma cells are CD20-negative,
 // which is why autoantibody falls on the plasma-cell half-life, not the drug
-// half-life, and why RIM took five months to separate from its control arm.
+// half-life rather than the half-life of the drug. It is also why RIM failed:
+// that trial compared early with late rituximab and found NO difference in
+// time to improvement (p = 0.74), and its often-quoted 83 percent is the
+// proportion meeting the definition of improvement at some point across BOTH
+// arms over 44 weeks - an open-label figure, not a controlled effect size.
 RTXMAX   : 0.985  : maximal fraction of B cells depleted
 RTXEC50  : 0.45   : rituximab concentration for half-maximal depletion (mg/L)
 // Baricitinib — transduction only
@@ -334,6 +344,7 @@ RTX_C    : rituximab, central (mg)
 RTX_P    : rituximab, peripheral (mg)
 BARI_GUT : baricitinib, gut (mg)
 BARI_C   : baricitinib, central (mg)
+BARI_P   : baricitinib, peripheral (mg)
 AUC_PRED : cumulative prednisolone exposure (mg*h/L)
 IFN      : type I interferon ligand activity (healthy = 1)
 ISG      : interferon-stimulated gene score (healthy = 1)
@@ -538,7 +549,9 @@ dxdt_RTX_C = -(RCL / RV1) * RTX_C - (RQ / RV1) * RTX_C + (RQ / RV2) * RTX_P;
 dxdt_RTX_P =  (RQ / RV1) * RTX_C - (RQ / RV2) * RTX_P;
 
 dxdt_BARI_GUT = -BKA * BARI_GUT;
-dxdt_BARI_C   =  BKA * BARI_GUT - (BCLi / BV1) * BARI_C;
+dxdt_BARI_C   =  BKA * BARI_GUT - (BCLi / BV1) * BARI_C
+               - (BQ / BV1) * BARI_C + (BQ / BV2) * BARI_P;
+dxdt_BARI_P   =  (BQ / BV1) * BARI_C - (BQ / BV2) * BARI_P;
 
 // ==========================================================================
 //  DRUG EFFECTS  (all bounded Emax terms)
@@ -606,8 +619,8 @@ dxdt_BCELL = BKIN * (1.0 + BAFF) * SEVi
 // replenished from the CD20+ pool and therefore lost when that pool is
 // depleted, and long-lived bone-marrow plasma cells, which are not. That
 // split is why B-cell depletion drives autoantibody down on the plasma-cell
-// half-life rather than that of the drug, and why it drives it down only part of
-// the way - the modest RIM-trial separation from its control arm.
+// half-life rather than that of the drug, and why it drives it down only part
+// of the way.
 dxdt_PLASMA = PCKIN * BCELL + PCLL * SEVi - PCKOUT * PLASMA;
 
 dxdt_AAB = ABKSYN * PLASMA - ABKOUT * (1.0 + E_FCRN) * AAB;
@@ -898,7 +911,7 @@ dm_run_tis <- function(sc, extra = list(), end = 8760, delta = 6) {
 DM_PD_CMT <- c("AUC_PRED", "IFN", "ISG", "COMP", "CAP", "BCELL", "PLASMA", "AAB", "CD8", "TREG", "TH17", "MUS", "CK", "MMT8", "CDASI", "ALV", "FIB", "FVC")
 
 DM_CMT <- c("PRED_GUT","PRED_C","PRED_P","IVIG_C","IVIG_P","MTX_GUT","MTX_C",
-            "MTX_PG","RTX_C","RTX_P","BARI_GUT","BARI_C","AUC_PRED","IFN","ISG",
+            "MTX_PG","RTX_C","RTX_P","BARI_GUT","BARI_C","BARI_P","AUC_PRED","IFN","ISG",
             "COMP","CAP","BCELL","PLASMA","AAB","CD8","TREG","TH17","MUS","CK",
             "MMT8","CDASI","ALV","FIB","FVC")
 

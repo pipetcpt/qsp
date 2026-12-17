@@ -48,7 +48,7 @@ atwk <- function(df, w, col) df[[col]][which.min(abs(df$time / 168 - w))]
 hdr("1. STRUCTURAL INTEGRITY")
 # =============================================================================
 ncmt <- length(names(mrgsolve::init(mod_dm)))
-chk("structure", "compartments (project minimum 15)", ncmt, ">= 15", 15, 99)
+chk("structure", "compartments (project minimum 15)", ncmt, "31", 15, 99)
 chk("structure", "treatment scenarios (project minimum 5)",
     length(scen), ">= 5", 5, 99)
 
@@ -201,6 +201,11 @@ chk("pk", "prednisolone Cmax after 60 mg", max(cp), "0.5-1.2 mg/L", 0.4, 1.4, "m
 cb <- pk(ev(cmt = "BARI_GUT", amt = 4, ii = 24, addl = 13), "CONC_BARI", 336)
 chk("pk", "baricitinib Cmax at steady state (4 mg qd)", 1000 * max(tail(cb, 100)),
     "30-80 ng/mL", 20, 100, "ng/mL")
+# Two compartments, so the label volume and the label half-life can both hold.
+cb1 <- pk(ev(cmt = "BARI_GUT", amt = 4), "CONC_BARI", 96)
+tb <- seq(0, 96, 0.25); sel <- tb >= 30 & tb <= 80
+chk("pk", "baricitinib terminal half-life (label 12-16 h)",
+    as.numeric(log(2) / -coef(lm(log(cb1[sel]) ~ tb[sel]))[2]), "12-16", 10, 20, "h")
 
 # rituximab 1 g x 2: terminal half-life (Lioger 2017 base model: 17.3 d)
 cr <- pk(ev(cmt = "RTX_C", amt = 1000, ii = 336, addl = 1), "CONC_RTX", 168 * 26, 6)
