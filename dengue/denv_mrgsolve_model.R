@@ -467,14 +467,14 @@ double sigma_col = fmin(0.995, sigma * SIGCOL_F);
 // ===========================================================================
 double stressed = fmax(VP - VPUN, 0.0);
 double myoc = 1.0 - kMYOC * TNF / (TNF + 150.0);
-double SV   = SVMAX * stressed / (KSV + stressed)
+double SV_d   = SVMAX * stressed / (KSV + stressed)
             * (1.0 + kINO * (SVRR - 1.0)) * myoc;
-double CO   = SV * HR / 1000.0;
-double MAP  = fmax(CO * SVR0 * SVRR, 5.0);
-double PP   = SV / CART;
+double CO_d   = SV_d * HR / 1000.0;
+double MAP_d  = fmax(CO_d * SVR0 * SVRR, 5.0);
+double PP_d   = SV_d / CART;
 
 double ceiling = fmax(1.0, SVRMAX * (1.0 - kVASOPL * TNF / (TNF + KVASOPL)));
-double svr_t = 1.0 + BARGAIN * (MAPSET - MAP) / MAPSET;
+double svr_t = 1.0 + BARGAIN * (MAPSET - MAP_d) / MAPSET;
 svr_t = fmin(fmax(svr_t, 0.85), ceiling);
 dxdt_SVRR = (svr_t - SVRR) / tauSVR;
 double hr_t = HR0 + kHRB * fmax(SVRR - 1.0, 0.0) + kHRT * fmax(TEMP - 37.0, 0.0);
@@ -486,7 +486,7 @@ dxdt_HR = (hr_t - HR) / tauHR;
 // leaking exactly when the circulation fails.
 double PVcvp  = fmax(PVMIN, PV0 + (VP - VP0) / FPLAS / CVEN);
 double rratio = RRATIO0 * (1.0 + kRRAT * fmax(SVRR - 1.0, 0.0) / SVRMAX);
-double Pc = (MAP + rratio * PVcvp) / (1.0 + rratio);
+double Pc = (MAP_d + rratio * PVcvp) / (1.0 + rratio);
 
 // ===========================================================================
 // 7.  STARLING EXCHANGE -- two beds with very different drains
@@ -498,7 +498,7 @@ double PIp  = copP(Cp) + COLLCOP * Ccol;
 double PIi  = copI(Ci);
 double Pi   = PIMAX - (PIMAX - PI0) * exp(-fmax(VI - VI0, 0.0) / VSC);
 
-double Jv = KF0 * LPX * ((Pc - Pi) - sigma * (PIp - PIi));
+double Jv_d = KF0 * LPX * ((Pc - Pi) - sigma * (PIp - PIi));
 double Jl = fmax(0.0, fmin(JL0 + kLYMPH * (Pi - PI0), JLMAX));
 
 // The serosal bed.  Same sigma, but the resting pressure is -5 mmHg and the
@@ -506,33 +506,33 @@ double Jl = fmax(0.0, fmin(JL0 + kLYMPH * (Pi - PI0), JLMAX));
 // orders of magnitude below systemic lymph flow.  Fluid therefore accumulates
 // here and is stopped only by the pressure it generates -- which is why
 // dengue produces effusions rather than generalised oedema.
-double Pser = PSER0 + fmax(VSER - VSERB, 0.0) / CSER;
+double Pser_d = PSER0 + fmax(VSER - VSERB, 0.0) / CSER;
 double Cser = TP_S0 + (TP_SMAX - TP_S0) * (SIG0 - sigma)
             / fmax(SIG0 - SIGMIN, 1e-9);
-double Jser = KFS * LPX * ((Pc - Pser) - sigma * (PIp - copI(Cser)));
-double Dser = fmin(DSERMAX, DSER0 * sqrt(fmax(VSER, 0.0) / VSERB));
+double Jser_d = KFS * LPX * ((Pc - Pser_d) - sigma * (PIp - copI(Cser)));
+double Dser_d = fmin(DSERMAX, DSER0 * sqrt(fmax(VSER, 0.0) / VSERB));
 
 double anorexia = 1.0 - ANOREX * fmin(fmax(TEMP - 37.0, 0.0) / 2.5, 1.0);
-double oral   = (ORAL0 * anorexia + RORAL) * (MAP < 60.0 ? 0.6 : 1.0);
+double oral   = (ORAL0 * anorexia + RORAL) * (MAP_d < 60.0 ? 0.6 : 1.0);
 double insens = INSENS * (1.0 + 0.13 * fmax(TEMP - 37.0, 0.0));
-double f_map  = (pow(MAP, NMAPU) / (pow(MAP, NMAPU) + pow(KMAPU, NMAPU)))
+double f_map  = (pow(MAP_d, NMAPU) / (pow(MAP_d, NMAPU) + pow(KMAPU, NMAPU)))
               / (pow(MAPSET, NMAPU) / (pow(MAPSET, NMAPU) + pow(KMAPU, NMAPU)));
 double f_vol  = fmin(3.0, fmax(0.15, pow(VP / VP0, kUOVOL)));
 double uo     = UO0 * f_map * f_vol;
 
-dxdt_VP   = -Jv + Jl - Jser + Dser + RCRYS + RCOLL + oral - uo - insens;
-dxdt_VI   = Jv - Jl;
-dxdt_VSER = Jser - Dser;
+dxdt_VP   = -Jv_d + Jl - Jser_d + Dser_d + RCRYS + RCOLL + oral - uo - insens;
+dxdt_VI   = Jv_d - Jl;
+dxdt_VSER = Jser_d - Dser_d;
 
-double Js     = (1.0 - sigma) * fmax(Jv, 0.0) * (PRP / VP)
+double Js     = (1.0 - sigma) * fmax(Jv_d, 0.0) * (PRP / VP)
               + PSPROT * (Cp - Ci) / 100.0;
 double back   = Jl * (PRI / VI);
-double Jsprot = (Jser - Dser) * Cser / 100.0;
+double Jsprot = (Jser_d - Dser_d) * Cser / 100.0;
 double prsyn  = PRSYN0 * (1.0 - PRSUP * TNF / (TNF + KPRSUP));
 
 dxdt_PRP  = prsyn - Js + back + RALB - Jsprot - kPRDEG * PRP;
 dxdt_PRI  = Js - back;
-dxdt_COLL = RCOLL * 0.06 - (1.0 - sigma_col) * fmax(Jv, 0.0) * (COLL / VP)
+dxdt_COLL = RCOLL * 0.06 - (1.0 - sigma_col) * fmax(Jv_d, 0.0) * (COLL / VP)
           - COLLEL * COLL;
 dxdt_RBCV = 0.0;
 dxdt_CIN  = RCRYS + RCOLL + oral;
@@ -552,7 +552,7 @@ dxdt_WBC  = kWBCR * (6.5 - WBC) - kWBCS * WBC * V / (V + KVMK);
 // ===========================================================================
 // 9.  LIVER
 // ===========================================================================
-double perf_def = fmax(0.0, 1.0 - CO / 4.6);
+double perf_def = fmax(0.0, 1.0 - CO_d / 4.6);
 double apap_tox = kHEPAP * fmax(APAP - APAPTH, 0.0);
 double inj = (kHEPV * V / (V + KVHEP) + kHEPS * perf_def * perf_def + apap_tox) * HEP;
 dxdt_HEP = kHEPR * (1.0 - HEP) - inj;
@@ -571,8 +571,8 @@ dxdt_TEMP = (tset - TEMP) / tauT;
 // ===========================================================================
 // 11. OXYGEN DELIVERY, DRUG PK, EXPOSURE INTEGRALS
 // ===========================================================================
-double Hct = RBCV / (RBCV + VP) * 100.0;
-double DO2 = CO * (Hct / 3.0) * 1.34 * 0.97 * 10.0 / 1000.0;
+double Hct_d = RBCV / (RBCV + VP) * 100.0;
+double DO2 = CO_d * (Hct_d / 3.0) * 1.34 * 0.97 * 10.0 / 1000.0;
 dxdt_LAC = 0.24 + 2.6 * fmax(0.0, 1.0 - DO2 / 0.72) - 0.24 * LAC * fmax(HEP, 0.2);
 
 dxdt_AVD  = -kaAV * AVD;
@@ -706,68 +706,89 @@ scenarios <- list(
   S08_prophylactic_platelets  = list(ABH0 = 55, crys = 1.00, plt = 38),
   S09_steroid_at_presentation = list(ABH0 = 55, crys = 1.00, ster = T_PRESENT),
   S09b_steroid_at_fever_onset = list(ABH0 = 55, crys = 1.00, ster = 0),
-  S10_antiviral_day2_illness  = list(ABH0 = 55, crys = 1.00, av = 48),
+  S10_antiviral_late_start    = list(ABH0 = 55, crys = 1.00, av = 132),
   S11_antiviral_at_present    = list(ABH0 = 55, crys = 1.00, av = T_PRESENT),
   S12_vaccine_seronegative    = list(ABH0 = 48),
   S13_vaccine_seropositive    = list(ABH0 = 3100),
   S14_tertiary_high_titre     = list(ABH0 = 2600),
   S15_paracetamol_high_dose   = list(ABH0 = 55, crys = 1.00, apap = TRUE),
   S16_anti_NS1_mab            = list(ABH0 = 55, crys = 1.00, NS1MAB = 0.35),
-  S17_early_oral_rehydration  = list(ABH0 = 55, RORAL = 95),
+  S17_early_oral_rehydration  = list(ABH0 = 55, oral = c(T_PRESENT - 72, T_PRESENT + 96, 95)),
   S18_delayed_presentation_8h = list(ABH0 = 55, crys = 1.00, delay = 8))
 
 ## Build one mrgsolve data_set.  Infusions are expressed as PARAMETER changes
 ## (RCRYS, RCOLL, RALB are rates read directly by $ODE), boluses as ordinary
 ## evid = 1 records.  Every row carries every column, because a parameter
 ## column left NA on a bolus row would silently blank the infusion.
-build_events <- function(s) {
+##
+## TIMING.  mrgsolve reads a data-set record's parameter values for the
+## interval that ENDS at that record's time, not the one that starts there.
+## (Two-line check: dxdt_A = R with records (0, R=0), (10, R=1), (20, R=0)
+## gives A = 10 at t = 10 and A = 10 at t = 30 -- the rate ran over (0, 10].)
+## Writing the ladder as "rate r from time t onwards" therefore ran the first
+## rate, 10 mL/kg/h, from t = 0 to t = 48 h instead of for one hour, and
+## delivered 37,345 mL instead of 6,685.  Every record below carries the rates
+## in force over (previous record time, this record time], so the schedule the
+## solver sees is the schedule written in who_ladder().
+build_events <- function(s, tend = 336) {
   tp <- T_PRESENT + if (is.null(s$delay)) 0 else s$delay
 
-  rate_rows <- data.frame(time = 0, RCRYS = 0, RCOLL = 0, RALB = 0)
+  ## the intended schedule, as right-continuous step functions of time
+  steps <- list(RCRYS = data.frame(time = 0, rate = 0),
+                RCOLL = data.frame(time = 0, rate = 0),
+                RALB  = data.frame(time = 0, rate = 0),
+                RORAL = data.frame(time = 0, rate = 0))
   if (!is.null(s$crys)) {
     w <- who_ladder(tp, scale = s$crys)
-    rate_rows <- rbind(rate_rows,
-                       data.frame(time = w$time, RCRYS = w$RCRYS, RCOLL = 0, RALB = 0))
+    steps$RCRYS <- rbind(steps$RCRYS, data.frame(time = w$time, rate = w$RCRYS))
   }
   if (isTRUE(s$colloid)) {
     cb <- colloid_bolus(tp)
-    rate_rows <- rbind(rate_rows,
-                       data.frame(time = cb$time, RCRYS = NA, RCOLL = cb$RCOLL, RALB = 0))
+    steps$RCOLL <- rbind(steps$RCOLL, data.frame(time = cb$time, rate = cb$RCOLL))
   }
   if (!is.null(s$alb)) {
-    rate_rows <- rbind(rate_rows,
-                       data.frame(time = tp + c(0, 2), RCRYS = NA, RCOLL = NA,
-                                  RALB = c(s$alb, 0)))
+    steps$RALB <- rbind(steps$RALB,
+                        data.frame(time = tp + c(0, 2), rate = c(s$alb, 0)))
   }
-  rate_rows <- rate_rows[order(rate_rows$time), ]
-  # carry each rate forward from the last row that actually set it
-  for (nm in c("RCRYS", "RCOLL", "RALB")) {
-    v <- rate_rows[[nm]]
-    for (i in seq_along(v)) if (is.na(v[i])) v[i] <- if (i > 1) v[i - 1] else 0
-    rate_rows[[nm]] <- v
+  if (!is.null(s$oral)) {
+    # c(start, stop, mL/h).  Supplemental oral fluid runs over a WINDOW; left
+    # as a plain parameter it ran for the whole 336 h and gave scenario S17
+    # 2.3 times the fluid the reference implementation gives it.
+    steps$RORAL <- rbind(steps$RORAL,
+                         data.frame(time = pmax(0, s$oral[1:2]), rate = c(s$oral[3], 0)))
   }
-  rate_rows$cmt <- 0; rate_rows$evid <- 2; rate_rows$amt <- 0
+  rate_at <- function(nm, t) {
+    d <- steps[[nm]][order(steps[[nm]]$time), ]
+    d$rate[findInterval(t, d$time)]
+  }
 
-  bol <- NULL
+  ## boluses
   addb <- function(times, cmt, amt) data.frame(time = times, cmt = cmt,
                                                evid = 1, amt = amt)
+  bol <- NULL
   if (!is.null(s$plt))  bol <- rbind(bol, addb(tp + c(0, 24, 48), CMT_PLT, s$plt))
   if (!is.null(s$ster)) bol <- rbind(bol, addb(s$ster + c(0, 24, 48), CMT_STER, 500 / 84))
   if (!is.null(s$av))   bol <- rbind(bol, addb(s$av + seq(0, 13) * 12, CMT_AVD, 450))
   if (isTRUE(s$apap))   bol <- rbind(bol, addb(120 + seq(0, 27) * 6, CMT_APAP, 1000 / 49))
 
-  if (!is.null(bol)) {
-    # a bolus must inherit whatever infusion rates are running at that instant
-    idx <- findInterval(bol$time, rate_rows$time)
-    idx[idx < 1] <- 1
-    bol$RCRYS <- rate_rows$RCRYS[idx]
-    bol$RCOLL <- rate_rows$RCOLL[idx]
-    bol$RALB  <- rate_rows$RALB[idx]
-  }
+  ## one record closing every interval: rate breakpoints, bolus times, and the
+  ## end of the run (without which the last rate would run to infinity).
+  bp <- sort(unique(c(0, unlist(lapply(steps, `[[`, "time")),
+                      if (is.null(bol)) NULL else bol$time, tend)))
+  bp <- bp[bp <= tend]
+  ev <- data.frame(time = bp, cmt = 1, evid = 2, amt = 0)
+  prev <- c(bp[1], head(bp, -1))
+  mid  <- (prev + bp) / 2            # inside the interval each record closes
+  for (nm in c("RCRYS", "RCOLL", "RALB", "RORAL")) ev[[nm]] <- rate_at(nm, mid)
+  ev$RCRYS[1] <- 0; ev$RCOLL[1] <- 0; ev$RALB[1] <- 0; ev$RORAL[1] <- 0
 
-  ev <- rbind(rate_rows[, c("time", "cmt", "evid", "amt", "RCRYS", "RCOLL", "RALB")],
-              if (is.null(bol)) NULL
-              else bol[, c("time", "cmt", "evid", "amt", "RCRYS", "RCOLL", "RALB")])
+  if (!is.null(bol)) {
+    k <- match(bol$time, ev$time)
+    bol$RCRYS <- ev$RCRYS[k]; bol$RCOLL <- ev$RCOLL[k]
+    bol$RALB  <- ev$RALB[k];  bol$RORAL <- ev$RORAL[k]
+    cc <- c("time", "cmt", "evid", "amt", "RCRYS", "RCOLL", "RALB", "RORAL")
+    ev <- rbind(ev[, cc], bol[, cc])
+  }
   ev <- ev[order(ev$time, ev$evid), ]
   ev$ID <- 1
   ev
@@ -775,8 +796,8 @@ build_events <- function(s) {
 
 run_scenario <- function(name, tend = 336, delta = 0.5) {
   s  <- scenarios[[name]]
-  ev <- build_events(s)
-  pars <- s[intersect(names(s), c("ABH0", "RORAL", "NS1MAB"))]
+  ev <- build_events(s, tend)
+  pars <- s[intersect(names(s), c("ABH0", "NS1MAB"))]
   out <- mod
   if (length(pars)) out <- mrgsolve::param(out, pars)
   out <- mrgsolve::mrgsim(mrgsolve::data_set(out, ev), end = tend, delta = delta)
@@ -788,7 +809,12 @@ run_scenario <- function(name, tend = 336, delta = 0.5) {
 run_all <- function() do.call(rbind, lapply(names(scenarios), run_scenario))
 
 compare_table <- function(all) {
-  do.call(rbind, lapply(split(all, all$scenario), function(d) data.frame(
+  do.call(rbind, lapply(split(all, all$scenario), function(d) {
+  # mrgsolve emits a second row at every event-record time.  Summing a 0/1
+  # indicator over the raw output therefore counts those instants twice and
+  # inflates shock_hours by half an hour per event inside the shock window.
+  d <- d[!duplicated(d$time), ]
+  data.frame(
     scenario      = d$scenario[1],
     peakV_log10   = round(max(d$LOG10V), 2),
     peak_NS1      = round(max(d$NS1)),
@@ -804,7 +830,7 @@ compare_table <- function(all) {
     max_lactate   = round(max(d$LAC), 2),
     shock_hours   = sum(d$SHOCK) * 0.5,
     max_warnsigns = max(d$WARNSIGN),
-    row.names = NULL)))
+    row.names = NULL)}))
 }
 
 ## ----------------------------------------------------------------------------

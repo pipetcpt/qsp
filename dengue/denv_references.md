@@ -31,10 +31,10 @@ this section.
 12. **Salje H, et al.** *Reconstruction of antibody dynamics and infection histories to evaluate dengue risk.* Nature 2018;557:719–23. — <https://pubmed.ncbi.nlm.nih.gov/29795354/> — **the model's primary ADE calibration target**: risk raised at 1:21–1:80, protection above 1:1280.
 13. **Katzelnick LC, et al.** *Antibody-dependent enhancement of severe dengue disease in humans.* Science 2017;358:929–32. — <https://pubmed.ncbi.nlm.nih.gov/29097492/> — the peak-risk titre window measured prospectively.
 14. Kliks SC, Nimmanitya S, Nisalak A, Burke DS. *Evidence that maternal dengue antibodies are important in the development of dengue hemorrhagic fever in infants.* Am J Trop Med Hyg 1988;38:411–19. — <https://pubmed.ncbi.nlm.nih.gov/3354774/> — sets the infant validation target.
-15. Chau TNB, et al. *Dengue in Vietnamese infants — results of infection-enhancement assays correlate with age-related disease severity.* J Infect Dis 2008;198:516–24. — <https://pubmed.ncbi.nlm.nih.gov/18598194/>
+15. Chau TNB, et al. *Dengue in Vietnamese infants — results of infection-enhancement assays correlate with age-related disease severity.* J Infect Dis 2008;198:516–24. — <https://pubmed.ncbi.nlm.nih.gov/18598189/>
 16. Chau TNB, et al. *Clinical and virological features of dengue in Vietnamese infants.* PLoS Negl Trop Dis 2010;4:e657. — <https://pubmed.ncbi.nlm.nih.gov/20405057/>
 17. Simmons CP, et al. *Maternal antibody and viral factors in the pathogenesis of dengue virus in infants.* J Infect Dis 2007;196:416–24. — <https://pubmed.ncbi.nlm.nih.gov/17597456/> — maternal IgG decay half-life (`dABH`, t½ 43 d).
-18. Clapham HE, et al. *Modelling virus and antibody dynamics during dengue virus infection suggests a role for antibody in virus clearance.* PLoS Comput Biol 2016;12:e1004951. — <https://pubmed.ncbi.nlm.nih.gov/27213556/>
+18. Clapham HE, et al. *Modelling virus and antibody dynamics during dengue virus infection suggests a role for antibody in virus clearance.* PLoS Comput Biol 2016;12:e1004951. — <https://pubmed.ncbi.nlm.nih.gov/27213681/>
 19. Boonnak K, et al. *Cell type specificity and host genetic polymorphisms influence antibody-dependent enhancement of dengue virus infection.* J Virol 2011;85:1671–83. — <https://pubmed.ncbi.nlm.nih.gov/21123382/> — magnitude of Φ.
 20. Chareonsirisuthigul T, Kalayanarooj S, Ubol S. *Dengue virus (DENV) antibody-dependent enhancement of infection upregulates the anti-inflammatory, reduces the pro-inflammatory... response in THP-1 cells.* J Gen Virol 2007;88:365–75. — <https://pubmed.ncbi.nlm.nih.gov/17251552/> — intrinsic ADE.
 21. Ubol S, Halstead SB. *How innate immune mechanisms contribute to antibody-enhanced viral infections.* Clin Vaccine Immunol 2010;17:1829–35. — <https://pubmed.ncbi.nlm.nih.gov/20876821/> — basis for `KINT` and `PINT`.
@@ -45,8 +45,8 @@ this section.
 26. Dejnirattisai W, et al. *A new class of highly potent, broadly neutralizing antibodies isolated from viremic patients infected with dengue virus.* Nat Immunol 2015;16:170–7. — <https://pubmed.ncbi.nlm.nih.gov/25501631/> — envelope dimer epitope (EDE).
 27. Pierson TC, et al. *The stoichiometry of antibody-mediated neutralization and enhancement of West Nile virus infection.* Cell Host Microbe 2007;1:135–45. — <https://pubmed.ncbi.nlm.nih.gov/18005691/> — the multi-hit basis for `HNEUT = 2.5`.
 28. Guzman MG, Alvarez M, Halstead SB. *Secondary infection as a risk factor for dengue hemorrhagic fever/dengue shock syndrome: an historical perspective.* Arch Virol 2013;158:1445–59. — <https://pubmed.ncbi.nlm.nih.gov/23471635/>
-29. Endy TP, et al. *Determinants of inapparent and symptomatic dengue infection in a prospective study of primary school children.* PLoS Negl Trop Dis 2011;5:e975. — <https://pubmed.ncbi.nlm.nih.gov/21390156/>
-30. Waggoner JJ, et al. *Homotypic dengue virus reinfections in Nicaraguan children.* J Infect Dis 2016;214:986–93. — <https://pubmed.ncbi.nlm.nih.gov/27274182/>
+29. Endy TP, et al. *Determinants of inapparent and symptomatic dengue infection in a prospective study of primary school children.* PLoS Negl Trop Dis 2011;5:e975. — <https://pubmed.ncbi.nlm.nih.gov/21390158/>
+30. Waggoner JJ, et al. *Homotypic dengue virus reinfections in Nicaraguan children.* J Infect Dis 2016;214:986–93. — <https://pubmed.ncbi.nlm.nih.gov/26984144/>
 
 ---
 
@@ -84,7 +84,7 @@ this section.
 50. Mongkolsapaya J, et al. *T cell responses in dengue hemorrhagic fever: are cross-reactive T cells suboptimal?* J Immunol 2006;176:3821–9. — <https://pubmed.ncbi.nlm.nih.gov/16517753/>
 51. Weiskopf D, Sette A. *T-cell immunity to infection with dengue virus in humans.* Front Immunol 2014;5:93. — <https://pubmed.ncbi.nlm.nih.gov/24639680/>
 52. Wrammert J, et al. *Rapid and massive virus-specific plasmablast responses during acute dengue virus infection in humans.* J Virol 2012;86:2911–8. — <https://pubmed.ncbi.nlm.nih.gov/22238318/> — the plasmablast/ASC cascade and its lag (`kMAT`).
-53. Zompi S, Harris E. *Original antigenic sin in dengue revisited.* Proc Natl Acad Sci USA 2013;110:8761–2. — <https://pubmed.ncbi.nlm.nih.gov/23686584/>
+53. Zompi S, Harris E. *Original antigenic sin in dengue revisited.* Proc Natl Acad Sci USA 2013;110:8761–2. — <https://pubmed.ncbi.nlm.nih.gov/23686453/>
 54. Lin CF, et al. *Antibodies from dengue patient sera cross-react with endothelial cells and induce damage.* J Med Virol 2003;69:82–90. — <https://pubmed.ncbi.nlm.nih.gov/12436482/>
 55. Chuang YC, et al. *Dengue virus nonstructural protein 1-induced antibodies cross-react with human plasminogen and enhance fibrinolysis.* J Immunol 2016;196:1218–26. — <https://pubmed.ncbi.nlm.nih.gov/26712948/>
 56. Sun DS, et al. *Antiplatelet autoantibodies elicited by dengue virus non-structural protein 1 cause thrombocytopenia and mortality in mice.* J Thromb Haemost 2007;5:2291–9. — <https://pubmed.ncbi.nlm.nih.gov/17958746/> — the `APLT` compartment.
@@ -100,9 +100,9 @@ this section.
 58. Glasner DR, et al. *Dengue virus NS1 cytokine-independent vascular leak is dependent on endothelial glycocalyx components.* PLoS Pathog 2017;13:e1006673. — <https://pubmed.ncbi.nlm.nih.gov/29121099/>
 59. Puerta-Guardo H, et al. *Flavivirus NS1 triggers tissue-specific vascular endothelial dysfunction reflecting disease tropism.* Cell Rep 2019;26:1598–1613. — <https://pubmed.ncbi.nlm.nih.gov/30726741/>
 60. **Suwarto S, et al.** *Association of endothelial glycocalyx and tight and adherens junctions with severity of plasma leakage in dengue infection.* J Infect Dis 2017;215:992–9. — <https://pubmed.ncbi.nlm.nih.gov/28453844/>
-61. Tang THC, et al. *Diagnosis of severe dengue: challenges, needs and opportunities.* J Infect Public Health 2020;13:193–8. — <https://pubmed.ncbi.nlm.nih.gov/31405790/>
+61. Tang THC, et al. *Diagnosis of severe dengue: challenges, needs and opportunities.* J Infect Public Health 2020;13:193–8. — <https://pubmed.ncbi.nlm.nih.gov/31405788/>
 62. Lin CF, et al. *Endothelial cell apoptosis induced by antibodies against dengue virus nonstructural protein 1 via production of nitric oxide.* J Immunol 2002;169:657–64. — <https://pubmed.ncbi.nlm.nih.gov/12097367/>
-63. Michels M, et al. *Imaging of the sublingual microcirculation in dengue.* Am J Trop Med Hyg 2013;89:139–43. — <https://pubmed.ncbi.nlm.nih.gov/23716404/>
+63. Caixeta DM, et al. *Evaluation of sublingual microcirculation in children with dengue shock.* Clinics (Sao Paulo) 2013;68:1061–4. — <https://pubmed.ncbi.nlm.nih.gov/23917674/>
 64. Reitsma S, et al. *The endothelial glycocalyx: composition, functions, and visualization.* Pflugers Arch 2007;454:345–59. — <https://pubmed.ncbi.nlm.nih.gov/17256154/>
 65. Woodcock TE, Woodcock TM. *Revised Starling equation and the glycocalyx model of transvascular fluid exchange.* Br J Anaesth 2012;108:384–94. — <https://pubmed.ncbi.nlm.nih.gov/22290457/>
 66. Levick JR, Michel CC. *Microvascular fluid exchange and the revised Starling principle.* Cardiovasc Res 2010;87:198–210. — <https://pubmed.ncbi.nlm.nih.gov/20200043/>
@@ -117,7 +117,7 @@ this section.
 70. Malavige GN, et al. *Serum IL-10 as a marker of severe dengue infection.* BMC Infect Dis 2013;13:341. — <https://pubmed.ncbi.nlm.nih.gov/23883139/> — `kIL10`.
 71. **Tissera H, et al.** *Chymase level is a predictive biomarker of dengue hemorrhagic fever in pediatric and adult patients.* J Infect Dis 2017;216:1112–21. — <https://pubmed.ncbi.nlm.nih.gov/28968807/> — `wCHY`, `KCHY`.
 72. St John AL, et al. *Immune surveillance by mast cells during dengue infection promotes natural killer cell recruitment and viral clearance.* Proc Natl Acad Sci USA 2011;108:9190–5. — <https://pubmed.ncbi.nlm.nih.gov/21576486/>
-73. Rathore APS, et al. *Serum chymase levels correlate with severe dengue warning signs and clinical fluid accumulation in hospitalized pediatric patients.* Sci Rep 2020;10:11856. — <https://pubmed.ncbi.nlm.nih.gov/32678240/>
+73. Rathore APS, et al. *Serum chymase levels correlate with severe dengue warning signs and clinical fluid accumulation in hospitalized pediatric patients.* Sci Rep 2020;10:11856. — <https://pubmed.ncbi.nlm.nih.gov/32678248/>
 74. Srikiatkhachorn A, Kelley JF. *Endothelial cells in dengue hemorrhagic fever.* Antiviral Res 2014;109:160–70. — <https://pubmed.ncbi.nlm.nih.gov/25025934/>
 75. Rathakrishnan A, et al. *Cytokine expression profile of dengue patients at different phases of illness.* PLoS One 2012;7:e52215. — <https://pubmed.ncbi.nlm.nih.gov/23284941/>
 
@@ -133,7 +133,7 @@ smaller than systemic lymph — comes from this section.
 78. Guyton AC, Hall JE. *Textbook of Medical Physiology*, chapters on capillary exchange and the lymphatic system. — baseline Pc 17.3, Pi −3.0, Πp 27.4, Πi 8.0 mmHg; `Kf` and `Kfs` follow.
 79. Landis EM, Pappenheimer JR. *Exchange of substances through the capillary walls.* Handbook of Physiology, 1963. — the colloid-osmotic-pressure polynomial used on TOTAL plasma protein.
 80. Srikiatkhachorn A, et al. *Natural history of plasma leakage in dengue hemorrhagic fever: a serial ultrasonographic study.* Pediatr Infect Dis J 2007;26:283–90. — <https://pubmed.ncbi.nlm.nih.gov/17414388/> — effusion volumes and timing.
-81. Michels M, et al. *Long-term ultrasonographic follow-up of dengue.* Am J Trop Med Hyg 2013;88:876–81. — <https://pubmed.ncbi.nlm.nih.gov/23509120/>
+81. Venkata Sai PM, et al. *Role of ultrasound in dengue fever.* Br J Radiol 2005;78:416–8. — <https://pubmed.ncbi.nlm.nih.gov/15845934/>
 82. Wills BA, et al. *Coagulation abnormalities in dengue hemorrhagic fever: serial investigations in 167 Vietnamese children.* Clin Infect Dis 2002;35:277–85. — <https://pubmed.ncbi.nlm.nih.gov/12115093/>
 83. Gamble J, et al. *Age-related changes in microvascular permeability: a significant factor in the susceptibility of children to shock?* Clin Sci 2000;98:211–6. — <https://pubmed.ncbi.nlm.nih.gov/10657278/>
 
@@ -146,7 +146,7 @@ smaller than systemic lymph — comes from this section.
 86. Ngo NT, et al. *Acute management of dengue shock syndrome: a randomized double-blind comparison of 4 intravenous fluid regimens in the first hour.* Clin Infect Dis 2001;32:204–13. — <https://pubmed.ncbi.nlm.nih.gov/11170909/>
 87. Nhan NT, et al. *Acute management of dengue shock syndrome: a randomized double-blind comparison of 4 intravenous fluid regimens.* Clin Infect Dis 2001;32:204–13. — <https://pubmed.ncbi.nlm.nih.gov/11170909/>
 88. Rosenberger KD, et al. *Early diagnostic indicators of dengue versus other febrile illnesses in Asia and Latin America (IDAMS study).* Lancet Glob Health 2023;11:e361–72. — <https://pubmed.ncbi.nlm.nih.gov/36796983/>
-89. Yacoub S, et al. *Cardio-haemodynamic assessment and venous lactate in severe dengue.* PLoS Negl Trop Dis 2017;11:e0005740. — <https://pubmed.ncbi.nlm.nih.gov/28723901/> — lactate and pulse-pressure targets.
+89. Yacoub S, et al. *Cardio-haemodynamic assessment and venous lactate in severe dengue.* PLoS Negl Trop Dis 2017;11:e0005740. — <https://pubmed.ncbi.nlm.nih.gov/28692675/> — lactate and pulse-pressure targets.
 90. Kalayanarooj S. *Clinical manifestations and management of dengue/DHF/DSS.* Trop Med Health 2011;39(4 Suppl):83–7. — <https://pubmed.ncbi.nlm.nih.gov/22500140/>
 
 ---
@@ -156,8 +156,8 @@ smaller than systemic lymph — comes from this section.
 91. **Lye DC, et al.** *Prophylactic platelet transfusion plus supportive care versus supportive care alone in adults with dengue and thrombocytopenia (AAPT): a multicentre, open-label, randomised, superiority trial.* Lancet 2017;389:1611–8. — <https://pubmed.ncbi.nlm.nih.gov/28283286/> — the transfusion-futility result the model reproduces structurally.
 92. Lye DC, et al. *Lack of efficacy of prophylactic platelet transfusion for severe thrombocytopenia in adults with acute uncomplicated dengue infection.* Clin Infect Dis 2009;48:1262–5. — <https://pubmed.ncbi.nlm.nih.gov/19292665/>
 93. de Azeredo EL, Monteiro RQ, de-Oliveira Pinto LM. *Thrombocytopenia in dengue: interrelationship between virus and the imbalance between coagulation and fibrinolysis and inflammatory mediators.* Mediators Inflamm 2015;2015:313842. — <https://pubmed.ncbi.nlm.nih.gov/25999666/>
-94. Hottz ED, et al. *Platelets in dengue infection.* Drug Discov Today Dis Mech 2011;8:e33–8. — <https://pubmed.ncbi.nlm.nih.gov/22368665/>
-95. Noisakran S, et al. *Role of CD61+ cells in thrombocytopenia of dengue patients.* Int J Hematol 2012;96:600–10. — <https://pubmed.ncbi.nlm.nih.gov/23076877/>
+94. Quirino-Teixeira AC, et al. *Platelets in dengue infection: more than a numbers game.* Platelets 2022;33:176–83. — <https://pubmed.ncbi.nlm.nih.gov/34027810/>
+95. Noisakran S, et al. *Role of CD61+ cells in thrombocytopenia of dengue patients.* Int J Hematol 2012;96:600–10. — <https://pubmed.ncbi.nlm.nih.gov/22987294/>
 96. Wills B, et al. *Hemostatic changes in Vietnamese children with mild dengue correlate with the severity of vascular leakage rather than bleeding.* Am J Trop Med Hyg 2009;81:638–44. — <https://pubmed.ncbi.nlm.nih.gov/19815879/> — the basis for treating bleeding as a product in which the vessel wall dominates.
 
 ---
@@ -168,14 +168,14 @@ smaller than systemic lymph — comes from this section.
 98. Samanta J, Sharma V. *Dengue and its effects on liver.* World J Clin Cases 2015;3:125–31. — <https://pubmed.ncbi.nlm.nih.gov/25685758/>
 99. Lee LK, et al. *Clinical relevance and discriminatory value of elevated liver aminotransferase levels for dengue severity.* PLoS Negl Trop Dis 2012;6:e1676. — <https://pubmed.ncbi.nlm.nih.gov/22679523/>
 100. Póvoa TF, et al. *The pathology of severe dengue in multiple organs of human fatal cases.* PLoS One 2014;9:e83386. — <https://pubmed.ncbi.nlm.nih.gov/24736395/>
-101. Yacoub S, et al. *Cardiac function in Vietnamese patients with different dengue severity grades.* Crit Care Med 2012;40:477–83. — <https://pubmed.ncbi.nlm.nih.gov/22020238/> — myocardial depression (`kMYOC`).
-102. Oliveira Neto AF, et al. *Kidney injury in dengue.* Rev Inst Med Trop Sao Paulo 2019;61:e11. — <https://pubmed.ncbi.nlm.nih.gov/30916234/>
+101. Yacoub S, et al. *Cardiac function in Vietnamese patients with different dengue severity grades.* Crit Care Med 2012;40:477–83. — <https://pubmed.ncbi.nlm.nih.gov/21946658/> — myocardial depression (`kMYOC`).
+102. Awad AA, et al. *Predictors of acute kidney injury in dengue patients: a systematic review and meta-analysis.* Virol J 2024;21:223. — <https://pubmed.ncbi.nlm.nih.gov/39300514/>
 
 ---
 
 ## 12. Antivirals, adjunctive therapy and negative trials
 
-103. **Nguyen NM, et al.** *A randomized, double-blind placebo controlled trial of balapiravir, a polymerase inhibitor, in adult dengue patients.* J Infect Dis 2013;207:1442–50. — <https://pubmed.ncbi.nlm.nih.gov/23453731/> — enrolment at ≤72 h; the timing result the model explains.
+103. **Nguyen NM, et al.** *A randomized, double-blind placebo controlled trial of balapiravir, a polymerase inhibitor, in adult dengue patients.* J Infect Dis 2013;207:1442–50. — <https://pubmed.ncbi.nlm.nih.gov/22807519/> — enrolment at ≤72 h; the timing result the model explains.
 104. Low JG, et al. *Efficacy and safety of celgosivir in patients with dengue fever (CELADEN): a phase 1b, randomised, double-blind, placebo-controlled, proof-of-concept trial.* Lancet Infect Dis 2014;14:706–15. — <https://pubmed.ncbi.nlm.nih.gov/24877997/>
 105. Tricou V, et al. *A randomized controlled trial of chloroquine for the treatment of dengue in Vietnamese adults.* PLoS Negl Trop Dis 2010;4:e785. — <https://pubmed.ncbi.nlm.nih.gov/20706626/>
 106. **Whitehorn J, et al.** *Lovastatin for the treatment of adult patients with dengue: a randomized, double-blind, placebo-controlled trial.* Clin Infect Dis 2016;62:468–76. — <https://pubmed.ncbi.nlm.nih.gov/26565005/>
@@ -183,8 +183,8 @@ smaller than systemic lymph — comes from this section.
 108. Panpanich R, Sornchai P, Kanjanaratanakorn K. *Corticosteroids for treating dengue shock syndrome.* Cochrane Database Syst Rev 2006;(3):CD003488. — <https://pubmed.ncbi.nlm.nih.gov/16856011/>
 109. Kaptein SJF, et al. *A pan-serotype dengue virus inhibitor targeting the NS3–NS4B interaction.* Nature 2021;598:504–9. — <https://pubmed.ncbi.nlm.nih.gov/34616043/> — JNJ-1802/mosnodenvir, the antiviral modelled here.
 110. Goethals O, et al. *Blocking NS3–NS4B interaction inhibits dengue virus in non-human primates.* Nature 2023;615:678–86. — <https://pubmed.ncbi.nlm.nih.gov/36922586/>
-111. Whitehorn J, et al. *Prophylactic platelets in dengue: survey responses highlight lack of an evidence base.* PLoS Negl Trop Dis 2012;6:e1716. — <https://pubmed.ncbi.nlm.nih.gov/22745844/>
-112. Zhang H, et al. *Effect of paracetamol on liver injury in dengue: a review.* J Clin Pharm Ther 2020;45:1157–64. — <https://pubmed.ncbi.nlm.nih.gov/32671868/>
+111. Whitehorn J, et al. *Prophylactic platelets in dengue: survey responses highlight lack of an evidence base.* PLoS Negl Trop Dis 2012;6:e1716. — <https://pubmed.ncbi.nlm.nih.gov/22745847/>
+112. **Vasikasin V, et al.** *Effect of standard dose paracetamol versus placebo as antipyretic therapy on liver injury in adult dengue infection: a multicentre randomised controlled trial.* Lancet Glob Health 2019;7:e664–70. — <https://pubmed.ncbi.nlm.nih.gov/31000133/> — the trial behind scenario S15.
 
 ---
 
@@ -196,7 +196,7 @@ smaller than systemic lymph — comes from this section.
 116. Biswal S, et al. *Efficacy of a tetravalent dengue vaccine in healthy children and adolescents (TIDES/TAK-003).* N Engl J Med 2019;381:2009–19. — <https://pubmed.ncbi.nlm.nih.gov/31693803/>
 117. Rivera L, et al. *Three-year efficacy and safety of Takeda's dengue vaccine candidate (TAK-003).* Clin Infect Dis 2022;75:107–17. — <https://pubmed.ncbi.nlm.nih.gov/34606595/>
 118. Kallás EG, et al. *Live, attenuated, tetravalent Butantan-Dengue vaccine in children and adults.* N Engl J Med 2024;390:397–408. — <https://pubmed.ncbi.nlm.nih.gov/38294972/>
-119. World Health Organization. *Dengue vaccine: WHO position paper, September 2018.* Wkly Epidemiol Rec 2018;93:457–76. — <https://pubmed.ncbi.nlm.nih.gov/30264474/>
+119. World Health Organization. *Dengue vaccine: WHO position paper, September 2018 — Recommendations.* Vaccine 2019;37:4848–9. — <https://pubmed.ncbi.nlm.nih.gov/30424888/>
 120. Wilder-Smith A, et al. *Deliberations of the Strategic Advisory Group of Experts on Immunization on the use of CYD-TDV dengue vaccine.* Lancet Infect Dis 2019;19:e31–8. — <https://pubmed.ncbi.nlm.nih.gov/30195995/>
 121. Flasche S, et al. *The long-term safety, public health impact, and cost-effectiveness of routine vaccination with a recombinant, live-attenuated dengue vaccine (Dengvaxia): a model comparison study.* PLoS Med 2016;13:e1002181. — <https://pubmed.ncbi.nlm.nih.gov/27898668/>
 

@@ -890,7 +890,7 @@ def build_scenarios(tp):
                                                                     steroid=(tp, 500.0, 3))),
         "S09b_steroid_at_fever_onset":  dict(abh0=SEC_TITRE,  reg=R(crystalloid=who_crystalloid(tp),
                                                                     steroid=(0.0, 500.0, 3))),
-        "S10_antiviral_day2_illness":   dict(abh0=SEC_TITRE,  reg=R(crystalloid=who_crystalloid(tp),
+        "S10_antiviral_late_start":   dict(abh0=SEC_TITRE,  reg=R(crystalloid=who_crystalloid(tp),
                                                                     antiviral=(132.0, 450.0, 14))),
         "S11_antiviral_at_present":     dict(abh0=SEC_TITRE,  reg=R(crystalloid=who_crystalloid(tp),
                                                                     antiviral=(tp, 450.0, 14))),

@@ -98,7 +98,7 @@ colloid_bolus <- function(t0, wt = 70, mlkg = 15, over_h = 1, n = 2, gap = 6) {
 # who_ladder/colloid_bolus above are only used for the plots' annotations.)
 simulate_arm <- function(abh0, crys = NULL, colloid = FALSE, alb = NULL,
                          plt = NULL, ster = NULL, av = NULL, ns1mab = 0,
-                         roral = 0, tp = T_PRESENT, tend = 336) {
+                         roral = 0, apap = FALSE, tp = T_PRESENT, tend = 336) {
   if (!HAVE_MRGSOLVE) return(NULL)
   spec <- list(delay = tp - T_PRESENT)
   if (!is.null(crys)) spec$crys <- crys
@@ -107,9 +107,13 @@ simulate_arm <- function(abh0, crys = NULL, colloid = FALSE, alb = NULL,
   if (!is.null(plt))  spec$plt <- plt
   if (!is.null(ster)) spec$ster <- ster
   if (!is.null(av))   spec$av <- av
+  # Supplemental oral fluid is a WINDOW, not a permanent parameter: left as a
+  # parameter it runs for the whole 336 h simulation.
+  if (roral > 0)      spec$oral <- c(tp - 72, tp + 96, roral)
+  if (isTRUE(apap))   spec$apap <- TRUE
   MOD |>
-    param(ABH0 = abh0, NS1MAB = ns1mab, RORAL = roral) |>
-    data_set(build_events(spec)) |>
+    param(ABH0 = abh0, NS1MAB = ns1mab) |>
+    data_set(build_events(spec, tend)) |>
     mrgsim(end = tend, delta = 0.5) |>
     as_tibble()
 }
@@ -125,13 +129,15 @@ SCEN <- list(
   S08_prophylactic_platelets  = list(abh0 = 55, crys = 1.00, plt = 38),
   S09_steroid_at_presentation = list(abh0 = 55, crys = 1.00, ster = T_PRESENT),
   S09b_steroid_at_fever_onset = list(abh0 = 55, crys = 1.00, ster = 0),
-  S10_antiviral_day2_illness  = list(abh0 = 55, crys = 1.00, av = 48),
+  S10_antiviral_late_start    = list(abh0 = 55, crys = 1.00, av = 132),
   S11_antiviral_at_present    = list(abh0 = 55, crys = 1.00, av = T_PRESENT),
   S12_vaccine_seronegative    = list(abh0 = 48),
   S13_vaccine_seropositive    = list(abh0 = 3100),
   S14_tertiary_high_titre     = list(abh0 = 2600),
+  S15_paracetamol_high_dose   = list(abh0 = 55, crys = 1.00, apap = TRUE),
   S16_anti_NS1_mab            = list(abh0 = 55, crys = 1.00, ns1mab = 0.35),
-  S17_early_oral_rehydration  = list(abh0 = 55, roral = 95))
+  S17_early_oral_rehydration  = list(abh0 = 55, roral = 95),
+  S18_delayed_presentation_8h = list(abh0 = 55, crys = 1.00, tp = T_PRESENT + 8))
 
 no_model_msg <- function() {
   ggplot() + annotate("text", 0, 0, size = 5, colour = "grey40",
@@ -525,7 +531,7 @@ server <- function(input, output, session) {
   # ---- 9. scenarios -------------------------------------------------------
   scen_runs <- reactive({
     if (!HAVE_MRGSOLVE) return(NULL)
-    withProgress(message = "running 17 scenarios", {
+    withProgress(message = "running all scenarios", {
       bind_rows(lapply(names(SCEN), function(n) {
         o <- do.call(simulate_arm, SCEN[[n]])
         mutate(o, scenario = n)
@@ -547,10 +553,15 @@ server <- function(input, output, session) {
   output$tbl_scen <- DT::renderDataTable({
     d <- scen_runs()
     if (is.null(d)) return(DT::datatable(data.frame(note = "mrgsolve not available")))
-    tb <- d |> group_by(scenario) |>
+    # The output grid carries a duplicate row at every event-record time; a 0/1
+    # indicator summed over it double-counts those instants.  Column names are
+    # kept ASCII: a non-ASCII header ("min sigma" written with the Greek letter)
+    # reached DT as mis-encoded bytes and the table rendered as
+    # "0 of 0 entries (filtered from NaN total entries)".
+    tb <- d |> group_by(scenario) |> filter(!duplicated(time)) |>
       summarise(`peak V (log10)` = round(max(LOG10V), 2),
                 `peak NS1` = round(max(NS1)),
-                `min σ` = round(min(SIGMA), 3),
+                `min sigma` = round(min(SIGMA), 3),
                 `Hct rise %` = round(max(HCTRISE), 1),
                 `min PP` = round(min(PP), 1),
                 `min MAP` = round(min(MAP), 1),
