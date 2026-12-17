@@ -4,11 +4,12 @@ digraph DCM_QSP {
     fontname="Helvetica",
     fontsize=12,
     bgcolor="#F5F7FA",
-    label="Dilated Cardiomyopathy (DCM) — Comprehensive QSP Mechanistic Map\nDrug Classes: ACEi · ARB · Beta-blocker · MRA · ARNI · SGLT2i · Ivabradine · Levosimendan",
+    label="Dilated Cardiomyopathy (DCM) — QSP Mechanistic Map (v2.0, validated 2026-12-17)\nODE drugs: enalapril · sacubitril/valsartan · carvedilol · spironolactone · dapagliflozin · ivabradine · furosemide\nMap-only context: losartan · metoprolol · eplerenone · empagliflozin · levosimendan · dobutamine",
     labelloc=t,
     labeljust=c,
     pad=0.5,
-    splines=curved
+    splines=spline,
+    newrank=true
   ];
   node [fontname="Helvetica", fontsize=9, style="filled,rounded", fillcolor=white, margin="0.1,0.05"];
   edge [fontname="Helvetica", fontsize=8, arrowsize=0.7];
@@ -91,7 +92,6 @@ digraph DCM_QSP {
     AT2R            [label="AT2R\n(cardioprotective)",        shape=box, fillcolor="#42A5F5"];
     Aldosterone     [label="Aldosterone\n(Adrenal cortex)",   shape=oval, fillcolor="#64B5F6"];
     MR_receptor     [label="MR\n(Mineralocorticoid-R)",       shape=box, fillcolor="#42A5F5"];
-    NEP             [label="NEP\n(Neprilysin)",               shape=box, fillcolor="#90CAF9"];
     Chymase         [label="Chymase\n(ACE-independent)",      shape=box, fillcolor="#BBDEFB"];
     Ang17           [label="Ang(1-7)\n(Mas receptor)",        shape=oval, fillcolor="#90CAF9"];
     ACE2            [label="ACE2\n(Protective)",              shape=box, fillcolor="#42A5F5"];
@@ -121,7 +121,7 @@ digraph DCM_QSP {
     Inotropy        [label="Inotropy\n(Contractility)",        shape=oval, fillcolor="#FFB74D"];
     Vasoconstriction [label="Vasoconstriction\n(SVR↑)",        shape=oval, fillcolor="#FFB74D"];
     NE_spillover    [label="NE Spillover\n(Cardiac toxicity)", shape=oval, fillcolor="#FF9800", fontcolor=white];
-    HF              [label="HCN4 Channel\n(If current)",       shape=box, fillcolor="#FFCC80"];
+    If_HCN4         [label="HCN4 Channel\n(If current)",       shape=box, fillcolor="#FFCC80"];
   }
 
   /* ============================================================
@@ -224,6 +224,7 @@ digraph DCM_QSP {
 
     ANP            [label="ANP\n(Atrial NP)",                shape=oval, fillcolor="#4DD0E1"];
     BNP            [label="BNP\n(B-type NP, ↑ in HF)",      shape=hexagon, fillcolor="#00ACC1", fontcolor=white];
+    proBNP         [label="proBNP-108\n(precursor)",         shape=box, fillcolor="#B2EBF2"];
     NT_proBNP      [label="NT-proBNP\n(inactive fragment)",  shape=hexagon, fillcolor="#00ACC1", fontcolor=white];
     CNP            [label="CNP\n(C-type NP)",                shape=oval, fillcolor="#80DEEA"];
     NPRA           [label="NPR-A\n(GC-A receptor)",          shape=box, fillcolor="#4DD0E1"];
@@ -277,6 +278,9 @@ digraph DCM_QSP {
     /* Inotrope */
     Levosimendan   [label="Levosimendan\n(Ca²⁺ sensitizer)", shape=box, fillcolor="#FF6F00", fontcolor=white];
     Dobutamine     [label="Dobutamine\n(β1 agonist, acute)", shape=box, fillcolor="#FFB300"];
+
+    /* Loop diuretic (background therapy in every simulated patient) */
+    Furosemide     [label="Furosemide\n(loop diuretic)",     shape=box, fillcolor="#FFCA28", fontcolor=black];
   }
 
   /* ============================================================
@@ -329,6 +333,26 @@ digraph DCM_QSP {
   }
 
   /* ============================================================
+     CLUSTER 12: STATES IMPLEMENTED AS ODEs IN dcm_mrgsolve_model.R
+  ============================================================ */
+  subgraph cluster_odestates {
+    label="Implemented ODE states (dcm_mrgsolve_model.R v2.0, 35 compartments, hours)";
+    color="#37474F";
+    style=filled;
+    fillcolor="#ECEFF1";
+    fontcolor="#37474F";
+    fontsize=11;
+    penwidth=2;
+
+    ODE_PK   [label="PK (16): enalapril→enalaprilat · carvedilol · spironolactone→canrenone\nsacubitril→LBQ657 · valsartan · dapagliflozin · ivabradine · furosemide", shape=note, fillcolor="#CFD8DC"];
+    ODE_NH   [label="Neurohormonal (4): REN · ANGII · ALDO · NE", shape=note, fillcolor="#CFD8DC"];
+    ODE_INF  [label="Inflammation / fibrosis (3): IL6 · TGFB · FIB", shape=note, fillcolor="#CFD8DC"];
+    ODE_CARD [label="Cardiac (5): LVEDV · LVESV · VOL · BNP · NTBNP", shape=note, fillcolor="#CFD8DC"];
+    ODE_SYS  [label="Systemic (7): GFR · GFRREF · SIXMWT · KCCQ · INJ · CUMHD · CUMHH", shape=note, fillcolor="#CFD8DC"];
+    ODE_ALG  [label="Algebraic read-outs: LVEF · SV · HR · CO · cardiac index\nsurvival = exp(-CUMHD) · HF-hospitalisation-free = exp(-CUMHH)", shape=note, fillcolor="#B0BEC5"];
+  }
+
+  /* ============================================================
      INTER-CLUSTER EDGES — GENETIC → CARDIOMYOCYTE
   ============================================================ */
   TTN  -> SarcomereDefect [label="titin truncation"];
@@ -351,7 +375,7 @@ digraph DCM_QSP {
   CalciumHandling    -> CalciumOverload;
   CalciumHandling    -> SERCA2a [label="PLN inhibition↑"];
 
-  SERCA2a -> CalciumOverload [label="SR Ca²⁺ ↓"];
+  SERCA2a -> CalciumOverload [label="SR Ca²⁺ re-uptake\n(impaired in DCM)", style=dashed, color=red, arrowhead=tee];
   NCX     -> CalciumOverload [label="cytosolic Ca²⁺ ↑"];
   RyR2    -> CalciumOverload [label="SR leak"];
   CalciumOverload -> MyocyteApoptosis [label="calpain activation"];
@@ -397,8 +421,7 @@ digraph DCM_QSP {
   MR_receptor -> MyocyteHypertrophy;
   ACE2 -> Ang17 [label="generates"];
   Ang17 -> Natriuresis [label="Mas-R: beneficial"];
-  NEP  -> ANP [label="degrades"];
-  NEP  -> BNP [label="degrades"];
+  NEP_BNP -> CNP [label="degrades", style=dashed, color=red, arrowhead=tee];
 
   /* RAAS → Cardiac */
   AT1R -> LVEDV [label="volume/pressure overload", color=red];
@@ -426,7 +449,7 @@ digraph DCM_QSP {
   Alpha1R -> Vasoconstriction;
   HR_SNS -> CardiacOutput;
   Inotropy -> StrokeVolume;
-  HF -> HR_SNS [label="If current drives\n(ivabradine target)"];
+  If_HCN4 -> HR_SNS [label="If current drives\nsinus rate"];
 
   /* ============================================================
      INFLAMMATION EDGES
@@ -495,7 +518,7 @@ digraph DCM_QSP {
   ============================================================ */
   LVEF -> StrokeVolume;
   LVEDV -> StrokeVolume [label="preload"];
-  LVESV -> StrokeVolume [label="SV = LVEDV-LVESV"];
+  LVESV -> StrokeVolume [label="SV = LVEDV - LVESV", style=dashed, color=red, arrowhead=tee];
   StrokeVolume -> CardiacOutput;
   HR_SNS -> CardiacOutput;
   CardiacOutput -> MAP_hemo;
@@ -524,8 +547,10 @@ digraph DCM_QSP {
   Natriuresis -> Volume_overload [label="reduces", style=dashed, color=green];
   NEP_BNP -> BNP [label="cleaves/degrades", style=dashed, color=red];
   NEP_BNP -> ANP [label="degrades", style=dashed, color=red];
-  NT_proBNP -> BNP [label="co-secreted\n(inactive)"];
-  BNP -> NT_proBNP;
+  LVEDP -> proBNP [label="wall stress → synthesis"];
+  proBNP -> BNP [label="corin/furin cleavage\n(equimolar)"];
+  proBNP -> NT_proBNP [label="corin/furin cleavage\n(equimolar)"];
+  GFR -> NT_proBNP [label="renal clearance\n(↓GFR → ↑NT-proBNP)", style=dashed, color=red, arrowhead=tee];
 
   /* ============================================================
      DRUG PK/PD EDGES
@@ -574,9 +599,7 @@ digraph DCM_QSP {
   Dapagliflozin -> Fibrosis_frac [label="↓ cardiac fibrosis", style=dashed, color=green];
 
   /* Ivabradine */
-  Ivabradine -> HF [label="HCN4 block\n(↓ If current)", color="#E65100", style=bold];
-  HF -> HR_SNS [label="pacemaker current"];
-  Ivabradine -> HR_SNS [label="↓ HR (sinus)", style=dashed, color=green];
+  Ivabradine -> If_HCN4 [label="HCN4 block\n(↓ If current)", color=red, style="bold,dashed", arrowhead=tee];
 
   /* Inotropes */
   Levosimendan -> CalciumHandling [label="Ca²⁺ sensitizer\n(TnC binding)"];
@@ -584,10 +607,22 @@ digraph DCM_QSP {
   Levosimendan -> SVR [label="K-ATP opener\nvasodilation", style=dashed, color=green];
   Dobutamine -> Beta1R [label="agonist (acute)"];
 
+  /* Loop diuretic */
+  Furosemide -> Sodium_ret [label="NKCC2 block\n(↓ Na reabsorption)", style=dashed, color=green, arrowhead=tee];
+  Furosemide -> Volume_overload [label="decongestion", style=dashed, color=green, arrowhead=tee];
+  Furosemide -> Renin [label="reactive renin rise", style=dashed, color="#E65100"];
+
+  /* Reactive renin release under neurohormonal blockade (modelled explicitly) */
+  Enalaprilat    -> Renin [label="loss of AngII feedback", style=dashed, color="#E65100"];
+  Valsartan      -> Renin [label="loss of AT1 feedback", style=dashed, color="#E65100"];
+  Spironolactone -> Renin [label="natriuresis", style=dashed, color="#E65100"];
+  Dapagliflozin  -> Renin [label="osmotic diuresis", style=dashed, color="#E65100"];
+  Beta1R         -> Renin [label="β1 on JGA cells\n(blocked by carvedilol)"];
+
   /* ============================================================
      RENAL EDGES
   ============================================================ */
-  GFR -> Sodium_ret [label="↓GFR → Na retention", style=dashed];
+  GFR -> Sodium_ret [label="↓GFR → Na retention", style=dashed, color=red, arrowhead=tee];
   Sodium_ret -> Volume_overload;
   Volume_overload -> LVEDV [label="preload↑"];
   Volume_overload -> PCWP [label="↑"];
@@ -635,7 +670,8 @@ digraph DCM_QSP {
   Dapagliflozin -> HF_Hosp [label="↓25% (DAPA-HF)", color=green, style=bold];
   ARNI_combo -> HF_Hosp [label="↓21% (PARADIGM)", color=green, style=bold];
   Carvedilol -> CV_Death [label="↓34% (COPERNICUS)", color=green, style=bold];
-  Enalaprilat -> CV_Death [label="↓16% (CONSENSUS)", color=green, style=bold];
+  Enalaprilat -> All_Death [label="↓16% (SOLVD-Treatment)", color=green, style=bold];
+  Enalaprilat -> All_Death [label="↓40% at 6 months\n(CONSENSUS, NYHA IV)", color=green];
   ARNI_combo -> CV_Death [label="↓20% (PARADIGM)", color=green, style=bold];
   Dapagliflozin -> CV_Death [label="↓18% (DAPA-HF)", color=green, style=bold];
   Spironolactone -> CV_Death [label="↓30% (RALES)", color=green, style=bold];
