@@ -1,7 +1,9 @@
 ## =============================================================================
 ##  dka_mrgsolve_model.R
 ##  Diabetic Ketoacidosis / Hyperglycaemic Hyperosmolar State — QSP model
-##  42 ordinary differential equations, mrgsolve (C++ $ODE block)
+##  44 states, mrgsolve (C++ $ODE block): 42 dynamical compartments plus two
+##  input ledgers (KINCUM, NAINCUM) that exist only so that mass balance can be
+##  closed arithmetically against the urinary ledgers
 ## =============================================================================
 ##
 ##  WHAT IS UNUSUAL ABOUT THIS MODEL, AND WHY
@@ -53,7 +55,7 @@
 ##     state with insulin withdrawn, and starts therapy from wherever that lands.
 ##
 ##  Companion file dka_reference_check.py is an independent, dependency-free
-##  transcription of these same 42 equations; dka_reference_output.txt is its
+##  transcription of these same equations; dka_reference_output.txt is its
 ##  committed output and the source of every number quoted in README.md.
 ##
 ##  EDUCATIONAL / RESEARCH USE ONLY.  Not validated for clinical decisions.
@@ -222,6 +224,14 @@ KPO4    :   0.0  : potassium phosphate (mmol/h)
 INS_IV  :   0.0  : intravenous insulin infusion (U/h)
 BICARB  :   0.0  : 8.4% NaHCO3 (L/h; 1000 mmol/L)
 
+// ---- initial-condition switch --------------------------------------------
+// $MAIN recomputes every initial condition on every call, which would silently
+// discard anything passed through init().  SETIC = 1 (the default) computes the
+// healthy starting state; SETIC = 0 leaves the initial conditions alone, so a
+// simulation can be started from a state handed to it -- which is how every
+// treatment scenario resumes from the computed presenting state.
+SETIC   :   1.0  : recompute initial conditions in $MAIN (0 = honour init())
+
 $CMT @annotated
 VECF    : extracellular fluid volume (L)
 VICF    : intracellular fluid volume (L)
@@ -265,12 +275,15 @@ UGLU    : cumulative urinary glucose (mmol)
 UKCUM   : cumulative urinary potassium (mmol)
 UVOL    : cumulative urine volume (L)
 CLIN    : cumulative chloride infused (mmol)
+KINCUM  : cumulative potassium infused (mmol)
+NAINCUM : cumulative sodium infused (mmol)
 
 $MAIN
 double TBW0 = FTBW * BW;
 double VE0  = FECF * BW;
 double VI0  = TBW0 - VE0;
 
+if (SETIC > 0.5) {
 VECF_0  = VE0;
 VICF_0  = VI0;
 NAE_0   = 140.0 * VE0;
@@ -307,6 +320,7 @@ BETAF_0 = 1.0;
 ILL_0   = ILL0;
 MENT_0  = 1.0;
 INJ_0   = 0.0;
+}
 
 $ODE
 // ===========================================================================
@@ -342,7 +356,10 @@ double cUrea = UREA / TBW;
 double SIDapp = cNa + cK + CAMG * conc - cCl - cOrg;
 double albc   = ALB  * conc;
 double sigoc  = SIGO * conc;
-double lo = 5.60, hi = 8.30, pHm, hres;
+double lo = 5.60;
+double hi = 8.30;
+double pHm = 7.40;
+double hres = 0.0;
 for (int it = 0; it < 45; ++it) {
   pHm  = 0.5 * (lo + hi);
   hres = 0.0301 * PCO2 * pow(10.0, pHm - 6.1)
@@ -564,7 +581,7 @@ dxdt_CREA = (PCR - GFRL * CREA) / TBW;
 
 // ===========================================================================
 // 11.  RESPIRATORY COMPENSATION
-//      Winter's formula overestimates compensation at very low bicarbonate;
+//      the Winter formula overestimates compensation at very low bicarbonate;
 //      the flatter relation below matches observed DKA gas values.
 // ===========================================================================
 double pco2_t = 13.0 + 1.15 * HCO3;
@@ -607,6 +624,8 @@ dxdt_UGLU  = UGLUr;
 dxdt_UKCUM = UK;
 dxdt_UVOL  = UV;
 dxdt_CLIN  = cl_in;
+dxdt_KINCUM  = k_in;
+dxdt_NAINCUM = na_in;
 
 $TABLE
 capture GLUmM   = Gp;
@@ -702,18 +721,22 @@ patient <- function(...) {
 ## =============================================================================
 leadin <- function(p = patient(), hours = 24, delta = 0.25) {
   pp <- modifyList(p, list(RATE_FL = 0, INS_IV = 0, KCL = 0, KPO4 = 0,
-                           BICARB = 0))
+                           BICARB = 0, SETIC = 1))
   pp <- modifyList(pp, fluid_pars("NS"))
   dka %>% param(pp) %>% mrgsim(end = hours, delta = delta, digits = 8) %>% as_tibble()
 }
 
+## Compartment names. `names(init(mod))` works in every mrgsolve version;
+## the older `cmt()` accessor was removed in mrgsolve 2.0.
+CMTS <- function(mod = dka) names(init(mod))
+
 final_state <- function(sim) {
-  cmts <- as.character(cmt(dka))
+  cmts <- CMTS()
   as.numeric(sim[nrow(sim), cmts])
 }
 
 start_from <- function(sim) {
-  cmts <- as.character(cmt(dka))
+  cmts <- CMTS()
   setNames(as.list(as.numeric(sim[nrow(sim), cmts])), cmts)
 }
 
@@ -738,7 +761,8 @@ run_protocol <- function(p, init, hours = 24, step = 0.25,
   if (bolus > 0) st$INSP <- st$INSP + bolus * 1e6 / (p$VINS * 1000)
   while (t < hours - 1e-9) {
     ## --- read the patient ------------------------------------------------
-    probe <- dka %>% param(modifyList(p, c(list(RATE_FL = 0, INS_IV = 0),
+    probe <- dka %>% param(modifyList(p, c(list(RATE_FL = 0, INS_IV = 0,
+                                                SETIC = 0),
                                           fluid_pars(fluid)))) %>%
       init(st) %>% mrgsim(end = 1e-6, delta = 1e-6) %>% as_tibble()
     g   <- tail(probe$GLUmM, 1)
@@ -759,7 +783,7 @@ run_protocol <- function(p, init, hours = 24, step = 0.25,
     bic <- if (t < 2 && bicarb_mmol > 0) bicarb_mmol / 2000 else 0
 
     pp <- modifyList(p, c(list(RATE_FL = rate, INS_IV = iv, KCL = kc,
-                              BICARB = bic), fluid_pars(fl)))
+                              BICARB = bic, SETIC = 0), fluid_pars(fl)))
     seg <- dka %>% param(pp) %>% init(st) %>%
       mrgsim(start = 0, end = step, delta = step, digits = 8) %>% as_tibble()
     seg$time <- seg$time + t
@@ -873,10 +897,11 @@ sc8_transition <- function(sc_units = c(0, 10), delay_h = c(0, 2)) {
   out <- list()
   for (u in sc_units) for (d in delay_h) {
     idx <- which.min(abs(base$time - (tclose + d)))
-    st <- setNames(as.list(as.numeric(base[idx, as.character(cmt(dka))])),
-                   as.character(cmt(dka)))
+    st <- setNames(as.list(as.numeric(base[idx, CMTS()])),
+                   CMTS())
     st$INSSC <- st$INSSC + u
-    pp <- modifyList(patient(), c(list(RATE_FL = 0.15, INS_IV = 0, KCL = 40),
+    pp <- modifyList(patient(), c(list(RATE_FL = 0.15, INS_IV = 0, KCL = 40,
+                                       SETIC = 0),
                                  fluid_pars("D5HALF")))
     out[[sprintf("SC %g U, stop +%g h", u, d)]] <-
       dka %>% param(pp) %>% init(st) %>% mrgsim(end = 8, delta = 0.25) %>% as_tibble()
@@ -892,7 +917,8 @@ sc9_subcutaneous <- function() {
   out <- list(); t <- 0
   for (k in 1:12) {
     pp <- modifyList(p, c(list(RATE_FL = if (t < 1) 0.015 * p$BW else 0.25,
-                               INS_IV = 0, KCL = if (t < 1) 0 else 40),
+                               INS_IV = 0, KCL = if (t < 1) 0 else 40,
+                               SETIC = 0),
                           fluid_pars("NS")))
     seg <- dka %>% param(pp) %>% init(st) %>%
       mrgsim(start = 0, end = 2, delta = 0.25, digits = 8) %>% as_tibble()

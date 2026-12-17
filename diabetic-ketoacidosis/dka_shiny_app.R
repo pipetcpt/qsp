@@ -27,7 +27,7 @@
 ##  severity, drugs, body weight, duration of the prodrome) and the model
 ##  computes what walks through the door.
 ##
-##  Requires: shiny, mrgsolve, dplyr, tidyr, ggplot2, DT
+##  Requires: shiny, mrgsolve, dplyr, tidyr, ggplot2, DT (ggrepel optional)
 ##  Run:      shiny::runApp("dka_shiny_app.R")
 ##  EDUCATIONAL / RESEARCH USE ONLY.
 ## =============================================================================
@@ -280,7 +280,8 @@ server <- function(input, output, session) {
   }, ignoreNULL = FALSE)
 
   untreated <- eventReactive(input$go, {
-    p <- modifyList(pat(), c(list(RATE_FL = 0, INS_IV = 0, KCL = 0, BICARB = 0),
+    p <- modifyList(pat(), c(list(RATE_FL = 0, INS_IV = 0, KCL = 0, BICARB = 0,
+                                  SETIC = 0),
                             fluid_pars("NS")))
     dka %>% param(p) %>% init(init0()) %>%
       mrgsim(end = input$HRS, delta = 0.25) %>% as_tibble()
@@ -651,10 +652,14 @@ server <- function(input, output, session) {
       tibble::tibble(phenotype = n, glucose = r$GLUmgdl, BHB = r$BHBmM,
                      osm = r$OSMeff, pH = r$PHa)
     }))
-    ggplot(d, aes(glucose, BHB, colour = osm, size = 7.4 - pH)) +
-      geom_point() +
+    ## ggrepel is optional: fall back to plain labels when it is absent
+    lab <- if (requireNamespace("ggrepel", quietly = TRUE))
       ggrepel::geom_text_repel(aes(label = phenotype), size = 3,
-                               show.legend = FALSE) +
+                               show.legend = FALSE)
+    else geom_text(aes(label = phenotype), size = 3, vjust = -1.0,
+                   show.legend = FALSE)
+    ggplot(d, aes(glucose, BHB, colour = osm, size = 7.4 - pH)) +
+      geom_point() + lab +
       scale_colour_gradient(low = PAL["a"], high = PAL["b"]) +
       labs(x = "glucose at presentation (mg/dL)",
            y = "beta-hydroxybutyrate (mmol/L)",

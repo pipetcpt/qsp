@@ -20,12 +20,12 @@
 
 | 파일 | 내용 |
 |------|------|
-| [`dka_qsp_model.dot`](dka_qsp_model.dot) | 기계론적 지도 소스 — 218 노드, 297 에지, 19 클러스터 |
+| [`dka_qsp_model.dot`](dka_qsp_model.dot) | 기계론적 지도 소스 — 217 노드, 305 에지, 20 클러스터 |
 | [`dka_qsp_model.svg`](dka_qsp_model.svg) · [`dka_qsp_model.png`](dka_qsp_model.png) | 렌더링된 지도 (SVG 벡터 / PNG 150 dpi) |
-| [`dka_mrgsolve_model.R`](dka_mrgsolve_model.R) | mrgsolve 모델 — 42 ODE, 폐루프 프로토콜 실행기, 12 시나리오 |
+| [`dka_mrgsolve_model.R`](dka_mrgsolve_model.R) | mrgsolve 모델 — 44 상태(42 구획 + 2 투입 원장), 폐루프 프로토콜 실행기, 12 시나리오 |
 | [`dka_shiny_app.R`](dka_shiny_app.R) | Shiny 대시보드 — 11 탭 |
 | [`dka_references.md`](dka_references.md) | 문헌 132편, 섹션별 분류, 각 항목이 지지하는 모델 부분 표기 |
-| [`dka_reference_check.py`](dka_reference_check.py) | 동일한 42개 방정식의 **독립 재구현** (순수 표준 라이브러리 Python, RK4) |
+| [`dka_reference_check.py`](dka_reference_check.py) | 동일한 방정식의 **독립 재구현** (순수 표준 라이브러리 Python, RK4) |
 | [`dka_reference_output.txt`](dka_reference_output.txt) | 위 스크립트의 전체 출력 — **아래 모든 수치의 출처** |
 
 아래에 인용된 숫자는 전부 `dka_reference_check.py`가 계산한 것이며, 그 전체
@@ -474,6 +474,34 @@ R15 is a 30 kg child, not a 70 kg adult with a relabelled weight.
    The cause is identifiable — renal clearance at a presenting GFR of 52 mL/min —
    and was left alone rather than tuned, because R2 depends on that flux being
    honest.
+9. **"건강한 정상 상태"는 엄밀한 정상 상태가 아니다 — 세 가지 기준선 표류.**
+   Found by the 2026-12-17 validation and quantified rather than tuned away. The
+   initial conditions in `$MAIN` are a plausible normal subject, but they are not
+   a fixed point of the equations. Integrating a *healthy* control (`BETA = 1`,
+   `ILL0 = 0`, no treatment) for 24 h gives:
+   - extracellular volume 14.00 → 12.60 L (−10%), because the only oral intake in
+     the model is osmotically driven (`PO` is zero below an effective osmolality
+     of 292) while urine (0.081 L/h) and insensible loss (0.040 L/h) run from
+     t = 0. There is no habitual, non-osmotic drinking;
+   - urea nitrogen 9.3 → 15.9 mg/dL, because basal urea production
+     (`PRODUREA`·(1 + 0.6·fLIP) ≈ 16.5 mmol/h) exceeds basal excretion
+     (GFR·[urea]·FEUREA ≈ 10.8 mmol/h);
+   - potassium 4.20 → 3.27 mmol/L, because `INSB = 10 µU/mL` is used as the
+     initial plasma insulin while the model's own secretion term at a glucose of
+     5 mmol/L (`SEC = 8·BETA·G²/(G²+8²)` = 2.25 U/h) implies a self-consistent
+     basal of ≈ 45 µU/mL. The two are inconsistent, and the potassium set-point
+     term resolves the difference by moving potassium into cells.
+
+   The consequence for every number in this README is a *floor*, not a bias of
+   unknown sign: of the 5.5 L water deficit at presentation roughly 1.4 L, and of
+   the BUN of 31 mg/dL roughly 7 mg/dL, are baseline drift rather than disease.
+   The glucose, pH, bicarbonate, anion-gap and ketone trajectories are not
+   materially affected (the healthy control holds glucose 5.0 → 4.7 mmol/L, pH
+   7.398 → 7.402 and total ketone 0.10 → 0.42 mmol/L over the same 24 h). The
+   defect was left in place because correcting it would re-derive every committed
+   number in this file while trading a presentation that matches clinical series
+   for one that does not; it is recorded here so that the volume and urea outputs
+   are read with that floor in mind.
 
 ---
 

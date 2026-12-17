@@ -9,8 +9,8 @@ Diabetic Ketoacidosis / Hyperglycaemic Crises QSP model.
 
 This file exists so that every number quoted in README.md is *computed* rather
 than asserted, and so that the mrgsolve model (dka_mrgsolve_model.R) can be
-checked against an independent transcription of the same 40 differential
-equations.  No numpy, no scipy -- only `math`, so it runs anywhere.
+checked against an independent transcription of the same 44 states (42
+dynamical compartments plus two input ledgers).  No numpy, no scipy -- only `math`, so it runs anywhere.
 
 Design note (why the acid-base block looks unusual)
 ---------------------------------------------------
@@ -1591,7 +1591,8 @@ def main():
     print(__doc__.split("Run:")[0].strip()[:0] or "", end="")
     print("DIABETIC KETOACIDOSIS / HYPERGLYCAEMIC CRISES QSP MODEL")
     print("reference implementation output -- all numbers below are computed")
-    print("40 ODEs, RK4, h = 0.005 h, pure Python standard library")
+    print("44 states (42 compartments + 2 input ledgers), RK4, h = 0.005 h, "
+          "pure Python standard library")
     rows, sfin = A1_presentation()
     if quick:
         return
