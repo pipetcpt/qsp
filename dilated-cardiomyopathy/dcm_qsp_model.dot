@@ -4,7 +4,7 @@ digraph DCM_QSP {
     fontname="Helvetica",
     fontsize=12,
     bgcolor="#F5F7FA",
-    label="Dilated Cardiomyopathy (DCM) — Comprehensive QSP Mechanistic Map\nDrug Classes: ACEi · ARB · Beta-blocker · MRA · ARNI · SGLT2i · Ivabradine · Levosimendan",
+    label="Dilated Cardiomyopathy (DCM) — Comprehensive QSP Mechanistic Map\nDrug Classes: ACEi · ARB · Beta-blocker · MRA · ARNI · SGLT2i · Ivabradine · Levosimendan\nRevalidated 2026-12-17 and annotated against dcm_mrgsolve_model.R v2.0 (32 ODEs)",
     labelloc=t,
     labeljust=c,
     pad=0.5,
@@ -349,14 +349,14 @@ digraph DCM_QSP {
   NuclearLamina      -> MyocyteApoptosis [label="DNA damage"];
   NuclearLamina      -> NFkB [label="nuclear stress"];
   CalciumHandling    -> CalciumOverload;
-  CalciumHandling    -> SERCA2a [label="PLN inhibition↑"];
+  CalciumHandling    -> SERCA2a [label="PLN inhibition↑", arrowhead=tee];
 
   SERCA2a -> CalciumOverload [label="SR Ca²⁺ ↓"];
   NCX     -> CalciumOverload [label="cytosolic Ca²⁺ ↑"];
   RyR2    -> CalciumOverload [label="SR leak"];
   CalciumOverload -> MyocyteApoptosis [label="calpain activation"];
   CalciumOverload -> MitoDysfunction [label="mPTP opening"];
-  CalciumOverload -> Autophagy [label="ULK1 inhibition"];
+  CalciumOverload -> Autophagy [label="ULK1 inhibition", arrowhead=tee];
 
   MitoDysfunction -> OxidativeStress [label="ETC leak → ROS"];
   MitoDysfunction -> ATP_depletion;
@@ -478,8 +478,8 @@ digraph DCM_QSP {
   CollagenIII -> Fibrosis_frac;
   MMP2 -> CollagenI [label="degrades", style=dashed, color=green];
   MMP9 -> CollagenIII [label="degrades", style=dashed, color=green];
-  TIMP1 -> MMP2 [label="inhibits", style=dashed, color=red];
-  TIMP2 -> MMP9 [label="inhibits", style=dashed, color=red];
+  TIMP1 -> MMP2 [label="inhibits", style=dashed, color=red, arrowhead=tee];
+  TIMP2 -> MMP9 [label="inhibits", style=dashed, color=red, arrowhead=tee];
   Fibrosis_frac -> STIFFNESS;
   Fibrosis_frac -> LVEF [label="diastolic↓, systolic↓", color=red];
   Fibrosis_frac -> GLS [label="strain worsens", color=red];
@@ -532,37 +532,37 @@ digraph DCM_QSP {
   ============================================================ */
   /* ACEi */
   Enalapril -> Enalaprilat [label="ester hydrolysis\n(liver)"];
-  Enalaprilat -> ACE [label="competitive inhibition\n(↓ AngII prod)", color="#1565C0", style=bold];
-  Enalaprilat -> NEP_BNP [label="minor inhibition"];
+  Enalaprilat -> ACE [label="competitive inhibition\n(↓ AngII prod)", color="#1565C0", style=bold, arrowhead=tee];
+  Enalaprilat -> NEP_BNP [label="minor inhibition", arrowhead=tee];
 
   /* ARB */
-  Valsartan -> AT1R [label="competitive block\n(↓ signaling)", color="#1565C0", style=bold];
-  Losartan  -> AT1R [label="block"];
+  Valsartan -> AT1R [label="competitive block\n(↓ signaling)", color="#1565C0", style=bold, arrowhead=tee];
+  Losartan  -> AT1R [label="block", arrowhead=tee];
 
   /* ARNI */
   Sacubitril -> LBQ657 [label="prodrug conversion"];
-  LBQ657 -> NEP_BNP [label="potent inhibition\n(↑ ANP, BNP)", color="#00838F", style=bold];
-  ARNI_combo -> AT1R [label="valsartan component\nblock AT1R", color="#1565C0"];
-  ARNI_combo -> NEP_BNP [label="sacubitril component\nNEP inhibition", color="#00838F"];
+  LBQ657 -> NEP_BNP [label="potent inhibition\n(↑ ANP, BNP)", color="#00838F", style=bold, arrowhead=tee];
+  ARNI_combo -> AT1R [label="valsartan component\nblock AT1R", color="#1565C0", arrowhead=tee];
+  ARNI_combo -> NEP_BNP [label="sacubitril component\nNEP inhibition", color="#00838F", arrowhead=tee];
   Sacubitril -> ARNI_combo;
   Valsartan  -> ARNI_combo;
 
   /* Beta-blockers */
-  Carvedilol -> Beta1R [label="block (β1/β2/α1)\nup-regulation over time", color="#E65100", style=bold];
-  Carvedilol -> Beta2R [label="block"];
-  Carvedilol -> Alpha1R [label="block"];
+  Carvedilol -> Beta1R [label="block (β1/β2/α1)\nup-regulation over time", color="#E65100", style=bold, arrowhead=tee];
+  Carvedilol -> Beta2R [label="block", arrowhead=tee];
+  Carvedilol -> Alpha1R [label="block", arrowhead=tee];
   Carvedilol -> OxidativeStress [label="antioxidant\n(direct)", style=dashed, color=green];
-  Metoprolol -> Beta1R [label="selective β1 block", color="#E65100", style=bold];
+  Metoprolol -> Beta1R [label="selective β1 block", color="#E65100", style=bold, arrowhead=tee];
 
   /* MRA */
-  Spironolactone -> MR_receptor [label="competitive block\n(↓ Na/water retention)", color="#1565C0", style=bold];
-  Eplerenone     -> MR_receptor [label="selective block", color="#1565C0", style=bold];
+  Spironolactone -> MR_receptor [label="competitive block\n(↓ Na/water retention)", color="#1565C0", style=bold, arrowhead=tee];
+  Eplerenone     -> MR_receptor [label="selective block", color="#1565C0", style=bold, arrowhead=tee];
   Spironolactone -> Fibrosis_frac [label="↓ fibrosis", style=dashed, color=green];
   Eplerenone     -> Fibrosis_frac [label="↓ fibrosis", style=dashed, color=green];
 
   /* SGLT2i */
-  Dapagliflozin -> SGLT2 [label="inhibit glucose\nreabsorption", color="#558B2F", style=bold];
-  Empagliflozin -> SGLT2 [label="inhibit", color="#558B2F", style=bold];
+  Dapagliflozin -> SGLT2 [label="inhibit glucose\nreabsorption", color="#558B2F", style=bold, arrowhead=tee];
+  Empagliflozin -> SGLT2 [label="inhibit", color="#558B2F", style=bold, arrowhead=tee];
   SGLT2 -> Glucosuria;
   Glucosuria -> Volume_overload [label="osmotic diuresis\n↓ volume", style=dashed, color=green];
   Dapagliflozin -> OxidativeStress [label="↓ ROS", style=dashed, color=green];
@@ -574,7 +574,7 @@ digraph DCM_QSP {
   Dapagliflozin -> Fibrosis_frac [label="↓ cardiac fibrosis", style=dashed, color=green];
 
   /* Ivabradine */
-  Ivabradine -> HF [label="HCN4 block\n(↓ If current)", color="#E65100", style=bold];
+  Ivabradine -> HF [label="HCN4 block\n(↓ If current)", color="#E65100", style=bold, arrowhead=tee];
   HF -> HR_SNS [label="pacemaker current"];
   Ivabradine -> HR_SNS [label="↓ HR (sinus)", style=dashed, color=green];
 
@@ -631,11 +631,11 @@ digraph DCM_QSP {
   Dapagliflozin -> LVEF [label="↑LVEF (DAPA-HF)", color=green, style=bold];
   Ivabradine -> LVEF [label="↑LVEF (SHIFT)", color=green];
   Spironolactone -> Fibrosis_frac [label="↓fibrosis (RALES)", color=green];
-  ARNI_combo -> BNP [label="paradox: ↑BNP\n(NEP inhibition)\nbut ↓NT-proBNP", style=dashed];
+  ARNI_combo -> BNP [label="paradox: ↑BNP\n(NEP inhibition)\nbut ↓NT-proBNP", style=dashed, arrowhead=tee];
   Dapagliflozin -> HF_Hosp [label="↓25% (DAPA-HF)", color=green, style=bold];
   ARNI_combo -> HF_Hosp [label="↓21% (PARADIGM)", color=green, style=bold];
-  Carvedilol -> CV_Death [label="↓34% (COPERNICUS)", color=green, style=bold];
-  Enalaprilat -> CV_Death [label="↓16% (CONSENSUS)", color=green, style=bold];
+  Carvedilol -> CV_Death [label="↓35% (COPERNICUS)", color=green, style=bold];
+  Enalaprilat -> CV_Death [label="↓40% at 6 mo (CONSENSUS)\n↓16% (SOLVD-Treatment)", color=green, style=bold];
   ARNI_combo -> CV_Death [label="↓20% (PARADIGM)", color=green, style=bold];
   Dapagliflozin -> CV_Death [label="↓18% (DAPA-HF)", color=green, style=bold];
   Spironolactone -> CV_Death [label="↓30% (RALES)", color=green, style=bold];
@@ -646,4 +646,34 @@ digraph DCM_QSP {
   NT_proBNP -> NYHA_class;
   PICP -> Fibrosis_frac;
   Galectin3 -> HF_Hosp [label="predictor"];
+
+  /* ============================================================
+     CLUSTER 12: WHICH OF THESE NODES ARE ODE STATES IN v2.0
+     (dcm_mrgsolve_model.R, 32 compartments, time unit = hour)
+  ============================================================ */
+  subgraph cluster_odes {
+    label="Mapping to the mrgsolve model (v2.0, 2026-12-17)";
+    color="#37474F";
+    style=filled;
+    fillcolor="#ECEFF1";
+    fontcolor="#37474F";
+    fontsize=11;
+    penwidth=2;
+
+    ODE_pk [shape=note, fillcolor="#FFE0B2", fontsize=9, label=
+"PK states (14)\lENA_GUT/ENA_CEN   enalapril -> enalaprilat\lCAR_GUT/CAR_CEN   carvedilol\lSPR_GUT/SPR_CEN   spironolactone -> canrenone\lSAC_GUT/SAC_CEN   sacubitril -> LBQ657\lVAL_GUT/VAL_CEN   valsartan\lDAP_GUT/DAP_CEN   dapagliflozin\lIVA_GUT/IVA_CEN   ivabradine\l"];
+
+    ODE_pd [shape=note, fillcolor="#C8E6C9", fontsize=9, label=
+"Disease states (16)\lREN   renin activity          ANG   angiotensin II\lALD   aldosterone             NE    norepinephrine\lBAR   beta1 receptor density  CF    contractile function\lEDV   end-diastolic volume    FIB   collagen fraction\lTGFB  TGF-beta signal         IL6   interleukin-6\lBNP   BNP (neprilysin substrate)\lNTPB  NT-proBNP (renally cleared)\lCGMP  natriuretic peptide signal\lVOL   extracellular volume    GFR   eGFR\lFUNC  6-minute walk distance\l"];
+
+    ODE_risk [shape=note, fillcolor="#FFCDD2", fontsize=9, label=
+"Risk states (2)\lCUMH_HHF  cumulative hazard, HF hospitalisation\lCUMH_CVD  cumulative hazard, cardiovascular death\l"];
+
+    ODE_alg [shape=note, fillcolor="#B3E5FC", fontsize=9, label=
+"Derived algebraically, NOT states\lSV = (LVEDV - V0) / (1 + Ea/Ees)\lLVEF = 100 * SV / LVEDV      LVESV = LVEDV - SV\lEes = Ees_n * CF * (0.88 + 0.12*BAR) * (1 - 0.12*E_BB)\lEa  = Ea_n * (1 + AT1 and NE tone - cGMP tone)\lHR, CO, MAP, LVEDP, wall stress, NYHA, KCCQ\l"];
+
+    ODE_note [shape=note, fillcolor="#FFF9C4", fontsize=9, label=
+"Nodes drawn in the other clusters that are NOT separate states\lare mechanistic detail: they act through the state they feed.\lExample: SERCA2a, PLN, RyR2 and calcium handling are all\lcarried by CF; MMP/TIMP and collagen I/III by FIB;\lANP, CNP, NPR-A/B, PKG by CGMP.\l"];
+
+  }
 }
