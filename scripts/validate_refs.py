@@ -198,6 +198,19 @@ def _blocks_to_refs(blocks):
     for b in blocks:
         t = b["text"]
         pm = PMID_RE.search(t)
+        # One file writes the *whole* citation inside the link text
+        # ("1. [Goldstein JL, Brown MS. 1990. Regulation of the mevalonate
+        # pathway. *Nature*. PMID: 1969820](https://pubmed...)"), with only a
+        # descriptive annotation outside it.  Stripping the link then leaves
+        # the annotation as the "title" and every PMID in the file is reported
+        # as a mismatch without the citation ever being compared.  (Found
+        # during the 2026-12-18 dyslipidemia validation, where all 60
+        # references were flagged this way.)  When the link text is itself a
+        # citation -- it names a PMID and reads as a sentence -- use it as the
+        # citation body instead of the text around it.
+        inlink = re.search(r"\[([^\]]*PMID[^\]]*)\]\(\s*<?https?://pubmed[^)]*\)", t)
+        if inlink and len(re.findall(r"[A-Za-z]{3,}", inlink.group(1))) >= 6:
+            t = inlink.group(1)
         nolink = re.sub(r"\[[^\]]*\]\([^)]*\)", "", t)
         # Some files write the link bare rather than as [text](url); left in,
         # the URL survives the sentence split and is picked as the title.

@@ -3,895 +3,780 @@
 # 이상지질혈증 정량적 시스템 약리학 모델
 #
 # Author  : Claude Code Routine (CCR) — automated QSP library session
-# Date    : 2026-06-17
-# Version : 1.0.0
+# Version : 2.0.0   (2026-12-18 validation rebuild)
+# Previous: 1.0.0   (2026-06-17) — FAILED validation, see dyslip_validation_report.md
 #
-# Clinical calibration targets
-#   - Atorvastatin 40 mg QD   → ~50 % LDL-C reduction  (ASCOT-LLA, TNT)
-#   - Evolocumab 140 mg Q2W   → ~60 % additional LDL-C reduction on statin
-#                                (FOURIER; Sabatine et al. NEJM 2017)
-#   - Ezetimibe 10 mg QD      → ~20 % additional LDL-C reduction (IMPROVE-IT)
-#   - Rosuvastatin 20 mg QD   → ~55 % LDL-C reduction  (JUPITER, METEOR)
-#   - Inclisiran 284 mg SC
-#       Q6 months              → ~50 % PCSK9 reduction → ~50 % LDL-C reduction
-#                                (ORION-1, ORION-3; Ray et al. NEJM 2020)
+# -----------------------------------------------------------------------------
+# WHY v2 EXISTS
+# -----------------------------------------------------------------------------
+# v1.0 compiled and ran, but:
+#   * the untreated patient was nowhere near steady state — LDL-C fell from
+#     130 to 47 mg/dL within 24 h and settled at 14.6 mg/dL with no drug;
+#     VLDL fell 30 -> 1.8, bile acids rose 1 -> 157, foam cells rose 0.2 -> 98
+#     and plaque 0.15 -> 56 over one simulated year of NO treatment;
+#   * LDLR_INT went negative (-0.009), and the LDL-receptor cycle lost mass:
+#     the recycling flux krec*LDLR_INT left the endosome and entered nothing;
+#   * the integrator then broke — free PCSK9 sat at 690 ng/mL to day 90 and
+#     collapsed to 0.3 ng/mL by day 180 with no antibody present;
+#   * inclisiran was inert. Its only state was an SC depot emptied at
+#     ka = 0.30 /h, so the ORION arm was numerically identical to statin alone;
+#   * rosuvastatin was dead code: Cp_ROSU was hard-coded to 0.0;
+#   * IC50_ATOR = 0.12 ng/mL against a 40 mg Cmax of ~28 ng/mL saturated the
+#     Hill term at every dose, so there was no dose-response at all;
+#   * every treated arm overshot grossly — atorvastatin 40 mg gave -70 %
+#     (target -49 %) and triple therapy gave LDL-C 3.7 mg/dL (-97 %).
 #
-# Compartment overview (25 ODEs)
-#   Drug PK (9)
-#     1  ATOR_GUT   — atorvastatin gut (absorbed dose)
-#     2  ATOR_C     — atorvastatin central (plasma)
-#     3  ATOR_P     — atorvastatin peripheral (tissue)
-#     4  EVOL_SC    — evolocumab SC depot
-#     5  EVOL_C     — evolocumab central (plasma)
-#     6  EVOL_P     — evolocumab peripheral (tissue)
-#     7  EZE_INT    — ezetimibe intestinal compartment
-#     8  EZE_C      — ezetimibe central (plasma)
-#     9  INCL_SC    — inclisiran SC depot (siRNA)
-#   Cholesterol synthesis (3)
-#    10  HMGCOA     — HMG-CoA reductase activity (relative, 0–1 normalised)
-#    11  MEVA       — mevalonate pool
-#    12  CHOL_HEP   — hepatic free cholesterol pool
-#   Lipoprotein dynamics (5)
-#    13  VLDL       — VLDL-TG/C (plasma, mg/dL equivalent)
-#    14  IDL        — IDL (plasma)
-#    15  LDL_C      — LDL-C central (plasma)
-#    16  LDL_P      — LDL-C peripheral (arterial wall)
-#    17  HDL        — HDL-C (plasma)
-#   LDL receptor cycle (2)
-#    18  LDLR_S     — LDL receptor surface density (relative units)
-#    19  LDLR_INT   — LDL receptor internalised
-#   PCSK9 biology (3)
-#    20  PCSK9_HEP  — hepatic PCSK9 mRNA / synthesis rate driver
-#    21  PCSK9_PL   — free plasma PCSK9
-#    22  PCSK9_CMPLX — PCSK9-evolocumab complex (plasma)
-#   Intestinal cholesterol absorption (1)
-#    23  CHOL_INT   — intestinal cholesterol pool (NPC1L1-mediated)
-#   Bile acid / enterohepatic circulation (1)
-#    24  BILE       — hepatic bile acid pool
-#   Atherosclerosis (2)
-#    25  FOAM       — macrophage / foam-cell burden (arterial wall)
-#    26  PLAQUE     — atherosclerotic plaque burden (normalised)
+# v2.0 is a 35-ODE rebuild in which the untreated baseline is an EXACT fixed
+# point by construction: every synthesis and secretion constant is solved in
+# $MAIN from the chosen baseline state, so d/dt = 0 identically at t = 0.
 #
-# References
-#   Cholesterol / lipoprotein biology
-#     Brown & Goldstein (1986) Science 232:34 — LDLR pathway
-#     Horton et al. (2002) PNAS 99:11335 — PCSK9 discovery & LDLR regulation
-#     Lambert et al. (2012) Arterioscler Thromb Vasc Biol — PCSK9 biology
-#   Clinical trials
-#     FOURIER: Sabatine et al. NEJM 2017; 376:1713
-#     ODYSSEY OUTCOMES: Schwartz et al. NEJM 2018; 379:2097
-#     IMPROVE-IT: Cannon et al. NEJM 2015; 372:2387
-#     CLEAR Harmony: Ray et al. NEJM 2019; 380:1022
-#     ORION-1: Ray et al. Lancet 2017; 389:1409
-#     ORION-3: Ray et al. Lancet Diabetes Endocrinol 2020; 8:49
-#     ASCOT-LLA: Sever et al. Lancet 2003; 361:1149
-#     TNT: LaRosa et al. NEJM 2005; 352:1425
-#     JUPITER: Ridker et al. NEJM 2008; 359:2195
+# -----------------------------------------------------------------------------
+# STRUCTURE (35 ODEs)
+# -----------------------------------------------------------------------------
+#   Statin PK (4)        STAT_GUT STAT_C STAT_P STAT_H
+#                        one parameterised block: atorvastatin / rosuvastatin /
+#                        simvastatin / pravastatin selected by parameters, with a
+#                        hepatic effect compartment (statins are hepatoselective)
+#   PCSK9 mAb PK (3)     MAB_SC MAB_C MAB_P   (evolocumab / alirocumab)
+#   Ezetimibe PK (3)     EZE_GUT EZE_ENT EZE_C   (enterocyte site of action)
+#   Inclisiran PK (3)    INCL_SC INCL_C INCL_LIV  (RISC-loaded hepatic pool,
+#                        effect t1/2 ~70 d — this is what makes Q6M dosing work)
+#   Bempedoic acid (2)   BEMP_GUT BEMP_C         (ACL, upstream of HMG-CoA red.)
+#   Fenofibrate (2)      FENO_GUT FENO_C         (PPAR-alpha)
+#   Hepatic regulation (2)  CHOL_HEP SREBP2
+#   LDL receptor cycle (2)  LDLR_S LDLR_E        (closed, mass-balanced)
+#   PCSK9 (3)            PCSK9_M PCSK9_P PCSK9_CX
+#   Lipoproteins (5)     VLDL_C IDL_C LDL_C HDL_C VLDL_TG
+#   Intestine / bile (3) CHOL_GUT CHYLO BILE
+#   Artery (3)           LDL_WALL FOAM PAV
+#
+# -----------------------------------------------------------------------------
+# CALIBRATION TARGETS (sources in dyslip_references.md)
+# -----------------------------------------------------------------------------
+#   Atorvastatin 10/20/40/80 mg  LDL-C  -37 / -43 / -49 / -55 %   CURVES
+#   Rosuvastatin 10/20/40 mg     LDL-C  -46 / -52 / -58 %         STELLAR
+#   Ezetimibe 10 mg monotherapy  LDL-C  -18 %                     Dujovne
+#   Ezetimibe on statin          LDL-C  -24 % additional          IMPROVE-IT
+#   Evolocumab 140 mg Q2W mono   LDL-C  -57 %                     MENDEL-2
+#   Evolocumab on statin         LDL-C  -63 to -75 % additional   LAPLACE-2
+#   Alirocumab 75 / 150 mg Q2W   LDL-C  -45 / -58 %               ODYSSEY
+#   Inclisiran 284 mg            LDL-C  -52 %, PCSK9 -70 %        ORION-10/11
+#   Bempedoic acid 180 mg        LDL-C  -18 %                     CLEAR Harmony
+#   Fenofibrate 145 mg           TG -40 %, HDL +9 %               FIELD / ACCORD
+#   Statin effect on PCSK9       +35 to +45 %                     Careskey
+#   Evolocumab free PCSK9        -95 %                            Gibbs
+#   Plaque (PAV) on evolocumab   -0.95 % at 76 wk vs +0.05 %      GLAGOV
 # =============================================================================
 
-# ── 0.  Libraries ─────────────────────────────────────────────────────────────
 suppressPackageStartupMessages({
   library(mrgsolve)
-  library(tidyverse)
-  library(patchwork)   # panel plots
-  library(scales)      # pretty_breaks
+  library(dplyr)
+  library(tidyr)
+  library(tibble)
 })
 
-# ── 1.  mrgsolve model code string ───────────────────────────────────────────
+# ── 1.  mrgsolve model code ──────────────────────────────────────────────────
+# NOTE: the code string is delimited by single quotes, so no apostrophes below.
 code <- '
 $PROB
-Dyslipidemia QSP Model v1.0
-Atorvastatin | Rosuvastatin | Evolocumab | Ezetimibe | Inclisiran
-25-compartment ODE system
+Dyslipidemia QSP Model v2.0
+35-ODE system. Untreated baseline is an exact fixed point by construction.
 
 $PARAM
-// ── Drug PK — Atorvastatin ──────────────────────────────────────────────
-// Reference: Lennernas (2003) Clin Pharmacokinet 42:1141
-KA_ATOR   = 0.80   // h-1  oral absorption rate
-F_ATOR    = 0.12   // fraction reaching systemic circulation (hepatic FPE via CYP3A4)
-CL_ATOR   = 625.0  // L/h  total plasma clearance
-V1_ATOR   = 381.0  // L    central volume
-Q_ATOR    = 90.0   // L/h  inter-compartmental clearance
-V2_ATOR   = 1000.0 // L    peripheral volume
-MW_ATOR   = 558.64 // g/mol atorvastatin
+// ═══ Baseline (untreated) patient lipid phenotype ═══════════════════════════
+// These DEFINE the steady state; all synthesis constants are solved from them.
+LDL_BL     = 130.0   // mg/dL  baseline LDL-C
+HDL_BL     = 48.0    // mg/dL  baseline HDL-C
+TG_BL      = 130.0   // mg/dL  baseline triglycerides
+IDL_BL     = 10.0    // mg/dL  baseline IDL-C
+PCSK9_BL   = 4.0     // nM     baseline free plasma PCSK9 (~250 ng/mL)
+LPA_BL     = 25.0    // mg/dL  baseline lipoprotein(a)
+PAV_BL     = 35.0    // %      baseline percent atheroma volume
 
-// ── Drug PK — Rosuvastatin (alternative statin) ──────────────────────────
-// Reference: Martin et al. (2003) J Clin Pharmacol 43:469
-KA_ROSU   = 0.50   // h-1
-F_ROSU    = 0.20
-CL_ROSU   = 155.0  // L/h  (renal + hepatic)
-V1_ROSU   = 134.0  // L
-Q_ROSU    = 20.0   // L/h
-V2_ROSU   = 600.0  // L
+// ═══ LDL kinetics ═══════════════════════════════════════════════════════════
+FCR_LDL    = 0.01875 // 1/h   LDL fractional catabolic rate (0.45 pools/day)
+FRAC_LDLR  = 0.85    // -     fraction of LDL clearance that is LDLR-mediated
+                     //       (homozygous FH LDL ~6x normal implies ~0.85)
+FRAC_IDL_R = 0.40    // -     fraction of IDL removed directly by the liver
+FRAC_VLDL_R= 0.20    // -     fraction of VLDL removed directly by the liver
+FCR_HDL    = 0.0104  // 1/h   HDL fractional catabolic rate (0.25 pools/day)
+KLPL       = 0.25    // 1/h   LPL-mediated VLDL-TG lipolysis
 
-// ── Drug PK — Evolocumab (monoclonal antibody, SC) ────────────────────────
-// Reference: Gibbs et al. (2017) Clin Pharmacol Ther 102:315
-KA_EVOL   = 0.0076 // h-1  SC absorption (~bioavailability 72%)
-F_EVOL    = 0.72
-CL_EVOL   = 0.0140 // L/h  ~0.34 L/day
-V1_EVOL   = 3.5    // L    central (plasma)
-Q_EVOL    = 0.0080 // L/h
-V2_EVOL   = 2.0    // L    peripheral (lymphatics + tissue)
-// t1/2 terminal ~11-15 days → kel = ln2/(13*24) ~ 0.00222 h-1
+// ═══ LDL receptor cycle ═════════════════════════════════════════════════════
+KINT_LDLR  = 0.50    // 1/h   surface -> endosome internalisation
+KREC_LDLR  = 1.50    // 1/h   endosomal sorting rate (recycle + degrade)
+// PCSK9 sets the fraction of internalised receptors sent to the lysosome:
+//   phi(P) = PHI_MIN + (PHI_MAX-PHI_MIN) * P^HILL_PHI / (KP_PHI^HILL_PHI + P^HILL_PHI)
+PHI_MIN    = 0.3377    // -     minimum degraded fraction (PCSK9 fully blocked)
+PHI_MAX    = 0.9800    // -     maximum degraded fraction
+KP_PHI     = 3.8704    // nM    PCSK9 at half-maximal LDLR degradation
+HILL_PHI   = 2.5905    // -     Hill exponent
 
-// ── Drug PK — Ezetimibe (intestinal NPC1L1 inhibitor) ─────────────────────
-// Reference: Kosoglou et al. (2005) Clin Pharmacokinet 44:467
-KA_EZE    = 1.20   // h-1  intestinal absorption (incl. enterohepatic recycling)
-CL_EZE    = 40.0   // L/h
-V1_EZE    = 100.0  // L
-IC50_EZE  = 0.030  // ng/mL  plasma conc at 50% NPC1L1 inhibition (active glucuronide)
-HILL_EZE  = 1.2    // Hill exponent
+// Parameters marked [fitted] below were estimated against the trial targets
+// in dyslip_calibration_checks.R; everything else is taken from a source.
+// ═══ SREBP-2 sterol sensing ═════════════════════════════════════════════════
+KS2        = 0.1733  // 1/h   SREBP-2 activity turnover (t1/2 4 h)
+N_SREBP    = 0.5500    // -     sensitivity of SREBP-2 to hepatic sterol depletion
+SREBP_MAX  = 6.0     // -     ceiling on SREBP-2 activation
+V_VLDL_EXP = 0.35    // -     hepatic cholesterol -> VLDL-C secretion exponent
+                     //       Held low on purpose: statins lower LDL-C mainly by
+                     //       raising LDL receptors, not by cutting apoB output.
+                     //       A free exponent here lets the fit bypass the LDLR
+                     //       arm entirely and then no drug moves PCSK9 correctly.
+V_TG_EXP   = 0.30    // -     hepatic cholesterol -> VLDL-TG secretion exponent
+CETP_POW   = 0.09    // -     apoB particle number -> HDL catabolism (CETP)
+N_FXR      = 1.10    // -     FXR/SHP repression of CYP7A1 by bile acids
+FXR_MAX    = 8.0     // -     ceiling on bile acid synthesis de-repression
 
-// ── Drug PK — Inclisiran (siRNA; long-acting PCSK9 synthesis inhibitor) ───
-// Reference: Wright et al. (2020) Clin Pharmacokinet 59:11
-KA_INCL   = 0.30   // h-1  SC depot → plasma
-F_INCL    = 0.50   // bioavailability (hepatic uptake ~50% of dose)
-CL_INCL   = 31.0   // L/h  plasma clearance
-V1_INCL   = 500.0  // L    apparent Vd (large for siRNA)
-KOUT_INCL = 0.0028 // h-1  hepatic silencing effect half-life ~10 days → kout = ln2/(240)
-EC50_INCL = 0.05   // relative hepatic conc unit at 50% PCSK9 mRNA suppression
+// ═══ Hepatic cholesterol balance (mg/dL plasma-equivalent per hour) ═════════
+P_HEP      = 100.0   // mg/dL-eq  size of the hepatic regulatory sterol pool
+V_SYN0     = 1.111   // de novo cholesterol synthesis (800 mg/day)
+V_BILE0    = 0.694   // bile acid synthesis            (500 mg/day)
+DIET_CHOL  = 0.417   // dietary cholesterol into gut   (300 mg/day)
 
-// ── Statin PD on HMG-CoA reductase ──────────────────────────────────────
-IC50_ATOR  = 0.12   // ng/mL  atorvastatin lactone IC50 for HMGCOA inhibition
-IC50_ROSU  = 0.015  // ng/mL  rosuvastatin (10x more potent than atorvastatin)
-HILL_STAT  = 1.5    // Hill exponent
-EMAX_STAT  = 0.85   // maximum fractional inhibition of HMG-CoA reductase
+// ═══ Intestinal cholesterol handling ════════════════════════════════════════
+CHOL_GUT_BL= 20.0    // mg/dL-eq  luminal cholesterol pool
+FRAC_ABS   = 0.62    // -     fraction of luminal cholesterol absorbed (NPC1L1)
+KREM       = 0.30    // 1/h   chylomicron remnant clearance to liver
+BILE_BL    = 100.0   // mg/dL-eq  bile acid pool (~3 g)
 
-// ── Cholesterol synthesis ─────────────────────────────────────────────────
-KSYN_HMGCOA   = 0.050  // h-1  basal HMG-CoA reductase turnover
-KDEG_HMGCOA   = 0.050  // h-1
-KSYN_MEVA     = 5.0    // mmol/h   mevalonate synthesis (proportional to HMGCOA)
-KDEG_MEVA     = 0.80   // h-1      mevalonate degradation
-KSYN_CHEPHEP  = 0.60   // mg/dL/h  hepatic cholesterol synthesis from mevalonate
-KDEG_CHEPHEP  = 0.025  // h-1      hepatic cholesterol utilisation/export
+// ═══ PCSK9 biology ══════════════════════════════════════════════════════════
+KDEG_PM    = 0.1155  // 1/h   PCSK9 mRNA turnover (t1/2 6 h)
+KCL_P9     = 0.0578  // 1/h   free PCSK9 plasma clearance (t1/2 12 h)
+                     //       Sets PCSK9 production at ~22 nmol/day against a
+                     //       140 mg Q2W evolocumab supply of ~50 nmol/day; a
+                     //       faster turnover consumes the antibody and free
+                     //       PCSK9 then falls only ~50 % instead of >95 %.
+W_P9_LDLR  = 0.40    // -     LDLR-independent share of PCSK9 clearance
+KON_MAB    = 0.50    // 1/(nM*h) PCSK9 + mAb association
+KOFF_MAB   = 8.0e-6  // 1/h   dissociation (Kd = KOFF/KON = 16 pM)
+KCL_CX     = 0.0058  // 1/h   PCSK9-mAb complex elimination (t1/2 5 d)
 
-// ── VLDL / lipoprotein dynamics ───────────────────────────────────────────
-// Steady-state LDL-C ~130 mg/dL, VLDL-C ~30, IDL ~15, HDL ~50
-KSEC_VLDL  = 0.80   // mg/dL/h  hepatic VLDL-TG secretion rate (proportional to CHOL_HEP)
-KCONV_VLDL = 0.45   // h-1      VLDL → IDL lipolysis (LPL-mediated)
-KCONV_IDL  = 0.30   // h-1      IDL → LDL (HL-mediated)
-KCAT_IDL   = 0.10   // h-1      IDL direct hepatic uptake
-KCAT_VLDL  = 0.05   // h-1      VLDL direct hepatic uptake
-KSYN_HDL   = 1.50   // mg/dL/h  hepatic ApoA-I synthesis → nascent HDL
-KDEG_HDL   = 0.030  // h-1      HDL catabolism / CETP exchange
-KINTER_LDL = 0.15   // h-1      LDL central → peripheral exchange
-KRETURN_LDL= 0.08   // h-1      LDL peripheral → central return
-KCAT_LDL_R = 0.28   // h-1      LDLR-mediated LDL clearance (receptor-dependent)
-KCAT_LDL_NR= 0.005  // h-1      non-receptor LDL clearance
+// ═══ Statin PK (defaults = atorvastatin; set by scenario) ═══════════════════
+STAT_ON    = 0       // 1 = statin active
+KA_STAT    = 1.20    // 1/h   oral absorption
+CLF_STAT   = 49.3    // L/h   apparent plasma clearance CL/F
+VF_STAT    = 1700.0  // L     apparent central volume V/F
+Q_STAT     = 25.0    // L/h   inter-compartmental clearance
+V2_STAT    = 800.0   // L     peripheral volume
+KH_IN      = 2.00    // 1/h   gut -> hepatocyte first-pass transfer (OATP1B1)
+KH_OUT     = 0.35    // 1/h   hepatic elimination of statin
+IC50_STAT  = 1.0231    // hepatic units  HMG-CoA reductase IC50
+HILL_STAT  = 0.5500    // -     Hill exponent
+EMAX_STAT  = 0.93    // -     maximum fractional inhibition of HMG-CoA reductase
+FPOT_STAT  = 1.00    // -     relative hepatic potency (rosuvastatin > atorvastatin)
 
-// ── LDL receptor cycle ────────────────────────────────────────────────────
-LDLR_TOT   = 1.0    // normalised total LDLR pool = 1
-KSYN_LDLR  = 0.04   // h-1  LDLR synthesis rate (SREBP-2 regulated)
-KDEG_LDLR  = 0.04   // h-1  basal receptor degradation
-KINT_LDLR  = 0.30   // h-1  LDLR internalisation with LDL
-KRECYC_LDLR= 0.20   // h-1  LDLR recycling from endosome
-// PCSK9 diverts internalised LDLR to lysosomal degradation
+// ═══ PCSK9 monoclonal antibody PK (defaults = evolocumab) ══════════════════
+MAB_ON     = 0       // 1 = mAb active
+KA_MAB     = 0.0125  // 1/h   SC absorption (t1/2abs ~2.3 d)
+F_MAB      = 0.72    // -     SC bioavailability
+CL_MAB     = 0.0117  // L/h   linear clearance (0.28 L/day)
+V1_MAB     = 3.00    // L     central volume
+Q_MAB      = 0.0080  // L/h
+V2_MAB     = 2.60    // L     peripheral volume
+V_PL       = 3.30    // L     plasma volume used for PCSK9 binding
 
-// ── PCSK9 biology ─────────────────────────────────────────────────────────
-// Plasma PCSK9 ~200-300 ng/mL; t1/2 ~5 days in plasma
-KSYN_PCSK9_HEP  = 0.060  // h-1  hepatic PCSK9 mRNA transcription rate
-KDEG_PCSK9_HEP  = 0.060  // h-1  mRNA turnover
-KSEC_PCSK9      = 4.0    // ng/mL/h  hepatic secretion of mature PCSK9
-KDEG_PCSK9_PL   = 0.0058 // h-1  plasma PCSK9 degradation (t1/2 ~5 days)
-// PCSK9_SS = KSEC_PCSK9 / KDEG_PCSK9_PL ≈ 690 ng/mL (total; ~250 ng/mL free)
-KBIND_PCSK9_EVOL= 0.001  // (ng/mL)-1 h-1  association rate PCSK9 + evolocumab
-KDIS_PCSK9_EVOL = 0.0001 // h-1             dissociation (Kd ~ 0.1 nM = 0.1 ng/mL)
-KDEG_CMPLX      = 0.0020 // h-1  complex elimination (endosomal degradation)
-// PCSK9 effect on LDLR: increases LDLR lysosomal degradation after internalisation
-KPCSK9_LDLR  = 0.0010   // (ng/mL)-1 h-1  PCSK9-facilitated LDLR degradation scaling
+// ═══ Ezetimibe PK/PD ════════════════════════════════════════════════════════
+EZE_ON     = 0       // 1 = ezetimibe active
+KA_EZE     = 1.00    // 1/h
+KENT_EZE   = 0.45    // 1/h   enterocyte -> plasma
+CLF_EZE    = 46.0    // L/h
+VF_EZE     = 1460.0  // L
+EMAX_EZE   = 0.9495    // -     maximum fractional NPC1L1 blockade
+EC50_EZE   = 0.60    // mg    enterocyte ezetimibe amount at half-maximal effect
 
-// ── Intestinal cholesterol absorption (NPC1L1) ────────────────────────────
-KABS_INT   = 0.25   // h-1  dietary/biliary cholesterol absorption rate
-KDEL_INT   = 0.15   // h-1  intestinal pool elimination (faecal + absorption)
-CHOL_DIET  = 6.0    // mg/dL equivalent  daily dietary cholesterol input (~300 mg/d)
+// ═══ Inclisiran PK/PD ═══════════════════════════════════════════════════════
+INCL_ON    = 0       // 1 = inclisiran active
+KA_INCL    = 0.30    // 1/h   SC absorption (Tmax ~4 h)
+CL_INCL    = 29.0    // L/h   plasma clearance (t1/2 ~9 h)
+V1_INCL    = 92.0    // L     apparent central volume
+KUP_INCL   = 0.55    // 1/h   ASGPR-mediated hepatic uptake (GalNAc conjugate)
+KOUT_INCL  = 0.000413// 1/h   RISC-loaded siRNA loss (effect t1/2 70 d)
+EMAX_INCL  = 0.4500    // -     maximum PCSK9 mRNA silencing
+EC50_INCL  = 1.60    // mg    hepatic siRNA amount at half-maximal silencing
 
-// ── Bile acid / enterohepatic circulation ─────────────────────────────────
-KSYN_BILE   = 0.040  // h-1  hepatic bile acid synthesis (from cholesterol)
-KREHEP_BILE = 0.030  // h-1  ileal reabsorption → portal return
-KDEG_BILE   = 0.010  // h-1  faecal loss
+// ═══ Bempedoic acid (ATP-citrate lyase) ═════════════════════════════════════
+BEMP_ON    = 0       // 1 = bempedoic acid active
+KA_BEMP    = 0.55    // 1/h
+CLF_BEMP   = 0.76    // L/h
+VF_BEMP    = 23.0    // L
+EMAX_BEMP  = 0.4032    // -     maximum inhibition of hepatic sterol synthesis
+EC50_BEMP  = 9.0     // mg/L  plasma bempedoic acid at half-maximal effect
 
-// ── Atherosclerosis ───────────────────────────────────────────────────────
-KFOAM_IN   = 0.0005  // h-1  LDL_P-driven foam cell formation rate constant
-KFOAM_DEG  = 0.0002  // h-1  foam cell efflux / regression (HDL-mediated)
-KPLAQ_FORM = 0.0001  // (normalised units)/h  plaque formation from foam cells
-KPLAQ_REG  = 0.00005 // h-1  plaque regression (very slow process)
-HDL_REF    = 50.0    // mg/dL  reference HDL for foam efflux normalisation
+// ═══ Fenofibrate (PPAR-alpha) ═══════════════════════════════════════════════
+FENO_ON    = 0       // 1 = fenofibrate active
+KA_FENO    = 0.35    // 1/h
+CLF_FENO   = 1.30    // L/h
+VF_FENO    = 38.0    // L
+EMAX_FENO  = 0.90    // -     maximum PPAR-alpha activation
+EC50_FENO  = 3.50    // mg/L
+E_LPL      = 1.35    // -     maximal fractional increase in LPL activity
+E_TGSEC    = 0.33    // -     maximal fractional fall in VLDL-TG secretion
+E_HDLSYN   = 0.17    // -     maximal fractional rise in ApoA-I synthesis
 
-// ── Simulation flags (0/1) and doses ─────────────────────────────────────
-USE_ATOR   = 0       // 1 = atorvastatin active
-USE_ROSU   = 0       // 1 = rosuvastatin active (mutually exclusive with ATOR)
-USE_EVOL   = 0       // 1 = evolocumab active
-USE_EZE    = 0       // 1 = ezetimibe active
-USE_INCL   = 0       // 1 = inclisiran active
+// ═══ Bile acid sequestrant (colesevelam) ════════════════════════════════════
+SEQ_ON     = 0       // 1 = sequestrant active
+E_SEQ      = 0.5401    // -     fold increase in faecal bile acid loss
+E_SEQ_TG   = 0.12    // -     fractional rise in VLDL-TG secretion (class effect)
 
-DOSE_ATOR  = 40.0    // mg  atorvastatin per dose
-DOSE_ROSU  = 20.0    // mg  rosuvastatin per dose
-DOSE_EZE   = 10.0    // mg  ezetimibe per dose
-DOSE_EVOL  = 140.0   // mg  evolocumab per injection
-DOSE_INCL  = 284.0   // mg  inclisiran per injection (as sodium salt)
+// ═══ Lifestyle / diet modifiers ═════════════════════════════════════════════
+DIET_FACTOR= 1.0     // -     multiplier on dietary cholesterol
+LIPO_FACTOR= 1.0     // -     multiplier on hepatic VLDL-TG secretion (adiposity)
+
+// ═══ Atherosclerosis ════════════════════════════════════════════════════════
+KIN_WALL   = 0.0100  // 1/h   LDL influx into the intima
+KOUT_WALL  = 0.0400  // 1/h   LDL efflux from the intima
+KFOAM      = 0.00200 // 1/h   foam-cell formation from intimal LDL
+KEFF_FOAM  = 0.00200 // 1/h   HDL-mediated foam-cell efflux (reverse transport)
+KPAV       = 5.71e-6 // %/h per foam unit   plaque growth
+KREG_PAV   = 3.67e-6 // 1/h   HDL-dependent plaque regression
+                     //       KPAV and KREG_PAV are set so that net plaque change
+                     //       is zero at LDL-C 90 mg/dL, progresses at +0.5 %/yr
+                     //       untreated and regresses below that, matching GLAGOV.
+
+// ═══ Lp(a) ══════════════════════════════════════════════════════════════════
+E_LPA      = 0.45    // -     maximal fractional Lp(a) fall as LDLR rises
+KLPA_50    = 1.00    // -     LDLR fold-change at half-maximal Lp(a) effect
 
 $CMT
-// Drug PK compartments
-ATOR_GUT ATOR_C ATOR_P
-EVOL_SC EVOL_C EVOL_P
-EZE_INT EZE_C
-INCL_SC
-
-// Cholesterol synthesis
-HMGCOA MEVA CHOL_HEP
-
-// Lipoprotein dynamics
-VLDL IDL LDL_C LDL_P HDL
-
+// Statin PK
+STAT_GUT STAT_C STAT_P STAT_H
+// PCSK9 monoclonal antibody PK (nmol)
+MAB_SC MAB_C MAB_P
+// Ezetimibe PK
+EZE_GUT EZE_ENT EZE_C
+// Inclisiran PK
+INCL_SC INCL_C INCL_LIV
+// Bempedoic acid PK
+BEMP_GUT BEMP_C
+// Fenofibrate PK
+FENO_GUT FENO_C
+// Hepatic sterol regulation
+CHOL_HEP SREBP2
 // LDL receptor cycle
-LDLR_S LDLR_INT
-
+LDLR_S LDLR_E
 // PCSK9
-PCSK9_HEP PCSK9_PL PCSK9_CMPLX
-
-// Intestinal cholesterol
-CHOL_INT
-
-// Bile acid
-BILE
-
-// Atherosclerosis
-FOAM PLAQUE
+PCSK9_M PCSK9_P PCSK9_CX
+// Lipoproteins
+VLDL_C IDL_C LDL_C HDL_C VLDL_TG
+// Intestine and bile
+CHOL_GUT CHYLO BILE
+// Artery
+LDL_WALL FOAM PAV
 
 $GLOBAL
-// Derived PK quantities accessible across blocks
-double Cp_ATOR, Cp_ROSU, Cp_EVOL, Cp_EZE, Cp_INCL;
-double inh_HMGCOA, frac_NPC1L1, PCSK9_free;
-double LDLR_eff;  // effective surface LDLR (reduced by PCSK9)
+// Baseline-derived constants, solved once per $MAIN call and read in $ODE.
+double b_VLDL_C, b_KLIP, b_KVR, b_KIDL2LDL, b_KIDLR, b_KLR, b_KNR;
+double b_VSEC_C, b_VSEC_TG, b_KSYN_HDL, b_LDLRE0, b_PHI0, b_KSYN_LDLR;
+double b_KSEC_P9, b_KABS, b_KFEC, b_CHYLO0, b_KLOSS_BILE, b_VBILI0, b_VABS0;
+double b_WALL0, b_FOAM0, b_NONHDL0;
+// Drug effect terms shared between blocks
+double e_statin, e_bemp, e_eze, e_incl, e_feno, e_seq, phi_now, ldlr_rel;
 
 $MAIN
-// ── Initial conditions (physiological steady state) ──────────────────────
-// Cholesterol synthesis
-HMGCOA_0  = 1.0;    // normalised activity = 1 at baseline
-MEVA_0    = KSYN_MEVA / KDEG_MEVA;        // ~6.25 mmol
+// ───────────────────────────────────────────────────────────────────────────
+// Solve every rate constant from the chosen baseline so that the untreated
+// system is an EXACT fixed point.  Nothing here is fitted by hand.
+// ───────────────────────────────────────────────────────────────────────────
+b_VLDL_C = TG_BL / 5.0;                 // VLDL-C from the TG/5 relationship
 
-// Hepatic cholesterol pool (balanced input/output)
-// At SS: KSYN_CHEPHEP * MEVA - KDEG_CHEPHEP * CHOL_HEP_SS = 0
-// CHOL_HEP_SS = KSYN_CHEPHEP * MEVA_0 / KDEG_CHEPHEP = 0.60*6.25/0.025 = 150
-CHOL_HEP_0 = KSYN_CHEPHEP * MEVA_0 / KDEG_CHEPHEP;
+// --- LDL clearance split between receptor and non-receptor routes ----------
+b_KLR = FRAC_LDLR * FCR_LDL;            // per unit relative LDLR
+b_KNR = (1.0 - FRAC_LDLR) * FCR_LDL;
 
-// Lipoproteins (mg/dL plasma equivalents)
-// Target SS: VLDL-C 30, IDL 15, LDL-C 130, HDL 50
-VLDL_0  = 30.0;
-IDL_0   = 15.0;
-LDL_C_0 = 130.0;
-LDL_P_0 = 10.0;    // arterial wall pool ~ 10 mg/dL equivalent
-HDL_0   = 50.0;
+// --- IDL: production must equal LDL removal at steady state ---------------
+double ldl_removal = FCR_LDL * LDL_BL;              // mg/dL/h
+b_KIDL2LDL = ldl_removal / IDL_BL;                  // IDL -> LDL
+double idl_total   = ldl_removal / (1.0 - FRAC_IDL_R);
+b_KIDLR    = (idl_total - ldl_removal) / IDL_BL;    // IDL -> liver
 
-// LDLR (normalised to 1 = full complement at baseline)
-LDLR_S_0   = 0.5;   // 50% surface at baseline (half cycle)
-LDLR_INT_0 = 0.5;   // 50% internalised
+// --- VLDL: lipolysis must supply the whole IDL input ----------------------
+b_KLIP = idl_total / b_VLDL_C;
+double vldl_total = idl_total / (1.0 - FRAC_VLDL_R);
+b_KVR  = (vldl_total - idl_total) / b_VLDL_C;       // VLDL -> liver
+b_VSEC_C = vldl_total;                              // VLDL-C secretion mg/dL/h
 
-// PCSK9
-PCSK9_HEP_0   = 1.0;    // normalised mRNA/synthesis driver
-PCSK9_PL_0    = 250.0;  // free plasma PCSK9 ng/mL (baseline ~250-300 ng/mL)
-PCSK9_CMPLX_0 = 0.0;
+// --- TG and HDL ------------------------------------------------------------
+b_VSEC_TG  = KLPL * TG_BL;
+b_KSYN_HDL = FCR_HDL * HDL_BL;
 
-// Intestinal cholesterol
-CHOL_INT_0 = CHOL_DIET / KDEL_INT;   // ~40 mg/dL equivalent
+// --- LDL receptor cycle (closed and mass-balanced) ------------------------
+b_LDLRE0 = KINT_LDLR / KREC_LDLR;                   // endosomal pool at LDLR_S = 1
+b_PHI0   = PHI_MIN + (PHI_MAX - PHI_MIN) *
+           pow(PCSK9_BL, HILL_PHI) /
+           (pow(KP_PHI, HILL_PHI) + pow(PCSK9_BL, HILL_PHI));
+b_KSYN_LDLR = KREC_LDLR * b_PHI0 * b_LDLRE0;        // = KINT_LDLR * phi0
 
-// Bile acid
-BILE_0 = KSYN_BILE / (KREHEP_BILE + KDEG_BILE);  // ~1 normalised unit
+// --- PCSK9 secretion -------------------------------------------------------
+b_KSEC_P9 = KCL_P9 * PCSK9_BL;
 
-// Atherosclerosis (patient with mild subclinical disease)
-FOAM_0   = 0.20;    // normalised foam cell burden
-PLAQUE_0 = 0.15;    // normalised plaque burden
+// --- Intestinal cholesterol ------------------------------------------------
+// Luminal input = diet + biliary output; a fraction FRAC_ABS is absorbed.
+b_VABS0  = 0.0;   // filled below once the biliary flux is known
+// Hepatic balance: inputs = de novo + absorbed + receptor-mediated uptake
+//                  outputs = VLDL-C secretion + bile acid synthesis + biliary
+double v_rec0 = b_KLR * LDL_BL + b_KIDLR * IDL_BL + b_KVR * b_VLDL_C;
+// Luminal mass balance with biliary flux Vbili:  abs = FRAC_ABS*(diet + Vbili)
+// Hepatic balance:  VSYN + abs + v_rec0 = VSEC_C + VBILE0 + Vbili
+//   => VSYN + FRAC_ABS*diet + FRAC_ABS*Vbili + v_rec0 = VSEC_C + VBILE0 + Vbili
+double diet_in = DIET_CHOL * DIET_FACTOR;
+b_VBILI0 = (V_SYN0 + FRAC_ABS * diet_in + v_rec0 - b_VSEC_C - V_BILE0) /
+           (1.0 - FRAC_ABS);
+b_VABS0  = FRAC_ABS * (diet_in + b_VBILI0);
+b_KABS   = b_VABS0 / CHOL_GUT_BL;
+b_KFEC   = (diet_in + b_VBILI0 - b_VABS0) / CHOL_GUT_BL;
+b_CHYLO0 = b_VABS0 / KREM;
+b_KLOSS_BILE = V_BILE0 / BILE_BL;
+
+// --- Arterial wall ---------------------------------------------------------
+b_WALL0 = KIN_WALL * LDL_BL / KOUT_WALL;
+b_FOAM0 = KFOAM * b_WALL0 / KEFF_FOAM;
+b_NONHDL0 = LDL_BL + IDL_BL + b_VLDL_C;
+
+// ───────────────────────────────────────────────────────────────────────────
+// Initial conditions = the baseline that the constants above were solved for
+// ───────────────────────────────────────────────────────────────────────────
+CHOL_HEP_0 = 1.0;
+SREBP2_0   = 1.0;
+LDLR_S_0   = 1.0;
+LDLR_E_0   = b_LDLRE0;
+PCSK9_M_0  = 1.0;
+PCSK9_P_0  = PCSK9_BL;
+PCSK9_CX_0 = 0.0;
+VLDL_C_0   = b_VLDL_C;
+IDL_C_0    = IDL_BL;
+LDL_C_0    = LDL_BL;
+HDL_C_0    = HDL_BL;
+VLDL_TG_0  = TG_BL;
+CHOL_GUT_0 = CHOL_GUT_BL;
+CHYLO_0    = b_CHYLO0;
+BILE_0     = BILE_BL;
+LDL_WALL_0 = b_WALL0;
+FOAM_0     = b_FOAM0;
+PAV_0      = PAV_BL;
 
 $ODE
-// ────────────────────────────────────────────────────────────────────────────
-// Plasma concentration calculations (convert amount → conc)
-// Units: ATOR_C in mg; V1_ATOR in L → Cp_ATOR in mg/L = μg/mL
-Cp_ATOR  = (USE_ATOR > 0.5) ? (ATOR_C / V1_ATOR) * 1000.0 : 0.0; // ng/mL
-Cp_ROSU  = 0.0;   // rosuvastatin included via separate event (USE_ROSU pathway)
-Cp_EVOL  = (USE_EVOL > 0.5) ? (EVOL_C / V1_EVOL) * 1e6 : 0.0;    // ng/mL (from mg/L)
-Cp_EZE   = (USE_EZE  > 0.5) ? (EZE_C  / V1_EZE ) * 1000.0 : 0.0; // ng/mL
-Cp_INCL  = (USE_INCL > 0.5) ? (INCL_SC / V1_INCL) * 1000.0 : 0.0; // relative units
+// ═══ Drug exposure terms ════════════════════════════════════════════════════
+// Statin: hepatic compartment drives HMG-CoA reductase inhibition
+double C_stat_h = STAT_H * FPOT_STAT;
+e_statin = (STAT_ON > 0.5)
+           ? EMAX_STAT * pow(C_stat_h, HILL_STAT) /
+             (pow(IC50_STAT, HILL_STAT) + pow(C_stat_h, HILL_STAT))
+           : 0.0;
 
-// ── Statin inhibition of HMG-CoA reductase ──────────────────────────────
-double inh_ator = EMAX_STAT * pow(Cp_ATOR, HILL_STAT) /
-                  (pow(IC50_ATOR, HILL_STAT) + pow(Cp_ATOR, HILL_STAT));
-inh_HMGCOA = (USE_ATOR > 0.5) ? inh_ator : 0.0;
+// Bempedoic acid: ATP-citrate lyase, upstream of HMG-CoA reductase
+double C_bemp = BEMP_C / VF_BEMP;                 // mg/L
+e_bemp = (BEMP_ON > 0.5)
+         ? EMAX_BEMP * C_bemp / (EC50_BEMP + C_bemp) : 0.0;
 
-// ── Ezetimibe NPC1L1 inhibition (intestinal absorption) ─────────────────
-frac_NPC1L1 = (USE_EZE > 0.5) ?
-              pow(Cp_EZE, HILL_EZE) / (pow(IC50_EZE, HILL_EZE) + pow(Cp_EZE, HILL_EZE))
-              : 0.0;
+// Ezetimibe: NPC1L1 blockade, driven by the enterocyte amount
+e_eze = (EZE_ON > 0.5)
+        ? EMAX_EZE * EZE_ENT / (EC50_EZE + EZE_ENT) : 0.0;
 
-// ── Inclisiran effect on PCSK9 mRNA synthesis ───────────────────────────
-double incl_eff = (USE_INCL > 0.5) ?
-                  Cp_INCL / (EC50_INCL + Cp_INCL)
-                  : 0.0;
+// Inclisiran: PCSK9 mRNA silencing from the RISC-loaded hepatic pool
+e_incl = (INCL_ON > 0.5)
+         ? EMAX_INCL * INCL_LIV / (EC50_INCL + INCL_LIV) : 0.0;
 
-// ── Free PCSK9 (plasma; excludes evolocumab complex) ────────────────────
-PCSK9_free = (PCSK9_PL > 0.0) ? PCSK9_PL : 0.0;
+// Fenofibrate: PPAR-alpha activation
+double C_feno = FENO_C / VF_FENO;                 // mg/L
+e_feno = (FENO_ON > 0.5)
+         ? EMAX_FENO * C_feno / (EC50_FENO + C_feno) : 0.0;
 
-// ── Effective LDLR surface density
-//    PCSK9 reduces LDLR recycling → net surface receptor pool down
-double PCSK9_effect = 1.0 + KPCSK9_LDLR * PCSK9_free;
-LDLR_eff = LDLR_S / PCSK9_effect;
+e_seq = (SEQ_ON > 0.5) ? 1.0 : 0.0;
 
-// ====================================================================
-// ODE BLOCK
-// ====================================================================
+// ═══ PCSK9-dependent LDL receptor degradation ══════════════════════════════
+double P9 = (PCSK9_P > 0.0) ? PCSK9_P : 0.0;
+phi_now = PHI_MIN + (PHI_MAX - PHI_MIN) *
+          pow(P9, HILL_PHI) / (pow(KP_PHI, HILL_PHI) + pow(P9, HILL_PHI));
+ldlr_rel = (LDLR_S > 0.0) ? LDLR_S : 0.0;   // relative to baseline (= 1)
 
-// ── 1. Atorvastatin PK ───────────────────────────────────────────────
-dxdt_ATOR_GUT = -KA_ATOR * ATOR_GUT;
-dxdt_ATOR_C   = KA_ATOR * F_ATOR * ATOR_GUT
-                - (CL_ATOR + Q_ATOR) / V1_ATOR * ATOR_C
-                + Q_ATOR / V2_ATOR * ATOR_P;
-dxdt_ATOR_P   = Q_ATOR / V1_ATOR * ATOR_C - Q_ATOR / V2_ATOR * ATOR_P;
+// ═══════════════════════════════════════════════════════════════════════════
+// 1. Statin PK  (plasma 2-compartment + hepatic effect compartment)
+// ═══════════════════════════════════════════════════════════════════════════
+dxdt_STAT_GUT = -KA_STAT * STAT_GUT;
+dxdt_STAT_C   = KA_STAT * STAT_GUT
+                - (CLF_STAT + Q_STAT) / VF_STAT * STAT_C
+                + Q_STAT / V2_STAT * STAT_P;
+dxdt_STAT_P   = Q_STAT / VF_STAT * STAT_C - Q_STAT / V2_STAT * STAT_P;
+// Hepatic exposure is fed by first-pass extraction from the gut, not by
+// plasma: this is why statins are hepatoselective.
+dxdt_STAT_H   = KH_IN * STAT_GUT - KH_OUT * STAT_H;
 
-// ── 2. Evolocumab PK (SC mAb) ────────────────────────────────────────
-dxdt_EVOL_SC  = -KA_EVOL * EVOL_SC;
-dxdt_EVOL_C   = KA_EVOL * F_EVOL * EVOL_SC
-                - (CL_EVOL + Q_EVOL) / V1_EVOL * EVOL_C
-                + Q_EVOL / V2_EVOL * EVOL_P
-                - KBIND_PCSK9_EVOL * PCSK9_PL * (EVOL_C / V1_EVOL)
-                + KDIS_PCSK9_EVOL * PCSK9_CMPLX;
-dxdt_EVOL_P   = Q_EVOL / V1_EVOL * EVOL_C - Q_EVOL / V2_EVOL * EVOL_P;
+// ═══════════════════════════════════════════════════════════════════════════
+// 2. PCSK9 monoclonal antibody PK (nmol) with target-mediated binding
+// ═══════════════════════════════════════════════════════════════════════════
+double C_mab = MAB_C / V1_MAB;                    // nM
+double bind  = KON_MAB * P9 * C_mab;              // nM/h
+double unbind= KOFF_MAB * PCSK9_CX;               // nM/h
 
-// ── 3. Ezetimibe PK ──────────────────────────────────────────────────
-dxdt_EZE_INT  = -KA_EZE * EZE_INT;
-dxdt_EZE_C    = KA_EZE * EZE_INT - CL_EZE / V1_EZE * EZE_C;
+dxdt_MAB_SC = -KA_MAB * MAB_SC;
+dxdt_MAB_C  = KA_MAB * F_MAB * MAB_SC
+              - (CL_MAB + Q_MAB) / V1_MAB * MAB_C
+              + Q_MAB / V2_MAB * MAB_P
+              - (bind - unbind) * V_PL;           // nmol/h
+dxdt_MAB_P  = Q_MAB / V1_MAB * MAB_C - Q_MAB / V2_MAB * MAB_P;
 
-// ── 4. Inclisiran SC depot (siRNA kinetics) ───────────────────────────
-dxdt_INCL_SC  = -KA_INCL * INCL_SC - KOUT_INCL * INCL_SC;
+// ═══════════════════════════════════════════════════════════════════════════
+// 3. Ezetimibe PK — enterocyte compartment is the site of action
+// ═══════════════════════════════════════════════════════════════════════════
+dxdt_EZE_GUT = -KA_EZE * EZE_GUT;
+dxdt_EZE_ENT = KA_EZE * EZE_GUT - KENT_EZE * EZE_ENT;
+dxdt_EZE_C   = KENT_EZE * EZE_ENT - CLF_EZE / VF_EZE * EZE_C;
 
-// ── 5. HMG-CoA reductase activity ─────────────────────────────────────
-// Statin inhibits synthesis; feedback upregulation via SREBP-2 (modelled as
-// reduced effective inhibition over time via adaptive KSYN_HMGCOA increase)
-double KSYN_hmg_eff = KSYN_HMGCOA * (1.0 + 0.3 * inh_HMGCOA); // compensatory ↑
-dxdt_HMGCOA = KSYN_hmg_eff * (1.0 - inh_HMGCOA) - KDEG_HMGCOA * HMGCOA;
+// ═══════════════════════════════════════════════════════════════════════════
+// 4. Inclisiran PK — plasma is fast, the hepatic RISC pool is slow
+// ═══════════════════════════════════════════════════════════════════════════
+dxdt_INCL_SC  = -KA_INCL * INCL_SC;
+dxdt_INCL_C   = KA_INCL * INCL_SC
+                - CL_INCL / V1_INCL * INCL_C
+                - KUP_INCL * INCL_C;
+dxdt_INCL_LIV = KUP_INCL * INCL_C - KOUT_INCL * INCL_LIV;
 
-// ── 6. Mevalonate pool ────────────────────────────────────────────────
-dxdt_MEVA = KSYN_MEVA * HMGCOA - KDEG_MEVA * MEVA;
+// ═══════════════════════════════════════════════════════════════════════════
+// 5. Bempedoic acid and 6. Fenofibrate PK
+// ═══════════════════════════════════════════════════════════════════════════
+dxdt_BEMP_GUT = -KA_BEMP * BEMP_GUT;
+dxdt_BEMP_C   = KA_BEMP * BEMP_GUT - CLF_BEMP / VF_BEMP * BEMP_C;
+dxdt_FENO_GUT = -KA_FENO * FENO_GUT;
+dxdt_FENO_C   = KA_FENO * FENO_GUT - CLF_FENO / VF_FENO * FENO_C;
 
-// ── 7. Hepatic cholesterol pool ───────────────────────────────────────
-// Sources : mevalonate → cholesterol synthesis + intestinal absorption
-// Sinks   : VLDL secretion + bile acid synthesis + LDL uptake contribution
-double chol_abs = KABS_INT * CHOL_INT * (1.0 - frac_NPC1L1); // NPC1L1-mediated
-dxdt_CHOL_HEP = KSYN_CHEPHEP * MEVA - KDEG_CHEPHEP * CHOL_HEP
-                + chol_abs - KSYN_BILE * CHOL_HEP
-                + KCAT_LDL_R * LDLR_eff * LDL_C; // recaptured LDL
+// ═══════════════════════════════════════════════════════════════════════════
+// 7. Hepatic sterol pool and SREBP-2
+// ═══════════════════════════════════════════════════════════════════════════
+double chol = (CHOL_HEP > 0.01) ? CHOL_HEP : 0.01;
 
-// ── 8. VLDL ──────────────────────────────────────────────────────────
-// VLDL secretion ~ hepatic cholesterol availability
-double vldl_sec = KSEC_VLDL * (CHOL_HEP / CHOL_HEP_0);
-dxdt_VLDL = vldl_sec - KCONV_VLDL * VLDL - KCAT_VLDL * VLDL;
+// De novo synthesis: statin (HMG-CoA reductase) and bempedoic acid (ACL) act
+// on the same pathway, so their inhibitions are combined multiplicatively.
+double v_syn = V_SYN0 * (1.0 - e_statin) * (1.0 - e_bemp);
 
-// ── 9. IDL ───────────────────────────────────────────────────────────
-dxdt_IDL = KCONV_VLDL * VLDL - KCONV_IDL * IDL - KCAT_IDL * IDL;
+// Receptor-mediated return of lipoprotein cholesterol to the liver
+double v_rec = b_KLR * ldlr_rel * LDL_C
+             + b_KIDLR * ldlr_rel * IDL_C
+             + b_KVR  * ldlr_rel * VLDL_C;
 
-// ── 10. LDL-C central (plasma) ────────────────────────────────────────
-// Production from IDL; clearance via LDLR and non-receptor pathways;
-// exchange with peripheral (arterial wall) pool
-double ldl_prod = KCONV_IDL * IDL;
-double ldl_clr_R  = KCAT_LDL_R  * LDLR_eff * LDL_C;
-double ldl_clr_NR = KCAT_LDL_NR * LDL_C;
-dxdt_LDL_C = ldl_prod
-             - ldl_clr_R - ldl_clr_NR
-             - KINTER_LDL  * LDL_C
-             + KRETURN_LDL * LDL_P;
+// Outputs scale with the hepatic pool
+double v_sec_c = b_VSEC_C * pow(chol, V_VLDL_EXP);
+// CYP7A1 is repressed by bile acids returning to the liver (FXR/SHP).  When a
+// sequestrant removes bile acids from the lumen, this feedback releases and
+// bile acid synthesis consumes hepatic cholesterol — the mechanism by which a
+// resin lowers LDL-C.  Without it a sequestrant does nothing at all.
+double bile_rel = (BILE > 1e-6) ? BILE / BILE_BL : 1e-6;
+double fxr = pow(1.0 / bile_rel, N_FXR);
+if (fxr > FXR_MAX) fxr = FXR_MAX;
+double v_bile  = V_BILE0 * chol * fxr;
+double v_bili  = b_VBILI0 * chol;
 
-// ── 11. LDL-C peripheral (arterial wall) ──────────────────────────────
-dxdt_LDL_P = KINTER_LDL * LDL_C - KRETURN_LDL * LDL_P
-             - KFOAM_IN * LDL_P; // LDL taken up by macrophages → foam cells
+dxdt_CHOL_HEP = (v_syn + KREM * CHYLO + v_rec
+                 - v_sec_c - v_bile - v_bili) / P_HEP;
 
-// ── 12. HDL ───────────────────────────────────────────────────────────
-// Statin mildly increases HDL (~5-10%); PCSK9i has minimal HDL effect
-double statin_hdl_boost = (USE_ATOR > 0.5 || USE_ROSU > 0.5) ? 0.07 : 0.0;
-dxdt_HDL = KSYN_HDL * (1.0 + statin_hdl_boost) - KDEG_HDL * HDL;
+// SREBP-2 rises as the hepatic sterol pool falls (SCAP/Insig sensing)
+double s2_drive = pow(1.0 / chol, N_SREBP);
+if (s2_drive > SREBP_MAX) s2_drive = SREBP_MAX;
+dxdt_SREBP2 = KS2 * (s2_drive - SREBP2);
 
-// ── 13. LDLR surface pool ─────────────────────────────────────────────
-// Statin upregulates LDLR synthesis via SREBP-2 derepression
-double stat_ldlr_up = (USE_ATOR > 0.5 || USE_ROSU > 0.5) ?
-                      2.5 * inh_HMGCOA : 0.0;   // up to ~2.5x LDLR increase
-double ldlr_syn = KSYN_LDLR * (1.0 + stat_ldlr_up);
+// ═══════════════════════════════════════════════════════════════════════════
+// 8. LDL receptor cycle — closed loop, mass balanced
+//    synthesis -> surface -> endosome -> (1-phi) recycled / phi degraded
+// ═══════════════════════════════════════════════════════════════════════════
+dxdt_LDLR_S = b_KSYN_LDLR * SREBP2
+              + KREC_LDLR * (1.0 - phi_now) * LDLR_E
+              - KINT_LDLR * LDLR_S;
+dxdt_LDLR_E = KINT_LDLR * LDLR_S - KREC_LDLR * LDLR_E;
 
-// PCSK9 accelerates post-internalisation degradation of LDLR
-// Free PCSK9 binds surface LDLR before internalisation → diverts to lysosome
-double pcsk9_deg_ldlr = KPCSK9_LDLR * PCSK9_free * LDLR_S;
+// ═══════════════════════════════════════════════════════════════════════════
+// 9. PCSK9 — transcription (SREBP-2 driven), secretion, antibody binding
+// ═══════════════════════════════════════════════════════════════════════════
+dxdt_PCSK9_M = KDEG_PM * SREBP2 * (1.0 - e_incl) - KDEG_PM * PCSK9_M;
+// PCSK9 is itself cleared largely by the LDL receptor
+double p9_clear = KCL_P9 * (W_P9_LDLR + (1.0 - W_P9_LDLR) * ldlr_rel);
+dxdt_PCSK9_P  = b_KSEC_P9 * PCSK9_M - p9_clear * PCSK9_P - bind + unbind;
+dxdt_PCSK9_CX = bind - unbind - KCL_CX * PCSK9_CX;
 
-dxdt_LDLR_S   = ldlr_syn - KINT_LDLR * LDLR_S - KDEG_LDLR * LDLR_S
-                - pcsk9_deg_ldlr;
-dxdt_LDLR_INT = KINT_LDLR * LDLR_S - KRECYC_LDLR * LDLR_INT
-                - pcsk9_deg_ldlr * 0.5; // partial degradation at endosome
+// ═══════════════════════════════════════════════════════════════════════════
+// 10. Lipoproteins
+// ═══════════════════════════════════════════════════════════════════════════
+double lpl_act = KLPL * (1.0 + E_LPL * e_feno);
+// VLDL-TG rides on the same particles as VLDL-C, so anything that reduces
+// VLDL particle secretion lowers triglycerides too.  This is why a statin
+// lowers TG by ~20 % without acting on triglyceride metabolism directly.
+double tg_sec  = b_VSEC_TG * LIPO_FACTOR * pow(chol, V_TG_EXP)
+                 * (1.0 - E_TGSEC * e_feno)
+                 * (1.0 + E_SEQ_TG * e_seq);
 
-// ── 14. PCSK9 hepatic synthesis (mRNA driver) ─────────────────────────
-// Statin paradoxically upregulates PCSK9 expression via SREBP-2
-// (reduces efficacy by ~30-50% if not co-treated)
-// Inclisiran silences PCSK9 mRNA → reduced secretion
-double stat_pcsk9_up = (USE_ATOR > 0.5 || USE_ROSU > 0.5) ?
-                       1.8 * inh_HMGCOA : 0.0; // ~50-80% PCSK9 mRNA increase
-double ksyn_pcsk9_eff = KSYN_PCSK9_HEP * (1.0 + stat_pcsk9_up) * (1.0 - 0.85 * incl_eff);
-dxdt_PCSK9_HEP = ksyn_pcsk9_eff - KDEG_PCSK9_HEP * PCSK9_HEP;
+dxdt_VLDL_C  = v_sec_c - b_KLIP * VLDL_C - b_KVR * ldlr_rel * VLDL_C;
+dxdt_IDL_C   = b_KLIP * VLDL_C - b_KIDL2LDL * IDL_C - b_KIDLR * ldlr_rel * IDL_C;
+dxdt_LDL_C   = b_KIDL2LDL * IDL_C - b_KLR * ldlr_rel * LDL_C - b_KNR * LDL_C;
+// CETP moves cholesteryl ester from HDL onto apoB particles in exchange for
+// triglyceride; the TG-rich HDL is then cleared faster by hepatic lipase.
+// Fewer apoB particles therefore means slower HDL catabolism, which is the
+// mechanism behind the modest HDL rise seen with every LDL-lowering drug.
+double nonhdl_rel = (LDL_C + IDL_C + VLDL_C) / b_NONHDL0;
+if (nonhdl_rel < 1e-6) nonhdl_rel = 1e-6;
+dxdt_HDL_C   = b_KSYN_HDL * (1.0 + E_HDLSYN * e_feno)
+               - FCR_HDL * HDL_C * pow(nonhdl_rel, CETP_POW);
+dxdt_VLDL_TG = tg_sec - lpl_act * VLDL_TG;
 
-// ── 15. Plasma free PCSK9 ─────────────────────────────────────────────
-double pcsk9_sec = KSEC_PCSK9 * PCSK9_HEP;
-double bind_rate = KBIND_PCSK9_EVOL * PCSK9_PL * (EVOL_C / V1_EVOL) * 1e3;
-double dis_rate  = KDIS_PCSK9_EVOL * PCSK9_CMPLX;
-dxdt_PCSK9_PL   = pcsk9_sec - KDEG_PCSK9_PL * PCSK9_PL
-                  - bind_rate + dis_rate;
+// ═══════════════════════════════════════════════════════════════════════════
+// 11. Intestinal cholesterol and bile acids
+// ═══════════════════════════════════════════════════════════════════════════
+// Cholesterol blocked by ezetimibe is not absorbed, so it leaves in the stool.
+dxdt_CHOL_GUT = DIET_CHOL * DIET_FACTOR + v_bili
+                - b_KABS * CHOL_GUT * (1.0 - e_eze)
+                - b_KFEC * CHOL_GUT
+                - b_KABS * CHOL_GUT * e_eze;      // diverted to faecal loss
+dxdt_CHYLO    = b_KABS * CHOL_GUT * (1.0 - e_eze) - KREM * CHYLO;
+// A sequestrant binds bile acids in the lumen and raises their faecal loss,
+// which drives hepatic bile acid synthesis and depletes hepatic cholesterol.
+dxdt_BILE     = v_bile - b_KLOSS_BILE * BILE * (1.0 + E_SEQ * e_seq);
 
-// ── 16. PCSK9-evolocumab complex ─────────────────────────────────────
-dxdt_PCSK9_CMPLX = bind_rate - dis_rate - KDEG_CMPLX * PCSK9_CMPLX;
-
-// ── 17. Intestinal cholesterol pool ──────────────────────────────────
-// Diet input constant; absorption to liver (NPC1L1-mediated, inhibited by ezetimibe)
-dxdt_CHOL_INT = CHOL_DIET - KABS_INT * CHOL_INT * (1.0 - frac_NPC1L1)
-                - KDEL_INT * CHOL_INT * frac_NPC1L1; // ezetimibe → faecal excretion
-
-// ── 18. Bile acid enterohepatic circulation ───────────────────────────
-dxdt_BILE = KSYN_BILE * CHOL_HEP - KREHEP_BILE * BILE - KDEG_BILE * BILE;
-
-// ── 19. Macrophage / foam cells (arterial wall) ───────────────────────
-// Formation driven by oxidised LDL_P in wall; regression promoted by HDL (RCT)
-double foam_efflux = KFOAM_DEG * FOAM * (HDL / HDL_REF);
-dxdt_FOAM = KFOAM_IN * LDL_P - foam_efflux;
-
-// ── 20. Atherosclerotic plaque burden ─────────────────────────────────
-// Plaque grows from foam accumulation; very slowly regresses
-dxdt_PLAQUE = KPLAQ_FORM * FOAM - KPLAQ_REG * PLAQUE;
+// ═══════════════════════════════════════════════════════════════════════════
+// 12. Arterial wall, foam cells and plaque
+// ═══════════════════════════════════════════════════════════════════════════
+double hdl_rel = HDL_C / HDL_BL;
+dxdt_LDL_WALL = KIN_WALL * LDL_C - KOUT_WALL * LDL_WALL;
+dxdt_FOAM     = KFOAM * LDL_WALL - KEFF_FOAM * FOAM * hdl_rel;
+dxdt_PAV      = KPAV * FOAM - KREG_PAV * PAV * hdl_rel;
 
 $TABLE
-// Capture key outputs for post-processing
-capture LDL_C_mg  = LDL_C;         // mg/dL plasma LDL-C
-capture HDL_C_mg  = HDL;           // mg/dL plasma HDL-C
-capture VLDL_mg   = VLDL;          // mg/dL VLDL-C
-capture IDL_mg    = IDL;
-capture TG        = VLDL * 5.0;    // approximate TG from VLDL-C (x5 factor)
-capture PCSK9_ng  = PCSK9_PL;      // free plasma PCSK9 ng/mL
-capture LDLR_surf = LDLR_S;        // normalised surface LDLR
-capture FOAM_c    = FOAM;          // normalised foam cell burden
-capture PLAQUE_c  = PLAQUE;        // normalised plaque burden
-capture CHOL_HEP_c= CHOL_HEP;     // hepatic cholesterol (model units)
-capture Cp_ATOR_c = Cp_ATOR;       // atorvastatin plasma ng/mL
-capture Cp_EVOL_c = Cp_EVOL;       // evolocumab plasma ng/mL
-capture Cp_EZE_c  = Cp_EZE;        // ezetimibe plasma ng/mL
-capture inh_HMG   = inh_HMGCOA;    // statin HMG-CoA inhibition fraction
-capture frac_NPC  = frac_NPC1L1;   // ezetimibe NPC1L1 inhibition fraction
-capture PCSK9_inh = incl_eff;      // inclisiran PCSK9 suppression fraction
+// ── Lipid panel ────────────────────────────────────────────────────────────
+capture LDLC     = LDL_C;
+capture HDLC     = HDL_C;
+capture VLDLC    = VLDL_C;
+capture IDLC     = IDL_C;
+capture TG       = VLDL_TG;
+capture NONHDL   = LDL_C + IDL_C + VLDL_C;
+capture TOTALC   = LDL_C + IDL_C + VLDL_C + HDL_C;
+// ApoB tracks particle number across the apoB-containing lipoproteins
+capture APOB     = 0.68 * LDL_C + 0.40 * IDL_C + 0.25 * VLDL_C;
+// Lp(a) falls as LDL receptor expression rises (a PCSK9-inhibitor effect)
+capture LPA      = LPA_BL * (1.0 - E_LPA * (ldlr_rel - 1.0) /
+                             (KLPA_50 + (ldlr_rel > 1.0 ? ldlr_rel - 1.0 : 0.0)));
+
+// ── Mechanistic read-outs ──────────────────────────────────────────────────
+capture LDLR_REL = ldlr_rel;
+capture SREBP    = SREBP2;
+capture PHI      = phi_now;
+capture PCSK9_nM = PCSK9_P;
+capture PCSK9_ng = PCSK9_P * 62.0;      // nM -> ng/mL (PCSK9 MW ~62 kDa)
+capture PCSK9_CXnM = PCSK9_CX;
+capture CHOLHEP  = CHOL_HEP;
+
+// ── Drug exposure ──────────────────────────────────────────────────────────
+capture C_STAT   = STAT_C / VF_STAT * 1000.0;     // ng/mL plasma statin
+capture C_STATH  = STAT_H;                        // hepatic statin (mg)
+capture C_MAB    = MAB_C / V1_MAB;                // nM
+capture C_MAB_ug = MAB_C / V1_MAB * 0.144;        // ug/mL (MW 144 kDa)
+capture C_EZE    = EZE_C / VF_EZE * 1000.0;       // ng/mL
+capture C_INCL   = INCL_C / V1_INCL * 1000.0;     // ng/mL
+capture A_INCL_L = INCL_LIV;                      // hepatic siRNA (mg)
+capture C_BEMP   = BEMP_C / VF_BEMP;              // mg/L
+capture C_FENO   = FENO_C / VF_FENO;              // mg/L
+
+// ── Drug effect fractions ──────────────────────────────────────────────────
+capture E_STATIN = e_statin;
+capture E_BEMP   = e_bemp;
+capture E_EZE    = e_eze;
+capture E_INCL   = e_incl;
+capture E_FENO   = e_feno;
+
+// ── Atherosclerosis ────────────────────────────────────────────────────────
+capture WALL     = LDL_WALL;
+capture FOAMC    = FOAM;
+capture PAVpct   = PAV;
 '
 
-# ── 2.  Compile model ─────────────────────────────────────────────────────────
-cat("Compiling mrgsolve dyslipidemia QSP model...\n")
-mod <- mcode("dyslipidemia_qsp", code, quiet = TRUE)
-cat("Model compiled successfully.\n")
+# ── 2.  Compile ──────────────────────────────────────────────────────────────
+mod <- mcode("dyslipidemia_qsp_v2", code, quiet = TRUE)
 
-# ── 3.  Simulation parameters ────────────────────────────────────────────────
-SIM_DURATION_WK <- 52       # weeks
-DT              <- 1.0      # output interval (h)
-SIM_DURATION_H  <- SIM_DURATION_WK * 7 * 24
-
-# Helper: create output time vector
-times_h <- seq(0, SIM_DURATION_H, by = DT)
-
-# ── 4.  Dosing event constructors ────────────────────────────────────────────
-
-# Atorvastatin 40 mg QD (oral)  — via ATOR_GUT compartment (CMT = 1)
-ev_ator <- function(dose = 40) {
-  ev(amt = dose, cmt = "ATOR_GUT", ii = 24, addl = SIM_DURATION_WK * 7 - 1, time = 0)
-}
-
-# Rosuvastatin 20 mg QD (oral) — also via ATOR_GUT compartment (same PK block)
-# NOTE: For rosuvastatin, set USE_ROSU = 1 and adjust PK pars accordingly
-ev_rosu <- function(dose = 20) {
-  ev(amt = dose, cmt = "ATOR_GUT", ii = 24, addl = SIM_DURATION_WK * 7 - 1, time = 0)
-}
-
-# Evolocumab 140 mg SC Q2W (every 14 days) — via EVOL_SC compartment (CMT = 4)
-ev_evol <- function(dose = 140) {
-  ev(amt = dose, cmt = "EVOL_SC", ii = 14 * 24, addl = floor(SIM_DURATION_WK / 2) - 1, time = 0)
-}
-
-# Ezetimibe 10 mg QD (oral) — via EZE_INT compartment (CMT = 7)
-ev_eze <- function(dose = 10) {
-  ev(amt = dose, cmt = "EZE_INT", ii = 24, addl = SIM_DURATION_WK * 7 - 1, time = 0)
-}
-
-# Inclisiran 284 mg SC: Day 1, Month 3 (day 90), then Q6months (every 180 days)
-# ORION dosing: Day 1, Day 90, then every 180 days
-ev_incl <- function(dose = 284) {
-  ev(
-    amt  = c(dose, dose, dose),
-    cmt  = "INCL_SC",
-    time = c(0, 90 * 24, 270 * 24)  # day 1, day 90, day 270 (~9 months within 52 wk)
-  )
-}
-
-# ── 5.  Scenario definitions ─────────────────────────────────────────────────
-
-# Scenario 1: No treatment — disease natural history
-sc1_param <- list(USE_ATOR = 0, USE_ROSU = 0, USE_EVOL = 0, USE_EZE = 0, USE_INCL = 0)
-sc1_dose  <- ev(time = 0, amt = 0, cmt = "ATOR_GUT")  # null event
-
-# Scenario 2: Statin monotherapy (atorvastatin 40 mg QD)
-sc2_param <- list(USE_ATOR = 1, USE_ROSU = 0, USE_EVOL = 0, USE_EZE = 0, USE_INCL = 0)
-sc2_dose  <- ev_ator(40)
-
-# Scenario 3: Statin + ezetimibe (atorvastatin 40 mg + ezetimibe 10 mg)
-sc3_param <- list(USE_ATOR = 1, USE_ROSU = 0, USE_EVOL = 0, USE_EZE = 1, USE_INCL = 0)
-sc3_dose  <- ev_ator(40) + ev_eze(10)
-
-# Scenario 4: Statin + PCSK9 inhibitor (atorvastatin 40 mg + evolocumab 140 mg Q2W)
-sc4_param <- list(USE_ATOR = 1, USE_ROSU = 0, USE_EVOL = 1, USE_EZE = 0, USE_INCL = 0)
-sc4_dose  <- ev_ator(40) + ev_evol(140)
-
-# Scenario 5: Triple therapy (atorvastatin + ezetimibe + evolocumab)
-sc5_param <- list(USE_ATOR = 1, USE_ROSU = 0, USE_EVOL = 1, USE_EZE = 1, USE_INCL = 0)
-sc5_dose  <- ev_ator(40) + ev_eze(10) + ev_evol(140)
-
-# Scenario 6 (Bonus): Inclisiran + atorvastatin (ORION-inspired)
-sc6_param <- list(USE_ATOR = 1, USE_ROSU = 0, USE_EVOL = 0, USE_EZE = 0, USE_INCL = 1)
-sc6_dose  <- ev_ator(40) + ev_incl(284)
-
-scenarios <- list(
-  list(id = 1, label = "No treatment",
-       param = sc1_param, dose = sc1_dose),
-  list(id = 2, label = "Atorvastatin 40 mg QD",
-       param = sc2_param, dose = sc2_dose),
-  list(id = 3, label = "Atorvastatin + Ezetimibe",
-       param = sc3_param, dose = sc3_dose),
-  list(id = 4, label = "Atorvastatin + Evolocumab",
-       param = sc4_param, dose = sc4_dose),
-  list(id = 5, label = "Triple therapy (ATOR+EZE+EVOL)",
-       param = sc5_param, dose = sc5_dose),
-  list(id = 6, label = "Atorvastatin + Inclisiran",
-       param = sc6_param, dose = sc6_dose)
+# =============================================================================
+# 3.  Drug parameter sets
+# =============================================================================
+# Statins. CL/F and V/F are derived from published Cmax / AUC / t1/2;
+# FPOT_STAT is the relative hepatic potency that carries the class difference.
+STATINS <- list(
+  atorvastatin = list(KA_STAT = 1.20, CLF_STAT = 49.3,  VF_STAT = 1700,
+                      Q_STAT = 25, V2_STAT = 800, KH_IN = 2.00, KH_OUT = 0.35,
+                      FPOT_STAT = 1.00),
+  rosuvastatin = list(KA_STAT = 0.50, CLF_STAT = 64.3,  VF_STAT = 1763,
+                      Q_STAT = 20, V2_STAT = 600, KH_IN = 2.00, KH_OUT = 0.35,
+                      FPOT_STAT = 0.65),
+  simvastatin  = list(KA_STAT = 1.00, CLF_STAT = 1400,  VF_STAT = 20000,
+                      Q_STAT = 60, V2_STAT = 9000, KH_IN = 2.00, KH_OUT = 0.35,
+                      FPOT_STAT = 0.60),
+  pravastatin  = list(KA_STAT = 1.10, CLF_STAT = 240,   VF_STAT = 1200,
+                      Q_STAT = 30, V2_STAT = 500, KH_IN = 2.00, KH_OUT = 0.35,
+                      FPOT_STAT = 0.27)
 )
 
-# ── 6.  Run simulations ──────────────────────────────────────────────────────
-
-run_scenario <- function(sc) {
-  mod_sc <- mod %>%
-    param(sc$param) %>%
-    mrgsim(
-      events = sc$dose,
-      delta  = DT,
-      end    = SIM_DURATION_H,
-      recover = "LDL_C_mg,HDL_C_mg,VLDL_mg,TG,PCSK9_ng,LDLR_surf,FOAM_c,PLAQUE_c,
-                 Cp_ATOR_c,Cp_EVOL_c,Cp_EZE_c,inh_HMG,frac_NPC,PCSK9_inh"
-    ) %>%
-    as_tibble() %>%
-    mutate(
-      scenario_id    = sc$id,
-      scenario_label = sc$label,
-      time_weeks     = time / (7 * 24)
-    )
-  return(out_sc)
-}
-
-cat("Running 6 treatment scenarios (52-week simulations)...\n")
-results_list <- lapply(scenarios, function(sc) {
-  cat(sprintf("  Scenario %d: %s\n", sc$id, sc$label))
-  mod_sc <- mod %>% param(sc$param)
-  out_sc <- mrgsim(
-    mod_sc,
-    events = sc$dose,
-    delta  = DT,
-    end    = SIM_DURATION_H
-  ) %>%
-    as_tibble() %>%
-    mutate(
-      scenario_id    = sc$id,
-      scenario_label = sc$label,
-      time_weeks     = time / (7 * 24)
-    )
-  out_sc
-})
-
-results <- bind_rows(results_list) %>%
-  mutate(
-    scenario_label = factor(scenario_label,
-                            levels = c("No treatment",
-                                       "Atorvastatin 40 mg QD",
-                                       "Atorvastatin + Ezetimibe",
-                                       "Atorvastatin + Evolocumab",
-                                       "Triple therapy (ATOR+EZE+EVOL)",
-                                       "Atorvastatin + Inclisiran"))
-  )
-
-cat("Simulations complete.\n")
-
-# ── 7.  Summary statistics ───────────────────────────────────────────────────
-# LDL-C at week 12, 24, 52 — key clinical endpoints
-
-ldl_summary <- results %>%
-  filter(near(time_weeks, 12, tol = 0.1) |
-           near(time_weeks, 24, tol = 0.1) |
-           near(time_weeks, 52, tol = 0.1)) %>%
-  group_by(scenario_label, time_week_approx = round(time_weeks)) %>%
-  summarise(
-    LDL_C_mean  = mean(LDL_C_mg),
-    HDL_C_mean  = mean(HDL_C_mg),
-    TG_mean     = mean(TG),
-    PCSK9_mean  = mean(PCSK9_ng),
-    .groups = "drop"
-  )
-
-ldl_baseline <- results %>%
-  filter(time == 0) %>%
-  group_by(scenario_label) %>%
-  summarise(LDL_C_BL = mean(LDL_C_mg), .groups = "drop")
-
-ldl_pct_change <- results %>%
-  filter(near(time_weeks, 52, tol = 0.1)) %>%
-  group_by(scenario_label) %>%
-  summarise(LDL_C_wk52 = mean(LDL_C_mg), .groups = "drop") %>%
-  left_join(ldl_baseline, by = "scenario_label") %>%
-  mutate(pct_change = (LDL_C_wk52 - LDL_C_BL) / LDL_C_BL * 100)
-
-cat("\n── LDL-C % Change from Baseline at Week 52 ────────────────────────────\n")
-print(ldl_pct_change %>% select(scenario_label, LDL_C_BL, LDL_C_wk52, pct_change))
-cat("\nClinical targets: Atorva ~-50%, +Eze ~-20% additional, +Evolocumab ~-60% add'l\n")
-
-# ── 8.  Plotting ─────────────────────────────────────────────────────────────
-
-# Colour palette (colour-blind friendly — Wong 2011)
-sc_colours <- c(
-  "No treatment"                   = "#E69F00",
-  "Atorvastatin 40 mg QD"          = "#56B4E9",
-  "Atorvastatin + Ezetimibe"       = "#009E73",
-  "Atorvastatin + Evolocumab"      = "#F0E442",
-  "Triple therapy (ATOR+EZE+EVOL)" = "#0072B2",
-  "Atorvastatin + Inclisiran"      = "#D55E00"
+# PCSK9 monoclonal antibodies (MW used to convert a mg dose to nmol)
+MABS <- list(
+  evolocumab = list(MW = 144000, KA_MAB = 0.0125, F_MAB = 0.72,
+                    CL_MAB = 0.0117, V1_MAB = 3.30, Q_MAB = 0.0080,
+                    V2_MAB = 2.60),
+  alirocumab = list(MW = 146000, KA_MAB = 0.0105, F_MAB = 0.80,
+                    CL_MAB = 0.0750, V1_MAB = 3.80, Q_MAB = 0.0075,
+                    V2_MAB = 2.40)
 )
 
-# Thin to weekly output for plots
-results_weekly <- results %>%
-  filter(time %% (7 * 24) == 0 | time == 0) %>%
-  arrange(scenario_id, time_weeks)
-
-# ── Figure 1: LDL-C over 52 weeks ────────────────────────────────────────────
-p_ldl <- ggplot(results_weekly,
-                aes(x = time_weeks, y = LDL_C_mg,
-                    colour = scenario_label, linetype = scenario_label)) +
-  geom_line(linewidth = 1.1) +
-  geom_hline(yintercept = 70, linetype = "dashed", colour = "red", alpha = 0.6) +
-  geom_hline(yintercept = 55, linetype = "dotted", colour = "darkred", alpha = 0.6) +
-  annotate("text", x = 53, y = 72, label = "ESC 2019: 70 mg/dL (high risk)",
-           hjust = 1, size = 2.8, colour = "red") +
-  annotate("text", x = 53, y = 57, label = "ESC 2019: 55 mg/dL (very high risk)",
-           hjust = 1, size = 2.8, colour = "darkred") +
-  scale_colour_manual(values = sc_colours) +
-  scale_linetype_manual(values = c("solid","solid","solid","dashed","dashed","dotdash")) +
-  scale_x_continuous(breaks = seq(0, 52, 4)) +
-  labs(
-    title    = "LDL-Cholesterol Over 52 Weeks — Dyslipidemia QSP Model",
-    subtitle = "Atorvastatin backbone ± Ezetimibe / Evolocumab / Inclisiran",
-    x        = "Time (weeks)",
-    y        = "LDL-C (mg/dL)",
-    colour   = "Treatment",
-    linetype = "Treatment",
-    caption  = "Dashed red lines = ESC/EAS 2019 LDL-C targets; Model calibrated to FOURIER, IMPROVE-IT, ASCOT-LLA"
-  ) +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "bottom",
-        legend.text = element_text(size = 8))
-
-# ── Figure 2: HDL-C over 52 weeks ────────────────────────────────────────────
-p_hdl <- ggplot(results_weekly,
-                aes(x = time_weeks, y = HDL_C_mg,
-                    colour = scenario_label)) +
-  geom_line(linewidth = 1.1) +
-  scale_colour_manual(values = sc_colours) +
-  scale_x_continuous(breaks = seq(0, 52, 4)) +
-  labs(
-    title  = "HDL-Cholesterol Over 52 Weeks",
-    x      = "Time (weeks)",
-    y      = "HDL-C (mg/dL)",
-    colour = "Treatment"
-  ) +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# ── Figure 3: Triglycerides (proxy from VLDL) over 52 weeks ──────────────────
-p_tg <- ggplot(results_weekly,
-               aes(x = time_weeks, y = TG,
-                   colour = scenario_label)) +
-  geom_line(linewidth = 1.1) +
-  scale_colour_manual(values = sc_colours) +
-  scale_x_continuous(breaks = seq(0, 52, 4)) +
-  labs(
-    title  = "Triglycerides (VLDL-derived) Over 52 Weeks",
-    x      = "Time (weeks)",
-    y      = "Triglycerides (mg/dL)",
-    colour = "Treatment"
-  ) +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# ── Figure 4: Plasma PCSK9 ────────────────────────────────────────────────────
-p_pcsk9 <- ggplot(results_weekly,
-                  aes(x = time_weeks, y = PCSK9_ng,
-                      colour = scenario_label)) +
-  geom_line(linewidth = 1.1) +
-  scale_colour_manual(values = sc_colours) +
-  scale_x_continuous(breaks = seq(0, 52, 4)) +
-  labs(
-    title  = "Free Plasma PCSK9 Over 52 Weeks",
-    subtitle = "Statin ↑ PCSK9; Evolocumab binds free PCSK9; Inclisiran silences PCSK9 mRNA",
-    x      = "Time (weeks)",
-    y      = "Free PCSK9 (ng/mL)",
-    colour = "Treatment"
-  ) +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# ── Figure 5: Atherosclerosis burden ─────────────────────────────────────────
-p_plaque <- ggplot(results_weekly,
-                   aes(x = time_weeks, y = PLAQUE_c * 100,
-                       colour = scenario_label)) +
-  geom_line(linewidth = 1.1) +
-  scale_colour_manual(values = sc_colours) +
-  scale_x_continuous(breaks = seq(0, 52, 4)) +
-  labs(
-    title  = "Atherosclerotic Plaque Burden (Normalised)",
-    subtitle = "Slower regression with triple therapy; plaque burden decreases with aggressive LDL-C lowering",
-    x      = "Time (weeks)",
-    y      = "Plaque Burden (% of baseline)",
-    colour = "Treatment"
-  ) +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# ── Figure 6: Dose-response — % LDL-C reduction at steady state ──────────────
-# Simulate atorvastatin dose range: 1, 5, 10, 20, 40, 80 mg QD (week 12)
-ator_doses <- c(1, 5, 10, 20, 40, 80)
-dr_results <- lapply(ator_doses, function(d) {
-  dose_ev <- ev(amt = d, cmt = "ATOR_GUT", ii = 24, addl = 12 * 7 - 1, time = 0)
-  out <- mrgsim(
-    mod %>% param(list(USE_ATOR = 1, USE_ROSU = 0, USE_EVOL = 0, USE_EZE = 0, USE_INCL = 0)),
-    events = dose_ev,
-    delta  = DT,
-    end    = 12 * 7 * 24
-  ) %>% as_tibble()
-  ldl_wk12 <- out %>% filter(near(time, 12 * 7 * 24, tol = 1)) %>%
-    summarise(LDL_C = mean(LDL_C_mg))
-  tibble(dose_mg = d, LDL_C_wk12 = ldl_wk12$LDL_C)
-}) %>% bind_rows() %>%
-  mutate(pct_red = (LDL_C_wk12 - 130) / 130 * 100)
-
-# Approximate clinical observations (CURVES meta-analysis, Adams et al.)
-dr_clinical <- tibble(
-  dose_mg  = c(10, 20, 40, 80),
-  pct_red  = c(-37, -43, -49, -55),
-  source   = "Clinical (CURVES meta-analysis)"
-)
-
-p_dr <- ggplot(dr_results, aes(x = dose_mg, y = pct_red)) +
-  geom_line(linewidth = 1.2, colour = "#56B4E9") +
-  geom_point(size = 3, colour = "#56B4E9") +
-  geom_point(data = dr_clinical, aes(x = dose_mg, y = pct_red),
-             shape = 17, size = 4, colour = "#E69F00") +
-  geom_label(data = dr_clinical, aes(label = paste0(pct_red, "%"), x = dose_mg, y = pct_red - 2),
-             size = 2.8, colour = "#E69F00", fill = "white") +
-  scale_x_log10(breaks = c(1, 5, 10, 20, 40, 80),
-                labels = c("1","5","10","20","40","80")) +
-  labs(
-    title    = "Atorvastatin Dose-Response: LDL-C Reduction at Week 12",
-    subtitle = "Blue line = QSP model simulation; Orange triangles = CURVES meta-analysis data",
-    x        = "Atorvastatin Dose (mg/day, log scale)",
-    y        = "LDL-C % Change from Baseline",
-    caption  = "CURVES: Comparative dose efficacy study of atorvastatin vs simvastatin, pravastatin"
-  ) +
-  theme_bw(base_size = 11)
-
-# ── Figure 7: PK profiles (first 72h, single dose) ───────────────────────────
-pk_results <- mrgsim(
-  mod %>% param(list(USE_ATOR = 1, USE_ROSU = 0, USE_EVOL = 1, USE_EZE = 1, USE_INCL = 0)),
-  events = ev_ator(40) + ev_evol(140) + ev_eze(10),
-  delta  = 0.5,  # 30-min resolution
-  end    = 72
-) %>% as_tibble() %>%
-  mutate(time_h = time)
-
-p_pk <- pk_results %>%
-  select(time_h, Cp_ATOR_c, Cp_EZE_c) %>%
-  pivot_longer(-time_h, names_to = "drug", values_to = "conc_ng_mL") %>%
-  mutate(drug = recode(drug,
-                       Cp_ATOR_c = "Atorvastatin (ng/mL)",
-                       Cp_EZE_c  = "Ezetimibe (ng/mL)")) %>%
-  ggplot(aes(x = time_h, y = conc_ng_mL, colour = drug)) +
-  geom_line(linewidth = 1.1) +
-  scale_x_continuous(breaks = seq(0, 72, 12)) +
-  facet_wrap(~drug, scales = "free_y", ncol = 1) +
-  labs(
-    title   = "PK Profiles — First 72 Hours (Single Oral Doses)",
-    x       = "Time (h)",
-    y       = "Plasma Concentration (ng/mL)",
-    colour  = "Drug"
-  ) +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-# ── Figure 8: Evolocumab long-term PK + PCSK9 kinetics ───────────────────────
-evol_pk <- mrgsim(
-  mod %>% param(list(USE_ATOR = 1, USE_ROSU = 0, USE_EVOL = 1, USE_EZE = 0, USE_INCL = 0)),
-  events = ev_ator(40) + ev_evol(140),
-  delta  = 12,   # 12-h resolution for 52 weeks
-  end    = SIM_DURATION_H
-) %>% as_tibble() %>%
-  mutate(time_weeks = time / (7 * 24))
-
-p_evol_pk <- evol_pk %>%
-  ggplot(aes(x = time_weeks, y = Cp_EVOL_c)) +
-  geom_line(colour = "#0072B2", linewidth = 1.1) +
-  scale_x_continuous(breaks = seq(0, 52, 4)) +
-  labs(
-    title   = "Evolocumab Plasma Concentration (Q2W dosing)",
-    subtitle = "140 mg SC Q2W; t1/2 ~13 days → accumulation over first 6 weeks",
-    x       = "Time (weeks)",
-    y       = "Evolocumab (ng/mL)"
-  ) +
-  theme_bw(base_size = 11)
-
-# ── Composite panel: main clinical outcomes ───────────────────────────────────
-cat("Generating plots...\n")
-p_main <- (p_ldl / (p_hdl | p_tg)) +
-  plot_annotation(
-    title   = "Dyslipidemia QSP Model — 52-Week Simulation",
-    subtitle = "Calibrated to FOURIER · IMPROVE-IT · ASCOT-LLA · ORION trials",
-    tag_levels = "A"
-  )
-
-# ── 9.  Display / save plots ──────────────────────────────────────────────────
-
-print(p_main)
-
-cat("\nAdditional diagnostic plots available:\n")
-cat("  p_pcsk9   — Free plasma PCSK9 kinetics\n")
-cat("  p_plaque  — Atherosclerosis plaque burden\n")
-cat("  p_dr      — Atorvastatin dose-response curve\n")
-cat("  p_pk      — Single-dose PK profiles\n")
-cat("  p_evol_pk — Evolocumab 52-week PK\n")
-cat("\nTo display: print(p_pcsk9); print(p_plaque); etc.\n")
-
-# Optionally save to file:
-# ggsave("dyslip_52wk_outcomes.png", p_main, width = 14, height = 10, dpi = 150)
-# ggsave("dyslip_pcsk9.png", p_pcsk9, width = 9, height = 5, dpi = 150)
-# ggsave("dyslip_dose_response.png", p_dr, width = 7, height = 5, dpi = 150)
-
-# ── 10.  Calibration verification ─────────────────────────────────────────────
-cat("\n═══════════════════════════════════════════════════════════════\n")
-cat("CALIBRATION VERIFICATION — LDL-C at Week 52\n")
-cat("═══════════════════════════════════════════════════════════════\n")
-cat(sprintf("%-40s %8s %8s %8s\n", "Scenario", "BL (mg/dL)", "Wk52", "% Δ"))
-cat(strrep("-", 68), "\n")
-
-for (i in seq_len(nrow(ldl_pct_change))) {
-  cat(sprintf("%-40s %8.1f %8.1f %8.1f%%\n",
-              as.character(ldl_pct_change$scenario_label[i]),
-              ldl_pct_change$LDL_C_BL[i],
-              ldl_pct_change$LDL_C_wk52[i],
-              ldl_pct_change$pct_change[i]))
+mab_nmol <- function(dose_mg, mab = "evolocumab") {
+  dose_mg * 1e-3 / MABS[[mab]]$MW * 1e9     # mg -> nmol
 }
 
-cat("\nClinical reference values:\n")
-cat("  Atorvastatin 40 mg:          ~-49% (ASCOT-LLA, TNT trial)\n")
-cat("  + Ezetimibe 10 mg:           ~-67% combined (IMPROVE-IT basis: -20% add'l)\n")
-cat("  + Evolocumab 140 mg Q2W:     ~-73% combined (FOURIER: -59% add'l on statin)\n")
-cat("  Triple therapy:              ~-80% or greater\n")
-cat("  + Inclisiran (ORION):        ~-50% LDL-C reduction from statin baseline\n")
+# =============================================================================
+# 4.  Regimen builders
+# =============================================================================
+DAY <- 24
 
-cat("\n═══════════════════════════════════════════════════════════════\n")
-cat("Parameter calibration notes:\n")
-cat("  • Statin PD: Hill Emax model, IC50_ATOR = 0.12 ng/mL (atorvastatin lactone)\n")
-cat("    calibrated to ASCOT-LLA (Sever 2003 Lancet) and TNT (LaRosa 2005 NEJM)\n")
-cat("  • Evolocumab PK: 2-cmt SC model, KA = 0.0076 h-1, t1/2_abs ~ 4 days\n")
-cat("    calibrated to FOURIER PK sub-study (Gibbs 2017 Clin Pharmacol Ther)\n")
-cat("  • PCSK9 target-mediated drug disposition: Kd ~ 0.1 nM for PCSK9 binding\n")
-cat("    Reference: Surolia et al. (2017) J Phys Chem B\n")
-cat("  • Inclisiran silencing: KOUT = 0.0028 h-1 (effect t1/2 ~ 10 days)\n")
-cat("    ORION-1/3: Ray 2017 Lancet, Ray 2020 Lancet Diabetes Endocrinol\n")
-cat("  • PCSK9 upregulation by statins (+180%): Careskey 2008 J Lipid Res\n")
-cat("  • LDLR upregulation by statins (~2.5x): Raal 2012 Arterioscler Thromb Vasc Biol\n")
-cat("  • Ezetimibe NPC1L1 IC50 calibrated to IMPROVE-IT (Cannon 2015 NEJM):\n")
-cat("    ~20% additional LDL-C reduction on statin background\n")
-cat("  • Atherosclerosis plaque regression: SATURN trial (Nicholls 2011 JAMA)\n")
-cat("═══════════════════════════════════════════════════════════════\n")
+rx_statin <- function(drug = "atorvastatin", dose = 40, days = 365) {
+  list(param = c(STATINS[[drug]], list(STAT_ON = 1)),
+       ev    = ev(amt = dose, cmt = "STAT_GUT", ii = 24, addl = days - 1, time = 0))
+}
+
+rx_mab <- function(drug = "evolocumab", dose = 140, every_days = 14, days = 365) {
+  p <- MABS[[drug]]; p$MW <- NULL
+  list(param = c(p, list(MAB_ON = 1)),
+       ev    = ev(amt = mab_nmol(dose, drug), cmt = "MAB_SC",
+                  ii = every_days * 24,
+                  addl = floor(days / every_days) - 1, time = 0))
+}
+
+rx_eze <- function(dose = 10, days = 365) {
+  list(param = list(EZE_ON = 1),
+       ev    = ev(amt = dose, cmt = "EZE_GUT", ii = 24, addl = days - 1, time = 0))
+}
+
+# ORION schedule: day 1, day 90, then every 180 days.
+# seq() must not be called when the horizon ends before the third dose is due,
+# or it fails with "wrong sign in by argument" (found by the PK check, which
+# simulates a single dose over 10 days).
+rx_incl <- function(dose = 284, days = 540) {
+  t_days <- c(0, 90)
+  if (days >= 270) t_days <- c(t_days, seq(270, days, by = 180))
+  t_days <- t_days[t_days <= days]
+  list(param = list(INCL_ON = 1),
+       ev    = ev(amt = rep(dose, length(t_days)), cmt = "INCL_SC",
+                  time = t_days * 24))
+}
+
+rx_bemp <- function(dose = 180, days = 365) {
+  list(param = list(BEMP_ON = 1),
+       ev    = ev(amt = dose, cmt = "BEMP_GUT", ii = 24, addl = days - 1, time = 0))
+}
+
+rx_feno <- function(dose = 145, days = 365) {
+  list(param = list(FENO_ON = 1),
+       ev    = ev(amt = dose, cmt = "FENO_GUT", ii = 24, addl = days - 1, time = 0))
+}
+
+rx_seq <- function(days = 365) list(param = list(SEQ_ON = 1), ev = NULL)
+
+combine_rx <- function(...) {
+  rxs <- list(...)
+  rxs <- rxs[!vapply(rxs, is.null, logical(1))]
+  prm <- list(); evs <- NULL
+  for (r in rxs) {
+    prm <- modifyList(prm, as.list(r$param))
+    if (!is.null(r$ev)) evs <- if (is.null(evs)) r$ev else evs + r$ev
+  }
+  if (is.null(evs)) evs <- ev(amt = 0, cmt = "STAT_GUT", time = 0)
+  list(param = prm, ev = evs)
+}
+
+#' Run one regimen and return the full simulated time course.
+sim_rx <- function(rx, days = 365, delta = 6, patient = list()) {
+  prm <- modifyList(as.list(patient), as.list(rx$param))
+  m <- mod
+  if (length(prm)) m <- param(m, prm)
+  mrgsim(m, events = rx$ev, end = days * 24, delta = delta,
+         maxsteps = 500000, atol = 1e-10, rtol = 1e-8) %>% as_tibble()
+}
+
+#' Percent change from the untreated baseline for a set of read-outs.
+pct_change <- function(rx, days = 365, at_day = NULL, patient = list(),
+                       vars = c("LDLC", "HDLC", "TG", "PCSK9_nM", "APOB",
+                                "NONHDL", "LPA", "PAVpct")) {
+  if (is.null(at_day)) at_day <- days
+  out <- sim_rx(rx, days = days, patient = patient)
+  bl  <- out[1, ]
+  en  <- out[which.min(abs(out$time - at_day * 24)), ]
+  vapply(vars, function(v) (en[[v]] - bl[[v]]) / bl[[v]] * 100, numeric(1))
+}
+
+# =============================================================================
+# 5.  Treatment scenarios
+# =============================================================================
+SCENARIOS <- list(
+  "No treatment" =
+    combine_rx(),
+  "Atorvastatin 40 mg QD" =
+    combine_rx(rx_statin("atorvastatin", 40)),
+  "Atorvastatin 80 mg QD" =
+    combine_rx(rx_statin("atorvastatin", 80)),
+  "Rosuvastatin 20 mg QD" =
+    combine_rx(rx_statin("rosuvastatin", 20)),
+  "Atorvastatin 40 mg + Ezetimibe 10 mg" =
+    combine_rx(rx_statin("atorvastatin", 40), rx_eze()),
+  "Ezetimibe 10 mg monotherapy" =
+    combine_rx(rx_eze()),
+  "Evolocumab 140 mg Q2W monotherapy" =
+    combine_rx(rx_mab("evolocumab", 140, 14)),
+  "Atorvastatin 40 mg + Evolocumab 140 mg Q2W" =
+    combine_rx(rx_statin("atorvastatin", 40), rx_mab("evolocumab", 140, 14)),
+  "Atorvastatin 40 mg + Alirocumab 150 mg Q2W" =
+    combine_rx(rx_statin("atorvastatin", 40), rx_mab("alirocumab", 150, 14)),
+  "Triple: Atorvastatin + Ezetimibe + Evolocumab" =
+    combine_rx(rx_statin("atorvastatin", 40), rx_eze(),
+               rx_mab("evolocumab", 140, 14)),
+  "Inclisiran 284 mg (ORION schedule)" =
+    combine_rx(rx_incl(284, 540)),
+  "Atorvastatin 40 mg + Inclisiran 284 mg" =
+    combine_rx(rx_statin("atorvastatin", 40, days = 540), rx_incl(284, 540)),
+  "Bempedoic acid 180 mg monotherapy" =
+    combine_rx(rx_bemp()),
+  "Atorvastatin 40 mg + Bempedoic acid 180 mg" =
+    combine_rx(rx_statin("atorvastatin", 40), rx_bemp()),
+  "Fenofibrate 145 mg monotherapy" =
+    combine_rx(rx_feno()),
+  "Colesevelam (bile acid sequestrant)" =
+    combine_rx(rx_seq())
+)
+
+# =============================================================================
+# 6.  Run all scenarios when the file is executed directly
+# =============================================================================
+# Runs only when this file is executed directly (Rscript dyslip_mrgsolve_model.R).
+# When another script sources it — the calibration harness and the Shiny app
+# both do — sys.nframe() is non-zero and the demo block is skipped.
+if (sys.nframe() == 0L) {
+
+  cat("Dyslipidemia QSP model v2.0 — running", length(SCENARIOS), "scenarios\n\n")
+
+  # --- 6a. Untreated baseline must be an exact fixed point -----------------
+  bl <- sim_rx(SCENARIOS[["No treatment"]], days = 365, delta = 24)
+  states <- c("LDLC", "HDLC", "TG", "VLDLC", "IDLC", "PCSK9_nM", "LDLR_REL",
+              "SREBP", "CHOLHEP", "CHOL_GUT", "BILE", "CHYLO", "LDL_WALL", "FOAM")
+  drift <- vapply(states, function(s)
+    max(abs(bl[[s]] - bl[[s]][1]) / max(abs(bl[[s]][1]), 1e-9)) * 100, numeric(1))
+  cat("── Untreated baseline drift over 365 days (% of initial value) ──\n")
+  print(round(drift, 6))
+  cat("Maximum drift:", signif(max(drift), 3), "%\n")
+  cat("(PAV is excluded: untreated plaque is expected to progress.)\n")
+  cat("Untreated PAV 0 -> 365 d:", round(bl$PAVpct[1], 2), "->",
+      round(bl$PAVpct[nrow(bl)], 2), "%\n\n")
+
+  # --- 6b. All scenarios ----------------------------------------------------
+  cat("── Percent change from untreated baseline ──\n")
+  rows <- lapply(names(SCENARIOS), function(nm) {
+    d <- if (grepl("Inclisiran|ORION", nm)) 540 else 365
+    p <- pct_change(SCENARIOS[[nm]], days = d)
+    tibble(Scenario = nm, Day = d,
+           LDLC = p[["LDLC"]], NonHDL = p[["NONHDL"]], ApoB = p[["APOB"]],
+           HDLC = p[["HDLC"]], TG = p[["TG"]], PCSK9 = p[["PCSK9_nM"]],
+           Lpa = p[["LPA"]])
+  })
+  res <- bind_rows(rows)
+  print(as.data.frame(res %>% mutate(across(where(is.numeric), ~round(.x, 1)))),
+        row.names = FALSE)
+
+  cat("\nRun dyslip_calibration_checks.R for the full comparison with trial data.\n")
+}
