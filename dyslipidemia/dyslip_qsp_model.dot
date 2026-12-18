@@ -72,7 +72,7 @@ digraph DyslipidemiaQSP {
         Acetyl_CoA      -> Acetoacetyl_CoA  [label="thiolase"];
         Acetoacetyl_CoA -> HMG_CoA          [label="HMG-CoA\nsynthase"];
         HMG_CoA         -> Mevalonate       [label="HMGCR\n(rate-limiting)", color="#E65100", penwidth=2];
-        HMGCoA_Reductase -> HMG_CoA        [arrowhead=tee, label="catalyzes", color="#E65100"];
+        HMGCoA_Reductase -> HMG_CoA        [arrowhead=normal, style=dashed, label="catalyzes\n(→ mevalonate)", color="#E65100"];
         Mevalonate      -> Mevalonate_5P    [label="mevalonate\nkinase"];
         Mevalonate_5P   -> Mevalonate_PP    [label="phospho-\nmevalonate\nkinase"];
         Mevalonate_PP   -> Isopentenyl_PP   [label="diphospho-\nmevalonate\ndecarboxylase"];
@@ -84,7 +84,7 @@ digraph DyslipidemiaQSP {
         Zymosterol      -> Desmosterol      [label="DHCR24"];
         Desmosterol     -> Hepatic_Cholesterol [label="DHCR24\n(final step)"];
         Hepatic_Cholesterol -> Hepatic_CE   [label="ACAT\n(esterification)"];
-        ACAT            -> Hepatic_CE       [arrowhead=tee, color="#E65100"];
+        ACAT            -> Hepatic_CE       [arrowhead=normal, label="esterifies", color="#E65100"];
         Isopentenyl_PP  -> CoQ10            [label="non-sterol\nbranch"];
         Farnesyl_PP     -> Dolichol         [label="non-sterol\nbranch"];
         Isopentenyl_PP  -> Geranylgeranyl_PP [label="GGPPS"];
@@ -141,7 +141,7 @@ digraph DyslipidemiaQSP {
         SREBP2_precursor -> SREBP2        [label="SCAP escorts to\nGolgi → S1P/S2P\ncleavage"];
         SCAP -> SREBP2_precursor          [arrowhead=none, style=dashed];
         Insig1 -> SCAP                    [arrowhead=tee, label="sterol-sensor\nretains in ER"];
-        Hepatic_Cholesterol -> Insig1     [arrowhead=tee, label="high sterol\nactivates Insig", style=dashed, color="#E65100"];
+        Hepatic_Cholesterol -> Insig1     [arrowhead=normal, label="high sterol\nactivates Insig", style=dashed, color="#E65100"];
         SREBP2 -> SRE                     [label="binds SRE"];
         SRE -> LDLR_gene                  [label="↑ transcription", color="#1B5E20", penwidth=2];
         SRE -> PCSK9_gene                 [label="↑ transcription\n(co-regulated)", color="#795548"];
@@ -188,17 +188,17 @@ digraph DyslipidemiaQSP {
         MTP         -> VLDL            [label="lipidation\nassembly", color="#0D47A1", penwidth=2];
         VLDL        -> VLDL_TG         [label="carries TG"];
         VLDL        -> IDL             [label="LPL hydrolysis\n(peripheral)", color="#0D47A1"];
-        LPL         -> VLDL            [arrowhead=tee, label="hydrolyzes TG"];
+        LPL         -> VLDL            [arrowhead=normal, style=dashed, label="hydrolyzes TG\n(VLDL → IDL)"];
         ApoC2       -> LPL             [label="activates", color="#2E7D32"];
         ApoC3       -> LPL             [arrowhead=tee, label="inhibits", color="#B71C1C"];
         VLDL_TG     -> FFA_plasma      [label="hydrolysis\nby LPL"];
         FFA_plasma  -> Glycerol        [style=dashed];
         IDL         -> LDL_particle    [label="HL further\nhydrolysis"];
         IDL         -> LDLR_surface    [label="hepatic\nclearance\n(via apoE)"];
-        HL          -> IDL             [arrowhead=tee, label="hydrolyzes\nIDL TG/PL"];
+        HL          -> IDL             [arrowhead=normal, style=dashed, label="hydrolyzes\nIDL → LDL"];
         LDL_particle -> sdLDL          [label="further\nremodeling\n(HTG states)"];
         LDL_particle -> oxLDL          [label="oxidative\nstress"];
-        CETP        -> LDL_particle    [label="transfers CE\nfrom HDL→LDL", arrowhead=tee, style=dashed];
+        CETP        -> LDL_particle    [label="transfers CE\nfrom HDL→LDL", arrowhead=normal, style=dashed];
 
         LPA_gene    -> Apoa_small      [label="transcription/\ntranslation"];
         Apoa_small  -> Lpa_particle    [label="covalent link\nto apoB-100", color="#4A148C"];
@@ -240,13 +240,13 @@ digraph DyslipidemiaQSP {
         ABCA1           -> PreBeta_HDL     [label="phospholipid\n+ cholesterol\nefflux", color="#4A148C", penwidth=2];
         Cholesterol_efflux -> ABCA1        [label="cellular\ncholesterol"];
         PreBeta_HDL     -> HDL3            [label="LCAT\nmaturation"];
-        LCAT            -> HDL3            [arrowhead=tee, label="esterifies\ncholesterol"];
+        LCAT            -> HDL3            [arrowhead=normal, label="esterifies\ncholesterol"];
         HDL3            -> HDL2            [label="cholesterol\nenrichment"];
         HDL2            -> HDL_CE          [label="CE-enriched\ncore"];
         ABCG1           -> HDL3            [label="further\ncholesterol\nefflux"];
         CETP            -> HDL_CE          [label="extracts CE\nfrom HDL", arrowhead=tee, color="#795548", style=dashed];
         HDL2            -> Hepatic_CE_uptake [label="SR-BI\nselective\nuptake"];
-        SR_BI           -> Hepatic_CE_uptake [arrowhead=tee, label="mediates"];
+        SR_BI           -> Hepatic_CE_uptake [arrowhead=normal, label="mediates"];
         Hepatic_CE_uptake -> Hepatic_Cholesterol [label="delivers to liver"];
 
         LXR             -> ABCA1           [label="↑ expression\n(oxysterol\nsensor)", color="#4A148C"];
@@ -757,8 +757,8 @@ digraph DyslipidemiaQSP {
 
     // Drug effects on biomarkers (key outcomes)
     Statin_drug -> LDL_C            [arrowhead=tee, label="↓ LDL-C\n40-55%", color="#E65100", penwidth=2, style=dashed];
-    Ezetimibe_drug -> LDL_C         [arrowhead=tee, label="↓ LDL-C\nadditional ~18%", color="#F57F17", penwidth=2, style=dashed];
-    Evolocumab -> LDL_C             [arrowhead=tee, label="↓ LDL-C\n60%", color="#E64A19", penwidth=2, style=dashed];
+    Ezetimibe_drug -> LDL_C         [arrowhead=tee, label="↓ LDL-C ~19 % mono\n~24 % add-on", color="#F57F17", penwidth=2, style=dashed];
+    Evolocumab -> LDL_C             [arrowhead=tee, label="↓ LDL-C\n~59 % on statin", color="#E64A19", penwidth=2, style=dashed];
     Inclisiran_drug -> LDL_C        [arrowhead=tee, label="↓ LDL-C\n~50%", color="#BF360C", penwidth=2, style=dashed];
     Fibrate_drug -> TG_marker       [arrowhead=tee, label="↓ TG 30-50%\n↑ HDL-C 10-15%", color="#FF8F00", penwidth=2, style=dashed];
     Omega3_drug -> TG_marker        [arrowhead=tee, label="↓ TG 20-30%", color="#FF6F00", style=dashed];
@@ -777,6 +777,10 @@ digraph DyslipidemiaQSP {
 
     // Lp(a) → MACE (pleiotropic risk)
     Lpa_particle -> oxLDL           [label="Lp(a) has\noxidized\nphospholipids", style=dashed, color="#B71C1C"];
+    // v2 ODE model (2026-12-18 validation): Lp(a) production scales with free PCSK9
+    // (reproduces FOURIER Lp(a) -27 % and the statin-associated Lp(a) rise together)
+    PCSK9_plasma -> Lpa_particle    [label="v2 ODE:\nLp(a) production\nscales with\nfree PCSK9", style=dashed, color="#4A148C"];
+    Inclisiran_drug -> PCSK9_mRNA   [arrowhead=tee, label="RISC cleaves\nPCSK9 mRNA", color="#B71C1C", penwidth=2];
     Lpa_particle -> Plaque_rupture  [label="pro-thrombotic\nvia apo(a)\ninhibits\nplasminogen", style=dashed, color="#B71C1C"];
 
 }
