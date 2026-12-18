@@ -33,22 +33,43 @@
 
 | 파일 | 설명 |
 |------|------|
-| [egpa_qsp_model.dot](egpa_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 166 노드 / 10 클러스터) |
+| [egpa_qsp_model.dot](egpa_qsp_model.dot) | Graphviz 기계론적 지도 소스 (168 노드 / 10 클러스터) |
 | [egpa_qsp_model.svg](egpa_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
 | [egpa_qsp_model.png](egpa_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [egpa_mrgsolve_model.R](egpa_mrgsolve_model.R) | mrgsolve ODE 모델 (약 32 구획 / 6 치료 시나리오) |
+| [egpa_mrgsolve_model.R](egpa_mrgsolve_model.R) | mrgsolve ODE 모델 v2.0 (31 ODE 상태 / 8 치료 시나리오 / 500명 가상 임상시험) |
 | [egpa_shiny_app.R](egpa_shiny_app.R) | Shiny 대시보드 |
-| [egpa_references.md](egpa_references.md) | 참고문헌 (약 61편, PubMed 링크) |
+| [egpa_references.md](egpa_references.md) | 참고문헌 (75편, PMID 전수 검증) |
+| [egpa_validation_report.md](egpa_validation_report.md) | 검증 보고서 (2026-12-18, v1 FAIL → v2 PASS) |
 
-## mrgsolve 모델 (ODE Model)
+## mrgsolve 모델 (ODE Model) — v2.0
 
-- **구획 구조**: 약물 PK 구획(프레드니솔론·메폴리주맙·벤랄리주맙 depot/중심/말초) + PD 구획(IL-5 free/bound, 호산구 전구체·혈중·조직, Th2 사이토카인, ANCA, 혈관 손상 지수, 천식 FEV1, 심장 침범 지수, IgE, 육아종 부담)
-- **주요 치료 시나리오**: ① 무치료(자연 경과), ② 프레드니솔론 단독, ③ 메폴리주맙 + 프레드니솔론(MIRRA 시험 기반), ④ 벤랄리주맙 + 프레드니솔론, ⑤ 리툭시맙 + 프레드니솔론(ANCA 양성 중증), ⑥ 스테로이드 감량 유지요법(아자티오프린)
-- **보정/근거**: MIRRA 시험(메폴리주맙), MANDARA 시험(벤랄리주맙), Guillevin 등 EGPA 코호트 데이터 참조
+> v1.0(2026-06-19)은 컴파일되지 않았고 한 번도 실행된 적이 없었습니다.
+> 2026-12-18 검증에서 전면 재작성되었습니다. 상세 내용은
+> [검증 보고서](egpa_validation_report.md) 참조.
 
-## Shiny 대시보드 (Dashboard)
-
-6개 탭으로 구성: ① 환자 프로파일(ANCA 상태·기저 호산구 수·FEV1·장기 침범 설정), ② PK 탭(생물학적 제제 및 스테로이드 혈중 농도), ③ 면역 PD 탭(IL-5·호산구·Th2 사이토카인 추이), ④ 임상 엔드포인트(관해율·재발 횟수·FEV1·심장 지표), ⑤ 시나리오 비교(6개 치료 전략 동시 비교), ⑥ 바이오마커(IgE·ANCA 역가·혈관 손상 지수 추이).
+- **시간 단위**: 일(day). 약물량 mg, 농도 mg/L(= µg/mL).
+- **31개 ODE 상태**: 메폴리주맙·벤랄리주맙·프레드니솔론·사이클로포스파마이드·리툭시맙 PK(13) +
+  Th2/ILC2, IL-5, 골수 전구체·혈중·조직 호산구, B세포·형질모세포·ANCA·IgE,
+  혈관염 활성도·기도 염증, 심장·신경·신장 기능장애, VDI·누적 스테로이드·누적 재발 위험·고정 FEV1 손실.
+- **핵심 구조 3가지**
+  1. **IL-5 비의존 호산구 생성 하한**(`F_IL5IND = 0.12`, GM-CSF·IL-3 대리).
+     메폴리주맙이 혈중 호산구를 약 85 %만 줄이고 벤랄리주맙(ADCC)이 95 % 이상
+     줄이는 이유이며, 이 하한이 없으면 모델은 항IL-5 치료로 완치를 예측합니다.
+  2. **혈관염 구동의 3개 축**: 조직 호산구(Hill, 가중치 0.65) · ANCA 호중구 활성화
+     (MPO-ANCA 양성에서만, 0.25) · 잔존 Th2/림프구 축(0.10). 항IL-5 약물은 첫 번째
+     축에만 작용하므로 MIRRA의 부분적 관해율이 재현됩니다.
+  3. **IL-5 중화의 준정상상태(QSS) 처리**. 결합 복합체가 항체 속도로 제거되므로
+     총 IL-5는 상승하고 유리 IL-5는 붕괴합니다(관찰과 일치).
+- **무치료 정상상태**: 모든 면역 상태가 `kin = kout × baseline` 형태여서 활동성
+  질환 상태가 정확한 고정점입니다(1년 상대 drift 2.4 × 10⁻⁷). 손상 적분값만 증가합니다.
+- **8개 치료 시나리오**: ① 무치료 ② 프레드니솔론 단독 ③ 메폴리주맙 300 mg q4w
+  ④ 벤랄리주맙 30 mg ⑤ 리툭시맙 1 g ×2(ANCA 양성) ⑥ 펄스 사이클로포스파마이드(중증)
+  ⑦ 메폴리주맙·ANCA 음성 호산구 표현형 ⑧ 메폴리주맙 중 스테로이드 완전 중단 시도.
+- **가상 임상시험**: 6,000명 후보군에서 MIRRA 적격 기준(3 mg/day에서 관해 유지 불가)을
+  시뮬레이션으로 적용해 500명 등록, ANCA 양성 31 %로 층화, 반응 적응형 스테로이드
+  감량(28일 블록 13회, 재발 시 2단계 증량 후 2블록 유지)으로 3개 군 비교.
+- **보정 결과**: 연간 재발률 위약 2.11 / 메폴리주맙 1.12 (발표값 2.27 / 1.14).
+  검증 34개 중 27개 통과, falsifier 10개 전부 통과. 미달 항목은 보고서 §6에 기재.
 
 ## 실행 방법 (Usage)
 
@@ -67,7 +88,7 @@ dot -Tsvg egpa_qsp_model.dot -o egpa_qsp_model.svg
 
 ## 참고문헌 (References)
 
-자세한 인용은 [egpa_references.md](egpa_references.md) 참조 (약 61편).
+자세한 인용은 [egpa_references.md](egpa_references.md) 참조 (75편, 2026-12-18 기준 PMID 전수 검증).
 
 ---
 *본 모델은 교육·연구 목적의 정성적·반정량적 QSP 모델이며, 실제 임상 의사결정에 직접 사용할 수 없습니다.*

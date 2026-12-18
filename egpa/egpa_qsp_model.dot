@@ -1,7 +1,11 @@
 digraph EGPA_QSP {
-  graph [rankdir=LR, compound=true, fontname="Helvetica", fontsize=11,
+  /* newrank=true: with the legacy ranking pass this graph fails with
+     "Error: trouble in init_rank" because of its cluster-crossing edges.
+     The committed v1 SVG/PNG predate that and were never regenerated.
+     Found at the 2026-12-18 validation. */
+  graph [rankdir=LR, compound=true, newrank=true, fontname="Helvetica", fontsize=11,
          bgcolor="#FAFAFA", splines=true, nodesep=0.4, ranksep=0.9,
-         label="EGPA (Eosinophilic Granulomatosis with Polyangiitis)\nQuantitative Systems Pharmacology Model",
+         label="EGPA (Eosinophilic Granulomatosis with Polyangiitis)\nQuantitative Systems Pharmacology Model v2.0 - 31 ODE states, time in days\nBlunt-ended (T) edges denote inhibition / depletion; arrowheads denote activation",
          labelloc=t, fontsize=14];
   node [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=8, width=1.3, height=0.4];
   edge [fontname="Helvetica", fontsize=7, arrowsize=0.6];
@@ -106,6 +110,15 @@ digraph EGPA_QSP {
     SIGLEC8       [label="Siglec-8\n(Inhibitory Receptor)",     fillcolor="#DDA0DD"];
     EosSurv       [label="Eosinophil\nSurvival Signals",        fillcolor="#DDA0DD"];
     LysoPL        [label="Lysophospholipids\n(PAF/LTC4)",       fillcolor="#9370DB"];
+
+    /* --- IL-5-INDEPENDENT EOSINOPOIETIC FLOOR (v2.0) ------------------
+       The structural reason mepolizumab removes only ~85 % of blood
+       eosinophils while benralizumab removes >95 %: taking IL-5 away
+       leaves GM-CSF and IL-3 signalling intact, whereas ADCC against
+       IL-5Ra kills the cell itself.  F_IL5IND = 0.12 in the ODE model. */
+    IL3           [label="IL-3",                                fillcolor="#C8A2C8"];
+    EosFloor      [label="IL-5-INDEPENDENT\neosinopoietic floor\nF_IL5IND = 0.12",
+                   fillcolor="#8B008B", fontcolor="white", penwidth=2];
   }
 
   /* ================================================================
@@ -237,7 +250,7 @@ digraph EGPA_QSP {
     MepoSC        [label="Mepolizumab\nSC Dose (300mg)",        fillcolor="#FFB6C1"];
     MepoC         [label="Mepolizumab\nCentral (C1)",           fillcolor="#FF69B4"];
     MepoP         [label="Mepolizumab\nPeripheral (C2)",        fillcolor="#FF69B4"];
-    MepoIL5       [label="Mepo:IL-5\nComplex (TMDD)",           fillcolor="#FF1493"];
+    MepoIL5       [label="Mepo:IL-5 complex\nquasi-steady state\nKD = 4.2 pM",      fillcolor="#FF1493"];
 
     /* Benralizumab (anti-IL-5Rα mAb) */
     BenraSC       [label="Benralizumab\nSC Dose (30mg)",        fillcolor="#FFB6C1"];
@@ -292,6 +305,16 @@ digraph EGPA_QSP {
     PGI2          [label="Patient Global\nImpression",           fillcolor="#87CEFA"];
     CRPL          [label="CRP & ESR\n(Inflammation)",           fillcolor="#6495ED"];
   }
+
+  /* ---- IL-5-independent eosinopoietic floor (v2.0) ---- */
+  GMCSF    -> EosFloor [label="IL-5-independent\ndrive"];
+  IL3      -> EosFloor [label="IL-5-independent\ndrive"];
+  EosFloor -> EosProd  [label="irreducible 12 % of\neosinopoiesis", penwidth=2];
+  IL5      -> EosProd  [label="88 % of drive\nKM = 6 pg/mL"];
+  MepoIL5  -> EosFloor [label="NOT reachable by\nIL-5 neutralisation",
+                        style=dashed, color="#808080"];
+  BenraC   -> EosFloor [label="bypassed: ADCC kills\nthe cell, not the signal",
+                        color="#DC143C", arrowhead=tee, penwidth=1.6];
 
   /* ================================================================
      EDGES — Trigger → Innate
@@ -538,22 +561,21 @@ digraph EGPA_QSP {
      Drug PK Flows
   ================================================================ */
   /* Mepolizumab */
-  MepoSC        -> MepoC       [label="SC abs\n(F≈80%)\nka=0.004/h"];
-  MepoC         -> MepoP       [label="k12=0.01/h"];
-  MepoP         -> MepoC       [label="k21=0.008/h"];
-  MepoC         -> MepoIL5     [label="IL-5 binding\nkon"];
-  MepoIL5       -> MepoC       [label="koff"];
+  MepoSC        -> MepoC       [label="SC absorption\nF=0.80, ka=0.19/day"];
+  MepoC         -> MepoP       [label="Q=0.28 L/day"];
+  MepoP         -> MepoC       [label="Vp=4.5 L"];
+  MepoC         -> MepoIL5     [label="binding in\n4-5 log molar excess"];
   IL5           -> MepoIL5     [label="target"];
 
   /* Benralizumab */
-  BenraSC       -> BenraC      [label="SC abs\n(F≈59%)"];
+  BenraSC       -> BenraC      [label="SC absorption\nF=0.59, ka=0.19/day"];
   BenraC        -> BenraP      [label="k12"];
   BenraP        -> BenraC      [label="k21"];
-  BenraC        -> IL5Ra       [label="blocks IL-5Rα\n+ ADCC kill"];
+  BenraC        -> IL5Ra       [label="binds IL-5Rα\n-> ADCC killing"];
 
   /* Prednisolone */
-  PredDose      -> PredC       [label="oral F≈82%"];
-  PredC         -> PredEff     [label="effect site"];
+  PredDose      -> PredC       [label="oral F=0.82\nka=60/day, CL=190 L/day"];
+  PredC         -> PredEff     [label="effect site\nke0=1.0/day"];
 
   /* Cyclophosphamide */
   CycloIV       -> CycloC      [label="IV"];
@@ -572,43 +594,42 @@ digraph EGPA_QSP {
      Drug PD Effects
   ================================================================ */
   /* Mepolizumab */
-  MepoIL5       -> BloodEos    [label="↓ IL-5 →\n↓ eos", color="#DC143C"];
-  MepoIL5       -> TissueEos   [label="↓", color="#DC143C"];
-  MepoIL5       -> EosProd     [label="↓ BM\nproduction", color="#DC143C"];
+  MepoIL5       -> BloodEos    [label="free IL-5 removed\n-> eos fall ~85%", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  MepoIL5       -> TissueEos   [label="↓", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  MepoIL5       -> EosProd     [label="↓ BM\nproduction", color="#DC143C", arrowhead=tee, penwidth=1.3];
 
   /* Benralizumab */
-  BenraC        -> BloodEos    [label="near-zero\ndepletion\n(ADCC)", color="#DC143C"];
-  BenraC        -> TissueEos   [label="deep\ndepletion", color="#DC143C"];
-  BenraC        -> EosProd     [label="↓ IL-5Rα\nblock", color="#DC143C"];
+  BenraC        -> BloodEos    [label="ADCC: near-complete\ndepletion (>95%)", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  BenraC        -> TissueEos   [label="ADCC in tissue\n(60% of blood efficiency)", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  BenraC        -> EosProd     [label="ADCC kill of\nIL-5Ra+ precursors", color="#DC143C", arrowhead=tee, penwidth=1.3];
 
   /* Prednisolone */
-  PredEff       -> Th2         [label="suppresses", color="#DC143C"];
-  PredEff       -> BloodEos    [label="↓", color="#DC143C"];
-  PredEff       -> IL5         [label="↓", color="#DC143C"];
-  PredEff       -> TissueEos   [label="↓", color="#DC143C"];
-  PredEff       -> AntiMPO     [label="↓ ANCA\nproduction", color="#DC143C"];
-  PredEff       -> TNFa        [label="↓", color="#DC143C"];
-  PredEff       -> NecroVasc   [label="↓ inflam.", color="#DC143C"];
+  PredEff       -> Th2         [label="suppresses", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  PredEff       -> BloodEos    [label="↓", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  PredEff       -> TissueEos   [label="↓", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  PredEff       -> AntiMPO     [label="↓ ANCA\nproduction", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  PredEff       -> TNFa        [label="↓", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  PredEff       -> NecroVasc   [label="↓ inflam.", color="#DC143C", arrowhead=tee, penwidth=1.3];
   PredEff       -> OCS_spar    [label="dose sparing\nobjective"];
 
   /* Cyclophosphamide */
-  CycloM        -> BCells      [label="alkylates\n& depletes", color="#DC143C"];
-  CycloM        -> PlasmaCell  [label="depletes", color="#DC143C"];
-  CycloM        -> Neutrophil  [label="↓ function", color="#DC143C"];
-  CycloM        -> AntiMPO     [label="↓ ANCA", color="#DC143C"];
-  CycloM        -> Th2         [label="↓", color="#DC143C"];
+  CycloM        -> BCells      [label="alkylates\n& depletes", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  CycloM        -> PlasmaCell  [label="depletes", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  CycloM        -> Neutrophil  [label="↓ function", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  CycloM        -> AntiMPO     [label="↓ ANCA", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  CycloM        -> Th2         [label="↓", color="#DC143C", arrowhead=tee, penwidth=1.3];
 
   /* Rituximab */
-  RituCD20      -> BCells      [label="depletes\n(ADCC/CDC)", color="#DC143C"];
-  RituCD20      -> PlasmaCell  [label="depletes", color="#DC143C"];
-  RituCD20      -> MemoryB     [label="depletes", color="#DC143C"];
-  RituCD20      -> AntiMPO     [label="↓ ANCA", color="#DC143C"];
-  RituCD20      -> IgE         [label="↓", color="#DC143C"];
+  RituCD20      -> BCells      [label="depletes\n(ADCC/CDC)", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  RituCD20      -> PlasmaCell  [label="depletes", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  RituCD20      -> MemoryB     [label="depletes", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  RituCD20      -> AntiMPO     [label="↓ ANCA", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  RituCD20      -> IgE         [label="↓", color="#DC143C", arrowhead=tee, penwidth=1.3];
 
   /* Azathioprine */
-  AzaC          -> Th2         [label="↓ prolif.", color="#DC143C"];
-  AzaC          -> BCells      [label="↓ prolif.", color="#DC143C"];
-  AzaC          -> NeutPriming [label="↓", color="#DC143C"];
+  AzaC          -> Th2         [label="↓ prolif.", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  AzaC          -> BCells      [label="↓ prolif.", color="#DC143C", arrowhead=tee, penwidth=1.3];
+  AzaC          -> NeutPriming [label="↓", color="#DC143C", arrowhead=tee, penwidth=1.3];
 
   /* ================================================================
      Clinical Endpoints Linkage
