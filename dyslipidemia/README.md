@@ -33,22 +33,26 @@
 
 | 파일 | 설명 |
 |------|------|
-| [dyslip_qsp_model.dot](dyslip_qsp_model.dot) | Graphviz 기계론적 지도 소스 (약 214 노드 / 13 클러스터) |
+| [dyslip_qsp_model.dot](dyslip_qsp_model.dot) | Graphviz 기계론적 지도 소스 (214 노드 / 13 클러스터 / 274 엣지, `newrank=true` 필요) |
 | [dyslip_qsp_model.svg](dyslip_qsp_model.svg) | SVG 벡터 이미지 (확대 가능) |
 | [dyslip_qsp_model.png](dyslip_qsp_model.png) | PNG 이미지 (150 dpi) |
-| [dyslip_mrgsolve_model.R](dyslip_mrgsolve_model.R) | mrgsolve ODE 모델 (약 27 구획 / 6 치료 시나리오) |
-| [dyslip_shiny_app.R](dyslip_shiny_app.R) | Shiny 대시보드 |
-| [dyslip_references.md](dyslip_references.md) | 참고문헌 (약 62편, PubMed 링크) |
+| [dyslip_mrgsolve_model.R](dyslip_mrgsolve_model.R) | mrgsolve ODE 모델 v2.0.0 (29 구획 / 14 치료 시나리오) |
+| [dyslip_shiny_app.R](dyslip_shiny_app.R) | Shiny 대시보드 v2.0.0 (8개 탭, 위 mrgsolve 모델을 그대로 구동) |
+| [dyslip_references.md](dyslip_references.md) | 참고문헌 76편 (전부 PubMed 대조 검증 완료) |
+| [dyslip_calibration_checks.R](dyslip_calibration_checks.R) | 보정·구조 검증 배터리 (56개 항목) |
+| [dyslip_calibration_results.csv](dyslip_calibration_results.csv) | 검증 배터리 결과 (55/56 통과) |
+| [dyslip_shiny_test.R](dyslip_shiny_test.R) | headless Chromium Shiny 구동 검사 |
+| [dyslip_validation_report.md](dyslip_validation_report.md) | 2026-12-18 검증 보고서 (v1 FAIL → v2 PASS) |
 
 ## mrgsolve 모델 (ODE Model)
 
 - **구획 구조**: 약물 PK 구획(아토르바스타틴·에볼로쿠맙·에제티미브·인클리시란 각 depot/중심/말초) + PD 구획(HMG-CoA, 메발론산, 간 콜레스테롤, 지단백 동역학, LDL-C, HDL-C, TG, PCSK9, LDLR, 죽상경화 지표)
-- **주요 치료 시나리오**: ① 무치료(자연 경과), ② 스타틴 단독(아토르바스타틴 40 mg), ③ 스타틴 + 에제티미브, ④ 스타틴 + PCSK9 억제제(에볼로쿠맙 140 mg Q2W), ⑤ 3제 병합(스타틴 + 에제티미브 + 에볼로쿠맙), ⑥ 인클리시란 + 스타틴(ORION 시험 기반)
+- **주요 치료 시나리오 (14종)**: 무치료 · 아토르바스타틴 40/80 mg · 로수바스타틴 20/40 mg · 스타틴+에제티미브 · 스타틴+에볼로쿠맙 140 mg Q2W · 스타틴+알리로쿠맙 75 mg Q2W · 3제 병합 · 스타틴+인클리시란 · 에볼로쿠맙 단독 · 에제티미브 단독 · 벰페도산+에제티미브 · 스타틴+페노피브레이트
 - **보정/근거**: FOURIER(에볼로쿠맙), ODYSSEY OUTCOMES(알리로쿠맙), ORION-10/11(인클리시란), 4S/WOSCOPS 스타틴 임상시험 데이터 참조
 
 ## Shiny 대시보드 (Dashboard)
 
-6개 탭으로 구성: ① 환자 프로파일(기저 LDL-C·HDL-C·TG·심혈관 위험도 설정), ② PK 탭(4개 약물 혈중 농도 및 PCSK9 수준), ③ 지질 PD 탭(LDL-C·HDL-C·TG·non-HDL-C 추이), ④ 임상 엔드포인트(10년 ASCVD 위험 변화·LDL 목표 달성률), ⑤ 시나리오 비교(6개 치료 전략 동시 비교), ⑥ 바이오마커(PCSK9·LDLR·죽상경화 플라크 부피 추이).
+8개 탭으로 구성 (모든 그래프가 위 mrgsolve 모델을 직접 구동): ① 환자 프로파일(기저 LDL-C·HDL-C·TG·심혈관 위험도 설정), ② PK 탭(4개 약물 혈중 농도 및 PCSK9 수준), ③ 지질 PD 탭(LDL-C·HDL-C·TG·non-HDL-C 추이), ④ 임상 엔드포인트(10년 ASCVD 위험 변화·LDL 목표 달성률), ⑤ 시나리오 비교(6개 치료 전략 동시 비교), ⑥ 바이오마커(PCSK9·LDLR·죽상경화 플라크 부피 추이).
 
 ## 실행 방법 (Usage)
 

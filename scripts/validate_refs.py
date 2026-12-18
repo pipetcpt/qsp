@@ -193,12 +193,35 @@ def _parse_bullets(text):
     return _blocks_to_refs(keep)
 
 
+def _unlink(m):
+    """Replace a markdown link with its anchor text when that text is the citation.
+
+    Most files write "Author. Title. *Journal*. PMID: N" as plain text next to a
+    bare or short link, so dropping the link entirely was safe.  About a dozen
+    files instead wrap the *whole citation* in the link text
+    ("[Goldstein JL, Brown MS. 1990. Regulation of the mevalonate pathway.
+    *Nature*. PMID: 1969820](https://pubmed...)"), leaving only the indented
+    italic annotation behind once the link was deleted.  The annotation was then
+    compared with the PubMed title and every reference in the file was reported
+    as a mismatch -- including the correct ones -- so the genuinely wrong PMIDs
+    were invisible among them.  (Found during the 2026-12-18 dyslipidemia
+    validation, where the file's 60 references scored 0/60 although many were
+    right.)  Anchor text short enough to be a label ("PMID 12345", "link",
+    "Sabatine 2017") is still dropped; only a run of words long enough to carry
+    a title is kept.
+    """
+    anchor = m.group(0)[1:m.group(0).rindex("](")]
+    if len(re.findall(r"[A-Za-z]{3,}", anchor)) >= 5:
+        return " " + anchor + " "
+    return ""
+
+
 def _blocks_to_refs(blocks):
     refs = []
     for b in blocks:
         t = b["text"]
         pm = PMID_RE.search(t)
-        nolink = re.sub(r"\[[^\]]*\]\([^)]*\)", "", t)
+        nolink = re.sub(r"\[[^\]]*\]\([^)]*\)", _unlink, t)
         # Some files write the link bare rather than as [text](url); left in,
         # the URL survives the sentence split and is picked as the title.
         nolink = re.sub(r"<?https?://\S+", "", nolink)
@@ -253,7 +276,22 @@ def _blocks_to_refs(blocks):
         # where this flagged 20 of 60 correct references.)
         plain = re.sub(r",?\s+et\s+al\.", ".", plain)
         # "Authors. Title. Journal. Year;..." -> title is the 2nd sentence-ish chunk
-        parts = [p.strip() for p in re.split(r"\.\s+", plain) if p.strip()]
+        # Everything from the "PMID" marker onwards is the identifier plus, in
+        # the files that carry one, the indented annotation; and the chunk
+        # directly before it is the journal name.  Both are poor title
+        # candidates, and the journal wins outright whenever the real title is
+        # only two words ("Familial hypercholesterolaemia." compared against
+        # "Nat Rev Dis Primers").  (Found during the 2026-12-18 dyslipidemia
+        # validation.)  Trim them before the sentence split; keep the full text
+        # when trimming would leave too little to work with.
+        title_src = plain
+        _mp = re.search(r"\bPMID\b", plain)
+        if _mp:
+            _head = [p.strip() for p in re.split(r"\.\s+", plain[:_mp.start()])
+                     if p.strip()]
+            if len(_head) >= 4:
+                title_src = ". ".join(_head[:-1]) + "."
+        parts = [p.strip() for p in re.split(r"\.\s+", title_src) if p.strip()]
         # The bullet files put the title in single-asterisk italics
         # ("Author X et al. *Title.* Journal Year. [PMID n](...)").  Using it
         # directly beats the sentence split, which breaks any title that

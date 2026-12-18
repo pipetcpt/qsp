@@ -11,6 +11,10 @@ digraph DyslipidemiaQSP {
 
     graph [
         rankdir=LR,
+        // newrank=true is required: the 13 clusters form a cycle (hepatic synthesis ->
+        // LDLR/PCSK9 -> lipoproteins -> hepatic uptake), and without global ranking dot
+        // aborts with "trouble in init_rank" and renders nothing. (2026-12-18 validation.)
+        newrank=true,
         fontname="Helvetica",
         fontsize=11,
         label="Dyslipidemia QSP Mechanistic Map\nCholesterol Synthesis · Lipoprotein Metabolism · Reverse Cholesterol Transport · Drug Mechanisms",
