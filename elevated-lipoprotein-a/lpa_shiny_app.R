@@ -34,7 +34,13 @@ library(DT)
 
 ## Load the model from the companion file (keeps ONE source of truth for
 ## the equations; the app never redefines them).
-LPA_MODEL_ONLY <- TRUE
+## NOTE: runApp() evaluates app.R in its own environment, but source(local =
+## FALSE) evaluates the model file in globalenv, from which a plain
+## `LPA_MODEL_ONLY <- TRUE` here is NOT visible.  The flag must be set in
+## globalenv explicitly, or the model file's RUN 1-4 driver block executes on
+## every app start (~70 s of 20 scenarios and two 62-year runs, printed to the
+## console).  Found by the 2026-12-18 validation.
+assign("LPA_MODEL_ONLY", TRUE, envir = globalenv())
 source("lpa_mrgsolve_model.R", local = FALSE, echo = FALSE)
 ## `mod` is now available.
 
@@ -232,9 +238,17 @@ server <- function(input, output, session) {
 
   ## ---- tab 3 : PK ----------------------------------------------------
   output$pk_plot <- renderPlot({
-    sim() %>%
+    pk <- sim() %>%
       select(time, CPELL, CMUV, CEVO, CSTA, CZIL, COBI, SIR_RISC) %>%
-      pivot_longer(-time) %>% filter(value > 0) %>%
+      pivot_longer(-time) %>% filter(value > 0)
+    ## With no drug (or apheresis alone, which is not a dosed compartment)
+    ## every PK series is identically zero and facet_wrap() would abort.
+    if (nrow(pk) == 0) {
+      return(ggplot() + annotate("text", x = 0, y = 0, size = 5, colour = "grey30",
+               label = "투여 중인 약물이 없습니다 — 좌측에서 치료를 선택하십시오.\n(No dosed drug selected.)") +
+             theme_void())
+    }
+    pk %>%
       mutate(name = recode(name,
         CPELL = "펠라카르센 간 (mg/L)", CMUV = "무발라플린 혈장 (mg/L)",
         CEVO = "에볼로쿠맙 혈장 (mg/L)", CSTA = "스타틴 혈장 (mg/L)",

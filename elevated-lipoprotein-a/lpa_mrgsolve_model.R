@@ -27,20 +27,23 @@
 ##       clearance is.  This single asymmetry is the whole clearance-drug
 ##       story and the model DERIVES rather than asserts it:
 ##
-##         evolocumab -> LDLR 1.00 -> 2.75
-##            LDL  clearance 0.350 -> 0.875  (x2.50)  => LDL-C   -60.0%
-##            Lp(a) clearance 0.250 -> 0.355 (x1.42)  => Lp(a)   -29.6%
+##         evolocumab -> LDLR 1.00 -> 2.73 (dosing-cycle mean; 2.67-2.78)
+##            LDL  clearance 0.350 -> 0.869  (x2.48)  => LDL-C   -59.3%
+##            Lp(a) clearance 0.250 -> 0.354 (x1.42)  => Lp(a)   -30.1%
 ##
-##         high-intensity statin -> LDLR 1.00 -> 1.78
-##            Lp(a) clearance 0.250 -> 0.297           => Lp(a)  -15.7%
-##            but LPA transcription x1.30 (sterol-responsive element)
-##            => NET Lp(a)  +9.6%   <- the observed statin paradox,
+##         high-intensity statin -> LDLR 1.00 -> 1.71 (cycle mean;
+##            1.78 is the Emax value at FSTAT = 1, which daily dosing
+##            does not quite reach: mean FSTAT = 0.89)
+##            Lp(a) clearance 0.250 -> 0.293           => Lp(a)  -14.6%
+##            but LPA transcription x1.27 (sterol-responsive element)
+##            => NET Lp(a)  +8.1%   <- the observed statin paradox,
 ##            produced by two terms with opposite signs, not by a rule.
 ##
 ##       The same arithmetic makes a falsifiable prediction: in a patient
 ##       with NO functional LDL receptor (HoFH, FLDLRFN = 0.05) the
 ##       offsetting clearance gain disappears and a statin should raise
-##       Lp(a) by the full transcriptional ~30%.  Scenario 19 runs it.
+##       Lp(a) by the full transcriptional ~30%.  Scenario 18 runs it
+##       (ACHIEVED +25.9%).
 ##
 ##  (C)  A SECOND, INDEPENDENT DRUGGABLE NODE — particle assembly.
 ##       Free apo(a) is a separate state (APOA_FR).  Assembly-directed
@@ -101,9 +104,17 @@
 ##  Requires: mrgsolve (>= 1.0), dplyr, tidyr, ggplot2
 ##
 ##  All 50 ODEs were independently re-implemented in Python and
-##  integrated with a fixed-step RK4 solver; every "ACHIEVED" figure in
-##  the notes at the bottom of this file is a measured output of that
-##  cross-check, not an aspiration.  It found five defects, listed there.
+##  integrated with a fixed-step RK4 solver; that cross-check found the
+##  five defects listed in the notes at the bottom of this file.
+##
+##  VALIDATED 2026-12-18 (see ../validation.md).  Every "ACHIEVED"
+##  figure in those notes has since been re-measured by RUNNING THIS
+##  FILE in R with mrgsolve/lsoda, and the figures printed there are
+##  now the R values.  The two integrators agreed to <0.5 percentage
+##  points everywhere; the only figures that moved materially were the
+##  age-65 hazard ratio (2.29 -> 2.13, which was inconsistent with its
+##  own printed PAV and VULN) and the statin LDLR, which was quoted at
+##  its Emax rather than its dosing-cycle mean.
 ## =====================================================================
 
 library(mrgsolve)
@@ -931,11 +942,13 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##  (sources are itemised in lpa_references.md; the section numbers below
 ##   refer to that file)
 ## ---------------------------------------------------------------------
-##  Every "ACHIEVED" figure below is the output of an independent
-##  re-implementation of these same 50 ODEs in Python with a fixed-step
-##  RK4 integrator, run from the same parameter vector.  They are
-##  measured, not intended.  Writing that cross-check is what found the
-##  five defects listed at the end of this block.
+##  Every "ACHIEVED" figure below is a measured output of RUNNING THIS
+##  FILE (mrgsolve/lsoda, atol 1e-9, rtol 1e-7), re-measured on
+##  2026-12-18.  They are measured, not intended.  An independent
+##  re-implementation of the same 50 ODEs in Python with a fixed-step
+##  RK4 integrator agrees with all of them to <0.5 percentage points,
+##  and writing that cross-check is what found the five defects listed
+##  at the end of this block.
 ##
 ##   1. Lp(a) FCR.  Anchor: kinetic studies give FCR 0.20-0.35 pools/day,
 ##      INVARIANT across a 10-fold concentration range (refs sec. 4).
@@ -949,11 +962,12 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##      is NOT fitted.  KLDLR_LPA/KCAT0 = 24% is set from the receptor
 ##      biology; evolocumab drives LDLR 1.00 -> 2.75 in the model, and
 ##      the two answers then fall out of the same receptor change:
-##          ACHIEVED  LDL-P -59.0%   Lp(a) -30.1%
+##          ACHIEVED  LDL-P -59.3%   Lp(a) -30.1%
 ##
 ##   3. Statin paradox.  Anchor: meta-analyses give +8 to +20% Lp(a).
-##      Two opposing terms: clearance (LDLR 1.00 -> 1.78, worth -15.7%)
-##      and transcription (x1.30 via the sterol-responsive element).
+##      Two opposing terms: clearance (LDLR 1.00 -> 1.71 over the
+##      dosing cycle, worth -14.6%) and transcription (x1.27 via the
+##      sterol-responsive element).
 ##          ACHIEVED  net +8.1%,  LDL-P -38.2%
 ##      ESTA = 0.30 is the only quantity fitted to this endpoint, and it
 ##      is a derived requirement: given the clearance arithmetic, nothing
@@ -978,8 +992,9 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##      statin LOWER Lp(a) by 4%, inverting a well-established finding.
 ##
 ##   6. Pelacarsen.  Anchor: 80 mg monthly, Lp(a) -80% (refs sec. 9).
-##          ACHIEVED  -74% at wk 4, -80.7% at wk 13, nadir -81.2% at
-##                    wk 26, -79.3% at 2 yr;  apoB -11.3% (obs. ~-13%)
+##          ACHIEVED  -74.2% at wk 4, -80.7% at wk 13, -81.2% at wk 26,
+##                    nadir -81.4% at wk 54, -79.4% at 2 yr;
+##                    apoB -11.3% (obs. ~-13%)
 ##      The 13-week onset is not a fitted delay: it is the hepatic ASO
 ##      half-life (23 d) filling the liver compartment.
 ##
@@ -1004,24 +1019,25 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##      hsCRP -92% in non-inflamed patients; MEASURE (tocilizumab) -37%
 ##      in rheumatoid arthritis.  ONE equation, only the IL-6 level
 ##      changed between the two runs.
-##          ACHIEVED  IL-6 2.7 pg/mL : Lp(a) -26.6%,  hsCRP -92.5%
-##          ACHIEVED  IL-6  21 pg/mL : Lp(a) -33.5%,  hsCRP -96.3%
+##          ACHIEVED  IL-6 2.7 pg/mL : Lp(a) -26.6%,  hsCRP -92.9%
+##          ACHIEVED  IL-6 20.7 pg/mL: Lp(a) -33.2%,  hsCRP -96.7%
 ##
 ##  10. The feed-forward loop is real but WEAK, and saying so is the
 ##      result.  Lp(a) -> OxPL -> monocyte -> IL-6 -> LPA promoter.
-##          ACHIEVED  open-loop gain g = 0.019, amplification 1.019
+##          ACHIEVED  open-loop gain g = 0.020, amplification 1.021
 ##      i.e. clinically negligible.  What is NOT negligible is the TONIC
 ##      IL-6 term: at IL-6 2 pg/mL the promoter multiplier is already
 ##      1.33, so a quarter of basal LPA transcription is IL-6-driven.
 ##      That, not the loop, is what anti-IL-6 removes.
 ##
 ##  11. Lipoprotein apheresis.  Anchor: 60-70% acute removal per session.
-##          ACHIEVED  weekly: nadir -65.7%, true time-averaged -33.8%
-##                    q2w:    nadir -62.9%, true time-averaged -18.8%
+##          ACHIEVED  weekly: nadir -66.6%, true time-averaged -33.9%
+##                    q2w:    nadir -63.0%, true time-averaged -19.0%
 ##      Note the model computes a genuine time integral.  The "30-35%
 ##      interval mean" usually quoted is the average of pre- and
 ##      post-session values, which is not the same quantity and is
-##      systematically more favourable.
+##      systematically more favourable (-40.3% weekly, -32.9% q2w,
+##      against the true integrals above).
 ##
 ##  12. Muvalaplin — AND THE ONE PLACE THE MODEL DOES NOT CLOSE.
 ##      Anchor: KRAKEN reported -85.8% by an intact-Lp(a) assay and
@@ -1078,13 +1094,15 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##  16. Risk time constants.  Inputs: the 70/30 split between plaque
 ##      burden and vulnerability, and their two half-lives (14 yr, 62 d).
 ##      Nothing else was fitted.
-##          ACHIEVED  lifelong 250 vs 25 nmol/L: HR 2.29 at age 65
-##                    (PAV 44.0 vs 29.8%, VULN 1.448 vs 1.000)
+##          ACHIEVED  lifelong 250 vs 25 nmol/L: HR 2.13 at age 65
+##                    (PAV 44.0 vs 29.8%, VULN 1.448 vs 1.000,
+##                     LYSRES 1.324 vs 1.066; ln-HR terms 0.528 slow +
+##                     0.208 fast + 0.019 arm-3)
 ##          ACHIEVED  80% reduction from age 60, integrated over 5 years:
-##                    RRR 20.0%
+##                    RRR 20.6%
 ##          ACHIEVED  lifelong-low vs lifelong-high over the same 5 yr:
 ##                    RRR 53.1%
-##          ACHIEVED  ratio = 2.65x
+##          ACHIEVED  ratio = 2.58x
 ##      The ~3x gap between Mendelian randomisation and a 5-year trial is
 ##      thus not a correction factor. It is what two time constants do.
 ##
