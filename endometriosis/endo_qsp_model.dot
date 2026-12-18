@@ -1,7 +1,7 @@
 // ============================================================
 // Endometriosis QSP Mechanistic Map
 // Quantitative Systems Pharmacology Model
-// Version: 1.0  Date: 2026-06-20
+// Version: 2.0  Date: 2026-12-18 (validated; v1.0 2026-06-20)
 // Coverage: HPO Axis · Ectopic Lesion Biology · Peritoneal Inflammation
 //           Angiogenesis · Pain Signaling · Immune Dysregulation
 //           Oxidative Stress · Drug PK/PD · Clinical Endpoints
@@ -10,12 +10,12 @@
 digraph EndometriosisQSP {
 
     graph [
-        rankdir = TB
+        rankdir = LR
         fontname = "Helvetica"
         fontsize = 11
-        label = "Endometriosis QSP Mechanistic Map\nv1.0 · 2026-06-20"
+        label = "Endometriosis QSP Mechanistic Map\nv2.0 · validated 2026-12-18 · flat-headed (tee) arrows = inhibition"
         labelloc = t
-        splines = ortho
+        splines = true
         overlap = false
         nodesep = 0.35
         ranksep = 0.6
@@ -391,14 +391,14 @@ digraph EndometriosisQSP {
 
     // Feedback
     E2_ovarian -> E2_neg_feedback [color="#E74C3C"]
-    E2_neg_feedback -> FSH [color="#E74C3C" label="inhibits" style=dashed]
-    E2_neg_feedback -> LH [color="#E74C3C" style=dashed]
+    E2_neg_feedback -> FSH [ label="inhibits" arrowhead=tee color="#C0392B"]
+    E2_neg_feedback -> LH [ arrowhead=tee color="#C0392B"]
     E2_ovarian -> E2_pos_feedback [color="#27AE60" style=dashed label="mid-cycle"]
     E2_pos_feedback -> LH_surge [color="#27AE60" penwidth=2]
     P4_luteal -> P4_neg_feedback [color="#9B59B6"]
-    P4_neg_feedback -> GnRH_pulse [color="#E74C3C" label="↓ frequency" style=dashed]
-    Inhibin_B -> FSH [color="#E74C3C" label="inhibits" style=dashed]
-    Inhibin_A -> FSH [color="#E74C3C" style=dashed]
+    P4_neg_feedback -> GnRH_pulse [ label="↓ frequency" arrowhead=tee color="#C0392B"]
+    Inhibin_B -> FSH [ label="inhibits" arrowhead=tee color="#C0392B"]
+    Inhibin_A -> FSH [ arrowhead=tee color="#C0392B"]
 
     // Endometrium cycle
     E2_ovarian -> Endometrium_proliferative [color="#FF6B9D"]
@@ -406,8 +406,8 @@ digraph EndometriosisQSP {
     Endometrium_secretory -> Menstruation [color="#E74C3C" label="P4 withdrawal"]
     Endometrium_proliferative -> Menstruation [color="#E74C3C" style=dashed]
     GnRH_receptor -> GnRH_receptor_downreg [color="#E74C3C" style=dashed label="prolonged stim"]
-    GnRH_receptor_downreg -> FSH [color="#E74C3C" style=dashed]
-    GnRH_receptor_downreg -> LH [color="#E74C3C" style=dashed]
+    GnRH_receptor_downreg -> FSH [ arrowhead=tee color="#C0392B"]
+    GnRH_receptor_downreg -> LH [ arrowhead=tee color="#C0392B"]
 
     // ==========================================================
     // INTRA-CLUSTER EDGES — Ectopic Lesion
@@ -417,7 +417,7 @@ digraph EndometriosisQSP {
     Peritoneal_attachment -> Implant_formation [color="#E74C3C"]
     Implant_formation -> Lesion_volume [color="#E74C3C"]
     Lesion_proliferation -> Lesion_volume [color="#E74C3C" label="+ growth"]
-    Lesion_apoptosis -> Lesion_volume [color="#27AE60" label="- regression"]
+    Lesion_apoptosis -> Lesion_volume [ label="- regression" arrowhead=tee color="#C0392B"]
     Lesion_invasion -> Lesion_volume [color="#E74C3C" style=dashed label="deep endo"]
 
     // Receptor / TF cascade at lesion
@@ -426,8 +426,8 @@ digraph EndometriosisQSP {
     ERalpha -> Lesion_proliferation [color="#E74C3C" penwidth=2]
     ERalpha -> BCL2 [color="#E74C3C"]
     ERalpha -> Survivin [color="#E74C3C"]
-    BCL2 -> Lesion_apoptosis [color="#E74C3C" label="inhibits" style=dashed]
-    Survivin -> Lesion_apoptosis [color="#E74C3C" style=dashed]
+    BCL2 -> Lesion_apoptosis [ label="inhibits" arrowhead=tee color="#C0392B"]
+    Survivin -> Lesion_apoptosis [ arrowhead=tee color="#C0392B"]
     SF1 -> CYP19A1 [color="#E74C3C" penwidth=2]
     CYP19A1 -> E2_local [color="#FF6B9D" penwidth=2 label="converts\nandrogen→E2"]
     E2_local -> E2_local_amplification [color="#FF1493" penwidth=2]
@@ -435,8 +435,8 @@ digraph EndometriosisQSP {
     PR_A -> Progesterone_resistance [color="#8E44AD"]
     PR_B -> Progesterone_resistance [color="#8E44AD" style=dashed]
     Progesterone_resistance -> Lesion_proliferation [color="#E74C3C" style=dashed]
-    HOXA10 -> Lesion_proliferation [color="#27AE60" label="suppresses" style=dashed]
-    ERbeta -> HOXA10 [color="#E74C3C" label="↓ HOXA10" style=dashed]
+    HOXA10 -> Lesion_proliferation [ label="suppresses" arrowhead=tee color="#C0392B"]
+    ERbeta -> HOXA10 [ label="↓ HOXA10" arrowhead=tee color="#C0392B"]
     Stromal_cells -> MMP_ectopic [color="#E74C3C"]
     MMP_ectopic -> Lesion_invasion [color="#E74C3C"]
     Endometrial_cells_shed -> EMT [color="#E74C3C" style=dashed]
@@ -455,8 +455,8 @@ digraph EndometriosisQSP {
     Macrophage_activation -> RANTES [color="#E67E22"]
     IL1beta -> NFkB_activation [color="#E67E22"]
     TNFalpha -> NFkB_activation [color="#E67E22"]
-    NFkB_activation -> IkB [color="#E74C3C" label="degrades IκB" style=dashed]
-    IkB -> NFkB [color="#E74C3C" label="inhibits" style=dashed]
+    NFkB_activation -> IkB [ label="degrades IκB" arrowhead=tee color="#C0392B"]
+    IkB -> NFkB [ label="inhibits" arrowhead=tee color="#C0392B"]
     NFkB_activation -> NFkB [color="#E67E22" penwidth=2]
     NFkB -> COX2 [color="#E67E22" penwidth=2]
     NFkB -> IL6 [color="#E67E22"]
@@ -472,9 +472,9 @@ digraph EndometriosisQSP {
     cAMP -> SF1 [color="#E67E22" label="PKA activates SF-1" penwidth=2]
     PGE2 -> PGE2_arom_loop [color="#FF4500" penwidth=2]
     PGE2_arom_loop -> CYP19A1 [color="#FF4500" penwidth=2 label="↑ aromatase"]
-    MMP1 -> TIMP1 [color="#27AE60" label="balanced by" style=dashed]
-    MMP2 -> TIMP1 [color="#27AE60" style=dashed]
-    MMP9 -> TIMP1 [color="#27AE60" style=dashed]
+    MMP1 -> TIMP1 [ label="balanced by" arrowhead=tee color="#C0392B"]
+    MMP2 -> TIMP1 [ arrowhead=tee color="#C0392B"]
+    MMP9 -> TIMP1 [ arrowhead=tee color="#C0392B"]
 
     // ==========================================================
     // INTRA-CLUSTER EDGES — Angiogenesis
@@ -487,7 +487,7 @@ digraph EndometriosisQSP {
     VEGFR2 -> Vessel_permeability [color="#1ABC9C"]
     VEGFR1 -> Neovascularization [color="#1ABC9C" style=dashed label="weaker signal"]
     Angiopoietin1 -> Neovascularization [color="#1ABC9C" label="stabilize"]
-    Angiopoietin2 -> Neovascularization [color="#E74C3C" label="destabilize" style=dashed]
+    Angiopoietin2 -> Neovascularization [ label="destabilize" arrowhead=tee color="#C0392B"]
     bFGF -> FGFR1 [color="#1ABC9C"]
     FGFR1 -> Neovascularization [color="#1ABC9C"]
     EGF -> EGFR [color="#1ABC9C"]
@@ -531,10 +531,10 @@ digraph EndometriosisQSP {
     // INTRA-CLUSTER EDGES — Immune
     // ==========================================================
     NK_cells -> NK_cytotoxicity [color="#2980B9"]
-    NK_cytotoxicity -> Endometrial_cells_shed [color="#27AE60" label="should kill" style=dashed]
+    NK_cytotoxicity -> Endometrial_cells_shed [ label="should kill" arrowhead=tee color="#C0392B"]
     Tregs -> IL10 [color="#2980B9"]
     Tregs -> TGF_beta [color="#2980B9"]
-    IL10 -> Macrophage_activation [color="#27AE60" label="suppresses" style=dashed]
+    IL10 -> Macrophage_activation [ label="suppresses" arrowhead=tee color="#C0392B"]
     TGF_beta -> Tregs [color="#2980B9" label="expand Tregs"]
     TGF_beta -> Th17 [color="#2980B9" style=dashed label="±"]
     Th17 -> IL17 [color="#2980B9"]
@@ -558,9 +558,9 @@ digraph EndometriosisQSP {
     Lipid_peroxidation -> MDA [color="#F39C12"]
     ROS -> DNA_damage [color="#F39C12"]
     ROS -> Mitochondrial_dysfunction [color="#F39C12"]
-    SOD -> ROS [color="#27AE60" label="dismutase" style=dashed]
-    Catalase -> ROS [color="#27AE60" style=dashed]
-    GPx -> Lipid_peroxidation [color="#27AE60" style=dashed]
+    SOD -> ROS [ label="dismutase" arrowhead=tee color="#C0392B"]
+    Catalase -> ROS [ arrowhead=tee color="#C0392B"]
+    GPx -> Lipid_peroxidation [ arrowhead=tee color="#C0392B"]
     Nrf2 -> SOD [color="#27AE60"]
     Nrf2 -> Catalase [color="#27AE60"]
     Nrf2 -> GPx [color="#27AE60"]
@@ -588,8 +588,8 @@ digraph EndometriosisQSP {
     Dienogest -> Dienogest_PK [color="#8E44AD"]
     Dienogest_PK -> PR_A [color="#9B59B6"]
     Dienogest_PK -> PR_B [color="#9B59B6"]
-    Dienogest_PK -> COX2 [color="#E74C3C" style=dashed label="↓ COX-2"]
-    Dienogest_PK -> Lesion_proliferation [color="#E74C3C" style=dashed label="antiproliferative"]
+    Dienogest_PK -> COX2 [ label="↓ COX-2" arrowhead=tee color="#C0392B"]
+    Dienogest_PK -> Lesion_proliferation [ label="antiproliferative" arrowhead=tee color="#C0392B"]
 
     // Aromatase inhibitors
     Letrozole -> Letrozole_PK [color="#1ABC9C"]
@@ -610,9 +610,7 @@ digraph EndometriosisQSP {
 
     // PGE2 → Aromatase (positive feedback loop — KEY)
     PGE2 -> CYP19A1 [color="#FF4500" penwidth=3 label="PGE2→Aromatase\nkey loop" constraint=false]
-    CYP19A1 -> E2_local [color="#FF6B9D" penwidth=2 constraint=false]
     E2_local -> COX2 [color="#FF4500" penwidth=2 label="E2→COX-2\nloop" constraint=false]
-    COX2 -> PGE2 [color="#E67E22" penwidth=2 constraint=false]
 
     // Inflammation → Pain
     IL1beta -> NGF [color="#8E44AD" penwidth=2 label="IL-1β→NGF" constraint=false]
@@ -636,39 +634,37 @@ digraph EndometriosisQSP {
 
     // HIF-1α → VEGF → neovascularization → lesion growth
     Lesion_volume -> HIF1alpha [color="#1ABC9C" label="hypoxia in lesion" constraint=false]
-    HIF1alpha -> VEGF_A [color="#1ABC9C" penwidth=2 constraint=false]
     VEGF_A -> Neovascularization [color="#1ABC9C" penwidth=2 constraint=false]
-    Neovascularization -> Lesion_volume [color="#1ABC9C" penwidth=2 label="vessel\nsupply" constraint=false]
 
     // NK cell dysfunction → lesion survival
     NK_cells -> Lesion_apoptosis [color="#27AE60" label="NK kills\n(dysfunctional↓)" constraint=false]
-    TGF_beta -> NK_cytotoxicity [color="#E74C3C" label="TGF-β↓NK" style=dashed constraint=false]
-    IL10 -> NK_cytotoxicity [color="#E74C3C" style=dashed constraint=false]
+    TGF_beta -> NK_cytotoxicity [ label="TGF-β↓NK" constraint=false arrowhead=tee color="#C0392B"]
+    IL10 -> NK_cytotoxicity [ constraint=false arrowhead=tee color="#C0392B"]
 
     // Drug → HPO axis suppression
-    GnRH_desensitization -> GnRH_receptor [color="#E74C3C" penwidth=2 label="agonist\ndown-reg" constraint=false]
-    GnRH_desensitization -> FSH [color="#E74C3C" label="↓ FSH" style=dashed constraint=false]
-    GnRH_desensitization -> LH [color="#E74C3C" label="↓ LH" style=dashed constraint=false]
-    GnRH_R_occupancy -> GnRH_receptor [color="#E74C3C" penwidth=2 label="antagonist\nblocks" constraint=false]
-    GnRH_R_occupancy -> FSH [color="#E74C3C" style=dashed constraint=false]
-    GnRH_R_occupancy -> LH [color="#E74C3C" style=dashed constraint=false]
-    GnRH_R_occupancy -> E2_ovarian [color="#E74C3C" penwidth=2 label="↓ E2" constraint=false]
-    AI_E2_suppression -> CYP19A1 [color="#E74C3C" penwidth=2 label="AI blocks\naromatase" constraint=false]
-    AI_E2_suppression -> E2_local [color="#E74C3C" penwidth=2 constraint=false]
-    NSAID_PGE2_inhib -> COX2 [color="#E74C3C" label="NSAID→↓COX2" constraint=false]
-    NSAID_PGE2_inhib -> PGE2 [color="#E74C3C" penwidth=2 label="↓ PGE2" constraint=false]
-    NSAID_PGE2_inhib -> Pain_perception [color="#E74C3C" label="pain relief" style=dashed constraint=false]
-    Combined_OCP -> E2_ovarian [color="#E74C3C" label="OCP→ ovarian\nsuppression" style=dashed constraint=false]
-    Combined_OCP -> LH [color="#E74C3C" style=dashed constraint=false]
-    LNG_IUD -> Lesion_proliferation [color="#E74C3C" style=dashed label="local progestin" constraint=false]
+    GnRH_desensitization -> GnRH_receptor [ penwidth=2 label="agonist\ndown-reg" constraint=false arrowhead=tee color="#C0392B"]
+    GnRH_desensitization -> FSH [ label="↓ FSH" constraint=false arrowhead=tee color="#C0392B"]
+    GnRH_desensitization -> LH [ label="↓ LH" constraint=false arrowhead=tee color="#C0392B"]
+    GnRH_R_occupancy -> GnRH_receptor [ penwidth=2 label="antagonist\nblocks" constraint=false arrowhead=tee color="#C0392B"]
+    GnRH_R_occupancy -> FSH [ constraint=false arrowhead=tee color="#C0392B"]
+    GnRH_R_occupancy -> LH [ constraint=false arrowhead=tee color="#C0392B"]
+    GnRH_R_occupancy -> E2_ovarian [ penwidth=2 label="↓ E2" constraint=false arrowhead=tee color="#C0392B"]
+    AI_E2_suppression -> CYP19A1 [ penwidth=2 label="AI blocks\naromatase" constraint=false arrowhead=tee color="#C0392B"]
+    AI_E2_suppression -> E2_local [ penwidth=2 constraint=false arrowhead=tee color="#C0392B"]
+    NSAID_PGE2_inhib -> COX2 [ label="NSAID→↓COX2" constraint=false arrowhead=tee color="#C0392B"]
+    NSAID_PGE2_inhib -> PGE2 [ penwidth=2 label="↓ PGE2" constraint=false arrowhead=tee color="#C0392B"]
+    NSAID_PGE2_inhib -> Pain_perception [ label="pain relief" constraint=false arrowhead=tee color="#C0392B"]
+    Combined_OCP -> E2_ovarian [ label="OCP→ ovarian\nsuppression" constraint=false arrowhead=tee color="#C0392B"]
+    Combined_OCP -> LH [ constraint=false arrowhead=tee color="#C0392B"]
+    LNG_IUD -> Lesion_proliferation [ label="local progestin" constraint=false arrowhead=tee color="#C0392B"]
     MPA -> PR_A [color="#9B59B6" style=dashed constraint=false]
     Norethindrone_acetate -> PR_A [color="#9B59B6" style=dashed constraint=false]
 
     // E2 deficiency → BMD loss
     E2_ovarian -> BMD_lumbar [color="#27AE60" label="E2 protects bone" constraint=false]
     E2_ovarian -> BMD_hip [color="#27AE60" constraint=false]
-    GnRH_desensitization -> BMD_lumbar [color="#E74C3C" label="E2↓→BMD↓" style=dashed constraint=false]
-    GnRH_R_occupancy -> BMD_lumbar [color="#E74C3C" style=dashed constraint=false]
+    GnRH_desensitization -> BMD_lumbar [ label="E2↓→BMD↓" constraint=false arrowhead=tee color="#C0392B"]
+    GnRH_R_occupancy -> BMD_lumbar [ constraint=false arrowhead=tee color="#C0392B"]
 
     // Oxidative stress → inflammation loop
     ROS -> NFkB_activation [color="#E67E22" label="ROS→NF-κB" constraint=false]
@@ -679,7 +675,7 @@ digraph EndometriosisQSP {
 
     // Clinical endpoints
     E2_ovarian -> Serum_E2_clinical [color="#FF6B9D" constraint=false]
-    E2_ovarian -> Hot_flushes [color="#E74C3C" label="E2↓→VMS" style=dashed constraint=false]
+    E2_ovarian -> Hot_flushes [ label="E2 deficiency → VMS" constraint=false arrowhead=tee color="#C0392B"]
     FSH -> Serum_FSH_clinical [color="#2196F3" constraint=false]
     P4_luteal -> Serum_P4_clinical [color="#9B59B6" constraint=false]
     Lesion_volume -> Endometrioma_size [color="#E74C3C" constraint=false]
@@ -695,16 +691,59 @@ digraph EndometriosisQSP {
     Dysmenorrhea -> Quality_of_life [color="#8E44AD" constraint=false]
     AMH -> Serum_AMH_clinical [color="#2196F3" constraint=false]
     Menstruation -> PBAC_score [color="#2C3E50" constraint=false]
-    LNG_IUD -> PBAC_score [color="#27AE60" label="↓ bleeding" style=dashed constraint=false]
+    LNG_IUD -> PBAC_score [ label="↓ bleeding" constraint=false arrowhead=tee color="#C0392B"]
 
     // Immune → lesion
     Th2 -> Mast_cells [color="#2980B9" style=dashed constraint=false]
     IL17 -> Lesion_proliferation [color="#E74C3C" style=dashed constraint=false]
     TGF_beta -> Lesion_invasion [color="#E74C3C" label="TGF-β→invasion" style=dashed constraint=false]
-    Tregs -> Lesion_apoptosis [color="#E74C3C" label="Tregs suppress\nimmuno clearance" style=dashed constraint=false]
+    Tregs -> Lesion_apoptosis [ label="Tregs suppress\nimmuno clearance" constraint=false arrowhead=tee color="#C0392B"]
 
     // Aromatase feedback detail
     E2_local -> SF1 [color="#FF4500" penwidth=2 label="E2 activates\nSF-1" constraint=false]
-    SF1 -> CYP19A1 [color="#FF4500" penwidth=2 constraint=false]
 
+
+    // ================= v2.0 additions (validated model) =================
+    subgraph cluster_v2drugs {
+        label="v2.0 regimens (mrgsolve scenarios)" style="rounded,filled" fillcolor="#EAF2F8" fontname="Helvetica-Bold"
+        Relugolix_CT [label="Relugolix CT\n40 mg + E2 1 mg + NETA 0.5 mg" shape=rectangle fillcolor="#85C1E9"]
+        E2_addback [label="Oral E2 add-back\n(estrone-sulfate reservoir)" shape=rectangle fillcolor="#F5B7B1"]
+        NETA_5mg [label="NETA 5 mg add-back\n(leuprolide)" shape=rectangle fillcolor="#D7BDE2"]
+        NETA_to_EE [label="NETA → ethinylestradiol\n(~0.3 % conversion)" shape=ellipse fillcolor="#FADBD8"]
+        Naproxen [label="Naproxen 500 mg BID" shape=rectangle fillcolor="#F8C471"]
+        Letrozole_NETA [label="Letrozole 2.5 mg\n+ NETA 2.5 mg" shape=rectangle fillcolor="#A3E4D7"]
+        Estrogen_threshold [label="Estrogen threshold\n(bone resorption EC50 ~15 pg/mL E2-eq)" shape=note fillcolor="#FCF3CF"]
+    }
+    subgraph cluster_lesion_e2 {
+        label="Lesion estrogen handling" style="rounded,filled" fillcolor="#FDEDEC" fontname="Helvetica-Bold"
+        HSD17B2 [label="HSD17B2\n(E2 → E1; absent in lesions)" shape=ellipse fillcolor="#F1948A"]
+        PR_induced_HSD [label="PR → HSD17B2 induction\n(lost: progesterone resistance)" shape=ellipse fillcolor="#D2B4DE"]
+        Ovarian_stimulation [label="FSH rebound / follicle recruitment\n(letrozole alone, premenopause)" shape=ellipse fillcolor="#AED6F1"]
+    }
+    subgraph cluster_ode {
+        label="mrgsolve v2.0 state variables (37 ODEs)" style="rounded,filled" fillcolor="#F4F6F6" fontname="Helvetica-Bold"
+        ODE_PK [label="PK (19): elagolix 3 · leuprolide 3 · relugolix 2 · dienogest 2\nnorethindrone 2 · EE 2 · oral E2 1 · letrozole 2 · naproxen 2" shape=box fillcolor="#FFFFFF"]
+        ODE_HPO [label="HPO (6): GNRHR · LH · FSH · follicle cohort · E2 · ovulatory fraction" shape=box fillcolor="#FFFFFF"]
+        ODE_LES [label="Uterus/lesion (9): endometrium · lesion · aromatase · lesion E2\nPGE2 · macrophages · IL-6 · vascularity · nerve fibres" shape=box fillcolor="#FFFFFF"]
+        ODE_OUT [label="Pain/bone (3): central sensitisation · bone formation · BMD\nPain NRS = f(menstrual & lesion nociception, CS) (algebraic)" shape=box fillcolor="#FFFFFF"]
+    }
+    Relugolix_CT -> GnRH_R_occupancy [color="#2C3E50" label="antagonist"]
+    Relugolix_CT -> E2_addback [color="#2C3E50"]
+    E2_addback -> BMD_lumbar [color="#27AE60" label="add-back"]
+    E2_addback -> Estrogen_threshold [color="#27AE60" style=dashed]
+    NETA_5mg -> NETA_to_EE [color="#8E44AD"]
+    NETA_to_EE -> BMD_lumbar [color="#27AE60" label="EE protects bone"]
+    NETA_5mg -> PR_A [color="#9B59B6"]
+    NETA_to_EE -> E2_neg_feedback [color="#E74C3C" style=dashed]
+    Naproxen -> NSAID_PGE2_inhib [color="#E67E22"]
+    Letrozole_NETA -> Letrozole_PK [color="#1ABC9C"]
+    Letrozole_PK -> Ovarian_stimulation [color="#2196F3" label="↓E2 → ↑FSH"]
+    NETA_5mg -> Ovarian_stimulation [arrowhead=tee color="#C0392B" label="progestin blocks"]
+    HSD17B2 -> E2_local [arrowhead=tee color="#C0392B" label="inactivates"]
+    PR_induced_HSD -> HSD17B2 [color="#9B59B6"]
+    Progesterone_resistance -> PR_induced_HSD [arrowhead=tee color="#C0392B"]
+    Estrogen_threshold -> BMD_lumbar [color="#27AE60" style=dashed]
+    ODE_PK -> ODE_HPO [color="#7F8C8D" style=dotted]
+    ODE_HPO -> ODE_LES [color="#7F8C8D" style=dotted]
+    ODE_LES -> ODE_OUT [color="#7F8C8D" style=dotted]
 }

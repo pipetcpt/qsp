@@ -1,869 +1,592 @@
-## ============================================================
-## Endometriosis QSP Model — mrgsolve ODE Implementation
-## Version:  1.0
-## Date:     2026-06-20
-## Author:   QSP Disease Model Library (CCR auto-generated)
+## =============================================================================
+## Endometriosis QSP Model - mrgsolve implementation
+## Version : 2.0  (validated rebuild, 2026-12-18; v1.0 of 2026-06-20 replaced)
+## Time    : hours.  Concentrations as annotated (pg/mL, ng/mL, ug/mL).
 ##
-## Model architecture (22 compartments):
-##   PK  : Leuprolide (gut + central + depot), Elagolix (gut + central),
-##         Dienogest (gut + central), Letrozole (gut + central)
-##   HPO : GnRH-R occupancy, FSH, LH, E2 plasma, P4 plasma
-##   Disease: Lesion volume, IL-6 peritoneal, PGE2 local, NGF lesion,
-##            Pain score, BMD lumbar, Aromatase activity, E2 local
+## Why v2: v1.0 did not compile (mread_cache called with the model code as a
+## file name; ev %>% param() is not a method), and once patched its untreated
+## baseline collapsed (serum E2 100 -> 6.9 pg/mL within days, lumbar BMD -35 %
+## in 6 months and lesion volume -92 % with NO drug), GnRH-receptor activity
+## and FSH went negative under leuprolide, elagolix 150 mg QD and 200 mg BID
+## gave identical E2, letrozole changed nothing, dienogest Cmax was 1.7 ng/mL
+## (observed ~50), and the pain score stayed at exactly 4.00 in every arm.
+## See endo_validation_report.md.
 ##
-## Key mechanisms modeled:
-##   1. GnRH → FSH/LH → E2/P4 (HPO feedback with E2 dual feedback)
-##   2. E2 → local E2 at lesion → aromatase (CYP19A1) positive loop
-##   3. PGE2 → aromatase positive feedback
-##   4. Lesion growth driven by E2_local, IL-6, suppressed by PGE2 inhib/progestin
-##   5. Inflammation cascade: IL-6, PGE2 → pain (NGF pathway)
-##   6. BMD loss from E2 deficiency (GnRH agonist/antagonist side effect)
+## Architecture (37 ODEs)
+##  PK (19): elagolix (gut, central, peripheral), leuprolide 1-month depot
+##           (burst depot, slow microsphere depot, central), dienogest (gut,
+##           central), norethindrone acetate (gut,
+##           central; 0.5 % converted to ethinylestradiol), ethinylestradiol
+##           (gut, central), relugolix (gut, central), oral estradiol add-back
+##           (gut), letrozole (gut, central), naproxen (gut, central)
+##  HPO  (6): pituitary GnRH-receptor availability (agonist desensitisation),
+##           LH, FSH, follicle-cohort index, serum E2, ovulatory fraction
+##  Uterus (1): eutopic endometrium index -> menstrual bleeding
+##  Lesion / peritoneum (8): lesion burden, lesion aromatase, lesion E2,
+##           PGE2, activated macrophages, IL-6, vascularity, nerve-fibre density
+##  Pain (1): central sensitisation;  Bone (2): bone formation, lumbar BMD
 ##
-## Parameters calibrated against:
-##   - ELARIS EM-I/II trials (elagolix): Taylor et al. Fertil Steril 2017
-##   - Lupron Depot label (FDA, 2014); E2 nadir ~20 pg/mL at 4 wks
-##   - Endovis trial (dienogest): Harada et al. BJOG 2009
-##   - Femara label (letrozole): Tulandi T. J Obstet Gynaecol 2015
-##   - BMD loss with GnRH agonist: ~1.3%/6mo lumbar spine (Dawood 1997)
+## Every disease state is written as dX/dt = k * (drive - X) or an equivalent
+## normalised form whose drive equals its value at the untreated baseline, so
+## the untreated patient is an exact fixed point (drift checked = 0).
 ##
-## Treatment scenarios simulated:
-##   0: No treatment (natural history, 5 yr)
-##   1: Leuprolide depot 3.75 mg SC q28d
-##   2: Elagolix 150 mg/d (partial E2 suppression)
-##   3: Elagolix 200 mg BID (near-complete E2 suppression)
-##   4: Dienogest 2 mg/d oral
-##   5: Letrozole 2.5 mg/d + norethindrone acetate 5 mg/d (add-back)
-##   6: Combined OCP cyclic (EE 30 mcg + dienogest 2 mg)
+## HPO steady state is solved, not assumed: drives are normalised to their
+## baseline value (FB0, OV0 etc. are computed in $MAIN from the parameters).
 ##
-## Units: time = hours, concentrations = pg/mL or ng/mL as noted
-## ============================================================
+## Calibration (details and outcome in endo_validation_report.md):
+##  - Elagolix PK: label/Ng 2017 (150 mg Cmax ~574 ng/mL, AUC ~1292 ng.h/mL)
+##  - Elagolix E2: dose-dependent partial (150 QD) to near-complete (200 BID)
+##    suppression (Ng 2017; Struthers 2009 7-day E2 17-68 pg/mL)
+##  - Elagolix ovulation: Archer 2020 (150 QD 47-57 %, 200 BID 32 %)
+##  - Relugolix CT: median E2 36.8-39.1 pg/mL (Duijkers 2025); BMD 24 wk
+##    -0.70/-0.78 % (SPIRIT 1/2)
+##  - Leuprolide 3.75 mg depot PK (label burst 4.6-10.2 ng/mL at ~4 h, Periti
+##    2002 13.1 ng/mL at 1-3 h; 0.4-1.4 ng/mL plateau) and E2 < 20-30 pg/mL by week 4; flare in week 1
+##  - BMD 24 wk: leuprolide -4.0 %, dienogest +0.2 % (Strowitzki 2010);
+##    elagolix 150 QD -0.3 %, 200 BID -2.6 % (Taylor 2017 EM-I);
+##    leuprolide alone 52 wk -6.3 %, add-back preserves BMD (Hornstein 1998)
+##  - Pain responders month 3, EM-I (Taylor 2017): dysmenorrhoea placebo
+##    19.6 %, 150 QD 46.4 %, 200 BID 75.8 %; NMPP 36.5 / 50.4 / 54.5 %.
+##    Fitted: one responder threshold per endpoint (to the placebo arm) and
+##    the two pain-structure weights W_DM / W_NN (to the 200 mg BID arm).
+##    Elagolix 150 mg, EM-II and SPIRIT relugolix CT are predictions.
+##  - Dienogest = leuprolide on VAS at 24 wk (Strowitzki 2010)
+##  - Relugolix CT (SPIRIT 1/2): dysmenorrhoea responders ~75 % vs ~27 %
+## =============================================================================
 
-## ---- load libraries --------------------------------------------------
-if (!requireNamespace("mrgsolve", quietly = TRUE)) install.packages("mrgsolve")
-if (!requireNamespace("dplyr",    quietly = TRUE)) install.packages("dplyr")
-if (!requireNamespace("tidyr",    quietly = TRUE)) install.packages("tidyr")
-if (!requireNamespace("ggplot2",  quietly = TRUE)) install.packages("ggplot2")
-if (!requireNamespace("patchwork",quietly = TRUE)) install.packages("patchwork")
-if (!requireNamespace("scales",   quietly = TRUE)) install.packages("scales")
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-library(mrgsolve)
-library(dplyr)
-library(tidyr)
-library(ggplot2)
-library(patchwork)
-library(scales)
-
-## ======================================================================
-## mrgsolve model definition
-## ======================================================================
 endo_code <- '
-$PROB
-Endometriosis QSP ODE Model v1.0
-22-compartment PK/PD model
-E2 dual-feedback HPO + local E2/aromatase/PGE2 loop + pain/BMD
+$PROB Endometriosis QSP v2.0 - 37 ODEs, time in hours
 
 $PARAM @annotated
-// ---- Leuprolide (depot formulation) PK ---
-ka_leup    : 0.8    : Gut absorption rate constant (/h, rapid phase)
-ka_dep     : 0.005  : Depot release rate constant (/h, slow)
-Vd_leup    : 20.0   : Volume of distribution (L)
-CL_leup    : 8.0    : Clearance (L/h)
-F_leup     : 0.95   : Bioavailability (depot SC)
-dose_dep   : 3750   : Leuprolide depot dose (mcg / 28d)
-
-// ---- Elagolix PK ---
-ka_ela     : 1.2    : Absorption rate constant (/h)
-Vd_ela     : 90.0   : Volume of distribution (L)
-CL_ela     : 12.0   : Clearance (L/h)
-F_ela      : 0.57   : Oral bioavailability
-
-// ---- Dienogest PK ---
-ka_die     : 1.5    : Absorption rate constant (/h)
-Vd_die     : 47.0   : Volume of distribution (L)
-CL_die     : 6.4    : Clearance (L/h)
-F_die      : 0.91   : Oral bioavailability
-
-// ---- Letrozole PK ---
-ka_let     : 1.8    : Absorption rate constant (/h)
-Vd_let     : 103.0  : Vd = 1.87 L/kg × 55 kg (L)
-CL_let     : 2.1    : Clearance (L/h)
-F_let      : 0.99   : Oral bioavailability
-
-// ---- Norethindrone acetate (add-back) PK (simplified) ---
-ka_neta    : 1.3    : Absorption rate (/h)
-Vd_neta    : 60.0   : Vd (L)
-CL_neta    : 7.5    : Clearance (L/h)
-F_neta     : 0.65   : Bioavailability
-
-// ---- HPO axis parameters ---
-GnRH_base    : 100.0  : Baseline GnRH signal (arbitrary units)
-k_FSH_prod   : 0.5    : FSH production rate (IU/L/h)
-k_FSH_deg    : 0.08   : FSH degradation rate (/h)
-FSH_base     : 5.0    : Baseline FSH (IU/L)
-k_LH_prod    : 0.4    : LH production rate (IU/L/h)
-k_LH_deg     : 0.15   : LH degradation rate (/h)
-LH_base      : 5.0    : Baseline LH (IU/L)
-k_E2_prod    : 0.6    : E2 production rate (pg/mL/h)
-k_E2_deg     : 0.3    : E2 degradation rate (/h)
-E2_base      : 100.0  : Baseline E2 (pg/mL, mid-follicular)
-k_P4_prod    : 0.4    : P4 production rate (ng/mL/h)
-k_P4_deg     : 0.2    : P4 degradation rate (/h)
-P4_base      : 2.0    : Baseline P4 (ng/mL, follicular phase)
-IC50_E2_FSH  : 150.0  : IC50 of E2 on FSH secretion (pg/mL)
-IC50_E2_LH   : 200.0  : IC50 of E2 on LH secretion (pg/mL)
-hill_E2      : 2.0    : Hill coefficient for E2 feedback
-
-// ---- Desensitization (GnRH agonist) ---
-k_desens_on  : 0.001  : Rate of GnRH-R down-regulation (/h)
-k_desens_off : 0.0001 : Rate of GnRH-R recovery (/h)
-GnRHR_base   : 1.0    : Baseline GnRH-R activity (normalized)
-
-// ---- Lesion dynamics ---
-k_lesion_grow : 0.0015 : Lesion growth rate (/h)
-k_lesion_die  : 0.0008 : Lesion regression/apoptosis rate (/h)
-Lesion_base   : 2.0    : Baseline lesion volume (cm3)
-E2_EC50_lesion: 50.0   : E2_local EC50 for lesion proliferation (pg/mL equiv)
-E2_hill_lesion: 1.5    : Hill for E2 on lesion
-
-// ---- Inflammation: IL-6 ---
-k_IL6_prod   : 0.05   : IL-6 production rate (pg/mL/h)
-k_IL6_deg    : 0.5    : IL-6 degradation rate (/h)
-IL6_base     : 50.0   : Baseline IL-6 (pg/mL)
-IL6_lesion_k : 0.02   : IL-6 induction by lesion (per cm3/h)
-
-// ---- Inflammation: PGE2 ---
-k_PGE2_prod  : 0.1    : PGE2 production rate (pg/mL/h)
-k_PGE2_deg   : 0.8    : PGE2 degradation rate (/h)
-PGE2_base    : 200.0  : Baseline PGE2 (pg/mL)
-PGE2_E2_k    : 0.05   : PGE2 induction by E2_local (per pg/mL/h)
-
-// ---- NGF & pain ---
-k_NGF_prod   : 0.02   : NGF production rate (pg/mL/h)
-k_NGF_deg    : 0.15   : NGF degradation rate (/h)
-NGF_base     : 100.0  : Baseline NGF (pg/mL)
-NGF_IL6_k    : 0.001  : NGF induction by IL-6 (per pg/mL/h)
-k_pain_on    : 0.1    : Pain activation rate (NRS/h per NGF above baseline)
-k_pain_off   : 0.05   : Pain resolution rate (/h)
-Pain_base    : 4.0    : Baseline pain NRS (0-10)
-
-// ---- BMD ---
-k_BMD_loss    : 0.0000015 : Rate of BMD loss per unit E2-deficiency (/h)
-k_BMD_restore : 0.00001   : Rate of BMD restoration (/h)
-BMD_base      : 1.0        : Baseline BMD lumbar (g/cm2)
-E2_ref_BMD    : 60.0       : Reference E2 for zero net BMD change (pg/mL)
-
-// ---- Aromatase at lesion ---
-k_arom_prod   : 0.3    : Aromatase induction rate
-k_arom_deg    : 0.2    : Aromatase degradation rate (/h)
-Arom_base     : 1.0    : Baseline aromatase activity (normalized)
-E2_local_base : 300.0  : Baseline E2 at lesion (pmol/L)
-k_E2local_prod: 0.25   : E2 local production rate
-k_E2local_deg : 0.18   : E2 local degradation rate (/h)
-PGE2_arom_k   : 0.0005 : PGE2 → aromatase induction
-E2_arom_k     : 0.0003 : E2_local → aromatase positive feedback
-
-// ---- Drug PD constants ---
-IC50_GnRHR_ela : 3.0   : Elagolix IC50 for GnRH-R occupancy (ng/mL)
-Emax_GnRHR_ela : 0.95  : Emax of GnRH-R blockade by elagolix
-IC50_aro_let   : 1.0   : Letrozole IC50 for aromatase inhibition (ng/mL)
-Emax_aro_let   : 0.99  : Emax of aromatase inhibition by letrozole
-IC50_prol_die  : 5.0   : Dienogest IC50 for antiproliferative effect (ng/mL)
-Emax_prol_die  : 0.80  : Emax antiproliferative (dienogest)
-IC50_pge2_cox  : 0.5   : NSAID IC50 for COX-2/PGE2 (ng/mL)
-Emax_pge2_cox  : 0.85  : Emax PGE2 suppression (NSAID/celecoxib)
-
-// ---- Flags (0 = off, 1 = on) ---
-use_leup     : 0  : Leuprolide depot flag
-use_ela_low  : 0  : Elagolix 150 mg/d flag
-use_ela_high : 0  : Elagolix 200 mg BID flag
-use_die      : 0  : Dienogest flag
-use_let      : 0  : Letrozole flag
-use_neta     : 0  : Norethindrone acetate add-back flag
-use_ocp      : 0  : Combined OCP flag
+// ---------------- Elagolix (2-cmt, apparent oral) ----------------
+KA_ELA   : 1.6    : absorption (/h)
+CL_ELA   : 116    : CL/F (L/h)
+V1_ELA   : 125    : V1/F (L)
+Q_ELA    : 18     : Q/F (L/h)
+V2_ELA   : 260    : V2/F (L)
+IC50_ELA : 9    : plasma conc for 50 % GnRH-R antagonism (ng/mL)
+// ---------------- Leuprolide 1-month depot ----------------
+F_LEUB   : 0.07   : fraction of dose in the initial burst
+F_LEUS   : 0.80   : fraction released from microspheres (bioavailable)
+KA_LEUB  : 0.45   : burst absorption (/h)
+K_LEUS   : 0.0016 : microsphere release (/h, t1/2 ~18 d)
+CL_LEU   : 8.3    : clearance (L/h)
+V_LEU    : 27     : volume (L)
+EC50_LEU : 0.30   : agonist occupancy EC50 (ng/mL)
+EFLARE   : 2.5    : maximal agonist stimulation over baseline GnRH drive
+KDES     : 0.040  : agonist-driven receptor desensitisation (/h, t1/2 ~17 h at full occupancy; flare ~1 wk)
+KREC     : 0.0022 : receptor recovery (/h, t1/2 ~13 d)
+// ---------------- Relugolix ----------------
+KA_REL   : 0.6    : absorption (/h)
+CL_REL   : 105    : CL/F (L/h)
+V_REL    : 2600   : V/F (L)
+IC50_REL : 0.9    : 50 % GnRH-R antagonism (ng/mL)
+// ---------------- Dienogest ----------------
+KA_DNG   : 1.8    : absorption (/h)
+F_DNG    : 0.91   : bioavailability
+CL_DNG   : 3.2    : clearance (L/h)
+V_DNG    : 40     : volume (L)
+// ---------------- Norethindrone acetate (as norethindrone) ----------------
+KA_NET   : 1.5    : absorption (/h)
+F_NET    : 0.64   : bioavailability
+CL_NET   : 25     : clearance (L/h)
+V_NET    : 120    : volume (L)
+FCONV_EE : 0.003  : fraction of absorbed NETA converted to ethinylestradiol
+// ---------------- Ethinylestradiol ----------------
+KA_EE    : 1.0    : absorption (/h)
+F_EE     : 0.45   : bioavailability
+CL_EE    : 13     : clearance (L/h)
+V_EE     : 170    : volume (L)
+POT_EE   : 2.0    : ER potency of EE relative to E2 in peripheral tissue (E2-equivalents)
+POT_EEC  : 8.0    : potency of EE relative to E2 in hypothalamic-pituitary feedback
+// ---------------- Oral estradiol add-back ----------------
+KA_E2X   : 0.07   : absorption incl. estrone-sulfate reservoir (/h)
+F_E2X    : 0.075   : bioavailability (oral micronised E2)
+// ---------------- Letrozole ----------------
+KA_LTZ   : 1.8    : absorption (/h)
+F_LTZ    : 0.99   : bioavailability
+CL_LTZ   : 2.1    : clearance (L/h)
+V_LTZ    : 110    : volume (L)
+IC50_LTZ : 0.30   : aromatase inhibition IC50 (ng/mL)
+EMAX_LTZ : 0.99   : maximal aromatase inhibition
+// ---------------- Naproxen ----------------
+KA_NPX   : 1.2    : absorption (/h)
+F_NPX    : 0.95   : bioavailability
+CL_NPX   : 0.50   : clearance (L/h)
+V_NPX    : 11     : volume (L)
+IC50_NPX : 18     : COX inhibition IC50 (total plasma, ug/mL)
+EMAX_NPX : 0.90   : maximal PG synthesis inhibition
+F_NPXL   : 0.35   : relative naproxen COX inhibition in lesions (tissue exposure; COX-2 induction)
+// ---------------- Progestin pharmacodynamics ----------------
+EC50_DNGC : 3.0   : dienogest conc for half-maximal central (GnRH) suppression (ng/mL)
+EC50_NETC : 4.0   : norethindrone conc, central (ng/mL)
+EMAX_PC   : 0.70  : maximal central gonadotropin suppression by progestin
+EMAX_POV  : 0.97  : maximal blockade of the LH surge / ovulation by progestin
+EC50_DNGT : 3.0   : dienogest conc for half-maximal PR effect in tissue (ng/mL)
+EC50_NETT : 2.0   : norethindrone conc for half-maximal PR effect in tissue (ng/mL)
+EC50_P4T  : 8.0   : endogenous P4 for half-maximal tissue PR effect (ng/mL)
+EMAX_PT   : 0.90  : maximal tissue PR effect
+P_SENS    : 0.55  : lesion progesterone sensitivity (1 = eutopic; <1 = resistance)
+// ---------------- HPO axis ----------------
+E2BASE   : 100    : cycle-averaged baseline serum E2 (pg/mL)
+LH_B     : 6      : cycle-averaged LH (IU/L)
+FSH_B    : 6      : cycle-averaged FSH (IU/L)
+P4_B     : 6      : cycle-averaged P4 (ng/mL)
+P4_F     : 0.5    : anovulatory (follicular) P4 floor (ng/mL)
+KE2      : 0.5    : E2 elimination (/h)
+MCR_E2   : 85     : E2 metabolic clearance (L/h) -> V_E2 = MCR/KE2
+KLH      : 0.25   : LH turnover (/h)
+KFSH     : 0.08   : FSH turnover (/h)
+KFOL     : 0.006  : follicle-cohort turnover (/h, ~5 d)
+KOV      : 0.0015 : ovulatory-fraction adaptation (/h, ~1 cycle)
+IC_E2FB  : 150     : E2 negative-feedback half-effect (pg/mL)
+N_E2FB   : 1.5    : E2 feedback Hill
+IC_P4FB  : 10      : P4 feedback half-effect (ng/mL)
+G_FOL    : 2.2    : follicle response to FSH (power)
+G_LH     : 0.5    : E2 output response to LH (power)
+K_OV     : 0.45   : follicle x LH product for 50 % ovulation
+H_OV     : 4      : ovulation Hill
+// ---------------- Eutopic endometrium & bleeding ----------------
+KEU      : 0.004  : endometrial index turnover (/h)
+EC_EU    : 40     : E2-eq for half-maximal endometrial proliferation (pg/mL)
+W_OVB    : 0.6    : share of bleeding that is ovulatory withdrawal bleeding
+// ---------------- Lesion ----------------
+KLES     : 0.00020 : lesion proliferation/turnover rate (/h)
+KC       : 3.0    : carrying capacity (x baseline burden)
+FSEED    : 0.20   : retrograde-menstruation seeding / turnover at baseline
+A_ER     : 1.0    : growth sensitivity to ER activity (power)
+A_ANG    : 0.5    : growth sensitivity to vascularity (power)
+A_PG     : 0.2    : growth sensitivity to PGE2 (EP2/EP4 survival) (power)
+W_DNK    : 0.4    : share of lesion loss due to NK/immune clearance
+S_NK     : 1.0    : NK suppression by peritoneal IL-6 x PGE2
+// local estrogen
+KE2L     : 0.1    : lesion E2 turnover (/h)
+FSYS     : 0.65   : share of lesion E2 from the circulation at baseline
+KAR      : 0.014  : lesion aromatase turnover (/h)
+P_AR     : 0.8    : aromatase induction by PGE2 (power; SF-1/cAMP)
+HSD_PR   : 0.5    : max PR-induced HSD17B2 inactivation of lesion E2
+EC_ER    : 0.35   : lesion E2 (x baseline) for half ER activation
+H_ER     : 1.5    : ER Hill
+// inflammation
+KPG      : 0.08   : PGE2 turnover (/h)
+W_PGE    : 0.4    : COX-2 drive from ER
+W_PGI    : 0.3    : COX-2 drive from IL-6/IL-1 (NF-kB)
+E_PCOX   : 0.4    : max progestin suppression of lesion COX-2
+KMAC     : 0.01   : macrophage activation turnover (/h)
+W_MM     : 0.35   : macrophage activation by retrograde menstruation / iron
+W_ML     : 0.35   : macrophage activation by lesion burden
+KIL6     : 0.2    : IL-6 turnover (/h)
+IL6_PF   : 15     : peritoneal-fluid IL-6 at baseline (pg/mL)
+KANG     : 0.003  : vascularity turnover (/h, ~10 d)
+W_AM     : 0.4    : VEGF from macrophages
+W_AE     : 0.4    : VEGF from ER signalling
+KNF      : 0.0007 : nerve-fibre density turnover (/h, ~6 wk)
+W_NE     : 0.5    : NGF from ER signalling
+W_NM     : 0.3    : NGF from macrophages/mast cells
+E_PNF    : 0.4    : max progestin reduction of nerve-fibre density
+// ---------------- Pain ----------------
+KCS      : 0.00020 : central sensitisation turnover (/h, t1/2 ~145 d)
+W_NOCL   : 0.5    : share of CS drive from non-menstrual (lesion) nociception
+W_UT     : 0.5    : share of menstrual pain from eutopic uterine prostaglandins
+W_DM     : 0.30    : dysmenorrhoea weight on menstrual nociception (rest = CS)
+W_NN     : 0.25    : NMPP weight on lesion nociception (rest = CS)
+DYS_0    : 7.0    : baseline dysmenorrhoea NRS
+NMPP_0   : 5.5    : baseline non-menstrual pelvic pain NRS
+PLMAX    : 0.12   : placebo/expectation effect (fractional pain relief)
+TPL      : 500    : placebo onset time constant (h)
+PLACEBO  : 0      : 1 = blinded trial context (expectation present)
+// ---------------- Bone ----------------
+KBMD     : 7.0e-6 : bone remodelling rate (/h)
+KFORM    : 0.00035 : coupling of formation to resorption (/h, ~4 mo)
+CPL      : 0.6    : fraction of increased resorption re-coupled to formation
+EMAX_B   : 3.0    : max increase in resorption with E2 deficiency
+EC_B     : 15     : E2-eq at which resorption is half-maximal (pg/mL)
+N_B      : 3.0    : Hill
+// ---------------- Patient-level ----------------
+ETA_E2   : 0      : log-scale individual deviation of baseline E2
 
 $CMT @annotated
-Gut_leup      : Leuprolide gut compartment (mcg)
-Central_leup  : Leuprolide central plasma (mcg)
-Depot_leup    : Leuprolide SC depot (mcg)
-Gut_ela       : Elagolix gut (mg)
-Central_ela   : Elagolix central plasma (mg)
-Gut_die       : Dienogest gut (mg)
-Central_die   : Dienogest central plasma (mg)
-Gut_let       : Letrozole gut (mg)
-Central_let   : Letrozole central plasma (mg)
-Gut_neta      : NETA gut (mg)
-Central_neta  : NETA central plasma (mg)
-GnRHR_occ     : GnRH receptor activity (normalized, 0-1 active)
-FSH_plasma    : FSH in plasma (IU/L)
-LH_plasma     : LH in plasma (IU/L)
-E2_plasma     : Estradiol plasma (pg/mL)
-P4_plasma     : Progesterone plasma (ng/mL)
-Lesion        : Ectopic lesion volume (cm3)
-IL6_peritoneal: Peritoneal IL-6 (pg/mL)
-PGE2_local    : Local PGE2 at lesion (pg/mL)
-NGF_lesion    : NGF at lesion (pg/mL)
-Pain_score    : Pain NRS (0-10)
-BMD_lumbar    : Lumbar spine BMD (g/cm2)
-Aromatase_act : Aromatase activity at lesion (normalized)
-E2_local      : E2 at ectopic lesion (pmol/L)
+ELA_GUT : elagolix gut (mg)
+ELA_C   : elagolix central (mg)
+ELA_P   : elagolix peripheral (mg)
+LEU_B   : leuprolide burst depot (ug)
+LEU_S   : leuprolide microsphere depot (ug)
+LEU_C   : leuprolide central (ug)
+DNG_GUT : dienogest gut (ug)
+DNG_C   : dienogest central (ug)
+NET_GUT : NETA gut (ug)
+NET_C   : norethindrone central (ug)
+EE_GUT  : ethinylestradiol gut (ug)
+EE_C    : ethinylestradiol central (ug)
+REL_GUT : relugolix gut (mg)
+REL_C   : relugolix central (mg)
+E2X_GUT : oral estradiol gut (ug)
+LTZ_GUT : letrozole gut (mg)
+LTZ_C   : letrozole central (mg)
+NPX_GUT : naproxen gut (mg)
+NPX_C   : naproxen central (mg)
+GNRHR   : pituitary GnRH-receptor availability (1 = naive)
+LHN     : LH (x baseline)
+FSHN    : FSH (x baseline)
+FOL     : follicle-cohort index (x baseline)
+E2      : serum estradiol (pg/mL)
+OVUL    : fraction of cycles that are ovulatory
+EUT     : eutopic endometrium index (x baseline)
+LES     : lesion burden (x baseline at diagnosis)
+AROM    : lesion aromatase activity (x baseline)
+E2L     : lesion tissue E2 (x baseline)
+PGE2    : lesion/peritoneal PGE2 (x baseline)
+MAC     : activated peritoneal macrophages (x baseline)
+IL6     : peritoneal IL-6 (x baseline)
+ANG     : lesion vascularity (x baseline)
+NFD     : lesion nerve-fibre density (x baseline)
+CS      : central sensitisation (x baseline)
+FORM    : bone formation (resorption units)
+BMD     : lumbar BMD (fraction of baseline)
 
 $MAIN
-// --- Derived concentrations (ng/mL for PD calculations) ---
-double C_leup = Central_leup / Vd_leup;        // mcg/L = ng/mL
-double C_ela  = Central_ela  / Vd_ela * 1000;  // mg/L → ng/mL (×1000)
-double C_die  = Central_die  / Vd_die * 1000;  // ng/mL
-double C_let  = Central_let  / Vd_let * 1000;  // ng/mL
-double C_neta = Central_neta / Vd_neta * 1000; // ng/mL
+double E2B = E2BASE * exp(ETA_E2);                 // individual baseline E2
+// ---- baseline reference values (exact fixed point) ----
+double FB0  = 1.0 + pow(E2B/IC_E2FB, N_E2FB);
+double P4FB0 = 1.0 + P4_B/IC_P4FB;
+double OV0  = pow(1.0, H_OV)/(pow(1.0, H_OV) + pow(K_OV, H_OV));
+double EU0  = E2B/(E2B + EC_EU);
+double IP40 = EMAX_PT*P4_B/(P4_B + EC50_P4T);    // endogenous PR tone
+double IPL0 = P_SENS*IP40;                       // lesion PR tone at baseline
+double ER0  = 1.0/(pow(EC_ER, H_ER) + 1.0);
+double RES0 = 1.0 + EMAX_B*(1.0 - pow(E2B,N_B)/(pow(E2B,N_B)+pow(EC_B,N_B)));
+double V_E2 = MCR_E2/KE2;
 
-// --- GnRH-R occupancy target ---
-// GnRH agonist (leuprolide): initial flare, then progressive desensitization
-// We track GnRHR_occ as fraction of receptor ACTIVE (1 = fully active, 0 = fully suppressed)
-// Elagolix: competitive antagonist → occupancy driven by concentration
-double ela_inh = (use_ela_low + use_ela_high) > 0 ?
-    Emax_GnRHR_ela * pow(C_ela, 1.0) / (IC50_GnRHR_ela + C_ela) : 0.0;
+GNRHR_0 = 1; LHN_0 = 1; FSHN_0 = 1; FOL_0 = 1; E2_0 = E2B; OVUL_0 = OV0;
+EUT_0 = 1; LES_0 = 1; AROM_0 = 1; E2L_0 = 1; PGE2_0 = 1; MAC_0 = 1;
+IL6_0 = 1; ANG_0 = 1; NFD_0 = 1; CS_0 = 1; FORM_0 = RES0; BMD_0 = 1;
 
-// Leuprolide desensitization: receptor activity falls after continued agonist exposure
-// (handled dynamically in ODE via GnRHR_occ compartment)
-double leup_active = (use_leup > 0 && C_leup > 0.01) ? C_leup : 0.0;
-
-// OCP suppression effect on E2 (simplified: OCP → suppress FSH/LH by 70%)
-double ocp_supp = (use_ocp > 0) ? 0.70 : 0.0;
-
-// --- Aromatase inhibition by letrozole ---
-double ai_inh = (use_let > 0) ?
-    Emax_aro_let * C_let / (IC50_aro_let + C_let) : 0.0;
-
-// --- Antiproliferative by dienogest ---
-double die_antiprol = (use_die > 0) ?
-    Emax_prol_die * C_die / (IC50_prol_die + C_die) : 0.0;
-
-// Norethindrone acetate add-back: partial E2 restoration (bone protection)
-// Acts by providing ~50 pg/mL E2-equivalent protection for BMD
-double neta_bmd_prot = (use_neta > 0) ?
-    0.5 * Emax_prol_die * C_neta / (IC50_prol_die + C_neta) : 0.0;
-
-// OCP dienogest component antiproliferative (same as dienogest alone but via OCP)
-double ocp_antiprol = (use_ocp > 0) ? 0.5 : 0.0;  // ~50% of full dienogest effect
+F_LEU_B = F_LEUB;
+F_LEU_S = F_LEUS;
+F_DNG_GUT = F_DNG;
+F_NET_GUT = F_NET;
+F_EE_GUT  = F_EE;
+F_E2X_GUT = F_E2X;
+F_LTZ_GUT = F_LTZ;
+F_NPX_GUT = F_NPX;
 
 $ODE
+// ---------------- concentrations ----------------
+double C_ELA = ELA_C/V1_ELA*1000.0;         // ng/mL
+double C_LEU = LEU_C/V_LEU;                 // ug/L = ng/mL
+double C_REL = REL_C/V_REL*1000.0;          // ng/mL
+double C_DNG = DNG_C/V_DNG;                 // ng/mL
+double C_NET = NET_C/V_NET;                 // ng/mL
+double C_EE  = EE_C/V_EE*1000.0;            // pg/mL
+double C_LTZ = LTZ_C/V_LTZ*1000.0;          // ng/mL
+double C_NPX = NPX_C/V_NPX;                 // mg/L = ug/mL
 
-// =============================================================
-// PK ODEs
-// =============================================================
+// ---------------- PK ----------------
+dxdt_ELA_GUT = -KA_ELA*ELA_GUT;
+dxdt_ELA_C   =  KA_ELA*ELA_GUT - (CL_ELA/V1_ELA)*ELA_C - (Q_ELA/V1_ELA)*ELA_C + (Q_ELA/V2_ELA)*ELA_P;
+dxdt_ELA_P   =  (Q_ELA/V1_ELA)*ELA_C - (Q_ELA/V2_ELA)*ELA_P;
+dxdt_LEU_B   = -KA_LEUB*LEU_B;
+dxdt_LEU_S   = -K_LEUS*LEU_S;
+dxdt_LEU_C   =  KA_LEUB*LEU_B + K_LEUS*LEU_S - (CL_LEU/V_LEU)*LEU_C;
+dxdt_REL_GUT = -KA_REL*REL_GUT;
+dxdt_REL_C   =  KA_REL*REL_GUT - (CL_REL/V_REL)*REL_C;
+dxdt_DNG_GUT = -KA_DNG*DNG_GUT;
+dxdt_DNG_C   =  KA_DNG*DNG_GUT - (CL_DNG/V_DNG)*DNG_C;
+dxdt_NET_GUT = -KA_NET*NET_GUT;
+dxdt_NET_C   =  KA_NET*NET_GUT*(1.0 - FCONV_EE) - (CL_NET/V_NET)*NET_C;
+dxdt_EE_GUT  = -KA_EE*EE_GUT;
+dxdt_EE_C    =  KA_EE*EE_GUT + FCONV_EE*KA_NET*NET_GUT - (CL_EE/V_EE)*EE_C;
+dxdt_E2X_GUT = -KA_E2X*E2X_GUT;
+dxdt_LTZ_GUT = -KA_LTZ*LTZ_GUT;
+dxdt_LTZ_C   =  KA_LTZ*LTZ_GUT - (CL_LTZ/V_LTZ)*LTZ_C;
+dxdt_NPX_GUT = -KA_NPX*NPX_GUT;
+dxdt_NPX_C   =  KA_NPX*NPX_GUT - (CL_NPX/V_NPX)*NPX_C;
 
-// --- Leuprolide ---
-// Depot SC → plasma (slow release)
-dxdt_Depot_leup = -ka_dep * Depot_leup;
-// Gut (for IV/SC immediate bolus absorbed rapidly — minimal for depot model)
-dxdt_Gut_leup   = -ka_leup * Gut_leup;
-// Central plasma
-dxdt_Central_leup = F_leup * ka_leup * Gut_leup
-                  + F_leup * ka_dep  * Depot_leup
-                  - (CL_leup / Vd_leup) * Central_leup;
+// ---------------- pharmacodynamic drivers ----------------
+double OCC_ELA = C_ELA/(C_ELA + IC50_ELA);
+double OCC_REL = C_REL/(C_REL + IC50_REL);
+double OCC_LEU = C_LEU/(C_LEU + EC50_LEU);
+// progestins: central (GnRH pulse), ovulation (LH surge), tissue PR
+double IC_D = C_DNG/(C_DNG + EC50_DNGC);
+double IC_N = C_NET/(C_NET + EC50_NETC);
+double ICEN = 1.0 - (1.0 - IC_D)*(1.0 - IC_N);           // combined occupancy, central
+double I_PC = EMAX_PC*ICEN;
+double I_POV = EMAX_POV*ICEN;
+double IT_D = C_DNG/(C_DNG + EC50_DNGT);
+double IT_N = C_NET/(C_NET + EC50_NETT);
+double P4   = P4_F + (P4_B - P4_F)*OVUL/OV0;              // cycle-averaged P4
+double IT_P = P4/(P4 + EC50_P4T);
+double ITX  = 1.0 - (1.0 - IT_D)*(1.0 - IT_N)*(1.0 - IT_P); // total PR occupancy
+double I_PT = EMAX_PT*ITX;                                 // eutopic PR effect
+double I_PL = P_SENS*I_PT;                                 // lesion PR effect (resistance)
+double I_PLX = P_SENS*EMAX_PT*(1.0 - (1.0 - IT_D)*(1.0 - IT_N)); // exogenous-progestin part
+double AI   = EMAX_LTZ*C_LTZ/(C_LTZ + IC50_LTZ);
+double INS  = EMAX_NPX*C_NPX/(C_NPX + IC50_NPX);
+double E2EQ = E2 + POT_EE*C_EE;                            // estrogenic activity (pg/mL E2-eq)
 
-// --- Elagolix ---
-dxdt_Gut_ela     = -ka_ela * Gut_ela;
-dxdt_Central_ela = F_ela * ka_ela * Gut_ela - (CL_ela / Vd_ela) * Central_ela;
+// ---------------- HPO axis ----------------
+dxdt_GNRHR = KREC*(1.0 - GNRHR) - KDES*OCC_LEU*GNRHR;
+double SIG = GNRHR*(1.0 + EFLARE*OCC_LEU)*(1.0 - OCC_ELA)*(1.0 - OCC_REL)*(1.0 - I_PC);
+double E2FB = E2 + POT_EEC*C_EE;                          // feedback-relevant estrogen
+double FB  = FB0/(1.0 + pow(E2FB/IC_E2FB, N_E2FB));
+double FBP = P4FB0/(1.0 + P4/IC_P4FB);
+dxdt_LHN  = KLH *(SIG*FB*FBP - LHN);
+dxdt_FSHN = KFSH*(SIG*FB*FBP - FSHN);
+double FSHp = (FSHN > 0) ? FSHN : 0.0;
+double LHp  = (LHN  > 0) ? LHN  : 0.0;
+dxdt_FOL  = KFOL*(pow(FSHp, G_FOL) - FOL);
+double FOLp = (FOL > 0) ? FOL : 0.0;
+double E2PROD = KE2*E2B*FOLp*pow(LHp, G_LH)*(1.0 - AI);
+double E2EXO  = KA_E2X*E2X_GUT/V_E2*1000.0;               // ug -> pg/mL/h
+dxdt_E2 = E2PROD + E2EXO - KE2*E2;
+double XOV = FOLp*LHp*(1.0 - I_POV);
+dxdt_OVUL = KOV*(pow(XOV,H_OV)/(pow(XOV,H_OV) + pow(K_OV,H_OV)) - OVUL);
 
-// --- Dienogest ---
-dxdt_Gut_die     = -ka_die * Gut_die;
-dxdt_Central_die = F_die * ka_die * Gut_die - (CL_die / Vd_die) * Central_die;
+// ---------------- eutopic endometrium and bleeding ----------------
+double EUdrive = (E2EQ/(E2EQ + EC_EU))/EU0 * (1.0 - EMAX_PT*(1.0 - (1.0 - IT_D)*(1.0 - IT_N)));
+dxdt_EUT = KEU*(EUdrive - EUT);
+double EUTp = (EUT > 0) ? EUT : 0.0;
+double MENS = pow(EUTp, 1.5)*(W_OVB*OVUL/OV0 + (1.0 - W_OVB));   // bleeding intensity (x baseline)
 
-// --- Letrozole ---
-dxdt_Gut_let     = -ka_let * Gut_let;
-dxdt_Central_let = F_let * ka_let * Gut_let - (CL_let / Vd_let) * Central_let;
+// ---------------- lesion estrogen / aromatase / PGE2 loop ----------------
+double PGp = (PGE2 > 0) ? PGE2 : 0.0;
+dxdt_AROM = KAR*(pow(PGp, P_AR) - AROM);
+double HSD  = 1.0 - HSD_PR*(I_PL - IPL0);                 // PR-induced HSD17B2 relative to baseline
+double E2Ld = (FSYS*E2EQ/E2B + (1.0 - FSYS)*AROM*(1.0 - AI))*HSD;
+dxdt_E2L = KE2L*(E2Ld - E2L);
+double E2Lp = (E2L > 0) ? E2L : 0.0;
+double ERN  = (pow(E2Lp,H_ER)/(pow(EC_ER,H_ER) + pow(E2Lp,H_ER)))/ER0;
+double ILp  = (IL6 > 0) ? IL6 : 0.0;
+double COX  = (W_PGE*ERN + W_PGI*ILp + (1.0 - W_PGE - W_PGI))
+            * (1.0 - E_PCOX*I_PLX) * (1.0 - F_NPXL*INS);
+dxdt_PGE2 = KPG*(COX - PGE2);
 
-// --- NETA ---
-dxdt_Gut_neta     = -ka_neta * Gut_neta;
-dxdt_Central_neta = F_neta * ka_neta * Gut_neta - (CL_neta / Vd_neta) * Central_neta;
+// ---------------- peritoneal immunity ----------------
+double LESp = (LES > 0) ? LES : 0.0;
+dxdt_MAC = KMAC*(W_MM*MENS + W_ML*LESp + (1.0 - W_MM - W_ML) - MAC);
+dxdt_IL6 = KIL6*(MAC - IL6);
+double NKN = (1.0 + S_NK)/(1.0 + S_NK*sqrt(ILp*PGp));     // NK cytotoxicity (x baseline)
+dxdt_ANG = KANG*(W_AM*MAC + W_AE*ERN + (1.0 - W_AM - W_AE) - ANG);
+dxdt_NFD = KNF*((W_NE*ERN + W_NM*MAC + (1.0 - W_NE - W_NM))*(1.0 - E_PNF*I_PLX) - NFD);
 
-// =============================================================
-// HPO Axis ODEs
-// =============================================================
+// ---------------- lesion burden ----------------
+double ANGp = (ANG > 0) ? ANG : 0.0;
+double GROW = pow(ERN, A_ER)*((1.0 - I_PL)/(1.0 - IPL0))*pow(ANGp, A_ANG)*pow(PGp, A_PG);
+double DEATH = W_DNK*NKN + (1.0 - W_DNK);
+dxdt_LES = KLES*FSEED*MENS + KLES*LESp*(GROW*(KC - LESp)/(KC - 1.0) - DEATH*(1.0 + FSEED));
 
-// --- GnRH-R occupancy (normalized activity 0–1) ---
-// Increases due to baseline GnRH drive; decreases due to desensitization (leup)
-// or antagonist blockade (ela)
-// In natural state, GnRHR_occ ~ GnRHR_base = 1
-double gnrhr_drive = k_desens_on * leup_active;   // agonist drives desensitization
-double gnrhr_recov = k_desens_off * (GnRHR_base - GnRHR_occ); // recovery toward baseline
-double gnrhr_antag = k_desens_on * ela_inh * GnRHR_occ * 10;  // antagonist blocks
-double gnrhr_ocp   = k_desens_on * ocp_supp * GnRHR_occ * 2;  // OCP indirect suppression
+// ---------------- nociception and central sensitisation ----------------
+double NOCL = sqrt(LESp)*((NFD > 0) ? NFD : 0.0)*pow(PGp, 0.7);
+double NOCM = MENS*(W_UT*EUTp*(1.0 - INS) + (1.0 - W_UT)*sqrt(LESp)*PGp);
+dxdt_CS = KCS*(W_NOCL*NOCL + (1.0 - W_NOCL)*NOCM - CS);
 
-dxdt_GnRHR_occ = gnrhr_recov - gnrhr_drive - gnrhr_antag - gnrhr_ocp;
-// Clamp: ensure GnRHR_occ remains in [0.01, 1.0] via ceiling/floor
-// (mrgsolve does not natively clamp; we use max(0.01, ...) in TABLE)
-
-// --- FSH ---
-// Produced proportional to GnRH-R activity, inhibited by E2 (neg feedback)
-double E2_eff = (E2_plasma > 0) ? E2_plasma : 0.01;
-double E2_FSH_inh = pow(E2_eff, hill_E2) /
-                    (pow(IC50_E2_FSH, hill_E2) + pow(E2_eff, hill_E2));
-
-dxdt_FSH_plasma = k_FSH_prod * GnRHR_occ * (1.0 - E2_FSH_inh)
-                - k_FSH_deg * (FSH_plasma - FSH_base);
-
-// --- LH ---
-double E2_LH_inh = pow(E2_eff, hill_E2) /
-                   (pow(IC50_E2_LH, hill_E2) + pow(E2_eff, hill_E2));
-
-dxdt_LH_plasma = k_LH_prod * GnRHR_occ * (1.0 - E2_LH_inh)
-               - k_LH_deg * (LH_plasma - LH_base);
-
-// --- Estradiol (E2) plasma ---
-// Produced by FSH/LH-driven granulosa/theca cells
-// OCP and GnRH suppression reduce E2 production
-double FSH_stim_E2 = (FSH_plasma > 0) ? FSH_plasma / FSH_base : 1.0;
-double LH_stim_E2  = (LH_plasma  > 0) ? LH_plasma  / LH_base  : 1.0;
-
-dxdt_E2_plasma = k_E2_prod * FSH_stim_E2 * LH_stim_E2 * (1.0 - ocp_supp)
-               - k_E2_deg * E2_plasma;
-
-// --- Progesterone (P4) plasma ---
-// Simplified: P4 driven by LH (luteal phase approximation, time-averaged)
-dxdt_P4_plasma = k_P4_prod * LH_stim_E2 * (1.0 - ocp_supp)
-               - k_P4_deg * P4_plasma;
-
-// =============================================================
-// Disease ODEs
-// =============================================================
-
-// --- Aromatase activity at lesion ---
-// Induced by: PGE2 (via cAMP/SF-1), E2_local (positive feedback)
-// Inhibited by: letrozole (AI)
-double PGE2_stim_arom = PGE2_arom_k * PGE2_local;
-double E2loc_stim_arom = E2_arom_k * E2_local;
-double arom_AI_inh = ai_inh;  // letrozole
-
-dxdt_Aromatase_act = k_arom_prod * (1.0 + PGE2_stim_arom + E2loc_stim_arom)
-                   - k_arom_deg * Aromatase_act
-                   - arom_AI_inh * k_arom_deg * Aromatase_act;
-
-// --- E2 local at lesion ---
-// Produced by aromatase from circulating androgens
-// Augmented by systemic E2
-// Inhibited by letrozole
-double E2_sys_contrib = 0.001 * E2_plasma;  // systemic → local (pmol/L scale)
-dxdt_E2_local = k_E2local_prod * Aromatase_act * (1.0 - ai_inh) + E2_sys_contrib
-              - k_E2local_deg * E2_local;
-
-// --- IL-6 peritoneal ---
-// Induced by: lesion volume (lesion cells produce IL-6)
-// Degraded naturally
-double IL6_induction = IL6_lesion_k * Lesion;
-double die_IL6_supp = (use_die > 0 || use_ocp > 0) ?
-    0.3 * (die_antiprol + ocp_antiprol) : 0.0;
-
-dxdt_IL6_peritoneal = k_IL6_prod + IL6_induction
-                    - k_IL6_deg * IL6_peritoneal
-                    - die_IL6_supp * IL6_peritoneal;
-
-// --- PGE2 local ---
-// Induced by: COX-2 (driven by E2_local, IL-6, NFkB)
-// Degraded naturally
-// Inhibited by NSAIDs (handled externally via flag, not modeled here as explicit ODE)
-double E2_loc_pge2 = PGE2_E2_k * E2_local;
-double IL6_pge2    = 0.01 * IL6_peritoneal;
-
-dxdt_PGE2_local = k_PGE2_prod * (1.0 + E2_loc_pge2 + IL6_pge2)
-                - k_PGE2_deg * PGE2_local;
-
-// --- NGF at lesion ---
-// Key pain mediator; induced by IL-6 and local inflammation
-double NGF_IL6_stim = NGF_IL6_k * IL6_peritoneal;
-
-dxdt_NGF_lesion = k_NGF_prod * (1.0 + NGF_IL6_stim)
-                - k_NGF_deg * NGF_lesion;
-
-// --- Pain score (NRS 0–10) ---
-// Driven by NGF and PGE2 (peripheral + central sensitization)
-// Modeled as dynamic process with activation and offset
-double NGF_above_base = (NGF_lesion > NGF_base) ? (NGF_lesion - NGF_base) / NGF_base : 0.0;
-double PGE2_pain_stim = 0.005 * (PGE2_local > PGE2_base ?
-    PGE2_local - PGE2_base : 0.0);
-double pain_stim = k_pain_on * (NGF_above_base + PGE2_pain_stim);
-
-dxdt_Pain_score = pain_stim * (10.0 - Pain_score)
-                - k_pain_off * (Pain_score - Pain_base);
-
-// --- Lesion volume ---
-// Growth driven by E2_local (via ER → proliferation), IL-6, VEGF (implicit)
-// Regression driven by apoptosis, immune clearance, progestins
-// E2_local in pmol/L → convert to pg/mL equiv (1 pmol/L ≈ 0.272 pg/mL for E2)
-double E2_local_pgmL = E2_local * 0.272;
-double E2_grow_stim = pow(E2_local_pgmL, E2_hill_lesion) /
-    (pow(E2_EC50_lesion, E2_hill_lesion) + pow(E2_local_pgmL, E2_hill_lesion));
-
-// Progestin antiproliferative effect
-double total_progestin_eff = die_antiprol + ocp_antiprol
-    + ((use_neta > 0) ? 0.3 * neta_bmd_prot : 0.0);
-total_progestin_eff = (total_progestin_eff > 0.9) ? 0.9 : total_progestin_eff;
-
-// Net lesion dynamics
-dxdt_Lesion = k_lesion_grow * E2_grow_stim * (1.0 - total_progestin_eff)
-            + 0.0001 * IL6_peritoneal  // IL-6 promotes lesion growth
-            - k_lesion_die * Lesion;
-
-// --- BMD lumbar ---
-// Bone loss accelerated when E2 < reference (e.g., post-GnRHa)
-// Add-back therapy (NETA) partially protects
-double E2_deficit = (E2_ref_BMD - E2_plasma > 0) ? E2_ref_BMD - E2_plasma : 0.0;
-double bmd_loss_rate = k_BMD_loss * E2_deficit * (1.0 - neta_bmd_prot * 0.7);
-double bmd_restore_rate = k_BMD_restore * E2_plasma / E2_ref_BMD;
-
-dxdt_BMD_lumbar = bmd_restore_rate * (BMD_base - BMD_lumbar) - bmd_loss_rate;
+// ---------------- bone ----------------
+double E2BN = (E2EQ > 0) ? E2EQ : 0.0;
+double RES = 1.0 + EMAX_B*(1.0 - pow(E2BN,N_B)/(pow(E2BN,N_B) + pow(EC_B,N_B)));
+dxdt_FORM = KFORM*(RES0 + CPL*(RES - RES0) - FORM);
+dxdt_BMD  = KBMD*(FORM - RES*BMD);
 
 $TABLE
-// Derived outputs for reporting
-double C_leup_out  = Central_leup / Vd_leup;           // ng/mL
-double C_ela_out   = Central_ela  / Vd_ela * 1000;     // ng/mL
-double C_die_out   = Central_die  / Vd_die * 1000;     // ng/mL
-double C_let_out   = Central_let  / Vd_let * 1000;     // ng/mL
-double C_neta_out  = Central_neta / Vd_neta * 1000;    // ng/mL
+double t_ = TIME;
+double PLA = PLACEBO*PLMAX*(1.0 - exp(-t_/TPL));
+double CSp = (CS > 0) ? CS : 0.0;
+double DYS  = DYS_0 *(W_DM*NOCM + (1.0 - W_DM)*CSp)*(1.0 - PLA);
+double NMPP = NMPP_0*(W_NN*NOCL + (1.0 - W_NN)*CSp)*(1.0 - PLA);
+if (DYS  > 10) DYS  = 10;
+if (NMPP > 10) NMPP = 10;
 
-// Clamp GnRHR_occ to [0.01, 1.0]
-double GnRHR_clamped = GnRHR_occ < 0.01 ? 0.01 : (GnRHR_occ > 1.0 ? 1.0 : GnRHR_occ);
-
-// E2 suppression from baseline (%)
-double E2_suppression_pct = 100.0 * (1.0 - E2_plasma / E2_base);
-
-// Lesion change from baseline (%)
-double Lesion_change_pct = 100.0 * (Lesion - Lesion_base) / Lesion_base;
-
-// Pain reduction from baseline
-double Pain_reduction = Pain_base - Pain_score;
-
-// BMD percent change from baseline
-double BMD_pct_change = 100.0 * (BMD_lumbar - BMD_base) / BMD_base;
-
-// Capture outputs
-capture C_leup_ng = C_leup_out;
-capture C_ela_ng  = C_ela_out;
-capture C_die_ng  = C_die_out;
-capture C_let_ng  = C_let_out;
-capture GnRHR     = GnRHR_clamped;
-capture E2_pct_suppress = E2_suppression_pct;
-capture Lesion_pct_change = Lesion_change_pct;
-capture Pain_delta = Pain_reduction;
-capture BMD_pct   = BMD_pct_change;
-
-$SIGMA
-0.04  // proportional residual error (CV = 20%, var = 0.04 on log scale)
-
-$OMEGA @block
-0.09 0.04 0.09   // IIV: ka, Vd, CL (approximate, for future pop-PK expansion)
-
+capture CELA = C_ELA;
+capture CLEU = C_LEU;
+capture CREL = C_REL;
+capture CDNG = C_DNG;
+capture CNET = C_NET;
+capture CEE  = C_EE;
+capture CLTZ = C_LTZ;
+capture CNPX = C_NPX;
+capture LH   = LH_B*LHN;
+capture FSH  = FSH_B*FSHN;
+capture P4c  = P4;
+capture E2eq = E2EQ;
+capture SIGc = SIG;
+capture AIc  = AI;
+capture COXI = INS;
+capture ERn  = ERN;
+capture NKn  = NKN;
+capture IL6pf = IL6_PF*IL6;
+capture MENSc = MENS;
+capture NOCLc = NOCL;
+capture NOCMc = NOCM;
+capture DYSc  = DYS;
+capture NMPPc = NMPP;
+capture BMDpct = 100.0*(BMD - 1.0);
+capture LESpct = 100.0*(LES - 1.0);
 '
 
-## ======================================================================
-## Compile the model
-## ======================================================================
-mod <- mread_cache("endo_qsp", tempdir(), endo_code)
-
-cat("Model compiled successfully.\n")
-cat("Compartments:", mod@cmtL, "\n")
-cat("Parameters:", length(param(mod)), "\n")
-
-## ======================================================================
-## Simulation time
-## ======================================================================
-# 5-year simulation in hours; record every 6h (weekly resolution in output)
-YEAR   <- 365.25 * 24      # hours per year
-SIM_DUR <- 5 * YEAR        # 5 years
-DELTA   <- 6               # output every 6 hours
-
-tgrid <- tgrid(0, SIM_DUR, DELTA)
-
-## ======================================================================
-## Helper: build dosing event object for each scenario
-## ======================================================================
-# All scenarios start at t = 0 and continue for 5 years (SIM_DUR hours)
-n_doses_28d <- floor(SIM_DUR / (28 * 24)) + 1   # number of monthly doses
-
-## --- Scenario 0: No treatment ---
-ev0 <- ev(cmt = "Depot_leup", amt = 0, time = 0)  # dummy (no drug)
-
-## --- Scenario 1: Leuprolide depot 3.75 mg SC q28d ---
-# Convert to mcg: 3.75 mg = 3750 mcg; depot releases slowly (ka_dep)
-ev1 <- ev(cmt = "Depot_leup", amt = 3750,
-          ii = 28 * 24, addl = n_doses_28d - 1,
-          time = 0) %>%
-    param(use_leup = 1)
-
-## --- Scenario 2: Elagolix 150 mg/d (once daily oral) ---
-n_daily <- floor(SIM_DUR / 24) + 1
-ev2 <- ev(cmt = "Gut_ela", amt = 150, ii = 24,
-          addl = n_daily - 1, time = 0) %>%
-    param(use_ela_low = 1)
-
-## --- Scenario 3: Elagolix 200 mg BID ---
-# BID = two 200 mg doses per day (at 0h and 12h)
-ev3_am <- ev(cmt = "Gut_ela", amt = 200, ii = 24,
-             addl = n_daily - 1, time = 0)
-ev3_pm <- ev(cmt = "Gut_ela", amt = 200, ii = 24,
-             addl = n_daily - 1, time = 12)
-ev3 <- c(ev3_am, ev3_pm) %>%
-    param(use_ela_high = 1)
-
-## --- Scenario 4: Dienogest 2 mg/d oral ---
-ev4 <- ev(cmt = "Gut_die", amt = 2, ii = 24,
-          addl = n_daily - 1, time = 0) %>%
-    param(use_die = 1)
-
-## --- Scenario 5: Letrozole 2.5 mg/d + NETA 5 mg/d (add-back) ---
-ev5_let  <- ev(cmt = "Gut_let",  amt = 2.5, ii = 24,
-               addl = n_daily - 1, time = 0)
-ev5_neta <- ev(cmt = "Gut_neta", amt = 5.0, ii = 24,
-               addl = n_daily - 1, time = 0)
-ev5 <- c(ev5_let, ev5_neta) %>%
-    param(use_let = 1, use_neta = 1)
-
-## --- Scenario 6: Combined OCP cyclic (EE 30mcg + dienogest 2mg) ---
-# Cyclic: 21 active days (dienogest represents progestin component)
-# then 7 day pill-free interval (28-day cycle)
-# Model: dienogest + OCP suppression flag for estrogen component
-ev6_cyc <- ev(cmt = "Gut_die", amt = 2, ii = 24, addl = 20,
-              time = 0)  # 21 days on
-# Repeat cycles manually for 5 years
-cyc_intervals <- seq(0, SIM_DUR, by = 28 * 24)
-ev6_list <- lapply(cyc_intervals, function(t_start) {
-    ev(cmt = "Gut_die", amt = 2, ii = 24, addl = 20, time = t_start)
-})
-ev6 <- do.call(c, ev6_list) %>%
-    param(use_die = 1, use_ocp = 1)
-
-## ======================================================================
-## Initial conditions (steady-state-like values for endometriosis patient)
-## ======================================================================
-init_vals <- list(
-    GnRHR_occ      = 1.0,
-    FSH_plasma     = 5.0,
-    LH_plasma      = 5.0,
-    E2_plasma      = 100.0,
-    P4_plasma      = 2.0,
-    Lesion         = 2.0,
-    IL6_peritoneal = 50.0,
-    PGE2_local     = 200.0,
-    NGF_lesion     = 100.0,
-    Pain_score     = 4.0,
-    BMD_lumbar     = 1.0,
-    Aromatase_act  = 1.0,
-    E2_local       = 300.0
-)
-
-mod_init <- mod %>% init(init_vals)
-
-## ======================================================================
-## Run all 7 scenarios
-## ======================================================================
-scenario_labels <- c(
-    "0: No treatment",
-    "1: Leuprolide depot 3.75mg q28d",
-    "2: Elagolix 150mg/d",
-    "3: Elagolix 200mg BID",
-    "4: Dienogest 2mg/d",
-    "5: Letrozole + NETA (add-back)",
-    "6: Combined OCP cyclic"
-)
-
-run_scenario <- function(model, events, scen_id, label) {
-    tryCatch({
-        out <- mrgsim(model, events = events, tgrid = tgrid, obsonly = TRUE)
-        df  <- as.data.frame(out)
-        df$scenario_id    <- scen_id
-        df$scenario_label <- label
-        df
-    }, error = function(e) {
-        message("Scenario ", scen_id, " error: ", e$message)
-        NULL
-    })
+## =============================================================================
+## R helpers (sourced by the Shiny app and by endo_validation_checks.R)
+## =============================================================================
+endo_model <- function() {
+  mcode_cache("endo_qsp_v2", endo_code, soloc = file.path(tempdir(), "endo_qsp_v2"),
+              quiet = TRUE)
 }
 
-cat("\nRunning simulations...\n")
+HOURS_WK <- 168
 
-res0 <- run_scenario(mod_init, ev0, 0, scenario_labels[1])
-res1 <- run_scenario(mod_init %>% param(use_leup = 1),    ev1, 1, scenario_labels[2])
-res2 <- run_scenario(mod_init %>% param(use_ela_low = 1), ev2, 2, scenario_labels[3])
-res3 <- run_scenario(mod_init %>% param(use_ela_high = 1),ev3, 3, scenario_labels[4])
-res4 <- run_scenario(mod_init %>% param(use_die = 1),     ev4, 4, scenario_labels[5])
-res5 <- run_scenario(mod_init %>% param(use_let = 1, use_neta = 1), ev5, 5, scenario_labels[6])
-res6 <- run_scenario(mod_init %>% param(use_die = 1, use_ocp = 1),  ev6, 6, scenario_labels[7])
+## Dosing helpers (time in hours)
+.daily <- function(cmt, amt, t0, t1, ii = 24) {
+  n <- floor((t1 - t0) / ii)
+  if (n < 1) return(NULL)
+  ev(cmt = cmt, amt = amt, time = t0, ii = ii, addl = n - 1)
+}
+.cyclic <- function(cmt, amt, t0, t1, on = 21, cycle = 28) {
+  starts <- seq(t0, t1 - 1, by = cycle * 24)
+  evs <- lapply(starts, function(s) ev(cmt = cmt, amt = amt, time = s, ii = 24,
+                                       addl = min(on, floor((t1 - s) / 24)) - 1))
+  do.call(c, evs)
+}
+.cbind_ev <- function(lst) {
+  lst <- Filter(Negate(is.null), lst)
+  if (!length(lst)) return(NULL)
+  do.call(c, lst)
+}
 
-# Combine results
-all_res <- bind_rows(res0, res1, res2, res3, res4, res5, res6)
-all_res$time_months <- all_res$time / (30.44 * 24)
-all_res$time_years  <- all_res$time / (365.25 * 24)
-
-cat("Simulations complete. Total rows:", nrow(all_res), "\n")
-
-## ======================================================================
-## Plotting
-## ======================================================================
-# Color palette (7 scenarios)
-scenario_colors <- c(
-    "0: No treatment"                 = "#555555",
-    "1: Leuprolide depot 3.75mg q28d"= "#E74C3C",
-    "2: Elagolix 150mg/d"            = "#E67E22",
-    "3: Elagolix 200mg BID"          = "#F39C12",
-    "4: Dienogest 2mg/d"             = "#9B59B6",
-    "5: Letrozole + NETA (add-back)" = "#1ABC9C",
-    "6: Combined OCP cyclic"         = "#2980B9"
+## Scenario catalogue
+endo_scenarios <- c(
+  natural   = "Natural history (no treatment)",
+  placebo   = "Placebo (blinded trial)",
+  ela150    = "Elagolix 150 mg QD",
+  ela200    = "Elagolix 200 mg BID",
+  leup      = "Leuprolide depot 3.75 mg q4w",
+  leup_ab   = "Leuprolide + NETA 5 mg add-back",
+  dng       = "Dienogest 2 mg QD",
+  relcomb   = "Relugolix CT (40 mg + E2 1 mg + NETA 0.5 mg)",
+  ltz_neta  = "Letrozole 2.5 mg + NETA 2.5 mg",
+  ltz       = "Letrozole 2.5 mg alone (premenopausal)",
+  ocp       = "Cyclic OCP (EE 35 ug + NET 1 mg, 21/7)",
+  npx       = "Naproxen 500 mg BID"
 )
 
-theme_qsp <- theme_bw(base_size = 11) +
-    theme(
-        panel.grid.minor = element_blank(),
-        legend.position  = "bottom",
-        legend.text      = element_text(size = 8),
-        legend.key.size  = unit(0.5, "cm"),
-        strip.background = element_rect(fill = "#EEF2F7"),
-        plot.title       = element_text(face = "bold", size = 12)
-    )
+## Build the event schedule for scenario `scen`, treatment from t=0 for
+## `tx_weeks`; returns list(ev = ..., param = list(...))
+endo_regimen <- function(scen, tx_weeks = 24, dose_scale = 1) {
+  t1 <- tx_weeks * HOURS_WK
+  d  <- dose_scale
+  prm <- list(PLACEBO = ifelse(scen == "natural", 0, 1))
+  e <- switch(scen,
+    natural  = NULL,
+    placebo  = NULL,
+    ela150   = .daily("ELA_GUT", 150 * d, 0, t1),
+    ela200   = .daily("ELA_GUT", 200 * d, 0, t1, ii = 12),
+    leup     = { n <- ceiling(t1 / (28 * 24))
+                 c(ev(cmt = "LEU_B", amt = 3750 * d, ii = 672, addl = n - 1),
+                   ev(cmt = "LEU_S", amt = 3750 * d, ii = 672, addl = n - 1)) },
+    leup_ab  = { n <- ceiling(t1 / (28 * 24))
+                 .cbind_ev(list(ev(cmt = "LEU_B", amt = 3750 * d, ii = 672, addl = n - 1),
+                                ev(cmt = "LEU_S", amt = 3750 * d, ii = 672, addl = n - 1),
+                                .daily("NET_GUT", 5000, 0, t1))) },
+    dng      = .daily("DNG_GUT", 2000 * d, 0, t1),
+    relcomb  = .cbind_ev(list(.daily("REL_GUT", 40 * d, 0, t1),
+                              .daily("E2X_GUT", 1000, 0, t1),
+                              .daily("NET_GUT", 500, 0, t1))),
+    ltz_neta = .cbind_ev(list(.daily("LTZ_GUT", 2.5 * d, 0, t1),
+                              .daily("NET_GUT", 2500, 0, t1))),
+    ltz      = .daily("LTZ_GUT", 2.5 * d, 0, t1),
+    ocp      = .cbind_ev(list(.cyclic("EE_GUT", 35, 0, t1),
+                              .cyclic("NET_GUT", 1000 * d, 0, t1))),
+    npx      = .daily("NPX_GUT", 500 * d, 0, t1, ii = 12),
+    stop("unknown scenario: ", scen)
+  )
+  list(ev = e, param = prm)
+}
 
-# Subsample for plot (every 168h = 1 week)
-plot_data <- all_res %>%
-    filter(time %% 168 == 0 | time == 0) %>%
-    mutate(scenario_label = factor(scenario_label, levels = scenario_labels))
+## Simulate one scenario for one (typical) patient
+endo_sim <- function(mod, scen, tx_weeks = 24, end_weeks = tx_weeks, delta = 24,
+                     dose_scale = 1, params = list()) {
+  r <- endo_regimen(scen, tx_weeks, dose_scale)
+  m <- param(mod, c(r$param, params))
+  tg <- tgrid(0, end_weeks * HOURS_WK, delta)
+  out <- if (is.null(r$ev)) mrgsim(m, tgrid = tg, maxsteps = 1e6) else
+    mrgsim(m, events = as.ev(r$ev), tgrid = tg, maxsteps = 1e6, obsonly = TRUE)
+  df <- as.data.frame(out)
+  df$scenario <- scen
+  df$label <- endo_scenarios[[scen]]
+  df$week <- df$time / HOURS_WK
+  df
+}
 
-## -- Panel 1: Plasma E2 over time ---
-p1 <- ggplot(plot_data, aes(time_months, E2_plasma,
-                             color = scenario_label)) +
-    geom_line(linewidth = 0.8) +
-    scale_color_manual(values = scenario_colors, name = NULL) +
-    geom_hline(yintercept = 30, linetype = "dashed", color = "grey40") +
-    annotate("text", x = 2, y = 33, label = "E2 = 30 pg/mL (menopause threshold)",
-             size = 2.8, hjust = 0, color = "grey40") +
-    labs(title = "Plasma Estradiol (E2)", x = "Time (months)", y = "E2 (pg/mL)") +
-    scale_x_continuous(breaks = seq(0, 60, 12)) +
-    theme_qsp
+## Virtual population: individual variability in the quantities that make
+## trial responses heterogeneous.  Responder threshold per endpoint is the
+## only quantity fitted to the trial placebo arms (see validation report).
+endo_vpop <- function(n = 400, seed = 20261218, mod = NULL) {
+  p <- if (is.null(mod)) list(IC50_ELA = 9, IC50_REL = 0.9, KBMD = 7e-6, W_DM = 0.7, W_NN = 0.5) else
+    as.list(param(mod))
+  set.seed(seed)
+  data.frame(
+    ID       = seq_len(n),
+    ETA_E2   = rnorm(n, 0, 0.25),                       # baseline E2 CV ~25 %
+    PLMAX    = plogis(rnorm(n, qlogis(0.12), 1.0)),     # expectation effect
+    P_SENS   = runif(n, 0.25, 0.85),                    # lesion progesterone resistance
+    W_DM     = pmin(pmax(p$W_DM + runif(n, -0.2, 0.2), 0), 1),  # dysmenorrhoea: menstrual vs CS share
+    W_NN     = pmin(pmax(p$W_NN + runif(n, -0.2, 0.2), 0), 1),  # NMPP: lesion vs CS share
+    IC50_ELA = p$IC50_ELA * exp(rnorm(n, 0, 0.4)),
+    IC50_REL = p$IC50_REL * exp(rnorm(n, 0, 0.4)),
+    KBMD     = p$KBMD * exp(rnorm(n, 0, 0.3))
+  )
+}
 
-## -- Panel 2: Lesion volume ---
-p2 <- ggplot(plot_data, aes(time_months, Lesion,
-                             color = scenario_label)) +
-    geom_line(linewidth = 0.8) +
-    scale_color_manual(values = scenario_colors, name = NULL) +
-    labs(title = "Ectopic Lesion Volume", x = "Time (months)", y = "Lesion Volume (cm³)") +
-    scale_x_continuous(breaks = seq(0, 60, 12)) +
-    theme_qsp
+## Simulate a virtual trial arm and return per-subject outcomes at `wk`.
+endo_vtrial <- function(mod, scen, vp, wk = 12, tx_weeks = max(24, wk),
+                        noise_sd = 0.25, noise_seed = 7) {
+  r <- endo_regimen(scen, tx_weeks)
+  m <- param(mod, r$param)
+  tg <- c(0, wk * HOURS_WK)
+  idata <- vp
+  out <- if (is.null(r$ev)) mrgsim(m, idata = idata, tgrid = tg, maxsteps = 1e6) else
+    mrgsim(m, idata = idata, events = as.ev(r$ev), tgrid = tg, maxsteps = 1e6,
+           obsonly = TRUE)
+  df <- as.data.frame(out)
+  b <- df[df$time == 0, c("ID", "DYSc", "NMPPc")]
+  e <- df[df$time == wk * HOURS_WK, ]
+  res <- merge(b, e, by = "ID", suffixes = c(".0", ""))
+  res$dys_red  <- 1 - res$DYSc  / res$DYSc.0
+  res$nmpp_red <- 1 - res$NMPPc / res$NMPPc.0
+  ## Observed (diary) reduction = model reduction + reporting noise.  Daily
+  ## pain-diary scores are noisy; the SD (0.25 on the fractional-reduction
+  ## scale) is fixed a priori, not fitted.  Noise is keyed to the subject ID,
+  ## so arms are compared on the same virtual patients.
+  set.seed(noise_seed)
+  ed <- rnorm(max(res$ID), 0, noise_sd); en <- rnorm(max(res$ID), 0, noise_sd)
+  res$dys_obs  <- res$dys_red  + ed[res$ID]
+  res$nmpp_obs <- res$nmpp_red + en[res$ID]
+  res$scenario <- scen
+  res
+}
 
-## -- Panel 3: Pain Score (NRS) ---
-p3 <- ggplot(plot_data, aes(time_months, Pain_score,
-                             color = scenario_label)) +
-    geom_line(linewidth = 0.8) +
-    scale_color_manual(values = scenario_colors, name = NULL) +
-    scale_y_continuous(limits = c(0, 10), breaks = 0:10) +
-    labs(title = "Pain NRS Score", x = "Time (months)", y = "Pain NRS (0–10)") +
-    scale_x_continuous(breaks = seq(0, 60, 12)) +
-    theme_qsp
+## Responder thresholds: the ONLY quantities fitted to the trials - the
+## fractional reduction that makes the virtual placebo arm reproduce the EM-I
+## placebo responder rates (dysmenorrhoea 19.6 %, NMPP 36.5 %).  All drug-arm
+## responder rates are then predictions.
+endo_thresholds <- function(placebo_res, p_dys = 0.196, p_nmpp = 0.365) {
+  c(dys  = unname(quantile(placebo_res$dys_obs,  1 - p_dys)),
+    nmpp = unname(quantile(placebo_res$nmpp_obs, 1 - p_nmpp)))
+}
 
-## -- Panel 4: BMD Lumbar ---
-p4 <- ggplot(plot_data, aes(time_months, BMD_pct,
-                             color = scenario_label)) +
-    geom_line(linewidth = 0.8) +
-    scale_color_manual(values = scenario_colors, name = NULL) +
-    geom_hline(yintercept = -5, linetype = "dashed", color = "red") +
-    annotate("text", x = 2, y = -4.7, label = "−5% (osteoporosis risk threshold)",
-             size = 2.8, hjust = 0, color = "red") +
-    labs(title = "BMD Lumbar % Change", x = "Time (months)",
-         y = "BMD Change from Baseline (%)") +
-    scale_x_continuous(breaks = seq(0, 60, 12)) +
-    theme_qsp
-
-## -- Panel 5: GnRH-R Activity ---
-p5 <- ggplot(plot_data, aes(time_months, GnRHR,
-                             color = scenario_label)) +
-    geom_line(linewidth = 0.8) +
-    scale_color_manual(values = scenario_colors, name = NULL) +
-    scale_y_continuous(limits = c(0, 1.2), breaks = seq(0, 1.2, 0.2)) +
-    labs(title = "GnRH Receptor Activity", x = "Time (months)",
-         y = "GnRH-R Activity (normalized)") +
-    scale_x_continuous(breaks = seq(0, 60, 12)) +
-    theme_qsp
-
-## -- Panel 6: IL-6 Peritoneal ---
-p6 <- ggplot(plot_data, aes(time_months, IL6_peritoneal,
-                             color = scenario_label)) +
-    geom_line(linewidth = 0.8) +
-    scale_color_manual(values = scenario_colors, name = NULL) +
-    labs(title = "Peritoneal IL-6", x = "Time (months)", y = "IL-6 (pg/mL)") +
-    scale_x_continuous(breaks = seq(0, 60, 12)) +
-    theme_qsp
-
-## -- Combine all panels ---
-combined_plot <- (p1 + p2) / (p3 + p4) / (p5 + p6) +
-    plot_annotation(
-        title    = "Endometriosis QSP Model — 5-Year Treatment Simulation",
-        subtitle = "7 treatment scenarios: natural history vs. GnRH agonist/antagonist, progestin, AI, OCP",
-        caption  = "QSP Disease Model Library v1.0 · mrgsolve · 2026-06-20",
-        theme    = theme(
-            plot.title    = element_text(face = "bold", size = 14),
-            plot.subtitle = element_text(size = 10, color = "grey40")
-        )
-    ) +
-    plot_layout(guides = "collect") &
-    theme(legend.position = "bottom")
-
-# Save
-ggsave("endometriosis_qsp_simulation.pdf",
-       combined_plot, width = 16, height = 20, dpi = 150)
-ggsave("endometriosis_qsp_simulation.png",
-       combined_plot, width = 16, height = 20, dpi = 150)
-cat("Plots saved: endometriosis_qsp_simulation.pdf/png\n")
-
-## ======================================================================
-## PK profile plots for each drug class
-## ======================================================================
-# Subset to first 72 hours for PK visualization (daily dosing)
-pk_data <- all_res %>%
-    filter(time <= 72 * 2) %>%  # first 6 days
-    mutate(scenario_label = factor(scenario_label, levels = scenario_labels))
-
-pk_leup <- ggplot(
-    pk_data %>% filter(scenario_id == 1),
-    aes(time / 24, C_leup_ng)
-) +
-    geom_line(color = "#E74C3C", linewidth = 1) +
-    labs(title = "Leuprolide PK (depot, early phase)",
-         x = "Time (days)", y = "Conc. (ng/mL)") + theme_qsp
-
-pk_ela <- ggplot(
-    pk_data %>% filter(scenario_id %in% c(2, 3)),
-    aes(time / 24, C_ela_ng, color = scenario_label)
-) +
-    geom_line(linewidth = 1) +
-    scale_color_manual(values = scenario_colors, name = NULL) +
-    labs(title = "Elagolix PK (low vs high dose)",
-         x = "Time (days)", y = "Conc. (ng/mL)") + theme_qsp
-
-pk_die <- ggplot(
-    pk_data %>% filter(scenario_id %in% c(4, 6)),
-    aes(time / 24, C_die_ng, color = scenario_label)
-) +
-    geom_line(linewidth = 1) +
-    scale_color_manual(values = scenario_colors, name = NULL) +
-    labs(title = "Dienogest PK",
-         x = "Time (days)", y = "Conc. (ng/mL)") + theme_qsp
-
-pk_let <- ggplot(
-    pk_data %>% filter(scenario_id == 5),
-    aes(time / 24, C_let_ng)
-) +
-    geom_line(color = "#1ABC9C", linewidth = 1) +
-    labs(title = "Letrozole PK",
-         x = "Time (days)", y = "Conc. (ng/mL)") + theme_qsp
-
-pk_combined <- (pk_leup + pk_ela) / (pk_die + pk_let) +
-    plot_annotation(title = "Drug PK Profiles — Endometriosis QSP",
-                    theme = theme(plot.title = element_text(face = "bold")))
-
-ggsave("endometriosis_pk_profiles.pdf",
-       pk_combined, width = 12, height = 8, dpi = 150)
-cat("PK plots saved: endometriosis_pk_profiles.pdf\n")
-
-## ======================================================================
-## Clinical Summary Table
-## ======================================================================
-# Extract key timepoints: 3 months, 6 months, 1 year, 2 years, 5 years
-key_times_months <- c(3, 6, 12, 24, 60)
-key_times_hours  <- key_times_months * 30.44 * 24
-
-summary_table <- all_res %>%
-    filter(sapply(time, function(t) {
-        any(abs(t - key_times_hours) < DELTA * 1.5)
-    })) %>%
-    group_by(scenario_id, scenario_label) %>%
-    # Pick closest time to each key timepoint
-    do({
-        df <- .
-        result <- lapply(key_times_hours, function(kt) {
-            idx <- which.min(abs(df$time - kt))
-            df[idx, ]
-        })
-        bind_rows(result)
-    }) %>%
-    ungroup() %>%
-    mutate(time_label = paste0(round(time_months, 0), " mo")) %>%
-    select(
-        scenario_label, time_label,
-        E2_pg = E2_plasma,
-        FSH_IU = FSH_plasma,
-        Lesion_cm3 = Lesion,
-        Lesion_pct = Lesion_pct_change,
-        Pain_NRS   = Pain_score,
-        BMD_pct_ch = BMD_pct,
-        IL6_pg     = IL6_peritoneal
-    ) %>%
-    mutate(across(where(is.numeric), ~ round(.x, 2)))
-
-cat("\n=== CLINICAL SUMMARY TABLE ===\n")
-print(as.data.frame(summary_table), row.names = FALSE)
-
-# Save as CSV
-write.csv(summary_table, "endometriosis_qsp_summary.csv", row.names = FALSE)
-cat("\nSummary table saved: endometriosis_qsp_summary.csv\n")
-
-## ======================================================================
-## Focused efficacy comparison at 6 months and 12 months
-## ======================================================================
-efficacy_6mo <- all_res %>%
-    group_by(scenario_id, scenario_label) %>%
-    filter(abs(time - key_times_hours[2]) == min(abs(time - key_times_hours[2]))) %>%
-    slice(1) %>%
-    ungroup() %>%
-    select(scenario_label, E2_plasma, Lesion, Pain_score, BMD_pct,
-           E2_pct_suppress, Lesion_pct_change) %>%
-    arrange(scenario_id)
-
-cat("\n=== EFFICACY AT 6 MONTHS ===\n")
-print(as.data.frame(efficacy_6mo), row.names = FALSE)
-
-efficacy_12mo <- all_res %>%
-    group_by(scenario_id, scenario_label) %>%
-    filter(abs(time - key_times_hours[3]) == min(abs(time - key_times_hours[3]))) %>%
-    slice(1) %>%
-    ungroup() %>%
-    select(scenario_label, E2_plasma, Lesion, Pain_score, BMD_pct,
-           E2_pct_suppress, Lesion_pct_change) %>%
-    arrange(scenario_id)
-
-cat("\n=== EFFICACY AT 12 MONTHS ===\n")
-print(as.data.frame(efficacy_12mo), row.names = FALSE)
-
-## ======================================================================
-## Sensitivity analysis: E2_EC50_lesion effect on lesion growth
-## ======================================================================
-cat("\n--- Running sensitivity analysis: E2_EC50_lesion ---\n")
-ec50_vals <- c(25, 50, 100, 200)
-
-sens_data <- lapply(ec50_vals, function(ec50) {
-    m <- mod_init %>% param(E2_EC50_lesion = ec50)
-    out <- mrgsim(m, events = ev0,
-                  tgrid = tgrid(0, 2 * YEAR, 168), obsonly = TRUE)
-    df <- as.data.frame(out)
-    df$EC50_label <- paste0("EC50 = ", ec50, " pg/mL")
-    df$time_months <- df$time / (30.44 * 24)
-    df
-}) %>% bind_rows()
-
-p_sens <- ggplot(sens_data, aes(time_months, Lesion, color = EC50_label)) +
-    geom_line(linewidth = 1) +
-    scale_color_brewer(palette = "Set1", name = NULL) +
-    labs(
-        title    = "Sensitivity Analysis: E2-EC50 for Lesion Growth",
-        subtitle = "No treatment; lower EC50 → faster lesion growth",
-        x        = "Time (months)", y = "Lesion Volume (cm³)"
-    ) +
-    theme_qsp
-
-ggsave("endometriosis_sensitivity_EC50.png", p_sens,
-       width = 8, height = 5, dpi = 150)
-cat("Sensitivity plot saved: endometriosis_sensitivity_EC50.png\n")
-
-## ======================================================================
-## Session info
-## ======================================================================
-cat("\n=== R SESSION INFO ===\n")
-print(sessionInfo())
-
-cat("\n=== MODEL SUMMARY ===\n")
-print(mod)
+## =============================================================================
+## Stand-alone run: all scenarios for 24 weeks of treatment + 24 weeks off drug
+## =============================================================================
+if (sys.nframe() == 0) {
+  mod <- endo_model()
+  wk <- c(4, 12, 24, 48)
+  res <- bind_rows(lapply(names(endo_scenarios), function(s)
+    endo_sim(mod, s, tx_weeks = 24, end_weeks = 48, delta = 24)))
+  tab <- res %>% filter(week %in% wk) %>%
+    transmute(label, week, E2 = round(E2, 1), LH = round(LH, 1), FSH = round(FSH, 1),
+              OVUL = round(OVUL, 2), LES = round(LES, 2), DYS = round(DYSc, 2),
+              NMPP = round(NMPPc, 2), BMDpct = round(BMDpct, 2))
+  print(as.data.frame(tab), row.names = FALSE)
+}
