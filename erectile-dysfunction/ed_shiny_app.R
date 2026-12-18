@@ -19,7 +19,10 @@
 ##  13  가상 집단              virtual population and responder fraction
 ##  14  바이오마커             ADMA, ROS, endocrine axis, Doppler proxies
 ##
-##  Run:  shiny::runApp("ed_shiny_app.R")
+##  Run (from THIS directory, so .Rprofile sets a UTF-8 locale before
+##  the Korean labels are parsed):
+##        Rscript -e 'shiny::runApp("ed_shiny_app.R")'
+##  From elsewhere:  LANG=C.UTF-8 Rscript -e 'shiny::runApp(...)'
 ##  Requires: shiny, mrgsolve, dplyr, tidyr, ggplot2, DT
 ## =====================================================================
 
@@ -29,7 +32,7 @@ library(dplyr)
 library(tidyr)
 library(ggplot2)
 
-source("ed_mrgsolve_model.R")     # provides ed_mod, ED_DRUGS, ED_ARCH, helpers
+source("ed_mrgsolve_model.R")     # ed_mod, ED_DRUGS, ED_ARCH, ED_SCENARIOS, drivers
 
 THEME <- theme_bw(base_size = 12) +
   theme(panel.grid.minor = element_blank(),
@@ -382,21 +385,19 @@ server <- function(input, output, session) {
   }, digits = 3)
 
   ## ---- 9 scenarios --------------------------------------------------
+  ## the 16 scenarios of ED_SCENARIOS, run on the patient the sidebar
+  ## describes.  Each scenario carries its own agent, so the baseline is
+  ## rebuilt per drug rather than reusing the sidebar's PK.
   scn <- reactive({
-    b <- patient()
-    rows <- list(
-      c("무치료", 0, 0, 0, 0, 0),
-      c("PDE5i 저용량", input$dose / 2, 0, 0, 0, 0),
-      c("PDE5i 표준용량", input$dose, 0, 0, 0, 0),
-      c("알프로스타딜 10 µg ICI", 0, 10, 0, 0, 0),
-      c("알프로스타딜 20 µg ICI", 0, 20, 0, 0, 0),
-      c("삼중혼합 (trimix)", 0, 10, 15, 0.5, 0),
-      c("PDE5i + 니트로글리세린", input$dose, 0, 0, 0, 0.76))
-    do.call(rbind, lapply(rows, function(z) {
-      r <- ed_attempt(b, dose = as.numeric(z[2]), lead = input$lead,
-                      pge = as.numeric(z[3]), pap = as.numeric(z[4]),
-                      phen = as.numeric(z[5]), gtn = as.numeric(z[6]))
-      data.frame(`시나리오` = z[1], ICP = r$ICPpk, `강직도` = r$RIGpk,
+    patient()                                  # force the sidebar to apply
+    do.call(rbind, lapply(ED_SCENARIOS, function(s) {
+      b <- ed_baseline(ed_mod, "_ui", s$drug)
+      if (!is.null(s$cact) || !is.null(s$cstim))
+        b$mod <- param(b$mod, CACT = s$cact %||% 0, CSTIM = s$cstim %||% 0)
+      r <- ed_attempt(b, dose = s$dose, lead = input$lead,
+                      pge = s$pge %||% 0, pap = s$pap %||% 0,
+                      phen = s$phen %||% 0, gtn = s$gtn %||% 0)
+      data.frame(`시나리오` = s$label, ICP = r$ICPpk, `강직도` = r$RIGpk,
                  SEP3 = r$PS3, `IIEF-EF` = r$IIEF, `최저 MAP` = r$MAPmin,
                  check.names = FALSE)
     }))

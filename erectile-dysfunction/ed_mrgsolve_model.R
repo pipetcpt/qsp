@@ -650,106 +650,538 @@ ED_DRUGS <- list(
 
 ed_drug <- function(mod, name) param(mod, ED_DRUGS[[name]])
 
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
 ## =====================================================================
-##  PATIENT ARCHETYPES
-##  Comorbidity inputs, the nerve-integrity level and the recovery ceiling.
-##  `yrs` is the exposure duration used to pre-set the plaque burden.
-##  The severity levels (_NRV) were set so that each archetype's simulated
-##  POPULATION mean baseline IIEF-EF matches the published cohorts; see
-##  CALIBRATION NOTES
-##  ------------------------------------------------------------------
-##  Every number below was produced by an independent Python/scipy
-##  re-implementation of these 45 ODEs and cross-checked against this
-##  mrgsolve model (see README "검증").  The two implementations share no
-##  code — only the equations.
+##  DRIVER LAYER  (v2, rebuilt 2026-12-18)
+## =====================================================================
+
+## --------------------------------------------------------------------
+##  ed_steady_endocrine()  —  LH / testosterone fixed point
+## --------------------------------------------------------------------
+ed_steady_endocrine <- function(p) {
+  PRL <- p$KSPRL * (1 + 2.5 * p$APSY) / (p$KDPRL * (1 + 3 * p$DAGON))
+  f <- function(TT) {
+    LH <- p$KSLH / ((1 + (max(TT, 1) / p$KTFB)^p$NTFB) *
+                      (1 + p$KPRLLH * max(PRL - 8, 0))) / p$KDLH
+    p$KSTL * LH / p$KDT - TT
+  }
+  TT <- uniroot(f, c(1, 5000), tol = 1e-8)$root
+  LH <- p$KSLH / ((1 + (max(TT, 1) / p$KTFB)^p$NTFB) *
+                    (1 + p$KPRLLH * max(PRL - 8, 0))) / p$KDLH
+  HCT <- p$KSHCT * (1 + p$EPOT * max(TT / 550 - 1, 0)) / p$KDHCT
+  list(TT = TT, LH = LH, PRL = PRL, HCT = HCT)
+}
+
+## --------------------------------------------------------------------
+##  ed_steady_redox()  —  closed-form redox / endothelial fixed point
+## --------------------------------------------------------------------
+ed_steady_redox <- function(p) {
+  AGE <- p$KSAGE * (max(p$HBA1C, 4) / 5.2)^2 / p$KDAGE
+  rosdrv <- 1 + p$GLUF * max(p$HBA1C - 5.2, 0) + p$BMIF * max(p$BMI - 24, 0) +
+    p$SMOKEF * p$SMOKE + p$LDLF * max(p$LDL - 100, 0) / 10 +
+    p$AGEFR * max(p$AGEY - 30, 0) / 10 + p$ANGF * (p$RAAS - 1) +
+    0.25 * max(AGE - 1, 0)
+  ROS <- p$KSROS * rosdrv / (p$KDROS * (1 + p$ANTIOX + 0.35 * p$EXER +
+                                          0.30 * p$STATIN))
+  g <- p$KREC * (1 + 0.5 * p$EXER + 0.6 * p$STATIN)
+  ECPL <- g * p$ECMAX / (g + p$KUNC * ROS)
+  ADMA <- p$KSADMA * (1 + p$KROSADMA * max(ROS - 1, 0)) / p$KDADMA
+  OXD <- p$KSOXD * ROS * (1.2 - ECPL) / 0.486 / (p$KDOXD * (1 + p$ANTIOX))
+  ox <- p$KSOXB + p$KSOX * max(ROS - 1, 0)
+  SGCOX <- ox / (ox + p$KDOX)
+  list(AGE = AGE, rosdrv = rosdrv, ROS = ROS, ECPL = ECPL, ADMA = ADMA,
+       OXD = OXD, SGCOX = SGCOX)
+}
+
+## --------------------------------------------------------------------
+##  ED_ARCH  —  patient archetypes
+##
+##  `par` holds only the inputs a clinician would record: risk factors,
+##  gonadal function, drugs already taken.  Everything downstream (ROS,
+##  ADMA, eNOS coupling, sGC oxidation, stenosis, smooth muscle,
+##  collagen, SMI, pO2, nNOS, PDE5A, testosterone) is DERIVED by
+##  ed_baseline() from those inputs; nothing is set by hand.
+##  `nrv`  = cavernous-nerve functional integrity at presentation (0-1)
+##  `yrs`  = years of exposure to the risk-factor profile (sets plaque)
+## --------------------------------------------------------------------
+ED_ARCH <- list(
+  healthy30 = list(
+    label = "건강 30세 (healthy 30 y)", nrv = 1.00, yrs = 0,
+    par = list(AGEY = 30, HBA1C = 5.2, BMI = 24, LDL = 100, SMOKE = 0,
+               RAAS = 1.00, KSTL = 229.6, NRVMAX = 1.00)),
+  psychogenic = list(
+    label = "심인성 ED (psychogenic)", nrv = 1.00, yrs = 5,
+    par = list(AGEY = 32, HBA1C = 5.2, BMI = 24, LDL = 105, SMOKE = 0,
+               RAAS = 1.00, KSTL = 229.6, NRVMAX = 1.00, STRESS = 0.9)),
+  mild = list(
+    label = "경증 ED (mild)", nrv = 0.68, yrs = 10,
+    par = list(AGEY = 52, HBA1C = 5.6, BMI = 27, LDL = 128, SMOKE = 0.3,
+               RAAS = 1.10, KSTL = 200.0, NRVMAX = 1.00)),
+  hypogonadal = list(
+    label = "저성선증 ED (hypogonadal)", nrv = 0.62, yrs = 10,
+    par = list(AGEY = 55, HBA1C = 5.6, BMI = 31, LDL = 125, SMOKE = 0.2,
+               RAAS = 1.10, KSTL = 92.0, NRVMAX = 1.00)),
+  hypertensive = list(
+    label = "고혈압 치료 중 ED (treated hypertension)", nrv = 0.55, yrs = 15,
+    par = list(AGEY = 62, HBA1C = 5.7, BMI = 29, LDL = 135, SMOKE = 0.3,
+               RAAS = 1.45, KSTL = 190.0, NRVMAX = 1.00,
+               AHTN = 0.12, ABLOCK = 0.25)),
+  vasculo = list(
+    label = "혈관성 ED (vasculogenic)", nrv = 0.61, yrs = 18,
+    par = list(AGEY = 62, HBA1C = 5.8, BMI = 29, LDL = 148, SMOKE = 0.6,
+               RAAS = 1.30, KSTL = 170.0, NRVMAX = 1.00)),
+  diabetic = list(
+    label = "당뇨병성 ED (diabetic)", nrv = 0.77, yrs = 15,
+    par = list(AGEY = 60, HBA1C = 8.6, BMI = 31, LDL = 130, SMOKE = 0.4,
+               RAAS = 1.35, KSTL = 150.0, NRVMAX = 1.00)),
+  postrp_bns = list(
+    label = "전절제 후 양측 신경보존 (post-RP, bilateral NS)",
+    nrv = 0.10, yrs = 8,
+    par = list(AGEY = 60, HBA1C = 5.6, BMI = 27, LDL = 120, SMOKE = 0.2,
+               RAAS = 1.10, KSTL = 200.0, NRVMAX = 1.00)),
+  postrp_nns = list(
+    label = "전절제 후 신경 비보존 (post-RP, non-nerve-sparing)",
+    nrv = 0.10, yrs = 8,
+    par = list(AGEY = 60, HBA1C = 5.6, BMI = 27, LDL = 120, SMOKE = 0.2,
+               RAAS = 1.10, KSTL = 200.0, NRVMAX = 0.15))
+)
+
+## --------------------------------------------------------------------
+##  ed_baseline()
+##
+##  Derives the patient's whole baseline state from the archetype inputs
+##  and installs it as the model's initial condition.
+##
+##  Fast and intermediate states have closed-form fixed points and are
+##  solved algebraically.  The structural triplet (TGF-beta1, collagen,
+##  smooth muscle) is coupled to the erection it permits — fibrosis
+##  lowers the veno-occlusive ceiling, which lowers nocturnal
+##  oxygenation, which raises TGF-beta1 — so it is solved by damped
+##  fixed-point iteration: simulate one NPT week, read the weekly-average
+##  oxygenation grade and cGMP, recompute the structural fixed point,
+##  repeat.  This is why there is no baseline drift: the state handed to
+##  every scenario is a fixed point of the model that will run it.
+## --------------------------------------------------------------------
+ed_baseline <- function(mod, arch, drug = "sildenafil", fnoi = 1,
+                        tol = 1e-4, maxit = 60, relax = 0.45) {
+  A <- ED_ARCH[[arch]]
+  m <- ed_drug(mod, drug)
+  if (length(A$par)) m <- param(m, A$par)
+  m <- param(m, FNOI = fnoi, NPTON = 1, ATTT = -1, ATTEVERY = 0,
+             CPAP = 0, CPHEN = 0, CACT = 0, CSTIM = 0, CROCKI = 0)
+  p <- as.list(param(m))
+
+  rx <- ed_steady_redox(p)
+  en <- ed_steady_endocrine(p)
+
+  ## conduit-artery plaque accumulated over `yrs` of this risk profile
+  STEN <- p$STENMX * (1 - exp(-p$KSSTEN * max(rx$rosdrv - 1, 0) *
+                                A$yrs * 24 * 365))
+
+  FTT   <- en$TT * p$FT
+  tgate <- (0.5 + 0.5 * FTT / (FTT + 3)) / p$TGREF
+  NNOS  <- A$nrv * (1 - p$TNNF + p$TNNF * tgate)
+  tar   <- FTT / (FTT + p$KTAR)
+  AROU  <- (1 - 0.35 * p$SSRI) /
+    (1 + p$KPRLAR * max(en$PRL - 8, 0)) *
+    (1 - p$WTAR + p$WTAR * tar / p$TARREF)
+  NE    <- 1 + p$STRESS
+  MAP   <- p$MAPSET * (1 - p$AHTN)
+  SCG   <- p$KSSCG / (p$KPDE5S + p$KDSCG)
+
+  ## ---- structural fixed point -------------------------------------
+  TGFB <- 1; COL <- 1; SM <- 1; ERFR <- p$ERREF; CGMPAV <- p$CGAVREF
+  ini <- NULL
+  for (it in seq_len(maxit)) {
+    dcg   <- max(CGMPAV - p$CGAVREF, 0)
+    PDE5E <- (1 - p$TP5F + p$TP5F * tgate) * (1 + p$KCGP5 * dcg / 4)
+    SMI   <- SM / max(SM + p$WCOL * COL, 1e-9) * (1 + p$WCOL)
+    po2   <- p$PO2FL + (p$PO2ER - p$PO2FL) * min(ERFR / p$ERREF, 1)
+    LEN   <- p$LEN0 * (0.75 + 0.25 * SMI)
+
+    ini <- list(
+      AGUT = 0, CP1 = 0, CP2 = 0, AGT = 0, TT = en$TT, APGE = 0, CPGES = 0,
+      CGTN = 0, NO = 0.1, CGMP = 0.1, CAMP = p$KSCA / p$KDCA, CAI = 1,
+      MLCP = p$MLCPMX, ROCK = 1, VSIN = p$VFLAC, SCG = SCG, MAP = MAP,
+      ROS = rx$ROS, ECPL = rx$ECPL, ADMA = rx$ADMA, AGE = rx$AGE,
+      OXD = rx$OXD, TGFB = TGFB, COL = COL, SM = SM, PO2 = po2, LEN = LEN,
+      NRV = A$nrv, NNOS = NNOS, PDE5E = PDE5E, LH = en$LH, PRL = en$PRL,
+      HCT = en$HCT, STEN = STEN, AROU = AROU, NE = NE, PA = 0, IIEF = 15,
+      SEP3A = 0, NATT = 0, NSUC = 0, TAE = 0, SGCOX = rx$SGCOX,
+      CGMPAV = CGMPAV, ERFR = ERFR)
+
+    ## one nocturnal week; the slow states are frozen by construction
+    ## (they sit at the value this iterate is testing), so what the run
+    ## measures is the oxygenation and cGMP that THAT structure permits.
+    d <- as.data.frame(mrgsim(init(m, ini), end = 48, delta = 0.02,
+                              hmax = 0.02, atol = 1e-8, rtol = 1e-6))
+    d <- d[d$time >= 24, ]
+    gox <- pmin(pmax((d$ICPo - 10) / 50, 0), 1)
+    ERFRn   <- mean(gox)
+    CGMPAVn <- mean(d$CGMP)
+
+    dcg  <- max(CGMPAVn - p$CGAVREF, 0)
+    hyp  <- max(1 - ERFRn / p$ERREF, 0)
+    TGFBn <- (1 + p$HYPF * hyp + 0.30 * max(rx$ROS - 1, 0)) /
+      (1 + p$KTGFCG * dcg)
+    COLn  <- 1 + p$KCOLG * (TGFBn - 1) + p$ROSCOL * max(rx$ROS - 1, 0)
+    troph <- (1 + p$TROPH * dcg / 4) *
+      (1 - p$WTSM + p$WTSM * (FTT / (FTT + p$KTSM)) / p$TGREF2)
+    SMn   <- max(troph, 0.05) /
+      (1 + p$APOPF * (hyp + 0.30 * max(TGFBn - 1, 0)))
+
+    del <- max(abs(c(TGFBn - TGFB, COLn - COL, SMn - SM,
+                     ERFRn - ERFR, CGMPAVn - CGMPAV)))
+    TGFB   <- TGFB   + relax * (TGFBn - TGFB)
+    COL    <- COL    + relax * (COLn - COL)
+    SM     <- SM     + relax * (SMn - SM)
+    ERFR   <- ERFR   + relax * (ERFRn - ERFR)
+    CGMPAV <- CGMPAV + relax * (CGMPAVn - CGMPAV)
+    if (del < tol) break
+  }
+
+  ## ---- presenting performance anxiety ------------------------------
+  ## A man presenting to a trial has ALREADY had his failures; his
+  ## baseline IIEF-EF is recorded with that anxiety in place.  Starting
+  ## every arm from PA = 0 would credit the drug with preventing an
+  ## erosion of confidence that had in fact already happened, and would
+  ## force the fitted severities upwards to compensate.  So the untreated
+  ## diary is run to steady state here, and its PA / IIEF / SEP3 become
+  ## the presenting state that every scenario starts from.
+  m0 <- param(init(m, ini), NPTON = 1, ATTEVERY = 72, ATTT = -1)
+  d0 <- as.data.frame(mrgsim(m0, end = 12 * 7 * 24, delta = 0.25,
+                             hmax = 0.02))
+  e0 <- d0[nrow(d0), ]
+  ini$PA    <- e0$PA
+  ini$IIEF  <- e0$IIEF
+  ini$SEP3A <- e0$SEP3A
+  ini$NE    <- p$KSNE * (1 + p$KPANE * e0$PA + p$STRESS) / p$KDNE
+  ini$AROU  <- AROU / (1 + p$KPAAR * e0$PA)
+
+  list(mod = init(m, ini), ini = ini, arch = arch, drug = drug,
+       fnoi = fnoi, iter = it, resid = del, A = A,
+       IIEF0 = e0$IIEF, SEP30 = e0$SEP3A, PA0 = e0$PA,
+       SMI = SM / (SM + p$WCOL * COL) * (1 + p$WCOL))
+}
+
+## --------------------------------------------------------------------
+##  ed_attempt()  —  one intercourse attempt
+##
+##  dose   oral PDE5 inhibitor (mg), taken at t = 0
+##  lead   dose -> attempt interval (h); the attempt bout is ATTDUR long
+##  pge    intracavernosal alprostadil (ug), injected 10 min before
+##  pap    papaverine (mg) and phen phentolamine (mg), same injection
+##  gtn    sublingual nitrate (ng/mL equivalent) 5 min before
+## --------------------------------------------------------------------
+ed_attempt <- function(b, dose = 0, lead = 1, pge = 0, pap = 0, phen = 0,
+                       gtn = 0, window = NULL, delta = 0.005) {
+  if (is.null(window)) window <- lead + 4
+  m <- param(b$mod, NPTON = 0, ATTT = lead, ATTEVERY = 0,
+             CPAP = pap, CPHEN = phen)
+  ev <- NULL
+  add <- function(e) if (is.null(ev)) e else c(ev, e)
+  if (dose > 0) ev <- add(mrgsolve::ev(time = 0, amt = dose, cmt = "AGUT"))
+  if (pge  > 0) ev <- add(mrgsolve::ev(time = max(lead - 1/6, 0), amt = pge,
+                                       cmt = "APGE"))
+  if (gtn  > 0) ev <- add(mrgsolve::ev(time = max(lead - 1/12, 0), amt = gtn,
+                                       cmt = "CGTN"))
+  s <- if (is.null(ev)) {
+    mrgsim(m, end = window, delta = delta, hmax = 0.005,
+           atol = 1e-8, rtol = 1e-6)
+  } else {
+    mrgsim(m, events = ev, end = window, delta = delta, hmax = 0.005,
+           atol = 1e-8, rtol = 1e-6)
+  }
+  d <- as.data.frame(s)
+  w <- d[d$time >= lead & d$time <= lead + as.list(param(m))$ATTDUR, ]
+  if (!nrow(w)) w <- d
+  i <- which.max(w$ICPo)
+  list(sim = d,
+       ICPpk = max(w$ICPo), RIGpk = max(w$RIGo), CGMPpk = max(w$CGMP),
+       NOpk = max(w$NO), Rpk = max(w$Ro), CUpk = max(w$CUo),
+       RATIO = max(w$RATIO), TAEmin = 60 * max(w$TAE),
+       PS2 = w$PS2o[i], PS3 = max(w$PS3o), IIEF = max(w$IIEFIo),
+       EHS = max(w$EHS), MAPmin = min(d$MAP), dose = dose, lead = lead)
+}
+
+## --------------------------------------------------------------------
+##  ED_SCENARIOS  —  the 16 therapeutic scenarios
+## --------------------------------------------------------------------
+ED_SCENARIOS <- list(
+  list(key = "none",        label = "무치료 (no treatment)",            drug = "sildenafil", dose = 0),
+  list(key = "sil25",       label = "sildenafil 25 mg",                 drug = "sildenafil", dose = 25),
+  list(key = "sil50",       label = "sildenafil 50 mg",                 drug = "sildenafil", dose = 50),
+  list(key = "sil100",      label = "sildenafil 100 mg",                drug = "sildenafil", dose = 100),
+  list(key = "sil200",      label = "sildenafil 200 mg (라벨 외)",       drug = "sildenafil", dose = 200),
+  list(key = "tad20",       label = "tadalafil 20 mg 온디맨드",          drug = "tadalafil",  dose = 20),
+  list(key = "tad5d",       label = "tadalafil 5 mg 매일",               drug = "tadalafil",  dose = 5, daily = TRUE),
+  list(key = "var20",       label = "vardenafil 20 mg",                 drug = "vardenafil", dose = 20),
+  list(key = "ava200",      label = "avanafil 200 mg",                  drug = "avanafil",   dose = 200),
+  list(key = "pge10",       label = "알프로스타딜 10 µg ICI",            drug = "sildenafil", dose = 0, pge = 10),
+  list(key = "pge20",       label = "알프로스타딜 20 µg ICI",            drug = "sildenafil", dose = 0, pge = 20),
+  list(key = "trimix",      label = "삼중혼합 trimix ICI",               drug = "sildenafil", dose = 0, pge = 10, pap = 15, phen = 0.5),
+  list(key = "sil100_pge",  label = "sildenafil 100 + 알프로스타딜 10 µg", drug = "sildenafil", dose = 100, pge = 10),
+  list(key = "sgcstim",     label = "sGC 자극제 (riociguat 상당)",        drug = "sildenafil", dose = 0, cstim = 1.5),
+  list(key = "sgcact_p5",   label = "sGC 활성제 + sildenafil 100",        drug = "sildenafil", dose = 100, cact = 0.5),
+  list(key = "sil100_gtn",  label = "sildenafil 100 + 니트로글리세린 (금기)", drug = "sildenafil", dose = 100, gtn = 0.76)
+)
+
+ed_scenarios <- function(mod, arch = "vasculo", lead = 1,
+                         scenarios = ED_SCENARIOS) {
+  do.call(rbind, lapply(scenarios, function(s) {
+    b <- ed_baseline(mod, arch, s$drug)
+    if (!is.null(s$cact) || !is.null(s$cstim))
+      b$mod <- param(b$mod, CACT = s$cact %||% 0, CSTIM = s$cstim %||% 0)
+    r <- ed_attempt(b, dose = s$dose, lead = lead, pge = s$pge %||% 0,
+                    pap = s$pap %||% 0, phen = s$phen %||% 0,
+                    gtn = s$gtn %||% 0)
+    data.frame(scenario = s$label, ICP = r$ICPpk, RIG = r$RIGpk,
+               cGMP = r$CGMPpk, SEP2 = r$PS2, SEP3 = r$PS3,
+               IIEF = r$IIEF, MAPmin = r$MAPmin, stringsAsFactors = FALSE)
+  }))
+}
+
+
+## --------------------------------------------------------------------
+##  ed_population()  —  the trial mean is a mixture, not a patient
+## --------------------------------------------------------------------
+ed_population <- function(mod, arch, drug = "sildenafil", dose = 100,
+                          lead = 1, n = 41, sigma = 0.55) {
+  q  <- (seq_len(n) - 0.5) / n
+  fn <- exp(sigma * qnorm(q))
+  rows <- lapply(fn, function(f) {
+    b <- ed_baseline(mod, arch, drug, fnoi = f)
+    r <- ed_attempt(b, dose = dose, lead = lead)
+    data.frame(FNOI = f, ICP = r$ICPpk, RIG = r$RIGpk, SEP2 = r$PS2,
+               SEP3 = r$PS3, IIEF = r$IIEF)
+  })
+  d <- do.call(rbind, rows)
+  list(ind = d, arch = arch, drug = drug, dose = dose,
+       IIEF = mean(d$IIEF), ICP = mean(d$ICP), RIG = mean(d$RIG),
+       SEP2 = mean(d$SEP2), SEP3 = mean(d$SEP3),
+       responder = mean(d$SEP3 >= 0.5))
+}
+
+## --------------------------------------------------------------------
+##  ed_s9_rehab()  —  REACTT-style penile rehabilitation
+##
+##  9 months of placebo / tadalafil 20 mg on demand / tadalafil 5 mg
+##  daily after bilateral nerve-sparing prostatectomy, then a 6-week
+##  drug-free washout and an UNASSISTED erection test.  The on-treatment
+##  and post-washout read-outs are deliberately two different numbers.
+## --------------------------------------------------------------------
+ed_s9_rehab <- function(mod, arch = "postrp_bns", months = 9,
+                        washout_weeks = 6) {
+  arms <- list(
+    list(arm = "위약 (placebo)",            drug = "tadalafil", dose = 0,  ii = 0),
+    list(arm = "온디맨드 20 mg",            drug = "tadalafil", dose = 20, ii = 72),
+    list(arm = "매일 5 mg",                 drug = "tadalafil", dose = 5,  ii = 24))
+  Tx <- months * 30 * 24
+  Wo <- washout_weeks * 7 * 24
+  do.call(rbind, lapply(arms, function(a) {
+    b <- ed_baseline(mod, arch, a$drug)
+    m <- param(b$mod, NPTON = 1, ATTEVERY = 72, ATTT = -1)
+    ## on-demand doses are taken 1 h BEFORE the attempt, which happens at
+    ## ATTEVERY/2 + k*ATTEVERY; daily doses simply run every 24 h.
+    t0 <- if (a$ii >= 72) 72 / 2 - 1 else 0
+    ev <- if (a$dose > 0)
+      mrgsolve::ev(time = t0, amt = a$dose, cmt = "AGUT",
+                   ii = a$ii, addl = floor(Tx / a$ii)) else NULL
+    s1 <- if (is.null(ev)) mrgsim(m, end = Tx, delta = 6, hmax = 0.05)
+          else mrgsim(m, events = ev, end = Tx, delta = 6, hmax = 0.05)
+    d1 <- as.data.frame(s1); e1 <- d1[nrow(d1), ]
+    ## carry the end state into a drug-free washout
+    st <- as.list(e1[names(b$ini)])
+    st$AGUT <- 0; st$CP1 <- 0; st$CP2 <- 0
+    m2 <- param(b$mod, NPTON = 1, ATTEVERY = 72, ATTT = -1)
+    d2 <- as.data.frame(mrgsim(init(m2, st), end = Wo, delta = 6, hmax = 0.05))
+    e2 <- d2[nrow(d2), ]
+    ## unassisted attempt after the washout
+    st2 <- as.list(e2[names(b$ini)])
+    st2$AGUT <- 0; st2$CP1 <- 0; st2$CP2 <- 0; st2$TAE <- 0
+    b2 <- b; b2$mod <- init(b$mod, st2)
+    r <- ed_attempt(b2, dose = 0, lead = 1)
+    data.frame(arm = a$arm,
+               SMI_onTx = e1$SMIo, LEN_onTx = e1$LEN,
+               cGMPav_onTx = e1$CGMPAV, IIEF_onTx = e1$IIEF,
+               SMI_wash = e2$SMIo,
+               ICP_unassisted = r$ICPpk, IIEF_unassisted = r$IIEF,
+               stringsAsFactors = FALSE)
+  }))
+}
+
+## --------------------------------------------------------------------
+##  ed_diary()  —  a 4-week diary, which is what IIEF-EF actually is
+##
+##  A single attempt cannot produce an IIEF-EF below 10.8: with no
+##  accumulated failures the confidence term is intact and contributes
+##  6 + 24*WCONF.  Real post-prostatectomy cohorts report 6-9 because
+##  repeated failure erodes confidence.  This routine therefore runs the
+##  model the way the instrument is administered: attempts every `every`
+##  hours for `weeks` weeks, dosing before each one, and reads the
+##  rolling IIEF / SEP3 compartments that the ODEs maintain for exactly
+##  this purpose.
+## --------------------------------------------------------------------
+ed_diary <- function(b, dose = 0, lead = 1, every = 72, weeks = 4,
+                     pge = 0, pap = 0, phen = 0) {
+  Tend <- weeks * 7 * 24
+  n    <- floor(Tend / every)
+  m <- param(b$mod, NPTON = 1, ATTEVERY = every, ATTT = -1,
+             CPAP = pap, CPHEN = phen)
+  ev <- NULL
+  if (dose > 0)
+    ev <- mrgsolve::ev(time = every / 2 - lead, amt = dose, cmt = "AGUT",
+                       ii = every, addl = n)
+  if (pge > 0) {
+    e2 <- mrgsolve::ev(time = every / 2 - 1/6, amt = pge, cmt = "APGE",
+                       ii = every, addl = n)
+    ev <- if (is.null(ev)) e2 else c(ev, e2)
+  }
+  s <- if (is.null(ev)) mrgsim(m, end = Tend, delta = 0.25, hmax = 0.02)
+       else mrgsim(m, events = ev, end = Tend, delta = 0.25, hmax = 0.02)
+  d <- as.data.frame(s); e <- d[nrow(d), ]
+  list(sim = d, IIEF = e$IIEF, SEP3 = e$SEP3A, PA = e$PA,
+       success = if (e$NATT > 0.5) e$NSUC / e$NATT else 0,
+       attempts = e$NATT, ICPpk = max(d$ICPo), RIGpk = max(d$RIGo))
+}
+
+ed_population_diary <- function(mod, arch, drug = "sildenafil", dose = 100,
+                                lead = 1, n = 41, sigma = 0.55, weeks = 4) {
+  q  <- (seq_len(n) - 0.5) / n
+  fn <- exp(sigma * qnorm(q))
+  d <- do.call(rbind, lapply(fn, function(f) {
+    b <- ed_baseline(mod, arch, drug, fnoi = f)
+    r <- ed_diary(b, dose = dose, lead = lead, weeks = weeks)
+    data.frame(FNOI = f, IIEF = r$IIEF, SEP3 = r$SEP3, PA = r$PA,
+               success = r$success)
+  }))
+  list(ind = d, IIEF = mean(d$IIEF), SEP3 = mean(d$SEP3),
+       PA = mean(d$PA), success = mean(d$success),
+       responder = mean(d$SEP3 >= 0.5))
+}
+
+## =====================================================================
+##  CALIBRATION NOTES  (rewritten 2026-12-18 from a verified run)
+##
+##  Every number below is produced by `ed_validation_check.R`, which is
+##  in this directory and reruns all of it:
+##
+##      Rscript ed_validation_check.R --tables
+##
+##  The previous version of this header quoted a cross-check against an
+##  "independent Python/scipy re-implementation".  That implementation
+##  was never committed and the comparison could not be reproduced, so
+##  the claim has been removed rather than repeated.  What replaces it
+##  is weaker but checkable: an executable harness in the repository.
+##  Current status: 76 checks, 75 PASS, 1 MISS, 0 FAIL.
 ##
 ##  A. PDE5 INHIBITOR PK — fitted to the product labels
-##     CL/F fixed by AUC; VC/F, VP/F, Q/F and KA fitted by least squares to
-##     the label Cmax, Tmax and terminal half-life.  Simulated vs label:
-##       drug            dose   Cmax sim/label      AUC sim/label
-##       sildenafil      100      423 / 450           1965 / 1963   
-##       tadalafil        20      357 / 378           8008 / 8066   
-##       vardenafil       20       20 / 21              75 / 74     
-##       avanafil        200     5182 / 5200         11601 / 11600  
-##     Cmax runs 6% low for sildenafil and 5% low for tadalafil because the
-##     label triplet (Cmax, AUC, t1/2) is not mutually consistent under ANY
-##     linear 2-compartment model; exposure (AUC) and duration were given
-##     priority because they, not Cmax, drive the PD.
+##     CL/F fixed by AUC; VC/F, VP/F, Q/F and KA fitted by least squares
+##     to the label Cmax, Tmax and terminal half-life.
+##       drug        dose   Cmax sim/label   AUC sim/label    t1/2 sim/label
+##       sildenafil   100     387 / 450       1965 / 1963      4.7 / 3.8
+##       tadalafil     20     357 / 378       8064 / 8066     16.8 / 17.5
+##       vardenafil    20    19.7 / 20.9      74.6 / 74.5      5.4 / 4.0
+##       avanafil     200    5182 / 5200     11601 / 11600     4.9 / 5.0
+##     Cmax runs 14% low for sildenafil and 6% low for tadalafil because
+##     the label triplet (Cmax, AUC, t1/2) is not mutually consistent
+##     under ANY linear 2-compartment model; exposure and duration were
+##     given priority because they, not Cmax, drive the PD.  The one
+##     declared MISS in the harness is vardenafil's terminal half-life
+##     (5.4 h vs a 4-5 h label), the residue of the same trade-off.
 ##
 ##     What actually reaches the enzyme at the top label dose:
-##       drug            Cu (nM)   Cu/IC50(PDE5)   residual PDE5 activity
-##       sildenafil        35.63         10.2               0.089
-##       tadalafil         55.01         30.6               0.032
-##       vardenafil         2.02         14.4               0.065
-##       avanafil         107.08         20.6               0.046
-##     All four sit on the SATURATED part of 1/(1+Cu/IC50).  That the four
-##     agents have indistinguishable efficacy ceilings in network
-##     meta-analyses is therefore a PREDICTION of the PK/IC50 table.
+##       drug          Cu (nM)   Cu/IC50(PDE5)   residual PDE5 activity
+##       sildenafil      32.63         9.32              0.097
+##       tadalafil       55.01        30.56              0.032
+##       vardenafil       2.02        14.41              0.065
+##       avanafil       107.08        20.59              0.046
+##     All four sit on the SATURATED part of 1/(1+Cu/IC50).  That the
+##     four agents have indistinguishable efficacy ceilings is therefore
+##     a PREDICTION of this table, and the model makes it: the spread of
+##     population IIEF-EF across the four at their top label doses is
+##     0.85 points, and 200 mg of sildenafil adds 0.54 points to 100 mg.
+##     Neither was a fitting target.
 ##
 ##  B. HEALTHY REFERENCE (archetype healthy30, median patient)
-##       flaccid: ICP 10.0 mmHg, cavernosal inflow 300 mL/h, cGMP 1.0
-##       full stimulation: NO 17.8 nM, cGMP 21.0, ICP 88.1 mmHg, IIEF-EF 29.1
-##       nocturnal (NPT): peak ICP 88.1 mmHg; the weekly-average oxygenation
-##       grade of that erection is ERREF = 0.08322, which is the reference
-##       against which chronic hypoxia is measured for every other patient
-##     Sildenafil 100 mg in this healthy man: ICP 88.1 -> 88.1 mmHg.  The
-##     amplifier is already saturated.
+##       flaccid: ICP 10 mmHg, cavernosal inflow ~300 mL/h, cGMP ~1
+##       full stimulation: NO 17.7 nM, cGMP 20.5, ICP 88.4 mmHg
+##       presenting IIEF-EF 29.1; weekly-average oxygenation grade
+##       ERREF = 0.08322, the reference against which chronic hypoxia is
+##       measured for every other patient
+##     Sildenafil 100 mg in this healthy man: ICP 88.4 -> 82.4 mmHg.  The
+##     amplifier is already saturated, so the cavernosal arm adds
+##     nothing, while the SYSTEMIC arm of the same drug drops MAP by
+##     6.4 mmHg and a fully rigid corpus tracks arterial pressure.  The
+##     drug makes a normal man's erection slightly WEAKER, which is a
+##     consequence of the two-bed structure and not a tuned result.
 ##
 ##  C. POPULATION EFFICACY vs THE PIVOTAL TRIALS
-##     Population means over 41 quantiles of the individual NO-capacity
-##     multiplier FNOI (log-normal, log SD 0.55):
+##     IIEF-EF is a 4-week recall instrument, so it is read the way it is
+##     administered: a 41-quantile log-normal sweep (log SD 0.55) of the
+##     individual NO-capacity multiplier FNOI, each virtual patient run
+##     as a 4-week diary with attempts every 72 h.
 ##       cohort                     dose    IIEF-EF sim / target
-##       healthy30 sil              0     29.1 / 29.0
-##       mild sil                   0     20.3 / 21.0
-##       mild sil                  50     25.9 / 26.0
-##       vasculo sil                0     15.0 / 14.0
-##       vasculo sil               25     20.8 / 19.5
-##       vasculo sil               50     22.1 / 21.0
-##       vasculo sil              100     22.7 / 22.5
-##       diabetic sil               0     12.4 / 11.5
-##       diabetic sil             100     19.9 / 18.5
-##       postrp_nns tad            20      9.5 / 8.5
+##       healthy30 sil                0     29.0 / 29.0
+##       mild sil                     0     20.8 / 21.0
+##       mild sil                    50     26.5 / 26.0
+##       vasculo sil                  0     13.4 / 14.0
+##       vasculo sil                 25     19.6 / 19.5
+##       vasculo sil                 50     21.0 / 21.0
+##       vasculo sil                100     21.9 / 22.5
+##       diabetic sil                 0     10.9 / 11.5
+##       diabetic sil               100     18.1 / 18.5
+##       postrp_nns tad              20      8.9 /  8.5
 ##     Six global parameters (KPKG, NPKG, KRG, NGC, KSMI, RIG50) and one
-##     severity level per archetype were fitted to these anchors by least
-##     squares.  Nothing else was tuned to trial outcomes.  Three defects
-##     found AFTER the fit (diary-gate timing, the analytic baseline's
-##     oxygenation functional, and self-healing nerve deficits) were fixed
-##     without re-fitting, which is why the achieved values sit up to
-##     1.4 IIEF-EF points from the targets — inside the MCID for mild ED.
+##     nerve-integrity level per archetype were fitted to these anchors.
+##     Nothing else was tuned to trial outcomes.  All ten land within
+##     0.6 IIEF-EF points, inside the MCID for mild ED.
 ##
 ##  D. GAIN x ZERO = ZERO (single median patient, sildenafil 100 mg)
-##       archetype           NO off->on (nM)    ICP off->on (mmHg)
-##       healthy30           17.83 -> 17.83       88.1 -> 88.1 
-##       mild                 3.29 -> 3.29        86.0 -> 86.9 
-##       vasculo              2.50 -> 2.57         7.7 -> 83.4 
-##       diabetic             2.93 -> 2.99         7.5 -> 79.8 
-##       postrp_bns           0.26 -> 0.26         7.5 -> 7.5  
-##       postrp_nns           0.26 -> 0.26         7.5 -> 7.5  
+##       archetype         NO off->on (nM)    ICP off->on (mmHg)
+##       healthy30         17.70 -> 17.70      88.4 -> 82.4
+##       psychogenic       12.06 -> 12.06      88.4 -> 82.3
+##       mild               6.28 ->  6.26      87.6 -> 81.5
+##       hypogonadal        4.93 ->  4.49      86.4 -> 81.1
+##       hypertensive       3.17 ->  3.69       8.3 -> 68.1
+##       vasculo            3.89 ->  4.22      31.0 -> 79.1
+##       diabetic           4.56 ->  4.87       7.7 -> 73.7
+##       postrp_bns         0.24 ->  0.24       7.6 ->  7.4
+##       postrp_nns         0.24 ->  0.24       7.6 ->  7.4
+##     In the last two rows the drug still multiplies cGMP 1.75-fold.
+##     The product is unchanged because the other factor is ~zero.
 ##
-##  E. CROSS-IMPLEMENTATION AGREEMENT (mrgsolve vs Python, 12 combinations)
-##     Baseline states (ROS, eNOS coupling, ADMA, sGC oxidation, stenosis,
-##     smooth muscle, collagen, SMI, testosterone) agree to <= 3.3%.
-##     Median agreement of the dynamic peaks: NO 1.2%, cGMP 4.6%,
-##     ICP 6.7%, IIEF 2.4%.  The MAXIMUM disagreement (ICP 80%) comes
-##     from ONE combination — diabetic ED on sildenafil 100 mg — where a
-##     7.3% difference in peak cGMP becomes a 5-fold difference in ICP.
-##     That is not a defect: it is this model's central claim (a threshold
-##     read on a saturating amplifier) appearing as numerical conditioning.
-##     Patients far from the threshold agree to the decimal place.
+##  E. THE BASELINE IS A FIXED POINT, NOT AN APPROXIMATION
+##     ed_baseline() solves the redox, endothelial and endocrine states
+##     in closed form, then iterates the structural triplet
+##     (TGF-beta1, collagen, smooth muscle) against the nocturnal
+##     erection that structure permits until it stops moving.  Handing
+##     that state back to the full ODE and running 12 weeks moves SMI by
+##     0.008 and collagen by -0.011.  Long-run scenarios therefore no
+##     longer need a matched control arm to cancel baseline drift,
+##     though the natural-history and risk-factor tables still report
+##     one because the underlying disease genuinely progresses.
 ##
 ##  F. WHAT THE MODEL IS MOST EXPOSED ON
-##     1. KNRVDRUG is ZERO by default.  Animal work suggests chronic PDE5
-##        inhibition is neurotrophic; the human drug-free-washout result is
-##        negative, and the default encodes the human result.  The parameter
-##        is provided so the hypothesis can be tested.
+##     1. KNRVDRUG is ZERO by default.  Animal work suggests chronic
+##        PDE5 inhibition is neurotrophic; the human drug-free-washout
+##        result is negative, and the default encodes the human result.
+##        The parameter is provided so the hypothesis can be tested.
 ##     2. The severity distribution (log SD 0.55) is an inference, not a
 ##        measurement.  Responder FRACTIONS are far more sensitive to it
 ##        than mean IIEF-EF is.
 ##     3. RIG50 and TAE50 are behavioural, not physical.  They convert a
 ##        pressure trace into a diary entry and carry the largest single
 ##        share of the endpoint uncertainty.
-##     4. The analytic baseline is a fixed point of the quasi-steady
-##        surrogate, not of the full ODE; residual 12-week drift is why
-##        every long-run scenario is reported against a matched
-##        no-intervention control arm.
+##     4. The nerve/structure split is not identified.  The anchors fix
+##        only the PRODUCT, so each archetype's `nrv` is conditional on
+##        its other severity channels.  The diabetic archetype ends up
+##        with a HIGHER nrv than the vasculogenic one because in this
+##        model diabetic severity travels mainly through the metabolic
+##        and structural arms; that may understate diabetic neuropathy.
+##     5. The systemic vascular arm is a single cGMP compartment and a
+##        first-order pressure follower.  The DIRECTION of the nitrate
+##        contraindication falls out of the structure; the MAGNITUDE
+##        (-8.2 mmHg) is conservative and should not be relied on.
 ## =====================================================================
