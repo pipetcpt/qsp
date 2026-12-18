@@ -11,6 +11,7 @@ digraph DyslipidemiaQSP {
 
     graph [
         rankdir=LR,
+        newrank=true,
         fontname="Helvetica",
         fontsize=11,
         label="Dyslipidemia QSP Mechanistic Map\nCholesterol Synthesis · Lipoprotein Metabolism · Reverse Cholesterol Transport · Drug Mechanisms",
@@ -72,7 +73,7 @@ digraph DyslipidemiaQSP {
         Acetyl_CoA      -> Acetoacetyl_CoA  [label="thiolase"];
         Acetoacetyl_CoA -> HMG_CoA          [label="HMG-CoA\nsynthase"];
         HMG_CoA         -> Mevalonate       [label="HMGCR\n(rate-limiting)", color="#E65100", penwidth=2];
-        HMGCoA_Reductase -> HMG_CoA        [arrowhead=tee, label="catalyzes", color="#E65100"];
+        HMGCoA_Reductase -> Mevalonate      [label="catalyses the\nrate-limiting step", color="#E65100", style=dashed];
         Mevalonate      -> Mevalonate_5P    [label="mevalonate\nkinase"];
         Mevalonate_5P   -> Mevalonate_PP    [label="phospho-\nmevalonate\nkinase"];
         Mevalonate_PP   -> Isopentenyl_PP   [label="diphospho-\nmevalonate\ndecarboxylase"];
@@ -84,7 +85,7 @@ digraph DyslipidemiaQSP {
         Zymosterol      -> Desmosterol      [label="DHCR24"];
         Desmosterol     -> Hepatic_Cholesterol [label="DHCR24\n(final step)"];
         Hepatic_Cholesterol -> Hepatic_CE   [label="ACAT\n(esterification)"];
-        ACAT            -> Hepatic_CE       [arrowhead=tee, color="#E65100"];
+        ACAT            -> Hepatic_CE       [label="esterifies", color="#E65100", style=dashed];
         Isopentenyl_PP  -> CoQ10            [label="non-sterol\nbranch"];
         Farnesyl_PP     -> Dolichol         [label="non-sterol\nbranch"];
         Isopentenyl_PP  -> Geranylgeranyl_PP [label="GGPPS"];
@@ -198,7 +199,7 @@ digraph DyslipidemiaQSP {
         HL          -> IDL             [arrowhead=tee, label="hydrolyzes\nIDL TG/PL"];
         LDL_particle -> sdLDL          [label="further\nremodeling\n(HTG states)"];
         LDL_particle -> oxLDL          [label="oxidative\nstress"];
-        CETP        -> LDL_particle    [label="transfers CE\nfrom HDL→LDL", arrowhead=tee, style=dashed];
+        CETP        -> LDL_particle    [label="transfers CE\nfrom HDL→LDL", style=dashed, color="#795548"];
 
         LPA_gene    -> Apoa_small      [label="transcription/\ntranslation"];
         Apoa_small  -> Lpa_particle    [label="covalent link\nto apoB-100", color="#4A148C"];
@@ -240,13 +241,13 @@ digraph DyslipidemiaQSP {
         ABCA1           -> PreBeta_HDL     [label="phospholipid\n+ cholesterol\nefflux", color="#4A148C", penwidth=2];
         Cholesterol_efflux -> ABCA1        [label="cellular\ncholesterol"];
         PreBeta_HDL     -> HDL3            [label="LCAT\nmaturation"];
-        LCAT            -> HDL3            [arrowhead=tee, label="esterifies\ncholesterol"];
+        LCAT            -> HDL3            [label="esterifies\ncholesterol", style=dashed];
         HDL3            -> HDL2            [label="cholesterol\nenrichment"];
         HDL2            -> HDL_CE          [label="CE-enriched\ncore"];
         ABCG1           -> HDL3            [label="further\ncholesterol\nefflux"];
         CETP            -> HDL_CE          [label="extracts CE\nfrom HDL", arrowhead=tee, color="#795548", style=dashed];
         HDL2            -> Hepatic_CE_uptake [label="SR-BI\nselective\nuptake"];
-        SR_BI           -> Hepatic_CE_uptake [arrowhead=tee, label="mediates"];
+        SR_BI           -> Hepatic_CE_uptake [label="mediates", style=dashed];
         Hepatic_CE_uptake -> Hepatic_Cholesterol [label="delivers to liver"];
 
         LXR             -> ABCA1           [label="↑ expression\n(oxysterol\nsensor)", color="#4A148C"];
@@ -778,5 +779,36 @@ digraph DyslipidemiaQSP {
     // Lp(a) → MACE (pleiotropic risk)
     Lpa_particle -> oxLDL           [label="Lp(a) has\noxidized\nphospholipids", style=dashed, color="#B71C1C"];
     Lpa_particle -> Plaque_rupture  [label="pro-thrombotic\nvia apo(a)\ninhibits\nplasminogen", style=dashed, color="#B71C1C"];
+
+
+    // =========================================================
+    // CLUSTER 14 — the 34 ODE states of dyslip_mrgsolve_model.R v2.0.0
+    // Added during the 2026-12-18 validation so the map and the ODE
+    // system can be read against each other.  Nodes elsewhere on this
+    // map that are NOT states (niacin, omega-3, Lp(a), sdLDL, the full
+    // mevalonate chain) are mechanism context, not model variables.
+    // =========================================================
+    subgraph cluster_odestates {
+        label="ODE state variables (mrgsolve v2.0.0, 34 compartments, time in hours)";
+        style="filled,rounded"; fillcolor="#ECEFF1"; color="#455A64"; fontsize=12;
+        node [shape=note, fillcolor="#CFD8DC", fontsize=8];
+
+        ode_pk_statin  [label="ATOR_GUT · ATOR_LIV · ATOR_C · ATOR_P\nROSU_GUT · ROSU_LIV · ROSU_C · ROSU_P\nBEMP_GUT · BEMP_LIV\n(gut → hepatocyte → plasma;\nthe hepatocyte pool drives the PD)"];
+        ode_pk_other   [label="EZE_GUT · EZE_EFF\nPMAB_SC · PMAB_C · PMAB_CX\nINCL_SC · INCL_LIV · RISC\nFENO_E · COLE_E"];
+        ode_chol       [label="HMGCR · CHOL_HEP · CHOL_INT · BILE\n(SREBP-2 = (CHOLH0/CHOL_HEP)^HILL_SREBP\ndrives HMGCR, LDLR and PCSK9 together)"];
+        ode_lipo       [label="VLDL_C · VLDL_TG · IDL_C · LDL_C · HDL_C"];
+        ode_rec        [label="LDLR · PCSK9\n(PCSK9 is cleared mainly by LDLR, so a\nstatin raises it only ~30 %, not 2-fold)"];
+        ode_athero     [label="FOAM · PAV · LDLYR\n(the only states that move in an\nuntreated patient, by design)"];
+
+        ode_pk_statin -> ode_chol   [label="HMGCR / ACL\ninhibition", style=dashed];
+        ode_pk_other  -> ode_chol   [label="NPC1L1 block,\nbile-acid loss", style=dashed];
+        ode_pk_other  -> ode_rec    [label="PCSK9 binding,\nmRNA silencing", style=dashed];
+        ode_chol      -> ode_rec    [label="SREBP-2", style=dashed];
+        ode_rec       -> ode_lipo   [label="receptor-mediated\nclearance", style=dashed];
+        ode_lipo      -> ode_chol   [label="returned\ncholesterol (FREG)", style=dashed];
+        ode_lipo      -> ode_athero [label="LDL-C above\nLDL_NULL = 90 mg/dL", style=dashed];
+    }
+
+
 
 }

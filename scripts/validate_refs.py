@@ -198,6 +198,21 @@ def _blocks_to_refs(blocks):
     for b in blocks:
         t = b["text"]
         pm = PMID_RE.search(t)
+        # Some files put the whole citation inside the PubMed link's anchor
+        # text ("[Author. Year. Title. *Journal*. PMID: n](https://pubmed...)")
+        # and leave only an indented italic note outside it.  Stripping links
+        # then leaves that note, which is compared with the PubMed title, so
+        # every reference in the file is reported as a mismatch even when its
+        # PMID is right.  (Found during the 2026-12-18 dyslipidemia
+        # validation, where all 60 references were flagged, 0 verified.)
+        anchor = re.search(r"\[([^\]]+)\]\(\s*<?https?://pubmed\.ncbi\.nlm\.nih\.gov/\d+", t)
+        if anchor:
+            a = anchor.group(1)
+            # only when the anchor really is a citation: several words and a
+            # year.  A bare "[PMID 12345](...)" or "[link](...)" is left alone.
+            if (len(re.findall(r"[A-Za-z]{3,}", a)) >= 6
+                    and re.search(r"\b(19|20)\d{2}\b", a)):
+                t = a
         nolink = re.sub(r"\[[^\]]*\]\([^)]*\)", "", t)
         # Some files write the link bare rather than as [text](url); left in,
         # the URL survives the sentence split and is picked as the title.
@@ -276,6 +291,7 @@ def _blocks_to_refs(blocks):
         first_author = re.split(r"[ ,]", parts[0].strip())[0] if parts else ""
         year = re.search(r"\b(19|20)\d{2}\b", plain)
         refs.append({"num": b["num"], "pmid": pm.group(1) if pm else None, "title": title,
+                     "chunks": parts,
                      "author": first_author, "year": year.group(0) if year else None,
                      "raw": plain[:200]})
     return refs
@@ -303,7 +319,16 @@ def main():
     report, bad = [], 0
     for r in refs:
         rec = summ.get(r["pmid"], {}) if r["pmid"] else {}
-        s = sim(r["title"], rec.get("title", "")) if rec else 0.0
+        # Compare the PubMed title with the chunk the parser chose *and* with
+        # every other sentence chunk of the citation.  A citation whose title
+        # is a single sentence ("Familial hypercholesterolaemia.") or that is
+        # truncated at a colon otherwise loses to the journal name and is
+        # reported as a mismatch although its PMID is right.  (Found during
+        # the 2026-12-18 dyslipidemia validation.)
+        s = 0.0
+        if rec:
+            s = max([sim(r["title"], rec.get("title", ""))]
+                    + [sim(c, rec.get("title", "")) for c in r.get("chunks", [])])
         status = "OK" if s >= 0.75 else ("NO_PMID" if not r["pmid"] else "MISMATCH")
         entry = dict(r, status=status, score=round(s, 2), pubmed_title=rec.get("title"))
         if status != "OK":
