@@ -1,359 +1,154 @@
-## ============================================================================
-## Dry Eye Disease (DED) QSP — Shiny Dashboard
-## ----------------------------------------------------------------------------
-## 8 tabs: Patient · Drug exposure · Tear-film/PD · Inflammatory cascade ·
-##         Clinical endpoints · Neurosensory · Scenario comparison ·
-##         Biomarkers/Safety
-## Dependencies: shiny, shinydashboard, mrgsolve, dplyr, tidyr, ggplot2, DT
-## ----------------------------------------------------------------------------
+## ded_shiny_app.R — Dry Eye Disease QSP dashboard (v2.0)
+## Run from this directory:  shiny::runApp("ded_shiny_app.R")
+## The app sources ded_mrgsolve_model.R, so it always runs the validated model.
 suppressPackageStartupMessages({
-  library(shiny)
-  library(shinydashboard)
-  library(mrgsolve)
-  library(dplyr)
-  library(tidyr)
-  library(ggplot2)
-  library(DT)
+  library(shiny); library(mrgsolve); library(dplyr); library(tidyr); library(ggplot2)
 })
+.here <- tryCatch(dirname(normalizePath(sys.frame(1)$ofile)), error = function(e) getwd())
+if (!file.exists(file.path(.here, "ded_mrgsolve_model.R"))) .here <- getwd()
+source(file.path(.here, "ded_mrgsolve_model.R"), local = TRUE)
+BASE <- ded_load()
+SC   <- ded_scenarios()
+CAL  <- tryCatch(read.csv(file.path(.here, "ded_calibration_results.csv")), error = function(e) NULL)
 
-## ---------- Lazy model load ----------
-MODEL_PATH <- "ded_mrgsolve_model.R"
-get_model <- function() {
-  if (!exists(".DED_MOD", envir = .GlobalEnv) || is.null(.GlobalEnv$.DED_MOD)) {
-    assign(".DED_MOD", mread_cache("ded", project = "."), envir = .GlobalEnv)
-  }
-  .GlobalEnv$.DED_MOD
-}
+REG_CHOICES <- c("Untreated" = "none", "Vehicle BID" = "vehicle_bid", "Hypotonic saline QID" = "saline_qid",
+  "Cyclosporine 0.05% BID" = "csa05", "Cyclosporine 0.09% BID (Cequa)" = "csa09",
+  "Lifitegrast 5% BID" = "lif", "Loteprednol 0.25% QID x 2 wk" = "le",
+  "Perfluorohexyloctane QID" = "pfho", "Varenicline nasal spray BID" = "var",
+  "Diquafosol 3% 6x/day" = "dqs", "Hyaluronate 0.1% 6x/day" = "ha",
+  "Loteprednol 2 wk + cyclosporine 0.05%" = "le_csa")
+reg_par <- function(reg) switch(reg, csa09 = list(FA_CEQ = 1.5), ha = list(K_LUB = 1.5, OSM_VEH = 290), list())
 
-## ---------- Scenario builders ----------
-build_events <- function(scenario, horizon) {
-  if (scenario == "Untreated") {
-    ev(amt = 0, cmt = "CSA_TF")
-  } else if (scenario == "Cyclosporine 0.05% BID (Restasis)") {
-    ev(amt = 1.0, cmt = "CSA_TF", ii = 0.5, addl = 2 * horizon)
-  } else if (scenario == "Cyclosporine 0.09% BID (Cequa)") {
-    ev(amt = 1.6, cmt = "CSA_TF", ii = 0.5, addl = 2 * horizon)
-  } else if (scenario == "Lifitegrast 5% BID (Xiidra)") {
-    ev(amt = 1.2, cmt = "LIF_TF", ii = 0.5, addl = 2 * horizon)
-  } else if (scenario == "Loteprednol 0.25% QID x 2wk induction") {
-    ev(amt = 1.0, cmt = "LOT_TF", ii = 0.25, addl = 4 * 14 - 1)
-  } else if (scenario == "Perfluorohexyloctane QID (Miebo)") {
-    ev(amt = 1.3, cmt = "PFHO_TF", ii = 0.25, addl = 4 * horizon)
-  } else if (scenario == "Varenicline nasal spray BID (Tyrvaya)") {
-    ev(amt = 1.0, cmt = "VAR_NAS", ii = 0.5, addl = 2 * horizon)
-  } else if (scenario == "Diquafosol 3% 6x/day") {
-    ev(amt = 0.8, cmt = "DQS_TF", ii = 1 / 6, addl = 6 * horizon)
-  } else if (scenario == "Combo: Loteprednol induction + Cyclosporine maintenance") {
-    seq(ev(amt = 1.0, cmt = "LOT_TF", ii = 0.25, addl = 4 * 14 - 1),
-        ev(amt = 1.0, cmt = "CSA_TF", ii = 0.5, addl = 2 * horizon, time = 0))
-  } else {
-    ev(amt = 0, cmt = "CSA_TF")
-  }
-}
+theme_set(theme_minimal(base_size = 13))
+pal <- c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#000000", "#F0E442",
+         "#999999", "#882255", "#44AA99", "#332288")
 
-run_sim <- function(scenario, horizon, params) {
-  mod <- get_model()
-  ev_set <- build_events(scenario, horizon)
-  par <- list(
-    MGD_SEV         = params$mgd_sev,
-    ADDE_SEV        = params$adde_sev,
-    AUTOIMMUNE      = ifelse(params$autoimmune, 1, 0),
-    REFRACTIVE_SURG = ifelse(params$refractive, 1, 0),
-    BASE_OSDI       = params$base_osdi
-  )
-  mod %>% param(par) %>% mrgsim(events = ev_set, end = horizon, delta = 1) %>%
-    as_tibble() %>% mutate(scenario = scenario)
-}
-
-SCENARIO_LIST <- c(
-  "Untreated", "Cyclosporine 0.05% BID (Restasis)", "Cyclosporine 0.09% BID (Cequa)",
-  "Lifitegrast 5% BID (Xiidra)", "Loteprednol 0.25% QID x 2wk induction",
-  "Perfluorohexyloctane QID (Miebo)", "Varenicline nasal spray BID (Tyrvaya)",
-  "Diquafosol 3% 6x/day", "Combo: Loteprednol induction + Cyclosporine maintenance"
+ui <- navbarPage("Dry eye disease QSP v2.0",
+  header = fluidRow(column(12,
+    wellPanel(style = "padding:8px",
+      fluidRow(
+        column(2, sliderInput("mgd",  "Meibomian gland dropout", 0, 0.9, 0.40, 0.05)),
+        column(2, sliderInput("adde", "Lacrimal deficit", 0, 0.9, 0.28, 0.02)),
+        column(2, checkboxInput("auto", "Sjogren (autoimmune)", FALSE), checkboxInput("refr", "Prior LASIK", FALSE)),
+        column(2, sliderInput("humid", "Evaporative load", 0.8, 1.5, 1, 0.05)),
+        column(2, selectInput("reg", "Regimen", REG_CHOICES, "csa05")),
+        column(2, sliderInput("days", "Duration (days)", 14, 365, 84, 7), checkboxInput("trial", "Masked trial (expectation)", TRUE))
+      )))),
+  tabPanel("1 Patient profile",
+    fluidRow(column(5, h4("Untreated steady state"), tableOutput("profile")),
+             column(7, h4("Tear-film water balance"), plotOutput("balance", height = 320))),
+    p("Each patient is pre-equilibrated with a 20-year drug-free run, so the untreated state does not drift.")),
+  tabPanel("2 PK",
+    fluidRow(column(6, plotOutput("pk_tissue", height = 330)), column(6, plotOutput("pk_occ", height = 330))),
+    sliderInput("pk_days", "PK window (days)", 1, 14, 3, 1), plotOutput("pk_var", height = 260)),
+  tabPanel("3 PD (inflammation)", plotOutput("pd_panel", height = 560)),
+  tabPanel("4 Clinical endpoints", plotOutput("ce_panel", height = 520), tableOutput("ce_table")),
+  tabPanel("5 Scenario comparison",
+    checkboxGroupInput("scen", "Scenarios", names(SC), names(SC)[c(1, 2, 3, 5, 8)], inline = TRUE),
+    selectInput("scen_var", "Endpoint", c("EDS", "OSDI", "tCFS", "TBUT_s", "Schirmer", "OSM", "MMP9", "GC", "LG"), "EDS"),
+    plotOutput("scen_plot", height = 420), tableOutput("scen_table")),
+  tabPanel("6 Biomarkers",
+    fluidRow(column(6, plotOutput("bm_mmp", height = 330)), column(6, plotOutput("bm_osm", height = 330))),
+    plotOutput("bm_iop", height = 250)),
+  tabPanel("7 Virtual trials", p("Calibration checks computed by ded_calibration_checks.R (published value, model value, acceptance band)."),
+    tableOutput("calib")),
+  tabPanel("8 About",
+    h4("Model"), p("25 ODE states in hours: topical PK (tear film -> ocular-surface tissue), varenicline nasal/systemic PK,",
+      "a tear-film water balance (secretion vs evaporation -> osmolarity) and an innate -> APC -> Th17 -> MMP-9 vicious",
+      "circle that damages goblet cells, the corneal barrier, the lacrimal gland, meibomian glands and corneal nerves."),
+    p("Research and teaching use only. Not for clinical decisions."))
 )
 
-## ---------- UI ----------
-ui <- dashboardPage(
-  dashboardHeader(title = "Dry Eye Disease QSP"),
-  dashboardSidebar(
-    sidebarMenu(
-      menuItem("1. Patient profile",       tabName = "patient", icon = icon("user")),
-      menuItem("2. Drug exposure",         tabName = "pk",      icon = icon("eye-dropper")),
-      menuItem("3. Tear-film / PD",        tabName = "tearfilm",icon = icon("water")),
-      menuItem("4. Inflammatory cascade",  tabName = "inflam",  icon = icon("fire-flame-curved")),
-      menuItem("5. Clinical endpoints",    tabName = "clin",    icon = icon("notes-medical")),
-      menuItem("6. Neurosensory",          tabName = "neuro",   icon = icon("bolt")),
-      menuItem("7. Scenario comparison",   tabName = "compare", icon = icon("chart-line")),
-      menuItem("8. Biomarkers / Safety",   tabName = "safety",  icon = icon("shield-alt"))
-    ),
-    hr(),
-    selectInput("scenario", "Scenario:", SCENARIO_LIST,
-                selected = "Cyclosporine 0.05% BID (Restasis)"),
-    sliderInput("horizon", "Simulation horizon (days):", 14, 180, 84, step = 7),
-    sliderInput("mgd_sev",  "Evaporative MGD severity (0-1):", 0, 1, 0.6, step = 0.05),
-    sliderInput("adde_sev", "Aqueous-deficient (lacrimal) severity (0-1):", 0, 1, 0.3, step = 0.05),
-    checkboxInput("autoimmune", "Sjögren/autoimmune-associated DED", FALSE),
-    checkboxInput("refractive", "Prior refractive surgery (LASIK/PRK)", FALSE),
-    sliderInput("base_osdi", "Baseline OSDI (0-100):", 10, 90, 45),
-    actionButton("run", "Run simulation", icon = icon("play"),
-                 style = "color:#fff;background:#1f6feb")
-  ),
-  dashboardBody(
-    tabItems(
-      tabItem("patient",
-        fluidRow(
-          box(width = 12, title = "Patient profile summary", status = "primary",
-              solidHeader = TRUE,
-              DTOutput("patient_table"),
-              br(),
-              p(strong("Phenotype legend:"),
-                "Evaporative DED (MGD-driven lipid-layer deficiency) and aqueous-",
-                "deficient DED (lacrimal-gland/Sjögren-driven) commonly coexist; ",
-                "severity sliders combine additively up to a ceiling.")
-          )
-        ),
-        fluidRow(
-          box(width = 12, title = "About this dashboard", status = "info",
-              p("This dashboard runs the mrgsolve QSP model for dry eye disease",
-                "(DED), linking tear-film hyperosmolarity, meibomian/lacrimal-gland",
-                "dysfunction, innate/adaptive ocular-surface inflammation, epithelial",
-                "barrier breakdown, and corneal neurosensory dysfunction to clinical",
-                "endpoints (OSDI, TBUT, corneal staining, Schirmer)."),
-              p("Pick a treatment scenario in the left panel, adjust patient severity,",
-                "then press ", strong("Run simulation"), " to update plots.")
-          )
-        )
-      ),
-
-      tabItem("pk",
-        fluidRow(
-          box(width = 12, title = "Local ocular-surface drug exposure (selected scenario)",
-              status = "primary", solidHeader = TRUE, plotOutput("pk_plot", height = 480))
-        )
-      ),
-
-      tabItem("tearfilm",
-        fluidRow(
-          box(width = 6, title = "Tear osmolarity & lipid-layer quality", plotOutput("osm_lipid_plot", 360)),
-          box(width = 6, title = "Aqueous production & mucin/goblet density", plotOutput("aqp_mucin_plot", 360))
-        )
-      ),
-
-      tabItem("inflam",
-        fluidRow(
-          box(width = 6, title = "Dendritic-cell activation & IL-17A tone", plotOutput("dc_il17_plot", 360)),
-          box(width = 6, title = "MMP-9 biomarker & epithelial barrier integrity", plotOutput("mmp9_barrier_plot", 360))
-        )
-      ),
-
-      tabItem("clin",
-        fluidRow(
-          box(width = 6, title = "TBUT & Schirmer test", plotOutput("tbut_schirmer_plot", 360)),
-          box(width = 6, title = "Corneal staining & OSDI symptom score", plotOutput("stain_osdi_plot", 360))
-        )
-      ),
-
-      tabItem("neuro",
-        fluidRow(
-          box(width = 6, title = "Corneal sub-basal nerve density", plotOutput("nerve_plot", 360)),
-          box(width = 6, title = "Neuropathic ocular pain score", plotOutput("pain_plot", 360))
-        )
-      ),
-
-      tabItem("compare",
-        fluidRow(
-          box(width = 12, title = "Scenario comparison panel",
-              status = "warning", solidHeader = TRUE,
-              p("Runs all nine built-in scenarios with the current patient profile;",
-                "press the button below."),
-              actionButton("run_all", "Run all scenarios", icon = icon("rocket"),
-                           style = "color:#fff;background:#0f5132"),
-              br(), br(),
-              plotOutput("compare_plot", height = 640)
-          )
-        )
-      ),
-
-      tabItem("safety",
-        fluidRow(
-          box(width = 6, title = "Loteprednol cumulative exposure -> IOP-risk score", plotOutput("iop_plot", 360)),
-          box(width = 6, title = "Evaporation rate (barrier restoration)", plotOutput("evap_plot", 360))
-        ),
-        fluidRow(
-          box(width = 12, title = "Endpoint summary table (Day-0, Day-28, Day-end)",
-              status = "info",
-              DTOutput("endpoint_table"))
-        )
-      )
-    )
-  )
-)
-
-## ---------- Server ----------
 server <- function(input, output, session) {
+  pmod <- reactive({
+    ded_init(BASE, MGD_SEV = input$mgd, ADDE_SEV = input$adde, AUTO = as.numeric(input$auto),
+             REFR = as.numeric(input$refr), HUMID = input$humid)
+  })
+  sim <- reactive({
+    ded_run(pmod(), input$reg, dur_d = input$days, delta = 1, extra = reg_par(input$reg),
+            trial = as.numeric(input$trial))
+  })
+  daily <- reactive(ded_daily(sim()))
 
-  results <- reactiveVal(NULL)
-  all_results <- reactiveVal(NULL)
-
-  observeEvent(input$run, {
-    showNotification("Running mrgsolve simulation…", type = "message", duration = 1)
-    p <- list(
-      mgd_sev = input$mgd_sev, adde_sev = input$adde_sev,
-      autoimmune = input$autoimmune, refractive = input$refractive,
-      base_osdi = input$base_osdi
-    )
-    results(run_sim(input$scenario, input$horizon, p))
-  }, ignoreNULL = FALSE)
-
-  observeEvent(input$run_all, {
-    showNotification("Running 9 scenarios…", type = "message", duration = 1)
-    p <- list(
-      mgd_sev = input$mgd_sev, adde_sev = input$adde_sev,
-      autoimmune = input$autoimmune, refractive = input$refractive,
-      base_osdi = input$base_osdi
-    )
-    out <- lapply(SCENARIO_LIST, function(sc) run_sim(sc, input$horizon, p))
-    all_results(bind_rows(out))
+  output$profile <- renderTable({
+    d <- ded_run(pmod(), "none", 1, delta = 1, trial = 0)[1, ]
+    data.frame(Measure = c("Tear osmolarity (mOsm/L)", "Tear flow (uL/min)", "Evaporation (uL/min)", "TBUT (s)",
+                           "Schirmer I (mm/5 min)", "Corneal staining tCFS (0-15)", "Tear MMP-9 (ng/mL)",
+                           "Eye-dryness VAS (0-100)", "OSDI (0-100)", "Goblet cells (fraction)", "Lacrimal capacity"),
+               Value = c(d$OSM, d$Flow, d$Evap, d$TBUT_s, d$Schirmer, d$tCFS, d$MMP9, d$EDS, d$OSDI, d$GC, d$LG),
+               Normal = c("302 +/- 8", "1.03", "0.14", ">10", ">10", "0-3", "8 +/- 5", "<20", "0-12", "1", "1"))
+  }, digits = 2)
+  output$balance <- renderPlot({
+    d <- daily()
+    d %>% select(day, Flow, Evap) %>% pivot_longer(-day) %>%
+      ggplot(aes(day, value, colour = name)) + geom_line(linewidth = 1) +
+      scale_colour_manual(values = pal[1:2], labels = c("Evaporation", "Inflow")) +
+      labs(x = "Day", y = "uL/min", colour = NULL, title = "Inflow vs evaporation (daily mean)")
   })
-
-  # --- Patient table ---
-  output$patient_table <- renderDT({
-    tibble(
-      Field = c("MGD severity", "ADDE severity", "Autoimmune/Sjögren",
-                "Prior refractive surgery", "Baseline OSDI", "Scenario", "Horizon (d)"),
-      Value = c(input$mgd_sev, input$adde_sev, input$autoimmune,
-                input$refractive, input$base_osdi, input$scenario, input$horizon)
-    ) %>% datatable(rownames = FALSE, options = list(dom = "t"))
+  output$pk_tissue <- renderPlot({
+    d <- sim() %>% filter(time <= 24*input$pk_days)
+    d %>% select(time, Ctis_CSA, Ctis_LIF, Ctis_LE) %>% pivot_longer(-time) %>%
+      ggplot(aes(time, value, colour = name)) + geom_line(linewidth = 0.9) + scale_colour_manual(values = pal) +
+      labs(x = "Hours", y = "ug/g tissue", colour = NULL, title = "Ocular-surface tissue concentrations")
   })
-
-  # --- Drug exposure ---
-  output$pk_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, CsA_effect, Lifitegrast_effect, Loteprednol_effect,
-                  PFHO_effect, Varenicline_effect, Diquafosol_effect) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.8) +
-        labs(x = "Time (days)", y = "Fractional drug effect (0-1)", colour = "Drug effect") +
-        theme_minimal(base_size = 13)
+  output$pk_occ <- renderPlot({
+    d <- sim() %>% filter(time <= 24*input$pk_days)
+    d %>% select(time, starts_with("Occ_")) %>% pivot_longer(-time) %>%
+      ggplot(aes(time, value, colour = name)) + geom_line(linewidth = 0.9) + scale_colour_manual(values = pal) +
+      ylim(0, 1) + labs(x = "Hours", y = "Fractional occupancy / effect", colour = NULL, title = "Target engagement")
   })
-
-  # --- Tear film ---
-  output$osm_lipid_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, Tear_osmolarity, Lipid_layer) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.8) +
-        facet_wrap(~name, scales = "free_y") +
-        theme_minimal(base_size = 12) + theme(legend.position = "none")
+  output$pk_var <- renderPlot({
+    d <- sim() %>% filter(time <= 24*input$pk_days)
+    ggplot(d, aes(time, Cp_VAR)) + geom_line(colour = pal[3], linewidth = 0.9) +
+      labs(x = "Hours", y = "ng/mL", title = "Varenicline plasma (0.12 mg nasal: Cmax 0.34 ng/mL, Nau 2021)")
   })
-  output$aqp_mucin_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, Aqueous_drive, Mucin_density) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.8) +
-        facet_wrap(~name, scales = "free_y") +
-        theme_minimal(base_size = 12) + theme(legend.position = "none")
+  output$pd_panel <- renderPlot({
+    daily() %>% select(day, INN, TH17, MMP9, GC, BAR, LG, MG, NERVE, SENS) %>% pivot_longer(-day) %>%
+      ggplot(aes(day, value)) + geom_line(colour = pal[1], linewidth = 1) + facet_wrap(~name, scales = "free_y", ncol = 3) +
+      labs(x = "Day", y = NULL, title = "Inflammatory and tissue states (healthy = 1; MMP-9 in ng/mL)")
   })
-
-  # --- Inflammatory cascade ---
-  output$dc_il17_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, DC_activation, IL17_tone) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.8) +
-        facet_wrap(~name, scales = "free_y") +
-        theme_minimal(base_size = 12) + theme(legend.position = "none")
+  output$ce_panel <- renderPlot({
+    daily() %>% select(day, EDS, OSDI, tCFS, TBUT_s, Schirmer, OSM) %>% pivot_longer(-day) %>%
+      ggplot(aes(day, value)) + geom_line(colour = pal[2], linewidth = 1) + facet_wrap(~name, scales = "free_y", ncol = 3) +
+      labs(x = "Day", y = NULL, title = "Clinical endpoints (daily mean)")
   })
-  output$mmp9_barrier_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, MMP9_biomarker, Barrier_integrity) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.8) +
-        facet_wrap(~name, scales = "free_y") +
-        theme_minimal(base_size = 12) + theme(legend.position = "none")
+  output$ce_table <- renderTable({
+    d <- daily(); a <- d[1, ]; b <- d[nrow(d), ]
+    v <- c("EDS", "OSDI", "tCFS", "TBUT_s", "Schirmer", "OSM", "MMP9")
+    data.frame(Endpoint = v, Baseline = unlist(a[v]), End = unlist(b[v]), Change = unlist(b[v]) - unlist(a[v]))
+  }, digits = 2)
+  scen_res <- reactive({
+    shiny::req(length(input$scen) > 0)   # mrgsolve also exports req()
+    bind_rows(lapply(input$scen, function(n) {
+      s <- SC[[n]]; m <- if (length(s$par)) param(pmod(), s$par) else pmod()
+      tr <- if (is.null(s$trial)) 1 else s$trial
+      ded_daily(ded_run(m, s$reg, dur_d = input$days, delta = 2, trial = tr)) %>% mutate(scenario = n)
+    }))
   })
-
-  # --- Clinical endpoints ---
-  output$tbut_schirmer_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, TBUT_s, Schirmer_mm) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.8) +
-        facet_wrap(~name, scales = "free_y") +
-        theme_minimal(base_size = 12) + theme(legend.position = "none")
+  output$scen_plot <- renderPlot({
+    ggplot(scen_res(), aes(day, .data[[input$scen_var]], colour = scenario)) + geom_line(linewidth = 1) +
+      scale_colour_manual(values = pal) + labs(x = "Day", y = input$scen_var, colour = NULL) +
+      theme(legend.position = "bottom") + guides(colour = guide_legend(ncol = 2))
   })
-  output$stain_osdi_plot <- renderPlot({
-    df <- results(); req(df)
-    df %>% select(time, Corneal_staining, OSDI_score) %>%
-      pivot_longer(-time) %>%
-      ggplot(aes(time, value, colour = name)) +
-        geom_line(linewidth = 0.8) +
-        facet_wrap(~name, scales = "free_y") +
-        theme_minimal(base_size = 12) + theme(legend.position = "none")
+  output$scen_table <- renderTable({
+    scen_res() %>% group_by(scenario) %>% summarise(across(c(EDS, OSDI, tCFS, TBUT_s, Schirmer, MMP9),
+      ~ last(.x) - first(.x)), .groups = "drop") %>% rename_with(~ paste0("d_", .x), -scenario)
+  }, digits = 2)
+  output$bm_mmp <- renderPlot({
+    ggplot(daily(), aes(day, MMP9)) + geom_line(colour = pal[4], linewidth = 1) +
+      geom_hline(yintercept = 40, linetype = 2) + annotate("text", x = 0, y = 43, hjust = 0, label = "point-of-care cut-off 40 ng/mL") +
+      labs(x = "Day", y = "ng/mL", title = "Tear MMP-9")
   })
-
-  # --- Neurosensory ---
-  output$nerve_plot <- renderPlot({
-    df <- results(); req(df)
-    ggplot(df, aes(time, Nerve_density)) +
-      geom_line(colour = "#2a9d8f", linewidth = 1) +
-      labs(x = "Day", y = "Corneal nerve density (fibers/mm^2-equiv.)") +
-      theme_minimal(base_size = 13)
+  output$bm_osm <- renderPlot({
+    ggplot(daily(), aes(day, OSM)) + geom_line(colour = pal[5], linewidth = 1) +
+      geom_hline(yintercept = c(308, 315), linetype = 2) + labs(x = "Day", y = "mOsm/L", title = "Tear osmolarity (cut-offs 308 / 315)")
   })
-  output$pain_plot <- renderPlot({
-    df <- results(); req(df)
-    ggplot(df, aes(time, Neuropathic_pain)) +
-      geom_line(colour = "#9b1c1c", linewidth = 1) +
-      scale_y_continuous(limits = c(0, 10)) +
-      labs(x = "Day", y = "Neuropathic ocular pain (0-10)") +
-      theme_minimal(base_size = 13)
+  output$bm_iop <- renderPlot({
+    ggplot(daily(), aes(day, IOP)) + geom_line(colour = pal[7], linewidth = 1) +
+      labs(x = "Day", y = "mmHg", title = "Intraocular pressure (steroid safety)")
   })
-
-  # --- Compare ---
-  output$compare_plot <- renderPlot({
-    df <- all_results(); req(df)
-    df %>% select(time, scenario, OSDI_score, TBUT_s, Corneal_staining, Schirmer_mm) %>%
-      pivot_longer(-c(time, scenario)) %>%
-      ggplot(aes(time, value, colour = scenario)) +
-        geom_line(linewidth = 0.6, alpha = 0.85) +
-        facet_wrap(~name, scales = "free_y") +
-        labs(x = "Day", y = NULL, colour = NULL) +
-        theme_minimal(base_size = 12) +
-        theme(legend.position = "bottom")
-  })
-
-  # --- Safety ---
-  output$iop_plot <- renderPlot({
-    df <- results(); req(df)
-    ggplot(df, aes(time, IOP_risk_score)) +
-      geom_line(colour = "#8a6d3b", linewidth = 1) +
-      labs(x = "Day", y = "Cumulative IOP-risk score (loteprednol exposure)") +
-      theme_minimal(base_size = 13)
-  })
-  output$evap_plot <- renderPlot({
-    df <- results(); req(df)
-    ggplot(df, aes(time, Evap_rate)) +
-      geom_line(colour = "#264653", linewidth = 1) +
-      labs(x = "Day", y = "Relative evaporation rate (a.u.)") +
-      theme_minimal(base_size = 13)
-  })
-
-  output$endpoint_table <- renderDT({
-    df <- results(); req(df)
-    tp <- c(0, 28, max(df$time))
-    df %>% filter(time %in% tp) %>%
-      select(Day = time, OSDI_score, TBUT_s, Schirmer_mm, Corneal_staining,
-             Tear_osmolarity, MMP9_biomarker) %>%
-      mutate(across(-Day, ~ round(.x, 2))) %>%
-      datatable(rownames = FALSE,
-                options = list(dom = "t",
-                               columnDefs = list(list(className='dt-center', targets="_all"))))
+  output$calib <- renderTable({
+    if (is.null(CAL)) data.frame(note = "Run ded_calibration_checks.R to create ded_calibration_results.csv") else CAL
   })
 }
 

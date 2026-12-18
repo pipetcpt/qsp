@@ -1,6 +1,6 @@
 digraph DED_QSP {
   graph [rankdir=LR, fontname="Helvetica", fontsize=11, labelloc=t,
-         label="Dry Eye Disease (건성안) — Integrated QSP Mechanistic Map\nTear-Film Instability · Hyperosmolar Stress · Innate/Adaptive Ocular-Surface Inflammation · Corneal Neurosensory Dysfunction · Vicious-Cycle Self-Perpetuation\nCyclosporine 0.05%/0.09% · Lifitegrast · Loteprednol · Perfluorohexyloctane · Varenicline nasal spray · Diquafosol · Punctal plugs",
+         label="Dry Eye Disease (건성안) — Integrated QSP Mechanistic Map\nTear-Film Instability · Hyperosmolar Stress · Innate/Adaptive Ocular-Surface Inflammation · Corneal Neurosensory Dysfunction · Vicious-Cycle Self-Perpetuation\nCyclosporine 0.05%/0.09% · Lifitegrast · Loteprednol · Perfluorohexyloctane · Varenicline nasal spray · Diquafosol · vehicle/hyaluronate\nv2.0 (validated 2026-12-18): green tee = drug inhibition · red tee = pathological inhibition · grey dotted = refuted in RCT",
          splines=spline, overlap=false, nodesep=0.28, ranksep=0.55,
          bgcolor="#fbfbfd"];
   node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10,
@@ -24,22 +24,6 @@ digraph DED_QSP {
     VitADef     [label="Vitamin A deficiency"];
     BAK_Preservative [label="Chronic BAK-preserved\ndrop exposure (toxic)"];
     DiabetesMellitus [label="Diabetes mellitus\n(neurotrophic deficit)"];
-    Age -> AndrogenDef;
-    Age -> MGD_Obstruct;
-    FemaleSex -> AndrogenDef;
-    AndrogenDef -> MeibumViscosity;
-    ScreenTime -> BlinkRate;
-    LowHumidity -> EvapRate;
-    CLWear -> TearFilmDisrupt;
-    CLWear -> CornealNerveLoss;
-    RefractiveSurg -> CornealNerveLoss;
-    SystemicDrugs -> AqueousProd;
-    Autoimmune -> LacrimalInfiltrate;
-    Blepharitis -> MGD_Obstruct;
-    VitADef -> GobletCellLoss;
-    BAK_Preservative -> ApoptosisEpith [style=dashed, color="#c0392b"];
-    BAK_Preservative -> GobletCellLoss [style=dashed, color="#c0392b"];
-    DiabetesMellitus -> CornealNerveLoss [style=dashed];
   }
 
   /* ───────────────────────── 2. Tear Film Structure & Dynamics ───────────── */
@@ -55,14 +39,6 @@ digraph DED_QSP {
     BlinkRate    [label="Blink rate/completeness ↓"];
     TBUT         [label="Tear break-up time (TBUT) ↓\n(<10 s abnormal)"];
     TearFilmDisrupt [label="Tear-film instability"];
-    LipidLayer -> EvapRate [style=dashed, label="↓ barrier ⇒ ↑evap", color="#c0392b"];
-    BlinkRate -> LipidLayer [label="spreads meibum"];
-    AqueousLayer -> TearVolume;
-    MucinLayer -> TearFilmDisrupt [style=dashed, label="deficiency destabilizes"];
-    TearVolume -> TearTurnover;
-    EvapRate -> TearFilmDisrupt;
-    TearFilmDisrupt -> TBUT;
-    TBUT -> Osmolarity [label="faster break-up\n⇒ more evap"];
   }
 
   /* ───────────────────────── 3. Meibomian Gland Dysfunction (Evaporative) ── */
@@ -74,13 +50,7 @@ digraph DED_QSP {
     MGD_Obstruct   [label="Terminal-duct obstruction"];
     MeibumViscosity [label="Meibum viscosity ↑ /\nquality score ↓"];
     GlandDropout   [label="Gland dropout\n(meibography atrophy)"];
-    MeiboGland -> Keratinization;
-    Keratinization -> MGD_Obstruct;
-    MGD_Obstruct -> MeibumViscosity;
-    MGD_Obstruct -> GlandDropout [label="chronic stasis"];
-    MeibumViscosity -> LipidLayer [style=dashed, label="↓ delivery", color="#c0392b"];
     Bacteria_Lipase [label="Lid-margin bacterial\nlipase/esterase"];
-    Bacteria_Lipase -> MeibumViscosity [label="free fatty-acid\nirritant byproducts"];
   }
 
   /* ───────────────────────── 4. Lacrimal Gland / Aqueous-Deficient DED ───── */
@@ -93,15 +63,7 @@ digraph DED_QSP {
     AqueousProd      [label="Aqueous tear\nproduction ↓"];
     NeuralReflexArc  [label="Trigeminal-parasympathetic\nlacrimal reflex arc"];
     ReflexImpair     [label="Reflex secretion\nimpairment"];
-    LacrimalGland -> AqueousProd;
     SjogrenSubtype   [label="Primary vs secondary\nSjögren subtype"];
-    SjogrenSubtype -> LacrimalInfiltrate;
-    LacrimalInfiltrate -> AcinarApoptosis;
-    AcinarApoptosis -> AqueousProd;
-    AqueousProd -> AqueousLayer;
-    NeuralReflexArc -> AqueousProd [label="afferent→efferent\ncholinergic drive"];
-    CornealNerveLoss -> ReflexImpair [style=dashed];
-    ReflexImpair -> AqueousProd [style=dashed, color="#c0392b"];
   }
 
   /* ───────────────────────── 5. Hyperosmolar Stress Signaling ────────────── */
@@ -114,13 +76,6 @@ digraph DED_QSP {
     NLRP3_Inflammasome [label="NLRP3 inflammasome\nassembly"];
     ROS_Ocular     [label="Reactive oxygen species\n(ROS) generation"];
     CellShrinkage  [label="Epithelial cell\nshrinkage/volume loss"];
-    Osmolarity -> CellShrinkage;
-    CellShrinkage -> MAPK_Signal;
-    Osmolarity -> MAPK_Signal;
-    MAPK_Signal -> NFkB_Signal;
-    MAPK_Signal -> ROS_Ocular;
-    ROS_Ocular -> NLRP3_Inflammasome;
-    NFkB_Signal -> NLRP3_Inflammasome;
   }
 
   /* ───────────────────────── 6. Innate Immune / Inflammatory Cascade ─────── */
@@ -135,19 +90,6 @@ digraph DED_QSP {
     MMP9      [label="MMP-9\n(matrix metalloproteinase-9) ↑"];
     TightJunctionLoss [label="Tight-junction protein\n(ZO-1/occludin) degradation"];
     DC_Activation [label="Corneal/conjunctival\ndendritic-cell activation"];
-    NLRP3_Inflammasome -> IL1beta;
-    NFkB_Signal -> TNFalpha;
-    NFkB_Signal -> IL6;
-    NFkB_Signal -> IL8;
-    NFkB_Signal -> MMP9;
-    IL1beta -> MMP9 [label="amplifies"];
-    TNFalpha -> MMP9;
-    MMP9 -> TightJunctionLoss;
-    TightJunctionLoss -> BarrierDysfunction;
-    IL1beta -> DC_Activation;
-    TNFalpha -> DC_Activation;
-    IL8 -> NeutrophilRecruit;
-    NeutrophilRecruit -> MMP9 [label="degranulation"];
   }
 
   /* ───────────────────────── 7. Adaptive Immunity / Vicious Cycle ────────── */
@@ -164,22 +106,6 @@ digraph DED_QSP {
     HomingOcular   [label="CCR6+ effector T-cell\nhoming back to ocular surface"];
     ChronicInflamm [label="Chronic self-sustaining\nocular-surface inflammation"];
     MemoryTcell    [label="Resident memory\nT-cell persistence"];
-    DC_Activation -> DC_Maturation;
-    DC_Maturation -> LN_Priming;
-    LN_Priming -> Th17_Diff;
-    LN_Priming -> Th1_Diff;
-    LN_Priming -> Treg_Suppression [style=dashed];
-    Th17_Diff -> IL17A;
-    Th1_Diff -> IFNgamma;
-    IL17A -> HomingOcular;
-    IFNgamma -> HomingOcular;
-    HomingOcular -> ChronicInflamm;
-    ChronicInflamm -> MMP9 [label="feed-forward", color="#c0392b"];
-    IL17A -> GobletCellLoss [color="#c0392b"];
-    IFNgamma -> GobletCellLoss [color="#c0392b"];
-    ChronicInflamm -> Osmolarity [style=dashed, label="perpetuates\ninstability", color="#c0392b"];
-    ChronicInflamm -> MemoryTcell;
-    MemoryTcell -> HomingOcular [style=dashed, label="rapid\nrecall response"];
   }
 
   /* ───────────────────────── 8. Corneal Nerve / Neurosensory ─────────────── */
@@ -195,17 +121,6 @@ digraph DED_QSP {
     CentralSensitization [label="Central (trigeminal\nbrainstem) sensitization"];
     NeuropathicPain [label="Neuropathic ocular\npain / dysesthesia"];
     Photophobia    [label="Photophobia"];
-    Osmolarity -> TRPM8_ColdRc [label="cooling-rate\nsignal ↑"];
-    Polymodal_Noci -> PeripheralSensitization;
-    ChronicInflamm -> Polymodal_Noci [label="mediator\nsensitization"];
-    CornealNerveLoss -> CornealNerveDensity;
-    CornealNerveDensity -> NerveRegenAbnormal [style=dashed];
-    NerveRegenAbnormal -> PeripheralSensitization;
-    PeripheralSensitization -> CentralSensitization;
-    CentralSensitization -> NeuropathicPain;
-    TRPM8_ColdRc -> BlinkRate [label="reflex blink\ndrive"];
-    TRPM8_ColdRc -> NeuralReflexArc [label="afferent"];
-    CentralSensitization -> Photophobia;
   }
 
   /* ───────────────────────── 9. Epithelial Damage / Barrier ──────────────── */
@@ -220,16 +135,6 @@ digraph DED_QSP {
     ConjStainingBio [label="Conjunctival lissamine-green\nuptake (biological)"];
     FilamentaryKeratitis [label="Filamentary keratitis\n(severe complication)"];
     VisualFluctuation [label="Functional visual\nacuity fluctuation"];
-    CellShrinkage -> ApoptosisEpith;
-    ChronicInflamm -> ApoptosisEpith;
-    ApoptosisEpith -> BarrierDysfunction;
-    BarrierDysfunction -> CornealStainingBio;
-    BarrierDysfunction -> ConjStainingBio;
-    GobletCellLoss -> SquamousMetaplasia;
-    GobletCellLoss -> MucinLayer [style=dashed, color="#c0392b"];
-    SquamousMetaplasia -> BarrierDysfunction;
-    BarrierDysfunction -> FilamentaryKeratitis [style=dashed];
-    TearFilmDisrupt -> VisualFluctuation;
   }
 
   /* ───────────────────────── 10. Drug PK/PD ──────────────────────────────── */
@@ -237,54 +142,37 @@ digraph DED_QSP {
     label="10. Topical & Systemic Drug PK/PD";
     style="filled,rounded"; color="#5c6370"; fillcolor="#eef2ff"; fontsize=12;
     CsA_Dose       [label="Cyclosporine A\n0.05%/0.09% BID (topical)"];
-    CsA_OcularConc [label="Ocular-surface/\nlacrimal-gland CsA conc."];
+    CsA_TearFilm   [label="CsA in tear film\n(drop drains t½ ~1.4 min)"];
+    CsA_OcularConc [label="Ocular-surface tissue CsA\n(≥0.236 µg/g; t½ ~24 h)"];
     CsA_Calcineurin [label="Calcineurin inhibition\n⊣ NFAT"];
     Lifitegrast_Dose [label="Lifitegrast 5% BID\n(topical)"];
+    Lifitegrast_Tissue [label="Lifitegrast tissue\nconc. (t½ ~4 h)"];
     Lifitegrast_LFA1 [label="LFA-1/ICAM-1\nbinding blockade"];
     Loteprednol_Dose [label="Loteprednol 0.25%\n(short-course pulse)"];
     Loteprednol_GR   [label="Glucocorticoid-receptor\nNF-κB/AP-1 transrepression"];
+    IOP_Rise         [label="Intraocular pressure ↑\n(safety)"];
     PFHO_Dose      [label="Perfluorohexyloctane\n(semifluorinated alkane, QID)"];
-    PFHO_Film      [label="Monolayer film ⊣\nevaporation"];
+    PFHO_Film      [label="Surface SFA film\n(t½ ~2 h)"];
     Varenicline_Dose [label="Varenicline nasal\nspray (Tyrvaya)"];
     Varenicline_TrigeminalNic [label="Nasal trigeminal\nnicotinic-receptor agonism"];
+    Varenicline_Plasma [label="Varenicline plasma\n(0.12 mg: Cmax 0.34 ng/mL)"];
+    NasalVehicle   [label="Nasal spray vehicle\n(placebo spray)"];
+    VehicleDrop    [label="Drop vehicle / saline /\nhyaluronate (lubricant)"];
     Diquafosol_Dose [label="Diquafosol 3%\n(P2Y2 agonist, topical)"];
     Diquafosol_P2Y2 [label="P2Y2-mediated mucin +\naqueous secretagogue effect"];
     PunctalPlug    [label="Punctal occlusion\n(silicone/collagen plug)"];
     AutoSerumTears [label="Autologous serum\ntears (growth factors)"];
-    OmegaFA        [label="Oral omega-3\nfatty acid supplementation"];
+    OmegaFA        [label="Oral omega-3\nfatty acid supplementation", fillcolor="#eeeeee"];
     ThermalPulsation [label="Thermal pulsation /\nIPL device therapy"];
 
-    CsA_Dose -> CsA_OcularConc;
-    CsA_OcularConc -> CsA_Calcineurin;
-    CsA_Calcineurin -> Th17_Diff [color="#1a7a3c", label="⊣ IL-2/NFAT"];
-    CsA_Calcineurin -> DC_Maturation [style=dashed, color="#1a7a3c"];
 
-    Lifitegrast_Dose -> Lifitegrast_LFA1;
-    Lifitegrast_LFA1 -> HomingOcular [color="#1a7a3c", label="⊣ T-cell\nadhesion/homing"];
-    Lifitegrast_LFA1 -> DC_Maturation [style=dashed, color="#1a7a3c"];
 
-    Loteprednol_Dose -> Loteprednol_GR;
-    Loteprednol_GR -> NFkB_Signal [color="#1a7a3c", label="⊣ transrepression"];
-    Loteprednol_GR -> IL6 [style=dashed, color="#1a7a3c"];
 
-    PFHO_Dose -> PFHO_Film;
-    PFHO_Film -> EvapRate [color="#1a7a3c", label="⊣ evaporation"];
 
-    Varenicline_Dose -> Varenicline_TrigeminalNic;
-    Varenicline_TrigeminalNic -> NeuralReflexArc [color="#1a7a3c", label="stimulates\nreflex tearing"];
 
-    Diquafosol_Dose -> Diquafosol_P2Y2;
-    Diquafosol_P2Y2 -> MucinLayer [color="#1a7a3c"];
-    Diquafosol_P2Y2 -> AqueousProd [style=dashed, color="#1a7a3c"];
 
-    PunctalPlug -> TearTurnover [color="#1a7a3c", label="⊣ drainage"];
-    PunctalPlug -> TearVolume [color="#1a7a3c"];
 
-    AutoSerumTears -> ApoptosisEpith [style=dashed, color="#1a7a3c", label="⊣"];
-    AutoSerumTears -> CornealNerveDensity [style=dashed, color="#1a7a3c", label="trophic\nsupport"];
 
-    OmegaFA -> MeibumViscosity [style=dashed, color="#1a7a3c", label="⊣ (anti-inflammatory)"];
-    ThermalPulsation -> MGD_Obstruct [color="#1a7a3c", label="liquefies\nmeibum"];
   }
 
   /* ───────────────────────── 11. Clinical Endpoints ───────────────────────── */
@@ -302,19 +190,150 @@ digraph DED_QSP {
     MeibographyScore [label="Meibography gland-\ndropout grade"];
     NEI_VFQ     [label="NEI-VFQ-25 quality-\nof-life score"];
 
-    TBUT -> TBUT_Clin;
-    Osmolarity -> OsmolarityTest;
-    AqueousProd -> Schirmer;
-    CornealStainingBio -> CornealStainScore;
-    ConjStainingBio -> ConjStainScore;
-    MMP9 -> MMP9_POC;
-    GlandDropout -> MeibographyScore;
-    NeuropathicPain -> OSDI [color="#c0392b"];
-    BarrierDysfunction -> OSDI [color="#c0392b"];
-    TearFilmDisrupt -> OSDI [color="#c0392b"];
-    NeuropathicPain -> EyeDrynessScore [color="#c0392b"];
-    OSDI -> EyeDrynessScore [style=dashed];
-    VisualFluctuation -> NEI_VFQ [color="#c0392b"];
-    OSDI -> NEI_VFQ [style=dashed];
   }
+
+  /* ───────── all edges at top level, so every node stays in the cluster that defines it ───────── */
+  Age -> AndrogenDef;
+  Age -> MGD_Obstruct;
+  FemaleSex -> AndrogenDef;
+  AndrogenDef -> MeibumViscosity;
+  ScreenTime -> BlinkRate;
+  LowHumidity -> EvapRate;
+  CLWear -> TearFilmDisrupt;
+  CLWear -> CornealNerveLoss;
+  RefractiveSurg -> CornealNerveLoss;
+  SystemicDrugs -> AqueousProd;
+  Autoimmune -> LacrimalInfiltrate;
+  Blepharitis -> MGD_Obstruct;
+  VitADef -> GobletCellLoss;
+  BAK_Preservative -> ApoptosisEpith [style=dashed, color="#c0392b"];
+  BAK_Preservative -> GobletCellLoss [style=dashed, color="#c0392b"];
+  DiabetesMellitus -> CornealNerveLoss [style=dashed];
+  LipidLayer -> EvapRate [arrowhead=tee, color="#c0392b", label="intact lipid\nlimits evaporation"];
+  BlinkRate -> LipidLayer [label="spreads meibum"];
+  AqueousLayer -> TearVolume;
+  MucinLayer -> TearFilmDisrupt [arrowhead=tee, color="#c0392b", label="wettability\nstabilises film"];
+  TearVolume -> TearTurnover;
+  EvapRate -> TearFilmDisrupt;
+  TearFilmDisrupt -> TBUT;
+  TBUT -> Osmolarity [label="faster break-up\n⇒ more evap"];
+  MeiboGland -> Keratinization;
+  Keratinization -> MGD_Obstruct;
+  MGD_Obstruct -> MeibumViscosity;
+  MGD_Obstruct -> GlandDropout [label="chronic stasis"];
+  MeibumViscosity -> LipidLayer [arrowhead=tee, color="#c0392b", label="↓ delivery"];
+  GlandDropout -> LipidLayer [arrowhead=tee, color="#c0392b", label="MG state\n(MGD_SEV)"];
+  Bacteria_Lipase -> MeibumViscosity [label="free fatty-acid\nirritant byproducts"];
+  LacrimalGland -> AqueousProd;
+  SjogrenSubtype -> LacrimalInfiltrate;
+  LacrimalInfiltrate -> AcinarApoptosis;
+  AcinarApoptosis -> AqueousProd;
+  AqueousProd -> AqueousLayer;
+  NeuralReflexArc -> AqueousProd [label="afferent→efferent\ncholinergic drive"];
+  CornealNerveLoss -> ReflexImpair [style=dashed];
+  ReflexImpair -> AqueousProd [arrowhead=tee, color="#c0392b", label="↓ neural drive"];
+  Osmolarity -> CellShrinkage;
+  CellShrinkage -> MAPK_Signal;
+  Osmolarity -> MAPK_Signal;
+  MAPK_Signal -> NFkB_Signal;
+  MAPK_Signal -> ROS_Ocular;
+  ROS_Ocular -> NLRP3_Inflammasome;
+  NFkB_Signal -> NLRP3_Inflammasome;
+  NLRP3_Inflammasome -> IL1beta;
+  NFkB_Signal -> TNFalpha;
+  NFkB_Signal -> IL6;
+  NFkB_Signal -> IL8;
+  NFkB_Signal -> MMP9;
+  IL1beta -> MMP9 [label="amplifies"];
+  TNFalpha -> MMP9;
+  MMP9 -> TightJunctionLoss;
+  TightJunctionLoss -> BarrierDysfunction;
+  IL1beta -> DC_Activation;
+  TNFalpha -> DC_Activation;
+  IL8 -> NeutrophilRecruit;
+  NeutrophilRecruit -> MMP9 [label="degranulation"];
+  DC_Activation -> DC_Maturation;
+  DC_Maturation -> LN_Priming;
+  LN_Priming -> Th17_Diff;
+  LN_Priming -> Th1_Diff;
+  Treg_Suppression -> Th17_Diff [style=dashed, label="Th17 resist\nTreg control"];
+  Th17_Diff -> IL17A;
+  Th1_Diff -> IFNgamma;
+  IL17A -> HomingOcular;
+  IFNgamma -> HomingOcular;
+  HomingOcular -> ChronicInflamm;
+  ChronicInflamm -> MMP9 [label="feed-forward", color="#c0392b"];
+  IL17A -> GobletCellLoss [color="#c0392b"];
+  IFNgamma -> GobletCellLoss [color="#c0392b"];
+  ChronicInflamm -> Osmolarity [style=dashed, label="perpetuates\ninstability", color="#c0392b"];
+  HomingOcular -> LacrimalInfiltrate [color="#c0392b", label="primed Th17\ninfiltrate gland (A_LG)"];
+  ChronicInflamm -> GlandDropout [style=dashed, color="#c0392b", label="lid-margin\ninflammation (A_MG)"];
+  ChronicInflamm -> CornealNerveLoss [style=dashed, color="#c0392b", label="A_N"];
+  ChronicInflamm -> MemoryTcell;
+  MemoryTcell -> HomingOcular [style=dashed, label="rapid\nrecall response"];
+  Osmolarity -> TRPM8_ColdRc [label="cooling-rate\nsignal ↑"];
+  Polymodal_Noci -> PeripheralSensitization;
+  ChronicInflamm -> Polymodal_Noci [label="mediator\nsensitization"];
+  CornealNerveLoss -> CornealNerveDensity;
+  CornealNerveDensity -> NerveRegenAbnormal [style=dashed];
+  NerveRegenAbnormal -> PeripheralSensitization;
+  PeripheralSensitization -> CentralSensitization;
+  CentralSensitization -> NeuropathicPain;
+  TRPM8_ColdRc -> BlinkRate [label="reflex blink\ndrive"];
+  TRPM8_ColdRc -> NeuralReflexArc [label="afferent"];
+  CentralSensitization -> Photophobia;
+  CellShrinkage -> ApoptosisEpith;
+  ChronicInflamm -> ApoptosisEpith;
+  ApoptosisEpith -> BarrierDysfunction;
+  BarrierDysfunction -> CornealStainingBio;
+  BarrierDysfunction -> ConjStainingBio;
+  GobletCellLoss -> SquamousMetaplasia;
+  GobletCellLoss -> MucinLayer [arrowhead=tee, color="#c0392b"];
+  SquamousMetaplasia -> BarrierDysfunction;
+  BarrierDysfunction -> FilamentaryKeratitis [style=dashed];
+  TearFilmDisrupt -> VisualFluctuation;
+  CsA_Dose -> CsA_TearFilm;
+  CsA_TearFilm -> CsA_OcularConc [label="~0.4 % absorbed"];
+  CsA_OcularConc -> CsA_Calcineurin;
+  CsA_Calcineurin -> Th17_Diff [arrowhead=tee, color="#1a7a3c", label="IL-2/NFAT\n(slow: Th17 t½ 15 d)"];
+  CsA_Calcineurin -> HomingOcular [arrowhead=tee, style=dashed, color="#1a7a3c", label="cytokine release"];
+  Lifitegrast_Dose -> Lifitegrast_Tissue;
+  Lifitegrast_Tissue -> Lifitegrast_LFA1;
+  Lifitegrast_LFA1 -> HomingOcular [arrowhead=tee, color="#1a7a3c", label="T-cell activation\n& recruitment (fast)"];
+  Loteprednol_Dose -> Loteprednol_GR;
+  Loteprednol_GR -> NFkB_Signal [arrowhead=tee, color="#1a7a3c", label="transrepression"];
+  Loteprednol_GR -> DC_Maturation [arrowhead=tee, style=dashed, color="#1a7a3c"];
+  Loteprednol_GR -> IOP_Rise [color="#c0392b", label="steroid response\n(0.6 % vs 0.2 %)"];
+  PFHO_Dose -> PFHO_Film;
+  PFHO_Film -> EvapRate [arrowhead=tee, color="#1a7a3c", label="evaporation\n(max ~52 %)"];
+  PFHO_Film -> TearFilmDisrupt [arrowhead=tee, style=dashed, color="#1a7a3c", label="lubricity"];
+  Varenicline_Dose -> Varenicline_TrigeminalNic;
+  Varenicline_TrigeminalNic -> Varenicline_Plasma [label="F ~0.6"];
+  NasalVehicle -> NeuralReflexArc [style=dashed, label="mechanical\nstimulation"];
+  Varenicline_TrigeminalNic -> NeuralReflexArc [color="#1a7a3c", label="stimulates\nreflex tearing"];
+  Diquafosol_Dose -> Diquafosol_P2Y2;
+  Diquafosol_P2Y2 -> MucinLayer [color="#1a7a3c"];
+  Diquafosol_P2Y2 -> AqueousLayer [style=dashed, color="#1a7a3c", label="conjunctival\nwater secretion"];
+  PunctalPlug -> TearTurnover [arrowhead=tee, color="#1a7a3c", label="drainage\n(not modelled)"];
+  VehicleDrop -> TearFilmDisrupt [arrowhead=tee, color="#1a7a3c", label="transient\nlubrication"];
+  VehicleDrop -> Osmolarity [arrowhead=tee, style=dashed, color="#1a7a3c", label="dilution"];
+  PunctalPlug -> TearVolume [color="#1a7a3c"];
+  AutoSerumTears -> ApoptosisEpith [arrowhead=tee, style=dashed, color="#1a7a3c", label="(not modelled)"];
+  AutoSerumTears -> CornealNerveDensity [style=dashed, color="#1a7a3c", label="trophic\nsupport"];
+  OmegaFA -> MeibumViscosity [arrowhead=tee, style=dotted, color="#999999", label="no benefit vs placebo\n(DREAM 2018)"];
+  ThermalPulsation -> MGD_Obstruct [color="#1a7a3c", label="liquefies\nmeibum"];
+  TBUT -> TBUT_Clin;
+  Osmolarity -> OsmolarityTest;
+  AqueousProd -> Schirmer;
+  CornealStainingBio -> CornealStainScore;
+  ConjStainingBio -> ConjStainScore;
+  MMP9 -> MMP9_POC;
+  GlandDropout -> MeibographyScore;
+  NeuropathicPain -> OSDI [color="#c0392b"];
+  BarrierDysfunction -> OSDI [color="#c0392b"];
+  TearFilmDisrupt -> OSDI [color="#c0392b"];
+  NeuropathicPain -> EyeDrynessScore [color="#c0392b"];
+  OSDI -> EyeDrynessScore [style=dashed];
+  VisualFluctuation -> NEI_VFQ [color="#c0392b"];
+  OSDI -> NEI_VFQ [style=dashed];
 }

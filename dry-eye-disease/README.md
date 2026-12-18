@@ -18,6 +18,9 @@
 | ⚙️ mrgsolve ODE model     | [`ded_mrgsolve_model.R`](ded_mrgsolve_model.R) |
 | 📊 Shiny dashboard        | [`ded_shiny_app.R`](ded_shiny_app.R) |
 | 📚 References             | [`ded_references.md`](ded_references.md) |
+| ✅ Validation report      | [`ded_validation_report.md`](ded_validation_report.md) |
+| 🧪 Calibration checks     | [`ded_calibration_checks.R`](ded_calibration_checks.R) → [`ded_calibration_results.csv`](ded_calibration_results.csv) |
+| 🧪 Shiny test             | [`ded_shiny_test.R`](ded_shiny_test.R) |
 
 ---
 
@@ -62,98 +65,64 @@ Japan/Korea) stimulates mucin and aqueous secretion directly.
 10. Topical & systemic drug PK/PD (cyclosporine, lifitegrast, loteprednol, perfluorohexyloctane, varenicline, diquafosol, punctal plugs, autologous serum, omega-3, thermal pulsation/IPL)
 11. Clinical endpoints & biomarkers (OSDI, eye-dryness VAS, TBUT, Schirmer, corneal/conjunctival staining, tear osmolarity, MMP-9 POC, meibography, NEI-VFQ-25)
 
-## 3. mrgsolve model (22 ODE compartments)
+## 3. mrgsolve model v2.0 (25 ODE states, hours)
 
-* **Local/topical drug exposure (8 compartments)** — cyclosporine A
-  (0.05%/0.09%), lifitegrast 5%, loteprednol 0.25% (+ cumulative-exposure
-  tracker for IOP-risk), perfluorohexyloctane, varenicline nasal spray (nasal
-  depot + trigeminal-reflex effect compartment), diquafosol 3%. Topical
-  ophthalmic PK is dominated by tear-turnover on a minutes scale, so each
-  drug is represented as a day-resolution surrogate "sustained local
-  exposure" compartment rather than a literal plasma PK model.
-* **Tear-film & ocular-surface disease network (14 compartments)** — tear
-  osmolarity, lipid-layer quality, aqueous production drive, mucin/goblet
-  density, dendritic-cell activation, IL-17A/Th17 tone, MMP-9, epithelial
-  barrier integrity, corneal nerve density, neuropathic pain, TBUT, Schirmer,
-  corneal staining, OSDI — the last four double as clinical-endpoint readouts.
+> **Validated 2026-12-18** (v1.0 → v2.0 rebuild). See [`ded_validation_report.md`](ded_validation_report.md):
+> 51/52 calibration checks pass, 66/66 references verified, and 42/42 Shiny outputs render.
 
-### 9 prebuilt scenarios
-
-| # | Scenario | Calibration anchor |
+| Layer | States | Notes |
 |---|---|---|
-| 1 | Untreated natural history | TFOS DEWS II pathophysiology framework |
-| 2 | Cyclosporine 0.05% BID (Restasis) | Sall 2000; slow (mo 3-6) onset |
-| 3 | Cyclosporine 0.09% BID (Cequa) | Tauber 2018 OTX-101 |
-| 4 | Lifitegrast 5% BID (Xiidra) | OPUS-2/3 (Tauber 2015, Holland 2017) |
-| 5 | Loteprednol 0.25% QID, 2-wk induction | rapid onset, short-course pulse |
-| 6 | Perfluorohexyloctane QID (Miebo) | GOBI/MOJAVE (Tauber 2023, Sheppard 2023) |
-| 7 | Varenicline nasal spray BID (Tyrvaya) | ONSET-1/2 (Wirta 2022) |
-| 8 | Diquafosol 3%, 6x/day | Matsumoto 2012 |
-| 9 | Combo: loteprednol induction + cyclosporine maintenance | common real-world "soak and soothe" regimen |
+| Topical PK | `CSA_T/CSA_C`, `LIF_T/LIF_C`, `LE_T/LE_C`, `PFHO`, `DQS`, `LUB` | Drop (µg) → tear film (t½ 1.4 min) → 0.2 g ocular-surface tissue (µg/g). Every drop also delivers vehicle fluid. |
+| Nasal / systemic PK | `VAR_N`, `VAR_P`, `NASV` | Varenicline 0.12 mg nasal: Cmax 0.32 ng/mL, Tmax 2.35 h (Nau 2021: 0.34, 2.0). The spray vehicle stimulates the nose mechanically. |
+| Tear-film water balance | `OSM` | Inflow (1.03 µL/min × lacrimal capacity × neural drive) vs evaporation (0.14 µL/min × lipid-layer loss). Osmolarity saturates with the evaporation/inflow ratio. |
+| Vicious circle | `INN`, `DC`, `TH17`, `MMP9` | Hyperosmolar/desiccation stress → innate cytokines → APC → Th17 → MMP-9. |
+| Remodelling | `GC`, `BAR`, `LG`, `MG`, `NERVE`, `SENS` | Goblet cells, barrier (days–weeks); lacrimal gland, meibomian glands, nerves (months). |
+| Safety / placebo | `IOP`, `PLAC` | Steroid IOP response. A masked-trial expectation response acts on symptoms only. |
+
+Untreated patients are pre-equilibrated by `ded_init()`. Over one further year, drift is below 1e-9 across five phenotypes.
+`ded_scenarios()` defines 12 regimens: untreated, vehicle, CsA 0.05 % and 0.09 %, lifitegrast, a 2-week loteprednol pulse, saline, PFHO, varenicline, diquafosol, hyaluronate, and loteprednol followed by CsA.
 
 ## 4. Shiny dashboard (8 tabs)
 
-1. **Patient profile** — MGD/ADDE severity sliders, Sjögren flag, refractive-surgery flag, baseline OSDI.
-2. **Drug exposure** — fractional drug-effect trajectories for all six agents.
-3. **Tear-film / PD** — tear osmolarity, lipid-layer quality, aqueous production, mucin/goblet density.
-4. **Inflammatory cascade** — dendritic-cell activation, IL-17A tone, MMP-9, epithelial barrier integrity.
-5. **Clinical endpoints** — TBUT, Schirmer test, corneal staining, OSDI symptom score.
-6. **Neurosensory** — corneal nerve density and neuropathic ocular pain score.
-7. **Scenario comparison** — runs all 9 built-in scenarios with the chosen patient profile.
-8. **Biomarkers / safety** — loteprednol cumulative-exposure IOP-risk score, evaporation-rate trajectory, endpoint summary table.
+`ded_shiny_app.R` sources the model file, so the app always runs the validated model. Tabs: patient profile · PK · PD (inflammation) · clinical endpoints · scenario comparison · biomarkers (MMP-9, osmolarity, IOP) · virtual trials (calibration table) · about.
 
 ## 5. How to run
 
-```bash
-# 1) Render the mechanistic map
-dot -Tsvg ded_qsp_model.dot -o ded_qsp_model.svg
-dot -Tpng -Gdpi=150 ded_qsp_model.dot -o ded_qsp_model.png
-```
-
 ```r
-# 2) Simulate scenarios in R
-install.packages(c("mrgsolve","dplyr","tidyr","ggplot2","shiny",
-                   "shinydashboard","DT"))
-library(mrgsolve)
-mod <- mread_cache("ded_mrgsolve_model.R")
-out <- mrgsim(mod, ev(amt=1.0, cmt="CSA_TF", ii=0.5, addl=168), end=84)
-plot(out, c("OSDI_score","TBUT_s","Corneal_staining","Schirmer_mm"))
-
-# 3) Launch the dashboard
+setwd("dry-eye-disease")
+source("ded_mrgsolve_model.R")
+mod <- ded_init(ded_load(), MGD_SEV = 0.4, ADDE_SEV = 0.28)   # steady-state patient
+out <- ded_run(mod, "csa05", dur_d = 182)                      # hourly output
 shiny::runApp("ded_shiny_app.R")
 ```
+```bash
+Rscript ded_calibration_checks.R   # 52 checks -> ded_calibration_results.csv
+Rscript ded_shiny_test.R           # renders every Shiny output
+```
 
-## 6. Key clinical anchors used during calibration
+## 6. Calibration anchors (computed, not asserted)
 
-| Endpoint | Comparator | Expected effect |
+| Source | Published | Model |
 |---|---|---|
-| Schirmer responder (≥10mm gain) | Cyclosporine 0.05% vs vehicle, 6 mo | ~15% vs ~5% (Sall 2000) |
-| Schirmer responder | Cyclosporine 0.09% (Cequa), wk 12 | ~17% |
-| Corneal fluorescein staining | Lifitegrast vs vehicle, wk 6 | −0.9 to −1.1 (OPUS-2/3) |
-| Total corneal staining / eye-dryness VAS | Perfluorohexyloctane vs saline, wk 8 | tCFS & VAS significantly improved (GOBI/MOJAVE) |
-| Schirmer score | Varenicline nasal spray vs vehicle, wk 4 | ≥10mm gain more frequent (ONSET-2) |
-| TBUT / fluorescein staining | Diquafosol 3% vs placebo, wk 4-6 | significant improvement (Matsumoto 2012) |
-| IOP / cataract risk | Loteprednol (any topical steroid) | rises with cumulative exposure — short-course use only |
+| Tomlinson 2009 tear flow, healthy / ADDE | 1.03 / 0.40 µL/min | 1.03 / 0.40 |
+| Lemp 2011 osmolarity, normal / mild-mod / severe | 302 / 315 / 336 | 302 / 324 / 347 |
+| GOBI tCFS and VAS treatment differences at wk 8 | −0.97 / −7.6 | −1.19 / −4.4 |
+| MOJAVE saline arm, tCFS / VAS | −1.1 / −19.2 | −0.7 / −22.0 |
+| OPUS-3 eye-dryness TE at day 14 / day 84 | 7.85 / 7.16 | 6.6 / 6.7 |
+| Cequa ≥10 mm Schirmer, vehicle vs CsA 0.09 % | 9.2 % vs 16.6 % | 7.4 % vs 14.9 % |
+| ONSET-2 ≥10 mm Schirmer, vehicle vs varenicline | 27.8 % vs 47–49 % | 27.3 % vs 45.5 % |
+| Takamura 2012 diquafosol − hyaluronate tCFS | −0.03 | −0.46 |
+| DREAM placebo OSDI change at 12 mo | −12.5 | −12.3 |
+| **Miss:** Cequa symptom separation | none | +10 VAS (structural; see report §3.3) |
 
 ## 7. Caveats
 
-* Designed for **research, education, and hypothesis generation** — not
-  clinical decision support.
-* Topical ocular drug "exposure" compartments are pragmatic day-resolution
-  surrogates for sustained local tissue concentration, not literal tear-film
-  or aqueous-humor pharmacokinetics (which occur on a minutes-to-hours scale
-  dominated by tear turnover).
-* Perfluorohexyloctane and diquafosol are modeled with **no direct
-  anti-inflammatory arm**, consistent with their non-immunomodulatory
-  mechanisms (physical evaporation barrier and P2Y2 secretagogue,
-  respectively).
-* Corneal nerve density and neuropathic pain evolve on a much slower
-  (months-scale) timescale than the inflammatory/tear-film compartments; the
-  9 built-in scenarios (12-week default horizon) will show only partial
-  recovery of these compartments.
-* Loteprednol's IOP-risk score is a simplified linear function of cumulative
-  exposure intended to flag the real-world need to limit corticosteroid
-  courses to 2-4 weeks — it is not a validated IOP-elevation model.
+* Continuous endpoints use one representative patient per trial. Only Schirmer responder rates use a virtual population.
+* Regression to the mean is folded into the vehicle and expectation parameters.
+* Tissue absorption fractions, tissue half-lives and most EC50s are assumptions, constrained only through trial effect sizes.
+* Symptoms come from a single saturating drive, so instrument differences are not represented. The CsA symptom effect is an upper bound.
+* Punctal plugs, autologous serum, IPL and omega-3 (null in DREAM) are on the map but not in the ODEs.
+* For research and education only, not for clinical decisions.
 
 ## 8. License
 
