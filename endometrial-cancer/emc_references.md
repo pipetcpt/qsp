@@ -41,10 +41,10 @@ only the citation (not a verified PMID) was available.
 21. Church DN, Briggs SEW, Palles C, et al. DNA polymerase ε and δ exonuclease domain mutations in endometrial cancer. *Hum Mol Genet*. 2013;22(14):2820-2828. [PMID 23528559](https://pubmed.ncbi.nlm.nih.gov/23528559/)
 22. van Gool IC, Eggink FA, Freeman-Mills L, et al. POLE proofreading mutations elicit an antitumor immune response in endometrial cancer. *Clin Cancer Res*. 2015;21(14):3347-3355. [PMID 25878334](https://pubmed.ncbi.nlm.nih.gov/25878334/)
 23. Howitt BE, Shukla SA, Sholl LM, et al. Association of polymerase e-mutated and microsatellite-instable endometrial cancers with neoantigen load, number of tumor-infiltrating lymphocytes, and expression of PD-1 and PD-L1. *JAMA Oncol*. 2015;1(9):1319-1323. [PMID 26181000](https://pubmed.ncbi.nlm.nih.gov/26181000/)
-24. Bellone S, Bignotti E, Lonardi S, et al. Polymerase ε (POLE) ultra-mutation in uterine tumors correlates with T lymphocyte infiltration and increased resistance to progression. *Gynecol Oncol*. 2017;144(1):146-152. [PMID 27817932](https://pubmed.ncbi.nlm.nih.gov/27817932/)
+24. Bellone S, Bignotti E, Lonardi S, et al. Polymerase ε (POLE) ultra-mutation in uterine tumors correlates with T lymphocyte infiltration and increased resistance to progression. *Gynecol Oncol*. 2017;144(1):146-152. [PMID 27894751](https://pubmed.ncbi.nlm.nih.gov/27894751/)
 25. Le DT, Durham JN, Smith KN, et al. Mismatch repair deficiency predicts response of solid tumors to PD-1 blockade. *Science*. 2017;357(6349):409-413. [PMID 28596308](https://pubmed.ncbi.nlm.nih.gov/28596308/)
 26. Turajlic S, Litchfield K, Xu H, et al. Insertion-and-deletion-derived tumour-specific neoantigens and the immunogenic phenotype: a pan-cancer analysis. *Lancet Oncol*. 2017;18(8):1009-1021. [PMID 28694034](https://pubmed.ncbi.nlm.nih.gov/28694034/)
-27. Ryan NAJ, Glaire MA, Blake D, et al. The proportion of endometrial cancers associated with Lynch syndrome: a systematic review of the literature and meta-analysis. *Genet Med*. 2019;21(10):2167-2180. [PMID 30918358](https://pubmed.ncbi.nlm.nih.gov/30918358/)
+27. Ryan NAJ, Glaire MA, Blake D, et al. The proportion of endometrial cancers associated with Lynch syndrome: a systematic review of the literature and meta-analysis. *Genet Med*. 2019;21(10):2167-2180. [PMID 31086306](https://pubmed.ncbi.nlm.nih.gov/31086306/)
 
 ## 5. Tumour Mutational Burden → Neoantigen → Checkpoint Response
 
@@ -63,7 +63,7 @@ only the citation (not a verified PMID) was available.
 37. Makker V, Rasco D, Vogelzang NJ, et al. Lenvatinib plus pembrolizumab in patients with advanced endometrial cancer: an interim analysis of a multicentre, open-label, single-arm, phase 2 trial. *Lancet Oncol*. 2019;20(5):711-718. [PMID 30922731](https://pubmed.ncbi.nlm.nih.gov/30922731/)
 38. O'Malley DM, Bariani GM, Cassier PA, et al. Pembrolizumab in patients with microsatellite instability-high advanced endometrial cancer: results from the KEYNOTE-158 study. *J Clin Oncol*. 2022;40(7):752-761. [PMID 34990208](https://pubmed.ncbi.nlm.nih.gov/34990208/)
 39. Westin SN, Moore K, Chon HS, et al. Durvalumab plus carboplatin/paclitaxel followed by maintenance durvalumab with or without olaparib as first-line treatment for advanced endometrial cancer (DUO-E). *J Clin Oncol*. 2024;42(3):283-299. [PMID 37864337](https://pubmed.ncbi.nlm.nih.gov/37864337/)
-40. Colombo N, Biagioli E, Harano K, et al. Atezolizumab and chemotherapy for advanced or recurrent endometrial cancer (AtTEnd). *Lancet Oncol*. 2024;25(9):1135-1146. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=AtTEnd+atezolizumab+chemotherapy+advanced+recurrent+endometrial+cancer+Lancet+Oncology+2024)
+40. Colombo N, Biagioli E, Harano K, et al. Atezolizumab and chemotherapy for advanced or recurrent endometrial cancer (AtTEnd). *Lancet Oncol*. 2024;25(9):1135-1146. [PMID 39102832](https://pubmed.ncbi.nlm.nih.gov/39102832/)
 
 ## 7. Angiogenesis, Lenvatinib & Tumour-Microenvironment Reprogramming
 
@@ -71,7 +71,7 @@ only the citation (not a verified PMID) was available.
 42. Jain RK. Normalizing tumor microenvironment to treat cancer: bench to bedside to biomarkers. *J Clin Oncol*. 2013;31(17):2205-2218. [PMID 23669226](https://pubmed.ncbi.nlm.nih.gov/23669226/)
 43. Fukumura D, Kloepper J, Amoozgar Z, et al. Enhancing cancer immunotherapy using antiangiogenics: opportunities and challenges. *Nat Rev Clin Oncol*. 2018;15(5):325-340. [PMID 29508855](https://pubmed.ncbi.nlm.nih.gov/29508855/)
 44. Gabrilovich DI, Chen HL, Girgis KR, et al. Production of vascular endothelial growth factor by human tumors inhibits the functional maturation of dendritic cells. *Nat Med*. 1996;2(10):1096-1103. [PMID 8837607](https://pubmed.ncbi.nlm.nih.gov/8837607/)
-45. Aoki S, Inoue K, Klein S, et al. Placental growth factor promotes tumour desmoplasia and treatment resistance. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=placental+growth+factor+tumour+desmoplasia+treatment+resistance)
+45. Aoki S, Inoue K, Klein S, et al. Placental growth factor promotes tumour desmoplasia and treatment resistance in intrahepatic cholangiocarcinoma. *Gut*. 2022;71(1):185-193. [PMID 33431577](https://pubmed.ncbi.nlm.nih.gov/33431577/)
 
 ## 8. PI3K/PTEN/mTOR Pathway & Endocrine Crosstalk
 
@@ -83,7 +83,7 @@ only the citation (not a verified PMID) was available.
 
 ## 9. Cytotoxic Chemotherapy & Radiotherapy
 
-51. Miller DS, Filiaci VL, Mannel RS, et al. Carboplatin and paclitaxel for advanced endometrial cancer: final overall survival and adverse event analysis of a phase III trial (NRG Oncology/GOG-0209). *J Clin Oncol*. 2020;38(33):3841-3850. [PMID 32906015](https://pubmed.ncbi.nlm.nih.gov/32906015/)
+51. Miller DS, Filiaci VL, Mannel RS, et al. Carboplatin and paclitaxel for advanced endometrial cancer: final overall survival and adverse event analysis of a phase III trial (NRG Oncology/GOG-0209). *J Clin Oncol*. 2020;38(33):3841-3850. [PMID 33078978](https://pubmed.ncbi.nlm.nih.gov/33078978/)
 52. de Boer SM, Powell ME, Mileshkin L, et al. Adjuvant chemoradiotherapy versus radiotherapy alone for women with high-risk endometrial cancer (PORTEC-3): final results of an international, open-label, multicentre, randomised, phase 3 trial. *Lancet Oncol*. 2018;19(3):295-309. [PMID 29449189](https://pubmed.ncbi.nlm.nih.gov/29449189/)
 53. Matei D, Filiaci V, Randall ME, et al. Adjuvant chemotherapy plus radiation for locally advanced endometrial cancer (GOG-258). *N Engl J Med*. 2019;380(24):2317-2326. [PMID 31189035](https://pubmed.ncbi.nlm.nih.gov/31189035/)
 54. Friberg LE, Henningsson A, Maas H, et al. Model of chemotherapy-induced myelosuppression with parameter consistency across drugs. *J Clin Oncol*. 2002;20(24):4713-4721. [PMID 12488418](https://pubmed.ncbi.nlm.nih.gov/12488418/)
@@ -96,24 +96,24 @@ only the citation (not a verified PMID) was available.
 58. Gunderson CC, Fader AN, Carson KA, Bristow RE. Oncologic and reproductive outcomes with progestin therapy in women with endometrial hyperplasia and grade 1 adenocarcinoma: a systematic review. *Gynecol Oncol*. 2012;125(2):477-482. [PMID 22245711](https://pubmed.ncbi.nlm.nih.gov/22245711/)
 59. Westin SN, Fellman B, Sun CC, et al. Prospective phase II trial of levonorgestrel intrauterine device: nonsurgical approach for complex atypical hyperplasia and early-stage endometrial cancer. *Am J Obstet Gynecol*. 2021;224(2):191.e1-191.e15. [PMID 32805208](https://pubmed.ncbi.nlm.nih.gov/32805208/)
 60. Janda M, Robledo KP, Gebski V, et al. Complete pathological response following levonorgestrel intrauterine device in clinically stage 1 endometrial adenocarcinoma (feMMe): results of a randomized clinical trial. *Gynecol Oncol*. 2021;161(1):143-151. [PMID 33762086](https://pubmed.ncbi.nlm.nih.gov/33762086/)
-61. Yang B, Xu Y, Zhu Q, et al. Treatment efficiency of comprehensive hysteroscopic evaluation and lesion resection combined with progestin therapy in young women with endometrial atypical hyperplasia and endometrial cancer. *Gynecol Oncol*. 2019;153(1):55-62. [PMID 30709650](https://pubmed.ncbi.nlm.nih.gov/30709650/)
+61. Yang B, Xu Y, Zhu Q, et al. Treatment efficiency of comprehensive hysteroscopic evaluation and lesion resection combined with progestin therapy in young women with endometrial atypical hyperplasia and endometrial cancer. *Gynecol Oncol*. 2019;153(1):55-62. [PMID 30674421](https://pubmed.ncbi.nlm.nih.gov/30674421/)
 62. Yang S, Thiel KW, Leslie KK. Progesterone: the ultimate endometrial tumor suppressor. *Trends Endocrinol Metab*. 2011;22(4):145-152. [PMID 21353793](https://pubmed.ncbi.nlm.nih.gov/21353793/)
 
 ## 11. Targeted Agents: HER2, XPO1, PARP
 
 63. Fader AN, Roque DM, Siegel E, et al. Randomized phase II trial of carboplatin-paclitaxel versus carboplatin-paclitaxel-trastuzumab in uterine serous carcinomas that overexpress human epidermal growth factor receptor 2/neu. *J Clin Oncol*. 2018;36(20):2044-2051. [PMID 29584549](https://pubmed.ncbi.nlm.nih.gov/29584549/)
 64. Vergote I, Pérez-Fidalgo JA, Hamilton EP, et al. Oral selinexor as maintenance therapy after first-line chemotherapy for advanced or recurrent endometrial cancer (SIENDO / ENGOT-EN5-GOG-3055). *J Clin Oncol*. 2023;41(35):5400-5410. [PMID 37669480](https://pubmed.ncbi.nlm.nih.gov/37669480/)
-65. Nishikawa T, Hasegawa K, Matsumoto K, et al. Trastuzumab deruxtecan for HER2-expressing solid tumors: results from the phase 2 DESTINY-PanTumor02 trial. *J Clin Oncol*. 2023;41(36):5405-5417. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=DESTINY-PanTumor02+trastuzumab+deruxtecan+HER2-expressing+solid+tumors)
+65. Meric-Bernstam F, Makker V, Oaknin A, et al. Efficacy and safety of trastuzumab deruxtecan in patients with HER2-expressing solid tumors: primary results from the DESTINY-PanTumor02 phase II trial. *J Clin Oncol*. 2024;42(1):47-58. [PMID 37870536](https://pubmed.ncbi.nlm.nih.gov/37870536/)
 
 ## 12. Biomarkers, ctDNA & Response Assessment
 
 66. Eisenhauer EA, Therasse P, Bogaerts J, et al. New response evaluation criteria in solid tumours: revised RECIST guideline (version 1.1). *Eur J Cancer*. 2009;45(2):228-247. [PMID 19097774](https://pubmed.ncbi.nlm.nih.gov/19097774/)
-67. Bogani G, Monk BJ, Powell MA, et al. Adding immunotherapy to first-line treatment of advanced and metastatic endometrial cancer. *Ann Oncol*. 2024;35(5):414-428. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=Bogani+adding+immunotherapy+first-line+treatment+advanced+metastatic+endometrial+cancer+Annals+Oncology+2024)
-68. Ashley CW, Selenica P, Patel J, et al. High-sensitivity mutation analysis of cell-free DNA for disease monitoring in endometrial cancer. *Clin Cancer Res*. 2023;29(2):410-421. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=Ashley+Selenica+high-sensitivity+mutation+analysis+cell-free+DNA+endometrial+cancer+Clinical+Cancer+Research)
+67. Bogani G, Monk BJ, Powell MA, et al. Adding immunotherapy to first-line treatment of advanced and metastatic endometrial cancer. *Ann Oncol*. 2024;35(5):414-428. [PMID 38431043](https://pubmed.ncbi.nlm.nih.gov/38431043/)
+68. Ashley CW, Selenica P, Patel J, et al. High-sensitivity mutation analysis of cell-free DNA for disease monitoring in endometrial cancer. *Clin Cancer Res*. 2023;29(2):410-421. [PMID 36007103](https://pubmed.ncbi.nlm.nih.gov/36007103/)
 
 ## 13. Trial Design & De-escalation (RAINBO and successors)
 
-69. RAINBO Research Consortium. Refining adjuvant treatment in endometrial cancer based on molecular features: the RAINBO clinical trial program. *Int J Gynecol Cancer*. 2023;33(1):109-117. [PMID 36585027](https://pubmed.ncbi.nlm.nih.gov/36585027/)
+69. RAINBO Research Consortium. Refining adjuvant treatment in endometrial cancer based on molecular features: the RAINBO clinical trial program. *Int J Gynecol Cancer*. 2023;33(1):109-117. [PMID 36600534](https://pubmed.ncbi.nlm.nih.gov/36600534/)
 70. van den Heerik ASVM, Horeweg N, de Boer SM, et al. Adjuvant therapy for endometrial cancer in the era of molecular classification: radiotherapy, chemoradiation and novel targets for therapy. *Int J Gynecol Cancer*. 2021;31(4):594-604. [PMID 33082238](https://pubmed.ncbi.nlm.nih.gov/33082238/)
 
 ## 14. QSP Methodology & Modelling Practice
@@ -121,8 +121,8 @@ only the citation (not a verified PMID) was available.
 71. Chelliah V, Lazarou G, Bhatnagar S, et al. Quantitative systems pharmacology approaches for immuno-oncology: adding virtual patients to the development paradigm. *Clin Pharmacol Ther*. 2021;109(3):605-618. [PMID 32686076](https://pubmed.ncbi.nlm.nih.gov/32686076/)
 72. Jafarnejad M, Gong C, Gabrielson E, et al. A computational model of neoadjuvant PD-1 inhibition in non-small cell lung cancer. *AAPS J*. 2019;21(5):79. [PMID 31236847](https://pubmed.ncbi.nlm.nih.gov/31236847/)
 73. Baron KT, Gastonguay MR. Simulation from ODE-based population PK/PD and systems pharmacology models in R with mrgsolve. *J Pharmacokinet Pharmacodyn*. 2015;42:S84-S85. [mrgsolve documentation](https://mrgsolve.org/)
-74. Milberg O, Gong C, Jafarnejad M, et al. A QSP model for predicting clinical responses to monotherapy, combination and sequential therapy following CTLA-4, PD-1, and PD-L1 checkpoint blockade. *Sci Rep*. 2019;9:11286. [PMID 31375713](https://pubmed.ncbi.nlm.nih.gov/31375713/)
-75. Bruno R, Bottino D, de Alwis DP, et al. Progress and opportunities to advance clinical cancer therapeutics using tumor dynamic models. *Clin Cancer Res*. 2020;26(8):1787-1795. [PMID 31871300](https://pubmed.ncbi.nlm.nih.gov/31871300/)
+74. Milberg O, Gong C, Jafarnejad M, et al. A QSP model for predicting clinical responses to monotherapy, combination and sequential therapy following CTLA-4, PD-1, and PD-L1 checkpoint blockade. *Sci Rep*. 2019;9:11286. [PMID 31375756](https://pubmed.ncbi.nlm.nih.gov/31375756/)
+75. Bruno R, Bottino D, de Alwis DP, et al. Progress and opportunities to advance clinical cancer therapeutics using tumor dynamic models. *Clin Cancer Res*. 2020;26(8):1787-1795. [PMID 31871299](https://pubmed.ncbi.nlm.nih.gov/31871299/)
 
 ---
 

@@ -131,6 +131,7 @@ digraph EMC_QSP {
     G1S_transition [label="G1/S transition"];
     Tumor_proliferation [label="Tumor cell proliferation\n(Ki-67 index)", fillcolor="#e5d5ef"];
     Apoptosis_intrinsic [label="Intrinsic apoptosis\n(BAX / BCL-2 balance)"];
+    Endocrine_withdrawal [label="Oestrogen / mTOR WITHDRAWAL\napoptosis (loss of ERa- and\nmTORC1-dependent survival\ntranscription)", fillcolor="#efd9f7"];
     p53_pathway [label="p53 checkpoint\n(p21, MDM2)"];
     Replication_stress [label="Replication stress /\nchromosomal instability"];
     Aneuploidy [label="Aneuploidy / SCNA burden"];
@@ -222,18 +223,18 @@ digraph EMC_QSP {
   //=========================================================================
   subgraph cluster_pkpd {
     label="13. Drug Pharmacokinetics & Pharmacodynamics"; style=filled; color="#b8c8d8"; fillcolor="#e8eff5"; fontsize=13;
-    Carboplatin [label="CARBOPLATIN IV q21d\n(AUC 5-6, Calvert dosing)", shape=component, fillcolor="#d0e0ee"];
-    Paclitaxel [label="PACLITAXEL IV q21d\n(175 mg/m2, 2-cmt PK)", shape=component, fillcolor="#d0e0ee"];
+    Carboplatin [label="CARBOPLATIN IV q21d\n(AUC 5, Calvert; 30-min infusion,\nCL = GFR + 25 mL/min)", shape=component, fillcolor="#d0e0ee"];
+    Paclitaxel [label="PACLITAXEL IV q21d\n(175 mg/m2, 3-h infusion, 2-cmt PK)", shape=component, fillcolor="#d0e0ee"];
     Pt_DNA_adduct [label="Pt-DNA intrastrand\ncrosslink formation"];
     Microtubule_stab [label="Microtubule stabilization\n→ mitotic arrest"];
     Dostarlimab [label="DOSTARLIMAB IV\n500 mg q3w x4 → 1000 mg q6w", shape=component, fillcolor="#cfe0f5"];
     Pembrolizumab [label="PEMBROLIZUMAB IV\n200 mg q3w / 400 mg q6w", shape=component, fillcolor="#cfe0f5"];
     PD1_occupancy [label="PD-1 receptor occupancy\n(>95% at therapeutic Ctrough)"];
-    Lenvatinib [label="LENVATINIB PO\n20 mg daily (multikinase)", shape=component, fillcolor="#f0e0c0"];
+    Lenvatinib [label="LENVATINIB PO\n20 mg daily (multikinase)\nCL/F 6.6 L/h, t1/2 ~28 h", shape=component, fillcolor="#f0e0c0"];
     Megestrol [label="MEGESTROL ACETATE PO\n160-320 mg daily", shape=component, fillcolor="#dcefe2"];
-    LNG_IUS [label="LEVONORGESTREL IUS\n(52 mg, local delivery)", shape=component, fillcolor="#dcefe2"];
+    LNG_IUS [label="LEVONORGESTREL IUS\n(52 mg; plasma ~0.17 ng/mL,\nlocal endometrial effect)", shape=component, fillcolor="#dcefe2"];
     Letrozole [label="LETROZOLE PO 2.5 mg\n(aromatase inhibition)", shape=component, fillcolor="#e6d0f0"];
-    Everolimus [label="EVEROLIMUS PO 10 mg\n(mTORC1 inhibitor)", shape=component, fillcolor="#dbe8cf"];
+    Everolimus [label="EVEROLIMUS PO 10 mg\n(mTORC1 inhibitor, CL/F 8.8 L/h)", shape=component, fillcolor="#dbe8cf"];
     Trastuzumab [label="TRASTUZUMAB\n(HER2+ serous)", shape=component, fillcolor="#d0e0ee"];
     Selinexor [label="SELINEXOR PO\n(XPO1 inhibitor, TP53wt)", shape=component, fillcolor="#e5d5ef"];
     Metformin_adj [label="METFORMIN (adjunct,\nAMPK → mTOR inhibition)", shape=component];
@@ -415,6 +416,11 @@ digraph EMC_QSP {
   p53_pathway -> G1S_transition [arrowhead=tee, color="#27ae60"];
   p53_pathway -> Apoptosis_intrinsic [color="#27ae60"];
   Apoptosis_intrinsic -> Tumor_burden [arrowhead=tee, color="#27ae60"];
+  ERE_transcription -> Endocrine_withdrawal [arrowhead=tee, color="#8e44ad", label="survival\ntranscription"];
+  mTORC1 -> Endocrine_withdrawal [arrowhead=tee, color="#1e8449"];
+  Endocrine_withdrawal -> Apoptosis_intrinsic [penwidth=2, color="#8e44ad"];
+  Letrozole -> Endocrine_withdrawal [style=dashed, color="#8e44ad"];
+  Everolimus -> Endocrine_withdrawal [style=dashed, color="#1e8449"];
   Tumor_proliferation -> Tumor_burden [penwidth=3];
   Tumor_proliferation -> Somatic_mutation_rate [label="divisions"];
   Somatic_mutation_rate -> TMB [penwidth=2];

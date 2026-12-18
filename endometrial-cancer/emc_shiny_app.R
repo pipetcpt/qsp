@@ -1,7 +1,7 @@
 ## ============================================================================
 ## Endometrial Carcinoma (EC) QSP — Shiny Dashboard
 ## ----------------------------------------------------------------------------
-## 8 tabs: Patient & molecular profile · Drug PK · Endocrine & PI3K PD ·
+## 9 tabs: Patient & molecular profile · Drug PK · Endocrine & PI3K PD ·
 ##         Tumour dynamics · Immune compartment · Clinical endpoints ·
 ##         Scenario comparison · TMB continuum (the model's central claim) ·
 ##         References
@@ -29,10 +29,10 @@ get_model <- function() {
   .GlobalEnv$.EMC_MOD
 }
 
-CLASS_LABELS <- c("1 · POLEmut (ultramutated)"      = 1,
-                  "2 · MMRd / MSI-H (hypermutated)" = 2,
-                  "3 · NSMP / copy-number-low"      = 3,
-                  "4 · p53abn / copy-number-high"   = 4)
+CLASS_LABELS <- c("1 - POLEmut (ultramutated)"      = 1,
+                  "2 - MMRd / MSI-H (hypermutated)" = 2,
+                  "3 - NSMP / copy-number-low"      = 3,
+                  "4 - p53abn / copy-number-high"   = 4)
 
 CLASS_SHORT <- c("POLEmut", "MMRd", "NSMP", "p53abn")
 
@@ -48,9 +48,14 @@ SCENARIOS <- c(
 )
 
 ## ---------- Dosing building blocks ----------
+## Carboplatin AUC5 is a 30-minute infusion and paclitaxel 175 mg/m2 a 3-hour
+## infusion. Given as instantaneous boluses (as v1 did) paclitaxel reached a
+## Cmax of 28.6 mg/L against the ~2-4 mg/L actually measured.
 ev_chemo <- function(cycles = 6) {
-  ev(amt = 625, cmt = "CARB_C", ii = 21, addl = cycles - 1) +
-    ev(amt = 300, cmt = "PTX_C", ii = 21, addl = cycles - 1)
+  ev(amt = 625, cmt = "CARB_C", ii = 21, addl = cycles - 1,
+     rate = 625 / (0.5 / 24)) +
+    ev(amt = 300, cmt = "PTX_C", ii = 21, addl = cycles - 1,
+       rate = 300 / 0.125)
 }
 ev_dostarlimab <- function(end_d) {
   ev(amt = 500, cmt = "IO_C", ii = 21, addl = 3) +
@@ -88,7 +93,7 @@ build_regimen <- function(scenario, end_d, cycles = 6, len_dose = 20) {
       list(ev = ev_pembro(end_d) + ev_lenva(end_d, len_dose), p = list()),
     "6. Fertility-sparing LNG-IUS (feMMe)" =
       list(ev = ev_ius(min(end_d, 360)),
-           p = list(GRADE = 1, TUM0 = 12, POSTMENO = 0,
+           p = list(MOLCLASS = 3, GRADE = 1, TUM0 = 12, POSTMENO = 0,
                     LOCAL_IUS = 1, ERPR_POS = 1)),
     "7. Letrozole + everolimus (Slomovitz 2015)" =
       list(ev = ev_letro(end_d) + ev_evero(end_d), p = list(ERPR_POS = 1)),
@@ -178,13 +183,13 @@ ui <- dashboardPage(
           valueBoxOutput("vb_excl", width = 3)
         ),
         fluidRow(
-          box(width = 7, title = "The TMB → immunogenicity curve, and where this patient sits",
+          box(width = 7, title = "The TMB -> immunogenicity curve, and where this patient sits",
               status = "primary", solidHeader = TRUE,
               plotOutput("p_hill", height = 380),
               helpText(HTML(
                 "The four TCGA classes are <b>four points on one continuous axis</b>. ",
                 "The dashed vertical line at TMB50 = 13 mut/Mb is where the clinical ",
-                "dMMR/pMMR dichotomy effectively falls — on the steepest part of the ",
+                "dMMR/pMMR dichotomy effectively falls - on the steepest part of the ",
                 "curve. That is why the binary biomarker works, and also why tumours ",
                 "near the boundary are the ones it must misclassify."))),
           box(width = 5, title = "Molecular class reference card", status = "primary",
@@ -223,7 +228,7 @@ ui <- dashboardPage(
               solidHeader = TRUE, plotOutput("p_er", height = 300))
         ),
         fluidRow(
-          box(width = 6, title = "PR-B expression — the acquired-resistance clock",
+          box(width = 6, title = "PR-B expression - the acquired-resistance clock",
               status = "warning", solidHeader = TRUE, plotOutput("p_pr", height = 300),
               helpText("Sustained progestin occupancy erodes PR-B, which is the ",
                        "receptor the drug needs. Tamoxifen alternation re-induces it.")),
@@ -262,7 +267,7 @@ ui <- dashboardPage(
           box(width = 6, title = "Immunosuppressive compartment (Treg, MDSC)",
               status = "warning", solidHeader = TRUE, plotOutput("p_supp", height = 300),
               helpText("Lenvatinib's contribution in pMMR disease is modelled here ",
-                       "and nowhere else — it has no direct tumour-kill term.")),
+                       "and nowhere else - it has no direct tumour-kill term.")),
           box(width = 6, title = "PD-1 pathway blockade", status = "primary",
               solidHeader = TRUE, plotOutput("p_pd1", height = 300))
         )
@@ -323,7 +328,7 @@ ui <- dashboardPage(
         fluidRow(
           box(width = 12, status = "primary", solidHeader = TRUE,
               title = "The central claim: checkpoint efficacy is continuous in TMB",
-              HTML("<p>Everything else is held fixed — same drug, same dose, same ",
+              HTML("<p>Everything else is held fixed - same drug, same dose, same ",
                    "patient, same immune-exclusion penalty. Only the mutational ",
                    "burden moves. If the dMMR/pMMR dichotomy were a biological ",
                    "edge, this sweep would show a step. It shows a smooth ",
@@ -700,7 +705,10 @@ server <- function(input, output, session) {
           mutate(arm = CLASS_SHORT[cl])
       }))
     } else {
-      req(length(input$cmp_sc) > 0)
+      ## mrgsolve exports its own req(), and it is attached AFTER shiny, so a
+      ## bare req() here dispatched to mrgsolve::req and failed on a logical:
+      ## all four outputs of this tab errored for every scenario.
+      shiny::req(length(input$cmp_sc) > 0)
       bind_rows(lapply(input$cmp_sc, function(sc) {
         run_sim(mod, sc, p, input$horizon, input$cycles, input$lendose) %>%
           mutate(arm = sc)
@@ -775,7 +783,7 @@ server <- function(input, output, session) {
       geom_point(size = 2.4, colour = "#7b4f9d") +
       scale_x_log10() +
       labs(x = "TMB (mut/Mb, log scale)", y = "Best change from baseline (%)",
-           title = "Same drug, same patient — only TMB moves") +
+           title = "Same drug, same patient - only TMB moves") +
       theme_emc()
   })
   output$p_sweep_surv <- renderPlot({
