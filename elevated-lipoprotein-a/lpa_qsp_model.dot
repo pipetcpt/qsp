@@ -55,7 +55,7 @@ digraph Lpa_QSP_Model {
     label="🔗 3. Two-step particle assembly (extracellular / hepatocyte surface) — a SECOND, independent druggable node"
     style=filled fillcolor="#E0F7FA" color="#006064" penwidth=2 fontsize=13 fontname="Helvetica-Bold"
 
-    A_free    [label="Free plasma apo(a)\n(state APOA_FREE ≈ 1% of Lp(a))\n★ RISES when assembly is blocked\n— the assay tell-tale" fillcolor="#80DEEA" color="#006064" penwidth=2]
+    A_free    [label="Free plasma apo(a)\n(state APOA_FR ≈ 1% of Lp(a))\n★ RISES when assembly is blocked\n— the assay tell-tale" fillcolor="#80DEEA" color="#006064" penwidth=2]
     A_step1   [label="STEP 1 — non-covalent docking\nlysine-binding sites of KIV-7 / KIV-8\n→ Lys residues of apoB-100\n(weak, reversible, rate-setting)" fillcolor="#B2EBF2" color="#006064"]
     A_step2   [label="STEP 2 — covalent capture\ndisulfide Cys4057 apo(a) KIV-9\n↔ Cys4326 apoB-100\n(irreversible, fast)" fillcolor="#B2EBF2" color="#006064"]
     A_ldlsub  [label="LDL / small-dense-LDL substrate\napoB-100 particle supply\n(assembly is substrate-dependent)" fillcolor="#B2EBF2" color="#006064"]
@@ -96,7 +96,7 @@ digraph Lpa_QSP_Model {
     M_miss    [label="★ MISCLASSIFICATION\nsmall-isoform patient: true 50 mg/dL\nreads 34 mg/dL (missed) while true\nparticle count 137 nmol/L (flagged)" fillcolor="#FF8A65" color="#BF360C" fontcolor="white" penwidth=2]
     M_ldlc    [label="★ 'LDL-C' CONTAMINATION\nstandard LDL-C already CONTAINS\nLp(a)-cholesterol (~30% of Lp(a) mass)" fillcolor="#FFCA28" color="#E65100" penwidth=2]
     M_dahl    [label="Dahlén correction\nLDL-Ccorr = LDL-C − 0.30·Lp(a)mass\n(over-corrects if true Chol% is 17-25%)" fillcolor="#FFECB3" color="#FF6F00"]
-    M_apob    [label="Total apoB (nmol/L)\n= LDL-P + Lp(a)-P + remnant-P\nLp(a) 300 nmol/L ≈ 15% of apoB particles" fillcolor="#FFECB3" color="#FF6F00"]
+    M_apob    [label="Total apoB (nmol/L)\n= LDL-P + Lp(a)-P + remnant-P\nLp(a) 250 nmol/L ≈ 15.9% of apoB particles" fillcolor="#FFECB3" color="#FF6F00"]
     M_intact  [label="Intact-Lp(a) assay\n(apo(a)-AND-apoB sandwich)\nblind to FREE apo(a)\n→ needed for assembly inhibitors" fillcolor="#FFE082" color="#FF6F00"]
     M_oxpl    [label="OxPL-apoB (E06 antibody)\ntracks Lp(a) tightly\n(a second read-out of the SAME particle)" fillcolor="#FFECB3" color="#FF6F00"]
   }
@@ -198,7 +198,7 @@ digraph Lpa_QSP_Model {
     L_c       [label="Monocyte NF-κB → IL-6 ↑" fillcolor="#FFF59D" color="#F57F17"]
     L_d       [label="IL-6 RE in LPA promoter\n→ transcription ↑" fillcolor="#FFF59D" color="#F57F17"]
     L_gain    [label="★ Measured open-loop gain g = 0.019\nSTRONGLY subcritical: amplification\n1/(1-g) = 1.02, i.e. negligible.\nThe LOOP is not the story —" fillcolor="#FFF176" color="#F57F17" penwidth=2]
-    L_pred    [label="★ — the TONIC IL-6 term is.\nAt IL-6 2 pg/mL the promoter multiplier\nis already 1.33, so 25% of basal LPA\ntranscription is IL-6-driven. Hence\nRESCUE −26.6% and MEASURE −33.5%\nfrom ONE equation." fillcolor="#FFF176" color="#F57F17" penwidth=2]
+    L_pred    [label="★ — the TONIC IL-6 term is.\nAt IL-6 2.66 pg/mL the promoter multiplier\nis already 1.390, so 28% of basal LPA\ntranscription is IL-6-driven. Hence\nRESCUE −26.6% and MEASURE −33.2%\nfrom ONE equation." fillcolor="#FFF176" color="#F57F17" penwidth=2]
   }
 
   //=========================================================
@@ -258,8 +258,8 @@ digraph Lpa_QSP_Model {
     label="💊 14. Clearance-directed drugs — capped at ~25-30% BY ARITHMETIC, because only ~24% of Lp(a) clearance is LDLR-dependent"
     style=filled fillcolor="#FCE4EC" color="#AD1457" penwidth=2 fontsize=13 fontname="Helvetica-Bold"
 
-    K_statin  [label="★ STATINS — Lp(a) RISES 8-20%\nLDLR ↑ would lower it 16%, but LPA\ntranscription ↑ ~30% overrides\n(net +8.1%: the model DERIVES this)" fillcolor="#F48FB1" color="#880E4F" penwidth=2]
-    K_pcsk9   [label="★ PCSK9 mAb (evolocumab/alirocumab)\nLDL-P −59.0% but Lp(a) only −30.1%\n— the SAME LDLR change, two answers" fillcolor="#F48FB1" color="#880E4F" penwidth=2]
+    K_statin  [label="★ STATINS — Lp(a) RISES 8-20%\nLDLR ↑ would lower it 14%, but LPA\ntranscription ↑ ~25% overrides\n(net +8.1%: the model DERIVES this)" fillcolor="#F48FB1" color="#880E4F" penwidth=2]
+    K_pcsk9   [label="★ PCSK9 mAb (evolocumab/alirocumab)\nLDL-P −59.3% but Lp(a) only −30.1%\n— the SAME LDLR change, two answers" fillcolor="#F48FB1" color="#880E4F" penwidth=2]
     K_incl    [label="Inclisiran (PCSK9 siRNA)\nLp(a) −19 to −26%" fillcolor="#F8BBD0" color="#AD1457"]
     K_cetp    [label="CETP inhibitor (obicetrapib)\nLp(a) −30 to −35%\n(production + clearance)" fillcolor="#F8BBD0" color="#AD1457"]
     K_eze     [label="★ Ezetimibe — LDL-P −19%,\nLp(a) −6.6% (model, unfitted)\nobserved ≈ −7% — a quantitative\ntest of the 24% figure, and it passes" fillcolor="#F8BBD0" color="#AD1457"]

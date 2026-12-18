@@ -34,7 +34,13 @@ library(DT)
 
 ## Load the model from the companion file (keeps ONE source of truth for
 ## the equations; the app never redefines them).
-LPA_MODEL_ONLY <- TRUE
+## The flag MUST land in the global environment: `source(local = FALSE)`
+## evaluates the model file there, whereas `runApp()` evaluates THIS file
+## in its own environment.  A plain `LPA_MODEL_ONLY <- TRUE` is therefore
+## invisible to the model's `exists()` guard under runApp(), and the whole
+## 24-simulation driver block (RUN 1-4) silently re-runs at every app
+## start-up, delaying launch by ~40 s and dumping its tables to the console.
+assign("LPA_MODEL_ONLY", TRUE, envir = globalenv())
 source("lpa_mrgsolve_model.R", local = FALSE, echo = FALSE)
 ## `mod` is now available.
 
@@ -168,11 +174,11 @@ server <- function(input, output, session) {
   output$iso_tbl <- renderTable({
     d <- sim()[1, ]
     data.frame(
-      항목 = c("KIV-2 반복수", "apo(a) 분자량 (kDa)", "입자 분자량 (MDa)",
+      `항목` = c("KIV-2 반복수", "apo(a) 분자량 (kDa)", "입자 분자량 (MDa)",
                "분비 효율 SECEFF", "환산계수 (nmol/L per mg/dL)",
                "질량검사 편향 (x TRUE)", "TRUE 질량 (mg/dL)",
                "질량검사 보고값 (mg/dL)", "입자 농도 (nmol/L)"),
-      값 = c(sprintf("%d", input$NKIV2),
+      `값` = c(sprintf("%d", input$NKIV2),
              sprintf("%.0f", d$MWAPOAO/1000),
              sprintf("%.2f", (3.30e6 + d$MWAPOAO)/1e6),
              sprintf("%.3f", d$SECEFFO),
@@ -232,9 +238,14 @@ server <- function(input, output, session) {
 
   ## ---- tab 3 : PK ----------------------------------------------------
   output$pk_plot <- renderPlot({
-    sim() %>%
+    pkd <- sim() %>%
       select(time, CPELL, CMUV, CEVO, CSTA, CZIL, COBI, SIR_RISC) %>%
-      pivot_longer(-time) %>% filter(value > 0) %>%
+      pivot_longer(-time) %>% filter(value > 0)
+    ## Apheresis has no PK compartment, so selecting it alone (or no drug
+    ## at all) leaves nothing to facet and ggplot would abort.
+    validate(need(nrow(pkd) > 0,
+                  "약동학 구획을 갖는 약제가 선택되지 않았습니다. (성분채집술은 PK 구획이 없습니다.)"))
+    pkd %>%
       mutate(name = recode(name,
         CPELL = "펠라카르센 간 (mg/L)", CMUV = "무발라플린 혈장 (mg/L)",
         CEVO = "에볼로쿠맙 혈장 (mg/L)", CSTA = "스타틴 혈장 (mg/L)",
@@ -263,14 +274,14 @@ server <- function(input, output, session) {
   output$pd_tbl <- renderTable({
     d <- sim(); b <- d[1, ]; e <- d[nrow(d), ]
     data.frame(
-      지표 = c("Lp(a) (nmol/L)", "Lp(a) TRUE 질량 (mg/dL)",
+      `지표` = c("Lp(a) (nmol/L)", "Lp(a) TRUE 질량 (mg/dL)",
                "질량 검사 보고값 (mg/dL)", "전통 apo(a) 검사 (nmol/L)",
                "유리 apo(a) (nmol/L)", "절대 감소량 (nmol/L)"),
-      기저 = c(b$LPA_NMOL, b$LPA_MASS_T, b$ASSAY_MASS, b$ASSAY_APOA,
+      `기저` = c(b$LPA_NMOL, b$LPA_MASS_T, b$ASSAY_MASS, b$ASSAY_APOA,
                b$ASSAY_APOA - b$LPA_NMOL, NA),
-      종료 = c(e$LPA_NMOL, e$LPA_MASS_T, e$ASSAY_MASS, e$ASSAY_APOA,
+      `종료` = c(e$LPA_NMOL, e$LPA_MASS_T, e$ASSAY_MASS, e$ASSAY_APOA,
                e$ASSAY_APOA - e$LPA_NMOL, NA),
-      변화율 = c(100*(e$LPA_NMOL/b$LPA_NMOL - 1),
+      `변화율` = c(100*(e$LPA_NMOL/b$LPA_NMOL - 1),
                  100*(e$LPA_MASS_T/b$LPA_MASS_T - 1),
                  100*(e$ASSAY_MASS/b$ASSAY_MASS - 1),
                  100*(e$ASSAY_APOA/b$ASSAY_APOA - 1),
@@ -432,7 +443,7 @@ server <- function(input, output, session) {
         o <- mrgsim_df(m, events = s$ev, end = 2*YR, delta = 7)
         b <- o[1, ]; e <- o[nrow(o), ]
         data.frame(
-          시나리오 = names(sc)[i],
+          `시나리오` = names(sc)[i],
           `기저 nmol/L` = round(b$LPA_NMOL, 0),
           `2년 nmol/L` = round(e$LPA_NMOL, 1),
           `변화 %` = round(100*(e$LPA_NMOL/b$LPA_NMOL - 1), 1),
