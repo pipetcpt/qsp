@@ -1,733 +1,463 @@
-##############################################################################
-# EoE (Eosinophilic Esophagitis) QSP Model — mrgsolve Implementation
-#
-# Disease: Eosinophilic Esophagitis (EoE)
-# Model type: Quantitative Systems Pharmacology (QSP)
-# Framework: mrgsolve (R)
-#
-# Key pathways modeled:
-#   1. Esophageal epithelial barrier dynamics (IL-13 → DSG1/FLG ↓)
-#   2. Th2 cytokine network (IL-4, IL-5, IL-13, eotaxin-3)
-#   3. Eosinophil biology (BM → blood → tissue)
-#   4. Mast cell dynamics
-#   5. Lamina propria fibrosis (TGF-β/SMAD pathway)
-#   6. Drug PK: budesonide, dupilumab, mepolizumab, cendakimab
-#
-# Clinical calibration references:
-#   - MATS trial (Lucendo 2022): dupilumab 300mg SC q2w → 80% eos reduction
-#   - ApplE trial (Dellon 2022): budesonide ODT → 58% histological remission
-#   - CACTUS trial (Hirano 2023): cendakimab → 64% histo remission
-#   - Stein 2006: SFED diet → ~72% histological remission
-#   - Rothenberg 2014: mepolizumab Phase 2 (blood eos ↓, tissue partial)
-#
-# Units:
-#   Time:         days
-#   Drug doses:   mg
-#   Concentrations: mg/L (≡ µg/mL)
-#   Cytokines:    pg/mL
-#   Eosinophils:  cells/µL (blood); eos/hpf (tissue)
-#   Fibrosis:     dimensionless (0–1 scale)
-#
-# Author: Claude Code Routine (QSP Library)
-# Date: 2026-06-24
-##############################################################################
+## =============================================================================
+## Eosinophilic Esophagitis (EoE) QSP Model - mrgsolve implementation
+## Version : 2.0  (validated rebuild, 2026-12-18; v1.0 of 2026-06-24 replaced)
+## Time    : days.   Doses in mg.   Antibody concentrations in mg/L (= ug/mL).
+##
+## Why v2: v1.0 did not compile ($CMT and an annotated $INIT both declared the
+## same 18 compartments, $INIT used "X = v : text" which the annotated parser
+## rejects, and six compartments were listed in $CAPTURE).  Once patched, the
+## untreated patient was not at rest: tissue eosinophils rose 80 -> 1,810/hpf,
+## blood eosinophils 600 -> 890/uL, eotaxin-3 400 -> 681 pg/mL and "fibrosis"
+## reached 2.0 on a 0-1 scale.  Dupilumab 300 mg q2w still left 1,215 eos/hpf
+## at week 24 (TREET: 60 % of patients <=6/hpf), budesonide doses of 1 mg were
+## added to a compartment in mg/L with no volume, and cendakimab - a
+## subcutaneous IgG antibody - was dosed as a 160 mg ORAL tablet daily.
+## See eoe_validation_report.md.
+##
+## Architecture (25 ODEs)
+##  PK (10): budesonide in oesophageal mucosa (topical, BID); dupilumab SC
+##           depot, central, peripheral (linear + target-mediated Michaelis-
+##           Menten elimination, Kovalenko 2020 structure); mepolizumab SC
+##           depot, central, peripheral; cendakimab SC depot, central; PPI
+##           effect compartment.
+##  Disease (15): food-antigen exposure, epithelial TSLP, mucosal Th2/ILC2
+##           activity, tissue IL-13, serum IL-5, epithelial eotaxin-3 (CCL26),
+##           epithelial barrier (DSG1) integrity, bone-marrow eosinophil
+##           output, blood eosinophils, tissue (peak) eosinophils, mast cells,
+##           TGF-beta1, lamina-propria fibrosis, dysphagia symptom state,
+##           placebo/expectation state.
+##
+## Inflammatory states are written dX/dt = k * (X0 * drive - X) (or an
+## equivalent normalised production/loss form) with drive = 1 at the untreated
+## baseline, so the untreated patient is an exact fixed point.  Fibrosis is the
+## one state that is NOT at rest: untreated EoE progresses to stricture over
+## years (Schoepfer 2013), so FIB follows dF/dt = kf*drive*(1-F) - kr*F and
+## its initial value is the analytic solution for the disease duration DUR.
+##
+## Calibration (details and outcome in eoe_validation_report.md):
+##  - Dupilumab PK: label 12.3 (single 300 mg Cmax 30.5 mg/L at ~1 wk; steady
+##    trough 55-80 mg/L q2w and 173-195 mg/L qw; F 61-66 %; Vss ~4.8 L)
+##  - Mepolizumab PK: label (CL 0.28 L/d, Vc 3.6 L, t1/2 16-22 d, F ~80 %)
+##  - Cendakimab PK: no published popPK; IgG-typical values (assumption)
+##  - Histology: TREET (Dellon 2022), EOS-1/EOS-2 (Lucendo 2019, Straumann
+##    2020), ORBIT1 (Hirano 2022), MERLyN (Dellon 2023), cendakimab phase 2/3
+##    (Hirano 2019, Dellon 2025), PPI and diet meta-analyses (Lucendo 2016,
+##    Arias 2014), 1FED vs 6FED RCT (Kliewer 2023)
+##  - Natural history: stricture prevalence vs diagnostic delay (Schoepfer 2013)
+## =============================================================================
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(patchwork)
-
-# ===========================================================================
-# 1. DEFINE mrgsolve MODEL
-# ===========================================================================
-
-eoe_model_code <- '
-$PROB
-EoE (Eosinophilic Esophagitis) QSP Model
-Th2 cytokine-driven eosinophilic inflammation with drug PK/PD
-18 ODE compartments, 5 treatment scenarios
+eoe_code <- '
+$PROB EoE QSP v2.0 - 25 ODEs, time in days
 
 $PARAM @annotated
-// ---- Patient / Disease Parameters ----
-WT       : 70    : Body weight (kg)
-AGE      : 35    : Age (years)
-SEX      : 1     : Sex (1=male, 2=female)
-EOS_BL_INIT  : 600  : Baseline blood eosinophils (cells/µL)
-IL13_BL  : 80    : Baseline esophageal IL-13 (pg/mL)
-IL5_BL   : 15    : Baseline circulating IL-5 (pg/mL)
-EOTAX3_BL: 400   : Baseline eotaxin-3/CCL26 (pg/mL)
-EOS_ESO_BL: 80   : Baseline tissue eosinophils (eos/hpf)
-MAST_BL  : 50    : Baseline esophageal mast cells (per mm²)
-FIBRO_BL : 0.4   : Baseline lamina propria fibrosis (0-1 scale)
-IGE_BL   : 300   : Baseline total IgE (IU/mL)
-EPBAR_BL : 0.4   : Baseline epithelial barrier integrity (0=disrupted, 1=intact)
+// ---------------- patient / disease ----------------
+EOST0   : 90    : Baseline peak tissue eosinophils (eos/hpf)
+EOSB0   : 400   : Baseline blood eosinophils (cells/uL)
+IL13_BL : 30    : Baseline tissue IL-13 (pg/mL, display scale)
+IL5_BL  : 3     : Baseline serum IL-5 (pg/mL)
+CCL26_0 : 300   : Baseline eotaxin-3 fold over normal (display; normal = 1)
+MAST0   : 25    : Baseline intraepithelial mast cells (/hpf)
+BAR0    : 0.40  : Baseline barrier (DSG1) integrity (1 = normal)
+DSQ0    : 35    : Baseline Dysphagia Symptom Questionnaire (0-84)
+DUR     : 6     : Untreated disease duration at baseline (years)
+FIND    : 0.10  : Share of eosinophil recruitment independent of IL-4Ra/STAT6
+KIND    : 1.0   : Gain of STAT6-independent recruitment (1 = baseline)
+GRS     : 1.0   : Individual steroid sensitivity (multiplies GR effects)
+PPIR    : 0     : Individual PPI responsiveness (max eotaxin-3 inhibition, 0-1; responder share fitted)
+ANTD    : 1     : Antigen exposure on current diet (1 = unrestricted)
+TRIAL   : 0     : Blinded-trial context (1 = placebo/expectation effect on)
+WT      : 75    : Body weight (kg)
 
-// ---- Disease Dynamics ----
-kin_IL13  : 320   : IL-13 zero-order production rate (pg/mL/day)
-kout_IL13 : 4.0   : IL-13 first-order elimination rate (1/day)
-kin_IL5   : 60    : IL-5 production rate (pg/mL/day)
-kout_IL5  : 4.0   : IL-5 elimination rate (1/day)
-kin_eotax : 1600  : Eotaxin-3 production rate (pg/mL/day)
-kout_eotax: 4.0   : Eotaxin-3 elimination rate (1/day)
-hill_eotax: 1.5   : Hill coefficient for IL-13 → eotaxin-3
-kin_eosbl : 2400  : Blood eosinophil production (cells/µL/day)
-kout_eosbl: 4.0   : Blood eosinophil turnover (1/day)
-k_recruit : 0.06  : Eosinophil recruitment rate to tissue (1/day)
-kin_eos_eso: 0.0  : Direct tissue eosinophil input (supplementary)
-kout_eos_eso: 0.05: Tissue eosinophil apoptosis rate (1/day)
-kin_mast  : 0.10  : Mast cell influx rate (cells·mm⁻²/day)
-kout_mast : 0.002 : Mast cell turnover rate (1/day)
-kin_fibro : 0.001 : Fibrosis accumulation rate (1/day)
-kout_fibro: 0.0008: Fibrosis resolution rate (1/day)
-kin_IgE   : 0.15  : IgE production rate (IU/mL/day)
-kout_IgE  : 0.0005: IgE elimination rate (1/day)
-tau_dysphag: 14   : Dysphagia response time constant (days)
-tau_EPBAR : 7     : Epithelial barrier response time constant (days)
+// ---------------- rate constants (1/day) ----------------
+k_ant   : 1.0   : Antigen washout after diet change
+k_tslp  : 0.5   : TSLP turnover
+k_th2   : 0.03  : Self-renewal rate of the tissue-resident Th2 pool (logistic; fitted with k_gap, EOS-2 relapse)
+k_gap   : 0.06  : Max GR-induced depletion of the Th2 pool (1/day; fitted, EOS-2 median relapse 87 d)
+k_il13  : 1.0   : IL-13 turnover
+k_il5   : 1.0   : IL-5 turnover
+k_eot   : 0.7   : Eotaxin-3 transcript turnover
+k_bar   : 0.10  : Epithelial renewal (DSG1 recovery)
+k_bm    : 0.25  : Bone-marrow eosinophil output turnover
+k_eb    : 1.0   : Blood eosinophil turnover (t1/2 ~ 18 h)
+k_et    : 0.12  : Tissue eosinophil turnover
+k_mast  : 0.04  : Mast cell turnover
+k_tgf   : 0.20  : TGF-beta1 turnover
+kf_fib  : 0.000287 : Fibrosis accrual at baseline drive (median; fitted, Schoepfer 2013)
+kr_fib  : 0.00004 : Fibrosis resolution
+k_sym   : 0.07  : Dysphagia symptom response
+k_pla   : 0.15  : Placebo/expectation onset
 
-// ---- Emax parameters (disease mechanisms) ----
-Emax_IL13_eotax : 0.95 : Max effect of IL-13 on eotaxin-3 production
-IC50_IL13_eotax : 40   : IL-13 EC50 for eotaxin-3 induction (pg/mL)
-Emax_eotax_recruit: 0.90: Max effect of eotaxin-3 on eosinophil recruitment
-IC50_eotax_recruit: 200 : Eotaxin-3 EC50 for recruitment (pg/mL)
-Emax_IL5_eosbl  : 0.80  : Max effect of IL-5 on blood eosinophils
-IC50_IL5_eosbl  : 8     : IL-5 EC50 for eosinophil production (pg/mL)
-Emax_eos_fibro  : 0.70  : Max effect of tissue eosinophils on fibrosis
-IC50_eos_fibro  : 40    : Eosinophil EC50 for fibrosis (eos/hpf)
-Emax_IL13_bar   : 0.70  : Max barrier disruption by IL-13
-IC50_IL13_bar   : 40    : IL-13 EC50 for barrier disruption (pg/mL)
-Emax_eos_bar    : 0.50  : Max barrier disruption by eos (MBP)
-IC50_eos_bar    : 50    : Eosinophil EC50 for barrier damage (eos/hpf)
+// ---------------- disease couplings ----------------
+a_ant   : 1.0   : Antigen exponent on Th2 pool capacity
+a_out   : 0.5   : Antigen exponent on Th2 cytokine output (restimulation)
+a_tslp  : 0.5   : TSLP exponent on Th2 drive
+h_eot   : 1.5   : STAT6 -> eotaxin-3 Hill exponent
+p_rec   : 0.8   : Eotaxin-3 exponent on eosinophil recruitment
+q_blood : 0.35  : Blood-eosinophil exponent on recruitment (fitted, MERLyN mean change)
+f_surv  : 0.35  : IL-5 dependent share of tissue eosinophil survival
+f_bm    : 0.15  : IL-5 independent share of marrow output
+g_il5   : 1.0   : IL-5 exponent on marrow output
+w13     : 0.85  : IL-13 share of STAT6 signal (rest IL-4)
 
-// ---- Budesonide PK/PD ----
-ka_bud_sys  : 0.6   : Budesonide esophageal→systemic absorption (1/day)
-ke_bud_eso  : 2.4   : Budesonide esophageal elimination (1/day)
-ke_bud_sys  : 8.0   : Budesonide systemic elimination (1/day)
-Emax_bud_IL13: 0.85 : Max budesonide suppression of IL-13
-IC50_bud_IL13: 0.1  : Budesonide esophageal IC50 for IL-13 (mg/L)
-Emax_bud_eotax:0.90 : Max budesonide suppression of eotaxin-3
-IC50_bud_eotax:0.08 : Budesonide IC50 for eotaxin-3 (mg/L)
-Emax_bud_eos_eso: 0.85: Max budesonide induction of eos apoptosis
-IC50_bud_eos_eso:0.1 : Budesonide IC50 for tissue eos reduction (mg/L)
+// ---------------- budesonide (topical) ----------------
+k_muc   : 6.0   : Mucosal budesonide loss (1/day; t1/2 ~2.8 h)
+FDEL    : 1.0   : Mucosal deposition (ODT = 1)
+EC50_gr : 0.01  : Mucosal budesonide giving half-maximal GR effect (mg)
+Gmax_th2: 0.80  : Max GR inhibition of mucosal Th2 activity
+Gmax_eot: 0.90  : Max GR inhibition of eotaxin-3 transcription
+Gmax_ap : 8.0   : Max GR increase of tissue eosinophil apoptosis (fold - 1)
+Gmax_5  : 0.50  : Max GR inhibition of the mucosal share of IL-5
+f5m     : 0.30  : Share of serum IL-5 made by oesophageal Th2 (rest systemic atopy)
+f_home  : 0.20  : Share of blood eosinophil loss that is IL-4Ra-dependent tissue homing
+f_dm    : 0.15  : Share of deep-wall IL-13 signal from mucosal Th2 (rest lamina propria)
+Gmax_dp : 0.40  : Max GR inhibition of deep-wall IL-13 signalling
 
-// ---- Dupilumab PK/PD ----
-ka_dup    : 0.18  : Dupilumab SC absorption rate (1/day)
-F_dup     : 0.64  : Dupilumab SC bioavailability (fraction)
-CL_dup    : 0.21  : Dupilumab clearance (L/day)
-Vd_dup_C  : 3.5   : Dupilumab central volume (L)
-Vd_dup_P  : 2.8   : Dupilumab peripheral volume (L)
-Q_dup     : 1.5   : Dupilumab intercompartmental clearance (L/day)
-Emax_dup_STAT6: 0.95: Max dupilumab blockade of IL-4Rα/STAT6
-IC50_dup_STAT6: 2.0 : Dupilumab IC50 for STAT6 blockade (mg/L)
-Emax_dup_IgE: 0.70  : Max dupilumab reduction in IgE
-IC50_dup_IgE: 10    : Dupilumab IC50 for IgE reduction (mg/L)
+// ---------------- dupilumab ----------------
+ka_dup  : 0.33  : SC absorption (1/day)
+F_dup   : 0.64  : SC bioavailability
+CL_dup  : 0.125 : Linear clearance (L/day)
+Vc_dup  : 2.7   : Central volume (L)
+Vp_dup  : 1.9   : Peripheral volume (L)
+Q_dup   : 0.55  : Intercompartmental clearance (L/day)
+Vm_dup  : 1.07  : Target-mediated Vmax (mg/L/day)
+Km_dup  : 0.01  : Target-mediated Km (mg/L)
+IC50_dup: 2.0   : Serum conc. for half IL-4Ra blockade in epithelium (mg/L)
+IC50_dpd: 160   : Serum conc. for half blockade in deep wall (mg/L; fitted, TREET QW vs Q2W DSQ)
+h_dpd   : 4.0   : Hill coefficient, deep-wall blockade (fitted with IC50_dpd)
 
-// ---- Mepolizumab PK/PD ----
-ka_mepo   : 0.34  : Mepolizumab SC absorption (1/day)
-F_mepo    : 0.81  : Mepolizumab SC bioavailability (fraction)
-CL_mepo   : 0.28  : Mepolizumab clearance (L/day)
-Vd_mepo   : 3.6   : Mepolizumab volume of distribution (L)
-Emax_mepo_IL5: 0.95: Max mepolizumab neutralization of IL-5
-IC50_mepo_IL5: 1.0  : Mepolizumab IC50 for IL-5 blockade (mg/L)
+// ---------------- mepolizumab ----------------
+ka_mep  : 0.35  : SC absorption (1/day)
+F_mep   : 0.70  : SC bioavailability (64-75 %, Ortega 2014 PK)
+CL_mep  : 0.16  : Clearance (L/day; IV 250 mg AUC 1557 mg.d/L)
+Vc_mep  : 2.4   : Central volume (L; IV 250 mg Cmax 109 mg/L)
+Vp_mep  : 2.6   : Peripheral volume (L; Vss 49-93 mL/kg)
+Q_mep   : 0.6   : Intercompartmental clearance (L/day)
+IC50_mep: 0.45  : Serum conc. for half-maximal eosinophil effect (mg/L; Smith 2011)
 
-// ---- Cendakimab PK/PD ----
-ka_cenda  : 14.4  : Cendakimab oral absorption rate (1/day)
-F_cenda   : 0.35  : Cendakimab bioavailability (fraction)
-CL_cenda  : 360   : Cendakimab apparent clearance CL/F (L/day)
-Vd_cenda  : 100   : Cendakimab apparent volume Vd/F (L)
-Emax_cenda_IL13: 0.90: Max cendakimab blockade of IL-13
-IC50_cenda_IL13: 0.05 : Cendakimab IC50 for IL-13 blockade (mg/L)
+// ---------------- cendakimab ----------------
+ka_cen  : 0.25  : SC absorption (1/day) [assumption]
+F_cen   : 0.70  : SC bioavailability [assumption]
+CL_cen  : 0.20  : Clearance (L/day) [assumption]
+V_cen   : 6.0   : Volume (L) [assumption]
+IC50_cen: 4     : Serum conc. for half neutralisation of tissue IL-13 (mg/L; fitted, phase 3 28.6 %)
 
-// ---- Dietary elimination ----
-DIETARY : 0 : Dietary elimination effect (0=none, 1=active)
-Emax_diet_antigen: 0.80: Max reduction of allergen load by diet
+// ---------------- PPI ----------------
+k_ppi   : 1.0   : PPI effect-compartment rate (1/day)
+
+// ---------------- symptoms ----------------
+w_c     : 0.30  : Non-modifiable share of DSQ (perception, central)
+w_i     : 0.10  : Mucosal-inflammation share of DSQ
+w_d     : 0.45  : Deep-wall IL-4Ra/STAT6 (dysmotility) share of DSQ
+w_f     : 0.15  : Fibrostenotic share of DSQ
+Pmax    : 0.33  : Maximum placebo/expectation DSQ reduction (fraction; fitted, TREET placebo)
+
+// ---------------- read-outs ----------------
+DIST_N  : 22    : Normal distensibility plateau (mm)
+a_dfib  : 6     : Distensibility loss at FIB = 1 (mm)
+a_dinf  : 2.5   : Distensibility loss from baseline inflammation (mm)
 
 $CMT @annotated
-// Drug PK compartments
-BUD_ESO  : Budesonide esophageal (mg/L)
-BUD_SYS  : Budesonide systemic (mg/L)
-DUP_SC   : Dupilumab SC depot (mg)
-DUP_C    : Dupilumab central (mg/L)
-DUP_P    : Dupilumab peripheral (mg/L)
-MEPO_SC  : Mepolizumab SC depot (mg)
-MEPO_C   : Mepolizumab central (mg/L)
-CENDA_GUT: Cendakimab gut depot (mg)
-CENDA_C  : Cendakimab central (mg/L)
-
-// Disease state compartments
-IL13     : Esophageal IL-13 (pg/mL)
-IL5      : Circulating IL-5 (pg/mL)
-EOTAX3   : Eotaxin-3/CCL26 (pg/mL)
-EOS_BL   : Blood eosinophils (cells/µL)
-EOS_ESO  : Tissue eosinophils (eos/hpf)
-MAST_ESO : Esophageal mast cells (per mm²)
-FIBRO    : Lamina propria fibrosis (0-1)
-IGE_TOT  : Total serum IgE (IU/mL)
-EPBAR    : Epithelial barrier integrity (0-1)
-
-$INIT @annotated
-BUD_ESO  = 0     : Initial budesonide esoph (mg/L)
-BUD_SYS  = 0     : Initial budesonide systemic (mg/L)
-DUP_SC   = 0     : Initial dupilumab SC depot (mg)
-DUP_C    = 0     : Initial dupilumab central (mg/L)
-DUP_P    = 0     : Initial dupilumab periph (mg/L)
-MEPO_SC  = 0     : Initial mepolizumab SC (mg)
-MEPO_C   = 0     : Initial mepolizumab central (mg/L)
-CENDA_GUT= 0     : Initial cendakimab gut (mg)
-CENDA_C  = 0     : Initial cendakimab central (mg/L)
-IL13     = 80    : Baseline IL-13 (pg/mL) — active EoE
-IL5      = 15    : Baseline IL-5 (pg/mL)
-EOTAX3   = 400   : Baseline eotaxin-3 (pg/mL)
-EOS_BL   = 600   : Baseline blood eosinophils (cells/µL)
-EOS_ESO  = 80    : Baseline tissue eosinophils (eos/hpf) — active EoE
-MAST_ESO = 50    : Baseline mast cells (per mm²)
-FIBRO    = 0.4   : Baseline fibrosis score (moderate)
-IGE_TOT  = 300   : Baseline IgE (IU/mL)
-EPBAR    = 0.4   : Baseline barrier integrity (disrupted)
+BUD     : Budesonide in oesophageal mucosa (mg)
+DUP_SC  : Dupilumab SC depot (mg)
+DUP_C   : Dupilumab central (mg)
+DUP_P   : Dupilumab peripheral (mg)
+MEP_SC  : Mepolizumab SC depot (mg)
+MEP_C   : Mepolizumab central (mg)
+MEP_P   : Mepolizumab peripheral (mg)
+CEN_SC  : Cendakimab SC depot (mg)
+CEN_C   : Cendakimab central (mg)
+PPI_E   : PPI effect compartment (dose units)
+ANT     : Food-antigen exposure (1 = unrestricted diet)
+TSLP    : Epithelial TSLP (fold baseline)
+TH2     : Mucosal Th2/ILC2 activity (fold baseline)
+IL13    : Tissue IL-13 (fold baseline)
+IL5     : Serum IL-5 (fold baseline)
+EOT     : Eotaxin-3 / CCL26 expression (fold baseline)
+BAR     : Barrier (DSG1) integrity (0-1)
+EBM     : Marrow eosinophil output (fold baseline)
+EOSB    : Blood eosinophils (cells/uL)
+EOST    : Peak tissue eosinophils (eos/hpf)
+MAST    : Intraepithelial mast cells (/hpf)
+TGFB    : TGF-beta1 (fold baseline)
+FIB     : Lamina propria fibrosis (0-1)
+SYM     : Dysphagia state (fraction of DSQ0, before placebo)
+PLA     : Placebo/expectation state (0-1)
 
 $MAIN
-// ======== Derived drug effects ========
-
-// --- Budesonide: GR-mediated transcription suppression ---
-double Inh_bud_IL13  = Emax_bud_IL13  * BUD_ESO / (BUD_ESO + IC50_bud_IL13);
-double Inh_bud_eotax = Emax_bud_eotax * BUD_ESO / (BUD_ESO + IC50_bud_eotax);
-double Enh_bud_apop  = Emax_bud_eos_eso * BUD_ESO / (BUD_ESO + IC50_bud_eos_eso);
-
-// --- Dupilumab: IL-4Rα / STAT6 blockade (dual IL-4 + IL-13 inhibition) ---
-double Inh_dup_STAT6 = Emax_dup_STAT6 * DUP_C / (DUP_C + IC50_dup_STAT6);
-double Inh_dup_IgE   = Emax_dup_IgE   * DUP_C / (DUP_C + IC50_dup_IgE);
-
-// --- Mepolizumab: IL-5 neutralization ---
-double Inh_mepo_IL5 = Emax_mepo_IL5 * MEPO_C / (MEPO_C + IC50_mepo_IL5);
-
-// --- Cendakimab: IL-13 direct neutralization ---
-double Inh_cenda_IL13 = Emax_cenda_IL13 * CENDA_C / (CENDA_C + IC50_cenda_IL13);
-
-// --- Dietary elimination: allergen avoidance ---
-double Emax_diet = DIETARY * Emax_diet_antigen;
-
-// ======== Combined drug effect on IL-13 ========
-// Budesonide suppresses production; dupilumab blocks receptor signaling
-// (represented as enhanced IL-13 elimination via STAT6 block)
-// Cendakimab directly neutralizes IL-13
-double Prod_IL13_factor = (1.0 - Inh_bud_IL13) * (1.0 - Emax_diet);
-// Net IL-13 signal = free IL-13 × (1 - STAT6 block - cendakimab)
-double IL13_signal = IL13 * (1.0 - Inh_dup_STAT6) * (1.0 - Inh_cenda_IL13);
-
-// ======== Eotaxin-3 stimulation by IL-13 ========
-double Stim_eotax = Emax_IL13_eotax * pow(IL13_signal, hill_eotax) /
-                    (pow(IC50_IL13_eotax, hill_eotax) + pow(IL13_signal, hill_eotax));
-double Prod_eotax = kin_eotax * (1.0 + Stim_eotax) * (1.0 - Inh_bud_eotax);
-
-// ======== IL-5 effect on eosinophils ========
-double IL5_effective = IL5 * (1.0 - Inh_mepo_IL5);
-double Stim_eos_IL5 = Emax_IL5_eosbl * IL5_effective /
-                      (IC50_IL5_eosbl + IL5_effective);
-
-// ======== Eotaxin-3-driven tissue recruitment ========
-double Stim_recruit = Emax_eotax_recruit * EOTAX3 /
-                      (IC50_eotax_recruit + EOTAX3);
-double k_recruit_eff = k_recruit * (1.0 + Stim_recruit);
-
-// ======== Fibrosis: driven by tissue eosinophils and mast cells ========
-double Stim_fibro = Emax_eos_fibro * EOS_ESO /
-                    (IC50_eos_fibro + EOS_ESO);
-
-// ======== Epithelial barrier: IL-13 and eos damage, drugs restore ========
-double Disrupt_IL13 = Emax_IL13_bar * IL13 / (IC50_IL13_bar + IL13);
-double Disrupt_eos  = Emax_eos_bar  * EOS_ESO / (IC50_eos_bar + EOS_ESO);
-// Net barrier setpoint [0,1]: damaged by IL-13/eos, partially restored by drugs
-double EPBAR_ss = (1.0 - Disrupt_IL13 * (1.0 - Inh_dup_STAT6) * (1.0 - Inh_cenda_IL13) *
-                         (1.0 - Inh_bud_IL13)) *
-                  (1.0 - 0.5 * Disrupt_eos);
-EPBAR_ss = EPBAR_ss < 0.05 ? 0.05 : EPBAR_ss;  // floor
-
-// ======== Dysphagia score target [0-10] ========
-// Driven by tissue eos, fibrosis, and barrier disruption
-double DYSPHAG_ss = 10.0 * (0.5 * EOS_ESO / (EOS_ESO + 60.0) +
-                             0.3 * FIBRO / (FIBRO + 0.5) +
-                             0.2 * (1.0 - EPBAR));
-
-// ======== EREFS score [0-18] ========
-// Proxy: rings(0-3), exudates(0-2), edema(0-2), furrows(0-2), stricture(0-2)
-double EOS_FRAC = EOS_ESO / (EOS_ESO + 50.0);    // saturation function for eos
-double FIBRO_FRAC = FIBRO / (FIBRO + 0.5);
-double EREFS_val = 3.0 * EOS_FRAC + 2.0 * EOS_FRAC * 0.8 +
-                   2.0 * (1.0 - EPBAR) * 0.6 +
-                   2.0 * FIBRO_FRAC * 0.9 +
-                   2.0 * FIBRO_FRAC * 0.7;
-if(EREFS_val > 18.0) EREFS_val = 18.0;
+ANT_0 = 1; TSLP_0 = 1; TH2_0 = 1; IL13_0 = 1; IL5_0 = 1; EOT_0 = 1;
+BAR_0 = BAR0; EBM_0 = 1; EOSB_0 = EOSB0; EOST_0 = EOST0;
+MAST_0 = MAST0; TGFB_0 = 1; SYM_0 = 1; PLA_0 = 0;
+double FIBEQ = kf_fib / (kf_fib + kr_fib);
+FIB_0 = FIBEQ * (1.0 - exp(-(kf_fib + kr_fib) * DUR * 365.25));
+double FIBB = FIB_0 > 1e-6 ? FIB_0 : 1e-6;      // baseline fibrosis for scaling
+double WTS = pow(WT / 75.0, 0.8);                // allometric weight effect on mAb CL/V
 
 $ODE
-// ======================================================
-// DRUG PK ODEs
-// ======================================================
-
-// --- Budesonide PK (esophageal topical deposition) ---
-// Dose enters BUD_ESO directly (esophageal compartment)
-dxdt_BUD_ESO = -ka_bud_sys * BUD_ESO - ke_bud_eso * BUD_ESO;
-dxdt_BUD_SYS = ka_bud_sys * BUD_ESO - ke_bud_sys * BUD_SYS;
-
-// --- Dupilumab PK (2-compartment SC model) ---
+// ---------- PK ----------
+double Cdup = DUP_C / (Vc_dup * WTS);
+double Cmep = MEP_C / (Vc_mep * WTS);
+double Ccen = CEN_C / (V_cen * WTS);
+dxdt_BUD    = -k_muc * BUD;
 dxdt_DUP_SC = -ka_dup * DUP_SC;
-// Central: input from SC depot (F scaled into dose input), output CL+Q
-dxdt_DUP_C  = ka_dup * F_dup * DUP_SC / Vd_dup_C
-              - (CL_dup / Vd_dup_C) * DUP_C
-              - (Q_dup  / Vd_dup_C) * DUP_C
-              + (Q_dup  / Vd_dup_P) * DUP_P;
-dxdt_DUP_P  = (Q_dup / Vd_dup_C) * DUP_C
-              - (Q_dup / Vd_dup_P) * DUP_P;
+dxdt_DUP_C  =  ka_dup * F_dup * DUP_SC - CL_dup * WTS * Cdup
+               - Q_dup * WTS * (Cdup - DUP_P / (Vp_dup * WTS))
+               - Vm_dup * Vc_dup * WTS * Cdup / (Km_dup + Cdup);
+dxdt_DUP_P  =  Q_dup * WTS * (Cdup - DUP_P / (Vp_dup * WTS));
+dxdt_MEP_SC = -ka_mep * MEP_SC;
+dxdt_MEP_C  =  ka_mep * F_mep * MEP_SC - CL_mep * WTS * Cmep
+               - Q_mep * WTS * (Cmep - MEP_P / (Vp_mep * WTS));
+dxdt_MEP_P  =  Q_mep * WTS * (Cmep - MEP_P / (Vp_mep * WTS));
+dxdt_CEN_SC = -ka_cen * CEN_SC;
+dxdt_CEN_C  =  ka_cen * F_cen * CEN_SC - CL_cen * WTS * Ccen;
+dxdt_PPI_E  = -k_ppi * PPI_E;
 
-// --- Mepolizumab PK (1-compartment SC model) ---
-dxdt_MEPO_SC = -ka_mepo * MEPO_SC;
-dxdt_MEPO_C  = ka_mepo * F_mepo * MEPO_SC / Vd_mepo
-               - (CL_mepo / Vd_mepo) * MEPO_C;
+// ---------- drug effects ----------
+double Bm   = FDEL * BUD;                        // deposited mucosal budesonide (mg)
+double GR   = GRS * Bm / (Bm + EC50_gr);         // GR activation 0..GRS
+if (GR > 1) GR = 1;
+double Idup = Cdup / (Cdup + IC50_dup);          // epithelial IL-4Ra blockade
+double Iddp = pow(Cdup, h_dpd) / (pow(Cdup, h_dpd) + pow(IC50_dpd, h_dpd)); // deep wall
+double Imep = Cmep / (Cmep + IC50_mep);          // IL-5 neutralised fraction
+double Icen = Ccen / (Ccen + IC50_cen);          // IL-13 neutralised fraction (tissue)
+double Ippi = PPIR * PPI_E / (PPI_E + 0.05);     // PPI: STAT6-eotaxin-3 promoter block
 
-// --- Cendakimab PK (oral 1-compartment, apparent params) ---
-dxdt_CENDA_GUT = -ka_cenda * CENDA_GUT;
-dxdt_CENDA_C   = ka_cenda * F_cenda * CENDA_GUT / Vd_cenda
-                 - (CL_cenda / Vd_cenda) * CENDA_C;
+// ---------- disease ----------
+double IL13f = IL13 * (1.0 - Icen);              // free IL-13 (fold)
+double IL5f  = IL5 * (1.0 - Imep);               // free IL-5 (fold)
+// cytokine output = Th2 pool x antigen restimulation x (1 - GR transrepression)
+double Y2    = TH2 * pow(ANT, a_out) * (1.0 - Gmax_th2 * GR);
+double STAT6 = (w13 * IL13f + (1.0 - w13) * Y2) * (1.0 - Idup);
+// deep wall: same deep/epithelial potency ratio for both antibodies (IC50_dpd/IC50_dup)
+double IC50_cdp = IC50_cen * IC50_dpd / IC50_dup;
+double Icdp = pow(Ccen, h_dpd) / (pow(Ccen, h_dpd) + pow(IC50_cdp, h_dpd));
+double STATD = ((1.0 - f_dm) * (w13 * (1.0 - Icdp) + 1.0 - w13) + f_dm * (w13 * IL13f + (1.0 - w13) * Y2))
+               * (1.0 - Iddp) * (1.0 - Gmax_dp * GR);
+double EOSTn = EOST / EOST0;
+double MASTn = MAST / MAST0;
+double DMG   = (0.7 * STAT6 + 0.3 * EOSTn) * (1.0 - Ippi);   // barrier damage (acid share removed by PPI)
 
-// ======================================================
-// DISEASE DYNAMICS ODEs
-// ======================================================
-
-// --- IL-13 (esophageal tissue) ---
-// Production inhibited by budesonide and dietary allergen avoidance
-// Elimination accelerated by cendakimab (direct neutralization)
-// Dupilumab blocks downstream STAT6 (not IL-13 itself)
-dxdt_IL13 = kin_IL13 * Prod_IL13_factor
-            - kout_IL13 * IL13 * (1.0 + Inh_cenda_IL13 * 2.0);
-
-// --- IL-5 (circulating) ---
-// Production reduced by budesonide and dietary allergen avoidance
-// Mepolizumab neutralizes free IL-5 (modeled as enhanced elimination)
-dxdt_IL5 = kin_IL5 * (1.0 - Inh_bud_IL13 * 0.5) * (1.0 - Emax_diet * 0.7)
-           - kout_IL5 * IL5 * (1.0 + Inh_mepo_IL5 * 3.0);
-
-// --- Eotaxin-3/CCL26 (esophageal epithelium) ---
-// Production driven by IL-13/STAT6 pathway; suppressed by budesonide + dup
-dxdt_EOTAX3 = Prod_eotax * (1.0 - Inh_dup_STAT6)
-              - kout_eotax * EOTAX3;
-
-// --- Blood eosinophils ---
-// Production from BM driven by IL-5; suppressed by mepolizumab
-// Tissue recruitment by eotaxin-3 reduces blood pool
-dxdt_EOS_BL = kin_eosbl * (1.0 + Stim_eos_IL5) * (1.0 - Inh_bud_IL13 * 0.3)
-              - kout_eosbl * EOS_BL
-              - k_recruit_eff * EOS_BL;
-
-// --- Tissue (esophageal) eosinophils ---
-// Recruitment from blood via CCR3-eotaxin-3; apoptosis enhanced by budesonide
-dxdt_EOS_ESO = k_recruit_eff * EOS_BL
-               - kout_eos_eso * EOS_ESO * (1.0 + Enh_bud_apop * 3.0);
-
-// --- Mast cells (esophageal) ---
-// Influx stimulated by IL-4/IL-9 (proxied by IL-13 signal)
-// Stabilization by dupilumab-mediated Th2 suppression
-dxdt_MAST_ESO = kin_mast * (1.0 + IL13_signal / IL13_BL * 0.5) * (1.0 - Emax_diet * 0.5)
-                - kout_mast * MAST_ESO * (1.0 + Inh_dup_STAT6 * 0.5);
-
-// --- Lamina propria fibrosis ---
-// TGF-β from eosinophils and mast cells drives collagen deposition
-// Slow process (months to years); dupilumab/cendakimab reduce via IL-13 blockade
-dxdt_FIBRO = kin_fibro * (1.0 + Stim_fibro) * (1.0 - Inh_dup_STAT6 * 0.4)
-                        * (1.0 - Inh_cenda_IL13 * 0.3)
-             - kout_fibro * FIBRO;
-
-// --- Total serum IgE ---
-// Reduced by dupilumab (anti-IL-4Rα blocks class switching)
-// Slow turnover (t½ ~ months)
-dxdt_IGE_TOT = kin_IgE * (1.0 - Emax_diet * 0.3)
-               - kout_IgE * IGE_TOT * (1.0 + Inh_dup_IgE);
-
-// --- Epithelial barrier integrity ---
-// First-order approach to steady-state setpoint
-dxdt_EPBAR = (EPBAR_ss - EPBAR) / tau_EPBAR;
+dxdt_ANT  = k_ant  * (ANTD - ANT);
+dxdt_TSLP = k_tslp * ((1.0 - BAR) / (1.0 - BAR0) - TSLP);
+// Th2 pool: self-renewing (logistic) toward an antigen/TSLP-set capacity; steroid depletes it
+dxdt_TH2  = k_th2  * TH2 * (pow(ANT, a_ant) * pow(TSLP, a_tslp) - TH2) - k_gap * GR * TH2;
+dxdt_IL13 = k_il13 * (Y2 - IL13);
+dxdt_IL5  = k_il5  * ((1.0 - f5m) + f5m * Y2 * (1.0 - Gmax_5 * GR) / (1.0 - Gmax_th2 * GR) - IL5);
+dxdt_EOT  = k_eot  * (pow(STAT6, h_eot) * (1.0 - Gmax_eot * GR) * (1.0 - Ippi) - EOT);
+dxdt_BAR  = k_bar  * (1.0 - BAR) - k_bar * (1.0 - BAR0) / BAR0 * DMG * BAR;
+dxdt_EBM  = k_bm   * (f_bm + (1.0 - f_bm) * pow(IL5f, g_il5) - EBM);
+dxdt_EOSB = k_eb   * (EOSB0 * EBM - EOSB * (1.0 - f_home * Idup));
+double REC  = (1.0 - FIND) * pow(EOT, p_rec) + FIND * KIND * Y2;   // recruitment drive
+double SURV = (1.0 - f_surv) + f_surv * IL5f;                       // IL-5 survival
+double APOP = 1.0 + Gmax_ap * GR;
+dxdt_EOST = k_et * EOST0 * REC * pow(EOSB / EOSB0, q_blood) - k_et * EOST * APOP / SURV;
+dxdt_MAST = k_mast * (MAST0 * (0.35 * TSLP + 0.35 * STAT6 + 0.30 * IL5f) - MAST);
+dxdt_TGFB = k_tgf  * (0.6 * EOSTn + 0.4 * MASTn - TGFB);
+dxdt_FIB  = kf_fib * (0.5 * TGFB + 0.5 * STAT6) * (1.0 - FIB) - kr_fib * FIB;
+double INF = 0.6 * EOSTn + 0.4 * (1.0 - BAR) / (1.0 - BAR0);
+double SYMT = w_c + w_i * INF + w_d * STATD + w_f * FIB / FIBB;
+dxdt_SYM  = k_sym * (SYMT - SYM);
+dxdt_PLA  = k_pla * (TRIAL * Pmax - PLA);
 
 $TABLE
-// ======================================================
-// DERIVED OUTPUTS (captured in simulation output)
-// ======================================================
-double DYSPHAG_ODE = DYSPHAG_ss;    // dysphagia score (0-10)
-double EREFS_SCORE = EREFS_val;     // endoscopic score (0-18)
+double CDUP = DUP_C / (Vc_dup * WTS);
+double CMEP = MEP_C / (Vc_mep * WTS);
+double CCEN = CEN_C / (V_cen * WTS);
+double IL13pg = IL13_BL * IL13;
+double IL5pg  = IL5_BL * IL5;
+double IL5free = IL5_BL * IL5 * (1.0 - CMEP / (CMEP + IC50_mep));
+double CCL26  = CCL26_0 * EOT;
+double DSQ    = DSQ0 * SYM * (1.0 - PLA);
+double DSQchg = DSQ - DSQ0;
+double EOSpct = 100.0 * (EOST / EOST0 - 1.0);
+double REM15  = EOST < 15 ? 1 : 0;
+double REM6   = EOST <= 6 ? 1 : 0;
+// EREFS (one level, 0-9): edema 0-1, exudates 0-2, furrows 0-2 from inflammation;
+// rings 0-3, stricture 0-1 from fibrosis.  Not calibrated (see report).
+double infl   = EOST / (EOST + 30.0);
+double dmg    = 1.0 - BAR;
+double EREFS  = 1.0 * dmg + 2.0 * infl + 2.0 * (0.5 * infl + 0.5 * dmg) +
+                3.0 * FIB + 1.0 * (FIB > 0.5 ? (FIB - 0.5) * 2.0 : 0.0);
+double DIST   = DIST_N - a_dfib * FIB - a_dinf * (0.5 * EOST / EOST0 + 0.5 * (1.0 - BAR) / (1.0 - BAR0));
+double GRact  = GRS * FDEL * BUD / (FDEL * BUD + EC50_gr);
+double POSTN  = 0.5 * TGFB + 0.5 * (w13 * IL13 * (1.0 - CCEN / (CCEN + IC50_cen)) + (1.0 - w13) * TH2) * (1.0 - CDUP / (CDUP + IC50_dup));
 
-// Histological remission: YES if peak eos/hpf < 15
-double HISTO_REMIS = (EOS_ESO < 15.0) ? 1.0 : 0.0;
-
-// % change in tissue eosinophils from baseline
-double PCT_CHG_EOS_ESO = (EOS_ESO - EOS_ESO_BL) / EOS_ESO_BL * 100.0;
-
-// Effective IL-13 signal (post-drug)
-double IL13_EFF = IL13_signal;
-
-// Blood eosinophil absolute count
-double EOS_BL_ABS = EOS_BL;
-
-// Eotaxin-3 tissue level
-double EOTAX3_LVL = EOTAX3;
-
-// Budesonide esophageal trough concentration
-double BUD_ESO_CONC = BUD_ESO;
-
-// Dupilumab central trough
-double DUP_TROUGH = DUP_C;
-
-// Mepolizumab central trough
-double MEPO_TROUGH = MEPO_C;
-
-// Cendakimab Cmax (proxy)
-double CENDA_CONC = CENDA_C;
-
-// EREFS sub-scores
-double EREFS_RINGS = 3.0 * EOS_ESO / (EOS_ESO + 50.0) * FIBRO_FRAC;
-double EREFS_EXUD  = 2.0 * EOS_ESO / (EOS_ESO + 50.0);
-double EREFS_EDEMA = 2.0 * (1.0 - EPBAR);
-double EREFS_FURR  = 2.0 * FIBRO_FRAC;
-double EREFS_STRIC = 2.0 * FIBRO * FIBRO / (FIBRO * FIBRO + 0.2);
-
-// Fibrosis level
-double FIBRO_LVL = FIBRO;
-
-// IgE
-double IGE_LEVEL = IGE_TOT;
-
-$CAPTURE
-BUD_ESO_CONC DUP_TROUGH MEPO_TROUGH CENDA_CONC
-IL13 IL5 EOTAX3 IL13_EFF
-EOS_BL_ABS EOS_ESO MAST_ESO EPBAR FIBRO_LVL IGE_LEVEL
-DYSPHAG_ODE EREFS_SCORE HISTO_REMIS PCT_CHG_EOS_ESO
-EREFS_RINGS EREFS_EXUD EREFS_EDEMA EREFS_FURR EREFS_STRIC
+$CAPTURE CDUP CMEP CCEN IL13pg IL5pg IL5free CCL26 DSQ DSQchg EOSpct REM15 REM6 EREFS DIST GRact POSTN
 '
 
-# ===========================================================================
-# 2. COMPILE MODEL
-# ===========================================================================
-
-cat("Compiling EoE QSP mrgsolve model...\n")
-mod <- mcode("EoE_QSP", eoe_model_code)
-
-# ===========================================================================
-# 3. HELPER FUNCTION: EVENT SCHEDULE BUILDER
-# ===========================================================================
-
-build_events <- function(scenario = "none",
-                         start_day = 1,
-                         duration_days = 365) {
-  events <- data.frame()
-
-  if (scenario == "budesonide") {
-    # Budesonide ODT 1 mg BID (dose enters BUD_ESO compartment)
-    # Total 2 mg/day; split into two 1 mg doses
-    dose_times <- seq(start_day, start_day + duration_days - 1, by = 0.5)
-    events <- bind_rows(events, data.frame(
-      time = dose_times, amt = 1, cmt = 1, rate = 0, evid = 1, ii = 0
-    ))
-
-  } else if (scenario == "dupilumab") {
-    # 300 mg SC q14 days → dose enters DUP_SC
-    dose_times <- seq(start_day, start_day + duration_days, by = 14)
-    events <- bind_rows(events, data.frame(
-      time = dose_times, amt = 300, cmt = 3, rate = 0, evid = 1, ii = 0
-    ))
-
-  } else if (scenario == "mepolizumab") {
-    # 300 mg SC q28 days → MEPO_SC
-    dose_times <- seq(start_day, start_day + duration_days, by = 28)
-    events <- bind_rows(events, data.frame(
-      time = dose_times, amt = 300, cmt = 6, rate = 0, evid = 1, ii = 0
-    ))
-
-  } else if (scenario == "cendakimab") {
-    # 160 mg PO QD → CENDA_GUT (F=0.35 in model)
-    dose_times <- seq(start_day, start_day + duration_days - 1, by = 1)
-    events <- bind_rows(events, data.frame(
-      time = dose_times, amt = 160, cmt = 8, rate = 0, evid = 1, ii = 0
-    ))
-
-  } else if (scenario == "dupilumab_bud") {
-    # Combination: dupilumab 300 mg q2w + budesonide 1 mg BID
-    dup_times <- seq(start_day, start_day + duration_days, by = 14)
-    bud_times <- seq(start_day, start_day + duration_days - 1, by = 0.5)
-    events <- bind_rows(events,
-      data.frame(time = dup_times, amt = 300, cmt = 3, rate = 0, evid = 1, ii = 0),
-      data.frame(time = bud_times, amt = 1,   cmt = 1, rate = 0, evid = 1, ii = 0)
-    )
-  }
-
-  events <- events[order(events$time), ]
-  return(events)
+## -----------------------------------------------------------------------------
+## Build
+## -----------------------------------------------------------------------------
+eoe_model <- function() {
+  mcode_cache("eoe_qsp_v2", eoe_code, quiet = TRUE) %>%
+    update(atol = 1e-10, rtol = 1e-8, maxsteps = 50000)
 }
 
-# ===========================================================================
-# 4. DEFINE TREATMENT SCENARIOS
-# ===========================================================================
-
-SCENARIOS <- list(
-  list(name = "No Treatment",
-       label = "1. No Treatment\n(Disease Progression)",
-       scenario = "none",
-       color = "#E53935"),
-
-  list(name = "Budesonide ODT",
-       label = "2. Budesonide ODT\n1 mg BID (Topical CS)",
-       scenario = "budesonide",
-       color = "#FF8F00"),
-
-  list(name = "Dupilumab",
-       label = "3. Dupilumab\n300 mg SC q2w (anti-IL-4Rα)",
-       scenario = "dupilumab",
-       color = "#1565C0"),
-
-  list(name = "Mepolizumab",
-       label = "4. Mepolizumab\n300 mg SC q4w (anti-IL-5)",
-       scenario = "mepolizumab",
-       color = "#6A1B9A"),
-
-  list(name = "Cendakimab",
-       label = "5. Cendakimab\n160 mg PO QD (anti-IL-13)",
-       scenario = "cendakimab",
-       color = "#00695C"),
-
-  list(name = "Dupilumab + Budesonide",
-       label = "6. Combination\n(Dupilumab + Budesonide)",
-       scenario = "dupilumab_bud",
-       color = "#37474F")
+## -----------------------------------------------------------------------------
+## Regimens.  Scenario names -> labels
+## -----------------------------------------------------------------------------
+eoe_scenarios <- c(
+  natural   = "No treatment",
+  placebo   = "Placebo (blinded trial)",
+  bot1      = "Budesonide ODT 1 mg BID",
+  bot05     = "Budesonide ODT 0.5 mg BID",
+  bos2      = "Budesonide oral suspension 2 mg BID",
+  dupqw     = "Dupilumab 300 mg QW",
+  dupq2w    = "Dupilumab 300 mg Q2W",
+  mepo300   = "Mepolizumab 300 mg Q4W",
+  cen360    = "Cendakimab 360 mg QW",
+  cen180    = "Cendakimab 180 mg QW",
+  ppi       = "PPI (omeprazole 20 mg BID)",
+  fed1      = "1-food (milk) elimination diet",
+  fed6      = "6-food elimination diet",
+  elemental = "Elemental (amino-acid) diet",
+  dup_bot   = "Dupilumab QW + budesonide ODT"
 )
 
-# ===========================================================================
-# 5. SIMULATE ALL SCENARIOS (0–52 weeks = 364 days)
-# ===========================================================================
+## ODT/BOS mucosal deposition: ODT = 1 (reference).  BOS deposition is fitted
+## to ORBIT1 (see report) - it is not a prediction.
+FDEL_BOS <- 0.007
 
-SIM_END <- 364     # 52 weeks
-OBS_TIMES <- c(seq(0, 28, by = 1), seq(29, SIM_END, by = 7))
-
-run_scenario <- function(sc) {
-  events <- build_events(scenario = sc$scenario,
-                         start_day = 1,
-                         duration_days = SIM_END)
-
-  if (nrow(events) == 0) {
-    # No treatment: just observation
-    out <- mod %>%
-      mrgsim(end = SIM_END, delta = 7) %>%
-      as.data.frame()
-  } else {
-    out <- mod %>%
-      mrgsim_df(events = as.data.frame(events), end = SIM_END,
-                add = OBS_TIMES, output = "df")
+eoe_regimen <- function(scen, tx_days = 168, dose_scale = 1) {
+  d <- function(cmt, amt, ii) {
+    n <- max(1, floor((tx_days - 1e-9) / ii) + 1)
+    ev(cmt = cmt, amt = amt * dose_scale, ii = ii, addl = n - 1, time = 0)
   }
-
-  out$scenario   <- sc$name
-  out$label      <- sc$label
-  out$color      <- sc$color
-  out$week       <- out$time / 7
-  return(out)
+  switch(scen,
+    natural = NULL, placebo = NULL, ppi = d("PPI_E", 1, 1),
+    fed1 = NULL, fed6 = NULL, elemental = NULL,
+    bot1  = d("BUD", 1, 0.5),
+    bot05 = d("BUD", 0.5, 0.5),
+    bos2  = d("BUD", 2, 0.5),
+    dupqw  = d("DUP_SC", 300, 7),
+    dupq2w = c(ev(cmt = "DUP_SC", amt = 300 * dose_scale, time = 0),  # 600 mg loading
+               d("DUP_SC", 300, 14)),
+    mepo300 = d("MEP_SC", 300, 28),
+    cen360 = d("CEN_SC", 360, 7),
+    cen180 = d("CEN_SC", 180, 7),
+    dup_bot = c(d("DUP_SC", 300, 7), d("BUD", 1, 0.5)),
+    stop("unknown scenario ", scen))
 }
 
-cat("Running simulations for 6 treatment scenarios...\n")
-all_results <- lapply(SCENARIOS, function(sc) {
-  tryCatch({
-    cat(sprintf("  Simulating: %s\n", sc$name))
-    run_scenario(sc)
-  }, error = function(e) {
-    cat(sprintf("  ERROR in %s: %s\n", sc$name, e$message))
-    return(NULL)
-  })
-})
-all_results <- Filter(Negate(is.null), all_results)
-df_all <- bind_rows(all_results)
-df_all$scenario <- factor(df_all$scenario,
-                          levels = sapply(SCENARIOS, function(s) s$name))
+## Scenario-specific parameters (diet, trial context, formulation)
+eoe_scen_par <- function(scen, p = list()) {
+  p$TRIAL <- if (scen %in% c("natural", "fed1", "fed6", "elemental", "ppi")) 0 else 1
+  if (scen == "bos2") p$FDEL <- FDEL_BOS
+  p
+}
 
-COLORS <- setNames(
-  sapply(SCENARIOS, function(s) s$color),
-  sapply(SCENARIOS, function(s) s$name)
-)
+## Diet: an individual's antigen exposure is the share of their trigger foods
+## that the diet leaves in.  MILK = share of triggers due to milk, COV6 = share
+## covered by 6FED (milk, wheat, egg, soy, fish/shellfish, nuts).
+eoe_diet_ant <- function(scen, MILK = 0.6, COV6 = 0.85) {
+  switch(scen, fed1 = 1 - MILK, fed6 = 1 - COV6, elemental = 0.03, 1)
+}
 
-# ===========================================================================
-# 6. RESULTS SUMMARY AT WEEK 24
-# ===========================================================================
-
-cat("\n===== RESULTS SUMMARY AT WEEK 24 (168 days) =====\n")
-df_wk24 <- df_all %>%
-  filter(time >= 168 & time < 175) %>%
-  group_by(scenario) %>%
-  slice(1) %>%
-  select(scenario, EOS_ESO, HISTO_REMIS, DYSPHAG_ODE, EREFS_SCORE,
-         EOS_BL_ABS, IL13, IL5, EOTAX3, FIBRO_LVL, IGE_LEVEL) %>%
-  mutate(
-    EOS_ESO    = round(EOS_ESO, 1),
-    HISTO_REMIS = ifelse(HISTO_REMIS == 1, "YES (<15/hpf)", "NO (≥15/hpf)"),
-    DYSPHAG_ODE = round(DYSPHAG_ODE, 2),
-    EREFS_SCORE = round(EREFS_SCORE, 1),
-    EOS_BL_ABS  = round(EOS_BL_ABS, 0),
-    IL13        = round(IL13, 1),
-    IL5         = round(IL5, 2),
-    EOTAX3      = round(EOTAX3, 1),
-    FIBRO_LVL   = round(FIBRO_LVL, 3),
-    IGE_LEVEL   = round(IGE_LEVEL, 1)
-  )
-
-print(as.data.frame(df_wk24))
-
-# ===========================================================================
-# 7. VISUALIZATION
-# ===========================================================================
-
-p1 <- ggplot(df_all, aes(x = week, y = EOS_ESO, color = scenario)) +
-  geom_line(size = 1.2) +
-  geom_hline(yintercept = 15, linetype = "dashed", color = "gray40", size = 0.8) +
-  annotate("text", x = 50, y = 16.5, label = "Remission threshold (<15 eos/hpf)",
-           hjust = 1, color = "gray40", size = 3) +
-  scale_color_manual(values = COLORS) +
-  labs(title = "Tissue Eosinophils (Peak eos/hpf)",
-       x = "Week", y = "Eosinophils (eos/hpf)",
-       color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "right", legend.text = element_text(size = 8))
-
-p2 <- ggplot(df_all, aes(x = week, y = EOS_BL_ABS, color = scenario)) +
-  geom_line(size = 1.2) +
-  scale_color_manual(values = COLORS) +
-  labs(title = "Blood Eosinophils (Absolute)",
-       x = "Week", y = "Eosinophils (cells/µL)", color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-p3 <- ggplot(df_all, aes(x = week, y = IL13, color = scenario)) +
-  geom_line(size = 1.2) +
-  scale_color_manual(values = COLORS) +
-  labs(title = "Esophageal IL-13 (pg/mL)",
-       x = "Week", y = "IL-13 (pg/mL)", color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-p4 <- ggplot(df_all, aes(x = week, y = EOTAX3, color = scenario)) +
-  geom_line(size = 1.2) +
-  scale_color_manual(values = COLORS) +
-  labs(title = "Eotaxin-3 / CCL26 (pg/mL)",
-       x = "Week", y = "Eotaxin-3 (pg/mL)", color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-p5 <- ggplot(df_all, aes(x = week, y = DYSPHAG_ODE, color = scenario)) +
-  geom_line(size = 1.2) +
-  scale_color_manual(values = COLORS) +
-  labs(title = "Dysphagia Score (0–10)",
-       x = "Week", y = "Dysphagia Score", color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-p6 <- ggplot(df_all, aes(x = week, y = EREFS_SCORE, color = scenario)) +
-  geom_line(size = 1.2) +
-  scale_color_manual(values = COLORS) +
-  labs(title = "EREFS Score (0–18)",
-       x = "Week", y = "EREFS Score", color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-p7 <- ggplot(df_all, aes(x = week, y = EPBAR, color = scenario)) +
-  geom_line(size = 1.2) +
-  scale_color_manual(values = COLORS) +
-  labs(title = "Epithelial Barrier Integrity (0=disrupted, 1=intact)",
-       x = "Week", y = "Barrier Integrity", color = "Treatment") +
-  ylim(0, 1) +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-p8 <- ggplot(df_all, aes(x = week, y = FIBRO_LVL, color = scenario)) +
-  geom_line(size = 1.2) +
-  scale_color_manual(values = COLORS) +
-  labs(title = "Lamina Propria Fibrosis (0–1 scale)",
-       x = "Week", y = "Fibrosis Score", color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "none")
-
-p9 <- ggplot(df_all %>% filter(scenario %in% c("Dupilumab", "Mepolizumab",
-                                                 "Cendakimab", "Dupilumab + Budesonide")),
-             aes(x = week, y = IGE_LEVEL, color = scenario)) +
-  geom_line(size = 1.2) +
-  scale_color_manual(values = COLORS) +
-  labs(title = "Total Serum IgE (IU/mL)",
-       x = "Week", y = "IgE (IU/mL)", color = "Treatment") +
-  theme_bw(base_size = 11) +
-  theme(legend.position = "right", legend.text = element_text(size = 8))
-
-# Main dashboard
-main_plot <- (p1 | p2 | p3) / (p4 | p5 | p6) / (p7 | p8 | p9) +
-  plot_annotation(
-    title = "Eosinophilic Esophagitis (EoE) QSP Model — 6 Treatment Scenarios",
-    subtitle = "52-week simulation: dupilumab, budesonide ODT, mepolizumab, cendakimab vs. no treatment",
-    theme = theme(plot.title = element_text(size = 14, face = "bold"),
-                  plot.subtitle = element_text(size = 10))
-  )
-
-cat("Saving main plot...\n")
-ggsave("eoe_qsp_simulation.png", main_plot, width = 18, height = 14, dpi = 150)
-cat("Plot saved: eoe_qsp_simulation.png\n")
-
-# ===========================================================================
-# 8. SCENARIO 3: DETAILED DRUG PK PROFILES
-# ===========================================================================
-
-# Simulate dupilumab PK alone for 52 weeks
-dup_events <- build_events("dupilumab", start_day = 1, duration_days = 364)
-dup_pk <- mod %>%
-  mrgsim_df(events = as.data.frame(dup_events),
-            end = 364, delta = 0.5, output = "df") %>%
-  mutate(week = time / 7)
-
-pk_plot <- ggplot(dup_pk, aes(x = week, y = DUP_TROUGH)) +
-  geom_line(color = "#1565C0", size = 1.2) +
-  geom_hline(yintercept = 2, linetype = "dashed", color = "red",
-             size = 0.8) +
-  annotate("text", x = 50, y = 2.5, label = "IC50 (STAT6 blockade ~2 µg/mL)",
-           hjust = 1, color = "red", size = 3) +
-  labs(title = "Dupilumab PK — Central Concentration (300 mg SC q2w)",
-       x = "Week", y = "Dupilumab Concentration (mg/L ≡ µg/mL)") +
-  theme_bw(base_size = 11)
-
-ggsave("eoe_dupilumab_pk.png", pk_plot, width = 10, height = 5, dpi = 150)
-cat("Dupilumab PK plot saved.\n")
-
-# ===========================================================================
-# 9. SENSITIVITY ANALYSIS
-# ===========================================================================
-
-cat("\n===== SENSITIVITY ANALYSIS: BASELINE EOS_ESO vs DUPILUMAB RESPONSE =====\n")
-eos_baselines <- c(20, 50, 80, 120, 200)
-sens_results <- lapply(eos_baselines, function(eos_bl) {
-  mod2 <- mod %>% param(kin_eosbl = eos_bl * 4) %>% init(EOS_ESO = eos_bl)
-  dup_ev <- build_events("dupilumab", 1, 168)
-  out <- tryCatch(
-    mrgsim_df(mod2, events = as.data.frame(dup_ev), end = 168, delta = 7),
-    error = function(e) NULL
-  )
-  if (!is.null(out)) {
-    out$BL_EOS_ESO <- eos_bl
-    out$week <- out$time / 7
-  }
+## -----------------------------------------------------------------------------
+## Single typical-patient simulation
+## -----------------------------------------------------------------------------
+eoe_sim <- function(mod, scen, tx_days = 168, end_days = tx_days, delta = 1,
+                    dose_scale = 1, par = list(), MILK = 0.6, COV6 = 0.85) {
+  p <- eoe_scen_par(scen, par)
+  p$ANTD <- eoe_diet_ant(scen, MILK, COV6)
+  if (scen == "ppi" && is.null(par$PPIR)) p$PPIR <- 0.6
+  m <- do.call(param, c(list(mod), p))
+  e <- eoe_regimen(scen, tx_days, dose_scale)
+  out <- if (is.null(e)) mrgsim(m, end = end_days, delta = delta, obsonly = TRUE)
+         else mrgsim(m, events = e, end = end_days, delta = delta, obsonly = TRUE)
+  out <- as.data.frame(out)
+  out$week <- out$time / 7
+  out$scenario <- scen
+  out$label <- unname(eoe_scenarios[scen])
   out
-})
-sens_df <- bind_rows(Filter(Negate(is.null), sens_results))
-
-if (nrow(sens_df) > 0) {
-  sens_plot <- ggplot(sens_df, aes(x = week, y = EOS_ESO,
-                                   color = factor(BL_EOS_ESO),
-                                   group = BL_EOS_ESO)) +
-    geom_line(size = 1.2) +
-    geom_hline(yintercept = 15, linetype = "dashed") +
-    scale_color_viridis_d(option = "magma", name = "Baseline\neos/hpf") +
-    labs(title = "Sensitivity Analysis: Dupilumab Response vs. Baseline Tissue Eosinophilia",
-         x = "Week", y = "Tissue Eosinophils (eos/hpf)") +
-    theme_bw(base_size = 11)
-  ggsave("eoe_sensitivity.png", sens_plot, width = 9, height = 5, dpi = 150)
-  cat("Sensitivity plot saved.\n")
 }
 
-cat("\n=======================================================\n")
-cat("EoE QSP Simulation Complete.\n")
-cat("Output files: eoe_qsp_simulation.png, eoe_dupilumab_pk.png,\n")
-cat("              eoe_sensitivity.png\n")
-cat("=======================================================\n")
+## -----------------------------------------------------------------------------
+## Virtual population.  Between-patient variability on the things that make
+## responses differ in trials: baseline eosinophilia, the share of
+## eosinophil recruitment that does not run through IL-4Ra/STAT6, steroid
+## sensitivity, PPI responsiveness, trigger-food mix, mAb clearance, weight.
+## Fitted: FIND distribution (TREET QW), PPI responder share (Lucendo 2016),
+## MILK/COV6 (Kliewer 2023), f_surv spread (MERLyN), kf median and spread
+## (Schoepfer 2013).  Everything else is fixed a priori.
+## -----------------------------------------------------------------------------
+eoe_vpop <- function(n = 400, seed = 20261218, eos_med = 75, eos_sd = 0.55,
+                     find_a = 1.2, find_b = 5, ppi_p = 0.80, milk_a = 3, milk_b = 1.5,
+                     fs_a = 0.5, fs_b = 0.8, kf_med = 2.87e-4, kf_om = 2.0) {
+  set.seed(seed)
+  eos <- exp(rnorm(n * 3, log(eos_med), eos_sd)); eos <- eos[eos >= 15][1:n]
+  data.frame(
+    ID     = seq_len(n),
+    EOST0  = eos,
+    EOSB0  = exp(rnorm(n, log(400), 0.45)),
+    FIND   = rbeta(n, find_a, find_b),
+    f_surv = rbeta(n, fs_a, fs_b),
+    NOISE  = rnorm(n, 0, 1),
+    GRS    = pmin(1, exp(rnorm(n, log(1.0), 0.35))),
+    PPIR   = ifelse(runif(n) < ppi_p, runif(n, 0.95, 1.0), runif(n, 0, 0.3)),
+    MILK   = rbeta(n, milk_a, milk_b),
+    COV6   = rbeta(n, 2.6, 1.2),
+    DSQ0   = pmin(84, pmax(10, rnorm(n, 35, 12))),
+    DUR    = exp(rnorm(n, log(6), 0.8)),
+    kf_fib = kf_med * exp(rnorm(n, 0, kf_om)),
+    WT     = pmin(130, pmax(40, rnorm(n, 75, 15))),
+    CLV    = exp(rnorm(n, 0, 0.30))
+  )
+}
+
+## Run a scenario across the virtual population; returns one row per patient
+## per output time.
+eoe_vtrial <- function(mod, scen, vp, tx_days = 168, end_days = tx_days,
+                       times = c(0, 42, 84, 112, 168), dose_scale = 1,
+                       sd_obs = 0.45, seed_obs = 7) {
+  idat <- vp
+  idat$ANTD <- mapply(function(m, c) eoe_diet_ant(scen, m, c), vp$MILK, vp$COV6)
+  if (scen != "ppi") idat$PPIR <- 0
+  base <- eoe_scen_par(scen, list())
+  for (nm in names(base)) idat[[nm]] <- base[[nm]]
+  idat$CL_dup <- param(mod)$CL_dup * idat$CLV
+  idat$CL_mep <- param(mod)$CL_mep * idat$CLV
+  idat$CL_cen <- param(mod)$CL_cen * idat$CLV
+  keep <- intersect(names(idat), c("ID", names(param(mod))))
+  idat <- idat[, keep]
+  e <- eoe_regimen(scen, tx_days, dose_scale)
+  m <- mod
+  out <- if (is.null(e)) mrgsim(m, idata = idat, end = end_days, add = times, delta = end_days,
+                                obsonly = TRUE)
+         else mrgsim(m, idata = idat, events = as.ev(as.data.frame(e) %>% merge(data.frame(ID = idat$ID)) %>% arrange(ID, time)),
+                     end = end_days, add = times, delta = end_days, obsonly = TRUE)
+  out <- as.data.frame(out)
+  out <- out[out$time %in% times, ]
+  ## Biopsy sampling: EoE is patchy, so the observed peak count is the true
+  ## peak times log-normal sampling error (SD 0.45 on the log scale, fixed a
+  ## priori), drawn per patient and visit with a fixed seed.
+  set.seed(seed_obs)
+  z <- matrix(rnorm(max(vp$ID) * (length(times) + 1), 0, sd_obs), nrow = max(vp$ID))
+  out$EOSTobs <- out$EOST * exp(z[cbind(out$ID, match(out$time, times))])
+  out$scenario <- scen
+  out
+}
+
+## Proportion meeting a histologic threshold at a given day
+eoe_rate <- function(vt, day, thr = 6, strict = FALSE, obs = TRUE) {
+  x <- if (obs) vt$EOSTobs[vt$time == day] else vt$EOST[vt$time == day]
+  if (strict) mean(x < thr) else mean(x <= thr)
+}
+
+## =============================================================================
+## Stand-alone run: typical patient, all scenarios, 24 weeks
+## =============================================================================
+if (sys.nframe() == 0) {
+  options(width = 160)
+  mod <- eoe_model()
+  res <- bind_rows(lapply(names(eoe_scenarios), function(s)
+    eoe_sim(mod, s, tx_days = 168, end_days = 168, delta = 7)))
+  tab <- res %>% filter(week %in% c(0, 6, 12, 24)) %>%
+    transmute(label, week, EOST = round(EOST, 1), EOSB = round(EOSB), CCL26 = round(CCL26),
+              BAR = round(BAR, 2), FIB = round(FIB, 3), DSQ = round(DSQ, 1),
+              EREFS = round(EREFS, 1), DIST = round(DIST, 1))
+  print(as.data.frame(tab), row.names = FALSE)
+}

@@ -1,0 +1,123 @@
+EoE QSP v2.0 validation checks - 2026-12-18 15:52 UTC 
+R version 4.3.3 (2024-02-29) | mrgsolve 2.0.1 | virtual population n = 400
+
+ id  check                                                                                            value      window         target                                              
+ S1  Untreated: max relative drift of 13 inflammatory states over 5 y (SYM tracks fibrosis by design)  0.000e+00 [0, 1e-06]     0 (exact fixed point)                               
+ S2  Untreated fibrosis at +5 y equals the analytic progression curve (abs. error)                     5.493e-09 [0, 1e-05]     0                                                   
+ S3  Minimum of any state, all 15 scenarios, 24 wk on + 24 wk off                                     -8.313e-11 [-1e-08, Inf]  >= 0                                                
+ S4  Mepolizumab IV mass balance: AUC x CL / dose                                                      1.000e+00 [0.97, 1.01]   1.00 (residual beyond day 400 < 3 %)                
+ P1  Dupilumab 300 mg single SC: Cmax (mg/L)                                                           3.184e+01 [22.88, 38.12] 30.5 +/- 9.4                                        
+ P2  Dupilumab 300 mg single SC: Tmax (days)                                                           4.750e+00 [4, 10]        ~7 (approx. 1 week)                                 
+ P3  Dupilumab 600 mg single SC: Cmax (mg/L)                                                           6.719e+01 [52.58, 87.62] 70.1 +/- 24.1                                       
+ P4  Dupilumab AUC ratio 600 mg / 75 mg (8-fold dose)                                                  3.754e+01 [20, 40]       ~30-fold (target-mediated)                          
+ P5  Dupilumab 300 mg Q2W (600 mg load) trough at wk 24 (mg/L)                                         7.124e+01 [47, 92.23]    55.3-80.2 (means across trials)                     
+ P6  Dupilumab 300 mg QW trough at wk 24 (mg/L)                                                        1.830e+02 [147, 261]     173-195 (adults); 227 (EoE adolescents)             
+ P7  Dupilumab: weeks from last QW dose to < 0.078 mg/L                                                1.300e+01 [9, 13]        9-13 (median range)                                 
+ P8  Mepolizumab 250 mg IV: Cmax (mg/L)                                                                1.042e+02 [87.2, 130.8]  109 +/- 17                                          
+ P9  Mepolizumab 250 mg IV: AUC0-inf (mg.d/L)                                                          1.563e+03 [1246, 1868]   1557 +/- 250                                        
+ P10 Mepolizumab 250 mg SC: Cmax (mg/L)                                                                3.184e+01 [27.28, 45.84] 34.1-38.2                                           
+ P11 Mepolizumab 250 mg SC: AUC0-inf (mg.d/L)                                                          1.094e+03 [888, 1486]    1110-1238                                           
+ P12 Mepolizumab terminal half-life (days)                                                             2.333e+01 [16, 24]       ~20 (16-22)                                         
+ H1  Dupilumab 300 mg QW: <=6 eos/hpf at wk 24 (%)                                                     6.100e+01 [50.79, 68.21] 60 (Part A) / 59 (Part B)                           
+ H2  Dupilumab 300 mg Q2W: <=6 eos/hpf at wk 24 (%)                                                    5.900e+01 [49.33, 70.67] 60 (Part B)                                         
+ H3  Placebo: <=6 eos/hpf at wk 24 (%)                                                                 0.000e+00 [0, 12]        0-6 across trials                                   
+ H4  Budesonide ODT 1 mg BID: <5 eos/hpf at wk 6 (%)                                                   9.900e+01 [86.49, 99.51] 93                                                  
+ H5  Budesonide oral suspension 2 mg BID: <=6 eos/hpf at wk 12 (%)                                     5.375e+01 [46.4, 59.8]   53.1                                                
+ H6  Mepolizumab 300 mg Q4W: <15 eos/hpf at month 3 (%)                                                3.850e+01 [25.16, 58.84] 42                                                  
+ H7  Mepolizumab 300 mg Q4W: <=6 eos/hpf at month 3 (%)                                                1.700e+01 [17.84, 50.16] 34                                                  
+ H8  Mepolizumab: mean change in peak eos at month 3 (%)                                              -6.953e+01 [-78, -58]     -68 (113 -> 36)                                     
+ H9  Mepolizumab 750 mg IV x2: mean change in tissue eos at wk 4 (%)                                  -6.740e+01 [-75, -35]     -54 (n = 5)                                         
+ H10 Cendakimab 360 mg QW: <=6 eos/hpf at wk 24 (%)                                                    3.150e+01 [23.36, 33.84] 28.6                                                
+ H11 Cendakimab 360 vs 180 mg QW: ratio of mean eos reduction at wk 16                                 1.016e+00 [1, 1.15]      1.05 (99.9 vs 94.8 eos/hpf)                         
+ H12 PPI 8 wk: <15 eos/hpf (%)                                                                         4.750e+01 [42.2, 58.7]   50.5 (42.2-58.7)                                    
+ H13 1-food (milk) elimination 6 wk: <15 eos/hpf (%)                                                   4.150e+01 [22.66, 45.34] 34                                                  
+ H14 6-food elimination 6 wk: <15 eos/hpf (%)                                                          4.425e+01 [27.81, 52.19] 40                                                  
+ H15 Elemental diet 6 wk: <15 eos/hpf (%)                                                              9.450e+01 [84.7, 95.5]   90.8 (84.7-95.5)                                    
+ H16 6-food elimination (pooled, mostly paediatric, uncontrolled): <15 eos/hpf (%)                     4.425e+01 [65.8, 78.1]   72.1 (65.8-78.1)                                    
+ H17 1FED non-responders switched to 6FED: <15 eos/hpf after 6 wk (%)                                  5.427e+01 [21.69, 64.02] 43 (9/21)                                           
+ H18 6FED non-responders switched to swallowed steroid: <15 eos/hpf after 6 wk (%)                     9.955e+01 [59.03, 100]   82 (9/11; fluticasone 880 ug BID, ODT used as proxy)
+ H19 EOS-2 placebo: median time to histologic relapse (days)                                           8.200e+01 [60, 120]      87                                                  
+ H20 EOS-2 placebo: persistent remission at 48 wk (%)                                                  0.000e+00 [0, 12]        4.4                                                 
+ H21 EOS-2 ODT 0.5 mg BID: persistent remission at 48 wk (%)                                           1.000e+02 [63.01, 83.99] 73.5                                                
+ H22 EOS-2 ODT 1 mg BID: persistent remission at 48 wk (%)                                             1.000e+02 [64.71, 85.29] 75.0                                                
+ D1  Placebo: DSQ change at wk 24                                                                     -1.144e+01 [-14.5, -9]    -9.60 (Part A), -13.86 (Part B)                     
+ D2  Dupilumab QW minus placebo: DSQ change at wk 24                                                  -9.650e+00 [-14.8, -7.5]  -12.32 (A), -9.92 (B)                               
+ D3  Dupilumab Q2W minus placebo: DSQ change at wk 24                                                 -4.794e+00 [-5.42, 4.41]  -0.51 (95% CI -5.42 to 4.41)                        
+ D4  Budesonide oral suspension minus placebo: DSQ change at wk 12                                    -3.685e+00 [-7.1, -0.8]   -3.9 (95% CI -7.1 to -0.8)                          
+ D5  Mepolizumab minus placebo: DSQ change at month 3 (no significant benefit)                        -1.174e+00 [-5, 0]        not significant (EEsAI -15.4 vs -8.3, p = 0.14)     
+ D6  Cendakimab: ratio of symptom improvement drug / placebo at wk 24                                  1.420e+00 [1.15, 1.8]    1.45 (dysphagia days -6.1 vs -4.2)                  
+ B1  Mepolizumab: blood eosinophil reduction at month 3 (%)                                            8.377e+01 [75, 90]       ~85 maximal                                         
+ B2  Dupilumab QW: blood eosinophils wk 24 / baseline                                                  1.044e+00 [0.8, 1.6]     transient rise, near baseline                       
+ B3  Dupilumab QW vs placebo: distensibility plateau at wk 12 (% difference)                           1.449e+01 [10, 26]       +18                                                 
+ B4  Mepolizumab: epithelial TGF-beta1 at wk 13 / baseline                                             4.632e-01 [0, 0.8]       reduced (p = 0.05)                                  
+ B5  Dupilumab QW: eotaxin-3 reduction at wk 12 (%)                                                    9.996e+01 [80, 100]      type 2 signature normalised                         
+ N1  Stricture prevalence (FIB > 0.5) after 1 y untreated (%)                                          1.713e+01 [12, 23]       17.2 (delay 0-2 y)                                  
+ N2  Stricture prevalence after 25 y untreated (%)                                                     7.090e+01 [60, 80]       70.8 (delay > 20 y)                                 
+ N3  Fibrotic features (FIB > 0.117) after 1 y untreated (%)                                           4.643e+01 [40, 53]       46.5 (delay 0-2 y)                                  
+ N4  Fibrotic features after 25 y untreated (%)                                                        9.238e+01 [75, 97]       87.5 (delay > 20 y)                                 
+ N5  Odds ratio for stricture per year of diagnostic delay                                             1.035e+00 [1.04, 1.122]  1.08 (1.04-1.12)                                    
+ source                                           kind status
+ structural                                       pred PASS  
+ structural                                       pred PASS  
+ structural                                       pred PASS  
+ structural                                       pred PASS  
+ Dupixent label 12.3                              pred PASS  
+ Dupixent label 12.3                              pred PASS  
+ Dupixent label 12.3                              pred PASS  
+ Dupixent label 12.3                              pred PASS  
+ Dupixent label 12.3                              pred PASS  
+ Dupixent label 12.3                              pred PASS  
+ Dupixent label 12.3                              pred PASS  
+ Ortega 2014 PK [60]                              pred PASS  
+ Ortega 2014 PK [60]                              pred PASS  
+ Ortega 2014 PK [60]                              pred PASS  
+ Ortega 2014 PK [60]                              pred PASS  
+ Smith 2011 [61]; label                           pred PASS  
+ TREET, Dellon 2022 [47]                          fit  PASS  
+ TREET, Dellon 2022 [47]                          pred PASS  
+ TREET [47]; EOS-1 [43]; ORBIT1 [45]; MERLyN [52] pred PASS  
+ EOS-1, Lucendo 2019 [43]                         pred PASS  
+ ORBIT1, Hirano 2022 [45]                         fit  PASS  
+ MERLyN, Dellon 2023 [52]                         fit  PASS  
+ MERLyN, Dellon 2023 [52]                         pred MISS  
+ MERLyN, Dellon 2023 [52]                         fit  PASS  
+ Straumann 2010 [53]                              pred PASS  
+ Dellon 2025 phase 3 [50]                         fit  PASS  
+ Hirano 2019 phase 2 [49]                         pred PASS  
+ Lucendo 2016 meta-analysis [40]                  fit  PASS  
+ Kliewer 2023 [36]                                fit  PASS  
+ Kliewer 2023 [36]                                fit  PASS  
+ Arias 2014 meta-analysis [35]                    pred PASS  
+ Arias 2014 meta-analysis [35]                    pred MISS  
+ Kliewer 2023 [36]                                pred PASS  
+ Kliewer 2023 [36]                                pred PASS  
+ EOS-2, Straumann 2020 [44]                       fit  PASS  
+ EOS-2, Straumann 2020 [44]                       pred PASS  
+ EOS-2, Straumann 2020 [44]                       pred MISS  
+ EOS-2, Straumann 2020 [44]                       pred MISS  
+ TREET, Dellon 2022 [47]                          fit  PASS  
+ TREET, Dellon 2022 [47]                          fit  PASS  
+ TREET, Dellon 2022 [47]                          fit  PASS  
+ ORBIT1, Hirano 2022 [45]                         pred PASS  
+ MERLyN, Dellon 2023 [52]                         pred PASS  
+ Dellon 2025 phase 3 [50]                         pred PASS  
+ Smith 2011 [61]                                  pred PASS  
+ Castro 2018 QUEST [62]; TREET [47]               pred PASS  
+ Hirano 2020 phase 2 [46]                         pred PASS  
+ Straumann 2010 [53]                              pred PASS  
+ Hirano 2020 phase 2 [46]; Lim 2026 [48]          pred PASS  
+ Schoepfer 2013 [31]                              fit  PASS  
+ Schoepfer 2013 [31]                              fit  PASS  
+ Schoepfer 2013 [31]                              fit  PASS  
+ Schoepfer 2013 [31]                              pred PASS  
+ Schoepfer 2013 [31]                              pred MISS  
+
+Total: 49 / 54 PASS; predictions: 34 / 39 PASS; fitted: 15 / 15 PASS
+
+Misses:
+  id                                                                         check   value           target
+  H7                            Mepolizumab 300 mg Q4W: <=6 eos/hpf at month 3 (%)  17.000               34
+ H16 6-food elimination (pooled, mostly paediatric, uncontrolled): <15 eos/hpf (%)  44.250 72.1 (65.8-78.1)
+ H21                       EOS-2 ODT 0.5 mg BID: persistent remission at 48 wk (%) 100.000             73.5
+ H22                         EOS-2 ODT 1 mg BID: persistent remission at 48 wk (%) 100.000             75.0
+  N5                         Odds ratio for stricture per year of diagnostic delay   1.035 1.08 (1.04-1.12)
