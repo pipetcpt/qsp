@@ -1,9 +1,9 @@
 digraph epilepsy_qsp {
-    rankdir=TB;
+    rankdir=LR;
     compound=true;
-    splines=curved;
+    splines=true;
     graph [
-        label="Epilepsy (뇌전증) QSP Mechanistic Map\nIon Channel Biology · Seizure Network Dynamics · AED PK/PD · Drug Resistance · Clinical Outcomes",
+        label="Epilepsy (뇌전증) QSP Mechanistic Map — v2.0 (validated 2026-12-18)\nDouble border = one of the 25 ODE states of epi_mrgsolve_model.R · tee arrow = inhibition · dotted = clinical read-out · grey dashed = shown, not modelled",
         labelloc=t,
         fontname="Helvetica-Bold",
         fontsize=20,
@@ -12,7 +12,7 @@ digraph epilepsy_qsp {
         nodesep=0.35,
         ranksep=0.65,
         overlap=false,
-        size="28,20"
+        ratio=auto
     ];
     node [fontname="Helvetica", fontsize=9, style="filled,rounded", shape=box, margin="0.12,0.06", penwidth=1.2];
     edge [fontname="Helvetica", fontsize=7, arrowsize=0.6, penwidth=0.9];
@@ -175,305 +175,305 @@ digraph epilepsy_qsp {
         ThalamusReticular [label="Thalamic Reticular\nNucleus (GABAergic pacemaker)", fillcolor="#FFFF88"];
         CortexL5 [label="Layer V Cortical\nPyramidal Neurons (output)", fillcolor="#FFFFAA"];
         Synchrony [label="Network Synchrony Index\n(E/I imbalance measure)", fillcolor="#FFFF00", shape=ellipse, penwidth=1.8];
-        SeizThresh [label="Seizure Threshold (Θ)\n[Θ_baseline − ΔGABA + ΔNav block]", fillcolor="#FFEE00", shape=ellipse, penwidth=2.5];
+        SeizThresh [label="Seizure-threshold shift DTH\nΣ weight × patient sensitivity × target engagement\nrate = LAM0 · exp(−DTH / intrinsic severity)", fillcolor="#FFEE00", shape=ellipse, penwidth=2.5];
         Interictal [label="Interictal Epileptiform\nDischarge (IED, <5 sec)", fillcolor="#FFFFC0"];
         Ictal [label="Ictal Discharge\n(Clinical Seizure ≥5 sec)", fillcolor="#FFD700", shape=ellipse, penwidth=2.5];
         Postictal [label="Postictal Suppression\n(GABA surge, ATP depletion, postictal state)", fillcolor="#FFFFC0"];
-        SE_early [label="Early SE\n(<5 min — still BZD-responsive)", fillcolor="#FFE060", penwidth=2.0];
-        SE_estab [label="Established SE\n(5–30 min — BZD tolerance begins)", fillcolor="#FFD040", penwidth=2.0];
-        SE_refrac [label="Refractory SE\n(>30–60 min — GABA-A internalization)", fillcolor="#FFBA00", penwidth=2.5];
+        SE_early [label="Early SE (≥5 min, ILAE t1)\nfirst-line benzodiazepine", fillcolor="#FFE060", penwidth=2.0];
+        SE_estab [label="Established SE\n(benzodiazepine-refractory)\nsecond-line LEV / VPA / fosphenytoin", fillcolor="#FFD040", penwidth=2.0];
+        SE_refrac [label="Refractory SE\n(fails 2nd line; anaesthetics)", fillcolor="#FFBA00", penwidth=2.5];
     }
 
     // ===========================
-    // CLUSTER 7: AED PK
+    // CLUSTER 7: ANTISEIZURE DRUG PK (model states)
     // ===========================
     subgraph cluster_pk {
-        label="Antiepileptic Drug Pharmacokinetics (PK)\n(VPA · LEV · CBZ · LTG · PHT/GBP/PER/LCS)";
-        style=filled;
-        color="#551199";
-        fillcolor="#F8F0FF";
-        fontname="Helvetica-Bold";
-        fontsize=12;
-        fontcolor="#551199";
-
-        VPA_gut [label="VPA Gut Absorption\n(ka=1.2/h, F=90%)", fillcolor="#ECC8FF"];
-        VPA_C [label="VPA Central Compartment\n(Vc=9.1 L, 90% protein bound)", fillcolor="#E0AAFF", penwidth=2.0];
-        VPA_P [label="VPA Peripheral\n(Vp=12 L)", fillcolor="#ECC8FF"];
-        VPA_met [label="VPA Elimination\n(UGT + CYP2C9 + β-oxidation)", fillcolor="#F0D0FF"];
-        LEV_gut [label="LEV Gut Absorption\n(ka=1.5/h, F≈100%)", fillcolor="#E8CCFF"];
-        LEV_C [label="LEV Central\n(Vc=42 L, renal CL=3.8 L/h)", fillcolor="#DDB0FF", penwidth=2.0];
-        LEV_met [label="LEV Hydrolysis\n(non-CYP, ucb L057 active)", fillcolor="#ECD4FF"];
-        CBZ_gut [label="CBZ Gut Absorption\n(ka=0.5/h, F=75%, slow)", fillcolor="#E4C8FF"];
-        CBZ_C [label="CBZ Central\n(Vc=51 L, autoinduction 2–4 wk)", fillcolor="#D8A8FF", penwidth=2.0];
-        CBZ_E [label="CBZ-10,11-Epoxide\n(Active metabolite, ~50% CBZ activity)", fillcolor="#E8D0FF"];
-        CBZ_auto [label="CYP3A4 Auto-Induction\n(CBZ induces own metabolism)", fillcolor="#EEDCFF"];
-        LTG_gut [label="LTG Gut Absorption\n(ka=0.8/h, F≈98%)", fillcolor="#E6CCFF"];
-        LTG_C [label="LTG Central\n(Vc=77 L, UGT1A4 glucuronidation)", fillcolor="#DAB0FF", penwidth=2.0];
-        LTG_UGT [label="UGT1A4 Glucuronidation\n(LTG-N2-glucuronide, major)", fillcolor="#ECD8FF"];
-        DDI_VPA_LTG [label="DDI: VPA inhibits UGT1A4\n(LTG t½ doubles: 24→48h)", fillcolor="#FFC8FF", shape=diamond, penwidth=1.8];
-        DDI_CBZ_LTG [label="DDI: CBZ induces CYP3A4\n(LTG CL ↑2×; t½ halved)", fillcolor="#FFC8FF", shape=diamond, penwidth=1.8];
+        label="Antiseizure Drug Pharmacokinetics (v2.0 model, hours)\nVPA · LEV · CBZ + CBZ-E · LTG · IV lorazepam · everolimus";
+        style=filled; color="#551199"; fillcolor="#F8F0FF"; fontname="Helvetica-Bold"; fontsize=12; fontcolor="#551199";
+        VPA_gut [label="VPA_GUT\n(ka 0.6/h, delayed release, F 1.0)", fillcolor="#ECC8FF", peripheries=2];
+        VPA_C [label="VPA_C — total VPA (V 8.5 L)\nsaturable albumin binding\nBmax 170, Kd 17.6 mg/L (Cramer 1986)", fillcolor="#E0AAFF", peripheries=2, penwidth=2.0];
+        VPA_free [label="Unbound VPA\nfu 0.10 → 0.18 as total rises", fillcolor="#F0D0FF"];
+        VPA_met [label="VPA elimination\nunbound CL 3.8 L/h × induction^0.37\n(UGT, β-oxidation, CYP2C9)", fillcolor="#F0D0FF"];
+        LEV_gut [label="LEV_GUT\n(ka 2/h, F 1.0)", fillcolor="#E8CCFF", peripheries=2];
+        LEV_C [label="LEV_C / LEV_P — 2-compartment\nV1 26 L, V2 16 L (Ramael 2006)", fillcolor="#DDB0FF", peripheries=2, penwidth=2.0];
+        LEV_E [label="LEV_E — brain effect site\nkeo 2.1/h (Finnema 2019 PET)", fillcolor="#DDB0FF", peripheries=2];
+        LEV_met [label="Renal excretion 3.8 L/h × CrCl/100\n+ hydrolysis to inactive ucb L057", fillcolor="#ECD4FF"];
+        CBZ_gut [label="CBZ_GUT\n(ka 0.3/h, F 0.8)", fillcolor="#E4C8FF", peripheries=2];
+        CBZ_C [label="CBZ_C (V 70 L)\nCL 1.39 L/h × ENZ\nt½ 35 h single dose → 15 h chronic", fillcolor="#D8A8FF", peripheries=2, penwidth=2.0];
+        CBZ_E [label="CBZE_C — CBZ-10,11-epoxide\nactive, ~equipotent; CBZ-E/CBZ 0.23", fillcolor="#E8D0FF", peripheries=2];
+        CBZ_auto [label="ENZ — CYP3A4/UGT induction state\nup to 3× (t½ ~6 days)", fillcolor="#EEDCFF", peripheries=2, penwidth=2.0];
+        EH [label="Epoxide hydrolase\n(CBZ-E clearance)", fillcolor="#F2E2FF"];
+        LTG_gut [label="LTG_GUT\n(ka 1.5/h, F 0.98)\nlabel titration", fillcolor="#E6CCFF", peripheries=2];
+        LTG_C [label="LTG_C (V 77 L)\nCL 1.84 L/h, t½ 29 h", fillcolor="#DAB0FF", peripheries=2, penwidth=2.0];
+        LTG_UGT [label="UGT1A4 glucuronidation\n(LTG-N2-glucuronide)", fillcolor="#ECD8FF"];
+        DDI_VPA_LTG [label="VPA inhibits LTG glucuronidation\nImax 65%, EC50 5.6 mg/L (Gidal 2003)\nLTG t½ 29 → ~70 h", fillcolor="#FFC8FF", shape=diamond, penwidth=1.8];
+        DDI_CBZ_LTG [label="CBZ induces UGT\nLTG CL × ENZ^0.75 (≈2×)\nLTG t½ 29 → 14 h", fillcolor="#FFC8FF", shape=diamond, penwidth=1.8];
+        LZP_C [label="LZP_C / LZP_P — IV lorazepam\nVss 1.3 L/kg, t½ 14 h (Greenblatt 1979)", fillcolor="#E0C0FF", peripheries=2];
+        LZP_E [label="LZP_E — brain effect site\nkeo 6/h", fillcolor="#E0C0FF", peripheries=2];
+        EVE_gut [label="EVE_GUT\n(everolimus, once daily)", fillcolor="#E6D0FF", peripheries=2];
+        EVE_C [label="EVE_C — trough 5.6 (2 mg) / 13.9 (5 mg) µg/L\nEXIST-3 low 3–7 / high 9–15", fillcolor="#DCC0FF", peripheries=2];
+        BBB [label="BBB partition Kp = 1 / (1 + p·(PGP − 1))\nunbound brain concentration", fillcolor="#F0E0FF"];
     }
 
     // ===========================
-    // CLUSTER 8: AED PD MECHANISMS
+    // CLUSTER 8: TARGET ENGAGEMENT
     // ===========================
     subgraph cluster_pd {
-        label="AED Pharmacodynamics (PD)\n(Mechanism-Based Seizure Threshold Elevation)";
-        style=filled;
-        color="#224488";
-        fillcolor="#EEF2FF";
-        fontname="Helvetica-Bold";
-        fontsize=12;
-        fontcolor="#224488";
-
-        VPA_GABAT [label="VPA → GABA-T Inhibition\n(Succinic semialdehyde pathway, GABA↑)", fillcolor="#C8D8FF"];
-        VPA_HDAC [label="VPA → HDAC Inhibition\n(Epigenetic: SCN1A mRNA↑)", fillcolor="#C8D8FF"];
-        VPA_NavPD [label="VPA → Nav Partial Block\n(State-dependent, weak)", fillcolor="#D0DCFF"];
-        LEV_SV2A [label="LEV → SV2A Binding\n(Synaptic vesicle protein 2A)", fillcolor="#C4D4FF", penwidth=2.0];
-        LEV_vesicle [label="LEV → Vesicle\nRelease Kinetics Altered", fillcolor="#C4D4FF"];
-        CBZ_Nav [label="CBZ → Nav Slow Inactivation\n(Use-dependent, high-freq block)", fillcolor="#BCCAFF", penwidth=2.0];
-        LTG_Nav [label="LTG → Nav State-Dep Block\n(Slow inact + persistent I_NaP↓)", fillcolor="#C0CEFF", penwidth=2.0];
-        PHT_Nav [label="PHT → Nav Inactivation\n(Frequency-dependent stabilization)", fillcolor="#C4D0FF"];
-        BZD_GABAA [label="BZD → GABA-A Cl- Open\nFrequency↑ (γ2 site, allosteric)", fillcolor="#B8C8FF", penwidth=2.0];
-        GBP_Cav [label="GBP/PGB → Cav2.2 α2δ-1\n(Presynaptic Ca2+ entry↓, Glu release↓)", fillcolor="#C8D4FF"];
-        PER_AMPA [label="Perampanel → AMPA R\n(Non-competitive antagonist, AMPA block)", fillcolor="#CCDDFF"];
-        LCS_Nav [label="Lacosamide → Nav\n(Enhanced slow inactivation + CRMP-2)", fillcolor="#D0E0FF"];
-        ETX_CaT [label="Ethosuximide → T-type Cav3.1\n(Absence epilepsy: thalamic burst↓)", fillcolor="#D4E4FF"];
-        Everolimus_mTOR [label="Everolimus → mTORC1↓\n(TSC/FCD: proliferation↓, seizure↓)", fillcolor="#D8E8FF"];
-        Fen_5HT2C [label="Fenfluramine → 5-HT2C + σ1R\n(Dravet syndrome: seizure↓)", fillcolor="#DCE8FF"];
+        label="Target engagement → threshold shift (common currency DTH)";
+        style=filled; color="#224488"; fillcolor="#EEF2FF"; fontname="Helvetica-Bold"; fontsize=12; fontcolor="#224488";
+        VPA_GABAT [label="VPA → GABA-T inhibition, T-type Ca2+, Na+\n(multi-target; human MRS GABA rise inconsistent,\nPetroff 1999)", fillcolor="#C8D8FF"];
+        VEFF [label="VEFF — slow VPA effect (t½ ~35 h)\nEC50 8 mg/L unbound, weight 2.55", fillcolor="#C8D8FF", peripheries=2, penwidth=2.0];
+        LEV_SV2A [label="SV2A occupancy\nIC50 4.02 mg/L plasma (Finnema 2019)\nweight 1.72", fillcolor="#C4D4FF", penwidth=2.0];
+        LEV_vesicle [label="Vesicle release ↓\n(glutamate > GABA)", fillcolor="#C4D4FF"];
+        Nav_block [label="E_NAV — use-dependent Na+ channel block\n1 − (1 − E_CBZ)(1 − E_LTG), weight 4.12\n(shared binding site, Kuo 1998)", fillcolor="#BCCAFF", penwidth=2.0];
+        CBZ_Nav [label="CBZ + CBZ-E unbound\nEC50 1.5 mg/L", fillcolor="#BCCAFF"];
+        LTG_Nav [label="LTG unbound\nEC50 1.0 mg/L", fillcolor="#C0CEFF"];
+        BZD_GABAA [label="Lorazepam → GABA-A γ2 site\nOcc = Ce/(Ce + 15 µg/L)", fillcolor="#B8C8FF", penwidth=2.0];
+        mTORC1 [label="MTOR — mTORC1 activity\neverolimus IC50 3 µg/L, Imax 0.95", fillcolor="#D8E8FF", peripheries=2, penwidth=2.0];
+        Everolimus_mTOR [label="Everolimus–FKBP12\nallosteric mTORC1 inhibition", fillcolor="#D8E8FF"];
+        Placebo [label="PLAC — placebo response\nPMAX ~ Beta(0.25, 3.2), onset t½ 10 d", fillcolor="#E0E8FF", peripheries=2];
+        Sens [label="Patient sensitivities\nM_NAV, M_SV2A, M_GABA (log-SD 0.86)", fillcolor="#E0E8FF"];
+        Severity [label="Intrinsic severity σ\nlog-SD 1.68, corr 0.45 with log LAM0\n(Rogawski & Johnson 2008)", fillcolor="#FFE0A0", penwidth=2.0];
+        GBP_Cav [label="Gabapentinoids → α2δ-1", fillcolor="#EEEEEE", style="filled,rounded,dashed", color="#888888"];
+        PER_AMPA [label="Perampanel → AMPA", fillcolor="#EEEEEE", style="filled,rounded,dashed", color="#888888"];
+        LCS_Nav [label="Lacosamide → slow inactivation", fillcolor="#EEEEEE", style="filled,rounded,dashed", color="#888888"];
+        ETX_CaT [label="Ethosuximide → T-type Ca2+\n(absence; generalised not modelled)", fillcolor="#EEEEEE", style="filled,rounded,dashed", color="#888888"];
+        Fen_5HT2C [label="Fenfluramine → 5-HT / σ1\n(Dravet)", fillcolor="#EEEEEE", style="filled,rounded,dashed", color="#888888"];
+        PHT_Nav [label="Phenytoin → Na+ channel", fillcolor="#EEEEEE", style="filled,rounded,dashed", color="#888888"];
     }
 
     // ==============================
     // CLUSTER 9: DRUG RESISTANCE
     // ==============================
     subgraph cluster_resistance {
-        label="AED Drug Resistance Mechanisms\n(Pharmacokinetic & Target Hypothesis)";
-        style=filled;
-        color="#AA1100";
-        fillcolor="#FFF2F0";
-        fontname="Helvetica-Bold";
-        fontsize=12;
-        fontcolor="#AA1100";
+        label="Drug resistance: intrinsic severity · transporter · target";
+        style=filled; color="#AA1100"; fillcolor="#FFF2F0"; fontname="Helvetica-Bold"; fontsize=12; fontcolor="#AA1100";
+        Pgp [label="PGP — BBB P-glycoprotein (ABCB1)\nt½ 14 d; target = PGP0·(rate/LAM0)^0.15", fillcolor="#FFCCCC", peripheries=2, penwidth=2.0];
+        COX2 [label="Seizure → glutamate → NMDA → COX-2\n→ P-gp up-regulation (Bauer 2008)", fillcolor="#FFD0D0"];
+        PGP_PET [label="Higher P-gp function in drug-resistant TLE\n(Feldmann 2013, PET)", fillcolor="#FFD8D8"];
+        MRP2 [label="MRP2 / BCRP", fillcolor="#EEEEEE", style="filled,rounded,dashed", color="#888888"];
+        Nav_resist [label="Target hypothesis:\naltered Na+ channel pharmacology", fillcolor="#FFCCCC"];
+        GABAA_resist [label="GABA-A γ2 variants", fillcolor="#FFCCCC"];
+        Refrac_def [label="Drug-resistant epilepsy (ILAE 2010)\nfailure of 2 adequate trials\nmodel: 47% SF on drug 1, 9–11% of failures on drug 2", fillcolor="#FF9999", shape=ellipse, penwidth=2.5];
+    }
 
-        Pgp [label="P-gp (ABCB1/MDR1)\n(BBB efflux pump — major AED transporter)", fillcolor="#FFCCCC", penwidth=2.0];
-        MRP2 [label="MRP2 (ABCC2)\n(BBB & hepatic AED efflux)", fillcolor="#FFCCCC"];
-        BCRP [label="BCRP (ABCG2)\n(Breast cancer resistance protein)", fillcolor="#FFCCCC"];
-        BBB_efflux [label="BBB AED Efflux ↑\n(↓ CNS drug exposure fraction)", fillcolor="#FFB8B8", penwidth=2.0];
-        Nav_resist [label="Nav1.1/Nav1.2\nPharmacoresistant Variants", fillcolor="#FFCCCC"];
-        GABAA_resist [label="GABA-A Subunit\nPharmacoresistant Variants (γ2 loss)", fillcolor="#FFCCCC"];
-        NFKB_MDR [label="NF-κB → MDR1/ABCB1 Transcription↑\n(Seizure-driven transporter upregulation)", fillcolor="#FFD0D0"];
-        Refrac_def [label="Drug-Resistant Epilepsy (DRE)\nFail ≥2 adequate AED trials", fillcolor="#FF9999", shape=ellipse, penwidth=2.5];
-        PK_hypo [label="Pharmacokinetic Hypothesis\n(AED distribution to brain↓)", fillcolor="#FFD8D8"];
-        Target_hypo [label="Target Hypothesis\n(AED binding site altered)", fillcolor="#FFD8D8"];
+    // ==============================
+    // CLUSTER 10: STATUS EPILEPTICUS MODULE
+    // ==============================
+    subgraph cluster_se {
+        label="Status epilepticus module (SE_MODE = 1, time 0 = onset)";
+        style=filled; color="#990000"; fillcolor="#FFF0EC"; fontname="Helvetica-Bold"; fontsize=12; fontcolor="#990000";
+        GABAA_S [label="GABAA — synaptic GABA-A receptors\ninternalise during SE (0.7/h)\n(Naylor 2005; Kapur & Macdonald 1997)", fillcolor="#FFD0C0", peripheries=2, penwidth=2.0];
+        SEON [label="SEON — probability SE ongoing\ndS/dt = −(h_spont + h_drug)·S", fillcolor="#FFB8A0", peripheries=2, penwidth=2.5];
+        H_spont [label="Spontaneous termination\n2.25/h × exp(−t/0.5 h)\n(Alldredge placebo 21%)", fillcolor="#FFE0D0"];
+        H_drug [label="Drug termination\nsigmoid(DTH_SE − patient threshold)\nDTH_SE = 1.55·Occ·GABAA + 0.75·E_SV2A", fillcolor="#FFE0D0"];
+        ESETT [label="ESETT: LEV 60 mg/kg ≈ 47%\n(common-currency weight 1.72 over-predicts 74%)", fillcolor="#FFF0E8"];
     }
 
     // ================================
-    // CLUSTER 10: CLINICAL OUTCOMES
+    // CLUSTER 11: CLINICAL OUTCOMES
     // ================================
     subgraph cluster_clinical {
-        label="Clinical Endpoints & Outcomes\n(Efficacy · Safety · Quality of Life)";
-        style=filled;
-        color="#886600";
-        fillcolor="#FFFCE8";
-        fontname="Helvetica-Bold";
-        fontsize=12;
-        fontcolor="#886600";
-
-        SeizFreq [label="Seizure Frequency\n(episodes/28 days, primary endpoint)", fillcolor="#FFEE88", shape=ellipse, penwidth=2.5];
-        ILAE_outcome [label="ILAE Outcome Classification\n(Class 1: SF; Class 2–6: freq↓)", fillcolor="#FFDD66"];
-        Responder50 [label="≥50% Seizure Reduction\n(Responder — regulatory standard)", fillcolor="#FFDD66"];
-        SeizFreedom [label="Seizure Freedom (SF)\n(12-month SF rate — gold standard)", fillcolor="#FFDD66", penwidth=2.0];
-        SUDEP [label="SUDEP Risk\n(Sudden Unexpected Death — GTCS↑↑)", fillcolor="#FFB800", penwidth=2.5];
-        Cognitive [label="Cognitive Impairment\n(TICS-M, IQ, VPA-induced)", fillcolor="#FFE888"];
-        DeprAnx [label="Depression/Anxiety\n(PHQ-9, GAD-7 — comorbidity 30–50%)", fillcolor="#FFE888"];
-        VPA_Terato [label="VPA Teratogenicity\n(NTD 2–3%, ASD risk, folic acid)", fillcolor="#FFCC44", penwidth=1.8];
-        AED_bone [label="AED-Bone Effects\n(CYP450 VitD catabolism → BMD↓)", fillcolor="#FFEE88"];
-        QOLIE89 [label="QoL: QOLIE-89\n(89-item validated scale)", fillcolor="#FFF088"];
-        Driving [label="Driving Eligibility\n(6–12 mo seizure-free requirement)", fillcolor="#FFF088"];
-        SE_mortality [label="Status Epilepticus\nMortality (10–20%, SRSE >40%)", fillcolor="#FFBB00", penwidth=2.5];
+        label="Clinical read-outs (virtual patients, negative-binomial seizure counts)";
+        style=filled; color="#886600"; fillcolor="#FFFCE8"; fontname="Helvetica-Bold"; fontsize=12; fontcolor="#886600";
+        SeizFreq [label="Seizure rate per 28 days\nRATE = LAM0·exp(−DTH/σ)·[(1−FMT)+FMT·MTOR]·(1−PLAC)", fillcolor="#FFEE88", shape=ellipse, penwidth=2.5];
+        CUMSZ [label="CUMSZ — expected cumulative seizures\n→ NB counts (size 20)", fillcolor="#FFEE88", peripheries=2];
+        Responder50 [label="≥50% responder\n(Cereghino, Matsuo, EXIST-3)", fillcolor="#FFDD66"];
+        SeizFreedom [label="12-month seizure freedom\n(Kwan 2000; Brodie 1995/2007)", fillcolor="#FFDD66", penwidth=2.0];
+        SUDEP [label="CUMSUDEP — SUDEP hazard (illustrative)\n0.3 + 1.5·ln(1 + GTCS/yr) per 1000 py\n(Harden 2017; Hesdorffer 2011)", fillcolor="#FFB800", peripheries=2, penwidth=2.5];
+        TDM_node [label="TDM read-outs: CBZ 4–12, LTG 2.5–15,\nLEV 12–46, VPA 50–100 mg/L (Patsalos 2008)", fillcolor="#FFF088"];
+        SE_term [label="SE termination (%)\nAlldredge 2001, ESETT 2019", fillcolor="#FFBB00", penwidth=2.0];
+        VPA_Terato [label="VPA teratogenicity (not modelled)", fillcolor="#EEEEEE", style="filled,rounded,dashed", color="#888888"];
+        QOL [label="Quality of life (not modelled)", fillcolor="#EEEEEE", style="filled,rounded,dashed", color="#888888"];
+        MESS [label="No disease-modification term\n(immediate vs deferred treatment, MESS 2005)", fillcolor="#FFF6C0"];
     }
 
-    // =========================================
-    // INTER-CLUSTER EDGES
-    // =========================================
-
+    // ============ EDGES ============
     // Genetics → Ion Channels
-    SCN1A -> Nav11 [label="LOF encodes\n→ interneuron↓", color="#CC2244", style=dashed];
-    SCN2A -> Nav12 [label="GOF encodes\n→ axon excit↑", color="#CC2244", style=dashed];
-    SCN8A -> Nav16 [label="GOF encodes\n→ AP firing↑", color="#CC2244", style=dashed];
-    KCNQ2 -> Kv72 [label="LOF encodes\n→ M-current↓", color="#CC2244", style=dashed];
+    SCN1A -> Nav11 [label="LOF\n→ interneuron firing↓", color="#CC2244", style=dashed];
+    SCN2A -> Nav12 [label="GOF/LOF", color="#CC2244", style=dashed];
+    SCN8A -> Nav16 [label="GOF\n→ AP firing↑", color="#CC2244", style=dashed];
+    KCNQ2 -> Kv72 [label="LOF\n→ M-current↓", color="#CC2244", style=dashed];
     KCNQ3 -> Kv73 [label="encodes", color="#CC2244", style=dashed];
-    GABRG2 -> GABA_A_g2 [label="LOF encodes\n→ BZD response↓", color="#CC2244", style=dashed];
-    GABRA1 -> GABA_A_a1 [label="LOF encodes\n→ IPSP↓", color="#CC2244", style=dashed];
-    GABRB3 -> GABA_A [label="LOF encodes\n→ Cl- gating↓", color="#CC2244", style=dashed];
-    DEPDC5 -> SeizThresh [label="LOF: mTORC1↑\n→ cortical dysplasia→Θ↓", color="#CC2244"];
-    TSC1 -> Everolimus_mTOR [label="TSC pathway\n(tuberin-hamartin complex)", color="#CC2244", style=dotted];
-    TSC2 -> Everolimus_mTOR [label="TSC pathway", color="#CC2244", style=dotted];
-    CDKL5 -> GABA_A [label="CDKL5 phosphorylates\nGABA-A subunit", color="#CC2244", style=dashed];
+    GABRG2 -> GABA_A_g2 [label="LOF\n→ BZD response↓", color="#CC2244", style=dashed];
+    GABRA1 -> GABA_A_a1 [label="LOF\n→ IPSC↓", color="#CC2244", style=dashed];
+    GABRB3 -> GABA_A [label="LOF", color="#CC2244", style=dashed];
+    TSC1 -> mTORC1 [label="hamartin LOF\n→ mTORC1↑", color="#CC2244", arrowhead=tee];
+    TSC2 -> mTORC1 [label="tuberin LOF\n→ mTORC1↑ (FMT > 0)", color="#CC2244", arrowhead=tee, penwidth=1.8];
+    DEPDC5 -> mTORC1 [label="GATOR1 LOF\n→ mTORC1↑", color="#CC2244", arrowhead=tee];
+    CDKL5 -> GABA_A [label="kinase\nsubstrates", color="#CC2244", style=dashed];
     STXBP1 -> VGAT [label="Munc18-1 LOF\n→ vesicle fusion↓", color="#CC2244", style=dashed];
-
-    // Genetics → Network
-    SCN1A -> PV_INT [label="Nav1.1 LOF\n→ PV+ interneuron↓", color="#880000", penwidth=1.8];
-    SCN2A -> CA1 [label="Nav1.2 GOF\n→ pyramidal excitability↑", color="#880000"];
+    SCN1A -> PV_INT [label="Nav1.1 LOF\n→ PV+ firing↓", color="#880000", penwidth=1.8];
+    SCN2A -> CA1 [label="axon initial\nsegment", color="#880000"];
 
     // Acquired → Network
-    MTS -> MossyFiber [label="hippocampal\nCA1/CA3 scar→sprouting", color="#994400"];
+    MTS -> MossyFiber [label="sclerosis\n→ sprouting", color="#994400"];
     MTS -> DG [label="granule cell\ndispersion", color="#994400"];
-    TBI -> SeizThresh [label="BBB disruption\n→ K+ dysreg→Θ↓", color="#994400", style=dashed];
+    TBI -> SeizThresh [label="BBB disruption,\nastrogliosis", color="#994400", style=dashed];
     FCD -> Ictal [label="dysplastic neurons\n→ focal onset", color="#994400"];
-    AE_cause -> NMDA_R [label="Anti-NMDAR Ab\n→ receptor internalization", color="#994400"];
-    Febrile -> MTS [label="prolonged febrile→MTS\n(if >30 min)", color="#994400", style=dashed];
-    StrokeAcq -> CA1 [label="ischemia →\nCA1 hyperexcitability", color="#994400", style=dashed];
-    CNS_Infect -> SeizThresh [label="BBB disruption\n+ neuroinflammation", color="#994400", style=dashed];
+    FCD -> mTORC1 [label="somatic MTOR-\npathway variants", color="#994400", style=dashed];
+    AE_cause -> NMDA_R [label="anti-NMDAR Ab\n→ internalisation", color="#994400", arrowhead=tee];
+    Febrile -> MTS [label="prolonged febrile SE\n(association)", color="#994400", style=dashed];
+    StrokeAcq -> CA1 [label="ischaemic\nlesion", color="#994400", style=dashed];
+    CNS_Infect -> SeizThresh [label="neuroinflammation", color="#994400", style=dashed];
 
-    // Ion Channels → GABAergic
-    Nav11 -> PV_INT [label="Nav1.1 drives\nPV+ AP firing", color="#1144BB"];
-    Nav11 -> GAD65 [label="interneuron drive\n→ GABA synthesis", color="#1144BB", style=dashed];
-    Kv72 -> Mcurrent [label="heterotet\nsubunit", color="#1144BB"];
-    Kv73 -> Mcurrent [label="heterotet\nsubunit", color="#1144BB"];
-    BKchan -> Postictal [label="Ca2+→BK→K+ efflux\n→ repolarization", color="#1144BB", style=dashed];
+    // Ion channels / GABA / glutamate (unchanged biology)
+    Nav11 -> PV_INT [label="drives PV+\nfiring", color="#1144BB"];
+    Nav11 -> GAD65 [label="interneuron\nactivity", color="#1144BB", style=dashed];
+    Kv72 -> Mcurrent [color="#1144BB"];
+    Kv73 -> Mcurrent [color="#1144BB"];
+    BKchan -> Postictal [label="repolarisation", color="#1144BB", style=dashed];
     SK2chan -> Postictal [label="AHP → burst\ntermination", color="#1144BB", style=dashed];
-
-    // Ion Channels → Network
-    Nav12 -> CA1 [label="Nav1.2 axon initial\nsegment excitability", color="#1144BB"];
-    Nav16 -> Ictal [label="Nav1.6 node of Ranvier\nAP propagation speed", color="#1144BB"];
-    NavPersist -> SeizThresh [label="persistent I_NaP\n→ depolarizing tone→Θ↓", color="#AA0000", penwidth=1.8];
-    Mcurrent -> SeizThresh [label="M-current\n→ sub-threshold repolarization↑Θ", color="#116611", penwidth=1.8];
-    HCN1 -> ThalamusRelay [label="Ih pacemaker\ncurrent in TC loop", color="#1144BB"];
-    HCN2 -> ThalamusRelay [label="Ih thalamic\nburst firing", color="#1144BB"];
-    CaT -> ThalamusRelay [label="T-type Ca2+\nburst firing (absence)", color="#1144BB", penwidth=1.8];
-    CaN -> VGLUT1 [label="triggers\nGlu vesicle release", color="#1144BB"];
-
-    // GABAergic → Network
-    GAD65 -> GABA_A [label="GABA synthesis→\nvesicle fill", color="#116611"];
-    GAD67 -> GABA_A [label="GABA synthesis\n(constitutive tone)", color="#116611"];
+    Nav12 -> CA1 [label="excitability", color="#1144BB"];
+    Nav16 -> Ictal [label="AP propagation", color="#1144BB"];
+    NavPersist -> SeizThresh [label="persistent I_NaP\n→ depolarising", color="#AA0000", penwidth=1.8];
+    Mcurrent -> SeizThresh [label="stabilises\nmembrane", color="#116611", arrowhead=tee, penwidth=1.8];
+    HCN1 -> ThalamusRelay [label="Ih", color="#1144BB"];
+    HCN2 -> ThalamusRelay [label="Ih", color="#1144BB"];
+    CaT -> ThalamusRelay [label="T-type burst\n(absence)", color="#1144BB", penwidth=1.8];
+    CaN -> VGLUT1 [label="triggers\nrelease", color="#1144BB"];
+    GAD65 -> GABA_A [label="GABA\nsynthesis", color="#116611"];
+    GAD67 -> GABA_A [label="tonic GABA", color="#116611"];
     VGAT -> GABA_A [label="vesicle\nloading", color="#116611"];
-    GABA_A -> Cl_influx [label="receptor opening\n→ Cl- flux", color="#116611", penwidth=2.0];
-    GABA_A_a1 -> GABA_A [label="α1 subunit\n(sedative AE)", color="#116611", style=dashed];
-    GABA_A_a2 -> GABA_A [label="α2 subunit\n(anxiolytic AE)", color="#116611", style=dashed];
-    GABA_A_g2 -> BZD_site [label="γ2 harbors\nBZD binding site", color="#116611", style=dashed];
-    BZD_site -> GABA_A [label="allosteric↑\nCl- open frequency", color="#116611", penwidth=1.8];
-    GABA_B -> GIRK [label="Gi→βγ→\nGIRK activation", color="#116611"];
-    GAT1 -> Cl_influx [label="reuptake terminates\nGABA signal", color="#116611", dir=back, style=dashed];
-    Cl_influx -> SeizThresh [label="IPSP\nhyperpolarization↑Θ", color="#116611", penwidth=2.5];
-    GIRK -> SeizThresh [label="K+ efflux\nhyperpolarization↑Θ", color="#116611"];
-    PV_INT -> GABA_A [label="fast perisomatic\ninhibition (basket/axo-ax)", color="#116611", penwidth=1.8];
-    SST_INT -> GABA_B [label="dendritic\nshunting inhibition", color="#116611"];
-    Neurosteroid -> GABA_A [label="δ-subunit extrasynaptic\npotentiation", color="#116611"];
+    GABA_A -> Cl_influx [label="Cl- influx", color="#116611", penwidth=2.0];
+    GABA_A_a1 -> GABA_A [color="#116611", style=dashed];
+    GABA_A_a2 -> GABA_A [color="#116611", style=dashed];
+    GABA_A_g2 -> BZD_site [label="γ2 carries\nBZD site", color="#116611", style=dashed];
+    BZD_site -> GABA_A [label="↑ opening\nfrequency", color="#116611", penwidth=1.8];
+    GABA_B -> GIRK [label="Gi/o βγ", color="#116611"];
+    GAT1 -> GABA_A [label="GABA reuptake", color="#116611", arrowhead=tee, style=dashed];
+    Cl_influx -> SeizThresh [label="hyperpolarisation\n(threshold↑)", color="#116611", arrowhead=tee, penwidth=2.5];
+    GIRK -> SeizThresh [label="K+ efflux", color="#116611", arrowhead=tee];
+    PV_INT -> GABA_A [label="perisomatic\ninhibition", color="#116611", penwidth=1.8];
+    SST_INT -> GABA_B [label="dendritic\ninhibition", color="#116611"];
+    Neurosteroid -> GABA_A [label="extrasynaptic δ", color="#116611"];
+    Gln_Glu -> VGLUT1 [label="substrate", color="#BB5500"];
+    VGLUT1 -> NMDA_R [label="release", color="#BB5500"];
+    VGLUT1 -> AMPA_R [label="release", color="#BB5500"];
+    VGLUT2 -> ThalamusRelay [label="thalamic", color="#BB5500"];
+    NMDA_R -> Ca_NMDA [label="Ca2+ influx", color="#BB5500", penwidth=2.0];
+    Mg_block -> NMDA_R [label="voltage-dependent\nblock", color="#BB5500", arrowhead=tee, style=dashed];
+    AMPA_R -> Ictal [label="fast EPSP", color="#BB5500", penwidth=2.0];
+    Ca_NMDA -> SeizThresh [label="excitotoxicity", color="#BB5500", penwidth=1.8];
+    Ca_NMDA -> MTS [label="neuronal loss", color="#BB5500", style=dashed];
+    EAAT1 -> NMDA_R [label="Glu uptake", color="#BB5500", arrowhead=tee];
+    EAAT2 -> NMDA_R [label="Glu uptake (~90%)", color="#BB5500", arrowhead=tee];
+    mGluR1 -> Ca_NMDA [label="IP3", color="#BB5500"];
+    mGluR2 -> VGLUT1 [label="presynaptic\nrelease↓", color="#BB5500", arrowhead=tee];
+    Kainate_R -> CA3 [label="CA3 bursts", color="#BB5500"];
+    AMPA_traffic -> AMPA_R [label="GluA1\ninsertion", color="#BB5500", style=dashed];
 
-    // Glutamatergic → Network
-    Gln_Glu -> VGLUT1 [label="Glu substrate\nfor vesicle load", color="#BB5500"];
-    VGLUT1 -> NMDA_R [label="Glu vesicle\nrelease (cortex)", color="#BB5500"];
-    VGLUT2 -> ThalamusRelay [label="thalamic Glu\nrelease", color="#BB5500"];
-    NMDA_R -> Ca_NMDA [label="Ca2+ influx\n(V>-55 mV)", color="#BB5500", penwidth=2.0];
-    Mg_block -> NMDA_R [label="voltage-dep Mg2+\nblock at rest", color="#BB5500", dir=none, style=dashed];
-    AMPA_R -> Ictal [label="fast EPSP→\nburst initiation", color="#BB5500", penwidth=2.0];
-    Ca_NMDA -> SeizThresh [label="excitotoxicity\n+ LTP→Θ↓", color="#BB5500", penwidth=1.8];
-    Ca_NMDA -> MTS [label="neuronal loss\n→ MTS formation", color="#BB5500", style=dashed];
-    EAAT1 -> NMDA_R [label="Glu reuptake\nlimits activation", color="#BB5500", dir=back];
-    EAAT2 -> NMDA_R [label="Glu reuptake\n(~95%)", color="#BB5500", dir=back];
-    mGluR1 -> Ca_NMDA [label="IP3→Ca2+\nrelease ER", color="#BB5500"];
-    mGluR2 -> VGLUT1 [label="presynaptic\nGlu release↓", color="#BB5500", dir=back];
-    Kainate_R -> CA3 [label="CA3 burst\nfacilitation", color="#BB5500"];
-    AMPA_traffic -> AMPA_R [label="LTP insertion\nof GluA1", color="#BB5500", style=dashed];
+    // Network
+    CA3 -> CA1 [label="Schaffer", color="#666600", penwidth=1.5];
+    CA3 -> CA3 [label="recurrent\ncollaterals", color="#666600", style=dashed];
+    DG -> CA3 [label="mossy fibres", color="#666600"];
+    MossyFiber -> CA3 [label="aberrant\nrecurrent circuit", color="#666600", penwidth=1.8];
+    ThalamusRelay -> CortexL5 [label="3 Hz spike-wave\n(absence)", color="#666600", penwidth=1.5];
+    ThalamusReticular -> ThalamusRelay [label="GABAergic", color="#666600", arrowhead=tee];
+    CA1 -> Ictal [label="propagation", color="#666600", penwidth=1.8];
+    Interictal -> Ictal [label="transition", color="#996600", style=dashed];
+    Ictal -> Synchrony [color="#880000", penwidth=2.0];
+    SeizThresh -> Ictal [label="DTH↑ → seizure\nhazard↓", color="#116611", arrowhead=tee, penwidth=2.5];
+    Ictal -> Postictal [color="#666600"];
+    Ictal -> SE_early [label="continuous\n≥5 min", color="#990000", penwidth=2.0];
+    SE_early -> SE_estab [label="BZD fails", color="#990000", penwidth=2.0];
+    SE_estab -> SE_refrac [label="2nd line fails", color="#990000", penwidth=2.5];
 
-    // Network Dynamics internal
-    CA3 -> CA1 [label="Schaffer\ncollaterals", color="#666600", penwidth=1.5];
-    CA3 -> CA3 [label="recurrent collaterals\n→ burst amplification", color="#666600", style=dashed];
-    DG -> CA3 [label="mossy fibers\n(dentate gating role)", color="#666600"];
-    MossyFiber -> CA3 [label="aberrant recurrent\ncircuits (epileptogenic)", color="#666600", penwidth=1.8];
-    ThalamusRelay -> CortexL5 [label="TC oscillation\n(3 Hz spike-wave — absence)", color="#666600", penwidth=1.5];
-    ThalamusReticular -> ThalamusRelay [label="GABA phasic\ninhibition (burst modulation)", color="#666600"];
-    CA1 -> Ictal [label="hippocampal output\n→ seizure propagation", color="#666600", penwidth=1.8];
-    Interictal -> Ictal [label="IED → ictal\ntransition (synchrony↑)", color="#996600", style=dashed, penwidth=1.5];
-    Ictal -> Synchrony [label="E/I imbalance\ndrives synchrony", color="#880000", penwidth=2.0];
-    Synchrony -> SeizThresh [label="positive feedback\nlowers Θ", color="#880000", penwidth=1.8];
-    Ictal -> Postictal [label="post-seizure\nGABA surge + ATP↓", color="#666600"];
-    Ictal -> SE_early [label="if continuous\n>5 min", color="#990000", penwidth=2.0];
-    SE_early -> SE_estab [label="if >30 min\n(BZD tolerance starts)", color="#990000", penwidth=2.0];
-    SE_estab -> SE_refrac [label="if >60 min\n(GABA-A internalized)", color="#990000", penwidth=2.5];
+    // PK internal
+    VPA_gut -> VPA_C [label="ka 0.6/h", color="#551199"];
+    VPA_C -> VPA_free [label="binding\nequilibrium", color="#551199", dir=both];
+    VPA_free -> VPA_met [label="CLu·Cu", color="#551199"];
+    LEV_gut -> LEV_C [label="ka 2/h", color="#551199"];
+    LEV_C -> LEV_E [label="keo 2.1/h", color="#551199"];
+    LEV_C -> LEV_met [label="CL 3.8 L/h", color="#551199"];
+    CBZ_gut -> CBZ_C [label="ka 0.3/h", color="#551199"];
+    CBZ_C -> CBZ_E [label="CYP3A4\n(40% of CL)", color="#551199"];
+    CBZ_C -> CBZ_auto [label="induces\n(EC50 2 mg/L)", color="#551199"];
+    CBZ_auto -> CBZ_C [label="CL × ENZ\n(autoinduction)", color="#551199", style=dashed];
+    CBZ_E -> EH [label="hydrolysis", color="#551199"];
+    LTG_gut -> LTG_C [label="ka 1.5/h", color="#551199"];
+    LTG_C -> LTG_UGT [label="CL", color="#551199"];
+    VPA_C -> DDI_VPA_LTG [color="#AA00AA"];
+    DDI_VPA_LTG -> LTG_UGT [label="inhibits", color="#AA00AA", arrowhead=tee, penwidth=1.8];
+    VPA_C -> EH [label="inhibits\n(CBZ-E↑)", color="#AA00AA", arrowhead=tee];
+    CBZ_auto -> DDI_CBZ_LTG [color="#AA00AA"];
+    DDI_CBZ_LTG -> LTG_UGT [label="induces", color="#AA00AA", penwidth=1.8];
+    CBZ_auto -> VPA_met [label="induces\n(VPA trough −28%)", color="#AA00AA"];
+    LZP_C -> LZP_E [label="keo 6/h", color="#551199"];
+    EVE_gut -> EVE_C [label="ka 1.5/h", color="#551199"];
 
-    // Drug PK internal
-    VPA_gut -> VPA_C [label="ka=1.2/h", color="#551199"];
-    VPA_C -> VPA_P [label="Q=0.23 L/h", color="#551199"];
-    VPA_P -> VPA_C [label="redistribution", color="#551199", style=dashed];
-    VPA_C -> VPA_met [label="CL=0.47 L/h", color="#551199"];
-    LEV_gut -> LEV_C [label="ka=1.5/h", color="#551199"];
-    LEV_C -> LEV_met [label="CL_renal=3.8 L/h", color="#551199"];
-    CBZ_gut -> CBZ_C [label="ka=0.5/h", color="#551199"];
-    CBZ_C -> CBZ_E [label="CYP3A4→CBZ-E\n(fm~40%)", color="#551199"];
-    CBZ_C -> CBZ_auto [label="self-induces\nCYP3A4", color="#551199"];
-    CBZ_auto -> CBZ_C [label="CL↑2× over 2–4 wk\n(autoinduction)", color="#551199", style=dashed];
-    LTG_gut -> LTG_C [label="ka=0.8/h", color="#551199"];
-    LTG_C -> LTG_UGT [label="CL via\nUGT1A4", color="#551199"];
-    DDI_VPA_LTG -> LTG_UGT [label="VPA inhibits\nUGT1A4", color="#AA00AA", penwidth=1.8];
-    DDI_CBZ_LTG -> LTG_UGT [label="CBZ induces CYP3A4\n→ LTG CL↑2×", color="#AA00AA", penwidth=1.8];
+    // PK → BBB → targets
+    VPA_free -> BBB [color="#224488"];
+    LEV_E -> BBB [color="#224488"];
+    CBZ_C -> BBB [label="fu 0.25", color="#224488"];
+    CBZ_E -> BBB [label="fu 0.50", color="#224488"];
+    LTG_C -> BBB [label="fu 0.45", color="#224488"];
+    Pgp -> BBB [label="efflux\n(p = 0.1–0.3, assumed)", color="#AA1100", arrowhead=tee, penwidth=2.0];
+    BBB -> VPA_GABAT [color="#224488"];
+    BBB -> LEV_SV2A [color="#224488", penwidth=1.8];
+    BBB -> CBZ_Nav [color="#224488", penwidth=1.8];
+    BBB -> LTG_Nav [color="#224488", penwidth=1.8];
+    VPA_GABAT -> VEFF [label="slow onset", color="#224488"];
+    CBZ_Nav -> Nav_block [color="#224488", penwidth=2.0];
+    LTG_Nav -> Nav_block [color="#224488", penwidth=2.0];
+    LEV_SV2A -> LEV_vesicle [color="#224488"];
+    LZP_E -> BZD_GABAA [color="#224488", penwidth=1.8];
+    EVE_C -> Everolimus_mTOR [color="#224488"];
+    Everolimus_mTOR -> mTORC1 [label="inhibits", color="#224488", arrowhead=tee, penwidth=2.0];
 
-    // PK → PD
-    VPA_C -> VPA_GABAT [label="CNS VPA\n(fu=0.10)", color="#224488", penwidth=1.8];
-    VPA_C -> VPA_HDAC [label="epigenetic\neffect", color="#224488"];
-    VPA_C -> VPA_NavPD [label="partial Nav\nblock", color="#224488"];
-    LEV_C -> LEV_SV2A [label="SV2A\noccupancy", color="#224488", penwidth=1.8];
-    LEV_SV2A -> LEV_vesicle [label="slows vesicle\nrefilling kinetics", color="#224488"];
-    CBZ_C -> CBZ_Nav [label="use-dependent\nblock", color="#224488", penwidth=2.0];
-    CBZ_E -> CBZ_Nav [label="active metabolite\ncontributes", color="#224488", style=dashed];
-    LTG_C -> LTG_Nav [label="state-dep block\n+ persistent I_NaP↓", color="#224488", penwidth=2.0];
+    // Engagement → biology and threshold
+    Nav_block -> NavSlowInact [label="stabilises\ninactivated state", color="#224488"];
+    Nav_block -> NavPersist [label="I_NaP↓", color="#224488", arrowhead=tee];
+    LEV_vesicle -> VGLUT1 [label="release↓", color="#224488", arrowhead=tee, style=dashed];
+    VPA_GABAT -> GAT1 [style=invis];
+    BZD_GABAA -> BZD_site [label="γ2 site", color="#224488", penwidth=2.0];
+    Nav_block -> SeizThresh [label="4.12 × M_NAV × E", color="#1144BB", penwidth=2.5];
+    LEV_SV2A -> SeizThresh [label="1.72 × M_SV2A × E", color="#1144BB", penwidth=2.0];
+    VEFF -> SeizThresh [label="2.55 × M_GABA × VEFF", color="#116611", penwidth=2.0];
+    Sens -> SeizThresh [label="scales", color="#224488", style=dashed];
+    mTORC1 -> SeizFreq [label="FMT share\nof seizure drive", color="#CC2244", penwidth=1.8];
+    GBP_Cav -> CaN [color="#888888", style=dashed, arrowhead=tee];
+    PER_AMPA -> AMPA_R [color="#888888", style=dashed, arrowhead=tee];
+    LCS_Nav -> NavSlowInact [color="#888888", style=dashed];
+    ETX_CaT -> CaT [color="#888888", style=dashed, arrowhead=tee];
+    PHT_Nav -> NavFastInact [color="#888888", style=dashed];
+    Fen_5HT2C -> SeizThresh [color="#888888", style=dashed];
 
-    // PD → Ion Channels / GABA / Glutamate
-    VPA_GABAT -> GAD65 [label="GABA-T↓ → GABA↑\n(increased inhibitory tone)", color="#224488", style=dashed, penwidth=1.8];
-    VPA_HDAC -> SCN1A [label="↑Nav1.1 mRNA\n(interneuron rescue)", color="#224488", style=dashed];
-    CBZ_Nav -> NavSlowInact [label="enhances slow\ninactivated state", color="#224488", penwidth=1.8];
-    LTG_Nav -> NavPersist [label="I_NaP↓\n(sub-threshold stabilization)", color="#224488", penwidth=1.8];
-    PHT_Nav -> NavFastInact [label="stabilizes\nfast-inactivated state", color="#224488"];
-    LEV_vesicle -> VGLUT1 [label="Glu release↓\n(synaptic vesicle cycling)", color="#224488", style=dashed];
-    LEV_vesicle -> VGAT [label="GABA release\nkinetics modulated", color="#224488", style=dashed];
-    BZD_GABAA -> BZD_site [label="allosteric\nγ2 binding", color="#224488", penwidth=2.0];
-    GBP_Cav -> CaN [label="α2δ-1 subunit\nbinding→Cav2.2↓", color="#224488", penwidth=1.8];
-    PER_AMPA -> AMPA_R [label="non-competitive\nAMPA block", color="#224488", penwidth=1.8];
-    ETX_CaT -> CaT [label="T-type Ca2+\nblock→TC burst↓", color="#224488", penwidth=1.8];
-    Everolimus_mTOR -> DEPDC5 [label="mTORC1 pathway\ndownstream target", color="#224488", style=dotted];
-    Fen_5HT2C -> SeizThresh [label="5-HT2C/σ1R\n→Θ↑ (Dravet)", color="#224488", style=dashed];
+    // Resistance
+    Ictal -> COX2 [label="seizure\nburden", color="#AA1100", style=dashed];
+    COX2 -> Pgp [label="up-regulation", color="#AA1100", penwidth=1.8];
+    PGP_PET -> Pgp [style=dotted, color="#AA1100"];
+    MRP2 -> BBB [color="#888888", style=dashed, arrowhead=tee];
+    Nav_resist -> Nav_block [label="lumped into\nM_NAV", color="#AA1100", style=dashed, arrowhead=tee];
+    GABAA_resist -> BZD_GABAA [color="#AA1100", style=dashed, arrowhead=tee];
+    Severity -> SeizFreq [label="divides DTH\n(shared by all drugs)", color="#AA1100", penwidth=2.0];
+    Severity -> Refrac_def [label="high σ", color="#AA1100", penwidth=2.0];
 
-    // PD → Seizure Threshold
-    VPA_GABAT -> SeizThresh [label="GABA↑→Θ↑\n(indirect response)", color="#116611", penwidth=2.5];
-    CBZ_Nav -> SeizThresh [label="Nav block→\nmembrane stability↑Θ", color="#1144BB", penwidth=2.5];
-    LTG_Nav -> SeizThresh [label="I_NaP↓ + Nav\n→ Θ↑", color="#1144BB", penwidth=2.0];
-    BZD_GABAA -> SE_early [label="IV BZD aborts\nearly SE (first-line)", color="#1144BB", penwidth=2.5];
-    LEV_vesicle -> Synchrony [label="synchrony↓\n(SV2A mechanism)", color="#1144BB"];
-    PER_AMPA -> Ictal [label="AMPA block→\nictal duration↓", color="#1144BB"];
+    // SE module
+    SE_early -> SEON [label="SE onset\n(S = 1)", color="#990000", penwidth=2.0];
+    SEON -> GABAA_S [label="internalisation\nwhile seizing", color="#990000", arrowhead=tee, penwidth=1.8];
+    BZD_GABAA -> H_drug [label="Occ", color="#990000"];
+    GABAA_S -> H_drug [label="× receptors left\n(BZD loses efficacy with delay)", color="#990000", penwidth=1.8];
+    LEV_SV2A -> H_drug [label="E_SV2A", color="#990000"];
+    H_spont -> SEON [label="terminates", color="#990000", arrowhead=tee];
+    H_drug -> SEON [label="terminates", color="#990000", arrowhead=tee, penwidth=2.0];
+    SEON -> SE_term [style=dotted, color="#886600"];
+    ESETT -> H_drug [style=dotted, color="#990000"];
 
-    // Resistance → PK
-    Pgp -> BBB_efflux [label="major driver\nof efflux", color="#AA1100", penwidth=2.0];
-    MRP2 -> BBB_efflux [label="contributes\n(VPA, CBZ)", color="#AA1100"];
-    BCRP -> BBB_efflux [label="contributes\n(LTG, CBZ)", color="#AA1100"];
-    BBB_efflux -> VPA_C [label="CNS VPA fraction↓\n(P-gp substrate)", color="#AA1100", style=dashed, penwidth=1.8];
-    BBB_efflux -> LEV_C [label="CNS LEV fraction↓", color="#AA1100", style=dashed];
-    BBB_efflux -> CBZ_C [label="CNS CBZ↓\n(strong P-gp substrate)", color="#AA1100", style=dashed, penwidth=1.8];
-    Nav_resist -> CBZ_Nav [label="altered binding site\n→ CBZ affinity↓", color="#AA1100", style=dashed];
-    GABAA_resist -> BZD_GABAA [label="γ2 variant→\nBZD potentiation↓", color="#AA1100", style=dashed];
-    NFKB_MDR -> Pgp [label="transcriptional\nupregulation", color="#AA1100", penwidth=1.8];
-    Ictal -> NFKB_MDR [label="seizure-driven\nNF-κB activation", color="#AA1100", style=dashed];
-    BBB_efflux -> Refrac_def [label="pharmacokinetic\nhypothesis→DRE", color="#AA1100", penwidth=2.0];
-    Target_hypo -> Refrac_def [label="target altered\nhypothesis", color="#AA1100", penwidth=1.5];
-    PK_hypo -> Refrac_def [label="PK distribution\nhypothesis", color="#AA1100", penwidth=1.5];
-
-    // Network → Clinical
-    SeizThresh -> SeizFreq [label="Θ↓ → seizure\nfrequency↑", color="#886600", penwidth=2.5];
-    Ictal -> SeizFreq [label="each ictal event\n= +1 episode", color="#886600", penwidth=2.0];
-    SeizFreq -> ILAE_outcome [label="ILAE\nclassification", color="#886600", penwidth=1.5];
-    SeizFreq -> Responder50 [label="≥50% freq\nreduction", color="#886600", penwidth=1.5];
-    Responder50 -> SeizFreedom [label="complete\nsuppression", color="#886600"];
-    Refrac_def -> SeizFreedom [label="DRE impairs\nSF rate", color="#AA1100", penwidth=2.0];
-    Ictal -> SUDEP [label="nocturnal GTCS\n→ SUDEP risk↑↑", color="#880000", penwidth=2.5];
-    SeizFreq -> SUDEP [label="frequency\n∝ SUDEP risk", color="#880000", penwidth=1.8];
-    SE_refrac -> SE_mortality [label="super-refractory SE\n→ mortality 10–20%", color="#880000", penwidth=2.5];
-    VPA_C -> VPA_Terato [label="1st trimester\nexposure", color="#886600", penwidth=1.8];
-    VPA_C -> AED_bone [label="CYP2C9 induces\nVitD catabolism", color="#886600", style=dashed];
-    CBZ_C -> AED_bone [label="CYP3A4 induces\nVitD catabolism", color="#886600", style=dashed];
-    Cognitive -> QOLIE89 [label="cognitive\ndomain score", color="#886600", style=dashed];
-    DeprAnx -> QOLIE89 [label="psychiatric\ndomain score", color="#886600", style=dashed];
-    SeizFreedom -> Driving [label="6–12 mo SF\n→ driving eligible", color="#886600", penwidth=1.5];
-    SeizFreedom -> QOLIE89 [label="major\ndeterminant↑QoL", color="#886600", penwidth=1.8];
-    VPA_C -> Cognitive [label="cognitive side effects\n(attention, IQ, VPA)", color="#886600", style=dashed];
-    Refrac_def -> SUDEP [label="DRE→ persistent\nGTCS→SUDEP↑", color="#AA1100", penwidth=1.8];
+    // Clinical read-outs
+    Placebo -> SeizFreq [label="× (1 − PLAC)", color="#886600", arrowhead=tee];
+    SeizThresh -> SeizFreq [label="exp(−DTH/σ)", color="#886600", arrowhead=tee, penwidth=2.5];
+    SeizFreq -> CUMSZ [label="integrated", color="#886600", penwidth=2.0];
+    SeizFreq -> Pgp [label="(rate/LAM0)^0.15", color="#AA1100", style=dashed];
+    CUMSZ -> Responder50 [style=dotted, color="#886600"];
+    CUMSZ -> SeizFreedom [style=dotted, color="#886600"];
+    SeizFreq -> SUDEP [label="GTCS = 20%\nof seizures", color="#880000", penwidth=1.8];
+    VPA_C -> TDM_node [style=dotted, color="#886600"];
+    CBZ_C -> TDM_node [style=dotted, color="#886600"];
+    LTG_C -> TDM_node [style=dotted, color="#886600"];
+    LEV_C -> TDM_node [style=dotted, color="#886600"];
+    VPA_C -> VPA_Terato [color="#888888", style=dashed];
+    SeizFreedom -> QOL [color="#888888", style=dashed];
+    MESS -> SeizFreq [style=dotted, color="#886600"];
+    Refrac_def -> SeizFreedom [label="low", color="#AA1100", arrowhead=tee];
 }

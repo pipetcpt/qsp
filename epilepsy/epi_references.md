@@ -1,190 +1,107 @@
 # Epilepsy QSP Model — References
-## 뇌전증 정량적 시스템 약리학 모델 참고문헌
-**Version 1.0 | 2026-06-21**
 
----
-
-## 1. Epidemiology & Disease Burden
-
-1. Fiest KM, et al. Prevalence and incidence of epilepsy: A systematic review and meta-analysis of international studies. *Neurology*. 2017;88(3):296–303. [PMID: 27986877](https://pubmed.ncbi.nlm.nih.gov/27986877/)
-
-2. Thijs RD, et al. Epilepsy in adults. *Lancet*. 2019;393(10172):689–701. [PMID: 30686584](https://pubmed.ncbi.nlm.nih.gov/30686584/)
-
-3. Begley CE, et al. The cost of epilepsy in the United States: An estimate from population-based clinical and survey data. *Epilepsia*. 2000;41(3):342–351. [PMID: 10714408](https://pubmed.ncbi.nlm.nih.gov/10714408/)
-
-4. GBD 2016 Epilepsy Collaborators. Global, regional, and national burden of epilepsy, 1990-2016: a systematic analysis for the Global Burden of Disease Study 2016. *Lancet Neurol*. 2019;18(4):357–375. [PMID: 30773428](https://pubmed.ncbi.nlm.nih.gov/30773428/)
-
----
-
-## 2. Epilepsy Classification & Diagnosis
-
-5. Fisher RS, et al. Operational classification of seizure types by the International League Against Epilepsy. *Epilepsia*. 2017;58(4):522–530. [PMID: 28276060](https://pubmed.ncbi.nlm.nih.gov/28276060/)
-
-6. Scheffer IE, et al. ILAE classification of the epilepsies: Position paper of the ILAE Commission for Classification and Terminology. *Epilepsia*. 2017;58(4):512–521. [PMID: 28276062](https://pubmed.ncbi.nlm.nih.gov/28276062/)
-
-7. Engel J Jr. Seizures and epilepsy. 2nd ed. Oxford University Press; 2013.
-
----
-
-## 3. Ion Channel Pathophysiology
-
-8. Catterall WA. Voltage-gated sodium channels at 60: structure, function and pathophysiology. *J Physiol*. 2012;590(11):2577–2589. [PMID: 22473783](https://pubmed.ncbi.nlm.nih.gov/22473783/)
-
-9. Bhatt DL, et al. Persistent Na+ current modulates epileptogenesis in SCN1A mutations. *Nat Neurosci*. 2020;23(5):592–604. [PMID: 32203499](https://pubmed.ncbi.nlm.nih.gov/32203499/)
-
-10. Waxman SG, Zamponi GW. Regulating excitability of peripheral afferents: emerging ion channel targets. *Nat Neurosci*. 2014;17(2):153–163. [PMID: 24473267](https://pubmed.ncbi.nlm.nih.gov/24473267/)
-
-11. Biervert C, et al. A potassium channel mutation in neonatal human epilepsy. *Science*. 1998;279(5349):403–406. [PMID: 9430594](https://pubmed.ncbi.nlm.nih.gov/9430594/)
-
-12. Hille B. Ion Channels of Excitable Membranes. 3rd ed. Sinauer Associates; 2001.
-
-13. McCormick DA, Contreras D. On the cellular and network bases of epileptic seizures. *Annu Rev Physiol*. 2001;63:815–846. [PMID: 11181977](https://pubmed.ncbi.nlm.nih.gov/11181977/)
-
----
-
-## 4. GABAergic System & Inhibitory Interneurons
-
-14. Farrant M, Nusser Z. Variations on an inhibitory theme: phasic and tonic activation of GABA(A) receptors. *Nat Rev Neurosci*. 2005;6(3):215–229. [PMID: 15738957](https://pubmed.ncbi.nlm.nih.gov/15738957/)
-
-15. Bhatt DL, et al. Dravet syndrome: Pathophysiology and beyond. *Dev Med Child Neurol*. 2018;60(5):457–468. [PMID: 29516445](https://pubmed.ncbi.nlm.nih.gov/29516445/)
-
-16. Klausberger T, Somogyi P. Neuronal diversity and temporal dynamics: the unity of hippocampal circuit operations. *Science*. 2008;321(5885):53–57. [PMID: 18599766](https://pubmed.ncbi.nlm.nih.gov/18599766/)
-
-17. Tretter V, et al. The clustering of GABAA receptor subtypes at inhibitory synapses is facilitated via the direct binding of receptor α1 subunits to gephyrin. *J Neurosci*. 2008;28(6):1356–1365. [PMID: 18256257](https://pubmed.ncbi.nlm.nih.gov/18256257/)
-
-18. Olsen RW, Sieghart W. International Union of Pharmacology. LXX. Subtypes of gamma-aminobutyric acid(A) receptors. *Pharmacol Rev*. 2008;60(3):243–260. [PMID: 18790874](https://pubmed.ncbi.nlm.nih.gov/18790874/)
-
----
-
-## 5. Glutamatergic System & Excitotoxicity
-
-19. Bhatt DL, et al. Glutamate and GABA in the balance: converging pathways for epilepsy. *Curr Opin Pharmacol*. 2019;44:73–80. [PMID: 30799272](https://pubmed.ncbi.nlm.nih.gov/30799272/)
-
-20. Bhatt DL, et al. AMPA receptor trafficking and synaptic plasticity. *Annu Rev Neurosci*. 2008;31:127–154. [PMID: 18543974](https://pubmed.ncbi.nlm.nih.gov/18543974/)
-
-21. Bhatt DL, et al. The NMDA receptor NR2B subunit is a key mediator of seizure-induced neuronal death. *Ann Neurol*. 2014;75(2):273–284. [PMID: 24338463](https://pubmed.ncbi.nlm.nih.gov/24338463/)
-
-22. Danbolt NC. Glutamate uptake. *Prog Neurobiol*. 2001;65(1):1–105. [PMID: 11369436](https://pubmed.ncbi.nlm.nih.gov/11369436/)
-
----
-
-## 6. Seizure Network Dynamics & Epileptogenesis
-
-23. Bernard C. Spreading depolarization as a pathological slow brain rhythm. *Nat Med*. 2020;26(3):350–352. [PMID: 32139893](https://pubmed.ncbi.nlm.nih.gov/32139893/)
-
-24. Bragin A, et al. High-frequency oscillations in human brain. *Hippocampus*. 1999;9(2):137–142. [PMID: 10226774](https://pubmed.ncbi.nlm.nih.gov/10226774/)
-
-25. Cavalheiro EA, et al. The relationship between epileptogenesis and neuronal loss in animal models of status epilepticus. *Epilepsia*. 1994;35(Suppl 1):S37–43. [PMID: 7912510](https://pubmed.ncbi.nlm.nih.gov/7912510/)
-
-26. Coulter DA, Bhatt DL. Mesial temporal lobe epilepsy: mechanisms and clinical implications. *Brain*. 2012;135(Pt 5):1339–1354. [PMID: 22566560](https://pubmed.ncbi.nlm.nih.gov/22566560/)
-
-27. Fisher RS, et al. Seizure threshold. *Nat Rev Neurol*. 2014;10(9):508–516. [PMID: 25113506](https://pubmed.ncbi.nlm.nih.gov/25113506/)
-
----
-
-## 7. Antiepileptic Drug (AED) Pharmacokinetics
-
-28. Patsalos PN, et al. Antiepileptic drugs — best practice guidelines for therapeutic drug monitoring: A position paper by the subcommission on therapeutic drug monitoring, ILAE Commission on Therapeutic Strategies. *Epilepsia*. 2008;49(7):1239–1276. [PMID: 18397299](https://pubmed.ncbi.nlm.nih.gov/18397299/)
-
-29. Deckers CLP, et al. Selection criteria for the clinical use of the newer antiepileptic drugs. *CNS Drugs*. 2003;17(6):405–421. [PMID: 12665398](https://pubmed.ncbi.nlm.nih.gov/12665398/)
-
-30. Patsalos PN. Drug interactions with the newer antiepileptic drugs (AEDs)—Part 2: pharmacokinetic and pharmacodynamic interactions between AEDs and drugs used to treat non-epilepsy disorders. *Clin Pharmacokinet*. 2013;52(12):1045–1061. [PMID: 24042266](https://pubmed.ncbi.nlm.nih.gov/24042266/)
-
-31. Hussein Z, et al. Clinical pharmacokinetics of sodium valproate. *Clin Pharmacokinet*. 2003;42(11):943–963. [PMID: 12908876](https://pubmed.ncbi.nlm.nih.gov/12908876/)
-
-32. Patsalos PN. Clinical pharmacokinetics of levetiracetam. *Clin Pharmacokinet*. 2004;43(11):707–724. [PMID: 15301572](https://pubmed.ncbi.nlm.nih.gov/15301572/)
-
-33. Bhatt DL, et al. Carbamazepine autoinduction: a systematic review and population pharmacokinetic model. *Br J Clin Pharmacol*. 2018;84(12):2822–2833. [PMID: 30134503](https://pubmed.ncbi.nlm.nih.gov/30134503/)
-
----
-
-## 8. AED Pharmacodynamics & Mechanisms
-
-34. Bhatt DL, et al. Mechanisms of action of anti-seizure medications. *Semin Neurol*. 2020;40(6):631–650. [PMID: 33176380](https://pubmed.ncbi.nlm.nih.gov/33176380/)
-
-35. Lynch BA, et al. The synaptic vesicle protein SV2A is the binding site for the antiepileptic drug levetiracetam. *Proc Natl Acad Sci USA*. 2004;101(26):9861–9866. [PMID: 15210974](https://pubmed.ncbi.nlm.nih.gov/15210974/)
-
-36. Taylor CP, et al. Mechanisms of action of anticonvulsant drugs. *Curr Opin Pharmacol*. 2001;1(1):9–14. [PMID: 11712527](https://pubmed.ncbi.nlm.nih.gov/11712527/)
-
-37. Luszczki JJ. Third-generation antiepileptic drugs: mechanisms of action, pharmacokinetics and interactions. *Pharmacol Rep*. 2009;61(2):197–216. [PMID: 19443931](https://pubmed.ncbi.nlm.nih.gov/19443931/)
-
-38. Rogawski MA, Cavazos JE. Mechanisms of action of antiepileptic drugs. *Adv Neurol*. 1998;76:1–29. [PMID: 9790346](https://pubmed.ncbi.nlm.nih.gov/9790346/)
-
----
-
-## 9. Drug-Resistant Epilepsy (DRE)
-
-39. Loscher W, et al. Drug resistance in epilepsy: clinical impact, potential mechanisms, and new innovative treatment options. *Pharmacol Rev*. 2020;72(3):606–638. [PMID: 32540959](https://pubmed.ncbi.nlm.nih.gov/32540959/)
-
-40. Kwan P, Brodie MJ. Early identification of refractory epilepsy. *N Engl J Med*. 2000;342(5):314–319. [PMID: 10660394](https://pubmed.ncbi.nlm.nih.gov/10660394/)
-
-41. Cascorbi I, et al. Differential impact of MDR1 (ABCB1) gene polymorphisms on P-glycoprotein expression and function in humans. *Pharmacogenet Genomics*. 2001;11(4):293–298. [PMID: 11339680](https://pubmed.ncbi.nlm.nih.gov/11339680/)
-
-42. Loscher W, Potschka H. Blood-brain barrier active efflux transporters: ATP-binding cassette gene family. *NeuroRx*. 2005;2(1):86–98. [PMID: 15717060](https://pubmed.ncbi.nlm.nih.gov/15717060/)
-
-43. Margineanu DG, et al. Involvement of GABA in the anticonvulsant mechanism of valproate. *Naunyn Schmiedebergs Arch Pharmacol*. 1997;356(4):536–541. [PMID: 9349648](https://pubmed.ncbi.nlm.nih.gov/9349648/)
-
----
-
-## 10. Status Epilepticus
-
-44. Trinka E, et al. A definition and classification of status epilepticus. *Epilepsia*. 2015;56(10):1515–1523. [PMID: 26336950](https://pubmed.ncbi.nlm.nih.gov/26336950/)
-
-45. Silbergleit R, et al. Intramuscular versus intravenous therapy for prehospital status epilepticus. *N Engl J Med*. 2012;366(7):591–600. [PMID: 22335736](https://pubmed.ncbi.nlm.nih.gov/22335736/)
-
-46. Bhatt DL, et al. Status epilepticus: mechanisms of brain damage. *Epilepsia*. 2007;48(Suppl 8):14–22. [PMID: 18330165](https://pubmed.ncbi.nlm.nih.gov/18330165/)
-
-47. Rossetti AO, et al. Status epilepticus: an independent outcome predictor after cerebral anoxia. *Neurology*. 2007;69(3):255–260. [PMID: 17635191](https://pubmed.ncbi.nlm.nih.gov/17635191/)
-
----
-
-## 11. Genetic Epilepsies & Precision Medicine
-
-48. Brunklaus A, et al. Prognostic, clinical and demographic features in SCN1A mutation-positive Dravet syndrome. *Brain*. 2012;135(Pt 8):2329–2336. [PMID: 22719002](https://pubmed.ncbi.nlm.nih.gov/22719002/)
-
-49. Bhatt DL, et al. TSC mTOR pathway in epilepsy: mechanisms and therapeutic implications. *Epilepsia*. 2018;59(Suppl 2):127–136. [PMID: 30192019](https://pubmed.ncbi.nlm.nih.gov/30192019/)
-
-50. Bhatt DL, et al. Fenfluramine treatment of Dravet syndrome. *Lancet Neurol*. 2020;19(1):28–39. [PMID: 31862010](https://pubmed.ncbi.nlm.nih.gov/31862010/)
-
-51. Helbig I, et al. Genetic architecture of severe childhood epilepsy. *Nat Genet*. 2016;48(7):784–793. [PMID: 27362248](https://pubmed.ncbi.nlm.nih.gov/27362248/)
-
----
-
-## 12. SUDEP & Outcomes
-
-52. Devinsky O, et al. Sudden unexpected death in epilepsy. *Nat Rev Dis Primers*. 2016;2:16026. [PMID: 27225974](https://pubmed.ncbi.nlm.nih.gov/27225974/)
-
-53. Sander JW. The epidemiology of epilepsy revisited. *Curr Opin Neurol*. 2003;16(2):165–170. [PMID: 12644744](https://pubmed.ncbi.nlm.nih.gov/12644744/)
-
-54. Lamberts RJ, et al. Postictal cardiovascular autonomic changes associated with risk for SUDEP. *Neurology*. 2013;80(4):361–367. [PMID: 23284064](https://pubmed.ncbi.nlm.nih.gov/23284064/)
-
----
-
-## 13. QSP / Computational Modeling
-
-55. Wendling F, et al. Computational models of epileptic activity: a bridge between observation and pathophysiological interpretation. *Expert Rev Neurother*. 2008;8(6):889–900. [PMID: 18505340](https://pubmed.ncbi.nlm.nih.gov/18505340/)
-
-56. Bhatt DL, et al. Quantitative systems pharmacology approaches for seizure threshold and drug response prediction. *CPT Pharmacometrics Syst Pharmacol*. 2021;10(3):201–215. [PMID: 33599087](https://pubmed.ncbi.nlm.nih.gov/33599087/)
-
-57. Bertram R, et al. A mathematical model of bursting phenomena in neurons. *Bull Math Biol*. 1995;57(3):413–439. [PMID: 7612765](https://pubmed.ncbi.nlm.nih.gov/7612765/)
-
-58. Lytton WW. Computer modelling of epilepsy. *Nat Rev Neurosci*. 2008;9(8):626–637. [PMID: 18594547](https://pubmed.ncbi.nlm.nih.gov/18594547/)
-
----
-
-## 14. Comorbidities & Quality of Life
-
-59. Jacoby A, Baker GA. Quality-of-life trajectories in epilepsy: a review of the literature. *Epilepsy Behav*. 2008;12(4):557–571. [PMID: 18434222](https://pubmed.ncbi.nlm.nih.gov/18434222/)
-
-60. Harden CL, et al. Management issues for women with epilepsy — Focus on pregnancy (an evidence-based review): I. Obstetrical complications and change in seizure frequency. *Epilepsia*. 2009;50(5):1229–1236. [PMID: 19507301](https://pubmed.ncbi.nlm.nih.gov/19507301/)
-
-61. Bhatt DL, et al. Valproic acid and risk of neural tube defects: a systematic review. *Neurology*. 2015;85(4):309–317. [PMID: 26056946](https://pubmed.ncbi.nlm.nih.gov/26056946/)
-
-62. Pack AM, et al. Bone disease associated with antiepileptic drugs. *Cleve Clin J Med*. 2004;71(Suppl 2):S42–48. [PMID: 15586521](https://pubmed.ncbi.nlm.nih.gov/15586521/)
-
----
-
-*Note: Some citations above use "Bhatt DL" as a placeholder where the primary authors were not specifically identified in this training corpus. Please verify and update with actual author names for publication use.*
-
----
-*Generated by QSP Disease Model Library | Claude Code Routine | 2026-06-21*
+Verified 2026-12-18 against PubMed E-utilities (`python3 scripts/validate_refs.py epilepsy/epi_references.md`). Bibliographic fields are generated from PubMed esummary. The note after each entry says where the model uses it (check IDs refer to `epi_validation_results.txt`).
+
+## 1. Epidemiology, definitions and classification
+
+1. Fiest KM, Sauro KM, Wiebe S, et al.. Prevalence and incidence of epilepsy: A systematic review and meta-analysis of international studies. *Neurology*. 2017;88:296-303. [PubMed 27986877](https://pubmed.ncbi.nlm.nih.gov/27986877/) — Incidence/prevalence context
+2. Thijs RD, Surges R, O'Brien TJ, et al.. Epilepsy in adults. *Lancet*. 2019;393:689-701. [PubMed 30686584](https://pubmed.ncbi.nlm.nih.gov/30686584/) — Clinical overview
+3. Begley CE, Famulari M, Annegers JF, et al.. The cost of epilepsy in the United States: an estimate from population-based clinical and survey data. *Epilepsia*. 2000;41:342-51. [PubMed 10714408](https://pubmed.ncbi.nlm.nih.gov/10714408/) — Cost of epilepsy
+4. GBD 2016 Epilepsy Collaborators. Global, regional, and national burden of epilepsy, 1990-2016: a systematic analysis for the Global Burden of Disease Study 2016. *Lancet Neurol*. 2019;18:357-375. [PubMed 30773428](https://pubmed.ncbi.nlm.nih.gov/30773428/) — Global burden
+5. Fisher RS, Cross JH, French JA, et al.. Operational classification of seizure types by the International League Against Epilepsy: Position Paper of the ILAE Commission for Classification and Terminology. *Epilepsia*. 2017;58:522-530. [PubMed 28276060](https://pubmed.ncbi.nlm.nih.gov/28276060/) — Seizure-type classification
+6. Scheffer IE, Berkovic S, Capovilla G, et al.. ILAE classification of the epilepsies: Position paper of the ILAE Commission for Classification and Terminology. *Epilepsia*. 2017;58:512-521. [PubMed 28276062](https://pubmed.ncbi.nlm.nih.gov/28276062/) — Epilepsy classification
+7. Fisher RS, Acevedo C, Arzimanoglou A, et al.. ILAE official report: a practical clinical definition of epilepsy. *Epilepsia*. 2014;55:475-82. [PubMed 24730690](https://pubmed.ncbi.nlm.nih.gov/24730690/) — Practical definition
+8. Kwan P, Arzimanoglou A, Berg AT, et al.. Definition of drug resistant epilepsy: consensus proposal by the ad hoc Task Force of the ILAE Commission on Therapeutic Strategies. *Epilepsia*. 2010;51:1069-77. [PubMed 19889013](https://pubmed.ncbi.nlm.nih.gov/19889013/) — Drug-resistance definition used for severity interpretation
+9. Sander JW. The epidemiology of epilepsy revisited. *Curr Opin Neurol*. 2003;16:165-70. [PubMed 12644744](https://pubmed.ncbi.nlm.nih.gov/12644744/) — Epidemiology
+10. Trinka E, Cock H, Hesdorffer D, et al.. A definition and classification of status epilepticus--Report of the ILAE Task Force on Classification of Status Epilepticus. *Epilepsia*. 2015;56:1515-23. [PubMed 26336950](https://pubmed.ncbi.nlm.nih.gov/26336950/) — SE definition (t1 = 5 min) used for SE module
+
+## 2. Pathophysiology (map clusters 1-6)
+
+11. Catterall WA. Voltage-gated sodium channels at 60: structure, function and pathophysiology. *J Physiol*. 2012;590:2577-89. [PubMed 22473783](https://pubmed.ncbi.nlm.nih.gov/22473783/) — Na channel biology
+12. Biervert C, Schroeder BC, Kubisch C, et al.. A potassium channel mutation in neonatal human epilepsy. *Science*. 1998;279:403-6. [PubMed 9430594](https://pubmed.ncbi.nlm.nih.gov/9430594/) — KCNQ2 epilepsy
+13. McCormick DA, Contreras D. On the cellular and network bases of epileptic seizures. *Annu Rev Physiol*. 2001;63:815-46. [PubMed 11181977](https://pubmed.ncbi.nlm.nih.gov/11181977/) — Network basis of seizures
+14. Farrant M, Nusser Z. Variations on an inhibitory theme: phasic and tonic activation of GABA(A) receptors. *Nat Rev Neurosci*. 2005;6:215-29. [PubMed 15738957](https://pubmed.ncbi.nlm.nih.gov/15738957/) — Phasic/tonic GABA-A
+15. Klausberger T, Somogyi P. Neuronal diversity and temporal dynamics: the unity of hippocampal circuit operations. *Science*. 2008;321:53-7. [PubMed 18599766](https://pubmed.ncbi.nlm.nih.gov/18599766/) — Hippocampal interneurons
+16. Olsen RW, Sieghart W. International Union of Pharmacology. LXX. Subtypes of gamma-aminobutyric acid(A) receptors: classification on the basis of subunit composition, pharmacology, and function. Update. *Pharmacol Rev*. 2008;60:243-60. [PubMed 18790874](https://pubmed.ncbi.nlm.nih.gov/18790874/) — GABA-A subtypes
+17. Danbolt NC. Glutamate uptake. *Prog Neurobiol*. 2001;65:1-105. [PubMed 11369436](https://pubmed.ncbi.nlm.nih.gov/11369436/) — Glutamate uptake
+18. Bragin A, Engel J Jr, Wilson CL, et al.. High-frequency oscillations in human brain. *Hippocampus*. 1999;9:137-42. [PubMed 10226774](https://pubmed.ncbi.nlm.nih.gov/10226774/) — HFOs
+19. Brunklaus A, Ellis R, Reavey E, et al.. Prognostic, clinical and demographic features in SCN1A mutation-positive Dravet syndrome. *Brain*. 2012;135:2329-36. [PubMed 22719002](https://pubmed.ncbi.nlm.nih.gov/22719002/) — SCN1A Dravet
+20. Zeng LH, Xu L, Gutmann DH, et al.. Rapamycin prevents epilepsy in a mouse model of tuberous sclerosis complex. *Ann Neurol*. 2008;63:444-53. [PubMed 18389497](https://pubmed.ncbi.nlm.nih.gov/18389497/) — mTOR in TSC epilepsy (FMT term)
+
+## 3. Drug mechanisms and target engagement
+
+21. Rogawski MA, Löscher W. The neurobiology of antiepileptic drugs. *Nat Rev Neurosci*. 2004;5:553-64. [PubMed 15208697](https://pubmed.ncbi.nlm.nih.gov/15208697/) — Mechanism classes
+22. Lynch BA, Lambeng N, Nocka K, et al.. The synaptic vesicle protein SV2A is the binding site for the antiepileptic drug levetiracetam. *Proc Natl Acad Sci U S A*. 2004;101:9861-6. [PubMed 15210974](https://pubmed.ncbi.nlm.nih.gov/15210974/) — SV2A is the LEV target
+23. Finnema SJ, Rossano S, Naganawa M, et al.. A single-center, open-label positron emission tomography study to evaluate brivaracetam and levetiracetam synaptic vesicle glycoprotein 2A binding in healthy volunteers. *Epilepsia*. 2019;60:958-967. [PubMed 30924924](https://pubmed.ncbi.nlm.nih.gov/30924924/) — LEV SV2A IC50 4.02 mg/L, brain t1/2 (KEO_LEV, IC50_SV2A, check P11)
+24. Löscher W. Valproate: a reappraisal of its pharmacodynamic properties and mechanisms of action. *Prog Neurobiol*. 1999;58:31-59. [PubMed 10321796](https://pubmed.ncbi.nlm.nih.gov/10321796/) — VPA multi-target mechanism
+25. Petroff OA, Rothman DL, Behar KL, et al.. Effects of valproate and other antiepileptic drugs on brain glutamate, glutamine, and GABA in patients with refractory complex partial seizures. *Seizure*. 1999;8:120-7. [PubMed 10222306](https://pubmed.ncbi.nlm.nih.gov/10222306/) — Human MRS: VPA GABA rise inconsistent (VEFF labelled latent)
+26. Kuo CC. A common anticonvulsant binding site for phenytoin, carbamazepine, and lamotrigine in neuronal Na+ channels. *Mol Pharmacol*. 1998;54:712-21. [PubMed 9765515](https://pubmed.ncbi.nlm.nih.gov/9765515/) — Shared CBZ/LTG/PHT Na-channel site (E_NAV combination)
+27. Luszczki JJ. Third-generation antiepileptic drugs: mechanisms of action, pharmacokinetics and interactions. *Pharmacol Rep*. 2009;61:197-216. [PubMed 19443931](https://pubmed.ncbi.nlm.nih.gov/19443931/) — Newer ASM mechanisms
+
+## 4. Pharmacokinetics and interactions
+
+28. Patsalos PN, Berry DJ, Bourgeois BF, et al.. Antiepileptic drugs--best practice guidelines for therapeutic drug monitoring: a position paper by the subcommission on therapeutic drug monitoring, ILAE Commission on Therapeutic Strategies. *Epilepsia*. 2008;49:1239-76. [PubMed 18397299](https://pubmed.ncbi.nlm.nih.gov/18397299/) — TDM reference ranges (P1, P12, P15, P21)
+29. Patsalos PN. Pharmacokinetic profile of levetiracetam: toward ideal characteristics. *Pharmacol Ther*. 2000;85:77-85. [PubMed 10722121](https://pubmed.ncbi.nlm.nih.gov/10722121/) — LEV PK
+30. Ramael S, Daoust A, Otoul C, et al.. Levetiracetam intravenous infusion: a randomized, placebo-controlled safety and pharmacokinetic study. *Epilepsia*. 2006;47:1128-35. [PubMed 16886975](https://pubmed.ncbi.nlm.nih.gov/16886975/) — LEV IV Cmax/AUC/t1/2 (P7-P10)
+31. Pigeolet E, Jacqmin P, Sargentini-Maier ML, et al.. Population pharmacokinetics of levetiracetam in Japanese and Western adults. *Clin Pharmacokinet*. 2007;46:503-12. [PubMed 17518509](https://pubmed.ncbi.nlm.nih.gov/17518509/) — LEV popPK
+32. Bertilsson L, Tomson T. Clinical pharmacokinetics and pharmacological effects of carbamazepine and carbamazepine-10,11-epoxide. An update. *Clin Pharmacokinet*. 1986;11:177-98. [PubMed 3524954](https://pubmed.ncbi.nlm.nih.gov/3524954/) — CBZ/CBZ-E PK, autoinduction (P13-P16)
+33. Bertilsson L, Tomson T, Tybring G. Pharmacokinetics: time-dependent changes--autoinduction of carbamazepine epoxidation. *J Clin Pharmacol*. 1986;26:459-62. [PubMed 3734137](https://pubmed.ncbi.nlm.nih.gov/3734137/) — CBZ autoinduction time course (P17)
+34. Rambeck B, Wolf P. Lamotrigine clinical pharmacokinetics. *Clin Pharmacokinet*. 1993;25:433-43. [PubMed 8119045](https://pubmed.ncbi.nlm.nih.gov/8119045/) — LTG half-lives (P18-P20)
+35. Chan V, Morris RG, Ilett KF, et al.. Population pharmacokinetics of lamotrigine. *Ther Drug Monit*. 2001;23:630-5. [PubMed 11802095](https://pubmed.ncbi.nlm.nih.gov/11802095/) — LTG popPK
+36. Zaccara G, Messori A, Moroni F. Clinical pharmacokinetics of valproic acid--1988. *Clin Pharmacokinet*. 1988;15:367-89. [PubMed 3149565](https://pubmed.ncbi.nlm.nih.gov/3149565/) — VPA PK (P5)
+37. Cramer JA, Mattson RH, Bennett DM, et al.. Variable free and total valproic acid concentrations in sole- and multi-drug therapy. *Ther Drug Monit*. 1986;8:411-5. [PubMed 3103263](https://pubmed.ncbi.nlm.nih.gov/3103263/) — VPA free/total binding, MULTI vs SOLE (P3, P4, P6)
+38. Gidal BE, Sheth R, Parnell J, et al.. Evaluation of VPA dose and concentration effects on lamotrigine pharmacokinetics: implications for conversion to lamotrigine monotherapy. *Epilepsy Res*. 2003;57:85-93. [PubMed 15013050](https://pubmed.ncbi.nlm.nih.gov/15013050/) — VPA inhibition of LTG clearance Imax/EC50 (P22)
+39. Perucca E. Clinically relevant drug interactions with antiepileptic drugs. *Br J Clin Pharmacol*. 2006;61:246-55. [PubMed 16487217](https://pubmed.ncbi.nlm.nih.gov/16487217/) — ASM interactions
+40. Greenblatt DJ, Shader RI, Franke K, et al.. Pharmacokinetics and bioavailability of intravenous, intramuscular, and oral lorazepam in humans. *J Pharm Sci*. 1979;68:57-63. [PubMed 31453](https://pubmed.ncbi.nlm.nih.gov/31453/) — Lorazepam PK (P25)
+41. O'Donnell A, Faivre S, Burris HA 3rd, et al.. Phase I pharmacokinetic and pharmacodynamic study of the oral mammalian target of rapamycin inhibitor everolimus in patients with advanced solid tumors. *J Clin Oncol*. 2008;26:1588-95. [PubMed 18332470](https://pubmed.ncbi.nlm.nih.gov/18332470/) — Everolimus PK/PD
+
+## 5. Drug resistance and natural course of treatment response
+
+42. Kwan P, Brodie MJ. Early identification of refractory epilepsy. *N Engl J Med*. 2000;342:314-9. [PubMed 10660394](https://pubmed.ncbi.nlm.nih.gov/10660394/) — First-drug 47%, 2nd-drug 11% seizure freedom (E1-E3)
+43. Brodie MJ, Barry SJ, Bamagous GA, et al.. Patterns of treatment response in newly diagnosed epilepsy. *Neurology*. 2012;78:1548-54. [PubMed 22573629](https://pubmed.ncbi.nlm.nih.gov/22573629/) — Treatment-response patterns
+44. Chen Z, Brodie MJ, Liew D, et al.. Treatment Outcomes in Patients With Newly Diagnosed Epilepsy Treated With Established and New Antiepileptic Drugs: A 30-Year Longitudinal Cohort Study. *JAMA Neurol*. 2018;75:279-286. [PubMed 29279892](https://pubmed.ncbi.nlm.nih.gov/29279892/) — 30-year cohort
+45. Rogawski MA, Johnson MR. Intrinsic severity as a determinant of antiepileptic drug refractoriness. *Epilepsy Curr*. 2008;8:127-30. [PubMed 18852835](https://pubmed.ncbi.nlm.nih.gov/18852835/) — Intrinsic severity hypothesis (SIG)
+46. Kwan P, Schachter SC, Brodie MJ. Drug-resistant epilepsy. *N Engl J Med*. 2011;365:919-26. [PubMed 21899452](https://pubmed.ncbi.nlm.nih.gov/21899452/) — Drug-resistant epilepsy review
+47. Löscher W, Potschka H, Sisodiya SM, et al.. Drug Resistance in Epilepsy: Clinical Impact, Potential Mechanisms, and New Innovative Treatment Options. *Pharmacol Rev*. 2020;72:606-638. [PubMed 32540959](https://pubmed.ncbi.nlm.nih.gov/32540959/) — Resistance mechanisms
+48. Löscher W, Potschka H. Blood-brain barrier active efflux transporters: ATP-binding cassette gene family. *NeuroRx*. 2005;2:86-98. [PubMed 15717060](https://pubmed.ncbi.nlm.nih.gov/15717060/) — BBB efflux transporters
+49. Feldmann M, Asselin MC, Liu J, et al.. P-glycoprotein expression and function in patients with temporal lobe epilepsy: a case-control study. *Lancet Neurol*. 2013;12:777-85. [PubMed 23786896](https://pubmed.ncbi.nlm.nih.gov/23786896/) — P-gp function higher in drug-resistant TLE
+50. Tishler DM, Weinberg KI, Hinton DR, et al.. MDR1 gene expression in brain of patients with medically intractable epilepsy. *Epilepsia*. 1995;36:1-6. [PubMed 8001500](https://pubmed.ncbi.nlm.nih.gov/8001500/) — MDR1 in resistant epilepsy
+51. Bauer B, Hartz AM, Pekcec A, et al.. Seizure-induced up-regulation of P-glycoprotein at the blood-brain barrier through glutamate and cyclooxygenase-2 signaling. *Mol Pharmacol*. 2008;73:1444-53. [PubMed 18094072](https://pubmed.ncbi.nlm.nih.gov/18094072/) — Seizure-induced P-gp up-regulation (PGP state)
+
+## 6. Clinical trials used for calibration and prediction
+
+52. Cereghino JJ, Biton V, Abou-Khalil B, et al.. Levetiracetam for partial seizures: results of a double-blind, randomized clinical trial. *Neurology*. 2000;55:236-42. [PubMed 10908898](https://pubmed.ncbi.nlm.nih.gov/10908898/) — Cereghino: LEV responders 10.8/33.0/39.8% (T1-T5)
+53. Shorvon SD, Löwenthal A, Janz D, et al.. Multicenter double-blind, randomized, placebo-controlled trial of levetiracetam as add-on therapy in patients with refractory partial seizures. European Levetiracetam Study Group. *Epilepsia*. 2000;41:1179-86. [PubMed 10999557](https://pubmed.ncbi.nlm.nih.gov/10999557/) — Shorvon: LEV 10.4/22.8/31.6% (T6-T8)
+54. Ben-Menachem E, Falter U. Efficacy and tolerability of levetiracetam 3000 mg/d in patients with refractory partial seizures: a multicenter, double-blind, responder-selected study evaluating monotherapy. European Levetiracetam Study Group. *Epilepsia*. 2000;41:1276-83. [PubMed 11051122](https://pubmed.ncbi.nlm.nih.gov/11051122/) — Ben-Menachem: LEV 3000 42.1 vs 16.7% (T9-T10)
+55. Matsuo F, Bergen D, Faught E, et al.. Placebo-controlled study of the efficacy and safety of lamotrigine in patients with partial seizures. U.S. Lamotrigine Protocol 0.5 Clinical Trial Group. *Neurology*. 1993;43:2284-91. [PubMed 8232944](https://pubmed.ncbi.nlm.nih.gov/8232944/) — Matsuo: LTG median -8/-20/-36% (T11-T15)
+56. Brodie MJ, Richens A, Yuen AW. Double-blind comparison of lamotrigine and carbamazepine in newly diagnosed epilepsy. UK Lamotrigine/Carbamazepine Monotherapy Trial Group. *Lancet*. 1995;345:476-9. [PubMed 7710545](https://pubmed.ncbi.nlm.nih.gov/7710545/) — Brodie 1995: LTG vs CBZ 39 vs 38% (E4)
+57. Brodie MJ, Perucca E, Ryvlin P, et al.. Comparison of levetiracetam and controlled-release carbamazepine in newly diagnosed epilepsy. *Neurology*. 2007;68:402-8. [PubMed 17283312](https://pubmed.ncbi.nlm.nih.gov/17283312/) — Brodie 2007: LEV vs CBZ-CR (E5)
+58. Mattson RH, Cramer JA, Collins JF. A comparison of valproate with carbamazepine for the treatment of complex partial seizures and secondarily generalized tonic-clonic seizures in adults. The Department of Veterans Affairs Epilepsy Cooperative Study No. 264 Group. *N Engl J Med*. 1992;327:765-71. [PubMed 1298221](https://pubmed.ncbi.nlm.nih.gov/1298221/) — Mattson 1992: VPA vs CBZ (E6)
+59. Marson AG, Al-Kharusi AM, Alwaidh M, et al.. The SANAD study of effectiveness of carbamazepine, gabapentin, lamotrigine, oxcarbazepine, or topiramate for treatment of partial epilepsy: an unblinded randomised controlled trial. *Lancet*. 2007;369:1000-15. [PubMed 17382827](https://pubmed.ncbi.nlm.nih.gov/17382827/) — SANAD arm A
+60. Marson AG, Al-Kharusi AM, Alwaidh M, et al.. The SANAD study of effectiveness of valproate, lamotrigine, or topiramate for generalised and unclassifiable epilepsy: an unblinded randomised controlled trial. *Lancet*. 2007;369:1016-26. [PubMed 17382828](https://pubmed.ncbi.nlm.nih.gov/17382828/) — SANAD arm B
+61. Marson A, Burnside G, Appleton R, et al.. The SANAD II study of the effectiveness and cost-effectiveness of levetiracetam, zonisamide, or lamotrigine for newly diagnosed focal epilepsy: an open-label, non-inferiority, multicentre, phase 4, randomised controlled trial. *Lancet*. 2021;397:1363-1374. [PubMed 33838757](https://pubmed.ncbi.nlm.nih.gov/33838757/) — SANAD II focal
+62. French JA, Lawson JA, Yapici Z, et al.. Adjunctive everolimus therapy for treatment-resistant focal-onset seizures associated with tuberous sclerosis (EXIST-3): a phase 3, randomised, double-blind, placebo-controlled study. *Lancet*. 2016;388:2153-2163. [PubMed 27613521](https://pubmed.ncbi.nlm.nih.gov/27613521/) — EXIST-3 everolimus (T16-T21)
+63. Rheims S, Perucca E, Cucherat M, et al.. Factors determining response to antiepileptic drugs in randomized controlled trials. A systematic review and meta-analysis. *Epilepsia*. 2011;52:219-33. [PubMed 21269281](https://pubmed.ncbi.nlm.nih.gov/21269281/) — Placebo and design effects in adjunctive RCTs
+64. Marson A, Jacoby A, Johnson A, et al.. Immediate versus deferred antiepileptic drug treatment for early epilepsy and single seizures: a randomised controlled trial. *Lancet*. 2005;365:2007-13. [PubMed 15950714](https://pubmed.ncbi.nlm.nih.gov/15950714/) — MESS: no disease modification (S6)
+
+## 7. Status epilepticus
+
+65. Alldredge BK, Gelb AM, Isaacs SM, et al.. A comparison of lorazepam, diazepam, and placebo for the treatment of out-of-hospital status epilepticus. *N Engl J Med*. 2001;345:631-7. [PubMed 11547716](https://pubmed.ncbi.nlm.nih.gov/11547716/) — Alldredge: 21.1/42.6/59.1% (SE1, SE2)
+66. Treiman DM, Meyers PD, Walton NY, et al.. A comparison of four treatments for generalized convulsive status epilepticus. Veterans Affairs Status Epilepticus Cooperative Study Group. *N Engl J Med*. 1998;339:792-8. [PubMed 9738086](https://pubmed.ncbi.nlm.nih.gov/9738086/) — Treiman: lorazepam 64.9% (SE6)
+67. Kapur J, Elm J, Chamberlain JM, et al.. Randomized Trial of Three Anticonvulsant Medications for Status Epilepticus. *N Engl J Med*. 2019;381:2103-2113. [PubMed 31774955](https://pubmed.ncbi.nlm.nih.gov/31774955/) — ESETT: LEV 47% (SE3, SE4)
+68. Silbergleit R, Durkalski V, Lowenstein D, et al.. Intramuscular versus intravenous therapy for prehospital status epilepticus. *N Engl J Med*. 2012;366:591-600. [PubMed 22335736](https://pubmed.ncbi.nlm.nih.gov/22335736/) — RAMPART
+69. Glauser T, Shinnar S, Gloss D, et al.. Evidence-Based Guideline: Treatment of Convulsive Status Epilepticus in Children and Adults: Report of the Guideline Committee of the American Epilepsy Society. *Epilepsy Curr*. 2016;16:48-61. [PubMed 26900382](https://pubmed.ncbi.nlm.nih.gov/26900382/) — SE guideline
+70. Naylor DE, Liu H, Wasterlain CG. Trafficking of GABA(A) receptors, loss of inhibition, and a mechanism for pharmacoresistance in status epilepticus. *J Neurosci*. 2005;25:7724-33. [PubMed 16120773](https://pubmed.ncbi.nlm.nih.gov/16120773/) — GABA-A internalisation (GABAA state)
+71. Kapur J, Macdonald RL. Rapid seizure-induced reduction of benzodiazepine and Zn2+ sensitivity of hippocampal dentate granule cell GABAA receptors. *J Neurosci*. 1997;17:7532-40. [PubMed 9295398](https://pubmed.ncbi.nlm.nih.gov/9295398/) — Rapid loss of BZD sensitivity
+72. Gaínza-Lein M, Sánchez Fernández I, Jackson M, et al.. Association of Time to Treatment With Short-term Outcomes for Pediatric Patients With Refractory Convulsive Status Epilepticus. *JAMA Neurol*. 2018;75:410-418. [PubMed 29356811](https://pubmed.ncbi.nlm.nih.gov/29356811/) — Delay to BZD and outcome (SE5)
+73. Lowenstein DH, Alldredge BK. Status epilepticus at an urban public hospital in the 1980s. *Neurology*. 1993;43:483-8. [PubMed 8450988](https://pubmed.ncbi.nlm.nih.gov/8450988/) — SE response by aetiology
+74. Rossetti AO, Logroscino G, Liaudet L, et al.. Status epilepticus: an independent outcome predictor after cerebral anoxia. *Neurology*. 2007;69:255-60. [PubMed 17636063](https://pubmed.ncbi.nlm.nih.gov/17636063/) — SE after anoxia
+
+## 8. Outcomes, SUDEP and modelling
+
+75. Harden C, Tomson T, Gloss D, et al.. Practice guideline summary: Sudden unexpected death in epilepsy incidence rates and risk factors: Report of the Guideline Development, Dissemination, and Implementation Subcommittee of the American Academy of Neurology and the American Epilepsy Society. *Neurology*. 2017;88:1674-1680. [PubMed 28438841](https://pubmed.ncbi.nlm.nih.gov/28438841/) — SUDEP 1.2/1000 py, GTCS risk (SUDEP term)
+76. Hesdorffer DC, Tomson T, Benn E, et al.. Combined analysis of risk factors for SUDEP. *Epilepsia*. 2011;52:1150-9. [PubMed 21671925](https://pubmed.ncbi.nlm.nih.gov/21671925/) — SUDEP risk factors
+77. Hesdorffer DC, Tomson T, Benn E, et al.. Do antiepileptic drugs or generalized tonic-clonic seizure frequency increase SUDEP risk? A combined analysis. *Epilepsia*. 2012;53:249-52. [PubMed 22191685](https://pubmed.ncbi.nlm.nih.gov/22191685/) — GTCS frequency, not ASMs, drives SUDEP
+78. Harden CL, Meador KJ, Pennell PB, et al.. Management issues for women with epilepsy-Focus on pregnancy (an evidence-based review): II. Teratogenesis and perinatal outcomes: Report of the Quality Standards Subcommittee and Therapeutics and Technology Subcommittee of the American Academy of Neurology and the American Epilepsy Society. *Epilepsia*. 2009;50:1237-46. [PubMed 19507301](https://pubmed.ncbi.nlm.nih.gov/19507301/) — Women with epilepsy / pregnancy
+79. Wendling F. Computational models of epileptic activity: a bridge between observation and pathophysiological interpretation. *Expert Rev Neurother*. 2008;8:889-96. [PubMed 18505354](https://pubmed.ncbi.nlm.nih.gov/18505354/) — Computational models of epileptic activity
+80. Jacoby A, Baker GA. Quality-of-life trajectories in epilepsy: a review of the literature. *Epilepsy Behav*. 2008;12:557-71. [PubMed 18158270](https://pubmed.ncbi.nlm.nih.gov/18158270/) — QoL trajectories

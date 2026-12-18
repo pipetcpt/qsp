@@ -1,575 +1,593 @@
 ################################################################################
-## Epilepsy (뇌전증) QSP Model — mrgsolve ODE Implementation
-## Version 1.0 | 2026-06-21
+## Epilepsy (뇌전증) QSP Model — mrgsolve ODE implementation
+## Version 2.0 | 2026-12-18 (validation rebuild; v1.0 2026-06-21 did not run)
 ##
-## Model structure:
-##   16 ODE compartments:
-##     VPA PK: gut (AGUT) · central (ACENT) · peripheral (APER)
-##     LEV PK: gut (BGUT) · central (BCENT)
-##     CBZ PK: gut (CGUT) · central (CCENT) · epoxide metabolite (CMETA)
-##     LTG PK: gut (DGUT) · central (DCENT)
-##     PD:     GABA brain level (GABA) · synaptic glutamate (SYNAP)
-##             SV2A occupancy (SV2A_OCC) · Na-channel blockade (NAV_BLOCK)
-##             Seizure threshold (STHRES) · P-gp expression (PGP)
+## Time unit: hours. Concentrations: mg/L (VPA, LEV, CBZ, CBZ-E, LTG),
+## ug/L = ng/mL (lorazepam, everolimus). Seizure rates: per 28 days.
 ##
-## Treatment scenarios:
-##   1. Untreated — baseline seizure frequency
-##   2. VPA monotherapy (1,000 mg/day)
-##   3. LEV monotherapy (3,000 mg/day)
-##   4. CBZ monotherapy (600 mg/day)
-##   5. LTG monotherapy (200 mg/day)
-##   6. VPA + LTG polytherapy (DDI: VPA inhibits LTG glucuronidation)
-##   7. CBZ + LTG polytherapy (DDI: CBZ induces LTG clearance)
-##   8. Drug-resistant epilepsy (P-gp overexpression x3)
-##   9. Status epilepticus rescue — IV lorazepam + phenobarbital
-##  10. TSC / mTOR pathway (everolimus adjunct simulation)
+## 25 ODE states
+##   VPA     : VPA_GUT, VPA_C                (1-cmt, saturable albumin binding,
+##                                            unbound clearance, CYP/UGT induction)
+##   LEV     : LEV_GUT, LEV_C, LEV_P, LEV_E   (2-cmt renal; brain effect site)
+##   CBZ     : CBZ_GUT, CBZ_C, CBZE_C, ENZ    (CYP3A4/UGT induction state drives
+##                                            CBZ autoinduction and LTG/VPA DDI)
+##   LTG     : LTG_GUT, LTG_C                 (UGT; VPA inhibition, inducer DDI)
+##   LZP     : LZP_C, LZP_P, LZP_E            (IV lorazepam, status epilepticus)
+##   EVE     : EVE_GUT, EVE_C, MTOR           (everolimus, mTORC1 activity in TSC)
+##   PD      : VEFF (slow VPA GABAergic effect), PGP (BBB P-gp, seizure-induced),
+##             PLAC (trial placebo response), CUMSZ (expected seizures),
+##             CUMSUDEP (cumulative SUDEP hazard), GABAA (synaptic GABA-A
+##             receptor fraction during SE), SEON (probability SE ongoing)
 ##
-## Key references:
-##   Brodie MJ et al. Lancet Neurol 2020; Perucca E et al. Lancet 2019;
-##   Loscher W et al. Nat Rev Drug Discov 2019; Deckers LP et al. Epilepsia 2000
+## Seizure hazard (chronic epilepsy)
+##   lambda(t) = LAM0 * exp(-DTH(t)/SIG) * [(1-FMT) + FMT*MTOR] * (1 - PLAC)
+##   DTH = A_NAV*M_NAV*E_NAV + A_SV2A*M_SV2A*E_SV2A + A_GABA*M_GABA*VEFF
+##   SIG = patient "intrinsic severity" (Rogawski & Johnson 2008): one factor
+##   shared by every drug, which is what makes response to the 2nd and 3rd drug
+##   fall (Kwan & Brodie 2000).  M_k = mechanism-specific sensitivity.
+##   The untreated patient is an exact fixed point: every state starts at its
+##   steady state and lambda = LAM0.  There is deliberately no "kindling" or
+##   disease-modifying term: early vs deferred treatment does not change long-term
+##   remission (MESS, Marson 2005), and stopping a drug returns lambda to LAM0.
+##
+## Status epilepticus (SE_MODE = 1, time 0 = SE onset)
+##   dSEON/dt = -(h_spont + h_drug) * SEON
+##   h_drug = HMAX / (1 + exp(-(DTH_SE - THSE)/WSE))
+##   DTH_SE = A_BZD * Occ_LZP * GABAA + A_SV2A_SE * E_SV2A
+##   GABAA internalises while SE continues (Naylor 2005; Kapur & Macdonald 1997),
+##   so benzodiazepines lose efficacy with treatment delay.
+##
+## Calibration (details: epi_validation_report.md, epi_validation_results.txt)
+##   Fitted: VPA binding (Cramer 1986), VPA unbound CL, induction exponents,
+##   sigma distribution and A_NAV (Kwan 2000 first drug 47% seizure-free),
+##   A_SV2A (Cereghino 2000 LEV 1000 mg 33.0%), LTG EC50 (Matsuo 1993 500 mg
+##   median -36%), A_GABA (Mattson 1992 VPA/CBZ seizure-rate ratio 2.4),
+##   placebo PMAX (Cereghino placebo 10.8%), FMT (EXIST-3 low exposure 28.2%),
+##   SE spontaneous termination (Alldredge 2001 placebo 21.1%) and A_BZD
+##   (Alldredge lorazepam 59.1%).
+##   Predicted (not fitted): LEV 3000 mg, Shorvon 2000, Ben-Menachem 2000,
+##   Matsuo 300 mg, Brodie 1995 LTG vs CBZ, Brodie 2007 LEV vs CBZ, Kwan 2nd drug,
+##   EXIST-3 high exposure, ESETT levetiracetam, Finnema 2019 SV2A occupancy,
+##   Gidal 2003 VPA-LTG dose-response, LTG half-lives, CBZ autoinduction,
+##   Ramael 2006 IV LEV.
 ################################################################################
 
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(patchwork)
-
-# ─── Model Definition ────────────────────────────────────────────────────────
+suppressPackageStartupMessages({
+  library(mrgsolve)
+  library(dplyr)
+})
 
 epi_code <- '
-$PROB
-Epilepsy QSP Model
-Ion Channel Biology · AED PK/PD · Seizure Threshold · Drug Resistance
-Compounds modelled: VPA, LEV, CBZ (+CBZ-E), LTG
-Authors: QSP Routine | 2026-06-21
+$PROB Epilepsy QSP model v2.0 (hours; mg/L; seizures per 28 days)
 
 $PARAM @annotated
-// === VPA Pharmacokinetics ===
-ka_VPA    : 1.20  : VPA absorption rate constant (1/h)
-Vc_VPA    : 9.10  : VPA central volume of distribution (L)
-Vp_VPA    : 12.0  : VPA peripheral volume (L)
-CL_VPA    : 0.47  : VPA total clearance (L/h) [t1/2~14h]
-Q_VPA     : 0.23  : VPA inter-compartment clearance (L/h)
-F_VPA     : 0.90  : VPA oral bioavailability fraction
-fu_VPA    : 0.10  : VPA unbound fraction (90% protein bound)
-
-// === LEV Pharmacokinetics ===
-ka_LEV    : 1.50  : LEV absorption rate constant (1/h)
-Vc_LEV    : 42.0  : LEV central volume (L) [0.6 L/kg, 70 kg]
-CL_LEV    : 3.80  : LEV renal clearance (L/h) [t1/2~7h]
-F_LEV     : 1.00  : LEV oral bioavailability fraction
-
-// === CBZ Pharmacokinetics (with autoinduction) ===
-ka_CBZ    : 0.50  : CBZ absorption rate constant (1/h)
-Vc_CBZ    : 51.0  : CBZ central volume (L)
-CL_CBZ0   : 3.00  : CBZ initial clearance (L/h, before autoinduction)
-CL_CBZ_max: 6.50  : CBZ maximal clearance (L/h, fully autoinduced)
-EC50_auto : 3.00  : CBZ concentration for 50% autoinduction (mcg/mL)
-F_CBZ     : 0.75  : CBZ oral bioavailability
-fm_CBZ    : 0.40  : Fraction of CBZ converted to CBZ-10,11-epoxide
-CL_CBZE   : 2.00  : CBZ-epoxide elimination clearance (L/h)
-Vc_CBZE   : 20.0  : CBZ-epoxide distribution volume (L)
-
-// === LTG Pharmacokinetics (UGT1A4 metabolism, DDI affected) ===
-ka_LTG    : 0.80  : LTG absorption rate constant (1/h)
-Vc_LTG    : 77.0  : LTG central volume (L) [1.1 L/kg]
-CL_LTG0   : 1.50  : LTG baseline clearance (L/h) [t1/2~36h, monotherapy]
-F_LTG     : 0.98  : LTG oral bioavailability
-
-// === Drug-Drug Interaction Flags ===
-DDI_VPA   : 0.0   : 1 = VPA co-administered (halves LTG clearance)
-DDI_CBZ   : 0.0   : 1 = CBZ co-administered (doubles LTG clearance)
-
-// === PD: GABA Indirect Response Model ===
-kin_GABA  : 0.100 : GABA zero-order synthesis rate (nmol/mg/h, normalized=1)
-kout_GABA : 0.100 : GABA first-order elimination rate (1/h)
-GABA0     : 1.000 : Baseline brain GABA (normalized)
-IC50_VPA_GABA : 50.0 : VPA IC50 for GABA-T inhibition (mcg/mL)
-Imax_VPA_GABA : 0.55 : VPA maximum GABA-T inhibition fraction
-n_VPA_GABA    : 1.20 : Hill coefficient (VPA-GABA)
-
-// === PD: Synaptic Glutamate (indirect response) ===
-kin_SYNAP  : 0.100 : Synaptic Glu synthesis rate (normalized)
-kout_SYNAP : 0.100 : Synaptic Glu clearance rate (1/h)
-SYNAP0     : 1.000 : Baseline synaptic glutamate (normalized)
-IC50_LEV_SYNAP : 5.0 : LEV IC50 for vesicle-Glu release suppression (mcg/mL)
-Imax_LEV_SYNAP : 0.45: LEV maximum Glu release inhibition
-
-// === PD: SV2A Occupancy (LEV) ===
-Kd_SV2A   : 4.0   : LEV Kd for SV2A binding (mcg/mL)
-kon_SV2A  : 0.50  : SV2A association rate constant (1/h per mcg/mL)
-koff_SV2A : 2.00  : SV2A dissociation rate constant (1/h)
-
-// === PD: Sodium Channel Blockade (CBZ + LTG) ===
-IC50_CBZ_Nav : 3.5  : CBZ IC50 for Nav slow inactivation (mcg/mL)
-IC50_LTG_Nav : 2.0  : LTG IC50 for Nav state-dep block (mcg/mL)
-IC50_PHT_Nav : 2.5  : PHT IC50 for Nav inactivation (mcg/mL)
-Emax_Nav     : 0.90 : Maximum Nav channel blocked fraction
-n_Nav        : 1.50 : Hill coefficient for Nav blockade
-
-// === Seizure Threshold & Frequency ===
-STHRES0     : 1.000 : Baseline seizure threshold (normalized)
-kthres_rec  : 0.020 : Seizure threshold recovery rate constant (1/h)
-alpha_GABA  : 0.350 : GABA contribution to threshold elevation
-alpha_Nav   : 0.500 : Nav blockade contribution to threshold
-alpha_SV2A  : 0.250 : SV2A occupancy contribution to threshold
-SeizBasal   : 8.00  : Baseline seizure frequency (per 28 days)
-k_seiz      : 12.0  : Seizure frequency-threshold relationship (steepness)
-
-// === P-gp Drug Resistance ===
-PGP0       : 1.000 : Baseline P-gp expression (normalized to 1)
-k_PGP_ind  : 0.003 : P-gp induction rate constant (1/h per seizure burden)
-k_PGP_deg  : 0.050 : P-gp degradation rate constant (1/h)
-pgp_CBZ    : 0.55  : P-gp effect coefficient on CBZ CNS concentration
-pgp_VPA    : 0.40  : P-gp effect coefficient on VPA CNS concentration
-pgp_LTG    : 0.35  : P-gp effect coefficient on LTG CNS concentration
-pgp_LEV    : 0.15  : P-gp effect coefficient on LEV CNS concentration
-
-// === PHT/GBP/PER dosing flags (binary, simplified) ===
-PHT_DOSE   : 0.0   : PHT plasma concentration if used (mcg/mL, user sets)
-GBP_DOSE   : 0.0   : GBP concentration proxy (mcg/mL)
-BZD_BOLUS  : 0.0   : BZD effect flag: 1 = IV bolus administered
-
-// === mTOR pathway (TSC/FCD) ===
-mTOR_activ : 1.0   : mTOR pathway activity (1=normal, >1=hyperactivated in TSC)
-Emax_mTOR  : 0.50  : Max seizure threshold increase with everolimus
-EC50_mTOR  : 0.5   : Everolimus EC50 for mTOR inhibition (normalized dose)
-ever_dose  : 0.0   : Everolimus relative dose (0–1, 1=full inhibition)
+// ---------- valproate (VPA) ----------
+KA_VPA   : 0.60   : VPA absorption rate, delayed-release (1/h)
+F_VPA    : 1.00   : VPA bioavailability
+V_VPA    : 8.50   : VPA volume, total drug (L) ~0.12 L/kg
+CLU_VPA  : 3.80   : VPA unbound clearance (L/h): total CL ~0.5 L/h (7 mL/h/kg) at fu 0.13
+BMAX_VPA : 170    : albumin binding capacity for VPA (mg/L), fitted Cramer 1986
+KD_VPA   : 17.6   : VPA binding dissociation constant (mg/L), fitted Cramer 1986
+XI_VPA   : 0.37   : exponent of enzyme induction on VPA clearance
+// ---------- levetiracetam (LEV) ----------
+KA_LEV   : 2.00   : LEV absorption rate (1/h), tmax ~1 h
+F_LEV    : 1.00   : LEV bioavailability
+V1_LEV   : 26.0   : LEV central volume (L), Ramael 2006 IV Cmax
+V2_LEV   : 16.0   : LEV peripheral volume (L), Vss 0.6 L/kg
+Q_LEV    : 15.0   : LEV intercompartmental clearance (L/h)
+CL_LEV   : 3.80   : LEV renal clearance (L/h) at CrCl 100 mL/min
+CRCL     : 100    : creatinine clearance (mL/min)
+KEO_LEV  : 2.10   : LEV brain equilibration (1/h), Finnema 2019 corrected t1/2 20 min
+IC50_SV2A: 4.02   : plasma LEV for 50% SV2A occupancy (mg/L), Finnema 2019
+// ---------- carbamazepine (CBZ) ----------
+KA_CBZ   : 0.30   : CBZ absorption rate (1/h)
+F_CBZ    : 0.80   : CBZ bioavailability
+V_CBZ    : 70.0   : CBZ volume (L) ~1 L/kg
+CL0_CBZ  : 1.39   : CBZ clearance before induction (L/h): single-dose t1/2 35 h
+FM_E     : 0.40   : fraction of CBZ clearance forming CBZ-10,11-epoxide
+V_CBZE   : 55.0   : CBZ-E volume (L)
+CL_CBZE  : 5.90   : CBZ-E clearance (L/h), t1/2 ~6.5 h
+EMAX_IND : 2.00   : maximal fold-increase of CYP3A4/UGT by CBZ
+EC50_IND : 2.00   : CBZ total concentration for half-maximal induction (mg/L)
+KENZ     : 0.0050 : enzyme turnover rate (1/h), t1/2 ~6 days
+FU_CBZ   : 0.25   : CBZ unbound fraction
+FU_CBZE  : 0.50   : CBZ-E unbound fraction
+// ---------- lamotrigine (LTG) ----------
+KA_LTG   : 1.50   : LTG absorption rate (1/h)
+F_LTG    : 0.98   : LTG bioavailability
+V_LTG    : 77.0   : LTG volume (L) 1.1 L/kg
+CL0_LTG  : 1.84   : LTG clearance, monotherapy (L/h): t1/2 29 h
+XI_LTG   : 0.75   : exponent of enzyme induction on LTG clearance (inducers x2)
+IMAX_VL  : 0.65   : maximal VPA inhibition of LTG clearance, Gidal 2003
+EC50_VL  : 5.60   : VPA total concentration for half inhibition (mg/L), Gidal 2003
+FU_LTG   : 0.45   : LTG unbound fraction
+// ---------- lorazepam (LZP, IV) ----------
+V1_LZP   : 30.0   : LZP central volume (L)
+V2_LZP   : 61.0   : LZP peripheral volume (L), Vss 1.3 L/kg
+Q_LZP    : 30.0   : LZP distribution clearance (L/h)
+CL_LZP   : 4.60   : LZP clearance (L/h), 1.1 mL/min/kg, t1/2 ~14 h
+KEO_LZP  : 6.00   : LZP brain equilibration (1/h)
+EC50_LZP : 15.0   : LZP plasma concentration for 50% GABA-A potentiation (ug/L)
+// ---------- everolimus (EVE) ----------
+KA_EVE   : 1.50   : EVE absorption rate (1/h)
+V_EVE    : 300    : EVE apparent volume (L)
+CL_EVE   : 10.0   : EVE apparent clearance (L/h), t1/2 ~21 h
+KMT      : 0.050  : mTORC1 activity turnover (1/h)
+IMAX_EVE : 0.95   : maximal mTORC1 inhibition
+IC50_EVE : 3.00   : EVE blood concentration for half inhibition (ug/L)
+// ---------- target engagement ----------
+EC50_NAV_CBZ : 1.50 : unbound CBZ(+CBZ-E) for 50% Nav use-dependent block (mg/L)
+EC50_NAV_LTG : 1.00 : unbound LTG for 50% Nav block (mg/L), fitted Brodie 1995 LTG~CBZ
+REL_CBZE : 1.00   : CBZ-E potency relative to CBZ
+KVE      : 0.020  : VPA effect onset rate (1/h), t1/2 ~35 h
+EC50_VPA : 8.00   : unbound VPA for half-maximal effect (mg/L)
+N_VPA    : 1.50   : Hill coefficient VPA effect
+// ---------- threshold weights (common currency DTH) ----------
+A_NAV    : 4.12   : weight of Nav block, fitted Kwan 2000
+A_SV2A   : 1.72   : weight of SV2A occupancy, fitted Cereghino 2000
+A_GABA   : 2.55   : weight of VPA effect, fitted Mattson 1992 (median ratio)
+// ---------- BBB P-glycoprotein ----------
+PGP0     : 1.00   : patient baseline P-gp expression (relative)
+KPG      : 0.0021 : P-gp turnover (1/h), t1/2 ~14 days
+GPG      : 0.15   : seizure-rate sensitivity of P-gp expression
+PG_CBZ   : 0.30   : P-gp substrate coefficient CBZ (assumption)
+PG_LTG   : 0.30   : P-gp substrate coefficient LTG (assumption)
+PG_LEV   : 0.10   : P-gp substrate coefficient LEV (assumption)
+PG_VPA   : 0.20   : P-gp substrate coefficient VPA (assumption)
+// ---------- patient disease parameters ----------
+LAM0     : 2.00   : untreated seizure rate (per 28 days)
+SIG      : 1.00   : intrinsic severity (threshold scale)
+M_NAV    : 1.00   : patient sensitivity to Nav block
+M_SV2A   : 1.00   : patient sensitivity to SV2A modulation
+M_GABA   : 1.00   : patient sensitivity to VPA
+FMT      : 0.00   : fraction of seizure drive that is mTORC1-dependent (TSC > 0)
+FGTC     : 0.20   : fraction of seizures that are (focal to bilateral) tonic-clonic
+// ---------- placebo ----------
+PMAX     : 0.00   : patient maximal placebo reduction
+KPL      : 0.0030 : placebo onset rate (1/h), t1/2 ~10 days
+TPLAC    : 1e9    : time trial starts (h)
+// ---------- SUDEP (illustrative, Harden 2017) ----------
+HS0      : 0.30   : SUDEP rate without GTCS (per 1000 patient-years)
+HS1      : 1.50   : SUDEP log-GTCS slope (per 1000 patient-years)
+// ---------- status epilepticus ----------
+SE_MODE  : 0      : 1 = simulate an SE episode starting at time 0
+H0_SE    : 2.25   : spontaneous SE termination hazard at onset (1/h), fitted Alldredge placebo
+TAU_SE   : 0.50   : decay time of spontaneous termination (h)
+HMAX_SE  : 6.00   : termination hazard when drug effect exceeds threshold (1/h)
+THSE     : 1.00   : patient SE threshold
+WSE      : 0.10   : width of the termination sigmoid
+A_BZD    : 1.55   : weight of GABA-A potentiation in SE, fitted Alldredge 2001
+A_SV2A_SE: 0.75   : weight of SV2A occupancy in SE (fitted ESETT; = A_SV2A is the common-currency hypothesis)
+KINT     : 0.70   : GABA-A internalisation rate during SE (1/h)
+KREC     : 0.20   : GABA-A recovery rate after SE (1/h)
 
 $CMT @annotated
-AGUT    : VPA gut compartment (mg)
-ACENT   : VPA central compartment (mg)
-APER    : VPA peripheral compartment (mg)
-BGUT    : LEV gut compartment (mg)
-BCENT   : LEV central compartment (mg)
-CGUT    : CBZ gut compartment (mg)
-CCENT   : CBZ central compartment (mg)
-CMETA   : CBZ-10,11-epoxide metabolite (mg)
-DGUT    : LTG gut compartment (mg)
-DCENT   : LTG central compartment (mg)
-GABA    : Brain GABA level — indirect response (normalized)
-SYNAP   : Synaptic glutamate — indirect response (normalized)
-SV2A_OCC : SV2A occupancy fraction by LEV (0–1)
-NAV_BLOCK : Sodium channel blocked fraction combined (0–1)
-STHRES  : Seizure threshold (normalized)
-PGP     : P-glycoprotein expression (normalized)
-
-$GLOBAL
-// Convenience macros for plasma concentrations (mcg/mL)
-#define C_VPA   (ACENT / Vc_VPA)
-#define C_LEV   (BCENT / Vc_LEV)
-#define C_CBZ   (CCENT / Vc_CBZ)
-#define C_CBZE  (CMETA / Vc_CBZE)
-#define C_LTG   (DCENT / Vc_LTG)
-#define fmaxd(a,b) ((a)>(b)?(a):(b))
+VPA_GUT  : VPA gut (mg)
+VPA_C    : VPA central, total (mg)
+LEV_GUT  : LEV gut (mg)
+LEV_C    : LEV central (mg)
+LEV_P    : LEV peripheral (mg)
+LEV_E    : LEV brain effect site (mg/L)
+CBZ_GUT  : CBZ gut (mg)
+CBZ_C    : CBZ central (mg)
+CBZE_C   : CBZ-10,11-epoxide (mg)
+ENZ      : CYP3A4/UGT induction (fold)
+LTG_GUT  : LTG gut (mg)
+LTG_C    : LTG central (mg)
+LZP_C    : lorazepam central (mg)
+LZP_P    : lorazepam peripheral (mg)
+LZP_E    : lorazepam effect site (ug/L)
+EVE_GUT  : everolimus gut (mg)
+EVE_C    : everolimus central (mg)
+MTOR     : mTORC1 activity (relative)
+VEFF     : VPA GABAergic effect (0-1)
+PGP      : BBB P-glycoprotein (relative)
+PLAC     : placebo reduction (0-1)
+CUMSZ    : expected cumulative seizures
+CUMSUDEP : cumulative SUDEP hazard
+GABAA    : synaptic GABA-A receptor fraction
+SEON     : probability SE ongoing
 
 $MAIN
-// ── LTG clearance with DDI adjustment ──
-double CL_LTG = CL_LTG0;
-if (DDI_VPA > 0.5) CL_LTG = CL_LTG0 * 0.50;  // VPA inhibits UGT1A4: t1/2 doubled
-if (DDI_CBZ > 0.5) CL_LTG = CL_LTG  * 2.00;  // CBZ induces CYP3A4: CL doubled
-
-// ── CBZ autoinduction: Michaelis-Menten saturable induction ──
-double CL_CBZ = CL_CBZ0 + (CL_CBZ_max - CL_CBZ0) * C_CBZ / (EC50_auto + C_CBZ);
-
-// ── P-gp corrected CNS drug concentrations ──
-double pgp_factor = fmaxd(1.0, PGP);  // PGP >= 1 always
-double CNS_VPA = (fu_VPA * C_VPA) / (1.0 + pgp_VPA * (pgp_factor - 1.0));
-double CNS_LEV = C_LEV               / (1.0 + pgp_LEV * (pgp_factor - 1.0));
-double CNS_CBZ = C_CBZ               / (1.0 + pgp_CBZ * (pgp_factor - 1.0));
-double CNS_LTG = C_LTG               / (1.0 + pgp_LTG * (pgp_factor - 1.0));
-double CNS_CBZE= C_CBZE              / (1.0 + pgp_CBZ * (pgp_factor - 1.0));
-
-// ── GABA-T inhibition by VPA (Hill equation) ──
-double VPA_pow = pow(CNS_VPA, n_VPA_GABA);
-double IC50_pow= pow(IC50_VPA_GABA, n_VPA_GABA);
-double Imax_GABA_eff = Imax_VPA_GABA * VPA_pow / (IC50_pow + VPA_pow);
-
-// ── Synaptic Glu suppression by LEV (SV2A mechanism) ──
-double Imax_SYNAP_eff = Imax_LEV_SYNAP * CNS_LEV / (IC50_LEV_SYNAP + CNS_LEV);
-
-// ── Nav channel blockade (CBZ + CBZ-E + LTG combined, non-redundant) ──
-double Nav_CBZ_eff = Emax_Nav * pow(CNS_CBZ + 0.5*CNS_CBZE, n_Nav) /
-                     (pow(IC50_CBZ_Nav, n_Nav) + pow(CNS_CBZ + 0.5*CNS_CBZE, n_Nav));
-double Nav_LTG_eff = Emax_Nav * pow(CNS_LTG, n_Nav) /
-                     (pow(IC50_LTG_Nav, n_Nav) + pow(CNS_LTG, n_Nav));
-double Nav_PHT_eff = Emax_Nav * PHT_DOSE / (IC50_PHT_Nav + PHT_DOSE);
-double Nav_combined = 1.0 - (1.0 - Nav_CBZ_eff) * (1.0 - Nav_LTG_eff) * (1.0 - Nav_PHT_eff);
-
-// ── BZD acute GABA-A potentiation (SE rescue) ──
-double BZD_GABA_boost = (BZD_BOLUS > 0.5) ? 0.60 : 0.0;  // 60% GABA-A activity boost
-
-// ── mTOR pathway: everolimus reduces threshold in TSC/FCD ──
-double mTOR_effect = Emax_mTOR * ever_dose / (EC50_mTOR + ever_dose);
-double mTOR_thresh_adj = (mTOR_activ > 1.0) ? mTOR_effect * (mTOR_activ - 1.0) : 0.0;
-
-// ── Seizure frequency (episodes/28 days) ──
-double SeizFreq = SeizBasal * exp(-k_seiz * (STHRES - STHRES0));
-if (SeizFreq < 0.0) SeizFreq = 0.0;
+F_VPA_GUT = F_VPA;
+F_LEV_GUT = F_LEV;
+F_CBZ_GUT = F_CBZ;
+F_LTG_GUT = F_LTG;
+ENZ_0  = 1.0;
+MTOR_0 = 1.0;
+PGP_0  = PGP0;
+GABAA_0 = 1.0;
+SEON_0 = (SE_MODE > 0.5) ? 1.0 : 0.0;
 
 $ODE
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// VPA Pharmacokinetics (2-compartment model)
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-dxdt_AGUT  = -ka_VPA * AGUT;
-dxdt_ACENT =  ka_VPA * AGUT
-              - (CL_VPA / Vc_VPA) * ACENT
-              - (Q_VPA  / Vc_VPA) * ACENT
-              + (Q_VPA  / Vp_VPA) * APER;
-dxdt_APER  =  (Q_VPA  / Vc_VPA) * ACENT
-              - (Q_VPA  / Vp_VPA) * APER;
+// ---- plasma concentrations ----
+double oC_VPA  = VPA_C / V_VPA;
+double bq     = KD_VPA + BMAX_VPA - oC_VPA;
+double oCU_VPA = 0.5 * (-bq + sqrt(bq*bq + 4.0*oC_VPA*KD_VPA));
+if (oCU_VPA < 0) oCU_VPA = 0;
+double oC_LEV  = LEV_C / V1_LEV;
+double oC_CBZ  = CBZ_C / V_CBZ;
+double oC_CBZE = CBZE_C / V_CBZE;
+double oC_LTG  = LTG_C / V_LTG;
+double oC_LZP  = 1000.0 * LZP_C / V1_LZP;
+double oC_EVE  = 1000.0 * EVE_C / V_EVE;
+double ENZp   = ENZ > 0 ? ENZ : 0;
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// LEV Pharmacokinetics (1-compartment, renal)
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-dxdt_BGUT  = -ka_LEV * BGUT;
-dxdt_BCENT =  ka_LEV * BGUT - (CL_LEV / Vc_LEV) * BCENT;
+// ---- clearances with interactions ----
+double CLU_V  = CLU_VPA * pow(ENZp, XI_VPA);
+double CL_C   = CL0_CBZ * ENZp;
+double CL_E   = CL_CBZE * (1.0 - 0.5 * oC_VPA/(oC_VPA + 30.0));   // VPA inhibits epoxide hydrolase
+double CL_L   = CL0_LTG * pow(ENZp, XI_LTG) * (1.0 - IMAX_VL * oC_VPA/(EC50_VL + oC_VPA));
+double CL_LV  = CL_LEV * CRCL / 100.0;
+double IND    = 1.0 + EMAX_IND * oC_CBZ/(EC50_IND + oC_CBZ);
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// CBZ PK (1-comp + autoinduction + CBZ-E)
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-dxdt_CGUT  = -ka_CBZ * CGUT;
-dxdt_CCENT =  ka_CBZ * CGUT - (CL_CBZ / Vc_CBZ) * CCENT;
-dxdt_CMETA =  fm_CBZ * (CL_CBZ / Vc_CBZ) * CCENT
-              - (CL_CBZE / Vc_CBZE) * CMETA;
+// ---- BBB P-gp partition ----
+double PGPp   = PGP > 0 ? PGP : 0;
+double KP_CBZ = 1.0/(1.0 + PG_CBZ*(PGPp - 1.0));
+double KP_LTG = 1.0/(1.0 + PG_LTG*(PGPp - 1.0));
+double KP_LEV = 1.0/(1.0 + PG_LEV*(PGPp - 1.0));
+double KP_VPA = 1.0/(1.0 + PG_VPA*(PGPp - 1.0));
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// LTG PK (1-comp, UGT1A4, DDI-sensitive)
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-dxdt_DGUT  = -ka_LTG * DGUT;
-dxdt_DCENT =  ka_LTG * DGUT - (CL_LTG / Vc_LTG) * DCENT;
+// ---- target engagement ----
+double CB_NC  = KP_CBZ * (FU_CBZ*oC_CBZ + REL_CBZE*FU_CBZE*oC_CBZE);
+double CB_NL  = KP_LTG * FU_LTG * oC_LTG;
+double E_NC   = CB_NC/(EC50_NAV_CBZ + CB_NC);
+double E_NL   = CB_NL/(EC50_NAV_LTG + CB_NL);
+double oE_NAV  = 1.0 - (1.0 - E_NC)*(1.0 - E_NL);
+double CB_LEV = KP_LEV * (LEV_E > 0 ? LEV_E : 0);
+double oE_SV2A = CB_LEV/(IC50_SV2A + CB_LEV);
+double CB_VPA = KP_VPA * oCU_VPA;
+double vp     = pow(CB_VPA, N_VPA);
+double VTGT   = vp/(pow(EC50_VPA, N_VPA) + vp);
+double OCC_LZP= (LZP_E > 0 ? LZP_E : 0)/(EC50_LZP + (LZP_E > 0 ? LZP_E : 0));
+double INH_MT = IMAX_EVE * oC_EVE/(IC50_EVE + oC_EVE);
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// GABA indirect response (VPA → GABA-T inhib → GABA↑)
-// dGABA/dt = kin × (1 + Imax_GABA_eff + BZD boost) - kout × GABA
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-dxdt_GABA  =  kin_GABA * (1.0 + Imax_GABA_eff + BZD_GABA_boost)
-              - kout_GABA * GABA;
+// ---- seizure hazard ----
+double DTH    = A_NAV*M_NAV*oE_NAV + A_SV2A*M_SV2A*oE_SV2A + A_GABA*M_GABA*VEFF;
+double MTF    = (1.0 - FMT) + FMT*MTOR;
+double RATEB  = LAM0 * exp(-DTH/SIG) * MTF;            // per 28 d, biological
+double RATE   = RATEB * (1.0 - PLAC);                   // per 28 d, observed
+double TRIAL  = (SOLVERTIME >= TPLAC) ? 1.0 : 0.0;
+double GTCYR  = FGTC * RATE * 365.25/28.0;
+double HSUD   = (HS0 + HS1*log(1.0 + GTCYR)) / 1000.0 / 8766.0;   // per h
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Synaptic glutamate indirect response (LEV → SV2A → Glu release↓)
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-dxdt_SYNAP =  kin_SYNAP * (1.0 - Imax_SYNAP_eff)
-              - kout_SYNAP * SYNAP;
+// ---- status epilepticus ----
+double DTH_SE = A_BZD*OCC_LZP*GABAA + A_SV2A_SE*oE_SV2A;
+double H_SP   = H0_SE * exp(-SOLVERTIME/TAU_SE);
+double H_DR   = HMAX_SE/(1.0 + exp(-(DTH_SE - THSE)/WSE));
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// SV2A occupancy (fast equilibrium approximation)
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-double SV2A_eq = CNS_LEV / (Kd_SV2A + CNS_LEV);
-dxdt_SV2A_OCC = kon_SV2A * CNS_LEV * (1.0 - SV2A_OCC)
-                - koff_SV2A * SV2A_OCC;
+// ---- PK ----
+dxdt_VPA_GUT = -KA_VPA*VPA_GUT;
+dxdt_VPA_C   =  KA_VPA*VPA_GUT - CLU_V*oCU_VPA;
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Nav channel blocked fraction (fast equilibrium)
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-dxdt_NAV_BLOCK = 5.0 * (Nav_combined - NAV_BLOCK);  // fast equil, t1/2~0.14h
+dxdt_LEV_GUT = -KA_LEV*LEV_GUT;
+dxdt_LEV_C   =  KA_LEV*LEV_GUT - (CL_LV/V1_LEV)*LEV_C - (Q_LEV/V1_LEV)*LEV_C + (Q_LEV/V2_LEV)*LEV_P;
+dxdt_LEV_P   =  (Q_LEV/V1_LEV)*LEV_C - (Q_LEV/V2_LEV)*LEV_P;
+dxdt_LEV_E   =  KEO_LEV*(oC_LEV - LEV_E);
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Seizure threshold dynamic model
-// dSThres/dt = kthres_rec × [STHRES_target - STHRES]
-// STHRES_target = STHRES0 + contributions from GABA, Nav, SV2A, mTOR
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-double STHRES_target = STHRES0
-                       + alpha_GABA * (GABA - GABA0)
-                       + alpha_Nav  * NAV_BLOCK
-                       + alpha_SV2A * SV2A_OCC
-                       + mTOR_thresh_adj;
-dxdt_STHRES = kthres_rec * (STHRES_target - STHRES);
+dxdt_CBZ_GUT = -KA_CBZ*CBZ_GUT;
+dxdt_CBZ_C   =  KA_CBZ*CBZ_GUT - CL_C*oC_CBZ;
+dxdt_CBZE_C  =  FM_E*CL_C*oC_CBZ - CL_E*oC_CBZE;
+dxdt_ENZ     =  KENZ*(IND - ENZ);
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// P-glycoprotein expression (drug resistance)
-// Driven by ongoing seizure burden; degrades toward baseline
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-double PGP_drive = k_PGP_ind * SeizFreq;
-dxdt_PGP = PGP_drive - k_PGP_deg * (PGP - PGP0);
+dxdt_LTG_GUT = -KA_LTG*LTG_GUT;
+dxdt_LTG_C   =  KA_LTG*LTG_GUT - CL_L*oC_LTG;
+
+dxdt_LZP_C   = -(CL_LZP/V1_LZP)*LZP_C - (Q_LZP/V1_LZP)*LZP_C + (Q_LZP/V2_LZP)*LZP_P;
+dxdt_LZP_P   =  (Q_LZP/V1_LZP)*LZP_C - (Q_LZP/V2_LZP)*LZP_P;
+dxdt_LZP_E   =  KEO_LZP*(oC_LZP - LZP_E);
+
+dxdt_EVE_GUT = -KA_EVE*EVE_GUT;
+dxdt_EVE_C   =  KA_EVE*EVE_GUT - (CL_EVE/V_EVE)*EVE_C;
+dxdt_MTOR    =  KMT*((1.0 - INH_MT) - MTOR);
+
+// ---- PD ----
+dxdt_VEFF    =  KVE*(VTGT - VEFF);
+dxdt_PGP     =  KPG*(PGP0*pow(RATEB/LAM0, GPG) - PGP);
+dxdt_PLAC    =  KPL*(PMAX*TRIAL - PLAC);
+dxdt_CUMSZ   =  RATE/(28.0*24.0);
+dxdt_CUMSUDEP=  HSUD;
+dxdt_GABAA   =  SE_MODE*(-KINT*SEON*GABAA + KREC*(1.0 - GABAA)*(1.0 - SEON));
+dxdt_SEON    = -SE_MODE*(H_SP + H_DR)*SEON;
 
 $TABLE
-capture C_VPA_mcg   = C_VPA;
-capture C_LEV_mcg   = C_LEV;
-capture C_CBZ_mcg   = C_CBZ;
-capture C_CBZE_mcg  = C_CBZE;
-capture C_LTG_mcg   = C_LTG;
-capture CNS_VPA_f   = CNS_VPA;
-capture CNS_CBZ_f   = CNS_CBZ;
-capture GABA_norm   = GABA;
-capture SYNAP_norm  = SYNAP;
-capture SV2A_frac   = SV2A_OCC;
-capture Nav_frac    = NAV_BLOCK;
-capture Thresh      = STHRES;
-capture PGP_exp     = PGP;
-capture SeizFreq_obs = SeizFreq;
-capture Responder   = (SeizFreq < SeizBasal * 0.50) ? 1.0 : 0.0;
-capture SeizFree    = (SeizFreq < 0.1) ? 1.0 : 0.0;
-capture CL_LTG_eff  = CL_LTG;
-capture CL_CBZ_eff  = CL_CBZ;
+double Cvpa  = VPA_C / V_VPA;
+double bq2   = KD_VPA + BMAX_VPA - Cvpa;
+double Cuvpa = 0.5 * (-bq2 + sqrt(bq2*bq2 + 4.0*Cvpa*KD_VPA));
+double Ccbz  = CBZ_C / V_CBZ;
+double Ccbze = CBZE_C / V_CBZE;
+double Cltg  = LTG_C / V_LTG;
+double Clev  = LEV_C / V1_LEV;
+double Clzp  = 1000.0 * LZP_C / V1_LZP;
+double Ceve  = 1000.0 * EVE_C / V_EVE;
+double kpc = 1.0/(1.0 + PG_CBZ*(PGP - 1.0));
+double kpl = 1.0/(1.0 + PG_LTG*(PGP - 1.0));
+double kpv = 1.0/(1.0 + PG_LEV*(PGP - 1.0));
+double cnc = kpc*(FU_CBZ*Ccbz + REL_CBZE*FU_CBZE*Ccbze);
+double cnl = kpl*FU_LTG*Cltg;
+double enav = 1.0 - (1.0 - cnc/(EC50_NAV_CBZ + cnc))*(1.0 - cnl/(EC50_NAV_LTG + cnl));
+double clev = kpv*(LEV_E > 0 ? LEV_E : 0);
+double esv  = clev/(IC50_SV2A + clev);
+double dth  = A_NAV*M_NAV*enav + A_SV2A*M_SV2A*esv + A_GABA*M_GABA*VEFF;
+double rateb = LAM0*exp(-dth/SIG)*((1.0 - FMT) + FMT*MTOR);
+double rate  = rateb*(1.0 - PLAC);
+double cle = CL_CBZE * (1.0 - 0.5*Cvpa/(Cvpa + 30.0));
+double cll = CL0_LTG * pow(ENZ, XI_LTG) * (1.0 - IMAX_VL*Cvpa/(EC50_VL + Cvpa));
+double occ = (LZP_E > 0 ? LZP_E : 0)/(EC50_LZP + (LZP_E > 0 ? LZP_E : 0));
+capture C_VPA = Cvpa;
+capture CU_VPA = Cuvpa;
+capture FU_VPA = (Cvpa > 1e-9) ? Cuvpa/Cvpa : KD_VPA/(KD_VPA + BMAX_VPA);
+capture C_LEV = Clev;
+capture C_CBZ = Ccbz;
+capture C_CBZE = Ccbze;
+capture C_LTG = Cltg;
+capture C_LZP = Clzp;
+capture C_EVE = Ceve;
+capture CLLTG = cll;
+capture CLCBZ = CL0_CBZ*ENZ;
+capture E_NAV = enav;
+capture E_SV2A = esv;
+capture E_VPA = VEFF;
+capture OCC_BZD = occ;
+capture DTHR = dth;
+capture RATE_BIO = rateb;
+capture SZ28 = rate;
+capture PCT_RED = 100.0*(1.0 - rate/LAM0);
+capture SUDEP_1000PY = (HS0 + HS1*log(1.0 + FGTC*rate*365.25/28.0));
 '
 
-mod <- mcode("epilepsy_qsp", epi_code)
+epi_mod <- function() {
+  mcode_cache("epilepsy_qsp_v2", epi_code, quiet = TRUE, soloc = file.path(tempdir(), "epi_so"))
+}
+mod <- epi_mod()
 
-# ─── Helper: build event table for chronic dosing ─────────────────────────────
-make_events <- function(dose_VPA=0, dose_LEV=0, dose_CBZ=0, dose_LTG=0,
-                        freq_VPA=2, freq_LEV=2, freq_CBZ=2, freq_LTG=2,
-                        duration_days=180) {
-  e <- ev_seq()
-  if (dose_VPA > 0) {
-    e <- e + ev(cmt="AGUT", amt=dose_VPA/freq_VPA, ii=24/freq_VPA, addl=duration_days*freq_VPA-1)
-  }
-  if (dose_LEV > 0) {
-    e <- e + ev(cmt="BGUT", amt=dose_LEV/freq_LEV, ii=24/freq_LEV, addl=duration_days*freq_LEV-1)
-  }
-  if (dose_CBZ > 0) {
-    e <- e + ev(cmt="CGUT", amt=dose_CBZ/freq_CBZ, ii=24/freq_CBZ, addl=duration_days*freq_CBZ-1)
-  }
-  if (dose_LTG > 0) {
-    e <- e + ev(cmt="DGUT", amt=dose_LTG/freq_LTG, ii=24/freq_LTG, addl=duration_days*freq_LTG-1)
-  }
-  e
+# ─── Dosing helpers ───────────────────────────────────────────────────────────
+## Oral maintenance regimen: total daily dose split BID from `start` (days).
+oral <- function(drug, daily, start = 0, days = 365, per_day = 2) {
+  if (daily <= 0) return(NULL)
+  cmt <- c(VPA = "VPA_GUT", LEV = "LEV_GUT", CBZ = "CBZ_GUT", LTG = "LTG_GUT", EVE = "EVE_GUT")[[drug]]
+  n <- round(days * per_day)
+  data.frame(time = start * 24, cmt = cmt, amt = daily / per_day, ii = 24 / per_day,
+             addl = n - 1, evid = 1, rate = 0)
 }
 
-# ─── Initial conditions ────────────────────────────────────────────────────────
-init_epi <- init(mod, GABA=1.0, SYNAP=1.0, STHRES=1.0, PGP=1.0,
-                 SV2A_OCC=0, NAV_BLOCK=0)
+## Lamotrigine titration per label: context "mono", "vpa" (with valproate) or "ind" (with inducer).
+ltg_titration <- function(target, context = c("mono", "vpa", "ind"), start = 0, days = 365) {
+  context <- match.arg(context)
+  steps <- switch(context,
+    mono = list(c(25, 14), c(50, 14)),
+    vpa  = list(c(12.5, 14), c(25, 14)),
+    ind  = list(c(50, 14), c(100, 14)))
+  inc <- switch(context, mono = 50, vpa = 25, ind = 100)
+  d <- steps[[2]][1]
+  while (d < target) { d <- min(target, d + inc); steps[[length(steps) + 1]] <- c(d, 7) }
+  steps[[length(steps)]][2] <- 0
+  out <- list(); t <- start
+  for (s in steps) {
+    dur <- if (s[2] > 0) s[2] else (start + days - t)
+    if (dur <= 0) break
+    out[[length(out) + 1]] <- oral("LTG", s[1], start = t, days = dur)
+    t <- t + dur
+  }
+  do.call(rbind, out)
+}
 
-sim_times <- seq(0, 4320, by=1)  # 180 days in hours
+## Carbamazepine titration (200 mg/d steps every 4 days to target).
+cbz_titration <- function(target, start = 0, days = 365) {
+  out <- list(); t <- start; d <- 200
+  while (d < target) { out[[length(out) + 1]] <- oral("CBZ", d, start = t, days = 4); t <- t + 4; d <- d + 200 }
+  out[[length(out) + 1]] <- oral("CBZ", target, start = t, days = start + days - t)
+  do.call(rbind, out)
+}
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SCENARIO 1: Untreated (Baseline)
-# ═══════════════════════════════════════════════════════════════════════════════
-out_s1 <- mrgsim(init_epi, events=ev(), end=4320, delta=1,
-                 param(mod, SeizBasal=8)) %>% as_tibble() %>% mutate(scenario="Untreated")
+## IV bolus/infusion. LZP and LEV IV (time in hours from SE onset or day*24).
+iv <- function(drug, amt, time_h, dur_h = 0) {
+  cmt <- c(LZP = "LZP_C", LEV = "LEV_C")[[drug]]
+  data.frame(time = time_h, cmt = cmt, amt = amt, ii = 0, addl = 0, evid = 1,
+             rate = if (dur_h > 0) amt / dur_h else 0)
+}
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SCENARIO 2: VPA Monotherapy 1,000 mg/day BID
-# ═══════════════════════════════════════════════════════════════════════════════
-ev_s2 <- ev(cmt="AGUT", amt=500, ii=12, addl=359)  # 500 mg BID × 360 doses
-out_s2 <- mrgsim(init_epi, events=ev_s2, end=4320, delta=1) %>%
-  as_tibble() %>% mutate(scenario="VPA 1,000 mg/day")
+## Combine event pieces and run one patient.
+regimen <- function(...) {
+  p <- Filter(Negate(is.null), list(...))
+  if (!length(p)) return(NULL)
+  e <- do.call(rbind, p); e$ID <- 1
+  e[order(e$time), ]
+}
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SCENARIO 3: LEV Monotherapy 3,000 mg/day BID
-# ═══════════════════════════════════════════════════════════════════════════════
-ev_s3 <- ev(cmt="BGUT", amt=1500, ii=12, addl=359)
-out_s3 <- mrgsim(init_epi, events=ev_s3, end=4320, delta=1) %>%
-  as_tibble() %>% mutate(scenario="LEV 3,000 mg/day")
+sim1 <- function(events = NULL, days = 365, delta = 24, param = list(), m = mod, end = NULL) {
+  if (length(param)) m <- update(m, param = param)
+  end <- if (is.null(end)) days * 24 else end
+  out <- if (is.null(events)) mrgsim_df(m, end = end, delta = delta, obsonly = TRUE)
+         else mrgsim_df(m, data = events, end = end, delta = delta, obsonly = TRUE)
+  out$day <- out$time / 24
+  out
+}
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SCENARIO 4: CBZ Monotherapy 600 mg/day BID
-# ═══════════════════════════════════════════════════════════════════════════════
-ev_s4 <- ev(cmt="CGUT", amt=300, ii=12, addl=359)
-out_s4 <- mrgsim(init_epi, events=ev_s4, end=4320, delta=1) %>%
-  as_tibble() %>% mutate(scenario="CBZ 600 mg/day")
+# ─── Virtual populations ──────────────────────────────────────────────────────
+## Shared disease distribution. Each population differs only in how patients are
+## selected (inclusion on baseline counts), mirroring the trials.
+POP <- list(
+  lam_med = 1.6,  lam_sd = 1.80,      # newly diagnosed untreated rate per 28 d
+  sig_sd  = 1.68, rho = 0.45,         # intrinsic severity (log-SD) and corr with log LAM0
+  m_sd    = 0.86,                     # mechanism-specific sensitivity (log-SD)
+  pgp_sd  = 0.25,                     # baseline P-gp (log-SD)
+  pl_a    = 0.25, pl_b = 3.2,         # placebo PMAX ~ Beta(a, b)
+  fmt_a   = 1.0,  fmt_b = 2.0,        # TSC mTOR-dependent fraction ~ Beta(a, b)
+  knb     = 20,                       # negative-binomial size for seizure counts
+  pk_cv   = 0.25)                     # IIV on clearances
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SCENARIO 5: LTG Monotherapy 200 mg/day BID
-# ═══════════════════════════════════════════════════════════════════════════════
-ev_s5 <- ev(cmt="DGUT", amt=100, ii=12, addl=359)
-out_s5 <- mrgsim(init_epi, events=ev_s5, end=4320, delta=1) %>%
-  as_tibble() %>% mutate(scenario="LTG 200 mg/day")
+epi_vpop <- function(n, seed = 1, pop = POP, tsc = FALSE) {
+  pr <- as.list(param(mod))
+  set.seed(seed)
+  z1 <- rnorm(n); z2 <- rnorm(n)
+  data.frame(
+    ID = seq_len(n),
+    LAM0 = pop$lam_med * exp(pop$lam_sd * z1),
+    SIG  = exp(pop$sig_sd * (pop$rho * z1 + sqrt(1 - pop$rho^2) * z2)),
+    M_NAV = exp(pop$m_sd * rnorm(n)), M_SV2A = exp(pop$m_sd * rnorm(n)),
+    M_GABA = exp(pop$m_sd * rnorm(n)),
+    PGP0 = exp(pop$pgp_sd * rnorm(n)),
+    PMAX = rbeta(n, pop$pl_a, pop$pl_b),
+    FMT  = if (tsc) rbeta(n, pop$fmt_a, pop$fmt_b) else 0,
+    CLU_VPA = pr$CLU_VPA * exp(pop$pk_cv * rnorm(n)),
+    CL_LEV  = pr$CL_LEV * exp(pop$pk_cv * rnorm(n)),
+    CL0_CBZ = pr$CL0_CBZ * exp(pop$pk_cv * rnorm(n)),
+    CL0_LTG = pr$CL0_LTG * exp(pop$pk_cv * rnorm(n)),
+    CL_EVE  = pr$CL_EVE * exp(pop$pk_cv * rnorm(n)))
+}
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SCENARIO 6: VPA 500 mg/day + LTG 100 mg/day (DDI: VPA halves LTG CL)
-# ═══════════════════════════════════════════════════════════════════════════════
-ev_s6 <- ev(cmt="AGUT", amt=250, ii=12, addl=359) +
-         ev(cmt="DGUT", amt=50,  ii=12, addl=359)
-out_s6 <- mrgsim(init_epi, events=ev_s6, end=4320, delta=1,
-                 param(mod, DDI_VPA=1)) %>%
-  as_tibble() %>% mutate(scenario="VPA+LTG (DDI: LTG t½×2)")
+## Run a population on one regimen. Events are replicated per ID.
+sim_pop <- function(idata, events, end_days, delta = 24, param = list(), m = mod) {
+  if (length(param)) m <- update(m, param = param)
+  if (is.null(events)) {
+    return(mrgsim_df(m, idata = idata, end = end_days * 24, delta = delta, obsonly = TRUE))
+  }
+  ev <- do.call(rbind, lapply(idata$ID, function(i) transform(events, ID = i)))
+  ev <- ev[order(ev$ID, ev$time), ]
+  d <- left_join(ev, idata, by = "ID")
+  mrgsim_df(m, data = d, end = end_days * 24, delta = delta, obsonly = TRUE)
+}
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SCENARIO 7: CBZ 600 mg/day + LTG 400 mg/day (DDI: CBZ doubles LTG CL)
-# ═══════════════════════════════════════════════════════════════════════════════
-ev_s7 <- ev(cmt="CGUT", amt=300, ii=12, addl=359) +
-         ev(cmt="DGUT", amt=200, ii=12, addl=359)
-out_s7 <- mrgsim(init_epi, events=ev_s7, end=4320, delta=1,
-                 param(mod, DDI_CBZ=1)) %>%
-  as_tibble() %>% mutate(scenario="CBZ+LTG (DDI: LTG CL×2)")
+## Expected seizure count between two days for each ID.
+win_count <- function(out, d1, d2) {
+  a <- out[abs(out$time - d1 * 24) < 1e-6, c("ID", "CUMSZ")]
+  b <- out[abs(out$time - d2 * 24) < 1e-6, c("ID", "CUMSZ")]
+  m <- merge(a, b, by = "ID"); setNames(m$CUMSZ.y - m$CUMSZ.x, m$ID)[as.character(sort(m$ID))]
+}
+rnb <- function(mu, k = POP$knb) rnbinom(length(mu), size = k, mu = pmax(mu, 1e-12))
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SCENARIO 8: Drug-Resistant Epilepsy (P-gp 3× baseline)
-# ═══════════════════════════════════════════════════════════════════════════════
-init_dre <- init(mod, GABA=1.0, SYNAP=1.0, STHRES=1.0, PGP=3.0,
-                 SV2A_OCC=0, NAV_BLOCK=0)
-out_s8 <- mrgsim(init_dre, events=ev_s2, end=4320, delta=1) %>%
-  as_tibble() %>% mutate(scenario="DRE: VPA (P-gp 3×)")
+# ─── Adjunctive-therapy RCT engine (refractory focal epilepsy) ────────────────
+## Background: CBZ (an inducer, as in the 1990s trials). Screening uses typical-PK
+## background exposure; included patients are then simulated in full.
+epi_trial <- function(arms, n_screen = 20000, n_max = 500, base_wk = 12, min_base = 12,
+                      treat_days = 126, eval_from = 0, bg_cbz = 800, tsc = FALSE, seed = 11,
+                      pop = POP) {
+  vp <- epi_vpop(n_screen, seed = seed, pop = pop, tsc = tsc)
+  run_in <- 56; t0 <- run_in + base_wk * 7
+  bg <- if (bg_cbz > 0) cbz_titration(bg_cbz, start = 0, days = t0 + treat_days + 1) else NULL
+  typ <- sim1(regimen(bg), days = t0, param = list())
+  ss <- typ[nrow(typ), ]
+  dth_bg <- with(ss, c(nav = E_NAV, sv = E_SV2A, v = E_VPA))
+  pr <- as.list(param(mod))
+  lam_bg <- with(vp, LAM0 * exp(-(pr$A_NAV * M_NAV * dth_bg[["nav"]] + pr$A_SV2A * M_SV2A * dth_bg[["sv"]] +
+                                  pr$A_GABA * M_GABA * dth_bg[["v"]]) / SIG))
+  set.seed(seed + 1)
+  base_cnt <- rnb(lam_bg * base_wk / 4)
+  keep <- which(base_cnt >= min_base)
+  if (length(keep) > n_max) keep <- keep[seq_len(n_max)]
+  inc <- vp[keep, ]; inc$ID <- seq_len(nrow(inc)); base <- base_cnt[keep]
+  res <- list()
+  for (nm in names(arms)) {
+    a <- arms[[nm]]
+    ev_add <- a$events(t0)
+    ev <- regimen(bg, ev_add)
+    out <- sim_pop(inc, ev, end_days = t0 + treat_days, param = c(list(TPLAC = t0 * 24), a$param))
+    mu <- win_count(out, t0 + eval_from, t0 + treat_days)
+    set.seed(seed + 100 + match(nm, names(arms)))
+    cnt <- rnb(mu)
+    r_base <- base / (base_wk * 7) * 28
+    r_trt  <- cnt / (treat_days - eval_from) * 28
+    red <- 100 * (1 - r_trt / r_base)
+    res[[nm]] <- data.frame(arm = nm, ID = inc$ID, base28 = r_base, trt28 = r_trt, red = red,
+                            resp = red >= 50, sfree = cnt == 0)
+  }
+  list(res = do.call(rbind, res), n = nrow(inc), screen = n_screen)
+}
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SCENARIO 9: Status Epilepticus Rescue (IV BZD at t=24h)
-# ═══════════════════════════════════════════════════════════════════════════════
-# Simulate 24h of SE then BZD bolus (modeled as BZD_BOLUS=1 parameter change)
-init_se <- init(mod, GABA=0.5, SYNAP=2.0, STHRES=0.3, PGP=1.0,
-                SV2A_OCC=0, NAV_BLOCK=0)
-ev_se_bzd <- ev(time=24, cmt="BGUT", amt=0)  # placeholder; BZD via param
-# Two phases: pre-BZD (low threshold) and post-BZD
-out_pre  <- mrgsim(init_se, end=24, delta=0.5) %>% as_tibble()
-init_post <- as.list(out_pre[nrow(out_pre), c("AGUT","ACENT","APER","BGUT","BCENT",
-                                               "CGUT","CCENT","CMETA","DGUT","DCENT",
-                                               "GABA","SYNAP","SV2A_OCC","NAV_BLOCK",
-                                               "STHRES","PGP")])
-out_post <- mrgsim(do.call(init, c(list(mod), init_post)),
-                   param(mod, BZD_BOLUS=1),
-                   end=120, delta=0.5) %>% as_tibble()
-out_pre$time  <- out_pre$time
-out_post$time <- out_post$time + 24
-out_s9 <- bind_rows(
-  out_pre  %>% mutate(scenario="SE: Pre-BZD rescue"),
-  out_post %>% mutate(scenario="SE: Post-IV BZD (t+24h)")
-)
+trial_summary <- function(tr) {
+  tr$res %>% group_by(arm) %>%
+    summarise(n = n(), responder = 100 * mean(resp), median_red = median(red),
+              seizure_free = 100 * mean(sfree), .groups = "drop")
+}
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SCENARIO 10: TSC + Everolimus (mTOR hyperactivation)
-# ═══════════════════════════════════════════════════════════════════════════════
-out_s10_pre <- mrgsim(init_epi, events=ev_s2, end=4320, delta=1,
-                      param(mod, mTOR_activ=2.0, ever_dose=0.0)) %>%
-  as_tibble() %>% mutate(scenario="TSC without everolimus")
-out_s10_post <- mrgsim(init_epi, events=ev_s2, end=4320, delta=1,
-                       param(mod, mTOR_activ=2.0, ever_dose=0.8)) %>%
-  as_tibble() %>% mutate(scenario="TSC + Everolimus (mTOR↓)")
+# ─── Newly diagnosed epilepsy: seizure freedom on successive drugs ───────────
+## sf_window: 12 months after a 3-month titration/adjustment period.
+epi_newdx <- function(drug1, drug2 = NULL, n = 1000, seed = 21, pop = POP,
+                      sf_from = 90, sf_days = 365, param = list()) {
+  vp <- epi_vpop(n, seed = seed, pop = pop)
+  end1 <- sf_from + sf_days
+  o1 <- sim_pop(vp, drug1(0, end1), end_days = end1, param = param)
+  set.seed(seed + 1)
+  c1 <- rnb(win_count(o1, sf_from, end1))
+  sf1 <- c1 == 0
+  out <- list(sf1 = mean(sf1), n = n)
+  if (!is.null(drug2)) {
+    fail <- vp[!sf1, ]
+    o2 <- sim_pop(fail, drug2(0, end1), end_days = end1, param = param)
+    set.seed(seed + 2)
+    c2 <- rnb(win_count(o2, sf_from, end1))
+    out$sf2_among_fail <- mean(c2 == 0)
+    out$sf_cum <- mean(sf1) + (1 - mean(sf1)) * out$sf2_among_fail
+  }
+  out$detail <- data.frame(vp, sf1 = sf1)
+  out
+}
 
-# ─── Combine Core Scenarios 1–8 ───────────────────────────────────────────────
-results_all <- bind_rows(out_s1, out_s2, out_s3, out_s4,
-                         out_s5, out_s6, out_s7, out_s8) %>%
-  mutate(day = time / 24,
-         scenario = factor(scenario, levels=c(
-           "Untreated",
-           "VPA 1,000 mg/day",
-           "LEV 3,000 mg/day",
-           "CBZ 600 mg/day",
-           "LTG 200 mg/day",
-           "VPA+LTG (DDI: LTG t½×2)",
-           "CBZ+LTG (DDI: LTG CL×2)",
-           "DRE: VPA (P-gp 3×)"
-         )))
+# ─── Status epilepticus engine ────────────────────────────────────────────────
+## Returns the population survival S(t) = mean P(SE ongoing) and mean target engagement.
+## Termination among patients still seizing at treatment time t_tx, assessed at t_ev:
+## 1 - S(t_ev)/S(t_tx)  (se_cond).
+SEPOP <- list(th_med = 1.0, th_sd = 0.9)
+epi_se <- function(events, n = 400, end_h = 3, seed = 31, sepop = SEPOP, param = list()) {
+  set.seed(seed)
+  pr <- as.list(param(mod))
+  id <- data.frame(ID = seq_len(n), THSE = sepop$th_med * exp(sepop$th_sd * rnorm(n)),
+                   CL_LEV = pr$CL_LEV * exp(POP$pk_cv * rnorm(n)),
+                   CL_LZP = pr$CL_LZP * exp(POP$pk_cv * rnorm(n)))
+  p <- c(list(SE_MODE = 1), param)
+  out <- sim_pop(id, events, end_days = end_h / 24, delta = 1/60, param = p)
+  out %>% group_by(time) %>% summarise(S = mean(SEON), occ = mean(OCC_BZD), gabaa = mean(GABAA),
+                                       esv = mean(E_SV2A), lzp = mean(C_LZP), lev = mean(C_LEV),
+                                       .groups = "drop") %>% mutate(p_term = 1 - S)
+}
+se_at <- function(se, t) se$p_term[which.min(abs(se$time - t))]
+se_cond <- function(se, t_tx, t_ev) {
+  S <- function(t) se$S[which.min(abs(se$time - t))]
+  1 - S(t_ev) / S(t_tx)
+}
 
-# ─── Plot 1: Seizure Frequency over time ──────────────────────────────────────
-p1 <- results_all %>%
-  filter(day <= 180) %>%
-  ggplot(aes(x=day, y=SeizFreq_obs, color=scenario)) +
-  geom_line(linewidth=0.8) +
-  geom_hline(yintercept=4, linetype="dashed", color="gray50", alpha=0.6) +  # 50% reduction line
-  annotate("text", x=170, y=4.3, label="50% reduction threshold", size=2.8, color="gray40") +
-  scale_color_brewer(palette="Dark2") +
-  labs(title="Seizure Frequency Over 6 Months",
-       subtitle="Epilepsy QSP Model — 8 Treatment Scenarios",
-       x="Time (days)", y="Seizure frequency (episodes/28 days)",
-       color="Scenario") +
-  theme_bw(base_size=11) +
-  theme(legend.position="bottom", legend.text=element_text(size=7)) +
-  guides(color=guide_legend(nrow=3))
+# ─── Ten treatment scenarios for one typical patient ─────────────────────────
+## Typical newly diagnosed focal epilepsy patient: LAM0 4/28 d, SIG 1.
+epi_scenarios <- function(days = 365, lam0 = 4) {
+  p0 <- list(LAM0 = lam0)
+  sc <- list(
+    "1 Untreated"              = list(ev = NULL, p = p0),
+    "2 CBZ 600 mg/d"           = list(ev = regimen(cbz_titration(600, days = days)), p = p0),
+    "3 LTG 200 mg/d"           = list(ev = regimen(ltg_titration(200, "mono", days = days)), p = p0),
+    "4 LEV 2000 mg/d"          = list(ev = regimen(oral("LEV", 2000, days = days)), p = p0),
+    "5 VPA 1000 mg/d"          = list(ev = regimen(oral("VPA", 1000, days = days)), p = p0),
+    "6 VPA 1000 + LTG 100"     = list(ev = regimen(oral("VPA", 1000, days = days), ltg_titration(100, "vpa", days = days)), p = p0),
+    "7 CBZ 800 + LTG 400"      = list(ev = regimen(cbz_titration(800, days = days), ltg_titration(400, "ind", days = days)), p = p0),
+    "8 Refractory: CBZ + LEV 3000" = list(ev = regimen(cbz_titration(800, days = days), oral("LEV", 3000, days = days)),
+                                         p = list(LAM0 = 12, SIG = 2.5, PGP0 = 1.5)),
+    "9 TSC: CBZ + everolimus 5 mg" = list(ev = regimen(cbz_titration(800, days = days), oral("EVE", 5, days = days, per_day = 1)),
+                                         p = list(LAM0 = 12, SIG = 2.5, FMT = 0.6)),
+    "10 TSC: CBZ alone"        = list(ev = regimen(cbz_titration(800, days = days)),
+                                      p = list(LAM0 = 12, SIG = 2.5, FMT = 0.6)))
+  do.call(rbind, lapply(names(sc), function(nm) {
+    o <- sim1(sc[[nm]]$ev, days = days, delta = 6, param = sc[[nm]]$p)
+    o$scenario <- nm; o
+  }))
+}
 
-# ─── Plot 2: Seizure Threshold Dynamics ───────────────────────────────────────
-p2 <- results_all %>%
-  filter(day <= 90) %>%
-  ggplot(aes(x=day, y=Thresh, color=scenario)) +
-  geom_line(linewidth=0.8) +
-  geom_hline(yintercept=1.0, linetype="dotted", color="gray50") +
-  scale_color_brewer(palette="Dark2") +
-  labs(title="Seizure Threshold (STHRES) — First 90 Days",
-       x="Time (days)", y="Threshold (normalized)",
-       color="Scenario") +
-  theme_bw(base_size=11) +
-  theme(legend.position="none")
+## Status epilepticus protocol scenario (time in hours from onset).
+epi_se_protocol <- function(t_bzd = 0.5, lzp_mg = 4, t_lev = 1.0, lev_mgkg = 60, wt = 70, end_h = 3, n = 400) {
+  ev <- regimen(if (lzp_mg > 0) iv("LZP", lzp_mg, t_bzd) else NULL,
+                if (lev_mgkg > 0) iv("LEV", min(4500, lev_mgkg * wt), t_lev, dur_h = 10/60) else NULL)
+  epi_se(ev, n = n, end_h = end_h)
+}
 
-# ─── Plot 3: Brain GABA Level ─────────────────────────────────────────────────
-p3 <- results_all %>%
-  filter(day <= 90) %>%
-  ggplot(aes(x=day, y=GABA_norm, color=scenario)) +
-  geom_line(linewidth=0.8) +
-  scale_color_brewer(palette="Dark2") +
-  labs(title="Brain GABA Level", x="Time (days)",
-       y="GABA (normalized)", color="Scenario") +
-  theme_bw(base_size=11) +
-  theme(legend.position="none")
-
-# ─── Plot 4: Nav Channel Blockade ─────────────────────────────────────────────
-p4 <- results_all %>%
-  filter(day <= 90) %>%
-  ggplot(aes(x=day, y=Nav_frac, color=scenario)) +
-  geom_line(linewidth=0.8) +
-  scale_y_continuous(labels=scales::percent_format()) +
-  scale_color_brewer(palette="Dark2") +
-  labs(title="Sodium Channel Blockade (CBZ+LTG+PHT)",
-       x="Time (days)", y="Nav blocked fraction (%)",
-       color="Scenario") +
-  theme_bw(base_size=11) +
-  theme(legend.position="none")
-
-# ─── Plot 5: P-gp Expression (Drug Resistance) ────────────────────────────────
-p5 <- results_all %>%
-  filter(day <= 180) %>%
-  ggplot(aes(x=day, y=PGP_exp, color=scenario)) +
-  geom_line(linewidth=0.8) +
-  geom_hline(yintercept=3, linetype="dashed", color="red", alpha=0.5) +
-  annotate("text", x=150, y=3.2, label="DRE threshold (P-gp 3×)",
-           size=2.8, color="red") +
-  scale_color_brewer(palette="Dark2") +
-  labs(title="P-glycoprotein Expression (Drug Resistance Marker)",
-       x="Time (days)", y="P-gp expression (normalized)",
-       color="Scenario") +
-  theme_bw(base_size=11) +
-  theme(legend.position="none")
-
-# ─── Plot 6: PK — VPA steady-state ────────────────────────────────────────────
-p6 <- results_all %>%
-  filter(scenario %in% c("VPA 1,000 mg/day","VPA+LTG (DDI: LTG t½×2)")) %>%
-  filter(day >= 14 & day <= 16) %>%
-  ggplot(aes(x=(time - 336), y=C_VPA_mcg, color=scenario)) +
-  geom_line(linewidth=1.2) +
-  labs(title="VPA Plasma Concentration — Day 15 (Steady-State)",
-       x="Time from last dose (h)", y="VPA plasma (mcg/mL)",
-       color="Scenario") +
-  theme_bw(base_size=11) +
-  theme(legend.position="bottom")
-
-# ─── Combined Dashboard ────────────────────────────────────────────────────────
-dashboard <- (p1 + p2) / (p3 + p4) / (p5 + p6)
-
-print(dashboard)
-
-# ─── Summary Table ─────────────────────────────────────────────────────────────
-summary_tbl <- results_all %>%
-  filter(day >= 150 & day <= 180) %>%
-  group_by(scenario) %>%
-  summarise(
-    SeizFreq_SS    = mean(SeizFreq_obs, na.rm=TRUE),
-    Responder_pct  = mean(Responder, na.rm=TRUE) * 100,
-    SeizFree_pct   = mean(SeizFree,  na.rm=TRUE) * 100,
-    STHRES_SS      = mean(Thresh,    na.rm=TRUE),
-    GABA_SS        = mean(GABA_norm, na.rm=TRUE),
-    PGP_SS         = mean(PGP_exp,   na.rm=TRUE),
-    Nav_block_pct  = mean(Nav_frac,  na.rm=TRUE) * 100,
-    .groups="drop"
-  ) %>%
-  mutate(across(where(is.numeric), ~round(.x, 2)))
-
-cat("\n====== EPILEPSY QSP MODEL — STEADY-STATE SUMMARY (Day 150–180) ======\n")
-print(as.data.frame(summary_tbl))
-cat("\nNote: SeizFreq = seizures/28 days; Responder = >50% reduction from baseline (8/mo)\n")
-cat("      SeizFree = <0.1 seizures/28 days; Nav_block = combined CBZ+LTG+PHT fraction\n\n")
-
-# ─── SE Rescue Visualization ──────────────────────────────────────────────────
-p_se <- out_s9 %>%
-  mutate(phase = scenario) %>%
-  ggplot(aes(x=time, y=Thresh, color=phase)) +
-  geom_line(linewidth=1.2) +
-  geom_vline(xintercept=24, linetype="dashed", color="red") +
-  annotate("text", x=26, y=0.7, label="IV BZD admin", size=3, color="red") +
-  labs(title="Status Epilepticus: Seizure Threshold Before & After IV BZD",
-       x="Time (h)", y="Seizure threshold (normalized)",
-       color="Phase") +
-  theme_bw(base_size=12)
-
-print(p_se)
-
-# ─── TSC/Everolimus Scenario ──────────────────────────────────────────────────
-p_tsc <- bind_rows(out_s10_pre, out_s10_post) %>%
-  mutate(day=time/24) %>%
-  ggplot(aes(x=day, y=SeizFreq_obs, color=scenario)) +
-  geom_line(linewidth=1.2) +
-  scale_color_manual(values=c("darkorange","steelblue")) +
-  labs(title="TSC: Seizure Frequency With & Without Everolimus (mTOR Inhibitor)",
-       x="Time (days)", y="Seizure frequency (episodes/28 days)",
-       color="Scenario") +
-  theme_bw(base_size=12)
-
-print(p_tsc)
+# ─── Script entry point ───────────────────────────────────────────────────────
+if (sys.nframe() == 0L) {
+  out <- epi_scenarios()
+  last <- out %>% group_by(scenario) %>% filter(day >= 300) %>%
+    summarise(seiz_28d = mean(SZ28), pct_red = mean(PCT_RED),
+              CBZ = mean(C_CBZ), LTG = mean(C_LTG), LEV = mean(C_LEV), VPA = mean(C_VPA),
+              E_NAV = mean(E_NAV), E_SV2A = mean(E_SV2A), E_VPA = mean(E_VPA),
+              MTOR = mean(MTOR), PGP = mean(PGP), .groups = "drop")
+  print(as.data.frame(last), digits = 3)
+  se <- epi_se_protocol()
+  cat(sprintf("\nSE: lorazepam 4 mg at 30 min, LEV 60 mg/kg at 60 min -> of patients seizing at 30 min, %.0f%% stopped by 60 min and %.0f%% by 120 min\n",
+              100 * se_cond(se, 0.5, 1.0), 100 * se_cond(se, 0.5, 2.0)))
+}

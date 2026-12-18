@@ -1,838 +1,276 @@
 ################################################################################
-## Epilepsy QSP Shiny Dashboard
-## 뇌전증 정량적 시스템 약리학 인터랙티브 앱
-## Version 1.0 | 2026-06-21
-##
-## Tabs:
-##   1. Patient Profile     — 환자 설정 & 발작 분류
-##   2. PK Profiles         — AED 혈장 농도-시간 곡선
-##   3. PD Biomarkers       — GABA · 글루타메이트 · Nav 차단 · SV2A
-##   4. Clinical Endpoints  — 발작 빈도 · 반응률 · 발작 무 rate
-##   5. Scenario Comparison — 단독요법 vs 병용요법 비교
-##   6. Drug Resistance & Risk — P-gp 발현 · SUDEP 위험 · TSC/mTOR
+## Epilepsy QSP — interactive Shiny app (v2.0, 2026-12-18)
+## Sources epi_mrgsolve_model.R so the app runs exactly the validated model.
+## Run: shiny::runApp("epi_shiny_app.R")
 ################################################################################
+suppressPackageStartupMessages({
+  library(shiny)
+  library(ggplot2)
+  library(dplyr)
+  library(tidyr)
+})
+app_dir <- tryCatch(dirname(normalizePath(sys.frame(1)$ofile)), error = function(e) getwd())
+if (!file.exists(file.path(app_dir, "epi_mrgsolve_model.R"))) app_dir <- getwd()
+source(file.path(app_dir, "epi_mrgsolve_model.R"), local = FALSE)
 
-library(shiny)
-library(mrgsolve)
-library(dplyr)
-library(ggplot2)
-library(tidyr)
-library(DT)
-library(shinydashboard)
-library(plotly)
-library(scales)
+theme_set(theme_bw(base_size = 13))
+TDM <- data.frame(drug = c("CBZ", "LTG", "LEV", "VPA"), lo = c(4, 2.5, 12, 50), hi = c(12, 15, 46, 100))
+OBS <- list(
+  cereghino = data.frame(arm = c("placebo", "LEV 1000", "LEV 3000"), observed = c(10.8, 33.0, 39.8)),
+  matsuo    = data.frame(arm = c("placebo", "LTG 300", "LTG 500"), observed = c(8, 20, 36)),
+  exist3    = data.frame(arm = c("placebo", "EVE low", "EVE high"), observed = c(15.1, 28.2, 40.0)))
 
-# ─── Embed QSP model code ─────────────────────────────────────────────────────
-epi_code <- '
-$PARAM
-ka_VPA=1.20, Vc_VPA=9.10, Vp_VPA=12.0, CL_VPA=0.47, Q_VPA=0.23, F_VPA=0.90, fu_VPA=0.10,
-ka_LEV=1.50, Vc_LEV=42.0, CL_LEV=3.80, F_LEV=1.00,
-ka_CBZ=0.50, Vc_CBZ=51.0, CL_CBZ0=3.00, CL_CBZ_max=6.50, EC50_auto=3.00,
-F_CBZ=0.75, fm_CBZ=0.40, CL_CBZE=2.00, Vc_CBZE=20.0,
-ka_LTG=0.80, Vc_LTG=77.0, CL_LTG0=1.50, F_LTG=0.98,
-DDI_VPA=0.0, DDI_CBZ=0.0,
-kin_GABA=0.100, kout_GABA=0.100, GABA0=1.000,
-IC50_VPA_GABA=50.0, Imax_VPA_GABA=0.55, n_VPA_GABA=1.20,
-kin_SYNAP=0.100, kout_SYNAP=0.100, SYNAP0=1.000,
-IC50_LEV_SYNAP=5.0, Imax_LEV_SYNAP=0.45,
-Kd_SV2A=4.0, kon_SV2A=0.50, koff_SV2A=2.00,
-IC50_CBZ_Nav=3.5, IC50_LTG_Nav=2.0, Emax_Nav=0.90, n_Nav=1.50,
-STHRES0=1.000, kthres_rec=0.020,
-alpha_GABA=0.350, alpha_Nav=0.500, alpha_SV2A=0.250,
-SeizBasal=8.00, k_seiz=12.0,
-PGP0=1.000, k_PGP_ind=0.003, k_PGP_deg=0.050,
-pgp_CBZ=0.55, pgp_VPA=0.40, pgp_LTG=0.35, pgp_LEV=0.15,
-PHT_DOSE=0.0, BZD_BOLUS=0.0,
-mTOR_activ=1.0, Emax_mTOR=0.50, EC50_mTOR=0.5, ever_dose=0.0
-
-$CMT AGUT ACENT APER BGUT BCENT CGUT CCENT CMETA DGUT DCENT
-     GABA SYNAP SV2A_OCC NAV_BLOCK STHRES PGP
-
-$GLOBAL
-#define C_VPA   (ACENT/Vc_VPA)
-#define C_LEV   (BCENT/Vc_LEV)
-#define C_CBZ   (CCENT/Vc_CBZ)
-#define C_CBZE  (CMETA/Vc_CBZE)
-#define C_LTG   (DCENT/Vc_LTG)
-#define fmaxd(a,b) ((a)>(b)?(a):(b))
-
-$MAIN
-double CL_LTG = CL_LTG0;
-if(DDI_VPA>0.5) CL_LTG = CL_LTG0*0.50;
-if(DDI_CBZ>0.5) CL_LTG = CL_LTG*2.00;
-double CL_CBZ = CL_CBZ0 + (CL_CBZ_max-CL_CBZ0)*C_CBZ/(EC50_auto+C_CBZ);
-double pgp_factor = fmaxd(1.0, PGP);
-double CNS_VPA = (fu_VPA*C_VPA)/(1.0+pgp_VPA*(pgp_factor-1.0));
-double CNS_LEV = C_LEV/(1.0+pgp_LEV*(pgp_factor-1.0));
-double CNS_CBZ = C_CBZ/(1.0+pgp_CBZ*(pgp_factor-1.0));
-double CNS_LTG = C_LTG/(1.0+pgp_LTG*(pgp_factor-1.0));
-double CNS_CBZE= C_CBZE/(1.0+pgp_CBZ*(pgp_factor-1.0));
-double VPA_pow = pow(CNS_VPA, n_VPA_GABA);
-double IC50_pow= pow(IC50_VPA_GABA, n_VPA_GABA);
-double Imax_GABA_eff = Imax_VPA_GABA*VPA_pow/(IC50_pow+VPA_pow);
-double Imax_SYNAP_eff = Imax_LEV_SYNAP*CNS_LEV/(IC50_LEV_SYNAP+CNS_LEV);
-double Nav_CBZ_eff = Emax_Nav*pow(CNS_CBZ+0.5*CNS_CBZE,n_Nav)/(pow(IC50_CBZ_Nav,n_Nav)+pow(CNS_CBZ+0.5*CNS_CBZE,n_Nav));
-double Nav_LTG_eff = Emax_Nav*pow(CNS_LTG,n_Nav)/(pow(IC50_LTG_Nav,n_Nav)+pow(CNS_LTG,n_Nav));
-double Nav_combined = 1.0-(1.0-Nav_CBZ_eff)*(1.0-Nav_LTG_eff);
-double BZD_GABA_boost = (BZD_BOLUS>0.5)?0.60:0.0;
-double mTOR_effect = Emax_mTOR*ever_dose/(EC50_mTOR+ever_dose);
-double mTOR_thresh_adj = (mTOR_activ>1.0)?mTOR_effect*(mTOR_activ-1.0):0.0;
-double SeizFreq = SeizBasal*exp(-k_seiz*(STHRES-STHRES0));
-if(SeizFreq<0.0) SeizFreq=0.0;
-
-$ODE
-dxdt_AGUT  = -ka_VPA*AGUT;
-dxdt_ACENT =  ka_VPA*AGUT - (CL_VPA/Vc_VPA)*ACENT - (Q_VPA/Vc_VPA)*ACENT + (Q_VPA/Vp_VPA)*APER;
-dxdt_APER  =  (Q_VPA/Vc_VPA)*ACENT - (Q_VPA/Vp_VPA)*APER;
-dxdt_BGUT  = -ka_LEV*BGUT;
-dxdt_BCENT =  ka_LEV*BGUT - (CL_LEV/Vc_LEV)*BCENT;
-dxdt_CGUT  = -ka_CBZ*CGUT;
-dxdt_CCENT =  ka_CBZ*CGUT - (CL_CBZ/Vc_CBZ)*CCENT;
-dxdt_CMETA =  fm_CBZ*(CL_CBZ/Vc_CBZ)*CCENT - (CL_CBZE/Vc_CBZE)*CMETA;
-dxdt_DGUT  = -ka_LTG*DGUT;
-dxdt_DCENT =  ka_LTG*DGUT - (CL_LTG/Vc_LTG)*DCENT;
-dxdt_GABA  =  kin_GABA*(1.0+Imax_GABA_eff+BZD_GABA_boost) - kout_GABA*GABA;
-dxdt_SYNAP =  kin_SYNAP*(1.0-Imax_SYNAP_eff) - kout_SYNAP*SYNAP;
-dxdt_SV2A_OCC = kon_SV2A*CNS_LEV*(1.0-SV2A_OCC) - koff_SV2A*SV2A_OCC;
-dxdt_NAV_BLOCK = 5.0*(Nav_combined-NAV_BLOCK);
-double STHRES_target = STHRES0+alpha_GABA*(GABA-GABA0)+alpha_Nav*NAV_BLOCK+alpha_SV2A*SV2A_OCC+mTOR_thresh_adj;
-dxdt_STHRES = kthres_rec*(STHRES_target-STHRES);
-double PGP_drive = k_PGP_ind*SeizFreq;
-dxdt_PGP = PGP_drive - k_PGP_deg*(PGP-PGP0);
-
-$TABLE
-capture C_VPA_mcg=C_VPA; capture C_LEV_mcg=C_LEV; capture C_CBZ_mcg=C_CBZ;
-capture C_CBZE_mcg=C_CBZE; capture C_LTG_mcg=C_LTG;
-capture CNS_VPA_f=CNS_VPA; capture CNS_CBZ_f=CNS_CBZ;
-capture GABA_norm=GABA; capture SYNAP_norm=SYNAP;
-capture SV2A_frac=SV2A_OCC; capture Nav_frac=NAV_BLOCK;
-capture Thresh=STHRES; capture PGP_exp=PGP;
-capture SeizFreq_obs=SeizFreq;
-capture Responder=(SeizFreq<SeizBasal*0.50)?1.0:0.0;
-capture SeizFree=(SeizFreq<0.1)?1.0:0.0;
-'
-
-mod <- mcode("epi_app", epi_code, quiet=TRUE)
-
-run_sim <- function(dose_VPA, dose_LEV, dose_CBZ, dose_LTG,
-                    ddi_VPA, ddi_CBZ, pgp_init, mTOR_val, ever_val,
-                    seiz_basal, duration_days=180) {
-  e <- ev()
-  if (dose_VPA > 0) e <- e + ev(cmt="AGUT", amt=dose_VPA/2, ii=12, addl=duration_days*2-1)
-  if (dose_LEV > 0) e <- e + ev(cmt="BGUT", amt=dose_LEV/2, ii=12, addl=duration_days*2-1)
-  if (dose_CBZ > 0) e <- e + ev(cmt="CGUT", amt=dose_CBZ/2, ii=12, addl=duration_days*2-1)
-  if (dose_LTG > 0) e <- e + ev(cmt="DGUT", amt=dose_LTG/2, ii=12, addl=duration_days*2-1)
-  ini <- init(mod, GABA=1.0, SYNAP=1.0, STHRES=1.0,
-              PGP=pgp_init, SV2A_OCC=0, NAV_BLOCK=0)
-  mrgsim(ini, events=e, end=duration_days*24, delta=2,
-         param(mod, DDI_VPA=ddi_VPA, DDI_CBZ=ddi_CBZ,
-               mTOR_activ=mTOR_val, ever_dose=ever_val,
-               SeizBasal=seiz_basal)) %>%
-    as_tibble() %>%
-    mutate(day = time / 24)
-}
-
-# ─── UI ───────────────────────────────────────────────────────────────────────
-ui <- dashboardPage(
-  skin = "purple",
-  dashboardHeader(title = "Epilepsy QSP Model | 뇌전증 정량적 시스템 약리학"),
-  dashboardSidebar(
-    sidebarMenu(
-      menuItem("Patient Profile",     tabName="tab_patient",   icon=icon("user-circle")),
-      menuItem("PK Profiles",         tabName="tab_pk",        icon=icon("chart-line")),
-      menuItem("PD Biomarkers",       tabName="tab_pd",        icon=icon("brain")),
-      menuItem("Clinical Endpoints",  tabName="tab_clinical",  icon=icon("heartbeat")),
-      menuItem("Scenario Comparison", tabName="tab_scenario",  icon=icon("balance-scale")),
-      menuItem("Resistance & Risk",   tabName="tab_resistance",icon=icon("shield-alt"))
-    )
-  ),
-  dashboardBody(
-    tags$head(tags$style(HTML("
-      .box { border-top: 3px solid #8B5CF6 !important; }
-      .info-box { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
-    "))),
-    tabItems(
-
-      # ── TAB 1: PATIENT PROFILE ──────────────────────────────────────────────
-      tabItem(tabName="tab_patient",
-        fluidRow(
-          box(title="Patient Demographics & Epilepsy Classification",
-              status="primary", solidHeader=TRUE, width=4,
-              selectInput("seizure_type", "Epilepsy Type / Seizure Classification",
-                choices=c("Focal Onset Impaired Awareness (TLE)"="focal_tia",
-                          "Focal to Bilateral Tonic-Clonic"="focal_bilat",
-                          "Generalized Tonic-Clonic (GTCS)"="gen_tc",
-                          "Absence Epilepsy (CAE/JAE)"="absence",
-                          "Juvenile Myoclonic Epilepsy (JME)"="jme",
-                          "Dravet Syndrome (SCN1A)"="dravet",
-                          "Lennox-Gastaut Syndrome"="lgs",
-                          "TSC-related Epilepsy"="tsc"),
-                selected="focal_tia"),
-              numericInput("age",    "Age (years)",      value=35, min=2,  max=80),
-              numericInput("weight", "Weight (kg)",      value=70, min=20, max=150),
-              selectInput("sex", "Sex",
-                choices=c("Male"="M","Female"="F"), selected="M"),
-              sliderInput("seiz_history", "Pre-treatment seizure frequency (per month)",
-                min=1, max=30, value=8, step=1)
-          ),
-          box(title="Genetic & Biomarker Profile",
-              status="warning", solidHeader=TRUE, width=4,
-              selectInput("genetics", "Genetic Testing Result",
-                choices=c("Not tested / Unknown"="none",
-                          "SCN1A pathogenic variant (Dravet)"="scn1a",
-                          "KCNQ2 pathogenic variant (BFNE)"="kcnq2",
-                          "TSC1/TSC2 mutation (TSC)"="tsc",
-                          "DEPDC5 variant (focal)"="depdc5",
-                          "GABRG2 variant (GEFS+)"="gabrg2",
-                          "ABCB1 C3435T (P-gp high)"="abcb1_tt",
-                          "Structural (MRI positive)"="structural"),
-                selected="none"),
-              selectInput("eeg_type", "EEG Pattern",
-                choices=c("Focal temporal IED"="focal_temp",
-                          "Generalized 3Hz spike-wave (absence)"="gen_3hz",
-                          "Multifocal / diffuse"="multifocal",
-                          "Normal EEG"="normal"),
-                selected="focal_temp"),
-              selectInput("mri_result", "MRI Finding",
-                choices=c("Normal"="normal",
-                          "Mesial temporal sclerosis (MTS)"="mts",
-                          "Focal cortical dysplasia (FCD)"="fcd",
-                          "Tuberous sclerosis (TSC)"="tsc_mri",
-                          "Post-stroke lesion"="stroke",
-                          "Cortical tumor"="tumor"),
-                selected="normal"),
-              checkboxInput("prev_aed_failed", "Previous AED trial failed (potential DRE)", FALSE),
-              conditionalPanel("input.prev_aed_failed",
-                numericInput("n_aed_failed", "Number of AEDs failed", value=2, min=1, max=10))
-          ),
-          box(title="Comorbidities & Risk Factors",
-              status="danger", solidHeader=TRUE, width=4,
-              checkboxGroupInput("comorbidities", "Active Comorbidities",
-                choices=c("Depression"="depression",
-                          "Anxiety disorder"="anxiety",
-                          "Cognitive impairment"="cognitive",
-                          "Osteoporosis (AED-induced)"="osteoporosis",
-                          "Pregnancy (women of childbearing age)"="pregnancy",
-                          "Renal impairment (CKD)"="ckd",
-                          "Hepatic impairment"="liver")),
-              sliderInput("sudep_risk_base", "Background SUDEP risk factor",
-                min=1, max=10, value=3, step=1,
-                post=" × baseline"),
-              selectInput("aed_history", "Previous AED Experience",
-                choices=c("Drug-naïve"="naive",
-                          "1 prior AED failed"="1aed",
-                          "2+ prior AEDs failed (DRE)"="dre",
-                          "Post-surgical"="postsurg")),
-              verbatimTextOutput("patient_summary")
-          )
-        ),
-        fluidRow(
-          valueBoxOutput("vbox_seiz_type"),
-          valueBoxOutput("vbox_dre_risk"),
-          valueBoxOutput("vbox_sudep")
-        )
-      ),
-
-      # ── TAB 2: PK PROFILES ──────────────────────────────────────────────────
-      tabItem(tabName="tab_pk",
-        fluidRow(
-          box(title="AED Dosing Configuration",
-              status="primary", solidHeader=TRUE, width=3,
-              h4("Valproate (VPA)"),
-              sliderInput("dose_VPA", "Daily dose (mg/day)", 0, 3000, 1000, step=100),
-              h4("Levetiracetam (LEV)"),
-              sliderInput("dose_LEV", "Daily dose (mg/day)", 0, 4000, 0, step=250),
-              h4("Carbamazepine (CBZ)"),
-              sliderInput("dose_CBZ", "Daily dose (mg/day)", 0, 1800, 0, step=100),
-              h4("Lamotrigine (LTG)"),
-              sliderInput("dose_LTG", "Daily dose (mg/day)", 0, 600, 0, step=25),
-              hr(),
-              checkboxInput("ddi_VPA_flag", "VPA co-administered (DDI: LTG t½ doubles)", FALSE),
-              checkboxInput("ddi_CBZ_flag", "CBZ co-administered (DDI: LTG CL doubles)", FALSE),
-              sliderInput("sim_days", "Simulation duration (days)", 30, 365, 180, step=30),
-              actionButton("run_btn", "Run Simulation", icon=icon("play"),
-                           style="background-color:#8B5CF6; color:white; width:100%")
-          ),
-          box(title="Plasma Concentration-Time Profiles",
-              status="info", solidHeader=TRUE, width=9,
-              tabsetPanel(
-                tabPanel("VPA",  plotlyOutput("pk_VPA",  height="320px")),
-                tabPanel("LEV",  plotlyOutput("pk_LEV",  height="320px")),
-                tabPanel("CBZ",  plotlyOutput("pk_CBZ",  height="320px")),
-                tabPanel("LTG",  plotlyOutput("pk_LTG",  height="320px")),
-                tabPanel("All",  plotlyOutput("pk_all",  height="320px")),
-                tabPanel("SS Detail (last 48h)", plotlyOutput("pk_ss", height="320px"))
-              )
-          )
-        )
-      ),
-
-      # ── TAB 3: PD BIOMARKERS ────────────────────────────────────────────────
-      tabItem(tabName="tab_pd",
-        fluidRow(
-          box(title="Brain GABA Level (VPA — GABA-T Inhibition)",
-              status="success", solidHeader=TRUE, width=6,
-              plotlyOutput("pd_GABA", height="280px")),
-          box(title="Synaptic Glutamate (LEV — SV2A/Vesicle Release)",
-              status="warning", solidHeader=TRUE, width=6,
-              plotlyOutput("pd_SYNAP", height="280px"))
-        ),
-        fluidRow(
-          box(title="SV2A Occupancy — Levetiracetam",
-              status="info", solidHeader=TRUE, width=6,
-              plotlyOutput("pd_SV2A", height="280px")),
-          box(title="Sodium Channel Blockade — CBZ + LTG + PHT",
-              status="primary", solidHeader=TRUE, width=6,
-              plotlyOutput("pd_Nav", height="280px"))
-        ),
-        fluidRow(
-          box(title="PD Parameter Settings",
-              status="default", solidHeader=TRUE, width=4,
-              sliderInput("IC50_VPA_s", "VPA IC50 for GABA-T (mcg/mL)", 10, 150, 50, step=5),
-              sliderInput("IC50_CBZ_s", "CBZ IC50 for Nav (mcg/mL)",     1,  10,  3.5, step=0.5),
-              sliderInput("IC50_LTG_s", "LTG IC50 for Nav (mcg/mL)",     0.5, 8,  2.0, step=0.5),
-              sliderInput("IC50_LEV_s", "LEV IC50 for SV2A (mcg/mL)",    1,  20,  4.0, step=1)
-          ),
-          box(title="PD Biomarker Summary (Steady-State)",
-              status="default", solidHeader=TRUE, width=8,
-              DTOutput("pd_summary_tbl"))
-        )
-      ),
-
-      # ── TAB 4: CLINICAL ENDPOINTS ────────────────────────────────────────────
-      tabItem(tabName="tab_clinical",
-        fluidRow(
-          valueBoxOutput("vbox_seiz_freq"),
-          valueBoxOutput("vbox_responder"),
-          valueBoxOutput("vbox_seizfree")
-        ),
-        fluidRow(
-          box(title="Seizure Frequency Over Time (episodes/28 days)",
-              status="danger", solidHeader=TRUE, width=8,
-              plotlyOutput("clinical_seiz_freq", height="350px")),
-          box(title="Seizure Threshold (Normalized)",
-              status="warning", solidHeader=TRUE, width=4,
-              plotlyOutput("clinical_threshold", height="350px"))
-        ),
-        fluidRow(
-          box(title="AED Therapeutic Windows",
-              status="info", solidHeader=TRUE, width=6,
-              DTOutput("therapeutic_range_tbl")),
-          box(title="Response Probability Over Time",
-              status="success", solidHeader=TRUE, width=6,
-              plotlyOutput("response_prob_plot", height="280px"))
-        )
-      ),
-
-      # ── TAB 5: SCENARIO COMPARISON ──────────────────────────────────────────
-      tabItem(tabName="tab_scenario",
-        fluidRow(
-          box(title="Select Scenarios for Comparison",
-              status="primary", solidHeader=TRUE, width=3,
-              checkboxGroupInput("scenarios_sel", "Include scenarios",
-                choices=c("Untreated (baseline)"="s_untreated",
-                          "VPA 1,000 mg/day"="s_vpa",
-                          "LEV 3,000 mg/day"="s_lev",
-                          "CBZ 600 mg/day"="s_cbz",
-                          "LTG 200 mg/day"="s_ltg",
-                          "VPA 500 + LTG 100 mg/day (DDI)"="s_vpa_ltg",
-                          "CBZ 600 + LTG 400 mg/day (DDI)"="s_cbz_ltg",
-                          "DRE: VPA (P-gp 3×)"="s_dre"),
-                selected=c("s_untreated","s_vpa","s_lev","s_cbz")),
-              hr(),
-              radioButtons("comp_metric", "Primary comparison metric",
-                choices=c("Seizure Frequency"="SeizFreq_obs",
-                          "Seizure Threshold"="Thresh",
-                          "Brain GABA"="GABA_norm",
-                          "Nav Blockade"="Nav_frac",
-                          "P-gp Expression"="PGP_exp"),
-                selected="SeizFreq_obs"),
-              actionButton("run_compare", "Compare Scenarios",
-                           icon=icon("chart-bar"),
-                           style="background-color:#7C3AED; color:white; width:100%")
-          ),
-          box(title="Scenario Comparison Plot",
-              status="info", solidHeader=TRUE, width=9,
-              plotlyOutput("scenario_compare_plot", height="450px"))
-        ),
-        fluidRow(
-          box(title="Comparative Efficacy Summary (Days 150–180)",
-              status="success", solidHeader=TRUE, width=12,
-              DTOutput("scenario_summary_tbl"))
-        )
-      ),
-
-      # ── TAB 6: RESISTANCE & RISK ─────────────────────────────────────────────
-      tabItem(tabName="tab_resistance",
-        fluidRow(
-          box(title="Drug Resistance Settings",
-              status="danger", solidHeader=TRUE, width=3,
-              h4("P-glycoprotein (ABCB1/MDR1)"),
-              sliderInput("pgp_init", "Initial P-gp expression level",
-                min=1.0, max=5.0, value=1.0, step=0.5),
-              helpText("1.0 = normal; 2.0 = moderate overexpression; 3+ = DRE-level"),
-              sliderInput("pgp_ind_rate", "P-gp induction rate (seizure-driven)",
-                min=0.001, max=0.010, value=0.003, step=0.001),
-              hr(),
-              h4("mTOR Pathway (TSC/FCD)"),
-              sliderInput("mTOR_val", "mTOR pathway activity (1=normal, 2=TSC-level)",
-                min=1.0, max=3.0, value=1.0, step=0.1),
-              sliderInput("ever_dose", "Everolimus relative dose (0=none, 1=full)",
-                min=0.0, max=1.0, value=0.0, step=0.1),
-              hr(),
-              h4("SUDEP Risk Calculator"),
-              checkboxInput("gtcs_nocturnal", "Nocturnal GTCS present", FALSE),
-              checkboxInput("poor_seizure_control", "Poor seizure control (>1/month)", TRUE),
-              checkboxInput("non_compliant", "Non-adherent to AED", FALSE),
-              selectInput("aed_combo_risk", "AED regimen",
-                choices=c("Monotherapy"="mono","Polytherapy"="poly","None"="none"),
-                selected="mono")
-          ),
-          box(title="P-glycoprotein Expression Trajectory",
-              status="danger", solidHeader=TRUE, width=5,
-              plotlyOutput("pgp_plot", height="320px")),
-          box(title="BBB AED Exposure Ratio (CNS/Plasma)",
-              status="warning", solidHeader=TRUE, width=4,
-              plotlyOutput("bbb_plot", height="320px"))
-        ),
-        fluidRow(
-          box(title="SUDEP Risk Score & Assessment",
-              status="danger", solidHeader=TRUE, width=4,
-              uiOutput("sudep_risk_ui")),
-          box(title="mTOR Pathway: TSC/FCD Seizure Control",
-              status="purple", solidHeader=TRUE, width=8,
-              plotlyOutput("mtor_plot", height="300px"))
-        ),
-        fluidRow(
-          box(title="AED Safety & Monitoring Summary",
-              status="info", solidHeader=TRUE, width=12,
-              DTOutput("safety_tbl"))
-        )
+ui <- fluidPage(
+  titlePanel("Epilepsy QSP model v2.0 — antiseizure drug PK/PD, seizure hazard and status epilepticus"),
+  sidebarLayout(
+    sidebarPanel(width = 3,
+      h4("Patient"),
+      sliderInput("lam0", "Untreated seizures per 28 days", 0.5, 40, 4, step = 0.5),
+      sliderInput("sig", "Intrinsic severity (1 = typical; >3 = drug-resistant)", 0.2, 8, 1, step = 0.1),
+      sliderInput("mnav", "Sensitivity to Na-channel blockers", 0.2, 3, 1, step = 0.1),
+      sliderInput("msv", "Sensitivity to SV2A (levetiracetam)", 0.2, 3, 1, step = 0.1),
+      sliderInput("mgaba", "Sensitivity to valproate", 0.2, 3, 1, step = 0.1),
+      sliderInput("pgp0", "BBB P-glycoprotein (relative)", 0.5, 3, 1, step = 0.1),
+      sliderInput("crcl", "Creatinine clearance (mL/min)", 15, 150, 100, step = 5),
+      checkboxInput("tsc", "Tuberous sclerosis complex", FALSE),
+      conditionalPanel("input.tsc", sliderInput("fmt", "mTORC1-dependent fraction of seizure drive", 0, 1, 0.4, step = 0.05)),
+      h4("Regimen (mg/day)"),
+      numericInput("cbz", "Carbamazepine", 600, 0, 1600, 100),
+      numericInput("ltg", "Lamotrigine (titrated per label)", 0, 0, 600, 25),
+      numericInput("lev", "Levetiracetam", 0, 0, 4000, 250),
+      numericInput("vpa", "Valproate", 0, 0, 3000, 250),
+      numericInput("eve", "Everolimus (once daily)", 0, 0, 10, 0.5),
+      sliderInput("days", "Duration (days)", 60, 730, 365, step = 15)
+    ),
+    mainPanel(width = 9,
+      tabsetPanel(id = "tabs",
+        tabPanel("Patient profile", br(), htmlOutput("profile"), br(), tableOutput("profile_tab")),
+        tabPanel("PK", br(), plotOutput("pk_plot", height = 520), tableOutput("pk_tab")),
+        tabPanel("Target engagement", br(), plotOutput("te_plot", height = 560)),
+        tabPanel("Clinical endpoints", br(), plotOutput("sz_plot", height = 380), tableOutput("end_tab")),
+        tabPanel("Scenario comparison", br(), plotOutput("cmp_plot", height = 420), tableOutput("cmp_tab")),
+        tabPanel("Biomarkers & TDM", br(), plotOutput("bio_plot", height = 520), tableOutput("bio_tab")),
+        tabPanel("Virtual trial", br(),
+                 fluidRow(column(4, selectInput("trial", "Trial", c("Cereghino 2000 (LEV add-on)" = "cereghino",
+                                                                   "Matsuo 1993 (LTG add-on)" = "matsuo",
+                                                                   "EXIST-3 (everolimus, TSC)" = "exist3"))),
+                          column(3, numericInput("nvt", "Patients per arm", 120, 40, 400, 20)),
+                          column(3, br(), actionButton("runvt", "Run trial"))),
+                 plotOutput("vt_plot", height = 360), tableOutput("vt_tab")),
+        tabPanel("Status epilepticus", br(),
+                 fluidRow(column(3, numericInput("lzp", "Lorazepam IV (mg)", 4, 0, 10, 1)),
+                          column(3, numericInput("tlzp", "Lorazepam at (min after onset)", 30, 5, 180, 5)),
+                          column(3, numericInput("levse", "Levetiracetam IV (mg/kg)", 60, 0, 60, 5)),
+                          column(3, numericInput("tlev", "Levetiracetam at (min)", 60, 10, 240, 5))),
+                 plotOutput("se_plot", height = 460), tableOutput("se_tab")),
+        tabPanel("About", br(), htmlOutput("about"))
       )
-
-    )  # end tabItems
-  )    # end dashboardBody
+    )
+  )
 )
 
-# ─── SERVER ───────────────────────────────────────────────────────────────────
 server <- function(input, output, session) {
+  pars <- reactive(list(LAM0 = input$lam0, SIG = input$sig, M_NAV = input$mnav, M_SV2A = input$msv,
+                        M_GABA = input$mgaba, PGP0 = input$pgp0, CRCL = input$crcl,
+                        FMT = if (isTRUE(input$tsc)) input$fmt else 0))
+  ev_reg <- reactive({
+    d <- input$days
+    ctx <- if (input$vpa > 0) "vpa" else if (input$cbz > 0) "ind" else "mono"
+    regimen(if (input$cbz > 0) cbz_titration(input$cbz, days = d),
+            if (input$ltg > 0) ltg_titration(input$ltg, ctx, days = d),
+            oral("LEV", input$lev, days = d), oral("VPA", input$vpa, days = d),
+            oral("EVE", input$eve, days = d, per_day = 1))
+  })
+  sim <- reactive(sim1(ev_reg(), days = input$days, delta = 2, param = pars()))
+  untreated <- reactive(sim1(NULL, days = input$days, delta = 24, param = pars()))
+  drugs_on <- reactive(c(CBZ = input$cbz, LTG = input$ltg, LEV = input$lev, VPA = input$vpa, EVE = input$eve) > 0)
 
-  # Reactive: run base simulation when button pressed
-  sim_data <- eventReactive(input$run_btn, {
-    withProgress(message="Running ODE simulation...", value=0.5, {
-      run_sim(
-        dose_VPA  = input$dose_VPA,
-        dose_LEV  = input$dose_LEV,
-        dose_CBZ  = input$dose_CBZ,
-        dose_LTG  = input$dose_LTG,
-        ddi_VPA   = as.numeric(input$ddi_VPA_flag),
-        ddi_CBZ   = as.numeric(input$ddi_CBZ_flag),
-        pgp_init  = input$pgp_init,
-        mTOR_val  = input$mTOR_val,
-        ever_val  = input$ever_dose,
-        seiz_basal = input$seiz_history,
-        duration_days = input$sim_days
-      )
-    })
-  }, ignoreNULL=FALSE)
+  sf12 <- function(o) {   # P(no seizure in the last 12 months), negative binomial
+    t2 <- max(o$day); t1 <- max(0, t2 - 365)
+    mu <- o$CUMSZ[which.min(abs(o$day - t2))] - o$CUMSZ[which.min(abs(o$day - t1))]
+    mu <- mu * 365 / max(1, t2 - t1)
+    (1 + mu / POP$knb)^(-POP$knb)
+  }
 
-  # ── Tab 1: Value boxes ──────────────────────────────────────────────────────
-  output$vbox_seiz_type <- renderValueBox({
-    label <- switch(input$seizure_type,
-      focal_tia="Focal TLE", focal_bilat="Focal→Bilateral",
-      gen_tc="Generalized GTCS", absence="Absence",
-      jme="JME", dravet="Dravet", lgs="LGS", tsc="TSC", "Unknown")
-    valueBox(label, "Epilepsy Type", icon=icon("brain"), color="purple")
+  output$profile <- renderUI({
+    p <- pars(); o <- sim(); u <- untreated()
+    last <- tail(o, 1)
+    HTML(sprintf(paste0("<p><b>Untreated</b>: %.1f seizures / 28 days (%.0f per year; %.0f%% tonic-clonic).",
+                        " Probability of a seizure-free year untreated: %.1f%%.</p>",
+                        "<p><b>On the selected regimen</b> (day %d): %.2f seizures / 28 days, a %.0f%% reduction;",
+                        " probability of a seizure-free final year %.1f%%. Illustrative SUDEP rate %.1f vs %.1f per 1000 patient-years untreated.</p>",
+                        "<p>Intrinsic severity %.1f: %s</p>"),
+                 p$LAM0, p$LAM0 * 365.25 / 28, 100 * 0.2, 100 * sf12(u), round(max(o$day)), last$SZ28, last$PCT_RED,
+                 100 * sf12(o), last$SUDEP_1000PY, tail(u$SUDEP_1000PY, 1), p$SIG,
+                 ifelse(p$SIG < 1.5, "most patients like this become seizure-free on the first or second drug.",
+                        ifelse(p$SIG < 3.5, "partial response expected; consider a second mechanism.",
+                               "drug-resistant range (ILAE 2010: failure of two adequate trials)."))))
   })
-  output$vbox_dre_risk <- renderValueBox({
-    risk <- if (input$prev_aed_failed && input$n_aed_failed >= 2) "HIGH" else
-            if (input$prev_aed_failed) "MODERATE" else "LOW"
-    valueBox(risk, "DRE Risk", icon=icon("exclamation-triangle"),
-             color=if(risk=="HIGH") "red" else if(risk=="MODERATE") "yellow" else "green")
-  })
-  output$vbox_sudep <- renderValueBox({
-    base_risk <- input$sudep_risk_base
-    seiz_mult <- if (input$seiz_history >= 12) 10 else if (input$seiz_history >= 4) 4 else 2
-    sudep_rate <- round(base_risk * seiz_mult / 10, 1)
-    valueBox(paste0(sudep_rate, "×"), "Relative SUDEP Risk",
-             icon=icon("heartbeat"), color="red")
-  })
-  output$patient_summary <- renderText({
-    paste0(
-      "Patient: ", input$age, "y ", input$sex, ", ", input$weight, "kg\n",
-      "Epilepsy: ", input$seizure_type, "\n",
-      "Genetics: ", input$genetics, "\n",
-      "EEG: ", input$eeg_type, "\n",
-      "MRI: ", input$mri_result, "\n",
-      "Pre-Rx seizures: ", input$seiz_history, "/month\n",
-      "Comorbidities: ", paste(input$comorbidities, collapse=", "), "\n",
-      "AED history: ", input$aed_history
-    )
-  })
+  output$profile_tab <- renderTable({
+    p <- pars()
+    data.frame(Parameter = c("LAM0 (per 28 d)", "Intrinsic severity", "Na-channel sensitivity", "SV2A sensitivity",
+                             "VPA sensitivity", "P-gp (relative)", "CrCl (mL/min)", "mTORC1 fraction"),
+               Value = unlist(p[c("LAM0", "SIG", "M_NAV", "M_SV2A", "M_GABA", "PGP0", "CRCL", "FMT")]))
+  }, digits = 2)
 
-  # ── Tab 2: PK plots ─────────────────────────────────────────────────────────
-  output$pk_VPA <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(x=day, y=C_VPA_mcg)) +
-      geom_line(color="#8B5CF6") +
-      geom_hline(yintercept=c(50,100), linetype="dashed", color=c("green","red")) +
-      annotate("text", x=max(df$day)*0.9, y=55, label="Min TW (50)", size=3, color="darkgreen") +
-      annotate("text", x=max(df$day)*0.9, y=105, label="Max TW (100)", size=3, color="red") +
-      labs(title="VPA Plasma Concentration", x="Day", y="Concentration (mcg/mL)") +
-      theme_bw(base_size=11)
-    ggplotly(p, tooltip=c("x","y"))
+  pk_long <- reactive({
+    o <- sim(); on <- drugs_on()
+    cols <- c(CBZ = "C_CBZ", LTG = "C_LTG", LEV = "C_LEV", VPA = "C_VPA")
+    keep <- names(cols)[on[names(cols)]]
+    validate(need(length(keep) > 0, "No oral antiseizure drug selected (everolimus is shown under Biomarkers)."))
+    o %>% select(day, all_of(unname(cols[keep]))) %>% pivot_longer(-day, names_to = "drug", values_to = "conc") %>%
+      mutate(drug = sub("C_", "", drug))
   })
-  output$pk_LEV <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(x=day, y=C_LEV_mcg)) +
-      geom_line(color="#2563EB") +
-      geom_hline(yintercept=c(12,46), linetype="dashed", color=c("green","red")) +
-      labs(title="LEV Plasma Concentration", x="Day", y="Concentration (mcg/mL)") +
-      theme_bw(base_size=11)
-    ggplotly(p)
+  output$pk_plot <- renderPlot({
+    d <- pk_long()
+    ggplot(d, aes(day, conc)) + geom_line(colour = "#1f5f8b") +
+      geom_rect(data = subset(TDM, drug %in% unique(d$drug)), inherit.aes = FALSE,
+                aes(xmin = -Inf, xmax = Inf, ymin = lo, ymax = hi), fill = "#2a9d8f", alpha = 0.12) +
+      facet_wrap(~drug, scales = "free_y") + labs(x = "Day", y = "Plasma concentration (mg/L)",
+                                                 subtitle = "Shaded band: ILAE reference range (Patsalos 2008)")
   })
-  output$pk_CBZ <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df %>% pivot_longer(c(C_CBZ_mcg, C_CBZE_mcg),
-                names_to="species", values_to="conc")) +
-      geom_line(aes(x=day, y=conc, color=species)) +
-      geom_hline(yintercept=c(4,12), linetype="dashed", color=c("green","red")) +
-      scale_color_manual(values=c("#D97706","#B45309"), labels=c("CBZ","CBZ-E")) +
-      labs(title="CBZ + CBZ-Epoxide Plasma", x="Day", y="Concentration (mcg/mL)") +
-      theme_bw(base_size=11)
-    ggplotly(p)
-  })
-  output$pk_LTG <- renderPlotly({
-    df <- sim_data()
-    label <- if (input$ddi_VPA_flag) " (DDI: VPA↑ LTG by 2×)" else
-             if (input$ddi_CBZ_flag) " (DDI: CBZ↓ LTG by 0.5×)" else ""
-    p <- ggplot(df, aes(x=day, y=C_LTG_mcg)) +
-      geom_line(color="#059669") +
-      geom_hline(yintercept=c(3,14), linetype="dashed", color=c("green","red")) +
-      labs(title=paste0("LTG Plasma Concentration", label), x="Day", y="Concentration (mcg/mL)") +
-      theme_bw(base_size=11)
-    ggplotly(p)
-  })
-  output$pk_all <- renderPlotly({
-    df <- sim_data() %>%
-      select(day, C_VPA_mcg, C_LEV_mcg, C_CBZ_mcg, C_LTG_mcg) %>%
-      pivot_longer(-day, names_to="AED", values_to="conc") %>%
-      mutate(AED = gsub("_mcg","",AED) %>% gsub("C_","",.) )
-    p <- ggplot(df, aes(x=day, y=conc, color=AED)) +
-      geom_line() +
-      scale_color_brewer(palette="Set1") +
-      labs(title="All AED Plasma Concentrations", x="Day", y="mcg/mL") +
-      theme_bw(base_size=11)
-    ggplotly(p)
-  })
-  output$pk_ss <- renderPlotly({
-    df <- sim_data()
-    ss_day <- max(df$day, na.rm=TRUE) - 2
-    df_ss  <- df %>% filter(day >= ss_day)
-    p <- ggplot(df_ss %>%
-      select(day, C_VPA_mcg, C_LEV_mcg, C_CBZ_mcg, C_LTG_mcg) %>%
-      pivot_longer(-day, names_to="AED", values_to="conc") %>%
-      mutate(AED=gsub("C_|_mcg","",AED)),
-      aes(x=day, y=conc, color=AED)) +
-      geom_line(linewidth=1.2) +
-      scale_color_brewer(palette="Set1") +
-      labs(title="Steady-State AED Concentrations (Last 48h)", x="Day", y="mcg/mL") +
-      theme_bw(base_size=11)
-    ggplotly(p)
+  output$pk_tab <- renderTable({
+    d <- pk_long(); tmax <- max(d$day)
+    d %>% filter(day > tmax - 7) %>% group_by(Drug = drug) %>%
+      summarise(`Trough (mg/L)` = min(conc), `Peak (mg/L)` = max(conc), .groups = "drop") %>%
+      left_join(TDM, by = c("Drug" = "drug")) %>% rename(`Ref low` = lo, `Ref high` = hi)
+  }, digits = 1)
+
+  output$te_plot <- renderPlot({
+    o <- sim()
+    d <- o %>% select(day, `Na-channel block` = E_NAV, `SV2A occupancy` = E_SV2A, `VPA effect` = E_VPA,
+                      `mTORC1 activity` = MTOR, `BBB P-gp` = PGP, `Threshold shift (DTH)` = DTHR) %>%
+      pivot_longer(-day)
+    ggplot(d, aes(day, value)) + geom_line(colour = "#7b2cbf") + facet_wrap(~name, scales = "free_y", ncol = 3) +
+      labs(x = "Day", y = NULL, subtitle = "Seizure rate = LAM0 x exp(-DTH / severity) x mTOR term x (1 - placebo)")
   })
 
-  # ── Tab 3: PD Biomarkers ─────────────────────────────────────────────────────
-  output$pd_GABA <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(x=day, y=GABA_norm)) +
-      geom_line(color="#16A34A", linewidth=1.1) +
-      geom_hline(yintercept=1.0, linetype="dashed", color="gray50") +
-      annotate("text", x=max(df$day)*0.5, y=1.03, label="Baseline GABA", size=3) +
-      labs(title="Brain GABA Level (VPA → GABA-T Inhibition)",
-           x="Day", y="GABA (normalized)") +
-      theme_bw(base_size=11)
-    ggplotly(p)
+  output$sz_plot <- renderPlot({
+    o <- sim(); u <- untreated()
+    d <- bind_rows(data.frame(day = u$day, SZ28 = u$SZ28, arm = "Untreated"),
+                   data.frame(day = o$day, SZ28 = o$SZ28, arm = "Selected regimen"))
+    ggplot(d, aes(day, SZ28, colour = arm)) + geom_line(linewidth = 1) +
+      scale_colour_manual(values = c("Untreated" = "grey45", "Selected regimen" = "#d1495b")) +
+      labs(x = "Day", y = "Expected seizures per 28 days", colour = NULL) + theme(legend.position = "top")
   })
-  output$pd_SYNAP <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(x=day, y=SYNAP_norm)) +
-      geom_line(color="#D97706", linewidth=1.1) +
-      geom_hline(yintercept=1.0, linetype="dashed", color="gray50") +
-      labs(title="Synaptic Glutamate (LEV → SV2A → Release↓)",
-           x="Day", y="Synaptic Glu (normalized)") +
-      theme_bw(base_size=11)
-    ggplotly(p)
-  })
-  output$pd_SV2A <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(x=day, y=SV2A_frac*100)) +
-      geom_line(color="#2563EB", linewidth=1.1) +
-      labs(title="SV2A Occupancy (LEV Binding Fraction)",
-           x="Day", y="SV2A Occupancy (%)") +
-      scale_y_continuous(limits=c(0,100)) +
-      theme_bw(base_size=11)
-    ggplotly(p)
-  })
-  output$pd_Nav <- renderPlotly({
-    df <- sim_data()
-    p <- ggplot(df, aes(x=day, y=Nav_frac*100)) +
-      geom_line(color="#7C3AED", linewidth=1.1) +
-      labs(title="Sodium Channel Blockade (CBZ + LTG Combined)",
-           x="Day", y="Nav Channel Block (%)") +
-      scale_y_continuous(limits=c(0,100)) +
-      theme_bw(base_size=11)
-    ggplotly(p)
-  })
-  output$pd_summary_tbl <- renderDT({
-    df <- sim_data()
-    ss <- df %>% filter(day >= max(day)*0.85) %>%
-      summarise(
-        `VPA C (mcg/mL)`   = round(mean(C_VPA_mcg), 1),
-        `LEV C (mcg/mL)`   = round(mean(C_LEV_mcg), 1),
-        `CBZ C (mcg/mL)`   = round(mean(C_CBZ_mcg), 1),
-        `LTG C (mcg/mL)`   = round(mean(C_LTG_mcg), 1),
-        `Brain GABA (norm)` = round(mean(GABA_norm), 3),
-        `Synaptic Glu (norm)` = round(mean(SYNAP_norm), 3),
-        `SV2A Occ (%)`     = round(mean(SV2A_frac)*100, 1),
-        `Nav Block (%)`    = round(mean(Nav_frac)*100, 1),
-        `Threshold`        = round(mean(Thresh), 3),
-        `P-gp (norm)`      = round(mean(PGP_exp), 3)
-      )
-    datatable(ss, options=list(dom="t", scrollX=TRUE), rownames=FALSE)
+  output$end_tab <- renderTable({
+    o <- sim(); u <- untreated(); last <- tail(o, 1)
+    data.frame(Endpoint = c("Seizures / 28 d (end)", "Reduction vs untreated (%)", "Responder (>=50% reduction)",
+                            "P(seizure-free final 12 months, %)", "Expected seizures over the period",
+                            "SUDEP, illustrative (per 1000 patient-years)"),
+               Value = c(sprintf("%.2f", last$SZ28), sprintf("%.0f", last$PCT_RED), ifelse(last$PCT_RED >= 50, "yes", "no"),
+                         sprintf("%.1f", 100 * sf12(o)), sprintf("%.1f vs %.1f untreated", last$CUMSZ, tail(u$CUMSZ, 1)),
+                         sprintf("%.2f vs %.2f untreated", last$SUDEP_1000PY, tail(u$SUDEP_1000PY, 1))))
   })
 
-  # ── Tab 4: Clinical Endpoints ─────────────────────────────────────────────
-  output$vbox_seiz_freq <- renderValueBox({
-    df <- sim_data()
-    ss_freq <- df %>% filter(day >= max(day)*0.85) %>%
-      summarise(freq=mean(SeizFreq_obs)) %>% pull(freq)
-    valueBox(round(ss_freq, 1), "SS Seizure Freq (per 28d)",
-             icon=icon("bolt"), color=if(ss_freq<1)"green" else if(ss_freq<4)"yellow" else "red")
+  cmp <- reactive({
+    p <- pars(); d <- 365
+    sc <- list("Untreated" = NULL,
+               "CBZ 600" = regimen(cbz_titration(600, days = d)),
+               "LTG 200" = regimen(ltg_titration(200, "mono", days = d)),
+               "LEV 2000" = regimen(oral("LEV", 2000, days = d)),
+               "VPA 1000" = regimen(oral("VPA", 1000, days = d)),
+               "VPA 1000 + LTG 100" = regimen(oral("VPA", 1000, days = d), ltg_titration(100, "vpa", days = d)),
+               "CBZ 800 + LTG 400" = regimen(cbz_titration(800, days = d), ltg_titration(400, "ind", days = d)),
+               "CBZ 800 + LEV 3000" = regimen(cbz_titration(800, days = d), oral("LEV", 3000, days = d)),
+               "CBZ 800 + EVE 5" = regimen(cbz_titration(800, days = d), oral("EVE", 5, days = d, per_day = 1)),
+               "Current regimen" = ev_reg())
+    do.call(rbind, lapply(names(sc), function(nm) {
+      o <- sim1(sc[[nm]], days = d, delta = 24, param = p); l <- tail(o, 1)
+      data.frame(Scenario = nm, `Seizures/28d` = l$SZ28, `Reduction %` = l$PCT_RED, `P(SF 12 mo) %` = 100 * sf12(o),
+                 check.names = FALSE)
+    }))
   })
-  output$vbox_responder <- renderValueBox({
-    df <- sim_data()
-    resp <- df %>% filter(day >= max(day)*0.85) %>%
-      summarise(r=mean(Responder)*100) %>% pull(r)
-    valueBox(paste0(round(resp,0), "%"), "Responder Rate (≥50% reduction)",
-             icon=icon("check-circle"), color=if(resp>50)"green" else "yellow")
+  output$cmp_plot <- renderPlot({
+    d <- cmp(); d$Scenario <- factor(d$Scenario, levels = rev(d$Scenario))
+    ggplot(d, aes(Scenario, `P(SF 12 mo) %`)) + geom_col(fill = "#2a9d8f") + coord_flip() +
+      labs(x = NULL, y = "Probability of a seizure-free year (%)", subtitle = "Same patient, 10 regimens, 1 year")
   })
-  output$vbox_seizfree <- renderValueBox({
-    df <- sim_data()
-    sf  <- df %>% filter(day >= max(day)*0.85) %>%
-      summarise(sf=mean(SeizFree)*100) %>% pull(sf)
-    valueBox(paste0(round(sf,0), "%"), "Seizure Freedom Rate",
-             icon=icon("star"), color=if(sf>70)"green" else if(sf>30)"yellow" else "red")
+  output$cmp_tab <- renderTable(cmp(), digits = 2)
+
+  output$bio_plot <- renderPlot({
+    o <- sim()
+    d <- o %>% transmute(day, `CYP3A4/UGT induction (fold)` = ENZ, `CBZ-E / CBZ` = ifelse(C_CBZ > 1e-6, C_CBZE / C_CBZ, NA),
+                         `VPA free fraction` = ifelse(C_VPA > 1e-6, FU_VPA, NA), `LTG clearance (L/h)` = CLLTG,
+                         `Everolimus (ug/L)` = C_EVE, `Placebo effect` = PLAC) %>% pivot_longer(-day)
+    ggplot(d, aes(day, value)) + geom_line(colour = "#e76f51", na.rm = TRUE) + facet_wrap(~name, scales = "free_y", ncol = 3) +
+      labs(x = "Day", y = NULL)
   })
-  output$clinical_seiz_freq <- renderPlotly({
-    df <- sim_data()
-    p  <- ggplot(df, aes(x=day, y=SeizFreq_obs)) +
-      geom_line(color="#DC2626", linewidth=1.2) +
-      geom_hline(yintercept=input$seiz_history*0.5, linetype="dashed", color="green3") +
-      annotate("text", x=max(df$day)*0.7, y=input$seiz_history*0.5+0.3,
-               label="50% reduction goal", size=3, color="darkgreen") +
-      geom_hline(yintercept=0.1, linetype="dotted", color="blue3") +
-      annotate("text", x=max(df$day)*0.7, y=0.4, label="Seizure freedom threshold", size=3, color="blue") +
-      labs(title="Seizure Frequency Over Time",
-           x="Day", y="Seizure frequency (episodes/28 days)") +
-      theme_bw(base_size=11)
-    ggplotly(p)
-  })
-  output$clinical_threshold <- renderPlotly({
-    df <- sim_data()
-    p  <- ggplot(df, aes(x=day, y=Thresh)) +
-      geom_line(color="#7C3AED", linewidth=1.1) +
-      geom_hline(yintercept=1.0, linetype="dashed", color="gray50") +
-      labs(title="Seizure Threshold (STHRES)", x="Day", y="Threshold (normalized)") +
-      theme_bw(base_size=11)
-    ggplotly(p)
-  })
-  output$therapeutic_range_tbl <- renderDT({
-    tbl <- data.frame(
-      AED=c("VPA","LEV","CBZ","LTG","PHT","GBP"),
-      `Min TW (mcg/mL)`=c(50,12,4,3,10,2),
-      `Max TW (mcg/mL)`=c(100,46,12,14,20,20),
-      `t1/2 (h)`=c(9:17,7,8:12,25:36,22,5:7),
-      `Primary mechanism`=c("GABA-T inhib","SV2A","Nav slow inact",
-                             "Nav state block","Nav inact","Cav α2δ-1"),
-      stringsAsFactors=FALSE, check.names=FALSE
-    )
-    datatable(tbl, options=list(dom="t"), rownames=FALSE)
-  })
-  output$response_prob_plot <- renderPlotly({
-    df <- sim_data()
-    daily_resp <- df %>% group_by(day=round(day)) %>%
-      summarise(resp_pct=mean(Responder)*100, .groups="drop")
-    p <- ggplot(daily_resp, aes(x=day, y=resp_pct)) +
-      geom_line(color="#059669", linewidth=1.1) +
-      scale_y_continuous(limits=c(0,100), labels=percent_format(scale=1)) +
-      labs(title="Responder Probability Over Time",
-           x="Day", y="% Time as Responder") +
-      theme_bw(base_size=11)
-    ggplotly(p)
+  output$bio_tab <- renderTable({
+    o <- sim(); l <- tail(o, 1)
+    data.frame(Biomarker = c("Enzyme induction (fold)", "CBZ clearance (L/h)", "LTG clearance (L/h)",
+                             "VPA total / free (mg/L)", "Everolimus trough target", "Everolimus (ug/L, end)"),
+               Value = c(sprintf("%.2f", l$ENZ), sprintf("%.2f", l$CLCBZ), sprintf("%.2f", l$CLLTG),
+                         sprintf("%.1f / %.1f", l$C_VPA, l$CU_VPA), "5-15 ug/L (EXIST-3)", sprintf("%.1f", l$C_EVE)))
   })
 
-  # ── Tab 5: Scenario Comparison ────────────────────────────────────────────
-  compare_data <- eventReactive(input$run_compare, {
-    withProgress(message="Running all scenarios...", value=0.2, {
-      scenarios <- list()
-      dur <- 180
-      base <- input$seiz_history
-      if ("s_untreated" %in% input$scenarios_sel) {
-        scenarios[["Untreated"]] <- run_sim(0,0,0,0,0,0,1,1,0,base,dur)
-      }
-      if ("s_vpa" %in% input$scenarios_sel) {
-        scenarios[["VPA 1,000"]] <- run_sim(1000,0,0,0,0,0,1,1,0,base,dur)
-      }
-      if ("s_lev" %in% input$scenarios_sel) {
-        scenarios[["LEV 3,000"]] <- run_sim(0,3000,0,0,0,0,1,1,0,base,dur)
-      }
-      if ("s_cbz" %in% input$scenarios_sel) {
-        scenarios[["CBZ 600"]]   <- run_sim(0,0,600,0,0,0,1,1,0,base,dur)
-      }
-      if ("s_ltg" %in% input$scenarios_sel) {
-        scenarios[["LTG 200"]]   <- run_sim(0,0,0,200,0,0,1,1,0,base,dur)
-      }
-      if ("s_vpa_ltg" %in% input$scenarios_sel) {
-        scenarios[["VPA+LTG(DDI)"]] <- run_sim(500,0,0,100,1,0,1,1,0,base,dur)
-      }
-      if ("s_cbz_ltg" %in% input$scenarios_sel) {
-        scenarios[["CBZ+LTG(DDI)"]] <- run_sim(0,0,600,400,0,1,1,1,0,base,dur)
-      }
-      if ("s_dre" %in% input$scenarios_sel) {
-        scenarios[["DRE(P-gp 3×)"]] <- run_sim(1000,0,0,0,0,0,3,1,0,base,dur)
-      }
-      bind_rows(lapply(names(scenarios), function(nm) {
-        scenarios[[nm]] %>% mutate(scenario=nm)
-      }))
-    })
+  vt <- eventReactive(input$runvt, {
+    A <- function(ev) list(events = ev, param = list())
+    n <- input$nvt
+    tr <- switch(input$trial,
+      cereghino = epi_trial(list("placebo" = A(function(t) NULL), "LEV 1000" = A(function(t) oral("LEV", 1000, start = t, days = 130)),
+                                 "LEV 3000" = A(function(t) oral("LEV", 3000, start = t, days = 130))), n_screen = 8000, n_max = n),
+      matsuo = epi_trial(list("placebo" = A(function(t) NULL), "LTG 300" = A(function(t) ltg_titration(300, "ind", start = t, days = 170)),
+                              "LTG 500" = A(function(t) ltg_titration(500, "ind", start = t, days = 170))), n_screen = 8000, n_max = n,
+                         treat_days = 168, seed = 14),
+      exist3 = epi_trial(list("placebo" = A(function(t) NULL), "EVE low" = A(function(t) oral("EVE", 2, start = t, days = 130, per_day = 1)),
+                              "EVE high" = A(function(t) oral("EVE", 5, start = t, days = 130, per_day = 1))), n_screen = 8000, n_max = n,
+                         base_wk = 8, min_base = 16, eval_from = 42, tsc = TRUE, seed = 15))
+    s <- trial_summary(tr)
+    metric <- if (input$trial == "matsuo") "median_red" else "responder"
+    s$model <- s[[metric]]
+    left_join(s, OBS[[input$trial]], by = "arm") %>% mutate(metric = ifelse(metric == "median_red", "median reduction %", "responders %"))
+  }, ignoreNULL = FALSE)
+  output$vt_plot <- renderPlot({
+    d <- vt() %>% select(arm, model, observed, metric) %>% pivot_longer(c(model, observed))
+    ggplot(d, aes(arm, value, fill = name)) + geom_col(position = "dodge") +
+      scale_fill_manual(values = c(model = "#1f5f8b", observed = "#f4a261")) +
+      labs(x = NULL, y = unique(d$metric), fill = NULL)
   })
-  output$scenario_compare_plot <- renderPlotly({
-    df <- compare_data()
-    metric <- input$comp_metric
-    p <- ggplot(df, aes_string(x="day", y=metric, color="scenario")) +
-      geom_line(linewidth=0.9) +
-      scale_color_brewer(palette="Dark2") +
-      labs(title=paste("Scenario Comparison —", metric),
-           x="Day", y=metric, color="Scenario") +
-      theme_bw(base_size=11) +
-      theme(legend.position="bottom") +
-      guides(color=guide_legend(nrow=2))
-    ggplotly(p) %>% layout(legend=list(orientation="h"))
+  output$vt_tab <- renderTable(vt() %>% select(arm, n, responder, median_red, seizure_free, observed), digits = 1)
+
+  se <- reactive({
+    validate(need(input$lzp > 0 || input$levse > 0, "Select lorazepam and/or levetiracetam."))
+    ev <- regimen(if (input$lzp > 0) iv("LZP", input$lzp, input$tlzp / 60) else NULL,
+                  if (input$levse > 0) iv("LEV", min(4500, input$levse * 70), input$tlev / 60, dur_h = 10/60) else NULL)
+    end_h <- max(input$tlzp, input$tlev) / 60 + 1.5
+    list(tx = epi_se(ev, n = 200, end_h = end_h), none = epi_se(NULL, n = 200, end_h = end_h))
   })
-  output$scenario_summary_tbl <- renderDT({
-    df <- compare_data()
-    ss <- df %>% filter(day >= 150) %>%
-      group_by(Scenario=scenario) %>%
-      summarise(
-        `Seizure Freq`      = round(mean(SeizFreq_obs), 2),
-        `Responder (%)`     = round(mean(Responder)*100, 1),
-        `Seizure Free (%)`  = round(mean(SeizFree)*100, 1),
-        `STHRES`            = round(mean(Thresh), 3),
-        `Brain GABA`        = round(mean(GABA_norm), 3),
-        `Nav Block (%)`     = round(mean(Nav_frac)*100, 1),
-        `SV2A Occ (%)`      = round(mean(SV2A_frac)*100, 1),
-        `P-gp`              = round(mean(PGP_exp), 2),
-        .groups="drop"
-      )
-    datatable(ss, options=list(dom="Bt", scrollX=TRUE, buttons=c("csv","excel")),
-              extensions="Buttons", rownames=FALSE)
+  output$se_plot <- renderPlot({
+    s <- se()
+    d <- bind_rows(transmute(s$tx, min = time * 60, value = 100 * p_term, what = "SE terminated (%) - treated"),
+                   transmute(s$none, min = time * 60, value = 100 * p_term, what = "SE terminated (%) - no drug"),
+                   transmute(s$tx, min = time * 60, value = 100 * gabaa, what = "Synaptic GABA-A receptors (%)"))
+    ggplot(d, aes(min, value, colour = what)) + geom_line(linewidth = 1) +
+      geom_vline(xintercept = c(input$tlzp, input$tlev), linetype = 2, colour = "grey50") +
+      labs(x = "Minutes from SE onset", y = "%", colour = NULL) + theme(legend.position = "top")
+  })
+  output$se_tab <- renderTable({
+    s <- se()$tx
+    data.frame(Measure = c("Stopped within 30 min of lorazepam (of those seizing at dose)",
+                           "Stopped within 60 min of levetiracetam (of those seizing at dose)",
+                           "Synaptic GABA-A fraction at lorazepam time"),
+               Value = c(if (input$lzp > 0) sprintf("%.0f%%", 100 * se_cond(s, input$tlzp / 60, input$tlzp / 60 + 0.5)) else "-",
+                         if (input$levse > 0) sprintf("%.0f%%", 100 * se_cond(s, input$tlev / 60, min(max(s$time), input$tlev / 60 + 1))) else "-",
+                         sprintf("%.0f%%", 100 * s$gabaa[which.min(abs(s$time - input$tlzp / 60))])))
   })
 
-  # ── Tab 6: Drug Resistance & SUDEP ──────────────────────────────────────────
-  resist_data <- reactive({
-    run_sim(input$dose_VPA, input$dose_LEV, input$dose_CBZ, input$dose_LTG,
-            as.numeric(input$ddi_VPA_flag), as.numeric(input$ddi_CBZ_flag),
-            input$pgp_init, input$mTOR_val, input$ever_dose,
-            input$seiz_history, 180)
-  })
-  output$pgp_plot <- renderPlotly({
-    df <- resist_data()
-    p <- ggplot(df, aes(x=day, y=PGP_exp)) +
-      geom_line(color="#DC2626", linewidth=1.1) +
-      geom_hline(yintercept=c(2,3), linetype="dashed", color=c("orange","red")) +
-      annotate("text",x=150,y=2.15,label="Moderate overexpression",size=3,color="orange") +
-      annotate("text",x=150,y=3.15,label="DRE level (3×)",size=3,color="red") +
-      labs(title="P-glycoprotein Expression (ABCB1/MDR1)",
-           x="Day", y="P-gp (normalized)") +
-      theme_bw(base_size=11)
-    ggplotly(p)
-  })
-  output$bbb_plot <- renderPlotly({
-    df <- resist_data() %>%
-      mutate(
-        BBB_VPA  = CNS_VPA_f / pmax(C_VPA_mcg * 0.1, 1e-6),
-        BBB_CBZ  = CNS_CBZ_f / pmax(C_CBZ_mcg, 1e-6)
-      ) %>%
-      select(day, BBB_VPA, BBB_CBZ) %>%
-      pivot_longer(-day, names_to="AED", values_to="ratio")
-    p <- ggplot(df, aes(x=day, y=ratio, color=AED)) +
-      geom_line(linewidth=1.1) +
-      scale_color_manual(values=c("#8B5CF6","#0891B2")) +
-      labs(title="CNS/Plasma Ratio Over Time (BBB Penetration)",
-           x="Day", y="CNS/Plasma exposure ratio") +
-      theme_bw(base_size=11)
-    ggplotly(p)
-  })
-  output$sudep_risk_ui <- renderUI({
-    base_rate <- 1 / 1000  # ~1 per 1,000 person-years in general epilepsy
-    multiplier <- 1
-    if (input$gtcs_nocturnal)     multiplier <- multiplier * 3.0
-    if (input$poor_seizure_control) multiplier <- multiplier * 4.0
-    if (input$non_compliant)       multiplier <- multiplier * 2.0
-    if (input$aed_combo_risk == "none") multiplier <- multiplier * 5.0
-    if (input$aed_combo_risk == "mono") multiplier <- multiplier * 1.5
-    risk_pct <- round(base_rate * multiplier * 100, 3)
-    color <- if (multiplier > 10) "red" else if (multiplier > 4) "orange" else "green"
-    tagList(
-      h4("SUDEP Risk Estimate"),
-      p("Risk factors identified:", style=paste0("color:", color)),
-      tags$ul(
-        if (input$gtcs_nocturnal) tags$li("Nocturnal GTCS (×3.0)"),
-        if (input$poor_seizure_control) tags$li("Poor seizure control (×4.0)"),
-        if (input$non_compliant) tags$li("Non-adherence (×2.0)"),
-        if (input$aed_combo_risk == "none") tags$li("No AED treatment (×5.0)")
-      ),
-      tags$p(paste0("Estimated annual SUDEP risk: ~", risk_pct, "% per year"),
-             style=paste0("font-weight:bold; color:", color)),
-      tags$p("Key prevention: seizure freedom, especially nocturnal GTCS control",
-             style="font-style:italic; font-size:0.9em")
-    )
-  })
-  output$mtor_plot <- renderPlotly({
-    dur <- 180; base <- input$seiz_history
-    d1 <- run_sim(input$dose_VPA,0,0,0,0,0,input$pgp_init,
-                  input$mTOR_val, 0.0, base, dur) %>%
-      mutate(scenario="Without Everolimus")
-    d2 <- run_sim(input$dose_VPA,0,0,0,0,0,input$pgp_init,
-                  input$mTOR_val, input$ever_dose, base, dur) %>%
-      mutate(scenario=paste0("Everolimus (dose=", input$ever_dose, ")"))
-    df <- bind_rows(d1, d2)
-    p <- ggplot(df, aes(x=day, y=SeizFreq_obs, color=scenario)) +
-      geom_line(linewidth=1.2) +
-      scale_color_manual(values=c("darkorange","steelblue")) +
-      labs(title=paste0("TSC/mTOR: mTOR activity=", input$mTOR_val),
-           x="Day", y="Seizure frequency (per 28 days)", color="") +
-      theme_bw(base_size=11) + theme(legend.position="bottom")
-    ggplotly(p) %>% layout(legend=list(orientation="h"))
-  })
-  output$safety_tbl <- renderDT({
-    tbl <- data.frame(
-      AED       = c("VPA","LEV","CBZ","LTG","PHT","GBP","PER","LCS"),
-      `Hepatotoxicity`   = c("++","−","−","−","+","−","−","−"),
-      `Teratogenicity`   = c("+++","±","++","+","++","−","−","−"),
-      `Cognitive AE`     = c("++","±","++","±","++","−","±","−"),
-      `Hyponatremia`     = c("−","−","+++","−","±","±","−","±"),
-      `Bone density↓`    = c("+","−","++","−","++","−","−","−"),
-      `DDI (inducer)`    = c("−","−","+++","−","+++","−","−","−"),
-      `DDI (inhibitor)`  = c("UGT inhibit","−","−","−","CYP2C9","−","−","−"),
-      `Monitoring`       = c("LFT,NH3","Renal Cr","CBC,Na,LFT","Rash,LFT","CBC,LFT","Renal","Psych","ECG"),
-      stringsAsFactors=FALSE, check.names=FALSE
-    )
-    datatable(tbl, options=list(dom="t", scrollX=TRUE), rownames=FALSE) %>%
-      formatStyle("Teratogenicity",
-        backgroundColor=styleEqual(c("+++","++","+","±","−"),
-          c("#FFAAAA","#FFCCAA","#FFEEDD","#FFFFF0","white")))
+  output$about <- renderUI({
+    f <- file.path(app_dir, "epi_validation_results.txt")
+    hdr <- if (file.exists(f)) paste(readLines(f, n = 3), collapse = "<br>") else "Run epi_validation_checks.R to create the results file."
+    HTML(paste0(
+      "<h4>Model</h4><p>25-ODE mrgsolve model (hours). PK: valproate (saturable albumin binding), levetiracetam (2-compartment, brain effect site),",
+      " carbamazepine with CBZ-epoxide and an enzyme-induction state (autoinduction and DDI with lamotrigine/valproate), lamotrigine",
+      " (valproate inhibition, induction), IV lorazepam, everolimus. PD: Na-channel block, SV2A occupancy, slow valproate effect,",
+      " mTORC1 activity, BBB P-glycoprotein, placebo, expected seizure count, illustrative SUDEP hazard, and a status epilepticus module",
+      " with GABA-A receptor internalisation.</p>",
+      "<p>Seizure rate = LAM0 x exp(-DTH / intrinsic severity). One severity factor shared by all drugs reproduces the falling chance of",
+      " seizure freedom with each new drug (Kwan & Brodie 2000).</p>",
+      "<h4>Validation</h4><p>", hdr, "</p><p>See epi_validation_report.md for fitted vs predicted checks and documented misses.</p>",
+      "<h4>Limits</h4><ul><li>Focal epilepsy only; no generalised-epilepsy pharmacology (e.g. Na-channel blockers worsening absence).</li>",
+      "<li>No adverse-event or tolerability model; clinical seizure-freedom rates that count withdrawals are lower than model rates.</li>",
+      "<li>P-gp substrate coefficients and the SUDEP hazard are assumptions.</li><li>Research and teaching use only, not for dosing.</li></ul>"))
   })
 }
 
-shinyApp(ui=ui, server=server)
+shinyApp(ui, server)
