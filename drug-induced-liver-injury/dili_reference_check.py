@@ -69,7 +69,7 @@ P = dict(
     BAH0=30.0, BAP0=3.0, BACRIT=100.0,
     VMAX_BSEP=1064.0, KM_BSEP=60.0, KI_BSEP=1e9,  # 1e9 = no BSEP inhibition
     KMRP=0.60, EFXR_MRP=2.0, KFXR=80.0, FMAX_FXR=0.60,
-    KSYN_BA=420.0, KUPT=3.0, KEL_BA=0.15, FCONV_BA=0.0134,
+    KSYN_BA=397.51, KUPT=3.0, KEL_BA=0.15, FCONV_BA=0.013369,
 
     # ---- hepatocyte life cycle -------------------------------------------
     KS_ADD=0.012, KS_BA=0.010, KS_TNF=0.010, KS_KILL=0.030,

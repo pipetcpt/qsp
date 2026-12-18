@@ -335,15 +335,16 @@ server <- function(input, output, session) {
   output$keytab <- renderTable({
     s <- smry()
     data.frame(
-      지표 = c("최고 ALT (U/L)", "최고 AST (U/L)", "최고 ALP (U/L)",
+      "지표" = c("최고 ALT (U/L)", "최고 AST (U/L)", "최고 ALP (U/L)",
                "최고 총빌리루빈 (mg/dL)", "최고 INR", "최저 GSH (% 기저)",
                "최저 ATP (배수)", "최고 혈청 담즙산 (µM)", "최고 miR-122 (배)",
                "최대 생체활성화 분율"),
-      값 = c(sprintf("%.0f", s$alt), sprintf("%.0f", s$ast),
+      "값" = c(sprintf("%.0f", s$alt), sprintf("%.0f", s$ast),
              sprintf("%.0f", s$alp), sprintf("%.2f", s$tbil),
              sprintf("%.2f", s$inr), sprintf("%.1f", s$gsh),
              sprintf("%.3f", s$atp), sprintf("%.1f", s$ba),
-             sprintf("%.0f", s$mir), sprintf("%.1f%%", 100*s$fb)))
+             sprintf("%.0f", s$mir), sprintf("%.1f%%", 100*s$fb)),
+      check.names = FALSE)
   }, striped = TRUE, width = "100%")
 
   output$narrative <- renderUI({
@@ -367,9 +368,14 @@ server <- function(input, output, session) {
   output$fluxplot <- renderPlot({
     d <- run()
     p <- as.list(param(mod))
-    # reconstruct the two fluxes from captured states
-    prod <- p$VMAX_CYP * d$CU/(p$KM_CYP + d$CU) * input$fcyp / p$VLIV / 1000
-    disp <- rep(p$VMAX_GSH * input$fgsh, nrow(d)) * (d$NRF2)
+    ap <- arche_params()
+    # Reconstruct the two fluxes exactly as $ODE computes them.
+    # The archetype may override VMAX_CYP, and the DISPOSAL flux is
+    # cysteine-limited (CYS/(KCYS+CYS)) — leaving that factor out plots the
+    # paper capacity instead of the real one and hides the crossover.
+    vc   <- if (!is.null(ap$VMAX_CYP)) ap$VMAX_CYP else p$VMAX_CYP
+    prod <- vc * d$CU/(p$KM_CYP + d$CU) * input$fcyp / p$VLIV / 1000
+    disp <- p$VMAX_GSH * input$fgsh * d$CYS/(p$KCYS + d$CYS) * d$NRF2
     df <- data.frame(time = d$time,
                      `반응성 대사체 생성 (mM/h)` = prod,
                      `GSH 재합성 능력 (mM/h)`    = disp,
@@ -419,7 +425,11 @@ server <- function(input, output, session) {
       `황산포합 (SULT)`      = vs*d$CU/(p$KM_SULT+d$CU)*d$PAPS,
       `글루쿠론산포합 (UGT)` = vu*d$CU/(p$KM_UGT +d$CU)*d$UDPGA,
       `CYP 생체활성화`       = vc*d$CU/(p$KM_CYP +d$CU)*input$fcyp,
-      check.names = FALSE) %>% pivot_longer(-time)
+      check.names = FALSE)
+    # position = "fill" is 0/0 once the drug is gone; keep only the window in
+    # which metabolism is actually happening, so the panel is not half blank.
+    tot <- rowSums(df[, -1])
+    df  <- df[tot > 0.001 * max(tot), ] %>% pivot_longer(-time)
     ggplot(df, aes(time, value, fill = name)) +
       geom_area(position = "fill") +
       scale_fill_manual(values = c("#B03A2E", PAL[3], PAL[4])) +

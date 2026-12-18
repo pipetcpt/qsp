@@ -40,9 +40,21 @@
 #        TBIL = mg/dL; bile acids = uM.
 #
 # CALIBRATION ANCHORS (see dili_references.md for the numbered sources):
-#   - APAP clearance ~19-21 L/h with glucuronide:sulfate:CYP ~ 55:30:6  [19]
+#   - therapeutic metabolite split glucuronide:sulfate:CYP = 56:28:5    [19]
+#     (VERIFIED 2026-12-18 in R: 56.3 / 27.5 / 5.3, renal 10.9%.)
+#     NOT matched: the total clearance this implies is 13.3 L/h, not the
+#     19-21 L/h of [19], and the therapeutic half-life is ~4.9 h, not 2-3 h.
+#     See dili_validation_report.md: correcting Vd and Vmax to hit 19 L/h was
+#     tried and it destroys the Smilkstein NAC window (NAC at 4 h still loses
+#     56% of the liver), so the PK error is currently load-bearing for the
+#     toxicodynamic calibration. Recorded, not silently corrected.
 #   - sulfation saturates first (PAPS-limited) at supratherapeutic dose [20]
 #   - hepatic GSH 5-10 mM, cysteine is the rate-limiting substrate      [25,26]
+#     The anchored quantity is the GSH SYNTHESIS CAPACITY (VMAX_GSH*VLIV =
+#     975 umol/h, within the measured hepatic range), not the whole-pool
+#     turnover half-life: KDEGG = 0.05/h here implies a 13.9 h pool half-life,
+#     longer than the 2-4 h of [26], because only the synthesis flux competes
+#     with NAPQI in this model.
 #   - ATP present -> apoptosis; ATP absent -> oncotic necrosis          [31]
 #   - JNK-Sab loop is required for injury (Sab-null mice are protected) [36,37]
 #   - NAC within ~8-10 h nearly abolishes hepatotoxicity, benefit falls
@@ -53,7 +65,10 @@
 #
 # VERIFICATION: dili_reference_check.py re-implements this exact system in
 # Python/scipy and regenerates every number quoted in README.md. If you edit
-# the equations here, edit that file too and re-run it.
+# the equations here, edit that file too and re-run it. As of 2026-12-18 the
+# two implementations have been run side by side and agree on all 13 scenarios
+# and every analysis; before that date only the Python one had ever been run,
+# and this file did not compile.
 #
 # Author: QSP-routine 2026-07-28 | requires mrgsolve >= 1.0
 # =============================================================================
@@ -94,9 +109,9 @@ KSU      :    4.0 : UDPGA regeneration rate (1/h) -> max glucuronidation 6000
 
 // --------------------------------------------------------- bioactivation --
 VMAX_CYP : 6000.0 : Vmax CYP bioactivation (umol/h)
-KM_CYP   : 6000.0 : Km CYP bioactivation (uM) — near-linear, so it does NOT
-                  : saturate while phase II does; the shunt to reactive
-                  : metabolite therefore rises with dose ON ITS OWN
+// KM_CYP is near-linear, so CYP does NOT saturate while phase II does; the
+// shunt to the reactive metabolite therefore rises with dose ON ITS OWN.
+KM_CYP   : 6000.0 : Km CYP bioactivation (uM)
 FCYP     :    1.0 : CYP2E1 induction multiplier (2.2 = chronic ethanol)
 FGSH     :    1.0 : Multiplier on GSH pool & synthesis (0.6 = fasting/ETOH)
 
@@ -159,10 +174,13 @@ KMRP     :   0.60 : Basolateral MRP3/4 efflux rate constant (1/h)
 EFXR_MRP :    2.0 : FXR-driven induction of MRP3/4
 KFXR     :   80.0 : Bile acid giving half-maximal FXR activation (uM)
 FMAX_FXR :   0.60 : Max fractional suppression of CYP7A1 by FXR (incomplete!)
-KSYN_BA  :  420.0 : Max de novo bile acid synthesis (umol/h)
+KSYN_BA  : 397.51 : Max de novo bile acid synthesis (umol/h); set so that the
+                  // untreated hepatic bile-acid balance is an EXACT fixed point
+                  // at BAH0/BAP0 (420 left BAH drifting 30 -> 32 uM)
 KUPT     :    3.0 : NTCP re-uptake rate constant (L/h)
 KEL_BA   :   0.15 : Systemic bile acid elimination (1/h)
-FCONV_BA : 0.0134 : Hepatic efflux -> plasma conversion factor
+FCONV_BA :0.013369: Hepatic efflux -> plasma conversion factor; set so that
+                  // the serum bile-acid balance is exact at BAP0
 
 // -------------------------------------------------- hepatocyte life cycle -
 KS_ADD   :  0.012 : Stress transition per unit adduct (1/h)
@@ -202,9 +220,9 @@ KTREG_IL10:  0.05 : IL-10-driven Treg induction
 STER     :    0.0 : Corticosteroid given (0/1)
 STER_EFF :   0.85 : Max fractional suppression of T-cell effector function
 STER_T0  :  1e9   : Time (h) at which corticosteroid starts
-STER_TAU :    6.0 : Onset time constant of the steroid effect (h). A smooth
-                  : onset is both more physiological than a step and far
-                  : kinder to the ODE solver.
+// A smooth steroid onset is both more physiological than a step and far
+// kinder to the ODE solver.
+STER_TAU :    6.0 : Onset time constant of the steroid effect (h)
 
 // ------------------------------------------------------------ biomarkers --
 ALT0     :   25.0 : Baseline serum ALT (U/L)
@@ -224,8 +242,8 @@ ULN_TBIL :    1.2 : Upper limit of normal, total bilirubin (mg/dL)
 KBIL_CLR :   0.15 : Bilirubin clearance rate constant (1/h) at full liver mass
 KBIL_BA  :  300.0 : Bile acid causing half-maximal MRP2 impairment (uM)
 KBIL_TNF :    0.8 : TNF causing half-maximal inflammatory cholestasis
+// Without KBIL_ALT, TBIL diverges as hepatocyte mass -> 0.
 KBIL_ALT :  0.003 : Non-hepatic (renal/alternative) bilirubin elimination (1/h)
-                  : Without this term TBIL diverges as hepatocyte mass -> 0.
 KFV_EL   : 0.1155 : Clotting factor turnover (1/h) [factor VII t1/2 ~6 h]
 MIR0     :    1.0 : Baseline miR-122 (fold)
 KMIR_REL : 9000.0 : miR-122 released per unit fractional necrosis
