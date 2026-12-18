@@ -1,7 +1,7 @@
 ## ============================================================================
 ## Endometrial Carcinoma (EC) QSP — Shiny Dashboard
 ## ----------------------------------------------------------------------------
-## 8 tabs: Patient & molecular profile · Drug PK · Endocrine & PI3K PD ·
+## 9 tabs: Patient & molecular profile · Drug PK · Endocrine & PI3K PD ·
 ##         Tumour dynamics · Immune compartment · Clinical endpoints ·
 ##         Scenario comparison · TMB continuum (the model's central claim) ·
 ##         References
@@ -29,10 +29,14 @@ get_model <- function() {
   .GlobalEnv$.EMC_MOD
 }
 
-CLASS_LABELS <- c("1 · POLEmut (ultramutated)"      = 1,
-                  "2 · MMRd / MSI-H (hypermutated)" = 2,
-                  "3 · NSMP / copy-number-low"      = 3,
-                  "4 · p53abn / copy-number-high"   = 4)
+## Plain ASCII on purpose: these strings go through selectInput choice NAMES,
+## which R has to translate to the session's native encoding. In a C/POSIX
+## locale the middle dot cannot be translated and the dropdown rendered as
+## "3 <U+00B7> NSMP / copy-number-low" with a parse warning on startup.
+CLASS_LABELS <- c("1 - POLEmut (ultramutated)"      = 1,
+                  "2 - MMRd / MSI-H (hypermutated)" = 2,
+                  "3 - NSMP / copy-number-low"      = 3,
+                  "4 - p53abn / copy-number-high"   = 4)
 
 CLASS_SHORT <- c("POLEmut", "MMRd", "NSMP", "p53abn")
 
@@ -48,9 +52,15 @@ SCENARIOS <- c(
 )
 
 ## ---------- Dosing building blocks ----------
+## Paclitaxel is given as a 3-hour infusion, not a bolus. As a bolus its peak
+## concentration was ~190x too high for a few minutes and then gone, which both
+## flattered the tumour-kill term and (because the myelosuppression driver is
+## capped) understated the neutropenia; the model's ANC nadir was 2.1 x10^9/L,
+## i.e. grade 1, for a regimen whose published grade 3-4 neutropenia rate is
+## around 50%.
 ev_chemo <- function(cycles = 6) {
   ev(amt = 625, cmt = "CARB_C", ii = 21, addl = cycles - 1) +
-    ev(amt = 300, cmt = "PTX_C", ii = 21, addl = cycles - 1)
+    ev(amt = 300, cmt = "PTX_C", rate = 300 / 0.125, ii = 21, addl = cycles - 1)
 }
 ev_dostarlimab <- function(end_d) {
   ev(amt = 500, cmt = "IO_C", ii = 21, addl = 3) +
@@ -262,9 +272,25 @@ ui <- dashboardPage(
           box(width = 6, title = "Immunosuppressive compartment (Treg, MDSC)",
               status = "warning", solidHeader = TRUE, plotOutput("p_supp", height = 300),
               helpText("Lenvatinib's contribution in pMMR disease is modelled here ",
-                       "and nowhere else — it has no direct tumour-kill term.")),
+                       "and nowhere else — it has no direct tumour-kill term. ",
+                       "Zeroing LEN_MDSC and LEN_NORM takes an NSMP tumour from ",
+                       "-33% to no response at all.")),
           box(width = 6, title = "PD-1 pathway blockade", status = "primary",
               solidHeader = TRUE, plotOutput("p_pd1", height = 300))
+        ),
+        fluidRow(
+          box(width = 12, title = "Tumour antigenicity — the immunoediting clock",
+              status = "danger", solidHeader = TRUE,
+              plotOutput("p_antg", height = 300),
+              helpText(HTML(
+                "The only term in this model that limits the <b>duration</b> of an ",
+                "immune response. Antigenicity falls in proportion to the kill rate ",
+                "in excess of the level this tumour had already been selected to ",
+                "survive, so it is flat in an untreated patient and falls fastest ",
+                "exactly where checkpoint blockade is working best. Switching it off ",
+                "(K_EDIT = 0) removes progression from every immunotherapy arm in the ",
+                "model: a pMMR tumour on pembrolizumab + lenvatinib progresses at day ",
+                "379 with it and never within two years without it.")))
         )
       ),
 
@@ -577,6 +603,15 @@ server <- function(input, output, session) {
   output$p_pd1  <- simple_line("PD1_blockade", "PD-1 pathway blockade (0-1)", "#2471a3")
   output$p_neo  <- simple_line("Neoantigen_load", "Neoantigen load (normalised)", "#16a085")
   output$p_sbp  <- simple_line("SBP_mmHg", "Systolic BP (mmHg)", "#c0392b")
+  output$p_antg <- renderPlot({
+    d <- sim()
+    ggplot(d, aes(time, Antigenicity)) +
+      geom_line(linewidth = 1.2, colour = "#c0392b") +
+      ylim(0, 1.02) +
+      labs(x = "Time (days)",
+           y = "Antigenicity remaining (1 = as presented at diagnosis)") +
+      theme_emc()
+  })
 
   ## ---------------- Tab 4: tumour ----------------
   output$p_tum <- renderPlot({
@@ -700,7 +735,12 @@ server <- function(input, output, session) {
           mutate(arm = CLASS_SHORT[cl])
       }))
     } else {
-      req(length(input$cmp_sc) > 0)
+      ## shiny::req must be qualified: mrgsolve also exports a req() generic and,
+      ## because mrgsolve is attached after shiny, it masks it. Unqualified, this
+      ## line threw "no applicable method for 'req' applied to an object of class
+      ## logical" on every render, which took out all three comparison plots and
+      ## the endpoint table - the whole Scenario comparison tab.
+      shiny::req(length(input$cmp_sc) > 0)
       bind_rows(lapply(input$cmp_sc, function(sc) {
         run_sim(mod, sc, p, input$horizon, input$cycles, input$lendose) %>%
           mutate(arm = sc)
@@ -734,6 +774,7 @@ server <- function(input, output, session) {
         `Nadir (mm)` = round(min(Tumor_total_mm), 1),
         `Best change (%)` = round(min(Pct_change_baseline), 1),
         `ANC nadir` = round(min(ANC_10e9L), 2),
+        `Antigenicity at horizon` = round(last(Antigenicity), 2),
         `Survival at horizon (%)` = round(100 * last(Survival_fraction), 1),
         .groups = "drop") %>%
       datatable(rownames = FALSE, options = list(dom = "t", scrollX = TRUE))

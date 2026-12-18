@@ -84,10 +84,10 @@ from a hypothetical TMB-60 tumour. POLEmut's spectacular prognosis is
 therefore not a dose-response case for intensification; it is the
 quantitative case for **de-escalation** (the RAINBO POLE-BLUE hypothesis).
 In the adjuvant/micrometastatic setting (`TUM0 = 8`, three-year horizon) the
-model puts POLEmut at **4.8 mm under observation versus 4.6 mm with adjuvant
+model puts POLEmut at **3.23 mm under observation versus 3.14 mm with adjuvant
 chemotherapy** — the chemotherapy makes the fall faster, not deeper. The same
-comparison in p53abn moves time-to-progression from **18 days to 146 days**,
-mirroring the PORTEC-3 molecular analysis.
+comparison in p53abn moves time-to-progression from **35 days to 205 days** and
+best response from **0% to −81.5%**, mirroring the PORTEC-3 molecular analysis.
 
 **(c) At the floor of the curve, the pharmacology has to differ in kind, not
 in dose.** pMMR tumours cannot be rescued by more checkpoint blockade. They
@@ -95,12 +95,15 @@ are rescued by changing the microenvironment, and so **lenvatinib in this
 model has no tumour-kill term at all**. Its contribution runs through
 `LEN_MDSC` (myeloid-suppressor depletion), `LEN_NORM` (vascular normalisation
 improving T-cell delivery, peaking at *intermediate* VEGFR occupancy) and the
-plain perfusion-starvation effect of losing microvessel density. Knocking out
-the first two in an NSMP tumour takes the pembrolizumab+lenvatinib response
-from **−60% to −26%** and the survival surrogate from **0.64 to 0.43** — so
-about two thirds of the combination benefit is immunological reprogramming
-and one third is perfusion starvation. That split is the model's falsifiable
-claim about the KEYNOTE-775 mechanism, and it is checkable in one line:
+plain perfusion-starvation effect of losing microvessel density. Pembrolizumab alone in
+an NSMP tumour produces **no response at all**; adding lenvatinib produces
+**−32.8%** with progression at **day 379**; and knocking out the first two
+terms — leaving the perfusion starvation intact and removing only the
+immunological effect — takes the response **back to zero** while still
+delaying progression to **day 283**. So the whole *response* is immunological
+reprogramming, and perfusion starvation buys only *time*. That split is the
+model's falsifiable claim about the KEYNOTE-775 mechanism, and it is checkable
+in one line:
 
 ```r
 mod |> param(MOLCLASS = 3, LEN_MDSC = 0, LEN_NORM = 0) |> mrgsim(pembro + lenva, end = 730)
@@ -143,7 +146,7 @@ HR 0.54). Same drug, same tumour, different partner.
 
 ![EC mechanistic map](emc_qsp_model.png)
 
-## 4. mrgsolve model — 35 ODE compartments
+## 4. mrgsolve model — 36 ODE compartments
 
 | Block | Compartments |
 |---|---|
@@ -156,6 +159,7 @@ HR 0.54). Same drug, same tumour, different partner.
 | Biomarkers | `CA125`, `CTDNA` |
 | Myelosuppression | `PROL`, `TR1`, `TR2`, `TR3`, `CIRC` (Friberg) |
 | Toxicity / outcome | `SBP`, `HAZ` |
+| Immune escape | `ANTG` (antigenicity remaining; the immunoediting clock) |
 
 Three mechanistic details worth pointing at, because they are where the model
 earns its keep rather than merely bookkeeping:
@@ -232,22 +236,28 @@ percentage change from baseline; "S" is the survival surrogate at the horizon.
 
 | Target | Trial expectation | Model output | Met? |
 |---|---|---|---|
-| Untreated class ordering | POLE < MMRd < NSMP < p53abn burden | 115 / 158 / 240 / 310 mm | ✅ |
-| IO monotherapy, dMMR vs pMMR | GARNET ORR 45.5% vs 15.4% | best −61% vs 0% | ✅ |
-| IO + chemo, dMMR | RUBY HR 0.28 | S 0.82 vs 0.09 chemo alone | ✅ |
-| IO + chemo, pMMR | GY018 HR 0.54 (real but smaller) | best −49% vs −33%; S 0.028 vs 0.002 | ✅ |
-| Lenvatinib + pembro, pMMR | KEYNOTE-775 HR 0.60 | best −60%, S 0.64 vs 0.012 pembro alone | ✅ |
-| Lenvatinib single-agent | weak (ORR ~14%) | no regression; growth slowed only | ✅ |
-| POLEmut adjuvant de-escalation | PORTEC-3: excellent regardless | 4.8 mm obs vs 4.6 mm chemo | ✅ |
-| p53abn adjuvant chemo benefit | PORTEC-3: concentrated here | TTP 18 → 146 d, best 0% → −62% | ✅ |
-| Trastuzumab, HER2+ vs HER2-normal | Fader 2018: benefit only if amplified | −91% vs −44%; **identical** if HER2-normal | ✅ |
-| Progestin resistance clock | plateau/escape at 6–12 months | PR-B 1.00 → 0.61 → 0.59 over 360 d | ✅ |
-| Tamoxifen alternation | GOG-153: re-induces PR | PR-B 0.50 → 0.72 at 360 d; best −42% → −55% | ✅ |
-| LNG-IUS fertility-sparing | feMMe pCR ~57–70% | best −45%, S 0.71 | ✅ |
-| B2M loss uncouples TMB | escape despite high TMB | MMRd best −90% → −59%, S 0.82 → 0.07 | ✅ |
-| MMRd adjuvant chemo benefit | PORTEC-3: **not** significant | TTP 238 d → not reached | ❌ over-predicted |
+| Exact untreated baseline | no state should move with no drug on board | worst drift over 5 simulated years = **0.0** across all 36 states | ✅ |
+| Untreated class ordering | POLE < MMRd < NSMP < p53abn burden | 64 / 156 / 299 / 339 mm at day 730 | ✅ |
+| IO monotherapy, dMMR vs pMMR | GARNET ORR 45.5% vs 15.4% | best −40.6% (TTP 249 d) vs 0% | ✅ |
+| IO + chemo, dMMR | RUBY PFS HR 0.28 | TTP 276 d vs 157 d chemo alone; S 0.88 vs 0.30 | ⚠️ right direction, HR equivalent ~0.57 |
+| IO + chemo, pMMR | GY018 pMMR HR 0.54 (real but smaller) | best −65.2% vs −45.6%; TTP 130 d vs 127 d | ⚠️ response deepens, PFS barely moves |
+| Lenvatinib + pembro, pMMR | KEYNOTE-775 ORR ~30%, mPFS ~6.6 m | best −32.8%, TTP 379 d, vs 0% for pembro alone | ✅ |
+| Lenvatinib single-agent | weak (ORR ~14%) | no regression; day-730 burden 120 vs 299 mm untreated | ✅ |
+| POLEmut adjuvant de-escalation | PORTEC-3: excellent regardless | 3.23 mm observation vs 3.14 mm chemo | ✅ |
+| MMRd adjuvant chemo benefit | PORTEC-3: **not** significant | 6.21 mm vs 5.87 mm at 3 y — no meaningful benefit | ✅ (v1.0 missed this) |
+| p53abn adjuvant chemo benefit | PORTEC-3: concentrated here | TTP 35 → 205 d, best 0% → −81.5% | ✅ |
+| Trastuzumab, HER2+ vs HER2-normal | Fader 2018: benefit only if amplified | −44% → −83%, TTP 84 → 145 d; **bit-identical** if HER2-normal | ✅ |
+| Progestin resistance clock | plateau/escape at 6–12 months | PR-B 1.00 → 0.52 → 0.50 over 360 d | ✅ |
+| Tamoxifen alternation | GOG-153: re-induces PR | PR-B 0.52 → 0.72 at 180 d; best −20.6% → −32.6% | ✅ |
+| Letrozole + everolimus | Slomovitz 2015 ORR 32% | best −49.5% (letrozole alone: 0%) | ✅ (v1.0: impossible, see §7) |
+| LNG-IUS fertility-sparing | feMMe pCR ~57–70% | best −61.0%, S 0.98 | ✅ |
+| B2M loss uncouples TMB | escape despite high TMB | MMRd best −91.5% → −69.1%, S 0.88 → 0.02, TTP 276 → 135 d | ✅ |
+| Immunoediting ends responses | ICI responses are finite | K_EDIT = 0 removes progression entirely from the pMMR IO arm (379 d → never in 730) | ✅ |
+| Carboplatin exposure | Calvert AUC 5 = 83.3 mg·h/L | dose/CL = 83.3 mg·h/L exactly | ✅ |
+| Carbo-taxol neutropenia | GOG-0209: grade 3–4 common | ANC nadir 1.11 ×10⁹/L (grade 2) at day 11 | ⚠️ one grade mild |
+| Untreated pMMR growth rate | doubling in roughly 6–12 months | NSMP 60 → 254 mm by day 180 | ❌ too fast, see §7 |
 
-The last row is a genuine miss and is discussed in section 7.
+The three ⚠️ rows and the final ❌ row are discussed in section 7.
 
 ## 5. Shiny dashboard — 9 tabs
 
@@ -290,15 +300,72 @@ dot -Tpng -Gdpi=150 emc_qsp_model.dot -o emc_qsp_model.png
   split, and no inter-individual variability at all. Adding that is the
   obvious next step and would let the model produce trial-level rather than
   patient-level predictions — an ORR instead of a single trajectory.
-- **It over-predicts adjuvant chemotherapy benefit in MMRd.** Stated here
-  rather than buried: in the adjuvant setting the model moves MMRd from
-  time-to-progression 238 days under observation to not-reached with
-  chemotherapy, whereas PORTEC-3 found no significant chemotherapy benefit in
-  that subgroup. The cause is structural — debulking hands the residual
-  tumour to an immune compartment that is competent in MMRd, so chemotherapy
-  and immunity compound. Reproducing the trial would require
-  chemotherapy-induced lymphodepletion, which this model does not have. Every
-  other calibration target in section 4 is met; this one is not.
+- **Untreated pMMR disease grows too fast.** In the model an untreated NSMP
+  tumour goes from 60 mm to 254 mm in six months, and p53abn faster still —
+  both are close to the carrying capacity (`TUM_MAX = 400`) before the first
+  year is out, which is quicker than the clinical natural history. This is the
+  price of a structural choice, not a loose parameter: aggressiveness is
+  ordered POLE < MMRd < NSMP < p53abn *and* immune kill is ordered the other
+  way, so the two immunogenic classes get most of their good prognosis from
+  immune control. Once POLEmut is required to sit at immune equilibrium
+  untreated (64 mm at two years), everything with a floor-level immunogenicity
+  has to grow fast enough to overcome that same kill rate. Fixing it properly
+  means compressing the per-class priming spread, which would weaken the TMB
+  axis the whole model is built on. Recorded rather than papered over.
+- **The dMMR immunotherapy benefit is about half the trial effect.** RUBY
+  reported a PFS hazard ratio of 0.28 for dostarlimab plus chemotherapy in
+  dMMR; the model's time-to-progression ratio is 0.57 (276 d versus 157 d).
+  The direction, the class-specificity and the mechanism are right; the
+  magnitude is understated. In pMMR the same comparison deepens the response
+  (−65% versus −46%) but barely moves progression, where GY018 reported an
+  HR of 0.54.
+- **Neutropenia is one grade mild.** With paclitaxel given as its real 3-hour
+  infusion the ANC nadir is 1.11 ×10⁹/L — grade 2, where GOG-0209 reports
+  grade 3–4 neutropenia in roughly half of patients. The Friberg chain is
+  structurally correct and the nadir timing (day 11) is right; the slope is
+  conservative.
+
+### Defects found and fixed in the 2026-12-18 validation pass (v1.0 → v1.1)
+
+The model compiled and ran in v1.0, but five substantive defects were found
+by running it rather than reading it:
+
+1. **The baseline was not a steady state.** ERα activity and PI3K activity
+   drive each other, and VEGF and microvessel density drive each other; v1.0
+   initialised each from its own one-way expression. An untreated patient
+   therefore drifted +80% in ERα activity, +26% in PI3K activity and +51% in
+   microvessel density over the first weeks, so every treatment arm was scored
+   against a comparator that was still moving. v1.1 solves both fixed points in
+   `$MAIN`; worst drift over five simulated years is now 0.0 across all 36
+   states.
+2. **Letrozole and everolimus had no kill term at all** — they only lowered the
+   proliferative drive. The Slomovitz ORR of 32%, listed in the model's own
+   anchor block, was therefore unreachable at any dose: the arm could not
+   shrink a tumour by one per cent. v1.1 adds oestrogen-withdrawal apoptosis
+   (`K_ENDOKILL`, scaled by how far ERα activity falls below its *own*
+   pre-treatment level, so it is identically zero in an untreated or
+   ER-negative tumour) and an mTORC1 kill term (`K_EVEKILL`).
+3. **Nothing limited the duration of an immune response.** Every
+   chemotherapy-free immunotherapy arm shrank monotonically for two years and
+   finished at 1–2 mm. v1.1 adds the `ANTG` immunoediting compartment: antigen
+   loss proportional to the kill rate *in excess* of what the tumour had
+   already been selected to survive.
+4. **Paclitaxel was dosed as an instantaneous bolus**, putting its peak
+   concentration roughly 190× too high and — because the myelosuppression
+   driver is capped — its neutropenia far too mild (ANC nadir 2.1, grade 1).
+   It is now a 3-hour infusion, with `SLOPE_PTX` re-fitted. Carboplatin
+   clearance was also 144 L/day, which turned a Calvert AUC-5 dose into an
+   AUC-6.25 exposure; it is now 180 L/day.
+5. **The levonorgestrel IUS was weaker than oral megestrol** at the effect
+   site (`IUS_FACTOR = 3000` gave a *lower* PR occupancy than 160 mg orally),
+   which inverts the entire premise of the fertility-sparing scenario.
+
+Two further errors were fixed outside the ODEs: letrozole's IC50 implied only
+66% aromatase inhibition at 2.5 mg daily (the drug suppresses aromatisation by
+over 98%), and in the Shiny app `mrgsolve::req` silently masked `shiny::req`,
+which threw on every render and took out the whole Scenario-comparison tab.
+All 75 PubMed references were checked against E-utilities; 13 were wrong or
+unresolved and are now 75/75 verified.
 
 ## 8. Disclaimer
 

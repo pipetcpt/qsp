@@ -1,0 +1,100 @@
+Building emc ... done.
+### A. EXACT UNTREATED STEADY STATE (tumour frozen: KG_TUM=0 and KKILL_IMM=0, 5 years)
+  Estradiol_free       t0=    51.60000  t1825=    51.60000  |drift|=0.00e+00
+  ERa_activity         t0=     0.86943  t1825=     0.86943  |drift|=0.00e+00
+  PRB_expression       t0=     1.00000  t1825=     1.00000  |drift|=0.00e+00
+  PI3K_activity        t0=     0.85639  t1825=     0.85639  |drift|=0.00e+00
+  CD8_effector         t0=     0.93721  t1825=     0.93721  |drift|=0.00e+00
+  CD8_exhausted        t0=     1.71821  t1825=     1.71821  |drift|=0.00e+00
+  Treg_density         t0=     1.01301  t1825=     1.01301  |drift|=0.00e+00
+  MDSC_density         t0=     1.01584  t1825=     1.01584  |drift|=0.00e+00
+  VEGFA_level          t0=     1.02603  t1825=     1.02603  |drift|=0.00e+00
+  Microvessel_density  t0=     1.02002  t1825=     1.02002  |drift|=0.00e+00
+  Neoantigen_load      t0=     1.01799  t1825=     1.01799  |drift|=0.00e+00
+  Antigenicity         t0=     1.00000  t1825=     1.00000  |drift|=0.00e+00
+  CA125_UmL            t0=    90.00000  t1825=    90.00000  |drift|=0.00e+00
+  ctDNA_VAF            t0=     1.32000  t1825=     1.32000  |drift|=0.00e+00
+  ANC_10e9L            t0=     4.50000  t1825=     4.50000  |drift|=0.00e+00
+  SBP_mmHg             t0=   128.00000  t1825=   128.00000  |drift|=0.00e+00
+  Tumor_total_mm       t0=    60.00000  t1825=    60.00000  |drift|=0.00e+00
+  WORST 5-YEAR DRIFT ACROSS ALL 36 STATES = 0.000e+00
+
+### B. TMB -> IMMUNOGENICITY (parameterised, not fitted)
+  class 1  TMB= 140.0  Immunogenicity=0.965
+  class 2  TMB=  25.0  Immunogenicity=0.792
+  class 3  TMB=   2.9  Immunogenicity=0.109
+  class 4  TMB=   2.3  Immunogenicity=0.081
+
+### C. UNTREATED NATURAL HISTORY (60 mm at diagnosis)
+  class 1  d180=  61.0  d365=  61.9  d730=  64.1 mm
+  class 2  d180=  93.8  d365= 123.9  d730= 156.2 mm
+  class 3  d180= 254.5  d365= 288.0  d730= 298.6 mm
+  class 4  d180= 319.6  d365= 334.2  d730= 338.8 mm
+
+### D. FIRST-LINE TRIAL ANCHORS (60 mm, BMI 34, grade 2)
+  class 2  chemo: best%= -80.8 TTP= 157 d | +dostarlimab: best%= -91.5 TTP= 276 d | +pembro: best%= -91.5 TTP= 275 d
+  class 3  chemo: best%= -45.6 TTP= 127 d | +dostarlimab: best%= -65.2 TTP= 130 d | +pembro: best%= -65.1 TTP= 130 d
+  class 4  chemo: best%= -69.5 TTP= 122 d | +dostarlimab: best%= -75.3 TTP= 128 d | +pembro: best%= -75.3 TTP= 128 d
+  RUBY dMMR: dostarlimab+chemo vs chemo, TTP 276 vs 157 d (ratio 0.57; trial PFS HR 0.28)
+
+### E. GARNET (dostarlimab monotherapy, ORR requires best% <= -30)
+  class 2  best%= -40.6  TTP= 249 d
+  class 3  best%=   0.0  TTP=  29 d
+
+### F. KEYNOTE-775 (pembrolizumab + lenvatinib, pMMR = class 3)
+  pembrolizumab alone                     best%=   0.0  TTP=  29 d
+  pembrolizumab + lenvatinib (full)       best%= -32.8  TTP= 379 d
+  pembro + lenvatinib, immune terms OFF   best%=   0.0  TTP= 283 d
+  class 4 (p53abn) pembro + lenvatinib    best%=   0.0  TTP= 127 d
+
+### G. IMMUNOEDITING: what ends an immune response
+  class 2  antigenicity d0=1.00 d180=0.75 d365=0.88 d730=0.97
+  class 3  antigenicity d0=1.00 d180=0.72 d365=0.67 d730=0.60
+  class 3 with immunoediting OFF: TTP none in 730 d (vs 379 d with it on)
+
+### H. HORMONAL ARMS
+  letrozole alone            best%=   0.0   (trial ORR ~9%)
+  letrozole + everolimus     best%= -49.5   (Slomovitz 2015 ORR 32%)
+  megestrol 160 mg           best%= -20.6   (GOG-81 ORR ~25%)
+  megestrol + tamoxifen alt  best%= -32.6   (GOG-153 ORR 27%)
+  LNG-IUS, grade 1, 12 mm    best%= -61.0   (feMMe pCR 67% at 6 m)
+  PR-B at day 180 on megestrol = 0.52 (acquired resistance clock); with tamoxifen = 0.72
+  ER+ gate: letro+evero in an ER-negative tumour best%=   0.0 (must be >= 0)
+
+### I. POLEmut DE-ESCALATION (adjuvant, 8 mm micrometastatic, 3 years)
+  no adjuvant chemotherapy  3-y burden = 3.23 mm
+  carboplatin-paclitaxel x6 3-y burden = 3.14 mm
+  same comparison in p53abn: 320.5 vs 317.5 mm
+
+### J. PK / TOXICITY
+  carboplatin Cmax=39.1 mg/L, AUC = dose/CL = 83.3 mg*h/L (Calvert target for AUC 5 = 83.3)
+  paclitaxel  Cmax=1.95 mg/L (3-h infusion; reported clinical Cmax 3-6 mg/L), time>0.05 mg/L = 47.5 h
+  anti-PD-1   Cmax=80.8 mg/L, Ctrough(d21)=13.1 mg/L, PD-1 blockade at trough = 0.945
+  lenvatinib  Css=0.032 mg/L, VEGFR-2 inhibition=0.37, SBP day 100 = 144 mmHg (trial dSBP ~+15)
+  letrozole   Css=0.042 mg/L -> aromatase inhibition 0.946; everolimus Css=0.0106 mg/L -> mTORC1 0.687
+  ANC nadir on carboplatin-paclitaxel = 1.11 x10^9/L at day 11 (grade 2)
+
+### K. SPECIAL GATES
+  trastuzumab in HER2-normal tumour, delta best% = 0.000 (must be 0)
+  trastuzumab in HER2-amplified serous: best% -44.0 -> -83.3
+  B2M loss in dMMR under dostarlimab+chemo: best% -91.5 -> -69.1
+  obesity penalty, dostarlimab+chemo dMMR at BMI 22 vs 45: best% -92.7 vs -89.6
+  negative control, all doses zero: best% = 0.000 (must be 0)
+
+### L. TMB SWEEP (dostarlimab + chemo, everything else fixed, class-3 host)
+  TMB     1  I=0.027  best%= -37.5  TTP= 124 d
+  TMB     2  I=0.068  best%= -54.8  TTP= 128 d
+  TMB     3  I=0.114  best%= -66.1  TTP= 130 d
+  TMB     5  I=0.208  best%= -77.0  TTP= 140 d
+  TMB     8  I=0.336  best%= -83.6  TTP= 153 d
+  TMB    13  I=0.500  best%= -87.6  TTP= 170 d
+  TMB    20  I=0.646  best%= -89.6  TTP= 188 d
+  TMB    30  I=0.763  best%= -90.8  TTP= 205 d
+  TMB    50  I=0.868  best%= -91.5  TTP= 222 d
+  TMB   100  I=0.946  best%= -92.0  TTP= 238 d
+  TMB   200  I=0.979  best%= -92.2  TTP= 246 d
+
+### M. MASS / SIGN SANITY
+  states/outputs going negative: PTX_C, PTX_P, Pct_change_baseline
+  any NaN/Inf: FALSE
+  antigenicity stays in [0,1]: min=0.8453 max=1.0000

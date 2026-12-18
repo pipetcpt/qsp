@@ -152,6 +152,8 @@ digraph EMC_QSP {
     JAK1_JAK2_loss [label="JAK1/JAK2 loss\n(IFN-g insensitivity)", fillcolor="#f5d6d6"];
     Dendritic_cell [label="Tumor-resident dendritic cell\ncross-presentation"];
     Lymph_node_priming [label="Draining lymph node\nT-cell priming"];
+    Immunoediting [label="IMMUNOEDITING\nselection for antigen-loss,\nHLA-LOH and B2M-null clones", shape=box3d, fillcolor="#f5d6d6"];
+    Antigenicity [label="Antigenicity remaining\n(1 = as presented at diagnosis)\nODE state ANTG", fillcolor="#f0c6c6"];
   }
 
   //=========================================================================
@@ -479,6 +481,14 @@ digraph EMC_QSP {
   Hypoxia_HIF1a -> MDSC;
   Hypoxia_HIF1a -> TAM_M2;
   Immune_exclusion -> Tumor_kill_rate [arrowhead=tee, penwidth=2, color="#c0392b"];
+  // Immunoediting loop: killing selects against the antigens being killed for.
+  // This is the only route in the ODE model that ends an immune response.
+  Tumor_kill_rate -> Immunoediting [penwidth=2, color="#c0392b", label="excess over the\npre-treatment kill rate"];
+  Immunoediting -> Antigenicity [arrowhead=tee, penwidth=2, color="#c0392b"];
+  Antigenicity -> Neoantigen_load [penwidth=2, color="#1e8449"];
+  Antigenicity -> Tumor_kill_rate [penwidth=2, color="#1e8449"];
+  B2M_loss -> Immunoediting [style=dashed];
+  TMB -> Immunoediting [arrowhead=tee, style=dashed, label="a large repertoire\nis harder to lose"];
   Obesity_immune -> CD8_effector [arrowhead=tee, style=dashed];
   Treg -> Tumor_kill_rate [arrowhead=tee];
 

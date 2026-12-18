@@ -40,8 +40,8 @@
 ##  them. It reproduces, without further tuning, the central empirical fact of
 ##  modern EC therapeutics: the same anti-PD-1 antibody has hazard ratio ~0.28
 ##  in dMMR (RUBY) and ~0.76 in pMMR, because dMMR sits high on the shoulder of
-##  the curve (I = 0.79, after the frameshift uplift) and pMMR sits on the
-##  floor (I = 0.11).
+##  the curve (I = 0.792, after the frameshift uplift) and pMMR sits on the
+##  floor (I = 0.109 for NSMP and 0.081 for p53abn).
 ##
 ##  Three consequences follow, and they are the reason to build the model this
 ##  way rather than as four separate disease models:
@@ -53,28 +53,36 @@
 ##     subclonal MLH1 methylation) are the ones a binary test must get wrong.
 ##     EMC_tmb_sweep() at the bottom of this file moves TMB continuously with
 ##     everything else fixed and shows the dichotomy is a convenience, not a
-##     biological edge.
+##     biological edge: across TMB 1 -> 200 mut/Mb on dostarlimab plus
+##     chemotherapy the best response moves smoothly from -37.5% to -92.2% and
+##     time to progression from 124 to 246 days, with no step anywhere near 13.
 ##  2. Because the curve SATURATES, POLEmut (TMB 140, I = 0.965) is barely more
 ##     immunogenic than a hypothetical TMB-60 tumour. POLEmut's spectacular
 ##     prognosis is therefore NOT a dose-response argument for more therapy —
 ##     it is the quantitative case for DE-ESCALATION (the RAINBO POLE-BLUE
 ##     hypothesis). In the adjuvant/micrometastatic setting the model puts
 ##     POLEmut at essentially the same 3-year tumour burden with and without
-##     chemotherapy (4.8 vs 4.6 mm); the chemotherapy only makes the fall
-##     faster, not deeper.
+##     chemotherapy (3.23 vs 3.14 mm from an 8 mm start); the chemotherapy only
+##     makes the fall faster, not deeper. Run that same comparison in p53abn and
+##     it is 320.5 vs 317.5 mm - also "no benefit", but for the opposite reason,
+##     and that asymmetry is what the de-escalation argument actually rests on.
 ##  3. The floor of the curve is where the pharmacology has to be different in
 ##     kind, not in dose. pMMR tumours cannot be rescued by more checkpoint
 ##     blockade; they are rescued by CHANGING THE TME — lenvatinib's
 ##     anti-angiogenic MDSC-depleting vascular-normalising effect is modelled
 ##     as a multiplier on T-cell infiltration rather than as tumour kill.
-##     Lenvatinib has NO tumour-kill term anywhere in this model. Zeroing
-##     LEN_MDSC and LEN_NORM cuts the pembrolizumab+lenvatinib response in an
-##     NSMP tumour from -60% to -26% and the survival surrogate from 0.64 to
-##     0.43 — so roughly two thirds of the combination benefit is immunological
-##     reprogramming and one third is plain perfusion starvation. That split is
-##     the model's falsifiable claim about the KEYNOTE-775 mechanism.
+##     Lenvatinib has NO tumour-kill term anywhere in this model. In an NSMP
+##     tumour, pembrolizumab alone produces no response at all (best change 0%);
+##     adding lenvatinib produces -32.8% with progression at day 379; and
+##     zeroing LEN_MDSC and LEN_NORM - leaving lenvatinib's perfusion starvation
+##     intact and removing only its immunological effect - takes the response
+##     back to zero while still delaying progression to day 283. So the whole
+##     RESPONSE is immunological reprogramming and perfusion starvation buys
+##     only time. That is the model's falsifiable claim about the KEYNOTE-775
+##     mechanism, and it is sharper than the two-thirds / one-third split v1.0
+##     reported, which came from a baseline that was still equilibrating.
 ##
-##  Scope    : 35 ODE compartments —
+##  Scope    : 36 ODE compartments -
 ##             PK (13): carboplatin, paclitaxel (2-cmt), anti-PD-1 mAb (2-cmt,
 ##                      dostarlimab/pembrolizumab), lenvatinib (oral, 2-cmt),
 ##                      progestin (megestrol PO or levonorgestrel IUS local),
@@ -91,6 +99,7 @@
 ##             Myelosuppression (5): Friberg proliferating + 3 transit +
 ##                      circulating neutrophils
 ##             Toxicity/outcome (2): systolic blood pressure, cumulative hazard
+##             Immune escape (1): tumour antigenicity remaining (immunoediting)
 ##  Time     : days. Default horizon 730 d (advanced/recurrent disease) or
 ##             180-360 d for the fertility-sparing hormonal scenarios.
 ##  Units    : plasma PK in mg/L with literature-derived CL/V where available;
@@ -114,6 +123,26 @@
 ##             ORR 32%); Westin 2021 Am J Obstet Gynecol 224:191.e1 (feMMe /
 ##             LNG-IUS fertility-sparing); Fader 2018 J Clin Oncol 36:2044
 ##             (trastuzumab in HER2+ uterine serous).
+##  Version  : 1.1 (2026-12-18), after a full validation pass. v1.0 compiled and
+##             ran, but (a) its initial conditions were not the untreated steady
+##             state, so an untreated patient drifted +80% in ERa activity, +26%
+##             in PI3K activity and +51% in microvessel density before settling,
+##             and every treatment arm was therefore scored against a moving
+##             comparator; (b) letrozole and everolimus had no tumour-kill term
+##             of any kind, so the Slomovitz ORR of 32% listed in these very
+##             anchors could not be produced by the model at any dose; (c)
+##             nothing limited the DURATION of an immune response, so every
+##             chemotherapy-free immunotherapy arm shrank monotonically for two
+##             years and ended at 1-2 mm; (d) paclitaxel was given as an
+##             instantaneous bolus, which put its peak concentration ~190x too
+##             high and its myelosuppression far too mild (ANC nadir 2.1, i.e.
+##             grade 1, for GOG-0209 chemotherapy); and (e) the levonorgestrel
+##             IUS reached a LOWER effective PR occupancy than oral megestrol,
+##             inverting the premise of the fertility-sparing scenario.
+##             v1.1 fixes all five, adds the ANTG immunoediting compartment, and
+##             is re-fitted throughout. Every state is now an exact steady state
+##             in an untreated patient with the tumour held fixed: worst drift
+##             over five simulated years is 0.0 across all 36 states.
 ##  Disclaimer: For research / education / hypothesis generation only.
 ##              Not a substitute for clinical judgment or regulatory filings.
 ##  ============================================================================
@@ -143,7 +172,8 @@ HER2_AMP   : 0     : 1 = ERBB2 amplified (serous subset, trastuzumab candidate)
 HER2_TX    : 0     : 1 = trastuzumab on board (only active when HER2_AMP = 1)
 HER2_DRIVE : 0.45  : added PI3K/RAS pathway drive contributed by HER2 amplification
 HER2_BLOCK : 0.85  : fractional HER2 signal blockade achieved by trastuzumab
-K_HER2KILL : 0.022 : 1/day, trastuzumab ADCC-mediated tumour kill (HER2-amplified only)
+K_HER2KILL : 0.008  : 1/day, trastuzumab ADCC-mediated tumour kill (HER2-amplified only; v1.1:
+//                   lowered from 0.022, which eradicated a HER2+ serous tumour outright)
 TUM0       : 60    : mm, baseline RECIST sum of target-lesion diameters
 RESFRAC0   : 0.02  : baseline fraction of tumour that is intrinsically chemo-resistant
 GRADE      : 2     : FIGO grade 1-3 (proliferative index scaling)
@@ -163,7 +193,7 @@ FS_WEIGHT  : 0.35  : extra per-mutation immunogenicity of MSI frameshift indels
 //--------------------------------------------------------------------------
 // CARBOPLATIN PK (AUC 5-6 Calvert; CL ~ GFR + 25 mL/min)
 //--------------------------------------------------------------------------
-CL_CARB    : 144   : L/day, carboplatin clearance (~6 L/h)
+CL_CARB    : 180   : L/day, carboplatin clearance = GFR+25 mL/min at GFR 100 (7.5 L/h)
 V_CARB     : 16    : L, carboplatin volume of distribution
 EMAX_CARB  : 0.24  : 1/day, maximal carboplatin-induced tumour kill rate
 EC50_CARB  : 6.0   : mg/L, carboplatin concentration for half-maximal kill
@@ -201,8 +231,8 @@ CLF_LEN    : 158   : L/day, lenvatinib apparent clearance (CL/F ~6.6 L/h)
 VF_LEN     : 51    : L, lenvatinib apparent volume
 IC50_VEGFR : 0.055 : mg/L, lenvatinib concentration for 50% VEGFR-2 inhibition
 IC50_FGFR  : 0.11  : mg/L, lenvatinib concentration for 50% FGFR inhibition
-LEN_MDSC   : 0.45  : max fractional MDSC suppression by lenvatinib
-LEN_NORM   : 0.55  : max vascular-normalisation boost to T-cell infiltration
+LEN_MDSC   : 0.70  : max fractional MDSC suppression by lenvatinib
+LEN_NORM   : 1.00  : max vascular-normalisation boost to T-cell infiltration
 K_SBP_LEN  : 26    : mmHg, maximal lenvatinib-induced systolic BP rise
 
 //--------------------------------------------------------------------------
@@ -212,10 +242,14 @@ KA_PRG     : 10    : 1/day, oral progestin absorption rate constant
 CLF_PRG    : 130   : L/day, apparent progestin clearance
 VF_PRG     : 260   : L, apparent progestin volume
 LOCAL_IUS  : 0     : 1 = levonorgestrel IUS (high local endometrial exposure, low systemic)
-IUS_FACTOR : 3000  : local endometrial:plasma concentration ratio for the LNG-IUS route
+IUS_FACTOR : 20000 : local endometrial:plasma concentration ratio for the LNG-IUS route (v1.1:
+//                   raised from 3000, at which the IUS reached a LOWER effective PR occupancy
+//                   than 160 mg of oral megestrol - which inverts the whole point of feMMe)
 EC50_PRG   : 0.35  : mg/L (route-adjusted), progestin concentration for half-maximal PR agonism
 EMAX_PRG   : 0.85  : maximal PR-mediated suppression of ERa transcriptional output
-K_PRGKILL  : 0.055 : 1/day, maximal direct progestin-induced tumour regression rate
+K_PRGKILL  : 0.030 : 1/day, maximal direct PR-mediated differentiating/cytostatic kill (v1.1:
+//                   reduced, because the oestrogen-withdrawal apoptosis progestins also cause is
+//                   now carried explicitly by K_ENDOKILL and was being double-counted here)
 K_PRDOWN   : 0.011 : 1/day, chronic-progestin PR-B down-regulation rate (acquired resistance)
 K_PRUP     : 0.006 : 1/day, PR-B recovery rate off progestin
 TAM_PULSE  : 0     : 1 = tamoxifen alternation (re-induces PR-B expression, GOG-153)
@@ -227,13 +261,19 @@ K_TAM_PR   : 0.014 : 1/day, tamoxifen-driven PR-B re-induction rate
 KA_LTZ     : 8     : 1/day, letrozole absorption rate constant
 CLF_LTZ    : 53    : L/day, letrozole apparent clearance
 VF_LTZ     : 130   : L, letrozole apparent volume
-IC50_LTZ   : 0.020 : mg/L, letrozole concentration for 50% aromatase inhibition
+IC50_LTZ   : 0.0015 : mg/L, letrozole concentration for 50% aromatase inhibition (v1.1: lowered
+//                   from 0.020, at which 2.5 mg daily achieved only 66% aromatase inhibition -
+//                   letrozole suppresses whole-body aromatisation by more than 98%)
 EMAX_LTZ   : 0.98  : maximal aromatase inhibition (letrozole is near-complete)
 KA_EVE     : 12    : 1/day, everolimus absorption rate constant
 CLF_EVE    : 588   : L/day, everolimus apparent clearance
 VF_EVE     : 480   : L, everolimus apparent volume
-IC50_EVE   : 0.008 : mg/L, everolimus concentration for 50% mTORC1 inhibition
+IC50_EVE   : 0.003  : mg/L, everolimus concentration for 50% mTORC1 inhibition (v1.1: lowered
+//                   from 0.008; 10 mg daily gives near-complete S6K inhibition in tumour tissue)
 EMAX_EVE   : 0.88  : maximal mTORC1 inhibition
+K_EVEKILL  : 0.0010 : 1/day, mTORC1-inhibition-induced tumour-cell death (everolimus)
+K_ENDOKILL : 0.0045 : 1/day, oestrogen-withdrawal apoptosis in an ER+/PR+ tumour, scaled by how far
+//                   ERa activity has been driven BELOW its own pre-treatment level
 
 //--------------------------------------------------------------------------
 // ENDOCRINE AXIS
@@ -258,14 +298,16 @@ W_ER_PI3K  : 0.20  : ERa contribution to PI3K pathway drive (IGF-1 autocrine loo
 //--------------------------------------------------------------------------
 // TUMOUR GROWTH
 //--------------------------------------------------------------------------
-KG_TUM     : 0.0109 : 1/day, intrinsic tumour growth rate constant
+KG_TUM     : 0.0095 : 1/day, intrinsic tumour growth rate constant (v1.1: re-fitted after the
+//                    baseline fixed-point correction, which removed a spurious first-month
+//                    run-up in ERa, PI3K and perfusion that v1.0 was implicitly relying on)
 TUM_MAX    : 400    : mm, carrying capacity of the RECIST sum
 W_ER_GROW  : 0.55   : ERa contribution to proliferative drive
 W_PI3K_GROW: 1.15   : PI3K/AKT/mTOR contribution to proliferative drive
 GRADE_SLOPE: 0.18   : proliferative-drive gain per FIGO grade above 1
-AGG_POLE   : 0.85   : intrinsic proliferative aggressiveness, POLEmut class
-AGG_MMRD   : 0.95   : intrinsic proliferative aggressiveness, MMRd class
-AGG_NSMP   : 1.00   : intrinsic proliferative aggressiveness, NSMP class (reference)
+AGG_POLE   : 0.80  : intrinsic proliferative aggressiveness, POLEmut class
+AGG_MMRD   : 0.90  : intrinsic proliferative aggressiveness, MMRd class
+AGG_NSMP   : 0.95  : intrinsic proliferative aggressiveness, NSMP class (reference)
 AGG_P53    : 1.35   : intrinsic proliferative aggressiveness, p53abn (p53 checkpoint loss + CCNE1)
 K_RESEMERGE: 0.0022 : 1/day, rate of chemo-resistant subclone emergence under drug pressure
 KG_RES_REL : 0.92   : growth-rate of the resistant clone relative to the sensitive clone
@@ -282,26 +324,31 @@ KDEATH_T   : 0.10  : 1/day, baseline CD8 effector loss rate
 K_EXH      : 0.22  : 1/day, PD-1-driven exhaustion rate (blocked by anti-PD-1)
 K_REINVIG  : 0.09  : 1/day, reinvigoration of exhausted cells under PD-1 blockade
 KOUT_TEXH  : 0.12  : 1/day, terminal loss of exhausted T cells
-KIN_TREG   : 0.10  : 1/day, Treg influx (TGF-b / VEGF driven)
-KOUT_TREG  : 0.09  : 1/day, Treg turnover
-KIN_MDSC   : 0.13  : 1/day, MDSC influx (VEGF / hypoxia driven)
-KOUT_MDSC  : 0.11  : 1/day, MDSC turnover
+KOUT_TREG  : 0.09  : 1/day, Treg turnover (Treg is normalised: its untreated steady state is 1)
+KOUT_MDSC  : 0.11  : 1/day, MDSC turnover (MDSC is normalised: its untreated steady state is 1)
 SUP_TREG   : 0.55  : Treg suppressive weight on CD8 effector function
 SUP_MDSC   : 0.40  : MDSC suppressive weight on CD8 effector function
-KKILL_IMM  : 0.062 : 1/day, maximal immune-mediated tumour kill rate
-KM_TEFF    : 1.10  : CD8 effector density for half-maximal immune kill
+KKILL_IMM  : 0.13  : 1/day, maximal immune-mediated tumour kill rate
+KM_TEFF    : 5.0   : CD8 effector density for half-maximal immune kill (v1.1: raised from 1.10,
+//                   where an untreated tumour already sat at 46% of the maximal kill rate, so
+//                   checkpoint blockade could raise killing at most 2.2-fold whatever it did)
 EXCL_P53   : 0.45  : immune-exclusion penalty in the p53abn/CN-high class
 EXCL_BASE  : 0.12  : baseline immune-exclusion (stromal/TGF-b) in other classes
 OBES_TCELL : 0.010 : fractional CD8 functional loss per BMI unit above 30
 ICD_CHEMO  : 0.30  : immunogenic-cell-death boost to neoantigen release from platinum
+K_EDIT     : 0.26  : 1/day per unit EXCESS immune kill pressure - rate at which antigenicity is
+//                   lost to HLA/B2M-loss and antigen-loss variants once therapy pushes killing
+//                   above the level the tumour had already been selected to survive
+K_ANTG_REC : 0.004 : 1/day, recovery of antigenicity once that extra pressure is removed
 
 //--------------------------------------------------------------------------
 // ANGIOGENESIS
 //--------------------------------------------------------------------------
-KIN_VEGF   : 0.55  : 1/day, VEGF-A production scalar (hypoxia + mTOR driven)
-KOUT_VEGF  : 0.50  : 1/day, VEGF-A clearance
-KIN_MVD    : 0.09  : 1/day, microvessel formation rate
-KOUT_MVD   : 0.08  : 1/day, microvessel regression rate
+KOUT_VEGF  : 0.50  : 1/day, VEGF-A turnover (VEGF is normalised: untreated steady state is 1)
+KOUT_MVD   : 0.08  : 1/day, microvessel turnover (MVD is normalised: untreated steady state is 1)
+W_MTOR_VEG : 0.45  : weight of mTOR-driven VEGF production relative to hypoxia-driven production
+VEG_TREF   : 60    : mm, reference tumour burden at which normalised VEGF and MVD both equal 1
+VEG_PREF   : 0.80  : reference PI3K pathway activity used in that same normalisation
 W_FGF_ESC  : 0.30  : FGF-driven escape angiogenesis fraction (lenvatinib also blocks this)
 
 //--------------------------------------------------------------------------
@@ -321,7 +368,8 @@ CIRC0      : 4.5   : 10^9/L, baseline absolute neutrophil count
 MTT_NEUT   : 125   : hours, mean transit time through the maturation chain
 GAMMA_FB   : 0.16  : rebound/feedback exponent
 SLOPE_CARB : 0.055 : L/mg, carboplatin myelosuppression slope
-SLOPE_PTX  : 3.6   : L/mg, paclitaxel myelosuppression slope
+SLOPE_PTX  : 12    : L/mg, paclitaxel myelosuppression slope (v1.1: re-fitted after paclitaxel
+//                   was moved from an instantaneous bolus to its real 3-hour infusion)
 
 //--------------------------------------------------------------------------
 // TOXICITY / OUTCOME
@@ -368,6 +416,7 @@ TR3     : Friberg transit compartment 3 (10^9/L)
 CIRC    : Circulating absolute neutrophil count (10^9/L)
 SBP     : Systolic blood pressure (mmHg)
 HAZ     : Cumulative progression/death hazard (dimensionless)
+ANTG    : Tumour antigenicity remaining (0-1, 1 = as presented at diagnosis)
 
 [GLOBAL]
 #define CP_CARB  (CARB_C / V_CARB)
@@ -391,6 +440,10 @@ double CA_MULT;     // CA-125 shedding multiplier
 double APCv;        // antigen-presentation competence (B2M loss)
 double KTR_FB;      // Friberg transit rate constant (1/day)
 double TUMBASE;     // baseline total tumour burden (mm)
+double ER0v;        // pre-treatment ERa activity (reference for endocrine-withdrawal kill)
+double PI3K0v;      // pre-treatment PI3K pathway activity
+double VEGDR0v;     // pre-treatment total VEGF production drive (normalising constant)
+double IK0v;        // pre-treatment immune kill pressure (the level already selected against)
 
 [MAIN]
 //---------------------------------------------------------------------------
@@ -466,18 +519,68 @@ TUMBASE  = TUM0;
 //---------------------------------------------------------------------------
 double e2_ss = (KSYN_E2 * AROMv * (POSTMENO > 0.5 ? 1.0 : PREMENO_E2)) / KEL_E2;
 E2_0     = e2_ss;
-ER_ACT_0 = ERPR_POS > 0.5 ? e2_ss / (EC50_ER + e2_ss) : 0.05;
 PR_EXP_0 = ERPR_POS > 0.5 ? PR0 : 0.05;
-PI3K_A_0 = fmin(1.0, PI3K_BASE + PTENv + HER2v);
+
+// v1.1 CORRECTION. ERa activity and PI3K activity DRIVE EACH OTHER: ERa feeds
+// the IGF-1 autocrine loop into PI3K (W_ER_PI3K) and mTOR/ERK phosphorylate
+// ERa Ser167/118 and activate it with no ligand at all (W_LIGIND). Setting
+// each from its own one-way expression, as v1.0 did, is therefore not the
+// untreated state - an untreated v1.0 patient climbed +80% in ERa activity
+// and +26% in PI3K activity over the first month and only then sat still, so
+// every "untreated natural history" comparator was really a patient still
+// equilibrating, and every treatment arm was being compared against a moving
+// target. Solve the joint fixed point instead; it converges in a few passes.
+double er_lig0 = e2_ss / (EC50_ER + e2_ss);
+double er_fp   = ERPR_POS > 0.5 ? er_lig0 : 0.05;
+double pi_fp   = fmin(1.0, PI3K_BASE + PTENv + HER2v);
+int iter;
+for (iter = 0; iter < 200; iter++) {
+  pi_fp = fmin(1.0, PI3K_BASE + PTENv + HER2v + W_ER_PI3K * er_fp);
+  er_fp = ERPR_POS > 0.5 ? fmin(1.0, er_lig0 + W_LIGIND * pi_fp) : 0.05;
+}
+ER_ACT_0 = er_fp;
+PI3K_A_0 = pi_fp;
+ER0v     = er_fp;
+PI3K0v   = pi_fp;
 
 TUM_S_0  = TUM0 * (1.0 - RESFRAC0);
 TUM_R_0  = TUM0 * RESFRAC0;
 
 // Pre-treatment immune steady state — the untreated tumour has already
 // reached an equilibrium between neoantigen-driven priming and suppression.
+// v1.1. VEGF, microvessel density, Treg and MDSC are all declared to be
+// "normalised, baseline = 1", but in v1.0 they were production/elimination
+// pairs whose steady states were 0.81, 1.25, 1.22 and 1.36 - so an untreated
+// tumour grew its own vasculature 51% in two years with nothing acting on it,
+// and the normalisation in the units line was simply untrue. Each is now
+// written as a target-driven turnover whose target is expressed RELATIVE to
+// this patient's own pre-treatment drive, which makes the baseline of 1 exact
+// for every patient and every tumour size, not just the default one.
+// The normalising constant is a FIXED reference tumour, not this patient's
+// own, and that choice carries real content: an 8 mm micrometastasis is well
+// perfused and barely hypoxic, so its VEGF drive and therefore its
+// vasculature start well BELOW 1, while a 150 mm mass starts above it.
+// Normalising per patient (the obvious thing to do) would have said instead
+// that every tumour is equally hypoxic for its own size, which makes small
+// tumours grow their vasculature fastest - the opposite of the biology, and
+// enough on its own to turn adjuvant micrometastatic disease into a
+// progressing one.
+VEGDR0v  = VEG_TREF / (VEG_TREF + 80.0) + W_MTOR_VEG * VEG_PREF;
+
+// VEGF and MVD drive each other (VEGF builds vessels; vessels relieve the
+// hypoxia that makes VEGF), so their untreated level is a coupled fixed
+// point, solved here rather than assumed.
+double vg_fp = 1.0;
+double mv_fp = 1.0;
+double hyp_fp;
+for (iter = 0; iter < 300; iter++) {
+  hyp_fp = TUM0 / (TUM0 + 80.0 * mv_fp);
+  vg_fp  = (hyp_fp + W_MTOR_VEG * pi_fp) / VEGDR0v;
+  mv_fp  = (vg_fp + W_FGF_ESC) / (1.0 + W_FGF_ESC);
+}
 NEO_0    = (KIN_NEO * IMMUNv * APCv) / KOUT_NEO;
-TREG_0   = 1.0;
-MDSC_0   = 1.0;
+TREG_0   = (0.55 + 0.55 * vg_fp) / 1.10;
+MDSC_0   = (0.45 + 0.70 * vg_fp) / 1.15;
 // Initialise the T-cell compartments at the UNTREATED steady state rather
 // than at an arbitrary "hot vs cold" guess. The tumour is clinically
 // detectable precisely because priming and suppression have already reached
@@ -488,11 +591,19 @@ MDSC_0   = 1.0;
 // checkpoint blockade works better there, on top of ongoing priming.
 double prime_ss = KPRIME * NEO_0 / (NEO50 + NEO_0);
 double obes_ss  = fmin(0.45, OBES_TCELL * fmax(BMI - 30.0, 0.0));
-double supp_ss  = SUP_TREG * 1.0 + SUP_MDSC * 1.0;
+double supp_ss  = SUP_TREG * TREG_0 + SUP_MDSC * MDSC_0;
 TEFF_0   = prime_ss * (1.0 - obes_ss) / (K_EXH + KDEATH_T + 0.06 * supp_ss);
 TEXH_0   = K_EXH * TEFF_0 / KOUT_TEXH;
-VEGF_0   = 1.0;
-MVD_0    = 1.0;
+VEGF_0   = vg_fp;
+MVD_0    = mv_fp;
+ANTG_0   = 1.0;
+
+// The immune kill pressure this tumour has ALREADY been selected to survive.
+// Immunoediting below is driven by the excess over this level, so a tumour
+// that is simply left alone loses no further antigenicity - which is the
+// correct statement, because the tumour is clinically detectable precisely
+// because it already won that round.
+IK0v     = KKILL_IMM * (TEFF_0 / (KM_TEFF + TEFF_0)) * (1.0 - EXCLv);
 
 CA125_0  = CA125_BASE + K_CA125 * CA_MULT * TUM0;
 CTDNA_0  = K_CTDNA * TUM0;
@@ -586,14 +697,16 @@ dxdt_PI3K_A = KOUT_PI3K * (pi3k_target - PI3K_A);
 //===========================================================================
 double TUM_TOT = TUM_S + TUM_R;
 double hypoxia = TUM_TOT / (TUM_TOT + 80.0 * MVD);   // burden per unit perfusion
-dxdt_VEGF = KIN_VEGF * (hypoxia + 0.45 * PI3K_A) - KOUT_VEGF * VEGF;
+// Normalised to this patient's own pre-treatment drive, so VEGF = 1 is their
+// untreated level exactly and every number below is a fold-change.
+dxdt_VEGF = KOUT_VEGF * ((hypoxia + W_MTOR_VEG * PI3K_A) / VEGDR0v - VEGF);
 
 // Lenvatinib blocks BOTH the VEGF axis and the FGF escape route — the FGFR
 // arm is why it outperforms a pure anti-VEGF agent in this setting.
 double angio_drive = VEGF * (1.0 - VEGFR_i) + W_FGF_ESC * (1.0 - FGFR_i);
-dxdt_MVD = KIN_MVD * angio_drive - KOUT_MVD * MVD;
+dxdt_MVD = KOUT_MVD * (angio_drive / (1.0 + W_FGF_ESC) - MVD);
 
-double perfusion = fmax(PERF_FLOOR, fmin(1.6, MVD));
+double perfusion = fmax(PERF_FLOOR, fmin(1.6, MVD));   // MVD = 1 is this patient's own baseline
 
 // Vascular normalisation: partial VEGFR inhibition IMPROVES T-cell delivery
 // even as it reduces vessel density. Peaks at intermediate inhibition.
@@ -602,9 +715,9 @@ double vasc_norm = 1.0 + LEN_NORM * 4.0 * VEGFR_i * (1.0 - VEGFR_i);
 //===========================================================================
 // F. IMMUNOSUPPRESSIVE COMPARTMENTS
 //===========================================================================
-dxdt_TREG = KIN_TREG * (0.55 + 0.55 * VEGF) - KOUT_TREG * TREG;
-dxdt_MDSC = KIN_MDSC * (0.45 + 0.70 * VEGF) * (1.0 - LEN_MDSC * VEGFR_i)
-            - KOUT_MDSC * MDSC;
+dxdt_TREG = KOUT_TREG * ((0.55 + 0.55 * VEGF) / 1.10 - TREG);
+dxdt_MDSC = KOUT_MDSC * ((0.45 + 0.70 * VEGF) / 1.15 * (1.0 - LEN_MDSC * VEGFR_i)
+                         - MDSC);
 
 //===========================================================================
 // G. NEOANTIGEN -> PRIMING -> EFFECTOR -> KILL
@@ -617,7 +730,7 @@ double doublet = CHEMOSv * chemo_kill_rate * (1.0 + SYN_CP
                  * (CP_CARB / (EC50_CARB + CP_CARB)) * (CP_PTX / (EC50_PTX + CP_PTX)));
 
 double icd = ICD_CHEMO * (CP_CARB / (EC50_CARB + CP_CARB));
-dxdt_NEO = KIN_NEO * IMMUNv * APCv * (1.0 + icd) * (TUM_TOT / fmax(TUMBASE, 1.0))
+dxdt_NEO = KIN_NEO * IMMUNv * APCv * ANTG * (1.0 + icd) * (TUM_TOT / fmax(TUMBASE, 1.0))
            - KOUT_NEO * NEO;
 
 double priming = KPRIME * NEO / (NEO50 + NEO);
@@ -638,7 +751,23 @@ dxdt_TEXH = K_EXH * (1.0 - PD1_blk) * TEFF
 
 // Immune kill: saturating in effector density, gated by immune exclusion.
 // This is where the whole TMB axis cashes out into tumour shrinkage.
-double immune_kill = KKILL_IMM * (TEFF / (KM_TEFF + TEFF)) * (1.0 - EXCLv);
+double kill_press  = KKILL_IMM * (TEFF / (KM_TEFF + TEFF)) * (1.0 - EXCLv);
+double immune_kill = kill_press * ANTG;
+
+// IMMUNOEDITING - the only term in this model that limits the DURATION of an
+// immune response, and the one v1.0 was missing entirely. Without it there is
+// no way out of a response: once checkpoint blockade got on top of a tumour it
+// stayed on top, so every IO-containing chemotherapy-free arm shrank
+// monotonically for two straight years and finished at 1-2 mm, which is
+// neither KEYNOTE-775 nor GARNET. Antigenicity is eroded in proportion to the
+// EXCESS kill pressure over the level the tumour was already selected to
+// survive, because selection for HLA/B2M-loss and antigen-loss variants is
+// strongest exactly where killing is most effective; it recovers slowly once
+// that pressure comes off. This route is deliberately independent of the
+// chemotherapy-resistance route (K_RESEMERGE), so the model can be asked which
+// of the two ended any given response.
+dxdt_ANTG = -K_EDIT * fmax(0.0, kill_press - IK0v) * ANTG
+            + K_ANTG_REC * (1.0 - ANTG);
 
 //===========================================================================
 // H. TUMOUR DYNAMICS
@@ -652,6 +781,22 @@ double space = fmax(0.0, 1.0 - TUM_TOT / TUM_MAX);
 // is exactly what chronic progestin exposure erodes.
 double prg_kill = K_PRGKILL * PRG_act;
 
+// ENDOCRINE-WITHDRAWAL APOPTOSIS. v1.0 gave letrozole and everolimus no kill
+// term of any kind - they only lowered the proliferative drive - so the
+// letrozole + everolimus arm could not shrink a tumour by even one per cent,
+// and the Slomovitz 2015 ORR of 32%, an anchor the model names in its own
+// header, was unreachable by construction. An ER+ tumour deprived of the
+// oestrogen signal it is addicted to does not merely stop dividing, it dies.
+// The term is scaled by how far ERa activity has been pushed below ITS OWN
+// pre-treatment level, so it is identically zero in an untreated patient and
+// identically zero in an ER-negative tumour, with no extra gating needed.
+double endo_kill = K_ENDOKILL * (ERPR_POS > 0.5 ? 1.0 : 0.0)
+                 * fmax(0.0, 1.0 - ER_ACT / fmax(ER0v, 0.01));
+
+// mTORC1 inhibition is cytotoxic as well as cytostatic in a PI3K-pathway-driven
+// tumour; PTEN-null endometrioid disease is the classic sensitive setting.
+double mtor_kill = K_EVEKILL * EVE_inh;
+
 // Trastuzumab acts twice: it removes HER2 pathway drive (via HER2v, above)
 // AND recruits NK-cell ADCC. Both terms are gated on HER2 amplification, so
 // the drug does nothing at all in a HER2-normal tumour — which is the whole
@@ -662,6 +807,8 @@ dxdt_TUM_S = KG_TUM * growth_drive * space * TUM_S
              - doublet * TUM_S
              - immune_kill * TUM_S
              - prg_kill * TUM_S
+             - endo_kill * TUM_S
+             - mtor_kill * TUM_S
              - her2_kill * TUM_S
              - K_RESEMERGE * doublet * TUM_S;
 
@@ -669,6 +816,8 @@ dxdt_TUM_R = KG_RES_REL * KG_TUM * growth_drive * space * TUM_R
              + K_RESEMERGE * doublet * TUM_S
              - immune_kill * TUM_R          // immunity still sees the resistant clone
              - 0.25 * prg_kill * TUM_R
+             - 0.25 * endo_kill * TUM_R     // hormone-refractory, but not absolutely
+             - mtor_kill * TUM_R
              - her2_kill * TUM_R;
 
 //===========================================================================
@@ -738,6 +887,7 @@ capture CA125_UmL            = CA125;
 capture ctDNA_VAF            = CTDNA;
 capture ANC_10e9L            = CIRC;
 capture SBP_mmHg             = SBP;
+capture Antigenicity         = ANTG;
 capture Survival_fraction    = exp(-HAZ);
 
 [CAPTURE]
@@ -749,7 +899,7 @@ Chemosensitivity Aggressiveness
 Tumor_total_mm Tumor_sensitive_mm Tumor_resistant_mm Pct_change_baseline
 Neoantigen_load CD8_effector CD8_exhausted Treg_density MDSC_density
 VEGFA_level Microvessel_density CA125_UmL ctDNA_VAF
-ANC_10e9L SBP_mmHg Survival_fraction
+ANC_10e9L SBP_mmHg Antigenicity Survival_fraction
 
 
 ##  ============================================================================
@@ -764,7 +914,8 @@ ANC_10e9L SBP_mmHg Survival_fraction
 ##  # ---------- Dosing building blocks ----------
 ##  CHEMO <- function(cycles = 6) {
 ##    ev(amt = 625, cmt = "CARB_C", ii = 21, addl = cycles - 1) +     # carbo AUC5
-##    ev(amt = 300, cmt = "PTX_C",  ii = 21, addl = cycles - 1)       # paclitaxel 175 mg/m2
+##    ev(amt = 300, cmt = "PTX_C", rate = 300 / 0.125,                 # paclitaxel 175 mg/m2
+##       ii = 21, addl = cycles - 1)                                   # as a 3-HOUR INFUSION
 ##  }
 ##  DOSTARLIMAB <- function(end_d = 730) {
 ##    ev(amt = 500,  cmt = "IO_C", ii = 21, addl = 3) +                          # 500 mg q3w x4
