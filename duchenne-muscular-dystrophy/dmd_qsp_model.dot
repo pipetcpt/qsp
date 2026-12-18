@@ -416,7 +416,7 @@ digraph DMD_QSP {
     /* =================================================================
        EDGES — DYSTROPHIN ABSENCE → DAPC DISRUPTION
        ================================================================= */
-    dystrophin_abs -> DAPC [label="No anchor\n→ DAPC absent" color="#E74C3C"]
+    dystrophin_abs -> DAPC [label="No anchor\n→ DAPC absent" color="#E74C3C" arrowhead=tee]
     DAPC -> alpha_DG
     DAPC -> beta_DG
     DAPC -> alpha_SG
@@ -450,14 +450,14 @@ digraph DMD_QSP {
     RyR_leak -> Ca_influx [label="Positive feedback" style=dashed]
     Ca_influx -> mitoch_Ca_ol [label="Mitochondrial\nuptake overwhelmed"]
     Ca_influx -> calpain_act [label="Activates μ-calpain"]
-    calpastatin -> calpain_act [label="Inhibits" color="#27AE60"]
+    calpastatin -> calpain_act [label="Inhibits" color="#27AE60" arrowhead=tee]
     calpain_act -> cytoskel_dmg [label="Cleaves Desmin\nTitin Vinculin"]
     cytoskel_dmg -> myofiber_necro [label="Irreversible"]
     Ca_influx -> PLA2_act [label="Phospholipid\ndegradation"]
     NO_prod -> reduced_NO_sarco [label="DAPC loss → NO ↓"]
     reduced_NO_sarco -> micro_ischemia [label="↓ Vasodilation"]
     micro_ischemia -> myofiber_necro [label="O₂ deprivation"]
-    HDAC2_memb -> utrophin_prot [label="Represses\nutrophin" color="#E74C3C"]
+    HDAC2_memb -> utrophin_prot [label="Represses\nutrophin" color="#E74C3C" arrowhead=tee]
     dysferlin_loss -> membrane_tears [label="↓ Repair capacity"]
     PLA2_act -> ROS_gen [label="Arachidonate\nperoxidation"]
 
@@ -513,7 +513,7 @@ digraph DMD_QSP {
     M1_M2_bal -> M2_macro [label="Dynamic switch"]
     M2_macro -> TGFb1 [label="Secretes"]
     M2_macro -> IGF1_muscle [label="Trophic factor"]
-    CD4_Treg -> M1_macro [label="Suppresses" color="#27AE60"]
+    CD4_Treg -> M1_macro [label="Suppresses" color="#27AE60" arrowhead=tee]
     C3_C5 -> M1_macro [label="Opsonization"]
     mast_cell -> TNFa [label="Degranulation"]
     IL6_inf -> STAT3_path [label="JAK2-STAT3"]
@@ -524,7 +524,7 @@ digraph DMD_QSP {
        EDGES — FIBROSIS
        ================================================================= */
     TGFb1 -> pSmad2_3 [label="ALK5/ALK4\nphosphorylates"]
-    Smad7_inhib -> pSmad2_3 [label="Inhibits" color="#27AE60"]
+    Smad7_inhib -> pSmad2_3 [label="Inhibits" color="#27AE60" arrowhead=tee]
     TGFb1 -> CTGF_CCN2 [label="Induces"]
     CTGF_CCN2 -> myofibroblast [label="Activates α-SMA+"]
     pSmad2_3 -> ColI_III [label="Transcription"]
@@ -566,11 +566,11 @@ digraph DMD_QSP {
     myogenin_expr -> myotube_form [label="Fusion"]
     myotube_form -> new_myofiber [label="Maturation"]
     new_myofiber -> NSAA_score [label="Functional\nmuscle ↑"]
-    follistatin_m -> myostatin_m [label="Antagonizes" color="#27AE60"]
-    myostatin_m -> SC_pool [label="Inhibits\nactivation" color="#E74C3C"]
-    activin_A_m -> SC_pool [label="Inhibits" color="#E74C3C"]
-    fibrosis_score -> SC_pool [label="Niche disruption" color="#E74C3C"]
-    myofiber_necro -> SC_pool [label="Chronic demand\n→ exhaustion" color="#E74C3C"]
+    follistatin_m -> myostatin_m [label="Antagonizes" color="#27AE60" arrowhead=tee]
+    myostatin_m -> SC_pool [label="Inhibits\nactivation" color="#E74C3C" arrowhead=tee]
+    activin_A_m -> SC_pool [label="Inhibits" color="#E74C3C" arrowhead=tee]
+    fibrosis_score -> SC_pool [label="Niche disruption" color="#E74C3C" arrowhead=tee]
+    myofiber_necro -> SC_pool [label="Chronic demand\n→ exhaustion" color="#E74C3C" arrowhead=tee]
     SC_pool -> SC_exhaustion [label="Repeated cycles\n→ depletion"]
     SC_exhaustion -> telomere_short [label="Replicative\nstress"]
     telomere_short -> p21_p53_sen [label="DDR → senescence"]
@@ -592,13 +592,13 @@ digraph DMD_QSP {
     GR_translocate -> GRE_complex [label="Dimerizes → nucleus"]
     GRE_complex -> anti_inflam_genes [label="Transactivation"]
     GRE_complex -> NFkB_squelch [label="Transrepression"]
-    NFkB_squelch -> NFkB_act [label="Inhibits" color="#27AE60"]
-    anti_inflam_genes -> M1_macro [label="↓ M1 activity" color="#27AE60"]
+    NFkB_squelch -> NFkB_act [label="Inhibits" color="#27AE60" arrowhead=tee]
+    anti_inflam_genes -> M1_macro [label="↓ M1 activity" color="#27AE60" arrowhead=tee]
     anti_inflam_genes -> mem_stabilize_s [label="Annexin A1 ↑"]
-    mem_stabilize_s -> membrane_fragil [label="Stabilizes\n(partial)" color="#27AE60"]
+    mem_stabilize_s -> membrane_fragil [label="Stabilizes\n(partial)" color="#27AE60" arrowhead=tee]
     deflazacort_drug -> ster_se [label="ADR profile"]
     prednisone_drug -> ster_se
-    vamorolone_drug -> ster_se [label="↓ ADR (no 9α-F)" style=dashed]
+    vamorolone_drug -> ster_se [label="↓ ADR (no 9α-F)" style=dashed arrowhead=tee]
     ster_se -> gio_pathway [label="Osteoblast apoptosis"]
     ster_se -> cushingoid_s
     ster_se -> glucose_se
@@ -616,7 +616,7 @@ digraph DMD_QSP {
     splicing_mod -> exon_skip_pct [label="5-30% efficiency"]
     exon_skip_pct -> trunc_dys_prod [label="In-frame → Becker-like"]
     trunc_dys_prod -> dys_pct_normal [label="~0.1-5% normal"]
-    dys_pct_normal -> membrane_fragil [label="Partially\nrestores DAPC" color="#27AE60"]
+    dys_pct_normal -> membrane_fragil [label="Partially\nrestores DAPC" color="#27AE60" arrowhead=tee]
     dys_pct_normal -> DAPC [label="Partial complex" color="#27AE60"]
 
     elevidys_drug -> gene_therapy_PK [label="Single IV\n1.33×10¹⁴ vg/kg"]
@@ -624,8 +624,8 @@ digraph DMD_QSP {
     AAVrh74_vect -> vector_distribut [label="Skeletal muscle\ntropism (MHCK7)"]
     vector_distribut -> micro_dys_expr [label="~4-8wk\nexpression"]
     micro_dys_expr -> dys_pct_normal [label="~20-30% normal\n(peak)"]
-    AAV_immune_resp -> vector_distribut [label="Neutralizes\nvector" color="#E74C3C"]
-    CD8_AAV -> micro_dys_expr [label="Capsid T-cell\nkilling" color="#E74C3C"]
+    AAV_immune_resp -> vector_distribut [label="Neutralizes\nvector" color="#E74C3C" arrowhead=tee]
+    CD8_AAV -> micro_dys_expr [label="Capsid T-cell\nkilling" color="#E74C3C" arrowhead=tee]
 
     ataluren_drug -> PTC_read [label="eRF1 competition\n40 mg/kg/d oral"]
     PTC_read -> full_dys_prod [label="Near-cognate\ntRNA insertion"]
@@ -638,35 +638,35 @@ digraph DMD_QSP {
     HDAC_inhib_eff -> epigenetic_regen [label="H3ac/H4ac ↑"]
     epigenetic_regen -> SC_pool [label="↑ Regenerative\ncapacity" color="#27AE60"]
     HDAC_inhib_eff -> FAP_to_myogenic [label="Redirects FAPs\nfrom fat to muscle"]
-    FAP_to_myogenic -> fat_infiltr [label="↓ Fat infiltration" color="#27AE60"]
+    FAP_to_myogenic -> fat_infiltr [label="↓ Fat infiltration" color="#27AE60" arrowhead=tee]
     FAP_to_myogenic -> new_myofiber [label="↑ Myogenesis" color="#27AE60"]
     HDAC_inhib_eff -> M2_macro [label="↑ Anti-inflammatory\npolarization" color="#27AE60"]
 
-    pamrevlumab_d -> CTGF_CCN2 [label="Monoclonal Ab\nblocks CTGF" color="#27AE60"]
+    pamrevlumab_d -> CTGF_CCN2 [label="Monoclonal Ab\nblocks CTGF" color="#27AE60" arrowhead=tee]
 
     ezutromid_d -> utrn_promoter [label="Activates utrophin\nHerp2 pathway"]
     utrn_promoter -> utrophin_prot [label="↑ Expression\n~1.5-2× NMJ" color="#27AE60"]
 
-    losartan_d -> TGFb1 [label="AT1R → ↓ TGF-β\nAngiotensin II ↓" color="#27AE60"]
+    losartan_d -> TGFb1 [label="AT1R → ↓ TGF-β\nAngiotensin II ↓" color="#27AE60" arrowhead=tee]
 
-    myostatin_inh -> myostatin_m [label="Blocks\nActRIIB signaling" color="#27AE60"]
+    myostatin_inh -> myostatin_m [label="Blocks\nActRIIB signaling" color="#27AE60" arrowhead=tee]
 
     CRISPR_exon -> DMD_gene [label="Permanent exon\nexcision (in-frame)"]
-    base_edit_dmd -> nonsense_mut [label="A·T→G·C\ncorrection"]
-    prime_edit -> frameshift_mut [label="Frameshift\nreversal"]
+    base_edit_dmd -> nonsense_mut [label="A·T→G·C\ncorrection" arrowhead=tee]
+    prime_edit -> frameshift_mut [label="Frameshift\nreversal" arrowhead=tee]
 
     cell_therapy -> SC_pool [label="Donor stem\ncell infusion" color="#27AE60"]
 
-    idebenone_d -> ETC_impair [label="Bypasses Complex I\nmitochondria ↑" color="#27AE60"]
-    idebenone_d -> ROS_gen [label="Antioxidant\nscavenging" color="#27AE60"]
+    idebenone_d -> ETC_impair [label="Bypasses Complex I\nmitochondria ↑" color="#27AE60" arrowhead=tee]
+    idebenone_d -> ROS_gen [label="Antioxidant\nscavenging" color="#27AE60" arrowhead=tee]
 
     follistatin_gt -> follistatin_m [label="↑ Follistatin\ngene expression" color="#27AE60"]
 
     /* =================================================================
        EDGES — CLINICAL OUTCOMES
        ================================================================= */
-    fibrosis_score -> NSAA_score [label="↓ Function" color="#E74C3C"]
-    SC_exhaustion -> NSAA_score [label="↓ Regeneration" color="#E74C3C"]
+    fibrosis_score -> NSAA_score [label="↓ Function" color="#E74C3C" arrowhead=tee]
+    SC_exhaustion -> NSAA_score [label="↓ Regeneration" color="#E74C3C" arrowhead=tee]
     new_myofiber -> NSAA_score [label="↑ Function" color="#27AE60"]
     dys_pct_normal -> NSAA_score [label="Muscle stabilize" color="#27AE60"]
     NSAA_score -> six_mwd_ep [label="Ambulatory\ncorrelation"]
@@ -674,8 +674,8 @@ digraph DMD_QSP {
     six_mwd_ep -> loss_ambul [label="LoA when ~200m"]
     CK_release -> CK_serum_ep [label="Serum biomarker"]
 
-    diaphragm_dmg -> FVC_pred [label="↓ Inspiratory\nforce"]
-    intercostal_dmg -> FVC_pred [label="↓ FVC"]
+    diaphragm_dmg -> FVC_pred [label="↓ Inspiratory\nforce" arrowhead=tee]
+    intercostal_dmg -> FVC_pred [label="↓ FVC" arrowhead=tee]
     scoliosis_ep -> FVC_pred [label="Restrictive\npattern" color="#E74C3C"]
     FVC_pred -> FVC_decline_ep [label="Progressive"]
     FVC_decline_ep -> NIV_dep [label="FVC<50%"]
@@ -689,17 +689,17 @@ digraph DMD_QSP {
     cardiomyo_ep -> arrhythmia_ep
     ACEi_BB -> cardiac_fibr_o [label="Slows progression" color="#27AE60"]
 
-    gio_pathway -> BMD_ep [label="GIO → ↓ BMD" color="#E74C3C"]
-    decreased_WB -> BMD_ep [label="↓ Mechanical\nloading" color="#E74C3C"]
-    vitamin_D_def -> BMD_ep [label="↓ Calcium\nabsorption" color="#E74C3C"]
+    gio_pathway -> BMD_ep [label="GIO → ↓ BMD" color="#E74C3C" arrowhead=tee]
+    decreased_WB -> BMD_ep [label="↓ Mechanical\nloading" color="#E74C3C" arrowhead=tee]
+    vitamin_D_def -> BMD_ep [label="↓ Calcium\nabsorption" color="#E74C3C" arrowhead=tee]
     BMD_ep -> fracture_ep [label="Risk ↑ 20-50%"]
 
     loss_ambul -> scoliosis_ep [label="Post-LoA\nprogression"]
     loss_ambul -> contracture_ep [label="Disuse\ncontracture"]
 
-    loss_ambul -> QoL_ep [label="↓↓ QoL"]
-    FVC_decline_ep -> QoL_ep [label="↓ QoL"]
-    cardiomyo_ep -> QoL_ep [label="↓ QoL"]
+    loss_ambul -> QoL_ep [label="↓↓ QoL" arrowhead=tee]
+    FVC_decline_ep -> QoL_ep [label="↓ QoL" arrowhead=tee]
+    cardiomyo_ep -> QoL_ep [label="↓ QoL" arrowhead=tee]
     vent_dep -> survival_ep [label="↑ Mortality\nrisk"]
     cardiomyo_ep -> survival_ep [label="Leading cause\nof death"]
 
@@ -711,4 +711,24 @@ digraph DMD_QSP {
     bone_osteoclast -> BMD_ep [label="Resorption ↑" color="#E74C3C"]
     decreased_WB -> bone_osteoclast [label="Activates\nosteoclasts"]
     kidney_myoglo -> myoglobin_rel [label="Renal tubule\ndamage risk"]
+
+    // ---------------------------------------------------------------
+    // Legend (added 2026-12-18 during model validation): until v2.0 the
+    // map drew all 35 inhibitory edges as ordinary activation arrows.
+    // Drawn as a single HTML-label node because the graph uses
+    // splines=ortho, whose router cannot handle a disconnected cluster.
+    // ---------------------------------------------------------------
+    legend_box [shape=none, margin=0, fontsize=13, label=<
+      <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="6" CELLPADDING="4" BGCOLOR="#FBFCFC" COLOR="#5D6D7E">
+        <TR><TD COLSPAN="2" ALIGN="CENTER"><B>Legend &#183; edge semantics</B></TD></TR>
+        <TR><TD ALIGN="RIGHT"><FONT COLOR="#2C3E50"><B>A &#8594; B</B></FONT></TD>
+            <TD ALIGN="LEFT">A activates / increases B</TD></TR>
+        <TR><TD ALIGN="RIGHT"><FONT COLOR="#E74C3C"><B>A &#8867; B</B></FONT></TD>
+            <TD ALIGN="LEFT">A inhibits / decreases B (disease process)</TD></TR>
+        <TR><TD ALIGN="RIGHT"><FONT COLOR="#27AE60"><B>A &#8867; B</B></FONT></TD>
+            <TD ALIGN="LEFT">therapeutic inhibition (drug blocks a target)</TD></TR>
+        <TR><TD ALIGN="RIGHT"><FONT COLOR="#7F8C8D"><B>A &#8674; B</B></FONT></TD>
+            <TD ALIGN="LEFT">feedback or modulatory influence (dashed)</TD></TR>
+        <TR><TD COLSPAN="2" ALIGN="LEFT"><FONT POINT-SIZE="10" COLOR="#555555">35 inhibitory edges carry the tee arrowhead. Until the<BR ALIGN="LEFT"/>2026-12-18 validation every one of them was drawn as an<BR ALIGN="LEFT"/>ordinary activation arrow.</FONT></TD></TR>
+      </TABLE>>];
 }

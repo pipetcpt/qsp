@@ -48,7 +48,11 @@ Progressive muscle function loss → LoA → respiratory failure
 
 [![DMD QSP Mechanistic Map](dmd_qsp_model.png)](dmd_qsp_model.svg)
 
-*12 subgraph clusters · 186+ nodes · Full PK/PD integration*
+*12 subgraph clusters · 213 nodes · 257 edges · 35 inhibitory edges drawn with tee arrowheads · legend included*
+
+> The 2026-12-18 validation found that the map had used `arrowhead=tee` **zero** times: every
+> inhibition, including every drug action, was drawn as an ordinary activation arrow. All 35 are
+> now drawn correctly and a legend explains the edge semantics.
 
 ### Cluster Summary
 
@@ -67,90 +71,126 @@ Progressive muscle function loss → LoA → respiratory failure
 | 11 | Clinical Endpoints | 6MWD, NSAA, FVC%, LVEF, CK, LoA, quality of life |
 | 12 | Organ Systems | Cardiac, respiratory, GI, CNS (Dp71), bone |
 
+*(The genetic-basis and DAPC content share a cluster, so the file contains 12 `subgraph cluster` blocks covering the 13 themes above.)*
+
 ---
 
 ## mrgsolve ODE Model
 
-**File:** `dmd_mrgsolve_model.R`
+**File:** `dmd_mrgsolve_model.R` — **v2.0 (2026-12-18 rebuild)**
 
-### Model Architecture
+> v1.0 did not compile and, once patched, diverged within four simulated days.
+> See [`dmd_validation_report.md`](dmd_validation_report.md) for the full account.
 
-| Category | Compartments |
-|----------|-------------|
-| **Corticosteroid PK** | DEPOT_CS, CENT_CS, PERIPH_CS |
-| **ASO PK** | CENT_ASO, MUS_ASO, IC_ASO (intracellular) |
-| **Gene Therapy** | AAV_CIRC, AAV_MUS |
-| **Disease PD** | DYS (dystrophin), MEMI (membrane integrity), CAI (Ca²⁺), ROS |
-| **Inflammation** | NFkB, M1 macrophages, M2 macrophages, TGFb |
-| **Fibrosis/Regen** | FIB (fibrosis score), SC (satellite cells) |
-| **Outcomes** | MF (muscle function), SWD (6MWD), FVC_pct, LVEF_pct |
-| **Total** | **19 ODE compartments** |
+### Model Architecture — 29 ODE compartments
 
-### Treatment Scenarios
+| Layer | Compartments |
+|-------|-------------|
+| **Glucocorticoid PK** | `GC_D`, `GC_C`, `GC_P`, `GC_B` (receptor-transduction biophase) |
+| **Exon-skipping PMO PK** | `ASO_C`, `ASO_P`, `ASO_M` (myonuclear pool) |
+| **AAV gene therapy** | `AAV_C`, `AAV_M` |
+| **Add-on drugs** | `GIV_D`, `GIV_C` (givinostat), `IDB_D`, `IDB_C` (idebenone) |
+| **Dystrophin** | `DYS_S` (exon-skipped), `DYS_M` (micro-dystrophin) |
+| **Damage cascade** | `CAI`, `ROS`, `NFKB`, `M1`, `M2`, `TGFB` |
+| **Tissue replacement** | `FIB`, `FAT`, `SC` |
+| **Muscle mass** | `MUSL` (limb), `MUSR` (respiratory), `MUSH` (cardiac) |
+| **Treatment burden** | `GCAUC`, `BWX` (glucocorticoid-induced excess weight) |
+| **Total** | **29 ODE compartments, 110 parameters** |
 
-| # | Scenario | Drug/Dose |
-|---|----------|-----------|
-| 1 | **Natural History** | No treatment |
-| 2 | **Deflazacort** | 0.9 mg/kg/day oral (FDA 2017) |
-| 3 | **Prednisone** | 0.75 mg/kg/day oral |
-| 4 | **Eteplirsen** | 30 mg/kg/wk IV (exon 51 skip) |
-| 5 | **Gene Therapy** | Delandistrogene moxeparvovec 1.33×10¹⁴ vg/kg (single dose) |
-| 6 | **Combination** | Deflazacort + Eteplirsen |
+Time runs in hours but every simulation is on an **age axis** (default age 2 → 25 years).
 
-### Key Parameters (Calibrated From)
+### Three structural rules
 
-| Parameter | Value | Source |
-|-----------|-------|--------|
-| Deflazacort CL | 25 L/h (70 kg) | McDonald 2013 CINRG |
-| ASO muscle t½ | ~4–6 wk | Mendell 2016 Ann Neurol |
-| Gene therapy peak dystrophin | ~20–30% | Mendell 2020 JAMA Neurol |
-| 6MWD natural decline | ~-6 m/yr (age 7–12) | Bello 2015 Neurology |
-| FVC annual decline | ~4%/yr untreated | CINRG DNHS |
+1. **The healthy boy is an exact fixed point.** With dystrophin at 100 % of normal, the maximum
+   relative drift of the 12 disease states over 20 simulated years is 4 × 10⁻⁴. Initial conditions
+   are computed from the rate constants, not typed in.
+2. **No clinical endpoint is its own ODE.** 6MWD, NSAA, 4-stair climb, time-to-stand, FVC %p,
+   PEF %p, LVEF and serum CK are algebraic read-outs of the three muscle-mass states in `$TABLE`,
+   so a drug cannot move an endpoint without moving muscle.
+3. **Every fraction is bounded by construction** — production terms carry `(1 − x)`, loss terms
+   carry `x`.
 
----
+### Twelve named scenarios
+
+| # | Scenario |
+|---|----------|
+| 1 | Natural history, no treatment |
+| 2 | Prednisone 0.75 mg/kg/d from age 5 |
+| 3 | Deflazacort 0.9 mg/kg/d from age 5 |
+| 4 | Vamorolone 6 mg/kg/d from age 5 |
+| 5 | Intermittent prednisone, 10 days on / 10 off |
+| 6 | Late deflazacort start (age 8) |
+| 7 | Deflazacort + eteplirsen 30 mg/kg/wk |
+| 8 | Deflazacort + viltolarsen 80 mg/kg/wk |
+| 9 | Deflazacort + givinostat 53 mg BID |
+| 10 | Deflazacort + idebenone 300 mg TID |
+| 11 | Deflazacort + delandistrogene moxeparvovec 1.33×10¹⁴ vg/kg at age 5 |
+| 12 | Deflazacort + gene therapy + givinostat |
+
+### Calibration — 72 of 73 checks pass
+
+`Rscript dmd_calibration_checks.R` recomputes every anchor and writes
+`dmd_calibration_results.csv`. **46 of the 73 checks were not used to fit any parameter**;
+45 of those pass. The one failing check (idebenone's DELOS respiratory benefit) is left failing
+rather than widened.
+
+| Source | Endpoint | Published | Model |
+|--------|----------|-----------|-------|
+| McDonald 2018 (CINRG DNHS) | age at loss of ambulation, untreated | 10.0 y | 10.30 y |
+| McDonald 2018 (CINRG DNHS) | age at loss of ambulation, daily deflazacort | 14.5 y | 13.79 y |
+| Bello 2015 / McDonald 2018 | age at loss of ambulation, daily prednisone | 12.4–13.9 y | 13.31 y |
+| Mendell 2016 Ann Neurol | eteplirsen dystrophin, week 180 | 0.93 % | 0.98 % |
+| Frank 2020 Neurology | golodirsen dystrophin, week 48 | 1.02 % | 1.07 % |
+| Wagner 2021 / ESSENCE | casimersen dystrophin, week 48 | 1.74 % | 1.79 % |
+| Clemens 2020 JAMA Neurol | viltolarsen dystrophin, week 25 | 5.9 % | 5.94 % |
+| Mendell 2023 EMBARK | micro-dystrophin, week 12 | 34 % | 33.4 % |
+| Desguerre 2009 | endomysial fibrosis, age 5–7 | 15–30 % | 17.7 % |
+| Barnard 2018 | MRI thigh fat fraction, age 12 | ~45–60 % | 41.9 % |
+| Nigro 1990 | age LVEF first < 55 %, untreated | ~10 y | 10.2 y |
+| Griggs 1991 / Mendell 1989 | serum CK on a glucocorticoid vs untreated | 0.3–0.6 | 0.46 |
+| Bello 2015 | prednisone-attributable excess weight at age 15 | ~8–12 kg | 10.6 kg |
 
 ## Shiny App
 
-**File:** `dmd_shiny_app.R`
+**File:** `dmd_shiny_app.R` — **v2.0**
 
-### 6 Tabs
+The app `source()`s `dmd_mrgsolve_model.R`. It does **not** carry its own copy of the model.
+(In v1.0 the app embedded a second, different model in which `dxdt_DYS = 0` and AAV was left out
+of total dystrophin, so the gene-therapy controls produced no dystrophin at all.)
+
+### 8 Tabs
 
 | Tab | Content |
 |-----|---------|
-| **1. Patient Profile** | Age, weight, genotype input; drug selection; disease overview; 6 value boxes |
-| **2. PK Panel** | CS plasma conc., ASO plasma/intracellular, AAV muscle, PK summary table |
-| **3. Dystrophin & Membrane** | Dystrophin%, membrane integrity, Ca²⁺, ROS |
-| **4. Inflammation & Fibrosis** | NF-κB, M1/M2 macrophages, TGF-β1, fibrosis score, satellite cells |
-| **5. Clinical Endpoints** | 6MWD, NSAA, FVC%, LVEF, serum CK, summary table |
-| **6. Scenario Comparison** | All 6 scenarios overlay, bar chart at user-defined year, outcome table |
+| **1. Patient & regimen** | Genotype, glucocorticoid, PMO, gene therapy, add-ons; 8 KPI tiles; muscle mass by compartment |
+| **2. Pharmacokinetics** | Glucocorticoid profile zoomed to one week, PMO / givinostat / idebenone concentrations, exposure table |
+| **3. Dystrophin & membrane** | Measured vs functional dystrophin, sarcolemmal protection, calcium, necrosis flux |
+| **4. Inflammation** | ROS, NF-κB, M1, M2, TGF-β1, each against the untreated comparator |
+| **5. Fibro-fatty replacement** | Fibrosis and fat fractions, satellite-cell pool, mechanical overload |
+| **6. Clinical endpoints** | 6MWD, NSAA, FVC %p, LVEF, CK, 4-stair climb, plus a table by age |
+| **7. Scenario comparison** | All 12 named regimens overlaid, with the summary table |
+| **8. Model & calibration** | Model structure and the full calibration results table |
 
 ```r
 # Launch the Shiny app
-source("dmd_shiny_app.R")
+shiny::runApp("dmd_shiny_app.R")
+
+# Headless render test (96/96 forced renders pass)
+Rscript dmd_shiny_test.R
 ```
 
----
+All 8 tabs render in headless Chromium with 0 output errors and 0 JavaScript errors.
 
 ## References
 
-**File:** `dmd_references.md` — 57 PubMed-linked references
+**File:** `dmd_references.md` — **61** PubMed-linked references, every one verified against the
+live PubMed record (`python3 -I ../scripts/validate_refs.py dmd_references.md` → `61/61`).
 
-| Category | Count |
-|----------|-------|
-| Disease genetics | 6 |
-| DAPC & membrane | 4 |
-| Ca²⁺ dysregulation & ROS | 5 |
-| Inflammation | 5 |
-| Fibrosis | 4 |
-| Satellite cells | 3 |
-| Corticosteroids | 7 |
-| Exon-skipping ASO | 5 |
-| Gene therapy | 3 |
-| Novel therapies | 5 |
-| Clinical/Natural history | 5 |
-| Cardiac | 2 |
-| QSP/Modeling | 4 |
-| **Total** | **57** |
+> The 2026-12-18 validation found that **35 of the original 57 were wrong**. PMIDs resolved to a
+> forensic DNA data-bank paper, a yeast-chromatin Bayesian analysis and a study of acoustic waves
+> in the human skull, among others; three entries in the QSP/modelling section cited papers that do
+> not exist; and a recurring set of invented surnames had been spliced into 13 otherwise real
+> author lists. Every entry has been re-verified.
 
 ---
 
@@ -174,15 +214,21 @@ source("dmd_shiny_app.R")
 
 ```
 duchenne-muscular-dystrophy/
-├── README.md                   ← This file
-├── dmd_qsp_model.dot           ← Graphviz mechanistic map source
-├── dmd_qsp_model.svg           ← Interactive SVG (186+ nodes)
-├── dmd_qsp_model.png           ← 150 dpi PNG thumbnail
-├── dmd_mrgsolve_model.R        ← 19-compartment ODE model + 6 scenarios
-├── dmd_shiny_app.R             ← 6-tab interactive Shiny dashboard
-└── dmd_references.md           ← 57 PubMed references
+├── README.md                     ← This file
+├── dmd_validation_report.md      ← 2026-12-18 validation report
+├── dmd_qsp_model.dot             ← Graphviz mechanistic map source
+├── dmd_qsp_model.svg             ← SVG map (213 nodes, 257 edges)
+├── dmd_qsp_model.png             ← 150 dpi PNG
+├── dmd_mrgsolve_model.R          ← 29-compartment ODE model + 12 scenarios
+├── dmd_calibration_checks.R      ← 73-check calibration suite
+├── dmd_calibration_results.csv   ← its output
+├── dmd_shiny_app.R               ← 8-tab Shiny dashboard (sources the model)
+├── dmd_shiny_test.R              ← headless render test, 96/96
+└── dmd_references.md             ← 61 verified PubMed references
 ```
 
 ---
 
-*Model version: v1.0 | Created: 2026-06-25 | Part of the QSP Disease Model Library*
+*Model version: **v2.0** | Created 2026-06-25 · rebuilt and validated 2026-12-18 | Part of the QSP Disease Model Library*
+
+*Validation: [`dmd_validation_report.md`](dmd_validation_report.md) — 72/73 calibration checks (46 independent of fitting), 96/96 Shiny renders, 61/61 references.*
