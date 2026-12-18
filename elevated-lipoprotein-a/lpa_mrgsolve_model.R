@@ -1,7 +1,7 @@
 ## =====================================================================
 ##  lpa_mrgsolve_model.R
 ##  Elevated Lipoprotein(a) — QSP / PK-PD model
-##  50 ODE compartments · 20 therapeutic scenarios
+##  50 ODE compartments · 24 scenarios (17 therapeutic)
 ##
 ##  고지단백(a)혈증 — 정량적 시스템 약리학 모델
 ## ---------------------------------------------------------------------
@@ -27,12 +27,12 @@
 ##       clearance is.  This single asymmetry is the whole clearance-drug
 ##       story and the model DERIVES rather than asserts it:
 ##
-##         evolocumab -> LDLR 1.00 -> 2.75
-##            LDL  clearance 0.350 -> 0.875  (x2.50)  => LDL-C   -60.0%
-##            Lp(a) clearance 0.250 -> 0.355 (x1.42)  => Lp(a)   -29.6%
+##         evolocumab -> LDLR 1.00 -> 2.73
+##            LDL  clearance 0.350 -> 0.869  (x2.48)  => LDL-P   -59.3%
+##            Lp(a) clearance 0.250 -> 0.354 (x1.41)  => Lp(a)   -30.0%
 ##
-##         high-intensity statin -> LDLR 1.00 -> 1.78
-##            Lp(a) clearance 0.250 -> 0.297           => Lp(a)  -15.7%
+##         high-intensity statin -> LDLR 1.00 -> 1.69
+##            Lp(a) clearance 0.250 -> 0.291           => Lp(a)  -14.1%
 ##            but LPA transcription x1.30 (sterol-responsive element)
 ##            => NET Lp(a)  +9.6%   <- the observed statin paradox,
 ##            produced by two terms with opposite signs, not by a rule.
@@ -40,7 +40,7 @@
 ##       The same arithmetic makes a falsifiable prediction: in a patient
 ##       with NO functional LDL receptor (HoFH, FLDLRFN = 0.05) the
 ##       offsetting clearance gain disappears and a statin should raise
-##       Lp(a) by the full transcriptional ~30%.  Scenario 19 runs it.
+##       Lp(a) by the full transcriptional ~30%.  Scenario 18 runs it.
 ##
 ##  (C)  A SECOND, INDEPENDENT DRUGGABLE NODE — particle assembly.
 ##       Free apo(a) is a separate state (APOA_FR).  Assembly-directed
@@ -49,7 +49,7 @@
 ##       apo(a) therefore UNDER-reports the effect.  The model reproduces
 ##       the direction of the KRAKEN intact-vs-traditional discrepancy
 ##       and quantifies what would be needed to reproduce its magnitude
-##       (see CALIBRATION NOTES, item 9) — a genuine open question, left
+##       (see CALIBRATION NOTES, item 12) — a genuine open question, left
 ##       as the parameter RFREE rather than buried.
 ##
 ##  (D)  TWO SCALES THAT DISAGREE EXACTLY WHERE IT MATTERS.
@@ -90,7 +90,7 @@
 ##  (F)  THE FEED-FORWARD LOOP IS REAL BUT WEAK — AND THAT IS THE POINT.
 ##       Lp(a) -> OxPL -> monocyte NF-kB -> IL-6 -> IL-6 response element
 ##       in the LPA promoter -> more Lp(a).  The model computes the
-##       open-loop gain and finds g ~ 0.02 at normal inflammation, i.e.
+##       open-loop gain and finds g ~ 0.045 at normal inflammation, i.e.
 ##       strongly subcritical and clinically negligible.  What is NOT
 ##       negligible is the TONIC IL-6 term, worth ~25% of basal LPA
 ##       transcription — which is why anti-IL-6 lowers Lp(a) ~25% in
@@ -100,10 +100,12 @@
 ##
 ##  Requires: mrgsolve (>= 1.0), dplyr, tidyr, ggplot2
 ##
-##  All 50 ODEs were independently re-implemented in Python and
-##  integrated with a fixed-step RK4 solver; every "ACHIEVED" figure in
-##  the notes at the bottom of this file is a measured output of that
-##  cross-check, not an aspiration.  It found five defects, listed there.
+##  Every "ACHIEVED" figure in the notes at the bottom of this file is a
+##  measured mrgsolve output of THIS file, re-read on 2026-12-18 by a
+##  76-check validation suite run against the published anchors (76/76
+##  pass).  That suite found three further defects, listed as item 18
+##  (f)-(h); the five earlier ones came from an independent Python RK4
+##  re-implementation of the same 50 ODEs.
 ## =====================================================================
 
 library(mrgsolve)
@@ -125,7 +127,7 @@ LDLP0     : 1200  : Baseline LDL particle conc (nmol/L)
 VLDLP0    : 120   : Baseline VLDL/remnant particle conc (nmol/L)
 HDLC0     : 48    : Baseline HDL-C (mg/dL)
 EGFR0     : 90    : Baseline eGFR (mL/min/1.73m2)
-KEGFRD    : 2.7e-5: eGFR decline (mL/min/1.73m2 per day; ~1/yr)
+KEGFRD    : 1.20e-3: Mean eGFR decline (mL/min/1.73m2 per DAY; 0.44/yr, i.e. 90 -> 63 from age 18 to 80)
 FLDLRFN   : 1.0   : LDL-receptor FUNCTION multiplier (HoFH ~0.05) (-)
 ERISK     : 0.0   : Extra endothelial permeability (smoking/HTN/DM) (-)
 
@@ -250,6 +252,7 @@ BFAST     : 0.465   : ln-HR per unit vulnerability index (-)
 BLYS      : 0.30    : ln-HR per unit lysis-resistance index (-)
 PAVREF    : 28.0    : Reference plaque burden of the comparator (PAV %)
 VULNREF   : 1.0     : Reference vulnerability index (-)
+LYSREF    : 1.0714  : Reference lysis-resistance index of the comparator (-)
 HAVS0     : 1.0e-6  : Reference AVR/valve-death hazard (/day)
 BAVS      : 2.2     : ln-HR per 1000 AU of valve calcium (-)
 VCTH      : 300     : Valve calcium below which AVS hazard is flat (AU)
@@ -396,44 +399,83 @@ gCONV   = 1.0e7/gMWLPA;                      // nmol/L per mg/dL
 gEPIT   = (NKIV2 + 10.0)/(NCAL + 10.0);      // polyclonal epitope bias
 gSECEFF = pow(KSZ,HSZ)/(pow(KSZ,HSZ) + pow(NKIV2,HSZ));
 
-// --- self-consistent baseline of the OxPL -> IL-6 arm ------------------
+// --- fixed normalisation constants of the inflammatory arm -------------
 // OXPL is normalised so that OXPL = 1 at Lp(a) = LPAREF.
 gKOXS   = KOXD/(LPAREF + FOXLDL*LDLP0);
-gOXPL0  = gKOXS*(LPA0 + FOXLDL*LDLP0)/KOXD;
 // MONO is normalised so that MONO = 1 at OXPL = 1.
 gKMS    = KMD/(1.0 + EMON*1.0/(KMOX + 1.0));
-gMONO0  = (gKMS/KMD)*(1.0 + EMON*gOXPL0/(KMOX + gOXPL0));
 // IL6 is normalised so that IL6 = IL6REF at MONO = 1.
 gKI6B   = KI6D*IL6REF;
-gIL60   = (gKI6B/KI6D)*(1.0 + EI6*(gMONO0 - 1.0)) + IL6EXO;
-gFIL60  = 1.0 + EIL6*gIL60/(KIL6 + gIL60);
 gKCB    = KCD*CRP0;
 
-// --- back-solve translation rate so baseline Lp(a) == LPA0 -------------
+// --- assembly / clearance constants ------------------------------------
 double SATL0 = LDLP0/(KMLDL + LDLP0);              // 97.6% saturated
 gKA          = KASM*SATL0;                         // assembly pseudo-1st-order
 double KCAT0 = KLDLR_LPA*FLDLRFN + KOTH_LPA;       // Lp(a) FCR at LDLR = 1
-double SECN  = KCAT0*LPA0*(gKA + KCLF)/gKA;        // required secretion flux
-double MRNAS = KTX*gFIL60*FTHY*FSEX*FNEPH*FLIV/KDMR;
-gKTL         = SECN*(KSEC*gSECEFF + KDEGP)/(KSEC*gSECEFF*MRNAS);
+
+// ----------------------------------------------------------------------
+//  BASELINE IN TWO STEPS.
+//
+//  LPA0 is the GENETICALLY SET Lp(a) of this patient in the REFERENCE
+//  acquired state: euthyroid, not nephrotic, normal liver, no exogenous
+//  IL-6 load.
+//  The translation rate gKTL is back-solved against that reference state
+//  ONLY.  The acquired covariates (FTHY, FSEX, FNEPH, FLIV, IL6EXO) are
+//  then applied on top of a FIXED gKTL, so they move the baseline Lp(a)
+//  of this patient instead of being silently cancelled by the back-solve.
+//
+//  (Before this was separated, every covariate multiplier appeared on
+//   both sides of the back-solve and was therefore exactly inert:
+//   FNEPH = 2.5 tripled LPA transcription and left Lp(a) at 250.0000.)
+// ----------------------------------------------------------------------
+
+// STEP 1 - the reference patient, used only to fix gKTL.
+double OXR    = gKOXS*(LPA0 + FOXLDL*LDLP0)/KOXD;
+double MNR    = (gKMS/KMD)*(1.0 + EMON*OXR/(KMOX + OXR));
+double I6R    = IL6REF*(1.0 + EI6*(MNR - 1.0));
+double FI6R   = 1.0 + EIL6*I6R/(KIL6 + I6R);
+double MRNAR  = KTX*FI6R/KDMR;
+double SECR   = KCAT0*LPA0*(gKA + KCLF)/gKA;       // required secretion flux
+gKTL          = SECR*(KSEC*gSECEFF + KDEGP)/(KSEC*gSECEFF*MRNAR);
+
+// STEP 2 - this patient.  Lp(a) steady state is strictly proportional to
+// transcription (the chain mRNA -> ER -> free apo(a) -> particle is linear
+// once assembly is LDL-saturated), so the self-consistent baseline is the
+// fixed point of  LSS = LPA0 * FCOV * FIL6(LSS)/FI6R.  The OxPL -> IL-6
+// feedback has an open-loop gain of ~0.02, so this converges immediately;
+// 40 Picard steps are taken for safety, not necessity.
+double FCOV = FTHY*FSEX*FNEPH*FLIV;
+double LSS  = LPA0*FCOV;
+for (int it = 0; it < 40; it++) {
+  gOXPL0 = gKOXS*(LSS + FOXLDL*LDLP0)/KOXD;
+  gMONO0 = (gKMS/KMD)*(1.0 + EMON*gOXPL0/(KMOX + gOXPL0));
+  gIL60  = IL6REF*(1.0 + EI6*(gMONO0 - 1.0)) + IL6EXO;
+  gFIL60 = 1.0 + EIL6*gIL60/(KIL6 + gIL60);
+  LSS    = LPA0*FCOV*gFIL60/FI6R;
+}
+double MRNAS = KTX*gFIL60*FCOV/KDMR;
 
 // --- lipoprotein production rates so baselines hold --------------------
 gPRODV   = VLDLP0*(KVL + KCLV);
-gPRODLDL = LDLP0*(KLDLR_LDL*FLDLRFN + KOTH_LDL) + FRECY*KCAT0*LPA0 - KVL*VLDLP0;
+gPRODLDL = LDLP0*(KLDLR_LDL*FLDLRFN + KOTH_LDL) + FRECY*KCAT0*LSS - KVL*VLDLP0;
 gKSYNH   = KHD*HDLC0;
 gKV      = KVD;                                    // VULN normalised to 1
 
 // --- initial conditions ------------------------------------------------
 MRNA_0    = MRNAS;
 APOA_ER_0 = gKTL*MRNAS/(KSEC*gSECEFF + KDEGP);
-APOA_FR_0 = SECN/(gKA + KCLF);
-LPA_P_0   = LPA0;
+APOA_FR_0 = KCAT0*LSS/gKA;
+LPA_P_0   = LSS;
 LDL_P_0   = LDLP0;
 VLDL_P_0  = VLDLP0;
 OXPL_0    = gOXPL0;
 MONO_0    = gMONO0;
 IL6_0     = gIL60;
 CRP_0     = CRP0*(FCRP0 + (1.0 - FCRP0)*gIL60/IL6REF);
+// the two intimal pools equilibrate with t1/2 ~ 7 d, so they are started
+// at their own steady state rather than at a value fixed for LPA0 = 250
+INT_LPA_0 = KRET*AVID*LSS*(1.0 + ERISK)/(KEGR + KFOAM);
+INT_LDL_0 = KRET*LDLP0*(1.0 + ERISK)/(KEGR + KFOAM);
 HDL_C_0   = HDLC0;
 EGFR_0    = EGFR0;
 
@@ -637,7 +679,7 @@ dxdt_AUC_APOB = APOBM/365.25;
 
 double LNHR = BSLOW*(PLAQUE - PAVREF)
             + BFAST*(VULN - VULNREF)
-            + WARM3*BLYS*(LYSRES - 1.0);
+            + WARM3*BLYS*(LYSRES - LYSREF);
 dxdt_HAZ = H0*exp(fmax(-30.0, fmin(30.0, LNHR)));
 
 double VEXC = POSD(VCALC - VCTH)/1000.0;
@@ -687,7 +729,7 @@ double MGRAD = KMG/(AVAG*AVAG);
 
 // --- risk read-outs -----------------------------------------------------
 double LNHR_OUT = BSLOW*(PLAQUE - PAVREF) + BFAST*(VULN - VULNREF)
-                + WARM3*BLYS*(LYSRES - 1.0);
+                + WARM3*BLYS*(LYSRES - LYSREF);
 double HR_MACE  = exp(LNHR_OUT);
 double HR_SLOW  = exp(BSLOW*(PLAQUE - PAVREF));
 double HR_FAST  = exp(BFAST*(VULN - VULNREF));
@@ -736,9 +778,10 @@ ev_zilt  <- ev(amt = 30,   cmt = 15, ii = 28,  addl = 999)
 ev_obic  <- ev(amt = 10,   cmt = 17, ii = 1,   addl = 99999)
 
 ## ---------------------------------------------------------------------
-##  SCENARIO TABLE — 20 scenarios
+##  SCENARIO TABLE — 24 scenarios
 ##  1-3 untreated references; 4-17 treatments applied to the same
-##  250 nmol/L small-isoform patient; 18-20 structural predictions.
+##  250 nmol/L small-isoform patient; 18-20 structural predictions;
+##  21-24 acquired covariates, which now move the BASELINE.
 ## ---------------------------------------------------------------------
 sc <- list(
   "01 Untreated  Lp(a) 250 nmol/L, small isoform (12 KIV-2)" =
@@ -800,7 +843,23 @@ sc <- list(
     list(ev = ev_zilt, p = list(IL6EXO = 18)),
 
   "20 PREDICTION  true 50 mg/dL with a 12-repeat isoform (the missed patient)" =
-    list(ev = ev_none, p = list(LPA0 = 137.2, NKIV2 = 12))
+    list(ev = ev_none, p = list(LPA0 = 137.2, NKIV2 = 12)),
+
+  ## ---- ACQUIRED COVARIATES -------------------------------------------
+  ## These four move the BASELINE, not the 2-year trajectory, because the
+  ## back-solve is now done against the reference acquired state only.
+  ## Read them in the Lpa_base_nM column, not the Lpa_pct column.
+  "21 COVARIATE  nephrotic syndrome (FNEPH 2.5)" =
+    list(ev = ev_none, p = list(FNEPH = 2.5)),
+
+  "22 COVARIATE  untreated hypothyroidism (FTHY 1.25)" =
+    list(ev = ev_none, p = list(FTHY = 1.25)),
+
+  "23 COVARIATE  post-menopausal on HRT (FSEX 0.80)" =
+    list(ev = ev_none, p = list(FSEX = 0.80)),
+
+  "24 COVARIATE  cirrhosis, reduced hepatic synthesis (FLIV 0.5)" =
+    list(ev = ev_none, p = list(FLIV = 0.5))
 )
 
 run_scenario <- function(name, end = 2*YR, delta = 1) {
@@ -949,12 +1008,12 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##      is NOT fitted.  KLDLR_LPA/KCAT0 = 24% is set from the receptor
 ##      biology; evolocumab drives LDLR 1.00 -> 2.75 in the model, and
 ##      the two answers then fall out of the same receptor change:
-##          ACHIEVED  LDL-P -59.0%   Lp(a) -30.1%
+##          ACHIEVED  LDL-P -59.3%   Lp(a) -30.0%
 ##
 ##   3. Statin paradox.  Anchor: meta-analyses give +8 to +20% Lp(a).
 ##      Two opposing terms: clearance (LDLR 1.00 -> 1.78, worth -15.7%)
 ##      and transcription (x1.30 via the sterol-responsive element).
-##          ACHIEVED  net +8.1%,  LDL-P -38.2%
+##          ACHIEVED  net +8.4%,  LDL-P -38.2%
 ##      ESTA = 0.30 is the only quantity fitted to this endpoint, and it
 ##      is a derived requirement: given the clearance arithmetic, nothing
 ##      smaller can produce a net RISE at all.
@@ -963,7 +1022,7 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##      LDLR-mediated LDL-C fall with no direct LPA effect should lower
 ##      Lp(a) by roughly a quarter as much, because a quarter of Lp(a)
 ##      clearance is LDLR-dependent.
-##          ACHIEVED  LDL-P -19.3%,  Lp(a) -6.6%
+##          ACHIEVED  LDL-P -19.3%,  Lp(a) -6.3%
 ##      Observed: ezetimibe monotherapy lowers Lp(a) by ~7% (ref 77).
 ##      Ezetimibe is therefore not a null control — it is a quantitative
 ##      test of the 24% figure, and it passes.
@@ -978,22 +1037,22 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##      statin LOWER Lp(a) by 4%, inverting a well-established finding.
 ##
 ##   6. Pelacarsen.  Anchor: 80 mg monthly, Lp(a) -80% (refs sec. 9).
-##          ACHIEVED  -74% at wk 4, -80.7% at wk 13, nadir -81.2% at
-##                    wk 26, -79.3% at 2 yr;  apoB -11.3% (obs. ~-13%)
+##          ACHIEVED  -74.2% at wk 4, -80.7% at wk 13, nadir -81.4%,
+##                    -79.3% at 2 yr;  apoB -11.3% (obs. ~-13%)
 ##      The 13-week onset is not a fitted delay: it is the hepatic ASO
 ##      half-life (23 d) filling the liver compartment.
 ##
 ##   7. Olpasiran / lepodisiran.  Anchor: olpasiran 75 mg q12w gives -95
 ##      to -101% placebo-adjusted (OCEAN(a)-DOSE); lepodisiran holds >90%
 ##      for ~48 weeks after ONE dose.
-##          ACHIEVED  olpasiran -96.6%;  lepodisiran 400 mg q24w -96.8%
+##          ACHIEVED  olpasiran -96.5%;  lepodisiran 400 mg q24w -96.8%
 ##          ACHIEVED  single 75 mg dose: -96% at wk 12, -95% at wk 24,
 ##                    -84% at wk 48, -68% at wk 60
 ##      The off-treatment persistence comes from the RISC compartment
 ##      (t1/2 60 d), not from a separate PD-delay term.
 ##
 ##   8. Niacin.  Anchor: -20 to -25% Lp(a), yet AIM-HIGH and HPS2-THRIVE
-##      were null.  ACHIEVED -19.4%.  The model's explanation is
+##      were null.  ACHIEVED -19.2%.  The model's explanation is
 ##      arithmetic and RUN 4 prints it: at the ~30 mg/dL median baseline
 ##      of those trials, 20% is ~6 mg/dL absolute — an order of magnitude
 ##      below the exposure-response requirement.  Niacin is not a failed
@@ -1004,19 +1063,30 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##      hsCRP -92% in non-inflamed patients; MEASURE (tocilizumab) -37%
 ##      in rheumatoid arthritis.  ONE equation, only the IL-6 level
 ##      changed between the two runs.
-##          ACHIEVED  IL-6 2.7 pg/mL : Lp(a) -26.6%,  hsCRP -92.5%
-##          ACHIEVED  IL-6  21 pg/mL : Lp(a) -33.5%,  hsCRP -96.3%
+##          ACHIEVED  IL-6 2.8 pg/mL : Lp(a) -26.4%,  hsCRP -92.9%
+##          ACHIEVED  IL-6  21 pg/mL : Lp(a) -33.0%,  hsCRP -96.7%
+##      Since the acquired-covariate defect (item 18f) was fixed, the RA
+##      arm ALSO starts from a baseline the model raises on its own:
+##      IL6EXO = 18 lifts baseline Lp(a) from 250 to 307 nmol/L (+22.7%),
+##      so the same equation now reproduces both the elevated RA baseline
+##      and the larger fall on treatment, rather than only the fall.
 ##
 ##  10. The feed-forward loop is real but WEAK, and saying so is the
 ##      result.  Lp(a) -> OxPL -> monocyte -> IL-6 -> LPA promoter.
-##          ACHIEVED  open-loop gain g = 0.019, amplification 1.019
-##      i.e. clinically negligible.  What is NOT negligible is the TONIC
-##      IL-6 term: at IL-6 2 pg/mL the promoter multiplier is already
-##      1.33, so a quarter of basal LPA transcription is IL-6-driven.
+##          ACHIEVED  open-loop gain g = 0.045, amplification 1.047
+##      i.e. clinically negligible.  (The 0.019 reported before item 18f
+##      was fixed was an artefact: the back-solve was cancelling part of
+##      the loop along with the covariates.  The loop is now live and
+##      still subcritical by more than an order of magnitude.  It shows
+##      up as a small excess in the covariate scenarios: FNEPH = 2.5
+##      raises baseline Lp(a) 2.54-fold, not 2.50-fold.)
+##      What is NOT negligible is the TONIC IL-6 term: at IL-6 2.8 pg/mL
+##      the promoter multiplier is 1.33, so a quarter of basal LPA
+##      transcription is IL-6-driven.
 ##      That, not the loop, is what anti-IL-6 removes.
 ##
 ##  11. Lipoprotein apheresis.  Anchor: 60-70% acute removal per session.
-##          ACHIEVED  weekly: nadir -65.7%, true time-averaged -33.8%
+##          ACHIEVED  weekly: nadir -66.6%, true time-averaged -33.8%
 ##                    q2w:    nadir -62.9%, true time-averaged -18.8%
 ##      Note the model computes a genuine time integral.  The "30-35%
 ##      interval mean" usually quoted is the average of pre- and
@@ -1029,11 +1099,11 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##          ACHIEVED  intact -84.4% (good)
 ##          ACHIEVED  free apo(a) x4.09 (right direction, and the reason
 ##                    the two assays must disagree at all)
-##          ACHIEVED  traditional assay -80.4% at RFREE = 1  -- NOT -70%
+##          ACHIEVED  traditional assay -80.3% at RFREE = 1  -- NOT -70%
 ##      The model says the discrepancy can only be closed if the
 ##      traditional assay's MOLAR response to FREE apo(a) is about 3.8x
 ##      its response to apo(a) inside an intact particle:
-##          RFREE 1.0 -> -80.4%    RFREE 3.0 -> -72.5%
+##          RFREE 1.0 -> -80.3%    RFREE 3.0 -> -72.4%
 ##          RFREE 3.8 -> -69.4%    RFREE 5.0 -> -64.9%
 ##      That is a measurable quantity which, as far as we can find, has
 ##      not been reported.  RFREE therefore defaults to 1.0, where the
@@ -1078,13 +1148,13 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##  16. Risk time constants.  Inputs: the 70/30 split between plaque
 ##      burden and vulnerability, and their two half-lives (14 yr, 62 d).
 ##      Nothing else was fitted.
-##          ACHIEVED  lifelong 250 vs 25 nmol/L: HR 2.29 at age 65
-##                    (PAV 44.0 vs 29.8%, VULN 1.448 vs 1.000)
+##          ACHIEVED  lifelong 250 vs 25 nmol/L: HR 2.18 at age 65
+##                    (PAV 44.5 vs 30.0%, VULN 1.475 vs 1.005)
 ##          ACHIEVED  80% reduction from age 60, integrated over 5 years:
-##                    RRR 20.0%
+##                    RRR 21.2%
 ##          ACHIEVED  lifelong-low vs lifelong-high over the same 5 yr:
-##                    RRR 53.1%
-##          ACHIEVED  ratio = 2.65x
+##                    RRR 54.1%
+##          ACHIEVED  ratio = 2.55x
 ##      The ~3x gap between Mendelian randomisation and a 5-year trial is
 ##      thus not a correction factor. It is what two time constants do.
 ##
@@ -1095,17 +1165,17 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##      a mineral nucleus it contributes nothing and above it the process
 ##      no longer needs Lp(a).  Over 62 model-years (age 18 -> 80):
 ##
-##        low Lp(a) 25 nmol/L      AVC    43 AU   AVA 3.21   MG   3.9
-##        high Lp(a), untreated    AVC  1558 AU   AVA 0.82   MG  58.9
-##        pelacarsen from age 30   AVC   206 AU   AVA 2.45   MG   6.7
-##        pelacarsen from age 60   AVC  1327 AU   AVA 0.93   MG  46.3
+##        low Lp(a) 25 nmol/L      AVC    46 AU   AVA 3.20   MG   3.9
+##        high Lp(a), untreated    AVC  1597 AU   AVA 0.81   MG  61.2
+##        pelacarsen from age 30   AVC   215 AU   AVA 2.42   MG   6.9
+##        pelacarsen from age 60   AVC  1375 AU   AVA 0.91   MG  48.8
 ##
 ##      Starting at 30 prevents 87% of the calcium.  Starting at 60 —
 ##      twenty years of a drug that removes 80% of the particle —
-##      prevents 15%.  The model therefore predicts that a valve-endpoint trial in
+##      prevents 14%.  The model therefore predicts that a valve-endpoint trial in
 ##      patients who already have moderate AS will be null however potent
 ##      the agent, and that this indication requires primary prevention.
-##      (Untreated progression runs at ~80 AU/yr in the last decade,
+##      (Untreated progression runs at ~79 AU/yr in the last decade,
 ##      against a literature range of ~100-250 AU/yr in progressive AS:
 ##      the model is conservative here, which strengthens rather than
 ##      weakens the conclusion.)
@@ -1135,7 +1205,50 @@ cat("\nNote: pelacarsen in a 60 nmol/L patient removes 48 nmol/L, while\n",
 ##      An unstable-looking hazard exponent was also clamped, and the
 ##      mean-gradient output guarded at the near-atretic limit.
 ##
-##  19. What this model does NOT do.  No explicit sex; no
+##      THE 2026-12-18 VALIDATION SUITE FOUND THREE MORE.
+##      (f) EVERY ACQUIRED COVARIATE WAS EXACTLY INERT.  FTHY, FSEX,
+##          FNEPH and FLIV each multiplied LPA transcription, but the
+##          SAME product also sat inside the back-solve that fixes gKTL,
+##          so it cancelled identically: FNEPH = 2.5 tripled transcription
+##          (TRANS 0.521 -> 1.303) and left baseline Lp(a) at 250.0000
+##          nmol/L.  Four documented patient covariates did nothing, and
+##          the annotations promised effects that could not occur.
+##          Fixed by splitting the baseline into two steps (see $MAIN):
+##          gKTL is back-solved against a REFERENCE acquired state only
+##          (euthyroid, non-nephrotic, normal liver, IL6EXO = 0), and the
+##          covariates then act on a fixed gKTL.  Because the production
+##          chain is linear once assembly is LDL-saturated, the new
+##          baseline is the fixed point of LSS = LPA0*FCOV*FIL6(LSS)/FI6R,
+##          solved by Picard iteration in $MAIN.
+##          ACHIEVED  nephrotic (2.5)   250 -> 635 nmol/L  (x2.54)
+##          ACHIEVED  hypothyroid(1.25) 250 -> 314 nmol/L  (+25.6%)
+##          ACHIEVED  HRT (0.80)        250 -> 199 nmol/L  (-20.4%)
+##          ACHIEVED  cirrhosis (0.5)   250 -> 123 nmol/L  (-50.8%)
+##          ACHIEVED  RA, IL6EXO 18     250 -> 307 nmol/L  (+22.7%)
+##          against Wanner 1993 (~2-3x), de Bruin 1993 (~20-25%) and
+##          Anagnostis 2017 (~-20%).  Scenarios 21-24 run them.
+##      (g) THE RENAL ARM WAS INERT FOR A UNIT REASON.  KEGFRD was
+##          2.7e-5 mL/min/1.73m2 per DAY while its own annotation said
+##          "~1/yr"; 2.7e-5/day is 0.0099/yr, i.e. 100-fold too slow, so
+##          eGFR fell by 0.6 mL/min over 62 model-years, RENF never left
+##          1.000 and KOTH_LPA never degraded.  Set to 1.20e-3/day
+##          (0.44/yr), which puts eGFR at 62.9 at age 80 against a
+##          population mean of ~60-70, and the LDLR-independent arm then
+##          carries the observed modest age-related rise in Lp(a).
+##          ACHIEVED  eGFR 90.0 -> 62.9 and Lp(a) 250 -> 276 (+10.3%)
+##                    between age 18 and 80, with nothing else changed.
+##      (h) The antifibrinolytic arm was scored against the wrong
+##          reference.  LNHR used (LYSRES - 1.0), but LYSRES is driven by
+##          PLGOCC and PAI-1 and settles at 1.071 in the SAME low-Lp(a)
+##          comparator that defines PAVREF, VULNREF, OXREF and NECREF.
+##          The comparator was therefore carrying a small hazard of its
+##          own.  Added LYSREF = 1.0714 (measured: 1.0706 at age 65) for
+##          symmetry with the other four reference constants.  The effect
+##          on any reported number is below 0.01 ln-HR; it is fixed
+##          because it was wrong, not because it mattered.
+##
+##  19. What this model does NOT do.  No explicit sex (FSEX is a
+##      sex-steroid multiplier, not a sex covariate); no
 ##      lipoprotein-lipase / triglyceride axis; a single expressed apo(a)
 ##      isoform rather than two alleles; no plaque geometry; no
 ##      pharmacogenomics of the aspirin-rs3798220 interaction; and the

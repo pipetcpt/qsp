@@ -76,7 +76,7 @@ digraph Lpa_QSP_Model {
     C_srb1    [label="SR-B1 (SCARB1)\nselective lipid uptake" fillcolor="#DCEDC8" color="#33691E"]
     C_plgr    [label="Plasminogen receptors\nPlgRKT · annexin A2 · enolase\n(apo(a) is a PLG homologue)" fillcolor="#DCEDC8" color="#33691E"]
     C_lrp1    [label="LRP1 · CD36 · TLR2\nmacrophage / hepatic uptake" fillcolor="#DCEDC8" color="#33691E"]
-    C_kid     [label="Renal handling\nmegalin-mediated · apo(a) fragments\n(CKD/ESRD → Lp(a) ↑, large isoforms)" fillcolor="#DCEDC8" color="#33691E"]
+    C_kid     [label="Renal handling  RENF = 0.6 + 0.4·eGFR/eGFR₀\nmegalin-mediated · apo(a) fragments\nscales KOTH_LPA, the 76% of clearance\nno drug and no receptor touches" fillcolor="#DCEDC8" color="#33691E"]
     C_fcr     [label="★ FCR ≈ 0.25 /day is CONSTANT\nacross 10-fold Lp(a) range\n→ variance is ALL production\n(Rader / Frischmann kinetic studies)" fillcolor="#AED581" color="#33691E" penwidth=2]
   }
 
@@ -197,24 +197,24 @@ digraph Lpa_QSP_Model {
     L_b       [label="OxPL payload ↑" fillcolor="#FFF59D" color="#F57F17"]
     L_c       [label="Monocyte NF-κB → IL-6 ↑" fillcolor="#FFF59D" color="#F57F17"]
     L_d       [label="IL-6 RE in LPA promoter\n→ transcription ↑" fillcolor="#FFF59D" color="#F57F17"]
-    L_gain    [label="★ Measured open-loop gain g = 0.019\nSTRONGLY subcritical: amplification\n1/(1-g) = 1.02, i.e. negligible.\nThe LOOP is not the story —" fillcolor="#FFF176" color="#F57F17" penwidth=2]
-    L_pred    [label="★ — the TONIC IL-6 term is.\nAt IL-6 2 pg/mL the promoter multiplier\nis already 1.33, so 25% of basal LPA\ntranscription is IL-6-driven. Hence\nRESCUE −26.6% and MEASURE −33.5%\nfrom ONE equation." fillcolor="#FFF176" color="#F57F17" penwidth=2]
+    L_gain    [label="★ Measured open-loop gain g = 0.045\nSTRONGLY subcritical: amplification\n1/(1-g) = 1.047, i.e. negligible.\nThe LOOP is not the story —" fillcolor="#FFF176" color="#F57F17" penwidth=2]
+    L_pred    [label="★ — the TONIC IL-6 term is.\nAt IL-6 2.8 pg/mL the promoter multiplier\nis already 1.33, so 25% of basal LPA\ntranscription is IL-6-driven. Hence\nRESCUE −26.4% and MEASURE −33.0%\nfrom ONE equation." fillcolor="#FFF176" color="#F57F17" penwidth=2]
   }
 
   //=========================================================
   // CLUSTER 11 : secondary / acquired modifiers
   //=========================================================
   subgraph cluster_mod {
-    label="⚙️ 11. Acquired modifiers — the only levers that move Lp(a) without a drug"
+    label="⚙️ 11. Acquired modifiers — the only levers that move Lp(a) without a drug (ALL of these are implemented and MOVE THE BASELINE; validated 2026-12-18)"
     style=filled fillcolor="#ECEFF1" color="#37474F" penwidth=2 fontsize=13 fontname="Helvetica-Bold"
 
-    D_neph    [label="Nephrotic syndrome\nLp(a) ↑ 2-3x (hepatic protein drive)" fillcolor="#CFD8DC" color="#263238"]
-    D_ckd     [label="CKD / ESRD\n↑ especially LARGE isoforms\n(clearance route lost)" fillcolor="#CFD8DC" color="#263238"]
-    D_thy     [label="Hypothyroidism ↑ · L-T4 ↓\n(thyroid hormone response element)" fillcolor="#CFD8DC" color="#263238"]
-    D_meno    [label="Menopause ↑ ~20%\noral oestrogen / HRT ↓ 20-25%" fillcolor="#CFD8DC" color="#263238"]
+    D_neph    [label="Nephrotic syndrome  FNEPH = 2.5\nLp(a) ↑ 2-3x (hepatic protein drive)\nmodel: 250 → 635 nmol/L (×2.54)" fillcolor="#CFD8DC" color="#263238"]
+    D_ckd     [label="CKD / ESRD  EGFR → RENF\n↑ especially LARGE isoforms\n(the LDLR-INDEPENDENT route degrades)\nmodel: eGFR 90→63 age 18→80 ⇒ Lp(a) +10.3%" fillcolor="#CFD8DC" color="#263238"]
+    D_thy     [label="Hypothyroidism  FTHY = 1.25\n· L-T4 replacement ↓\nmodel: 250 → 314 nmol/L (+25.6%)" fillcolor="#CFD8DC" color="#263238"]
+    D_meno    [label="Menopause  FSEX = 1.20 ↑ ~20%\noral oestrogen / HRT  FSEX = 0.80\nmodel: 250 → 199 nmol/L (−20.4%)" fillcolor="#CFD8DC" color="#263238"]
     D_test    [label="Testosterone ↓ · tibolone ↓\nanabolic steroids ↓↓" fillcolor="#CFD8DC" color="#263238"]
-    D_liver   [label="Advanced liver disease ↓\n(production organ fails)" fillcolor="#CFD8DC" color="#263238"]
-    D_infl    [label="Acute phase / sepsis / RA\n↑ 20-40% transiently\n(measure when well!)" fillcolor="#CFD8DC" color="#263238"]
+    D_liver   [label="Advanced liver disease  FLIV = 0.5\n(production organ fails)\nmodel: 250 → 123 nmol/L (−50.8%)" fillcolor="#CFD8DC" color="#263238"]
+    D_infl    [label="Acute phase / sepsis / RA  IL6EXO\n↑ 20-40% transiently (measure when well!)\nmodel: IL6EXO 18 → 307 nmol/L (+22.7%)" fillcolor="#CFD8DC" color="#263238"]
     D_diet    [label="⚠️ Diet · exercise · weight loss\n→ essentially NO effect\n(ketogenic diet may ↑)" fillcolor="#FFCDD2" color="#B71C1C"]
     D_preg    [label="Pregnancy ↑ (2nd-3rd trimester)" fillcolor="#CFD8DC" color="#263238"]
   }

@@ -34,7 +34,13 @@ library(DT)
 
 ## Load the model from the companion file (keeps ONE source of truth for
 ## the equations; the app never redefines them).
-LPA_MODEL_ONLY <- TRUE
+## NOTE: source(local = FALSE) evaluates in the GLOBAL environment, while
+## app.R itself is sourced into a child environment.  The guard flag must
+## therefore be set in globalenv() explicitly -- assigning it here with
+## `<-` leaves it invisible to the model file, and the whole RUN 1-4
+## driver block (including two 62-year lifetime simulations) then
+## executes on every app start.
+assign("LPA_MODEL_ONLY", TRUE, envir = globalenv())
 source("lpa_mrgsolve_model.R", local = FALSE, echo = FALSE)
 ## `mod` is now available.
 
@@ -99,6 +105,20 @@ ui <- fluidPage(
       selectInput("FLDLRFN", "LDL 수용체 기능",
                   c("정상 (Normal)" = 1, "이형접합 FH" = 0.5, "동형접합 FH" = 0.05)),
 
+      hr(), h4("후천적 동반 상태 (Acquired covariates)"),
+      helpText("이 네 항목은 기저 Lp(a) 자체를 움직입니다. ",
+               "왼쪽 위 '기저 Lp(a)'는 이 항목들이 모두 중립일 때의 유전적 값입니다."),
+      selectInput("FTHY", "갑상선 (Thyroid)",
+                  c("정상 (Euthyroid)" = 1, "갑상선 기능 저하 (Hypothyroid)" = 1.25,
+                    "갑상선 기능 항진 (Hyperthyroid)" = 0.85)),
+      selectInput("FSEX", "성호르몬 상태 (Sex-steroid state)",
+                  c("중립 (Neutral)" = 1, "폐경 후 (Post-menopausal)" = 1.20,
+                    "호르몬 대체요법 (HRT)" = 0.80)),
+      selectInput("FNEPH", "신증후군 (Nephrotic syndrome)",
+                  c("없음 (No)" = 1, "있음 (Yes)" = 2.5)),
+      selectInput("FLIV", "간 합성능 (Hepatic synthesis)",
+                  c("정상 (Normal)" = 1, "간경변 (Cirrhosis)" = 0.5)),
+
       hr(), h4("치료 (Therapy)"),
       checkboxGroupInput("drugs", NULL, choices = DRUGS, selected = "pelacarsen"),
       sliderInput("start_yr", "치료 시작 (모델 연차)", 0, 50, 0, step = 1),
@@ -151,6 +171,8 @@ server <- function(input, output, session) {
     list(LPA0 = input$LPA0, NKIV2 = input$NKIV2, LDLP0 = input$LDLP0,
          ERISK = input$ERISK, IL6EXO = input$IL6EXO,
          FLDLRFN = as.numeric(input$FLDLRFN), NCAL = input$NCAL,
+         FTHY = as.numeric(input$FTHY), FSEX = as.numeric(input$FSEX),
+         FNEPH = as.numeric(input$FNEPH), FLIV = as.numeric(input$FLIV),
          RFREE = input$RFREE, FCHOL = input$FCHOL,
          APHON = as.numeric("apheresis" %in% input$drugs))
   })
@@ -232,14 +254,23 @@ server <- function(input, output, session) {
 
   ## ---- tab 3 : PK ----------------------------------------------------
   output$pk_plot <- renderPlot({
-    sim() %>%
-      select(time, CPELL, CMUV, CEVO, CSTA, CZIL, COBI, SIR_RISC) %>%
+    d <- sim() %>%
+      mutate(CNIA = NIA_CE/60.0) %>%
+      select(time, CPELL, CMUV, CEVO, CSTA, CNIA, CZIL, COBI, SIR_RISC) %>%
       pivot_longer(-time) %>% filter(value > 0) %>%
       mutate(name = recode(name,
         CPELL = "펠라카르센 간 (mg/L)", CMUV = "무발라플린 혈장 (mg/L)",
         CEVO = "에볼로쿠맙 혈장 (mg/L)", CSTA = "스타틴 혈장 (mg/L)",
+        CNIA = "니아신 혈장 (mg/L)",
         CZIL = "질티베키맙 혈장 (mg/L)", COBI = "오비세트라핍 혈장 (mg/L)",
-        SIR_RISC = "siRNA RISC 적재량 (mg)")) %>%
+        SIR_RISC = "siRNA RISC 적재량 (mg)"))
+    ## 성분채집술만 선택했거나 약을 고르지 않으면 그릴 곡선이 없다.
+    ## facet_wrap 은 빈 데이터에서 오류를 내므로 안내 문구로 대체한다.
+    if (nrow(d) == 0)
+      return(ggplot() + annotate("text", 0, 0, size = 6, colour = "#555",
+               label = "약동학 곡선이 없습니다.\n왼쪽에서 전신 투여 약물을 선택하세요.\n(No systemically dosed drug selected.)") +
+             theme_void())
+    d %>%
       ggplot(aes(time/YR, value)) +
       geom_line(linewidth = 0.9, colour = "#1B5E20") +
       facet_wrap(~name, scales = "free_y", ncol = 2) +
