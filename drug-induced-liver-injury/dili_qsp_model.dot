@@ -202,7 +202,8 @@ subgraph cluster_mito {
 
     ADDUCT   [label = "단백질 공유 부가체\nCovalent protein adducts\n(APAP-Cys, 혈중 검출 가능)", fillcolor = "#F8D7DA", penwidth = 2.6, shape = octagon];
     MITOADD  [label = "미토콘드리아 단백 부가체\nGDH · ALDH2 · ATP synthase\n(독성의 실제 표적)", fillcolor = "#F8D7DA", penwidth = 2.4];
-    ETC      [label = "전자전달계 (ETC)\nComplex I / III 억제", fillcolor = "#F8D7DA"];
+    ETC      [label = "전자전달계 (ETC)\n기능하는 호흡쇄
+= 모델의 MITO", fillcolor = "#F8D7DA"];
     UNCOUPLE [label = "산화적 인산화 탈공역\nProton-motive force 소산\n(살리실산·페노프로펜)", fillcolor = "#F8D7DA"];
     BOX      [label = "미토콘드리아 β-산화 억제\nFAO block (발프로산·테트라사이클린)\n→ 미세소포성 지방증", fillcolor = "#F8D7DA"];
     MTDNA    [label = "mtDNA 폴리머라제 γ 억제\n(NRTIs · 피알루리딘)\nmtDNA 고갈", fillcolor = "#F8D7DA"];
@@ -223,12 +224,12 @@ subgraph cluster_mito {
     RM -> ADDUCT [label = "공유결합 (GSH 고갈 후)", color = "#B03A2E", penwidth = 2.6];
     GSHDEP -> ADDUCT [label = "게이트 개방", color = "#B03A2E", penwidth = 2.2];
     ADDUCT -> MITOADD [penwidth = 2];
-    MITOADD -> ETC [color = "#B03A2E", penwidth = 2];
+    MITOADD -> ETC [label = "Complex I / III 억제", arrowhead = tee, color = "#B03A2E", penwidth = 2];
     UNCOUPLE -> ATP [arrowhead = tee, color = "#B03A2E"];
     BOX -> ATP [arrowhead = tee, color = "#B03A2E"];
     MTDNA -> ETC [arrowhead = tee, color = "#B03A2E"];
     ETC -> ROS [label = "전자 누출", color = "#B03A2E", penwidth = 2.2];
-    ETC -> ATP [label = "ATP 생산↓", arrowhead = tee, color = "#B03A2E", penwidth = 2];
+    ETC -> ATP [label = "ATP 생산", color = "#B03A2E", penwidth = 2];
     iNOS -> PEROXY; ROS -> PEROXY;
     SOD2 -> ROS [arrowhead = tee, color = "#1E7B34"];
     CAT -> ROS [arrowhead = tee, color = "#1E7B34"];
@@ -237,7 +238,7 @@ subgraph cluster_mito {
     PEROXY -> MPT [color = "#B03A2E"];
     CALCIUM -> MPT [color = "#B03A2E", penwidth = 1.8];
     ADDUCT -> CALCIUM [style = dashed];
-    ATP -> MPT [label = "ATP↓가 pore 개방 촉진", style = dashed, color = "#B03A2E"];
+    ATP -> MPT [label = "ATP 게이트 (ATP↓가 pore 개방 촉진)", arrowhead = tee, style = dashed, color = "#B03A2E"];
     MPT -> CYTC; MPT -> AIF;
     MPT -> ATP [label = "붕괴", arrowhead = tee, color = "#B03A2E", penwidth = 2.4];
     MITOBIO -> ETC [label = "복구", color = "#1E7B34"];
@@ -314,7 +315,7 @@ subgraph cluster_jnk {
     ERSTRS -> ASK1 [style = dashed];
     ASK1 -> MKK4; MKK4 -> PJNK [penwidth = 2];
     PJNK -> SAB [color = "#B03A2E", penwidth = 2.4];
-    SAB -> SHP1; SHP1 -> ETC [label = "Src 억제 → 호흡 저해", color = "#B03A2E", penwidth = 2];
+    SAB -> SHP1; SHP1 -> ETC [label = "Src 억제 → 호흡 저해", arrowhead = tee, color = "#B03A2E", penwidth = 2];
     SHP1 -> ROS [label = "ROS 추가 생성", color = "#B03A2E", penwidth = 2.4];
     ROS -> LOOP [style = dashed]; PJNK -> LOOP [style = dashed]; SAB -> LOOP [style = dashed];
     LOOP -> SEPARAT [label = "이득이 임계 초과", color = "#B03A2E", penwidth = 2.4];
@@ -670,7 +671,7 @@ subgraph cluster_tx {
     STOPDRUG -> LIVDRUG [label = "유입 차단", arrowhead = tee, color = "#B8860B", penwidth = 2.8];
     NAC -> NACMECH1 [penwidth = 2]; NAC -> NACMECH2; NAC -> NACMECH3;
     NACMECH1 -> CYS [label = "기질 공급", color = "#1E7B34", penwidth = 2.8];
-    NACMECH2 -> ROS [arrowhead = tee, color = "#1E7B34", penwidth = 2];
+    NACMECH2 -> ROS [label = "부수적", arrowhead = tee, color = "#1E7B34", penwidth = 1, style = dashed];
     NACMECH3 -> ATP [color = "#1E7B34"];
     NAC -> SEPARAT [label = "분리선 아래로 되돌림\n(창 = 분리선 도달 시각)", color = "#1E7B34", penwidth = 2.8, style = bold];
     RUMACK -> NAC [label = "치료 개시 결정", penwidth = 2];

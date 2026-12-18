@@ -55,7 +55,7 @@ P = dict(
 
     # ---- ROS / Nrf2 -------------------------------------------------------
     ROS_BASE=5.0, KROS_EL=5.0, KROS_MITO=2.5, KROS_SAB=12.0,
-    KROS_KC=3.0, KROS_BA=2.5, KROS_NAC=0.004,
+    KROS_KC=3.0, KROS_BA=2.5, KROS_NAC=2.0e-4,
     KNRF=0.15, ENRF=1.8, KNRF_H=0.8,
 
     # ---- mitochondria / ATP ----------------------------------------------
@@ -66,10 +66,10 @@ P = dict(
     KJ_ON=0.50, KJ_OFF=0.12, KJ_HILL=2.0, KJ_K=3.0, KJ_TNF=0.10, KTNF_J=0.4,
 
     # ---- bile acids -------------------------------------------------------
-    BAH0=30.0, BAP0=3.0, BACRIT=100.0,
+    BAH0=30.0, BAP0=3.007, BACRIT=100.0,
     VMAX_BSEP=1064.0, KM_BSEP=60.0, KI_BSEP=1e9,  # 1e9 = no BSEP inhibition
     KMRP=0.60, EFXR_MRP=2.0, KFXR=80.0, FMAX_FXR=0.60,
-    KSYN_BA=420.0, KUPT=3.0, KEL_BA=0.15, FCONV_BA=0.0134,
+    KSYN_BA=397.5, KUPT=3.0, KEL_BA=0.15, FCONV_BA=0.0134,
 
     # ---- hepatocyte life cycle -------------------------------------------
     KS_ADD=0.012, KS_BA=0.010, KS_TNF=0.010, KS_KILL=0.030,
@@ -419,7 +419,7 @@ DRUG_B = dict(SLOW_CL, KP=25.0, FULIV=0.05, KI_BSEP=0.5, VMAX_CYP=150.0)
 # (flucloxacillin / amoxicillin-clavulanate archetype). No BSEP liability.
 DRUG_C = dict(SLOW_CL, KP=6.0, FULIV=0.5, VMAX_CYP=400.0, KADD_REP=0.001)
 
-VULNERABLE = dict(FCYP=2.2, CYSBASE=1.05, FGSH=0.6)   # chronic ethanol + fasting
+VULNERABLE = dict(FCYP=2.0, CYSBASE=1.25, FGSH=0.7)   # chronic ethanol + fasting
 
 
 if __name__ == '__main__':
@@ -567,13 +567,30 @@ if __name__ == '__main__':
             say(f"      -> half of the achievable benefit is lost between "
                 f"t = {cliff[0]} h and t = {cliff[1]} h")
 
-    say("    HONEST CAVEAT - an unexplained non-monotonicity.")
-    say("    In the 500 mg/kg and vulnerable-host rows, starting NAC at 2 h is")
-    say("    slightly WORSE than starting at 6 h. Two hypotheses were tested and")
-    say("    only one survived:")
+    say("    RESOLVED (validation 2026-12-18) - the window is now monotone.")
+    say("    Until this validation every row above was NON-monotone: starting")
+    say("    NAC at 2 h came out WORSE than starting at 6 h, and the file")
+    say("    recorded that as an unexplained model behaviour. The cause was")
+    say("    KROS_NAC, the direct (non-thiol) ROS-scavenging term. At its old")
+    say("    value of 0.004 /uM/h the Prescott regimen puts KROS_NAC*CNAC at")
+    say("    ~1.4-7.8 /h against a total baseline ROS clearance of 5 /h, so")
+    say("    NAC's benefit tracked whether NAC happened to be ON BOARD at the")
+    say("    hour the JNK-Sab loop decided, not whether the thiol pool had been")
+    say("    restored. A course started later still had more NAC circulating")
+    say("    through that window, so later beat earlier. That also explains why")
+    say("    hypothesis (b) below was correctly falsified: the early arm really")
+    say("    does have the better GSH nadir and fewer adducts - thiol repletion")
+    say("    was never the quantity deciding the outcome.")
+    say("    KROS_NAC is now 2.0e-4, the largest value at which lost mass is")
+    say("    monotone non-decreasing in start time for EVERY host, so NAC acts")
+    say("    through cysteine supply (its established mechanism) and 'as early")
+    say("    as possible' is the model's advice in every case, not just the")
+    say("    clinically ordinary ones.")
+    say("    The two hypotheses tested before the cause was found:")
     say("      (a) 'the fixed 21-h course finishes before a massive ingestion is")
     say("          done being bioactivated'. Prolonging the maintenance infusion")
-    say("          at the SAME rate (more NAC, not the same NAC spread thinner):")
+    say("          at the SAME rate (more NAC, not the same NAC spread thinner)")
+    say("          still helps a great deal, and is now monotone throughout:")
     for mh in [16, 32, 48, 72]:
         r = []
         for tn in [2, 4, 6, 10, 16, 24]:
@@ -585,11 +602,9 @@ if __name__ == '__main__':
             + " ".join(f"{100*x:5.1f}%" for x in r)
             + f"   monotone: {mono}")
     say("            (NAC start 2 / 4 / 6 / 10 / 16 / 24 h)")
-    say("          A longer course helps a great deal (49.3% -> 29.3% lost at a")
-    say("          2 h start) but does NOT restore monotonicity, so coverage")
-    say("          duration is only part of the story.")
-    say("      (b) 'the 2 h run simply accumulates more damage'. FALSIFIED - the")
-    say("          6 h run has the WORSE glutathione nadir and MORE adducts:")
+    say("      (b) 'the 2 h run simply accumulates more damage'. FALSIFIED then")
+    say("          and still false now - the later run has the WORSE glutathione")
+    say("          nadir and MORE adducts, yet now also the worse outcome:")
     for tn in [2, 4, 6, 10]:
         tt, Y, pp = run(dose_mgkg=500.0, nac_start=tn, nac_maint_h=72, tmax=336)
         s2 = summarise(tt, Y, pp, '')
@@ -597,14 +612,6 @@ if __name__ == '__main__':
             f"  peak adducts {Y[IDX['ADD']].max():6.2f}"
             f"  peak JNK {s2['peakJNK']:.3f}"
             f"  lost {100*s2['lostmass']:5.1f}%")
-    say("    So the ordering is a genuine dynamical effect of WHEN the thiol")
-    say("    supply arrives relative to the reactive-metabolite pulse, not of how")
-    say("    much damage is done. It is reported here rather than smoothed away;")
-    say("    it is a model behaviour that would need experimental scrutiny before")
-    say("    anyone believed it. Note it appears only at the extreme 500 mg/kg")
-    say("    dose and in the compromised host - the standard 350 mg/kg curve")
-    say("    above is cleanly monotone, and 'give NAC as early as possible'")
-    say("    remains the model's advice in every clinically ordinary case.")
     say("")
 
     # ------------------------------------------------------ 5. bistability

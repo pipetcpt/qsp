@@ -335,15 +335,16 @@ server <- function(input, output, session) {
   output$keytab <- renderTable({
     s <- smry()
     data.frame(
-      지표 = c("최고 ALT (U/L)", "최고 AST (U/L)", "최고 ALP (U/L)",
+      "지표" = c("최고 ALT (U/L)", "최고 AST (U/L)", "최고 ALP (U/L)",
                "최고 총빌리루빈 (mg/dL)", "최고 INR", "최저 GSH (% 기저)",
                "최저 ATP (배수)", "최고 혈청 담즙산 (µM)", "최고 miR-122 (배)",
                "최대 생체활성화 분율"),
-      값 = c(sprintf("%.0f", s$alt), sprintf("%.0f", s$ast),
+      "값" = c(sprintf("%.0f", s$alt), sprintf("%.0f", s$ast),
              sprintf("%.0f", s$alp), sprintf("%.2f", s$tbil),
              sprintf("%.2f", s$inr), sprintf("%.1f", s$gsh),
              sprintf("%.3f", s$atp), sprintf("%.1f", s$ba),
-             sprintf("%.0f", s$mir), sprintf("%.1f%%", 100*s$fb)))
+             sprintf("%.0f", s$mir), sprintf("%.1f%%", 100*s$fb)),
+      check.names = FALSE)
   }, striped = TRUE, width = "100%")
 
   output$narrative <- renderUI({

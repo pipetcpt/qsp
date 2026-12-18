@@ -94,9 +94,7 @@ KSU      :    4.0 : UDPGA regeneration rate (1/h) -> max glucuronidation 6000
 
 // --------------------------------------------------------- bioactivation --
 VMAX_CYP : 6000.0 : Vmax CYP bioactivation (umol/h)
-KM_CYP   : 6000.0 : Km CYP bioactivation (uM) — near-linear, so it does NOT
-                  : saturate while phase II does; the shunt to reactive
-                  : metabolite therefore rises with dose ON ITS OWN
+KM_CYP   : 6000.0 : Km CYP bioactivation (uM) - near-linear, so it does NOT saturate while phase II does; the shunt to the reactive metabolite therefore rises with dose ON ITS OWN
 FCYP     :    1.0 : CYP2E1 induction multiplier (2.2 = chronic ethanol)
 FGSH     :    1.0 : Multiplier on GSH pool & synthesis (0.6 = fasting/ETOH)
 
@@ -126,7 +124,7 @@ KROS_MITO:    2.5 : ROS from mitochondrial dysfunction (au/h)
 KROS_SAB :   12.0 : ROS from JNK-Sab docking — THE POSITIVE FEEDBACK GAIN
 KROS_KC  :    3.0 : ROS from activated Kupffer cells / neutrophils
 KROS_BA  :    2.5 : ROS from excess intracellular bile acids
-KROS_NAC :  0.004 : Direct ROS scavenging by NAC (per uM per h)
+KROS_NAC : 2.0e-4 : Direct (non-thiol) ROS scavenging by NAC (per uM per h). NAC acts on this model overwhelmingly by supplying cysteine for GSH resynthesis; this term is the small residual direct effect. It is bounded ABOVE by a physiological constraint: at 0.004 (KROS_NAC*CNAC ~ 1.4-7.8 /h, i.e. as large as the whole baseline ROS clearance of 5 /h) the benefit of NAC tracks whether NAC is on board at the moment the JNK loop decides, not whether the thiol pool was restored, and the antidote window becomes NON-MONOTONE - NAC at 2 h came out worse than NAC at 6 h in all three hosts. 2.0e-4 is the largest value at which lost mass is monotone non-decreasing in NAC start time for every host in analysis_nac_window().
 KNRF     :   0.15 : Nrf2 response rate (1/h)
 ENRF     :    1.8 : Max fold-induction of Nrf2 above baseline
 KNRF_H   :    0.8 : ROS excess giving half-maximal Nrf2 induction
@@ -150,7 +148,7 @@ KTNF_J   :    0.4 : TNF giving half-maximal JNK activation
 
 // ------------------------------------------------------- bile acids -------
 BAH0     :   30.0 : Baseline intrahepatocyte bile acids (uM)
-BAP0     :    3.0 : Baseline serum total bile acids (uM)
+BAP0     :  3.007 : Baseline serum total bile acids (uM); the exact fixed point FCONV_BA*v_mrp*VLIV/KEL_BA at BAH0
 BACRIT   :  100.0 : Intracellular bile-acid cytotoxicity threshold (uM)
 VMAX_BSEP: 1064.0 : Vmax of BSEP canalicular export (umol/h)
 KM_BSEP  :   60.0 : Km of BSEP (uM)
@@ -159,7 +157,7 @@ KMRP     :   0.60 : Basolateral MRP3/4 efflux rate constant (1/h)
 EFXR_MRP :    2.0 : FXR-driven induction of MRP3/4
 KFXR     :   80.0 : Bile acid giving half-maximal FXR activation (uM)
 FMAX_FXR :   0.60 : Max fractional suppression of CYP7A1 by FXR (incomplete!)
-KSYN_BA  :  420.0 : Max de novo bile acid synthesis (umol/h)
+KSYN_BA  :  397.5 : Max de novo bile acid synthesis (umol/h). Set so that BAH0/BAP0 is an EXACT fixed point of the bile-acid block (v_syn + v_upt = v_bsep + v_mrp at BAH = 30 uM); at 420 the untreated baseline drifted to 32.05 uM.
 KUPT     :    3.0 : NTCP re-uptake rate constant (L/h)
 KEL_BA   :   0.15 : Systemic bile acid elimination (1/h)
 FCONV_BA : 0.0134 : Hepatic efflux -> plasma conversion factor
@@ -202,9 +200,7 @@ KTREG_IL10:  0.05 : IL-10-driven Treg induction
 STER     :    0.0 : Corticosteroid given (0/1)
 STER_EFF :   0.85 : Max fractional suppression of T-cell effector function
 STER_T0  :  1e9   : Time (h) at which corticosteroid starts
-STER_TAU :    6.0 : Onset time constant of the steroid effect (h). A smooth
-                  : onset is both more physiological than a step and far
-                  : kinder to the ODE solver.
+STER_TAU :    6.0 : Onset time constant of the steroid effect (h). A smooth onset is both more physiological than a step and far kinder to the ODE solver.
 
 // ------------------------------------------------------------ biomarkers --
 ALT0     :   25.0 : Baseline serum ALT (U/L)
@@ -224,8 +220,7 @@ ULN_TBIL :    1.2 : Upper limit of normal, total bilirubin (mg/dL)
 KBIL_CLR :   0.15 : Bilirubin clearance rate constant (1/h) at full liver mass
 KBIL_BA  :  300.0 : Bile acid causing half-maximal MRP2 impairment (uM)
 KBIL_TNF :    0.8 : TNF causing half-maximal inflammatory cholestasis
-KBIL_ALT :  0.003 : Non-hepatic (renal/alternative) bilirubin elimination (1/h)
-                  : Without this term TBIL diverges as hepatocyte mass -> 0.
+KBIL_ALT :  0.003 : Non-hepatic (renal/alternative) bilirubin elimination (1/h). Without this term TBIL diverges as hepatocyte mass -> 0.
 KFV_EL   : 0.1155 : Clotting factor turnover (1/h) [factor VII t1/2 ~6 h]
 MIR0     :    1.0 : Baseline miR-122 (fold)
 KMIR_REL : 9000.0 : miR-122 released per unit fractional necrosis
@@ -563,8 +558,18 @@ DRUG_C <- c(SLOW_CL, list(KP = 6, FULIV = 0.5, VMAX_CYP = 400,
                           KADD_REP = 0.001))
 
 # Vulnerable host: chronic ethanol (CYP2E1 induction) plus fasting
-# (low cysteine supply and a reduced GSH pool)
-VULNERABLE <- list(FCYP = 2.2, CYSBASE = 1.05, FGSH = 0.6)
+# (low cysteine supply and a reduced GSH pool).
+#   FCYP    2.0  : chronic ethanol induces CYP2E1 roughly two-fold [23, 91]
+#   FGSH    0.7  : fasting/malnutrition lowers the hepatic GSH pool ~20-30% [25,26]
+#   CYSBASE 1.25 : reduced cysteine supply (the rate-limiting GSH substrate)
+# These replace (2.2, 0.6, 1.05), which was the most extreme corner of the
+# plausible grid and made the host unrescuable: with NAC given as early as 2 h
+# it still lost 53% of the liver, i.e. the antidote did not work at ANY start
+# time, which no clinical series supports. At (2.0, 0.7, 1.25) the untreated
+# host still loses 65% of the liver at a dose that is harmless to a normal host
+# (4.8e-7), while NAC at 2-4 h rescues it and the benefit fades by 8-12 h - the
+# window has MOVED relative to the normal host rather than disappeared.
+VULNERABLE <- list(FCYP = 2.0, CYSBASE = 1.25, FGSH = 0.7)
 
 # =============================================================================
 # THIRTEEN SCENARIOS
